@@ -1,0 +1,146 @@
+{
+  "actor": "Flicker Fiddle",
+  "rosterKey": "guest_fiddle",
+  "rigSHA256": "21eacc5461b530d3c05eaadd3eb4a686f82932d2aa3f65c914b09fac514f3e40",
+  "frames": 900,
+  "fps": 60,
+  "movieSHA256": "2aaaabc164f759c103d6f93b540482c7532390c62c2ba4d5af3b3714b418cf84",
+  "method": "Three simultaneous, independently sampled Unreal views per gun. One reload, five cycles of the running carry and one recoil. Each is retimed to three seconds. All 51 motion tracks and rest bones match the original 480p study.",
+  "shots": [
+    {
+      "gun": "Pistol",
+      "start": 0,
+      "track": "reload_pistol",
+      "playback": 0.4860335195530726,
+      "camera": "reload_pistol",
+      "sourceSHA256": "36ba6215243698ad99e23875e2a255fb7da96fd395ecc0b4cdc0e3f06b9c5efb",
+      "gameFrames": 96
+    },
+    {
+      "gun": "Pistol",
+      "start": 0,
+      "track": "carry_pistol",
+      "playback": 0.6788333333333334,
+      "camera": "carry_pistol",
+      "sourceSHA256": "3e6bd3baa957c3c68ffd0e224ab66ccb98e793244357b52540ad34e21de4a407",
+      "gameFrames": 64
+    },
+    {
+      "gun": "Pistol",
+      "start": 0,
+      "track": "fire_pistol",
+      "playback": 0.09385474860335195,
+      "camera": "pistol",
+      "sourceSHA256": "fd9d147a842ec1d8ea768517fc96d9d4e15144606e855ca4181726e11e255a5c",
+      "gameFrames": 22
+    },
+    {
+      "gun": "SMG",
+      "start": 180,
+      "track": "reload_smg",
+      "playback": 0.4860335195530726,
+      "camera": "reload_smg",
+      "sourceSHA256": "dc096257fbff493a1dc4535cbbea3ef146fb82c17b8f0e0609fcec28e9cb8762",
+      "gameFrames": 96
+    },
+    {
+      "gun": "SMG",
+      "start": 180,
+      "track": "carry_smg",
+      "playback": 1.2118333333333333,
+      "camera": "carry_smg",
+      "sourceSHA256": "3f786dff3c5aa74d296234ce00884b51280239ccae616f1b9be90ac5d406d761",
+      "gameFrames": 64
+    },
+    {
+      "gun": "SMG",
+      "start": 180,
+      "track": "fire_smg",
+      "playback": 0.09385474860335195,
+      "camera": "smg",
+      "sourceSHA256": "710d56e22990b8431c08074b7050ced58d3d549acf642cfb12aa0b403886a16a",
+      "gameFrames": 22
+    },
+    {
+      "gun": "Rifle",
+      "start": 360,
+      "track": "reload",
+      "playback": 0.4860335195530726,
+      "camera": "reload",
+      "sourceSHA256": "ce91e2eba06657a3e5500bf0e7ef798212166efe422e5cc6ba4c092bea4929e1",
+      "gameFrames": 96
+    },
+    {
+      "gun": "Rifle",
+      "start": 360,
+      "track": "carry_rifle",
+      "playback": 0.698,
+      "camera": "carry_rifle",
+      "sourceSHA256": "ddaf0c36184e4c2e53221a3b4f60e2a7a37cc9d6e1e00ed55547d26930ef0bb2",
+      "gameFrames": 64
+    },
+    {
+      "gun": "Rifle",
+      "start": 360,
+      "track": "fire_rifle",
+      "playback": 0.09385474860335195,
+      "camera": "rifle",
+      "sourceSHA256": "acc9e9e3fbbce877345b1e5409511678b0f56ee589c4304d69d503353ff92ecf",
+      "gameFrames": 22
+    },
+    {
+      "gun": "Shotgun",
+      "start": 540,
+      "track": "reload_shotgun",
+      "playback": 0.6268156424581006,
+      "camera": "reload_shotgun",
+      "sourceSHA256": "47e566a54758ec117323bfe6ad69637a18cb325e9c2f64915b2a383349228008",
+      "gameFrames": 96
+    },
+    {
+      "gun": "Shotgun",
+      "start": 540,
+      "track": "carry_shotgun",
+      "playback": 0.7533333333333334,
+      "camera": "carry_shotgun",
+      "sourceSHA256": "4e7a88d52c4158947ecd41f14a2bf53a03d1239b36ffb1e75f522a926ab4e668",
+      "gameFrames": 64
+    },
+    {
+      "gun": "Shotgun",
+      "start": 540,
+      "track": "fire_shotgun",
+      "playback": 0.09385474860335195,
+      "camera": "shotgun",
+      "sourceSHA256": "72140c52737763cec5906a45bc602e7ad3d78603c0151fa968c8efa01e9529af",
+      "gameFrames": 22
+    },
+    {
+      "gun": "Sniper",
+      "start": 720,
+      "track": "reload_sniper",
+      "playback": 0.6268156424581006,
+      "camera": "reload_sniper",
+      "sourceSHA256": "05f5c9ffe56b377b2621015cdfc46743b9173928f9f95094cabd61ca762950bd",
+      "gameFrames": 96
+    },
+    {
+      "gun": "Sniper",
+      "start": 720,
+      "track": "carry_sniper",
+      "playback": 0.7266666666666667,
+      "camera": "carry_sniper",
+      "sourceSHA256": "17d3b834a18238c4e11b192f99f33f47321bbe24a3a1f0832182361a9eec6cb7",
+      "gameFrames": 64
+    },
+    {
+      "gun": "Sniper",
+      "start": 720,
+      "track": "fire_sniper",
+      "playback": 0.09385474860335195,
+      "camera": "sniper",
+      "sourceSHA256": "c61cf6a900d95118f0c5111e5baea5c2167097f4cd64dc2de35f7231d5c0a6fb",
+      "gameFrames": 22
+    }
+  ]
+}

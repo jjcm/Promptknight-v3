@@ -128,7 +128,9 @@ func TestPaymentAndRefund(t *testing.T) {
 	if a.call(200, tester, "skins", request)["url"] != nil {
 		t.Fatal("second checkout after payment")
 	}
+	a.call(409, tester, "skins/"+k+"/cancel", obj{})
 	job := a.call(200, rk, "worker/claim", obj{})["job"].(obj)
+	a.call(409, tester, "skins/"+k+"/cancel", obj{})
 	if job["rig"] != "auto" {
 		t.Fatal("Rapid jobs must detect the body automatically")
 	}

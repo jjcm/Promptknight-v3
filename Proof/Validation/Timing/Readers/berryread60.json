@@ -1,0 +1,3702 @@
+{
+  "design": {
+    "actor": "pab4cb65d5820418a8faf073adb0d57f3",
+    "family": "legs6",
+    "study": "beret58",
+    "initial": "8bb473a4b09af5738740888e6cbff332a204ca17bb518ae2700242004135f3f6",
+    "reference": {
+      "passes": 9,
+      "selected": 8,
+      "front": 1.3487401008605957,
+      "side": 2.257006883621216,
+      "p95": 4.760862827301025,
+      "goal": false,
+      "elapsed": 250.207
+    },
+    "trial": {
+      "passes": 4,
+      "selected": 3,
+      "front": 1.2938324213027954,
+      "side": 2.24943470954895,
+      "p95": 4.780379295349121,
+      "goal": true,
+      "elapsed": 110.197
+    },
+    "trial_wall_seconds": 113.71073799487203,
+    "split": 135,
+    "seed": 1793
+  },
+  "source": {
+    "actor": "pab4cb65d5820418a8faf073adb0d57f3",
+    "family": "legs6",
+    "initial": "8bb473a4b09af5738740888e6cbff332a204ca17bb518ae2700242004135f3f6",
+    "before": "5f7e8ac948a83f1fc4e88d8417abcde9ecbf2a38074ec5c1b690c9d9471aa801",
+    "after": "68e5ba804fa476a8725aec304f1894a50d8f1b8b65b9f4b8ad0a61ab9779b485",
+    "reference": {
+      "cameras_px": {
+        "median": 1.62,
+        "p90": 3.3311,
+        "p95": 7.5834,
+        "p99": 9.5046,
+        "max": 12.417
+      },
+      "score": {
+        "median": 3.3334,
+        "p90": 5.7652,
+        "p95": 11.4292,
+        "p99": 15.4551,
+        "max": 17.2533
+      },
+      "flagged": []
+    },
+    "trial": {
+      "cameras_px": {
+        "median": 1.6555,
+        "p90": 3.315,
+        "p95": 7.5103,
+        "p99": 9.7669,
+        "max": 11.904
+      },
+      "score": {
+        "median": 3.3241,
+        "p90": 5.7701,
+        "p95": 12.3578,
+        "p99": 15.693,
+        "max": 17.4116
+      },
+      "flagged": []
+    },
+    "takes": 37,
+    "clips": 51,
+    "seconds": 22.602,
+    "absolute_cm": {
+      "median": 0.4588,
+      "p90": 1.4262,
+      "p95": 2.3626,
+      "p99": 7.1482,
+      "max": 59.0053
+    },
+    "body_relative_cm": {
+      "median": 0.3793,
+      "p90": 1.3229,
+      "p95": 2.2153,
+      "p99": 7.2489,
+      "max": 58.3176
+    },
+    "rows": [
+      {
+        "action": "idle",
+        "film": "6fa8cdb5be5a6325da3308ed060fa40228325ad2385f64cf4ed2c0f7ef6d01d6",
+        "before": {
+          "front_px": 1.386,
+          "side_px": 1.143,
+          "low_confidence": 0.0,
+          "weighted": 1.7932,
+          "score": 2.5453,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.346,
+          "side_px": 1.057,
+          "low_confidence": 0.0,
+          "weighted": 1.7783,
+          "score": 2.4869,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.2943,
+          "p90": 0.7228,
+          "p95": 1.1148,
+          "p99": 4.0722,
+          "max": 32.8081
+        },
+        "absolute_cm": {
+          "median": 0.3806,
+          "p90": 0.7338,
+          "p95": 1.0635,
+          "p99": 3.8819,
+          "max": 32.5687
+        },
+        "grips_cm": {
+          "median": 0.4631,
+          "p90": 1.2465,
+          "p95": 1.6345,
+          "p99": 2.1681,
+          "max": 2.3869
+        }
+      },
+      {
+        "action": "walk",
+        "film": "5367f18538c397ae418aff765d1692730a9966d18d0ab3d7d750acfafc6dace2",
+        "before": {
+          "front_px": 3.296,
+          "side_px": 1.906,
+          "low_confidence": 0.0,
+          "weighted": 3.1175,
+          "score": 5.1188,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 3.324,
+          "side_px": 1.991,
+          "low_confidence": 0.0,
+          "weighted": 3.1398,
+          "score": 5.1726,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3854,
+          "p90": 1.4711,
+          "p95": 2.5473,
+          "p99": 7.5444,
+          "max": 28.6942
+        },
+        "absolute_cm": {
+          "median": 0.4821,
+          "p90": 1.3798,
+          "p95": 2.4413,
+          "p99": 7.4461,
+          "max": 28.1617
+        },
+        "grips_cm": {
+          "median": 0.4624,
+          "p90": 0.9176,
+          "p95": 1.0428,
+          "p99": 1.1797,
+          "max": 1.3059
+        }
+      },
+      {
+        "action": "run",
+        "film": "55ab001fd95c3e8d7f525b6bc11f92b1af95b0d0bcdcac5ffdb8c0458c445dfe",
+        "before": {
+          "front_px": 8.315,
+          "side_px": 12.417,
+          "low_confidence": 0.0,
+          "weighted": 8.441,
+          "score": 17.2533,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 8.894,
+          "side_px": 11.904,
+          "low_confidence": 0.0,
+          "weighted": 9.1155,
+          "score": 17.4116,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.9677,
+          "p90": 5.0609,
+          "p95": 9.3842,
+          "p99": 21.1836,
+          "max": 58.3176
+        },
+        "absolute_cm": {
+          "median": 1.5648,
+          "p90": 4.7565,
+          "p95": 8.5254,
+          "p99": 23.0042,
+          "max": 59.0053
+        },
+        "grips_cm": {
+          "median": 1.6403,
+          "p90": 8.246,
+          "p95": 14.5019,
+          "p99": 17.5425,
+          "max": 20.7258
+        }
+      },
+      {
+        "action": "pistol",
+        "film": "90f0be68582ed3806c2de3d0e8000110e457602f490e0fafde188ae8dbefd73c",
+        "before": {
+          "front_px": 1.312,
+          "side_px": 0.917,
+          "low_confidence": 0.0,
+          "weighted": 1.3887,
+          "score": 2.1681,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.17,
+          "side_px": 0.9,
+          "low_confidence": 0.0,
+          "weighted": 1.4225,
+          "score": 2.0743,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3213,
+          "p90": 0.7024,
+          "p95": 0.9025,
+          "p99": 1.6234,
+          "max": 10.7908
+        },
+        "absolute_cm": {
+          "median": 0.3499,
+          "p90": 0.6895,
+          "p95": 0.8524,
+          "p99": 1.5831,
+          "max": 10.6891
+        },
+        "grips_cm": {
+          "median": 0.5394,
+          "p90": 0.9468,
+          "p95": 0.9839,
+          "p99": 1.4025,
+          "max": 1.7395
+        }
+      },
+      {
+        "action": "smg",
+        "film": "875ad97eb3d315bb4454a2312597daac6a465cb27a37319b520f8e1abe2549b2",
+        "before": {
+          "front_px": 1.295,
+          "side_px": 1.085,
+          "low_confidence": 0.0,
+          "weighted": 1.3187,
+          "score": 2.1388,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.394,
+          "side_px": 1.038,
+          "low_confidence": 0.0,
+          "weighted": 1.3848,
+          "score": 2.2541,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3369,
+          "p90": 0.5495,
+          "p95": 0.6467,
+          "p99": 0.8618,
+          "max": 1.1344
+        },
+        "absolute_cm": {
+          "median": 0.3535,
+          "p90": 0.5748,
+          "p95": 0.6604,
+          "p99": 0.8843,
+          "max": 1.2034
+        },
+        "grips_cm": {
+          "median": 0.5668,
+          "p90": 0.7604,
+          "p95": 0.799,
+          "p99": 0.8708,
+          "max": 0.9545
+        }
+      },
+      {
+        "action": "rifle",
+        "film": "e396c1325cafc486604a4e101434b929df6c501c4bc6ca774d97d94c8feaa30d",
+        "before": {
+          "front_px": 1.156,
+          "side_px": 1.109,
+          "low_confidence": 0.0,
+          "weighted": 1.3725,
+          "score": 2.0688,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.265,
+          "side_px": 1.114,
+          "low_confidence": 0.0,
+          "weighted": 1.421,
+          "score": 2.1899,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.2986,
+          "p90": 0.6428,
+          "p95": 0.7733,
+          "p99": 1.3599,
+          "max": 22.7084
+        },
+        "absolute_cm": {
+          "median": 0.3139,
+          "p90": 0.5935,
+          "p95": 0.7347,
+          "p99": 1.2571,
+          "max": 22.8691
+        },
+        "grips_cm": {
+          "median": 0.5054,
+          "p90": 0.7152,
+          "p95": 0.8403,
+          "p99": 0.9395,
+          "max": 1.0449
+        }
+      },
+      {
+        "action": "shotgun",
+        "film": "fb8c94c9bf98c651c5da7ea17d44b7937446692ebea1365ffbdafa0e53938de9",
+        "before": {
+          "front_px": 1.458,
+          "side_px": 1.233,
+          "low_confidence": 0.0,
+          "weighted": 1.4822,
+          "score": 2.4085,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.684,
+          "side_px": 1.246,
+          "low_confidence": 0.0,
+          "weighted": 1.5937,
+          "score": 2.6676,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3586,
+          "p90": 0.8491,
+          "p95": 1.1899,
+          "p99": 1.8116,
+          "max": 3.5284
+        },
+        "absolute_cm": {
+          "median": 0.3683,
+          "p90": 0.8102,
+          "p95": 1.1557,
+          "p99": 1.9053,
+          "max": 3.7635
+        },
+        "grips_cm": {
+          "median": 0.9609,
+          "p90": 1.5694,
+          "p95": 1.9164,
+          "p99": 2.6711,
+          "max": 3.0954
+        }
+      },
+      {
+        "action": "sniper",
+        "film": "180b9d5afd51f22fafdb5acfcd9f49da6e6aed35d77002b0d427ddcec56784d7",
+        "before": {
+          "front_px": 1.198,
+          "side_px": 0.815,
+          "low_confidence": 0.0,
+          "weighted": 1.3068,
+          "score": 2.0019,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.162,
+          "side_px": 0.832,
+          "low_confidence": 0.0,
+          "weighted": 1.3673,
+          "score": 2.0175,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.382,
+          "p90": 0.8166,
+          "p95": 1.1386,
+          "p99": 1.6821,
+          "max": 13.0253
+        },
+        "absolute_cm": {
+          "median": 0.3889,
+          "p90": 0.8139,
+          "p95": 1.1229,
+          "p99": 1.7806,
+          "max": 12.8546
+        },
+        "grips_cm": {
+          "median": 0.6505,
+          "p90": 1.322,
+          "p95": 1.454,
+          "p99": 1.7987,
+          "max": 1.934
+        }
+      },
+      {
+        "action": "jump",
+        "film": "7dbf3d733821d5ed85214de26e81cc36c55f85949ef2fff06996e28f2aa5d6c6",
+        "before": {
+          "front_px": 1.291,
+          "side_px": 1.039,
+          "low_confidence": 0.0,
+          "weighted": 1.7917,
+          "score": 2.4485,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.273,
+          "side_px": 0.973,
+          "low_confidence": 0.0,
+          "weighted": 1.7713,
+          "score": 2.4078,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.2784,
+          "p90": 0.8591,
+          "p95": 1.239,
+          "p99": 2.8151,
+          "max": 11.0821
+        },
+        "absolute_cm": {
+          "median": 0.3333,
+          "p90": 0.9062,
+          "p95": 1.2956,
+          "p99": 3.0257,
+          "max": 11.2988
+        },
+        "grips_cm": {
+          "median": 0.4366,
+          "p90": 1.4129,
+          "p95": 2.6885,
+          "p99": 5.1943,
+          "max": 5.8756
+        }
+      },
+      {
+        "action": "crouch",
+        "film": "469112384af936f32869874e49c7c64cad5a8e57602e64e9ae00c4a059c67c90",
+        "before": {
+          "front_px": 1.283,
+          "side_px": 1.08,
+          "low_confidence": 0.0,
+          "weighted": 1.8963,
+          "score": 2.5211,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.327,
+          "side_px": 1.098,
+          "low_confidence": 0.0,
+          "weighted": 1.8905,
+          "score": 2.5558,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3979,
+          "p90": 1.0829,
+          "p95": 2.1168,
+          "p99": 9.8332,
+          "max": 43.0539
+        },
+        "absolute_cm": {
+          "median": 0.3944,
+          "p90": 1.0467,
+          "p95": 2.0134,
+          "p99": 9.8865,
+          "max": 43.1614
+        },
+        "grips_cm": {
+          "median": 0.4823,
+          "p90": 1.6316,
+          "p95": 3.3681,
+          "p99": 5.7361,
+          "max": 7.3051
+        }
+      },
+      {
+        "action": "left",
+        "film": "e0c17767b93c2a357a1ba07a535018cd864f2e16310c357d3eb554ef4b9fb58d",
+        "before": {
+          "front_px": 2.141,
+          "side_px": 1.784,
+          "low_confidence": 0.0,
+          "weighted": 2.629,
+          "score": 3.8395,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.198,
+          "side_px": 1.921,
+          "low_confidence": 0.0,
+          "weighted": 2.7178,
+          "score": 3.9715,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3668,
+          "p90": 1.2821,
+          "p95": 2.0248,
+          "p99": 7.1029,
+          "max": 44.1629
+        },
+        "absolute_cm": {
+          "median": 0.4529,
+          "p90": 1.2365,
+          "p95": 1.9426,
+          "p99": 7.2132,
+          "max": 44.1965
+        },
+        "grips_cm": {
+          "median": 0.6155,
+          "p90": 1.3492,
+          "p95": 1.8439,
+          "p99": 2.5954,
+          "max": 2.8115
+        }
+      },
+      {
+        "action": "right",
+        "film": "e7d30432497874a48450769d6fb3eab260be51c8aeb0778142cc2d8eaa53c50a",
+        "before": {
+          "front_px": 2.05,
+          "side_px": 1.8,
+          "low_confidence": 0.0,
+          "weighted": 2.4475,
+          "score": 3.6463,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.936,
+          "side_px": 1.909,
+          "low_confidence": 0.0,
+          "weighted": 2.5008,
+          "score": 3.6121,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.381,
+          "p90": 1.1448,
+          "p95": 1.6934,
+          "p99": 4.929,
+          "max": 16.1872
+        },
+        "absolute_cm": {
+          "median": 0.5034,
+          "p90": 1.5405,
+          "p95": 2.8869,
+          "p99": 5.4994,
+          "max": 18.5811
+        },
+        "grips_cm": {
+          "median": 0.6506,
+          "p90": 1.0738,
+          "p95": 1.2055,
+          "p99": 1.6081,
+          "max": 1.7258
+        }
+      },
+      {
+        "action": "reverse",
+        "film": "dde053c13147b1e5c73c797add1ab26a94feb883ac4e8eedaf399235ac2cf6c0",
+        "before": {
+          "front_px": 1.526,
+          "side_px": 1.714,
+          "low_confidence": 0.0,
+          "weighted": 2.2213,
+          "score": 3.1716,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.537,
+          "side_px": 1.779,
+          "low_confidence": 0.0,
+          "weighted": 2.2915,
+          "score": 3.2734,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3132,
+          "p90": 0.8734,
+          "p95": 1.103,
+          "p99": 1.6197,
+          "max": 7.6039
+        },
+        "absolute_cm": {
+          "median": 0.4206,
+          "p90": 0.8123,
+          "p95": 1.0449,
+          "p99": 1.657,
+          "max": 7.3075
+        },
+        "grips_cm": {
+          "median": 0.3542,
+          "p90": 0.9128,
+          "p95": 1.0568,
+          "p99": 1.3243,
+          "max": 1.5072
+        }
+      },
+      {
+        "action": "sprint",
+        "film": "02b0e3f988df16dd5f9169e2bd351094b69229713346e889fba6581823346609",
+        "before": {
+          "front_px": 2.53,
+          "side_px": 2.317,
+          "low_confidence": 0.0,
+          "weighted": 3.0855,
+          "score": 4.5624,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.833,
+          "side_px": 2.416,
+          "low_confidence": 0.0,
+          "weighted": 3.1713,
+          "score": 4.8819,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.4085,
+          "p90": 1.6749,
+          "p95": 2.5791,
+          "p99": 8.2484,
+          "max": 30.7506
+        },
+        "absolute_cm": {
+          "median": 0.5481,
+          "p90": 1.532,
+          "p95": 2.4755,
+          "p99": 7.8149,
+          "max": 31.2194
+        },
+        "grips_cm": {
+          "median": 0.6031,
+          "p90": 1.1058,
+          "p95": 1.4487,
+          "p99": 1.9645,
+          "max": 2.1854
+        }
+      },
+      {
+        "action": "start",
+        "film": "da7a6529f16b9d53541174cc7b3bf08ece79377ce07a50c5c3627ae845b8bd37",
+        "before": {
+          "front_px": 3.712,
+          "side_px": 2.721,
+          "low_confidence": 0.0,
+          "weighted": 3.837,
+          "score": 6.0958,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 3.824,
+          "side_px": 2.739,
+          "low_confidence": 0.0,
+          "weighted": 3.9335,
+          "score": 6.2544,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.4669,
+          "p90": 2.1684,
+          "p95": 3.9908,
+          "p99": 12.2713,
+          "max": 42.5761
+        },
+        "absolute_cm": {
+          "median": 0.6612,
+          "p90": 2.2511,
+          "p95": 3.8464,
+          "p99": 11.875,
+          "max": 42.4433
+        },
+        "grips_cm": {
+          "median": 0.9067,
+          "p90": 1.6071,
+          "p95": 1.947,
+          "p99": 3.3991,
+          "max": 4.6708
+        }
+      },
+      {
+        "action": "stop",
+        "film": "0afd79f78093327de313c839e1e8b1739568257770e7469406c6f5c36d80170a",
+        "before": {
+          "front_px": 2.115,
+          "side_px": 1.456,
+          "low_confidence": 0.0,
+          "weighted": 2.439,
+          "score": 3.6272,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.211,
+          "side_px": 1.476,
+          "low_confidence": 0.0,
+          "weighted": 2.4783,
+          "score": 3.7345,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3652,
+          "p90": 1.0408,
+          "p95": 1.5135,
+          "p99": 3.1781,
+          "max": 31.6363
+        },
+        "absolute_cm": {
+          "median": 0.4747,
+          "p90": 1.0336,
+          "p95": 1.4251,
+          "p99": 3.1227,
+          "max": 31.2739
+        },
+        "grips_cm": {
+          "median": 0.6743,
+          "p90": 1.4701,
+          "p95": 1.8769,
+          "p99": 2.28,
+          "max": 2.4296
+        }
+      },
+      {
+        "action": "turn",
+        "film": "979da9da1717ae1af95e87ade5d8b43102c1a23d7e629cf056be66d79e411d2b",
+        "before": {
+          "front_px": 2.156,
+          "side_px": 1.309,
+          "low_confidence": 0.0,
+          "weighted": 2.6673,
+          "score": 3.7873,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.148,
+          "side_px": 1.339,
+          "low_confidence": 0.0,
+          "weighted": 2.6172,
+          "score": 3.7525,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.426,
+          "p90": 2.1832,
+          "p95": 4.187,
+          "p99": 9.5187,
+          "max": 31.8978
+        },
+        "absolute_cm": {
+          "median": 0.4873,
+          "p90": 4.1641,
+          "p95": 5.8768,
+          "p99": 10.9237,
+          "max": 26.5193
+        },
+        "grips_cm": {
+          "median": 0.6997,
+          "p90": 1.677,
+          "p95": 1.9001,
+          "p99": 6.4865,
+          "max": 9.2601
+        }
+      },
+      {
+        "action": "hit",
+        "film": "19b0b890dc464f8f85ab518e81b9a73d5037e8a579d1b0910894de3ede4e8849",
+        "before": {
+          "front_px": 1.114,
+          "side_px": 0.982,
+          "low_confidence": 0.0,
+          "weighted": 1.7973,
+          "score": 2.3,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.031,
+          "side_px": 0.928,
+          "low_confidence": 0.0,
+          "weighted": 1.7527,
+          "score": 2.1929,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.2739,
+          "p90": 0.9718,
+          "p95": 1.5024,
+          "p99": 3.2167,
+          "max": 27.2293
+        },
+        "absolute_cm": {
+          "median": 0.3395,
+          "p90": 0.9325,
+          "p95": 1.4742,
+          "p99": 3.2682,
+          "max": 27.1409
+        },
+        "grips_cm": {
+          "median": 0.4195,
+          "p90": 1.7959,
+          "p95": 2.134,
+          "p99": 2.5032,
+          "max": 3.0289
+        }
+      },
+      {
+        "action": "fall",
+        "film": "23e7c22fea4ebe9305a6af37316c03c67a18df3be5493da8b2187e0bfb4e272a",
+        "before": {
+          "front_px": 2.049,
+          "side_px": 1.517,
+          "low_confidence": 0.0,
+          "weighted": 2.596,
+          "score": 3.6927,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.004,
+          "side_px": 1.542,
+          "low_confidence": 0.0,
+          "weighted": 2.6567,
+          "score": 3.7027,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.4188,
+          "p90": 1.8479,
+          "p95": 2.9977,
+          "p99": 7.1189,
+          "max": 32.2941
+        },
+        "absolute_cm": {
+          "median": 0.5859,
+          "p90": 1.8992,
+          "p95": 3.2604,
+          "p99": 6.4875,
+          "max": 32.1854
+        },
+        "grips_cm": {
+          "median": 1.6068,
+          "p90": 3.5807,
+          "p95": 3.7428,
+          "p99": 4.0831,
+          "max": 4.6999
+        }
+      },
+      {
+        "action": "landing",
+        "film": "3f49e18dc316387972fb30391004cd558fafe384f1a2e94d15450e3f7758485b",
+        "before": {
+          "front_px": 1.645,
+          "side_px": 1.124,
+          "low_confidence": 0.0,
+          "weighted": 2.1177,
+          "score": 2.9696,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.482,
+          "side_px": 1.039,
+          "low_confidence": 0.0,
+          "weighted": 2.0568,
+          "score": 2.7817,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.2601,
+          "p90": 1.1788,
+          "p95": 2.0547,
+          "p99": 5.3914,
+          "max": 25.2846
+        },
+        "absolute_cm": {
+          "median": 0.3223,
+          "p90": 1.2371,
+          "p95": 2.1235,
+          "p99": 5.2995,
+          "max": 24.8448
+        },
+        "grips_cm": {
+          "median": 0.461,
+          "p90": 1.4281,
+          "p95": 1.8149,
+          "p99": 2.7592,
+          "max": 3.8836
+        }
+      },
+      {
+        "action": "down",
+        "film": "c377beea94926d97b9eb13c99d21d8e9e506a297edab5309f4745a0c7d271ba5",
+        "before": {
+          "front_px": 3.073,
+          "side_px": 2.381,
+          "low_confidence": 0.0,
+          "weighted": 3.2948,
+          "score": 5.1513,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 3.074,
+          "side_px": 2.126,
+          "low_confidence": 0.0,
+          "weighted": 3.2612,
+          "score": 5.0807,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.6003,
+          "p90": 1.5681,
+          "p95": 1.9279,
+          "p99": 4.2643,
+          "max": 27.5815
+        },
+        "absolute_cm": {
+          "median": 0.6501,
+          "p90": 1.5404,
+          "p95": 2.037,
+          "p99": 4.1554,
+          "max": 27.4418
+        },
+        "grips_cm": {
+          "median": 1.0845,
+          "p90": 1.625,
+          "p95": 2.2586,
+          "p99": 6.221,
+          "max": 7.0155
+        }
+      },
+      {
+        "action": "win",
+        "film": "75dafd9b2334fafb0f8aaf436dc5a067a596166f9778d450e8332005fcbb1726",
+        "before": {
+          "front_px": 2.571,
+          "side_px": 1.997,
+          "low_confidence": 0.0,
+          "weighted": 2.781,
+          "score": 4.3273,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.573,
+          "side_px": 1.956,
+          "low_confidence": 0.0,
+          "weighted": 2.7153,
+          "score": 4.2765,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3505,
+          "p90": 1.2256,
+          "p95": 2.03,
+          "p99": 4.9433,
+          "max": 35.1571
+        },
+        "absolute_cm": {
+          "median": 0.46,
+          "p90": 1.3805,
+          "p95": 2.1668,
+          "p99": 4.8614,
+          "max": 35.769
+        },
+        "grips_cm": {
+          "median": 0.9889,
+          "p90": 3.7461,
+          "p95": 4.8771,
+          "p99": 6.7165,
+          "max": 10.0087
+        }
+      },
+      {
+        "action": "reload",
+        "film": "f77a441da2f62c08ec79e41b871cd32e0c31e2aae5825de20e36d056f4af9dda",
+        "before": {
+          "front_px": 1.415,
+          "side_px": 1.15,
+          "low_confidence": 0.0,
+          "weighted": 1.51,
+          "score": 2.3773,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.357,
+          "side_px": 1.038,
+          "low_confidence": 0.0,
+          "weighted": 1.5037,
+          "score": 2.3053,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3247,
+          "p90": 0.7063,
+          "p95": 0.9564,
+          "p99": 1.4472,
+          "max": 2.2536
+        },
+        "absolute_cm": {
+          "median": 0.3535,
+          "p90": 0.7077,
+          "p95": 0.9704,
+          "p99": 1.5539,
+          "max": 2.2126
+        },
+        "grips_cm": {
+          "median": 0.583,
+          "p90": 1.111,
+          "p95": 1.3038,
+          "p99": 1.4196,
+          "max": 1.4694
+        }
+      },
+      {
+        "action": "swap",
+        "film": "d0496bb3d7f74817f2833273594ce7253702c9734ca7f4993f09f7b4e317c6d0",
+        "before": {
+          "front_px": 1.089,
+          "side_px": 0.855,
+          "low_confidence": 0.0,
+          "weighted": 1.3572,
+          "score": 1.9565,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.043,
+          "side_px": 0.861,
+          "low_confidence": 0.0,
+          "weighted": 1.328,
+          "score": 1.901,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3201,
+          "p90": 0.706,
+          "p95": 1.0277,
+          "p99": 7.6379,
+          "max": 48.881
+        },
+        "absolute_cm": {
+          "median": 0.3918,
+          "p90": 0.7323,
+          "p95": 0.9362,
+          "p99": 7.1419,
+          "max": 49.0896
+        },
+        "grips_cm": {
+          "median": 0.4722,
+          "p90": 1.4075,
+          "p95": 2.5109,
+          "p99": 3.0541,
+          "max": 3.2043
+        }
+      },
+      {
+        "action": "crouch_walk",
+        "film": "afc3a048bd2aa09986a3cdc19f63fb6eb47cab177153e23e9cd54398cb229618",
+        "before": {
+          "front_px": 3.053,
+          "side_px": 2.158,
+          "low_confidence": 0.0,
+          "weighted": 3.3058,
+          "score": 5.1004,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 3.179,
+          "side_px": 2.222,
+          "low_confidence": 0.0,
+          "weighted": 3.3862,
+          "score": 5.268,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3227,
+          "p90": 1.1506,
+          "p95": 1.8587,
+          "p99": 3.937,
+          "max": 18.3879
+        },
+        "absolute_cm": {
+          "median": 0.4614,
+          "p90": 1.1376,
+          "p95": 1.766,
+          "p99": 3.7908,
+          "max": 18.3183
+        },
+        "grips_cm": {
+          "median": 0.5302,
+          "p90": 1.0274,
+          "p95": 1.1091,
+          "p99": 1.3282,
+          "max": 1.4341
+        }
+      },
+      {
+        "action": "glide",
+        "film": "e683393b2d3f64a64a3f2b837523d88e396014b1d0da5b4d558e0c7c5f65d95a",
+        "before": {
+          "front_px": 3.335,
+          "side_px": 2.434,
+          "low_confidence": 0.0,
+          "weighted": 3.3883,
+          "score": 5.4345,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 3.234,
+          "side_px": 2.458,
+          "low_confidence": 0.0,
+          "weighted": 3.2817,
+          "score": 5.2858,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.5294,
+          "p90": 1.9369,
+          "p95": 2.7745,
+          "p99": 7.1017,
+          "max": 22.6291
+        },
+        "absolute_cm": {
+          "median": 0.6107,
+          "p90": 1.9676,
+          "p95": 2.8189,
+          "p99": 7.8411,
+          "max": 26.898
+        },
+        "grips_cm": {
+          "median": 0.9324,
+          "p90": 3.3538,
+          "p95": 6.1332,
+          "p99": 17.72,
+          "max": 19.1515
+        }
+      },
+      {
+        "action": "heal",
+        "film": "5277e391bf67f6914c9c74e77b59d6b53d38f745a9e327a584129cb5b6595ab2",
+        "before": {
+          "front_px": 1.61,
+          "side_px": 1.216,
+          "low_confidence": 0.0,
+          "weighted": 2.3007,
+          "score": 3.0835,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.589,
+          "side_px": 1.267,
+          "low_confidence": 0.0,
+          "weighted": 2.2758,
+          "score": 3.0595,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.392,
+          "p90": 1.4066,
+          "p95": 2.1805,
+          "p99": 12.9385,
+          "max": 29.7991
+        },
+        "absolute_cm": {
+          "median": 0.4094,
+          "p90": 1.4501,
+          "p95": 2.2066,
+          "p99": 12.9423,
+          "max": 30.2612
+        },
+        "grips_cm": {
+          "median": 1.1809,
+          "p90": 7.9874,
+          "p95": 11.1359,
+          "p99": 12.1707,
+          "max": 12.3133
+        }
+      },
+      {
+        "action": "reload_pistol",
+        "film": "3d09cfa480f52b773d39ff950dc26c72659c6b57042e9c3a6dcc22cf991f214e",
+        "before": {
+          "front_px": 1.62,
+          "side_px": 1.276,
+          "low_confidence": 0.0,
+          "weighted": 1.852,
+          "score": 2.7978,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.771,
+          "side_px": 1.431,
+          "low_confidence": 0.0,
+          "weighted": 1.9677,
+          "score": 3.0267,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3759,
+          "p90": 1.1059,
+          "p95": 2.0607,
+          "p99": 7.9361,
+          "max": 22.0145
+        },
+        "absolute_cm": {
+          "median": 0.4352,
+          "p90": 1.0701,
+          "p95": 1.9782,
+          "p99": 7.102,
+          "max": 21.4162
+        },
+        "grips_cm": {
+          "median": 0.5885,
+          "p90": 2.2521,
+          "p95": 2.7787,
+          "p99": 3.4975,
+          "max": 3.6803
+        }
+      },
+      {
+        "action": "reload_smg",
+        "film": "2cf0dfe0acab2d440cab5850d160a80a4cd617a9849f6c01dccc04c728b39171",
+        "before": {
+          "front_px": 7.569,
+          "side_px": 7.283,
+          "low_confidence": 0.0,
+          "weighted": 5.5315,
+          "score": 11.2004,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 8.59,
+          "side_px": 6.645,
+          "low_confidence": 0.0,
+          "weighted": 6.1403,
+          "score": 12.31,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.8241,
+          "p90": 4.304,
+          "p95": 7.0068,
+          "p99": 15.6184,
+          "max": 27.1288
+        },
+        "absolute_cm": {
+          "median": 1.2596,
+          "p90": 4.1097,
+          "p95": 6.8904,
+          "p99": 14.9319,
+          "max": 28.6654
+        },
+        "grips_cm": {
+          "median": 1.7686,
+          "p90": 11.6446,
+          "p95": 23.3969,
+          "p99": 24.5806,
+          "max": 24.9388
+        }
+      },
+      {
+        "action": "reload_shotgun",
+        "film": "81e20ceb240bc5499a744ed853d82588a7f4aaa70765fde6be336dba07c9a168",
+        "before": {
+          "front_px": 1.466,
+          "side_px": 0.992,
+          "low_confidence": 0.0,
+          "weighted": 1.5048,
+          "score": 2.3846,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.461,
+          "side_px": 1.033,
+          "low_confidence": 0.0,
+          "weighted": 1.5728,
+          "score": 2.4346,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3272,
+          "p90": 0.7601,
+          "p95": 0.9071,
+          "p99": 1.7807,
+          "max": 8.4615
+        },
+        "absolute_cm": {
+          "median": 0.4102,
+          "p90": 0.7515,
+          "p95": 0.9447,
+          "p99": 1.7433,
+          "max": 8.3453
+        },
+        "grips_cm": {
+          "median": 0.5682,
+          "p90": 1.5941,
+          "p95": 1.7844,
+          "p99": 1.9501,
+          "max": 2.0784
+        }
+      },
+      {
+        "action": "reload_sniper",
+        "film": "d2a7ca62cebfb7e2f566b44b9d99c356ccbc12cd8df224bf29bbad036f67759f",
+        "before": {
+          "front_px": 1.547,
+          "side_px": 1.119,
+          "low_confidence": 0.0,
+          "weighted": 1.5698,
+          "score": 2.5177,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.498,
+          "side_px": 1.043,
+          "low_confidence": 0.0,
+          "weighted": 1.5518,
+          "score": 2.4518,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3318,
+          "p90": 0.8261,
+          "p95": 1.3123,
+          "p99": 2.7687,
+          "max": 16.9325
+        },
+        "absolute_cm": {
+          "median": 0.4188,
+          "p90": 0.7912,
+          "p95": 1.293,
+          "p99": 2.8821,
+          "max": 17.1746
+        },
+        "grips_cm": {
+          "median": 0.5983,
+          "p90": 2.977,
+          "p95": 3.415,
+          "p99": 4.0964,
+          "max": 4.3416
+        }
+      },
+      {
+        "action": "carry_pistol",
+        "film": "216494c3047c2497ebe63df2ea40957ea034c981e2fdab8834b3740d6a395ccf",
+        "before": {
+          "front_px": 2.942,
+          "side_px": 1.961,
+          "low_confidence": 0.0,
+          "weighted": 3.1487,
+          "score": 4.8673,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.863,
+          "side_px": 2.138,
+          "low_confidence": 0.0,
+          "weighted": 3.2018,
+          "score": 4.8739,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.4817,
+          "p90": 1.3658,
+          "p95": 1.9313,
+          "p99": 4.745,
+          "max": 12.8836
+        },
+        "absolute_cm": {
+          "median": 0.6067,
+          "p90": 1.2692,
+          "p95": 1.9193,
+          "p99": 4.7845,
+          "max": 13.408
+        },
+        "grips_cm": {
+          "median": 0.7721,
+          "p90": 1.0711,
+          "p95": 1.1894,
+          "p99": 1.4205,
+          "max": 2.0221
+        }
+      },
+      {
+        "action": "carry_smg",
+        "film": "0dc8d08d5b3934cca5a66d9763aece74f1d1f271c423ddd7feebeac1b270539f",
+        "before": {
+          "front_px": 7.788,
+          "side_px": 7.601,
+          "low_confidence": 0.0,
+          "weighted": 6.531,
+          "score": 12.1157,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 8.233,
+          "side_px": 6.919,
+          "low_confidence": 0.0,
+          "weighted": 6.765,
+          "score": 12.5012,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.7896,
+          "p90": 3.672,
+          "p95": 5.8888,
+          "p99": 11.0089,
+          "max": 38.7376
+        },
+        "absolute_cm": {
+          "median": 1.0004,
+          "p90": 3.5005,
+          "p95": 5.6808,
+          "p99": 11.1658,
+          "max": 38.6184
+        },
+        "grips_cm": {
+          "median": 1.3606,
+          "p90": 3.7517,
+          "p95": 4.2394,
+          "p99": 4.4905,
+          "max": 4.732
+        }
+      },
+      {
+        "action": "carry_rifle",
+        "film": "5e397ee8d43140d12ff8c0009851321dc64262f10a2140c18f23571a27ae9c1c",
+        "before": {
+          "front_px": 1.787,
+          "side_px": 1.439,
+          "low_confidence": 0.0,
+          "weighted": 2.2597,
+          "score": 3.2396,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.694,
+          "side_px": 1.431,
+          "low_confidence": 0.0,
+          "weighted": 2.2777,
+          "score": 3.1759,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.4848,
+          "p90": 1.0724,
+          "p95": 1.2941,
+          "p99": 2.2247,
+          "max": 8.9567
+        },
+        "absolute_cm": {
+          "median": 0.5747,
+          "p90": 1.009,
+          "p95": 1.1543,
+          "p99": 1.7098,
+          "max": 8.4506
+        },
+        "grips_cm": {
+          "median": 0.6743,
+          "p90": 1.0355,
+          "p95": 1.1371,
+          "p99": 1.2047,
+          "max": 1.3623
+        }
+      },
+      {
+        "action": "carry_shotgun",
+        "film": "8aa2705250c0377c3ef140a26b450e6e346e0c59a686a092b5f480476c5628ae",
+        "before": {
+          "front_px": 2.038,
+          "side_px": 1.792,
+          "low_confidence": 0.0,
+          "weighted": 2.5413,
+          "score": 3.699,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.068,
+          "side_px": 1.824,
+          "low_confidence": 0.0,
+          "weighted": 2.5788,
+          "score": 3.7546,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3656,
+          "p90": 0.8319,
+          "p95": 1.0383,
+          "p99": 1.7787,
+          "max": 12.1059
+        },
+        "absolute_cm": {
+          "median": 0.4648,
+          "p90": 0.8242,
+          "p95": 0.9523,
+          "p99": 1.5989,
+          "max": 11.833
+        },
+        "grips_cm": {
+          "median": 0.5029,
+          "p90": 0.7322,
+          "p95": 0.8061,
+          "p99": 1.1836,
+          "max": 1.3549
+        }
+      },
+      {
+        "action": "carry_sniper",
+        "film": "e16ab1beb8711db60f28e6d0514a20bf477383fea72d2eb8149f3649017317b4",
+        "before": {
+          "front_px": 1.805,
+          "side_px": 1.62,
+          "low_confidence": 0.0,
+          "weighted": 2.4638,
+          "score": 3.4272,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.627,
+          "side_px": 1.714,
+          "low_confidence": 0.0,
+          "weighted": 2.4918,
+          "score": 3.3748,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.388,
+          "p90": 1.1931,
+          "p95": 1.8717,
+          "p99": 7.2166,
+          "max": 23.8225
+        },
+        "absolute_cm": {
+          "median": 0.4876,
+          "p90": 1.0609,
+          "p95": 1.6577,
+          "p99": 6.0715,
+          "max": 24.0516
+        },
+        "grips_cm": {
+          "median": 0.6224,
+          "p90": 0.9887,
+          "p95": 1.185,
+          "p99": 1.7345,
+          "max": 2.265
+        }
+      }
+    ],
+    "hammer": {
+      "take": "swing",
+      "film": "d01a2c0a97c0f079d03eb290b5cf4759f61fa5e684dd357ead7e300ea427204e",
+      "strikes": 2,
+      "before": "6349620b124e9b8e12ae8e4ab0122d8082333c51b97b1303da91eedc54890772",
+      "after": "516a2b8ce601bfc71482bb72f2da5146dcc0202e15600d850dc0fbce6eba2399"
+    },
+    "grips_cm": {
+      "median": 0.6307,
+      "p90": 1.8886,
+      "p95": 2.9965,
+      "p99": 9.2218,
+      "max": 24.9388
+    }
+  },
+  "comparison": {
+    "key": "pab4cb65d5820418a8faf073adb0d57f3",
+    "source": "beret58",
+    "label": "berryread60",
+    "before": {
+      "bundle": "adc1dda44d6fd98af036caf193a48c9ec3eb549343d077b99cb1616965b2d80b",
+      "reader": "5f7e8ac948a83f1fc4e88d8417abcde9ecbf2a38074ec5c1b690c9d9471aa801",
+      "films": {
+        "aim_pistol": "90f0be68582ed3806c2de3d0e8000110e457602f490e0fafde188ae8dbefd73c",
+        "aim_rifle": "e396c1325cafc486604a4e101434b929df6c501c4bc6ca774d97d94c8feaa30d",
+        "aim_shotgun": "fb8c94c9bf98c651c5da7ea17d44b7937446692ebea1365ffbdafa0e53938de9",
+        "aim_smg": "875ad97eb3d315bb4454a2312597daac6a465cb27a37319b520f8e1abe2549b2",
+        "aim_sniper": "180b9d5afd51f22fafdb5acfcd9f49da6e6aed35d77002b0d427ddcec56784d7",
+        "carry_pistol": "216494c3047c2497ebe63df2ea40957ea034c981e2fdab8834b3740d6a395ccf",
+        "carry_rifle": "5e397ee8d43140d12ff8c0009851321dc64262f10a2140c18f23571a27ae9c1c",
+        "carry_shotgun": "8aa2705250c0377c3ef140a26b450e6e346e0c59a686a092b5f480476c5628ae",
+        "carry_smg": "0dc8d08d5b3934cca5a66d9763aece74f1d1f271c423ddd7feebeac1b270539f",
+        "carry_sniper": "e16ab1beb8711db60f28e6d0514a20bf477383fea72d2eb8149f3649017317b4",
+        "crouch": "469112384af936f32869874e49c7c64cad5a8e57602e64e9ae00c4a059c67c90",
+        "crouch_walk": "afc3a048bd2aa09986a3cdc19f63fb6eb47cab177153e23e9cd54398cb229618",
+        "down": "c377beea94926d97b9eb13c99d21d8e9e506a297edab5309f4745a0c7d271ba5",
+        "fall": "23e7c22fea4ebe9305a6af37316c03c67a18df3be5493da8b2187e0bfb4e272a",
+        "fire_pistol": "90f0be68582ed3806c2de3d0e8000110e457602f490e0fafde188ae8dbefd73c",
+        "fire_rifle": "e396c1325cafc486604a4e101434b929df6c501c4bc6ca774d97d94c8feaa30d",
+        "fire_shotgun": "fb8c94c9bf98c651c5da7ea17d44b7937446692ebea1365ffbdafa0e53938de9",
+        "fire_smg": "875ad97eb3d315bb4454a2312597daac6a465cb27a37319b520f8e1abe2549b2",
+        "fire_sniper": "180b9d5afd51f22fafdb5acfcd9f49da6e6aed35d77002b0d427ddcec56784d7",
+        "glide": "e683393b2d3f64a64a3f2b837523d88e396014b1d0da5b4d558e0c7c5f65d95a",
+        "heal": "5277e391bf67f6914c9c74e77b59d6b53d38f745a9e327a584129cb5b6595ab2",
+        "hit": "19b0b890dc464f8f85ab518e81b9a73d5037e8a579d1b0910894de3ede4e8849",
+        "idle": "6fa8cdb5be5a6325da3308ed060fa40228325ad2385f64cf4ed2c0f7ef6d01d6",
+        "jump": "7dbf3d733821d5ed85214de26e81cc36c55f85949ef2fff06996e28f2aa5d6c6",
+        "landing": "3f49e18dc316387972fb30391004cd558fafe384f1a2e94d15450e3f7758485b",
+        "left": "e0c17767b93c2a357a1ba07a535018cd864f2e16310c357d3eb554ef4b9fb58d",
+        "pistol": "90f0be68582ed3806c2de3d0e8000110e457602f490e0fafde188ae8dbefd73c",
+        "ready_pistol": "90f0be68582ed3806c2de3d0e8000110e457602f490e0fafde188ae8dbefd73c",
+        "ready_rifle": "e396c1325cafc486604a4e101434b929df6c501c4bc6ca774d97d94c8feaa30d",
+        "ready_shotgun": "fb8c94c9bf98c651c5da7ea17d44b7937446692ebea1365ffbdafa0e53938de9",
+        "ready_smg": "875ad97eb3d315bb4454a2312597daac6a465cb27a37319b520f8e1abe2549b2",
+        "ready_sniper": "180b9d5afd51f22fafdb5acfcd9f49da6e6aed35d77002b0d427ddcec56784d7",
+        "reload": "f77a441da2f62c08ec79e41b871cd32e0c31e2aae5825de20e36d056f4af9dda",
+        "reload_pistol": "3d09cfa480f52b773d39ff950dc26c72659c6b57042e9c3a6dcc22cf991f214e",
+        "reload_shotgun": "81e20ceb240bc5499a744ed853d82588a7f4aaa70765fde6be336dba07c9a168",
+        "reload_smg": "2cf0dfe0acab2d440cab5850d160a80a4cd617a9849f6c01dccc04c728b39171",
+        "reload_sniper": "d2a7ca62cebfb7e2f566b44b9d99c356ccbc12cd8df224bf29bbad036f67759f",
+        "reverse": "dde053c13147b1e5c73c797add1ab26a94feb883ac4e8eedaf399235ac2cf6c0",
+        "rifle": "e396c1325cafc486604a4e101434b929df6c501c4bc6ca774d97d94c8feaa30d",
+        "right": "e7d30432497874a48450769d6fb3eab260be51c8aeb0778142cc2d8eaa53c50a",
+        "run": "55ab001fd95c3e8d7f525b6bc11f92b1af95b0d0bcdcac5ffdb8c0458c445dfe",
+        "shotgun": "fb8c94c9bf98c651c5da7ea17d44b7937446692ebea1365ffbdafa0e53938de9",
+        "smg": "875ad97eb3d315bb4454a2312597daac6a465cb27a37319b520f8e1abe2549b2",
+        "sniper": "180b9d5afd51f22fafdb5acfcd9f49da6e6aed35d77002b0d427ddcec56784d7",
+        "sprint": "02b0e3f988df16dd5f9169e2bd351094b69229713346e889fba6581823346609",
+        "start": "da7a6529f16b9d53541174cc7b3bf08ece79377ce07a50c5c3627ae845b8bd37",
+        "stop": "0afd79f78093327de313c839e1e8b1739568257770e7469406c6f5c36d80170a",
+        "swap": "d0496bb3d7f74817f2833273594ce7253702c9734ca7f4993f09f7b4e317c6d0",
+        "turn": "979da9da1717ae1af95e87ade5d8b43102c1a23d7e629cf056be66d79e411d2b",
+        "walk": "5367f18538c397ae418aff765d1692730a9966d18d0ab3d7d750acfafc6dace2",
+        "win": "75dafd9b2334fafb0f8aaf436dc5a067a596166f9778d450e8332005fcbb1726"
+      },
+      "tracks": {
+        "aim_pistol": "97cc66fa5592a9baea5cf5e554f42a8fbda4d1d0d8c04a4d2bdcb5053e2b6fb3",
+        "aim_rifle": "c6b54eaff68dd11769415dec33de036976b2332bff1a935997ec1cbeb46d15a4",
+        "aim_shotgun": "8b32a5741424633d031b709f777ff896819d97c965a8c45f93c7c8003fc8cd05",
+        "aim_smg": "58d816842bf683ae3c87f3749819b8a9b6bde9d28c058ffac05b0e104d41185a",
+        "aim_sniper": "3d3831b565f16ce774d2483a1c6077f13c625d5554d3356531670ca8e5ee2b3e",
+        "carry_pistol": "6bd4c486577cef7a2c5b874c254ba4fe6c583cfe93177e66be2aad37057d78f6",
+        "carry_rifle": "8093b5d2e462f9e13a3d681f34c6ea1b6335989d46dc90744f2e23597bfae213",
+        "carry_shotgun": "d1e00dddeb91a1c294fd9988403bac6dcbd742a9678d4541047b7b439e6e387f",
+        "carry_smg": "810ca766e7390a2f1bda7797c83f4ac0ae8f0b89bfd3626f69578f9b7e9f38f8",
+        "carry_sniper": "5ec22e32f6d0e0851240b917814d5a80c9c74c04c161f64e6ceedcb3a1827a0e",
+        "crouch": "0cedbfca08e6f449524bde5ccf227c5bb74206c9848582ca4fd3095a4e3f852d",
+        "crouch_walk": "33cacce83a3abe70dc3c098bf992e214f18aea505903dad0bc990a953c3613e8",
+        "down": "56bfa35ad8694a2c7b7d580d645a8af00a3b2fabf3cea33a423a678be61f88c9",
+        "fall": "0cb512c4a641993386dc685abe32a65d5c4c0ba1ce9fc1069219973b6779a83d",
+        "fire_pistol": "a16de19a2f47bde1b4fc972e991ee53704bcb064924e9a12e9afd6830b432c6c",
+        "fire_rifle": "62bc08243e103a32ce259b3888503ea319caf1a33abae068b5f8a98f8bfae5e7",
+        "fire_shotgun": "199710accc639b039d0abcf10b4a6aa4967f15e641ea4d0c65e889a575fe849d",
+        "fire_smg": "811b391d820fcceb6a52d6e1ea114957e1eb08f7c2ebdcaa1588f1489cb2cf47",
+        "fire_sniper": "c62ce7b168b1151a9f6da6571aba44b902a1a607254acdb164f7535e2882880a",
+        "glide": "08826749728677fe236b11ecb8cec063b72488c123cce20dff4f7813d838dee8",
+        "heal": "504f8f0fc8b14dfde595cbab1e47162f11acd17102e564c739bac72304797828",
+        "hit": "05747f72076c482e98535676a8e735c8236c5176db44a8fe4a8a242aa052a0d9",
+        "idle": "7cd02b9268e575c55f6d1f8dd13d4d14576bbdd1917a0a5e20af4690807ab5ad",
+        "jump": "5891bdd2d6bff2e22219dd9975d34854a4002daf86b28579a817876ad34f46b4",
+        "landing": "19622057936a7f1ca09239822268019519aad8263b011256b8920ed8ad36061b",
+        "left": "4d5254cc51bcf249cde8266b30f8b1b3d85dde4372f126606480b5696156a8d4",
+        "pistol": "308864ec76d86b2f980aa54575534b0fede778baa56047f8ef6281990b127b0e",
+        "ready_pistol": "318252dbe0a21ce0a1a2773d667c5deb686e4e6c1b6c037a7830c6fd7a47c164",
+        "ready_rifle": "8f3dfd5168d4e4b453950b7247fa3fe38e5d2b4a9e0ca9dea97155bd0a99b410",
+        "ready_shotgun": "68174bce9c70d566304e50bd5681929423d1a37bc202371b81ad61f4ddbcdfad",
+        "ready_smg": "3187ed08bfd420dd7929a6497c6ff8cd069b75464f6947a940c06bcce2c96fca",
+        "ready_sniper": "893b6d9a90e9758f3a549a76a468659b4763356c48963d9a12ef54aa84a353c0",
+        "reload": "a4d6f8e37b1aa0c63b589a1ad4bcf7be4c4294f32b4f331691e85dca002f0126",
+        "reload_pistol": "aadf615897e2043f16a27ed553a1d60b6c198cabf66af8b7f80aab4a5b24bff5",
+        "reload_shotgun": "13560f5980f9b333d145f05eb9df8d8b3edb62aee2f2371837b5450172dd72a5",
+        "reload_smg": "dee7f0e575aae29414cc142861fede4e0c194370cc425da5e0af847bc8f46620",
+        "reload_sniper": "62771433fa5c413d90ead101ab18d988a63ae943f3775d7b0856a882accb140d",
+        "reverse": "2d3e4152023c9b0bad36ef0e5500691faa52a363addf78796f60142b69328797",
+        "rifle": "40e2b3502fda87133e07b0525553d2168771f31fa36dd58a87ad37cf8f418cbd",
+        "right": "e896045e8d24d819df5b3d650f996fc619795e48920e439fea13dd82b79de470",
+        "run": "c9f9639be5c654344f3b696af80a1581dbbffe714f27a649b80bd88078634a27",
+        "shotgun": "f2afec59c1bd4c65d5293f6889353798c6040143ddaef144b9c59841a0a72ec3",
+        "smg": "e6350cac109b5f93b50ce163f59e2a89d04a62261c4e31af70d4dbba4e2777d7",
+        "sniper": "829a7daab1c7b8d450f32f817a33e67c7e6fbe881d752b589537d31a75046ec0",
+        "sprint": "187450cbe4abbeec4ab33939fa1c18eeb98468cf94edb3d743d2238b0c3e3dc1",
+        "start": "fed710c43a21f6fe13dc6fa8db2822939dfcc946bc46a72b6f11c56aae463835",
+        "stop": "517cf1a57b5a2a55e254e515ab6ccd7a60859def1892b6f9a4f32e1c5436bd78",
+        "swap": "ec146f68b53847a320d2acecdefa9408d2b22ef528067ee40f6da41d4b17662a",
+        "turn": "aba11faa8f6bc1551cfa4838ad90c6395d0573ed297adb26d4e6a514f798c751",
+        "walk": "196a2b4fe10cfbf14d15440628b77e8d9937887b9c751f7ca9a7975898bbcc10",
+        "win": "fb9749801ea367b9676a885e8ad15c8ddc477cf112482d679cdcebd38198ca9d"
+      }
+    },
+    "after": {
+      "bundle": "d2d44a8753ca1d45ff076cb60541695318266e4d87a1f37f4de76f0b54f7eff2",
+      "reader": "68e5ba804fa476a8725aec304f1894a50d8f1b8b65b9f4b8ad0a61ab9779b485",
+      "films": {
+        "aim_pistol": "90f0be68582ed3806c2de3d0e8000110e457602f490e0fafde188ae8dbefd73c",
+        "aim_rifle": "e396c1325cafc486604a4e101434b929df6c501c4bc6ca774d97d94c8feaa30d",
+        "aim_shotgun": "fb8c94c9bf98c651c5da7ea17d44b7937446692ebea1365ffbdafa0e53938de9",
+        "aim_smg": "875ad97eb3d315bb4454a2312597daac6a465cb27a37319b520f8e1abe2549b2",
+        "aim_sniper": "180b9d5afd51f22fafdb5acfcd9f49da6e6aed35d77002b0d427ddcec56784d7",
+        "carry_pistol": "216494c3047c2497ebe63df2ea40957ea034c981e2fdab8834b3740d6a395ccf",
+        "carry_rifle": "5e397ee8d43140d12ff8c0009851321dc64262f10a2140c18f23571a27ae9c1c",
+        "carry_shotgun": "8aa2705250c0377c3ef140a26b450e6e346e0c59a686a092b5f480476c5628ae",
+        "carry_smg": "0dc8d08d5b3934cca5a66d9763aece74f1d1f271c423ddd7feebeac1b270539f",
+        "carry_sniper": "e16ab1beb8711db60f28e6d0514a20bf477383fea72d2eb8149f3649017317b4",
+        "crouch": "469112384af936f32869874e49c7c64cad5a8e57602e64e9ae00c4a059c67c90",
+        "crouch_walk": "afc3a048bd2aa09986a3cdc19f63fb6eb47cab177153e23e9cd54398cb229618",
+        "down": "c377beea94926d97b9eb13c99d21d8e9e506a297edab5309f4745a0c7d271ba5",
+        "fall": "23e7c22fea4ebe9305a6af37316c03c67a18df3be5493da8b2187e0bfb4e272a",
+        "fire_pistol": "90f0be68582ed3806c2de3d0e8000110e457602f490e0fafde188ae8dbefd73c",
+        "fire_rifle": "e396c1325cafc486604a4e101434b929df6c501c4bc6ca774d97d94c8feaa30d",
+        "fire_shotgun": "fb8c94c9bf98c651c5da7ea17d44b7937446692ebea1365ffbdafa0e53938de9",
+        "fire_smg": "875ad97eb3d315bb4454a2312597daac6a465cb27a37319b520f8e1abe2549b2",
+        "fire_sniper": "180b9d5afd51f22fafdb5acfcd9f49da6e6aed35d77002b0d427ddcec56784d7",
+        "glide": "e683393b2d3f64a64a3f2b837523d88e396014b1d0da5b4d558e0c7c5f65d95a",
+        "heal": "5277e391bf67f6914c9c74e77b59d6b53d38f745a9e327a584129cb5b6595ab2",
+        "hit": "19b0b890dc464f8f85ab518e81b9a73d5037e8a579d1b0910894de3ede4e8849",
+        "idle": "6fa8cdb5be5a6325da3308ed060fa40228325ad2385f64cf4ed2c0f7ef6d01d6",
+        "jump": "7dbf3d733821d5ed85214de26e81cc36c55f85949ef2fff06996e28f2aa5d6c6",
+        "landing": "3f49e18dc316387972fb30391004cd558fafe384f1a2e94d15450e3f7758485b",
+        "left": "e0c17767b93c2a357a1ba07a535018cd864f2e16310c357d3eb554ef4b9fb58d",
+        "pistol": "90f0be68582ed3806c2de3d0e8000110e457602f490e0fafde188ae8dbefd73c",
+        "ready_pistol": "90f0be68582ed3806c2de3d0e8000110e457602f490e0fafde188ae8dbefd73c",
+        "ready_rifle": "e396c1325cafc486604a4e101434b929df6c501c4bc6ca774d97d94c8feaa30d",
+        "ready_shotgun": "fb8c94c9bf98c651c5da7ea17d44b7937446692ebea1365ffbdafa0e53938de9",
+        "ready_smg": "875ad97eb3d315bb4454a2312597daac6a465cb27a37319b520f8e1abe2549b2",
+        "ready_sniper": "180b9d5afd51f22fafdb5acfcd9f49da6e6aed35d77002b0d427ddcec56784d7",
+        "reload": "f77a441da2f62c08ec79e41b871cd32e0c31e2aae5825de20e36d056f4af9dda",
+        "reload_pistol": "3d09cfa480f52b773d39ff950dc26c72659c6b57042e9c3a6dcc22cf991f214e",
+        "reload_shotgun": "81e20ceb240bc5499a744ed853d82588a7f4aaa70765fde6be336dba07c9a168",
+        "reload_smg": "2cf0dfe0acab2d440cab5850d160a80a4cd617a9849f6c01dccc04c728b39171",
+        "reload_sniper": "d2a7ca62cebfb7e2f566b44b9d99c356ccbc12cd8df224bf29bbad036f67759f",
+        "reverse": "dde053c13147b1e5c73c797add1ab26a94feb883ac4e8eedaf399235ac2cf6c0",
+        "rifle": "e396c1325cafc486604a4e101434b929df6c501c4bc6ca774d97d94c8feaa30d",
+        "right": "e7d30432497874a48450769d6fb3eab260be51c8aeb0778142cc2d8eaa53c50a",
+        "run": "55ab001fd95c3e8d7f525b6bc11f92b1af95b0d0bcdcac5ffdb8c0458c445dfe",
+        "shotgun": "fb8c94c9bf98c651c5da7ea17d44b7937446692ebea1365ffbdafa0e53938de9",
+        "smg": "875ad97eb3d315bb4454a2312597daac6a465cb27a37319b520f8e1abe2549b2",
+        "sniper": "180b9d5afd51f22fafdb5acfcd9f49da6e6aed35d77002b0d427ddcec56784d7",
+        "sprint": "02b0e3f988df16dd5f9169e2bd351094b69229713346e889fba6581823346609",
+        "start": "da7a6529f16b9d53541174cc7b3bf08ece79377ce07a50c5c3627ae845b8bd37",
+        "stop": "0afd79f78093327de313c839e1e8b1739568257770e7469406c6f5c36d80170a",
+        "swap": "d0496bb3d7f74817f2833273594ce7253702c9734ca7f4993f09f7b4e317c6d0",
+        "turn": "979da9da1717ae1af95e87ade5d8b43102c1a23d7e629cf056be66d79e411d2b",
+        "walk": "5367f18538c397ae418aff765d1692730a9966d18d0ab3d7d750acfafc6dace2",
+        "win": "75dafd9b2334fafb0f8aaf436dc5a067a596166f9778d450e8332005fcbb1726"
+      },
+      "tracks": {
+        "aim_pistol": "de2076d72f6ab60a2ae9412b16559d3935c813b90df76354f8b2b4ed838d66d5",
+        "aim_rifle": "193148389cd143d14b323c45d14310165dda955000f9a3b741ddc8f7107c5797",
+        "aim_shotgun": "3e58b840d5d30fa38cb6ec8da8e92bd6b9669b177958fdc8c41ca3c4abd9169d",
+        "aim_smg": "c7f8df0fe2cfae6ed5cc0096148ac1a62d83d1880d330ae13d32af151b0f3032",
+        "aim_sniper": "d013e91b666df46df8a58086f9950a32f69eb59da74df552a84c47afbaff8f76",
+        "carry_pistol": "7ecd8964a4b2e65a286fa54e99e8d49c6070b9c7ec57d8de61facfe3b9864e73",
+        "carry_rifle": "ec5875e465e973f5c8a38cc964b9c588f7356e321bcee9b63266747707b6d7ba",
+        "carry_shotgun": "3e1782ece6a88a56a0b43100502fd3bdc76d8b1d380300506e2d2bb67464b180",
+        "carry_smg": "52ffd7ea78bc1ef64e55249272ede6260d97ca84a8c3a83387149b5a2e2914e3",
+        "carry_sniper": "81c567e222878585f44a1964aacd0ff3667ac5e59ea891f6b374e07439284c5c",
+        "crouch": "d547ea36d41355a54c00ec18c4fa8e2f340341e633c587a661fb5dcf90fbdbeb",
+        "crouch_walk": "320d862bb1636e34465f535e8a9e74ce404f8cc909d74f8127111f462d6a98f5",
+        "down": "23a14cfa93438c17a9898568e47cdec2921b6c0d0b014e990ac4ab74a0ce5959",
+        "fall": "cb9bacce41f7ce8a0c87fcc908ccdb1ac0dbb3e3134e92ef6ecb486cdf8cc1ad",
+        "fire_pistol": "c243178c89e739a6bb5a32013062d3e491d5983192e7310241f8be861c98b043",
+        "fire_rifle": "7cb074a88b0da97905794a2790ea9c92873b76d431941b895739002177af9288",
+        "fire_shotgun": "b0352de8a6cf176019e517d4db1958e94d697dcb817ce471a6af1dae65431ef2",
+        "fire_smg": "fd814cdc6616f947e26a49443236974de6877e1ba92994a870897c093beb931f",
+        "fire_sniper": "789fd70660101a3a4f3585d448e9623ab9d6026113a56baa18609fde59302732",
+        "glide": "487b22938be56c76ce73ece5ffdb0b1ff595584c54f5994fb71ef8b34dca54a9",
+        "heal": "e53dfc5056b1538b9ffa6bfcf2d3bab57c2296476d5d42c657b7ffac25b80ad2",
+        "hit": "8e030a86d8329d3c3bfd2cc3985e5b94a43aff9bac579636aaac735e06642a78",
+        "idle": "156eed22ec9872b49569220f10364be88ecaeea9f6802d841d41106d0a170db2",
+        "jump": "953f8e60404cbb504340d520a022c0e70aa2c3b86a003264476c78b5b0cf92ae",
+        "landing": "1085fedfbd0db6b1258b0dc51f712b789fd30162d9f78e86a4bee89cdc3bbc6e",
+        "left": "a9c0dd1d69f33e722974cd91454bdb67819683f1344c399e062f509d5c391af8",
+        "pistol": "b46cb9bce711dafb2d2f9b325ea5e1a31c20c6f3212e331c63041b1d0362623e",
+        "ready_pistol": "4991e4d5ff6d7b1064b4884cdfe3c5b50a4f3848dcaa12398245f37b7da2b54c",
+        "ready_rifle": "998bdefab19dd08c9c3ccf4e26a361c878cb0a0265923c152573c8e89215d8f2",
+        "ready_shotgun": "858370b7a853c39f7ee0a7f6cf716821a5c4b2599c49dbc0cc6451e52ab64627",
+        "ready_smg": "2d1956d0e1e940641a3732b83d31fe6403fc0089ec5c73b6c91fa42e18a8bd02",
+        "ready_sniper": "97dca329d91478b45ad6e34422920e896bb9f327a1138ddf7110e9e241deb62d",
+        "reload": "f6885363b44f25618291e3e60758aba73727dac591828180bb6a818549d0bd2a",
+        "reload_pistol": "3955019600c7ed52f91d5fe8ee9e66b1f5a941e78c28849f3aebfaa7a914da75",
+        "reload_shotgun": "26a356258f72b2791e480cb49297ac4c7cefc145cbe3eba607f0ec4fd237b873",
+        "reload_smg": "0a4df812214da7221de742e3d559c682ea3538d13e694e4d80361e8927452d52",
+        "reload_sniper": "f63390492e36d4ede1fdd538d464917c24f4d4911c98228ea8f47ac826a9d80c",
+        "reverse": "963c6e6b22a97914a3e6a3de39df32a83f53799e7cc80adff834a17b54863c66",
+        "rifle": "f199de83705a284ab0f6fbb758578536facae389c53e3ce0b588c30c9b277184",
+        "right": "b9332f4a46bd83fea53c86dae940b2e334691787b76d9a2b40fbf0840919a207",
+        "run": "ba1988d667354443d2b33fe24a0e17a8ff273b89147fdb1e64596a47594d7bda",
+        "shotgun": "284947358cea5e5dbde9c4fc6e9d4f3599ccffb9ec5c42b75c8e0fc20eff3332",
+        "smg": "e8ab5c9d0e5124c9a50a930e47831c7f4ef58b010c971773598d3f8e54567cba",
+        "sniper": "600e27847326ce60a0ab8184c45ad0e9b86aaa15f83efb52d9de6ed94c0526d6",
+        "sprint": "5f9fb29e1967b4c29756f3f139b1fc084e28fe721b0835107c73905e7dd7cb2e",
+        "start": "886c2cc031525410bd0cd3e6924e38af33ddcd53c3280eafe0f55a694af5bb34",
+        "stop": "edcc4b6229dad0aefc23c22c659fe0323f1ee52b4598272e4e4942c635969f43",
+        "swap": "0a75d04686d4e6093785a5167aac96f51e54fdf5e1f135b58b8b492c17bab57f",
+        "turn": "c0000095edd098cf424d3983fa0833b87919253933fda608d8fdb21d2c01647b",
+        "walk": "2d10422ef655a90185f8ddfbb563295a36b7bb31d8e2f1ee3c97c17ef1be7542",
+        "win": "83600c1c13d707bef2af9dd7272b9642ebab8771c8e4db4d3e514abf7d28a1ca"
+      }
+    },
+    "elapsed": {
+      "hammer_review": 1.724,
+      "stream_solve": 3.591,
+      "fitcheck": 1.15,
+      "inspect_motion": 7.509,
+      "envelope": 1.891,
+      "export": 5.598
+    }
+  },
+  "clips": [
+    {
+      "action": "aim_pistol",
+      "trial_length": 2.03,
+      "source": "pistol",
+      "frames": 94,
+      "length": 2.03,
+      "clip": "90f0be68582ed3806c2de3d0e8000110e457602f490e0fafde188ae8dbefd73c",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.1752,
+        "p95": 0.6295,
+        "p99": 1.078,
+        "peak": 1.2026
+      },
+      "grips_cm": {
+        "median": 0.544,
+        "p95": 0.9917,
+        "p99": 1.0285,
+        "peak": 1.0319
+      },
+      "peak_frame": 42,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.053,
+        "p95": 0.1241,
+        "p99": 0.1433,
+        "peak": 0.1464
+      },
+      "gun_cm": {
+        "median": 0.4046,
+        "p95": 0.59,
+        "p99": 0.6128,
+        "peak": 0.6137
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "aim_rifle",
+      "trial_length": 2.03,
+      "source": "rifle",
+      "frames": 94,
+      "length": 2.03,
+      "clip": "e396c1325cafc486604a4e101434b929df6c501c4bc6ca774d97d94c8feaa30d",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.2713,
+        "p95": 0.7934,
+        "p99": 1.0038,
+        "peak": 1.2722
+      },
+      "grips_cm": {
+        "median": 0.6081,
+        "p95": 0.8121,
+        "p99": 0.8359,
+        "peak": 0.8399
+      },
+      "peak_frame": 60,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.3958,
+        "p95": 0.702,
+        "p99": 0.7358,
+        "peak": 0.7373
+      },
+      "gun_cm": {
+        "median": 0.3909,
+        "p95": 0.5218,
+        "p99": 0.532,
+        "peak": 0.5336
+      },
+      "aim_deg": {
+        "median": 0.0158,
+        "p95": 0.0809,
+        "p99": 0.0877,
+        "peak": 0.0887
+      }
+    },
+    {
+      "action": "aim_shotgun",
+      "trial_length": 2.03,
+      "source": "shotgun",
+      "frames": 94,
+      "length": 2.03,
+      "clip": "fb8c94c9bf98c651c5da7ea17d44b7937446692ebea1365ffbdafa0e53938de9",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.2212,
+        "p95": 1.1586,
+        "p99": 1.599,
+        "peak": 2.0344
+      },
+      "grips_cm": {
+        "median": 1.1533,
+        "p95": 1.6459,
+        "p99": 1.7317,
+        "peak": 1.7367
+      },
+      "peak_frame": 28,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.1482,
+        "p95": 0.2769,
+        "p99": 0.2868,
+        "peak": 0.2885
+      },
+      "gun_cm": {
+        "median": 0.8885,
+        "p95": 1.1082,
+        "p99": 1.1388,
+        "peak": 1.1403
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "aim_smg",
+      "trial_length": 2.03,
+      "source": "smg",
+      "frames": 94,
+      "length": 2.03,
+      "clip": "875ad97eb3d315bb4454a2312597daac6a465cb27a37319b520f8e1abe2549b2",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.2001,
+        "p95": 0.6667,
+        "p99": 0.794,
+        "peak": 0.8811
+      },
+      "grips_cm": {
+        "median": 0.6429,
+        "p95": 0.7083,
+        "p99": 0.7548,
+        "peak": 0.7585
+      },
+      "peak_frame": 8,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.0552,
+        "p95": 0.1234,
+        "p99": 0.1364,
+        "peak": 0.1385
+      },
+      "gun_cm": {
+        "median": 0.2741,
+        "p95": 0.4176,
+        "p99": 0.4448,
+        "peak": 0.4491
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "aim_sniper",
+      "trial_length": 2.03,
+      "source": "sniper",
+      "frames": 94,
+      "length": 2.03,
+      "clip": "180b9d5afd51f22fafdb5acfcd9f49da6e6aed35d77002b0d427ddcec56784d7",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.2897,
+        "p95": 0.8098,
+        "p99": 1.4988,
+        "peak": 1.6529
+      },
+      "grips_cm": {
+        "median": 0.7535,
+        "p95": 1.4275,
+        "p99": 1.4621,
+        "peak": 1.4649
+      },
+      "peak_frame": 28,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.0994,
+        "p95": 0.1683,
+        "p99": 0.1793,
+        "peak": 0.1809
+      },
+      "gun_cm": {
+        "median": 0.556,
+        "p95": 0.6351,
+        "p99": 0.6439,
+        "peak": 0.6456
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "carry_pistol",
+      "trial_length": 0.4488516961919813,
+      "source": "carry_pistol",
+      "frames": 64,
+      "length": 0.4488526083086349,
+      "clip": "216494c3047c2497ebe63df2ea40957ea034c981e2fdab8834b3740d6a395ccf",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.3512,
+        "p95": 1.2347,
+        "p99": 2.9454,
+        "peak": 4.1646
+      },
+      "grips_cm": {
+        "median": 0.7546,
+        "p95": 1.1023,
+        "p99": 1.1756,
+        "peak": 1.1797
+      },
+      "peak_frame": 62,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.2438,
+        "p95": 0.6148,
+        "p99": 0.9553,
+        "peak": 0.9958
+      },
+      "gun_cm": {
+        "median": 0.9234,
+        "p95": 1.6469,
+        "p99": 1.9891,
+        "peak": 2.012
+      },
+      "aim_deg": {
+        "median": 0.0038,
+        "p95": 0.015,
+        "p99": 0.0155,
+        "peak": 0.0155
+      }
+    },
+    {
+      "action": "carry_rifle",
+      "trial_length": 0.4966208003975782,
+      "source": "carry_rifle",
+      "frames": 64,
+      "length": 0.49668055317464627,
+      "clip": "5e397ee8d43140d12ff8c0009851321dc64262f10a2140c18f23571a27ae9c1c",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.6022,
+        "p95": 3.2172,
+        "p99": 4.4021,
+        "peak": 5.6099
+      },
+      "grips_cm": {
+        "median": 0.7386,
+        "p95": 1.0686,
+        "p99": 1.1095,
+        "peak": 1.1131
+      },
+      "peak_frame": 36,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.3729,
+        "p95": 0.8606,
+        "p99": 0.942,
+        "peak": 1.0289
+      },
+      "gun_cm": {
+        "median": 0.3223,
+        "p95": 0.5989,
+        "p99": 0.7052,
+        "peak": 0.7277
+      },
+      "aim_deg": {
+        "median": 0.0075,
+        "p95": 0.0139,
+        "p99": 0.0143,
+        "peak": 0.0144
+      }
+    },
+    {
+      "action": "carry_shotgun",
+      "trial_length": 0.512706429427018,
+      "source": "carry_shotgun",
+      "frames": 64,
+      "length": 0.4982637029569996,
+      "clip": "8aa2705250c0377c3ef140a26b450e6e346e0c59a686a092b5f480476c5628ae",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.6253,
+        "p95": 5.2006,
+        "p99": 8.4505,
+        "peak": 12.8877
+      },
+      "grips_cm": {
+        "median": 0.6473,
+        "p95": 1.5262,
+        "p99": 1.7504,
+        "peak": 1.7743
+      },
+      "peak_frame": 35,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.258,
+        "p95": 0.9367,
+        "p99": 1.1768,
+        "peak": 1.234
+      },
+      "gun_cm": {
+        "median": 0.3982,
+        "p95": 0.8896,
+        "p99": 1.2708,
+        "peak": 1.3124
+      },
+      "aim_deg": {
+        "median": 0.0449,
+        "p95": 0.2018,
+        "p99": 0.2129,
+        "peak": 0.2147
+      }
+    },
+    {
+      "action": "carry_smg",
+      "trial_length": 0.6093233780530285,
+      "source": "carry_smg",
+      "frames": 64,
+      "length": 0.6078280404872733,
+      "clip": "0dc8d08d5b3934cca5a66d9763aece74f1d1f271c423ddd7feebeac1b270539f",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.7055,
+        "p95": 1.8542,
+        "p99": 2.6317,
+        "peak": 3.6069
+      },
+      "grips_cm": {
+        "median": 1.4445,
+        "p95": 3.027,
+        "p99": 3.2457,
+        "peak": 3.2988
+      },
+      "peak_frame": 38,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.7169,
+        "p95": 1.0133,
+        "p99": 1.0354,
+        "peak": 1.0359
+      },
+      "gun_cm": {
+        "median": 1.4268,
+        "p95": 2.4819,
+        "p99": 2.5584,
+        "peak": 2.5607
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0001,
+        "p99": 0.0001,
+        "peak": 0.0001
+      }
+    },
+    {
+      "action": "carry_sniper",
+      "trial_length": 0.5037039362603751,
+      "source": "carry_sniper",
+      "frames": 64,
+      "length": 0.5035134558385868,
+      "clip": "e16ab1beb8711db60f28e6d0514a20bf477383fea72d2eb8149f3649017317b4",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.258,
+        "p95": 0.6537,
+        "p99": 1.0053,
+        "peak": 1.1202
+      },
+      "grips_cm": {
+        "median": 0.4866,
+        "p95": 0.9669,
+        "p99": 1.036,
+        "peak": 1.0404
+      },
+      "peak_frame": 32,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.2013,
+        "p95": 0.2668,
+        "p99": 0.2702,
+        "peak": 0.2705
+      },
+      "gun_cm": {
+        "median": 0.1905,
+        "p95": 0.3765,
+        "p99": 0.3891,
+        "peak": 0.391
+      },
+      "aim_deg": {
+        "median": 0.0019,
+        "p95": 0.0029,
+        "p99": 0.003,
+        "peak": 0.003
+      }
+    },
+    {
+      "action": "crouch",
+      "trial_length": 2.42,
+      "source": "crouch",
+      "frames": 121,
+      "length": 2.42,
+      "clip": "469112384af936f32869874e49c7c64cad5a8e57602e64e9ae00c4a059c67c90",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.2824,
+        "p95": 2.4734,
+        "p99": 5.2898,
+        "peak": 7.0924
+      },
+      "grips_cm": {
+        "median": 0.7484,
+        "p95": 5.3893,
+        "p99": 6.3446,
+        "peak": 6.4494
+      },
+      "peak_frame": 31,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.1031,
+        "p95": 0.2845,
+        "p99": 0.2899,
+        "peak": 0.2912
+      }
+    },
+    {
+      "action": "crouch_walk",
+      "trial_length": 0.9574327536281926,
+      "source": "crouch_walk",
+      "frames": 64,
+      "length": 0.9438782103052142,
+      "clip": "afc3a048bd2aa09986a3cdc19f63fb6eb47cab177153e23e9cd54398cb229618",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.4407,
+        "p95": 2.3507,
+        "p99": 5.3664,
+        "peak": 6.5578
+      },
+      "grips_cm": {
+        "median": 0.889,
+        "p95": 1.7608,
+        "p99": 1.875,
+        "peak": 1.8982
+      },
+      "peak_frame": 17,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.3169,
+        "p95": 0.4989,
+        "p99": 0.5167,
+        "peak": 0.52
+      }
+    },
+    {
+      "action": "down",
+      "trial_length": 1.35,
+      "source": "down",
+      "frames": 81,
+      "length": 1.35,
+      "clip": "c377beea94926d97b9eb13c99d21d8e9e506a297edab5309f4745a0c7d271ba5",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.4781,
+        "p95": 2.9656,
+        "p99": 13.0461,
+        "peak": 21.5495
+      },
+      "grips_cm": {
+        "median": 1.076,
+        "p95": 5.2991,
+        "p99": 6.4284,
+        "peak": 6.5193
+      },
+      "peak_frame": 38,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.6253,
+        "p95": 0.9126,
+        "p99": 1.2367,
+        "peak": 1.2677
+      }
+    },
+    {
+      "action": "fall",
+      "trial_length": 2.25,
+      "source": "fall",
+      "frames": 112,
+      "length": 2.25,
+      "clip": "23e7c22fea4ebe9305a6af37316c03c67a18df3be5493da8b2187e0bfb4e272a",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.4556,
+        "p95": 3.5076,
+        "p99": 12.6236,
+        "peak": 30.1809
+      },
+      "grips_cm": {
+        "median": 2.6862,
+        "p95": 3.703,
+        "p99": 3.8311,
+        "peak": 3.8709
+      },
+      "peak_frame": 28,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.18,
+        "p95": 0.3728,
+        "p99": 0.4181,
+        "peak": 0.4232
+      }
+    },
+    {
+      "action": "fire_pistol",
+      "trial_length": 0.28,
+      "source": "pistol",
+      "frames": 22,
+      "length": 0.28,
+      "clip": "90f0be68582ed3806c2de3d0e8000110e457602f490e0fafde188ae8dbefd73c",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.2009,
+        "p95": 0.773,
+        "p99": 1.1646,
+        "peak": 1.8082
+      },
+      "grips_cm": {
+        "median": 0.696,
+        "p95": 1.0888,
+        "p99": 1.3578,
+        "peak": 1.3713
+      },
+      "peak_frame": 7,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.1461,
+        "p95": 0.2616,
+        "p99": 0.2767,
+        "peak": 0.2801
+      },
+      "gun_cm": {
+        "median": 0.6305,
+        "p95": 0.8504,
+        "p99": 0.8898,
+        "peak": 0.9001
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "fire_rifle",
+      "trial_length": 0.28,
+      "source": "rifle",
+      "frames": 22,
+      "length": 0.28,
+      "clip": "e396c1325cafc486604a4e101434b929df6c501c4bc6ca774d97d94c8feaa30d",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.1515,
+        "p95": 0.6237,
+        "p99": 0.7959,
+        "peak": 1.182
+      },
+      "grips_cm": {
+        "median": 0.5506,
+        "p95": 0.7528,
+        "p99": 0.7819,
+        "peak": 0.7901
+      },
+      "peak_frame": 3,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.1144,
+        "p95": 0.1526,
+        "p99": 0.1533,
+        "peak": 0.1535
+      },
+      "gun_cm": {
+        "median": 0.4168,
+        "p95": 0.511,
+        "p99": 0.5381,
+        "peak": 0.5452
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "fire_shotgun",
+      "trial_length": 0.28,
+      "source": "shotgun",
+      "frames": 22,
+      "length": 0.28,
+      "clip": "fb8c94c9bf98c651c5da7ea17d44b7937446692ebea1365ffbdafa0e53938de9",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.225,
+        "p95": 1.3865,
+        "p99": 1.7935,
+        "peak": 2.3064
+      },
+      "grips_cm": {
+        "median": 1.3039,
+        "p95": 1.9278,
+        "p99": 2.0213,
+        "peak": 2.0364
+      },
+      "peak_frame": 8,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.0807,
+        "p95": 0.1658,
+        "p99": 0.1718,
+        "peak": 0.1733
+      },
+      "gun_cm": {
+        "median": 1.1098,
+        "p95": 1.5457,
+        "p99": 1.5668,
+        "peak": 1.5722
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "fire_smg",
+      "trial_length": 0.28,
+      "source": "smg",
+      "frames": 22,
+      "length": 0.28,
+      "clip": "875ad97eb3d315bb4454a2312597daac6a465cb27a37319b520f8e1abe2549b2",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.2534,
+        "p95": 0.5433,
+        "p99": 0.8565,
+        "peak": 0.9966
+      },
+      "grips_cm": {
+        "median": 0.5266,
+        "p95": 0.7982,
+        "p99": 0.8242,
+        "peak": 0.833
+      },
+      "peak_frame": 9,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.069,
+        "p95": 0.0994,
+        "p99": 0.1,
+        "peak": 0.1001
+      },
+      "gun_cm": {
+        "median": 0.3476,
+        "p95": 0.4619,
+        "p99": 0.4661,
+        "peak": 0.4672
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "fire_sniper",
+      "trial_length": 0.28,
+      "source": "sniper",
+      "frames": 22,
+      "length": 0.28,
+      "clip": "180b9d5afd51f22fafdb5acfcd9f49da6e6aed35d77002b0d427ddcec56784d7",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.2448,
+        "p95": 0.9846,
+        "p99": 1.423,
+        "peak": 1.7949
+      },
+      "grips_cm": {
+        "median": 0.9468,
+        "p95": 1.4773,
+        "p99": 1.5673,
+        "peak": 1.5681
+      },
+      "peak_frame": 11,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.1339,
+        "p95": 0.1864,
+        "p99": 0.1936,
+        "peak": 0.1955
+      },
+      "gun_cm": {
+        "median": 0.989,
+        "p95": 1.2061,
+        "p99": 1.2111,
+        "peak": 1.2119
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "glide",
+      "trial_length": 2.25,
+      "source": "glide",
+      "frames": 112,
+      "length": 2.25,
+      "clip": "e683393b2d3f64a64a3f2b837523d88e396014b1d0da5b4d558e0c7c5f65d95a",
+      "loop": true,
+      "joints_cm": {
+        "median": 1.8253,
+        "p95": 8.3893,
+        "p99": 11.4553,
+        "peak": 20.5141
+      },
+      "grips_cm": {
+        "median": 3.4087,
+        "p95": 15.5454,
+        "p99": 17.9931,
+        "peak": 18.5276
+      },
+      "peak_frame": 49,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 1.2381,
+        "p95": 3.5204,
+        "p99": 3.9072,
+        "peak": 3.949
+      }
+    },
+    {
+      "action": "heal",
+      "trial_length": 1.97,
+      "source": "heal",
+      "frames": 118,
+      "length": 1.97,
+      "clip": "5277e391bf67f6914c9c74e77b59d6b53d38f745a9e327a584129cb5b6595ab2",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.3254,
+        "p95": 1.7939,
+        "p99": 5.4031,
+        "peak": 14.4898
+      },
+      "grips_cm": {
+        "median": 1.5622,
+        "p95": 10.7125,
+        "p99": 11.8632,
+        "peak": 11.932
+      },
+      "peak_frame": 36,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.312,
+        "p95": 1.0043,
+        "p99": 1.0823,
+        "peak": 1.1137
+      }
+    },
+    {
+      "action": "hit",
+      "trial_length": 0.47,
+      "source": "hit",
+      "frames": 32,
+      "length": 0.47,
+      "clip": "19b0b890dc464f8f85ab518e81b9a73d5037e8a579d1b0910894de3ede4e8849",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.2225,
+        "p95": 1.4343,
+        "p99": 2.0244,
+        "peak": 2.3047
+      },
+      "grips_cm": {
+        "median": 1.348,
+        "p95": 2.1658,
+        "p99": 2.1935,
+        "peak": 2.1979
+      },
+      "peak_frame": 17,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.1971,
+        "p95": 0.3477,
+        "p99": 0.3751,
+        "peak": 0.3807
+      }
+    },
+    {
+      "action": "idle",
+      "trial_length": 4.98,
+      "source": "idle",
+      "frames": 232,
+      "length": 4.98,
+      "clip": "6fa8cdb5be5a6325da3308ed060fa40228325ad2385f64cf4ed2c0f7ef6d01d6",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.1835,
+        "p95": 0.648,
+        "p99": 1.3904,
+        "peak": 2.7527
+      },
+      "grips_cm": {
+        "median": 0.4586,
+        "p95": 1.5192,
+        "p99": 2.1427,
+        "peak": 2.2477
+      },
+      "peak_frame": 151,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.166,
+        "p95": 0.3881,
+        "p99": 0.4161,
+        "peak": 0.4263
+      }
+    },
+    {
+      "action": "jump",
+      "trial_length": 0.75,
+      "source": "jump",
+      "frames": 51,
+      "length": 0.75,
+      "clip": "7dbf3d733821d5ed85214de26e81cc36c55f85949ef2fff06996e28f2aa5d6c6",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.4841,
+        "p95": 1.6835,
+        "p99": 4.0255,
+        "peak": 6.1266
+      },
+      "grips_cm": {
+        "median": 0.8387,
+        "p95": 4.5187,
+        "p99": 4.9075,
+        "peak": 4.9587
+      },
+      "peak_frame": 42,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.2148,
+        "p95": 0.7694,
+        "p99": 0.9548,
+        "peak": 0.9898
+      }
+    },
+    {
+      "action": "landing",
+      "trial_length": 0.38,
+      "source": "landing",
+      "frames": 27,
+      "length": 0.38,
+      "clip": "3f49e18dc316387972fb30391004cd558fafe384f1a2e94d15450e3f7758485b",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.2649,
+        "p95": 1.2435,
+        "p99": 2.5913,
+        "peak": 3.8014
+      },
+      "grips_cm": {
+        "median": 0.7977,
+        "p95": 1.428,
+        "p99": 1.4684,
+        "peak": 1.4737
+      },
+      "peak_frame": 20,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.3175,
+        "p95": 0.4299,
+        "p99": 0.4466,
+        "peak": 0.4494
+      }
+    },
+    {
+      "action": "left",
+      "trial_length": 0.9513127843803045,
+      "source": "left",
+      "frames": 64,
+      "length": 0.9524811541014845,
+      "clip": "e0c17767b93c2a357a1ba07a535018cd864f2e16310c357d3eb554ef4b9fb58d",
+      "loop": true,
+      "joints_cm": {
+        "median": 3.9686,
+        "p95": 23.4948,
+        "p99": 32.6189,
+        "peak": 34.8693
+      },
+      "grips_cm": {
+        "median": 4.2168,
+        "p95": 8.8278,
+        "p99": 9.4169,
+        "peak": 9.4931
+      },
+      "peak_frame": 61,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 17.2398,
+        "p95": 21.0892,
+        "p99": 21.2841,
+        "peak": 21.2899
+      }
+    },
+    {
+      "action": "pistol",
+      "trial_length": 4.95,
+      "source": "pistol",
+      "frames": 248,
+      "length": 4.95,
+      "clip": "90f0be68582ed3806c2de3d0e8000110e457602f490e0fafde188ae8dbefd73c",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.2296,
+        "p95": 0.6378,
+        "p99": 1.0523,
+        "peak": 2.2407
+      },
+      "grips_cm": {
+        "median": 0.5137,
+        "p95": 0.9792,
+        "p99": 1.3057,
+        "peak": 1.6676
+      },
+      "peak_frame": 98,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.1949,
+        "p95": 0.2942,
+        "p99": 0.3093,
+        "peak": 0.315
+      },
+      "gun_cm": {
+        "median": 0.32,
+        "p95": 0.8071,
+        "p99": 1.2828,
+        "peak": 1.3657
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "ready_pistol",
+      "trial_length": 2.55,
+      "source": "pistol",
+      "frames": 112,
+      "length": 2.55,
+      "clip": "90f0be68582ed3806c2de3d0e8000110e457602f490e0fafde188ae8dbefd73c",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.1943,
+        "p95": 0.531,
+        "p99": 0.9274,
+        "peak": 1.0613
+      },
+      "grips_cm": {
+        "median": 0.4883,
+        "p95": 0.9391,
+        "p99": 0.9816,
+        "peak": 0.9842
+      },
+      "peak_frame": 96,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.1144,
+        "p95": 0.3959,
+        "p99": 0.4041,
+        "peak": 0.4046
+      },
+      "gun_cm": {
+        "median": 0.4803,
+        "p95": 0.7862,
+        "p99": 0.7909,
+        "peak": 0.7912
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "ready_rifle",
+      "trial_length": 2.55,
+      "source": "rifle",
+      "frames": 112,
+      "length": 2.55,
+      "clip": "e396c1325cafc486604a4e101434b929df6c501c4bc6ca774d97d94c8feaa30d",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.1773,
+        "p95": 0.49,
+        "p99": 0.6499,
+        "peak": 0.701
+      },
+      "grips_cm": {
+        "median": 0.4523,
+        "p95": 0.5881,
+        "p99": 0.6105,
+        "peak": 0.6135
+      },
+      "peak_frame": 68,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.147,
+        "p95": 0.1824,
+        "p99": 0.1856,
+        "peak": 0.1859
+      },
+      "gun_cm": {
+        "median": 0.235,
+        "p95": 0.3359,
+        "p99": 0.3504,
+        "peak": 0.3517
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "ready_shotgun",
+      "trial_length": 2.55,
+      "source": "shotgun",
+      "frames": 112,
+      "length": 2.55,
+      "clip": "fb8c94c9bf98c651c5da7ea17d44b7937446692ebea1365ffbdafa0e53938de9",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.2507,
+        "p95": 0.8572,
+        "p99": 1.5935,
+        "peak": 2.0183
+      },
+      "grips_cm": {
+        "median": 0.8455,
+        "p95": 1.6364,
+        "p99": 1.7175,
+        "peak": 1.7229
+      },
+      "peak_frame": 69,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.1846,
+        "p95": 0.3516,
+        "p99": 0.3558,
+        "peak": 0.356
+      },
+      "gun_cm": {
+        "median": 0.3891,
+        "p95": 1.0781,
+        "p99": 1.0895,
+        "peak": 1.0902
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "ready_smg",
+      "trial_length": 2.55,
+      "source": "smg",
+      "frames": 112,
+      "length": 2.55,
+      "clip": "875ad97eb3d315bb4454a2312597daac6a465cb27a37319b520f8e1abe2549b2",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.1782,
+        "p95": 0.6198,
+        "p99": 0.7677,
+        "peak": 0.8704
+      },
+      "grips_cm": {
+        "median": 0.5645,
+        "p95": 0.6961,
+        "p99": 0.7519,
+        "peak": 0.7558
+      },
+      "peak_frame": 60,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.084,
+        "p95": 0.1654,
+        "p99": 0.1673,
+        "peak": 0.1676
+      },
+      "gun_cm": {
+        "median": 0.1601,
+        "p95": 0.3072,
+        "p99": 0.3141,
+        "peak": 0.3147
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "ready_sniper",
+      "trial_length": 2.55,
+      "source": "sniper",
+      "frames": 112,
+      "length": 2.55,
+      "clip": "180b9d5afd51f22fafdb5acfcd9f49da6e6aed35d77002b0d427ddcec56784d7",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.2273,
+        "p95": 0.6542,
+        "p99": 1.496,
+        "peak": 1.6482
+      },
+      "grips_cm": {
+        "median": 0.5277,
+        "p95": 1.4197,
+        "p99": 1.4556,
+        "peak": 1.4581
+      },
+      "peak_frame": 87,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.1418,
+        "p95": 0.2259,
+        "p99": 0.2361,
+        "peak": 0.237
+      },
+      "gun_cm": {
+        "median": 0.429,
+        "p95": 0.7669,
+        "p99": 0.7773,
+        "peak": 0.7786
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "reload",
+      "trial_length": 1.45,
+      "source": "reload",
+      "frames": 96,
+      "length": 1.45,
+      "clip": "f77a441da2f62c08ec79e41b871cd32e0c31e2aae5825de20e36d056f4af9dda",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.2053,
+        "p95": 0.5876,
+        "p99": 1.0117,
+        "peak": 1.2618
+      },
+      "grips_cm": {
+        "median": 0.5145,
+        "p95": 1.0214,
+        "p99": 1.2141,
+        "peak": 1.2481
+      },
+      "peak_frame": 22,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.1657,
+        "p95": 0.3126,
+        "p99": 0.3501,
+        "peak": 0.3515
+      },
+      "gun_cm": {
+        "median": 0.5064,
+        "p95": 1.2556,
+        "p99": 1.2953,
+        "peak": 1.2963
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "reload_pistol",
+      "trial_length": 1.45,
+      "source": "reload_pistol",
+      "frames": 96,
+      "length": 1.45,
+      "clip": "3d09cfa480f52b773d39ff950dc26c72659c6b57042e9c3a6dcc22cf991f214e",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.3126,
+        "p95": 0.8747,
+        "p99": 2.0327,
+        "peak": 2.6476
+      },
+      "grips_cm": {
+        "median": 0.5323,
+        "p95": 2.6276,
+        "p99": 3.1016,
+        "peak": 3.1495
+      },
+      "peak_frame": 19,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.1693,
+        "p95": 0.4771,
+        "p99": 0.4971,
+        "peak": 0.5004
+      },
+      "gun_cm": {
+        "median": 0.5432,
+        "p95": 2.0222,
+        "p99": 2.1118,
+        "peak": 2.1184
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "reload_shotgun",
+      "trial_length": 1.87,
+      "source": "reload_shotgun",
+      "frames": 96,
+      "length": 1.87,
+      "clip": "81e20ceb240bc5499a744ed853d82588a7f4aaa70765fde6be336dba07c9a168",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.171,
+        "p95": 0.6005,
+        "p99": 1.2147,
+        "peak": 1.7263
+      },
+      "grips_cm": {
+        "median": 0.5378,
+        "p95": 1.7043,
+        "p99": 1.7831,
+        "peak": 1.7948
+      },
+      "peak_frame": 22,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.1264,
+        "p95": 0.3014,
+        "p99": 0.327,
+        "peak": 0.328
+      },
+      "gun_cm": {
+        "median": 0.4875,
+        "p95": 1.2876,
+        "p99": 1.3184,
+        "peak": 1.3232
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "reload_smg",
+      "trial_length": 1.45,
+      "source": "reload_smg",
+      "frames": 96,
+      "length": 1.45,
+      "clip": "2cf0dfe0acab2d440cab5850d160a80a4cd617a9849f6c01dccc04c728b39171",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.6659,
+        "p95": 2.681,
+        "p99": 8.1952,
+        "peak": 25.7996
+      },
+      "grips_cm": {
+        "median": 1.7145,
+        "p95": 21.4831,
+        "p99": 23.9792,
+        "peak": 24.1125
+      },
+      "peak_frame": 28,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 1.1099,
+        "p95": 1.8169,
+        "p99": 1.8466,
+        "peak": 1.8564
+      },
+      "gun_cm": {
+        "median": 1.1812,
+        "p95": 6.5445,
+        "p99": 6.9238,
+        "peak": 6.9385
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "reload_sniper",
+      "trial_length": 1.87,
+      "source": "reload_sniper",
+      "frames": 96,
+      "length": 1.87,
+      "clip": "d2a7ca62cebfb7e2f566b44b9d99c356ccbc12cd8df224bf29bbad036f67759f",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.1802,
+        "p95": 0.7873,
+        "p99": 2.4164,
+        "peak": 3.4426
+      },
+      "grips_cm": {
+        "median": 0.5492,
+        "p95": 3.4222,
+        "p99": 3.8245,
+        "peak": 3.8681
+      },
+      "peak_frame": 24,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.1778,
+        "p95": 0.3862,
+        "p99": 0.396,
+        "peak": 0.3965
+      },
+      "gun_cm": {
+        "median": 0.7776,
+        "p95": 2.4734,
+        "p99": 2.6059,
+        "peak": 2.6227
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "reverse",
+      "trial_length": 1.006363464372943,
+      "source": "reverse",
+      "frames": 64,
+      "length": 1.006002053314391,
+      "clip": "dde053c13147b1e5c73c797add1ab26a94feb883ac4e8eedaf399235ac2cf6c0",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.7952,
+        "p95": 3.4384,
+        "p99": 4.8458,
+        "peak": 6.3493
+      },
+      "grips_cm": {
+        "median": 1.3642,
+        "p95": 2.9014,
+        "p99": 3.2091,
+        "peak": 3.2487
+      },
+      "peak_frame": 21,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 1.22,
+        "p95": 1.9768,
+        "p99": 2.1,
+        "peak": 2.1109
+      }
+    },
+    {
+      "action": "rifle",
+      "trial_length": 4.95,
+      "source": "rifle",
+      "frames": 248,
+      "length": 4.95,
+      "clip": "e396c1325cafc486604a4e101434b929df6c501c4bc6ca774d97d94c8feaa30d",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.2051,
+        "p95": 0.5367,
+        "p99": 0.8058,
+        "peak": 1.8223
+      },
+      "grips_cm": {
+        "median": 0.5069,
+        "p95": 0.8263,
+        "p99": 0.8954,
+        "peak": 1.0007
+      },
+      "peak_frame": 96,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.1261,
+        "p95": 0.2589,
+        "p99": 0.302,
+        "peak": 0.3076
+      },
+      "gun_cm": {
+        "median": 0.2967,
+        "p95": 0.5092,
+        "p99": 0.5558,
+        "peak": 0.5678
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "right",
+      "trial_length": 0.989894954370352,
+      "source": "right",
+      "frames": 64,
+      "length": 0.9888819168303783,
+      "clip": "e7d30432497874a48450769d6fb3eab260be51c8aeb0778142cc2d8eaa53c50a",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.6213,
+        "p95": 2.4262,
+        "p99": 3.4968,
+        "peak": 4.4963
+      },
+      "grips_cm": {
+        "median": 1.2305,
+        "p95": 2.8478,
+        "p99": 3.1558,
+        "peak": 3.214
+      },
+      "peak_frame": 11,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.9056,
+        "p95": 2.0845,
+        "p99": 2.2526,
+        "peak": 2.2791
+      }
+    },
+    {
+      "action": "run",
+      "trial_length": 0.5041636622904385,
+      "source": "run",
+      "frames": 64,
+      "length": 0.4968209213924892,
+      "clip": "55ab001fd95c3e8d7f525b6bc11f92b1af95b0d0bcdcac5ffdb8c0458c445dfe",
+      "loop": true,
+      "joints_cm": {
+        "median": 1.096,
+        "p95": 4.513,
+        "p99": 6.4693,
+        "peak": 9.5692
+      },
+      "grips_cm": {
+        "median": 1.8,
+        "p95": 3.8863,
+        "p99": 4.2803,
+        "peak": 4.307
+      },
+      "peak_frame": 43,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.401,
+        "p95": 1.4336,
+        "p99": 1.596,
+        "peak": 1.6593
+      }
+    },
+    {
+      "action": "shotgun",
+      "trial_length": 4.95,
+      "source": "shotgun",
+      "frames": 248,
+      "length": 4.95,
+      "clip": "fb8c94c9bf98c651c5da7ea17d44b7937446692ebea1365ffbdafa0e53938de9",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.3002,
+        "p95": 1.0013,
+        "p99": 1.7237,
+        "peak": 3.3594
+      },
+      "grips_cm": {
+        "median": 1.0057,
+        "p95": 1.9134,
+        "p99": 2.7026,
+        "peak": 2.9483
+      },
+      "peak_frame": 120,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.2465,
+        "p95": 0.4755,
+        "p99": 0.4918,
+        "peak": 0.4988
+      },
+      "gun_cm": {
+        "median": 0.8089,
+        "p95": 1.6611,
+        "p99": 2.0746,
+        "peak": 2.1193
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "smg",
+      "trial_length": 4.95,
+      "source": "smg",
+      "frames": 248,
+      "length": 4.95,
+      "clip": "875ad97eb3d315bb4454a2312597daac6a465cb27a37319b520f8e1abe2549b2",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.2171,
+        "p95": 0.6168,
+        "p99": 0.8587,
+        "peak": 1.0662
+      },
+      "grips_cm": {
+        "median": 0.5695,
+        "p95": 0.7769,
+        "p99": 0.8572,
+        "peak": 0.8897
+      },
+      "peak_frame": 143,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.0934,
+        "p95": 0.2138,
+        "p99": 0.2371,
+        "peak": 0.2411
+      },
+      "gun_cm": {
+        "median": 0.2725,
+        "p95": 0.482,
+        "p99": 0.5297,
+        "peak": 0.5469
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "sniper",
+      "trial_length": 4.95,
+      "source": "sniper",
+      "frames": 248,
+      "length": 4.95,
+      "clip": "180b9d5afd51f22fafdb5acfcd9f49da6e6aed35d77002b0d427ddcec56784d7",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.2808,
+        "p95": 0.8028,
+        "p99": 1.437,
+        "peak": 2.0819
+      },
+      "grips_cm": {
+        "median": 0.6525,
+        "p95": 1.446,
+        "p99": 1.6976,
+        "peak": 1.846
+      },
+      "peak_frame": 116,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.1631,
+        "p95": 0.3682,
+        "p99": 0.3904,
+        "peak": 0.399
+      },
+      "gun_cm": {
+        "median": 0.6411,
+        "p95": 1.3186,
+        "p99": 1.574,
+        "peak": 1.6051
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "sprint",
+      "trial_length": 0.49947285318578344,
+      "source": "sprint",
+      "frames": 64,
+      "length": 0.49886645501213406,
+      "clip": "02b0e3f988df16dd5f9169e2bd351094b69229713346e889fba6581823346609",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.666,
+        "p95": 6.1089,
+        "p99": 8.6428,
+        "peak": 10.8273
+      },
+      "grips_cm": {
+        "median": 0.7378,
+        "p95": 1.966,
+        "p99": 2.3111,
+        "peak": 2.3289
+      },
+      "peak_frame": 40,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.5586,
+        "p95": 2.1671,
+        "p99": 2.709,
+        "peak": 2.8199
+      }
+    },
+    {
+      "action": "start",
+      "trial_length": 0.41,
+      "source": "start",
+      "frames": 30,
+      "length": 0.41,
+      "clip": "da7a6529f16b9d53541174cc7b3bf08ece79377ce07a50c5c3627ae845b8bd37",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.3248,
+        "p95": 1.2796,
+        "p99": 4.8039,
+        "peak": 9.1002
+      },
+      "grips_cm": {
+        "median": 0.8361,
+        "p95": 3.2853,
+        "p99": 3.4653,
+        "peak": 3.4905
+      },
+      "peak_frame": 26,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.3292,
+        "p95": 0.6586,
+        "p99": 0.9568,
+        "peak": 1.0413
+      }
+    },
+    {
+      "action": "stop",
+      "trial_length": 0.41,
+      "source": "stop",
+      "frames": 30,
+      "length": 0.41,
+      "clip": "0afd79f78093327de313c839e1e8b1739568257770e7469406c6f5c36d80170a",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.453,
+        "p95": 1.3953,
+        "p99": 2.5504,
+        "peak": 3.0839
+      },
+      "grips_cm": {
+        "median": 0.8028,
+        "p95": 1.3281,
+        "p99": 1.4519,
+        "peak": 1.4548
+      },
+      "peak_frame": 29,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.3525,
+        "p95": 0.5912,
+        "p99": 0.6042,
+        "peak": 0.6076
+      }
+    },
+    {
+      "action": "swap",
+      "trial_length": 0.61,
+      "source": "swap",
+      "frames": 72,
+      "length": 0.61,
+      "clip": "d0496bb3d7f74817f2833273594ce7253702c9734ca7f4993f09f7b4e317c6d0",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.2304,
+        "p95": 0.9119,
+        "p99": 2.082,
+        "peak": 2.9585
+      },
+      "grips_cm": {
+        "median": 0.4334,
+        "p95": 1.5339,
+        "p99": 2.5629,
+        "peak": 2.748
+      },
+      "peak_frame": 71,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.238,
+        "p95": 0.3486,
+        "p99": 0.3524,
+        "peak": 0.353
+      },
+      "gun_cm": {
+        "median": 0.4601,
+        "p95": 1.4213,
+        "p99": 1.5674,
+        "peak": 1.6064
+      },
+      "aim_deg": {
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      }
+    },
+    {
+      "action": "turn",
+      "trial_length": 1.31,
+      "source": "turn",
+      "frames": 79,
+      "length": 1.31,
+      "clip": "979da9da1717ae1af95e87ade5d8b43102c1a23d7e629cf056be66d79e411d2b",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.3102,
+        "p95": 4.1952,
+        "p99": 7.0605,
+        "peak": 13.9656
+      },
+      "grips_cm": {
+        "median": 0.5646,
+        "p95": 1.5479,
+        "p99": 4.0475,
+        "peak": 4.3143
+      },
+      "peak_frame": 26,
+      "peak_claw": "R",
+      "root_cm": {
+        "median": 0.4339,
+        "p95": 5.0797,
+        "p99": 5.376,
+        "peak": 5.4748
+      }
+    },
+    {
+      "action": "walk",
+      "trial_length": 0.9806809869974239,
+      "source": "walk",
+      "frames": 64,
+      "length": 0.9804533615345393,
+      "clip": "5367f18538c397ae418aff765d1692730a9966d18d0ab3d7d750acfafc6dace2",
+      "loop": true,
+      "joints_cm": {
+        "median": 0.7607,
+        "p95": 22.5123,
+        "p99": 28.6354,
+        "peak": 32.07
+      },
+      "grips_cm": {
+        "median": 0.7065,
+        "p95": 1.3284,
+        "p99": 1.5477,
+        "peak": 1.5867
+      },
+      "peak_frame": 25,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.3774,
+        "p95": 0.8043,
+        "p99": 1.0861,
+        "peak": 1.1426
+      }
+    },
+    {
+      "action": "win",
+      "trial_length": 3.8,
+      "source": "win",
+      "frames": 228,
+      "length": 3.8,
+      "clip": "75dafd9b2334fafb0f8aaf436dc5a067a596166f9778d450e8332005fcbb1726",
+      "loop": false,
+      "joints_cm": {
+        "median": 0.4028,
+        "p95": 2.7788,
+        "p99": 5.4981,
+        "peak": 25.8496
+      },
+      "grips_cm": {
+        "median": 1.6096,
+        "p95": 4.9901,
+        "p99": 8.6966,
+        "peak": 9.9472
+      },
+      "peak_frame": 35,
+      "peak_claw": "L",
+      "root_cm": {
+        "median": 0.8277,
+        "p95": 2.5592,
+        "p99": 4.6045,
+        "peak": 5.4362
+      }
+    }
+  ],
+  "summary": {
+    "joints_cm": {
+      "median": 0.2819,
+      "p95": 2.3642,
+      "p99": 9.5277,
+      "peak": 34.8693
+    },
+    "grips_cm": {
+      "median": 0.6704,
+      "p95": 3.5039,
+      "p99": 8.3311,
+      "peak": 24.1125
+    },
+    "root_cm": {
+      "median": 0.1905,
+      "p95": 1.5576,
+      "p99": 12.1686,
+      "peak": 21.2899
+    },
+    "gun_cm": {
+      "median": 0.399,
+      "p95": 1.4636,
+      "p99": 2.3875,
+      "peak": 6.9385
+    },
+    "aim_deg": {
+      "median": 0.0,
+      "p95": 0.0102,
+      "p99": 0.0696,
+      "peak": 0.2147
+    }
+  },
+  "measurements": {
+    "grips": "Distances between corresponding claw sockets at the same normalized playback phase, in centimetres relative to the body root.",
+    "joints": "All moving joint positions, excluding root translation. No phase matching.",
+    "aim": "Angle between forward gun axes in degrees. Includes only clips with an equipped weapon."
+  }
+}

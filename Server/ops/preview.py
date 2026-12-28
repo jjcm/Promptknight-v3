@@ -114,10 +114,21 @@ def test_accounts(ctx,page,folder,options):
     page.wait_for_selector('.job')
     prompt_only=api.get('/v1/skins').json()['skins'][0]
     assert prompt_only['rig']=='auto' and not prompt_only['hasReference']
+    headers={'Authorization':'Bearer '+options['free']}
+    claim=api.post('/v1/worker/claim',data={},headers=headers)
+    assert claim.status==200
+    job=claim.json()['job']
+    assert job['id']==prompt_only['id']
+    page.reload()
+    page.wait_for_selector('.job')
+    assert 'Creating' in page.locator('.job h2').text_content()
     page.locator('[data-action=cancelJob]').click()
+    page.get_by_text('stop creating this skin',exact=False).first.wait_for()
     page.locator('[data-action=confirmCancel]').click()
     page.wait_for_selector('#order')
     assert not api.get('/v1/skins').json()['skins']
+    stop=api.post('/v1/worker/tick',data=dict(id=job['id'],lease=job['lease'],state='working'),headers=headers)
+    assert stop.status==409 and stop.json()['code']=='canceled'
     page.locator('nav a[href="/stats"]').click()
     page.wait_for_selector('.stats')
     capture(page,folder,'stats')

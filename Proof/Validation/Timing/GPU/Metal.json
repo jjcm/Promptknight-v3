@@ -1,0 +1,2796 @@
+{
+  "machine": "Apple M2 Ultra",
+  "api": "Metal",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "renderScalePercent": 100,
+  "mode": "Unreal 5.9 editor game, offscreen, no vsync, isolated user profiles",
+  "route": "Skipper, Sol, seeds 8179 and 712. First 20 seconds in battle, fixed simulation at 60 Hz.",
+  "methodology": "FPS is frames divided by elapsed wall time, including slow frames. Asynchronous GPU readouts are checked for stable alignment in ten blocks and within one neighboring frame. Pass columns use Unreal's GPU CSV labels and include GPU waits. CPU, GPU and wall times can overlap. Device contention can change absolute results. No shader warm-up frames or landing countdown are included.",
+  "experiment": [
+    {
+      "test": "pass40i",
+      "seed": 8179,
+      "preset": "Quality",
+      "sampleSHA256": "30f62a078a35a52083042f4be506aa9c72756e4985ef1a0de3b92d5888e22448",
+      "frames": 1201,
+      "fps": 56.6,
+      "p95FrameFPS": 42.1,
+      "ms": {
+        "game": {
+          "median": 11.5675,
+          "mean": 11.7332,
+          "p95": 13.331
+        },
+        "render": {
+          "median": 17.1001,
+          "mean": 17.6628,
+          "p95": 23.6535
+        },
+        "rhi": {
+          "median": 8.5566,
+          "mean": 8.7515,
+          "p95": 11.2968
+        },
+        "gpu": {
+          "median": 16.3662,
+          "mean": 16.8294,
+          "p95": 22.9346
+        },
+        "wall": {
+          "median": 17.1208,
+          "mean": 17.6691,
+          "p95": 23.755
+        }
+      },
+      "matchedWithinOneFrame": 1201,
+      "shift": 0,
+      "matchedWithinOneMicrosecond": 1200,
+      "captureSHA256": "93723ac95cd65e12aa14e35804a163469d7d6f8dba2021ad5d9f31c30176fc02",
+      "metal": {
+        "SubmitBufferUploads": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "MediaTextureResource": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RayTracingGeometry": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "DistanceFields": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "AllocateRendertargets": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "VisibilityCommands": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "GPUSceneUpdate": {
+          "median": 0.0,
+          "mean": 0.004,
+          "p95": 0.0225
+        },
+        "FXSystemPreRender": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "BuildRenderingCommandsDeferred": {
+          "median": 0.049,
+          "mean": 0.0702,
+          "p95": 0.1657
+        },
+        "Prepass": {
+          "median": 0.1587,
+          "mean": 0.2236,
+          "p95": 0.8676
+        },
+        "RenderVelocities": {
+          "median": 0.8926,
+          "mean": 0.8715,
+          "p95": 1.4319
+        },
+        "HZB": {
+          "median": 0.0391,
+          "mean": 0.0563,
+          "p95": 0.132
+        },
+        "BeginOcclusionTests": {
+          "median": 0.0405,
+          "mean": 0.064,
+          "p95": 0.3036
+        },
+        "LightGrid": {
+          "median": 0.0337,
+          "mean": 0.0454,
+          "p95": 0.0787
+        },
+        "LightFunctionAtlasGeneration": {
+          "median": 0.0023,
+          "mean": 0.0357,
+          "p95": 0.1663
+        },
+        "SkyAtmosphereEditor": {
+          "median": 0.5741,
+          "mean": 0.601,
+          "p95": 0.768
+        },
+        "Basepass": {
+          "median": 1.2525,
+          "mean": 1.2934,
+          "p95": 1.6919
+        },
+        "ShadowDepths": {
+          "median": 0.9353,
+          "mean": 1.0915,
+          "p95": 1.9774
+        },
+        "CompositionPreLighting": {
+          "median": 0.0003,
+          "mean": 0.0282,
+          "p95": 0.1689
+        },
+        "SSAOSetup": {
+          "median": 0.0312,
+          "mean": 0.0418,
+          "p95": 0.098
+        },
+        "SSAO": {
+          "median": 0.263,
+          "mean": 0.291,
+          "p95": 0.439
+        },
+        "RenderDeferredLighting": {
+          "median": 0.7435,
+          "mean": 1.0251,
+          "p95": 2.3005
+        },
+        "TranslucentLighting": {
+          "median": 0.0949,
+          "mean": 0.115,
+          "p95": 0.196
+        },
+        "Lights": {
+          "median": 0.2793,
+          "mean": 0.3654,
+          "p95": 0.8149
+        },
+        "ShadowProjection": {
+          "median": 0.2845,
+          "mean": 0.3842,
+          "p95": 0.8018
+        },
+        "ScreenSpaceReflections": {
+          "median": 0.0686,
+          "mean": 0.1074,
+          "p95": 0.2894
+        },
+        "ReflectionEnvironment": {
+          "median": 0.2052,
+          "mean": 0.2481,
+          "p95": 0.4713
+        },
+        "PostRenderOpsFX": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "FXSystemPostRenderOpaque": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Translucency": {
+          "median": 0.0,
+          "mean": 0.0496,
+          "p95": 0.4022
+        },
+        "Postprocessing": {
+          "median": 0.6507,
+          "mean": 0.9022,
+          "p95": 2.7903
+        },
+        "TAA": {
+          "median": 0.0,
+          "mean": 0.0684,
+          "p95": 0.2984
+        },
+        "VirtualTextureUpdate": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Unaccounted": {
+          "median": 6.7588,
+          "mean": 6.7929,
+          "p95": 11.1819
+        },
+        "CompositionBeforeBasePass": {
+          "median": 0.0381,
+          "mean": 0.0826,
+          "p95": 0.4275
+        },
+        "DepthOfField": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Fog": {
+          "median": 0.0665,
+          "mean": 0.1053,
+          "p95": 0.2343
+        }
+      }
+    },
+    {
+      "test": "pass40j",
+      "seed": 8179,
+      "preset": "Balanced",
+      "sampleSHA256": "be9a4212b4742c9d6de0d68854ee22ead33f3c80230660c2b0003885ed891336",
+      "frames": 1201,
+      "fps": 61.5,
+      "p95FrameFPS": 50.74,
+      "ms": {
+        "game": {
+          "median": 11.5694,
+          "mean": 11.7208,
+          "p95": 13.3186
+        },
+        "render": {
+          "median": 16.105,
+          "mean": 16.2538,
+          "p95": 19.6652
+        },
+        "rhi": {
+          "median": 8.0051,
+          "mean": 8.2012,
+          "p95": 10.911
+        },
+        "gpu": {
+          "median": 15.3276,
+          "mean": 15.3459,
+          "p95": 18.7287
+        },
+        "wall": {
+          "median": 16.1114,
+          "mean": 16.2593,
+          "p95": 19.7073
+        }
+      },
+      "matchedWithinOneFrame": 1201,
+      "shift": 0,
+      "matchedWithinOneMicrosecond": 1198,
+      "captureSHA256": "d774f6823fba85680412a5c3025cf06445afb8a48465be98b15cf6f95376596b",
+      "metal": {
+        "SubmitBufferUploads": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "MediaTextureResource": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RayTracingGeometry": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "DistanceFields": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "AllocateRendertargets": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "VisibilityCommands": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "GPUSceneUpdate": {
+          "median": 0.0,
+          "mean": 0.0059,
+          "p95": 0.0226
+        },
+        "FXSystemPreRender": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "BuildRenderingCommandsDeferred": {
+          "median": 0.0493,
+          "mean": 0.0716,
+          "p95": 0.1565
+        },
+        "Prepass": {
+          "median": 0.1611,
+          "mean": 0.2305,
+          "p95": 0.8511
+        },
+        "RenderVelocities": {
+          "median": 0.9026,
+          "mean": 0.8851,
+          "p95": 1.4026
+        },
+        "HZB": {
+          "median": 0.0401,
+          "mean": 0.0586,
+          "p95": 0.1415
+        },
+        "BeginOcclusionTests": {
+          "median": 0.0404,
+          "mean": 0.0603,
+          "p95": 0.2412
+        },
+        "LightGrid": {
+          "median": 0.0262,
+          "mean": 0.0289,
+          "p95": 0.0398
+        },
+        "LightFunctionAtlasGeneration": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SkyAtmosphereEditor": {
+          "median": 0.5769,
+          "mean": 0.6068,
+          "p95": 0.7923
+        },
+        "Basepass": {
+          "median": 1.2579,
+          "mean": 1.3017,
+          "p95": 1.669
+        },
+        "ShadowDepths": {
+          "median": 0.6739,
+          "mean": 0.7927,
+          "p95": 1.5849
+        },
+        "CompositionPreLighting": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SSAOSetup": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SSAO": {
+          "median": 0.148,
+          "mean": 0.1601,
+          "p95": 0.2225
+        },
+        "RenderDeferredLighting": {
+          "median": 0.3216,
+          "mean": 0.4576,
+          "p95": 1.1313
+        },
+        "TranslucentLighting": {
+          "median": 0.0511,
+          "mean": 0.0644,
+          "p95": 0.1211
+        },
+        "Lights": {
+          "median": 0.2729,
+          "mean": 0.3409,
+          "p95": 0.6546
+        },
+        "ShadowProjection": {
+          "median": 0.2335,
+          "mean": 0.2931,
+          "p95": 0.5662
+        },
+        "ScreenSpaceReflections": {
+          "median": 0.0525,
+          "mean": 0.0854,
+          "p95": 0.2295
+        },
+        "ReflectionEnvironment": {
+          "median": 0.1958,
+          "mean": 0.2309,
+          "p95": 0.402
+        },
+        "PostRenderOpsFX": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "FXSystemPostRenderOpaque": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Translucency": {
+          "median": 0.0,
+          "mean": 0.0278,
+          "p95": 0.2103
+        },
+        "Postprocessing": {
+          "median": 0.467,
+          "mean": 0.7954,
+          "p95": 2.6507
+        },
+        "TAA": {
+          "median": 0.0,
+          "mean": 0.0605,
+          "p95": 0.3168
+        },
+        "VirtualTextureUpdate": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Unaccounted": {
+          "median": 6.9503,
+          "mean": 6.7211,
+          "p95": 10.0021
+        },
+        "CompositionBeforeBasePass": {
+          "median": 0.0389,
+          "mean": 0.1174,
+          "p95": 0.5366
+        },
+        "DepthOfField": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Fog": {
+          "median": 0.0648,
+          "mean": 0.0788,
+          "p95": 0.1446
+        }
+      }
+    },
+    {
+      "test": "pass40k",
+      "seed": 8179,
+      "preset": "Performance",
+      "sampleSHA256": "4e49b31b6b956ee7813f2b69b7cb2cf9e1a2a5a79d6808cbb7fdf1f0dabf4bed",
+      "frames": 1201,
+      "fps": 70.32,
+      "p95FrameFPS": 60.17,
+      "ms": {
+        "game": {
+          "median": 11.5666,
+          "mean": 11.6767,
+          "p95": 13.2812
+        },
+        "render": {
+          "median": 14.2152,
+          "mean": 14.209,
+          "p95": 16.567
+        },
+        "rhi": {
+          "median": 6.4462,
+          "mean": 6.68,
+          "p95": 8.6458
+        },
+        "gpu": {
+          "median": 13.3654,
+          "mean": 13.1875,
+          "p95": 15.7105
+        },
+        "wall": {
+          "median": 14.2268,
+          "mean": 14.2202,
+          "p95": 16.6201
+        }
+      },
+      "matchedWithinOneFrame": 1201,
+      "shift": 0,
+      "matchedWithinOneMicrosecond": 1201,
+      "captureSHA256": "931cd3a6b7f5b9c09c4b9bc61ea8486315dcdab983df72203f7c80c01f940742",
+      "metal": {
+        "SubmitBufferUploads": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "MediaTextureResource": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RayTracingGeometry": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "DistanceFields": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "AllocateRendertargets": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "VisibilityCommands": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "GPUSceneUpdate": {
+          "median": 0.0,
+          "mean": 0.0079,
+          "p95": 0.0238
+        },
+        "FXSystemPreRender": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "BuildRenderingCommandsDeferred": {
+          "median": 0.0495,
+          "mean": 0.0781,
+          "p95": 0.1849
+        },
+        "Prepass": {
+          "median": 0.1553,
+          "mean": 0.1931,
+          "p95": 0.6696
+        },
+        "RenderVelocities": {
+          "median": 0.893,
+          "mean": 0.8704,
+          "p95": 1.4735
+        },
+        "HZB": {
+          "median": 0.04,
+          "mean": 0.0542,
+          "p95": 0.1305
+        },
+        "BeginOcclusionTests": {
+          "median": 0.0404,
+          "mean": 0.0612,
+          "p95": 0.2395
+        },
+        "LightGrid": {
+          "median": 0.0263,
+          "mean": 0.0321,
+          "p95": 0.0498
+        },
+        "LightFunctionAtlasGeneration": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SkyAtmosphereEditor": {
+          "median": 0.5781,
+          "mean": 0.6031,
+          "p95": 0.7729
+        },
+        "Basepass": {
+          "median": 1.2635,
+          "mean": 1.3084,
+          "p95": 1.7024
+        },
+        "ShadowDepths": {
+          "median": 0.3913,
+          "mean": 0.5101,
+          "p95": 1.2968
+        },
+        "CompositionPreLighting": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SSAOSetup": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SSAO": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RenderDeferredLighting": {
+          "median": 0.1952,
+          "mean": 0.2703,
+          "p95": 0.6432
+        },
+        "TranslucentLighting": {
+          "median": 0.0361,
+          "mean": 0.0465,
+          "p95": 0.0897
+        },
+        "Lights": {
+          "median": 0.3025,
+          "mean": 0.3634,
+          "p95": 0.7027
+        },
+        "ShadowProjection": {
+          "median": 0.1862,
+          "mean": 0.232,
+          "p95": 0.3945
+        },
+        "ScreenSpaceReflections": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "ReflectionEnvironment": {
+          "median": 0.182,
+          "mean": 0.2107,
+          "p95": 0.3925
+        },
+        "PostRenderOpsFX": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "FXSystemPostRenderOpaque": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Translucency": {
+          "median": 0.0,
+          "mean": 0.0246,
+          "p95": 0.0166
+        },
+        "Postprocessing": {
+          "median": 0.0148,
+          "mean": 0.4734,
+          "p95": 1.9494
+        },
+        "TAA": {
+          "median": 0.0,
+          "mean": 0.0486,
+          "p95": 0.2682
+        },
+        "VirtualTextureUpdate": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Unaccounted": {
+          "median": 6.0944,
+          "mean": 5.8791,
+          "p95": 8.9284
+        },
+        "CompositionBeforeBasePass": {
+          "median": 0.0388,
+          "mean": 0.0977,
+          "p95": 0.4657
+        },
+        "Fog": {
+          "median": 0.0656,
+          "mean": 0.0829,
+          "p95": 0.1571
+        }
+      }
+    },
+    {
+      "test": "pass40l",
+      "seed": 712,
+      "preset": "Performance",
+      "sampleSHA256": "d96b29aa84d51834a714975c2c6a0a9e1177ff0fd7c1363378b1454645226fa5",
+      "frames": 1201,
+      "fps": 68.24,
+      "p95FrameFPS": 56.66,
+      "ms": {
+        "game": {
+          "median": 11.9881,
+          "mean": 12.0648,
+          "p95": 13.6808
+        },
+        "render": {
+          "median": 14.621,
+          "mean": 14.6435,
+          "p95": 17.623
+        },
+        "rhi": {
+          "median": 8.3935,
+          "mean": 8.6438,
+          "p95": 12.2343
+        },
+        "gpu": {
+          "median": 13.6856,
+          "mean": 13.6868,
+          "p95": 16.5597
+        },
+        "wall": {
+          "median": 14.5339,
+          "mean": 14.654,
+          "p95": 17.6494
+        }
+      },
+      "matchedWithinOneFrame": 1201,
+      "shift": 0,
+      "matchedWithinOneMicrosecond": 1195,
+      "captureSHA256": "2a0ddc4a1e0cd2550b36aab628aa82665c0a38cbde30a8ca5501ad42bb7c9fc9",
+      "metal": {
+        "SubmitBufferUploads": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "MediaTextureResource": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RayTracingGeometry": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "DistanceFields": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "AllocateRendertargets": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "VisibilityCommands": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "GPUSceneUpdate": {
+          "median": 0.0,
+          "mean": 0.0077,
+          "p95": 0.0261
+        },
+        "FXSystemPreRender": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "BuildRenderingCommandsDeferred": {
+          "median": 0.0865,
+          "mean": 0.1023,
+          "p95": 0.2345
+        },
+        "Prepass": {
+          "median": 0.1858,
+          "mean": 0.2734,
+          "p95": 0.9527
+        },
+        "RenderVelocities": {
+          "median": 0.6284,
+          "mean": 0.6236,
+          "p95": 1.2255
+        },
+        "HZB": {
+          "median": 0.0398,
+          "mean": 0.0544,
+          "p95": 0.1327
+        },
+        "BeginOcclusionTests": {
+          "median": 0.0423,
+          "mean": 0.0654,
+          "p95": 0.1804
+        },
+        "LightGrid": {
+          "median": 0.0288,
+          "mean": 0.0382,
+          "p95": 0.039
+        },
+        "LightFunctionAtlasGeneration": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SkyAtmosphereEditor": {
+          "median": 0.5794,
+          "mean": 0.6129,
+          "p95": 0.824
+        },
+        "Basepass": {
+          "median": 1.0766,
+          "mean": 1.1988,
+          "p95": 2.014
+        },
+        "ShadowDepths": {
+          "median": 0.3685,
+          "mean": 0.4826,
+          "p95": 1.3212
+        },
+        "CompositionPreLighting": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SSAOSetup": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SSAO": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RenderDeferredLighting": {
+          "median": 0.1926,
+          "mean": 0.2774,
+          "p95": 0.6932
+        },
+        "TranslucentLighting": {
+          "median": 0.0359,
+          "mean": 0.0466,
+          "p95": 0.0972
+        },
+        "Lights": {
+          "median": 0.3948,
+          "mean": 0.4815,
+          "p95": 1.0797
+        },
+        "ShadowProjection": {
+          "median": 0.1855,
+          "mean": 0.2354,
+          "p95": 0.4695
+        },
+        "ScreenSpaceReflections": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "ReflectionEnvironment": {
+          "median": 0.193,
+          "mean": 0.2234,
+          "p95": 0.404
+        },
+        "PostRenderOpsFX": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "FXSystemPostRenderOpaque": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Translucency": {
+          "median": 0.0,
+          "mean": 0.0221,
+          "p95": 0.122
+        },
+        "Postprocessing": {
+          "median": 0.4342,
+          "mean": 0.6214,
+          "p95": 2.2651
+        },
+        "TAA": {
+          "median": 0.0,
+          "mean": 0.0615,
+          "p95": 0.3143
+        },
+        "VirtualTextureUpdate": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Unaccounted": {
+          "median": 6.483,
+          "mean": 6.3068,
+          "p95": 9.359
+        },
+        "CompositionBeforeBasePass": {
+          "median": 0.037,
+          "mean": 0.1091,
+          "p95": 0.5503
+        },
+        "Fog": {
+          "median": 0.0651,
+          "mean": 0.081,
+          "p95": 0.1391
+        }
+      }
+    },
+    {
+      "test": "pass40m",
+      "seed": 712,
+      "preset": "Balanced",
+      "sampleSHA256": "dc6326af3b9546ad1d647b3e3165707b947ec5613a39d12904b962e5e0106e65",
+      "frames": 1201,
+      "fps": 57.33,
+      "p95FrameFPS": 49.57,
+      "ms": {
+        "game": {
+          "median": 11.9888,
+          "mean": 12.1437,
+          "p95": 13.8326
+        },
+        "render": {
+          "median": 17.3784,
+          "mean": 17.4354,
+          "p95": 20.1143
+        },
+        "rhi": {
+          "median": 6.335,
+          "mean": 6.5144,
+          "p95": 7.9553
+        },
+        "gpu": {
+          "median": 17.0711,
+          "mean": 17.1622,
+          "p95": 20.3803
+        },
+        "wall": {
+          "median": 17.4062,
+          "mean": 17.4419,
+          "p95": 20.1715
+        }
+      },
+      "matchedWithinOneFrame": 1201,
+      "shift": 0,
+      "matchedWithinOneMicrosecond": 1200,
+      "captureSHA256": "55bae18a70d238b45b61398366e7f9dc65f7f91164e557007607041bfa1ff2fa",
+      "metal": {
+        "SubmitBufferUploads": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "MediaTextureResource": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RayTracingGeometry": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "DistanceFields": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "AllocateRendertargets": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "VisibilityCommands": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "GPUSceneUpdate": {
+          "median": 0.0,
+          "mean": 0.0006,
+          "p95": 0.0
+        },
+        "FXSystemPreRender": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "BuildRenderingCommandsDeferred": {
+          "median": 0.0504,
+          "mean": 0.06,
+          "p95": 0.1074
+        },
+        "Prepass": {
+          "median": 0.1446,
+          "mean": 0.2368,
+          "p95": 0.9597
+        },
+        "RenderVelocities": {
+          "median": 0.5992,
+          "mean": 0.6361,
+          "p95": 1.401
+        },
+        "HZB": {
+          "median": 0.039,
+          "mean": 0.0518,
+          "p95": 0.127
+        },
+        "BeginOcclusionTests": {
+          "median": 0.045,
+          "mean": 0.0678,
+          "p95": 0.238
+        },
+        "LightGrid": {
+          "median": 0.0283,
+          "mean": 0.0293,
+          "p95": 0.0369
+        },
+        "LightFunctionAtlasGeneration": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SkyAtmosphereEditor": {
+          "median": 0.5775,
+          "mean": 0.6205,
+          "p95": 0.8763
+        },
+        "Basepass": {
+          "median": 1.0971,
+          "mean": 1.2204,
+          "p95": 1.9802
+        },
+        "ShadowDepths": {
+          "median": 0.6545,
+          "mean": 0.7463,
+          "p95": 1.5412
+        },
+        "CompositionPreLighting": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SSAOSetup": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SSAO": {
+          "median": 0.2246,
+          "mean": 0.21,
+          "p95": 0.3064
+        },
+        "RenderDeferredLighting": {
+          "median": 0.37,
+          "mean": 0.5615,
+          "p95": 1.6008
+        },
+        "TranslucentLighting": {
+          "median": 0.0522,
+          "mean": 0.0671,
+          "p95": 0.134
+        },
+        "Lights": {
+          "median": 0.3826,
+          "mean": 0.4755,
+          "p95": 1.051
+        },
+        "ShadowProjection": {
+          "median": 0.2322,
+          "mean": 0.3107,
+          "p95": 0.6767
+        },
+        "ScreenSpaceReflections": {
+          "median": 0.0825,
+          "mean": 0.1262,
+          "p95": 0.3354
+        },
+        "ReflectionEnvironment": {
+          "median": 0.2133,
+          "mean": 0.2629,
+          "p95": 0.5178
+        },
+        "PostRenderOpsFX": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "FXSystemPostRenderOpaque": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Translucency": {
+          "median": 0.0,
+          "mean": 0.1005,
+          "p95": 0.6513
+        },
+        "Postprocessing": {
+          "median": 1.2871,
+          "mean": 1.4628,
+          "p95": 3.8167
+        },
+        "TAA": {
+          "median": 0.0,
+          "mean": 0.0792,
+          "p95": 0.3232
+        },
+        "VirtualTextureUpdate": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Unaccounted": {
+          "median": 7.262,
+          "mean": 7.2756,
+          "p95": 10.2648
+        },
+        "CompositionBeforeBasePass": {
+          "median": 0.0365,
+          "mean": 0.1037,
+          "p95": 0.5605
+        },
+        "DepthOfField": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Fog": {
+          "median": 0.0646,
+          "mean": 0.094,
+          "p95": 0.2253
+        }
+      }
+    },
+    {
+      "test": "pass40n",
+      "seed": 712,
+      "preset": "Quality",
+      "sampleSHA256": "2007e9167af6abd29ef6e00bdcd7b84b8bf3dc08728d6e49257dc787885d8b9a",
+      "frames": 1201,
+      "fps": 51.83,
+      "p95FrameFPS": 43.88,
+      "ms": {
+        "game": {
+          "median": 12.1186,
+          "mean": 12.3535,
+          "p95": 14.4372
+        },
+        "render": {
+          "median": 19.1988,
+          "mean": 19.2848,
+          "p95": 22.7685
+        },
+        "rhi": {
+          "median": 6.3464,
+          "mean": 6.4962,
+          "p95": 7.8079
+        },
+        "gpu": {
+          "median": 18.3677,
+          "mean": 18.4573,
+          "p95": 22.1128
+        },
+        "wall": {
+          "median": 19.113,
+          "mean": 19.2938,
+          "p95": 22.7898
+        }
+      },
+      "matchedWithinOneFrame": 1201,
+      "shift": 0,
+      "matchedWithinOneMicrosecond": 1200,
+      "captureSHA256": "cf7d69ab7b9b023c23048d86539b0caec8fd895b0f5a9c414b8d6a1baecdd5cb",
+      "metal": {
+        "SubmitBufferUploads": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "MediaTextureResource": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RayTracingGeometry": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "DistanceFields": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "AllocateRendertargets": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "VisibilityCommands": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "GPUSceneUpdate": {
+          "median": 0.0,
+          "mean": 0.0004,
+          "p95": 0.0
+        },
+        "FXSystemPreRender": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "BuildRenderingCommandsDeferred": {
+          "median": 0.0492,
+          "mean": 0.0623,
+          "p95": 0.1245
+        },
+        "Prepass": {
+          "median": 0.167,
+          "mean": 0.263,
+          "p95": 0.9371
+        },
+        "RenderVelocities": {
+          "median": 0.7008,
+          "mean": 0.6641,
+          "p95": 1.2374
+        },
+        "HZB": {
+          "median": 0.0387,
+          "mean": 0.051,
+          "p95": 0.1197
+        },
+        "BeginOcclusionTests": {
+          "median": 0.0382,
+          "mean": 0.0599,
+          "p95": 0.1689
+        },
+        "LightGrid": {
+          "median": 0.0285,
+          "mean": 0.0331,
+          "p95": 0.0402
+        },
+        "LightFunctionAtlasGeneration": {
+          "median": 0.0022,
+          "mean": 0.0349,
+          "p95": 0.182
+        },
+        "SkyAtmosphereEditor": {
+          "median": 0.5754,
+          "mean": 0.61,
+          "p95": 0.8541
+        },
+        "Basepass": {
+          "median": 1.1324,
+          "mean": 1.2469,
+          "p95": 2.0716
+        },
+        "ShadowDepths": {
+          "median": 0.9151,
+          "mean": 1.0729,
+          "p95": 2.2082
+        },
+        "CompositionPreLighting": {
+          "median": 0.0003,
+          "mean": 0.0228,
+          "p95": 0.1552
+        },
+        "SSAOSetup": {
+          "median": 0.0295,
+          "mean": 0.0397,
+          "p95": 0.0955
+        },
+        "SSAO": {
+          "median": 0.2834,
+          "mean": 0.3522,
+          "p95": 0.5575
+        },
+        "RenderDeferredLighting": {
+          "median": 1.0125,
+          "mean": 1.2703,
+          "p95": 2.6785
+        },
+        "TranslucentLighting": {
+          "median": 0.0948,
+          "mean": 0.1137,
+          "p95": 0.1895
+        },
+        "Lights": {
+          "median": 0.4313,
+          "mean": 0.5736,
+          "p95": 1.4316
+        },
+        "ShadowProjection": {
+          "median": 0.2822,
+          "mean": 0.413,
+          "p95": 1.004
+        },
+        "ScreenSpaceReflections": {
+          "median": 0.1,
+          "mean": 0.178,
+          "p95": 0.6716
+        },
+        "ReflectionEnvironment": {
+          "median": 0.2233,
+          "mean": 0.2735,
+          "p95": 0.5701
+        },
+        "PostRenderOpsFX": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "FXSystemPostRenderOpaque": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Translucency": {
+          "median": 0.0,
+          "mean": 0.0845,
+          "p95": 0.6065
+        },
+        "Postprocessing": {
+          "median": 0.937,
+          "mean": 1.1157,
+          "p95": 2.9872
+        },
+        "TAA": {
+          "median": 0.0,
+          "mean": 0.0751,
+          "p95": 0.3103
+        },
+        "VirtualTextureUpdate": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Unaccounted": {
+          "median": 7.9253,
+          "mean": 7.7999,
+          "p95": 11.2185
+        },
+        "CompositionBeforeBasePass": {
+          "median": 0.0367,
+          "mean": 0.0511,
+          "p95": 0.212
+        },
+        "DepthOfField": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Fog": {
+          "median": 0.0665,
+          "mean": 0.1191,
+          "p95": 0.3133
+        }
+      }
+    }
+  ],
+  "timingOnly": [
+    {
+      "test": "pass40o",
+      "seed": 8179,
+      "preset": "Quality",
+      "sampleSHA256": "7e755fe61f1bcf3ae30eb43124099d80d7ce3882aa69d68b666c0b6d33ac29a1",
+      "frames": 1201,
+      "fps": 41.44,
+      "p95FrameFPS": 31.16,
+      "ms": {
+        "game": {
+          "median": 11.862,
+          "mean": 12.1022,
+          "p95": 13.8255
+        },
+        "render": {
+          "median": 23.6895,
+          "mean": 24.0756,
+          "p95": 31.974
+        },
+        "rhi": {
+          "median": 19.3083,
+          "mean": 19.194,
+          "p95": 25.8504
+        },
+        "gpu": {
+          "median": 18.9039,
+          "mean": 19.0901,
+          "p95": 23.4307
+        },
+        "wall": {
+          "median": 23.6792,
+          "mean": 24.133,
+          "p95": 32.0955
+        }
+      }
+    },
+    {
+      "test": "pass40p",
+      "seed": 8179,
+      "preset": "Performance",
+      "sampleSHA256": "76a680056f731c66414930eb48614c8276bdcb119f63e48414c1d783240f4a4d",
+      "frames": 1201,
+      "fps": 63.45,
+      "p95FrameFPS": 51.74,
+      "ms": {
+        "game": {
+          "median": 11.659,
+          "mean": 11.9766,
+          "p95": 13.8845
+        },
+        "render": {
+          "median": 15.6552,
+          "mean": 15.4418,
+          "p95": 19.0595
+        },
+        "rhi": {
+          "median": 7.1722,
+          "mean": 7.5066,
+          "p95": 10.2387
+        },
+        "gpu": {
+          "median": 14.9026,
+          "mean": 14.5746,
+          "p95": 17.9182
+        },
+        "wall": {
+          "median": 15.6739,
+          "mean": 15.7613,
+          "p95": 19.3278
+        }
+      }
+    },
+    {
+      "test": "pass40q",
+      "seed": 712,
+      "preset": "Performance",
+      "sampleSHA256": "b57868a3efdd71305f5cb9af5a6754471ff4c8090e3040dc0b4b2a82606cd625",
+      "frames": 1201,
+      "fps": 66.56,
+      "p95FrameFPS": 53.46,
+      "ms": {
+        "game": {
+          "median": 11.6587,
+          "mean": 11.8449,
+          "p95": 13.8225
+        },
+        "render": {
+          "median": 15.1666,
+          "mean": 14.9893,
+          "p95": 18.6483
+        },
+        "rhi": {
+          "median": 7.9395,
+          "mean": 7.9973,
+          "p95": 10.8343
+        },
+        "gpu": {
+          "median": 14.005,
+          "mean": 13.5877,
+          "p95": 17.7513
+        },
+        "wall": {
+          "median": 15.1604,
+          "mean": 15.0233,
+          "p95": 18.7046
+        }
+      }
+    },
+    {
+      "test": "pass40r",
+      "seed": 712,
+      "preset": "Quality",
+      "sampleSHA256": "2d2524d41a7aeb47bab325c10c15aa0fddf0a4a61cc43c30c4e057f14c9e910e",
+      "frames": 1201,
+      "fps": 49.27,
+      "p95FrameFPS": 39.74,
+      "ms": {
+        "game": {
+          "median": 12.1616,
+          "mean": 12.3328,
+          "p95": 14.1962
+        },
+        "render": {
+          "median": 20.2608,
+          "mean": 20.2895,
+          "p95": 25.1799
+        },
+        "rhi": {
+          "median": 15.1337,
+          "mean": 15.2861,
+          "p95": 19.5017
+        },
+        "gpu": {
+          "median": 19.0621,
+          "mean": 19.2836,
+          "p95": 23.8152
+        },
+        "wall": {
+          "median": 20.2616,
+          "mean": 20.2952,
+          "p95": 25.1605
+        }
+      }
+    }
+  ],
+  "applied": [
+    {
+      "test": "pass41a",
+      "seed": 712,
+      "preset": "Quality",
+      "sampleSHA256": "0b572761eed6e19437120fe62abbf2089b75abf9d2e960df865a448f199c44e6",
+      "frames": 1201,
+      "fps": 87.64,
+      "p95FrameFPS": 75.57,
+      "ms": {
+        "game": {
+          "median": 10.9759,
+          "mean": 11.1156,
+          "p95": 12.9041
+        },
+        "render": {
+          "median": 8.9465,
+          "mean": 9.4888,
+          "p95": 12.4811
+        },
+        "rhi": {
+          "median": 7.2887,
+          "mean": 7.6136,
+          "p95": 9.8682
+        },
+        "gpu": {
+          "median": 9.5168,
+          "mean": 9.7047,
+          "p95": 11.6953
+        },
+        "wall": {
+          "median": 11.2178,
+          "mean": 11.41,
+          "p95": 13.2332
+        }
+      },
+      "matchedWithinOneFrame": 1183,
+      "shift": 0,
+      "matchedWithinOneMicrosecond": 1144,
+      "captureSHA256": "2773db589468e724d7380d57477411c0a1a82f384bd7c79cbba1bce0dbf525aa",
+      "metal": {
+        "SubmitBufferUploads": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "MediaTextureResource": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RayTracingGeometry": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "DistanceFields": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "AllocateRendertargets": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "VisibilityCommands": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "GPUSceneUpdate": {
+          "median": 0.022,
+          "mean": 0.0278,
+          "p95": 0.038
+        },
+        "FXSystemPreRender": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "BuildRenderingCommandsDeferred": {
+          "median": 0.1561,
+          "mean": 0.1628,
+          "p95": 0.2415
+        },
+        "Prepass": {
+          "median": 0.116,
+          "mean": 0.1331,
+          "p95": 0.2603
+        },
+        "RenderVelocities": {
+          "median": 0.5726,
+          "mean": 0.5746,
+          "p95": 0.7663
+        },
+        "HZB": {
+          "median": 0.0371,
+          "mean": 0.0376,
+          "p95": 0.0403
+        },
+        "BeginOcclusionTests": {
+          "median": 0.038,
+          "mean": 0.0396,
+          "p95": 0.0562
+        },
+        "LightGrid": {
+          "median": 0.0349,
+          "mean": 0.0646,
+          "p95": 0.1472
+        },
+        "LightFunctionAtlasGeneration": {
+          "median": 0.0053,
+          "mean": 0.0094,
+          "p95": 0.067
+        },
+        "SkyAtmosphereEditor": {
+          "median": 0.5664,
+          "mean": 0.5749,
+          "p95": 0.6771
+        },
+        "Basepass": {
+          "median": 0.9899,
+          "mean": 1.0313,
+          "p95": 1.59
+        },
+        "ShadowDepths": {
+          "median": 0.6842,
+          "mean": 0.7137,
+          "p95": 0.9125
+        },
+        "CompositionPreLighting": {
+          "median": 0.0003,
+          "mean": 0.0006,
+          "p95": 0.0003
+        },
+        "SSAOSetup": {
+          "median": 0.0259,
+          "mean": 0.0264,
+          "p95": 0.0297
+        },
+        "SSAO": {
+          "median": 0.2692,
+          "mean": 0.3448,
+          "p95": 0.464
+        },
+        "RenderDeferredLighting": {
+          "median": 0.6316,
+          "mean": 0.6399,
+          "p95": 0.6784
+        },
+        "TranslucentLighting": {
+          "median": 0.089,
+          "mean": 0.0895,
+          "p95": 0.092
+        },
+        "Lights": {
+          "median": 0.2643,
+          "mean": 0.3268,
+          "p95": 0.6003
+        },
+        "ShadowProjection": {
+          "median": 0.2649,
+          "mean": 0.2666,
+          "p95": 0.2828
+        },
+        "ScreenSpaceReflections": {
+          "median": 0.0748,
+          "mean": 0.0773,
+          "p95": 0.1032
+        },
+        "ReflectionEnvironment": {
+          "median": 0.2184,
+          "mean": 0.2184,
+          "p95": 0.2288
+        },
+        "PostRenderOpsFX": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "FXSystemPostRenderOpaque": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Translucency": {
+          "median": 0.0,
+          "mean": 0.0048,
+          "p95": 0.0362
+        },
+        "Postprocessing": {
+          "median": 0.483,
+          "mean": 0.3657,
+          "p95": 0.4939
+        },
+        "TAA": {
+          "median": 0.0802,
+          "mean": 0.0939,
+          "p95": 0.2481
+        },
+        "VirtualTextureUpdate": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Unaccounted": {
+          "median": 2.56,
+          "mean": 2.7458,
+          "p95": 4.5977
+        },
+        "CompositionBeforeBasePass": {
+          "median": 0.034,
+          "mean": 0.0313,
+          "p95": 0.0397
+        },
+        "DepthOfField": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Fog": {
+          "median": 0.0646,
+          "mean": 0.0649,
+          "p95": 0.0665
+        }
+      }
+    },
+    {
+      "test": "pass41b",
+      "seed": 712,
+      "preset": "Balanced",
+      "sampleSHA256": "8c4eb07233414d8e2f20f47e17a9daf23d84200742ad9170a98aaaa134bc6d8a",
+      "frames": 1201,
+      "fps": 82.34,
+      "p95FrameFPS": 70.12,
+      "ms": {
+        "game": {
+          "median": 11.5673,
+          "mean": 11.9737,
+          "p95": 13.9491
+        },
+        "render": {
+          "median": 7.1718,
+          "mean": 7.6868,
+          "p95": 9.4455
+        },
+        "rhi": {
+          "median": 6.1866,
+          "mean": 6.5821,
+          "p95": 8.2127
+        },
+        "gpu": {
+          "median": 9.9067,
+          "mean": 10.172,
+          "p95": 12.4065
+        },
+        "wall": {
+          "median": 11.6513,
+          "mean": 12.1444,
+          "p95": 14.2619
+        }
+      },
+      "matchedWithinOneFrame": 1189,
+      "shift": 0,
+      "matchedWithinOneMicrosecond": 1143,
+      "captureSHA256": "10e36d35be3edf9d8ec27c8e58fa807450d30d6b4b3bedfff4c7dbbb63c2b495",
+      "metal": {
+        "SubmitBufferUploads": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "MediaTextureResource": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RayTracingGeometry": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "DistanceFields": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "AllocateRendertargets": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "VisibilityCommands": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "GPUSceneUpdate": {
+          "median": 0.0221,
+          "mean": 0.0324,
+          "p95": 0.0988
+        },
+        "FXSystemPreRender": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "BuildRenderingCommandsDeferred": {
+          "median": 0.1001,
+          "mean": 0.1145,
+          "p95": 0.1828
+        },
+        "Prepass": {
+          "median": 0.1355,
+          "mean": 0.165,
+          "p95": 0.3783
+        },
+        "RenderVelocities": {
+          "median": 0.639,
+          "mean": 0.6214,
+          "p95": 0.9024
+        },
+        "HZB": {
+          "median": 0.0379,
+          "mean": 0.0393,
+          "p95": 0.049
+        },
+        "BeginOcclusionTests": {
+          "median": 0.0407,
+          "mean": 0.0421,
+          "p95": 0.0615
+        },
+        "LightGrid": {
+          "median": 0.0336,
+          "mean": 0.0657,
+          "p95": 0.172
+        },
+        "SkyAtmosphereEditor": {
+          "median": 0.5696,
+          "mean": 0.5789,
+          "p95": 0.6829
+        },
+        "Basepass": {
+          "median": 1.0295,
+          "mean": 1.1548,
+          "p95": 1.9223
+        },
+        "ShadowDepths": {
+          "median": 0.5763,
+          "mean": 0.581,
+          "p95": 0.729
+        },
+        "CompositionPreLighting": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SSAO": {
+          "median": 0.1544,
+          "mean": 0.1862,
+          "p95": 0.2428
+        },
+        "RenderDeferredLighting": {
+          "median": 0.2876,
+          "mean": 0.2915,
+          "p95": 0.3184
+        },
+        "TranslucentLighting": {
+          "median": 0.0492,
+          "mean": 0.0526,
+          "p95": 0.0727
+        },
+        "Lights": {
+          "median": 0.3275,
+          "mean": 0.3482,
+          "p95": 0.5979
+        },
+        "ShadowProjection": {
+          "median": 0.2199,
+          "mean": 0.2207,
+          "p95": 0.2386
+        },
+        "ScreenSpaceReflections": {
+          "median": 0.071,
+          "mean": 0.0732,
+          "p95": 0.0936
+        },
+        "ReflectionEnvironment": {
+          "median": 0.2079,
+          "mean": 0.2027,
+          "p95": 0.2212
+        },
+        "PostRenderOpsFX": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "FXSystemPostRenderOpaque": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Translucency": {
+          "median": 0.0,
+          "mean": 0.0062,
+          "p95": 0.0
+        },
+        "Postprocessing": {
+          "median": 0.0,
+          "mean": 0.2436,
+          "p95": 0.7486
+        },
+        "TAA": {
+          "median": 0.0,
+          "mean": 0.0402,
+          "p95": 0.2428
+        },
+        "VirtualTextureUpdate": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Unaccounted": {
+          "median": 3.8488,
+          "mean": 3.9676,
+          "p95": 5.9058
+        },
+        "CompositionBeforeBasePass": {
+          "median": 0.0347,
+          "mean": 0.0371,
+          "p95": 0.0952
+        },
+        "DepthOfField": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Fog": {
+          "median": 0.065,
+          "mean": 0.0658,
+          "p95": 0.0683
+        }
+      }
+    },
+    {
+      "test": "pass41c",
+      "seed": 712,
+      "preset": "Performance",
+      "sampleSHA256": "c7c8fa0698fdaa7eab1905c82fb18018793f19b18ff47c36882851320d1fa281",
+      "frames": 1201,
+      "fps": 85.22,
+      "p95FrameFPS": 73.22,
+      "ms": {
+        "game": {
+          "median": 11.392,
+          "mean": 11.5138,
+          "p95": 13.3218
+        },
+        "render": {
+          "median": 7.3532,
+          "mean": 7.7898,
+          "p95": 11.9534
+        },
+        "rhi": {
+          "median": 6.5645,
+          "mean": 6.8078,
+          "p95": 8.7218
+        },
+        "gpu": {
+          "median": 9.2925,
+          "mean": 9.4558,
+          "p95": 11.9793
+        },
+        "wall": {
+          "median": 11.5162,
+          "mean": 11.734,
+          "p95": 13.6569
+        }
+      },
+      "matchedWithinOneFrame": 1196,
+      "shift": 0,
+      "matchedWithinOneMicrosecond": 1104,
+      "captureSHA256": "7ab734b7f7ba980ef12ba10a7055b089adc9c082e1d26cfc904ef4dfbddd1603",
+      "metal": {
+        "SubmitBufferUploads": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "MediaTextureResource": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RayTracingGeometry": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "DistanceFields": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "AllocateRendertargets": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "VisibilityCommands": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "GPUSceneUpdate": {
+          "median": 0.0219,
+          "mean": 0.0357,
+          "p95": 0.0895
+        },
+        "FXSystemPreRender": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "BuildRenderingCommandsDeferred": {
+          "median": 0.1,
+          "mean": 0.1181,
+          "p95": 0.1913
+        },
+        "Prepass": {
+          "median": 0.1336,
+          "mean": 0.1651,
+          "p95": 0.357
+        },
+        "RenderVelocities": {
+          "median": 0.6611,
+          "mean": 0.6395,
+          "p95": 0.9095
+        },
+        "HZB": {
+          "median": 0.0377,
+          "mean": 0.0391,
+          "p95": 0.0503
+        },
+        "BeginOcclusionTests": {
+          "median": 0.0386,
+          "mean": 0.0412,
+          "p95": 0.0608
+        },
+        "LightGrid": {
+          "median": 0.033,
+          "mean": 0.0704,
+          "p95": 0.1804
+        },
+        "SkyAtmosphereEditor": {
+          "median": 0.5698,
+          "mean": 0.5793,
+          "p95": 0.6813
+        },
+        "Basepass": {
+          "median": 1.0365,
+          "mean": 1.1655,
+          "p95": 1.933
+        },
+        "ShadowDepths": {
+          "median": 0.2846,
+          "mean": 0.2993,
+          "p95": 0.3906
+        },
+        "RenderDeferredLighting": {
+          "median": 0.1782,
+          "mean": 0.1838,
+          "p95": 0.2028
+        },
+        "TranslucentLighting": {
+          "median": 0.0343,
+          "mean": 0.0347,
+          "p95": 0.0355
+        },
+        "Lights": {
+          "median": 0.3783,
+          "mean": 0.3933,
+          "p95": 0.6204
+        },
+        "ShadowProjection": {
+          "median": 0.1757,
+          "mean": 0.1755,
+          "p95": 0.1864
+        },
+        "PostRenderOpsFX": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "FXSystemPostRenderOpaque": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Translucency": {
+          "median": 0.0,
+          "mean": 0.0197,
+          "p95": 0.0156
+        },
+        "Postprocessing": {
+          "median": 0.0,
+          "mean": 0.2484,
+          "p95": 0.6812
+        },
+        "TAA": {
+          "median": 0.0,
+          "mean": 0.0412,
+          "p95": 0.2453
+        },
+        "VirtualTextureUpdate": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "ReflectionEnvironment": {
+          "median": 0.1868,
+          "mean": 0.1824,
+          "p95": 0.2012
+        },
+        "Unaccounted": {
+          "median": 3.8715,
+          "mean": 3.9593,
+          "p95": 5.8211
+        },
+        "CompositionBeforeBasePass": {
+          "median": 0.0365,
+          "mean": 0.0398,
+          "p95": 0.107
+        },
+        "Fog": {
+          "median": 0.064,
+          "mean": 0.0664,
+          "p95": 0.0671
+        }
+      }
+    },
+    {
+      "test": "pass41d",
+      "seed": 8179,
+      "preset": "Performance",
+      "sampleSHA256": "da1fe55aee676ca09ef24782fc6f178b499ceee7c8e2e6f50ec63c5cb142d407",
+      "frames": 1201,
+      "fps": 88.08,
+      "p95FrameFPS": 77.06,
+      "ms": {
+        "game": {
+          "median": 11.0508,
+          "mean": 11.1316,
+          "p95": 12.6456
+        },
+        "render": {
+          "median": 7.1679,
+          "mean": 7.3475,
+          "p95": 8.5067
+        },
+        "rhi": {
+          "median": 6.2637,
+          "mean": 6.4146,
+          "p95": 7.7097
+        },
+        "gpu": {
+          "median": 9.2392,
+          "mean": 9.3768,
+          "p95": 11.1514
+        },
+        "wall": {
+          "median": 11.2041,
+          "mean": 11.3535,
+          "p95": 12.9777
+        }
+      },
+      "matchedWithinOneFrame": 1195,
+      "shift": 0,
+      "matchedWithinOneMicrosecond": 1160,
+      "captureSHA256": "5c66986dd93aaf49c305f17ea2833ee013df81150eb6374f9ded56e07979d161",
+      "metal": {
+        "SubmitBufferUploads": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "MediaTextureResource": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RayTracingGeometry": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "DistanceFields": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "AllocateRendertargets": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "VisibilityCommands": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "GPUSceneUpdate": {
+          "median": 0.0222,
+          "mean": 0.0347,
+          "p95": 0.0747
+        },
+        "FXSystemPreRender": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "BuildRenderingCommandsDeferred": {
+          "median": 0.1077,
+          "mean": 0.1353,
+          "p95": 0.2163
+        },
+        "Prepass": {
+          "median": 0.1487,
+          "mean": 0.1509,
+          "p95": 0.209
+        },
+        "RenderVelocities": {
+          "median": 0.8928,
+          "mean": 0.8821,
+          "p95": 1.0818
+        },
+        "HZB": {
+          "median": 0.0374,
+          "mean": 0.04,
+          "p95": 0.0582
+        },
+        "BeginOcclusionTests": {
+          "median": 0.0345,
+          "mean": 0.0346,
+          "p95": 0.0461
+        },
+        "LightGrid": {
+          "median": 0.0331,
+          "mean": 0.0575,
+          "p95": 0.166
+        },
+        "SkyAtmosphereEditor": {
+          "median": 0.5694,
+          "mean": 0.5787,
+          "p95": 0.6819
+        },
+        "Basepass": {
+          "median": 1.2058,
+          "mean": 1.2171,
+          "p95": 1.4537
+        },
+        "ShadowDepths": {
+          "median": 0.3324,
+          "mean": 0.3357,
+          "p95": 0.3909
+        },
+        "RenderDeferredLighting": {
+          "median": 0.1636,
+          "mean": 0.1679,
+          "p95": 0.1819
+        },
+        "TranslucentLighting": {
+          "median": 0.0337,
+          "mean": 0.0342,
+          "p95": 0.0353
+        },
+        "Lights": {
+          "median": 0.2634,
+          "mean": 0.2738,
+          "p95": 0.3421
+        },
+        "ShadowProjection": {
+          "median": 0.1777,
+          "mean": 0.1765,
+          "p95": 0.1873
+        },
+        "PostRenderOpsFX": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "FXSystemPostRenderOpaque": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Translucency": {
+          "median": 0.0,
+          "mean": 0.0197,
+          "p95": 0.0
+        },
+        "Postprocessing": {
+          "median": 0.0,
+          "mean": 0.2291,
+          "p95": 0.6328
+        },
+        "TAA": {
+          "median": 0.0,
+          "mean": 0.0357,
+          "p95": 0.2125
+        },
+        "VirtualTextureUpdate": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "ReflectionEnvironment": {
+          "median": 0.1755,
+          "mean": 0.1764,
+          "p95": 0.1871
+        },
+        "Unaccounted": {
+          "median": 3.5837,
+          "mean": 3.693,
+          "p95": 5.4637
+        },
+        "CompositionBeforeBasePass": {
+          "median": 0.0373,
+          "mean": 0.0465,
+          "p95": 0.0923
+        },
+        "Fog": {
+          "median": 0.0641,
+          "mean": 0.0644,
+          "p95": 0.0658
+        }
+      }
+    },
+    {
+      "test": "pass41e",
+      "seed": 8179,
+      "preset": "Balanced",
+      "sampleSHA256": "3eb5bdb79bb9c29494f28b5a7a3ba868f6b95cdb2b2a21e3023cf1366dd296f9",
+      "frames": 1201,
+      "fps": 88.63,
+      "p95FrameFPS": 77.37,
+      "ms": {
+        "game": {
+          "median": 10.9198,
+          "mean": 11.0271,
+          "p95": 12.7163
+        },
+        "render": {
+          "median": 7.6443,
+          "mean": 8.3155,
+          "p95": 12.0442
+        },
+        "rhi": {
+          "median": 6.4852,
+          "mean": 6.8729,
+          "p95": 9.2936
+        },
+        "gpu": {
+          "median": 9.8335,
+          "mean": 9.9712,
+          "p95": 11.8668
+        },
+        "wall": {
+          "median": 11.0821,
+          "mean": 11.2828,
+          "p95": 12.9244
+        }
+      },
+      "matchedWithinOneFrame": 1183,
+      "shift": 0,
+      "matchedWithinOneMicrosecond": 1136,
+      "captureSHA256": "bb22e3b15c90cb4c07967d3706ae5a995915229b7f761e9c38fc596ac9599c2b",
+      "metal": {
+        "SubmitBufferUploads": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "MediaTextureResource": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RayTracingGeometry": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "DistanceFields": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "AllocateRendertargets": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "VisibilityCommands": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "GPUSceneUpdate": {
+          "median": 0.0218,
+          "mean": 0.0264,
+          "p95": 0.0953
+        },
+        "FXSystemPreRender": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "BuildRenderingCommandsDeferred": {
+          "median": 0.0999,
+          "mean": 0.1084,
+          "p95": 0.1915
+        },
+        "Prepass": {
+          "median": 0.1458,
+          "mean": 0.144,
+          "p95": 0.2335
+        },
+        "RenderVelocities": {
+          "median": 0.892,
+          "mean": 0.8731,
+          "p95": 1.1054
+        },
+        "HZB": {
+          "median": 0.0382,
+          "mean": 0.0415,
+          "p95": 0.0625
+        },
+        "BeginOcclusionTests": {
+          "median": 0.0358,
+          "mean": 0.0349,
+          "p95": 0.0462
+        },
+        "LightGrid": {
+          "median": 0.027,
+          "mean": 0.0571,
+          "p95": 0.1693
+        },
+        "SkyAtmosphereEditor": {
+          "median": 0.5692,
+          "mean": 0.5809,
+          "p95": 0.681
+        },
+        "Basepass": {
+          "median": 1.2105,
+          "mean": 1.2201,
+          "p95": 1.4352
+        },
+        "ShadowDepths": {
+          "median": 0.608,
+          "mean": 0.6162,
+          "p95": 0.6895
+        },
+        "CompositionPreLighting": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "SSAO": {
+          "median": 0.1463,
+          "mean": 0.1465,
+          "p95": 0.151
+        },
+        "RenderDeferredLighting": {
+          "median": 0.2787,
+          "mean": 0.2853,
+          "p95": 0.3054
+        },
+        "TranslucentLighting": {
+          "median": 0.0491,
+          "mean": 0.0497,
+          "p95": 0.0527
+        },
+        "Lights": {
+          "median": 0.2479,
+          "mean": 0.2588,
+          "p95": 0.3223
+        },
+        "ShadowProjection": {
+          "median": 0.2228,
+          "mean": 0.2225,
+          "p95": 0.2347
+        },
+        "ScreenSpaceReflections": {
+          "median": 0.05,
+          "mean": 0.0508,
+          "p95": 0.054
+        },
+        "ReflectionEnvironment": {
+          "median": 0.1906,
+          "mean": 0.1914,
+          "p95": 0.2018
+        },
+        "PostRenderOpsFX": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "FXSystemPostRenderOpaque": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Translucency": {
+          "median": 0.0,
+          "mean": 0.017,
+          "p95": 0.0
+        },
+        "Postprocessing": {
+          "median": 0.0,
+          "mean": 0.2185,
+          "p95": 0.5745
+        },
+        "TAA": {
+          "median": 0.0,
+          "mean": 0.0354,
+          "p95": 0.2171
+        },
+        "VirtualTextureUpdate": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Unaccounted": {
+          "median": 3.4416,
+          "mean": 3.5401,
+          "p95": 5.27
+        },
+        "CompositionBeforeBasePass": {
+          "median": 0.0374,
+          "mean": 0.0558,
+          "p95": 0.1296
+        },
+        "DepthOfField": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Fog": {
+          "median": 0.065,
+          "mean": 0.0659,
+          "p95": 0.068
+        }
+      }
+    },
+    {
+      "test": "pass41f",
+      "seed": 8179,
+      "preset": "Quality",
+      "sampleSHA256": "adfd81e8cbd6094ea95a75784ffa74ff5ac909b8e2096005f5d23c85490a24e7",
+      "frames": 1201,
+      "fps": 84.27,
+      "p95FrameFPS": 73.63,
+      "ms": {
+        "game": {
+          "median": 11.1935,
+          "mean": 11.2747,
+          "p95": 12.8449
+        },
+        "render": {
+          "median": 10.7464,
+          "mean": 10.2269,
+          "p95": 13.4542
+        },
+        "rhi": {
+          "median": 7.0938,
+          "mean": 7.4201,
+          "p95": 9.8763
+        },
+        "gpu": {
+          "median": 10.9379,
+          "mean": 11.0503,
+          "p95": 13.1355
+        },
+        "wall": {
+          "median": 11.6913,
+          "mean": 11.8662,
+          "p95": 13.5816
+        }
+      },
+      "matchedWithinOneFrame": 1181,
+      "shift": 0,
+      "matchedWithinOneMicrosecond": 1131,
+      "captureSHA256": "71d5f769e8b84232dc415be45da760a479e85c704fac3b04cf7ef3b29d2f1355",
+      "metal": {
+        "SubmitBufferUploads": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "MediaTextureResource": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "RayTracingGeometry": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "DistanceFields": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "AllocateRendertargets": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "VisibilityCommands": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "GPUSceneUpdate": {
+          "median": 0.0,
+          "mean": 0.0099,
+          "p95": 0.0282
+        },
+        "FXSystemPreRender": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "BuildRenderingCommandsDeferred": {
+          "median": 0.0486,
+          "mean": 0.075,
+          "p95": 0.1596
+        },
+        "Prepass": {
+          "median": 0.115,
+          "mean": 0.1259,
+          "p95": 0.3588
+        },
+        "RenderVelocities": {
+          "median": 0.8311,
+          "mean": 0.7758,
+          "p95": 1.1057
+        },
+        "HZB": {
+          "median": 0.0384,
+          "mean": 0.0401,
+          "p95": 0.0537
+        },
+        "BeginOcclusionTests": {
+          "median": 0.035,
+          "mean": 0.0362,
+          "p95": 0.0463
+        },
+        "LightGrid": {
+          "median": 0.0258,
+          "mean": 0.0377,
+          "p95": 0.0395
+        },
+        "LightFunctionAtlasGeneration": {
+          "median": 0.0022,
+          "mean": 0.0527,
+          "p95": 0.4354
+        },
+        "SkyAtmosphereEditor": {
+          "median": 0.5735,
+          "mean": 0.5887,
+          "p95": 0.688
+        },
+        "Basepass": {
+          "median": 1.219,
+          "mean": 1.2304,
+          "p95": 1.4629
+        },
+        "ShadowDepths": {
+          "median": 0.644,
+          "mean": 0.6414,
+          "p95": 0.7089
+        },
+        "CompositionPreLighting": {
+          "median": 0.0003,
+          "mean": 0.0006,
+          "p95": 0.0025
+        },
+        "SSAOSetup": {
+          "median": 0.0283,
+          "mean": 0.0285,
+          "p95": 0.0319
+        },
+        "SSAO": {
+          "median": 0.2593,
+          "mean": 0.2589,
+          "p95": 0.2677
+        },
+        "RenderDeferredLighting": {
+          "median": 0.6308,
+          "mean": 0.6436,
+          "p95": 0.678
+        },
+        "TranslucentLighting": {
+          "median": 0.0895,
+          "mean": 0.0922,
+          "p95": 0.1068
+        },
+        "Lights": {
+          "median": 0.2525,
+          "mean": 0.2655,
+          "p95": 0.3328
+        },
+        "ShadowProjection": {
+          "median": 0.2726,
+          "mean": 0.2735,
+          "p95": 0.2878
+        },
+        "ScreenSpaceReflections": {
+          "median": 0.0605,
+          "mean": 0.0623,
+          "p95": 0.0686
+        },
+        "ReflectionEnvironment": {
+          "median": 0.1995,
+          "mean": 0.2023,
+          "p95": 0.2115
+        },
+        "PostRenderOpsFX": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "FXSystemPostRenderOpaque": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Translucency": {
+          "median": 0.0,
+          "mean": 0.018,
+          "p95": 0.0
+        },
+        "Postprocessing": {
+          "median": 0.2484,
+          "mean": 0.2832,
+          "p95": 0.8177
+        },
+        "TAA": {
+          "median": 0.0,
+          "mean": 0.0394,
+          "p95": 0.2081
+        },
+        "VirtualTextureUpdate": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Unaccounted": {
+          "median": 3.6878,
+          "mean": 3.7283,
+          "p95": 5.5578
+        },
+        "CompositionBeforeBasePass": {
+          "median": 0.037,
+          "mean": 0.05,
+          "p95": 0.1206
+        },
+        "DepthOfField": {
+          "median": 0.0,
+          "mean": 0.0,
+          "p95": 0.0
+        },
+        "Fog": {
+          "median": 0.065,
+          "mean": 0.0672,
+          "p95": 0.0697
+        }
+      }
+    }
+  ]
+}

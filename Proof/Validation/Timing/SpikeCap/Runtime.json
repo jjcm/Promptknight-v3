@@ -1,0 +1,196 @@
+{
+  "frames": 1420,
+  "fps": 60,
+  "sequence": [
+    {
+      "title": "Idle",
+      "take": "idle",
+      "start": 0,
+      "length": 114,
+      "sources": {
+        "original": {
+          "movie": "3f7533b3b3e5990475a532daee6c1819ed7062ce998f4f7880077ce0f3f03c37",
+          "selected": "idle",
+          "seconds": 35.1
+        },
+        "trial": {
+          "movie": "77ce20a9bb6061b834d283e1089b30c09f42eb558ac9d7049c3a0edce72b9e65",
+          "selected": "idle",
+          "seconds": 7.62
+        }
+      }
+    },
+    {
+      "title": "Sprint",
+      "take": "sprint",
+      "start": 114,
+      "length": 129,
+      "sources": {
+        "original": {
+          "movie": "afc69b3f78f9d9cf2f79c10fa6680b971ef0c5f25df54738482f8cd530757d8f",
+          "selected": "sprint",
+          "seconds": 35.0
+        },
+        "trial": {
+          "movie": "e49139d0491cd64f3a6f9c48f4bb112518e890ecb6cb53301055e0bf7625ea90",
+          "selected": "sprint",
+          "seconds": 7.55
+        }
+      }
+    },
+    {
+      "title": "Hammer slide",
+      "take": "skid",
+      "start": 243,
+      "length": 144,
+      "sources": {
+        "original": {
+          "movie": "993fd35939bf6ee4916a608732b4e001d3c63faeddeee7ba33ce3c5394fb246b",
+          "selected": "skid",
+          "seconds": 35.0
+        },
+        "trial": {
+          "movie": "586df0ab60cb7785c42ac6ea437e152d79f5c11b6e56663266d0437906b4e6f4",
+          "selected": "skid",
+          "seconds": 6.076
+        }
+      }
+    },
+    {
+      "title": "Wall pull",
+      "take": "clamber",
+      "start": 387,
+      "length": 144,
+      "sources": {
+        "original": {
+          "movie": "8f7087c75371f53beaa776f93ea09d5c6a7d13fbc44d4e407bbbd09b7474da32",
+          "selected": "clamber",
+          "seconds": 35.0
+        },
+        "trial": {
+          "movie": "db406b7fde5d727c50eaf669e60790b10d3539dc23c10536bbc07023914fdc36",
+          "selected": "clamber",
+          "seconds": 4.823
+        }
+      }
+    },
+    {
+      "title": "Hammer swing",
+      "take": "swing",
+      "start": 531,
+      "length": 108,
+      "sources": {
+        "original": {
+          "movie": "8d514e3990fa3d371078280346be07f6908bd042c8be1026d3b8f35a62d631a9",
+          "selected": "swing",
+          "seconds": 35.0
+        },
+        "trial": {
+          "movie": "bdb04bb0d93574d4360f5ad62a9f6261f9b76cebe2469f853c03ead88a1ca7cc",
+          "selected": "swing",
+          "seconds": 8.105
+        }
+      }
+    },
+    {
+      "title": "Rifle aim",
+      "take": "rifle",
+      "start": 639,
+      "length": 121,
+      "sources": {
+        "original": {
+          "movie": "07acbe3b7b3b88cef6101c940f2aa29c5538cc6cc6d5b5172b8c954fdda74cdf",
+          "selected": "rifle",
+          "seconds": 34.7
+        },
+        "trial": {
+          "movie": "8f8f255ee5280abbccb6157cdec4273526f31b6941780d6de32133f251d0b237",
+          "selected": "rifle",
+          "seconds": 6.669
+        }
+      }
+    },
+    {
+      "title": "SMG reload",
+      "take": "reload_smg",
+      "start": 760,
+      "length": 87,
+      "sources": {
+        "original": {
+          "movie": "98dbcbb693dc94b8b42d78be16fa24b0943d04bb4ca4462fcde59b06c8e5afda",
+          "selected": "reload_smg",
+          "seconds": 35.3
+        },
+        "trial": {
+          "movie": "9556d9fe7da2c8535d0848a49e8db3e190a41c379cb7d2ce42bc72d72044812f",
+          "selected": "reload_smg",
+          "seconds": 6.305
+        }
+      }
+    },
+    {
+      "title": "Glide",
+      "take": "glide",
+      "start": 847,
+      "length": 135,
+      "sources": {
+        "original": {
+          "movie": "9c779f2894f1cfa368f7ab5e4dffa390d60e5a2e54693fa488e2c5c704f97551",
+          "selected": "glide",
+          "seconds": 31.8
+        },
+        "trial": {
+          "movie": "b1c2f521b1f6e725f5e9ee23b1c82b186dd751a5c68c041d5a5c4192da25de1b",
+          "selected": "glide",
+          "seconds": 3.578
+        }
+      }
+    },
+    {
+      "title": "Steering",
+      "take": "steer",
+      "start": 982,
+      "length": 210,
+      "sources": {
+        "original": {
+          "movie": "38b656aab7cd41d697a0e698f4a48195bb841d2f9476fb3dea7de6a256efca75",
+          "selected": "steer",
+          "seconds": 35.0
+        },
+        "trial": {
+          "movie": "7b52329d07457aa75b97db65553e3585f3cc2cb8815597f76bd23a114149d28d",
+          "selected": "steer",
+          "seconds": 7.285
+        }
+      }
+    },
+    {
+      "title": "Victory",
+      "take": "win",
+      "start": 1192,
+      "length": 228,
+      "sources": {
+        "original": {
+          "movie": "99a49e81707ccf2f4aeacbfe9e8ebfb502b596e746399aec4425987fa9fdeeea",
+          "selected": "win",
+          "seconds": 35.0
+        },
+        "trial": {
+          "movie": "c7a20e1b607486d2d89ce69c3a4a0b550c8b6e488e2fec52d94673c13592b70a",
+          "selected": "win",
+          "seconds": 5.933
+        }
+      }
+    }
+  ],
+  "film": "ac3c458a4257016683644094046a477e94f09a6cc21c0ee376e74535245a77ea",
+  "builds": [
+    "fdb2932be3ff1fba9cc578266e4daf4d8b4ca974007d17cca55486bc0bf06b20",
+    "ae9ac929a4908da5854eedb077608af15fe9c2ac6d0305f827c37c8d001f73af"
+  ],
+  "inputs": [
+    "4eca36f2f76debec2f71dcca5a21c48c15ebda623ab1726ec14bd51e00bda2d1",
+    "6a0e237b38e2eff5ef4bb6265a96f7d86eeaddab46b78c3826bb6d63d0fb18dd"
+  ],
+  "notes": "One Unreal build. Same artist camera, shot order and clock. Center crops at original scale. No retiming."
+}

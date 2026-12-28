@@ -8,6 +8,18 @@ SETTINGS=Path.home()/".config/promptknight"
 KEY=re.compile("p[0-9a-f]{32}")
 LANES=("free","rapid")
 
+class LeaseExpired(Exception):
+    pass
+
+class Canceled(Exception):
+    """Explicit cancellation for this exact free reservation."""
+
+def scope(key):
+    if not KEY.fullmatch(key):
+        raise ValueError("Bad job scope")
+    return "promptknight-free-"+key+".scope"
+
+
 def safe_json(p,obj):
     dest=p.with_suffix(".pending")
     dest.write_text(json.dumps(obj,ensure_ascii=False))
@@ -37,7 +49,16 @@ class Worker:
     def call(self,action,**kw):
         method="PUT" if "data" in kw else "POST"
         r=self.http.request(method,self.origin+action,allow_redirects=False,timeout=(8,65),**kw)
-        if r.status_code==409:raise LeaseExpired()
+        if r.status_code==409:
+            # Never stop a process for a generic conflict or transport error.
+            # A store uses the same worker identity and lease in its headers.
+            key=action.split('/')[1] if action.startswith('store/') else kw.get('json',{}).get('id','')
+            info=r.json()
+            if self.lane=='free' and info.get('code')=='canceled':
+                if KEY.fullmatch(key) and info.get('id')==key:
+                    raise Canceled(key)
+                raise RuntimeError("Mismatched cancellation")
+            raise LeaseExpired()
         if not r.ok or r.status_code!=200:raise RuntimeError(f"Service status {r.status_code}")
         return r.json()
 
@@ -84,8 +105,13 @@ class Worker:
                 env.pop(key,None)
             if self.lane=='rapid':env.update(NIGHT_RAPID='1',NIGHT_FAL_OPERATOR='worker')
             else:env.update(NIGHT_FREE_WORKER='1')
+            command=[sys.executable,"-I","-B","-u",entry,str(lock.fileno())]
+            # Isolate each free render, including cameras with their own process
+            # groups. A reconnect can stop that scope without trusting a saved PID.
+            if self.lane=='free':
+                command=["systemd-run","--user","--quiet","--scope","--unit="+scope(work.name),"--"]+command
             with (work/"work.log").open("ab") as log:
-                self.child=subprocess.Popen([sys.executable,"-I","-B","-u",entry,str(lock.fileno())],cwd=work,
+                self.child=subprocess.Popen(command,cwd=work,
                     env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,pass_fds=(lock.fileno(),))
 
     def upload(self,job,work,kind,expected):
@@ -137,7 +163,43 @@ class Worker:
         ref=ROOT/"jobs"/job["id"]/"reference.jpg"
         if ref.is_file() and not ref.is_symlink():ref.unlink()
 
+    def cancel(self,key):
+        if self.lane!="free" or not KEY.fullmatch(key) or read(self.journal)["id"]!=key:
+            raise RuntimeError("Unconfirmed cancellation")
+        work=ROOT/"jobs"/key
+        if work.is_symlink():
+            raise ValueError("Unexpected directory")
+        if work.is_dir():
+            unit=scope(key)
+            def status():
+                result=subprocess.run(["systemctl","--user","show",unit,"--property=ActiveState","--value"],
+                                      capture_output=True,text=True,timeout=8)
+                if result.returncode:raise RuntimeError("Could not check render scope")
+                return result.stdout.strip()
+            if status() not in ("inactive","failed"):
+                stopped=subprocess.run(["systemctl","--user","stop",unit],capture_output=True,timeout=40)
+                if stopped.returncode and status() not in ("inactive","failed"):
+                    raise RuntimeError("Could not stop render scope")
+            # A claim can be canceled as systemd-run registers its scope. Keep
+            # the journal and retry if the lock still belongs to a live process.
+            with (work/"run.lock").open("a") as handle:
+                fcntl.flock(handle,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                if status() not in ("inactive","failed"):
+                    raise RuntimeError("Render still stopping")
+                safe_json(work/"state.json",dict(stage="canceled",message="Request canceled.",fraction=0))
+                (work/"reference.jpg").unlink(missing_ok=True)
+            if self.child is not None:self.child.poll()
+        self.journal.unlink(missing_ok=True)
+        print("free cancellation confirmed",flush=True)
+
     def cycle(self):
+        try:
+            return self.claim()
+        except Canceled as event:
+            self.cancel(event.args[0])
+            return 0
+
+    def claim(self):
         body=read(self.journal) if self.journal.is_file() else {}
         record=self.call("claim",json=body)
         if record["job"]:
@@ -155,13 +217,12 @@ class Worker:
             except LeaseExpired:
                 self.journal.unlink(missing_ok=True)
                 delay=1
-            except (requests.RequestException,RuntimeError,ValueError,KeyError,OSError) as e:
+            except (requests.RequestException,RuntimeError,ValueError,KeyError,OSError,subprocess.TimeoutExpired) as e:
                 # Never print HTTP headers, query strings, customer input or secrets.
                 print(self.lane,"retrying",type(e).__name__,flush=True)
                 delay=backoff;backoff=min(45,backoff*2)
             if delay:time.sleep(delay)
 
-class LeaseExpired(Exception):pass
 if __name__=='__main__':
     os.umask(0o077)
     lane=sys.argv[1]

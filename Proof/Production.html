@@ -1,0 +1,1604 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Production clock · PromptKnight</title>
+<link rel="icon" type="image/png" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Jet;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800;font-display:swap}
+:root{color-scheme:dark;--bg:#090d21;--white:#f7f9ff;--cold:#8ae8ff;--muted:#b2c2e2;--lime:#d4ff3d;--line:#304267;--panel:#131e3c;--warm:#ffac78}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(75% 570px at 8% 4%,#1b3069,transparent),var(--bg);color:var(--white);font:15px/1.5 Reef,Arial,sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--cold);text-decoration:none}
+a:hover{text-decoration:underline}
+button,input{font:inherit;cursor:pointer}
+button{color:inherit;font-weight:700;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--cold);outline-offset:4px}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}
+h1,h2,.brand,.count,.number{font:800 1em/.99 Jet,Impact,sans-serif;letter-spacing:-.02em;text-transform:uppercase;display:inline-block;transform:skew(-7deg);margin-left:2px}
+h1{font-size:clamp(42px,4.6vw,68px)}
+h2{font-size:clamp(29px,3vw,42px)}
+small,p{color:var(--muted)}
+small{font-size:13px}
+header,main{max-width:1340px;padding:0 clamp(18px,4vw,66px);margin:auto}
+header,nav,.brand,.line,.tabs,.stats,.lab,.note{display:flex;align-items:center}
+header{height:74px;gap:clamp(20px,5vw,88px);border-bottom:1px solid var(--line)}
+.brand{font-size:30px;gap:10px;color:var(--white);white-space:nowrap}
+.brand img{width:40px;transform:skew(7deg)}
+nav{height:100%;gap:24px;flex:1}
+nav a,header>a:last-child{color:#dae5ff;font-size:14px;font-weight:700;white-space:nowrap}
+nav a[aria-current]{height:100%;display:grid;align-items:center;border-bottom:4px solid var(--lime);padding-top:4px;color:var(--lime)}
+header>a:last-child{color:var(--cold)}
+.tag{font-size:11px;font-weight:700;letter-spacing:.135em;text-transform:uppercase;color:var(--cold)}
+.line{justify-content:space-between;gap:16px}
+.title{padding:36px 0 26px;align-items:end}
+.tabs{background:#0c1632;border:1px solid #354b77;padding:5px;border-radius:13px;gap:3px}
+.tabs button{font-size:14px;padding:11px 17px;border-radius:8px;color:var(--muted);white-space:nowrap}
+.tabs button:hover{background:#20335e;color:white}
+.tabs button[aria-pressed=true]{color:#12182c;background:var(--lime)}
+.deck{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:22px}
+.cast{position:relative;border-radius:12px;isolation:isolate;background:linear-gradient(135deg,#223e77,#142242);border:1px solid #394e77;min-height:93px;overflow:hidden;display:flex;align-items:end;justify-content:start}
+.cast:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 80% 80%,var(--tint),transparent 71%);opacity:.51}
+.cast:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(4,9,30,.9),transparent 56%)}
+.cast:hover img{transform:translateY(-3px)}
+.cast[aria-pressed=true]{border-color:var(--lime);box-shadow:inset 0 0 0 2px var(--lime);color:var(--lime)}
+.cast img{height:117%;position:absolute;top:0;right:-2%;z-index:-1;transition:transform .18s}
+.cast span{padding:10px 10px 8px;line-height:1.04;text-shadow:0 1px 6px #070d2e;text-align:left}
+.grid{display:grid;grid-template-columns:minmax(290px,.4fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.panel{min-width:0;border:1px solid var(--line);border-radius:18px;padding:clamp(16px,1.95vw,27px);background:linear-gradient(130deg,#1b2a50 0%,#121c3a 88%)}
+#sidebar{background:linear-gradient(143deg,#2c4583 0%,#19294f 42%,#121c3b)}
+.number{font-size:clamp(70px,7.4vw,108px);color:var(--lime);letter-spacing:-.035em}
+.read{margin:9px 0 3px;display:flex;align-items:end;gap:11px}
+.read small{margin-bottom:7px}
+#verdict{font-size:15px;margin:9px 0 16px;font-weight:700}
+.meter{height:6px;background:#405175;border-radius:10px;margin-top:11px}
+.meter i,.bed i,.axis i{display:block;background:var(--lime);border-radius:inherit;height:100%}
+#knobs{border-top:1px solid #45587d;padding-top:13px}
+#knobs label{display:block;font-size:14px;font-weight:700;margin:6px 0 10px}
+#knobs output{color:var(--cold)}
+#knobs label.check{display:flex;align-items:center;gap:9px;font-weight:400;line-height:1.25}
+input[type=range]{accent-color:var(--cold);width:100%;margin:5px 0 0;height:15px}
+input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:var(--lime)}
+#restore{font-size:13px;color:var(--cold);margin-top:5px}
+.explain{font-size:14px;line-height:1.5}
+.lab{align-items:start;justify-content:space-between;gap:12px}
+#badge{font-size:12px;line-height:1.1;color:var(--cold);background:#1d3e5f;padding:8px 10px;border-radius:7px;white-space:nowrap;font-weight:700}
+#caption{margin:8px 0 18px;max-width:64ch}
+#scale,.item{display:grid;grid-template-columns:126px minmax(0,1fr) 64px;gap:12px;font-size:14px;align-items:center}
+#scale{font-size:12px;color:#b6c7eb;margin-bottom:4px}
+#scale>div{display:flex;justify-content:space-between}
+.item{height:33px;font-weight:700}
+.item b{text-align:right}
+.axis{height:100%;position:relative;background:linear-gradient(to right,#41578277 1px,transparent 1px) left/25% 100%;border-right:1px solid #41578277;display:flex;align-items:center}
+.axis i{background:var(--ink);border-radius:4px;position:absolute;height:14px;min-width:2px}
+.axis .pair{position:absolute;height:100%;background:#64dbff11;border-inline:1px solid #63cfff44}
+.waiting,.delivery{--ink:#a0b2d6}
+.design{--ink:#ddb8ff}.build{--ink:#aa92ff}.capture{--ink:#5de0ff}.teach{--ink:#e0fa5d}.readpose{--ink:#4becb9}.solve{--ink:#72c7ff}.finish{--ink:#f7cf66}.retry{--ink:#ff967c}
+.note{border-top:1px solid var(--line);gap:14px;padding-top:15px;margin-top:15px;align-items:start;line-height:1.48}
+.note strong{display:block;color:var(--white);margin-bottom:3px}
+.note svg{width:26px;flex:none;color:var(--cold)}
+section{margin-top:38px}
+#secondary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
+#secondary p{font-size:14px;margin:10px 0 12px}
+#secondary h2{font-size:32px}
+.load{display:grid;grid-template-columns:56px 1fr 63px;gap:11px;align-items:center;font-size:13px;padding:5px 0;width:100%;text-align:left}
+.load b{text-align:right}
+.load:hover{color:var(--lime)}
+.bed{height:9px;border-radius:2px;background:#35476b}
+.bed i{background:var(--cold);min-width:2px}
+.load[aria-pressed=true]{color:var(--lime)}
+.load[aria-pressed=true] i{background:var(--lime)}
+select{font:inherit}
+.stats{gap:26px;margin-top:14px}
+.count{font-size:40px;color:var(--cold)}
+.stats small{display:block}
+#shots{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:15px 0 10px}
+#shots button{aspect-ratio:1.16;max-height:39px;background:hsl(200,77%,var(--lum));color:#092348;border-radius:5px;font-size:13px}
+#shots button.face{background:#e5b9ff}
+#shots button[aria-pressed=true]{background:var(--lime);box-shadow:0 0 0 2px #fcfff1}
+#take{min-height:44px}
+#receipt{font-size:13px;color:var(--cold)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:right;padding:10px 13px;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--muted);font-weight:400}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td:last-child,th:last-child{padding-right:0}
+td:first-child{font-weight:700}
+td img{width:40px;height:40px;object-fit:cover;background:#243966;border-radius:50%;margin-right:14px;vertical-align:middle}
+td small{margin-left:8px}
+.green{color:var(--lime)}
+section>p{margin:9px 0 16px;max-width:78ch}
+details{margin-top:22px;background:#101a34;border:1px solid var(--line);border-radius:14px;padding:16px 20px}
+summary{cursor:pointer;font-weight:700}
+details p{margin-top:12px;max-width:94ch;font-size:14px}
+footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:24px 0 44px;font-size:13px}
+@media(max-width:1040px){header{gap:33px}.tabs button{padding:11px 12px}.cast{min-height:88px}.cast span{font-size:13px}.cast img{right:-11%}.item,#scale{grid-template-columns:108px 1fr 55px;gap:8px}#sidebar{padding:18px}td small{display:none}}
+@media(max-width:859px){header>a:last-child{display:none}.grid{grid-template-columns:1fr}.title{display:block;padding:22px 0 15px}.tabs{margin-top:20px;width:max-content}.deck{display:flex;overflow:auto;padding:3px 3px 7px;margin:0 -3px 10px}.cast{flex:none;width:112px}.cast img{right:-5%}#sidebar{display:grid;grid-template-columns:1fr 1.22fr;gap:26px}#knobs{border:0;padding:0}.number{font-size:82px}#secondary{grid-template-columns:1fr}.stats{float:right;margin-top:-12px}nav{justify-content:end}.item{height:30px}}
+@media(max-width:620px){header{gap:18px;height:62px}.brand{font-size:22px;gap:5px}.brand img{width:26px}nav{gap:14px}nav a{font-size:12px}nav a:nth-child(2){display:none}.tabs{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px}.tabs button{padding:10px 0;font-size:12px}.cast{width:91px;min-height:73px}.cast span{font-size:12px;padding:8px}.title{padding-top:20px}#sidebar{grid-template-columns:1fr;gap:4px}.panel{border-radius:14px}.number{font-size:70px}#knobs{border-top:1px solid var(--line);padding-top:9px}.item,#scale{grid-template-columns:95px 1fr 46px;font-size:12px;gap:6px}#scale{font-size:10px}#scale div span:nth-child(even){display:none}#scale>div{min-width:0}.item{height:28px}.stats{float:none;gap:14px;margin:14px 0 0}.count{font-size:33px}#shots{gap:4px}#shots button{font-size:11px;aspect-ratio:1}#secondary h2{font-size:28px}th,td{padding:9px 6px;font-size:12px}th:nth-child(3),td:nth-child(3){display:none}td img{width:30px;height:30px;margin-right:6px}td:first-child{max-width:98px}.note svg{display:none}.lab{flex-wrap:wrap;gap:4px}h1{font-size:41px}h2{font-size:30px}#badge{font-size:11px}#caption{margin-top:6px}#verdict{margin-bottom:13px}}
+@media(max-width:390px){header,main{padding-inline:12px}header{gap:10px}.tabs button{font-size:11px}.brand{font-size:19px}.brand img{width:23px}nav{gap:10px}nav a{font-size:11px}h1{font-size:35px}.count{font-size:29px}td img{display:none}.stats small{font-size:11px}#shots{grid-template-columns:repeat(8,1fr)}#knobs label{font-size:13px}}
+#concurrent{scroll-margin:20px}
+#concurrent .panel{padding:22px}
+#concurrent h3{font:700 18px/1.32 Reef,Arial,sans-serif;margin:0 0 6px;letter-spacing:-.025em}
+#concurrent p{font-size:14px;max-width:84ch}
+#concurrent>p{font-size:15px}
+#concurrent .tag{display:block;margin:0 0 10px}
+.streamGrid{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:18px}
+.streamGrid a{font-size:13px}
+.streamGrid .lab{justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0 0}
+#streamScale{position:relative;padding-left:30px}
+#streamTicks{position:absolute;left:0;top:-6px;bottom:-7px;display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--muted);line-height:13px}
+#streamBars{height:153px;display:grid;grid-template-columns:repeat(36,minmax(0,1fr));gap:clamp(1px,.23vw,4px);align-items:end;background:repeating-linear-gradient(transparent 0 32.4%,#495e874f 32.4% 33%);border-bottom:1px solid #667a9e}
+#streamBars button{height:100%;display:flex;flex-direction:column-reverse;position:relative;gap:0;align-items:stretch}
+#streamBars button:hover,#streamBars button[aria-pressed=true]{background:#ffffff18;outline:1px solid var(--lime);outline-offset:1px}
+#streamBars i{display:block;pointer-events:none;background:var(--ink)}
+#streamBars i:last-child{border-radius:3px 3px 0 0}
+.streamKey{font-size:12px;line-height:1.2;display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;color:var(--muted);margin:12px 0}
+.streamKey>span:before{content:"";display:inline-block;background:var(--ink);border-radius:50%;width:9px;height:9px;margin-right:6px}
+#concurrent .annotation{margin-top:12px;font-size:13px;line-height:1.55}
+#streamDetail{padding-top:12px;min-height:68px;font-size:14px;color:var(--cold)}
+#streamDetail b{display:block;color:var(--white);margin-bottom:2px}
+#burstPicks{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 14px}
+#burstPicks button{font-size:13px;border-radius:7px;padding:8px 12px;background:#26385d}
+#burstPicks button[aria-pressed=true]{background:var(--lime);color:#101a31}
+#burstTrials{display:grid;gap:10px}
+#burstTrials a{display:grid;grid-template-columns:65px 1fr 57px;gap:12px;align-items:center;color:var(--white)}
+#burstTrials a:hover{color:var(--lime)}
+#burstTrials .bed{height:12px;display:flex;overflow:hidden}
+#burstTrials .bed i{display:block;height:100%;background:var(--ink);border-radius:0}
+#burstTrials b{text-align:right;color:var(--cold)}
+#burstTrials a:first-child{margin-top:2px}
+#burstTrials a[aria-current=true] b{color:var(--lime)}
+@media(max-width:900px){.streamGrid{grid-template-columns:1fr}}
+@media(max-width:620px){#concurrent .panel{padding:15px}#concurrent h3{font-size:17px}#streamDetail{min-height:85px}#burstTrials a{gap:8px;grid-template-columns:52px 1fr 55px}#burstPicks button{padding:8px 9px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#grips{scroll-margin-top:24px}
+#grips .lineup{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:15px 0}
+#grips button,#grips select{padding:9px 13px;border:1px solid #3c5785;border-radius:9px;background:#18294f;color:var(--white);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+#grips button:hover,#grips select:hover{border-color:var(--cold)}
+#grips button[aria-pressed=true],#gripPlay{background:var(--lime);color:var(--bg);border-color:var(--lime)}
+#grips #gripPlay{background:var(--lime);color:var(--bg);min-width:74px}
+#gripSaving{margin-left:auto;font-size:.93rem;color:var(--lime)}
+#gripMovie{display:block;background:#122244;width:100%;border-radius:12px;aspect-ratio:32/9;cursor:pointer}
+#grips .takes{display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:8px;font-size:clamp(12px,1.2vw,17px);margin-bottom:9px}
+#gripReference{color:var(--cold)}
+#gripTrial{color:var(--warm)}
+#grips .ruler{position:relative;margin:14px 0 8px}
+#gripPlot{display:block;width:100%;height:68px;overflow:visible}
+#grips .grip-meter{padding:1px 8px 10px}
+#gripRuler{display:block;margin:3px -8px 0;width:calc(100% + 16px);height:18px;cursor:ew-resize}
+#grips #gripJump{color:var(--warm)}
+#grips .reading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 15px;margin-top:6px;font-size:14px;color:#bfcde6}
+#grips #gripNow{font-weight:700;color:var(--white)}
+#gripNote{margin:0 0 12px}
+#grips .panel>p{max-width:900px}
+@media(max-width:680px){
+#grips .panel{padding:12px}
+#grips .lineup{gap:6px}
+#grips button,#grips select{font-size:13px;padding:8px}
+#gripSaving{width:100%;margin-left:0}
+#grips #gripJump{margin-left:0}
+#grips .reading{font-size:12px}
+#gripPlot{height:48px}
+}
+.readerGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,238px),1fr));gap:12px}
+.readerGrid a{display:block;background:#1a294b;padding:18px 18px 16px;border:1px solid #415575;border-radius:12px;text-decoration:none}
+.readerGrid a:hover{border-color:var(--cold)}
+.readerGrid strong{font-size:20px;display:block;margin-bottom:5px}
+.readerGrid i{display:block;height:6px;border-radius:4px;margin:7px 0;background:#7b94bf}
+.readerGrid span{display:block;font-size:14px;color:#c4d3eb;line-height:1.57}
+.readerGrid b{display:block;font-size:15px;padding:5px 0 9px}
+#toolnote{font-size:13px;line-height:1.4;margin:5px 0 10px}
+#toolnote:empty{display:none}
+#teachcheck[hidden]{display:none}
+#field{scroll-margin-top:20px}
+#field .tag{display:block;margin-bottom:9px}
+#field .takeTabs{display:flex;gap:9px;flex-wrap:wrap;margin:19px 0 13px}
+.takeTabs button{border:1px solid #374b73;background:#1a294a;border-radius:11px;display:flex;align-items:center;gap:10px;line-height:1.25;text-align:left;padding:7px 14px 7px 8px}
+.takeTabs button img{height:44px;width:44px;border-radius:7px;object-fit:cover;background:#264066}
+.takeTabs button b{font-size:14px}
+.takeTabs button:hover{background:#25416c}
+.takeTabs button[aria-pressed=true]{border-color:var(--lime);color:var(--lime);background:#233655}
+.takeGrid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
+.takeGrid .panel{min-width:0}
+.takeGrid .headline{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.takeGrid .headline b{font:800 44px/1 Jet;color:var(--lime);font-variant-numeric:tabular-nums}
+.takeGrid h3{margin:0 0 13px;font-size:18px}
+.takeGrid p{font-size:14px;margin:10px 0;line-height:1.48}
+#costs{margin:20px auto 14px}
+#costs .row{display:grid;grid-template-columns:minmax(99px,140px) 1fr 48px;gap:9px;align-items:center;font-size:13px;min-height:28px}
+#costs i{display:block;height:8px;border-radius:4px;background:#2f4162}
+#costs em{display:block;border-radius:4px;height:100%}
+#costs .row b:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#traces,.timingFoot{display:flex;gap:14px;flex-wrap:wrap;margin-top:17px;font-size:13px;font-weight:bold}
+#measuredReaders>a{line-height:1.32;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+#measuredReaders strong{text-align:right;white-space:nowrap;color:var(--lime)}
+#measuredReaders small{display:block}
+#field .fieldKnob{display:flex;margin:16px 0 0;align-items:center;font-weight:700;gap:10px;font-size:14px}
+#field .fieldKnob output{color:var(--lime);margin-left:auto}
+#field .fieldKnob input{flex:1;min-width:44px;width:100%;max-width:230px;accent-color:var(--lime);margin:0}
+#proposal{margin:14px 0;padding:14px 0 0;border-top:1px solid #344971}
+#proposal strong{font-weight:700;color:var(--white)}
+#proposal span{font-weight:700;color:var(--lime)}
+#field .repeat{display:block;border-left:3px solid #a8e4fa;padding-left:14px;font-size:14px;color:var(--cold);line-height:1.53;margin:17px 0}
+#field .repeat:empty{display:none}
+#field .repeat a{display:inline-block;margin-right:12px;color:var(--lime)}
+#field .recheck{font-size:14px;line-height:1.5;padding:11px 14px;background:#142440;border:1px solid #395070;border-radius:10px}
+#field .recheck:not([hidden]){display:block}
+#field .recheck input{accent-color:var(--lime);margin-right:5px}
+#field summary{color:var(--cold);font-size:13px;font-weight:700}
+@media(max-width:880px){.takeGrid{grid-template-columns:1fr}}
+@media(max-width:480px){.takeGrid .panel{padding:15px}.takeTabs button{flex:1;min-width:127px;padding-right:7px;gap:6px}.takeTabs button b{font-size:12px}.takeTabs button img{width:33px;height:33px}#costs .row{grid-template-columns:112px 1fr 41px;gap:6px;font-size:12px}#field .fieldKnob{flex-wrap:wrap}#field .fieldKnob input{flex-basis:100%;order:3;max-width:none}.takeGrid .headline{gap:5px}}
+#pilot{scroll-margin-top:20px}
+#pilot .tag{display:block;margin-bottom:9px}
+#pilot .takeTabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#pilot .takeTabs button{padding:5px 12px 5px 5px}
+#pilot p.muted{font-size:13px}
+#shotRail{display:flex;gap:3px;margin-top:17px}
+#shotRail button{font-size:13px;height:34px;background:var(--tint);color:#101630;border-radius:6px;flex-basis:0;min-width:0;overflow:hidden}
+#shotRail button[aria-pressed=true]{box-shadow:0 0 0 2px white;z-index:1}
+#shotRail button:hover{filter:brightness(1.13)}
+#pilot .eyeline{display:flex;justify-content:space-between;margin:5px 0 13px;font-size:12px}
+#pilotMeasures{display:grid;grid-template-columns:minmax(106px,1.6fr) repeat(3,1fr);align-items:center;gap:1px;font-size:13px}
+#pilotMeasures>*{text-align:right;border-bottom:1px solid #2b3a61;padding:6px 0}
+#pilotMeasures button,#pilotMeasures small:first-child{text-align:left}
+#pilotMeasures button{white-space:nowrap;font-size:13px}
+#pilotMeasures button[aria-pressed=true],#pilotMeasures button:hover{color:var(--lime)}
+#pilotInspect{padding:12px 14px;background:#0b1630;margin-top:15px;font-size:14px;color:var(--cold);border-radius:10px;line-height:1.5}
+.pilotTune,.pilotCheck{display:flex;align-items:center;gap:9px;margin-top:18px;font-size:14px}
+.pilotTune input{flex:1;min-width:50px}
+.pilotTune output{color:var(--lime);font-weight:bold}
+.pilotCheck{margin:11px 0 21px}
+#poolChart>div{background:#0d152e;border-radius:5px;display:flex;overflow:hidden;margin-bottom:5px;height:30px;align-items:stretch}
+#poolChart span{display:grid;place-content:center;color:#131b34;font-size:13px;font-weight:700;border-right:2px solid #101834;white-space:nowrap;overflow:hidden}
+#poolEstimate b{font-size:20px;display:block;color:var(--lime);margin:13px 0 7px}
+@media(max-width:520px){#pilotMeasures{font-size:11px}#pilotMeasures button,#pilotMeasures small{font-size:11px}#pilotMeasures button{white-space:normal}#pilotMeasures{grid-template-columns:minmax(0,1.65fr) repeat(3,1fr)}}
+
+#firstfit{scroll-margin-top:20px}
+#firstfit .tag{display:block;margin-bottom:9px}
+#firstfit h3{margin:0 0 7px;font-size:21px}
+#firstfit .fitMethod,#fitAudit{font-size:13px;line-height:1.55}
+#fitTabs{display:flex;gap:5px;flex-wrap:wrap;margin:-4px -4px 19px}
+#fitTabs button{display:flex;align-items:center;gap:7px;padding:4px 10px 4px 4px;border-radius:99px;border:1px solid var(--line);font-size:13px}
+#fitTabs button[aria-pressed=true]{background:var(--lime);color:var(--bg);border-color:var(--lime)}
+#fitTabs img{height:32px;width:32px;object-fit:contain;border-radius:50%;background:#283861}
+.fitStory{display:grid;grid-template-columns:minmax(226px,.74fr) 1.26fr;gap:clamp(20px,4vw,60px)}
+#fitHeadline{color:var(--lime);font-size:clamp(19px,1.8vw,26px);line-height:1.24}
+#fitResult{margin:8px 0 15px;max-width:54ch}
+#fitRows article{margin-bottom:15px}
+#fitRows header{display:flex;height:auto;flex-wrap:wrap;justify-content:space-between;padding:0;gap:4px 10px;border:0;font-size:14px;margin-bottom:6px}
+#fitRows header small{color:var(--cold);font-weight:700}
+#fitRows ol{display:flex;gap:4px;list-style:none;margin:0;padding:0}
+#fitRows li{flex:1;background:#2e477d;padding:6px 0;border-radius:5px;font-size:12px;text-align:center;font-weight:700;min-width:0}
+#fitRows li.repair{background:repeating-linear-gradient(135deg,#584084 0 6px,#66479c 6px 12px)}
+#fitRows li:last-child{box-shadow:inset 0 0 0 2px var(--lime);color:var(--lime)}
+.fitKey,.fitKey span{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.fitKey{margin:4px 0 12px;font-size:12px;color:var(--muted)}
+.fitKey span{gap:5px}
+.fitKey span:before{content:"";width:12px;height:9px;display:inline-block;background:#4262a2;border-radius:3px}
+.fitKey span:nth-child(2):before{background:repeating-linear-gradient(135deg,#745795 0 3px,#9269ca 3px 6px)}
+.fitKey span:last-child:before{background:transparent;border:2px solid var(--lime);box-sizing:border-box}
+@media(max-width:740px){.fitStory{grid-template-columns:1fr}#fitTabs button{font-size:12px;padding-right:8px}#fitTabs img{width:25px;height:25px}#fitTabs button{gap:4px}#fitRows li{font-size:11px}}
+
+
+#course{scroll-margin-top:22px}
+#course .headStrip{display:flex;align-items:center;gap:17px}
+#course .headStrip img{width:86px;height:86px;border-radius:18px;background:#294871;object-fit:cover}
+#course .headStrip span{display:block;margin-bottom:6px}
+#course .plate{display:grid;grid-template-columns:1.18fr 1fr;gap:16px}
+#course .split{display:flex;justify-content:space-between;align-items:center;gap:14px}
+#course .value{font:800 53px/.97 Jet,Impact,sans-serif;display:block;margin:0 0 4px;color:var(--lime)}
+#course .explain{margin:8px 0 14px;font-size:14px;color:var(--muted)}
+#course .miniTitle{color:var(--muted);font-size:13px;font-weight:700}
+#course .readTotals{margin:12px 0 13px;display:flex;flex-direction:column;gap:9px}
+#course .minirow{display:grid;grid-template-columns:150px minmax(55px,1fr) 50px;align-items:center;gap:10px;font-size:13px}
+#course .minirow b{font-weight:700;text-align:right}
+#course .minirow i{height:13px;border-radius:4px;background:#081329;display:block;overflow:hidden}
+#course .minirow em{display:block;height:100%;background:#87dbff;border-radius:4px}
+#course .minirow em.other{background:#c5a6ff}#course .minirow em.choice{background:var(--lime)}
+#course .overlap{font-size:13px;color:var(--cold);padding-top:10px;border-top:1px solid var(--line)}
+#course .numbers{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+#course button{border:1px solid var(--line);border-radius:8px;flex:auto;min-height:38px;padding:7px 12px;font-size:14px;background:#0a1531}
+#course button:hover{border-color:var(--cold)}
+#course button[aria-pressed=true]{background:var(--lime);color:var(--bg);border-color:var(--lime)}
+#course button span{display:block;font-size:12px}
+#course label{display:block;margin-bottom:13px;font-size:14px}
+#course output{color:var(--cold);font-weight:700}
+#course input[type=range]{width:100%;accent-color:var(--lime)}
+#course .reset{display:flex;align-items:center;gap:8px}
+#course details{margin-top:14px;color:var(--muted);font-size:14px}
+#course summary{cursor:pointer;font-weight:700;color:var(--white)}
+#course details p{margin:9px 0}
+#course .replays{display:grid;grid-template-columns:repeat(4,1fr);margin:9px 0;gap:7px}
+#course .replays button{padding:10px 4px;font-weight:500;font-size:12px}
+#course .replays b{display:block;font-size:17px}
+#course .replays.eyes{grid-template-columns:repeat(3,minmax(0,1fr))}
+#course [hidden]{display:none!important}
+#courseLive{font-size:14px;font-weight:700;line-height:1.5;display:block;margin-top:9px}
+@media(min-width:921px) and (min-height:700px){
+ #course .plate>.panel:first-child{align-self:start;position:sticky;top:14px}
+ #courseLive{display:none}
+}
+#course .green{color:var(--lime)}
+#course .red{color:#ffbc90}
+#course .file{display:flex;gap:20px;flex-wrap:wrap;font-size:13px;margin-top:16px}
+#course .h3{font-size:16px;font-weight:700;margin:17px 0 0}
+@media(max-width:920px){#course .plate{grid-template-columns:1fr}}
+@media(max-width:540px){#course .minirow{grid-template-columns:108px minmax(32px,1fr) 41px;gap:6px;font-size:12px}
+#course .replays{grid-template-columns:1fr 1fr}#course .headStrip img{width:64px;height:64px}
+#course .split{gap:8px;flex-wrap:wrap}#course .value{font-size:43px}#course .numbers button{font-size:12px;padding:7px}}
+
+
+#spike{scroll-margin-top:22px}
+#spike .tag{display:block;margin:0 0 10px}
+#spike .plates{display:grid;grid-template-columns:1.04fr 1fr;gap:16px}
+#spike .mark{font:800 clamp(37px,4vw,55px)/1 Jet,sans-serif;color:var(--lime)}
+#spike h3{font-size:20px;margin:0 0 9px}
+#spike p{color:var(--muted)}
+#spike .stats{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0 19px;line-height:1.25}
+#spike .stats b{color:var(--white);font-size:19px;display:block}
+#spike .stats span{color:var(--muted);font-size:13px}
+#spike #sTiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}
+#sTiles span{display:grid;place-items:center;color:#d2dbfa;font-weight:700;background:#27365c;border-radius:4px;font-size:12px;line-height:26px}
+#sTiles span[data-state="1"]{background:var(--cold);color:var(--bg)}
+#sTiles span[data-state="2"]{background:var(--lime);color:var(--bg)}
+#spike input{width:100%;accent-color:var(--lime);margin:18px 0 4px}
+#spike .readout{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+#spike .readout output{font-size:18px;color:var(--lime);font-weight:700}
+#spike #sStep{display:flex;flex-wrap:wrap;gap:8px 14px;margin:10px 0 14px}
+#spike #sStep button{font-size:14px;color:var(--cold);border-bottom:2px solid transparent}
+#spike #sStep button[aria-pressed="true"]{color:var(--lime);border-color:currentColor}
+#spike video{width:100%;display:block;background:#0a1432;border-radius:10px}
+#spike .file{display:flex;flex-wrap:wrap;gap:7px 19px;margin-top:12px;font-size:14px}
+#spike .file a{white-space:normal}
+#spike .fine{font-size:14px;line-height:1.5;margin:12px 0 0}
+#spike p b{color:var(--white)}
+@media(max-width:870px){#spike .plates{grid-template-columns:1fr}}
+@media(max-width:480px){#spike .stats{gap:12px 19px}#spike .readout{gap:4px 8px}#spike .stats b{font-size:17px}}
+</style></head>
+<body>
+<header>
+<a class="brand" href="index.html"><img src="../Content/Ink/Brand.png" alt="">PromptKnight</a>
+<nav aria-label="Studio"><a href="index.html">Film room</a><a href="Capture.html">Motion capture</a><a href="Production.html" aria-current="page">Production</a></nav>
+<a href="#course">44-take run ↓</a>
+</header>
+<main>
+<div class="line title"><h1>Prompt to playable</h1>
+<div class="tabs" role="group" aria-label="Timing scenario">
+<button data-mode="batch">B300 estimate</button><button data-mode="farm">Parallel cameras</button><button data-mode="solo">Sabin log</button>
+</div></div>
+<div id="cast" class="deck" role="group" aria-label="Choose a recorded run"></div>
+<div class="grid">
+<aside id="sidebar" class="panel">
+<div aria-live="polite">
+<div id="label" class="tag"></div>
+<div class="read"><b id="total" class="number"></b><small>min : sec</small></div>
+<div class="meter"><i id="used"></i></div>
+<div id="verdict"></div>
+<p class="explain" id="scope"></p>
+</div>
+<div id="knobs">
+<label id="speedgroup"><span class="line">GPU speed assumption <output id="speedval"></output></span><input id="speed" type="range" min="1" max="3" step=".1" value="1.8"></label>
+<label id="batchgroup"><span class="line">Entire video batch <output id="videoval"></output></span><input id="video" type="range" min="5" max="240" step="5" value="20"></label>
+<label id="workergroup"><span class="line">Warm video GPUs <output id="workersval"></output></span><input id="workers" type="range" min="1" max="40" step="1" value="8"></label>
+<label><span class="line">Queue delay <output id="delayval"></output></span><input id="delay" type="range" min="0" max="300" step="15" value="0"></label>
+<label class="check" id="teachcheck"><input type="checkbox" id="faster">Short reader training</label>
+<label class="check"><input type="checkbox" id="tool">Include a hammer session</label>
+<p id="toolnote"></p>
+<label class="check"><input type="checkbox" id="extraShape">Both first sculpts fail</label>
+<label class="check"><input type="checkbox" id="retake">One more camera retake</label>
+<button id="restore">Reset estimates ↺</button>
+</div>
+</aside>
+<div class="panel">
+<div class="lab"><h2 id="name"></h2><span id="badge"></span></div>
+<p id="caption" class="explain"></p>
+<div id="scale" aria-hidden="true"></div>
+<div id="bars" aria-label="Work by elapsed time"></div>
+<div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v10l5 2m-5-14a11 11 0 1 1-8 3.4M1 3v5h5"/></svg>
+<div><strong id="gate"></strong><p class="explain" id="why"></p></div></div>
+</div>
+</div>
+<div id="secondary">
+<div class="panel">
+<h2>How many cameras?</h2>
+<p id="pool"></p>
+<div id="lanes" aria-label="Estimated filming time with warm GPUs"></div>
+<p id="economy"></p>
+</div>
+<div class="panel">
+<h2>Inside the take list</h2>
+<div class="stats"><div><b class="count">36</b><small>Body</small></div><div><b id="faces" class="count"></b><small>Portrait</small></div><div><b class="count">51</b><small>Game clips</small></div></div>
+<p id="totalFilm"></p>
+<div id="shots" role="group" aria-label="Recorded shot times"></div>
+<p id="take"></p>
+<a id="receipt" href="#">Original job timeline ↗</a>
+</div></div>
+<section id="course" aria-labelledby="courseTitle">
+<div class="headStrip"><img src="Validation/Timing/Travel/HoneyHare.png" alt="Honey Hare"><div>
+<span class="tag">LOCAL RUN &nbsp; / &nbsp; TRELLIS.2 &nbsp; / &nbsp; 44 TAKES</span>
+<h2 id="courseTitle">Honey Hare on the move</h2></div></div>
+<p>Forty body and gear films include the hammer, slide, wall climb and steering. Four close-ups drive eye and face movement. Compare the measured run with a warm camera pool or a 20-second video batch.</p>
+<div class="plate">
+<div class="panel">
+<div class="split"><div><span class="miniTitle" id="courseWhich"></span><strong id="courseClock" class="value"></strong></div>
+<div><b id="courseBudget"></b><p class="miniTitle">10-minute target</p></div></div>
+<div class="numbers" role="group" aria-label="Honey Hare timing mode">
+<button id="cReal">Sabin log</button><button id="cPool">Camera pool</button><button id="cBatch">B300 estimate</button>
+</div>
+<div id="courseRows" class="readTotals" aria-label="Elapsed seconds for each stage"></div>
+<p class="overlap" id="courseBound"></p>
+<div class="file"><a href="Validation/Timing/Travel/Run.json">Timing record ↗</a>
+<a href="Validation/Timing/Travel/HoneyHare.mp4">Watch Honey Hare ↗</a>
+<a href="Travel.html">Compare rigs ↗</a><a href="#spike">42 parallel films ↓</a><a href="Steps.html#course/skid">4 steps vs 2 ↗</a></div>
+</div>
+<div class="panel">
+<div id="courseOptions">
+<label id="courseLaneRow"><span class="split">Warm video GPUs <output id="courseLaneValue"></output></span><input type="range" min="1" max="44" value="8" id="courseLane"></label>
+<label class="reset" id="courseStepsRow" hidden><input type="checkbox" id="courseSteps">Use experimental two-step film times</label>
+<div id="courseWide" hidden>
+<div class="h3">One wider eye shot</div>
+<div class="replays eyes" role="group" aria-label="Eye shot retry">
+<button id="noEye">No retry<b>+0 s</b></button>
+<button id="warmEye">Warm GPU<b id="warmCost"></b></button>
+<button id="coldEye">Cold start<b id="coldCost"></b></button>
+</div>
+<p class="explain">Stress test the hare’s schedule with <a href="Steps.html#coral/glance">Coral Pearl’s actual reshoot</a>. <span id="eyeHint"></span></p>
+<div class="h3">Four directions and a hammer</div>
+<div class="replays eyes" role="group" aria-label="Motion retries">
+<button id="noBody">No retry<b>+0 s</b></button>
+<button id="splitBody">Separate<b id="splitCost"></b></button>
+<button id="pairedBody">Together<b id="pairedCost"></b></button>
+</div>
+<label class="reset" id="bodyStart" hidden><input type="checkbox" id="courseCold">Include cold camera startup</label>
+<p class="explain">Add <a href="Steps.html#shell/swing/71/retry">Shellseek’s six reshoots</a> after the hare’s review. <span id="bodyHint"></span></p>
+<output aria-live="polite" id="courseLive"></output>
+<details><summary>How the motion retries were timed</summary>
+<p>One Sabin GPU took 266.8 s checking the movement and then the hammer, or 258.3 s checking both together. Both runs included cold startup. They chose the same frames and exported identical skins.</p>
+<p>With spare GPUs the hammer can film alongside four direction changes. The second right strafe has to wait for the first. The estimate keeps every processing delay and adds the crab’s entire review to the hare’s. It includes no allowance for contention or network delays.</p>
+<p><a href="Validation/Timing/Steps/p6372ff9c20094c7387e84fc1199c09e5/Post.json">Separate run ↗</a> &nbsp; <a href="Validation/Timing/Steps/p6372ff9c20094c7387e84fc1199c09e5/Paired.json">Combined run ↗</a></p>
+</details>
+</div>
+<div id="courseHardware">
+<label><span class="split">Whole video batch <output id="courseVideoValue"></output></span><input type="range" min="5" max="300" step="5" value="20" id="courseVideo"></label>
+<label><span class="split">GPU speed assumption <output id="courseSpeedValue"></output></span><input type="range" min="1" max="3" step=".1" value="1.8" id="courseSpeed"></label>
+</div>
+<label><span class="split">Queue and retry allowance <output id="courseExtraValue"></output></span><input type="range" min="0" max="360" step="5" value="0" id="courseExtra"></label>
+<label class="reset"><input type="checkbox" id="coursePickup">Use the local delivery test (<span id="courseLocal"></span>)</label>
+<label class="reset"><input type="checkbox" id="courseSketch" checked>Parallel sketches and a warm design model</label>
+</div>
+<p id="courseMeasured" class="explain">Sabin spent 27m 10s filming, including 1m 44s outside the renders. Tracking ran under filming and finished the 40th body fit 2m 20s before the camera stage ended. Adding those two durations together would count the same minutes twice.</p>
+<div class="h3">Tracking on one Sabin GPU</div>
+<p class="explain">Median time to read, fit and edit 40 ready videos with 12 CPU workers. Three runs per setting. Choose how many reader processes share one GPU.</p>
+<div class="replays" id="courseReaders" role="group" aria-label="Number of reader processes"></div>
+<p class="explain" id="courseVariance"></p>
+<details><summary id="courseHeadline">Sabin to locker</summary>
+<p id="courseReceipt"></p>
+<p>The clock starts when the game’s helper asks Sabin for a completed skin. It stops when Unreal has dressed the character. Each test starts with an empty locker in a running game. Other players receive their copies separately.</p>
+<p>Local mode uses the slowest delivery plus one second for the next check during export, rounded up. The 15-second default allows for a slower connection. Both leave server queueing and retries to the separate control.</p>
+<div class="file"><a href="Validation/Timing/Travel/Delivery.json">All transfers ↗</a></div></details>
+<details><summary>How the estimate works</summary>
+<p>This is a single biped with an existing base reader, one sculpt and no retakes. All twelve replays reproduced the observations, fitted poses, 51 clips, hammer motion and three travel actions. The original log ends at export. Forecasts use the selected delivery allowance.</p>
+<p>With warm design, allow 10 seconds for the brief, draw the three designs simultaneously and retain the recorded ranking time. The camera pool schedules each recorded render on the next free GPU. The B300 case substitutes the chosen duration for all 44 renders together. The speed assumption applies to sketch drawing, TRELLIS.2 and reader training. Other steps retain their Sabin timings.</p>
+<p>In both estimates, training and filming start together after rigging. Tracking begins once both are ready. The forecast reserves all measured time for preparing labels, checking faces, reviewing motion, polishing and packing. Busy servers, corrections and new skeleton types may need more time. No B300 run has been measured.</p>
+</details></div>
+</div></section>
+<section id="spike" aria-labelledby="spikeTitle">
+<span class="tag">MEASURED RUN &nbsp; / &nbsp; 42 TAKES &nbsp; / &nbsp; 768P</span>
+<h2 id="spikeTitle">Spike Cap’s 42 films in parallel</h2>
+<p>One pufferfish, two motion sets. The same 40 action shots and two eye close-ups went to Sabin and to fal’s H3 Max Turbo. Each pair shared a prompt, seed and reference image. Sabin handled the tracking and pose work for both.</p>
+<div class="file"><a href="Cricket.html">Try the 480p cricket and cost calculator ↗</a><a href="Cricket.html#puffer">Compare 768p and 480p ↗</a></div>
+<div class="plates">
+<div class="panel">
+<h3>Time until the last download</h3>
+<div id="sElapsed" class="mark"></div>
+<div class="stats" id="sStats"></div>
+<div class="readout"><b>Follow the batch</b><output for="sRange" id="sTime"></output></div>
+<div id="sTiles" aria-hidden="true"></div>
+<input id="sRange" type="range" min="0" step="0.01" aria-label="Seconds after submitting the films" />
+<div class="readout" id="sStatus"></div>
+<p class="fine">Drag to replay. A dark tile is pending, blue means fal reported a completed film and lime means it reached the Mac. Polling adds some uncertainty to completion times.</p>
+<div class="file"><a href="Validation/Timing/SpikeCap/Motion.json">Timing record ↗</a><a href="../Docs/Production.md">Trial method ↗</a></div>
+</div>
+<div class="panel">
+<h3>Same rig in Unreal</h3>
+<video id="sFilm" src="Validation/Timing/SpikeCap/Runtime.mp4" muted playsinline controls preload="metadata" aria-label="Spike Cap in Unreal with Sabin on the left and fal on the right"></video>
+<div id="sStep" role="group" aria-label="Choose an action"></div>
+<p class="fine" id="sRead"></p>
+<p class="fine" id="sFit"></p>
+<div class="file"><a href="Validation/Timing/SpikeCap/Runtime.mp4">Open both views ↗</a><a href="Validation/Timing/SpikeCap/Runtime.json">Frame index ↗</a></div>
+</div>
+</div>
+<p class="fine" id="sBudget"></p>
+</section>
+<section id="field" aria-labelledby="fieldTitle">
+<span class="tag">HAMMER STUDY · FROM REQUEST TO EXPORT</span>
+<h2 id="fieldTitle">All 37 takes, including the hammer</h2>
+<p><a href="#pilot">See a live camera test with fresh video ↓</a> · <a href="#firstfit">Compare sculpt retries ↓</a> · <a href="#grips">Inspect the grip test ↓</a></p>
+<p>One video shows front and side views of the same action. Sabin tracks each take as it finishes. The first 36 produce 51 body and gun clips. A separate film drives two hammer swings. Eyes get their own close-ups.</p>
+<div class="takeTabs" id="selectField" role="group" aria-label="Choose a hammer test"></div>
+<div class="takeGrid">
+ <div class="panel">
+   <div class="headline"><b id="fieldTime"></b><strong id="fieldLabel"></strong></div>
+   <p id="fieldCaption"></p>
+   <div id="costs" aria-label="Measured wall time by stage"></div>
+   <p id="parallel"></p>
+   <div id="traces"></div>
+   <div class="repeat" id="replayProof"></div>
+ </div>
+ <div class="panel">
+   <h3>How close is ten minutes?</h3>
+   <p id="fieldRisk"></p>
+   <div id="measuredReaders"></div>
+   <label id="applyReplay" class="recheck" hidden><input type="checkbox" id="useReplay"> <span id="replayTitle"></span></label>
+   <div id="proposal" aria-live="polite"></div>
+   <label class="fieldKnob">GPU speedup <input id="newSpeed" type="range" min="1" max="3" value="1.8" step="0.1"><output id="newSpeedOut"></output></label>
+   <label class="fieldKnob">Parallel sculpts <input id="sculptSlots" type="range" min="1" max="4" value="2" step="1"><output id="slotsOut"></output></label>
+   <label class="fieldKnob">Full video batch <input id="newBatch" type="range" min="5" max="120" value="20" step="5"><output id="newBatchOut"></output></label>
+   <label class="fieldKnob">Delivery &amp; equip <input id="packLag" type="range" min="0" max="90" value="15" step="5"><output id="lagOut"></output></label>
+   <details><summary>Forecast assumptions</summary><p id="breakdown"></p><p>Start with warm models and a 10-second brief. Run the sketches together, then use the selected number of sculptors. Each takes the next candidate as soon as it is free. Larger pools spend GPU time on possible retries before the first rig check finishes. Only GPU stages get the assumed speedup. Fit the body before training and filming in parallel. Allow time for the entire motion batch to arrive before solving. All observed retries are charged unless you opt into a verified change above. The last slider reserves time for transfer and equipping the skin. A queue or a manual repair can still push a run over ten minutes. These are scenarios. No B300 was used in these tests.</p></details>
+ </div>
+</div>
+</section>
+<section id="concurrent" aria-labelledby="concurrentTitle">
+<span class="tag">Octopus test · Sabin</span>
+<h2 id="concurrentTitle">When the videos arrive together</h2>
+<p id="streamSummary"></p>
+<div class="streamGrid">
+<div class="panel">
+ <h3>One video at a time</h3>
+ <p id="streamDescription"></p>
+ <div class="streamKey"><span class="readpose">Tracking</span><span class="build">Fitting</span><span class="capture">Editing</span><span class="waiting">Other</span></div>
+ <div id="streamScale"><div id="streamTicks" aria-hidden="true"></div><div id="streamBars" role="group" aria-label="Seconds to motion for each body video"></div></div>
+ <div id="streamDetail" aria-live="polite"></div>
+ <div class="lab"><a href="Validation/Timing/Streams/cider.json">36 time records ↗</a><a href="Validation/Timing/Captures/cider/timeline.json">Original job ↗</a></div>
+</div>
+<div class="panel">
+ <h3>All 36 videos ready at once</h3>
+ <p>Pick a CPU pool. The replay simulates reader arrival times and runs the full fitting and editing code on Sabin.</p>
+ <div id="burstPicks" role="group" aria-label="CPU workers for the replay"></div>
+ <div class="streamKey"><span class="readpose">Simulated reader time</span><span class="capture">CPU time remaining</span></div>
+ <div id="burstTrials" aria-label="Elapsed time by number of readers"></div>
+ <p class="annotation" id="burstSummary" aria-live="polite"></p>
+</div>
+</div>
+<p class="annotation" id="streamScope"></p>
+</section>
+<section id="pilot" aria-labelledby="pilotTitle" hidden>
+<span class="tag">CAMERA TEST &nbsp; / &nbsp; MEASURED ON SABIN</span>
+<h2 id="pilotTitle">Five takes on one GPU</h2>
+<p>Can a camera keep its model loaded, switch from a weapon to a face and reproduce the same movement? These tests start with a finished rig and a trained reader. The production runs above include the earlier steps.</p>
+<div id="pilotTabs" class="takeTabs" role="group" aria-label="Choose a camera test"></div>
+<div class="takeGrid">
+ <div class="panel">
+  <div class="headline"><b id="pilotElapsed"></b><strong id="pilotActor"></strong></div>
+  <p id="pilotNote"></p>
+  <div id="shotRail" role="group" aria-label="Inspect a measured stage"></div>
+  <p class="eyeline"><span>0 s</span><span id="pilotSpan"></span></p>
+  <div id="pilotMeasures"></div>
+  <div id="pilotInspect" aria-live="polite"></div>
+  <p id="repeatability"></p>
+  <a id="pilotSource">Open the measurements ↗</a>
+ </div>
+ <div class="panel">
+  <h3>Estimate a pool of warm cameras</h3>
+  <p>Each camera receives one complete take at a time. A front view and a side view share a frame, so both see the same motion.</p>
+  <div class="pilotTune">
+   <label for="pilotKnob">Cameras</label>
+   <input id="pilotKnob" type="range" min="1" max="5" step="1" value="2">
+   <output for="pilotKnob" id="pilotCount"></output>
+  </div>
+  <label class="pilotCheck"><input type="checkbox" id="coldStart"> Load each model at the start</label>
+  <div id="poolChart"></div>
+  <p id="poolEstimate" aria-live="polite"></p>
+  <p class="muted">This forecast covers the same five shots. Each device runs at the measured speed. Loading happens in parallel. It excludes queueing, remote transfer, pose solving and game export.</p>
+ </div>
+</div>
+</section>
+<section id="firstfit" aria-labelledby="firstfitTitle">
+<span class="tag">Anatomy · Seven Sabin replays</span>
+<h2 id="firstfitTitle">Try a repair before sculpting again</h2>
+<p>A six-legged crab also needs two working pincers. We tested whether we could keep those limbs, skip expensive sculpts and still pass the same eight fitting checks per character.</p>
+<div class="panel">
+ <div id="fitTabs" role="group" aria-label="Select a fit"></div>
+ <div class="fitStory" aria-live="polite">
+  <div><h3 id="fitName"></h3><b id="fitHeadline"></b>
+   <p id="fitResult"></p><a href="Validation/Timing/Fits.json">Open the fit records ↗</a> &nbsp; <a href="Crab.html">Watch the crab ↗</a>
+  </div>
+  <div>
+   <div id="fitRows"></div>
+   <div class="fitKey"><span>New sculpt</span><span>Same mesh, repaired</span><span>Passed</span></div>
+   <small id="fitAudit"></small>
+  </div>
+ </div>
+</div>
+<p class="fitMethod">Each replay uses the saved 3D models and the same acceptance checks. Sculpt time comes from the original Sabin log. The comparison excludes queue, fitting, training, filming and delivery.</p>
+</section>
+<section id="readers">
+<h2>Shorter reader training</h2>
+<p>Sabin trained a new tracker for each of four characters, then read the same 36 films and cut all 51 body clips. Both training columns use elapsed time inside the training loop. The calculator uses the full time to launch, train and save the shorter run.</p>
+<div class="readerGrid" id="readerGrid"></div>
+<p>The error in centimetres compares joint motion against the original tracker after removing root translation. It measures how much the two solutions differ. The serpent passed the landmark check but its fall still looked wrong, so that family keeps the full training schedule.</p>
+</section>
+<section id="grips" aria-labelledby="gripTitle">
+<span class="tag">Starclaw · Motion check</span>
+<h2 id="gripTitle">What changes when training runs faster?</h2>
+<p>Both trackers saw the same 37 films for each crab. We changed the training schedule, cut all 51 clips again and recorded six actions in Unreal. Watch the left claw on the SMG reload. The gun stays close to the original path even while the supporting arm shifts.</p>
+<div class="lineup" id="gripCast" role="group" aria-label="Walking legs">
+<button type="button">Six feet</button><button type="button">Eight feet</button>
+<strong id="gripSaving"></strong>
+</div>
+<div class="panel">
+<div id="gripShots" role="group" aria-label="Actions" class="lineup"></div>
+<div class="takes"><b id="gripReference"></b><b id="gripTrial"></b></div>
+<video muted playsinline preload="metadata" id="gripMovie" aria-label="Unreal comparison with original training on the left and shorter training on the right"></video>
+<div class="lineup">
+<button id="gripPlay" type="button">Play</button>
+<button id="gripPrev" type="button" aria-label="Previous frame">−1</button>
+<button id="gripNext" type="button" aria-label="Next frame">+1</button>
+<select id="gripSpeed" aria-label="Comparison speed"><option value=".25">¼ speed</option><option value=".5" selected>½ speed</option><option value="1">60 fps</option></select>
+<button type="button" id="gripJump">Largest difference</button>
+</div>
+<div class="reading"><span id="gripNow"></span><span id="gripPosition"></span></div>
+<div class="grip-meter">
+<div class="ruler">
+<svg id="gripPlot" viewBox="0 0 1000 68" preserveAspectRatio="none" role="img" aria-label="Largest distance between the same claw in the two recordings, frame by frame">
+<path id="gripUnder" fill="#4abef427"></path>
+<path id="gripLine" fill="none" stroke="var(--cold)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"></path>
+<path id="gripPin" fill="none" stroke="var(--warm)" stroke-width="3" vector-effect="non-scaling-stroke"></path>
+<path id="gripCursor" fill="none" stroke="var(--lime)" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+</svg></div>
+<input id="gripRuler" type="range" min="0" max="95" value="0" step="1" aria-label="Comparison frame">
+</div>
+<p id="gripNote"></p>
+<p>The graph shows the larger of the two claw shifts relative to the body at the same point in the animation. The readings show disagreement between the two solutions. They can’t tell us which is closer to the original motion. Both rigs still use the full training schedule.</p>
+<a id="gripFile">All 51 clips and timing data ↗</a> &nbsp; <a href="Starclaw.html#7/2">Inspect the filmed motion ↗</a> &nbsp; <a href="Repeat.html#5/turn/33">Watch the revised fit ↗</a>
+</div>
+</section>
+<section id="evidence">
+<h2>Replay checks</h2>
+<p id="evidenceSummary"></p>
+<table aria-label="Measured motion pipeline in seconds"><thead><tr><th>Character</th><th>Track, fit & edit</th><th>Serial re-edit</th><th>Parallel re-edit</th><th>Matched</th></tr></thead>
+<tbody id="checks"></tbody></table>
+<details><summary>How the estimate works</summary>
+<p>The Sabin log covers a request through the verified game file, including any wait for the GPU. It ends before transfer to a player. The other two tabs project the entire trip to the player, including the queue you set and 15 seconds for delivery. They assume warm models. The 10-minute limit counts queue time.</p>
+<p>The B300 estimate defaults to a hypothetical 20 seconds for the whole video batch. Its speed factor divides GPU time for drawing, reconstruction, lighting and training. Ten seconds cover the shared brief and ranking. We use the longest recorded plate time with concurrent artists. Two TRELLIS.2 candidates can run together. Each sculpt wave gets 24 seconds for fitting and the facial check. The extra sculpt option adds a whole wave. These are planning assumptions. No B300 run has been measured.</p>
+<p>Parallel cameras uses the logged render seconds, assigned in order to the next free device. All other GPU stages run at Sabin speed. This tests the impact of concurrent jobs with separate capacity for drawing, sculpting and teaching. The camera chart uses only the original batch in each run, before any retakes. A front and side pair stays in one video.</p>
+<p>After the bind, the reader trains alongside filming. Each body film can be read once its receipt and the trained model are both present. Reader cost is estimated from the corresponding replay or the median for the body type. We treat 46% of detection time as GPU work. The CPU tail keeps its measured duration. The forecast allows 14 seconds to check the face and cameras. A corrective wave adds filming, reading and eight seconds of review. The finishing pass substitutes the parallel re-edit time for the old serial pass.</p>
+<p>The replay test starts with a trained reader and the original set of selected movies. It compares each landmark and fitted joint array to the historical result, then compares every animation with a serial edit on the same revision. Earlier rigs use the original neutral lens transform. The comparison uses the project’s in-house test characters. Waiting for footage, optical review, surface refinement, delivery and matchmaking are outside the replay times.</p>
+<p><a href="Validation/Timing/bench.json">Timing data ↗</a> &nbsp; <a href="../Docs/Production.md">Production notes ↗</a></p>
+</details>
+</section>
+<footer><span>PromptKnight &nbsp;·&nbsp; TRELLIS.2 &nbsp;·&nbsp; AnyMove</span><a href="index.html">Back to the film room ↗</a></footer>
+</main>
+<script>
+// A discrete-event projection. The input log always stays separate from
+// scenario assumptions so that a forecast can never appear as a measurement.
+const Timing = (() => {
+  const sum = values => values.reduce((a,b)=>a+b,0)
+  const median = values => {
+    const s=values.slice().sort((a,b)=>a-b)
+    return (s[Math.floor(s.length/2)]+s[Math.ceil(s.length/2)-1])/2
+  }
+  function schedule(takes,count) {
+    if(!Number.isInteger(count)||count<1||count>64) throw RangeError('Invalid pool size')
+    const end=Array(count).fill(0), jobs=[]
+    for(const t of takes){
+      if(!(t.seconds>0)) throw RangeError('Invalid take duration')
+      const lane=end.indexOf(Math.min(...end))
+      const start=end[lane]
+      end[lane]+=t.seconds
+      jobs.push({...t,lane,start,end:end[lane]})
+    }
+    return {jobs,elapsed:Math.max(...end),busy:sum(end),end}
+  }
+  function original(run){
+    let start=0
+    const rows=[]
+    for(const [key,label] of [
+      ['waiting','Queue'],['design','Draw & select'],['build','Sculpt & fit'],
+      ['teach','Train reader'],['capture','Film takes'],['solve','Fit & review'],['finish','Polish & export']]){
+      if(run[key]>.05) rows.push({key,label,start,duration:run[key]})
+      start+=run[key]
+    }
+    return {rows,total:run.total,margin:null,measured:true,gate:'capture',
+      video:run.capture,teacher:run.teach,retries:run.takes.length-run.first}
+  }
+  function project(run,replays,options) {
+    const {mode,workers,delay,retake,extraShape}=options
+    if(mode==='solo')return original(run)
+    const batch=mode==='batch'
+    const factor=batch?options.speed:1
+    const takes=run.takes.slice(0,run.first)
+    if(options.tool) takes.push({shot:'swing',seconds:median(takes.filter(t=>!t.face).map(t=>t.seconds))})
+    const rows=[]
+    const add=(key,label,start,duration)=>{
+      if(duration<0||!Number.isFinite(duration+start))throw Error('Invalid stage duration')
+      if(duration>.01) rows.push({key,label,start,duration})
+      return start+duration
+    }
+    // Parallel designs still need a shared brief and a final ranking.
+    let t=add('waiting','Admission queue',0,delay)
+    const design=10+Math.max(...run.plates)/factor
+    t=add('design','Draw & select',t,design)
+    // The skill reports reconstruction and lighting separately. Allow 24s
+    // for the successful bind and facial check, with warm vision models.
+    const work=run.attempts.map(a=>((a.inferenceAndBake??a.seconds)+(a.lighting??0))/factor)
+    const waves=[]
+    for(let i=0;i<=run.chosen;i+=2)waves.push(Math.max(...work.slice(i,i+2))+24)
+    if(extraShape)waves.push(Math.max(...work)+24)
+    t=add('build','Sculpt & fit',t,sum(waves))
+    const start=t
+    const teacher=run.stages.samples+(options.rehearsal||run.stages.training)/factor
+    const trained=add('teach',options.rehearsal?'Short reader pass':run.training==='fresh'?'Train new reader':'Adapt reader',start,teacher)
+    const pool=schedule(takes,workers)
+    const video=batch?options.video:pool.elapsed
+    const filmed=add('capture',takes.length+' videos',start,video)
+    // Keep detection order by the instant each pair arrives. CPU post-
+    // processing has its own lane. Never convert GPU specs into CPU speed.
+    const exact=replays.find(r=>r.name===run.name)
+    const family=replays.filter(r=>r.form===run.rig)
+    const group=exact?[exact]:(family.length?family:replays)
+    const measured=median(group.map(r=>r.solver))
+    const detection=median(group.map(r=>r.lastDetection))
+    const tail=Math.max(0,measured-detection)
+    const count=options.tool?37:36
+    const arrivals=batch?Array(count).fill(video):pool.jobs.filter(j=>!j.face).map(j=>j.end).sort((a,b)=>a-b)
+    let readerDone=trained
+    if(arrivals.length!==count)throw Error('Incomplete body film record')
+    const perTake=detection*(.54+.46/factor)/36
+    const reading=Math.max(trained,start+arrivals[0])
+    for(const at of arrivals)readerDone=Math.max(readerDone,start+at)+perTake
+    const fitted=add('read','Read & fit joints',reading,readerDone+tail-reading)
+    // The render farm reserves one corrective wave for a failed camera.
+    const repeats=run.takes.slice(run.first)
+    if(retake)repeats.push({seconds:median(takes.map(t=>t.seconds))})
+    let checked=add('solve','Face & camera QA',Math.max(fitted,filmed),14)
+    if(repeats.length){
+      // Later versions depend on the prior result. Group them by wave.
+      const rounds=[...new Set(repeats.map(r=>(r.shot||'').match(/_v(\d+)/)?.[1]||'21'))]
+      let retries=0
+      for(const n of rounds){
+        const group=repeats.filter(r=>((r.shot||'').match(/_v(\d+)/)?.[1]||'21')===n)
+        retries+=(batch?options.video:schedule(group,workers).elapsed)+8+perTake*group.length
+      }
+      checked=add('retry','Retake & refit',checked,retries)
+    }
+    const polish=median(group.filter(r=>r.polish!==null).map(r=>r.polish))
+    const finishing=run.finish-run.stages.edit+polish
+    if(options.tool)checked=add('tool','Hammer clearance',checked,10)
+    const packed=add('finish','Polish & export',checked,finishing)
+    const total=add('delivery','Deliver to player',packed,15)
+    return {rows,total,margin:600-total,measured:false,gate:trained>=filmed?'teach':'capture',
+      teacher,video,retries:repeats.length,exact:!!exact,overlap:Math.min(teacher,video),first:start,
+      pose:fitted-Math.max(trained,filmed),branch:Math.max(filmed,trained)-start,parallel:Math.max(trained,filmed)}
+  }
+  return {schedule,project,median}
+})()
+if(typeof module!=='undefined')module.exports=Timing
+
+const {runs,reruns,streams,teachers,field,pilots,fits,grips,course,spike}={"spike":{"takes":{"idle":{"submit":0.0065,"ack":0.6893,"done":8.6049,"downloaded":9.4606},"walk":{"submit":0.0065,"ack":0.6503,"done":6.5831,"downloaded":7.0803},"run":{"submit":0.0065,"ack":0.6747,"done":8.5787,"downloaded":9.504},"pistol":{"submit":0.0065,"ack":0.7495,"done":10.6037,"downloaded":11.152},"smg":{"submit":0.0065,"ack":0.6461,"done":8.5435,"downloaded":9.3509},"rifle":{"submit":0.0065,"ack":0.6716,"done":8.5706,"downloaded":9.3002},"shotgun":{"submit":0.0065,"ack":0.6889,"done":8.6039,"downloaded":9.2029},"sniper":{"submit":0.0066,"ack":0.6584,"done":6.5959,"downloaded":7.2109},"jump":{"submit":0.0066,"ack":0.6607,"done":8.5789,"downloaded":9.3038},"crouch":{"submit":0.0066,"ack":0.6448,"done":6.5787,"downloaded":7.53},"left":{"submit":0.0066,"ack":0.7064,"done":8.6287,"downloaded":9.3756},"right":{"submit":0.0067,"ack":0.693,"done":8.6051,"downloaded":9.2712},"reverse":{"submit":0.0083,"ack":0.6574,"done":6.6045,"downloaded":7.0806},"sprint":{"submit":0.0076,"ack":0.6531,"done":8.5419,"downloaded":9.2673},"start":{"submit":0.0076,"ack":0.6775,"done":8.5822,"downloaded":9.1477},"stop":{"submit":0.0107,"ack":0.6159,"done":4.6008,"downloaded":5.1115},"turn":{"submit":0.0069,"ack":0.6778,"done":10.5528,"downloaded":10.9686},"hit":{"submit":0.0069,"ack":0.6742,"done":8.5806,"downloaded":8.9992},"fall":{"submit":0.0069,"ack":0.5726,"done":6.5228,"downloaded":7.0722},"landing":{"submit":0.0069,"ack":0.6365,"done":6.5726,"downloaded":7.2118},"down":{"submit":0.0069,"ack":0.5732,"done":6.5297,"downloaded":7.1977},"win":{"submit":0.007,"ack":0.6561,"done":8.5555,"downloaded":9.0219},"reload":{"submit":0.0078,"ack":0.6696,"done":6.605,"downloaded":7.0832},"swap":{"submit":0.007,"ack":0.6856,"done":10.5598,"downloaded":11.4631},"crouch_walk":{"submit":0.007,"ack":0.6789,"done":8.5854,"downloaded":9.2755},"glide":{"submit":0.007,"ack":0.6029,"done":4.5808,"downloaded":5.0376},"heal":{"submit":0.0102,"ack":0.6662,"done":8.5616,"downloaded":9.1362},"reload_pistol":{"submit":0.0071,"ack":0.6549,"done":8.551,"downloaded":8.9499},"reload_smg":{"submit":0.0071,"ack":0.6566,"done":8.5713,"downloaded":9.2378},"reload_shotgun":{"submit":0.0072,"ack":0.6737,"done":8.5747,"downloaded":8.8494},"reload_sniper":{"submit":0.0071,"ack":0.6908,"done":10.5581,"downloaded":11.0476},"carry_pistol":{"submit":0.0071,"ack":0.6547,"done":8.5552,"downloaded":9.1939},"carry_smg":{"submit":0.0071,"ack":0.7699,"done":10.6326,"downloaded":11.1733},"carry_rifle":{"submit":0.0072,"ack":0.6323,"done":6.5674,"downloaded":7.066},"carry_shotgun":{"submit":0.0072,"ack":0.6841,"done":10.5595,"downloaded":11.1332},"carry_sniper":{"submit":0.0092,"ack":0.6843,"done":10.5583,"downloaded":11.1788},"swing":{"submit":0.0105,"ack":0.67,"done":10.5266,"downloaded":11.4743},"skid":{"submit":0.0073,"ack":0.6618,"done":8.5605,"downloaded":9.2513},"clamber":{"submit":0.0073,"ack":0.6559,"done":6.5947,"downloaded":7.2177},"steer":{"submit":0.0081,"ack":0.6552,"done":8.5558,"downloaded":9.3985},"blink":{"submit":0.0074,"ack":0.7014,"done":10.5587,"downloaded":11.1153},"glance":{"submit":0.0064,"ack":0.7565,"done":10.6386,"downloaded":11.1601}},"pieces":[{"title":"Idle","start":0},{"title":"Sprint","start":114},{"title":"Hammer slide","start":243},{"title":"Wall pull","start":387},{"title":"Hammer swing","start":531},{"title":"Rifle aim","start":639},{"title":"SMG reload","start":760},{"title":"Glide","start":847},{"title":"Steering","start":982},{"title":"Victory","start":1192}],"fps":60,"latestSeconds":{"submit":0.0107,"ack":0.7699,"done":10.6386,"downloaded":11.4743},"postSeconds":{"ingest":5.208,"eyes":1.762,"track":26.146,"review":3.046,"expressions":26.908,"polishExport":21.212},"activeSeconds":95.7563,"nominalUSD":8.6856,"selected":{"original":{"bundle":"fdb2932be3ff1fba9cc578266e4daf4d8b4ca974007d17cca55486bc0bf06b20","bones":14,"tracks":51,"hammerStrikes":2,"weightedMedianPx":2.3918,"retakes":1},"trial":{"bundle":"ae9ac929a4908da5854eedb077608af15fe9c2ac6d0305f827c37c8d001f73af","bones":14,"tracks":51,"hammerStrikes":2,"weightedMedianPx":2.2647,"retakes":0}}},"course":{"title":"Honey Hare","delivery":{"method":"Measured from the first status call for a finished job to the dressed model in a running Unreal Development client on the same Mac. Includes real Sabin transfers, file and profile checks and lobby polling. Each test has an empty locker, no staged portrait or package. Excludes render, discovery of job completion, distribution to match peers and game launch.","order":"Alternating client order at matched offsets from the third second in the lobby.","title":"Honey Hare","bundle":"03b5d75467704596700aa112ee17e63dd48637f8b07f8ef835ddde9dffea5b9e","bytes":10314863,"old":{"runs":[{"test":"parcel03o0","ops":[{"op":"status","seconds":0.1939,"bytes":null},{"op":"preview","seconds":0.1909,"bytes":106255},{"op":"portrait","seconds":0.1792,"bytes":99334},{"op":"result","seconds":0.2866,"bytes":10314863}],"receipt_s":0.8585,"profile_s":1.995,"dressed_s":2.123,"post_download_s":1.2645},{"test":"parcel03o1","ops":[{"op":"status","seconds":0.2213,"bytes":null},{"op":"preview","seconds":0.205,"bytes":106255},{"op":"portrait","seconds":0.1989,"bytes":99334},{"op":"result","seconds":0.2937,"bytes":10314863}],"receipt_s":0.9265,"profile_s":2.3208,"dressed_s":2.4538,"post_download_s":1.5273},{"test":"parcel03o2","ops":[{"op":"status","seconds":0.1856,"bytes":null},{"op":"preview","seconds":0.1809,"bytes":106255},{"op":"portrait","seconds":0.1902,"bytes":99334},{"op":"result","seconds":0.2839,"bytes":10314863}],"receipt_s":0.8479,"profile_s":2.0076,"dressed_s":2.1346,"post_download_s":1.2867},{"test":"parcel03o3","ops":[{"op":"status","seconds":0.1935,"bytes":null},{"op":"preview","seconds":0.1837,"bytes":106255},{"op":"portrait","seconds":0.19,"bytes":99334},{"op":"result","seconds":0.3044,"bytes":10314863}],"receipt_s":0.8792,"profile_s":2.5898,"dressed_s":2.7258,"post_download_s":1.8466},{"test":"parcel03o4","ops":[{"op":"status","seconds":0.1977,"bytes":null},{"op":"preview","seconds":0.1872,"bytes":106255},{"op":"portrait","seconds":0.1843,"bytes":99334},{"op":"result","seconds":0.2956,"bytes":10314863}],"receipt_s":0.8719,"profile_s":2.2289,"dressed_s":2.3629,"post_download_s":1.491},{"test":"parcel03o5","ops":[{"op":"status","seconds":0.2836,"bytes":null},{"op":"preview","seconds":0.1908,"bytes":106255},{"op":"portrait","seconds":0.1818,"bytes":99334},{"op":"result","seconds":0.3118,"bytes":10314863}],"receipt_s":0.9761,"profile_s":1.81,"dressed_s":1.942,"post_download_s":0.9659}],"client":"c9d0229734a4fc46ca1bb0c1ae75f6b65b73e5b1c679ad09c18bb2289c0a2bf2","receipt_median_s":0.8756,"median_s":2.2487,"slowest_s":2.7258},"new":{"runs":[{"test":"parcel03n0","ops":[{"op":"status","seconds":0.2618,"bytes":null},{"op":"portrait","seconds":0.1993,"bytes":99334},{"op":"result","seconds":0.3187,"bytes":10314863}],"receipt_s":0.5879,"profile_s":1.5696,"dressed_s":1.6926,"post_download_s":1.1047},{"test":"parcel03n1","ops":[{"op":"status","seconds":0.1874,"bytes":null},{"op":"portrait","seconds":0.2066,"bytes":99334},{"op":"result","seconds":0.3096,"bytes":10314863}],"receipt_s":0.5045,"profile_s":1.2838,"dressed_s":1.3968,"post_download_s":0.8923},{"test":"parcel03n2","ops":[{"op":"status","seconds":0.2232,"bytes":null},{"op":"portrait","seconds":0.1869,"bytes":99334},{"op":"result","seconds":0.3053,"bytes":10314863}],"receipt_s":0.536,"profile_s":1.2075,"dressed_s":1.3225,"post_download_s":0.7865},{"test":"parcel03n3","ops":[{"op":"status","seconds":0.1786,"bytes":null},{"op":"portrait","seconds":0.1904,"bytes":99334},{"op":"result","seconds":0.2948,"bytes":10314863}],"receipt_s":0.4803,"profile_s":1.3666,"dressed_s":1.4936,"post_download_s":1.0133},{"test":"parcel03n4","ops":[{"op":"status","seconds":0.3064,"bytes":null},{"op":"portrait","seconds":0.1798,"bytes":99334},{"op":"result","seconds":0.3049,"bytes":10314863}],"receipt_s":0.6221,"profile_s":1.4386,"dressed_s":1.5576,"post_download_s":0.9355},{"test":"parcel03n5","ops":[{"op":"status","seconds":0.1838,"bytes":null},{"op":"portrait","seconds":0.1882,"bytes":99334},{"op":"result","seconds":0.3048,"bytes":10314863}],"receipt_s":0.4953,"profile_s":1.3749,"dressed_s":1.4899,"post_download_s":0.9946}],"client":"76ec809495e65931968cc1b478d34403e959971b80744bcc989d5ddca5bcba69","receipt_median_s":0.5202,"median_s":1.4918,"slowest_s":1.6926}},"actors":1,"shotCount":44,"bodyCost":{"split":{"total":266.794,"start":125.5454,"other":30.0101,"waves":[["walk_v21","run_v21","left_v21","right_v21"],["right_v22"],["swing_v1"]],"service":{"walk_v21":20.1771,"run_v21":18.0328,"left_v21":18.1637,"right_v21":18.2146,"right_v22":18.268,"swing_v1":18.3823}},"paired":{"total":258.299,"start":124.6462,"other":24.2389,"waves":[["walk_v21","run_v21","left_v21","right_v21","swing_v1"],["right_v22"]],"service":{"walk_v21":19.0951,"run_v21":17.8577,"left_v21":18.0004,"right_v21":18.097,"swing_v1":18.2144,"right_v22":18.1493}}},"eyeCost":{"warm":22.9747,"cold":157.067,"cpu":4.9039},"trialTimes":[19.2,16.1,16.2,18.1,18.2,18.2,18.3,18.3,18.2,18.2,16.6,16.6,16.5,16.6,16.6,16.5,18.3,18.3,16.6,18.3,16.6,18.4,18.4,18.4,16.7,16.6,18.3,18.4,18.4,18.4,18.4,16.9,16.8,16.9,16.9,16.8,18.4,18.4,18.3,18.3,18.4,18.4,18.2,18.2],"clipTimes":[36.4,32.0,32.2,35.8,36.0,36.1,36.1,36.1,35.8,35.8,32.6,32.6,32.6,32.7,32.6,32.5,35.9,35.9,32.7,35.8,32.6,35.8,36.0,36.0,32.7,32.7,35.9,35.9,36.0,36.1,36.2,33.1,33.1,33.0,33.1,33.1,36.0,36.0,36.0,36.1,35.9,35.4,35.3,35.4],"total":2192.203,"timing":{"waiting":0.019,"design":189.653,"sculpt":149.789,"labels":12.729,"training":121.119,"filming":1629.841,"review":46.16,"polish":35.283,"export":7.61},"mesh":108.551,"sketch":38.33600000000001,"rank":1.9259999999999877,"teach":115.089,"original":1525.6,"bursts":[{"readers":1,"mean":25.15,"median":24.139,"low":24.112,"high":27.198},{"readers":2,"mean":24.494,"median":24.447,"low":24.373,"high":24.663},{"readers":4,"mean":25.216,"median":25.132,"low":24.979,"high":25.536},{"readers":8,"mean":27.242,"median":27.047,"low":26.76,"high":27.92}],"lead":139.673},"runs":{"atlas":{"name":"Curl Crusher","rig":"biped","revision":33,"total":2206.724,"waiting":0.029,"design":178.655,"build":166.244,"teach":146.908,"capture":1428.546,"solve":182.144,"finish":104.198,"stages":{"samples":21.086,"training":125.821,"export":7.949,"solve":173.334,"retryStart":2095.648,"edit":53.778},"preflight":72.98,"plates":[33.96,35.656,33.818],"drawings":3,"attempts":[{"seconds":122.76,"inferenceAndBake":55.21,"lighting":8.396,"fit":43.482}],"chosen":0,"tracking":"people","training":"adapt","scores":{"baseline":27.258010864257812,"means":{"front":10.548543930053711,"side":11.982152938842773},"p95":[6.456766605377197,5.673648834228516,5.148909568786621,5.075878620147705,4.919524192810059],"held":116},"first":38,"takes":[{"shot":"idle","face":false,"seconds":36.1,"peakGiB":60.53},{"shot":"walk","face":false,"seconds":31.3,"peakGiB":60.76},{"shot":"run","face":false,"seconds":31.4,"peakGiB":60.76},{"shot":"pistol","face":false,"seconds":35.0,"peakGiB":60.78},{"shot":"smg","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"rifle","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"shotgun","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"sniper","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"jump","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"crouch","face":false,"seconds":35.1,"peakGiB":60.77},{"shot":"left","face":false,"seconds":32.1,"peakGiB":60.76},{"shot":"right","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"reverse","face":false,"seconds":31.9,"peakGiB":60.77},{"shot":"sprint","face":false,"seconds":31.9,"peakGiB":60.77},{"shot":"start","face":false,"seconds":32.0,"peakGiB":60.77},{"shot":"stop","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"turn","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"hit","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"fall","face":false,"seconds":31.9,"peakGiB":60.77},{"shot":"landing","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"down","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"win","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"reload","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"swap","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"crouch_walk","face":false,"seconds":32.4,"peakGiB":60.76},{"shot":"glide","face":false,"seconds":32.2,"peakGiB":60.77},{"shot":"heal","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"reload_pistol","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"reload_smg","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"reload_shotgun","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"reload_sniper","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"carry_pistol","face":false,"seconds":32.5,"peakGiB":60.77},{"shot":"carry_smg","face":false,"seconds":32.5,"peakGiB":60.77},{"shot":"carry_rifle","face":false,"seconds":32.6,"peakGiB":60.77},{"shot":"carry_shotgun","face":false,"seconds":32.5,"peakGiB":60.77},{"shot":"carry_sniper","face":false,"seconds":32.5,"peakGiB":60.77},{"shot":"blink","face":true,"seconds":35.3,"peakGiB":60.78},{"shot":"glance","face":true,"seconds":35.3,"peakGiB":60.78}],"replaced":[],"overhead":141.25,"filmLog":"0883f2f956dac69df6b9ea9fcad3b9978a8890fea15470a5e25cc587cee305c8","bundle":"728f1535e88e570bb757124e5116aea033a233ecbacf54053e93e9c01b24dcda"},"delta":{"name":"Star Spin","rig":"biped","revision":33,"total":2428.163,"waiting":0.028,"design":176.912,"build":407.786,"teach":165.378,"capture":1392.042,"solve":204.443,"finish":81.574,"stages":{"samples":15.971,"training":149.407,"export":6.622,"solve":172.538,"retryStart":2316.72,"edit":52.203},"preflight":71.26,"plates":[32.706,35.555,34.911],"drawings":3,"attempts":[{"seconds":165.11,"inferenceAndBake":82.43,"lighting":23.55,"fit":4.383},{"seconds":193.32,"inferenceAndBake":123.01,"lighting":14.86,"fit":44.975}],"chosen":1,"tracking":"people","training":"adapt","scores":{"baseline":212.94223022460938,"means":{"front":53.066307067871094,"side":70.14336395263672},"p95":[7.122350215911865,5.760275363922119,5.57150936126709,5.23648738861084,5.012073993682861,4.7444047927856445],"held":116},"first":38,"takes":[{"shot":"idle","face":false,"seconds":35.5,"peakGiB":60.53},{"shot":"walk","face":false,"seconds":31.2,"peakGiB":60.76},{"shot":"run","face":false,"seconds":31.5,"peakGiB":60.76},{"shot":"pistol","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"smg","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"rifle","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"shotgun","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"sniper","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"jump","face":false,"seconds":35.1,"peakGiB":60.77},{"shot":"crouch","face":false,"seconds":35.1,"peakGiB":60.77},{"shot":"left","face":false,"seconds":32.2,"peakGiB":60.76},{"shot":"right","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"reverse","face":false,"seconds":32.2,"peakGiB":60.77},{"shot":"sprint","face":false,"seconds":32.4,"peakGiB":60.77},{"shot":"start","face":false,"seconds":32.4,"peakGiB":60.77},{"shot":"stop","face":false,"seconds":32.2,"peakGiB":60.77},{"shot":"turn","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"hit","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"fall","face":false,"seconds":32.2,"peakGiB":60.77},{"shot":"landing","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"down","face":false,"seconds":32.2,"peakGiB":60.77},{"shot":"win","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"reload","face":false,"seconds":35.4,"peakGiB":60.79},{"shot":"swap","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"crouch_walk","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"glide","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"heal","face":false,"seconds":35.6,"peakGiB":60.78},{"shot":"reload_pistol","face":false,"seconds":35.5,"peakGiB":60.79},{"shot":"reload_smg","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"reload_shotgun","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"reload_sniper","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"carry_pistol","face":false,"seconds":32.4,"peakGiB":60.77},{"shot":"carry_smg","face":false,"seconds":32.5,"peakGiB":60.77},{"shot":"carry_rifle","face":false,"seconds":32.5,"peakGiB":60.77},{"shot":"carry_shotgun","face":false,"seconds":32.4,"peakGiB":60.77},{"shot":"carry_sniper","face":false,"seconds":32.4,"peakGiB":60.77},{"shot":"blink","face":true,"seconds":35.1,"peakGiB":60.78},{"shot":"glance","face":true,"seconds":35.3,"peakGiB":60.78}],"replaced":[],"overhead":102.54,"filmLog":"7a1eacba637b019293c046976c45a8e2a7d74acd392d5dc093d2100194070946","bundle":"d32d0fb754b073d40013f4163d68db79707c4774f69119ce34f87761d02f2371"},"iris":{"name":"Blade Hare","rig":"biped","revision":28,"total":2193.697,"waiting":0.032,"design":185.978,"build":141.742,"teach":161.94,"capture":1447.149,"solve":190.367,"finish":66.49,"stages":{"samples":13.513,"training":148.427,"export":6.865,"solve":143.884,"retryStart":2087.82,"edit":31.65},"preflight":104.32,"plates":[35.06,11.852,32.364],"drawings":3,"attempts":[{"seconds":101.63,"inferenceAndBake":37.51,"lighting":5.803,"fit":40.111}],"chosen":0,"tracking":"people","training":"adapt","scores":{"baseline":57.01837158203125,"means":{"front":13.097436904907227,"side":16.21772003173828},"p95":[6.688689708709717,6.116535186767578,5.409898281097412,5.173055648803711,4.896137237548828,4.824268817901611],"held":116},"first":40,"takes":[{"shot":"idle","face":false,"seconds":35.6,"peakGiB":60.53},{"shot":"walk","face":false,"seconds":31.3,"peakGiB":60.76},{"shot":"run","face":false,"seconds":31.5,"peakGiB":60.76},{"shot":"pistol","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"smg","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"rifle","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"shotgun","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"sniper","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"jump","face":false,"seconds":35.2,"peakGiB":60.77},{"shot":"crouch","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"left","face":false,"seconds":32.0,"peakGiB":60.77},{"shot":"right","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"reverse","face":false,"seconds":32.0,"peakGiB":60.77},{"shot":"sprint","face":false,"seconds":32.1,"peakGiB":60.76},{"shot":"start","face":false,"seconds":32.0,"peakGiB":60.77},{"shot":"stop","face":false,"seconds":32.0,"peakGiB":60.76},{"shot":"turn","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"hit","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"fall","face":false,"seconds":32.2,"peakGiB":60.77},{"shot":"landing","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"down","face":false,"seconds":32.0,"peakGiB":60.77},{"shot":"win","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"reload","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"swap","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"crouch_walk","face":false,"seconds":32.0,"peakGiB":60.77},{"shot":"glide","face":false,"seconds":32.2,"peakGiB":60.77},{"shot":"heal","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"reload_pistol","face":false,"seconds":35.2,"peakGiB":60.79},{"shot":"reload_smg","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"reload_shotgun","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"reload_sniper","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"carry_pistol","face":false,"seconds":32.2,"peakGiB":60.77},{"shot":"carry_smg","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"carry_rifle","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"carry_shotgun","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"carry_sniper","face":false,"seconds":32.4,"peakGiB":60.77},{"shot":"blink","face":true,"seconds":35.0,"peakGiB":60.78},{"shot":"glance","face":true,"seconds":35.1,"peakGiB":60.78},{"shot":"breath","face":true,"seconds":35.1,"peakGiB":60.78},{"shot":"cheer","face":true,"seconds":35.1,"peakGiB":60.78}],"replaced":[],"overhead":92.05,"filmLog":"66531439c8f62fa3f856e87e08b803f1efef036b37f16c79e974d213bc413680","bundle":"9292e1b408847fb17269d30ce1c973c8534b23c4773b6fde7808e422d847eb50"},"juno":{"name":"Sandy Swift","rig":"biped","revision":33,"total":2224.716,"waiting":0.03,"design":184.297,"build":163.999,"teach":137.244,"capture":1309.364,"solve":345.078,"finish":84.703,"stages":{"samples":12.403,"training":124.841,"export":5.631,"solve":163.996,"retryStart":1958.93,"edit":44.426},"preflight":73.38,"plates":[36.273,35.48,36.698],"drawings":3,"attempts":[{"seconds":101.28,"inferenceAndBake":38.21,"lighting":5.668,"fit":62.716}],"chosen":0,"tracking":"people","training":"adapt","scores":{"baseline":19.149255752563477,"means":{"front":7.786262512207031,"side":10.012179374694824},"p95":[4.8413405418396,4.315320014953613,4.166831970214844,3.9661431312561035,3.753173351287842],"held":116},"first":36,"takes":[{"shot":"idle","face":false,"seconds":35.7,"peakGiB":60.53},{"shot":"walk","face":false,"seconds":31.2,"peakGiB":60.76},{"shot":"run","face":false,"seconds":31.4,"peakGiB":60.76},{"shot":"pistol","face":false,"seconds":35.0,"peakGiB":60.78},{"shot":"smg","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"rifle","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"shotgun","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"sniper","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"jump","face":false,"seconds":35.0,"peakGiB":60.78},{"shot":"crouch","face":false,"seconds":35.0,"peakGiB":60.78},{"shot":"left","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"right","face":false,"seconds":31.9,"peakGiB":60.77},{"shot":"reverse","face":false,"seconds":31.9,"peakGiB":60.77},{"shot":"sprint","face":false,"seconds":32.0,"peakGiB":60.77},{"shot":"start","face":false,"seconds":32.0,"peakGiB":60.77},{"shot":"stop","face":false,"seconds":31.9,"peakGiB":60.77},{"shot":"turn","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"hit","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"fall","face":false,"seconds":32.0,"peakGiB":60.76},{"shot":"landing","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"down","face":false,"seconds":32.0,"peakGiB":60.77},{"shot":"win","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"reload","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"swap","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"crouch_walk","face":false,"seconds":32.0,"peakGiB":60.77},{"shot":"glide","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"heal","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"reload_pistol","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"reload_smg","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"reload_shotgun","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"reload_sniper","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"carry_pistol","face":false,"seconds":32.3,"peakGiB":60.76},{"shot":"carry_smg","face":false,"seconds":32.4,"peakGiB":60.76},{"shot":"carry_rifle","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"carry_shotgun","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"carry_sniper","face":false,"seconds":32.2,"peakGiB":60.77},{"shot":"left_v21","face":false,"seconds":33.8,"peakGiB":60.78},{"shot":"down_v21","face":false,"seconds":31.1,"peakGiB":60.77},{"shot":"reload_v21","face":false,"seconds":34.7,"peakGiB":60.78},{"shot":"reload_shotgun_v21","face":false,"seconds":34.9,"peakGiB":60.79}],"replaced":["left","down","reload","reload_shotgun"],"overhead":95.96,"filmLog":"25652860e70028ac6964978f460a4cb4c5ed8092345dc9f6383cd90bc85b9864","bundle":"6be80597a5b5cba0e0a9aaf7a3c2cf499748a3cd2dbf708cd9b582d2c97eb5cd"},"marin":{"name":"Salt Racer","rig":"biped","revision":33,"total":2313.705,"waiting":42.128,"design":200.124,"build":337.829,"teach":148.583,"capture":1315.944,"solve":204.92,"finish":64.175,"stages":{"samples":22.824,"training":125.759,"export":7.242,"solve":154.201,"retryStart":2198.81,"edit":33.43},"preflight":93.47,"plates":[31.753,34.436,37.993],"drawings":3,"attempts":[{"seconds":128.79,"inferenceAndBake":57.07,"lighting":12.153,"fit":49.604},{"seconds":116.12,"inferenceAndBake":49.96,"lighting":10.727,"fit":43.312}],"chosen":1,"tracking":"people","training":"adapt","scores":{"baseline":24.36589241027832,"means":{"front":10.967324256896973,"side":12.702345848083496},"p95":[5.783603668212891,4.880767822265625,4.67206335067749,4.551729202270508,4.4445319175720215],"held":116},"first":36,"takes":[{"shot":"idle","face":false,"seconds":35.4,"peakGiB":60.53},{"shot":"walk","face":false,"seconds":31.2,"peakGiB":60.76},{"shot":"run","face":false,"seconds":31.6,"peakGiB":60.76},{"shot":"pistol","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"smg","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"rifle","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"shotgun","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"sniper","face":false,"seconds":35.7,"peakGiB":60.78},{"shot":"jump","face":false,"seconds":35.4,"peakGiB":60.77},{"shot":"crouch","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"left","face":false,"seconds":32.4,"peakGiB":60.76},{"shot":"right","face":false,"seconds":32.2,"peakGiB":60.77},{"shot":"reverse","face":false,"seconds":32.2,"peakGiB":60.77},{"shot":"sprint","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"start","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"stop","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"turn","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"hit","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"fall","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"landing","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"down","face":false,"seconds":32.2,"peakGiB":60.77},{"shot":"win","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"reload","face":false,"seconds":35.4,"peakGiB":60.79},{"shot":"swap","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"crouch_walk","face":false,"seconds":32.1,"peakGiB":60.76},{"shot":"glide","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"heal","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"reload_pistol","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"reload_smg","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"reload_shotgun","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"reload_sniper","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"carry_pistol","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"carry_smg","face":false,"seconds":32.4,"peakGiB":60.77},{"shot":"carry_rifle","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"carry_shotgun","face":false,"seconds":32.3,"peakGiB":60.77},{"shot":"carry_sniper","face":false,"seconds":32.4,"peakGiB":60.77},{"shot":"reload_shotgun_v21","face":false,"seconds":33.9,"peakGiB":60.78}],"replaced":["reload_shotgun"],"overhead":96.84,"filmLog":"b54afa8918510c210852a6788c704175f76b789dd74140790f99580ee7f5a8bd","bundle":"ba31c43a2bc88e7b4d89ba30fe26f7e3dc1724ee4942376c9e933d55bf3f8055"},"nova":{"name":"Skyflare","rig":"biped","revision":28,"total":2150.981,"waiting":192.544,"design":181.096,"build":124.891,"teach":137.898,"capture":1307.104,"solve":149.262,"finish":58.186,"stages":{"samples":11.924,"training":125.974,"export":6.046,"solve":146.081,"retryStart":2089.614,"edit":26.961},"preflight":74.44,"plates":[31.925,36.823,35.867],"drawings":3,"attempts":[{"seconds":99.02,"inferenceAndBake":33.16,"lighting":5.223,"fit":25.871}],"chosen":0,"tracking":"people","training":"adapt","scores":{"baseline":22.20671272277832,"means":{"front":8.497396469116211,"side":9.433101654052734},"p95":[5.307860851287842,5.06123161315918,4.397765636444092,4.183924198150635,4.010546684265137],"held":116},"first":36,"takes":[{"shot":"idle","face":false,"seconds":35.3,"peakGiB":60.53},{"shot":"walk","face":false,"seconds":31.3,"peakGiB":60.76},{"shot":"run","face":false,"seconds":31.6,"peakGiB":60.76},{"shot":"pistol","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"smg","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"rifle","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"shotgun","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"sniper","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"jump","face":false,"seconds":35.1,"peakGiB":60.77},{"shot":"crouch","face":false,"seconds":35.1,"peakGiB":60.78},{"shot":"left","face":false,"seconds":32.0,"peakGiB":60.76},{"shot":"right","face":false,"seconds":32.0,"peakGiB":60.77},{"shot":"reverse","face":false,"seconds":32.0,"peakGiB":60.77},{"shot":"sprint","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"start","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"stop","face":false,"seconds":32.0,"peakGiB":60.77},{"shot":"turn","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"hit","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"fall","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"landing","face":false,"seconds":35.2,"peakGiB":60.78},{"shot":"down","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"win","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"reload","face":false,"seconds":35.3,"peakGiB":60.79},{"shot":"swap","face":false,"seconds":35.3,"peakGiB":60.79},{"shot":"crouch_walk","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"glide","face":false,"seconds":32.1,"peakGiB":60.77},{"shot":"heal","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"reload_pistol","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"reload_smg","face":false,"seconds":35.6,"peakGiB":60.78},{"shot":"reload_shotgun","face":false,"seconds":35.6,"peakGiB":60.78},{"shot":"reload_sniper","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"carry_pistol","face":false,"seconds":32.6,"peakGiB":60.77},{"shot":"carry_smg","face":false,"seconds":32.6,"peakGiB":60.77},{"shot":"carry_rifle","face":false,"seconds":32.6,"peakGiB":60.77},{"shot":"carry_shotgun","face":false,"seconds":32.5,"peakGiB":60.77},{"shot":"carry_sniper","face":false,"seconds":32.5,"peakGiB":60.77}],"replaced":[],"overhead":89.8,"filmLog":"062169defde643b69099572a67870690eb228bd6c8a1671901bbc6a7912db90b","bundle":"bf2a012f3820288772702d4dfe281a33f7e413a8d2c827ff5616721115bb3e76"},"tango":{"name":"Spiralwing","rig":"ray","revision":28,"total":2320.919,"waiting":0.029,"design":123.752,"build":113.859,"teach":451.544,"capture":1463.231,"solve":137.856,"finish":30.648,"stages":{"samples":14.564,"training":436.98,"export":6.42,"solve":129.274,"retryStart":2283.65,"edit":6.047},"preflight":67.57,"plates":[30.821,11.675,11.687],"drawings":3,"attempts":[{"seconds":88.07,"inferenceAndBake":26.74,"lighting":3.982,"fit":25.79}],"chosen":0,"tracking":"wings","training":"fresh","scores":null,"first":38,"takes":[{"shot":"idle","face":false,"seconds":36.1,"peakGiB":60.53},{"shot":"walk","face":false,"seconds":34.6,"peakGiB":60.78},{"shot":"run","face":false,"seconds":34.9,"peakGiB":60.78},{"shot":"pistol","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"smg","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"rifle","face":false,"seconds":35.6,"peakGiB":60.78},{"shot":"shotgun","face":false,"seconds":35.7,"peakGiB":60.78},{"shot":"sniper","face":false,"seconds":35.7,"peakGiB":60.78},{"shot":"jump","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"crouch","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"left","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"right","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"reverse","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"sprint","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"start","face":false,"seconds":35.6,"peakGiB":60.78},{"shot":"stop","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"turn","face":false,"seconds":35.6,"peakGiB":60.78},{"shot":"hit","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"fall","face":false,"seconds":32.3,"peakGiB":60.76},{"shot":"landing","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"down","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"win","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"reload","face":false,"seconds":35.6,"peakGiB":60.78},{"shot":"swap","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"crouch_walk","face":false,"seconds":35.3,"peakGiB":60.78},{"shot":"glide","face":false,"seconds":32.0,"peakGiB":60.76},{"shot":"heal","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"reload_pistol","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"reload_smg","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"reload_shotgun","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"reload_sniper","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"carry_pistol","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"carry_smg","face":false,"seconds":35.4,"peakGiB":60.78},{"shot":"carry_rifle","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"carry_shotgun","face":false,"seconds":35.5,"peakGiB":60.78},{"shot":"carry_sniper","face":false,"seconds":35.7,"peakGiB":60.78},{"shot":"blink","face":true,"seconds":35.4,"peakGiB":60.78},{"shot":"glance","face":true,"seconds":35.4,"peakGiB":60.77}],"replaced":[],"overhead":122.43,"filmLog":"22b60cea20b124830692310c2e5632be3ebab28787b40a3333aa2693e8d0fda5","bundle":"513224f353c8dfa67a7a21c2c59c1da98c43ebb3b07d7e9b0aa1652046ea65db"}},"reruns":{"boba":{"name":"Spike Cap","form":"hover","tracks":51,"solver":22.13,"workers":6,"steps":470,"lastDetection":20.955,"flagged":["stop"],"polish":1.835,"serialPolish":4.206},"delta":{"name":"Star Spin","form":"biped","tracks":51,"solver":27.623,"workers":6,"steps":470,"lastDetection":22.265,"flagged":[],"polish":18.306,"serialPolish":46.804},"iris":{"name":"Blade Hare","form":"biped","tracks":51,"solver":32.692,"workers":6,"steps":470,"lastDetection":24.215,"flagged":[],"polish":20.11,"serialPolish":64.35},"juno":{"name":"Sandy Swift","form":"biped","tracks":51,"solver":29.733,"workers":6,"steps":470,"lastDetection":22.89,"flagged":[],"polish":15.501,"serialPolish":51.042},"mochi":{"name":"Paw Bell","form":"quadruped","tracks":51,"solver":21.905,"workers":6,"steps":470,"lastDetection":20.693,"flagged":[],"polish":2.596,"serialPolish":8.858},"moss":{"name":"Jadeflow","form":"serpent","tracks":51,"solver":33.348,"workers":6,"steps":470,"lastDetection":32.184,"flagged":[],"polish":2.652,"serialPolish":8.12},"plum":{"name":"Freckle Flip","form":"radial","tracks":51,"solver":35.704,"workers":6,"steps":470,"lastDetection":30.002,"flagged":[],"polish":11.314,"serialPolish":40.103},"tango":{"name":"Spiralwing","form":"ray","tracks":51,"solver":22.573,"workers":6,"steps":470,"lastDetection":21.417,"flagged":[],"polish":2.017,"serialPolish":6.161},"velvet":{"name":"Star Jumper","form":"crawler","tracks":51,"solver":22.017,"workers":6,"steps":470,"lastDetection":20.759,"flagged":[],"polish":3.369,"serialPolish":12.589}},"streams":{"cider":{"skin":"SquidPost","rig":"radial","revision":38,"start":732.36,"reader":"94fae219769e9b3794fd067fd294c72681609ebef8c6f7f934e53cdec67ad28e","workers":6,"elapsed":1375.964,"beforeNext":35,"median":4.809,"maximum":9.939,"sumRead":75.226,"sumFit":61.811,"sumCut":60.933,"rows":[{"take":"idle","fit":1.655,"cut":1.118,"tracks":1,"film":"8f8062e1f402f9cda4b27027d4838dc63b63ca7279dc2790f9ec348474fee715","observed":128.733,"complete":132.335,"delivery":125.689,"read":3.044,"latency":6.646,"render":35.8},{"take":"walk","fit":1.633,"cut":0.366,"tracks":1,"film":"c1b059f75e8dafc984ef6c371e01c4622b8dd1301ea7f8e16e3ddf730f28568d","observed":162.868,"complete":165.373,"delivery":160.812,"read":2.056,"latency":4.561,"render":35.1},{"take":"run","fit":1.648,"cut":0.373,"tracks":1,"film":"d9ca965e3c7dd1c792fd0b8011d8b8930f06bf37a23c821277f0ff9162f7ef9d","observed":198.218,"complete":200.772,"delivery":196.186,"read":2.032,"latency":4.586,"render":35.4},{"take":"pistol","fit":1.638,"cut":4.107,"tracks":4,"film":"90701fa581dde513153cf2c3bdb649c8c95b4ffcaccc6d8d79167f895be79f33","observed":233.952,"complete":240.215,"delivery":231.908,"read":2.044,"latency":8.307,"render":35.7},{"take":"smg","fit":2.119,"cut":4.988,"tracks":4,"film":"398572ea42ba590815ade73e539606779eef272f75294c66ebd45a2867b7970d","observed":269.825,"complete":277.691,"delivery":267.752,"read":2.073,"latency":9.939,"render":35.8},{"take":"rifle","fit":1.957,"cut":4.93,"tracks":4,"film":"506c7b321534b057cca5f359b78006ca04e37630ed596133a2eda7fb43c21f0a","observed":305.756,"complete":313.281,"delivery":303.633,"read":2.123,"latency":9.648,"render":35.9},{"take":"shotgun","fit":2.095,"cut":4.767,"tracks":4,"film":"805f1b92c1f8415fa99f4d905f886cd09e2b1a8ff857be8ade5d2c27d9457c5a","observed":341.683,"complete":348.581,"delivery":339.576,"read":2.107,"latency":9.005,"render":35.9},{"take":"sniper","fit":1.983,"cut":5.203,"tracks":4,"film":"7f342b7eb7630cd2ee0bd79417852abd3295b0852a6c5bc09fc61de5fec5e710","observed":377.606,"complete":384.796,"delivery":375.543,"read":2.063,"latency":9.253,"render":35.9},{"take":"jump","fit":2.089,"cut":0.528,"tracks":1,"film":"f5675addfbb1c4eb6c9da0e6f57f406929b37d1a83c30b510da49633b17a0815","observed":413.296,"complete":415.95,"delivery":411.238,"read":2.058,"latency":4.712,"render":35.7},{"take":"crouch","fit":1.808,"cut":0.63,"tracks":1,"film":"3b7c130d637bac0de4cbf3ad25ba06900958b97314d57062d153d2702adde5ca","observed":448.88,"complete":451.339,"delivery":446.87,"read":2.01,"latency":4.469,"render":35.6},{"take":"left","fit":1.65,"cut":0.357,"tracks":1,"film":"aa8af892ae2fc662f9903a4fb72ab28a917a99214d9552e49674a553074e6c09","observed":484.461,"complete":486.484,"delivery":482.502,"read":1.959,"latency":3.982,"render":35.6},{"take":"right","fit":1.675,"cut":0.359,"tracks":1,"film":"2d3a31c13b54f9266b6ad0e4703d5b225198136782d5821cbefab3782c6d956a","observed":520.182,"complete":522.253,"delivery":518.185,"read":1.997,"latency":4.068,"render":35.7},{"take":"reverse","fit":1.649,"cut":0.358,"tracks":1,"film":"2c5927c8590012bf86bece3e87f4b867bb93115d907c4d04bbae9631390e28f6","observed":555.804,"complete":557.827,"delivery":553.818,"read":1.986,"latency":4.009,"render":35.6},{"take":"sprint","fit":1.671,"cut":0.369,"tracks":1,"film":"43f0d26a0eb732d1186f5dcd1a7b81f9253aaa9bb967f6da56c5f4b4915432e6","observed":591.874,"complete":593.945,"delivery":589.796,"read":2.078,"latency":4.149,"render":35.9},{"take":"start","fit":1.655,"cut":0.227,"tracks":1,"film":"5790e70b0f3a427af519388a847dda13cbe9110406e73a76c602ffa000edf077","observed":627.78,"complete":629.707,"delivery":625.775,"read":2.005,"latency":3.932,"render":36.0},{"take":"stop","fit":1.663,"cut":0.226,"tracks":1,"film":"3ab4be66be5c17ce181e8ecd7e4cb78a1c0c4968075e146294368b4368d8ad45","observed":663.494,"complete":665.421,"delivery":661.511,"read":1.983,"latency":3.91,"render":35.7},{"take":"turn","fit":1.669,"cut":0.474,"tracks":1,"film":"aa5977243c68489e8fa9d8fef749a110d572416a8ed81648426439e6e67e22d8","observed":699.206,"complete":701.373,"delivery":697.204,"read":2.002,"latency":4.169,"render":35.7},{"take":"hit","fit":1.664,"cut":0.232,"tracks":1,"film":"85178abfcdb2725eb49f00204ecc40a86c6fe74bb05b18fbe0f66dd2772776bb","observed":735.062,"complete":736.987,"delivery":733.008,"read":2.054,"latency":3.979,"render":35.8},{"take":"fall","fit":1.682,"cut":0.885,"tracks":1,"film":"8cff2a50dd222e20e7dc85bf28204d153efc08fe64a0b9440287ef242400b2b9","observed":767.496,"complete":770.096,"delivery":765.549,"read":1.947,"latency":4.547,"render":32.5},{"take":"landing","fit":1.671,"cut":0.212,"tracks":1,"film":"cf1f167885e732e847b6e55a63027866f3e32cc96cf0fc95d8cf145b7d7d258e","observed":803.204,"complete":805.131,"delivery":801.195,"read":2.009,"latency":3.936,"render":35.6},{"take":"down","fit":1.673,"cut":0.494,"tracks":1,"film":"e4fb9ac50eefa2f4e510f7c7b98e889bf2f554dd8007d34decdc07193415ad90","observed":835.831,"complete":838.045,"delivery":833.752,"read":2.079,"latency":4.293,"render":32.5},{"take":"win","fit":1.653,"cut":1.176,"tracks":1,"film":"d0dd647831e9cc472aa848a2db5f4e046abc85495e841c3010e3714c9f78509b","observed":871.632,"complete":874.473,"delivery":869.567,"read":2.065,"latency":4.906,"render":35.8},{"take":"reload","fit":1.67,"cut":2.978,"tracks":1,"film":"cc97487dae4cf053aa74afed798f6ff4b4ecb2f1d6ea936466e9256e46f97a8e","observed":907.576,"complete":912.246,"delivery":905.59,"read":1.986,"latency":6.656,"render":36.0},{"take":"swap","fit":1.662,"cut":1.833,"tracks":1,"film":"33c0132f311e4ef6ac571ba4e36513e104a7ce184052074da252d9d569e626e9","observed":943.663,"complete":947.177,"delivery":941.63,"read":2.033,"latency":5.547,"render":36.0},{"take":"crouch_walk","fit":1.647,"cut":0.357,"tracks":1,"film":"9e4b7e20558ea92a84d8e05bd4535ea75af16ad01f57b69b0e5d0a1e3fca84a4","observed":979.603,"complete":981.624,"delivery":977.613,"read":1.99,"latency":4.011,"render":36.0},{"take":"glide","fit":1.654,"cut":0.875,"tracks":1,"film":"8d4b23d906d40991a83d705ecb546aff648db88ebbfef99e898bfb11bc4d0010","observed":1012.317,"complete":1014.868,"delivery":1010.277,"read":2.04,"latency":4.591,"render":32.6},{"take":"heal","fit":1.645,"cut":0.652,"tracks":1,"film":"2b3dd2526c346087c8468f50932610283b5d572959512fdcf09a055e787cebfd","observed":1048.109,"complete":1050.419,"delivery":1046.074,"read":2.035,"latency":4.345,"render":35.8},{"take":"reload_pistol","fit":1.641,"cut":2.077,"tracks":1,"film":"7fa9a3ae1757ffea19af9c1ace637eeef9b1cce0eea3ba709dbf9e75eacfa8ba","observed":1084.043,"complete":1087.796,"delivery":1082.017,"read":2.026,"latency":5.779,"render":35.9},{"take":"reload_smg","fit":1.649,"cut":2.288,"tracks":1,"film":"0be6c33320603ad3671c69c903afbbc96612bdb99604173d365011140f7dbd75","observed":1119.976,"complete":1123.922,"delivery":1117.965,"read":2.011,"latency":5.957,"render":35.9},{"take":"reload_shotgun","fit":1.63,"cut":2.826,"tracks":1,"film":"7ba859ed7bf6bcb0c09534d35ed6ccb488ca027d6bd4d418c9d8e2e42b2514de","observed":1156.004,"complete":1160.48,"delivery":1153.969,"read":2.035,"latency":6.511,"render":36.0},{"take":"reload_sniper","fit":1.654,"cut":3.046,"tracks":1,"film":"dceb69540d08a8b834044509260ee3c02a9e5df03dccd590ea39226a24dad56a","observed":1191.934,"complete":1196.65,"delivery":1189.972,"read":1.962,"latency":6.678,"render":36.0},{"take":"carry_pistol","fit":1.646,"cut":1.937,"tracks":1,"film":"69a07d39c09362e274147c81e754cd9da5798496ea86c32ecf14d5fdd0b2abce","observed":1227.765,"complete":1231.375,"delivery":1225.767,"read":1.998,"latency":5.608,"render":35.8},{"take":"carry_smg","fit":1.701,"cut":2.428,"tracks":1,"film":"04fe676a2c7c57928d94edf15d1065532886c13d1635b7fc5db761aea5ce7e25","observed":1264.04,"complete":1268.179,"delivery":1261.682,"read":2.358,"latency":6.497,"render":35.9},{"take":"carry_rifle","fit":1.678,"cut":2.417,"tracks":1,"film":"5f109aa8540382459e907de78ce2ad5f245b9919c6e65b4bb3a7a48f8166b0cb","observed":1299.772,"complete":1303.907,"delivery":1297.516,"read":2.256,"latency":6.391,"render":35.8},{"take":"carry_shotgun","fit":1.661,"cut":2.354,"tracks":1,"film":"af1436f89deb51316aa0116df48eaf3e1374739c8b66fcb6e8ec6cf9c90b0ef4","observed":1335.5,"complete":1339.541,"delivery":1333.35,"read":2.15,"latency":6.191,"render":35.8},{"take":"carry_sniper","fit":1.673,"cut":2.486,"tracks":1,"film":"60e1a5d9fb3dd208253632a846b33180c7de7babdc45d03914e0beea0f0f088c","observed":1371.756,"complete":1375.94,"delivery":1369.184,"read":2.572,"latency":6.756,"render":35.8}],"timing":{"request":0.0,"concept":40.423,"mesh":199.555,"calibrate":463.293,"train":476.007,"video":732.329,"review":2172.378,"finish":2249.516,"export":2286.876,"ready":2294.025,"client":2301.964},"lastBody":2108.3,"face":{"blink":35.6,"glance":35.0,"watch":34.8},"eyeEvents":0,"initialPx":47.14823913574219,"finalPx":7.268327713012695,"recutSeconds":10.989,"bundle":"1d3475f594fe36454b124b15fde0d5ab55ead2feb51d0b49d8eadea998972726","bursts":[{"workers":6,"readers":0,"elapsed":31.242,"last":0.0,"tail":31.242},{"workers":6,"readers":1,"elapsed":77.518,"last":75.226,"tail":2.292},{"workers":6,"readers":2,"elapsed":40.371,"last":37.871,"tail":2.5},{"workers":6,"readers":4,"elapsed":31.395,"last":19.549,"tail":11.846},{"workers":6,"readers":8,"elapsed":29.199,"last":10.161,"tail":19.038},{"workers":12,"readers":0,"elapsed":20.575,"last":0.0,"tail":20.575},{"workers":12,"readers":1,"elapsed":77.534,"last":75.226,"tail":2.308},{"workers":12,"readers":2,"elapsed":40.208,"last":37.871,"tail":2.337},{"workers":12,"readers":4,"elapsed":22.445,"last":19.549,"tail":2.896},{"workers":12,"readers":8,"elapsed":18.708,"last":10.161,"tail":8.547}]}},"teachers":{"delta":{"family":"people","passes":3,"old":144.15,"short":68.134,"seconds":71.08,"p95":4.848918914794922,"delta":1.016,"solve":22.584,"auto":true},"atlas":{"family":"people","passes":3,"old":120.49,"short":68.925,"seconds":71.88,"p95":4.6302690505981445,"delta":2.1405,"solve":25.259,"auto":true},"cider":{"family":"coils","passes":5,"old":250.96,"short":133.766,"seconds":136.74,"p95":7.090311050415039,"delta":5.6685,"solve":25.522,"auto":true},"moss":{"family":"serpent","passes":5,"old":216.12,"short":115.007,"seconds":117.91,"p95":5.940598011016846,"delta":8.7052,"solve":32.251,"auto":false}},"field":{"biscuit":{"total":2496.093,"stages":{"waiting":0.028,"design":207.952,"sculpt":444.92,"labels":13.0,"training":254.735,"filming":1524.799,"review":27.231,"polish":16.446,"export":6.983},"firstRender":1413.0,"otherVideo":0,"sculpts":[149.093,129.072,166.755],"models":[148.445,128.425,129.272],"colors":0,"concurrent":37,"overlapSeconds":45.829,"streamTail":0,"lead":138.775,"lastMotion":2306.658,"maxFit":2.651,"medianFit":1.06,"peak":60.79,"title":"Sunspot","revision":49,"initial":41,"rig":"quadruped","family":"paws2","choice":3,"portrait":null,"volume":null,"lessons":[{"plan":"reference","epochs":9,"selected":8,"sec":250.203,"p95":11.319311141967773,"goal":false}],"designs":[181.494,193.395,205.375],"sketched":149.741,"retakes":0,"changed":[],"workers":6,"benchmarks":[{"time":21.718,"workers":12,"readers":1,"overlay":false,"tool":2.205,"report":"biscuit1.json"}],"replay":{"kind":"feet","duration":[4.457,4.063],"checks":24,"url":"Rigs/Sunspot.json"}},"lagoon":{"total":5315.415,"stages":{"waiting":0.029,"design":210.845,"sculpt":508.309,"labels":18.605,"training":525.369,"filming":1490.78,"review":178.048,"polish":45.966,"export":7.37,"hold":2330.093},"firstRender":1388.0,"otherVideo":105.8,"sculpts":[130.412,103.134,122.024,152.739],"models":[129.685,102.49,105.13,119.436],"colors":0,"concurrent":37,"overlapSeconds":130.58,"streamTail":0,"lead":67.627,"lastMotion":2686.311,"maxFit":7.42,"medianFit":3.177,"peak":60.78,"title":"Coral Pearl","revision":48,"initial":39,"rig":"radial","family":"coils","choice":4,"portrait":null,"volume":null,"lessons":[{"plan":"short","epochs":7,"selected":7,"sec":185.455,"p95":7.560886383056641,"goal":false},{"plan":"reference","epochs":9,"selected":9,"sec":250.275,"p95":7.780632495880127,"goal":false}],"designs":[164.221,176.954,208.149],"sketched":132.229,"retakes":3,"changed":["reload"],"workers":6,"benchmarks":[{"time":26.321,"workers":12,"readers":1,"overlay":false,"tool":2.998,"report":"lagoon49.json"}],"replay":{"kind":"tracking","saved":197.579,"before":5.8456,"after":5.3621,"grip":3252,"url":"Readers/CoralPearl.json"}},"mango":{"total":2161.77,"stages":{"waiting":0.028,"design":219.626,"sculpt":206.768,"labels":14.002,"training":52.977,"filming":1553.313,"review":57.93,"polish":51.199,"export":5.925},"firstRender":1411.5,"otherVideo":0,"sculpts":[206.768],"models":[108.004],"colors":30.252,"concurrent":37,"overlapSeconds":97.423,"streamTail":0,"lead":137.952,"lastMotion":1908.763,"maxFit":8.434,"medianFit":1.206,"peak":60.79,"title":"Tangerine Tail","revision":47,"initial":41,"rig":"biped","family":"people","choice":1,"portrait":"Ink","volume":"source_volume","lessons":[{"plan":"short","epochs":2,"selected":2,"sec":47.152,"p95":4.145544052124023,"goal":true}],"designs":[141.576,178.657,217.207],"sketched":106.283,"retakes":0,"changed":[],"workers":6,"benchmarks":[{"time":23.481,"workers":12,"readers":1,"overlay":false,"tool":2.593,"report":"mango49.json"}]},"saffron":{"total":2252.765,"stages":{"waiting":0.029,"design":180.228,"sculpt":335.195,"labels":20.261,"training":52.935,"filming":1515.084,"review":94.37,"polish":47.332,"export":7.331},"firstRender":1410.1,"otherVideo":35.2,"sculpts":[335.195],"models":[120.972],"colors":136.877,"concurrent":37,"overlapSeconds":105.911,"streamTail":0,"lead":138.248,"lastMotion":1965.485,"maxFit":12.819,"medianFit":1.157,"peak":60.79,"title":"Storm Seeker","revision":44,"initial":41,"rig":"biped","family":"people","choice":1,"portrait":"Ink","volume":null,"lessons":[{"plan":"short","epochs":2,"selected":2,"sec":46.817,"p95":4.278233528137207,"goal":true}],"designs":[105.139,141.512,177.778],"sketched":70.486,"retakes":1,"changed":["smg"],"workers":6,"benchmarks":[{"time":25.783,"workers":12,"readers":1,"overlay":false,"tool":3.36,"report":"saffron1.json"},{"time":26.849,"workers":12,"readers":2,"overlay":false,"tool":3.298,"report":"saffron2.json"},{"time":29.931,"workers":12,"readers":4,"overlay":false,"tool":3.324,"report":"saffron4.json"},{"time":24.36,"workers":12,"readers":1,"overlay":false,"tool":3.277,"report":"saffron49.json"}]}},"pilots":[{"label":"lagoon","name":"Coral Pearl","rig":"radial","source_revision":48,"device":"RTX PRO 6000 Blackwell","recipe":{"engine":"H3-Pruned","steps":4,"rate":24,"stage":"55fac9f83f59600f61587dfe2ab0b4350a9db02a1222d1b5686d2637e276b149"},"model_s":95.3708,"ready_s":95.5207,"elapsed_s":277.0993,"overlap":true,"recovery":false,"local_copy":true,"renderer_count":1,"reader_count":1,"reader_sha256":"efa91dd72ec23878be9b63cfaa9a0acc5d755515da905317b5f92eeec94a8f3a","workers":6,"clock":"From the GPU reservation to the end of the measured five-take trial. Earlier fitting, training and final game export excluded.","reader_note":"Reader ran alongside H3.","source_sha256":"600db7c943ead5fa635eab5e224f483ab32afed720939094294028a39ff5dcdd","takes":[{"take":"swing_v2","video_sha256":"c33ec9119876feadf21252ea6a61f0dfad4fc52f2c3c34e53501b6cf8eb582ba","cue_digest":"5cb8572a6a31ccaa61f85c61f83ac27741253746060120bdadda13aa986a42fc","video_bytes":2059971,"plate_bytes":179061,"frame_count":124,"ready_s":131.4663,"render_s":35.696,"local_io_s":0.0049,"publish_s":0.2284,"vram_mib":61982,"identical_movie":true,"landmark_values":27574,"fit_values":165329,"identical_motion":true,"fit_s":1.639,"edit_s":0.0,"tracks":0},{"take":"pistol","video_sha256":"972842120e7f61656c33b53eb923e90cf044ab8b9a668e9d5de353e9eb49e999","cue_digest":"3859af77dd4fea1f8c72d0f2989a4665229fc163cf055053d9b7551aa2c8ea94","video_bytes":1501208,"plate_bytes":166508,"frame_count":124,"ready_s":167.0809,"render_s":35.4225,"local_io_s":0.0022,"publish_s":0.1833,"vram_mib":62240,"identical_movie":true,"landmark_values":27574,"fit_values":165329,"identical_motion":true,"fit_s":1.654,"edit_s":4.735,"tracks":4},{"take":"run","video_sha256":"eea539db9328a0923eda13967ed6a91c7236d4b6d54774dcb3a8f4e55f1dde68","cue_digest":"6591f3094a5234678e16619c6bf4d2f29c82dbcfa43f99f7359748f315c4d42c","video_bytes":2158336,"plate_bytes":164427,"frame_count":124,"ready_s":203.0536,"render_s":35.743,"local_io_s":0.0026,"publish_s":0.2216,"vram_mib":62237,"identical_movie":true,"landmark_values":27574,"fit_values":165329,"identical_motion":true,"fit_s":1.637,"edit_s":0.446,"tracks":1},{"take":"jump","video_sha256":"6951ac4bf044d8435c965ccc66b41bf2918f0d86ebbe2cf5a2d1053eca2c6a7f","cue_digest":"25fa9b8789ac1e49156269482f211ba882f4477be22c53b150e59f0514dea783","video_bytes":1978369,"plate_bytes":164427,"frame_count":124,"ready_s":239.0278,"render_s":35.7513,"local_io_s":0.0022,"publish_s":0.2152,"vram_mib":62237,"identical_movie":true,"landmark_values":27574,"fit_values":165329,"identical_motion":true,"fit_s":1.648,"edit_s":0.729,"tracks":1},{"take":"glance","video_sha256":"40da7376572cd58be8eb23f6cf60ab042ee864959c19d30336c6e804ba299a30","cue_digest":"6733725e64794a2968915e2f857aec3c089df6a37e5efd2a44bed92834f5821d","video_bytes":1437073,"plate_bytes":345170,"frame_count":124,"ready_s":274.8107,"render_s":35.5656,"local_io_s":0.0014,"publish_s":0.1843,"vram_mib":62233,"identical_movie":true}]},{"label":"mango","name":"Tangerine Tail","rig":"biped","source_revision":47,"device":"RTX PRO 6000 Blackwell","recipe":{"engine":"H3-Pruned","steps":4,"rate":24,"stage":"55fac9f83f59600f61587dfe2ab0b4350a9db02a1222d1b5686d2637e276b149"},"model_s":139.7211,"ready_s":139.8155,"elapsed_s":319.1655,"overlap":true,"recovery":false,"local_copy":true,"renderer_count":1,"reader_count":1,"reader_sha256":"05c798d2bf6fc1f5e010d5370202b2d8d138c2a8edec94fe315f5eb489779664","workers":6,"clock":"From the GPU reservation to the end of the measured five-take trial. Earlier fitting, training and final game export excluded.","reader_note":"Reader ran alongside H3.","source_sha256":"d11de77fd4540fe87260b43e86317f3d482f571dffa9f4db6c8fb159decac2d8","takes":[{"take":"swing","video_sha256":"ba524948c72b14ee855001f4f919c0cf9b1834d889db8c6f1c6d88fdeb93b47e","cue_digest":"86b44090032edca69328d5ccf2c26f3a6e4196b3e7a317d4d9502a5b282f6036","video_bytes":2240236,"plate_bytes":187884,"frame_count":124,"ready_s":176.5341,"render_s":36.4418,"local_io_s":0.005,"publish_s":0.2489,"vram_mib":61982,"identical_movie":true,"landmark_values":17144,"fit_values":60411,"identical_motion":true,"fit_s":0.511,"edit_s":0.0,"tracks":0},{"take":"shotgun","video_sha256":"01c59476a18e525caea8eee1abb6b0d8a986e2680b96de37cc916743915f77a3","cue_digest":"dcbe04de611cb25dd1a9a2556ec92e7a3856eae3b87b484798f7fe0318d08a2c","video_bytes":1438015,"plate_bytes":175186,"frame_count":124,"ready_s":212.0214,"render_s":35.2936,"local_io_s":0.0025,"publish_s":0.1814,"vram_mib":62238,"identical_movie":true,"landmark_values":17144,"fit_values":60411,"identical_motion":true,"fit_s":0.514,"edit_s":5.448,"tracks":4},{"take":"run","video_sha256":"42081c746986ca9ac726da0e412512dbb4728a2d8e76f54054fcbefaadfc102a","cue_digest":"5a8c9ff77d3616736d72b8f28553112dbd8f15597584b2372f96f597038bb3f4","video_bytes":2267142,"plate_bytes":172941,"frame_count":124,"ready_s":244.4928,"render_s":32.2255,"local_io_s":0.0027,"publish_s":0.234,"vram_mib":62222,"identical_movie":true,"landmark_values":17144,"fit_values":60411,"identical_motion":true,"fit_s":0.521,"edit_s":0.089,"tracks":1},{"take":"reload_shotgun","video_sha256":"bf444949195da3c6530035d32edb8fc07689977832965e44a97a5da485d0dd67","cue_digest":"e2f9933d3ffdacf78b1ae7c027479558dd2394c2ab809fb1775fafb5643a78a3","video_bytes":1411845,"plate_bytes":175186,"frame_count":124,"ready_s":280.3199,"render_s":35.625,"local_io_s":0.0016,"publish_s":0.1915,"vram_mib":62242,"identical_movie":true,"landmark_values":17144,"fit_values":60411,"identical_motion":true,"fit_s":0.554,"edit_s":4.764,"tracks":1},{"take":"cheer","video_sha256":"5f1cec55ecb1077b9da25887fa7510de24fe38eaa82f7df906526a0efbdebb92","cue_digest":"01459ff8e74313285957f89d85b8bac5778ccd19e9a6f6964ff568630b4b54db","video_bytes":2221926,"plate_bytes":280029,"frame_count":124,"ready_s":316.1601,"render_s":35.5741,"local_io_s":0.0023,"publish_s":0.2418,"vram_mib":62235,"identical_movie":true}]},{"label":"biscuit","name":"Sunspot","rig":"quadruped","source_revision":49,"device":"RTX PRO 6000 Blackwell","recipe":{"engine":"H3-Pruned","rate":24,"stage":"55fac9f83f59600f61587dfe2ab0b4350a9db02a1222d1b5686d2637e276b149","steps":4},"model_s":98.4198,"ready_s":98.5402,"elapsed_s":274.5228,"overlap":true,"recovery":true,"local_copy":true,"renderer_count":1,"reader_count":1,"reader_sha256":"f788e2cf8ac766c0a8f5ec5cc2c4dc81916082baa4dbb9e157685cbf5a523752","workers":6,"clock":"From the GPU reservation to the end of the measured five-take trial. Earlier fitting, training and final game export excluded.","reader_note":"Tracking resumed from saved movies after a Linux rebuild.","source_sha256":"7ddedde37bc18e4d067b76a3663b79485fbc8f0088bec45a6da5ff55b0088bbe","takes":[{"take":"swing","video_sha256":"9836325eb30474573edd4e2ff9d826178282ba7a4f729958ca3093ac36788625","cue_digest":"d586d80f91d7af531eb0bf32afdc55607ec6c42fa3a66c5ec47a775b152ed506","video_bytes":2525605,"plate_bytes":318873,"frame_count":124,"ready_s":134.8718,"render_s":36.0451,"local_io_s":0.0059,"publish_s":0.2597,"vram_mib":61982,"identical_movie":true,"landmark_values":20124,"fit_values":69343,"identical_motion":true,"fit_s":0.469,"edit_s":0.0,"tracks":0},{"take":"smg","video_sha256":"3ec6484e9166f7e24ccb75cf6db393a735899298c637caf292d6a6ae5c614a5a","cue_digest":"63252568ea9446ed1171811e979479d3e3a2a62cb31e768802afe9bffeb999fc","video_bytes":1725108,"plate_bytes":298200,"frame_count":124,"ready_s":170.0937,"render_s":35.0209,"local_io_s":0.0027,"publish_s":0.1924,"vram_mib":62240,"identical_movie":true,"landmark_values":20124,"fit_values":69343,"identical_motion":true,"fit_s":0.23,"edit_s":1.892,"tracks":4},{"take":"run","video_sha256":"360646f60c2079aff24ad925600f9feb17587bf2a4cdfa148d05bb08f064007e","cue_digest":"3101fdc207342612e0910c31634d7ee08b3ae0ad7cb2fede9001db736f6ffd89","video_bytes":3304701,"plate_bytes":300146,"frame_count":124,"ready_s":203.0024,"render_s":32.618,"local_io_s":0.0037,"publish_s":0.2808,"vram_mib":62221,"identical_movie":true,"landmark_values":20124,"fit_values":69343,"identical_motion":true,"fit_s":0.407,"edit_s":0.092,"tracks":1},{"take":"reload","video_sha256":"c70a82b1a008ea03d3f3e36c1050afae183b0c70272fb35ab49b99241ae6acad","cue_digest":"aca34bbdae3170be4809c20e50852c421c1673fdd2c0c42bdab1beb1232e2837","video_bytes":1817678,"plate_bytes":298413,"frame_count":124,"ready_s":238.7073,"render_s":35.4978,"local_io_s":0.0029,"publish_s":0.1991,"vram_mib":62240,"identical_movie":true,"landmark_values":20124,"fit_values":69343,"identical_motion":true,"fit_s":0.297,"edit_s":1.613,"tracks":1},{"take":"blink","video_sha256":"0e9fc8e161fd108fe5db48d37dca38dc07f541bb7dd1aaac3d4b406b64db3baf","cue_digest":"4b464ae6ec062574d0bae0b4247401960be9fa78a28d7edfa896102cc27a5553","video_bytes":1506042,"plate_bytes":496153,"frame_count":124,"ready_s":274.1931,"render_s":35.2707,"local_io_s":0.0014,"publish_s":0.2007,"vram_mib":62235,"identical_movie":true}]}],"fits":{"revision":56,"rows":[{"title":"Salty Crab","rig":"crawler","image":"Validation/Timing/Fits/saltycrab.png","sample":"p5413d01aee694c4c95a4bc668198464a","selected":{"calls":[{"index":3,"seed":10594605,"attempt":0,"repair":false},{"index":3,"seed":10594605,"attempt":0,"repair":true},{"index":1,"seed":10594603,"attempt":1,"repair":false},{"index":1,"seed":10594603,"attempt":1,"repair":true}],"sculpts":2,"unique":[0,1],"elapsed":15.5087,"bind":"d1081aa0d0cfd3a0c2ce99296ae541b9ee73018822e48188a59f4ad8475693d5","mesh":"e9f32393c9f0ea51bce115eed5975b7be9516236dd2ab9e6953724a9ba28adb2","portrait":"0af716d6cd6d2379998dc523e80fe22dbce2aca12f55b1ae65feefcf72f8ee07","checked":8,"strain":1.5296,"gap":0.0,"handles":2,"sculptS":[124.924,120.4503],"totalS":245.3743},"receipt":"a85a4ee81fb3bf0cf40131e06a8b6cbadc450264f031c67c85daa39ac9fef066","control":{"calls":[{"index":3,"seed":10594605,"attempt":0,"repair":false},{"index":1,"seed":10594603,"attempt":1,"repair":false},{"index":2,"seed":10594604,"attempt":2,"repair":false},{"index":3,"seed":10602568,"attempt":3,"repair":false},{"index":3,"seed":10594605,"attempt":0,"repair":true},{"index":1,"seed":10594603,"attempt":1,"repair":true}],"sculpts":4,"unique":[0,1,2,3],"elapsed":15.0344,"bind":"d1081aa0d0cfd3a0c2ce99296ae541b9ee73018822e48188a59f4ad8475693d5","mesh":"e9f32393c9f0ea51bce115eed5975b7be9516236dd2ab9e6953724a9ba28adb2","portrait":"0af716d6cd6d2379998dc523e80fe22dbce2aca12f55b1ae65feefcf72f8ee07","checked":8,"strain":1.5296,"gap":0.0,"handles":2,"sculptS":[124.924,120.4503,119.4055,125.3083],"totalS":490.0881},"controlReceipt":"70bd5628f09fbaae92a12152bba455c9aadaa2434350ab2d892fd7bc73c81cab","same":true,"skippedS":244.7138},{"title":"Glimmer Courier","rig":"crawler","image":"Validation/Timing/Fits/glimmercourier.png","sample":"p50f0986b38c587b23d0332ecb71fe85d","selected":{"calls":[{"index":1,"seed":57954940,"attempt":0,"repair":false},{"index":1,"seed":57954940,"attempt":0,"repair":true}],"sculpts":1,"unique":[0],"elapsed":9.779,"bind":"1b0dc4039b599cadb223436599bf08c2152e11334bb9b1582f91c46b08f07f2f","mesh":"d075e382e45d84bc4671681fbe959136116ac1f4e5af09c2f43908f7770fd294","portrait":"710ed9187f3414e40af6bca150442c462e96807d0d3c344c32e442c970e28e20","checked":8,"strain":1.2973,"gap":0.0,"handles":0},"receipt":"d9e62bbe74786e45a6dbd7208e75c57cc219fad085e3f1d4141f8decb7891221","control":{"calls":[{"index":1,"seed":57954940,"attempt":0,"repair":false},{"index":2,"seed":57954941,"attempt":1,"repair":false}],"sculpts":2,"unique":[0,1],"elapsed":9.3992,"bind":"1eb9173149d684d1c47395e095f6687671bdd82568efa72f376fa15f41df9d0f","mesh":"24e812e180c4d5eb1f3b09f3d018b2848672e4e3f3962578be748ac6ae3c4cac","portrait":"8a21c92628ce00c34ecb3b5d0a81a67e4ab73630d81f45a2e84c567a173bcb16","checked":8,"strain":1.3521,"gap":0.0,"handles":0},"controlReceipt":"a2fde8bb6dad76e7e55a4c87974d9aca61ac8ba226a035ba2bf4fc022371e8dd","same":false},{"title":"Star Jumper","rig":"crawler","image":"Validation/Timing/Fits/starjumper.png","sample":"p7d630e8581f814c6129827090183545e","selected":{"calls":[{"index":1,"seed":3653782,"attempt":0,"repair":false},{"index":1,"seed":3653782,"attempt":0,"repair":true}],"sculpts":1,"unique":[0],"elapsed":48.2634,"bind":"46eb6add264b2d2f2e609db6af9f4c3e6442f91d96c689307578502c330bf241","mesh":"28fe9151a916422825619ed34bd46a9faa5370d859464e57d04dc2dd69515a10","portrait":"5dd39a0fcd764fd491cbb65eff5446bfffae446aee35444de3ab497944db179e","checked":8,"strain":1.3151,"gap":0.0,"handles":0},"receipt":"a567386d5dc0f121c33ce73d4329cc6d434df73435907a98531106f2ecc13880","control":{"unavailable":true},"controlReceipt":"ef9839f07b565b3493a3f50f19077cec07b7b019b93592f5e060f61005380d12"},{"title":"Coral Pearl","rig":"radial","image":"Validation/Timing/Fits/coralpearl.png","sample":"paea38b513f1943019d08ec70d44a330a","selected":{"calls":[{"index":2,"seed":29963619,"attempt":0,"repair":false},{"index":1,"seed":29963618,"attempt":1,"repair":false},{"index":3,"seed":29963620,"attempt":2,"repair":false}],"sculpts":3,"unique":[0,1,2],"elapsed":13.1286,"bind":"48cba039a44e9ba564cd74fdd794306cc61812ee73fd5189c710acff96171889","mesh":"24d5ad8541be830f864d355d89a6381d02a7c9dbcfc7e5b59aaa8b39f7e3ff28","portrait":"720f8e49c4e09d0cf72aaf0a79a9adf106bad0bb8574864b8e1f2a2e8ea41c5e","checked":8,"strain":1.3119,"gap":0.0,"handles":0,"sculptS":[129.6849,102.49,105.1295],"totalS":337.3044},"receipt":"302a99e552b76d6c6435a4ef16c16940260f654f3832187cc6e0fd54342baefe"},{"title":"Freckle Flip","rig":"radial","image":"Validation/Timing/Fits/freckleflip.png","sample":"pf1550e428c40b5ea0933b4add81bbb24","selected":{"calls":[{"index":1,"seed":48893267,"attempt":0,"repair":false}],"sculpts":1,"unique":[0],"elapsed":11.5249,"bind":"b28fd824b6c04f60b49b1e388e79e426d574bc3b50220b629a95ac7762418054","mesh":"43b771114c559b299ed813991daac99498854273c692319a33bdf8b4c643a23e","portrait":"8cc9bd515f238bf3b1831c6514fbd11c385f2806ec8a4fee39e754f3be3d6f0f","checked":8,"strain":1.3446,"gap":0.0,"handles":0,"sculptS":[113.8288],"totalS":113.8288},"receipt":"78920c62e63056fc136f925cbb60a376da503fe1ea8611fc76745382e8bcd3a1"},{"title":"Siren Tentacle","rig":"radial","image":"Validation/Timing/Fits/sirententacle.png","sample":"p2794b0ce28d24a9bac52a581ffb88be8","selected":{"calls":[{"index":2,"seed":64066016,"attempt":0,"repair":false},{"index":3,"seed":64066017,"attempt":1,"repair":false},{"index":1,"seed":64066015,"attempt":2,"repair":false},{"index":2,"seed":64066016,"attempt":0,"repair":true}],"sculpts":3,"unique":[0,1,2],"elapsed":13.8269,"bind":"89de797669e8e33c76d24c306f6453c0f3a55006c707fc473b782710dd54f3e7","mesh":"abfa260e0aa0369308de84c6787756e69a70a99e08ab9e8581f0415e6b5b0f9e","portrait":"62fc509595a15ca1e3ca3dacb0554aca01b994d891c2c7ebab454eb16956c2fd","checked":8,"strain":1.2813,"gap":0.0,"handles":0,"sculptS":[130.6625,138.0935,135.7984],"totalS":404.5544},"receipt":"3dc7f32419cc028792c56036a220a78b25334482cce7526b5da57912e8138ed0"},{"title":"SquidPost","rig":"radial","image":"Validation/Timing/Fits/squidpost.png","sample":"p84b5636ee8714431916921b92458d96b","selected":{"calls":[{"index":1,"seed":26489983,"attempt":0,"repair":false}],"sculpts":1,"unique":[0],"elapsed":12.3755,"bind":"2e515daf7325c684d017965abd5c0b0c6ce28f0c02b9e08e7ec633049c76ba60","mesh":"10a6f86417a90f7b9ea76d4d795ac5eec7c0d29a02dcfe2eef4c25ce9ef5cfdd","portrait":"cd20230e1753eee8b5f91cfa7b131f19ec805a1bb194b2392e94e9bb82f45fbc","checked":8,"strain":1.7401,"gap":0.0,"handles":0,"sculptS":[127.8895],"totalS":127.8895},"receipt":"479f757c411f59a136693b299ee14cccfbfda590af16cbf30e7716bc7aeeef8a"}],"hero":"p5413d01aee694c4c95a4bc668198464a","method":"Sabin CPU-only replays of archived, hash-verified TRELLIS.2 meshes. Both orders use the same fit checks. Sculpt seconds are the original elapsed mesh-stage intervals for distinct attempts. The comparison excludes binding, queue, camera, training and transfer. Only the crawler branch changed order. Radial rigs retain a preference for complete natural arms."},"grips":[{"tag":"berryread60","feet":6,"design":{"actor":"pab4cb65d5820418a8faf073adb0d57f3","family":"legs6","study":"beret58","initial":"8bb473a4b09af5738740888e6cbff332a204ca17bb518ae2700242004135f3f6","reference":{"passes":9,"selected":8,"front":1.3487401008605957,"side":2.257006883621216,"p95":4.760862827301025,"goal":false,"elapsed":250.207},"trial":{"passes":4,"selected":3,"front":1.2938324213027954,"side":2.24943470954895,"p95":4.780379295349121,"goal":true,"elapsed":110.197},"trial_wall_seconds":113.71073799487203,"split":135,"seed":1793},"summary":{"joints_cm":{"median":0.2819,"p95":2.3642,"p99":9.5277,"peak":34.8693},"grips_cm":{"median":0.6704,"p95":3.5039,"p99":8.3311,"peak":24.1125},"root_cm":{"median":0.1905,"p95":1.5576,"p99":12.1686,"peak":21.2899},"gun_cm":{"median":0.399,"p95":1.4636,"p99":2.3875,"peak":6.9385},"aim_deg":{"median":0.0,"p95":0.0102,"p99":0.0696,"peak":0.2147}},"hashes":[{"skin":"adc1dda44d6fd98af036caf193a48c9ec3eb549343d077b99cb1616965b2d80b","contacts":"bedb8d99b1d12cf202d4b3326d05ab1c7e6248c6e35518867c974e04a8550b5c","cues":"73e56c873164c316ddaff9e67408084dca3ea1138052e6c3c0ab2afe0a6e7acf"},{"skin":"d2d44a8753ca1d45ff076cb60541695318266e4d87a1f37f4de76f0b54f7eff2","contacts":"b3a63c7d97a8e7ef616b749e6ab7ad05d8e566757b2bd238bb8f41692d261c65","cues":"618351eefeeeefcfb464a21458b8833925a9bbcf1458b93daae0cda5ded93081"}],"shots":[{"clip":"reload_smg","title":"SMG reload","frame":0,"frames":96,"median":1.716,"peak":24.114,"crest":28,"side":"L","track":[[0.388,0.536],[0.366,0.537],[0.341,0.53],[0.324,0.507],[0.316,0.471],[0.337,0.433],[0.39,0.432],[0.462,0.54],[0.508,0.81],[0.483,1.257],[0.432,1.823],[0.593,2.376],[1.029,2.746],[1.556,2.839],[2.017,2.711],[2.295,2.555],[2.353,2.583],[2.262,2.983],[2.124,4.022],[2.054,5.975],[2.105,8.849],[2.271,12.296],[2.551,15.766],[2.939,18.774],[3.444,21.064],[4.103,22.608],[4.939,23.521],[5.953,23.971],[7.107,24.114],[8.246,24.079],[9.168,23.948],[9.622,23.748],[9.482,23.435],[8.736,22.903],[7.58,21.996],[6.358,20.538],[5.39,18.425],[4.863,15.731],[4.714,12.726],[4.662,9.753],[4.404,7.055],[3.824,4.801],[3.005,3.126],[2.211,2.186],[1.662,1.994],[1.399,2.165],[1.314,2.309],[1.265,2.315],[1.202,2.218],[1.134,2.103],[1.081,2.043],[1.024,2.042],[0.946,2.023],[0.843,1.919],[0.752,1.722],[0.883,1.482],[1.43,1.301],[2.245,1.251],[3.122,1.297],[3.903,1.409],[4.486,1.587],[4.847,1.811],[5.008,2.008],[5.009,2.113],[4.891,2.096],[4.687,1.94],[4.406,1.704],[4.067,1.444],[3.661,1.261],[3.202,1.238],[2.703,1.352],[2.2,1.514],[1.753,1.645],[1.402,1.71],[1.154,1.704],[0.959,1.633],[0.786,1.488],[0.618,1.278],[0.468,1.038],[0.364,0.82],[0.318,0.671],[0.321,0.598],[0.33,0.566],[0.343,0.53],[0.349,0.501],[0.354,0.473],[0.376,0.469],[0.397,0.482],[0.409,0.511],[0.412,0.531],[0.412,0.554],[0.404,0.566],[0.404,0.573],[0.402,0.582],[0.406,0.586],[0.404,0.595]]},{"clip":"run","title":"Running","frame":96,"frames":64,"median":1.798,"peak":4.311,"crest":43,"side":"L","track":[[3.475,3.826],[3.551,3.871],[3.565,3.885],[3.532,3.879],[3.443,3.86],[3.3,3.827],[3.117,3.761],[2.902,3.676],[2.669,3.54],[2.43,3.353],[2.197,3.123],[1.973,2.857],[1.776,2.562],[1.611,2.279],[1.476,2.01],[1.361,1.767],[1.274,1.551],[1.201,1.352],[1.141,1.183],[1.081,1.041],[1.027,0.936],[0.97,0.871],[0.906,0.841],[0.834,0.835],[0.751,0.842],[0.65,0.858],[0.543,0.89],[0.438,0.947],[0.367,1.048],[0.362,1.19],[0.43,1.375],[0.539,1.586],[0.649,1.82],[0.757,2.072],[0.846,2.34],[0.918,2.609],[0.969,2.887],[1.003,3.154],[1.024,3.414],[1.05,3.663],[1.068,3.886],[1.098,4.082],[1.136,4.223],[1.18,4.311],[1.236,4.3],[1.296,4.189],[1.343,3.956],[1.383,3.621],[1.408,3.198],[1.424,2.758],[1.439,2.371],[1.468,2.086],[1.524,1.903],[1.607,1.76],[1.722,1.652],[1.867,1.627],[2.035,1.747],[2.22,2.027],[2.413,2.397],[2.615,2.783],[2.818,3.124],[3.021,3.393],[3.199,3.598],[3.357,3.742]]},{"clip":"glide","title":"Gliding","frame":160,"frames":112,"median":3.41,"peak":18.528,"crest":49,"side":"R","track":[[1.442,0.728],[1.289,0.941],[1.3,1.126],[1.505,1.337],[1.852,1.602],[2.285,1.929],[2.752,2.282],[3.218,2.623],[3.647,2.9],[4.024,3.098],[4.349,3.219],[4.636,3.277],[4.907,3.327],[5.154,3.379],[5.337,3.41],[5.456,3.411],[5.507,3.345],[5.553,3.226],[5.672,3.045],[5.956,2.821],[6.461,2.561],[7.196,2.288],[8.091,2.011],[9.073,1.781],[10.078,1.61],[11.118,1.543],[12.255,1.581],[13.532,1.709],[14.911,1.898],[16.23,2.128],[17.276,2.374],[17.83,2.621],[17.71,2.837],[16.836,2.986],[15.202,3.064],[12.906,3.086],[10.128,3.1],[7.088,3.13],[4.026,3.186],[1.395,3.238],[2.34,3.259],[4.855,3.238],[7.31,3.182],[9.633,3.103],[11.822,3.001],[13.835,2.872],[15.607,2.708],[17.042,2.519],[18.042,2.315],[18.528,2.118],[18.45,1.936],[17.809,1.793],[16.654,1.68],[15.085,1.6],[13.238,1.539],[11.275,1.484],[9.342,1.442],[7.578,1.401],[6.064,1.373],[4.859,1.357],[3.971,1.39],[3.376,1.517],[3.032,1.8],[2.863,2.299],[2.8,3.053],[2.78,4.038],[2.77,5.192],[2.759,6.385],[2.765,7.448],[2.816,8.212],[2.952,8.547],[3.23,8.388],[3.7,7.776],[4.396,6.82],[5.334,5.674],[6.472,4.508],[7.734,3.461],[9.013,2.619],[10.145,2.025],[10.978,1.658],[11.377,1.442],[11.285,1.299],[10.756,1.199],[9.917,1.206],[8.934,1.418],[7.951,1.836],[7.062,2.372],[6.313,2.93],[5.709,3.443],[5.242,3.861],[4.903,4.183],[4.707,4.426],[4.635,4.622],[4.684,4.79],[4.852,4.986],[5.077,5.162],[5.314,5.299],[5.492,5.345],[5.544,5.242],[5.455,4.999],[5.224,4.61],[4.884,4.129],[4.502,3.614],[4.108,3.087],[3.729,2.575],[3.38,2.088],[3.062,1.62],[2.767,1.177],[2.496,0.769],[2.223,0.403],[1.956,0.26],[1.688,0.473]]},{"clip":"heal","title":"Healing","frame":272,"frames":118,"median":1.563,"peak":11.933,"crest":36,"side":"L","track":[[0.13,0.554],[0.126,0.525],[0.118,0.49],[0.131,0.456],[0.138,0.413],[0.15,0.365],[0.164,0.301],[0.17,0.241],[0.174,0.192],[0.171,0.171],[0.178,0.172],[0.226,0.177],[0.326,0.171],[0.457,0.159],[0.584,0.155],[0.713,0.19],[0.833,0.272],[0.966,0.376],[1.12,0.481],[1.277,0.604],[1.432,0.794],[1.581,1.114],[1.708,1.611],[1.814,2.304],[1.905,3.181],[1.969,4.21],[1.992,5.338],[1.98,6.51],[1.939,7.654],[1.885,8.706],[1.839,9.625],[1.798,10.387],[1.764,10.991],[1.739,11.43],[1.713,11.724],[1.687,11.882],[1.668,11.933],[1.656,11.907],[1.635,11.832],[1.619,11.722],[1.585,11.588],[1.526,11.425],[1.431,11.22],[1.333,10.961],[1.296,10.631],[1.407,10.208],[1.697,9.687],[2.14,9.085],[2.698,8.433],[3.352,7.793],[4.063,7.207],[4.713,6.676],[5.148,6.141],[5.295,5.587],[5.213,5.081],[4.985,4.683],[4.676,4.421],[4.317,4.273],[3.929,4.213],[3.512,4.172],[3.094,4.118],[2.671,4.021],[2.26,3.854],[1.89,3.652],[1.565,3.438],[1.307,3.222],[1.136,3.028],[1.054,2.862],[1.062,2.716],[1.156,2.579],[1.319,2.46],[1.537,2.339],[1.797,2.231],[2.075,2.125],[2.347,2.019],[2.579,1.922],[2.726,1.841],[2.781,1.781],[2.736,1.734],[2.617,1.703],[2.44,1.669],[2.244,1.636],[2.035,1.608],[1.829,1.586],[1.639,1.579],[1.472,1.589],[1.342,1.592],[1.261,1.587],[1.224,1.562],[1.226,1.512],[1.247,1.447],[1.277,1.365],[1.294,1.268],[1.276,1.152],[1.22,1.039],[1.127,0.913],[0.988,0.79],[0.833,0.667],[0.65,0.559],[0.467,0.448],[0.315,0.344],[0.219,0.245],[0.198,0.156],[0.229,0.109],[0.253,0.134],[0.263,0.192],[0.261,0.245],[0.252,0.293],[0.223,0.334],[0.199,0.365],[0.181,0.387],[0.166,0.403],[0.157,0.405],[0.15,0.413],[0.137,0.418],[0.135,0.415],[0.135,0.415],[0.131,0.411]]},{"clip":"aim_rifle","title":"Rifle aim","frame":390,"frames":94,"median":0.609,"peak":0.842,"crest":60,"side":"R","track":[[0.758,0.705],[0.727,0.652],[0.693,0.6],[0.671,0.553],[0.652,0.505],[0.649,0.482],[0.646,0.468],[0.653,0.483],[0.668,0.507],[0.68,0.544],[0.686,0.596],[0.688,0.648],[0.694,0.692],[0.696,0.724],[0.697,0.74],[0.699,0.734],[0.693,0.711],[0.689,0.67],[0.674,0.624],[0.665,0.561],[0.642,0.498],[0.624,0.432],[0.608,0.371],[0.59,0.319],[0.579,0.278],[0.578,0.245],[0.568,0.234],[0.576,0.223],[0.584,0.217],[0.588,0.22],[0.598,0.22],[0.608,0.225],[0.616,0.233],[0.626,0.256],[0.647,0.261],[0.658,0.271],[0.673,0.272],[0.697,0.26],[0.711,0.25],[0.74,0.231],[0.761,0.219],[0.776,0.212],[0.797,0.201],[0.804,0.209],[0.814,0.212],[0.815,0.223],[0.816,0.228],[0.816,0.232],[0.806,0.244],[0.799,0.247],[0.798,0.246],[0.797,0.243],[0.793,0.236],[0.795,0.226],[0.801,0.22],[0.802,0.212],[0.811,0.203],[0.817,0.197],[0.826,0.19],[0.835,0.182],[0.842,0.177],[0.84,0.181],[0.834,0.184],[0.818,0.197],[0.799,0.207],[0.767,0.235],[0.74,0.257],[0.712,0.279],[0.685,0.307],[0.659,0.337],[0.637,0.37],[0.623,0.399],[0.612,0.434],[0.606,0.473],[0.611,0.504],[0.613,0.536],[0.615,0.562],[0.623,0.578],[0.626,0.585],[0.624,0.587],[0.611,0.582],[0.601,0.566],[0.598,0.547],[0.588,0.535],[0.588,0.533],[0.604,0.538],[0.627,0.559],[0.667,0.594],[0.704,0.647],[0.743,0.695],[0.778,0.736],[0.793,0.761],[0.796,0.764],[0.782,0.744]]},{"clip":"win","title":"Victory","frame":484,"frames":228,"median":1.611,"peak":9.945,"crest":35,"side":"L","track":[[0.384,0.567],[0.391,0.683],[0.401,0.802],[0.411,0.923],[0.422,1.037],[0.44,1.136],[0.471,1.205],[0.51,1.235],[0.531,1.219],[0.524,1.15],[0.492,1.023],[0.498,0.858],[0.665,0.705],[1.004,0.712],[1.444,0.985],[1.913,1.413],[2.343,1.889],[2.664,2.318],[2.846,2.651],[2.899,2.859],[2.874,2.927],[2.842,2.862],[2.858,2.641],[2.944,2.285],[3.066,1.744],[3.183,1.055],[3.273,0.572],[3.34,1.405],[3.393,2.7],[3.442,4.141],[3.512,5.613],[3.586,6.999],[3.665,8.209],[3.72,9.136],[3.7,9.734],[3.59,9.945],[3.348,9.774],[2.976,9.222],[2.509,8.332],[1.995,7.165],[1.507,5.795],[1.143,4.316],[1.005,2.837],[1.093,1.484],[1.248,0.765],[1.374,1.412],[1.437,2.234],[1.52,2.872],[1.751,3.284],[2.198,3.507],[2.831,3.559],[3.533,3.489],[4.198,3.361],[4.743,3.22],[5.107,3.095],[5.282,3.009],[5.26,2.905],[5.06,2.732],[4.727,2.388],[4.297,1.833],[3.826,1.096],[3.357,0.564],[2.941,1.226],[2.607,2.135],[2.373,2.877],[2.21,3.305],[2.085,3.387],[1.941,3.124],[1.738,2.582],[1.461,1.827],[1.102,0.949],[0.682,0.22],[0.223,1.048],[0.284,1.993],[0.742,2.869],[1.144,3.634],[1.467,4.236],[1.712,4.661],[1.893,4.903],[2.015,4.969],[2.073,4.87],[2.075,4.646],[2.009,4.31],[1.885,3.89],[1.707,3.389],[1.493,2.831],[1.278,2.23],[1.1,1.614],[1.015,1.034],[1.038,0.744],[1.13,1.087],[1.242,1.793],[1.339,2.631],[1.394,3.552],[1.416,4.502],[1.425,5.45],[1.466,6.318],[1.572,7.027],[1.733,7.509],[1.902,7.672],[2.018,7.472],[2.014,6.89],[1.876,5.98],[1.629,4.837],[1.298,3.593],[0.951,2.344],[0.681,1.203],[0.678,0.54],[0.96,1.168],[1.345,1.956],[1.721,2.625],[1.994,3.106],[2.141,3.397],[2.129,3.486],[1.983,3.41],[1.748,3.205],[1.512,2.916],[1.414,2.584],[1.515,2.276],[1.735,2.02],[1.947,1.849],[2.05,1.799],[1.995,1.863],[1.771,2.047],[1.401,2.351],[0.932,2.76],[0.476,3.225],[0.364,3.692],[0.707,4.085],[1.048,4.332],[1.31,4.38],[1.492,4.204],[1.609,3.809],[1.66,3.25],[1.636,2.59],[1.519,1.909],[1.318,1.275],[1.054,0.738],[0.783,0.348],[0.612,0.217],[0.635,0.336],[0.793,0.515],[0.946,0.763],[1.029,1.11],[1.029,1.541],[0.956,2.0],[0.847,2.437],[0.746,2.811],[0.688,3.088],[0.687,3.27],[0.748,3.354],[0.838,3.369],[0.947,3.312],[1.067,3.218],[1.202,3.118],[1.36,3.025],[1.538,2.975],[1.743,2.977],[1.947,3.044],[2.142,3.17],[2.316,3.336],[2.435,3.525],[2.502,3.716],[2.501,3.895],[2.453,4.04],[2.38,4.134],[2.286,4.18],[2.202,4.165],[2.147,4.086],[2.099,3.946],[2.043,3.751],[1.946,3.495],[1.779,3.188],[1.515,2.828],[1.141,2.417],[0.658,1.966],[0.241,1.502],[0.725,1.047],[1.378,0.645],[1.962,0.366],[2.389,0.346],[2.612,0.496],[2.603,0.651],[2.396,0.764],[2.04,0.808],[1.595,0.791],[1.148,0.707],[0.745,0.586],[0.461,0.454],[0.347,0.349],[0.356,0.285],[0.375,0.253],[0.365,0.23],[0.329,0.204],[0.28,0.176],[0.232,0.165],[0.194,0.175],[0.17,0.201],[0.158,0.23],[0.148,0.256],[0.147,0.279],[0.141,0.297],[0.144,0.309],[0.148,0.318],[0.146,0.322],[0.139,0.326],[0.139,0.327],[0.137,0.325],[0.136,0.324],[0.134,0.327],[0.135,0.335],[0.133,0.337],[0.134,0.346],[0.135,0.358],[0.142,0.36],[0.136,0.368],[0.13,0.37],[0.131,0.367],[0.129,0.366],[0.12,0.368],[0.118,0.362],[0.117,0.363],[0.113,0.363],[0.124,0.361],[0.125,0.357],[0.127,0.363],[0.14,0.358],[0.144,0.358]]}],"file":"Studio/Starclaw/Reader6.mp4","sha":"36b80924f42496cfcd7a7cd6744084d579bc6bfb8789375df3b2861f675ab636","frames":712},{"tag":"tenread60","feet":8,"design":{"actor":"pab4cb65d5820418a8faf073adb0d57f3","family":"legs8","study":"beret59","initial":"6e1fc84c3668d92a64f21d4af76c807760bd61ffddbffbeab707b4b2dce3325b","reference":{"passes":9,"selected":8,"front":1.6852306127548218,"side":2.260190010070801,"p95":5.360109806060791,"goal":false,"elapsed":254.668},"trial":{"passes":7,"selected":6,"front":1.5007630586624146,"side":2.082094430923462,"p95":4.8737640380859375,"goal":true,"elapsed":186.533},"trial_wall_seconds":190.94770518899895,"split":135,"seed":1793},"summary":{"joints_cm":{"median":0.1648,"p95":2.5295,"p99":13.6369,"peak":54.1661},"grips_cm":{"median":0.6479,"p95":3.2419,"p99":9.7532,"peak":27.065},"root_cm":{"median":0.1426,"p95":1.2092,"p99":14.0212,"peak":19.7845},"gun_cm":{"median":0.4172,"p95":1.1981,"p99":1.8038,"peak":2.9173},"aim_deg":{"median":0.0,"p95":0.1523,"p99":0.4704,"peak":0.6257}},"hashes":[{"skin":"301784ba7991495004719df55048ac0af660a13083b1b9c1cf230a4bf0611f06","contacts":"26ad12e070bfee3004acd26cab723960c0ca9990a17ca6e63311fd0fbd78c6b8","cues":"52ddef48df64d6b6776aaedc703ac557ab4ede2d4a22defde6b42110901929e9"},{"skin":"d5753af7232d904623e203b9d343a26f2846ed57a72518bf46181002bfb16f4f","contacts":"5071117f7c20a862e586ddfe1e1d29d0b9755326148dd10c180ceaed7f5cbe72","cues":"38cd8cbe73477e81fdc3eed3ad7052941376f16fa4ce7640810d455909a36839"}],"shots":[{"clip":"reload_smg","title":"SMG reload","frame":0,"frames":96,"median":0.696,"peak":4.631,"crest":31,"side":"L","track":[[0.744,0.22],[0.716,0.216],[0.697,0.222],[0.673,0.226],[0.654,0.228],[0.629,0.229],[0.616,0.192],[0.593,0.129],[0.565,0.052],[0.543,0.155],[0.53,0.334],[0.535,0.538],[0.539,0.743],[0.554,0.941],[0.549,1.118],[0.54,1.293],[0.523,1.482],[0.529,1.725],[0.576,2.041],[0.667,2.411],[0.771,2.8],[0.876,3.144],[0.949,3.373],[0.993,3.455],[1.001,3.391],[0.995,3.252],[0.973,3.154],[0.956,3.226],[0.929,3.509],[0.908,3.948],[0.9,4.389],[0.908,4.631],[0.931,4.555],[0.95,4.147],[0.983,3.531],[1.023,2.869],[1.049,2.29],[1.042,1.867],[0.998,1.6],[0.928,1.449],[0.86,1.347],[0.813,1.238],[0.802,1.088],[0.813,0.904],[0.839,0.699],[0.861,0.515],[0.87,0.409],[0.864,0.417],[0.856,0.503],[0.843,0.604],[0.843,0.679],[0.854,0.722],[0.877,0.733],[0.888,0.727],[0.892,0.706],[0.866,0.686],[0.802,0.669],[0.712,0.64],[0.595,0.609],[0.476,0.576],[0.368,0.563],[0.297,0.584],[0.277,0.635],[0.31,0.696],[0.384,0.738],[0.496,0.748],[0.624,0.716],[0.734,0.647],[0.83,0.567],[0.897,0.484],[0.939,0.418],[0.954,0.365],[0.958,0.339],[0.936,0.325],[0.885,0.334],[0.809,0.364],[0.717,0.41],[0.623,0.454],[0.526,0.46],[0.454,0.428],[0.411,0.357],[0.395,0.279],[0.411,0.214],[0.437,0.206],[0.474,0.238],[0.505,0.281],[0.549,0.31],[0.585,0.324],[0.625,0.321],[0.657,0.307],[0.687,0.295],[0.702,0.277],[0.704,0.273],[0.708,0.266],[0.703,0.267],[0.703,0.268]]},{"clip":"run","title":"Running","frame":96,"frames":64,"median":7.491,"peak":27.065,"crest":31,"side":"L","track":[[2.859,15.255],[2.88,13.713],[2.893,12.487],[2.898,11.587],[2.92,11.011],[2.94,10.711],[2.966,10.663],[2.988,10.849],[2.992,11.274],[2.984,11.931],[2.953,12.764],[2.903,13.672],[2.832,14.526],[2.765,15.243],[2.696,15.799],[2.638,16.28],[2.589,16.788],[2.546,17.424],[2.504,18.202],[2.464,19.069],[2.445,19.978],[2.446,20.859],[2.472,21.684],[2.531,22.467],[2.637,23.229],[2.771,23.991],[2.95,24.744],[3.147,25.459],[3.359,26.092],[3.576,26.602],[3.78,26.93],[3.966,27.065],[4.127,27.001],[4.243,26.744],[4.311,26.321],[4.318,25.764],[4.273,25.137],[4.183,24.518],[4.071,24.031],[3.937,23.729],[3.796,23.62],[3.646,23.631],[3.472,23.618],[3.295,23.479],[3.099,23.177],[2.893,22.776],[2.708,22.407],[2.543,22.196],[2.415,22.222],[2.319,22.499],[2.264,22.991],[2.246,23.614],[2.258,24.258],[2.296,24.829],[2.35,25.243],[2.399,25.433],[2.438,25.368],[2.475,25.023],[2.513,24.377],[2.557,23.417],[2.616,22.148],[2.695,20.604],[2.768,18.848],[2.823,17.016]]},{"clip":"glide","title":"Gliding","frame":160,"frames":112,"median":3.911,"peak":16.104,"crest":74,"side":"L","track":[[5.429,1.065],[4.89,1.035],[4.423,1.034],[4.005,1.007],[3.599,0.923],[3.184,0.904],[2.761,1.137],[2.409,1.673],[2.262,2.402],[2.446,3.211],[2.917,4.017],[3.528,4.753],[4.127,5.35],[4.63,5.793],[4.99,6.066],[5.158,6.161],[5.116,6.089],[4.876,5.854],[4.456,5.485],[3.918,5.043],[3.31,4.583],[2.745,4.139],[2.337,3.705],[2.241,3.287],[2.493,2.905],[2.956,2.597],[3.479,2.423],[3.985,2.421],[4.413,2.572],[4.749,2.831],[5.005,3.169],[5.151,3.522],[5.192,3.86],[5.147,4.133],[5.008,4.291],[4.808,4.314],[4.564,4.169],[4.309,3.855],[4.06,3.361],[3.836,2.745],[3.641,2.163],[3.481,2.007],[3.36,2.605],[3.258,3.691],[3.185,4.928],[3.112,6.133],[3.031,7.136],[2.918,7.807],[2.785,8.054],[2.615,7.839],[2.407,7.209],[2.196,6.258],[1.98,5.176],[1.775,4.16],[1.606,3.375],[1.459,2.919],[1.327,2.748],[1.216,2.802],[1.113,3.081],[1.007,3.56],[0.891,4.16],[0.769,4.763],[0.613,5.29],[0.453,5.706],[0.308,6.042],[0.308,6.395],[0.493,6.857],[0.743,7.562],[0.991,8.583],[1.199,9.94],[1.337,11.531],[1.408,13.182],[1.411,14.669],[1.389,15.717],[1.405,16.104],[1.498,15.689],[1.686,14.472],[1.954,12.557],[2.289,10.166],[2.678,7.575],[3.108,5.078],[3.581,3.012],[4.081,1.802],[4.592,1.759],[5.1,2.137],[5.621,2.412],[6.158,2.617],[6.72,2.921],[7.304,3.379],[7.872,3.904],[8.361,4.371],[8.698,4.702],[8.828,4.884],[8.719,4.944],[8.396,4.909],[7.951,4.828],[7.538,4.724],[7.328,4.615],[7.445,4.495],[7.86,4.332],[8.454,4.115],[9.072,3.867],[9.573,3.599],[9.873,3.333],[9.934,3.08],[9.756,2.834],[9.368,2.592],[8.815,2.323],[8.159,2.039],[7.441,1.726],[6.72,1.428],[6.042,1.195]]},{"clip":"heal","title":"Healing","frame":272,"frames":118,"median":1.926,"peak":7.226,"crest":34,"side":"L","track":[[0.302,0.431],[0.331,0.467],[0.412,0.526],[0.512,0.613],[0.607,0.702],[0.691,0.785],[0.752,0.844],[0.773,0.859],[0.787,0.819],[0.827,0.729],[0.97,0.634],[1.244,0.608],[1.624,0.738],[2.057,0.979],[2.494,1.264],[2.888,1.567],[3.21,1.873],[3.422,2.181],[3.523,2.508],[3.494,2.853],[3.36,3.231],[3.147,3.634],[2.893,4.042],[2.628,4.417],[2.4,4.756],[2.229,5.031],[2.137,5.268],[2.122,5.491],[2.151,5.741],[2.199,6.034],[2.25,6.365],[2.292,6.7],[2.318,6.991],[2.328,7.178],[2.323,7.226],[2.311,7.103],[2.286,6.805],[2.248,6.34],[2.194,5.742],[2.117,5.055],[2.017,4.331],[1.893,3.616],[1.752,2.948],[1.602,2.359],[1.456,1.861],[1.323,1.475],[1.232,1.236],[1.205,1.175],[1.257,1.268],[1.385,1.448],[1.58,1.654],[1.797,1.852],[2.04,2.033],[2.291,2.183],[2.548,2.312],[2.789,2.39],[2.986,2.418],[3.122,2.378],[3.189,2.288],[3.192,2.176],[3.165,2.142],[3.103,2.263],[3.043,2.596],[2.976,3.09],[2.909,3.636],[2.854,4.117],[2.807,4.451],[2.78,4.568],[2.753,4.448],[2.752,4.103],[2.759,3.59],[2.797,2.968],[2.842,2.315],[2.916,1.676],[3.002,1.12],[3.085,0.692],[3.183,0.51],[3.267,0.629],[3.334,0.87],[3.373,1.127],[3.369,1.381],[3.301,1.633],[3.178,1.884],[2.981,2.112],[2.722,2.291],[2.405,2.401],[2.054,2.416],[1.699,2.337],[1.378,2.179],[1.115,1.96],[0.939,1.717],[0.835,1.479],[0.768,1.271],[0.709,1.106],[0.633,0.982],[0.54,0.884],[0.427,0.792],[0.315,0.699],[0.208,0.594],[0.152,0.493],[0.177,0.384],[0.24,0.292],[0.3,0.234],[0.342,0.212],[0.36,0.218],[0.37,0.23],[0.373,0.249],[0.366,0.267],[0.367,0.281],[0.358,0.296],[0.352,0.308],[0.352,0.312],[0.345,0.313],[0.336,0.317],[0.332,0.313],[0.32,0.319],[0.315,0.31],[0.31,0.31]]},{"clip":"aim_rifle","title":"Rifle aim","frame":390,"frames":94,"median":1.258,"peak":2.005,"crest":16,"side":"R","track":[[1.027,1.049],[1.141,1.049],[1.245,1.029],[1.328,0.993],[1.396,0.945],[1.434,0.889],[1.458,0.841],[1.486,0.815],[1.519,0.827],[1.565,0.888],[1.638,0.994],[1.722,1.12],[1.802,1.258],[1.878,1.383],[1.936,1.495],[1.979,1.578],[2.005,1.642],[1.999,1.678],[1.981,1.704],[1.953,1.709],[1.92,1.71],[1.877,1.7],[1.838,1.69],[1.797,1.672],[1.761,1.649],[1.724,1.625],[1.697,1.59],[1.67,1.564],[1.643,1.526],[1.619,1.496],[1.597,1.47],[1.584,1.452],[1.566,1.432],[1.55,1.425],[1.547,1.427],[1.538,1.432],[1.543,1.436],[1.537,1.446],[1.536,1.452],[1.54,1.467],[1.545,1.491],[1.545,1.51],[1.556,1.538],[1.554,1.555],[1.557,1.574],[1.553,1.577],[1.547,1.581],[1.541,1.57],[1.525,1.54],[1.504,1.504],[1.473,1.449],[1.439,1.39],[1.4,1.327],[1.356,1.258],[1.315,1.19],[1.273,1.132],[1.234,1.081],[1.216,1.044],[1.189,1.002],[1.171,0.969],[1.156,0.935],[1.137,0.905],[1.12,0.873],[1.107,0.854],[1.087,0.836],[1.061,0.827],[1.042,0.824],[1.013,0.818],[0.983,0.815],[0.942,0.806],[0.897,0.789],[0.838,0.765],[0.774,0.731],[0.701,0.691],[0.619,0.635],[0.548,0.579],[0.464,0.513],[0.403,0.453],[0.342,0.396],[0.308,0.352],[0.273,0.324],[0.243,0.313],[0.214,0.324],[0.173,0.37],[0.15,0.441],[0.158,0.53],[0.222,0.616],[0.299,0.697],[0.385,0.764],[0.474,0.818],[0.567,0.877],[0.662,0.93],[0.778,0.983],[0.897,1.029]]},{"clip":"win","title":"Victory","frame":484,"frames":228,"median":1.516,"peak":14.762,"crest":164,"side":"L","track":[[0.366,0.371],[0.363,0.32],[0.372,0.343],[0.396,0.434],[0.447,0.567],[0.517,0.722],[0.594,0.869],[0.67,0.996],[0.733,1.082],[0.78,1.119],[0.782,1.095],[0.752,1.022],[0.681,0.912],[0.591,0.783],[0.546,0.667],[0.676,0.606],[0.975,0.633],[1.367,0.718],[1.773,0.855],[2.144,1.007],[2.429,1.173],[2.585,1.352],[2.578,1.541],[2.393,1.726],[2.043,1.879],[1.524,2.003],[0.868,2.079],[0.117,2.137],[0.716,2.178],[1.54,2.238],[2.355,2.315],[3.121,2.403],[3.831,2.487],[4.475,2.566],[5.044,2.638],[5.542,2.693],[5.983,2.725],[6.356,2.758],[6.666,2.769],[6.913,2.774],[7.117,2.767],[7.275,2.745],[7.388,2.705],[7.468,2.644],[7.505,2.548],[7.483,2.404],[7.373,2.21],[7.149,1.968],[6.791,1.676],[6.281,1.353],[5.611,1.013],[4.824,0.721],[3.974,0.551],[3.126,0.581],[2.348,0.69],[1.707,0.785],[1.228,0.823],[0.907,0.81],[0.7,0.752],[0.543,0.662],[0.383,0.586],[0.206,0.567],[0.181,0.715],[0.508,1.005],[0.959,1.386],[1.52,1.812],[2.146,2.233],[2.794,2.61],[3.418,2.913],[3.958,3.094],[4.364,3.153],[4.599,3.082],[4.663,2.946],[4.576,2.781],[4.349,2.614],[4.024,2.459],[3.631,2.305],[3.209,2.156],[2.77,1.996],[2.331,1.827],[1.906,1.64],[1.513,1.432],[1.167,1.18],[0.949,0.897],[0.976,0.575],[1.209,0.219],[1.557,0.199],[1.945,0.627],[2.332,1.075],[2.689,1.542],[3.001,1.988],[3.244,2.395],[3.412,2.742],[3.465,2.97],[3.389,3.061],[3.18,2.991],[2.852,2.757],[2.426,2.374],[1.928,1.867],[1.376,1.266],[0.786,0.679],[0.203,0.719],[0.566,1.466],[1.235,2.345],[1.907,3.25],[2.54,4.117],[3.1,4.878],[3.556,5.508],[3.846,5.954],[3.979,6.2],[3.951,6.253],[3.776,6.133],[3.486,5.877],[3.092,5.51],[2.643,5.088],[2.176,4.654],[1.739,4.229],[1.377,3.862],[1.109,3.568],[0.924,3.33],[0.81,3.145],[0.754,2.975],[0.779,2.792],[0.908,2.587],[1.122,2.312],[1.396,1.966],[1.696,1.561],[1.986,1.119],[2.247,0.792],[2.456,0.802],[2.589,1.135],[2.66,1.529],[2.658,1.873],[2.57,2.094],[2.415,2.161],[2.174,2.081],[1.87,1.859],[1.495,1.527],[1.07,1.161],[0.599,0.914],[0.253,1.085],[0.672,1.684],[1.282,2.5],[1.909,3.432],[2.496,4.414],[2.982,5.36],[3.307,6.191],[3.424,6.852],[3.325,7.344],[3.049,7.697],[2.633,7.976],[2.145,8.264],[1.63,8.628],[1.142,9.109],[0.725,9.71],[0.458,10.403],[0.452,11.159],[0.595,11.901],[0.752,12.597],[0.88,13.223],[0.969,13.756],[1.025,14.177],[1.059,14.493],[1.072,14.687],[1.083,14.762],[1.105,14.702],[1.161,14.473],[1.253,14.08],[1.387,13.501],[1.533,12.735],[1.678,11.791],[1.779,10.713],[1.821,9.536],[1.782,8.311],[1.655,7.104],[1.464,5.945],[1.214,4.894],[0.944,3.952],[0.698,3.129],[0.513,2.427],[0.43,1.843],[0.428,1.372],[0.449,1.002],[0.477,0.738],[0.497,0.551],[0.504,0.444],[0.492,0.38],[0.461,0.35],[0.415,0.337],[0.362,0.335],[0.315,0.338],[0.28,0.341],[0.269,0.345],[0.272,0.346],[0.281,0.352],[0.293,0.351],[0.306,0.349],[0.309,0.361],[0.319,0.359],[0.321,0.366],[0.319,0.368],[0.318,0.376],[0.32,0.378],[0.317,0.385],[0.318,0.392],[0.322,0.394],[0.331,0.39],[0.342,0.387],[0.348,0.392],[0.352,0.385],[0.354,0.375],[0.35,0.371],[0.348,0.364],[0.346,0.361],[0.34,0.362],[0.338,0.361],[0.334,0.364],[0.335,0.365],[0.327,0.376],[0.325,0.369],[0.321,0.371],[0.319,0.368],[0.321,0.363],[0.316,0.359],[0.317,0.352],[0.316,0.352],[0.315,0.339],[0.315,0.333]]}],"file":"Studio/Starclaw/Reader8.mp4","sha":"a0b6e09dfb2fbbde17c480bcf4c62c3e64609527ee1d65ebcfcdb5e05be60ba7","frames":712}]};
+const $=id=>document.getElementById(id)
+const set=(id,value)=>$(id).textContent=value
+const labelCase=s=>s.replaceAll('_',' ').replace(/\b\w/g,x=>x.toUpperCase()).replace('Smg','SMG')
+const clock=x=>{const s=Math.round(Math.max(0,x));return [Math.floor(s/60),s%60].map(q=>String(q).padStart(2,'0')).join(':')}
+const duration=s=>s>=60?clock(s):s<1?s.toFixed(1)+'s':Math.round(s)+'s'
+// A second clock for the current 44-take schema. Earlier productions
+// retain their own battery of cameras, retry rules and training logs.
+;(()=>{
+  let mode='cBatch', readers=1, eye='noEye', body='noBody'
+  const u=course, t=u.timing
+  const fmt=x=>x>=60?clock(x):x.toFixed(1)+' s'
+  const hand=u.delivery
+  const local=Math.ceil(1+hand.new.slowest_s)
+  set('courseLocal',fmt(local))
+  set('courseHeadline','Sabin to locker · '+hand.new.median_s.toFixed(2)+' s median')
+  set('courseReceipt','In '+hand.new.runs.length+' paired transfers of the same '+(hand.bytes/1e6).toFixed(1)+' MB skin, the median time to equip changed from '+hand.old.median_s.toFixed(2)+' s to '+hand.new.median_s.toFixed(2)+' s. The slowest new arrival took '+hand.new.slowest_s.toFixed(2)+' s.')
+  const eyeTime={noEye:0,warmEye:u.eyeCost.warm,coldEye:u.eyeCost.cold+u.eyeCost.cpu}
+  for(const id of Object.keys(eyeTime))$(id).onclick=()=>{eye=id;update()}
+  set('warmCost','+'+fmt(eyeTime.warmEye))
+  set('coldCost','+'+fmt(eyeTime.coldEye))
+  set('eyeHint','A retained worker took '+fmt(u.eyeCost.warm)+' including eye tracking. A cold start took '+fmt(u.eyeCost.cold)+' plus '+fmt(u.eyeCost.cpu)+' for setup and tracking.')
+  const bodyModes=['noBody','splitBody','pairedBody']
+  for(const id of bodyModes)$(id).onclick=()=>{body=id;update()}
+  function dispatch(lanes,times){
+    const jobs=Array(lanes).fill(0)
+    for(const sec of times)jobs[jobs.indexOf(Math.min(...jobs))]+=sec
+    return Math.max(...jobs)
+  }
+  function retryCost(lanes,r){
+    return r.other+($('courseCold').checked?r.start:0)+
+        r.waves.reduce((v,w)=>v+dispatch(lanes,w.map(key=>r.service[key])),0)
+  }
+  const keys=['cReal','cPool','cBatch']
+  const caption={cReal:'Recorded through export',cPool:'Estimate to equip · Sabin rates',cBatch:'Estimate to equip · B300'}
+  const taps=[]
+  for(const r of u.bursts) {
+    const btn=document.createElement('button')
+    btn.innerHTML=r.readers+(r.readers===1?' reader':' readers')+'<b>'+r.median.toFixed(1)+' s</b>'
+    btn.onclick=()=>{readers=r.readers;update()}
+    $('courseReaders').append(btn);taps.push(btn)
+  }
+  function update(){
+    const actual=mode==='cReal', bank=mode==='cPool'
+    keys.forEach(k=>$(k).setAttribute('aria-pressed',String(k===mode)))
+    $('courseOptions').hidden=actual
+    $('courseMeasured').hidden=!actual
+    $('courseLaneRow').hidden=$('courseStepsRow').hidden=!bank
+    const trial=bank && $('courseSteps').checked
+    $('courseWide').hidden=!trial
+    for(const id of Object.keys(eyeTime))$(id).setAttribute('aria-pressed',String(eye===id))
+    $('courseHardware').hidden=bank
+    const score=u.bursts.find(r=>r.readers===readers)
+    taps.forEach((b,i)=>b.setAttribute('aria-pressed',String(u.bursts[i]===score)))
+    set('courseVariance','Observed range of '+score.low.toFixed(2)+'–'+score.high.toFixed(2)+' seconds. '+(actual?'The original run read each film as it arrived.':'The estimate uses the median of the three runs.'))
+    const lanes=+$('courseLane').value
+    const speed=bank?1:+$('courseSpeed').value
+    const extra=+$('courseExtra').value
+    const batch=dispatch(lanes,trial?u.trialTimes:u.clipTimes)
+    const videos=bank?batch:+$('courseVideo').value
+    $('bodyStart').hidden=body==='noBody'
+    if(body==='noBody')$('courseCold').checked=false
+    for(const id of bodyModes)$(id).setAttribute('aria-pressed',String(body===id))
+    const costs={noBody:0,splitBody:retryCost(lanes,u.bodyCost.split),pairedBody:retryCost(lanes,u.bodyCost.paired)}
+    set('splitCost','+'+fmt(costs.splitBody))
+    set('pairedCost','+'+fmt(costs.pairedBody))
+    set('bodyHint','Grouping the hammer with movement saves an estimated '+fmt(costs.splitBody-costs.pairedBody)+' here. Both schedules include the second right strafe.')
+    set('courseVideoValue',fmt(videos))
+    set('courseSpeedValue',speed.toFixed(1)+'×')
+    set('courseLaneValue',lanes+' · '+fmt(batch))
+    set('courseExtraValue',fmt(extra))
+    const design=$('courseSketch').checked?10+u.sketch/speed+u.rank:t.design
+    const mesh=t.sculpt-u.mesh+u.mesh/speed
+    const training=t.labels+t.training-u.teach+u.teach/speed
+    const stages=actual?[
+        ['Queue and design',t.design+t.waiting],['Sculpt and rig',t.sculpt],['Labels and reader',t.labels+t.training],
+        ['All video work',t.filming],['Face and review',t.review],['Polish and pack',t.polish+t.export]
+    ]:[
+        ['Brief and design',design],['Sculpt and rig',mesh],['Labels and reader',training,training<videos],
+        [trial?'44 two-step films':'All 44 videos',videos,videos<=training],['Track and fit',score.median],
+        ['Face and review',t.review],['Polish and pack',t.polish+t.export],['Deliver and equip',$('coursePickup').checked?local:15]
+    ]
+    if(trial&&costs[body])stages.splice(6,0,['Motion retries',costs[body]])
+    if(trial&&eyeTime[eye])stages.splice(6,0,['Wider eye shot',eyeTime[eye]])
+    if(!actual&&extra)stages.unshift(['Queue and retry',extra])
+    const total=actual?u.total:stages.reduce((s,[,n,overlay])=>s+(overlay?0:n),0)
+    set('courseClock',clock(total))
+    set('courseWhich',caption[mode])
+    set('courseBudget',clock(Math.abs(600-total))+(total<=600?' left':' over'))
+    $('courseBudget').className=total<=600?'green':'red'
+    set('courseLive','Estimate to equip · '+clock(total)+' · '+$('courseBudget').textContent)
+    $('courseLive').className=$('courseBudget').className
+    const root=$('courseRows'), max=Math.max(...stages.map(r=>r[1]))
+    root.replaceChildren()
+    for(const [name,value,overlap] of stages){
+      const row=document.createElement('div')
+      row.className='minirow'
+      const style=overlap?'other':max===value?'choice':''
+      row.innerHTML='<span>'+name+'</span><i><em class="'+style+'" style="width:'+Math.max(1,100*value/max)+'%"></em></i><b>'+fmt(value)+'</b>'
+      root.append(row)
+    }
+    const gate=videos>training?'filming':'reader training'
+    set('courseBound',actual?'The renders took '+clock(u.original)+' in total. The filming stage includes model setup and handoffs.':
+        'Purple overlaps the other branch. The next step waits for '+gate+'. Both branches are ready after '+clock(Math.max(training,videos))+'.'+(trial?' The first pass keeps four-step processing times. Selected retries add their own review time.':''))
+  }
+  keys.forEach(k=>$(k).onclick=()=>{mode=k;update()})
+  document.querySelectorAll('#courseOptions input').forEach(input=>input.oninput=update)
+  function openSchedule(){
+    if(location.hash==='#retries'){
+      mode='cPool';body='pairedBody';eye='noEye';readers=1
+      $('courseLane').value=8
+      $('courseSteps').checked=$('courseSketch').checked=true
+      $('courseCold').checked=$('coursePickup').checked=false
+      $('courseExtra').value=0
+    }
+    update()
+  }
+  window.addEventListener('hashchange',openSchedule)
+  openSchedule()
+})()
+
+// All clocks here come from the completed trial. The estimates for the
+// other characters are intentionally kept out of this comparison.
+function spikeComparison(batch) {
+  const {latestSeconds:last,selected,pieces,fps}=batch
+  const cards=Object.entries(batch.takes).map(([name,clock],i)=>{
+    const tile=document.createElement('span')
+    tile.title=labelCase(name)+' · '+clock.downloaded.toFixed(2)+' s'
+    tile.textContent=String(i+1).padStart(2,'0')
+    $('sTiles').append(tile)
+    return {clock,tile}
+  })
+  const time=$('sRange')
+  time.max=(Math.ceil(last.downloaded*100)/100).toFixed(2)
+  time.value=Number(last.done).toFixed(2)
+  function scrub(){
+    const t=+time.value
+    let completed=0,downloaded=0
+    cards.forEach(({clock,tile})=>{
+      const done=t>=clock.done, here=t>=clock.downloaded
+      tile.dataset.state=here?'2':done?'1':'0'
+      completed+=Number(done)
+      downloaded+=Number(here)
+    })
+    set('sTime',t.toFixed(2)+' s')
+    const text=[cards.length-completed+' pending',completed-downloaded+' downloading',downloaded+' received']
+    $('sStatus').replaceChildren(...text.map(v=>Object.assign(document.createElement('span'),{textContent:v})))
+    time.setAttribute('aria-valuetext', t.toFixed(2)+' seconds, '+text.join(', '))
+  }
+  time.addEventListener('input',scrub)
+  scrub()
+  set('sElapsed',last.downloaded.toFixed(2)+' s')
+  const stats=[[last.ack.toFixed(2)+' s','All accepted'],[last.done.toFixed(2)+' s','All finished'],['$'+batch.nominalUSD.toFixed(2),'Estimated cost']]
+  for(const [n,k] of stats){
+    const p=document.createElement('span')
+    p.append(Object.assign(document.createElement('b'),{textContent:n}),k)
+    $('sStats').append(p)
+  }
+  const film=$('sFilm')
+  const buttons=pieces.map((ch,i)=>{
+    const b=document.createElement('button')
+    b.textContent=ch.title
+    b.type='button'
+    b.addEventListener('click',()=>{
+      film.currentTime=ch.start/fps+.005
+      highlight(i)
+      film.play().catch(()=>{})
+    })
+    $('sStep').append(b)
+    return b
+  })
+  function highlight(which){
+    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(which===i)))
+  }
+  film.addEventListener('timeupdate',()=>highlight(pieces.filter(k=>k.start<=film.currentTime*fps+.01).length-1))
+  highlight(0)
+  const a=selected.original,b=selected.trial
+  set('sRead','Both versions exported '+b.tracks+' tracks. Sabin’s local films on the left needed one retake. The fal set on the right passed on the first batch.')
+  set('sFit','Median weighted tracking error was '+a.weightedMedianPx.toFixed(2)+' px on the left and '+b.weightedMedianPx.toFixed(2)+' px on the right. The measurement covers camera alignment. Check the grip and contact in motion.')
+  const post=Object.values(batch.postSeconds).reduce((s,x)=>s+x,0)
+  set('sBudget','The parallel films plus '+post.toFixed(2)+' s of work on Sabin took '+batch.activeSeconds.toFixed(2)+' s of active processing. This starts with a rigged character and a trained tracker. Design, sculpting, rigging, transfer to Sabin, GPU waits and equipping the skin take additional time.')
+}
+spikeComparison(spike)
+
+// Matching frame numbers correspond to the same clip phase on both rigs.
+function readerScreen(studies){
+ const film=$('gripMovie'),range=$('gripRuler'),buttons=[...$('gripCast').querySelectorAll('button')]
+ let data,shot,frame=0,active=false,queued=false,token=0
+ const cm=v=>v.toFixed(2)+' cm'
+ const mark=(el,status)=>el.setAttribute('aria-pressed',String(status))
+ function updateFrame(index){
+   frame=Math.max(0,Math.min(shot.frames-1,index))
+   range.value=frame
+   const [r,l]=shot.track[frame]
+   set('gripNow',(l>r?'Left':'Right')+' claw · '+cm(Math.max(r,l)))
+   set('gripPosition','Frame '+(frame+1)+' / '+shot.frames)
+   range.setAttribute('aria-valuetext','Frame '+(frame+1)+', maximum shift '+cm(Math.max(r,l)))
+   $('gripCursor').setAttribute('d','M '+1000*frame/(shot.frames-1)+' 0 V68')
+ }
+ function go(index){
+   updateFrame(index)
+   if(film.readyState>=1)film.currentTime=(shot.frame+frame+.18)/60
+   else queued=true
+ }
+ function stop(){
+   token++
+   active=false
+   film.pause()
+   set('gripPlay','Play')
+ }
+ function tick(version){
+   if(!active||version!==token)return
+   const here=Math.floor(film.currentTime*60+.001)-shot.frame
+   if(here>=shot.frames||film.ended){
+     go(0)
+     if(film.paused)film.play().catch(stop)
+   }else if(here>=0)updateFrame(here)
+   requestAnimationFrame(()=>tick(version))
+ }
+ function toggle(){
+   if(active){stop();go(frame);return}
+   if(frame===shot.frames-1)go(0)
+   active=true
+   film.playbackRate=Number($('gripSpeed').value)
+   set('gripPlay','Pause')
+   const version=++token
+   film.play().then(()=>tick(version)).catch(()=>{if(version===token)stop()})
+ }
+ function select(index){
+   stop()
+   shot=data.shots[index]
+   for(const [i,b]of [...$('gripShots').children].entries())mark(b,i===index)
+   range.max=shot.frames-1
+   const scale=62/Math.max(shot.peak,1)
+   const coords=shot.track.map(([r,l],i)=>[1000*i/(shot.frames-1),66-Math.max(r,l)*scale].join(' ')).join(' L ')
+   $('gripLine').setAttribute('d','M '+coords)
+   $('gripUnder').setAttribute('d','M 0 68 L '+coords+' L 1000 68 Z')
+   $('gripPin').setAttribute('d','M '+1000*shot.crest/(shot.frames-1)+' 0 V68')
+   set('gripJump','Peak · '+cm(shot.peak))
+   set('gripNote',shot.title+' · The median difference across both claws is '+cm(shot.median)+'. The '+(shot.side==='L'?'left':'right')+' claw differs most at frame '+(shot.crest+1)+'.')
+   go(shot.crest)
+ }
+ function loadBody(index){
+   stop()
+   data=studies[index]
+   const a=data.design.reference,b=data.design.trial
+   buttons.forEach((v,i)=>mark(v,i===index))
+   set('gripSaving',Math.round(a.elapsed-b.elapsed)+' s saved in training')
+   set('gripReference',a.passes+' passes · '+clock(a.elapsed))
+   set('gripTrial',b.passes+' passes · '+clock(b.elapsed))
+   $('gripFile').href='Validation/Timing/Readers/'+data.tag+'.json'
+   if(film.getAttribute('src')!==data.file){
+     queued=false
+     film.src=data.file
+     film.load()
+   }
+   select(index)
+ }
+ buttons.forEach((b,j)=>b.onclick=()=>loadBody(j))
+ studies[0].shots.forEach((v,j)=>{
+   const b=document.createElement('button')
+   b.type='button';b.textContent=v.title;b.onclick=()=>select(j)
+   $('gripShots').append(b)
+ })
+ film.addEventListener('loadedmetadata',()=>{if(queued){queued=false;go(frame)}})
+ film.addEventListener('click',toggle)
+ film.addEventListener('error',stop)
+ film.addEventListener('pause',()=>{if(active&&!film.ended&&film.readyState>=2)stop()})
+ $('gripSpeed').onchange=()=>film.playbackRate=Number($('gripSpeed').value)
+ $('gripPlay').onclick=toggle
+ range.oninput=()=>{stop();go(Number(range.value))}
+ $('gripPrev').onclick=()=>{stop();go((frame+shot.frames-1)%shot.frames)}
+ $('gripNext').onclick=()=>{stop();go((frame+1)%shot.frames)}
+ $('gripJump').onclick=()=>{stop();go(shot.crest)}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+ loadBody(0)
+}
+readerScreen(grips)
+
+function selectFit(row) {
+ const {selected,control}=row
+ const showControl=control&&!control.unavailable
+ const summary=control
+   ? showControl
+     ? row.same
+       ? 'Both searches selected the same mesh, joint binding and portrait. Repairing the second sculpt early would have let Sabin skip two more.'
+       : 'The first repaired sculpt passed. The longer search chose a different model. We have no comparable sculpt timings for this character.'
+     : 'The repaired first sculpt passed. One archived model was missing from the longer search, so this comparison has no baseline.'
+   : 'The octopus rigs still try complete, naturally formed arms first. That helps preserve details like a crown. This replay checks the unchanged order.'
+ for(const [i,button] of [...$('fitTabs').children].entries())button.setAttribute('aria-pressed',String(row===fits.rows[i]))
+ set('fitName',row.title)
+ set('fitHeadline',row.skippedS>0?clock(row.skippedS)+' less sculpt time':showControl?selected.sculpts+' sculpt instead of '+control.sculpts:selected.checked+' of '+selected.checked+' poses passed')
+ set('fitResult',summary)
+ const rows=$('fitRows')
+ rows.replaceChildren()
+ function bar(label,data){
+   const block=document.createElement('article')
+   const heading=document.createElement('header')
+   const name=document.createElement('strong')
+   const count=document.createElement('small')
+   name.textContent=label
+   count.textContent=data.sculpts+' sculpt'+(data.sculpts===1?'':'s')+(data.totalS?' · '+clock(data.totalS):'')
+   heading.append(name,count)
+   const track=document.createElement('ol')
+   for(const call of data.calls){
+     const box=document.createElement('li')
+     if(call.repair)box.className='repair'
+     box.textContent=(call.repair?'Fix ':'')+(call.attempt+1)
+     const status=call===data.calls.at(-1)?'passed':'rejected'
+     box.title=(call.repair?'Repair':'Sculpt')+' '+(call.attempt+1)+' · '+status
+     box.setAttribute('aria-label',box.title)
+     track.append(box)
+   }
+   block.append(heading,track)
+   rows.append(block)
+ }
+ if(showControl)bar('All sculpts first',control)
+ bar(control?'Repair early':'Natural arms first',selected)
+ set('fitAudit','Fitting took '+selected.elapsed.toFixed(1)+' s on CPU. All '+selected.checked+' test poses passed. The widest seam gap was '+selected.gap+' cm.'+(selected.handles===2?' Both pincers have weapon grips.':''))
+}
+for(const item of fits.rows){
+ const button=document.createElement('button')
+ const portrait=document.createElement('img')
+ portrait.src=item.image
+ portrait.alt=''
+ button.append(portrait,item.title)
+ button.addEventListener('click',()=>selectFit(item))
+ $('fitTabs').append(button)
+}
+selectFit(fits.rows.find(x=>x.sample===fits.hero))
+
+const presets=['delta','juno','iris','atlas','marin','tango','nova']
+const games=Object.keys(runs).sort((a,b)=>((presets.indexOf(a)+8)%8)-((presets.indexOf(b)+8)%8))
+const colors=['#fe9541','#e695fb','#a4eeff','#fd7775','#e8d974','#bed6fc','#91e699']
+const profiles={biped:'Biped',radial:'Octopus',ray:'Winged',crawler:'Crawler',quadruped:'Quadruped',hover:'Hover',serpent:'Serpent'}
+const args=location.hash.slice(1).split('/')
+let key=games.includes(args[0])?args[0]:'delta'
+let mode=['batch','farm','solo'].includes(args[1])?args[1]:'batch'
+let selected=0
+const allProof=Object.values(reruns)
+const teacherFor = who=>{
+ const test=runs[who]
+ if(test.training==='fresh')return 0
+ const family=({biped:'people',radial:'coils'})[test.rig]
+ const trials=Object.values(teachers).filter(t=>t.family===family&&t.auto)
+ if(!trials.length)return 0
+ return teachers[who]?.auto?teachers[who].seconds:Timing.median(trials.map(t=>t.seconds))
+}
+const options=()=>({mode,workers:+$('workers').value,speed:+$('speed').value,
+ tool:$('tool').checked,rehearsal:$('faster').checked?teacherFor(key):0,
+ video:+$('video').value,delay:+$('delay').value,retake:$('retake').checked,extraShape:$('extraShape').checked})
+function button(root,text,callback,aria){
+ const b=document.createElement('button')
+ b.type='button'
+ b.textContent=text
+ if(aria)b.setAttribute('aria-label',aria)
+ b.addEventListener('click',callback)
+ $(root).append(b)
+ return b
+}
+function setPick(node,active){node.setAttribute('aria-pressed',String(active))}
+for(const [j,id] of games.entries()){
+ const r=runs[id]
+ const c=button('cast','',()=>{key=id;selected=0;update(true)})
+ c.style.setProperty('--tint',colors[j%colors.length])
+ c.className='cast'
+ c.dataset.key=id
+ const i=new Image()
+ i.alt=''
+ i.src='Validation/Live/'+id+'/portrait.png'
+ const name=document.createElement('span')
+ name.textContent=r.name
+ c.append(i,name)
+}
+function showTake(i){
+ const run=runs[key],t=run.takes[i]
+ selected=i
+ Array.from($('shots').children).forEach((item,j)=>setPick(item,i===j))
+ set('take',String(i+1).padStart(2,'0')+'  ·  '+labelCase(t.shot)+'  ·  '+t.seconds.toFixed(1)+'s  ·  '+t.peakGiB.toFixed(1)+' GiB peak')
+}
+function takes(run){
+ const raw=run.takes.slice(0,run.first)
+ const pool=Timing.schedule(raw,1)
+ set('totalFilm',clock(pool.busy)+' rendering with '+clock(run.overhead)+' for startup and overhead. Select any take to see its recorded time.')
+ set('faces',raw.filter(t=>t.face).length)
+ $('shots').replaceChildren()
+ for(const [j,v] of raw.entries()){
+    const title=labelCase(v.shot)+' · '+v.seconds.toFixed(1)+' seconds'
+    const b=button('shots',String(j+1).padStart(2,'0'),()=>showTake(j),title)
+    b.title=title;b.classList.toggle('face',v.face)
+    b.style.setProperty('--lum',(68+Math.min(12,Math.max(-10,(v.seconds-33)*3)))+'%')
+ }
+ showTake(selected)
+ $('receipt').href='Validation/Live/'+key+'/timeline.json'
+}
+function makeCameras(run,opts,refresh){
+ const raw=run.takes.slice(0,run.first)
+ const original=Timing.schedule(raw,1).elapsed
+ set('pool','One warm GPU per camera, with '+raw.length+' takes at their recorded Sabin speeds. Select a row to model the full job.')
+ if(refresh){
+   $('lanes').replaceChildren()
+   for(const lane of [...new Set([1,4,8,13,19,raw.length])]){
+     const s=Timing.schedule(raw,lane)
+     const b=button('lanes','',()=>{$('workers').value=lane;mode='farm';update(false)},
+        'Model '+lane+' cameras, '+clock(s.elapsed)+' filming time')
+     b.className='load'
+     b.dataset.size=lane
+     b.innerHTML='<span>'+lane+' GPU'+(lane===1?'':'s')+'</span><span class="bed"><i style="width:'+100*s.elapsed/original+'%"></i></span><b>'+clock(s.elapsed)+'</b>'
+   }
+ }
+ for(const lane of $('lanes').children)setPick(lane,mode==='farm'&&Number(lane.dataset.size)===opts.workers)
+ const video=Timing.schedule(raw,raw.length).elapsed
+ set('economy','Even with '+raw.length+' warm cameras, speeding up only the video step would leave '+clock(run.total-run.capture+video)+' to reach the original Sabin export.')
+}
+function timeline(now){
+ const max=now.total
+ $('scale').innerHTML='<span></span><div>'+[0,.25,.5,.75,1].map(v=>'<span>'+clock(max*v)+'</span>').join('')+'</div><span></span>'
+ $('bars').replaceChildren()
+ for(const row of now.rows){
+   const b=document.createElement('div')
+   b.className='item '+(row.key==='read'?'readpose':row.key)
+   b.title=row.label+'  ·  '+clock(row.start)+' – '+clock(row.start+row.duration)
+   b.setAttribute('aria-label',b.title)
+   const overlap=!now.measured && ['teach','capture'].includes(row.key)?'<span class="pair" style="left:'+now.first/max*100+'%;width:'+now.overlap/max*100+'%"></span>':''
+   b.innerHTML='<span>'+row.label+'</span><span class="axis">'+overlap+'<i style="left:'+row.start/max*100+'%;width:'+row.duration/max*100+'%"></i></span><b>'+duration(row.duration)+'</b>'
+   $('bars').append(b)
+ }
+}
+function update(refresh=false){
+ const run=runs[key]
+ $('teachcheck').hidden=!teacherFor(key)
+ $('workers').max=run.first+Number($('tool').checked&&mode!=='solo')
+ const opts=options()
+ const now=Timing.project(run,allProof,opts)
+ const original=now.measured
+ const bg=mode==='batch'
+ for(const b of document.querySelectorAll('[data-mode]'))setPick(b,b.dataset.mode===mode)
+ for(const b of $('cast').children)setPick(b,b.dataset.key===key)
+ if(refresh){
+   const deck=$('cast'),b=deck.querySelector('[aria-pressed=true]')
+   if(b.offsetLeft-deck.offsetLeft+b.offsetWidth>deck.clientWidth+deck.scrollLeft||b.offsetLeft-deck.offsetLeft<deck.scrollLeft)deck.scrollLeft=b.offsetLeft-deck.offsetLeft-(deck.clientWidth-b.offsetWidth)/2
+ }
+ $('knobs').hidden=original
+ $('speedgroup').hidden=$('batchgroup').hidden=!bg
+ $('workergroup').hidden=bg
+ const notes=[]
+ if(opts.rehearsal)notes.push((teachers[key]?.auto?'This actor’s trial':'The family median')+' took '+duration(opts.rehearsal)+' on Sabin.')
+ if(opts.tool)notes.push('Adds a two-view hammer film at the median take time and estimates 10s for two clearance checks. The film fits inside the assumed parallel batch.')
+ set('toolnote',notes.join(' '))
+ set('workersval',opts.workers+' GPUs')
+ set('speedval',opts.speed.toFixed(1)+'×')
+ for(const k of ['video','delay'])set(k+'val',clock(opts[k]))
+ set('label',original?'Original time to export':'Estimated time to play')
+ set('total',clock(now.total))
+ const color=original?'var(--cold)':now.margin>=0?'var(--lime)':'var(--warm)'
+ $('used').style.background=$('total').style.color=color
+ $('used').style.width=Math.min(100,now.total/6)+'%'
+ set('verdict',original?'Recorded on one GPU':clock(Math.abs(now.margin))+(now.margin>=0?' left in the 10-minute budget':' over the 10-minute budget'))
+ set('scope',original?'The clock ran from job acceptance through the verified export on Sabin. It includes '+clock(run.waiting)+' of queue time. Transfer to the player was outside this test.':'')
+ set('name',run.name)
+ set('badge',original?'Measured  ·  Rev '+run.revision:bg?'Forecast  ·  B300':'Forecast  ·  Sabin speed')
+ set('caption',profiles[run.rig]+'  /  '+run.drawings+' ranked designs  /  '+run.attempts.length+' recorded sculpt'+(run.attempts.length===1?'':'s')+'  /  '+now.retries+' retake'+(now.retries===1?'':'s'))
+ timeline(now)
+ if(original){
+   set('gate','Filming occupied '+Math.round(run.capture/run.total*100)+'% of the original run.')
+   set('why','The reader finished before filming began. All '+run.first+' original videos ran sequentially. Any retakes appear in fitting and review.')
+ }else{
+   const teach=now.gate==='teach'
+   set('gate',(teach?'Reader training':'Filming')+' finishes '+duration(Math.abs(now.teacher-now.video))+' later.')
+   const messages=bg?'The whole video batch takes '+duration(now.video)+' by assumption. We haven’t tested this workload on a B300.':'Each of the '+opts.workers+' cameras processes a separate take. Drawing, sculpting and training have their own workers.'
+   set('why',clock(now.overlap)+' overlaps on the timeline. '+messages+(now.exact?'':' This character uses the median pose time for its body type.'))
+ }
+ if(refresh)takes(run)
+ makeCameras(run,opts,refresh)
+ if(!refresh||!['#spike','#course','#retries','#concurrent','#evidence','#readers','#field','#pilot','#firstfit','#grips'].includes(location.hash)){
+   try{history.replaceState(null,'','#'+key+'/'+mode)}catch(e){}
+ }
+}
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;update()}
+for(const c of $('knobs').querySelectorAll('input'))c.oninput=()=>update()
+$('restore').onclick=()=>{
+ for(const c of $('knobs').querySelectorAll('input')){
+   if(c.type==='checkbox')c.checked=false
+   else c.value=c.defaultValue
+ }
+ update()
+}
+for(const [id,t] of Object.entries(teachers)){
+ const a=document.createElement('a')
+ a.href='Validation/Timing/Readers/'+id+'.json'
+ const ink=t.auto?'var(--lime)':'var(--warm)'
+ const name=runs[id]?.name||({cider:'Octopus',moss:'Serpent'})[id]
+ a.innerHTML='<strong>'+name+'</strong><span>'+t.passes+' passes · '+t.family+'</span>'+
+ '<b>'+clock(t.old)+' → '+clock(t.short)+'</b><i></i><i style="background:'+ink+';width:'+Math.min(100,t.short*100/t.old)+'%"></i>'+
+ '<span>Fit and edit in '+t.solve.toFixed(1)+'s</span><span>95th percentile · '+t.delta.toFixed(1)+' cm</span>'+
+ '<b style="color:'+ink+'">'+(t.auto?'Short pass enabled':'Full pass retained')+' ↗</b>'
+ $('readerGrid').append(a)
+}
+function streaming(run){
+ const t=run.timing,rows=run.rows
+ const sec=v=>v.toFixed(1)+'s'
+ set('streamSummary',run.skin+' took '+clock(t.client)+' from request to download, including '+duration(t.concept)+' in the queue. Its 36 body and weapon videos produced 51 game clips. The two portrait shots and one wider retake ran separately.')
+ set('streamDescription','The first motion pass took a median of '+sec(run.median)+' per film, peaking at '+sec(run.maximum)+'. All '+run.beforeNext+' comparable takes finished before the next body film arrived.')
+ set('streamScope','Body motion finished '+duration(t.review-run.lastBody)+' before the initial filming ended. Both charts exclude reader training, face work, the final '+sec(run.recutSeconds)+' edit after skinning adjustments, and packaging. This timing trial produced no usable blink from the dedicated close-ups. It remains a test asset.')
+ const bars=$('streamBars'),picks=$('burstPicks')
+ const peak=Math.ceil(run.maximum/3)*3
+ for(const value of [peak,peak*2/3,peak/3,0]){
+   const tick=document.createElement('span')
+   tick.textContent=value+'s'
+   $('streamTicks').append(tick)
+ }
+ const fixed=v=>v.toFixed(2)+'s'
+ function show(r,button){
+   for(const el of bars.children)el.setAttribute('aria-pressed',String(el===button))
+   const label=document.createElement('b')
+   label.textContent=labelCase(r.take)+'  ·  '+fixed(r.latency)+' to motion  ·  '+r.tracks+(r.tracks>1?' clips':' clip')
+   $('streamDetail').replaceChildren(label,document.createTextNode('Read '+fixed(r.read)+'  ·  Fit '+fixed(r.fit)+'  ·  Edit '+fixed(r.cut)+'  ·  Other '+fixed(Math.max(0,r.latency-r.read-r.fit-r.cut))))
+ }
+ rows.forEach((r,i)=>{
+    const el=document.createElement('button')
+    const label=(i+1)+'. '+labelCase(r.take)+' · '+fixed(r.latency)
+    el.setAttribute('aria-label',label)
+    el.title=label
+    for(const [type,value] of [['readpose',r.read],['build',r.fit],['capture',r.cut],['waiting',Math.max(0,r.latency-r.read-r.fit-r.cut)]]){
+       const part=document.createElement('i')
+       part.className=type
+       part.style.height=value/peak*100+'%'
+       el.append(part)
+    }
+    el.onclick=()=>show(r,el)
+    el.onfocus=el.onclick
+    bars.append(el)
+ })
+ bars.children[rows.findIndex(r=>r.latency===run.maximum)].click()
+ const pools=[...new Set(run.bursts.map(row=>row.workers))]
+ const limit=Math.ceil(Math.max(...run.bursts.map(r=>r.elapsed))/10)*10
+ const display=n=>{
+   for(const el of picks.children)el.setAttribute('aria-pressed',String(el.dataset.sizePool===String(n)))
+   const list=$('burstTrials')
+   list.replaceChildren()
+   const pool=run.bursts.filter(x=>x.workers===n)
+   for(const r of pool.filter(x=>x.readers)){
+      const row=document.createElement('a')
+      const label=r.readers+(r.readers===1?' reader':' readers')
+      row.href='Validation/Timing/Bursts/cider/'+n+'-'+r.readers+'.json'
+      row.title=label+' · arrivals '+sec(r.last)+' · tail '+sec(r.tail)+' · open replay record'
+      row.setAttribute('aria-label',row.title+' · total '+sec(r.elapsed))
+      const track=document.createElement('span')
+      track.className='bed'
+      for(const [type,value] of [['readpose',r.last],['capture',r.tail]]){
+         const bar=document.createElement('i')
+         bar.className=type
+         bar.style.width=value/limit*100+'%'
+         track.append(bar)
+      }
+      const total=document.createElement('b')
+      total.textContent=sec(r.elapsed)
+      row.append(document.createTextNode(label),track,total)
+      list.append(row)
+   }
+   const cpu=pool.find(r=>!r.readers)
+   const link=document.createElement('a')
+   link.href='Validation/Timing/Bursts/cider/'+n+'-0.json'
+   link.textContent=sec(cpu.elapsed)+' on '+n+' workers ↗'
+   $('burstSummary').replaceChildren('With all poses ready at the start, fitting and editing took ',link,'. All 36 fits and 51 clips matched the original arrays exactly.')
+ }
+ for(const n of pools){
+   const el=document.createElement('button')
+   el.textContent=n+' CPU workers'
+   el.dataset.sizePool=String(n)
+   el.onclick=()=>display(n)
+   picks.append(el)
+ }
+ display(pools[0])
+}
+streaming(streams.cider)
+function fieldReports(data){
+ const ordered=Object.entries(data).sort((a,b)=>b[1].revision-a[1].revision||b[1].total-a[1].total)
+ if(!ordered.length){$('field').hidden=true;return}
+ const make=(kind,text,host)=>{
+   const el=document.createElement(kind)
+   if(text!=null)el.textContent=text
+   host.append(el)
+   return el
+ }
+ const link=(text,host,where)=>{
+   const el=make('a',text,host)
+   el.href=where
+   return el
+ }
+ const names=['Queue','Design','Sculpt & rig','Joint samples','Train tracker','Filming','Review & retries','Finish motion','Pack','Repair wait']
+ const palette=['#889fc7','#82dfff','#cbafff','#adbbf7','#ffb677','#d4ff3d','#f98c9b','#58dec6','#8dc9ff','#b792bf']
+ let pick=ordered[0][0]
+ const show=key=>{
+   pick=key
+   const r=data[key],s=r.stages
+   for(const c of $('selectField').children)c.setAttribute('aria-pressed',String(c.dataset.who===key))
+   set('fieldTime',clock(r.total))
+   set('fieldLabel','Sabin  /  '+r.title)
+   set('fieldCaption',r.initial+' initial films · '+r.retakes+' retake'+(r.retakes===1?'':'s')+' · '+r.sculpts.length+' sculpt'+(r.sculpts.length===1?'':'s')+' · '+r.workers+' CPU workers')
+   $('costs').replaceChildren()
+   const max=Math.max(...Object.values(s))
+   Object.values(s).forEach((v,i)=>{
+      const row=make('div',null,$('costs'));row.className='row'
+      make('span',names[i],row)
+      const meter=make('em',null,make('i',null,row))
+      meter.style.background=palette[i]
+      meter.style.width=100*v/max+'%'
+      if(v>.05)meter.style.minWidth='2px'
+      make('b',v<1?'<1s':clock(v),row)
+   })
+   const phase=r.lead>=0?'The last fit finished '+duration(r.lead)+' before wrap.':'The last fit ended '+duration(-r.lead)+' after wrap.'
+   set('parallel',r.concurrent+' of 37 motion takes finished fitting while the camera was running. '+phase+' Fitting overlaps filming for '+duration(r.overlapSeconds)+' in total.')
+   const traces=$('traces');traces.replaceChildren()
+   for(const [title,path] of [['Stage times','Timing/Field/'+key+'.json'],['Job log','Live/'+key+'/timeline.json'],['Swing checks','Live/'+key+'/mallet.json']])
+      link(title+' ↗',traces,'Validation/'+path)
+   const risk=[]
+   if(s.hold)risk.push('This run stopped at the grip check. The total includes '+clock(s.hold)+' waiting for an operator fix and an available GPU. The estimate excludes that wait.')
+   if(r.sculpts.length>1)risk.push('The first '+(r.sculpts.length-1)+' sculpt'+(r.sculpts.length>2?'s took ':' took ')+duration(s.sculpt-r.sculpts.at(-1))+' before the accepted attempt.')
+   if(r.colors>0)risk.push('Face color recovery took '+duration(r.colors)+(r.volume==='source_volume'?' with the original color volume.':' including a second run of the sculptor.'))
+   if(r.lessons.length>1)risk.push('The first tracker missed its early exit target. Training ran again.')
+   if(!r.lessons.at(-1).goal)risk.push('The final tracker ran its full schedule. The motion passed the separate checks for release.')
+   if(r.changed.length)risk.push('Replaced '+r.changed.map(labelCase).join(', ')+' after review.')
+   if(!risk.length)risk.push('This character passed the first sculpt and tracker checks.')
+   set('fieldRisk',risk.join(' '))
+   const test=r.replay,study=$('replayProof')
+   study.replaceChildren()
+   $('useReplay').checked=false
+   $('applyReplay').hidden=!test
+   if(test){
+      if(test.kind==='feet'){
+         set('replayTitle','Estimate with the recovered first sculpt')
+         make('div','Rig replay on Sabin · Both rejected corgis now pass all '+test.checks+' rig checks. The fits took '+test.duration.map(t=>t.toFixed(1)+'s').join(' and ')+'. The estimate keeps the time for all finishing work on a successful sculpt. Motion on these two meshes is untested.',study)
+         for(const i of [1,2])link('Fit '+i+' ↗',study,'Validation/Rigs/Sunspot.'+i+'.jpg')
+      }else{
+         set('replayTitle','Estimate with continued tracker training')
+         make('div','Paired replay on Sabin · Keeping the first training run and extending it saved '+duration(test.saved)+'. With the same 37 videos, the 95th percentile camera error fell from '+test.before.toFixed(2)+' to '+test.after.toFixed(2)+' px. Required grips held in all '+test.grip.toLocaleString('en-US')+' frames.',study)
+         link('Second octopus ↗',study,'Validation/Readers/SquidPost.json')
+      }
+      link('Test record ↗',study,'Validation/'+test.url)
+   }
+   const reader=$('measuredReaders')
+   reader.replaceChildren()
+   for(const a of r.benchmarks){
+      const card=link(null,reader,'Validation/Timing/GPU/'+key+'/'+a.report)
+      const caption=make('div',a.readers+(a.readers===1?' GPU reader':' GPU readers')+'  ·  '+a.workers+' CPU workers',card)
+      make('small','37 takes and 51 clips matched',caption)
+      make('strong',a.time.toFixed(1)+'s ↗',card)
+   }
+   const forecast=()=>{
+     const speed=+$('newSpeed').value,film=+$('newBatch').value
+     set('newSpeedOut',speed.toFixed(1)+'×')
+     set('newBatchOut',film+'s')
+     const design=10+Math.max(...r.designs.map((t,i)=>t-(i?r.designs[i-1]:r.sketched)))/speed
+     const fits=r.sculpts.map((v,i)=>v-r.models[i]+r.models[i]/speed)
+     const slots=+$('sculptSlots').value
+     set('slotsOut',String(slots))
+     const workers=Array(slots).fill(0)
+     for(const t of fits)workers[workers.indexOf(Math.min(...workers))]+=t
+     let fit=Math.max(...workers)
+     const trial=$('useReplay').checked&&test
+     if(trial&&test.kind==='feet')fit=r.models[0]/speed+Math.max(test.duration[0],r.sculpts.at(-1)-r.models.at(-1))
+     const saved=trial&&test.kind==='tracking'?test.saved:0
+     const tracker=s.labels+(s.training-saved)/speed
+     const match=r.benchmarks.filter(a=>!a.overlay).sort((a,b)=>a.time-b.time)[0]
+     const solve=match?match.time:Math.max(32,r.maxFit+18)
+     const review=Math.max(0,s.review-r.otherVideo-r.streamTail)+r.retakes*film
+     const together=Math.max(tracker,film)
+     const delivery=+$('packLag').value
+     set('lagOut',duration(delivery))
+     const total=design+fit+together+solve+review+s.polish+s.export+delivery
+     const proposal=$('proposal');proposal.replaceChildren()
+     const title=make('strong','B300 estimate  ·  '+clock(total),proposal)
+     const margin=make('p',duration(Math.abs(total-600))+(total<600?' under':' over')+' the ten-minute target, including '+duration(delivery)+' for delivery and equipping. Queue time is extra.',proposal)
+     margin.style.color=total<600?'var(--lime)':'#ffb677'
+     const readout=match?'Uses the fastest verified replay above on one Sabin GPU.':'Includes a '+duration(solve)+' allowance for reading and fitting 37 takes. This timing is provisional.'
+     set('breakdown','Design '+duration(design)+' · sculpt and fit '+duration(fit)+' · training '+duration(tracker)+' alongside filming '+duration(film)+' · motion '+duration(solve)+' · review '+duration(review)+' · finish and pack '+duration(s.polish+s.export)+' · deliver and equip '+duration(delivery)+'. '+readout+' Rig and color recovery time stays at Sabin speed. Each retake costs a separate batch.')
+   }
+   $('newSpeed').oninput=$('newBatch').oninput=$('packLag').oninput=$('sculptSlots').oninput=$('useReplay').onchange=forecast
+   forecast()
+ }
+ for(const [key,r] of ordered){
+    const b=make('button',null,$('selectField'));b.dataset.who=key
+    const img=make('img',null,b);img.alt='';img.src='Validation/Live/'+key+'/portrait.png'
+    make('b',r.title,b)
+    b.onclick=()=>show(key)
+ }
+ show(pick)
+}
+fieldReports(field)
+
+
+const sorted=Object.entries(reruns).sort((a,b)=>a[1].solver-b[1].solver)
+set('evidenceSummary','Sabin reprocessed '+(36*sorted.length)+' two-view films across seven body types. All '+(51*sorted.length)+' game clips matched the serial editor, including the weapon transforms. Each row links to the comparison record.')
+for(const [k,r] of sorted){
+ const row=document.createElement('tr')
+ const first=document.createElement('td')
+ const img=new Image()
+ img.alt='';img.src='Validation/Live/'+k+'/portrait.png'
+ const name=document.createElement('span')
+ name.textContent=r.name
+ const form=document.createElement('small')
+ form.textContent=profiles[r.form]
+ first.append(img,name,form)
+ row.append(first)
+ for(const x of ['solver','serialPolish','polish']){
+   const cell=document.createElement('td')
+   cell.textContent=r[x].toFixed(1)+'s'
+   row.append(cell)
+ }
+ const last=document.createElement('td')
+ last.innerHTML='<a class="green" href="Validation/Timing/Replays/'+k+'.json">51 / 51 ↗</a>'
+ row.append(last)
+ $('checks').append(row)
+}
+function cameraTrials(reports){
+ if(!reports.length)return
+ $('pilot').hidden=false
+ const palette=['#9badd8','#d6fc5b','#82deff','#cfaaf7','#ffbb86','#81e2bf']
+ const add=(root,tag,text)=>{
+    const node=document.createElement(tag)
+    node.textContent=text
+    root.append(node)
+    return node
+ }
+ const title=name=>name==='reload_shotgun'?'Reload':labelCase(name)
+ const fmt=x=>x.toFixed(2)+' s'
+ let current
+ function model(){
+    const n=+$('pilotKnob').value
+    const load=$('coldStart').checked?current.ready_s:0
+    const example=current.takes.map((s,i)=>({slot:i+1,name:title(s.take),seconds:s.return_s||s.render_s+s.local_io_s+s.publish_s}))
+    const plan=Timing.schedule(example,n)
+    const span=plan.elapsed+load
+    set('pilotCount',n)
+    $('poolChart').replaceChildren()
+    for(let lane=0;lane<n;lane++){
+       const host=add($('poolChart'),'div','')
+       const row=plan.jobs.filter(r=>r.lane===lane)
+       if(load)row.unshift({slot:0,seconds:load,name:'Load'})
+       const words=[]
+       for(const slot of row){
+          const bar=add(host,'span',slot.slot||'Load')
+          bar.style.background=palette[slot.slot]
+          bar.style.width=(slot.seconds/span*100)+'%'
+          bar.title=slot.name+' · '+fmt(slot.seconds)
+          words.push(bar.title)
+       }
+       host.setAttribute('role','img')
+       host.setAttribute('aria-label','Camera '+(lane+1)+'. '+words.join(', '))
+    }
+    const block=$('poolEstimate')
+    block.replaceChildren()
+    add(block,'b',fmt(span)+' for five videos')
+    add(block,'span',fmt(plan.busy)+' of total camera work'+(load?' plus '+fmt(load)+' of concurrent startup.':'. All models are ready before the first shot.')+' The longest lane sets the finish time.')
+ }
+ function select(report){
+    current=report
+    for(const b of $('pilotTabs').children)setPick(b,b.dataset.actor===report.label)
+    set('pilotElapsed',clock(report.elapsed_s))
+    set('pilotActor',report.name+' · '+labelCase(report.rig))
+    set('pilotNote','One '+report.device+' on Sabin. '+report.reader_note)
+    $('pilotSource').href='Validation/Timing/Pilots/'+report.label+'.json'
+    const t=report.takes
+    const total=t.reduce((n,m)=>n+(m.fit_values||0)+(m.landmark_values||0),0)
+    set('repeatability','All five movies matched byte for byte. All '+total.toLocaleString('en-US')+' recorded values matched across the four sets of landmarks and fitted joints. The portrait comparison covers video only.')
+    const end=t.at(-1).ready_s
+    set('pilotSpan',end.toFixed(1)+' s to last video')
+    const rail=$('shotRail'),list=$('pilotMeasures')
+    rail.replaceChildren()
+    list.replaceChildren()
+    const header=['Take','Render','Check','Ready']
+    header.forEach(h=>add(list,'small',h))
+    const inspect=i=>{
+       for(const b of [...rail.children,...list.querySelectorAll('button')])setPick(b,Number(b.dataset.idx)===i)
+       if(i===0){
+          set('pilotInspect','The H3 model took '+fmt(report.model_s)+' to load. Total camera startup was '+fmt(report.ready_s)+'. It stayed loaded for all five takes.')
+          return
+       }
+       const a=t[i-1]
+       const tail=a.fit_values?'The pose fit took '+fmt(a.fit_s)+' and the clip edit took '+fmt(a.edit_s)+'.':'This is a portrait take. The body tracker skips it.'
+       set('pilotInspect',title(a.take)+' · '+a.frame_count+' frames, '+(a.video_bytes/1e6).toFixed(2)+' MB. Local transfer took '+Math.round(a.local_io_s*1000)+' ms. Validation and publication took '+Math.round(a.publish_s*1000)+' ms. '+tail)
+    }
+    let prev=0
+    for(const [i,shot] of [{take:'Load',ready_s:report.ready_s},...t].entries()){
+       const text=i?title(shot.take):'Load'
+       const b=button('shotRail',i?String(i):'Load',()=>inspect(i),text)
+       b.dataset.idx=i
+       b.style.setProperty('--tint',palette[i])
+       b.style.flexGrow=shot.ready_s-prev
+       b.title=text+' · '+fmt(shot.ready_s-prev)
+       prev=shot.ready_s
+       if(!i)continue
+       const label=button('pilotMeasures',i+' · '+text,()=>inspect(i))
+       label.dataset.idx=i
+       for(const sec of [shot.render_s,shot.publish_s,shot.ready_s])add(list,'span',sec.toFixed(2)+'s')
+    }
+    inspect(0)
+    model()
+ }
+ for(const r of reports){
+    const b=button('pilotTabs','',()=>select(r))
+    b.dataset.actor=r.label
+    const portrait=new Image()
+    portrait.alt=''
+    portrait.src='Validation/Live/'+r.label+'/portrait.png'
+    b.append(portrait)
+    add(b,'b',r.name)
+ }
+ $('pilotKnob').oninput=model
+ $('coldStart').onchange=model
+ select(reports[0])
+}
+cameraTrials(pilots)
+function followSection(){
+ if(['#spike','#course','#retries','#concurrent','#evidence','#readers','#field','#pilot','#firstfit','#grips'].includes(location.hash)){
+    const target=$(location.hash==='#retries'?'course':location.hash.slice(1))
+    document.fonts.ready.then(()=>requestAnimationFrame(()=>target.scrollIntoView()))
+ }
+}
+window.addEventListener('pageshow',followSection)
+window.addEventListener('hashchange',followSection)
+update(true)
+</script></body></html>

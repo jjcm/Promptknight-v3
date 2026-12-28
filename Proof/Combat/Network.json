@@ -1,0 +1,34 @@
+{
+  "transport": "loopback",
+  "render_guest": true,
+  "lag_ms": 55,
+  "lag_variance_ms": 15,
+  "loss_percent": 2,
+  "host": [
+    "Salvage crew shield 16",
+    "Salvage crew same-frame break and 10 HP",
+    "Salvage crew landed gold 7/19, gap 149.2 cm",
+    "Salvage crew Epic pistol feed, Legendary rifle recovered",
+    "Salvage crew passed host, 50 shield, 100 HP, 1 drop, 1 pickup, 7/19 legendary, observed toss 1"
+  ],
+  "fracture": {
+    "skin": "sol",
+    "triangles": 74575,
+    "plates": 171,
+    "events": 1,
+    "observed_shader_seconds": 0.2608
+  },
+  "guest": [
+    "Salvage crew shield 16",
+    "Salvage crew same-frame break and 10 HP",
+    "Salvage crew guest fracture at 0.2608 seconds",
+    "Salvage crew landed gold 7/19, gap 149.3 cm",
+    "Salvage crew Epic pistol feed, Legendary rifle recovered",
+    "Salvage crew passed guest, 50 shield, 100 HP, 1 drop, 1 pickup, 7/19 legendary, observed toss 1"
+  ],
+  "guest_blue_pixels": {
+    "Flash": 6757,
+    "Scatter": 5802,
+    "Recovered": 190
+  }
+}

@@ -1,0 +1,634 @@
+{
+  "skin": "Spike Cap",
+  "reader": "8c7a8632981bf747c9f51b290f4b5f7d7667ae772ecbd287f540be8003ef276c",
+  "provider": "minimax/h3-max-turbo/image-to-video",
+  "results": {
+    "768P": {
+      "pixels": [
+        "1344",
+        "768"
+      ],
+      "seconds": 5.17,
+      "clips": 42,
+      "videoUSD": 8.6856,
+      "lastRetrievalS": 11.4743,
+      "postSeconds": {
+        "ingest": 5.208,
+        "eyes": 1.762,
+        "track": 26.146,
+        "review": 3.046,
+        "expressions": 26.908,
+        "polishExport": 21.212
+      },
+      "trackedActions": 36,
+      "medianWeightedPx": 2.2647,
+      "worstWeightedPx": 4.6488,
+      "retakes": 0,
+      "tracks": 51,
+      "sha256": "ae9ac929a4908da5854eedb077608af15fe9c2ac6d0305f827c37c8d001f73af"
+    },
+    "480P": {
+      "pixels": [
+        "832",
+        "480"
+      ],
+      "seconds": 5.17,
+      "clips": 42,
+      "videoUSD": 5.4285,
+      "lastRetrievalS": 18.8969,
+      "postSeconds": {
+        "ingest": 4.805,
+        "eyes": 1.774,
+        "track": 24.815,
+        "review": 2.914,
+        "expressions": 20.417,
+        "polishExport": 19.786
+      },
+      "trackedActions": 36,
+      "medianWeightedPx": 2.1948,
+      "worstWeightedPx": 4.0073,
+      "retakes": 0,
+      "tracks": 51,
+      "sha256": "3cc2172b86775c318440b3881a4af016de9a893a1f0d13df72861512785d053e"
+    }
+  },
+  "takes": {
+    "idle": {
+      "original": {
+        "seconds": 7.62,
+        "selected": "idle",
+        "movie": "77ce20a9bb6061b834d283e1089b30c09f42eb558ac9d7049c3a0edce72b9e65",
+        "weightedPx": 2.0223
+      },
+      "trial": {
+        "seconds": 7.055,
+        "selected": "idle",
+        "movie": "53317c759376432583047a10c8baebfa9c17a3e59793bcadc0a88b16b363a1ee",
+        "weightedPx": 1.9795
+      }
+    },
+    "walk": {
+      "original": {
+        "seconds": 4.581,
+        "selected": "walk",
+        "movie": "35110f9e1256ab8e07e6b09ab4ed893c83e33157b280583580347489512a1ce8",
+        "weightedPx": 2.3168
+      },
+      "trial": {
+        "seconds": 6.394,
+        "selected": "walk",
+        "movie": "6abb090b4d3dd988bf5e29aeaaf8529aebcbea184e869cbf488075ddcffa4fc6",
+        "weightedPx": 2.1383
+      }
+    },
+    "run": {
+      "original": {
+        "seconds": 7.278,
+        "selected": "run",
+        "movie": "a37dd9e1917fb2187bb4c8e9e6918e67c8f4f6e83beb2a32fab46560d193d25f",
+        "weightedPx": 4.087
+      },
+      "trial": {
+        "seconds": 6.145,
+        "selected": "run",
+        "movie": "4e3819596f19fdbddf177c032c24ca703fdd10c91fb110cfd9cdb672bcc7a57b",
+        "weightedPx": 3.5168
+      }
+    },
+    "pistol": {
+      "original": {
+        "seconds": 7.986,
+        "selected": "pistol",
+        "movie": "0b8c8c09d5e33cae2e647e552fddc9d4b46d8a4e7d48ca2d79a7af65a595f2df",
+        "weightedPx": 1.2293
+      },
+      "trial": {
+        "seconds": 7.689,
+        "selected": "pistol",
+        "movie": "322c2d22b7ca27834099c1ff7b6af15dcb5b27ab50ee207e58918e94a72ee887",
+        "weightedPx": 0.9645
+      }
+    },
+    "smg": {
+      "original": {
+        "seconds": 6.336,
+        "selected": "smg",
+        "movie": "e2edaa905db33fe98a11723085366be6cbd9156aaee89133ea2c4c0ec3788f09",
+        "weightedPx": 1.288
+      },
+      "trial": {
+        "seconds": 5.284,
+        "selected": "smg",
+        "movie": "36b86cf17dce951b2fd43c0365c4afc1c9909ef2dcf392cb15f05623f155f309",
+        "weightedPx": 1.3413
+      }
+    },
+    "rifle": {
+      "original": {
+        "seconds": 6.669,
+        "selected": "rifle",
+        "movie": "8f8f255ee5280abbccb6157cdec4273526f31b6941780d6de32133f251d0b237",
+        "weightedPx": 0.8382
+      },
+      "trial": {
+        "seconds": 12.487,
+        "selected": "rifle",
+        "movie": "8b58d0ef1ef13bdb2c9d49d35fee3ac7c2955fe086a1f80a18961956b97745e0",
+        "weightedPx": 1.2243
+      }
+    },
+    "shotgun": {
+      "original": {
+        "seconds": 7.111,
+        "selected": "shotgun",
+        "movie": "6decab815b5b9975ad85ade953a7d7cd98b0b81bf821885b113c12cff5a8a1e9",
+        "weightedPx": 0.9197
+      },
+      "trial": {
+        "seconds": 12.954,
+        "selected": "shotgun",
+        "movie": "cd0a7a9d87ae361c0525a82970042b1df0ccacb44d8269b8a2db8256f35f4b62",
+        "weightedPx": 1.4022
+      }
+    },
+    "sniper": {
+      "original": {
+        "seconds": 5.036,
+        "selected": "sniper",
+        "movie": "082db5bcee98943f2eac71cadf8c241f45cece79afae52f5fb9a9e58cdb24de4",
+        "weightedPx": 0.9948
+      },
+      "trial": {
+        "seconds": 13.725,
+        "selected": "sniper",
+        "movie": "3491cfcaee153770fcb3715932b79fcc96c418ac8eec815577791f7584fc0483",
+        "weightedPx": 1.3647
+      }
+    },
+    "jump": {
+      "original": {
+        "seconds": 6.971,
+        "selected": "jump",
+        "movie": "e8c4c4c541985f3ff21bcd7aeab8c3f86961796d3b76bad921a0870b8333d95d",
+        "weightedPx": 1.3038
+      },
+      "trial": {
+        "seconds": 6.342,
+        "selected": "jump",
+        "movie": "4685d57f656d331cea495916d0663d8e55a7229be25d01623dda6d3a39c22512",
+        "weightedPx": 1.4717
+      }
+    },
+    "crouch": {
+      "original": {
+        "seconds": 4.806,
+        "selected": "crouch",
+        "movie": "dfe1947f6e9bdf148fb5c48c7a3c1cd61d0fe062973079d80b0ccc2d93393aea",
+        "weightedPx": 1.9777
+      },
+      "trial": {
+        "seconds": 7.486,
+        "selected": "crouch",
+        "movie": "a6b31c78bd0c6e048836f934034f6483b7778e389c888a7d3e5d38c10a1112eb",
+        "weightedPx": 1.8923
+      }
+    },
+    "left": {
+      "original": {
+        "seconds": 6.598,
+        "selected": "left",
+        "movie": "30c26335315d8d997f9968a2be6612208750c8d93238b4c96f7bdd461d787939",
+        "weightedPx": 2.8393
+      },
+      "trial": {
+        "seconds": 6.299,
+        "selected": "left",
+        "movie": "5265a1a5634344a97bbf9ac7028ef465eedf9bece42fa4242de5bf82c898413d",
+        "weightedPx": 2.4898
+      }
+    },
+    "right": {
+      "original": {
+        "seconds": 7.287,
+        "selected": "right",
+        "movie": "ec333408600432280e0ed19725f7f0a07dadde593dfc8108e06ec3d92c999ff2",
+        "weightedPx": 2.3592
+      },
+      "trial": {
+        "seconds": 6.821,
+        "selected": "right",
+        "movie": "aa5a78de0ab72dbb271687620fbe708e36266a0b62e152f8581c2789501c9bcf",
+        "weightedPx": 2.3375
+      }
+    },
+    "reverse": {
+      "original": {
+        "seconds": 5.812,
+        "selected": "reverse",
+        "movie": "a21474ee0e4f6aab4aed8d9facab652de755ba6cc9143c143df0e059b8bca030",
+        "weightedPx": 1.9495
+      },
+      "trial": {
+        "seconds": 6.147,
+        "selected": "reverse",
+        "movie": "92b9d5640552ae44373a411af371f9cf4c429ca79eaf6f459afccc83348f62b9",
+        "weightedPx": 2.7052
+      }
+    },
+    "sprint": {
+      "original": {
+        "seconds": 7.55,
+        "selected": "sprint",
+        "movie": "e49139d0491cd64f3a6f9c48f4bb112518e890ecb6cb53301055e0bf7625ea90",
+        "weightedPx": 4.6488
+      },
+      "trial": {
+        "seconds": 6.839,
+        "selected": "sprint",
+        "movie": "5e31ee5742ae52ae0561a13f7c9f3c5405dd7ad0aebaec2ba05b6874050634ba",
+        "weightedPx": 3.9158
+      }
+    },
+    "start": {
+      "original": {
+        "seconds": 6.344,
+        "selected": "start",
+        "movie": "4aafaa607e64281eb470bdc0d2efb6cf36e9a2d5e615ff9c0de9d2301d586078",
+        "weightedPx": 3.2372
+      },
+      "trial": {
+        "seconds": 6.402,
+        "selected": "start",
+        "movie": "2be8a6c07f6a3bba530820822023039f06eaa10f4b6dc97b62abb634f5f58ef3",
+        "weightedPx": 3.979
+      }
+    },
+    "stop": {
+      "original": {
+        "seconds": 3.62,
+        "selected": "stop",
+        "movie": "c3651a7ea8bdcef932b915a2597ceb24b98e60eda37b323a9b01c3c80c6d51e7",
+        "weightedPx": 2.5148
+      },
+      "trial": {
+        "seconds": 13.153,
+        "selected": "stop",
+        "movie": "9bdf127c4a2c111b970dfa4cb4958f0d3eed7c9990c30951eed9c52f26bae6ab",
+        "weightedPx": 2.1408
+      }
+    },
+    "turn": {
+      "original": {
+        "seconds": 8.57,
+        "selected": "turn",
+        "movie": "742f66f608794bf2808a1387c2c2322f98836687f59d8ee7174fa352d6260402",
+        "weightedPx": 2.6127
+      },
+      "trial": {
+        "seconds": 7.293,
+        "selected": "turn",
+        "movie": "2ee034a078799396190d7e940e79e19d17943476ed0f6e0b63ab5bb60ece792f",
+        "weightedPx": 3.0487
+      }
+    },
+    "hit": {
+      "original": {
+        "seconds": 7.377,
+        "selected": "hit",
+        "movie": "7e54bd4e61c4822b66fc6f7fc1b533cc612719f3ea4223b97e6fd5a238abf1a6",
+        "weightedPx": 1.1442
+      },
+      "trial": {
+        "seconds": 12.729,
+        "selected": "hit",
+        "movie": "1709c6b8fcb9119831dc6177da558ef80bb437d1c84295e536f6c693bae5e555",
+        "weightedPx": 1.5592
+      }
+    },
+    "fall": {
+      "original": {
+        "seconds": 5.467,
+        "selected": "fall",
+        "movie": "fe9f79dba795e38e473679092e5c969f68cd73d4c4ec7a41c977249bffc4c305",
+        "weightedPx": 3.1968
+      },
+      "trial": {
+        "seconds": 6.194,
+        "selected": "fall",
+        "movie": "e04ca2cd2e311e7ebf2c0170a894e64af02cd0786b00bae082ecd4feda19500c",
+        "weightedPx": 2.8132
+      }
+    },
+    "landing": {
+      "original": {
+        "seconds": 5.062,
+        "selected": "landing",
+        "movie": "1023ac08a5716f7d52981a7f3cfc642338ea44e3ea8e3dbb918dd7a1bcdaeebe",
+        "weightedPx": 1.5908
+      },
+      "trial": {
+        "seconds": 13.868,
+        "selected": "landing",
+        "movie": "91354da3c31e723e66db0f0bfaf47b75b920ecd6107b34b25285eae93c66c906",
+        "weightedPx": 1.826
+      }
+    },
+    "down": {
+      "original": {
+        "seconds": 4.709,
+        "selected": "down",
+        "movie": "aa36a2d2090bf075e795656c2c9a2030c8111d6820dea77106f0fcb20074dae2",
+        "weightedPx": 3.5155
+      },
+      "trial": {
+        "seconds": 13.154,
+        "selected": "down",
+        "movie": "8f2bbe8e10683befbb5535d32790b1652ff69956aae4c6cbc054c50d8f4dc791",
+        "weightedPx": 3.3292
+      }
+    },
+    "win": {
+      "original": {
+        "seconds": 5.933,
+        "selected": "win",
+        "movie": "c7a20e1b607486d2d89ce69c3a4a0b550c8b6e488e2fec52d94673c13592b70a",
+        "weightedPx": 1.9412
+      },
+      "trial": {
+        "seconds": 13.758,
+        "selected": "win",
+        "movie": "9657c4e72858901b5fc4fbc8337a7111395bd39c8dd146529c426c23a7557f7f",
+        "weightedPx": 1.8382
+      }
+    },
+    "reload": {
+      "original": {
+        "seconds": 5.618,
+        "selected": "reload",
+        "movie": "e2ebe721d5fb5534662b145cfc3b7c14d0f6a20cfc0a9e2a1fbba1df71632364",
+        "weightedPx": 1.7405
+      },
+      "trial": {
+        "seconds": 7.064,
+        "selected": "reload",
+        "movie": "31a6cc67f9e3c98a82a7950ba3fd8dd636975be8d5e7768a08d5ac93259cd829",
+        "weightedPx": 1.6668
+      }
+    },
+    "swap": {
+      "original": {
+        "seconds": 8.637,
+        "selected": "swap",
+        "movie": "9a117b437d191014bdf8848cc50e42039e2ab922715297aa1c9b3c57677a3cc7",
+        "weightedPx": 1.4497
+      },
+      "trial": {
+        "seconds": 6.799,
+        "selected": "swap",
+        "movie": "34f85df74d991cdb3f92ff366fc5525863ab94fedac210cb0822b07e06308e93",
+        "weightedPx": 1.6173
+      }
+    },
+    "crouch_walk": {
+      "original": {
+        "seconds": 7.412,
+        "selected": "crouch_walk",
+        "movie": "4b8b9d5a8bc97dbcd91653bf1e7fc8e6a8e7c1411b0819f210c3dc0e77be0be4",
+        "weightedPx": 3.625
+      },
+      "trial": {
+        "seconds": 7.177,
+        "selected": "crouch_walk",
+        "movie": "91f3a0cc722f7d8aa07e4943edd80b9b8919e8125855280fb620af8769f52f8b",
+        "weightedPx": 2.4388
+      }
+    },
+    "glide": {
+      "original": {
+        "seconds": 3.578,
+        "selected": "glide",
+        "movie": "b1c2f521b1f6e725f5e9ee23b1c82b186dd751a5c68c041d5a5c4192da25de1b",
+        "weightedPx": 2.789
+      },
+      "trial": {
+        "seconds": 13.391,
+        "selected": "glide",
+        "movie": "ce9de9c8cc0f3035514629cb4da37022219270fc3d87acd88991ba16914d382f",
+        "weightedPx": 2.437
+      }
+    },
+    "heal": {
+      "original": {
+        "seconds": 5.836,
+        "selected": "heal",
+        "movie": "097f72b861235f787e3c8be46c9f004aaf49ab883c14ec2fcbb65f2a9b93890f",
+        "weightedPx": 2.4413
+      },
+      "trial": {
+        "seconds": 12.245,
+        "selected": "heal",
+        "movie": "71fde5afe8e2abf1376e479c0dca10be5b5123734dfb276433639d94abfe308a",
+        "weightedPx": 2.4615
+      }
+    },
+    "reload_pistol": {
+      "original": {
+        "seconds": 6.091,
+        "selected": "reload_pistol",
+        "movie": "1cda36d46b30973fa3d62fed50e0408fdfaac2710b6ff2261e448fd3e9e4104a",
+        "weightedPx": 2.0325
+      },
+      "trial": {
+        "seconds": 7.326,
+        "selected": "reload_pistol",
+        "movie": "511873a084b33c50fb488801b41bc7fab8e6e4943f0f810eade23a91adfdec36",
+        "weightedPx": 2.0673
+      }
+    },
+    "reload_smg": {
+      "original": {
+        "seconds": 6.305,
+        "selected": "reload_smg",
+        "movie": "9556d9fe7da2c8535d0848a49e8db3e190a41c379cb7d2ce42bc72d72044812f",
+        "weightedPx": 1.8798
+      },
+      "trial": {
+        "seconds": 7.417,
+        "selected": "reload_smg",
+        "movie": "d734d6b4d7ee5ce0c4e5a9a6bc3fc7e026c5cbb112a3c7d694a67e67d12ff120",
+        "weightedPx": 1.611
+      }
+    },
+    "reload_shotgun": {
+      "original": {
+        "seconds": 7.607,
+        "selected": "reload_shotgun",
+        "movie": "765672b521b29aee06ae1065cc0b3c22d9f0882c6eb2c3b97d1e611154232a27",
+        "weightedPx": 2.2125
+      },
+      "trial": {
+        "seconds": 6.426,
+        "selected": "reload_shotgun",
+        "movie": "4e8e233ebd548aa04ce2275d7934fc71db2ff9cdd3cd4957d5651feb0e08c368",
+        "weightedPx": 1.9958
+      }
+    },
+    "reload_sniper": {
+      "original": {
+        "seconds": 9.189,
+        "selected": "reload_sniper",
+        "movie": "74d9b340b5045500157115326f94d50a422fd78119d055e553489b178b9da3f8",
+        "weightedPx": 1.6332
+      },
+      "trial": {
+        "seconds": 6.355,
+        "selected": "reload_sniper",
+        "movie": "840f70ee0da75b9400fbee15a7956972027d7d7842a6a3df6621e66658ea7848",
+        "weightedPx": 2.2488
+      }
+    },
+    "carry_pistol": {
+      "original": {
+        "seconds": 6.255,
+        "selected": "carry_pistol",
+        "movie": "8d32bf92d5dd5cf6c681502844518a33eb497e923a10c247acc968f47a524cca",
+        "weightedPx": 3.036
+      },
+      "trial": {
+        "seconds": 12.297,
+        "selected": "carry_pistol",
+        "movie": "ee33a8200a39f8f8a1a2cac557d479a9494515fc77c5aa55b5aff0486c70e2df",
+        "weightedPx": 3.113
+      }
+    },
+    "carry_smg": {
+      "original": {
+        "seconds": 8.102,
+        "selected": "carry_smg",
+        "movie": "4d788f4cca3bba2e35c003c82277378128fc8ab35b78cab19262ca8e47957128",
+        "weightedPx": 2.8783
+      },
+      "trial": {
+        "seconds": 6.273,
+        "selected": "carry_smg",
+        "movie": "2ccd38e871d9b0a712ffabe66af090ddb5c39b4609d8ca633df2142a32c28c4f",
+        "weightedPx": 4.0073
+      }
+    },
+    "carry_rifle": {
+      "original": {
+        "seconds": 4.949,
+        "selected": "carry_rifle",
+        "movie": "5e1d0463459eba2360e5b823820bbd757d478324a865c1ca50763db08e05043d",
+        "weightedPx": 2.5098
+      },
+      "trial": {
+        "seconds": 7.252,
+        "selected": "carry_rifle",
+        "movie": "055ce65002eea06de1264f12fa75ed6c6c941c4d1146c650a92170ae72b416d3",
+        "weightedPx": 2.5382
+      }
+    },
+    "carry_shotgun": {
+      "original": {
+        "seconds": 8.559,
+        "selected": "carry_shotgun",
+        "movie": "f6d18d8c492e0aa37e3312f4bcf8c8e9cf6e2160b3f2caf809814ad93d6040d9",
+        "weightedPx": 3.6675
+      },
+      "trial": {
+        "seconds": 7.139,
+        "selected": "carry_shotgun",
+        "movie": "73e1b191c8eb66dc8d985633899e1cf15cd8188cc964e89ccb01d565e7ed9285",
+        "weightedPx": 2.8112
+      }
+    },
+    "carry_sniper": {
+      "original": {
+        "seconds": 9.595,
+        "selected": "carry_sniper",
+        "movie": "ee47856ade78f302b85b41d53644b7837564f3622896e6b92f1e2c45b1ac9b7f",
+        "weightedPx": 2.4312
+      },
+      "trial": {
+        "seconds": 6.997,
+        "selected": "carry_sniper",
+        "movie": "ce2e7d0a2579f8010493b5feb4e4dd568574fef9118a279d118c01e19aa64143",
+        "weightedPx": 2.7838
+      }
+    },
+    "swing": {
+      "original": {
+        "seconds": 8.105,
+        "selected": "swing",
+        "movie": "bdb04bb0d93574d4360f5ad62a9f6261f9b76cebe2469f853c03ead88a1ca7cc"
+      },
+      "trial": {
+        "seconds": 6.318,
+        "selected": "swing",
+        "movie": "e83ad39616ae3a47f66843dd66d4c1ba1cac11a0a0b21e877de983a706aa931b"
+      }
+    },
+    "skid": {
+      "original": {
+        "seconds": 6.076,
+        "selected": "skid",
+        "movie": "586df0ab60cb7785c42ac6ea437e152d79f5c11b6e56663266d0437906b4e6f4"
+      },
+      "trial": {
+        "seconds": 6.878,
+        "selected": "skid",
+        "movie": "e55524cb1389137e19eee2a7cd8e77fd941b01d493d5975b5c8fa8da401a2d46"
+      }
+    },
+    "clamber": {
+      "original": {
+        "seconds": 4.823,
+        "selected": "clamber",
+        "movie": "db406b7fde5d727c50eaf669e60790b10d3539dc23c10536bbc07023914fdc36"
+      },
+      "trial": {
+        "seconds": 6.748,
+        "selected": "clamber",
+        "movie": "6ac029580fd6afe9ab2647aeb56ca6c0532fffec8ccd05828ae1fbed4610db36"
+      }
+    },
+    "steer": {
+      "original": {
+        "seconds": 7.285,
+        "selected": "steer",
+        "movie": "7b52329d07457aa75b97db65553e3585f3cc2cb8815597f76bd23a114149d28d"
+      },
+      "trial": {
+        "seconds": 7.674,
+        "selected": "steer",
+        "movie": "c932b9e021116e3f6a929a9f5c7f232fcc941ba2e996618c30e964cfe87d131b"
+      }
+    },
+    "blink": {
+      "original": {
+        "seconds": 7.703,
+        "selected": "blink",
+        "movie": "09d26c1a92c54b35bb73ff8eb724a30219f81cc5ca27a1a513565f154e6ee0f5"
+      },
+      "trial": {
+        "seconds": 16.125,
+        "selected": "blink",
+        "movie": "f4dfba3f246b8c723b4f61c2c1b4fcffe9b2c4abea29c63e9106badbd1c53578"
+      }
+    },
+    "glance": {
+      "original": {
+        "seconds": 7.904,
+        "selected": "glance",
+        "movie": "93ae0cce0dfdb5113a31f5b59ae47086c5fa6e1b990571822882ee74fe052d46"
+      },
+      "trial": {
+        "seconds": 6.804,
+        "selected": "glance",
+        "movie": "57b9a548ac65afe34bbc1791d4ed7a021aefe80b2a354afb7e1fe405d9b6872b"
+      }
+    }
+  },
+  "method": "Two independent 42-take batches, identical reference images, prompts, durations, seeds and rig. Each action shows a dual view. Both normalized to 1024 x 576 for the same Sabin reader. Error is the median of weighted tracking residuals for the 36 primary action edits. Not a ground-truth pose error. Excludes GPU charges for sculpt, rig, reader adaptation, tracking, packaging, delivery and any future retries. Prices are estimated from fal posted rates."
+}

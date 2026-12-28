@@ -1,0 +1,3244 @@
+{
+  "subject": "Flicker Fiddle",
+  "inputTakes": 42,
+  "filmSetSHA256": "ce6591870ff61ecd1b90b7c57392b211a0921b12efded40df6035b2389456379",
+  "method": "One TRELLIS.2 sculpt, matching family weights, and 42 matching recorded camera inputs. No new paid footage. All solves and exports ran on Sabin. Strict trials keep the positional embeddings fixed and request deterministic CUDA operations. Distances compare corresponding joint centers at the same frame of the cooked animations. These are repeatability metrics. The true joint locations are unknown.",
+  "timing": "Training time covers the reader fitting loop. Replay starts with an archived sculpt and includes a new character fit, ingest overlapped with training, the pose solve and export. Combined estimate adds the original sketch and sculpt to that replay. Excludes queue, file delivery and game loading.",
+  "trials": {
+    "Cricket40": {
+      "schedule": "reference",
+      "strict": false,
+      "seed": 1793,
+      "familyWeights": "8bb473a4b09af5738740888e6cbff332a204ca17bb518ae2700242004135f3f6",
+      "reader": "e15bf0594dec223181f487167cb65bd12f39bbafc7a23625f5aac3feaa3ceff9",
+      "passes": 5,
+      "trainSeconds": 139.03,
+      "heldOutFrames": 135,
+      "heldOutP95px": 4.726031,
+      "sprintCenter": 97.36529,
+      "sha256": "92123ad27193cef68bb24e23cefbedc10ad4a2b8f3ce52fe2be704134a00e674",
+      "trackedPx": {
+        "p50": 2.55525,
+        "p95": 4.39395,
+        "p99": 4.69849,
+        "peak": 4.7918
+      },
+      "observedSlideCm": {
+        "walk": 0.0,
+        "run": 0.0,
+        "sprint": 0.0
+      },
+      "minimumSwingGapCm": 1.7961,
+      "flags": 0,
+      "tracks": 51,
+      "manualSeconds": 990.147,
+      "note": "Original full run with human inspection, one unused camera retake and re-solving."
+    },
+    "rehearsal52": {
+      "schedule": "short",
+      "strict": true,
+      "seed": 1793,
+      "familyWeights": "8bb473a4b09af5738740888e6cbff332a204ca17bb518ae2700242004135f3f6",
+      "reader": "2fe8004f12b99236e55e70e37fbb63bfefb8fd8b736be4dbab56e121d6fde0c1",
+      "passes": 3,
+      "trainSeconds": 109.667,
+      "heldOutFrames": 135,
+      "heldOutP95px": 4.426591,
+      "sprintCenter": 87.41828,
+      "sha256": "817dbe5fa713ff14b61a296b48bc8619a9c22c6709c97a7fe4c21d9e071fc453",
+      "trackedPx": {
+        "p50": 2.5953,
+        "p95": 4.4428,
+        "p99": 4.74228,
+        "peak": 4.8995
+      },
+      "observedSlideCm": {
+        "walk": 0.0,
+        "run": 0.0,
+        "sprint": 0.0
+      },
+      "minimumSwingGapCm": 1.714,
+      "flags": 0,
+      "tracks": 51,
+      "replaySeconds": 245.609,
+      "combinedEstimateSeconds": 508.139
+    },
+    "rehearsal50": {
+      "schedule": "reference",
+      "strict": true,
+      "seed": 1793,
+      "familyWeights": "8bb473a4b09af5738740888e6cbff332a204ca17bb518ae2700242004135f3f6",
+      "reader": "46ca5aa1f0ae7977f7ceb506eff8ebc22717102afa546baaf6e73561424cd1ab",
+      "passes": 5,
+      "trainSeconds": 187.07,
+      "heldOutFrames": 135,
+      "heldOutP95px": 4.745071,
+      "sprintCenter": 58.34289,
+      "sha256": "dc6260ad6646e1c6d495f700aecfd5be9630850409d02461e8fc3a31417c40f1",
+      "trackedPx": {
+        "p50": 2.5709,
+        "p95": 4.3574,
+        "p99": 4.66401,
+        "peak": 4.7498
+      },
+      "observedSlideCm": {
+        "walk": 0.0,
+        "run": 0.0,
+        "sprint": 0.0
+      },
+      "minimumSwingGapCm": 1.7766,
+      "flags": 0,
+      "tracks": 51,
+      "restart": "Restarted from a partially completed job. Omitted from elapsed time estimates."
+    },
+    "rehearsal51": {
+      "schedule": "reference",
+      "strict": true,
+      "seed": 1793,
+      "familyWeights": "8bb473a4b09af5738740888e6cbff332a204ca17bb518ae2700242004135f3f6",
+      "reader": "46ca5aa1f0ae7977f7ceb506eff8ebc22717102afa546baaf6e73561424cd1ab",
+      "passes": 5,
+      "trainSeconds": 187.674,
+      "heldOutFrames": 135,
+      "heldOutP95px": 4.745071,
+      "sprintCenter": 58.34289,
+      "sha256": "dc6260ad6646e1c6d495f700aecfd5be9630850409d02461e8fc3a31417c40f1",
+      "trackedPx": {
+        "p50": 2.5709,
+        "p95": 4.3574,
+        "p99": 4.66401,
+        "peak": 4.7498
+      },
+      "observedSlideCm": {
+        "walk": 0.0,
+        "run": 0.0,
+        "sprint": 0.0
+      },
+      "minimumSwingGapCm": 1.7766,
+      "flags": 0,
+      "tracks": 51,
+      "replaySeconds": 325.023,
+      "combinedEstimateSeconds": 587.553
+    },
+    "rehearsal53": {
+      "schedule": "short",
+      "strict": true,
+      "seed": 1793,
+      "familyWeights": "8bb473a4b09af5738740888e6cbff332a204ca17bb518ae2700242004135f3f6",
+      "reader": "2fe8004f12b99236e55e70e37fbb63bfefb8fd8b736be4dbab56e121d6fde0c1",
+      "passes": 3,
+      "trainSeconds": 109.699,
+      "heldOutFrames": 135,
+      "heldOutP95px": 4.426591,
+      "sprintCenter": 87.41828,
+      "sha256": "817dbe5fa713ff14b61a296b48bc8619a9c22c6709c97a7fe4c21d9e071fc453",
+      "trackedPx": {
+        "p50": 2.5953,
+        "p95": 4.4428,
+        "p99": 4.74228,
+        "peak": 4.8995
+      },
+      "observedSlideCm": {
+        "walk": 0.0,
+        "run": 0.0,
+        "sprint": 0.0
+      },
+      "minimumSwingGapCm": 1.714,
+      "flags": 0,
+      "tracks": 51,
+      "replaySeconds": 243.801,
+      "combinedEstimateSeconds": 506.331
+    },
+    "rehearsal48": {
+      "schedule": "reference",
+      "strict": false,
+      "seed": 1793,
+      "familyWeights": "8bb473a4b09af5738740888e6cbff332a204ca17bb518ae2700242004135f3f6",
+      "reader": "2900e12c15892f87107f2477714964b493075d97f5e7dff94dcae508c6b6f292",
+      "passes": 5,
+      "trainSeconds": 138.133,
+      "heldOutFrames": 135,
+      "heldOutP95px": 4.735982,
+      "sprintCenter": 97.36509,
+      "sha256": "8e8cc76bfdf50cb121fc0f8e39829a4b39d99fdd2d5a753281c469ed9e49194a",
+      "trackedPx": {
+        "p50": 2.52395,
+        "p95": 4.34492,
+        "p99": 4.64225,
+        "peak": 4.7238
+      },
+      "observedSlideCm": {
+        "walk": 0.0,
+        "run": 0.0,
+        "sprint": 0.0
+      },
+      "minimumSwingGapCm": 1.7877,
+      "flags": 0,
+      "tracks": 51,
+      "replaySeconds": 269.938,
+      "combinedEstimateSeconds": 532.468
+    }
+  },
+  "comparisons": {
+    "gameToShort": {
+      "samples": 108966,
+      "allCm": {
+        "p50": 0.17362,
+        "p95": 1.64129,
+        "p99": 4.69761,
+        "peak": 32.04777
+      },
+      "sprint": {
+        "clip": "sprint",
+        "cm": {
+          "p50": 0.7219,
+          "p95": 6.56248,
+          "p99": 10.42688,
+          "peak": 12.33407
+        },
+        "peakFrame": 19,
+        "joint": "knee0L"
+      },
+      "peak": {
+        "clip": "win",
+        "cm": {
+          "p50": 0.449,
+          "p95": 3.49714,
+          "p99": 17.96738,
+          "peak": 32.04777
+        },
+        "peakFrame": 87,
+        "joint": "pad0L"
+      },
+      "stanceFrames": [
+        97.3653,
+        87.4183
+      ],
+      "maxContactShiftCycle": 0.100006,
+      "maxMeasuredSlipCm": 0.0,
+      "hammerClearanceCm": [
+        1.7961,
+        1.714
+      ],
+      "sha256": [
+        "92123ad27193cef68bb24e23cefbedc10ad4a2b8f3ce52fe2be704134a00e674",
+        "817dbe5fa713ff14b61a296b48bc8619a9c22c6709c97a7fe4c21d9e071fc453"
+      ],
+      "byClip": [
+        {
+          "clip": "aim_pistol",
+          "cm": {
+            "p50": 0.07795,
+            "p95": 0.1755,
+            "p99": 0.21698,
+            "peak": 0.22831
+          },
+          "peakFrame": 2,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "aim_rifle",
+          "cm": {
+            "p50": 0.07996,
+            "p95": 0.20317,
+            "p99": 0.30042,
+            "peak": 0.62124
+          },
+          "peakFrame": 12,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "aim_shotgun",
+          "cm": {
+            "p50": 0.09997,
+            "p95": 0.22458,
+            "p99": 0.23719,
+            "peak": 0.2499
+          },
+          "peakFrame": 3,
+          "joint": "coxa2L"
+        },
+        {
+          "clip": "aim_smg",
+          "cm": {
+            "p50": 0.1509,
+            "p95": 0.37812,
+            "p99": 0.55819,
+            "peak": 0.81647
+          },
+          "peakFrame": 15,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "aim_sniper",
+          "cm": {
+            "p50": 0.10295,
+            "p95": 0.24282,
+            "p99": 0.29784,
+            "peak": 0.37615
+          },
+          "peakFrame": 4,
+          "joint": "coxa0R"
+        },
+        {
+          "clip": "carry_pistol",
+          "cm": {
+            "p50": 0.40815,
+            "p95": 3.16114,
+            "p99": 4.46839,
+            "peak": 5.6793
+          },
+          "peakFrame": 37,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "carry_rifle",
+          "cm": {
+            "p50": 0.79735,
+            "p95": 4.47522,
+            "p99": 6.9219,
+            "peak": 9.25447
+          },
+          "peakFrame": 50,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "carry_shotgun",
+          "cm": {
+            "p50": 0.69425,
+            "p95": 4.20813,
+            "p99": 5.34611,
+            "peak": 7.80305
+          },
+          "peakFrame": 14,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "carry_smg",
+          "cm": {
+            "p50": 0.43338,
+            "p95": 1.64539,
+            "p99": 2.66331,
+            "peak": 6.39016
+          },
+          "peakFrame": 54,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "carry_sniper",
+          "cm": {
+            "p50": 0.68558,
+            "p95": 3.76623,
+            "p99": 4.32581,
+            "peak": 4.94467
+          },
+          "peakFrame": 47,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "crouch",
+          "cm": {
+            "p50": 0.11292,
+            "p95": 0.33652,
+            "p99": 0.38483,
+            "peak": 0.42109
+          },
+          "peakFrame": 14,
+          "joint": "coxa1L"
+        },
+        {
+          "clip": "crouch_walk",
+          "cm": {
+            "p50": 0.70116,
+            "p95": 5.64274,
+            "p99": 13.04624,
+            "peak": 14.7876
+          },
+          "peakFrame": 57,
+          "joint": "pad0L"
+        },
+        {
+          "clip": "down",
+          "cm": {
+            "p50": 0.42463,
+            "p95": 1.65438,
+            "p99": 3.97389,
+            "peak": 5.22067
+          },
+          "peakFrame": 11,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "fall",
+          "cm": {
+            "p50": 0.24558,
+            "p95": 0.86238,
+            "p99": 1.34809,
+            "peak": 8.56992
+          },
+          "peakFrame": 3,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "fire_pistol",
+          "cm": {
+            "p50": 0.09478,
+            "p95": 0.26375,
+            "p99": 0.29833,
+            "peak": 0.31342
+          },
+          "peakFrame": 6,
+          "joint": "coxa1L"
+        },
+        {
+          "clip": "fire_rifle",
+          "cm": {
+            "p50": 0.17594,
+            "p95": 0.35392,
+            "p99": 0.4687,
+            "peak": 0.52154
+          },
+          "peakFrame": 21,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "fire_shotgun",
+          "cm": {
+            "p50": 0.08822,
+            "p95": 0.20819,
+            "p99": 0.22797,
+            "peak": 0.24695
+          },
+          "peakFrame": 0,
+          "joint": "head"
+        },
+        {
+          "clip": "fire_smg",
+          "cm": {
+            "p50": 0.09385,
+            "p95": 0.25835,
+            "p99": 0.32157,
+            "peak": 0.53509
+          },
+          "peakFrame": 18,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "fire_sniper",
+          "cm": {
+            "p50": 0.37354,
+            "p95": 2.52325,
+            "p99": 4.17227,
+            "peak": 5.06948
+          },
+          "peakFrame": 0,
+          "joint": "head"
+        },
+        {
+          "clip": "glide",
+          "cm": {
+            "p50": 1.37669,
+            "p95": 5.49736,
+            "p99": 10.86669,
+            "peak": 20.42801
+          },
+          "peakFrame": 34,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "heal",
+          "cm": {
+            "p50": 0.18851,
+            "p95": 0.58234,
+            "p99": 0.68359,
+            "peak": 0.94143
+          },
+          "peakFrame": 63,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "hit",
+          "cm": {
+            "p50": 0.15291,
+            "p95": 0.42446,
+            "p99": 0.63192,
+            "peak": 0.716
+          },
+          "peakFrame": 8,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "idle",
+          "cm": {
+            "p50": 0.10723,
+            "p95": 0.29055,
+            "p99": 0.34542,
+            "peak": 0.85985
+          },
+          "peakFrame": 169,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "jump",
+          "cm": {
+            "p50": 0.29685,
+            "p95": 1.08031,
+            "p99": 3.03584,
+            "peak": 4.38317
+          },
+          "peakFrame": 37,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "landing",
+          "cm": {
+            "p50": 0.18062,
+            "p95": 0.37077,
+            "p99": 0.43601,
+            "peak": 0.466
+          },
+          "peakFrame": 0,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "left",
+          "cm": {
+            "p50": 0.37337,
+            "p95": 1.50969,
+            "p99": 2.15254,
+            "peak": 3.7154
+          },
+          "peakFrame": 29,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "pistol",
+          "cm": {
+            "p50": 0.09729,
+            "p95": 0.30133,
+            "p99": 0.54579,
+            "peak": 2.1371
+          },
+          "peakFrame": 22,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "ready_pistol",
+          "cm": {
+            "p50": 0.09741,
+            "p95": 0.44879,
+            "p99": 0.82831,
+            "peak": 1.97875
+          },
+          "peakFrame": 42,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "ready_rifle",
+          "cm": {
+            "p50": 0.23365,
+            "p95": 0.59591,
+            "p99": 0.74311,
+            "peak": 0.91586
+          },
+          "peakFrame": 95,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "ready_shotgun",
+          "cm": {
+            "p50": 0.14083,
+            "p95": 0.51108,
+            "p99": 0.91331,
+            "peak": 1.41206
+          },
+          "peakFrame": 39,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "ready_smg",
+          "cm": {
+            "p50": 0.15164,
+            "p95": 0.60316,
+            "p99": 1.22223,
+            "peak": 2.23049
+          },
+          "peakFrame": 51,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "ready_sniper",
+          "cm": {
+            "p50": 0.11497,
+            "p95": 0.27421,
+            "p99": 0.39914,
+            "peak": 0.78098
+          },
+          "peakFrame": 30,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "reload",
+          "cm": {
+            "p50": 0.18902,
+            "p95": 0.49345,
+            "p99": 1.00337,
+            "peak": 1.75091
+          },
+          "peakFrame": 22,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "reload_pistol",
+          "cm": {
+            "p50": 0.15899,
+            "p95": 0.38426,
+            "p99": 0.42708,
+            "peak": 0.6606
+          },
+          "peakFrame": 67,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "reload_shotgun",
+          "cm": {
+            "p50": 0.13964,
+            "p95": 0.41558,
+            "p99": 0.54783,
+            "peak": 0.63337
+          },
+          "peakFrame": 38,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "reload_smg",
+          "cm": {
+            "p50": 0.15136,
+            "p95": 0.3599,
+            "p99": 0.45675,
+            "peak": 0.54534
+          },
+          "peakFrame": 40,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "reload_sniper",
+          "cm": {
+            "p50": 0.24898,
+            "p95": 0.49241,
+            "p99": 0.60985,
+            "peak": 0.68608
+          },
+          "peakFrame": 65,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "reverse",
+          "cm": {
+            "p50": 0.39781,
+            "p95": 1.51872,
+            "p99": 3.5577,
+            "peak": 4.36919
+          },
+          "peakFrame": 10,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "rifle",
+          "cm": {
+            "p50": 0.15865,
+            "p95": 0.45884,
+            "p99": 0.75323,
+            "peak": 1.06142
+          },
+          "peakFrame": 51,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "right",
+          "cm": {
+            "p50": 0.65313,
+            "p95": 5.36526,
+            "p99": 7.75936,
+            "peak": 9.92834
+          },
+          "peakFrame": 29,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "run",
+          "cm": {
+            "p50": 0.55606,
+            "p95": 1.94482,
+            "p99": 3.06953,
+            "peak": 4.10229
+          },
+          "peakFrame": 53,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "shotgun",
+          "cm": {
+            "p50": 0.10165,
+            "p95": 0.26834,
+            "p99": 0.50527,
+            "peak": 1.49307
+          },
+          "peakFrame": 20,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "smg",
+          "cm": {
+            "p50": 0.121,
+            "p95": 0.34401,
+            "p99": 0.6831,
+            "peak": 2.19483
+          },
+          "peakFrame": 27,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "sniper",
+          "cm": {
+            "p50": 0.11179,
+            "p95": 0.22405,
+            "p99": 0.31135,
+            "peak": 0.8071
+          },
+          "peakFrame": 15,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "sprint",
+          "cm": {
+            "p50": 0.7219,
+            "p95": 6.56248,
+            "p99": 10.42688,
+            "peak": 12.33407
+          },
+          "peakFrame": 19,
+          "joint": "knee0L"
+        },
+        {
+          "clip": "start",
+          "cm": {
+            "p50": 0.4089,
+            "p95": 4.9863,
+            "p99": 6.32752,
+            "peak": 7.08807
+          },
+          "peakFrame": 26,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "stop",
+          "cm": {
+            "p50": 0.55967,
+            "p95": 2.39996,
+            "p99": 5.38694,
+            "peak": 7.67588
+          },
+          "peakFrame": 10,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "swap",
+          "cm": {
+            "p50": 0.19948,
+            "p95": 0.6258,
+            "p99": 0.8882,
+            "peak": 1.47869
+          },
+          "peakFrame": 45,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "turn",
+          "cm": {
+            "p50": 0.75753,
+            "p95": 6.5484,
+            "p99": 14.16084,
+            "peak": 22.93159
+          },
+          "peakFrame": 23,
+          "joint": "pad0L"
+        },
+        {
+          "clip": "walk",
+          "cm": {
+            "p50": 0.21692,
+            "p95": 0.59664,
+            "p99": 1.09763,
+            "peak": 1.81682
+          },
+          "peakFrame": 63,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "win",
+          "cm": {
+            "p50": 0.449,
+            "p95": 3.49714,
+            "p99": 17.96738,
+            "peak": 32.04777
+          },
+          "peakFrame": 87,
+          "joint": "pad0L"
+        }
+      ],
+      "left": "Cricket40",
+      "right": "rehearsal52",
+      "readerBytesEqual": false,
+      "bundleBytesEqual": false
+    },
+    "strictFull": {
+      "samples": 108966,
+      "allCm": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      },
+      "sprint": {
+        "clip": "sprint",
+        "cm": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 0.0
+        },
+        "peakFrame": 0,
+        "joint": "pelvis"
+      },
+      "peak": {
+        "clip": "aim_pistol",
+        "cm": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 0.0
+        },
+        "peakFrame": 0,
+        "joint": "pelvis"
+      },
+      "stanceFrames": [
+        58.3429,
+        58.3429
+      ],
+      "maxContactShiftCycle": 0.0,
+      "maxMeasuredSlipCm": 0.0,
+      "hammerClearanceCm": [
+        1.7766,
+        1.7766
+      ],
+      "sha256": [
+        "dc6260ad6646e1c6d495f700aecfd5be9630850409d02461e8fc3a31417c40f1",
+        "dc6260ad6646e1c6d495f700aecfd5be9630850409d02461e8fc3a31417c40f1"
+      ],
+      "byClip": [
+        {
+          "clip": "aim_pistol",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "aim_rifle",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "aim_shotgun",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "aim_smg",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "aim_sniper",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "carry_pistol",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "carry_rifle",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "carry_shotgun",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "carry_smg",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "carry_sniper",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "crouch",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "crouch_walk",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "down",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "fall",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "fire_pistol",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "fire_rifle",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "fire_shotgun",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "fire_smg",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "fire_sniper",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "glide",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "heal",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "hit",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "idle",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "jump",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "landing",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "left",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "pistol",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "ready_pistol",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "ready_rifle",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "ready_shotgun",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "ready_smg",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "ready_sniper",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "reload",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "reload_pistol",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "reload_shotgun",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "reload_smg",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "reload_sniper",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "reverse",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "rifle",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "right",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "run",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "shotgun",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "smg",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "sniper",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "sprint",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "start",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "stop",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "swap",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "turn",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "walk",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "win",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        }
+      ],
+      "left": "rehearsal50",
+      "right": "rehearsal51",
+      "readerBytesEqual": true,
+      "bundleBytesEqual": true
+    },
+    "strictShort": {
+      "samples": 108966,
+      "allCm": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "peak": 0.0
+      },
+      "sprint": {
+        "clip": "sprint",
+        "cm": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 0.0
+        },
+        "peakFrame": 0,
+        "joint": "pelvis"
+      },
+      "peak": {
+        "clip": "aim_pistol",
+        "cm": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "peak": 0.0
+        },
+        "peakFrame": 0,
+        "joint": "pelvis"
+      },
+      "stanceFrames": [
+        87.4183,
+        87.4183
+      ],
+      "maxContactShiftCycle": 0.0,
+      "maxMeasuredSlipCm": 0.0,
+      "hammerClearanceCm": [
+        1.714,
+        1.714
+      ],
+      "sha256": [
+        "817dbe5fa713ff14b61a296b48bc8619a9c22c6709c97a7fe4c21d9e071fc453",
+        "817dbe5fa713ff14b61a296b48bc8619a9c22c6709c97a7fe4c21d9e071fc453"
+      ],
+      "byClip": [
+        {
+          "clip": "aim_pistol",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "aim_rifle",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "aim_shotgun",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "aim_smg",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "aim_sniper",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "carry_pistol",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "carry_rifle",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "carry_shotgun",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "carry_smg",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "carry_sniper",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "crouch",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "crouch_walk",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "down",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "fall",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "fire_pistol",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "fire_rifle",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "fire_shotgun",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "fire_smg",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "fire_sniper",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "glide",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "heal",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "hit",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "idle",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "jump",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "landing",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "left",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "pistol",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "ready_pistol",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "ready_rifle",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "ready_shotgun",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "ready_smg",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "ready_sniper",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "reload",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "reload_pistol",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "reload_shotgun",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "reload_smg",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "reload_sniper",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "reverse",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "rifle",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "right",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "run",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "shotgun",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "smg",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "sniper",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "sprint",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "start",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "stop",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "swap",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "turn",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "walk",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        },
+        {
+          "clip": "win",
+          "cm": {
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "peak": 0.0
+          },
+          "peakFrame": 0,
+          "joint": "pelvis"
+        }
+      ],
+      "left": "rehearsal52",
+      "right": "rehearsal53",
+      "readerBytesEqual": true,
+      "bundleBytesEqual": true
+    },
+    "policyChange": {
+      "samples": 108966,
+      "allCm": {
+        "p50": 0.16399,
+        "p95": 1.64019,
+        "p99": 4.81838,
+        "peak": 31.41183
+      },
+      "sprint": {
+        "clip": "sprint",
+        "cm": {
+          "p50": 1.51199,
+          "p95": 11.34612,
+          "p99": 15.7013,
+          "peak": 18.88639
+        },
+        "peakFrame": 4,
+        "joint": "pad1L"
+      },
+      "peak": {
+        "clip": "win",
+        "cm": {
+          "p50": 0.44808,
+          "p95": 3.473,
+          "p99": 12.41854,
+          "peak": 31.41183
+        },
+        "peakFrame": 146,
+        "joint": "pad0L"
+      },
+      "stanceFrames": [
+        58.3429,
+        87.4183
+      ],
+      "maxContactShiftCycle": 0.167613,
+      "maxMeasuredSlipCm": 0.0,
+      "hammerClearanceCm": [
+        1.7766,
+        1.714
+      ],
+      "sha256": [
+        "dc6260ad6646e1c6d495f700aecfd5be9630850409d02461e8fc3a31417c40f1",
+        "817dbe5fa713ff14b61a296b48bc8619a9c22c6709c97a7fe4c21d9e071fc453"
+      ],
+      "byClip": [
+        {
+          "clip": "aim_pistol",
+          "cm": {
+            "p50": 0.07207,
+            "p95": 0.2222,
+            "p99": 0.24583,
+            "peak": 0.25538
+          },
+          "peakFrame": 7,
+          "joint": "coxa1L"
+        },
+        {
+          "clip": "aim_rifle",
+          "cm": {
+            "p50": 0.0736,
+            "p95": 0.23402,
+            "p99": 0.29304,
+            "peak": 0.6231
+          },
+          "peakFrame": 12,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "aim_shotgun",
+          "cm": {
+            "p50": 0.08429,
+            "p95": 0.28782,
+            "p99": 0.33163,
+            "peak": 0.37794
+          },
+          "peakFrame": 2,
+          "joint": "coxa2L"
+        },
+        {
+          "clip": "aim_smg",
+          "cm": {
+            "p50": 0.10906,
+            "p95": 0.34014,
+            "p99": 0.52483,
+            "peak": 0.78059
+          },
+          "peakFrame": 15,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "aim_sniper",
+          "cm": {
+            "p50": 0.07253,
+            "p95": 0.20174,
+            "p99": 0.25388,
+            "peak": 0.31299
+          },
+          "peakFrame": 6,
+          "joint": "coxa0R"
+        },
+        {
+          "clip": "carry_pistol",
+          "cm": {
+            "p50": 0.30076,
+            "p95": 1.31113,
+            "p99": 2.43274,
+            "peak": 3.10114
+          },
+          "peakFrame": 21,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "carry_rifle",
+          "cm": {
+            "p50": 0.55687,
+            "p95": 1.83295,
+            "p99": 3.06552,
+            "peak": 5.23777
+          },
+          "peakFrame": 50,
+          "joint": "pad1L"
+        },
+        {
+          "clip": "carry_shotgun",
+          "cm": {
+            "p50": 0.76229,
+            "p95": 2.96527,
+            "p99": 4.11088,
+            "peak": 5.48822
+          },
+          "peakFrame": 14,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "carry_smg",
+          "cm": {
+            "p50": 0.45387,
+            "p95": 1.66837,
+            "p99": 2.82586,
+            "peak": 6.47679
+          },
+          "peakFrame": 55,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "carry_sniper",
+          "cm": {
+            "p50": 0.38876,
+            "p95": 2.0575,
+            "p99": 5.02265,
+            "peak": 6.71959
+          },
+          "peakFrame": 23,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "crouch",
+          "cm": {
+            "p50": 0.11858,
+            "p95": 0.3708,
+            "p99": 0.44381,
+            "peak": 0.48697
+          },
+          "peakFrame": 15,
+          "joint": "coxa1L"
+        },
+        {
+          "clip": "crouch_walk",
+          "cm": {
+            "p50": 0.78276,
+            "p95": 5.86656,
+            "p99": 12.94435,
+            "peak": 14.72011
+          },
+          "peakFrame": 57,
+          "joint": "pad0L"
+        },
+        {
+          "clip": "down",
+          "cm": {
+            "p50": 0.4485,
+            "p95": 2.01047,
+            "p99": 4.81838,
+            "peak": 7.51195
+          },
+          "peakFrame": 65,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "fall",
+          "cm": {
+            "p50": 0.23487,
+            "p95": 0.85242,
+            "p99": 1.17006,
+            "peak": 1.59609
+          },
+          "peakFrame": 6,
+          "joint": "pad2R"
+        },
+        {
+          "clip": "fire_pistol",
+          "cm": {
+            "p50": 0.09567,
+            "p95": 0.31024,
+            "p99": 0.32664,
+            "peak": 0.33507
+          },
+          "peakFrame": 7,
+          "joint": "coxa1L"
+        },
+        {
+          "clip": "fire_rifle",
+          "cm": {
+            "p50": 0.12601,
+            "p95": 0.34344,
+            "p99": 0.39754,
+            "peak": 0.4266
+          },
+          "peakFrame": 0,
+          "joint": "coxa1L"
+        },
+        {
+          "clip": "fire_shotgun",
+          "cm": {
+            "p50": 0.09241,
+            "p95": 0.26599,
+            "p99": 0.30801,
+            "peak": 0.32839
+          },
+          "peakFrame": 13,
+          "joint": "coxa2L"
+        },
+        {
+          "clip": "fire_smg",
+          "cm": {
+            "p50": 0.08662,
+            "p95": 0.27357,
+            "p99": 0.36891,
+            "peak": 0.43756
+          },
+          "peakFrame": 21,
+          "joint": "coxa2L"
+        },
+        {
+          "clip": "fire_sniper",
+          "cm": {
+            "p50": 0.35715,
+            "p95": 2.55296,
+            "p99": 4.21333,
+            "peak": 5.08703
+          },
+          "peakFrame": 0,
+          "joint": "head"
+        },
+        {
+          "clip": "glide",
+          "cm": {
+            "p50": 1.41193,
+            "p95": 5.53414,
+            "p99": 10.63563,
+            "peak": 21.54137
+          },
+          "peakFrame": 34,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "heal",
+          "cm": {
+            "p50": 0.19439,
+            "p95": 0.56386,
+            "p99": 0.72934,
+            "peak": 1.10771
+          },
+          "peakFrame": 63,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "hit",
+          "cm": {
+            "p50": 0.16406,
+            "p95": 0.47315,
+            "p99": 0.67704,
+            "peak": 0.73591
+          },
+          "peakFrame": 8,
+          "joint": "coxa2L"
+        },
+        {
+          "clip": "idle",
+          "cm": {
+            "p50": 0.10484,
+            "p95": 0.32214,
+            "p99": 0.38918,
+            "peak": 0.67642
+          },
+          "peakFrame": 169,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "jump",
+          "cm": {
+            "p50": 0.33395,
+            "p95": 1.04055,
+            "p99": 2.99462,
+            "peak": 4.33213
+          },
+          "peakFrame": 37,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "landing",
+          "cm": {
+            "p50": 0.16959,
+            "p95": 0.38466,
+            "p99": 0.49122,
+            "peak": 0.54969
+          },
+          "peakFrame": 11,
+          "joint": "coxa1L"
+        },
+        {
+          "clip": "left",
+          "cm": {
+            "p50": 0.83699,
+            "p95": 2.67261,
+            "p99": 3.4711,
+            "peak": 3.99235
+          },
+          "peakFrame": 45,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "pistol",
+          "cm": {
+            "p50": 0.0907,
+            "p95": 0.3411,
+            "p99": 0.52507,
+            "peak": 1.44304
+          },
+          "peakFrame": 21,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "ready_pistol",
+          "cm": {
+            "p50": 0.09821,
+            "p95": 0.45209,
+            "p99": 0.74665,
+            "peak": 1.33889
+          },
+          "peakFrame": 41,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "ready_rifle",
+          "cm": {
+            "p50": 0.22389,
+            "p95": 0.55083,
+            "p99": 0.69584,
+            "peak": 0.80911
+          },
+          "peakFrame": 95,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "ready_shotgun",
+          "cm": {
+            "p50": 0.14079,
+            "p95": 0.53524,
+            "p99": 0.95923,
+            "peak": 1.29804
+          },
+          "peakFrame": 39,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "ready_smg",
+          "cm": {
+            "p50": 0.12663,
+            "p95": 0.5228,
+            "p99": 0.98685,
+            "peak": 1.22737
+          },
+          "peakFrame": 58,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "ready_sniper",
+          "cm": {
+            "p50": 0.09095,
+            "p95": 0.25586,
+            "p99": 0.39407,
+            "peak": 0.68903
+          },
+          "peakFrame": 29,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "reload",
+          "cm": {
+            "p50": 0.16989,
+            "p95": 0.50742,
+            "p99": 1.00911,
+            "peak": 1.82517
+          },
+          "peakFrame": 19,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "reload_pistol",
+          "cm": {
+            "p50": 0.15848,
+            "p95": 0.40549,
+            "p99": 0.60826,
+            "peak": 0.92014
+          },
+          "peakFrame": 18,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "reload_shotgun",
+          "cm": {
+            "p50": 0.11224,
+            "p95": 0.43778,
+            "p99": 0.63335,
+            "peak": 1.85702
+          },
+          "peakFrame": 39,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "reload_smg",
+          "cm": {
+            "p50": 0.12977,
+            "p95": 0.3459,
+            "p99": 0.41117,
+            "peak": 0.46671
+          },
+          "peakFrame": 9,
+          "joint": "coxa2L"
+        },
+        {
+          "clip": "reload_sniper",
+          "cm": {
+            "p50": 0.24312,
+            "p95": 0.5109,
+            "p99": 0.64793,
+            "peak": 0.75277
+          },
+          "peakFrame": 66,
+          "joint": "coxa2L"
+        },
+        {
+          "clip": "reverse",
+          "cm": {
+            "p50": 0.57772,
+            "p95": 2.42415,
+            "p99": 5.92616,
+            "peak": 7.13192
+          },
+          "peakFrame": 11,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "rifle",
+          "cm": {
+            "p50": 0.15174,
+            "p95": 0.4244,
+            "p99": 0.6885,
+            "peak": 0.94253
+          },
+          "peakFrame": 51,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "right",
+          "cm": {
+            "p50": 0.70133,
+            "p95": 4.76312,
+            "p99": 6.65701,
+            "peak": 9.53367
+          },
+          "peakFrame": 29,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "run",
+          "cm": {
+            "p50": 0.55072,
+            "p95": 1.84263,
+            "p99": 2.99202,
+            "peak": 3.9968
+          },
+          "peakFrame": 52,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "shotgun",
+          "cm": {
+            "p50": 0.10892,
+            "p95": 0.30586,
+            "p99": 0.57278,
+            "peak": 1.38487
+          },
+          "peakFrame": 20,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "smg",
+          "cm": {
+            "p50": 0.09026,
+            "p95": 0.31187,
+            "p99": 0.56366,
+            "peak": 1.25319
+          },
+          "peakFrame": 23,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "sniper",
+          "cm": {
+            "p50": 0.09325,
+            "p95": 0.22249,
+            "p99": 0.32558,
+            "peak": 0.70688
+          },
+          "peakFrame": 15,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "sprint",
+          "cm": {
+            "p50": 1.51199,
+            "p95": 11.34612,
+            "p99": 15.7013,
+            "peak": 18.88639
+          },
+          "peakFrame": 4,
+          "joint": "pad1L"
+        },
+        {
+          "clip": "start",
+          "cm": {
+            "p50": 0.57314,
+            "p95": 4.09655,
+            "p99": 5.7835,
+            "peak": 6.79841
+          },
+          "peakFrame": 27,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "stop",
+          "cm": {
+            "p50": 0.55206,
+            "p95": 2.55115,
+            "p99": 6.71883,
+            "peak": 7.97521
+          },
+          "peakFrame": 10,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "swap",
+          "cm": {
+            "p50": 0.21053,
+            "p95": 0.67777,
+            "p99": 0.8733,
+            "peak": 1.60991
+          },
+          "peakFrame": 45,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "turn",
+          "cm": {
+            "p50": 0.71555,
+            "p95": 6.06811,
+            "p99": 13.76534,
+            "peak": 22.50257
+          },
+          "peakFrame": 23,
+          "joint": "pad0L"
+        },
+        {
+          "clip": "walk",
+          "cm": {
+            "p50": 0.21387,
+            "p95": 0.53624,
+            "p99": 1.04131,
+            "peak": 1.85737
+          },
+          "peakFrame": 63,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "win",
+          "cm": {
+            "p50": 0.44808,
+            "p95": 3.473,
+            "p99": 12.41854,
+            "peak": 31.41183
+          },
+          "peakFrame": 146,
+          "joint": "pad0L"
+        }
+      ],
+      "left": "rehearsal51",
+      "right": "rehearsal52",
+      "readerBytesEqual": false,
+      "bundleBytesEqual": false
+    },
+    "standardToShort": {
+      "samples": 108966,
+      "allCm": {
+        "p50": 0.18479,
+        "p95": 1.33821,
+        "p99": 3.97062,
+        "peak": 32.16736
+      },
+      "sprint": {
+        "clip": "sprint",
+        "cm": {
+          "p50": 0.93535,
+          "p95": 5.75994,
+          "p99": 9.01896,
+          "peak": 11.08143
+        },
+        "peakFrame": 19,
+        "joint": "knee0L"
+      },
+      "peak": {
+        "clip": "win",
+        "cm": {
+          "p50": 0.45534,
+          "p95": 3.35809,
+          "p99": 17.95465,
+          "peak": 32.16736
+        },
+        "peakFrame": 88,
+        "joint": "pad0L"
+      },
+      "stanceFrames": [
+        97.3651,
+        87.4183
+      ],
+      "maxContactShiftCycle": 0.08501,
+      "maxMeasuredSlipCm": 0.0,
+      "hammerClearanceCm": [
+        1.7877,
+        1.714
+      ],
+      "sha256": [
+        "8e8cc76bfdf50cb121fc0f8e39829a4b39d99fdd2d5a753281c469ed9e49194a",
+        "817dbe5fa713ff14b61a296b48bc8619a9c22c6709c97a7fe4c21d9e071fc453"
+      ],
+      "byClip": [
+        {
+          "clip": "aim_pistol",
+          "cm": {
+            "p50": 0.09565,
+            "p95": 0.21472,
+            "p99": 0.24312,
+            "peak": 0.27647
+          },
+          "peakFrame": 6,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "aim_rifle",
+          "cm": {
+            "p50": 0.10244,
+            "p95": 0.24585,
+            "p99": 0.31172,
+            "peak": 0.47304
+          },
+          "peakFrame": 12,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "aim_shotgun",
+          "cm": {
+            "p50": 0.11,
+            "p95": 0.25233,
+            "p99": 0.27375,
+            "peak": 0.28775
+          },
+          "peakFrame": 80,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "aim_smg",
+          "cm": {
+            "p50": 0.15294,
+            "p95": 0.40518,
+            "p99": 0.54291,
+            "peak": 0.82833
+          },
+          "peakFrame": 15,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "aim_sniper",
+          "cm": {
+            "p50": 0.11981,
+            "p95": 0.28903,
+            "p99": 0.33513,
+            "peak": 0.42656
+          },
+          "peakFrame": 5,
+          "joint": "coxa0R"
+        },
+        {
+          "clip": "carry_pistol",
+          "cm": {
+            "p50": 0.29925,
+            "p95": 1.44967,
+            "p99": 3.13334,
+            "peak": 3.58448
+          },
+          "peakFrame": 20,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "carry_rifle",
+          "cm": {
+            "p50": 0.56098,
+            "p95": 1.84581,
+            "p99": 5.27823,
+            "peak": 5.76097
+          },
+          "peakFrame": 49,
+          "joint": "pad1L"
+        },
+        {
+          "clip": "carry_shotgun",
+          "cm": {
+            "p50": 0.4486,
+            "p95": 1.61407,
+            "p99": 2.51776,
+            "peak": 2.73651
+          },
+          "peakFrame": 31,
+          "joint": "knee0L"
+        },
+        {
+          "clip": "carry_smg",
+          "cm": {
+            "p50": 0.46844,
+            "p95": 1.57717,
+            "p99": 2.8257,
+            "peak": 6.3745
+          },
+          "peakFrame": 55,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "carry_sniper",
+          "cm": {
+            "p50": 0.37311,
+            "p95": 1.52956,
+            "p99": 1.97004,
+            "peak": 2.24494
+          },
+          "peakFrame": 55,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "crouch",
+          "cm": {
+            "p50": 0.11103,
+            "p95": 0.35216,
+            "p99": 0.39736,
+            "peak": 0.43727
+          },
+          "peakFrame": 14,
+          "joint": "coxa1L"
+        },
+        {
+          "clip": "crouch_walk",
+          "cm": {
+            "p50": 0.67555,
+            "p95": 5.92847,
+            "p99": 13.61271,
+            "peak": 15.40909
+          },
+          "peakFrame": 57,
+          "joint": "pad0L"
+        },
+        {
+          "clip": "down",
+          "cm": {
+            "p50": 0.44278,
+            "p95": 1.82559,
+            "p99": 4.06648,
+            "peak": 5.23898
+          },
+          "peakFrame": 11,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "fall",
+          "cm": {
+            "p50": 0.25067,
+            "p95": 0.8883,
+            "p99": 1.4659,
+            "peak": 8.31371
+          },
+          "peakFrame": 3,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "fire_pistol",
+          "cm": {
+            "p50": 0.11358,
+            "p95": 0.28788,
+            "p99": 0.33251,
+            "peak": 0.34661
+          },
+          "peakFrame": 6,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "fire_rifle",
+          "cm": {
+            "p50": 0.17706,
+            "p95": 0.37082,
+            "p99": 0.48496,
+            "peak": 0.51499
+          },
+          "peakFrame": 21,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "fire_shotgun",
+          "cm": {
+            "p50": 0.09805,
+            "p95": 0.22165,
+            "p99": 0.26359,
+            "peak": 0.30494
+          },
+          "peakFrame": 0,
+          "joint": "head"
+        },
+        {
+          "clip": "fire_smg",
+          "cm": {
+            "p50": 0.0919,
+            "p95": 0.29216,
+            "p99": 0.34562,
+            "peak": 0.38629
+          },
+          "peakFrame": 8,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "fire_sniper",
+          "cm": {
+            "p50": 0.40466,
+            "p95": 2.49799,
+            "p99": 4.14617,
+            "peak": 5.06491
+          },
+          "peakFrame": 0,
+          "joint": "head"
+        },
+        {
+          "clip": "glide",
+          "cm": {
+            "p50": 0.71303,
+            "p95": 3.30639,
+            "p99": 6.93627,
+            "peak": 14.35132
+          },
+          "peakFrame": 30,
+          "joint": "pad2R"
+        },
+        {
+          "clip": "heal",
+          "cm": {
+            "p50": 0.21873,
+            "p95": 0.58179,
+            "p99": 0.69432,
+            "peak": 0.85361
+          },
+          "peakFrame": 63,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "hit",
+          "cm": {
+            "p50": 0.13159,
+            "p95": 0.46137,
+            "p99": 0.71067,
+            "peak": 0.85503
+          },
+          "peakFrame": 8,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "idle",
+          "cm": {
+            "p50": 0.12413,
+            "p95": 0.31492,
+            "p99": 0.37676,
+            "peak": 0.78014
+          },
+          "peakFrame": 169,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "jump",
+          "cm": {
+            "p50": 0.34269,
+            "p95": 1.25388,
+            "p99": 2.94707,
+            "peak": 4.26538
+          },
+          "peakFrame": 37,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "landing",
+          "cm": {
+            "p50": 0.18208,
+            "p95": 0.38253,
+            "p99": 0.42101,
+            "peak": 0.47968
+          },
+          "peakFrame": 0,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "left",
+          "cm": {
+            "p50": 0.23548,
+            "p95": 0.99205,
+            "p99": 1.80091,
+            "peak": 2.38695
+          },
+          "peakFrame": 23,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "pistol",
+          "cm": {
+            "p50": 0.10847,
+            "p95": 0.32527,
+            "p99": 0.60957,
+            "peak": 2.42638
+          },
+          "peakFrame": 22,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "ready_pistol",
+          "cm": {
+            "p50": 0.09519,
+            "p95": 0.50088,
+            "p99": 0.98591,
+            "peak": 2.24132
+          },
+          "peakFrame": 42,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "ready_rifle",
+          "cm": {
+            "p50": 0.25238,
+            "p95": 0.59783,
+            "p99": 0.71821,
+            "peak": 0.93323
+          },
+          "peakFrame": 95,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "ready_shotgun",
+          "cm": {
+            "p50": 0.15452,
+            "p95": 0.56589,
+            "p99": 0.9941,
+            "peak": 1.16897
+          },
+          "peakFrame": 40,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "ready_smg",
+          "cm": {
+            "p50": 0.15495,
+            "p95": 0.54936,
+            "p99": 0.99692,
+            "peak": 1.26271
+          },
+          "peakFrame": 59,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "ready_sniper",
+          "cm": {
+            "p50": 0.13135,
+            "p95": 0.32543,
+            "p99": 0.42974,
+            "peak": 0.71393
+          },
+          "peakFrame": 28,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "reload",
+          "cm": {
+            "p50": 0.20218,
+            "p95": 0.50736,
+            "p99": 0.93322,
+            "peak": 1.76513
+          },
+          "peakFrame": 22,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "reload_pistol",
+          "cm": {
+            "p50": 0.1739,
+            "p95": 0.38213,
+            "p99": 0.42655,
+            "peak": 0.47297
+          },
+          "peakFrame": 47,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "reload_shotgun",
+          "cm": {
+            "p50": 0.1485,
+            "p95": 0.40149,
+            "p99": 0.51042,
+            "peak": 0.60651
+          },
+          "peakFrame": 38,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "reload_smg",
+          "cm": {
+            "p50": 0.14538,
+            "p95": 0.35959,
+            "p99": 0.47163,
+            "peak": 0.54253
+          },
+          "peakFrame": 40,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "reload_sniper",
+          "cm": {
+            "p50": 0.28453,
+            "p95": 0.57116,
+            "p99": 0.69358,
+            "peak": 0.77999
+          },
+          "peakFrame": 69,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "reverse",
+          "cm": {
+            "p50": 0.63151,
+            "p95": 2.75267,
+            "p99": 5.9115,
+            "peak": 8.44971
+          },
+          "peakFrame": 49,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "rifle",
+          "cm": {
+            "p50": 0.16756,
+            "p95": 0.46567,
+            "p99": 0.72347,
+            "peak": 1.07097
+          },
+          "peakFrame": 51,
+          "joint": "coxa0L"
+        },
+        {
+          "clip": "right",
+          "cm": {
+            "p50": 0.65852,
+            "p95": 5.77758,
+            "p99": 7.88207,
+            "peak": 10.22072
+          },
+          "peakFrame": 29,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "run",
+          "cm": {
+            "p50": 0.55734,
+            "p95": 1.91345,
+            "p99": 3.0761,
+            "peak": 4.10253
+          },
+          "peakFrame": 52,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "shotgun",
+          "cm": {
+            "p50": 0.11418,
+            "p95": 0.29397,
+            "p99": 0.57429,
+            "peak": 1.2773
+          },
+          "peakFrame": 21,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "smg",
+          "cm": {
+            "p50": 0.13219,
+            "p95": 0.34497,
+            "p99": 0.61479,
+            "peak": 1.26057
+          },
+          "peakFrame": 31,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "sniper",
+          "cm": {
+            "p50": 0.12408,
+            "p95": 0.26266,
+            "p99": 0.36772,
+            "peak": 0.74976
+          },
+          "peakFrame": 14,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "sprint",
+          "cm": {
+            "p50": 0.93535,
+            "p95": 5.75994,
+            "p99": 9.01896,
+            "peak": 11.08143
+          },
+          "peakFrame": 19,
+          "joint": "knee0L"
+        },
+        {
+          "clip": "start",
+          "cm": {
+            "p50": 0.51828,
+            "p95": 4.20045,
+            "p99": 5.56174,
+            "peak": 6.44007
+          },
+          "peakFrame": 27,
+          "joint": "pad2L"
+        },
+        {
+          "clip": "stop",
+          "cm": {
+            "p50": 0.57028,
+            "p95": 2.39349,
+            "p99": 5.52078,
+            "peak": 7.84912
+          },
+          "peakFrame": 0,
+          "joint": "knee2L"
+        },
+        {
+          "clip": "swap",
+          "cm": {
+            "p50": 0.21565,
+            "p95": 0.60538,
+            "p99": 0.85438,
+            "peak": 1.57875
+          },
+          "peakFrame": 45,
+          "joint": "knee1L"
+        },
+        {
+          "clip": "turn",
+          "cm": {
+            "p50": 0.74958,
+            "p95": 6.15737,
+            "p99": 13.64742,
+            "peak": 21.88719
+          },
+          "peakFrame": 23,
+          "joint": "pad0L"
+        },
+        {
+          "clip": "walk",
+          "cm": {
+            "p50": 0.20416,
+            "p95": 0.53164,
+            "p99": 0.91917,
+            "peak": 1.77469
+          },
+          "peakFrame": 63,
+          "joint": "knee2R"
+        },
+        {
+          "clip": "win",
+          "cm": {
+            "p50": 0.45534,
+            "p95": 3.35809,
+            "p99": 17.95465,
+            "peak": 32.16736
+          },
+          "peakFrame": 88,
+          "joint": "pad0L"
+        }
+      ],
+      "left": "rehearsal48",
+      "right": "rehearsal52",
+      "readerBytesEqual": false,
+      "bundleBytesEqual": false
+    }
+  }
+}

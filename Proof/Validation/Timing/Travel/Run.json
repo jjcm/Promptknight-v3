@@ -1,0 +1,2600 @@
+{
+  "key": "pbbda1353b1c84afbab5b4e02fd0870af",
+  "revision": 72,
+  "bundle": "03b5d75467704596700aa112ee17e63dd48637f8b07f8ef835ddde9dffea5b9e",
+  "title": "Honey Hare",
+  "rig": "biped",
+  "initial": 44,
+  "shots": [
+    {
+      "take": "idle",
+      "face": false,
+      "seconds": 36.4,
+      "peakGiB": 60.53,
+      "sha256": "3a9789d472bc05ebd23766b85f6d43f809b23c968064c3705a65181c36aa1fc5"
+    },
+    {
+      "take": "walk",
+      "face": false,
+      "seconds": 32.0,
+      "peakGiB": 60.76,
+      "sha256": "b931cd86000619b669aa2836f1e81817fb4cdccba49f857a79c3dea3c7a84788"
+    },
+    {
+      "take": "run",
+      "face": false,
+      "seconds": 32.2,
+      "peakGiB": 60.76,
+      "sha256": "b94255c99d231db09f9cd47fc3c3acf517fd39c5072dab460eea25b67207afbf"
+    },
+    {
+      "take": "pistol",
+      "face": false,
+      "seconds": 35.8,
+      "peakGiB": 60.78,
+      "sha256": "6d3273405ee1ea33ff460b7104bb1cfa7ebef361a1afb8302f038d73abf1d6fe"
+    },
+    {
+      "take": "smg",
+      "face": false,
+      "seconds": 36.0,
+      "peakGiB": 60.78,
+      "sha256": "085bbfd49bb73073b6b46a3114533f0e565980daec049471150ae54f29a0e132"
+    },
+    {
+      "take": "rifle",
+      "face": false,
+      "seconds": 36.1,
+      "peakGiB": 60.78,
+      "sha256": "6c6f8071f1e33db6f58b6d99ff1a67d2c97bf5bf706fa80512cc5e8827f12aae"
+    },
+    {
+      "take": "shotgun",
+      "face": false,
+      "seconds": 36.1,
+      "peakGiB": 60.78,
+      "sha256": "e44dfa193cbc10b388f18f775693cf958847a57f42c345ee5950df4305fd8103"
+    },
+    {
+      "take": "sniper",
+      "face": false,
+      "seconds": 36.1,
+      "peakGiB": 60.78,
+      "sha256": "9eae14179a2569e62be85ea41da89607939767773a6618017f7b64c2e22b0705"
+    },
+    {
+      "take": "jump",
+      "face": false,
+      "seconds": 35.8,
+      "peakGiB": 60.77,
+      "sha256": "4a4345f85ebbdeaac56dfc00b7b167cd37033cc9379a38e2c48668cc3dc93729"
+    },
+    {
+      "take": "crouch",
+      "face": false,
+      "seconds": 35.8,
+      "peakGiB": 60.78,
+      "sha256": "7b042458a9b623f2150812bcaaf3157fa03c488891c0a4ec3120d7bc9bd1e543"
+    },
+    {
+      "take": "left",
+      "face": false,
+      "seconds": 32.6,
+      "peakGiB": 60.77,
+      "sha256": "1219ff983f79202ccb25e516c633a73758f14f28034319f3ee24a2748fffe496"
+    },
+    {
+      "take": "right",
+      "face": false,
+      "seconds": 32.6,
+      "peakGiB": 60.77,
+      "sha256": "b85b643407e49494548452ab579ab0f2d922b806961cdc14e71314a7b821b98d"
+    },
+    {
+      "take": "reverse",
+      "face": false,
+      "seconds": 32.6,
+      "peakGiB": 60.77,
+      "sha256": "b149c5a5fd37fc62894aabea45d562d8eae10e51c8dfc66601e23284ba5686cf"
+    },
+    {
+      "take": "sprint",
+      "face": false,
+      "seconds": 32.7,
+      "peakGiB": 60.76,
+      "sha256": "e91aaf8fcda40ca2a989fd2dc34c6b6a36459d359581e682bb4cd709caa2bccc"
+    },
+    {
+      "take": "start",
+      "face": false,
+      "seconds": 32.6,
+      "peakGiB": 60.77,
+      "sha256": "2617bcfc6976303939feb812d20915119125d100711c0ef033a58b8a88599c51"
+    },
+    {
+      "take": "stop",
+      "face": false,
+      "seconds": 32.5,
+      "peakGiB": 60.76,
+      "sha256": "2aa2f5bee746b2da667e25dbb91878b54ee00b01b9d046f48edb44f3c703845b"
+    },
+    {
+      "take": "turn",
+      "face": false,
+      "seconds": 35.9,
+      "peakGiB": 60.78,
+      "sha256": "6395cd3cf72cdb2d8cc1bf6308685265dadeb94cb921b0225638361e6c38a9d8"
+    },
+    {
+      "take": "hit",
+      "face": false,
+      "seconds": 35.9,
+      "peakGiB": 60.78,
+      "sha256": "96d3b39b162c1825efa139695de5ad836e7e8b6bf47e7fff24c2092ed0db452c"
+    },
+    {
+      "take": "fall",
+      "face": false,
+      "seconds": 32.7,
+      "peakGiB": 60.77,
+      "sha256": "a301c154a4cede38ed47a7efa32a59480b550f49307fab889e8566c097b4270c"
+    },
+    {
+      "take": "landing",
+      "face": false,
+      "seconds": 35.8,
+      "peakGiB": 60.78,
+      "sha256": "1d6e68c39e3066c41f5e0a4aff2d82c79ac22d2b5b5d183392bbc3c828948223"
+    },
+    {
+      "take": "down",
+      "face": false,
+      "seconds": 32.6,
+      "peakGiB": 60.77,
+      "sha256": "274d5ae2d1fd8cac59192a0fb571debe1cf5977e057ce02840b4bca332770c07"
+    },
+    {
+      "take": "win",
+      "face": false,
+      "seconds": 35.8,
+      "peakGiB": 60.78,
+      "sha256": "8131f8da170b1a5a440bfb804dfb846079651abdd20f24405c877ee827cb8e55"
+    },
+    {
+      "take": "reload",
+      "face": false,
+      "seconds": 36.0,
+      "peakGiB": 60.78,
+      "sha256": "5092bcb59771bab4181616938a250cb071f5a62521259e3450ea25da5dcb4c73"
+    },
+    {
+      "take": "swap",
+      "face": false,
+      "seconds": 36.0,
+      "peakGiB": 60.78,
+      "sha256": "abea53e8992abe0663623fd64dcd9438b6553ddf2d2159e3afab0b676ebbec8d"
+    },
+    {
+      "take": "crouch_walk",
+      "face": false,
+      "seconds": 32.7,
+      "peakGiB": 60.77,
+      "sha256": "61ba873ee71468519439895cf1676c21eea935f40222b1de51e4487e1a89cf10"
+    },
+    {
+      "take": "glide",
+      "face": false,
+      "seconds": 32.7,
+      "peakGiB": 60.77,
+      "sha256": "8a41efc6168ea6e6d0ae8e09437153f2abd67aec92c3b7177086c6acd8f7ad7e"
+    },
+    {
+      "take": "heal",
+      "face": false,
+      "seconds": 35.9,
+      "peakGiB": 60.78,
+      "sha256": "dda49e48499e1d20c150eeb8e16b50b9be5bc81331b0f25e23e4e59f57357aa1"
+    },
+    {
+      "take": "reload_pistol",
+      "face": false,
+      "seconds": 35.9,
+      "peakGiB": 60.79,
+      "sha256": "767896d363806a732a7ba8c1e04deb0aa9004fb6e35b7ab726d56b2c79a36ee2"
+    },
+    {
+      "take": "reload_smg",
+      "face": false,
+      "seconds": 36.0,
+      "peakGiB": 60.78,
+      "sha256": "7c154aeed4f0e93902cc96137d283b4f7b8ae9d7d97eb31c09a1ea8be7ea2054"
+    },
+    {
+      "take": "reload_shotgun",
+      "face": false,
+      "seconds": 36.1,
+      "peakGiB": 60.78,
+      "sha256": "e4ea41a4e3ec09b80ca8175d0f86dce366d5e331bedfbbc9baa72c9c2511608c"
+    },
+    {
+      "take": "reload_sniper",
+      "face": false,
+      "seconds": 36.2,
+      "peakGiB": 60.78,
+      "sha256": "bb8e352267ce7579bcb656a405bfc6fec5c68e295ab68ab880df634de372a2fd"
+    },
+    {
+      "take": "carry_pistol",
+      "face": false,
+      "seconds": 33.1,
+      "peakGiB": 60.77,
+      "sha256": "e3c22dcd6c39f57ed3702313e8a67a1207157994adbdd8afaf6e3a677924a3d9"
+    },
+    {
+      "take": "carry_smg",
+      "face": false,
+      "seconds": 33.1,
+      "peakGiB": 60.77,
+      "sha256": "73cf38e1fb0999bb6dccce2e3e2f8670276768e5f0ac1163577eac07acbd6473"
+    },
+    {
+      "take": "carry_rifle",
+      "face": false,
+      "seconds": 33.0,
+      "peakGiB": 60.77,
+      "sha256": "87df0410534923492cb6c3a9ffdbf13608fd74beea2727f54444d61b7ebe706f"
+    },
+    {
+      "take": "carry_shotgun",
+      "face": false,
+      "seconds": 33.1,
+      "peakGiB": 60.77,
+      "sha256": "b839c78653b5b61e9a5a33b085f1b00b35145f78f1cd2c095091f70b0255406d"
+    },
+    {
+      "take": "carry_sniper",
+      "face": false,
+      "seconds": 33.1,
+      "peakGiB": 60.77,
+      "sha256": "3f1c09c7f9b192f20671659a13711a9eaee7c1338ddc71e1fe6d52aaa4cb822f"
+    },
+    {
+      "take": "swing",
+      "face": false,
+      "seconds": 36.0,
+      "peakGiB": 60.78,
+      "sha256": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e"
+    },
+    {
+      "take": "skid",
+      "face": false,
+      "seconds": 36.0,
+      "peakGiB": 60.78,
+      "sha256": "20d3adc1b52ff4e81bb5a18fe95a8045fa99c603d4467dce2892a1c23a70e012"
+    },
+    {
+      "take": "clamber",
+      "face": false,
+      "seconds": 36.0,
+      "peakGiB": 60.78,
+      "sha256": "4cdb8c07c28a429b243ded4a400e80e5fec9a1bdd96579bd00c88cc6504211a0"
+    },
+    {
+      "take": "steer",
+      "face": false,
+      "seconds": 36.1,
+      "peakGiB": 60.78,
+      "sha256": "83ff7aaec59cd4e36bffc8247b6754860d5ed36281bf7ef1f35ec45ce74526c9"
+    },
+    {
+      "take": "blink",
+      "face": true,
+      "seconds": 35.9,
+      "peakGiB": 60.78,
+      "sha256": "a9713b504638a39d570f8d3a0137a2038033fddf722f979fa7dd6540192f9fa1"
+    },
+    {
+      "take": "glance",
+      "face": true,
+      "seconds": 35.4,
+      "peakGiB": 60.78,
+      "sha256": "def884daf463a7b124c46da6a76e66faaf35eb16039e9bb94690aaa6a9a76b34"
+    },
+    {
+      "take": "breath",
+      "face": true,
+      "seconds": 35.3,
+      "peakGiB": 60.78,
+      "sha256": "75da3f6512eb51077b0d540211c1a5d635d5bc41367a7fd6888e5192c572995a"
+    },
+    {
+      "take": "cheer",
+      "face": true,
+      "seconds": 35.4,
+      "peakGiB": 60.78,
+      "sha256": "282cfa11550bc174f61f3178a335d0d02f2d47a982d20f40966ba5c2948d4172"
+    }
+  ],
+  "filmLog": "641a3b2aadeca5b74ae7f93d7da3914c55966adb504136b4487306b549c13fc3",
+  "streamStart": 473.365,
+  "solver": {
+    "reader": "2f4f432bf99ce10a5e4723b8fc26bda050449743a687df664be447df132a3048",
+    "elapsed": 1493.083,
+    "workers": 6,
+    "rows": [
+      {
+        "take": "idle",
+        "fit": 0.404,
+        "cut": 0.225,
+        "tracks": 1,
+        "film": "3a9789d472bc05ebd23766b85f6d43f809b23c968064c3705a65181c36aa1fc5",
+        "observed": 142.868,
+        "complete": 144.419
+      },
+      {
+        "take": "walk",
+        "fit": 0.529,
+        "cut": 0.089,
+        "tracks": 1,
+        "film": "b931cd86000619b669aa2836f1e81817fb4cdccba49f857a79c3dea3c7a84788",
+        "observed": 173.516,
+        "complete": 174.673
+      },
+      {
+        "take": "run",
+        "fit": 0.519,
+        "cut": 0.089,
+        "tracks": 1,
+        "film": "b94255c99d231db09f9cd47fc3c3acf517fd39c5072dab460eea25b67207afbf",
+        "observed": 205.791,
+        "complete": 206.9
+      },
+      {
+        "take": "pistol",
+        "fit": 0.514,
+        "cut": 2.48,
+        "tracks": 4,
+        "film": "6d3273405ee1ea33ff460b7104bb1cfa7ebef361a1afb8302f038d73abf1d6fe",
+        "observed": 241.628,
+        "complete": 245.147
+      },
+      {
+        "take": "smg",
+        "fit": 0.527,
+        "cut": 4.087,
+        "tracks": 4,
+        "film": "085bbfd49bb73073b6b46a3114533f0e565980daec049471150ae54f29a0e132",
+        "observed": 277.66,
+        "complete": 282.77
+      },
+      {
+        "take": "rifle",
+        "fit": 0.519,
+        "cut": 5.113,
+        "tracks": 4,
+        "film": "6c6f8071f1e33db6f58b6d99ff1a67d2c97bf5bf706fa80512cc5e8827f12aae",
+        "observed": 313.595,
+        "complete": 319.763
+      },
+      {
+        "take": "shotgun",
+        "fit": 0.523,
+        "cut": 5.259,
+        "tracks": 4,
+        "film": "e44dfa193cbc10b388f18f775693cf958847a57f42c345ee5950df4305fd8103",
+        "observed": 349.718,
+        "complete": 355.501
+      },
+      {
+        "take": "sniper",
+        "fit": 0.518,
+        "cut": 4.873,
+        "tracks": 4,
+        "film": "9eae14179a2569e62be85ea41da89607939767773a6618017f7b64c2e22b0705",
+        "observed": 385.891,
+        "complete": 391.289
+      },
+      {
+        "take": "jump",
+        "fit": 0.516,
+        "cut": 0.069,
+        "tracks": 1,
+        "film": "4a4345f85ebbdeaac56dfc00b7b167cd37033cc9379a38e2c48668cc3dc93729",
+        "observed": 421.87,
+        "complete": 422.497
+      },
+      {
+        "take": "crouch",
+        "fit": 0.517,
+        "cut": 0.121,
+        "tracks": 1,
+        "film": "7b042458a9b623f2150812bcaaf3157fa03c488891c0a4ec3120d7bc9bd1e543",
+        "observed": 457.844,
+        "complete": 458.519
+      },
+      {
+        "take": "left",
+        "fit": 0.521,
+        "cut": 0.092,
+        "tracks": 1,
+        "film": "1219ff983f79202ccb25e516c633a73758f14f28034319f3ee24a2748fffe496",
+        "observed": 490.493,
+        "complete": 491.12
+      },
+      {
+        "take": "right",
+        "fit": 0.521,
+        "cut": 0.093,
+        "tracks": 1,
+        "film": "b85b643407e49494548452ab579ab0f2d922b806961cdc14e71314a7b821b98d",
+        "observed": 522.944,
+        "complete": 523.571
+      },
+      {
+        "take": "reverse",
+        "fit": 0.522,
+        "cut": 0.091,
+        "tracks": 1,
+        "film": "b149c5a5fd37fc62894aabea45d562d8eae10e51c8dfc66601e23284ba5686cf",
+        "observed": 555.396,
+        "complete": 556.022
+      },
+      {
+        "take": "sprint",
+        "fit": 0.521,
+        "cut": 0.087,
+        "tracks": 1,
+        "film": "e91aaf8fcda40ca2a989fd2dc34c6b6a36459d359581e682bb4cd709caa2bccc",
+        "observed": 588.136,
+        "complete": 588.763
+      },
+      {
+        "take": "start",
+        "fit": 0.518,
+        "cut": 0.044,
+        "tracks": 1,
+        "film": "2617bcfc6976303939feb812d20915119125d100711c0ef033a58b8a88599c51",
+        "observed": 620.875,
+        "complete": 621.454
+      },
+      {
+        "take": "stop",
+        "fit": 0.519,
+        "cut": 0.035,
+        "tracks": 1,
+        "film": "2aa2f5bee746b2da667e25dbb91878b54ee00b01b9d046f48edb44f3c703845b",
+        "observed": 653.325,
+        "complete": 653.903
+      },
+      {
+        "take": "turn",
+        "fit": 0.521,
+        "cut": 0.085,
+        "tracks": 1,
+        "film": "6395cd3cf72cdb2d8cc1bf6308685265dadeb94cb921b0225638361e6c38a9d8",
+        "observed": 689.287,
+        "complete": 689.913
+      },
+      {
+        "take": "hit",
+        "fit": 0.523,
+        "cut": 0.048,
+        "tracks": 1,
+        "film": "96d3b39b162c1825efa139695de5ad836e7e8b6bf47e7fff24c2092ed0db452c",
+        "observed": 725.102,
+        "complete": 725.68
+      },
+      {
+        "take": "fall",
+        "fit": 0.521,
+        "cut": 0.111,
+        "tracks": 1,
+        "film": "a301c154a4cede38ed47a7efa32a59480b550f49307fab889e8566c097b4270c",
+        "observed": 757.834,
+        "complete": 758.509
+      },
+      {
+        "take": "landing",
+        "fit": 0.513,
+        "cut": 0.048,
+        "tracks": 1,
+        "film": "1d6e68c39e3066c41f5e0a4aff2d82c79ac22d2b5b5d183392bbc3c828948223",
+        "observed": 793.887,
+        "complete": 794.465
+      },
+      {
+        "take": "down",
+        "fit": 0.517,
+        "cut": 0.16,
+        "tracks": 1,
+        "film": "274d5ae2d1fd8cac59192a0fb571debe1cf5977e057ce02840b4bca332770c07",
+        "observed": 826.329,
+        "complete": 827.051
+      },
+      {
+        "take": "win",
+        "fit": 0.52,
+        "cut": 0.191,
+        "tracks": 1,
+        "film": "8131f8da170b1a5a440bfb804dfb846079651abdd20f24405c877ee827cb8e55",
+        "observed": 862.137,
+        "complete": 862.86
+      },
+      {
+        "take": "reload",
+        "fit": 0.518,
+        "cut": 5.769,
+        "tracks": 1,
+        "film": "5092bcb59771bab4181616938a250cb071f5a62521259e3450ea25da5dcb4c73",
+        "observed": 898.185,
+        "complete": 904.494
+      },
+      {
+        "take": "swap",
+        "fit": 0.515,
+        "cut": 2.712,
+        "tracks": 1,
+        "film": "abea53e8992abe0663623fd64dcd9438b6553ddf2d2159e3afab0b676ebbec8d",
+        "observed": 934.329,
+        "complete": 937.603
+      },
+      {
+        "take": "crouch_walk",
+        "fit": 0.522,
+        "cut": 0.089,
+        "tracks": 1,
+        "film": "61ba873ee71468519439895cf1676c21eea935f40222b1de51e4487e1a89cf10",
+        "observed": 967.055,
+        "complete": 967.681
+      },
+      {
+        "take": "glide",
+        "fit": 0.52,
+        "cut": 0.11,
+        "tracks": 1,
+        "film": "8a41efc6168ea6e6d0ae8e09437153f2abd67aec92c3b7177086c6acd8f7ad7e",
+        "observed": 999.778,
+        "complete": 1000.452
+      },
+      {
+        "take": "heal",
+        "fit": 0.522,
+        "cut": 0.135,
+        "tracks": 1,
+        "film": "dda49e48499e1d20c150eeb8e16b50b9be5bc81331b0f25e23e4e59f57357aa1",
+        "observed": 1035.674,
+        "complete": 1036.348
+      },
+      {
+        "take": "reload_pistol",
+        "fit": 0.517,
+        "cut": 1.868,
+        "tracks": 1,
+        "film": "767896d363806a732a7ba8c1e04deb0aa9004fb6e35b7ab726d56b2c79a36ee2",
+        "observed": 1071.568,
+        "complete": 1073.976
+      },
+      {
+        "take": "reload_smg",
+        "fit": 0.518,
+        "cut": 2.738,
+        "tracks": 1,
+        "film": "7c154aeed4f0e93902cc96137d283b4f7b8ae9d7d97eb31c09a1ea8be7ea2054",
+        "observed": 1107.559,
+        "complete": 1110.833
+      },
+      {
+        "take": "reload_shotgun",
+        "fit": 0.518,
+        "cut": 4.402,
+        "tracks": 1,
+        "film": "e4ea41a4e3ec09b80ca8175d0f86dce366d5e331bedfbbc9baa72c9c2511608c",
+        "observed": 1143.693,
+        "complete": 1148.652
+      },
+      {
+        "take": "reload_sniper",
+        "fit": 0.517,
+        "cut": 5.153,
+        "tracks": 1,
+        "film": "bb8e352267ce7579bcb656a405bfc6fec5c68e295ab68ab880df634de372a2fd",
+        "observed": 1180.597,
+        "complete": 1186.277
+      },
+      {
+        "take": "carry_pistol",
+        "fit": 0.519,
+        "cut": 1.393,
+        "tracks": 1,
+        "film": "e3c22dcd6c39f57ed3702313e8a67a1207157994adbdd8afaf6e3a677924a3d9",
+        "observed": 1213.891,
+        "complete": 1215.818
+      },
+      {
+        "take": "carry_smg",
+        "fit": 0.513,
+        "cut": 2.645,
+        "tracks": 1,
+        "film": "73cf38e1fb0999bb6dccce2e3e2f8670276768e5f0ac1163577eac07acbd6473",
+        "observed": 1246.358,
+        "complete": 1249.534
+      },
+      {
+        "take": "carry_rifle",
+        "fit": 0.517,
+        "cut": 2.603,
+        "tracks": 1,
+        "film": "87df0410534923492cb6c3a9ffdbf13608fd74beea2727f54444d61b7ebe706f",
+        "observed": 1279.455,
+        "complete": 1282.583
+      },
+      {
+        "take": "carry_shotgun",
+        "fit": 0.519,
+        "cut": 2.821,
+        "tracks": 1,
+        "film": "b839c78653b5b61e9a5a33b085f1b00b35145f78f1cd2c095091f70b0255406d",
+        "observed": 1312.598,
+        "complete": 1315.968
+      },
+      {
+        "take": "carry_sniper",
+        "fit": 0.517,
+        "cut": 3.073,
+        "tracks": 1,
+        "film": "3f1c09c7f9b192f20671659a13711a9eaee7c1338ddc71e1fe6d52aaa4cb822f",
+        "observed": 1345.644,
+        "complete": 1349.254
+      },
+      {
+        "take": "swing",
+        "fit": 0.525,
+        "cut": 0.0,
+        "tracks": 0,
+        "film": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e",
+        "observed": 1382.102,
+        "complete": 1382.632
+      },
+      {
+        "take": "skid",
+        "fit": 0.524,
+        "cut": 0.0,
+        "tracks": 0,
+        "film": "20d3adc1b52ff4e81bb5a18fe95a8045fa99c603d4467dce2892a1c23a70e012",
+        "observed": 1417.643,
+        "complete": 1418.172
+      },
+      {
+        "take": "clamber",
+        "fit": 0.52,
+        "cut": 0.0,
+        "tracks": 0,
+        "film": "4cdb8c07c28a429b243ded4a400e80e5fec9a1bdd96579bd00c88cc6504211a0",
+        "observed": 1453.47,
+        "complete": 1454.0
+      },
+      {
+        "take": "steer",
+        "fit": 0.521,
+        "cut": 0.0,
+        "tracks": 0,
+        "film": "83ff7aaec59cd4e36bffc8247b6754860d5ed36281bf7ef1f35ec45ce74526c9",
+        "observed": 1489.583,
+        "complete": 1490.112
+      }
+    ]
+  },
+  "polish": 12.049,
+  "cuts": [],
+  "family": "people",
+  "lessons": [
+    {
+      "plan": "short",
+      "epochs": 5,
+      "selected": 5,
+      "sec": 115.089,
+      "p95": 4.62351131439209,
+      "goal": true
+    }
+  ],
+  "designs": [
+    111.537,
+    149.606,
+    187.727
+  ],
+  "sketched": 73.201,
+  "choice": 1,
+  "portrait": "cf68634d9e70dc79d7c71cfe1837454b3f0fc59e2030d605d69f4fc822283a63",
+  "volume": null,
+  "clock": {
+    "total": 2192.203,
+    "stages": {
+      "waiting": 0.019,
+      "design": 189.653,
+      "sculpt": 149.789,
+      "labels": 12.729,
+      "training": 121.119,
+      "filming": 1629.841,
+      "review": 46.16,
+      "polish": 35.283,
+      "export": 7.61
+    },
+    "firstRender": 1525.6,
+    "otherVideo": 0,
+    "sculpts": [
+      149.789
+    ],
+    "models": [
+      108.551
+    ],
+    "colors": 0,
+    "concurrent": 40,
+    "overlapSeconds": 83.87,
+    "streamTail": 0,
+    "lead": 139.673,
+    "lastMotion": 1963.477,
+    "maxFit": 6.309,
+    "medianFit": 0.723,
+    "peak": 60.79
+  },
+  "bytes": 10314863,
+  "media": "HoneyHare.mp4",
+  "replays": [
+    {
+      "streams": 1,
+      "elapsed": 27.198,
+      "sha256": "fe8d136776189290af6e4454ecd6e7504b683c4d938e0bce542b419be7beecab",
+      "last_observation": 26.581,
+      "tests": {
+        "observations": {
+          "count": 40,
+          "fields": [
+            "calib",
+            "film",
+            "fps",
+            "front_conf",
+            "front_uv",
+            "names",
+            "reader",
+            "side_conf",
+            "side_uv"
+          ],
+          "values": 685760,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "poses": {
+          "count": 40,
+          "fields": [
+            "framing",
+            "keys",
+            "observations",
+            "points",
+            "positions",
+            "rotations",
+            "timeline",
+            "weights",
+            "zoom"
+          ],
+          "values": 2416440,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "animation": {
+          "count": 51,
+          "fields": [
+            "gun",
+            "positions",
+            "prop",
+            "q",
+            "rotations",
+            "scale"
+          ],
+          "values": 1409355,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "swing": {
+          "exact": true,
+          "samples": 61,
+          "strikes": 2,
+          "film": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e",
+          "seconds": 2.427,
+          "performance": "a4f77bc0f3da1f896bb13dc4e8128b09c64f95066fe267166d44c86aa6795dd6"
+        },
+        "travel": {
+          "exact": true,
+          "count": 3,
+          "takes": [
+            "clamber",
+            "skid",
+            "steer"
+          ],
+          "seconds": 0.02,
+          "performance": "954c42d28a0b1ee28b214511f874c9810d451c51274270ca8b495baeba0e4965"
+        }
+      },
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "workers": 12
+    },
+    {
+      "streams": 2,
+      "elapsed": 24.447,
+      "sha256": "a855c53c5a335f6fb873109f97ea9d14063b29dc95f919e11e9a23d66a17ae94",
+      "last_observation": 23.707,
+      "tests": {
+        "observations": {
+          "count": 40,
+          "fields": [
+            "calib",
+            "film",
+            "fps",
+            "front_conf",
+            "front_uv",
+            "names",
+            "reader",
+            "side_conf",
+            "side_uv"
+          ],
+          "values": 685760,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "poses": {
+          "count": 40,
+          "fields": [
+            "framing",
+            "keys",
+            "observations",
+            "points",
+            "positions",
+            "rotations",
+            "timeline",
+            "weights",
+            "zoom"
+          ],
+          "values": 2416440,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "animation": {
+          "count": 51,
+          "fields": [
+            "gun",
+            "positions",
+            "prop",
+            "q",
+            "rotations",
+            "scale"
+          ],
+          "values": 1409355,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "swing": {
+          "exact": true,
+          "samples": 61,
+          "strikes": 2,
+          "film": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e",
+          "seconds": 2.599,
+          "performance": "a4f77bc0f3da1f896bb13dc4e8128b09c64f95066fe267166d44c86aa6795dd6"
+        },
+        "travel": {
+          "exact": true,
+          "count": 3,
+          "takes": [
+            "clamber",
+            "skid",
+            "steer"
+          ],
+          "seconds": 0.018,
+          "performance": "954c42d28a0b1ee28b214511f874c9810d451c51274270ca8b495baeba0e4965"
+        }
+      },
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "workers": 12
+    },
+    {
+      "streams": 4,
+      "elapsed": 25.536,
+      "sha256": "a15b91f339362cffa75413f7b3e63df0ec1a71f4efaa025c6d9767164af02864",
+      "last_observation": 24.73,
+      "tests": {
+        "observations": {
+          "count": 40,
+          "fields": [
+            "calib",
+            "film",
+            "fps",
+            "front_conf",
+            "front_uv",
+            "names",
+            "reader",
+            "side_conf",
+            "side_uv"
+          ],
+          "values": 685760,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "poses": {
+          "count": 40,
+          "fields": [
+            "framing",
+            "keys",
+            "observations",
+            "points",
+            "positions",
+            "rotations",
+            "timeline",
+            "weights",
+            "zoom"
+          ],
+          "values": 2416440,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "animation": {
+          "count": 51,
+          "fields": [
+            "gun",
+            "positions",
+            "prop",
+            "q",
+            "rotations",
+            "scale"
+          ],
+          "values": 1409355,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "swing": {
+          "exact": true,
+          "samples": 61,
+          "strikes": 2,
+          "film": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e",
+          "seconds": 2.581,
+          "performance": "a4f77bc0f3da1f896bb13dc4e8128b09c64f95066fe267166d44c86aa6795dd6"
+        },
+        "travel": {
+          "exact": true,
+          "count": 3,
+          "takes": [
+            "clamber",
+            "skid",
+            "steer"
+          ],
+          "seconds": 0.019,
+          "performance": "954c42d28a0b1ee28b214511f874c9810d451c51274270ca8b495baeba0e4965"
+        }
+      },
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "workers": 12
+    },
+    {
+      "streams": 8,
+      "elapsed": 27.92,
+      "sha256": "13c5df6e057a01c3e81930e07cc523e2531a2045a07b1c92bb7293c19001dd5b",
+      "last_observation": 26.971,
+      "tests": {
+        "observations": {
+          "count": 40,
+          "fields": [
+            "calib",
+            "film",
+            "fps",
+            "front_conf",
+            "front_uv",
+            "names",
+            "reader",
+            "side_conf",
+            "side_uv"
+          ],
+          "values": 685760,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "poses": {
+          "count": 40,
+          "fields": [
+            "framing",
+            "keys",
+            "observations",
+            "points",
+            "positions",
+            "rotations",
+            "timeline",
+            "weights",
+            "zoom"
+          ],
+          "values": 2416440,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "animation": {
+          "count": 51,
+          "fields": [
+            "gun",
+            "positions",
+            "prop",
+            "q",
+            "rotations",
+            "scale"
+          ],
+          "values": 1409355,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "swing": {
+          "exact": true,
+          "samples": 61,
+          "strikes": 2,
+          "film": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e",
+          "seconds": 2.639,
+          "performance": "a4f77bc0f3da1f896bb13dc4e8128b09c64f95066fe267166d44c86aa6795dd6"
+        },
+        "travel": {
+          "exact": true,
+          "count": 3,
+          "takes": [
+            "clamber",
+            "skid",
+            "steer"
+          ],
+          "seconds": 0.018,
+          "performance": "954c42d28a0b1ee28b214511f874c9810d451c51274270ca8b495baeba0e4965"
+        }
+      },
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "workers": 12
+    },
+    {
+      "streams": 1,
+      "elapsed": 24.112,
+      "sha256": "638e45df074be0cfa06c01eeff439efbd5f257d7b5508727b5737593f765b56e",
+      "last_observation": 23.514,
+      "tests": {
+        "observations": {
+          "count": 40,
+          "fields": [
+            "calib",
+            "film",
+            "fps",
+            "front_conf",
+            "front_uv",
+            "names",
+            "reader",
+            "side_conf",
+            "side_uv"
+          ],
+          "values": 685760,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "poses": {
+          "count": 40,
+          "fields": [
+            "framing",
+            "keys",
+            "observations",
+            "points",
+            "positions",
+            "rotations",
+            "timeline",
+            "weights",
+            "zoom"
+          ],
+          "values": 2416440,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "animation": {
+          "count": 51,
+          "fields": [
+            "gun",
+            "positions",
+            "prop",
+            "q",
+            "rotations",
+            "scale"
+          ],
+          "values": 1409355,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "swing": {
+          "exact": true,
+          "samples": 61,
+          "strikes": 2,
+          "film": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e",
+          "seconds": 2.629,
+          "performance": "a4f77bc0f3da1f896bb13dc4e8128b09c64f95066fe267166d44c86aa6795dd6"
+        },
+        "travel": {
+          "exact": true,
+          "count": 3,
+          "takes": [
+            "clamber",
+            "skid",
+            "steer"
+          ],
+          "seconds": 0.019,
+          "performance": "954c42d28a0b1ee28b214511f874c9810d451c51274270ca8b495baeba0e4965"
+        }
+      },
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "workers": 12
+    },
+    {
+      "streams": 2,
+      "elapsed": 24.373,
+      "sha256": "bf677028510daf11147ea8f1137bc95cf7072e629f21c009006bb86029217322",
+      "last_observation": 23.686,
+      "tests": {
+        "observations": {
+          "count": 40,
+          "fields": [
+            "calib",
+            "film",
+            "fps",
+            "front_conf",
+            "front_uv",
+            "names",
+            "reader",
+            "side_conf",
+            "side_uv"
+          ],
+          "values": 685760,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "poses": {
+          "count": 40,
+          "fields": [
+            "framing",
+            "keys",
+            "observations",
+            "points",
+            "positions",
+            "rotations",
+            "timeline",
+            "weights",
+            "zoom"
+          ],
+          "values": 2416440,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "animation": {
+          "count": 51,
+          "fields": [
+            "gun",
+            "positions",
+            "prop",
+            "q",
+            "rotations",
+            "scale"
+          ],
+          "values": 1409355,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "swing": {
+          "exact": true,
+          "samples": 61,
+          "strikes": 2,
+          "film": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e",
+          "seconds": 2.636,
+          "performance": "a4f77bc0f3da1f896bb13dc4e8128b09c64f95066fe267166d44c86aa6795dd6"
+        },
+        "travel": {
+          "exact": true,
+          "count": 3,
+          "takes": [
+            "clamber",
+            "skid",
+            "steer"
+          ],
+          "seconds": 0.019,
+          "performance": "954c42d28a0b1ee28b214511f874c9810d451c51274270ca8b495baeba0e4965"
+        }
+      },
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "workers": 12
+    },
+    {
+      "streams": 4,
+      "elapsed": 24.979,
+      "sha256": "0427254c11b3f223cc2439b9999516d7b3c6008ce7af66077d39ffe0f4715fd5",
+      "last_observation": 24.156,
+      "tests": {
+        "observations": {
+          "count": 40,
+          "fields": [
+            "calib",
+            "film",
+            "fps",
+            "front_conf",
+            "front_uv",
+            "names",
+            "reader",
+            "side_conf",
+            "side_uv"
+          ],
+          "values": 685760,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "poses": {
+          "count": 40,
+          "fields": [
+            "framing",
+            "keys",
+            "observations",
+            "points",
+            "positions",
+            "rotations",
+            "timeline",
+            "weights",
+            "zoom"
+          ],
+          "values": 2416440,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "animation": {
+          "count": 51,
+          "fields": [
+            "gun",
+            "positions",
+            "prop",
+            "q",
+            "rotations",
+            "scale"
+          ],
+          "values": 1409355,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "swing": {
+          "exact": true,
+          "samples": 61,
+          "strikes": 2,
+          "film": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e",
+          "seconds": 2.645,
+          "performance": "a4f77bc0f3da1f896bb13dc4e8128b09c64f95066fe267166d44c86aa6795dd6"
+        },
+        "travel": {
+          "exact": true,
+          "count": 3,
+          "takes": [
+            "clamber",
+            "skid",
+            "steer"
+          ],
+          "seconds": 0.02,
+          "performance": "954c42d28a0b1ee28b214511f874c9810d451c51274270ca8b495baeba0e4965"
+        }
+      },
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "workers": 12
+    },
+    {
+      "streams": 8,
+      "elapsed": 27.047,
+      "sha256": "c532638349eace8d5ffddd7cc53d8df7fd8509590e62a45a4b1b8bd85756eca7",
+      "last_observation": 26.149,
+      "tests": {
+        "observations": {
+          "count": 40,
+          "fields": [
+            "calib",
+            "film",
+            "fps",
+            "front_conf",
+            "front_uv",
+            "names",
+            "reader",
+            "side_conf",
+            "side_uv"
+          ],
+          "values": 685760,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "poses": {
+          "count": 40,
+          "fields": [
+            "framing",
+            "keys",
+            "observations",
+            "points",
+            "positions",
+            "rotations",
+            "timeline",
+            "weights",
+            "zoom"
+          ],
+          "values": 2416440,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "animation": {
+          "count": 51,
+          "fields": [
+            "gun",
+            "positions",
+            "prop",
+            "q",
+            "rotations",
+            "scale"
+          ],
+          "values": 1409355,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "swing": {
+          "exact": true,
+          "samples": 61,
+          "strikes": 2,
+          "film": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e",
+          "seconds": 2.479,
+          "performance": "a4f77bc0f3da1f896bb13dc4e8128b09c64f95066fe267166d44c86aa6795dd6"
+        },
+        "travel": {
+          "exact": true,
+          "count": 3,
+          "takes": [
+            "clamber",
+            "skid",
+            "steer"
+          ],
+          "seconds": 0.019,
+          "performance": "954c42d28a0b1ee28b214511f874c9810d451c51274270ca8b495baeba0e4965"
+        }
+      },
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "workers": 12
+    },
+    {
+      "streams": 1,
+      "elapsed": 24.139,
+      "sha256": "939c63c81b39756e3604ae95741dbcaf0a493a366ccca5c9d060a42ab9373f26",
+      "last_observation": 23.523,
+      "tests": {
+        "observations": {
+          "count": 40,
+          "fields": [
+            "calib",
+            "film",
+            "fps",
+            "front_conf",
+            "front_uv",
+            "names",
+            "reader",
+            "side_conf",
+            "side_uv"
+          ],
+          "values": 685760,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "poses": {
+          "count": 40,
+          "fields": [
+            "framing",
+            "keys",
+            "observations",
+            "points",
+            "positions",
+            "rotations",
+            "timeline",
+            "weights",
+            "zoom"
+          ],
+          "values": 2416440,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "animation": {
+          "count": 51,
+          "fields": [
+            "gun",
+            "positions",
+            "prop",
+            "q",
+            "rotations",
+            "scale"
+          ],
+          "values": 1409355,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "swing": {
+          "exact": true,
+          "samples": 61,
+          "strikes": 2,
+          "film": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e",
+          "seconds": 2.549,
+          "performance": "a4f77bc0f3da1f896bb13dc4e8128b09c64f95066fe267166d44c86aa6795dd6"
+        },
+        "travel": {
+          "exact": true,
+          "count": 3,
+          "takes": [
+            "clamber",
+            "skid",
+            "steer"
+          ],
+          "seconds": 0.019,
+          "performance": "954c42d28a0b1ee28b214511f874c9810d451c51274270ca8b495baeba0e4965"
+        }
+      },
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "workers": 12
+    },
+    {
+      "streams": 2,
+      "elapsed": 24.663,
+      "sha256": "ad51df0ffe01146e77b16e43ecd01dc2617b2125988edba6424cd087d7814633",
+      "last_observation": 23.923,
+      "tests": {
+        "observations": {
+          "count": 40,
+          "fields": [
+            "calib",
+            "film",
+            "fps",
+            "front_conf",
+            "front_uv",
+            "names",
+            "reader",
+            "side_conf",
+            "side_uv"
+          ],
+          "values": 685760,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "poses": {
+          "count": 40,
+          "fields": [
+            "framing",
+            "keys",
+            "observations",
+            "points",
+            "positions",
+            "rotations",
+            "timeline",
+            "weights",
+            "zoom"
+          ],
+          "values": 2416440,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "animation": {
+          "count": 51,
+          "fields": [
+            "gun",
+            "positions",
+            "prop",
+            "q",
+            "rotations",
+            "scale"
+          ],
+          "values": 1409355,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "swing": {
+          "exact": true,
+          "samples": 61,
+          "strikes": 2,
+          "film": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e",
+          "seconds": 2.569,
+          "performance": "a4f77bc0f3da1f896bb13dc4e8128b09c64f95066fe267166d44c86aa6795dd6"
+        },
+        "travel": {
+          "exact": true,
+          "count": 3,
+          "takes": [
+            "clamber",
+            "skid",
+            "steer"
+          ],
+          "seconds": 0.019,
+          "performance": "954c42d28a0b1ee28b214511f874c9810d451c51274270ca8b495baeba0e4965"
+        }
+      },
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "workers": 12
+    },
+    {
+      "streams": 4,
+      "elapsed": 25.132,
+      "sha256": "35ecfa5ac83af8de3f8346f7f6dd29200b2f02f486ade61e7bcfaf2899f293a8",
+      "last_observation": 24.322,
+      "tests": {
+        "observations": {
+          "count": 40,
+          "fields": [
+            "calib",
+            "film",
+            "fps",
+            "front_conf",
+            "front_uv",
+            "names",
+            "reader",
+            "side_conf",
+            "side_uv"
+          ],
+          "values": 685760,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "poses": {
+          "count": 40,
+          "fields": [
+            "framing",
+            "keys",
+            "observations",
+            "points",
+            "positions",
+            "rotations",
+            "timeline",
+            "weights",
+            "zoom"
+          ],
+          "values": 2416440,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "animation": {
+          "count": 51,
+          "fields": [
+            "gun",
+            "positions",
+            "prop",
+            "q",
+            "rotations",
+            "scale"
+          ],
+          "values": 1409355,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "swing": {
+          "exact": true,
+          "samples": 61,
+          "strikes": 2,
+          "film": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e",
+          "seconds": 2.636,
+          "performance": "a4f77bc0f3da1f896bb13dc4e8128b09c64f95066fe267166d44c86aa6795dd6"
+        },
+        "travel": {
+          "exact": true,
+          "count": 3,
+          "takes": [
+            "clamber",
+            "skid",
+            "steer"
+          ],
+          "seconds": 0.019,
+          "performance": "954c42d28a0b1ee28b214511f874c9810d451c51274270ca8b495baeba0e4965"
+        }
+      },
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "workers": 12
+    },
+    {
+      "streams": 8,
+      "elapsed": 26.76,
+      "sha256": "86ad965284e3dab66637e1a3f40c42afada1028b1ce5647958d6039cfc8869c7",
+      "last_observation": 25.96,
+      "tests": {
+        "observations": {
+          "count": 40,
+          "fields": [
+            "calib",
+            "film",
+            "fps",
+            "front_conf",
+            "front_uv",
+            "names",
+            "reader",
+            "side_conf",
+            "side_uv"
+          ],
+          "values": 685760,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "poses": {
+          "count": 40,
+          "fields": [
+            "framing",
+            "keys",
+            "observations",
+            "points",
+            "positions",
+            "rotations",
+            "timeline",
+            "weights",
+            "zoom"
+          ],
+          "values": 2416440,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "animation": {
+          "count": 51,
+          "fields": [
+            "gun",
+            "positions",
+            "prop",
+            "q",
+            "rotations",
+            "scale"
+          ],
+          "values": 1409355,
+          "exact": true,
+          "legacyNeutral": 0
+        },
+        "swing": {
+          "exact": true,
+          "samples": 61,
+          "strikes": 2,
+          "film": "b1669623cc4aeacb16d8a1564c74762f5359d3de80ffdc7f4072f23b2c20cb7e",
+          "seconds": 2.563,
+          "performance": "a4f77bc0f3da1f896bb13dc4e8128b09c64f95066fe267166d44c86aa6795dd6"
+        },
+        "travel": {
+          "exact": true,
+          "count": 3,
+          "takes": [
+            "clamber",
+            "skid",
+            "steer"
+          ],
+          "seconds": 0.019,
+          "performance": "954c42d28a0b1ee28b214511f874c9810d451c51274270ca8b495baeba0e4965"
+        }
+      },
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "workers": 12
+    }
+  ],
+  "travel": "954c42d28a0b1ee28b214511f874c9810d451c51274270ca8b495baeba0e4965",
+  "timeline": [
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 0,
+      "stage": "queue",
+      "message": "Waiting for Sabin",
+      "fraction": 0.001,
+      "at": 1798235445.7589846
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 0,
+      "stage": "concept",
+      "message": "Sketching the character",
+      "fraction": 0.012,
+      "seconds": 2309,
+      "at": 1798235445.7782395
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 0,
+      "stage": "mesh",
+      "message": "Sculpting Honey Hare",
+      "fraction": 0.075,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "concept",
+      "attempt": 1,
+      "seconds": 2161,
+      "at": 1798235635.4310873
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 0,
+      "stage": "rig",
+      "message": "Fitting the biped skeleton",
+      "fraction": 0.16,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "concept",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 2028,
+      "at": 1798235743.9820545
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 0,
+      "stage": "rig",
+      "message": "Checking the face and helmet",
+      "fraction": 0.17,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 2028,
+      "at": 1798235754.983885
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 0,
+      "stage": "samples",
+      "message": "Checking joint placement",
+      "fraction": 0.183,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 2073,
+      "at": 1798235785.2195952
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 0,
+      "stage": "reader",
+      "message": "Teaching Sabin to track Honey Hare",
+      "fraction": 0.205,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 2058,
+      "at": 1798235797.9490266
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 0,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  0 / 44",
+      "fraction": 0.31,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1833,
+      "at": 1798235919.068251
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 1,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  1 / 44",
+      "fraction": 0.3209772727272727,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1703,
+      "at": 1798236059.2136443
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 2,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  2 / 44",
+      "fraction": 0.33195454545454545,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1668,
+      "at": 1798236091.2545493
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 3,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  3 / 44",
+      "fraction": 0.34293181818181817,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1633,
+      "at": 1798236123.2925246
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 4,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  4 / 44",
+      "fraction": 0.3539090909090909,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1529,
+      "at": 1798236159.3450549
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 5,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  5 / 44",
+      "fraction": 0.3648863636363636,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1522,
+      "at": 1798236195.3853374
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 6,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  6 / 44",
+      "fraction": 0.37586363636363634,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1508,
+      "at": 1798236231.4246807
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 7,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  7 / 44",
+      "fraction": 0.38684090909090907,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1484,
+      "at": 1798236267.4647124
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 8,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  8 / 44",
+      "fraction": 0.3978181818181818,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1463,
+      "at": 1798236303.50684
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 9,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  9 / 44",
+      "fraction": 0.4087954545454545,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1435,
+      "at": 1798236339.549718
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 10,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  10 / 44",
+      "fraction": 0.4197727272727273,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1419,
+      "at": 1798236375.5932155
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 11,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  11 / 44",
+      "fraction": 0.43074999999999997,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1365,
+      "at": 1798236407.6298373
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 12,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  12 / 44",
+      "fraction": 0.44172727272727275,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1326,
+      "at": 1798236443.6691272
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 13,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  13 / 44",
+      "fraction": 0.4527045454545454,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1286,
+      "at": 1798236475.7019417
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 14,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  14 / 44",
+      "fraction": 0.4636818181818182,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1251,
+      "at": 1798236507.7401867
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 15,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  15 / 44",
+      "fraction": 0.4746590909090909,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1210,
+      "at": 1798236539.7736099
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 16,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  16 / 44",
+      "fraction": 0.48563636363636364,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1162,
+      "at": 1798236571.806685
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 17,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  17 / 44",
+      "fraction": 0.49661363636363637,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1113,
+      "at": 1798236607.8483875
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 18,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  18 / 44",
+      "fraction": 0.5075909090909091,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1073,
+      "at": 1798236643.8908072
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 19,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  19 / 44",
+      "fraction": 0.5185681818181818,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1035,
+      "at": 1798236675.926116
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 20,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  20 / 44",
+      "fraction": 0.5295454545454545,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 1001,
+      "at": 1798236711.967543
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 21,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  21 / 44",
+      "fraction": 0.5405227272727272,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 965,
+      "at": 1798236744.0056891
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 22,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  22 / 44",
+      "fraction": 0.5515,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 934,
+      "at": 1798236780.04384
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 23,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  23 / 44",
+      "fraction": 0.5624772727272727,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 905,
+      "at": 1798236816.084079
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 24,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  24 / 44",
+      "fraction": 0.5734545454545454,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 875,
+      "at": 1798236852.1258783
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 25,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  25 / 44",
+      "fraction": 0.5844318181818182,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 848,
+      "at": 1798236884.1622806
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 26,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  26 / 44",
+      "fraction": 0.5954090909090909,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 819,
+      "at": 1798236920.2044892
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 27,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  27 / 44",
+      "fraction": 0.6063863636363637,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 784,
+      "at": 1798236956.2448597
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 28,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  28 / 44",
+      "fraction": 0.6173636363636363,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 751,
+      "at": 1798236992.287265
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 29,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  29 / 44",
+      "fraction": 0.6283409090909091,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 718,
+      "at": 1798237028.330588
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 30,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  30 / 44",
+      "fraction": 0.6393181818181819,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 685,
+      "at": 1798237064.3730145
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 31,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  31 / 44",
+      "fraction": 0.6502954545454545,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 653,
+      "at": 1798237100.4127626
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 32,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  32 / 44",
+      "fraction": 0.6612727272727272,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 618,
+      "at": 1798237132.4508674
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 33,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  33 / 44",
+      "fraction": 0.67225,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 582,
+      "at": 1798237164.4859316
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 34,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  34 / 44",
+      "fraction": 0.6832272727272728,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 544,
+      "at": 1798237196.525458
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 35,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  35 / 44",
+      "fraction": 0.6942045454545455,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 508,
+      "at": 1798237232.5698187
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 36,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  36 / 44",
+      "fraction": 0.7051818181818181,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 472,
+      "at": 1798237264.60717
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 37,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  37 / 44",
+      "fraction": 0.7161590909090909,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 435,
+      "at": 1798237300.6515553
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 38,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  38 / 44",
+      "fraction": 0.7271363636363637,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 400,
+      "at": 1798237336.6969852
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 39,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  39 / 44",
+      "fraction": 0.7381136363636364,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 365,
+      "at": 1798237372.7418659
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 40,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  40 / 44",
+      "fraction": 0.749090909090909,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 331,
+      "at": 1798237408.785979
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 41,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  41 / 44",
+      "fraction": 0.7600681818181818,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 297,
+      "at": 1798237444.8189547
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 42,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  42 / 44",
+      "fraction": 0.7710454545454545,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 263,
+      "at": 1798237480.8626063
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 43,
+      "stage": "video",
+      "message": "Filming Honey Hare  \u00b7  43 / 44",
+      "fraction": 0.7820227272727273,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 229,
+      "at": 1798237516.9059875
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 44,
+      "stage": "track",
+      "message": "Reading the eye close-ups",
+      "fraction": 0.794,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 208,
+      "at": 1798237548.9087713
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 44,
+      "stage": "track",
+      "message": "Fitting expressions to the skull",
+      "fraction": 0.797,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "seconds": 205,
+      "at": 1798237550.9746614
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 44,
+      "stage": "track",
+      "message": "Fitting motion  \u00b7  40 / 40",
+      "fraction": 0.907,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "tracked": 40,
+      "seconds": 92,
+      "at": 1798237557.867824
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 44,
+      "stage": "track",
+      "message": "Comparing the front and side cameras",
+      "fraction": 0.908,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "tracked": 40,
+      "seconds": 84,
+      "at": 1798237557.8776917
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 44,
+      "stage": "track",
+      "message": "Checking hand placement and hammer clearance",
+      "fraction": 0.9145,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "tracked": 40,
+      "seconds": 92,
+      "at": 1798237558.2850463
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 44,
+      "stage": "track",
+      "message": "Matching eye movement to the action",
+      "fraction": 0.915,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "tracked": 40,
+      "seconds": 78,
+      "at": 1798237564.2048857
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 44,
+      "stage": "finish",
+      "message": "Checking surface deformation",
+      "fraction": 0.916,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "tracked": 40,
+      "seconds": 32,
+      "at": 1798237595.0689442
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 44,
+      "stage": "finish",
+      "message": "Balancing footsteps and grips",
+      "fraction": 0.936,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "tracked": 40,
+      "seconds": 28,
+      "at": 1798237599.5707436
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 44,
+      "stage": "finish",
+      "message": "Reviewing the movement library",
+      "fraction": 0.967,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "tracked": 40,
+      "seconds": 16,
+      "at": 1798237612.0447674
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 44,
+      "stage": "export",
+      "message": "Packing the character",
+      "fraction": 0.985,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "tracked": 40,
+      "seconds": 9,
+      "at": 1798237630.3522892
+    },
+    {
+      "revision": 72,
+      "generator": "TRELLIS.2",
+      "films": 44,
+      "stage": "ready",
+      "message": "Honey Hare is ready",
+      "fraction": 1.0,
+      "title": "Honey Hare",
+      "rig": "biped",
+      "art": "bind",
+      "attempt": 1,
+      "repair": false,
+      "tracked": 40,
+      "result": "03b5d75467704596700aa112ee17e63dd48637f8b07f8ef835ddde9dffea5b9e",
+      "portrait": "cf68634d9e70dc79d7c71cfe1837454b3f0fc59e2030d605d69f4fc822283a63",
+      "at": 1798237637.9621089
+    }
+  ],
+  "demo": "092359f4753b561edb080733e281556075e07c3e642115560ca2d3f38de1df6c"
+}

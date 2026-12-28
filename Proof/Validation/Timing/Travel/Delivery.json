@@ -1,0 +1,341 @@
+{
+  "method": "Measured from the first status call for a finished job to the dressed model in a running Unreal Development client on the same Mac. Includes real Sabin transfers, file and profile checks and lobby polling. Each test has an empty locker, no staged portrait or package. Excludes render, discovery of job completion, distribution to match peers and game launch.",
+  "order": "Alternating client order at matched offsets from the third second in the lobby.",
+  "title": "Honey Hare",
+  "bundle": "03b5d75467704596700aa112ee17e63dd48637f8b07f8ef835ddde9dffea5b9e",
+  "bytes": 10314863,
+  "old": {
+    "runs": [
+      {
+        "test": "parcel03o0",
+        "ops": [
+          {
+            "op": "status",
+            "seconds": 0.1939,
+            "bytes": null
+          },
+          {
+            "op": "preview",
+            "seconds": 0.1909,
+            "bytes": 106255
+          },
+          {
+            "op": "portrait",
+            "seconds": 0.1792,
+            "bytes": 99334
+          },
+          {
+            "op": "result",
+            "seconds": 0.2866,
+            "bytes": 10314863
+          }
+        ],
+        "receipt_s": 0.8585,
+        "profile_s": 1.995,
+        "dressed_s": 2.123,
+        "post_download_s": 1.2645
+      },
+      {
+        "test": "parcel03o1",
+        "ops": [
+          {
+            "op": "status",
+            "seconds": 0.2213,
+            "bytes": null
+          },
+          {
+            "op": "preview",
+            "seconds": 0.205,
+            "bytes": 106255
+          },
+          {
+            "op": "portrait",
+            "seconds": 0.1989,
+            "bytes": 99334
+          },
+          {
+            "op": "result",
+            "seconds": 0.2937,
+            "bytes": 10314863
+          }
+        ],
+        "receipt_s": 0.9265,
+        "profile_s": 2.3208,
+        "dressed_s": 2.4538,
+        "post_download_s": 1.5273
+      },
+      {
+        "test": "parcel03o2",
+        "ops": [
+          {
+            "op": "status",
+            "seconds": 0.1856,
+            "bytes": null
+          },
+          {
+            "op": "preview",
+            "seconds": 0.1809,
+            "bytes": 106255
+          },
+          {
+            "op": "portrait",
+            "seconds": 0.1902,
+            "bytes": 99334
+          },
+          {
+            "op": "result",
+            "seconds": 0.2839,
+            "bytes": 10314863
+          }
+        ],
+        "receipt_s": 0.8479,
+        "profile_s": 2.0076,
+        "dressed_s": 2.1346,
+        "post_download_s": 1.2867
+      },
+      {
+        "test": "parcel03o3",
+        "ops": [
+          {
+            "op": "status",
+            "seconds": 0.1935,
+            "bytes": null
+          },
+          {
+            "op": "preview",
+            "seconds": 0.1837,
+            "bytes": 106255
+          },
+          {
+            "op": "portrait",
+            "seconds": 0.19,
+            "bytes": 99334
+          },
+          {
+            "op": "result",
+            "seconds": 0.3044,
+            "bytes": 10314863
+          }
+        ],
+        "receipt_s": 0.8792,
+        "profile_s": 2.5898,
+        "dressed_s": 2.7258,
+        "post_download_s": 1.8466
+      },
+      {
+        "test": "parcel03o4",
+        "ops": [
+          {
+            "op": "status",
+            "seconds": 0.1977,
+            "bytes": null
+          },
+          {
+            "op": "preview",
+            "seconds": 0.1872,
+            "bytes": 106255
+          },
+          {
+            "op": "portrait",
+            "seconds": 0.1843,
+            "bytes": 99334
+          },
+          {
+            "op": "result",
+            "seconds": 0.2956,
+            "bytes": 10314863
+          }
+        ],
+        "receipt_s": 0.8719,
+        "profile_s": 2.2289,
+        "dressed_s": 2.3629,
+        "post_download_s": 1.491
+      },
+      {
+        "test": "parcel03o5",
+        "ops": [
+          {
+            "op": "status",
+            "seconds": 0.2836,
+            "bytes": null
+          },
+          {
+            "op": "preview",
+            "seconds": 0.1908,
+            "bytes": 106255
+          },
+          {
+            "op": "portrait",
+            "seconds": 0.1818,
+            "bytes": 99334
+          },
+          {
+            "op": "result",
+            "seconds": 0.3118,
+            "bytes": 10314863
+          }
+        ],
+        "receipt_s": 0.9761,
+        "profile_s": 1.81,
+        "dressed_s": 1.942,
+        "post_download_s": 0.9659
+      }
+    ],
+    "client": "c9d0229734a4fc46ca1bb0c1ae75f6b65b73e5b1c679ad09c18bb2289c0a2bf2",
+    "receipt_median_s": 0.8756,
+    "median_s": 2.2487,
+    "slowest_s": 2.7258
+  },
+  "new": {
+    "runs": [
+      {
+        "test": "parcel03n0",
+        "ops": [
+          {
+            "op": "status",
+            "seconds": 0.2618,
+            "bytes": null
+          },
+          {
+            "op": "portrait",
+            "seconds": 0.1993,
+            "bytes": 99334
+          },
+          {
+            "op": "result",
+            "seconds": 0.3187,
+            "bytes": 10314863
+          }
+        ],
+        "receipt_s": 0.5879,
+        "profile_s": 1.5696,
+        "dressed_s": 1.6926,
+        "post_download_s": 1.1047
+      },
+      {
+        "test": "parcel03n1",
+        "ops": [
+          {
+            "op": "status",
+            "seconds": 0.1874,
+            "bytes": null
+          },
+          {
+            "op": "portrait",
+            "seconds": 0.2066,
+            "bytes": 99334
+          },
+          {
+            "op": "result",
+            "seconds": 0.3096,
+            "bytes": 10314863
+          }
+        ],
+        "receipt_s": 0.5045,
+        "profile_s": 1.2838,
+        "dressed_s": 1.3968,
+        "post_download_s": 0.8923
+      },
+      {
+        "test": "parcel03n2",
+        "ops": [
+          {
+            "op": "status",
+            "seconds": 0.2232,
+            "bytes": null
+          },
+          {
+            "op": "portrait",
+            "seconds": 0.1869,
+            "bytes": 99334
+          },
+          {
+            "op": "result",
+            "seconds": 0.3053,
+            "bytes": 10314863
+          }
+        ],
+        "receipt_s": 0.536,
+        "profile_s": 1.2075,
+        "dressed_s": 1.3225,
+        "post_download_s": 0.7865
+      },
+      {
+        "test": "parcel03n3",
+        "ops": [
+          {
+            "op": "status",
+            "seconds": 0.1786,
+            "bytes": null
+          },
+          {
+            "op": "portrait",
+            "seconds": 0.1904,
+            "bytes": 99334
+          },
+          {
+            "op": "result",
+            "seconds": 0.2948,
+            "bytes": 10314863
+          }
+        ],
+        "receipt_s": 0.4803,
+        "profile_s": 1.3666,
+        "dressed_s": 1.4936,
+        "post_download_s": 1.0133
+      },
+      {
+        "test": "parcel03n4",
+        "ops": [
+          {
+            "op": "status",
+            "seconds": 0.3064,
+            "bytes": null
+          },
+          {
+            "op": "portrait",
+            "seconds": 0.1798,
+            "bytes": 99334
+          },
+          {
+            "op": "result",
+            "seconds": 0.3049,
+            "bytes": 10314863
+          }
+        ],
+        "receipt_s": 0.6221,
+        "profile_s": 1.4386,
+        "dressed_s": 1.5576,
+        "post_download_s": 0.9355
+      },
+      {
+        "test": "parcel03n5",
+        "ops": [
+          {
+            "op": "status",
+            "seconds": 0.1838,
+            "bytes": null
+          },
+          {
+            "op": "portrait",
+            "seconds": 0.1882,
+            "bytes": 99334
+          },
+          {
+            "op": "result",
+            "seconds": 0.3048,
+            "bytes": 10314863
+          }
+        ],
+        "receipt_s": 0.4953,
+        "profile_s": 1.3749,
+        "dressed_s": 1.4899,
+        "post_download_s": 0.9946
+      }
+    ],
+    "client": "76ec809495e65931968cc1b478d34403e959971b80744bcc989d5ddca5bcba69",
+    "receipt_median_s": 0.5202,
+    "median_s": 1.4918,
+    "slowest_s": 1.6926
+  }
+}

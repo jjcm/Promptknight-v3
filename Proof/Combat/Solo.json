@@ -1,0 +1,64 @@
+[
+  {
+    "seed": 324,
+    "storm_speed": 5.0,
+    "rendered": false,
+    "mode": "Solo, automated player and 99 bots",
+    "skin": "sol",
+    "place": 49,
+    "eliminations": 0,
+    "destination": "Blender",
+    "eliminations_checked": 99,
+    "players_carrying_loot": 85,
+    "dropped_items": 164,
+    "dropped_guns": 126,
+    "dropped_nectar": 38,
+    "dropped_rounds": 7177,
+    "drops_by_gun_rarity": {
+      "common": 102,
+      "uncommon": 21,
+      "rare": 3,
+      "epic": 0,
+      "legendary": 0
+    },
+    "collected_from_players": {
+      "guns": 16,
+      "nectar": 5
+    },
+    "total_pickups": 299,
+    "inventory_mismatches": 0,
+    "duplicate_pickups": 0,
+    "in_flight_pickups": 0
+  },
+  {
+    "seed": 325,
+    "storm_speed": 5.0,
+    "rendered": false,
+    "mode": "Solo, automated player and 99 bots",
+    "skin": "sumi",
+    "place": 3,
+    "eliminations": 0,
+    "destination": "Blender",
+    "eliminations_checked": 99,
+    "players_carrying_loot": 83,
+    "dropped_items": 180,
+    "dropped_guns": 144,
+    "dropped_nectar": 36,
+    "dropped_rounds": 8171,
+    "drops_by_gun_rarity": {
+      "common": 122,
+      "uncommon": 17,
+      "rare": 4,
+      "epic": 1,
+      "legendary": 0
+    },
+    "collected_from_players": {
+      "guns": 34,
+      "nectar": 7
+    },
+    "total_pickups": 323,
+    "inventory_mismatches": 0,
+    "duplicate_pickups": 0,
+    "in_flight_pickups": 0
+  }
+]

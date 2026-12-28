@@ -212,7 +212,7 @@ function jobDetail(j){
  <div class="eta">${icon('time')}<div>${j.online?`<strong>${minutes(j.seconds)} left</strong><small>Estimated finish · ${dateText(j.eta)}</small>`:'The worker is offline. Your place is saved.'}</div></div>`}
  <div class="stack">
  ${checkout?`<button class="btn primary lime" data-action="checkout" data-key="${j.id}">Return to checkout ${icon('arrow')}</button>`:''}
- ${checkout||j.lane==='free'&&j.state==='queued'?`<button class="btn outline" data-action="cancelJob" data-key="${j.id}">Cancel request</button>`:''}
+ ${checkout||j.lane==='free'&&['queued','working'].includes(j.state)?`<button class="btn outline" data-action="cancelJob" data-key="${j.id}">Cancel request</button>`:''}
  </div></div>`
 }
 function showcase(){
@@ -524,7 +524,7 @@ async function action(el){
    $('#prompt').focus()
  }
  if(op==='checkout')return goStripe(await api('skins/'+key+'/checkout',{}))
- if(op==='cancelJob')return popup(`<h2>Cancel this request?</h2><p>You’ll give up your place. Your reference will be removed from the queue.</p><button data-action="confirmCancel" data-key="${key}" class="btn lime">Cancel request</button>`)
+ if(op==='cancelJob')return popup(`<h2>Cancel this request?</h2><p>${currentJob()?.state==='working'?'The studio will stop creating this skin. You’ll lose the work so far.':'You’ll give up your place.'} Any reference will be removed from the queue.</p><button data-action="confirmCancel" data-key="${key}" class="btn lime">Cancel request</button>`)
  if(op==='confirmCancel'){ await api('skins/'+key+'/cancel',{});return go('/studio',true) }
  if(op==='social'){
     if(['kick','remove'].includes(verb)){

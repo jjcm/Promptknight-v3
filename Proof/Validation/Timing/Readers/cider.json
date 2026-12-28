@@ -1,0 +1,1794 @@
+{
+  "version": 1,
+  "training": {
+    "baseline": {
+      "front": 12.866898536682129,
+      "side": 19.113073348999023
+    },
+    "initial_p95": 47.14823913574219,
+    "after": [
+      {
+        "epoch": 0,
+        "means": {
+          "front": 3.2596027851104736,
+          "side": 4.553715705871582
+        },
+        "p95": 10.399147033691406,
+        "elapsed": 30.04
+      },
+      {
+        "epoch": 1,
+        "means": {
+          "front": 2.8291728496551514,
+          "side": 3.9901342391967773
+        },
+        "p95": 9.105459213256836,
+        "elapsed": 57.18
+      },
+      {
+        "epoch": 2,
+        "means": {
+          "front": 2.536900281906128,
+          "side": 3.627041816711426
+        },
+        "p95": 8.315885543823242,
+        "elapsed": 84.58
+      },
+      {
+        "epoch": 3,
+        "means": {
+          "front": 2.428030014038086,
+          "side": 3.574431896209717
+        },
+        "p95": 8.193401336669922,
+        "elapsed": 112.09
+      },
+      {
+        "epoch": 4,
+        "means": {
+          "front": 2.289771318435669,
+          "side": 3.429875612258911
+        },
+        "p95": 7.915189266204834,
+        "elapsed": 139.76
+      },
+      {
+        "epoch": 5,
+        "means": {
+          "front": 2.2653801441192627,
+          "side": 3.2821125984191895
+        },
+        "p95": 7.646461486816406,
+        "elapsed": 167.58
+      },
+      {
+        "epoch": 6,
+        "means": {
+          "front": 2.1305384635925293,
+          "side": 3.2911927700042725
+        },
+        "p95": 7.574256420135498,
+        "elapsed": 195.41
+      },
+      {
+        "epoch": 7,
+        "means": {
+          "front": 2.077815294265747,
+          "side": 3.15486478805542
+        },
+        "p95": 7.307438850402832,
+        "elapsed": 223.19
+      },
+      {
+        "epoch": 8,
+        "means": {
+          "front": 2.0580692291259766,
+          "side": 3.0986597537994385
+        },
+        "p95": 7.268327713012695,
+        "elapsed": 250.96
+      }
+    ],
+    "count": 2016,
+    "validation": 135,
+    "family": "coils",
+    "selected": 8,
+    "checkpoint": "94fae219769e9b3794fd067fd294c72681609ebef8c6f7f934e53cdec67ad28e"
+  },
+  "short": {
+    "baseline": {
+      "front": 12.864567756652832,
+      "side": 19.171245574951172
+    },
+    "initial_p95": 47.177947998046875,
+    "after": [
+      {
+        "epoch": 0,
+        "means": {
+          "front": 2.977891683578491,
+          "side": 4.260975360870361
+        },
+        "p95": 9.703254699707031,
+        "elapsed": 28.665
+      },
+      {
+        "epoch": 1,
+        "means": {
+          "front": 2.5706026554107666,
+          "side": 3.6807267665863037
+        },
+        "p95": 8.605835914611816,
+        "elapsed": 54.653
+      },
+      {
+        "epoch": 2,
+        "means": {
+          "front": 2.326197624206543,
+          "side": 3.4126110076904297
+        },
+        "p95": 7.787632942199707,
+        "elapsed": 81.074
+      },
+      {
+        "epoch": 3,
+        "means": {
+          "front": 2.0910191535949707,
+          "side": 3.176785469055176
+        },
+        "p95": 7.454876899719238,
+        "elapsed": 107.414
+      },
+      {
+        "epoch": 4,
+        "means": {
+          "front": 1.996671438217163,
+          "side": 3.0244174003601074
+        },
+        "p95": 7.090311050415039,
+        "elapsed": 133.766
+      }
+    ],
+    "count": 2016,
+    "validation": 135,
+    "family": "coils",
+    "schedule": {
+      "name": "short",
+      "batch": 16,
+      "main": 5,
+      "extra": 2,
+      "backbone": 1.8e-05,
+      "head": 0.00051,
+      "quality": [
+        3.12,
+        7.4
+      ],
+      "workers": 13
+    },
+    "selected": 4,
+    "seed": 1793,
+    "passes": 5,
+    "goal_met": true,
+    "checkpoint": "2efd795607e3cc83cd2bef5ba76f2dbf776812569d74bd3e93cfebb62cf15046"
+  },
+  "process": 136.74,
+  "evaluation": {
+    "actor": "p84b5636ee8714431916921b92458d96b",
+    "family": "coils",
+    "initial": "1f076046fc7e9060526d4621c0bed73c4fa6e69ab70634714167e2a2c7ce423a",
+    "before": "94fae219769e9b3794fd067fd294c72681609ebef8c6f7f934e53cdec67ad28e",
+    "after": "2efd795607e3cc83cd2bef5ba76f2dbf776812569d74bd3e93cfebb62cf15046",
+    "reference": {
+      "cameras_px": {
+        "median": 2.1835,
+        "p90": 5.1087,
+        "p95": 6.1396,
+        "p99": 8.8658,
+        "max": 9.186
+      },
+      "score": {
+        "median": 4.1611,
+        "p90": 8.543,
+        "p95": 10.9696,
+        "p99": 12.8649,
+        "max": 13.0944
+      },
+      "flagged": []
+    },
+    "trial": {
+      "cameras_px": {
+        "median": 2.1415,
+        "p90": 5.108,
+        "p95": 6.0822,
+        "p99": 8.735,
+        "max": 8.85
+      },
+      "score": {
+        "median": 4.0849,
+        "p90": 8.3029,
+        "p95": 10.7305,
+        "p99": 12.7839,
+        "max": 13.1229
+      },
+      "flagged": []
+    },
+    "takes": 36,
+    "clips": 51,
+    "seconds": 25.522,
+    "absolute_cm": {
+      "median": 0.5854,
+      "p90": 3.095,
+      "p95": 5.4676,
+      "p99": 14.4271,
+      "max": 62.0667
+    },
+    "body_relative_cm": {
+      "median": 0.6644,
+      "p90": 3.257,
+      "p95": 5.6685,
+      "p99": 14.7455,
+      "max": 62.1702
+    },
+    "rows": [
+      {
+        "action": "idle",
+        "film": "8f8062e1f402f9cda4b27027d4838dc63b63ca7279dc2790f9ec348474fee715",
+        "before": {
+          "front_px": 2.291,
+          "side_px": 2.36,
+          "low_confidence": 0.0,
+          "weighted": 2.8068,
+          "score": 4.2319,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.197,
+          "side_px": 2.331,
+          "low_confidence": 0.0,
+          "weighted": 2.7865,
+          "score": 4.1771,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.6903,
+          "p90": 2.4807,
+          "p95": 3.9083,
+          "p99": 10.0153,
+          "max": 25.0084
+        },
+        "absolute_cm": {
+          "median": 0.6411,
+          "p90": 2.4919,
+          "p95": 3.8366,
+          "p99": 9.9381,
+          "max": 24.7854
+        }
+      },
+      {
+        "action": "walk",
+        "film": "c1b059f75e8dafc984ef6c371e01c4622b8dd1301ea7f8e16e3ddf730f28568d",
+        "before": {
+          "front_px": 2.501,
+          "side_px": 2.811,
+          "low_confidence": 0.0,
+          "weighted": 3.2688,
+          "score": 4.9468,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.504,
+          "side_px": 2.818,
+          "low_confidence": 0.0,
+          "weighted": 3.2827,
+          "score": 4.9624,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.7264,
+          "p90": 3.0666,
+          "p95": 5.3475,
+          "p99": 11.1625,
+          "max": 24.2343
+        },
+        "absolute_cm": {
+          "median": 0.6715,
+          "p90": 3.0821,
+          "p95": 5.2269,
+          "p99": 11.0442,
+          "max": 23.4613
+        }
+      },
+      {
+        "action": "run",
+        "film": "d9ca965e3c7dd1c792fd0b8011d8b8930f06bf37a23c821277f0ff9162f7ef9d",
+        "before": {
+          "front_px": 3.77,
+          "side_px": 3.543,
+          "low_confidence": 0.0,
+          "weighted": 3.8502,
+          "score": 6.3073,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 3.717,
+          "side_px": 3.426,
+          "low_confidence": 0.0,
+          "weighted": 3.7863,
+          "score": 6.1992,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.906,
+          "p90": 3.8916,
+          "p95": 6.3031,
+          "p99": 12.3799,
+          "max": 22.9268
+        },
+        "absolute_cm": {
+          "median": 0.7654,
+          "p90": 3.8236,
+          "p95": 6.1595,
+          "p99": 12.0561,
+          "max": 22.9037
+        }
+      },
+      {
+        "action": "pistol",
+        "film": "90701fa581dde513153cf2c3bdb649c8c95b4ffcaccc6d8d79167f895be79f33",
+        "before": {
+          "front_px": 1.867,
+          "side_px": 1.763,
+          "low_confidence": 0.0,
+          "weighted": 2.2572,
+          "score": 3.3634,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.857,
+          "side_px": 1.811,
+          "low_confidence": 0.0,
+          "weighted": 2.2867,
+          "score": 3.3846,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.7612,
+          "p90": 2.6737,
+          "p95": 3.6411,
+          "p99": 5.8698,
+          "max": 12.6051
+        },
+        "absolute_cm": {
+          "median": 0.6049,
+          "p90": 2.5171,
+          "p95": 3.5188,
+          "p99": 6.3809,
+          "max": 13.1661
+        }
+      },
+      {
+        "action": "smg",
+        "film": "398572ea42ba590815ade73e539606779eef272f75294c66ebd45a2867b7970d",
+        "before": {
+          "front_px": 0.795,
+          "side_px": 0.783,
+          "low_confidence": 0.0,
+          "weighted": 1.0987,
+          "score": 1.5319,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 0.783,
+          "side_px": 0.782,
+          "low_confidence": 0.0,
+          "weighted": 1.1723,
+          "score": 1.5722,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.5207,
+          "p90": 1.0249,
+          "p95": 1.1844,
+          "p99": 1.4594,
+          "max": 1.8926
+        },
+        "absolute_cm": {
+          "median": 0.426,
+          "p90": 0.8685,
+          "p95": 1.1086,
+          "p99": 1.6145,
+          "max": 2.3284
+        }
+      },
+      {
+        "action": "rifle",
+        "film": "506c7b321534b057cca5f359b78006ca04e37630ed596133a2eda7fb43c21f0a",
+        "before": {
+          "front_px": 2.383,
+          "side_px": 1.626,
+          "low_confidence": 0.0,
+          "weighted": 2.4032,
+          "score": 3.8495,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.122,
+          "side_px": 1.648,
+          "low_confidence": 0.0,
+          "weighted": 2.4807,
+          "score": 3.6976,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.6979,
+          "p90": 3.3488,
+          "p95": 7.4744,
+          "p99": 24.096,
+          "max": 43.7624
+        },
+        "absolute_cm": {
+          "median": 0.6019,
+          "p90": 3.1952,
+          "p95": 6.9238,
+          "p99": 23.6154,
+          "max": 43.1329
+        }
+      },
+      {
+        "action": "shotgun",
+        "film": "805f1b92c1f8415fa99f4d905f886cd09e2b1a8ff857be8ade5d2c27d9457c5a",
+        "before": {
+          "front_px": 2.249,
+          "side_px": 1.702,
+          "low_confidence": 0.0,
+          "weighted": 2.3345,
+          "score": 3.71,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.352,
+          "side_px": 1.742,
+          "low_confidence": 0.0,
+          "weighted": 2.384,
+          "score": 3.8337,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.6548,
+          "p90": 2.1867,
+          "p95": 3.5156,
+          "p99": 12.0781,
+          "max": 25.252
+        },
+        "absolute_cm": {
+          "median": 0.5481,
+          "p90": 2.0287,
+          "p95": 3.4472,
+          "p99": 11.9082,
+          "max": 25.5928
+        }
+      },
+      {
+        "action": "sniper",
+        "film": "7f342b7eb7630cd2ee0bd79417852abd3295b0852a6c5bc09fc61de5fec5e710",
+        "before": {
+          "front_px": 1.592,
+          "side_px": 1.531,
+          "low_confidence": 0.0,
+          "weighted": 2.1035,
+          "score": 2.9949,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.693,
+          "side_px": 1.617,
+          "low_confidence": 0.0,
+          "weighted": 2.1795,
+          "score": 3.1437,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.5821,
+          "p90": 1.7939,
+          "p95": 2.5742,
+          "p99": 10.1233,
+          "max": 35.3877
+        },
+        "absolute_cm": {
+          "median": 0.4869,
+          "p90": 1.7881,
+          "p95": 2.4116,
+          "p99": 10.0975,
+          "max": 35.1034
+        }
+      },
+      {
+        "action": "jump",
+        "film": "f5675addfbb1c4eb6c9da0e6f57f406929b37d1a83c30b510da49633b17a0815",
+        "before": {
+          "front_px": 4.236,
+          "side_px": 3.624,
+          "low_confidence": 0.0,
+          "weighted": 3.6703,
+          "score": 6.5732,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 4.312,
+          "side_px": 3.519,
+          "low_confidence": 0.0,
+          "weighted": 3.7052,
+          "score": 6.6377,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 1.2114,
+          "p90": 8.167,
+          "p95": 12.8174,
+          "p99": 30.2645,
+          "max": 46.5359
+        },
+        "absolute_cm": {
+          "median": 1.0044,
+          "p90": 7.8337,
+          "p95": 12.5088,
+          "p99": 30.4431,
+          "max": 46.4805
+        }
+      },
+      {
+        "action": "crouch",
+        "film": "3b7c130d637bac0de4cbf3ad25ba06900958b97314d57062d153d2702adde5ca",
+        "before": {
+          "front_px": 2.458,
+          "side_px": 2.193,
+          "low_confidence": 0.0,
+          "weighted": 3.2775,
+          "score": 4.6118,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.418,
+          "side_px": 2.219,
+          "low_confidence": 0.0,
+          "weighted": 3.3195,
+          "score": 4.6133,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.7325,
+          "p90": 3.0875,
+          "p95": 5.9283,
+          "p99": 16.2588,
+          "max": 33.5502
+        },
+        "absolute_cm": {
+          "median": 0.6356,
+          "p90": 2.8994,
+          "p95": 5.802,
+          "p99": 16.0807,
+          "max": 33.3545
+        }
+      },
+      {
+        "action": "left",
+        "film": "aa8af892ae2fc662f9903a4fb72ab28a917a99214d9552e49674a553074e6c09",
+        "before": {
+          "front_px": 2.455,
+          "side_px": 2.561,
+          "low_confidence": 0.0,
+          "weighted": 3.1537,
+          "score": 4.6597,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.461,
+          "side_px": 2.488,
+          "low_confidence": 0.0,
+          "weighted": 3.2238,
+          "score": 4.6502,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.8378,
+          "p90": 3.5262,
+          "p95": 6.4292,
+          "p99": 12.9401,
+          "max": 23.355
+        },
+        "absolute_cm": {
+          "median": 0.7246,
+          "p90": 3.3285,
+          "p95": 6.2927,
+          "p99": 12.5559,
+          "max": 22.7255
+        }
+      },
+      {
+        "action": "right",
+        "film": "2d3a31c13b54f9266b6ad0e4703d5b225198136782d5821cbefab3782c6d956a",
+        "before": {
+          "front_px": 2.174,
+          "side_px": 2.014,
+          "low_confidence": 0.0,
+          "weighted": 2.615,
+          "score": 3.9001,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.198,
+          "side_px": 1.977,
+          "low_confidence": 0.0,
+          "weighted": 2.6857,
+          "score": 3.9603,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.7089,
+          "p90": 3.6056,
+          "p95": 6.1159,
+          "p99": 15.9934,
+          "max": 44.6266
+        },
+        "absolute_cm": {
+          "median": 0.6461,
+          "p90": 3.483,
+          "p95": 5.9509,
+          "p99": 15.6333,
+          "max": 44.385
+        }
+      },
+      {
+        "action": "reverse",
+        "film": "2c5927c8590012bf86bece3e87f4b867bb93115d907c4d04bbae9631390e28f6",
+        "before": {
+          "front_px": 2.697,
+          "side_px": 2.298,
+          "low_confidence": 0.0,
+          "weighted": 3.2733,
+          "score": 4.8201,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.565,
+          "side_px": 2.255,
+          "low_confidence": 0.0,
+          "weighted": 3.2005,
+          "score": 4.6568,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.7267,
+          "p90": 2.435,
+          "p95": 3.5231,
+          "p99": 8.8974,
+          "max": 23.4308
+        },
+        "absolute_cm": {
+          "median": 0.6594,
+          "p90": 2.3015,
+          "p95": 3.3865,
+          "p99": 8.8496,
+          "max": 23.7
+        }
+      },
+      {
+        "action": "sprint",
+        "film": "43f0d26a0eb732d1186f5dcd1a7b81f9253aaa9bb967f6da56c5f4b4915432e6",
+        "before": {
+          "front_px": 7.295,
+          "side_px": 5.834,
+          "low_confidence": 0.0,
+          "weighted": 5.1992,
+          "score": 10.4799,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 7.058,
+          "side_px": 5.674,
+          "low_confidence": 0.0,
+          "weighted": 5.1932,
+          "score": 10.2558,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 1.2355,
+          "p90": 5.1177,
+          "p95": 7.6204,
+          "p99": 12.7585,
+          "max": 29.8777
+        },
+        "absolute_cm": {
+          "median": 1.1863,
+          "p90": 5.0662,
+          "p95": 7.489,
+          "p99": 12.7293,
+          "max": 29.8416
+        }
+      },
+      {
+        "action": "start",
+        "film": "5790e70b0f3a427af519388a847dda13cbe9110406e73a76c602ffa000edf077",
+        "before": {
+          "front_px": 5.443,
+          "side_px": 4.229,
+          "low_confidence": 0.0,
+          "weighted": 4.321,
+          "score": 8.0962,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 5.132,
+          "side_px": 4.145,
+          "low_confidence": 0.0,
+          "weighted": 4.27,
+          "score": 7.7968,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 1.0564,
+          "p90": 5.1236,
+          "p95": 7.59,
+          "p99": 15.4073,
+          "max": 33.499
+        },
+        "absolute_cm": {
+          "median": 0.9539,
+          "p90": 4.875,
+          "p95": 7.6116,
+          "p99": 15.5427,
+          "max": 33.6653
+        }
+      },
+      {
+        "action": "stop",
+        "film": "3ab4be66be5c17ce181e8ecd7e4cb78a1c0c4968075e146294368b4368d8ad45",
+        "before": {
+          "front_px": 2.014,
+          "side_px": 1.82,
+          "low_confidence": 0.0,
+          "weighted": 2.615,
+          "score": 3.7352,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.039,
+          "side_px": 1.795,
+          "low_confidence": 0.0,
+          "weighted": 2.7037,
+          "score": 3.8107,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.5064,
+          "p90": 2.289,
+          "p95": 3.5734,
+          "p99": 7.1937,
+          "max": 18.6246
+        },
+        "absolute_cm": {
+          "median": 0.4911,
+          "p90": 2.3006,
+          "p95": 3.5465,
+          "p99": 7.2606,
+          "max": 18.2712
+        }
+      },
+      {
+        "action": "turn",
+        "film": "aa5977243c68489e8fa9d8fef749a110d572416a8ed81648426439e6e67e22d8",
+        "before": {
+          "front_px": 2.594,
+          "side_px": 2.006,
+          "low_confidence": 0.0,
+          "weighted": 2.7698,
+          "score": 4.3398,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.623,
+          "side_px": 2.119,
+          "low_confidence": 0.0,
+          "weighted": 2.828,
+          "score": 4.424,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.7252,
+          "p90": 2.9902,
+          "p95": 5.8892,
+          "p99": 17.0169,
+          "max": 30.6044
+        },
+        "absolute_cm": {
+          "median": 0.6512,
+          "p90": 3.0167,
+          "p95": 5.8024,
+          "p99": 17.2211,
+          "max": 30.7811
+        }
+      },
+      {
+        "action": "hit",
+        "film": "85178abfcdb2725eb49f00204ecc40a86c6fe74bb05b18fbe0f66dd2772776bb",
+        "before": {
+          "front_px": 1.014,
+          "side_px": 1.015,
+          "low_confidence": 0.0,
+          "weighted": 2.08,
+          "score": 2.4191,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.032,
+          "side_px": 1.077,
+          "low_confidence": 0.0,
+          "weighted": 2.1467,
+          "score": 2.5174,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.6006,
+          "p90": 3.0723,
+          "p95": 4.7786,
+          "p99": 13.6072,
+          "max": 25.5359
+        },
+        "absolute_cm": {
+          "median": 0.5631,
+          "p90": 2.9249,
+          "p95": 4.6215,
+          "p99": 13.5367,
+          "max": 24.933
+        }
+      },
+      {
+        "action": "fall",
+        "film": "8cff2a50dd222e20e7dc85bf28204d153efc08fe64a0b9440287ef242400b2b9",
+        "before": {
+          "front_px": 9.186,
+          "side_px": 5.007,
+          "low_confidence": 0.0,
+          "weighted": 6.0863,
+          "score": 12.4388,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 8.85,
+          "side_px": 4.892,
+          "low_confidence": 0.0,
+          "weighted": 6.0955,
+          "score": 12.1544,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 1.3239,
+          "p90": 6.9268,
+          "p95": 11.7576,
+          "p99": 22.6264,
+          "max": 58.3948
+        },
+        "absolute_cm": {
+          "median": 1.2528,
+          "p90": 6.6937,
+          "p95": 11.666,
+          "p99": 21.638,
+          "max": 57.7742
+        }
+      },
+      {
+        "action": "landing",
+        "film": "cf1f167885e732e847b6e55a63027866f3e32cc96cf0fc95d8cf145b7d7d258e",
+        "before": {
+          "front_px": 1.184,
+          "side_px": 1.343,
+          "low_confidence": 0.0,
+          "weighted": 2.834,
+          "score": 3.2265,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.164,
+          "side_px": 1.381,
+          "low_confidence": 0.0,
+          "weighted": 2.9385,
+          "score": 3.3241,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.5554,
+          "p90": 5.1454,
+          "p95": 6.8012,
+          "p99": 13.3483,
+          "max": 25.4199
+        },
+        "absolute_cm": {
+          "median": 0.5325,
+          "p90": 3.7211,
+          "p95": 5.3691,
+          "p99": 11.3552,
+          "max": 22.7182
+        }
+      },
+      {
+        "action": "down",
+        "film": "e4fb9ac50eefa2f4e510f7c7b98e889bf2f554dd8007d34decdc07193415ad90",
+        "before": {
+          "front_px": 5.513,
+          "side_px": 5.12,
+          "low_confidence": 0.0,
+          "weighted": 5.3037,
+          "score": 8.9897,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 5.15,
+          "side_px": 5.212,
+          "low_confidence": 0.0,
+          "weighted": 5.3837,
+          "score": 8.809,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 1.8721,
+          "p90": 10.2959,
+          "p95": 14.2858,
+          "p99": 31.6609,
+          "max": 40.8735
+        },
+        "absolute_cm": {
+          "median": 1.8066,
+          "p90": 9.8984,
+          "p95": 13.6022,
+          "p99": 32.1654,
+          "max": 40.9765
+        }
+      },
+      {
+        "action": "win",
+        "film": "d0dd647831e9cc472aa848a2db5f4e046abc85495e841c3010e3714c9f78509b",
+        "before": {
+          "front_px": 3.683,
+          "side_px": 3.091,
+          "low_confidence": 0.0,
+          "weighted": 3.5672,
+          "score": 5.9594,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 3.753,
+          "side_px": 3.031,
+          "low_confidence": 0.0,
+          "weighted": 3.6138,
+          "score": 6.0357,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.9058,
+          "p90": 5.41,
+          "p95": 7.3478,
+          "p99": 13.417,
+          "max": 28.5013
+        },
+        "absolute_cm": {
+          "median": 0.8151,
+          "p90": 5.2227,
+          "p95": 7.2418,
+          "p99": 13.2132,
+          "max": 27.9055
+        }
+      },
+      {
+        "action": "reload",
+        "film": "cc97487dae4cf053aa74afed798f6ff4b4ecb2f1d6ea936466e9256e46f97a8e",
+        "before": {
+          "front_px": 0.558,
+          "side_px": 0.556,
+          "low_confidence": 0.0,
+          "weighted": 0.7577,
+          "score": 1.0673,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 0.577,
+          "side_px": 0.569,
+          "low_confidence": 0.0,
+          "weighted": 0.7787,
+          "score": 1.0992,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3602,
+          "p90": 0.7234,
+          "p95": 0.8677,
+          "p99": 1.378,
+          "max": 2.1574
+        },
+        "absolute_cm": {
+          "median": 0.3195,
+          "p90": 0.6484,
+          "p95": 0.8259,
+          "p99": 1.3843,
+          "max": 2.2354
+        }
+      },
+      {
+        "action": "swap",
+        "film": "33c0132f311e4ef6ac571ba4e36513e104a7ce184052074da252d9d569e626e9",
+        "before": {
+          "front_px": 1.35,
+          "side_px": 1.157,
+          "low_confidence": 0.0,
+          "weighted": 1.9113,
+          "score": 2.5995,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.298,
+          "side_px": 1.093,
+          "low_confidence": 0.0,
+          "weighted": 1.9098,
+          "score": 2.5448,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.5057,
+          "p90": 1.5322,
+          "p95": 2.333,
+          "p99": 5.9168,
+          "max": 24.1047
+        },
+        "absolute_cm": {
+          "median": 0.433,
+          "p90": 1.3371,
+          "p95": 2.2407,
+          "p99": 5.785,
+          "max": 24.24
+        }
+      },
+      {
+        "action": "crouch_walk",
+        "film": "9e4b7e20558ea92a84d8e05bd4535ea75af16ad01f57b69b0e5d0a1e3fca84a4",
+        "before": {
+          "front_px": 1.681,
+          "side_px": 1.94,
+          "low_confidence": 0.0,
+          "weighted": 2.531,
+          "score": 3.5925,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.661,
+          "side_px": 1.881,
+          "low_confidence": 0.0,
+          "weighted": 2.4993,
+          "score": 3.5199,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.6157,
+          "p90": 2.182,
+          "p95": 3.6658,
+          "p99": 11.6417,
+          "max": 30.5233
+        },
+        "absolute_cm": {
+          "median": 0.5261,
+          "p90": 2.0712,
+          "p95": 3.4906,
+          "p99": 11.5876,
+          "max": 30.6993
+        }
+      },
+      {
+        "action": "glide",
+        "film": "8d4b23d906d40991a83d705ecb546aff648db88ebbfef99e898bfb11bc4d0010",
+        "before": {
+          "front_px": 8.735,
+          "side_px": 6.513,
+          "low_confidence": 0.0,
+          "weighted": 7.1602,
+          "score": 13.0944,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 8.688,
+          "side_px": 6.581,
+          "low_confidence": 0.0,
+          "weighted": 7.2383,
+          "score": 13.1229,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 1.6,
+          "p90": 7.4405,
+          "p95": 11.496,
+          "p99": 25.1321,
+          "max": 55.8488
+        },
+        "absolute_cm": {
+          "median": 1.4824,
+          "p90": 7.3211,
+          "p95": 11.4025,
+          "p99": 24.7084,
+          "max": 55.9609
+        }
+      },
+      {
+        "action": "heal",
+        "film": "2b3dd2526c346087c8468f50932610283b5d572959512fdcf09a055e787cebfd",
+        "before": {
+          "front_px": 3.064,
+          "side_px": 2.437,
+          "low_confidence": 0.0,
+          "weighted": 3.0622,
+          "score": 4.9965,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 3.165,
+          "side_px": 2.481,
+          "low_confidence": 0.0,
+          "weighted": 3.2297,
+          "score": 5.1996,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 1.0666,
+          "p90": 5.7533,
+          "p95": 9.3329,
+          "p99": 26.588,
+          "max": 62.1702
+        },
+        "absolute_cm": {
+          "median": 0.8973,
+          "p90": 5.5667,
+          "p95": 8.9095,
+          "p99": 22.0893,
+          "max": 62.0667
+        }
+      },
+      {
+        "action": "reload_pistol",
+        "film": "7fa9a3ae1757ffea19af9c1ace637eeef9b1cce0eea3ba709dbf9e75eacfa8ba",
+        "before": {
+          "front_px": 0.51,
+          "side_px": 0.512,
+          "low_confidence": 0.0,
+          "weighted": 0.7617,
+          "score": 1.0244,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 0.586,
+          "side_px": 0.544,
+          "low_confidence": 0.0,
+          "weighted": 0.7732,
+          "score": 1.0979,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.4135,
+          "p90": 0.8509,
+          "p95": 0.9374,
+          "p99": 1.1794,
+          "max": 1.8377
+        },
+        "absolute_cm": {
+          "median": 0.3689,
+          "p90": 0.6602,
+          "p95": 0.8442,
+          "p99": 0.9987,
+          "max": 1.7694
+        }
+      },
+      {
+        "action": "reload_smg",
+        "film": "0be6c33320603ad3671c69c903afbbc96612bdb99604173d365011140f7dbd75",
+        "before": {
+          "front_px": 0.556,
+          "side_px": 0.544,
+          "low_confidence": 0.0,
+          "weighted": 0.7877,
+          "score": 1.0838,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 0.591,
+          "side_px": 0.56,
+          "low_confidence": 0.0,
+          "weighted": 0.771,
+          "score": 1.1035,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3743,
+          "p90": 0.7177,
+          "p95": 0.8359,
+          "p99": 0.9655,
+          "max": 1.4098
+        },
+        "absolute_cm": {
+          "median": 0.309,
+          "p90": 0.6384,
+          "p95": 0.7629,
+          "p99": 0.9444,
+          "max": 1.3554
+        }
+      },
+      {
+        "action": "reload_shotgun",
+        "film": "7ba859ed7bf6bcb0c09534d35ed6ccb488ca027d6bd4d418c9d8e2e42b2514de",
+        "before": {
+          "front_px": 0.593,
+          "side_px": 0.581,
+          "low_confidence": 0.0,
+          "weighted": 0.7852,
+          "score": 1.1187,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 0.622,
+          "side_px": 0.589,
+          "low_confidence": 0.0,
+          "weighted": 0.8028,
+          "score": 1.1554,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3853,
+          "p90": 0.7991,
+          "p95": 0.9348,
+          "p99": 1.5509,
+          "max": 2.2081
+        },
+        "absolute_cm": {
+          "median": 0.3168,
+          "p90": 0.6906,
+          "p95": 0.8317,
+          "p99": 1.5676,
+          "max": 2.2878
+        }
+      },
+      {
+        "action": "reload_sniper",
+        "film": "dceb69540d08a8b834044509260ee3c02a9e5df03dccd590ea39226a24dad56a",
+        "before": {
+          "front_px": 0.684,
+          "side_px": 0.631,
+          "low_confidence": 0.0,
+          "weighted": 0.994,
+          "score": 1.343,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 0.734,
+          "side_px": 0.686,
+          "low_confidence": 0.0,
+          "weighted": 1.0322,
+          "score": 1.4194,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.3828,
+          "p90": 0.7781,
+          "p95": 0.8976,
+          "p99": 1.4158,
+          "max": 2.5144
+        },
+        "absolute_cm": {
+          "median": 0.3446,
+          "p90": 0.6776,
+          "p95": 0.8054,
+          "p99": 1.4537,
+          "max": 2.3771
+        }
+      },
+      {
+        "action": "carry_pistol",
+        "film": "69a07d39c09362e274147c81e754cd9da5798496ea86c32ecf14d5fdd0b2abce",
+        "before": {
+          "front_px": 1.714,
+          "side_px": 1.631,
+          "low_confidence": 0.0,
+          "weighted": 2.3157,
+          "score": 3.2557,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 1.694,
+          "side_px": 1.556,
+          "low_confidence": 0.0,
+          "weighted": 2.2927,
+          "score": 3.2099,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.5892,
+          "p90": 2.017,
+          "p95": 2.9357,
+          "p99": 6.7625,
+          "max": 20.9834
+        },
+        "absolute_cm": {
+          "median": 0.5277,
+          "p90": 1.9556,
+          "p95": 2.9117,
+          "p99": 6.7883,
+          "max": 20.7928
+        }
+      },
+      {
+        "action": "carry_smg",
+        "film": "04fe676a2c7c57928d94edf15d1065532886c13d1635b7fc5db761aea5ce7e25",
+        "before": {
+          "front_px": 2.227,
+          "side_px": 1.937,
+          "low_confidence": 0.0,
+          "weighted": 2.9808,
+          "score": 4.1766,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.161,
+          "side_px": 1.913,
+          "low_confidence": 0.0,
+          "weighted": 2.9665,
+          "score": 4.1095,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.7703,
+          "p90": 2.6816,
+          "p95": 4.3873,
+          "p99": 12.1962,
+          "max": 33.5545
+        },
+        "absolute_cm": {
+          "median": 0.6356,
+          "p90": 2.4945,
+          "p95": 4.2795,
+          "p99": 11.9663,
+          "max": 33.6953
+        }
+      },
+      {
+        "action": "carry_rifle",
+        "film": "5f109aa8540382459e907de78ce2ad5f245b9919c6e65b4bb3a7a48f8166b0cb",
+        "before": {
+          "front_px": 2.38,
+          "side_px": 1.842,
+          "low_confidence": 0.0,
+          "weighted": 2.782,
+          "score": 4.1457,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.336,
+          "side_px": 1.774,
+          "low_confidence": 0.0,
+          "weighted": 2.7273,
+          "score": 4.0604,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.7888,
+          "p90": 2.5004,
+          "p95": 3.8143,
+          "p99": 7.3372,
+          "max": 18.0203
+        },
+        "absolute_cm": {
+          "median": 0.6879,
+          "p90": 2.4745,
+          "p95": 3.8711,
+          "p99": 7.2457,
+          "max": 17.906
+        }
+      },
+      {
+        "action": "carry_shotgun",
+        "film": "af1436f89deb51316aa0116df48eaf3e1374739c8b66fcb6e8ec6cf9c90b0ef4",
+        "before": {
+          "front_px": 2.884,
+          "side_px": 2.244,
+          "low_confidence": 0.0,
+          "weighted": 3.1218,
+          "score": 4.8564,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.979,
+          "side_px": 2.198,
+          "low_confidence": 0.0,
+          "weighted": 3.0527,
+          "score": 4.8766,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.9053,
+          "p90": 4.0272,
+          "p95": 6.5838,
+          "p99": 15.4924,
+          "max": 50.9749
+        },
+        "absolute_cm": {
+          "median": 0.7982,
+          "p90": 3.9055,
+          "p95": 6.4062,
+          "p99": 15.3761,
+          "max": 50.8012
+        }
+      },
+      {
+        "action": "carry_sniper",
+        "film": "60e1a5d9fb3dd208253632a846b33180c7de7babdc45d03914e0beea0f0f088c",
+        "before": {
+          "front_px": 2.771,
+          "side_px": 1.972,
+          "low_confidence": 0.0,
+          "weighted": 2.9942,
+          "score": 4.6275,
+          "suspect": false
+        },
+        "after": {
+          "front_px": 2.757,
+          "side_px": 2.007,
+          "low_confidence": 0.0,
+          "weighted": 2.9678,
+          "score": 4.6051,
+          "suspect": false
+        },
+        "body_relative_cm": {
+          "median": 0.8677,
+          "p90": 2.6714,
+          "p95": 4.4424,
+          "p99": 11.263,
+          "max": 20.4466
+        },
+        "absolute_cm": {
+          "median": 0.75,
+          "p90": 2.5742,
+          "p95": 4.3137,
+          "p99": 11.1586,
+          "max": 20.1594
+        }
+      }
+    ]
+  },
+  "batch": {
+    "takes": 36,
+    "workers": 9,
+    "steps": 470,
+    "overlay": false,
+    "reader": "2efd795607e3cc83cd2bef5ba76f2dbf776812569d74bd3e93cfebb62cf15046",
+    "recut": false,
+    "elapsed": 25.522,
+    "reused": [],
+    "rows": [
+      {
+        "take": "pistol",
+        "fit": 2.17,
+        "cut": 4.631,
+        "tracks": 4,
+        "film": "90701fa581dde513153cf2c3bdb649c8c95b4ffcaccc6d8d79167f895be79f33",
+        "observed": 4.115,
+        "complete": 11.754
+      },
+      {
+        "take": "smg",
+        "fit": 2.277,
+        "cut": 5.606,
+        "tracks": 4,
+        "film": "398572ea42ba590815ade73e539606779eef272f75294c66ebd45a2867b7970d",
+        "observed": 4.604,
+        "complete": 13.106
+      },
+      {
+        "take": "reload",
+        "fit": 2.37,
+        "cut": 3.755,
+        "tracks": 1,
+        "film": "cc97487dae4cf053aa74afed798f6ff4b4ecb2f1d6ea936466e9256e46f97a8e",
+        "observed": 6.439,
+        "complete": 13.299
+      },
+      {
+        "take": "rifle",
+        "fit": 2.024,
+        "cut": 5.637,
+        "tracks": 4,
+        "film": "506c7b321534b057cca5f359b78006ca04e37630ed596133a2eda7fb43c21f0a",
+        "observed": 5.039,
+        "complete": 13.347
+      },
+      {
+        "take": "swap",
+        "fit": 2.413,
+        "cut": 3.43,
+        "tracks": 1,
+        "film": "33c0132f311e4ef6ac571ba4e36513e104a7ce184052074da252d9d569e626e9",
+        "observed": 6.922,
+        "complete": 13.54
+      },
+      {
+        "take": "reload_pistol",
+        "fit": 2.279,
+        "cut": 3.281,
+        "tracks": 1,
+        "film": "7fa9a3ae1757ffea19af9c1ace637eeef9b1cce0eea3ba709dbf9e75eacfa8ba",
+        "observed": 7.357,
+        "complete": 13.589
+      },
+      {
+        "take": "shotgun",
+        "fit": 2.166,
+        "cut": 5.822,
+        "tracks": 4,
+        "film": "805f1b92c1f8415fa99f4d905f886cd09e2b1a8ff857be8ade5d2c27d9457c5a",
+        "observed": 5.521,
+        "complete": 14.215
+      },
+      {
+        "take": "reload_smg",
+        "fit": 2.136,
+        "cut": 3.804,
+        "tracks": 1,
+        "film": "0be6c33320603ad3671c69c903afbbc96612bdb99604173d365011140f7dbd75",
+        "observed": 7.84,
+        "complete": 14.409
+      },
+      {
+        "take": "sniper",
+        "fit": 2.359,
+        "cut": 6.002,
+        "tracks": 4,
+        "film": "7f342b7eb7630cd2ee0bd79417852abd3295b0852a6c5bc09fc61de5fec5e710",
+        "observed": 6.004,
+        "complete": 15.133
+      },
+      {
+        "take": "run",
+        "fit": 2.705,
+        "cut": 0.374,
+        "tracks": 1,
+        "film": "d9ca965e3c7dd1c792fd0b8011d8b8930f06bf37a23c821277f0ff9162f7ef9d",
+        "observed": 11.706,
+        "complete": 17.497
+      },
+      {
+        "take": "carry_pistol",
+        "fit": 1.954,
+        "cut": 2.403,
+        "tracks": 1,
+        "film": "69a07d39c09362e274147c81e754cd9da5798496ea86c32ecf14d5fdd0b2abce",
+        "observed": 9.29,
+        "complete": 17.69
+      },
+      {
+        "take": "jump",
+        "fit": 2.344,
+        "cut": 0.601,
+        "tracks": 1,
+        "film": "f5675addfbb1c4eb6c9da0e6f57f406929b37d1a83c30b510da49633b17a0815",
+        "observed": 12.237,
+        "complete": 18.075
+      },
+      {
+        "take": "carry_rifle",
+        "fit": 2.436,
+        "cut": 2.22,
+        "tracks": 1,
+        "film": "5f109aa8540382459e907de78ce2ad5f245b9919c6e65b4bb3a7a48f8166b0cb",
+        "observed": 10.257,
+        "complete": 18.172
+      },
+      {
+        "take": "reload_shotgun",
+        "fit": 2.577,
+        "cut": 3.949,
+        "tracks": 1,
+        "film": "7ba859ed7bf6bcb0c09534d35ed6ccb488ca027d6bd4d418c9d8e2e42b2514de",
+        "observed": 8.323,
+        "complete": 18.268
+      },
+      {
+        "take": "carry_smg",
+        "fit": 2.212,
+        "cut": 3.095,
+        "tracks": 1,
+        "film": "04fe676a2c7c57928d94edf15d1065532886c13d1635b7fc5db761aea5ce7e25",
+        "observed": 9.725,
+        "complete": 18.654
+      },
+      {
+        "take": "reload_sniper",
+        "fit": 2.521,
+        "cut": 4.139,
+        "tracks": 1,
+        "film": "dceb69540d08a8b834044509260ee3c02a9e5df03dccd590ea39226a24dad56a",
+        "observed": 8.806,
+        "complete": 19.763
+      },
+      {
+        "take": "carry_shotgun",
+        "fit": 2.399,
+        "cut": 3.815,
+        "tracks": 1,
+        "film": "af1436f89deb51316aa0116df48eaf3e1374739c8b66fcb6e8ec6cf9c90b0ef4",
+        "observed": 10.741,
+        "complete": 19.811
+      },
+      {
+        "take": "carry_sniper",
+        "fit": 2.592,
+        "cut": 3.107,
+        "tracks": 1,
+        "film": "60e1a5d9fb3dd208253632a846b33180c7de7babdc45d03914e0beea0f0f088c",
+        "observed": 11.271,
+        "complete": 19.907
+      },
+      {
+        "take": "turn",
+        "fit": 1.957,
+        "cut": 0.483,
+        "tracks": 1,
+        "film": "aa5977243c68489e8fa9d8fef749a110d572416a8ed81648426439e6e67e22d8",
+        "observed": 12.72,
+        "complete": 19.955
+      },
+      {
+        "take": "down",
+        "fit": 2.705,
+        "cut": 0.508,
+        "tracks": 1,
+        "film": "e4fb9ac50eefa2f4e510f7c7b98e889bf2f554dd8007d34decdc07193415ad90",
+        "observed": 13.25,
+        "complete": 20.87
+      },
+      {
+        "take": "win",
+        "fit": 1.962,
+        "cut": 1.308,
+        "tracks": 1,
+        "film": "d0dd647831e9cc472aa848a2db5f4e046abc85495e841c3010e3714c9f78509b",
+        "observed": 13.733,
+        "complete": 21.351
+      },
+      {
+        "take": "walk",
+        "fit": 2.383,
+        "cut": 0.334,
+        "tracks": 1,
+        "film": "c1b059f75e8dafc984ef6c371e01c4622b8dd1301ea7f8e16e3ddf730f28568d",
+        "observed": 15.181,
+        "complete": 21.399
+      },
+      {
+        "take": "glide",
+        "fit": 2.685,
+        "cut": 1.118,
+        "tracks": 1,
+        "film": "8d4b23d906d40991a83d705ecb546aff648db88ebbfef99e898bfb11bc4d0010",
+        "observed": 14.264,
+        "complete": 21.976
+      },
+      {
+        "take": "idle",
+        "fit": 2.589,
+        "cut": 1.228,
+        "tracks": 1,
+        "film": "8f8062e1f402f9cda4b27027d4838dc63b63ca7279dc2790f9ec348474fee715",
+        "observed": 14.698,
+        "complete": 22.072
+      },
+      {
+        "take": "reverse",
+        "fit": 1.777,
+        "cut": 0.331,
+        "tracks": 1,
+        "film": "2c5927c8590012bf86bece3e87f4b867bb93115d907c4d04bbae9631390e28f6",
+        "observed": 17.207,
+        "complete": 22.072
+      },
+      {
+        "take": "right",
+        "fit": 2.15,
+        "cut": 0.378,
+        "tracks": 1,
+        "film": "2d3a31c13b54f9266b6ad0e4703d5b225198136782d5821cbefab3782c6d956a",
+        "observed": 16.724,
+        "complete": 22.457
+      },
+      {
+        "take": "left",
+        "fit": 2.399,
+        "cut": 0.367,
+        "tracks": 1,
+        "film": "aa8af892ae2fc662f9903a4fb72ab28a917a99214d9552e49674a553074e6c09",
+        "observed": 16.193,
+        "complete": 22.553
+      },
+      {
+        "take": "crouch",
+        "fit": 2.484,
+        "cut": 0.69,
+        "tracks": 1,
+        "film": "3b7c130d637bac0de4cbf3ad25ba06900958b97314d57062d153d2702adde5ca",
+        "observed": 15.711,
+        "complete": 22.938
+      },
+      {
+        "take": "sprint",
+        "fit": 2.512,
+        "cut": 0.362,
+        "tracks": 1,
+        "film": "43f0d26a0eb732d1186f5dcd1a7b81f9253aaa9bb967f6da56c5f4b4915432e6",
+        "observed": 17.689,
+        "complete": 23.755
+      },
+      {
+        "take": "stop",
+        "fit": 2.225,
+        "cut": 0.213,
+        "tracks": 1,
+        "film": "3ab4be66be5c17ce181e8ecd7e4cb78a1c0c4968075e146294368b4368d8ad45",
+        "observed": 18.702,
+        "complete": 23.803
+      },
+      {
+        "take": "start",
+        "fit": 2.573,
+        "cut": 0.206,
+        "tracks": 1,
+        "film": "5790e70b0f3a427af519388a847dda13cbe9110406e73a76c602ffa000edf077",
+        "observed": 18.171,
+        "complete": 24.14
+      },
+      {
+        "take": "hit",
+        "fit": 2.477,
+        "cut": 0.201,
+        "tracks": 1,
+        "film": "85178abfcdb2725eb49f00204ecc40a86c6fe74bb05b18fbe0f66dd2772776bb",
+        "observed": 19.184,
+        "complete": 24.668
+      },
+      {
+        "take": "landing",
+        "fit": 2.414,
+        "cut": 0.177,
+        "tracks": 1,
+        "film": "cf1f167885e732e847b6e55a63027866f3e32cc96cf0fc95d8cf145b7d7d258e",
+        "observed": 20.196,
+        "complete": 24.668
+      },
+      {
+        "take": "crouch_walk",
+        "fit": 2.285,
+        "cut": 0.322,
+        "tracks": 1,
+        "film": "9e4b7e20558ea92a84d8e05bd4535ea75af16ad01f57b69b0e5d0a1e3fca84a4",
+        "observed": 20.726,
+        "complete": 25.053
+      },
+      {
+        "take": "fall",
+        "fit": 2.145,
+        "cut": 0.976,
+        "tracks": 1,
+        "film": "8cff2a50dd222e20e7dc85bf28204d153efc08fe64a0b9440287ef242400b2b9",
+        "observed": 19.762,
+        "complete": 25.197
+      },
+      {
+        "take": "heal",
+        "fit": 2.288,
+        "cut": 0.613,
+        "tracks": 1,
+        "film": "2b3dd2526c346087c8468f50932610283b5d572959512fdcf09a055e787cebfd",
+        "observed": 21.207,
+        "complete": 25.486
+      }
+    ]
+  }
+}

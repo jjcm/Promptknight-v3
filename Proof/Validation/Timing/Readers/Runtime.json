@@ -1,0 +1,1496 @@
+{
+  "reels": {
+    "5": {
+      "actor": "p6a3d7c1b296f4628b48d7506939ffc89",
+      "feet": 6,
+      "trackers": {
+        "original": {
+          "skin": "e6159d1444a2d3cccc4b7c277eca63d1645ce794deff26175afb96463826fa9e",
+          "before": {
+            "scenarios": 360,
+            "frames": 265680,
+            "metrics": {
+              "grip_max_cm": {
+                "peak": 0.0,
+                "flags": 0,
+                "median": 0.0,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "0",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "coxa2L",
+                  "time_s": "7.917"
+                }
+              },
+              "plant_p95_cm": {
+                "peak": 0.0187,
+                "flags": 0,
+                "median": 0.0046,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "30",
+                  "joint": "coxa0L",
+                  "time_s": "8.900"
+                }
+              },
+              "slide_p95_cm_per_frame": {
+                "peak": 0.1332,
+                "flags": 0,
+                "median": 0.0458,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "5",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa0L",
+                  "time_s": "4.167"
+                }
+              },
+              "face_gap_min_cm": {
+                "peak": 27.328,
+                "flags": 0,
+                "median": 33.356,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "4",
+                  "weapon": "2",
+                  "hz": "90",
+                  "joint": "coxa0R",
+                  "time_s": "2.256"
+                }
+              },
+              "gear_floor_min_cm": {
+                "peak": 2.35,
+                "flags": 0,
+                "median": 26.8525,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "3",
+                  "weapon": "4",
+                  "hz": "24",
+                  "joint": "coxa2L",
+                  "time_s": "7.917"
+                }
+              },
+              "joint_max_deg": {
+                "peak": 22.0002,
+                "flags": 0,
+                "median": 16.719,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa0L",
+                  "time_s": "2.125"
+                }
+              },
+              "gear_turn_max": {
+                "peak": 12.73,
+                "flags": 0,
+                "median": 7.5075,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "9",
+                  "weapon": "3",
+                  "hz": "120",
+                  "joint": "coxa2L",
+                  "time_s": "0.483"
+                }
+              },
+              "root_max_cm": {
+                "peak": 6.2702,
+                "flags": 0,
+                "median": 3.86482,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa0L",
+                  "time_s": "2.125"
+                }
+              }
+            },
+            "flags": 0,
+            "source_csv": {
+              "matrix": "dc2553818adbab0203cde6ed0f3e9db1ba51e14095f94a0882350928047c3435",
+              "stress": "60e4523b8e8d3b8ec6608782ce7b75159fc1a6cc021217f2303e2ca50d2ae5fa"
+            }
+          },
+          "after": {
+            "scenarios": 360,
+            "frames": 265680,
+            "metrics": {
+              "grip_max_cm": {
+                "peak": 0.0,
+                "flags": 0,
+                "median": 0.0,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "0",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "coxa2L",
+                  "time_s": "7.917"
+                }
+              },
+              "plant_p95_cm": {
+                "peak": 0.0187,
+                "flags": 0,
+                "median": 0.0046,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "30",
+                  "joint": "coxa0L",
+                  "time_s": "8.900"
+                }
+              },
+              "slide_p95_cm_per_frame": {
+                "peak": 0.1322,
+                "flags": 0,
+                "median": 0.0458,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "5",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa0L",
+                  "time_s": "4.167"
+                }
+              },
+              "face_gap_min_cm": {
+                "peak": 27.328,
+                "flags": 0,
+                "median": 33.356,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "4",
+                  "weapon": "2",
+                  "hz": "90",
+                  "joint": "coxa0R",
+                  "time_s": "2.256"
+                }
+              },
+              "gear_floor_min_cm": {
+                "peak": 2.35,
+                "flags": 0,
+                "median": 26.7575,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "3",
+                  "weapon": "4",
+                  "hz": "24",
+                  "joint": "coxa2L",
+                  "time_s": "7.917"
+                }
+              },
+              "joint_max_deg": {
+                "peak": 22.0002,
+                "flags": 0,
+                "median": 17.0805,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa0L",
+                  "time_s": "5.333"
+                }
+              },
+              "gear_turn_max": {
+                "peak": 12.73,
+                "flags": 0,
+                "median": 7.5075,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "9",
+                  "weapon": "3",
+                  "hz": "120",
+                  "joint": "coxa2L",
+                  "time_s": "10.508"
+                }
+              },
+              "root_max_cm": {
+                "peak": 6.1502,
+                "flags": 0,
+                "median": 4.1662,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee2R",
+                  "time_s": "5.750"
+                }
+              }
+            },
+            "flags": 0,
+            "source_csv": {
+              "matrix": "20518081523951ba9f79a4e9b989e8b46c7e32de94156f5b22fd26eddf6fe1af",
+              "stress": "28114f48738d0e285e81d9d5e41b37af1e0a1e1a0eb9bb60a6ae30c85cb6c7f4"
+            }
+          }
+        },
+        "repeat": {
+          "skin": "a57bbfffca0880a0aa5c4456035f5d463c0f105c1436ad3f83c55a4439476ce1",
+          "before": {
+            "scenarios": 360,
+            "frames": 265680,
+            "metrics": {
+              "grip_max_cm": {
+                "peak": 0.0,
+                "flags": 0,
+                "median": 0.0,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "0",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "coxa2L",
+                  "time_s": "8.042"
+                }
+              },
+              "plant_p95_cm": {
+                "peak": 0.0165,
+                "flags": 0,
+                "median": 0.0047,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "45",
+                  "joint": "coxa2L",
+                  "time_s": "7.978"
+                }
+              },
+              "slide_p95_cm_per_frame": {
+                "peak": 0.1336,
+                "flags": 0,
+                "median": 0.0449,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "5",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa0L",
+                  "time_s": "4.167"
+                }
+              },
+              "face_gap_min_cm": {
+                "peak": 26.865,
+                "flags": 0,
+                "median": 33.075,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "11",
+                  "weapon": "2",
+                  "hz": "120",
+                  "joint": "knee1R",
+                  "time_s": "4.450"
+                }
+              },
+              "gear_floor_min_cm": {
+                "peak": 2.35,
+                "flags": 0,
+                "median": 27.471,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "3",
+                  "weapon": "4",
+                  "hz": "24",
+                  "joint": "coxa2L",
+                  "time_s": "8.042"
+                }
+              },
+              "joint_max_deg": {
+                "peak": 22.0002,
+                "flags": 0,
+                "median": 17.41271,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "10",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa2L",
+                  "time_s": "10.492"
+                }
+              },
+              "gear_turn_max": {
+                "peak": 12.736,
+                "flags": 0,
+                "median": 7.5075,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "9",
+                  "weapon": "3",
+                  "hz": "120",
+                  "joint": "coxa2L",
+                  "time_s": "0.458"
+                }
+              },
+              "root_max_cm": {
+                "peak": 6.2796,
+                "flags": 0,
+                "median": 3.86025,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee1R",
+                  "time_s": "4.450"
+                }
+              }
+            },
+            "flags": 0,
+            "source_csv": {
+              "matrix": "f69c9dba244079374e4eae8dcf191b4affde43d7dd4f6fe0df1a4b79f1f724db",
+              "stress": "67c0c181595cc9f505a5e0190b2c08b10b32aa344ab418a77a0ec0d3427e333e"
+            }
+          },
+          "after": {
+            "scenarios": 360,
+            "frames": 265680,
+            "metrics": {
+              "grip_max_cm": {
+                "peak": 0.0,
+                "flags": 0,
+                "median": 0.0,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "0",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "coxa2L",
+                  "time_s": "8.042"
+                }
+              },
+              "plant_p95_cm": {
+                "peak": 0.0165,
+                "flags": 0,
+                "median": 0.0047,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "45",
+                  "joint": "coxa2L",
+                  "time_s": "7.978"
+                }
+              },
+              "slide_p95_cm_per_frame": {
+                "peak": 0.1344,
+                "flags": 0,
+                "median": 0.0452,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "5",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa0L",
+                  "time_s": "4.167"
+                }
+              },
+              "face_gap_min_cm": {
+                "peak": 26.865,
+                "flags": 0,
+                "median": 33.075,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "11",
+                  "weapon": "2",
+                  "hz": "120",
+                  "joint": "knee1R",
+                  "time_s": "5.867"
+                }
+              },
+              "gear_floor_min_cm": {
+                "peak": 2.35,
+                "flags": 0,
+                "median": 27.3725,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "3",
+                  "weapon": "4",
+                  "hz": "24",
+                  "joint": "coxa2L",
+                  "time_s": "8.042"
+                }
+              },
+              "joint_max_deg": {
+                "peak": 22.0004,
+                "flags": 0,
+                "median": 17.26056,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee1R",
+                  "time_s": "5.867"
+                }
+              },
+              "gear_turn_max": {
+                "peak": 12.736,
+                "flags": 0,
+                "median": 7.5075,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "9",
+                  "weapon": "3",
+                  "hz": "120",
+                  "joint": "coxa2L",
+                  "time_s": "0.492"
+                }
+              },
+              "root_max_cm": {
+                "peak": 6.177,
+                "flags": 0,
+                "median": 4.1386,
+                "origin": {
+                  "skin": "p6a3d7c1b296f4628b48d7506939ffc89",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa2L",
+                  "time_s": "8.025"
+                }
+              }
+            },
+            "flags": 0,
+            "source_csv": {
+              "matrix": "09055cb12c4b431676229a29abf372de1b62a8df0f52c3db2620fb3c714ceae7",
+              "stress": "fafa6dee9221ccedcbdd803b05bbe0c4f9390fe4e287ff22c38f1e0f9f6ba287"
+            }
+          }
+        }
+      }
+    },
+    "1": {
+      "actor": "pab4cb65d5820418a8faf073adb0d57f3",
+      "feet": 6,
+      "trackers": {
+        "original": {
+          "skin": "b10f5d02cd1d66df301059eb84c886081e9707022cd19acd049f499ab6605cf8",
+          "before": {
+            "scenarios": 360,
+            "frames": 265680,
+            "metrics": {
+              "grip_max_cm": {
+                "peak": 0.0,
+                "flags": 0,
+                "median": 0.0,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "0",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "coxa1R",
+                  "time_s": "9.583"
+                }
+              },
+              "plant_p95_cm": {
+                "peak": 0.0127,
+                "flags": 0,
+                "median": 0.0048,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "60",
+                  "joint": "coxa1R",
+                  "time_s": "9.583"
+                }
+              },
+              "slide_p95_cm_per_frame": {
+                "peak": 0.1106,
+                "flags": 0,
+                "median": 0.04114,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "5",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee0L",
+                  "time_s": "0.517"
+                }
+              },
+              "face_gap_min_cm": {
+                "peak": 13.976,
+                "flags": 0,
+                "median": 18.786,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "8",
+                  "weapon": "2",
+                  "hz": "120",
+                  "joint": "coxa1R",
+                  "time_s": "10.492"
+                }
+              },
+              "gear_floor_min_cm": {
+                "peak": 2.25,
+                "flags": 0,
+                "median": 8.9005,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "9",
+                  "weapon": "4",
+                  "hz": "30",
+                  "joint": "knee2R",
+                  "time_s": "9.600"
+                }
+              },
+              "joint_max_deg": {
+                "peak": 22.0002,
+                "flags": 0,
+                "median": 12.73519,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa1R",
+                  "time_s": "7.300"
+                }
+              },
+              "gear_turn_max": {
+                "peak": 12.802,
+                "flags": 0,
+                "median": 6.714,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "9",
+                  "weapon": "3",
+                  "hz": "120",
+                  "joint": "coxa1R",
+                  "time_s": "10.492"
+                }
+              },
+              "root_max_cm": {
+                "peak": 5.8988,
+                "flags": 0,
+                "median": 5.2202,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa1R",
+                  "time_s": "9.583"
+                }
+              }
+            },
+            "flags": 0,
+            "source_csv": {
+              "matrix": "8dbe233563d7746c7289fd41a70075d156078b54a6e4b6b82fc8175e46c31aa1",
+              "stress": "492581b458768973539ee052403aa360cb6a8ba0819a0873473d89cf474c5ca3"
+            }
+          },
+          "after": {
+            "scenarios": 360,
+            "frames": 265680,
+            "metrics": {
+              "grip_max_cm": {
+                "peak": 0.0,
+                "flags": 0,
+                "median": 0.0,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "0",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "coxa1R",
+                  "time_s": "9.583"
+                }
+              },
+              "plant_p95_cm": {
+                "peak": 0.0126,
+                "flags": 0,
+                "median": 0.0048,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa1R",
+                  "time_s": "9.583"
+                }
+              },
+              "slide_p95_cm_per_frame": {
+                "peak": 0.1118,
+                "flags": 0,
+                "median": 0.04125,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "5",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee0L",
+                  "time_s": "2.067"
+                }
+              },
+              "face_gap_min_cm": {
+                "peak": 13.976,
+                "flags": 0,
+                "median": 18.786,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "8",
+                  "weapon": "2",
+                  "hz": "120",
+                  "joint": "coxa1R",
+                  "time_s": "10.492"
+                }
+              },
+              "gear_floor_min_cm": {
+                "peak": 2.25,
+                "flags": 0,
+                "median": 8.9005,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "9",
+                  "weapon": "4",
+                  "hz": "30",
+                  "joint": "knee2R",
+                  "time_s": "9.600"
+                }
+              },
+              "joint_max_deg": {
+                "peak": 22.00005,
+                "flags": 0,
+                "median": 12.90727,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "45",
+                  "joint": "coxa2L",
+                  "time_s": "7.311"
+                }
+              },
+              "gear_turn_max": {
+                "peak": 12.802,
+                "flags": 0,
+                "median": 6.714,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "9",
+                  "weapon": "3",
+                  "hz": "120",
+                  "joint": "coxa1R",
+                  "time_s": "10.492"
+                }
+              },
+              "root_max_cm": {
+                "peak": 5.825,
+                "flags": 0,
+                "median": 5.35782,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "6",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee2R",
+                  "time_s": "1.317"
+                }
+              }
+            },
+            "flags": 0,
+            "source_csv": {
+              "matrix": "44c84073c0433d25724d305c5ab9679efe5e39542ad0f3cf233ed561495d228b",
+              "stress": "2ad4bd99bfd02ce828c37bae93d38d3612fcd8c299cdf8efef273947af528167"
+            }
+          }
+        },
+        "repeat": {
+          "skin": "51d3333933bc36c3484639723a139b1600ac5bfb9ccfd31bd35e423574833bfb",
+          "before": {
+            "scenarios": 360,
+            "frames": 265680,
+            "metrics": {
+              "grip_max_cm": {
+                "peak": 0.0,
+                "flags": 0,
+                "median": 0.0,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "0",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "coxa1R",
+                  "time_s": "9.583"
+                }
+              },
+              "plant_p95_cm": {
+                "peak": 0.0148,
+                "flags": 0,
+                "median": 0.0045,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "60",
+                  "joint": "knee0R",
+                  "time_s": "9.933"
+                }
+              },
+              "slide_p95_cm_per_frame": {
+                "peak": 0.1188,
+                "flags": 0,
+                "median": 0.0369,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "5",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee0L",
+                  "time_s": "0.517"
+                }
+              },
+              "face_gap_min_cm": {
+                "peak": 14.358,
+                "flags": 0,
+                "median": 18.835,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "8",
+                  "weapon": "2",
+                  "hz": "60",
+                  "joint": "coxa1R",
+                  "time_s": "0.450"
+                }
+              },
+              "gear_floor_min_cm": {
+                "peak": 2.251,
+                "flags": 0,
+                "median": 8.684,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "1",
+                  "weapon": "4",
+                  "hz": "30",
+                  "joint": "coxa0L",
+                  "time_s": "9.600"
+                }
+              },
+              "joint_max_deg": {
+                "peak": 22.0001,
+                "flags": 0,
+                "median": 12.30198,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "60",
+                  "joint": "coxa2L",
+                  "time_s": "4.417"
+                }
+              },
+              "gear_turn_max": {
+                "peak": 12.762,
+                "flags": 0,
+                "median": 6.714,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "9",
+                  "weapon": "3",
+                  "hz": "120",
+                  "joint": "coxa1R",
+                  "time_s": "0.458"
+                }
+              },
+              "root_max_cm": {
+                "peak": 9.028,
+                "flags": 15,
+                "median": 5.0367,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa2R",
+                  "time_s": "0.092"
+                }
+              }
+            },
+            "flags": 15,
+            "source_csv": {
+              "matrix": "8088b22e033bd3ac148df654840559cc918fadee3cab411751fc981b5fe44fa4",
+              "stress": "f94119d52bc4870d3a92bbfcd43c886a58686e479b8b12fef46c3f2808731520"
+            }
+          },
+          "after": {
+            "scenarios": 360,
+            "frames": 265680,
+            "metrics": {
+              "grip_max_cm": {
+                "peak": 0.0,
+                "flags": 0,
+                "median": 0.0,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "0",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "coxa1R",
+                  "time_s": "9.583"
+                }
+              },
+              "plant_p95_cm": {
+                "peak": 0.0148,
+                "flags": 0,
+                "median": 0.0046,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "60",
+                  "joint": "knee0R",
+                  "time_s": "9.933"
+                }
+              },
+              "slide_p95_cm_per_frame": {
+                "peak": 0.119,
+                "flags": 0,
+                "median": 0.03678,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "5",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee0L",
+                  "time_s": "0.517"
+                }
+              },
+              "face_gap_min_cm": {
+                "peak": 14.358,
+                "flags": 0,
+                "median": 18.835,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "8",
+                  "weapon": "2",
+                  "hz": "60",
+                  "joint": "coxa1R",
+                  "time_s": "0.450"
+                }
+              },
+              "gear_floor_min_cm": {
+                "peak": 2.251,
+                "flags": 0,
+                "median": 8.684,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "1",
+                  "weapon": "4",
+                  "hz": "30",
+                  "joint": "coxa0L",
+                  "time_s": "9.600"
+                }
+              },
+              "joint_max_deg": {
+                "peak": 22.0002,
+                "flags": 0,
+                "median": 12.34342,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa2R",
+                  "time_s": "1.475"
+                }
+              },
+              "gear_turn_max": {
+                "peak": 12.762,
+                "flags": 0,
+                "median": 6.714,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "9",
+                  "weapon": "3",
+                  "hz": "120",
+                  "joint": "coxa1R",
+                  "time_s": "0.458"
+                }
+              },
+              "root_max_cm": {
+                "peak": 7.69575,
+                "flags": 0,
+                "median": 5.0578,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "90",
+                  "joint": "coxa2L",
+                  "time_s": "1.578"
+                }
+              }
+            },
+            "flags": 0,
+            "source_csv": {
+              "matrix": "d0540524f86da4ad9bb2c1a1f875d426d7b974c5cb0a9e7c83f838f606bb21d9",
+              "stress": "c2025fe9ef19657c1b67969ae97cfcfee052930dcba74e7dd639cbb56f416924"
+            }
+          }
+        }
+      }
+    },
+    "2": {
+      "actor": "pab4cb65d5820418a8faf073adb0d57f3",
+      "feet": 8,
+      "trackers": {
+        "original": {
+          "skin": "69a6cf635fbc053255e2e43066e0dfc29f46afb04337a0abe2bbe4af568513e6",
+          "before": {
+            "scenarios": 360,
+            "frames": 265680,
+            "metrics": {
+              "grip_max_cm": {
+                "peak": 0.0,
+                "flags": 0,
+                "median": 0.0,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "0",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "knee0L",
+                  "time_s": "9.583"
+                }
+              },
+              "plant_p95_cm": {
+                "peak": 0.0146,
+                "flags": 0,
+                "median": 0.0042,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "60",
+                  "joint": "knee3R",
+                  "time_s": "10.017"
+                }
+              },
+              "slide_p95_cm_per_frame": {
+                "peak": 0.169,
+                "flags": 0,
+                "median": 0.05385,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "5",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee3R",
+                  "time_s": "5.150"
+                }
+              },
+              "face_gap_min_cm": {
+                "peak": 2.729,
+                "flags": 0,
+                "median": 7.453,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "10",
+                  "weapon": "2",
+                  "hz": "30",
+                  "joint": "coxa0L",
+                  "time_s": "0.500"
+                }
+              },
+              "gear_floor_min_cm": {
+                "peak": 2.251,
+                "flags": 0,
+                "median": 5.9715,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "0",
+                  "weapon": "4",
+                  "hz": "90",
+                  "joint": "knee0L",
+                  "time_s": "9.589"
+                }
+              },
+              "joint_max_deg": {
+                "peak": 22.0002,
+                "flags": 0,
+                "median": 14.85997,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa1R",
+                  "time_s": "0.217"
+                }
+              },
+              "gear_turn_max": {
+                "peak": 13.258,
+                "flags": 0,
+                "median": 7.2725,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "9",
+                  "weapon": "3",
+                  "hz": "120",
+                  "joint": "coxa0L",
+                  "time_s": "0.508"
+                }
+              },
+              "root_max_cm": {
+                "peak": 6.598,
+                "flags": 0,
+                "median": 5.4578,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "5",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee3R",
+                  "time_s": "5.150"
+                }
+              }
+            },
+            "flags": 0,
+            "source_csv": {
+              "matrix": "c5da676dee6ac8ef96b797c06294f8f964ee2049c869226b998b88e57d2920f0",
+              "stress": "eb3abd6d1229d2ca536be7a63d7c532592f1df4df9b4ad98b2b3c5f5ed805c9e"
+            }
+          },
+          "after": {
+            "scenarios": 360,
+            "frames": 265680,
+            "metrics": {
+              "grip_max_cm": {
+                "peak": 0.0,
+                "flags": 0,
+                "median": 0.0,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "0",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "knee0L",
+                  "time_s": "9.583"
+                }
+              },
+              "plant_p95_cm": {
+                "peak": 0.0147,
+                "flags": 0,
+                "median": 0.0043,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "60",
+                  "joint": "knee3R",
+                  "time_s": "10.017"
+                }
+              },
+              "slide_p95_cm_per_frame": {
+                "peak": 0.1686,
+                "flags": 0,
+                "median": 0.054,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "5",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee0R",
+                  "time_s": "5.883"
+                }
+              },
+              "face_gap_min_cm": {
+                "peak": 2.729,
+                "flags": 0,
+                "median": 7.453,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "10",
+                  "weapon": "2",
+                  "hz": "30",
+                  "joint": "coxa0L",
+                  "time_s": "0.500"
+                }
+              },
+              "gear_floor_min_cm": {
+                "peak": 2.251,
+                "flags": 0,
+                "median": 5.59,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "0",
+                  "weapon": "4",
+                  "hz": "90",
+                  "joint": "knee0L",
+                  "time_s": "9.589"
+                }
+              },
+              "joint_max_deg": {
+                "peak": 22.0002,
+                "flags": 0,
+                "median": 15.41388,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "coxa3L",
+                  "time_s": "1.467"
+                }
+              },
+              "gear_turn_max": {
+                "peak": 13.258,
+                "flags": 0,
+                "median": 7.2725,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "9",
+                  "weapon": "3",
+                  "hz": "120",
+                  "joint": "coxa0L",
+                  "time_s": "0.508"
+                }
+              },
+              "root_max_cm": {
+                "peak": 5.9178,
+                "flags": 0,
+                "median": 5.48285,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "4",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "clawElbowL",
+                  "time_s": "9.542"
+                }
+              }
+            },
+            "flags": 0,
+            "source_csv": {
+              "matrix": "059593ba683cd44c895c05ec5d69ae19c528ed5344e090348c3ab41825d6fb6d",
+              "stress": "00d5e9b23187d8dfcb605bdb6247813bdf51a8ad971045e67ef6b92ffa1dda88"
+            }
+          }
+        },
+        "repeat": {
+          "skin": "5a1a1cce4e70f3447d3b5a2886d66259090f0852f24554fe2e062baad36e7a88",
+          "before": {
+            "scenarios": 360,
+            "frames": 265680,
+            "metrics": {
+              "grip_max_cm": {
+                "peak": 0.0,
+                "flags": 0,
+                "median": 0.0,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "0",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "knee0R",
+                  "time_s": "9.375"
+                }
+              },
+              "plant_p95_cm": {
+                "peak": 0.0142,
+                "flags": 0,
+                "median": 0.0043,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "knee0L",
+                  "time_s": "9.208"
+                }
+              },
+              "slide_p95_cm_per_frame": {
+                "peak": 0.161,
+                "flags": 0,
+                "median": 0.05045,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "5",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee2L",
+                  "time_s": "5.925"
+                }
+              },
+              "face_gap_min_cm": {
+                "peak": 2.279,
+                "flags": 0,
+                "median": 7.437,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "10",
+                  "weapon": "2",
+                  "hz": "24",
+                  "joint": "knee3L",
+                  "time_s": "0.667"
+                }
+              },
+              "gear_floor_min_cm": {
+                "peak": 2.25,
+                "flags": 0,
+                "median": 6.7345,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "4",
+                  "weapon": "4",
+                  "hz": "24",
+                  "joint": "clawElbowL",
+                  "time_s": "9.542"
+                }
+              },
+              "joint_max_deg": {
+                "peak": 22.0002,
+                "flags": 0,
+                "median": 15.0885,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "90",
+                  "joint": "knee3R",
+                  "time_s": "5.867"
+                }
+              },
+              "gear_turn_max": {
+                "peak": 13.272,
+                "flags": 0,
+                "median": 7.273,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "9",
+                  "weapon": "3",
+                  "hz": "120",
+                  "joint": "coxa2R",
+                  "time_s": "9.567"
+                }
+              },
+              "root_max_cm": {
+                "peak": 6.2432,
+                "flags": 0,
+                "median": 5.0448,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee3R",
+                  "time_s": "4.417"
+                }
+              }
+            },
+            "flags": 0,
+            "source_csv": {
+              "matrix": "6aac4a37bd00a2cdf3d14e2f5ab904d4a8d55f568506abf1df6fbc48af4b7175",
+              "stress": "a0a59ab0bb4562eb6657c811b7c1d6f77ff9e7dd83bc935d920aa0d04a16c6d5"
+            }
+          },
+          "after": {
+            "scenarios": 360,
+            "frames": 265680,
+            "metrics": {
+              "grip_max_cm": {
+                "peak": 0.0,
+                "flags": 0,
+                "median": 0.0,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "0",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "knee0R",
+                  "time_s": "9.375"
+                }
+              },
+              "plant_p95_cm": {
+                "peak": 0.0144,
+                "flags": 0,
+                "median": 0.0043,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "2",
+                  "weapon": "0",
+                  "hz": "24",
+                  "joint": "knee0L",
+                  "time_s": "9.208"
+                }
+              },
+              "slide_p95_cm_per_frame": {
+                "peak": 0.161,
+                "flags": 0,
+                "median": 0.0508,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "5",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee3R",
+                  "time_s": "5.008"
+                }
+              },
+              "face_gap_min_cm": {
+                "peak": 2.279,
+                "flags": 0,
+                "median": 7.437,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "10",
+                  "weapon": "2",
+                  "hz": "24",
+                  "joint": "knee3L",
+                  "time_s": "0.667"
+                }
+              },
+              "gear_floor_min_cm": {
+                "peak": 2.25,
+                "flags": 0,
+                "median": 6.7415,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "4",
+                  "weapon": "4",
+                  "hz": "24",
+                  "joint": "clawElbowL",
+                  "time_s": "9.542"
+                }
+              },
+              "joint_max_deg": {
+                "peak": 22.0002,
+                "flags": 0,
+                "median": 15.09598,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "11",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "knee1R",
+                  "time_s": "3.000"
+                }
+              },
+              "gear_turn_max": {
+                "peak": 13.272,
+                "flags": 0,
+                "median": 7.273,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "9",
+                  "weapon": "3",
+                  "hz": "120",
+                  "joint": "coxa3L",
+                  "time_s": "0.667"
+                }
+              },
+              "root_max_cm": {
+                "peak": 5.9578,
+                "flags": 0,
+                "median": 5.2197,
+                "origin": {
+                  "skin": "pab4cb65d5820418a8faf073adb0d57f3",
+                  "profile": "4",
+                  "weapon": "0",
+                  "hz": "120",
+                  "joint": "clawElbowL",
+                  "time_s": "9.542"
+                }
+              }
+            },
+            "flags": 0,
+            "source_csv": {
+              "matrix": "5187a25fb116122c5fc46b70de2dd3fc2bc398f66703178bab2c16ca2adea26c",
+              "stress": "fb5fdb4d8bdaedff1abce5d0e03d917c7bbf3935e1c25947cddc3c94f14342c6"
+            }
+          }
+        }
+      }
+    }
+  },
+  "summary": {
+    "before": {
+      "scenarios": 2160,
+      "frames": 1594080,
+      "flags": 15
+    },
+    "after": {
+      "scenarios": 2160,
+      "frames": 1594080,
+      "flags": 0
+    }
+  },
+  "hz": [
+    24,
+    30,
+    45,
+    60,
+    90,
+    120
+  ],
+  "weapons": [
+    "Pistol",
+    "SMG",
+    "Rifle",
+    "Shotgun",
+    "Sniper"
+  ],
+  "profiles": [
+    "Combat",
+    "Steep aim",
+    "Slope",
+    "Weapon switch",
+    "Glide and win",
+    "Strafe",
+    "Glide and loss",
+    "Reload cancel",
+    "Aim and turn",
+    "Snap pitch",
+    "Interrupted heal",
+    "Snap yaw"
+  ],
+  "metrics": {
+    "grip_max_cm": {
+      "limit": 0.25,
+      "direction": "maximum"
+    },
+    "plant_p95_cm": {
+      "limit": 1.0,
+      "direction": "maximum"
+    },
+    "slide_p95_cm_per_frame": {
+      "limit": 1.0,
+      "direction": "maximum"
+    },
+    "face_gap_min_cm": {
+      "limit": 0.8,
+      "direction": "minimum"
+    },
+    "gear_floor_min_cm": {
+      "limit": 0.9,
+      "direction": "minimum"
+    },
+    "joint_max_deg": {
+      "limit": 35,
+      "direction": "maximum"
+    },
+    "gear_turn_max": {
+      "limit": 22,
+      "direction": "maximum"
+    },
+    "root_max_cm": {
+      "limit": 8.5,
+      "direction": "maximum"
+    }
+  },
+  "scope": "Gameplay evaluation of the two revised clip sets per sculpt at six rates. Each trial spans 12 seconds. Body translation, sliding and angular steps are normalized to a 60 Hz frame. The film player samples the stored clips directly, outside the speed-dependent locomotion blend."
+}

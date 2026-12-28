@@ -1,0 +1,12 @@
+{
+  "url": "https://promptknight.fun/download/mac",
+  "verified": [
+    "origin",
+    "https",
+    "range"
+  ],
+  "version": "0.4.1",
+  "sha256": "06617f5f8908ac50fa53db57d1aaf1146e74c5fafb71e7b44c6bd349d273a0bc",
+  "bytes": 1183601385,
+  "notarized": false
+}

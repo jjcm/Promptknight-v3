@@ -1,0 +1,57 @@
+{
+  "components": 10,
+  "samples": 260,
+  "radius_cm": 0.789,
+  "roots": [
+    [
+      39.64,
+      -2.331,
+      61.865
+    ],
+    [
+      39.64,
+      2.329,
+      61.865
+    ]
+  ],
+  "tips": [
+    [
+      68.484,
+      -13.304,
+      101.209
+    ],
+    [
+      68.484,
+      13.304,
+      101.209
+    ]
+  ],
+  "p95_fit_cm": 0.8865,
+  "scarf": {
+    "before_cm": 6.24,
+    "after_cm": 0.161
+  },
+  "new_faces": 2296,
+  "head_bound": true,
+  "title": "Chirp Brass",
+  "before": "d5d724238caa442fef6ae9eb2948d273dfe68ed68a3f86470647e58124f1bf8f",
+  "after": "6ba644bbaf2335d1facda62e75846cf5eb0cb66302767cdec8c324e26c93ca91",
+  "rig": 22,
+  "motionClips": 51,
+  "identicalTrackPayloads": true,
+  "runtime": "1208d2577f01b8579a193c17f901a966be7fd2e309e4669b03d5f8c39f80421e",
+  "freeStageStartSeconds": {
+    "queue": 0.0,
+    "concept": 0.034,
+    "mesh": 183.871,
+    "rig": 367.515,
+    "samples": 518.103,
+    "reader": 534.205,
+    "video": 689.8,
+    "track": 2301.399,
+    "finish": 2402.043,
+    "export": 2422.33,
+    "ready": 2429.693
+  },
+  "note": "Blue cricket from a new reference on the free queue. Sabin generated this footage locally. The side-by-side uses one camera path and identical animation data. The separate green cricket tests fal at 480p."
+}

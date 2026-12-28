@@ -301,7 +301,7 @@ func TestQueueAndDelivery(t *testing.T) {
 	if a.call(200, wk, "worker/claim", renew)["job"].(obj)["lease"] != lease {
 		t.Fatal("resume")
 	}
-	a.call(409, first, "skins/"+k+"/cancel", obj{})
+	a.call(404, second, "skins/"+k+"/cancel", obj{})
 	a.call(409, a.cfg.RapidKey, "worker/tick", obj{"id": k, "lease": lease, "state": "working"})
 	a.call(200, wk, "worker/tick", obj{"id": k, "lease": lease, "state": "working", "seconds": 372, "progress": .7})
 	a.step.Add(12)

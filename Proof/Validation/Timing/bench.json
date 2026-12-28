@@ -1,0 +1,2038 @@
+{
+  "atlas": {
+    "name": "Curl Crusher",
+    "rig": "biped",
+    "revision": 33,
+    "total": 2206.724,
+    "waiting": 0.029,
+    "design": 178.655,
+    "build": 166.244,
+    "teach": 146.908,
+    "capture": 1428.546,
+    "solve": 182.144,
+    "finish": 104.198,
+    "stages": {
+      "samples": 21.086,
+      "training": 125.821,
+      "export": 7.949,
+      "solve": 173.334,
+      "retryStart": 2095.648,
+      "edit": 53.778
+    },
+    "preflight": 72.98,
+    "plates": [
+      33.96,
+      35.656,
+      33.818
+    ],
+    "drawings": 3,
+    "attempts": [
+      {
+        "seconds": 122.76,
+        "inferenceAndBake": 55.21,
+        "lighting": 8.396,
+        "fit": 43.482
+      }
+    ],
+    "chosen": 0,
+    "tracking": "people",
+    "training": "adapt",
+    "scores": {
+      "baseline": 27.258010864257812,
+      "means": {
+        "front": 10.548543930053711,
+        "side": 11.982152938842773
+      },
+      "p95": [
+        6.456766605377197,
+        5.673648834228516,
+        5.148909568786621,
+        5.075878620147705,
+        4.919524192810059
+      ],
+      "held": 116
+    },
+    "first": 38,
+    "takes": [
+      {
+        "shot": "idle",
+        "face": false,
+        "seconds": 36.1,
+        "peakGiB": 60.53
+      },
+      {
+        "shot": "walk",
+        "face": false,
+        "seconds": 31.3,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "run",
+        "face": false,
+        "seconds": 31.4,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "pistol",
+        "face": false,
+        "seconds": 35.0,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "smg",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "rifle",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "shotgun",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "sniper",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "jump",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "crouch",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "left",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "right",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "reverse",
+        "face": false,
+        "seconds": 31.9,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "sprint",
+        "face": false,
+        "seconds": 31.9,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "start",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "stop",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "turn",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "hit",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "fall",
+        "face": false,
+        "seconds": 31.9,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "landing",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "down",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "win",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "swap",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "crouch_walk",
+        "face": false,
+        "seconds": 32.4,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "glide",
+        "face": false,
+        "seconds": 32.2,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "heal",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_pistol",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_smg",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_shotgun",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_sniper",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "carry_pistol",
+        "face": false,
+        "seconds": 32.5,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_smg",
+        "face": false,
+        "seconds": 32.5,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_rifle",
+        "face": false,
+        "seconds": 32.6,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_shotgun",
+        "face": false,
+        "seconds": 32.5,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_sniper",
+        "face": false,
+        "seconds": 32.5,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "blink",
+        "face": true,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "glance",
+        "face": true,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      }
+    ],
+    "replaced": [],
+    "overhead": 141.25,
+    "filmLog": "0883f2f956dac69df6b9ea9fcad3b9978a8890fea15470a5e25cc587cee305c8",
+    "bundle": "728f1535e88e570bb757124e5116aea033a233ecbacf54053e93e9c01b24dcda"
+  },
+  "delta": {
+    "name": "Star Spin",
+    "rig": "biped",
+    "revision": 33,
+    "total": 2428.163,
+    "waiting": 0.028,
+    "design": 176.912,
+    "build": 407.786,
+    "teach": 165.378,
+    "capture": 1392.042,
+    "solve": 204.443,
+    "finish": 81.574,
+    "stages": {
+      "samples": 15.971,
+      "training": 149.407,
+      "export": 6.622,
+      "solve": 172.538,
+      "retryStart": 2316.72,
+      "edit": 52.203
+    },
+    "preflight": 71.26,
+    "plates": [
+      32.706,
+      35.555,
+      34.911
+    ],
+    "drawings": 3,
+    "attempts": [
+      {
+        "seconds": 165.11,
+        "inferenceAndBake": 82.43,
+        "lighting": 23.55,
+        "fit": 4.383
+      },
+      {
+        "seconds": 193.32,
+        "inferenceAndBake": 123.01,
+        "lighting": 14.86,
+        "fit": 44.975
+      }
+    ],
+    "chosen": 1,
+    "tracking": "people",
+    "training": "adapt",
+    "scores": {
+      "baseline": 212.94223022460938,
+      "means": {
+        "front": 53.066307067871094,
+        "side": 70.14336395263672
+      },
+      "p95": [
+        7.122350215911865,
+        5.760275363922119,
+        5.57150936126709,
+        5.23648738861084,
+        5.012073993682861,
+        4.7444047927856445
+      ],
+      "held": 116
+    },
+    "first": 38,
+    "takes": [
+      {
+        "shot": "idle",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.53
+      },
+      {
+        "shot": "walk",
+        "face": false,
+        "seconds": 31.2,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "run",
+        "face": false,
+        "seconds": 31.5,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "pistol",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "smg",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "rifle",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "shotgun",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "sniper",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "jump",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "crouch",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "left",
+        "face": false,
+        "seconds": 32.2,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "right",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "reverse",
+        "face": false,
+        "seconds": 32.2,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "sprint",
+        "face": false,
+        "seconds": 32.4,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "start",
+        "face": false,
+        "seconds": 32.4,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "stop",
+        "face": false,
+        "seconds": 32.2,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "turn",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "hit",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "fall",
+        "face": false,
+        "seconds": 32.2,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "landing",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "down",
+        "face": false,
+        "seconds": 32.2,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "win",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.79
+      },
+      {
+        "shot": "swap",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "crouch_walk",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "glide",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "heal",
+        "face": false,
+        "seconds": 35.6,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_pistol",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.79
+      },
+      {
+        "shot": "reload_smg",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_shotgun",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_sniper",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "carry_pistol",
+        "face": false,
+        "seconds": 32.4,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_smg",
+        "face": false,
+        "seconds": 32.5,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_rifle",
+        "face": false,
+        "seconds": 32.5,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_shotgun",
+        "face": false,
+        "seconds": 32.4,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_sniper",
+        "face": false,
+        "seconds": 32.4,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "blink",
+        "face": true,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "glance",
+        "face": true,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      }
+    ],
+    "replaced": [],
+    "overhead": 102.54,
+    "filmLog": "7a1eacba637b019293c046976c45a8e2a7d74acd392d5dc093d2100194070946",
+    "bundle": "d32d0fb754b073d40013f4163d68db79707c4774f69119ce34f87761d02f2371"
+  },
+  "iris": {
+    "name": "Blade Hare",
+    "rig": "biped",
+    "revision": 28,
+    "total": 2193.697,
+    "waiting": 0.032,
+    "design": 185.978,
+    "build": 141.742,
+    "teach": 161.94,
+    "capture": 1447.149,
+    "solve": 190.367,
+    "finish": 66.49,
+    "stages": {
+      "samples": 13.513,
+      "training": 148.427,
+      "export": 6.865,
+      "solve": 143.884,
+      "retryStart": 2087.82,
+      "edit": 31.65
+    },
+    "preflight": 104.32,
+    "plates": [
+      35.06,
+      11.852,
+      32.364
+    ],
+    "drawings": 3,
+    "attempts": [
+      {
+        "seconds": 101.63,
+        "inferenceAndBake": 37.51,
+        "lighting": 5.803,
+        "fit": 40.111
+      }
+    ],
+    "chosen": 0,
+    "tracking": "people",
+    "training": "adapt",
+    "scores": {
+      "baseline": 57.01837158203125,
+      "means": {
+        "front": 13.097436904907227,
+        "side": 16.21772003173828
+      },
+      "p95": [
+        6.688689708709717,
+        6.116535186767578,
+        5.409898281097412,
+        5.173055648803711,
+        4.896137237548828,
+        4.824268817901611
+      ],
+      "held": 116
+    },
+    "first": 40,
+    "takes": [
+      {
+        "shot": "idle",
+        "face": false,
+        "seconds": 35.6,
+        "peakGiB": 60.53
+      },
+      {
+        "shot": "walk",
+        "face": false,
+        "seconds": 31.3,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "run",
+        "face": false,
+        "seconds": 31.5,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "pistol",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "smg",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "rifle",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "shotgun",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "sniper",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "jump",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "crouch",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "left",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "right",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "reverse",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "sprint",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "start",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "stop",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "turn",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "hit",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "fall",
+        "face": false,
+        "seconds": 32.2,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "landing",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "down",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "win",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "swap",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "crouch_walk",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "glide",
+        "face": false,
+        "seconds": 32.2,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "heal",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_pistol",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.79
+      },
+      {
+        "shot": "reload_smg",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_shotgun",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_sniper",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "carry_pistol",
+        "face": false,
+        "seconds": 32.2,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_smg",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_rifle",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_shotgun",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_sniper",
+        "face": false,
+        "seconds": 32.4,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "blink",
+        "face": true,
+        "seconds": 35.0,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "glance",
+        "face": true,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "breath",
+        "face": true,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "cheer",
+        "face": true,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      }
+    ],
+    "replaced": [],
+    "overhead": 92.05,
+    "filmLog": "66531439c8f62fa3f856e87e08b803f1efef036b37f16c79e974d213bc413680",
+    "bundle": "9292e1b408847fb17269d30ce1c973c8534b23c4773b6fde7808e422d847eb50"
+  },
+  "juno": {
+    "name": "Sandy Swift",
+    "rig": "biped",
+    "revision": 33,
+    "total": 2224.716,
+    "waiting": 0.03,
+    "design": 184.297,
+    "build": 163.999,
+    "teach": 137.244,
+    "capture": 1309.364,
+    "solve": 345.078,
+    "finish": 84.703,
+    "stages": {
+      "samples": 12.403,
+      "training": 124.841,
+      "export": 5.631,
+      "solve": 163.996,
+      "retryStart": 1958.93,
+      "edit": 44.426
+    },
+    "preflight": 73.38,
+    "plates": [
+      36.273,
+      35.48,
+      36.698
+    ],
+    "drawings": 3,
+    "attempts": [
+      {
+        "seconds": 101.28,
+        "inferenceAndBake": 38.21,
+        "lighting": 5.668,
+        "fit": 62.716
+      }
+    ],
+    "chosen": 0,
+    "tracking": "people",
+    "training": "adapt",
+    "scores": {
+      "baseline": 19.149255752563477,
+      "means": {
+        "front": 7.786262512207031,
+        "side": 10.012179374694824
+      },
+      "p95": [
+        4.8413405418396,
+        4.315320014953613,
+        4.166831970214844,
+        3.9661431312561035,
+        3.753173351287842
+      ],
+      "held": 116
+    },
+    "first": 36,
+    "takes": [
+      {
+        "shot": "idle",
+        "face": false,
+        "seconds": 35.7,
+        "peakGiB": 60.53
+      },
+      {
+        "shot": "walk",
+        "face": false,
+        "seconds": 31.2,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "run",
+        "face": false,
+        "seconds": 31.4,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "pistol",
+        "face": false,
+        "seconds": 35.0,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "smg",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "rifle",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "shotgun",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "sniper",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "jump",
+        "face": false,
+        "seconds": 35.0,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "crouch",
+        "face": false,
+        "seconds": 35.0,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "left",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "right",
+        "face": false,
+        "seconds": 31.9,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "reverse",
+        "face": false,
+        "seconds": 31.9,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "sprint",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "start",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "stop",
+        "face": false,
+        "seconds": 31.9,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "turn",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "hit",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "fall",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "landing",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "down",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "win",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "swap",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "crouch_walk",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "glide",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "heal",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_pistol",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_smg",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_shotgun",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_sniper",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "carry_pistol",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "carry_smg",
+        "face": false,
+        "seconds": 32.4,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "carry_rifle",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_shotgun",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_sniper",
+        "face": false,
+        "seconds": 32.2,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "left_v21",
+        "face": false,
+        "seconds": 33.8,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "down_v21",
+        "face": false,
+        "seconds": 31.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "reload_v21",
+        "face": false,
+        "seconds": 34.7,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_shotgun_v21",
+        "face": false,
+        "seconds": 34.9,
+        "peakGiB": 60.79
+      }
+    ],
+    "replaced": [
+      "left",
+      "down",
+      "reload",
+      "reload_shotgun"
+    ],
+    "overhead": 95.96,
+    "filmLog": "25652860e70028ac6964978f460a4cb4c5ed8092345dc9f6383cd90bc85b9864",
+    "bundle": "6be80597a5b5cba0e0a9aaf7a3c2cf499748a3cd2dbf708cd9b582d2c97eb5cd"
+  },
+  "marin": {
+    "name": "Salt Racer",
+    "rig": "biped",
+    "revision": 33,
+    "total": 2313.705,
+    "waiting": 42.128,
+    "design": 200.124,
+    "build": 337.829,
+    "teach": 148.583,
+    "capture": 1315.944,
+    "solve": 204.92,
+    "finish": 64.175,
+    "stages": {
+      "samples": 22.824,
+      "training": 125.759,
+      "export": 7.242,
+      "solve": 154.201,
+      "retryStart": 2198.81,
+      "edit": 33.43
+    },
+    "preflight": 93.47,
+    "plates": [
+      31.753,
+      34.436,
+      37.993
+    ],
+    "drawings": 3,
+    "attempts": [
+      {
+        "seconds": 128.79,
+        "inferenceAndBake": 57.07,
+        "lighting": 12.153,
+        "fit": 49.604
+      },
+      {
+        "seconds": 116.12,
+        "inferenceAndBake": 49.96,
+        "lighting": 10.727,
+        "fit": 43.312
+      }
+    ],
+    "chosen": 1,
+    "tracking": "people",
+    "training": "adapt",
+    "scores": {
+      "baseline": 24.36589241027832,
+      "means": {
+        "front": 10.967324256896973,
+        "side": 12.702345848083496
+      },
+      "p95": [
+        5.783603668212891,
+        4.880767822265625,
+        4.67206335067749,
+        4.551729202270508,
+        4.4445319175720215
+      ],
+      "held": 116
+    },
+    "first": 36,
+    "takes": [
+      {
+        "shot": "idle",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.53
+      },
+      {
+        "shot": "walk",
+        "face": false,
+        "seconds": 31.2,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "run",
+        "face": false,
+        "seconds": 31.6,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "pistol",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "smg",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "rifle",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "shotgun",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "sniper",
+        "face": false,
+        "seconds": 35.7,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "jump",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "crouch",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "left",
+        "face": false,
+        "seconds": 32.4,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "right",
+        "face": false,
+        "seconds": 32.2,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "reverse",
+        "face": false,
+        "seconds": 32.2,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "sprint",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "start",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "stop",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "turn",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "hit",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "fall",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "landing",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "down",
+        "face": false,
+        "seconds": 32.2,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "win",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.79
+      },
+      {
+        "shot": "swap",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "crouch_walk",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "glide",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "heal",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_pistol",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_smg",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_shotgun",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_sniper",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "carry_pistol",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_smg",
+        "face": false,
+        "seconds": 32.4,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_rifle",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_shotgun",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_sniper",
+        "face": false,
+        "seconds": 32.4,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "reload_shotgun_v21",
+        "face": false,
+        "seconds": 33.9,
+        "peakGiB": 60.78
+      }
+    ],
+    "replaced": [
+      "reload_shotgun"
+    ],
+    "overhead": 96.84,
+    "filmLog": "b54afa8918510c210852a6788c704175f76b789dd74140790f99580ee7f5a8bd",
+    "bundle": "ba31c43a2bc88e7b4d89ba30fe26f7e3dc1724ee4942376c9e933d55bf3f8055"
+  },
+  "nova": {
+    "name": "Skyflare",
+    "rig": "biped",
+    "revision": 28,
+    "total": 2150.981,
+    "waiting": 192.544,
+    "design": 181.096,
+    "build": 124.891,
+    "teach": 137.898,
+    "capture": 1307.104,
+    "solve": 149.262,
+    "finish": 58.186,
+    "stages": {
+      "samples": 11.924,
+      "training": 125.974,
+      "export": 6.046,
+      "solve": 146.081,
+      "retryStart": 2089.614,
+      "edit": 26.961
+    },
+    "preflight": 74.44,
+    "plates": [
+      31.925,
+      36.823,
+      35.867
+    ],
+    "drawings": 3,
+    "attempts": [
+      {
+        "seconds": 99.02,
+        "inferenceAndBake": 33.16,
+        "lighting": 5.223,
+        "fit": 25.871
+      }
+    ],
+    "chosen": 0,
+    "tracking": "people",
+    "training": "adapt",
+    "scores": {
+      "baseline": 22.20671272277832,
+      "means": {
+        "front": 8.497396469116211,
+        "side": 9.433101654052734
+      },
+      "p95": [
+        5.307860851287842,
+        5.06123161315918,
+        4.397765636444092,
+        4.183924198150635,
+        4.010546684265137
+      ],
+      "held": 116
+    },
+    "first": 36,
+    "takes": [
+      {
+        "shot": "idle",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.53
+      },
+      {
+        "shot": "walk",
+        "face": false,
+        "seconds": 31.3,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "run",
+        "face": false,
+        "seconds": 31.6,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "pistol",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "smg",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "rifle",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "shotgun",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "sniper",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "jump",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "crouch",
+        "face": false,
+        "seconds": 35.1,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "left",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "right",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "reverse",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "sprint",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "start",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "stop",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "turn",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "hit",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "fall",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "landing",
+        "face": false,
+        "seconds": 35.2,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "down",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "win",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.79
+      },
+      {
+        "shot": "swap",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.79
+      },
+      {
+        "shot": "crouch_walk",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "glide",
+        "face": false,
+        "seconds": 32.1,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "heal",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_pistol",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_smg",
+        "face": false,
+        "seconds": 35.6,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_shotgun",
+        "face": false,
+        "seconds": 35.6,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_sniper",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "carry_pistol",
+        "face": false,
+        "seconds": 32.6,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_smg",
+        "face": false,
+        "seconds": 32.6,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_rifle",
+        "face": false,
+        "seconds": 32.6,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_shotgun",
+        "face": false,
+        "seconds": 32.5,
+        "peakGiB": 60.77
+      },
+      {
+        "shot": "carry_sniper",
+        "face": false,
+        "seconds": 32.5,
+        "peakGiB": 60.77
+      }
+    ],
+    "replaced": [],
+    "overhead": 89.8,
+    "filmLog": "062169defde643b69099572a67870690eb228bd6c8a1671901bbc6a7912db90b",
+    "bundle": "bf2a012f3820288772702d4dfe281a33f7e413a8d2c827ff5616721115bb3e76"
+  },
+  "tango": {
+    "name": "Spiralwing",
+    "rig": "ray",
+    "revision": 28,
+    "total": 2320.919,
+    "waiting": 0.029,
+    "design": 123.752,
+    "build": 113.859,
+    "teach": 451.544,
+    "capture": 1463.231,
+    "solve": 137.856,
+    "finish": 30.648,
+    "stages": {
+      "samples": 14.564,
+      "training": 436.98,
+      "export": 6.42,
+      "solve": 129.274,
+      "retryStart": 2283.65,
+      "edit": 6.047
+    },
+    "preflight": 67.57,
+    "plates": [
+      30.821,
+      11.675,
+      11.687
+    ],
+    "drawings": 3,
+    "attempts": [
+      {
+        "seconds": 88.07,
+        "inferenceAndBake": 26.74,
+        "lighting": 3.982,
+        "fit": 25.79
+      }
+    ],
+    "chosen": 0,
+    "tracking": "wings",
+    "training": "fresh",
+    "scores": null,
+    "first": 38,
+    "takes": [
+      {
+        "shot": "idle",
+        "face": false,
+        "seconds": 36.1,
+        "peakGiB": 60.53
+      },
+      {
+        "shot": "walk",
+        "face": false,
+        "seconds": 34.6,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "run",
+        "face": false,
+        "seconds": 34.9,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "pistol",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "smg",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "rifle",
+        "face": false,
+        "seconds": 35.6,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "shotgun",
+        "face": false,
+        "seconds": 35.7,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "sniper",
+        "face": false,
+        "seconds": 35.7,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "jump",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "crouch",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "left",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "right",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reverse",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "sprint",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "start",
+        "face": false,
+        "seconds": 35.6,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "stop",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "turn",
+        "face": false,
+        "seconds": 35.6,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "hit",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "fall",
+        "face": false,
+        "seconds": 32.3,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "landing",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "down",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "win",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload",
+        "face": false,
+        "seconds": 35.6,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "swap",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "crouch_walk",
+        "face": false,
+        "seconds": 35.3,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "glide",
+        "face": false,
+        "seconds": 32.0,
+        "peakGiB": 60.76
+      },
+      {
+        "shot": "heal",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_pistol",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_smg",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_shotgun",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "reload_sniper",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "carry_pistol",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "carry_smg",
+        "face": false,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "carry_rifle",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "carry_shotgun",
+        "face": false,
+        "seconds": 35.5,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "carry_sniper",
+        "face": false,
+        "seconds": 35.7,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "blink",
+        "face": true,
+        "seconds": 35.4,
+        "peakGiB": 60.78
+      },
+      {
+        "shot": "glance",
+        "face": true,
+        "seconds": 35.4,
+        "peakGiB": 60.77
+      }
+    ],
+    "replaced": [],
+    "overhead": 122.43,
+    "filmLog": "22b60cea20b124830692310c2e5632be3ebab28787b40a3333aa2693e8d0fda5",
+    "bundle": "513224f353c8dfa67a7a21c2c59c1da98c43ebb3b07d7e9b0aa1652046ea65db"
+  }
+}

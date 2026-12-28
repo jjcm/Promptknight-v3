@@ -1,0 +1,35 @@
+{
+  "round": "spike319a",
+  "rate": 60,
+  "frames": 3254,
+  "originalFrames": 44505,
+  "sourceHash": "7fb05445f676cd7fd879aab398541d7e765cd4a2775044269e5299b304105206",
+  "chapters": [
+    {
+      "label": "Glider and first chest",
+      "start": 1215,
+      "end": 1906
+    },
+    {
+      "label": "Passing the shield",
+      "start": 3138,
+      "end": 3522
+    },
+    {
+      "label": "Grassland approach",
+      "start": 33576,
+      "end": 33896
+    },
+    {
+      "label": "Orchard and pistol",
+      "start": 42321,
+      "end": 43557
+    },
+    {
+      "label": "Final duel",
+      "start": 43770,
+      "end": 44393
+    }
+  ],
+  "sha256": "bd26ae8eac65a951e702e166b01e23c554b84056c4869e6c59b74214ace18fc7"
+}

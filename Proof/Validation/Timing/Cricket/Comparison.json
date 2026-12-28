@@ -1,0 +1,83 @@
+{
+  "title": "Flicker Fiddle",
+  "key": "guest_fiddle",
+  "bones": 22,
+  "body": "TRELLIS.2",
+  "legs": 6,
+  "motionClips": 51,
+  "travel": [
+    "clamber",
+    "skid",
+    "steer"
+  ],
+  "film": "minimax/h3-max-turbo/image-to-video",
+  "input": {
+    "width": 832,
+    "height": 480,
+    "avg_frame_rate": "24/1",
+    "nb_frames": "124"
+  },
+  "parallelTakes": 42,
+  "firstDownloadedSeconds": 2.8295,
+  "lastDownloadedSeconds": 7.7187,
+  "estimatedVideoUSD": 5.4285,
+  "unusedRetakeUSD": 0.12925,
+  "manualStudySeconds": 990.15,
+  "tracker": {
+    "primaryEdits": 36,
+    "flagged": 0,
+    "normalizedTo": [
+      1024,
+      576
+    ],
+    "medianWeightedPx": 2.55525,
+    "p95WeightedPx": 4.39395
+  },
+  "groundContact": {
+    "walk": {
+      "contactFrames": {
+        "pad0R": 33,
+        "pad0L": 32,
+        "pad1R": 33,
+        "pad1L": 32,
+        "pad2R": 33,
+        "pad2L": 33
+      },
+      "maximumSlideCm": 0.0
+    },
+    "run": {
+      "contactFrames": {
+        "pad0R": 16,
+        "pad0L": 16,
+        "pad1R": 16,
+        "pad1L": 15,
+        "pad2R": 16,
+        "pad2L": 15
+      },
+      "maximumSlideCm": 0.0
+    },
+    "sprint": {
+      "contactFrames": {
+        "pad0R": 13,
+        "pad0L": 14,
+        "pad1R": 13,
+        "pad1L": 13,
+        "pad2R": 13,
+        "pad2L": 13
+      },
+      "maximumSlideCm": 0.0
+    }
+  },
+  "minimumHammerClearanceCm": 1.7961,
+  "blenderMaximumDeviationMm": {
+    "joint": 0.06841,
+    "muzzle": 0.02933
+  },
+  "unrealPlayback": {
+    "width": 1920,
+    "height": 1080,
+    "avg_frame_rate": "60/1",
+    "nb_frames": "1420"
+  },
+  "method": "One new six-legged character. Residuals describe the image tracker fit, not ground-truth joint accuracy. Slide is measured at planted pads on flat ground. The runtime reel is rendered in Unreal from the solved rig. Manual elapsed time includes inspection, an unused hammer retake and a re-solve. Video costs exclude other GPU and hosting costs."
+}

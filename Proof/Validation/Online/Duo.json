@@ -1,0 +1,28 @@
+{
+  "fighters": 32,
+  "humans": 2,
+  "groupSize": 2,
+  "clients": [
+    {
+      "slot": 0,
+      "partyPins": 2,
+      "gamePins": 2,
+      "rank": 1,
+      "sent": 1836,
+      "received": 1803,
+      "eliminations": 30,
+      "signature": "91b17bfe0a7e10932ddc05a7ef0875128188437e5e6130e75bf74603bbbdff65"
+    },
+    {
+      "slot": 1,
+      "partyPins": 2,
+      "gamePins": 2,
+      "rank": 1,
+      "sent": 1803,
+      "received": 1811,
+      "eliminations": 0,
+      "signature": "25a1c7d6d5344b24744ee08c89df91afbdbbd03a69ed06dfab3ca351656937f3"
+    }
+  ],
+  "scope": "Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac."
+}

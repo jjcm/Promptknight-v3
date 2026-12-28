@@ -26,7 +26,7 @@ def main(args):
         f"mkdir -p {home}service .config/systemd/user {conf}; chmod 700 {conf} {home}service; "
         'test "$(loginctl show-user "$USER" --property Linger --value)" = yes; '
         "python3 -I -c 'import requests,sys;assert sys.version_info>=(3,11)'; "
-        "command -v ffprobe; command -v ffmpeg; "
+        "command -v ffprobe; command -v ffmpeg; command -v systemd-run; "
         +" ".join(f"test ! -f {conf}/{lane}-claim.json;" for lane in lanes))
     keys=env(OPS/"cloud.env")
     scripts=ROOT/"Server/worker"
@@ -40,7 +40,10 @@ def main(args):
             if not camera or len(camera)<12:raise SystemExit("Missing camera key")
             upload(conf+"/fal.key",camera.encode())
         upload(conf+"/"+lane+".json",json.dumps(dict(key=key,release=version)).encode())
-    ssh(f"systemctl --user daemon-reload; systemctl --user enable {units}; "
+    # A request may have arrived during the file copies. Pinned workers
+    # continue using their in-memory config until a later idle deployment.
+    idle=" ".join(f"test ! -f {conf}/{lane}-claim.json;" for lane in lanes)
+    ssh(f"systemctl --user daemon-reload; systemctl --user enable {units}; {idle} "
         f"systemctl --user restart {units}; systemctl --user is-active {units}")
 if __name__=="__main__":
     p=argparse.ArgumentParser()

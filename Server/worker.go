@@ -38,6 +38,26 @@ func (s *server) worker(f workerAction) http.HandlerFunc {
 		f(w, r, lane)
 	}
 }
+
+// A lost connection, wrong queue or expired lease must never stop a render.
+// Only the matching free reservation can learn that its owner canceled it.
+func (s *server) canceledLease(w http.ResponseWriter, lane, key, secret string) bool {
+	if lane != "free" || key == "" || secret == "" {
+		return false
+	}
+	var canceled bool
+	err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM skins
+	 WHERE id=? AND lane='free' AND state='canceled' AND lease=?)`, key, secret).Scan(&canceled)
+	if err != nil {
+		internal(w, err)
+		return true
+	}
+	if canceled {
+		reply(w, http.StatusConflict, obj{"code": "canceled", "id": key, "error": "Request canceled."})
+	}
+	return canceled
+}
+
 func (s *server) claim(w http.ResponseWriter, r *http.Request, lane string) {
 	var q struct{ ID, Lease string }
 	if !parse(w, r, &q, 512) {
@@ -62,6 +82,9 @@ func (s *server) claim(w http.ResponseWriter, r *http.Request, lane string) {
 	}
 	e := row.Scan(&key, &prompt, &rig, &ref)
 	if errors.Is(e, sql.ErrNoRows) {
+		if q.ID != "" && validID(q.Lease, 64) && s.canceledLease(w, lane, q.ID, hash(q.Lease)) {
+			return
+		}
 		ok(w, obj{"job": nil, "poll": 12})
 		return
 	}
@@ -123,6 +146,9 @@ func (s *server) heartbeat(w http.ResponseWriter, r *http.Request, lane string) 
 		return
 	}
 	if n, _ := result.RowsAffected(); n != 1 {
+		if s.canceledLease(w, lane, q.ID, secret) {
+			return
+		}
 		var saved string
 		if s.db.QueryRow("SELECT state FROM skins WHERE id=? AND lane=? AND lease=?", q.ID, lane, secret).Scan(&saved) != nil || saved != q.State || q.State == "working" {
 			problem(w, 409, "Inactive lease or incomplete uploads.")
@@ -167,6 +193,9 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, lane string) {
 	secret := hash(r.Header.Get("X-PK-Lease"))
 	var one int
 	if s.db.QueryRow("SELECT 1 FROM skins WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>?", key, lane, secret, s.sec()).Scan(&one) != nil {
+		if s.canceledLease(w, lane, key, secret) {
+			return
+		}
 		problem(w, 409, "Inactive lease.")
 		return
 	}
@@ -214,6 +243,9 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, lane string) {
 		return
 	}
 	if n, _ := res.RowsAffected(); n != 1 {
+		if s.canceledLease(w, lane, key, secret) {
+			return
+		}
 		problem(w, 409, "Inactive lease.")
 		return
 	}

@@ -169,11 +169,20 @@ func (s *server) cancelSkin(w http.ResponseWriter, r *http.Request, p player) {
 		}
 		ok(w, obj{"ok": true})
 		return
-	} else if state != "queued" || lane != "free" {
-		problem(w, 409, "This request has already started.")
+	}
+	if state == "canceled" {
+		ok(w, obj{"ok": true})
 		return
 	}
-	result, e := s.db.Exec("UPDATE skins SET state='canceled',reference=NULL WHERE id=? AND uid=? AND state=?", key, p.ID, state)
+	if lane != "free" || (state != "queued" && state != "working") {
+		problem(w, 409, "This request can no longer be canceled.")
+		return
+	}
+	// Atomic with the worker’s claim and final delivery. Keep only the hash
+	// of an existing lease so the exact worker can confirm a stop on retry.
+	result, e := s.db.Exec(`UPDATE skins SET state='canceled',reference=NULL,finished=?,expires=0,
+	 remaining=0,progress=0,label='',bundle='',portrait=''
+	 WHERE id=? AND uid=? AND lane='free' AND state IN ('queued','working')`, s.sec(), key, p.ID)
 	if e != nil {
 		internal(w, e)
 		return

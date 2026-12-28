@@ -1,0 +1,643 @@
+{
+  "method": "Smallest signed maximum-axis gap from the posed skin to the conservative weapon boxes. Measurements in centimetres at stored gameplay samples before aim offsets or blending. Excludes the intentional support mount. The test does not sample triangle interiors or certify all intermediate poses.",
+  "green": {
+    "skinSHA256": "21eacc5461b530d3c05eaadd3eb4a686f82932d2aa3f65c914b09fac514f3e40",
+    "vertices": 76307,
+    "samples": 3252,
+    "vertexSamples": 248150364,
+    "overlapFrames": 0,
+    "leastGapCm": 3.85946,
+    "tracks": [
+      {
+        "track": "aim_pistol",
+        "gun": "Pistol",
+        "frames": 94,
+        "overlapFrames": 0,
+        "leastGapCm": 16.91954,
+        "nearestFrame": 70,
+        "nearestVertex": 30352,
+        "bone": "head"
+      },
+      {
+        "track": "aim_rifle",
+        "gun": "Rifle",
+        "frames": 94,
+        "overlapFrames": 0,
+        "leastGapCm": 12.10322,
+        "nearestFrame": 0,
+        "nearestVertex": 38475,
+        "bone": "head"
+      },
+      {
+        "track": "aim_shotgun",
+        "gun": "Shotgun",
+        "frames": 94,
+        "overlapFrames": 0,
+        "leastGapCm": 8.57174,
+        "nearestFrame": 4,
+        "nearestVertex": 42133,
+        "bone": "head"
+      },
+      {
+        "track": "aim_smg",
+        "gun": "SMG",
+        "frames": 94,
+        "overlapFrames": 0,
+        "leastGapCm": 15.89796,
+        "nearestFrame": 70,
+        "nearestVertex": 33733,
+        "bone": "head"
+      },
+      {
+        "track": "aim_sniper",
+        "gun": "Sniper",
+        "frames": 94,
+        "overlapFrames": 0,
+        "leastGapCm": 4.94895,
+        "nearestFrame": 55,
+        "nearestVertex": 38463,
+        "bone": "head"
+      },
+      {
+        "track": "carry_pistol",
+        "gun": "Pistol",
+        "frames": 64,
+        "overlapFrames": 0,
+        "leastGapCm": 13.91316,
+        "nearestFrame": 16,
+        "nearestVertex": 30335,
+        "bone": "head"
+      },
+      {
+        "track": "carry_rifle",
+        "gun": "Rifle",
+        "frames": 64,
+        "overlapFrames": 0,
+        "leastGapCm": 12.49223,
+        "nearestFrame": 62,
+        "nearestVertex": 38478,
+        "bone": "head"
+      },
+      {
+        "track": "carry_shotgun",
+        "gun": "Shotgun",
+        "frames": 64,
+        "overlapFrames": 0,
+        "leastGapCm": 9.74174,
+        "nearestFrame": 8,
+        "nearestVertex": 38476,
+        "bone": "head"
+      },
+      {
+        "track": "carry_smg",
+        "gun": "SMG",
+        "frames": 64,
+        "overlapFrames": 0,
+        "leastGapCm": 12.96632,
+        "nearestFrame": 53,
+        "nearestVertex": 30520,
+        "bone": "head"
+      },
+      {
+        "track": "carry_sniper",
+        "gun": "Sniper",
+        "frames": 64,
+        "overlapFrames": 0,
+        "leastGapCm": 3.9612,
+        "nearestFrame": 12,
+        "nearestVertex": 14596,
+        "bone": "head"
+      },
+      {
+        "track": "fire_pistol",
+        "gun": "Pistol",
+        "frames": 22,
+        "overlapFrames": 0,
+        "leastGapCm": 18.58189,
+        "nearestFrame": 0,
+        "nearestVertex": 33520,
+        "bone": "head"
+      },
+      {
+        "track": "fire_rifle",
+        "gun": "Rifle",
+        "frames": 22,
+        "overlapFrames": 0,
+        "leastGapCm": 12.32664,
+        "nearestFrame": 1,
+        "nearestVertex": 7562,
+        "bone": "head"
+      },
+      {
+        "track": "fire_shotgun",
+        "gun": "Shotgun",
+        "frames": 22,
+        "overlapFrames": 0,
+        "leastGapCm": 9.48154,
+        "nearestFrame": 0,
+        "nearestVertex": 38488,
+        "bone": "head"
+      },
+      {
+        "track": "fire_smg",
+        "gun": "SMG",
+        "frames": 22,
+        "overlapFrames": 0,
+        "leastGapCm": 18.90947,
+        "nearestFrame": 21,
+        "nearestVertex": 32200,
+        "bone": "head"
+      },
+      {
+        "track": "fire_sniper",
+        "gun": "Sniper",
+        "frames": 22,
+        "overlapFrames": 0,
+        "leastGapCm": 5.17297,
+        "nearestFrame": 7,
+        "nearestVertex": 7542,
+        "bone": "head"
+      },
+      {
+        "track": "pistol",
+        "gun": "Pistol",
+        "frames": 248,
+        "overlapFrames": 0,
+        "leastGapCm": 13.45049,
+        "nearestFrame": 52,
+        "nearestVertex": 33228,
+        "bone": "head"
+      },
+      {
+        "track": "ready_pistol",
+        "gun": "Pistol",
+        "frames": 112,
+        "overlapFrames": 0,
+        "leastGapCm": 9.10556,
+        "nearestFrame": 78,
+        "nearestVertex": 33224,
+        "bone": "chest"
+      },
+      {
+        "track": "ready_rifle",
+        "gun": "Rifle",
+        "frames": 112,
+        "overlapFrames": 0,
+        "leastGapCm": 11.89108,
+        "nearestFrame": 34,
+        "nearestVertex": 33746,
+        "bone": "head"
+      },
+      {
+        "track": "ready_shotgun",
+        "gun": "Shotgun",
+        "frames": 112,
+        "overlapFrames": 0,
+        "leastGapCm": 11.5118,
+        "nearestFrame": 72,
+        "nearestVertex": 38505,
+        "bone": "head"
+      },
+      {
+        "track": "ready_smg",
+        "gun": "SMG",
+        "frames": 112,
+        "overlapFrames": 0,
+        "leastGapCm": 8.62908,
+        "nearestFrame": 105,
+        "nearestVertex": 30436,
+        "bone": "head"
+      },
+      {
+        "track": "ready_sniper",
+        "gun": "Sniper",
+        "frames": 112,
+        "overlapFrames": 0,
+        "leastGapCm": 4.76257,
+        "nearestFrame": 35,
+        "nearestVertex": 14612,
+        "bone": "head"
+      },
+      {
+        "track": "reload",
+        "gun": "Rifle",
+        "frames": 96,
+        "overlapFrames": 0,
+        "leastGapCm": 7.32305,
+        "nearestFrame": 56,
+        "nearestVertex": 43555,
+        "bone": "abdomen"
+      },
+      {
+        "track": "reload_pistol",
+        "gun": "Pistol",
+        "frames": 96,
+        "overlapFrames": 0,
+        "leastGapCm": 9.29702,
+        "nearestFrame": 33,
+        "nearestVertex": 33278,
+        "bone": "chest"
+      },
+      {
+        "track": "reload_shotgun",
+        "gun": "Shotgun",
+        "frames": 96,
+        "overlapFrames": 0,
+        "leastGapCm": 7.29476,
+        "nearestFrame": 42,
+        "nearestVertex": 43564,
+        "bone": "abdomen"
+      },
+      {
+        "track": "reload_smg",
+        "gun": "SMG",
+        "frames": 96,
+        "overlapFrames": 0,
+        "leastGapCm": 6.27788,
+        "nearestFrame": 41,
+        "nearestVertex": 39163,
+        "bone": "pelvis"
+      },
+      {
+        "track": "reload_sniper",
+        "gun": "Sniper",
+        "frames": 96,
+        "overlapFrames": 0,
+        "leastGapCm": 4.27106,
+        "nearestFrame": 2,
+        "nearestVertex": 14596,
+        "bone": "head"
+      },
+      {
+        "track": "rifle",
+        "gun": "Rifle",
+        "frames": 248,
+        "overlapFrames": 0,
+        "leastGapCm": 11.60694,
+        "nearestFrame": 157,
+        "nearestVertex": 38485,
+        "bone": "head"
+      },
+      {
+        "track": "shotgun",
+        "gun": "Shotgun",
+        "frames": 248,
+        "overlapFrames": 0,
+        "leastGapCm": 9.1008,
+        "nearestFrame": 242,
+        "nearestVertex": 38474,
+        "bone": "head"
+      },
+      {
+        "track": "smg",
+        "gun": "SMG",
+        "frames": 248,
+        "overlapFrames": 0,
+        "leastGapCm": 15.36743,
+        "nearestFrame": 30,
+        "nearestVertex": 30515,
+        "bone": "head"
+      },
+      {
+        "track": "sniper",
+        "gun": "Sniper",
+        "frames": 248,
+        "overlapFrames": 0,
+        "leastGapCm": 3.85946,
+        "nearestFrame": 12,
+        "nearestVertex": 7541,
+        "bone": "head"
+      },
+      {
+        "track": "swap",
+        "gun": "Rifle",
+        "frames": 72,
+        "overlapFrames": 0,
+        "leastGapCm": 11.60995,
+        "nearestFrame": 43,
+        "nearestVertex": 7793,
+        "bone": "head"
+      }
+    ]
+  },
+  "blue": {
+    "skinSHA256": "6ba644bbaf2335d1facda62e75846cf5eb0cb66302767cdec8c324e26c93ca91",
+    "vertices": 67800,
+    "samples": 3252,
+    "vertexSamples": 220485600,
+    "overlapFrames": 0,
+    "leastGapCm": 2.78481,
+    "tracks": [
+      {
+        "track": "aim_pistol",
+        "gun": "Pistol",
+        "frames": 94,
+        "overlapFrames": 0,
+        "leastGapCm": 11.38563,
+        "nearestFrame": 66,
+        "nearestVertex": 26880,
+        "bone": "head"
+      },
+      {
+        "track": "aim_rifle",
+        "gun": "Rifle",
+        "frames": 94,
+        "overlapFrames": 0,
+        "leastGapCm": 12.87318,
+        "nearestFrame": 90,
+        "nearestVertex": 26748,
+        "bone": "head"
+      },
+      {
+        "track": "aim_shotgun",
+        "gun": "Shotgun",
+        "frames": 94,
+        "overlapFrames": 0,
+        "leastGapCm": 12.15956,
+        "nearestFrame": 40,
+        "nearestVertex": 26742,
+        "bone": "head"
+      },
+      {
+        "track": "aim_smg",
+        "gun": "SMG",
+        "frames": 94,
+        "overlapFrames": 0,
+        "leastGapCm": 13.68023,
+        "nearestFrame": 16,
+        "nearestVertex": 26858,
+        "bone": "head"
+      },
+      {
+        "track": "aim_sniper",
+        "gun": "Sniper",
+        "frames": 94,
+        "overlapFrames": 0,
+        "leastGapCm": 12.65098,
+        "nearestFrame": 13,
+        "nearestVertex": 67354,
+        "bone": "head"
+      },
+      {
+        "track": "carry_pistol",
+        "gun": "Pistol",
+        "frames": 64,
+        "overlapFrames": 0,
+        "leastGapCm": 11.76015,
+        "nearestFrame": 38,
+        "nearestVertex": 26881,
+        "bone": "head"
+      },
+      {
+        "track": "carry_rifle",
+        "gun": "Rifle",
+        "frames": 64,
+        "overlapFrames": 0,
+        "leastGapCm": 11.42304,
+        "nearestFrame": 14,
+        "nearestVertex": 26750,
+        "bone": "head"
+      },
+      {
+        "track": "carry_shotgun",
+        "gun": "Shotgun",
+        "frames": 64,
+        "overlapFrames": 0,
+        "leastGapCm": 11.40375,
+        "nearestFrame": 52,
+        "nearestVertex": 26743,
+        "bone": "head"
+      },
+      {
+        "track": "carry_smg",
+        "gun": "SMG",
+        "frames": 64,
+        "overlapFrames": 0,
+        "leastGapCm": 12.0992,
+        "nearestFrame": 27,
+        "nearestVertex": 26860,
+        "bone": "head"
+      },
+      {
+        "track": "carry_sniper",
+        "gun": "Sniper",
+        "frames": 64,
+        "overlapFrames": 0,
+        "leastGapCm": 12.53367,
+        "nearestFrame": 63,
+        "nearestVertex": 67353,
+        "bone": "head"
+      },
+      {
+        "track": "fire_pistol",
+        "gun": "Pistol",
+        "frames": 22,
+        "overlapFrames": 0,
+        "leastGapCm": 13.40169,
+        "nearestFrame": 21,
+        "nearestVertex": 26873,
+        "bone": "head"
+      },
+      {
+        "track": "fire_rifle",
+        "gun": "Rifle",
+        "frames": 22,
+        "overlapFrames": 0,
+        "leastGapCm": 17.77239,
+        "nearestFrame": 7,
+        "nearestVertex": 25299,
+        "bone": "abdomen"
+      },
+      {
+        "track": "fire_shotgun",
+        "gun": "Shotgun",
+        "frames": 22,
+        "overlapFrames": 0,
+        "leastGapCm": 8.65527,
+        "nearestFrame": 21,
+        "nearestVertex": 26743,
+        "bone": "head"
+      },
+      {
+        "track": "fire_smg",
+        "gun": "SMG",
+        "frames": 22,
+        "overlapFrames": 0,
+        "leastGapCm": 13.90114,
+        "nearestFrame": 11,
+        "nearestVertex": 27017,
+        "bone": "head"
+      },
+      {
+        "track": "fire_sniper",
+        "gun": "Sniper",
+        "frames": 22,
+        "overlapFrames": 0,
+        "leastGapCm": 13.37115,
+        "nearestFrame": 5,
+        "nearestVertex": 25277,
+        "bone": "abdomen"
+      },
+      {
+        "track": "pistol",
+        "gun": "Pistol",
+        "frames": 248,
+        "overlapFrames": 0,
+        "leastGapCm": 10.9728,
+        "nearestFrame": 63,
+        "nearestVertex": 24546,
+        "bone": "head"
+      },
+      {
+        "track": "ready_pistol",
+        "gun": "Pistol",
+        "frames": 112,
+        "overlapFrames": 0,
+        "leastGapCm": 10.53692,
+        "nearestFrame": 105,
+        "nearestVertex": 26894,
+        "bone": "chest"
+      },
+      {
+        "track": "ready_rifle",
+        "gun": "Rifle",
+        "frames": 112,
+        "overlapFrames": 0,
+        "leastGapCm": 5.05391,
+        "nearestFrame": 48,
+        "nearestVertex": 27012,
+        "bone": "head"
+      },
+      {
+        "track": "ready_shotgun",
+        "gun": "Shotgun",
+        "frames": 112,
+        "overlapFrames": 0,
+        "leastGapCm": 7.04576,
+        "nearestFrame": 8,
+        "nearestVertex": 26508,
+        "bone": "head"
+      },
+      {
+        "track": "ready_smg",
+        "gun": "SMG",
+        "frames": 112,
+        "overlapFrames": 0,
+        "leastGapCm": 8.46134,
+        "nearestFrame": 88,
+        "nearestVertex": 26878,
+        "bone": "head"
+      },
+      {
+        "track": "ready_sniper",
+        "gun": "Sniper",
+        "frames": 112,
+        "overlapFrames": 0,
+        "leastGapCm": 10.85069,
+        "nearestFrame": 5,
+        "nearestVertex": 23851,
+        "bone": "head"
+      },
+      {
+        "track": "reload",
+        "gun": "Rifle",
+        "frames": 96,
+        "overlapFrames": 0,
+        "leastGapCm": 7.04978,
+        "nearestFrame": 47,
+        "nearestVertex": 13036,
+        "bone": "abdomen"
+      },
+      {
+        "track": "reload_pistol",
+        "gun": "Pistol",
+        "frames": 96,
+        "overlapFrames": 0,
+        "leastGapCm": 9.10836,
+        "nearestFrame": 46,
+        "nearestVertex": 14334,
+        "bone": "pelvis"
+      },
+      {
+        "track": "reload_shotgun",
+        "gun": "Shotgun",
+        "frames": 96,
+        "overlapFrames": 0,
+        "leastGapCm": 7.27288,
+        "nearestFrame": 43,
+        "nearestVertex": 4635,
+        "bone": "abdomen"
+      },
+      {
+        "track": "reload_smg",
+        "gun": "SMG",
+        "frames": 96,
+        "overlapFrames": 0,
+        "leastGapCm": 10.10039,
+        "nearestFrame": 46,
+        "nearestVertex": 13050,
+        "bone": "abdomen"
+      },
+      {
+        "track": "reload_sniper",
+        "gun": "Sniper",
+        "frames": 96,
+        "overlapFrames": 0,
+        "leastGapCm": 7.27084,
+        "nearestFrame": 49,
+        "nearestVertex": 25354,
+        "bone": "abdomen"
+      },
+      {
+        "track": "rifle",
+        "gun": "Rifle",
+        "frames": 248,
+        "overlapFrames": 0,
+        "leastGapCm": 11.58079,
+        "nearestFrame": 89,
+        "nearestVertex": 26749,
+        "bone": "head"
+      },
+      {
+        "track": "shotgun",
+        "gun": "Shotgun",
+        "frames": 248,
+        "overlapFrames": 0,
+        "leastGapCm": 8.3321,
+        "nearestFrame": 151,
+        "nearestVertex": 26744,
+        "bone": "head"
+      },
+      {
+        "track": "smg",
+        "gun": "SMG",
+        "frames": 248,
+        "overlapFrames": 0,
+        "leastGapCm": 12.79569,
+        "nearestFrame": 194,
+        "nearestVertex": 25596,
+        "bone": "abdomen"
+      },
+      {
+        "track": "sniper",
+        "gun": "Sniper",
+        "frames": 248,
+        "overlapFrames": 0,
+        "leastGapCm": 11.96624,
+        "nearestFrame": 102,
+        "nearestVertex": 67382,
+        "bone": "head"
+      },
+      {
+        "track": "swap",
+        "gun": "Rifle",
+        "frames": 72,
+        "overlapFrames": 0,
+        "leastGapCm": 2.78481,
+        "nearestFrame": 37,
+        "nearestVertex": 26864,
+        "bone": "head"
+      }
+    ]
+  }
+}

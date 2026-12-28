@@ -1,0 +1,89 @@
+{
+  "fighters": 32,
+  "humans": 8,
+  "groupSize": 4,
+  "clients": [
+    {
+      "slot": 0,
+      "partyPins": 4,
+      "gamePins": 4,
+      "rank": 1,
+      "sent": 4979,
+      "received": 9593,
+      "eliminations": 28,
+      "signature": "55045dde9b4120477ef09e99a24f9b9742f5e07c24316ca35a48136cc860bab9"
+    },
+    {
+      "slot": 1,
+      "partyPins": 4,
+      "gamePins": 4,
+      "rank": 1,
+      "sent": 1387,
+      "received": 717,
+      "eliminations": 0,
+      "signature": "0fa0f826c1495c42d7c99100de9efafe69c2f961b2808cbc7deb68214eadf691"
+    },
+    {
+      "slot": 2,
+      "partyPins": 4,
+      "gamePins": 4,
+      "rank": 1,
+      "sent": 1382,
+      "received": 717,
+      "eliminations": 0,
+      "signature": "545bd1252303c3dc653a77fe3f6bfd96133a64645798877b3816fb2231d82046"
+    },
+    {
+      "slot": 3,
+      "partyPins": 4,
+      "gamePins": 4,
+      "rank": 1,
+      "sent": 1335,
+      "received": 692,
+      "eliminations": 0,
+      "signature": "c75ace1b37cf9e65184c37b598a4374ed426f1bded99ce96b64f60822d85cac8"
+    },
+    {
+      "slot": 4,
+      "partyPins": 4,
+      "gamePins": 4,
+      "rank": 28,
+      "sent": 1379,
+      "received": 713,
+      "eliminations": 0,
+      "signature": "c4c21ef29354dba6b5d52abbb579f5a8e9d48035bc916add9774930f12a8839a"
+    },
+    {
+      "slot": 5,
+      "partyPins": 4,
+      "gamePins": 4,
+      "rank": 28,
+      "sent": 1369,
+      "received": 716,
+      "eliminations": 0,
+      "signature": "2d904107451833522880c86506225c8963dfed08f17797a70d98362baa565864"
+    },
+    {
+      "slot": 6,
+      "partyPins": 4,
+      "gamePins": 4,
+      "rank": 28,
+      "sent": 1383,
+      "received": 721,
+      "eliminations": 0,
+      "signature": "d0b5eaba6ac8af97203864b7ddade1b22d26aa4f3ae5b1da44263dcc8f194c33"
+    },
+    {
+      "slot": 7,
+      "partyPins": 4,
+      "gamePins": 4,
+      "rank": 28,
+      "sent": 1361,
+      "received": 703,
+      "eliminations": 0,
+      "signature": "2d67b0c5857b31e682536618b7995f825a5dbb0bf2849ce06a75ac71931e22d1"
+    }
+  ],
+  "fastReturn": true,
+  "scope": "Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac."
+}

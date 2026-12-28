@@ -1,0 +1,453 @@
+{
+  "key": "paea38b513f1943019d08ec70d44a330a",
+  "bundle": "99771678ee388b4cae543a84761713ace0573adbe80c8d67c3922ff6b9aec0e6",
+  "title": "Coral Pearl",
+  "rig": "radial",
+  "tests": {
+    "observations": {
+      "count": 37,
+      "fields": [
+        "calib",
+        "film",
+        "fps",
+        "front_conf",
+        "front_uv",
+        "names",
+        "reader",
+        "side_conf",
+        "side_uv"
+      ],
+      "values": 1020238,
+      "exact": true,
+      "legacyNeutral": 0
+    },
+    "poses": {
+      "count": 37,
+      "fields": [
+        "framing",
+        "keys",
+        "observations",
+        "points",
+        "positions",
+        "rotations",
+        "timeline",
+        "weights",
+        "zoom"
+      ],
+      "values": 6117173,
+      "exact": true,
+      "legacyNeutral": 0
+    },
+    "animation": {
+      "count": 51,
+      "fields": [
+        "gun",
+        "positions",
+        "prop",
+        "q",
+        "rotations",
+        "scale"
+      ],
+      "values": 4975515,
+      "exact": true,
+      "legacyNeutral": 0
+    },
+    "swing": {
+      "exact": true,
+      "samples": 61,
+      "strikes": 2,
+      "film": "c33ec9119876feadf21252ea6a61f0dfad4fc52f2c3c34e53501b6cf8eb582ba",
+      "seconds": 2.998,
+      "performance": "a6c628f64b9f3416dea2af4949da5721f9dec01269dc99dcfacea2eceeae5382"
+    }
+  },
+  "takes": 37,
+  "streams": 1,
+  "lanes": [
+    [
+      "pistol",
+      "smg",
+      "rifle",
+      "shotgun",
+      "sniper",
+      "reload",
+      "swap",
+      "swing_v2",
+      "reload_pistol",
+      "reload_smg",
+      "reload_shotgun",
+      "reload_sniper",
+      "carry_pistol",
+      "carry_smg",
+      "carry_rifle",
+      "carry_shotgun",
+      "carry_sniper",
+      "run",
+      "jump",
+      "turn",
+      "down",
+      "win",
+      "glide",
+      "idle",
+      "walk",
+      "crouch",
+      "left",
+      "right",
+      "reverse",
+      "sprint",
+      "start",
+      "stop",
+      "hit",
+      "fall",
+      "landing",
+      "crouch_walk",
+      "heal"
+    ]
+  ],
+  "workers": 12,
+  "steps": 470,
+  "overlay": false,
+  "reader": "efa91dd72ec23878be9b63cfaa9a0acc5d755515da905317b5f92eeec94a8f3a",
+  "recut": false,
+  "elapsed": 26.321,
+  "reused": [],
+  "rows": [
+    {
+      "take": "swing_v2",
+      "fit": 1.93,
+      "cut": 0.0,
+      "tracks": 0,
+      "film": "c33ec9119876feadf21252ea6a61f0dfad4fc52f2c3c34e53501b6cf8eb582ba",
+      "observed": 7.47,
+      "complete": 10.174
+    },
+    {
+      "take": "pistol",
+      "fit": 2.143,
+      "cut": 6.781,
+      "tracks": 4,
+      "film": "972842120e7f61656c33b53eb923e90cf044ab8b9a668e9d5de353e9eb49e999",
+      "observed": 4.131,
+      "complete": 13.655
+    },
+    {
+      "take": "smg",
+      "fit": 2.233,
+      "cut": 6.206,
+      "tracks": 4,
+      "film": "80e79697dc7d2447e0193df0befd0b73440e64e72b596083218755da0e90266b",
+      "observed": 4.624,
+      "complete": 13.703
+    },
+    {
+      "take": "reload",
+      "fit": 2.272,
+      "cut": 5.001,
+      "tracks": 1,
+      "film": "5c65811c207233524fc3ccb400c40e5f0527a69a79b016bd2118a49cf0042b02",
+      "observed": 6.506,
+      "complete": 14.428
+    },
+    {
+      "take": "reload_pistol",
+      "fit": 2.613,
+      "cut": 3.297,
+      "tracks": 1,
+      "film": "1e24144ea6c4629cbb77784ba8627b2b67d670018bb04324ae9e3dd21a9505cc",
+      "observed": 7.904,
+      "complete": 14.573
+    },
+    {
+      "take": "carry_pistol",
+      "fit": 1.949,
+      "cut": 2.777,
+      "tracks": 1,
+      "film": "fbb507819661f2c1461983a26adb7072c110c9df78acf630f951eae0fa37fd72",
+      "observed": 9.884,
+      "complete": 14.911
+    },
+    {
+      "take": "swap",
+      "fit": 2.537,
+      "cut": 4.891,
+      "tracks": 1,
+      "film": "c2473ef6d994170d0efd4d676f22e65107d233666b56a8e83b159eae9859f788",
+      "observed": 6.988,
+      "complete": 15.152
+    },
+    {
+      "take": "reload_shotgun",
+      "fit": 2.007,
+      "cut": 3.817,
+      "tracks": 1,
+      "film": "00cc734dca78763455029a13a6955465bec870883f67d988cea76e5036367419",
+      "observed": 8.87,
+      "complete": 15.442
+    },
+    {
+      "take": "rifle",
+      "fit": 2.294,
+      "cut": 7.577,
+      "tracks": 4,
+      "film": "095f3f84dc89723f1f97f2561fdac6f2ff66ce2f2ee2ca7167c40e4a7c627ef8",
+      "observed": 5.059,
+      "complete": 15.587
+    },
+    {
+      "take": "sniper",
+      "fit": 2.126,
+      "cut": 6.729,
+      "tracks": 4,
+      "film": "83d08fcd34cbdc17fcf90dd417d127adfa776ff8d757155e7ce571cd1d42fd33",
+      "observed": 6.024,
+      "complete": 15.635
+    },
+    {
+      "take": "reload_smg",
+      "fit": 2.915,
+      "cut": 4.465,
+      "tracks": 1,
+      "film": "3e2392ecc5533141dca8c6a4bf056a4597f97d9e1bb4a51b158a7a8815a51124",
+      "observed": 8.387,
+      "complete": 16.553
+    },
+    {
+      "take": "shotgun",
+      "fit": 2.307,
+      "cut": 8.108,
+      "tracks": 4,
+      "film": "0377a58a14fe857278c77d741b369248837c2ebf2bbbfacafc40aa8e8e9f3168",
+      "observed": 5.541,
+      "complete": 16.65
+    },
+    {
+      "take": "run",
+      "fit": 1.983,
+      "cut": 0.511,
+      "tracks": 1,
+      "film": "eea539db9328a0923eda13967ed6a91c7236d4b6d54774dcb3a8f4e55f1dde68",
+      "observed": 12.688,
+      "complete": 17.375
+    },
+    {
+      "take": "reload_sniper",
+      "fit": 3.077,
+      "cut": 4.894,
+      "tracks": 1,
+      "film": "36418f569eb8cc904a1c17c49b41e0a43a90ae621a262aa58c5b54f884faa586",
+      "observed": 9.353,
+      "complete": 18.051
+    },
+    {
+      "take": "turn",
+      "fit": 1.965,
+      "cut": 0.736,
+      "tracks": 1,
+      "film": "537c9f30021fb8d7838a9f0cd8085c81368d5c594b25546e6abbed28f42e38a1",
+      "observed": 13.993,
+      "complete": 18.148
+    },
+    {
+      "take": "jump",
+      "fit": 2.538,
+      "cut": 1.024,
+      "tracks": 1,
+      "film": "6951ac4bf044d8435c965ccc66b41bf2918f0d86ebbe2cf5a2d1053eca2c6a7f",
+      "observed": 13.316,
+      "complete": 18.728
+    },
+    {
+      "take": "carry_smg",
+      "fit": 2.668,
+      "cut": 2.977,
+      "tracks": 1,
+      "film": "612a4591418271a7fe298c9fc0665582556cb9f3a94e8baef182e3928ccb6040",
+      "observed": 10.415,
+      "complete": 19.307
+    },
+    {
+      "take": "down",
+      "fit": 3.195,
+      "cut": 0.758,
+      "tracks": 1,
+      "film": "bd7b67e1269691811b6d31774ba0b530a2e1df35f64cafbacdd56e0030443f36",
+      "observed": 14.573,
+      "complete": 19.5
+    },
+    {
+      "take": "carry_rifle",
+      "fit": 1.907,
+      "cut": 3.961,
+      "tracks": 1,
+      "film": "77a412725e30fc76d0170a7f896165a969ddeaec123d49c50780111e098511bd",
+      "observed": 10.9,
+      "complete": 19.549
+    },
+    {
+      "take": "walk",
+      "fit": 1.986,
+      "cut": 0.55,
+      "tracks": 1,
+      "film": "04db6341fd2ec43ed6458adee5d3003ce44ef000dbda96ce8c433110545b5ff4",
+      "observed": 16.987,
+      "complete": 19.935
+    },
+    {
+      "take": "carry_sniper",
+      "fit": 1.982,
+      "cut": 3.895,
+      "tracks": 1,
+      "film": "4829ba73d511a8075f6bdf1e34569f8109ffca279cca7513e362ba79cd5fcc90",
+      "observed": 12.156,
+      "complete": 20.466
+    },
+    {
+      "take": "carry_shotgun",
+      "fit": 2.901,
+      "cut": 3.312,
+      "tracks": 1,
+      "film": "2314c041efbf8e173226fd549b97d01604770e20fa7a22db2c86e43dd6c128d0",
+      "observed": 11.479,
+      "complete": 20.659
+    },
+    {
+      "take": "win",
+      "fit": 3.123,
+      "cut": 1.993,
+      "tracks": 1,
+      "film": "33e59e68bad7205b9345900997c5e8cb8583930593f07c7ea5bc234f5230a2a4",
+      "observed": 15.103,
+      "complete": 20.755
+    },
+    {
+      "take": "idle",
+      "fit": 2.224,
+      "cut": 1.95,
+      "tracks": 1,
+      "film": "f19d4a6a0ac68a12252b879db4c373327abb345832925928f2aa9d77091aadd0",
+      "observed": 16.311,
+      "complete": 20.803
+    },
+    {
+      "take": "left",
+      "fit": 2.373,
+      "cut": 0.577,
+      "tracks": 1,
+      "film": "3f787fab1cb5de46e101e8ac2d0785344c7e3f6432c663e406aed8f511b0d984",
+      "observed": 18.099,
+      "complete": 21.092
+    },
+    {
+      "take": "right",
+      "fit": 2.14,
+      "cut": 0.494,
+      "tracks": 1,
+      "film": "0b8895272b20b804d0f60465f1410f055475929318646354a56e4378bac5510a",
+      "observed": 18.679,
+      "complete": 21.333
+    },
+    {
+      "take": "glide",
+      "fit": 3.019,
+      "cut": 1.953,
+      "tracks": 1,
+      "film": "00a2a217d84cf6e741df7138f85c3c85fa3c5deb4a80ac0419b48941cb3e0f71",
+      "observed": 15.828,
+      "complete": 21.526
+    },
+    {
+      "take": "crouch",
+      "fit": 2.771,
+      "cut": 0.948,
+      "tracks": 1,
+      "film": "51272981a2d077506688eea1e4234eb2b90bbafac81b0f6345059bb08ab05490",
+      "observed": 17.471,
+      "complete": 21.766
+    },
+    {
+      "take": "reverse",
+      "fit": 2.66,
+      "cut": 0.528,
+      "tracks": 1,
+      "film": "b693ade8a6badbcaed0a58a7afc2565b98ff6fce84768f4c13a52386e244c6c7",
+      "observed": 19.258,
+      "complete": 22.488
+    },
+    {
+      "take": "sprint",
+      "fit": 2.824,
+      "cut": 0.493,
+      "tracks": 1,
+      "film": "af328682bd8fd577c820a3a8baa4205b7e28a8714fd66e6bf550f539a64513e5",
+      "observed": 19.741,
+      "complete": 23.065
+    },
+    {
+      "take": "start",
+      "fit": 2.577,
+      "cut": 0.286,
+      "tracks": 1,
+      "film": "affc3404404419ee363eb487850b202f75fff1ca6b695a83d33a5b90a4ffa580",
+      "observed": 20.369,
+      "complete": 23.257
+    },
+    {
+      "take": "stop",
+      "fit": 2.528,
+      "cut": 0.278,
+      "tracks": 1,
+      "film": "29055fe38418541bb86a7a5d1b6d2fd39bd1b2d8849a61f8d4db0760541c22c9",
+      "observed": 20.852,
+      "complete": 23.69
+    },
+    {
+      "take": "hit",
+      "fit": 2.382,
+      "cut": 0.283,
+      "tracks": 1,
+      "film": "3600e11cfd476257242c14ae3e0e003700f7002baa5f3f4991de1e4f1bda212d",
+      "observed": 21.477,
+      "complete": 24.17
+    },
+    {
+      "take": "landing",
+      "fit": 2.208,
+      "cut": 0.241,
+      "tracks": 1,
+      "film": "598bc2230adfd2728b4f0cbbde401515575df56a72ca25d6e8233c06c19bf00b",
+      "observed": 22.488,
+      "complete": 24.939
+    },
+    {
+      "take": "crouch_walk",
+      "fit": 2.117,
+      "cut": 0.446,
+      "tracks": 1,
+      "film": "52f3637c104b5667abb011a00d4cb4b4482a2d06c33c6b09f7ece301c6ee4e90",
+      "observed": 22.969,
+      "complete": 25.564
+    },
+    {
+      "take": "fall",
+      "fit": 2.246,
+      "cut": 1.512,
+      "tracks": 1,
+      "film": "0b29b357575cb406a0b0682620994b5dc009231c33a5a8bc97cafea16ea9ef65",
+      "observed": 21.959,
+      "complete": 25.756
+    },
+    {
+      "take": "heal",
+      "fit": 1.979,
+      "cut": 0.819,
+      "tracks": 1,
+      "film": "2c9483c643ae671bc147c65ffcef875b4a9255ae50e76ab7c1e0d7d127349ca1",
+      "observed": 23.45,
+      "complete": 26.285
+    }
+  ],
+  "system": {
+    "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+    "available_cores": 32
+  }
+}
