@@ -1,0 +1,54 @@
+{
+  "version": "0.7.5",
+  "build": "Unreal Mac Development",
+  "method": "Compare projected head and body coverage against the dense sampling grid. Count hidden regions separately from missed joint anchors. The shot test includes 15 storm damage controls.",
+  "coverage": {
+    "grid": 176,
+    "dense_grid": 352,
+    "poses": 24,
+    "views": 12,
+    "dense_views": 24,
+    "skins": 15,
+    "total_views": 4320,
+    "anchor_misses": 0,
+    "body": {
+      "hidden_views": 0,
+      "max_error_pct": 0.2615,
+      "min_multiplier": 0.796348,
+      "max_multiplier": 1.129703
+    },
+    "critical": {
+      "hidden_views": 21,
+      "max_error_pct": 0.351,
+      "min_multiplier": 1.131374,
+      "max_multiplier": 2.811438
+    }
+  },
+  "shots": {
+    "checks": 4065,
+    "passed": 4065,
+    "scenarios": {
+      "close": 2250,
+      "bot": 450,
+      "blocked": 450,
+      "miss": 450,
+      "far": 450,
+      "storm": 15
+    }
+  },
+  "wall": {
+    "checks": 6750,
+    "passed": 6750,
+    "scenarios": {
+      "open": 750,
+      "left_jamb": 750,
+      "niche": 750,
+      "back": 750,
+      "right": 750,
+      "fence": 750,
+      "side": 750,
+      "ceiling": 750,
+      "ground": 750
+    }
+  }
+}

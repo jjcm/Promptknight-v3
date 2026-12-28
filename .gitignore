@@ -78,6 +78,8 @@ __pycache__/
 !/Proof/Validation/Island/Passengers073.json
 !/Proof/Validation/Island/Sightlines073.json
 !/Proof/Validation/Island/Targets073.json
+!/Proof/Validation/Island/Sightlines075.json
+!/Proof/Validation/Island/Targets075.json
 !/Proof/Validation/Timing/
 /Proof/Validation/Timing/*
 !/Proof/Validation/Timing/bench.json

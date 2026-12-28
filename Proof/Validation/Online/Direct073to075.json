@@ -1,0 +1,31 @@
+{
+  "fromVersion": "0.7.3",
+  "version": "0.7.5",
+  "builds": [
+    {
+      "platform": "mac",
+      "directBytes": 19487150,
+      "deltaSHA256": "081f7537e482fc009af8263a1521a4f891aa0a816581479701a352244e76a9b8",
+      "previousRouteBytes": 36463310,
+      "identicalTarget": true,
+      "publicHelper": true,
+      "launchLogSHA256": "b1ecfa86ad749146b7c70fe9985ddfabb20cd28a0188f4dc5767749491b1a485",
+      "appliedAndInLobbySeconds": 14.746,
+      "rollback": true,
+      "rollbackLogSHA256": "b02636898371ac72b4aede1199da1df49ccf430f43f593ae716930c1955236db"
+    },
+    {
+      "platform": "linux",
+      "directBytes": 17067505,
+      "deltaSHA256": "7ea48746abafcb6f16d564214ca7146d1db377bdede4b77cab5a40cd7fa90596",
+      "previousRouteBytes": 25771962,
+      "identicalTarget": true,
+      "publicHelper": true,
+      "launchLogSHA256": "37c5f08cb3eb80c0854dd74879fa59a214bd40758de79f1ac3152c3e78587123",
+      "appliedAndInLobbySeconds": 20.885,
+      "rollback": true,
+      "rollbackLogSHA256": "1a12266ac7cdc7307c260162232e91468b9bc883d8e7fc00ee44fb667fdc1d3a"
+    }
+  ],
+  "scope": "Shipped helpers fetched signed direct patches over HTTPS in disposable profiles. Timings begin after download. The Mac app passed Gatekeeper with a stapled notarization ticket. Linux used software Vulkan. Rollback checks simulate a failed launch after installing the complete signed patch."
+}

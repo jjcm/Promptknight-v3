@@ -25,6 +25,20 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.7.5 update
+
+On Mac, an older Keychain entry that requires confirmation now opens the guest lobby. Use **Multiplayer → Sign in or create account** to link again. [How the Mac session works](Mac.md#game-sign-in-at-launch). Both platforms improve [weapon contact for broad sleeves](../Proof/Validation/Timing/GPU/WideGrips075.json).
+
+| Installed version | Mac patch | Linux patch |
+| --- | ---: | ---: |
+| [0.7.0](../Proof/Validation/Online/Direct070to075.json) | 34.58 MB | 20.19 MB |
+| [0.7.1](../Proof/Validation/Online/Direct071to075.json) | 24.21 MB | 18.33 MB |
+| [0.7.2](../Proof/Validation/Online/Direct072to075.json) | 24.55 MB | 18.03 MB |
+| [0.7.3](../Proof/Validation/Online/Direct073to075.json) | 19.49 MB | 17.07 MB |
+| [0.7.4](../Proof/Validation/Online/Direct074to075.json) | 19.36 MB | 16.19 MB |
+
+All ten original update helpers verified the public patch, applied it to a disposable copy and reached the new lobby. A separate failed-launch test on each route restored the older app.
+
 ## Public 0.7.4 update
 
 All four earlier 0.7 builds can reach 0.7.4 with one restart. The tests used the updater in each released game, fetched the public signed patch and checked the resulting installation. The fresh downloads were 1,197.43 MB on Mac and 1,146.22 MB on Linux.

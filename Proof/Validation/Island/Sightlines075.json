@@ -1,0 +1,122 @@
+{
+  "version": "0.7.5",
+  "build": "Unreal Mac Development",
+  "camera": "16:9 at 60 Hz. World-space lens movement in centimetres per consecutive frame. The 60 cm count includes equality. Every captured third-person frame checks 1024 posed body samples. Opaque sniper frames are excluded from that visibility test.",
+  "protocol": "Replay 325 distinct routes on 15 synthetic skins with each of five weapons. Pool the recorded frames before computing percentiles. Scoped sniper frames intentionally hide the model.",
+  "weapons": {
+    "pistol": {
+      "courses": 4875,
+      "finished": 4875,
+      "vaulted": 1860,
+      "frames": 1981905,
+      "shield_frames": 428040,
+      "camera": {
+        "count": 1977030,
+        "peak_cm": 51.211,
+        "p99_cm": 20.837,
+        "over_60cm": 0,
+        "over_100cm": 0
+      },
+      "outside": 0,
+      "min_visible_percent": 8.203,
+      "hidden": 0,
+      "hidden_on_shield": 0
+    },
+    "smg": {
+      "courses": 4875,
+      "finished": 4875,
+      "vaulted": 1860,
+      "frames": 1981905,
+      "shield_frames": 428040,
+      "camera": {
+        "count": 1977030,
+        "peak_cm": 58.567,
+        "p99_cm": 20.875,
+        "over_60cm": 0,
+        "over_100cm": 0
+      },
+      "outside": 0,
+      "min_visible_percent": 5.664,
+      "hidden": 0,
+      "hidden_on_shield": 0
+    },
+    "rifle": {
+      "courses": 4875,
+      "finished": 4875,
+      "vaulted": 1860,
+      "frames": 1981905,
+      "shield_frames": 428040,
+      "camera": {
+        "count": 1977030,
+        "peak_cm": 50.714,
+        "p99_cm": 21.128,
+        "over_60cm": 0,
+        "over_100cm": 0
+      },
+      "outside": 0,
+      "min_visible_percent": 3.809,
+      "hidden": 0,
+      "hidden_on_shield": 0
+    },
+    "shotgun": {
+      "courses": 4875,
+      "finished": 4875,
+      "vaulted": 1860,
+      "frames": 1981905,
+      "shield_frames": 428040,
+      "camera": {
+        "count": 1977030,
+        "peak_cm": 47.783,
+        "p99_cm": 20.785,
+        "over_60cm": 0,
+        "over_100cm": 0
+      },
+      "outside": 0,
+      "min_visible_percent": 6.25,
+      "hidden": 0,
+      "hidden_on_shield": 0
+    },
+    "sniper": {
+      "courses": 4875,
+      "finished": 4875,
+      "vaulted": 1860,
+      "frames": 1981905,
+      "shield_frames": 428040,
+      "camera": {
+        "count": 1977030,
+        "peak_cm": 54.127,
+        "p99_cm": 21.412,
+        "over_60cm": 0,
+        "over_100cm": 0
+      },
+      "outside": 0,
+      "min_visible_percent": 1.367,
+      "scope_hidden": 1791540,
+      "irregular_view_changes": 0,
+      "enter": {
+        "count": 4875,
+        "peak_cm": 33.864,
+        "p99_cm": 26.364,
+        "over_60cm": 0,
+        "over_100cm": 0
+      },
+      "leave": {
+        "count": 4875,
+        "peak_cm": 45.86,
+        "p99_cm": 35.17,
+        "over_60cm": 0,
+        "over_100cm": 0
+      }
+    }
+  },
+  "totals": {
+    "courses": 24375,
+    "finished": 24375,
+    "frames": 9909525,
+    "vaulted": 9300,
+    "shield_frames": 2140200,
+    "outside": 0,
+    "third_person_frames": 8117985,
+    "peak_cm": 58.567
+  }
+}

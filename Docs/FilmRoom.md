@@ -76,3 +76,108 @@ This index describes the full review archive on the development Mac. The 31 GB o
 
 The alternate Meshy shapes live in the lab. Gameplay and new requests use the local versions.
 
+## Compare two synthetic characters
+
+The [recording tool](../Tools/Art/actor_reel.py) replays existing motion through the Unreal Development player. It accepts only completed [synthetic study runs](SkinQA.md) with matching package hashes and passing pose, drive and hammer checks. It creates a separate profile under `Saved/QA/Cuts` without touching a locker or making any generation requests.
+
+Build the Mac Development candidate and point `STUDY` to the private folder containing your tested cases. Replace the two example slots with your own validated synthetic cases. Each recording needs a unique tag. The [pairing tool](../Tools/Art/actor_pair.py) requires Pillow, FFmpeg and ffprobe.
+
+```sh
+.venv/bin/python -B -I Tools/Art/actor_reel.py "$STUDY" pair01 bulldog beetle+wide --stock
+.venv/bin/python -B -I Tools/Art/actor_pair.py "$STUDY" pair01 bulldog beetle+wide --out Motion-Lab
+```
+
+The five scenes use an orbit camera. To reframe a shot, edit that scene's lens settings in `TAKES`, then record only that scene with a new tag and `--shots tool` for the hammer. Add `--retake <new-tag>` to the pairing command and choose a fresh output name. Retakes must use the same packages, build, resolution and rate. The side-by-side output is silent.
+
+To compare two revisions of a single character, record the old and new fits under different tags with the same player, lenses, resolution and frame rate. Put the earlier fit first. The command checks the package digests and character IDs before stitching the two films.
+
+```sh
+.venv/bin/python -B -I Tools/Art/actor_pair.py "$STUDY" newcut fridge+hinge fridge+checked --baseline originalcut --out Cabinet
+```
+
+The results camera has a separate check. Use `--stock --podium-only` to include the bundled roster without recording video. In the [0.7.0 run](../Proof/Validation/Timing/GPU/Podium070.json), all 42 characters fit across four aspect ratios. The narrowest gap between a model and the results panel was 4.395% of the screen width.
+
+
+In [0.7.2](../Proof/Validation/Timing/GPU/Podium072.json) the roster grew to 48 for this test, including eight new synthetic packages. Every pose fit the results camera at 4∶3, 16∶10, 16∶9 and 21∶9. Across 69,888 sampled views, the least clearance from the reward panel was 4.395% of the frame.
+
+The [0.7.5 results camera](../Proof/Validation/Timing/GPU/Podium075.json) kept all 55 actors in frame for 80,080 views. That includes 15 synthetic characters. The closest actor stayed 4.395% of the frame width away from the reward panel.
+
+## Check the steering wheel and adjacent seats
+
+For a visual check, record the wide shot and the grip close-up. Both use the existing steering track and the same seat adjustments as live play.
+
+```sh
+.venv/bin/python -B -I Tools/Art/actor_reel.py "$STUDY" drive01 mantis+fold giraffe+neck --shots cabin wheel
+.venv/bin/python -B -I Tools/Art/actor_pair.py "$STUDY" drive01 mantis+fold giraffe+neck --shots cabin wheel --out Drivers
+```
+
+The [seat survey](../Tools/Art/actor_cabin.py) can also run with rendering off. Include the controls with `--stock`. For a full pass, list each synthetic slot to include in the survey. The adjacent-seat test uses the compiled triangle intersection probe from the cabin checks. It holds passengers unarmed and measures the surface of each rider at the same timestamps. The default 49 samples include both endpoints. Add `--every` for all 409 frames at 30 Hz.
+
+```sh
+.venv/bin/python -B -I Tools/Art/actor_cabin.py "$STUDY" crew01 mantis+fold giraffe+neck --stock --crew --every --out Saved/crew01.json
+.venv/bin/python -B -I Tools/Art/actor_cabin.py "$STUDY" solo01 mantis+fold giraffe+neck --stock --side 0 --rate 60 --out Saved/solo01.json
+```
+
+## Check the scoped camera
+
+Crossing a railing as the scope closed could move the camera several metres in one frame. The camera now keeps a shoulder position to return to after the scope closes. The scope still hides the wearer during magnification and uses the original weapon field of view.
+
+On the [same 1,300 routes](../Proof/Validation/Island/Sightlines072.json) at 60 Hz, the maximum step fell from 330.576 cm to 52.854 cm. Steps over 60 cm fell from 1,733 to zero. A separate comparison of all five guns covered 259,000 frames per build. For the four other guns, the sampled view position and visibility values were identical.
+
+The 0.7.2 check doubled the roster. All 2,600 runs finished with 992 vaults and zero irregular transitions. It included 228,288 frames near the shield. These are deterministic camera samples on the Development build. They do not measure GPU performance.
+
+```sh
+.venv/bin/python -I -B Tools/Art/actor_rails.py widecheck --study "$STUDY" \
+  --actors bulldog mantis+fold beetle+wide jellyfish+front wizard+drape fridge+hinge snake+coil crab+crest \
+  --all --weapons sniper --out Saved/QA/sightlines.json
+```
+
+The [0.7.5 run](../Proof/Validation/Island/Sightlines075.json) covered 15 synthetic actors, 325 routes and all five guns. All 24,375 runs finished, including 9,300 vaults. Every one of the 8,117,985 third-person frames retained visible body samples. The largest camera step at 60 Hz was 58.567 cm.
+
+## Check body coverage and weapon fit
+
+[Coverage checks](../Tools/Art/actor_targets.py) compare 12 angles for each of 24 poses against a second grid at twice the resolution and twice the viewing angles. Among 4,320 views in [0.7.5](../Proof/Validation/Island/Targets075.json), all target anchors registered. A head was completely behind the body in 21 views. The maximum errors in mean projected area were 0.262% for the body and 0.351% for the head. In-game checks passed 4,050 shot cases, 15 storm controls and 6,750 camera obstruction cases.
+
+For [large cuffs and long arms](../Proof/Validation/Timing/GPU/WideGrips075.json), use the same synthetic character for the hull and hand probes. Each run takes the same motion plan at 24, 30, 45, 60, 90 and 120 Hz. Run `-NightTailor` for the hull and `-NightContact` for the hands with `-NightSweepHz` and either `-NightMatrix` or `-NightStress`. Pass the four separate run directories to [actor_grips.py](../Tools/Art/actor_grips.py).
+
+```sh
+.venv/bin/python -I -B Tools/Art/actor_grips.py "$CAST" fridge --require-fit \
+  --matrix "$MATRIX_HULL" "$MATRIX_HANDS" --stress "$STRESS_HULL" "$STRESS_HANDS"
+```
+
+## Compare the installed players
+
+First record the development player and the locally signed release with the same pair of actors. Give them independent guest profiles. [Compare the frames](../Tools/Art/actor_parity.py) to catch changes in animation or materials introduced by packaging.
+
+```sh
+.venv/bin/python -I -B Tools/Art/actor_reel.py "$STUDY" motiondev bulldog beetle+wide
+.venv/bin/python -I -B Tools/Art/actor_reel.py "$STUDY" motionship bulldog beetle+wide --shipping
+.venv/bin/python -I -B Tools/Art/actor_parity.py "$STUDY" --pair motiondev motionship --out Saved/QA/playback.json
+```
+
+The [Mac 0.7.1 check](../Proof/Validation/Timing/GPU/Playback071.json) covered 6,648 frames at 1920 × 1080 and 60 Hz across the bulldog, beetle, mantis and jellyfish. 5,826 frames had identical pixels. The largest frame difference above 20 channel values covered six pixels.
+
+For cross-platform checks, [stage four validated synthetic characters](../Tools/Art/actor_crossplay.py) in a private directory. The Mac release uses Metal. The [Linux launcher](../Tools/Art/actor_linux.sh) uses an isolated CPU Vulkan device and an offline guest. Copy the same input directory and both tools to the Linux test host. Transfer only synthetic test assets. Set `LINUX` to a new empty private directory on that host. The game folder holds the unpacked PromptKnight.sh.
+
+```sh
+umask 077
+.venv/bin/python -I -B Tools/Art/actor_crossplay.py stage "$STUDY" "$CAST" mantis+fold beetle+wide jellyfish+front bulldog
+.venv/bin/python -I -B Tools/Art/actor_crossplay.py mac "$CAST" "$MAC" --width 1024
+# On Linux
+bash Tools/Art/actor_linux.sh "$GAME" "$LINUX" "$CAST" --width 1024
+# After bringing the Linux pictures folder back beside the Mac recording
+.venv/bin/python -I -B Tools/Art/actor_overlap.py "$CAST" "$MAC/pictures" "$LINUX/pictures" Saved/QA/platforms.json
+.venv/bin/python -I -B Tools/Art/actor_board.py "$CAST" "$MAC/pictures" "$LINUX/pictures" Saved/QA/compare.mp4
+```
+
+The [full-frame check](../Tools/Art/actor_overlap.py) compares the shot plan and package list, then scores color changes and edge movement in both directions. The [960 × 540 test](../Proof/Validation/Timing/GPU/Platforms071Low.json) caught a colored strip in the bottom 30 rows on the software Vulkan renderer. The [1024 × 576 replay](../Proof/Validation/Timing/GPU/Platforms071.json) passed all 1,652 frame pairs. The second capture also tracks the head through the climb. The same bulldog shotgun take had no visible strip in the 720p and 1080p tests. This check measures how the two builds draw the same poses. It cannot predict frame rates on Linux graphics cards.
+
+On the 0.7.2 release builds the [960 × 540 replay](../Proof/Validation/Timing/GPU/Platforms072.json) passed all 1,652 frames. The same input on 0.7.1 had flagged 195. On the software Vulkan device, limiting the bloom pass to quality 3 removed the colored strip at the bottom of the image. The override applies to llvmpipe only. The test compared four synthetic skins during five weapon moves, hammer, slide and mantle. It used the same error limits as the earlier run.
+
+The [0.7.5 comparison](../Proof/Validation/Timing/GPU/Platforms075.json) used 15 synthetic packages. It flagged two of 6,195 Mac and Linux frame pairs. Both came from the same short-wing shotgun pose. The other 14 actors stayed within the image tolerances. These measurements compare renders across platforms and do not establish that every pose is anatomically correct.
+
+Use [the joint check](../Tools/Art/actor_drive.py) on matching `-NightDriveTrace` runs to separate character motion from camera and lighting differences. With the two trace directories under `Saved/Surface`, compare the muzzle, joint and skinned vertex positions at the same sample times.
+
+```sh
+.venv/bin/python -I -B Tools/Art/actor_drive.py "$CAST" chicken --compare shotgun mac_trace linux_trace
+```
