@@ -1,0 +1,36 @@
+{
+  "scope": "Two isolated four-client final duels. Times are measured from the start of each host mixer recording.",
+  "method": "Lower normalized correlation of two consecutive one-second windows at a consistent offset. Threshold 0.5. Each recording must contain LastFerry and only its expected alternate.",
+  "recordings": [
+    {
+      "seed": 8178,
+      "mixHash": "08fb84ab22b597eb573126060f3ce532bfbfc19a41a3ef98f55686081f1cf4b7",
+      "recordedSeconds": 20.1,
+      "cues": {
+        "LastFerry": {
+          "offsetSeconds": 0.0,
+          "correlation": 0.825
+        },
+        "LanternA": {
+          "offsetSeconds": 6.144,
+          "correlation": 0.928
+        }
+      }
+    },
+    {
+      "seed": 8179,
+      "mixHash": "4c345ac84e0c4422c862ca77014cea8d702b6162ae1238dab66ab6ae1f2235da",
+      "recordedSeconds": 20.07,
+      "cues": {
+        "LastFerry": {
+          "offsetSeconds": 0.0,
+          "correlation": 0.801
+        },
+        "LanternB": {
+          "offsetSeconds": 6.144,
+          "correlation": 0.91
+        }
+      }
+    }
+  ]
+}

@@ -56,11 +56,13 @@ def cli():
     parser.add_argument('--fast-return',action='store_true',help='Request the lobby as soon as the host sees results')
     parser.add_argument('--first-party-lead',type=int,default=0,choices=range(0,10),help='Start the opposing team this many seconds later')
     parser.add_argument('--port',type=int,default=17961)
+    parser.add_argument('--seed',type=int,default=8179,help='Development match seed. Even seeds play LanternA, odd seeds play LanternB.')
     parser.add_argument('--medic',action='store_true',help='Exercise a knockdown and an ambulance return as a duo')
     parser.add_argument('--report',action='store_true',help='Verify the squad stats screen with Tab')
     parser.add_argument('--closing',action='store_true',help='Knockdown, team wipe and recorded final duel on a host with two private duos')
     parser.add_argument('--wide',action='store_true',help='Use an ultrawide display for the first client')
     args=parser.parse_args()
+    if not 1<=args.seed<=2147483647:parser.error('--seed must be between 1 and 2147483647')
     if args.closing:
         assert args.mode=='online' and args.clients==4 and args.party==2 and args.render>=1
         args.report=True
@@ -96,6 +98,10 @@ def main(opts):
     try:
         for i,(profile,s) in enumerate(accounts):
             if i==opts.party and opts.first_party_lead:time.sleep(opts.first_party_lead)
+            elif i and opts.app and opts.closing:
+                # Give AppKit time to register each packaged instance before
+                # another one starts. Keep the two-party launch order intact.
+                time.sleep(1.25)
             tag=opts.tag+str(i)
             home=dest/str(i)
             token,code=files(home,tag)
@@ -109,7 +115,7 @@ def main(opts):
             else:command=['bash','Tools/ue.sh','exercise']
             command.extend([f'-UserDir={home}/','-NightSandbox',f'-NightOut={tag}',f'-NightCache={tag}',
                             f'-NightSession={tag}',f'-NightExercise={opts.mode}',f'-NightPool={room}',f'-NightCrew={opts.clients}',
-                            f'-NightParty={part}','-NightSeed=8179',f'-NightSkin={skin}',f'-port={opts.port+i}',
+                            f'-NightParty={part}',f'-NightSeed={opts.seed}',f'-NightSkin={skin}',f'-port={opts.port+i}',
                             '-NoVSync','-ExecCmds=t.MaxFPS 54',f'-abslog={home}/unreal.log'])
             env=os.environ.copy()
             if opts.report:command.append('-NightReport')
@@ -190,6 +196,9 @@ def main(opts):
                 assert 'Night closing verified' in raw and 'Night closing heard LastFerry' in raw
                 cue=re.search(r'Night closing heard (Lantern[AB]) ',raw)
                 assert cue and 'Night mixer finished' in raw
+                expected='LanternB' if opts.seed%2 else 'LanternA'
+                assert re.search(rf'Night launch {opts.clients} humans on seed {opts.seed}\b',raw), 'Incorrect match seed'
+                assert cue[1]==expected, (cue[1],expected,opts.seed)
                 row['closingCue']=cue[1]
                 import wave
                 from array import array
@@ -212,7 +221,7 @@ def main(opts):
                 a,b=[s for s in summary if (s['rank']==1)==won]
                 assert a['team']==b['team'] and a['rank']==b['rank']
         if summary:
-            result=dict(fighters=32,humans=opts.clients,groupSize=opts.party,clients=summary,fastReturn=opts.fast_return,
+            result=dict(fighters=32,humans=opts.clients,groupSize=opts.party,seed=opts.seed,clients=summary,fastReturn=opts.fast_return,
               scope="Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac.")
             (dest/'verified.json').write_text(json.dumps(result,indent=2)+'\n')
     finally:

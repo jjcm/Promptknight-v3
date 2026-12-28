@@ -104,6 +104,7 @@ A successful sandbox checkout can still lead to real fal usage. One designated t
 | [Immediate return](../Proof/Validation/Online/Return.json) | Host requested the party as soon as the result arrived. Every client returned with the recorded result. |
 | [Revive and ambulance](../Proof/Validation/Online/Rescue.json) | A duo recovered one downed player and brought one eliminated player back. Both clients recorded the same totals. |
 | [Final duel](../Proof/Validation/Online/FinalDuel.json) | Two duos played through a squad wipe and the last fight. Each team agreed on its match report. |
+| [Both final music cues](../Proof/Validation/Online/LastLantern.json) | The Mac 0.6.0 Development build played *Last Ferry* with two opponents left. Each seed then played its own take of *The Last Lantern* in the recorded game mix. |
 | [Driving and passenger checks](../Proof/Validation/Online/Driving.json) | Two four-player matches covered all four cameras. The passengers fired and reloaded in motion, kept their seats after the driver left and fired again. |
 | [Mac and Linux on 0.6.0](../Proof/Validation/Online/CrossPlay060.json) | Two 32-fighter LAN matches finished on packaged Development clients. Each platform hosted once. |
 | [Earlier mixed versions](../Proof/Validation/Online/CrossVersion.json) | Linux 0.5.1 and Mac 0.5.0 played over a private LAN test link with the same network version. |
@@ -114,7 +115,16 @@ The relay tests used isolated QA matchmaking pools, separate Unreal clients on o
 ```sh
 .venv/bin/python Server/ops/playtest.py crew_check01 --app Builds/Development/PromptKnight.app --clients 8 --party 4 --first-party-lead 9 --render 1 --fast-return
 .venv/bin/python Server/ops/playtest.py rescue_check01 --app Builds/Development/PromptKnight.app --clients 2 --party 2 --render 2 --medic
-.venv/bin/python Server/ops/playtest.py finish_check01 --app Builds/Development/PromptKnight.app --clients 4 --party 2 --render 2 --closing --wide
+.venv/bin/python Server/ops/playtest.py finish_check01 --app Builds/Development/PromptKnight.app --clients 4 --party 2 --render 2 --closing --wide --first-party-lead 7 --seed 8178
+.venv/bin/python Server/ops/playtest.py finish_check02 --app Builds/Development/PromptKnight.app --clients 4 --party 2 --render 2 --closing --wide --first-party-lead 7 --seed 8179
+```
+
+Each `--closing` run checks the development seed and the cue Unreal reports playing. Even seeds use take A and odd seeds use take B. Shipping builds choose a random match seed.
+
+To check the audio itself, keep the private 48 kHz stereo source loops under `Saved/AudioSource`. The [audio test](../Tools/Sound/check_duel.py) locates the host recording by its checksum and looks for each waveform across consecutive seconds. It rejects silence, the wrong take and overlapping alternates. The offline mixer can render faster than the game clock. Use its offsets to find the transition in the WAV.
+
+```sh
+.venv/bin/python Tools/Sound/check_duel.py Saved/QA/LiveGame/finish_check01 Saved/QA/LiveGame/finish_check02
 ```
 
 ### Testing cars under latency

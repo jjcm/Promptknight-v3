@@ -78,6 +78,8 @@ In a party, look at the upper left for your squad’s health, shields and status
 
 An eliminated teammate can still return while you have a survivor. Find an ambulance on the map and hold **E** beside it for **10 seconds**. Stay there until the bar fills. A column of light reveals the rescue to other players and can attract nearby bots. Breaking off cancels the attempt. A successful return gives your teammate **100 HP**, a hammer and no shield. That ambulance needs **60 seconds** to recharge.
 
+Listen for *Last Ferry* when two opponents remain. With one left, the music switches to one of two versions of *The Last Lantern* made with Suno. Downed opponents still count. An ambulance rescue can bring the earlier music back.
+
 When the round ends, press **Tab** for the full breakdown. The first row is yours. The squad total combines damage dealt and taken, eliminations, knockdowns, accuracy, revives, ambulance returns and chests opened. Accuracy uses the total shots and hits across the squad.
 
 ## Getting around
