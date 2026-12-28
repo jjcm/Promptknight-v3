@@ -208,6 +208,8 @@ To make a shortcut, walk up to a wall, aim at a panel and press **V**. A typical
 4. Wait for the game to fetch the other players’ skins. A player hosts the Unreal simulation and the service relays the packets. Everyone connects out to the service. The host must stay connected. Up to eight people can play at once and bots fill the remaining slots to 32.
 5. [Pick a drop](#pick-a-drop) and watch your party’s bearings. Friendly fire is off. After elimination you can spectate surviving teammates. Stay through the result to share the party placement. A winning team keeps its trial skins. Check [your stats](https://promptknight.fun/stats) for recorded results.
 
+On Mac, PromptKnight saves a game session token in Keychain after you approve your browser code. Starting with 0.7.5 the game restores it only if macOS can return it silently. If you arrive as a guest, choose **Multiplayer → Sign in or create account** to reconnect. If the keychain stays locked you can still play, then sign in again next time.
+
 The guest locker and each account have separate saves. Use **Multiplayer → My skins** to check generation progress. Sign out after leaving the party and finishing any pending saves. Internet play is for casual matches. The relay authenticates the participants and passes messages between them. A host still runs the simulation and reports results.
 
 ### Local network

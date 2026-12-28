@@ -2,6 +2,19 @@
 
 Players receive a ZIP with an Apple silicon app. A local build can boot on the developer’s Mac even when Gatekeeper refuses the download elsewhere. For public distribution use a Developer ID Application certificate, Apple notarization and a stapled ticket.
 
+## Game sign-in at launch
+
+The item **PromptKnight game session** stores the scoped browser link token in the player's default file-based keychain. It has no role in release signing or notarization. An older build may have created the item under a different signing identity. Starting in 0.7.5, a locked keychain or an item requiring approval leaves the game in the guest lobby. A new browser sign-in uses a fresh item and leaves the old access rules in place. The game stores only a slot number in preferences. Explicit sign-out disables automatic restoration even if Keychain cannot erase the item.
+
+Run the isolated [session tests](../Tools/check_session.mm) on macOS. They create two disposable keychains with synthetic data and remove them on exit. The tests exercise an item requiring confirmation, an accessible older token, a locked keychain, subsequent sign-in, sign-out and restoration of the original interaction setting. The packaged offscreen tests use a temporary guest profile, so run both checks.
+
+```sh
+mkdir -p Saved/Tests
+xcrun clang++ -std=c++20 -fobjc-arc -Wall -Wextra -Werror Tools/check_session.mm \
+  -framework Foundation -framework Security -o Saved/Tests/PromptKnightSessionTest
+Saved/Tests/PromptKnightSessionTest
+```
+
 ## Set up once
 
 1. Join the [Apple Developer Program](https://developer.apple.com/programs/) or use your existing team. Add the Apple Account under **Xcode → Settings → Apple Accounts** and select the team.
