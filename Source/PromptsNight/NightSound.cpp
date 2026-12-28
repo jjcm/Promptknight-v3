@@ -1,6 +1,8 @@
 #include "NightSound.h"
+#include "NightProfiling.h"
 #include "Algo/AllOf.h"
 #include "NightSquall.h"
+#include "NightEvents.h"
 #include "NightPilot.h"
 #include "Camera/CameraActor.h"
 #include "NightFighter.h"
@@ -48,6 +50,7 @@ void UNightSound::Bed(FName Key,float& Amount,float Desired,float Rate,float Dt)
 
 void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt)
 {
+    NIGHT_TIMED_SCOPE(Sound);
     if(!Pilot.Book || GetWorld()->GetNetMode()==NM_DedicatedServer || !GetWorld()->AllowAudioPlayback())return;
     if(!Active)
     {
@@ -70,6 +73,10 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
             return A;
         };
         Close=Attenuation(340.f,2040.f,1360.f);
+        Street=Attenuation(460.f,9140.f,860.f);
+        Horizon=Attenuation(2100.f,91400.f,541.f);
+        Street->Attenuation.bEnableLogFrequencyScaling=true;
+        Horizon->Attenuation.bEnableLogFrequencyScaling=true;
         Far=Attenuation(620.f,NightRules::ShotRange-620.f,650.f);
         // A single gain curve. Applying another manual inverse-distance
         // multiplier here used to bury reports under the island ambience.
@@ -117,6 +124,9 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
             if(Slot<3)Add(FString::Printf(TEXT("Weight%d"),Slot));
         }
         Add(TEXT("Brook"));
+#define NIGHT_CUE(Name, Channels, Length) Add(TEXT(#Name));
+#include "NightSoundBank.inl"
+#undef NIGHT_CUE
         for(int I=0;I<8;++I)Add(FString::Printf(TEXT("Vale%d"),I));
         Warmup=UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Cues));
 #if !UE_BUILD_SHIPPING
@@ -143,7 +153,17 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
     }
     MusicGain=FMath::Clamp(Pilot.Book->Music,0.f,1.f);
     EffectsGain=FMath::Clamp(Pilot.Book->Volume,0.f,1.f);
+    if(IsValid(Blender) && Blender->IsPlaying())
+    {
+        if(GetWorld()->GetTimeSeconds()-LastBlend>FMath::Max(.12f,2.5f*Dt))
+        {
+            Blender->FadeOut(.08f,0.f);
+            Blender=nullptr;
+        }
+        else Blender->SetVolumeMultiplier(.56f*EffectsGain);
+    }
     auto* Watching=Pilot.Viewing();
+    const bool Switched=Focus.Get()!=Watching;
     Focus=Watching;
     // A free spectator camera still has a position in the world. Keep
     // nearby breaks spatial, including a collapse with no instigator.
@@ -156,6 +176,7 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
     const bool InPlay=CameraEar || Pilot.Screen==ENightScreen::Field ||
         (IsValid(Watching) && Match.Phase==ENightPhase::Battle);
     const bool Results=Pilot.Screen==ENightScreen::Result && Pilot.Position>0;
+    Advance(Dt,InPlay && !Results && (CameraEar || IsValid(Watching)),Switched);
     const bool Stage=Pilot.Screen==ENightScreen::Studio;
     const bool Counting=Match.Phase==ENightPhase::Countdown;
     // Count the listener’s side only in the final few. All fighter pawns
@@ -250,6 +271,8 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
     if(!Roaming)
     {
         Habitat={};
+        Sky={};
+        Shelter=0.f;
         NextSample=0.f;
     }
     else if((NextSample-=Dt)<=0.f)
@@ -263,20 +286,27 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
         int Covered=0;
         if(!Flying)
         {
-            auto Shelter=[&](FVector Offset)
+            auto UnderCover=[&](FVector Offset)
             {
                 FHitResult Roof;
-                return GetWorld()->LineTraceSingleByChannel(Roof,Ear,Ear+Offset,ECC_Visibility,Query) &&
-                    Roof.GetActor()==Match.Island.Get() && Roof.ImpactNormal.Z<-.22;
+                if(!GetWorld()->LineTraceSingleByChannel(Roof,Ear,Ear+Offset,ECC_Visibility,Query) ||
+                   Roof.ImpactNormal.Z>=-.22)return false;
+                if(Roof.GetActor()==Match.Island.Get())return true;
+                if(const auto* Place=Cast<ANightEvent>(Roof.GetActor()))
+                    return Place->Kind==ENightEvent::Station || Place->Kind==ENightEvent::Garage ||
+                        Place->Kind==ENightEvent::Cavern || Place->Kind==ENightEvent::Bridge;
+                return false;
             };
-            if(Shelter(FVector(0.,0.,1320.)))++Covered;
+            if(UnderCover(FVector(0.,0.,1320.)))++Covered;
             for(int I=0;I<6;++I)
             {
                 const double A=I*(PI/3.);
-                if(Shelter(FVector(336.*FMath::Cos(A),336.*FMath::Sin(A),1275.)))++Covered;
+                if(UnderCover(FVector(336.*FMath::Cos(A),336.*FMath::Sin(A),1275.)))++Covered;
             }
         }
-        Habitat=NightHabitat::Sample(Ear,FMath::SmoothStep(0.f,6.f,float(Covered)));
+        Shelter=FMath::SmoothStep(0.f,6.f,float(Covered));
+        Sky=NightWeather::At(GetWorld(),Ear);
+        Habitat=NightHabitat::Sample(Ear,Shelter);
 #if !UE_BUILD_SHIPPING
         if(RecordingSeconds>0.f)
         {
@@ -288,15 +318,17 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
 #endif
     }
     const float Surf=Stage?.012f:InPlay?Habitat.Ocean:.098f;
-    const float Weather=Roaming?GetWorld()->GetSubsystem<UNightSquall>()->RainLevel():0.f;
-    Bed("Squall",RainMix,Weather*EffectsGain*.382f,4.65f,Dt);
-    Bed("Shoreline",Ocean,Surf*EffectsGain*(1.f-.38f*Weather),2.4f,Dt);
-    Bed("Brook",Stream,Habitat.Ripples*EffectsGain*(1.f-.73f*Weather),3.7f,Dt);
+    const float Wall=Roaming?GetWorld()->GetSubsystem<UNightSquall>()->RainLevel():0.f;
+    const float Weather=FMath::Max(Wall,.78f*Sky.Cloud());
+    const float Atmosphere=EffectsGain*(1.f-.46f*Pressure);
+    Landscape(Match,Dt,Roaming,Wall);
+    Bed("Shoreline",Ocean,Surf*Atmosphere*(1.f-.38f*Weather),2.4f,Dt);
+    Bed("Brook",Stream,Habitat.Ripples*Atmosphere*(1.f-.73f*Weather),3.7f,Dt);
     static const FName Air[]={TEXT("Vale0"),TEXT("Vale1"),TEXT("Vale2"),TEXT("Vale3"),
         TEXT("Vale4"),TEXT("Vale5"),TEXT("Vale6"),TEXT("Vale7")};
     for(int I=0;I<UE_ARRAY_COUNT(Air);++I)
     {
-        const float Level=Habitat.Gain[I]*EffectsGain*(1.f-.67f*Weather);
+        const float Level=Habitat.Gain[I]*Atmosphere*(1.f-.67f*Weather)*(.39f+.61f*Sky.Daylight);
         if(Level>.0008f || Countryside[I]>0.f)
             Bed(Air[I],Countryside[I],Level>.0008f?Level:0.f,3.15f,Dt);
     }
@@ -346,28 +378,71 @@ void UNightSound::FinishBounce()
 
 void UNightSound::Play(FName Key,float Gain,float Pitch,bool Music)
 {
+    if(!Music && !Focus.IsValid() && !CameraEar)
+    {
+        if(Key=="Click")Key="PanelIn";
+        else if(Key=="Back")Key="PanelOut";
+    }
     const float Level=Gain*(Music?MusicGain:EffectsGain);
     if(Active && Level>.0005f)
         if(auto* Sound=Load(Key))UGameplayStatics::PlaySound2D(this,Sound,Level,Pitch);
 }
 
-void UNightSound::Range(FVector Point,FName Key,float Gain,float Pitch,bool LongRange)
+void UNightSound::Range(FVector Point,FName Key,float Gain,float Pitch,bool LongRange,bool Covered)
 {
     float D=(Point-Ear).Size();
-    if(D>(LongRange?NightRules::ShotRange:2380.f))return;
+    if(Gain*EffectsGain<.0005f || D>(LongRange?NightRules::ShotRange:2380.f))return;
     if(auto* Sound=Load(Key))
     {
-        const float Trim=LongRange?1.f:1.f/(1.f+D/1754.f);
-        UGameplayStatics::SpawnSoundAtLocation(this,Sound,Point,FRotator::ZeroRotator,
+        // A close wall damps the direct attack most. Keep the amount stable
+        // across the dry / distant crossfade before the listener's own roof
+        // takes over. End the transition before the last line test at 220 m.
+        float Block=Covered?1.f:0.f;
+        if(LongRange)
+        {
+            Block*=1.f-.42f*FMath::SmoothStep(1100.f,4050.f,D);
+            Block=FMath::Lerp(Block,.52f*Shelter,FMath::SmoothStep(12400.f,21700.f,D));
+        }
+        const float Trim=(1.f-.37f*Block)*(LongRange?1.f:1.f/(1.f+D/1754.f));
+        auto* Voice=UGameplayStatics::SpawnSoundAtLocation(this,Sound,Point,FRotator::ZeroRotator,
             Gain*Trim*EffectsGain,Pitch,0.f,LongRange?Far.Get():Close.Get());
+        if(Voice && Block>.001f)
+        {
+            Voice->SetLowPassFilterFrequency(1290.f*FMath::Pow(17500.f/1290.f,1.f-Block));
+            Voice->SetLowPassFilterEnabled(true);
+        }
     }
 }
 
 void UNightSound::At(const ANightFighter* Source,FName Key,FVector Point,float Gain,float Pitch)
 {
     if(!Active || EffectsGain<=.0005f || (!CameraEar && !Focus.IsValid()))return;
-    if(Source && Source==Focus.Get())Play(Key,Gain,Pitch);
-    else Range(Point,Key,Gain*.965f,Pitch,false);
+    if(Source && Source->Gun>=0 && Source->Gun<NightRules::Ammo)
+    {
+        // Keep the animation's contact timing, even during a cancelled reload.
+        const TCHAR* Part=Key=="Open"?TEXT("Pull"):Key=="Latch"?TEXT("Seat"):Key=="Slide"?TEXT("Rack"):nullptr;
+        if(Part)
+        {
+            Key=FName(*FString::Printf(TEXT("Ammo%s%d"),Part,Source->Gun));
+            Pitch=1.f+(Pitch-1.f)*.32f;
+        }
+    }
+    if(Source && Source==Focus.Get())
+    {
+        if(Key=="WardCrack" || Key=="WardTap" || Key=="HealthHit")
+        {
+            Pressure=FMath::Max(Pressure,Key=="WardCrack"?1.f:.77f);
+            const FVector Side=Point-Ear;
+            if(Side.SizeSquared2D()>36.)
+            {
+                Range(Pan(Side),Key,Gain,Pitch,false);
+                return;
+            }
+        }
+        Play(Key,Gain,Pitch);
+    }
+    else if(FVector::DistSquared(Point,Ear)<2380.*2380.)
+        Range(Point,Key,Gain*.965f,Pitch,false,Muffled(Ear,Point));
 }
 
 void UNightSound::Footstep(const ANightFighter* Source,FName Voice,FVector Point,float Gain,float Pitch,uint32 Step)
@@ -432,6 +507,8 @@ void UNightSound::Landing(const ANightFighter* Source,const FHitResult& Hit)
     const bool Light=Performer && Performer->Rig && !Performer->Rig->IsHuman();
     Contact(Source,FString::Printf(TEXT("Weight%d"),Take),Point,Force*(Light?.6f:.8f),Pitch*(Light?1.17f:1.f));
     Contact(Source,First,Point,.72f*Force*Ground.Primary,Pitch);
+    if(Force>.57f && !Light)
+        Contact(Source,TEXT("GearLand"),Point,.27f*Force,Pitch);
     if(Ground.Secondary>.25f)
         Contact(Source,FString::Printf(TEXT("%sDrop%d"),NightFootfall::Name(Ground.Second),Take),Point,.72f*Force*Ground.Secondary,Pitch);
 #if !UE_BUILD_SHIPPING
@@ -452,39 +529,28 @@ void UNightSound::Contact(const ANightFighter* Source,const FString& Wave,FVecto
     }
     if(auto* Sound=Load(Key))
     {
-        const float Trim=.965f/(1.f+float((Point-Ear).Size())/1754.f);
-        UGameplayStatics::SpawnSoundAtLocation(this,Sound,Point,FRotator::ZeroRotator,
+        const bool Covered=Muffled(Ear,Point+FVector(0.,0.,42.));
+        const float Trim=(Covered?.62f:.965f)/(1.f+float((Point-Ear).Size())/1754.f);
+        auto* Voice=UGameplayStatics::SpawnSoundAtLocation(this,Sound,Point,FRotator::ZeroRotator,
             Gain*Trim*EffectsGain,Pitch,0.f,Stride.Get());
+        if(Voice && Covered)
+        {
+            Voice->SetLowPassFilterFrequency(1940.f);
+            Voice->SetLowPassFilterEnabled(true);
+        }
     }
-}
-
-void UNightSound::Shot(const ANightFighter* Source,int Kind,int Variant,FVector Point,FVector Impact,ENightStrike Contact,int Seed)
-{
-    if(!Active || (!CameraEar && !Focus.IsValid()) || EffectsGain<.0005f || Kind<0 || Kind>4)return;
-    FRandomStream Variations(Seed);
-    const float Pitch=Variations.FRandRange(.966f,1.039f);
-    const bool Local=Source==Focus.Get();
-    constexpr float Gains[]={.78f,.56f,.64f,.81f,.90f};
-    static_assert(UE_ARRAY_COUNT(Gains)==NightRules::Ammo);
-    const float Blend=Local?0.f:float(FMath::SmoothStep(4500.,11000.,FVector::Dist(Ear,Point)));
-    if(Blend<1.f)
-    {
-        const TCHAR* Suffix=Variant==1?TEXT("B"):Variant==2?TEXT("C"):TEXT("");
-        const auto Key=FName(*FString::Printf(TEXT("Shot%d%s"),Kind,Suffix));
-        if(Local)Play(Key,Gains[Kind],Pitch);
-        else Range(Point,Key,Gains[Kind]*(1.f-Blend)*.93f,Pitch,true);
-    }
-    if(Blend>0.f)
-    {
-        const auto Key=FName(*FString::Printf(TEXT("Distant%d"),Kind));
-        Range(Point,Key,Gains[Kind]*Blend*.93f,Pitch,true);
-    }
-    this->Impact(Impact,Contact,Seed);
 }
 
 void UNightSound::Impact(FVector Impact,ENightStrike Contact,int Seed)
 {
     if(!Active || (!CameraEar && !Focus.IsValid()) || EffectsGain<.0005f)return;
+    const int Index=Trails.IndexOfByPredicate([&](const FReport& R){return R.Seed==Seed;});
+    if(Index!=INDEX_NONE)
+    {
+        if(Contact!=ENightStrike::Body || FVector::DistSquared(Ear,Impact)>200.*200.)
+            Passing(Trails[Index],&Impact);
+        Trails.RemoveAtSwap(Index,1,EAllowShrinking::No);
+    }
     FRandomStream Variations(Seed);
     // Panel damage already plays the surface-specific strike or break
     // for the whole group. Never layer a second ricochet over that sound.
@@ -492,8 +558,27 @@ void UNightSound::Impact(FVector Impact,ENightStrike Contact,int Seed)
         Range(Impact,Contact==ENightStrike::Metal?"Metal":"Dust",.275f,Variations.FRandRange(.86f,1.12f),false);
 }
 
+void UNightSound::Blend(float Seconds)
+{
+    // Start at the picture if the first reveal frame was late. Several Slate
+    // paint passes can see exactly the same animation clock.
+    if(!Active || Seconds<0.f || Seconds>2.44f)return;
+    const double Now=GetWorld()->GetTimeSeconds();
+    const bool Reveal=BlendClock<0.f || Seconds+.1f<BlendClock || (Now-LastBlend>.65 && Seconds<.25f);
+    LastBlend=Now;
+    BlendClock=Seconds;
+    if(!Reveal || EffectsGain<=.0005f)return;
+    if(IsValid(Blender))Blender->Stop();
+    if(auto* Sound=Load(TEXT("BlenderSpin")))
+        Blender=UGameplayStatics::SpawnSound2D(this,Sound,.56f*EffectsGain,1.f,Seconds);
+}
+
 void UNightSound::Deinitialize()
 {
+    if(IsValid(Railway))Railway->Stop();
+    Railway=nullptr;
+    if(IsValid(Blender))Blender->Stop();
+    Blender=nullptr;
     for(auto& Pair:Loops)if(IsValid(Pair.Value))Pair.Value->Stop();
     Loops.Reset();
     Warmup.Reset();

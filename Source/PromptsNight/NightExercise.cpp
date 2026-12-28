@@ -1,4 +1,5 @@
 #include "NightPilot.h"
+#include "NightProfiling.h"
 #include "NightOnline.h"
 #include "NightDestinations.h"
 #include "NightHUD.h"
@@ -18,12 +19,14 @@
 #include "Wardrobe.h"
 #include "Engine/World.h"
 #include "UnrealClient.h"
+#include "Engine/Texture2D.h"
 
 #if !UE_BUILD_SHIPPING
 #include "RenderTimer.h"
 #include "HAL/IConsoleManager.h"
 #include "NightSurvey.h"
 #include "NightCombatCheck.h"
+#include "NightExcursionCheck.h"
 #include "NightFracture.h"
 #include "Components/PoseableMeshComponent.h"
 #include "NightStillLife.h"
@@ -83,6 +86,11 @@ namespace
             if(Resolution && Screen)
                 UE_LOG(LogTemp,Display,TEXT("Night scale settings group=%.2f render=%.2f"),Resolution->GetFloat(),Screen->GetFloat());
         }
+        // A controller sample and a CSV GPU read can straddle a render
+        // fence. Use a sequence number for joining the two capture files.
+        static int32 Sequence=0;
+        ++Sequence;
+        CSV_CUSTOM_STAT(PromptKnight,Sample,Sequence,ECsvCustomStatOp::Set);
         const double K=FPlatformTime::GetSecondsPerCycle()*1.e3;
         const double GPU=FApp::CanEverRender() && GDynamicRHI?K*RHIGetGPUFrameCycles():0;
         Trace.Appendf(TEXT("%.4f,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n"),
@@ -189,6 +197,69 @@ void ANightPilot::Exercise(float Dt)
         IFileManager::Get().MakeDirectory(*Directory,true);
         FScreenshotRequest::RequestScreenshot(Directory/(FString(Label)+TEXT(".png")),false,false);
     };
+    if(Scenario==TEXT("legacy") && Book->Temporary && GetNetMode()==NM_Standalone && Service &&
+       !FParse::Value(FCommandLine::Get(),TEXT("NightSession="),DepartAt))
+    {
+        if(!Greeted || TestClock<1.9f || TestClock<PauseUntil)return;
+        PauseUntil=TestClock+.53f;
+        auto Expect=[&](bool Good)
+        {
+            if(Good)return;
+            UE_LOG(LogTemp,Error,TEXT("Skin legacy failed at step %d"),TestStep);
+            FPlatformMisc::RequestExitWithStatus(false,7);
+        };
+        switch(TestStep++)
+        {
+            case 0:
+                for(int I=0;I<10;++I)
+                {
+                    const FString Token=FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+                    Expect(Book->Reserve(Token,TEXT("sol"),100) && Book->Resolve(Token,1,100,4+I));
+                }
+                RosterChanged();
+                break;
+            case 1:Capture(TEXT("Sunfire"));break;
+            case 2:Invoke(TEXT("locker"));Invoke(TEXT("owned"));break;
+            case 3:Capture(TEXT("Keeper"));break;
+            case 4:
+                Book->SetAssignment(TEXT("sumi"),true);
+                ReviewKey=Book->Selected;
+                Expect(Book->Reserve(TEXT("lost"),ReviewKey,100) && Book->Resolve(TEXT("lost"),4,100,8));
+                Expect(Book->Opponent()==ReviewKey);
+                Book->Select(TEXT("sol"));
+                Invoke(TEXT("available"));
+                break;
+            case 5:Capture(TEXT("Lost"));break;
+            case 6:
+                Menu(ENightScreen::Result);
+                Position=4; FieldSize=100; Eliminations=8; Reason=TEXT("Jade");
+                BlendStarted=-1.f; ResultTime=Time()-1.f;
+                ReportRows.SetNum(1); ReportRows[0].Damage=943;
+                break;
+            case 7:Capture(TEXT("Vortex"));break;
+            case 8:Capture(TEXT("Whirl"));break;
+            case 9:Capture(TEXT("Pulse"));break;
+            case 10:Capture(TEXT("Spent"));break;
+            case 11:
+                Position=0;Service->Account=TEXT("rehearsal"); Service->Online=Service->WorkerReady=true;
+                Service->Panel=3;Menu(ENightScreen::Network);
+                {
+                    auto& Job=Service->Jobs.AddDefaulted_GetRef();
+                    Job.Id=TEXT("p00000000000000000000000000000000");
+                    Job.Stage=TEXT("working"); Job.Phase=TEXT("video"); Job.Art=TEXT("bind");
+                    Job.Prompt=TEXT("A little orange octopus with freckles and a sailor cap.");
+                    Job.Message=TEXT("Filming Sumi  ·  23 / 51");
+                    Job.Progress=.531; Job.Seconds=840;
+                    if(auto* HUD=Cast<ANightHUD>(GetHUD()))Service->Sketch=HUD->Icon(TEXT("sumi"));
+                }
+                break;
+            case 12:Capture(TEXT("Fitting"));break;
+            default:
+                UE_LOG(LogTemp,Display,TEXT("Skin legacy completed"));
+                FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if(Scenario==TEXT("lineup") && Book->Temporary && GetNetMode()==NM_Standalone && Service &&
        !FParse::Value(FCommandLine::Get(),TEXT("NightSession="),DepartAt))
     {
@@ -568,9 +639,15 @@ void ANightPilot::Exercise(float Dt)
             Match->ChampionSkin=ReviewKey=Key;
             if(Book->Find(Key))
             {
-                Book->Selected=Key;
+                if(!Book->CanWear(Key))Book->SetAssignment(Key,true);
+                Book->Select(Key);
                 const FString Token=FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
-                if(Book->Reserve(Token,Key,16))Book->Resolve(Token,1,16,3);
+                if(!Book->Reserve(Token,Key,16) || !Book->Resolve(Token,1,16,3) || !Book->Find(Key)->Kept())
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Night podium could not assign test trial"));
+                    FPlatformMisc::RequestExitWithStatus(false,7);
+                    return;
+                }
             }
             Match->Alive=Position=1;
             Match->Field=FieldSize=GetNetMode()==NM_Standalone?NightRules::SoloSize:NightRules::FieldSize;
@@ -1201,6 +1278,21 @@ void ANightPilot::Exercise(float Dt)
     if(TestStep==2 && TestClock>3.f)
     {
         if(Scenario==TEXT("menu")){FPlatformMisc::RequestExit(false);return;}
+        if(Scenario==TEXT("sights") && Book->Temporary && GetNetMode()==NM_Standalone &&
+           FParse::Param(FCommandLine::Get(),TEXT("NightReclaim")))
+        {
+            // A previous legitimate loss followed by the normal fresh assignment.
+            Book->SetAssignment(TEXT("sumi"),true);
+            const FString Previous=FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+            if(!Book->Reserve(Previous,TEXT("sumi"),100) || !Book->Resolve(Previous,17,100,2))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Reclaim fixture did not settle"));
+                FPlatformMisc::RequestExitWithStatus(false,7);
+                return;
+            }
+            Book->SetAssignment(TEXT("sol"),true);
+            RosterChanged();
+        }
         int Crew=2;
         FParse::Value(FCommandLine::Get(),TEXT("NightCrew="),Crew);
         if(DepartAt==TEXT("board") && !Leaving && Match->Roster.Num()==Crew-1 && SentRetry)Crew--;
@@ -1208,6 +1300,12 @@ void ANightPilot::Exercise(float Dt)
         if(Scenario==TEXT("guest") && !Match->FindSeat(Book->PlayerId))return;
         Ready();
         TestStep++;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightCrewEvents")) && Book->Temporary &&
+       (Scenario==TEXT("host") || Scenario==TEXT("guest")))
+    {
+        if(Match->OnIsland() && F)NightExcursionCheck::Crew(*this,*Match,Capture);
+        return;
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("NightCrewDrops")) && Book->Temporary &&
        (Scenario==TEXT("host") || Scenario==TEXT("guest")))
@@ -1318,6 +1416,16 @@ void ANightPilot::Exercise(float Dt)
             TestStep++;
         }
         if(TestStep<4 || Match->Elapsed()<.45f)return;
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightAlbum")))
+        {
+            if(NightExcursionCheck::Album(*this,*F,TestStep++-4,Capture))FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightExcursion")))
+        {
+            if(NightExcursionCheck::Visit(*this,*F,TestStep++-4,Capture))FPlatformMisc::RequestExit(false);
+            return;
+        }
         if(FParse::Param(FCommandLine::Get(),TEXT("NightChestRolls")))
         {
             FPlatformMisc::RequestExitWithStatus(false,ANightChest::CheckFortune(*F)?0:7);

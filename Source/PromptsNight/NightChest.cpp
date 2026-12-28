@@ -1,4 +1,6 @@
 #include "NightChest.h"
+#include "NightProfiling.h"
+#include "NightEvents.h"
 #include "NightChestArt.h"
 #include "NightRules.h"
 #include "NightFighter.h"
@@ -54,6 +56,7 @@ void ANightChest::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     DOREPLIFETIME_CONDITION(ANightChest,Legendary,COND_InitialOnly);
     DOREPLIFETIME(ANightChest,Opened);
     DOREPLIFETIME(ANightChest,Descent);
+    DOREPLIFETIME(ANightChest,Locked);
 }
 TArray<int> ANightChest::Choose(TConstArrayView<FNightChestSocket> Rooms,int Seed)
 {
@@ -114,9 +117,21 @@ void ANightChest::Place(ANightMode& Host,ANightIsland& Land,int Seed)
         if(auto* Chest=SpawnRoom(Land,Id,Seed))Host.Chests.Add(Chest);
     UE_LOG(LogTemp,Display,TEXT("Night stocked %d of %d rooms"),Host.Chests.Num(),Rooms.Num());
 }
-bool ANightChest::CanReach(const ANightFighter& Fighter) const
+ANightChest* ANightChest::Prize(AActor& Parent,const FTransform& Pose,int Seed)
 {
-    if(!Closed() || Falling || !Fighter.Standing() || Fighter.Gliding || Fighter.Staged)return false;
+    auto* Chest=Parent.GetWorld()->SpawnActorDeferred<ANightChest>(StaticClass(),Pose,nullptr,nullptr,
+                                          ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+    if(Chest)
+    {
+        Chest->Salt=int32(HashCombineFast(uint32(Seed),GetTypeHash(FIntVector(Pose.GetLocation()))));
+        Chest->Legendary=true;
+        Chest->FinishSpawning(Pose);
+    }
+    return Chest;
+}
+bool ANightChest::CanReach(const ANightFighter& Fighter,bool ShowGuarded) const
+{
+    if((Locked && !ShowGuarded) || !Closed() || Falling || !Fighter.Standing() || Fighter.Gliding || Fighter.Staged)return false;
     const FVector Latch=GetActorLocation()+FVector(0,0,53);
     const FVector From=Fighter.GetActorLocation();
     if(FVector::DistSquared(Latch,From)>FMath::Square(224.))return false;
@@ -130,7 +145,7 @@ ANightChest* ANightChest::Nearby(const ANightFighter& Fighter)
     double Near=DBL_MAX;
     for(TActorIterator<ANightChest> It(Fighter.GetWorld());It;++It)
     {
-        if(!IsValid(*It) || !It->CanReach(Fighter))continue;
+        if(!IsValid(*It) || !It->CanReach(Fighter,true))continue;
         double D=FVector::DistSquared(It->GetActorLocation(),Fighter.GetActorLocation());
         if(D<Near){Best=*It;Near=D;}
     }
@@ -141,6 +156,7 @@ void ANightChest::Refresh()
     if(Closed())return;
     Case->SetRelativeLocation(FVector(0,0,19));
     Case->SetBoxExtent(FVector(43,51,19));
+    PrimaryActorTick.UpdateTickIntervalAndCoolDown(0.f);
     SetActorTickEnabled(true);
     if(!Played && NightRules::Now(GetWorld())-Opened<.83f)
     {
@@ -179,7 +195,9 @@ bool ANightChest::Open(ANightFighter* Fighter)
     Filter.AddIgnoredActor(Fighter);
     const FVector Up(0,0,69);
     const auto Parcel=FCollisionShape::MakeSphere(19.f);
-    const auto Ground=FCollisionObjectQueryParams(ECC_WorldStatic);
+    auto Ground=FCollisionObjectQueryParams(ECC_WorldStatic);
+    auto* Vehicle=Cast<ANightEvent>(GetAttachParentActor());
+    if(Vehicle && Vehicle->Mobile())Ground.AddObjectTypesToQuery(ECC_WorldDynamic);
     const FVector Hand=Fighter->GetActorLocation();
     FVector FirstDrop=Base;
     for(int J=0;J<2;++J)
@@ -206,8 +224,10 @@ bool ANightChest::Open(ANightFighter* Fighter)
             break;
         }
         if(!J)FirstDrop=Target;
-        Host->Supply(Target,Prizes[J],nullptr,J==0?Dice.RandRange(0,NightRules::Variants-1):0,
-                     J==0?NightChestLoot::Tier(Salt,Legendary):0);
+        auto* Drop=Host->Supply(Target,Prizes[J],nullptr,J==0?Dice.RandRange(0,NightRules::Variants-1):0,
+                               J==0?NightChestLoot::Tier(Salt,Legendary):0);
+        if(Vehicle && Vehicle->Mobile() && Drop)
+            Drop->AttachToActor(Vehicle,FAttachmentTransformRules::KeepWorldTransform);
     }
     if(Fighter->Pilot)Fighter->Pilot->ClientNotice(TEXT("Chest opened"));
     return true;
@@ -238,6 +258,7 @@ bool ANightChest::CheckFortune(ANightFighter& Hero)
     {
         auto* Box=Candidate.Get();
         if(!IsValid(Box) || !Box->Closed() || Box->Socket<0)continue;
+        if(Box->Socket==INDEX_NONE)continue;
         if(Box->Legendary!=NightChestLoot::Gold(Box->Salt))return false;
         const int Want=NightChestLoot::Tier(Box->Salt,Box->Legendary);
         for(double Yaw:{0.,90.,180.,-90.})
@@ -372,6 +393,7 @@ void ANightChest::BeginFall()
         return;
     }
     Falling=true;
+    PrimaryActorTick.UpdateTickIntervalAndCoolDown(0.f);
     SetActorTickEnabled(true);
     UpdateFall(NightRules::Now(GetWorld()),false);
 }
@@ -417,6 +439,9 @@ bool ANightChest::CheckDescent()
 void ANightChest::Tick(float Seconds)
 {
     Super::Tick(Seconds);
+#if !UE_BUILD_SHIPPING
+    CSV_CUSTOM_STAT(PromptKnight,ChestCalls,1,ECsvCustomStatOp::Accumulate);
+#endif
     if(Falling)UpdateFall(NightRules::Now(GetWorld()),true);
     if(!FApp::CanEverRender() || GetNetMode()==NM_DedicatedServer)
     {
@@ -427,7 +452,18 @@ void ANightChest::Tick(float Seconds)
     auto* PC=GetWorld()->GetFirstPlayerController();
     if(!State || !PC || !State->OnIsland())return;
     auto* Watch=PC->GetViewTarget();
-    if(!Watch || FVector::DistSquared(Watch->GetActorLocation(),GetActorLocation())>FMath::Square(18200.))return;
+    if(!Watch)return;
+    const double Range=FVector::DistSquared(Watch->GetActorLocation(),GetActorLocation());
+    // The interaction, sound, loot and collision paths are independent of
+    // the lid art. Wake before drawing range, even on a closing car/train.
+    if(!Falling && Range>FMath::Square(ArtWakeRange))
+    {
+        if(PrimaryActorTick.TickInterval<=0.f)
+            SetActorTickInterval(.145f+.001f*float(GetUniqueID()%108));
+        return;
+    }
+    if(PrimaryActorTick.TickInterval>0.f)SetActorTickInterval(0.f);
+    if(Range>FMath::Square(18200.))return;
     if(!Display)
     {
         Display=MakeShared<ShoalArt::FChestArt>();

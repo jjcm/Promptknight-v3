@@ -2,6 +2,7 @@
 #if !UE_BUILD_SHIPPING
 #include "NightBuggy.h"
 #include "NightCabin.h"
+#include "NightMotorTune.h"
 #include "NightSupply.h"
 #include "Camera/CameraTypes.h"
 #include "NightFighter.h"
@@ -1189,6 +1190,31 @@ struct FNightMotorCourse
                 Car->Leave(true);
                 Hero->Destroy();
                 Car->Destroy();
+            }
+            for(int Crew:{1,2,4})
+            {
+                float Prior=0.f;
+                for(float Grip:{0.f,Motor::DirtGrip,1.f})
+                {
+                    const V Begin(-17700,-5100,2);
+                    Car=World->SpawnActor<Motor>(Origin+Begin,FRotator::ZeroRotator);
+                    Car->Edition=true;
+                    Car->SetLayout(Crew);
+                    Hero=Spawn(Begin+V(0,-182,88.2));
+                    Check(Car->Board(*Hero),TEXT("special entry"));
+                    Car->SurfaceOverride=Grip;
+                    Step(4*Hz,Motor::Gas);
+                    const float Top=Car->Pace;
+                    const float Goal=FNightMotorTune::At(Crew,true,Grip).Cruise*FMath::Lerp(Motor::Limit,Motor::Highway,Grip);
+                    Check(Top>Prior && FMath::IsNearlyEqual(Top,Goal,1.f) && Car->HP==Motor::MaxHP,TEXT("special cruise by road type"));
+                    Prior=Top;
+                    Step(Hz/2,Motor::Gas|Motor::Right);
+                    UE_LOG(LogTemp,Display,TEXT("Special %s %d Hz grip %.2f top %.1f km/h lag %.2f degrees"),
+                        Car->ModelName(),Hz,Grip,Top*.036,Car->Slip);
+                    Car->Leave(true);
+                    Hero->Destroy();
+                    Car->Destroy();
+                }
             }
             for(float Traction:{0.f,Motor::DirtGrip,1.f})
             {

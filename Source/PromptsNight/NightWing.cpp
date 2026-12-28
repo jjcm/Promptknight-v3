@@ -1,4 +1,5 @@
 #include "NightWing.h"
+#include "NightFighter.h"
 #include "Wardrobe.h"
 #include "Performer.h"
 #include "ReefGeometry.h"
@@ -470,14 +471,36 @@ namespace NightLift
     }
 
     // One canopy for every performer, 7326 triangles.
-    static void Fabric(FReefMesh& M)
+    static void Fabric(FReefMesh& M,uint8 Grade)
     {
         const FPaint Ink(0x192549,.54,.18),Gold(0xffda76,.27,.47,.38),Scarlet(0xfa4b35,.39,.06,.22),
             Silk(0xffe4aa,.61,.02,.23),Tangerine(0xffa11b,.49,.03,.24),Water(0x27d5d8,.41,.1,.45),
             Tide(0x087ba1,.39,.08,.27),Star(0xeaff91,.24,.08,2.05);
         // Cells along the span and the chord. There is a seam at every fourth.
         constexpr int N=32,D=12,Gore=4,Gores=N/Gore;
-        const FPaint Dyes[]={Ink,Gold,Water,Tide,Tangerine,Silk,Scarlet};
+        FPaint Dyes[]={Ink,Gold,Water,Tide,Tangerine,Silk,Scarlet};
+        // Existing sail, same rig and geometry. Enamel piping and panels
+        // carry the crest earned with this skin on each new drop.
+        if(Grade==1)
+        {
+            Dyes[4]=FPaint(0x50def4,.32,.16,.31);
+            Dyes[6]=FPaint(0x2678c7,.43,.07,.23);
+        }
+        else if(Grade==2)
+        {
+            Dyes[2]=FPaint(0xf7b5ff,.31,.25,.55);
+            Dyes[3]=FPaint(0x713de2,.36,.17,.23);
+            Dyes[4]=FPaint(0x9965f9,.31,.22,.41);
+            Dyes[6]=FPaint(0x472084,.35,.18,.22);
+        }
+        else if(Grade==3)
+        {
+            Dyes[1]=FPaint(0xffec92,.20,.54,1.13);
+            Dyes[2]=FPaint(0xffffbc,.30,.46,.81);
+            Dyes[3]=FPaint(0xb85b12,.31,.31,.19);
+            Dyes[4]=FPaint(0xffc53a,.23,.49,.53);
+            Dyes[6]=FPaint(0xef7713,.37,.33,.31);
+        }
         constexpr int Vats=UE_ARRAY_COUNT(Dyes);
         // A dark border and a stepped sunburst.
         auto Pattern=[](int U,int J)
@@ -736,7 +759,8 @@ void UPerformer::ShowGlider(bool Active,double Time,FVector Air,double Fold)
     if(!Canopy)
     {
         Reef::FReefMesh Cloth;
-        NightLift::Fabric(Cloth);
+        const auto* Owner=Cast<ANightFighter>(GetOwner());
+        NightLift::Fabric(Cloth,Owner?Owner->CrownRank:0);
         Canopy=Cloth.Render(this);
         Rigging=Cords.Render(this);
     }

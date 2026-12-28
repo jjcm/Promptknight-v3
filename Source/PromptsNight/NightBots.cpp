@@ -1,4 +1,5 @@
 #include "NightFighter.h"
+#include "NightProfiling.h"
 #include "Performer.h"
 #include "NightMode.h"
 #include "NightIsland.h"
@@ -6,12 +7,18 @@
 #include "NightRules.h"
 #include "NightSupply.h"
 #include "NightChest.h"
+#include "NightBuggy.h"
+#include "NightBotProfile.h"
+#include "NightBotDrive.h"
+#include "NightBotVisits.h"
+#include "NightWeather.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "UObject/ObjectKey.h"
 
 namespace NightBots
 {
+#include "NightBotBypass.inl"
     // Close enough to call an errand done.
     constexpr double Arrival=280.;
 
@@ -41,6 +48,38 @@ namespace NightBots
     // it is on. Only the host has these, and they go when the pawn does.
     struct FNotes
     {
+        ERole Style=ERole::Hunter;
+        const FProfile& Profile() const {return Profiles[int(Style)];}
+        // Hearing and squad reports store uncertain points. Only an actual
+        // line of sight may supply a fighter as a target.
+        float ListenAfter=0,HeardAt=-100,HotUntil=0,HoldUntil=0,SurpriseUntil=0,Startled=-100;
+        float NextSky=0,Horizon=1,Audibility=1;
+        void Weather(const FNightSky& Sky,bool Storm)
+        {
+            // Use the same cloud front, light level and storm as nearby
+            // players. Poor conditions affect acquisition at long range.
+            Horizon=FMath::Max(.54f,1.f-.31f*Sky.Mist-.09f*(1.f-Sky.Daylight)-(Storm?.15f:0.f));
+            Audibility=FMath::Max(.58f,1.f-.13f*Sky.Cloud()-.11f*Sky.Thunder-(Storm?.18f:0.f));
+        }
+        float PostedAt=-100,SharedAt=-100;
+        FVector Heard=FVector::ZeroVector,Sighting=FVector::ZeroVector;
+        TWeakObjectPtr<ANightFighter> Voice;
+        float HideUntil=0,CrouchUntil=0,NextSlide=0,ReachUntil=0,NextClimb=0;
+        float NextPerch=0,NextJuke=0,PostUntil=0;
+        FVector Lookout=FVector::ZeroVector,HideLook=FVector::ZeroVector;
+        bool Perching=false,Assisting=false,Posted=false;
+        // The same doorway and stair model serves downed bots upstairs.
+        TWeakObjectPtr<ANightFighter> Patient;
+        FNightHouseRoute RescueRoute;
+        float RouteAfter=0;
+        float AimBias=1.f,Leading=.78f;
+        FRandomStream Temper;
+        FBotTrip Trip;
+        FVisit Detour;
+        FBypass Bypass;
+#if !UE_BUILD_SHIPPING
+        uint64 Observed=0;
+#endif
         // Rooms and loot it couldn't get to, and when to think of them again.
         FRecovery Escape;
         TMap<int,float> Shut;
@@ -98,12 +137,20 @@ namespace NightBots
             Mark(Here,T);
         }
     };
-    static bool Clear(ANightFighter* Who,FVector Start,FVector End,AActor* Other=nullptr)
+    static bool Clear(ANightFighter* Who,FVector Start,FVector End,ANightFighter* Other=nullptr)
     {
         FHitResult Hit;
         FCollisionQueryParams Q(SCENE_QUERY_STAT(RivalVision),false,Who);
+        if(Who->Ride)Q.AddIgnoredActor(Who->Ride.Get());
         return !Who->GetWorld()->LineTraceSingleByChannel(Hit,Start,End,ECC_Visibility,Q) ||
-               (Other && Hit.GetActor()==Other);
+               (Other && (Hit.GetActor()==Other || (Other->Ride && Hit.GetActor()==Other->Ride)));
+    }
+    static FVector LeadVelocity(const ANightFighter& Other)
+    {
+        // Seated movement is disabled. Approximate the visible car's motion
+        // from its heading and speed, leaving slip and sudden turns unpredicted.
+        if(IsValid(Other.Ride))return Other.Ride->GetActorForwardVector()*Other.Ride->Speed();
+        return Other.GetVelocity();
     }
     static FVector MoveTo(FVector Start,FVector Goal)
     {
@@ -396,13 +443,20 @@ namespace NightBots
         Goal=Escape.Hide;
         return true;
     }
+
+#include "NightBotSenses.inl"
 }
 
 // Only look for a nearby chest. A room's actual floor and built approach
 // govern the trip. The agent gets no reach or visibility exceptions.
 NightBots::FNotes& ANightFighter::RecallPlans()
 {
-    if(!BotNotes)BotNotes=MakeShared<NightBots::FNotes>();
+    if(!BotNotes)
+    {
+        BotNotes=MakeShared<NightBots::FNotes>();
+        BotNotes->Style=NightBots::Role(RoamSeed);
+        BotNotes->Temper.Initialize(int32(HashCombine(uint32(RoamSeed),0x15bc12dau)));
+    }
     return *BotNotes;
 }
 
@@ -418,7 +472,8 @@ void ANightFighter::ChooseRoom(ANightMode& Host,ANightIsland& Land,const FNightC
         const bool Fetching=Notes.Fetch.IsValid() && Usable(Notes.Fetch->Kind);
         if(!RoomTrip.Returning() && (Evacuate || T>NextRoom || !(Stocked || Fetching)))
         {
-            if(T<TakeUntil && !Evacuate)return;
+            if(T<FMath::Max(TakeUntil,Notes.HideUntil) && !Evacuate)return;
+            Notes.HideUntil=0;
             // Whatever it leaves behind can wait. Without this, two rooms that
             // are both out of reach would take turns for the whole match.
             if(Stocked)Notes.Shut.Add(Seek->Socket,T+60.f);
@@ -458,13 +513,14 @@ void ANightFighter::ChooseRoom(ANightMode& Host,ANightIsland& Land,const FNightC
     }
     else
     {
-        double Least=Gear.IsValidIndex(Gun) && !Gear[Gun].Equipped?5650.:Keen(*this)?3620.:1400.;
+        double Least=Gear.IsValidIndex(Gun) && !Gear[Gun].Equipped?5650.:
+            Notes.Profile().Scavenge*((Keen(*this) || Notes.Style==ERole::Collector)?3620.:1400.);
         ANightChest* Prize=nullptr;
         for(ANightChest* Item:Host.Chests)
         {
             if(!IsValid(Item) || !Item->Closed() || Item->Socket==AvoidRoom || Notes.Shuns(Item->Socket,T))continue;
             const FVector Location=Item->GetActorLocation();
-            const double Distance=Range(Location);
+            const double Distance=Range(Location)*(Item->IsLegendary() && Notes.Style==ERole::Collector?.69:1.);
             // Once at the planned door, finish that approach instead of
             // cutting across a wall to the next glider's nearest chest.
             const bool Planned=Notes.FirstChest.Get()==Item && !Gear[Gun].Equipped;
@@ -518,14 +574,32 @@ void ANightFighter::FollowRoom(ANightIsland& Land,float Dt)
         const FVector Feet=GetCharacterMovement()->GetActorFeetLocation();
         const int Room=RoomTrip.Target();
         const bool Inbound=!RoomTrip.Returning();
-        if(Seek.IsValid() && Seek->Open(this))TakeUntil=T+.78f;
+        if(Seek.IsValid() && Seek->Open(this))
+        {
+            TakeUntil=T+.78f;
+            if(Notes.Style==ERole::Rat && Land.Architecture.Rooms.IsValidIndex(Room) &&
+               Land.Architecture.Rooms[Room].Building!=INDEX_NONE)
+            {
+                // Set up an ambush facing the doorway of the room we
+                // actually reached. A missing floor or new threat ends it.
+                const auto& A=Land.Architecture;
+                const auto& Entries=A.Entrances[Room];
+                if(!Entries.IsEmpty() && !A.Walks[Entries[0]].IsEmpty())
+                {
+                    const auto& Walk=A.Walks[Entries[0]];
+                    Notes.HideLook=Walk[FMath::Max(Walk.Num()-3,0)]+FVector(0,0,75.);
+                    Notes.HideUntil=T+Notes.Temper.FRandRange(4.4f,9.7f);
+                }
+            }
+        }
         if(auto* Loot=Notes.Fetch.Get();Loot && AtHand(this,Loot))Pickup(Loot);
         // Stand beside the latch long enough to collect both drops with the
         // same range and cooldown as a human. If one is out of reach from
         // here, go on up to the chest for it. Don't stop on the way out.
         const bool Taking=Inbound && T<TakeUntil;
         auto* Item=Taking?ClosestSupply(380.f):nullptr;
-        const bool Stand=Taking && (!Item || AtHand(this,Item));
+        const bool Waiting=Inbound && T<Notes.HideUntil && GetCharacterMovement()->IsMovingOnGround() && !Quarry.IsValid();
+        const bool Stand=(Taking && (!Item || AtHand(this,Item))) || Waiting;
         if(Item)Pickup(Item);
         if(Stand)DoorHeading=FVector::ZeroVector;
         else if(!RoomTrip.Step(Land,Feet,DoorHeading) && !Taking)
@@ -551,7 +625,8 @@ void ANightFighter::FollowRoom(ANightIsland& Land,float Dt)
     Direction=DoorHeading;
     Effort=RoomTrip.Speed();
     // Every frame, or the next plan would have it sprint into a corner.
-    SetControls(false,Effort>.99f && !Direction.IsNearlyZero() && HealAt<0,false,false);
+    const bool Wait=RecallPlans().HideUntil>Now() && Direction.IsNearlyZero();
+    SetControls(false,!Wait && Effort>.99f && !Direction.IsNearlyZero() && HealAt<0,Wait,Wait);
 }
 
 void ANightFighter::Investigate(FVector PlaceOfInterest,float Duration,bool Incoming)
@@ -583,7 +658,9 @@ void ANightFighter::Investigate(FVector PlaceOfInterest,float Duration,bool Inco
 
 void ANightFighter::PilotBot(float Dt)
 {
+    NIGHT_TIMED_SCOPE(Bot);
     using namespace NightBots;
+    if(!Alive())return;
     auto* Server=GetWorld()->GetAuthGameMode<ANightMode>();
     if(!Server || !Server->Match || !Server->Match->Island || !Gear.IsValidIndex(Gun))return;
     auto* Match=Server->Match.Get();
@@ -593,6 +670,162 @@ void ANightFighter::PilotBot(float Dt)
     FVector Origin=AimOrigin();
     auto* Movement=GetCharacterMovement();
     FNotes& Notes=RecallPlans();
+    const auto Style=Notes.Style;
+    const auto& Profile=Notes.Profile();
+    auto& Temper=Notes.Temper;
+#if !UE_BUILD_SHIPPING
+    // One anonymous event per bot and milestone. No polling network clients,
+    // collecting usernames or touching any of the simulated random streams.
+    static const bool Observe=FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("NightBotStudy"));
+    if(Observe && PlanIn<=Dt && Bot && GetNetMode()==NM_Standalone)
+    {
+        auto Record=[&](uint32 Index,const TCHAR* Action,bool Seen)
+        {
+            const uint64 Bit=uint64(1)<<Index;
+            if(Seen && !(Notes.Observed&Bit))
+            {
+                Notes.Observed|=Bit;
+                UE_LOG(LogTemp,Display,TEXT("Night rival study %d %s %s %.2f"),RoamSeed,Profile.Name,Action,T);
+            }
+        };
+        Record(0,TEXT("active"),true);
+        Record(1,TEXT("heard"),Notes.HeardAt>0);
+        Record(2,TEXT("spotted"),Notes.PostedAt>0);
+        Record(3,TEXT("fired"),Performance.Shots>0);
+        Record(4,TEXT("crouch"),bIsCrouched && !Downed && SlideProgress()<0.f);
+        Record(5,TEXT("slide"),SlideProgress()>=0.f);
+        Record(6,TEXT("mantle"),PullProgress()>=0.f);
+        Record(7,TEXT("route"),RoomAttempts>0);
+        Record(8,TEXT("open"),RoomOpens>0);
+        Record(9,TEXT("looted"),RoomItems>0);
+        Record(10,TEXT("armed"),Gear[Gun].Equipped);
+        Record(11,TEXT("ambush"),InsideRoute && Notes.HideUntil>T);
+        Record(12,TEXT("lookout"),Notes.Posted && Notes.Perching);
+        Record(13,TEXT("ambushed"),Notes.SurpriseUntil>T);
+        Record(14,TEXT("retreat"),Notes.Escape.Until>T);
+        Record(15,TEXT("healing"),HealAt>=0);
+        Record(16,TEXT("rendezvous"),Notes.Trip.Attempts>0);
+        Record(17,TEXT("drove"),Ride && !Passenger());
+        Record(18,TEXT("passenger"),Passenger());
+        Record(19,TEXT("boost"),Notes.Trip.Boosts>0);
+        Record(20,TEXT("ramApproach"),Notes.Trip.Rams>0);
+        Record(21,TEXT("dismounted"),Notes.Trip.Exits>0);
+        Record(22,TEXT("guard"),IsGuard());
+        Record(23,TEXT("downed"),Downed);
+        Record(24,TEXT("called"),Notes.SharedAt>0);
+        Record(25,TEXT("rescue"),Notes.Assisting);
+        Record(26,TEXT("revived"),Performance.Revives>0);
+        Record(27,TEXT("duel"),Notes.HotUntil>T);
+        Record(28,TEXT("breach"),Wedge!=INDEX_NONE);
+        Record(29,TEXT("passengerFire"),Passenger() && T-LastShot<.3f && LastShot>0.f);
+        Record(30,TEXT("contest"),Notes.Detour.Contested);
+        Record(31,TEXT("eventOpen"),Notes.Detour.Opened);
+        Record(32,TEXT("zipline"),Notes.Detour.CableRide);
+        Record(33,TEXT("boardedTrain"),Notes.Detour.OnTrain);
+        Record(34,TEXT("bypass"),Notes.Bypass.Attempts>0);
+        Record(35,TEXT("reroute"),Notes.Bypass.Reroutes>0);
+        const bool FollowingSound=T<AlertUntil && T-Notes.HeardAt<2.f && T>=FlinchUntil && !Quarry.IsValid();
+        Record(36,TEXT("pursuit"),Style==ERole::Hunter && FollowingSound &&
+            FVector::DistSquared2D(AlertAt,Notes.Heard)<FMath::Square(80.));
+        Record(37,TEXT("avoided"),Style==ERole::Coward && FollowingSound &&
+            ((AlertAt-Here).GetSafeNormal2D()|MoveTo(Here,Notes.Heard))<-.2);
+        Record(38,TEXT("opening"),Style==ERole::Opportunist && T<Notes.HoldUntil);
+        Record(39,TEXT("stocked"),Performance.Chests>=3);
+        Record(40,TEXT("rareGun"),Gear[Gun].Equipped && Gear[Gun].Tier>=2);
+    }
+#endif
+    if(Zipline())
+    {
+        Holding=IsAiming=false;
+        PlanIn=0;
+        Trail.Clear();
+        return;
+    }
+    if(IsValid(Ride))
+    {
+        Holding=false;
+        if(!Armed())
+        {
+            if(Ride->Driver==this)Ride->SetPedals(ANightBuggy::Brake);
+            return;
+        }
+        const auto Zone=Match->Circle();
+        PlanIn-=Dt;
+        if(PlanIn<=0.f)
+        {
+            PlanIn=.19f;
+            const auto View=Scan(*this,*Server,Notes,T,false,Zone.Stage>=5,false);
+            if(Quarry.Get()!=View.Enemy)
+            {
+                Quarry=View.Enemy;
+                ReactAt=T+Temper.FRandRange(.44f,1.07f)*Profile.Reaction;
+            }
+            if(Passenger() && View.Enemy)
+            {
+                int Most=MIN_int32,Choice=Gun;
+                for(const auto& Slot:Gear)
+                {
+                    const int Merit=WeaponPreference(Style,Slot,View.Range,Gun);
+                    if(Merit>Most){Most=Merit;Choice=Slot.Type;}
+                }
+                if(Gun!=Choice)Cycle(Choice);
+            }
+        }
+        auto* Enemy=Quarry.Get();
+        if(Enemy && (!Enemy->Alive() || SameSide(*Enemy,*Match) || Enemy->Ride==Ride))Enemy=nullptr;
+        Notes.Trip.Update(*this,*Server,Style,Zone,Enemy,T);
+        if(!Ride)
+        {
+            PlanIn=Stuck=GoalAge=0;
+            Notes.Mark(GetActorLocation(),T);
+            Trail.Clear();
+            Direction=Memory=FVector::ZeroVector;
+            return;
+        }
+        if(!Passenger())return;
+        IsAiming=Enemy!=nullptr;
+        if(Enemy)
+        {
+            const FVector Aim=Enemy->Body->CenterMass();
+            const double TravelTime=FMath::Min(.41,FVector::Dist(Aim,Origin)/NightRules::Flight(Gun,Gear[Gun].Variant).Speed);
+            const FRotator Desired=(Aim+LeadVelocity(*Enemy)*TravelTime*.72-Origin).Rotation();
+            BotLook=FMath::RInterpTo(BotLook,Desired,Dt,6.2f);
+            if(T>=ReactAt && ReadyToFire() && (BotLook.Vector()|Desired.Vector())>.992 &&
+               Clear(this,Origin,Aim,Enemy))
+            {
+                Fire();
+                if(!WeaponStats().Repeating || Shots%4==0)NextShot+=Temper.FRandRange(.17f,.38f);
+            }
+        }
+        else BotLook=FMath::RInterpTo(BotLook,FRotator(0,Ride->GetActorRotation().Yaw,0),Dt,3.1f);
+        return;
+    }
+    if(Downed)
+    {
+        if(Notes.Detour.Busy())Notes.Detour.Cancel(T);
+        Quarry.Reset();
+        Holding=false;
+        PlanIn-=Dt;
+        if(PlanIn<=0.f)
+        {
+            PlanIn=.34f;
+            double Near=MAX_dbl;
+            Direction=FVector::ZeroVector;
+            for(const ANightFighter* Mate:Server->Fighters)
+            {
+                if(!IsValid(Mate) || !Mate->Standing() || !SameSide(*Mate,*Match))continue;
+                const double D=FVector::DistSquared(Here,Mate->GetActorLocation());
+                if(D>=Near)continue;
+                Near=D;
+                Goal=Mate->GetActorLocation();
+                Direction=D>FMath::Square(152.)?MoveTo(Here,Goal):FVector::ZeroVector;
+            }
+        }
+        // Crawl toward help using ordinary downed movement.
+        if(!Direction.IsNearlyZero())AddMovementInput(Direction,1.f,true);
+        return;
+    }
     GoalAge+=Dt;
     StrafeFor-=Dt;
     PlanIn-=Dt;
@@ -614,45 +847,133 @@ void ANightFighter::PilotBot(float Dt)
         const double Spare=Leisure(Circle,Here,Match->Tempo);
         const bool Danger=Spare<0. || !Circle.Contains(Here,375) || Here.Z<119;
         bool Late=Circle.Stage>=5;
-        ANightFighter* Best=nullptr;
         const bool NeedGun=!Gear[Gun].Equipped;
         // Close fights still call for the hammer. Don't chase a gunfight
         // across an open valley before finding the first firearm.
         const bool HeadedIn=NeedGun && Notes.FirstChest.IsValid() && !Late && T-HitAt>3.f;
-        double BestValue=NeedGun && !Late?(HeadedIn?252.:535.):Late?7330.:5900.;
-        if(Armed())
-        {
-            for(ANightFighter* Other:Server->Fighters)
-            {
-                if(Other==this || !IsValid(Other) || !Other->Alive() || Other->Gliding)continue;
-                double D=FVector::Dist(Other->GetActorLocation(),Here);
-                double Factor=Other==Threat.Get() && T-HitAt<4?.56:(Other==Quarry.Get()?.79:1.);
-                double Value=D*Factor;
-                if(Value>=BestValue)continue;
-                if(D>1350 && Factor>.99 && FVector::DotProduct(GetActorForwardVector(),MoveTo(Here,Other->GetActorLocation()))<-.44)continue;
-                if(!Clear(this,Origin,Other->Body->CenterMass(),Other))continue;
-                BestValue=Value;
-                Best=Other;
-            }
-        }
+        const auto Seen=Armed()?Scan(*this,*Server,Notes,T,NeedGun,Late,HeadedIn):FScan{};
+        ANightFighter* Best=Seen.Enemy;
+        const double BestValue=Seen.Range;
         if(Health>FRecovery::Low && Notes.Escape.Rolled)Notes.Escape=FRecovery();
         if(Danger)Notes.Escape.Until=-1.f;
         const bool Retreat=!Danger && Armed() && Health<=FRecovery::Low &&
             (Best || (Threat.IsValid() && T-HitAt<1.f) || Notes.Escape.Rolled) &&
             Notes.Escape.Decide(Health,T,Strategy) && Recover(*this,*Server,*Island,Circle,Notes.Escape,Best,T,Balked,Goal);
-        if(Retreat)Best=nullptr;
+        const bool Covering=Seen.Casualty && Best && BestValue<1240.;
+        const bool Rescue=Seen.Casualty && !Covering && !Retreat && !Danger && !IsGuard() &&
+            Medic(*this,*Server,*Seen.Casualty) && Timely(Circle,Seen.Casualty->GetActorLocation(),2.,Match->Tempo);
+        const bool Pushing=(Travelling || InsideRoute) && !Gliding && !Best && !Rescue && !Retreat &&
+            !IsGuard() && !Notes.Detour.Local && Wedge==INDEX_NONE && Notes.HideUntil<T &&
+            HealAt<0 && TakeUntil<T && !(Notes.Perching && Notes.Posted) && !Direction.IsNearlyZero();
+        if(Notes.Bypass.Stranded(Here,T,Pushing))
+        {
+            // A vehicle may have blocked a gate, or a floor may have been
+            // destroyed between the outbound and return legs. Drop a
+            // failing destination and take the next available approach.
+#if !UE_BUILD_SHIPPING
+            if(Observe)UE_LOG(LogTemp,Display,TEXT("Night rival reroute %d %.1f at %.0f %.0f room %d car %d item %d"),
+                RoamSeed,T,Here.X,Here.Y,RoomTrip.Target(),int(Notes.Trip.Approaching()),int(Scavenge.IsValid()));
+#endif
+            if(Seek.IsValid())Notes.Shut.Add(Seek->Socket,T+56.f);
+            if(Notes.FirstChest.IsValid())Notes.Shut.Add(Notes.FirstChest->Socket,T+31.f);
+            Notes.Spurn(Scavenge.Get(),T+32.f);
+            Notes.Spurn(Notes.Fetch.Get(),T+32.f);
+            Notes.FirstChest.Reset();
+            Seek.Reset();
+            Scavenge.Reset();
+            Notes.Fetch.Reset();
+            if(Notes.Trip.Approaching()){Notes.Trip.Cancel(T);Notes.Trip.NextCheck=T+22.f;}
+            if(Notes.Detour.Busy())Notes.Detour.Cancel(T);
+            if(!RoomTrip.Leave(*Island,Movement->GetActorFeetLocation()))RoomTrip.Clear();
+            NextRoom=T+1.75f;
+            DoorWait=0;
+            GoalAge=0;
+            AlertUntil=-20.f;
+            Notes.Perching=false;
+            Trail.Clear();
+            Balked=true;
+        }
+        if(Retreat || Rescue)Best=nullptr;
+        if(!Rescue && Notes.Assisting)
+        {
+            Notes.Patient.Reset();
+            Notes.RescueRoute.Clear();
+            Trail.Clear();
+            Stuck=0.f;
+        }
+        Notes.Assisting=Rescue;
+        if(Best || Danger || Rescue || Retreat)
+        {
+            Notes.HideUntil=0;
+            Notes.Perching=false;
+            Notes.Posted=false;
+        }
+        // One startle check per exchange. A scared reaction delays the next
+        // burst and produces a sideways scramble, never a movement buff.
+        if(T-HitAt<.42f && HitAt>Notes.Startled+4.3f && Threat.IsValid())
+        {
+            Notes.Startled=HitAt;
+            if(Temper.FRand()<Profile.Panic)Notes.SurpriseUntil=T+Temper.FRandRange(.58f,1.15f);
+        }
         if(Best!=Quarry.Get())
         {
             Quarry=Best;
-            ReactAt=T+Strategy.FRandRange(.28f,.91f);
+            ReactAt=T+Strategy.FRandRange(.28f,.91f)*Profile.Reaction;
+            Notes.AimBias=Temper.FRandRange(.86f,1.26f)*Profile.Error;
+            Notes.Leading=Temper.FRandRange(.51f,.90f);
             StrafeFor=0;
             Effort=0;
         }
+        ReactAt=FMath::Max(ReactAt,Notes.SurpriseUntil);
         FVector Wish=FVector::ZeroVector;
-        if(Retreat)
+        bool Hold=false,March=false;
+        if(Rescue)
+        {
+            ANightFighter* Mate=Seen.Casualty;
+            if(Notes.Patient.Get()!=Mate)
+            {
+                Notes.Patient=Mate;
+                Notes.RouteAfter=0;
+                Notes.RescueRoute.Clear();
+                RoomTrip.Clear();
+                Seek.Reset();
+                Notes.Fetch.Reset();
+                Scavenge.Reset();
+                Wedge=INDEX_NONE;
+                Holding=false;
+                Trail.Clear();
+            }
+            Goal=Mate->GetActorLocation();
+            Wish=MoveTo(Here,Goal);
+            Effort=1.f;
+            if(FVector::DistSquared(Here,Goal)<=FMath::Square(225.))
+            {
+                if(auto* Patient=ReviveTarget();Patient && Revive(Patient))
+                {
+                    Notes.Assisting=false;
+                    Notes.Patient.Reset();
+                    Notes.RescueRoute.Clear();
+                    Trail.Clear();
+                    PlanIn=0;
+                    SetControls(false,false,false,false);
+                    return;
+                }
+            }
+            const auto Feet=Movement->GetActorFeetLocation();
+            if(T>=Notes.RouteAfter && Notes.RescueRoute.Target()==INDEX_NONE && !Clear(this,Origin,Mate->AimOrigin(),Mate))
+            {
+                Notes.RouteAfter=T+1.9f;
+                int Room=Mate->RoomTrip.Target();
+                if(Room==INDEX_NONE && FMath::Abs(Goal.Z-Feet.Z)>175.)Room=RoomPast(Island->Architecture,Goal);
+                if(Room!=INDEX_NONE)Notes.RescueRoute.Pick(*Island,Feet,Room);
+                else Notes.RescueRoute.Leave(*Island,Feet);
+            }
+        }
+        else if(Retreat)
         {
             Effort=1.f;
             Wish=MoveTo(Here,Goal);
+            Hold=Wish.IsNearlyZero() && Notes.Escape.Wait>=0.f;
             Memory=FVector::ZeroVector;
             Holding=false;
             Wedge=INDEX_NONE;
@@ -672,12 +993,7 @@ void ANightFighter::PilotBot(float Dt)
                 int Priority=-10000;
                 for(auto& Slot:Gear)
                 {
-                    if(!Slot.Equipped || Slot.Loaded+Slot.Spare==0)continue;
-                    int Score=Slot.Type==NightRules::Rifle?53:
-                              Slot.Type==NightRules::Sniper?(D>3160?68:24):
-                              Slot.Type==NightRules::Shotgun?(D<1150?67:12):
-                              Slot.Type==NightRules::SMG?(D<2250?60:34):29;
-                    if(Slot.Type==Gun)Score+=4;
+                    const int Score=WeaponPreference(Style,Slot,D,Gun);
                     if(Score>Priority){Wanted=Slot.Type;Priority=Score;}
                 }
                 OutOfRounds=Wanted<0;
@@ -686,8 +1002,23 @@ void ANightFighter::PilotBot(float Dt)
             FVector Toward=MoveTo(Here,Memory);
             FVector Strafe(-Toward.Y,Toward.X,0);
             const float Ideal=Gun==NightRules::Shotgun?800:Gun==NightRules::Sniper?3810:Gun==NightRules::Rifle?2220:1390;
-            float Press=FMath::Clamp(float((D-Ideal)/700.),-.84f,1.f);
+            float Press=FMath::Clamp(float((D-Ideal*Profile.Standoff)/700.),-.84f,1.f);
+            if(Style==ERole::Opportunist && Notes.HotUntil>T && !Late)
+                Press=T<Notes.HoldUntil?-.26f:1.f;
+            if(T<Notes.SurpriseUntil)Press=-.78f;
             Wish=(Toward*Press+Strafe*StrafeBias).GetSafeNormal2D();
+            if(IsGuard() && !Danger)
+            {
+                const double Leash=FVector::Dist2D(GuardSpot,Here);
+                if(Leash>1170.)Wish=MoveTo(Here,GuardSpot);
+                else if(Leash>750.)Wish=(Wish*.51+MoveTo(Here,GuardSpot)).GetSafeNormal2D();
+            }
+            if(!OutOfRounds && T>=Notes.NextJuke && BestValue>1030. && !Danger && T>Notes.SurpriseUntil)
+            {
+                Notes.NextJuke=T+Temper.FRandRange(2.1f,4.8f);
+                if(Temper.FRand()<(Style==ERole::Sniper?.84f:.34f))
+                    Notes.CrouchUntil=T+Temper.FRandRange(.61f,1.54f);
+            }
             if(OutOfRounds)
             {
                 Wish=D>104.?Toward:FVector::ZeroVector;
@@ -698,12 +1029,24 @@ void ANightFighter::PilotBot(float Dt)
             // The chest will still be there when this is over.
             if(RoomTrip.Target()!=INDEX_NONE)NextRoom=FMath::Max(NextRoom,T+12.f);
         }
+        else if(IsGuard() && !Danger)
+        {
+            // Keep pace with a moving caravan and reserve the first response
+            // to the opponents actually seen from this post.
+            Goal=GuardSpot;
+            Wish=MoveTo(Here,Goal);
+            const double Gap=FVector::Dist2D(Here,Goal);
+            Hold=!Gliding && Gap<65.;
+            March=Gap<690.;
+            Effort=Gap<175.?.72f:1.f;
+            if(!Gliding && Gear[Gun].Loaded<WeaponStats().Magazine*.45)Reload();
+        }
         else
         {
             // Along a house route it only takes what comes to hand.
             const bool Touring=RoomTrip.Target()!=INDEX_NONE;
             ANightSupply* Pick=nullptr;
-            double Most=Gliding?2760.:Touring?double(NightRules::CollectRadius):1890.;
+            double Most=Gliding?2760.:Touring?double(NightRules::CollectRadius):1890.*Profile.Scavenge;
             if(!Danger && !Late)
             {
                 for(ANightSupply* Supply:Server->Items)
@@ -715,6 +1058,11 @@ void ANightFighter::PilotBot(float Dt)
                     double Factor=1.;
                     int K=Supply->Kind;
                     if(K<5 && !Gear[K].Equipped)Factor=.68;
+                    if(K>=0 && K<5 && Style==ERole::Collector)
+                    {
+                        if(Gear[K].Matches(Supply->Cargo.Variant) && Gear[K].Tier<NightRules::MaxTier)Factor*=.71;
+                        if(Supply->Cargo.Tier>=3)Factor*=.64;
+                    }
                     if(K==NightRules::Armor && Shield<40)Factor=.59;
                     if(K==NightRules::Tonic && Health<=FRecovery::Low && !Tonics)Factor=.32;
                     if(Supply==Scavenge.Get())Factor*=.83;
@@ -866,7 +1214,17 @@ void ANightFighter::PilotBot(float Dt)
                     if(!Gliding)for(const ANightFighter* Other:Server->Fighters)
                         if(IsValid(Other) && !Other->Bot && Other->Alive() && !Other->Gliding)
                             Players.Add(Other->GetActorLocation());
-                    const FVector Next=NextErrand(Notes,*Island,Circle,Here,GetActorForwardVector(),Strategy,Players);
+                    FVector Next=NextErrand(Notes,*Island,Circle,Here,GetActorForwardVector(),Strategy,Players);
+                    if(!Gliding && !NeedGun && !Late && Style==ERole::Coward && Circle.NextRadius>7000.f)
+                    {
+                        // Stay on the safer side of the next ring, offset
+                        // from the direct line followed by the main group.
+                        const FVector2D Bearing=(FVector2D(Here)-Circle.Next).GetSafeNormal();
+                        const FVector2D Edge=Island->Footpaths.Destination(Circle.Next+
+                            Bearing.GetRotated(Temper.FRandRange(-31.f,31.f))*Circle.NextRadius*.81);
+                        const FVector Safe=ANightIsland::At(Edge.X,Edge.Y);
+                        if(Circle.Contains(Safe,910.f) && Safe.Z>77.)Next=Safe;
+                    }
                     Notes.Head(Next,Here,T,Circle.Stage,false);
                     Balked=false;
                 }
@@ -884,18 +1242,114 @@ void ANightFighter::PilotBot(float Dt)
             Goal=Notes.Errand;
             Effort=1;
         }
-        if(!Best && !Retreat && !Danger && !Gliding && T<AlertUntil && !InsideRoute &&
+        const bool Free=!Best && !Retreat && !Rescue && !Danger && !Gliding && !IsGuard();
+        if(Free && BotSquad && !NeedGun && !InsideRoute)
+        {
+            // A teammate can call out a last seen position. Turn toward
+            // that report and enter on different sides, without copying
+            // their target or aiming through intervening scenery.
+            for(const auto& Mate:Server->Fighters)
+            {
+                if(!IsValid(Mate) || Mate==this || !SameSide(*Mate,*Match) || !Mate->Standing() ||
+                   !Mate->BotNotes || T<FlinchUntil || FVector::DistSquared2D(Here,Mate->GetActorLocation())>
+                   FMath::Square(16000.))continue;
+                const auto& Report=*Mate->BotNotes;
+                if(T-Report.PostedAt>2.5f || Notes.SharedAt+1.f>Report.PostedAt)continue;
+                const auto Toward=MoveTo(Here,Report.Sighting);
+                AlertAt=Report.Sighting+FVector(-Toward.Y,Toward.X,0.)*((Traits(RoamSeed)&256)?750.:-750.);
+                AlertUntil=T+3.47f;
+                Notes.SharedAt=Report.PostedAt;
+            }
+        }
+        if(Free && T<AlertUntil && !InsideRoute &&
            Circle.Contains(AlertAt,300) && (T<FlinchUntil || !NeedGun))
         {
             Goal=AlertAt;
             Wish=MoveTo(Here,Goal);
             Effort=1;
+            Hold=Style==ERole::Opportunist && T<Notes.HoldUntil;
         }
+        else if(Free && !NeedGun && !InsideRoute && !Scavenge.IsValid() && !Seek.IsValid() && Memory.IsZero())
+        {
+            auto* Lead=Seen.Lead;
+            if(Lead && Lead!=this && !Lead->Gliding && FVector::DistSquared2D(Lead->GetActorLocation(),Here)>FMath::Square(1760.))
+            {
+                const FVector Flank=Lead->GetActorRightVector()*((Traits(RoamSeed)&256)?635.:-635.);
+                const FVector At=Lead->GetActorLocation()+Flank-Lead->GetActorForwardVector()*415.;
+                if(Timely(Circle,At,4.,Match->Tempo))
+                {
+                    Goal=At;
+                    Wish=MoveTo(Here,Goal);
+                    Effort=1.f;
+                }
+            }
+            else if(Perch(Notes,*Island,Circle,Movement->GetActorFeetLocation(),Wish,T,Match->Tempo,Balked,Goal))
+            {
+                Wish=MoveTo(Here,Goal);
+                Hold=FVector::DistSquared2D(Here,Goal)<FMath::Square(150.);
+                Notes.Posted=Hold;
+            }
+        }
+        // Public signals are optional detours. Finish the current room or
+        // firefight first, yield to squad requests and the closing storm.
+        bool Visiting=false;
+        if(Free && !NeedGun && !Late && !Seek.IsValid() && Memory.IsZero() &&
+           RoomTrip.Target()==INDEX_NONE && Wedge==INDEX_NONE && HealAt<0 &&
+           (Notes.Detour.Busy() || (!Scavenge.IsValid() && !Notes.Trip.Approaching() && T>=AlertUntil)))
+        {
+            Visiting=Notes.Detour.Route(*this,*Server,Style,Temper,Circle,T,Balked,Goal);
+            if(Zipline()){PlanIn=0;Holding=false;return;}
+            if(Visiting)
+            {
+                Effort=1.f;
+                Hold=Notes.Detour.Wait;
+                Wish=MoveTo(Here,Goal);
+                Notes.Perching=Notes.Posted=false;
+                if(Notes.Detour.Local)
+                {
+                    PlanIn=.075f;
+                    March=true;
+                    Effort=.83f;
+                }
+                if(Notes.Detour.GatheringUntil>T)
+                {
+                    TakeUntil=Notes.Detour.GatheringUntil;
+                    if(auto* Item=ClosestSupply(380.f))Pickup(Item);
+                }
+            }
+        }
+        else if(Notes.Detour.Busy())Notes.Detour.Cancel(T);
+        bool Boarding=false;
+        if(!Visiting && !Best && !Retreat && !Rescue && !IsGuard() && !Hold && !Gliding && !Late &&
+           !NeedGun && RoomTrip.Target()==INDEX_NONE && !Seek.IsValid() && !Scavenge.IsValid() &&
+           Wedge==INDEX_NONE && HealAt<0 && T>FlinchUntil)
+        {
+            Boarding=Notes.Trip.Approach(*this,*Server,Circle,Style,Goal,T,Balked,Danger);
+            if(Boarding)
+            {
+                Wish=MoveTo(Here,Goal);
+                Effort=1;
+                Notes.Perching=Notes.Posted=false;
+            }
+        }
+        else if(Notes.Trip.Approaching())Notes.Trip.Cancel(T);
+        if(Hold){Wish=FVector::ZeroVector;Effort=0;Stuck=0.f;}
         bool FocusTarget=Best!=nullptr && !OutOfRounds && !Danger && ReloadAt<0 && BestValue>1200;
-        SetControls(FocusTarget,(!Best || Danger) && HealAt<0,false,false);
+        const bool Cautious=(Hold && !IsGuard()) || (Best && !Danger && T<Notes.CrouchUntil);
+        const bool SlideNow=Movement->IsMovingOnGround() && !InsideRoute && !Cautious && !Gliding && !Notes.Detour.Local &&
+            !IsGuard() && !Rescue && !Boarding && T>=Notes.NextSlide && Movement->Velocity.SizeSquared2D()>
+            FMath::Square(377.) && (Movement->Velocity.GetSafeNormal2D()|Wish)>.78 &&
+            (T<FlinchUntil || Retreat || T<Notes.SurpriseUntil ||
+             ((Movement->Velocity.GetSafeNormal2D()|Movement->CurrentFloor.HitResult.ImpactNormal)>.13 &&
+              FVector::DistSquared2D(Here,Goal)>FMath::Square(1250.)) ||
+             ((Style==ERole::Hunter || Style==ERole::Daredevil) && !Best && Temper.FRand()<.025f));
+        if(SlideNow)Notes.NextSlide=T+Temper.FRandRange(4.1f,9.1f);
+        SetControls(FocusTarget,!Cautious && (!Best || Danger) && HealAt<0 && !March && !Hold,
+            Cautious,Cautious || SlideNow);
         // Someone in sight is no reason to stay indoors when the storm comes.
         const bool OnTheMove=!Gliding && (!Best || Danger);
-        if(OnTheMove && !Retreat)
+        const bool Tour=OnTheMove && !Retreat && !Rescue && !Boarding && !Visiting && !Hold && !IsGuard();
+        if(Tour)
         {
             // Stairs and doors take a while. Be out of them in good time.
             const bool Imminent=Danger || Late || FMath::Min(Spare,Respite(Circle,Here,Match->Tempo))<8.;
@@ -904,11 +1358,38 @@ void ANightFighter::PilotBot(float Dt)
                 FVector::Dist2D(Scavenge->GetActorLocation(),Here)>545.)
                 ChooseRoom(*Server,*Island,Circle,Imminent);
         }
-        InsideRoute=OnTheMove && !Retreat && RoomTrip.Target()!=INDEX_NONE;
+        InsideRoute=Tour && RoomTrip.Target()!=INDEX_NONE;
         if(InsideRoute)Stuck=0;
+        if(!Gliding && !Best && (InsideRoute || Stuck>.15f || Notes.Assisting) && !Direction.IsNearlyZero() &&
+            OpenPassage(*this,Direction))Stuck=0.f;
+        // On a clear run, start a vault before colliding with a rail. One
+        // short centre ray per planning tick. Only a candidate wall needs a
+        // second query or the regular player movement's full ledge checks.
+        if(Tour && !InsideRoute && T>=Notes.NextClimb && Movement->IsMovingOnGround() &&
+           !SlideNow && !Cautious && !bIsCrouched && HealAt<0 && ReloadAt<0 && Travel()->Motion.Lockout<=0 &&
+           Movement->Velocity.SizeSquared2D()>FMath::Square(360.) &&
+           FVector::DistSquared2D(Here,Goal)>FMath::Square(590.))
+        {
+            const FVector Way=Movement->Velocity.GetSafeNormal2D();
+            FHitResult Wall;
+            const FVector Start=Movement->GetActorFeetLocation()+FVector(0,0,73.);
+            const auto Filter=FCollisionQueryParams(SCENE_QUERY_STAT(RivalRail),false,this);
+            if(GetWorld()->LineTraceSingleByObjectType(Wall,Start,Start+Way*205.,
+               FCollisionObjectQueryParams(ECC_WorldStatic),Filter) && !Wall.bStartPenetrating &&
+               (Wall.ImpactNormal|Way)<-.55 && !Movement->IsWalkable(Wall))
+            {
+                const FVector Top=Start+FVector(0,0,245.);
+                if(!GetWorld()->LineTraceTestByChannel(Top,Top+Way*(Wall.Distance+40.),ECC_Pawn,Filter))
+                {
+                    Notes.ReachUntil=T+.62f;
+                    Notes.NextClimb=T+1.55f;
+                    Jump();
+                }
+            }
+        }
         // A broad route can still run into a low sill, trunk or fence, and a
         // fight can end up on the wrong side of a wall. See what is there.
-        if(OnTheMove && !Retreat && !InsideRoute && Armed() && Stuck>.56f && Wedge==INDEX_NONE &&
+        if(Tour && !InsideRoute && Armed() && Stuck>.56f && Wedge==INDEX_NONE &&
             Movement->IsMovingOnGround() && HealAt<0 && !Direction.IsNearlyZero())
         {
             FHitResult Contact,Over;
@@ -935,6 +1416,15 @@ void ANightFighter::PilotBot(float Dt)
                     Stuck=0.f;
                     Jump();
                 }
+                else if(T>=Notes.NextClimb && !Blocked(*this,Ahead,103.,278.,Over))
+                {
+                    // Press the same reach input a player holds. The
+                    // movement component must find a real lip and landing.
+                    Notes.ReachUntil=T+.66f;
+                    Notes.NextClimb=T+2.8f;
+                    Stuck=0;
+                    Jump();
+                }
                 else if(Panel!=INDEX_NONE)
                 {
                     Wedge=Panel;
@@ -946,6 +1436,15 @@ void ANightFighter::PilotBot(float Dt)
                 }
             }
         }
+        const bool CanDivert=OnTheMove && !Hold && !InsideRoute && !Notes.Detour.Local && !Retreat &&
+            !Notes.Assisting && Wedge==INDEX_NONE && HealAt<0 && FVector::DistSquared2D(Here,Goal)>FMath::Square(220.);
+        if(!CanDivert)Notes.Bypass.Stop();
+        else if(Notes.Bypass.Step(*this,Direction,Goal,T))
+        {
+            Trail.Clear();
+            Stuck=0;
+            Notes.Mark(Here,T);
+        }
         if(Stuck>.42f && Movement->IsMovingOnGround())
         {
             Trail.Clear();
@@ -954,7 +1453,7 @@ void ANightFighter::PilotBot(float Dt)
             if(Stuck>1.29f)Stuck=0;
         }
         else if(!Movement->IsMovingOnGround())StopJumping();
-        Travelling=OnTheMove && !InsideRoute && (!Retreat || !Wish.IsNearlyZero());
+        Travelling=OnTheMove && !Hold && !InsideRoute && !Notes.Detour.Local && (!Retreat || !Wish.IsNearlyZero());
         if(!Travelling)Trail.Clear();
         if(OnTheMove || Gliding || Wish.IsNearlyZero())Direction=Wish;
         else
@@ -965,6 +1464,15 @@ void ANightFighter::PilotBot(float Dt)
             Direction=Upstairs?Footwork(*this,Foot,Wish,Side):Island->Steering(Foot,Wish,Side);
         }
     }
+    if(Notes.Trip.Approaching() && Notes.Trip.Enter(*this,*Server,T))
+    {
+        PlanIn=0.f;
+        Direction=Memory=FVector::ZeroVector;
+        AlertUntil=FlinchUntil=-20.f;
+        Trail.Clear();
+        return;
+    }
+    Travel()->Reach=T<Notes.ReachUntil && !InsideRoute && !Gliding && !Quarry.IsValid();
     if(Wedge!=INDEX_NONE)
     {
         // Turn to face the spot, and keep the heading during the wind-up.
@@ -997,7 +1505,21 @@ void ANightFighter::PilotBot(float Dt)
         PlanIn=0.f;
         Trail.Clear();
     }
-    if(InsideRoute)FollowRoom(*Island,Dt);
+    if(Notes.Assisting && Notes.RescueRoute.Target()!=INDEX_NONE)
+    {
+        if(!Notes.RescueRoute.Step(*Island,Movement->GetActorFeetLocation(),Direction))
+        {
+            Notes.RescueRoute.Clear();
+            PlanIn=0;
+        }
+        else
+        {
+            Effort=Notes.RescueRoute.Speed();
+            SetControls(false,Effort>.99f,false,false);
+        }
+    }
+    else if(InsideRoute)FollowRoom(*Island,Dt);
+    else if(Travelling && Notes.Bypass.Moving(T))Direction=MoveTo(Here,Notes.Bypass.Around);
     else if(Travelling)Direction=Island->Footpaths.Course(Trail,Here,Goal);
     if(Gliding)
     {
@@ -1019,9 +1541,13 @@ void ANightFighter::PilotBot(float Dt)
         AddMovementInput(FVector(-Toward.Y,Toward.X,0),StrafeBias,true);
     }
     else if(!Direction.IsNearlyZero())AddMovementInput(Direction,Effort,true);
-    const bool Targeting=Quarry.IsValid() && Quarry->Alive();
+    const bool Targeting=Quarry.IsValid() && Quarry->Alive() && !SameSide(*Quarry.Get(),*Match);
     FRotator Face=Direction.IsNearlyZero()?BotLook:Direction.Rotation();
-    if(!Targeting && T<AlertUntil && !InsideRoute && !Gliding)Face=(AlertAt-Origin).Rotation();
+    if(!Targeting && T<AlertUntil && !InsideRoute && !Gliding && !Notes.Assisting && !IsGuard())
+        Face=(AlertAt-Origin).Rotation();
+    if(!Targeting && Notes.Posted && Notes.Perching && Direction.IsNearlyZero())
+        Face=FRotator(-5.,(Notes.Errand-Here).Rotation().Yaw+62.*FMath::Sin(T*.83f),0.);
+    if(!Targeting && InsideRoute && T<Notes.HideUntil)Face=(Notes.HideLook-Origin).Rotation();
     // Look at the latch while the lid comes up.
     if(InsideRoute && T<TakeUntil && Seek.IsValid())
         Face=(Seek->GetActorLocation()+FVector(0,0,45)-Origin).Rotation();
@@ -1036,8 +1562,8 @@ void ANightFighter::PilotBot(float Dt)
         auto Offset=FVector(sin(T*2.41+Angle),cos(T*3.31+Angle),.68*sin(T*3.7-Angle));
         const auto Path=NightRules::Flight(Gun,Gear.IsValidIndex(Gun)?Gear[Gun].Variant:0);
         const double Travel=FMath::Min(D/Path.Speed,.55);
-        const double Anticipation=.68+.19*sin(T*.67+Angle);
-        Spot+=Offset*Mild*(D*.025+13.)+Quarry->GetVelocity()*Travel*Anticipation;
+        const double Anticipation=Notes.Leading+.15*sin(T*.67+Angle);
+        Spot+=Offset*Notes.AimBias*Mild*(D*.025+13.)+LeadVelocity(*Quarry.Get())*Travel*Anticipation;
         Spot.Z+=.45*Path.Gravity*Travel*Travel;
         Face=(Spot-Origin).Rotation();
     }
@@ -1051,13 +1577,13 @@ void ANightFighter::PilotBot(float Dt)
     }
     // A cornered rival is still dangerous with an empty loadout.
     if(Targeting && FVector::DistSquared(Origin,Quarry->Body->CenterMass())<FMath::Square(171.) &&
-       (OutOfRounds || Gear[Gun].Loaded==0 || (RoamSeed&3)==0))
+       (OutOfRounds || Gear[Gun].Loaded==0 || ((Traits(RoamSeed)>>10)&3)==0))
     {
         Holding=false;
         Swing();
         return;
     }
-    if(ReadyToFire())
+    if(ReadyToFire() && Clear(this,Origin,Quarry->Body->CenterMass(),Quarry.Get()))
     {
         Fire();
         // Slower follow-up shots and short breathers between automatic bursts.

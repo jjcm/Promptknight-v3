@@ -1,0 +1,58 @@
+{
+  "version": "0.7.0",
+  "scope": "These are private upgrade rehearsals on disposable copies of the published game archives. 0.6.0 cannot run a self-update. Test signatures use temporary keys.",
+  "builds": [
+    {
+      "platform": "mac",
+      "archive": "https://promptknight.fun/download/mac",
+      "sha256": "6309715fb781747f41d9a2acfd23ac2a0c9d8fbc604fb0533b1133e98a4e7613",
+      "releaseBytes": 1197477697,
+      "fromVersion": "0.6.0",
+      "deltaBytes": 40640795,
+      "installedBytes": 1610440539,
+      "versusFullPercent": 3.394,
+      "generateSeconds": 7.086,
+      "applyAndLobbySeconds": 15.507,
+      "releaseCheck": "current",
+      "logSHA256": "914496cc81e371447de204d58c9695c62e0011594daba438e817b8e839fb585d"
+    },
+    {
+      "platform": "linux",
+      "archive": "https://promptknight.fun/download/linux",
+      "sha256": "15afdafb082c6619db621d38de87cca5e0a4f77f1f6a2fe6975211c5dae29994",
+      "releaseBytes": 1146205845,
+      "fromVersion": "0.6.0",
+      "deltaBytes": 29301577,
+      "installedBytes": 1367025816,
+      "versusFullPercent": 2.556,
+      "generateSeconds": 5.571,
+      "applyAndLobbySeconds": 20.74,
+      "releaseCheck": "current",
+      "logSHA256": "04f0f7f450ee5a5e0af14845ba0ea139a1335f4ac8191e8a67c041d9f598e8a2"
+    }
+  ],
+  "linuxLobby": [
+    {
+      "scenario": "Helper replacement",
+      "result": "New lobby visible",
+      "filesVerified": 28,
+      "downloadRequests": 1,
+      "window": [
+        960,
+        540
+      ],
+      "logSHA256": "00b446c32e9a343d075b48f1ef95fb65901a9adf2205e8bd14b536975d38b90e"
+    },
+    {
+      "scenario": "Startup failure before receipt",
+      "result": "Previous lobby restored",
+      "filesVerified": 28,
+      "downloadRequests": 1,
+      "window": [
+        960,
+        540
+      ],
+      "logSHA256": "3216cca02fef776d73d57a872d62a6512c6ff718b8e95000d50db396c5ba8295"
+    }
+  ]
+}

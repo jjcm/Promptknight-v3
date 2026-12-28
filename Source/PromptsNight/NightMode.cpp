@@ -1,4 +1,8 @@
 #include "NightMode.h"
+#include "NightProfiling.h"
+#if !UE_BUILD_SHIPPING
+CSV_DEFINE_CATEGORY(PromptKnight,true);
+#endif
 #include "NightOnline.h"
 #include "NightDestinations.h"
 #include "Components/CapsuleComponent.h"
@@ -7,7 +11,9 @@
 #include "NightRules.h"
 #include "NightBook.h"
 #include "NightIsland.h"
+#include "NightEvents.h"
 #include "NightFighter.h"
+#include "NightBotCrew.h"
 #include "NightPilot.h"
 #include "NightSupply.h"
 #include "NightChest.h"
@@ -264,6 +270,32 @@ void ANightMode::Start(ANightPilot* Host,bool Training)
     const int Count=Training?1:Capacity;
     for(int I=0;I<Count;++I)
         Match->Lineup.Add(I<Pilots.Num()?Pilots[I]->Requested:Stock[(SkinStart+I)%Stock.Num()]);
+    for(int I=0;I<Pilots.Num();++I)
+    {
+        ANightPilot& Player=*Pilots[I];
+        Player.RecoveredSkin.Reset();
+        Player.RivalSkin.Reset();
+        Player.CrownRank=0;
+        if(Training)continue;
+        FString Rival;
+        if(Reserved)
+        {
+            const auto* Entry=Net->Seats.FindByPredicate([&](const auto& X){return X.Id==Player.User;});
+            if(!Entry)continue;
+            Player.CrownRank=FNightLegacy::Trim(Entry->Crowns);
+            Rival=Entry->Opponent;
+        }
+        else if(Solo && Host->Book)
+        {
+            if(const auto* Pick=Host->Book->Find(Player.Requested))Player.CrownRank=Pick->Trim();
+            Rival=Host->Book->Opponent();
+        }
+        if(Rival.IsEmpty() || Rival==Player.Requested || Pilots.Num()+I>=Count-3)continue;
+        if(!UWardrobe::IsHouse(Rival) && !(Net && Net->HasSyncedSkin(Rival)) &&
+           !(Solo && Host->Book->Account.IsEmpty() && IFileManager::Get().FileExists(*UWardrobe::PathFor(Rival))))continue;
+        Match->Lineup[Pilots.Num()+I]=Rival;
+        Player.RivalSkin=Rival;
+    }
     Match->Damage.Clear();
     if(Match->Island)Match->Island->Restore();
     Match->Match=Reserved?Net->MatchId:FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
@@ -387,13 +419,20 @@ void ANightMode::FormUp()
             // Practice has no flight, even while preparing the island.
             if(Match->Practice)F->Gliding=false;
             F->Enter(P->User,P->Display,P->Requested,false,Random.RandHelper(MAX_int32),true);
+            F->CrownRank=P->CrownRank;
         }
         else
         {
             const FString Id=FString::Printf(TEXT("guest_%d"),I);
             F->Enter(Id,Rivals[(Offset+I)%UE_ARRAY_COUNT(Rivals)],Match->Lineup[I],true,Random.RandHelper(MAX_int32),true);
+            const int Challenger=I-Pilots.Num();
+            if(Pilots.IsValidIndex(Challenger) && Pilots[Challenger]->RivalSkin==F->Skin)
+                F->PursuedBy=Pilots[Challenger]->User;
         }
     }
+    NightBots::Form(*this);
+    NightEvents::Place(*this);
+    NightBots::IndexSignals(*this);
 }
 void ANightMode::Drop()
 {
@@ -405,7 +444,23 @@ void ANightMode::Drop()
     {
         auto* F=Fighters[I].Get();
         double LaunchYaw=F->GetActorRotation().Yaw;
-        if(I>=Pilots.Num()){ F->LaunchFromSky();continue; }
+        if(I>=Pilots.Num())
+        {
+            // Give each challenger a reasonable chance to meet their lost
+            // skin. Once airborne it behaves like every other bot.
+            const int K=I-Pilots.Num();
+            if(!F->PursuedBy.IsEmpty() && Pilots.IsValidIndex(K) && Match->Island)
+            {
+                const FVector2D Around(Fighters[K]->GetActorLocation());
+                FRandomStream Pair(Match->Seed ^ (0x36c5a4+K));
+                const double A=Pair.FRandRange(0.f,2.f*PI);
+                const FVector2D Wanted=Around+FVector2D(cos(A),sin(A))*Pair.FRandRange(7900.f,13600.f);
+                const FVector Start=Match->Island->SafeAt(Wanted,155,Pair)+FVector(0,0,NightRules::DropHeight);
+                F->SetActorLocationAndRotation(Start,FRotator(0,A*180./PI+180.,0),false,nullptr,ETeleportType::TeleportPhysics);
+            }
+            F->LaunchFromSky();
+            continue;
+        }
         auto* P=Pilots[I].Get();
         F->Pilot=P;
         P->ActiveRound=true;
@@ -479,15 +534,16 @@ void ANightMode::Death(ANightFighter* V,ANightFighter* Killer,int Cause,int Shot
     Eliminate(V,Killer,Cause,ShotModel);
     // Resolve all remaining knockdowns before deciding a winner or saving
     // the squad result. A disconnect by the last standing member counts.
-    if(!V->Bot && !Fighters.ContainsByPredicate([&](const auto& F)
+    if((!V->Bot || V->BotSquad) && !Fighters.ContainsByPredicate([&](const auto& F)
     {
-        return IsValid(F) && !F->Bot && F->Standing() && Match->Squad(V->User,F->User);
+        return IsValid(F) && F->Standing() && V->SameSide(*F,*Match);
     }))
     {
         for(ANightFighter* Mate:Fighters)
-            if(IsValid(Mate) && Mate->Alive() && Mate->Downed && Match->Squad(V->User,Mate->User))
+            if(IsValid(Mate) && Mate->Alive() && Mate->Downed && V->SameSide(*Mate,*Match))
                 Eliminate(Mate,Mate->KnockSource.Get(),Mate->KnockCause,Mate->KnockModel);
     }
+    if(Match->Alive<=8)NightBots::Disband(*this);
     bool LastSide=Match->Alive==1;
     if(!LastSide && Match->Alive<=4 && Online)
     {
@@ -496,7 +552,7 @@ void ANightMode::Death(ANightFighter* V,ANightFighter* Killer,int Cause,int Shot
         for(ANightFighter* Other:Fighters)if(Other && Other->Alive())
         {
             if(!First)First=Other;
-            else if(!Match->Squad(First->User,Other->User)){LastSide=false;break;}
+            else if(!First->SameSide(*Other,*Match)){LastSide=false;break;}
         }
     }
     if(LastSide)End();
@@ -507,6 +563,12 @@ void ANightMode::Eliminate(ANightFighter* V,ANightFighter* Killer,int Cause,int 
 {
     FString By=Killer?Killer->Alias:(Cause==NightRules::Departure?TEXT("Departure"):(Cause==NightRules::DeepWater?TEXT("Deep water"):TEXT("The tide")));
     if(Killer && Killer!=V)++Killer->Takedowns;
+    if(Killer && Killer->Pilot && V->Bot && !V->PursuedBy.IsEmpty() && V->PursuedBy==Killer->User &&
+       Killer->Pilot->RivalSkin==V->Skin && !Killer->ScoreIssued)
+    {
+        Killer->Pilot->RecoveredSkin=V->Skin;
+        Killer->Pilot->ClientNotice(TEXT("Skin recovered! A second chance awaits in your locker."));
+    }
     V->Finish(Match->Alive,By);
     // Finish claims the elimination and vacates any seat. Reserve the
     // items once, while the round is still live even on the last KO.
@@ -568,9 +630,9 @@ void ANightMode::Settle(ANightFighter* V,int Place,const FString& By)
     for(const ANightFighter* Mate:Fighters)
         if(Mate!=V && IsValid(Mate) && !Mate->Bot && Match->Squad(V->User,Mate->User))AddRow(*Mate);
     const int Seconds=FMath::Max(0,FMath::FloorToInt(NightRules::Now(GetWorld())-Match->BattleStart));
-    P->ClientResult(Match->Match,Place,Match->Field,V->Takedowns,By,Rows,Seconds);
+    P->ClientResult(Match->Match,Place,Match->Field,V->Takedowns,By,Rows,Seconds,P->RecoveredSkin);
     if(auto* Net=GetGameInstance()->GetSubsystem<UNightOnline>();Net && (!Online || Net->Matched()))
-        Net->Report(Match->Match,V->User,V->Skin,Place,V->Takedowns,Online);
+        Net->Report(Match->Match,V->User,V->Skin,Place,V->Takedowns,Online,P->RecoveredSkin);
     if(Place>1 && !P->OwnsRequested && !Public.Contains(V->Skin))
     {
         const FString Name=P->SkinTitle;
@@ -629,6 +691,8 @@ void ANightMode::Leave(ANightPilot* P)
 }
 void ANightMode::ClearIsland()
 {
+    NightEvents::Clear(GetWorld());
+    BotSignals.Reset();
     Rounds.Reset();
     for(ANightFighter* F:Fighters)if(IsValid(F))F->Destroy();
     for(ANightSupply* Item:Items)if(IsValid(Item))Item->Destroy();
@@ -671,6 +735,7 @@ void ANightMode::ResetField()
 }
 void ANightMode::Tick(float Dt)
 {
+    NIGHT_TIMED_SCOPE(Simulation);
     Super::Tick(Dt);
     if(Reviewing || !Match)return;
     for(ANightPilot* P:Pilots)if(!P->IsLocalController())P->Transfer(Dt);

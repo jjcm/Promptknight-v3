@@ -8,6 +8,15 @@ Tap **E** for an empty slot. Walk within 1.15 m of an exact match for an automat
 
 Each model has a distinct close report. The mix blends into an outdoor tail from 45 to 110 m. High frequencies roll off with distance. The HUD merges repeated fire within 18 degrees and listens out to 600 m.
 
+## Timing a fight
+
+* Follow the gap in the reticle. A volley opens the cone and the sight recovers when you stop firing. Aiming, movement and the selected model affect how far it opens.
+* A scoped opponent can give away a sightline with a glint. Break contact behind a building or rock. At range you may hear a bullet pass before its muzzle report reaches you.
+* At short range, a fast slide can knock one standing opponent sideways once per slide. Line up the approach and close the distance. The shove costs no HP. A wall, a teammate or a slow scrape will stop it from triggering.
+* Watch the shield ripple toward the impact and break into shards on the last point. The impact shader follows the body. Gun mechanisms, magazine travel and ejected cases use the existing firing and reload cues. These effects require no additional character films.
+
+[Listen for distance, cover and surface changes](Sound.md).
+
 ## Weapon finishes and upgrades
 
 In a development build, choose **Motion Lab → Gear**, select a gun, then choose a finish. You can try every tier on an available character and compare two versions of a skin at the same time. The preview follows the slide, magazine and barrel during playback. It never grants a weapon in a match.

@@ -24,7 +24,7 @@ public:
     virtual TStatId GetStatId() const override;
     virtual void Deinitialize() override;
     void Launch(int Gun,int Tier,int Variant,FVector From,FVector Aim,int Seed);
-    void Impact(FVector At,FVector Normal,int Seed,bool Body);
+    void Impact(FVector At,FVector Normal,int Seed,ENightStrike Contact);
     void Shot(int Gun,int Tier,FVector From,FVector To,FVector Normal,int Seed,bool Solid,bool Hit);
     void Land(FVector P);
     void Step(FVector P,FVector Heading,float Speed,const FString& Kind,int Side,float Scale,bool Accent);
@@ -54,5 +54,8 @@ private:
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Glass;
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Shards;
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Light;
+    UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> MuzzleLamp;
+    FVector FlashAt=FVector::ZeroVector;
+    float FlashTime=0.f;
     FRandomStream Style{7761};
 };

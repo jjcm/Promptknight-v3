@@ -10,6 +10,7 @@ using namespace Reef;
 void FNightBurst::Reset()
 {
     Evolve(0.f,true);
+    Casings.Reset();
     Parts.Reset();
     Waves.Reset();
     Shells.Reset();
@@ -387,6 +388,44 @@ void FNightBurst::Draw(UWorld* World,float Dt,UProceduralMeshComponent* Surface,
             Canvas.Star(W.At,12.+R*.1,Blue,Fade,.12+T);
         }
     }
+    for(int J=Casings.Num()-1;J>=0;--J)
+    {
+        auto& Case=Casings[J];
+        if(Case.Time>1.34f){Casings.RemoveAtSwap(J,1,EAllowShrinking::No);continue;}
+        Case.Time+=Dt;
+        if(Case.Time<0.f)continue;
+        // A single downward trace on ejection gives each casing a floor.
+        for(double Left=FMath::Min(.09f,Dt);Left>0. && Case.Bounces<3;)
+        {
+            const double Step=FMath::Min(1./90.,Left);
+            Left-=Step;
+            Case.At+=Case.V*Step;
+            Case.At.Z-=490.*Step*Step;
+            Case.V.Z-=980.*Step;
+            Case.Angle+=Case.Spin*Step;
+            if(Case.At.Z<Case.Floor && Case.V.Z<0.)
+            {
+                Case.At.Z=Case.Floor;
+                Case.V*=V(.58,.58,-.39);
+                Case.Spin*=-.54;
+                ++Case.Bounces;
+            }
+        }
+        const V At=Case.At;
+        const double Z=(At-Eye)|Forward;
+        if(Z<45. || Z>2480.)continue;
+        const double Alpha=1.-FMath::SmoothStep(.92,1.34,double(Case.Time));
+        const V Axis=Case.Bounces>2?Case.Axis.GetSafeNormal2D():FQuat(Case.Axis,Case.Angle).RotateVector(V::UpVector);
+        const V A=At-Axis*Case.Half,B=At+Axis*Case.Half;
+        const auto Brass=[Alpha](uint32 Shade){return Tone(Dye(Shade),Alpha);};
+        const double R=Case.Radius;
+        Film.Rod(A,B,R,Brass(Case.Hull?0xba3249:0xbc7631),7);
+        Film.Rod(A-Axis*R*.36,A+Axis*R*.27,R*1.19,Brass(0xffcd68),7);
+        Film.Rod(B,B+Axis*R*.13,R*.86,Brass(0x432329),7);
+        const V Side=(Forward^Axis).GetSafeNormal();
+        Film.Rod(A+Side*R*.92,B+Side*R*.92,R*.215,Brass(Case.Hull?0xffac87:0xffed97),4);
+        if(Case.Time<.4f)Canvas.Glow(A,R*2.3,Dye(0xffbc51),.75*FMath::Square(cos(Case.Angle)));
+    }
     for(int J=Parts.Num()-1;J>=0;--J)
     {
         auto& P=Parts[J];
@@ -412,7 +451,14 @@ void FNightBurst::Draw(UWorld* World,float Dt,UProceduralMeshComponent* Surface,
         const double S=P.Size*FarScale*NearScale*(1.-T*T*.67);
         const double Angle=P.Angle+Age*P.Roll;
         const C Hue=P.Hue;
-        if(P.Kind==EPart::Smoke)
+        if(P.Kind==EPart::Mist)
+        {
+            const double Radius=P.Size*(.25+.84*FMath::Sqrt(T));
+            const double Weight=A*.29*(1.-T)*FMath::SmoothStep(66.,235.,Depth);
+            FCanvas3D::Fan(Film,At,(Up*cos(Angle)+Right*sin(Angle))*Radius,
+                (Right*cos(Angle)-Up*sin(Angle))*(Radius*.74),Tone(Hue,Weight),Tone(Hue,0),13);
+        }
+        else if(P.Kind==EPart::Smoke)
         {
             const double Radius=P.Size*(.21+.86*FMath::Sqrt(T));
             const double Opacity=A*FMath::SmoothStep(90.,255.,Depth);

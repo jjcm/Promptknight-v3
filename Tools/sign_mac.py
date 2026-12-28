@@ -64,7 +64,8 @@ def libraries(app):
         with path.open("rb") as stream:
             if stream.read(4) not in MACH:
                 continue
-        require(path.suffix == ".dylib", f"Unreviewed executable: {path.name}")
+        require(path.suffix == ".dylib" or path == app/"Contents/Helpers/PromptKnightUpdate",
+                f"Unreviewed executable: {path.name}")
         yield path
 
 

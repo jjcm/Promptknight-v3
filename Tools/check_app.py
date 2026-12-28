@@ -7,6 +7,7 @@ from pathlib import Path
 import hashlib,json,os,plistlib,subprocess,tempfile,time,sys
 from PIL import Image
 import sign_mac
+import build_update
 
 ROOT=Path(__file__).resolve().parents[1]
 def check_icon(app,meta):
@@ -31,10 +32,13 @@ def required_files():
     images.update(f'gear{k}{v}'+(f'_{t}' if t else '') for k in range(5) for v in ('','b','c') for t in range(5))
     cooked={'Reef/M_Enamel','Reef/M_Regalia','Reef/M_Ward','Reef/M_Fracture',
             'Sound/WardTap','Sound/WardCrack','Sound/NovaOut','Sound/HealthHit','Sound/GoldRise'}
-    cooked.add('Reef/M_Paving')
+    cooked.update({'Reef/M_Paving','Reef/M_Breeze','Reef/M_Lagoon','Reef/M_SquallLens',
+                   'Reef/M_SquallRain','Reef/M_Sunset','Reef/M_Lawn','Reef/M_Masonry'})
+    cooked.update('Sound/'+asset.stem for asset in (ROOT/'Content/Sound').glob('*.uasset'))
     cooked.update(f'Sound/Shot{kind}{suffix}' for kind in range(5) for suffix in ('','B','C'))
     cooked.update(f'Sound/Distant{kind}' for kind in range(5))
-    models=[root+'Wardrobe/Arsenal'+suffix+'.pnw' for suffix in ('','B','C')]
+    models=sorted(root+str(p.relative_to(ROOT/'Content')) for p in (ROOT/'Content/Wardrobe').rglob('*')
+                  if p.is_file() and not p.name.startswith('.'))
     return {'pak':sorted(root+'Ink/'+i+'.png' for i in images)+models,
             'utoc':sorted(root+k+'.uasset' for k in cooked)}
 
@@ -108,9 +112,11 @@ def check(app,upgrade=None):
     args=[executable,'-RenderOffscreen','-NoFocus','-NoSplash','-NoCrashReports','-windowed',
           '-unattended','-NoSound','-ResX=1600','-ResY=900','-DefaultViewportMouseCaptureMode=NoCapture',
           '-NightProfile='+profile,'-UserDir='+str(target)]
+    env=dict(os.environ,HOME=str(target))
+    ack=build_update.expect_lobby(app,version,env,args)
     begin=time.monotonic()
     with (target/'start.log').open('wb') as log:
-        proc=subprocess.Popen(args,cwd=target,stdout=log,stderr=log)
+        proc=subprocess.Popen(args,cwd=target,env=env,stdout=log,stderr=log)
         try:
             report=dict(version=version,build=meta['CFBundleVersion'],mascot='sol',icon_sha256=icon,
                         pointer_states=['Arrow','Ready','Press'],pointer_files=9)
@@ -142,7 +148,18 @@ def check(app,upgrade=None):
                         # must keep zero victories and be the only assignment.
                         migrated=[dict(row,state=3) if row['state']==2 and row['skin']==assigned else row
                                   for row in seeded['skins']]
-                        assert unchanged==migrated,'Existing skins or rights changed'
+                        # Releases before 0.7.0 stored the result ledger only.
+                        # Assert every derived field as well as each old right.
+                        for i,row in enumerate(migrated):
+                            if 'plays' not in row:
+                                old=row['skin']
+                                plays=int(old in ('sumi','dash'))
+                                tags={'sumi':3,'dash':1}.get(old,0)
+                                best={'sumi':1,'dash':49}.get(old,0)
+                                migrated[i]=dict(row,plays=plays,tags=tags,best=best,games=plays,
+                                    eliminations=tags,owners=row['wins'],crowns=row['wins'],
+                                    created=False,first=0,last=0)
+                        assert unchanged==migrated,'Existing skins, history or rights changed'
                         added=[row for row in profile_data['skins'] if row['skin'] not in prior]
                         assert all(row['state']==0 and row['wins']==0 and row['name'] for row in added)
                         if upgrade=='0.3.25' and version=='0.4.0':
@@ -156,7 +173,10 @@ def check(app,upgrade=None):
                     report['trials']=expected
                     arrived=time.monotonic()
                     report['locker_after_seconds']=round(arrived-begin,2)
-                if arrived and time.monotonic()-arrived>9.:
+                if arrived and 'update_receipt' not in report and ack():
+                    report['update_receipt']=True
+                    report['lobby_after_seconds']=round(time.monotonic()-begin,2)
+                if arrived and report.get('update_receipt') and time.monotonic()-arrived>9.:
                     paths=subprocess.run(['lsof','-nP','-p',str(proc.pid),'-Fn'],capture_output=True,text=True,check=True)
                     report['loaded']=sorted({Path(s[1:]).name for s in paths.stdout.splitlines() if
                              'PromptsNight-Mac.' in s and s.endswith(('.pak','.ucas','.utoc'))})
@@ -164,6 +184,8 @@ def check(app,upgrade=None):
                     report['ran_seconds']=round(time.monotonic()-begin,2)
                     report['exe']=executable.name
                     with executable.open('rb') as f:report['executable_sha256']=hashlib.file_digest(f,'sha256').hexdigest()
+                    with (app/'Contents/Helpers/PromptKnightUpdate').open('rb') as binary_helper:
+                        report['helper_sha256']=hashlib.file_digest(binary_helper,'sha256').hexdigest()
                     report['title']=meta['CFBundleDisplayName']
                     report['platform']='Mac arm64'
                     report['signed_locally']=app!=sign_mac.SIGNED
@@ -172,7 +194,7 @@ def check(app,upgrade=None):
                     (target/'report.json').write_text(json.dumps(report,indent=2)+'\n')
                     return report
                 time.sleep(.35)
-            raise TimeoutError('No isolated locker written. See '+str(log.name))
+            raise TimeoutError('Timed out waiting for the locker and lobby receipt. See '+str(log.name))
         finally:
             if proc.poll() is None:
                 proc.terminate()
@@ -180,6 +202,10 @@ def check(app,upgrade=None):
                 except subprocess.TimeoutExpired:proc.kill();proc.wait()
 if __name__=='__main__':
     app=sign_mac.SIGNED if '--developer-id' in sys.argv else sign_mac.SOURCE
+    if '--candidate' in sys.argv:
+        if '--publish' in sys.argv or '--developer-id' in sys.argv:
+            raise ValueError('Local candidates are for testing only')
+        app=ROOT/'Saved/Tests/Candidates/PromptKnight.app'
     if app==sign_mac.SIGNED:
         sign_mac.verify(app,ticket=True)
     elif '--publish' in sys.argv:

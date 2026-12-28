@@ -1,0 +1,24 @@
+{
+  "scenario": "Solo, seed 712, Sol, 100 fighters, 60 Hz simulation, offscreen Metal.",
+  "method": "Compare every queued fighter’s component-space joint positions against the collision skeleton after the asynchronous animation pass. The two runs use independent bot decisions.",
+  "tolerance_cm": 0.025,
+  "limit": "Counts cover distant fighters during the drop and battle. Worst values are the maximum joint separation within each sampled frame. The check ends before GPU skinning.",
+  "before": {
+    "frames": 2447,
+    "body_samples": 236772,
+    "joints": 10119354,
+    "late_body_samples": 236720,
+    "median_worst_cm": 15.092358,
+    "p95_worst_cm": 30.262681,
+    "worst_cm": 230.962826
+  },
+  "after": {
+    "frames": 2446,
+    "body_samples": 237312,
+    "joints": 10133033,
+    "late_body_samples": 0,
+    "median_worst_cm": 0.0,
+    "p95_worst_cm": 0.0,
+    "worst_cm": 0.0
+  }
+}

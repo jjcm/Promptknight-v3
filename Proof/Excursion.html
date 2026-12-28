@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lantern Shoals field guide · PromptKnight</title>
+<link rel="icon" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-weight:400}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700}
+@font-face{font-family:Display;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800}
+:root{color-scheme:dark;--ink:#fdfbf0;--fog:#b5c6de;--lime:#dffe43;--sea:#6ee9ff;--bg:#080f1e;--line:#2b435d}
+*{box-sizing:border-box}html{background:var(--bg);font:400 16px/1.48 Reef,system-ui,sans-serif;color:var(--ink)}
+body{margin:0;padding:0 4vw 2.5rem;background:radial-gradient(75% 58% at 48% 4%,#142d4b,transparent)}
+header,main,footer{width:min(100%,1480px);margin:auto}
+header,footer,.bar,.brand,.progress,.actions,nav{display:flex;align-items:center}
+header,footer,.bar{justify-content:space-between;gap:1em}
+header{padding:1.5rem 0 1.45rem}
+header a{color:var(--fog);text-decoration:none;font-size:14px}
+.brand{gap:.7rem;color:var(--ink);font-family:Display,Impact,sans-serif;font-weight:800;letter-spacing:.025em;font-size:24px;line-height:1;text-transform:uppercase}
+.brand span{color:var(--lime);font-style:italic}
+.brand img{width:44px;height:44px;object-fit:contain}
+header aside{display:flex;gap:1.4rem}
+button{font:inherit;border:none;background:none;padding:0;cursor:pointer;color:inherit}
+a:hover,button:hover{color:var(--lime)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--sea);outline-offset:4px}
+nav{gap:6px;overflow-x:auto;padding:5px 4px 14px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+nav button{font-size:15px;color:var(--fog);font-weight:700;padding:.55rem 1.14rem;border-radius:2rem;white-space:nowrap}
+nav button[aria-pressed=true]{color:#11213c;background:var(--ink)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto auto auto;gap:0 1.5rem}
+nav{grid-row:1;grid-column:1/-1;border-top:1px solid var(--line);padding-top:15px}
+.scene{grid-column:1;grid-row:2;position:relative;align-self:start;border-radius:17px;overflow:hidden;isolation:isolate;background:#13223e;aspect-ratio:16/9;touch-action:pan-y}
+.scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.info{grid-column:2;grid-row:2;display:flex;flex-direction:column;align-items:flex-start;padding:clamp(10px,2.8vw,42px) .35rem .5rem 0}
+.eyebrow{display:flex;align-items:center;color:var(--sea);font-size:12px;letter-spacing:.11em;font-weight:700;text-transform:uppercase}
+.eyebrow::before{content:"";width:12px;height:12px;margin-right:10px;background:var(--sea);clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%)}
+h1{font:800 clamp(44px,4.65vw,72px)/.98 Display,Impact,sans-serif;text-transform:uppercase;letter-spacing:-.015em;margin:.85rem 0 .2rem;text-wrap:balance}
+p{margin:.75rem 0 1rem;text-wrap:pretty;color:#d2ddf1}
+.progress{gap:.7rem;font-size:14px;color:var(--fog);font-variant-numeric:tabular-nums}
+.progress b{color:var(--lime);font-size:24px;font-weight:700}
+.bar{width:100%;margin-top:auto}
+#listen{width:min(100%,302px);display:grid;grid-template-columns:41px 1fr auto;grid-template-rows:1fr 1fr;gap:2px 13px;align-items:center;text-align:left;align-self:start;margin:.35rem 0 1rem;padding:6px 0;font-size:13px;font-weight:700;color:var(--sea)}
+#listen[hidden]{display:none}
+#listen .control{grid-row:1/3;background:#173c57;border:1px solid #4688a8;border-radius:50%;height:41px;display:grid;place-items:center}
+#listen:hover .control,#listen.on .control{background:var(--sea);color:var(--bg)}
+#listen svg{fill:currentColor;stroke:none;width:21px;height:21px}
+#listen .pause,#listen.on .play{display:none}
+#listen.on .pause{display:block}
+#sampleName{grid-column:2/3}
+#seconds{font-size:12px;color:var(--fog);font-weight:400;font-variant-numeric:tabular-nums}
+#wave{grid-column:2/-1;display:grid;grid-template-columns:repeat(40,1fr);gap:2px;height:24px;align-items:center}
+#wave i{background:#3e637c;border-radius:2px}
+#wave i.past{background:var(--sea)}
+.actions{gap:8px}
+.actions button{display:grid;place-items:center;width:44px;height:44px;border:1px solid #415875;border-radius:50%;transition:background .16s}
+.actions button:hover{background:#1a3454}
+.actions button:last-child{background:var(--lime);border-color:transparent;color:var(--bg)}
+.actions button:last-child:hover{background:#f2ffae}
+svg{width:25px;height:25px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.rail{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:max(105px,calc((100% - 70px)/8));gap:10px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:18px 3px 14px}
+.rail button{min-width:0;text-align:left;color:var(--fog);font:700 13px/1.25 Reef,sans-serif}
+.rail button[aria-pressed=true]{color:var(--lime)}
+.rail img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border:2px solid transparent;border-radius:10px;margin-bottom:.52rem;opacity:.68}
+.rail button:hover img,.rail button[aria-pressed=true] img{opacity:1}
+.rail button[aria-pressed=true] img{border-color:var(--lime)}
+footer{color:var(--fog);font-size:13px;margin-top:12px;padding-top:16px;border-top:1px solid var(--line)}
+footer a{color:var(--sea)}
+@media(max-width:1050px){
+  main{grid-template-columns:minmax(0,1fr)}
+  .info{grid-column:1;grid-row:3;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;padding:1.2rem 0 .1rem}
+  #listen{grid-row:4;grid-column:1/-1;margin:0 0 .25rem}
+  .eyebrow{grid-row:1;grid-column:1}.bar{grid-row:1/3;grid-column:2;align-self:center;margin:0}
+  h1{margin:0;grid-row:2;grid-column:1;font-size:clamp(36px,6.2vw,56px)}
+  p{grid-row:3;grid-column:1/-1;margin:.55rem 0;max-width:65ch}
+}
+@media(max-width:640px){
+  header{padding:14px 0}.brand{font-size:20px}.brand img{width:36px;height:36px}header aside a:first-child,footer small{display:none}
+  nav{padding:10px 2px 11px;gap:2px;justify-content:space-between}nav button{font-size:clamp(11px,3.36vw,14px);padding:.58rem 1.72vw}
+  .info{gap:6px}.bar{gap:.5rem;grid-row:1;grid-column:2}h1{grid-row:2;grid-column:1/-1}
+  .progress{font-size:12px;gap:5px}.progress b{font-size:17px}.actions button{width:40px;height:40px}.actions svg{width:20px}
+  p{font-size:15px;line-height:1.4}.eyebrow{font-size:11px;letter-spacing:.05em}.scene{border-radius:10px}.rail{padding-top:8px}footer{gap:5px;font-size:11px}footer a{white-space:nowrap}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../README.md"><img alt="" src="../Content/Ink/Brand.png"><div>Prompt<span>Knight</span></div></a>
+  <aside><a href="../Docs/Play.md">Play guide</a><a href="../Docs/Updates.md">Desktop updates ↗</a></aside>
+</header>
+<main>
+  <nav aria-label="Field guide chapters"></nav>
+  <div class="scene"><img id="view" alt=""></div>
+  <section class="info">
+    <div class="eyebrow" id="region">Lantern Shoals</div>
+    <h1 aria-live="polite" id="topic">Field guide</h1>
+    <p id="note"></p>
+    <button id="listen" type="button" hidden>
+      <span class="control"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M6.5 3 22 12 6.5 21Z"/><path class="pause" d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg></span>
+      <span id="sampleName"></span><span id="seconds" aria-hidden="true"></span>
+      <span id="wave" aria-hidden="true"></span>
+    </button>
+    <div class="bar">
+      <div class="progress"><b id="index">01</b><span>/</span><span id="of"></span></div>
+      <div class="actions">
+        <button id="prev" aria-label="Previous view"><svg viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
+        <button id="next" aria-label="Next view"><svg viewBox="0 0 24 24"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
+      </div>
+    </div>
+  </section>
+  <div class="rail" role="group" aria-label="Views in this chapter"></div>
+</main>
+<footer><span>Lantern Shoals · 0.7.0 · Unreal Engine captures</span><small>Use ← and → to browse</small><a id="link" href="#">Open full frame ↗</a></footer>
+<script src="Excursion/Frames.js"></script>
+<script src="Excursion/Mixes.js"></script>
+<script>
+const $=q=>document.querySelector(q), groups=[...new Set(shots.map(s=>s.group))];
+const frame=s=>'Excursion/'+s.key+'.jpg';
+const caret=n=>String(n).padStart(2,'0');
+let pos=-1,group='',down=null;
+const player=new Audio(), listen=$('#listen'), wave=$('#wave');
+player.preload='none';
+function syncClip(){
+  const m=mixes[shots[pos]?.key];
+  if(!m)return;
+  const playing=!player.paused;
+  listen.classList.toggle('on',playing);
+  listen.setAttribute('aria-label',(playing?'Pause ':'Play ')+m.title);
+  const fraction=player.ended?0:player.currentTime/m.duration;
+  $('#seconds').textContent=(Math.max(0,1-fraction)*m.duration).toFixed(1)+'s';
+  [...wave.children].forEach((bar,i)=>bar.classList.toggle('past',fraction>i/m.bars.length));
+}
+function setClip(key){
+  player.pause();
+  player.removeAttribute('src');
+  player.load();
+  const m=mixes[key];
+  listen.hidden=!m;
+  listen.classList.remove('on');
+  if(!m)return;
+  listen.disabled=false;
+  player.src='Excursion/'+key+'.mp3';
+  $('#sampleName').textContent=m.title;
+  wave.replaceChildren(...m.bars.map(h=>{
+    const bar=document.createElement('i');
+    bar.style.height=h+'px';
+    return bar;
+  }));
+  syncClip();
+}
+for(const event of ['playing','pause','timeupdate','ended'])player.addEventListener(event,syncClip);
+listen.onclick=async()=>{
+  if(!player.paused){player.pause();return;}
+  const at=pos;
+  try{
+    if(player.ended)player.currentTime=0;
+    await player.play();
+  }catch(e){
+    if(pos!==at||e.name==='AbortError')return;
+    $('#sampleName').textContent='Sample unavailable';
+    listen.setAttribute('aria-label','Sample unavailable');
+    listen.disabled=true;
+  }
+};
+function item(parent,title,callback){
+  const b=document.createElement('button');
+  b.type='button';
+  b.textContent=title;
+  b.onclick=callback;
+  parent.append(b);
+  return b;
+}
+function navigate(n){
+  const s=shots[(n+shots.length)%shots.length];
+  if(location.hash.slice(1)!==s.key)location.hash=s.key;
+  else show();
+}
+const tab=groups.map(g=>item($('nav'),g,()=>navigate(shots.findIndex(s=>s.group===g))));
+function focusPart(el){
+  const rail=el.parentElement;
+  if(el.offsetLeft<rail.scrollLeft+rail.offsetLeft||el.offsetLeft+el.clientWidth>rail.scrollLeft+rail.offsetLeft+rail.clientWidth)
+    rail.scrollLeft+=el.getBoundingClientRect().left-rail.getBoundingClientRect().left-(rail.clientWidth-el.clientWidth)*.5;
+}
+function show(){
+  pos=Math.max(0,shots.findIndex(s=>s.key===location.hash.slice(1)));
+  const s=shots[pos], list=shots.filter(o=>o.group===s.group);
+  if(group!==s.group){
+    group=s.group;
+    tab.forEach((b,i)=>b.setAttribute('aria-pressed',groups[i]===group));
+    focusPart(tab[groups.indexOf(group)]);
+    const rail=$('.rail');
+    rail.replaceChildren();
+    list.forEach(o=>{
+      const b=item(rail,o.title,()=>navigate(shots.indexOf(o)));
+      const thumb=new Image();
+      thumb.alt='';
+      thumb.src=frame(o);
+      b.prepend(thumb);
+    });
+  }
+  const index=list.indexOf(s);
+  [...$('.rail').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+  focusPart($('.rail').children[index]);
+  $('#view').src=$('#link').href=frame(s);
+  $('#view').alt=s.title+' in '+s.region;
+  $('#topic').textContent=s.title;
+  $('#region').textContent=s.region;
+  $('#note').textContent=s.note;
+  setClip(s.key);
+  $('#index').textContent=caret(index+1);
+  $('#of').textContent=caret(list.length);
+  document.title=s.title+' · PromptKnight';
+}
+$('#prev').onclick=()=>navigate(pos-1);
+$('#next').onclick=()=>navigate(pos+1);
+addEventListener('hashchange',show);
+addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  if(['ArrowRight','ArrowLeft'].includes(e.key)){
+    e.preventDefault();
+    navigate(pos+(e.key==='ArrowRight'?1:-1));
+  }
+});
+$('.scene').addEventListener('touchstart',e=>down=e.touches[0]?.clientX,{passive:true});
+$('.scene').addEventListener('touchend',e=>{
+  if(down!=null){
+    const dx=e.changedTouches[0].clientX-down;
+    if(Math.abs(dx)>55)navigate(pos+(dx<0?1:-1));
+  }
+  down=null;
+},{passive:true});
+show();
+</script>
+</body>
+</html>

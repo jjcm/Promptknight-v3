@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "NightMotorPrediction.h"
 #include "NightRebound.h"
+#include "NightSoundDrive.h"
 #include "NightBuggy.generated.h"
 
 
@@ -72,6 +73,7 @@ public:
     bool LeaveRider(ANightFighter& F,bool Forced=false);
     void SetLayout(int Seats);
     int Seats() const {return Capacity;}
+    bool Special() const {return Edition;}
     int FreeSeat() const;
     int Riders() const;
     int Aboard() const {return Riders()+PracticeSkins.Num();}
@@ -98,6 +100,7 @@ public:
     bool CanUse(const ANightFighter& F) const;
     UPROPERTY(Replicated) int32 HP=MaxHP;
     UPROPERTY(Replicated) int32 Livery=0;
+    UPROPERTY(Replicated) bool Edition=false;
     UPROPERTY(ReplicatedUsing=OnRep_Driver) TObjectPtr<ANightFighter> Driver;
     UPROPERTY(ReplicatedUsing=OnRep_Motor) FNightMotorFrame Motor;
     UFUNCTION() void OnRep_Motor();
@@ -131,6 +134,13 @@ private:
     UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> SeatBacks;
     UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> Wheels;
     UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> Engine;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> RunningLights;
+    UPROPERTY(Transient) TObjectPtr<class USpotLightComponent> Beams;
+    int Lamps=-1,Crushed=0;
+    float LightCheck=0;
+    bool Dusk=false;
+    void RoadLights(float Dt,double Distance,bool Show);
+    void Crumple(double Distance);
     bool Air=false,Ready=false,DistantWheels=false,FreshSeat=false;
     struct FOrbit
     {
@@ -140,9 +150,10 @@ private:
     FRotator Angle=FRotator::ZeroRotator;
     FVector Offset=FVector::ZeroVector;
     FRotator Bank=FRotator::ZeroRotator;
-    float Steering=0,Pace=0,Fall=0,Spin=0,Spring=0,AtRest=0,UntilHit=0,Quiet=0;
+    FNightDriveSound DriveMix;
+    float Steering=0,Pace=0,Fall=0,Spin=0,Spring=0,AtRest=0,UntilHit=0;
     float Slip=0,Grip=0;
-    float Charge=1,Cool=0,Plume=0,Throttle=0,SmokeTime=0;
+    float Charge=1,Cool=0,Plume=0,SmokeTime=0;
     bool Burning=false,Exhausted=false;
     void Reservoir(float Dt,bool Request);
     float Touchdown=0,LandingCooldown=0;

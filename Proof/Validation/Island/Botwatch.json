@@ -1,0 +1,762 @@
+[
+  {
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "fixture": "NightBotCrew",
+    "hz": 30,
+    "rescue_sec": 2.17,
+    "seed": 1324
+  },
+  {
+    "fixture": "NightRivals",
+    "hz": 30,
+    "navigation": {
+      "closer": 1531,
+      "farther": 517,
+      "trips": 2048
+    },
+    "retreats_per_10000": 5056,
+    "seed": 1324
+  },
+  {
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "elapsed_sec": 8.07,
+    "fixture": "NightBotBypass",
+    "hz": 30,
+    "seed": 1324
+  },
+  {
+    "aggregate": {
+      "cleared": 0,
+      "hammer_hits": 0,
+      "latch_pickups": 508,
+      "opened": 321,
+      "openers": 94,
+      "trips": 360
+    },
+    "alive": {
+      "120": 74,
+      "180": 48,
+      "240": 35,
+      "300": 33,
+      "360": 26,
+      "420": 18,
+      "480": 14,
+      "540": 10,
+      "600": 8,
+      "660": 7,
+      "720": 5,
+      "780": 4
+    },
+    "counts": {
+      "active": 99,
+      "ambush": 8,
+      "ambushed": 50,
+      "armed": 97,
+      "avoided": 10,
+      "boardedTrain": 1,
+      "boost": 31,
+      "bypass": 12,
+      "contest": 11,
+      "crouch": 91,
+      "dismounted": 43,
+      "drove": 43,
+      "duel": 55,
+      "eventOpen": 6,
+      "fired": 97,
+      "guard": 3,
+      "healing": 27,
+      "heard": 99,
+      "lookout": 8,
+      "looted": 94,
+      "open": 94,
+      "opening": 3,
+      "pursuit": 18,
+      "ramApproach": 8,
+      "rareGun": 26,
+      "rendezvous": 49,
+      "reroute": 13,
+      "retreat": 37,
+      "route": 96,
+      "slide": 81,
+      "spotted": 99,
+      "stocked": 41,
+      "zipline": 1
+    },
+    "finished": true,
+    "headless_wall_by_alive": {
+      "1-24": {
+        "frames": 13684,
+        "p50_ms": 1.79,
+        "p95_ms": 2.85
+      },
+      "25-74": {
+        "frames": 7362,
+        "p50_ms": 4.19,
+        "p95_ms": 5.11
+      },
+      "75+": {
+        "frames": 1241,
+        "p50_ms": 6.53,
+        "p95_ms": 7.85
+      }
+    },
+    "hz": 30,
+    "last_tick": 824,
+    "remaining": 1,
+    "role_actions": {
+      "Collector": {
+        "stocked": 8
+      },
+      "Coward": {
+        "avoided": 10
+      },
+      "Daredevil": {
+        "drove": 7
+      },
+      "Hunter": {
+        "pursuit": 18
+      },
+      "Opportunist": {
+        "opening": 3
+      },
+      "Rat": {
+        "ambush": 8
+      },
+      "Sniper": {
+        "lookout": 8
+      }
+    },
+    "roles": {
+      "Collector": 16,
+      "Coward": 11,
+      "Daredevil": 18,
+      "Hunter": 23,
+      "Opportunist": 8,
+      "Rat": 10,
+      "Sniper": 13
+    },
+    "seed": 1324,
+    "sprint_within_13m_outside_combat": {
+      "longest_sec": 11.0,
+      "over_20_sec": 0
+    },
+    "stationary_outside_combat": {
+      "longest_sec": 15.0,
+      "over_20_sec": 0
+    }
+  },
+  {
+    "aggregate": {
+      "cleared": 0,
+      "hammer_hits": 0,
+      "latch_pickups": 507,
+      "opened": 319,
+      "openers": 95,
+      "trips": 357
+    },
+    "alive": {
+      "120": 92,
+      "180": 55,
+      "240": 43,
+      "300": 38,
+      "360": 33,
+      "420": 29,
+      "480": 24,
+      "540": 20,
+      "600": 16,
+      "660": 12,
+      "720": 10,
+      "780": 7,
+      "840": 5,
+      "900": 2
+    },
+    "counts": {
+      "active": 99,
+      "ambush": 18,
+      "ambushed": 53,
+      "armed": 99,
+      "avoided": 10,
+      "boardedTrain": 1,
+      "boost": 20,
+      "bypass": 15,
+      "contest": 7,
+      "crouch": 98,
+      "dismounted": 38,
+      "drove": 38,
+      "duel": 56,
+      "eventOpen": 5,
+      "fired": 98,
+      "guard": 3,
+      "healing": 39,
+      "heard": 99,
+      "lookout": 6,
+      "looted": 95,
+      "open": 95,
+      "opening": 6,
+      "pursuit": 19,
+      "ramApproach": 8,
+      "rareGun": 30,
+      "rendezvous": 47,
+      "reroute": 19,
+      "retreat": 42,
+      "route": 96,
+      "slide": 90,
+      "spotted": 98,
+      "stocked": 40,
+      "zipline": 2
+    },
+    "finished": true,
+    "headless_wall_by_alive": {
+      "1-24": {
+        "frames": 13631,
+        "p50_ms": 2.32,
+        "p95_ms": 3.37
+      },
+      "25-74": {
+        "frames": 10228,
+        "p50_ms": 3.68,
+        "p95_ms": 4.77
+      },
+      "75+": {
+        "frames": 1536,
+        "p50_ms": 6.55,
+        "p95_ms": 7.42
+      }
+    },
+    "hz": 30,
+    "last_tick": 936,
+    "remaining": 1,
+    "role_actions": {
+      "Collector": {
+        "stocked": 7
+      },
+      "Coward": {
+        "avoided": 10
+      },
+      "Daredevil": {
+        "drove": 5
+      },
+      "Hunter": {
+        "pursuit": 19
+      },
+      "Opportunist": {
+        "opening": 6
+      },
+      "Rat": {
+        "ambush": 18
+      },
+      "Sniper": {
+        "lookout": 6
+      }
+    },
+    "roles": {
+      "Collector": 15,
+      "Coward": 10,
+      "Daredevil": 15,
+      "Hunter": 19,
+      "Opportunist": 11,
+      "Rat": 18,
+      "Sniper": 11
+    },
+    "seed": 444,
+    "sprint_within_13m_outside_combat": {
+      "longest_sec": 21.0,
+      "over_20_sec": 1
+    },
+    "stationary_outside_combat": {
+      "longest_sec": 18.0,
+      "over_20_sec": 0
+    }
+  },
+  {
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "drive": {
+      "gap_m": 9.82,
+      "peak_kph": 116.78,
+      "remaining_hp": 460,
+      "travel_m": 157.81
+    },
+    "fixture": "NightBotDrive",
+    "hz": 30,
+    "seed": 1324
+  },
+  {
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "fixture": "NightBotRam",
+    "hz": 30,
+    "ram": {
+      "damage": 120,
+      "peak_kph": 112.04
+    },
+    "seed": 1324
+  },
+  {
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "elapsed_sec": 24.57,
+    "fixture": "NightBotCargo",
+    "hz": 30,
+    "seed": 1324
+  },
+  {
+    "cable_sweeps": {
+      "blocked": 0,
+      "routes": 16
+    },
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "elapsed_sec": 17.63,
+    "fixture": "NightBotTrain",
+    "hz": 30,
+    "seed": 444
+  },
+  {
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "elapsed_sec": 6.77,
+    "fixture": "NightBotTraverse",
+    "hz": 30,
+    "seed": 1324
+  },
+  {
+    "crew_actions": {
+      "active": 99,
+      "drove": 19,
+      "mantle": 0,
+      "passenger": 0,
+      "passengerFire": 0,
+      "ramApproach": 2,
+      "revived": 11
+    },
+    "crews": {
+      "callouts": 59,
+      "downs": 66,
+      "party": 2,
+      "passengers": 0,
+      "rescuers": 35,
+      "revives": 25,
+      "surviving": 28
+    },
+    "fixture": "NightBotScrim",
+    "hz": 30,
+    "seed": 444
+  },
+  {
+    "crew_actions": {
+      "active": 99,
+      "drove": 21,
+      "mantle": 1,
+      "passenger": 4,
+      "passengerFire": 0,
+      "ramApproach": 3,
+      "revived": 10
+    },
+    "crews": {
+      "callouts": 58,
+      "downs": 68,
+      "party": 3,
+      "passengers": 4,
+      "rescuers": 34,
+      "revives": 19,
+      "surviving": 31
+    },
+    "fixture": "NightBotScrim",
+    "hz": 30,
+    "seed": 2760
+  },
+  {
+    "crew_actions": {
+      "active": 99,
+      "drove": 25,
+      "mantle": 0,
+      "passenger": 5,
+      "passengerFire": 5,
+      "ramApproach": 5,
+      "revived": 13
+    },
+    "crews": {
+      "callouts": 78,
+      "downs": 58,
+      "party": 4,
+      "passengers": 5,
+      "rescuers": 31,
+      "revives": 18,
+      "surviving": 48
+    },
+    "fixture": "NightBotScrim",
+    "hz": 30,
+    "seed": 1324
+  },
+  {
+    "aggregate": {
+      "cleared": 0,
+      "hammer_hits": 0,
+      "latch_pickups": 503,
+      "opened": 312,
+      "openers": 95,
+      "trips": 349
+    },
+    "alive": {
+      "120": 80,
+      "180": 49,
+      "240": 36,
+      "300": 31,
+      "360": 27,
+      "420": 22,
+      "480": 15,
+      "540": 13,
+      "600": 11,
+      "660": 8,
+      "720": 8,
+      "780": 4,
+      "840": 3,
+      "900": 3
+    },
+    "counts": {
+      "active": 99,
+      "ambush": 13,
+      "ambushed": 52,
+      "armed": 98,
+      "avoided": 8,
+      "boost": 23,
+      "bypass": 15,
+      "contest": 5,
+      "crouch": 94,
+      "dismounted": 35,
+      "drove": 35,
+      "duel": 72,
+      "eventOpen": 5,
+      "fired": 97,
+      "guard": 3,
+      "healing": 39,
+      "heard": 99,
+      "lookout": 5,
+      "looted": 95,
+      "open": 95,
+      "opening": 8,
+      "pursuit": 17,
+      "ramApproach": 2,
+      "rareGun": 32,
+      "rendezvous": 46,
+      "reroute": 12,
+      "retreat": 42,
+      "route": 96,
+      "slide": 88,
+      "spotted": 99,
+      "stocked": 37
+    },
+    "finished": true,
+    "headless_wall_by_alive": {
+      "1-24": {
+        "frames": 13192,
+        "p50_ms": 3.52,
+        "p95_ms": 5.0
+      },
+      "25-74": {
+        "frames": 6196,
+        "p50_ms": 5.13,
+        "p95_ms": 6.47
+      },
+      "75+": {
+        "frames": 1083,
+        "p50_ms": 8.21,
+        "p95_ms": 9.46
+      }
+    },
+    "hz": 24,
+    "last_tick": 938,
+    "remaining": 1,
+    "role_actions": {
+      "Collector": {
+        "stocked": 6
+      },
+      "Coward": {
+        "avoided": 8
+      },
+      "Daredevil": {
+        "drove": 5
+      },
+      "Hunter": {
+        "pursuit": 17
+      },
+      "Opportunist": {
+        "opening": 8
+      },
+      "Rat": {
+        "ambush": 13
+      },
+      "Sniper": {
+        "lookout": 5
+      }
+    },
+    "roles": {
+      "Collector": 11,
+      "Coward": 8,
+      "Daredevil": 16,
+      "Hunter": 22,
+      "Opportunist": 17,
+      "Rat": 14,
+      "Sniper": 11
+    },
+    "seed": 2760,
+    "sprint_within_13m_outside_combat": {
+      "longest_sec": 13.0,
+      "over_20_sec": 0
+    },
+    "stationary_outside_combat": {
+      "longest_sec": 15.0,
+      "over_20_sec": 0
+    }
+  },
+  {
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "elapsed_sec": 24.58,
+    "fixture": "NightBotCargo",
+    "hz": 24,
+    "seed": 1324
+  },
+  {
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "elapsed_sec": 6.75,
+    "fixture": "NightBotTraverse",
+    "hz": 24,
+    "seed": 1324
+  },
+  {
+    "cable_sweeps": {
+      "blocked": 0,
+      "routes": 16
+    },
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "elapsed_sec": 17.67,
+    "fixture": "NightBotTrain",
+    "hz": 24,
+    "seed": 444
+  },
+  {
+    "aggregate": {
+      "cleared": 0,
+      "hammer_hits": 0,
+      "latch_pickups": 490,
+      "opened": 303,
+      "openers": 93,
+      "trips": 355
+    },
+    "alive": {
+      "120": 69,
+      "180": 45,
+      "240": 35,
+      "300": 32,
+      "360": 29,
+      "420": 24,
+      "480": 15,
+      "540": 11,
+      "600": 7,
+      "660": 5,
+      "720": 4,
+      "780": 3,
+      "840": 2
+    },
+    "counts": {
+      "active": 99,
+      "ambush": 12,
+      "ambushed": 50,
+      "armed": 96,
+      "avoided": 10,
+      "boardedTrain": 1,
+      "boost": 25,
+      "bypass": 18,
+      "contest": 6,
+      "crouch": 87,
+      "dismounted": 39,
+      "drove": 40,
+      "duel": 61,
+      "eventOpen": 5,
+      "fired": 92,
+      "guard": 3,
+      "healing": 33,
+      "heard": 98,
+      "lookout": 2,
+      "looted": 93,
+      "open": 93,
+      "opening": 10,
+      "pursuit": 16,
+      "ramApproach": 8,
+      "rareGun": 29,
+      "rendezvous": 54,
+      "reroute": 21,
+      "retreat": 51,
+      "route": 96,
+      "slide": 82,
+      "spotted": 96,
+      "stocked": 40,
+      "zipline": 3
+    },
+    "finished": true,
+    "headless_wall_by_alive": {
+      "1-24": {
+        "frames": 27682,
+        "p50_ms": 1.43,
+        "p95_ms": 2.13
+      },
+      "25-74": {
+        "frames": 18389,
+        "p50_ms": 2.42,
+        "p95_ms": 3.49
+      },
+      "75+": {
+        "frames": 2966,
+        "p50_ms": 4.2,
+        "p95_ms": 5.15
+      }
+    },
+    "hz": 60,
+    "last_tick": 885,
+    "remaining": 1,
+    "role_actions": {
+      "Collector": {
+        "stocked": 2
+      },
+      "Coward": {
+        "avoided": 10
+      },
+      "Daredevil": {
+        "drove": 5
+      },
+      "Hunter": {
+        "pursuit": 16
+      },
+      "Opportunist": {
+        "opening": 10
+      },
+      "Rat": {
+        "ambush": 12
+      },
+      "Sniper": {
+        "lookout": 2
+      }
+    },
+    "roles": {
+      "Collector": 11,
+      "Coward": 13,
+      "Daredevil": 15,
+      "Hunter": 18,
+      "Opportunist": 18,
+      "Rat": 15,
+      "Sniper": 9
+    },
+    "seed": 72613,
+    "sprint_within_13m_outside_combat": {
+      "longest_sec": 9.0,
+      "over_20_sec": 0
+    },
+    "stationary_outside_combat": {
+      "longest_sec": 14.0,
+      "over_20_sec": 0
+    }
+  },
+  {
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "drive": {
+      "gap_m": 9.85,
+      "peak_kph": 116.78,
+      "remaining_hp": 460,
+      "travel_m": 157.78
+    },
+    "fixture": "NightBotDrive",
+    "hz": 60,
+    "seed": 1324
+  },
+  {
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "fixture": "NightBotRam",
+    "hz": 60,
+    "ram": {
+      "damage": 120,
+      "peak_kph": 112.04
+    },
+    "seed": 1324
+  },
+  {
+    "cable_sweeps": {
+      "blocked": 0,
+      "routes": 16
+    },
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "elapsed_sec": 16.3,
+    "fixture": "NightBotTrain",
+    "hz": 60,
+    "seed": 1324
+  },
+  {
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "elapsed_sec": 8.32,
+    "fixture": "NightBotBypass",
+    "hz": 60,
+    "seed": 1324
+  },
+  {
+    "convoy": {
+      "max_offset_cm": 236.0,
+      "metres": 2451.44,
+      "samples": 862
+    },
+    "fixture": "NightBotCrew",
+    "hz": 60,
+    "rescue_sec": 2.32,
+    "seed": 1324
+  }
+]

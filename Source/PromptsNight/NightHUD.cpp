@@ -1,4 +1,6 @@
 #include "NightHUD.h"
+#include "NightProfiling.h"
+#include "NightUpdate.h"
 #include "NightCanvas.h"
 #include "NightPilot.h"
 #include "NightRules.h"
@@ -25,6 +27,7 @@ FString ANightHUD::Target(FVector2D At,FVector2D* Normalized) const
 }
 void ANightHUD::DrawHUD()
 {
+    NIGHT_TIMED_SCOPE(HUD);
     Super::DrawHUD();
     Pilot=Cast<ANightPilot>(PlayerOwner);
     if(!Pilot || (Pilot->CleanPlate && !Pilot->MalletTarget) || Pilot->IsReview() || !Canvas || !Pilot->Book)return;
@@ -48,6 +51,7 @@ void ANightHUD::DrawHUD()
     // the same art that macOS used during startup. Poll the fence, never
     // block the game thread. Menu actions can dismiss the reveal immediately.
     auto& Locker=*Pilot->Book;
+    if(Pilot->Patch && Locker.SawOpening && GameState->Phase==ENightPhase::Lobby)Pilot->Patch->Confirm();
     if(Locker.SawOpening)return;
     const bool Main=GameState->Phase==ENightPhase::Lobby && Pilot->Screen==ENightScreen::Play &&
         Pilot->Modal==ENightPopup::None && Pilot->PrintStyle<0 && Pilot->Stage;
@@ -64,6 +68,7 @@ void ANightHUD::DrawHUD()
     if(NewFrame && Presented>=6 && Reveal<0 && FirstScene && FirstScene->IsFenceComplete() && !Pilot->Stage->Changing)
     {
         FirstScene.Reset();
+        if(Pilot->Patch)Pilot->Patch->Confirm();
         Reveal=0;
         UE_LOG(LogTemp,Display,TEXT("Night lobby reached display queue at frame %d"),Presented);
     }

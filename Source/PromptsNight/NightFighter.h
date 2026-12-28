@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "NightTraversal.h"
 #include "NightRules.h"
+#include "NightHandling.h"
 #include "NightVictory.h"
 #include "NightCourse.h"
 #include "NightHouseRoute.h"
@@ -22,6 +23,7 @@ class ANightSupply;
 class ANightChest;
 class ANightMode;
 class ANightBuggy;
+class ANightEvent;
 
 // Damage is authoritative. Cumulative deltas preserve the difference between
 // armour and health if several pellets or attacks arrive in one net update.
@@ -63,6 +65,11 @@ public:
     UFUNCTION() void OnRep_Downed();
     static constexpr int DownPool=100,ReviveHealth=35;
     bool ReadyToFire() const;
+    float FiringCone() const;
+    bool ShoulderCheck(const FVector& Velocity);
+    bool CheckedSlide=false;
+    float LastBump=-2.f;
+    FNightBloom Bloom;
     FNightGun WeaponStats() const
     {
         return Gear.IsValidIndex(Gun)?NightRules::RankedGun(Gun,Gear[Gun].Tier,Gear[Gun].Variant):NightRules::Gun(Gun);
@@ -77,9 +84,18 @@ public:
     float PullProgress() const {int Code=Pace()>>9;return Code>=64?(Code-64)/63.f:-1.f;}
     float PullPose() const {return Catch.Phase>=0.f?Catch.Phase:PullProgress();}
     bool Passenger() const;
+    bool Zipline() const {return Cable!=nullptr;}
+    void StartCable(ANightEvent& Line,bool FromTop);
+    void EndCable(bool JumpOff=false);
+    void SlideCable(float Dt);
+    UFUNCTION() void OnRep_Cable();
+    UPROPERTY(ReplicatedUsing=OnRep_Cable) TObjectPtr<ANightEvent> Cable;
+    UPROPERTY(Replicated) float CableTime=-1;
+    UPROPERTY(Replicated) bool FromHigh=false;
+    float CableT=-1;
     bool CanUseGun() const {return !HandsBusy() || Passenger();}
     void WeaponClock();
-    bool HandsBusy() const {return Downed || Helping || PullProgress()>=0 || Ride!=nullptr;}
+    bool HandsBusy() const {return Downed || Helping || PullProgress()>=0 || Ride!=nullptr || Zipline();}
     UPROPERTY(ReplicatedUsing=OnRep_Ride) TObjectPtr<ANightBuggy> Ride;
     UPROPERTY(Replicated) uint16 DriveTicket=0;
     UPROPERTY(Replicated) uint16 SeatHeading=0;
@@ -137,6 +153,23 @@ public:
     UPROPERTY(Replicated) FString Alias;
     UPROPERTY(Replicated) FString Skin;
     UPROPERTY(Replicated) bool Bot=false;
+    // Bot squads exist only on the authority. Guard posts are visible on
+    // clients so they can distinguish the three caravan escorts.
+    uint8 BotSquad=0;
+    UPROPERTY(Replicated) uint8 GuardPost=0;
+    // At most one rival per pilot. Duplicate outfits in a field never
+    // qualify a second, unrelated bot for a recovery.
+    UPROPERTY(Replicated) FString PursuedBy;
+    UPROPERTY(Replicated) uint8 CrownRank=0;
+    bool IsGuard() const {return GuardPost!=0;}
+    bool SameSide(const ANightFighter& Other,const ANightState& State) const
+    {
+        if(this==&Other)return true;
+        if(Bot || Other.Bot)return Bot && Other.Bot && BotSquad && BotSquad==Other.BotSquad;
+        return State.Squad(User,Other.User);
+    }
+    bool WasGuard=false;
+    FVector GuardSpot=FVector::ZeroVector;
     UPROPERTY(Replicated) int32 Health=100;
     UPROPERTY(Replicated) bool Helping=false;
     void Investigate(FVector PlaceOfInterest,float Duration,bool Incoming=false);
@@ -261,7 +294,7 @@ private:
     uint16 LoadedFeet=0;
     uint32 ContactSerial=0;
     void UpdateWard();
-    float WardAge=0.f;
+    float WardAge=0.f,SurfaceFlash=-20.f,SurfaceHeat=0.f;
     bool Glowing=false;
     FVector WardOrigin=FVector::ZeroVector;
     bool Lifting=false,Departed=false;

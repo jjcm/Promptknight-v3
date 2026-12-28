@@ -63,6 +63,8 @@ bool ANightStage::LineUp(ANightPilot* Pilot)
         Pad->SetRelativeLocationAndRotation(Pos,FQuat::Identity);
         Pad->SetRelativeScale3D(FVector(Span*Unit/312.,Span*Unit/312.,.48));
         const FString Skin=I?Group.Members[I]->Skin:Pilot->ActiveSkin();
+        const auto* Local=!I && Pilot->Book?Pilot->Book->Find(Skin):nullptr;
+        FinishDisc(I,I?FNightLegacy::Trim(Group.Members[I]->Crowns):Local?Local->Trim():0,Pilot->Decor);
         const bool Ready=!Skin.IsEmpty() && Closet->Loaded(Skin) && (!I || Pilot->Service->HasSyncedSkin(Skin)) && Actor->Dress(Skin);
         if(Actor->bHiddenInGame==Ready)Actor->SetHiddenInGame(!Ready,true);
         if(!Ready)continue;

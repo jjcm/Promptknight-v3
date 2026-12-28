@@ -4,6 +4,7 @@
 #include "GameFramework/PlayerController.h"
 #include "NightRules.h"
 #include "NightOuting.h"
+#include "NightHandling.h"
 #include "NightVideo.h"
 #include "NightStream.h"
 #include "NightPilot.generated.h"
@@ -14,6 +15,7 @@ class ANightSupply;
 class ANightAmbulance;
 class UNightBook;
 class UNightForge;
+class UNightUpdate;
 class UNightOnline;
 
 USTRUCT()
@@ -228,7 +230,7 @@ public:
     UFUNCTION(Client,Reliable) void ClientPickup(const FString& Line,bool Legendary);
     UFUNCTION(Client,Reliable) void ClientDeploy(const FString& Ticket,const FString& Key,int32 Field);
     UFUNCTION(Client,Reliable) void ClientSquadWatching(const FString& Ticket);
-    UFUNCTION(Client,Reliable) void ClientResult(const FString& Ticket,int32 Place,int32 Field,int32 Takedowns,const FString& Responsible,const TArray<FNightRoundLine>& Rows,int32 Seconds);
+    UFUNCTION(Client,Reliable) void ClientResult(const FString& Ticket,int32 Place,int32 Field,int32 Takedowns,const FString& Responsible,const TArray<FNightRoundLine>& Rows,int32 Seconds,const FString& Recovered);
     UFUNCTION(Client,Reliable) void ClientBlend(const FString& Key,const FString& Name);
     UFUNCTION(Client,Unreliable) void ClientHit(ANightFighter* Target,uint8 Blocked,uint8 Lost,bool Critical,bool Down,bool Broken,bool Knock);
     UFUNCTION(Client,Unreliable) void ClientHurt(FVector_NetQuantize From,float Amount);
@@ -236,6 +238,8 @@ public:
 
     // Authority records identity and only distributes a player's selected skin.
     FString User,Display,Requested,SkinTitle,Warmed,ConfirmedTicket;
+    FString RivalSkin,RecoveredSkin;
+    uint8 CrownRank=0;
     int PreparedCount=0;
     float StageAge=0;
     TSet<FString> HasAssets;
@@ -248,6 +252,7 @@ public:
     UPROPERTY(Transient) TObjectPtr<ANightStage> Stage;
     UPROPERTY(Transient) TObjectPtr<UNightBook> Book;
     UPROPERTY(Transient) TObjectPtr<UNightForge> Forge;
+    UPROPERTY(Transient) TObjectPtr<UNightUpdate> Patch;
     UPROPERTY(Transient) TObjectPtr<UNightOnline> Service;
     bool SquadWatching=false;
     TWeakObjectPtr<ANightFighter> Spectating;
@@ -273,7 +278,7 @@ public:
     bool ShowingBurst() const {return Position>1 && Time()-ResultTime<.82f;}
     int ShieldNumber=0;
     TWeakObjectPtr<ANightFighter> HitTarget;
-    float BreakTime=-20,ResultTime=-20;
+    float BreakTime=-20,ResultTime=-20,BlendStarted=-1;
     bool KillFlag=false,KnockFlag=false,CriticalFlag=false,SelectingAll=false,MouseHold=false;
     float StudioTime=0,StudioRate=1,Orbit=25,Tilt=6,Dolly=1,Decor=0,PageAge=0;
     FNightVideo DisplayOptions;
@@ -283,6 +288,7 @@ public:
     float LastSpawn=-10,JoinAge=0,GripTime=0,LastBookmark=0;
     FVector2D LastMouse=FVector2D::ZeroVector;
     FString Drag,Hovered;
+    EMouseCursor::Type RequestedCursor=EMouseCursor::None;
     FVector2D AimOffset=FVector2D::ZeroVector;
     FVector2D Mark=FVector2D::ZeroVector;
     bool HasMark=false,TravelTip=false;
@@ -302,8 +308,7 @@ private:
     FString LastPlayerKey,LastWarm,WarmingFor;
     TWeakObjectPtr<ANightFighter> Arrival;
     int WarmFrames=0;
-    FRotator RecoilVelocity=FRotator::ZeroRotator;
-    float RecoilTime=-1;
+    FNightRecoil Recoil;
     bool NeedLobby=false;
     float ReturnAge=0;
     double LastClick=0;
@@ -321,5 +326,5 @@ private:
 // Wire values used by both local input and the offscreen match driver.
 namespace NightKeys
 {
-    enum { Take, Reload, Cycle, Restore, Mallet, Swing, ExitRide };
+    enum { Take, Reload, Cycle, Restore, Mallet, Swing, ExitRide, LeaveCable };
 }

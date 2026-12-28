@@ -13,7 +13,8 @@ material('M_Ward',used_with_skeletal_mesh=True,blend_mode=u.BlendMode.BLEND_TRAN
 prop(calc("return normalize(Eye-Here)*.68;",dict(Eye=node("CameraPositionWS"),Here=node("WorldPosition"))),'WORLD_POSITION_OFFSET')
 glow=calc((here/'Ward.ush').read_text(),dict(
      Pos=node('WorldPosition'),Origin=vector('Strike',(0.,0.,0.,1.)),Eye=node('CameraVectorWS'),
-     Axis=node('PixelNormalWS'),Life=scalar('Age',0.),Cracked=scalar('Cracked',0.)),4)
+     Axis=node('PixelNormalWS'),Life=scalar('Age',0.),Cracked=scalar('Cracked',0.),
+     Side=vector('Direction',(0.,0.,1.,1.)),Heat=scalar('Heat',0.)),4)
 prop(calc('return Surface.rgb;',dict(Surface=glow)),'EMISSIVE_COLOR')
 prop(calc('return Surface.a;',dict(Surface=glow),1),'OPACITY')
 save()

@@ -48,7 +48,7 @@ def weather():
                 Ring=whole('Ring',(0.,0.,0.,0.)),Wind=whole('Wind',(.309,.1418,2400.,1.)),
                 Eye=whole('Eye',(1.7778,.0007,.46,70.)))
 def marks():
-    return dict(weather(),Corner=node('TextureCoordinate',coordinate_index=0),
+    return dict(weather(),Front=whole('Front',(0.,0.,0.,0.)),Corner=node('TextureCoordinate',coordinate_index=0),
                 Chart=node('TextureCoordinate',coordinate_index=1),Dice=node('TextureCoordinate',coordinate_index=2),
                 Heart=whole('Heart',(0.,0.,0.,0.)),Box=whole('Box',(2500.,2500.,1800.,0.)))
 

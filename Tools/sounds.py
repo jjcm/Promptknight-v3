@@ -1,6 +1,6 @@
 """Import original 48 kHz waves without prompting in the Unreal commandlet."""
 from pathlib import Path
-import json,wave
+import re,wave
 import unreal as u
 home=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 # These two masters score the proof movie and have no in-game cue.
@@ -17,6 +17,10 @@ motor_loops={'MotorLow','MotorHigh','TyreRush'}
 slides={'PowderGlide','TrailGlide'}
 landscape={'CofferNear','Squall'}|slides|motor_loops|set('MotorBreak MotorBump MotorOff MotorOn Handhold VaultTop WindBack PowerSlide'.split())
 impacts=set('WoodTick GlassTick MasonTick SoftTick FellWood FellReed FellSalt FellCap'.split())
+catalog=(home/'Source/PromptsNight/NightSoundBank.inl').read_text()
+mix=re.findall(r'^NIGHT_CUE\((\w+), (Mono|Stereo), (Once|Loop)\)$',catalog,re.M)
+mix_names={name for name,channels,play in mix}
+assert mix and len(mix_names)==len(mix)==catalog.count('NIGHT_CUE(')
 cmd=u.SystemLibrary.get_command_line()
 selected=set()
 if '-NightWorkshopAudio' in cmd:selected.update(workshop)
@@ -25,16 +29,33 @@ if '-NightTreadAudio' in cmd:selected.update(tread)
 if '-NightTravelAudio' in cmd:selected.update(landscape)
 if '-NightSlideAudio' in cmd:selected.update(slides)
 if '-NightDuelAudio' in cmd:selected.update({'LanternA','LanternB'})
+if '-NightMixAudio' in cmd:selected.update(mix_names)
+if '-NightMixOnly' in cmd:
+    # Reimporting a package can change the binary even for identical PCM.
+    # Limit a small sound fix to the requested packages and fail closed.
+    subset=re.search(r'(?:^|\s)-NightMixOnly=([A-Za-z0-9]+(?:,[A-Za-z0-9]+)*)(?:\s|$)',cmd)
+    if not subset or '-NightMixAudio' in cmd:
+        raise ValueError('Use -NightMixOnly=CueA,CueB by itself')
+    keys=set(subset[1].split(','))
+    if not keys<=mix_names:raise ValueError(f'Unknown sound cues {sorted(keys-mix_names)}')
+    selected.update(keys)
 if '-NightChestAudio' in cmd:selected.add('CofferNear')
 if '-NightStreamAudio' in cmd:selected.update({'Vale2','Brook'})
 if '-NightImpactAudio' in cmd:selected.update(impacts)
 if '-NightReportAudio' in cmd:
     selected.update({f'Shot{g}{s}' for g in range(5) for s in ('','B','C')}|{f'Distant{i}' for i in range(5)})
 if '-NightCombatAudio' in cmd:selected.update({'WardTap','WardCrack','HealthHit','NovaOut','GoldRise'})
-if selected: files=[f for f in files if f.stem in selected]
+if selected:
+    if '-NightMixOnly' in cmd and selected!=keys:
+        raise ValueError('Do not combine partial and group import flags')
+    files=[f for f in files if f.stem in selected]
+    absent=selected-{f.stem for f in files}
+    if absent:raise FileNotFoundError(f'Missing source WAVs {sorted(absent)}')
 dest='/Game/Sound'
 stereo={'HouseLights','LastFerry','LanternA','LanternB','Shoreline','Aloft','Squall'}|habitats
 loop=stereo|motor_loops|slides|{'CofferNear'}
+stereo.update(name for name,channels,play in mix if channels=='Stereo')
+loop.update(name for name,channels,play in mix if play=='Loop')
 lib=u.EditorAssetLibrary
 tools=u.AssetToolsHelpers.get_asset_tools()
 lib.make_directory(dest)
@@ -61,5 +82,5 @@ for task,file in zip(tasks,files):
     assert lib.save_loaded_asset(sound,False)
     names.append(file.stem)
 if selected:assert selected==set(names)
-else:assert (workshop|loop|tread|landscape|impacts).issubset(names) and len(names)>=104
+else:assert (workshop|loop|tread|landscape|impacts|mix_names).issubset(names) and len(names)>=104
 u.log('Sounds verified '+str(len(names))+' original cues')

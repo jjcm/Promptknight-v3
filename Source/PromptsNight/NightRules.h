@@ -162,7 +162,8 @@ namespace NightRules
         StormElimination,
         Departure,
         DeepWater,
-        MotorElimination
+        MotorElimination,
+        BarrelElimination
     };
     static_assert(StormElimination==8 && DeepWater==10 && MotorElimination==11);
     constexpr int Pistol=0, SMG=1, Rifle=2, Shotgun=3, Sniper=4, Ammo=5, Tonic=6, Armor=7;

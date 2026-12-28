@@ -14,10 +14,11 @@ def files(root,tag):
     p.mkdir(parents=True,exist_ok=True,mode=0o700)
     return p/(tag+'.session'),p/(tag+'.code')
 
-def configure(n,size,profile):
+def configure(n,size,accounts):
     names=['indigo','juniper','rust','cobalt','pea','alder','honey','squall'][:n]
     # Leave a hashing slot free on the small VPS for real players.
-    accounts=[login(name,True) for name in names]
+    for name in names:
+        accounts.append(login(name,True))
     for cfg,s in accounts:
         assert cfg['username'].startswith('pkqa_') and cfg['email'].endswith('@example.test')
         view=request(s,'social?game=1')
@@ -41,7 +42,6 @@ def configure(n,size,profile):
             request(s,'friends',dict(action='accept',username=target['username']))
         request(ls,'party?game=1',dict(action='invite',username=profile['username']))
         request(s,'party?game=1',dict(action='accept',username=target['username']))
-    return accounts
 
 def cli():
     parser=argparse.ArgumentParser()
@@ -50,6 +50,9 @@ def cli():
     parser.add_argument('--party',type=int,default=2,choices=range(1,5))
     parser.add_argument('--render',type=int,default=1)
     parser.add_argument('--app',type=Path)
+    parser.add_argument('--linux-stage',help='Absolute path to the Linux Development directory on the trusted Sabin builder')
+    parser.add_argument('--linux-client',type=int,help='Launch this zero-based QA client on Sabin')
+    parser.add_argument('--linux-cpus',default='12-15')
     parser.add_argument('--skin',default='guest_fiddle')
     parser.add_argument('--timeout',type=int,default=205)
     parser.add_argument('--mode',choices=('online','onlineprofile','linkgame','onlinesolo'),default='online')
@@ -63,6 +66,10 @@ def cli():
     parser.add_argument('--wide',action='store_true',help='Use an ultrawide display for the first client')
     args=parser.parse_args()
     if not 1<=args.seed<=2147483647:parser.error('--seed must be between 1 and 2147483647')
+    if args.linux_client is not None or args.linux_stage:
+        if (not args.app or not args.linux_stage or args.linux_client not in range(args.clients)
+                or args.clients<2 or args.mode!='online' or args.closing):
+            parser.error('Linux QA needs --app, --linux-stage and --linux-client with at least two online players, without --closing')
     if args.closing:
         assert args.mode=='online' and args.clients==4 and args.party==2 and args.render>=1
         args.report=True
@@ -93,12 +100,59 @@ def check_report_frames(directory, members):
             result[key.lower()]=dict(width=w,height=h,sha256=hashlib.sha256(file.read_bytes()).hexdigest())
     return result
 
+def verify_parties(summary, size, medic=False):
+    """Compare independent results, keeping party order separate from relay slot order."""
+    assert sorted(row['slot'] for row in summary)==list(range(len(summary))), 'Duplicate or missing relay slot'
+    for start in range(0,len(summary),size):
+        party=summary[start:start+size]
+        for row in party:
+            assert row['gamePins']==row['partyPins']==len(party)
+            assert row['rank']==party[0]['rank'], 'Split party placement'
+            if row['slot']!=0:assert 7.0<=row['dropSeconds']<=8.01
+            if 'team' in row:
+                assert row['team']['players']==len(party)
+                assert row['team']==party[0]['team'], 'Mismatched squad totals'
+                if medic:assert row['team']['revives']==row['team']['returns']==1
+            if medic:assert row['rescue']
+
+def sign_out(dest,tag,accounts):
+    # Also clean up a session written by link() if starting the process failed.
+    for i,(profile,s) in enumerate(accounts):
+        if not profile['username'].startswith('pkqa_') or not profile['email'].endswith('@example.test'):
+            continue
+        token,code=files(dest/str(i),tag+str(i))
+        if token.exists():
+            try:
+                with requests.Session() as session:
+                    session.trust_env=False
+                    session.post(URL+'/v1/logout',headers={'Authorization':'Bearer '+token.read_text()},json={},timeout=10,allow_redirects=False)
+            except requests.RequestException:pass
+            token.unlink(missing_ok=True)
+        code.unlink(missing_ok=True)
+        try:
+            current=request(s,"social?game=1")
+            match=current.get("match")
+            if match and all(v["username"].startswith("pkqa_") for v in match["seats"]):
+                request(s,"party?game=1",dict(action='finish',match=match['id']),expected=(200,409))
+            if current['queued']:request(s,'party?game=1',dict(action='cancel'))
+        except (RuntimeError,requests.RequestException):pass
+        try:request(s,'logout',{})
+        except (RuntimeError,requests.RequestException):pass
+        s.close()
+
 def main(opts):
     os.umask(0o077)
     assert 1024<opts.port<60000
     dest=ROOT/'Saved/QA/LiveGame'/opts.tag
     dest.mkdir(mode=0o700,exist_ok=False,parents=True)
-    accounts=configure(opts.clients,opts.party,opts.mode)
+    accounts=[]
+    try:
+        configure(opts.clients,opts.party,accounts)
+        run_game(opts,dest,accounts)
+    finally:
+        sign_out(dest,opts.tag,accounts)
+
+def run_game(opts,dest,accounts):
     print('Ready',opts.clients,'private test accounts, party size',opts.party,flush=True)
     stats=[request(s,"stats")['matches']for _,s in accounts]
     if opts.mode=='online' and opts.skin.startswith('p') and len(opts.skin)==33:
@@ -130,7 +184,11 @@ def main(opts):
             skin=selected[i]
             if opts.app:
                 binary=opts.app.resolve()/'Contents/MacOS/PromptsNight'
-                command=[str(binary),'-RenderOffscreen','-NoSound','-NoFocus','-NoSplash','-NoScreenMessages',
+                # In Development, disabling UE's low-level memory tracker at
+                # launch can race another allocation on the AppKit thread.
+                # Keep it on throughout the multi-instance rehearsal. Shipping
+                # compiles this tracker out.
+                command=[str(binary),'-LLM','-RenderOffscreen','-NoSound','-NoFocus','-NoSplash','-NoScreenMessages',
                          '-NoCrashReports','-unattended','-windowed','-ResX=1600','-ResY=900','-stdout']
             else:command=['bash','Tools/ue.sh','exercise']
             command.extend([f'-UserDir={home}/','-NightSandbox',f'-NightOut={tag}',f'-NightCache={tag}',
@@ -156,7 +214,11 @@ def main(opts):
             if i>=opts.render:command.append('-nullrhi')
             out=home/'game.log'
             with out.open('wb') as stream:
-                proc=subprocess.Popen(command,cwd=ROOT,env=env,stdout=stream,stderr=subprocess.STDOUT)
+                if i==opts.linux_client:
+                    import relay_linux
+                    proc=relay_linux.launch(opts.linux_stage,opts.linux_cpus,tag,command,token,stream)
+                else:
+                    proc=subprocess.Popen(command,cwd=ROOT,env=env,stdout=stream,stderr=subprocess.STDOUT)
             entries.append((proc,out,token,code,s))
         until=time.monotonic()+opts.timeout
         while time.monotonic()<until and any(e[0].poll() is None for e in entries):
@@ -204,16 +266,18 @@ def main(opts):
             assert packets and (opts.clients==1 or min(int(packets[2]),int(packets[3]))>35)
             row=dict(slot=int(packets[1]),partyPins=int(markers[0]),gamePins=int(markers[1]),rank=rank,
                 sent=int(packets[2]),received=int(packets[3]),eliminations=match['eliminations'],signature=hashlib.sha256(out.read_bytes()).hexdigest())
+            if opts.linux_client is not None:
+                row['platform']='Linux x86_64' if opts.linux_client==i else 'Mac arm64'
             if row['slot']!=0:
                 clock=re.search(r'Night drop clock ([0-9.]+) ready',raw)
                 assert clock and 7.0<=float(clock[1])<=8.01, 'Late or missing drop clock'
                 row['dropSeconds']=round(float(clock[1]),3)
             if opts.report:
                 m=re.search(r'Night report verified (\d+) players, (\d+) elims, (\d+) downs, (\d+) dealt, (\d+) taken, (\d+) revives, (\d+) returns',raw)
-                assert m and int(m[1])==opts.party
+                assert m and int(m[1])==row['partyPins']
                 row['team']=dict(zip(('players','eliminations','knockdowns','dealt','taken','revives','returns'),map(int,m.groups())))
-                if opts.app and i<opts.render:
-                    row['screens']=check_report_frames(out.parent/'Saved/Shots'/(opts.tag+str(i)),opts.party)
+                if opts.app and i<opts.render and i!=opts.linux_client:
+                    row['screens']=check_report_frames(out.parent/'Saved/Shots'/(opts.tag+str(i)),row['partyPins'])
             if opts.closing and row['slot']==0:
                 assert 'Night closing verified' in raw and 'Night closing heard LastFerry' in raw
                 cue=re.search(r'Night closing heard (Lantern[AB]) ',raw)
@@ -243,8 +307,11 @@ def main(opts):
                 a,b=[s for s in summary if (s['rank']==1)==won]
                 assert a['team']==b['team'] and a['rank']==b['rank']
         if summary:
+            verify_parties(summary,opts.party,opts.medic)
             result=dict(fighters=32,humans=opts.clients,groupSize=opts.party,seed=opts.seed,clients=summary,fastReturn=opts.fast_return,
               scope="Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac.")
+            if opts.linux_client is not None:
+                result['scope']="Scripted game on the deployed HTTPS and WSS service with private QA accounts. Linux runs headless on a separate machine."
             (dest/'verified.json').write_text(json.dumps(result,indent=2)+'\n')
     finally:
         for proc,out,token,code,s in entries:
@@ -252,18 +319,6 @@ def main(opts):
         for proc,out,token,code,s in entries:
             try:proc.wait(10)
             except subprocess.TimeoutExpired:proc.kill();proc.wait()
-            if token.exists():
-                try:
-                    r=requests.post(URL+'/v1/logout',headers={'Authorization':'Bearer '+token.read_text()},json={},timeout=10,allow_redirects=False)
-                except requests.RequestException:pass
-                token.unlink()
-            if code.exists():code.unlink()
-            try:
-                current=request(s,"social?game=1")
-                if current.get("match"):request(s,"party?game=1",dict(action='finish',match=current['match']['id']),expected=(200,409))
-                if current['queued']:request(s,'party?game=1',dict(action='cancel'))
-                request(s,'logout',{})
-            except (RuntimeError,requests.RequestException):pass
 
 if __name__=='__main__':
     main(cli())

@@ -1,4 +1,6 @@
 #include "NightCanvas.h"
+#include "NightCrests.h"
+#include "NightSound.h"
 #include "NightPilot.h"
 #include "NightIsland.h"
 #include "NightBook.h"
@@ -179,7 +181,6 @@ void FUI::Reticle(ANightFighter* Who)
     const auto Class=Who->WeaponStats();
     const double ShotAge=FMath::Max(0.f,P.Time()-P.ShotTime);
     const double Pulse=exp(-15*ShotAge)*Class.Kick;
-    const double Motion=FMath::Min(1.,Who->GetVelocity().Size2D()/400.);
     const bool Tool=Who->UsingTool();
     const int Target=Who->ToolTarget();
     if(State.Island && State.Island->Architecture.IsLive(Target))
@@ -227,7 +228,11 @@ void FUI::Reticle(ANightFighter* Who)
     }
     else
     {
-        double Step=FMath::Max(5.,5.+(Class.Spread*2.7+Motion*5.)*(1.-.66*Zoom)+Pulse*10);
+        // Project the cone used by ballistics through the current lens.
+        // Compress only the outer tail to keep jump shots legible.
+        const double Lens=Who->CameraFov>1.f?Who->CameraFov:83.f;
+        const double Radius=800.*tan(FMath::DegreesToRadians(double(Who->FiringCone())))/tan(Lens*PI/360.);
+        const double Step=4.+42.*(1.-exp(-Radius/63.))+FMath::Min(12.,Pulse*3.8);
         if(Who->Gun==NightRules::Shotgun)
         {
             Arc(800,450,Step+6,Tint(Night,.76),0,1,4);
@@ -440,6 +445,68 @@ void FUI::Compass(ANightFighter* Who)
         const FString Range=Mark.Metres>=1000.?FString::Printf(TEXT("%.2f km"),Mark.Metres*.001):
             FString::Printf(TEXT("%.0f m"),Mark.Metres);
         Text(Range,HX+11.,At,18,Mark.Hue,Bold,Center,60.);
+    }
+    // A scope only catches light when the shooter is looking our way.
+    // Project the sight, then trace it. A silhouette behind cover stays hidden.
+    FVector CameraEye;
+    FRotator CameraAim;
+    P.GetPlayerViewPoint(CameraEye,CameraAim);
+    const auto LensStar=[&](ANightFighter& Target)
+    {
+        if(!Target.IsAiming || Target.Gun!=NightRules::Sniper || !Target.Standing() ||
+           Target.ReloadAt>0 || Target.SwapAt>0 || Target.SameSide(*Who,State))return;
+        const auto Axis=Target.Sight().Vector();
+        const FVector Lens=Target.AimOrigin()+Axis*33.+FVector(0,0,5.);
+        const FVector ToEye=CameraEye-Lens;
+        const double D=ToEye.Size();
+        if(D<920. || D>56000.)return;
+        const double Cos=(ToEye|Axis)/D;
+        if(Cos<.983 || (CameraAim.Vector()|ToEye)>0.)return;
+        Point Pixel;
+        if(!P.ProjectWorldLocationToScreen(Lens,Pixel,true))return;
+        const Point At=(Pixel-Base)/S;
+        if(At.X<L || At.X>R || At.Y<Y0 || At.Y>Y1)return;
+        FCollisionQueryParams Check(SCENE_QUERY_STAT(ScopeReflection),false,Who);
+        Check.AddIgnoredActor(&Target);
+        if(P.GetWorld()->LineTraceTestByChannel(CameraEye,Lens,ECC_Visibility,Check))return;
+        const double Shine=FMath::SmoothStep(.983,.998,Cos)*(.72+.28*sin(7.6*P.Time()+Target.GetUniqueID()%31));
+        const double Size=FMath::Lerp(7.5,4.,FMath::SmoothStep(8600.,49000.,D))*(.7+.44*Shine);
+        Disk(At.X,At.Y,Size*1.67,Tint(Sun,Shine*.16));
+        Disk(At.X,At.Y,Size*.77,Tint(Sun,Shine*.49));
+        for(const Point Ray:{Point(2.,-.13),Point(.09,1.16)})
+            Line(At-Ray*Size,At+Ray*Size,1.4,Tint(Paper,Shine*.88));
+        Disk(At.X,At.Y,Size*.44,Tint(Paper,Shine));
+    };
+    // Only advertise this public crew when a guard is actually visible.
+    for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
+    {
+        if(It->Gun==NightRules::Sniper)LensStar(**It);
+        const bool Mine=!P.Watching && !It->PursuedBy.IsEmpty() && It->PursuedBy==Book.PlayerId;
+        if((!Mine && !It->IsGuard()) || !It->Standing())continue;
+        const auto Head=It->GetActorLocation()+FVector(0,0,108);
+        const double Dist=FVector::Dist(Head,Who->GetActorLocation());
+        if(Dist>(Mine?11340.:5310.))continue;
+        Point Pixel;
+        if(!P.ProjectWorldLocationToScreen(Head,Pixel,true))continue;
+        Point Flag=(Pixel-Base)/S;
+        if(Flag.X<L || Flag.X>R || Flag.Y<Y0+93. || Flag.Y>Y1-28.)continue;
+        FCollisionQueryParams Sight(SCENE_QUERY_STAT(GuardCrest),false,Who);
+        Sight.AddIgnoredActor(*It);
+        if(P.GetWorld()->LineTraceTestByChannel(Who->GetPawnViewLocation(),It->GetActorLocation()+FVector(0,0,35),ECC_Visibility,Sight))continue;
+        if(Mine)
+        {
+            const double A=1.-FMath::SmoothStep(8130.,11340.,Dist);
+            Disk(Flag.X,Flag.Y,15,Tint(Night,.9*A));
+            Arc(Flag.X,Flag.Y,15,Tint(Sea,A),0,1,1.8);
+            Sign(Shuffle,Flag.X,Flag.Y,19,Tint(Sea,A));
+            if(Flag.Y>Y0+125.)
+                Text(TEXT("RECOVER"),Flag.X,Flag.Y-26,17,Tint(Paper,A),Tall,Center,97,2);
+            continue;
+        }
+        const double Alpha=1.-FMath::SmoothStep(3880.,5310.,Dist);
+        Disk(Flag.X,Flag.Y,11,Tint(Night,.84*Alpha));
+        Sign(Shield,Flag.X,Flag.Y+1,15,Tint(Sun,Alpha));
+        Sign(Star,Flag.X,Flag.Y,7,Tint(Red,Alpha));
     }
     // Keep living squadmates labelled at every range. Friend status alone
     // never discloses the position of a rival.
@@ -668,6 +735,8 @@ void FUI::InGame()
         Box(U-7,V-16,A+B+91,32,Tint(Night,.65*Ink.A),8);
         Text(Event.From,U+4,V,17,Ink,Bold,Left,A);
         if(Event.Cause==NightRules::HammerElimination)HammerGlyph(*this,U+41+A,V,23.);
+        else if(Event.Cause==NightRules::BarrelElimination)
+            Text(TEXT("BOOM"),U+41+A,V,16,Tint(Sun,Ink.A),Tall);
         else if(Event.Cause==NightRules::MotorElimination)
         {
             const double Axle=U+41+A;
@@ -707,6 +776,20 @@ void FUI::InGame()
         const bool HasRack=Who->Passenger() && !Who->UsingTool();
         const bool Driver=Car->Driver==Who;
         const double At=HudRight()-369,Top=Y1-(HasRack?386.:Driver?188.:148.);
+        if(Driver && FVector::DistSquared(Who->GetActorLocation(),Car->GetActorLocation())<600.*600.)
+        {
+            for(TActorIterator<ANightEvent> Bay(P.GetWorld());Bay;++Bay)
+            {
+                if(Bay->Kind!=ENightEvent::Garage)continue;
+                const auto Offset=Bay->GetActorTransform().InverseTransformPosition(Car->GetActorLocation());
+                if(FMath::Abs(Offset.X)>622 || FMath::Abs(Offset.Y)>285 || FMath::Abs(Offset.Z)>137)continue;
+                Cut(At,Top-48,322,41,Tint(Night,.92),8,8);
+                Sign(Heal,At+24,Top-28,23,Sea);
+                Text(Car->HP>=Car->MaxHP?TEXT("HULL RESTORED"):Bay->Active?TEXT("REPAIRING VEHICLE"):TEXT("STOP IN THE MARKED BAY"),
+                     At+45,Top-27,21,Bay->Active?Lime:Paper,Tall,Left,269);
+                break;
+            }
+        }
         Cut(At,Top,322,Driver?153:113,Tint(Night,.86),12,10);
         Text(FString::FromInt(FMath::RoundToInt(FMath::Abs(Car->Speed())*.036)),At+18,Top+37,54,Sun,Tall,Left,85);
         Text(TEXT("km/h"),At+98,Top+46,19,Paper,Bold);
@@ -729,6 +812,13 @@ void FUI::InGame()
         else Text(TEXT("PASSENGER"),At+20,Top+86,22,Sun,Tall);
         Key(TEXT("E"),At+214,Top+86,33,28);
         Text(TEXT("Exit"),At+246,Top+86,18,Paper,Bold);
+        return;
+    }
+    if(Who->Zipline())
+    {
+        Cut(656,Y1-157,290,50,Tint(Night,.86),7,8);
+        Key(TEXT("Space"),714,Y1-132,78,29);
+        Text(TEXT("Jump off cable"),767,Y1-132,21,Paper,Bold,Left,157);
         return;
     }
     if(Who->Gliding && Book.ShowHints)
@@ -765,6 +855,13 @@ void FUI::InGame()
         const double Fill=Seconds?1.-Van->Wait()/ANightAmbulance::Recharge:Portion;
         if(Fill>0.)Cut(893,552,278*Fill,7,Seconds?Sea:Lime,2,2);
     }
+    else if(Interact.Chest && Interact.Chest->Locked)
+    {
+        Cut(876,473,318,78,Tint(Night,.92),9,11);
+        Sign(Shield,914,512,34,Sun);
+        Text(TEXT("GUARDED LOOT"),950,497,25,Sun,Tall,Left,212);
+        Text(TEXT("Clear the convoy guards"),950,527,18,Paper,Normal,Left,220);
+    }
     else if(Interact.Chest)
     {
         Cut(876,473,292,78,Tint(Night,.92),9,11);
@@ -772,6 +869,13 @@ void FUI::InGame()
         const bool Gold=Interact.Chest->IsLegendary();
         Text(Gold?TEXT("LEGENDARY CHEST"):TEXT("OPEN CHEST"),950,497,25,Hue(Gold?0xffe16b:0xffca60),Tall,Left,202);
         Text(Gold?TEXT("Epic or Legendary"):TEXT("Weapon + supplies"),950,527,18,Paper,Normal,Left,193);
+    }
+    else if(const auto* Activity=Interact.Action)
+    {
+        Cut(876,473,292,78,Tint(Night,.92),9,11);
+        Key(TEXT("E"),914,512,40,40);
+        Text(Activity->Verb(),950,497,24,Lime,Tall,Left,202);
+        Text(Activity->Hint(),950,527,17,Paper,Normal,Left,196);
     }
     else if(auto* Car=Interact.Car)
     {
@@ -829,6 +933,66 @@ void FUI::InGame()
     }
 }
 
+// The post-match Blender animates the existing portrait and draws the
+// vortex in screen space. Its clock starts once, when the card first appears.
+static void Vortex(FUI& UI,const FString& Skin,double X,double Y,double Clock)
+{
+    const double Draw=FMath::SmoothStep(.18,1.54,Clock);
+    const double Release=FMath::SmoothStep(1.65,2.23,Clock);
+    const double Charge=FMath::SmoothStep(.01,.32,Clock)*(1.-Release);
+    const double Glint=FMath::Max(0.,1.-FMath::Abs(Clock-1.65)*4.6);
+    const double T=Clock*.19+2.12*Draw*Draw;
+    const C Glow=FMath::Lerp(Lilac,Sea,Draw);
+    UI.Disk(X,Y,52,Tint(Blue,.96));
+    UI.Disk(X,Y,50,Tint(Glow,.33*Charge));
+    UI.Disk(X,Y,44,Tint(Night,.96));
+    for(int N=0;N<6 && Charge>0.;++N)
+    {
+        const double A=T+N*.16667;
+        const double W=1.+3.*(N%2);
+        UI.Arc(X,Y,49-5.*(N%2),Tint(N%2?Sea:Lilac,Charge),A,A+.112,W);
+    }
+    if(Draw<1.)
+    {
+        if(auto* Icon=UI.H.Icon(Skin))
+        {
+            // Split the portrait into staggered spiralling strips. These
+            // close on the downbeat without requesting a skin-specific clip.
+            for(int I=0;I<12;++I)
+            {
+                const double Turn=FMath::SmoothStep(.04+.027*I,.72+.024*I,Draw);
+                const double W=94.*(1.-Turn);
+                const double Side=sin(I*1.21+Turn*9.)*Turn*W*.52;
+                UI.Pic(Icon,X-.5*W+Side,Y+W*(I/12.-.5),W,W/12.+.36,
+                    FMath::Lerp(Paper,Glow,Turn),Point(0.,I/12.),Point(1.,1./12.));
+            }
+        }
+        else UI.Sign(Star,X,Y,57.*(1.-Draw),Glow);
+    }
+    for(int N=0;N<15 && Charge>0.;++N)
+    {
+        const double Phase=FMath::Frac(T+N*.381966);
+        const double A=2.*PI*(N*.137+T+Phase*.15);
+        const double Radius=9.+(36.+12.*Release)*(1.-Phase);
+        UI.Sign(Star,X+Radius*cos(A),Y+Radius*sin(A),4.+6.*Phase,Tint(N%2?Sea:Paper,Charge*(1.-Phase)));
+    }
+    if(Glint>0.)
+    {
+        UI.Disk(X,Y,48*Glint,Tint(Paper,.84*Glint));
+        UI.Sign(Star,X,Y,125.*Glint,Tint(Paper,Glint));
+    }
+    if(Release>0.)
+    {
+        const double Stamp=FMath::SmoothStep(1.86,2.28,Clock);
+        if(Stamp>0.)
+        {
+            UI.Box(X-53,Y-53,106,106,Tint(Soft,.3*Stamp),9);
+            UI.Pic(UI.H.Icon(Skin),X-50,Y-50,100,100,Tint(Paper,.60*Stamp));
+            UI.Box(X-52,Y-52,104,104,Tint(Night,.42*Stamp),8);
+        }
+        UI.Sign(Shuffle,X,Y,48.*Release,Tint(Sea,Release));
+    }
+}
 void FUI::Result()
 {
     if(P.ShowingBurst())return;
@@ -845,7 +1009,7 @@ void FUI::Result()
     if(P.ShowReport && !P.ReportRows.IsEmpty()){MatchReport();return;}
     const bool Solo=P.GetNetMode()==NM_Standalone;
     const auto* Look=Book.Find(P.ReviewKey);
-    const bool Kept=Look && Look->Kept();
+    const bool Kept=Won || (Look && Look->Kept());
     const bool CanLeave=Solo || !P.IsHost() || End;
     const C HueA=Won?Sun:Sea;
     Fade(L,Y0,930.-L,Y1-Y0,Hue(0x11122e,.96),Hue(0x0c1738,0),true);
@@ -869,15 +1033,37 @@ void FUI::Result()
         Key(TEXT("Tab"),X+405,644,61,34);
     }
     Box(X-4,461,491,130,Tint(Night,.87),22);
-    Portrait(P.ReviewKey,X+14,473,105);
-    Sign(Kept?Crown:Shuffle,X+162,499,29,Kept?Sun:Sea);
-    Text(Kept?TEXT("YOURS TO KEEP"):TEXT("IN THE BLENDER"),X+187,499,25,Kept?Sun:Sea,Tall);
+    if(!Won && !Kept)
+    {
+        if(P.BlendStarted<0)P.BlendStarted=P.Time();
+        const float Clock=FMath::Max(0.f,P.Time()-P.BlendStarted);
+        if(Clock<2.44f)
+        {
+            if(auto* Audio=P.GetWorld()->GetSubsystem<UNightSound>())Audio->Blend(Clock);
+            Vortex(*this,P.ReviewKey,X+67,526,Clock);
+        }
+        else Vortex(*this,P.ReviewKey,X+67,526,2.44);
+    }
+    else Portrait(P.ReviewKey,X+14,473,105);
+    const bool Milestone=Won && Look && (Look->Victories==1 || Look->Victories==3 || Look->Victories==10);
+    const auto Tone=Kept && Look?Crests::Tone(Look->Trim()):Sea;
+    Sign(Kept?Crown:Shuffle,X+162,499,29,Tone);
+    const FString Caption=Milestone?Crests::Name(Look->Trim()).ToUpper()+TEXT(" CREST EARNED"):
+        Kept?TEXT("YOURS TO KEEP"):TEXT("IN THE BLENDER");
+    Text(Caption,X+187,499,25,Tone,Tall,Left,285);
     Text(Book.Title(P.ReviewKey),X+149,549,38,Paper,Bold,Left,303);
     if(End&&!Won)
     {
         Box(R-444,Y0+37,397,77,Tint(Night,.83),14);
         Sign(Crown,R-395,Y0+75,38,Sun);
         Text(State.ChampionName+TEXT(" wins"),R-354,Y0+74,24,Paper,Bold,Left,283);
+    }
+    if(!P.RecoveredSkin.IsEmpty())
+    {
+        Box(X+454,615,297,55,Tint(Night,.88),12);
+        Sign(Shuffle,X+479,642,25,Sea);
+        Text(TEXT("Another trial earned"),X+502,633,16,Sea,Bold,Left,245);
+        Text(Book.Title(P.RecoveredSkin),X+502,654,17,Paper,Bold,Left,244);
     }
     double Top=709;
     if(CanLeave)

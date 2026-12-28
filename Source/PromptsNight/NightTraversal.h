@@ -59,6 +59,7 @@ public:
 
     virtual float GetMaxSpeed() const override;
     virtual bool IsWalkable(const FHitResult& Hit) const override;
+    virtual bool StepUp(const FVector& Down,const FVector& Delta,const FHitResult& Hit,FStepDownResult* Result=nullptr) override;
     virtual FNetworkPredictionData_Client* GetPredictionData_Client() const override;
     virtual bool ClientUpdatePositionAfterServerUpdate() override;
 #if !UE_BUILD_SHIPPING

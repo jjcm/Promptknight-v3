@@ -1,4 +1,5 @@
 #include "NightSquall.h"
+#include "NightWeather.h"
 #include "NightPilot.h"
 #include "NightFighter.h"
 #include "NightBook.h"
@@ -434,7 +435,12 @@ void UNightSquall::Mix(const ANightPilot& Pilot,const ANightState& Match,float D
     const double EyePast=Past(Eye),BodyPast=Past(Who->GetActorLocation());
     Ease(Presence,Fighting?1.:0.,4.);
     Ease(Grade,Presence*FMath::SmoothStep(-60.,620.,FMath::Min(EyePast,BodyPast+220.)),5.);
-    const double Falling=Presence*FMath::SmoothStep(-2600.,-1300.,EyePast);
+    // Regional squalls use their own palette. Keep the purple tide window,
+    // lens distortion and damage grade exclusive to the storm boundary.
+    const auto WeatherNow=NightWeather::At(World,Eye);
+    const double Local=.75*Presence*WeatherNow.Cloud()*(1.-FMath::SmoothStep(-2300.,-500.,EyePast));
+    const double Wall=Presence*FMath::SmoothStep(-2600.,-1300.,EyePast);
+    const double Falling=FMath::Max(Wall,Local);
     const double Haze=Presence*FMath::SmoothStep(-5200.,-900.,EyePast)*FMath::Lerp(.6,1.,FMath::SmoothStep(-500.,500.,EyePast));
     Rush=Cut?FVector::ZeroVector:FMath::Lerp(Rush,((Eye-LastEye)/Span).GetClampedToMaxSize(1400.),1.-FMath::Exp(-9.*Span));
     LastEye=Eye;
@@ -449,10 +455,10 @@ void UNightSquall::Mix(const ANightPilot& Pilot,const ANightState& Match,float D
             EyePast,BodyPast,Grade,Lens,Sky,Soaked);
 #endif
     Show(Falling>.004,Hazy,Wet);
-    if(!Hazy && !Wet)return;
+    if(!Hazy && !Wet && Falling<=.004)return;
 
     const FVector Centre=Eye+FRotator(0.,Look.Yaw,0.).Vector()*SquallArt::Lead;
-    if(EyePast>-3200.)
+    if(EyePast>-3200. || Local>.001)
     {
         // Start before the wall is reached, so the roofs are known by the time rain needs them.
         Canopy->Survey(*World,Centre);
@@ -484,7 +490,10 @@ void UNightSquall::Mix(const ANightPilot& Pilot,const ANightState& Match,float D
     const double Thick=(.84+.03*Zone.Stage)*(.65+.35*Sky);
 
     using SquallArt::Tell;
-    Tell(*RainStyle,TEXT("Ring"),Zone.Center.X,Zone.Center.Y,Zone.Radius,Falling*FMath::Min(1.,.86+.02*Zone.Stage));
+    const bool Inside=Local>Wall;
+    const float Powder=Inside?WeatherNow.Snow:0.f, Sand=Inside?WeatherNow.Dust:0.f;
+    Tell(*RainStyle,TEXT("Ring"),Zone.Center.X,Zone.Center.Y,Inside?-5000.:Zone.Radius,Falling*FMath::Min(1.,.86+.02*Zone.Stage));
+    Tell(*RainStyle,TEXT("Front"),Powder,Sand,Inside?.6:0.,WeatherNow.Gust);
     Tell(*AirStyle,TEXT("Ring"),Zone.Center.X,Zone.Center.Y,Zone.Radius,Haze);
     for(auto* Style:{RainStyle.Get(),AirStyle.Get()})
     {

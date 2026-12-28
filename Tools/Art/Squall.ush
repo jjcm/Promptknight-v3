@@ -17,12 +17,26 @@ float3 seed=Pos/16384.;
 float3 gone=float3(Camera.xy,Camera.z-90000.)-Pos;
 if(Chart.y>=Ring.w)return gone;
 float kind=Chart.x;
+float flecks=saturate(Front.x+Front.y);
 float beat=0.;
+if(flecks>.22 && kind>.5 && kind<3.5)return gone;
 float3 at=Heart.xyz;
 float2 key;
 if(kind<.5)
 {
     float3 drift=(Dice.x>.45)?DriftA.xyz:DriftB.xyz;
+    float id=frac(5.42*Dice.x+3.18*Dice.y);
+    if(id<flecks)
+    {
+        // World-anchored drift with two falling speeds. The world cell
+        // is toroidal so no cloud follows the camera through a turn.
+        float snow=step(Front.y,id);
+        float t=Sec*(.78+.46*Dice.x);
+        float3 gust=float3(1.,.41,0.)*(1.1+.68*Front.w);
+        float sway=sin(1.8*t+seed.z*46.);
+        drift=(gust*t*lerp(348.,95.,snow)+float3(sway*26.,31.*sin(t+id*36.),
+             -t*lerp(18.,105.,snow)+sway*12.))/Box.xyz;
+    }
     at=Heart.xyz+(frac(seed+drift-Heart.xyz/Box.xyz)-.5)*Box.xyz;
     key=at.xy+Wind.xy*at.z;
 }
@@ -57,6 +71,20 @@ if(kind<.5)
 {
     // Thin threads fall right behind the wall and the heavy ones within a few steps of it.
     if(length(at.xy-Ring.xy)-Ring.z<15.+430.*Dice.y*Dice.y)return gone;
+    float id=frac(5.42*Dice.x+3.18*Dice.y);
+    if(id<flecks)
+    {
+        float3 ray=at-Camera;
+        float z=length(ray);
+        if(at.z<roof+3. || z<Eye.w+45.)return gone;
+        float3 right=float3(ray.y,-ray.x,0.);
+        right/=max(length(right),.001);
+        float3 up=cross(ray,right)/max(z,1.);
+        float sand=step(id,Front.y);
+        float2 halfSize=lerp(float2(1.95,1.9),float2(5.4,1.4),sand)*(.59+.69*Dice.x);
+        halfSize=max(halfSize,float2(.91,.91)*Eye.y*z);
+        return at+right*(Corner.x*halfSize.x)+up*((2.*Corner.y-1.)*halfSize.y)-Pos;
+    }
     float3 axis=normalize(float3(Wind.xy,-1.)*Wind.z-Rush.xyz);
     float span=lerp(40.,106.,frac(7.31*Dice.x+3.17*Dice.y));
     float3 tail=at-axis*span;
@@ -222,6 +250,21 @@ else
     alpha=.34*drawn*(1.-smoothstep(.25,1.,across));
     alpha*=smoothstep(170.,430.,range)*(1.-smoothstep(1300.,2100.,range));
     hue=float3(.60,.72,1.06);
+}
+if(Front.z>.01)
+{
+    float id=frac(5.42*Dice.x+3.18*Dice.y);
+    hue=lerp(hue,float3(.49,.68,.88),.68);
+    if(kind<.5 && id<saturate(Front.x+Front.y))
+    {
+        float sand=step(id,Front.y);
+        hue=lerp(float3(.91,.965,1.22),float3(1.18,.55,.205),sand);
+        float3 border=abs(Pos-Heart.xyz)/(.5*Box.xyz);
+        float rim=1.-smoothstep(.72,.975,max(border.x,max(border.y,border.z)));
+        alpha=(1.-smoothstep(.24,1.16,far))*rim*(.51+.34*gust)*(1.-.55*sand);
+        alpha*=smoothstep(Eye.w+40.,Eye.w+225.,range);
+    }
+    else if(kind>3.5)hue=lerp(hue,float3(1.34,.73,.26),Front.y);
 }
 float outside=length(Pos.xy-Ring.xy)-Ring.z;
 // The late translucency pass has no hardware depth test. Without this

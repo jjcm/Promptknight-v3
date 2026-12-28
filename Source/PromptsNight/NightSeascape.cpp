@@ -15,6 +15,11 @@ void ShoalArt::Horizon(USceneComponent* Parent,bool Bay,float Turn,float Level,f
         Shape->bUseAsOccluder=false;
         if(auto* Style=Shape->CreateDynamicMaterialInstance(0))
         {
+            if(!Bay)if(auto* Island=Cast<ANightIsland>(Parent->GetOwner()))
+            {
+                if(FCString::Strcmp(Name,TEXT("Sunset"))==0)Island->LightRig.Sky=Style;
+                else Island->LightRig.Water=Style;
+            }
             Style->SetScalarParameterValue(TEXT("Turn"),Turn);
             Style->SetScalarParameterValue(TEXT("Gain"),Bright*Exposure);
             if(Bay)Style->SetScalarParameterValue(TEXT("ZoomSky"),1.57f);

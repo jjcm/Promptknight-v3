@@ -8,6 +8,7 @@
 #include "Performer.h"
 #include "NightMode.h"
 #include "NightRules.h"
+#include "NightSound.h"
 #include "NightIsland.h"
 #include "NightTraversal.h"
 #include "Engine/World.h"
@@ -53,6 +54,12 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
     {
         if(State->Phase!=ENightPhase::Countdown && Hero && Hero->Armed() && !Hero->Gliding && State->Elapsed()>.76f)
             NightFieldTrips(*this,*Hero,Capture);
+        return;
+    }
+    if(TestStep==2 && FParse::Param(FCommandLine::Get(),TEXT("NightAudioProof")))
+    {
+        if(State->Phase!=ENightPhase::Countdown && Hero && Hero->Armed() && !Hero->Gliding && State->Elapsed()>.76f)
+            GetWorld()->GetSubsystem<UNightSound>()->AudioProof(*Hero);
         return;
     }
     if(TestStep==2 && FParse::Param(FCommandLine::Get(),TEXT("NightArsenal")))

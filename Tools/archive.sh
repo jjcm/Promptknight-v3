@@ -4,8 +4,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:-Shipping}"
 case "$mode" in
-  Shipping) dest="Builds/PromptKnight.app" ;;
-  Development) dest="Builds/Development/PromptKnight.app" ;;
+  Shipping)
+    dest="Builds/PromptKnight.app"
+    if [[ "${2:-}" == "--candidate" ]]; then dest="Saved/Tests/Candidates/PromptKnight.app"; fi
+    ;;
+  Development)
+    dest="Builds/Development/PromptKnight.app"
+    if [[ "${2:-}" == "--candidate" ]]; then dest="Saved/Tests/Candidates/Development/PromptKnight.app"; fi
+    ;;
   *) echo "Use Shipping or Development" >&2; exit 2 ;;
 esac
 staged=Saved/StagedBuilds/Mac
@@ -47,6 +53,7 @@ if [[ "$mode" == Shipping || "$(plutil -extract CFBundleName raw "$info")" != Pr
     identifier=$(plutil -extract CFBundleIdentifier raw "$info")
     plutil -replace CFBundleName -string PromptKnight "$info"
     if [[ "$mode" == Shipping ]]; then
+        python3 Tools/build_update.py mac "$copy/Contents/Helpers/PromptKnightUpdate"
         codesign --force --sign - --preserve-metadata=identifier,requirements,flags "$copy"
     else
         codesign --force --sign - --preserve-metadata=identifier,entitlements,requirements,flags "$copy"

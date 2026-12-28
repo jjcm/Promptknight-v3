@@ -1,4 +1,5 @@
 #include "NightPilot.h"
+#include "NightUpdate.h"
 #include "NightMode.h"
 #include "NightDestinations.h"
 #include "NightTravelLab.h"
@@ -25,6 +26,7 @@
 #include "Misc/Parse.h"
 #include "InputKeyEventArgs.h"
 #include "InputCoreTypes.h"
+#include "Framework/Application/SlateApplication.h"
 
 namespace NightKeys
 {
@@ -108,7 +110,8 @@ void ANightPilot::Interact()
     const auto* F=Fighter();
     if(!F || !F->Alive())return;
     if(F->Downed)return;
-    if(IsValid(F->Ride))ServerAction(NightKeys::ExitRide,F->DriveTicket);
+    if(F->Zipline())ServerAction(NightKeys::LeaveCable,0);
+    else if(IsValid(F->Ride))ServerAction(NightKeys::ExitRide,F->DriveTicket);
     else if(auto* Patient=F->ReviveTarget())ServerRevive(Patient);
     else if(const FNightUse Use(*F);Use.Van)
     {
@@ -165,6 +168,11 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
 {
     auto* F=Fighter();
     if(!F || !F->Standing())return;
+    if(Action==NightKeys::LeaveCable)
+    {
+        if(F->Zipline())F->EndCable(true);
+        return;
+    }
     if(Action==NightKeys::ExitRide)
     {
         // Reuse the ticket that protects steering. An old exit cannot
@@ -184,6 +192,7 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
     {
         case NightKeys::Take:
             if(const FNightUse Use(*F);Use.Chest)Use.Chest->Open(F);
+            else if(Use.Action)Use.Action->Use(*F);
             else if(Use.Car)Use.Car->Board(*F);
             else if(Use.Item)F->Pickup(Use.Item);
             break;
@@ -248,8 +257,10 @@ void ANightPilot::FieldControls(float Dt)
         LookTime-=Dt;
         const bool Scope=!Driving && !InputMap && Down(EKeys::RightMouseButton);
         const float Gain=Book->Sensitivity*.136f*(1.f-F->LocalZoom*.52f);
-        R.Yaw+=AimOffset.X*Gain;
-        R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+AimOffset.Y*Gain*(Book->Invert?-1.:1.),Driving?-49.:-62.,Driving?16.:52.);
+        if(Driving)Recoil={};
+        const FVector2D Motion=Recoil.Advance(Dt,{AimOffset.X*Gain,AimOffset.Y*Gain*(Book->Invert?-1.:1.)});
+        R.Yaw+=Motion.X;
+        R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+Motion.Y,Driving?-49.:-62.,Driving?16.:52.);
         R.Roll=0;
         if(Driving && LookTime<=0 && (FMath::Abs(F->Ride->Speed())>88.f || LastPedals==0))
         {
@@ -269,6 +280,7 @@ void ANightPilot::FieldControls(float Dt)
         return;
     }
     LastPedals=255;
+    if(F->Zipline()){Recoil={};return;}
     bool Aim=!InputMap && HeldKeys.Contains(EKeys::RightMouseButton);
     F->Travel()->Reach=HeldKeys.Contains(EKeys::SpaceBar) && !F->Gliding && !F->Downed;
     bool Walk=HeldKeys.Contains(EKeys::LeftAlt);
@@ -298,13 +310,13 @@ void ANightPilot::FieldControls(float Dt)
     }
     float Lens=1.f-F->LocalZoom*(F->Gun==NightRules::Sniper?.72f:.36f);
     float Gain=Lens*Book->Sensitivity*.125f;
-    R.Yaw+=AimOffset.X*Gain+RecoilVelocity.Yaw*Dt;
-    R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+AimOffset.Y*Gain*(Book->Invert?-1.:1.)+RecoilVelocity.Pitch*Dt,-82.,72.);
+    const FVector2D Motion=Recoil.Advance(Dt,{AimOffset.X*Gain,AimOffset.Y*Gain*(Book->Invert?-1.:1.)});
+    R.Yaw+=Motion.X;
+    R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+Motion.Y,-82.,72.);
     R.Pitch=F->FollowSlide(R,Dt,!Book->FollowSlope || Aim || HeldKeys.Contains(EKeys::LeftMouseButton) ||
-        FMath::Abs(AimOffset.Y)>.01 || FMath::Abs(RecoilVelocity.Pitch)>.05);
+        FMath::Abs(AimOffset.Y)>.01 || FMath::Abs(Recoil.Offset.Y)>.003);
     R.Roll=0;
     AimOffset=FVector2D::ZeroVector;
-    RecoilVelocity*=FMath::Exp(-22.f*Dt);
     SetControlRotation(R);
     R.Pitch=0;
     F->FaceRotation(R,Dt);
@@ -315,6 +327,7 @@ void ANightPilot::FieldControls(float Dt)
 bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
 {
     if(!Book || IsReview() || !IsLocalController())return Super::InputKey(Params);
+    if(Patch && Patch->Installing)return true;
     const FKey& K=Params.Key;
     if(Params.Event==IE_Axis)
     {
@@ -494,6 +507,11 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         }
         if(!Playing())return true;
         if(K==EKeys::E && !Repeated){Interact();return true;}
+        if(Fighter()->Zipline())
+        {
+            if(K==EKeys::SpaceBar && !Repeated)ServerAction(NightKeys::LeaveCable,0);
+            return true;
+        }
         const bool Passenger=Fighter()->Passenger();
         if((IsValid(Fighter()->Ride) && !Passenger) || Fighter()->Downed)return true;
         if(Passenger && (K==EKeys::SpaceBar || K==EKeys::X || K==EKeys::Zero || K==EKeys::V ||
@@ -532,7 +550,7 @@ void ANightPilot::Blur()
     StopTrade();
     HeldKeys.Reset();
     AimOffset=FVector2D::ZeroVector;
-    RecoilVelocity=FRotator::ZeroRotator;
+    Recoil={};
     PreviousControls=-1;
     MouseHold=false;
     Drag.Reset();
@@ -581,6 +599,7 @@ void ANightPilot::SetCursorMode(bool Free)
 {
     PointerFree=Free;
     if(MouseIsFree==Free)return;
+    RequestedCursor=EMouseCursor::None;
     MouseIsFree=Free;
     if(FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen")))
     {
@@ -611,6 +630,18 @@ void ANightPilot::Focus()
     FVector2D At(MX,MY),UV;
     auto* H=Cast<ANightHUD>(GetHUD());
     Hovered=H?H->Target(At,&UV):FString();
+    // Slate may see the pointer before the new frame's HUD hit test.
+    // Resolve once again on a state change, even with a stationary mouse.
+    const EMouseCursor::Type Shape=GetMouseCursor();
+    if(Shape!=RequestedCursor && FSlateApplication::IsInitialized())
+    {
+        RequestedCursor=Shape;
+#if !UE_BUILD_SHIPPING
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightPointerTrace")))
+            UE_LOG(LogTemp,Display,TEXT("Night pointer %.0f %.0f shape %d active %d"),MX,MY,int32(Shape),int32(FSlateApplication::Get().IsActive()));
+#endif
+        FSlateApplication::Get().QueryCursor();
+    }
     if(MouseHold && !Drag.IsEmpty())
     {
         FVector2D Delta=At-LastMouse;
@@ -915,6 +946,23 @@ void ANightPilot::Invoke(FString Tag)
         const bool Exit=Tag==TEXT("back") || Tag==TEXT("home");
         const bool Small=Tag.StartsWith(TEXT("clip.")) || Tag==TEXT("rate") || Tag==TEXT("pause");
         GetWorld()->GetSubsystem<UNightSound>()->Play(Exit?"Back":Small?"Tap":"Click",Small?.097f:.154f);
+    }
+    if(Patch && Patch->Installing)return;
+    if(Tag==TEXT("patch") && Patch && State->Phase==ENightPhase::Lobby && Screen==ENightScreen::Play && GetNetMode()==NM_Standalone)
+    {
+        if(Patch->Manual())
+        {
+            FPlatformProcess::LaunchURL(TEXT("https://promptknight.fun/"),nullptr,nullptr);
+            return;
+        }
+        if(Service && (Service->Locked() || Service->Saving() || Service->InParty()))
+        {
+            Toast(TEXT("Finish syncing and leave your party before updating."));
+            return;
+        }
+        Book->Write();
+        Patch->Upgrade();
+        return;
     }
     if(Service && Tag.StartsWith(TEXT("net.")) && Service->Handle(Tag))return;
     if(Service && Service->Locked())

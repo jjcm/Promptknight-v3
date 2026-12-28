@@ -1,4 +1,10 @@
 #include "NightEcology.h"
+#include "NightFighter.h"
+#include "NightBuggy.h"
+#include "NightEvents.h"
+#include "EngineUtils.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Components/CapsuleComponent.h"
 #include "NightLandscape.h"
 #include "NightAtlas.h"
 #include "NightFelling.h"
@@ -260,6 +266,9 @@ void FNightEcology::Render(ANightIsland& Island,int Index) const
     auto* Forest=NewObject<UHierarchicalInstancedStaticMeshComponent>(&Island,NAME_None,RF_Transient);
     NightNature::Settings(*Forest,*Island.Landscape,Mesh,Group.Range);
     Forest->SetCastFarShadow(Group.Tall);
+    // Only decorative hedges lack damage panels. Never remove a solid
+    // tree or boulder from its replication-indexed instance group.
+    if(Group.Panels.IsEmpty() && !Group.Tall)Forest->ComponentTags.Add(TEXT("NightHedge"));
     Forest->bAutoRebuildTreeOnInstanceChanges=false;
     // Every tree keeps its own time in the breeze, the same in every run.
     if(Group.Tall)Forest->InstancingRandomSeed=4111+Index;
@@ -291,7 +300,114 @@ struct FNightMeadow
         TArray<TWeakObjectPtr<Instance>> Sprigs;
     };
     FBed Beds[Side*Side];
+    TWeakObjectPtr<UMaterialInstanceDynamic> Breeze;
+    FVector Apart=FVector::ZeroVector;
+    // All streamed species share one wind instance. No per-tuft collision or replication.
+    void Brush(const APlayerController* PC,float Dt)
+    {
+        auto* Wind=Breeze.Get();
+        if(!Wind || !PC)return;
+        auto* Hero=Cast<ANightFighter>(PC->GetViewTarget());
+        if(!Hero)Hero=Cast<ANightFighter>(PC->GetPawn());
+        FVector Tip(0,0,-99999.);
+        float Radius=69.f;
+        if(Hero && Hero->Alive())
+        {
+            Tip=Hero->GetActorLocation()-FVector(0,0,Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+            if(Hero->Ride)
+            {
+                Tip=Hero->Ride->GetActorLocation();
+                Radius=Hero->Ride->Seats()==1?152.f:216.f;
+            }
+        }
+        if(FVector::DistSquared(Apart,Tip)>FMath::Square(1250.))Apart=Tip;
+        Apart=FMath::Lerp(Apart,Tip,1.-FMath::Exp(-5.*FMath::Clamp(double(Dt),0.,.1)));
+        Wind->SetVectorParameterValue(TEXT("Foot"),FLinearColor(Tip.X,Tip.Y,Tip.Z));
+        Wind->SetVectorParameterValue(TEXT("Trail"),FLinearColor(Apart.X,Apart.Y,Apart.Z));
+        Wind->SetScalarParameterValue(TEXT("Radius"),Radius);
+        Wind->SetScalarParameterValue(TEXT("Gust"),NightWeather::At(PC->GetWorld(),Tip).Gust);
+    }
     FIntPoint Center=FIntPoint(MAX_int32,MAX_int32);
+    struct FFootprint
+    {
+        FVector Center;
+        FVector Axis;
+        FVector2D Half;
+        bool Covers(FVector At)const
+        {
+            const FVector D=At-Center;
+            const double Along=FMath::Abs(D|Axis),Across=FMath::Abs(D.Y*Axis.X-D.X*Axis.Y);
+            return Along<Half.X && Across<Half.Y;
+        }
+    };
+    TArray<FFootprint> Paving;
+    double LastSurvey=-1.;
+    void Survey(ANightIsland& Island)
+    {
+        const double Clock=Island.GetWorld()->GetTimeSeconds();
+        if(LastSurvey>=0. && Clock-LastSurvey<1.)return;
+        LastSurvey=Clock;
+        TArray<FFootprint> Now;
+        for(TActorIterator<ANightEvent> It(Island.GetWorld());It;++It)
+        {
+            if(It->Kind!=ENightEvent::Pad && It->Kind!=ENightEvent::Garage && It->Kind!=ENightEvent::Cable)continue;
+            const bool Bay=It->Kind==ENightEvent::Garage;
+            const double Radius=It->Kind==ENightEvent::Pad?161.:105.;
+            Now.Add({It->Origin,It->GetActorForwardVector().GetSafeNormal2D(),Bay?XY(851,412):XY(Radius,Radius)});
+        }
+        // A remote player may receive a garage or its pad after the first
+        // grass bed. Only invalidate the tiles under a changed footprint.
+        auto Same=[](const FFootprint& A,const TArray<FFootprint>& List)
+        {
+            return List.ContainsByPredicate([&](const auto& B){return A.Center.Equals(B.Center,1.) && A.Half==B.Half;});
+        };
+        const auto Reset=[&](const FFootprint& Area)
+        {
+            for(FBed& Bed:Beds)
+            {
+                if(Bed.Location.X==MAX_int32)continue;
+                const XY Offset=(XY(Bed.Location)+XY(.5))*Span-XY(Area.Center);
+                if(Offset.SizeSquared()<FMath::Square(Span*.72+1020.))
+                {
+                    Bed.Location=FIntPoint(MAX_int32,MAX_int32);
+                    Center=Bed.Location;
+                }
+            }
+        };
+        for(const auto& Area:Paving)if(!Same(Area,Now))Reset(Area);
+        TArray<FFootprint,TInlineAllocator<8>> Workshops;
+        for(const auto& Area:Now)if(!Same(Area,Paving))
+        {
+            Reset(Area);
+            if(Area.Half.X>800.)Workshops.Add(Area);
+        }
+        // A fixed shrub can extend through the slab even though the
+        // camera's grass patches already respect its footprint. Run once
+        // per new, stationary workshop. Batch removals within each hedge.
+        if(!Workshops.IsEmpty())
+        {
+            TInlineComponentArray<UHierarchicalInstancedStaticMeshComponent*> Fields(&Island);
+            for(auto* Group:Fields)
+            {
+                if(!Group->ComponentHasTag(TEXT("NightHedge")))continue;
+                TArray<int32> Trimmed;
+                for(const auto& Area:Workshops)
+                {
+                    const auto Candidates=Group->GetInstancesOverlappingSphere(Area.Center,1190.f,true);
+                    for(int32 Index:Candidates)
+                    {
+                        FTransform Item;
+                        if(!Group->GetInstanceTransform(Index,Item,true))continue;
+                        FFootprint Slab=Area;
+                        Slab.Half+=FVector2D(72.,64.)*Item.GetMaximumAxisScale();
+                        if(Slab.Covers(Item.GetTranslation()))Trimmed.AddUnique(Index);
+                    }
+                }
+                if(!Trimmed.IsEmpty())Group->RemoveInstances(Trimmed);
+            }
+        }
+        Paving=MoveTemp(Now);
+    }
     TWeakObjectPtr<UStaticMesh> Meshes[8][5];
     TArray<FTransform> Shapes[8][5];
     static int Wrap(int Axis){return (Axis%Side+Side)%Side;}
@@ -309,9 +425,11 @@ struct FNightMeadow
         const XY Start(double(Span)*Left.X,double(Span)*Left.Y);
         const XY Mid=Start+XY(Span/2.);
         if(NightReach::Height(Mid.X,Mid.Y)<-740.)return;
+        TArray<FFootprint,TInlineAllocator<3>> Floors;
+        for(const auto& Area:Paving)if((XY(Area.Center)-Mid).SizeSquared()<FMath::Square(Span*.72+1020.))Floors.Add(Area);
         constexpr double Volume[]={.87,.39,.96,.99,.26,1.06,.4,.8};
         int J=0;
-        for(int I=0;I<1810;++I)
+        for(int I=0;I<2048;++I)
         {
             // Evaluate the climate at every root. The sward thins with the
             // blend and not with the species, so where two forests share a
@@ -360,7 +478,7 @@ struct FNightMeadow
             Turn=FQuat::FindBetweenNormals(V::UpVector,Up)*Turn;
             // The painted road field is coarse enough to let a tuft through the asphalt. This
             // comes after every draw, so no other tuft in the bed moves.
-            if(NightReach::Paved(P)>.5f)continue;
+            if(NightReach::Paved(P)>.5f || Floors.ContainsByPredicate([&](const auto& T){return T.Covers(Base);}))continue;
             Shapes[Zone][Species].Emplace(Turn,Base-V(0,0,.52),Scale);
         }
         for(int R=0;R<8;++R)for(int K=0;K<5;++K)
@@ -387,6 +505,8 @@ struct FNightMeadow
                 Old=Batch;
             }
             else if(Batch->GetStaticMesh()!=Plant)Batch->SetStaticMesh(Plant);
+            if(!Breeze.IsValid())Breeze=Batch->CreateDynamicMaterialInstance(0);
+            if(Breeze.IsValid() && Batch->GetMaterial(0)!=Breeze.Get())Batch->SetMaterial(0,Breeze.Get());
             Batch->AddInstances(Group,false,false,false);
             Group.Reset();
         }
@@ -395,7 +515,9 @@ struct FNightMeadow
     void Tick(ANightIsland& Island,V Camera)
     {
         const FIntPoint Tile(FMath::FloorToInt(Camera.X/Span),FMath::FloorToInt(Camera.Y/Span));
-        if(Tile==Center || Camera.Z-Island.Height(Camera.X,Camera.Y)>7710.)return;
+        if(Camera.Z-Island.Height(Camera.X,Camera.Y)>7710.)return;
+        Survey(Island);
+        if(Tile==Center)return;
         Center=Tile;
         for(int J=-Side/2;J<=Side/2;++J)for(int I=-Side/2;I<=Side/2;++I)
             Scatter(Island,Tile+FIntPoint(I,J));
@@ -440,5 +562,6 @@ void ANightIsland::PlantNear(FVector Camera,FVector Look,float Dt)
     AirborneLeaves.Step(GetRootComponent(),Camera,Look,GetWorld()->GetTimeSeconds(),Dt,true);
     if(!Meadow)Meadow=MakeShared<FNightMeadow>();
     Meadow->Tick(*this,Camera);
+    Meadow->Brush(GetWorld()->GetFirstPlayerController(),Dt);
     Meadow->Rehearse(*this,Camera+Look*300.);
 }

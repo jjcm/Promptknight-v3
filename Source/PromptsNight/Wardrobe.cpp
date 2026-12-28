@@ -561,11 +561,12 @@ struct FBody
                 if(Arm<0 || Arm>15)return false;
             }
             const int32 Soles=In.Int();
-            // A crab can have the same bone count as a spider. Its last
-            // two chains operate above ground, so never plant these on the
-            // terrain or read their motion as two more intervals of stance.
+            // A crab and a spider can share a bone count, as can a mantis
+            // and a beetle. Only walking legs get soles. A raised pair must
+            // occupy the final two chains in exactly the order below.
             const bool Claws=Walker && Rig->Bone("clawR")>=0;
-            if(EightSlots && ((Count==22 && Claws) || (Count==34 && !Claws)))return false;
+            if(Walker && Claws!=(Rig->Bone("clawL")>=0))return false;
+            if(EightSlots && Count==34 && !Claws)return false;
             if(TenSlots && Claws!=(Count==40))return false;
             if(Claws)
             {
@@ -621,6 +622,8 @@ struct FBody
                     Track.MidStance[J]=In.Real(1.f);
                     Track.Duty[J]=In.Real(1.f);
                     if(Track.MidStance[J]<0 || Track.Duty[J]<0)return false;
+                    if(EightSlots && Rig->Feet.Num()==4 && J>=4 &&
+                       (Track.MidStance[J]!=0.f || Track.Duty[J]!=0.f))return false;
                 }
             if(!In.Good || Track.Duration<.015f || Track.Stride<0 || Track.Weapon<-1 || Track.Weapon>=5)return false;
             Track.Frames.Reserve(Frames);
@@ -642,7 +645,7 @@ struct FBody
             if(!ReadMechanism(In))return false;
         if(Contacts && In.Good && In.Left()>=4 && !FMemory::Memcmp(In.Bytes.GetData()+In.Pos,"JAW1",4))
         {
-            if(!Walker || (Count!=28 && Count!=34 && Count!=40) || Rig->Bone("clawR")!=Count-4 ||
+            if(!Walker || (Count!=22 && Count!=28 && Count!=34 && Count!=40) || Rig->Bone("clawR")!=Count-4 ||
                Rig->Feet.Num()!=(Count-10)/3 || In.Left()<36)return false;
             In.Take(4);
             const float H=Rig->Dimensions.Z;

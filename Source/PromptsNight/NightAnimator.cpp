@@ -4894,6 +4894,43 @@ int FNightAnimator::MalletPose(const FNightRig& Rig,const FNightDrive& D,float D
                 }
             }
         }
+        // A mounted shaft can graze a wall almost parallel to the face.
+        // Extension then has no leverage and chest yaw runs out when the
+        // head is centred. Close a small remaining gap on the free pivot
+        // before the usual swept body-clearance pass. Keep the photographed
+        // pivot, floor strikes, slopes and all two-handed grips unchanged.
+        if(Saddle && Contact && ToolWeight>.98f && D.ToolPoint.IsSet() &&
+           FMath::Abs(D.ToolNormal.Z)<.08f && Phase>.37f && Phase<.53f)
+        {
+            const Point Shaft=Out.PropRotation.GetAxisZ();
+            const float LeverLength=(65.f+Piston)*Out.PropScale;
+            const float Across=FMath::Abs(Shaft|D.ToolNormal);
+            const float Plane=D.ToolDepth-(Out.Prop|D.ToolNormal);
+            auto Shortfall=[&](const Quat& Facing)
+            {
+                return Plane-LeverLength*(Facing.GetAxisZ()|D.ToolNormal)-
+                    Out.PropScale*NightMalletAim::Support(Facing.UnrotateVector(D.ToolNormal));
+            };
+            const float Gap=Shortfall(Out.PropRotation);
+            if(LeverLength>35.f && Across<.42f && Gap>.03f && Gap<19.f)
+            {
+                const float Close=Ease(.37f,.416f,Phase)*(1.f-Ease(.466f,.53f,Phase))*
+                    Ease(.03f,.4f,Gap)*(1.f-Ease(9.f,19.f,Gap))*(1.f-Ease(.20f,.42f,Across));
+                const Point Axis=(Shaft^D.ToolNormal).GetSafeNormal();
+                float Lo=0.f,Hi=Close*FMath::Min(.09f,10.f/LeverLength);
+                for(int K=0;K<15;++K)
+                {
+                    const float Mid=.5f*(Lo+Hi);
+                    const Quat Facing=(Quat(Axis,Mid)*Out.PropRotation).GetNormalized();
+                    const float FloorZ=Out.Prop.Z+LeverLength*Facing.GetAxisZ().Z-
+                        Out.PropScale*NightMalletAim::Support(Facing.UnrotateVector(Point::UpVector));
+                    if(FloorZ<2.f || Shortfall(Facing)<Gap*(1.f-Close))Hi=Mid;
+                    else Lo=Mid;
+                }
+                const Quat Seated=(Quat(Axis,Lo)*Out.PropRotation).GetNormalized();
+                if(Shortfall(Seated)<Gap)Out.PropRotation=Seated;
+            }
+        }
         if(Contact && Rig.IsHuman() && ToolWeight>.98f)
         {
             const Quat Here=Body.Q[Anchor];

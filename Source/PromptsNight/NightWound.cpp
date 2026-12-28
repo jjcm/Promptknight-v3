@@ -37,13 +37,15 @@ void ANightFighter::OnRep_Wound(const FNightWound& Previous)
     const FVector Axis=GetActorTransform().TransformVectorNoScale(Wound.Normal);
     auto* Sound=World->GetSubsystem<UNightSound>();
     const float Shift=1.f+.016f*int((Wound.Blocked+Wound.Lost)%7)-.048f;
-    if(Blocked)
+    if(Blocked || (Lost && Wound.Direct))
     {
+        SurfaceHeat=Lost?(Blocked?.66f:1.f):0.f;
+        SurfaceFlash=Clock;
         WardOrigin=Wound.Offset;
         WardAge=0.f;
         Glowing=true;
         UpdateWard();
-        if(Sound)Sound->At(this,Broken?"WardCrack":"WardTap",Contact,Broken?.76f:.421f,Shift);
+        if(Blocked && Sound)Sound->At(this,Broken?"WardCrack":"WardTap",Contact,Broken?.76f:.421f,Shift);
     }
     if(Lost && Sound)Sound->At(this,"HealthHit",Contact,Wound.Direct?.38f:.19f,Shift);
     if(auto* FX=World->GetSubsystem<UNightFX>())
@@ -52,12 +54,13 @@ void ANightFighter::OnRep_Wound(const FNightWound& Previous)
 
 void ANightFighter::UpdateWard()
 {
-    const bool Cracked=ShatterFlash==WardFlash;
+    const bool Cracked=ShatterFlash==SurfaceFlash;
     // Show the expanding front even if streaming stalls the first frame.
     // Clamp only the visual clock. Discard stale pulses after a long pause.
-    const float Elapsed=GetWorld()->GetTimeSeconds()-WardFlash;
+    const float Elapsed=GetWorld()->GetTimeSeconds()-SurfaceFlash;
     WardAge=FMath::Min(WardAge+.083f,Elapsed);
-    const float Age=WardAge/(Cracked?.43f:.33f);
+    const float Age=WardAge/(SurfaceHeat>.95f?.20f:Cracked?.43f:.33f);
     Glowing=Alive() && Age<1.f && Elapsed<.9f;
-    Body->Ward(GetActorTransform().TransformPositionNoScale(WardOrigin),Glowing?Age:1.f,Cracked);
+    Body->Ward(GetActorTransform().TransformPositionNoScale(WardOrigin),Glowing?Age:1.f,Cracked,
+               GetActorTransform().TransformVectorNoScale(Wound.Normal),SurfaceHeat);
 }

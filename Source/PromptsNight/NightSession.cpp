@@ -74,6 +74,8 @@ void UNightOnline::NewReservation(const Json& Match)
             if(!Hex(Costume.Digest,64) || !Hex(Costume.Portrait,64) || Costume.Title.IsEmpty())return;
             Remember(Costume);
         }
+        Entry.Crowns=int(FMath::Clamp(Num(V,TEXT("crowns")),0.,1.e9));
+        Entry.Opponent=ReadOpponent(Object(V,TEXT("return")));
         Roster.Add(MoveTemp(Entry));
     }
     if(!Roster.IsValidIndex(Index) || Roster[Index].Id!=Account)return;
@@ -132,7 +134,9 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
     }
     if(!Tunnel)
     {
-        for(const auto& Member:Seats)if(!HasSyncedSkin(Member.Skin))return;
+        for(const auto& Member:Seats)
+            if(!HasSyncedSkin(Member.Skin) ||
+               (!Member.Opponent.IsEmpty() && !HasSyncedSkin(Member.Opponent)))return;
         Tunnel=MakeShared<FNightTunnel>();
         if(!Tunnel->Open(Slot,Seats.Num(),MatchId,Ticket))
         {

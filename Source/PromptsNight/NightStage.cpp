@@ -132,6 +132,53 @@ void ANightStage::Lighting()
     Panel(V(-104,-198,135),C(1,.38,.239),411,81,150);
 }
 
+void ANightStage::FinishDisc(int Slot,int Grade,double Clock)
+{
+    if(Finishes[Slot]!=Grade)
+    {
+        if(auto* Old=Engravings[Slot].Get())Old->DestroyComponent();
+        Engravings[Slot]=nullptr;
+        Finishes[Slot]=Grade;
+        if(Grade)
+        {
+            FReefMesh Rim;
+            const uint32 Color=Grade==3?0xffbc39:Grade==2?0xc491fc:0x43eafa;
+            const FPaint Metal(Color,.24,.78,.58),Light(Color,.24,.23,3.18),
+                White(Grade==3?0xffeb8a:0xeaffff,.22,.27,1.8);
+            // Narrow inset arcs sit clear of the brushed metal surface.
+            Rim.Lathe(V::ZeroVector,-9,-5,154.6,157.,Metal,128);
+            Rim.Lathe(V::ZeroVector,.24,.24,152,147,Metal,160);
+            Rim.Lathe(V::ZeroVector,.28,.28,151,150,White,160);
+            for(int I=0;I<12;++I)
+            {
+                const double Bearing=I*PI/6.;
+                Rim.Lathe(V::ZeroVector,-7.7,-5.8,156.2,157.7,Light,12,Bearing+.013,Bearing+.47);
+                Rim.Lathe(V::ZeroVector,.35,.35,139.,138.,Light,10,Bearing+.083,Bearing+.438);
+                const V N(cos(Bearing),sin(Bearing),0.),B(-N.Y,N.X,0.);
+                const V Mid=N*137.+V(0,0,.47);
+                Rim.Quad(Mid+N*8.,Mid+B*5.,Mid-N*8.,Mid-B*5.,I%2?Light:White);
+                if(Grade>1)
+                {
+                    Rim.Lathe(V::ZeroVector,.27,.27,123,120,Metal,10,Bearing+.045,Bearing+.475);
+                    for(double Side:{-1.,1.})
+                    {
+                        const V Edge=Mid+B*(9.*Side);
+                        Rim.Quad(Edge+N*4.,Edge+B*2.,Edge-N*4.,Edge-B*2.,White);
+                    }
+                }
+                if(Grade==3)
+                {
+                    const V Jewel=Mid+N*21.-V(0,0,4.);
+                    Rim.Quad(Jewel+V(0,0,5),Jewel-B*7.,Jewel-V(0,0,6.),Jewel+B*7.,White);
+                    // Reverse winding as well so the light is visible from the outside.
+                    Rim.Quad(Jewel+V(0,0,5),Jewel+B*7.,Jewel-V(0,0,6.),Jewel-B*7.,White);
+                }
+            }
+            Engravings[Slot]=Rim.Render(Pedestals[Slot],TEXT("Enamel"),false);
+        }
+    }
+    if(Engravings[Slot])Engravings[Slot]->SetRelativeRotation(FRotator(0,Clock*(Grade+1.)*3.4,0));
+}
 void ANightStage::Build()
 {
     for(int I=0;I<4;++I)
@@ -585,6 +632,8 @@ void ANightStage::Exhibit(ANightPilot* P,float Dt)
         if(NightTravelLab::Pull(Trip))Size=FMath::Min(Compare?Gap*.942:275.,275.);
         if(Trip==NightTravelLab::Buggy)Size=FMath::Min(Compare?Gap*.942:223.,223.);
         Pad->SetRelativeScale3D(FVector(Size/156.,Size/156.,.83));
+        const auto* Model=!Lab && P->Book?P->Book->Find(Id):nullptr;
+        FinishDisc(I,Model?Model->Trim():0,P->Decor);
     };
     Place(Hero,0,-Right*Gap);
     if(Lens)Look(CameraYaw,Tilt,Distance,Target+Hero->GetRelativeTransform().TransformPosition(Subject),Fov);

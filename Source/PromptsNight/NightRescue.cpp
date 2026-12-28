@@ -8,18 +8,21 @@
 bool ANightFighter::TryDown(ANightFighter* Source,int Reason)
 {
     auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>();
-    if(!Mode || !Mode->Match || Bot || Downed || Place || !Mode->Match->FindSeat(User) || !Mode->Match->FindSeat(User)->Team ||
-        Reason==NightRules::Departure || Mode->Match->Practice)return false;
+    if(!Mode || !Mode->Match || Downed || Place || Reason==NightRules::Departure || Mode->Match->Practice)return false;
+    // Temporary event escorts can split up, so a guard never depends on
+    // that short-lived alliance for a revive.
+    const auto* Self=Bot?nullptr:Mode->Match->FindSeat(User);
+    if(Bot?(!BotSquad || IsGuard()):(!Self || !Self->Team))return false;
     const bool HasHelp=Mode->Fighters.ContainsByPredicate([&](const auto& Other)
     {
-        return IsValid(Other) && Other!=this && !Other->Bot && Other->Standing() &&
-               Mode->Match->Squad(Other->User,User);
+        return IsValid(Other) && Other!=this && Other->Standing() && SameSide(*Other,*Mode->Match);
     });
     if(!HasHelp)return false;
     // The incoming hit ends the standing pool. Overkill never leaks into
     // the fresh rescue pool. Keep the loadout until an actual elimination.
     Health=DownPool;
     Shield=0;
+    if(Zipline())EndCable();
     Downed=true;
     KnockSource=Source;
     KnockCause=Reason;
@@ -66,16 +69,17 @@ void ANightFighter::OnRep_Downed()
 
 ANightFighter* ANightFighter::ReviveTarget() const
 {
-    if(Bot || !Standing() || HandsBusy() || !Armed())return nullptr;
+    if(!Standing() || HandsBusy() || !Armed())return nullptr;
     auto* State=GetWorld()->GetGameState<ANightState>();
-    const auto* Me=State?State->FindSeat(User):nullptr;
-    if(!Me || !Me->Team)return nullptr;
+    if(!State)return nullptr;
+    const auto* Me=Bot?nullptr:State->FindSeat(User);
+    if(Bot?(!BotSquad || IsGuard()):(!Me || !Me->Team))return nullptr;
     ANightFighter* Best=nullptr;
     const FVector Here=GetActorLocation();
     double Limit=FMath::Square(225.);
     for(TActorIterator<ANightFighter> It(GetWorld());It;++It)
     {
-        if(*It==this || !It->Downed || !It->Alive() || It->Bot || !State->Squad(User,It->User))continue;
+        if(*It==this || !It->Downed || !It->Alive() || !SameSide(**It,*State))continue;
         const FVector There=It->GetActorLocation();
         const double Range=FVector::DistSquared(Here,There);
         if(Range>Limit)continue;

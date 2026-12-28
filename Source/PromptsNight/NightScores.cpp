@@ -50,7 +50,7 @@ void UNightOnline::ReportForfeit()
         Report(Last.Match,Account,Last.Skin,Last.Place,Last.Eliminations,false);
 }
 void UNightOnline::Report(const FString& Match,const FString& User,const FString& Skin,
-    int Rank,int Eliminations,bool PartyRound)
+    int Rank,int Eliminations,bool PartyRound,const FString& Recovered)
 {
     if(!SignedIn() || !Hex(Match,32) || !Hex(User,32) || Rank<=0 || !UNightBook::IsTrialKey(Skin))return;
     if(PartyRound?(Slot!=0 || Match!=MatchId || !HasReservation(User)):(User!=Account || Matched()))return;
@@ -59,6 +59,7 @@ void UNightOnline::Report(const FString& Match,const FString& User,const FString
             for(const auto& Item:Rows(Report,TEXT("scores")))if(Str(Item,TEXT("id"))==User)return;
     auto Score=New();
     Score->SetStringField(TEXT("id"),User);Score->SetStringField(TEXT("skin"),Skin);
+    if(Eliminations>0 && UNightBook::IsTrialKey(Recovered))Score->SetStringField(TEXT("recovered"),Recovered);
     Score->SetNumberField(TEXT("rank"),Rank);Score->SetNumberField(TEXT("eliminations"),Eliminations);
     auto Body=New();
     Body->SetStringField(TEXT("match"),Match);

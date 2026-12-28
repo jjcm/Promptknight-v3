@@ -5,6 +5,7 @@
 #include "NightForge.h"
 #include "NightPilot.h"
 #include "NightFighter.h"
+#include "Engine/Texture2D.h"
 #include "Wardrobe.h"
 
 bool UNightOnline::Handle(const FString& Tag)
@@ -261,22 +262,52 @@ void FUI::JobPanel()
     Text(Net.QueueLabel(),X,235,22,Sea,Bold,Left,W);
     const auto* Job=Net.CurrentJob();
     const auto* Display=Job?Job:!Net.Jobs.IsEmpty()?&Net.Jobs[0]:nullptr;
-    Box(X,280,W,265,Tint(Night,.87),16);
-    Sign(Wand,X+40,323,27,Lime);
-    Text(!Display?TEXT("MAKE A CHARACTER"):!Display->Title.IsEmpty()?Display->Title.ToUpper():Display->Lane==TEXT("rapid")?
-         TEXT("FAST SKIN"):TEXT("FREE SKIN"),X+72,323,32,Paper,Tall,Left,W-106);
-    const FString Summary=Display?Display->Prompt:TEXT("Describe a skin here or upload a reference image on the website.");
-    auto Lines=Wrap(Summary,20,Normal,W-70,3);
-    for(int J=0;J<Lines.Num();++J)Text(Lines[J],X+32,376+J*27,20,Soft,Normal,Left,W-62);
-    if(Display)
+    if(Job && Job->Active())
     {
-        const bool Active=Display->Active();
-        Text(Display->Message.IsEmpty()?Display->Stage:Display->Message,X+32,477,20,Paper,Bold,Left,W-68);
-        if(Active)
+        const auto& Part=Job->Phase;
+        const int Stage=Job->Stage==TEXT("queued")?0:Part==TEXT("concept")?1:
+            Part==TEXT("mesh") || Part==TEXT("rig")?2:Part==TEXT("video") || Part==TEXT("samples") || Part==TEXT("reader")?3:
+            Part==TEXT("track")?4:Part==TEXT("finish") || Part==TEXT("export")?5:
+            Job->Progress<.01?0:Job->Progress<.075?1:Job->Progress<.18?2:Job->Progress<.79?3:Job->Progress<.916?4:5;
+        constexpr const TCHAR* Steps[]={TEXT("Queue"),TEXT("Sketch"),TEXT("Model"),TEXT("Film"),TEXT("Motion"),TEXT("Polish")};
+        Box(X,270,W,293,Tint(Night,.91),17);
+        Box(X+20,290,146.,146.,Hue(0x303761),14);
+        if(Net.Sketch)
         {
-            Box(X+32,506,W-64,6,Tint(Paper,.18),3);
-            Box(X+32,506,(W-64)*FMath::Max(.015,Display->Progress),6,Lime,3);
+            const double A=Net.Sketch->GetSizeX(),B=Net.Sketch->GetSizeY();
+            const double Scale=135./FMath::Max(A,B);
+            Pic(Net.Sketch.Get(),X+93.-.5*A*Scale,363.-.5*B*Scale,A*Scale,B*Scale);
         }
+        else
+        {
+            Sign(Wand,X+93,363,43,Sea);
+            Arc(X+93,363,47,Sea,T*.22,T*.22+.73,2.3);
+        }
+        const FString Title=Net.Sketch?(Job->Art==TEXT("concept")?TEXT("FIRST SKETCH"):TEXT("MODEL PREVIEW")):
+            Stage?TEXT("CREATING YOUR SKIN"):TEXT("IN THE QUEUE");
+        Text(Title,X+188,312,30,Sea,Tall,Left,W-211);
+        const auto Lines=Wrap(Job->Prompt.IsEmpty()?TEXT("From your reference image"):Job->Prompt,18,Normal,W-214,3);
+        for(int J=0;J<Lines.Num();++J)Text(Lines[J],X+188,351+22.*J,18,Paper,Normal,Left,W-216);
+        Text(Job->Message.IsEmpty()?TEXT("Waiting for the studio"):Job->Message,X+20,466,18,Paper,Bold,Left,W-112);
+        Text(FString::Printf(TEXT("%d%%"),int(Job->Progress*100)),X+W-21,466,19,Lime,Bold,Right,70);
+        for(int I=0;I<6;++I)
+        {
+            const auto HueA=I<Stage?Lime:I==Stage?Sea:Soft;
+            const double LeftX=X+20.+I*91.;
+            Box(LeftX,493,84,5,I<=Stage?HueA:Tint(Soft,.2),2);
+            Text(Steps[I],LeftX+42,523,16,HueA,Bold,Center,88);
+        }
+    }
+    else
+    {
+        Box(X,280,W,265,Tint(Night,.87),16);
+        Sign(Wand,X+40,323,27,Lime);
+        Text(!Display?TEXT("MAKE A CHARACTER"):!Display->Title.IsEmpty()?Display->Title.ToUpper():Display->Lane==TEXT("rapid")?
+             TEXT("FAST SKIN"):TEXT("FREE SKIN"),X+72,323,32,Paper,Tall,Left,W-106);
+        const FString Summary=Display?Display->Prompt:TEXT("Describe a skin here or upload a reference image on the website.");
+        auto Lines=Wrap(Summary,20,Normal,W-70,3);
+        for(int J=0;J<Lines.Num();++J)Text(Lines[J],X+32,376+J*27,20,Soft,Normal,Left,W-62);
+        if(Display)Text(Display->Message.IsEmpty()?Display->Stage:Display->Message,X+32,477,20,Paper,Bold,Left,W-68);
     }
     Button(Job?TEXT("net.studio"):TEXT("net.make"),Job?TEXT("OPEN SKIN STUDIO"):TEXT("CREATE A SKIN"),X,588,W,72,true,Wand);
     Button(TEXT("locker"),TEXT("Open locker"),X,697,264,56,false,Locker);

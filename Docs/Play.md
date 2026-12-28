@@ -16,6 +16,20 @@ Watch nearby gliders. Bots favor entrances with fewer rivals, but several can st
 
 In Solo, gliders start in groups of five or six over 18 towns and forts. Multiplayer uses 12 landing areas. Steer toward the other gliders for a quick fight or peel away to a quieter house. [Follow a 32-player opening](../Proof/Flights.html).
 
+### What to try in 0.7
+
+[Browse the island field guide](../Proof/Excursion.html) with the arrow keys or swipe on a phone.
+
+* **Ride the express.** Watch for the cyan train on the map. Glide onto a roof or ride a zipline to a platform. The train pauses for 12 seconds at each of eight stations. The three cars behind the locomotive carry chests. You can walk, fight and loot while the train moves.
+* **Chase the caravan.** Follow the red marker and look for guards wearing a crest. Fight them or pull them away. After the opening grace period, the chest unlocks when there are no standing guards within 40 m. In practice you can board the wagon without fighting the escort.
+* **Race a supply drop.** Gold on the map marks a parachute descending for 23 seconds. The smoke also tells nearby squads where to look. Find cover before it touches down.
+* **Go underground.** Each biome has a rock vault to explore. In the open, watch for explosive barrels and bridges you can shoot apart. At workshops, broken glass and open shutters can give away a recent visit.
+* **Read the sky.** Light and weather vary by time and location. Listen for thunder, blowing snow and wind on exposed ground. A change in local weather can affect a bot’s sight and hearing. The damaging storm around the safe circle has its own warning.
+
+[Hear the express leave the platform](../Proof/Excursion.html#express) and [compare the six engines](../Proof/Excursion.html#dune) with the play buttons in the field guide. Use headphones to follow [incoming rounds from the right and left](../Proof/Excursion.html#shot).
+
+Read how [rivals choose their routes](Bots.md), [what each sound means](Sound.md) and [how to get a binary update](Updates.md).
+
 ### Pick a drop
 
 When the island is ready, the [map opens for eight seconds](../Proof/Validation/Online/Boarding.png). Click the island to select a drop point. Click again to move it or right-click to return to the assigned location. The map shows your party’s choices in different colours with a number for each player. The server finds dry ground nearby for invalid landings. Very close choices are spaced apart. You can still steer during the glide.
@@ -43,6 +57,10 @@ For a 5120 × 1440 screen on an M2 Ultra, start at **90%**. Try **80%** to keep 
 
 [All ten runs](../Proof/Validation/Island/Ultrawide322.json) use the same two Solo openings at each scale with Sol and 99 bots. Each row includes 2,402 measured frame intervals from the first 20 seconds of combat. The offscreen Unreal development build runs its simulation at a fixed 60 Hz. The table uses elapsed wall time and includes stalls. Audio and VSync were off. Startup, the drop and physical display presentation are excluded.
 
+In [24 more runs with rain and 100 fighters](../Proof/Validation/Timing/GPU/Island070.json), the game spent most of its time on the CPU. Simplifying distant weapon mounts reduced their average CPU cost from 1.20 to 0.27 ms per frame. In six paired openings at 1080p the combined rate rose from 89.65 to 94.54 FPS. The 95th percentile stayed at 13.0 ms, with 7,159 of 7,206 frames inside 16.67 ms on the newer code. These are offscreen results on an M2 Ultra across three presets. They exclude startup and the drop.
+
+A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares the intended pose of each distant body with the joint transforms handed to the renderer. The new timing keeps the visible body and its weapon on the same frame.
+
 ## In a match
 
 | Input | Action |
@@ -52,9 +70,9 @@ For a 5120 × 1440 screen on an M2 Ultra, start at **90%**. Try **80%** to keep 
 | Left mouse button | Fire or swing Tidebreaker. Hold for an automatic weapon or repeated swings. |
 | Right mouse button | Aim. The sniper has a tighter zoom. |
 | Left Shift / Left Option | Sprint or boost while driving / walk |
-| Space | Jump, including during a slide. Keep holding while running at a ledge to pull yourself over it. Brake while driving. |
+| Space | Jump, including during a slide. Keep holding while running at a ledge to pull yourself over it. Brake while driving. Jump off a zipline. |
 | C or Left Control | Crouch. Tap while running to slide. A steep descent sustains the slide until the slope flattens. Steer with A and D or hold back to brake. |
-| E | Revive a downed teammate, loot a chest, pick up an item or enter or leave a vehicle |
+| E | Revive a downed teammate, open a chest or shutter, take a zipline or launch pad, pick up an item, or enter or leave a vehicle |
 | Hold E | Bring back a teammate at an ambulance or swap for a different model in the same weapon class. Walk over an exact match to upgrade. |
 | X or 0 | Equip or put away Tidebreaker |
 | V | Take one quick swing, even with a gun equipped |
@@ -83,6 +101,15 @@ Listen for *Last Ferry* when two opponents remain. With one left, the music swit
 When the round ends, press **Tab** for the full breakdown. The first row is yours. The squad total combines damage dealt and taken, eliminations, knockdowns, accuracy, revives, ambulance returns and chests opened. Accuracy uses the total shots and hits across the squad.
 
 ## Getting around
+
+**Watch the cross above the service bay.** Drive into the marked lane and stop over the floor marking with a driver in the car. The workshop repairs the hull automatically. Follow the HUD until it says **Hull restored**. The rear shutter opens with **E**. Use the painted number on the side when giving directions to a teammate.
+
+| Seats | Standard car | Alternate car | Where the alternate works best |
+| --- | --- | --- | --- |
+| 1 | Dune Buggy | Dust Devil | Quick acceleration and steering on rough ground |
+| 2 | Tide Runner | Sunset GT | Fast highway runs. Dirt costs speed and grip |
+| 4 | Reef Rover | Ridge Hauler | Pulling a full squad across uneven ground. Allow more room to turn |
+
 
 * On foot, run at 3.85 m/s. Hold **Shift** for up to 6.82 seconds at 6.95 m/s. The stamina bar appears above your shields. Take a breather on the ground to refill it. If you empty it, wait for the halfway mark before sprinting again.
 * Tap **C** or **Left Control** on a run to slide. [Try a recorded descent](../Proof/Hills.html#slide). Start after sprinting for extra distance. A downhill slide carries you as long as you keep descending at about 11° or steeper. Heading across a hill slows you down. Keep holding to stay crouched at the end. On steep ground the camera tips down during a slide and can start earlier if you sprint with the hammer out. If you stand up on the same steep slope, the camera eases back toward level as the ground flattens. It lifts around trees and closes in across rock ledges. [Watch the camera over a crest and through the landing](../Proof/Hills/Snowcap/ShoulderCam.mp4). Adjust your vertical look, aim or fire to take over. Switch off **Settings → Follow steep slopes** to keep full pitch control. [Watch the camera at three obstacles](../Proof/Hills/Snowcap/Outcrops.mp4). [Compare the two runs](../Proof/Chutes.html) or [see the camera on Sumi](../Proof/Chutes.html#sumi).
@@ -206,7 +233,13 @@ The [red-plumed knight in the lobby](../Proof/Combat/Lobby.png) is Sol, the Prom
 
 Press **A/D** or the arrows to change character. **L** opens the locker and **B** draws a random skin. **Enter** starts solo play or performs the current ready action in a room. The default guest name is Rookie. Click the name to change it. Signed-in players use their account name.
 
-The locker distinguishes available trials from skins you have won. A Blender draw gives you a chance to earn a lost skin, including another player's shared trial. Drawing or inspecting a skin awards no ownership by itself.
+The locker distinguishes available trials from skins you have won. A random draw can bring a lost skin back to the island. Win the round to keep it.
+
+**Back in play** marks a chance to recover a lost trial. If a bot is wearing that skin, look for the mark above it. Eliminate that specific rival yourself to queue one more trial. You still need a win to keep the skin. Finish any trial already waiting for you first.
+
+Open **Locker** to see the skin’s origin, your best finish and your elimination and win counts with it. The signed-in view also shows how many players have kept that design and its worldwide totals. Milestones stay with the character. **Tide** appears at one win, **Twilight** at three and **Sunfire** at ten. The podium and glider reflect the crest. Every tier has the same combat stats.
+
+While making a skin, **My skins** shows the private work in progress. The first preview is the concept. A fitted portrait replaces it when the model is ready. Watch the stage labels for motion and finishing work.
 
 ## Motion Lab
 

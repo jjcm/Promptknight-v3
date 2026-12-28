@@ -38,4 +38,10 @@ namespace NightPaving
 
     /** Distance in cm from the middle of the nearest paved road. Anything beyond Limit comes back as Limit. */
     double Stray(FVector2D P,double Limit);
+
+    // A sample ahead in the better-travelling lane of a nearby road.
+    // Returns false when the local pavement leads away from the goal.
+    bool Guide(FVector2D Here,FVector2D Goal,double LookAhead,FVector2D& Point);
+    // Continuous out-and-back circuit in cm. Join Last() to [0] once.
+    TArray<FVector2D> CaravanLoop();
 }

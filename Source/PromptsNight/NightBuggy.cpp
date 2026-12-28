@@ -1,5 +1,8 @@
 #include "NightBuggy.h"
+#include "NightProfiling.h"
+#include "NightEvents.h"
 #include "NightMotorArt.h"
+#include "NightMotorTune.h"
 #include "Camera/PlayerCameraManager.h"
 #include "NightCabin.h"
 #include "NightSupport.h"
@@ -70,6 +73,7 @@ void ANightBuggy::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     DOREPLIFETIME(ANightBuggy,Passengers);
     DOREPLIFETIME(ANightBuggy,HP);
     DOREPLIFETIME(ANightBuggy,Livery);
+    DOREPLIFETIME_CONDITION(ANightBuggy,Edition,COND_InitialOnly);
 }
 void ANightBuggy::BeginPlay()
 {
@@ -114,13 +118,14 @@ void ANightBuggy::Park(ANightMode& Match,const ANightIsland& Island)
         }
         return !World->OverlapBlockingTestByChannel(P+V(0,0,145.),Rot.Quaternion(),ECC_Pawn,FCollisionShape::MakeBox(NightCabin::Bounds(Seats)+V(52,86,56)));
     };
-    auto Spawn=[&](V P,double Heading,int Color,int Seats)
+    auto Spawn=[&](V P,double Heading,int Color,int Seats,bool Alt)
     {
         if(!Space(P,Heading,Seats))return false;
         const FRotator Rot=FRotationMatrix::MakeFromZX(ANightIsland::Normal(P.X,P.Y),FRotator(0,Heading,0).Vector()).Rotator();
         auto* Car=World->SpawnActor<ANightBuggy>(P+V(0,0,2),Rot);
         if(!Car)return false;
         Car->Livery=Color;
+        Car->Edition=Alt;
         Car->SetLayout(Seats);
         Match.Motors.Add(Car);
         return true;
@@ -141,7 +146,7 @@ void ANightBuggy::Park(ANightMode& Match,const ANightIsland& Island)
                 const double Theta=S.Yaw+(Try<6?(Try%2?1:-1)*(.16+Try*.105):Dice.FRandRange(-PI,PI));
                 const double Range=S.Radius+Dice.FRandRange(460.,1330.);
                 const V P=ANightIsland::At(S.Origin.X+FMath::Cos(Theta)*Range,S.Origin.Y+FMath::Sin(Theta)*Range);
-                if(Spawn(P,FMath::RadiansToDegrees(Theta)+(Try%2?55:-55),I,Count%3==0?4:Count%3==1?2:1)){++Count;break;}
+                if(Spawn(P,FMath::RadiansToDegrees(Theta)+(Try%2?55:-55),I,Count%3==0?4:Count%3==1?2:1,((I+Count/3)%2)!=0)){++Count;break;}
             }
             if(Count>=8)break;
         }
@@ -164,6 +169,7 @@ void ANightBuggy::OnRep_Layout()
 }
 const TCHAR* ANightBuggy::ModelName() const
 {
+    if(Edition)return Capacity==4?TEXT("RIDGE HAULER"):Capacity==2?TEXT("SUNSET GT"):TEXT("DUST DEVIL");
     return Capacity==4?TEXT("REEF ROVER"):Capacity==2?TEXT("TIDE RUNNER"):TEXT("DUNE BUGGY");
 }
 ANightFighter* ANightBuggy::Rider(int Index) const
@@ -378,7 +384,7 @@ void ANightBuggy::OnRep_Driver()
     // entry and never charge the first steering command for that idle span.
     FreshSeat=HasDriver();
     PrimaryActorTick.UpdateTickIntervalAndCoolDown(0.f);
-    AtRest=Quiet=0;
+    AtRest=0;
     History.Reset();
     Inputs.Reset();
     Correction.Reset();
@@ -764,6 +770,13 @@ bool ANightBuggy::ResolveImpact(const FHitResult& Hit,V Direction,float SharedSp
         if(Id==PracticePanel)PracticeImpact(NormalSpeed,Damage,Piece.Remaining);
         Loss=FMath::Min(1.,double(Resist)/Damage)*(SharedSpeed==0.f?1.:.35);
     }
+    else if(auto* Obstacle=Cast<ANightEvent>(Hit.GetActor());Obstacle && Obstacle->Breakable())
+    {
+        const int Resist=Obstacle->HP;
+        Obstacle->Strike(Driver,Damage,Hit.ImpactPoint,Hit.ImpactNormal);
+        Clear=Obstacle->Wrecked();
+        Loss=FMath::Min(1.,double(Resist)/Damage);
+    }
     else if(Other && Other->HP>0)
     {
         // The peer can sweep back into us on its own tick. Resolve the
@@ -901,18 +914,19 @@ void ANightBuggy::Advance(float Dt)
         if(SurfaceOverride.IsSet())Grip=SurfaceOverride.GetValue();
 #endif
     }
-    const float Response=1.f+.55f*Grip;
+    const auto Tune=FNightMotorTune::At(Capacity,Edition,Grip);
+    const float Response=(1.f+.55f*Grip)*Tune.Rack;
     Steering=FMath::FInterpConstantTo(Steering,Wheel,Dt,Response*(Wheel==0?5.f:3.51f));
     if(!Air)
     {
-        const float Cruise=FMath::Lerp(Limit,Highway,Grip)*(Burning?BoostGain:1.f);
-        if(Stop)Pace=FMath::FInterpConstantTo(Pace,0.f,Dt,HasDriver()?1870.f+1110.f*Grip:2520.f);
+        const float Cruise=FMath::Lerp(Limit,Highway,Grip)*Tune.Cruise*(Burning?BoostGain:1.f);
+        if(Stop)Pace=FMath::FInterpConstantTo(Pace,0.f,Dt,HasDriver()?(1870.f+1110.f*Grip)*Tune.Brake:2520.f);
         else if(Demand!=0)
         {
             const float Climb=float(Angle.Vector().Z)*Demand;
             const float Gear=FMath::SmoothStep(.58f,.84f,Climb);
             const float Max=Demand>0?FMath::Lerp(Cruise,820.f,Gear):FMath::Lerp(-914.f-154.f*Grip,-588.f,Gear);
-            const float Torque=(1020.f-365.f*FMath::Clamp(Pace/Cruise,0.f,1.f))*(1.f+.34f*Grip);
+            const float Torque=(1020.f-365.f*FMath::Clamp(Pace/Cruise,0.f,1.f))*(1.f+.34f*Grip)*Tune.Motor;
             // The shoulder bleeds off speed instead of clamping the car to
             // a lower speed limit the instant it leaves the road.
             const bool RunOut=Pace>Max && Demand>0 && Gear<.01f;
@@ -922,13 +936,13 @@ void ANightBuggy::Advance(float Dt)
         else Pace=FMath::FInterpConstantTo(Pace,0.f,Dt,284.f-99.f*Grip);
         if(FMath::Abs(Pace)>8.f && !Stop)
         {
-            const float Cap=FMath::Max(Cruise,FMath::Min(Pace,Highway*BoostGain));
+            const float Cap=FMath::Max(Cruise,FMath::Min(Pace,Highway*BoostGain*FMath::Max(Tune.Cruise,1.f)));
             Pace=FMath::Clamp(Pace-float(Angle.Vector().Z)*Dt*547.f,-980.f-Grip*157.f,Cap);
         }
     }
     const double Speed=FMath::Abs(Pace);
     const double Rush=FMath::Min(1.,Speed/Limit);
-    const double TurnRate=Steering*(Stop && !Air?1.24:1.)*FMath::Clamp(Pace/696.f,-1.f,1.f)*(101.-34.*Rush+12.*Grip*Rush);
+    const double TurnRate=Tune.Steer*Steering*(Stop && !Air?1.24:1.)*FMath::Clamp(Pace/696.f,-1.f,1.f)*(101.-34.*Rush+12.*Grip*Rush);
     const double Turn=TurnRate*(Air?.12:1.)*Dt+SpinTurn;
     const double Yaw=FRotator::NormalizeAxis(Angle.Yaw+Turn);
     // On soil the tires need a little time to line up with a turn. Once
@@ -936,7 +950,7 @@ void ANightBuggy::Advance(float Dt)
     Slip-=float(Turn);
     if(!Air)
     {
-        const float Bite=FMath::Lerp(7.4f,33.f,Grip)+(1.f-float(Rush))*27.f;
+        const float Bite=FMath::Lerp(7.4f,33.f,Grip)*Tune.Bite+(1.f-float(Rush))*27.f;
         // Tire friction progressively takes up lateral velocity after
         // impact. Clamping slip to the steering limit here would turn
         // a glancing bounce straight back into the wall.
@@ -1262,6 +1276,7 @@ void ANightBuggy::OnRep_Motor()
 }
 void ANightBuggy::Tick(float Dt)
 {
+    NIGHT_TIMED_SCOPE(Cars);
     Super::Tick(Dt);
     if(!Ready || HP<=0)return;
     if(FreshSeat)
@@ -1327,7 +1342,8 @@ void ANightBuggy::Tick(float Dt)
 void ANightBuggy::Dress()
 {
     Reef::FReefMesh Shell;
-    NightMotorArt::Body(Shell,Livery,Capacity);
+    if(Special())NightMotorArt::SpecialBody(Shell,Livery,Capacity);
+    else NightMotorArt::Body(Shell,Livery,Capacity);
     Paint=Shell.Render(RootComponent);
     Reef::FReefMesh Controls;
     NightMotorArt::Handwheel(Controls,Livery);
@@ -1454,6 +1470,8 @@ void ANightBuggy::Present(float Dt)
         if(Guard->IsVisible()!=(Show && Stowed<1.f))Guard->SetVisibility(Show && Stowed<1.f);
         if(Guard->IsVisible())Guard->SetRelativeLocation(V(0,0,-74*Travel));
     }
+    RoadLights(Dt,Distance,Show);
+    if(Show)Crumple(Distance);
     if(!Show && Engine.IsEmpty())return;
     Rev(Dt,Distance);
     const float Ratio=FMath::Min(1.f,FMath::Abs(Pace/Limit));
@@ -1505,44 +1523,9 @@ void ANightBuggy::Present(float Dt)
 
 void ANightBuggy::Rev(float Dt,double Range)
 {
-    const bool Running=HasDriver() && Range<7040.;
-    if(!Running && Engine.IsEmpty())return;
-    if(Engine.IsEmpty())
-    {
-        for(const TCHAR* Id:{TEXT("MotorLow"),TEXT("MotorHigh"),TEXT("TyreRush")})
-        {
-            auto* Sound=LoadObject<USoundWave>(nullptr,*FString::Printf(TEXT("/Game/Sound/%s.%s"),Id,Id));
-            auto* Loop=NewObject<UAudioComponent>(this);
-            Loop->SetupAttachment(RootComponent);
-            Loop->bAutoActivate=false;
-            Loop->bOverrideAttenuation=true;
-            auto& Audio=Loop->AttenuationOverrides;
-            Audio.bAttenuate=true;
-            Audio.bSpatialize=true;
-            Audio.AttenuationShapeExtents=V(450.);
-            Audio.FalloffDistance=6500.f;
-            Loop->SetSound(Sound);
-            Loop->RegisterComponent();
-            Engine.Add(Loop);
-        }
-    }
-    Quiet=FMath::FInterpTo(Quiet,Running?1.f:0.f,Dt,9.f);
-    const auto* Book=GetGameInstance()->GetSubsystem<UNightBook>();
-    const float Mix=Quiet*(Book?Book->Volume:.78f);
-    const float SpeedMix=FMath::Clamp(FMath::Abs(Pace)/Limit,0.f,1.f);
-    Throttle=FMath::FInterpTo(Throttle,Burning?1.f:0.f,Dt,8.f);
-    const float Effort=((Pedals&(Gas|Back))?.087f:0.f)+Throttle*.151f;
-    const float Gain[]={.38f-.255f*SpeedMix,.32f*SpeedMix+Effort,Air?0.f:(.19f-.08f*Grip)*SpeedMix};
-    const float FreeWheel=Air?.115f:0.f;
-    const float Tone[]={.79f+.605f*SpeedMix+Effort,.69f+.712f*SpeedMix+Effort+FreeWheel,.77f+.49f*SpeedMix+.12f*Grip};
-    for(int I=0;I<Engine.Num();++I)
-    {
-        auto* Loop=Engine[I].Get();
-        Loop->SetVolumeMultiplier(Mix*Gain[I]);
-        Loop->SetPitchMultiplier(Tone[I]);
-        if(Mix*Gain[I]>.001f && !Loop->IsPlaying() && Loop->Sound)Loop->Play();
-        if(Mix*Gain[I]<=.001f && Loop->IsPlaying())Loop->Stop();
-    }
+    if((!HasDriver() || Range>=9350.) && Engine.IsEmpty())return;
+    if(auto* Audio=GetWorld()->GetSubsystem<UNightSound>())
+        Audio->Drive(*this,DriveMix,Engine,Dt,Range,Pedals,Slip);
 }
 void ANightBuggy::Dent(int Damage)
 {

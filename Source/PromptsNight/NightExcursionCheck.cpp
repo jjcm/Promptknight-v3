@@ -1,0 +1,476 @@
+#include "NightExcursionCheck.h"
+#if !UE_BUILD_SHIPPING
+#include "NightEvents.h"
+#include "NightDestinations.h"
+#include "NightAtlas.h"
+#include "NightFighter.h"
+#include "NightPilot.h"
+#include "NightIsland.h"
+#include "NightChest.h"
+#include "NightBuggy.h"
+#include "NightMode.h"
+#include "NightBook.h"
+#include "NightUse.h"
+#include "NightRules.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/HUD.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Components/CapsuleComponent.h"
+
+namespace NightExcursionCheck
+{
+using V=FVector;
+using K=ENightEvent;
+struct FFieldTrip
+{
+    TWeakObjectPtr<ACameraActor> Camera;
+    TWeakObjectPtr<ANightBuggy> Motor;
+    TArray<ANightEvent*> All;
+    TArray<ANightEvent*> Cables;
+    int Failures=0;
+    double Anchor=0;
+    ANightEvent* Find(K Kind,int Number=INDEX_NONE)
+    {
+        for(auto* It:All)if(It->Kind==Kind && (Number==INDEX_NONE || It->Number==Number))return It;
+        return nullptr;
+    }
+    int Count(K Kind)const
+    {
+        int N=0;
+        for(auto* It:All)N+=It->Kind==Kind;
+        return N;
+    }
+    void Check(bool OK,const FString& Step)
+    {
+        if(!OK)++Failures;
+        UE_LOG(LogTemp,Display,TEXT("Excursion %s %s"),OK?TEXT("pass"):TEXT("FAIL"),*Step);
+    }
+    void TriggerCheck()
+    {
+        using namespace NightRules;
+        int Pass=0;
+        for(int GunId=0;GunId<Ammo;++GunId)for(int VId=0;VId<Variants;++VId)
+        for(int Rate:{24,30,48,60,90,144})
+        {
+            const float Kick=Gun(GunId,VId).Kick;
+            FNightRecoil Test;
+            Test.Impulse(GunId,VId,Kick,0.f);
+            FVector2D Cursor(0.,0.);
+            double Peak=0.;
+            for(int I=0;I<Rate*2;++I)
+            {
+                Cursor+=Test.Advance(1./Rate,FVector2D::ZeroVector);
+                Peak=FMath::Max(Peak,Cursor.Y);
+            }
+            if(Peak>.465*Kick && Peak<.515*Kick && Cursor.IsNearlyZero(.00001))++Pass;
+        }
+        Check(Pass==90,FString::Printf(TEXT("recoil peak, full return %d/90 at 24 to 144 Hz"),Pass));
+        FNightRecoil Manual;
+        Manual.Impulse(Rifle,0,1.f,0.f);
+        const FVector2D Aim=Manual.Advance(.06,FVector2D::ZeroVector);
+        const auto Hold=Manual.Advance(.06,-Aim);
+        Check((Aim+Hold).IsNearlyZero(.00001) && Manual.Offset.IsNearlyZero(.00001),TEXT("manual recoil control stops automatic return"));
+        FNightBloom B;
+        for(int Shot=0;Shot<9;++Shot)B.Spent(SMG,2,.07f*Shot);
+        Check(B.Current(SMG,2,.57f)>.92f && B.Current(SMG,1,.57f)==0 && B.Current(SMG,2,1.f)==0,
+            TEXT("burst spread recovery and model reset"));
+    }
+    void Scan(UWorld* World)
+    {
+        for(TActorIterator<ANightEvent> It(World);It;++It)
+        {
+            All.Add(*It);
+            if(It->Kind==K::Cable)Cables.Add(*It);
+        }
+        UE_LOG(LogTemp,Display,TEXT("Excursion census coaches %d stops %d cables %d caravan %d drops %d garages %d caves %d pads %d crossings %d glass %d doors %d barrels %d"),
+            Count(K::Coach),Count(K::Station),Count(K::Cable),Count(K::Caravan),Count(K::Airdrop),Count(K::Garage),Count(K::Cavern),Count(K::Pad),Count(K::Bridge),Count(K::Window),Count(K::Door),Count(K::Barrel));
+    }
+    void Lens(ANightPilot& Pilot,V Eye,V Focus,double Aperture=61.)
+    {
+        if(!FApp::CanEverRender())return;
+        if(!Camera.IsValid())Camera=Pilot.GetWorld()->SpawnActor<ACameraActor>();
+        auto* View=Camera->GetCameraComponent();
+        View->bConstrainAspectRatio=false;
+        View->FieldOfView=Aperture;
+        auto& FX=View->PostProcessSettings;
+        FX.bOverride_AutoExposureBias=FX.bOverride_MotionBlurAmount=FX.bOverride_BloomIntensity=true;
+        FX.AutoExposureBias=-.65f;
+        FX.MotionBlurAmount=0;
+        FX.BloomIntensity=.30f;
+        Camera->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
+        Pilot.SetViewTarget(Camera.Get());
+    }
+};
+bool Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(const TCHAR*)> Capture)
+{
+    static FFieldTrip QA;
+    auto* World=Pilot.GetWorld();
+    auto* Mode=World->GetAuthGameMode<ANightMode>();
+    if(Frame==0)
+    {
+        QA=FFieldTrip{};
+        QA.Scan(World);
+        QA.TriggerCheck();
+        QA.Check(QA.Count(K::Coach)==4 && QA.Count(K::Station)==8 && QA.Count(K::Cable)==8,TEXT("four coaches and eight working stops"));
+        QA.Check(QA.Count(K::Garage)==8 && QA.Count(K::Cavern)==8 && QA.Count(K::Bridge)==8,TEXT("all eight regional workshop, grotto and crossing sites"));
+        QA.Check(QA.Count(K::Caravan)==1 && QA.Count(K::Airdrop)>=5,TEXT("scheduled prizes"));
+        for(auto* It:QA.All)if(It->Kind==K::Airdrop && It->VisibleOnChart())QA.Check(false,TEXT("future drop visible"));
+        for(auto Group:{K::Coach,K::Station,K::Cable,K::Caravan,K::Airdrop,K::Garage,K::Cavern,K::Pad,K::Bridge,K::Barrel,K::Door,K::Window})
+            if(!QA.Find(Group)){FPlatformMisc::RequestExitWithStatus(false,41);return false;}
+    }
+    auto Move=[&](V P)
+    {
+        Hero.EndCable();
+        Hero.SetBase(static_cast<FMovementBaseInterfaceData*>(nullptr));
+        Hero.GetCharacterMovement()->StopMovementImmediately();
+        Hero.GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+        Hero.SetActorLocation(P,false,nullptr,ETeleportType::TeleportPhysics);
+    };
+    auto* Shop=QA.Find(K::Garage);
+    auto* Door=QA.Find(K::Door,Shop->Number);
+    auto* Train=QA.Find(K::Coach,1);
+    auto* Line=QA.Find(K::Cable);
+    auto* Pad=QA.Find(K::Pad);
+    auto* Drop=QA.Find(K::Airdrop);
+    if(Frame<49)
+    {
+        QA.Lens(Pilot,Shop->WorldPoint(V(-1196,973,392)),Shop->WorldPoint(V(0,0,187)),77.);
+        if(!Frame)Move(Door->WorldPoint(V(-135,0,106)));
+        if(Frame==8)QA.Check(FNightUse(Hero).Action==Door && Door->Use(Hero) && Door->Active,TEXT("E opens workshop"));
+        if(Frame==26)
+        {
+            if(FApp::CanEverRender() && Train->Reward &&
+                V::Dist(Train->Reward->GetActorLocation(),Pilot.GetViewTarget()->GetActorLocation())>30000.)
+                QA.Check(Train->Reward->PrimaryActorTick.TickInterval>0.f,TEXT("distant train chest asleep"));
+            Capture(TEXT("Garage"));
+        }
+        if(Frame==34)
+        {
+            Move(Door->WorldPoint(V(0,0,98)));
+            QA.Check(!Door->Use(Hero) && Door->Active,TEXT("shutter interlock protects player"));
+        }
+        if(Frame==42)
+        {
+            auto* Glass=QA.Find(K::Window,Shop->Number);
+            Glass->Strike(&Hero,22,Glass->Origin,V::RightVector);
+            FHitResult Trace;
+            const bool Metal=World->LineTraceSingleByChannel(Trace,Glass->WorldPoint(V(0,-84,94)),Glass->WorldPoint(V(0,84,94)),ECC_Visibility);
+            QA.Check(Glass->Wrecked() && (!Metal || Trace.GetActor()!=Glass),TEXT("glass clears collision"));
+            auto* Crossing=QA.Find(K::Bridge);
+            Crossing->Strike(&Hero,200,Crossing->Origin,V::UpVector);
+            QA.Check(!Crossing->Wrecked() && Crossing->HP==80,TEXT("bridge shares hit pool"));
+            Crossing->Strike(&Hero,90,Crossing->Origin,V::UpVector);
+            QA.Check(Crossing->Wrecked(),TEXT("bridge collapse"));
+        }
+    }
+    if(Frame==49)
+    {
+        auto* Car=World->SpawnActor<ANightBuggy>(Shop->WorldPoint(V(15,0,9)),Shop->GetActorRotation());
+        if(Car)
+        {
+            Car->HP=200;Car->SetLayout(2);
+            Mode->Motors.Add(Car);QA.Motor=Car;
+        }
+        Move(Shop->WorldPoint(V(82,136,104)));
+    }
+    if(Frame==63)QA.Check(QA.Motor.IsValid() && QA.Motor->Board(Hero),TEXT("enter damaged runner"));
+    if(Frame==105 && QA.Motor.IsValid())
+    {
+        auto* Car=QA.Motor.Get();
+        QA.Check(Car->HP>240 && Car->HP<ANightBuggy::MaxHP && Shop->Active,FString::Printf(TEXT("service over time HP %d"),Car->HP));
+        Car->LeaveRider(Hero,true);
+    }
+    if(Frame==112)
+    {
+        Move(Pad->Origin+V(0,0,125));
+        QA.Anchor=Pad->Origin.Z;
+    }
+    if(Frame==120)QA.Check(Pad->Use(Hero),TEXT("springboard takeoff"));
+    if(Frame==142)QA.Check(Hero.GetActorLocation().Z>QA.Anchor+570,TEXT("airborne without pose generation"));
+    if(Frame==146)
+    {
+        Move(Line->Origin+V(0,0,96));
+        QA.Check(Line->Use(Hero),TEXT("board cable"));
+    }
+    if(Frame>=146 && Frame<342)
+    {
+        const V P=Hero.GetActorLocation();
+        QA.Lens(Pilot,P+Line->GetActorRightVector()*630.+V(81,0,129),P);
+        if(Frame==184)Capture(TEXT("Zip"));
+        if(Frame==328)QA.Check(!Hero.Zipline() && V::Dist(P,Line->End)<125.,FString::Printf(TEXT("cable reaches platform gap %.1f"),V::Dist(P,Line->End)));
+        if(Frame==330)QA.Check(Line->Use(Hero) && Hero.FromHigh,TEXT("ride down"));
+        if(Frame==340)
+        {
+            Hero.EndCable(true);
+            QA.Check(!Hero.Zipline() && Hero.GetCharacterMovement()->IsFalling(),TEXT("dismount"));
+        }
+    }
+    if(Frame==343)Move(Train->WorldPoint(V(286,0,211)));
+    if(Frame>=343 && Frame<755)
+    {
+        QA.Lens(Pilot,Train->WorldPoint(V(1351,1524,733)),Train->WorldPoint(V(-203,0,212)),78.);
+        if(Frame==369 || Frame==554 || Frame==743)
+        {
+            const V Error=Train->GetActorTransform().InverseTransformPosition(Hero.GetActorLocation())-V(286,0,190);
+            const double Drift=Error.Size();
+            QA.Check(Drift<71. && Hero.GetCharacterMovement()->IsMovingOnGround(),
+                FString::Printf(TEXT("riding train frame %d speed %.1f displacement %.2f"),Frame,Train->TravelSpeed,Drift));
+            QA.Check(Train->Reward && V::Dist(Train->Reward->GetActorLocation(),Train->WorldPoint(V(-435,0,103)))<6.,
+                TEXT("attached chest"));
+            if(FApp::CanEverRender() && Train->Reward)
+                QA.Check(Train->Reward->DrawingCase() && Train->Reward->PrimaryActorTick.TickInterval==0.f,
+                    TEXT("train chest awake after changing camera"));
+            Capture(*FString::Printf(TEXT("Ride%d"),Frame));
+        }
+    }
+    if(Frame==755)
+    {
+        auto* Barrel=QA.Find(K::Barrel);
+        Move(Barrel->WorldPoint(V(135,0,108)));
+        Hero.Health=100;
+        Barrel->Strike(&Hero,90,Barrel->Origin,V::UpVector);
+        QA.Check(Barrel->Wrecked() && Hero.Health<100,FString::Printf(TEXT("local explosion HP %d armed %d practice %d"),Hero.Health,Hero.Armed(),Mode->Match->Practice));
+        Mode->Match->BattleStart=Hero.Now()-Drop->Start-14;
+    }
+    if(Frame==760)QA.Check(Drop->VisibleOnChart() && !Drop->Reward && Drop->GetActorLocation().Z-Drop->Origin.Z>250.,TEXT("falling crate visible, no loot yet"));
+    if(Frame==762)Mode->Match->BattleStart=Hero.Now()-Drop->Start-23.2;
+    if(Frame==770)QA.Check(Drop->Reward && Drop->Reward->Closed() && Drop->Reward->IsLegendary(),TEXT("landed prize"));
+    if(Frame==771 && Mode->Fighters.Num()>1)
+    {
+        auto* Target=Mode->Fighters[1].Get();
+        const V Position=Train->WorldPoint(V(0,0,813));
+        Move(Position);
+        Target->Gliding=false;
+        Target->SetActorLocation(Position+V(81,0,0),false,nullptr,ETeleportType::TeleportPhysics);
+        Target->GetCharacterMovement()->StopMovementImmediately();
+        const int Before=Target->Health;
+        QA.Check(!Hero.ShoulderCheck(V(411.,0,0)) && !Hero.ShoulderCheck(V(-750.,0,0)),
+            TEXT("no slide contact at low speed or while moving away"));
+        QA.Check(Hero.ShoulderCheck(V(720.,0,0)) && Target->LastBump==Hero.Now() &&
+            !Hero.ShoulderCheck(V(720.,0,0)) && Before==Target->Health,TEXT("slide delivers one non-damaging knockback"));
+    }
+    if(Frame==772 && FParse::Param(FCommandLine::Get(),TEXT("NightReclaim")))
+    {
+        int Targets=0;
+        ANightFighter *Rival=nullptr,*Copy=nullptr;
+        for(ANightFighter* F:Mode->Fighters)
+        {
+            if(!F || !F->Bot)continue;
+            if(F->PursuedBy==Hero.User && F->Skin==TEXT("sumi")){Rival=F; ++Targets;}
+            else if(F->Skin==TEXT("sumi"))Copy=F;
+        }
+        QA.Check(Targets==1 && Rival && Copy && Pilot.Book->Committed(),TEXT("one Sumi marked among identical bots"));
+        if(Rival && Copy)
+        {
+            Pilot.RecoveredSkin.Reset();
+            Mode->Death(Copy,&Hero,NightRules::Sniper);
+            QA.Check(Pilot.RecoveredSkin.IsEmpty(),TEXT("the duplicate earns no rematch"));
+            Mode->Death(Rival,&Hero,NightRules::Sniper);
+            QA.Check(Pilot.RecoveredSkin==TEXT("sumi") && Hero.Takedowns>=2,TEXT("the marked opponent earns a rematch"));
+            Mode->Death(&Hero,nullptr,NightRules::DeepWater);
+            const auto* Model=Pilot.Book->Find(TEXT("sumi"));
+            QA.Check(!Pilot.Book->Committed() && Pilot.Book->Rematch==TEXT("sumi") &&
+                Pilot.Book->Assigned()==TEXT("sumi") && Pilot.Book->Selected==TEXT("sumi") &&
+                Model && !Model->Kept() && Pilot.Book->Games==2,TEXT("second chance selected as a trial after settlement"));
+        }
+    }
+    if(Frame<773)return false;
+    UE_LOG(LogTemp,Display,TEXT("Excursion finished, failures %d"),QA.Failures);
+    if(QA.Failures)FPlatformMisc::RequestExitWithStatus(false,42);
+    return QA.Failures==0;
+}
+
+struct FCapturePoint
+{
+    FString Label;
+    V Eye,Target;
+    double Angle=66.;
+    AActor* Follow=nullptr;
+};
+struct FIslandAlbum final : FFieldTrip
+{
+    TArray<FCapturePoint> View;
+    int Frames=14,Initial=0,Limit=1000;
+    void Add(const TCHAR* Name,int Index,int Shot,V Eye,V Target,double Angle=66.,AActor* Ride=nullptr)
+    {
+        View.Add(FCapturePoint{FString::Printf(TEXT("%s_%03d_%d"),Name,Index,Shot),Eye,Target,Angle,Ride});
+    }
+    void Plan(UWorld* World)
+    {
+        Scan(World);
+        const TCHAR* Command=FCommandLine::Get();
+        FParse::Value(Command,TEXT("NightDelay="),Frames);
+        FParse::Value(Command,TEXT("NightFirst="),Initial);
+        FParse::Value(Command,TEXT("NightViews="),Limit);
+        Frames=FMath::Clamp(Frames,6,40);
+        auto* Mode=World->GetAuthGameMode<ANightMode>();
+        for(auto* It:All)
+        {
+            const int N=It->Number;
+            switch(It->Kind)
+            {
+                case K::Coach:
+                    Add(TEXT("Limited"),N,0,V(1820,-1570,691),V(0,0,240),62.,It);
+                    if(N==3||N==1)Add(TEXT("Carriage"),N,1,V(771,0,254),V(-492,0,203),85.,It);
+                    break;
+                case K::Caravan:
+                    Add(TEXT("Wagon"),N,0,V(685,-827,348),V(0,0,191),58.,It);
+                    Add(TEXT("Wagon"),N,1,V(-725,472,206),V(-67,0,139),65.,It);
+                    break;
+                case K::Station:
+                    Add(TEXT("Platform"),N,0,V(1231,2412,427),V(-238,0,10),69.,It);
+                    break;
+                case K::Cable:
+                    Add(TEXT("Post"),N,0,V(-530,-417,208),V(0,72,173),59.,It);
+                    break;
+                default:break;
+            }
+        }
+        // View an actual spawned example of each body. Match the gameplay
+        // camera, even when approaching from the far side of the island.
+        for(bool Edition:{false,true})for(int Seats:{1,2,4})
+        {
+            for(ANightBuggy* Car:Mode->Motors)
+                if(IsValid(Car) && Car->Edition==Edition && Car->Seats()==Seats)
+                {
+                    const int Index=Seats+(Edition?10:0);
+                    Add(TEXT("GarageLine"),Index,0,V(477,498,203),V(0,0,70),54.,Car);
+                    Add(TEXT("GarageLine"),Index,1,V(-560,-521,267),V(0,0,72),51.,Car);
+                    break;
+                }
+        }
+        for(auto* It:All)
+        {
+            const int N=It->Number;
+            switch(It->Kind)
+            {
+                case K::Garage:
+                    Add(TEXT("Workshop"),N,0,V(-1540,-1085,391),V(0,0,205),65.,It);
+                    Add(TEXT("Bay"),N,1,V(-812,88,161),V(438,45,137),84.,It);
+                    break;
+                case K::Cavern:
+                    Add(TEXT("Grotto"),N,0,V(3012,-834,471),V(572,0,238),63.,It);
+                    Add(TEXT("Vault"),N,1,V(-1080,27,196),V(31,101,167),81.,It);
+                    if(FParse::Param(Command,TEXT("NightGrotto")))
+                    {
+                        Add(TEXT("Crown"),N,2,V(3964,1750,1256),V(580,0,476),61.,It);
+                        Add(TEXT("Back"),N,3,V(-3561,-2178,596),V(-214,0,425),65.,It);
+                    }
+                    break;
+                case K::Bridge:
+                    Add(TEXT("Span"),N,0,V(-3674,1713,770),V(-1360,0,10),63.,It);
+                    break;
+                case K::Pad: if(N<2)Add(TEXT("Launch"),View.Num(),0,V(349,-246,266),V(0,0,20),51.,It);break;
+                default:break;
+            }
+        }
+        int District=0;
+        for(const auto& Site:NightDestinations::Districts())
+        {
+            const auto Center=ANightIsland::At(Site.At.X,Site.At.Y,313);
+            const double R=FMath::Clamp(Site.Flatten*1.48,3940.,11200.);
+            Add(TEXT("District"),District++,0,Center+V(-R*.91,R*.73,R*.86),Center,69.);
+        }
+        TMap<int,int> Times;
+        int Index=0;
+        for(const auto& Site:NightReach::Lots())
+        {
+            ++Index;
+            const int Biome=NightReach::Climate(FVector2D(Site.Origin)).Region();
+            const int Key=Site.Kind*100+Biome;
+            if(++Times.FindOrAdd(Key)>2 && Site.Kind<40)continue;
+            const double R=FMath::Max(Site.Radius,530.f);
+            const double Elev=FMath::Clamp(R*.34,181.,1670.);
+            const V Target=Site.Origin+V(0,0,Elev);
+            const int Shots=Site.Kind<40?1:Site.Kind<48?4:2;
+            for(int K0=0;K0<Shots;++K0)
+            {
+                V Eye=Target;
+                double Best=-1.e9;
+                for(int Try=0;Try<7;++Try)
+                {
+                    const double A=Site.Yaw+K0*.51*PI+(Try&1?-1:1)*.19*Try;
+                    const double D=R*(K0==2?1.94:1.59)+439.;
+                    V C=Target+V(cos(A)*D,sin(A)*D,0);
+                    C.Z=FMath::Max(ANightIsland::Height(C.X,C.Y)+(K0?241.:159.),
+                                   Site.Origin.Z+(K0==2?D*.6:K0?Elev*1.4:196.));
+                    FHitResult Hit;
+                    World->LineTraceSingleByChannel(Hit,C,Target,ECC_Visibility);
+                    const double Sight=Hit.bBlockingHit?Hit.Distance:D;
+                    const double Grade=FMath::Min(D*.61,Sight)-Try*29.;
+                    if(Grade>Best){Best=Grade;Eye=C;}
+                    if(Sight>D*.52)break;
+                }
+                Add(Site.Kind>=50?TEXT("Ridge"):Site.Kind>=40?TEXT("Keep"):TEXT("House"),Index,K0,Eye,Target,K0==2?75.:66.);
+            }
+        }
+        for(int N=0;N<8;++N)
+        {
+            int Seen=0;
+            for(const auto& Bed:Mode->Match->Island->Architecture.Rooms)
+            {
+                if(Bed.Wayside || NightReach::Climate(FVector2D(Bed.Foot)).Region()!=N)continue;
+                if(++Seen>9)break;
+                const V Center=Bed.Foot+V(0,0,97);
+                V Eye=Center+V(247,0,56);
+                double Best=0.;
+                for(int A=0;A<18;++A)
+                {
+                    const double Phi=A*PI/9.;
+                    V Candidate=Center+V(422*cos(Phi),422*sin(Phi),64.);
+                    FHitResult Hit;
+                    const double D=World->LineTraceSingleByChannel(Hit,Center,Candidate,ECC_Visibility)?
+                        FMath::Max(Hit.Distance-38.,0.):426.;
+                    if(D>Best)
+                    {
+                        Best=D;
+                        Eye=Center+(Candidate-Center).GetSafeNormal()*D;
+                    }
+                }
+                if(Best>169.)Add(TEXT("Room"),N,Seen,Eye,Center,87.);
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("Album %d views, first %d limit %d"),View.Num(),Initial,Limit);
+    }
+};
+bool Album(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(const TCHAR*)> Capture)
+{
+    static FIslandAlbum Film;
+    if(Frame==0)
+    {
+        Film=FIslandAlbum{};
+        Hero.SetActorHiddenInGame(true);
+        Hero.SetActorEnableCollision(false);
+        Hero.GetCharacterMovement()->DisableMovement();
+        if(auto* Hud=Pilot.GetHUD())Hud->bShowHUD=false;
+        Film.Plan(Pilot.GetWorld());
+    }
+    const int Index=Film.Initial+Frame/Film.Frames;
+    const int Step=Frame%Film.Frames;
+    if(!Film.View.IsValidIndex(Index) || Index-Film.Initial>=Film.Limit)
+    {
+        UE_LOG(LogTemp,Display,TEXT("Album complete. Captured %d"),Index-Film.Initial);
+        return true;
+    }
+    const auto& Vantage=Film.View[Index];
+    V From=Vantage.Eye,To=Vantage.Target;
+    if(IsValid(Vantage.Follow))
+    {
+        const auto T=Vantage.Follow->GetActorTransform();
+        From=T.TransformPosition(From);
+        To=T.TransformPosition(To);
+    }
+    Hero.SetActorLocation(From,false,nullptr,ETeleportType::TeleportPhysics);
+    Film.Lens(Pilot,From,To,Vantage.Angle);
+    if(Step==Film.Frames-2)
+    {
+        const FString Name=FString::Printf(TEXT("%03d_%s"),Index,*Vantage.Label);
+        UE_LOG(LogTemp,Display,TEXT("Album camera %s %.0f %.0f %.0f to %.0f %.0f %.0f"),*Name,From.X,From.Y,From.Z,To.X,To.Y,To.Z);
+        Capture(*Name);
+    }
+    return false;
+}
+}
+#endif

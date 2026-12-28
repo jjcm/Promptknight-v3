@@ -1,0 +1,67 @@
+{
+  "game": "PromptKnight",
+  "version": "0.7.0",
+  "build": "Packaged Development",
+  "net_changelist": 61469031,
+  "engine_network_version": 44,
+  "game_network_version": 0,
+  "net_checksum": 2344522233,
+  "rounds": [
+    {
+      "seed": 36,
+      "players": 32,
+      "human_seats": 2,
+      "host": {
+        "platform": "Mac arm64",
+        "exit_code": 0,
+        "settled": true,
+        "datagrams_sent": 11058,
+        "datagrams_received": 11077,
+        "placement": 19,
+        "tags": 0,
+        "wins": 0,
+        "blended": 1
+      },
+      "guest": {
+        "platform": "Linux x86_64",
+        "exit_code": 0,
+        "settled": true,
+        "datagrams_sent": 11077,
+        "datagrams_received": 11058,
+        "placement": 8,
+        "tags": 0,
+        "wins": 0,
+        "blended": 1
+      }
+    },
+    {
+      "seed": 36,
+      "players": 32,
+      "human_seats": 2,
+      "guest": {
+        "platform": "Mac arm64",
+        "exit_code": 0,
+        "settled": true,
+        "datagrams_sent": 11081,
+        "datagrams_received": 11305,
+        "placement": 21,
+        "tags": 0,
+        "wins": 0,
+        "blended": 1
+      },
+      "host": {
+        "platform": "Linux x86_64",
+        "exit_code": 0,
+        "settled": true,
+        "datagrams_sent": 11305,
+        "datagrams_received": 11081,
+        "placement": 17,
+        "tags": 0,
+        "wins": 0,
+        "blended": 1
+      }
+    }
+  ],
+  "scope": "Two independent clients with separate QA profiles in private LAN matches over SSH.",
+  "limits": "Headless simulation. Rendering, public matchmaking and the public relay have their own tests."
+}

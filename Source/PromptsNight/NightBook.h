@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "NightLegacy.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "NightBook.generated.h"
 
@@ -11,6 +12,8 @@ struct FNightSkin
     FString Key, Title, Prompt;
     ENightRight Right=ENightRight::Trial;
     int Victories=0;
+    FNightLegacy Record{};
+    int Trim() const {return FNightLegacy::Trim(Victories);}
     bool Available() const { return Right!=ENightRight::Blended; }
     bool Kept() const { return Victories>0 && Right==ENightRight::Won; }
 };
@@ -44,7 +47,9 @@ public:
     bool Publish(const FString& Key,const FString& Title,const FString& Prompt);
     void Blend(const FString& Key,const FString& Title);
     bool Reserve(const FString& Match,const FString& Key,int Players);
-    bool Resolve(const FString& Match,int Rank,int Field,int Kills);
+    bool Resolve(const FString& Match,int Rank,int Field,int Kills,const FString& Returned=FString());
+    FString Opponent() const;
+    FString Rematch,Counterpart;
     bool Forfeit();
     FNightSkin* Find(const FString& Key);
     const FNightSkin* Find(const FString& Key) const;

@@ -90,13 +90,17 @@ sea=island_map('Swell')
 tile=island_map('Meadow')
 palette=island_map('Palette')
 
+def sun_inputs():
+    sun=vector('SunPath',(1.,.72,0.,0.))
+    return dict(Orbit=scalar('Orbit',9.51),SunPath=calc('return float4(Rgb,A);',{'Rgb':sun,'A':(sun,'A')},4))
+
 material('M_Sunset',shading_model=u.MaterialShadingModel.MSM_UNLIT,two_sided=True,is_sky=True)
-prop(calc(program('Sunset'),dict(Cloud=data(sky),Eye=node('CameraVectorWS'),Sec=node('Time'),
+prop(calc(program('Sunset'),dict(sun_inputs(),Aerosol=vector('Aerosol',(0.,0.,0.,0.)),Cloud=data(sky),Eye=node('CameraVectorWS'),Sec=node('Time'),
          ZoomSky=scalar('ZoomSky',0.),Turn=scalar('Turn',0.),Blur=scalar('Blur',.0),Gain=scalar('Gain',1.03))),'EMISSIVE_COLOR')
 save()
 
 material('M_Lagoon',shading_model=u.MaterialShadingModel.MSM_UNLIT,two_sided=True)
-prop(calc(program('Lagoon'),dict(Cloud=data(sky),Waves=data(sea),Eye=node('CameraVectorWS'),Sec=node('Time'),
+prop(calc(program('Lagoon'),dict(sun_inputs(),Cloud=data(sky),Waves=data(sea),Eye=node('CameraVectorWS'),Sec=node('Time'),
     Camera=node('CameraPositionWS'),Pos=node('WorldPosition'),Shore=node('TextureCoordinate',coordinate_index=0),
     ZoomSky=scalar('ZoomSky',0.),Turn=scalar('Turn',0.),Gain=scalar('Gain',1.0))),'EMISSIVE_COLOR')
 save()
@@ -199,8 +203,17 @@ float ripple=sin(2.57*Sec+Pos.x*.022-.43*w);
 float edge=1.+sin(Pos.x*.0021+Pos.y*.0027)*.073+.044*cos(Pos.y*.0046);
 float hide=smoothstep(2190.,5790.,distance(Camera.xyz,Pos.xyz)/edge);
 hide=hide*hide;
-return float3(4.1*w,1.75*ripple+w,-.81*w*w)*(1.-hide)*Blade.y+float3(0.,0.,-Blade.x*hide);
+float2 axis=Foot.xy-Trail.xy;
+float along=saturate(dot(Pos.xy-Trail.xy,axis)/max(dot(axis,axis),1.));
+float3 offset=Pos-lerp(Trail,Foot,along);
+float part=(1.-smoothstep(Radius*.27,Radius,length(offset.xy)))*(1.-smoothstep(60.,128.,abs(offset.z)));
+part*=.24+.76*smoothstep(0.,.6,along);
+float3 bow=float3(offset.xy/max(length(offset.xy),12.)*18.,-16.)*part;
+float3 breeze=float3(4.1*w,1.75*ripple+w,-.81*w*w)*(.83+.62*Gust);
+return (bow+breeze)*(1.-hide)*Blade.y+float3(0.,0.,-Blade.x*hide);
 """,dict(Pos=node('WorldPosition'),Camera=node('CameraPositionWS'),Sec=node('Time'),
+         Foot=vector('Foot',(0.,0.,-99999.,0.)),Trail=vector('Trail',(0.,0.,-99999.,0.)),
+         Radius=scalar('Radius',66.),Gust=scalar('Gust',.3),
          Blade=node('TextureCoordinate',coordinate_index=0))),'WORLD_POSITION_OFFSET')
 save()
 

@@ -1232,6 +1232,82 @@ static void Breaker(FNightBuild& Kit,uint32 Seed)
     J.Crystal(Pans,Plot(192,50,6),16.,82.,Prism,Gleam,Lie*Q(V::ForwardVector,-.22));
     J.Crystal(Pans,Plot(204,16,6),11.,50.,Prism,Gleam,Lie*Q(V::ForwardVector,.3));
 
+    // Everyday things. They are only seen. Each hangs on a wall or lies on a block that stood
+    // there before, belongs to that panel and goes when it goes. None of them draws a number:
+    // what differs from one house to the next is counted off the seed.
+    {
+        static constexpr uint32 Frits[]={0x2f5fd0,0x2fae8c,0xd8405f,0xf2a23a,0x8a63d2,0xeef2ea};
+        const Dab Cork(0xb98a5c,.9f),Chalk(0xe9efe6,.95f),Straw(0xe0c06a,.95f);
+        const Q Inward=Facing(UE_DOUBLE_HALF_PI);
+        // Over the blowing bench the south wall keeps what the gaffer reaches for. Jars of
+        // frit stand on a shelf, ground glass of one colour in each, under a cork.
+        J.Slab(SouthB,V(-78,-476.5,170),V(64,9,2.2),1.,Board);
+        for(double X:{-128.,-28.})J.Lay(SouthB,V(X,-479.5,162.8),V(2.4,5.6,5),Timber);
+        for(int I=0;I<4;++I)
+        {
+            const Dab Frit(Frits[(I*5u+Seed)%6u],.46f,0.f,.07f);
+            const double R=5.6+1.3*((I+Seed)%3u),Tall=13.+3.5*((I*2u+Seed/2u)%3u);
+            J.Thrown(SouthB,V(-124.+30.*I,-476,172.2),{{0.,R,Lit(Frit,.72)},{Tall*.72,R,Lit(Frit,1.08)},{Tall*.9,R*.6,Lit(Frit,.86)},
+                {Tall*.9,R*.6,Cork},{Tall+2.4,R*.56,Cork},{Tall+2.8,0.,Lit(Cork,1.16)}},7);
+        }
+        // Under it runs an iron rail, where the jacks and the charred paddle trade places.
+        const double Jacks=Seed%2u?-52.:-112.,Paddle=Seed%2u?-108.:-48.;
+        J.Stick(SouthB,V(-140,-480.5,132),V(-20,-480.5,132),1.3,1.3,Iron,5);
+        for(double X:{-140.,-20.})J.Lay(SouthB,V(X,-482.5,132),V(1.7,3,1.9),Iron);
+        for(double S:{-1.,1.})J.Stick(SouthB,V(Jacks+1.3*S,-481.6,134),V(Jacks+5.*S,-481.6,96),1.2,.7,Iron,4);
+        J.Lay(SouthB,V(Jacks,-481.6,134.6),V(2.8,1.4,1.4),Iron);
+        J.Lay(SouthB,V(Paddle,-482.2,120),V(1.8,1.3,10),Board);
+        J.Lay(SouthB,V(Paddle,-482.2,102),V(7.5,1.3,10),Board);
+        J.Lay(SouthB,V(Paddle,-482.1,93.2),V(7.7,1.5,1.8),Lit(Timber,.5));
+        // Above the jars hangs a slate with the float that is on order and a stroke for each
+        // one blown, and beside it a proof of every glaze on this roof.
+        J.Lay(SouthB,V(-116,-484,218),V(22,1.2,15),Basalt);
+        for(double Z:{202.,234.})J.Lay(SouthB,V(-116,-483.6,Z),V(23.6,1.8,1.5),Timber);
+        J.Thrown(SouthB,V(-125,-482.7,218),{{0.,8.6,Chalk},{0.,7.3,Chalk}},10,Inward);
+        for(uint32 I=0;I<2u+Seed%4u;++I)
+        {
+            const double X=-110.+3.6*I;
+            J.Facet(SouthB,V(X-.5,-482.7,211),V(X+.5,-482.7,211),V(X+1.5,-482.7,225),V(X+.5,-482.7,225),V(0,1,0),Chalk,Chalk);
+        }
+        const Dab* Proofs[]={&Deep,&Body,&Shine,&Prism};
+        J.Lay(SouthB,V(-46,-484,218),V(31,1.2,9),Timber);
+        for(int I=0;I<4;++I)
+            J.Thrown(SouthB,V(-68.+14.6*I,-482.8,218),{{0.,5.4,Lit(*Proofs[I],.7)},{1.9,4.,*Proofs[I]},{2.7,0.,Lit(*Proofs[I],1.16)}},7,Inward);
+
+        // By the yard door hang the oilskin and the sou'wester, and three floats that wait
+        // for the boat. The coat lies close to the wall at both sides and swells between.
+        J.Lay(BackN,V(-383.6,104,207),V(1.6,50,4.4),Timber);
+        for(double Y:{70.,104.,138.})J.Thrown(BackN,V(-383,Y,208),{{0.,1.7,Timber},{9.,2.3,Timber},{10.,0.,Lit(Timber,1.2)}},5,Forward);
+        J.Weave(BackN,3,4,[&](int Line,int Col)
+            {
+                static constexpr double Cut[][3]={{205.,6.,.45},{196.,17.,1.},{152.,18.5,.86},{121.,21.,.74}},Belly[]={.3,5.2,7.6,5.2,.3};
+                return V(-385.+Cut[Line][2]*Belly[Col],70.+Cut[Line][1]*(.5*Col-1.),Cut[Line][0]-(Col%2?0.:1.6*Line));
+            },
+            [&](int Line,int Col){return Lit(Cloth,(Col%2?1.06:.86)-.05*Line);},V(1,0,0));
+        J.Thrown(BackN,V(-385,104,204),{{.4,13.2,Lit(Cloth,.66)},{2.6,7.6,Lit(Cloth,.9)},{9.5,6.4,Cloth},{13.,0.,Lit(Cloth,1.1)}},8,Forward);
+        J.Stick(BackN,V(-378,138,209),V(-375.5,138,186),.7,.7,Timber,3);
+        J.Bead(BackN,V(-374,133,176),V(10),Floats[(Seed+2u)%4u],8);
+        J.Bead(BackN,V(-376,145,162),V(8),Floats[(Seed+3u)%4u],6);
+        J.Bead(BackN,V(-375,132,152),V(7),Floats[Seed%4u],6);
+
+        // Straw lies on the open crate, with the floats that go in next.
+        J.Thrown(Crates,V(20,441,82),{{-.5,22.,Lit(Straw,.7)},{4.,18.,Straw},{6.4,0.,Lit(Straw,1.1)}},9);
+        J.Bead(Crates,V(14,438,92.5),V(11),Floats[(Seed+1u)%4u],8);
+        J.Bead(Crates,V(31,449,90.5),V(8.5),Floats[(Seed+3u)%4u],6);
+
+        // The trade hangs over the street from the wall plate, clear of every head: a flask
+        // of the house's own glass, tall on one house and stout on the next.
+        const V Arm(415,-64,268);
+        const double Squat=(Seed/2u)%2u?.74:1.,Stout=(Seed/2u)%2u?1.2:1.;
+        J.Stick(FrontS,Arm-V(3,0,0),Arm+V(62,0,0),2.4,1.8,Iron,6);
+        J.Stick(FrontS,Arm-V(3,0,31),Arm+V(41,0,-2),1.7,1.5,Iron,5);
+        J.Thrown(FrontS,Arm+V(61,0,0),{{0.,1.8,Iron},{2.2,3.3,Lit(Iron,1.3)},{5.,2.4,Iron},{6.4,0.,Iron}},6,Forward);
+        J.Stick(FrontS,Arm+V(46,0,1),Arm+V(46,0,-10),.9,.9,Iron,4);
+        J.Thrown(FrontS,Arm+V(46,0,-9.6-50.4*Squat),{{0.,0.,Lit(Prism,.7)},{2.5*Squat,8.*Stout,Lit(Prism,.82)},{11.*Squat,14.6*Stout,Prism},
+            {22.*Squat,15.6*Stout,Lit(Gleam,.9)},{32.*Squat,10.4*Stout,Gleam},{39.*Squat,5.*Stout,Lit(Gleam,1.1)},{46.*Squat,4.2,Gleam},
+            {46.*Squat,4.2,Brass},{47.6*Squat,6.,Polish},{49.6*Squat,5.,Brass},{50.4*Squat,0.,Tarnish}},8);
+    }
+
     // One socket and one route per room, in the same order. A 38 cm capsule
     // keeps at least 40 cm of clear air to each block beside these lines. The
     // tightest point is the landing rail, 79 from the centreline.
@@ -1758,6 +1834,60 @@ static void Mooncap(FNightBuild& Kit,uint32 Seed)
         [&](int Line,int Col){return Lit(Cloth,Line%5==0 || Col%5==0?.72:1.);},V(0,0,1));
     J.Bead(Bed,V(-44,-376,346),V(20,34,10),Flesh,10);
     J.Slab(Bed,V(-69,-376,330),V(5,50,30),2.4,Hem);
+
+    // Everyday things. They are only seen, belong to the wall or floor they hang on and go
+    // when it goes. None of them draws a number: what differs from one house to the next is
+    // counted off the seed.
+    {
+        // Over the chest upstairs a hanging counts the moon from thin to full and back. It is
+        // one cloth over a rod, with a border in the colour of the quilt.
+        J.Thrown(Stem[4],V(-438.6,0,503),{{-84.,0.,Gold},{-83.,3.2,Gold},{-79.,1.7,Bark},{79.,1.7,Bark},{83.,3.2,Gold},{84.,0.,Gold}},6,
+            Q::FindBetweenNormals(V::UpVector,V::RightVector));
+        for(double S:{-1.,1.})J.Lay(Stem[4],V(-440.6,78.*S,503),V(2.6,1.4,1.4),Bark);
+        J.Weave(Stem[4],5,6,[&](int Line,int Col)
+            {
+                static constexpr double Drop[]={505.4,492.,492.,398.,398.,385.};
+                return V(Line?-436.6+.8*cos(2.1*Col):-438.6,24.*Col-72.,Drop[Line]-(Line==5 && Col%2?13.:0.));
+            },
+            [&](int Line,int Col){return Lit(Line<2 || Line>3?Cloth:Dusk,Col%2?1.04:.9);},V(1,0,0));
+        for(int I=0;I<5;++I)
+        {
+            const double Y=31.*(I-2),R=I==2?14.:11.,Bite=I%4?.4:.17;
+            J.Thrown(Stem[4],V(-435.,Y,446),{{0.,R,I==2?Spot:Halo},{.4,0.,I==2?Spot:Halo}},12,Facing(0.));
+            if(I!=2)J.Thrown(Stem[4],V(-434.5,Y+(I<2?-Wane:Wane)*Bite*R,446),{{0.,R*(1.-Bite),Dusk},{.4,0.,Dusk}},12,Facing(0.));
+        }
+
+        // A hoop hangs from the floor above the brewing table, inside the table's own
+        // footprint, and what was gathered on the marsh dries on it. The hoop shows its inner
+        // face, its underside and its outer face, and nobody sees it from above.
+        const V Hoop=Brew+V(0,0,214);
+        const Dab Herbs[]={Dab(0x7fae6b,.92f),Dab(0xb79ae0,.92f),GillLit,Cloth};
+        J.Thrown(Alcove,Hoop,{{1.6,30.,Lit(Bark,1.1)},{-1.6,30.,Lit(Bark,.8)},{-1.6,33.4,Lit(Bark,.7)},{1.6,33.4,Bark}},10);
+        for(int I=0;I<3;++I)J.Stick(Alcove,Hoop+Polar(2.1*I+.4,31.7,1.6),Brew+V(0,0,277.6),.6,.6,Bark,3);
+        for(int I=0;I<5;++I)
+        {
+            const Dab& Herb=Herbs[(I+Seed)%4u];
+            const double Long=17.+5.*((I*2u+Seed)%3u);
+            J.Thrown(Alcove,Hoop+Polar(1.2566*I+.9,31.7,-1.6),{{-Long,0.,Lit(Herb,.7)},{4.5-Long,5.,Herb},{-5.,2.,Lit(Herb,.86)},{0.,.9,Bark}},5);
+        }
+
+        // A cap grows out of the wall over the marsh gate, above the arch, and lights the
+        // doorstep from its gills.
+        const V Bud(-516,0,306);
+        const FGirth Shoot[]={{V(-474,0,270),4.2,4.2,Root},{V(-494,0,274),3.5,3.5,Mix(Root,Flesh,.5f)},{V(-510,0,287),2.8,2.8,Flesh},{Bud-V(0,0,1),2.2,2.2,Flesh}};
+        J.Grown(Stem[4],Shoot,V::RightVector,6);
+        J.Thrown(Stem[4],Bud,{{-2.,4.,GillDim},{-4.5,19.,GillLit},{-2.6,20.,Lit(Hem,.9)},{4.,15.,Mix(Hem,Dome,.5f)},{8.6,7.,Dome},{10.5,0.,Lit(Dome,1.1)}},10);
+        J.Bead(Stem[4],Bud-V(0,0,9),V(5,5,7),Spot,6);
+        // The gathering basket hangs on one jamb or the other, half let into the wall, with
+        // the last find still in it.
+        const double Jamb=(Seed/2u)%2u?-156.:156.;
+        const Dab Wicker(0xc8a46a,.9f);
+        J.Thrown(Stem[4],V(-477,Jamb,104),{{0.,8.5,Lit(Wicker,.7)},{9.,11.,Wicker},{18.,11.6,Lit(Wicker,1.1)},{18.,10.2,Lit(Wicker,.6)},{14.,0.,Lit(Wicker,.5)}},9,
+            Yawed(UE_DOUBLE_PI),Exposed);
+        J.Thrown(Stem[4],V(-476,Jamb,152),{{0.,1.7,Bark},{8.,2.3,Bark},{9.,0.,Lit(Bark,1.2)}},5,Facing(UE_DOUBLE_PI));
+        for(double S:{-1.,1.})J.Stick(Stem[4],V(-480,Jamb+10.6*S,121),V(-482,Jamb,151),.7,.7,Bark,3);
+        Sprout(Stem[4],V(-483,Jamb-3.,117),10.,5.5,GillLit,7);
+    }
 
     // Ground room by the marsh gate, upper room by the street gate. The stair
     // foot and head both leave 38 cm beyond the capsule at the slanted walls.

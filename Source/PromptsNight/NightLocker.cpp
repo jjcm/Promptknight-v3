@@ -1,4 +1,5 @@
 #include "NightCanvas.h"
+#include "NightCrests.h"
 #include "NightPilot.h"
 #include "NightOnline.h"
 #include "NightBook.h"
@@ -68,17 +69,32 @@ void FUI::Collection()
             Portrait(K,PX,Y,128,K==Book.Selected,Model.Kept()?TEXT("wear.")+K:FString());
             if(Tab==0)
             {
-                Text(TEXT("A single match"),X+161,391,28,Sea,Bold,Left,421);
+                Text(Book.Rematch==K?TEXT("A second chance"):TEXT("A single match"),X+161,391,28,Sea,Bold,Left,421);
                 Text(TEXT("Win to add this skin to your locker."),X+161,429,20,Paper,Normal,Left,419);
                 Text(TEXT("Lose and it goes to the Blender."),X+161,458,20,Soft,Normal,Left,419);
                 Text(TEXT("Practice keeps this draw intact."),X+161,505,18,Soft,Normal,Left,419);
             }
-            if(Model.Kept())
-            {
-                Disk(PX+110,Y+17,19,Night);
-                Sign(Crown,PX+110,Y+17,23,Sun);
-            }
+            Crests::Medal(*this,Model.Trim(),PX+110,Y+17);
             Text(Book.Title(K),PX+64,Y+150,21,K==Book.Selected?Lime:Paper,Bold,Center,139);
+        }
+    }
+    if(Tab==0)
+    {
+        const auto Rival=Book.Opponent();
+        const auto* Item=Book.Find(Rival);
+        if(Item && !Rival.IsEmpty() && (!P.Service || !P.Service->SignedIn() || P.Service->HasSyncedSkin(Rival)))
+        {
+            Box(X,558,566,129,Tint(Night,.83),16);
+            Portrait(Rival,X+19,577,90);
+            Sign(Shuffle,X+150,591,25,Sea);
+            Text(TEXT("BACK IN PLAY"),X+174,591,25,Sea,Tall);
+            Text(Item->Title,X+136,625,23,Paper,Bold,Left,404);
+            Text(TEXT("Eliminate the marked bot for another trial."),X+136,656,18,Soft,Normal,Left,408);
+        }
+        else if(const auto* Assigned=Book.Find(Book.Assigned());Assigned && !Assigned->Prompt.IsEmpty())
+        {
+            const auto Lines=Wrap(Assigned->Prompt,20,Normal,525,4);
+            for(int I=0;I<Lines.Num();++I)Text(Lines[I],X+3,581+I*27,20,Paper,Normal,Left,538,1.6);
         }
     }
     if(Pages>1)
@@ -93,12 +109,36 @@ void FUI::Collection()
     Tap(TEXT("rotate"),699,121,849,545);
     if(const auto* Now=Book.Find(Book.Selected))
     {
-        double CenterX=1137;
-        Text(Now->Title.ToUpper(),CenterX,700,58,Paper,Tall,Center,570,3);
-        FString Label=P.Status().ToUpper();
-        Text(Label,CenterX,750,19,Now->Kept()?Sun:Lime,Bold,Center,500,2);
-        auto Lines=Wrap(Now->Prompt,20,Normal,607,3);
-        for(int J=0;J<Lines.Num();++J)Text(Lines[J],CenterX,789+J*25,20,Paper,Normal,Center,609,1);
+        constexpr double CX=1137.;
+        const auto& D=Now->Record;
+        const int Tier=Now->Trim();
+        const C Accent=Tier?Crests::Tone(Tier):Lime;
+        const double W=FMath::Min(493.,Measure(Now->Title.ToUpper(),49,Tall).X);
+        const double Ribbon=FMath::Max(W+(Tier?108.:60.),314.);
+        Cut(CX-.5*Ribbon,665,Ribbon,59,Tint(Night,.87),9,9);
+        if(Tier)Crests::Medal(*this,Tier,CX-W*.5-21,695,1.14);
+        Text(Now->Title.ToUpper(),CX+(Tier?12:0),694,49,Paper,Tall,Center,493,3);
+        const FString Origin=D.Original?TEXT("YOUR DESIGN"):UWardrobe::IsHouse(Now->Key)?TEXT("ISLAND ORIGINAL"):TEXT("FROM THE BLENDER");
+        const FString Label=Tier?Crests::Name(Tier).ToUpper()+TEXT(" CREST"):P.Status().ToUpper();
+        const FString Caption=Origin+TEXT("   /   ")+Label;
+        const double BW=Measure(Caption,16,Bold).X+26;
+        Pill(Caption,CX-.5*BW,735,Night,Accent);
+        Box(CX-321,758,642,106,Tint(Night,.86),15);
+        auto Cell=[&](double DX,const TCHAR* Name,const FString& Value,C Tone)
+        {
+            Text(Value,CX+DX,792,32,Tone,Tall,Center,112);
+            Text(Name,CX+DX,819,15,Soft,Bold,Center,113);
+        };
+        Cell(-243,TEXT("Matches"),FString::FromInt(D.Plays),Paper);
+        Cell(-125,TEXT("Eliminations"),FString::FromInt(D.Tags),Paper);
+        Cell(0,TEXT("Wins"),FString::FromInt(Now->Victories),Accent);
+        Cell(127,TEXT("Best finish"),D.Best?FString::Printf(TEXT("#%d"),D.Best):TEXT("—"),Paper);
+        Cell(244,TEXT("Keepers"),FString::FromInt(D.Keepers),Paper);
+        Line(Point(CX-301,834),Point(CX+301,834),1,Tint(Soft,.17));
+        const FString SkinTotals=P.Service && P.Service->SignedIn()?FString::Printf(TEXT("Worldwide    %d matches  /  %d eliminations  /  %d wins"),D.Games,D.Eliminations,D.Crowns):TEXT("Stats on this device");
+        const FString Goal=Tier>=3?TEXT("Sunfire unlocked"):FString::Printf(TEXT("%s at %d win%s"),*Crests::Name(Tier+1),Tier==2?10:Tier==1?3:1,Tier?TEXT("s"):TEXT(""));
+        Text(SkinTotals,CX-299,848,14,Soft,Normal,Left,407);
+        Text(Goal,CX+299,848,14,Accent,Bold,Right,175);
     }
 }
 void FUI::Group()

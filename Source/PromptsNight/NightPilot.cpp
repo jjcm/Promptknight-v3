@@ -1,4 +1,6 @@
 #include "NightPilot.h"
+#include "NightChest.h"
+#include "NightProfiling.h"
 #include "Components/PrimitiveComponent.h"
 #include "NightFighter.h"
 #include "NightBook.h"
@@ -10,6 +12,8 @@
 #include "NightSupply.h"
 #include "NightForge.h"
 #include "NightHUD.h"
+#include "NightUpdate.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "NightFX.h"
 #include "NightSound.h"
 #include "NightTreasure.h"
@@ -66,6 +70,7 @@ void ANightPilot::BeginPlay()
     if(!IsLocalController() || IsReview())return;
     Book=GetGameInstance()->GetSubsystem<UNightBook>();
     Forge=GetGameInstance()->GetSubsystem<UNightForge>();
+    Patch=GetGameInstance()->GetSubsystem<UNightUpdate>();
     Service=GetGameInstance()->GetSubsystem<UNightOnline>();
     if(Book->Committed()){Book->Forfeit();if(Service)Service->ReportForfeit();}
     if(!Book->Notice.IsEmpty()){Toast(Book->Notice,6);Book->Notice.Reset();}
@@ -104,6 +109,7 @@ void ANightPilot::ServerWarmed_Implementation(const FString& Ticket)
 }
 void ANightPilot::PlayerTick(float Dt)
 {
+    NIGHT_TIMED_SCOPE(Pilot);
     Super::PlayerTick(Dt);
     if(DisplayOptions.Waiting() && DisplayOptions.Seconds()<=0)
     {
@@ -127,6 +133,27 @@ void ANightPilot::PlayerTick(float Dt)
     else if(!Online && CrewActivity)CrewActivity.Reset();
 #endif
     if(!Match)return;
+    if(Patch)
+    {
+        const bool HadFailure=Patch->Manual();
+        Patch->Pump(Match->Phase==ENightPhase::Lobby && Screen==ENightScreen::Play &&
+            GetNetMode()==NM_Standalone && !Service->IsAutomated() && !Service->Locked());
+        if(!HadFailure && Patch->Manual() && Match->Phase==ENightPhase::Lobby)
+        {
+            Toast(Patch->State==TEXT("rollback")?
+                TEXT("Update failed. Your previous version is back."):
+                TEXT("Couldn’t install automatically. Download a fresh copy from the site."),6.f);
+        }
+        if(Patch->Installing)
+        {
+            if(Patch->Closing)
+            {
+                Book->Write();
+                UKismetSystemLibrary::QuitGame(GetWorld(),this,EQuitPreference::Quit,false);
+            }
+            return;
+        }
+    }
     UpdateTradeInput();
     UpdateAid();
     Service->Pump(*this);
@@ -304,12 +331,20 @@ FString ANightPilot::Status() const
     const auto* S=Book?Book->Find(Book->Selected):nullptr;
     if(!S)return TEXT("Finding your draw");
     if(S->Kept())return TEXT("Yours to keep");
+    if(Book->Rematch==S->Key)return TEXT("Second chance");
     return S->Right==ENightRight::Trial && !UWardrobe::IsHouse(S->Key)?TEXT("Your custom trial"):TEXT("Random draw");
 }
 
 void ANightPilot::LookAt(ANightFighter* To)
 {
-    if(To && GetViewTarget()!=To)SetViewTarget(To);
+    if(!To || GetViewTarget()==To)return;
+    SetViewTarget(To);
+    if(!FApp::CanEverRender() || !IsLocalController())return;
+    // Spectating can jump kilometres with no travel time for prefetch.
+    for(TActorIterator<ANightChest> It(GetWorld());It;++It)
+        if(It->PrimaryActorTick.TickInterval>0.f &&
+            FVector::DistSquared(It->GetActorLocation(),To->GetActorLocation())<FMath::Square(ANightChest::ArtWakeRange))
+            It->PrimaryActorTick.UpdateTickIntervalAndCoolDown(0.f);
 }
 void ANightPilot::Watch(int By)
 {
@@ -405,6 +440,7 @@ void ANightPilot::ClientDeploy_Implementation(const FString& Ticket,const FStrin
         if(!Seat || !Seat->Team){HasMark=false;Signals.Remove(Book->PlayerId);}
     }
     Flash=HitTime=HurtTime=ShotTime=BreakTime=ResultTime=-10;
+    Recoil={};
     KillFlag=KnockFlag=CriticalFlag=false;
     Menu(ENightScreen::Field);
     LookAt(Fighter());
@@ -418,7 +454,7 @@ void ANightPilot::ClientSquadWatching_Implementation(const FString& Ticket)
     Blur();
     Toast(TEXT("Your squad is still in. Stay to share the result."),5.f);
 }
-void ANightPilot::ClientResult_Implementation(const FString& Ticket,int32 Place,int32 Field,int32 Takedowns,const FString& Responsible,const TArray<FNightRoundLine>& Rows,int32 Seconds)
+void ANightPilot::ClientResult_Implementation(const FString& Ticket,int32 Place,int32 Field,int32 Takedowns,const FString& Responsible,const TArray<FNightRoundLine>& Rows,int32 Seconds,const FString& Recovered)
 {
     if(!Book || MatchTicket.IsEmpty() || Ticket!=MatchTicket || Position!=0)return;
     if(SquadWatching)
@@ -435,7 +471,9 @@ void ANightPilot::ClientResult_Implementation(const FString& Ticket,int32 Place,
     ResultTime=Time();
     FieldSize=Field;
     Eliminations=Takedowns;
-    Book->Resolve(Ticket,Place,Field,Takedowns);
+    BlendStarted=-1;
+    RecoveredSkin=Recovered;
+    Book->Resolve(Ticket,Place,Field,Takedowns,Recovered);
     if(Service && Service->Matched() && !IsHost())ServerAckResult(Ticket);
     Menu(ENightScreen::Result);
     UE_LOG(LogTemp,Display,TEXT("Night result #%d of %d, %d tags. Wins %d Blender %d."),Place,Field,Takedowns,Book->Wins(),Book->Pool().Num());
@@ -511,8 +549,9 @@ void ANightPilot::ReportShot(ANightFighter* Source)
     ShotTime=Time();
     if(Source!=Fighter())return;
     float Kick=Source->WeaponStats().Kick*(Source->IsAiming?.53f:1.f);
-    RecoilVelocity.Pitch+=Kick*13.f;
-    RecoilVelocity.Yaw+=Kick*FMath::FRandRange(-4.f,4.f);
+    if(Source->bIsCrouched && Source->SlideProgress()<0)Kick*=.8f;
+    if(Source->Gear.IsValidIndex(Source->Gun))
+        Recoil.Impulse(Source->Gun,Source->Gear[Source->Gun].Variant,Kick,ShotTime);
 }
 
 void ANightPilot::UpdateHiddenComponents(const FVector& Location,TSet<FPrimitiveComponentId>& Hidden)

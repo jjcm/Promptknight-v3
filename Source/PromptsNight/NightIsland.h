@@ -6,6 +6,7 @@
 #include "NightBreakFX.h"
 #include "NightFlightArt.h"
 #include "NightDrift.h"
+#include "NightWeather.h"
 #include "NightIsland.generated.h"
 
 class ANightState;
@@ -77,6 +78,7 @@ public:
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Mill;
     UPROPERTY(Transient) TObjectPtr<USceneComponent> Landscape;
     UPROPERTY(Transient) TObjectPtr<USceneComponent> Daylight;
+    FNightLightRig LightRig;
     bool Open=false;
 private:
     void Block(int Index);

@@ -1,0 +1,213 @@
+{
+  "version": "0.7.0",
+  "build": "Packaged Development",
+  "scope": "Scripted games in private matchmaking pools using the public HTTPS and WSS relay. Linux ran headless on a second machine. Each client started in a clean profile. Test controls forced the endgames. Combat totals reflect those controls. These checks establish agreement between clients and the server. Network distances and capacity were outside this test.",
+  "checks": [
+    "All relay slots present once",
+    "Every non-host client saw 7 to 8.01 seconds of drop selection",
+    "Only the expected number of party pins visible during drop and on the field",
+    "Each account gained one result at its displayed placement",
+    "Every party member reported the same squad totals and placement",
+    "Each rescue squad recorded one revive and one ambulance return"
+  ],
+  "runs": [
+    {
+      "scenario": "Two squads",
+      "host": "Mac arm64",
+      "platforms": {
+        "Mac arm64": 8
+      },
+      "fieldSize": 32,
+      "players": 8,
+      "partySize": 4,
+      "dropPinsPerClient": 4,
+      "gamePinsPerClient": 4,
+      "guestDropSeconds": [
+        8.0,
+        8.0,
+        8.0,
+        8.0,
+        8.0,
+        8.0,
+        8.0
+      ],
+      "teams": [
+        {
+          "placement": 1,
+          "players": 4,
+          "eliminations": 28,
+          "knockdowns": 0,
+          "dealt": 0,
+          "taken": 0,
+          "revives": 0,
+          "returns": 0
+        },
+        {
+          "placement": 28,
+          "players": 4,
+          "eliminations": 0,
+          "knockdowns": 0,
+          "dealt": 0,
+          "taken": 0,
+          "revives": 0,
+          "returns": 0
+        }
+      ],
+      "relaySent": 16471,
+      "relayReceived": 16333,
+      "resultAndStatsPixelChecks": [
+        "2100x900",
+        "1600x900"
+      ]
+    },
+    {
+      "scenario": "Final duel",
+      "host": "Mac arm64",
+      "platforms": {
+        "Mac arm64": 4
+      },
+      "fieldSize": 32,
+      "players": 4,
+      "partySize": 2,
+      "dropPinsPerClient": 2,
+      "gamePinsPerClient": 2,
+      "guestDropSeconds": [
+        8.0,
+        8.0,
+        8.0
+      ],
+      "teams": [
+        {
+          "placement": 1,
+          "players": 2,
+          "eliminations": 2,
+          "knockdowns": 1,
+          "dealt": 300,
+          "taken": 0,
+          "revives": 0,
+          "returns": 0
+        },
+        {
+          "placement": 5,
+          "players": 2,
+          "eliminations": 0,
+          "knockdowns": 0,
+          "dealt": 0,
+          "taken": 300,
+          "revives": 0,
+          "returns": 0
+        }
+      ],
+      "relaySent": 13991,
+      "relayReceived": 13927,
+      "hostFinalMusic": {
+        "take": "LanternB",
+        "mixSeconds": 19.97
+      }
+    },
+    {
+      "scenario": "Duo rescue",
+      "host": "Mac arm64",
+      "platforms": {
+        "Mac arm64": 2
+      },
+      "fieldSize": 32,
+      "players": 2,
+      "partySize": 2,
+      "dropPinsPerClient": 2,
+      "gamePinsPerClient": 2,
+      "guestDropSeconds": [
+        8.0
+      ],
+      "teams": [
+        {
+          "placement": 1,
+          "players": 2,
+          "eliminations": 30,
+          "knockdowns": 0,
+          "dealt": 0,
+          "taken": 311,
+          "revives": 1,
+          "returns": 1
+        }
+      ],
+      "relaySent": 5228,
+      "relayReceived": 5208,
+      "downedHP": 100,
+      "interruptBeforeReturn": true,
+      "sampledCooldownSeconds": 59.98
+    },
+    {
+      "scenario": "Cross-platform rescue",
+      "host": "Mac arm64",
+      "platforms": {
+        "Linux x86_64": 1,
+        "Mac arm64": 1
+      },
+      "fieldSize": 32,
+      "players": 2,
+      "partySize": 2,
+      "dropPinsPerClient": 2,
+      "gamePinsPerClient": 2,
+      "guestDropSeconds": [
+        8.0
+      ],
+      "teams": [
+        {
+          "placement": 1,
+          "players": 2,
+          "eliminations": 30,
+          "knockdowns": 0,
+          "dealt": 0,
+          "taken": 311,
+          "revives": 1,
+          "returns": 1
+        }
+      ],
+      "relaySent": 6177,
+      "relayReceived": 6158,
+      "downedHP": 100,
+      "interruptBeforeReturn": true,
+      "sampledCooldownSeconds": 59.98,
+      "resultAndStatsPixelChecks": [
+        "2100x900"
+      ]
+    },
+    {
+      "scenario": "Cross-platform rescue",
+      "host": "Linux x86_64",
+      "platforms": {
+        "Linux x86_64": 1,
+        "Mac arm64": 1
+      },
+      "fieldSize": 32,
+      "players": 2,
+      "partySize": 2,
+      "dropPinsPerClient": 2,
+      "gamePinsPerClient": 2,
+      "guestDropSeconds": [
+        8.0
+      ],
+      "teams": [
+        {
+          "placement": 1,
+          "players": 2,
+          "eliminations": 30,
+          "knockdowns": 0,
+          "dealt": 0,
+          "taken": 311,
+          "revives": 1,
+          "returns": 1
+        }
+      ],
+      "relaySent": 5934,
+      "relayReceived": 5912,
+      "downedHP": 100,
+      "interruptBeforeReturn": true,
+      "sampledCooldownSeconds": 59.98,
+      "resultAndStatsPixelChecks": [
+        "1600x900"
+      ]
+    }
+  ]
+}

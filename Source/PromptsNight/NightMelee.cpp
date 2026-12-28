@@ -1,6 +1,7 @@
 #include "NightFighter.h"
 #include "NightMode.h"
 #include "NightBuggy.h"
+#include "NightEvents.h"
 #include "NightIsland.h"
 #include "NightPilot.h"
 #include "NightSound.h"
@@ -17,6 +18,7 @@ namespace
         FVector Point=FVector::ZeroVector,Normal=FVector::ZeroVector;
         ANightFighter* Other=nullptr;
         ANightBuggy* Car=nullptr;
+        ANightEvent* Fixture=nullptr;
         int Panel=INDEX_NONE;
         bool Critical=false;
         bool Solid=false;
@@ -44,6 +46,7 @@ namespace
             if(Contact.Solid)
             {
                 Contact.Car=Cast<ANightBuggy>(Hit.GetActor());
+                Contact.Fixture=Cast<ANightEvent>(Hit.GetActor());
                 Contact.Panel=Island.Breakable(Hit);
                 Contact.Point=Hit.ImpactPoint;
                 Contact.Normal=Hit.ImpactNormal;
@@ -173,6 +176,7 @@ void ANightFighter::ImpactTool()
         Hit.Other->Hurt(Loss,this,NightRules::HammerElimination,Hit.Point,Hit.Normal,Hit.Critical);
     }
     else if(Hit.Car)Hit.Car->Dent(NightRules::HammerWallDamage);
+    else if(Hit.Fixture)Hit.Fixture->Strike(this,NightRules::HammerWallDamage,Hit.Point,Hit.Normal);
     else if(Hit.Panel!=INDEX_NONE)
     {
         // Keep the server's reticle and hit decision. Place splinters on
@@ -201,7 +205,7 @@ void ANightFighter::ImpactTool()
         }
 #endif
     }
-    ToolContact(Hit.Point,Hit.Normal,Hit.Other!=nullptr,Hit.Car || Hit.Panel!=INDEX_NONE);
+    ToolContact(Hit.Point,Hit.Normal,Hit.Other!=nullptr,Hit.Car || Hit.Fixture || Hit.Panel!=INDEX_NONE);
 }
 
 void ANightFighter::ToolContact_Implementation(FVector_NetQuantize Spot,FVector_NetQuantizeNormal Face,bool Player,bool Breakable)

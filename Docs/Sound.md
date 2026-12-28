@@ -1,0 +1,108 @@
+# PromptKnight sound
+
+The runtime loads the original 48 kHz SoundWaves from `Content/Sound`. This audio pass adds 84 cues including 21 loops and about 10.5 MiB of editor assets. It requires no synthesis during play, new animation states or extra work when rendering a skin.
+
+[Hear the train depart](../Proof/Excursion.html#express) · [Compare all six engines](../Proof/Excursion.html#dune) · [Listen to incoming rounds](../Proof/Excursion.html#shot) · [Lose a trial](../Proof/Excursion.html#blender)
+
+The local field guide has 19 short samples. Play a waveform to hear it. Switching views stops playback. The six isolated engine previews run the same input sequence at a common gain. The other clips come from the offscreen game mixer, including separate tests of the sounds in each scene. Each stereo clip has its own listening gain, shared between channels. Use headphones to compare the direction and timing of each shot.
+
+## What to listen for
+
+- At 160 m an incoming rifle round passes before its report. A slower pistol round can pass after its report. Crossing on the other side of the listener reverses the stereo cue. A round that stops short makes no pass. For a pellet volley the game follows the one trajectory sent to clients.
+- Muzzle reports travel at 343 m/s after the launch event reaches the client. Visual bearings still respond at launch. Range and cover affect the level and treble. Local fire keeps its immediate attack and adds one room response or outdoor reflection. Nearby walls and roofs are sampled from collision, so partial shelter and destroyed panels change the sound.
+- Reloads have separate pull, seat and rack contacts for each gun family. Casings land on the floor where the shot happened, with different sounds on stone, timber, wet ground and soil. Slides still blend snow and ground, with a buckle sound for hard landings.
+- Damage and near misses briefly lower the engine and surrounding ambience. Directional shield and health sounds follow the supplied contact. The heartbeat accelerates while downed. The existing final-duel music selection and level controls are unchanged.
+- All six cars use throttle, wheel speed, slip, grip, boost and airtime. A separate gear threshold on the way down prevents chatter. Road and gravel fade out in flight. A damaged motor knocks, the turbo vents on release and passing vehicles change pitch. Engine components are released once their parked or distant fade finishes.
+- Rain moves onto the roof when sheltered. Snow, blowing dust, night insects and delayed thunder follow the local forecast. Wheels and a horn follow the train. Zipline motion uses the cable timer since character movement is disabled during the ride.
+- Menu switches, doors, launch pads, the supply chute, landings and the repair station have separate cues. The Blender effect starts at the time of its first visible frame and fades out when the reveal closes early.
+
+## Edit and import
+
+The checked-in game assets can play directly. For sound editing use the project Python environment with NumPy and SciPy. Each cue has an independent seed. Rendering the same cue again with the same environment produces the same PCM. The generated manifest is shared by the Unreal import script and C++ sound warmup.
+
+For a small change, import only the changed cues to keep binary updates small.
+
+```sh
+.venv/bin/python Tools/Sound/nightmix.py --only GearShift BoostVent
+NIGHT_ART=sounds.py bash Tools/ue.sh assets -NightMixOnly=GearShift,BoostVent
+```
+
+For a new cue or a change to a cue's name, channel count or loop flag, refresh the manifest with `--catalog` and rebuild the editor. For the full bank run the following from the project root.
+
+```sh
+.venv/bin/python Tools/Sound/nightmix.py --catalog
+NIGHT_ART=sounds.py bash Tools/ue.sh assets -NightMixAudio
+.venv/bin/python Tools/Sound/nightmix.py --packages
+```
+
+The renderer checks channel count, duration, levels, fourfold oversampled peaks, mono compatibility and loop joins through their third differences. One-shots are leveled by the loudest 80 ms. Loops use whole-file power. The `--packages` check also verifies that the editor imported those exact WAVs. Keep the WAVs and listening copies inside ignored `Saved` folders.
+
+## Regression checks
+
+Run the vehicle check without Unreal. The preview plays the Dune Buggy, Dust Devil, Tide Runner, Sunset GT, Reef Rover and Ridge Hauler in eight-second sections. It uses the production control curves and source WAVs, before device compression and spatialization. Regenerate the three original buggy beds with `Tools/Sound/accents.py` if needed.
+
+```sh
+mkdir -p Saved/QA/Acoustics
+clang++ -std=c++17 -Wall -Wextra -Werror -O2 Tools/Sound/drive_check.cpp -o Saved/QA/Acoustics/drive_check
+Saved/QA/Acoustics/drive_check --csv > Saved/QA/Acoustics/drive.csv
+.venv/bin/python Tools/Sound/drive_preview.py
+```
+
+The in-engine proof records an isolated practice round with the offscreen, non-realtime stereo mixer. It places rounds and a temporary acoustic baffle around a stationary listener. The distance check destroys each shooter immediately after firing, exercising pending reports without live actors. These checks require a development editor build, the generated WAVs and the existing private `Shot` and `Distant` WAVs in `Saved/AudioSource` for comparison.
+
+```sh
+mkdir -p Saved/QA/Acoustics
+record_night_mix() {
+  local tag="$1"
+  shift
+  NIGHT_MIXDOWN=1 NIGHT_WIDTH=1280 NIGHT_HEIGHT=720 bash Tools/ue.sh exercise \
+    -NightSandbox -NightExercise=practice -NightSeed=8179 -NightLimit=150 \
+    -NightSkin=sol -NoVSync -UseFixedTimeStep -FPS=30 -NightListen=80 \
+    -NightCache="$tag" -NightOut="$tag" -NightBounce="$tag" "$@" \
+    > "Saved/QA/Acoustics/$tag.log" 2>&1
+}
+record_night_mix earsproof -NightAudioProof
+record_night_mix earsrange -NightRange
+.venv/bin/python Tools/Sound/check_mix.py --proof earsproof --range earsrange
+```
+
+Listen to the actual stereo outputs in `Saved/BouncedWavFiles`. The checker locates the source waveforms in the recording using normalized cross-correlation. It checks timing relative to the local shot, left and right separation, the absence of a false near miss, filtering behind the baffle, the fade with distance and the reveal timing. The audio proof and WAV recording are excluded from shipping builds.
+
+For a weather pass, supply a preview code. The mixer check looks for the expected loop repeatedly and checks the attack and tail of thunder in the seeded storm. Use `3` for night, `4` for rain, `5` for blowing snow and `6` for dust.
+
+```sh
+record_night_mix earsrain -NightAudioProof -NightFront=4
+.venv/bin/python Tools/Sound/check_mix.py --proof earsrain
+```
+
+For a live traversal check, run Sol through the slide, vault, drive and exit route. This test needs the original footstep and travel WAVs from `Tools/Sound/tread.py` and `Tools/Sound/accents.py`. The checker pairs shoe and floor waveforms with each logged contact and compares the sound of the transmission to the wheel speed saved in `travel.csv`.
+
+```sh
+NIGHT_MIXDOWN=1 NIGHT_WIDTH=1280 NIGHT_HEIGHT=720 bash Tools/ue.sh exercise \
+  -NightSandbox -NightExercise=survey -NightFly -NightTrialRun -NightSkin=sol \
+  -NightPaint=1 -NightBounce=earsride -NightListen=20 -NightNoFrames \
+  -NightCache=earsride -NightOut=earsride -NightHz=30 -NightLimit=90 \
+  -UseFixedTimeStep -FPS=30 -NoVSync > Saved/QA/Acoustics/earsride.log 2>&1
+.venv/bin/python Tools/Sound/check_mix.py --ride earsride
+```
+
+## Regenerate the field guide audio
+
+Run the vehicle preview and `earsproof` checks above first. Use 30 Hz for both routes below. The offscreen recorder must finish after the action and before the test exits. If loading changes the timing, check the frame stamps beside `Combat check. sol versus` and `riding train frame 369` in the logs. Allow at least 8 seconds after each timestamp. Set `-NightListen` accordingly and use the new tag in the guide command.
+
+```sh
+record_island_audio() {
+  local tag="$1"
+  shift
+  NIGHT_MIXDOWN=1 NIGHT_WIDTH=1152 NIGHT_HEIGHT=648 bash Tools/ue.sh exercise \
+    -NightSandbox -NightExercise=sights -NightFly -NightHz=30 -NightSkin=sol \
+    -NightOut="$tag" -NightCache="$tag" -NightBounce="$tag" -NightSeed=444 \
+    -NightLimit=150 -NoVSync "$@" > "Saved/QA/Acoustics/$tag.log" 2>&1
+}
+record_island_audio earsrail -NightListen=39 -NightExcursion
+record_island_audio earsduel -NightListen=26.8 -NightCombatVisit -NightFront=2
+.venv/bin/python Tools/Sound/guide_mix.py --ride earsrail --duel earsduel --cues earsproof
+.venv/bin/python Tools/Art/test_field_guide.py
+```
+
+The tool uses ffmpeg with libmp3lame. It reads the successful test logs, locates the horn in the captured samples, cuts the recordings, and derives the waveform bars from the audio peaks. The browser check uses Chrome and Playwright and runs from the local HTML file with the game fonts.

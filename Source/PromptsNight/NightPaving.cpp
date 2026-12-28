@@ -167,6 +167,7 @@ static_assert(FBins::Pitch*FBins::Side==2.*NightReach::Half,"The squares cover t
 struct FRoute
 {
     int Link=0;
+    int FirstSpan=0;
     double From=0.,Stride=Pace;
     TArray<V2> Seat,Aside;
 };
@@ -236,6 +237,7 @@ struct FNetwork
             if(Quads<10)continue;
             FRoute& Route=Routes.AddDefaulted_GetRef();
             Route.Link=K;
+            Route.FirstSpan=Paved.Num();
             Route.From=Start;
             Route.Stride=(End-Start)/Quads;
             for(int J=0;J<=Quads;++J)
@@ -436,6 +438,82 @@ double Stray(FVector2D P,double Limit)
         Least=FMath::Min(Least,Net.Paved[Id].Gap(P,Along));
     });
     return FMath::Sqrt(Least);
+}
+
+bool Guide(FVector2D Here,FVector2D Goal,double LookAhead,FVector2D& Point)
+{
+    const FNetwork& Net=Network();
+    const V2 Toward=(Goal-Here).GetSafeNormal();
+    if(Toward.IsNearlyZero())return false;
+    constexpr double Catchment=2180.;
+    int Best=INDEX_NONE;
+    double Score=MAX_dbl,Fraction=0.,Sign=1.;
+    Net.Index.Near(Here,Catchment,[&](int32 Id)
+    {
+        const auto& Leg=Net.Paved[Id];
+        double Along;
+        const double Gap=Leg.Gap(Here,Along);
+        if(Gap>Catchment*Catchment || Gap>Score)return;
+        const double Alignment=Toward|(Leg.B-Leg.A).GetSafeNormal();
+        const double Merit=FMath::Abs(Alignment);
+        if(Merit<FMath::Lerp(.61,.84,Gap/FMath::Square(Catchment)))return;
+        const double Price=Gap+(1.-Merit)*FMath::Square(880.);
+        if(Price>=Score)return;
+        Best=Id;
+        Score=Price;
+        Sign=Alignment<0.?-1.:1.;
+        Fraction=Along;
+    });
+    if(Best==INDEX_NONE)return false;
+    const FRoute* Route=Net.Routes.FindByPredicate([&](const FRoute& It){return It.Link==Net.Paved[Best].Road;});
+    if(!Route)return false;
+    const double Running=(Best-Route->FirstSpan+Fraction)*Route->Stride;
+    const double Distance=Running+LookAhead*Sign;
+    if(Distance<0. || Distance>(Route->Seat.Num()-1)*Route->Stride)return false;
+    const FTrack& Track=Net.Tracks[Route->Link];
+    const auto Tangent=Track.Heading(Route->From+Distance)*Sign;
+    Point=Track.At(Route->From+Distance)+V2(-Tangent.Y,Tangent.X)*58.;
+    return (Toward|(Point-Here).GetSafeNormal())>.30;
+}
+
+TArray<FVector2D> CaravanLoop()
+{
+    // The eastern spoke has a wide verge and no building lots across
+    // the road. Turn back before either market instead of cutting through
+    // the centre of the square or snapping the wagon around at a node.
+    const FNetwork& Net=Network();
+    const auto* Road=Net.Routes.FindByPredicate([](const FRoute& It)
+        {return Links[It.Link].From==0 && Links[It.Link].To==5;});
+    TArray<V2> Loop;
+    if(!Road)return Loop;
+    const auto& Track=Net.Tracks[Road->Link];
+    constexpr double TurnRadius=236.;
+    const double Low=FMath::Max(5700.,Road->From+1260.);
+    const double High=FMath::Min(Track.Length()-5700.,Road->From+Road->Stride*(Road->Seat.Num()-1)-1260.);
+    if(High-Low<6000.)return Loop;
+    const int Count=FMath::CeilToInt((High-Low)/Pace);
+    constexpr int Steps=24;
+    Loop.Reserve(2*(Count+Steps));
+    // First run inward so that the caravan spends most of the opening
+    // phases moving toward safety. Avoid a duplicate endpoint at the seam.
+    for(double Sign:{-1.,1.})
+    {
+        const double Start=Sign<0.?High:Low,End=Sign<0.?Low:High;
+        for(int I=0;I<=Count;++I)
+        {
+            const double Run=FMath::Lerp(Start,End,double(I)/Count);
+            const V2 D=Track.Heading(Run)*Sign;
+            const double Offset=FMath::Lerp(TurnRadius,88.,FMath::SmoothStep(0.,1850.,FMath::Min(Run-Low,High-Run)));
+            Loop.Add(Track.At(Run)+V2(-D.Y,D.X)*Offset);
+        }
+        const V2 Pole=Track.At(End),D=Track.Heading(End)*Sign,Side(-D.Y,D.X);
+        for(int I=1;I<Steps;++I)
+        {
+            const double A=UE_DOUBLE_PI*I/Steps;
+            Loop.Add(Pole+(Side*FMath::Cos(A)+D*FMath::Sin(A))*TurnRadius);
+        }
+    }
+    return Loop;
 }
 
 #if !UE_BUILD_SHIPPING

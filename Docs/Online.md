@@ -10,9 +10,15 @@ Completed custom jobs receive their first trial automatically, oldest first. Oth
 
 The local practice arena never reserves a trial. An offline guest has a separate draw saved in the local locker. Solo results still depend on the client reporting a legitimate finish, and party results depend on the match host.
 
+### Skin history and previews
+
+The game opts into skin history with `GET /v1/locker?draw=1&history=1`. The response combines the player's own results for each design with aggregate counts. The service keeps prompts, image references, sketches and fitted previews private. A player can see their in-progress preview only while they own that job. A preview never enters the public asset cache.
+
+When the service offers a former trial as an opponent, the match reserves its identity. A qualifying elimination can enqueue a second chance. The server checks the reserved opponent, result and ownership before granting a retry. A retry uses the normal trial and win rules. It cannot replace an outstanding custom assignment. As with ordinary results, the match host reports which player made the elimination.
+
 ## Multiplayer compatibility
 
-The 0.6 client uses `wire=3` for the new car controls and projectile messages. Mac and Linux players on 0.5.0 and 0.5.1 share the earlier `wire=2` queue. Both pools use the same accounts, friends and lockers. Matchmaking separates them in public and private queues. If your party has both versions, update everyone before queuing. An incompatible group gets an upgrade notice and keeps its draws.
+The 0.7 client uses `wire=4` for island events, new vehicles and skin history. The 0.6 client uses `wire=3` for the new car controls and projectile messages. Mac and Linux players on 0.5.0 and 0.5.1 share the earlier `wire=2` queue. All pools use the same accounts, friends and lockers. Matchmaking separates them in public and private queues. If your party has both versions, update everyone before queuing. An incompatible group gets an upgrade notice and keeps its draws.
 
 The Motion Lab tab and shortcut are available in local development builds. The production service grants access to a single configured account in the authenticated game profile. Set `PK_MOTION_LAB_ACCOUNT` to its stable ID in the private deployment settings. Omitting it disables public client access. This has no effect on Skin Studio, the free queue or rapid orders.
 
@@ -52,10 +58,14 @@ The service listens on `127.0.0.1:17490`. Caddy serves the website and upgrades 
 
 Site-only deployment switches the site path without restarting the relay. Use `.venv/bin/python Server/ops/deploy.py full` for a service change between matches. It builds Linux amd64, tests the service, installs its files over SSH, checks health and restores the previous release if startup fails. A restart disconnects live sessions and clears transient party and match reservations. The installer preserves the other Caddy sites. Keep the Cloudflare account token and the R2 publish credential on the operator’s Mac. Never put either into the game or browser.
 
+## Binary patches
+
+Follow the [update checklist](Updates.md) for desktop releases. Keep each tested archive. Starting with the next release after 0.7.0 the publisher reconstructs the new install from the previous one, uploads both the full game and its signed update and verifies both downloads.
+
 ## Publishing a Mac preview
 
 1. Set the project version, build Shipping, then run `bash Tools/archive.sh Shipping` with the prior app closed. This keeps the previous archive under `Saved/PreviousBuilds`.
-2. Test a new locker and an upgrade with `.venv/bin/python Tools/check_app.py --assets --publish --upgrade-from 0.4.1`. The old release must have a fresh test fixture in `Saved/Tests/Archive`. [The 0.4.1 check](../Proof/Validation/Archive.json) preserved all 35 skins, selected character, ownership, Blender history and settings. For later builds, pass the actual previous version.
+2. Test a new locker and an upgrade with `.venv/bin/python Tools/check_app.py --assets --publish --upgrade-from 0.6.0`. The old release must have a fresh test fixture in `Saved/Tests/Archive`. [The 0.6.0 to 0.7.0 check](../Proof/Validation/Archive.json) preserved all 35 skins, selected character, ownership, Blender history and settings. For later builds, pass the actual previous version.
 3. Run `.venv/bin/python Server/ops/publish.py stage`. It checks the build receipt, scans the bundle, verifies the signature and tests extraction of the ZIP.
 4. Run `.venv/bin/python Server/ops/publish.py publish`. Uploads use resumable 32 MiB parts. The publisher checks the entire private object before changing `release.json`. A second full download and a range request go through the public server. Use `verify` for a read-only repeat. The publisher rejects a different build at an already promoted version.
 5. Check the live web experience with `.venv/bin/python Server/ops/preview.py --production --download --output releaseweb`. The test reads the actual release version, signature warning and checksum.
@@ -106,11 +116,30 @@ A successful sandbox checkout can still lead to real fal usage. One designated t
 | [Final duel](../Proof/Validation/Online/FinalDuel.json) | Two duos played through a squad wipe and the last fight. Each team agreed on its match report. |
 | [Both final music cues](../Proof/Validation/Online/LastLantern.json) | The Mac 0.6.0 Development build played *Last Ferry* with two opponents left. Each seed then played its own take of *The Last Lantern* in the recorded game mix. |
 | [Driving and passenger checks](../Proof/Validation/Online/Driving.json) | Two four-player matches covered all four cameras. The passengers fired and reloaded in motion, kept their seats after the driver left and fired again. |
+| [Riding the express](../Proof/Validation/Online/Transit070.json) | A remote passenger rode the cable, looted a coach moving at 19.3 m/s and stepped onto its open chest. The guest stayed on the deck for all 1,472 samples of stationary riding across three runs. |
+| [Live relay on 0.7.0](../Proof/Validation/Online/Relay070.json) | All eight players across two squads agreed on the results within each squad. Separate Mac and Linux rescue matches recorded the same revive, interruption and ambulance return in both host directions. |
+| [Mac and Linux on 0.7.0](../Proof/Validation/Online/CrossPlay070.json) | Both host directions reached settlement on two packaged Development clients in 32-fighter matches. The private LAN test uses separate headless profiles and a loopback tunnel. |
 | [Mac and Linux on 0.6.0](../Proof/Validation/Online/CrossPlay060.json) | Two 32-fighter LAN matches finished on packaged Development clients. Each platform hosted once. |
 | [Earlier mixed versions](../Proof/Validation/Online/CrossVersion.json) | Linux 0.5.1 and Mac 0.5.0 played over a private LAN test link with the same network version. |
 | [Solo exit](../Proof/Validation/Online/Solo.json) | A player left during the drop. The account and local locker recorded the same placement. |
 
-The relay tests used isolated QA matchmaking pools, separate Unreal clients on one Mac and scripted outcomes. They exercised the public HTTPS and WebSocket services. They do not simulate a geographic distribution of players or establish a capacity limit. To repeat with fresh fixture tags, use `Server/ops/playtest.py` and a Development build.
+The relay tests use isolated QA matchmaking pools, separate Unreal clients and scripted outcomes. They exercise the public HTTPS and WebSocket services. Both machines in the mixed-platform test were on the same local network. The relay still carried the gameplay traffic. The tests cover client agreement and leave server capacity and geographic latency for separate measurements.
+
+To repeat the two-squad report test with fresh fixture tags, use `Server/ops/playtest.py` and a Development app. It compares the counters on every client and checks both captured results screens for a fully visible primary button. The first two clients render at 2100 × 900 and 1600 × 900.
+
+```sh
+app=Saved/Tests/Candidates/Development/PromptKnight.app
+.venv/bin/python Server/ops/playtest.py squads_report01 --app "$app" --clients 8 --party 4 --report --render 2 --wide
+```
+
+For mixed-platform QA, point `STAGE` at the absolute path ending in `Saved/Development/Linux` on the trusted Linux builder. The SSH alias `sabin` needs an existing host key. Adjust `--linux-cpus` to the reserved cores. The headless client runs in Bubblewrap with a read-only stage and a temporary home. SSH feeds one disposable game session on standard input. The test revokes sessions on exit. Run one match at a time because the fixtures are shared.
+
+```sh
+.venv/bin/python Server/ops/playtest.py linux_guest01 --app "$app" --clients 2 --party 2 --medic --report --render 2 --wide --linux-stage "$STAGE" --linux-client 1
+.venv/bin/python Server/ops/playtest.py linux_leader01 --app "$app" --clients 2 --party 2 --medic --report --render 2 --wide --linux-stage "$STAGE" --linux-client 0
+```
+
+The following tests run on a single Mac.
 
 ```sh
 .venv/bin/python Server/ops/playtest.py crew_check01 --app Builds/Development/PromptKnight.app --clients 8 --party 4 --first-party-lead 9 --render 1 --fast-return
@@ -126,6 +155,19 @@ To check the audio itself, keep the private 48 kHz stereo source loops under `Sa
 ```sh
 .venv/bin/python Tools/Sound/check_duel.py Saved/QA/LiveGame/finish_check01 Saved/QA/LiveGame/finish_check02
 ```
+
+### Moving platforms and loot
+
+Run from the project root with the editor target built. The host places both players at the workshop, the cable and the carriage in turn. Only the guest uses the shutter, zipline, lid and loot. The server and client must also observe a closed case blocking a walk and the same rider stepping onto the lower open case and off again.
+
+```sh
+.venv/bin/python Tools/check_salvage.py transit_local --transit --render
+.venv/bin/python Tools/check_salvage.py transit_55 --transit --render --lag --delay 55
+.venv/bin/python Tools/check_salvage.py transit_135 --transit --render --lag --delay 135 --hitch
+.venv/bin/python Tools/Network/transit.py transit_local transit_55 transit_135 --out Saved/Transit.json
+```
+
+Each run uses separate profiles and a loopback listen host. The two lagged runs impose 15 ms of variance and 2% loss. The 135 ms run adds two long frames. The largest single-frame movement of the guest capsule relative to the moving car while riding still was 3.86 mm. The capsule stays upright on a grade, which is why the total offset from the boarding mark can be larger. The test samples the local body and the authoritative collision shape after all actors move.
 
 ### Testing cars under latency
 

@@ -16,13 +16,14 @@ class ANightChest : public AActor
     GENERATED_BODY()
 public:
     ANightChest();
+    static constexpr double ArtWakeRange=22000.;
     virtual void Tick(float Seconds) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Props) const override;
     static ANightChest* SpawnRoom(ANightIsland& Land,int Id,int Seed);
     static void Place(ANightMode& Host,ANightIsland& Land,int Seed);
     static TArray<int> Choose(TConstArrayView<FNightChestSocket> Rooms,int Seed);
     static ANightChest* Nearby(const ANightFighter& Fighter);
-    bool CanReach(const ANightFighter& Fighter) const;
+    bool CanReach(const ANightFighter& Fighter,bool ShowGuarded=false) const;
     bool Open(ANightFighter* Fighter);
     void PinLanding();
     void Settle(ANightIsland& Land);
@@ -32,7 +33,10 @@ public:
     bool InFlight() const {return Falling;}
 #if !UE_BUILD_SHIPPING
     bool CheckDescent();
+    bool DrawingCase() const {return Display.IsValid();}
 #endif
+    static ANightChest* Prize(AActor& Owner,const FTransform& Pose,int Seed);
+    UPROPERTY(Replicated) bool Locked=false;
     bool Closed() const {return Opened<0;}
     bool IsLegendary() const {return Legendary;}
 #if !UE_BUILD_SHIPPING

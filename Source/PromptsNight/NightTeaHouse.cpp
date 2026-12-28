@@ -1235,6 +1235,48 @@ static void TeaMill(FNightBuild& Kit,FRandomStream& Dice)
              10,FQuat::Identity,.16);
     }
 
+    // Everyday things on walls that were bare. They are only seen and belong to the wall that
+    // holds them. Nothing here rolls the dice: the choices made above decide what differs.
+    {
+        const FQuat Out=Facing(Vec::RightVector);
+        const int Turn=int(Kettle)+2*int(Canvas);
+        // A scroll of the mill's own paper hangs over the chest: one ring from a full brush,
+        // and the seal of the house below it.
+        const Vec Scroll(-40,-296.6,196);
+        J.Decal(Cheek,Scroll,Vec(23,0,62),Vec::RightVector,Washi);
+        for(double Z:{-1.,1.})J.Decal(Cheek,Scroll+Vec(0,.3,54.*Z),Vec(23,0,8),Vec::RightVector,Z>0.?Trim:Shade(Trim,.84f));
+        for(double Z:{-64.,64.})J.Box(Cheek,Scroll+Vec(0,1.4,Z),Vec(27,2,2),Oak);
+        Spun(J,Cheek,Scroll+Vec(0,.5,4),{{15.,0.,Kettle?Shade(Roof,.7f):Oak},{10.6,0.,Kettle?Roof:Shade(Oak,1.3f)}},12,Out);
+        J.Decal(Cheek,Scroll+Vec(14,.5,-34),Vec(3.4,0,3.4),Vec::RightVector,Shade(Trim,1.1f));
+        // The pickers' hats hang beside it, each with a band of its own.
+        for(int K=0;K<2;++K)
+        {
+            const FGlaze Band=K?Trim:Shade(Roof,1.2f);
+            Spun(J,Cheek,Vec(-134.+40.*K,-297.6,(K?168.:206.)+30.*Phase),{{25.6,.4,Shade(Straw,.64f)},{14.,6.4,Shade(Straw,1.1f)},{14.,6.4,Band},
+                {11.6,7.5,Band},{11.6,7.5,Straw},{0.,12.6,Shade(Straw,1.16f)}},12,Out);
+        }
+        // On the other side a shelf of caddies, in an order of its own, under a withering sieve.
+        const FGlaze* Tins[]={&Roof,&Honey,&Trim,&Copper};
+        J.Rolled(Cheek,Vec(82,-289,150),Vec(52,9,2.4),Cedar,1.2);
+        for(double X:{40.,124.})J.Box(Cheek,Vec(X,-291,143),Vec(2.2,7,5),Oak);
+        for(int K=0;K<4;++K)
+        {
+            const FGlaze& Tin=*Tins[(K+Turn)%4];
+            const double R=6.6+1.4*((K+Turn)%2),H=13.+4.*((K*3+Turn)%3);
+            Spun(J,Cheek,Vec(46.+24.*K,-289,152.4),{{R,0.,Shade(Tin,.7f)},{R,H,Tin},{R,H,Shade(Tin,1.3f)},{0.,H+3.2,Shade(Tin,1.3f)}},8);
+        }
+        Spun(J,Cheek,Vec(82,-298,222.+30.*Phase),{{27.,0.,Shade(Straw,.7f)},{28.4,3.,Straw},{26.2,4.4,Shade(Straw,1.14f)},{24.6,2.,Shade(Straw,.5f)},
+            {0.,2.,Shade(Straw,.7f)}},14,Out);
+        // By the street door the picking basket hangs on its strap, with the morning's leaves
+        // still in it. It stays 40 cm clear of the doorway.
+        const Vec Pick(374,-252,112),Strap[]={Pick+Vec(2,-17,45),Pick+Vec(1,0,86),Pick+Vec(2,17,45)};
+        const FGlaze Leaf=Kettle?Tea:Tips;
+        Spun(J,Jamb[0],Pick,{{12.6,0.,Shade(Straw,.6f)},{18.,44.,Straw},{19.2,46.,Shade(Straw,1.14f)},{17.,46.6,Shade(Straw,.8f)},
+            {17.,46.6,Shade(Leaf,.6f)},{9.,49.6,Leaf},{0.,51.4,Shade(Leaf,1.14f)}},10,FQuat::Identity,.05);
+        Limb(J,Jamb[0],Strap,1.3,1.3,4,Oak,Oak);
+        J.Box(Jamb[0],Pick+Vec(1,0,87),Vec(5,1.8,1.8),Oak);
+    }
+
     Kit.Chest(J.Mirror(Vec(-40,-232,0)),J.Hand*UE_DOUBLE_HALF_PI);
     Kit.Chest(J.Mirror(Vec(280,-100,310)),UE_DOUBLE_PI,Deck);
     J.Walk({Vec(-1180,-90,0),Vec(-360,-90,0),Vec(-40,-90,0)});
@@ -1557,13 +1599,160 @@ static void Carp(const FJoiner& J,int Id,Vec Mouth,FQuat Q,double R,FGlaze Silk,
 
 // A workshop for festival carp. The roof is the maker's best sign. From the
 // air it reads as one silver carp, marked in coral, resting by its pond.
+// The upstairs dye samples hang from the last two roof ribs. Each set
+// shares the room's silk palette, but the folds, cut and stitching change.
+// All non-solid decoration belongs to the support that would carry it away.
+static void DyeLoft(const FJoiner& J,int Loft,int Hood,int Bolt,bool Reversed,FGlaze Main,FGlaze Accent,
+                    FGlaze Washi,FGlaze Oak,FGlaze Copper)
+{
+    if(!J.Drawn)return;
+    const FGlaze Edge(0xffdf93,.54f,.11f,.13f),Ink(0x242744,.79f),Rose(0xff937e,.67f,0.f,.09f);
+    const FGlaze Dark=Blend(Ink,Main,.28),Thread=Blend(Washi,Main,.57);
+    const Vec Inside(0,-1,0),Up=Vec::UpVector;
+    const double Sign=Reversed?-1.:1.;
+    const double Rail=466.-Bolt*4.;
+    const auto Toward=Facing(Inside);
+    const int Count=Bolt%2==0?3:2;
+    const double Width=185./Count;
+    const Vec Axis=Vec::ForwardVector;
+
+    J.Rod(Hood,Vec(-469,304,Rail),Vec(-232,304,Rail),3.1,Oak,10);
+    for(double S:{-1.,1.})
+    {
+        const Vec Pin(-350+105*S,304,Rail);
+        J.Rod(Hood,Pin,Pin-Inside*26.,2.8,Oak,8);
+        Spun(J,Hood,Pin+Axis*S*8.,{{3.,-3.,Copper},{5.,-2.,Edge},{5.4,1.,Copper},{4.,4.,Copper},
+            {0.,6.,Edge}},10,Facing(Axis*S));
+    }
+    for(int I=0;I<Count;++I)
+    {
+        const double X=-350.+Width*(I-(Count-1)*.5);
+        const bool Middle=I==1 && Count==3;
+        const double Drop=Count==2?(I==(Reversed?1:0)?123.:101.):Middle?130.:91.;
+        const FGlaze Paint=Middle || (Count==2 && I==0)?Main:Accent;
+        const FGlaze Hem=Blend(Dark,Paint,.31);
+        const double Phase=.71*I+Bolt*.95;
+        // A rolled top, two shallow pleats and either clipped or forked tails.
+        auto Silk=[&](double U,double W)
+        {
+            const double Delta=2.*U-1.;
+            const double Wave=FMath::Sin(3.*UE_DOUBLE_PI*U+Phase+.48*W);
+            const double Cut=FMath::Pow(W,5.)*FMath::Abs(Delta)*(Middle?-18.:8.);
+            const double Depth=FMath::Sin(UE_DOUBLE_PI*W);
+            return Vec(X+Delta*(Width*.5-2.)+W*Sign*1.6,
+                306.-Depth*(3.6+2.1*Wave)-W*Wave*1.6,Rail-2.-W*Drop+Cut+2.2*Depth*Wave);
+        };
+        Drape(J,Hood,12,10,Silk,[&](double U,double W)
+        {
+            const double S=FMath::Min(U,1.-U);
+            const double Lit=FMath::Sin(U*UE_DOUBLE_PI*3.+Phase);
+            return S<.03 || W<.04 || W>.95?Hem:Shade(Paint,float(.92+.15*Lit));
+        },Inside);
+        // Waxed edges and two lines of gold thread follow the cloth itself.
+        auto Stitch=[&](double A,double B,FGlaze Color)
+        {
+            Drape(J,Hood,12,1,[&](double U,double W)
+            {
+                return Silk(U,FMath::Lerp(A,B,W))+.53*Inside;
+            },[&](double,double){return Color;},Inside);
+        };
+        Stitch(.07,.088,Edge);
+        Stitch(.83,.85,Thread);
+        Stitch(.88,.91,Edge);
+        for(double S:{.13,.87})
+        {
+            const Vec Peg=Silk(S,0.);
+            J.Box(Hood,Peg+Inside*1.9,Vec(2.9,2.65,5.7),Hem);
+            const Vec Tip=Silk(S,1.);
+            J.Rod(Hood,Tip,Tip-Up*5.,.68,Edge,5);
+            Spun(J,Hood,Tip-Up*5.,{{1.,1.,Copper},{2.1,-.6,Edge},{1.6,-2.,Copper},
+                 {2.4,-8.,Paint},{.2,-9.,Hem}},7);
+        }
+        // Stamped brass rosettes. The dyesmith, tide and moon motifs use
+        // different outlines so the loft is recognisable from the stairs.
+        const Vec Origin=Silk(.5,.435)+Inside*4.;
+        const double R=Width*(Count==2?.23:.285);
+        const int Petals=5+((Bolt+I)%4);
+        Spun(J,Hood,Origin,{{R,-4.,Hem},{R,0.,Copper},{R*.945,1.,Edge},
+             {R*.88,1.1,Edge},{R*.83,.6,Dark},{0.,.65,Dark}},24,Toward);
+        if((Bolt+I)%3==1)
+        {
+            // The crescent is cut into an arc, so it reads at oblique angles.
+            Drape(J,Hood,19,2,[&](double U,double W)
+            {
+                const double A=UE_DOUBLE_PI*U;
+                const double Bend=FMath::Lerp(.16,.8,W);
+                return Origin+Inside*1.28+R*(Axis*FMath::Cos(A)*.73-Up*FMath::Sin(A)*Bend);
+            },[&](double,double W){return W<.5?Washi:Edge;},Inside);
+            Spun(J,Hood,Origin+Up*(.32*R),{{R*.27,1.,Rose},{R*.25,1.6,Edge},{0.,1.75,Edge}},14,Toward);
+        }
+        else
+        {
+            for(int N=0;N<Petals;++N)
+            {
+                const double A=UE_DOUBLE_TWO_PI*N/Petals+Phase;
+                const Vec Out=FMath::Cos(A)*Axis+FMath::Sin(A)*Up;
+                const Vec Cross=(Out^Inside)*Sign;
+                Drape(J,Hood,4,2,[&](double U,double W)
+                {
+                    const double Full=FMath::Sin(U*UE_DOUBLE_PI)*.92+.08;
+                    return Origin+Inside*(1.2+Full*.87)+R*(Out*(.09+.64*U)+
+                           Cross*(Full*(W-.5)*.34+.11*U*U));
+                },[&](double U,double W){return U<.32?Rose:W<.6?Edge:Washi;},Inside);
+            }
+            Spun(J,Hood,Origin,{{R*.19,1.1,Copper},{R*.165,2.2,Edge},{0.,3.,Rose}},10,Toward);
+        }
+    }
+
+    // Two reversible woven runners. Adjacent bands share an edge, with
+    // no coincident faces and no new step or obstruction in the walk lane.
+    const double Centre=-285.+Sign*9.;
+    const double Half=65.+Bolt*3.;
+    auto Cloth=[&](double L,double H,double A,double B,FGlaze Dye)
+    {
+        J.Decal(Loft,Vec(Centre+(L+H)*.5,(A+B)*.5,302.38),Vec((H-L)*.5,(B-A)*.5,0),Up,Dye);
+    };
+    const FGlaze Ground=Blend(Dark,Main,.52);
+    Cloth(-Half,Half,-134.,138.,Ground);
+    for(double S:{-1.,1.})
+    {
+        auto Stripe=[&](double A,double B,FGlaze Dye)
+        {
+            Cloth(S<0?-B:A,S<0?-A:B,-134.,138.,Dye);
+        };
+        Stripe(Half,Half+2.,Thread);
+        Stripe(Half+2.,Half+7.,Dark);
+        Stripe(Half+7.,Half+12.,Accent);
+        Stripe(Half+12.,Half+13.,Thread);
+        Stripe(Half+13.,Half+16.,Dark);
+        for(int N=0;N<13;++N)
+        {
+            const Vec Knot(Centre+(Half+9.5)*S,-120.+N*20,302.62);
+            J.Face(Loft,Knot+Vec(0,-5,0),Knot+Vec(2.25,0,0),Knot+Vec(0,5,0),Knot-Vec(2.25,0,0),
+                Up,Washi,Thread);
+        }
+    }
+    for(int End=0;End<2;++End)
+    {
+        const double Y=End?138.:-134.;
+        for(int K=0;K<17;++K)
+        {
+            const double U=FMath::Lerp(-Half-10.,Half+10.,K/16.);
+            const double Reach=5.+(K*7+Bolt)%5;
+            Cloth(U-1.1,U+1.1,End?Y:Y-Reach,End?Y+Reach:Y,K%3?Thread:Washi);
+        }
+    }
+}
+
 static void CarpHouse(FNightBuild& Kit,FRandomStream& Dice)
 {
     static constexpr uint32 Silvers[]={0xb4c6d3,0xc3c2da,0xa9c8c8,0xd0cbd2};
     static constexpr uint32 Corals[]={0xe9553c,0xf07c45,0xdc4a6c};
     static constexpr uint32 Silks[]={0x2f8fa6,0xe45a86,0xf2b441,0x5d6fc4};
     const FJoiner J{Kit,Dice.FRand()<.5f?-1.:1.};
-    const FGlaze Silver(Silvers[Dice.RandHelper(4)],.36f,.34f),Coral(Corals[Dice.RandHelper(3)],.46f,.08f);
+    const FGlaze Silver(Silvers[Dice.RandHelper(4)],.36f,.34f);
+    const int CoralHue=Dice.RandHelper(3);
+    const FGlaze Coral(Corals[CoralHue],.46f,.08f);
     const int Bolt=Dice.RandHelper(4);
     const bool Swapped=Dice.FRand()<.5f,Pier=Dice.FRand()<.6f;
     const double Saddle=Dice.FRandRange(20.f,170.f),Rump=Dice.FRandRange(-440.f,-330.f);
@@ -1921,6 +2110,11 @@ static void CarpHouse(FNightBuild& Kit,FRandomStream& Dice)
         Carp(J,Mast,Pin-Wind.GetAxisX()*(.95*R),Wind,R,K?SilkB:SilkA,Washi,K?Petal:Coral,&Pin);
     }
 
+    // Reuse the fish fins' accent as a secondary dye choice. Neighbouring
+    // workshops using the same bolt can weave two very different rugs.
+    const int Weave=(Bolt+CoralHue*3)%4;
+    DyeLoft(J,Loft,Shell[1][0],Weave,Swapped,FGlaze(Silks[Weave],.74f),
+            FGlaze(Silks[(Weave+(CoralHue==1?3:1))%4],.74f),Washi,Oak,Copper);
     Lamp(J,Loft,Vec(-300,-20,236),17.,21.,Ember,Oak,.25);
     Lamp(J,Shell[1][0],Vec(-300,40,560),23.,106.,Ember,Oak);
     Spar(J,Side[0][0],Vec(170,310,250),Vec(170,359,250),4.,4.,1.2,Oak,2);

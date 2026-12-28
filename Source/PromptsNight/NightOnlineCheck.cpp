@@ -284,6 +284,10 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             Settled=true;
         }
     }
+    // The authority can finish the battle synchronously in Death. Start the
+    // results clock on the next tick, as a remote client does. Otherwise both
+    // captures happen inside the slow-motion transition, before the podium.
+    if(LastPhase!=int(State->Phase))return true;
     if(State->Phase==ENightPhase::Results && Time-Since>1.25 && !Verified && P.SquadWatching)
         Fail(TEXT("squad outcome not applied"));
     if(State->Phase==ENightPhase::Results && P.Position>0 && Time-Since>(FastReturn?.03:1.9) && Step<14)

@@ -5,6 +5,7 @@
 #include "NightFighter.h"
 #include "NightBuggy.h"
 #include "NightAmbulance.h"
+#include "NightEvents.h"
 #include "EngineUtils.h"
 #include "CanvasItem.h"
 #include "CanvasTypes.h"
@@ -379,6 +380,28 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     };
     Mesh(10000.,.6*FMath::SmoothStep(24.,50.,10000.*Scale));
     Mesh(50000.,1.);
+    // Tuck the rail line under the weather wash and the town labels.
+    struct FTimetable
+    {
+        TArray<Point> Path,Halts;
+        FTimetable(){NightEvents::Chart(Path,Halts);}
+    };
+    static const FTimetable Rail;
+    const int Segments=Rail.Path.Num();
+    for(int I=0;I<Segments;++I)
+    {
+        auto A=Chart(Rail.Path[I]),B=Chart(Rail.Path[(I+1)%Segments]);
+        if(!Big && !Glass.Holds(A,-35.) && !Glass.Holds(B,-35.))continue;
+        Glass.Stroke(A,B,Big?2.7:3.2,Tint(Night,.65));
+        Glass.Stroke(A,FMath::Lerp(A,B,.63),1.3,Tint(Paper,.84));
+    }
+    for(auto Position:Rail.Halts)
+    {
+        const auto At=Chart(Position);
+        if(!Glass.Holds(At,5.))continue;
+        Disk(At.X,At.Y,4.3,Night);
+        Disk(At.X,At.Y,2.9,Sun);
+    }
 
     // Safe water keeps its true colours. Everything the tide has taken sinks
     // into violet, deepest at the wall, with slow crests rolling inward.
@@ -658,6 +681,56 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
                 Disk(U+Axle,V+3.,2.35,Night);
                 Disk(U+Axle,V+3.,1.43,Paper);
             }
+        }
+    }
+    // Only public signals. No unreleased parachutes, opened prizes,
+    // opponents or other private player state leaks onto this chart.
+    for(TActorIterator<ANightEvent> It(P.GetWorld());It;++It)
+    {
+        using K=ENightEvent;
+        if(!It->VisibleOnChart() || It->Kind==K::Station)continue;
+        const auto Position=Chart(Point(It->GetActorLocation()));
+        const bool Train=It->Kind==K::Coach,Drop=It->Kind==K::Airdrop,Convoy=It->Kind==K::Caravan;
+        const bool Prize=Drop || Convoy || Train;
+        const double Size=Prize?(Big?12.:10.):Big?7.:8.;
+        if(!Glass.Holds(Position,Size+1.) || (!Planning && (Position-Here).SizeSquared()<FMath::Square(14.)))continue;
+        const double A=Position.X,B=Position.Y;
+        if(Prize)Glass.Ring(Position,Size+4.+1.7*sin(T*4.),1.6,Tint(Drop?Sun:Train?Sea:Red,.82));
+        Disk(A,B,Size,Tint(Night,.94));
+        if(Train)
+        {
+            Box(A-6.,B-7.,12.,12.,Sea,2.8);
+            Box(A-4.,B-5.,8.,4.4,Night,1.);
+            for(int SideRail:{-1,1})
+            {
+                Disk(A+SideRail*3.,B+2.,1.4,Paper);
+                Line({A+SideRail*3.,B+5.},{A+SideRail*5.,B+8.},1.4,Sea);
+            }
+        }
+        else if(Drop || Convoy)
+        {
+            const C Accent=Drop?Sun:Red;
+            Box(A-6.,B-1.,12.,8.,Accent,1.6);
+            Box(A-6.,B+1.,12.,1.6,Night);
+            Box(A-1.1,B-.2,2.2,4.9,Paper);
+            if(Drop)
+            {
+                Disk(A,B-4.,5.,Sun);
+                Box(A-5.,B-4.,10.,3.,Night);
+            }
+            else for(int K0:{-1,1})Line({A+K0*4.,B-3.},{A+K0*6.,B-8.},2.3,Sun);
+        }
+        else if(It->Kind==K::Garage)
+        {
+            Line({A-3.8,B+4.},{A+2.,B-1.9},2.6,Sea);
+            Disk(A+2.,B-2.,3.2,Sea);
+            Disk(A+3.5,B-3.6,2.1,Night);
+        }
+        else if(It->Kind==K::Cavern)
+        {
+            const C Ink=Hue(0xcf96ff);
+            Tri({A-5.,B+3.},{A,B-5.},{A+5.,B+3.},Ink,Ink,Ink);
+            Disk(A,B+2.,1.9,Night);
         }
     }
     // The player goes on last. Nothing on the chart may sit above them.

@@ -1,4 +1,8 @@
 #include "Wardrobe.h"
+#include "NightProfiling.h"
+#if !UE_BUILD_SHIPPING
+#include "Components/PoseableMeshComponent.h"
+#endif
 #include "NightFighter.h"
 #include "NightGround.h"
 #include "NightRules.h"
@@ -142,6 +146,7 @@ bool UWardrobe::Queue(ANightFighter& Fighter,const FNightDrive& Pose,float Delta
 void UWardrobe::FinishCast(UWorld* World,ELevelTick TickType,float Delta)
 {
     if(World!=GetWorld() || !Ensemble || !Ensemble->Cast.Num())return;
+    NIGHT_TIMED_SCOPE(Ensemble);
     auto& Jobs=Ensemble->Cast;
     // A last hit, a level transition or a skin replacement can occur
     // between the actor tick and the end-of-world animation barrier.
@@ -154,13 +159,40 @@ void UWardrobe::FinishCast(UWorld* World,ELevelTick TickType,float Delta)
         // The array is now stable until every worker returns.
         if(Row.Supported)Row.Pose.Ground=&Row.Plane;
     }
-    Ensemble->Solve();
+    {
+        NIGHT_TIMED_SCOPE(Solve);
+        Ensemble->Solve();
+    }
+    NIGHT_TIMED_SCOPE(PublishPose);
+#if !UE_BUILD_SHIPPING
+    static const bool Audit=FParse::Param(FCommandLine::Get(),TEXT("NightPoseAudit"));
+    double Worst=0.;
+    int32 Bodies=0,Miss=0,Checked=0;
+#endif
     for(auto& Row:Jobs)if(Row.Animator)
     {
         auto* Fighter=Row.Fighter.Get();
         if(!Fighter || Fighter->Place>1 || !Fighter->Body || Fighter->Body->Rig.Get()!=Row.Rig)continue;
         Fighter->Body->ApplyDrive(Row.Pose,Row.Delta,Row.Weapon);
         Fighter->PoseEffects(Row.Pose,Row.Delta);
+#if !UE_BUILD_SHIPPING
+        if(Audit && Fighter->Body->Skin)
+        {
+            const auto& Mesh=Fighter->Body->Skin->GetComponentSpaceTransforms();
+            const auto Contact=Fighter->Body->Skeleton();
+            if(!ensure(Mesh.Num()==Contact.Num()))continue;
+            double Offset=0;
+            for(int32 I=0;I<Mesh.Num();++I)
+                Offset=FMath::Max(Offset,FVector::Dist(Mesh[I].GetTranslation(),Contact[I].GetTranslation()));
+            Worst=FMath::Max(Worst,Offset);
+            ++Bodies;
+            Checked+=Mesh.Num();
+            if(Offset>.025)++Miss;
+        }
+#endif
     }
+#if !UE_BUILD_SHIPPING
+    if(Audit && Bodies)UE_LOG(LogTemp,Display,TEXT("Night pose sync %d bodies %d bones %d late %.6f cm"),Bodies,Checked,Miss,Worst);
+#endif
     Jobs.Reset();
 }

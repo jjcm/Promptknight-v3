@@ -23,6 +23,17 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## First release tests
+
+The [0.7.0 rehearsal](../Proof/Validation/Online/Updates070.json) used copies of the previous release on the target platforms. Each reconstructed game confirmed its new lobby. Both published 0.7.0 helpers later recognized their installed version as current over HTTPS.
+
+| Platform | Full download | Binary delta in test | Fraction of download |
+| --- | ---: | ---: | ---: |
+| Apple silicon | 1,197.5 MB | 40.6 MB | 3.39% |
+| Linux x86-64 | 1,146.2 MB | 29.3 MB | 2.56% |
+
+This measures the change between two particular releases. A large replacement of textures, music or character assets can increase the next download. The 0.6.0 player has no patch helper. The first public update step will start from 0.7.0.
+
 ## Release checklist
 
 Use the [Mac](Mac.md), [Linux](Linux.md) and [online release](Online.md) instructions. The desktop helper and build tools share the Go module in `Server`. The publisher needs its original, tested archive for each platform and version in the private archive directory. Keep the archives, the live release receipts, prior signed steps and their R2 objects.

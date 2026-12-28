@@ -71,7 +71,8 @@ void Build(UPerformer* Hero)
 
 float ANightFighter::CelebrationTime() const
 {
-    return DownTime()-FallSeconds()-.46f;
+    // Hold the last sightline for the slowed explosion before the iris.
+    return DownTime()-FMath::Max(FallSeconds(),.69f)-.46f;
 }
 void ANightFighter::Celebrate()
 {

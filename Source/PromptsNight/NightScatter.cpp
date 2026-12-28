@@ -65,7 +65,9 @@ namespace
 // can see them even while the art is in flight.
 void ANightMode::Scatter(ANightFighter& Player)
 {
-    if(!HasAuthority() || Player.Place<2 || !Match || Match->Practice)return;
+    // A departing player can still settle their score as a world closes.
+    // There is no remaining match to receive pickups during teardown.
+    if(!HasAuthority() || Player.Place<2 || !Match || Match->Practice || GetWorld()->bIsTearingDown)return;
     TArray<int,TInlineAllocator<8>> Drop;
     for(const FNightSlot& Slot:Player.Gear)
         if(Slot.Equipped && Player.Gear.IsValidIndex(Slot.Type))Drop.Add(Slot.Type);

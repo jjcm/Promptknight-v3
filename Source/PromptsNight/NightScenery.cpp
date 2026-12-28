@@ -492,6 +492,12 @@ void ANightIsland::Atmosphere()
     Key->FarShadowDistance=53000.f;
     Key->SetShadowDistanceFadeoutFraction(.31f);
     Key->SetLightSourceAngle(2.4f);
+    // Resolve short gaps at boots, wheel treads and furniture which fall
+    // between shadow-map samples. Use world units to avoid scaling with FOV.
+    Key->ContactShadowLengthInWS=true;
+    Key->ContactShadowLength=15.f;
+    Key->ContactShadowCastingIntensity=.61f;
+    Key->MarkRenderStateDirty();
     // A diffuse cool return preserves the read of a dark rig in shade.
     // Only performers receive this light. The terrain keeps its own contrast.
     auto* Return=Make<UDirectionalLightComponent>(Daylight);
@@ -514,6 +520,10 @@ void ANightIsland::Atmosphere()
     Haze->SetStartDistance(5410);
     Haze->SetFogMaxOpacity(.48f);
     Haze->SetFogCutoffDistance(2050000);
+    LightRig.Sun=Key;
+    LightRig.Fill=Return;
+    LightRig.Skylight=Sky;
+    LightRig.Mist=Haze;
 }
 void ANightIsland::Background()
 {

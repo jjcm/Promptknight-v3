@@ -3,6 +3,20 @@
 // any body plan, with no dependence on the generative texture layout.
 float3 d=Pos-Origin;
 float3 normal=normalize(Axis);
+// Shape the flash on the struck side, including wings or curved limbs.
+// There's no per-skin rig, UV assumption or animation dependency.
+float3 hit=Side*rsqrt(max(1e-4,dot(Side,Side)));
+float incidence=smoothstep(-.20,.76,dot(normal,hit));
+float away=dot(d,hit);
+float elapsed=saturate(Life);
+float ellipse=length(d-hit*away*.53);
+float edgeOn=pow(saturate(1.-abs(dot(normal,normalize(Eye)))),2.);
+float shock=exp2(-.011*pow(abs(ellipse-(7.+69.*sqrt(elapsed))),2.));
+float flare=exp2(-dot(d,d)*.00105);
+float sector=(.16+.84*incidence)*(1.-smoothstep(.08,.94,elapsed));
+float wound=saturate((.76*shock+1.55*flare+.21*edgeOn)*sector);
+float3 hot=lerp(float3(1.9,.13,.031),float3(3.3,1.4,.37),flare*(1.-elapsed));
+if(Heat>.95)return float4(hot,wound*.78);
 float3 importance=pow(abs(normal),6.);
 importance/=max(.0001,importance.x+importance.y+importance.z);
 float2 spacing=float2(1.,1.7320508);
@@ -32,4 +46,9 @@ float3 ice=float3(.041,1.42,2.18);
 float3 col=lerp(sea,ice,saturate(.69*rim+.44*front+.55*cell+.13*grain));
 col+=float3(.85,1.21,1.12)*(core+.52*front*cell+.31*rim+.4*Cracked*grain);
 float alpha=saturate((.17+.19*cell+.38*rim+.41*front+.69*core+.12*Cracked)*spray);
+// A shield break that also spills into health keeps the cyan fragments
+// around a warm, short-lived point of contact.
+float bleed=Heat*wound;
+col=lerp(col,hot,saturate(2.*bleed));
+alpha=saturate(alpha*(.76+.24*incidence)+bleed);
 return float4(col,alpha);

@@ -1,4 +1,5 @@
 #include "Performer.h"
+#include "NightProfiling.h"
 #include "NightMaul.h"
 #include "NightTravelLab.h"
 #include "NightGround.h"
@@ -15,6 +16,16 @@
 
 namespace
 {
+    bool PresentImmediately()
+    {
+#if !UE_BUILD_SHIPPING
+        static const bool Prior=FParse::Param(FCommandLine::Get(),TEXT("NightPriorPose"));
+        return !Prior;
+#else
+        return true;
+#endif
+    }
+
     template<typename T>
     T* Part(USceneComponent* Parent)
     {
@@ -49,7 +60,11 @@ bool UPerformer::Dress(const FString& Id)
     {
         Skin=Part<UPoseableMeshComponent>(this);
         Skin->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-        Skin->AddTickPrerequisiteActor(GetOwner());
+        // Distant fighters complete their solve after actor ticks. A
+        // component tick would show last frame's limbs alongside this
+        // frame's prop and hit surface. We own every bone on this mesh.
+        if(PresentImmediately())Skin->SetComponentTickEnabled(false);
+        else Skin->AddTickPrerequisiteActor(GetOwner());
         Prop=Part<UProceduralMeshComponent>(this);
         Cell=Part<UProceduralMeshComponent>(Prop);
         Slide=Part<UProceduralMeshComponent>(Prop);
@@ -264,7 +279,11 @@ void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,cons
         Equipped=Weapon;
         return;
     }
-    Skin->MarkRefreshTransformDirty();
+    {
+        NIGHT_TIMED_SCOPE(UploadBones);
+        if(PresentImmediately())Skin->RefreshBoneTransforms();
+        else Skin->MarkRefreshTransformDirty();
+    }
     if(Rig->Eyes && !Zones)PerformEyes();
     if(Rig->IsRigid() && !Zones)PerformThrust();
     const bool Bracket=Rig->IsRay()||Rig->IsHound()||Rig->IsCrawler()||Rig->SideMount();
@@ -330,20 +349,36 @@ void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,cons
     {
         const float Shift=Frame.Mechanism.X;
         Barrel=FVector(0,0,65.+Shift);
-        Cell->SetRelativeLocation(FVector(0,0,Shift));
+        Cell->SetRelativeLocationAndRotation(FVector(0,0,Shift),FQuat::Identity);
         Slide->SetRelativeTransform(FTransform(FQuat::Identity,FVector(0,0,34.9),FVector(1,1,(18.+Shift)/18.)));
     }
     else
     {
-        Cell->SetRelativeLocation(CellRail*Frame.Mechanism.X);
-        Slide->SetRelativeLocation(SlideRail*Frame.Mechanism.Y);
+        // Only articulate hard parts. The hand contact stays on the
+        // existing rail and all five families share the original pose.
+        const double Lift=Frame.Mechanism.X;
+        const double Turn=FMath::SmoothStep(.24,.88,Lift);
+        const double Press=Frame.Mechanism.Y;
+        static constexpr double Tilt[]={-5.,-10.,-7.5,13.,-4.};
+        const int Family=FMath::Clamp(Weapon,0,NightRules::Sniper);
+        const double Lean=Tilt[Family]*Turn*(Model==1?1.18:.93);
+        Cell->SetRelativeLocationAndRotation(CellRail*Lift,FRotator(Lean,Turn*(Family==NightRules::Shotgun?-8.:3.),0));
+        const double Angle=Family==NightRules::Sniper?-9.:Family==NightRules::Shotgun?3.5:0.;
+        Slide->SetRelativeLocationAndRotation(SlideRail*Press,FRotator(0,0,Angle*Press));
     }
-    if(Rig->Harness.Paired())Yoke(Location,Changed);
-    else if(Rig->IsRay())Cradle(Location,Changed);
-    else if(Bracket)Saddle(Location,Changed);
+    if(Bracket || Rig->Harness.Paired())
+    {
+        NIGHT_TIMED_SCOPE(WeaponMount);
+        const bool Old=SmallMount;
+        SmallMount=Action && DistantMount();
+        const bool Rebuild=Changed || Old!=SmallMount;
+        if(Rig->Harness.Paired())Yoke(Location,Rebuild);
+        else if(Rig->IsRay())Cradle(Location,Rebuild);
+        else Saddle(Location,Rebuild);
+    }
 }
 
-void UPerformer::Ward(FVector Point,float Progress,bool Broken)
+void UPerformer::Ward(FVector Point,float Progress,bool Broken,FVector Axis,float Heat)
 {
     if(!Skin)return;
     if(Progress>=1.f)
@@ -358,6 +393,8 @@ void UPerformer::Ward(FVector Point,float Progress,bool Broken)
         Barrier=UMaterialInstanceDynamic::Create(Base,this);
     }
     Barrier->SetVectorParameterValue(TEXT("Strike"),FLinearColor(Point.X,Point.Y,Point.Z,1.f));
+    Barrier->SetVectorParameterValue(TEXT("Direction"),FLinearColor(Axis.X,Axis.Y,Axis.Z,1.f));
+    Barrier->SetScalarParameterValue(TEXT("Heat"),Heat);
     Barrier->SetScalarParameterValue(TEXT("Age"),Progress);
     Barrier->SetScalarParameterValue(TEXT("Cracked"),Broken?1.f:0.f);
     if(Skin->GetOverlayMaterial()!=Barrier)Skin->SetOverlayMaterial(Barrier);

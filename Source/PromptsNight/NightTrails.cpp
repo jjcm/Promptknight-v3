@@ -1,6 +1,7 @@
 #include "NightTrails.h"
 #include "NightLandscape.h"
 #include "NightAtlas.h"
+#include "NightPaving.h"
 #include "Misc/App.h"
 #include "Templates/Function.h"
 
@@ -828,6 +829,17 @@ struct FBrief
     double Radius,Level,End,Bend,View;
 };
 
+// The ways out of a stop, each with the colour of the place it reaches.
+using FWays=TArray<TPair<V2,uint32>,TInlineAllocator<4>>;
+// A guide stone on the verge of a paved arm. Along runs out of the junction and Away leaves the
+// road. Rank counts the stones of one verge outwards, and Hue is where the arm leads.
+struct FGuide
+{
+    V2 At,Along,Away;
+    uint32 Hue;
+    int Rank;
+};
+
 struct FSurvey
 {
     static constexpr double Bin=2000.;
@@ -1034,6 +1046,42 @@ struct FSurvey
         for(const auto& Work:Works)
             if(Work.Value>=Low && Work.Value<=High)Best=FMath::Min(Best,V2::Distance(P,Work.Key));
         return Best;
+    }
+
+    // Where guide stones may stand about a junction of the paved roads: on both verges of every
+    // paved arm, three to a verge and closer together towards the middle. The asphalt is surveyed
+    // exactly, so each keeps one distance from its centreline round any bend, 156 cm off the tar
+    // and clear of the worn shoulder. A stone that would come near another road or a doorstep
+    // path, a lot, the gardens of a town, a cache, a work, a steep bank or anything solid is left
+    // out, and the next one takes its rank. This reads the survey and adds nothing to it, so no
+    // later choice can depend on a stone.
+    void Guides(const FStop& Stop,const FWays& Ways,TArray<FGuide>& Stones) const
+    {
+        static constexpr double Off=456.,Limit=1500.,E=40.;
+        auto Stray=[](V2 Q){return NightPaving::Stray(Q,Limit);};
+        auto Leave=[&](V2 Q){return V2(Stray(Q+V2(E,0))-Stray(Q-V2(E,0)),Stray(Q+V2(0,E))-Stray(Q-V2(0,E))).GetSafeNormal();};
+        if(Stray(Stop.At)>300.)return;
+        for(int J=0;J<Stop.Arms.Num();++J)for(double Hand:{-1.,1.})
+        {
+            const V2 Arm=Stop.Arms[J];
+            int Rank=0;
+            for(double Far:{860.,1230.,1680.})
+            {
+                V2 P=Stop.At+Arm*Far;
+                if(Stray(P)>360.)break;    // a dirt lane, or the asphalt has ended
+                P+=V2(-Arm.Y,Arm.X)*(Hand*Off);
+                for(int Pass=0;Pass<3;++Pass)P+=Leave(P)*(Off-Stray(P));
+                const V2 Away=Leave(P),Along(-Away.Y,Away.X);
+                const double Z=NightReach::Height(P.X,P.Y);
+                if(Away.IsZero() || FMath::Abs(Stray(P)-Off)>6. || NightReach::Trail(P)<400. ||NightReach::Clearance(P)<700. || Z<70. ||
+                   FMath::Abs(NightReach::Height(P.X+60.*Away.X,P.Y+60.*Away.Y)-Z)>24. || Gap(P,110.)<110. || Closest(P)<500. ||
+                   Stones.ContainsByPredicate([&](const FGuide& Other){return V2::DistSquared(Other.At,P)<FMath::Square(280.);}) ||
+                   Island.Caches.ContainsByPredicate([&](const V& Cache){return V2::DistSquared(V2(Cache),P)<FMath::Square(240.);}) ||
+                   ANightIsland::Places().ContainsByPredicate([&](const FNightPlace& Town)
+                       {return V2::DistSquared(Town.At,P)<FMath::Square(Town.Flatten+3500.);}))continue;
+                Stones.Add({P,(Along|Arm)<0.?-Along:Along,Away,Ways[J].Value,Rank++});
+            }
+        }
     }
 
     // Weigh every verge in one land. Works spread out, reward the end of a
@@ -2332,6 +2380,79 @@ static void Oar(FWork& B,int Id,V Pivot,V2 Way,uint32 Hue)
     Paddle(B,Id,Pivot-D*20.6,Pivot+D*86.4,V::UpVector,43,11,2.7,Cream,FPaint(Dye(Hue,.05f),.45f));
 }
 
+// A cat's eye: a brass bezel let into a face, and a dome of glass that looks along Fore. It glows
+// faintly from within, so it answers the dusk without casting any light of its own.
+static void Stud(FWork& B,int Id,V P,V Fore,double R,uint32 Hue)
+{
+    const FPaint Glass(Dye(Hue,.3f),.16f,.05f);
+    B.Spin(Id,P,8,{{1.3*R,-.12*R,Dim(Brass,.6)},{1.38*R,.3*R,Brass},{R,.44*R,Dim(Brass,1.2)},
+        {R,.44*R,Dim(Glass,.72)},{.64*R,.8*R,Glass},{0,.94*R,Dim(Glass,1.3)}},FQuat::FindBetweenNormals(V::UpVector,Fore));
+}
+// An enamelled shield that looks along Fore. It is just under 2R wide and a little taller, with two
+// ears and a point. A brass rim stands round the glaze, which lies a hair lower and swells towards
+// the middle. The back is closed, so it may hang clear of a round post.
+static void Shield(FWork& B,int Id,V P,V Fore,double R,const FPaint& Field)
+{
+    // Half of the outline, from the foot up to the middle of the chief: across and up in shares of R.
+    static constexpr double Edge[][2]={{0,-1.22},{.36,-.96},{.66,-.56},{.84,-.06},{.9,.5},{.94,.98},{.5,.9},{0,1.04}};
+    // The back, both arrises of the rim, its inner lip, the hem of the glaze and the crown: how far
+    // each stands out of the plane, and how much of the outline it keeps.
+    static constexpr double Cut[][2]={{-.06,0},{-.06,1},{.1,1},{.17,.84},{.155,.79},{.2,0}};
+    constexpr int Half=UE_ARRAY_COUNT(Edge),Corners=2*Half-2;
+    const V Wide=V::UpVector^Fore;
+    B.Mould(B.Art(Id),5,Corners,true,[&](int Row,int K)
+    {
+        const double* Mark=Edge[K<Half?K:Corners-K];
+        return P+Fore*(Cut[Row][0]*R)+(Wide*((K<Half?1.:-1.)*Mark[0])+Rise(Mark[1]))*(Cut[Row][1]*R);
+    },[&](int Row,int){return Row<4?Dim(Brass,Row<2?.66:Row<3?1.:1.18):Dim(Field,Row<5?.9:1.14);});
+}
+// The arms of a land at a junction: its own glaze on a shield, set with one eye for every way
+// out in the colour of the place that way reaches. They stand two and one, or two and two, in
+// the order of the oars above.
+static void Blazon(FWork& B,int Id,const FStyle& S,V P,V Fore,double R,const FWays& Ways)
+{
+    Shield(B,Id,P,Fore,R,S.Glaze());
+    const V Wide=V::UpVector^Fore;
+    for(int J=0;J<Ways.Num();++J)
+    {
+        const double Across=J<2?.4:Ways.Num()>3?.27:0.;
+        Stud(B,Id,P+Fore*(.165*R)+Wide*((J%2?-Across:Across)*R)+Rise((J<2?.42:-.24)*R),Fore,.13*R,Ways[J].Value);
+    }
+}
+// One guide stone of cut stone on a worn flag, with a collar of the local glaze. Its broad faces
+// look up and down the road. Whoever drives up to the junction meets a pair of warm eyes, and
+// whoever leaves it follows a single one in the colour of the place ahead. The first stone of a
+// verge is the stoutest. It wears that colour as a shield towards the road, and a cut glass burns
+// on its lime cap. The others step down as they leave the junction. None of them has a body.
+static void GuideStone(FWork& B,int Id,const FStyle& S,const FGuide& G)
+{
+    static constexpr double Tall[]={50,40,32},Broad[]={13,10.5,9};
+    const int Rank=FMath::Min(G.Rank,2);
+    const V Spot=B.Heading.UnrotateVector(V(G.At-V2(B.Origin),0)),Along=B.Heading.UnrotateVector(V(G.Along,0));
+    const V Away=B.Heading.UnrotateVector(V(G.Away,0)),Side(-Along.Y,Along.X,0);
+    const double W=Broad[Rank],D=(Rank?.72:.85)*W;
+    const FBed Lie=B.Bed(Spot.X,Spot.Y,W);
+    const V Head=Spot+Rise(Lie.High+Tall[Rank]);
+    // A course of the stone, drawn in from its plan. The next one up starts inside the one below.
+    auto Course=[&](double Low,double High,double In,const FPaint& Paint)
+    {
+        B.Ashlar(Id,4,Low,High,Paint,[&](int J,double Drawn)
+        {
+            return Spot+Along*((J==0 || J==3?1.:-1.)*(D-In-Drawn))+Side*((J==0 || J==1?1.:-1.)*(W-In-Drawn));
+        },2.4);
+    };
+    Slab(B,Id,Spot.X,Spot.Y,2.1*W,atan2(Along.Y,Along.X),Dim(S.Stone(),.84));
+    Course(Lie.Low-16.,Head.Z,0.,S.Stone());
+    B.Box(Id,Head-Rise(9.),V(D+1.,W+1.,2.),S.Glaze(),FQuat(V::UpVector,atan2(Along.Y,Along.X)));
+    for(double Hand:{-1.,1.})Stud(B,Id,Head+Along*D+Side*(Hand*.44*W)-Rise(19.),Along,.2*W,S.Flame);
+    Stud(B,Id,Head-Along*D-Rise(19.),-Along,.26*W,G.Hue);
+    if(Rank)return;
+    const FPaint Lit(Dye(S.Flame,.36f),.3f);
+    Course(Head.Z-2.,Head.Z+6.,3.2,Cream);
+    B.Shard(Id,Head+Rise(4.5),Head+Rise(20.),4.6,Dim(Lit,.8),Dim(Lit,1.2));
+    Shield(B,Id,Head-Away*(W+.4)-Rise(25.),-Away,.9*D,FPaint(Dye(G.Hue,.04f),.42f,.06f));
+}
+
 // One waymarker. It is a lamp crook, a lit stone or a tall staff.
 static void Marker(FWork& B,int Region,int Form,const TArray<TPair<V2,uint32>,TInlineAllocator<4>>& Ways)
 {
@@ -2384,6 +2505,13 @@ static void Marker(FWork& B,int Region,int Form,const TArray<TPair<V2,uint32>,TI
     {
         const V D=B.Heading.UnrotateVector(V(Ways[J].Key,0));
         Oar(B,Id,V(0,0,Arms-J*29),V2(D),Ways[J].Value);
+    }
+    // At a junction it wears the arms of its land below the lowest oar. A post carries them towards
+    // the junction, and the stone on both flanks, under its waist and clear of its lit eyes.
+    if(Ways.Num()>2)
+    {
+        if(Form==1)for(double Hand:{-1.,1.})Blazon(B,Id,S,V(0,Hand*12.8,Level+92),V(0,Hand,0),10.,Ways);
+        else Blazon(B,Id,S,V(Form?7.8:9.,0,Level+(Form?134:128)),V::ForwardVector,17.,Ways);
     }
     B.Tuft(S,-30,18,1.05);
 }
@@ -3161,6 +3289,7 @@ struct FPlan
     V2 At,Toward;
     int Kind=INDEX_NONE,Region=0,Other=0;
     TArray<TPair<V2,uint32>,TInlineAllocator<4>> Ways;
+    TArray<FGuide> Guides;    // only about a sign at a junction of the paved roads
 };
 
 // Gates stand where a straight path crosses from one land into the next.
@@ -3246,6 +3375,7 @@ static void PlanSigns(FSurvey& Survey,TArray<FPlan>& Plans)
             }
             for(const V2& Arm:Stop.Arms)Plan.Ways.Emplace(Arm,Dyes[FSurvey::Lead(Stop.At,Arm)]);
             Survey.Works.Emplace(P,Plan.Kind);
+            if(Stop.Arms.Num()>2)Survey.Guides(Stop,Plan.Ways,Plan.Guides);
             Plans.Add(MoveTemp(Plan));
             ++Count;
             return;
@@ -3286,7 +3416,7 @@ static void Lay(FNightLandscape& Level,FNursery& Plants)
         PlanWorks(Survey,Plans);
         PlanSigns(Survey,Plans);
     }
-    int Tally[3]{};
+    int Tally[4]{};
     for(const FPlan& Plan:Plans)
     {
         FWork Work(Level,Plants,Plan.At,Plan.Toward);
@@ -3294,6 +3424,19 @@ static void Lay(FNightLandscape& Level,FNursery& Plants)
         {
             Marker(Work,Plan.Region,Plan.Kind-WSign,Plan.Ways);
             ++Tally[2];
+            if(Plan.Guides.IsEmpty())continue;
+            // The guide stones of a junction are paving. They have no body, so nothing can strike
+            // them and they outlast the sign. Every machine counts the panel, and only one with a
+            // screen cuts the stone. The camera drives in along the first verge.
+            const int Stones=Work.Paving();
+            if(Work.Draw)for(const FGuide& Guide:Plan.Guides)GuideStone(Work,Stones,Styles[Plan.Region],Guide);
+            Tally[3]+=Plan.Guides.Num();
+            const FGuide& Near=Plan.Guides[0];
+            V Seat(Near.At+Near.Along*1500.-Near.Away*330.,0.);
+            Seat.Z=ANightIsland::Height(Seat.X,Seat.Y)+150.;
+            const FRotator Aim=(Ground(Plan.At+Plan.Toward,60.)-Seat).Rotation();
+            UE_LOG(LogTemp,Display,TEXT("Trails. Paved junction in %s, %d guide stones. Camera %.0f, %.0f, %.0f yaw %.0f pitch %.0f."),
+                NightReach::Region(Plan.Region),Plan.Guides.Num(),Seat.X,Seat.Y,Seat.Z,Aim.Yaw,Aim.Pitch);
             continue;
         }
         const bool Gate=Plan.Kind==WGate;
@@ -3322,8 +3465,8 @@ static void Lay(FNightLandscape& Level,FNursery& Plants)
         Tris+=Panels[I].Cloth->I.Num()/3;
         ++Silks;
     }
-    UE_LOG(LogTemp,Display,TEXT("Trails. %d gates, %d works, %d signs. %d panels, %d boxes, %d triangles, %d silks in %.1f ms."),
-        Tally[0],Tally[1],Tally[2],Panels.Num()-FirstPanel,Level.Obstacles.Num()-FirstBox,Tris,Silks,1000.*(FPlatformTime::Seconds()-Start));
+    UE_LOG(LogTemp,Display,TEXT("Trails. %d gates, %d works, %d signs, %d guide stones. %d panels, %d boxes, %d triangles, %d silks in %.1f ms."),
+        Tally[0],Tally[1],Tally[2],Tally[3],Panels.Num()-FirstPanel,Level.Obstacles.Num()-FirstBox,Tris,Silks,1000.*(FPlatformTime::Seconds()-Start));
 }
 }
 

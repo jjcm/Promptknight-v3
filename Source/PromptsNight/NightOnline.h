@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "NightLegacy.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "NightOnline.generated.h"
 
@@ -7,17 +8,21 @@ class ANightPilot;
 class ANightState;
 class UNightBook;
 class FJsonObject;
+class UTexture2D;
 class FNightTunnel;
 
 struct FNightAccountMember
 {
     FString Id,Name,Relation,Skin;
     bool Online=false,Ready=false;
+    int Crowns=0;
 };
 
 struct FNightReservation
 {
     FString Id,Name,Skin,Proof;
+    FString Opponent;
+    int Crowns=0;
     int32 Slot=0,Team=0;
 };
 
@@ -26,6 +31,7 @@ struct FNightJob
     FString Id,Title,Prompt,Stage,Message,Ownership,Digest,Portrait,Lane;
     double Progress=0;
     int32 Position=0,Seconds=0;
+    FString Preview,Art,Phase;
     bool Reference=false;
     bool Active() const {return Stage==TEXT("queued") || Stage==TEXT("running") || Stage==TEXT("working");}
 };
@@ -58,7 +64,7 @@ public:
     void CancelSkin(const FString& Id);
     void Refresh();
     bool Handle(const FString& Tag);
-    void Report(const FString& Match,const FString& User,const FString& Skin,int Rank,int Eliminations,bool PartyRound);
+    void Report(const FString& Match,const FString& User,const FString& Skin,int Rank,int Eliminations,bool PartyRound,const FString& Recovered=FString());
     void ReportForfeit();
     void EndSession(bool Travel);
     bool Saving() const {return Publishing || !PendingScores.IsEmpty();}
@@ -81,6 +87,7 @@ public:
     int LinkRemaining() const;
     int QueueTime() const;
     const FNightJob* CurrentJob() const;
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> Sketch;
     FString QueueLabel() const;
     bool HasSyncedSkin(const FString& Key) const;
     bool HasReservation(const FString& User) const;
@@ -107,10 +114,13 @@ private:
     void ChangeIdentity(ANightPilot& Local);
     void Reset(bool Erase);
     void Profiles();
+    void PreviewJob();
+    FString SketchKey,SketchPending;
     void ReadQueue(const Json& Info);
     void Download();
     void Locker();
     void Remember(const FNightJob& Item);
+    FString ReadOpponent(const Json& Object);
     void Install(const FNightJob& Item);
     void Retrieve(FNightJob Item,bool Photo,bool Network=false);
     void Received(FNightJob Item,bool Photo,bool Valid,bool Network);
@@ -129,6 +139,9 @@ private:
     TArray<Json> PendingScores;
     TMap<FString,FNightJob> Inventory;
     TMap<FString,int> Acquired;
+    TMap<FString,FNightLegacy> Legacy;
+    FString ReturningSkin;
+    bool IsRematch=false;
     TSet<FString> Verified;
     TMap<FString,double> RetryAssets;
     FString Auth,LinkSecret,StagedId,StagedName,Ticket,Failure,Downloading,NewJob,NewPrompt;

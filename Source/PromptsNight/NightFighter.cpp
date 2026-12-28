@@ -1,4 +1,6 @@
 #include "NightFighter.h"
+#include "NightProfiling.h"
+#include "NightEvents.h"
 #include "NightSlide.h"
 #include "NightView.h"
 #include "NightBoom.h"
@@ -16,6 +18,7 @@
 #include "Performer.h"
 #include "ReefGeometry.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "Engine/ScopedMovementUpdate.h"
@@ -78,9 +81,15 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,Alias);
     DOREPLIFETIME(ANightFighter,Skin);
     DOREPLIFETIME(ANightFighter,Bot);
+    DOREPLIFETIME(ANightFighter,GuardPost);
+    DOREPLIFETIME(ANightFighter,PursuedBy);
+    DOREPLIFETIME(ANightFighter,CrownRank);
     DOREPLIFETIME(ANightFighter,Health);
     DOREPLIFETIME(ANightFighter,Helping);
     DOREPLIFETIME(ANightFighter,Downed);
+    DOREPLIFETIME(ANightFighter,CableTime);
+    DOREPLIFETIME(ANightFighter,FromHigh);
+    DOREPLIFETIME(ANightFighter,Cable);
     DOREPLIFETIME(ANightFighter,Shield);
     DOREPLIFETIME(ANightFighter,Takedowns);
     DOREPLIFETIME(ANightFighter,Gun);
@@ -121,6 +130,9 @@ void ANightFighter::Enter(const FString& Id,const FString& Name,const FString& C
     Alias=Name;
     Skin=Costume;
     Bot=IsBot;
+    BotSquad=GuardPost=0;
+    WasGuard=false;
+    BotNotes.Reset();
     RoamSeed=Seed;
     Strategy.Initialize(Seed);
     BotLook=GetActorRotation();
@@ -253,7 +265,7 @@ float ANightFighter::HealPhase() const {return HealAt<0?-1:FMath::Clamp((Now()-H
 float ANightFighter::DownTime() const {return EndAt<0?-1:FMath::Max(0.f,Now()-EndAt);}
 void ANightFighter::CheckJumpInput(float DeltaTime)
 {
-    if(Downed){StopJumping();return;}
+    if(Downed || Zipline()){StopJumping();return;}
     // Runs on the original input, the server and movement replays, before
     // Unreal tests CanJump. Its capsule expansion tests the actual ceiling.
     auto* Move=Travel();
@@ -355,8 +367,21 @@ void ANightFighter::SetBase(FMovementBaseInterfaceData* Surface,const FName Bone
 {
     // Locally reconstructed terrain has world-space collision and cannot move.
     // Don't attach relative movement or network object references to it.
-    if(Surface && Surface->IsValid() && Cast<ANightIsland>(Surface->GetMovementBaseObjectOwner()))
-        Surface=nullptr;
+    if(Surface && Surface->IsValid())
+    {
+        UObject* Owner=Surface->GetMovementBaseObjectOwner();
+        if(Cast<ANightIsland>(Owner))Surface=nullptr;
+        // All rigid cargo shares the deck's reference frame. Basing on a
+        // chest instead drops the carrier's tick prerequisite for one frame
+        // and rotates network corrections about a different origin.
+        if(auto* Chest=Cast<ANightChest>(Owner))
+            if(auto* Carrier=Cast<ANightEvent>(Chest->GetAttachParentActor()))
+                if(auto* Deck=Carrier->MovingDeck())
+                {
+                    FMovementBaseInterfaceData Platform(Deck);
+                    return Super::SetBase(&Platform,NAME_None,Notify);
+                }
+    }
     Super::SetBase(Surface,BoneName,Notify);
 }
 void ANightFighter::Landed(const FHitResult& Hit)
@@ -604,7 +629,7 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
 {
     if(!HasAuthority() || !Alive() || !Armed() || Source==this || Amount<=0)return;
     if(const auto* State=GetWorld()->GetGameState<ANightState>();State &&
-        (State->Practice || (Source && !Source->Bot && !Bot && State->Squad(User,Source->User))))return;
+        (State->Practice || (Source && SameSide(*Source,*State))))return;
     int Gone=FMath::Max(1,FMath::RoundToInt(Amount));
     // Only weapon damage can be absorbed by shields.
     int Buff=Source?FMath::Min(Shield,Gone):0;
@@ -666,6 +691,7 @@ void ANightFighter::Finish(int Rank,const FString& Who)
         EndVelocity=Travel.GetClampedToMaxSize(510.);
     }
     if(IsValid(Ride))Ride->LeaveRider(*this,true);
+    if(Zipline())EndCable();
     if(Downed)
     {
         Downed=false;
@@ -708,8 +734,9 @@ FVector ANightFighter::AimOrigin() const
 }
 FRotator ANightFighter::Sight() const
 {
-    if(Passenger() && !IsLocallyControlled())return FRotator(Pitch,FRotator::DecompressAxisFromShort(SeatHeading),0.);
-    FRotator R=Bot?BotLook:(Controller?Controller->GetControlRotation():FRotator(Pitch,GetActorRotation().Yaw,0));
+    if(Passenger() && !(Bot && HasAuthority()) && !IsLocallyControlled())
+        return FRotator(Pitch,FRotator::DecompressAxisFromShort(SeatHeading),0.);
+    FRotator R=Bot && HasAuthority()?BotLook:(Controller?Controller->GetControlRotation():FRotator(Pitch,GetActorRotation().Yaw,0));
 #if !UE_BUILD_SHIPPING
     if(!Controller && !Bot && IsValid(Ride))
     {
@@ -935,6 +962,7 @@ void ANightFighter::PresentGlider(float Dt)
 
 void ANightFighter::Animate(float Dt)
 {
+    NIGHT_TIMED_SCOPE(Animation);
     if(Place>1 || Skin.IsEmpty())return;
     if(!Drawn)
     {
@@ -1026,7 +1054,7 @@ void ANightFighter::Animate(float Dt)
     if(D.Skid<0)SkidAge=0.f;
     D.Crouching=(Downed || bIsCrouched || Ride) && !Place;
     D.Aiming=IsAiming && !Place;
-    D.Airborne=Place>0?FinishTime<Descent:M->IsFalling() || Gliding || D.Climb>=0;
+    D.Airborne=Place>0?FinishTime<Descent:M->IsFalling() || Gliding || Zipline() || D.Climb>=0;
     D.Gliding=Gliding && !Place;
     if(Place>0)
     {
@@ -1119,6 +1147,7 @@ void ANightFighter::Animate(float Dt)
 
 void ANightFighter::PoseEffects(const FNightDrive& D,float Dt)
 {
+    NIGHT_TIMED_SCOPE(PoseEffects);
 #if !UE_BUILD_SHIPPING
     if(D.Mallet && D.Swing>=0.f && FParse::Param(FCommandLine::Get(),TEXT("NightMalletTrace")))
     {
@@ -1287,9 +1316,49 @@ void ANightFighter::WeaponClock()
     if(!UsingTool() && Gear[Gun].Loaded==0 && Now()>LastShot+.22f && ReloadAt<0 && HealAt<0)Reload();
 }
 
+// Resolve once per slide on the authority, outside all movement replays.
+// A shallow glancing hit sends a rival sideways. It never inflicts damage.
+bool ANightFighter::ShoulderCheck(const FVector& Velocity)
+{
+    const double Speed2D=Velocity.Size2D();
+    if(!HasAuthority() || !Armed() || HandsBusy() || Speed2D<455.)return false;
+    auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();
+    if(!Host || !Host->Match || Host->Match->Practice)return false;
+    const FVector Here=GetActorLocation();
+    const FVector Axis=Velocity.GetSafeNormal2D();
+    ANightFighter* Pick=nullptr;
+    double Closest=105.;
+    const float Stamp=Now();
+    for(ANightFighter* Other:Host->Fighters)
+    {
+        if(!IsValid(Other) || Other==this || !Other->Standing() || Other->Gliding || Other->HandsBusy() ||
+           Stamp-Other->LastBump<.64f)continue;
+        const FVector D=Other->GetActorLocation()-Here;
+        if(FMath::Abs(D.Z)>86. || D.SizeSquared2D()>=Closest*Closest)continue;
+        const double Ahead=Axis|D;
+        if(Ahead<12. || D.SizeSquared2D()-Ahead*Ahead>FMath::Square(68.) ||
+           ((Velocity-Other->GetVelocity())|Axis)<260. || SameSide(*Other,*Host->Match))continue;
+        FCollisionQueryParams Gap(SCENE_QUERY_STAT(SlideContact),false,this);
+        Gap.AddIgnoredActor(Other);
+        if(GetWorld()->LineTraceTestByChannel(Here,Here+D,ECC_Visibility,Gap))continue;
+        Pick=Other;
+        Closest=D.Size2D();
+    }
+    if(!Pick)return false;
+    const FVector Normal=(Pick->GetActorLocation()-Here).GetSafeNormal2D();
+    const FVector PushHeading=(Axis*.56+Normal*.44).GetSafeNormal2D();
+    Pick->LastBump=Stamp;
+    const double Strength=FMath::Clamp(Speed2D*.76,415.,885.);
+    Pick->LaunchCharacter(PushHeading*Strength+FVector(0,0,191.+Strength*.12),true,true);
+    Pick->ForceNetUpdate();
+    return true;
+}
+
 void ANightFighter::Tick(float Dt)
 {
+    NIGHT_TIMED_SCOPE(Fighter);
     Super::Tick(Dt);
+    if(Zipline())SlideCable(Dt);
     if(Glowing)UpdateWard();
     if(GetLocalRole()==ROLE_AutonomousProxy || Catch.Phase>=0.f)StabilizeCatch(Dt);
 #if !UE_BUILD_SHIPPING
@@ -1311,11 +1380,12 @@ void ANightFighter::Tick(float Dt)
     {
         SetActorTransform(Ride->Seat(this),false,nullptr,ETeleportType::TeleportPhysics);
         CrouchAlpha=ReachView=RailView=SlideView=0;
+        if(Bot && HasAuthority())PilotBot(Dt);
         const bool Gunner=Passenger();
         LocalZoom=Gunner?FMath::FInterpTo(LocalZoom,IsAiming && Armed() && SwapAt<0?1.f:0.f,Dt,19.f):0.f;
         if(Gunner && HasAuthority())
         {
-            if(IsLocallyControlled())
+            if(Bot || IsLocallyControlled())
             {
                 const auto Look=Sight();
                 Pitch=Look.Pitch;
@@ -1341,6 +1411,8 @@ void ANightFighter::Tick(float Dt)
     // A collision can end the slide before the player stands up. Ease
     // the search area for nearby branches back to normal as they rise.
     const float Phase=SlideProgress();
+    if(Phase<0)CheckedSlide=false;
+    else if(HasAuthority() && !CheckedSlide)CheckedSlide=ShoulderCheck(GetVelocity());
     const float Skid=Phase>=0.f?float(NightBoom::SlideWeight(Phase)):0.f;
     SlideView=Gliding || !Alive() || Vault>=0 || !UsingTool()?0.f:
         FMath::Max(Skid,SlideView-2.3f*Dt);

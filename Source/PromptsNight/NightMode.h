@@ -13,6 +13,7 @@ class ANightSupply;
 class ANightChest;
 class ANightBuggy;
 class ANightAmbulance;
+class ANightEvent;
 struct FNightBallistics;
 
 UCLASS()
@@ -57,6 +58,9 @@ public:
     UPROPERTY(Transient) TArray<TObjectPtr<ANightSupply>> Items;
     UPROPERTY(Transient) TArray<TObjectPtr<ANightChest>> Chests;
     UPROPERTY(Transient) TArray<TObjectPtr<ANightBuggy>> Motors;
+    // A small per-match directory of potential public objectives. A drop
+    // must still become visible to be eligible for a bot's plan.
+    TArray<TWeakObjectPtr<ANightEvent>> BotSignals;
     UPROPERTY(Transient) TArray<TObjectPtr<ANightAmbulance>> Ambulances;
     TWeakObjectPtr<ANightBuggy> CourseCar;
     TMap<FString,FString> Public;

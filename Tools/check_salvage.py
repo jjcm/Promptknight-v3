@@ -27,7 +27,7 @@ def publish(tag,app):
     (target/'Network.json').write_text(json.dumps(receipt,indent=2)+'\n')
     print('Rendered guest, blue pixels over the target',pixels,flush=True)
 
-def launch(tag,port,visible,lag,app):
+def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False):
     dest=ROOT/'Saved/Tests/Salvage'/tag
     dest.mkdir(parents=True)
     deadline=time.monotonic()+480.
@@ -48,11 +48,12 @@ def launch(tag,port,visible,lag,app):
                       '-DefaultViewportMouseCaptureMode=NoCapture','-RenderOffscreen','-NoFocus','-nosound','-NoSplash',
                       '-NoCrashReports','-unattended','-unattendedscript','-windowed','-ResX=1600','-ResY=900',
                       '-NoScreenMessages','-stdout',f'-UserDir={paths}/']
-            args+=['-NightSandbox','-NightCrewDrops','-NightCrew=2','-NightSeed=1324','-NightSkin=sol','-NightLimit=240',
+            args+=['-NightSandbox','-NightCrewEvents' if transit else '-NightCrewDrops','-NightCrew=2','-NightSeed=1324','-NightSkin=sol','-NightLimit=240',
                    '-MULTIHOME=127.0.0.1',f'-port={port}',f'-NightCache={name}',f'-NightOut={name}',f'-NightExercise={side}',
                    '-ExecCmds=t.MaxFPS 45',f'-abslog={paths}/ue.log']
             if host or not visible:args.append('-nullrhi')
-            if lag:args+=['-PktLag=55','-PktLagVariance=15','-PktLoss=2']
+            if transit and hitch:args.append('-NightRailHitch')
+            if lag:args+=[f'-PktLag={delay}','-PktLagVariance=15','-PktLoss=2']
             with log.open('xb') as output:
                 jobs.append(subprocess.Popen(args,cwd=ROOT,stdout=output,stderr=subprocess.STDOUT,
                                              env={**os.environ,'NIGHT_LEVEL':scene}))
@@ -66,10 +67,37 @@ def launch(tag,port,visible,lag,app):
                 if p.poll() not in (None,0):raise RuntimeError(f'{logs[i]} exited {p.returncode}')
             assert time.monotonic()<deadline,'Server or guest stalled'
             time.sleep(.42)
-        info={'transport':'loopback','render_guest':visible,'lag_ms':55 if lag else 0,
+        info={'transport':'loopback','render_guest':visible,'lag_ms':delay if lag else 0,
               'lag_variance_ms':15 if lag else 0,'loss_percent':2 if lag else 0}
         for side,path in zip(('host','guest'),logs):
             raw=path.read_text(errors='replace')
+            if transit:
+                rows = [line.split('Island crew ', 1)[1] for line in raw.splitlines() if 'Island crew ' in line]
+                print(side, *(v for v in rows if not v.startswith('tick ')), sep='\n')
+                assert not re.search('Fatal error:|Ensure condition failed|Island crew failed|Failed to compile Material',raw)
+                assert all(any(item.startswith(name) for item in rows) for name in
+                           ('saw open door','saw ride','landed on station','aboard','moving chest opened'))
+                [result] = [v for v in rows if v.startswith('result ')]
+                pairs = result.split()[1:]
+                fields = {k: float(v) for k,v in zip(pairs[::2],pairs[1::2])}
+                assert fields['door'] == fields['cable'] == fields['chest'] == 1
+                assert fields['samples'] >= 118 and fields['speed'] >= 1900 and fields['misses'] == 0
+                assert fields['drift'] <= 30 and fields['loot'] <= 3
+                def readings(name):
+                    [line] = [v for v in rows if v.startswith(name + ' ')]
+                    parts = line.split()[1:]
+                    return {k: float(v) for k,v in zip(parts[::2],parts[1::2])}
+                shown = readings('rendered')
+                assert shown['frames'] >= 118 and shown['misses'] == 0 and shown['grabbed'] == 1
+                assert shown['drift'] <= 30 and shown['shown'] <= 30 and shown['step'] <= 8
+                assert shown['hitches'] == (2 if side == 'guest' and hitch else 0)
+                if shown['hitches']:
+                    assert shown['interval'] >= .18
+                contact = readings('walk')
+                assert 65 <= contact['closest'] <= 98 and contact['stopped'] >= 12 and contact['separate'] >= 146
+                assert contact['raised'] >= 12
+                info[side] = dict(fields, displayed=shown, contact=contact)
+                continue
             markers=[a[a.index('Salvage crew'):] for a in raw.splitlines() if 'Salvage crew' in a]
             print(side,*markers,sep='\n')
             assert 'Salvage crew passed '+side in raw and len(markers)>=4
@@ -102,8 +130,13 @@ if __name__=='__main__':
     cli.add_argument('--render',action='store_true',help='Use Metal on the guest')
     cli.add_argument('--lag',action='store_true',help='Inject delay, variation and packet loss')
     cli.add_argument('--publish',action='store_true',help='Validate the captured guest images and replace the local proof')
+    cli.add_argument('--transit',action='store_true',help='Test a workshop, zipline and a moving train instead of elimination loot')
+    cli.add_argument('--delay',type=int,default=55,help='One-way delay for --lag, from 1 to 200 milliseconds')
+    cli.add_argument('--hitch',action='store_true',help='Simulate two guest rendering stalls on the moving train')
     options=cli.parse_args()
+    if options.transit and options.publish:cli.error('Transit has no salvage images to publish')
+    if not 1<=options.delay<=200:cli.error('Delay must be 1 to 200 ms')
     if options.publish and not options.render:cli.error('--publish requires --render')
     if not re.fullmatch('[a-z][a-z0-9]{0,14}',options.tag) or not 1024<=options.port<=65535:cli.error('Bad tag or port')
-    launch(options.tag,options.port,options.render,options.lag,options.app)
+    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch)
     if options.publish:publish(options.tag,options.app)

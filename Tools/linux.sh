@@ -28,13 +28,19 @@ if f"{engine['MajorVersion']}.{engine['MinorVersion']}" != expected:
     raise SystemExit(f"PromptsNight requires Unreal Engine {expected}")
 PY
 case "${1:-shipping}" in
-  shipping)
+  shipping|development)
+    configuration=Shipping
+    stage="$PWD/Saved/StagedBuilds"
+    if [[ ${1:-} == development ]]; then
+      configuration=Development
+      stage="$PWD/Saved/Development"
+    fi
     exec "$ue/Build/BatchFiles/RunUAT.sh" BuildCookRun \
-        -project="$PWD/PromptsNight.uproject" -noP4 -platform=Linux -clientconfig=Shipping \
+        -project="$PWD/PromptsNight.uproject" -noP4 -platform=Linux -clientconfig="$configuration" -stagingdirectory="$stage" \
         -map=/Engine/Maps/Entry -build -cook -stage -pak -iostore -compressed \
         -nodebuginfo -nobootstrapexe -unattended -ubtargs="-MaxParallelActions=$jobs" \
         -additionalcookeroptions="-NullRHI -NoCore -NoCrashReports -NoSound -NoSplash -NoFocus -corelimit=$jobs"
     ;;
   release) exec python3 Tools/check_linux.py ;;
-  *) echo "Usage: $0 shipping|release" >&2; exit 2 ;;
+  *) echo "Usage: $0 development|shipping|release" >&2; exit 2 ;;
 esac

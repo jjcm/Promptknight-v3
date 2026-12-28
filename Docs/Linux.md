@@ -15,7 +15,7 @@ sha256sum -c PromptKnight-*-Linux-x86_64.tar.gz.sha256 &&
     ./PromptKnight/PromptKnight.sh
 ```
 
-Keep the extracted directory together. Extract a new version into an empty
+The 0.7.0 client includes [binary updates](Updates.md). Keep the extracted directory together. Extract a new version into an empty
 directory to avoid mixing files. The game includes the engine runtime.
 Choose **Island practice** to explore without opponents. For an online game,
 choose **Multiplayer** and match the code in your browser. Linux keeps your
@@ -28,7 +28,7 @@ Start with a clean checkout on an x86-64 Linux host. Follow Epic’s
 to get the Linux Unreal Engine 5.9 installed build. Extract it onto an
 executable filesystem that supports symbolic links. Set `UE_ROOT` to the
 absolute path that contains the `Engine` directory. Use Python 3.11 or newer
-and GNU tar. The release tools use only the Python standard library.
+and GNU tar. Install Go 1.26.5 or newer to build the desktop helper. If building on a separate host, use `python3 Tools/build_update.py linux /path/to/PromptKnightUpdate` there and point `PK_LINUX_UPDATER` at the matching Linux executable on the packaging host.
 
 ```sh
 export UE_ROOT="$HOME/UE_5.9"

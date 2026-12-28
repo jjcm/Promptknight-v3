@@ -4,6 +4,9 @@
 #include "NightFighter.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
+#include "NightEvents.h"
+#include "NightChest.h"
+#include "Components/BoxComponent.h"
 
 namespace
 {
@@ -49,6 +52,11 @@ namespace
 UNightMovement::UNightMovement(const FObjectInitializer& Init):Super(Init)
 {
     SetMoveResponseDataContainer(Reply);
+    // A coach carries the chest before it carries each rider. After a
+    // long frame the chest can be *between* the old and new world-space
+    // positions of a standing rider. Exclude attachments only for the
+    // base delta. Walking into the chest still sweeps against it.
+    bBasedMovementIgnoreAttachedActors=true;
 }
 FNetworkPredictionData_Client* UNightMovement::GetPredictionData_Client() const
 {
@@ -250,6 +258,22 @@ namespace
         return (Heading|Normal)/FMath::Max(.5,Normal.Z);
     }
     constexpr double GlideGrade=.185; // about ten and a half degrees
+}
+
+bool UNightMovement::StepUp(const FVector& Down,const FVector& Delta,const FHitResult& Hit,FStepDownResult* Result)
+{
+    if(Super::StepUp(Down,Delta,Hit,Result))return true;
+    auto* Chest=Cast<ANightChest>(Hit.GetActor());
+    if(!Chest || Chest->Closed() || !IsMovingOnGround())return false;
+    auto* Carrier=Cast<ANightEvent>(Chest->GetAttachParentActor());
+    if(!Carrier || !Carrier->Mobile() || CharacterOwner->GetMovementBaseObject()!=Carrier->MovingDeck())return false;
+    // A movement shorter than the edge tolerance at the lip of a chest
+    // can discard the very first walking step every tick on a sloped car.
+    // Retry that single shallow contact using the normal swept step solver.
+    const double Len=Delta.Size2D();
+    if(Len<=UE_KINDA_SMALL_NUMBER || Len>=3. || FMath::Abs(Delta.Z)>Len ||
+       Hit.bStartPenetrating || FVector::DotProduct(Delta,Hit.ImpactNormal)>=0.)return false;
+    return Super::StepUp(Down,Delta*(3./Len),Hit,Result);
 }
 
 bool UNightMovement::IsWalkable(const FHitResult& Hit) const

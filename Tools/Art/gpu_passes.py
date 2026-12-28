@@ -36,6 +36,36 @@ def take(tag,seed,tier,scopes=True):
         idx=header.index(field)
         return np.array([float(r[idx] or 0) if len(r)>idx else 0. for r in rows])
     trace=samples('GPUTime')
+    stamp='PromptKnight/Sample'
+    if stamp in header:
+        # The controller writes this counter in the same CSV frame as
+        # each wall sample. GPU scopes are asynchronous, so preserve
+        # the full continuous window instead of cherry-picking matches.
+        seq=samples(stamp)
+        starts=np.flatnonzero(seq==int(selected[0])+1)
+        assert len(starts)==1,(tag,'missing or duplicate start')
+        offset=int(starts[0])-int(selected[0])
+        inside=selected+offset
+        assert inside.min()>=1 and inside.max()+1<len(seq)
+        assert np.array_equal(seq[inside],selected+1),(tag,'dropped or duplicate CSV sample')
+        assert np.isfinite(trace[inside]).all() and min(trace[inside])>0
+        result.update(shift=offset,matchedSequence=int(len(inside)),captureSHA256=digest(source),
+            metal={c[4:]:scores(samples(c)[inside]) for c in header if c.startswith('GPU/')},
+            project={c.rsplit('/',1)[1]:scores(samples(c)[inside]) for c in header
+                     if c.startswith('PromptKnight/') and c!=stamp})
+        result['engine']={c:scores(samples(c)[inside]) for c in header if c in (
+            'Ticks/Total','Ticks/NightChest','Ticks/PoseableMeshComponent',
+            'Exclusive/GameThread/TickActors','Exclusive/GameThread/WorldTickMisc',
+            'Exclusive/GameThread/CharacterMovement','Exclusive/GameThread/EndOfFrameUpdates')}
+        result['within60Hz']=int((frame<=1000/60).sum())
+        # Corroborate the independent trace without adjusting the window.
+        # A different route's CSV can also start numbering at one.
+        nearby=np.min([np.abs(trace[inside+h]-gpu) for h in (-1,0,1)],axis=0)<.001
+        result['matchedWithinOneFrame']=int(nearby.sum())
+        assert nearby.mean()>.90,(tag,'unrelated GPU timing',nearby.mean())
+        for key in ('Bot','Fighter','Animation','HUD'):
+            assert result['project'][key]['mean']>0
+        return result
     # Match the actual timestamp series, including any startup frames before
     # the first controller tick. Reject mismatched files and capture drift.
     gap,offset=min((float(np.median(abs(trace[selected+k]-gpu))),k) for k in range(-90,91) if max(selected)+k<len(trace))

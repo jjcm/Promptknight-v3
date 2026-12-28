@@ -4,12 +4,14 @@ Win the match and the character is yours. Lose a one-match trial and the skin go
 
 [Website](https://promptknight.fun) · [Mac download](https://promptknight.fun/download/mac) · [Linux download](https://promptknight.fun/download/linux) · [Skin studio](https://promptknight.fun/studio) · [Build from source](#build-from-source) · [Cricket study](Proof/Cricket.html)
 
+[Explore the island in 36 views and 19 sound samples](Proof/Excursion.html) · [Sound design](Docs/Sound.md) · [Rival behavior](Docs/Bots.md) · [How updates work](Docs/Updates.md)
+
 ## First match
 
 - **Apple silicon Mac.** Open **PromptKnight.app**. The current build is locally signed and macOS may block it pending notarization.
 - **Linux x86-64.** [Verify and extract the archive](Docs/Linux.md#play), then run `./PromptKnight/PromptKnight.sh` with a Vulkan driver.
 
-Use the same game version as your party. The island, sounds, weapons and **35 playable skins** are included for offline play. Local development builds also include five Meshy comparison rigs in the Motion Lab.
+Install 0.7.0 once from the site to enable [in-game binary updates](Docs/Updates.md). Use the same game version as your party. The island, sounds, weapons and **35 playable skins** are included for offline play. Local development builds also include five Meshy comparison rigs in the Motion Lab.
 
 1. Your first skin is assigned at random. A new custom creation gets a one-match trial automatically. Practice on the island without spending the trial.
 2. Select **Play Solo** or press **Enter**. You have eight seconds to click your landing spot on the map. Steer the glider with **WASD**. Listen for the choir near a chest. Every building starts with at least one chest. Press **E** to open it, then **E** again near the weapon and its companion item. Keep moving toward the safe circle. You face 99 bots in Solo. Multiplayer supports up to eight people with bots filling the field to 32.
@@ -55,14 +57,14 @@ Open [Six legs in motion](Proof/Cricket.html) locally after cloning. Step throug
 | What costs the most GPU time? | [Metal captures](Proof/Validation/Timing/GPU/Metal.json) |
 | Do two four-player parties share a match? | [Eight-client run](Proof/Validation/Online/Squads.json) and [squad map](Proof/Validation/Online/SquadsSharedMap.png) |
 | What happens when a car hits a rock or loses its driver? | [Impact, driving and passenger tests](Proof/Validation/Online/Driving.json) |
-| Can Mac and Linux players host each other? | [Both hosting directions on 0.6.0](Proof/Validation/Online/CrossPlay060.json) |
+| Can Mac and Linux players host each other? | [Both hosts on the live relay](Proof/Validation/Online/Relay070.json) and [both hosts on LAN](Proof/Validation/Online/CrossPlay070.json) |
 | Can a squad bring a teammate back? | [Revive and ambulance run](Proof/Validation/Online/Rescue.json) and [two squads in the final fight](Proof/Validation/Online/FinalDuel.json) |
 | How does snow cover change across biomes? | [Walk the snowline](Proof/Validation/Island/060/Snowline.mp4), [coverage samples](Proof/Validation/Island/060/Snow.json) and [GPU timings](Proof/Validation/Island/060/TerrainGPU.json) |
 | Does an update preserve progress? | [Clean install and upgrade](Proof/Validation/Archive.json) and download checks for [Mac](Proof/Validation/Online/Release.json) and [Linux](Proof/Validation/Online/ReleaseLinux.json) |
 
 ## Build from source
 
-This is a new Unreal Engine 5.9 C++ project. The map starts on the engine Entry level. The game constructs Lantern Shoals at runtime. The Mac build uses the engine installation under `/Users/Shared/Epic Games/UE_5.9` or the directory given by `UE_ROOT`. Xcode and its Metal toolchain are needed to build.
+This is a new Unreal Engine 5.9 C++ project. The map starts on the engine Entry level. The game constructs Lantern Shoals at runtime. The Mac build uses the engine installation under `/Users/Shared/Epic Games/UE_5.9` or the directory given by `UE_ROOT`. Xcode and its Metal toolchain are needed to build. Install Go 1.26.5 or newer to bundle the desktop update helper when packaging Shipping builds.
 
 ```sh
 bash Tools/ue.sh editor

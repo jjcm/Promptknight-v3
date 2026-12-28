@@ -20,7 +20,7 @@ public:
     TSharedPtr<FNightRig> Rig;
     bool Dress(const FString& Id);
     void ShowZones(bool Enabled);
-    void Ward(FVector Point,float Progress,bool Broken);
+    void Ward(FVector Point,float Progress,bool Broken,FVector Axis=FVector::UpVector,float Heat=0);
     void Shade(const FNightGround* Ground,float Altitude=0.f);
     void ShowGlider(bool Active,double Time,FVector Air,double Fold=0.);
     bool GliderVisible() const;
@@ -56,6 +56,8 @@ private:
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Sweep;
     bool Projecting=false;
     void Unfold(float Phase,bool Changed);
+    bool SmallMount=false;
+    bool DistantMount() const;
     void Cradle(const FTransform& Held,bool Changed);
     void Yoke(const FTransform& Held,bool Changed);
     void Saddle(const FTransform& Held,bool Changed);

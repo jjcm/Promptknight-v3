@@ -484,7 +484,10 @@ struct FShell
                 M.Vertex(Each.At,Each.Normal,Each.Dye);
             }
             Ids[J%3]=Base+Id;
-            if(J%3==2)M.Tri(Ids[0],Ids[2],Ids[1]);
+            // A wheel arch can collapse a clipped cell into a line at
+            // the tangent. Discard it after welding the coincident corners.
+            if(J%3==2 && Ids[0]!=Ids[1] && Ids[0]!=Ids[2] && Ids[1]!=Ids[2])
+                M.Tri(Ids[0],Ids[2],Ids[1]);
         }
     }
 
@@ -2448,3 +2451,6 @@ void Wheel(Reef::FReefMesh& Out,int Livery,int Side,bool Distant)
     if(Side<0)Flip(Out,From);
 }
 }
+
+// The sprint car, the roadster and the pickup, built with the tools above.
+#include "NightMotorSpecial.inl"

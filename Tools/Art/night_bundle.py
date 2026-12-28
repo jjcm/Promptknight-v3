@@ -84,7 +84,7 @@ def bundle(path,xyz=tuple,*,mesh=None,hammer=None,swing=None,sockets=None,travel
             assert np.max(drives[label])>.72 and not drives[label][[0,-1]].any()
         marker=f.read(4)
     if marker==b'JAW1':
-        assert crawler and (len(bones)==40 if slots==10 else len(bones) in (28,34))
+        assert crawler and (len(bones)==40 if slots==10 else len(bones) in (22,28,34))
         for i,s in enumerate("RL"):
             assert bones[len(bones)-4+i*3][0]=='claw'+s
             x,y,z,r=unpack("4f")
@@ -112,7 +112,8 @@ def bundle(path,xyz=tuple,*,mesh=None,hammer=None,swing=None,sockets=None,travel
         marker=f.read(4)
     if marker:
         assert marker in (b'EYE1',b'EYE2')
-        skip(14)
+        if portrait is None:skip(14)
+        else:portrait["profile"]=np.asarray(unpack("6B2f"))
         frames=u()
         assert frames<=2400
         if portrait is None:
@@ -121,10 +122,13 @@ def bundle(path,xyz=tuple,*,mesh=None,hammer=None,swing=None,sockets=None,travel
             eyes=portrait["eyes"]=[]
             for _ in range(2):
                 width,*forward=unpack("4f")
-                skip(49*14)
+                edges=np.frombuffer(f.read(49*8),dtype="<f4").reshape(49,2)
+                tone=np.frombuffer(f.read(49*6),dtype="u1").reshape(49,2,3)
                 pts=np.frombuffer(f.read(49*25*12),dtype="<f4").reshape(49,25,3)
-                skip(49*25*2)
-                eyes.append(dict(width=width,forward=forward,lid=pts))
+                index=np.frombuffer(f.read(49*25),dtype="u1").reshape(49,25)
+                weight=np.frombuffer(f.read(49*25),dtype="u1").reshape(49,25)
+                eyes.append(dict(width=width,forward=forward,lid=pts,tb=edges,tone=tone,
+                                 joints=index,weights=weight.astype(float)/255.))
         gaze=np.frombuffer(f.read(frames*6),dtype='<i2').reshape(frames,3).astype(float)/32767.
         if marker==b'EYE2':
             seen=set()

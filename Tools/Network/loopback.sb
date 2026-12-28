@@ -1,0 +1,6 @@
+(version 1)
+(allow default)
+(deny network-bind network-inbound network-outbound)
+(allow network-bind (local udp "localhost:*"))
+(allow network-inbound (local udp "localhost:*"))
+(allow network-outbound (remote udp "localhost:*"))

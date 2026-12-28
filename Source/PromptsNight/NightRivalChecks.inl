@@ -1,5 +1,8 @@
 #if !UE_BUILD_SHIPPING
 #include "Components/BoxComponent.h"
+#include "NightBotCrew.h"
+#include "NightPaving.h"
+#include "NightEvents.h"
 
 // Run with -NightSandbox -NightExercise=sights -NightRivals -NightFly
 // -NightHz=30. The regular sights fixture isolates the host and one rival.
@@ -12,6 +15,7 @@ bool ANightFighter::CheckRival(ANightFighter& Shooter,int Frame)
         FPlatformMisc::RequestExitWithStatus(false,7);
         return true;
     };
+#include "NightBotChecks.inl"
     if(Frame==0)
     {
         FRandomStream Coin(64);

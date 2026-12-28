@@ -1,6 +1,9 @@
 #include "NightFX.h"
+#include "NightProfiling.h"
 #include "NightTile.h"
 #include "NightRules.h"
+#include "NightFighter.h"
+#include "Components/PointLightComponent.h"
 #include "ReefGeometry.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -19,6 +22,8 @@ void UNightFX::Clear()
     Salvage.Reset();
     Imprints.Clear();
     Combat.Reset();
+    FlashTime=0.f;
+    if(MuzzleLamp)MuzzleLamp->SetVisibility(false);
     if(Shards)Shards->ClearAllMeshSections();
     if(Light)Light->ClearAllMeshSections();
     Sprites.Reset();
@@ -31,6 +36,7 @@ void UNightFX::Deinitialize()
     Shards=nullptr;
     Light=nullptr;
     Stage=nullptr;
+    MuzzleLamp=nullptr;
     Super::Deinitialize();
 }
 void UNightFX::Spark(V Point,V Velocity,C Hue,float Size,float Duration,float Trail,float Drag,float Gravity)
@@ -53,6 +59,13 @@ void UNightFX::Launch(int Gun,int Tier,int Variant,V From,V Aim,int Seed)
     const auto Flight=NightRules::Flight(Gun,Variant);
     Style.Initialize(Seed);
     const bool Heavy=Gun==NightRules::Shotgun || Gun==NightRules::Sniper;
+    Combat.Eject(*GetWorld(),From,Aim,Gun,Variant,Seed);
+    if(const auto* PC=GetWorld()->GetFirstPlayerController();PC && PC->PlayerCameraManager &&
+        FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(),From)<FMath::Square(835.))
+    {
+        FlashAt=From+Aim*8.;
+        FlashTime=Heavy?.094f:.078f;
+    }
     const float Flash=Heavy?13.f:8.f;
     Spark(From,Aim*218.,Dye(Tier?Tint:0xffda77),Flash,.086,.043,2.,0.);
     Spark(From+Aim*4.,Aim*541.,Dye(0xfff8bb),Flash*.6,.052,.027,1.,0.);
@@ -66,11 +79,16 @@ void UNightFX::Launch(int Gun,int Tier,int Variant,V From,V Aim,int Seed)
     }
 }
 
-void UNightFX::Impact(V At,V Normal,int Seed,bool Body)
+void UNightFX::Impact(V At,V Normal,int Seed,ENightStrike Contact)
 {
     Sprites.RemoveAllSwap([&](const FNightSpark& S){return S.Tracer==(Seed?Seed:1);},EAllowShrinking::No);
     Style.Initialize(Seed);
-    if(!Body)Burst(At+Normal*2.,Normal,10,0xffce7b,387,1.76,.29);
+    if(Contact==ENightStrike::Body || Contact==ENightStrike::Air)return;
+    if(Contact==ENightStrike::Metal)Burst(At+Normal*2.,Normal,12,0xffce7b,463,1.64,.25);
+    else if(Contact==ENightStrike::Panel)Burst(At+Normal*2.,Normal,4,0xffc27a,288,1.2,.14);
+    if(const auto* PC=GetWorld()->GetFirstPlayerController();PC && PC->PlayerCameraManager &&
+        FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(),At)<FMath::Square(19800.))
+        Combat.Strike(At,Normal,Contact,Seed);
 }
 
 void UNightFX::Shot(int Gun,int Tier,V From,V To,V Normal,int Seed,bool Solid,bool Hit)
@@ -150,11 +168,18 @@ void UNightFX::Celebrate(V At)
 }
 void UNightFX::Tick(float Dt)
 {
+    NIGHT_TIMED_SCOPE(FX);
     if(!FApp::CanEverRender())return;
     auto* W=GetWorld();
     Imprints.Tick(W,Dt);
     if(!Salvage.IsEmpty() && !W->bIsTearingDown)Debris(Dt);
-    if((Sprites.IsEmpty() && !Combat.Live()) || W->bIsTearingDown)return;
+    if((Sprites.IsEmpty() && !Combat.Live() && FlashTime<=0.f && (!MuzzleLamp || !MuzzleLamp->IsVisible())) || W->bIsTearingDown)return;
+    // Slow only local effects. Preserve network clocks, gameplay and input.
+    if(const auto* State=W->GetGameState<ANightState>();State && State->Phase==ENightPhase::Results)
+    {
+        const float Age=NightRules::Now(W)-State->Started;
+        if(Age>=0.f && Age<.83f)Dt*=.21f+.79f*FMath::SmoothStep(.34f,.83f,Age);
+    }
     auto* PC=W->GetFirstPlayerController();
     if(!PC || !PC->PlayerCameraManager)return;
     if(!IsValid(Glass))
@@ -177,6 +202,22 @@ void UNightFX::Tick(float Dt)
         }
         Light->SetTranslucentSortPriority(2);
     }
+    if(FlashTime>0.f)
+    {
+        if(!MuzzleLamp)
+        {
+            MuzzleLamp=Make<UPointLightComponent>(Stage->GetRootComponent());
+            MuzzleLamp->SetCastShadows(false);
+            MuzzleLamp->SetAttenuationRadius(258.f);
+            MuzzleLamp->SetLightColor(Dye(0xffb756));
+            MuzzleLamp->SetSourceRadius(15.f);
+        }
+        MuzzleLamp->SetWorldLocation(FlashAt);
+        MuzzleLamp->SetVisibility(true);
+        MuzzleLamp->SetIntensity(4200.f*FMath::Square(FlashTime/.094f));
+        FlashTime-=Dt;
+    }
+    else if(MuzzleLamp && MuzzleLamp->IsVisible())MuzzleLamp->SetVisibility(false);
     if(Combat.Live())Combat.Draw(W,Dt,Shards,Light);
     if(Sprites.IsEmpty())return;
     FReefMesh M;

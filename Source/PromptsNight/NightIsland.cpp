@@ -1,4 +1,6 @@
 #include "NightIsland.h"
+#include "NightProfiling.h"
+#include "NightEvents.h"
 #include "NightTile.h"
 #include "Hash/Blake3.h"
 #include "NightAtlas.h"
@@ -595,7 +597,7 @@ void ANightIsland::Assemble(bool All,double Seconds)
             {
                 if(Batch.BlockIndex<Obstacles.Num())BlockGroup(Batch.BlockIndex);
                 if(Batch.BlockIndex<Obstacles.Num())continue;
-                if(!Draw)Done=true;
+                if(!Draw){NightEvents::Rails(*this);Done=true;}
                 break;
             }
             case 2:
@@ -671,6 +673,7 @@ void ANightIsland::Assemble(bool All,double Seconds)
                 }
                 Batch.Ecology.Groups.Reset();
                 Background();
+                NightEvents::Rails(*this);
                 break;
             case 9:Atmosphere();Storm();break;
             case 10:
@@ -723,6 +726,7 @@ void ANightIsland::Show(bool Visible)
 }
 void ANightIsland::Tick(float DeltaSeconds)
 {
+    NIGHT_TIMED_SCOPE(Island);
     Super::Tick(DeltaSeconds);
     Rubble.Tick(DeltaSeconds);
     if(Open)Flocks.Tick(DeltaSeconds);
@@ -743,6 +747,7 @@ void ANightIsland::Update(const ANightState& State,float Dt)
     if(!Breaches.IsEmpty())Rechart();
     const bool Visible=State.OnIsland() || State.Phase==ENightPhase::Countdown;
     if(Open!=Visible)Show(Visible);
+    if(Open)LightRig.Tick(State,Dt);
     Garden(Dt);
     if(Mill && Open)
         Mill->SetRelativeRotation(FQuat(V::UpVector,-.63)*FQuat(V::ForwardVector,.32*GetWorld()->GetTimeSeconds()));

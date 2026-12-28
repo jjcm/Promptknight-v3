@@ -130,6 +130,8 @@ bool UNightBook::UseAccount(const FString& AccountId,const FString& Name)
     Alias=Loaded->Alias;
     Selected=Loaded->Selected;
     Assignment=Loaded->Assignment;
+    Rematch=Loaded->Rematch;
+    Counterpart.Reset();
     LastHost=Loaded->LastHost;
     Pending=Loaded->Pending;
     PendingText=Loaded->PendingText;
@@ -154,6 +156,8 @@ void UNightBook::StartFresh()
     Alias=TEXT("Rookie");
     Selected.Reset();
     Assignment.Reset();
+    Rematch.Reset();
+    Counterpart.Reset();
     Results.Reset();
     Skins.Reset();
     Ticket.Empty();AtStake.Empty();Pending.Empty();PendingText.Empty();
@@ -278,6 +282,11 @@ void UNightBook::ChooseNext(const FString& Avoid)
         }
         Bag.Add(S.Key);
     }
+    if(Bag.Contains(Rematch))
+    {
+        SetAssignment(Rematch,true);
+        return;
+    }
     if(Bag.Num()>1)Bag.Remove(Avoid);
     const FString Pick=Bag.IsEmpty()?FString():Bag[FMath::RandHelper(Bag.Num())];
     SetAssignment(Pick,false);
@@ -303,7 +312,7 @@ bool UNightBook::Publish(const FString& Key,const FString& Name,const FString& P
     if(Find(Key))return false;
     const FString PreviousSelection=Selected,PreviousJob=Pending,PreviousPrompt=PendingText,PreviousAssignment=Assignment;
     auto PreviousSkins=Skins;
-    Skins.Add({Key,Clean(Name,32),Clean(Prompt,240),ENightRight::Trial,0});
+    Skins.Add_GetRef({Key,Clean(Name,32),Clean(Prompt,240),ENightRight::Trial,0}).Record.Original=true;
     if(!Committed() && Account.IsEmpty())ChooseNext();
     if(Key==Pending){Pending.Empty();PendingText.Empty();}
     if(Write())return true;
@@ -331,9 +340,25 @@ bool UNightBook::Reserve(const FString& Match,const FString& Key,int Players)
     Joined=FMath::Clamp(Players,2,100);
     return Write();
 }
-bool UNightBook::Resolve(const FString& Match,int Rank,int Field,int Kills)
+FString UNightBook::Opponent() const
+{
+    if(!Account.IsEmpty())return Counterpart;
+    if(!Rematch.IsEmpty())return {};
+    // Prefer a recently lost custom design, then a house draw.
+    for(bool House:{false,true})for(int I=0;I<FMath::Min(Results.Num(),32);++I)
+    {
+        const auto& Round=Results[I];
+        const auto* Item=Find(Round.Skin);
+        if(!Round.Kept && Round.Place>1 && Item && !Item->Kept() && Item->Key!=Assignment &&
+           UWardrobe::IsHouse(Item->Key)==House)return Item->Key;
+    }
+    return {};
+}
+bool UNightBook::Resolve(const FString& Match,int Rank,int Field,int Kills,const FString& Returned)
 {
     if(!Committed() || Match!=Ticket || Rank<1 || Rank>Field || Field<2 || Field>100)return false;
+    if(Kills>0 && !Returned.IsEmpty() && Returned!=AtStake && Returned==Opponent())
+        Rematch=Returned;
     return Finish(Rank,Field,Kills,false);
 }
 bool UNightBook::Forfeit()
@@ -347,6 +372,9 @@ bool UNightBook::Finish(int Rank,int Players,int Kills,bool Abandoned)
     if(!S)return false;
     const bool SpendsDraw=AtStake==Assignment;
     const bool Won=Rank==1 && !Abandoned;
+    if(Rematch==AtStake)Rematch.Reset();
+    Kills=FMath::Clamp(Kills,0,99);
+    S->Record.AddGame(Rank,Kills,Won && !S->Kept());
     if(Won)
     {
         S->Right=ENightRight::Won;
@@ -355,7 +383,6 @@ bool UNightBook::Finish(int Rank,int Players,int Kills,bool Abandoned)
     }
     else if(!S->Kept())S->Right=ENightRight::Blended;
     ++Games;
-    Kills=FMath::Clamp(Kills,0,Players-1);
     Tags+=Kills;
     Results.Insert(FNightResult{Ticket,AtStake,Rank,Players,Kills,S->Kept(),Abandoned},0);
     if(Results.Num()>64)Results.SetNum(64);
@@ -379,6 +406,7 @@ bool UNightBook::Write()
     Root->SetStringField(TEXT("alias"),SafeName());
     Root->SetStringField(TEXT("selected"),Selected);
     Root->SetStringField(TEXT("assigned"),Assignment);
+    Root->SetStringField(TEXT("rematch"),Rematch);
     Root->SetStringField(TEXT("ticket"),Ticket);
     Root->SetStringField(TEXT("atStake"),AtStake);
     Root->SetStringField(TEXT("host"),LastHost);
@@ -404,6 +432,12 @@ bool UNightBook::Write()
         Row->SetStringField(TEXT("prompt"),S.Prompt);
         Row->SetNumberField(TEXT("state"),int(S.Right));
         Row->SetNumberField(TEXT("wins"),S.Victories);
+        const auto& D=S.Record;
+        Row->SetNumberField(TEXT("plays"),D.Plays);Row->SetNumberField(TEXT("tags"),D.Tags);
+        Row->SetNumberField(TEXT("best"),D.Best);Row->SetNumberField(TEXT("games"),D.Games);
+        Row->SetNumberField(TEXT("crowns"),D.Crowns);Row->SetNumberField(TEXT("eliminations"),D.Eliminations);
+        Row->SetNumberField(TEXT("owners"),D.Keepers);Row->SetBoolField(TEXT("created"),D.Original);
+        Row->SetNumberField(TEXT("first"),D.First);Row->SetNumberField(TEXT("last"),D.Last);
         Items.Add(MakeShared<FJsonValueObject>(Row));
     }
     for(const auto& R:Results)
@@ -449,6 +483,8 @@ bool UNightBook::Read()
     Alias=Field(Root,TEXT("alias"),18);
     Selected=Field(Root,TEXT("selected"));
     Assignment=Field(Root,TEXT("assigned"));
+    Rematch=Field(Root,TEXT("rematch"));
+    if(!IsTrialKey(Rematch))Rematch.Reset();
     LastHost=Field(Root,TEXT("host"),56);
     Ticket=Field(Root,TEXT("ticket"));
     AtStake=Field(Root,TEXT("atStake"));
@@ -481,6 +517,12 @@ bool UNightBook::Read()
         S->Title=Field(Row,TEXT("name"),32);
         S->Prompt=Field(Row,TEXT("prompt"),240);
         S->Victories=Count(Row,TEXT("wins"));
+        auto& D=S->Record;
+        D.Plays=Count(Row,TEXT("plays"));D.Tags=Count(Row,TEXT("tags"));
+        D.Best=Count(Row,TEXT("best"),100);D.Games=Count(Row,TEXT("games"));
+        D.Crowns=Count(Row,TEXT("crowns"));D.Eliminations=Count(Row,TEXT("eliminations"));
+        D.Keepers=Count(Row,TEXT("owners"));Row->TryGetBoolField(TEXT("created"),D.Original);
+        Row->TryGetNumberField(TEXT("first"),D.First);Row->TryGetNumberField(TEXT("last"),D.Last);
         S->Right=ENightRight(Count(Row,TEXT("state"),int(ENightRight::Draw)));
         if(S->Victories>0)S->Right=ENightRight::Won;
         else if(S->Right==ENightRight::Won)S->Right=ENightRight::Trial;
@@ -501,6 +543,22 @@ bool UNightBook::Read()
         Row->TryGetBoolField(TEXT("kept"),R.Kept);
         Row->TryGetBoolField(TEXT("left"),R.Abandoned);
         Results.Add(R);
+    }
+    // Older local lockers have up to 64 result rows but no per-skin totals.
+    for(auto& S:Skins)if(!S.Record.Plays)
+    {
+        auto& D=S.Record;
+        for(const auto& R:Results)if(R.Skin==S.Key)
+        {
+            ++D.Plays;
+            D.Tags+=R.Eliminations;
+            if(D.Best==0 || R.Place<D.Best)D.Best=R.Place;
+        }
+        D.Plays=FMath::Max(D.Plays,S.Victories);
+        D.Games=FMath::Max(D.Games,D.Plays);
+        D.Crowns=FMath::Max(D.Crowns,S.Victories);
+        D.Eliminations=FMath::Max(D.Eliminations,D.Tags);
+        if(S.Kept()){D.Best=1;D.Keepers=FMath::Max(1,D.Keepers);}
     }
     if(Committed())
     {
@@ -580,7 +638,32 @@ bool UNightBook::Test()
             if(Assignment==Pick || CanWear(Pick) || !CanWear(Selected) || Available().Num()!=3)return false;
         }
         StartFresh();
-        return Read() && GallerySize()==2 && Wins()==2 && Games==77 && Results.Num()==64 && Assignment==Selected;
+        if(!Read() || GallerySize()!=2 || Wins()!=2 || Games!=77 || Results.Num()!=64 || Assignment!=Selected)return false;
+        const auto* Design=Find(Key);
+        if(!Design || !Design->Record.Original || Design->Record.Tags!=7 || Design->Record.Plays!=2 ||
+           Design->Record.Best!=1 || Design->Record.Crowns!=1 || Design->Trim()!=1)return false;
+        // A parked draw is not thrown away when a different skin earns
+        // a rematch. Confirm the queue survives a restart and is spent once.
+        const FString Returned=Opponent(),Park=Assignment;
+        if(Returned.IsEmpty() || Returned==Park || CanWear(Returned))return false;
+        Select(Key);
+        if(!Reserve(TEXT("zero"),Key,12) || !Resolve(TEXT("zero"),7,12,0,Returned) || !Rematch.IsEmpty())return false;
+        if(!Reserve(TEXT("duplicate"),Key,12) || !Resolve(TEXT("duplicate"),6,12,2,Initial) || !Rematch.IsEmpty())return false;
+        if(!Reserve(TEXT("rescue"),Key,12) || !Resolve(TEXT("rescue"),3,12,1,Returned) ||
+            Rematch!=Returned || Assignment!=Park || CanWear(Returned))return false;
+        StartFresh();
+        if(!Read() || Rematch!=Returned || !Opponent().IsEmpty() || !Draw() || Selected!=Park)return false;
+        if(!Reserve(TEXT("use_draw"),Park,12) || !Forfeit() || Assignment!=Returned || !Draw())return false;
+        if(!Reserve(TEXT("redeem"),Returned,12) || !Resolve(TEXT("redeem"),1,12,2) ||
+            !Rematch.IsEmpty() || !Find(Returned)->Kept() || GallerySize()!=3)return false;
+        if(Resolve(TEXT("redeem"),1,12,2) || Find(Returned)->Record.Crowns!=1)return false;
+        for(int I=2;I<=10;++I)
+        {
+            const FString Round=NightSave::NewId();
+            if(!Reserve(Round,Returned,12) || !Resolve(Round,1,12,3) || Find(Returned)->Trim()!=(I>=10?3:I>=3?2:1))return false;
+        }
+        StartFresh();
+        return Read() && Find(Returned) && Find(Returned)->Record.Keepers==1 && Find(Returned)->Trim()==3;
     }();
     IFileManager::Get().Delete(*TestPath,false);
     Temporary=true;

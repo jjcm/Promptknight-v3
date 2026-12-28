@@ -3,6 +3,7 @@
 #include "NightIsland.h"
 #include "NightChest.h"
 #include "NightBuggy.h"
+#include "NightEvents.h"
 #include "NightPilot.h"
 #include "NightFX.h"
 #include "NightSound.h"
@@ -20,6 +21,7 @@ struct FStrike
     double Distance=0;
     ANightFighter* Fighter=nullptr;
     ANightBuggy* Car=nullptr;
+    ANightEvent* Fixture=nullptr;
     int Panel=INDEX_NONE;
     bool High=false,Solid=false,Metal=false;
     ENightStrike Material()const
@@ -62,7 +64,8 @@ struct FVolley
         if(Result.Solid)
         {
             Result.Car=Cast<ANightBuggy>(Scenery.GetActor());
-            Result.Metal=Result.Car || Cast<ANightChest>(Scenery.GetActor());
+            Result.Fixture=Cast<ANightEvent>(Scenery.GetActor());
+            Result.Metal=Result.Car || Result.Fixture || Cast<ANightChest>(Scenery.GetActor());
             Result.Point=Scenery.ImpactPoint;
             Result.Normal=Scenery.ImpactNormal;
             if(Mode.Match && Mode.Match->Island)
@@ -78,7 +81,8 @@ struct FVolley
             const double Radius=Nearby && Candidate->Bot?430.:310.;
             if(Along < -Radius || Along > Surface.Distance+Radius ||
                Delta.SizeSquared()-Along*Along > Radius*Radius || !Candidate->Armed())continue;
-            if(Nearby && Candidate->Bot)Nearby->AddUnique(Candidate);
+            if(Nearby && Candidate->Bot && Owner && Mode.Match && !Owner->SameSide(*Candidate,*Mode.Match))
+                Nearby->AddUnique(Candidate);
             if(Candidate->Body->TraceBody(From,Axis,Surface))Result.Fighter=Candidate;
         }
         if(Result.Fighter)
@@ -120,6 +124,7 @@ struct FVolley
             if(Next>Until+1.e-7)break;
             TMap<ANightFighter*,FBodyHit> Hits;
             TMap<int,FPanelHit> Scars;
+            TMap<ANightEvent*,FPanelHit> Props;
             TMap<ANightBuggy*,float> Impacts;
             struct FPass { ANightFighter* Bot; FVector Closest; };
             TArray<FPass,TInlineAllocator<8>> Passing;
@@ -157,6 +162,13 @@ struct FVolley
                     }
                 }
                 else if(Contact.Car)Impacts.FindOrAdd(Contact.Car)+=Weapon.Impact(.84f,Distance,Bot);
+                else if(Contact.Fixture && Contact.Fixture->Breakable())
+                {
+                    auto& Mark=Props.FindOrAdd(Contact.Fixture);
+                    Mark.Loss+=Weapon.Impact(.84f,Distance,Bot);
+                    Mark.Point=Contact.Point;
+                    Mark.Normal=Contact.Normal;
+                }
                 else if(Contact.Panel!=INDEX_NONE)
                 {
                     auto& Mark=Scars.FindOrAdd(Contact.Panel);
@@ -177,13 +189,15 @@ struct FVolley
             if(Age>=Path.Lifetime())Rays.Reset();
             // Resolve simultaneous pellets before removing a panel or hull.
             for(const auto& Pair:Impacts)if(IsValid(Pair.Key))Pair.Key->Dent(FMath::RoundToInt(Pair.Value));
+            for(const auto& Pair:Props)if(IsValid(Pair.Key))
+                Pair.Key->Strike(Owner,FMath::Max(1,FMath::RoundToInt(Pair.Value.Loss)),Pair.Value.Point,Pair.Value.Normal);
             if(Mode.Match->Island)for(const auto& Pair:Scars)
                 Mode.Match->Island->Strike(Pair.Key,FMath::Max(1,FMath::RoundToInt(Pair.Value.Loss)),Pair.Value.Point,Pair.Value.Normal);
             for(const auto& Pair:Hits)
             {
                 auto* Target=Pair.Key;
                 if(!Target->Armed() || Mode.Match->Practice ||
-                   (!Owner->Bot && !Target->Bot && Mode.Match->Squad(Owner->User,Target->User)))continue;
+                   Owner->SameSide(*Target,*Mode.Match))continue;
                 // Record before Hurt can settle the winning shot.
                 if(!Counted){++Owner->Performance.Hits;Counted=true;}
                 const auto& Mark=Pair.Value;
@@ -220,6 +234,27 @@ void ANightMode::AdvanceRounds(double Time)
     }
     if(Match->Phase!=ENightPhase::Battle)Active.Reset();
     else Active.RemoveAll([](const auto& Burst){return Burst.Rays.IsEmpty();});
+}
+
+float ANightFighter::FiringCone() const
+{
+    using namespace NightRules;
+    if(!Gear.IsValidIndex(Gun) || Gun<0 || Gun>=Ammo)return 0.f;
+    const auto Stats=WeaponStats();
+    const int Variant=Gear[Gun].Variant;
+    const float Focus=Gun==Sniper?(Variant==2?.058f:.01f):.29f;
+    const float PaceFactor=FMath::SmoothStep(70.f,435.f,float(GetVelocity().Size2D()));
+    float Spread=Stats.Spread*(IsAiming?Focus:1.f)*(1.f+.52f*PaceFactor);
+    if(GetCharacterMovement()->IsFalling())Spread*=1.9f;
+    if(bIsCrouched)Spread*=SlideProgress()>=0?1.14f:.76f;
+    if(Gun!=Shotgun && Gun!=Sniper && !Bot)
+    {
+        const float Heat=Bloom.Current(Gun,Variant,Now());
+        Spread*=.79f+.87f*Heat;
+    }
+    if(Bot)Spread=FMath::Max(Spread,Gun==Shotgun?5.5f:1.23f);
+    if(Gun==Shotgun)Spread=FMath::Max(Spread,Stats.Spread*.71f);
+    return Spread;
 }
 
 void ANightFighter::Fire()
@@ -259,13 +294,7 @@ void ANightFighter::Fire()
     Burst.Origin=Obstacle.Solid?Shoulder:Barrel;
     if(Obstacle.Solid)Axis=ClearAxis;
     else if(((Convergence-Burst.Origin)|Axis)>5.)Axis=(Convergence-Burst.Origin).GetSafeNormal();
-    const float FocusSpread=Gun==Sniper?(Gear[Gun].Variant==2?.058f:.01f):.29f;
-    float Spread=G.Spread*(IsAiming?FocusSpread:1.f);
-    if(GetVelocity().SizeSquared2D()>FMath::Square(230))Spread*=1.35f;
-    if(GetCharacterMovement()->IsFalling())Spread*=1.9f;
-    if(bIsCrouched)Spread*=.76f;
-    if(Bot)Spread=FMath::Max(Spread,Gun==Shotgun?5.5f:1.23f);
-    if(Gun==Shotgun)Spread=FMath::Max(Spread,G.Spread*.71f);
+    const float Spread=FiringCone();
     Burst.Seed=int32(GetUniqueID()*196613U+(++Shots)*439681U);
     FRandomStream Pattern(Burst.Seed);
     for(int K=0;K<G.Pellets;++K)
@@ -278,9 +307,10 @@ void ANightFighter::BroadcastLaunch_Implementation(int32 Kind,uint8 Tier,uint8 V
                                                     FVector_NetQuantizeNormal LaunchAxis,int32 Entropy)
 {
     LastShot=Now();
+    Bloom.Spent(Kind,Variant,LastShot);
     if(GetNetMode()==NM_DedicatedServer)return;
     LastMuzzle=Start;
-    GetWorld()->GetSubsystem<UNightSound>()->Shot(this,Kind,Variant,Start,Start,ENightStrike::Air,Entropy);
+    GetWorld()->GetSubsystem<UNightSound>()->Shot(this,Kind,Variant,Start,Start,ENightStrike::Air,Entropy,LaunchAxis);
     if(auto* Local=Cast<ANightPilot>(GetWorld()->GetFirstPlayerController()))Local->ReportShot(this);
     if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())
         FX->Launch(Kind,Tier,Variant,Start,LaunchAxis,Entropy);
@@ -291,7 +321,7 @@ void ANightFighter::BroadcastLanding_Implementation(FVector_NetQuantize End,FVec
 {
     if(GetNetMode()==NM_DedicatedServer)return;
     if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())
-        FX->Impact(End,Normal,Entropy,Contact==ENightStrike::Body);
+        FX->Impact(End,Normal,Entropy,Contact);
     if(auto* Audio=GetWorld()->GetSubsystem<UNightSound>())
         Audio->Impact(End,Contact,Entropy);
 }

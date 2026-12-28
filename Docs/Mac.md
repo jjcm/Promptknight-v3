@@ -11,6 +11,8 @@ Players receive a ZIP with an Apple silicon app. A local build can boot on the d
 
 ## Build and rehearse locally
 
+Install Go 1.26.5 or newer to package the [desktop updater](Updates.md). Test the helper before publishing with a Developer ID signature.
+
 ```sh
 bash Tools/ue.sh shipping
 bash Tools/archive.sh Shipping
@@ -35,7 +37,7 @@ See Apple’s [code signing instructions](https://developer.apple.com/documentat
 ## Test the signed game and distribute
 
 ```sh
-.venv/bin/python Tools/check_app.py --developer-id --assets --publish --upgrade-from 0.4.1
+.venv/bin/python Tools/check_app.py --developer-id --assets --publish --upgrade-from 0.7.0
 .venv/bin/python Server/ops/publish.py stage --developer-id
 .venv/bin/python Server/ops/publish.py publish --developer-id
 ```

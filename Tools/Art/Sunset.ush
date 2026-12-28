@@ -9,8 +9,9 @@ float swing=atan2(dir.y,dir.x)*.159154943;
 float lon=swing+.5+Turn+ZoomSky*(frac(swing+.9416667)-.5);
 el*=1.+ZoomSky;
 float phase=(lon-.5)*6.283185;
+float sunAngle=lerp(Orbit*.017453293,.166,harbor);
 float heat=distance(float3(cos(phase)*cos(el),sin(phase)*cos(el),sin(el)),
-                    float3(.76647,-.62067,.16524));
+                    float3(float2(.777146,-.62932)*cos(sunAngle),sin(sunAngle)));
 // High cloud leans with the wind over minutes. The sun and horizon hold still.
 lon+=.0055*(1.-harbor)*smoothstep(.24,.8,el)*sin(.021*Sec+3.*el);
 // Ease the lookup to a stop just above the horizon. The lagoon samples this same
@@ -19,13 +20,37 @@ float rise=lerp(.5*(el+.02+sqrt((el-.02)*(el-.02)+.0004)),el,harbor);
 float2 coord=float2(lon,clamp((1.57079633-rise)*.61889,.0003,.99968));
 float3 enc=Texture2DSampleLevel(Cloud,CloudSampler,coord,Blur).rgb;
 float3 sky=enc*enc*4.;
+// Feather out the original painted disc in the two daytime reflections of
+// the source panorama. Only the moving sun should draw a sharp edge.
+float oldSun=distance(dir,float3(.76647,-.62067,.16524));
+if(oldSun<.11 && harbor<.01)
+{
+    float3 scatter=Texture2DSampleLevel(Cloud,CloudSampler,coord,6.).rgb;
+    sky=lerp(scatter*scatter*4.,sky,smoothstep(.06,.11,oldSun));
+}
+// Preserve the hand-painted shapes while the local cloud deck gathers.
+float dark=(1.-SunPath.r)*(1.-harbor);
+float gild=saturate(SunPath.g);
+float cover=SunPath.b*(1.-harbor);
+float lum=dot(sky,float3(.24,.65,.11));
+float cloud=smoothstep(.11,.98,lum)*smoothstep(.02,.83,el);
+float3 noon=lerp(float3(.16,.442,.902),float3(.032,.147,.448),smoothstep(.05,1.31,el));
+noon=lerp(noon,lerp(float3(.585,.714,.922),float3(1.41,1.32,1.23),saturate(lum)),cloud);
+sky=lerp(noon,sky,saturate(gild*.97+harbor));
+float3 night=lerp(float3(.108,.13,.318),float3(.007,.012,.055),smoothstep(.02,.88,el));
+night+=float3(.071,.055,.154)*cloud*(.46+lum);
+sky=lerp(sky,night,dark);
 // The sun reddens toward its lower limb and lights the air around it.
 float3 ember=lerp(float3(1.22,.55,.22),float3(1.46,.86,.42),smoothstep(-.05,.05,el-.166));
+ember=lerp(float3(2.12,1.87,1.53),ember,gild+harbor*(1.-gild));
+float3 moon=float3(1.46,2.13,2.92)*(1.+.07*sin(dir.x*250.)*sin(dir.y*182.));
+ember=lerp(ember,moon,dark);
 sky+=lerp(ember,float3(1.4,.77,.36),harbor)*(1.-smoothstep(.049,.0545,heat));
-sky+=float3(.2,.085,.028)*(1.-harbor)*exp(-30.*heat*heat);
+sky+=lerp(float3(.22,.115,.05),float3(.115,.184,.29),dark)*(1.-harbor)*exp(-30.*heat*heat);
 // Sea haze. Its colours match the outer islands and the far water.
 float warmth=pow(saturate(.5+.5*dot(dir.xy,float2(.777146,-.62932))),3.8);
 float3 mist=lerp(float3(.313,.237,.46),float3(1.,.46,.26),warmth);
+mist=lerp(mist,float3(.121,.16,.336),dark);
 sky=lerp(sky,mist,.5*(1.-harbor)*exp(-26.*max(el,0.)));
 // Subtle star clusters fade out before they reach the clouds.
 float3 grid=dir*143.;
@@ -38,5 +63,11 @@ float size=.016+.023*dice.x;
 float pulse=1.+.28*sin(2.2*Sec+dice.z*51.);
 float stars=smoothstep(.922,.99,dice.x)*(1.-smoothstep(.001,size,w))*pulse;
 stars*=smoothstep(.23,.61,dir.z)*(1.-smoothstep(.055,.27,sky.r));
-sky+=float3(1.39,1.83,2.37)*stars;
+sky+=float3(1.39,1.83,2.37)*stars*(1.+.85*dark)*(1.-cloud*.81*dark);
+float3 overcast=lerp(float3(.19,.254,.42),float3(.53,.60,.71),saturate(lum))*(1.-.53*dark);
+overcast=lerp(overcast,float3(.73,.44,.217)*(.64+.48*lum),Aerosol.x);
+overcast=lerp(overcast,float3(.66,.75,.97)*(.69+.36*lum),Aerosol.y);
+sky=lerp(sky,overcast,.78*cover);
+sky+=float3(.325,.452,.71)*(SunPath.a*cloud);
+sky=lerp(sky,float3(.70,.70,.89)*(1.-dark*.6),.44*Aerosol.z*exp(-3.2*max(el,0.)));
 return sky*Gain;

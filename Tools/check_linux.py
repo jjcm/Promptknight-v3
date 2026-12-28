@@ -1,6 +1,7 @@
 """Verify a cooked Linux Shipping build, then test the extracted player archive."""
 
 import argparse
+import build_update
 import hashlib
 import json
 import os
@@ -137,7 +138,7 @@ def pack(archive, files):
         for name, path in sorted(files.items()):
             info = tarfile.TarInfo(str(Path(APP) / name))
             info.size = path.stat().st_size
-            info.mode = 0o755 if name == GAME or name.suffix == '.sh' else 0o644
+            info.mode = 0o755 if name in (GAME, Path("PromptKnightUpdate")) or name.suffix == '.sh' else 0o644
             with path.open('rb') as source:
                 output.addfile(info, source)
 
@@ -175,6 +176,8 @@ def run_player(archive, scratch, null_rhi, software_vulkan):
         args += ['-vulkan', '-sm5', '-AllowCPUDevices']
     logdir = ROOT / 'Saved/Tests/Linux'
     logdir.mkdir(parents=True, exist_ok=True)
+    ack = None if null_rhi else build_update.expect_lobby(
+        install / APP, version_in(ROOT / 'Config/DefaultGame.ini'), env, args)
     started = time.monotonic()
     with tempfile.NamedTemporaryFile(dir=logdir, suffix='.log', delete=False) as log:
         print(f'Checking player launch, log in {log.name}', flush=True)
@@ -182,6 +185,7 @@ def run_player(archive, scratch, null_rhi, software_vulkan):
         try:
             loaded = set()
             arrived = None
+            lobby = None
             while time.monotonic() - started < 240:
                 require(process.poll() is None, f'Shipping exited early, see {log.name}')
                 for fd in Path(f'/proc/{process.pid}/fd').iterdir():
@@ -196,13 +200,16 @@ def run_player(archive, scratch, null_rhi, software_vulkan):
                     if locker:
                         trials = check_locker(json.loads(locker.read_text(encoding='utf-8-sig')))
                         arrived = time.monotonic()
-                elif time.monotonic() - arrived >= 10:
+                if arrived is not None and lobby is None and ack and ack():
+                    lobby = time.monotonic()
+                if arrived is not None and (null_rhi or lobby is not None) and time.monotonic() - arrived >= 10:
                     require(loaded, 'Could not confirm mounted game containers')
-                    return dict(trial_count=trials, loaded=sorted(loaded),
+                    return dict(trial_count=trials, loaded=sorted(loaded), update_receipt=lobby is not None,
+                                lobby_seconds=round(lobby - started, 2) if lobby else None,
                                 locker_seconds=round(arrived - started, 2),
                                 ran_seconds=round(time.monotonic() - started, 2))
                 time.sleep(.4)
-            raise TimeoutError(f'No fresh locker, see {log.name}')
+            raise TimeoutError(f'No confirmed lobby and locker, see {log.name}')
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -234,6 +241,9 @@ def main():
     with tempfile.TemporaryDirectory(dir=out) as work:
         scratch = Path(work)
         archive = scratch / filename
+        helper = Path('PromptKnightUpdate')
+        build_update.build('linux',scratch/helper)
+        files[helper] = scratch/helper
         pack(archive, files)
         report = run_player(archive, scratch, args.null_rhi, args.software_vulkan)
         if args.null_rhi:

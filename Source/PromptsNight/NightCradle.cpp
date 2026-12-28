@@ -1,6 +1,10 @@
 #include "Performer.h"
 #include "Wardrobe.h"
 #include "ReefGeometry.h"
+#include "NightProfiling.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Engine/World.h"
 
 void FNightHarness::FitSeat(const FNightRig& Rig)
 {
@@ -195,6 +199,54 @@ namespace
         M.P.Reserve(Points);M.N.Reserve(Points);M.UV.Reserve(Points);M.Colors.Reserve(Points);
         M.I.Reserve(3*Faces);
     }
+    // Keep a constant index layout as a strut extends and retracts.
+    // The sockets remain on the exact same vertices even when the
+    // individual metal rings would project to a fraction of one pixel.
+    void Strut(Reef::FReefMesh& M,FVector A,FVector B,double Radius,
+               Reef::FPaint Sleeve,Reef::FPaint Tip)
+    {
+        const FVector D=B-A;
+        SpinMount(M,A,FQuat::FindBetweenNormals(FVector::UpVector,D.GetSafeNormal(1.e-6,FVector::UpVector)),
+            FMath::Max(.05,D.Size()),Radius,5,{{-.01,0,Sleeve},{0,1.,Sleeve},{.44,1.,Sleeve},
+                {.51,.78,Tip},{1.,.78,Tip},{1.01,0,Tip}});
+    }
+    void Pivot(Reef::FReefMesh& M,FVector At,double Radius,Reef::FPaint Pin,Reef::FPaint Edge)
+    {
+        SpinMount(M,At,FQuat::Identity,Radius,Radius,5,{{-.96,0,Pin},{-.45,1.,Pin},{.45,1.,Edge},{.96,0,Edge}});
+    }
+    void ApplyMount(UProceduralMeshComponent* Part,const Reef::FReefMesh& M,bool NewLayout,const FTransform& Joint)
+    {
+#if !UE_BUILD_SHIPPING
+        CSV_CUSTOM_STAT(PromptKnight,MountVerts,M.P.Num(),ECsvCustomStatOp::Accumulate);
+        CSV_CUSTOM_STAT(PromptKnight,Mounts,1,ECsvCustomStatOp::Accumulate);
+#endif
+        if(NewLayout || !Part->GetNumSections())M.Section(Part,0,TEXT("Enamel"));
+        else Part->UpdateMeshSection_LinearColor(0,M.P,M.N,M.UV,M.Colors,{},false);
+        Part->SetRelativeTransform(Joint);
+    }
+}
+
+bool UPerformer::DistantMount() const
+{
+#if !UE_BUILD_SHIPPING
+    static const bool Full=FParse::Param(FCommandLine::Get(),TEXT("NightFineMounts"));
+    if(Full)return false;
+#endif
+    // Scale with zoom, output resolution and actor scale. A normal-size
+    // bracket still gets every rivet at 70 m in a 1920-wide, 90 degree
+    // view, and for several hundred metres through a sniper's scope.
+    // Two thresholds prevent section churn while standing at the seam.
+    const APlayerController* Viewer=GetWorld()->GetFirstPlayerController();
+    const auto* Lens=Viewer?Viewer->PlayerCameraManager.Get():nullptr;
+    if(!Lens)return false;
+    const double Distance2=FVector::DistSquared(Lens->GetCameraLocation(),GetComponentLocation());
+    if(Distance2<4900.*4900.)return false;
+    int32 Width=0,Height=0;
+    Viewer->GetViewportSize(Width,Height);
+    const double Angle=FMath::DegreesToRadians(FMath::Clamp(double(Lens->GetFOVAngle()),2.,130.)*.5);
+    const double Focal=.5*(Width>0?Width:1920)/FMath::Tan(Angle);
+    const double Detail=(SmallMount?7.3:8.)*Focal*GetComponentScale().GetAbsMax();
+    return Distance2>Detail*Detail;
 }
 
 void UPerformer::Yoke(const FTransform& Held,bool Changed)
@@ -210,6 +262,19 @@ void UPerformer::Yoke(const FTransform& Held,bool Changed)
     // Rubbed edges, painted on rings the shape needs anyway.
     const FPaint Worn(0x2d4770,.42,.43),Gilt(0xffd68c,.27,.61);
     FReefMesh M;
+    if(SmallMount)
+    {
+        ReserveMount(M,114,192);
+        for(int K=0;K<2;++K)
+        {
+            Pivot(M,Hands[K],Mount.Jaw[K].Radius*1.17,Brass,EnamelBlue);
+            Strut(M,Center,Hands[K],2.7*Size,EnamelBlue,Steel);
+        }
+        Strut(M,Center,Trigger,3.1*Size,EnamelBlue,Steel);
+        Pivot(M,Center,4.57*Size,Brass,Gilt);
+        Pivot(M,Trigger,4.1*Size,Ink,Brass);
+        return ApplyMount(Connector,M,Changed,FTransform::Identity);
+    }
     ReserveMount(M,1524,2012);
     // Each transverse grip fits its own measured aperture. The wrist
     // turns the entire pin. Only the swivel and extending stem follow aim.
@@ -262,9 +327,7 @@ void UPerformer::Yoke(const FTransform& Held,bool Changed)
         {-2.6,2.96,Ink},{-1.35,3.7,Ink},{0,3.94,Worn},{1.35,3.7,Ink},{2.6,2.96,Ink},
         {2.2,3.13,Brass},{4.45,3.13,Brass},{4.82,2.76,Gilt},{4.86,2.2,Brass},
         {4.78,2.34,EnamelBlue},{5.23,1.78,EnamelBlue},{5.31,0,EnamelBlue}});
-    if(Changed || !Connector->GetNumSections())M.Section(Connector,0,TEXT("Enamel"));
-    else Connector->UpdateMeshSection_LinearColor(0,M.P,M.N,M.UV,M.Colors,{},false);
-    Connector->SetRelativeTransform(FTransform::Identity);
+    ApplyMount(Connector,M,Changed,FTransform::Identity);
 }
 
 void UPerformer::Saddle(const FTransform& Held,bool Changed)
@@ -291,6 +354,15 @@ void UPerformer::Saddle(const FTransform& Held,bool Changed)
     const FPaint Steel(0xc1d5de,.26,.49),Light(0x56eddf,.23,.12,1.45),Turquoise(0x159a9d,.36,.38);
     const FPaint Worn(0x2c466d,.38,.45),Gilt(0xffd18a,.24,.62);
     FReefMesh M;
+    if(SmallMount)
+    {
+        ReserveMount(M,58,104);
+        Pivot(M,Anchor,6.64*K,Rubber,Brass);
+        Pivot(M,Socket,4.13*K,Ink,Turquoise);
+        Strut(M,Socket,Joint,3.53*K,Ink,Steel);
+        Pivot(M,Joint,4.51*Wrist,Brass,Turquoise);
+        return ApplyMount(Connector,M,Changed,FTransform::Identity);
+    }
     ReserveMount(M,1176,1700);
     // A rubber foot beds into the hide under a brass ring, an inked step and a
     // ring of light. The upper half of the ball rises out of the last one. Ring
@@ -338,9 +410,7 @@ void UPerformer::Saddle(const FTransform& Held,bool Changed)
         {-4.69,2.3,Brass},{-4.66,2.84,Gilt},{-4.33,3.22,Brass},{4.33,3.22,Brass},{4.66,2.84,Gilt},{4.69,2.3,Brass},
         {4.6,2.42,Ink},{4.93,2.2,Worn},{5.07,1.42,Ink},
         {5,1.5,Light},{5.31,0,Light}});
-    if(Changed || !Connector->GetNumSections())M.Section(Connector,0,TEXT("Enamel"));
-    else Connector->UpdateMeshSection_LinearColor(0,M.P,M.N,M.UV,M.Colors,{},false);
-    Connector->SetRelativeTransform(FTransform::Identity);
+    ApplyMount(Connector,M,Changed,FTransform::Identity);
 }
 
 void UPerformer::Cradle(const FTransform& Held,bool Changed)
@@ -350,7 +420,8 @@ void UPerformer::Cradle(const FTransform& Held,bool Changed)
     const FPaint Glow(0x65f8f6,.24,.09,1.37),Rubber(0x302d43,.86);
     const FPaint Worn(0x2e3e6b,.31,.52),Gilt(0xffd088,.24,.62);
     FReefMesh M;
-    ReserveMount(M,642,904);
+    if(SmallMount)ReserveMount(M,204,368);
+    else ReserveMount(M,642,904);
     const double Width=Equipped==FNightSwing::VisualId?1.49:1.;
     for(int H=0;H<2;++H)
     {
@@ -359,6 +430,16 @@ void UPerformer::Cradle(const FTransform& Held,bool Changed)
         const FQuat Outward=FQuat::FindBetweenNormals(V::UpVector,Normal);
         const auto& Link=Rig->Harness;
         const FNightHarness::FArm Arm(Equipped,H,Held.InverseTransformPosition(Link.Contact(*Rig,Space,H)));
+        if(SmallMount)
+        {
+            Strut(M,Arm.Stud,Arm.Pivot,1.28*Width,Ink,Ink);
+            Strut(M,Arm.Pivot,Arm.Bend,1.72*Width,Ink,Steel);
+            Strut(M,Arm.Bend,Arm.Foot,1.42*Width,Steel,Copper);
+            Pivot(M,Arm.Pivot,2.54*Width,Copper,Gilt);
+            Pivot(M,Arm.Bend,2.14*Width,Ink,Copper);
+            Pivot(M,Arm.Foot,2.16*Width,Rubber,Copper);
+            continue;
+        }
         // Keep the topology fixed so even a fully contracted piston can
         // be rendered by updating the same section on the next tick.
         const auto Tube=[&](V A,V B,std::initializer_list<FMountRing> Rings)
@@ -400,8 +481,5 @@ void UPerformer::Cradle(const FTransform& Held,bool Changed)
             {-3.465,0,Rubber},{-3.15,1.78,Rubber},{3.05,1.78,Rubber},
             {2.88,1.68,Copper},{3.14,2.04,Copper},{3.44,2.04,Gilt},{3.68,1.72,Copper},{3.785,0,Copper}});
     }
-    if(Changed || !Connector->GetNumSections())
-        M.Section(Connector,0,TEXT("Enamel"));
-    else Connector->UpdateMeshSection_LinearColor(0,M.P,M.N,M.UV,M.Colors,{},false);
-    Connector->SetRelativeTransform(Held);
+    ApplyMount(Connector,M,Changed,Held);
 }

@@ -22,6 +22,13 @@ namespace NightMotorArt
      *  to steer 24 degrees either way. One driver sits with the hip at
      *  (-15,0,92), hands at (40,+-23,122) and heels on the boards at Z 41.6. */
     void Body(Reef::FReefMesh& Out,int Livery,int Seats=1);
+
+    /** A second car for each seat count, drawn on the same chassis: a dirt track sprint
+     *  car for one, a wide roadster for two and an expedition pickup for four. It stands
+     *  in for Body and nothing else changes. The wheels, handwheel, upholstery and the
+     *  one-seat roll bar are hung exactly as before, at the stations and axles of
+     *  NightCabin, and the exhaust mouths are where the boost flame already leaves. */
+    void SpecialBody(Reef::FReefMesh& Out,int Livery,int Seats=1);
     void Upholstery(Reef::FReefMesh& Bottom,Reef::FReefMesh& Back,int Livery);
 
     /** One wheel about its own centre, axle along Y, radius 40 and half width 15.

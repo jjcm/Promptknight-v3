@@ -11,6 +11,8 @@
 #include "Interfaces/IHttpRequest.h"
 #include "Misc/FileHelper.h"
 #include "Async/Async.h"
+#include "ImageUtils.h"
+#include "Engine/Texture2D.h"
 
 THIRD_PARTY_INCLUDES_START
 #include <openssl/sha.h>
@@ -37,6 +39,7 @@ namespace NightCloud
         V.Position=FMath::Max(0,int(Num(Row,TEXT("position"))));
         V.Seconds=FMath::Max(0,int(Num(Row,TEXT("seconds"))));
         V.Progress=FMath::Clamp(Num(Row,TEXT("progress")),0.,1.);
+        V.Art=Str(Row,TEXT("art")); V.Preview=Str(Row,TEXT("preview")); V.Phase=Str(Row,TEXT("step"));
         V.Lane=Str(Row,TEXT("lane"));V.Reference=Flag(Row,TEXT("hasReference"));
         return V;
     }
@@ -104,14 +107,75 @@ void UNightOnline::Profiles()
                 Error(Item.Message.IsEmpty()?TEXT("Skin creation failed. Open the studio for details."):Item.Message);
             Jobs.Add(MoveTemp(Item));
         }
+        PreviewJob();
         NextAssets=FPlatformTime::Seconds()+(CurrentJob()?5.:20.);
     });
+}
+void UNightOnline::PreviewJob()
+{
+    // Private transient artwork never enters the installable skin cache.
+    const auto* Active=CurrentJob();
+    if(!Active || !Active->Active() || !Hex(Active->Preview,64) ||
+       (Active->Art!=TEXT("concept") && Active->Art!=TEXT("bind")))
+    {
+        Sketch=nullptr;
+        SketchKey.Reset(); SketchPending.Reset();
+        return;
+    }
+    const FString Token=Active->Id+Active->Preview;
+    if(Token==SketchKey || Token==SketchPending)return;
+    SketchPending=Token;
+    Sketch=nullptr; SketchKey.Reset();
+    auto Request=FHttpModule::Get().CreateRequest();
+    Request->SetVerb(TEXT("GET"));
+    Request->SetURL(Site+TEXT("/v1/skins/")+Active->Id+TEXT("/preview?v=")+Active->Preview);
+    Request->SetHeader(TEXT("Authorization"),TEXT("Bearer ")+Auth);
+    Request->SetTimeout(14.f);
+    Request->SetDelegateThreadPolicy(EHttpRequestDelegateThreadPolicy::CompleteOnGameThread);
+    Request->OnProcessRequestComplete().BindWeakLambda(this,
+        [this,Token,Generation=Serial](FHttpRequestPtr,FHttpResponsePtr Reply,bool OK)
+        {
+            if(Serial!=Generation || Token!=SketchPending)return;
+            SketchPending.Reset();
+            const auto* Item=CurrentJob();
+            if(!Item || !Item->Active() || Item->Id+Item->Preview!=Token || !OK || !Reply ||
+               Reply->GetResponseCode()!=200)return;
+            const auto& Data=Reply->GetContent();
+            FNightJob Photo;
+            Photo.Portrait=Item->Preview;
+            if(Data.Num()<32 || !NightCloud::Check(Photo,true,Data))return;
+            // The server emits a new PNG at 448 px or less per side.
+            auto Size=[&](int Offset){ return (uint32(Data[Offset])<<24)|(uint32(Data[Offset+1])<<16)|
+                (uint32(Data[Offset+2])<<8)|uint32(Data[Offset+3]); };
+            if(Size(16)>448 || Size(20)>448 || Size(16)<1 || Size(20)<1)return;
+            Sketch=FImageUtils::ImportBufferAsTexture2D(Data);
+            if(Sketch){Sketch->NeverStream=true; SketchKey=Token;}
+        });
+    if(!Request->ProcessRequest())SketchPending.Reset();
+}
+FString UNightOnline::ReadOpponent(const Json& Row)
+{
+    if(!Row)return {};
+    auto Item=NightCloud::Read(Row);
+    if(UWardrobe::Starters().Contains(Item.Id))return Item.Id;
+    if(!NightCloud::Valid(Item))return {};
+    // A visible opponent carries no equip rights. Retain any stronger
+    // existing entitlement when its package is repaired in place.
+    if(const auto* Old=Inventory.Find(Item.Id))
+    {
+        Item.Ownership=Old->Ownership;
+        Item.Prompt=Old->Prompt;
+        Item.Stage=Old->Stage;
+    }
+    else Item.Stage=TEXT("rival");
+    Remember(Item);
+    return Item.Id;
 }
 void UNightOnline::Locker()
 {
     if(LockerSync || !PendingScores.IsEmpty())return;
     LockerSync=true;
-    Call(TEXT("/v1/locker?draw=1"),nullptr,[this](const FNightReply& R)
+    Call(TEXT("/v1/locker?draw=1&history=1"),nullptr,[this](const FNightReply& R)
     {
         LockerSync=false;
         const auto Assignment=R.Good()?Object(R.Data,TEXT("assigned")):nullptr;
@@ -142,6 +206,23 @@ void UNightOnline::Locker()
             if(const auto* Prev=Inventory.Find(Pick.Id))Pick.Prompt=Prev->Prompt;
             Remember(Pick);
         }
+        Legacy.Reset();
+        for(const auto& Row:Rows(R.Data,TEXT("records")))
+        {
+            const FString Id=Str(Row,TEXT("id"));
+            if(!UNightBook::IsTrialKey(Id))continue;
+            auto Read=[&](const TCHAR* Name){return int(FMath::Clamp(Num(Row,Name),0.,1.e9));};
+            FNightLegacy D;
+            D.Plays=Read(TEXT("plays")); D.Tags=Read(TEXT("tags")); D.Best=Read(TEXT("best"));
+            D.Games=Read(TEXT("games")); D.Crowns=Read(TEXT("crowns"));
+            D.Eliminations=Read(TEXT("eliminations")); D.Keepers=Read(TEXT("owners"));
+            D.Original=Flag(Row,TEXT("created"));
+            D.First=int64(FMath::Clamp(Num(Row,TEXT("first")),0.,253402300799.));
+            D.Last=int64(FMath::Clamp(Num(Row,TEXT("last")),0.,253402300799.));
+            Legacy.Add(Id,D);
+        }
+        ReturningSkin=ReadOpponent(Object(R.Data,TEXT("return")));
+        IsRematch=Flag(R.Data,TEXT("rematch"));
         LockerReady=true;
         RefreshPending=true;
 #if !UE_BUILD_SHIPPING
@@ -239,10 +320,11 @@ void UNightOnline::Download()
         }
         return false;
     };
-    for(const auto& Seat:Seats)if(Needed(Seat.Skin))return;
+    for(const auto& Seat:Seats)if(Needed(Seat.Skin) || Needed(Seat.Opponent))return;
     if(Matched())return;
     if(Needed(BlenderPick) || Needed(PendingEquip) || Needed(Book->Selected))return;
     for(const auto& Member:Party)if(Member.Id!=Account && Needed(Member.Skin))return;
+    if(Needed(ReturningSkin))return;
     for(const auto& Job:Jobs)if(Needed(Job.Id))return;
     for(const auto& Pair:Acquired)if(Needed(Pair.Key))return;
 }
@@ -384,18 +466,30 @@ void UNightOnline::InstallResults(ANightPilot& Local)
     // cannot confer ownership on an account. The synchronized win list can.
     for(auto& S:Book->Skins)
     {
+        if(const auto* D=Legacy.Find(S.Key);D && S.Record!=*D)
+        {
+            S.Record=*D;
+            Dirty=true;
+        }
         if(!S.Kept() || Acquired.FindRef(S.Key)>0)continue;
         S.Victories=0;
         S.Right=ENightRight::Blended;
         Dirty=true;
     }
+    Book->Counterpart=ReturningSkin;
+    const FString Recovered=IsRematch?BlenderPick:FString();
+    const bool NewChance=!Recovered.IsEmpty() && Book->Rematch!=Recovered;
+    Dirty|=Book->Rematch!=Recovered;
+    Book->Rematch=Recovered;
     if(BlenderPick.IsEmpty() || (HasSyncedSkin(BlenderPick) && Book->Find(BlenderPick)))
     {
         const bool Changed=Book->Assigned()!=BlenderPick;
         const FString Before=Book->Selected;
-        Book->SetAssignment(BlenderPick,Drawing || (OwnTrial && Changed));
+        Book->SetAssignment(BlenderPick,Drawing || NewChance || ((OwnTrial || IsRematch) && Changed));
         if(!HasSyncedSkin(Book->Selected) && !BlenderPick.IsEmpty())Book->Draw();
-        if(Drawing || (OwnTrial && Changed))
+        if(IsRematch && (Drawing || Changed || NewChance))
+            Local.Toast(TEXT("Second chance   /   ")+Book->Title(BlenderPick));
+        else if(Drawing || (OwnTrial && Changed))
             Local.Toast((OwnTrial?TEXT("Your trial   /   "):TEXT("Random draw   /   "))+Book->Title(BlenderPick));
         Drawing=false;
         Dirty|=Changed || Before!=Book->Selected;

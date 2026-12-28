@@ -1,4 +1,9 @@
 #include "NightFlightArt.h"
+#include "NightBrushLife.h"
+#include "NightFighter.h"
+#include "NightSound.h"
+#include "NightRules.h"
+#include "EngineUtils.h"
 #include "NightAtlas.h"
 #include "NightIsland.h"
 #include "ReefGeometry.h"
@@ -1140,6 +1145,7 @@ struct FFlock
     double Spread=0.;          // the furthest a bird can be from there
     double Age=0.,Show=0.;     // seconds since it came to this haunt, and the scale of its last pose
     double Since=0.,Unseen=0.; // seconds since that pose, and since it was last on screen
+    double Flushed=8.;
     bool Asleep=false,Fresh=false;
 
     const FBreed& Kind() const {return Breeds[Haunt.Species];}
@@ -1230,6 +1236,12 @@ static void Fly(const FFlock& Flock,const FBird& Bird,double Time,const FWatch& 
     const V Abreast=FMath::Lerp(Beam,(Load^Nose).GetSafeNormal(),.6);
     V At=Flow.At+Abreast*(Bird.Side+Wander*sin(Swing))+V(0.,0.,Bird.Lift+Climb*sin(Bob))-Body.GetAxisZ()*(Heave*sin(Turn));
 
+    if(Flock.Flushed<6.)
+    {
+        const double Fraction=FMath::Clamp((Flock.Flushed-.09*FMath::Abs(sin(Bird.Seed*3.)))/6.,0.,1.);
+        const double Lift=FMath::Square(sin(Fraction*PI));
+        At+=(V(0,0,426.+72.*sin(Bird.Seed))+Beam*(284.*sin(1.3*Bird.Seed)))*Lift;
+    }
     // Make way for a camera gliding through the flock: aside, or over the top if it is dead ahead. Never down.
     const V Gap=At-Watch.Eye;
     const double Distance=Gap.Size(),Close=FMath::Max(0.,1.-Distance/1400.);
@@ -1262,7 +1274,8 @@ struct FSky
     TWeakObjectPtr<USceneComponent> Perch;
     TArray<V> P,N; // shared by whichever flock is being posed
     V Eye=V::ZeroVector;
-    double Clock=0.;
+    double Clock=0.,Notice=0.,Chirp=-30.;
+    FBrushLife Woodland;
     bool Met=false; // whether there has been a camera yet
 
     /** The component carries the flock along its route, so temporal antialiasing sees the true motion. */
@@ -1284,6 +1297,7 @@ struct FSky
     /** Hands a flock's mesh to another haunt, whose birds appear just where they would have been all along. */
     void Settle(FFlock& Flock,const FHaunt& Haunt,const FWatch& Watch,bool Grown)
     {
+        Flock.Flushed=8.;
         Flock.Haunt=Haunt;
         const FBreed& Breed=Flock.Kind();
         Flock.Course=Chart(Haunt,Breed);
@@ -1362,6 +1376,7 @@ struct FSky
     {
         UProceduralMeshComponent* Skin=Flock.Skin.Get();
         if(!Skin)return;
+        Flock.Flushed+=Dt;
         Flock.Age+=Dt;
         if(Flock.Fresh)
         {
@@ -1417,11 +1432,47 @@ struct FSky
         Met=true;
         Eye=Watch.Eye;
         Migrate(Watch,Cut);
+        if(auto* Land=Cast<ANightIsland>(Root->GetOwner()))
+        {
+            const auto* PC=Land->GetWorld()->GetFirstPlayerController();
+            const APawn* Pawn=PC?PC->GetPawn():nullptr;
+            const V Threat=Pawn?Pawn->GetActorLocation():Watch.Eye;
+            const V Far(0,0,-1.e6);
+            V Report=Far;
+            if((Notice-=Dt)<=0.)
+            {
+                Notice=.185;
+                const double Now=NightRules::Now(Land->GetWorld());
+                for(TActorIterator<ANightFighter> It(Land->GetWorld());It;++It)
+                {
+                    if(Now-It->LastShot>.22 || It->LastMuzzle.IsNearlyZero())continue;
+                    const double To=V::DistSquared(Watch.Eye,It->LastMuzzle);
+                    if(To<FMath::Square(4870.) && To<V::DistSquared(Watch.Eye,Report))Report=It->LastMuzzle;
+                }
+            }
+            const bool Rustle=Woodland.Wander(*Land,Watch.Eye,Report,Threat,Dt,Cut);
+            if(Report!=Far)
+            {
+                bool Startled=Rustle;
+                for(auto& Flock:Flocks)if(!Flock.Kind().Lantern && Flock.Flushed>6. &&
+                    V::DistSquared2D(Report,Stage(Flock).GetLocation())<FMath::Square(6870.))
+                {
+                    Flock.Flushed=0.;
+                    Startled=true;
+                }
+                if(Startled && Clock-Chirp>5.)
+                {
+                    Chirp=Clock;
+                    Land->GetWorld()->GetSubsystem<UNightSound>()->Event(ENightSoundEvent::Birds,Report+V(0,0,706));
+                }
+            }
+        }
         for(FFlock& Flock:Flocks)Present(Flock,Watch,Dt);
     }
 
     void Release()
     {
+        Woodland.Clear();
         for(FFlock& Flock:Flocks)
             if(UProceduralMeshComponent* Skin=Flock.Skin.Get())Skin->DestroyComponent();
     }

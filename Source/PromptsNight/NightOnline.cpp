@@ -1,4 +1,5 @@
 #include "NightOnline.h"
+#include "Engine/Texture2D.h"
 #include "NightRemote.h"
 #include "NightPass.h"
 #include "NightBook.h"
@@ -234,6 +235,8 @@ void UNightOnline::Reset(bool Erase)
     Auth.Reset();LinkSecret.Reset();LinkCode.Reset();Leader.Reset();Status.Reset();
     FriendName.Reset();Party.Reset();Invites.Reset();Friends.Reset();Seats.Reset();
     Games=Wins=Tags=QueueCount=FreeSeconds=Panel=FriendPage=0;
+    Legacy.Reset();ReturningSkin.Reset();IsRematch=false;
+    Sketch=nullptr;SketchKey.Reset();SketchPending.Reset();
     Jobs.Reset();Inventory.Reset();Acquired.Reset();Verified.Reset();RetryAssets.Reset();PendingScores.Reset();
     BlenderPick.Reset();Downloading.Reset();LockerReady=LockerSync=Drawing=OwnTrial=false;
     NewJob.Reset();NewPrompt.Reset();ReservedSkin.Reset();PendingEquip.Reset();
@@ -321,7 +324,7 @@ void UNightOnline::Social()
     const double Now=FPlatformTime::Seconds();
     const bool Fast=Queued || Matched() || (InParty() && LocalGame()) || (Self() && Self()->Ready);
     NextSocial=Now+(Fast?1.:LocalGame()?3.8:12.);
-    Call(TEXT("/v1/social?game=1"),nullptr,[this,Sequence](const FNightReply& R)
+    Call(TEXT("/v1/social?game=1&history=1"),nullptr,[this,Sequence](const FNightReply& R)
     {
         Polling=false;
         if(Sequence!=Snapshot)return;
@@ -349,6 +352,7 @@ void UNightOnline::ReceiveSocial(const Json& Data)
             Entry.Name=UNightBook::Clean(Str(V,TEXT("username")),18);
             Entry.Relation=Str(V,TEXT("relation"));
             Entry.Ready=Flag(V,TEXT("ready"));
+            Entry.Crowns=int(FMath::Clamp(Num(V,TEXT("crowns")),0.,1.e9));
             Entry.Online=Flag(V,TEXT("online"));
             Entry.Skin=Str(V,TEXT("skin"));
             if(FCString::Strcmp(Key,TEXT("party"))==0 && Entry.Id!=Account && !Entry.Skin.IsEmpty())
@@ -417,8 +421,8 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
     }
     if(System)Body->SetStringField(TEXT("match"),MatchId);
     const FString Expected=MatchId;
-    // Wire 2 adds weapon variants to replicated inventory and gunshots.
-    Call(TEXT("/v1/party?game=1&wire=3"),Body,[this,Action,Expected](const FNightReply& R)
+    // Wire 4 includes moving coaches, cables, weather and vehicle editions.
+    Call(TEXT("/v1/party?game=1&wire=4"),Body,[this,Action,Expected](const FNightReply& R)
     {
         Requesting=false;
         NextSocial=0.;

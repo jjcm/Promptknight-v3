@@ -3,15 +3,23 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "NightFootfall.h"
 #include "NightHabitat.h"
+#include "NightWeather.h"
 #include "NightSound.generated.h"
 class ANightPilot;
 class ANightFighter;
+class ANightBuggy;
+struct FNightDriveSound;
 enum class ENightStrike : uint8;
 class ANightState;
 class UAudioComponent;
 class USoundWave;
 struct FStreamableHandle;
 class USoundAttenuation;
+
+enum class ENightSoundEvent : uint8
+{
+    ZipStart, ZipStop, LaunchPad, Chute, Repair, Barrel, DoorOpen, DoorClose, Birds, Service, Tool, DropLand
+};
 
 UCLASS()
 class UNightSound : public UWorldSubsystem
@@ -26,11 +34,17 @@ public:
     // the movement component still has the speed of the fall.
     void Landing(const ANightFighter* Source,const FHitResult& Hit);
     void Impact(FVector Point,ENightStrike Contact,int Seed);
-    void Shot(const ANightFighter* Source,int Kind,int Variant,FVector Point,FVector Impact,ENightStrike Contact,int Seed);
+    void Shot(const ANightFighter* Source,int Kind,int Variant,FVector Point,FVector Impact,ENightStrike Contact,int Seed,
+              FVector LaunchAxis=FVector::ZeroVector);
+    void Blend(float Seconds);
+    void Event(ENightSoundEvent Kind,FVector Point);
+    void Drive(ANightBuggy& Car,FNightDriveSound& DriveMix,TArray<TObjectPtr<UAudioComponent>>& Voices,
+               float Dt,double Dist,uint8 Pedals,float Slip);
     virtual void Deinitialize() override;
 
 #if !UE_BUILD_SHIPPING
     void FinishBounce();
+    void AudioProof(ANightFighter& Hero);
 #endif
 private:
     TSharedPtr<FStreamableHandle> Warmup;
@@ -38,22 +52,74 @@ private:
     UPROPERTY(Transient) TObjectPtr<USoundAttenuation> Close;
     UPROPERTY(Transient) TObjectPtr<USoundAttenuation> Far;
     UPROPERTY(Transient) TObjectPtr<USoundAttenuation> Stride;
+    UPROPERTY(Transient) TObjectPtr<USoundAttenuation> Street;
+    UPROPERTY(Transient) TObjectPtr<USoundAttenuation> Horizon;
     UPROPERTY(Transient) TMap<FName,TObjectPtr<UAudioComponent>> Loops;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Blender;
+    double LastBlend=-10.;
+    float BlendClock=-1.f;
     UPROPERTY(Transient) TWeakObjectPtr<ANightFighter> Focus;
     FVector Ear=FVector::ZeroVector;
     NightFootfall::FProbe Feet;
     uint32 Arrivals=0;
+    uint32 EventsHeard=0;
+    // Reports travel from the last muzzle position. A separate, much smaller
+    // list follows only rounds that could cross our local listening position.
+    struct FReport
+    {
+        FVector Source,Axis;
+        double Launched;
+        int32 Seed;
+        int Kind,Variant;
+        float Pitch;
+    };
+    struct FDelayed
+    {
+        FVector Point;
+        double Due;
+        FName Cue;
+        float Level,Pitch;
+    };
+    struct FSight
+    {
+        FVector From=FVector::ZeroVector,To=FVector::ZeroVector;
+        double Time=-1.;
+        bool Covered=false;
+    };
+    TArray<FReport> Reports,Trails;
+    TArray<FDelayed> Delayed;
+    FSight Checks[8];
+    int ProbeIndex=0,ProbeBudget=0;
+    FVector Mirror=FVector::ZeroVector;
+    float MirrorGain=0.f,FieldLevel=0.f;
+    double LastEcho=-1.,NextCase=0.,NextPass=0.;
+    void Arrive(const FReport& Report,bool Own);
+    void OwnShot(const FReport& Report,const ANightFighter& Fighter,float Level);
+    bool Passing(const FReport& Report,const FVector* End=nullptr);
+    bool Muffled(FVector From,FVector To);
+    void Advance(float Dt,bool Listen,bool Moved);
+    FVector Pan(FVector Offset) const;
     NightHabitat::FMix Habitat;
+    FNightSky Sky;
+    float Shelter=0.f,Canopy=0.f,Grit=0.f,Hush=0.f,Dusk=0.f,Ceiling=0.f,Beat=0.f,Cable=0.f;
+    double LastFlash=-10.,RollAt=-1.,NextTrain=0.,HornAt=0.;
+    FVector Bolt=FVector::ZeroVector,EngineAt=FVector::ZeroVector;
+    float RailSpeed=-1.f,RailLevel=0.f,StormPower=0.f;
+    bool NearTrack=false;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Railway;
+    void Landscape(const ANightState& Match,float Dt,bool Roaming,float Weather);
+    void Train(const ANightState& Match,float Dt,bool Roaming);
     float Countryside[8]{};
     TWeakObjectPtr<ANightFighter> GlideSource;
     float GlideAge=0.f,ToSample=0.f,Frozen=0.f,SnowDrag=0.f,EarthDrag=0.f;
     float NextSample=0.f;
+    float Pressure=0.f;
     float MusicGain=.54f,EffectsGain=.78f,Ocean=0,Stream=0,RainMix=0,Wind=0,Hook=0,Heat=0,Lantern[2]={};
     int32 LastStage=-1,LastCount=-1,LastPlace=0;
     bool Active=false,Out=false,CameraEar=false;
     void Bed(FName Key,float& Amount,float Desired,float Rate,float Dt);
     USoundWave* Load(FName Key);
-    void Range(FVector Point,FName Key,float Gain,float Pitch,bool LongRange);
+    void Range(FVector Point,FName Key,float Gain,float Pitch,bool LongRange,bool Covered=false);
     void Contact(const ANightFighter* Source,const FString& Wave,FVector Point,float Gain,float Pitch);
 #if !UE_BUILD_SHIPPING
     float RecordingSeconds=-1.f,Clock=0.f;

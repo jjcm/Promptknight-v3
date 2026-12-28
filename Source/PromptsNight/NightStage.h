@@ -34,6 +34,9 @@ public:
     UPROPERTY(Transient) TObjectPtr<UPerformer> Twin;
     UPROPERTY(Transient) TObjectPtr<USceneComponent> Cyclorama;
     UPROPERTY(Transient) TObjectPtr<USceneComponent> Pedestals[4];
+    UPROPERTY(Transient) TObjectPtr<USceneComponent> Engravings[4];
+    uint8 Finishes[4]={};
+    void FinishDisc(int Slot,int Grade,double Clock);
     UPROPERTY(Transient) TObjectPtr<UPerformer> Guests[3];
     bool Grouped=false;
     bool LineUp(class ANightPilot* Pilot);

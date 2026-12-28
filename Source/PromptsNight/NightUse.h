@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NightBuggy.h"
+#include "NightEvents.h"
 #include "NightAmbulance.h"
 #include "NightChest.h"
 #include "NightFighter.h"
@@ -15,6 +16,7 @@ struct FNightUse
     ANightAmbulance* Van=nullptr;
     ANightChest* Chest=nullptr;
     ANightBuggy* Car=nullptr;
+    ANightEvent* Action=nullptr;
     ANightSupply* Item=nullptr;
 
     explicit FNightUse(const ANightFighter& Fighter)
@@ -30,6 +32,8 @@ struct FNightUse
         const FVector Here=Fighter.GetActorLocation();
         const double ToItem=Item?FVector::DistSquared(Here,Item->GetActorLocation()+FVector(0,0,50)):MAX_dbl;
         if(ToItem<FMath::Square(159.))return;
+        Action=ANightEvent::Nearby(Fighter);
+        if(Action){Item=nullptr;return;}
         Car=ANightBuggy::Nearby(Fighter);
         if(!Car)return;
         if(ToItem<.58*FVector::DistSquared(Here,Car->GetActorLocation()))Car=nullptr;

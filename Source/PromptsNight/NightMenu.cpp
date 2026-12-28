@@ -1,8 +1,10 @@
 #include "NightCanvas.h"
+#include "NightCrests.h"
 #include "Misc/CommandLine.h"
 #include "NightRules.h"
 #include "NightBoarding.h"
 #include "NightPilot.h"
+#include "NightUpdate.h"
 #include "NightOnline.h"
 #include "NightFighter.h"
 #include "NightBook.h"
@@ -32,6 +34,16 @@ void FUI::Draw()
         return;
     }
 #endif
+    if(P.Patch && P.Patch->Installing)
+    {
+        H.Buttons.Reset();
+        Rect(L,Y0,R-L,Y1-Y0,Tint(Night,.88));
+        Sign(Replay,800,367,52,Sea);
+        Text(P.Patch->Closing?TEXT("RESTARTING"):TEXT("INSTALLING UPDATE"),800,444,62,Paper,Tall,Center);
+        Text(TEXT("Checking the game files before restarting PromptKnight."),800,502,23,Paper,Bold,Center,890);
+        Flush();
+        return;
+    }
     if(State.Phase==ENightPhase::Countdown)
     {
         H.Buttons.Reset();
@@ -170,7 +182,8 @@ void FUI::Top()
     }
     Small(TEXT("help"),List,1468,Y,46);
     Small(TEXT("options"),Options,1528,Y,46);
-    double W=FMath::Min(245.,Measure(Book.SafeName(),22).X+70);
+    const double W=FMath::Min(245.,Measure(Book.SafeName(),22).X+70);
+    const double TabEnd=X;
     X=1428-W;
     Tap(TEXT("rename"),X,Y-23,W,46);
     Box(X,Y-23,W,46,Hot(TEXT("rename"))?Tint(Paper,.19):Tint(Night,.63),14);
@@ -178,6 +191,22 @@ void FUI::Top()
     Text(Book.SafeName(),X+51,Y,22,Paper,Bold,Left,W-64);
     FString Wins=FString::FromInt(P.Service && P.Service->SignedIn()?FMath::Max(P.Service->Wins,Book.Wins()):Book.Wins());
     double N=Measure(Wins,24).X;
+    if(P.Patch && P.Screen==ENightScreen::Play && (P.Patch->Available() || P.Patch->Downloading() || P.Patch->Manual()))
+    {
+        const double Edge=X-103.-N;
+        const double Width=FMath::Clamp(Edge-TabEnd,136.,271.);
+        const double Start=Edge-Width;
+        const bool Clickable=!P.Patch->Downloading();
+        const C Fill=Clickable?(Hot(TEXT("patch"))?Paper:Lime):Tint(Night,.85);
+        const C Ink=Clickable?Night:Paper;
+        Box(Start,Y-20,Width,40,Fill,12);
+        Sign(Replay,Start+22,Y,21,Clickable?Night:Sea);
+        const FString Label=P.Patch->Manual()?TEXT("UPDATE FROM SITE"):P.Patch->Available()?
+            TEXT("RESTART FOR ")+P.Patch->Target:FString::Printf(TEXT("UPDATING   %d%%"),FMath::RoundToInt(P.Patch->Progress*100.f));
+        Text(Label,Start+40,Y,21,Ink,Tall,Left,Width-52.);
+        if(Clickable)Tap(TEXT("patch"),Start,Y-22,Width,44);
+        else if(P.Patch->Progress>0.f)Box(Start+10,Y+16,(Width-20)*P.Patch->Progress,3,Sea,1.5);
+    }
     Sign(Crown,X-59-N,Y,28,Sun);
     Text(Wins,X-29,Y,24,Paper,Bold,Right);
 }
@@ -229,14 +258,21 @@ void FUI::Lobby()
     const bool Multiple=Book.Available().Num()>1;
     double Shift=FMath::Max(0.,-Y0*.27);
     Pic(TEXT("Wordmark"),59,102-Shift,535,279);
-    Text(Earned?TEXT("You won this skin. It’s yours."):TEXT("Win the match. Keep your skin."),85,401-Shift,28,Paper,Bold,Left,555,2);
-    Text(Earned?TEXT("Play it again or try your next draw."):TEXT("Lose this trial and it goes into the Blender."),85,437-Shift,21,Hue(0xcfdbec),Normal,Left,546,2);
+    const bool Second=Has && Book.Rematch==Current->Key;
+    Text(Second?TEXT("You earned another shot."):Earned?TEXT("You won this skin. It’s yours."):TEXT("Win the match. Keep your skin."),85,401-Shift,28,Paper,Bold,Left,555,2);
+    Text(Second?TEXT("Win with this skin to keep it."):Earned?TEXT("Play it again or try your next draw."):TEXT("Lose this trial and it goes into the Blender."),85,437-Shift,21,Hue(0xcfdbec),Normal,Left,546,2);
     if(P.Service && P.Service->CurrentJob())
     {
         const auto* Item=P.Service->CurrentJob();
         Tap(TEXT("net.jobs"),82,482,490,80);
         Box(82,482,490,80,Hot(TEXT("net.jobs"))?Hue(0x2c3c72):Tint(Night,.95),18);
-        Sign(Wand,121,520,34,Sea);
+        if(auto* Image=P.Service->Sketch.Get())
+        {
+            const double W=Image->GetSizeX(),Hgt=Image->GetSizeY();
+            const double Scale=64./FMath::Max(W,Hgt);
+            Pic(Image,119-W*Scale*.5,522-Hgt*Scale*.5,W*Scale,Hgt*Scale);
+        }
+        else Sign(Wand,121,520,34,Sea);
         Text(P.Service->QueueLabel(),155,506,21,Paper,Bold,Left,399);
         Text(Item->Message.IsEmpty()?Item->Prompt:Item->Message,155,532,18,Soft,Normal,Left,388);
         Box(155,549,382,4,Tint(Paper,.19),2);
@@ -275,7 +311,7 @@ void FUI::Lobby()
         auto Title=P.SkinName().ToUpper();
         double Width=FMath::Clamp(Measure(Title,49,Tall).X+90.,160.,362.);
         Cut(CX-.5*Width,Y-32,Width,60,Hue(0x12183b,.95),12,8);
-        if(Current->Kept())Sign(Crown,CX-Width*.5+31,Y,29,Sun);
+        Crests::Medal(*this,Current->Trim(),CX-Width*.5+30,Y-2,.95);
         Text(Title,CX+(Current->Kept()?11:0),Y-4,49,Paper,Tall,Center,Width-58);
         if(Multiple && !Locked)
         {
@@ -283,8 +319,9 @@ void FUI::Lobby()
             Small(TEXT("next"),Next,CX+.5*Width+46,Y,49);
         }
         FString StateName=P.Status().ToUpper();
+        if(Earned)StateName+=FString::Printf(TEXT("   /   %d WIN%s"),Current->Victories,Current->Victories==1?TEXT(""):TEXT("S"));
         double StatusW=Measure(StateName,16,Bold).X+26;
-        Pill(StateName,CX-.5*StatusW,Y+37,Night,Current->Kept()?Sun:Lime);
+        Pill(StateName,CX-.5*StatusW,Y+37,Night,Earned?Crests::Tone(Current->Trim()):Lime);
     }
     // Keep the draw at the right end of the rail, even when the kept
     // selection scrolls. Returning to it never rerolls a parked trial.
@@ -303,6 +340,7 @@ void FUI::Lobby()
     {
         const auto& K=ListKeys[I+StartIndex];
         Portrait(K,StartX+I*Step,Y,73,Book.Selected==K,Editable?TEXT("wear.")+K:FString());
+        if(const auto* Item=Book.Find(K))Crests::Medal(*this,Item->Trim(),StartX+I*Step+63.,Y+9.,.66);
     }
     if(!Count && Has)
     {
