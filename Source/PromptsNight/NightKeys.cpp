@@ -68,7 +68,46 @@ void ANightPilot::Interact()
     const auto* F=Fighter();
     if(!F || !F->Alive())return;
     if(IsValid(F->Ride))ServerAction(NightKeys::ExitRide,F->DriveTicket);
+    else if(const FNightUse Use(*F);Use.Item && F->DifferentModel(*Use.Item))
+    {
+        Trading=Use.Item;
+        TradePressed=Time();
+        ServerTrade(Use.Item,false);
+    }
     else ServerAction(NightKeys::Take,0);
+}
+
+void ANightPilot::ServerTrade_Implementation(ANightSupply* Item,bool Confirm)
+{
+    auto* F=Fighter();
+    if(!F)return;
+    if(Item && !Confirm && (!IsValid(Item) || FNightUse(*F).Item!=Item))Item=nullptr;
+    F->RequestTrade(Item,Confirm);
+}
+float ANightPilot::TradeProgress(const ANightSupply* Item) const
+{
+    if(TradePressed<0.f || !Item || Trading.Get()!=Item)return -1.f;
+    return FMath::Clamp((Time()-TradePressed)/NightRules::TradeSeconds,0.f,1.f);
+}
+void ANightPilot::StopTrade(bool Release)
+{
+    if(TradePressed<0.f)return;
+    auto* Item=Trading.Get();
+    const auto* F=Fighter();
+    if(Release && TradeProgress(Item)>=1.f && F && F->Alive() && FNightUse(*F).Item==Item)
+        ServerTrade(Item,true);
+    else if(F)ServerTrade(nullptr,false);
+    Trading.Reset();
+    TradePressed=-1.f;
+}
+void ANightPilot::UpdateTradeInput()
+{
+    if(TradePressed<0.f)return;
+    auto* Item=Trading.Get();
+    const auto* F=Fighter();
+    if(!Item || !Playing() || !HeldKeys.Contains(EKeys::E) || !F || !F->DifferentModel(*Item) || FNightUse(*F).Item!=Item)
+        StopTrade();
+    else if(TradeProgress(Item)>=1.f)StopTrade(true);
 }
 
 void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
@@ -226,6 +265,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
     if(Params.Event==IE_Released)
     {
         HeldKeys.Remove(K);
+        if(K==EKeys::E)StopTrade(true);
         if(K==EKeys::LeftMouseButton)
         {
             if(InBattle() && Fighter())ServerAttack(false);
@@ -419,6 +459,7 @@ void ANightPilot::FlushPressedKeys()
 }
 void ANightPilot::Blur()
 {
+    StopTrade();
     HeldKeys.Reset();
     AimOffset=FVector2D::ZeroVector;
     RecoilVelocity=FRotator::ZeroRotator;
@@ -626,7 +667,8 @@ void ANightPilot::Step(int By)
     bool Studio=Screen==ENightScreen::Studio;
     if(!Studio && (InBattle() || Book->Committed() || (Service && Service->Locked())))return;
     auto Keys=Studio?Book->Studio():Book->Available();
-    if(Keys.IsEmpty()){Toast(TEXT("Draw another skin from the Blender."));return;}
+    if(!Studio && Keys.Num()<=1)return;
+    if(Keys.IsEmpty())return;
     int Index=Keys.Find(Studio?StudioKey:Book->Selected);
     if(Index<0)Index=By<0?0:-1;
     FString Key=Keys[(Index+By+Keys.Num())%Keys.Num()];
@@ -988,17 +1030,21 @@ void ANightPilot::Invoke(FString Tag)
     else if(Tag==TEXT("blend"))
     {
         if(Service && Service->SignedIn() && Service->LocalGame()){Service->DrawSkin();return;}
-        if(Book->Draw(State->PublicPool))
+        if(Book->Draw())
         {
-            Toast(TEXT("Blender draw   /   ")+Book->Title(Book->Selected));
+            Toast(TEXT("Next trial   /   ")+Book->Title(Book->Selected));
             RosterChanged();
         }
         else Toast(TEXT("No skins in the Blender yet."));
     }
     else if(Tag.StartsWith(TEXT("wear.")))
     {
-        Book->Select(Tag.Mid(5));
-        RosterChanged();
+        const auto* Skin=Book->Find(Tag.Mid(5));
+        if(Skin && Skin->Kept() && !Book->Committed() && !(Service && Service->Locked()))
+        {
+            Book->Select(Skin->Key);
+            RosterChanged();
+        }
     }
     else if(Tag.StartsWith(TEXT("star.")))
     {

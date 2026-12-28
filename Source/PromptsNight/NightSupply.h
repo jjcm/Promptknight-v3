@@ -13,6 +13,7 @@ struct FNightSalvage
     UPROPERTY() int16 Loaded=-1;
     UPROPERTY() int16 Reserve=0;
     UPROPERTY() uint8 Tier=0;
+    UPROPERTY() uint8 Variant=0;
     bool Recovered() const { return Loaded>=0; }
     int Rounds() const { return Loaded+Reserve; }
 };
@@ -44,6 +45,6 @@ private:
     UFUNCTION() void BeginFall();
     void UpdateFall(float Clock);
     bool Falling=false;
-    int Built=-1,BuiltTier=-1;
+    int Built=-1,BuiltTier=-1,BuiltModel=-1;
     float Phase=0;
 };

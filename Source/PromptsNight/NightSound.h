@@ -25,7 +25,7 @@ public:
     // Both feet at once, on whatever Hit is made of. Call it from Landed, while
     // the movement component still has the speed of the fall.
     void Landing(const ANightFighter* Source,const FHitResult& Hit);
-    void Shot(const ANightFighter* Source,int Kind,FVector Point,FVector Impact,ENightStrike Contact,int Seed);
+    void Shot(const ANightFighter* Source,int Kind,int Variant,FVector Point,FVector Impact,ENightStrike Contact,int Seed);
     virtual void Deinitialize() override;
 
 #if !UE_BUILD_SHIPPING

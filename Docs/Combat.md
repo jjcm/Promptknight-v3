@@ -1,10 +1,18 @@
 # Weapons, hits and character size
 
+## Finding and trading guns
+
+[Compare all 15 models](../Proof/Arsenal.png). Each chest rolls a weapon class and one of three models. The five classes have dedicated slots. The same model can combine across tiers. A Monolith and a Stargazer share the sniper slot, so they cannot combine.
+
+Tap **E** for an empty slot. Walk within 1.15 m of an exact match for an automatic upgrade. **Hold E** for 0.58 seconds to trade a different model into an occupied slot. Releasing, leaving range, losing sight of the item or changing targets interrupts the trade. The outgoing gun lands in place of the new one with its previous tier, loaded rounds and reserve.
+
+Each model has a distinct close report. The mix blends into an outdoor tail from 45 to 110 m. High frequencies roll off with distance. The HUD merges repeated fire within 18 degrees and listens out to 600 m.
+
 ## Weapon finishes and upgrades
 
 Choose **Motion Lab → Gear**, select a gun, then choose a finish. You can try every tier on an available character and compare two versions of a skin at the same time. The preview follows the slide, magazine and barrel during playback. It never grants a weapon in a match.
 
-A first pickup retains the weapon's tier. For duplicates, the server takes the higher tier and raises it one step, up to Legendary. For example, an Uncommon rifle and a Rare rifle make an Epic rifle in either order. The existing loaded magazine stays in place. Recovered rounds go into reserve up to its capacity. A duplicate from a chest adds the normal class ammo supply.
+A first pickup retains the weapon's tier. For duplicates, the server takes the higher tier and raises it one step, up to Legendary. For example, an Uncommon Sunstreak and a Rare Sunstreak make an Epic Sunstreak in either order. The existing loaded magazine stays in place. Recovered rounds go into reserve up to its capacity. A duplicate from a chest adds the normal class ammo supply.
 
 The server applies these changes to the base weapon stats before accounting for distance and the part of the body hit.
 

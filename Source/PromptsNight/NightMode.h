@@ -58,7 +58,8 @@ public:
 private:
     int ReturnFort=1;
     friend class ANightChest;
-    ANightSupply* Supply(FVector Spot,int Index,const FNightSlot* Recovered=nullptr);
+    friend class ANightFighter;
+    ANightSupply* Supply(FVector Spot,int Index,const FNightSlot* Recovered=nullptr,int Variant=0);
     void Scatter(ANightFighter& Player);
     void Settle(ANightFighter* Player,int Place,const FString& By);
     bool Reviewing=false;

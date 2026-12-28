@@ -37,6 +37,7 @@ __pycache__/
 # Review films are regenerated locally. Keep a portable selection of tests,
 # motion studies and release receipts. See Docs/FilmRoom.md for the full index.
 /Proof/*
+!/Proof/Arsenal.png
 !/Proof/Cricket.html
 !/Proof/Cricket.js
 !/Proof/Production.html

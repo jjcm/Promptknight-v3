@@ -38,7 +38,9 @@ struct FNightSlot
     UPROPERTY() int32 Spare=0;
     UPROPERTY() uint8 Tier=0;
     UPROPERTY() bool Equipped=false;
-    int AfterPickup(int Incoming) const;
+    UPROPERTY() uint8 Variant=0;
+    bool Matches(int Model) const {return Equipped && Variant==Model;}
+    int AfterPickup(int Incoming,int Model=0) const;
 };
 
 USTRUCT()
@@ -49,6 +51,7 @@ struct FNightMessage
     UPROPERTY() FString Victim;
     UPROPERTY() FString From;
     UPROPERTY() int32 Cause=0;
+    UPROPERTY() uint8 Variant=0;
     UPROPERTY() uint8 Tier=0;
     UPROPERTY() float Time=0;
 };
@@ -87,6 +90,7 @@ struct FNightGun
     int Magazine,Supply,Pellets;
     float Interval, Damage, Reload, Spread, Falloff, Kick, Lens;
     bool Repeating;
+    const TCHAR* Trait;
     float Impact(float Zone,float Distance=0.f,bool IsBot=false) const
     {
         const float Loss=FMath::Clamp((Distance/Falloff-1.f)*.36f,0.f,.68f);
@@ -122,14 +126,15 @@ namespace NightRules
     static_assert(StormElimination==8 && DeepWater==10 && MotorElimination==11);
     constexpr int Pistol=0, SMG=1, Rifle=2, Shotgun=3, Sniper=4, Ammo=5, Tonic=6, Armor=7;
     // Every gun starts at Common. One duplicate buys one step.
-    constexpr int MaxTier=4;
-    constexpr float DistantShot=2610.f,ShotRange=30000.f,ShotLife=1.65f;
-    const FNightGun& Gun(int Index);
-    FNightGun RankedGun(int Index,int Tier);
+    constexpr int MaxTier=4,Variants=3;
+    constexpr float AutoRadius=115.f, TradeSeconds=.58f;
+    constexpr float DistantShot=2610.f,ShotRange=60000.f,ShotLife=1.65f;
+    const FNightGun& Gun(int Index,int Variant=0);
+    FNightGun RankedGun(int Index,int Tier,int Variant=0);
     const TCHAR* Rarity(int Tier);
     uint32 TierColor(int Tier);
-    FString WeaponIcon(int Kind,int Tier);
-    FString ItemName(int Type);
+    FString WeaponIcon(int Kind,int Tier,int Model=0);
+    FString ItemName(int Type,int Variant=0);
     uint32 Color(int Type);
     FString CastName(const FString& Key);
     FString ClassName(const FString& Key);

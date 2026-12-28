@@ -87,7 +87,7 @@ void UNightOnline::NewReservation(const Json& Match)
     Seats=MoveTemp(Roster);
     Ticket=Key;
     ReservedSkin=Seats[Slot].Skin;
-    if(!Book->Find(ReservedSkin) || !Book->Find(ReservedSkin)->Available())
+    if(!Book->CanWear(ReservedSkin))
     {
         Failed(TEXT("The reserved skin is no longer available."));
         return;

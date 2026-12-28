@@ -277,7 +277,7 @@ namespace
                 const bool Found=F.Body->TraceBody(At,Ray,Hit);
                 const FVector Site=Found?At+Ray*Hit.Distance:To;
                 const FVector Normal=Found?Hit.Normal:-Ray;
-                Hero.BroadcastShot(Rifle,2,At,Site,Normal,817+Take,ENightStrike::Body);
+                Hero.BroadcastShot(Rifle,2,0,At,Site,Normal,817+Take,ENightStrike::Body);
                 if(Scoped)
                 {
                     const auto* View=Pilot.PlayerCameraManager.Get();
@@ -438,7 +438,7 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
         const bool Found=Victim.Body->TraceBody(At,Axis,Contact);
         const FVector Site=Found?At+Axis*Contact.Distance:Aim;
         const FVector Normal=Found?Contact.Normal:-Axis;
-        Attacker.BroadcastShot(Attacker.Gun,Attacker.Gear[Attacker.Gun].Tier,At,Site,Normal,194+Beat,ENightStrike::Body);
+        Attacker.BroadcastShot(Attacker.Gun,Attacker.Gear[Attacker.Gun].Tier,Attacker.Gear[Attacker.Gun].Variant,At,Site,Normal,194+Beat,ENightStrike::Body);
         Victim.Hurt(Amount,&Attacker,Attacker.Gun,Site,Normal,false);
     };
     if(Beat<222)

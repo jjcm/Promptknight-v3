@@ -668,7 +668,7 @@ void ANightFighter::PilotBot(float Dt)
             Wish=MoveTo(Here,Goal);
             Effort=1;
             if(Health<63 && T-HitAt>1.3f && !Danger)Heal();
-            if(!Gliding && !Danger && !IsAiming && Gear[Gun].Loaded<NightRules::Gun(Gun).Magazine*.41 && HealAt<0)Reload();
+            if(!Gliding && !Danger && !IsAiming && Gear[Gun].Loaded<WeaponStats().Magazine*.41 && HealAt<0)Reload();
         }
         if(Danger && !Gliding)
         {
@@ -836,7 +836,7 @@ void ANightFighter::PilotBot(float Dt)
     {
         Fire();
         // Slower follow-up shots and short breathers between automatic bursts.
-        if(!NightRules::Gun(Gun).Repeating)
+        if(!WeaponStats().Repeating)
             NextShot+=Strategy.FRandRange(.076f,.35f);
         else if(Shots%6==0)NextShot+=Strategy.FRandRange(.19f,.52f);
     }

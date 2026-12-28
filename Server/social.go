@@ -152,8 +152,8 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 		bad(w, "Unknown skin.")
 		return
 	}
-	if (q.Action == "queue" || q.Action == "ready") && !s.canEnter(p.ID, q.Skin) {
-		bad(w, "Choose a trial from your locker.")
+	if (q.Action == "queue" || (q.Action == "ready" && q.Ready)) && !s.canEnter(p.ID, q.Skin) {
+		bad(w, "Use an earned skin or your assigned draw. Update PromptKnight if your locker is out of date.")
 		return
 	}
 	if q.Pool != "" && !validID(q.Pool, 32) {
@@ -211,10 +211,6 @@ func (s *server) results(w http.ResponseWriter, r *http.Request, p player) {
 			bad(w, "Invalid score.")
 			return
 		}
-		if q.Mode == "solo" && !s.canEnter(p.ID, entry.Skin) {
-			bad(w, "Unknown trial.")
-			return
-		}
 		seen[entry.ID] = true
 	}
 	tx, e := s.db.Begin()
@@ -224,12 +220,37 @@ func (s *server) results(w http.ResponseWriter, r *http.Request, p player) {
 	}
 	defer tx.Rollback()
 	for _, v := range q.Scores {
+		// Check the assignment and retire it in the same transaction.
+		// An idempotent retry remains valid even after a different draw.
+		if q.Mode == "solo" {
+			var replay bool
+			if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM rounds WHERE match=? AND uid=? AND skin=?)", q.Match, v.ID, v.Skin).Scan(&replay); err != nil {
+				internal(w, err)
+				return
+			}
+			if replay {
+				continue
+			}
+			allowed, err := admitted(tx, v.ID, v.Skin)
+			if err != nil {
+				internal(w, err)
+				return
+			}
+			if !allowed {
+				bad(w, "Use a skin you won or your assigned draw.")
+				return
+			}
+		}
 		res, e := tx.Exec("INSERT OR IGNORE INTO rounds VALUES(?,?,?,?,?,?,?)", q.Match, v.ID, q.Mode, v.Rank, v.Eliminations, s.sec(), v.Skin)
 		if e != nil {
 			internal(w, e)
 			return
 		}
 		if n, _ := res.RowsAffected(); n == 1 {
+			if _, e = tx.Exec("UPDATE draws SET previous=skin,skin='' WHERE uid=? AND skin=?", v.ID, v.Skin); e != nil {
+				internal(w, e)
+				return
+			}
 			state := "blended"
 			if v.Rank == 1 {
 				state = "kept"

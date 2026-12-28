@@ -81,6 +81,8 @@ void UNightOnline::SubmitScores()
         if(R.Good() || R.Status==400 || R.Status==403 || R.Status==409)
         {
             PendingScores.RemoveSingle(First);
+            LockerReady=false;
+            NextStats=0.;
             SaveScores();
             if(!R.Good())Error(TEXT("This match could only be saved on this device."));
             else

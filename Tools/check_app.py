@@ -27,7 +27,7 @@ def check_icon(app,meta):
 def required_files():
     root='PromptsNight/Content/'
     images={'Brand','Wordmark','Cover','sol'}
-    images.update(f'gear{k}'+(f'_{t}' if t else '') for k in range(5) for t in range(5))
+    images.update(f'gear{k}{v}'+(f'_{t}' if t else '') for k in range(5) for v in ('','b','c') for t in range(5))
     cooked={'Reef/M_Enamel','Reef/M_Regalia','Reef/M_Ward','Reef/M_Fracture',
             'Sound/WardTap','Sound/WardCrack','Sound/NovaOut','Sound/HealthHit','Sound/GoldRise'}
     return {'pak':sorted(root+'Ink/'+i+'.png' for i in images),

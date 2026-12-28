@@ -686,6 +686,7 @@ bool Wardrobe(UWorld* World)
     }
     if(FParse::Value(Cmd,TEXT("NightCast="),Actors))Actors.ParseIntoArray(Keys,TEXT("+"),true);
 #if !UE_BUILD_SHIPPING
+    if(FParse::Param(Cmd,TEXT("NightLocker")))return World->GetGameInstance()->GetSubsystem<UNightBook>()->Test();
     if(FParse::Param(Cmd,TEXT("NightGarage")))return Garage(World);
     if(FParse::Param(Cmd,TEXT("NightStunts")))return Stunts(World,Keys,ReportKey,Rates);
     if(FParse::Param(Cmd,TEXT("NightTerraces")))return Terraces(World,ReportKey);

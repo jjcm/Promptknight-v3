@@ -12,7 +12,7 @@ struct FNightSkin
     ENightRight Right=ENightRight::Trial;
     int Victories=0;
     bool Available() const { return Right!=ENightRight::Blended; }
-    bool Kept() const { return Right==ENightRight::Won; }
+    bool Kept() const { return Victories>0 && Right==ENightRight::Won; }
 };
 
 struct FNightResult
@@ -37,8 +37,10 @@ public:
     bool Read();
     bool Write();
     void Select(const FString& Key);
-    bool Draw(const TArray<FString>& Shared={},FRandomStream* Stream=nullptr);
-    void FreeDraw();
+    bool Draw();
+    bool CanWear(const FString& Key) const;
+    void SetAssignment(const FString& Key,bool Equip);
+    const FString& Assigned() const {return Assignment;}
     bool Publish(const FString& Key,const FString& Title,const FString& Prompt);
     void Blend(const FString& Key,const FString& Title);
     bool Reserve(const FString& Match,const FString& Key,int Players);
@@ -70,7 +72,9 @@ public:
     bool SawOpening=false; // Session only. Do not repeat the reveal after a network travel.
     FString Notice;
 private:
-    FString Ticket, AtStake;
+    FString Ticket, AtStake, Assignment;
+    void ChooseNext(const FString& Avoid=FString());
+    void FreeDraw();
     FString TestPath;
     int Joined=0;
     bool Finish(int Rank,int Players,int Kills,bool Abandoned);

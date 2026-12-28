@@ -985,12 +985,12 @@ struct FNightMotorCourse
             }
             FNightGunfire Cues;
             Cues.Hear(V(0,105,0),0.f);
-            Cues.Hear(V(0,34000,0),0.f);
+            Cues.Hear(V(0,NightRules::ShotRange+1,0),0.f);
             Check(Cues.Bursts.IsEmpty(),TEXT("bearing range"));
             Cues.Hear(V(-5200,20,0),0.f);
             Cues.Hear(V(-5200,-20,0),.1f);
             Check(Cues.Bursts.Num()==1 && Cues.Bursts[0].At==.1f,TEXT("merged shots"));
-            Cues.Hear(V(0,15500,0),.2f);
+            Cues.Hear(V(0,56500,0),.2f);
             Check(Cues.Bursts.Num()==2 && FMath::IsNearlyEqual(Cues.Bursts.Last().Yaw,90.,.01),TEXT("east shot"));
             Cues.Hear(V(0,-15500,0),3.f);
             Check(Cues.Bursts.Num()==1 && FMath::IsNearlyEqual(Cues.Bursts[0].Yaw,-90.,.01),TEXT("bearing lifetime"));

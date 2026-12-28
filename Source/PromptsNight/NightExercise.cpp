@@ -298,6 +298,80 @@ void ANightPilot::Exercise(float Dt)
         }
         return;
     }
+    if(Scenario==TEXT("draws"))
+    {
+        if(!Greeted || !Book || TestClock<1.7f || TestClock<NextPhoto || TestStep<0)return;
+        auto Bad=[&]()
+        {
+            UE_LOG(LogTemp,Error,TEXT("Draws failed step %d"),TestStep);
+            TestStep=-1;
+            FPlatformMisc::RequestExitWithStatus(false,7);
+        };
+        if(!Book->Temporary || !Book->Account.IsEmpty() || GetNetMode()!=NM_Standalone)return Bad();
+        NextPhoto=TestClock+.72f;
+        // Viewport requests capture the end of this frame, so change the
+        // menu on the following tick, after the named frame was rendered.
+        static const TCHAR* Labels[]={TEXT("FirstDraw"),TEXT("Trial"),TEXT("Empty"),TEXT("Owned"),TEXT("SecondDraw"),TEXT("Saved")};
+        const int Phase=TestStep/2;
+        if(TestStep++%2==0 && Phase<int(UE_ARRAY_COUNT(Labels)))
+        {
+            Capture(Labels[Phase]);
+            NextPhoto=TestClock+.13f;
+            return;
+        }
+        switch(Phase)
+        {
+        case 0:
+            ReviewKey=Book->Selected;
+            if(Book->Assigned()!=ReviewKey || ReviewKey.IsEmpty() || Book->Available().Num()!=1)return Bad();
+            for(const auto& K:UWardrobe::Starters())
+            {
+                Invoke(TEXT("wear.")+K);
+                Step(-1);
+                Step(1);
+                if(Book->Selected!=ReviewKey)return Bad();
+            }
+            Invoke(TEXT("locker"));
+            break;
+        case 1:
+            Invoke(TEXT("owned"));
+            break;
+        case 2:
+            Invoke(TEXT("play"));
+            Invoke(TEXT("blend"));
+            if(Book->Selected!=ReviewKey || !Book->Reserve(TEXT("earned"),ReviewKey,100) ||
+               !Book->Resolve(TEXT("earned"),1,100,8) || Book->Selected!=ReviewKey ||
+               !Book->Find(ReviewKey)->Kept() || Book->Assigned()==ReviewKey)return Bad();
+            RosterChanged();
+            break;
+        case 3:
+            Invoke(TEXT("blend"));
+            if(Book->Assigned()!=Book->Selected || ReviewKey==Book->Selected)return Bad();
+            break;
+        case 4:
+            {
+                const FString Parked=Book->Selected;
+                Invoke(TEXT("wear.")+ReviewKey);
+                if(Book->Selected!=ReviewKey)return Bad();
+                Invoke(TEXT("blend"));
+                if(Book->Selected!=Parked || !Book->Reserve(TEXT("spent"),Parked,100) ||
+                   !Book->Resolve(TEXT("spent"),9,100,3) || Book->Selected==Parked || Book->CanWear(Parked))return Bad();
+                Invoke(TEXT("wear.")+Parked);
+                if(Book->Selected==Parked)return Bad();
+                Invoke(TEXT("locker"));
+                Invoke(TEXT("owned"));
+            }
+            break;
+        case 5:
+            break;
+        default:
+            UE_LOG(LogTemp,Display,TEXT("Draws passed lobby, all portrait commands, draw lock, kept, parked, spent, history."));
+            TestStep=-1;
+            FPlatformMisc::RequestExit(false);
+            break;
+        }
+        return;
+    }
     if(Scenario==TEXT("practice")){TestPractice(Capture);return;}
     if(Scenario==TEXT("opening") && Greeted && Stage)
     {
@@ -981,13 +1055,11 @@ void ANightPilot::Exercise(float Dt)
             const auto& Last=Book->Results[0];
             if(Last.Place!=1)
             {
-                if(Book->Pool().Num()<2)return;
                 Invoke(TEXT("blend"));
-                if(Book->Selected==Last.Skin)Invoke(TEXT("blend"));
             }
             const auto* Item=Book->Find(Book->Selected);
             if(!Item || (Last.Place==1?(!Item->Kept() || Last.Skin!=Book->Selected):
-                (Item->Right!=ENightRight::Draw || Last.Skin==Book->Selected)))
+                (Book->Assigned()!=Book->Selected || Last.Skin==Book->Selected)))
             {
                 UE_LOG(LogTemp,Error,TEXT("Invalid Blender assignment on page %d after #%d with %d draws, right %d, same %d"),
                     int(Screen),int(Last.Place),Book->Pool().Num(),Item?int(Item->Right):-1,int(Last.Skin==Book->Selected));

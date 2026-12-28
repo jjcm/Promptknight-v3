@@ -75,6 +75,7 @@ public:
     bool Locked() const {return Matched() || Queued || Requesting || (Self() && Self()->Ready);}
     bool LocalGame() const;
     bool CanPlay() const;
+    bool SkinReady() const;
     void LogInBrowser();
     int LinkRemaining() const;
     int QueueTime() const;
@@ -130,7 +131,7 @@ private:
     TMap<FString,double> RetryAssets;
     FString Auth,LinkSecret,StagedId,StagedName,Ticket,Failure,Downloading,NewJob,NewPrompt;
     FString ReservedSkin,PendingEquip,BlenderPick;
-    bool Drawing=false,LockerSync=false;
+    bool Drawing=false,LockerSync=false,LockerReady=false,OwnTrial=false;
     bool Started=false,Sandbox=false,Probe=false,IdentityPending=false,Opening=false;
     bool Polling=false,Fetching=false,Publishing=false,AssetBusy=false,LaunchIssued=false,Announcing=false,ReadySent=false;
     bool StartedRound=false,Departing=false,TravelIssued=false,InGame=false,SocialLoaded=false;

@@ -512,10 +512,11 @@ bool ANightSupply::CheckDescent()
 
 void ANightSupply::Assemble()
 {
-    if(!FApp::CanEverRender() || !GetWorld() || GetNetMode()==NM_DedicatedServer || (Kind==Built && Cargo.Tier==BuiltTier))return;
+    if(!FApp::CanEverRender() || !GetWorld() || GetNetMode()==NM_DedicatedServer || (Kind==Built && Cargo.Tier==BuiltTier && Cargo.Variant==BuiltModel))return;
     if(auto* State=GetWorld()->GetGameState<ANightState>();State && !State->BuildThisFrame(false))return;
     Built=Kind;
     BuiltTier=Cargo.Tier;
+    BuiltModel=Cargo.Variant;
     const uint32 Hue=BuiltTier>0?NightRules::TierColor(BuiltTier):NightRules::Color(Kind);
     if(Item)Item->DestroyComponent();
     if(Beacon)Beacon->DestroyComponent();
@@ -525,7 +526,7 @@ void ANightSupply::Assemble()
     {
         Item=Make<UProceduralMeshComponent>(Load);
         Item->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        GetWorld()->GetSubsystem<UWardrobe>()->DressProp(Item,Kind,BuiltTier);
+        GetWorld()->GetSubsystem<UWardrobe>()->DressProp(Item,Kind,BuiltTier,BuiltModel);
         if(Kind==0)Item->SetRelativeScale3D(V(1.4));
     }
     else
@@ -547,7 +548,7 @@ void ANightSupply::Tick(float Delta)
 {
     Super::Tick(Delta);
     if(Falling)UpdateFall(NightRules::Now(GetWorld()));
-    if((Kind!=Built || Cargo.Tier!=BuiltTier) && FApp::CanEverRender())Assemble();
+    if((Kind!=Built || Cargo.Tier!=BuiltTier || Cargo.Variant!=BuiltModel) && FApp::CanEverRender())Assemble();
     if(!Item || SupplyArt::Resting(*Item))return;
     SupplyArt::Hover(*Item,Kind,GetWorld()->GetTimeSeconds()+Phase);
     if(!Falling && BuiltTier==NightRules::MaxTier && Kind>=0 && Kind<NightRules::Ammo)

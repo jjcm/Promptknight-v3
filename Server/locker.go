@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strings"
 )
 
 // The Blender can offer a trial to another account. Its original text, image
@@ -16,21 +17,126 @@ type outfit struct {
 	Wins     int    `json:"wins"`
 }
 
-func (s *server) canEnter(uid, key string) bool {
-	if len(key) != 33 || key[0] != 'p' {
-		return stock[key]
-	}
-	if !validID(key[1:], 32) {
-		return false
-	}
-	var granted bool
-	err := s.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM skins
-      WHERE id=? AND state='ready' AND (uid=? OR ownership='blended'
-      OR EXISTS (SELECT 1 FROM rounds WHERE uid=? AND skin=? AND rank=1)))`, key, uid, uid, key).Scan(&granted)
-	return err == nil && granted
+// An unearned stock skin is no more selectable than a stranger's custom
+// skin. A successful draw is a lease for one match, never a permanent grant.
+type queryOne interface {
+	QueryRow(string, ...any) *sql.Row
 }
 
-func (s *server) locker(w http.ResponseWriter, _ *http.Request, p player) {
+func admitted(q queryOne, uid, key string) (bool, error) {
+	if !stock[key] && (len(key) != 33 || key[0] != 'p' || !validID(key[1:], 32)) {
+		return false, nil
+	}
+	var allowed bool
+	err := q.QueryRow("SELECT EXISTS(SELECT 1 FROM rounds WHERE uid=? AND skin=? AND rank=1) OR EXISTS(SELECT 1 FROM draws WHERE uid=? AND skin=? AND skin<>'')", uid, key, uid, key).Scan(&allowed)
+	return allowed, err
+}
+func (s *server) canEnter(uid, key string) bool {
+	yes, err := admitted(s.db, uid, key)
+	return err == nil && yes
+}
+
+func (l *lobby) drawLocked(uid string) bool {
+	l.Lock()
+	defer l.Unlock()
+	if l.current[uid] != nil {
+		return true
+	}
+	if crew := l.groups[uid]; crew != nil {
+		if crew.Since != 0 {
+			return true
+		}
+		for _, p := range crew.Members {
+			if p.ID == uid && p.Ready {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// All callers share one assignment across restarts, lobby buttons and devices.
+// A completed prompt is automatically tried first, oldest ready job first.
+// Only a result retires a trial. Looking at the locker never rerolls one.
+func (s *server) draw(uid string) (outfit, error) {
+	var item outfit
+	locked := s.lobby.drawLocked(uid)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return item, err
+	}
+	defer tx.Rollback()
+	var prior, skip string
+	err = tx.QueryRow("SELECT skin,previous FROM draws WHERE uid=?", uid).Scan(&prior, &skip)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return item, err
+	}
+
+	key := prior
+	if !locked {
+		var trial string
+		err = tx.QueryRow(`SELECT id FROM skins s WHERE uid=? AND state='ready' AND ownership='trial'
+        AND NOT EXISTS (SELECT 1 FROM rounds WHERE uid=? AND skin=s.id)
+        ORDER BY seq LIMIT 1`, uid, uid).Scan(&trial)
+		if err == nil {
+			key = trial
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return item, err
+		}
+	}
+	if key == "" {
+		// Uniform over unwon stock and public Blender entries. Avoid repeating
+		// a loss unless the player has only one unearned model left.
+		var args []any
+		for _, id := range orderedKeys(stock) {
+			// Side-by-side art studies are in the download manifest but
+			// deliberately excluded from the 35 playable house models.
+			if strings.HasSuffix(id, "_meshy") {
+				continue
+			}
+			args = append(args, id)
+		}
+		slots := strings.TrimSuffix(strings.Repeat("(?),", len(args)), ",")
+		args = append(args, uid, skip)
+		err = tx.QueryRow(`WITH house(id) AS (VALUES `+slots+`), pool(id) AS (
+           SELECT id FROM house UNION ALL SELECT id FROM skins WHERE ownership='blended' AND state='ready')
+           SELECT id FROM pool WHERE NOT EXISTS
+             (SELECT 1 FROM rounds WHERE uid=? AND skin=pool.id AND rank=1)
+           ORDER BY id=?, random() LIMIT 1`, args...).Scan(&key)
+		if errors.Is(err, sql.ErrNoRows) {
+			return item, nil
+		}
+		if err != nil {
+			return item, err
+		}
+	}
+	if key != prior {
+		_, err = tx.Exec(`INSERT INTO draws(uid,skin) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET skin=excluded.skin`, uid, key)
+		if err != nil {
+			return item, err
+		}
+	}
+	item.ID = key
+	if !stock[key] {
+		err = tx.QueryRow(`SELECT title,bundle,portrait,CASE WHEN uid=? AND ownership='trial' THEN -1 ELSE 0 END
+             FROM skins WHERE id=? AND state='ready'`, uid, key).Scan(&item.Title, &item.Digest, &item.Portrait, &item.Wins)
+		if err != nil {
+			return item, err
+		}
+	}
+	return item, tx.Commit()
+}
+
+func (s *server) locker(w http.ResponseWriter, r *http.Request, p player) {
+	response := obj{}
+	if r.URL.Query().Get("draw") == "1" {
+		item, err := s.draw(p.ID)
+		if err != nil {
+			internal(w, err)
+			return
+		}
+		response["assigned"] = item
+	}
 	// Include the whole inventory, even when the personal studio history is paged.
 	rows, err := s.db.Query(`WITH plays AS (SELECT skin,sum(rank=1) AS wins FROM rounds WHERE uid=? GROUP BY skin)
         SELECT v.skin,coalesce(s.title,''),coalesce(s.bundle,''),coalesce(s.portrait,''),v.wins
@@ -57,7 +163,8 @@ func (s *server) locker(w http.ResponseWriter, _ *http.Request, p player) {
 		internal(w, err)
 		return
 	}
-	ok(w, obj{"locker": inventory})
+	response["locker"] = inventory
+	ok(w, response)
 }
 
 func (s *server) blender(w http.ResponseWriter, r *http.Request, p player) {
@@ -68,17 +175,14 @@ func (s *server) blender(w http.ResponseWriter, r *http.Request, p player) {
 	if !parse(w, r, &args, 180) {
 		return
 	}
-	var item outfit
-	err := s.db.QueryRow(`SELECT id,title,bundle,portrait FROM skins s
-        WHERE state='ready' AND ownership='blended' AND id<>? AND NOT EXISTS
-        (SELECT 1 FROM rounds WHERE uid=? AND skin=s.id AND rank=1)
-        ORDER BY random() LIMIT 1`, args.Current, p.ID).Scan(&item.ID, &item.Title, &item.Digest, &item.Portrait)
-	if errors.Is(err, sql.ErrNoRows) {
-		ok(w, obj{"empty": true})
-		return
-	}
+	// Current is a compatibility field, never an exclusion chosen by a player.
+	item, err := s.draw(p.ID)
 	if err != nil {
 		internal(w, err)
+		return
+	}
+	if item.ID == "" {
+		ok(w, obj{"empty": true})
 		return
 	}
 	ok(w, item)

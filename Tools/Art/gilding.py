@@ -18,13 +18,14 @@ FINISHES=[
     [0x2d1956,0x682ac4,0xb254fa,0xf8baff,0xff79fc],
     [0x4d251a,0xbb630f,0xffb21a,0xffec8f,0xfffce4],
 ]
-def render(kind,tier):
-    original=arsenal.weapon(kind)
+def render(kind,tier,edition=0):
+    original=arsenal.weapon(kind,edition)
     ramp=np.array([[(c>>i)&255 for i in (16,8,0)] for c in FINISHES[tier-1]])
     src=np.unique(original['values'],axis=0)
     tex=original['tex'].copy()
     assert np.all(tex[0]==src[:,:3])
     for i,(r,g,b,rough,metal,emit) in enumerate(src):
+        if tier==0:continue
         y=.23*r+.69*g+.08*b
         if rough>.69:continue
         if emit>0:c=ramp[4 if emit>1 else 0]
@@ -39,10 +40,15 @@ def render(kind,tier):
     verts=model['v']@cam
     pivot=.5*(verts.min(0)+verts.max(0))@cam.T
     width=max(np.ptp(verts,0)[0],np.ptp(verts,0)[1]*2.43)*1.068
-    path=ROOT/'Content'/'Ink'/f'gear{kind}_{tier}.png'
+    suffix=('','b','c')[edition]+(f'_{tier}' if tier else '')
+    path=ROOT/'Content'/'Ink'/f'gear{kind}{suffix}.png'
     portraits.render(path,model,cam,pivot,width,340,140)
     return path
 
 if __name__=='__main__':
+    for edition in (1,2):
+        for index in range(5):
+            for rank in range(5):render(index,rank,edition)
+    if '--editions' in sys.argv:sys.exit(0)
     for rank in range(1,5):
         for index in range(5):render(index,rank)

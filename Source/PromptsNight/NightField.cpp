@@ -93,7 +93,7 @@ void FUI::GunRack(ANightFighter* Who)
     const int Current=Who->Gun;
     if(!Who->Gear.IsValidIndex(Current))return;
     const auto& Held=Who->Gear[Current];
-    const auto& Class=NightRules::Gun(Current);
+    const auto& Class=NightRules::Gun(Current,Held.Variant);
     const auto Color=Hue(NightRules::TierColor(Held.Tier));
     const double X=R-493,Y=Y1-119;
     const bool Tool=Who->UsingTool();
@@ -119,7 +119,7 @@ void FUI::GunRack(ANightFighter* Who)
             for(int Pips=0;Pips<=NightRules::MaxTier;++Pips)
                 Cut(U+1+Pips*16,V+71,14,6,Pips<=Tier?Label:Tint(Label,.22),1,1);
         }
-        const FString Icon=NightRules::WeaponIcon(J,Tier);
+        const FString Icon=NightRules::WeaponIcon(J,Tier,Got?Who->Gear[J].Variant:0);
         Pic(Icon,U+2,V+26,79,35,Got?C::White:Tint(Paper,.24));
         if(Got && Tier==NightRules::MaxTier)
         {
@@ -540,7 +540,7 @@ void FUI::InGame()
             }
         }
         else if(Event.Cause>NightRules::Sniper)Sign(Storm,U+41+A,V,24,Tint(Lilac,Ink.A));
-        else Pic(NightRules::WeaponIcon(Event.Cause,Event.Tier),U+14+A,V-11,53,22,Ink);
+        else Pic(NightRules::WeaponIcon(Event.Cause,Event.Tier,Event.Variant),U+14+A,V-11,53,22,Ink);
         Text(Event.Victim,U+73+A,V,17,Tint(Red,Ink.A),Bold,Left,B);
         ++Count;
     }
@@ -593,34 +593,48 @@ void FUI::InGame()
     }
     else if(auto* Item=Interact.Item)
     {
-        FString Title=NightRules::ItemName(Item->Kind).ToUpper();
-        const bool Weapon=Who->Gear.IsValidIndex(Item->Kind);
-        const bool Owned=Weapon && Who->Gear[Item->Kind].Equipped;
-        const int Tier=Weapon?Who->Gear[Item->Kind].AfterPickup(Item->Cargo.Tier):0;
-        const bool Upgrade=Owned && Tier>Who->Gear[Item->Kind].Tier;
-        C Color=Hue(Weapon?NightRules::TierColor(Tier):NightRules::Color(Item->Kind));
-        Cut(876,473,285,83,Tint(Night,.89),9,11);
+        const int Kind=Item->Kind,Model=Item->Cargo.Variant;
+        const bool Weapon=Who->Gear.IsValidIndex(Kind);
+        const bool Trade=Who->DifferentModel(*Item);
+        const bool Match=Weapon && Who->Gear[Kind].Matches(Model);
+        const int Tier=Weapon?Who->Gear[Kind].AfterPickup(Item->Cargo.Tier,Model):0;
+        const bool Upgrade=Match && Tier>Who->Gear[Kind].Tier;
+        const C Color=Hue(Weapon?NightRules::TierColor(Tier):NightRules::Color(Kind));
+        const FString Title=NightRules::ItemName(Kind,Model).ToUpper();
+        const float Hold=P.TradeProgress(Item);
+        const double Width=Trade?354.:313.;
+        const double Height=Trade?124.:Weapon?105.:83.;
+        Cut(876,473,Width,Height,Tint(Night,.91),9,11);
         Key(TEXT("E"),914,514,40,40);
-        Text(Title,950,498,25,Color,Tall,Left,184);
-        FString Effect=Item->Kind==NightRules::Armor?TEXT("+50 shield"):Item->Kind==NightRules::Tonic?
-            TEXT("+1 dose"):Item->Kind==NightRules::Ammo?TEXT("Refill ammo"):FString(NightRules::Gun(Item->Kind).Class);
+        Text(Title,950,498,25,Color,Tall,Left,Trade?172.:Width-92.);
+        FString Effect=Kind==NightRules::Armor?TEXT("+50 shield"):Kind==NightRules::Tonic?
+            TEXT("+1 dose"):TEXT("Refill ammo");
         if(Weapon)
         {
+            const auto& Stats=NightRules::Gun(Kind,Model);
+            if(Trade)Pic(NightRules::WeaponIcon(Kind,Item->Cargo.Tier,Model),1127,484,89,37,Paper);
+            Effect=FString::Printf(TEXT("%s %s"),NightRules::Rarity(Tier),Stats.Class);
             if(Upgrade)Effect=FString::Printf(TEXT("Upgrade to %s"),NightRules::Rarity(Tier));
-            else if(Owned)Effect=TEXT("Refill ammo");
-            else Effect=FString::Printf(TEXT("%s %s"),NightRules::Rarity(Tier),NightRules::Gun(Item->Kind).Class);
-            if(Item->Cargo.Recovered())
+            else if(Match)Effect=FString::Printf(TEXT("+%d ammo"),FMath::Min(
+                Item->Cargo.Recovered()?Item->Cargo.Rounds():Stats.Supply,Stats.Supply*4-Who->Gear[Kind].Spare));
+            const FString Detail=Match?FString(TEXT("Run over to collect")):
+                FString::Printf(TEXT("%s   %d / %d"),Stats.Trait,Item->Cargo.Recovered()?int(Item->Cargo.Loaded):Stats.Magazine,
+                    Item->Cargo.Recovered()?int(Item->Cargo.Reserve):Stats.Supply);
+            Text(Detail,950,553,16,Soft,Normal,Left,Width-88.);
+            if(Trade)
             {
-                if(!Owned)Effect=FString::Printf(TEXT("%s   %d / %d"),NightRules::Rarity(Tier),int(Item->Cargo.Loaded),int(Item->Cargo.Reserve));
-                else if(!Upgrade)Effect=FString::Printf(TEXT("+%d ammo"),FMath::Min(Item->Cargo.Rounds(),
-                    NightRules::Gun(Item->Kind).Supply*4-Who->Gear[Item->Kind].Spare));
+                const auto& Old=NightRules::Gun(Kind,Who->Gear[Kind].Variant);
+                Text(TEXT("HOLD"),914,548,15,Sun,Bold,Center,64);
+                Text(FString::Printf(TEXT("Swap out %s"),Old.Name),950,576,17,Sun,Bold,Left,Width-89.);
+                Rect(886,589,Width-22.,5,Tint(Paper,.25));
+                if(Hold>0.f)Rect(886,589,(Width-22.)*Hold,5,Sun);
             }
         }
-        Text(Effect,950,531,18,Paper,Normal,Left,185);
+        Text(Effect,950,529,18,Paper,Normal,Left,Width-88.);
     }
     else if(Book.ShowHints && State.BattleSeconds()<31. && !Who->IsAiming)
     {
-        Text(TEXT("M  Map    E  Use    V  Strike    R  Reload"),800,Y1-42,18,Paper,Bold,Center,450,1.8);
+        Text(TEXT("E  Loot    Hold E  Swap    R  Reload    M  Map"),800,Y1-42,18,Paper,Bold,Center,540,1.8);
     }
 }
 

@@ -127,12 +127,15 @@ void ANightFighter::Enter(const FString& Id,const FString& Name,const FString& C
         auto& Slot=Gear[I];
         Slot.Type=I;
         Slot.Equipped=false;
-        Slot.Tier=0;
+        Slot.Tier=Slot.Variant=0;
         Slot.Loaded=Slot.Spare=0;
     }
     // Every contestant begins with the permanent melee tool. Even the
     // sidearm, its first magazine and all healing must come from a chest.
     Mallet=true;
+    TradeItem.Reset();
+    TradeConfirmed=false;
+    NextSweep=0;
     Tonics=0;
     if(IsBot)bUseControllerRotationYaw=false;
     Staged=Preview;
@@ -153,6 +156,7 @@ void ANightFighter::EquipRangePistol()
     Gun=Pistol;
     auto& Slot=Gear[Pistol];
     Slot.Equipped=true;
+    Slot.Variant=0;
     Slot.Loaded=NightRules::Gun(Pistol).Magazine;
     Slot.Spare=NightRules::Gun(Pistol).Supply;
 }
@@ -325,7 +329,7 @@ void ANightFighter::Reload()
 {
     if(!HasAuthority() || !Alive() || Gliding || UsingTool() || ReloadAt>0 || SwapAt>0 || !Gear.IsValidIndex(Gun))return;
     auto& Slot=Gear[Gun];
-    if(Slot.Loaded>=NightRules::Gun(Gun).Magazine || Slot.Spare<=0)return;
+    if(Slot.Loaded>=WeaponStats().Magazine || Slot.Spare<=0)return;
     HealAt=-20;
     ReloadAt=Now();
     ForceNetUpdate();
@@ -380,15 +384,24 @@ bool ANightFighter::Usable(int Kind) const
     if(Kind==Ammo)
     {
         for(auto& Slot:Gear)
-            if(Slot.Equipped && Slot.Spare<NightRules::Gun(Slot.Type).Supply*4)return true;
+            if(Slot.Equipped && Slot.Spare<NightRules::Gun(Slot.Type,Slot.Variant).Supply*4)return true;
         return false;
     }
-    return Gear.IsValidIndex(Kind) && (!Gear[Kind].Equipped || Gear[Kind].Tier<MaxTier || Gear[Kind].Spare<NightRules::Gun(Kind).Supply*4);
+    return Gear.IsValidIndex(Kind) && (!Gear[Kind].Equipped || Gear[Kind].Tier<MaxTier || Gear[Kind].Spare<NightRules::Gun(Kind,Gear[Kind].Variant).Supply*4);
+}
+
+bool ANightFighter::DifferentModel(const ANightSupply& Item) const
+{
+    return Gear.IsValidIndex(Item.Kind) && Gear[Item.Kind].Equipped && Gear[Item.Kind].Variant!=Item.Cargo.Variant;
 }
 
 bool ANightFighter::CanTake(const ANightSupply& Item) const
 {
-    if(Item.InFlight() || !Usable(Item.Kind))return false;
+    if(Item.InFlight() || Item.Cargo.Variant>=NightRules::Variants)return false;
+    // A full legendary inventory can still be exchanged deliberately. AI
+    // keeps its current model, avoiding two bots trading the same loot forever.
+    if(DifferentModel(Item))return !Bot && Alive() && !Gliding && !HandsBusy() && !PendingBlow && SwingPhase()<0;
+    if(!Usable(Item.Kind))return false;
     if(!Item.Cargo.Recovered() || !Gear.IsValidIndex(Item.Kind))return true;
     const auto& Bag=Gear[Item.Kind];
     // An empty gun still grants a weapon or a rarity upgrade, but it
@@ -414,20 +427,107 @@ ANightSupply* ANightFighter::ClosestSupply(float Range) const
     }
     return Best;
 }
+bool ANightFighter::CanReachSupply(const ANightSupply& Item,float Range) const
+{
+    const FVector Target=Item.GetActorLocation()+FVector(0,0,50);
+    if(FVector::DistSquared(GetActorLocation(),Target)>FMath::Square(Range))return false;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(TakeLoot),false,this);
+    return !GetWorld()->LineTraceTestByChannel(GetActorLocation(),Target,ECC_Visibility,Params);
+}
+
+void ANightFighter::FindDuplicates()
+{
+    // Only the server scans. Use the small list of loose drops (never all
+    // actors), one pass per human every 60 ms, nearest matching item first.
+    const float T=Now();
+    if(T<NextSweep || T<NextAction || !Alive() || HandsBusy() || Gliding || Staged || Bot)return;
+    NextSweep=T+.06f;
+    const auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();
+    if(!Host || !Host->Match || !Host->Match->OnIsland() || Host->Match->Phase==ENightPhase::Results)return;
+    ANightSupply* Best=nullptr;
+    double Distance=FMath::Square(double(AutoRadius));
+    for(ANightSupply* Loot : Host->Items)
+    {
+        if(!IsValid(Loot) || !Gear.IsValidIndex(Loot->Kind) || !Gear[Loot->Kind].Matches(Loot->Cargo.Variant))continue;
+        const double D=FVector::DistSquared(GetActorLocation(),Loot->GetActorLocation()+FVector(0,0,50));
+        if(D>=Distance || !CanTake(*Loot) || !CanReachSupply(*Loot,AutoRadius))continue;
+        Best=Loot;
+        Distance=D;
+    }
+    if(Best)Pickup(Best);
+}
+
+void ANightFighter::RequestTrade(ANightSupply* Item,bool Confirm)
+{
+    if(!HasAuthority() || Bot)return;
+    if(!IsValid(Item))
+    {
+        TradeItem.Reset();
+        TradeConfirmed=false;
+        return;
+    }
+    if(Confirm)
+    {
+        if(TradeItem.Get()==Item)TradeConfirmed=true;
+        return;
+    }
+    TradeItem.Reset();
+    TradeConfirmed=false;
+    if(!DifferentModel(*Item) || !CanTake(*Item) || ClosestSupply()!=Item)return;
+    TradeItem=Item;
+    TradeStart=Now();
+}
+
+void ANightFighter::UpdateTrade()
+{
+    if(auto* Item=TradeItem.Get())
+    {
+        // Bind a hold to the visible actor. A different item sliding under the
+        // player, an intervening wall, leaving range or a lost client cancels it.
+        const float Age=Now()-TradeStart;
+        if(Age>3.f || !CanTake(*Item) || !DifferentModel(*Item) || !CanReachSupply(*Item,CollectRadius+6.f))
+        {
+            TradeItem.Reset();
+            return;
+        }
+        if(!TradeConfirmed || Age<TradeSeconds || Now()<NextAction)return;
+        TradeItem.Reset();
+        TradeConfirmed=false;
+        Collect(Item,true);
+    }
+}
+
 void ANightFighter::Pickup(ANightSupply* Item)
 {
+    Collect(Item,false);
+}
+
+void ANightFighter::Collect(ANightSupply* Item,bool Trade)
+{
     if(!HasAuthority() || !IsValid(Item) || !CanTake(*Item) || Now()<NextAction)return;
-    const FVector Target=Item->GetActorLocation()+FVector(0,0,50);
-    if(FVector::DistSquared(GetActorLocation(),Target)>FMath::Square(CollectRadius+15))return;
-    FCollisionQueryParams Params(SCENE_QUERY_STAT(TakeLoot),false,this);
-    if(GetWorld()->LineTraceTestByChannel(GetActorLocation(),Target,ECC_Visibility,Params))return;
+    if(Trade!=DifferentModel(*Item) || !CanReachSupply(*Item,CollectRadius+15.f))return;
+    if(Trade)
+    {
+        // Atomically put the previous gun on the same clear patch of ground.
+        // Its exact magazine, reserve, tier and model leave the inventory.
+        auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();
+        if(!Host || !Host->Match || Host->Match->Phase==ENightPhase::Results)return;
+        auto& Previous=Gear[Item->Kind];
+        auto* Out=Host->Supply(Item->GetActorLocation()-FVector(0,0,3),Item->Kind,&Previous);
+        if(!Out)return;
+        Out->TossFrom(GetActorLocation()-FVector(0,0,33),92.f);
+        Previous=FNightSlot{};
+        Previous.Type=Item->Kind;
+        Holding=false;
+        ReloadAt=HealAt=-20.f;
+    }
     NextAction=Now()+.17f;
 #if !UE_BUILD_SHIPPING
     if(Bot && Now()<TakeUntil)++RoomItems;
 #endif
     const int K=Item->Kind;
     bool Legendary=false;
-    FString Notice=TEXT("+  ")+ItemName(K);
+    FString Notice=TEXT("+  ")+ItemName(K,Item->Cargo.Variant);
     if(K==Tonic)Tonics++;
     else if(K==Armor)Shield=FMath::Min(100,Shield+50);
     else if(K==Ammo)
@@ -435,15 +535,15 @@ void ANightFighter::Pickup(ANightSupply* Item)
         for(auto& Slot:Gear)
         {
             if(!Slot.Equipped)continue;
-            const int Supply=NightRules::Gun(Slot.Type).Supply;
+            const int Supply=NightRules::Gun(Slot.Type,Slot.Variant).Supply;
             Slot.Spare=FMath::Min(Supply*4,Slot.Spare+Supply);
         }
     }
     else
     {
         auto& Slot=Gear[K];
-        const auto& Stats=NightRules::Gun(K);
-        const int Tier=Slot.AfterPickup(Item->Cargo.Tier);
+        const auto& Stats=NightRules::Gun(K,Item->Cargo.Variant);
+        const int Tier=Slot.AfterPickup(Item->Cargo.Tier,Item->Cargo.Variant);
         const bool New=!Slot.Equipped;
         Legendary=Tier==MaxTier && (New || Slot.Tier<MaxTier);
         const bool Salvaged=Item->Cargo.Recovered();
@@ -456,10 +556,22 @@ void ANightFighter::Pickup(ANightSupply* Item)
                 UE_LOG(LogTemp,Display,TEXT("Night first weapon %s %.3f %d %d"),*User,Now(),K,RoomOpens);
 #endif
             Slot.Equipped=true;
+            Slot.Variant=Item->Cargo.Variant;
             Slot.Loaded=Salvaged?Item->Cargo.Loaded:Stats.Magazine;
             if(Tier>0)Notice=FString::Printf(TEXT("+  %s %s"),Rarity(Tier),Stats.Name);
-            if(FirstWeapon)Gun=K;
-            if(FirstWeapon || Gun==Pistol || !Bot || Gun==Sniper)Cycle(K);
+            if(Trade)
+            {
+                Gun=K;
+                Mallet=false;
+                SwapAt=Now();
+                NextShot=FMath::Max(NextShot,SwapAt+SwapSeconds);
+                Notice=FString::Printf(TEXT("Swapped to %s"),Stats.Name);
+            }
+            else
+            {
+                if(FirstWeapon)Gun=K;
+                if(FirstWeapon || Gun==Pistol || !Bot || Gun==Sniper)Cycle(K);
+            }
         }
         else if(Slot.Tier<MaxTier)
         {
@@ -763,12 +875,14 @@ void ANightFighter::Fire()
     const FStrike Obstacle=Trace(Shoulder,(Barrel-Shoulder).GetSafeNormal(SMALL_NUMBER,Axis),FVector::Dist(Barrel,Shoulder));
     const FVector Origin=Obstacle.Solid?Shoulder:Barrel;
     if(((Convergence-Origin)|Axis)>5.)Axis=(Convergence-Origin).GetSafeNormal();
-    float Spread=G.Spread*(IsAiming?(Gun==Sniper?.01f:.29f):1.f);
+    // A five-shot optic is quicker to reacquire but groups less tightly at range.
+    const float FocusSpread=Gun==Sniper?(Gear[Gun].Variant==2?.058f:.01f):.29f;
+    float Spread=G.Spread*(IsAiming?FocusSpread:1.f);
     if(GetVelocity().SizeSquared2D()>FMath::Square(230))Spread*=1.35f;
     if(GetCharacterMovement()->IsFalling())Spread*=1.9f;
     if(bIsCrouched)Spread*=.76f;
     if(Bot)Spread=FMath::Max(Spread,Gun==Shotgun?5.5f:1.23f);
-    if(Gun==Shotgun)Spread=FMath::Max(Spread,3.5f);
+    if(Gun==Shotgun)Spread=FMath::Max(Spread,G.Spread*.71f);
     const int32 Salt=int32(GetUniqueID()*196613U+(++Shots)*439681U);
     FRandomStream Pattern(Salt);
     struct FPlayerHit
@@ -826,7 +940,7 @@ void ANightFighter::Fire()
     if(Server && Server->Match && Server->Match->Island)
         for(const auto& Pair:Scars)
             Server->Match->Island->Strike(Pair.Key,FMath::Max(1,FMath::RoundToInt(Pair.Value.Loss)),Pair.Value.Point,Pair.Value.Normal);
-    BroadcastShot(Gun,Gear[Gun].Tier,Origin,End,Normal,Salt,Impact);
+    BroadcastShot(Gun,Gear[Gun].Tier,Gear[Gun].Variant,Origin,End,Normal,Salt,Impact);
     for(auto& Pair:Hits)
     {
         if(!Pair.Key->Alive())continue;
@@ -835,7 +949,7 @@ void ANightFighter::Fire()
     }
     ForceNetUpdate();
 }
-void ANightFighter::BroadcastShot_Implementation(int32 Kind,uint8 Tier,FVector_NetQuantize Start,FVector_NetQuantize End,FVector_NetQuantizeNormal Normal,int32 Entropy,ENightStrike Contact)
+void ANightFighter::BroadcastShot_Implementation(int32 Kind,uint8 Tier,uint8 Variant,FVector_NetQuantize Start,FVector_NetQuantize End,FVector_NetQuantizeNormal Normal,int32 Entropy,ENightStrike Contact)
 {
     const bool Solid=Contact!=ENightStrike::Air;
     const bool PlayerHit=Contact==ENightStrike::Body;
@@ -848,7 +962,7 @@ void ANightFighter::BroadcastShot_Implementation(int32 Kind,uint8 Tier,FVector_N
         if(!Solid || ((End-Nozzle)|(End-Start))>0.)Start=Nozzle;
     }
     LastMuzzle=Start;
-    GetWorld()->GetSubsystem<UNightSound>()->Shot(this,Kind,Start,End,Contact,Entropy);
+    GetWorld()->GetSubsystem<UNightSound>()->Shot(this,Kind,Variant,Start,End,Contact,Entropy);
     if(auto* PilotLocal=Cast<ANightPilot>(GetWorld()->GetFirstPlayerController()))
         PilotLocal->ReportShot(this);
     if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())
@@ -857,7 +971,7 @@ void ANightFighter::BroadcastShot_Implementation(int32 Kind,uint8 Tier,FVector_N
 
 void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
 {
-    const auto& W=NightRules::Gun(Gun);
+    const auto W=WeaponStats();
     const float Age=Now()-LastShot;
     FRotator Face=Sight();
     // Keep one grade for the whole shot. Entering a seat changes the
@@ -945,7 +1059,11 @@ void ANightFighter::Animate(float Dt)
     auto* M=GetCharacterMovement();
     FNightDrive D;
     for(int I=0;I<int(UE_ARRAY_COUNT(Body->Ranks));++I)
-        Body->Ranks[I]=Gear.IsValidIndex(I) && Gear[I].Equipped?Gear[I].Tier:0;
+    {
+        const bool Visible=Gear.IsValidIndex(I) && Gear[I].Equipped;
+        Body->Ranks[I]=Visible?Gear[I].Tier:0;
+        Body->Models[I]=Visible?Gear[I].Variant:0;
+    }
     const FQuat Facing=GetActorQuat();
     D.Gun=Gun;
     D.Velocity=FVector3f(Facing.UnrotateVector(GetVelocity()));
@@ -1328,12 +1446,17 @@ void ANightFighter::Tick(float Dt)
     if(HasAuthority() && !User.IsEmpty())
     {
         if(Bot)PilotBot(Dt);
+        else
+        {
+            UpdateTrade();
+            FindDuplicates();
+        }
         Pitch=Sight().Pitch;
         if(SwapPhase()>=1.f)SwapAt=-20;
         if(ReloadPhase()>=1.f)
         {
             auto& Slot=Gear[Gun];
-            int Fill=FMath::Min(NightRules::Gun(Gun).Magazine-Slot.Loaded,Slot.Spare);
+            int Fill=FMath::Min(WeaponStats().Magazine-Slot.Loaded,Slot.Spare);
             Slot.Loaded+=Fill;
             Slot.Spare-=Fill;
             ReloadAt=-20;
@@ -1348,7 +1471,7 @@ void ANightFighter::Tick(float Dt)
         }
         if(PendingBlow)ImpactTool();
         if(Holding && Mallet)Swing();
-        else if(Holding && NightRules::Gun(Gun).Repeating && ReadyToFire())Fire();
+        else if(Holding && WeaponStats().Repeating && ReadyToFire())Fire();
         if(!UsingTool() && Gear[Gun].Loaded==0 && Now()>LastShot+.22f && ReloadAt<0 && HealAt<0)Reload();
         if(GetActorLocation().Z<-800 && Alive())
         {

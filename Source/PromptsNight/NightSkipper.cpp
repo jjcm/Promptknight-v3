@@ -254,7 +254,7 @@ void ANightPilot::SailTrial(float Dt)
             if(!TestTarget.IsValid() && !InDanger && F->HealAt<0 && Battle)
             {
                 if(F->Health<72 && F->Tonics>0)ServerAction(NightKeys::Restore,0);
-                else if(F->Gear[F->Gun].Loaded<NightRules::Gun(F->Gun).Magazine*.55f)ServerAction(NightKeys::Reload,0);
+                else if(F->Gear[F->Gun].Loaded<F->WeaponStats().Magazine*.55f)ServerAction(NightKeys::Reload,0);
             }
             if(TestTarget.IsValid() && F->SwapAt<0 && F->HealAt<0)
             {

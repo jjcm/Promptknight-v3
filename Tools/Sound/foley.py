@@ -1,6 +1,6 @@
 """The island and its props. Original studio effects, 48 kHz.
 
-The weapons are finished in powder.py. What launch() and mechanical() draw here,
+The weapon reports are finished in field_reports.py. What launch() and mechanical() draw here,
 with Tag, Crit, Down, UnderFire, Dust and Metal, is a first draft that sets their
 length and loudness and is never saved.
 """
@@ -210,4 +210,10 @@ def all_sources():
             save=powder.recast if name in powder.CUES else write
             save(name,y,r,peak=-2.1)
     for wind in (True,False):airflow(r,wind)
+    # Only replace the drafts with the final outdoor takes when authoring the
+    # full bank. The resulting SoundWave packages are checked into the project.
+    import field_reports
+    takes=ROOT/'Saved/QA/Sound62'
+    if (takes/'Field/Original.wav').exists():
+        field_reports.build(takes,AUDIO)
 if __name__=='__main__':all_sources()

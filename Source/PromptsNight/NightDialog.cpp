@@ -302,7 +302,7 @@ void FUI::Dialog()
             {TEXT("Shift"),TEXT("Sprint until winded")},{TEXT("1 – 5"),TEXT("Choose weapon")},
             {TEXT("Alt"),TEXT("Walk")},{TEXT("Q  /  Scroll"),TEXT("Cycle weapons")},
             {TEXT("C  /  Ctrl"),TEXT("Crouch · Slide on a run")},{TEXT("R"),TEXT("Reload")},
-            {TEXT("E"),TEXT("Chest · Enter or exit vehicle")},{TEXT("M  /  Tab"),TEXT("Map and waypoint")},
+            {TEXT("E"),TEXT("Loot · Enter or exit vehicle")},{TEXT("M  /  Tab"),TEXT("Map and waypoint")},
             {TEXT("X"),TEXT("Equip hammer")},{TEXT("V"),TEXT("Quick strike")},
             {TEXT("F"),TEXT("Use nectar")},{TEXT("Mouse 3"),TEXT("Ping a point for your squad")},
             {TEXT("Esc"),TEXT("Match menu")},{TEXT("Click map"),TEXT("Pick a drop or mark a spot")}};
@@ -312,6 +312,7 @@ void FUI::Dialog()
             Key(Rows[J].Key,X+62.5,Y,125,36);
             Text(Rows[J].Label,X+146,Y,21,Paper,Normal,Left,275);
         }
+        Text(TEXT("Hold E to swap models. Run over an exact match to upgrade it."),800,680,19,Sea,Bold,Center,860);
         Button(TEXT("back"),TEXT("GOT IT"),646,708,308,66,true,Check);
     }
 }

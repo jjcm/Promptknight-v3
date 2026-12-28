@@ -97,7 +97,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         }
         return true;
     }
-    if(!Net.Online || !Net.Self())return true;
+    if(!Net.Online || !Net.Self() || (!Net.Matched() && !Step && !Net.SkinReady()))return true;
     if(Solo)
     {
         if(P.GetNetMode()!=NM_Standalone || Net.Matched() || Net.Queued || Net.InParty() || Count!=1)
@@ -163,7 +163,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         if(Step>=5){Fail(TEXT("lost reservation"));return true;}
         if(!Selected && Net.Party.Num()==Members)
         {
-            if(!Skin.IsEmpty() && (!Net.HasSyncedSkin(Skin) || !P.Book->Find(Skin)))return true;
+            if(!Net.SkinReady() || (!Skin.IsEmpty() && (!Net.HasSyncedSkin(Skin) || !P.Book->Find(Skin))))return true;
             if(!Skin.IsEmpty())P.Book->Select(Skin);
             if(!Skin.IsEmpty() && P.Book->Selected!=Skin){Fail(TEXT("private fixture skin unavailable"));return true;}
             P.RosterChanged();

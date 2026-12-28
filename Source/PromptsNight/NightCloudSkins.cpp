@@ -80,7 +80,11 @@ void UNightOnline::Profiles()
             if(Item.Stage==TEXT("ready") && NightCloud::Valid(Item))
             {
                 Inventory.Add(Item.Id,Item);
-                if(Item.Id==Active && Item.Ownership==TEXT("trial"))PendingEquip=Item.Id;
+                if(Item.Id==Active && Item.Ownership==TEXT("trial"))
+                {
+                    PendingEquip=Item.Id;
+                    NextStats=0.;
+                }
             }
             if(Item.Id==Active && (Item.Stage==TEXT("failed") || Item.Stage==TEXT("refunded")))
                 Error(Item.Message.IsEmpty()?TEXT("Skin creation failed. Open the studio for details."):Item.Message);
@@ -93,10 +97,20 @@ void UNightOnline::Locker()
 {
     if(LockerSync || !PendingScores.IsEmpty())return;
     LockerSync=true;
-    Call(TEXT("/v1/locker"),nullptr,[this](const FNightReply& R)
+    Call(TEXT("/v1/locker?draw=1"),nullptr,[this](const FNightReply& R)
     {
         LockerSync=false;
-        if(!R.Good() || !PendingScores.IsEmpty())return;
+        const auto Assignment=R.Good()?Object(R.Data,TEXT("assigned")):nullptr;
+        if(!Assignment || !PendingScores.IsEmpty())
+        {
+            if(!LockerReady)NextStats=FPlatformTime::Seconds()+4.;
+            return;
+        }
+        auto Pick=NightCloud::Read(Assignment);
+        if(!Pick.Id.IsEmpty() && !UWardrobe::Starters().Contains(Pick.Id) && !NightCloud::Valid(Pick))return;
+        BlenderPick=Pick.Id;
+        OwnTrial=Num(Assignment,TEXT("wins"),0)<0;
+        Acquired.Reset();
         for(const auto& Row:Rows(R.Data,TEXT("locker")))
         {
             auto Item=NightCloud::Read(Row);
@@ -108,6 +122,13 @@ void UNightOnline::Locker()
             if(const auto* Previous=Inventory.Find(Item.Id))Item.Prompt=Previous->Prompt;
             Inventory.Add(Item.Id,MoveTemp(Item));
         }
+        if(NightCloud::Valid(Pick))
+        {
+            Pick.Ownership=OwnTrial?TEXT("trial"):TEXT("blended");
+            if(const auto* Prev=Inventory.Find(Pick.Id))Pick.Prompt=Prev->Prompt;
+            Inventory.Add(BlenderPick,MoveTemp(Pick));
+        }
+        LockerReady=true;
         RefreshPending=true;
 #if !UE_BUILD_SHIPPING
         UE_LOG(LogTemp,Display,TEXT("Night remote locker %d rights, %d generated"),Acquired.Num(),Inventory.Num());
@@ -292,7 +313,7 @@ void UNightOnline::Received(FNightJob Item,bool Photo,bool Valid,bool Network)
 }
 void UNightOnline::InstallResults(ANightPilot& Local)
 {
-    if(!RefreshPending || Book->Committed() || Locked() || !PendingScores.IsEmpty())return;
+    if(!RefreshPending || !LockerReady || Book->Committed() || Locked() || !PendingScores.IsEmpty())return;
     RefreshPending=false;
     bool Dirty=false;
     auto Rights=[&](FNightSkin& Skin,int Won)
@@ -325,26 +346,27 @@ void UNightOnline::InstallResults(ANightPilot& Local)
         const int ByJob=Item.Ownership==TEXT("kept")?1:Item.Ownership==TEXT("blended")?0:-1;
         const int* Count=Acquired.Find(Item.Id);
         Rights(*Skin,Count?*Count:ByJob);
-        if(Item.Id==BlenderPick && !Skin->Kept())
-        {
-            Book->FreeDraw();
-            Skin->Right=ENightRight::Draw;
-            Book->Selected=Item.Id;
-            Local.Toast(TEXT("Blender draw   /   ")+Item.Title);
-            Dirty=true;
-            BlenderPick.Reset();
-        }
-        if(Item.Id==PendingEquip)
-        {
-            if(Skin->Available()){Book->FreeDraw();Book->Selected=Item.Id;Dirty=true;}
-            PendingEquip.Reset();
-        }
+        if(Item.Id==PendingEquip)PendingEquip.Reset();
     }
-    if(auto* Selected=Book->Find(Book->Selected);!Selected || !Selected->Available())
+    // A cached guest profile, a finished download or a client-supplied ID
+    // cannot confer ownership on an account. The synchronized win list can.
+    for(auto& S:Book->Skins)
     {
-        Book->Selected.Reset();
-        for(const auto& Entry:Book->Skins)if(Entry.Available() && HasSyncedSkin(Entry.Key)){Book->Selected=Entry.Key;break;}
+        if(!S.Kept() || Acquired.FindRef(S.Key)>0)continue;
+        S.Victories=0;
+        S.Right=ENightRight::Blended;
         Dirty=true;
+    }
+    if(BlenderPick.IsEmpty() || (HasSyncedSkin(BlenderPick) && Book->Find(BlenderPick)))
+    {
+        const bool Changed=Book->Assigned()!=BlenderPick;
+        const FString Before=Book->Selected;
+        Book->SetAssignment(BlenderPick,Drawing || (OwnTrial && Changed));
+        if(!HasSyncedSkin(Book->Selected) && !BlenderPick.IsEmpty())Book->Draw();
+        if(Drawing || (OwnTrial && Changed))
+            Local.Toast((OwnTrial?TEXT("Your trial   /   "):TEXT("Random draw   /   "))+Book->Title(BlenderPick));
+        Drawing=false;
+        Dirty|=Changed || Before!=Book->Selected;
     }
     if(Dirty)
     {
@@ -354,29 +376,19 @@ void UNightOnline::InstallResults(ANightPilot& Local)
 }
 void UNightOnline::DrawSkin()
 {
-    if(!SignedIn() || !LocalGame() || Locked() || Drawing)return;
-    Drawing=true;
-    auto Body=New();
-    Body->SetStringField(TEXT("current"),Book->Selected);
-    Call(TEXT("/v1/blender"),Body,[this](const FNightReply& R)
+    if(!SignedIn() || !LocalGame() || Locked() || Saving() || Drawing || !Pilot.IsValid())return;
+    if(LockerReady && BlenderPick==Book->Assigned() && Book->Draw())
     {
-        Drawing=false;
-        if(!LocalGame() || Locked() || !Pilot.IsValid())return;
-        const auto Item=NightCloud::Read(R.Data);
-        if(!R.Good() || !NightCloud::Valid(Item))
-        {
-            if(Book->Draw())
-            {
-                Pilot->RosterChanged();
-                Pilot->Toast(TEXT("Blender draw   /   ")+Book->Title(Book->Selected));
-            }
-            return;
-        }
-        BlenderPick=Item.Id;
-        auto& Record=Inventory.FindOrAdd(Item.Id);
-        if(Record.Id.IsEmpty() || Record.Stage==TEXT("rival"))Record=Item;
-        Record.Ownership=TEXT("blended");
-        RefreshPending=true;
-        if(!Verified.Contains(Item.Id))Pilot->Toast(TEXT("Fitting ")+Item.Title+TEXT("…"));
-    });
+        Pilot->RosterChanged();
+        Pilot->Toast(TEXT("Next trial   /   ")+Book->Title(Book->Selected));
+        return;
+    }
+    if(LockerReady && BlenderPick.IsEmpty())
+    {
+        Pilot->Toast(TEXT("You own every available skin."));
+        return;
+    }
+    Drawing=true;
+    Locker();
+    RefreshPending=true;
 }

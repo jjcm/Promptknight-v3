@@ -41,7 +41,8 @@ public:
     bool JointTrail(int Joint,FName Take,float Seconds,float Cycle,TArray<FVector>& Path) const;
     int PropId() const { return Equipped; }
     int PropTier() const { return AppliedRank; }
-    uint8 Ranks[5]={};
+    uint8 Ranks[5]={},Models[5]={};
+    int PropModel() const {return AppliedModel;}
     const FNightFrame& CurrentPose() const { return Display; }
 
 private:
@@ -84,7 +85,7 @@ private:
     FNightShape SurfacePose;
     bool RefreshSurface=true;
     FNightFrame Display;
-    int AppliedRank=0;
+    int AppliedRank=0,AppliedModel=0;
     int Equipped=-1,RehearsalGun=-1,RehearsalProfile=-1;
     TArray<int8> RecordedEquipment;
     bool Zones=false;

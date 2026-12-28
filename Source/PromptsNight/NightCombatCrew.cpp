@@ -97,7 +97,7 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
     if(Me->Alive())Pilot.SetControlRotation(FRotator(-9.,Server?0.:180.,0.));
     if(Server && Step==1 && Age>2.5)
     {
-        Winner.BroadcastShot(Pistol,Winner.Gear[Pistol].Tier,Winner.Body->Muzzle(),
+        Winner.BroadcastShot(Pistol,Winner.Gear[Pistol].Tier,Winner.Gear[Pistol].Variant,Winner.Body->Muzzle(),
             Victim.Body->CenterMass(),FVector::ForwardVector,324,ENightStrike::Body);
         Victim.Hurt(16,&Winner,Pistol);
         ++Step;

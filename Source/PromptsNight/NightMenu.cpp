@@ -220,12 +220,15 @@ void FUI::Progress()
 void FUI::Lobby()
 {
     double CX=1075;
-    const bool Has=!Book.Selected.IsEmpty();
     const auto* Current=Book.Find(Book.Selected);
+    const bool Has=Current && Book.CanWear(Book.Selected);
+    const bool Earned=Has && Current->Kept();
+    const bool Synchronized=!P.Service || P.Service->SkinReady();
+    const bool Multiple=Book.Available().Num()>1;
     double Shift=FMath::Max(0.,-Y0*.27);
     Pic(TEXT("Wordmark"),59,102-Shift,535,279);
-    Text(TEXT("Win the match. Keep your skin."),85,401-Shift,28,Paper,Bold,Left,555,2);
-    Text(TEXT("Lose and it goes into the Blender."),85,437-Shift,21,Hue(0xcfdbec),Normal,Left,546,2);
+    Text(Earned?TEXT("You won this skin. It’s yours."):TEXT("Win the match. Keep your skin."),85,401-Shift,28,Paper,Bold,Left,555,2);
+    Text(Earned?TEXT("Play it again or try your next draw."):TEXT("Lose this trial and it goes into the Blender."),85,437-Shift,21,Hue(0xcfdbec),Normal,Left,546,2);
     if(P.Service && P.Service->CurrentJob())
     {
         const auto* Item=P.Service->CurrentJob();
@@ -254,13 +257,15 @@ void FUI::Lobby()
     const double Start=615+Shift;
     MatchCount(86,Start,true);
     const bool Locked=P.Service && P.Service->Locked();
-    Button(TEXT("ready"),Locked?TEXT("RETURN TO PARTY"):Has?TEXT("PLAY SOLO"):TEXT("DRAW A SKIN"),86,Start+31,480,86,true,Arrow);
+    Button(TEXT("ready"),Locked?TEXT("RETURN TO PARTY"):Synchronized?TEXT("PLAY SOLO"):TEXT("SYNCING LOCKER"),86,Start+31,480,86,true,Arrow,Locked || Synchronized);
     Button(TEXT("lan"),TEXT("Multiplayer"),86,Start+138,230,56,false,Network);
-    Button(TEXT("blend"),TEXT("Blender"),338,Start+138,228,56,false,Shuffle,!Locked);
+    if(Earned && !Book.Assigned().IsEmpty())
+        Button(TEXT("blend"),TEXT("Use draw"),338,Start+138,228,56,false,Shuffle,!Locked);
+    else Button(TEXT("locker"),TEXT("Locker"),338,Start+138,228,56,false,Crown,!Locked);
     if(Has && P.GetNetMode()==NM_Standalone)
     {
-        Button(TEXT("practice"),TEXT("Island practice"),86,Start+212,230,52,false,Pin,!Locked);
-        Text(TEXT("Keep your trial"),348,Start+238,20,Sea,Bold,Left,219,1);
+        Button(TEXT("practice"),TEXT("Island practice"),86,Start+212,230,52,false,Pin,!Locked && Synchronized);
+        Text(TEXT("No stakes"),348,Start+238,20,Sea,Bold,Left,219,1);
     }
     Tap(TEXT("rotate"),638,132,889,540);
     if(Has)
@@ -271,13 +276,23 @@ void FUI::Lobby()
         Cut(CX-.5*Width,Y-32,Width,60,Hue(0x12183b,.95),12,8);
         if(Current->Kept())Sign(Crown,CX-Width*.5+31,Y,29,Sun);
         Text(Title,CX+(Current->Kept()?11:0),Y-4,49,Paper,Tall,Center,Width-58);
-        Small(TEXT("prev"),Prev,CX-.5*Width-46,Y,49);
-        Small(TEXT("next"),Next,CX+.5*Width+46,Y,49);
+        if(Multiple && !Locked)
+        {
+            Small(TEXT("prev"),Prev,CX-.5*Width-46,Y,49);
+            Small(TEXT("next"),Next,CX+.5*Width+46,Y,49);
+        }
         FString StateName=P.Status().ToUpper();
         double StatusW=Measure(StateName,16,Bold).X+26;
         Pill(StateName,CX-.5*StatusW,Y+37,Night,Current->Kept()?Sun:Lime);
     }
-    TArray<FString> ListKeys=Book.Available();
+    TArray<FString> ListKeys=Book.Available(true);
+    if(ListKeys.IsEmpty() && Has)
+    {
+        Box(CX-233,807+Shift,466,60,Hue(0x101c36,.91),17);
+        Sign(Shuffle,CX-195,837+Shift,33,Sea);
+        Text(TEXT("One trial per match"),CX-159,824+Shift,19,Paper,Bold,Left,365);
+        Text(TEXT("Win to unlock this skin for future matches."),CX-159,848+Shift,16,Soft,Normal,Left,365);
+    }
     int Count=FMath::Min(ListKeys.Num(),8);
     int StartIndex=FMath::Clamp(ListKeys.IndexOfByKey(Book.Selected)-3,0,ListKeys.Num()-Count);
     double StartX=CX-Count*47.;

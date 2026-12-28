@@ -268,7 +268,9 @@ void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,cons
     if(Rig->Eyes && !Zones)PerformEyes();
     if(Rig->IsRigid() && !Zones)PerformThrust();
     const bool Bracket=Rig->IsRay()||Rig->IsHound()||Rig->IsCrawler()||Rig->SideMount();
-    const bool Changed=Equipped!=Weapon;
+    const int Model=Weapon>=0 && Weapon<int(UE_ARRAY_COUNT(Models))?Models[Weapon]:0;
+    const bool Changed=Equipped!=Weapon || AppliedModel!=Model;
+    AppliedModel=Model;
     // The swap animation can still be drawing the previous weapon.
     const int Rank=Weapon>=0 && Weapon<int(UE_ARRAY_COUNT(Ranks))?Ranks[Weapon]:0;
     const bool Refinish=AppliedRank!=Rank;
@@ -297,13 +299,13 @@ void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,cons
                 Shape.Section(Cell,0,TEXT("Lacquer"));
                 Tube.Section(Slide,0,TEXT("Lacquer"));
             }
-            else Outfit->DressProp(Prop,(Moving?6:0)+Weapon,Rank);
+            else Outfit->DressProp(Prop,(Moving?6:0)+Weapon,Rank,Model);
             Enamel=Prop->GetMaterial(0);
             if(Moving && !Hammer)
             {
                 Slide->SetRelativeScale3D(FVector::OneVector);
-                Outfit->DressProp(Cell,11+Weapon,Rank);
-                Outfit->DressProp(Slide,16+Weapon,Rank);
+                Outfit->DressProp(Cell,11+Weapon,Rank,Model);
+                Outfit->DressProp(Slide,16+Weapon,Rank,Model);
                 CellRail=Outfit->Muzzle(11+Weapon);
                 SlideRail=Outfit->Muzzle(16+Weapon);
             }

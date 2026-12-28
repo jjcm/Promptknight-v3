@@ -337,7 +337,11 @@ func TestQueueAndDelivery(t *testing.T) {
 	a.call(400, second, "party?game=1", obj{"action": "queue", "skin": k})
 	a.call(400, second, "party?game=1", obj{"action": "queue", "skin": "p" + id(16)})
 	a.call(400, second, "results", obj{"mode": "solo", "match": id(16), "scores": []obj{{"id": b.ID, "skin": k, "rank": 1}}})
-	own := a.call(200, first, "locker", nil)["locker"].([]any)
+	trial := a.call(200, first, "locker?draw=1", nil)
+	if trial["assigned"].(obj)["id"] != k {
+		t.Fatal("completed prompt did not get its first trial")
+	}
+	own := trial["locker"].([]any)
 	if len(own) != 1 || own[0].(obj)["wins"] != float64(-1) {
 		t.Fatal("trial inventory")
 	}
@@ -361,13 +365,22 @@ func TestQueueAndDelivery(t *testing.T) {
 	if a.roundtrip("GET", path, second, nil, nil).Code != 200 {
 		t.Fatal("Blender unavailable")
 	}
+	// Seed the particular Blender draw whose bytes we uploaded above.
+	// TestDrawLifecycle also exercises the actual random pool.
+	if _, err := a.db.Exec("INSERT INTO draws(uid,skin) VALUES(?,?)", b.ID, k); err != nil {
+		t.Fatal(err)
+	}
 	pick := a.call(200, second, "blender", obj{})
 	if pick["id"] != k || pick["prompt"] != nil || pick["reference"] != nil || pick["digest"] != digest(data) {
 		t.Fatal("public draw")
 	}
 	a.call(200, second, "results", obj{"mode": "solo", "match": id(16), "scores": []obj{{"id": b.ID, "skin": k, "rank": 1}}})
-	if a.call(200, second, "blender", obj{})["empty"] != true {
+	if a.call(200, second, "blender", obj{})["id"] == k {
 		t.Fatal("draw repeated kept skin")
+	}
+	a.call(400, first, "results", obj{"mode": "solo", "match": id(16), "scores": []obj{{"id": p.ID, "skin": k, "rank": 1}}})
+	if _, err := a.db.Exec("UPDATE draws SET skin=? WHERE uid=?", k, p.ID); err != nil {
+		t.Fatal(err)
 	}
 	a.call(200, first, "results", obj{"mode": "solo", "match": id(16), "scores": []obj{{"id": p.ID, "skin": k, "rank": 1}}})
 	if a.skinList(first)[0].(obj)["ownership"] != "kept" || a.roundtrip("GET", path, second, nil, nil).Code != 200 {
@@ -407,13 +420,15 @@ func TestPartyMatchAndRelay(t *testing.T) {
 	a := testServer(t)
 	var p [8]player
 	var auth [8]string
+	var draws [8]string
 	for i := range p {
 		p[i], auth[i] = a.account(fmt.Sprintf("Crew_%d", i))
+		draws[i] = a.drawKey(auth[i])
 		a.call(200, auth[i], "social?game=1", nil)
 	}
 	party := func(want, i int, action string, other int) obj {
 		t.Helper()
-		return a.call(want, auth[i], "party?game=1", obj{"action": action, "username": p[other].Name, "ready": true, "skin": "sol"})
+		return a.call(want, auth[i], "party?game=1", obj{"action": action, "username": p[other].Name, "ready": true, "skin": draws[i]})
 	}
 	friend := func(i, j int) {
 		a.call(200, auth[i], "friends", obj{"username": strings.ToLower(p[j].Name), "action": "add"})
@@ -520,7 +535,7 @@ func TestPartyMatchAndRelay(t *testing.T) {
 	if _, _, err := guest.Read(ctx); err == nil {
 		t.Fatal("guest to guest relay allowed")
 	}
-	rank := obj{"mode": "party", "match": m, "scores": []obj{{"id": p[2].ID, "skin": "sol", "rank": 1, "eliminations": 3}}}
+	rank := obj{"mode": "party", "match": m, "scores": []obj{{"id": p[2].ID, "skin": draws[2], "rank": 1, "eliminations": 3}}}
 	a.call(403, auth[2], "results", rank)
 	a.call(200, auth[0], "results", rank)
 	a.call(200, auth[0], "party", obj{"action": "finish", "match": m})
@@ -536,7 +551,7 @@ func TestSingleQueueDelayAndDisconnect(t *testing.T) {
 	a := testServer(t)
 	_, key := a.account("Hero")
 	a.call(200, key, "social?game=1", nil)
-	q := obj{"action": "queue", "skin": "sol"}
+	q := obj{"action": "queue", "skin": a.drawKey(key)}
 	a.call(200, key, "party?game=1", q)
 	a.step.Add(11)
 	a.lobby.tick()
@@ -569,8 +584,9 @@ func TestIsolatedRehearsal(t *testing.T) {
 	for _, auth := range []string{guest, other} {
 		a.call(200, auth, "social?game=1", nil)
 	}
-	q := obj{"action": "queue", "skin": "guest_fiddle"}
+	q := obj{"action": "queue", "skin": a.drawKey(guest)}
 	a.call(200, guest, "party?game=1", q)
+	q["skin"] = a.drawKey(other)
 	q["pool"] = "oops"
 	a.call(400, other, "party?game=1", q)
 	q["pool"] = id(16)

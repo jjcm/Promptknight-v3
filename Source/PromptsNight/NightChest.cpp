@@ -187,7 +187,7 @@ bool ANightChest::Open(ANightFighter* Fighter)
             break;
         }
         if(!J)FirstDrop=Target;
-        Host->Supply(Target,Prizes[J]);
+        Host->Supply(Target,Prizes[J],nullptr,J==0?Dice.RandRange(0,NightRules::Variants-1):0);
     }
     if(Fighter->Pilot)Fighter->Pilot->ClientNotice(TEXT("Chest opened"));
     return true;

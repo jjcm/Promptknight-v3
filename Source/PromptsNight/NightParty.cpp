@@ -178,7 +178,7 @@ void FUI::Social()
         const FString Tip=Net.Queued?TEXT("Searching for other parties…"):
             !Net.LastError.IsEmpty()?Net.LastError:
             Net.Saving()?TEXT("Saving match results…"):
-            !Net.HasSyncedSkin(Book.Selected)?TEXT("Choose a synced skin in the locker."):
+            !Net.SkinReady()?TEXT("Syncing your draw and earned skins…"):
             Net.Captain() && !Net.CanPlay() && Net.Online?TEXT("Waiting for every party member to ready up."):
             TEXT("32 fighters   •   Up to 8 people   •   Bots fill open places");
         Text(Tip,X,656,20,Net.LastError.IsEmpty()?Sea:Sun,Bold,Left,W);

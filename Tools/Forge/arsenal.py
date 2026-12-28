@@ -72,10 +72,12 @@ class Hull:
         uv=np.array([((np.where(np.all(cols==v,axis=1))[0][0]+.5)/len(cols),.50) for v in colours])
         return dict(v=np.array(self.v),n=np.array(self.n),f=np.array(self.f,np.int32),uv=uv,tex=tex,values=colours,parts=np.asarray(self.parts))
 
-def make(k,volumes=False,part=None):
+def make(k,volumes=False,part=None,model=0):
     b=Hull()
     x,y,z=MUZZLES[k]
-    accent=(*palette[k],.3,.31,0)
+    if model:
+        import editions
+    accent=(*(editions.PAINT[model-1][k] if model else palette[k]),.3,.31,0)
     panel=b.panel
     tube=b.barrel
     # Grip, palm ridges and bumper
@@ -206,13 +208,14 @@ def make(k,volumes=False,part=None):
     b.piece=0
     tube((x-.40,0,z),.86,2.53 if k!=3 else 3.81,black)
     tube((x+.055,0,z),.3,1.55 if k!=3 else 2.76,strip)
+    if model:editions.finish(b,k,model,x,z)
     if volumes and part is not None:
         return [s for p,s in zip(b.members,b.solids) if p==part]
     return b.solids if volumes else b.data()
 
 @functools.lru_cache(None)
-def weapon(g):
-    return make(g)
+def weapon(g,model=0):
+    return make(g,model=model)
 
 def transform(m,origin,r,scale):
     return dict(m,v=m['v']@r.T*scale+origin,n=m['n']@r.T)
@@ -255,8 +258,8 @@ def equip(p):
     if p.weapon is None:return []
     return [transform(weapon(p.weaponId),p.weapon,p.weaponR,p.weaponS)]+[dict(m,v=(m["v"]*s)@r.T+c,n=m["n"]@r.T) for m,c,r,s in mounts(p)]
 
-def moving_part(g,slot):
-    m=weapon(g)
+def moving_part(g,slot,model=0):
+    m=weapon(g,model)
     group=m['parts']==slot
     indices=np.cumsum(group)-1
     triangles=group[m['f']]
@@ -266,20 +269,20 @@ def moving_part(g,slot):
     p['tex']=m['tex']
     return p
 
-def export():
+def export(model=0):
     folder=Path('Content/Wardrobe')
     folder.mkdir(exist_ok=True,parents=True)
-    with (folder/'Arsenal.pnw').open('wb') as f:
+    with (folder/('Arsenal'+('','B','C')[model]+'.pnw')).open('wb') as f:
         from scipy.spatial import ConvexHull
         from mechanism import TRAVEL
         f.write(b'PNW3')
         for k in range(21):
             if k<6:
-                m=weapon(k) if k<5 else bracket()
+                m=weapon(k,model) if k<5 else bracket()
                 travel=MUZZLES[k] if k<5 else [0,0,0]
             else:
                 piece,g=divmod(k-6,5)
-                m=moving_part(g,piece)
+                m=moving_part(g,piece,model)
                 travel=TRAVEL[g,piece-1] if piece else [0,0,0]
             f.write(struct.pack('<II',len(m['v']),m['f'].size))
             f.write(np.array(travel,'<f4').tobytes())
@@ -290,6 +293,9 @@ def export():
             f.write(hull.astype('<f4').tobytes())
 if __name__=='__main__':
     import cv2
+    if '--editions' in sys.argv:
+        for model in (1,2): export(model)
+        sys.exit(0)
     export()
     views=[]
     for k in range(5):

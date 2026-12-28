@@ -2,6 +2,14 @@
 
 [Play guide](Play.md#play-with-friends) · [Skin studio](https://promptknight.fun/studio) · [Download for Apple silicon](https://promptknight.fun/download/mac) · [Release receipt](../Proof/Validation/Online/Release.json)
 
+## One trial per match
+
+An account can queue with a skin it has won or its one assigned trial. The game calls `GET /v1/locker?draw=1` to read both the inventory and this assignment. The server persists the assignment across sessions. Repeating a request, changing devices or canceling a queue cannot roll a new skin. The Blender endpoint returns the same assignment. Stock comparison meshes stay in the lab.
+
+Completed custom jobs receive their first trial automatically, oldest first. Otherwise the draw includes unwon house skins and public Blender entries. Public draws share only finished art, the title and checksums. Prompts and references stay private. A result consumes the assignment in the same database transaction that records the score. A first place grants permanent use. Playing an earned skin leaves an unused draw in place.
+
+The local practice arena never reserves a trial. An offline guest has a separate draw saved in the local locker. Solo results still depend on the client reporting a legitimate finish, and party results depend on the match host.
+
 ## What runs where
 
 | Component | Responsibilities | Durable data |

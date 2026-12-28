@@ -14,10 +14,10 @@
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
 
-int FNightSlot::AfterPickup(int Incoming) const
+int FNightSlot::AfterPickup(int Incoming,int Model) const
 {
     // A duplicate improves the better of the two guns, whichever was found first.
-    const int Better=Equipped?FMath::Max(int(Tier),Incoming)+1:Incoming;
+    const int Better=Matches(Model)?FMath::Max(int(Tier),Incoming)+1:Incoming;
     return FMath::Clamp(Better,0,NightRules::MaxTier);
 }
 
@@ -48,15 +48,35 @@ void FNightGunfire::Hear(FVector Offset,float Time)
 
 namespace NightRules
 {
-const FNightGun& Gun(int Index)
+const FNightGun& Gun(int Index,int Variant)
 {
-    static const FNightGun Arms[]={
-        {TEXT("Saltpop"),TEXT("Pistol"),0xff7768,14,42,1,.203f,22.f,1.19f,1.24f,5300,1.02f,61.f,false},
-        {TEXT("Mako"),TEXT("SMG"),0x4ae2cb,28,64,1,.079f,13.4f,1.54f,2.34f,3370,.6f,59.f,true},
-        {TEXT("Sunstreak"),TEXT("Rifle"),0xffb340,24,55,1,.125f,21.5f,1.61f,1.35f,7510,.94f,53.f,true},
-        {TEXT("Conch"),TEXT("Shotgun"),0xff72ac,6,18,8,.803f,13.9f,1.94f,4.95f,1920,3.1f,65.f,false},
-        {TEXT("Nightglass"),TEXT("Sniper"),0xb398ff,4,13,1,1.197f,96.f,2.03f,1.45f,14300,3.7f,22.f,false}};
-    return Arms[FMath::Clamp(Index,0,4)];
+    // Keep family IDs stable for animation sockets, quick slots and kill feeds.
+    // Each row has its own tradeoff before any rarity multipliers are applied.
+    static const FNightGun Arms[][Variants]={
+        {
+            {TEXT("Saltpop"),TEXT("Pistol"),0xff7768,14,42,1,.203f,22.f,1.19f,1.24f,5300,1.02f,61.f,false,TEXT("Quick reload")},
+            {TEXT("Gavel"),TEXT("Pistol"),0xff7768,7,28,1,.344f,38.f,1.78f,.93f,7100,2.1f,54.f,false,TEXT("Heavy rounds")},
+            {TEXT("Kestrel"),TEXT("Pistol"),0xff7768,21,63,1,.13f,15.f,1.49f,1.89f,3600,.74f,63.f,true,TEXT("Full auto")}
+        },{
+            {TEXT("Mako"),TEXT("SMG"),0x4ae2cb,28,64,1,.079f,13.4f,1.54f,2.34f,3370,.6f,59.f,true,TEXT("Quick reload")},
+            {TEXT("Needle"),TEXT("SMG"),0x4ae2cb,36,72,1,.061f,10.8f,1.96f,3.18f,2610,.51f,62.f,true,TEXT("Rapid fire")},
+            {TEXT("Reefcat"),TEXT("SMG"),0x4ae2cb,20,60,1,.101f,16.2f,1.64f,1.55f,4840,.79f,55.f,true,TEXT("Tight spread")}
+        },{
+            {TEXT("Sunstreak"),TEXT("Rifle"),0xffb340,24,55,1,.125f,21.5f,1.61f,1.35f,7510,.94f,53.f,true,TEXT("Quick reload")},
+            {TEXT("Horizon"),TEXT("Rifle"),0xffb340,12,36,1,.28f,35.f,1.76f,.72f,10500,1.32f,39.f,false,TEXT("Semi-auto")},
+            {TEXT("Tempest"),TEXT("Rifle"),0xffb340,40,80,1,.108f,17.f,2.46f,1.91f,6210,.84f,58.f,true,TEXT("Extended mag")}
+        },{
+            {TEXT("Conch"),TEXT("Shotgun"),0xff72ac,6,18,8,.803f,13.9f,1.94f,4.95f,1920,3.1f,65.f,false,TEXT("Tight choke")},
+            {TEXT("Breaker"),TEXT("Shotgun"),0xff72ac,2,14,11,.49f,12.8f,2.34f,5.86f,1520,4.1f,68.f,false,TEXT("Double barrel")},
+            {TEXT("Riptide"),TEXT("Shotgun"),0xff72ac,10,20,6,.395f,11.f,2.82f,6.1f,1450,2.f,69.f,true,TEXT("Full auto")}
+        },{
+            {TEXT("Nightglass"),TEXT("Sniper"),0xb398ff,4,13,1,1.197f,96.f,2.03f,1.45f,14300,3.7f,22.f,false,TEXT("Quick reload")},
+            {TEXT("Monolith"),TEXT("Sniper"),0xb398ff,1,8,1,1.45f,138.f,3.42f,.85f,18500,5.5f,17.f,false,TEXT("Single shot")},
+            {TEXT("Stargazer"),TEXT("Sniper"),0xb398ff,5,15,1,.65f,71.f,2.6f,2.65f,11200,2.4f,29.f,false,TEXT("Fast follow-up")}
+        }
+    };
+    static_assert(UE_ARRAY_COUNT(Arms)==Ammo);
+    return Arms[FMath::Clamp(Index,Pistol,Sniper)][FMath::Clamp(Variant,0,Variants-1)];
 }
 const TCHAR* Rarity(int Tier)
 {
@@ -70,14 +90,17 @@ uint32 TierColor(int Tier)
     static_assert(UE_ARRAY_COUNT(Colors)==MaxTier+1);
     return Colors[FMath::Clamp(Tier,0,MaxTier)];
 }
-FString WeaponIcon(int Kind,int Tier)
+FString WeaponIcon(int Kind,int Tier,int Model)
 {
-    return Tier>0?FString::Printf(TEXT("gear%d_%d"),Kind,FMath::Min(Tier,MaxTier)):
-        TEXT("gear")+FString::FromInt(Kind);
+    FString Icon=TEXT("gear")+FString::FromInt(Kind);
+    if(Model==1)Icon+=TEXT("b");
+    if(Model==2)Icon+=TEXT("c");
+    if(Tier>0)Icon+=TEXT("_")+FString::FromInt(FMath::Min(Tier,MaxTier));
+    return Icon;
 }
-FNightGun RankedGun(int Index,int Tier)
+FNightGun RankedGun(int Index,int Tier,int Variant)
 {
-    FNightGun Stats=Gun(Index);
+    FNightGun Stats=Gun(Index,Variant);
     const int Level=FMath::Clamp(Tier,0,MaxTier);
     Stats.Damage*=1.f+.08f*Level;
     Stats.Reload*=1.f-.05f*Level;
@@ -89,12 +112,12 @@ const TCHAR* GunKey(int Index)
     static const TCHAR* Keys[]={TEXT("pistol"),TEXT("smg"),TEXT("rifle"),TEXT("shotgun"),TEXT("sniper")};
     return Keys[FMath::Clamp(Index,0,4)];
 }
-FString ItemName(int Type)
+FString ItemName(int Type,int Variant)
 {
     if(Type==Tonic)return TEXT("Nectar");
     if(Type==Armor)return TEXT("Shell shield");
     if(Type==Ammo)return TEXT("Ammo");
-    return Gun(Type).Name;
+    return Gun(Type,Variant).Name;
 }
 uint32 Color(int Type)
 {

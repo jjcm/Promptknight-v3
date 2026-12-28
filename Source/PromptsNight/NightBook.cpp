@@ -129,6 +129,7 @@ bool UNightBook::UseAccount(const FString& AccountId,const FString& Name)
     PlayerId=Loaded->PlayerId;
     Alias=Loaded->Alias;
     Selected=Loaded->Selected;
+    Assignment=Loaded->Assignment;
     LastHost=Loaded->LastHost;
     Pending=Loaded->Pending;
     PendingText=Loaded->PendingText;
@@ -151,7 +152,8 @@ void UNightBook::StartFresh()
 {
     PlayerId=NightSave::NewId();
     Alias=TEXT("Rookie");
-    Selected=TEXT("sol");
+    Selected.Reset();
+    Assignment.Reset();
     Results.Reset();
     Skins.Reset();
     Ticket.Empty();AtStake.Empty();Pending.Empty();PendingText.Empty();
@@ -170,6 +172,15 @@ void UNightBook::StartFresh()
     }
     for(const auto& Entry:UWardrobe::Samples())
         Skins.Add({Entry.Id,Entry.Title,Entry.Prompt,ENightRight::Trial,0});
+    if(Account.IsEmpty())ChooseNext();
+#if !UE_BUILD_SHIPPING
+    // A camera or locomotion fixture may need a particular skeleton. This
+    // never grants ownership and is unavailable in the released build.
+    FString Fixture;
+    if(Temporary && Account.IsEmpty() && FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")) &&
+       FParse::Value(FCommandLine::Get(),TEXT("NightSkin="),Fixture) && Find(Fixture))
+        SetAssignment(Fixture,true);
+#endif
 }
 
 FNightSkin* UNightBook::Find(const FString& Key)
@@ -183,7 +194,8 @@ const FNightSkin* UNightBook::Find(const FString& Key) const
 TArray<FString> UNightBook::Available(bool KeptOnly) const
 {
     TArray<FString> Out;
-    for(const auto& S:Skins)if(S.Available() && (!KeptOnly || S.Kept()))Out.Add(S.Key);
+    if(!KeptOnly && !Assignment.IsEmpty() && CanWear(Assignment))Out.Add(Assignment);
+    for(const auto& S:Skins)if(S.Kept())Out.AddUnique(S.Key);
     return Out;
 }
 TArray<FString> UNightBook::Studio() const
@@ -217,55 +229,87 @@ int UNightBook::GallerySize() const
     for(const auto& S:Skins)if(S.Kept())Count++;
     return Count;
 }
+bool UNightBook::CanWear(const FString& Key) const
+{
+    const auto* Entry=Find(Key);
+    return Entry && (Entry->Kept() || (Key==Assignment && Entry->Available()));
+}
 void UNightBook::FreeDraw()
 {
     if(Committed())return;
+    Assignment.Reset();
     for(auto& S:Skins)if(S.Right==ENightRight::Draw)S.Right=ENightRight::Blended;
+}
+void UNightBook::SetAssignment(const FString& Key,bool Equip)
+{
+    if(Committed())return;
+    FNightSkin* Next=Find(Key);
+    if(!Key.IsEmpty() && (!Next || Next->Kept()))return;
+    if(Assignment!=Key)
+    {
+        FreeDraw();
+        Assignment=Key;
+    }
+    if(Next && Next->Right==ENightRight::Blended)Next->Right=ENightRight::Draw;
+    if(Equip || !CanWear(Selected))Selected=Assignment;
+    if(!CanWear(Selected))
+    {
+        const auto Earned=Available(true);
+        Selected=Earned.IsEmpty()?FString():Earned[0];
+    }
+}
+void UNightBook::ChooseNext(const FString& Avoid)
+{
+    if(Committed())return;
+    // Signed-in users get their draw from the service after score delivery.
+    if(!Account.IsEmpty()){SetAssignment(FString(),false);return;}
+    TArray<FString> Bag;
+    for(const auto& S:Skins)
+    {
+        if(S.Kept() || S.Key.EndsWith(TEXT("_meshy")))continue;
+        if(!UWardrobe::IsHouse(S.Key))
+        {
+            if(!Temporary && TestPath.IsEmpty() && !IFileManager::Get().FileExists(*UWardrobe::PathFor(S.Key)))continue;
+            if(S.Right==ENightRight::Trial)
+            {
+                SetAssignment(S.Key,true);
+                return;
+            }
+        }
+        Bag.Add(S.Key);
+    }
+    if(Bag.Num()>1)Bag.Remove(Avoid);
+    const FString Pick=Bag.IsEmpty()?FString():Bag[FMath::RandHelper(Bag.Num())];
+    SetAssignment(Pick,false);
 }
 void UNightBook::Select(const FString& Key)
 {
-    if(Committed() || Selected==Key)return;
-    auto* S=Find(Key);
-    if(!S || !S->Available())return;
-    if(S->Right!=ENightRight::Draw)FreeDraw();
+    if(Committed() || Selected==Key || !CanWear(Key))return;
     Selected=Key;
     Write();
 }
-bool UNightBook::Draw(const TArray<FString>& Shared,FRandomStream* Stream)
+bool UNightBook::Draw()
 {
-    if(Committed())return false;
-    TArray<FString> Keys=Pool();
-    for(const auto& Key:Shared)
-    {
-        const auto* S=Find(Key);
-        if(S && (S->Right==ENightRight::Draw || S->Right==ENightRight::Blended))Keys.AddUnique(Key);
-    }
-    // Empty on a new device. Let a player preview a random house trial.
-    if(Keys.IsEmpty())for(const auto& S:Skins)
-        if(S.Right==ENightRight::Trial)Keys.Add(S.Key);
-    if(Keys.Num()>1)Keys.Remove(Selected);
-    if(Keys.IsEmpty())return false;
-    int Which=Stream?Stream->RandRange(0,Keys.Num()-1):FMath::RandRange(0,Keys.Num()-1);
-    FreeDraw();
-    Selected=Keys[Which];
-    auto* S=Find(Selected);
-    if(S && S->Right==ENightRight::Blended)S->Right=ENightRight::Draw;
-    Write();
-    return true;
+    // Switching to an earned skin parks the draw. B returns to that same
+    // draw until its match resolves, including after quitting the app.
+    if(Committed() || Assignment.IsEmpty() || !CanWear(Assignment))return false;
+    Select(Assignment);
+    return Selected==Assignment;
 }
 bool UNightBook::Publish(const FString& Key,const FString& Name,const FString& Prompt)
 {
     if(!IsTrialKey(Key) || UWardrobe::IsHouse(Key) || Name.IsEmpty())return false;
     if(!Temporary && TestPath.IsEmpty() && !IFileManager::Get().FileExists(*UWardrobe::PathFor(Key)))return false;
     if(Find(Key))return false;
-    const FString PreviousSelection=Selected,PreviousJob=Pending,PreviousPrompt=PendingText;
+    const FString PreviousSelection=Selected,PreviousJob=Pending,PreviousPrompt=PendingText,PreviousAssignment=Assignment;
     auto PreviousSkins=Skins;
     Skins.Add({Key,Clean(Name,32),Clean(Prompt,240),ENightRight::Trial,0});
-    if(!Committed()){FreeDraw();Selected=Key;}
+    if(!Committed() && Account.IsEmpty())ChooseNext();
     if(Key==Pending){Pending.Empty();PendingText.Empty();}
     if(Write())return true;
     Skins=MoveTemp(PreviousSkins);
     Selected=PreviousSelection;
+    Assignment=PreviousAssignment;
     Pending=PreviousJob;
     PendingText=PreviousPrompt;
     return false;
@@ -281,7 +325,7 @@ bool UNightBook::Reserve(const FString& Match,const FString& Key,int Players)
 {
     if(!UWardrobe::IsKey(Match) || Committed() || Key!=Selected)return false;
     const auto* S=Find(Key);
-    if(!S || !S->Available() || Results.ContainsByPredicate([&](const auto& R){return R.Match==Match;}))return false;
+    if(!S || !CanWear(Key) || Results.ContainsByPredicate([&](const auto& R){return R.Match==Match;}))return false;
     Ticket=Match;
     AtStake=Key;
     Joined=FMath::Clamp(Players,2,100);
@@ -301,6 +345,7 @@ bool UNightBook::Finish(int Rank,int Players,int Kills,bool Abandoned)
 {
     FNightSkin* S=Find(AtStake);
     if(!S)return false;
+    const bool SpendsDraw=AtStake==Assignment;
     const bool Won=Rank==1 && !Abandoned;
     if(Won)
     {
@@ -316,10 +361,10 @@ bool UNightBook::Finish(int Rank,int Players,int Kills,bool Abandoned)
     if(Results.Num()>64)Results.SetNum(64);
     Ticket.Empty();AtStake.Empty();
     Joined=0;
-    if(!S->Available())
+    if(SpendsDraw || !CanWear(Selected))
     {
-        auto Next=Available();
-        Selected=Next.IsEmpty()?FString():Next[0];
+        FreeDraw();
+        ChooseNext(S->Key);
     }
     return Write();
 }
@@ -333,6 +378,7 @@ bool UNightBook::Write()
     Root->SetStringField(TEXT("identity"),PlayerId);
     Root->SetStringField(TEXT("alias"),SafeName());
     Root->SetStringField(TEXT("selected"),Selected);
+    Root->SetStringField(TEXT("assigned"),Assignment);
     Root->SetStringField(TEXT("ticket"),Ticket);
     Root->SetStringField(TEXT("atStake"),AtStake);
     Root->SetStringField(TEXT("host"),LastHost);
@@ -402,6 +448,7 @@ bool UNightBook::Read()
     PlayerId=Id;
     Alias=Field(Root,TEXT("alias"),18);
     Selected=Field(Root,TEXT("selected"));
+    Assignment=Field(Root,TEXT("assigned"));
     LastHost=Field(Root,TEXT("host"),56);
     Ticket=Field(Root,TEXT("ticket"));
     AtStake=Field(Root,TEXT("atStake"));
@@ -436,7 +483,8 @@ bool UNightBook::Read()
         S->Victories=Count(Row,TEXT("wins"));
         S->Right=ENightRight(Count(Row,TEXT("state"),int(ENightRight::Draw)));
         if(S->Victories>0)S->Right=ENightRight::Won;
-        else if(S->Right==ENightRight::Draw && S->Key!=Selected)S->Right=ENightRight::Blended;
+        else if(S->Right==ENightRight::Won)S->Right=ENightRight::Trial;
+        else if(S->Right==ENightRight::Draw && S->Key!=Assignment)S->Right=ENightRight::Blended;
     }
     Results.Reset();
     for(const auto& Item:Rows(Root,TEXT("results")))
@@ -454,10 +502,21 @@ bool UNightBook::Read()
         Row->TryGetBoolField(TEXT("left"),R.Abandoned);
         Results.Add(R);
     }
-    if(!Find(Selected) || !Find(Selected)->Available())
+    if(Committed())
     {
-        TArray<FString> Keys=Available();
-        Selected=Keys.IsEmpty()?FString():Keys[0];
+        // Migrate pre-draw match tickets without evading the original stake.
+        if(const auto* Stake=Find(AtStake);Stake && !Stake->Kept())Assignment=AtStake;
+        Selected=AtStake;
+    }
+    else
+    {
+        const auto* Trial=Find(Assignment);
+        if(!Trial || Trial->Kept() || !Trial->Available())
+        {
+            FreeDraw();
+            ChooseNext();
+        }
+        else if(!CanWear(Selected))Selected=Assignment;
     }
     return !Committed() || (UWardrobe::IsKey(Ticket) && Find(AtStake) && Joined>=2);
 }
@@ -481,40 +540,47 @@ bool UNightBook::Test()
         if(!Write())return false;
         FollowSlope=false;
         if(!Read() || !FollowSlope || PlayerId!=Id)return false;
-        FRandomStream Random(481);
-        const int Trials=UWardrobe::Starters().Num();
-        if(Trials<5 || Available().Num()!=Trials || GallerySize()!=0 || Committed())return false;
-        if(!Publish(Key,TEXT("Moss"),TEXT("A forest sprite wearing a moss coat.")))return false;
-        if(Selected!=Key || !Reserve(TEXT("match1"),Key,12))return false;
-        if(Draw({},&Random) || Reserve(TEXT("matchx"),Key,12) || Resolve(TEXT("matchx"),1,12,5))return false;
-        Select(TEXT("sol"));
-        if(Selected!=Key || !Committed())return false;
-        if(!Resolve(TEXT("match1"),2,12,3) || Find(Key)->Available())return false;
-        if(Resolve(TEXT("match1"),1,12,3) || Wins()!=0 || Pool().Num()!=1)return false;
-        if(!Draw({},&Random) || Selected!=Key || !Reserve(TEXT("match2"),Key,12))return false;
-        if(!Resolve(TEXT("match2"),1,12,6) || !Find(Key)->Kept() || Pool().Num()!=0)return false;
+        if(Available().Num()!=1 || GallerySize()!=0 || Committed() || !CanWear(Selected))return false;
+        const FString Initial=Selected;
+        for(const auto& Trial:UWardrobe::Starters())
+        {
+            Select(Trial);
+            if(Selected!=Initial || (Trial!=Initial && Reserve(TEXT("forged"),Trial,12)))return false;
+        }
+        if(!Draw() || Assignment!=Initial || !Write())return false;
         StartFresh();
-        if(!Read() || PlayerId!=Id || Selected!=Key || Tags!=9 || !Find(Key) || !Find(Key)->Kept())return false;
-        if(Reserve(TEXT("match2"),Key,12) || !Reserve(TEXT("match3"),Key,12))return false;
-        if(!Resolve(TEXT("match3"),5,12,1) || !Find(Key)->Kept() || Wins()!=1 || GallerySize()!=1)return false;
-        Select(TEXT("sol"));
-        if(!Reserve(TEXT("match4"),TEXT("sol"),12))return false;
+        if(!Read() || Selected!=Initial || Assignment!=Initial || Studio().Num()<5)return false;
+        if(!Reserve(TEXT("match1"),Initial,12) || Draw() || Resolve(TEXT("wrong"),1,12,5))return false;
+        if(!Resolve(TEXT("match1"),1,12,3) || !Find(Initial)->Kept() || Selected!=Initial)return false;
+        if(Resolve(TEXT("match1"),1,12,3) || GallerySize()!=1 || Available().Num()!=2)return false;
+        const FString Other=Assignment;
+        if(!Draw() || Selected!=Other || Other==Initial)return false;
+        Select(Initial);
+        if(Selected!=Initial || !Draw() || Selected!=Other || !Draw() || Selected!=Other)return false;
+        if(!Reserve(TEXT("match2"),Other,12) || !Resolve(TEXT("match2"),3,12,1))return false;
+        if(CanWear(Other) || Assignment==Other || !Pool().Contains(Other))return false;
+        if(!Publish(Key,TEXT("Moss"),TEXT("A forest sprite wearing a moss coat.")))return false;
+        if(Selected!=Key || Assignment!=Key || !Reserve(TEXT("match3"),Key,12))return false;
+        Select(Initial);
+        if(Selected!=Key || !Resolve(TEXT("match3"),1,12,6) || !Find(Key)->Kept())return false;
+        StartFresh();
+        if(!Read() || PlayerId!=Id || Selected!=Key || Tags!=10 || GallerySize()!=2 || !CanWear(Key))return false;
+        const FString Parked=Assignment;
+        if(Reserve(TEXT("match3"),Key,12) || !Reserve(TEXT("match4"),Key,12))return false;
+        if(!Resolve(TEXT("match4"),5,12,1) || !Find(Key)->Kept() || Wins()!=2 || Assignment!=Parked)return false;
+        if(!Draw() || Selected!=Parked || !Reserve(TEXT("match5"),Parked,12))return false;
         StartFresh();
         if(!Read() || !Committed() || !Forfeit() || Forfeit() || Committed())return false;
-        if(Available().Contains(TEXT("sol")) || !Pool().Contains(TEXT("sol")) || !Find(Key)->Kept())return false;
-        if(Results.Num()!=4 || !Results[0].Abandoned || Results[1].Place!=5 || Tags!=10)return false;
-        auto Remaining=Available();
-        for(const auto& K:Remaining)
+        if(CanWear(Parked) || !Pool().Contains(Parked) || !Find(Initial)->Kept())return false;
+        if(Results.Num()!=5 || !Results[0].Abandoned || Results[1].Place!=5 || Tags!=11)return false;
+        for(int Index=0;Index<72;Index++)
         {
-            if(K==Key)continue;
-            Select(K);
-            if(!Reserve(NightSave::NewId(),K,12) || !Forfeit())return false;
+            const FString Pick=Assignment;
+            if(!Draw() || Pick==Key || Pick==Initial || !Reserve(NightSave::NewId(),Pick,12) || !Forfeit())return false;
+            if(Assignment==Pick || CanWear(Pick) || !CanWear(Selected) || Available().Num()!=3)return false;
         }
-        if(Available().Num()!=1 || Pool().Num()!=Trials || !Draw({},&Random))return false;
-        const FString First=Selected;
-        if(!Draw({},&Random) || Selected==First || Find(First)->Available())return false;
         StartFresh();
-        return Read() && GallerySize()==1 && Wins()==1 && Games==3+Trials && Pool().Num()==Trials && Find(Selected)->Right==ENightRight::Draw;
+        return Read() && GallerySize()==2 && Wins()==2 && Games==77 && Results.Num()==64 && Assignment==Selected;
     }();
     IFileManager::Get().Delete(*TestPath,false);
     Temporary=true;

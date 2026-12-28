@@ -232,7 +232,7 @@ void UNightOnline::Reset(bool Erase)
     FriendName.Reset();Party.Reset();Invites.Reset();Friends.Reset();Seats.Reset();
     Games=Wins=Tags=QueueCount=FreeSeconds=Panel=FriendPage=0;
     Jobs.Reset();Inventory.Reset();Acquired.Reset();Verified.Reset();RetryAssets.Reset();PendingScores.Reset();
-    BlenderPick.Reset();Downloading.Reset();LockerSync=Drawing=false;
+    BlenderPick.Reset();Downloading.Reset();LockerReady=LockerSync=Drawing=OwnTrial=false;
     NewJob.Reset();NewPrompt.Reset();ReservedSkin.Reset();PendingEquip.Reset();
     Account.Reset();Username.Reset();StagedId.Reset();StagedName.Reset();
     ReturnToParty=AuthExpired=Queued=Online=Waiting=Requesting=WorkerReady=CanPay=Submitting=Probe=Opening=false;
@@ -295,12 +295,18 @@ const FNightAccountMember* UNightOnline::Self() const
 {
     return Party.FindByPredicate([this](const FNightAccountMember& Member){return Member.Id==Account;});
 }
+bool UNightOnline::SkinReady() const
+{
+    if(!Book || !Book->CanWear(Book->Selected))return false;
+    if(!SignedIn())return true;
+    return LockerReady && !Saving() && HasSyncedSkin(Book->Selected) &&
+        (Book->Selected==BlenderPick || Acquired.FindRef(Book->Selected)>0);
+}
 bool UNightOnline::CanPlay() const
 {
     if(!LocalGame() || !Online || !Self() || Saving() || Auth.IsEmpty() || Matched() || Queued || Requesting || IdentityPending ||
         !Book || Book->Selected.IsEmpty() || !HasSyncedSkin(Book->Selected))return false;
-    const auto* Selected=Book->Find(Book->Selected);
-    if(!Selected || !Selected->Available())return false;
+    if(!SkinReady())return false;
     if(Captain())for(const auto& Member:Party)if(Member.Id!=Account && !Member.Ready)return false;
     return true;
 }

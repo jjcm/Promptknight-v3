@@ -169,6 +169,11 @@ public:
     virtual EMouseCursor::Type GetMouseCursor() const override;
     void SetCursorMode(bool Free);
     void Interact();
+    void UpdateTradeInput();
+    void StopTrade(bool Release=false);
+    float TradeProgress(const ANightSupply* Item) const;
+    TWeakObjectPtr<ANightSupply> Trading;
+    float TradePressed=-1.f;
     void Transfer(float Dt);
     bool AcceptSkin(const FString& Key,uint32 TransferId,int32 Total);
     void Receive(const FNightChunk& Bytes);
@@ -188,6 +193,7 @@ public:
     UFUNCTION(Server,Reliable) void ServerControls(bool Aim,bool Sprint,bool Walk,bool CrouchKey);
     UFUNCTION(Server,Reliable) void ServerAttack(bool Pressed);
     UFUNCTION(Server,Reliable) void ServerAction(int32 Action,int32 Value);
+    UFUNCTION(Server,Reliable) void ServerTrade(ANightSupply* Item,bool Confirm);
     UFUNCTION(Server,Reliable) void ServerAsk(const FString& Key);
     UFUNCTION(Server,Reliable) void ServerReceived(const FString& Key);
     UFUNCTION(Server,Reliable) void ServerOffer(const FString& Key,uint32 TransferId,int32 Total);

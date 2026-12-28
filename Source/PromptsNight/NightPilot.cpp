@@ -2,6 +2,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "NightFighter.h"
 #include "NightBook.h"
+#include "Wardrobe.h"
 #include "NightOnline.h"
 #include "NightStage.h"
 #include "NightChecks.h"
@@ -126,6 +127,7 @@ void ANightPilot::PlayerTick(float Dt)
     else if(!Online && CrewActivity)CrewActivity.Reset();
 #endif
     if(!Match)return;
+    UpdateTradeInput();
     Service->Pump(*this);
     GetWorld()->GetSubsystem<UNightSquall>()->Mix(*this,*Match,Dt);
     GetWorld()->GetSubsystem<UNightSound>()->Mix(*this,*Match,Dt);
@@ -275,7 +277,8 @@ bool ANightPilot::Playing() const {return !InputMap && CanTravel();}
 bool ANightPilot::IsHost() const {return HasAuthority() && IsLocalController();}
 bool ANightPilot::ReadyToStart() const
 {
-    if(!Book || Book->Selected.IsEmpty() || Book->Committed())return false;
+    if(!Book || !Book->CanWear(Book->Selected) || Book->Committed())return false;
+    if(Service && !Service->SkinReady())return false;
     auto* Match=StateOfPlay();
     if(!Match || Match->OnIsland() || Match->Phase==ENightPhase::Countdown)return false;
     if(Match->Phase==ENightPhase::Lobby)return true;
@@ -293,8 +296,9 @@ FString ANightPilot::SkinName() const {return !ActiveSkin().IsEmpty()?Book->Titl
 FString ANightPilot::Status() const
 {
     const auto* S=Book?Book->Find(Book->Selected):nullptr;
-    if(!S)return TEXT("Blender");
-    return S->Kept()?TEXT("Yours to keep"):S->Right==ENightRight::Draw?TEXT("Blender draw"):TEXT("One-match trial");
+    if(!S)return TEXT("Finding your draw");
+    if(S->Kept())return TEXT("Yours to keep");
+    return S->Right==ENightRight::Trial && !UWardrobe::IsHouse(S->Key)?TEXT("Your custom trial"):TEXT("Random draw");
 }
 
 void ANightPilot::LookAt(ANightFighter* To)
@@ -493,7 +497,7 @@ void ANightPilot::ReportShot(ANightFighter* Source)
     }
     ShotTime=Time();
     if(Source!=Fighter())return;
-    float Kick=NightRules::Gun(Source->Gun).Kick*(Source->IsAiming?.53f:1.f);
+    float Kick=Source->WeaponStats().Kick*(Source->IsAiming?.53f:1.f);
     RecoilVelocity.Pitch+=Kick*13.f;
     RecoilVelocity.Yaw+=Kick*FMath::FRandRange(-4.f,4.f);
 }

@@ -149,7 +149,7 @@ void ANightMode::Scatter(ANightFighter& Player)
             {
                 auto& Slot=Player.Gear[Kind];
                 Slot.Equipped=false;
-                Slot.Loaded=Slot.Spare=Slot.Tier=0;
+                Slot.Loaded=Slot.Spare=Slot.Tier=Slot.Variant=0;
             }
             else --Player.Tonics;
         }

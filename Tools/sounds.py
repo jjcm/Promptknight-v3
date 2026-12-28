@@ -27,6 +27,8 @@ if '-NightSlideAudio' in cmd:selected.update(slides)
 if '-NightChestAudio' in cmd:selected.add('CofferNear')
 if '-NightStreamAudio' in cmd:selected.update({'Vale2','Brook'})
 if '-NightImpactAudio' in cmd:selected.update(impacts)
+if '-NightReportAudio' in cmd:
+    selected.update({f'Shot{g}{s}' for g in range(5) for s in ('','B','C')}|{f'Distant{i}' for i in range(5)})
 if '-NightCombatAudio' in cmd:selected.update({'WardTap','WardCrack','HealthHit','NovaOut','GoldRise'})
 if selected: files=[f for f in files if f.stem in selected]
 dest='/Game/Sound'

@@ -72,17 +72,14 @@ def main(opts):
     if opts.mode=='online' and opts.skin.startswith('p') and len(opts.skin)==33:
         # No unowned custom skin may be selected for a test.
         assert any(s['id']==opts.skin and s['state']=='ready' for s in request(accounts[0][1],"skins")['skins'])
-    # Pick a trial the fixture hasn't already sent to the Blender. Use the
-    # requested lead skin whenever it is available, especially for custom jobs.
-    stock=re.findall(r'"([a-z_0-9]+)":\s*true', (ROOT/'Server/stock.go').read_text())
-    stock=[key for key in stock if not key.endswith('_meshy')]
+    # A requested skin is selectable only if the account has won with it.
     requested=[opts.skin,'sol','guest_fiddle','sumi','kite','guest_fox','dash','kiko']
     selected=[]
     for i,(_,s) in enumerate(accounts):
-        lost={r['id'] for r in request(s,'locker')['locker'] if r['wins']==0}
-        choice=requested[i]
-        if choice in lost and choice in stock:
-            choice=next(key for key in stock if key not in lost and key not in selected)
+        page=request(s,'locker?draw=1')
+        earned={r['id'] for r in page['locker'] if r['wins']>0}
+        choice=requested[i] if requested[i] in earned else page['assigned']['id']
+        if not choice:choice=sorted(earned)[0]
         selected.append(choice)
     entries=[]
     room=secrets.token_hex(16)

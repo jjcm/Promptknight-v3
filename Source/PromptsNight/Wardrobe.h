@@ -216,7 +216,7 @@ public:
     TSharedPtr<FNightRig> Receive(const FString& Id,const FString& Package,bool& Waiting);
     bool Rejected(const FString& Id) const;
     bool Loaded(const FString& Id) const {return Rigs.Contains(Id);}
-    void DressProp(UProceduralMeshComponent* Component,int Index,int Tier=0);
+    void DressProp(UProceduralMeshComponent* Component,int Index,int Tier=0,int Model=0);
     UMaterialInterface* FinishFor(int Tier);
     FVector Muzzle(int Index) const;
     bool Articulated() const {return Arsenal.Num()==21;}

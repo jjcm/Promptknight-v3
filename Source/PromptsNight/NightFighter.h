@@ -58,7 +58,10 @@ public:
     bool Alive() const { return Health>0 && Place==0; }
     bool Armed() const;
     bool ReadyToFire() const;
-    FNightGun WeaponStats() const {return NightRules::RankedGun(Gun,Gear.IsValidIndex(Gun)?Gear[Gun].Tier:0);}
+    FNightGun WeaponStats() const
+    {
+        return Gear.IsValidIndex(Gun)?NightRules::RankedGun(Gun,Gear[Gun].Tier,Gear[Gun].Variant):NightRules::Gun(Gun);
+    }
     float Speed() const;
     UNightMovement* Travel() const {return CastChecked<UNightMovement>(GetCharacterMovement());}
     uint16 Pace() const {return GetLocalRole()==ROLE_SimulatedProxy?TravelHint:Travel()->Hint();}
@@ -98,6 +101,8 @@ public:
     void Heal();
     void Cycle(int Slot);
     void Pickup(ANightSupply* Item);
+    bool DifferentModel(const ANightSupply& Item) const;
+    void RequestTrade(ANightSupply* Item,bool Confirm);
     void Hurt(float Amount,ANightFighter* Source,int Reason,FVector Point=FVector::ZeroVector,
               FVector Normal=FVector::ZeroVector,bool Critical=false);
     void Release();
@@ -110,7 +115,7 @@ public:
     bool CanTake(const ANightSupply& Item) const;
     ANightSupply* ClosestSupply(float Range=229) const;
     UFUNCTION(NetMulticast,Unreliable)
-    void BroadcastShot(int32 Kind,uint8 Tier,FVector_NetQuantize Start,FVector_NetQuantize End,FVector_NetQuantizeNormal Normal,int32 Entropy,ENightStrike Contact);
+    void BroadcastShot(int32 Kind,uint8 Tier,uint8 Variant,FVector_NetQuantize Start,FVector_NetQuantize End,FVector_NetQuantizeNormal Normal,int32 Entropy,ENightStrike Contact);
 
     UPROPERTY(VisibleAnywhere) TObjectPtr<UPerformer> Body;
     FVector SailVelocity=FVector::ZeroVector;
@@ -178,6 +183,13 @@ private:
     friend bool NightChecks::Construction(UWorld* World);
     friend struct FNightMotorCourse;
 #endif
+    void FindDuplicates();
+    void UpdateTrade();
+    bool CanReachSupply(const ANightSupply& Item,float Range) const;
+    void Collect(ANightSupply* Item,bool Trade);
+    TWeakObjectPtr<ANightSupply> TradeItem;
+    float TradeStart=-10,NextSweep=0;
+    bool TradeConfirmed=false;
     void ImpactTool();
     void FindToolPlane(struct FNightDrive& D);
     FVector ToolSpot=FVector::ZeroVector,ToolAxis=FVector::ZeroVector;

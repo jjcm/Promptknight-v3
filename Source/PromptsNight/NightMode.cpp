@@ -274,7 +274,7 @@ void ANightMode::Start(ANightPilot* Host,bool Training)
     Match->ForceNetUpdate();
     UE_LOG(LogTemp,Display,TEXT("Night launch %d humans on seed %d"),Pilots.Num(),Match->Seed);
 }
-ANightSupply* ANightMode::Supply(FVector At,int Index,const FNightSlot* Recovered)
+ANightSupply* ANightMode::Supply(FVector At,int Index,const FNightSlot* Recovered,int Variant)
 {
     if(!Match || (!Match->OnIsland() && Match->Phase!=ENightPhase::Countdown))return nullptr;
     const FTransform Where(FQuat::Identity,At+FVector(0,0,3));
@@ -282,11 +282,13 @@ ANightSupply* ANightMode::Supply(FVector At,int Index,const FNightSlot* Recovere
     if(Loot)
     {
         Loot->Kind=Index;
+        Loot->Cargo.Variant=Index<NightRules::Ammo?FMath::Clamp(Variant,0,NightRules::Variants-1):0;
         if(Recovered)
         {
             Loot->Cargo.Loaded=Recovered->Loaded;
             Loot->Cargo.Reserve=Recovered->Spare;
             Loot->Cargo.Tier=Recovered->Tier;
+            Loot->Cargo.Variant=Recovered->Variant;
         }
         Loot->FinishSpawning(Where);
         Items.Add(Loot);
@@ -485,7 +487,10 @@ void ANightMode::Death(ANightFighter* V,ANightFighter* Killer,int Cause)
     M.From=By;
     M.Cause=Cause;
     if(Killer && Cause<=NightRules::Sniper && Killer->Gear.IsValidIndex(Cause))
+    {
         M.Tier=Killer->Gear[Cause].Tier;
+        M.Variant=Killer->Gear[Cause].Variant;
+    }
     if(Match->Feed.Num()>=5)Match->Feed.RemoveAt(0);
     Match->Feed.Add(M);
     UE_LOG(LogTemp,Display,TEXT("Night finish #%d %s by %s (%d)"),V->Place,*M.Victim,*M.From,Cause);

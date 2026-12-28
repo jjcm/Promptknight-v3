@@ -1044,10 +1044,12 @@ bool UWardrobe::CheckPackage(const FString& Id, const TArray<uint8>& Data)
 
 // Immutable part geometry is shared between worlds and the background
 // skin loader. No objects or materials are created on the loader thread.
-static void ReadParts(TArray<FPropGeometry>& Arsenal)
+static void ReadParts(TArray<FPropGeometry>& Arsenal,int Model)
 {
     TArray<uint8> Raw;
-    if(!FFileHelper::LoadFileToArray(Raw,*(FPaths::ProjectContentDir()/TEXT("Wardrobe/Arsenal.pnw"))))return;
+    static constexpr const TCHAR* Names[]={TEXT("Wardrobe/Arsenal.pnw"),TEXT("Wardrobe/ArsenalB.pnw"),TEXT("Wardrobe/ArsenalC.pnw")};
+    static_assert(UE_ARRAY_COUNT(Names)==NightRules::Variants);
+    if(!FFileHelper::LoadFileToArray(Raw,*(FPaths::ProjectContentDir()/Names[Model])))return;
     ReefFiles::FReader In(Raw);
     if(In.Left()<4)return;
     const uint8* Header=In.Take(4);
@@ -1090,12 +1092,13 @@ static void ReadParts(TArray<FPropGeometry>& Arsenal)
 namespace ReefFiles
 {
     static FCriticalSection PartsGuard;
-    static TArray<FPropGeometry> Parts;
-    static TConstArrayView<FPropGeometry> ReadArsenal()
+    static TArray<FPropGeometry> Parts[NightRules::Variants];
+    static TConstArrayView<FPropGeometry> ReadArsenal(int Model=0)
     {
         FScopeLock Lock(&PartsGuard);
-        if(Parts.IsEmpty())ReadParts(Parts);
-        return Parts;
+        Model=FMath::Clamp(Model,0,NightRules::Variants-1);
+        if(Parts[Model].IsEmpty())ReadParts(Parts[Model],Model);
+        return Parts[Model];
     }
 }
 
@@ -1179,6 +1182,9 @@ bool ReefFiles::FBody::Prepare(const FString& Id,bool Render,const FString& Pack
         Body.Rig->SwingHull.Bind(*Body.Rig);
         Body.Rig->Riser.Bind(*Body.Rig);
         const auto Arsenal=ReadArsenal();
+        // Decode alternate prop kits once during background skin preparation,
+        // before the first chest. They share the same rig and muzzle sockets.
+        if(Render)for(int Model=1;Model<NightRules::Variants;++Model)ReadArsenal(Model);
         if(Arsenal.Num()>=6)
         {
             auto& Harness=Body.Rig->Harness;
@@ -1375,11 +1381,12 @@ UMaterialInterface* UWardrobe::FinishFor(int Tier)
 {
     return Finishes.IsValidIndex(Tier)?Finishes[Tier].Get():(Finishes.IsEmpty()?nullptr:Finishes[0].Get());
 }
-void UWardrobe::DressProp(UProceduralMeshComponent* Component,int Index,int Tier)
+void UWardrobe::DressProp(UProceduralMeshComponent* Component,int Index,int Tier,int Model)
 {
     LoadArsenal();
     if(!Arsenal.IsValidIndex(Index))return;
-    const FPropGeometry& G=Arsenal[Index];
+    const auto Shapes=Model>0?ReefFiles::ReadArsenal(Model):Arsenal;
+    const FPropGeometry& G=Shapes.IsValidIndex(Index)?Shapes[Index]:Arsenal[Index];
     Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Component->SetGenerateOverlapEvents(false);
     Component->CreateMeshSection_LinearColor(0,G.Positions,G.Triangles,G.Normals,G.Surface,G.Plane,G.Height,{},G.Colors,{},false,false);

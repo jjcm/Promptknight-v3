@@ -11,7 +11,9 @@ void FUI::Collection()
 {
     const int Tab=P.LockerTab;
     const bool Records=Tab==2;
-    const auto Choices=Book.Available(Tab==1);
+    TArray<FString> Choices;
+    if(Tab==1)Choices=Book.Available(true);
+    else if(Tab==0 && !Book.Assigned().IsEmpty())Choices.Add(Book.Assigned());
     int Count=Records?Book.Results.Num():Choices.Num();
     int Limit=Records?5:8;
     int Pages=FMath::Max(1,(Count+Limit-1)/Limit);
@@ -25,7 +27,7 @@ void FUI::Collection()
         Book.Tags,Book.Tags==1?TEXT("elimination"):TEXT("eliminations"));
     Text(Stats,X+4,227,22,Sea);
     const TCHAR* Tags[]={TEXT("available"),TEXT("owned"),TEXT("records")};
-    FString Tabs[]={TEXT("Available"),FString::Printf(TEXT("Kept  %d"),Book.GallerySize()),TEXT("History")};
+    FString Tabs[]={TEXT("Your draw"),FString::Printf(TEXT("Kept  %d"),Book.GallerySize()),TEXT("History")};
     for(int J=0;J<3;++J)
     {
         double TX=X+J*185;
@@ -37,9 +39,9 @@ void FUI::Collection()
     if(!Count)
     {
         Sign(Tab==1?Crown:Star,X+48,415,68,Sun);
-        Text(Tab==1?TEXT("Your first trophy awaits"):Records?TEXT("No matches yet"):TEXT("Out of trials"),X+104,395,28,Paper);
+        Text(Tab==1?TEXT("Your first trophy awaits"):Records?TEXT("No matches yet"):TEXT("No skin waiting"),X+104,395,28,Paper);
         Text(Tab==1?TEXT("Win a match to keep the skin you wore."):Records?TEXT("Your last 64 results will appear here."):
-             TEXT("Draw a skin or try a new prompt."),X+104,435,20,Soft,Normal,Left,479);
+             TEXT("Use a kept skin or try a new prompt."),X+104,435,20,Soft,Normal,Left,479);
     }
     for(int I=0;I<Limit && Start+I<Count;++I)
     {
@@ -62,7 +64,14 @@ void FUI::Collection()
             const auto& K=Choices[Index];
             const auto& Model=*Book.Find(K);
             double PX=X+(I%4)*153+3,Y=359+(I/4)*177;
-            Portrait(K,PX,Y,128,K==Book.Selected,TEXT("wear.")+K);
+            Portrait(K,PX,Y,128,K==Book.Selected,Model.Kept()?TEXT("wear.")+K:FString());
+            if(Tab==0)
+            {
+                Text(TEXT("A single match"),X+161,391,28,Sea,Bold,Left,421);
+                Text(TEXT("Win to add this skin to your locker."),X+161,429,20,Paper,Normal,Left,419);
+                Text(TEXT("Lose and it goes to the Blender."),X+161,458,20,Soft,Normal,Left,419);
+                Text(TEXT("Practice keeps this draw intact."),X+161,505,18,Soft,Normal,Left,419);
+            }
             if(Model.Kept())
             {
                 Disk(PX+110,Y+17,19,Night);
@@ -77,7 +86,8 @@ void FUI::Collection()
         if(P.LockerPage<Pages-1)Small(TEXT("locker_next"),Next,X+413,721,36);
         Text(FString::Printf(TEXT("Page %d of %d"),P.LockerPage+1,Pages),X+287,721,19,Soft,Bold,Center);
     }
-    Button(TEXT("blend"),TEXT("BLENDER DRAW"),X+2,777,278,63,true,Shuffle);
+    const bool Switch=!Book.Assigned().IsEmpty() && Book.Assigned()!=Book.Selected;
+    Button(Switch?TEXT("blend"):TEXT("play"),Switch?TEXT("USE DRAW"):TEXT("BACK TO LOBBY"),X+2,777,278,63,true,Switch?Shuffle:Back);
     Button(TEXT("prompt"),TEXT("New skin"),X+303,777,265,63,false,Wand,!P.Forge->Busy());
     Tap(TEXT("rotate"),699,121,849,545);
     if(const auto* Now=Book.Find(Book.Selected))
@@ -181,8 +191,11 @@ void FUI::Room()
     MatchCount(X,855,false);
     Tap(TEXT("rotate"),698,122,830,557);
     Text(P.SkinName().ToUpper(),1075,726,52,Paper,Tall,Center,396,2);
-    Small(TEXT("prev"),Prev,831,728,52);
-    Small(TEXT("next"),Next,1319,728,52);
+    if(Book.Available().Num()>1)
+    {
+        Small(TEXT("prev"),Prev,831,728,52);
+        Small(TEXT("next"),Next,1319,728,52);
+    }
     Text(P.Status(),1075,773,20,Lime,Bold,Center);
 }
 }

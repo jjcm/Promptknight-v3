@@ -68,7 +68,19 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
             return A;
         };
         Close=Attenuation(340.f,2040.f,1360.f);
-        Far=Attenuation(620.f,NightRules::ShotRange-620.f,950.f);
+        Far=Attenuation(620.f,NightRules::ShotRange-620.f,650.f);
+        // A single gain curve. Applying another manual inverse-distance
+        // multiplier here used to bury reports under the island ambience.
+        auto& Field=Far->Attenuation;
+        Field.bEnableLogFrequencyScaling=true;
+        Field.LPFRadiusMin=1300.f;
+        Field.LPFRadiusMax=NightRules::ShotRange*.86f;
+        Field.LPFFrequencyAtMin=17500.f;
+        Field.DistanceAlgorithm=EAttenuationDistanceModel::Custom;
+        auto* Curve=Field.CustomAttenuationCurve.GetRichCurve();
+        for(const FVector2f Stop : {FVector2f(0,1),FVector2f(.04f,.69f),FVector2f(.18f,.40f),
+            FVector2f(.42f,.23f),FVector2f(.80f,.135f),FVector2f(.94f,.08f),FVector2f(1,0)})
+            Curve->SetKeyInterpMode(Curve->AddKey(Stop.X,Stop.Y),RCIM_Linear);
         // Steps are gone at the same 24 m as before. They keep more of their
         // treble on the way, which is where one floor differs from another.
         Stride=Attenuation(420.f,1960.f,3400.f);
@@ -93,6 +105,7 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
         for(int Slot=0;Slot<5;++Slot)
         {
             for(const TCHAR* Prefix:{TEXT("Distant"),TEXT("Shot")})Add(FString(Prefix)+FString::FromInt(Slot));
+            for(const TCHAR* Tail:{TEXT("B"),TEXT("C")})Add(FString::Printf(TEXT("Shot%d%s"),Slot,Tail));
             for(const TCHAR* Prefix:NightFootfall::Shoes)Add(FString(Prefix)+FString::FromInt(Slot));
             for(int I=0;I<NightFootfall::Count;++I)
             {
@@ -295,7 +308,7 @@ void UNightSound::Range(FVector Point,FName Key,float Gain,float Pitch,bool Long
     if(D>(LongRange?NightRules::ShotRange:2380.f))return;
     if(auto* Sound=Load(Key))
     {
-        float Trim=1.f/(1.f+D/(LongRange?3320.f:1754.f));
+        const float Trim=LongRange?1.f:1.f/(1.f+D/1754.f);
         UGameplayStatics::SpawnSoundAtLocation(this,Sound,Point,FRotator::ZeroRotator,
             Gain*Trim*EffectsGain,Pitch,0.f,LongRange?Far.Get():Close.Get());
     }
@@ -396,17 +409,27 @@ void UNightSound::Contact(const ANightFighter* Source,const FString& Wave,FVecto
     }
 }
 
-void UNightSound::Shot(const ANightFighter* Source,int Kind,FVector Point,FVector Impact,ENightStrike Contact,int Seed)
+void UNightSound::Shot(const ANightFighter* Source,int Kind,int Variant,FVector Point,FVector Impact,ENightStrike Contact,int Seed)
 {
     if(!Active || (!CameraEar && !Focus.IsValid()) || EffectsGain<.0005f || Kind<0 || Kind>4)return;
     FRandomStream Variations(Seed);
     const float Pitch=Variations.FRandRange(.966f,1.039f);
     const bool Local=Source==Focus.Get();
-    const bool Distant=!Local && FVector::DistSquared(Ear,Point)>FMath::Square(double(NightRules::DistantShot));
-    const auto Key=FName(*FString::Printf(TEXT("%s%d"),Distant?TEXT("Distant"):TEXT("Shot"),Kind));
-    const float Gains[5]={.593f,.43f,.51f,.74f,.86f};
-    if(Local)Play(Key,Gains[Kind],Pitch);
-    else Range(Point,Key,Gains[Kind]*(Distant?.94f:.91f),Pitch,true);
+    constexpr float Gains[]={.78f,.56f,.64f,.81f,.90f};
+    static_assert(UE_ARRAY_COUNT(Gains)==NightRules::Ammo);
+    const float Blend=Local?0.f:float(FMath::SmoothStep(4500.,11000.,FVector::Dist(Ear,Point)));
+    if(Blend<1.f)
+    {
+        const TCHAR* Suffix=Variant==1?TEXT("B"):Variant==2?TEXT("C"):TEXT("");
+        const auto Key=FName(*FString::Printf(TEXT("Shot%d%s"),Kind,Suffix));
+        if(Local)Play(Key,Gains[Kind],Pitch);
+        else Range(Point,Key,Gains[Kind]*(1.f-Blend)*.93f,Pitch,true);
+    }
+    if(Blend>0.f)
+    {
+        const auto Key=FName(*FString::Printf(TEXT("Distant%d"),Kind));
+        Range(Point,Key,Gains[Kind]*Blend*.93f,Pitch,true);
+    }
     // Panel damage already plays the surface-specific strike or break
     // for the whole group. Never layer a second ricochet over that sound.
     if(Contact==ENightStrike::Metal || Contact==ENightStrike::Dirt)
