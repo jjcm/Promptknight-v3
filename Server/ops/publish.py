@@ -224,7 +224,7 @@ def unpack(file,where,platform):
         bundle.extractall(where,filter="data")
     return where/"PromptKnight"
 
-def make_delta(path,item,platform,previous,*,dry=False):
+def make_delta(path,item,platform,previous,*,dry=False,history=None):
     # Only generate a patch against bytes users actually downloaded.
     old=previous["version"]
     new=item["version"]
@@ -246,6 +246,10 @@ def make_delta(path,item,platform,previous,*,dry=False):
         patch=scratch/"patch"
         args=["go","run","./cmd/pkdelta","-platform",platform,"-from",old,"-to",new,
               "-before",src,"-after",target,"-out",patch]
+        if history is not None:
+            route=scratch/"history.json"
+            route.write_text(json.dumps(history,separators=(',',':')))
+            args.extend(["-history",route])
         if item.get("notarized"):args.append("-notarized")
         if dry:args.append("-test")
         subprocess.run(args,cwd=ROOT/"Server",check=True)

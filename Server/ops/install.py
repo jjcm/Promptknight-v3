@@ -7,7 +7,7 @@ os.chdir(inbox)
 os.umask(0o022)
 assert os.geteuid()==0 and re.fullmatch(r"/tmp/pk-[a-zA-Z0-9]+",str(inbox))
 tag,mode=sys.argv[1:]
-assert re.fullmatch(r"[a-f0-9]{24}",tag) and mode in ("site","full")
+assert re.fullmatch(r"[a-f0-9]{24}",tag) and mode in ("site","full","service")
 def run(*cmd):
     subprocess.run(cmd,check=True)
 def install(src,dest,perms="0644"):
@@ -70,6 +70,31 @@ base.mkdir(exist_ok=True)
 releases=base/"releases"
 releases.mkdir(exist_ok=True)
 release=releases/tag
+if mode=="service":
+    # No database migration, site, systemd, proxy or credential rewrite.
+    # Release directories and the old target stay available for rollback.
+    import fcntl
+    current=base/"current"
+    assert current.is_symlink() and (current/"promptknight").is_file()
+    prior=current.resolve()
+    assert prior.parent==releases and (base/"site"/"index.html").is_file()
+    with (base/"change.lock").open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        run("/usr/bin/python3","-I","-B",str(inbox/"idle.py"))
+        assert current.resolve()==prior
+        release.mkdir()
+        install("promptknight",release/"promptknight","0755")
+        switch(current,release)
+        try:
+            run("systemctl","restart","promptknight.service")
+            if not healthy():raise RuntimeError("Service startup failed")
+        except Exception:
+            switch(current,prior)
+            run("systemctl","restart","promptknight.service")
+            if not healthy():raise RuntimeError("Service rollback failed")
+            raise
+    print("Ready",tag,mode)
+    sys.exit()
 release.mkdir()
 shutil.copytree(inbox/"site",release/"site")
 for f in (release/"site").rglob("*"):

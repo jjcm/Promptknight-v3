@@ -1,0 +1,31 @@
+{
+  "fromVersion": "0.7.0",
+  "version": "0.7.2",
+  "builds": [
+    {
+      "platform": "mac",
+      "directBytes": 25681557,
+      "deltaSHA256": "554584e4761bad672c569317ec35db5c0b3ed16c27103dcdf61e8ddce09a53e6",
+      "previousRouteBytes": 42794509,
+      "identicalTarget": true,
+      "publicHelper": true,
+      "launchLogSHA256": "930bab72f671b1cb85a10b1b1486b04526950af0cfb1cb05a4d3177738bd404b",
+      "appliedAndInLobbySeconds": 14.614,
+      "rollback": true,
+      "rollbackLogSHA256": "1b535a0e4940199997a2ce9a45dff3d7e33b12292cd7651dc574915262b82799"
+    },
+    {
+      "platform": "linux",
+      "directBytes": 19618515,
+      "deltaSHA256": "b84db1f608644fc98e0a08061e8ed158bd32935ec1be16da27925473100cbad0",
+      "previousRouteBytes": 35922864,
+      "identicalTarget": true,
+      "publicHelper": true,
+      "launchLogSHA256": "3f910fa6c66548bacb231fded122fcec89bbbbe3d4361896abcaa553fa3d53a2",
+      "appliedAndInLobbySeconds": 20.41,
+      "rollback": true,
+      "rollbackLogSHA256": "68bbc221d6e3d562bdd27771726b8d031cc7dd28e07498a24842a8089892330c"
+    }
+  ],
+  "scope": "Shipped helpers fetched signed direct patches over HTTPS in disposable profiles. Timings begin after download. The Mac app was locally signed. Linux used software Vulkan. Rollback checks simulate a failed launch after installing the complete signed patch."
+}

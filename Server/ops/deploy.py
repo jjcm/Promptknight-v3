@@ -36,15 +36,18 @@ def pack(mode):
         def add(path,name):
             assert path.is_file() and not path.is_symlink() and re.fullmatch(r"[a-zA-Z0-9_\-/\.]+",name)
             out.add(path,arcname=name,recursive=False)
+        add(SERVER/"ops/install.py","install.py")
+        if mode!="site":
+            add(OPS/"promptknight","promptknight")
+        if mode=="service":
+            add(SERVER/"ops/idle.py","idle.py")
         folder=SERVER/"site"
-        assert (folder/"index.html").exists()
-        for path in folder.rglob("*"):
+        if mode!="service":assert (folder/"index.html").exists()
+        for path in (folder.rglob("*") if mode!="service" else ()):
             if path.is_dir() or path.name.startswith("."):continue
             assert path.suffix in {".html",".css",".js",".png",".webp",".jpg",".ttf",".txt",".woff2",".svg",".mp4",".ico",".webmanifest"}
             add(path,str(path.relative_to(SERVER)))
-        add(SERVER/"ops/install.py","install.py")
         if mode=="full":
-            add(OPS/"promptknight","promptknight")
             for name in ("promptknight.service","promptknight.caddy"):add(SERVER/"ops"/name,name)
             payload=settings()
             desc=tarfile.TarInfo("config")
@@ -54,7 +57,7 @@ def pack(mode):
     return data.getvalue()
 def main(mode):
     os.umask(0o077)
-    if mode=="full":
+    if mode!="site":
         roster={line.split(',')[0] for line in (ROOT/"Content/Wardrobe/Exposure.pnt").read_text().splitlines()}
         assert roster==set(re.findall(r'"([a-z0-9_]+)":\s*true',(SERVER/"stock.go").read_text())), "Synchronize the staged skin catalog first"
         subprocess.run(["go","test","-timeout","90s","./..."],cwd=SERVER,check=True)
@@ -71,5 +74,5 @@ def main(mode):
         run(f"python3 -I -c 'import shutil;shutil.rmtree(\"{remote}\")'")
 if __name__=="__main__":
     p=argparse.ArgumentParser()
-    p.add_argument("mode",choices=("full","site"))
+    p.add_argument("mode",choices=("full","site","service"))
     main(p.parse_args().mode)

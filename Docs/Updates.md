@@ -8,7 +8,7 @@ The game checks for updates on the Play screen. If there’s a newer version it 
 
 Choose **Restart for** and the version number when you’re ready. Finish locker sync and leave any party first. Allow enough space beside the game for another copy and in your cache for the download. The installation stays in the same place. Account data, locally saved preferences and downloaded skins stay outside the installation.
 
-If a few releases have shipped since you last played, the updater offers them in order. The next step becomes available once the updated app is running. Players on different game protocols need compatible builds to queue together.
+If you missed a few releases, the service can offer one patch that skips intermediate restarts. When a direct patch is unavailable, the game offers the next verified step. A patch you already have ready still works. Players on different game protocols need compatible builds to queue together.
 
 **Update from site** opens the [download page](https://promptknight.fun/). Choose this option if your copy has been modified or the helper has restored the previous version. Extract the new release into its own location. Avoid merging the contents of two versions.
 
@@ -32,7 +32,14 @@ The patch steadies the transition into and out of a sniper scope near ledges. It
 | Apple silicon Mac | 1,197.5 MB | 16.45 MB | 1.37% | 14.90 s |
 | Linux x86-64 | 1,146.2 MB | 16.74 MB | 1.46% | 20.31 s |
 
-[The public updater tests](../Proof/Validation/Online/Updates072.json) used copies of the game on each platform. The original 0.7.1 helpers downloaded and verified both patches. Each updated installation matched the tested release and reached the lobby. The clock starts after download. The Mac app was locally signed and Linux used software Vulkan. Separate 0.7.0 installations also updated to 0.7.1 after 0.7.2 went live.
+[The public updater tests](../Proof/Validation/Online/Updates072.json) used copies of the game on each platform. The original 0.7.1 helpers downloaded and verified both patches. Each updated installation matched the tested release and reached the lobby. The clock starts after download. The Mac app was locally signed and Linux used software Vulkan. After 0.7.2 went live we also tested the original 0.7.0 to 0.7.1 route.
+
+[Direct upgrade tests](../Proof/Validation/Online/Direct072.json) then took both original 0.7.0 helpers to 0.7.2 with **one restart**. Installation hashes matched the two-step route. On disposable copies of both games we also forced a failed startup after the swap. Each platform restored the full original installation.
+
+| From 0.7.0 to 0.7.2 | Two downloads | Direct download | Apply and reach lobby |
+| --- | ---: | ---: | ---: |
+| Apple silicon Mac | 42.79 MB | 25.68 MB | 14.61 s |
+| Linux x86-64 | 35.92 MB | 19.62 MB | 20.41 s |
 
 ## Public 0.7.1 update
 
@@ -67,10 +74,29 @@ The release signing seed belongs in a private 0600 file outside the repository, 
 ```sh
 (cd Server && go test -race -count=1 ./... && go run ./cmd/pkdelta -keycheck)
 .venv/bin/python Server/ops/test_publish.py
+.venv/bin/python Server/ops/test_direct.py
+.venv/bin/python Server/ops/test_idle.py
 node --test Server/ops/test_assets.mjs
 ```
 
 Stage a tested release, then use the regular publish command for that platform. From 0.7.0 onwards, the publisher checks the previous archive against the live receipt, generates a patch, reconstructs and verifies the target in a scratch directory and signs the step. It uploads the full install for new players and the patch for existing ones. The public manifest only becomes available once its destination is promoted. The final check downloads the published patch and compares its length and SHA-256. Never reuse a live version number for a different build.
+
+### Optional direct updates
+
+Once the normal route is public, list its versions in order. Keep both endpoint archives and each signed adjacent manifest. For 0.7.2 we used these commands on each platform, substituting `linux` for `mac` for the Linux test.
+
+```sh
+.venv/bin/python Server/ops/direct.py stage mac 0.7.0 0.7.1 0.7.2
+(cd Server && PK_TEST_FROM=0.7.0 PK_TEST_BEFORE="$BEFORE" PK_TEST_DELTA="$PATCH" \
+  go test ./cmd/pkupdate -run '^TestStagedRollback$' -v -count=1)
+.venv/bin/python Server/ops/direct.py publish mac 0.7.0 0.7.1 0.7.2
+```
+
+Supply the absolute path to the old installation as `BEFORE` and the signed local .pkd as `PATCH`. Leave the .json sidecar beside it. The builder and the service verify two to four adjacent signatures, matching installed trees at every step, distribution status and a smaller download. The service keeps the historical steps and can still serve an earlier patch by its signed digest during a promotion. A missing or invalid shortcut falls back to the best verified route.
+
+`Server/ops/deploy.py service` deploys the companion binary independently of the web files and settings. This mode requires a healthy previous service. It uses a local HTTPS request to distinguish the proxy's HTTP connection from a busy relay, aborts when unable to establish a quiet interval and restores the previous binary if startup fails. This is a point-in-time check. Use a quiet deployment window since parties are held in memory.
+
+### Test a candidate
 
 To rehearse a real replacement without a live release, extract the previous and candidate archives into separate directories on the target platform. Supply the two absolute **application directory** paths and the old version. The opt-in test copies the old app to a temporary directory, builds a patch with a disposable key, serves it on loopback, installs it and starts the actual updated game in a fresh offscreen profile. Linux hosts with software Vulkan can set `PK_TEST_LVP` to the ICD file. Set `PK_TEST_NOTARIZED=1` when checking a notarized Mac candidate.
 

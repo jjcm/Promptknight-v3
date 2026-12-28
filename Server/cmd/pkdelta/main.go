@@ -48,6 +48,7 @@ func run() error {
 	before := flag.String("before", "", "source application directory")
 	after := flag.String("after", "", "tested target application directory")
 	output := flag.String("out", "", "delta filename, also writes a .json sidecar")
+	prior := flag.String("history", "", "signed adjacent release manifests for a direct update")
 	test := flag.Bool("test", false, "use a disposable key to measure an unpublished delta")
 	pin := flag.Bool("keycheck", false, "check the offline key against the embedded verifier")
 	flag.Parse()
@@ -84,6 +85,11 @@ func run() error {
 		return err
 	}
 	fmt.Printf("Rebuilt and checked every file and executable bit in %v\n", time.Since(t).Round(time.Millisecond))
+	if *prior != "" {
+		if err = history(*prior, manifest, pkpatch.Public()); err != nil {
+			return err
+		}
+	}
 	body, err := manifest.Sign(priv)
 	if err != nil {
 		return err
