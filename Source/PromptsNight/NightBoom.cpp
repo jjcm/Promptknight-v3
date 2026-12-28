@@ -10,8 +10,7 @@
 // Both the fire ray and the local player derive the same position.
 FVector NightBoom::KeepFrame(const ANightFighter& Hero,FRotator Look,const FNightView& Plan,FVector Eye)
 {
-    if(Hero.Gliding || !Hero.Alive() || Hero.Winner || !Hero.Body || !Hero.Body->Rig ||
-       (Hero.Gun==NightRules::Sniper && Hero.LocalZoom>.85f))return Eye;
+    if(Hero.Gliding || !Hero.Alive() || Hero.Winner || !Hero.Body || !Hero.Body->Rig)return Eye;
     const FVector Forward=Look.Vector();
     const FVector Right=FRotationMatrix(Look).GetUnitAxis(EAxis::Y);
     const FVector Up=FRotationMatrix(Look).GetUnitAxis(EAxis::Z);
@@ -22,7 +21,7 @@ FVector NightBoom::KeepFrame(const ANightFighter& Hero,FRotator Look,const FNigh
     const double Squeezed=(1.-FMath::SmoothStep(.24,.74,Depth/Plan.Arm))*
         (1.-FMath::SmoothStep(.83,1.,Offset/Plan.Offset));
     if(Squeezed<.001 && Offset>=Plan.Offset-1. && !Vault)return Eye;
-    const bool Occluded=Hero.HidesWearer(Eye,Look);
+    const bool Occluded=Hero.ClipsWearer(Eye,Look);
     if(!Occluded && Depth>122.)return Eye;
     const FCollisionQueryParams Q(SCENE_QUERY_STAT(ShoulderRescue),false,&Hero);
     auto Clear=[&](FVector From,FVector To,double Margin)
@@ -50,8 +49,8 @@ FVector NightBoom::KeepFrame(const ANightFighter& Hero,FRotator Look,const FNigh
     const FVector Back=Result(Shift,Length);
     const double Gain=FMath::SmoothStep(0.,74.,(Eye-Back)|Forward);
     const FVector Full=Clear(Top,FMath::Lerp(Eye,Back,Squeezed*Gain),14.);
-    if(!Hero.HidesWearer(Full,Look) && (!Vault || ((Top-Full)|Forward)>98.))return Full;
-    if(!Hero.HidesWearer(Back,Look) && (!Vault || ((Top-Back)|Forward)>98.))return Back;
+    if(!Hero.ClipsWearer(Full,Look) && (!Vault || ((Top-Full)|Forward)>98.))return Full;
+    if(!Hero.ClipsWearer(Back,Look) && (!Vault || ((Top-Back)|Forward)>98.))return Back;
     // A jamb can block the diagonal from the pivot. Search on its near
     // side with the camera lifted in screen space, shortening the arm
     // only as far as it has to go. Keep weapon zoom and direction intact.
@@ -59,7 +58,7 @@ FVector NightBoom::KeepFrame(const ANightFighter& Hero,FRotator Look,const FNigh
     for(double High:{.67,1.,1.32})
     {
         const FVector Raised=Result(Right*(Room*Side)+Up*(Lift*High),Length);
-        if(((Top-Raised)|Forward)>57. && !Hero.HidesWearer(Raised,Look))return Raised;
+        if(((Top-Raised)|Forward)>57. && !Hero.ClipsWearer(Raised,Look))return Raised;
     }
     if(!Occluded)return Eye;
     // Tails, tentacles and broad wings at steep pitch can be wider in
@@ -68,7 +67,7 @@ FVector NightBoom::KeepFrame(const ANightFighter& Hero,FRotator Look,const FNigh
     for(double Scale:{.28,.35,.42})
     {
         const FVector Above=Result(Up*(Plan.Arm*Scale),Plan.Arm);
-        if(((Top-Above)|Forward)>.69*Plan.Arm && !Hero.HidesWearer(Above,Look))return Above;
+        if(((Top-Above)|Forward)>.69*Plan.Arm && !Hero.ClipsWearer(Above,Look))return Above;
     }
     // At a sharp inside corner there may be no legal backwards path.
     // Sweep a final, close path parallel to the wall beside the face.
@@ -76,7 +75,7 @@ FVector NightBoom::KeepFrame(const ANightFighter& Hero,FRotator Look,const FNigh
     {
         const FVector Start=Clear(Top,Top+Shoulder+Up*(High*Lift),14.);
         const FVector Near=Clear(Top,Clear(Start,Start-Forward*FMath::Min(119.,Length),14.),14.);
-        if(!Hero.HidesWearer(Near,Look))return Near;
+        if(!Hero.ClipsWearer(Near,Look))return Near;
     }
     return Eye;
 }
@@ -88,15 +87,17 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
 {
     const FVector Top=Hero.GetMesh()->GetComponentLocation()+FVector(0,0,Plan.Height);
     const FVector Forward=Look.Vector();
-    const double Step=Dt*749.;
-    // The same point can be comfortably inside the walking frame yet
-    // completely off screen on a rifle. Test inside the actual sight cone,
-    // leaving 7% for motion as the gun comes up. The scoped view is exempt.
-    const double HalfWidth=Hero.LocalZoom<=.001f?.82:.93*FMath::Tan(FMath::DegreesToRadians(
-        .5*FMath::Lerp(83.f,Hero.WeaponStats().Lens,Hero.LocalZoom)));
-    const double SafeDepth=251.*(.82/HalfWidth);
     const auto* Movement=Hero.GetCharacterMovement();
     const bool Landing=Dt>0. && Hero.LocalZoom>.08f && Movement && Movement->IsFalling() && Movement->Velocity.Z<=0.;
+    const bool Scoped=Hero.Gun==NightRules::Sniper && Hero.LocalZoom>.85f;
+    const double Step=Dt*749.;
+    // Keep space for the silhouette as the lens opens back up. Trying
+    // to squeeze the entire rig into the magnified optic can push the
+    // camera several metres off its shoulder. The actual FOV is unchanged.
+    const float Framing=Hero.Gun==NightRules::Sniper?FMath::Min(Hero.LocalZoom,.68f):Hero.LocalZoom;
+    const double HalfWidth=Framing<=.001f?.82:.93*FMath::Tan(FMath::DegreesToRadians(
+        .5*FMath::Lerp(83.f,Hero.WeaponStats().Lens,Framing)));
+    const double SafeDepth=251.*(.82/HalfWidth);
     if(!Landing && ((Top-Goal)|Forward)>SafeDepth && (Prior-Goal).SizeSquared()<=Step*Step)return Goal;
     const FVector Right=FRotationMatrix(Look).GetUnitAxis(EAxis::Y);
     const FVector Up=FRotationMatrix(Look).GetUnitAxis(EAxis::Z);
@@ -138,16 +139,19 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
         // retracts. Holding out for a wider shot here delays the move
         // until the parapet forces an abrupt correction.
         const double Target=Folding?.75:1.;
-        const double Fill=((Top-At)|Forward)>SafeDepth?1.:
+        const double Visible=((Top-At)|Forward)>SafeDepth?1.:
             FMath::Min(1.,Hero.Body->FrameFill(At,Look,HalfWidth)/Target);
+        // The overlay covers the wearer. Prefer to keep their shoulder
+        // in the wider frame, but do not snap across a column to do so.
+        const double Fill=Scoped?.78+.22*Visible:Visible;
         if(Fill<=0.)return false;
         const double Travel=Dt>0.?FVector::Dist(Prior,At):0.;
         const double Excess=FMath::Max(0.,Travel-SoftLimit);
         const double Score=Fill*(1.-.42*FMath::SmoothStep(0.,47.,Excess))-.00038*Excess;
-        if(Score<=Quality || Hero.HidesWearer(At,Look))return false;
+        if(Score<=Quality || Hero.ClipsWearer(At,Look))return false;
         Quality=Score;
         Best=At;
-        return Fill>=1. && Excess<.01;
+        return (Fill>=1. || (Scoped && Visible>=.4)) && Excess<.01;
     };
     // Look one short fall ahead. A wide shoulder can be clear above a
     // parapet until the final few centimetres of a drop, then need to
@@ -159,7 +163,7 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
         const FVector Foot=Top-FVector(0.,0.,Plan.Height);
         const FVector Ahead=Foot+Horizontal*.19;
         FHitResult Ground;
-        if(Hero.GetWorld()->LineTraceSingleByChannel(Ground,Ahead+FVector(0,0,8.),Ahead-FVector(0,0,152.),
+        if(Hero.GetWorld()->LineTraceSingleByChannel(Ground,Ahead+FVector(0,0,8.),Ahead-FVector(0,0,Scoped?216.:152.),
             ECC_Camera,Q) && !Ground.bStartPenetrating && Ground.Normal.Z>.52 && Ground.Location.Z<Foot.Z)
         {
             const double Gap=Foot.Z-Ground.Location.Z;

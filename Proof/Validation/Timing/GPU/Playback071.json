@@ -1,0 +1,87 @@
+{
+  "builds": [
+    "Mac Development",
+    "Mac Shipping"
+  ],
+  "limits": {
+    "mean_rgb": 0.01,
+    "percent_above_20": 0.01
+  },
+  "source": "Private synthetic Unreal recordings",
+  "totals": {
+    "frames": 6648,
+    "identical_png": 5826,
+    "identical_rgb": 5826,
+    "flagged": 0
+  },
+  "comparisons": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "shots": [
+        "moving",
+        "recover",
+        "tool",
+        "turn",
+        "wins"
+      ],
+      "subjects": {
+        "mantis": {
+          "frames": 1662,
+          "identical_png": 1442,
+          "identical_rgb": 1442,
+          "flagged": 0,
+          "max_mean_rgb": 0.0001495,
+          "max_channel": 67,
+          "max_pixels_above_20": 6,
+          "max_percent_above_20": 0.00028935
+        },
+        "beetle": {
+          "frames": 1662,
+          "identical_png": 1615,
+          "identical_rgb": 1615,
+          "flagged": 0,
+          "max_mean_rgb": 3.954e-05,
+          "max_channel": 69,
+          "max_pixels_above_20": 2,
+          "max_percent_above_20": 9.645e-05
+        }
+      }
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "shots": [
+        "moving",
+        "recover",
+        "tool",
+        "turn",
+        "wins"
+      ],
+      "subjects": {
+        "jellyfish": {
+          "frames": 1662,
+          "identical_png": 1271,
+          "identical_rgb": 1271,
+          "flagged": 0,
+          "max_mean_rgb": 1.077e-05,
+          "max_channel": 5,
+          "max_pixels_above_20": 0,
+          "max_percent_above_20": 0.0
+        },
+        "bulldog": {
+          "frames": 1662,
+          "identical_png": 1498,
+          "identical_rgb": 1498,
+          "flagged": 0,
+          "max_mean_rgb": 1.77e-06,
+          "max_channel": 3,
+          "max_pixels_above_20": 0,
+          "max_percent_above_20": 0.0
+        }
+      }
+    }
+  ]
+}

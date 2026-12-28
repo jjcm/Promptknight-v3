@@ -1,4 +1,8 @@
 #include "NightPilot.h"
+#if PLATFORM_LINUX
+#include "RHI.h"
+#include "HAL/IConsoleManager.h"
+#endif
 #include "NightChest.h"
 #include "NightProfiling.h"
 #include "Components/PrimitiveComponent.h"
@@ -67,7 +71,22 @@ bool ANightPilot::IsReview() const
 void ANightPilot::BeginPlay()
 {
     Super::BeginPlay();
-    if(!IsLocalController() || IsReview())return;
+    if(!IsLocalController())return;
+#if PLATFORM_LINUX
+    // A 135-row quarter-resolution bloom surface on software Vulkan can
+    // leak bright bands below the stage. Keep the four wider glow layers.
+    // Apply before saving the Quality preset, including in offline reviews.
+    if(GRHIAdapterName.Contains(TEXT("llvmpipe")))
+    {
+        auto* Glow=IConsoleManager::Get().FindConsoleVariable(TEXT("r.BloomQuality"));
+        if(Glow && Glow->GetInt()>3)
+        {
+            Glow->Set(3,ECVF_SetByGameOverride);
+            UE_LOG(LogTemp,Display,TEXT("Night software Vulkan bloom %d"),Glow->GetInt());
+        }
+    }
+#endif
+    if(IsReview())return;
     Book=GetGameInstance()->GetSubsystem<UNightBook>();
     Forge=GetGameInstance()->GetSubsystem<UNightForge>();
     Patch=GetGameInstance()->GetSubsystem<UNightUpdate>();

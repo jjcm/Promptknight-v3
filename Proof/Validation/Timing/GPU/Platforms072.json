@@ -1,0 +1,93 @@
+{
+  "system": [
+    "Metal",
+    "Linux CPU Vulkan"
+  ],
+  "w": 960,
+  "h": 540,
+  "fps": 30,
+  "actions": [
+    "pistol",
+    "smg",
+    "rifle",
+    "shotgun",
+    "sniper",
+    "hammer",
+    "slide",
+    "mantle"
+  ],
+  "limits": {
+    "mean_rgb": 6,
+    "percent_above_64": 0.1,
+    "unmatched_edges": 3.0,
+    "block_size": 10
+  },
+  "actors": {
+    "mantis": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 3.091266,
+        "percent_above_64": 0.01466,
+        "unmatched_edges": 0.17468,
+        "block_size": 6
+      },
+      "p95": {
+        "mean_rgb": 2.57909,
+        "percent_above_64": 0.00421,
+        "unmatched_edges": 0.06117,
+        "block_size": 2.0
+      }
+    },
+    "beetle": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 3.03769,
+        "percent_above_64": 0.012153,
+        "unmatched_edges": 0.13981,
+        "block_size": 6
+      },
+      "p95": {
+        "mean_rgb": 2.59269,
+        "percent_above_64": 0.00463,
+        "unmatched_edges": 0.04513,
+        "block_size": 2.8
+      }
+    },
+    "jellyfish": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 3.014896,
+        "percent_above_64": 0.011767,
+        "unmatched_edges": 0.24493,
+        "block_size": 4
+      },
+      "p95": {
+        "mean_rgb": 2.60727,
+        "percent_above_64": 0.00444,
+        "unmatched_edges": 0.11884,
+        "block_size": 2.0
+      }
+    },
+    "bulldog": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 3.787632,
+        "percent_above_64": 0.020255,
+        "unmatched_edges": 0.29816,
+        "block_size": 8
+      },
+      "p95": {
+        "mean_rgb": 2.73853,
+        "percent_above_64": 0.00432,
+        "unmatched_edges": 0.04879,
+        "block_size": 2.0
+      }
+    }
+  },
+  "frames": 1652,
+  "flagged": 0
+}

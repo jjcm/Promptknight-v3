@@ -775,7 +775,7 @@ FVector ANightFighter::CameraPoint(FRotator R,float Ads) const
     const FVector ViewGoal=NightBoom::KeepFrame(*this,R,Plan,Bare);
     // Trial shots and AI convergence must never advance the player's camera.
     if(Gliding || IsValid(Ride) || Winner || !Alive() || !Body || !Body->Rig ||
-        (Gun==NightRules::Sniper && LocalZoom>.85f) || !FMath::IsNearlyEqual(Ads,LocalZoom,.005f) ||
+        !FMath::IsNearlyEqual(Ads,LocalZoom,.005f) ||
         !Sight().Equals(R,.05))return ViewGoal;
     const double Time=GetWorld()->GetTimeSeconds();
     const FVector Top=GetMesh()->GetComponentLocation()+FVector(0,0,Plan.Height);
@@ -798,6 +798,14 @@ FVector ANightFighter::CameraPoint(FRotator R,float Ads) const
 
 bool ANightFighter::HidesWearer(FVector Eye,FRotator Look) const
 {
+    // The scope hides the fighter by design. Keep solving physical
+    // clearance behind the overlay so zooming out has a valid starting point.
+    if(Gun==Sniper && LocalZoom>.85f && !Gliding && !Winner && !IsValid(Ride) && Alive())return true;
+    return ClipsWearer(Eye,Look);
+}
+
+bool ANightFighter::ClipsWearer(FVector Eye,FRotator Look) const
+{
     if(Gliding || Winner || !Alive())return false;
     if(IsValid(Ride))
     {
@@ -810,7 +818,6 @@ bool ANightFighter::HidesWearer(FVector Eye,FRotator Look) const
         Near.Distance=42.;
         return Body->TraceBody(Eye,ToSeat.GetSafeNormal(),Near) && Near.Distance<42.;
     }
-    if(Gun==Sniper && LocalZoom>.85f)return true;
     const FVector Offset=Eye-GetActorLocation(),Axis=Look.Vector();
     const double Depth=FMath::Max(0.,-FVector::DotProduct(Axis,Offset));
     const double Side=Offset|FRotationMatrix(Look).GetUnitAxis(EAxis::Y);

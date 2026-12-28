@@ -1,0 +1,62 @@
+{
+  "version": "0.7.2",
+  "fromVersion": "0.7.1",
+  "builds": [
+    {
+      "platform": "mac",
+      "deltaSHA256": "378d3988889e1c677553361799b03c10d247db2f8f5fd53fa21224b4fcce87d0",
+      "deltaBytes": 16450964,
+      "appliedAndInLobbySeconds": 14.901,
+      "verified": true,
+      "launchLogSHA256": "9942e424bba7baded7c4c66a44b32ab67a47cfdb21fbca3497a257a7c206288e",
+      "archive": "https://promptknight.fun/download/mac",
+      "releaseSHA256": "8063428396f3cb1077433955572eab5d3b93682f30f758f12997248b9a28d535",
+      "releaseBytes": 1197479650,
+      "installedBytes": 1610441006,
+      "versusFullPercent": 1.374
+    },
+    {
+      "platform": "linux",
+      "deltaSHA256": "b21d912c2a8f35f2d9606ad8434f6395d86ca3d69491d719bf22c233061994ae",
+      "deltaBytes": 16735730,
+      "appliedAndInLobbySeconds": 20.313,
+      "verified": true,
+      "launchLogSHA256": "6e762bdd270eb23de2ed9589c47552eb4f164249d1ac92a956a4bc2b6634ab3f",
+      "archive": "https://promptknight.fun/download/linux",
+      "releaseSHA256": "dce54dc8c83281e43e1d858e4e49a1741cab389cb048a8ee089fde53499c106e",
+      "releaseBytes": 1146213238,
+      "installedBytes": 1367038107,
+      "versusFullPercent": 1.46
+    }
+  ],
+  "earlierStep": [
+    {
+      "platform": "mac",
+      "deltaSHA256": "67ff3e29d741e3390423d2e27f7bb52a6d81602292dc9e742c52c40924e93542",
+      "deltaBytes": 26343545,
+      "appliedAndInLobbySeconds": 14.752,
+      "verified": true,
+      "launchLogSHA256": "efafc8d3273ca53fda66fa7a71cf7204594206b811db291854980b6e8f8db3b2",
+      "source": "0.7.0",
+      "to": "0.7.1"
+    },
+    {
+      "platform": "linux",
+      "deltaSHA256": "ce638b626e92c87e73c7abbf5eeaf118d24daf1a69f4a6d4b826a056b609b364",
+      "deltaBytes": 19187134,
+      "appliedAndInLobbySeconds": 20.467,
+      "verified": true,
+      "launchLogSHA256": "ee04f7f52644b4c09336e68622467075892937ca7a6c8c9fb28393f9f5cddf03",
+      "source": "0.7.0",
+      "to": "0.7.1"
+    }
+  ],
+  "scope": "The original 0.7.1 updaters checked both public patches with their embedded public key. Each candidate was checked against the archive and launched into the lobby. Elapsed times start after staging. Independent copies of 0.7.0 rechecked the first step after public promotion.",
+  "limits": "The Mac release is locally signed. Linux used software Vulkan. Each test used a disposable copy in an isolated profile.",
+  "linuxUI": {
+    "test": "Click Restart on a private Linux desktop against a loopback fixture",
+    "outcome": "New lobby visible",
+    "filesChecked": 28,
+    "logSHA256": "9f710d87bb865507e941807303e9863ef32a1dc410c4889efb323d3beec2017d"
+  }
+}

@@ -23,6 +23,17 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.7.2 update
+
+The patch steadies the transition into and out of a sniper scope near ledges. It improves hand placement when swapping guns and climbing, refines hammer contact for coiled characters and fixes a colored band on Linux software Vulkan. [Mixed-version parties](../Proof/Validation/Online/Relay072.json) and [cross-platform LAN matches](../Proof/Validation/Online/CrossPlay072.json) completed with either player hosting.
+
+| Platform | Full 0.7.2 download | Patch from 0.7.1 | Fraction of download | Apply and reach lobby |
+| --- | ---: | ---: | ---: | ---: |
+| Apple silicon Mac | 1,197.5 MB | 16.45 MB | 1.37% | 14.90 s |
+| Linux x86-64 | 1,146.2 MB | 16.74 MB | 1.46% | 20.31 s |
+
+[The public updater tests](../Proof/Validation/Online/Updates072.json) used copies of the game on each platform. The original 0.7.1 helpers downloaded and verified both patches. Each updated installation matched the tested release and reached the lobby. The clock starts after download. The Mac app was locally signed and Linux used software Vulkan. Separate 0.7.0 installations also updated to 0.7.1 after 0.7.2 went live.
+
 ## Public 0.7.1 update
 
 [The first public patch test](../Proof/Validation/Online/Updates071.json) used the original 0.7.0 helpers on disposable copies of the published game. Each verified the production signature, downloaded its patch over HTTPS and matched the staged client. The test then applied the update and verified that the new lobby acknowledged startup. Both new clients reported that they were current.

@@ -1,0 +1,36 @@
+{
+  "build": "0.7.0 Mac Development",
+  "protocol": "Project the victory sequence using the in-game results camera. Test 35 game characters, five alternatives and two synthetic characters. Measure contact and weapon clearance separately.",
+  "podium": {
+    "skins": 42,
+    "framed": 61152,
+    "poses": 15288,
+    "vertex_projections": 3923470096,
+    "ratios": [
+      "4:3",
+      "16:10",
+      "16:9",
+      "21:9"
+    ],
+    "measurements": "Per-vertex perspective bounds for the live winner animation at 60 fps. Measure every third frame for 18.2 s. Margins are fractions of the viewport in percent. Card clearance uses the right edge of the wider reward panel. Deck height is zero.",
+    "min_margin_pct": {
+      "card": 4.395,
+      "top": 15.528,
+      "right": 6.626,
+      "bottom": 16.993
+    }
+  },
+  "rehearsal": {
+    "subjects": 2,
+    "fps": 60,
+    "height_per_view": 900,
+    "frames_per_subject": {
+      "moving": 456,
+      "recover": 180,
+      "tool": 192,
+      "turn": 570,
+      "wins": 264
+    },
+    "notes": "Separate test recordings with an orbit camera. Private local captures. No new animation tracks."
+  }
+}

@@ -1968,7 +1968,10 @@ void FNightAnimator::UpperBody(const FNightRig& Rig,const FNightDrive& D,FNightF
     {
         // Bring every grip to the same low pose. The support hand lets go
         // at the midpoint, where the old and new fore-ends need not align.
-        float Low=EaseInOut(D.Swap,.42f,.42f);
+        // Leave room on both sides of the exchange for the elbow to
+        // swing into the new stock. The two grips still agree at halfway.
+        const float Ramp=Rig.IsHuman()?.49f:.42f;
+        const float Low=EaseInOut(D.Swap,Ramp,Ramp);
         Blend(TEXT("swap"),D.Swap,Low);
         // The switch film follows one receiver. The fingers of a fitted
         // hand should still close around the actual handle in each half.
@@ -4900,10 +4903,10 @@ int FNightAnimator::MalletPose(const FNightRig& Rig,const FNightDrive& D,float D
         // before the usual swept body-clearance pass. Keep the photographed
         // pivot, floor strikes, slopes and all two-handed grips unchanged.
         if(Saddle && Contact && ToolWeight>.98f && D.ToolPoint.IsSet() &&
-           FMath::Abs(D.ToolNormal.Z)<.08f && Phase>.37f && Phase<.53f)
+           FMath::Abs(D.ToolNormal.Z)<.08f && Phase>.315f && Phase<.58f)
         {
             const Point Shaft=Out.PropRotation.GetAxisZ();
-            const float LeverLength=(65.f+Piston)*Out.PropScale;
+            float LeverLength=(65.f+Piston)*Out.PropScale;
             const float Across=FMath::Abs(Shaft|D.ToolNormal);
             const float Plane=D.ToolDepth-(Out.Prop|D.ToolNormal);
             auto Shortfall=[&](const Quat& Facing)
@@ -4912,12 +4915,30 @@ int FNightAnimator::MalletPose(const FNightRig& Rig,const FNightDrive& D,float D
                     Out.PropScale*NightMalletAim::Support(Facing.UnrotateVector(D.ToolNormal));
             };
             const float Gap=Shortfall(Out.PropRotation);
-            if(LeverLength>35.f && Across<.42f && Gap>.03f && Gap<19.f)
+            // On a moving coil the tool pivot can pass the wall normal
+            // during the lunge. Swing around the same free hinge for a
+            // little longer. Bound both the angle and tip displacement,
+            // even on a very short or fully extended shaft.
+            const float Rush=Rig.IsSerpent()?Ease(88.f,300.f,D.Velocity.Size2D()):0.f;
+            const float MaxGap=19.f+19.f*Rush,MaxBearing=.42f+.34f*Rush;
+            if(Phase>.37f-.055f*Rush && Phase<.53f+.05f*Rush && LeverLength>35.f && Across<MaxBearing && Gap>.03f && Gap<MaxGap)
             {
-                const float Close=Ease(.37f,.416f,Phase)*(1.f-Ease(.466f,.53f,Phase))*
-                    Ease(.03f,.4f,Gap)*(1.f-Ease(9.f,19.f,Gap))*(1.f-Ease(.20f,.42f,Across));
+                const float Close=Ease(.37f-.055f*Rush,.416f,Phase)*(1.f-Ease(.466f,.53f+.05f*Rush,Phase))*
+                    Ease(.03f,.4f,Gap)*(1.f-Ease(9.f+17.f*Rush,MaxGap,Gap))*
+                    (1.f-Ease(.20f+.36f*Rush,MaxBearing,Across));
+                // Take up the telescoping travel first when it will
+                // lift the crown. This avoids turning against a shaft
+                // which is already extending into contact on the next tick.
+                const float FacingWall=Shaft|D.ToolNormal;
+                if(Rush>0.f && Shaft.Z>0.f && FacingWall>.22f)
+                {
+                    const float AxialShift=Rush*Ease(.22f,.39f,FacingWall)*Close*
+                        FMath::Min(30.f,Gap/FacingWall);
+                    Piston=FMath::Min(288.f,Piston+AxialShift/Out.PropScale);
+                    LeverLength=(65.f+Piston)*Out.PropScale;
+                }
                 const Point Axis=(Shaft^D.ToolNormal).GetSafeNormal();
-                float Lo=0.f,Hi=Close*FMath::Min(.09f,10.f/LeverLength);
+                float Lo=0.f,Hi=Close*FMath::Min(.09f+.32f*Rush,(10.f+22.f*Rush)/LeverLength);
                 for(int K=0;K<15;++K)
                 {
                     const float Mid=.5f*(Lo+Hi);

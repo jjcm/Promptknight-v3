@@ -88,7 +88,7 @@ def trial(opts, mac_host):
 
 def handshake(version):
     # The patch keeps wire 4 and the exact Unreal serializers from 0.7.0.
-    return "0.7.0" if version == "0.7.1" else version
+    return "0.7.0" if version in ("0.7.1","0.7.2") else version
 
 
 def audit(path, version):

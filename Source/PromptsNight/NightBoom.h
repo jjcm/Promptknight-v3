@@ -381,13 +381,13 @@ inline FVector Position(const ANightFighter& Hero,FRotator R,const FNightView& P
         return Top+(Shifted-Top)*Reach(Top,Shifted-Top,Guard,3);
     };
     const FVector Target=SlideLens(-Vertical*Drop);
-    if(Hall<.001 || Hero.Gliding || !Hero.HidesWearer(Target,R))return Target;
+    if(Hall<.001 || Hero.Gliding || !Hero.ClipsWearer(Target,R))return Target;
     // If the weapon or the crown intersects the centre ray, follow
     // the rail upward just far enough to clear the posed surface.
     for(double Raise=6.;Raise<Drop+61.;Raise+=6.)
     {
         const FVector Higher=SlideLens(Vertical*(Raise-Drop));
-        if(!Hero.HidesWearer(Higher,R))return Higher;
+        if(!Hero.ClipsWearer(Higher,R))return Higher;
     }
     if(Under>.001)
     {
@@ -398,7 +398,7 @@ inline FVector Position(const ANightFighter& Hero,FRotator R,const FNightView& P
             const double T=.16*Step;
             const FVector Arc=FMath::Lerp(Target,Entry,T)+Vertical*(48.*T*(1.-T))-Top;
             const FVector CloserView=Top+Arc*Reach(Top,Arc,16.,3);
-            if(!Hero.HidesWearer(CloserView,R))return CloserView;
+            if(!Hero.ClipsWearer(CloserView,R))return CloserView;
         }
     }
     return Target;

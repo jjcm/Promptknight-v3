@@ -1633,6 +1633,43 @@ void FNightAnimator::StuntPose(const FNightRig& Rig,const FNightDrive& D,FNightF
             if(Plant<.9f)break;
             if(Correction.SizeSquared()>=.54f*.54f)continue;
             if(!Rig.IsHuman() || Round==2)break;
+            // Fully extended arms can leave the palms above a high lip
+            // when the climbing body advances faster than a short arm
+            // can reach. Only lower the body if excess height was
+            // measured at the actual contact patch. The next round fits
+            // both arms again and rechecks all vertices for clearance.
+            if(Round==0)
+            {
+                float Settle=0.f;
+                for(int K=0;K<2;++K)
+                {
+                    const auto& Arm=Arms[K];
+                    if(!Arm.IsBound)continue;
+                    const float Distance=(S.P[Arm.Wrist]-S.P[Arm.Shoulder]).Size();
+                    const float Length=(Rig.Rest[Arm.Elbow]-Rig.Rest[Arm.Shoulder]).Size()+
+                        (Rig.Rest[Arm.Wrist]-Rig.Rest[Arm.Elbow]).Size();
+                    if(Distance<.92f*Length)continue;
+                    const Point Side=Up^Approach,Anchor=Target(K);
+                    float Above=MAX_flt;
+                    for(int I:LandingSites[K])
+                    {
+                        if(Pads[Rig.Surface.Vertices[I].Joint[0]].Hand!=K+1)continue;
+                        const Point A=Place(I)+Correction;
+                        const float Front=(A|Approach)-Rim;
+                        if(Front<0.f || Front>23.f || FMath::Abs((A-Anchor)|Side)>15.f)continue;
+                        Above=FMath::Min(Above,A.Z-D.Ledge.Z);
+                    }
+                    if(Above>.86f && Above<10.f)
+                        Settle=FMath::Max(Settle,(Above-.86f)*FMath::SmoothStep(.92f,.99f,Distance/Length));
+                }
+                if(Settle>0.f)
+                {
+                    Settle=Plant*FMath::Min(3.8f,Settle);
+                    Frame.Root.Z-=Settle;
+                    LastEdgeOffset.Z-=Settle;
+                    continue;
+                }
+            }
             // A small correction at one cuff can still lift the other
             // palm. Test the finished skin against the 23 x 30 cm patch
             // after the root shift and knuckle pass. Stop at first contact.

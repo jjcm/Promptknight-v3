@@ -28,10 +28,11 @@ FString FNightReply::Error() const
 void UNightOnline::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    // Patch 0.7.1 shares the replicated layouts and RPCs of 0.7.0.
+    // Patches 0.7.1 and 0.7.2 share the replicated layouts and RPCs of 0.7.0.
     // Use wire 4's base version for the Unreal handshake too. Keep all
     // engine and custom serializers in the normal compatibility check.
-    if(FNetworkVersion::GetProjectVersion()==TEXT("0.7.1"))
+    const FString& Release=FNetworkVersion::GetProjectVersion();
+    if(Release==TEXT("0.7.1") || Release==TEXT("0.7.2"))
         FNetworkVersion::SetProjectVersion(TEXT("0.7.0"));
     Collection.InitializeDependency<UNightBook>();
     Book=GetGameInstance()->GetSubsystem<UNightBook>();

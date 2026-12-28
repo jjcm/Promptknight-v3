@@ -1,0 +1,356 @@
+{
+  "build": "Mac Development",
+  "version": "0.7.2",
+  "assumptions": "16:9, 60 Hz. A fixed plan runs past pickups and ledges. The optic hides the wearer on purpose while fully scoped. All counts refer to a deterministic simulation on this machine.",
+  "first_roster": [
+    "bulldog",
+    "mantis",
+    "beetle",
+    "jellyfish"
+  ],
+  "extra": [
+    "wizard",
+    "refrigerator",
+    "snake",
+    "crab"
+  ],
+  "comparison_4_actors": {
+    "hz": 60,
+    "samples": 1024,
+    "aspect": "16:9",
+    "weapons": {
+      "sniper": {
+        "result": {
+          "courses": 1300,
+          "finished": 1300,
+          "vaulted": 496,
+          "frames": 528508,
+          "shield_frames": 114144,
+          "camera": {
+            "count": 527208,
+            "peak_cm": 52.854,
+            "p99_cm": 22.265,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "outside": 0,
+          "min_visible_percent": 2.051,
+          "scope_hidden": 477744,
+          "irregular_view_changes": 0,
+          "enter": {
+            "count": 1300,
+            "peak_cm": 30.172,
+            "p99_cm": 21.726,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "leave": {
+            "count": 1300,
+            "peak_cm": 43.212,
+            "p99_cm": 37.657,
+            "over_60cm": 0,
+            "over_100cm": 0
+          }
+        },
+        "before": {
+          "courses": 1300,
+          "finished": 1300,
+          "vaulted": 496,
+          "frames": 528508,
+          "shield_frames": 114144,
+          "camera": {
+            "count": 527208,
+            "peak_cm": 330.576,
+            "p99_cm": 33.119,
+            "over_60cm": 1733,
+            "over_100cm": 686
+          },
+          "outside": 0,
+          "min_visible_percent": 2.051,
+          "scope_hidden": 477744,
+          "irregular_view_changes": 0,
+          "enter": {
+            "count": 1300,
+            "peak_cm": 318.965,
+            "p99_cm": 292.374,
+            "over_60cm": 306,
+            "over_100cm": 231
+          },
+          "leave": {
+            "count": 1300,
+            "peak_cm": 330.576,
+            "p99_cm": 218.287,
+            "over_60cm": 1086,
+            "over_100cm": 337
+          }
+        }
+      }
+    }
+  },
+  "control_5_guns": {
+    "hz": 60,
+    "samples": 1024,
+    "aspect": "16:9",
+    "weapons": {
+      "pistol": {
+        "result": {
+          "courses": 128,
+          "finished": 128,
+          "vaulted": 76,
+          "frames": 51800,
+          "shield_frames": 11264,
+          "camera": {
+            "count": 51672,
+            "peak_cm": 44.826,
+            "p99_cm": 22.897,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "outside": 0,
+          "min_visible_percent": 11.328,
+          "hidden": 0,
+          "hidden_on_shield": 0
+        },
+        "before": {
+          "courses": 128,
+          "finished": 128,
+          "vaulted": 76,
+          "frames": 51800,
+          "shield_frames": 11264,
+          "camera": {
+            "count": 51672,
+            "peak_cm": 44.826,
+            "p99_cm": 22.897,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "outside": 0,
+          "min_visible_percent": 11.328,
+          "hidden": 0,
+          "hidden_on_shield": 0
+        }
+      },
+      "smg": {
+        "result": {
+          "courses": 128,
+          "finished": 128,
+          "vaulted": 76,
+          "frames": 51800,
+          "shield_frames": 11264,
+          "camera": {
+            "count": 51672,
+            "peak_cm": 44.732,
+            "p99_cm": 23.438,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "outside": 0,
+          "min_visible_percent": 11.523,
+          "hidden": 0,
+          "hidden_on_shield": 0
+        },
+        "before": {
+          "courses": 128,
+          "finished": 128,
+          "vaulted": 76,
+          "frames": 51800,
+          "shield_frames": 11264,
+          "camera": {
+            "count": 51672,
+            "peak_cm": 44.732,
+            "p99_cm": 23.438,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "outside": 0,
+          "min_visible_percent": 11.523,
+          "hidden": 0,
+          "hidden_on_shield": 0
+        }
+      },
+      "rifle": {
+        "result": {
+          "courses": 128,
+          "finished": 128,
+          "vaulted": 76,
+          "frames": 51800,
+          "shield_frames": 11264,
+          "camera": {
+            "count": 51672,
+            "peak_cm": 42.517,
+            "p99_cm": 24.49,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "outside": 0,
+          "min_visible_percent": 10.449,
+          "hidden": 0,
+          "hidden_on_shield": 0
+        },
+        "before": {
+          "courses": 128,
+          "finished": 128,
+          "vaulted": 76,
+          "frames": 51800,
+          "shield_frames": 11264,
+          "camera": {
+            "count": 51672,
+            "peak_cm": 42.517,
+            "p99_cm": 24.49,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "outside": 0,
+          "min_visible_percent": 10.449,
+          "hidden": 0,
+          "hidden_on_shield": 0
+        }
+      },
+      "shotgun": {
+        "result": {
+          "courses": 128,
+          "finished": 128,
+          "vaulted": 76,
+          "frames": 51800,
+          "shield_frames": 11264,
+          "camera": {
+            "count": 51672,
+            "peak_cm": 42.517,
+            "p99_cm": 22.897,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "outside": 0,
+          "min_visible_percent": 11.816,
+          "hidden": 0,
+          "hidden_on_shield": 0
+        },
+        "before": {
+          "courses": 128,
+          "finished": 128,
+          "vaulted": 76,
+          "frames": 51800,
+          "shield_frames": 11264,
+          "camera": {
+            "count": 51672,
+            "peak_cm": 42.517,
+            "p99_cm": 22.897,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "outside": 0,
+          "min_visible_percent": 11.816,
+          "hidden": 0,
+          "hidden_on_shield": 0
+        }
+      },
+      "sniper": {
+        "result": {
+          "courses": 128,
+          "finished": 128,
+          "vaulted": 76,
+          "frames": 51800,
+          "shield_frames": 11264,
+          "camera": {
+            "count": 51672,
+            "peak_cm": 43.212,
+            "p99_cm": 24.393,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "outside": 0,
+          "min_visible_percent": 8.496,
+          "scope_hidden": 46760,
+          "irregular_view_changes": 0,
+          "enter": {
+            "count": 128,
+            "peak_cm": 25.444,
+            "p99_cm": 25.44,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "leave": {
+            "count": 128,
+            "peak_cm": 43.212,
+            "p99_cm": 43.209,
+            "over_60cm": 0,
+            "over_100cm": 0
+          }
+        },
+        "before": {
+          "courses": 128,
+          "finished": 128,
+          "vaulted": 76,
+          "frames": 51800,
+          "shield_frames": 11264,
+          "camera": {
+            "count": 51672,
+            "peak_cm": 318.965,
+            "p99_cm": 39.743,
+            "over_60cm": 231,
+            "over_100cm": 117
+          },
+          "outside": 0,
+          "min_visible_percent": 14.648,
+          "scope_hidden": 46760,
+          "irregular_view_changes": 0,
+          "enter": {
+            "count": 128,
+            "peak_cm": 318.965,
+            "p99_cm": 307.388,
+            "over_60cm": 57,
+            "over_100cm": 51
+          },
+          "leave": {
+            "count": 128,
+            "peak_cm": 219.226,
+            "p99_cm": 218.289,
+            "over_60cm": 115,
+            "over_100cm": 39
+          }
+        }
+      }
+    }
+  },
+  "release_8_actors": {
+    "hz": 60,
+    "samples": 1024,
+    "aspect": "16:9",
+    "weapons": {
+      "sniper": {
+        "result": {
+          "courses": 2600,
+          "finished": 2600,
+          "vaulted": 992,
+          "frames": 1057016,
+          "shield_frames": 228288,
+          "camera": {
+            "count": 1054416,
+            "peak_cm": 52.854,
+            "p99_cm": 21.646,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "outside": 0,
+          "min_visible_percent": 2.051,
+          "scope_hidden": 955488,
+          "irregular_view_changes": 0,
+          "enter": {
+            "count": 2600,
+            "peak_cm": 30.172,
+            "p99_cm": 26.366,
+            "over_60cm": 0,
+            "over_100cm": 0
+          },
+          "leave": {
+            "count": 2600,
+            "peak_cm": 45.362,
+            "p99_cm": 37.663,
+            "over_60cm": 0,
+            "over_100cm": 0
+          }
+        }
+      }
+    }
+  }
+}

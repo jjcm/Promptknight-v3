@@ -1,0 +1,130 @@
+{
+  "release": "0.7.2",
+  "compatible": "0.7.1",
+  "wire": 4,
+  "build": "Packaged Development",
+  "scope": "Private, scripted two-player parties through the public relay with 30 bots. Each combination hosted once.",
+  "limits": "Eliminations are scripted to reach settlement after the rescue checks. They do not measure combat balance.",
+  "runs": [
+    {
+      "host": {
+        "platform": "Mac arm64",
+        "version": "0.7.2",
+        "sent": 2618,
+        "received": 2880
+      },
+      "guest": {
+        "platform": "Mac arm64",
+        "version": "0.7.1",
+        "sent": 2880,
+        "received": 2598
+      },
+      "guestDropSeconds": 8.0,
+      "markersPerPlayer": {
+        "drop": 2,
+        "field": 2
+      },
+      "placement": 1,
+      "team": {
+        "players": 2,
+        "eliminations": 30,
+        "knockdowns": 0,
+        "dealt": 0,
+        "taken": 311,
+        "revives": 1,
+        "returns": 1
+      },
+      "receiptSHA256": "356629bc2fda029f0938d6d03324e91408f6ab73e31bc1481e9ed3b2589d4e03"
+    },
+    {
+      "host": {
+        "platform": "Mac arm64",
+        "version": "0.7.1",
+        "sent": 2931,
+        "received": 2961
+      },
+      "guest": {
+        "platform": "Mac arm64",
+        "version": "0.7.2",
+        "sent": 2961,
+        "received": 2911
+      },
+      "guestDropSeconds": 8.0,
+      "markersPerPlayer": {
+        "drop": 2,
+        "field": 2
+      },
+      "placement": 1,
+      "team": {
+        "players": 2,
+        "eliminations": 30,
+        "knockdowns": 0,
+        "dealt": 0,
+        "taken": 311,
+        "revives": 1,
+        "returns": 1
+      },
+      "receiptSHA256": "ef9ea40a917f324f8bb03128852d9a7109d265b5442304f8af9c4e50b3dc1ece"
+    },
+    {
+      "host": {
+        "platform": "Mac arm64",
+        "version": "0.7.2",
+        "sent": 2782,
+        "received": 3163
+      },
+      "guest": {
+        "platform": "Linux x86_64",
+        "version": "0.7.2",
+        "sent": 3163,
+        "received": 2764
+      },
+      "guestDropSeconds": 8.0,
+      "markersPerPlayer": {
+        "drop": 2,
+        "field": 2
+      },
+      "placement": 1,
+      "team": {
+        "players": 2,
+        "eliminations": 30,
+        "knockdowns": 0,
+        "dealt": 0,
+        "taken": 311,
+        "revives": 1,
+        "returns": 1
+      },
+      "receiptSHA256": "13ed74444e0232d3a1b38d7ba3ed4e1e4b706f8ec96eb6757b0835ebffd82d66"
+    },
+    {
+      "host": {
+        "platform": "Linux x86_64",
+        "version": "0.7.2",
+        "sent": 3132,
+        "received": 3023
+      },
+      "guest": {
+        "platform": "Mac arm64",
+        "version": "0.7.2",
+        "sent": 3023,
+        "received": 3107
+      },
+      "guestDropSeconds": 8.0,
+      "markersPerPlayer": {
+        "drop": 2,
+        "field": 2
+      },
+      "placement": 1,
+      "team": {
+        "players": 2,
+        "eliminations": 30,
+        "knockdowns": 0,
+        "dealt": 0,
+        "taken": 311,
+        "revives": 1,
+        "returns": 1
+      },
+      "receiptSHA256": "85d4252ff0ec95ad659850eab44c1929679b57569a8f66990cfa67bb066136d2"
+    }
+  ]
+}

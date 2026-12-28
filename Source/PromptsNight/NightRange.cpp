@@ -253,16 +253,20 @@ static bool Test(UWorld* World,ANightFighter* Target,int Kind,V Focus,bool High,
     const V Axis=(From+RangeAxis*Fix.Distance-Start).GetSafeNormal();
     const int32 Seed=int32(Shooter->GetUniqueID()*196613U+439681U);
     FRandomStream Noise(Seed);
-    double Cone=W.Spread*(Kind==Sniper?.01f:.29f);
+    float Cone=W.Spread*(Kind==Sniper?.01f:.29f);
     if(Shooter->GetCharacterMovement()->IsFalling())Cone*=1.9f;
-    if(Bot)Cone=FMath::Max(Kind==Shotgun?5.5:1.23,Cone);
-    if(Kind==Shotgun)Cone=FMath::Max(double(W.Spread*.71f),Cone);
+    // Every fixture fires the first round of a fresh magazine with zero
+    // heat. Verify the cone directly, even for shots far from an edge.
+    if(!Bot && Kind!=Shotgun && Kind!=Sniper)Cone*=.79f;
+    if(Bot)Cone=FMath::Max(Kind==Shotgun?5.5f:1.23f,Cone);
+    if(Kind==Shotgun)Cone=FMath::Max(W.Spread*.71f,Cone);
+    const bool Fresh=FMath::IsNearlyEqual(Cone,Shooter->FiringCone(),.00001f);
     float Sum=0;
     int Body=0,Crit=0;
     if(!Wall)for(int I=0;I<W.Pellets;++I)
     {
         FNightContact Contact;
-        const V Path=Noise.VRandCone(Axis,FMath::DegreesToRadians(float(Cone)));
+        const V Path=Noise.VRandCone(Axis,FMath::DegreesToRadians(Cone));
         // Independent closed form sampled at the range clock. A ray from
         // the muzzle all the way to the target would miss the drop.
         bool Landed=false;
@@ -298,7 +302,7 @@ static bool Test(UWorld* World,ANightFighter* Target,int Kind,V Focus,bool High,
     const int Damage=FMath::RoundToInt(Sum);
     const int Shield=50-Target->Shield, Health=500-Target->Health;
     const bool Precision=Case==TEXT("close") && Kind==Sniper;
-    const bool Passed=Launched && !Early && !Server->InFlight() && Used==1 && Health+Shield==Damage && Shield==FMath::Min(50,Damage) &&
+    const bool Passed=Fresh && Launched && !Early && !Server->InFlight() && Used==1 && Health+Shield==Damage && Shield==FMath::Min(50,Damage) &&
         (!Precision || (High?Crit:Body)==1) && (!(Miss || Wall) || !Damage);
     CSV+=FString::Printf(TEXT("%s,%s,%s,%d,%d,%d,%d,%d,%d,%.5f,%d,%d,%d,%d,%s\n"),
         *Target->Skin,*Case,W.Class,int(High),Used,W.Pellets,Body,Crit,W.Pellets-Body-Crit,Sum,Damage,Shield,Health,int(Passed),*Source);
