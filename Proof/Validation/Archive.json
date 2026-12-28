@@ -1,6 +1,6 @@
 {
-  "version": "0.5.0",
-  "build": "61469031.0.66",
+  "version": "0.5.1",
+  "build": "61469031.0.67",
   "mascot": "sol",
   "icon_sha256": "c04eb32079135e1dad861c311f96ececb3d61c6a1c66a079ee184ee6861c7bae",
   "pointer_states": [
@@ -47,14 +47,14 @@
     "guest_shellseek",
     "guest_fiddle"
   ],
-  "locker_after_seconds": 4.96,
+  "locker_after_seconds": 5.32,
   "loaded": [
     "PromptsNight-Mac.pak",
     "PromptsNight-Mac.ucas"
   ],
-  "ran_seconds": 14.23,
+  "ran_seconds": 14.58,
   "exe": "PromptsNight-Mac-Shipping",
-  "executable_sha256": "47ee922a157661f5ac107c467e5c3925243478bc2ade2c03636aa1e8a5434aba",
+  "executable_sha256": "07ce2bddb338ea2e69e122217b358c48ecc93ebea2b8edd26879729458bc0624",
   "title": "PromptKnight",
   "platform": "Mac arm64",
   "signed_locally": true,
@@ -84,7 +84,7 @@
     "wins"
   ],
   "upgrade": {
-    "source": "0.4.1",
+    "source": "0.5.0",
     "fixture": "Synthetic progress in a temporary test locker",
     "selected": "sumi",
     "owned": "sumi",
@@ -213,7 +213,7 @@
       "PromptsNight/Content/Sound/WardTap.uasset"
     ]
   },
-  "PromptsNight-Mac.pak": "33ac1e6dc225c9a69a04afa69ad07d5a1b637fe0b0304d59066cac5c04fd6d10",
-  "PromptsNight-Mac.ucas": "98fd209f04ce170286d916de440e33dab5e492b81fa6e1664d91d4710e3eb7eb",
-  "PromptsNight-Mac.utoc": "b742c679a5db618357a70aad7258c8ca97c5856fe79f0f7b1a8e43e9e0c67e83"
+  "PromptsNight-Mac.pak": "aa97156e464c54bc4290f775bf5d0275ec424c7f6a703cf7cf86da77292db2b8",
+  "PromptsNight-Mac.ucas": "f3911aa8f9efb7c2be38992a1e0e298cef240d3aaea36eb806330be5f7e36a68",
+  "PromptsNight-Mac.utoc": "d0de3ea59ead672824644ea10601c063530f359e9f51fdbc60b692c260ab03c3"
 }

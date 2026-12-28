@@ -1,0 +1,71 @@
+{
+  "game": "PromptKnight",
+  "linux_version": "0.5.1",
+  "mac_version": "0.5.0",
+  "network_version": "0.5.0",
+  "module": "PromptsNight",
+  "build": "Packaged Development clients",
+  "unreal": "5.9.0",
+  "net_changelist": 61469031,
+  "engine_network_version": 44,
+  "game_network_version": 0,
+  "net_checksum": 2843475040,
+  "scope": "Two independent CPU-only game processes with fresh QA profiles. Both used the Entry map, ordinary local room handshake and game replication. Game sockets used loopback only, with test datagrams carried between hosts through SSH.",
+  "limits": "These were headless LAN tests with isolated profiles. They do not check rendering, player accounts, production matchmaking or the public relay.",
+  "rounds": [
+    {
+      "seed": 36,
+      "players": 32,
+      "human_seats": 2,
+      "guest": {
+        "platform": "Mac arm64",
+        "exit_code": 0,
+        "settled": true,
+        "datagrams_sent": 11116,
+        "datagrams_received": 11190,
+        "placement": 16,
+        "tags": 0,
+        "wins": 0,
+        "blended": 1
+      },
+      "host": {
+        "platform": "Linux x86_64",
+        "exit_code": 0,
+        "settled": true,
+        "datagrams_sent": 11190,
+        "datagrams_received": 11116,
+        "placement": 24,
+        "tags": 0,
+        "wins": 0,
+        "blended": 1
+      }
+    },
+    {
+      "seed": 36,
+      "players": 32,
+      "human_seats": 2,
+      "host": {
+        "platform": "Mac arm64",
+        "exit_code": 0,
+        "settled": true,
+        "datagrams_sent": 11148,
+        "datagrams_received": 11096,
+        "placement": 25,
+        "tags": 0,
+        "wins": 0,
+        "blended": 1
+      },
+      "guest": {
+        "platform": "Linux x86_64",
+        "exit_code": 0,
+        "settled": true,
+        "datagrams_sent": 11096,
+        "datagrams_received": 11148,
+        "placement": 22,
+        "tags": 0,
+        "wins": 0,
+        "blended": 1
+      }
+    }
+  ]
+}

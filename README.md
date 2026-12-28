@@ -6,16 +6,18 @@ Win the match and the character is yours. Lose a one-match trial and the skin go
 
 ## First match
 
-Open **PromptKnight.app** on an Apple silicon Mac. The downloadable build is locally signed and has yet to be notarized. macOS may block it. The island, sounds and weapons are included. The island ships with **35 playable skins** in the draw pool. The Motion Lab adds five Meshy comparison rigs. No GPU server or editor is needed to play them.
+Open **PromptKnight.app** on an Apple silicon Mac. The downloadable build is locally signed and has yet to be notarized. macOS may block it. The island, sounds and weapons are included. The island ships with **35 playable skins** in the draw pool. All 35 are playable offline. Local development builds also include five Meshy comparison rigs in the Motion Lab.
 
-1. Your first skin is assigned at random. A new custom creation gets a one-match trial automatically. Practice on the island without spending the trial. You can preview other models in the Motion Lab.
+1. Your first skin is assigned at random. A new custom creation gets a one-match trial automatically. Practice on the island without spending the trial.
 2. Select **Play Solo** or press **Enter**. You have eight seconds to click your landing spot on the map. Steer the glider with **WASD**. Listen for the choir near a chest. Every building starts with at least one chest. Press **E** to open it, then **E** again near the weapon and its companion item. Keep moving toward the safe circle. You face 99 bots in Solo. Multiplayer supports up to eight people with bots filling the field to 32.
 3. A win makes that skin permanent. A later loss leaves an owned skin in your locker. Use **A** and **D** to switch between earned skins and your current draw. **B** returns to the same draw until that match is settled.
 4. Each weapon class has [three models](Proof/Arsenal.png). Walk over an exact match to upgrade. Hold **E** to exchange a different model in the same slot. The old gun drops with its rounds and rarity.
 
-Tap **C** while running to slide. A steep descent carries you until the ground levels out. Press **Space** to jump out of the slide or hold it as you approach a ledge to pull yourself over. Hold **Shift** for a burst of speed. Use **E** beside a vehicle to take an open seat.
+Tap **C** while running to slide. A steep descent carries you until the ground levels out. Press **Space** to jump out of the slide or hold it as you approach a ledge to pull yourself over. Hold **Shift** for a burst of speed. Use **E** beside a vehicle to take an open seat. Drivers can hold **Shift** while accelerating to boost. Passengers can aim, fire and reload.
 
-[Sol, the knight with the crimson plume](Proof/Combat/Lobby.png), is the PromptKnight mascot. Open [**Motion Lab → Gear**](Proof/Combat/MotionLab.png) and select any of the five swatches under **Finish**. Drag to orbit the character and watch the gold catch the light. Previewing a weapon leaves your locker and inventory unchanged.
+Use **E** next to a downed teammate to revive them. After elimination, a surviving teammate can bring them back by holding **E** at an ambulance for ten seconds. The light column gives your position away. Press **Tab** on the results screen to see [squad stats](Docs/Play.md#rescue-and-results).
+
+[Sol, the knight with the crimson plume](Proof/Combat/Lobby.png), is the PromptKnight mascot. In a development build, open [**Motion Lab → Gear**](Proof/Combat/MotionLab.png) and select any of the five swatches under **Finish**. Drag to orbit the character and watch the gold catch the light. Previewing a weapon leaves your locker and inventory unchanged.
 
 Blue flashes mean the shield absorbed damage. Breaking the shield sends glass fragments outward. Red droplets mean the hit cost health. An eliminated player bursts into sparks and drops their weapons and remaining Nectar. Press **E** to collect a drop once it lands. The ammo display shows the rounds in the magazine followed by the reserve.
 
@@ -49,6 +51,8 @@ Open [Six legs in motion](Proof/Cricket.html) locally after cloning. Step throug
 | How do different bodies take damage? | [Area measurements and damage multipliers](Proof/Validation/Balance.csv) |
 | What costs the most GPU time? | [Metal captures](Proof/Validation/Timing/GPU/Metal.json) |
 | Do two four-player parties share a match? | [Eight-client run](Proof/Validation/Online/Squads.json) and [squad map](Proof/Validation/Online/SquadsSharedMap.png) |
+| Can a squad bring a teammate back? | [Revive and ambulance run](Proof/Validation/Online/Rescue.json) and [two squads in the final fight](Proof/Validation/Online/FinalDuel.json) |
+| How does snow cover change across biomes? | [Walk the snowline](Proof/Validation/Island/060/Snowline.mp4), [coverage samples](Proof/Validation/Island/060/Snow.json) and [GPU timings](Proof/Validation/Island/060/TerrainGPU.json) |
 | Does an update preserve progress? | [Clean install and upgrade](Proof/Validation/Archive.json) and [download verification](Proof/Validation/Online/Release.json) |
 
 ## Build from source

@@ -12,6 +12,7 @@
 #include "NightSupply.h"
 #include "NightChest.h"
 #include "NightBuggy.h"
+#include "NightAmbulance.h"
 #include "NightHUD.h"
 #include "Wardrobe.h"
 #include "Engine/World.h"
@@ -274,7 +275,7 @@ void ANightMode::Start(ANightPilot* Host,bool Training)
     Match->ForceNetUpdate();
     UE_LOG(LogTemp,Display,TEXT("Night launch %d humans on seed %d"),Pilots.Num(),Match->Seed);
 }
-ANightSupply* ANightMode::Supply(FVector At,int Index,const FNightSlot* Recovered,int Variant)
+ANightSupply* ANightMode::Supply(FVector At,int Index,const FNightSlot* Recovered,int Variant,int Tier)
 {
     if(!Match || (!Match->OnIsland() && Match->Phase!=ENightPhase::Countdown))return nullptr;
     const FTransform Where(FQuat::Identity,At+FVector(0,0,3));
@@ -282,6 +283,7 @@ ANightSupply* ANightMode::Supply(FVector At,int Index,const FNightSlot* Recovere
     if(Loot)
     {
         Loot->Kind=Index;
+        Loot->Cargo.Tier=Index<NightRules::Ammo?FMath::Clamp(Tier,0,NightRules::MaxTier):0;
         Loot->Cargo.Variant=Index<NightRules::Ammo?FMath::Clamp(Variant,0,NightRules::Variants-1):0;
         if(Recovered)
         {
@@ -352,6 +354,7 @@ void ANightMode::FormUp()
     check(Items.IsEmpty());
     ANightChest::Place(*this,*Land,Match->Seed);
     ANightBuggy::Park(*this,*Land);
+    if(!Match->Practice)ANightAmbulance::Park(*this,*Land);
 #if !UE_BUILD_SHIPPING
     if(Match->TestingRooms())
     {
@@ -470,42 +473,20 @@ void ANightMode::SendPool()
     Match->ForceNetUpdate();
 }
 
-void ANightMode::Death(ANightFighter* V,ANightFighter* Killer,int Cause)
+void ANightMode::Death(ANightFighter* V,ANightFighter* Killer,int Cause,int ShotModel)
 {
     if(Match->Practice || !V || V->Place>0 || Match->Alive<=1 || Match->Phase==ENightPhase::Results)return;
-    FString By=Killer?Killer->Alias:(Cause==NightRules::Departure?TEXT("Departure"):(Cause==NightRules::DeepWater?TEXT("Deep water"):TEXT("The tide")));
-    if(Killer && Killer!=V)++Killer->Takedowns;
-    V->Finish(Match->Alive,By);
-    // Finish claims the elimination and vacates any seat. Reserve the
-    // items once, while the round is still live even on the last KO.
-    Scatter(*V);
-    --Match->Alive;
-    FNightMessage M;
-    M.Serial=++Serial;
-    M.Time=NightRules::Now(GetWorld());
-    M.Victim=V->Alias;
-    M.From=By;
-    M.Cause=Cause;
-    if(Killer && Cause<=NightRules::Sniper && Killer->Gear.IsValidIndex(Cause))
+    Eliminate(V,Killer,Cause,ShotModel);
+    // Resolve all remaining knockdowns before deciding a winner or saving
+    // the squad result. A disconnect by the last standing member counts.
+    if(!V->Bot && !Fighters.ContainsByPredicate([&](const auto& F)
     {
-        M.Tier=Killer->Gear[Cause].Tier;
-        M.Variant=Killer->Gear[Cause].Variant;
-    }
-    if(Match->Feed.Num()>=5)Match->Feed.RemoveAt(0);
-    Match->Feed.Add(M);
-    UE_LOG(LogTemp,Display,TEXT("Night finish #%d %s by %s (%d)"),V->Place,*M.Victim,*M.From,Cause);
-    const bool Party=V->Pilot && V->Pilot->SquadId!=0;
-    const bool Supported=Party && Fighters.ContainsByPredicate([&](const auto& Other)
+        return IsValid(F) && !F->Bot && F->Standing() && Match->Squad(V->User,F->User);
+    }))
     {
-        return Other && Other->Alive() && Match->Squad(Other->User,V->User);
-    });
-    if(Supported && Cause!=NightRules::Departure)V->Pilot->ClientSquadWatching(Match->Match);
-    else
-    {
-        Settle(V,V->Place,By);
-        if(Party && !Supported)for(auto& Member:Fighters)
-            if(Member && !Member->ScoreIssued && !Member->Alive() && Match->Squad(V->User,Member->User))
-                Settle(Member,V->Place,Member->DefeatedBy);
+        for(ANightFighter* Mate:Fighters)
+            if(IsValid(Mate) && Mate->Alive() && Mate->Downed && Match->Squad(V->User,Mate->User))
+                Eliminate(Mate,Mate->KnockSource.Get(),Mate->KnockCause,Mate->KnockModel);
     }
     bool LastSide=Match->Alive==1;
     if(!LastSide && Match->Alive<=4 && Online)
@@ -522,13 +503,72 @@ void ANightMode::Death(ANightFighter* V,ANightFighter* Killer,int Cause)
     Match->ForceNetUpdate();
 }
 
+void ANightMode::Eliminate(ANightFighter* V,ANightFighter* Killer,int Cause,int ShotModel)
+{
+    FString By=Killer?Killer->Alias:(Cause==NightRules::Departure?TEXT("Departure"):(Cause==NightRules::DeepWater?TEXT("Deep water"):TEXT("The tide")));
+    if(Killer && Killer!=V)++Killer->Takedowns;
+    V->Finish(Match->Alive,By);
+    // Finish claims the elimination and vacates any seat. Reserve the
+    // items once, while the round is still live even on the last KO.
+    Scatter(*V);
+    --Match->Alive;
+    FNightMessage M;
+    M.Serial=++Serial;
+    M.Time=NightRules::Now(GetWorld());
+    M.Victim=V->Alias;
+    M.From=By;
+    M.Cause=Cause;
+    if(ShotModel>=0 && Cause>=0 && Cause<=NightRules::Sniper)
+    {
+        M.Tier=uint8(ShotModel>>8);
+        M.Variant=uint8(ShotModel&255);
+    }
+    else if(Killer && Cause<=NightRules::Sniper && Killer->Gear.IsValidIndex(Cause))
+    {
+        M.Tier=Killer->Gear[Cause].Tier;
+        M.Variant=Killer->Gear[Cause].Variant;
+    }
+    if(Match->Feed.Num()>=5)Match->Feed.RemoveAt(0);
+    Match->Feed.Add(M);
+    UE_LOG(LogTemp,Display,TEXT("Night finish #%d %s by %s (%d)"),V->Place,*M.Victim,*M.From,Cause);
+    const bool Party=V->Pilot && V->Pilot->SquadId!=0;
+    const bool Supported=Party && Fighters.ContainsByPredicate([&](const auto& Other)
+    {
+        return Other && Other->Alive() && Match->Squad(Other->User,V->User);
+    });
+    if(Supported && Cause!=NightRules::Departure)
+    {
+        V->Pilot->ClientSquadWatching(Match->Match);
+        for(ANightFighter* Other:Fighters)
+            if(IsValid(Other) && Other!=V && Other->Pilot && Other->Standing() && Match->Squad(Other->User,V->User))
+                Other->Pilot->ClientNotice(V->Alias+TEXT(" is out. Find an ambulance to bring them back."));
+    }
+    else
+    {
+        Settle(V,V->Place,By);
+        if(Party && !Supported)for(auto& Member:Fighters)
+            if(Member && !Member->ScoreIssued && !Member->Alive() && Match->Squad(V->User,Member->User))
+                Settle(Member,V->Place,Member->DefeatedBy);
+    }
+}
 void ANightMode::Settle(ANightFighter* V,int Place,const FString& By)
 {
     if(!V || V->ScoreIssued || !V->Pilot || Match->Practice)return;
     V->ScoreIssued=true;
     ANightPilot* P=V->Pilot;
     P->ActiveRound=false;
-    P->ClientResult(Match->Match,Place,Match->Field,V->Takedowns,By);
+    TArray<FNightRoundLine> Rows;
+    auto AddRow=[&](const ANightFighter& Member)
+    {
+        FNightRoundLine& Row=Rows.Add_GetRef(Member.Performance);
+        Row.Name=Member.Alias;
+        Row.Eliminations=Member.Takedowns;
+    };
+    AddRow(*V);
+    for(const ANightFighter* Mate:Fighters)
+        if(Mate!=V && IsValid(Mate) && !Mate->Bot && Match->Squad(V->User,Mate->User))AddRow(*Mate);
+    const int Seconds=FMath::Max(0,FMath::FloorToInt(NightRules::Now(GetWorld())-Match->BattleStart));
+    P->ClientResult(Match->Match,Place,Match->Field,V->Takedowns,By,Rows,Seconds);
     if(auto* Net=GetGameInstance()->GetSubsystem<UNightOnline>();Net && (!Online || Net->Matched()))
         Net->Report(Match->Match,V->User,V->Skin,Place,V->Takedowns,Online);
     if(Place>1 && !P->OwnsRequested && !Public.Contains(V->Skin))
@@ -589,11 +629,14 @@ void ANightMode::Leave(ANightPilot* P)
 }
 void ANightMode::ClearIsland()
 {
+    Rounds.Reset();
     for(ANightFighter* F:Fighters)if(IsValid(F))F->Destroy();
     for(ANightSupply* Item:Items)if(IsValid(Item))Item->Destroy();
     for(ANightChest* Chest:Chests)if(IsValid(Chest))Chest->Destroy();
     for(ANightBuggy* Car:Motors)if(IsValid(Car))Car->Destroy();
     Motors.Reset();
+    for(ANightAmbulance* Station:Ambulances)if(IsValid(Station))Station->Destroy();
+    Ambulances.Reset();
     CourseCar.Reset();
     Chests.Reset();
     Items.Reset();
@@ -659,7 +702,7 @@ void ANightMode::Tick(float Dt)
         {
             // Start the fly-in on the server clock once every character and
             // all its materials have been drawn. No charge during warmup.
-            Match->LaunchAt=NightRules::Now(GetWorld())+NightRules::BoardingSeconds(Match->Practice);
+            Match->StartBoardingClock();
             if(!Match->Practice)
                 for(ANightPilot* Member:Pilots)SetDrop(*Member,Member->DefaultDrop,true);
             UE_LOG(LogTemp,Display,TEXT("Night fly-in began with %d ready"),Pilots.Num());
@@ -695,6 +738,8 @@ void ANightMode::Tick(float Dt)
         }
         return;
     }
+    if(Match->Phase!=ENightPhase::Battle)return;
+    AdvanceRounds(GetWorld()->GetTimeSeconds());
     if(Match->Phase!=ENightPhase::Battle)return;
     if(Match->Practice)
     {

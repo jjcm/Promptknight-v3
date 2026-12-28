@@ -12,6 +12,22 @@
 #include "EngineUtils.h"
 #include "Engine/World.h"
 
+namespace NightChestLoot
+{
+    // Independent draws keep room occupancy, weapon family and variant
+    // unchanged when the rarity weights are adjusted. The host rolls once.
+    static bool Gold(int32 Salt)
+    {
+        FRandomStream Selection(int32(HashCombine(uint32(Salt),0x7919c217u)));
+        return Selection.FRand()<.05f;
+    }
+    static uint8 Tier(int32 Salt,bool Legendary)
+    {
+        FRandomStream Rarity(int32(HashCombine(uint32(Salt),0x53a9e1b5u)));
+        return Legendary?(Rarity.FRand()<.25f?4:3):(Rarity.FRand()<.30f?1:0);
+    }
+}
+
 ANightChest::ANightChest()
 {
     bReplicates=true;
@@ -35,6 +51,7 @@ ANightChest::ANightChest()
 void ANightChest::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME_CONDITION(ANightChest,Legendary,COND_InitialOnly);
     DOREPLIFETIME(ANightChest,Opened);
     DOREPLIFETIME(ANightChest,Descent);
 }
@@ -86,6 +103,7 @@ ANightChest* ANightChest::SpawnRoom(ANightIsland& Land,int Id,int Seed)
     Chest->Socket=Id;
     Chest->Footing=Spot.Floor;
     Chest->Salt=Seed^int(uint32(Id+731)*0x619bdc7du);
+    Chest->Legendary=NightChestLoot::Gold(Chest->Salt);
     Chest->FinishSpawning(At);
     return Chest;
 }
@@ -98,7 +116,7 @@ void ANightChest::Place(ANightMode& Host,ANightIsland& Land,int Seed)
 }
 bool ANightChest::CanReach(const ANightFighter& Fighter) const
 {
-    if(!Closed() || Falling || !Fighter.Alive() || Fighter.Gliding || Fighter.Staged)return false;
+    if(!Closed() || Falling || !Fighter.Standing() || Fighter.Gliding || Fighter.Staged)return false;
     const FVector Latch=GetActorLocation()+FVector(0,0,53);
     const FVector From=Fighter.GetActorLocation();
     if(FVector::DistSquared(Latch,From)>FMath::Square(224.))return false;
@@ -138,6 +156,7 @@ bool ANightChest::Open(ANightFighter* Fighter)
     // Reserve before spawning the first drop. A second player interacting in
     // the same server tick can neither reopen nor duplicate the contents.
     Opened=NightRules::Now(GetWorld());
+    ++Fighter->Performance.Chests;
 #if !UE_BUILD_SHIPPING
     ++Fighter->RoomOpens;
 #endif
@@ -187,11 +206,68 @@ bool ANightChest::Open(ANightFighter* Fighter)
             break;
         }
         if(!J)FirstDrop=Target;
-        Host->Supply(Target,Prizes[J],nullptr,J==0?Dice.RandRange(0,NightRules::Variants-1):0);
+        Host->Supply(Target,Prizes[J],nullptr,J==0?Dice.RandRange(0,NightRules::Variants-1):0,
+                     J==0?NightChestLoot::Tier(Salt,Legendary):0);
     }
     if(Fighter->Pilot)Fighter->Pilot->ClientNotice(TEXT("Chest opened"));
     return true;
 }
+#if !UE_BUILD_SHIPPING
+bool ANightChest::CheckFortune(ANightFighter& Hero)
+{
+    auto* Mode=Hero.GetWorld()->GetAuthGameMode<ANightMode>();
+    if(!Mode || !Mode->Match || Mode->Chests.IsEmpty())return false;
+    // Exercise the population, then real room spawns, collision checks, the
+    // one-shot latch, loot payloads and the duplicate rule for all four tiers.
+    int Counts[NightRules::MaxTier+1]={};
+    for(uint32 I=0;I<100000;++I)
+    {
+        const int32 Test=int32(0x19f78351u^((I+731)*0x619bdc7du));
+        const bool Gold=NightChestLoot::Gold(Test);
+        const int Rank=NightChestLoot::Tier(Test,Gold);
+        if(Gold?(Rank!=3 && Rank!=4):(Rank!=0 && Rank!=1))return false;
+        ++Counts[Rank];
+    }
+    UE_LOG(LogTemp,Display,TEXT("Chest draw 100000 starts Common %d Uncommon %d Rare %d Epic %d Legendary %d"),
+        Counts[0],Counts[1],Counts[2],Counts[3],Counts[4]);
+    if(Counts[2] || FMath::Abs(Counts[4]+Counts[3]-5000)>400 ||
+       FMath::Abs(Counts[1]-28500)>900 || FMath::Abs(Counts[4]-1250)>170)return false;
+    int OpenedByRank[5]={};
+    int Tests=0;
+    for(auto& Candidate:Mode->Chests)
+    {
+        auto* Box=Candidate.Get();
+        if(!IsValid(Box) || !Box->Closed() || Box->Socket<0)continue;
+        if(Box->Legendary!=NightChestLoot::Gold(Box->Salt))return false;
+        const int Want=NightChestLoot::Tier(Box->Salt,Box->Legendary);
+        for(double Yaw:{0.,90.,180.,-90.})
+        {
+            Hero.SetActorLocation(Box->GetActorLocation()+FRotator(0,Yaw,0).RotateVector(Box->GetActorForwardVector())*115.+
+                                  FVector(0,0,88.),false,nullptr,ETeleportType::TeleportPhysics);
+            if(Box->CanReach(Hero))break;
+        }
+        if(!Box->CanReach(Hero))continue;
+        const int Before=Mode->Items.Num();
+        if(!Box->Open(&Hero) || Box->Open(&Hero) || Mode->Items.Num()!=Before+2)return false;
+        const auto& Weapon=Mode->Items[Before];
+        const auto& Supply=Mode->Items[Before+1];
+        if(!Weapon || !Supply || Weapon->Kind>=NightRules::Ammo || Supply->Kind<NightRules::Ammo ||
+           Weapon->Cargo.Recovered() || Weapon->Cargo.Tier!=Want || Supply->Cargo.Tier!=0)return false;
+        FNightSlot Slot;
+        Slot.Variant=Weapon->Cargo.Variant;
+        if(Slot.AfterPickup(Want,Slot.Variant)!=Want)return false;
+        Slot.Equipped=true;
+        Slot.Tier=Want;
+        if(Slot.AfterPickup(Want,Slot.Variant)!=FMath::Min(Want+1,NightRules::MaxTier))return false;
+        ++OpenedByRank[Want];++Tests;
+        if(Tests>=100 && OpenedByRank[0] && OpenedByRank[1] && OpenedByRank[3] && OpenedByRank[4])break;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Chest openings %d weapons %d/%d/%d/%d/%d with supplies"),Tests,
+        OpenedByRank[0],OpenedByRank[1],OpenedByRank[2],OpenedByRank[3],OpenedByRank[4]);
+    return Tests>=100 && OpenedByRank[0] && OpenedByRank[1] && OpenedByRank[3] && OpenedByRank[4];
+}
+#endif
+
 void ANightChest::PinLanding()
 {
     if(Falling)Load->SetRelativeLocation(FVector::ZeroVector,false,nullptr,ETeleportType::TeleportPhysics);
@@ -355,7 +431,7 @@ void ANightChest::Tick(float Seconds)
     if(!Display)
     {
         Display=MakeShared<ShoalArt::FChestArt>();
-        Display->Begin(Load);
+        Display->Begin(Load,Legendary);
     }
     const float T=NightRules::Now(GetWorld());
     const float Age=Closed()?-1.f:FMath::Max(0.f,T-Opened);

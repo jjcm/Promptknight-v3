@@ -1,0 +1,12 @@
+{
+  "url": "https://promptknight.fun/download/linux",
+  "verified": [
+    "origin",
+    "https",
+    "range",
+    "checksum"
+  ],
+  "version": "0.5.1",
+  "bytes": 1134853811,
+  "sha256": "937600bb887fbdafd35abe62313fafb6db8f6fba608c5ef6fcaded8cdd6dde51"
+}

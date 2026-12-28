@@ -86,13 +86,19 @@ namespace Ink
         void WatchTake();
         void Group();
         void Social();
+        void PartyNames();
         void Contacts();
         void JobPanel();
         void Room();
         void Dialog();
         void Progress();
+        // Keep the world projection and bleed at physical viewport size.
+        // Only corner HUD elements are pinned to a centred 150vh column.
+        double HudLeft() const {return FMath::Max(L,800.-.75*(Y1-Y0));}
+        double HudRight() const {return 1600.-HudLeft();}
         void InGame();
         void Result();
+        void MatchReport();
         void Vitals(ANightFighter* Who);
         static void HammerGlyph(FUI& UI,double X,double Y,double Size);
         void GunRack(ANightFighter* Who);

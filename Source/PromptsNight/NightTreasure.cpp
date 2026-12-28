@@ -109,9 +109,19 @@ void UNightTreasure::Mix(ANightPilot& Pilot,const ANightState& Match,float Dt)
                 Glow->SetIntensity(0.f);
                 Glow->SetWorldLocation(Where);
                 Glow->RegisterComponent();
+                Pool.Gold=false;
                 Pool.Glow=Glow;
             }
-            if(auto* Glow=Pool.Glow.Get())Glow->SetWorldLocation(Where);
+            if(auto* Glow=Pool.Glow.Get())
+            {
+                Glow->SetWorldLocation(Where);
+                if(Pool.Gold!=C->IsLegendary())
+                {
+                    Pool.Gold=C->IsLegendary();
+                    Glow->SetLightColor(FLinearColor::FromSRGBColor(Pool.Gold?FColor(255,217,80):FColor(255,180,64)));
+                    Glow->SetAttenuationRadius(Pool.Gold?372.f:299.f);
+                }
+            }
         }
         Pool.Amount=FMath::FInterpTo(Pool.Amount,Target,Delta,Target>0?8.f:13.f);
         if(auto* Glow=Pool.Glow.Get())
@@ -121,7 +131,7 @@ void UNightTreasure::Mix(ANightPilot& Pilot,const ANightState& Match,float Dt)
             if(Lit)
             {
                 const double Pulse=Time*2.95+Glow->GetComponentLocation().Y*.013;
-                Glow->SetIntensity(float(Pool.Amount*(125.+20.*FMath::Sin(Pulse)+4.*FMath::Sin(3.*Pulse))));
+                Glow->SetIntensity(float(Pool.Amount*(Pool.Gold?1.65:1.)*(125.+20.*FMath::Sin(Pulse)+4.*FMath::Sin(3.*Pulse))));
             }
         }
     }

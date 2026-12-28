@@ -20,7 +20,7 @@ In Solo, gliders start in groups of five or six over 18 towns and forts. Multipl
 
 When the island is ready, the [map opens for eight seconds](../Proof/Validation/Online/Boarding.png). Click the island to select a drop point. Click again to move it or right-click to return to the assigned location. The map shows your party’s choices in different colours with a number for each player. The server finds dry ground nearby for invalid landings. Very close choices are spaced apart. You can still steer during the glide.
 
-Middle-click in the world to mark what you are looking at. Middle-click the open map to set a distant point. Each party member gets one [marker on the compass](../Proof/Validation/Online/SquadSignals.png) and [map](../Proof/Validation/Online/SquadsSharedMap.png). Only your party sees these signals. A squadmate’s username appears above them as they move from 32 to 42 metres away. Friends on opposing teams stay hidden.
+Middle-click in the world to mark what you are looking at. Middle-click the open map to set a distant point. Each party member gets one [marker](../Proof/Validation/Online/SquadSignals.png). Within 50 metres, its colour and squad number move from the compass and minimap to a ring on the ground. Open the [full map](../Proof/Validation/Online/SquadsSharedMap.png) to see every marker at any distance. Only your party sees these signals. Squadmates’ names stay above them even at arm’s length. Friends on opposing teams stay hidden.
 
 ### Video settings
 
@@ -51,11 +51,11 @@ For a 5120 × 1440 screen on an M2 Ultra, start at **90%**. Try **80%** to keep 
 | Mouse | Look around |
 | Left mouse button | Fire or swing Tidebreaker. Hold for an automatic weapon or repeated swings. |
 | Right mouse button | Aim. The sniper has a tighter zoom. |
-| Left Shift / Left Option | Sprint while stamina lasts / walk |
+| Left Shift / Left Option | Sprint or boost while driving / walk |
 | Space | Jump, including during a slide. Keep holding while running at a ledge to pull yourself over it. Brake while driving. |
 | C or Left Control | Crouch. Tap while running to slide. A steep descent sustains the slide until the slope flattens. Steer with A and D or hold back to brake. |
-| E | Open a chest, pick up an item or enter or leave a vehicle |
-| Hold E | Swap for a different model in the same weapon class. Walk over an exact match to upgrade. |
+| E | Revive a downed teammate, loot a chest, pick up an item or enter or leave a vehicle |
+| Hold E | Bring back a teammate at an ambulance or swap for a different model in the same weapon class. Walk over an exact match to upgrade. |
 | X or 0 | Equip or put away Tidebreaker |
 | V | Take one quick swing, even with a gun equipped |
 | 1–5 | Select an acquired pistol, SMG, rifle, shotgun or sniper, in that order |
@@ -63,21 +63,29 @@ For a 5120 × 1440 screen on an M2 Ultra, start at **90%**. Try **80%** to keep 
 | R | Reload |
 | F or H | Use a healing tonic |
 | Middle mouse button | Place a party marker in the world or on the map |
-| M / hold Tab | Toggle the map / check the map briefly |
+| M / hold Tab | Toggle the map / check the map briefly. Tap Tab on the results screen for squad stats. |
 | F1 / Esc | Open help / go back or open the match menu |
 
-Everyone lands with **Tidebreaker**. Every building has at least one chest at the start of a match. Look for gold light and listen for the [sustained choir](../Proof/Choir.mp4). [See the lock open up close](../Proof/Coffer.mp4) in a preview mixed with the two game cues. Press **E** to open one. Each contains a gun and one of three supplies — ammunition, a tonic or armour. Stand near each item and press **E** to pick it up. Even the Saltpop pistol comes from a chest. Mako fires fast at short range. Sunstreak is an automatic rifle. Conch fires eight pellets. Nightglass hits hard at long range. Each pellet checks the animated character surface independently.
+Everyone lands with **Tidebreaker**. Every building has at least one chest at the start of a match. Look for gold light and listen for the [sustained choir](../Proof/Choir.mp4). [See the lock open up close](../Proof/Coffer.mp4) in a preview mixed with the two game cues. Press **E** to open one. Most chests roll Common or Uncommon guns. About one chest in twenty is gold and guarantees an Epic or Legendary gun. Each contains a gun and one of three supplies — ammunition, a tonic or armour. Stand near each item and press **E** to pick it up. Even the Saltpop pistol comes from a chest. Mako fires fast at short range. Sunstreak is an automatic rifle. Conch fires eight pellets. Nightglass hits hard at long range. Each pellet travels independently and drops under gravity. Lead moving targets and aim a little high at long range.
 
 Armour adds 50 shield. Outside the circle the air turns violet and rain starts falling. Roofs shelter you from the rain, but the storm still damages health directly. It bypasses shields and ignores the character-size adjustment. Check **M** for the next safe area.
 
 After elimination, use **Space** to spectate and the arrows or wheel to change players. A committed trial goes back into the Blender if you quit or leave an unfinished match. Returning from the pre-match room leaves the trial available. Once a skin is won, future defeats never remove that ownership.
 
+## Rescue and results
+
+In a party, look at the upper left for your squad’s health, shields and status. A downed player gets a separate **100 HP** pool. A standing teammate can approach within **2.25 m** with a clear line of sight and tap **E** to restore them at **35 HP**. Enemies can finish a downed player. When the last member goes down, the entire team is out.
+
+An eliminated teammate can still return while you have a survivor. Find an ambulance on the map and hold **E** beside it for **10 seconds**. Stay there until the bar fills. A column of light reveals the rescue to other players and can attract nearby bots. Breaking off cancels the attempt. A successful return gives your teammate **100 HP**, a hammer and no shield. That ambulance needs **60 seconds** to recharge.
+
+When the round ends, press **Tab** for the full breakdown. The first row is yours. The squad total combines damage dealt and taken, eliminations, knockdowns, accuracy, revives, ambulance returns and chests opened. Accuracy uses the total shots and hits across the squad.
+
 ## Getting around
 
-* On foot, run at 3.85 m/s. Hold **Shift** for up to 4.5 seconds at 6.95 m/s. The stamina bar appears above your shields. Take a breather on the ground to refill it. If you empty it, wait for the halfway mark before sprinting again.
+* On foot, run at 3.85 m/s. Hold **Shift** for up to 6.82 seconds at 6.95 m/s. The stamina bar appears above your shields. Take a breather on the ground to refill it. If you empty it, wait for the halfway mark before sprinting again.
 * Tap **C** or **Left Control** on a run to slide. [Try a recorded descent](../Proof/Hills.html#slide). Start after sprinting for extra distance. A downhill slide carries you as long as you keep descending at about 11° or steeper. Heading across a hill slows you down. Keep holding to stay crouched at the end. On steep ground the camera tips down during a slide and can start earlier if you sprint with the hammer out. If you stand up on the same steep slope, the camera eases back toward level as the ground flattens. It lifts around trees and closes in across rock ledges. [Watch the camera over a crest and through the landing](../Proof/Hills/Snowcap/ShoulderCam.mp4). Adjust your vertical look, aim or fire to take over. Switch off **Settings → Follow steep slopes** to keep full pitch control. [Watch the camera at three obstacles](../Proof/Hills/Snowcap/Outcrops.mp4). [Compare the two runs](../Proof/Chutes.html) or [see the camera on Sumi](../Proof/Chutes.html#sumi).
 * Run toward the wall and hold **Space**. The pull starts when your character finds a reachable edge with enough space to land. A wall extending above a balcony can block the grab. Try the open side or knock out a railing.
-* Press **E** to take a free seat in a [Dune Buggy](../Proof/Motors/Buggy.png) (one), [Tide Runner](../Proof/Motors/Runner.png) (two) or [Reef Rover](../Proof/Motors/Rover.png) (four). [Look inside a full Rover](../Proof/Motors/Cabin.png) or [compare the lighting before and after boarding](../Proof/Boarding.html#0/2). The first person drives. If the driver gets out, a passenger takes the wheel. Use **W** and **S** for forward and reverse, **A** and **D** to steer, **Space** to brake and **E** to get out. Check the vehicle's health beside the speedometer. After you stop on open ground, you can get right back in with **E**. Look for paired tire marks on soft ground. They fade after a few seconds. [Ride along from the chalet](../Proof/Hills.html#chalet) or [see how the driving camera handles low branches](../Proof/Canopy.mp4).
+* Press **E** to take a free seat in a [Dune Buggy](../Proof/Motors/Buggy.png) (one), [Tide Runner](../Proof/Motors/Runner.png) (two) or [Reef Rover](../Proof/Motors/Rover.png) (four). [Look inside a full Rover](../Proof/Motors/Cabin.png) or [compare the lighting before and after boarding](../Proof/Boarding.html#0/2). The first person drives. If the driver gets out, passengers keep their seats. Board from outside to take the open driver’s seat. Use **W** and **S** for forward and reverse, **A** and **D** to steer, **Space** to brake and **E** to get out. Passengers can aim, fire, change guns and reload. Check the vehicle's health beside the speedometer. After you stop on open ground, you can get right back in with **E**. Look for paired tire marks on soft ground. They fade after a few seconds. [Ride along from the chalet](../Proof/Hills.html#chalet) or [see how the driving camera handles low branches](../Proof/Canopy.mp4).
 * In [tight stairways and doorways](../Proof/Lookouts/Stairways.mp4), the view tucks around the hammer and under low ceilings. Watch for the balcony chest behind Paw Bell or the short headroom above Pixel Jet at 15 seconds.
 * [Amber pulses around the reticle](../Proof/Motors/Bearing.png) point to gunfire between roughly 26 and 600 metres away. The gun report loses high frequencies with distance. A burst from one direction produces one marker. Up to four directions can show at once.
 * If the magazine runs dry, press **R** to reload. [Out of ammo](../Proof/Combat/Ammo.png) means the magazine and reserve are both empty. Switch weapons or press **X** to draw Tidebreaker.
@@ -103,6 +111,8 @@ In [1,365 identical walks to upstairs chests](../Proof/Validation/Island/Indoor3
 
 ## Exploring Lantern Shoals
 
+[Follow the snowline](../Proof/Validation/Island/060/Snowline.mp4) from scattered drifts to continuous cover. Compare [the edge of the snow](../Proof/Validation/Island/060/Edge.jpg) with [the pines](../Proof/Validation/Island/060/Pine.jpg). In the warmer regions, look for [Maple Quarry](../Proof/Validation/Island/060/Quarry.jpg), [the trees on its rim](../Proof/Validation/Island/060/Crown.jpg) and [Wrung Arch](../Proof/Validation/Island/060/Arch.jpg). [The sandstone close-up](../Proof/Validation/Island/060/Sandstone.jpg) shows the mineral bands around the arch.
+
 [Look under the Citadel clock](../Proof/Details.html#hour_gear), [inside the Drowned Coil](../Proof/Details.html#coil_jaws) and [through the Playhouse mask](../Proof/Details.html#mask_face).
 
 [Climb Barley Abbey](../Proof/Details.html#barley_waist) for a close look at the bell, or follow its rope down to the ground floor. Look up from the balcony at [Emberhall](../Proof/Details.html#fire_skirt) to see its corner lanterns. On the coast, the faceted beacon above [Opalguard](../Proof/Details.html#opal_approach) catches the light over the bridge.
@@ -115,7 +125,7 @@ Choose **Island practice** in the solo lobby to explore with your selected skin.
 
 In practice, press **M** to open the map. Press **1–8** or click a fort to travel there. You can also click the map and choose **Travel to mark**. Under **Vehicles** on the [practice map](../Proof/Island/Play/Practice.png), choose **Buggy** for one seat, **Runner** for two or **Rover** for four. Each button takes you next to a parked vehicle of that type. Press **E** to get in, then press **E** again to step out before using fast travel. Choose **Storm** to try the rain without taking damage. Open the map and select it again to clear the sky. Use **Esc** to leave practice.
 
-For faster travel, follow the **paved roads**. Eight sections connect the coastal towns and six lead into Lantern Plaza. On level ground, top speed is about **112 km/h** on asphalt, **96 km/h** on the smaller dirt roads and **81 km/h** across open terrain. The tires grip better and stop sooner on pavement. Carry speed over a crest to [jump](../Proof/Motors/Crest.mp4). Brake before the lip or after landing. Turning the nose midair has little effect on the flight path.
+For faster travel, follow the **paved roads**. Eight sections connect the coastal towns and six lead into Lantern Plaza. On level ground, top speed is about **112 km/h** on asphalt, **89 km/h** on the smaller dirt roads and **81 km/h** across open terrain. The tires grip better and stop sooner on pavement. Carry speed over a crest to [jump](../Proof/Motors/Crest.mp4). Brake before the lip or after landing. Turning the nose midair has little effect on the flight path.
 
 [Drive test results](../Proof/Motors/Crests.json) cover 64 island routes in each vehicle at 24, 30, 60 and 120 FPS. The driver stays on a straight line even when a tree or building blocks the route. The stops at solid obstacles agree across frame rates. To replay all 768 drives after building the editor target, run `python3 Tools/Art/check_crests.py hills1 --report Saved/hills1.json`.
 
@@ -127,11 +137,15 @@ Step out with **E** and choose **Wall run** again. If the wall is still standing
 
 **Snowcap Pass** has two [practice shortcuts](../Proof/Hills/Snowcap/Map.png). Press **M**, then **9** for **Drive up**. Get into the buggy with **E**, hold **W** and brake with **Space** as you reach the crest. Step out with **E**. Press **M**, then **0** for **Slide down**. Hold **W** for a few strides, then tap **C** once. [Watch the route with the controls on screen](../Proof/Pass.html).
 
+Hold **W** and **Shift** for up to **3.2 seconds** of boost. It raises the speed limit by 32%, up to about **148 km/h** on pavement. The gauge starts recovering after 0.8 seconds and takes 6.4 seconds to refill from empty. The charge stays with the car when you get out.
+
+A car has **460 HP**. Gunfire, hammer blows and hard crashes can destroy it. Glance off a rock and the car can spin or roll. The harder you hit a solid object head-on, the more speed and health you lose. Everyone still aboard gets thrown clear when the vehicle breaks apart.
+
 Vehicles shift down on steep climbs. Keep **W** held to let it pull uphill. On a bank, **E** checks for safe footing beside the doors and around the bumpers. The driver steps out upright. [A fast, square impact](../Proof/Motors/Wall.mp4) can punch through a timber wall. A glancing blow does less damage. Masonry takes more than one hit. [Watch Kiko drive the same three lines before and after the change](../Proof/Hills/Snowcap/Shoulders.mp4).
 
 For a fresh **160 HP timber wall**, line up straight and aim for these speeds on the dashboard. The car’s capacity determines impact damage even if you drive alone. Hitting at an angle reduces the speed into the wall. At 70 km/h a Rover does 184 damage head-on but only 89 coming in at 45°.
 
-| Vehicle | Seats | Speed to aim for | Damage at top speed |
+| Vehicle | Seats | Speed to aim for | Damage at 81 km/h |
 | --- | ---: | ---: | ---: |
 | Dune Buggy | 1 | 73 km/h | 205 |
 | Tide Runner | 2 | 70 km/h | 226 |
@@ -155,7 +169,7 @@ To make a shortcut, walk up to a wall, aim at a panel and press **V**. A typical
 
 1. Create a [PromptKnight account](https://promptknight.fun/signup) with a unique username, email and a password of at least six characters. You can start immediately. From **Multiplayer**, select **Sign in or create account**. Approve the code that matches your game in the browser. Use a separate account on each machine.
 2. In **Friends**, enter an exact username and press **Add friend**. The other player accepts the request, then accepts a party invitation. A party has one to four members. Solo players can queue for public games too.
-3. Pick a skin. Everyone except the leader selects **Ready up**. The leader selects **Find match**. To change a skin after joining the search, cancel or unready first.
+3. Pick a skin. Your party appears together on the lobby platform. Everyone except the leader selects **Ready up**. The leader selects **Find match**. To change a skin after joining the search, cancel or unready first.
 4. Wait for the game to fetch the other players’ skins. A player hosts the Unreal simulation and the service relays the packets. Everyone connects out to the service. The host must stay connected. Up to eight people can play at once and bots fill the remaining slots to 32.
 5. [Pick a drop](#pick-a-drop) and watch your party’s bearings. Friendly fire is off. After elimination you can spectate surviving teammates. Stay through the result to share the party placement. A winning team keeps its trial skins. Check [your stats](https://promptknight.fun/stats) for recorded results.
 
@@ -186,13 +200,15 @@ The included skins are already on each Mac. A first-time guest needs to exchange
 
 ## Lobby and locker
 
-The [red-plumed knight in the lobby](../Proof/Combat/Lobby.png) is Sol, the default for a new locker. Joining again keeps your last available selection. The [36-point pointer](../Proof/Combat/Pointer.png) changes colour over a control and while you press or drag. It hides when you aim.
+The [red-plumed knight in the lobby](../Proof/Combat/Lobby.png) is Sol, the PromptKnight mascot. A new locker starts with a random trial. Joining again keeps your last available selection. The [36-point pointer](../Proof/Combat/Pointer.png) changes colour over a control and while you press or drag. It hides when you aim.
 
-Press **A/D** or the arrows to change character. **L** opens the locker, **Tab** opens the Motion Lab and **B** draws a random skin. **Enter** starts solo play or performs the current ready action in a room. The default guest name is Rookie. Click the name to change it. Signed-in players use their account name.
+Press **A/D** or the arrows to change character. **L** opens the locker and **B** draws a random skin. **Enter** starts solo play or performs the current ready action in a room. The default guest name is Rookie. Click the name to change it. Signed-in players use their account name.
 
 The locker distinguishes available trials from skins you have won. A Blender draw gives you a chance to earn a lost skin, including another player's shared trial. Drawing or inspecting a skin awards no ownership by itself.
 
 ## Motion Lab
+
+Press **Tab** or select **Motion Lab** in a local Editor, Debug or Development build. The public game hides this workspace unless the signed-in account has the developer grant. Everyone can still use Skin Studio to create a character.
 
 Choose **Acts → Elimination** to watch the current character break apart. **Cracks**, [**Split**](../Proof/Combat/Breakaway.png) and **Scatter** pause the effect at three points. Drag to orbit, use comma and period to step, or click the rate to slow playback. [**Compare**](../Proof/Combat/BreakawayPair.png) holds two versions at the same instant. Switching on hit zones temporarily restores the intact model. This preview leaves the locker and match record untouched. [Inspect the five original characters](../Proof/Combat.html#shatter).
 

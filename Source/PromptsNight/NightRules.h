@@ -14,6 +14,41 @@ enum class ENightScreen : uint8 { Play, Locker, Studio, Network, Room, Field, Re
 enum class ENightPopup : uint8 { None, Options, Video, Pause, Depart, Name, Help, Prompt, Choose, Production };
 enum class ENightEdit : uint8 { None, Prompt, Address, Name, Friend };
 
+// Only the owner and the other members of their squad receive these rows.
+// Send one immutable snapshot with settlement, even if pawns already left view.
+USTRUCT()
+struct FNightRoundLine
+{
+    GENERATED_BODY()
+    UPROPERTY() FString Name;
+    UPROPERTY() int32 Eliminations=0;
+    UPROPERTY() int32 Damage=0;
+    UPROPERTY() int32 Taken=0;
+    UPROPERTY() int32 Shots=0;
+    UPROPERTY() int32 Hits=0;
+    UPROPERTY() int32 Knockdowns=0;
+    UPROPERTY() int32 Revives=0;
+    UPROPERTY() int32 Recalls=0;
+    UPROPERTY() int32 Chests=0;
+
+    void Include(const FNightRoundLine& Row)
+    {
+        Eliminations+=Row.Eliminations;
+        Damage+=Row.Damage;
+        Taken+=Row.Taken;
+        Shots+=Row.Shots;
+        Hits+=Row.Hits;
+        Knockdowns+=Row.Knockdowns;
+        Revives+=Row.Revives;
+        Recalls+=Row.Recalls;
+        Chests+=Row.Chests;
+    }
+    FString Accuracy() const
+    {
+        return Shots?FString::Printf(TEXT("%d%%"),FMath::RoundToInt32(100.*Hits/Shots)):TEXT("—");
+    }
+};
+
 USTRUCT()
 struct FNightSeat
 {
@@ -105,11 +140,17 @@ namespace NightRules
     constexpr float Arena=167500.f, MapWidth=384000.f, DropHeight=18300.f;
     // Same world radius for the full chart, the initial tide and drowning.
     constexpr float ChartLimit=191500.f,WadeLimit=69.f;
+    // The map and compass use horizontal centimetres, including during a drop.
+    inline bool GroundMarker(FVector2D From,FVector2D Spot)
+    {
+        return (Spot-From).SizeSquared()<=5000.*5000.;
+    }
     inline bool CanMark(FVector2D Spot){return Spot.SizeSquared()<=FMath::Square(double(ChartLimit));}
     constexpr float CrouchSpeed=134, WalkSpeed=178, AimSpeed=193, RunSpeed=385, SprintSpeed=695;
-    // At full effort Shift gives 4.55 s. Regain half before bursting
-    // again. Approx. 5.05 m/s over repeated cycles with acceleration.
-    constexpr float Burn=22.f, Rest=1.22f, Restore=22.4f, Rejoin=50.f;
+    // Energy stays a 0..100 percentage in saved moves, remote hints and HUD.
+    // Increase the distance of a full tank by half at the same pace and recharge time.
+    constexpr float Burn=22.f/1.5f, Rest=1.22f, Restore=22.4f, Rejoin=50.f;
+    // Conservative route planning speed allows for turns and inclines.
     constexpr float DistancePace=505;
     constexpr float CollectRadius=229, HealSeconds=2.05f, SwapSeconds=.49f;
     constexpr int HammerWallDamage=90;
@@ -131,6 +172,20 @@ namespace NightRules
     constexpr float DistantShot=2610.f,ShotRange=60000.f,ShotLife=1.65f;
     const FNightGun& Gun(int Index,int Variant=0);
     FNightGun RankedGun(int Index,int Tier,int Variant=0);
+
+    struct FBallistics
+    {
+        double Speed; // cm/s
+        double Range;
+        static constexpr double Gravity=980.;
+        static constexpr double Step=1./128.;
+        double Lifetime()const{return Range/Speed;}
+        FVector Point(FVector Start,FVector Unit,double Time) const
+        {
+            return Start+Unit*(Speed*Time)-FVector(0,0,.5*Gravity*Time*Time);
+        }
+    };
+    FBallistics Flight(int Gun,int Model);
     const TCHAR* Rarity(int Tier);
     uint32 TierColor(int Tier);
     FString WeaponIcon(int Kind,int Tier,int Model=0);
@@ -170,7 +225,13 @@ public:
     UPROPERTY(Replicated) FString ChampionSkin;
     UPROPERTY(Replicated) FString HostAddress;
     UPROPERTY(Replicated) float Started=0;
-    UPROPERTY(Replicated) float LaunchAt=-1.f;
+    void StartBoardingClock();
+    virtual void OnRep_ReplicatedWorldTimeSecondsDouble() override;
+    // Three recent offsets keep a single late packet out of the clock.
+    double ClockOffset[3]{};
+    int32 ClockSample=INDEX_NONE;
+    UFUNCTION() void OnRep_LaunchAt();
+    UPROPERTY(ReplicatedUsing=OnRep_LaunchAt) float LaunchAt=-1.f;
     UPROPERTY(Replicated) float BattleStart=0;
     UPROPERTY(Replicated) int32 Seed=0;
     UPROPERTY(Replicated) int32 Field=0;

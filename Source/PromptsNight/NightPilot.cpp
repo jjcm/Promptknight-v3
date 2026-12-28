@@ -128,7 +128,10 @@ void ANightPilot::PlayerTick(float Dt)
 #endif
     if(!Match)return;
     UpdateTradeInput();
+    UpdateAid();
     Service->Pump(*this);
+    if(Screen==ENightScreen::Studio && !CanUseMotionLab())
+        Menu(Match->InRoom()?ENightScreen::Room:ENightScreen::Play);
     GetWorld()->GetSubsystem<UNightSquall>()->Mix(*this,*Match,Dt);
     GetWorld()->GetSubsystem<UNightSound>()->Mix(*this,*Match,Dt);
     GetWorld()->GetSubsystem<UNightTreasure>()->Mix(*this,*Match,Dt);
@@ -156,6 +159,9 @@ void ANightPilot::PlayerTick(float Dt)
             auto* Closet=GetWorld()->GetSubsystem<UWardrobe>();
             TArray<FString> Current;
             if(!ActiveSkin().IsEmpty())Current.Add(ActiveSkin());
+            if(Service && Service->InParty())
+                for(const auto& Member:Service->Party)
+                    if(!Member.Skin.IsEmpty() && Service->HasSyncedSkin(Member.Skin))Current.AddUnique(Member.Skin);
             if(Screen==ENightScreen::Studio)
             {
                 FString Key=StudioKey;
@@ -384,6 +390,9 @@ void ANightPilot::ClientDeploy_Implementation(const FString& Ticket,const FStrin
     ReviewKey=Key;
     FieldSize=Field;
     Position=Eliminations=DamageNumber=ShieldNumber=0;
+    ReportRows.Reset();
+    PlayedSeconds=0;
+    ShowReport=false;
     HitTarget.Reset();
     Spectating.Reset();
     Watching=SquadWatching=false;
@@ -396,7 +405,7 @@ void ANightPilot::ClientDeploy_Implementation(const FString& Ticket,const FStrin
         if(!Seat || !Seat->Team){HasMark=false;Signals.Remove(Book->PlayerId);}
     }
     Flash=HitTime=HurtTime=ShotTime=BreakTime=ResultTime=-10;
-    KillFlag=CriticalFlag=false;
+    KillFlag=KnockFlag=CriticalFlag=false;
     Menu(ENightScreen::Field);
     LookAt(Fighter());
     UE_LOG(LogTemp,Display,TEXT("Night deployed with %s (%d in match)"),*Key,Field);
@@ -409,7 +418,7 @@ void ANightPilot::ClientSquadWatching_Implementation(const FString& Ticket)
     Blur();
     Toast(TEXT("Your squad is still in. Stay to share the result."),5.f);
 }
-void ANightPilot::ClientResult_Implementation(const FString& Ticket,int32 Place,int32 Field,int32 Takedowns,const FString& Responsible)
+void ANightPilot::ClientResult_Implementation(const FString& Ticket,int32 Place,int32 Field,int32 Takedowns,const FString& Responsible,const TArray<FNightRoundLine>& Rows,int32 Seconds)
 {
     if(!Book || MatchTicket.IsEmpty() || Ticket!=MatchTicket || Position!=0)return;
     if(SquadWatching)
@@ -419,6 +428,9 @@ void ANightPilot::ClientResult_Implementation(const FString& Ticket,int32 Place,
         if(Place==1 && StateOfPlay() && StateOfPlay()->ChampionPawn())Spectating=StateOfPlay()->ChampionPawn();
     }
     Reason=Responsible;
+    ReportRows=Rows;
+    PlayedSeconds=Seconds;
+    ShowReport=false;
     Position=Place;
     ResultTime=Time();
     FieldSize=Field;
@@ -455,7 +467,7 @@ void ANightPilot::ClientPickup_Implementation(const FString& Line,bool Legendary
     Toast(Line);
 }
 void ANightPilot::ClientHurt_Implementation(FVector_NetQuantize From,float Amount){Hurt(From,Amount);}
-void ANightPilot::ClientHit_Implementation(ANightFighter* Target,uint8 Blocked,uint8 Lost,bool Crit,bool Confirmed,bool Broken)
+void ANightPilot::ClientHit_Implementation(ANightFighter* Target,uint8 Blocked,uint8 Lost,bool Crit,bool Confirmed,bool Broken,bool Knock)
 {
     // Rapid fire may cross the shield boundary or jump to the next
     // opponent. Never merge one player's shield with another's health.
@@ -470,6 +482,7 @@ void ANightPilot::ClientHit_Implementation(ANightFighter* Target,uint8 Blocked,u
     HitTime=Time();
     if(Broken)BreakTime=HitTime;
     KillFlag=Confirmed;
+    KnockFlag=Knock;
     CriticalFlag=Crit;
 }
 void ANightPilot::Hurt(FVector From,float Damage)

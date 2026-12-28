@@ -1,4 +1,5 @@
 #include "NightSound.h"
+#include "Algo/AllOf.h"
 #include "NightSquall.h"
 #include "NightPilot.h"
 #include "Camera/CameraActor.h"
@@ -10,6 +11,7 @@
 #include "NightRules.h"
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -94,7 +96,7 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
         };
         for(const TCHAR* Key:{TEXT("Rush"),TEXT("Anvil"),TEXT("Rubble"),TEXT("Shard"),TEXT("Splinter"),TEXT("Coffer"),
               TEXT("Aloft"),TEXT("Back"),TEXT("Click"),TEXT("Crit"),TEXT("Down"),TEXT("Drink"),
-              TEXT("Dust"),TEXT("Focus"),TEXT("Heal"),TEXT("IntoTheMix"),TEXT("Land"),TEXT("LastFerry"),TEXT("Latch"),
+              TEXT("Dust"),TEXT("Focus"),TEXT("Heal"),TEXT("IntoTheMix"),TEXT("Land"),TEXT("LastFerry"),TEXT("LanternA"),TEXT("LanternB"),TEXT("Latch"),
               TEXT("Launch"),TEXT("Metal"),TEXT("Open"),TEXT("Pick"),TEXT("Pulse"),TEXT("Ready"),TEXT("Slide"),
               TEXT("Swap"),TEXT("Tag"),TEXT("Tap"),TEXT("Trophy"),TEXT("UnderFire"),TEXT("Warning"),
               TEXT("CofferNear"),TEXT("Squall"),TEXT("MotorLow"),TEXT("MotorHigh"),TEXT("TyreRush"),TEXT("MotorBreak"),
@@ -119,7 +121,7 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
         Warmup=UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Cues));
 #if !UE_BUILD_SHIPPING
         SilentDevice=FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio"));
-        if(SilentDevice && FParse::Value(FCommandLine::Get(),TEXT("NightBounce="),Bounce))
+        if(SilentDevice && !FParse::Param(FCommandLine::Get(),TEXT("NightClosing")) && FParse::Value(FCommandLine::Get(),TEXT("NightBounce="),Bounce))
         {
             for(const auto& C:Bounce)if(!FChar::IsAlnum(C)){Bounce.Empty();break;}
             if(!Bounce.IsEmpty() && Bounce.Len()<=32)
@@ -156,12 +158,59 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
     const bool Results=Pilot.Screen==ENightScreen::Result && Pilot.Position>0;
     const bool Stage=Pilot.Screen==ENightScreen::Studio;
     const bool Counting=Match.Phase==ENightPhase::Countdown;
-    const bool High=InPlay && Match.Alive>1 && Match.Alive<=3 && Match.Phase==ENightPhase::Battle;
+    // Count the listener’s side only in the final few. All fighter pawns
+    // are always relevant. A down is still in play, an ambulance can take
+    // the match back out of the duel, and a local result ends the cue.
+    int Opponents=0;
+    if(InPlay && !Results && !Match.Practice && Match.Phase==ENightPhase::Battle &&
+       Match.Alive>=2 && Match.Alive<=6 && IsValid(Watching) && Watching->Alive())
+    {
+        int Friends=1;
+        if(!Watching->Bot)for(TActorIterator<ANightFighter> It(GetWorld());It;++It)
+            if(*It!=Watching && !It->Bot && It->Alive() && Match.Squad(Watching->User,It->User))++Friends;
+        Opponents=Match.Alive-Friends;
+    }
+    const bool High=Opponents==2;
+    const int Take=Opponents==1?(Match.Seed&1):INDEX_NONE;
     const float Listen=Pilot.Modal!=ENightPopup::None?.72f:1.f;
     const float Main=InPlay || Counting || Results?0.f:Stage?.153f:.414f;
     const bool Flying=InPlay && IsValid(Watching) && Watching->Gliding;
     Bed("HouseLights",Hook,Main*MusicGain*Listen,Main>Hook?2.3f:5.9f,Dt);
     Bed("LastFerry",Heat,High?.31f*MusicGain*Listen:0.f,High?1.8f:5.f,Dt);
+    Bed("LanternA",Lantern[0],Take==0?.36f*MusicGain*Listen:0.f,Take==0?3.7f:6.4f,Dt);
+    Bed("LanternB",Lantern[1],Take==1?.36f*MusicGain*Listen:0.f,Take==1?3.7f:6.4f,Dt);
+#if !UE_BUILD_SHIPPING
+    if(SilentDevice && FParse::Param(FCommandLine::Get(),TEXT("NightClosing")) &&
+       FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
+    {
+        if(High && Bounce.IsEmpty())
+        {
+            FString File;
+            if(FParse::Value(FCommandLine::Get(),TEXT("NightBounce="),File) && !File.IsEmpty() && File.Len()<=32 &&
+                Algo::AllOf(File,[](TCHAR Ch){return FChar::IsAlnum(Ch);}))
+            {
+                Bounce=File;
+                Clock=0.f;
+                RecordingSeconds=11.6f;
+                UAudioMixerBlueprintLibrary::StartRecordingOutput(GetWorld(),14.f);
+                UE_LOG(LogTemp,Display,TEXT("Night closing music started"));
+            }
+        }
+        if(RecordingSeconds>0 && (High || Take>=0))
+        {
+            const FName Cue=High?TEXT("LastFerry"):Take?TEXT("LanternB"):TEXT("LanternA");
+            const auto& Voice=Loops.FindRef(Cue);
+            const float Level=High?Heat:Lantern[Take];
+            static int LastCue=-1;
+            if(LastCue!=Opponents && Level>.08f && IsValid(Voice) && Voice->IsPlaying())
+            {
+                LastCue=Opponents;
+                UE_LOG(LogTemp,Display,TEXT("Night closing heard %s after %.3f s at %.3f"),*Cue.ToString(),Clock,Level);
+            }
+        }
+        if(Results && RecordingSeconds>0.f)FinishBounce();
+    }
+#endif
     Bed("Aloft",Wind,Flying?.296f*EffectsGain:0.f,4.3f,Dt);
     // Carry the contact underneath the attack on the long downhill
     // hold. A short slide has already left this part of the take.
@@ -430,6 +479,13 @@ void UNightSound::Shot(const ANightFighter* Source,int Kind,int Variant,FVector 
         const auto Key=FName(*FString::Printf(TEXT("Distant%d"),Kind));
         Range(Point,Key,Gains[Kind]*Blend*.93f,Pitch,true);
     }
+    this->Impact(Impact,Contact,Seed);
+}
+
+void UNightSound::Impact(FVector Impact,ENightStrike Contact,int Seed)
+{
+    if(!Active || (!CameraEar && !Focus.IsValid()) || EffectsGain<.0005f)return;
+    FRandomStream Variations(Seed);
     // Panel damage already plays the surface-specific strike or break
     // for the whole group. Never layer a second ricochet over that sound.
     if(Contact==ENightStrike::Metal || Contact==ENightStrike::Dirt)

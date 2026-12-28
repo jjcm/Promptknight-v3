@@ -329,12 +329,14 @@ struct FSlab
 
 // Flagstones, pond skins and plank floors lie on the terrain without collision,
 // so no trace can find them. Their triangles can.
-static bool Covers(const FProcMeshSection& Part,V At)
+static bool Covers(const FNightPanel& Panel,const FProcMeshSection& Part,V At)
 {
     const auto& Points=Part.ProcVertexBuffer;
     const auto& Faces=Part.ProcIndexBuffer;
-    for(int J=0;J+2<Faces.Num();J+=3)
+    const auto Near=Panel.FacesAt(Part,At);
+    for(int IScan=0;IScan<Near.Count;++IScan)
     {
+        const int J=Near[IScan];
         const V A=Points[int(Faces[J])].Position-At;
         const V B=Points[int(Faces[J+1])].Position-At;
         const V D=Points[int(Faces[J+2])].Position-At;
@@ -642,7 +644,7 @@ private:
             const FNightPanel& Panel=Isle.Architecture.Panels[Slab.Panel];
             auto* Model=Panel.Model.Get();
             const auto* Part=Model?Model->GetProcMeshSection(Panel.Section):nullptr;
-            if(Part && Covers(*Part,V(At.X,At.Y,NightReach::Height(At.X,At.Y))))return true;
+            if(Part && Covers(Panel,*Part,V(At.X,At.Y,NightReach::Height(At.X,At.Y))))return true;
         }
         return false;
     }

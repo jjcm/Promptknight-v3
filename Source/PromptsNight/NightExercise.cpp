@@ -1,4 +1,5 @@
 #include "NightPilot.h"
+#include "NightOnline.h"
 #include "NightDestinations.h"
 #include "NightHUD.h"
 #include "Performer.h"
@@ -188,6 +189,51 @@ void ANightPilot::Exercise(float Dt)
         IFileManager::Get().MakeDirectory(*Directory,true);
         FScreenshotRequest::RequestScreenshot(Directory/(FString(Label)+TEXT(".png")),false,false);
     };
+    if(Scenario==TEXT("lineup") && Book->Temporary && GetNetMode()==NM_Standalone && Service &&
+       !FParse::Value(FCommandLine::Get(),TEXT("NightSession="),DepartAt))
+    {
+        if(!Greeted || TestClock<1. || TestClock<PauseUntil)return;
+        if(TestStep==0)
+        {
+            Book->Selected=TEXT("sol");
+            FocusIndex=0;
+            Service->Account=TEXT("rehearsal");
+            Service->Leader=Service->Account;
+            Service->Online=true;
+            Service->Party.Reset();
+        }
+        if(TestStep>0 && TestStep<=6 && FocusIndex!=TestStep)
+        {
+            FocusIndex=TestStep;
+            Capture(*FString::Printf(TEXT("Party%d"),TestStep));
+            PauseUntil=TestClock+.30;
+            return;
+        }
+        if(TestStep==6)
+        {
+            if(Stage->Grouped || Stage->Hero->GetRelativeScale3D()!=FVector::OneVector)
+                UE_LOG(LogTemp,Error,TEXT("Lineup did not restore the solo stage"));
+            UE_LOG(LogTemp,Display,TEXT("Night lineup completed"));
+            TestStep=7;
+            PauseUntil=TestClock+.45;
+            return;
+        }
+        if(TestStep>6){FPlatformMisc::RequestExit(false);return;}
+        if(TestStep==0)Service->Party.Add({Service->Account,TEXT("Tern"),{},TEXT("sol"),true,false});
+        if(TestStep==0)Service->Party.Add({TEXT("first"),TEXT("Lighthouse"),{},TEXT("sumi"),true,true});
+        if(TestStep==1)Service->Party.Add({TEXT("second"),TEXT("Coral"),{},TEXT("dash"),true,false});
+        if(TestStep==2)Service->Party.Add({TEXT("third"),TEXT("LongerPlayerName18"),{},TEXT("kiko"),true,true});
+        if(TestStep==3 || TestStep==5)Menu(ENightScreen::Network);
+        if(TestStep==4)
+        {
+            for(auto& Member:Service->Party)Member.Skin=TEXT("sol");
+            Service->Leader=TEXT("third");
+        }
+        if(TestStep==5){Service->Party.SetNum(1);Menu(ENightScreen::Play);}
+        ++TestStep;
+        PauseUntil=TestClock+1.35f;
+        return;
+    }
     if(Scenario==TEXT("host") && Match->Phase==ENightPhase::Room &&
        Match->Roster.Num()!=LastCrewSize && FParse::Param(FCommandLine::Get(),TEXT("NightCrewProof")))
     {
@@ -291,6 +337,10 @@ void ANightPilot::Exercise(float Dt)
             {
                 Invoke(TEXT("remove_mark"));
                 if(!Require(!HasMark && Signals.IsEmpty(),TEXT("clear marker")))return;
+                const FVector2D Start(-12000.,57000.);
+                if(!Require(NightRules::GroundMarker(Start,Start+FVector2D(-3000.,4000.)) &&
+                    !NightRules::GroundMarker(Start,Start+FVector2D(-3000.,4001.)) &&
+                    NightRules::GroundMarker(Start,Start),TEXT("50 m ground badge boundary")))return;
                 UE_LOG(LogTemp,Display,TEXT("Night signal verified eight-second map, placement, reset, water, deploy, sight ping, clear"));
                 FPlatformMisc::RequestExit(false);
                 ++ScorePhoto;
@@ -1268,6 +1318,22 @@ void ANightPilot::Exercise(float Dt)
             TestStep++;
         }
         if(TestStep<4 || Match->Elapsed()<.45f)return;
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightChestRolls")))
+        {
+            FPlatformMisc::RequestExitWithStatus(false,ANightChest::CheckFortune(*F)?0:7);
+            return;
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightRivals")))
+        {
+            auto* GM=GetWorld()->GetAuthGameMode<ANightMode>();
+            for(auto Other:GM->Fighters)if(Other!=F && Other->Alive())
+            {
+                if(Other->CheckRival(*F,TestStep++-4))FPlatformMisc::RequestExit(false);
+                return;
+            }
+            FPlatformMisc::RequestExitWithStatus(false,7);
+            return;
+        }
         if(FParse::Param(FCommandLine::Get(),TEXT("NightCombatVisit")) || FParse::Param(FCommandLine::Get(),TEXT("NightFinishes")))
         {
             if(NightCombatCheck::Visit(*this,*F,TestStep++-4,Capture))

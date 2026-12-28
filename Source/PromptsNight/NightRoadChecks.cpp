@@ -112,7 +112,7 @@ struct FFieldTrip
             const XY P(-16100,22100),D(27700,31300);
             const float Main=Grip(P),Branch=Grip(D),Edge=Grip(XY(-16275,21857));
             UE_LOG(LogTemp,Display,TEXT("Surface anchors central %.3f edge %.3f branch %.3f"),Main,Edge,Branch);
-            if(Main<.99f || Branch<.2f || Branch>.461f || Edge<=Branch || Edge>=.99f ||
+            if(Main<.99f || Branch<.2f || Branch>ANightBuggy::DirtGrip+.001f || Edge<=Branch || Edge>=.99f ||
                ANightBuggy::TractionAt(V(P,300.+NightReach::Height(P.X,P.Y)))!=0.f)
                 return End(false,TEXT("Traction lookup"));
             if(!FApp::CanEverRender())return End(true,TEXT("Surface anchors"));

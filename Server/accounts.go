@@ -144,10 +144,17 @@ func (s *server) authenticate(create bool) http.HandlerFunc {
 		ok(w, p)
 	}
 }
+
+// Keep capabilities private to the authenticated game profile. Public player
+// records used in parties and match rosters intentionally have no such field.
+func (s *server) gameProfile(p player) obj {
+	return obj{"id": p.ID, "username": p.Name, "motionLab": p.ID != "" && p.ID == s.cfg.LabUser}
+}
+
 func (s *server) accounts(m *http.ServeMux) {
 	m.HandleFunc("POST /v1/register", s.authenticate(true))
 	m.HandleFunc("POST /v1/login", s.authenticate(false))
-	m.HandleFunc("GET /v1/me", s.signed(func(w http.ResponseWriter, r *http.Request, p player) { ok(w, p) }))
+	m.HandleFunc("GET /v1/me", s.signed(func(w http.ResponseWriter, r *http.Request, p player) { ok(w, s.gameProfile(p)) }))
 	m.HandleFunc("POST /v1/logout", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = s.db.Exec("DELETE FROM sessions WHERE hash=?", hash(sessionKey(r)))
 		writeCookie(w, "")
@@ -212,7 +219,7 @@ func (s *server) accounts(m *http.ServeMux) {
 			internal(w, e)
 			return
 		}
-		ok(w, obj{"token": token, "user": p, "expires": s.now().Add(30 * 24 * time.Hour).Unix()})
+		ok(w, obj{"token": token, "user": s.gameProfile(p), "expires": s.now().Add(30 * 24 * time.Hour).Unix()})
 	})
 	m.HandleFunc("GET /v1/stats", s.signed(s.stats))
 	m.HandleFunc("POST /v1/game/signout", s.signed(func(w http.ResponseWriter, r *http.Request, p player) {

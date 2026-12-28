@@ -14,6 +14,7 @@ struct FNightBurst
 {
     void Impact(UPerformer& Body,FVector Point,FVector Normal,int Buffer,int Loss,bool Broken,bool Direct);
     void Detonate(UPerformer& Body,FVector Velocity,FVector Strike);
+    void Smoke(FVector Point,FVector Motion,bool Blast);
     void Prime(UPerformer& Body);
     static bool Rehearse(UPerformer& Body,UPoseableMeshComponent* Figure,float Age);
     void Shine(const USceneComponent& Gun,FVector Tip,bool Pickup);
@@ -21,7 +22,7 @@ struct FNightBurst
     void Draw(UWorld* World,float Dt,UProceduralMeshComponent* Surface,UProceduralMeshComponent* Light);
     void Reset();
 private:
-    enum class EPart : uint8 { Drop, Glass, Fleck, Dart, Star, Pearl };
+    enum class EPart : uint8 { Drop, Glass, Fleck, Dart, Star, Pearl, Smoke };
     struct FPart
     {
         FVector Start,Speed,Spin;

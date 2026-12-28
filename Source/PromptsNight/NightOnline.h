@@ -67,6 +67,7 @@ public:
     bool ValidateAddress(const FString& Address) const;
     const FNightReservation* Authorize(ANightPilot& Pilot,const FString& User,const FString& Skin,const FString& Proof) const;
     const FNightAccountMember* Self() const;
+    bool MayUseLab() const {return LabAllowed && SignedIn() && !Auth.IsEmpty() && !AuthExpired && !IdentityPending;}
     bool SignedIn() const {return !Account.IsEmpty();}
     bool Linked() const {return !LinkCode.IsEmpty();}
     bool InParty() const {return Party.Num()>1;}
@@ -136,6 +137,7 @@ private:
     bool Started=false,Sandbox=false,Probe=false,IdentityPending=false,Opening=false;
     bool Polling=false,Fetching=false,Publishing=false,AssetBusy=false,LaunchIssued=false,Announcing=false,ReadySent=false;
     bool StartedRound=false,Departing=false,TravelIssued=false,InGame=false,SocialLoaded=false;
+    bool LabAllowed=false,StagedLab=false;
     bool PendingExit=false,AuthExpired=false,ReturnToParty=false;
     double FlushUntil=0.;
     int Serial=0,Snapshot=0;

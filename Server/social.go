@@ -109,6 +109,27 @@ func (s *server) socialState(w http.ResponseWriter, r *http.Request, p player) {
 		return
 	}
 	result := s.lobby.snapshot(p, list, r.URL.Query().Get("game") == "1")
+	// Enrich only this snapshot, after releasing the lobby mutex. Never
+	// copy a prompt, source photo, proof, ownership or lease into previews.
+	if party, ok := result["party"].([]member); ok && len(party) > 1 {
+		for i := range party {
+			row := &party[i]
+			if row.Skin == "" {
+				continue
+			}
+			if !s.canEnter(row.ID, row.Skin) {
+				row.Skin = ""
+				continue
+			}
+			if stock[row.Skin] {
+				continue
+			}
+			if e := s.db.QueryRow("SELECT title,bundle,portrait FROM skins WHERE id=? AND state='ready'", row.Skin).Scan(&row.Title, &row.Digest, &row.Portrait); e != nil {
+				row.Skin = ""
+				row.Title, row.Digest, row.Portrait = "", "", ""
+			}
+		}
+	}
 	if m, present := result["match"].(obj); present {
 		seats := m["seats"].([]seat)
 		for i, x := range seats {
@@ -156,11 +177,12 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 	// gunshot RPC. Reject incompatible clients before reserving any seats.
 	// A user can still manage a party or leave a lobby on an older build.
 	joining := q.Action == "queue" || (q.Action == "ready" && q.Ready)
-	if joining && r.URL.Query().Get("wire") != "2" {
+	wire := r.URL.Query().Get("wire")
+	if joining && wire != "2" && wire != "3" {
 		problem(w, http.StatusConflict, "Update PromptKnight at promptknight.fun before joining a match.")
 		return
 	}
-	if joining && !s.canEnter(p.ID, q.Skin) {
+	if (joining || q.Action == "ready") && !s.canEnter(p.ID, q.Skin) {
 		bad(w, "Use an earned skin or your assigned draw. Update PromptKnight if your locker is out of date.")
 		return
 	}
@@ -168,7 +190,7 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 		bad(w, "Invalid match group.")
 		return
 	}
-	reason := s.lobby.action(p, other, q.Action, q.Skin, q.Match, q.Ready, q.Pool)
+	reason := s.lobby.action(p, other, q.Action, q.Skin, q.Match, q.Ready, q.Pool, wire)
 	if reason != "" {
 		problem(w, 409, reason)
 		return
@@ -215,7 +237,13 @@ func (s *server) results(w http.ResponseWriter, r *http.Request, p player) {
 		if q.Mode == "party" {
 			field = 32
 		}
-		if !ok || seen[entry.ID] || entry.Rank < 1 || entry.Rank > field || entry.Eliminations < 0 || entry.Eliminations >= field || !skinKey.MatchString(entry.Skin) || (skin != "" && skin != entry.Skin) {
+		// A player returned by an ambulance can be eliminated again.
+		// Keep placement bound to the original roster and solo rules unchanged.
+		maxEliminations := field - 1
+		if q.Mode == "party" {
+			maxEliminations = 99
+		}
+		if !ok || seen[entry.ID] || entry.Rank < 1 || entry.Rank > field || entry.Eliminations < 0 || entry.Eliminations > maxEliminations || !skinKey.MatchString(entry.Skin) || (skin != "" && skin != entry.Skin) {
 			bad(w, "Invalid score.")
 			return
 		}

@@ -176,7 +176,19 @@ func TestAccountLink(t *testing.T) {
 		t.Fatal("Cookie flags")
 	}
 	token := c.Value
-	id := a.call(200, token, "me", nil)["id"]
+	profile := a.call(200, token, "me", nil)
+	id := profile["id"]
+	if profile["motionLab"] != false {
+		t.Fatal("lab enabled without an account grant")
+	}
+	a.cfg.LabUser = profile["username"].(string)
+	if a.call(200, token, "me", nil)["motionLab"] != false {
+		t.Fatal("alias accepted as a grant")
+	}
+	a.cfg.LabUser = id.(string)
+	if a.call(200, token, "me", nil)["motionLab"] != true {
+		t.Fatal("missing lab on approved profile")
+	}
 	fields["email"] = "different@example.test"
 	fields["username"] = "BrAMblE"
 	a.call(409, "", "register", fields)
@@ -197,7 +209,15 @@ func TestAccountLink(t *testing.T) {
 	}
 	a.call(200, token, "link/allow", obj{"code": strings.ToUpper(code[:5] + "-" + code[5:])})
 	a.call(400, token, "link/allow", obj{"code": code})
-	g := a.call(200, "", "link/poll", poll)["token"].(string)
+	linked := a.call(200, "", "link/poll", poll)
+	if linked["user"].(map[string]any)["motionLab"] != true {
+		t.Fatal("grant missing on initial link")
+	}
+	g := linked["token"].(string)
+	a.cfg.LabUser = strings.Repeat("0", 32)
+	if a.call(200, g, "me", nil)["motionLab"] != false {
+		t.Fatal("cached old lab grant")
+	}
 	a.call(410, "", "link/poll", poll)
 	if a.call(200, g, "me", nil)["id"] != id {
 		t.Fatal("wrong player")
@@ -469,6 +489,33 @@ func TestPlatformReleases(t *testing.T) {
 	}
 }
 
+func TestParallelClientVersions(t *testing.T) {
+	a := testServer(t)
+	var tokens, skins [4]string
+	for i := range tokens {
+		_, tokens[i] = a.account(fmt.Sprintf("Version_%d", i))
+		skins[i] = a.drawKey(tokens[i])
+		a.call(200, tokens[i], "social?game=1", nil)
+	}
+	a.call(409, tokens[0], "party?game=1&wire=9", obj{"action": "queue", "skin": skins[0]})
+	for i, wire := range []string{"2", "3", "2", "3"} {
+		a.call(200, tokens[i], "party?game=1&wire="+wire, obj{"action": "queue", "skin": skins[i]})
+	}
+	a.step.Add(13)
+	a.lobby.tick()
+	var rooms [4]string
+	for i, key := range tokens {
+		result := a.call(200, key, "social?game=1", nil)["match"].(obj)
+		rooms[i] = result["id"].(string)
+		if len(result["seats"].([]any)) != 2 {
+			t.Fatal("wrong compatible room size")
+		}
+	}
+	if rooms[0] != rooms[2] || rooms[1] != rooms[3] || rooms[0] == rooms[1] {
+		t.Fatal("incompatible native game builds put in the same room")
+	}
+}
+
 func TestPartyMatchAndRelay(t *testing.T) {
 	a := testServer(t)
 	var p [8]player
@@ -501,6 +548,12 @@ func TestPartyMatchAndRelay(t *testing.T) {
 			party(200, j, "ready", 0)
 		}
 		if lead == 0 {
+			a.call(200, auth[2], "party?game=1&wire=3", obj{"action": "ready", "ready": true, "skin": draws[2]})
+			err := party(409, 0, "queue", 0)
+			if !strings.Contains(err["error"].(string), "different versions") {
+				t.Fatal("missing upgrade hint")
+			}
+			party(200, 2, "ready", 0)
 			friend(0, 4)
 			party(409, 0, "invite", 4)
 		}
@@ -604,7 +657,7 @@ func TestMismatchedClientCannotEnterQueue(t *testing.T) {
 	a := testServer(t)
 	_, key := a.account("Updating")
 	skin := a.drawKey(key)
-	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=3"} {
+	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=4"} {
 		for _, action := range []string{"ready", "queue"} {
 			a.call(409, key, path, obj{"action": action, "ready": true, "skin": skin})
 		}

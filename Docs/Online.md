@@ -12,7 +12,9 @@ The local practice arena never reserves a trial. An offline guest has a separate
 
 ## Multiplayer compatibility
 
-Version 0.5 adds weapon variants to the replicated inventory and gunshot messages. Mac and Linux both send `wire=2` to `/v1/party`. The server checks it when a player readies up or enters matchmaking. A player on 0.4 gets a download reminder before a seat is reserved. The draw stays intact. This compatibility check is independent of the account and skin permission checks.
+The 0.6 client uses `wire=3` for the new car controls and projectile messages. Mac and Linux players on 0.5.0 and 0.5.1 share the earlier `wire=2` queue. Both pools use the same accounts, friends and lockers. Matchmaking separates them in public and private queues. If your party has both versions, update everyone before queuing. An incompatible group gets an upgrade notice and keeps its draws.
+
+The Motion Lab tab and shortcut are available in local development builds. The production service grants access to a single configured account in the authenticated game profile. Set `PK_MOTION_LAB_ACCOUNT` to its stable ID in the private deployment settings. Omitting it disables public client access. This has no effect on Skin Studio, the free queue or rapid orders.
 
 ## What runs where
 
@@ -100,10 +102,15 @@ A successful sandbox checkout can still lead to real fal usage. One designated t
 | [Party against an opponent](../Proof/Validation/Online/Match.json) | Four teammates shared markers and placement. The opponent only saw their own pin. |
 | [Two parties of four](../Proof/Validation/Online/Squads.json) | All eight people saw four party pins and synchronized their results. |
 | [Immediate return](../Proof/Validation/Online/Return.json) | Host requested the party as soon as the result arrived. Every client returned with the recorded result. |
+| [Revive and ambulance](../Proof/Validation/Online/Rescue.json) | A duo recovered one downed player and brought one eliminated player back. Both clients recorded the same totals. |
+| [Final duel](../Proof/Validation/Online/FinalDuel.json) | Two duos played through a squad wipe and the last fight. Each team agreed on its match report. |
+| [Earlier mixed versions](../Proof/Validation/Online/CrossVersion.json) | Linux 0.5.1 and Mac 0.5.0 played over a private LAN test link with the same network version. |
 | [Solo exit](../Proof/Validation/Online/Solo.json) | A player left during the drop. The account and local locker recorded the same placement. |
 
 The relay tests used isolated QA matchmaking pools, separate Unreal clients on one Mac and scripted outcomes. They exercised the public HTTPS and WebSocket services. They do not simulate a geographic distribution of players or establish a capacity limit. To repeat with fresh fixture tags, use `Server/ops/playtest.py` and a Development build.
 
 ```sh
 .venv/bin/python Server/ops/playtest.py crew_check01 --app Builds/Development/PromptKnight.app --clients 8 --party 4 --first-party-lead 9 --render 1 --fast-return
+.venv/bin/python Server/ops/playtest.py rescue_check01 --app Builds/Development/PromptKnight.app --clients 2 --party 2 --render 2 --medic
+.venv/bin/python Server/ops/playtest.py finish_check01 --app Builds/Development/PromptKnight.app --clients 4 --party 2 --render 2 --closing --wide
 ```

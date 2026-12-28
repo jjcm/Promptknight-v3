@@ -25,6 +25,7 @@ public:
     // Both feet at once, on whatever Hit is made of. Call it from Landed, while
     // the movement component still has the speed of the fall.
     void Landing(const ANightFighter* Source,const FHitResult& Hit);
+    void Impact(FVector Point,ENightStrike Contact,int Seed);
     void Shot(const ANightFighter* Source,int Kind,int Variant,FVector Point,FVector Impact,ENightStrike Contact,int Seed);
     virtual void Deinitialize() override;
 
@@ -47,7 +48,7 @@ private:
     TWeakObjectPtr<ANightFighter> GlideSource;
     float GlideAge=0.f,ToSample=0.f,Frozen=0.f,SnowDrag=0.f,EarthDrag=0.f;
     float NextSample=0.f;
-    float MusicGain=.54f,EffectsGain=.78f,Ocean=0,Stream=0,RainMix=0,Wind=0,Hook=0,Heat=0;
+    float MusicGain=.54f,EffectsGain=.78f,Ocean=0,Stream=0,RainMix=0,Wind=0,Hook=0,Heat=0,Lantern[2]={};
     int32 LastStage=-1,LastCount=-1,LastPlace=0;
     bool Active=false,Out=false,CameraEar=false;
     void Bed(FName Key,float& Amount,float Desired,float Rate,float Dt);

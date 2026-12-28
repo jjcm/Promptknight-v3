@@ -4,6 +4,7 @@
 #include "NightBook.h"
 #include "NightFighter.h"
 #include "NightBuggy.h"
+#include "NightAmbulance.h"
 #include "EngineUtils.h"
 #include "CanvasItem.h"
 #include "CanvasTypes.h"
@@ -253,7 +254,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     using Cartography::Breadth;
     const bool Planning=Big && State.Phase==ENightPhase::Countdown && !State.Practice;
     const double W=Big?Cartography::OpenWidth:Cartography::CornerWidth;
-    const double X=Big?(Planning?208.:250.):R-W-38.,Y=Big?60.:Y0+37.;
+    const double X=Big?(Planning?208.:250.):HudRight()-W-38.,Y=Big?60.:Y0+37.;
     const auto Zone=State.Circle();
     const auto PlayerAt=Planning && P.HasMark?FVector(P.Mark,0.):Who->GetActorLocation();
     const FString AreaName=NightDestinations::At(PlayerAt,&H.MapLabel);
@@ -705,6 +706,17 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     };
     if(!Big && Outside && !Glass.Holds(Gate,4.))Chevron(Gate,Hurry);
     const auto* Known=State.FindSeat(Book.PlayerId);
+    for(TActorIterator<ANightAmbulance> Van(P.GetWorld());Van;++Van)
+    {
+        const auto Spot=Chart(Point(Van->GetActorLocation()));
+        const bool Live=Van->Active();
+        if(!Glass.Holds(Spot,Live?14.:9.))continue;
+        const double Size=Live?11.:Big?7.5:6.;
+        const auto Tone=Live?Sun:Van->Wait()>0?Soft:Sea;
+        if(Live)Arc(Spot.X,Spot.Y,Size+4.,Tint(Sun,.85),0,Van->Progress(),2.8);
+        Disk(Spot.X,Spot.Y,Size,Night);
+        Sign(Heal,Spot.X,Spot.Y,1.52*Size,Tone);
+    }
     if(!Planning && Known && Known->Team)
         for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
         {
@@ -712,7 +724,8 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
             const auto Dot=Chart(Point(It->GetActorLocation()));
             if(!Glass.Holds(Dot,7.))continue;
             Disk(Dot.X,Dot.Y,Big?8.:5.5,Night);
-            Disk(Dot.X,Dot.Y,Big?5.5:3.5,SignalColor(It->User));
+            if(It->Downed)Sign(Heal,Dot.X,Dot.Y,Big?13.:9.,Red);
+            else Disk(Dot.X,Dot.Y,Big?5.5:3.5,SignalColor(It->User));
         }
     // Route the label rather than moving the tip. Adjacent or identical
     // squad drops must still let every player find their own choice.
@@ -748,10 +761,11 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         for(const auto& Seat:State.Roster)
         {
             if(!State.Squad(Book.PlayerId,Seat.User))continue;
-            if(const auto* B=P.Signals.Find(Seat.User))PlacePin(Seat.User,Chart(B->Spot));
+            if(const auto* B=P.Signals.Find(Seat.User); B && (Big || !NightRules::GroundMarker(Stand,B->Spot)))
+                PlacePin(Seat.User,Chart(B->Spot));
         }
     }
-    else if(P.HasMark)PlacePin(Book.PlayerId,Flag);
+    else if(P.HasMark && (Big || !NightRules::GroundMarker(Stand,P.Mark)))PlacePin(Book.PlayerId,Flag);
     for(int I=0;I<Pins.Num();++I)
     {
         auto& Marker=Pins[I];

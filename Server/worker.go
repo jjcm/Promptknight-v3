@@ -68,22 +68,54 @@ func (s *server) claim(w http.ResponseWriter, r *http.Request, lane string) {
 	var ref []byte
 	now := s.sec()
 	var row *sql.Row
-	// The claim is one SQL statement. A second poller cannot claim the same skin.
-	if q.ID != "" && validID(q.Lease, 64) {
-		secret = q.Lease
+	// A short reconnect keeps its lease. After an outage, rotate it on
+	// the oldest eligible request, even before periodic cleanup runs.
+	resuming := q.ID != "" && validID(q.Lease, 64)
+	if resuming {
 		row = s.db.QueryRow(`UPDATE skins SET expires=? WHERE lane=? AND state='working'
-   AND id=? AND lease=? AND expires>? RETURNING id,prompt,rig,reference`, now+180, lane, q.ID, hash(secret), now)
-	} else {
-		row = s.db.QueryRow(`UPDATE skins SET state='working',began=?,lease=?,expires=?,progress=0,remaining=0,
-   touched=?,attempts=attempts+1,label='Preparing your character'
+   AND id=? AND lease=? AND expires>? RETURNING id,prompt,rig,reference`, now+180, lane, q.ID, hash(q.Lease), now)
+		if e := row.Scan(&key, &prompt, &rig, &ref); e == nil {
+			secret = q.Lease
+		} else if !errors.Is(e, sql.ErrNoRows) {
+			internal(w, e)
+			return
+		}
+	}
+	var e error
+	if key == "" {
+		if _, e = s.db.Exec(requeueLapsed, now); e != nil {
+			internal(w, e)
+			return
+		}
+		// Selection and transition are one statement. A journal cannot
+		// claim a different job, bypass FIFO, or supersede a live worker.
+		row = s.db.QueryRow(`UPDATE skins SET state='working',began=CASE WHEN began=0 THEN ? ELSE began END,
+   lease=?,expires=?,touched=?,attempts=attempts+1,
+   label=CASE WHEN attempts=0 THEN 'Preparing your character' ELSE 'Resuming your character' END
    WHERE seq=(SELECT seq FROM skins WHERE lane=? AND state='queued' ORDER BY queued,seq LIMIT 1)
    AND NOT EXISTS (SELECT 1 FROM skins WHERE lane=? AND state='working')
-   RETURNING id,prompt,rig,reference`, now, hash(secret), now+180, now, lane, lane)
+   AND (? OR (id=? AND lease=?))
+   RETURNING id,prompt,rig,reference`, now, hash(secret), now+180, now, lane, lane, !resuming, q.ID, hash(q.Lease))
+		e = row.Scan(&key, &prompt, &rig, &ref)
 	}
-	e := row.Scan(&key, &prompt, &rig, &ref)
 	if errors.Is(e, sql.ErrNoRows) {
-		if q.ID != "" && validID(q.Lease, 64) && s.canceledLease(w, lane, q.ID, hash(q.Lease)) {
-			return
+		if resuming {
+			if s.canceledLease(w, lane, q.ID, hash(q.Lease)) {
+				return
+			}
+			// The final acknowledgement may have been lost. Authorize
+			// local input cleanup only for the exact settled reservation.
+			var settled bool
+			err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM skins WHERE lane=? AND id=? AND lease=?
+				AND state IN ('ready','failed','refunded'))`, lane, q.ID, hash(q.Lease)).Scan(&settled)
+			if err != nil {
+				internal(w, err)
+				return
+			}
+			if settled {
+				ok(w, obj{"job": nil, "settled": q.ID, "poll": 0})
+				return
+			}
 		}
 		ok(w, obj{"job": nil, "poll": 12})
 		return
@@ -120,7 +152,7 @@ func (s *server) heartbeat(w http.ResponseWriter, r *http.Request, lane string) 
 	var e error
 	switch q.State {
 	case "working":
-		result, e = s.db.Exec(`UPDATE skins SET progress=?,remaining=?,label=?,touched=?,expires=?
+		result, e = s.db.Exec(`UPDATE skins SET progress=max(progress,?),remaining=?,label=?,touched=?,expires=?
    WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>?`, q.Progress, q.Seconds, cleanText(q.Message, 155), now, now+180, q.ID, lane, secret, now)
 	case "ready":
 		title := cleanText(q.Title, 32)

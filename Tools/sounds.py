@@ -24,6 +24,7 @@ if '-NightHabitatAudio' in cmd:selected.update(habitats)
 if '-NightTreadAudio' in cmd:selected.update(tread)
 if '-NightTravelAudio' in cmd:selected.update(landscape)
 if '-NightSlideAudio' in cmd:selected.update(slides)
+if '-NightDuelAudio' in cmd:selected.update({'LanternA','LanternB'})
 if '-NightChestAudio' in cmd:selected.add('CofferNear')
 if '-NightStreamAudio' in cmd:selected.update({'Vale2','Brook'})
 if '-NightImpactAudio' in cmd:selected.update(impacts)
@@ -32,7 +33,7 @@ if '-NightReportAudio' in cmd:
 if '-NightCombatAudio' in cmd:selected.update({'WardTap','WardCrack','HealthHit','NovaOut','GoldRise'})
 if selected: files=[f for f in files if f.stem in selected]
 dest='/Game/Sound'
-stereo={'HouseLights','LastFerry','Shoreline','Aloft','Squall'}|habitats
+stereo={'HouseLights','LastFerry','LanternA','LanternB','Shoreline','Aloft','Squall'}|habitats
 loop=stereo|motor_loops|slides|{'CofferNear'}
 lib=u.EditorAssetLibrary
 tools=u.AssetToolsHelpers.get_asset_tools()

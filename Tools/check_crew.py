@@ -31,6 +31,7 @@ parser.add_argument("--receipt",type=Path,help="Save a separate versioned report
 parser.add_argument("--departure",choices=["board","active"],help="leave before or after committing the entry")
 parser.add_argument("--rubble",action="store_true",help="add two bursts of mass damage to the room walk and check the replicated world")
 parser.add_argument("--scheduling",action="store_true",help="measure macOS scheduling while multiple test processes share one Mac")
+parser.add_argument("--drive-trace",action="store_true",help="record local wheel inputs and rendered transforms in a relay")
 parser.add_argument("--relay-trace",action="store_true",help="record mantle trajectory per frame on both sides of the connection")
 parser.add_argument("--motion-gap",type=int,default=0,help="compare the host's forced movement interval in ms during a relay")
 parser.add_argument("--relay-delay",type=int,default=0,help="inject 1 to 450 ms per client frame for four frames before the ledge")
@@ -55,7 +56,8 @@ parser.add_argument("--fps", type=int, default=60)
 conditions = {
     'clear': {},
     'wifi': dict(PktLag=24, PktLagVariance=6, PktLoss=1),
-    'remote': dict(PktLag=55, PktLagVariance=15, PktLoss=2)
+    'remote': dict(PktLag=55, PktLagVariance=15, PktLoss=2),
+    'long': dict(PktLag=145, PktLagVariance=25, PktLoss=2)
 }
 parser.add_argument("--link",choices=conditions,default='clear',help="Unreal outbound packet emulation on all seats")
 opts = parser.parse_args()
@@ -185,6 +187,7 @@ def start():
             if opts.ride_wall:flags.extend(("-NightRideWall","-NightImpactTrace"))
             if not i and opts.motion_gap:
                 flags.append(f"-ini:Game:[/Script/Engine.GameNetworkManager]:MAXCLIENTUPDATEINTERVAL={opts.motion_gap/1000:g}")
+            if opts.drive_trace:flags.append("-NightDriveTrace")
             if opts.relay_trace:flags.append("-NightRelayTrace")
             if i and opts.relay_delay:flags.append(f"-NightRelayDelay={opts.relay_delay}")
             if opts.relay_hills:flags.append("-NightRelayHills")
@@ -643,8 +646,19 @@ if opts.relay:
                 if first==0:
                     check(f"seat {i} original driver stepped out",r["exit"]==1)
                 else:
-                    check(f"seat {i} passenger survived handoff",r["after"]==(0 if first==1 else first)
-                          and r["peers"]==capacity-1 and r["handoff"]>495 and r["stale"]==int(first==1))
+                    check(f"seat {i} passenger kept seat",r["after"]==first
+                          and r["peers"]==capacity-1 and abs(r["handoff"])<45 and r["stale"]==int(first==1))
+            firing=re.findall(r"Carpool guns lane (\d+) seat (\d+) loaded (\d+) reloaded (\d+) after (\d+) shown (\d+)",report)
+            check(f"seat {i} recorded weapons",len(firing)==rounds)
+            for row,event in zip(rows,firing):
+                lane,seat,initial,reload,final,shown=map(int,event)
+                check(f"seat {i} correct shooter",lane==row["lane"] and seat==row["first"])
+                if seat==0:check(f"seat {i} driver kept hands free",initial==6 and not shown)
+                else:
+                    check(f"seat {i} shot from moving seat then reloaded",initial==5 and reload==14)
+                    check(f"seat {i} shot after driver exit",final==13)
+                    if opts.ride_views:check(f"seat {i} passenger actually held pistol",shown==1)
+                row["magazines"]=[initial,reload,final]
             out["seats"][i]["carpool"]=rows
         for n in range(rounds):
             members=sorted((s["carpool"][n] for s in out["seats"]),key=lambda r:r["lane"])
@@ -655,7 +669,7 @@ if opts.relay:
         scene=re.compile(r"Night rider view (\d+) lane (\d+) frames (\d+) samples (\d+) occupancy (\d+) "
                          r"seats (\d+) rigs (\d+) hidden (\d+) outside (\d+) slip ([0-9.]+)")
         photo=re.compile(r"Night rider photo (Ride\d+\w+) t ([0-9.]+) lane (\d+) seat (-?\d+) riders (\d+) speed ([0-9.-]+)")
-        names=('Full','Rolling','Change','Away','Exit')
+        names=('Full','Rolling','Change','Away','Burst','Exit')
         outputs=[]
         for i,(tag,log) in enumerate(zip(tags,reports)):
             captures=photo.findall(log)
@@ -687,7 +701,7 @@ if opts.relay:
                 outputs.append(dict(seed=seed,client=i,lane=lane,frames=frames,riderSamples=samples,
                                     wrongCount=wrong,seatMismatch=seats,rigUnavailable=rigs,hidden=hidden,
                                     centerOffScreen=outside,maxRootOffsetCm=slip,photos=stills))
-        out['rideViews']=dict(method="Four camera angles. Sampled after movement during the stable intervals of the first drive and second drive. The view test checks projected centers and the local hide rule. Photographs include the seat change and ejection.",views=outputs)
+        out['rideViews']=dict(method="Four camera angles. Sampled after movement during the stable intervals of driving and waiting without a driver. The view test checks projected centers, local visibility and the passenger's animated mesh against three rays through the sights. Photographs include the driver leaving and the passengers being ejected.",views=outputs)
         if opts.ride_wall:
             event=re.compile(r"Night ride wall (\d+) lane (\d+) seat (-?\d+) observed (\d+) open (\d+) "
                              r"first ([0-9.-]+) peak ([0-9.-]+) advance ([0-9.-]+) frames (\d+) dropped (\d+) hidden (\d+)")

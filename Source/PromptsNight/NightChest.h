@@ -34,6 +34,10 @@ public:
     bool CheckDescent();
 #endif
     bool Closed() const {return Opened<0;}
+    bool IsLegendary() const {return Legendary;}
+#if !UE_BUILD_SHIPPING
+    static bool CheckFortune(ANightFighter& Hero);
+#endif
     UPROPERTY(ReplicatedUsing=Refresh) float Opened=-1;
     UFUNCTION() void Refresh();
     UPROPERTY(VisibleAnywhere) TObjectPtr<class UBoxComponent> Case;
@@ -44,6 +48,7 @@ private:
     void UpdateFall(float Clock,bool Sound);
     bool Falling=false;
     TSharedPtr<ShoalArt::FChestArt> Display;
+    UPROPERTY(Replicated) bool Legendary=false;
     int Salt=0;
     bool Played=false;
 };

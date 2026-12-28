@@ -12,6 +12,8 @@ class ANightIsland;
 class ANightSupply;
 class ANightChest;
 class ANightBuggy;
+class ANightAmbulance;
+struct FNightBallistics;
 
 UCLASS()
 class ANightMode : public AGameModeBase
@@ -32,7 +34,10 @@ public:
     bool Visit(ANightPilot* Pilot,int Destination);
     void Weather(ANightPilot* Pilot,bool Rain);
     void Leave(ANightPilot* Pilot);
-    void Death(ANightFighter* Victim,ANightFighter* Attacker,int Cause);
+    bool ReturnPlayer(ANightFighter& Patient,ANightFighter& Medic,FVector At,FRotator Face);
+    void Death(ANightFighter* Victim,ANightFighter* Attacker,int Cause,int ShotModel=INDEX_NONE);
+    void AdvanceRounds(double Time);
+    int InFlight()const;
 #if !UE_BUILD_SHIPPING
     ANightSupply* TestParcel(FVector At,int Kind){return Supply(At,Kind);}
 #endif
@@ -52,14 +57,17 @@ public:
     UPROPERTY(Transient) TArray<TObjectPtr<ANightSupply>> Items;
     UPROPERTY(Transient) TArray<TObjectPtr<ANightChest>> Chests;
     UPROPERTY(Transient) TArray<TObjectPtr<ANightBuggy>> Motors;
+    UPROPERTY(Transient) TArray<TObjectPtr<ANightAmbulance>> Ambulances;
     TWeakObjectPtr<ANightBuggy> CourseCar;
     TMap<FString,FString> Public;
     bool Online=false;
 private:
+    TSharedPtr<FNightBallistics> Rounds;
+    void Eliminate(ANightFighter* Victim,ANightFighter* Attacker,int Cause,int ShotModel);
     int ReturnFort=1;
     friend class ANightChest;
     friend class ANightFighter;
-    ANightSupply* Supply(FVector Spot,int Index,const FNightSlot* Recovered=nullptr,int Variant=0);
+    ANightSupply* Supply(FVector Spot,int Index,const FNightSlot* Recovered=nullptr,int Variant=0,int Tier=0);
     void Scatter(ANightFighter& Player);
     void Settle(ANightFighter* Player,int Place,const FString& By);
     bool Reviewing=false;

@@ -15,6 +15,8 @@ TStatId UNightFX::GetStatId() const
 }
 void UNightFX::Clear()
 {
+    for(auto& Piece:Salvage)if(auto* Part=Piece.Part.Get())Part->DestroyComponent();
+    Salvage.Reset();
     Imprints.Clear();
     Combat.Reset();
     if(Shards)Shards->ClearAllMeshSections();
@@ -44,6 +46,33 @@ void UNightFX::Burst(V Point,V Normal,int Count,uint32 Color,float Spread,float 
         Spark(Point+Delta*.018,Delta,Dye(Color,Style.FRandRange(.61,1)),Size*Style.FRandRange(.47,1.2),Life*Style.FRandRange(.68,1.41),.039,3.6,413);
     }
 }
+void UNightFX::Launch(int Gun,int Tier,int Variant,V From,V Aim,int Seed)
+{
+    if(!FApp::CanEverRender())return;
+    const uint32 Tint=Tier?NightRules::TierColor(Tier):NightRules::Color(Gun);
+    const auto Flight=NightRules::Flight(Gun,Variant);
+    Style.Initialize(Seed);
+    const bool Heavy=Gun==NightRules::Shotgun || Gun==NightRules::Sniper;
+    const float Flash=Heavy?13.f:8.f;
+    Spark(From,Aim*218.,Dye(Tier?Tint:0xffda77),Flash,.086,.043,2.,0.);
+    Spark(From+Aim*4.,Aim*541.,Dye(0xfff8bb),Flash*.6,.052,.027,1.,0.);
+    Burst(From,Aim,7,Tint,266,1.7,.133);
+    if(Sprites.Num()>1598)return;
+    for(int Layer=0;Layer<2;++Layer)
+    {
+        Spark(From,Aim*Flight.Speed,Dye(Layer?0xfffee8:Tint,Layer?.91f:.65f),
+            (Heavy?1.84f:1.32f)*(Layer?.58f:1.f),Flight.Lifetime(),Layer?.0027f:.0052f,0,Flight.Gravity);
+        Sprites.Last().Tracer=Seed?Seed:1;
+    }
+}
+
+void UNightFX::Impact(V At,V Normal,int Seed,bool Body)
+{
+    Sprites.RemoveAllSwap([&](const FNightSpark& S){return S.Tracer==(Seed?Seed:1);},EAllowShrinking::No);
+    Style.Initialize(Seed);
+    if(!Body)Burst(At+Normal*2.,Normal,10,0xffce7b,387,1.76,.29);
+}
+
 void UNightFX::Shot(int Gun,int Tier,V From,V To,V Normal,int Seed,bool Solid,bool Hit)
 {
     const uint32 Tint=Tier>0?NightRules::TierColor(Tier):NightRules::Color(Gun);
@@ -124,6 +153,7 @@ void UNightFX::Tick(float Dt)
     if(!FApp::CanEverRender())return;
     auto* W=GetWorld();
     Imprints.Tick(W,Dt);
+    if(!Salvage.IsEmpty() && !W->bIsTearingDown)Debris(Dt);
     if((Sprites.IsEmpty() && !Combat.Live()) || W->bIsTearingDown)return;
     auto* PC=W->GetFirstPlayerController();
     if(!PC || !PC->PlayerCameraManager)return;
@@ -161,7 +191,7 @@ void UNightFX::Tick(float Dt)
         const float Fade=1.f-S.Age/S.Life;
         const bool Beam=S.Tail<0;
         V P=S.At;
-        V D=Beam?S.V:S.V*S.Tail;
+        V D=Beam?S.V:S.V*(S.Tracer?FMath::Min(S.Tail,S.Age):S.Tail);
         double Width=S.Width*(.38+.62*Fade);
         double Meters=(P-Eye).Size()*.01;
         if(!Beam)Width*=FMath::Lerp(.34,1.,FMath::SmoothStep(1.2,5.,Meters));
@@ -209,6 +239,7 @@ void UNightFX::Tick(float Dt)
         if(!Beam)
         {
             S.At+=S.V*Dt;
+            if(S.Tracer)S.At.Z-=.5*S.Gravity*Dt*Dt;
             S.V*=FMath::Exp(-S.Drag*Dt);
             S.V.Z-=S.Gravity*Dt;
         }

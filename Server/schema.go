@@ -42,16 +42,21 @@ CREATE TABLE IF NOT EXISTS workers(lane TEXT PRIMARY KEY, seen INTEGER NOT NULL)
 CREATE TABLE IF NOT EXISTS receipts(event TEXT PRIMARY KEY, seen INTEGER NOT NULL);
 `
 
+// Liveness and generation validity are independent. Requeue without
+// losing FIFO order, inputs, payment or partial work. The old hash permits
+// a cancellation acknowledgement but no writes to an expired reservation.
+const requeueLapsed = `UPDATE skins SET state='queued',expires=0,label='Resuming your character'
+    WHERE state='working' AND expires<=?`
+
 func (s *server) cleanup() {
 	n := s.sec()
 	for _, query := range []string{
 		"DELETE FROM sessions WHERE expires<=?",
 		"DELETE FROM pairing WHERE expires<=?",
-		"UPDATE skins SET state='queued',lease='',expires=0 WHERE state='working' AND expires<? AND attempts<4",
+		requeueLapsed,
 	} {
 		if _, e := s.db.Exec(query, n); e != nil {
 			return
 		}
 	}
-	_, _ = s.db.Exec("UPDATE skins SET state='failed',finished=?,label='Generation interrupted. Try again.',reference=NULL WHERE state='working' AND expires<? AND attempts>=4", n, n)
 }

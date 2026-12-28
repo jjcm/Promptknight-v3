@@ -242,6 +242,7 @@ void UNightOnline::Download()
     for(const auto& Seat:Seats)if(Needed(Seat.Skin))return;
     if(Matched())return;
     if(Needed(BlenderPick) || Needed(PendingEquip) || Needed(Book->Selected))return;
+    for(const auto& Member:Party)if(Member.Id!=Account && Needed(Member.Skin))return;
     for(const auto& Job:Jobs)if(Needed(Job.Id))return;
     for(const auto& Pair:Acquired)if(Needed(Pair.Key))return;
 }

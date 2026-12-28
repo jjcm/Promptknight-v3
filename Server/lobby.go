@@ -11,8 +11,12 @@ var skinKey = regexp.MustCompile(`^[a-z0-9_]{1,72}$`)
 
 type member struct {
 	player
-	Ready bool   `json:"ready"`
-	Skin  string `json:"skin"`
+	Ready    bool   `json:"ready"`
+	Skin     string `json:"skin"`
+	Title    string `json:"title,omitempty"`
+	Digest   string `json:"digest,omitempty"`
+	Portrait string `json:"portrait,omitempty"`
+	wire     string
 }
 type party struct {
 	Members []member
@@ -26,6 +30,7 @@ func (p *party) reset() {
 	p.Pool = ""
 	for i := range p.Members {
 		p.Members[i].Ready = false
+		p.Members[i].wire = ""
 	}
 }
 
@@ -97,7 +102,7 @@ func (l *lobby) revoke(a, b string) {
 	delete(l.invites[a], b)
 	delete(l.invites[b], a)
 }
-func (l *lobby) action(p, target player, op, skin, match string, ready bool, pool string) string {
+func (l *lobby) action(p, target player, op, skin, match string, ready bool, pool, wire string) string {
 	l.Lock()
 	defer l.Unlock()
 	now := l.server.sec()
@@ -178,6 +183,7 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 			if group.Members[i].ID == p.ID {
 				group.Members[i].Ready = ready || op == "queue"
 				group.Members[i].Skin = skin
+				group.Members[i].wire = wire
 			}
 		}
 		if op == "queue" {
@@ -185,9 +191,14 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 				if !v.Ready || l.game[v.ID]+20 < now || l.current[v.ID] != nil {
 					return "Everyone needs to be ready in the game."
 				}
+				if v.wire != wire {
+					return "Your party is running different versions. Update PromptKnight at promptknight.fun and ready up again."
+				}
 			}
 			group.Since = now
-			group.Pool = pool
+			// Keep the native client protocols separate in public matchmaking
+			// and in private playtest pools. Both clients can still use the social API.
+			group.Pool = wire + "/" + pool
 		}
 	case "cancel":
 		group.reset()
@@ -245,6 +256,30 @@ func (l *lobby) scoring(host, match string) map[string]string {
 		a[v.ID] = v.Skin
 	}
 	return a
+}
+
+// Snapshot the presenters under the mutex. Never hold a lobby lock
+// while checking current locker permissions in SQLite.
+func (l *lobby) presenters(uid, key string) []string {
+	l.Lock()
+	defer l.Unlock()
+	var ids []string
+	if g := l.groups[uid]; g != nil {
+		for _, m := range g.Members {
+			if m.ID != uid && m.Skin == key {
+				ids = append(ids, m.ID)
+			}
+		}
+	}
+	return ids
+}
+func (s *server) previewing(uid, key string) bool {
+	for _, id := range s.lobby.presenters(uid, key) {
+		if s.canEnter(id, key) {
+			return true
+		}
+	}
+	return false
 }
 func (l *lobby) visible(uid, key string) bool {
 	l.Lock()

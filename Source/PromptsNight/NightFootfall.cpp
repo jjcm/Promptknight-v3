@@ -51,9 +51,6 @@ const TCHAR* Shoe(FName Voice,bool Hard)
 
 constexpr int Marks=3;                 // heel, ball and toe
 constexpr double Reach=16.;            // cm around the ball, with all three well inside
-// The most triangles that are read in one panel. A bigger one goes by its type.
-constexpr int Thorough=60000;
-
 // The outermost paint over one mark.
 struct FCoat
 {
@@ -68,12 +65,14 @@ static void Look(const FNightPanel& Panel,int Section,bool Fabric,const V (&Foot
 {
     auto* Model=Section==INDEX_NONE?nullptr:Panel.Model.Get();
     const FProcMeshSection* Part=Model?Model->GetProcMeshSection(Section):nullptr;
-    if(!Part || Part->ProcIndexBuffer.Num()>3*Thorough)return;
+    if(!Part)return;
     const auto& Points=Part->ProcVertexBuffer;
     const auto& Faces=Part->ProcIndexBuffer;
     const V Ball=Foot[1];
-    for(int J=0;J+2<Faces.Num();J+=3)
+    const auto Near=Panel.FacesAt(*Part,Ball,Fabric);
+    for(int IScan=0;IScan<Near.Count;++IScan)
     {
+        const int J=Near[IScan];
         const FProcMeshVertex& First=Points[int(Faces[J])];
         const V A=First.Position;
         const V B=Points[int(Faces[J+1])].Position;

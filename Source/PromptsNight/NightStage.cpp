@@ -134,7 +134,7 @@ void ANightStage::Lighting()
 
 void ANightStage::Build()
 {
-    for(int I=0;I<2;++I)
+    for(int I=0;I<4;++I)
     {
         FReefMesh Stage;
         FPaint Ring(I?0xd1a1ff:0x6ceaff,.32,.22,3.32);
@@ -291,6 +291,7 @@ void ANightStage::Review(float Dt)
 }
 
 #include "NightPilot.h"
+#include "NightLineup.h"
 #include "Components/LightComponentBase.h"
 
 void ANightStage::Show(bool Visible)
@@ -306,13 +307,14 @@ void ANightStage::Exhibit(ANightPilot* P,float Dt)
 {
     Changing=Missing=false;
     if(!P || !Showing || !Camera)return;
+    if(LineUp(P))return;
     if(Fitting(P))
     {
         for(auto& Part:Breakaway)if(Part)Part->SetHiddenInGame(true);
         ClearProps();
         return;
     }
-    const bool Lab=P->Screen==ENightScreen::Studio;
+    const bool Lab=P->Screen==ENightScreen::Studio && P->CanUseMotionLab();
     const bool Wide=Lab && P->FullStage;
     FString Id=Lab?P->StudioKey:P->ActiveSkin();
     if(Id.IsEmpty())Id=TEXT("sol");

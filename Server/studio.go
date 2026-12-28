@@ -213,7 +213,7 @@ func (s *server) estimate(lane string, ahead int64) timing {
 	t.Online = seen > 0 && now-seen <= 90
 	t.Typical = base
 	s.db.QueryRow(`SELECT CAST(COALESCE(avg(duration),?) AS INTEGER) FROM
-  (SELECT finished-began AS duration FROM skins WHERE lane=? AND state='ready' AND began>0 AND finished>=began+60 ORDER BY finished DESC LIMIT 12)`, base, lane).Scan(&t.Typical)
+  (SELECT finished-began AS duration FROM skins WHERE lane=? AND state='ready' AND attempts<=1 AND began>0 AND finished>=began+60 ORDER BY finished DESC LIMIT 12)`, base, lane).Scan(&t.Typical)
 	t.Typical = max(60, t.Typical)
 	t.Seconds = t.Typical
 	var began, remaining, touched, seq int64

@@ -937,7 +937,7 @@ struct FNightMotorCourse
             Hero->Travel()->GravityScale=1.31f;
             return Hero;
         };
-        for(int Hz:{24,30,60,120})
+        for(int Hz:{24,30,60,120,144})
         {
             const float Dt=1.f/Hz;
             auto* Car=World->SpawnActor<Motor>(Origin+V(0,0,2),FRotator::ZeroRotator);
@@ -958,6 +958,58 @@ struct FNightMotorCourse
                     Car->Tick(Dt);
                 }
             };
+            // A delayed frame straddles a turn and brake, with a repeated
+            // datagram, sequence wrap, and then a new owner for this seat.
+            {
+                FNightSteeringHistory Tape;
+                Tape.Record(4,Motor::Gas);
+                Tape.LocalTime=.09;
+                Tape.Record(4,Motor::Gas);
+                Tape.LocalTime=.17;
+                Tape.Record(4,Motor::Gas|Motor::Left);
+                Tape.LocalTime=.31;
+                Tape.Record(4,Motor::Brake);
+                Tape.LocalTime=.42;
+                float Throttle=0.f,Corner=0.f,Stop=0.f;
+                auto Replay=[&](uint8 Keys,float Time)
+                {
+                    ((Keys&Motor::Brake)?Stop:((Keys&Motor::Left)?Corner:Throttle))+=Time;
+                };
+                Check(Tape.Replay(4,120,Replay) && FMath::IsNearlyEqual(Throttle,.05f) &&
+                    FMath::IsNearlyEqual(Corner,.14f) && FMath::IsNearlyEqual(Stop,.11f),TEXT("input replay order"));
+                Check(!Tape.Replay(3,0,Replay),TEXT("old driver inputs discarded"));
+                Tape.Record(5,Motor::Gas);
+                Check(Tape.Changes.Num()==1 && Tape.LocalTime==0.,TEXT("new seat drops old steering"));
+                FNightSteeringBuffer Timeline;
+                uint8 Pedals=0;
+                Timeline.Accept(5,65512,0,Motor::Gas,Pedals);
+                float Left=0.f;
+                for(int I=0;I<90;++I)
+                {
+                    // Cross the uint16 wrap, then lose the first turn packet.
+                    if(I==20)Timeline.Accept(5,146,30,Motor::Gas|Motor::Left,Pedals);
+                    if(I==33)Timeline.Accept(5,318,0,Motor::Gas,Pedals);
+                    for(float Remaining=.01f;Remaining>.00001f;)
+                    {
+                        const float Span=Timeline.Step(Remaining,Pedals);
+                        if(Pedals&Motor::Left)Left+=Span;
+                        Remaining-=Span;
+                    }
+                }
+                Check(FMath::Abs(Left-.202f)<.001f,TEXT("late steering stays on the input timeline"));
+                FNightMotorSmoothing Spring;
+                V Error(230.,-45.,5.);
+                FRotator Lean(0.,21.,0.);
+                double PeakCorrection=0.;
+                for(int I=0;I<Hz;++I)
+                {
+                    const V Was=Error;
+                    Spring.Step(Dt,Error,Lean,true);
+                    PeakCorrection=FMath::Max(PeakCorrection,V::Dist(Was,Error));
+                }
+                Check(PeakCorrection<18.01,TEXT("correction stays bounded across long frames"));
+                Check(Error.Size()<.03 && Lean.IsNearlyZero(.003),TEXT("car correction settles at rest"));
+            }
             // Collect real supplies on the authority, including a full
             // reserve. At Legendary allow ammo only if it can be used.
             for(int Kind=0;Kind<=NightRules::Sniper;++Kind)
@@ -1016,7 +1068,9 @@ struct FNightMotorCourse
             const double Straight=Car->Hub.X;
             Check(Straight>=3550. && Straight<=4400. && Car->Speed()>2160.f && FMath::Abs(Car->Hub.Z-Origin.Z-2.)<1.,TEXT("accelerate"));
             Step(Hz*2,Motor::Gas);
-            Check(Car->Hub.X<7190. && Car->Hub.X>6970. && Car->HP<Motor::MaxHP,TEXT("barrier"));
+            // A solid head-on strike should leave the nose short of the
+            // barrier with a few metres of suspension recoil.
+            Check(Car->Hub.X<7178. && Car->Hub.X>6680. && Car->HP<Motor::MaxHP && Car->HP>0 && Car->FirstBlock.IsSet(),TEXT("barrier"));
             Step(Hz,Motor::Back);
             Check(Car->Pace<-755. && Car->Hub.X<6900.,TEXT("reverse"));
             Step(Hz,Motor::Brake);
@@ -1077,16 +1131,18 @@ struct FNightMotorCourse
                 auto* Waiting=Party.Pop();
                 Waiting->Destroy();
                 const uint16 Before=Party[1]->DriveTicket;
-                Check(Car->LeaveRider(*Party[0]) && Car->Driver==Party[1] && Party[1]->DriveTicket!=Before &&
-                    Car->Riders()==Count-1 && Car->Place(Party[0])==INDEX_NONE,TEXT("handoff"));
-                Check(!Car->LeaveRider(*Party[0]) && Car->Driver==Party[1],TEXT("stale exit rejected"));
+                Check(Car->LeaveRider(*Party[0]) && !Car->HasDriver() && Party[1]->DriveTicket==Before &&
+                    Car->Riders()==Count-1 && Car->Place(Party[0])==INDEX_NONE && Car->FreeSeat()==0,
+                    TEXT("driver leaves an empty wheel"));
+                for(int I=1;I<Count;++I)Check(Car->Place(Party[I])==I,TEXT("passenger keeps exact seat"));
+                Check(!Car->LeaveRider(*Party[0]) && !Car->HasDriver(),TEXT("stale exit rejected"));
                 Party[0]->Travel()->SetMovementMode(MOVE_Walking);
-                Check(Car->Board(*Party[0]) && Car->Place(Party[0])==1,TEXT("vacant passenger seat"));
-                const uint16 Ticket=Party[1]->DriveTicket;
-                Check(Car->LeaveRider(*Party[0]) && Car->Driver==Party[1] && Ticket==Party[1]->DriveTicket,
+                Check(Car->Board(*Party[0]) && Car->Place(Party[0])==0,TEXT("vacant driver seat"));
+                const uint16 Ticket=Party[0]->DriveTicket;
+                Check(Car->LeaveRider(*Party[1]) && Car->Driver==Party[0] && Ticket==Party[0]->DriveTicket,
                     TEXT("passenger leaves independently"));
-                Party[0]->Travel()->SetMovementMode(MOVE_Walking);
-                Check(Car->Board(*Party[0]),TEXT("passenger re-boards"));
+                Party[1]->Travel()->SetMovementMode(MOVE_Walking);
+                Check(Car->Board(*Party[1]) && Car->Place(Party[1])==1,TEXT("passenger re-boards"));
                 Step(Hz,Motor::Gas);
                 Check(Car->Speed()>800.f,TEXT("crew accelerates"));
                 Step(Hz,Motor::Brake);
@@ -1106,7 +1162,7 @@ struct FNightMotorCourse
             // The same lane and steering input with each tire surface. This
             // isolates handling from hill gradients and placement variance.
             double LastTop=0.,LastBrake=1.e9,LastLag=1.e9;
-            for(float Traction:{0.f,.46f,1.f})
+            for(float Traction:{0.f,Motor::DirtGrip,1.f})
             {
                 const V Begin(-17700,-5100,2);
                 Car=World->SpawnActor<Motor>(Origin+Begin,FRotator::ZeroRotator);
@@ -1116,6 +1172,8 @@ struct FNightMotorCourse
                 Step(4*Hz,Motor::Gas);
                 const double Cruise=Car->Pace;
                 Check(Cruise>LastTop+200. && !Car->Air && Car->HP==Motor::MaxHP,TEXT("faster on firmer roads"));
+                if(Traction==Motor::DirtGrip)Check(Cruise*.036<90.,TEXT("dirt speed limit"));
+                if(Traction==1.f)Check((Cruise-LastTop)*.036>22.,TEXT("pavement advantage"));
                 Car->Pace=1720.f;
                 const auto BeginBrake=Car->Hub;
                 Step(2*Hz,Motor::Brake);
@@ -1128,6 +1186,114 @@ struct FNightMotorCourse
                 UE_LOG(LogTemp,Display,TEXT("Traction %d Hz grip %.2f cruise %.1f km/h stop %.2f m sideslip %.2f degrees"),
                     Hz,Traction,Cruise*.036,StopDist*.01,Lag);
                 LastTop=Cruise;LastBrake=StopDist;LastLag=Lag;
+                Car->Leave(true);
+                Hero->Destroy();
+                Car->Destroy();
+            }
+            for(float Traction:{0.f,Motor::DirtGrip,1.f})
+            {
+                const V Begin(-17700,-5100,2);
+                Car=World->SpawnActor<Motor>(Origin+Begin,FRotator::ZeroRotator);
+                Hero=Spawn(Begin+V(0,-182,88.2));
+                Check(Car->Board(*Hero),TEXT("boost entry"));
+                Car->SurfaceOverride=Traction;
+                Step(Hz/2,Motor::Boost);
+                Step(Hz/2,Motor::Gas|Motor::Boost|Motor::Brake);
+                Check(Car->Fuel()==1.f && !Car->Boosting() && Car->Speed()==0.f,TEXT("requires forward throttle"));
+                constexpr uint8 Hammer=Motor::Gas|Motor::Boost;
+                Step(3*Hz,Hammer);
+                const float Top=Car->Pace;
+                Check(Car->Boosting() && FMath::Abs(Car->Fuel()-.0625f)<.003f &&
+                    FMath::IsNearlyEqual(Top,Motor::BoostGain*FMath::Lerp(Motor::Limit,Motor::Highway,Traction),1.f),TEXT("charged speed"));
+                Check(Car->Motor.Firing && Car->Motor.Keys==Hammer && FMath::Abs(Car->Motor.Charge/65535.f-Car->Fuel())<.0001f,
+                    TEXT("boost in network frame"));
+                Step(Hz/2,Hammer);
+                Check(Car->Resting() && !Car->Boosting() && Car->Fuel()==0.f && Car->Speed()>Top-170.f,TEXT("coast on empty"));
+                Step(Hz*2,Hammer);
+                Check(Car->Resting() && !Car->Boosting() && Car->Fuel()>.22f,TEXT("no pulsing on empty"));
+                Step(2*Hz,Motor::Brake);
+                Check(!Car->Resting() && !Car->Boosting() && Car->Fuel()>.52f && Car->Fuel()<.58f,TEXT("recover after delay"));
+                Hero->SetActorTransform(Car->Seat());
+                const float LeftInTank=Car->Fuel();
+                Check(Car->Leave(true),TEXT("refill dismount"));
+                Hero->Travel()->SetMovementMode(MOVE_Walking);
+                Check(Car->Board(*Hero) && FMath::IsNearlyEqual(Car->Fuel(),LeftInTank),TEXT("reboarding preserves energy"));
+                Car->Leave(true);
+                Step(4*Hz,0);
+                Check(Car->Fuel()==1.f && !Car->Boosting(),TEXT("parked refill"));
+                UE_LOG(LogTemp,Display,TEXT("Boost %d Hz grip %.2f speed %.1f km/h recharge %.4f"),Hz,Traction,Top*.036,LeftInTank);
+                Hero->Destroy();
+                Car->Destroy();
+            }
+            {
+                // A long display stall must not drop 105 ms of movement.
+                const V Start(-17210.,-5380.,2.);
+                Car=World->SpawnActor<Motor>(Origin+Start,FRotator::ZeroRotator);
+                Hero=Spawn(Start+V(0,-182,88.2));
+                Check(Car->Board(*Hero),TEXT("hitch entry"));
+                Car->SurfaceOverride=0.f;
+                Step(1,0);
+                Car->Pace=Motor::Limit;
+                const double X=Car->Hub.X;
+                Car->SetPedals(Motor::Gas);
+                Car->Tick(.275f);
+                Check(FMath::Abs(Car->Hub.X-X-Motor::Limit*.275)<1.,TEXT("hitch integrates all substeps"));
+                Car->Leave(true);
+                Hero->Destroy();
+                Car->Destroy();
+            }
+            // One-sided touchdown, angled glancing strike and a square
+            // frontal strike, using actual swept geometry on all chassis.
+            for(int Seats:{1,2,4})for(int Case=0;Case<3;++Case)
+            {
+                const bool Landing=Case==0,Oblique=Case==1;
+                const V Place(-8300.,-3150.,2.);
+                Car=World->SpawnActor<Motor>(Origin+Place,FRotator::ZeroRotator);
+                Car->SetLayout(Seats);
+                Car->SurfaceOverride=0.f;
+                Hero=Spawn(Place+V(0,-(Seats==1?182.:243.),88.2));
+                Check(Car->Board(*Hero),TEXT("crash entry"));
+                // At touchdown just one tire is supported by a stone.
+                const V Tire=NightCabin::Axle(Seats,1);
+                auto* Obstacle=Landing?
+                    Box(Place+V(393.+Tire.X,Tire.Y,31.),V(116.,49.,32.)):
+                    Box(Place+V(940.,0.,183.),V(35.,1920.,183.),FRotator(0.,Oblique?46.:0.,0.));
+                Car->Pace=Landing?1430.f:2180.f;
+                if(Landing)
+                {
+                    Car->Hub.Z+=385.;
+                    Car->Fall=-1020.f;
+                    Car->Air=true;
+                }
+                double Time=0.,Roll=0.,Pitch=0.,FirstSpeed=0.,After=0.,Strafe=0.,BrakeAt=0.;
+                bool Knock=false,Return=false,Net=false;
+                for(int I=0;I<Hz*3;++I)
+                {
+                    Step(1,Time>1.45?Motor::Brake:0);
+                    Time+=Dt;
+                    const auto Body=Car->GetActorRotation();
+                    Roll=FMath::Max(Roll,FMath::Abs(Body.Roll));
+                    Pitch=FMath::Max(Pitch,FMath::Abs(Body.Pitch));
+                    Strafe=FMath::Max(Strafe,FMath::Abs(Car->Hub.Y-Origin.Y-Place.Y));
+                    if(!Knock && Car->Rebound.Moving())
+                    {
+                        Knock=true;
+                        FirstSpeed=Car->Pace;
+                        BrakeAt=Time;
+                        Net=Car->Motor.Drift>0 && (Car->Motor.RollRate || Car->Motor.PitchRate || Car->Motor.YawRate);
+                    }
+                    if(Knock && Time<BrakeAt+.4)After=FMath::Max(After,double(FMath::Abs(Car->Pace)));
+                    Return|=Knock && !Car->Air && Car->Hub.Z<Origin.Z+4.;
+                }
+                UE_LOG(LogTemp,Display,TEXT("Rebound %d Hz seats %d case %d initial %.1f after %.1f lateral %.1f roll %.1f pitch %.1f impact %.3f net %d hp %d final %.1f %.1f %.1f"),
+                    Hz,Seats,Case,FirstSpeed,After,Strafe,Roll,Pitch,BrakeAt,int(Net),Car->HP,
+                    Car->Hub.X-Place.X,Car->Hub.Y-Place.Y,Car->Hub.Z-Origin.Z);
+                Check(Knock && Net && Car->HP<Motor::MaxHP && Car->HP>0,TEXT("real replicated impact"));
+                if(Landing)Check(FirstSpeed>775. && After>805. && Roll>4. && Car->Hub.X-Place.X>1070.,TEXT("rock keeps momentum"));
+                else if(Oblique)Check(After>699. && Strafe>312. && Roll+Pitch>3.,TEXT("deflect instead of stop"));
+                else Check(FirstSpeed<-284. && Pitch>1. && Car->Hub.X-Place.X<735.,TEXT("recoil from head on strike"));
+                Check(Return && !Car->Air && FMath::Abs(Car->Pace)<1.f && !Car->Rebound.Moving(),TEXT("recover steering"));
+                Obstacle->DestroyComponent();
                 Car->Leave(true);
                 Hero->Destroy();
                 Car->Destroy();

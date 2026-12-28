@@ -152,6 +152,10 @@ namespace NightRelay
         int NextView=0,Views=0,People=0,WrongCount=0,WrongSeat=0,Unready=0,Hidden=0,Outside=0;
         double Slip=0.;
         bool ViewLogged=false;
+        int SeatShots=0;
+        bool ReloadAttempt=false;
+        int EmptyAfterFire=0,AfterReload=0,AtExit=0;
+        bool EquippedSeat=false;
         int GateViews=0,GateDropped=0,GateHidden=0,GatePhoto=0;
         bool GateReady=false,GateSeen=false,GateReported=false,Rolling=false;
         int GateFrames=0;
@@ -235,13 +239,29 @@ namespace NightRelay
                     if(!Rider->Body || !Rider->Body->Rig || Rider->Body->Skeleton().IsEmpty() ||
                        !Rider->Body->IsVisible() || Rider->IsHidden()){++R.Unready;continue;}
                     FVector2D At;
+                    // Passengers have an independent sights camera. It may
+                    // face away from the cabin and its other occupants.
+                    if(Own->Passenger() && !Own->UsingTool() && Own!=Rider)continue;
+                    if(Own->Passenger() && !Own->UsingTool())
+                    {
+                        // The body can be inside the viewport while its head
+                        // still obscures the sights. Check the animated skin.
+                        const auto Eye=Lens->GetCameraLocation();
+                        const auto Look=Lens->GetCameraRotation();
+                        for(double Yaw:{-1.2,0.,1.2})
+                        {
+                            FNightContact Surface;
+                            Surface.Distance=620.;
+                            if(Own->Body->TraceBody(Eye,(Look+FRotator(0.,Yaw,0.)).Vector(),Surface)){++R.Hidden;break;}
+                        }
+                    }
                     if(!Pilot.ProjectWorldLocationToScreen(Rider->Body->CenterMass(),At) ||
                        At.X<0 || At.X>=Width || At.Y<0 || At.Y>=Height)++R.Outside;
                 }
             }
         }
-        const double When[]={2.32,3.45,6.22,7.37,9.21};
-        const TCHAR* Labels[]={TEXT("Full"),TEXT("Rolling"),TEXT("Change"),TEXT("Away"),TEXT("Exit")};
+        const double When[]={2.32,3.45,6.22,7.37,8.77,9.29};
+        const TCHAR* Labels[]={TEXT("Full"),TEXT("Rolling"),TEXT("Change"),TEXT("Away"),TEXT("Burst"),TEXT("Exit")};
         if(R.NextView<UE_ARRAY_COUNT(When) && T>=When[R.NextView])
         {
             const FString Key=RecordView(int(State.Seed),Labels[R.NextView]);
@@ -382,6 +402,14 @@ bool ANightPilot::ExerciseRelay(ANightState& State,float Dt)
                 {
                     F->Travel()->StopMovementImmediately();
                     F->Travel()->Reach=false;
+                    F->Gun=NightRules::Pistol;
+                    auto& Slot=F->Gear[NightRules::Pistol];
+                    Slot.Equipped=true;
+                    Slot.Loaded=6;
+                    Slot.Spare=33;
+                    Slot.Variant=0;
+                    Slot.Tier=0;
+                    F->Mallet=false;
                     const FVector Side(K%4<2?92.:-92.,K%2==0?-237.:237.,92.);
                     F->SetActorLocationAndRotation(Origin+Side,FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
                     F->Travel()->SetMovementMode(MOVE_Walking);
@@ -419,10 +447,44 @@ bool ANightPilot::ExerciseRelay(ANightState& State,float Dt)
             }
             if((T>2.55f && T<3.64f) || (T>6.33f && T<7.53f))
             {
-                if(Motor->Driver==Local)HeldKeys.Add(EKeys::W);
+                if(Motor->Driver==Local)
+                {
+                    HeldKeys.Add(EKeys::W);
+                    if(T>3.02f)HeldKeys.Add(EKeys::LeftShift);
+                }
                 else HeldKeys.Add(EKeys::S);
             }
             else HeldKeys.Add(EKeys::SpaceBar);
+            if(T>=2.79f && T<4.37f)
+            {
+                if(R.SeatShots==0)
+                {
+                    SeatLook(GetControlRotation(),false,true);
+                    ServerAttack(false);
+                    ++R.SeatShots;
+                }
+                if(T>3.56f)
+                {
+                    R.EmptyAfterFire=Local->Gear[NightRules::Pistol].Loaded;
+                    R.EquippedSeat=Local->Body->PropId()==NightRules::Pistol;
+                }
+            }
+            if(T>4.45f && T<4.75f && !R.ReloadAttempt)
+            {
+                R.ReloadAttempt=true;
+                ServerAction(NightKeys::Reload,0);
+            }
+            if(T>6.12f && T<6.8f)R.AfterReload=Local->Gear[NightRules::Pistol].Loaded;
+            if(T>=6.84f && T<8.25f)
+            {
+                if(R.SeatShots==1)
+                {
+                    SeatLook(GetControlRotation(),true,true);
+                    ServerAttack(false);
+                    ++R.SeatShots;
+                }
+                if(T>=7.65f)R.AtExit=Local->Gear[NightRules::Pistol].Loaded;
+            }
             if(T>=4.8f && T<5.67f && R.Initial==0 && R.Press<=0.f)
             {
                 R.Press=.2f;
@@ -433,11 +495,11 @@ bool ANightPilot::ExerciseRelay(ANightState& State,float Dt)
                 R.After=Motor->Place(Local);
                 R.Peers=Motor->Riders();
                 R.Second=FMath::Max(R.Second,Motor->Speed());
-                if(R.After==0 && !R.Replayed && Local->DriveTicket!=R.Claim)
+                if(R.Initial==1 && R.After==1 && !R.Replayed && Local->DriveTicket==R.Claim && !Motor->HasDriver())
                 {
                     R.Replayed=true;
-                    ServerAction(NightKeys::ExitRide,R.Claim);
-                    ServerWheel(ANightBuggy::Back,R.Claim,++DriveSequence);
+                    // A seated passenger cannot drive the empty wheel.
+                    ServerWheel(ANightBuggy::Gas,R.Claim,++DriveSequence,0,0);
                 }
             }
         }
@@ -453,6 +515,8 @@ bool ANightPilot::ExerciseRelay(ANightState& State,float Dt)
             R.Checked=true;
             const bool Free=!Local->Ride && Local->Travel()->IsComponentTickEnabled() &&
                 Local->GetCapsuleComponent()->IsCollisionEnabled();
+            UE_LOG(LogTemp,Display,TEXT("Carpool guns lane %d seat %d loaded %d reloaded %d after %d shown %d"),
+                R.Lane,R.Initial,R.EmptyAfterFire,R.AfterReload,R.AtExit,int(R.EquippedSeat));
             UE_LOG(LogTemp,Display,TEXT("Carpool owner lane %d seats %d full %d first %d after %d peers %d speeds %.0f %.0f stale %d stepped %d free %d"),
                 R.Lane,R.Capacity,R.Full,R.Initial,R.After,R.Peers,R.Cruise,R.Second,int(R.Replayed),int(R.Detached),int(Free));
         }
@@ -634,6 +698,8 @@ bool ANightPilot::ExerciseRelay(ANightState& State,float Dt)
         {
             HeldKeys.Add(FirstTrip?EKeys::W:EKeys::S);
             if(FirstTrip && R.Wait>.82f && R.Wait<1.11f)HeldKeys.Add(EKeys::D);
+            static const bool Trace=FParse::Param(FCommandLine::Get(),TEXT("NightDriveTrace"));
+            if(Trace && FirstTrip && R.Wait>1.36f && R.Wait<2.08f)HeldKeys.Add(EKeys::LeftShift);
         }
         else
         {

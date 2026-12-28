@@ -9,6 +9,16 @@ struct FNightLandscape;
 // Raw Reef geometry must always go through Art(Id) in world space.
 enum class ENightPart : uint8 { Timber, Masonry, Glass, Roof, Floor, Stair, Prop };
 
+// Dense landmarks keep their original render and damage sections. Footsteps
+// and imprints need only triangles whose XY bounds reach the sample.
+struct FNightFloorIndex;
+struct FNightFaces
+{
+    const int* Offsets=nullptr;
+    int Count=0;
+    int operator[](int Face) const {return Offsets?Offsets[Face]:Face*3;}
+};
+
 struct FNightPanel
 {
     ENightPart Type=ENightPart::Timber;
@@ -27,6 +37,8 @@ struct FNightPanel
     TArray<int> Supports;
     TArray<int> Boxes;
     TUniquePtr<Reef::FReefMesh> Paint,Cloth;
+    TSharedPtr<FNightFloorIndex> FloorIndex;
+    FNightFaces FacesAt(const FProcMeshSection& Part,FVector At,bool Fabric=false) const;
 };
 
 struct FNightChestSocket

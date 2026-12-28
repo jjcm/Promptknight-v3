@@ -149,7 +149,7 @@ func (s *server) deliver(m *http.ServeMux) {
 			return
 		}
 		e := s.db.QueryRow("SELECT uid,bundle,portrait,ownership FROM skins WHERE id=? AND state='ready'", key).Scan(&owner, &asset, &photo, &state)
-		if e != nil || (!s.lobby.visible(p.ID, key) && owner != p.ID && state != "blended" && !s.canEnter(p.ID, key)) {
+		if e != nil || (!s.lobby.visible(p.ID, key) && owner != p.ID && state != "blended" && !s.canEnter(p.ID, key) && !s.previewing(p.ID, key)) {
 			problem(w, 404, "Skin unavailable.")
 			return
 		}

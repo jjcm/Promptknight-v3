@@ -106,6 +106,7 @@ void FUI::Draw()
         case ENightScreen::Play: Lobby();break;
         case ENightScreen::Locker: Collection();break;
         case ENightScreen::Studio:
+            if(!P.CanUseMotionLab())break;
             if(P.Stage && P.Stage->Changing)
             {
                 Rect(L,Y0,R-L,Y1-Y0,Tint(Night,.72));
@@ -157,6 +158,7 @@ void FUI::Top()
     double X=147;
     for(const auto& Tab:Tabs)
     {
+        if(Tab.Page==ENightScreen::Studio && !P.CanUseMotionLab())continue;
         if(LAN && Tab.Page==ENightScreen::Network)continue;
         double Width=Measure(Tab.Label,26,Tall).X+43;
         bool Here=P.Screen==Tab.Page;
@@ -265,6 +267,7 @@ void FUI::Lobby()
         Button(TEXT("practice"),TEXT("Island practice"),86,Start+212,230,52,false,Pin,!Locked && Synchronized);
         Text(TEXT("No stakes"),348,Start+238,20,Sea,Bold,Left,219,1);
     }
+    PartyNames();
     Tap(TEXT("rotate"),638,132,889,540);
     if(Has)
     {

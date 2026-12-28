@@ -41,7 +41,13 @@ namespace NightKeys
     }
 }
 
-void ANightPilot::ServerWheel_Implementation(uint8 Buttons,uint16 Ticket,uint16 Sequence)
+void ANightPilot::SendWheel(ANightFighter& Who,uint8 Buttons)
+{
+    uint16 Clock=0,Held=0;
+    if(!HasAuthority())Who.Ride->PredictPedals(Buttons,Who.DriveTicket,Clock,Held);
+    ServerWheel(Buttons,Who.DriveTicket,++DriveSequence,Clock,Held);
+}
+void ANightPilot::ServerWheel_Implementation(uint8 Buttons,uint16 Ticket,uint16 Sequence,uint16 Clock,uint16 Held)
 {
     auto* F=Fighter();
     if(!F || !F->Alive() || !IsValid(F->Ride) || F->Ride->Driver!=F || Ticket!=F->DriveTicket)return;
@@ -50,7 +56,8 @@ void ANightPilot::ServerWheel_Implementation(uint8 Buttons,uint16 Ticket,uint16 
     if(Ticket==ReceivedTicket && int16(Sequence-ReceivedSequence)<=0)return;
     ReceivedTicket=Ticket;
     ReceivedSequence=Sequence;
-    F->Ride->SetPedals(Buttons);
+    if(IsLocalController())F->Ride->SetPedals(Buttons);
+    else F->Ride->QueuePedals(Buttons,Ticket,Clock,Held);
 }
 void ANightPilot::ServerControls_Implementation(bool Aim,bool Sprint,bool Walk,bool CrouchKey)
 {
@@ -58,7 +65,40 @@ void ANightPilot::ServerControls_Implementation(bool Aim,bool Sprint,bool Walk,b
 }
 void ANightPilot::ServerAttack_Implementation(bool Pressed)
 {
-    if(auto* F=Fighter())F->Trigger(Pressed);
+    if(auto* F=Fighter();F && (!Pressed || !F->Ride))F->Trigger(Pressed);
+}
+
+void ANightPilot::SeatLook(const FRotator& Look,bool Aim,bool Pressed)
+{
+    auto* F=Fighter();
+    if(!F || !F->Passenger())return;
+    const uint16 Yaw=FRotator::CompressAxisToShort(Look.Yaw),Elevation=FRotator::CompressAxisToShort(Look.Pitch);
+    F->IsAiming=Aim && !F->UsingTool();
+    // Movement replication is disabled in a seat. Send a complete sample
+    // with each trigger edge, even if the last unreliable update was lost.
+    if(Pressed)ServerSeatFire(F->DriveTicket,++AimSerial,Yaw,Elevation,Aim);
+    else ServerSeatLook(F->DriveTicket,++AimSerial,Yaw,Elevation,Aim);
+}
+
+void ANightPilot::ServerSeatLook_Implementation(uint16 Ticket,uint16 Sequence,uint16 Yaw,uint16 Elevation,bool Aim)
+{
+    auto* F=Fighter();
+    if(!F || Ticket!=F->DriveTicket || !F->Passenger())return;
+    if(Ticket==LastSeatTicket && int16(Sequence-LastSeatSerial)<=0)return;
+    LastSeatTicket=Ticket;
+    LastSeatSerial=Sequence;
+    F->SeatHeading=Yaw;
+    F->Pitch=FMath::Clamp(FRotator::NormalizeAxis(FRotator::DecompressAxisFromShort(Elevation)),-62.,52.);
+    F->IsAiming=Aim && !F->UsingTool();
+    if(!IsLocalController())SetControlRotation(FRotator(F->Pitch,FRotator::DecompressAxisFromShort(Yaw),0.));
+}
+
+void ANightPilot::ServerSeatFire_Implementation(uint16 Ticket,uint16 Sequence,uint16 Yaw,uint16 Elevation,bool Aim)
+{
+    auto* F=Fighter();
+    if(!F || Ticket!=F->DriveTicket || !F->Passenger())return;
+    ServerSeatLook_Implementation(Ticket,Sequence,Yaw,Elevation,Aim);
+    F->Trigger(true);
 }
 void ANightPilot::Interact()
 {
@@ -67,8 +107,19 @@ void ANightPilot::Interact()
     // the first one. It must never turn an entry into an immediate exit.
     const auto* F=Fighter();
     if(!F || !F->Alive())return;
+    if(F->Downed)return;
     if(IsValid(F->Ride))ServerAction(NightKeys::ExitRide,F->DriveTicket);
-    else if(const FNightUse Use(*F);Use.Item && F->DifferentModel(*Use.Item))
+    else if(auto* Patient=F->ReviveTarget())ServerRevive(Patient);
+    else if(const FNightUse Use(*F);Use.Van)
+    {
+        if(AidVan.IsValid())return;
+        AidVan=Use.Van;
+        AidPulse=AidPressed=Time();
+        AidCommitted=false;
+        if(++AidTicket==0)++AidTicket;
+        ServerAid(Use.Van,AidTicket,1);
+    }
+    else if(Use.Item && F->DifferentModel(*Use.Item))
     {
         Trading=Use.Item;
         TradePressed=Time();
@@ -113,7 +164,7 @@ void ANightPilot::UpdateTradeInput()
 void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
 {
     auto* F=Fighter();
-    if(!F || !F->Alive())return;
+    if(!F || !F->Standing())return;
     if(Action==NightKeys::ExitRide)
     {
         // Reuse the ticket that protects steering. An old exit cannot
@@ -122,7 +173,13 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
             F->Ride->LeaveRider(*F);
         return;
     }
-    if(IsValid(F->Ride) || F->HandsBusy())return;
+    if(F->Passenger())
+    {
+        if(Action==NightKeys::Cycle)F->Cycle(Value);
+        if(Action==NightKeys::Reload)F->Reload();
+        return;
+    }
+    if(F->HandsBusy())return;
     switch(Action)
     {
         case NightKeys::Take:
@@ -174,23 +231,25 @@ void ANightPilot::FieldControls(float Dt)
         F->FollowSlide(GetControlRotation(),Dt,true);
         const auto Down=[&](FKey Key){return HeldKeys.Contains(Key);};
         const uint8 Keys=(Down(EKeys::W)?ANightBuggy::Gas:0)|(Down(EKeys::S)?ANightBuggy::Back:0)|
-            (Down(EKeys::A)?ANightBuggy::Left:0)|(Down(EKeys::D)?ANightBuggy::Right:0)|(Down(EKeys::SpaceBar)?ANightBuggy::Brake:0);
+            (Down(EKeys::A)?ANightBuggy::Left:0)|(Down(EKeys::D)?ANightBuggy::Right:0)|(Down(EKeys::SpaceBar)?ANightBuggy::Brake:0)|
+            ((Down(EKeys::LeftShift)||Down(EKeys::RightShift))?ANightBuggy::Boost:0);
         PedalTimer-=Dt;
         const bool Driving=F->Ride->Driver==F;
         if(Driving && (Keys!=LastPedals || PedalTimer<=0))
         {
+            // Repeat transitions promptly. Ordinary heartbeats are cheaper.
+            PedalTimer=Keys!=LastPedals?.016f:.05f;
             LastPedals=Keys;
-            PedalTimer=.052f;
-            if(!HasAuthority())F->Ride->SetPedals(Keys);
-            ServerWheel(Keys,F->DriveTicket,++DriveSequence);
+            SendWheel(*F,Keys);
         }
         PreviousControls=-1;
         FRotator R=GetControlRotation();
         if(!AimOffset.IsNearlyZero())LookTime=1.27f;
         LookTime-=Dt;
-        const float Gain=Book->Sensitivity*.136f;
+        const bool Scope=!Driving && !InputMap && Down(EKeys::RightMouseButton);
+        const float Gain=Book->Sensitivity*.136f*(1.f-F->LocalZoom*.52f);
         R.Yaw+=AimOffset.X*Gain;
-        R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+AimOffset.Y*Gain*(Book->Invert?-1.:1.),-49.,16.);
+        R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+AimOffset.Y*Gain*(Book->Invert?-1.:1.),Driving?-49.:-62.,Driving?16.:52.);
         R.Roll=0;
         if(Driving && LookTime<=0 && (FMath::Abs(F->Ride->Speed())>88.f || LastPedals==0))
         {
@@ -201,12 +260,17 @@ void ANightPilot::FieldControls(float Dt)
             R=FMath::RInterpTo(R,FRotator(Pitch,F->Ride->GetActorRotation().Yaw+Rear,0),Dt,4.7f);
         }
         SetControlRotation(R);
+        if(!Driving && ((AimSample-=Dt)<=0 || (Scope && !F->UsingTool())!=F->IsAiming))
+        {
+            SeatLook(R,Scope);
+            AimSample=.033f;
+        }
         AimOffset=FVector2D::ZeroVector;
         return;
     }
     LastPedals=255;
     bool Aim=!InputMap && HeldKeys.Contains(EKeys::RightMouseButton);
-    F->Travel()->Reach=HeldKeys.Contains(EKeys::SpaceBar) && !F->Gliding;
+    F->Travel()->Reach=HeldKeys.Contains(EKeys::SpaceBar) && !F->Gliding && !F->Downed;
     bool Walk=HeldKeys.Contains(EKeys::LeftAlt);
     bool Sprint=HeldKeys.Contains(EKeys::LeftShift);
     bool Crouching=HeldKeys.Contains(EKeys::C) || HeldKeys.Contains(EKeys::LeftControl);
@@ -265,7 +329,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
     if(Params.Event==IE_Released)
     {
         HeldKeys.Remove(K);
-        if(K==EKeys::E)StopTrade(true);
+        if(K==EKeys::E){ReleaseAid(true);StopTrade(true);}
         if(K==EKeys::LeftMouseButton)
         {
             if(InBattle() && Fighter())ServerAttack(false);
@@ -352,7 +416,9 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
     }
     if(K==EKeys::LeftMouseButton)
     {
-        if(Playing())ServerAttack(true);
+        if(Playing() && Fighter() && Fighter()->Passenger())
+            SeatLook(GetControlRotation(),HeldKeys.Contains(EKeys::RightMouseButton),true);
+        else if(Playing())ServerAttack(true);
         else Pointer(true);
         return true;
     }
@@ -404,7 +470,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
                 // the chart, or treat a chart click as a shot on return.
                 const auto Before=HeldKeys;
                 Blur();
-                for(const FKey& Move:{EKeys::W,EKeys::A,EKeys::S,EKeys::D,EKeys::LeftShift,EKeys::LeftAlt,EKeys::LeftControl,EKeys::C})
+                for(const FKey& Move:{EKeys::W,EKeys::A,EKeys::S,EKeys::D,EKeys::LeftShift,EKeys::RightShift,EKeys::LeftAlt,EKeys::LeftControl,EKeys::C})
                     if(Before.Contains(Move))HeldKeys.Add(Move);
             }
             Focus();
@@ -428,7 +494,10 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         }
         if(!Playing())return true;
         if(K==EKeys::E && !Repeated){Interact();return true;}
-        if(IsValid(Fighter()->Ride))return true;
+        const bool Passenger=Fighter()->Passenger();
+        if((IsValid(Fighter()->Ride) && !Passenger) || Fighter()->Downed)return true;
+        if(Passenger && (K==EKeys::SpaceBar || K==EKeys::X || K==EKeys::Zero || K==EKeys::V ||
+                         K==EKeys::F || K==EKeys::H))return true;
         if(Digit>=0)SetGun(Digit);
         if((K==EKeys::X || K==EKeys::Zero) && !Repeated)ServerAction(NightKeys::Mallet,!Fighter()->Mallet);
         if(K==EKeys::V && !Repeated)ServerAction(NightKeys::Swing,0);
@@ -459,6 +528,7 @@ void ANightPilot::FlushPressedKeys()
 }
 void ANightPilot::Blur()
 {
+    ReleaseAid();
     StopTrade();
     HeldKeys.Reset();
     AimOffset=FVector2D::ZeroVector;
@@ -469,7 +539,10 @@ void ANightPilot::Blur()
     if(IsLocalController() && Book && Fighter() && Fighter()->Alive())
     {
         ServerAttack(false);
-        if(Fighter()->Ride && Fighter()->Ride->Driver==Fighter())ServerWheel(ANightBuggy::Brake,Fighter()->DriveTicket,++DriveSequence);
+        if(Fighter()->Ride && Fighter()->Ride->Driver==Fighter())
+        {
+            SendWheel(*Fighter(),ANightBuggy::Brake);
+        }
         ServerControls(false,false,false,false);
         Fighter()->Release();
     }
@@ -623,8 +696,19 @@ void ANightPilot::Toast(const FString& Line,float Duration)
     ToastEnd=Time()+Duration;
     TravelTip=false;
 }
+bool ANightPilot::CanUseMotionLab() const
+{
+#if WITH_EDITOR || UE_BUILD_DEVELOPMENT || UE_BUILD_DEBUG
+    return true;
+#else
+    // A local nickname, cached locker, LAN host or launch flag isn't a grant.
+    return Service && Service->MayUseLab();
+#endif
+}
+
 void ANightPilot::Menu(ENightScreen Next)
 {
+    if(Next==ENightScreen::Studio && !CanUseMotionLab())return;
     if(Screen==ENightScreen::Field && Screen!=Next)Blur();
     Screen=Next;
     InputMap=TabMap=false;
@@ -747,6 +831,7 @@ void ANightPilot::Navigation(const FKey& K)
 {
     if(Screen==ENightScreen::Result)
     {
+        if(K==EKeys::Tab)Invoke(TEXT("report"));
         if(K==EKeys::Enter)Invoke(TEXT("home"));
         if(K==EKeys::SpaceBar)Invoke(TEXT("spectate"));
         return;
@@ -782,7 +867,7 @@ void ANightPilot::Navigation(const FKey& K)
     {
         if(K==EKeys::Enter && (Screen==ENightScreen::Play || Screen==ENightScreen::Room))Ready();
         if(K==EKeys::L)Invoke(TEXT("locker"));
-        if(K==EKeys::Tab)Invoke(TEXT("studio"));
+        if(K==EKeys::Tab && CanUseMotionLab())Invoke(TEXT("studio"));
         if(K==EKeys::B)Invoke(TEXT("blend"));
     }
 }
@@ -874,7 +959,7 @@ void ANightPilot::Invoke(FString Tag)
         }
         if(Modal!=ENightPopup::None){Popup(ENightPopup::None);return;}
         if(InputMap){InputMap=TabMap=false;Focus();return;}
-        if(Screen==ENightScreen::Result){Invoke(TEXT("home"));return;}
+        if(Screen==ENightScreen::Result){Invoke(ShowReport?TEXT("report"):TEXT("home"));return;}
         if(Screen==ENightScreen::Field)
         {
             if(Watching){Watching=false;Menu(ENightScreen::Result);}
@@ -920,6 +1005,8 @@ void ANightPilot::Invoke(FString Tag)
         else if(InBattle())ServerLeave();
         else UKismetSystemLibrary::QuitGame(GetWorld(),this,EQuitPreference::Quit,false);
     }
+    else if(Tag==TEXT("report") && Screen==ENightScreen::Result && !ReportRows.IsEmpty())
+        ShowReport=!ShowReport;
     else if(Tag==TEXT("home"))
     {
         if(Service && Service->Matched() && (State->Phase==ENightPhase::Results || !IsHost()))Service->EndSession(true);
@@ -970,6 +1057,7 @@ void ANightPilot::Invoke(FString Tag)
     else if(Tag==TEXT("locker_prev"))LockerPage=FMath::Max(0,LockerPage-1);
     else if(Tag==TEXT("studio"))
     {
+        if(!CanUseMotionLab())return;
         StudioKey=Book->Selected.IsEmpty()?TEXT("sol"):Book->Selected;
         StudioSource=0;
         TwoUp=Frozen=false;

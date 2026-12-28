@@ -31,9 +31,9 @@ import (
 
 type obj = map[string]any
 type config struct {
-	Origin, Assets, StoreKey, FreeKey, RapidKey, State, Web, Stripe, Signing, PriceID, TestUser string
-	Live                                                                                        bool
-	Price, DefaultSeconds, RapidSeconds                                                         int
+	Origin, Assets, StoreKey, FreeKey, RapidKey, State, Web, Stripe, Signing, PriceID, TestUser, LabUser string
+	Live                                                                                                 bool
+	Price, DefaultSeconds, RapidSeconds                                                                  int
 }
 type server struct {
 	pay       payments
@@ -160,6 +160,7 @@ func configFromEnv() config {
 	get := os.Getenv
 	cfg := config{Origin: get("PK_ORIGIN"), Assets: get("PK_STORE_URL"), StoreKey: get("PK_STORE_KEY"), FreeKey: get("PK_FREE_KEY"), RapidKey: get("PK_RAPID_KEY"), State: get("PK_STATE"), Web: get("PK_SITE"), Stripe: get("PK_STRIPE"), Signing: get("PK_WEBHOOK"), PriceID: get("PK_PRICE_ID")}
 	cfg.TestUser = get("PK_TEST_USER")
+	cfg.LabUser = get("PK_MOTION_LAB_ACCOUNT")
 	cfg.Live = get("PK_ENABLE_LIVE") == "yes"
 	cfg.Price, _ = strconv.Atoi(get("PK_PRICE_CENTS"))
 	cfg.DefaultSeconds, _ = strconv.Atoi(get("PK_FREE_SECONDS"))

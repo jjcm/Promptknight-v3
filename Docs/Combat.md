@@ -2,7 +2,7 @@
 
 ## Finding and trading guns
 
-[Compare all 15 models](../Proof/Arsenal.png). Each chest rolls a weapon class and one of three models. The five classes have dedicated slots. The same model can combine across tiers. A Monolith and a Stargazer share the sniper slot, so they cannot combine.
+[Compare all 15 models](../Proof/Arsenal.png). Each chest rolls a weapon class and one of three models. A basic jade chest contains a Common (70%) or Uncommon (30%) weapon. Each spawned chest has a 5% chance to be a gold legendary chest with an Epic (75%) or Legendary (25%) weapon. Either chest also has supplies. Combining matching weapons can make Rare weapons and higher tiers. The five classes have dedicated slots. The same model can combine across tiers. A Monolith and a Stargazer share the sniper slot, so they cannot combine.
 
 Tap **E** for an empty slot. Walk within 1.15 m of an exact match for an automatic upgrade. **Hold E** for 0.58 seconds to trade a different model into an occupied slot. Releasing, leaving range, losing sight of the item or changing targets interrupts the trade. The outgoing gun lands in place of the new one with its previous tier, loaded rounds and reserve.
 
@@ -10,7 +10,7 @@ Each model has a distinct close report. The mix blends into an outdoor tail from
 
 ## Weapon finishes and upgrades
 
-Choose **Motion Lab → Gear**, select a gun, then choose a finish. You can try every tier on an available character and compare two versions of a skin at the same time. The preview follows the slide, magazine and barrel during playback. It never grants a weapon in a match.
+In a development build, choose **Motion Lab → Gear**, select a gun, then choose a finish. You can try every tier on an available character and compare two versions of a skin at the same time. The preview follows the slide, magazine and barrel during playback. It never grants a weapon in a match.
 
 A first pickup retains the weapon's tier. For duplicates, the server takes the higher tier and raises it one step, up to Legendary. For example, an Uncommon Sunstreak and a Rare Sunstreak make an Epic Sunstreak in either order. The existing loaded magazine stays in place. Recovered rounds go into reserve up to its capacity. A duplicate from a chest adds the normal class ammo supply.
 
@@ -30,7 +30,7 @@ The server applies these changes to the base weapon stats before accounting for 
 
 When a shield absorbs damage, a blue honeycomb flashes over the character. A shield that reaches zero shatters. The attacker sees **Shield break** below the crosshair. A hit that crosses the shield boundary shows the blocked amount in blue and the health loss separately. Rapid hits add up per opponent. Red droplets mark lost health. One hit can cause both responses. Storm damage bypasses shields. A brief trail in each meter shows how much the hit took.
 
-The final hit sends a gold line across the skin. The last pose breaks into spinning pieces and flashes out. The shape comes from the equipped model, including ears, wings, plates and tentacles. The player stops blocking shots immediately. [Step through five eliminations](../Proof/Combat.html#shatter) or open **Motion Lab → Acts → Elimination** to inspect a different skin.
+In a squad, the first lethal hit can [down a player](Play.md#rescue-and-results) while a teammate remains standing. A full elimination sends a gold line across the skin. The last pose breaks into spinning pieces and flashes out. The shape comes from the equipped model, including ears, wings, plates and tentacles. The player stops blocking shots immediately. [Step through five eliminations](../Proof/Combat.html#shatter) or open **Motion Lab → Acts → Elimination** to inspect a different skin.
 
 [Browse all 39 models](../Proof/Combat.html#lab/sumi) at half speed. **Loop skin** keeps the same character on screen. Choose **Intact**, **Cracks**, **Split** or **Scatter** to pause at that point. For Sol, Sumi, Dash, Kite and Kiko, **See Meshy** and **See TRELLIS.2** switch models at the same frame. The lab recording is silent. The duel and field shots include sound.
 
@@ -41,6 +41,22 @@ Weapons, their remaining ammunition and unused Nectar land nearby. A player can 
 ## Character size
 
 A skin has two measured areas and two damage multipliers. A character’s width, pose, orientation, proportions and overlapping limbs all affect how much of either zone an opponent can see. Anchor Ace takes about **0.82×** for a body hit and **2.57×** for a critical. Pea Pilot takes about **1.23×** and **1.29×** respectively. Those numbers multiply the base damage of one projectile. The critical number already includes the bonus.
+
+## Bullet flight
+
+A shot starts at the muzzle. The server advances its path in steps of at most 1/128 second and checks every segment against the current poses, walls and cars. Each pellet drops under 9.8 m/s² of gravity. A wall beside your shoulder can intercept the shot even if the muzzle sticks through. A near miss within three metres can alert a bot if it has a clear line of sight to the passing bullet.
+
+| Class | First model | Second model | Third model | Range limit |
+| --- | --- | --- | --- | ---: |
+| Pistol | Saltpop · 285 m/s | Gavel · 360 m/s | Kestrel · 255 m/s | 250 m |
+| SMG | Mako · 365 m/s | Needle · 320 m/s | Reefcat · 420 m/s | 225 m |
+| Rifle | Sunstreak · 650 m/s | Horizon · 760 m/s | Tempest · 585 m/s | 420 m |
+| Shotgun | Conch · 325 m/s | Breaker · 375 m/s | Riptide · 300 m/s | 115 m |
+| Sniper | Nightglass · 820 m/s | Monolith · 925 m/s | Stargazer · 775 m/s | 560 m |
+
+A Sunstreak round travelling 130 m takes 0.20 seconds and falls about 20 cm relative to the muzzle direction. Lead a sprinting player moving directly across your view by about 1.4 m. Rarity upgrades preserve the trajectory.
+
+Passengers can use their guns while moving or parked. Shots clear the firing vehicle and fellow riders. The driver controls the vehicle and boost. If the driver leaves, the passenger seats stay occupied until each rider chooses to exit or the car is destroyed.
 
 ## What counts as a hit
 

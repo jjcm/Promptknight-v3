@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NightBuggy.h"
+#include "NightAmbulance.h"
 #include "NightChest.h"
 #include "NightFighter.h"
 #include "NightSupply.h"
@@ -10,12 +11,19 @@
 // moving a parked car or shuffling through all four seats.
 struct FNightUse
 {
+    ANightFighter* Patient=nullptr;
+    ANightAmbulance* Van=nullptr;
     ANightChest* Chest=nullptr;
     ANightBuggy* Car=nullptr;
     ANightSupply* Item=nullptr;
 
     explicit FNightUse(const ANightFighter& Fighter)
     {
+        if(Fighter.Downed)return;
+        Patient=Fighter.ReviveTarget();
+        if(Patient)return;
+        Van=ANightAmbulance::Nearby(Fighter);
+        if(Van)return;
         Chest=ANightChest::Nearby(Fighter);
         if(Chest)return;
         Item=Fighter.ClosestSupply();

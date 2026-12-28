@@ -388,6 +388,15 @@ public:
             Group();
             Each([&](FPart& Part){Finish(Part,Out);});
         }
+#if !UE_BUILD_SHIPPING
+        if(!Mesh.Wraps.IsEmpty() && FParse::Param(FCommandLine::Get(),TEXT("NightGeometry")))
+        {
+            int Found=0;
+            for(const FPart& Part:Parts)
+                if(Mesh.Wrapped(Part.First,Part.Count()) && Part.Skin==ESkin::Stone)++Found;
+            UE_LOG(LogTemp,Display,TEXT("Surface mapping %d of %d custom unwraps engraved"),Found,Mesh.Wraps.Num());
+        }
+#endif
         if(Cover)for(const FPart& Part:Parts)Cover[int(Part.Skin)]+=1e-4*Part.Area;
     }
 
@@ -871,7 +880,13 @@ private:
             const V High=Normal^Grain;
             const auto& Print=Prints[int(ESkin::Stone)];
             Spots.Reserve(Part.Count());
-            for(int J=Part.First;J<=Part.Last;++J)
+            // A builder that unwrapped this piece itself has said where every corner lies, at
+            // the same scale, so the stone goes round a bend with the rock. Only the Wrung
+            // Arch does, and a piece that was not told whole is laid as it always was.
+            if(const Reef::FWrap* Wrap=Mesh.Wrapped(Part.First,Part.Count()))
+                for(int J=0;J<Part.Count();++J)
+                    Spots.Add({Wrap->At[J].X/(Print.Wide*1.49),Wrap->At[J].Y/(Print.High*1.49),Wrap->Way[J]});
+            else for(int J=Part.First;J<=Part.Last;++J)
                 Spots.Add({(Mesh.P[J]|Grain)/(Print.Wide*1.49),(Mesh.P[J]|High)/(Print.High*1.49),Grain});
         }
         else if(Part.Flat)

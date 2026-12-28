@@ -20,7 +20,7 @@ struct FChestArt
     // Nothing moves or glows after this many seconds.
     static constexpr double Finale=1.85;
 
-    void Begin(USceneComponent* Root);
+    void Begin(USceneComponent* Root,bool Gold=false);
     // Seconds since opening, or any negative value while shut. Every frame
     // depends on the arguments alone, so a late joiner can start at the end.
     void Pose(float OpenSeconds,float Clock);
@@ -35,6 +35,7 @@ private:
     TWeakObjectPtr<UProceduralMeshComponent> Hull,Lid,Helm,Tray,Motes;
     TWeakObjectPtr<UPointLightComponent> Lamp;
     TWeakObjectPtr<UMaterialInstanceDynamic> Amber,Flare;
+    bool Legendary=false;
     float Phase=0.f;
     EShown Shown=EShown::Nothing;
 };

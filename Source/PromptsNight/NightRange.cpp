@@ -148,6 +148,70 @@ static bool Obstacles(UWorld* World,const TArray<FString>& Keys,const FString& L
     return Pass;
 }
 
+// Cover and the defender change AFTER the trigger. This catches both
+// immediate hitscan and implementations that merely delay the damage.
+static bool Moving(UWorld* World,UBoxComponent* Screen)
+{
+    auto* Server=World->GetAuthGameMode<ANightMode>();
+    int Cases=0;
+    bool OK=true;
+    for(int Hz:{24,60,144})for(int TestId=0;TestId<5;++TestId)
+    {
+        auto* Attacker=Make(World,TEXT("sol"),Mark-V(10400,0,0),false,false);
+        auto* Rival=Make(World,TEXT("sol"),Mark,true,true);
+        Server->Fighters={Attacker,Rival};
+        Rival->Health=500;
+        Attacker->IsAiming=true;
+        Attacker->LocalZoom=1.f;
+        Attacker->Gun=Sniper;
+        Attacker->Gear[Sniper].Equipped=true;
+        Attacker->Gear[Sniper].Loaded=1;
+        Attacker->Body->Pose(FName(GunKey(Sniper)),.38f);
+        Rival->Body->Pose(FName("run"),.37f);
+        V Focus;
+        if(!Seat(Rival,false,Focus))return false;
+        V Offset=Focus-Attacker->CameraPoint(FRotator::ZeroRotator,1.);
+        Offset.X=0;
+        Attacker->SetActorLocation(Attacker->GetActorLocation()+Offset);
+        const V Aside(0,172,0);
+        if(TestId==1 || TestId==3)Rival->SetActorLocation(Mark+Aside);
+        const double Birth=World->GetTimeSeconds();
+        Attacker->Fire();
+        bool Good=Server->InFlight()==1;
+        // Mutate the inventory immediately. The bullet still has the speed,
+        // reach and power of the original sniper shot.
+        Attacker->Gun=Pistol;
+        double FirstHit=-1;
+        for(int Frame=1;Frame<=Hz;++Frame)
+        {
+            const double T=double(Frame)/Hz;
+            if(T>.052)
+            {
+                if(TestId==0)Rival->SetActorLocation(Mark+Aside);
+                if(TestId==1)Rival->SetActorLocation(Mark);
+                if(TestId==2)Screen->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+                if(TestId==4)Rival->SetActorLocation(Mark+Aside*3.);
+            }
+            Server->AdvanceRounds(Birth+T);
+            if(FirstHit<0 && Rival->Shield<50)FirstHit=T;
+        }
+        Screen->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        const bool Landed=TestId==1,Heard=TestId==0 || TestId==3;
+        Good&=(!Server->InFlight() && (FirstHit>0)==Landed &&
+            (Rival->FlinchUntil>0)==Heard && !Rival->Quarry.IsValid() &&
+            Attacker->Performance.Shots==1 && Attacker->Performance.Hits==int(Landed));
+        if(Landed)Good&=FirstHit>=.116 && FirstHit<=.175 && Attacker->Performance.Damage>50;
+        if(!Good)UE_LOG(LogTemp,Error,TEXT("Flight check %d @%d arrived %.3f alert %.2f damage %d"),
+            TestId,Hz,FirstHit,Rival->FlinchUntil,Attacker->Performance.Damage);
+        OK&=Good;
+        ++Cases;
+        Attacker->Destroy();Rival->Destroy();
+        Server->Fighters.Reset();
+    }
+    UE_LOG(LogTemp,Display,TEXT("Night flight %d cases of moving defenders, delayed cover and near misses. Pass %d"),Cases,int(OK));
+    return OK;
+}
+
 // Fire the real gameplay weapon. Predict its rays separately from its
 // deterministic first-shot spread and the exact deformed target surface.
 // Health and shield values are read after the production damage code.
@@ -180,7 +244,8 @@ static bool Test(UWorld* World,ANightFighter* Target,int Kind,V Focus,bool High,
     Server->Fighters={Shooter,Target};
     const V Start=Shooter->Body->Muzzle();
     FNightContact Fix;
-    Fix.Distance=32500.;
+    const auto Ball=Flight(Kind,0);
+    Fix.Distance=Ball.Range;
     const V From=Eye();
     bool Lock=Target->Body->TraceBody(From,RangeAxis,Fix);
     if(Lock==Miss || (Lock && Fix.Critical!=High))return false;
@@ -191,15 +256,31 @@ static bool Test(UWorld* World,ANightFighter* Target,int Kind,V Focus,bool High,
     double Cone=W.Spread*(Kind==Sniper?.01f:.29f);
     if(Shooter->GetCharacterMovement()->IsFalling())Cone*=1.9f;
     if(Bot)Cone=FMath::Max(Kind==Shotgun?5.5:1.23,Cone);
-    if(Kind==Shotgun)Cone=FMath::Max(3.5,Cone);
+    if(Kind==Shotgun)Cone=FMath::Max(double(W.Spread*.71f),Cone);
     float Sum=0;
     int Body=0,Crit=0;
     if(!Wall)for(int I=0;I<W.Pellets;++I)
     {
         FNightContact Contact;
-        Contact.Distance=32300.;
         const V Path=Noise.VRandCone(Axis,FMath::DegreesToRadians(float(Cone)));
-        if(!Target->Body->TraceBody(Start,Path,Contact))continue;
+        // Independent closed form sampled at the range clock. A ray from
+        // the muzzle all the way to the target would miss the drop.
+        bool Landed=false;
+        for(double Sec=0;Sec<Ball.Lifetime();Sec+=1./128.)
+        {
+            const double At=FMath::Min(Ball.Lifetime(),Sec+1./128.);
+            if(FMath::Abs(Sec*Ball.Speed-Range)>Ball.Speed/128.+610)continue;
+            const V P=Start+(Path*Ball.Speed-V(0,0,490.*Sec))*Sec;
+            const V D=Start+(Path*Ball.Speed-V(0,0,490.*At))*At-P;
+            Contact.Distance=D.Size();
+            if(Target->Body->TraceBody(P,D.GetSafeNormal(),Contact))
+            {
+                Contact.Distance+=Ball.Speed*Sec;
+                Landed=true;
+                break;
+            }
+        }
+        if(!Landed)continue;
         if(Contact.Critical)++Crit;else ++Body;
         const auto& M=Target->Body->Rig->Balance;
         const float Zone=Contact.Critical?M.Critical:M.Body;
@@ -207,12 +288,17 @@ static bool Test(UWorld* World,ANightFighter* Target,int Kind,V Focus,bool High,
         Sum+=W.Damage*Zone*(1.f-Drop)*(Bot?.79f:1.f);
     }
     Shooter->Fire();
+    const double Birth=World->GetTimeSeconds();
+    const bool Launched=Server->InFlight()==W.Pellets && Target->Health==500 && Target->Shield==50;
+    Server->AdvanceRounds(Birth+FMath::Max(0.,(Range-650.)/Ball.Speed));
+    const bool Early=Target->Health!=500 || Target->Shield!=50;
+    Server->AdvanceRounds(Birth+Ball.Lifetime()+.01);
     Screen->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     const int Used=W.Magazine-Shooter->Gear[Kind].Loaded;
     const int Damage=FMath::RoundToInt(Sum);
     const int Shield=50-Target->Shield, Health=500-Target->Health;
     const bool Precision=Case==TEXT("close") && Kind==Sniper;
-    const bool Passed=Used==1 && Health+Shield==Damage && Shield==FMath::Min(50,Damage) &&
+    const bool Passed=Launched && !Early && !Server->InFlight() && Used==1 && Health+Shield==Damage && Shield==FMath::Min(50,Damage) &&
         (!Precision || (High?Crit:Body)==1) && (!(Miss || Wall) || !Damage);
     CSV+=FString::Printf(TEXT("%s,%s,%s,%d,%d,%d,%d,%d,%d,%.5f,%d,%d,%d,%d,%s\n"),
         *Target->Skin,*Case,W.Class,int(High),Used,W.Pellets,Body,Crit,W.Pellets-Body-Crit,Sum,Damage,Shield,Health,int(Passed),*Source);
@@ -242,7 +328,7 @@ bool NightChecks::FireTest(UWorld* World,const TArray<FString>& Keys,const FStri
     Screen->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
     Screen->RegisterComponent();
     Screen->SetWorldLocation(Mark-RangeAxis*312.);
-    bool Valid=true;
+    bool Valid=Moving(World,Screen);
     for(auto& Key:Keys)
     {
         auto* Target=Make(World,Key,Mark,true,false);

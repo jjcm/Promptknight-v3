@@ -31,6 +31,16 @@ namespace Reef
         FPaint(uint32 Hex,float R=.65f,float M=0,float Glow=0):Color(Dye(Hex,Glow*.25f)),Rough(R),Metal(M){}
     };
 
+    /** Bedrock that its builder has unwrapped by hand, one piece of it. At is the place of
+        every vertex from First on, in cm along the surface and up it, and Way is where along
+        runs in the world there. Up is the normal crossed with Way. */
+    struct FWrap
+    {
+        int First=0;
+        TArray<FVector2D> At;
+        TArray<V> Way;
+    };
+
     /** Batched surfaces use clockwise triangle winding. UV0 carries roughness and metal. */
     struct FReefMesh
     {
@@ -38,6 +48,21 @@ namespace Reef
         TArray<C> Colors;
         TArray<FVector2D> UV;
         TArray<int> I;
+        // Nearly always empty. Each piece is told once, in the order of its vertices, and the
+        // engraver asks before it lays stone of its own. Nothing else reads this.
+        TArray<FWrap> Wraps;
+        const FWrap* Wrapped(int First,int Count) const
+        {
+            int Low=0,High=Wraps.Num();
+            while(Low<High)
+            {
+                const int Mid=(Low+High)/2;
+                if(Wraps[Mid].First<First)Low=Mid+1;
+                else High=Mid;
+            }
+            if(Low==Wraps.Num() || Wraps[Low].First!=First)return nullptr;
+            return Wraps[Low].At.Num()==Count && Wraps[Low].Way.Num()==Count?&Wraps[Low]:nullptr;
+        }
 
         void Vertex(V At,V Normal,FPaint Style)
         {

@@ -189,6 +189,7 @@ void FUI::Social()
              Net.Wins,Net.Wins==1?TEXT("WIN"):TEXT("WINS"),Net.Tags,Net.Tags==1?TEXT("ELIMINATION"):TEXT("ELIMINATIONS")),
              1075,789,23,Sea,Tall,Center,618,2);
     }
+    PartyNames();
     Tap(TEXT("rotate"),707,129,821,548);
     Text(P.SkinName().ToUpper(),1075,722,54,Paper,Tall,Center,531,2.5);
     if(!Net.Locked())

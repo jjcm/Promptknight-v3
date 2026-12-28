@@ -471,12 +471,13 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
             const auto& Bag=Hero.Gear[Rifle];
             Check.StartRounds=Bag.Loaded;
             Hero.Fire();
-            UE_LOG(LogTemp,Display,TEXT("Combat live fire, %d shots, %d blocked"),Check.StartRounds-Bag.Loaded,int(Enemy.Wound.Blocked));
-            if(Bag.Loaded!=Check.StartRounds-1 || !Enemy.Wound.Blocked || Enemy.Health!=100)
-                return FTrial::Fail(TEXT("live rifle impact"));
+            if(Bag.Loaded!=Check.StartRounds-1 || Enemy.Wound.Blocked)
+                return FTrial::Fail(TEXT("rifle skipped flight"));
             break;
         }
-        case 114:Capture(TEXT("Return"));break;
+        case 114:
+            if(!Enemy.Wound.Blocked || Enemy.Health!=100)return FTrial::Fail(TEXT("live rifle impact"));
+            Capture(TEXT("Return"));break;
         case 142:Hit(Enemy,Hero,Enemy.Shield+9);break;
         case 146:
             if(Enemy.Shield!=0 || Enemy.Health!=91 || Enemy.Wound.Breaks!=1 || Enemy.Wound.Lost!=9 ||

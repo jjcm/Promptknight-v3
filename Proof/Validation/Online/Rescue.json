@@ -1,0 +1,52 @@
+{
+  "fighters": 32,
+  "humans": 2,
+  "groupSize": 2,
+  "clients": [
+    {
+      "slot": 0,
+      "partyPins": 2,
+      "gamePins": 2,
+      "rank": 1,
+      "sent": 2763,
+      "received": 2763,
+      "eliminations": 30,
+      "signature": "614b26ef2e92a8ab97591d989e83a07d86a6f5b1d395570c010e0cf5cb7ed2c8",
+      "team": {
+        "players": 2,
+        "eliminations": 30,
+        "knockdowns": 0,
+        "dealt": 0,
+        "taken": 311,
+        "revives": 1,
+        "returns": 1
+      },
+      "rescue": true
+    },
+    {
+      "slot": 1,
+      "partyPins": 2,
+      "gamePins": 2,
+      "rank": 1,
+      "sent": 2763,
+      "received": 2743,
+      "eliminations": 0,
+      "signature": "cdb9a347396487921e0ddc95f66e8d3384e1cdb6ff448a79b455b844128e2379",
+      "dropSeconds": 8.0,
+      "team": {
+        "players": 2,
+        "eliminations": 30,
+        "knockdowns": 0,
+        "dealt": 0,
+        "taken": 311,
+        "revives": 1,
+        "returns": 1
+      },
+      "rescue": true,
+      "priorEstimate": 8.015
+    }
+  ],
+  "fastReturn": false,
+  "scope": "Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac.",
+  "build": "0.6.0 Mac Editor"
+}

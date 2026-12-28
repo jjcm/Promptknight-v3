@@ -1,4 +1,5 @@
 #include "NightStructure.h"
+#include "Algo/BinarySearch.h"
 #include "NightFacade.h"
 #include "NightModelTrace.h"
 #include "NightIsland.h"
@@ -102,6 +103,75 @@ void FNightArchitecture::Strike(int Id,int Amount,TArray<int>& Changes)
     }
 }
 
+struct FNightFloorIndex
+{
+    static constexpr int Threshold=40000;
+    using FCells=TMap<FIntPoint,TArray<int>>;
+    FCells Sets[2];
+
+    static FIntPoint Cell(double X,double Y)
+    {
+        return {FMath::FloorToInt32(X/320.),FMath::FloorToInt32(Y/320.)};
+    }
+
+    static void Build(FNightPanel& Panel,UProceduralMeshComponent& Surface,bool Fabric)
+    {
+        const int Section=Fabric?Panel.ClothSection:Panel.Section;
+        const auto* Part=Section>=0?Surface.GetProcMeshSection(Section):nullptr;
+        if(!Part || Part->ProcIndexBuffer.Num()<Threshold*3)return;
+        if(!Panel.FloorIndex)Panel.FloorIndex=MakeShared<FNightFloorIndex>();
+        FCells& Grid=Panel.FloorIndex->Sets[Fabric];
+        const auto& Points=Part->ProcVertexBuffer;
+        const auto& Faces=Part->ProcIndexBuffer;
+        // The heel and toe fall within 16 cm of the ball. Register the
+        // expanded bounds once so a lookup never has to visit adjacent bins.
+        constexpr double Pad=18.;
+        int Entries=0;
+        for(int J=0;J+2<Faces.Num();J+=3)
+        {
+            const FVector A=Points[Faces[J]].Position,B=Points[Faces[J+1]].Position,C=Points[Faces[J+2]].Position;
+            const auto Lo=Cell(FMath::Min3(A.X,B.X,C.X)-Pad,FMath::Min3(A.Y,B.Y,C.Y)-Pad);
+            const auto Hi=Cell(FMath::Max3(A.X,B.X,C.X)+Pad,FMath::Max3(A.Y,B.Y,C.Y)+Pad);
+            // Very broad landscape ribbons are better scanned directly.
+            // Keep the optional index bounded even for an unusual mesh.
+            const int64 Cost=int64(Hi.X-Lo.X+1)*(Hi.Y-Lo.Y+1);
+            if(Cost>4096 || Entries+Cost>Faces.Num()*3)
+            {
+                Grid.Empty();
+                return;
+            }
+            Entries+=int(Cost);
+            for(int X=Lo.X;X<=Hi.X;++X)for(int Y=Lo.Y;Y<=Hi.Y;++Y)
+                Grid.FindOrAdd(FIntPoint(X,Y)).Add(J);
+        }
+#if !UE_BUILD_SHIPPING
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightGeometry")))
+        {
+            int Peak=0,Missing=0;
+            for(const auto& Bin:Grid)Peak=FMath::Max(Peak,Bin.Value.Num());
+            for(int J=0;J+2<Faces.Num();J+=3)
+            {
+                const FVector P=Points[Faces[J]].Position;
+                const auto* Bin=Grid.Find(Cell(P.X+16.,P.Y-16.));
+                if(!Bin || Algo::BinarySearch(*Bin,J)==INDEX_NONE)++Missing;
+            }
+            UE_LOG(LogTemp,Display,TEXT("Surface index %d faces, %d cells, %d peak, %d missing"),Faces.Num()/3,Grid.Num(),Peak,Missing);
+            ensure(Missing==0);
+        }
+#endif
+    }
+};
+
+FNightFaces FNightPanel::FacesAt(const FProcMeshSection& Part,FVector At,bool Fabric) const
+{
+    if(FloorIndex && !FloorIndex->Sets[Fabric].IsEmpty())
+    {
+        const auto* Bin=FloorIndex->Sets[Fabric].Find(FNightFloorIndex::Cell(At.X,At.Y));
+        return Bin?FNightFaces{Bin->GetData(),Bin->Num()}:FNightFaces{};
+    }
+    return {nullptr,Part.ProcIndexBuffer.Num()/3};
+}
+
 void FNightArchitecture::Dress(USceneComponent* Root,int& Start)
 {
     // Each panel keeps its own section. The proxy joins adjacent visible
@@ -152,9 +222,12 @@ void FNightArchitecture::Dress(USceneComponent* Root,int& Start)
 #endif
     // The sections exist now and nothing has been drawn yet. Every panel is engraved
     // from its own source mesh, in double precision, before that is let go.
-    if(Carved)ParallelFor(Dressed.Num(),[&](int J)
+    ParallelFor(Dressed.Num(),[&](int J)
     {
-        Batch->Engrave(*Dressed[J],Areas.IsEmpty()?nullptr:&Areas[J*Skins]);
+        auto& Panel=*Dressed[J];
+        if(Carved)Batch->Engrave(Panel,Areas.IsEmpty()?nullptr:&Areas[J*Skins]);
+        FNightFloorIndex::Build(Panel,*Batch,false);
+        if(Panel.ClothSection>=0)FNightFloorIndex::Build(Panel,*Batch,true);
     });
     for(FNightPanel* Panel:Dressed)
     {

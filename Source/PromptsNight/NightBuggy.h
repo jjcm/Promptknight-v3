@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "NightMotorPrediction.h"
+#include "NightRebound.h"
 #include "NightBuggy.generated.h"
 
 
@@ -25,7 +27,20 @@ struct FNightMotorFrame
     UPROPERTY() int8 Steer=0;
     UPROPERTY() uint8 Keys=0;
     UPROPERTY() bool Air=false;
+    UPROPERTY() uint16 Charge=65535;
+    UPROPERTY() uint8 Cool=0;
+    UPROPERTY() bool Exhausted=false;
+    UPROPERTY() bool Firing=false;
+    // Angular velocity in tenths of a degree/second, recovery window in ms.
+    UPROPERTY() int16 PitchRate=0;
+    UPROPERTY() int16 RollRate=0;
+    UPROPERTY() int16 YawRate=0;
+    UPROPERTY() int16 NoseLift=0;
+    UPROPERTY() int16 Heel=0;
+    UPROPERTY() uint16 Drift=0;
     UPROPERTY() float Stamp=0;
+    UPROPERTY() uint16 Ticket=0;
+    UPROPERTY() uint16 Through=0;
 };
 
 // The pilot stays in possession of their fighter. The server accepts only
@@ -42,11 +57,15 @@ public:
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     static void Park(ANightMode& Match,const ANightIsland& Island);
     static ANightBuggy* Nearby(const ANightFighter& Fighter);
-    enum : uint8 {Gas=1,Back=2,Left=4,Right=8,Brake=16};
+    enum : uint8 {Gas=1,Back=2,Left=4,Right=8,Brake=16,Boost=32,Controls=Gas|Back|Left|Right|Brake|Boost};
     static constexpr int MaxHP=460;
-    static constexpr float Limit=2260,Highway=3120;
+    static constexpr float Limit=2260,Highway=3120,DirtGrip=.26f;
     static float TractionAt(FVector At);
     bool Airborne() const {return Air;}
+    static constexpr float BoostDuration=3.2f,RefillTime=6.4f,BoostGain=1.32f;
+    float Fuel() const {return Charge;}
+    bool Boosting() const {return Burning;}
+    bool Resting() const {return Exhausted;}
     float Traction() const {return Grip;}
     bool Board(ANightFighter& F);
     bool Leave(bool Forced=false);
@@ -66,6 +85,8 @@ public:
     const TCHAR* ModelName() const;
     UFUNCTION() void OnRep_Layout();
     void SetPedals(uint8 Buttons);
+    void PredictPedals(uint8 Buttons,uint16 Ticket,uint16& Clock,uint16& Held);
+    void QueuePedals(uint8 Buttons,uint16 Ticket,uint16 Clock,uint16 Held);
     void Dent(int Damage);
     static int ImpactDamage(double NormalSpeed,int Capacity=1);
     void DriveView(FRotator Look,FMinimalViewInfo& View);
@@ -110,7 +131,7 @@ private:
     UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> SeatBacks;
     UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> Wheels;
     UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> Engine;
-    bool Air=false,Ready=false,DistantWheels=false;
+    bool Air=false,Ready=false,DistantWheels=false,FreshSeat=false;
     struct FOrbit
     {
         double LastLook=-1.,Reach=1.,Rise=0.,Shelter=0.;
@@ -121,11 +142,17 @@ private:
     FRotator Bank=FRotator::ZeroRotator;
     float Steering=0,Pace=0,Fall=0,Spin=0,Spring=0,AtRest=0,UntilHit=0,Quiet=0;
     float Slip=0,Grip=0;
+    float Charge=1,Cool=0,Plume=0,Throttle=0,SmokeTime=0;
+    bool Burning=false,Exhausted=false;
+    void Reservoir(float Dt,bool Request);
     float Touchdown=0,LandingCooldown=0;
     // Motor.Fall is vertical velocity. The suspension transmits uphill
     // velocity before the last tire releases the crest.
     float Shocks[4]{};
     float Stowed=0,Folded[4]{};
+    FNightSteeringBuffer Inputs;
+    FNightSteeringHistory History;
+    FNightMotorSmoothing Correction;
     float LastPedals=0;
     uint8 Pedals=0;
     void Advance(float Dt);
@@ -133,7 +160,11 @@ private:
     FTransform SeatAt(int Index) const;
     bool ResolveImpact(const FHitResult& Hit,FVector Direction,float SharedSpeed=0.f);
     float ImpactLock=0;
-    bool SampleWheels(FVector Where,double Yaw,double& Height,FRotator& Slope,float* Travel,int& Ground) const;
+    FNightRebound Rebound;
+    FTransform Chassis() const;
+    void Deflect(FVector Velocity,FVector Point,FVector Normal);
+    void HitGround(float Compression,FRotator Grade,FVector Corner);
+    bool SampleWheels(FVector Where,double Yaw,double& Height,FRotator& Slope,float* Travel,int& Ground,double* Warp=nullptr,FVector* Peak=nullptr) const;
     void SendFrame();
     void Dress();
     void SetWheelDetail(bool Distant);

@@ -57,6 +57,11 @@ public:
     bool InFormation() const {return Staged && Drawn;}
     bool Alive() const { return Health>0 && Place==0; }
     bool Armed() const;
+    bool Standing() const {return Alive() && !Downed;}
+    ANightFighter* ReviveTarget() const;
+    bool Revive(ANightFighter* Patient);
+    UFUNCTION() void OnRep_Downed();
+    static constexpr int DownPool=100,ReviveHealth=35;
     bool ReadyToFire() const;
     FNightGun WeaponStats() const
     {
@@ -71,9 +76,13 @@ public:
     float SlideProgress() const {int Code=Pace()>>9;return Code>0 && Code<64?(Code-1)/62.f:-1.f;}
     float PullProgress() const {int Code=Pace()>>9;return Code>=64?(Code-64)/63.f:-1.f;}
     float PullPose() const {return Catch.Phase>=0.f?Catch.Phase:PullProgress();}
-    bool HandsBusy() const {return PullProgress()>=0 || Ride!=nullptr;}
+    bool Passenger() const;
+    bool CanUseGun() const {return !HandsBusy() || Passenger();}
+    void WeaponClock();
+    bool HandsBusy() const {return Downed || Helping || PullProgress()>=0 || Ride!=nullptr;}
     UPROPERTY(ReplicatedUsing=OnRep_Ride) TObjectPtr<ANightBuggy> Ride;
     UPROPERTY(Replicated) uint16 DriveTicket=0;
+    UPROPERTY(Replicated) uint16 SeatHeading=0;
     UFUNCTION() void OnRep_Ride();
     TWeakObjectPtr<ANightBuggy> SeatTick;
     UFUNCTION(Client,Reliable) void ClientExitMotor(FVector_NetQuantize10 Where);
@@ -104,7 +113,7 @@ public:
     bool DifferentModel(const ANightSupply& Item) const;
     void RequestTrade(ANightSupply* Item,bool Confirm);
     void Hurt(float Amount,ANightFighter* Source,int Reason,FVector Point=FVector::ZeroVector,
-              FVector Normal=FVector::ZeroVector,bool Critical=false);
+              FVector Normal=FVector::ZeroVector,bool Critical=false,int ShotModel=INDEX_NONE);
     void Release();
     void Fire();
     void PilotBot(float Dt);
@@ -114,6 +123,10 @@ public:
     bool Usable(int Kind) const;
     bool CanTake(const ANightSupply& Item) const;
     ANightSupply* ClosestSupply(float Range=229) const;
+    UFUNCTION(NetMulticast,Unreliable)
+    void BroadcastLaunch(int32 Kind,uint8 Tier,uint8 Variant,FVector_NetQuantize Start,FVector_NetQuantizeNormal LaunchAxis,int32 Entropy);
+    UFUNCTION(NetMulticast,Unreliable)
+    void BroadcastLanding(FVector_NetQuantize End,FVector_NetQuantizeNormal Normal,int32 Entropy,ENightStrike Contact);
     UFUNCTION(NetMulticast,Unreliable)
     void BroadcastShot(int32 Kind,uint8 Tier,uint8 Variant,FVector_NetQuantize Start,FVector_NetQuantize End,FVector_NetQuantizeNormal Normal,int32 Entropy,ENightStrike Contact);
 
@@ -125,7 +138,16 @@ public:
     UPROPERTY(Replicated) FString Skin;
     UPROPERTY(Replicated) bool Bot=false;
     UPROPERTY(Replicated) int32 Health=100;
+    UPROPERTY(Replicated) bool Helping=false;
+    void Investigate(FVector PlaceOfInterest,float Duration,bool Incoming=false);
+    FVector AlertAt=FVector::ZeroVector;
+    float AlertUntil=-20.f,FlinchUntil=-20.f;
+
+    UPROPERTY(ReplicatedUsing=OnRep_Downed) bool Downed=false;
+    TWeakObjectPtr<ANightFighter> KnockSource;
+    int KnockCause=NightRules::StormElimination,KnockModel=INDEX_NONE;
     UPROPERTY(Replicated) int32 Shield=50;
+    FNightRoundLine Performance;
     UPROPERTY(Replicated) int32 Takedowns=0;
     UPROPERTY(Replicated) int32 Gun=0;
     UPROPERTY(Replicated) bool Mallet=true;
@@ -171,6 +193,7 @@ public:
     int32 RoamSeed=0;
 #if !UE_BUILD_SHIPPING
     void EquipRangePistol();
+    bool CheckRival(ANightFighter& Shooter,int Frame);
     int RoomAttempts=0,RoomOpens=0,RoomItems=0,ReliefHits=0,ReliefClears=0;
 #endif
     FString DefeatedBy;
@@ -184,6 +207,7 @@ private:
     friend struct FNightMotorCourse;
 #endif
     void FindDuplicates();
+    bool TryDown(ANightFighter* Source,int Reason);
     void UpdateTrade();
     bool CanReachSupply(const ANightSupply& Item,float Range) const;
     void Collect(ANightSupply* Item,bool Trade);

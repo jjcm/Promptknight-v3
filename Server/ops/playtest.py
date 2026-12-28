@@ -56,7 +56,17 @@ def cli():
     parser.add_argument('--fast-return',action='store_true',help='Request the lobby as soon as the host sees results')
     parser.add_argument('--first-party-lead',type=int,default=0,choices=range(0,10),help='Start the opposing team this many seconds later')
     parser.add_argument('--port',type=int,default=17961)
+    parser.add_argument('--medic',action='store_true',help='Exercise a knockdown and an ambulance return as a duo')
+    parser.add_argument('--report',action='store_true',help='Verify the squad stats screen with Tab')
+    parser.add_argument('--closing',action='store_true',help='Knockdown, team wipe and recorded final duel on a host with two private duos')
+    parser.add_argument('--wide',action='store_true',help='Use an ultrawide display for the first client')
     args=parser.parse_args()
+    if args.closing:
+        assert args.mode=='online' and args.clients==4 and args.party==2 and args.render>=1 and not args.app
+        args.report=True
+        args.first_party_lead=args.first_party_lead or 4
+    if args.report:assert not args.fast_return and args.mode=='online'
+    if args.medic:assert args.mode=='online' and args.clients==args.party==2
     assert re.fullmatch('[a-z0-9_]{1,22}',args.tag) and re.fullmatch('[a-z0-9_]{1,40}',args.skin)
     assert args.mode=='online' or args.clients==1
     return args
@@ -101,11 +111,22 @@ def main(opts):
                             f'-NightSession={tag}',f'-NightExercise={opts.mode}',f'-NightPool={room}',f'-NightCrew={opts.clients}',
                             f'-NightParty={part}','-NightSeed=8179',f'-NightSkin={skin}',f'-port={opts.port+i}',
                             '-NoVSync','-ExecCmds=t.MaxFPS 54',f'-abslog={home}/unreal.log'])
+            env=os.environ.copy()
+            if opts.report:command.append('-NightReport')
+            if opts.wide and i==0:
+                env.update(NIGHT_WIDTH='2100',NIGHT_HEIGHT='900')
+                if opts.app:command[command.index('-ResX=1600')]='-ResX=2100'
+            if opts.closing:
+                command.append('-NightClosing')
+                if i%opts.party==0:
+                    env['NIGHT_MIXDOWN']='1'
+                    command.append('-NightBounce='+tag.replace('_','')+'mix')
+            if opts.medic:command.append('-NightMedic')
             if opts.fast_return:command.append('-NightFastReturn')
             if i>=opts.render:command.append('-nullrhi')
             out=home/'game.log'
             with out.open('wb') as stream:
-                proc=subprocess.Popen(command,cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT)
+                proc=subprocess.Popen(command,cwd=ROOT,env=env,stdout=stream,stderr=subprocess.STDOUT)
             entries.append((proc,out,token,code,s))
         until=time.monotonic()+opts.timeout
         while time.monotonic()<until and any(e[0].poll() is None for e in entries):
@@ -153,8 +174,39 @@ def main(opts):
             assert packets and (opts.clients==1 or min(int(packets[2]),int(packets[3]))>35)
             row=dict(slot=int(packets[1]),partyPins=int(markers[0]),gamePins=int(markers[1]),rank=rank,
                 sent=int(packets[2]),received=int(packets[3]),eliminations=match['eliminations'],signature=hashlib.sha256(out.read_bytes()).hexdigest())
+            if row['slot']!=0:
+                clock=re.search(r'Night drop clock ([0-9.]+) ready',raw)
+                assert clock and 7.0<=float(clock[1])<=8.01, 'Late or missing drop clock'
+                row['dropSeconds']=round(float(clock[1]),3)
+            if opts.report:
+                m=re.search(r'Night report verified (\d+) players, (\d+) elims, (\d+) downs, (\d+) dealt, (\d+) taken, (\d+) revives, (\d+) returns',raw)
+                assert m and int(m[1])==opts.party
+                row['team']=dict(zip(('players','eliminations','knockdowns','dealt','taken','revives','returns'),map(int,m.groups())))
+            if opts.closing and row['slot']==0:
+                assert 'Night closing verified' in raw and 'Night closing heard LastFerry' in raw
+                cue=re.search(r'Night closing heard (Lantern[AB]) ',raw)
+                assert cue and 'Night mixer finished' in raw
+                row['closingCue']=cue[1]
+                import wave
+                from array import array
+                sample=out.parent/'Saved/BouncedWavFiles'/(opts.tag.replace('_','')+str(i)+'mix.wav')
+                with wave.open(str(sample),'rb') as wav:
+                    assert wav.getsampwidth()==2 and wav.getnchannels()==2
+                    row['recordedSeconds']=round(wav.getnframes()/wav.getframerate(),2)
+                    samples=array('h',wav.readframes(wav.getnframes()))
+                    assert row['recordedSeconds']>=8 and max(map(abs,samples))>512
+                row['mixHash']=hashlib.sha256(sample.read_bytes()).hexdigest()
+            if opts.medic:
+                if row['slot']==0:assert 'Night rescue verified' in raw
+                else:assert 'Night rescue step 9 at' in raw
+                row['rescue']=True
             print('Confirmed',i,rank,row['sent'],row['received'],flush=True)
             summary.append(row)
+        if opts.closing:
+            assert sum(s['rank']==1 for s in summary)==2
+            for won in (True,False):
+                a,b=[s for s in summary if (s['rank']==1)==won]
+                assert a['team']==b['team'] and a['rank']==b['rank']
         if summary:
             result=dict(fighters=32,humans=opts.clients,groupSize=opts.party,clients=summary,fastReturn=opts.fast_return,
               scope="Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac.")

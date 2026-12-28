@@ -29,7 +29,8 @@ struct FNightDrive
     float ShotAge=10, HitAge=10, Reload=-1, Swap=-1, Heal=-1;
     float Down=-1, Win=-1;
     float Skid=-1,Climb=-1,Wheel=0,Throttle=0,SeatScale=1;
-    bool Seated=false;
+    bool Seated=false,Passenger=false;
+    float SeatYaw=0.f;
     // Sign of the direction toward the adjacent seat, zero in the Buggy.
     int8 Inboard=0;
     FVector3f Ledge=FVector3f::ZeroVector; // edge relative to the animated origin

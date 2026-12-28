@@ -102,8 +102,10 @@ bool NightChecks::Traversal(UWorld* World)
         }
 
         Step(Hz);
-        Check(Hero->Bursting() && M->Velocity.X>690. && Hero->Stamina()<=85,TEXT("full speed"));
-        Step(Hz*4);
+        Check(Hero->Bursting() && M->Velocity.X>690. && Hero->Stamina()>=84 && Hero->Stamina()<=88,TEXT("full speed"));
+        Step(Hz*5+Hz/2);
+        Check(Hero->Bursting() && Hero->Stamina()>0 && Hero->Stamina()<8,TEXT("extended burst"));
+        Step(Hz*3/4);
         Check(Hero->Winded() && Hero->Stamina()==0 && M->Velocity.X<=386.,TEXT("exhaust"));
         Step(Hz+Hz/4);
         Check(Hero->Winded() && Hero->Stamina()>0 && Hero->Stamina()<50,TEXT("cooldown"));

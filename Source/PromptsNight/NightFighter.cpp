@@ -79,6 +79,8 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,Skin);
     DOREPLIFETIME(ANightFighter,Bot);
     DOREPLIFETIME(ANightFighter,Health);
+    DOREPLIFETIME(ANightFighter,Helping);
+    DOREPLIFETIME(ANightFighter,Downed);
     DOREPLIFETIME(ANightFighter,Shield);
     DOREPLIFETIME(ANightFighter,Takedowns);
     DOREPLIFETIME(ANightFighter,Gun);
@@ -96,6 +98,7 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,Staged);
     DOREPLIFETIME(ANightFighter,Winner);
     DOREPLIFETIME(ANightFighter,Pitch);
+    DOREPLIFETIME_CONDITION(ANightFighter,SeatHeading,COND_SkipOwner);
     DOREPLIFETIME(ANightFighter,ReloadAt);
     DOREPLIFETIME(ANightFighter,SwapAt);
     DOREPLIFETIME(ANightFighter,HealAt);
@@ -220,6 +223,7 @@ bool ANightFighter::CanBurst() const
 float ANightFighter::Speed() const
 {
     if(Place!=0)return 0;
+    if(Downed)return 84.f;
     if(Gliding)return 1520;
     if(SlideProgress()>=0)return 930;
     if(bIsCrouched)return CrouchSpeed;
@@ -234,9 +238,13 @@ bool ANightFighter::Armed() const
     const auto* Match=GetWorld()->GetGameState<ANightState>();
     return Alive() && !Gliding && Match && Match->Phase==ENightPhase::Battle;
 }
+bool ANightFighter::Passenger() const
+{
+    return Standing() && IsValid(Ride) && Ride->Place(this)>0;
+}
 bool ANightFighter::ReadyToFire() const
 {
-    return Armed() && !HandsBusy() && !UsingTool() && !PendingBlow && Gear.IsValidIndex(Gun) && Gear[Gun].Equipped && SwapAt<0 && ReloadAt<0 && HealAt<0 &&
+    return Armed() && CanUseGun() && !UsingTool() && !PendingBlow && Gear.IsValidIndex(Gun) && Gear[Gun].Equipped && SwapAt<0 && ReloadAt<0 && HealAt<0 &&
            NextShot<=Now() && Gear[Gun].Loaded>0;
 }
 float ANightFighter::ReloadPhase() const {return ReloadAt<0?-1:FMath::Clamp((Now()-ReloadAt)/WeaponStats().Reload,0.f,1.f);}
@@ -245,6 +253,7 @@ float ANightFighter::HealPhase() const {return HealAt<0?-1:FMath::Clamp((Now()-H
 float ANightFighter::DownTime() const {return EndAt<0?-1:FMath::Max(0.f,Now()-EndAt);}
 void ANightFighter::CheckJumpInput(float DeltaTime)
 {
+    if(Downed){StopJumping();return;}
     // Runs on the original input, the server and movement replays, before
     // Unreal tests CanJump. Its capsule expansion tests the actual ceiling.
     auto* Move=Travel();
@@ -290,7 +299,7 @@ void ANightFighter::CheckJumpInput(float DeltaTime)
 
 void ANightFighter::SetControls(bool Aim,bool Sprint,bool Walk,bool CrouchKey)
 {
-    if(!Alive() || Ride)return;
+    if(!Standing() || Ride)return;
     IsAiming=Aim && !UsingTool();
     Sprinting=Sprint && !Aim;
     Walking=Walk;
@@ -307,7 +316,7 @@ void ANightFighter::Release()
 void ANightFighter::Trigger(bool Down)
 {
     if(!HasAuthority())return;
-    Holding=Down && Armed() && !HandsBusy();
+    Holding=Down && Armed() && CanUseGun() && !(Ride && UsingTool());
     if(!Holding || !Gear.IsValidIndex(Gun))return;
     HealAt=-20.f;
     if(Mallet){Swing();return;}
@@ -316,7 +325,7 @@ void ANightFighter::Trigger(bool Down)
 }
 void ANightFighter::Cycle(int Slot)
 {
-    if(!HasAuthority() || !Alive() || Gliding || !Gear.IsValidIndex(Slot) || !Gear[Slot].Equipped || (Gun==Slot && !Mallet) || SwapAt>=0 || PendingBlow || SwingPhase()>=0)return;
+    if(!HasAuthority() || !Standing() || !CanUseGun() || Gliding || !Gear.IsValidIndex(Slot) || !Gear[Slot].Equipped || (Gun==Slot && !Mallet) || SwapAt>=0 || PendingBlow || SwingPhase()>=0)return;
     if(Mallet)Holding=false;
     Mallet=false;
     Gun=Slot;
@@ -327,7 +336,7 @@ void ANightFighter::Cycle(int Slot)
 }
 void ANightFighter::Reload()
 {
-    if(!HasAuthority() || !Alive() || Gliding || UsingTool() || ReloadAt>0 || SwapAt>0 || !Gear.IsValidIndex(Gun))return;
+    if(!HasAuthority() || !Standing() || !CanUseGun() || Gliding || UsingTool() || ReloadAt>0 || SwapAt>0 || !Gear.IsValidIndex(Gun))return;
     auto& Slot=Gear[Gun];
     if(Slot.Loaded>=WeaponStats().Magazine || Slot.Spare<=0)return;
     HealAt=-20;
@@ -336,7 +345,7 @@ void ANightFighter::Reload()
 }
 void ANightFighter::Heal()
 {
-    if(!HasAuthority() || !Armed() || SwingPhase()>=0 || PendingBlow || Tonics<=0 || Health>=100 || SwapAt>0 || HealAt>0)return;
+    if(!HasAuthority() || Downed || !Armed() || SwingPhase()>=0 || PendingBlow || Tonics<=0 || Health>=100 || SwapAt>0 || HealAt>0)return;
     HealAt=Now();
     Holding=false;
     ReloadAt=-20;
@@ -397,7 +406,7 @@ bool ANightFighter::DifferentModel(const ANightSupply& Item) const
 
 bool ANightFighter::CanTake(const ANightSupply& Item) const
 {
-    if(Item.InFlight() || Item.Cargo.Variant>=NightRules::Variants)return false;
+    if(Downed || Item.InFlight() || Item.Cargo.Variant>=NightRules::Variants)return false;
     // A full legendary inventory can still be exchanged deliberately. AI
     // keeps its current model, avoiding two bots trading the same loot forever.
     if(DifferentModel(Item))return !Bot && Alive() && !Gliding && !HandsBusy() && !PendingBlow && SwingPhase()<0;
@@ -591,7 +600,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
     Item->Destroy();
     ForceNetUpdate();
 }
-void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector Point,FVector Normal,bool Critical)
+void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector Point,FVector Normal,bool Critical,int ShotModel)
 {
     if(!HasAuthority() || !Alive() || !Armed() || Source==this || Amount<=0)return;
     if(const auto* State=GetWorld()->GetGameState<ANightState>();State &&
@@ -602,6 +611,8 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
     const int Loss=FMath::Min(Health,Gone-Buff);
     Shield-=Buff;
     Health-=Loss;
+    Performance.Taken+=Loss+Buff;
+    if(Source)Source->Performance.Damage+=Loss+Buff;
     HitAt=Now();
     const bool Broken=Buff>0 && Shield==0;
     const FNightWound Previous=Wound;
@@ -623,12 +634,15 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
         Threat=Source;
         PlanIn=0;
     }
-    if(Source && Source->Pilot)Source->Pilot->ClientHit(this,uint8(Buff),uint8(Loss),Critical,Health<=0,Broken);
+    const bool Knock=Health<=0 && TryDown(Source,Reason);
+    if(Knock)KnockModel=ShotModel;
+    if(Knock && Source)++Source->Performance.Knockdowns;
+    if(Source && Source->Pilot)Source->Pilot->ClientHit(this,uint8(Buff),uint8(Loss),Critical,Health<=0,Broken,Knock);
     if(Pilot)Pilot->ClientHurt(Source?Source->GetActorLocation():GetActorLocation(),Buff+Loss);
     ForceNetUpdate();
     if(Health<=0)
     {
-        if(auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>())Mode->Death(this,Source,Reason);
+        if(auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>())Mode->Death(this,Source,Reason,ShotModel);
     }
 }
 float ANightFighter::FallSeconds() const
@@ -652,6 +666,12 @@ void ANightFighter::Finish(int Rank,const FString& Who)
         EndVelocity=Travel.GetClampedToMaxSize(510.);
     }
     if(IsValid(Ride))Ride->LeaveRider(*this,true);
+    if(Downed)
+    {
+        Downed=false;
+        if(Rank==1)Health=ReviveHealth;
+        KnockSource.Reset();
+    }
     Winner=Rank==1;
     Place=Rank;
     DefeatedBy=Who;
@@ -688,6 +708,7 @@ FVector ANightFighter::AimOrigin() const
 }
 FRotator ANightFighter::Sight() const
 {
+    if(Passenger() && !IsLocallyControlled())return FRotator(Pitch,FRotator::DecompressAxisFromShort(SeatHeading),0.);
     FRotator R=Bot?BotLook:(Controller?Controller->GetControlRotation():FRotator(Pitch,GetActorRotation().Yaw,0));
 #if !UE_BUILD_SHIPPING
     if(!Controller && !Bot && IsValid(Ride))
@@ -707,6 +728,21 @@ FRotator ANightFighter::Sight() const
 }
 FVector ANightFighter::CameraPoint(FRotator R,float Ads) const
 {
+    if(Passenger())
+    {
+        // Orbit beyond the outside shoulder, including while firing back
+        // over the trunk. Use this same unobstructed pivot for convergence.
+        const int Seat=Ride->Place(this);
+        const double Side=Seat&1?1.:-1.;
+        const FVector Perch=GetActorLocation()+GetActorRightVector()*(Side*31.)+FVector(0,0,105.);
+        const FVector Target=Perch+R.RotateVector(FVector(-FMath::Lerp(300.,164.,Ads),76.*Side,17.));
+        FCollisionQueryParams Q(SCENE_QUERY_STAT(NightWindow),false,this);
+        Q.AddIgnoredActor(Ride);
+        FHitResult Near;
+        if(GetWorld()->SweepSingleByChannel(Near,Perch,Target,FQuat::Identity,ECC_Camera,FCollisionShape::MakeSphere(11.),Q))
+            return Near.Location;
+        return Target;
+    }
     const FNightView Plan=FNightView::Plan(Body?Body->Rig.Get():nullptr,R.Pitch,Ads,CrouchAlpha,Gliding);
     const FVector Bare=NightBoom::Position(*this,R,Plan,{},Ads);
     const FVector ViewGoal=NightBoom::KeepFrame(*this,R,Plan,Bare);
@@ -809,146 +845,6 @@ bool ANightFighter::HidesWearer(FVector Eye,FRotator Look) const
     return false;
 }
 
-void ANightFighter::Fire()
-{
-    if(!HasAuthority() || !ReadyToFire())return;
-    const auto G=WeaponStats();
-    --Gear[Gun].Loaded;
-    float T=Now();
-    LastShot=T;
-    NextShot=FMath::Max(T-G.Interval*.45f,NextShot)+G.Interval;
-    FRotator Look=Sight();
-    auto* Server=GetWorld()->GetAuthGameMode<ANightMode>();
-    FCollisionQueryParams Q(SCENE_QUERY_STAT(NightShot),false,this);
-    struct FStrike
-    {
-        FVector Point,Normal;
-        double Distance=0;
-        ANightFighter* Fighter=nullptr;
-        ANightBuggy* Car=nullptr;
-        int Panel=INDEX_NONE;
-        bool High=false,Solid=false,Metal=false;
-    };
-    auto Trace=[&](FVector From,FVector Axis,double Length)
-    {
-        FStrike Result;
-        Result.Point=From+Axis*Length;
-        Result.Normal=-Axis;
-        FHitResult Scenery;
-        Result.Solid=GetWorld()->LineTraceSingleByChannel(Scenery,From,Result.Point,ECC_Visibility,Q);
-        FNightContact Surface;
-        Surface.Distance=Result.Solid?Scenery.Distance:Length;
-        if(Result.Solid)
-        {
-            Result.Car=Cast<ANightBuggy>(Scenery.GetActor());
-            Result.Metal=Result.Car || Cast<ANightChest>(Scenery.GetActor());
-            Result.Point=Scenery.ImpactPoint;
-            Result.Normal=Scenery.ImpactNormal;
-            if(Server && Server->Match && Server->Match->Island)
-                Result.Panel=Server->Match->Island->Breakable(Scenery);
-        }
-        if(Server)for(auto Candidate:Server->Fighters)
-        {
-            if(!IsValid(Candidate) || Candidate==this || !Candidate->Armed())continue;
-            if(Candidate->Body->TraceBody(From,Axis,Surface))Result.Fighter=Candidate;
-        }
-        if(Result.Fighter)
-        {
-            Result.Point=From+Axis*Surface.Distance;
-            Result.Normal=Surface.Normal;
-            Result.High=Surface.Critical;
-            Result.Solid=true;
-        }
-        Result.Distance=Surface.Distance;
-        return Result;
-    };
-    const FVector Anchor=AimOrigin();
-    const FVector Camera=Bot?Anchor:CameraPoint(Look,LocalZoom);
-    FVector Axis=Look.Vector();
-    const FVector Convergence=Trace(Camera,Axis,32500.).Point;
-    // Converge at the visible surface from the rig's actual weapon socket.
-    // A stock or barrel sticking through cover must never let the shot pass
-    // through that cover. Check the entire path from inside the capsule.
-    const FVector Barrel=Body->PropId()==Gun?Body->Muzzle():Anchor;
-    const FVector Shoulder=GetActorLocation()+FVector(0,0,FMath::Clamp(
-        Barrel.Z-GetActorLocation().Z,-42.,double(GetCapsuleComponent()->GetScaledCapsuleHalfHeight())-13.));
-    const FStrike Obstacle=Trace(Shoulder,(Barrel-Shoulder).GetSafeNormal(SMALL_NUMBER,Axis),FVector::Dist(Barrel,Shoulder));
-    const FVector Origin=Obstacle.Solid?Shoulder:Barrel;
-    if(((Convergence-Origin)|Axis)>5.)Axis=(Convergence-Origin).GetSafeNormal();
-    // A five-shot optic is quicker to reacquire but groups less tightly at range.
-    const float FocusSpread=Gun==Sniper?(Gear[Gun].Variant==2?.058f:.01f):.29f;
-    float Spread=G.Spread*(IsAiming?FocusSpread:1.f);
-    if(GetVelocity().SizeSquared2D()>FMath::Square(230))Spread*=1.35f;
-    if(GetCharacterMovement()->IsFalling())Spread*=1.9f;
-    if(bIsCrouched)Spread*=.76f;
-    if(Bot)Spread=FMath::Max(Spread,Gun==Shotgun?5.5f:1.23f);
-    if(Gun==Shotgun)Spread=FMath::Max(Spread,G.Spread*.71f);
-    const int32 Salt=int32(GetUniqueID()*196613U+(++Shots)*439681U);
-    FRandomStream Pattern(Salt);
-    struct FPlayerHit
-    {
-        float Total=0,Strongest=0;
-        FVector Point,Normal;
-        bool Critical=false;
-    };
-    TMap<ANightFighter*,FPlayerHit> Hits;
-    struct FPanelHit {float Loss=0; FVector Point,Normal;};
-    TMap<int,FPanelHit> Scars;
-    TMap<ANightBuggy*,float> Impacts;
-    FVector End=Anchor+Axis*8000.,Normal=-Axis;
-    ENightStrike Impact=ENightStrike::Air;
-    for(int Pellet=0;Pellet<G.Pellets;++Pellet)
-    {
-        FVector Dir=Pattern.VRandCone(Axis,FMath::DegreesToRadians(Spread));
-        const FStrike Contact=Obstacle.Solid?Obstacle:Trace(Origin,Dir,32300.);
-        if(!Contact.Solid)continue;
-        auto* Hit=Contact.Fighter;
-        if(Hit && Hit->Alive())
-        {
-            const bool High=Contact.High;
-            const float Scale=Hit->Body->Rig->Balance.Damage(High);
-            const float Damage=G.Impact(Scale,Contact.Distance,Bot);
-            auto& Mark=Hits.FindOrAdd(Hit);
-            Mark.Total+=Damage;
-            Mark.Critical|=High;
-            if(Damage>=Mark.Strongest)
-            {
-                Mark.Point=Contact.Point;
-                Mark.Normal=Contact.Normal;
-                Mark.Strongest=Damage;
-            }
-        }
-        else if(Contact.Car)Impacts.FindOrAdd(Contact.Car)+=G.Impact(.84f,Contact.Distance,Bot);
-        else if(Contact.Panel!=INDEX_NONE)
-        {
-            auto& Mark=Scars.FindOrAdd(Contact.Panel);
-            Mark.Loss+=G.Impact(.53f,Contact.Distance,Bot);
-            Mark.Point=Contact.Point;
-            Mark.Normal=Contact.Normal;
-        }
-        if(Impact==ENightStrike::Air || Hit)
-        {
-            End=Contact.Point;
-            Normal=Contact.Normal;
-            Impact=Hit?ENightStrike::Body:Contact.Metal?ENightStrike::Metal:
-                Contact.Panel!=INDEX_NONE?ENightStrike::Panel:ENightStrike::Dirt;
-        }
-    }
-    for(const auto& Pair:Impacts)if(IsValid(Pair.Key))Pair.Key->Dent(FMath::RoundToInt(Pair.Value));
-    // Resolve the entire burst before removing cover. Later pellets of the
-    // same shotgun blast cannot pass through a just-broken panel.
-    if(Server && Server->Match && Server->Match->Island)
-        for(const auto& Pair:Scars)
-            Server->Match->Island->Strike(Pair.Key,FMath::Max(1,FMath::RoundToInt(Pair.Value.Loss)),Pair.Value.Point,Pair.Value.Normal);
-    BroadcastShot(Gun,Gear[Gun].Tier,Gear[Gun].Variant,Origin,End,Normal,Salt,Impact);
-    for(auto& Pair:Hits)
-    {
-        if(!Pair.Key->Alive())continue;
-        const auto& Mark=Pair.Value;
-        Pair.Key->Hurt(Mark.Total,this,Gun,Mark.Point,Mark.Normal,Mark.Critical);
-    }
-    ForceNetUpdate();
-}
 void ANightFighter::BroadcastShot_Implementation(int32 Kind,uint8 Tier,uint8 Variant,FVector_NetQuantize Start,FVector_NetQuantize End,FVector_NetQuantizeNormal Normal,int32 Entropy,ENightStrike Contact)
 {
     const bool Solid=Contact!=ENightStrike::Air;
@@ -986,7 +882,7 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
     FX.ColorContrast=FVector4(1,1,1,1.045);
     FX.ColorSaturation=FVector4(1.03,1,1.02,1.1);
     FX.VignetteIntensity=.28f+(IsValid(Ride)?0.f:LocalZoom*.21f);
-    if(IsValid(Ride)){Ride->DriveView(Face,View);return;}
+    if(IsValid(Ride) && (!Passenger() || UsingTool())){Ride->DriveView(Face,View);return;}
     float Fov=FMath::Lerp(83.f,W.Lens,LocalZoom);
     if(Gliding)Fov=91;
     else if(!IsAiming && SlideProgress()>=0)Fov=94-6*SlideProgress();
@@ -1128,7 +1024,7 @@ void ANightFighter::Animate(float Dt)
         }
     }
     if(D.Skid<0)SkidAge=0.f;
-    D.Crouching=(bIsCrouched || Ride) && !Place;
+    D.Crouching=(Downed || bIsCrouched || Ride) && !Place;
     D.Aiming=IsAiming && !Place;
     D.Airborne=Place>0?FinishTime<Descent:M->IsFalling() || Gliding || D.Climb>=0;
     D.Gliding=Gliding && !Place;
@@ -1184,7 +1080,18 @@ void ANightFighter::Animate(float Dt)
     D.Swap=SwapPhase();
     D.Heal=HealPhase();
     D.Swing=SwingPhase();
-    if(Ride || PullProgress()>=0)
+    if(D.Seated && Passenger())
+    {
+        D.Displacement.Reset();
+        D.Velocity=FVector3f::ZeroVector;
+        D.Passenger=!UsingTool() && Gear.IsValidIndex(Gun) && Gear[Gun].Equipped;
+        const auto Local=Facing.UnrotateVector(Sight().Vector()).Rotation();
+        D.AimPitch=Local.Pitch;
+        D.AimYaw=0;
+        D.SeatYaw=Local.Yaw;
+        if(!D.Passenger)D.Gun=-1;
+    }
+    else if(Downed || Ride || PullProgress()>=0)
     {
         D.Gun=-1;
         D.Aiming=false;
@@ -1193,6 +1100,7 @@ void ANightFighter::Animate(float Dt)
         D.Displacement.Reset();
         if(Ride)D.Velocity=FVector3f::ZeroVector;
     }
+    if(Downed)D.AimPitch=-30.f;
     D.Mallet=!Place && !HandsBusy() && (Mallet || D.Swing>=0.f);
     D.Stroke=FMath::Max(0,int(Stroke)-1);
     if(D.Mallet)
@@ -1361,6 +1269,24 @@ void ANightFighter::StabilizeCatch(float Dt)
 #if !UE_BUILD_SHIPPING
 namespace NightRelay { void ObservePose(ANightFighter& Fighter,float Dt); }
 #endif
+void ANightFighter::WeaponClock()
+{
+    if(SwapPhase()>=1.f)SwapAt=-20;
+    if(ReloadPhase()>=1.f)
+    {
+        auto& Slot=Gear[Gun];
+        int Fill=FMath::Min(WeaponStats().Magazine-Slot.Loaded,Slot.Spare);
+        Slot.Loaded+=Fill;
+        Slot.Spare-=Fill;
+        ReloadAt=-20;
+        ForceNetUpdate();
+    }
+    if(PendingBlow)ImpactTool();
+    if(Holding && Mallet)Swing();
+    else if(Holding && WeaponStats().Repeating && ReadyToFire())Fire();
+    if(!UsingTool() && Gear[Gun].Loaded==0 && Now()>LastShot+.22f && ReloadAt<0 && HealAt<0)Reload();
+}
+
 void ANightFighter::Tick(float Dt)
 {
     Super::Tick(Dt);
@@ -1384,7 +1310,19 @@ void ANightFighter::Tick(float Dt)
     if(IsValid(Ride) && Alive())
     {
         SetActorTransform(Ride->Seat(this),false,nullptr,ETeleportType::TeleportPhysics);
-        LocalZoom=CrouchAlpha=ReachView=RailView=SlideView=0;
+        CrouchAlpha=ReachView=RailView=SlideView=0;
+        const bool Gunner=Passenger();
+        LocalZoom=Gunner?FMath::FInterpTo(LocalZoom,IsAiming && Armed() && SwapAt<0?1.f:0.f,Dt,19.f):0.f;
+        if(Gunner && HasAuthority())
+        {
+            if(IsLocallyControlled())
+            {
+                const auto Look=Sight();
+                Pitch=Look.Pitch;
+                SeatHeading=FRotator::CompressAxisToShort(Look.Yaw);
+            }
+            WeaponClock();
+        }
         Animate(Dt);
         return;
     }
@@ -1452,16 +1390,6 @@ void ANightFighter::Tick(float Dt)
             FindDuplicates();
         }
         Pitch=Sight().Pitch;
-        if(SwapPhase()>=1.f)SwapAt=-20;
-        if(ReloadPhase()>=1.f)
-        {
-            auto& Slot=Gear[Gun];
-            int Fill=FMath::Min(WeaponStats().Magazine-Slot.Loaded,Slot.Spare);
-            Slot.Loaded+=Fill;
-            Slot.Spare-=Fill;
-            ReloadAt=-20;
-            ForceNetUpdate();
-        }
         if(HealPhase()>=1.f)
         {
             --Tonics;
@@ -1469,10 +1397,7 @@ void ANightFighter::Tick(float Dt)
             HealAt=-20;
             ForceNetUpdate();
         }
-        if(PendingBlow)ImpactTool();
-        if(Holding && Mallet)Swing();
-        else if(Holding && WeaponStats().Repeating && ReadyToFire())Fire();
-        if(!UsingTool() && Gear[Gun].Loaded==0 && Now()>LastShot+.22f && ReloadAt<0 && HealAt<0)Reload();
+        WeaponClock();
         if(GetActorLocation().Z<-800 && Alive())
         {
             if(auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>())Mode->Death(this,nullptr,10);

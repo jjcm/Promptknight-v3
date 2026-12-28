@@ -22,6 +22,11 @@ def settings():
         subject=tester.read_text().strip()
         assert re.fullmatch("[0-9a-f]{32}",subject)
         result.update(PK_TEST_USER=subject)
+    lab=OPS/"motion-lab-id"
+    if lab.exists():
+        subject=lab.read_text().strip()
+        assert re.fullmatch("[0-9a-f]{32}",subject)
+        result.update(PK_MOTION_LAB_ACCOUNT=subject)
     assert all(re.fullmatch(r"[a-zA-Z0-9:_\-./=+~]+",v) for v in result.values())
     return "".join(f"{k}={v}\n" for k,v in result.items()).encode()
 

@@ -1,0 +1,95 @@
+{
+  "fighters": 32,
+  "humans": 4,
+  "groupSize": 2,
+  "clients": [
+    {
+      "slot": 0,
+      "partyPins": 2,
+      "gamePins": 2,
+      "rank": 1,
+      "sent": 4081,
+      "received": 4499,
+      "eliminations": 2,
+      "signature": "4826e8a1a8d0584e4818ed3db6d0962e21dfab0ec18672bd69c6ccdd5a6ce52b",
+      "team": {
+        "players": 2,
+        "eliminations": 2,
+        "knockdowns": 1,
+        "dealt": 300,
+        "taken": 0,
+        "revives": 0,
+        "returns": 0
+      },
+      "closingCue": "LanternB",
+      "recordedSeconds": 9.24,
+      "mixHash": "eb479099ee4c7d9404c9bba5712495716b47930621c8a3b642e99af7a718ba51"
+    },
+    {
+      "slot": 1,
+      "partyPins": 2,
+      "gamePins": 2,
+      "rank": 1,
+      "sent": 1360,
+      "received": 1325,
+      "eliminations": 0,
+      "signature": "0b8b2444d1f7ab4cbe2da97645bf9c1902ffb8df090a9d3a5471ceaa4b1e5b0d",
+      "team": {
+        "players": 2,
+        "eliminations": 2,
+        "knockdowns": 1,
+        "dealt": 300,
+        "taken": 0,
+        "revives": 0,
+        "returns": 0
+      },
+      "dropSeconds": 8.0,
+      "priorEstimate": 6.669
+    },
+    {
+      "slot": 2,
+      "partyPins": 2,
+      "gamePins": 2,
+      "rank": 5,
+      "sent": 1577,
+      "received": 1361,
+      "eliminations": 0,
+      "signature": "e22bde8757dedee1939b1845ed31c1c6ddd8ea5d5e4bc8a141ec342ffb546901",
+      "team": {
+        "players": 2,
+        "eliminations": 0,
+        "knockdowns": 0,
+        "dealt": 0,
+        "taken": 300,
+        "revives": 0,
+        "returns": 0
+      },
+      "dropSeconds": 8.0,
+      "priorEstimate": 6.39
+    },
+    {
+      "slot": 3,
+      "partyPins": 2,
+      "gamePins": 2,
+      "rank": 5,
+      "sent": 1562,
+      "received": 1326,
+      "eliminations": 0,
+      "signature": "384555132dd4bd644dad7406b2bf6a762afb5a65d16a216e1eec0ac67123adbe",
+      "team": {
+        "players": 2,
+        "eliminations": 0,
+        "knockdowns": 0,
+        "dealt": 0,
+        "taken": 300,
+        "revives": 0,
+        "returns": 0
+      },
+      "dropSeconds": 8.0,
+      "priorEstimate": 1.537
+    }
+  ],
+  "fastReturn": false,
+  "scope": "Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac.",
+  "build": "0.6.0 Mac Editor"
+}

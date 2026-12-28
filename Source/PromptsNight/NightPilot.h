@@ -11,6 +11,7 @@
 class ANightStage;
 class ANightFighter;
 class ANightSupply;
+class ANightAmbulance;
 class UNightBook;
 class UNightForge;
 class UNightOnline;
@@ -103,6 +104,7 @@ public:
     void Blur();
     virtual void FlushPressedKeys() override;
     void RosterChanged();
+    bool CanUseMotionLab() const;
     void Menu(ENightScreen Screen);
     void Popup(ENightPopup Type);
     void Edit(ENightEdit Field);
@@ -170,6 +172,16 @@ public:
     void SetCursorMode(bool Free);
     void Interact();
     void UpdateTradeInput();
+    void UpdateAid();
+    void ReleaseAid(bool LetGo=false);
+    TWeakObjectPtr<ANightAmbulance> AidVan;
+    uint16 AidTicket=0;
+    float AidPressed=-20.f,AidPulse=-20.f;
+    bool AidCommitted=false;
+    UFUNCTION(Server,Reliable) void ServerAid(ANightAmbulance* Van,uint16 Ticket,uint8 Action);
+    UFUNCTION(Server,Unreliable) void ServerAidPulse(ANightAmbulance* Van,uint16 Ticket);
+    UFUNCTION(Client,Reliable) void ClientAidDone(uint16 Ticket);
+    UFUNCTION(Client,Reliable) void ClientReturned(const FString& Ticket,ANightFighter* Body);
     void StopTrade(bool Release=false);
     float TradeProgress(const ANightSupply* Item) const;
     TWeakObjectPtr<ANightSupply> Trading;
@@ -186,13 +198,20 @@ public:
     UFUNCTION(Server,Reliable) void ServerWarmed(const FString& Ticket);
     UFUNCTION(Server,Reliable) void ServerLeave();
     UFUNCTION(Server,Reliable) void ServerAckResult(const FString& Ticket);
-    UFUNCTION(Server,Unreliable) void ServerWheel(uint8 Buttons,uint16 Ticket,uint16 Sequence);
+    void SendWheel(ANightFighter& Who,uint8 Buttons);
+    UFUNCTION(Server,Unreliable) void ServerWheel(uint8 Buttons,uint16 Ticket,uint16 Sequence,uint16 Clock,uint16 Held);
     uint16 DriveSequence=0,ReceivedSequence=0,ReceivedTicket=0;
     uint8 LastPedals=255;
     float PedalTimer=0,LookTime=0;
+    uint16 AimSerial=0,LastSeatSerial=0,LastSeatTicket=0;
+    float AimSample=0;
+    void SeatLook(const FRotator& Look,bool Aim,bool Pressed=false);
+    UFUNCTION(Server,Unreliable) void ServerSeatLook(uint16 Ticket,uint16 Sequence,uint16 Yaw,uint16 Pitch,bool Aim);
+    UFUNCTION(Server,Reliable) void ServerSeatFire(uint16 Ticket,uint16 Sequence,uint16 Yaw,uint16 Pitch,bool Aim);
     UFUNCTION(Server,Reliable) void ServerControls(bool Aim,bool Sprint,bool Walk,bool CrouchKey);
     UFUNCTION(Server,Reliable) void ServerAttack(bool Pressed);
     UFUNCTION(Server,Reliable) void ServerAction(int32 Action,int32 Value);
+    UFUNCTION(Server,Reliable) void ServerRevive(ANightFighter* Patient);
     UFUNCTION(Server,Reliable) void ServerTrade(ANightSupply* Item,bool Confirm);
     UFUNCTION(Server,Reliable) void ServerAsk(const FString& Key);
     UFUNCTION(Server,Reliable) void ServerReceived(const FString& Key);
@@ -209,9 +228,9 @@ public:
     UFUNCTION(Client,Reliable) void ClientPickup(const FString& Line,bool Legendary);
     UFUNCTION(Client,Reliable) void ClientDeploy(const FString& Ticket,const FString& Key,int32 Field);
     UFUNCTION(Client,Reliable) void ClientSquadWatching(const FString& Ticket);
-    UFUNCTION(Client,Reliable) void ClientResult(const FString& Ticket,int32 Place,int32 Field,int32 Takedowns,const FString& Responsible);
+    UFUNCTION(Client,Reliable) void ClientResult(const FString& Ticket,int32 Place,int32 Field,int32 Takedowns,const FString& Responsible,const TArray<FNightRoundLine>& Rows,int32 Seconds);
     UFUNCTION(Client,Reliable) void ClientBlend(const FString& Key,const FString& Name);
-    UFUNCTION(Client,Unreliable) void ClientHit(ANightFighter* Target,uint8 Blocked,uint8 Lost,bool Critical,bool Down,bool Broken);
+    UFUNCTION(Client,Unreliable) void ClientHit(ANightFighter* Target,uint8 Blocked,uint8 Lost,bool Critical,bool Down,bool Broken,bool Knock);
     UFUNCTION(Client,Unreliable) void ClientHurt(FVector_NetQuantize From,float Amount);
     UFUNCTION(Client,Reliable) void ClientResetField();
 
@@ -239,6 +258,9 @@ public:
     FString StudioKey=TEXT("sol"),StudioClip=TEXT("run");
     int InspectGun=1;
     int StudioGun=1,StudioTier=0,StudioRoutine=0,MalletTarget=0,StudioGroup=0,StudioPage=0,StudioSource=0,StudioLens=0,LockerPage=0,LockerTab=0;
+    TArray<FNightRoundLine> ReportRows;
+    int32 PlayedSeconds=0;
+    bool ShowReport=false;
     int Position=0,Eliminations=0,FieldSize=0,DamageNumber=0,FocusIndex=0,Palette=0;
     bool LabGlider=true;
     bool FullStage=false,Showreel=false,Zones=false,Joints=false;
@@ -252,7 +274,7 @@ public:
     int ShieldNumber=0;
     TWeakObjectPtr<ANightFighter> HitTarget;
     float BreakTime=-20,ResultTime=-20;
-    bool KillFlag=false,CriticalFlag=false,SelectingAll=false,MouseHold=false;
+    bool KillFlag=false,KnockFlag=false,CriticalFlag=false,SelectingAll=false,MouseHold=false;
     float StudioTime=0,StudioRate=1,Orbit=25,Tilt=6,Dolly=1,Decor=0,PageAge=0;
     FNightVideo DisplayOptions;
     FNightGunfire Gunfire;

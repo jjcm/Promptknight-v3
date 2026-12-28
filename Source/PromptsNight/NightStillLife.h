@@ -181,7 +181,7 @@ struct FNightStillLife
         Shaft.Render(Mount,TEXT("Lacquer"))->SetRelativeLocation(FVector(0,0,34.9));
         GripRoot=Mount;
         ChestRoot=Stand(Box);
-        Chest.Begin(ChestRoot.Get());
+        Chest.Begin(ChestRoot.Get(),FParse::Param(FCommandLine::Get(),TEXT("NightGoldChest")));
     }
     FVector Aim(const FString& Label)
     {

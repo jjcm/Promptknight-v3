@@ -554,6 +554,33 @@ void ANightFighter::FollowRoom(ANightIsland& Land,float Dt)
     SetControls(false,Effort>.99f && !Direction.IsNearlyZero() && HealAt<0,false,false);
 }
 
+void ANightFighter::Investigate(FVector PlaceOfInterest,float Duration,bool Incoming)
+{
+    if(!HasAuthority() || !Bot || !Standing() || Gliding || !Armed())return;
+    const float T=Now();
+    if(Incoming && FlinchUntil>T-.35f)return;
+    const FVector Here=GetActorLocation();
+    const FVector Toward=(PlaceOfInterest-Here).GetSafeNormal2D();
+    if(Toward.IsNearlyZero())return;
+    if(Incoming)
+    {
+        // A near miss gives the direction of travel, never the identity,
+        // range, height, or current location of a hidden attacker.
+        const FVector Bearing=Toward.RotateAngleAxis(Strategy.FRandRange(-15.f,15.f),FVector::UpVector);
+        AlertAt=Here+Bearing*Strategy.FRandRange(1670.f,3240.f);
+        FlinchUntil=T+Strategy.FRandRange(.38f,.77f);
+        StrafeBias=Strategy.FRand()>.5f?1.f:-1.f;
+    }
+    else
+    {
+        if(AlertUntil>T || Quarry.IsValid())return;
+        AlertAt=PlaceOfInterest-Toward.RotateAngleAxis(Strategy.FRandRange(-62.f,62.f),FVector::UpVector)*Strategy.FRandRange(412.f,915.f);
+    }
+    AlertAt.Z=ANightIsland::Height(AlertAt.X,AlertAt.Y)+82.;
+    AlertUntil=T+Duration;
+    PlanIn=0;
+}
+
 void ANightFighter::PilotBot(float Dt)
 {
     using namespace NightBots;
@@ -857,6 +884,13 @@ void ANightFighter::PilotBot(float Dt)
             Goal=Notes.Errand;
             Effort=1;
         }
+        if(!Best && !Retreat && !Danger && !Gliding && T<AlertUntil && !InsideRoute &&
+           Circle.Contains(AlertAt,300) && (T<FlinchUntil || !NeedGun))
+        {
+            Goal=AlertAt;
+            Wish=MoveTo(Here,Goal);
+            Effort=1;
+        }
         bool FocusTarget=Best!=nullptr && !OutOfRounds && !Danger && ReloadAt<0 && BestValue>1200;
         SetControls(FocusTarget,(!Best || Danger) && HealAt<0,false,false);
         // Someone in sight is no reason to stay indoors when the storm comes.
@@ -978,9 +1012,16 @@ void ANightFighter::PilotBot(float Dt)
         if(!Brake.IsNearlyZero(1.f))
             AddMovementInput(Brake.GetSafeNormal(),float(FMath::Min(1.,Brake.Size()/FMath::Max(1.,Power*Dt))),true);
     }
+    else if(T<FlinchUntil && !InsideRoute && Notes.Escape.Until<=T &&
+            Match->Circle().Contains(Here,470))
+    {
+        const FVector Toward=(AlertAt-Here).GetSafeNormal2D();
+        AddMovementInput(FVector(-Toward.Y,Toward.X,0),StrafeBias,true);
+    }
     else if(!Direction.IsNearlyZero())AddMovementInput(Direction,Effort,true);
     const bool Targeting=Quarry.IsValid() && Quarry->Alive();
     FRotator Face=Direction.IsNearlyZero()?BotLook:Direction.Rotation();
+    if(!Targeting && T<AlertUntil && !InsideRoute && !Gliding)Face=(AlertAt-Origin).Rotation();
     // Look at the latch while the lid comes up.
     if(InsideRoute && T<TakeUntil && Seek.IsValid())
         Face=(Seek->GetActorLocation()+FVector(0,0,45)-Origin).Rotation();
@@ -993,7 +1034,11 @@ void ANightFighter::PilotBot(float Dt)
         double Angle=RoamSeed%361;
         float Mild=.78f+(RoamSeed%37)*.021f;
         auto Offset=FVector(sin(T*2.41+Angle),cos(T*3.31+Angle),.68*sin(T*3.7-Angle));
-        Spot+=Offset*Mild*(D*.025+13.)-Quarry->GetVelocity()*.124;
+        const auto Path=NightRules::Flight(Gun,Gear.IsValidIndex(Gun)?Gear[Gun].Variant:0);
+        const double Travel=FMath::Min(D/Path.Speed,.55);
+        const double Anticipation=.68+.19*sin(T*.67+Angle);
+        Spot+=Offset*Mild*(D*.025+13.)+Quarry->GetVelocity()*Travel*Anticipation;
+        Spot.Z+=.45*Path.Gravity*Travel*Travel;
         Face=(Spot-Origin).Rotation();
     }
     BotLook=FMath::RInterpTo(BotLook,Face,Dt,Targeting?8.5f:5.3f);
@@ -1021,3 +1066,5 @@ void ANightFighter::PilotBot(float Dt)
         else if(Shots%6==0)NextShot+=Strategy.FRandRange(.19f,.52f);
     }
 }
+
+#include "NightRivalChecks.inl"

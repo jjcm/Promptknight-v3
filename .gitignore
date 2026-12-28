@@ -60,6 +60,9 @@ __pycache__/
 !/Proof/Validation/Archive.json
 !/Proof/Validation/Balance.csv
 !/Proof/Validation/Online/
+!/Proof/Validation/Island/
+/Proof/Validation/Island/*
+!/Proof/Validation/Island/060/
 !/Proof/Validation/Timing/
 /Proof/Validation/Timing/*
 !/Proof/Validation/Timing/bench.json

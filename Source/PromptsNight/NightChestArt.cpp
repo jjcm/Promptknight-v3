@@ -811,18 +811,47 @@ struct FKit
     FReefMesh Hull,Seam,Lid,Veins,Helm,Tray,Rays,Motes;
     // The same two shells with their insides, for a chest that is opened.
     FReefMesh OpenHull,OpenLid;
-    FKit()
+    static void Sunburst(FReefMesh& Mesh)
+    {
+        // Follow the shading already sculpted into the scallop. The gold
+        // enamel has honey shadows, cream edges and a satin highlight.
+        for(int I=0;I<Mesh.Colors.Num();++I)
+        {
+            auto& Tone=Mesh.Colors[I];
+            const float Sea=FMath::Max(Tone.G,Tone.B)-Tone.R;
+            if(Sea<.026f)continue;
+            const float Value=FMath::Clamp(Tone.G*1.36f+Tone.B*.31f,0.f,1.f);
+            const auto Gem=Value<.57f?
+                FMath::Lerp(Reef::Dye(0x972f06),Reef::Dye(0xffb418),Value/.57f):
+                FMath::Lerp(Reef::Dye(0xffb418),Reef::Dye(0xffefa0),(Value-.57f)/.43f);
+            Tone=Gem.CopyWithNewOpacity(.047f+.089f*Value);
+            Mesh.UV[I]=FVector2D(.245,.57);
+        }
+    }
+
+    explicit FKit(bool Gold=false)
     {
         BuildHull(Hull,OpenHull,Seam);
         BuildLid(Lid,OpenLid,Veins);
         BuildHelm(Helm);
         BuildTray(Tray,Rays);
         BuildMotes(Motes);
+        if(Gold)
+        {
+            for(auto* Shell:{&Hull,&Lid,&OpenHull,&OpenLid,&Helm})Sunburst(*Shell);
+            for(auto* Glow:{&Seam,&Veins,&Rays,&Motes})for(auto& Light:Glow->Colors)
+                Light=Reef::Dye(0xffe475,Light.A);
+        }
     }
 };
-// Every chest is the same chest. Carve it once, on first use.
-static const FKit& Carved()
+// Two cached finishes. Only build a shell when the player first sees one.
+static const FKit& Carved(bool Gold)
 {
+    if(Gold)
+    {
+        static const FKit Fluted(true);
+        return Fluted;
+    }
     static const FKit Kit;
     return Kit;
 }
@@ -879,10 +908,11 @@ static FBeat Perform(double T,double Clock)
 }
 }
 
-void FChestArt::Begin(USceneComponent* Root)
+void FChestArt::Begin(USceneComponent* Root,bool Gold)
 {
+    Legendary=Gold;
     if(!Root || Hull.IsValid() || !FApp::CanEverRender() || Root->GetNetMode()==NM_DedicatedServer)return;
-    const auto& Kit=ChestArt::Carved();
+    const auto& Kit=ChestArt::Carved(Legendary);
     auto* Body=Kit.Hull.Render(Root,TEXT("Lacquer"));
     auto* Cover=Kit.Lid.Render(Root,TEXT("Lacquer"));
     auto* Wheel=Kit.Helm.Render(Root,TEXT("Lacquer"),false);
@@ -909,7 +939,7 @@ void FChestArt::Begin(USceneComponent* Root)
 // The parts below are only made for a chest that somebody opens.
 void FChestArt::RaiseTray(USceneComponent* Root)
 {
-    const auto& Kit=ChestArt::Carved();
+    const auto& Kit=ChestArt::Carved(Legendary);
     // A shut chest carries no inside. Fit it before the lid starts to lift.
     // The outside is the same in both, so nothing seems to change.
     Kit.OpenHull.Section(Hull.Get(),0,TEXT("Lacquer"));
@@ -922,7 +952,7 @@ void FChestArt::RaiseTray(USceneComponent* Root)
 }
 void FChestArt::Kindle(USceneComponent* Root)
 {
-    auto* Sparks=ChestArt::Carved().Motes.Render(Root,TEXT("Add"),false);
+    auto* Sparks=ChestArt::Carved(Legendary).Motes.Render(Root,TEXT("Add"),false);
     if(auto* Shine=Flare.Get())Sparks->SetMaterial(0,Shine);
     Motes=Sparks;
     // Lit for the reveal alone. It casts no shadow, so keep its reach short
@@ -971,7 +1001,7 @@ void FChestArt::Pose(float OpenSeconds,float Clock)
     Wheel->SetRelativeTransform(Beat.Helm);
     Section(Body,Lit);
     Section(Cover,Lit);
-    if(auto* Glow=Amber.Get();Glow && Lit)Glow->SetScalarParameterValue(Lux,float(Beat.Amber*(Opened?1.:2.25)));
+    if(auto* Glow=Amber.Get();Glow && Lit)Glow->SetScalarParameterValue(Lux,float(Beat.Amber*(Opened?1.:(Legendary?3.95:2.25))));
     if(auto* Shine=Flare.Get();Shine && Burning)Shine->SetScalarParameterValue(Lux,float(2.2*Beat.Flare));
     if(auto* Cradle=Tray.Get())
     {

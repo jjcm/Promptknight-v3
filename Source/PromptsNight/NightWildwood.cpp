@@ -1332,6 +1332,182 @@ static void Spruce(FGrower& G)
     }
 }
 
+// Rime settles on whatever looks at the sky. Everything drawn since First takes its
+// share of it.
+static void Hoar(FGrower& G,int First,C Frost,double Most)
+{
+    FWildMesh& M=G.M;
+    for(int K=First;K<M.P.Num();++K)M.Colors[K]=Blend(M.Colors[K],Frost,Most*Ease(.15,.9,M.N[K].Z));
+}
+// A limb drawn finer than it is written down. Whoever takes the tree apart is told
+// the same few knots as ever, and nothing at all about a limb that was never there.
+// The bark is fluted, a little out of true at every ring, and frosted along its back.
+static void Timber(FGrower& G,const FBranch& Arm,const FBark& Bark,int Sides,int Cuts,int Told,C Frost,double Most)
+{
+    TArray<FKnot,TInlineAllocator<10>> Knots;
+    for(int J=0;Told && J<=Told;++J)Knots.Add({Arm.At(double(J)/Told),Arm.Girth(double(J)/Told)});
+    if(Told)G.Note(Knots,Bark.Dark,Bark.Light);
+    Knots.Reset();
+    for(int J=0;J<=Cuts;++J)Knots.Add({Arm.At(double(J)/Cuts),Arm.Girth(double(J)/Cuts)});
+    const int Key=977*++G.Serial,First=G.M.P.Num();
+    G.Tube(Knots,Sides,.5,
+        [&](int J,int S){return 1.+(S%2?.06:-.06)+G.Dice(Key+J*17+S*3+60,-.05,.05);},
+        [&](int J,int S){return FPaint(Blend(Bark.Dark,Bark.Light,.14+.34*G.Dice(Key+J*31+S*7)+(S%2?.26:0.)),.87f);},
+        ECoat::Bark);
+    Hoar(G,First,Frost,Most);
+}
+// A bunch of needles on one bud. A leader runs on along Axis and the others splay
+// around it, each a keeled brush that bows toward Bow at its tip. They take the
+// light as one soft form with the shelf they grow from, never as loose cards, and
+// stir on one beat. Four triangles a spike.
+static void StormTuft(FGrower& G,V Bud,V Axis,V Bow,V Soft,double Long,int Spikes,C Heel,C Tint,int Key)
+{
+    G.Wake();
+    V X,Y;
+    Basis(Axis,X,Y);
+    const double Turn=G.Dice(Key)*Tau;
+    const C Mid=Blend(Heel,Tint,.55),Rim=Blend(Heel,Tint,.36);
+    for(int K=0;K<Spikes;++K)
+    {
+        const int Grain=Key+K*5;
+        const double A=Turn+Tau*(K+G.Dice(Grain+1,-.22,.22))/(Spikes-1);
+        // The leader shows its face to the light. The rest turn theirs outward.
+        const V Round=K?X*cos(A)+Y*sin(A):Unit(Soft-Axis*(Soft|Axis),X);
+        const V Way=K?Unit(Axis+Round*G.Dice(Grain+2,.5,.82)):Axis;
+        const double Reach=Long*(K?G.Dice(Grain+3,.7,1.):1.12),Wide=Reach*.28;
+        const V Bend=Bud+Way*(Reach*.5),Tip=Bud+Unit(Way+Bow)*Reach;
+        const V Side=Unit(Round^(Tip-Bud),Y),Rear=Unit((Bend-Bud)^Side,Round),Fore=Unit((Tip-Bend)^Side,Round);
+        const V Up=Unit(Rear+Fore,Round),Edge=Bend-Up*(Wide*.2),Half=Side*(Wide*.5);
+        auto Light=[&](V Facet){return Unit(Soft+Round*.5+Facet*.35,Soft);};
+        const int Base=G.Vein(Clear(Bud),Light(Rear),Heel,0.,0.);
+        G.Vein(Clear(Bend),Light(Up),Mid,0.,.5);
+        G.Vein(Clear(Tip),Light(Fore),Tint,0.,1.);
+        G.Vein(Clear(Edge-Half),Light(Up-Side*.6),Rim,-1.,.5);
+        G.Vein(Clear(Edge+Half),Light(Up+Side*.6),Rim,1.,.5);
+        G.Face(Base,Base+3,Base+1);G.Face(Base,Base+1,Base+4);
+        G.Face(Base+1,Base+3,Base+2);G.Face(Base+1,Base+2,Base+4);
+    }
+    G.Shed(Bud,Bud+Axis*Long,Soft,Long*.6,Heel,Tint,G.Leafage);
+}
+// The shaded heart of a shelf: needles seen as one dark lens. It is flat underneath,
+// where the twigs run, and keeps daylight out from between the bunches. The snow
+// hides its crown, so the map is laid on from below.
+static void Gloom(FGrower& G,const FPuff& Puff,int Self,bool Broad,const FTone& Tone)
+{
+    static constexpr double Wide[]={0.,1.2,1.65,2.2,2.7,UE_DOUBLE_PI},Slim[]={0.,1.3,1.9,2.6,UE_DOUBLE_PI};
+    const double* const Falls=Broad?Wide:Slim;
+    const int Rungs=Broad?5:4,Cols=Broad?10:7,Key=Self*97+1000;
+    const double Turn=G.Dice(Key+92)*Tau;
+    const XY Patch(G.Dice(Key+90),G.Dice(Key+91));
+    auto Way=[&](int J,int S){return Facing(Turn+Tau*S/Cols,Falls[J]);};
+    G.Skin(Rungs,Cols,true,
+        [&](int J,int S)
+        {
+            const V Aim=Way(J,S);
+            const double Swell=.78+(J && J<Rungs?G.Dice(Key+J*23+S*3,-.05,.05):0.);
+            // The underside drops quickly at the rim and then runs level, so the lip
+            // of the snow tucks into it and the twigs pass beneath.
+            return Puff.At+Puff.Turn.RotateVector(V(Aim.X*Swell,Aim.Y*Swell,Aim.Z<0.?-.2*sqrt(-Aim.Z):.6*Aim.Z)*Puff.Size);
+        },
+        [&](int J,int S){return Crest(Puff,Way(J,S));},
+        [&](int J,int S){return FPaint(Tone.At(.24-.04*J+.08*G.Dice(Key+J*29+S*5+7)),.84f);},
+        ECoat::Mass,
+        [&](int J,int S)
+        {
+            const double Dial=Turn+Tau*S/Cols,Spread=1.56*cos(.5*Falls[J])/LeafTile;
+            return V(Patch.X+cos(Dial)*Puff.Size.X*Spread,Patch.Y+sin(Dial)*Puff.Size.Y*Spread,0.);
+        });
+}
+// The boughs of one shelf. Twigs leave the end of its limb in a whorl, sag clear of
+// the heart and climb to the rim, raked downwind. Bunches of needles ride on each.
+// The first hangs in the shade, the next lean out to either side and the last
+// streams from the tip, out past the hem of the snow. Windward bunches stand short
+// and those in the lee run long. One twig in a few forks before its end.
+static void Boughs(FGrower& G,int Self,bool Broad,const FTone& Needle,const FBark& Bark,C Fleck)
+{
+    const FPuff& Puff=G.Crown[Self];
+    const int Key=Self*211+12000,Twigs=Broad?7:4,Stops=Broad?4:3,Cuts=Broad?3:2,Forked=int(G.Dice(Key+1)*Twigs);
+    const V Hub=Puff.At-Lift(Puff.Size.Z*(Broad?.2:.25)),Gale=Unit(Puff.Flow,V(1,0,0));
+    const double Reach=sqrt(Puff.Size.X*Puff.Size.Y),Long=18.+.22*Reach,Thick=Broad?3.:2.1;
+    for(int K=0;K<Twigs;++K)
+    {
+        const int Grain=Key+K*37+10;
+        const double Dial=(K+G.Dice(Grain,-.3,.3))*Tau/Twigs+G.Dice(Key)*Tau;
+        const V Rim=Shell(Puff,Facing(Dial,G.Dice(Grain+1,1.62,1.9)),G.Dice(Grain+2,.86,1.02));
+        const V Out=Unit((Rim-Hub)*V(1,1,0),V(1,0,0)),End=Rim+Gale*(Reach*(.1+.08*(Out|Gale)));
+        const V Mid=FMath::Lerp(Hub,End,.5)+Gale*(Reach*.05)+(V::UpVector^Out)*(Reach*G.Dice(Grain+3,-.1,.1))
+            -Lift(Puff.Size.Z*G.Dice(Grain+4,.24,.36));
+        auto Path=[&](double T){return Arc(Hub,Mid,End,T);};
+        auto Rind=[&](int J,int S){return FPaint(Blend(Bark.Dark,Bark.Light,.18+.34*G.Dice(Grain+J*5+S+80)),.87f);};
+        TArray<FKnot,TInlineAllocator<4>> Wood;
+        for(int J=0;J<=Cuts;++J)Wood.Add({Path(double(J)/Cuts),Thick*FMath::Lerp(1.,.26,pow(double(J)/Cuts,.8))});
+        G.Tube(Wood,Broad?4:3,.4,[](int,int){return 1.;},Rind,ECoat::Bark);
+        for(int I=0;I<Stops;++I)
+        {
+            const int Mote=Grain+I*7+20;
+            const bool Last=I==Stops-1,Fork=I==Stops-2 && (K==Forked || (Broad && K==(Forked+3)%Twigs));
+            const double T=Last?1.:(I+2.)/(Stops+1.2)+G.Dice(Mote,-.04,.04),Hand=(I+K)%2?1.:-1.;
+            V Bud=Path(T),Lead=Unit(Path(T+.03)-Path(T-.03),Out);
+            // A bunch swallowed by the next shelf is never seen.
+            if(G.Cover(Bud,Self,.6))continue;
+            const V Across=Unit(V::UpVector^Lead,V(0,1,0))*Hand;
+            if(Fork)
+            {
+                const V Spur=Bud+(Lead*.6+Across*.7+Gale*.3+Lift(.2))*(Reach*.22);
+                G.Tube({{Bud,Thick*.5},{FMath::Lerp(Bud,Spur,.5)-Lift(Reach*.03),Thick*.36},{Spur,Thick*.2}},3,0.,
+                    [](int,int){return 1.;},Rind,ECoat::Bark);
+                Lead=Unit(Spur-Bud,Lead);
+                Bud=Spur;
+            }
+            const bool Tipped=Last || Fork;
+            const V Axis=Unit(Tipped?Lead*.9+Gale*.5+Lift(.3):Lead*.45+Across*.8+Gale*.5+Lift(FMath::Lerp(-.6,.3,T)));
+            const V Sky=Crest(Puff,Unit(Puff.Turn.UnrotateVector(Bud-Puff.At)));
+            const double Shade=G.Value(Bud,Sky,Self)+G.Dice(Mote+1,-.08,.1);
+            const double Length=Long*(Last?1.12:G.Dice(Mote+2,.8,1.))*(1.+.22*(Axis|Gale));
+            StormTuft(G,Bud,Axis,Gale*.32-Lift(.12),G.Veil(Bud,Sky),Length,Last && Broad?5:I?4:3,
+                Needle.At(Shade-.14),G.Dice(Mote+3)<(Tipped?.3:.1)?Fleck:Needle.At(Shade+.2),Mote+4);
+        }
+    }
+}
+// Snow on a shelf. A plump pillow, flattest on top, slumps over the edge in soft,
+// uneven lobes and tucks back under itself, so that its rim has a thickness and a
+// shaded lip. It is painted by the way each part of the finished form faces: white
+// to the sky and blue underneath. Here and there a small tuft of needles has worked
+// its way up through it.
+static void Snowcap(FGrower& G,const FPuff& Pile,bool Broad,int Peeks,const FTone& Snow,const FTone& Needle,int Key)
+{
+    FWildMesh& M=G.M;
+    const int Cols=Broad?14:8,Rungs=Broad?6:4,First=M.P.Num();
+    // A small pillow has too few columns to carry three lobes cleanly.
+    const double Turn=G.Dice(Key)*Tau,One=G.Dice(Key+1)*Tau,Two=G.Dice(Key+2)*Tau,Third=Broad?1.:.4;
+    const V Seat=Pile.At-Pile.Turn.RotateVector(Lift(Pile.Size.Z*.5)),Gale=Unit(Pile.Flow,V(1,0,0));
+    // How far down the pillow its hem hangs on each side.
+    auto Hem=[&](double D){return 1.72+.17*sin(2.*D+One)+.12*Third*sin(3.*D+Two);};
+    auto Lie=[&](double D,double F,bool Lip)
+    {
+        const double Wide=pow(sin(F),.8)*(1.+Ease(.2,1.5,F)*(.08*Third*sin(3.*D+Two+.6)+.06*sin(2.*D+One-.9)));
+        const double Rise=cos(F),Tall=Rise<0.?-pow(-Rise,.8):pow(Rise,.8);
+        const V Local=Lip?V(cos(D)*Wide*.84,sin(D)*Wide*.84,Tall-.14):V(cos(D)*Wide,sin(D)*Wide,Tall);
+        return Pile.At+Pile.Turn.RotateVector(Local*Pile.Size);
+    };
+    auto Spot=[&](int J,int S)
+    {
+        const double Dial=Turn+Tau*S/Cols;
+        return Lie(Dial,Hem(Dial)*FMath::Min(1.,pow(double(J)/(Rungs-1),.85)),J==Rungs);
+    };
+    G.Skin(Rungs,Cols,true,Spot,[&](int J,int S){return Spot(J,S)-Seat;},[&](int,int){return FPaint(Snow.Lit,.66f);});
+    for(int K=First;K<M.P.Num();++K)M.Colors[K]=G.Glaze(Snow,.64+.32*M.N[K].Z,M.P[K].Z);
+    for(int I=0;I<Peeks;++I)
+    {
+        const int Grain=Key+I*13+60;
+        const double Dial=I*Golden+G.Dice(Key+3)*Tau;
+        const V Rest=Lie(Dial,Hem(Dial)*G.Dice(Grain,.6,.9),false),Sky=Unit(Rest-Seat);
+        const double Shade=.5+.2*Sky.Z+G.Dice(Grain+1,-.08,.1);
+        StormTuft(G,Rest-Sky*5.,Unit(Sky*.6+Gale*.5+Lift(.5)),Gale*.3-Lift(.1),G.Veil(Rest,Sky),G.Dice(Grain+2,15.,23.),3,
+            Needle.At(Shade-.14),G.Dice(Grain+3)<.3?Snow.Lit:Needle.At(Shade+.2),Grain+4);
+    }
+}
+
 // A cliff pine combed flat by the gale. Snow lies on every shelf.
 static void Stormpine(FGrower& G)
 {
@@ -1347,17 +1523,68 @@ static void Stormpine(FGrower& G)
         {V(266,112,484),V(142,94,58),.1,3,380.,12.,.04},{V(290,-126,568),V(150,98,60),-.08,3,440.,12.,.03},
         {V(150,28,684),V(134,104,64),.05,3,540.,10.},{V(378,8,672),V(138,92,58),0.,3,560.,10.,.03},
         {V(276,12,788),V(132,94,70),.1,3,640.,8.},{V(20,-90,582),V(86,72,48),-.4,2,440.,9.}};
-    Raise(G,Shelves,Bark,2,3,V(.8,0,.1));
-    G.Foliage(G.Far?Rime:Needle,{15.,58.,36.,.8,.42,1.,.18,.22,Snow.Lit,.24});
-    G.Caps(Snow);
-    G.Sprigs(4,60.,Bark,Needle.Body,Needle.Lit);
+    const V Gale(.8,0,.1);
     // The dead windward spar that every storm has stripped a little more.
     const FBranch Spar{G.Heart(470.),V(-34,26,500),V(-120,42,596),9.,1.4,V(0,8,0)};
-    G.Limb(Spar,Bone,5,4,true);
+    if(G.Far)
+    {
+        // From far off a shelf is one rimed billow, white above and dark below.
+        Raise(G,Shelves,Bark,2,3,Gale);
+        G.Foliage(Rime,{15.,58.,36.,.8,.42,1.,.18,.22,Snow.Lit,.24});
+        G.Limb(Spar,Bone,5,4,true);
+        return;
+    }
+
+    // The same billows on the same limbs, which now reach every one of them. A limb
+    // forks to the first shelves around it as it always has, and to the rest from
+    // nearer its end.
+    constexpr int Count=UE_ARRAY_COUNT(Shelves);
+    for(int J=0;J<Count;++J)
+    {
+        const FMass& Mass=Shelves[J];
+        const int Main=G.Billow(Mass.At,Mass.Size,Mass.Yaw,Mass.Pups,200+J*61,J<3,Gale,Mass.Dip);
+        const FPuff& Pad=G.Crown[Main];
+        const V Root=G.Heart(Mass.From),End=Pad.At-Lift(Pad.Size.Z*.2),Way=End-Root;
+        const V Side=Unit(V::UpVector^Way,V(1,0,0))*(G.Dice(Main*19+7)<.5?-15.:15.);
+        const FBranch Arm{Root,Root+Way*V(.46,.46,.74),End,Mass.Thick,Mass.Thick*.36,Side};
+        Timber(G,Arm,Bark,6,8,4,Snow.Body,.7);
+        for(int K=1;K<=Mass.Pups;++K)
+        {
+            const FPuff& Pup=G.Crown[Main+K];
+            const bool Old=K<=(J<4?2:1);
+            const double T=K==1?.44:K==2?.68:.86;
+            const V Fork=Arm.At(T),Tip=Pup.At-Lift(Pup.Size.Z*.25);
+            Timber(G,{Fork,Fork+(Tip-Fork)*V(.4,.4,.2)+Arm.Run(T)*24.,Tip,Arm.Girth(T)*.6,Old?2.6:2.},Bark,
+                Old?5:4,Old?4:3,Old?2:0,Snow.Body,.7);
+        }
+    }
+    G.Gather();
+    for(int J=0;J<G.Crown.Num();++J)
+    {
+        const FPuff& Puff=G.Crown[J];
+        const bool Broad=!Puff.Rank;
+        if(G.Bones)G.Bones->Masses.Add({Puff.At,Puff.Size,Puff.Turn,Needle.At(.24),Needle.At(.8)});
+        Gloom(G,Puff,J,Broad,Needle);
+        Boughs(G,J,Broad,Needle,Bark,Snow.Lit);
+        // Snow lies where it always lay on a shelf, and now on the lesser ones too.
+        FPuff Pile=Puff;
+        Pile.At+=Pile.Turn.RotateVector(Lift(Pile.Size.Z*.3));
+        Pile.Size*=V(.84,.84,.82);
+        Snowcap(G,Pile,Broad,Broad?4:1,Snow,Needle,J*173+15000);
+        if(!Broad)continue;
+        // A second drift rides one shoulder of every great pillow.
+        const double A=G.Dice(J*173+15900)*Tau;
+        FPuff Drift=Pile;
+        Drift.At+=Pile.Turn.RotateVector(V(cos(A)*.5,sin(A)*.5,.62)*Pile.Size);
+        Drift.Size*=V(.46,.52,.5);
+        Snowcap(G,Drift,false,1,Snow,Needle,J*173+15500);
+    }
+    G.Sprigs(4,60.,Bark,Needle.Body,Needle.Lit);
+    Timber(G,Spar,Bone,6,8,4,Snow.Body,.4);
     for(int J=0;J<3;++J)
     {
         const V Snag=Spar.At(.44+.2*J);
-        G.Limb({Snag,Snag+V(-16,J%2?-26:26,22),Snag+V(-30-J*8,J%2?-54:58,66+J*12),4.6-J,.8},Bone,3,2);
+        Timber(G,{Snag,Snag+V(-16,J%2?-26:26,22),Snag+V(-30-J*8,J%2?-54:58,66+J*12),4.6-J,.8},Bone,5,4,2,Snow.Body,.4);
     }
 }
 

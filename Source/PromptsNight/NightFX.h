@@ -12,6 +12,7 @@ struct FNightSpark
     FVector At,V;
     FLinearColor Color;
     float Width,Life,Age,Tail,Drag,Gravity;
+    int32 Tracer=0;
 };
 
 UCLASS()
@@ -22,6 +23,8 @@ public:
     virtual void Tick(float DeltaTime) override;
     virtual TStatId GetStatId() const override;
     virtual void Deinitialize() override;
+    void Launch(int Gun,int Tier,int Variant,FVector From,FVector Aim,int Seed);
+    void Impact(FVector At,FVector Normal,int Seed,bool Body);
     void Shot(int Gun,int Tier,FVector From,FVector To,FVector Normal,int Seed,bool Solid,bool Hit);
     void Land(FVector P);
     void Step(FVector P,FVector Heading,float Speed,const FString& Kind,int Side,float Scale,bool Accent);
@@ -33,9 +36,18 @@ public:
     void Celebrate(FVector At);
     void Spark(FVector Point,FVector Velocity,FLinearColor Hue,float Size,float Duration,float Trail,float Drag,float Gravity);
     void Burst(FVector Point,FVector Normal,int Count,uint32 Color,float Spread,float Size,float Life);
+    void Wreck(UProceduralMeshComponent* Shell,const TArray<TObjectPtr<UProceduralMeshComponent>>& Rims,FVector Motion);
     FNightBurst Combat;
     void Clear();
 private:
+    struct FPiece
+    {
+        TWeakObjectPtr<UProceduralMeshComponent> Part;
+        FVector Velocity,Axis;
+        float Spin,Radius,Life;
+    };
+    void Debris(float Dt);
+    TArray<FPiece> Salvage;
     ShoalArt::FImprints Imprints;
     TArray<FNightSpark> Sprites;
     UPROPERTY(Transient) TObjectPtr<AActor> Stage;

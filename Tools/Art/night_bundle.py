@@ -2,7 +2,7 @@
 import io,struct,zlib
 import numpy as np
 
-def bundle(path,xyz=tuple,*,mesh=None,hammer=None,swing=None,sockets=None,travel=None):
+def bundle(path,xyz=tuple,*,mesh=None,hammer=None,swing=None,sockets=None,travel=None,portrait=None):
     data=path.read_bytes()
     slots={b"PNS5":4,b"PNS6":8,b"PNS7":10}[data[:4]]
     crawler=slots>4
@@ -14,9 +14,10 @@ def bundle(path,xyz=tuple,*,mesh=None,hammer=None,swing=None,sockets=None,travel
     def text():return f.read(u()).decode("utf-8")
     def skip(n):f.seek(n,1)
     key,title,kind,origin=[text() for _ in range(4)]
-    skip(12)
+    size=unpack("3f")
     bones=[(text(),unpack('i')[0],xyz(unpack("3f"))) for _ in range(u())]
     n,i=u(),u()
+    if portrait is not None and mesh is None:mesh={}
     if mesh is None:skip(n*56+4*i)
     else:
         surface=f.read(n*56)
@@ -24,7 +25,17 @@ def bundle(path,xyz=tuple,*,mesh=None,hammer=None,swing=None,sockets=None,travel
                     joints=np.ndarray((n,4),'u1',surface,48,(56,1)),
                     weights=np.ndarray((n,4),'u1',surface,52,(56,1)).astype(float)/255.,
                     triangles=np.frombuffer(f.read(i*4),'<u4').reshape(-1,3))
-    for _ in range(2):skip(u())
+    if portrait is not None:
+        import cv2
+        tex=cv2.imdecode(np.frombuffer(f.read(u()),"u1"),cv2.IMREAD_COLOR)
+        if tex is None:raise ValueError("No character colour map")
+        portrait.update(kind=kind,size=size,surface=dict(v=mesh["points"],f=mesh["triangles"],
+                    joints=mesh["joints"],weights=mesh["weights"],
+                    n=np.ndarray((n,3),'<f',surface,12,(56,4)),
+                    uv=np.ndarray((n,2),'<f',surface,40,(56,4)),tex=np.ascontiguousarray(tex[:,:,::-1])))
+        skip(u())
+    else:
+        for _ in range(2):skip(u())
     skip(12 if crawler else 8)
     for _ in range(u()):
         skip(4)
@@ -104,7 +115,16 @@ def bundle(path,xyz=tuple,*,mesh=None,hammer=None,swing=None,sockets=None,travel
         skip(14)
         frames=u()
         assert frames<=2400
-        skip(2*(16+49*(14+25*14)))
+        if portrait is None:
+            skip(2*(16+49*(14+25*14)))
+        else:
+            eyes=portrait["eyes"]=[]
+            for _ in range(2):
+                width,*forward=unpack("4f")
+                skip(49*14)
+                pts=np.frombuffer(f.read(49*25*12),dtype="<f4").reshape(49,25,3)
+                skip(49*25*2)
+                eyes.append(dict(width=width,forward=forward,lid=pts))
         gaze=np.frombuffer(f.read(frames*6),dtype='<i2').reshape(frames,3).astype(float)/32767.
         if marker==b'EYE2':
             seen=set()

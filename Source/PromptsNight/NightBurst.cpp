@@ -27,6 +27,25 @@ void FNightBurst::Emit(EPart Kind,V At,V Velocity,uint32 Hue,float Size,float Du
                Random.FRandRange(-PI,PI),Random.FRandRange(-13.f,13.f),Kind});
 }
 
+void FNightBurst::Smoke(V Point,V Motion,bool Blast)
+{
+    const int Count=Blast?28:2;
+    for(int I=0;I<Count;++I)
+    {
+        const V Scatter=Random.VRand();
+        const bool Flame=Blast && I<9;
+        const float Radius=Blast?Random.FRandRange(87.f,167.f):Random.FRandRange(19.f,32.f);
+        const V Rise=V(0.,0.,Blast?217.:97.)+Scatter*(Blast?324.:36.);
+        const uint32 Soot=(I%2)?0x384155:0x1d2534;
+        Emit(EPart::Smoke,Point+Scatter*(Blast?35.:6.),Motion*.25+Rise,Flame?0xff8237:Soot,
+            Radius,Flame?.34f:Blast?1.43f:.83f,1.6f,-109.f,Flame?0.f:I*.006f);
+    }
+    if(Blast)
+        for(int I=0;I<48;++I)
+            Emit(EPart::Fleck,Point,Motion*.38+(Random.VRand()+V::UpVector*.44)*853.,
+                I%3==1?0x536883:0xffb539,Random.FRandRange(2.f,8.f),1.17f,1.6f,1094.f);
+}
+
 void FNightBurst::Impact(UPerformer& Body,V Point,V Normal,int Buffer,int Loss,bool Broken,bool Direct)
 {
     const V Core=Body.CenterMass();
@@ -393,7 +412,14 @@ void FNightBurst::Draw(UWorld* World,float Dt,UProceduralMeshComponent* Surface,
         const double S=P.Size*FarScale*NearScale*(1.-T*T*.67);
         const double Angle=P.Angle+Age*P.Roll;
         const C Hue=P.Hue;
-        if(P.Kind==EPart::Glass || P.Kind==EPart::Fleck)
+        if(P.Kind==EPart::Smoke)
+        {
+            const double Radius=P.Size*(.21+.86*FMath::Sqrt(T));
+            const double Opacity=A*FMath::SmoothStep(90.,255.,Depth);
+            if(Hue.R>.7)Canvas.Glow(At,Radius*1.52,Hue,Opacity*.88);
+            FCanvas3D::Fan(Film,At,Up*Radius,Right*(Radius*.87),Tone(Hue,Opacity*.69),Tone(Hue,0),14);
+        }
+        else if(P.Kind==EPart::Glass || P.Kind==EPart::Fleck)
         {
             const bool Ice=P.Kind==EPart::Glass;
             const V Side=(Right*cos(Angle)+Up*sin(Angle))*S;

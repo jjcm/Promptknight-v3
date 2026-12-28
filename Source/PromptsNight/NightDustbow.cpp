@@ -246,6 +246,7 @@ struct FBluff
     int Mass=0;
     TArray<double> Cuts[2],Roofs,Joints; // where bodies meet, and where the rock has split
     TArray<FAlcove> Alcoves;
+    bool Canyon=false;                   // carved finely and mapped in the round, for the Wrung Arch alone
 };
 // One upright line on the face of a bluff.
 struct FStave
@@ -500,6 +501,10 @@ struct FScape
             return false;
         };
         TArray<int,TInlineAllocator<24>> Patch;
+        // Only while Draped. Faces that look the same way and lie near each other make a
+        // piece, and its stone is laid flat from the side that they look to.
+        struct FSheaf {TArray<FChip> Chips;TArray<int> Faces;TMap<int,int> Seen;};
+        TMap<uint32,FSheaf> Sheaves;
         for(int K=0;K<Count;++K)
         {
             if(Unit[K].IsZero())continue;
@@ -513,6 +518,7 @@ struct FScape
             }
             if(Hidden || Highest<-1.5)continue;
             int Corner[3]={};
+            V Shown[3];
             for(int J=0;J<3;++J)
             {
                 const int Id=Faces[3*K+J];
@@ -533,7 +539,9 @@ struct FScape
                 }
                 else for(int F=First[Id];F<First[Id+1];++F)
                     if((Unit[Around[F]]|Unit[K])>=Crease)Sum+=Broad[Around[F]];
-                const V Normal=Turn.RotateVector(Sum.GetSafeNormal(1.e-6,Unit[K]));
+                Shown[J]=Sum.GetSafeNormal(1.e-6,Unit[K]);
+                if(Draped)continue;
+                const V Normal=Turn.RotateVector(Shown[J]);
                 int Found=INDEX_NONE;
                 for(const int Twin:Twins[Id])if((Mesh.N[Twin]|Normal)>.9999)Found=Twin;
                 if(Found==INDEX_NONE)
@@ -545,9 +553,38 @@ struct FScape
                 }
                 Corner[J]=Found;
             }
+            if(Draped)
+            {
+                // Along is level on anything upright and goes round it the way a wall does.
+                // On a floor it runs east, and under a ceiling too.
+                const V Facing=Unit[K].GetAbs();
+                const int Axis=Facing.Z>=Facing.X && Facing.Z>=Facing.Y?2:Facing.X>=Facing.Y?0:1;
+                const bool Back=Unit[K][Axis]<0.;
+                const V Way=Axis==0?V(0.,Back?-1.:1.,0.):Axis==1?V(Back?1.:-1.,0.,0.):V::ForwardVector;
+                V Front=V::ZeroVector;
+                Front[Axis]=Back?-1.:1.;
+                const V Rise=Front^Way;
+                const V Middle=(Skin.Knots[Faces[3*K]].At+Skin.Knots[Faces[3*K+1]].At+Skin.Knots[Faces[3*K+2]].At)/3.;
+                const int East=int(floor((Middle|Way)/420.))&1023,North=int(floor((Middle|Rise)/420.))&1023;
+                FSheaf& Sheaf=Sheaves.FindOrAdd(uint32(2*Axis+(Back?1:0))+8u*uint32(East)+8192u*uint32(North));
+                for(int J=0;J<3;++J)
+                {
+                    const int Id=Faces[3*K+J];
+                    const int* Found=Sheaf.Seen.Find(Id);
+                    if(!Found || (Sheaf.Chips[*Found].Normal|Shown[J])<=.9999)
+                    {
+                        const FKnot& Knot=Skin.Knots[Id];
+                        Found=&Sheaf.Seen.Add(Id,Sheaf.Chips.Num());
+                        Sheaf.Chips.Add({Knot.At,Shown[J],Way,XY(Knot.At|Way,Knot.At|Rise),Knot.Tint,Knot.Rough,false});
+                    }
+                    Sheaf.Faces.Add(*Found);
+                }
+                continue;
+            }
             // Reef faces run clockwise.
             Mesh.Tri(Corner[0],Corner[2],Corner[1]);
         }
+        for(const TPair<uint32,FSheaf>& Sheaf:Sheaves)Mount(Sheaf.Value.Chips,Sheaf.Value.Faces);
     }
     const FOre& Ore(int K) const {return Ores[K];}
 
@@ -688,6 +725,11 @@ struct FScape
     }
     void Carve(const FBluff& B)
     {
+        if(B.Canyon)
+        {
+            Chisel(B);
+            return;
+        }
         const TArray<double> Marks=Stations(B);
         TArray<FStave> Ring=Fence(B,Marks);
         const bool Pale=B.Stone==EStone::Chalk;
@@ -796,6 +838,505 @@ struct FScape
             Cobble(Scree,V(P,0.),V(1.1*Size,.8*Size,.42*Size),Tau*Chance(B.Key,I),B.Key+uint32(I),Dye.At(.34),Dye.At(.74));
         }
         Lay(Scree,.86);
+    }
+
+    // ---- The canyon of the Wrung Arch, which is cut knot by knot as its ropes are.
+
+    // One corner of rock that knows its own place on the stone. Lie is in cm along the face
+    // and up it, and Way is where along runs. Up is always the normal crossed with Way.
+    struct FChip {V At,Normal,Way;XY Lie;C Tint;float Rough;bool Sunk;};
+    // Rock that goes through Lay is told to the engraver too, from six sides, while this is set.
+    bool Draped=false;
+    // Folded along the shorter diagonal, and counterclockwise as seen from outside.
+    static void Square(const TArray<FChip>& Chips,TArray<int>& Faces,int A,int B,int D,int E)
+    {
+        const bool Down=(Chips[A].At-Chips[D].At).SizeSquared()<=(Chips[B].At-Chips[E].At).SizeSquared();
+        for(const int Id:{A,B,Down?D:E,Down?A:B,D,E})Faces.Add(Id);
+    }
+    // Lays one piece down with corners of its own, and tells the engraver where each of them
+    // lies on the stone, so that it has nothing to guess. What is in the ground or deep in
+    // other rock is left out, as Lay leaves it out.
+    //
+    // The engraver begins a part at every face whose corners are all new, and takes a part to
+    // reach from its lowest corner to the highest that any face has used so far. So the face
+    // that brought the last corner of a piece goes first. Then the piece is one part, from its
+    // first corner to its last, and that is how the engraver finds what was told about it.
+    void Mount(const TArray<FChip>& Chips,const TArray<int>& Faces)
+    {
+        Reef::FReefMesh& Mesh=Kit.Art(Rock);
+        const FQuat Turn=Kit.Turn();
+        TMap<int,int> Seen;
+        TArray<int> Corners;
+        Reef::FWrap Wrap;
+        Wrap.First=Mesh.P.Num();
+        int Newest=0;
+        for(int K=0;K+2<Faces.Num();K+=3)
+        {
+            const FChip& A=Chips[Faces[K]];
+            const FChip& B=Chips[Faces[K+1]];
+            const FChip& D=Chips[Faces[K+2]];
+            if(((B.At-A.At)^(D.At-A.At)).SizeSquared()<1.e-4 || (A.Sunk && B.Sunk && D.Sunk) || FMath::Max3(A.At.Z,B.At.Z,D.At.Z)<-1.5)continue;
+            for(int J=0;J<3;++J)
+            {
+                const int Id=Faces[K+J];
+                if(const int* Found=Seen.Find(Id))
+                {
+                    Corners.Add(*Found);
+                    continue;
+                }
+                const FChip& Chip=Chips[Id];
+                const int Fresh=Mesh.P.Num();
+                Mesh.Vertex(Kit.At(Chip.At),Turn.RotateVector(Chip.Normal),Reef::FPaint(Chip.Tint,Chip.Rough));
+                Wrap.At.Add(Chip.Lie);
+                Wrap.Way.Add(Turn.RotateVector(Chip.Way));
+                Seen.Add(Id,Fresh);
+                Newest=Corners.Num()/3;
+                Corners.Add(Fresh);
+            }
+        }
+        if(Corners.IsEmpty())return;
+        if(Newest)for(int J=0;J<3;++J)Swap(Corners[J],Corners[3*Newest+J]);
+        // Reef faces run clockwise.
+        for(int K=0;K<Corners.Num();K+=3)Mesh.Tri(Corners[K],Corners[K+2],Corners[K+1]);
+        Mesh.Wraps.Add(MoveTemp(Wrap));
+    }
+
+    // A wall or a tower of the canyon. It stands on the same edges as Carve would have used,
+    // under the same weather, alcoves and crown, so every body, chest and walk is where it
+    // was. But it has about twice the columns and twice the rows, and none of them is level
+    // with the next:
+    //
+    //  A bed is worn round. A hard one has a nose with a tread on it and a soffit under it,
+    //  a soft one is scooped, and both meet in the groove between them. How far a bed stands
+    //  out changes along the wall, and so does how round it is. Here and there a nose has
+    //  lost a bite, or the wind has made a pocket in a soft bed.
+    //  A split wanders on its way up, opens and closes, and the rock beside it leans after it.
+    //  The crown is a slab with a round brow that has been gnawed at.
+    //
+    // The stone is unwrapped rather than thrown at the wall from one side. Each bed between
+    // two cuts is a piece. Along it the stone is as long as the rock itself, row by row, and up
+    // it as long as the profile, column by column, so a tread, a soffit and the side of an
+    // alcove get as much of it as a plain face. Pieces agree where they meet on open rock.
+    // Where they cannot, in the groove between two beds or at the edge of an alcove, there is
+    // a corner in the rock anyway.
+    void Chisel(const FBluff& B)
+    {
+        FBluff Fine=B;
+        Fine.Pace=.52*B.Pace;
+        Fine.Nose=2*B.Nose+1;
+        const TArray<double> Marks=Stations(Fine);
+        TArray<FStave> Ring=Fence(Fine,Marks);
+        const int Cols=Ring.Num(),Count=Marks.Num(),Across=Fine.Nose,Wide=Cols+1;
+        const double Phase=.37*double(B.Key%17u);
+        auto Round=[](double X){return FMath::Sqrt(FMath::Max(0.,X*(2.-X)));};
+
+        // Which columns a split pulls after it and how hard, and which are its lips. The
+        // stone is counted from the first split, where nobody can tell that it begins again.
+        TArray<double> Pull;
+        TArray<int> Split,Lip;
+        Pull.Init(0.,Cols);
+        Split.Init(INDEX_NONE,Cols);
+        Lip.Init(0,Cols);
+        int Seam=0;
+        for(int I=Cols-1;I>=0;--I)
+        {
+            if(Ring[I].Crack<=0.)continue;
+            Seam=I;
+            for(int Off=-3;Off<=3;++Off)
+            {
+                const int K=(I+Off+Cols)%Cols,Far=FMath::Abs(Off);
+                const double Share=Far==0?1.:Far==1?.8:Far==2?.45:.15;
+                if(Ring[K].Side!=Ring[I].Side || Share<=Pull[K])continue;
+                Pull[K]=Share;
+                Split[K]=I;
+                Lip[K]=Far==1?Off:0;
+            }
+        }
+        // The mouth of an alcove is a corner, and what is inside it is one room.
+        auto Mouth=[&](const FStave& S)
+        {
+            for(const FAlcove& A:B.Alcoves)
+                if(A.Side==S.Side && (FMath::Abs(S.U-A.From)<1.e-9 || FMath::Abs(S.U-A.To)<1.e-9))return true;
+            return false;
+        };
+        auto Indoors=[&](const FStave& S)
+        {
+            for(const FAlcove& A:B.Alcoves)if(A.Side==S.Side && S.U>A.From && S.U<A.To)return true;
+            return false;
+        };
+
+        // The beds, and the rows that each of them takes. A row is a share of the bevel at
+        // the foot of its bed, of what lies between, or of the bevel at its head.
+        struct FRung {int Seat,Kind;double X;};
+        struct FSeat {const FBed* Bed;double Foot,Top,Under,Over;int First,Last;};
+        TArray<FSeat> Seats;
+        TArray<FRung> Rungs;
+        double Highest=0.;
+        for(const FStave& S:Ring)Highest=FMath::Max(Highest,S.Top);
+        double Foot=B.Floor>0.?B.Floor:-24.;
+        for(const FBed& Bed:Dunes)
+        {
+            if(Bed.Top<=Foot+1.)continue;
+            if(Foot>=Highest-B.Mat+80.)break;
+            const int Id=Seats.Num();
+            const double Thick=Bed.Top-Foot;
+            const bool Hard=Bed.Proud>0.,Slight=Thick<56.;
+            FSeat Seat{&Bed,Foot,Bed.Top,0.,0.,Rungs.Num(),0};
+            Seat.Under=Hard?FMath::Clamp(.2*Thick,5.,15.):FMath::Clamp(.16*Thick,6.,22.);
+            Seat.Over=Hard?FMath::Clamp(.32*Thick,9.,36.):Seat.Under;
+            Rungs.Add({Id,0,0.});
+            if(Hard && !Slight)Rungs.Add({Id,0,.3});
+            Rungs.Add({Id,0,1.});
+            const double Pace=FMath::Lerp(62.,105.,Ease(500.,1500.,Foot));
+            const int Between=FMath::Max(Hard?0:1,int((Thick-Seat.Under-Seat.Over)/Pace+.5)-1);
+            for(int K=1;K<=Between;++K)Rungs.Add({Id,1,double(K)/(Between+1)});
+            Rungs.Add({Id,2,1.});
+            if(Hard)Rungs.Add({Id,2,.42});
+            if(Hard && !Slight)Rungs.Add({Id,2,.12});
+            Rungs.Add({Id,2,0.});
+            Seat.Last=Rungs.Num()-1;
+            Seats.Add(Seat);
+            Foot=Bed.Top;
+        }
+        if(Seats.IsEmpty())return;
+        // Where a bed ends on one column. The fold is the one that Carve has, so a stripe
+        // still carries on from wall to wall, and each bed wavers a little by itself. The
+        // crown cuts off whatever would go through it.
+        auto Head=[&](const FStave& S,int K)
+        {
+            const double Crown=S.Top-B.Mat,Z=Seats[K].Top;
+            if(K+1==Seats.Num())return Crown;
+            const double Waver=6.*Drift(0x7e1u+uint32(K),.0041*S.At.X+.0027*S.At.Y);
+            return FMath::Min(Crown,Z+(Fold(false,S.At)+Waver)*Ease(40.,420.,Z));
+        };
+
+        // Seven rows of crown that belong to the wall, and two that lie on top of it.
+        constexpr double Brow[7][2]={{0.,0.},{.62,.04},{.93,.13},{1.,.34},{.96,.62},{.74,.86},{.36,.97}};
+        const int Wall=Rungs.Num(),High=Wall+9;
+        TArray<FChip> Chips;
+        TArray<double> Proud,Dark,Swell;
+        Chips.SetNumZeroed(High*Wide);
+        Proud.SetNumZeroed(High*Wide);
+        Dark.SetNumZeroed(High*Wide);
+        Swell.SetNumZeroed(Seats.Num());
+        for(int N=0;N<Cols;++N)
+        {
+            const int I=(Seam+N)%Cols;
+            FStave& S=Ring[I];
+            // Weather is asked about sound rock. The split is cut afterwards.
+            FStave Sound=S;
+            Sound.Crack=0.;
+            const XY Run(-S.Out.Y,S.Out.X);
+            const bool Polished=S.Side==B.Slot;
+            const double Crown=S.Top-B.Mat;
+            for(int K=0;K<Seats.Num();++K)
+                Swell[K]=Seats[K].Bed->Proud*(Polished?.8:1.25)*(1.+.4*Drift(B.Key^(0x2e1u+17u*uint32(K)),.0031*S.Along));
+            // The groove where two beds meet is as deep as the softer of them, and a little
+            // deeper between two of a kind.
+            auto Groove=[&](int Lower,int Upper)
+            {
+                return FMath::Min(Swell[Lower],Swell[Upper])-((Swell[Lower]>0.)==(Swell[Upper]>0.)?3.:0.);
+            };
+            double Low=Seats[0].Foot;
+            for(int K=0;K<Seats.Num();++K)
+            {
+                const FSeat& Seat=Seats[K];
+                const double Top=FMath::Max(Low,Head(S,K)),Thick=Top-Low;
+                const bool Hard=Swell[K]>0.,Capped=K+1==Seats.Num() || Top>=Crown-.01;
+                const double Below=K?Groove(K-1,K):Swell[K],Above=Capped?Swell[K]-4.:Groove(K,K+1);
+                const int Lot=37*I+K;
+                double Under=Seat.Under,Over=Seat.Over*(.8+.35*Drift(B.Key^(0x3a1u+13u*uint32(K)),.009*S.Along));
+                const double Squeeze=FMath::Min(1.,Thick/(Under+Over));
+                Under*=Squeeze;
+                Over*=Squeeze;
+                const double Bite=Hard && Chance(B.Key^0x4c1u,Lot)<(Polished?.06:.17)?.35+.5*Chance(B.Key^0x4c2u,Lot):0.;
+                const double Pocket=!Hard && Chance(B.Key^0x4c3u,Lot)<(Polished?.05:.13)?5.+9.*Chance(B.Key^0x4c4u,Lot):0.;
+                for(int J=Seat.First;J<=Seat.Last;++J)
+                {
+                    const FRung& Rung=Rungs[J];
+                    const int Id=J*Wide+N;
+                    if(Thick<=.01 && J>0)
+                    {
+                        // Under the crown already. These rows fold up and are never drawn.
+                        Chips[Id].At=Chips[Id-Wide].At;
+                        Proud[Id]=Proud[Id-Wide];
+                        Dark[Id]=Dark[Id-Wide];
+                        continue;
+                    }
+                    double H=0.,F=Swell[K];
+                    if(Rung.Kind==0)
+                    {
+                        H=Rung.X*Under;
+                        F+=(Below-Swell[K])*(1.-Round(Rung.X));
+                    }
+                    else if(Rung.Kind==2)
+                    {
+                        H=Thick-Rung.X*Over;
+                        F+=(Above-Swell[K])*(1.-Round(Rung.X));
+                        F-=Bite*(Swell[K]-Above)*(Rung.X<1.?.8*Round(Rung.X):.3);
+                    }
+                    else
+                    {
+                        const double Arc=sin(UE_DOUBLE_PI*Rung.X);
+                        H=Under+Rung.X*(Thick-Under-Over);
+                        F+=Hard?.12*Swell[K]*Arc:-(2.+.3*FMath::Abs(Swell[K])+Pocket)*Arc;
+                    }
+                    const double Z=Low+H,Free=Ease(190.,780.,Z);
+                    // A grain that no two knots share. It runs two ways, so neither shows.
+                    F+=.9*Drift(B.Key^0x55u,.021*S.Along+.017*Z)+.9*Drift(B.Key^0x56u,.019*S.Along-.023*Z);
+                    double Nook=0.;
+                    for(const FAlcove& A:B.Alcoves)if(A.Side==S.Side)Nook=FMath::Max(Nook,A.Hollow(S.U,Z));
+                    // Flutes that only show overhead, and never in an alcove.
+                    double Out=Weather(B,Sound,Z,F)+(1.-Nook)*Free*(5.*sin(.037*S.Along+.0061*Z+Phase)+4.*Drift(B.Key^0x61u,.0113*S.Along+.004*Z));
+                    XY Shove=XY::ZeroVector;
+                    if(Split[I]!=INDEX_NONE)
+                    {
+                        const uint32 Own=B.Key^(0x8c1u+29u*uint32(Split[I]));
+                        const double Open=.2+.8*Ease(-.55,.6,Drift(Own,.0052*Z+1.7));
+                        const double Stray=Ease(40.,260.,Z)*(30.*Drift(Own^0x11u,.0043*Z)+11.*Drift(Own^0x23u,.0131*Z));
+                        const double Gape=Pull[I]>=1.?1.:Lip[I]?.2:0.;
+                        Shove=Run*(Pull[I]*Stray+9.*Lip[I]*Open);
+                        Out-=(Polished?10.+20.*Free:16.+40.*Free)*Open*Gape;
+                        Dark[Id]=Open*Gape;
+                    }
+                    if(J==0)S.Base=Out;
+                    S.Rim=Out;
+                    Chips[Id].At=V(S.At+S.Out*Out+Shove,Z);
+                    Proud[Id]=F;
+                }
+                Low=Top;
+            }
+            // The crown stands out over the wall by about what Carve gave it. Its brow is
+            // round, wider in one place than the next, and a piece is missing here and there.
+            const V Edge=Chips[(Wall-1)*Wide+N].At;
+            const double Gnaw=Chance(B.Key^0x4c5u,I)<.15?.3+.45*Chance(B.Key^0x4c6u,I):0.;
+            const double Eave=(4.+B.Eave*(.975+.275*Drift(B.Key^0x3fu,.013*S.Along)))*(1.-Gnaw);
+            for(int J=0;J<9;++J)
+            {
+                const double Out=J<7?Brow[J][0]*Eave:J==7?-13.:-38.;
+                const double Z=J<7?FMath::Lerp(Edge.Z,S.Top,Brow[J][1]):S.Top+(J==7?3.5:6.);
+                Chips[(Wall+J)*Wide+N].At=V(XY(Edge)+S.Out*Out,Z);
+            }
+        }
+
+        // Light. A bed is one curve from its foot to its head, and takes none from the bed
+        // beyond the groove. So is the crown, with the ground that lies on it.
+        auto At=[&](int J,int N)->const V& {return Chips[J*Wide+N].At;};
+        const C Sand=Ore(Sandy).At(.6);
+        for(int J=0;J<High;++J)
+        {
+            const int Lo=J<Wall?Seats[Rungs[J].Seat].First:Wall,Hi=J<Wall?Seats[Rungs[J].Seat].Last:High-1;
+            const int South=FMath::Max(J-1,Lo),North=FMath::Min(J+1,Hi);
+            for(int N=0;N<Cols;++N)
+            {
+                const FStave& S=Ring[(Seam+N)%Cols];
+                FChip& Chip=Chips[J*Wide+N];
+                const int West=(N+Cols-1)%Cols,East=(N+1)%Cols;
+                const V Along=At(J,East)-At(J,West);
+                Chip.Way=Along.GetSafeNormal(1.e-6,V(-S.Out.Y,S.Out.X,0.));
+                Chip.Normal=(Along^(At(North,N)-At(South,N))).GetSafeNormal(1.e-6,V(S.Out,0.));
+                Chip.Sunk=Solids.ContainsByPredicate([&](const FSolid& Solid)
+                {
+                    return Solid.Mass!=B.Mass && (Solid.Half-Solid.Turn.UnrotateVector(Chip.At-Solid.At).GetAbs()).GetMin()>Sunken;
+                });
+                const double Z=Chip.At.Z,Lean=Chip.Normal.Z;
+                if(J>=Wall)
+                {
+                    const double Tone=.38+.34*FMath::Clamp((Z-S.Top+B.Mat)/B.Mat,0.,1.)+.08*Drift(B.Key^0x3fu,.01*S.Along)+(Lean>0.?.08:.2)*Lean;
+                    Chip.Tint=Blend(Ore(Rust).At(Tone),Sand,J<Wall+6?0.:J==Wall+6?.25:J==Wall+7?.7:1.);
+                    Chip.Rough=.9f;
+                    continue;
+                }
+                const FBed& Bed=*Seats[Rungs[J].Seat].Bed;
+                const int Id=J*Wide+N;
+                // Rain leaves long dark streaks down whatever does not look at the sky.
+                const double Streak=S.Side==B.Slot?0.:Ease(.2,.85,Drift(B.Key^0x9du,.0083*S.Along))*Ease(260.,760.,Z)*(1.-Ease(.15,.6,Lean));
+                // Whatever stands out is bleached, and so is a tread. Hollows, soffits,
+                // splits and the damp foot of a wall keep the dusk.
+                const double Tone=.5+Bed.Tone+.08*Z/S.Top+FMath::Clamp(.0055*Proud[Id],-.14,.13)+(Lean>0.?.1:.2)*Lean
+                    -.15*(1.-Ease(-10.,170.,Z))-.3*Dark[Id]+.05*Drift(B.Key^0x51u,.006*S.Along+.0013*Z)
+                    +.03*Drift(B.Key^0x52u,.031*S.Along+.023*Z)-.2*Streak;
+                // Sand lies on every ledge, and less of it the higher the ledge is.
+                const double Dusted=.55*Ease(.62,.94,Lean)*(1.-.65*Ease(500.,1500.,Z));
+                Chip.Tint=Blend(Ore(Bed.Ore).At(Tone),Ore(Sandy).At(.7),Dusted);
+                Chip.Rough=float(FMath::Clamp(.9-.035*Streak+.02*Dark[Id],.83,.925));
+            }
+            // The stone begins again where it started, so that column is there twice.
+            Chips[J*Wide+Cols]=Chips[J*Wide];
+        }
+
+        // How far along the foot of the wall each column is, which is what pieces agree on.
+        // A piece starts at every split, at the mouth of an alcove, and otherwise before it
+        // is five prints long, except indoors.
+        TArray<double> Mile;
+        TArray<int> Cuts;
+        Mile.Add(613.*double(B.Key%23u));
+        Cuts.Add(0);
+        double Since=0.;
+        for(int N=1;N<=Cols;++N)
+        {
+            const FStave& S=Ring[(Seam+N)%Cols];
+            const double Step=(S.At-Ring[(Seam+N-1)%Cols].At).Size();
+            Mile.Add(Mile.Last()+Step);
+            Since+=Step;
+            if(N<Cols && (S.Crack>0. || Mouth(S) || (Since>=330. && !Indoors(S))))
+            {
+                Cuts.Add(N);
+                Since=0.;
+            }
+        }
+        Cuts.Add(Cols);
+        // What a column of each bed is longer by than it is tall, on plain rock. Pieces count
+        // on that much, so that the stone above a bed starts where the stone below it ended.
+        TArray<double> Spare,Slack;
+        Slack.Add(0.);
+        for(const FSeat& Seat:Seats)
+        {
+            double Sum=0.;
+            int Plain=0;
+            for(int N=0;N<Cols;++N)
+            {
+                double Long=0.;
+                for(int J=Seat.First+1;J<=Seat.Last;++J)Long+=V::Dist(At(J,N),At(J-1,N));
+                const double Extra=Long-(At(Seat.Last,N).Z-At(Seat.First,N).Z);
+                if(Long<=1. || Extra>=120.)continue;
+                Sum+=Extra;
+                ++Plain;
+            }
+            Spare.Add(Plain?Sum/Plain:0.);
+            Slack.Add(Slack.Last()+Spare.Last());
+        }
+
+        TArray<FChip> Piece;
+        TArray<int> Faces;
+        auto Corner=[&](int N)
+        {
+            const FStave& S=Ring[(Seam+N)%Cols];
+            return S.Crack>0. || Mouth(S);
+        };
+        // Rows Lo to Hi between two cuts. From and To are what the stone has gained on the
+        // height at the foot of the piece and at its head.
+        auto Patch=[&](int Lo,int Hi,int West,int East,double From,double To,double Usual)
+        {
+            const int Span=East-West+1;
+            Piece.Reset();
+            for(int J=Lo;J<=Hi;++J)for(int N=West;N<=East;++N)Piece.Add(Chips[J*Wide+N]);
+            auto Own=[&](int J,int N)->FChip& {return Piece[(J-Lo)*Span+N-West];};
+            // Along. A row that is nearly as long as the foot of the wall is fitted to it,
+            // and meets its neighbours. One that is much longer, in an alcove, keeps its own
+            // length. It overruns where the piece ends in a corner, a split or the mouth of
+            // an alcove, and by the same at both ends if both are corners or neither is.
+            const double Fair=Mile[East]-Mile[West];
+            const bool Start=Corner(West),End=Corner(East);
+            for(int J=Lo;J<=Hi;++J)
+            {
+                double Sum=0.;
+                for(int N=West+1;N<=East;++N)Sum+=V::Dist(Own(J,N).At,Own(J,N-1).At);
+                const bool Fits=Sum>.85*Fair && Sum<1.22*Fair;
+                const double Rate=Fits?Fair/Sum:1.;
+                double Along=Mile[West]+(Fits?0.:Start==End?.5*(Fair-Sum):Start?Fair-Sum:0.);
+                for(int N=West;N<=East;++N)
+                {
+                    if(N>West)Along+=Rate*V::Dist(Own(J,N).At,Own(J,N-1).At);
+                    Own(J,N).Lie.X=Along;
+                }
+            }
+            // Up. A column is counted from its foot. One that has the roof of an alcove in
+            // it is counted down from its head, so that the wall over the alcove agrees
+            // with the wall beside it.
+            for(int N=West;N<=East;++N)
+            {
+                double Sum=0.;
+                for(int J=Lo+1;J<=Hi;++J)Sum+=V::Dist(Own(J,N).At,Own(J-1,N).At);
+                if(Sum-(Own(Hi,N).At.Z-Own(Lo,N).At.Z)>Usual+60.)
+                {
+                    double Up=Own(Hi,N).At.Z+To;
+                    for(int J=Hi;J>=Lo;--J)
+                    {
+                        if(J<Hi)Up-=V::Dist(Own(J,N).At,Own(J+1,N).At);
+                        Own(J,N).Lie.Y=Up;
+                    }
+                    continue;
+                }
+                double Up=Own(Lo,N).At.Z+From;
+                for(int J=Lo;J<=Hi;++J)
+                {
+                    if(J>Lo)Up+=V::Dist(Own(J,N).At,Own(J-1,N).At);
+                    Own(J,N).Lie.Y=Up;
+                }
+            }
+            Faces.Reset();
+            for(int J=0;J<Hi-Lo;++J)for(int N=0;N+1<Span;++N)
+                Square(Piece,Faces,J*Span+N,J*Span+N+1,(J+1)*Span+N+1,(J+1)*Span+N);
+            Mount(Piece,Faces);
+        };
+        for(int K=0;K+1<Cuts.Num();++K)
+        {
+            for(int Id=0;Id<Seats.Num();++Id)
+                Patch(Seats[Id].First,Seats[Id].Last,Cuts[K],Cuts[K+1],Slack[Id],Slack[Id+1],Spare[Id]);
+            Patch(Wall,Wall+6,Cuts[K],Cuts[K+1],Slack.Last(),Slack.Last(),0.);
+        }
+
+        // The top, from edge to edge. It is seen from above and so is its stone, which
+        // begins on the brow, where the rock is one colour.
+        TArray<FChip> Top;
+        for(int J=Wall+6;J<High;++J)for(int N=0;N<Wide;++N)Top.Add(Chips[J*Wide+N]);
+        auto Brim=[&](int I){return 2*Wide+(I-Seam+Cols)%Cols;};
+        auto Left=[&](int I){return Brim(I);};
+        auto Right=[&](int I){return Brim(2*Count+Across-1-I);};
+        const int Crest=Top.Num();
+        auto Mid=[&](int I,int K){return Crest+I*Across+K;};
+        for(int I=0;I<Count;++I)for(int K=0;K<Across;++K)
+        {
+            const double Share=double(K+1)/(Across+1),Heave=Drift(B.Key^0x6bu,.47*I+1.9*K);
+            const V P=FMath::Lerp(Top[Left(I)].At,Top[Right(I)].At,Share)+Lift(28.*Share*(1.-Share)+6.*Heave);
+            const double Tone=.56+.12*Heave+.05*Drift(B.Key^0x6cu,.011*P.X+.017*P.Y);
+            Top.Add({P,V::UpVector,V::ForwardVector,XY::ZeroVector,Ore(Sandy).At(Tone),.9f,false});
+        }
+        for(int I=0;I<Count;++I)for(int K=0;K<Across;++K)
+        {
+            const V& West=Top[K?Mid(I,K-1):Left(I)].At;
+            const V& East=Top[K+1<Across?Mid(I,K+1):Right(I)].At;
+            const V Lie=(Top[Mid(FMath::Min(I+1,Count-1),K)].At-Top[Mid(FMath::Max(I-1,0),K)].At)^(East-West);
+            Top[Mid(I,K)].Normal=(Lie.Z<0.?-Lie:Lie).GetSafeNormal(1.e-6,V::UpVector);
+        }
+        for(FChip& Chip:Top)
+        {
+            Chip.Lie=XY(Chip.At);
+            Chip.Way=V::ForwardVector;
+            Chip.Sunk=Chip.Sunk || Solids.ContainsByPredicate([&](const FSolid& Solid)
+            {
+                return Solid.Mass!=B.Mass && (Solid.Half-Solid.Turn.UnrotateVector(Chip.At-Solid.At).GetAbs()).GetMin()>Sunken;
+            });
+        }
+        for(int K=0;K+1<Cuts.Num();++K)
+        {
+            Faces.Reset();
+            for(int J=0;J<2;++J)for(int N=Cuts[K];N<Cuts[K+1];++N)
+                Square(Top,Faces,J*Wide+N,J*Wide+N+1,(J+1)*Wide+N+1,(J+1)*Wide+N);
+            Mount(Top,Faces);
+        }
+        // In strips of five columns, and each of those in two halves.
+        const int Half=(Across+1)/2;
+        for(int I=0;I+1<Count;I+=5)for(const int Side:{0,1})
+        {
+            Faces.Reset();
+            for(int M=I;M<FMath::Min(I+5,Count-1);++M)for(int K=Side?Half:0;K<(Side?Across+1:Half);++K)
+                Square(Top,Faces,K?Mid(M,K-1):Left(M),K?Mid(M+1,K-1):Left(M+1),K<Across?Mid(M+1,K):Right(M+1),K<Across?Mid(M,K):Right(M));
+            Mount(Top,Faces);
+        }
+        // Both ends, round the nose.
+        const int Far=Count,Near=2*Count+Across;
+        Faces.Reset();
+        for(const int Id:{Left(Count-1),Brim(Far),Mid(Count-1,0),Brim(Far+Across-1),Right(Count-1),Mid(Count-1,Across-1)})Faces.Add(Id);
+        for(int K=0;K+1<Across;++K)Square(Top,Faces,Brim(Far+K),Brim(Far+K+1),Mid(Count-1,K+1),Mid(Count-1,K));
+        Mount(Top,Faces);
+        Faces.Reset();
+        for(const int Id:{Right(0),Brim(Near),Mid(0,Across-1),Brim(Near+Across-1),Left(0),Mid(0,0)})Faces.Add(Id);
+        for(int K=0;K+1<Across;++K)Square(Top,Faces,Brim(Near+K),Brim(Near+K+1),Mid(0,Across-2-K),Mid(0,Across-1-K));
+        Mount(Top,Faces);
+
+        if(B.Floor<=0.)Settle(B,Ring);
     }
 
     // A small broken stone, a little sunk. Five faces for each side.
@@ -1272,18 +1813,21 @@ constexpr FBand Threaded[]={
 // dusk. The path, the girth and the frame are those of the strand, which its bodies share,
 // and the surface stays as near to them as Wring kept it.
 //
-// The engraver lays its stone along the largest face of whatever it takes for one part, and
-// a part begins wherever a face has corners that nothing before it used. A whole rope under
-// one print would be smeared on every side but one. So this lays itself down in pieces, a bed
-// or a step from one split to the next, and gives each a face of its own in the heart of the
-// rock, where nobody sees it, that looks the way the piece does on the whole.
+// Left to itself the engraver lays its stone flat, from the side that the largest face of a
+// part looks to, and a whole rope under one print would be smeared on every side but one. So
+// this lays itself down in pieces, a bed or a step from one split to the next, and tells the
+// engraver where every knot of a piece lies on the stone: as far along as the bed has run
+// since the split, and as far across as the knot is from the edge of the bed. The stone
+// turns with the twist that way, and its grain follows the beds. Pieces only meet in a split
+// or at the foot of a step, where nobody can tell that the stone begins again.
 struct FRope
 {
     struct FCol {double Turn,Along;int Band;};
     // Side is 0 down in a split, -1 and 1 on its lips, and 2 everywhere else.
     struct FRow {double T,Unit;int Joint,Side;double Pull;};
     struct FSpot {V At,Out;double Tone,Rough,Shade;};
-    struct FKnob {V At,Normal;C Tint;float Rough;bool Sunk;};
+    // Lie and Way are what FScape::FChip has. They are only set when a piece is laid.
+    struct FKnob {V At,Normal;C Tint;float Rough;bool Sunk;XY Lie=XY::ZeroVector;V Way=V::ZeroVector;};
 
     FScape& Site;
     const FStrand& S;
@@ -1446,69 +1990,26 @@ struct FRope
         const bool Down=(Knobs[A].At-Knobs[D].At).SizeSquared()<=(Knobs[B].At-Knobs[E].At).SizeSquared();
         for(const int Id:{A,B,Down?D:E,Down?A:B,D,E})Faces.Add(Id);
     }
-    // Lays one piece down with corners of its own. What lies in the ground or deep in other
-    // rock is left out, as Lay leaves it out. Heart is a place well inside the rope.
-    void Piece(const TArray<FKnob>& Knobs,const TArray<int>& Faces,V Heart) const
+    // Lays one piece down with corners of its own, wherever its knots say that they lie on
+    // the stone. What is in the ground or deep in other rock is left out, as Lay leaves it out.
+    void Piece(const TArray<FKnob>& Knobs,const TArray<int>& Faces) const
     {
-        Reef::FReefMesh& Mesh=Site.Kit.Art(Site.Rock);
-        const FQuat Turn=Site.Kit.Turn();
+        TArray<FScape::FChip> Chips;
+        TArray<int> Own;
         TMap<int,int> Seen;
-        V Sum=V::ZeroVector;
-        double Largest=0.;
-        int Pilot=INDEX_NONE;
-        // The face that speaks for a piece. It is half as large again as the largest of the
-        // others and lies across the way that all of them look together. Its corners come
-        // before theirs and it comes after them, which is how the engraver counts it in.
-        auto Close=[&]()
+        Own.Reserve(Faces.Num());
+        for(const int Id:Faces)
         {
-            const V Facing=Sum.GetSafeNormal(1.e-6,V::UpVector);
-            const V East=(Facing^V(.31,.95,.04)).GetSafeNormal(1.e-6,V::ForwardVector),North=Facing^East;
-            const double Reach=FMath::Sqrt(.6*Largest);
-            for(int J=0;J<3;++J)
+            const int* Found=Seen.Find(Id);
+            if(!Found)
             {
-                const double Bearing=Tau*J/3.;
-                Mesh.P[Pilot+J]=Site.Kit.At(Heart+(East*cos(Bearing)+North*sin(Bearing))*Reach);
-                Mesh.N[Pilot+J]=Turn.RotateVector(Facing);
-            }
-            Mesh.Tri(Pilot,Pilot+2,Pilot+1);
-        };
-        for(int K=0;K+2<Faces.Num();K+=3)
-        {
-            const FKnob& A=Knobs[Faces[K]];
-            const FKnob& B=Knobs[Faces[K+1]];
-            const FKnob& D=Knobs[Faces[K+2]];
-            const V Cross=(B.At-A.At)^(D.At-A.At);
-            if(Cross.SizeSquared()<1.e-4 || (A.Sunk && B.Sunk && D.Sunk) || FMath::Max3(A.At.Z,B.At.Z,D.At.Z)<-1.5)continue;
-            if(!Seen.Contains(Faces[K]) && !Seen.Contains(Faces[K+1]) && !Seen.Contains(Faces[K+2]))
-            {
-                // Nothing joins this face to the ones before it, so a piece begins here.
-                if(Pilot!=INDEX_NONE)Close();
-                Pilot=Mesh.P.Num();
-                for(int J=0;J<3;++J)Mesh.Vertex(Site.Kit.At(Heart),Turn.RotateVector(A.Normal),Reef::FPaint(A.Tint,A.Rough));
-                Seen.Reset();
-                Sum=V::ZeroVector;
-                Largest=0.;
-            }
-            int Corner[3]={};
-            for(int J=0;J<3;++J)
-            {
-                const int Id=Faces[K+J];
-                if(const int* Found=Seen.Find(Id))
-                {
-                    Corner[J]=*Found;
-                    continue;
-                }
                 const FKnob& Knob=Knobs[Id];
-                Corner[J]=Mesh.P.Num();
-                Mesh.Vertex(Site.Kit.At(Knob.At),Turn.RotateVector(Knob.Normal),Reef::FPaint(Knob.Tint,Knob.Rough));
-                Seen.Add(Id,Corner[J]);
+                Found=&Seen.Add(Id,Chips.Num());
+                Chips.Add({Knob.At,Knob.Normal,Knob.Way,Knob.Lie,Knob.Tint,Knob.Rough,Knob.Sunk});
             }
-            // Reef faces run clockwise.
-            Mesh.Tri(Corner[0],Corner[2],Corner[1]);
-            Sum+=Cross;
-            Largest=FMath::Max(Largest,Cross.Size());
+            Own.Add(*Found);
         }
-        if(Pilot!=INDEX_NONE)Close();
+        Site.Mount(Chips,Own);
     }
     void Sculpt()
     {
@@ -1610,23 +2111,63 @@ struct FRope
         Cuts.Add(0);
         for(int J=1;J+1<High;++J)if(Rows[J].Side==0)Cuts.Add(J);
         Cuts.Add(High-1);
+        // How far the heart of the rope has come at every ring. A piece starts counting there.
+        TArray<double> Mile;
+        Mile.Add(977.*double(S.Key%13u));
+        for(int J=1;J<High;++J)Mile.Add(Mile.Last()+V::Dist(S.Path.Share(Rows[J].T),S.Path.Share(Rows[J-1].T)));
         for(int K=0;K+1<Cuts.Num();++K)
         {
             const int Lo=Cuts[K],Hi=Cuts[K+1];
-            const V Heart=S.Path.Share(Rows[(Lo+Hi)/2].T);
             for(int B=0;B<Beds;++B)
             {
+                // Along the bed the stone is as long as each line of knots, and across it as
+                // wide as each ring. Across counts down, so that up stays the normal crossed
+                // with along.
+                for(int I=First[B];I<=Last[B];++I)
+                {
+                    double Along=Mile[Lo];
+                    for(int J=Lo;J<=Hi;++J)
+                    {
+                        FKnob& Knob=Knobs[J*Wide+I];
+                        if(J>Lo)Along+=V::Dist(Knob.At,At(J-1,I));
+                        Knob.Lie.X=Along;
+                        Knob.Way=(At(FMath::Min(J+1,Hi),I)-At(FMath::Max(J-1,Lo),I)).GetSafeNormal(1.e-6,V::UpVector);
+                    }
+                }
+                for(int J=Lo;J<=Hi;++J)
+                {
+                    double Across=-311.*B;
+                    for(int I=First[B];I<=Last[B];++I)
+                    {
+                        if(I>First[B])Across-=V::Dist(At(J,I),At(J,I-1));
+                        Knobs[J*Wide+I].Lie.Y=Across;
+                    }
+                }
                 Faces.Reset();
                 for(int J=Lo;J<Hi;++J)for(int I=First[B];I<Last[B];++I)
                     Quad(Knobs,Faces,J*Wide+I,J*Wide+I+1,(J+1)*Wide+I+1,(J+1)*Wide+I);
-                Piece(Knobs,Faces,Heart);
+                Piece(Knobs,Faces);
+                // A step is two lines of knots. The near one counts along, and the far one
+                // lies as far across as the step is deep.
+                double Along=Mile[Lo];
+                for(int J=Lo;J<=Hi;++J)
+                {
+                    const int Rung=2*(B*High+J),Next=2*(B*High+FMath::Min(J+1,Hi)),Prior=2*(B*High+FMath::Max(J-1,Lo));
+                    if(J>Lo)Along+=V::Dist(Steps[Rung].At,Steps[Rung-2].At);
+                    for(const int Side:{0,1})
+                    {
+                        FKnob& Knob=Steps[Rung+Side];
+                        Knob.Lie=XY(Along,Side?-V::Dist(Steps[Rung+1].At,Steps[Rung].At):0.);
+                        Knob.Way=(Steps[Next+Side].At-Steps[Prior+Side].At).GetSafeNormal(1.e-6,V::UpVector);
+                    }
+                }
                 Faces.Reset();
                 for(int J=Lo;J<Hi;++J)
                 {
                     const int Rung=2*(B*High+J);
                     Quad(Steps,Faces,Rung,Rung+1,Rung+3,Rung+2);
                 }
-                Piece(Steps,Faces,Heart);
+                Piece(Steps,Faces);
             }
         }
     }
@@ -1691,6 +2232,8 @@ static void Canyon(FScape& Site)
     // One chest in the cool of the great chamber, one past the narrows, and one that is
     // only found by those who walk all the way round.
     const V Cool=Site.Hide(South,0,145.),Deep=Site.Hide(North,1,95.),Rear=Site.Hide(North,2,135.);
+    // Every wall and tower of this site is chiselled. Their bodies are cut as before.
+    South.Canyon=North.Canyon=true;
     Site.Raise(South);
     Site.Raise(North);
     auto Bed=[&](double U){return V(River.Flat(U),0.);};
@@ -1701,12 +2244,18 @@ static void Canyon(FScape& Site)
     Site.Walk({V(-1270,3150,0),V(-1180,2500,0),Rear});
 
     // Towers on both sides, set back so that the sky stays open over the slot.
-    Site.Raise(Butte(XY(-430,-1180),.25,430.,330.,1350.,2380.,21));
-    Site.Raise(Butte(XY(-1290,-760),-.15,470.,400.,1400.,2720.,34));
-    Site.Raise(Butte(XY(-1330,-740),.12,270.,230.,2560.,2990.,13));
-    Site.Raise(Butte(XY(-2010,-1010),.5,330.,260.,1350.,2120.,47));
-    Site.Raise(Butte(XY(-900,1180),-.2,440.,330.,1150.,2050.,55));
-    Site.Raise(Butte(XY(-1790,880),.5,330.,280.,1120.,1820.,62));
+    auto Tower=[&](XY At,double Yaw,double Long,double Wide,double Floor,double Top,uint32 Key)
+    {
+        FBluff Stack=Butte(At,Yaw,Long,Wide,Floor,Top,Key);
+        Stack.Canyon=true;
+        Site.Raise(MoveTemp(Stack));
+    };
+    Tower(XY(-430,-1180),.25,430.,330.,1350.,2380.,21);
+    Tower(XY(-1290,-760),-.15,470.,400.,1400.,2720.,34);
+    Tower(XY(-1330,-740),.12,270.,230.,2560.,2990.,13);
+    Tower(XY(-2010,-1010),.5,330.,260.,1350.,2120.,47);
+    Tower(XY(-900,1180),-.2,440.,330.,1150.,2050.,55);
+    Tower(XY(-1790,880),.5,330.,280.,1120.,1820.,62);
 
     // The arch itself. It goes once and a quarter round on its way over.
     FStrand Arch;
@@ -1762,13 +2311,19 @@ static void Canyon(FScape& Site)
     Site.Beam((Stump+Crown)*.5,Grain,V(-Grain.Y,Grain.X,0.).GetSafeNormal(),.5*(Crown-Stump).Size(),21.,21.,++Site.Masses);
     if(!Site.Ornate)return;
 
+    // From here until the driftwood, whatever rock goes through Lay says where its stone lies:
+    // the sand at the foot of a wall, scree, the stems, fallen blocks and chips.
+    Site.Draped=true;
     Site.Paint();
     // Both strands of the arch are drawn finely, and neither goes to Wring. The cord is
     // slighter and never comes down to where people stand, so it takes fewer knots.
     FRope Rope(Site,Arch,Cord,true),Twine(Site,Cord,Arch,false);
-    Twine.Pitch=Tau/20.;
-    Twine.Fine=50.;
-    Twine.Coarse=72.;
+    Rope.Pitch=Tau/84.;
+    Rope.Fine=34.;
+    Rope.Coarse=56.;
+    Twine.Pitch=Tau/26.;
+    Twine.Fine=42.;
+    Twine.Coarse=62.;
     Twine.Gap=760.;
     Rope.Sculpt();
     Twine.Sculpt();
@@ -1793,6 +2348,8 @@ static void Canyon(FScape& Site)
         }
     }
     Site.Lay(Chips,.86);
+    // Wood, crystals and whatever comes after them are laid as they always were.
+    Site.Draped=false;
     const FOre Drifted(0x4a3a48,0x8f7d78,0xc9b8a6,0xefe4d0);
     FSkin Wood;
     // Water has worn it smooth and left ridges of hard grain, which wind a little on their way.
@@ -2535,10 +3092,6 @@ static void Tally(FScape& Site,int Region,int Variant)
     }
     UE_LOG(LogTemp,Display,TEXT("Dustbow %d-%d. %d faces, %d bodies, %d chests, %.0f cm wide and %.0f cm tall. Paths are clear by %.0f cm"),
         Region,Variant,Count,Site.Solids.Num(),Site.Nests.Num(),2.*Reach,Skyline,Room);
-    // NightFootfall reads the painted ground of a panel only while it has no more faces
-    // than this, and NightImprints looks through all of them at every step.
-    const int Painted=Site.Kit.Art(Site.Rock).I.Num()/3;
-    if(Painted>60000)UE_LOG(LogTemp,Warning,TEXT("Dustbow %d-%d paints %d faces. Past 60000 no footstep reads them"),Region,Variant,Painted);
 }
 #endif
 }

@@ -2,6 +2,9 @@
 
 #if !UE_BUILD_SHIPPING
 #include "NightRemote.h"
+#include "NightAmbulance.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "InputKeyEventArgs.h"
 #include "NightBook.h"
 #include "NightRules.h"
 #include "NightMode.h"
@@ -200,12 +203,19 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             P.Signal(Center+FVector2D(0.,(Net.Slot%4)*7200.));
             ++Step;
         }
-        if(Step==6 && State->UntilLaunch()<4.5f)
+        else if(Step==6 && State->UntilLaunch()<4.5f)
         {
             if(P.Signals.Num()!=Members || !P.HasMark || !P.Signals.Contains(Net.Account))
             {Fail(TEXT("drop visibility"));return true;}
-            for(const auto& Pair:P.Signals)if(!Pair.Value.Chosen || !State->Squad(Net.Account,Pair.Key))
-            {Fail(TEXT("unconfirmed squad choice"));return true;}
+            for(const auto& Pair:P.Signals)
+            {
+                if(!State->Squad(Net.Account,Pair.Key)){Fail(TEXT("other team pin"));return true;}
+                if(!Pair.Value.Chosen)
+                {
+                    if(State->UntilLaunch()<1.5f)Fail(TEXT("unconfirmed squad choice"));
+                    return true;
+                }
+            }
             UE_LOG(LogTemp,Display,TEXT("Night online verified %d private drop pins"),P.Signals.Num());
             Shot(TEXT("SquadDrop"));++Step;
         }
@@ -246,6 +256,10 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         }
         return true;
     }
+    if(State->Phase==ENightPhase::Battle && Time-Since>.45 && FParse::Param(Cmd,TEXT("NightMedic")))
+    #include "NightMedicChecks.inl"
+    if(State->Phase==ENightPhase::Battle && Time-Since>.45 && FParse::Param(Cmd,TEXT("NightClosing")))
+    #include "NightClosingChecks.inl"
     if(State->Phase==ENightPhase::Battle && Time-Since>.45 && Net.Slot==0)
     {
         auto* Mode=P.GetWorld()->GetAuthGameMode<ANightMode>();
@@ -288,6 +302,38 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             P.Invoke(TEXT("home"));
         }
         return true;
+    }
+    if(!FastReturn && FParse::Param(Cmd,TEXT("NightReport")))
+    {
+        static int Page=0;
+        if(Step==14 && !Page && Time-Since>2.34)
+        {
+            if(P.ReportRows.Num()!=Members || P.ReportRows[0].Name!=F->Alias || P.ReportRows[0].Eliminations!=P.Eliminations)
+            {Fail(TEXT("incomplete local report"));return true;}
+            FNightRoundLine Team;
+            for(const auto& Line:P.ReportRows)Team.Include(Line);
+            if(Team.Hits>Team.Shots || (FParse::Param(Cmd,TEXT("NightClosing")) &&
+                (P.Position==1?(Team.Eliminations!=2 || Team.Knockdowns!=1 || Team.Damage<=0):Team.Taken<=0)))
+            {Fail(TEXT("inconsistent squad report"));return true;}
+            FInputKeyEventArgs Args{};
+            Args.Key=EKeys::Tab;
+            Args.Event=IE_Pressed;
+            Args.AmountDepressed=1.f;
+            P.InputKey(Args);
+            if(!P.ShowReport){Fail(TEXT("report shortcut"));return true;}
+            UE_LOG(LogTemp,Display,TEXT("Night report verified %d players, %d elims, %d downs, %d dealt, %d taken, %d revives, %d returns"),
+                Members,Team.Eliminations,Team.Knockdowns,Team.Damage,Team.Taken,Team.Revives,Team.Recalls);
+            Page=1;
+            ShotAt=Time+.42;
+        }
+        if(Page==1 && Time>ShotAt){Shot(TEXT("Stats"));Page=2;ShotAt=Time+.35;}
+        if(Page==2 && Time>ShotAt)
+        {
+            P.Invoke(TEXT("report"));
+            if(P.ShowReport){Fail(TEXT("close report"));return true;}
+            Page=3;
+        }
+        if(Page<3)return true;
     }
     if(Step==14 && Time-Since>(Net.Slot?4.:7.))
     {

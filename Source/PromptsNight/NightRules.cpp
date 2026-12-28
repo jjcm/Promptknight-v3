@@ -48,6 +48,18 @@ void FNightGunfire::Hear(FVector Offset,float Time)
 
 namespace NightRules
 {
+FBallistics Flight(int Gun,int Model)
+{
+    // Rows match the five weapon families below. Each variant keeps its
+    // trajectory through rarity upgrades so the player can learn its lead.
+    static constexpr double Speeds[Ammo][Variants]={
+        {285.,360.,255.},{365.,320.,420.},{650.,760.,585.},
+        {325.,375.,300.},{820.,925.,775.}
+    };
+    static constexpr double Limits[Ammo]={250.,225.,420.,115.,560.};
+    const int Index=FMath::Clamp(Gun,0,Ammo-1);
+    return {Speeds[Index][FMath::Clamp(Model,0,Variants-1)]*100.,Limits[Index]*100.};
+}
 const FNightGun& Gun(int Index,int Variant)
 {
     // Keep family IDs stable for animation sockets, quick slots and kill feeds.
@@ -248,6 +260,39 @@ void ANightState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     DOREPLIFETIME(ANightState,Alive);
     DOREPLIFETIME(ANightState,Tempo);
 }
+void ANightState::StartBoardingClock()
+{
+    check(HasAuthority());
+    // Stamp the same state update that opens the drop map. A slow island
+    // build can leave the usual periodic timestamp several seconds old.
+    UpdateServerTimeSeconds();
+    LaunchAt=float(GetServerWorldTimeSeconds())+NightRules::BoardingSeconds(Practice);
+}
+void ANightState::OnRep_LaunchAt()
+{
+    if(HasAuthority())return;
+    ClockSample=INDEX_NONE;
+    NumServerWorldTimeSecondsDeltas=0;
+    SumServerWorldTimeSecondsDelta=0.;
+    if(LaunchAt<=0.f)return;
+    // Discard the running average from island loading at the warmup barrier.
+    const float Previous=UntilLaunch();
+    const double Offset=ReplicatedWorldTimeSecondsDouble-GetWorld()->GetTimeSeconds();
+    for(double& Sample:ClockOffset)Sample=Offset;
+    ServerWorldTimeSecondsDelta=float(Offset);
+    ClockSample=0;
+    UE_LOG(LogTemp,Display,TEXT("Night drop clock %.3f ready (loading estimate %.3f)"),UntilLaunch(),Previous);
+}
+void ANightState::OnRep_ReplicatedWorldTimeSecondsDouble()
+{
+    if(ClockSample==INDEX_NONE)
+    {
+        Super::OnRep_ReplicatedWorldTimeSecondsDouble();
+        return;
+    }
+    ClockOffset[ClockSample]=ReplicatedWorldTimeSecondsDouble-GetWorld()->GetTimeSeconds();
+    ClockSample=(ClockSample+1)%3;
+}
 void ANightState::BeginPlay()
 {
     Super::BeginPlay();
@@ -297,6 +342,18 @@ float FNightBoarding::Land(const ANightState& State)
 void ANightState::Tick(float Delta)
 {
     Super::Tick(Delta);
+    if(ClockSample!=INDEX_NONE && Delta>0.f)
+    {
+        // Match clocks drive remote cars, cooldowns and the storm. After
+        // a hitch, an average over the entire game can be seconds behind.
+        // Ease toward the recent median without ever reversing time.
+        const double A=ClockOffset[0],B=ClockOffset[1],C=ClockOffset[2];
+        const double Target=FMath::Clamp(C,FMath::Min(A,B),FMath::Max(A,B));
+        const double Error=Target-ServerWorldTimeSecondsDelta;
+        const double Rate=FMath::Lerp(1.8,10.,FMath::SmoothStep(.045,.21,FMath::Abs(Error)));
+        const double Step=Error*(1.-FMath::Exp(-Rate*Delta));
+        ServerWorldTimeSecondsDelta+=float(FMath::Clamp(Step,-.72*Delta,.72*Delta));
+    }
     if(Island)Island->Update(*this,Delta);
     else if(Survey && Survey->Pipeline.IsReady() && (!Environment || Environment->HasLoadCompleted()))Prepare(false);
     else if(OnIsland())Prepare();

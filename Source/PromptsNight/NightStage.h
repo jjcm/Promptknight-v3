@@ -33,7 +33,10 @@ public:
     UPROPERTY(Transient) TObjectPtr<ACameraActor> Camera;
     UPROPERTY(Transient) TObjectPtr<UPerformer> Twin;
     UPROPERTY(Transient) TObjectPtr<USceneComponent> Cyclorama;
-    UPROPERTY(Transient) TObjectPtr<USceneComponent> Pedestals[2];
+    UPROPERTY(Transient) TObjectPtr<USceneComponent> Pedestals[4];
+    UPROPERTY(Transient) TObjectPtr<UPerformer> Guests[3];
+    bool Grouped=false;
+    bool LineUp(class ANightPilot* Pilot);
     // Two independent sets keep the same prop under each comparison rig.
     UPROPERTY(Transient) TObjectPtr<USceneComponent> Plinths[6];
     UPROPERTY(Transient) TObjectPtr<USceneComponent> Motors[2];

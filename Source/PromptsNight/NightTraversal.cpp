@@ -182,6 +182,19 @@ void UNightMovement::UpdateCharacterStateBeforeMovement(float Dt)
         Super::UpdateCharacterStateBeforeMovement(Dt);
         return;
     }
+    // The knocked state also applies to saved moves submitted before a
+    // network correction. Replaying a sprint must never restart a slide.
+    if(Hero->Downed)
+    {
+        Reach=false;
+        Motion.Slide=0.f;
+        Motion.Running=false;
+        Motion.WasLow=true;
+        if(Motion.Pulling())EndPull(false);
+        bWantsToCrouch=true;
+        Super::UpdateCharacterStateBeforeMovement(Dt);
+        return;
+    }
     Motion.Lockout=FMath::Max(0.f,Motion.Lockout-Dt);
     const bool Low=bWantsToCrouch;
     const bool Enter=Low && !Motion.WasLow;

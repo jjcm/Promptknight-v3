@@ -1,6 +1,6 @@
 """Outbound-only PromptKnight GPU worker. No inbound Sabin ports or arbitrary commands."""
 from pathlib import Path
-import base64,fcntl,hashlib,json,os,re,subprocess,sys,time
+import base64,fcntl,hashlib,json,os,re,signal,subprocess,sys,threading,time
 import requests
 
 ROOT=Path.home()/"demoBuild/prompts-night"
@@ -14,16 +14,30 @@ class LeaseExpired(Exception):
 class Canceled(Exception):
     """Explicit cancellation for this exact free reservation."""
 
-def scope(key):
-    if not KEY.fullmatch(key):
-        raise ValueError("Bad job scope")
-    return "promptknight-free-"+key+".scope"
+class Paused(RuntimeError):
+    """No owner for an unfinished render. Renew the claim and resume it."""
 
+
+def scope(key,lane="free"):
+    if not KEY.fullmatch(key) or lane not in LANES:
+        raise ValueError("Bad job scope")
+    return "promptknight-"+lane+"-"+key+".scope"
+
+
+def atomic(p,data):
+    # Claims, request inputs and release pins must survive a power loss.
+    dest=p.with_name(p.name+".pending")
+    with dest.open("wb") as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+    dest.replace(p)
+    parent=os.open(p.parent,os.O_RDONLY)
+    try:os.fsync(parent)
+    finally:os.close(parent)
 
 def safe_json(p,obj):
-    dest=p.with_suffix(".pending")
-    dest.write_text(json.dumps(obj,ensure_ascii=False))
-    dest.replace(p)
+    atomic(p,json.dumps(obj,ensure_ascii=False).encode())
 
 def read(p):
     return json.loads(p.read_bytes())
@@ -45,6 +59,12 @@ class Worker:
         self.release=info["release"]
         self.origin="https://promptknight.fun/v1/worker/"
         self.child=None
+        self.stopping=threading.Event()
+
+    def stop(self,*_):
+        # A service restart ends the poller only. The scoped renderer owns
+        # run.lock and continues to update the job's atomic status file.
+        self.stopping.set()
 
     def call(self,action,**kw):
         method="PUT" if "data" in kw else "POST"
@@ -70,7 +90,7 @@ class Worker:
         work.mkdir(exist_ok=True,mode=0o700)
         if work.is_symlink():raise ValueError("Unexpected directory")
         name=work/"distribution"
-        if not name.exists():name.write_text(self.release)
+        if not name.exists():atomic(name,self.release.encode())
         ver=name.read_text()
         if not re.fullmatch("forge-[a-f0-9]{20}-(trellis[0-9]+|cold)",ver):raise ValueError("Invalid release")
         entry=ROOT/ver/"Tools/Forge/produce.py"
@@ -79,26 +99,33 @@ class Worker:
         with (work/"entry.lock").open("a") as f:
             fcntl.flock(f,fcntl.LOCK_EX)
             note=work/"request.json"
-            if note.exists():
-                if read(note)!=params:raise ValueError("Changed request")
-            else:
-                if job['reference']:
-                    data=base64.b64decode(job['reference'],validate=True)
-                    if not data.startswith(b'\xff\xd8') or len(data)>3<<20:raise ValueError("Invalid reference")
-                    (work/"reference.jpg").write_bytes(data)
-                safe_json(note,params)
+            if note.exists() and read(note)!=params:raise ValueError("Changed request")
+            photo=work/"reference.jpg"
+            if photo.is_symlink():raise ValueError("Unexpected reference path")
+            if job['reference']:
+                data=base64.b64decode(job['reference'],validate=True)
+                if not data.startswith(b'\xff\xd8') or len(data)>3<<20:raise ValueError("Invalid reference")
+                if photo.exists() and photo.read_bytes()!=data:raise ValueError("Changed reference")
+                if not photo.exists():atomic(photo,data)
+            if not note.exists():safe_json(note,params)
         state=work/"state.json"
-        if not state.exists() or read(state)["stage"] not in ("ready","failed"):
+        if not self.stopping.is_set() and (not state.exists() or read(state)["stage"] not in ("ready","failed","canceled")):
             self.start(work,entry)
         return work
 
     def start(self,work,entry):
         # The child outlives a brief network outage. A resumed poller reattaches
         # to the old output using the job ID and the process-owned run lock.
+        if self.child is not None:self.child.poll()
         self.child=None
         with (work/"run.lock").open("a") as lock:
             try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
             except BlockingIOError:return
+            # A render can finish between the outer status read and the
+            # lock acquisition. Never restart an already exported package.
+            state=work/"state.json"
+            if state.is_file() and read(state)["stage"] in ("ready","failed","canceled"):return
+            if self.stopping.is_set():return
             env=dict(os.environ)
             for key in ('NIGHT_CAMERA_LOCAL_STUDY','NIGHT_CAMERA_STATIONS','NIGHT_IMPORTED_PLATES','FAL_KEY',
                         'NIGHT_FREE_WORKER','NIGHT_RAPID','NIGHT_FAL_OPERATOR','PYTHONPATH'):
@@ -106,10 +133,10 @@ class Worker:
             if self.lane=='rapid':env.update(NIGHT_RAPID='1',NIGHT_FAL_OPERATOR='worker')
             else:env.update(NIGHT_FREE_WORKER='1')
             command=[sys.executable,"-I","-B","-u",entry,str(lock.fileno())]
-            # Isolate each free render, including cameras with their own process
-            # groups. A reconnect can stop that scope without trusting a saved PID.
-            if self.lane=='free':
-                command=["systemd-run","--user","--quiet","--scope","--unit="+scope(work.name),"--"]+command
+            # Neither lane belongs to the service cgroup. The unit name is
+            # stable across reconnects, unique per job and usable for cancel.
+            command=["systemd-run","--user","--quiet","--scope","--collect",
+                     "--unit="+scope(work.name,self.lane),"--"]+command
             with (work/"work.log").open("ab") as log:
                 self.child=subprocess.Popen(command,cwd=work,
                     env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,pass_fds=(lock.fileno(),))
@@ -126,42 +153,54 @@ class Worker:
 
     def process(self,job):
         lease=dict(id=job["id"],lease=job["lease"])
-        safe_json(self.journal,lease)
-        print(self.lane,"claimed",job["id"],flush=True)
-        try:
-            work=self.submit(job)
-            state=work/"state.json"
-            while True:
-                info=read(state) if state.is_file() else dict(stage="queue")
-                stage=info["stage"]
-                if stage=="ready":
-                    for kind,prop in (("portrait","portrait"),("skin","result")):
-                        self.upload(job,work,kind,info[prop])
-                    self.call("tick",json=dict(**lease,state="ready",title=info["title"],progress=1))
-                    break
-                if stage=="failed":raise ValueError("Generation failed")
-                if self.child is not None and self.child.poll() is not None:
-                    if state.exists() and read(state)["stage"]=="ready":continue
-                    raise ValueError("Worker stopped")
-                if self.child is None:
-                    with (work/"run.lock").open("a") as lock:
-                        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-                        except BlockingIOError:pass
-                        else:
-                            if state.exists() and read(state)["stage"]=="ready":continue
-                            raise ValueError("Production process disappeared")
-                seconds=info.get("seconds",0)
-                if state.exists() and seconds:seconds=max(30,int(seconds-(time.time()-state.stat().st_mtime)))
-                self.call("tick",json=dict(**lease,state="working",progress=min(.999,max(0,info.get("fraction",0))),
-                          seconds=int(seconds),message=info.get("message","Waiting for Sabin")[:150]))
-                time.sleep(10)
-        except (ValueError,KeyError) as e:
-            print(self.lane,"job stopped",type(e).__name__,flush=True)
-            self.call("tick",json=dict(**lease,state="failed"))
+        if not self.journal.exists() or read(self.journal)!=lease:
+            safe_json(self.journal,lease)
+        if self.stopping.is_set():return
+        print(self.lane,"claimed",flush=True)
+        work=self.submit(job)
+        state=work/"state.json"
+        while True:
+            if self.stopping.is_set():return
+            info=read(state) if state.is_file() else dict(stage="queue")
+            stage=info["stage"]
+            if stage=="ready":
+                for kind,prop in (("portrait","portrait"),("skin","result")):
+                    if self.stopping.is_set():return
+                    self.upload(job,work,kind,info[prop])
+                self.call("tick",json=dict(**lease,state="ready",title=info["title"],progress=1))
+                break
+            if stage=="failed":
+                self.call("tick",json=dict(**lease,state="failed"))
+                break
+            if stage=="canceled":raise RuntimeError("Canceled request returned by server")
+            if self.child is not None:self.child.poll()
+            with (work/"run.lock").open("a") as lock:
+                try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                except BlockingIOError:pass
+                else:
+                    # A terminal state is written before the renderer
+                    # releases its lock. An absent process alone is never
+                    # evidence of a bad prompt or a reason for a refund.
+                    if state.exists() and read(state)["stage"] in ("ready","failed"):continue
+                    raise Paused("Resume interrupted production")
+            seconds=info.get("seconds",0)
+            if state.exists() and seconds:seconds=max(30,int(seconds-(time.time()-state.stat().st_mtime)))
+            self.call("tick",json=dict(**lease,state="working",progress=min(.999,max(0,info.get("fraction",0))),
+                      seconds=int(seconds),message=info.get("message","Waiting for Sabin")[:150]))
+            self.stopping.wait(10)
+
+        self.settle(job["id"])
+
+    def settle(self,key):
+        # The server confirmed a terminal state for this exact reservation.
+        # Drop the reference before the receipt so cleanup itself can resume.
+        if not KEY.fullmatch(key) or read(self.journal)["id"]!=key:
+            raise RuntimeError("Unexpected settlement")
+        work=ROOT/"jobs"/key
+        if work.is_symlink():raise RuntimeError("Unexpected job directory")
+        (work/"reference.jpg").unlink(missing_ok=True)
         self.journal.unlink(missing_ok=True)
-        print(self.lane,"settled",job["id"],flush=True)
-        ref=ROOT/"jobs"/job["id"]/"reference.jpg"
-        if ref.is_file() and not ref.is_symlink():ref.unlink()
+        print(self.lane,"settled",flush=True)
 
     def cancel(self,key):
         if self.lane!="free" or not KEY.fullmatch(key) or read(self.journal)["id"]!=key:
@@ -200,17 +239,21 @@ class Worker:
             return 0
 
     def claim(self):
+        if self.stopping.is_set():return 0
         body=read(self.journal) if self.journal.is_file() else {}
         record=self.call("claim",json=body)
         if record["job"]:
             self.process(record["job"])
             return 0
-        if body:self.journal.unlink(missing_ok=True);return 0
+        if body:
+            if record.get("settled")==body["id"]:self.settle(body["id"])
+            else:self.journal.unlink(missing_ok=True)
+            return 0
         return max(5,min(30,int(record['poll'])))
 
     def run(self):
         backoff=3
-        while True:
+        while not self.stopping.is_set():
             try:
                 delay=self.cycle()
                 backoff=3
@@ -221,7 +264,7 @@ class Worker:
                 # Never print HTTP headers, query strings, customer input or secrets.
                 print(self.lane,"retrying",type(e).__name__,flush=True)
                 delay=backoff;backoff=min(45,backoff*2)
-            if delay:time.sleep(delay)
+            if delay:self.stopping.wait(delay)
 
 if __name__=='__main__':
     os.umask(0o077)
@@ -229,4 +272,7 @@ if __name__=='__main__':
     if lane not in LANES:raise SystemExit("Expected a configured queue")
     with (SETTINGS/(lane+".lock")).open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        Worker(lane,config(lane)).run()
+        worker=Worker(lane,config(lane))
+        for sig in (signal.SIGINT,signal.SIGTERM):
+            signal.signal(sig,worker.stop)
+        worker.run()

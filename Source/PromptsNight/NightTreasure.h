@@ -25,7 +25,7 @@ private:
         TWeakObjectPtr<ANightChest> Target;
         TWeakObjectPtr<UPointLightComponent> Glow;
         float Amount=0.f;
-        bool Clear=false;
+        bool Clear=false,Gold=false;
     };
     FPool Lamps[3];
     TWeakObjectPtr<ANightChest> Voice;

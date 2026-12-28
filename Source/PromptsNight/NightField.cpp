@@ -17,7 +17,7 @@ namespace Ink
 {
 void FUI::Vitals(ANightFighter* Who)
 {
-    const double X=L+45,Y=Y1-77,W=276;
+    const double X=HudLeft()+45,Y=Y1-77,W=276;
     auto Meter=[&](double Top,int Value,C Color,ESign Icon,float At,int Old)
     {
         const float Age=P.Time()-At;
@@ -51,6 +51,15 @@ void FUI::Vitals(ANightFighter* Who)
         for(int J=1;J<4;++J)Rect(X+43+W*.25*J,Top+5,2,24,Tint(Night,.41));
         Text(FString::FromInt(Value),X+336,Top+17,31,Paper,Tall,Left,65,2);
     };
+    if(Who->Downed)
+    {
+        Cut(X,Y-41,242,36,Tint(Night,.88),6,6);
+        Sign(Heal,X+22,Y-23,24,Red);
+        Text(TEXT("DOWNED"),X+45,Y-23,26,Paper,Tall);
+        Text(TEXT("HP"),X+205,Y-23,19,Red,Bold);
+        Meter(Y,Who->Health,Red,Heart,Who->HealthFlash,Who->HealthEcho);
+        return;
+    }
     Meter(Y-37,Who->Shield,Sea,Shield,Who->WardFlash,Who->WardEcho);
     Meter(Y,Who->Health,Who->Health>30?Lime:Red,Heart,Who->HealthFlash,Who->HealthEcho);
     Cut(X,Y-97,87,46,Tint(Night,.75),6,8);
@@ -95,14 +104,17 @@ void FUI::GunRack(ANightFighter* Who)
     const auto& Held=Who->Gear[Current];
     const auto& Class=NightRules::Gun(Current,Held.Variant);
     const auto Color=Hue(NightRules::TierColor(Held.Tier));
-    const double X=R-493,Y=Y1-119;
+    const double X=HudRight()-493,Y=Y1-119;
     const bool Tool=Who->UsingTool();
     const double U0=X-94,V0=Y-(Tool?10.:0.);
-    if(Tool)Cut(U0-3,V0-3,90,87,Paper,7,9);
-    Cut(U0,V0,84,81,Hue(0x152343,.94),7,7);
-    Cut(U0,V0+73,80,7,Sea,1,3);
-    HammerGlyph(*this,U0+42,V0+40,44.);
-    Text(TEXT("X"),U0+13,V0+14,15,Paper,Bold,Center);
+    if(!Who->Ride)
+    {
+        if(Tool)Cut(U0-3,V0-3,90,87,Paper,7,9);
+        Cut(U0,V0,84,81,Hue(0x152343,.94),7,7);
+        Cut(U0,V0+73,80,7,Sea,1,3);
+        HammerGlyph(*this,U0+42,V0+40,44.);
+        Text(TEXT("X"),U0+13,V0+14,15,Paper,Bold,Center);
+    }
     for(int J=0;J<5;++J)
     {
         bool On=!Tool && Current==J;
@@ -255,6 +267,7 @@ void FUI::Reticle(ANightFighter* Who)
             Line(O+V*9.,O+V*(18+14*Hit),3.3,Tone);
         }
         if(P.KillFlag)Text(TEXT("ELIMINATED"),800,572,32,Red,Tall,Center,0,2);
+        else if(P.KnockFlag)Text(TEXT("DOWNED"),800,572,32,Sun,Tall,Center,0,2);
     }
     const double Broken=P.Time()-P.BreakTime;
     if(!P.KillFlag && Broken<.82)
@@ -299,9 +312,62 @@ void FUI::Compass(ANightFighter* Who)
     Tri({793,Y+19},{807,Y+19},{800,Y+27},Lime,Lime,Lime);
     struct FPin {double Tip,At,Offset,Metres;int N;C Hue;};
     TArray<FPin,TInlineAllocator<4>> Pins;
+    struct FLanding {Point Tip,Label; double Metres; int N; C Hue;};
+    TArray<FLanding,TInlineAllocator<4>> Ground;
+    const auto* Owner=State.FindSeat(Book.PlayerId);
+    const Point Foot(Who->GetActorLocation());
+    auto Project=[&](FVector World,Point& Pixel)
+    {
+        if(!P.ProjectWorldLocationToScreen(World,Pixel,true))return false;
+        Pixel=(Pixel-Base)/S;
+        return true;
+    };
     auto Bearing=[&](Point Location,const FString& Id)
     {
-        const Point V=Location-Point(Who->GetActorLocation());
+        const Point V=Location-Foot;
+        const double Range=V.Size()*.01;
+        if(NightRules::GroundMarker(Foot,Location))
+        {
+            // Drop selections and live pings share the same horizontal map
+            // coordinates. Reconstruct the terrain (or water) under the tip.
+            const double Height=ANightIsland::Height(Location.X,Location.Y);
+            const FVector CenterPoint(Location,FMath::Max(0.,Height)+4.);
+            Point Dot;
+            if(!Project(CenterPoint,Dot) || Dot.X<L || Dot.X>R || Dot.Y<Y0 || Dot.Y>Y1)return;
+            const int N=SignalIndex(Id);
+            const C Hue=SignalColor(Id);
+            const FVector Up=Height>0.?ANightIsland::Normal(Location.X,Location.Y):FVector::UpVector;
+            FVector U,W;
+            Up.FindBestAxisVectors(U,W);
+            Point A,B;
+            // Project a tangent frame once. A gently pulsing ring follows
+            // the slope, while the pointer stays legible even at grazing angles.
+            if(Project(CenterPoint+U*62.,A) && Project(CenterPoint+W*62.,B))
+            {
+                A-=Dot;B-=Dot;
+                const double Width=FMath::Max(A.Size(),B.Size());
+                const double Scale=FMath::Clamp(Width,12.,48.)/FMath::Max(Width,.01)*(.96+.04*sin(T*4.));
+                Point Last=Dot+A*Scale;
+                for(int J=1;J<=24;++J)
+                {
+                    const double Phase=J*UE_DOUBLE_TWO_PI/24.;
+                    const Point Next=Dot+(A*cos(Phase)+B*sin(Phase))*Scale;
+                    Line(Last,Next,4.,Tint(Night,.5));
+                    Line(Last,Next,2.,Tint(Hue,.9));
+                    Last=Next;
+                }
+            }
+            Point Badge(FMath::Clamp(Dot.X,L+49.,R-49.),FMath::Clamp(Dot.Y-65.,Y0+156.,Y1-142.));
+            if(FMath::Abs(Badge.X-800.)<96. && FMath::Abs(Badge.Y-450.)<61.)Badge.X=Badge.X<800.?692.:908.;
+            for(int K=0;K<Ground.Num();++K)
+            {
+                if(!Ground.ContainsByPredicate([&](const FLanding& Other){
+                    return FMath::Abs(Other.Label.X-Badge.X)<92. && FMath::Abs(Other.Label.Y-Badge.Y)<35.;}))break;
+                Badge.Y+=Dot.Y<Y0+296.?36.:-36.;
+            }
+            Ground.Add({Dot,Badge,Range,N,Hue});
+            return;
+        }
         const double Course=FMath::RadiansToDegrees(atan2(V.Y,V.X));
         const double Offset=FMath::FindDeltaAngleDegrees(Yaw,Course);
         const double HX=800+5.6*FMath::Clamp(Offset,-57.,57.);
@@ -336,7 +402,25 @@ void FUI::Compass(ANightFighter* Who)
         Disk(Tip.X,Tip.Y,4.8,Night);
         Disk(Tip.X,Tip.Y,3.,PinSpot.Hue);
     }
-    const auto* Owner=State.FindSeat(Book.PlayerId);
+    for(const FLanding& Spot:Ground)
+    {
+        Line(Spot.Tip,Spot.Label,4.5,Tint(Night,.8));
+        Line(Spot.Tip,Spot.Label,2.,Spot.Hue);
+        Disk(Spot.Tip.X,Spot.Tip.Y,6.,Night);
+        Disk(Spot.Tip.X,Spot.Tip.Y,4.,Spot.Hue);
+    }
+    for(const FLanding& Spot:Ground)
+    {
+        const double X=Spot.Label.X,At=Spot.Label.Y;
+        Box(X-43.,At-15.,86.,30.,Tint(Night,.9),11.);
+        if(Owner && Owner->Team)
+        {
+            Disk(X-26.,At,10.6,Spot.Hue);
+            Text(FString::FromInt(Spot.N+1),X-26.,At,17,Night,Tall,Center,14.);
+        }
+        else Sign(Pin,X-26.,At,21.,Spot.Hue);
+        Text(FString::Printf(TEXT("%.0f m"),Spot.Metres),X+11.,At,18,Spot.Hue,Bold,Center,51.);
+    }
     for(const FPin& Mark:Pins)
     {
         const double At=Y+69.,HX=Mark.At;
@@ -357,8 +441,8 @@ void FUI::Compass(ANightFighter* Who)
             FString::Printf(TEXT("%.0f m"),Mark.Metres);
         Text(Range,HX+11.,At,18,Mark.Hue,Bold,Center,60.);
     }
-    // Hide names in arm's reach and never mark a rival on account of a
-    // friendship. All squadmates are replicated, even outside weapon range.
+    // Keep living squadmates labelled at every range. Friend status alone
+    // never discloses the position of a rival.
     const auto* Me=State.FindSeat(Book.PlayerId);
     if(!Me || !Me->Team || P.Watching)return;
     struct FAlly {Point Tip,At; double Width,Alpha; C Tone; int N; FString Name;};
@@ -366,17 +450,25 @@ void FUI::Compass(ANightFighter* Who)
     for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
     {
         if(*It==Who || It->Bot || !It->Alive() || !State.Squad(Book.PlayerId,It->User))continue;
-        const double Range=(It->GetActorLocation()-Who->GetActorLocation()).Size();
-        if(Range<=3200.)continue;
+        const FVector Root=It->GetActorLocation();
         Point ScreenPoint;
-        if(!P.ProjectWorldLocationToScreen(It->GetActorLocation()+FVector(0,0,160),ScreenPoint,true))continue;
-        const Point Label=(ScreenPoint-Base)/S;
-        if(Label.X<L+58 || Label.X>R-58 || Label.Y<Y0+91 || Label.Y>Y1-19)continue;
-        const double Alpha=FMath::SmoothStep(3200.,4200.,Range);
-        const C Tone=Tint(SignalColor(It->User),Alpha);
-        const double Width=FMath::Min(213.,Measure(It->Alias,19,Bold).X+18.);
+        if(!P.ProjectWorldLocationToScreen(Root+FVector(0,0,It->Ride?112.:134.),ScreenPoint,true))continue;
+        Point Label=(ScreenPoint-Base)/S;
+        if(Label.X<L || Label.X>R || Label.Y>Y1)continue;
+        if(Label.Y<Y0)
+        {
+            // At touching distance the head can be above the top of the view.
+            // Keep its label visible as long as some of the body is on screen.
+            if(!P.ProjectWorldLocationToScreen(Root-FVector(0,0,65.),ScreenPoint,true) ||
+               (ScreenPoint.Y-Base.Y)/S<Y0)continue;
+        }
+        Label.Y=FMath::Clamp(Label.Y,Y0+91.,Y1-19.);
+        constexpr double Alpha=1.;
+        const C Tone=Tint(It->Downed?Red:SignalColor(It->User),Alpha);
+        const FString LabelText=It->Downed?TEXT("+  ")+It->Alias+TEXT("  ·  ")+FString::FromInt(It->Health):It->Alias;
+        const double Width=FMath::Min(251.,Measure(LabelText,19,Bold).X+18.);
         const double X=FMath::Clamp(Label.X,L+Width*.5+12.,R-Width*.5-12.);
-        Allies.Add({Label,Point(X,Label.Y-26.),Width,Alpha,Tone,SignalIndex(It->User),It->Alias});
+        Allies.Add({Label,Point(X,Label.Y-26.),Width,Alpha,Tone,SignalIndex(It->User),LabelText});
     }
     // Place the lowest marker first and lift the rest over it. Draw all of
     // the pointers below the type so a close formation stays readable.
@@ -467,7 +559,7 @@ void FUI::InGame()
         }
     }
     if(P.InputMap)return;
-    if(!Who->Ride && Who->PullProgress()<0)Reticle(Who);
+    if(!Who->Downed && (!Who->Ride || (Who->Passenger() && !Who->UsingTool())) && Who->PullProgress()<0)Reticle(Who);
     // An amber, notched wave for gunfire, outside the red damage arc.
     // The pulse decays in place relative to the compass as the viewer turns.
     if(P.Hearing.Get()==Who)
@@ -495,7 +587,7 @@ void FUI::InGame()
         if(Kick>.04)Arc(800,450,Radius-12.+5.*Kick,Tint(Core,Kick*Alpha),A-.01,A+.01,2.8);
     }
     Vitals(Who);
-    if(!Who->Gliding && !Who->Ride)GunRack(Who);
+    if(!Who->Downed && !Who->Gliding && (!Who->Ride || (Who->Passenger() && !Who->UsingTool())))GunRack(Who);
     MapPanel(Who,false);
     Compass(Who);
     if(P.DisplayOptions.Current.Counter)
@@ -503,15 +595,66 @@ void FUI::InGame()
         const int Fps=P.DisplayOptions.SampleRate(GFrameCounter,FPlatformTime::Seconds());
         if(Fps>0)
         {
-            const double X=R-317.,Y=Y0+53.;
+            const double X=HudRight()-313.,Y=Y0+91.;
             Box(X-48.,Y-16.,96.,32.,Tint(Night,.72),7);
             Text(FString::Printf(TEXT("%d FPS"),Fps),X,Y,17,Paper,Bold,Center,84.);
         }
     }
-    auto X=L+41,Y=Y0+47;
-    Portrait(Who->Skin,X,Y-17,52);
-    Text(Who->Alias,X+69,Y,23,Paper,Bold,Left,248,2);
-    Text(Book.Title(Who->Skin),X+69,Y+27,18,Sea,Bold,Left,242,1.7);
+    auto X=HudLeft()+41,Y=Y0+47;
+    const FNightSeat* MySeat=State.FindSeat(Book.PlayerId);
+    if(MySeat && MySeat->Team && State.Roster.ContainsByPredicate([&](const auto& Seat)
+        {return Seat.User!=Book.PlayerId && Seat.Team==MySeat->Team;}))
+    {
+        // Keep stable party order and match the color numbers used on pings.
+        // An eliminated pawn stays in the list while spectating or waiting
+        // for an ambulance. Do not substitute the spectated player's squad.
+        int Slot=0;
+        for(const FNightSeat& Seat:State.Roster)
+        {
+            if(Seat.Team!=MySeat->Team || Slot==4)continue;
+            const ANightFighter* Mate=nullptr;
+            for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
+                if(!It->Bot && It->User==Seat.User){Mate=*It;break;}
+            const bool Dead=Mate && !Mate->Alive();
+            const bool Down=Mate && Mate->Downed && !Dead;
+            const bool Me=Seat.User==Book.PlayerId;
+            const C Muted=Hue(0x969fac);
+            const C Tone=Dead?Muted:Down?Red:SignalColor(Seat.User);
+            const double Top=Y0+23.+Slot*58.;
+            const double Bar=X+55,Span=187.;
+            Cut(X-9,Top,321,53,Tint(Night,Dead?.54:.79),7,7);
+            Portrait(Seat.Skin,X,Top+7,39);
+            if(Dead)Box(X-3,Top+4,45,45,Hue(0x3c424c,.81),9);
+            Disk(X+39,Top+41,12,Night);
+            Disk(X+39,Top+41,10,Tone);
+            Text(FString::FromInt(Slot+1),X+39,Top+41,16,Night,Tall,Center);
+            Text(Seat.Alias,Bar,Top+16,19,Dead?Muted:Me?Lime:Paper,Bold,Left,Span-3);
+            if(Mate && !Dead)
+            {
+                const C HP=Down?Red:Lime;
+                Rect(Bar,Top+30,Span,5,Tint(Paper,.18));
+                Rect(Bar,Top+37,Span,9,Tint(Paper,.18));
+                if(Mate->Shield>0)Rect(Bar,Top+30,Span*Mate->Shield/100.,5,Sea);
+                Rect(Bar,Top+37,Span*Mate->Health/100.,9,HP);
+                Sign(Down?Heal:Heart,X+258,Top+36,16,HP);
+                if(Down)Text(TEXT("DOWN"),X+300,Top+13,15,Red,Tall,Right);
+                Text(FString::FromInt(Mate->Health),X+300,Top+36,21,Paper,Tall,Right,32);
+            }
+            else
+            {
+                Rect(Bar,Top+35,Span,6,Tint(Muted,.28));
+                Text(Dead?TEXT("OUT"):TEXT("…"),X+300,Top+27,19,Muted,Tall,Right);
+            }
+            ++Slot;
+        }
+        Y+=Slot*58.-91.;
+    }
+    else
+    {
+        Portrait(Who->Skin,X,Y-17,52);
+        Text(Who->Alias,X+69,Y,23,Paper,Bold,Left,248,2);
+        Text(Book.Title(Who->Skin),X+69,Y+27,18,Sea,Bold,Left,242,1.7);
+    }
     int Count=0;
     for(int I=State.Feed.Num()-1;I>=0;--I)
     {
@@ -551,10 +694,20 @@ void FUI::InGame()
         Text(TEXT("←   →   Switch player        Esc   Results"),800,Y1-65,19,Paper,Bold,Center);
         return;
     }
+    if(Who->Downed)
+    {
+        Cut(536,Y1-114,528,70,Tint(Night,.9),9,8);
+        Sign(Heal,575,Y1-80,39,Red);
+        Text(TEXT("Crawl to a teammate for a revive"),615,Y1-94,23,Paper,Bold,Left,420);
+        Text(TEXT("Middle click to ping for help"),615,Y1-65,18,Sea,Normal,Left,420);
+        return;
+    }
     if(auto* Car=Who->Ride.Get())
     {
-        const double At=R-369,Top=Y1-148;
-        Cut(At,Top,322,113,Tint(Night,.86),12,10);
+        const bool HasRack=Who->Passenger() && !Who->UsingTool();
+        const bool Driver=Car->Driver==Who;
+        const double At=HudRight()-369,Top=Y1-(HasRack?386.:Driver?188.:148.);
+        Cut(At,Top,322,Driver?153:113,Tint(Night,.86),12,10);
         Text(FString::FromInt(FMath::RoundToInt(FMath::Abs(Car->Speed())*.036)),At+18,Top+37,54,Sun,Tall,Left,85);
         Text(TEXT("km/h"),At+98,Top+46,19,Paper,Bold);
         const TCHAR* Surface=Car->Airborne()?TEXT("AIR"):Car->Traction()>.72f?TEXT("PAVED"):
@@ -563,8 +716,13 @@ void FUI::InGame()
         Text(FString::Printf(TEXT("%s  %d/%d"),Car->ModelName(),Car->Aboard(),Car->Seats()),At+296,Top+25,23,Paper,Tall,Right,152);
         Cut(At+170,Top+47,126,10,Tint(Paper,.19),3,3);
         if(Car->HP>0)Cut(At+170,Top+47,126.*Car->HP/Car->MaxHP,10,Car->HP<134?Red:Lime,3,3);
-        if(Car->Driver==Who)
+        if(Driver)
         {
+            const auto Power=Car->Resting()?Sun:Car->Boosting()?Lime:Sea;
+            Key(TEXT("Shift"),At+55,Top+125,78,28);
+            Text(Car->Resting()?TEXT("Rest"):TEXT("Boost"),At+106,Top+125,18,Power,Bold);
+            Cut(At+174,Top+118,122,14,Tint(Paper,.19),3,4);
+            if(Car->Fuel()>.005f)Cut(At+174,Top+118,122*Car->Fuel(),14,Power,3,4);
             Key(TEXT("Space"),At+55,Top+86,78,28);
             Text(TEXT("Brake"),At+106,Top+86,18,Paper,Bold);
         }
@@ -580,12 +738,40 @@ void FUI::InGame()
         Text(TEXT("Steer to land"),759,Y1-149,23,Paper);
     }
     else if(Who->IsAiming || Who->LocalZoom>.1f)return;
-    else if(const FNightUse Interact(*Who);Interact.Chest)
+    else if(const FNightUse Interact(*Who);Interact.Patient)
+    {
+        Cut(876,473,304,78,Tint(Night,.92),9,11);
+        Key(TEXT("E"),914,512,40,40);
+        Text(TEXT("REVIVE"),950,497,25,Lime,Tall);
+        Text(Interact.Patient->Alias,950,527,18,Paper,Bold,Left,201);
+    }
+    else if(const auto* Van=Interact.Van)
+    {
+        const bool Holding=Van->Active() && Van->Medic==Who;
+        const auto* Mate=Van->Active()?Van->Patient.Get():ANightAmbulance::PatientFor(*Who);
+        const int Seconds=FMath::CeilToInt(Van->Wait());
+        const bool Can=Mate && !Seconds && (!Van->Active() || Holding);
+        const float Portion=Van->Progress();
+        Cut(865,477,336,94,Tint(Night,.92),10,11);
+        if(Can)Key(TEXT("E"),905,519,40,40);
+        else Sign(Heal,905,519,34,Seconds?Soft:Sea);
+        Text(Seconds?TEXT("RECHARGING"):Van->Active()?(Holding?TEXT("BRINGING BACK"):TEXT("IN USE")):Can?TEXT("HOLD TO REVIVE"):TEXT("AMBULANCE"),
+             942,502,24,Can?Lime:Sea,Tall,Left,227);
+        FString Info=Seconds?FString::Printf(TEXT("Ready in %d s"),Seconds):
+            Mate?Mate->Alias+FString::Printf(TEXT("   ·   %d s"),FMath::CeilToInt32((1.-Portion)*ANightAmbulance::HoldTime)):
+            TEXT("No teammate to return");
+        Text(Info,942,532,18,Paper,Bold,Left,232);
+        Cut(893,552,278,7,Tint(Paper,.2),2,2);
+        const double Fill=Seconds?1.-Van->Wait()/ANightAmbulance::Recharge:Portion;
+        if(Fill>0.)Cut(893,552,278*Fill,7,Seconds?Sea:Lime,2,2);
+    }
+    else if(Interact.Chest)
     {
         Cut(876,473,292,78,Tint(Night,.92),9,11);
         Key(TEXT("E"),914,512,40,40);
-        Text(TEXT("OPEN CHEST"),950,497,25,Hue(0xffca60),Tall,Left,192);
-        Text(TEXT("Weapon + supplies"),950,527,18,Paper,Normal,Left,185);
+        const bool Gold=Interact.Chest->IsLegendary();
+        Text(Gold?TEXT("LEGENDARY CHEST"):TEXT("OPEN CHEST"),950,497,25,Hue(Gold?0xffe16b:0xffca60),Tall,Left,202);
+        Text(Gold?TEXT("Epic or Legendary"):TEXT("Weapon + supplies"),950,527,18,Paper,Normal,Left,193);
     }
     else if(auto* Car=Interact.Car)
     {
@@ -637,7 +823,9 @@ void FUI::InGame()
     }
     else if(Book.ShowHints && State.BattleSeconds()<31. && !Who->IsAiming)
     {
-        Text(TEXT("E  Loot    Hold E  Swap    R  Reload    M  Map"),800,Y1-42,18,Paper,Bold,Center,540,1.8);
+        const double Mid=(HudLeft()+428.+HudRight()-604.)*.5;
+        Text(TEXT("E  Loot     Hold E  Swap"),Mid,Y1-81,18,Paper,Bold,Center,266,1.8);
+        Text(TEXT("R  Reload     M  Map"),Mid,Y1-54,18,Paper,Bold,Center,266,1.8);
     }
 }
 
@@ -654,6 +842,7 @@ void FUI::Result()
         Rect(L,Y0,R-L,Y1-Y0,Tint(Night,Shade));
         return;
     }
+    if(P.ShowReport && !P.ReportRows.IsEmpty()){MatchReport();return;}
     const bool Solo=P.GetNetMode()==NM_Standalone;
     const auto* Look=Book.Find(P.ReviewKey);
     const bool Kept=Look && Look->Kept();
@@ -670,12 +859,20 @@ void FUI::Result()
     if(Won)Text(TEXT("YOU WIN"),X,Y+225,71,Lime,Tall,Left,480,3);
     else Text(TEXT("Eliminated by ")+P.Reason,X,Y+213,26,Paper,Bold,Left,530,2);
     Sign(Target,X+16,Y+289,29,Sea);
-    Text(FString::Printf(TEXT("%d %s"),P.Eliminations,P.Eliminations==1?TEXT("elimination"):TEXT("eliminations")),X+44,Y+289,23,Paper,Bold,Left,355,1.8);
-    Box(X-4,476,491,143,Tint(Night,.87),22);
-    Portrait(P.ReviewKey,X+14,494,105);
-    Sign(Kept?Crown:Shuffle,X+162,517,29,Kept?Sun:Sea);
-    Text(Kept?TEXT("YOURS TO KEEP"):TEXT("IN THE BLENDER"),X+187,517,25,Kept?Sun:Sea,Tall);
-    Text(Book.Title(P.ReviewKey),X+149,568,38,Paper,Bold,Left,303);
+    Text(FString::Printf(TEXT("%d %s"),P.Eliminations,P.Eliminations==1?TEXT("elimination"):TEXT("eliminations")),X+44,Y+289,23,Paper,Bold,Left,179,1.8);
+    if(!P.ReportRows.IsEmpty())
+    {
+        const auto& Row=P.ReportRows[0];
+        Text(FString::Printf(TEXT("·   %d damage   ·   %s accuracy"),Row.Damage,*Row.Accuracy()),
+             X+230,Y+289,20,Sea,Bold,Left,347,1.8);
+        Button(TEXT("report"),P.ReportRows.Num()>1?TEXT("SQUAD STATS"):TEXT("MATCH STATS"),X,613,349,61,false,List);
+        Key(TEXT("Tab"),X+405,644,61,34);
+    }
+    Box(X-4,461,491,130,Tint(Night,.87),22);
+    Portrait(P.ReviewKey,X+14,473,105);
+    Sign(Kept?Crown:Shuffle,X+162,499,29,Kept?Sun:Sea);
+    Text(Kept?TEXT("YOURS TO KEEP"):TEXT("IN THE BLENDER"),X+187,499,25,Kept?Sun:Sea,Tall);
+    Text(Book.Title(P.ReviewKey),X+149,549,38,Paper,Bold,Left,303);
     if(End&&!Won)
     {
         Box(R-444,Y0+37,397,77,Tint(Night,.83),14);

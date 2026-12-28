@@ -10,7 +10,6 @@
 #include "Interfaces/IHttpResponse.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Misc/FileHelper.h"
-#include "Misc/NetworkVersion.h"
 #include "Engine/World.h"
 
 using namespace NightRemote;
@@ -27,11 +26,6 @@ FString FNightReply::Error() const
 void UNightOnline::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    // 0.5.1 only changes presentation and host decisions. Keep wire 2's
-    // native UE handshake so friends can patch between games independently.
-    // Explicit opt-in: future versions do not inherit this compatibility.
-    if(FNetworkVersion::GetProjectVersion()==TEXT("0.5.1"))
-        FNetworkVersion::SetProjectVersion(TEXT("0.5.0"));
     Collection.InitializeDependency<UNightBook>();
     Book=GetGameInstance()->GetSubsystem<UNightBook>();
 }
@@ -193,6 +187,7 @@ void UNightOnline::Pump(ANightPilot& Local)
 
 void UNightOnline::Accepted(const Json& User)
 {
+    StagedLab=Flag(User,TEXT("motionLab"));
     StagedId=Str(User,TEXT("id"));
     StagedName=UNightBook::Clean(Str(User,TEXT("username")),18);
     IdentityPending=Hex(StagedId,32) && StagedName.Len()>=3;
@@ -207,6 +202,8 @@ void UNightOnline::ChangeIdentity(ANightPilot& Local)
         Error(TEXT("Could not open the account locker. Your previous save is unchanged."));
         return;
     }
+    LabAllowed=StagedLab;
+    StagedLab=false;
     Account=StagedId;
     Username=StagedName;
     LastError.Reset();
@@ -240,6 +237,7 @@ void UNightOnline::Reset(bool Erase)
     Jobs.Reset();Inventory.Reset();Acquired.Reset();Verified.Reset();RetryAssets.Reset();PendingScores.Reset();
     BlenderPick.Reset();Downloading.Reset();LockerReady=LockerSync=Drawing=OwnTrial=false;
     NewJob.Reset();NewPrompt.Reset();ReservedSkin.Reset();PendingEquip.Reset();
+    LabAllowed=StagedLab=false;
     Account.Reset();Username.Reset();StagedId.Reset();StagedName.Reset();
     ReturnToParty=AuthExpired=Queued=Online=Waiting=Requesting=WorkerReady=CanPay=Submitting=Probe=Opening=false;
     Polling=Fetching=Publishing=AssetBusy=SocialLoaded=false;
@@ -321,7 +319,7 @@ void UNightOnline::Social()
     const int Sequence=++Snapshot;
     Polling=true;
     const double Now=FPlatformTime::Seconds();
-    const bool Fast=Queued || Matched() || (Self() && Self()->Ready);
+    const bool Fast=Queued || Matched() || (InParty() && LocalGame()) || (Self() && Self()->Ready);
     NextSocial=Now+(Fast?1.:LocalGame()?3.8:12.);
     Call(TEXT("/v1/social?game=1"),nullptr,[this,Sequence](const FNightReply& R)
     {
@@ -353,6 +351,20 @@ void UNightOnline::ReceiveSocial(const Json& Data)
             Entry.Ready=Flag(V,TEXT("ready"));
             Entry.Online=Flag(V,TEXT("online"));
             Entry.Skin=Str(V,TEXT("skin"));
+            if(FCString::Strcmp(Key,TEXT("party"))==0 && Entry.Id!=Account && !Entry.Skin.IsEmpty())
+            {
+                if(!UNightBook::IsTrialKey(Entry.Skin)){Entry.Skin.Reset();continue;}
+                if(UWardrobe::IsHouse(Entry.Skin))continue;
+                FNightJob Costume=Inventory.FindRef(Entry.Skin);
+                Costume.Id=Entry.Skin;
+                Costume.Title=UNightBook::Clean(Str(V,TEXT("title")),32);
+                Costume.Digest=Str(V,TEXT("digest"));
+                Costume.Portrait=Str(V,TEXT("portrait"));
+                if(Costume.Stage.IsEmpty() && Costume.Ownership.IsEmpty())Costume.Stage=TEXT("rival");
+                if(!Hex(Costume.Digest,64) || !Hex(Costume.Portrait,64) || Costume.Title.IsEmpty())
+                    Entry.Skin.Reset();
+                else Remember(Costume);
+            }
         }
         return Out;
     };
@@ -372,8 +384,15 @@ void UNightOnline::ReceiveSocial(const Json& Data)
         if(Str(Match,TEXT("id"))==MatchId && Flag(Match,TEXT("hosting")))ReadyToHost=true;
     }
     else if(Matched() && !Departing && !StartedRound)Failed(TEXT("The match was closed. Rejoin from Multiplayer."));
-    if(!Matched() && !Queued && !Requesting && Self() && Self()->Ready &&
-       (Self()->Skin!=Book->Selected || !LocalGame()))PartyAction(TEXT("ready"),{},false);
+    if(!Matched() && !Queued && !Requesting && Self() && Book)
+    {
+        // Publish changes even for a leader who never presses Ready. A
+        // preview is always unready and must pass the same locker check.
+        const bool Changed=Self()->Skin!=Book->Selected;
+        if((Self()->Ready && (Changed || !LocalGame())) ||
+           (InParty() && LocalGame() && Changed && SkinReady()))
+            PartyAction(TEXT("ready"),{},false);
+    }
 }
 void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
 {
@@ -399,7 +418,7 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
     if(System)Body->SetStringField(TEXT("match"),MatchId);
     const FString Expected=MatchId;
     // Wire 2 adds weapon variants to replicated inventory and gunshots.
-    Call(TEXT("/v1/party?game=1&wire=2"),Body,[this,Action,Expected](const FNightReply& R)
+    Call(TEXT("/v1/party?game=1&wire=3"),Body,[this,Action,Expected](const FNightReply& R)
     {
         Requesting=false;
         NextSocial=0.;

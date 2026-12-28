@@ -5524,7 +5524,34 @@ int FNightAnimator::Advance(const FNightRig& Rig,const FNightDrive& D,float Dt,F
     if(SupportStep>=0.f)SupportBody(Rig,D,Out,SupportStep);
     if(SupportStep>=0.f)
     {
-        StuntPose(Rig,D,Out,SupportStep);
+        if(D.Passenger && D.Seated && Visual>=0)
+        {
+            // Seat only the supporting limbs. The original weapon pose
+            // (including the reload hand, wrists and both grips) swivels
+            // as a unit above it. Offset outside the adjacent seat.
+            FNightFrame Seat=Out;
+            StuntPose(Rig,D,Seat,SupportStep);
+            const Quat TurnSeat(Point::UpVector,FMath::DegreesToRadians(D.SeatYaw));
+            Point Perch=Seat.Root;
+            Perch.Y-=D.Inboard*(Rig.IsHuman()?21.f:36.f);
+            Perch.Z+=Rig.IsHuman()?17.f:26.f;
+            Out.Prop=Perch+TurnSeat.RotateVector(Out.Prop-Out.Root);
+            Out.PropRotation=(TurnSeat*Out.PropRotation).GetNormalized();
+            Out.Root=Perch;
+            Out.Rotations[0]=(TurnSeat*Out.Rotations[0]).GetNormalized();
+            if(Rig.IsHuman() || Rig.IsHound())
+            {
+                const Quat Back=Out.Rotations[0].Inverse()*Seat.Rotations[0];
+                for(int J=1;J<Rig.Parents.Num();++J)
+                {
+                    int ChainBase=J;
+                    while(Rig.Parents[ChainBase]>0)ChainBase=Rig.Parents[ChainBase];
+                    if(Rig.Names[ChainBase]!=TEXT("hipL") && Rig.Names[ChainBase]!=TEXT("hipR"))continue;
+                    Out.Rotations[J]=J==ChainBase?(Back*Seat.Rotations[J]).GetNormalized():Seat.Rotations[J];
+                }
+            }
+        }
+        else StuntPose(Rig,D,Out,SupportStep);
         if(Rig.IsOctopus() && D.Climb<0.f && !D.Seated)ShapeCoils(Rig,D,Out,SupportStep);
         // At the two ends of a slide the take has zero weight. The actual
         // skin, including late grip roll, still has to clear the bank.
@@ -5592,7 +5619,7 @@ int FNightAnimator::Advance(const FNightRig& Rig,const FNightDrive& D,float Dt,F
         }
     }
     First=false;
-    return D.Seated || D.Climb>=0?INDEX_NONE:Visual;
+    return (D.Seated && !D.Passenger) || D.Climb>=0?INDEX_NONE:Visual;
 }
 
 const TCHAR* FNightDrive::MalletLabel(int Index)
