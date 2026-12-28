@@ -1,4 +1,5 @@
 #include "NightBuggy.h"
+#include "HAL/IConsoleManager.h"
 #include "NightProfiling.h"
 #include "NightEvents.h"
 #include "NightMotorArt.h"
@@ -28,6 +29,8 @@
 
 namespace
 {
+    TAutoConsoleVariable<int32> WheelPrediction(TEXT("Night.WheelPrediction"),0,
+        TEXT("Try bounded local steering replay using the server's input cursor. Falls back to normal replay."));
     using V=FVector;
     const V Nose(0,0,79);
 
@@ -386,6 +389,7 @@ void ANightBuggy::OnRep_Driver()
     PrimaryActorTick.UpdateTickIntervalAndCoolDown(0.f);
     AtRest=0;
     History.Reset();
+    WheelHistory.Reset();
     Inputs.Reset();
     Correction.Reset();
     if(GetNetMode()!=NM_DedicatedServer && FApp::CanEverRender())
@@ -402,6 +406,13 @@ void ANightBuggy::PredictPedals(uint8 Buttons,uint16 Ticket,uint16& Clock,uint16
     History.Record(Ticket,Pedals);
     Clock=NightWheelTime(History.LocalTime);
     Held=History.HeldMs();
+    // Keep the original timeline warm for fallback and mid-ride switches.
+    if(WheelPrediction.GetValueOnGameThread())
+    {
+        if(!WheelHistory)WheelHistory=MakeUnique<FNightWheelHistory>();
+        WheelHistory->Record(Ticket,Pedals,History.LocalTime);
+    }
+    else WheelHistory.Reset();
 }
 void ANightBuggy::QueuePedals(uint8 Buttons,uint16 Ticket,uint16 Clock,uint16 Held)
 {
@@ -1246,8 +1257,21 @@ void ANightBuggy::OnRep_Motor()
                 Span-=Step;
             }
         };
-        const bool Replayed=Predict && Driver->DriveTicket==History.Ticket &&
-            History.Replay(Motor.Ticket,Motor.Through,Replay);
+        const bool LocalSeat=Predict && Driver->DriveTicket==History.Ticket;
+        bool Replayed=false;
+        if(LocalSeat && WheelHistory && WheelPrediction.GetValueOnGameThread())
+        {
+            // Through wraps every 65.536 seconds. A negative age means the
+            // host is ahead. Use the ordinary replay in that case.
+            const int16 Age=int16(NightWheelTime(History.LocalTime)-Motor.Through);
+            Replayed=WheelHistory->Replay(Motor.Ticket,Age,History.LocalTime,Replay);
+#if !UE_BUILD_SHIPPING
+            static const bool Trace=FParse::Param(FCommandLine::Get(),TEXT("NightDriveTrace"));
+            if(Trace)UE_LOG(LogTemp,Display,TEXT("Night steering replay ticket %d age %d generated %d"),
+                int(Motor.Ticket),int(Age),int(Replayed));
+#endif
+        }
+        if(LocalSeat && !Replayed)Replayed=History.Replay(Motor.Ticket,Motor.Through,Replay);
         if(!Replayed)
         {
             // Observers have no local wheel history. Extend just to the

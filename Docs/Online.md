@@ -181,6 +181,10 @@ Each run uses separate profiles and a loopback listen host. The two lagged runs 
 
 ### Testing cars under latency
 
+For opt-in guest prediction, immediate wheel flushing and brake refresh,
+see [vehicle replay options and benchmarks](WheelPrediction.md). The
+two-client driving relay there works with the built-in Sol skin.
+
 The [driving test](../Tools/Network/driving.py) measures how much the displayed car moves beyond the distance implied by its wheels. The result estimates the size of a visible correction. It cannot measure distance to the host's copy of the car. The `long` profile adds 145 ms of delay with 25 ms of variation and 2% packet loss in each direction.
 
 The [crew test](../Tools/check_crew.py) runs four clients for the shared ride. On a memory-constrained Mac, use `--ride-views --ride-cameras 0 1` in one run, then `--ride-views --ride-cameras 2 3` with a fresh tag. All four clients still play in each run. Only the specified cameras render. The indices refer to clients, so a passenger may ride in a different seat in the next run. For simultaneous coverage, replace `--ride-cameras` and its indices with `--render-host --render-guests`.

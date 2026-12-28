@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "NightMotorPrediction.h"
+#include "NightWheelHistory.h"
 #include "NightRebound.h"
 #include "NightSoundDrive.h"
 #include "NightBuggy.generated.h"
@@ -163,6 +164,7 @@ private:
     float Stowed=0,Folded[4]{};
     FNightSteeringBuffer Inputs;
     FNightSteeringHistory History;
+    TUniquePtr<FNightWheelHistory> WheelHistory;
     FNightMotorSmoothing Correction;
     float LastPedals=0;
     uint8 Pedals=0;

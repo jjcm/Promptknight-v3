@@ -8,6 +8,8 @@
 #include "NightAnimator.h"
 #include "NightChest.h"
 #include "NightBuggy.h"
+#include "Engine/NetConnection.h"
+#include "HAL/IConsoleManager.h"
 #include "NightFighter.h"
 #include "NightBook.h"
 #include "NightOnline.h"
@@ -30,6 +32,10 @@
 
 namespace NightKeys
 {
+    static TAutoConsoleVariable<int32> FlushWheel(TEXT("Night.WheelFlush"),0,
+        TEXT("Flush the guest connection after a wheel RPC. May send other queued data too."));
+    static TAutoConsoleVariable<int32> RepeatBrake(TEXT("Night.BrakeRefresh"),0,
+        TEXT("Resample guest controls on the next controls tick after a brake press."));
     static const FKey Digits[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight};
     static_assert(UE_ARRAY_COUNT(Digits)==NightDestinations::FortCount);
     static int GetDigit(const FKey& Key,int Count=5)
@@ -48,6 +54,10 @@ void ANightPilot::SendWheel(ANightFighter& Who,uint8 Buttons)
     uint16 Clock=0,Held=0;
     if(!HasAuthority())Who.Ride->PredictPedals(Buttons,Who.DriveTicket,Clock,Held);
     ServerWheel(Buttons,Who.DriveTicket,++DriveSequence,Clock,Held);
+    if(!HasAuthority() && NightKeys::FlushWheel.GetValueOnGameThread())
+    {
+        if(auto* Connection=GetNetConnection())Connection->FlushNet(false);
+    }
 }
 void ANightPilot::ServerWheel_Implementation(uint8 Buttons,uint16 Ticket,uint16 Sequence,uint16 Clock,uint16 Held)
 {
@@ -246,8 +256,10 @@ void ANightPilot::FieldControls(float Dt)
         const bool Driving=F->Ride->Driver==F;
         if(Driving && (Keys!=LastPedals || PedalTimer<=0))
         {
-            // Repeat transitions promptly. Ordinary heartbeats are cheaper.
-            PedalTimer=Keys!=LastPedals?.016f:.05f;
+            // Poll again with live keys. Never replay a cached brake after release.
+            const bool Refresh=NightWheelPolicy::Repeat(LastPedals!=255 && (LastPedals&ANightBuggy::Brake),
+                (Keys&ANightBuggy::Brake)!=0,!HasAuthority(),NightKeys::RepeatBrake.GetValueOnGameThread()!=0);
+            PedalTimer=Refresh?0.f:(Keys!=LastPedals?.016f:.05f);
             LastPedals=Keys;
             SendWheel(*F,Keys);
         }
