@@ -6,8 +6,8 @@ import numpy as np
 import hammer_motion as bake
 
 
-def measure(role,take='swing',count=24000,save=False):
-    tracks,meta,_=bake.solve(role,take,save=save)
+def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=()):
+    tracks,meta,_=bake.solve(role,take,save=save,cuffs=cuffs)
     a=tracks[0][0].a
     m=a.surface()
     ids=np.unique(np.round(np.linspace(0,len(m['v'])-1,min(len(m['v']),count))).astype(int))
@@ -44,6 +44,10 @@ def measure(role,take='swing',count=24000,save=False):
                     d=rod[m]
                     contacts[limb].append((float(d.min()),float((d< -1.).mean())))
             rod[hand]=np.inf
+            if conflicts is not None and a.kind=='biped' and ((rod < -.3).any() or (barrel <= 0).any()):
+                # The shell around a collision protects adjacent vertices as
+                # they enter and leave the dangerous part of a strike.
+                conflicts.update(ids[(rod<.12)|(barrel<.4)].tolist())
             foot=p.transfer[2]+p.weapon[2]+65.*p.weaponS*p.weaponR[2,2]-p.weaponS*(
                 21.*abs(p.weaponR[2,0])+12.4*np.hypot(*p.weaponR[2,1:3]))
             head.append((float(barrel.min()),a.names[part[barrel.argmin()]],j))

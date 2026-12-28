@@ -37,8 +37,9 @@ def extract(work,photo,key,output):
         raw=torch.load(master,map_location='cpu',weights_only=True)
         points,faces=mesh.vertices.cpu(),mesh.faces.cpu()
         old=raw['vertices']
-        print('Dense',len(old),len(points),'ordered',old.shape==points.shape and torch.equal(old,points),
-              'faces',raw['faces'].shape==faces.shape and torch.equal(raw['faces'],faces),flush=True)
+        same_points=torch.equal(old,points)
+        same_faces=torch.equal(raw['faces'],faces)
+        print('Dense',len(old),len(points),'ordered',same_points,'faces',same_faces,flush=True)
         if abs(float(mesh.voxel_size)-data['voxel'])>1.e-8 or not (.93<len(points)/len(old)<1.07):
             raise ValueError('Replay reconstruction diverged')
         # Order can vary when a CUDA thread claims a cell first. Verify the
@@ -50,7 +51,14 @@ def extract(work,photo,key,output):
             gap=np.quantile(d.cpu().numpy()/float(mesh.voxel_size),[.5,.95,.99,.999,1.])
             print('Voxel residual',gap,flush=True)
             return gap
-        dev=np.maximum(gaps(old,raw['faces'],points),gaps(points,faces,old))
+        # A direct comparison of every vertex and triangle is exact. A
+        # closest-triangle query can miss a degenerate face or a loose
+        # vertex even when run against the same geometry on both sides.
+        if same_points and same_faces and torch.isfinite(points).all():
+            dev=np.zeros(5)
+            print('Exact sculpt replay, all vertices and faces verified',flush=True)
+        else:
+            dev=np.maximum(gaps(old,raw['faces'],points),gaps(points,faces,old))
         if not np.isfinite(dev).all() or dev[2]>.6 or dev[3]>1.25 or dev[-1]>6.:
             raise ValueError('Material field does not register with source')
         import material_plate
@@ -118,13 +126,26 @@ def sample(master,file,photo,points):
         grid=((projection-offset)/step).reshape(1,-1,3),mode='trilinear')
     return samples.reshape(-1,7).cpu().numpy(),gap
 
+def material_pose(actor,vertices):
+    if actor.kind!='quadruped' or not actor.meta['conversion'].get('stance',{}).get('shift',0):
+        return vertices
+    receipt=json.loads((actor.folder/'felt.json').read_text())
+    path=actor.folder/'material_pose.npy'
+    if not path.is_file() or receipt.get('material_pose_sha256')!=sha(path):
+        raise ValueError('Missing pre-stance sampling coordinates')
+    pose=np.load(path,allow_pickle=False)
+    if (pose.shape!=vertices.shape or not np.isfinite(pose).all() or
+            np.abs(pose-vertices).max()>.32*actor.h):
+        raise ValueError('Unexpected pre-stance sampling coordinates')
+    return pose
+
 def bake(actor,master,source,photo,field,dest):
     import shutil,studio
     from scipy import ndimage
     cfg=actor.meta['conversion']
     base=studio.load(str(source))['v']
     m=actor.surface()
-    xyz=inverse(m['v'],cfg,(base.min(0),base.max(0)))
+    xyz=inverse(material_pose(actor,m['v']),cfg,(base.min(0),base.max(0)))
     used,p=atlas(m,xyz)
     ink,gap=sample(master,field,photo,p)
     support=ink[:,6]

@@ -36,6 +36,23 @@ def quality(info):
     return True
 
 
+def cuff_sides(info):
+    """Is the only objection a shallow forearm contact on a sound film?"""
+    if info.get('rig')!='biped':return ()
+    arms=set()
+    strikes=[]
+    for row in info['strikes']:
+        if row['handle'][0]<-.3:
+            shaft,bone,_=row['handle']
+            if not -2.1<=shaft or bone not in ('elbowL','elbowR'):return ()
+            arms.add(bone[-1])
+            # Isolate the cause of rejection. The saved take still has
+            # to pass every threshold on a new full-surface measurement.
+            row=dict(row,handle=[0.],badGrip=0)
+        strikes.append(row)
+    return tuple(sorted(arms)) if arms and quality(dict(info,strikes=strikes)) else ()
+
+
 def evidence(role,take):
     if take not in TAKES:raise ValueError('Invalid mallet take')
     src=Path('runs')/role
@@ -111,12 +128,13 @@ def packed(role,folder):
     return record
 
 
-def review(role,final=False):
+def review(role,final=False,*,allow_guard=True):
     import hammer_clear
     import numpy as np
     src=Path('runs')/role
     good=[]
     attempts=[]
+    collisions={}
     for take in TAKES:
         folder=src/'clips'/take
         if not (folder/'fit.json').exists():continue
@@ -125,7 +143,15 @@ def review(role,final=False):
             if any(str(data[k])!=record[k] for k in ('film','reader')):
                 raise ValueError('Mismatched source detections')
         try:
-            info=hammer_clear.measure(role,take,180000,save=True)
+            contact=set() if final and allow_guard else None
+            info=hammer_clear.measure(role,take,180000,save=True,conflicts=contact)
+            sides=cuff_sides(info)
+            if sides:
+                # Reuse this exact film and reader fit before requesting
+                # another take. No alterations to weights, reach or timing.
+                if contact is not None:contact.clear()
+                info=hammer_clear.measure(role,take,180000,save=True,conflicts=contact,cuffs=sides)
+            if contact:collisions[take]=contact
         except ValueError as error:
             attempts.append(dict(take=take,reason=str(error)))
             continue
@@ -138,7 +164,14 @@ def review(role,final=False):
     best=max(good,default=None,key=lambda m:(len(m['strikes']),min(t['beat']['coverage'] for t in m['strikes'])))
     result=dict(selected=best,count=len(best['strikes']) if best else 0,attempts=attempts,final=final)
     courier.save(src/'hammer.json',result)
-    if final:selected(role)
+    if final and not best and collisions:
+        import grip_guard
+        repaired=grip_guard.protect(role,collisions,lambda: review(role,True,allow_guard=False))
+        if repaired:
+            selected(role)
+            return repaired
+        courier.save(src/'hammer.json',result)
+    if final and allow_guard:selected(role)
     return result
 
 

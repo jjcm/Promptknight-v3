@@ -73,6 +73,34 @@ def band_color(image,columns,mode):
     top,low=tone(t,-1),tone(b,1)
     return np.stack((top,low),axis=1)
 
+def eyelid_fur(image, columns, baseline):
+    """Keep the hair around a recovered animal eye on the moving lid.
+
+    Wide samples above small eyes can pick up eyebrows or a white blaze.
+    Use a narrow strip on both sides of the aperture and cap the effect of
+    those markings using the local coat. Leave low-contrast fur alone.
+    """
+    x, top, bottom = columns.T
+    padding = np.ptp(x)*np.linspace(.036, .125, 13)[:, None]
+    strips = []
+    for y, sign in ((top, -1), (bottom, 1)):
+        uv = np.stack(np.broadcast_arrays(x, y[None, :]+sign*padding), axis=-1)
+        strips.append(eyelids.sample(image, uv))
+    fur = np.stack(strips, axis=2)
+    interior = fur[:, 5:-5].reshape(-1, 3)
+    mid = np.quantile(interior, .5, axis=0)
+    spread = np.ptp(np.quantile(interior.mean(1), [.14, .86]))
+    amount = smooth((spread-36.)/64.)
+    # Select a representative hue on each side. Average in a small
+    # neighborhood along the eyelid so glints cannot form sharp bars.
+    diff = np.linalg.norm(fur-mid, axis=-1, keepdims=True)
+    weight = 1./(1.+(diff/68.)**2)
+    tone = (weight*fur).sum(0)/weight.sum(0)
+    tone = ndi.gaussian_filter1d(tone, 3., axis=0)
+    tone = mid + np.tanh((tone-mid)/48.)*29.
+    return baseline + amount*(tone-baseline)
+
+
 def depth_field(z,step,columns,side_view=False,paired=False):
     x,t,b=columns.T
     width=np.ptp(x)
@@ -262,7 +290,7 @@ def lateral(image,z,box):
         raise ValueError('unbounded pattern')
     return np.r_[lo-.051*span,hi+.051*span]
 
-def socket(a,scene,style,side,angle,side_view=False,paired=None):
+def socket(a,scene,style,side,angle,side_view=False,paired=None,fur=False):
     original,depth,axis,pivot,pair,pitch=scene
     image,z,cam,center,box,step=(oblique(a,scene,side,angle) if angle else
                                 (original,depth,axis,pivot,pair[side],pitch))
@@ -274,6 +302,7 @@ def socket(a,scene,style,side,angle,side_view=False,paired=None):
     if side_view and score<.70:raise ValueError('low edge support')
     if score<.489:raise ValueError('no contrast')
     tone=band_color(image,band,style)
+    if fur:tone=eyelid_fur(image,band,tone)
     px,Z,tb,metrics=depth_field(z,step,band,side_view,paired is not None)
     if side_view:
         if metrics['depth']>.719*metrics['width'] or metrics['repaired']>.025:
@@ -305,6 +334,8 @@ def fit(a,folder):
     far=(74,61,48,82) if style in ('animal','creature') and np.max(span[:,0]/span[:,1])<.92 else ()
     paired=None
     repair=a.folder/'felt.json'
+    fur=(style in ('animal','creature') and repair.is_file() and
+         'facial_transfer' in json.loads(repair.read_text()))
     if style=='human' and repair.is_file() and 'source_transfer' in json.loads(repair.read_text()):
         import palpebral
         paired=palpebral.fit(image,pair,C)
@@ -313,7 +344,7 @@ def fit(a,folder):
         obliques=(0,)
     for angle in obliques+far:
         try:
-            views=[socket(a,scene,style,i,angle,angle in far,paired) for i in range(2)]
+            views=[socket(a,scene,style,i,angle,angle in far,paired,fur) for i in range(2)]
             widths=[item[1]['width'] for item in views]
             if max(widths)>min(widths)*1.42:raise ValueError('asymmetric')
         except ValueError as exc:

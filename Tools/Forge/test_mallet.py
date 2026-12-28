@@ -104,6 +104,20 @@ class Mallet(unittest.TestCase):
         for delta in [dict(nearest=-2.),dict(farthest=.8),dict(deep=.005),dict(farthest=float('nan'))]:
             self.assertFalse(accepted([pad,dict(pad,arm=7,**delta)]))
 
+    def test_clearance_retry_only_for_cuffs(self):
+        def retry(bone='elbowR',depth=-.75,rig='biped',**kwargs):
+            row=dict(self.row,handle=[depth,bone,3],badGrip=2)
+            return review.cuff_sides(dict(self.info,rig=rig,strikes=[dict(row,**kwargs)]))
+        self.assertEqual(retry(),('R',))
+        self.assertEqual(retry(bone='elbowL'),('L',))
+        self.assertFalse(retry(depth=-3.4))
+        self.assertFalse(retry(maxSlip=2.))
+        self.assertFalse(retry(rig='quadruped'))
+        self.assertFalse(retry(bone='chest'))
+        self.assertFalse(retry(bell=[-1.]))
+        self.assertFalse(retry(maxJointStep=61.))
+        self.assertFalse(retry(minFloor=-3.))
+
     def test_fail_closed(self):
         for changes in [dict(badGrip=2),dict(bell=[0]),dict(handle=[-.32]),dict(maxSlip=float('nan')),
                         dict(minFloor=0),dict(maxJointStep=42),dict(travel=20),dict(impact=2),dict(loopDelta=.1)]:

@@ -98,6 +98,23 @@ def stage(target,token,base,key,clips,edition,new_camera=False):
         for name in ('socket.json','portrait.json','boxes.json','portrait.png'):
             if (take/name).is_file():copy(take/name,prior/name)
         copy(prepared_root/edition/'accepted.json',prior/'repair.json')
+        if approval.get('portrait'):
+            # A remeshed animal may already have two validated eyelids on
+            # the new surface. Re-solving from the ears can rotate the
+            # camera back towards the torso, or reject folded ears.
+            files=('portrait.json','portrait.png','boxes.json','socket.json','sockets.npz')
+            prepared_face=prepared_root/edition/'Portrait'
+            session=expressions/'portrait_session'
+            require(old['spec']['rig']=='quadruped' and
+                    approval.get('archived')==digest(base/bind/'surface.npz') and
+                    read(prepared_face/'socket.json').get('enabled') and
+                    approval['portrait']=={p:digest(prepared_face/p) for p in files},
+                    'Mismatched portrait evidence')
+            if session.exists():
+                require(session.read_text()==digest(prior/'repair.json'),'Portrait changed after filming')
+            else:
+                for p in files:copy(prepared_face/p,expressions/p)
+                session.write_text(digest(prior/'repair.json'))
         return original,bind,root,expressions,False,out
     if live and (expressions/'portrait_session').is_file() and not (take/'portrait_session').is_file():
         # The corrected edition has its own camera, boxes and receipts.

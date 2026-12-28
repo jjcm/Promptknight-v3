@@ -7,6 +7,7 @@ import pose
 from export import load_clip
 
 from motion_kernel import kernel
+from production_checkpoint import pending
 
 def refine(a,clips,strength=.038,write=False):
     start=time.monotonic()
@@ -19,7 +20,8 @@ def refine(a,clips,strength=.038,write=False):
             m['joints']=raw['joints']
         else:raise RuntimeError('Saved anchors do not match rest pose, rebind carefully')
     else:
-        np.savez_compressed(source,layout=a.p,weights=m['weights'],joints=m['joints'])
+        with pending(source) as f:
+            np.savez_compressed(f,layout=a.p,weights=m['weights'],joints=m['joints'])
     p=m['v'].astype('d')
     v,ids,inv=np.unique(np.round(p,3),axis=0,return_index=True,return_inverse=True)
     inv=inv.flatten()
@@ -115,8 +117,9 @@ def refine(a,clips,strength=.038,write=False):
         import armour
         armour.hold(a,m)
     if write:
-        np.savez(a.folder/'surface.npz',**m)
-        (a.folder/'body.bin').unlink(missing_ok=True)
+        with pending(a.folder/'surface.npz') as data:
+            np.savez(data,**m)
+            (a.folder/'body.bin').unlink(missing_ok=True)
     print(a.folder,n,len(edges),'sampled frames',len(rows),'final change',round(delta,5),'elapsed',round(time.monotonic()-start,2),flush=True)
 
 def main():

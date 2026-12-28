@@ -13,7 +13,7 @@ def write(p,obj):
     tmp.write_text(json.dumps(obj,indent=2)+'\n')
     tmp.replace(p)
 
-def symmetric(points):
+def symmetric(points,limit=57):
     """Approximate front of a face that was sculpted at three-quarters."""
     y=points[:,1]
     base=(np.min(points,0)+np.max(points,0))*.5
@@ -29,12 +29,43 @@ def symmetric(points):
         mirror=a-2*(a@n-bias)[:,None]*n
         d=ref.query(mirror)[0]
         return np.minimum(.07,d).mean()+.0025*abs(theta)+.014*abs(bias)
-    scores=[(score((t,b)),t,b) for t in np.radians(np.arange(-57,58,3.)) for b in (-.112,-.062,-.029,0.,.029,.062,.112)]
+    scores=[(score((t,b)),t,b) for t in np.radians(np.arange(-limit,limit+1,3.)) for b in (-.112,-.062,-.029,0.,.029,.062,.112)]
     _,t,b=min(scores)
     sol=minimize(score,[t,b],method='Powell',bounds=[(t-.075,t+.075),(b-.047,b+.047)],options=dict(maxiter=10))
     theta,bias=sol.x
     middle=base+span*bias*np.array([-math.sin(theta),math.cos(theta),0.])
     return middle,float(np.degrees(theta))
+
+def skull(a,m,center,yaw):
+    """Compare the current view with a plane fitted to the whole crown.
+
+    A turned muzzle can extend into either ear's default skinning region.
+    Restricting the fit to the largest head weight then fits the chest.
+    Validate against a separate, welded sample of the upper skull.
+    """
+    tags=[a.index[k] for k in ('earL','head','earR') if k in a.index]
+    if len(tags)!=3:return
+    v=m['v']
+    use=np.isin(m['joints'][:,0],tags)&(v[:,2]>=a.at('head')[2])
+    p=np.unique(v[use],axis=0).astype(float)
+    if len(p)<280 or np.ptp(p,axis=0).min()<.059*a.h:return
+    rng=np.random.default_rng(394)
+    frame=rng.permutation(p)
+    c,angle=symmetric(frame[::2],limit=84)
+    if abs(angle-yaw)<12. or abs(angle)>86.:return
+    test=frame[1::2]
+    tree=cKDTree(p)
+    width=np.ptp(p,axis=0).max()
+    def residual(c,t):
+        n=studio.camera(t,0.)[:,0]
+        lateral=(test-c)@n
+        mirrored=test-2*lateral[:,None]*n
+        d=tree.query(mirrored)[0]/width
+        # Require real supporting surfaces on both sides of the face.
+        return np.minimum(.067,d).mean(),min(np.mean(lateral>0.),np.mean(lateral<0.))
+    cost,balance=residual(c,angle)
+    if cost>.029 or balance<.26 or cost>.74*residual(center,yaw)[0]:return
+    return p,c,angle
 
 def look(a,folder):
     m=a.surface()
@@ -54,6 +85,8 @@ def look(a,folder):
                 yaw=.82*angle+.18*yaw
                 side=np.array([-axis[1],axis[0]])
                 c[:2]+=side*(side@(np.asarray(ears['center'])-c[:2]))*.9
+        crown=skull(a,m,c,yaw)
+        if crown is not None:points,c,yaw=crown
     if a.kind=='radial':yaw=np.clip(yaw,-21.,21.)
     # Retain natural asymmetry and use a level camera for the lid track.
     camera=studio.camera(yaw,2.)

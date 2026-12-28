@@ -191,7 +191,6 @@ def settle(mesh,v,reference,base):
     """Repose the lower limbs of a staggered stance with a small as-rigid-as-
     possible solve. Use a lattice of occupied positions rather than the UV
     graph. A stray tuft of fur next to a paw should follow the leg too."""
-    from scipy.sparse.linalg import factorized
     pts=v[:,:2]
     dist=np.linalg.norm(pts[:,None]-reference[None],axis=2)
     label=np.argmin(dist,1)
@@ -217,6 +216,27 @@ def settle(mesh,v,reference,base):
     delta=wanted-pad
     if abs(delta).max()>.294:raise ValueError('Overextended paw')
     if abs(delta).max()<.024 and pad[:,2].max()<.011:return dict(shift=0)
+    return apply_stance(mesh,v,reference,pad,wanted)
+
+def replay(mesh, height, stance):
+    """Apply the recorded paw constraints to a second surface of the same sculpt."""
+    pad=np.asarray(stance.get("source"),dtype=float)
+    wanted=np.asarray(stance.get("target"),dtype=float)
+    if (pad.shape!=(4,3) or wanted.shape!=(4,3) or not np.isfinite([pad,wanted]).all()
+            or not np.isfinite(height) or height<=0 or
+            abs(np.abs(wanted-pad).max()-stance["shift"])>1.1e-5):
+        raise ValueError("Unverified paw constraints")
+    v=mesh["v"]/height
+    # Use foot centres instead of finding new ankle positions on the
+    # denser coat. The constraints remain those of the original bind.
+    receipt=apply_stance(mesh,v,pad[:,:2],pad,wanted)
+    mesh["v"]=v*height
+    return receipt
+
+def apply_stance(mesh,v,reference,pad,wanted):
+    from scipy.sparse.linalg import factorized
+    delta=wanted-pad
+    if abs(delta).max()>.294:raise ValueError("Overextended paw")
     # Only build the domain below the spine. 26 neighbours supply diagonal
     # shear constraints. Surface filaments share the surrounding cage.
     pitch=.024

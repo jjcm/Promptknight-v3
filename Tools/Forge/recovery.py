@@ -1,4 +1,4 @@
-"""A bounded second pass for a damaged, exposed human face.
+"""Bounded pre-camera recovery of a damaged human or four-legged face.
 
 Only for NEW requests in Sabin's locked studio. The original is preserved.
 A restart can finish the verified replacement before any action cameras,
@@ -9,8 +9,14 @@ import re,shutil,subprocess
 from courier import read,save
 
 def eligible(original,eyes,rig):
-    if rig['spec']['rig']!='biped' or eyes.get('type')!='human':return False
+    kind=rig['spec']['rig']
     damaged=original.get('stitch',{}).get('affected',[])
+    if kind=='quadruped':
+        # Counts are a cheap early gate only. Never reject an intentional
+        # opening or an eyeless design based on labels or vertex counts.
+        return sum(count for k,count in zip(rig['names'],damaged)
+                   if k in ('head','earL','earR'))>=72
+    if kind!='biped' or eyes.get('type')!='human':return False
     head=rig['names'].index('head')
     return len(damaged)>head and damaged[head]>=12
 
@@ -82,12 +88,29 @@ def candidate(P,job,data,stage):
         receipt['inputs']['source.png']!=P.sha(photo) or data['mesh_sha256']!=P.sha(source) or
         data['bind_sha256']!=P.sha(job.bind/'surface.npz') or not master.is_file()):
         raise ValueError('Master and concept have different sources')
+    animal=job.kind=='quadruped'
+    if animal:
+        home=Path('Expressions')/key
+        def check(mode):
+            P.run(P.PY,'-u',P.HERE/'cranial.py',mode,job.bind,source,master,home,stage,'--drawing',photo)
+        check('inspect')
+        if not read(stage/'skull.json')['severe']:return
     job.update('rig','Restoring the face from the sculpt',.171)
     job.gpu(17500)
     P.run(P.PY,'-u',P.HERE/'renew.py',job.bind,source,master,stage/'Contour',
           env=dict(PYTHONPATH=str(P.HOME/'code/TRELLIS.2'),CUDA_HOME='/usr/local/cuda-13.1'))
     atlas=restore_material(P,job,master,photo,source,stage)
-    atlas=photograph(P,job,photo,stage,atlas)
+    if animal:
+        # A four-legged body may be side-on to the concept with the head
+        # looking straight out. Sample material in 3D without assuming the
+        # concept is aligned to either the torso or the eyes.
+        shutil.copytree(stage/atlas,stage/'Skin',dirs_exist_ok=True)
+        check('pose')
+        job.gpu(26500)
+        P.run(P.IDEA,'-u',P.HERE/'findeyes.py',stage/'Portrait',stage/'Calibration','--device','cuda')
+        check('confirm')
+    else:
+        atlas=photograph(P,job,photo,stage,atlas)
     return dict(master=job_id,atlas=atlas,concept=P.sha(photo),original=data['bind_sha256'],
                 bind=P.sha(stage/'Skin/surface.npz'),verified=True)
 
@@ -130,6 +153,8 @@ def editable(job,home):
 def missing(stage,home):
     socket=read(home/'socket.json')
     if read(stage/'done.json').get('verified') or socket.get('enabled'):return False
+    skull=stage/'skull.json'
+    if skull.exists():return bool(read(skull).get('severe'))
     raw=read(home/'boxes.json')
     if raw.get('type')!='human':return False
     # A visor can legitimately obscure the eyes. Two proposed boxes
@@ -156,7 +181,7 @@ def resume_archive(job):
     entry=read(path)
     n=entry['attempt']
     home=Path('Expressions')/job.key
-    if (job.kind!='biped' or entry['id']!=job.key or type(n) is not int or not 0<=n<4 or
+    if (job.kind not in ('biped','quadruped') or entry['id']!=job.key or type(n) is not int or not 0<=n<4 or
             not editable(job,home)):
         raise ValueError('Invalid portrait retry')
     folder=path.parent/str(n)
@@ -193,7 +218,7 @@ def retire(job):
 
 
 def rejected(job):
-    if job.kind!='biped':return set()
+    if job.kind not in ('biped','quadruped'):return set()
     out=set()
     for n in range(4):
         p=Path('PortraitRetries')/str(n)/'rejected.json'
@@ -207,7 +232,7 @@ def rejected(job):
 def attempt(P,job,home):
     # Never change input geometry under an existing performance or a
     # partially trained tracker. Editions use a separate camera pickup.
-    if job.kind!='biped' or not editable(job,home):return
+    if job.kind not in ('biped','quadruped') or not editable(job,home):return
     stage=Path('Restoration')
     if (stage/'done.json').exists():
         if missing(stage,home):raise Resculpt()
@@ -219,6 +244,7 @@ def attempt(P,job,home):
     if not cover.is_file() or not eligible(read(cover),read(home/'boxes.json'),read(job.bind/'rig.json')):return
     stage.mkdir(exist_ok=True)
     if read(home/'socket.json').get('enabled'):
+        if job.kind=='quadruped':return
         # Do not alter a working face unless the first contour repair is
         # visible over a substantial part of the eyes, lips or cheeks.
         try:
@@ -230,6 +256,9 @@ def attempt(P,job,home):
             return
     try:
         ready=candidate(P,job,read(Path('binding.json')),stage)
+        if ready is None:
+            save(stage/'done.json',dict(verified=False,reason='original contours intact'))
+            return
     except (subprocess.CalledProcessError,ValueError,FileNotFoundError) as exc:
         # Preserve the exact evidence that made this attempt ineligible.
         print('Portrait restoration unavailable',str(exc)[:246],flush=True)

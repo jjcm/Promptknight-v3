@@ -7,6 +7,7 @@ import json,sys,os,hashlib,shutil,subprocess,time,fcntl,traceback,secrets,contex
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 import courier
+import production_checkpoint as checkpoint
 from courier import read,save
 import direct,process,duration,stunts
 from h3session import Camera
@@ -19,7 +20,7 @@ TRAINENV=dict(PYTHONPATH=str(process.CAP))
 from readers import FAMILIES,family
 ROOT=courier.ROOT
 FOLDER=Path.cwd()
-REVISION=73
+REVISION=75
 GENERATOR='TRELLIS.2'
 FACIAL_ACTIONS='idle win hit heal jump landing down turn glide crouch swap'.split()
 SURFACE=ROOT.parent/".surface/bin/python"
@@ -43,6 +44,8 @@ def run(*cmd,env=None,cwd=None,poll=None,log=None):
                 code=proc.wait(timeout=4 if poll else None)
                 break
             except subprocess.TimeoutExpired:poll()
+        if code in (-2,-9,-15,130,137,143):
+            raise InterruptedError(f"Render interrupted ({code})")
         if code:raise subprocess.CalledProcessError(code,cmd)
 
 def copy(source,target):
@@ -106,6 +109,11 @@ class Production:
         self.runfolder=Path("runs")/self.key
         self.bind=Path("Binds/Local")/self.key
         self.state=Path("state.json")
+        if ready(self.state):
+            prior=read(self.state)
+            if prior.get("revision")==REVISION and prior.get("generator")==GENERATOR:
+                for k in ("fraction","films","art","attempt","walking_legs","title","rig"):
+                    if k in prior:self.summary[k]=prior[k]
         self.camera=None
 
     def update(self,stage,text,fraction=0.,**extra):
@@ -130,7 +138,7 @@ class Production:
         print(round(time.time()-self.start),text,flush=True)
         self.times.append({**self.summary,"at":time.time()})
         save(Path("timeline.json"),self.times)
-        save(self.state,self.summary)
+        checkpoint.write(self.state,self.summary)
 
     def yield_priority(self):
         # An operator's normal workstation runs are unaffected. The web
@@ -192,8 +200,14 @@ class Production:
             old=jobroot/last["id"]
             if (old/"result/files.json").is_file():
                 return old,validate_sculpt(old,self.key)
-            # A stopped attempt without a receipt remains separate for review.
-            raise subprocess.CalledProcessError(2,"previous incomplete attempt")
+            if (old/"sculpt.failed").is_file():
+                raise subprocess.CalledProcessError(2,"previous sculpt failed")
+            # A reboot can leave a partial sparse field. Keep it separate
+            # for diagnosis, and retry this same seed and concept in a fresh
+            # directory rather than consuming one of the artistic retries.
+            if last["seed"]!=seed or last["concept"]["choice"]!=index or last["name"]!=self.key:
+                raise Problem("The interrupted sculpt does not match this request.")
+            checkpoint.write(Path(f"interrupted-{attempt}-{last['id']}.json"),last)
         self.gpu(70000)
         detail=f"Trying shape {attempt+1} for {self.name}" if attempt else "Sculpting "+self.name
         self.update("mesh",detail,.075+attempt*.017,attempt=attempt+1)
@@ -205,16 +219,20 @@ class Production:
         copy(ROOT/"Skill/worker.py",folder/"worker.py")
         inp={p:sha(folder/p) for p in ("source.png","prompt.txt")}
         sculpt=process.CAP/"understory/sculpt.py"
-        if self.kind=='biped':
+        if self.kind in ('biped','quadruped'):
             import material_plate
             inp.update(material_plate.stage(folder,ROOT/"Skill/worker.py",sculpt))
         job=dict(action="prop",id=jobid,name=self.key,host="sabin",inputs=inp,
               installed_worker=sha(ROOT/"Skill/worker.py"),sculpt_source=sha(sculpt),
               seed=seed,tokens=104000,triangles=72000,size=2048,rays=128,facade=0,
               worker_sha256=sha(folder/"worker.py"),concept=dict(choice=index))
-        save(policy,job)
-        save(folder/"job.json",job)
-        run(sys.executable,"worker.py","run",cwd=folder,log=folder/"job.log")
+        checkpoint.write(policy,job)
+        checkpoint.write(folder/"job.json",job)
+        try:
+            run(sys.executable,"worker.py","run",cwd=folder,log=folder/"job.log")
+        except subprocess.CalledProcessError as exc:
+            checkpoint.write(folder/"sculpt.failed",{"returncode":exc.returncode})
+            raise
         return folder,validate_sculpt(folder,self.key)
 
     def model(self, *, order=fitting_order):
@@ -735,6 +753,11 @@ class Production:
             if shutil.disk_usage(FOLDER).free<22*(1<<30):raise Problem("Sabin needs more space for this character.")
             self.design()
             self.yield_priority()
+            if checkpoint.complete(self):
+                # Re-run the full quality gate on re-entry. No new cameras
+                # or model calls are needed to finish a verified rehearsal.
+                self.finish()
+                return
             closeups=self.fit_before_cameras()
             self.yield_priority()
             if not Path("fitting.pnf").exists():
@@ -753,6 +776,7 @@ class Production:
                 self.teach()
                 self.yield_priority()
                 self.film(closeups)
+            checkpoint.remember(self)
             if self.free_worker or rapid_worker:
                 self.finish()
                 return
@@ -782,6 +806,9 @@ def main():
             age=max(0.,time.time()-Path('request.json').stat().st_mtime)
             job.camera_pool=configured(job.key,admitted=time.monotonic()-age)
         job.run()
+    except (InterruptedError,KeyboardInterrupt):
+        job.update("queue","Resuming from the last saved step",job.summary.get("fraction",0))
+        sys.exit(75)
     except Exception as exc:
         traceback.print_exc()
         label=job.summary.get("stage","setup")

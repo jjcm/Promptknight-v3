@@ -141,7 +141,7 @@ def inherit(actor,t):
     return np.quantile(distance,[.5,.95,.99,1.]).round(4).tolist()
 
 def rebuild(actor,source,master,out,cache=None):
-    if actor.kind!='biped' or source.stem!=actor.key or master.stem!=actor.key:
+    if actor.kind not in ('biped','quadruped') or source.stem!=actor.key or master.stem!=actor.key:
         raise ValueError('Different asset or untested skeleton')
     if out.resolve()==actor.folder.resolve():raise ValueError('Use a private output')
     out.mkdir(exist_ok=True,parents=True)
@@ -149,16 +149,24 @@ def rebuild(actor,source,master,out,cache=None):
     if cache and cache.is_file():
         t=dict(np.load(cache,allow_pickle=False))
     else:
-        t=contour(master)
+        t=contour(master,faces=106000 if actor.kind=='quadruped' else 88000)
         if cache:np.savez(cache,**t)
     register(actor,source,t)
+    stance=actor.meta['conversion'].get('stance',{})
+    material=None
+    if actor.kind=='quadruped' and stance.get('shift',0):
+        import standing
+        # The material volume still lives in the sculptor's initial pose.
+        # Keep a matching pre-stance location for each recovered UV corner.
+        material=t['v'].copy()
+        standing.replay(t,actor.h,stance)
     raw=plush.silhouette(m,dict(t,tex=np.zeros((8,8,3),'u1')))
     lining=0.
-    if min(raw)>.95 and .966<np.mean(raw)<.978:
+    if actor.kind=='biped' and min(raw)>.95 and .966<np.mean(raw)<.978:
         lining=settle(actor,t)
     distance=inherit(actor,t)
     if distance[2]>.011*actor.h or distance[3]>.037*actor.h:
-        raise ValueError('Unexpected distance to the original bind')
+        raise ValueError(f'Unexpected distance to the original bind {distance} at height {actor.h}')
     t=finish.shading(t)
     # Use the existing maps in their current atlas. Derive normals relative
     # to the new chart tangents. Never sample an unrelated material.
@@ -173,6 +181,9 @@ def rebuild(actor,source,master,out,cache=None):
     if min(iou)<.94 or np.mean(iou)<.978:
         raise ValueError('Pose outline changed, mean %.4f minimum %.4f'%(np.mean(iou),min(iou)))
     report.update(initial_overlap=raw,max_inset_cm=lining)
+    if material is not None:
+        np.save(out/'material_pose.npy',material)
+        report['material_pose_sha256']=digest(out/'material_pose.npy')
     np.save(out/'felt.npy',ink[:,:,3:])
     np.savez(out/'surface.npz',**t)
     shutil.copyfile(actor.folder/'rig.json',out/'rig.json')

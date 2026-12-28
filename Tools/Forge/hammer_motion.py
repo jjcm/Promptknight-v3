@@ -133,7 +133,7 @@ def components(a):
     return anchor,weights
 
 
-def two_hands(p,center,turn,scale):
+def two_hands(p,center,turn,scale,cuffs=()):
     """Project both wrists onto the same rigid shaft. The upper hand
     travels with the boss and the lower hand absorbs the follow-through."""
     a=p.a
@@ -144,13 +144,19 @@ def two_hands(p,center,turn,scale):
         sh,el,wr,pa=names
         shoulder=p.pos(sh).copy()
         radius=(a.length(el)+a.length(wr))*.976
-        point=turn@np.array([-.4,sign*(2.61 if sign>0 else 3.13),-6.4-.7*weight if sign>0 else 9.4-1.28*weight])*scale
+        # On a measured sleeve collision, roll only the involved arm.
+        # Keep the same shaft and hand spacing along it. The six-millimetre
+        # allowance is in prop space, before the final finger/grasp solve.
+        clear=suffix in cuffs
+        radius_grip=(2.61 if sign>0 else 3.13)+(.6 if clear else 0.)
+        point=turn@np.array([-.4,sign*radius_grip,-6.4-.7*weight if sign>0 else 9.4-1.28*weight])*scale
         # Let the forearm roll around the handle instead of making the
         # wrist inherit the entire change in hammer pitch.
         target=center+point
         forward=unit(target-shoulder)
         # Oppose the lower grip and keep both wrists out of the butt cap.
-        tangent=forward+.33*turn[:,0]-(.76 if sign>0 else 1.78)*sign*turn[:,1]
+        roll=(.76 if sign>0 else 1.78)+(.35 if clear else 0.)
+        tangent=forward+.33*turn[:,0]-roll*sign*turn[:,1]
         sweep=unit(tangent-.53*(tangent@turn[:,2])*turn[:,2])
         offset=point-a.length(pa)*sweep
         grips.append((names,sign,shoulder,radius,offset,sweep,point))
@@ -175,7 +181,9 @@ def two_hands(p,center,turn,scale):
         pole=unit(pole+.19*swivel*ease(.7*(1.+swivel@pole)))
         park=pose.axis(a.bone(el),unit(np.array([.61,.57*sign,-.72])))
         pre=blendrot(park,p.rot(sh),.24)
-        p.ik(sh,el,wr,goal,pole,pre)
+        clear=sh[-1] in cuffs
+        if clear:pole=Rotation.from_rotvec(axis*(.40*sign)).apply(pole)
+        p.ik(sh,el,wr,goal,pole,pre,twist=-.17*sign if clear else 0.)
         elbow=p.rot(el)
         hand=pose.axis(elbow@a.bone(pa),sweep)@elbow
         p.point(wr,hand)
@@ -268,7 +276,7 @@ def clear_dorsal_mallet(a,poses):
         p.weaponR=p.weaponR@rx(angle)
 
 
-def montage(a,ref,side,front,fit,beat,mask):
+def montage(a,ref,side,front,fit,beat,mask,cuffs=()):
     frames=sample_times(beat,len(side))
     q=sample(cleaned(fit['rotations']),frames)
     r=Rotation.from_quat(q.reshape(-1,4)).as_matrix().reshape(SAMPLES,len(a.names),3,3)
@@ -436,7 +444,7 @@ def montage(a,ref,side,front,fit,beat,mask):
                 axis=unit(np.cross(rot[:,2],np.array([0.,0.,1.])))
                 rot=Rotation.from_rotvec(axis*soft).as_matrix()@rot
         error=0.
-        if a.kind=='biped':error=two_hands(p,center0,rot,scale)
+        if a.kind=='biped':error=two_hands(p,center0,rot,scale,cuffs)
         elif a.kind=='radial':error=tentacles(p,center0,rot,scale)
         else:p.mount(0,center0,rot,scale)
         p.fk()
@@ -478,7 +486,7 @@ def packet(a,anchor,mask,takes):
     return handle.getvalue()
 
 
-def solve(role,take='swing',save=True):
+def solve(role,take='swing',save=True,cuffs=()):
     src=Path('runs')/role
     root=src/'clips'/take
     cfg=json.loads((Path('assets')/role/'creature.json').read_bytes())
@@ -492,7 +500,7 @@ def solve(role,take='swing',save=True):
     tracks=[]
     summaries=[]
     for beat in beats:
-        poses,frames,miss=montage(a,ref,side,front,fit,beat,mask)
+        poses,frames,miss=montage(a,ref,side,front,fit,beat,mask,cuffs)
         tracks.append(poses)
         centers=np.array([p.transfer+p.weapon+p.weaponR[:,2]*(65*scale) for p in poses])
         v=np.diff(centers,axis=0)
@@ -515,6 +523,7 @@ def solve(role,take='swing',save=True):
         film=hashlib.sha256((src/'films'/(take+'.mp4')).read_bytes()).hexdigest(),
         profileObservations=int((side[:,2]>.18).sum()),frontObservations=int((front[:,2]>.18).sum()),
         strikes=summaries)
+    if cuffs:model['adjusted_cuffs']=list(cuffs)
     if save:
         (root/'swing.pnm').write_bytes(payload)
         (root/'swing.json').write_text(json.dumps(model,indent=2,allow_nan=False)+'\n')
