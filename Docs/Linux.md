@@ -3,7 +3,7 @@
 ## Play
 
 Use a 64-bit x86 Linux desktop with glibc 2.28 or newer and a current
-Vulkan driver. When the Linux download is available, save the
+Vulkan driver. Save the
 [archive](https://promptknight.fun/download/linux) and its matching
 [SHA-256 file](https://promptknight.fun/download/linux.sha256) in an empty
 directory. Open a terminal there as your regular user. Extract the archive

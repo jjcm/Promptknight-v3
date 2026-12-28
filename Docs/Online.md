@@ -104,6 +104,8 @@ A successful sandbox checkout can still lead to real fal usage. One designated t
 | [Immediate return](../Proof/Validation/Online/Return.json) | Host requested the party as soon as the result arrived. Every client returned with the recorded result. |
 | [Revive and ambulance](../Proof/Validation/Online/Rescue.json) | A duo recovered one downed player and brought one eliminated player back. Both clients recorded the same totals. |
 | [Final duel](../Proof/Validation/Online/FinalDuel.json) | Two duos played through a squad wipe and the last fight. Each team agreed on its match report. |
+| [Driving and passenger checks](../Proof/Validation/Online/Driving.json) | Two four-player matches covered all four cameras. The passengers fired and reloaded in motion, kept their seats after the driver left and fired again. |
+| [Mac and Linux on 0.6.0](../Proof/Validation/Online/CrossPlay060.json) | Two 32-fighter LAN matches finished on packaged Development clients. Each platform hosted once. |
 | [Earlier mixed versions](../Proof/Validation/Online/CrossVersion.json) | Linux 0.5.1 and Mac 0.5.0 played over a private LAN test link with the same network version. |
 | [Solo exit](../Proof/Validation/Online/Solo.json) | A player left during the drop. The account and local locker recorded the same placement. |
 
@@ -114,3 +116,11 @@ The relay tests used isolated QA matchmaking pools, separate Unreal clients on o
 .venv/bin/python Server/ops/playtest.py rescue_check01 --app Builds/Development/PromptKnight.app --clients 2 --party 2 --render 2 --medic
 .venv/bin/python Server/ops/playtest.py finish_check01 --app Builds/Development/PromptKnight.app --clients 4 --party 2 --render 2 --closing --wide
 ```
+
+### Testing cars under latency
+
+The [driving test](../Tools/Network/driving.py) measures how much the displayed car moves beyond the distance implied by its wheels. The result estimates the size of a visible correction. It cannot measure distance to the host's copy of the car. The `long` profile adds 145 ms of delay with 25 ms of variation and 2% packet loss in each direction.
+
+The [crew test](../Tools/check_crew.py) runs four clients for the shared ride. On a memory-constrained Mac, use `--ride-views --ride-cameras 0 1` in one run, then `--ride-views --ride-cameras 2 3` with a fresh tag. All four clients still play in each run. Only the specified cameras render. The indices refer to clients, so a passenger may ride in a different seat in the next run. For simultaneous coverage, replace `--ride-cameras` and its indices with `--render-host --render-guests`.
+
+The crew test needs the private QA character fixtures. Its local receipts include player and skin identifiers. Keep those under `Saved` and share only aggregate measurements.

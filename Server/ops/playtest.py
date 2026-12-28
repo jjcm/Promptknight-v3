@@ -62,7 +62,7 @@ def cli():
     parser.add_argument('--wide',action='store_true',help='Use an ultrawide display for the first client')
     args=parser.parse_args()
     if args.closing:
-        assert args.mode=='online' and args.clients==4 and args.party==2 and args.render>=1 and not args.app
+        assert args.mode=='online' and args.clients==4 and args.party==2 and args.render>=1
         args.report=True
         args.first_party_lead=args.first_party_lead or 4
     if args.report:assert not args.fast_return and args.mode=='online'
@@ -119,7 +119,11 @@ def main(opts):
             if opts.closing:
                 command.append('-NightClosing')
                 if i%opts.party==0:
-                    env['NIGHT_MIXDOWN']='1'
+                    if opts.app:
+                        # The packaged binary skips ue.sh, so select the same
+                        # offline mixer explicitly. No speaker output needed.
+                        command[command.index('-NoSound')]='-DeterministicAudio'
+                    else:env['NIGHT_MIXDOWN']='1'
                     command.append('-NightBounce='+tag.replace('_','')+'mix')
             if opts.medic:command.append('-NightMedic')
             if opts.fast_return:command.append('-NightFastReturn')

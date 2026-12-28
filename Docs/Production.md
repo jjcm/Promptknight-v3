@@ -227,13 +227,15 @@ An independent [gameplay test](../Proof/Validation/Timing/Readers/Runtime.json) 
 
 The difference of 244.71 seconds applies only to sequential sculpt time on this job. If all four had already been launched in parallel it would save GPU work only to the extent that the unused jobs could be cancelled early. Count wall time and GPU seconds separately. Glimmer Courier passed earlier with a different model. Star Jumper lacked one archived comparison. The four octopus characters keep the original preference for naturally formed arms. All seven passed the eight pose checks without a split seam. See the [individual records](../Proof/Validation/Timing/Fits.json).
 
-### Preserve the eyes before filming
+### Preserve the eyes and their motion
 
 A small hole in the face can leave the overall silhouette almost unchanged. For a four-legged character with extensive repairs near the skull and no working eye pair, [the camera](../Tools/Forge/faceview.py) estimates head direction separately from body direction. [The depth check](../Tools/Forge/cranial.py) compares the fitted face with the original TRELLIS.2 sculpt from the front and from 12° on either side. It looks for connected patches of missing surface where the source was smooth and solid. A gap present in both depths costs nothing.
 
 When at least two views show a large deficit, the worker builds a denser surface, reapplies the original stance and samples the saved material field. The recovered surface has to clear the multi-view check. If the eyes already fit, the worker keeps those colors. Otherwise [the repair](../Tools/Forge/animal_face.py) requires the original cutout and the new portrait to agree on a visible pair. It transfers only the front layer of the eye regions, returns stray ear influences to the skull and tests the result under deformation. Each eye must have at least 94% support. A failed repair of a confirmed hole sends the character back for another sculpt before recording motion.
 
-The [synthetic checks](../Tools/Forge/test_cranial.py) cover head orientation, intentional openings, stance, occlusion, UV layers, fur color and ear weights. Run `.venv/bin/python Tools/Art/check_portrait.py` to check framing on six bundled quadrupeds. Private player imagery stays out of the fixtures.
+Some facial takes contain two closures and a partial reopening. Compressing these as a single blink can reduce the reopening to one frame. The [eye tracker](../Tools/Forge/readface.py) keeps the measured opening and shortens only the two holds. Both closures and the intervening movement must last several samples. The horizontal and vertical gaze tracks keep the original clock.
+
+The [synthetic checks](../Tools/Forge/test_cranial.py) cover head orientation, intentional openings, stance, occlusion, UV layers, fur color, ear weights and eyelid motion from 24 to 144 Hz. Run `.venv/bin/python Tools/Art/check_portrait.py` to check framing on six bundled quadrupeds. Private player imagery stays out of the fixtures.
 
 ### Keep the recorded performance
 

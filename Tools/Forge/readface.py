@@ -250,6 +250,50 @@ def capture(home,base,key,role,name):
     return curve,report
 
 
+def paired_holds(src,a,b,rate,high):
+    """Find a measured partial reopening between two sustained closures.
+
+    A half-open lid need not fall below the open-eye detection threshold.
+    Never spend a timing cut on that second stroke. Ignore an isolated
+    tracking dip or a small wobble near full closure.
+    """
+    if high<.70 or b-a>.88*rate:return None
+    regions=ndi.find_objects(ndi.label(src[a:b+1]>=high)[0])
+    holds=[(a+s.start,a+s.stop-1) for s, in regions if s.stop-s.start>=max(2,.05*rate)]
+    if len(holds)!=2:return None
+    (l,r),(p,q)=holds
+    opening=src[r+1:p]
+    if len(opening)<max(2,.05*rate) or opening.min()>high-.29:return None
+    widths=ndi.find_objects(ndi.label(opening<high-.17)[0])
+    if not any(s.stop-s.start>=max(2,.04*rate) for s, in widths):return None
+    # Keep both photographed strokes and the entire interval between them
+    # at the original rate. Trim only the interiors of the two plateaus,
+    # splitting the removed time evenly across the outer quiet frames.
+    max_step=np.max(np.abs(np.diff(src[a:b+1])))
+    def plateau(left,right):
+        # A high frame rate may still resolve a moving lid above the
+        # detection threshold. Leave its approaches at their original pace.
+        values=src[left:right+1]
+        top=np.argmax(values)
+        band=values>=values[top]-min(.048,max_step*.5)
+        labels,_=ndi.label(band)
+        quiet=np.flatnonzero(labels==labels[top])
+        return left+quiet[0],left+quiet[-1]
+    l,r=plateau(l,r)
+    p,q=plateau(p,q)
+    first=min(r-l,max(1,round(.062*rate)))
+    second=min(q-p,max(1,round(.062*rate)))
+    removed=(r-l-first)+(q-p-second)
+    if removed<=0:return src[a:b+1].copy()
+    lead=removed//2
+    # Every retained value is a measured sample, including both ends
+    # of each shortened interval. Avoid compressing either transition.
+    def keep(start,end,frames):
+        return src[np.rint(np.linspace(start,end,frames+1)).astype(int)]
+    trimmed=np.concatenate([src[a:l],keep(l,r,first),src[r+1:p],keep(p,q,second),src[q+1:b+1]])
+    return np.pad(trimmed,(lead,removed-lead),mode="edge")
+
+
 def condense(values,rate,cyclic=False):
     """Tighten a sustained blink without changing the clock of the take.
 
@@ -278,6 +322,10 @@ def condense(values,rate,cyclic=False):
         if max(src[a],src[b])>.1:continue
         peak=ids[np.argmax(src[ids])]
         high=src[peak]*.86
+        pair=paired_holds(src,a,b,rate,high)
+        if pair is not None:
+            out[a:b+1]=pair
+            continue
         l=r=peak
         while l>a and src[l-1]>=high:l-=1
         while r<b and src[r+1]>=high:r+=1

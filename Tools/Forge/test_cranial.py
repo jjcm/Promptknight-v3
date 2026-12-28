@@ -171,5 +171,57 @@ class Cranial(unittest.TestCase):
         self.assertTrue(recovery.eligible(dict(stitch=dict(affected=[1,42,31,6])),{},rig))
 
 
+class LidTiming(unittest.TestCase):
+    @staticmethod
+    def pair(hz):
+        x=np.arange(hz*2)/hz
+        return np.interp(x,[0,.33,.421,.58,.673,.765,.962,1.073,2],
+                         [0,0,1,1,.36,.98,.98,0,0])
+
+    def test_paired_closures_keep_the_intermediate_opening(self):
+        import readface
+        for hz in (24,30,60,120,144):
+            with self.subTest(hz=hz):
+                data=self.pair(hz)
+                out=readface.condense(data,hz)
+                self.assertEqual(len(out),len(data))
+                self.assertLess((out>.86).sum(),(data>.86).sum())
+                self.assertLessEqual(np.max(abs(np.diff(out))),np.max(abs(np.diff(data)))+.001)
+                # Two contacts stay separate with a partial opening, no
+                # extra sampled pause and no fabricated open frame.
+                for signal in (data,out):
+                    contacts=np.flatnonzero(signal>.85)
+                    dip=signal[contacts[0]:contacts[-1]+1]
+                    self.assertLess(dip.min(),.48)
+                    self.assertGreater(dip.min(),.30)
+                    self.assertTrue(np.allclose(signal[:int(.31*hz)],0.))
+                    self.assertTrue(np.allclose(signal[int(1.14*hz):],0.))
+                gap=lambda v:v[np.flatnonzero(v>.85)[0]:np.flatnonzero(v>.85)[-1]+1]
+                np.testing.assert_allclose(gap(data)[gap(data)<.83],gap(out)[gap(out)<.83])
+                off=round(.66*hz)
+                np.testing.assert_allclose(readface.condense(np.roll(data,-off),hz,True),
+                                           np.roll(out,-off),atol=1e-9)
+
+    def test_short_dropouts_are_not_second_blinks(self):
+        import readface
+        curve=np.r_[0.,.35,.68,np.ones(18),.61,.29,0.]
+        for value in (.39,.77):
+            noisy=curve.copy()
+            noisy[10]=value
+            self.assertIsNone(readface.paired_holds(noisy,0,len(noisy)-1,60.,.86))
+        partial=self.pair(60)*.52
+        np.testing.assert_array_equal(readface.condense(partial,60.),partial)
+
+    def test_pair_from_24fps_preserves_gaze(self):
+        import readface
+        t=np.arange(48)/24.
+        curve=np.stack([self.pair(24),np.cos(2*t)*.08,np.sin(3*t)*.04],axis=1)
+        sample=readface.sample_take(curve)
+        plain=readface.sample_take(curve*[0.,1.,1.])
+        np.testing.assert_array_equal(plain[:,1:],sample[:,1:])
+        self.assertLess(np.max(abs(np.diff(sample[:,0]))),.4)
+        self.assertTrue(np.isfinite(sample).all())
+
+
 if __name__=='__main__':
     unittest.main()

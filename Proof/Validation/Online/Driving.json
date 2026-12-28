@@ -1,0 +1,565 @@
+{
+  "version": "0.6.0",
+  "scope": "Development clients on one Mac. Traffic shaping applies separately to each outbound link. Each four-player run records all four clients, with cameras on the listed clients. Client indices are independent of assigned vehicle seats. The driving residual estimates the difference between the visible motion and wheel travel on adjacent samples of one ride. It is not a host position error or a measurement of Internet latency.",
+  "cases": 1530,
+  "rejected": 0,
+  "surfaces": [
+    {
+      "name": "terrain",
+      "peakKmh": {
+        "min": 107.4,
+        "max": 107.4
+      }
+    },
+    {
+      "name": "dirt",
+      "peakKmh": {
+        "min": 118.0,
+        "max": 118.0
+      }
+    },
+    {
+      "name": "pavement",
+      "peakKmh": {
+        "min": 148.3,
+        "max": 148.3
+      }
+    }
+  ],
+  "rates": [
+    24,
+    30,
+    60,
+    120,
+    144
+  ],
+  "seats": [
+    1,
+    2,
+    4
+  ],
+  "results": {
+    "rockLandings": 15,
+    "obliqueStrikes": 15,
+    "headOnStrikes": 15,
+    "rockSpeedBeforeKmh": {
+      "min": 43.92,
+      "max": 44.09
+    },
+    "rockSpeedAfterKmh": {
+      "min": 43.92,
+      "max": 44.09
+    },
+    "rockRollDegrees": {
+      "min": 26.9,
+      "max": 44.7
+    },
+    "impact": "Impact course 194 walls, 48 breaches, 1 masonry stops after timber, 12 glancing checks, 0 failures, 1 stair stops",
+    "turns": "Switchbacks 64/64 sites, 384 tests, 0 failed. By region 8 8 8 8 8 8 8 8",
+    "hill": "Buggy survey 144/144 island climbs, 0 failed. By region 18 18 18 18 18 18 18 18",
+    "movement": "Travel checks 225 cases at 24-120 Hz, 0 failed.",
+    "structure": "Construction tests. 33014 panels. 942 paths to 836 rooms. 290 raised. 201374 capsule samples. 0 edits. 0 issues.",
+    "range": "Night flight 15 cases of moving defenders, delayed cover and near misses. Pass 1"
+  },
+  "network": {
+    "long": {
+      "checks": 83,
+      "clients": 2,
+      "settings": {
+        "name": "long",
+        "PktLag": 145,
+        "PktLagVariance": 25,
+        "PktLoss": 2
+      },
+      "executable": "Mac Development",
+      "trips": [
+        {
+          "samples": 148,
+          "trips": 2,
+          "frame_ms": {
+            "p50": 22.597,
+            "p90": 98.739,
+            "p95": 110.72,
+            "p99": 113.668,
+            "p100": 113.84
+          },
+          "display_correction_cm": {
+            "p50": 0.0,
+            "p90": 0.009,
+            "p95": 0.041,
+            "p99": 0.137,
+            "p100": 0.878
+          },
+          "correction_speed_mps": {
+            "p50": 0.0,
+            "p90": 0.002,
+            "p95": 0.008,
+            "p99": 0.072,
+            "p100": 0.088
+          },
+          "jumps_over_25cm": 0,
+          "jumps_over_1m": 0,
+          "peak_kmh": 83.61,
+          "reverse_kmh": -32.9,
+          "yaw_deg_per_s": {
+            "p50": 0.0,
+            "p90": 13.808,
+            "p95": 41.38,
+            "p99": 70.344,
+            "p100": 71.774
+          },
+          "steering_frames": 10
+        },
+        {
+          "samples": 168,
+          "trips": 2,
+          "frame_ms": {
+            "p50": 24.694,
+            "p90": 97.517,
+            "p95": 111.572,
+            "p99": 114.035,
+            "p100": 114.789
+          },
+          "display_correction_cm": {
+            "p50": 0.034,
+            "p90": 0.4,
+            "p95": 1.155,
+            "p99": 3.273,
+            "p100": 11.547
+          },
+          "correction_speed_mps": {
+            "p50": 0.011,
+            "p90": 0.085,
+            "p95": 0.173,
+            "p99": 0.594,
+            "p100": 1.03
+          },
+          "jumps_over_25cm": 0,
+          "jumps_over_1m": 0,
+          "peak_kmh": 83.11,
+          "reverse_kmh": -32.9,
+          "yaw_deg_per_s": {
+            "p50": 0.0,
+            "p90": 0.401,
+            "p95": 14.605,
+            "p99": 73.326,
+            "p100": 85.517
+          },
+          "steering_frames": 7
+        }
+      ]
+    },
+    "remote": [
+      {
+        "checks": 258,
+        "clients": 4,
+        "settings": {
+          "name": "remote",
+          "PktLag": 55,
+          "PktLagVariance": 15,
+          "PktLoss": 2
+        },
+        "executable": "Mac Development",
+        "seats": [
+          {
+            "lane": 0,
+            "capacity": 4,
+            "full": 4,
+            "first": 0,
+            "after": -1,
+            "peers": 0,
+            "speed": 1578,
+            "handoff": 0,
+            "stale": 0,
+            "exit": 1,
+            "free": 1,
+            "magazines": [
+              6,
+              0,
+              0
+            ]
+          },
+          {
+            "lane": 1,
+            "capacity": 4,
+            "full": 4,
+            "first": 3,
+            "after": 3,
+            "peers": 3,
+            "speed": 1533,
+            "handoff": 0,
+            "stale": 0,
+            "exit": 0,
+            "free": 1,
+            "magazines": [
+              5,
+              14,
+              13
+            ]
+          },
+          {
+            "lane": 2,
+            "capacity": 4,
+            "full": 4,
+            "first": 1,
+            "after": 1,
+            "peers": 3,
+            "speed": 1624,
+            "handoff": 0,
+            "stale": 1,
+            "exit": 0,
+            "free": 1,
+            "magazines": [
+              5,
+              14,
+              13
+            ]
+          },
+          {
+            "lane": 3,
+            "capacity": 4,
+            "full": 4,
+            "first": 2,
+            "after": 2,
+            "peers": 3,
+            "speed": 1533,
+            "handoff": 0,
+            "stale": 0,
+            "exit": 0,
+            "free": 1,
+            "magazines": [
+              5,
+              14,
+              13
+            ]
+          }
+        ],
+        "views": [
+          {
+            "seed": 36,
+            "client": 0,
+            "lane": 0,
+            "frames": 140,
+            "riderSamples": 308,
+            "wrongCount": 0,
+            "seatMismatch": 0,
+            "rigUnavailable": 0,
+            "hidden": 0,
+            "centerOffScreen": 0,
+            "maxRootOffsetCm": 0.0,
+            "photos": [
+              {
+                "file": "Ride36Full.png",
+                "seconds": 2.339,
+                "seat": 0,
+                "riders": 4,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Rolling.png",
+                "seconds": 3.467,
+                "seat": 0,
+                "riders": 4,
+                "speedCmPerSec": 1265.3
+              },
+              {
+                "file": "Ride36Change.png",
+                "seconds": 6.238,
+                "seat": -1,
+                "riders": 0,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Away.png",
+                "seconds": 7.391,
+                "seat": -1,
+                "riders": 0,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Burst.png",
+                "seconds": 8.793,
+                "seat": -1,
+                "riders": 0,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Exit.png",
+                "seconds": 9.304,
+                "seat": -1,
+                "riders": 0,
+                "speedCmPerSec": 0.0
+              }
+            ]
+          },
+          {
+            "seed": 36,
+            "client": 1,
+            "lane": 1,
+            "frames": 141,
+            "riderSamples": 500,
+            "wrongCount": 0,
+            "seatMismatch": 0,
+            "rigUnavailable": 0,
+            "hidden": 0,
+            "centerOffScreen": 0,
+            "maxRootOffsetCm": 0.0,
+            "photos": [
+              {
+                "file": "Ride36Full.png",
+                "seconds": 2.347,
+                "seat": 3,
+                "riders": 4,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Rolling.png",
+                "seconds": 3.458,
+                "seat": 3,
+                "riders": 4,
+                "speedCmPerSec": 1265.7
+              },
+              {
+                "file": "Ride36Change.png",
+                "seconds": 6.237,
+                "seat": 3,
+                "riders": 3,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Away.png",
+                "seconds": 7.383,
+                "seat": 3,
+                "riders": 3,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Burst.png",
+                "seconds": 8.78,
+                "seat": -1,
+                "riders": 0,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Exit.png",
+                "seconds": 9.308,
+                "seat": -1,
+                "riders": 0,
+                "speedCmPerSec": 0.0
+              }
+            ]
+          }
+        ],
+        "cameras": [
+          0,
+          1
+        ]
+      },
+      {
+        "checks": 253,
+        "clients": 4,
+        "settings": {
+          "name": "remote",
+          "PktLag": 55,
+          "PktLagVariance": 15,
+          "PktLoss": 2
+        },
+        "executable": "Mac Development",
+        "seats": [
+          {
+            "lane": 0,
+            "capacity": 4,
+            "full": 4,
+            "first": 0,
+            "after": -1,
+            "peers": 0,
+            "speed": 1544,
+            "handoff": 0,
+            "stale": 0,
+            "exit": 1,
+            "free": 1,
+            "magazines": [
+              6,
+              0,
+              0
+            ]
+          },
+          {
+            "lane": 1,
+            "capacity": 4,
+            "full": 4,
+            "first": 1,
+            "after": 1,
+            "peers": 3,
+            "speed": 1545,
+            "handoff": 0,
+            "stale": 1,
+            "exit": 0,
+            "free": 1,
+            "magazines": [
+              5,
+              14,
+              13
+            ]
+          },
+          {
+            "lane": 2,
+            "capacity": 4,
+            "full": 4,
+            "first": 2,
+            "after": 2,
+            "peers": 3,
+            "speed": 1590,
+            "handoff": 0,
+            "stale": 0,
+            "exit": 0,
+            "free": 1,
+            "magazines": [
+              5,
+              14,
+              13
+            ]
+          },
+          {
+            "lane": 3,
+            "capacity": 4,
+            "full": 4,
+            "first": 3,
+            "after": 3,
+            "peers": 3,
+            "speed": 1545,
+            "handoff": 0,
+            "stale": 0,
+            "exit": 0,
+            "free": 1,
+            "magazines": [
+              5,
+              14,
+              13
+            ]
+          }
+        ],
+        "views": [
+          {
+            "seed": 36,
+            "client": 2,
+            "lane": 2,
+            "frames": 140,
+            "riderSamples": 497,
+            "wrongCount": 0,
+            "seatMismatch": 0,
+            "rigUnavailable": 0,
+            "hidden": 0,
+            "centerOffScreen": 0,
+            "maxRootOffsetCm": 0.0,
+            "photos": [
+              {
+                "file": "Ride36Full.png",
+                "seconds": 2.342,
+                "seat": 2,
+                "riders": 4,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Rolling.png",
+                "seconds": 3.45,
+                "seat": 2,
+                "riders": 4,
+                "speedCmPerSec": 1312.3
+              },
+              {
+                "file": "Ride36Change.png",
+                "seconds": 6.222,
+                "seat": 2,
+                "riders": 3,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Away.png",
+                "seconds": 7.37,
+                "seat": 2,
+                "riders": 3,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Burst.png",
+                "seconds": 8.793,
+                "seat": -1,
+                "riders": 0,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Exit.png",
+                "seconds": 9.294,
+                "seat": -1,
+                "riders": 0,
+                "speedCmPerSec": 0.0
+              }
+            ]
+          },
+          {
+            "seed": 36,
+            "client": 3,
+            "lane": 3,
+            "frames": 141,
+            "riderSamples": 500,
+            "wrongCount": 0,
+            "seatMismatch": 0,
+            "rigUnavailable": 0,
+            "hidden": 0,
+            "centerOffScreen": 0,
+            "maxRootOffsetCm": 0.0,
+            "photos": [
+              {
+                "file": "Ride36Full.png",
+                "seconds": 2.336,
+                "seat": 3,
+                "riders": 4,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Rolling.png",
+                "seconds": 3.454,
+                "seat": 3,
+                "riders": 4,
+                "speedCmPerSec": 1312.3
+              },
+              {
+                "file": "Ride36Change.png",
+                "seconds": 6.231,
+                "seat": 3,
+                "riders": 3,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Away.png",
+                "seconds": 7.395,
+                "seat": 3,
+                "riders": 3,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Burst.png",
+                "seconds": 8.773,
+                "seat": -1,
+                "riders": 0,
+                "speedCmPerSec": 0.0
+              },
+              {
+                "file": "Ride36Exit.png",
+                "seconds": 9.293,
+                "seat": -1,
+                "riders": 0,
+                "speedCmPerSec": 0.0
+              }
+            ]
+          }
+        ],
+        "cameras": [
+          2,
+          3
+        ]
+      }
+    ]
+  }
+}

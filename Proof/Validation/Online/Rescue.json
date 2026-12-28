@@ -8,10 +8,10 @@
       "partyPins": 2,
       "gamePins": 2,
       "rank": 1,
-      "sent": 2763,
-      "received": 2763,
+      "sent": 2859,
+      "received": 2862,
       "eliminations": 30,
-      "signature": "614b26ef2e92a8ab97591d989e83a07d86a6f5b1d395570c010e0cf5cb7ed2c8",
+      "signature": "4ce51472b9e9ccbb3544736cb6633502e6474baf7888d11fad36571eaaa19ad3",
       "team": {
         "players": 2,
         "eliminations": 30,
@@ -28,10 +28,10 @@
       "partyPins": 2,
       "gamePins": 2,
       "rank": 1,
-      "sent": 2763,
-      "received": 2743,
+      "sent": 2862,
+      "received": 2840,
       "eliminations": 0,
-      "signature": "cdb9a347396487921e0ddc95f66e8d3384e1cdb6ff448a79b455b844128e2379",
+      "signature": "56b811d4c66d2cd3e729620951e9640e03d1a0b83f08dacefca02e2a895c7e95",
       "dropSeconds": 8.0,
       "team": {
         "players": 2,
@@ -43,10 +43,10 @@
         "returns": 1
       },
       "rescue": true,
-      "priorEstimate": 8.015
+      "priorEstimate": 8.011
     }
   ],
   "fastReturn": false,
   "scope": "Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac.",
-  "build": "0.6.0 Mac Editor"
+  "build": "0.6.0 Mac Development"
 }

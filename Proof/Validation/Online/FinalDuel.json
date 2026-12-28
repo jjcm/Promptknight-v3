@@ -8,10 +8,10 @@
       "partyPins": 2,
       "gamePins": 2,
       "rank": 1,
-      "sent": 4081,
-      "received": 4499,
+      "sent": 7101,
+      "received": 7231,
       "eliminations": 2,
-      "signature": "4826e8a1a8d0584e4818ed3db6d0962e21dfab0ec18672bd69c6ccdd5a6ce52b",
+      "signature": "e857e492186d5f0a2ea791b12ba516584f9d45d679c80125d0f6d19271968f8d",
       "team": {
         "players": 2,
         "eliminations": 2,
@@ -22,18 +22,19 @@
         "returns": 0
       },
       "closingCue": "LanternB",
-      "recordedSeconds": 9.24,
-      "mixHash": "eb479099ee4c7d9404c9bba5712495716b47930621c8a3b642e99af7a718ba51"
+      "recordedSeconds": 19.41,
+      "mixHash": "8a9788bd74bf777ffc5e8247117ed45dcf916b47ea8b22d3051a9976bcb9d175"
     },
     {
       "slot": 1,
       "partyPins": 2,
       "gamePins": 2,
       "rank": 1,
-      "sent": 1360,
-      "received": 1325,
+      "sent": 2352,
+      "received": 2332,
       "eliminations": 0,
-      "signature": "0b8b2444d1f7ab4cbe2da97645bf9c1902ffb8df090a9d3a5471ceaa4b1e5b0d",
+      "signature": "512c485a9078fd005a46822f0988d3f8d106c4e9de26ec09fad5d9accc71b9e4",
+      "dropSeconds": 8.0,
       "team": {
         "players": 2,
         "eliminations": 2,
@@ -43,18 +44,18 @@
         "revives": 0,
         "returns": 0
       },
-      "dropSeconds": 8.0,
-      "priorEstimate": 6.669
+      "priorEstimate": 8.0
     },
     {
       "slot": 2,
       "partyPins": 2,
       "gamePins": 2,
       "rank": 5,
-      "sent": 1577,
-      "received": 1361,
+      "sent": 2431,
+      "received": 2349,
       "eliminations": 0,
-      "signature": "e22bde8757dedee1939b1845ed31c1c6ddd8ea5d5e4bc8a141ec342ffb546901",
+      "signature": "aefcff1c52d47e1e549d3d22621db19109491341b8583f807ef6d43966b99fab",
+      "dropSeconds": 8.0,
       "team": {
         "players": 2,
         "eliminations": 0,
@@ -64,18 +65,18 @@
         "revives": 0,
         "returns": 0
       },
-      "dropSeconds": 8.0,
-      "priorEstimate": 6.39
+      "priorEstimate": 8.038
     },
     {
       "slot": 3,
       "partyPins": 2,
       "gamePins": 2,
       "rank": 5,
-      "sent": 1562,
-      "received": 1326,
+      "sent": 2448,
+      "received": 2364,
       "eliminations": 0,
-      "signature": "384555132dd4bd644dad7406b2bf6a762afb5a65d16a216e1eec0ac67123adbe",
+      "signature": "eb70ef396cb74ed529747be8e48be647366b64d089f154e7d207acb1b7167b38",
+      "dropSeconds": 8.0,
       "team": {
         "players": 2,
         "eliminations": 0,
@@ -85,11 +86,10 @@
         "revives": 0,
         "returns": 0
       },
-      "dropSeconds": 8.0,
-      "priorEstimate": 1.537
+      "priorEstimate": 8.033
     }
   ],
   "fastReturn": false,
   "scope": "Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac.",
-  "build": "0.6.0 Mac Editor"
+  "build": "0.6.0 Mac Development"
 }

@@ -38,7 +38,9 @@ parser.add_argument("--relay-delay",type=int,default=0,help="inject 1 to 450 ms 
 parser.add_argument("--ride-film",action="store_true",help="record the four offscreen Mac clients crossing the wall")
 parser.add_argument("--ride-wall",action="store_true",help="take four clients through Beacon Hill in a loaded Rover")
 parser.add_argument("--ride-views",action="store_true",help="measure and photograph every client's camera during the shared car relay")
-parser.add_argument("--carpool",action="store_true",help="share cars after the relay and exercise driver handoff and ejection")
+parser.add_argument("--ride-cameras",type=int,nargs='+',metavar="CLIENT",
+                    help="Photograph selected clients only. Others still play the full relay with NullRHI.")
+parser.add_argument("--carpool",action="store_true",help="share cars after the relay and exercise driver exit and ejection")
 parser.add_argument("--relay-hills",action="store_true",help="test sustained downhill slides and climb an uphill road in each lane")
 parser.add_argument("--repeat-use",action="store_true",help="require duplicate interaction and stale ride tests")
 parser.add_argument("--relay",action="store_true",help="test sprint, slide, climb and two vehicle trips on each network seat")
@@ -77,8 +79,18 @@ if opts.ride_film and (not opts.ride_wall or opts.app or (opts.encore and opts.s
     parser.error("--ride-film requires --ride-wall and separate seeds for an encore in the editor build")
 if opts.ride_wall and (not opts.ride_views or opts.size!=4 or opts.rubble):
     parser.error("--ride-wall requires --ride-views and a four-person crew with the wall still intact")
-if opts.ride_views and not (opts.carpool and opts.render_host and opts.render_guests):
-    parser.error("--ride-views requires --carpool, --render-host and --render-guests")
+if opts.ride_cameras:
+    if opts.render_host or opts.render_guests or opts.ride_wall or not opts.ride_views:
+        parser.error("--ride-cameras needs --ride-views without --ride-wall, --render-host or --render-guests")
+    cameras=set(opts.ride_cameras)
+    if len(cameras)!=len(opts.ride_cameras) or not cameras.issubset(range(opts.size)):
+        parser.error("Each camera must be a distinct zero-based client index")
+    opts.render_host=0 in cameras
+    opts.render_guests=cameras.issuperset(range(1,opts.size))
+else:
+    cameras={i for i in range(opts.size) if (opts.render_guests if i else opts.render_host)}
+if opts.ride_views and (not opts.carpool or (not opts.ride_cameras and len(cameras)!=opts.size)):
+    parser.error("--ride-views requires --carpool and either --ride-cameras or both render flags")
 if opts.carpool and (not opts.relay or opts.size not in (4, 6, 8)):
     parser.error("Use --carpool with --relay and four, six, or eight players")
 if opts.relay and (opts.departure or opts.skipper):
@@ -167,13 +179,14 @@ def start():
                      f"-abslog={BASE}/Saved/{tag}-ue.log"]
             if not i and opts.render_host:
                 flags.append("-NightCrewProof")
-            if (not i and opts.render_host) or (i and opts.render_guests):
+            if i in cameras:
                 flags.remove("-nullrhi")
             if opts.app:
                 command = opts.app.resolve() / "Contents/MacOS/PromptsNight"
                 flags = [str(command), level, "-RenderOffscreen", "-DefaultViewportMouseCaptureMode=NoCapture",
                          "-NoFocus", "-NoSound", "-NoSplash", "-NoCrashReports", "-unattended",
-                         "-unattendedscript", "-windowed", "-ResX=1600", "-ResY=900", "-NoScreenMessages",
+                         "-unattendedscript", "-windowed", f"-ResX={int(env.get('NIGHT_WIDTH',1600))}",
+                         f"-ResY={int(env.get('NIGHT_HEIGHT',900))}", "-NoScreenMessages",
                          "-stdout", f"-UserDir={homes[i]}/", *flags[3:]]
             flags.extend(f"-{name}={value}" for name,value in emulation.items())
             if opts.departure:
@@ -182,7 +195,7 @@ def start():
                     flags.append("-NightDepart")
             if opts.relay:flags.append("-NightRelay")
             if opts.carpool:flags.append("-NightCarpool")
-            if opts.ride_views:flags.append("-NightRideViews")
+            if opts.ride_views and i in cameras:flags.append("-NightRideViews")
             if opts.ride_film:flags.append("-NightRideFilm")
             if opts.ride_wall:flags.extend(("-NightRideWall","-NightImpactTrace"))
             if not i and opts.motion_gap:
@@ -657,7 +670,7 @@ if opts.relay:
                 else:
                     check(f"seat {i} shot from moving seat then reloaded",initial==5 and reload==14)
                     check(f"seat {i} shot after driver exit",final==13)
-                    if opts.ride_views:check(f"seat {i} passenger actually held pistol",shown==1)
+                    if opts.ride_views and i in cameras:check(f"seat {i} passenger actually held pistol",shown==1)
                 row["magazines"]=[initial,reload,final]
             out["seats"][i]["carpool"]=rows
         for n in range(rounds):
@@ -672,6 +685,7 @@ if opts.relay:
         names=('Full','Rolling','Change','Away','Burst','Exit')
         outputs=[]
         for i,(tag,log) in enumerate(zip(tags,reports)):
+            if i not in cameras:continue
             captures=photo.findall(log)
             views=scene.findall(log)
             check(f'view {i} captured each round',len(views)==rounds and len(captures)==len(names)*rounds)
@@ -692,7 +706,7 @@ if opts.relay:
                     slot=crew['first'] if j<2 else crew['after'] if j<4 else -1
                     count=0 if slot<0 else crew['capacity']-int(j>=2)
                     check(what+' seat and passenger count',int(seat)==slot and int(aboard)==count)
-                    path=BASE/'Saved/Shots'/tag/(key+'.png')
+                    path=saved[i]/'Shots'/tag/(key+'.png')
                     with Image.open(path) as image:
                         rgb=image.convert('RGB')
                         check(what+' rendered',rgb.width>=960 and rgb.height>=540 and
@@ -701,7 +715,7 @@ if opts.relay:
                 outputs.append(dict(seed=seed,client=i,lane=lane,frames=frames,riderSamples=samples,
                                     wrongCount=wrong,seatMismatch=seats,rigUnavailable=rigs,hidden=hidden,
                                     centerOffScreen=outside,maxRootOffsetCm=slip,photos=stills))
-        out['rideViews']=dict(method="Four camera angles. Sampled after movement during the stable intervals of driving and waiting without a driver. The view test checks projected centers, local visibility and the passenger's animated mesh against three rays through the sights. Photographs include the driver leaving and the passengers being ejected.",views=outputs)
+        out['rideViews']=dict(clients=sorted(cameras),method="Sampled after movement during the stable intervals of driving and waiting without a driver. The view test checks projected centers, local visibility and the passenger's animated mesh against three rays through the sights. Photographs include the driver leaving and the passengers being ejected.",views=outputs)
         if opts.ride_wall:
             event=re.compile(r"Night ride wall (\d+) lane (\d+) seat (-?\d+) observed (\d+) open (\d+) "
                              r"first ([0-9.-]+) peak ([0-9.-]+) advance ([0-9.-]+) frames (\d+) dropped (\d+) hidden (\d+)")
@@ -725,7 +739,7 @@ if opts.relay:
                     capture=extract_film(tag,log,seed) if opts.ride_film else None
                     stills=[f'Ride{seed}{what}.png' for what in ('Board','Approach','Breach','Inside')]
                     for image in stills:
-                        with Image.open(BASE/'Saved/Shots'/tag/image) as view:
+                        with Image.open(saved[i]/'Shots'/tag/image) as view:
                             check(label+' '+image,view.width>=960 and view.height>=540)
                     speed,damage,hp=hits[n]
                     wall.append(dict(round=n+1,seed=seed,lane=lane,client=i,seat=seat,sawIntact=saw,cleared=cleared,
