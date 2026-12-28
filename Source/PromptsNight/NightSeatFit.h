@@ -21,6 +21,8 @@ struct FNightSeatFit
     float Forward=0,Height=0;
     double Recess=0.;
     bool LowBack=false;
+    bool Reach=false;
+    bool StowGuard=false;
     void Fit(FNightRig& Rig);
     void Place(USceneComponent* Pan,USceneComponent* Back,double Stowed,bool Show=true) const;
 };

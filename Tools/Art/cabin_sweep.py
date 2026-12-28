@@ -33,7 +33,7 @@ def layout(runner,rover,pitch,height=14):
         "Rover diagonal right": ("r","l",(-pitch,-rover,height)),
     }
 
-layout(156,156,223)
+layout(156,156,229)
 
 @lru_cache
 def native():
@@ -127,13 +127,23 @@ def selftest():
     assert c.cross(d,(0.,0.,0.))==0.
     assert abs(c.cross(d,(0.,0.,-2.))-24.)<1e-8
 
-def measure(driver,right,left,frames,only,out):
+def measure(driver,right,left,frames,only,out,*,front=None,back=None):
+    # Adjacent-row gun poses can differ even on the same side of the car.
+    # The unarmed survey and external viewers keep the shared R/L poses.
+    if (front is None)!=(back is None):
+        raise ValueError("Both right-hand Rover stations are required")
+    roles=dict(d=driver,l=left,r=right)
+    slots={}
+    if front is not None:
+        roles.update(f=front,b=back)
+        slots={"Rover front":"df","Rover rear":"lb","Rover right":"fb",
+               "Rover diagonal left":"db","Rover diagonal right":"fl"}
     names=sorted(p.stem for p in (SAVED/driver).glob("*.nsb") if only is None or p.stem in only)
     assert names and (only is None or set(names)==set(only))
     poses={}
     trees={}
     error=0
-    for tag in dict.fromkeys([driver,right,left]):
+    for tag in dict.fromkeys(roles.values()):
         for name in names:
             s=Skin(tag,name)
             assert len(np.unique(s.rate))==1 and set(s.test)=={9}
@@ -147,18 +157,19 @@ def measure(driver,right,left,frames,only,out):
                 tree.skin(s,sample)
                 assert np.max(np.abs(tree.points()-s.mesh(sample)))<1e-5
         print(tag,len(names),'skins',flush=True)
-    roles=dict(d=driver,l=left,r=right)
     score=np.zeros((len(frames),len(PAIRS),len(names),len(names)))
     for f,index in enumerate(frames):
         for key,tree in trees.items():tree.skin(poses[key],index)
-        for j,(a,b,offset) in enumerate(PAIRS.values()):
+        for j,(label,(a,b,offset)) in enumerate(PAIRS.items()):
+            if label in slots:
+                a,b=slots[label]
             for i,x in enumerate(names):
                 subject=trees[roles[a],x]
                 for k,y in enumerate(names):
                     score[f,j,i,k]=subject.cross(trees[roles[b],y],offset)
         print(index,'total',round(score[f].sum(),2),'worst',round(score[f].max(),2),'hits',int((score[f]>.05).sum()),flush=True)
     report=dict(unit="cm of crossing curves on deformed triangles",tolerance=.05,
-                driver=driver,right=right,left=left,poses=frames,hz=int(s.rate[0]),maxReconstructionErrorCm=error,skins=names,
+                driver=driver,right=right,left=left,front=front,back=back,poses=frames,hz=int(s.rate[0]),maxReconstructionErrorCm=error,skins=names,
                 framePairTests=int(score.size),placements=len(PAIRS)*len(names)**2,placementsOverTolerance=int((score.max(0)>.05).sum()),
                 cumulativeCm=round(float(score.sum()),4),maxCm=round(float(score.max()),4),rows={})
     for j,label in enumerate(PAIRS):

@@ -749,6 +749,7 @@ void ANightPilot::Exercise(float Dt)
             return;
         }
         const FNightLook& L=List[I];
+        if(Objects)StillLife.TurnPassengers(float(I)/FMath::Max(1,List.Num()-1));
         if(PanelStudy && TestStep>=22 && (TestStep-22)%Settle==0 && SurveyGround.IsValid())
             FNightLook::CompareSections(*SurveyGround.Get(),L.Label);
         if(L.Label==TEXT("Foyer"))

@@ -63,23 +63,66 @@ def test():
     hits=exact((t,a),(t,b),z)
     assert hits[0,0]==hits[1,1]==0 and abs(hits[1,0]-1.)<1.e-7
 
-def check_all(driver,right,left,path,only=None):
+def variants(driver,right,left,armed):
+    """Use the correct Rover row for every passenger, including mixed crews."""
+    seats={'d':driver,'r':right,'l':left}
+    if not armed:
+        for row,(a,b,offset) in check.PAIRS.items():
+            yield row,(seats[a],seats[b],offset)
+        return
+    # The two passengers can independently stow a weapon. The driver
+    # always has the wheel, even if the passenger in back is firing.
+    mobile={'D':driver,'R':str(armed/'right'),'L':str(armed/'left'),
+            'F':str(armed/'front'),'B':str(armed/'back')}
+    slots={'Runner':'DR','Rover front':'DF','Rover rear':'LB','Rover left':'DL',
+           'Rover right':'FB','Rover diagonal left':'DB','Rover diagonal right':'FL'}
+    for row,(a,b,offset) in check.PAIRS.items():
+        f,s=slots[row]
+        yield row,(seats[a],seats[b],offset)
+        yield row+' / second aiming',(seats[a],mobile[s],offset)
+        if f!='D':
+            yield row+' / first aiming',(mobile[f],seats[b],offset)
+            yield row+' / both aiming',(mobile[f],mobile[s],offset)
+
+
+def crossed_arms(first,second):
+    """Two armed passengers using different weapon classes in an ordered pair."""
+    if first is None or Path(first).resolve()==Path(second).resolve():
+        raise ValueError("Choose two different passenger captures")
+    # Preserve the side and row offsets used in the regular single-gun survey.
+    count=0
+    for label,(a,b,offset) in variants(None,None,None,Path(first)):
+        if label.endswith(' / both aiming'):
+            count+=1
+            yield label,(a,str(Path(second)/Path(b).relative_to(first)),offset)
+    assert count==3
+
+
+def check_all(driver,right,left,path,only=None,armed=None,other_armed=None):
     test()
     names=sorted(p.stem for p in (SAVED/driver).glob("*.nsb") if only is None or p.stem in only)
     assert names and (only is None or set(names)==set(only))
     data={}
     poses=set()
     hz=set()
-    for tag in dict.fromkeys([driver,right,left]):
+    cases=list(variants(driver,right,left,armed) if other_armed is None else crossed_arms(armed,other_armed))
+    base={}
+    kinds=dict.fromkeys(folder for _,(a,b,_) in cases for folder in (a,b))
+    for tag in kinds:
+        if only is None and {p.stem for p in (SAVED/tag).glob("*.nsb")}!=set(names):
+            raise ValueError("Missing or extra riders in "+str(tag))
         for name in names:
             skin,tree=read(tag,name)
+            reference=base.setdefault(name,skin)
+            if reference is not skin and (reference.bones!=skin.bones or reference.parent!=skin.parent or any(
+                    not np.array_equal(getattr(reference,k),getattr(skin,k)) for k in ('p','tri','links','weights'))):
+                raise ValueError("Rider identity reused for different geometry")
             poses.add(skin.frames)
             hz.add(int(skin.rate[0]))
             data[tag,name]=skin,tree
         print(tag,len(names),'rigs',flush=True)
     assert len(poses)==len(hz)==1
     n=poses.pop()
-    roles={'d':driver,'l':left,'r':right}
     counts={}
     peak=0.
     hits=0
@@ -87,9 +130,7 @@ def check_all(driver,right,left,path,only=None):
     tests=0
     overlaps=0
     lookup={}
-    for row,(a,b,offset) in check.PAIRS.items():
-        first=roles[a]
-        second=roles[b]
+    for row,(first,second,offset) in cases:
         key=(first,second,offset)
         if key not in lookup:
             candidates=[]
@@ -125,9 +166,13 @@ def check_all(driver,right,left,path,only=None):
         overlaps+=len(counts[row]['pairs'])
         tests+=n*n*len(names)**2
     result=dict(driver=driver,right=right,left=left,hz=hz.pop(),posesPerOccupant=n,skins=names,seats=counts,
-                framePairTests=tests,placements=len(names)**2*len(check.PAIRS),sweptCandidates=possible,
+                framePairTests=tests,placements=len(names)**2*len(cases),sweptCandidates=possible,
                 placementsWithCuts=overlaps,phasePairsWithCuts=hits,maxCm=peak,
                 maxReconstructionErrorCm=max(s.delta for s,_ in data.values()))
+    if armed:
+        result['armed']=str(armed)
+    if other_armed:
+        result['otherArmed']=str(other_armed)
     path.write_text(json.dumps(result,indent=2)+'\n')
     print(tests,'pairs',possible,'candidates',hits,'cuts',peak,'max',flush=True)
     return result
@@ -137,9 +182,11 @@ if __name__=='__main__':
     ap.add_argument('driver')
     ap.add_argument('passenger')
     ap.add_argument('--left')
+    ap.add_argument('--armed',type=Path,help="Also pair armed riders with stowed ones. Point to the armed Surface directory.")
+    ap.add_argument('--other-armed',type=Path,help="Only cross both-aiming stations against a second weapon capture")
     ap.add_argument('--only',nargs='+')
     ap.add_argument('--original',action='store_true')
     ap.add_argument('--out',type=Path,required=True)
     args=ap.parse_args()
     if args.original:check.layout(100,116,154)
-    check_all(args.driver,args.passenger,args.left or args.passenger,args.out,args.only)
+    check_all(args.driver,args.passenger,args.left or args.passenger,args.out,args.only,args.armed,args.other_armed)

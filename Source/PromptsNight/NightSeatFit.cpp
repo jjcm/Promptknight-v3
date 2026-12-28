@@ -18,15 +18,18 @@ namespace
         float Recess=-1.e5f;
         float Rail=0;
         float Grip=0;
+        float Low=1.e4f,Edge=0,Fold=0,Bow=0;
+        bool Guard=false;
     };
 
     // Keep the moving hands out of the clearance test. The two grip
     // positions are instead constraints on how far we can shift the hips.
-    FChairSample SampleDriver(const FNightRig& Rig,const TArray<uint8>& Core,float Steering,FNightAnimator& Motion)
+    FChairSample SampleDriver(const FNightRig& Rig,const TArray<uint8>& Core,float Steering,FNightAnimator& Motion,int8 Side=0,bool Detail=false)
     {
         FNightDrive D;
         D.Seated=D.Crouching=true;
         D.Wheel=Steering;
+        D.Inboard=Side;
         D.Throttle=.42f;
         FNightFrame F;
         Motion.Evaluate(Rig,D,1.f/60.f,F);
@@ -64,6 +67,18 @@ namespace
             if(Grip>0)
             {
                 const P Target=NightCabin::Grip(K,Steering)+P(NightCabin::Hip)-P(0,0,88);
+                if(Rig.IsHound())
+                {
+                    const int Tip=Rig.Parents[Grip];
+                    const int Bend=Tip>0?Rig.Parents[Tip]:-1;
+                    const int Root=Bend>0?Rig.Parents[Bend]:-1;
+                    if(Root>0)
+                    {
+                        const float A=P::Dist(Pos[Root],Pos[Bend]),B=P::Dist(Pos[Bend],Pos[Tip]);
+                        const float Inner=FMath::Abs(A-B)+.30f*FMath::Min(A,B);
+                        Result.Fold=FMath::Max(Result.Fold,Inner-P::Dist(Pos[Root],Pos[Tip]));
+                    }
+                }
                 // Paw pads meet the wheel a short distance in front of
                 // the toe joint. Only that much motion along the column
                 // is free. Sliding along the rim is still a missed grip.
@@ -84,8 +99,9 @@ namespace
         };
         const P Out(NightCabin::Column);
         const P Roof(NightCabin::Hub);
+        const P Up(NightCabin::Turn(Steering).RotateVector(FVector::RightVector^NightCabin::Column));
         const auto& Cloud=Rig.Surface.Vertices;
-        const int Step=FMath::Max(1,Cloud.Num()/5900);
+        const int Step=Detail?1:FMath::Max(1,Cloud.Num()/5900);
         // Use a profile for the underside of the thighs. On short legs
         // a low toe or the heel can hang beneath the cushion's front
         // edge. Pull the pan back until it ends behind that leg.
@@ -112,12 +128,26 @@ namespace
                 const float Trim=-26.2f-.232f*(At.Z-82.f);
                 Result.Recess=FMath::Max(Result.Recess,Trim-X);
             }
-            if(!Core[Site.Joint[0]] && !Site.Vital)continue;
+            Result.Low=FMath::Min(Result.Low,At.Z);
+            // The two cross tubes sit behind the adjustable seat. Allow a
+            // few centimetres for the padded bar and the driver's motion.
+            if(At.X<-57.f && Across<47.f && At.Z>110.f && At.Z<171.f &&
+               (FMath::Abs(At.Z-120.f)<8.f || FMath::Abs(At.Z-163.f)<8.f || Across>36.f))
+                Result.Guard=true;
+            const int Part=Core[Site.Joint[0]];
+            if(!Part && !Site.Vital)continue;
+            if(At.Z>130.f && Across<42.f)
+                Result.Bow=FMath::Max(Result.Bow,At.X-float(NightCabin::Hip.X));
             const P Delta=At-Roof;
             const float Plane=Delta|Out;
             if(At.Z<98.f || Plane>6.f || Plane<-45.f)continue;
             const float RadiusSq=Delta.SizeSquared()-Plane*Plane;
-            if(RadiusSq<27.f*27.f)
+            if((Delta|Up)>-21.f && RadiusSq>18.f*18.f && RadiusSq<28.f*28.f)
+            {
+                const float DistSq=FMath::Square(FMath::Sqrt(RadiusSq)-23.f)+Plane*Plane;
+                if(DistSq<4.1f*4.1f)Result.Edge+=4.1f-FMath::Sqrt(DistSq);
+            }
+            if(Part!=2 && RadiusSq<27.f*27.f)
                 Result.Rail=FMath::Max(Result.Rail,6.f-Plane);
         }
         if(Rig.IsHuman())
@@ -147,6 +177,12 @@ void FNightSeatFit::Fit(FNightRig& Rig)
         const int I=Rig.Bone(Key);
         if(I>=0)Core[I]=1;
     }
+    if(Rig.IsHuman())
+        for(FName Key:{FName("hipL"),FName("hipR"),FName("kneeL"),FName("kneeR")})
+        {
+            const int I=Rig.Bone(Key);
+            if(I>=0)Core[I]=2;
+        }
     // Cover the steering arc at several moments in the driver's own
     // performance. Each candidate must keep its original reach.
     auto Sweep=[&](int Count=5)
@@ -162,6 +198,11 @@ void FNightSeatFit::Fit(FNightRig& Rig)
             Result.Base=FMath::Min(Result.Base,S.Base);
             Result.Recess=FMath::Max(Result.Recess,S.Recess);
             Result.Rail=FMath::Max(Result.Rail,S.Rail);
+            Result.Low=FMath::Min(Result.Low,S.Low);
+            Result.Guard|=S.Guard;
+            Result.Edge+=S.Edge/Count;
+            Result.Fold=FMath::Max(Result.Fold,S.Fold);
+            Result.Bow=FMath::Max(Result.Bow,S.Bow);
             Result.Grip=FMath::Max(Result.Grip,S.Grip);
             Result.Runner+=S.Runner/Count;
             Result.Advance=FMath::Max(Result.Advance,S.Advance);
@@ -196,7 +237,7 @@ void FNightSeatFit::Fit(FNightRig& Rig)
         else Tilt=0;
     }
     const float Margin=Rig.IsCrawler()?3.3f:Rig.IsHound()?4.2f:Rig.IsSerpent()?5.f:1.5f;
-    const float Want=FMath::Min(Best.Rail+Margin,Rig.IsHuman()?14.f:Rig.IsCrawler()?42.f:Rig.IsSerpent()?24.f:Rig.IsHound()?46.f:26.f);
+    const float Want=FMath::Min(Best.Rail+Margin,Rig.IsHuman()?14.f:Rig.IsCrawler()?42.f:Rig.IsSerpent()?24.f:Rig.IsHound()?55.f:26.f);
     if(Best.Rail>.2f)
     {
         for(float Gain:{1.f,.89f,.82f,.65f,.46f,.28f,.135f})
@@ -209,6 +250,86 @@ void FNightSeatFit::Fit(FNightRig& Rig)
             Shift=P::ZeroVector;
         }
     }
+    // Leave room for the front occupant's head in a second row.
+    // A forward-reaching carapace can project beyond the padded dash
+    // even after it clears the wheel. Preserve both pincer contacts.
+    if(Rig.IsCrawler() && Best.Bow>90.f)
+    {
+        const P Base=Shift;
+        Shift.X-=FMath::Clamp(Best.Bow-87.f,0.f,16.f);
+        const auto Back=Sweep(11);
+        if(Back.Grip<=MaxReach && Back.Bow<Best.Bow && Back.Low>=43.f)Best=Back;
+        else Shift=Base;
+    }
+    // On unequal forelegs the wrist can get too close to the shoulder,
+    // forcing the elbow to double back through its inner reach limit.
+    // Move the pan away so the wrist can trace the original wheel arc.
+    if(Rig.IsHound() && Best.Fold>1.f)
+    {
+        const P Base=Shift;
+        P Settled=Base;
+        for(float Retreat:{25.f,32.f,17.f,9.f})
+        {
+            Shift=Base-P(Retreat,0.f,0.f);
+            if(Shift.X<-57.f)continue;
+            const auto Trial=Sweep(11);
+            if(Trial.Grip<=MaxReach && Trial.Fold<Best.Fold &&
+               Trial.Rail<=Best.Rail+.1f && Trial.Edge<=Best.Edge)
+            {
+                Best=Trial;
+                Settled=Shift;
+                if(Best.Fold<.1f)break;
+            }
+        }
+        Shift=Settled;
+    }
+    // There can be no more space on the seat runners. Give a long
+    // muzzle some room over the wheel before pulling on the forelegs.
+    if(Rig.IsHound() && Best.Rail>1.f)
+    {
+        const float LiftChin=FMath::Clamp(Best.Rail*1.85f,6.f,14.f);
+        const auto Initial=Best;
+        Tilt=-LiftChin;
+        const auto Trial=Sweep(11);
+        if(Trial.Grip<=MaxReach && Trial.Edge<Initial.Edge && Trial.Rail<Initial.Rail)Best=Trial;
+        else Tilt=0;
+        const P InitialShift=Shift;
+        for(float Retreat:{3.f,1.5f})
+        {
+            Shift=InitialShift-P(Retreat,0,0);
+            const auto Back=Sweep(11);
+            if(Back.Grip<=MaxReach && Back.Edge<Best.Edge){Best=Back;break;}
+            Shift=InitialShift;
+        }
+    }
+    // A deep torso can overlap the wheel even with the pan at the limit
+    // of the driver's original arm reach. Try moving the whole seat back,
+    // allowing the shoulders to roll forward to keep both grips planted.
+    if(Rig.IsHuman() && (Best.Rail>2.f || Best.Edge>1.f))
+    {
+        const P Base=Shift;
+        P Settled=Base;
+        const float Limit=FMath::Min(42.f,Best.Low-.1f);
+        const float Back=FMath::Clamp((Best.Rail+1.f)*1.13f,10.f,28.f);
+        const float Sink=FMath::Clamp(Best.Low-43.f,0.f,8.f);
+        Best=Sweep(11);
+        Reach=true;
+        for(const P Offset:{P(-Back,0.f,0.f),P(-Back,0.f,-Sink),P(-Back*.65f,0.f,-Sink),
+                            P(-Back*.7f,0.f,0.f),P(-Back*.4f,0.f,0.f)})
+        {
+            Shift=Base+Offset;
+            const auto Trial=Sweep(11);
+            if(Trial.Grip<=MaxReach && Trial.Low>=Limit &&
+                Trial.Edge+Trial.Rail<Best.Edge+Best.Rail)
+            {
+                Best=Trial;
+                Settled=Shift;
+                if(Best.Edge<.1f && Best.Rail<.1f)break;
+            }
+        }
+        Shift=Settled;
+        Reach=Shift!=Base;
+    }
     Runner=Best.Runner;
     if(Rig.IsHuman())Runner=FMath::Max(-15.f,FMath::Min(float(Runner),Best.Front-15.f));
     Best=Sweep(11);
@@ -216,6 +337,20 @@ void FNightSeatFit::Fit(FNightRig& Rig)
     {
         const float Fit=FMath::Max(-15.f,FMath::Min(float(Runner),Best.Front-15.f));
         if(Fit<Runner-.5){Runner=Fit;Best=Sweep(11);}
+    }
+    if(Rig.IsCrawler() || Rig.IsSerpent())
+    {
+        // A narrow joint between two legs can be smaller than the coarse
+        // sample spacing. Measure the complete lower surface at the end.
+        for(int I=0;I<6;++I)
+        {
+            FNightAnimator Motion;
+            Motion.Reset(Rig);
+            Motion.WheelTime=float(I)/6.f;
+            const auto Side=Rig.IsCrawler()?(I%2?1:-1):0;
+            auto Sample=SampleDriver(Rig,Core,FMath::Sin(UE_TWO_PI*I/6.f),Motion,Side,true);
+            Best.Base=FMath::Min(Best.Base,Sample.Base);
+        }
     }
     if(Best.Base<1.e4f)
     {
@@ -225,8 +360,9 @@ void FNightSeatFit::Fit(FNightRig& Rig)
     const float Behind=Best.Recess+.14f*float(PadHeight)+(Rig.IsHuman()?5.5f:3.25f);
 #if !UE_BUILD_SHIPPING
     if(FParse::Param(FCommandLine::Get(),TEXT("NightCabinSurvey")))
-        UE_LOG(LogTemp,Display,TEXT("Driver fit %s tilt %.2f offset %.2f rail %.3f reach %.3f limit %.3f"),*Rig.Id,Tilt,Shift.Size(),Best.Rail,Best.Grip,MaxReach);
+        UE_LOG(LogTemp,Display,TEXT("Driver fit %s tilt %.2f offset %.2f rail %.3f reach %.3f limit %.3f edge %.3f low %.2f fold %.2f bow %.2f extended %d open %d"),*Rig.Id,Tilt,Shift.Size(),Best.Rail,Best.Grip,MaxReach,Best.Edge,Best.Low,Best.Fold,Best.Bow,int(Reach),int(Best.Guard));
 #endif
+    StowGuard=Best.Guard;
     LowBack=(!Rig.IsHuman() && !Rig.IsSerpent()) || Behind>17.f;
     Recess=LowBack?0.:FMath::Clamp(Behind,-18.f,17.f);
     if(Rig.IsHound())for(int K=0;K<2;++K)

@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "Builds/PromptKnight.app"
+CANDIDATE = ROOT / "Saved/Tests/Candidates/PromptKnight.app"
 SIGNED = ROOT / "Builds/DeveloperID/PromptKnight.app"
 MACH = {bytes.fromhex(v) for v in (
     "feedface","cefaedfe","feedfacf","cffaedfe","cafebabe","bebafeca","cafebabf","bfbafeca")}
@@ -26,11 +27,51 @@ def output(*command):
     return subprocess.check_output(command, stderr=subprocess.STDOUT, text=True)
 
 
-def identities(team=None, table=None):
+def available(keychain=None):
+    args = [str(keychain)] if keychain else []
+    return output("security", "find-identity", "-v", "-p", "codesigning", *args)
+
+
+def identities(team=None, table=None, *, keychain=None):
     if table is None:
-        table = output("security", "find-identity", "-v", "-p", "codesigning")
+        table = available(keychain)
     matches = re.findall(r'^\s*\d+\)\s+([A-Fa-f0-9]{40})\s+"Developer ID Application: .* \(([A-Z0-9]{10})\)"', table, re.M)
     return [pair for pair in matches if not team or pair[1] == team]
+
+
+def diagnose(table, team=None):
+    # Report certificate purposes without putting account names, serials or
+    # team identifiers in a public build log.
+    kinds = re.findall(r'^\s*\d+\)\s+[A-Fa-f0-9]{40}\s+"([^":]+):', table, re.M)
+    print("Apple Development for local testing:", kinds.count("Apple Development"))
+    print("Apple Distribution for App Store Connect:", kinds.count("Apple Distribution"))
+    usable = identities(team, table)
+    print("Valid Developer ID Application identities for direct download:", len(usable))
+    if not usable:
+        print("In Xcode → Settings → Accounts, select your developer team.")
+        print("The Account Holder can use Manage Certificates → + → Developer ID Application.")
+    elif len(usable) > 1:
+        print("Use --team to select a single signing identity.")
+    else:
+        print("Use probe to sign and verify a disposable copy before notarization.")
+    return len(usable) == 1
+
+
+def profile_status(profile):
+    # Authenticate with a read-only call. Never send a ZIP or print the
+    # team's submission history, Apple Account or a keychain error payload.
+    try:
+        result = subprocess.run(["xcrun", "notarytool", "history", "--keychain-profile", profile,
+                                 "--output-format", "json", "--no-progress"],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                timeout=30, text=True)
+    except subprocess.TimeoutExpired:
+        return "timed out"
+    if result.returncode == 0:
+        return "authenticated"
+    if "no keychain password item found" in result.stderr.lower():
+        return "missing from Keychain"
+    return "could not authenticate with Apple"
 
 
 def main_binary(app):
@@ -98,13 +139,17 @@ def verify(app, *, ticket=False, team=None):
             run("syspolicy_check", "distribution", app)
 
 
-def sign_copy(app, cert=None):
-    run("codesign", "--verify", "--deep", "--strict", SOURCE)
-    run("ditto", SOURCE, app)
+def sign_copy(app, cert=None, *, keychain=None, source=SOURCE):
+    run("codesign", "--verify", "--deep", "--strict", source)
+    run("ditto", source, app)
     libs = list(libraries(app))
     require(libs, "Expected Unreal runtime libraries")
     print("Embedded libraries:", len(libs), flush=True)
     flags = ["--sign", cert[0], "--timestamp"] if cert else ["--sign", "-", "--timestamp=none"]
+    if keychain and cert:
+        # Restrict private-key lookup to the chosen file. The App Store
+        # account and notarytool profile stay in their normal locations.
+        flags += ["--keychain", str(keychain)]
     # No --deep signing, entitlement inheritance or validation exceptions.
     for target in [*libs, app]:
         run("codesign", "--force", "--options", "runtime", *flags, target)
@@ -126,46 +171,60 @@ def notary(action, subject, profile):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=["doctor","rehearse","submit","resume","verify"])
+    p.add_argument("action", choices=["doctor","rehearse","probe","submit","resume","verify"])
+    p.add_argument("--candidate", action="store_true", help="Sign the isolated Shipping candidate, preserving the installed build")
+    p.add_argument("--keychain", type=Path, help="Restrict code signing to a particular keychain file")
     p.add_argument("--team", help="Apple team ID if more than one team is installed")
     p.add_argument("--profile", default="PromptKnight", help="notarytool Keychain profile name")
+    p.add_argument("--check-profile", action="store_true", help="With doctor, check Apple access without submitting")
     a = p.parse_args()
+    if a.candidate and a.action in ("verify", "resume"):
+        p.error("verify and resume operate on the signed build")
+    source = CANDIDATE if a.candidate else SOURCE
+    if a.check_profile and a.action != "doctor":
+        p.error("--check-profile is for doctor")
+    if a.keychain:
+        a.keychain = a.keychain.expanduser().resolve(strict=True)
+        if not a.keychain.is_file():
+            p.error("--keychain needs a keychain file")
     os.umask(0o077)
     if a.action == "doctor":
         for tool in ("notarytool","stapler"):
             print(output("xcrun","--find",tool).strip())
-        table = output("security", "find-identity", "-v", "-p", "codesigning")
-        local = re.findall(r'^\s*\d+\)\s+[A-Fa-f0-9]{40}\s+"Apple Development:', table, re.M)
-        usable = identities(a.team, table)
-        print("Apple Development identities for local testing:", len(local))
-        print("Valid Developer ID Application identities for direct download:", len(usable))
-        if not usable:
-            print("Select your Apple Developer Program team in Xcode and open Manage Certificates.")
-            print("The Account Holder can add a Developer ID Application certificate using +.")
-        elif len(usable) > 1:
-            print("Use --team to select a single signing identity.")
-        else:
-            print("The distribution identity is available. Notarization needs a separate notarytool profile.")
-        if SOURCE.is_dir():
-            print("Embedded Mach-O libraries:", len(list(libraries(SOURCE))))
+        table = available(a.keychain)
+        found = diagnose(table, a.team)
+        if source.is_dir():
+            print("Embedded Mach-O files apart from the game:", len(list(libraries(source))))
+        if a.check_profile:
+            status = profile_status(a.profile)
+            print("Notarization profile:", status)
+            if not found or status != "authenticated":
+                raise SystemExit(1)
         return
     if a.action == "verify":
         verify(SIGNED, ticket=True, team=a.team)
         return
-    if a.action == "rehearse":
+    if a.action in ("rehearse", "probe"):
+        cert = None
+        if a.action == "probe":
+            matches = identities(a.team, keychain=a.keychain)
+            require(len(matches) == 1, "Select one installed Developer ID Application identity with --team")
+            cert = matches[0]
         with tempfile.TemporaryDirectory(dir=ROOT/"Builds") as folder:
-            sign_copy(Path(folder)/SOURCE.name)
+            sign_copy(Path(folder)/source.name, cert, keychain=a.keychain, source=source)
+        if cert:
+            print("Developer ID and timestamp verified on a disposable copy. No app submitted.")
         return
     parent = SIGNED.parent
     job = parent/"submission.json"
     if a.action == "submit":
-        matches = identities(a.team)
+        matches = identities(a.team, keychain=a.keychain)
         require(len(matches) == 1, "Select one installed Developer ID Application identity with --team")
         require(not SIGNED.exists() and not job.exists(), "A signed build already exists. Resume it or move its directory before submitting another build.")
         parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=parent) as folder:
-            copy = Path(folder)/SOURCE.name
-            sign_copy(copy, matches[0])
+            copy = Path(folder)/source.name
+            sign_copy(copy, matches[0], keychain=a.keychain, source=source)
             zipped = Path(folder)/"PromptKnight.zip"
             run("ditto", "-c", "-k", "--keepParent", copy, zipped)
             submission = notary("submit", zipped, a.profile)

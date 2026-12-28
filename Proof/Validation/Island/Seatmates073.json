@@ -1,0 +1,73 @@
+{
+  "method": "Unarmed riders in the two and four seat cars. Same steering clock on all seats. All ordered pairs, including duplicates. Compares the previous front leg fold against the revised fold and seat offsets. Gripper hardware and gun poses are separate checks.",
+  "unit": "cm of crossing curves on deformed triangles",
+  "tolerance": 0.05,
+  "hz": 30,
+  "offsetCm": {
+    "Runner": [
+      0,
+      156,
+      0
+    ],
+    "Rover front": [
+      0,
+      156,
+      0
+    ],
+    "Rover rear": [
+      0,
+      156,
+      0
+    ],
+    "Rover left": [
+      -223,
+      0,
+      14
+    ],
+    "Rover right": [
+      -223,
+      0,
+      14
+    ],
+    "Rover diagonal left": [
+      -223,
+      156,
+      14
+    ],
+    "Rover diagonal right": [
+      -223,
+      -156,
+      14
+    ]
+  },
+  "beforeFoldChange": {
+    "actors": 10,
+    "frames": 49,
+    "placements": 700,
+    "framePairTests": 34300,
+    "placementsOverTolerance": 51,
+    "framesOverTolerance": 1987,
+    "maxCm": 390.7819,
+    "maxReconstructionErrorCm": 3.584648782632942e-05
+  },
+  "samePairsAfter": {
+    "actors": 10,
+    "frames": 49,
+    "placements": 700,
+    "framePairTests": 34300,
+    "placementsOverTolerance": 0,
+    "framesOverTolerance": 0,
+    "maxCm": 0.0,
+    "maxReconstructionErrorCm": 3.973164554117623e-05
+  },
+  "expanded": {
+    "actors": 50,
+    "frames": 409,
+    "placements": 17500,
+    "framePairTests": 7157500,
+    "placementsOverTolerance": 0,
+    "framesOverTolerance": 0,
+    "maxCm": 0.0,
+    "maxReconstructionErrorCm": 3.973164554117623e-05
+  }
+}

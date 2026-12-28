@@ -33,6 +33,8 @@ struct FNightDrive
     float SeatYaw=0.f;
     // Sign of the direction toward the adjacent seat, zero in the Buggy.
     int8 Inboard=0;
+    // Direction of the other row, zero for a single row of seats.
+    int8 Bench=0;
     FVector3f Ledge=FVector3f::ZeroVector; // edge relative to the animated origin
     FVector3f Approach=FVector3f::ForwardVector;
     float Wall=0.f; // nearby face while running or jumping toward a catch

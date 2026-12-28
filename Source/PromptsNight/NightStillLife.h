@@ -128,6 +128,26 @@ struct FNightStillLife
         }
         return Best;
     }
+    // Feed sight input to the same mounted passenger actors used in play.
+    // The parked survey never fires a projectile or talks to a match server.
+    int32 RiderWeapon=INDEX_NONE;
+    void TurnPassengers(float Phase)
+    {
+        if(RiderWeapon<0 || !CarRoot.IsValid())return;
+        auto* Car=Cast<ANightBuggy>(CarRoot->GetOwner());
+        if(!Car)return;
+        const float T=FMath::Clamp(Phase,0.f,1.f);
+        for(int I=1;I<Car->Seats();++I)
+        {
+            auto* Rider=Car->Rider(I);
+            if(!Rider || !Rider->Gear.IsValidIndex(RiderWeapon))continue;
+            const float Side=(I&1)?1.f:-1.f;
+            Rider->BotLook=FRotator(27.f*FMath::Sin(T*UE_TWO_PI*2),Side*360.f*T,0.f);
+            Rider->SeatHeading=FRotator::CompressAxisToShort(Rider->BotLook.Yaw);
+            Rider->Pitch=Rider->BotLook.Pitch;
+            Rider->IsAiming=true;
+        }
+    }
     void Begin(ANightIsland& Island)
     {
         Shelf=Bank(-48840,80330,36.)+FVector(0,0,.8);
@@ -144,6 +164,8 @@ struct FNightStillLife
             FParse::Value(FCommandLine::Get(),TEXT("NightSeats="),Seats);
             FParse::Value(FCommandLine::Get(),TEXT("NightCrew="),Board);
             FParse::Value(FCommandLine::Get(),TEXT("NightPaint="),Livery);
+            FParse::Value(FCommandLine::Get(),TEXT("NightRiderWeapon="),RiderWeapon);
+            if(RiderWeapon<0 || RiderWeapon>4)RiderWeapon=INDEX_NONE;
             Car->Livery=FMath::Clamp(Livery,0,7);
             Car->SetLayout(Seats);
             CarRoot=Car->GetRootComponent();
@@ -162,7 +184,19 @@ struct FNightStillLife
                 Rider->Gliding=false;
                 Rider->Travel()->StopMovementImmediately();
                 Rider->Travel()->SetMovementMode(MOVE_Walking);
-                if(!Car->Board(*Rider))UE_LOG(LogTemp,Error,TEXT("Rider %d failed to board"),K);
+                if(!Car->Board(*Rider))
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Rider %d failed to board"),K);
+                }
+                else if(K && Rider->Gear.IsValidIndex(RiderWeapon))
+                {
+                    Rider->Mallet=false;
+                    Rider->Gun=RiderWeapon;
+                    auto& Slot=Rider->Gear[RiderWeapon];
+                    Slot.Equipped=true;
+                    Slot.Loaded=NightRules::Gun(RiderWeapon).Magazine;
+                    Slot.Spare=NightRules::Gun(RiderWeapon).Supply;
+                }
             }
         }
         auto Stand=[&Island](FVector Point)

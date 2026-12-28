@@ -7,7 +7,11 @@ Players receive a ZIP with an Apple silicon app. A local build can boot on the d
 1. Join the [Apple Developer Program](https://developer.apple.com/programs/) or use your existing team. Add the Apple Account under **Xcode → Settings → Apple Accounts** and select the team.
 2. If the team already signs from another Mac, securely transfer its Developer ID Application identity including the private key into the login keychain. Otherwise the Account Holder can use **Manage Certificates → + → Developer ID Application** or [Apple’s certificate portal](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/).
 3. Run `xcrun notarytool store-credentials PromptKnight`. Follow the interactive prompts for the Apple Account, team ID and an [app-specific password](https://support.apple.com/en-us/102654). An existing App Store Connect API key profile also works. Keep passwords, signing keys and credentials in Keychain or the team’s private credential store.
-4. Run `.venv/bin/python Tools/sign_mac.py doctor`. It counts Apple Development identities for local testing separately from Developer ID Application identities for direct download. An Apple Development identity alone cannot sign a public release. Pass `--team` to choose a team when needed. A profile with a different name can be selected with `--profile`.
+4. Run `.venv/bin/python Tools/sign_mac.py doctor --check-profile`. This reads certificate types and authenticates with Apple without submitting a build or printing previous submissions. Use `--team` or `--profile` to select a particular team or profile. Omit `--check-profile` for an offline check.
+
+Look for one **Developer ID Application** identity and an authenticated profile. [Apple Distribution](https://developer.apple.com/help/account/certificates/certificates-overview/) covers App Store Connect. Apple Development covers local testing. Keep both if you use those workflows.
+
+If the team uses a dedicated signing keychain, pass `--keychain "$HOME/Library/Keychains/PromptKnight Signing.keychain-db"` to `doctor`, `probe` and `submit`. This selects that file for key lookup without changing the default keychain. The notarization profile stays in its original keychain. A password prompt from `codesign` names the local keychain whose key it needs. Use the password of that keychain in the macOS dialog. Apple’s [signing guide](https://developer.apple.com/forums/thread/712005) explains the difference between one-time and persistent approval.
 
 ## Build and rehearse locally
 
@@ -20,6 +24,12 @@ bash Tools/archive.sh Shipping
 ```
 
 The archive step removes the debugger entitlement from Shipping. The rehearsal signs the embedded libraries and then the app on a disposable copy. It verifies the resulting code without submitting anything. Keep the build’s original bundle identifier so existing installations can find their saved data.
+
+To keep your previous game installed while testing a release, pass `--candidate` to `archive.sh Shipping`, `check_app.py` and the `rehearse`, `probe` and `submit` commands in `sign_mac.py`. After submission, `verify` and `resume` always use the copy in `Builds/DeveloperID`.
+
+## Verify the distribution key
+
+Run `.venv/bin/python Tools/sign_mac.py probe` to sign a temporary copy with the Developer ID Application key. This requests secure timestamps, verifies the hardened runtime and the team on the game, updater and every library, then discards the copy. It leaves the playtest build in place and sends no ZIP to Apple.
 
 ## Sign and notarize
 

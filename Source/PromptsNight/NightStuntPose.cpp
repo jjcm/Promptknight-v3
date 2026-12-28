@@ -852,6 +852,32 @@ void FNightAnimator::StuntPose(const FNightRig& Rig,const FNightDrive& D,FNightF
             (S.P[Arm.Palm]-S.P[Arm.Wrist]).GetSafeNormal(1.e-6f,X),Approach-Up*(.09f+.5f*Free),Reach).GetSafeNormal(1.e-6f,X);
         const float Grip=(Rig.Rest[Arm.Palm]-Rig.Rest[Arm.Wrist]).Size();
         Point Wrist=Center-Grip*HandDir.GetSafeNormal();
+        if(Seat && Rig.Seat.Reach && Arm.Clavicle>0 && Rig.Parents[Arm.Shoulder]==Arm.Clavicle)
+        {
+            const Point From=S.P[Arm.Clavicle];
+            const Point Bar=S.P[Arm.Shoulder]-From;
+            const Point To=Wrist-From;
+            const float Span=Bar.Size(),Distance=To.Size();
+            const float Radius=(Rig.Rest[Arm.Elbow]-Rig.Rest[Arm.Shoulder]).Size()+
+                (Rig.Rest[Arm.Wrist]-Rig.Rest[Arm.Elbow]).Size();
+            if(Span>1.f && Distance>1.f && Radius>1.f)
+            {
+                // Move the shoulder only as far as the intersection of
+                // the collarbone and the slightly flexed arm will allow.
+                const Point Axis=To/Distance;
+                const float Cos=FMath::Clamp((Bar|Axis)/Span,-1.f,1.f);
+                const float Need=(Span*Span+Distance*Distance-FMath::Square(Radius*.952f))/(2.f*Span*Distance);
+                if(Need>Cos)
+                {
+                    const float Angle=FMath::Acos(Cos);
+                    const float Bring=FMath::Max(Angle-1.10f,FMath::Acos(FMath::Max(Cos,FMath::Min(.997f,Need))));
+                    const Point Bend=(Bar-Axis*(Span*Cos)).GetSafeNormal(1.e-6f,Y*Side);
+                    const Point Direction=Axis*FMath::Cos(Bring)+Bend*FMath::Sin(Bring);
+                    S.AimJoint(Rig,Arm.Clavicle,Arm.Shoulder,From+Direction*Span,Frame);
+                    S.Child(Rig,Arm.Shoulder,Frame);
+                }
+            }
+        }
         const float Lay=Climb?ActionWeight(T,Catch*.693f,.229f)*(1.f-FMath::SmoothStep(.408f,.613f,T)):0.f;
         if(Climb)
         {

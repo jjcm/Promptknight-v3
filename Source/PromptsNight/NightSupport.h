@@ -3,7 +3,10 @@
 
 namespace NightSupport
 {
-    inline bool FoldGuard(const FNightRig& Rig){return !Rig.IsHuman() && !Rig.IsHound();}
+    inline bool FoldGuard(const FNightRig& Rig)
+    {
+        return Rig.Seat.StowGuard || (!Rig.IsHuman() && !Rig.IsHound());
+    }
     // A pincer takes priority over a walking leg. Beetles, spiders and
     // other crawlers with no chelae use the first pair of feet instead.
     inline int Forepaw(const FNightRig& Rig,int Side)

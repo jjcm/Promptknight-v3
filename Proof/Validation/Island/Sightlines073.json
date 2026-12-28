@@ -1,0 +1,226 @@
+{
+  "version": "0.7.3",
+  "build": "Unreal Mac Development",
+  "camera": "16:9 at 60 Hz. World-space lens movement in centimetres per consecutive frame. The 60 cm count includes equality. Every captured third-person frame checks 1024 posed body samples. Opaque sniper frames are excluded from that visibility test.",
+  "comparison": "The same 8 synthetic skin files, geometry, routes and weapons replayed with the original and revised camera. The 10-actor verification includes the updated wizard and penguin.",
+  "matchedActors": [
+    "beetlewide",
+    "bulldog",
+    "crabcrest",
+    "fridgechecked",
+    "giraffeneck",
+    "jellyfishfront",
+    "mantisfold",
+    "snakecoil"
+  ],
+  "matched": {
+    "rifle": {
+      "before": {
+        "count": 1054416,
+        "peak_cm": 115.474,
+        "p99_cm": 21.503,
+        "over_60cm": 21,
+        "over_100cm": 5
+      },
+      "after": {
+        "count": 1054416,
+        "peak_cm": 50.714,
+        "p99_cm": 21.441,
+        "over_60cm": 0,
+        "over_100cm": 0
+      }
+    },
+    "pistol": {
+      "before": {
+        "count": 1054416,
+        "peak_cm": 124.88,
+        "p99_cm": 20.806,
+        "over_60cm": 5,
+        "over_100cm": 4
+      },
+      "after": {
+        "count": 1054416,
+        "peak_cm": 47.783,
+        "p99_cm": 21.103,
+        "over_60cm": 0,
+        "over_100cm": 0
+      }
+    },
+    "smg": {
+      "before": {
+        "count": 1054416,
+        "peak_cm": 91.827,
+        "p99_cm": 21.236,
+        "over_60cm": 12,
+        "over_100cm": 0
+      },
+      "after": {
+        "count": 1054416,
+        "peak_cm": 58.567,
+        "p99_cm": 21.089,
+        "over_60cm": 0,
+        "over_100cm": 0
+      }
+    },
+    "shotgun": {
+      "before": {
+        "count": 1054416,
+        "peak_cm": 71.76,
+        "p99_cm": 20.751,
+        "over_60cm": 1,
+        "over_100cm": 0
+      },
+      "after": {
+        "count": 1054416,
+        "peak_cm": 47.783,
+        "p99_cm": 20.957,
+        "over_60cm": 0,
+        "over_100cm": 0
+      }
+    },
+    "sniper": {
+      "before": {
+        "count": 1054416,
+        "peak_cm": 52.854,
+        "p99_cm": 21.833,
+        "over_60cm": 0,
+        "over_100cm": 0
+      },
+      "after": {
+        "count": 1054416,
+        "peak_cm": 49.658,
+        "p99_cm": 22.1,
+        "over_60cm": 0,
+        "over_100cm": 0
+      }
+    }
+  },
+  "actors": [
+    "bulldog",
+    "mantis",
+    "beetle",
+    "jellyfish",
+    "wizard",
+    "fridge",
+    "snake",
+    "crab",
+    "giraffe",
+    "penguin"
+  ],
+  "perWeapon": {
+    "rifle": {
+      "courses": 3250,
+      "finished": 3250,
+      "vaulted": 1240,
+      "frames": 1321270,
+      "shield_frames": 285360,
+      "camera": {
+        "count": 1318020,
+        "peak_cm": 50.714,
+        "p99_cm": 21.344,
+        "over_60cm": 0,
+        "over_100cm": 0
+      },
+      "outside": 0,
+      "min_visible_percent": 3.809,
+      "hidden": 0,
+      "hidden_on_shield": 0
+    },
+    "pistol": {
+      "courses": 3250,
+      "finished": 3250,
+      "vaulted": 1240,
+      "frames": 1321270,
+      "shield_frames": 285360,
+      "camera": {
+        "count": 1318020,
+        "peak_cm": 47.783,
+        "p99_cm": 20.977,
+        "over_60cm": 0,
+        "over_100cm": 0
+      },
+      "outside": 0,
+      "min_visible_percent": 8.203,
+      "hidden": 0,
+      "hidden_on_shield": 0
+    },
+    "smg": {
+      "courses": 3250,
+      "finished": 3250,
+      "vaulted": 1240,
+      "frames": 1321270,
+      "shield_frames": 285360,
+      "camera": {
+        "count": 1318020,
+        "peak_cm": 58.567,
+        "p99_cm": 21.0,
+        "over_60cm": 0,
+        "over_100cm": 0
+      },
+      "outside": 0,
+      "min_visible_percent": 5.664,
+      "hidden": 0,
+      "hidden_on_shield": 0
+    },
+    "shotgun": {
+      "courses": 3250,
+      "finished": 3250,
+      "vaulted": 1240,
+      "frames": 1321270,
+      "shield_frames": 285360,
+      "camera": {
+        "count": 1318020,
+        "peak_cm": 47.783,
+        "p99_cm": 20.891,
+        "over_60cm": 0,
+        "over_100cm": 0
+      },
+      "outside": 0,
+      "min_visible_percent": 6.25,
+      "hidden": 0,
+      "hidden_on_shield": 0
+    },
+    "sniper": {
+      "courses": 3250,
+      "finished": 3250,
+      "vaulted": 1240,
+      "frames": 1321270,
+      "shield_frames": 285360,
+      "camera": {
+        "count": 1318020,
+        "peak_cm": 54.127,
+        "p99_cm": 21.686,
+        "over_60cm": 0,
+        "over_100cm": 0
+      },
+      "outside": 0,
+      "min_visible_percent": 1.367,
+      "scope_hidden": 1194360,
+      "irregular_view_changes": 0,
+      "enter": {
+        "count": 3250,
+        "peak_cm": 30.172,
+        "p99_cm": 26.365,
+        "over_60cm": 0,
+        "over_100cm": 0
+      },
+      "leave": {
+        "count": 3250,
+        "peak_cm": 45.86,
+        "p99_cm": 36.583,
+        "over_60cm": 0,
+        "over_100cm": 0
+      }
+    }
+  },
+  "totals": {
+    "courses": 16250,
+    "finished": 16250,
+    "frames": 6606350,
+    "vaulted": 6200,
+    "shield_frames": 1426800,
+    "outside": 0,
+    "third_person_frames": 5411990,
+    "peak_cm": 58.567
+  }
+}

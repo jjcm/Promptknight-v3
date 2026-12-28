@@ -1,5 +1,6 @@
 #include "NightAnimator.h"
 #include "NightSupport.h"
+#include "NightSeatAim.h"
 #include "NightMalletAim.h"
 #include "NightFloorAim.h"
 #include "NightWallAim.h"
@@ -785,6 +786,17 @@ void FNightAnimator::Contacts(const FNightRig& Rig,const FNightDrive& D,float Dt
         else Lock.HasGround=false;
         const Quat Rotate=NightMotion::Turn(Quat::Identity,TurnSole,GroundFactor*Stance);
         F.Sole=Rotate*Yaw(PivotAngle[J])*Body.Q[End];
+        if(F.Ankle!=End && !First && Dt>.0002f && Dt<.115f && D.Down<0.f && D.Win<0.f)
+        {
+            // Three-link legs have a separate pad orientation. A blended
+            // stride can flip the pad even when Settle bounds all three
+            // upstream links. Limit that turn before measuring the sole
+            // support so the contact solve uses the actual displayed paw.
+            const Quat Prior=Footing.Q[End];
+            const float Gap=Prior.AngularDistance(F.Sole);
+            const float Limit=FMath::DegreesToRadians(25.3f)*FMath::Min(2.75f,60.f*Dt);
+            if(Gap>Limit)F.Sole=Quat::Slerp(Prior,F.Sole,Limit/Gap);
+        }
         F.Foot=F.Ankle==End?F.Sole:Rotate*Body.Q[F.Ankle];
         const float ReachCm=Length(Rig,F.Bend)+Length(Rig,F.Ankle)+(F.Ankle!=End?Length(Rig,End):0.f);
         if(Rig.IsHuman() && Lock.HasSample && Stance>.08f && Dt<.115f)
@@ -5589,25 +5601,7 @@ int FNightAnimator::Advance(const FNightRig& Rig,const FNightDrive& D,float Dt,F
             // as a unit above it. Offset outside the adjacent seat.
             FNightFrame Seat=Out;
             StuntPose(Rig,D,Seat,SupportStep);
-            const Quat TurnSeat(Point::UpVector,FMath::DegreesToRadians(D.SeatYaw));
-            Point Perch=Seat.Root;
-            Perch.Y-=D.Inboard*(Rig.IsHuman()?21.f:36.f);
-            Perch.Z+=Rig.IsHuman()?17.f:26.f;
-            Out.Prop=Perch+TurnSeat.RotateVector(Out.Prop-Out.Root);
-            Out.PropRotation=(TurnSeat*Out.PropRotation).GetNormalized();
-            Out.Root=Perch;
-            Out.Rotations[0]=(TurnSeat*Out.Rotations[0]).GetNormalized();
-            if(Rig.IsHuman() || Rig.IsHound())
-            {
-                const Quat Back=Out.Rotations[0].Inverse()*Seat.Rotations[0];
-                for(int J=1;J<Rig.Parents.Num();++J)
-                {
-                    int ChainBase=J;
-                    while(Rig.Parents[ChainBase]>0)ChainBase=Rig.Parents[ChainBase];
-                    if(Rig.Names[ChainBase]!=TEXT("hipL") && Rig.Names[ChainBase]!=TEXT("hipR"))continue;
-                    Out.Rotations[J]=J==ChainBase?(Back*Seat.Rotations[J]).GetNormalized():Seat.Rotations[J];
-                }
-            }
+            NightSeat::Gunner(Rig,D,Seat,Visual,Out,StuntSpace);
         }
         else StuntPose(Rig,D,Out,SupportStep);
         if(Rig.IsOctopus() && D.Climb<0.f && !D.Seated)ShapeCoils(Rig,D,Out,SupportStep);

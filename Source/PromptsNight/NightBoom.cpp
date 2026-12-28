@@ -147,7 +147,9 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
         if(Fill<=0.)return false;
         const double Travel=Dt>0.?FVector::Dist(Prior,At):0.;
         const double Excess=FMath::Max(0.,Travel-SoftLimit);
-        const double Score=Fill*(1.-.42*FMath::SmoothStep(0.,47.,Excess))-.00038*Excess;
+        const double Penalty=Scoped?.42*FMath::SmoothStep(0.,47.,Excess):
+            .51*FMath::SmoothStep(0.,33.,Excess)+.30*FMath::SmoothStep(19.,41.,Excess);
+        const double Score=Fill*(1.-Penalty)-.00038*Excess;
         if(Score<=Quality || Hero.ClipsWearer(At,Look))return false;
         Quality=Score;
         Best=At;
@@ -182,10 +184,62 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
                 const double Ratio=FMath::Min(Reach/Plan.Arm,1.);
                 const double Rise=Plan.Raise*Ratio-Plan.Height*.32*(1.-Ratio);
                 const double Shoulder=Plan.Offset*Ratio+FMath::Min(28.,Plan.Offset*.24)*(1.-Ratio);
-                const FVector Profile=Top-Forward*Reach+Up*Rise+Right*Shoulder;
+                const double Center=Scoped?Shoulder:FMath::Min(Shoulder,HalfWidth*Reach+.10*Plan.Offset);
+                const FVector Profile=Top-Forward*Reach+Up*Rise+Right*Center;
                 Folding=true;
                 if(((Top-Goal)|Forward)>Reach)Goal=Clear(Profile);
             }
+        }
+    }
+    // Anticipate a lip along the current boom as well as the nominal
+    // shoulder. On a broad rig these can be on opposite sides of a post.
+    if(Landing && !Scoped)
+    {
+        const FVector V=Movement->Velocity;
+        const FVector Ray=Prior-Pivot;
+        const double Time=.156;
+        const double Fall=FMath::Clamp(-V.Z*Time-.5*Movement->GetGravityZ()*Time*Time,0.,119.);
+        const FVector Ahead=Pivot+FVector(V.X*Time,V.Y*Time,-Fall);
+        const double Depth=-(Ray|Forward);
+        FHitResult Rim;
+        if(Depth>94. && Hero.GetWorld()->SweepSingleByChannel(Rim,Ahead,Ahead+Ray,FQuat::Identity,ECC_Camera,
+            FCollisionShape::MakeSphere(15.f),Q) && !Rim.bStartPenetrating && Rim.Time<.95f)
+        {
+            const double Reach=FMath::Max(66.,Depth*Rim.Time-7.);
+            if(((Top-Goal)|Forward)>Reach)
+            {
+                const double Ratio=FMath::Clamp(Reach/Depth,.23,1.);
+                const double Shoulder=FMath::Lerp(FMath::Min(29.,Plan.Offset*.28),(Prior-Top)|Right,Ratio);
+                const double Rise=FMath::Lerp(-Plan.Height*.36,(Prior-Top)|Up,Ratio);
+                Goal=Clear(Top-Forward*Reach+Right*Shoulder+Up*Rise);
+            }
+            Folding=true;
+        }
+    }
+    // As the rig approaches the top of a wall, a short arm cannot
+    // keep the ordinary wide shoulder offset. Aim the retraction toward
+    // a shoulder inside the narrower cone well before reaching the rim.
+    if(Landing && !Scoped && (Folding || ((Top-Goal)|Forward)<.85*Plan.Arm))
+    {
+        const double Close=FMath::Clamp((Top-Goal)|Forward,64.,Plan.Arm);
+        const double Ratio=FMath::Min(1.,Close/Plan.Arm);
+        const double Across=FMath::Min(Plan.Offset,.85*HalfWidth*Close);
+        const double Elevation=Plan.Raise*Ratio*.6-Plan.Height*.34*(1.-Ratio);
+        Goal=Clear(Top-Forward*Close+Right*Across+Up*Elevation);
+    }
+    // Aiming over a low wall frames the gun at the edge of the lens.
+    // Bring the shoulder in while the runner reaches for the lip. The
+    // hands leave the frame quickly once the pull begins.
+    if(!Scoped && Hero.ReachView>0.f && Hero.LocalZoom>.05f)
+    {
+        const double Depth=(Top-Goal)|Forward;
+        const double Edge=(Goal-Top)|Right;
+        const double Room=FMath::Max(38.,.73*HalfWidth*Depth);
+        if(Edge>Room)
+        {
+            const double Catch=FMath::SmoothStep(.06,.78,double(Hero.ReachView))*
+                FMath::SmoothStep(.05,.77,double(Hero.LocalZoom));
+            Goal=Clear(Goal-Right*(Edge-Room)*Catch);
         }
     }
     if(Dt<=0. && Usable(Goal))return Goal;
@@ -273,6 +327,48 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
             const FVector Offset=(Up*H+Right*W).GetSafeNormal()*Radius;
             const FVector Test=Clear(Prior+Offset);
             if(Usable(Test))return Test;
+        }
+    }
+    // Usable can move Best even when it cannot accept a full view.
+    // Retest the remaining travel after each set of closer candidates.
+    auto NeedDetour=[&]()
+    {
+        return Dt>0. && !Scoped && FVector::DistSquared(Prior,Best)>FMath::Square(SoftLimit+19.);
+    };
+    // If a paw crosses the reticle, the best framed fallback can be on
+    // the opposite shoulder. Keep a partial view of the rig while the
+    // current side is still clear. Probe along the arm too. On landing,
+    // the wall moves diagonally relative to the wearer's sight line.
+    if(NeedDetour())
+    {
+        const double Budget=FMath::Clamp(SoftLimit+13.,19.,41.);
+        const FVector Direction=(Best-Prior).GetSafeNormal();
+        const FVector Bias=((Best-Prior)|Right)>=0.?Right:-Right;
+        const FVector Elevation=((Best-Prior)|Up)>=0.?Up:-Up;
+        for(double Reach:{Budget*.42,Budget})
+        {
+            for(FVector Along:{Direction,Forward,-Forward,Elevation,Bias,-Elevation,-Bias,
+                (Forward+Elevation)*.7071,(Forward-Elevation)*.7071,
+                (Forward+Bias)*.7071,(Forward-Bias)*.7071,
+                (Elevation+Bias)*.7071,(Elevation-Bias)*.7071})
+            {
+                const FVector Ray=Clear(Prior+Along*Reach);
+                if(FVector::DistSquared(Prior,Ray)>FMath::Square(Budget+3.))continue;
+                if(Usable(Ray))return Ray;
+            }
+        }
+    }
+    // If the nearest clear ray still asks for a shoulder switch, walk
+    // the chord back from it. A broad torso can momentarily leave the
+    // framing samples on the far side of both the horizontal and vertical
+    // search axes when the wearer reaches over a tall wall.
+    if(NeedDetour())
+    {
+        const FVector Chord=Best-Prior;
+        for(double W:{.38,.52,.65,.78,.26})
+        {
+            const FVector Ray=Clear(Prior+Chord*W);
+            if(Usable(Ray))return Ray;
         }
     }
     return Best;

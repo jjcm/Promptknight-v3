@@ -1,0 +1,261 @@
+{
+  "source": "Unreal. Desktop driver survey. Six turns to both steering limits in 13.6 seconds.",
+  "sampling": "All skinned vertices. Rim samples count points per frame outside the grip chain, including sleeves and fur. A nonzero count does not identify a new collision event.",
+  "motion": "Largest single joint displacement per 30 Hz frame after the first half second.",
+  "comparison": "Matched 30 Hz with the inner limbs folded toward the right. Baseline is the Mac 0.7.2 development package with the hoof contact revision. Candidate is the local editor.",
+  "scenes": [
+    "Bundled controls including comparison rigs",
+    "Ten private synthetic test characters using the same packages on both runs"
+  ],
+  "previous": {
+    "drivers": 50,
+    "points": 1284268998,
+    "frames": 20450,
+    "rim_samples": 183710,
+    "critical_samples": 848,
+    "floor_samples": 0,
+    "cushion_cm": 5.06,
+    "backrest_cm": 0.0,
+    "dash_cm": 0.0,
+    "max_grip_gap_cm": 2e-05,
+    "motion_peak_cm": 20.22,
+    "newCast": {
+      "drivers": 10,
+      "points": 229305850,
+      "frames": 4090,
+      "rim_samples": 182712,
+      "critical_samples": 848,
+      "floor_samples": 0,
+      "cushion_cm": 5.06,
+      "backrest_cm": 0.0,
+      "dash_cm": 0.0,
+      "max_grip_gap_cm": 2e-05,
+      "motion_peak_cm": 10.54
+    },
+    "stock": {
+      "drivers": 40,
+      "points": 1054963148,
+      "frames": 16360,
+      "rim_samples": 998,
+      "critical_samples": 0,
+      "floor_samples": 0,
+      "cushion_cm": 1.96,
+      "backrest_cm": 0.0,
+      "dash_cm": 0.0,
+      "max_grip_gap_cm": 2e-05,
+      "motion_peak_cm": 20.22
+    }
+  },
+  "revised": {
+    "drivers": 50,
+    "points": 1284268998,
+    "frames": 20450,
+    "rim_samples": 9496,
+    "critical_samples": 0,
+    "floor_samples": 0,
+    "cushion_cm": 1.96,
+    "backrest_cm": 0.0,
+    "dash_cm": 0.0,
+    "max_grip_gap_cm": 2e-05,
+    "motion_peak_cm": 20.22,
+    "newCast": {
+      "drivers": 10,
+      "points": 229305850,
+      "frames": 4090,
+      "rim_samples": 8498,
+      "critical_samples": 0,
+      "floor_samples": 0,
+      "cushion_cm": 1.06,
+      "backrest_cm": 0.0,
+      "dash_cm": 0.0,
+      "max_grip_gap_cm": 2e-05,
+      "motion_peak_cm": 10.54
+    },
+    "stock": {
+      "drivers": 40,
+      "points": 1054963148,
+      "frames": 16360,
+      "rim_samples": 998,
+      "critical_samples": 0,
+      "floor_samples": 0,
+      "cushion_cm": 1.96,
+      "backrest_cm": 0.0,
+      "dash_cm": 0.0,
+      "max_grip_gap_cm": 2e-05,
+      "motion_peak_cm": 20.22
+    }
+  },
+  "solo60": {
+    "drivers": 50,
+    "points": 2565397974,
+    "frames": 40850,
+    "rim_samples": 18538,
+    "critical_samples": 0,
+    "floor_samples": 0,
+    "cushion_cm": 1.96,
+    "backrest_cm": 0.0,
+    "dash_cm": 0.0,
+    "max_grip_gap_cm": 3e-05,
+    "motion_peak_cm": 10.16,
+    "newCast": {
+      "drivers": 10,
+      "points": 458051050,
+      "frames": 8170,
+      "rim_samples": 16564,
+      "critical_samples": 0,
+      "floor_samples": 0,
+      "cushion_cm": 1.35,
+      "backrest_cm": 0.0,
+      "dash_cm": 0.0,
+      "max_grip_gap_cm": 2e-05,
+      "motion_peak_cm": 5.31
+    },
+    "stock": {
+      "drivers": 40,
+      "points": 2107346924,
+      "frames": 32680,
+      "rim_samples": 1974,
+      "critical_samples": 0,
+      "floor_samples": 0,
+      "cushion_cm": 1.96,
+      "backrest_cm": 0.0,
+      "dash_cm": 0.0,
+      "max_grip_gap_cm": 3e-05,
+      "motion_peak_cm": 10.16
+    }
+  },
+  "previousVsRevised": {
+    "bulldog": {
+      "kind": [
+        "quadruped",
+        "quadruped"
+      ],
+      "rim_samples": [
+        5070,
+        0
+      ],
+      "critical_samples": [
+        848,
+        0
+      ],
+      "after_entry_peak_cm": [
+        4.31,
+        3.0
+      ]
+    },
+    "mantisfold": {
+      "kind": [
+        "crawler",
+        "crawler"
+      ],
+      "rim_samples": [
+        1122,
+        800
+      ],
+      "after_entry_peak_cm": [
+        1.95,
+        1.58
+      ]
+    },
+    "beetlewide": {
+      "kind": [
+        "crawler",
+        "crawler"
+      ],
+      "rim_samples": [
+        1807,
+        2164
+      ],
+      "after_entry_peak_cm": [
+        2.84,
+        2.72
+      ]
+    },
+    "jellyfishfront": {
+      "kind": [
+        "hover",
+        "hover"
+      ]
+    },
+    "wizarddrape": {
+      "kind": [
+        "biped",
+        "biped"
+      ],
+      "rim_samples": [
+        10556,
+        0
+      ],
+      "after_entry_peak_cm": [
+        1.85,
+        1.57
+      ]
+    },
+    "fridgechecked": {
+      "kind": [
+        "biped",
+        "biped"
+      ],
+      "rim_samples": [
+        109245,
+        4203
+      ],
+      "after_entry_peak_cm": [
+        3.8,
+        1.56
+      ]
+    },
+    "snakecoil": {
+      "kind": [
+        "serpent",
+        "serpent"
+      ],
+      "cushion_cm": [
+        1.11,
+        1.06
+      ]
+    },
+    "crabcrest": {
+      "kind": [
+        "crawler",
+        "crawler"
+      ],
+      "rim_samples": [
+        870,
+        760
+      ],
+      "cushion_cm": [
+        5.06,
+        0.0
+      ]
+    },
+    "giraffeneck": {
+      "kind": [
+        "quadruped",
+        "quadruped"
+      ],
+      "rim_samples": [
+        192,
+        0
+      ],
+      "after_entry_peak_cm": [
+        9.81,
+        3.77
+      ]
+    },
+    "penguinvisor": {
+      "kind": [
+        "biped",
+        "biped"
+      ],
+      "rim_samples": [
+        53850,
+        571
+      ],
+      "after_entry_peak_cm": [
+        4.37,
+        2.45
+      ]
+    }
+  }
+}

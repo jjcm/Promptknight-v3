@@ -109,16 +109,20 @@ bool NightChecks::Stunts(UWorld* World,const TArray<FString>& Keys,const FString
     if(Hill)Rows=Rows.LeftChop(1)+TEXT(",age,phase,azimuth,bank,gap,near5,near15,core,lowArms,gunFace,bootL,bootR,angleL,angleR\n");
     const bool Survey=FParse::Param(FCommandLine::Get(),TEXT("NightCabinSurvey"));
     const bool Passenger=Survey && FParse::Param(FCommandLine::Get(),TEXT("NightPassenger"));
+    const bool Gunner=Passenger && FParse::Param(FCommandLine::Get(),TEXT("NightArmedRider"));
+    FString Aiming=TEXT("skin,frame,weapon,visual,yaw,pitch,reload,shotAge,faceGap,propX,propY,propZ,tipX,tipY,tipZ\n");
     const bool SeatCircuit=Survey && FParse::Param(FCommandLine::Get(),TEXT("NightSeatCircuit"));
     int32 Inboard=0;
     if(Survey)FParse::Value(FCommandLine::Get(),TEXT("NightInboard="),Inboard);
-    if(FMath::Abs(Inboard)>1)return false;
+    int32 Bench=0;
+    if(Gunner)FParse::Value(FCommandLine::Get(),TEXT("NightBench="),Bench);
+    if(FMath::Abs(Inboard)>1 || FMath::Abs(Bench)>1)return false;
     FString Cabin=FNightSeatProbe::Start();
     const bool Detail=FParse::Param(FCommandLine::Get(),TEXT("NightPoseTrace"));
     FString Trace=TEXT("skin,hz,test,frame,t,bone,x,y,z,skin_x,skin_z,depth,rad,move,angle\n");
     int32 StartHeld=0;
     FParse::Value(FCommandLine::Get(),TEXT("NightHeld="),StartHeld);
-    if(StartHeld<0 || StartHeld>5)return false;
+    if(StartHeld<0 || StartHeld>5 || (Gunner && (StartHeld==5 || !Inboard)))return false;
     const bool Runout=FParse::Param(FCommandLine::Get(),TEXT("NightDeckExit"));
     if(Runout && (Hill || Survey))return false;
     const bool ContactOnly=Runout || FParse::Param(FCommandLine::Get(),TEXT("NightContacts"));
@@ -265,6 +269,7 @@ bool NightChecks::Stunts(UWorld* World,const TArray<FString>& Keys,const FString
                     {
                         D.Seated=true;
                         D.Inboard=int8(Inboard);
+                        D.Bench=int8(Bench);
                         D.Throttle=SeatCircuit?.5f-.5f*FMath::Cos(UE_TWO_PI*2.f*T):.8f*T;
                         D.Wheel=Passenger?0.f:SeatCircuit?FMath::Clamp(FMath::Sin(UE_TWO_PI*6.f*T)*1.19f,-1.f,1.f):FMath::Sin(T*6.28f);
                         D.Ground=nullptr;
@@ -286,7 +291,23 @@ bool NightChecks::Stunts(UWorld* World,const TArray<FString>& Keys,const FString
                     D.Mallet=StartHeld==5;
                     D.Gun=D.Mallet?0:StartHeld;
                 }
-                Motion.Evaluate(R,D,Dt,Pose);
+                if(Gunner)
+                {
+                    // Both shoulders, two complete turns including the yaw seam,
+                    // recoil and a reload. Keep the normal seated entry blend.
+                    D.Gun=StartHeld;
+                    if(I>=0)
+                    {
+                        D.Passenger=true;
+                        D.Aiming=true;
+                        D.SeatYaw=FRotator3f::NormalizeAxis(-Inboard*720.f*T);
+                        D.AimPitch=41.f*FMath::Sin(UE_TWO_PI*5.f*T);
+                        const float Magazine=FMath::Fmod(Age,6.8f);
+                        if(Magazine>4.8f)D.Reload=(Magazine-4.8f)*.5f;
+                        else D.ShotAge=FMath::Fmod(Magazine,.52f);
+                    }
+                }
+                const int Drawn=Motion.Evaluate(R,D,Dt,Pose);
                 if(Detail && Grip && R.IsHuman() && T<=.42f && (Runout || D.Wall>0.f || I>=0))
                 {
                     const float ActorX=Runout?6.f-Deck.X:I<0?-D.Wall:6.f-D.Ledge.X;
@@ -481,6 +502,18 @@ bool NightChecks::Stunts(UWorld* World,const TArray<FString>& Keys,const FString
                     }
                 }
                 if(Survey)SeatReport.Append(Cabin,R,I,D.Wheel);
+                if(Gunner)
+                {
+                    if(Drawn!=StartHeld || !Pose.PropRotation.IsNormalized() || Pose.Prop.ContainsNaN())
+                        ++Faults;
+                    const P Barrel=P(World->GetSubsystem<UWardrobe>()->Muzzle(StartHeld));
+                    const P Tip=Pose.Prop+Pose.PropRotation.RotateVector(Barrel*Pose.PropScale);
+                    const float GapCm=HeadJoint>=0 && !R.Face.IsEmpty()?
+                        FNightAnimator::GunHeadGap(R,Pose,StartHeld,Position[HeadJoint],Rot[HeadJoint]):0.f;
+                    Aiming.Appendf(TEXT("%s,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n"),
+                        *Key,I,StartHeld,Drawn,D.SeatYaw,D.AimPitch,D.Reload,D.ShotAge,GapCm,
+                        Pose.Prop.X,Pose.Prop.Y,Pose.Prop.Z,Tip.X,Tip.Y,Tip.Z);
+                }
                 Points+=Seen;
                 if(Detail && (Grip || Seat))for(int B=0;B<Rot.Num();++B)
                 {
@@ -523,6 +556,7 @@ bool NightChecks::Stunts(UWorld* World,const TArray<FString>& Keys,const FString
     }
     UE_LOG(LogTemp,Display,TEXT("Night travel poses %d frames across %d performers, %lld surface samples, %d invalid, %d lack takes"),
            Samples,Keys.Num(),Points,Faults,Missing);
+    if(Gunner && !FFileHelper::SaveStringToFile(Aiming,*(FPaths::ProjectSavedDir()/(Report+TEXT("-aim.csv")))))return false;
     if(Survey && !FFileHelper::SaveStringToFile(Cabin,*(FPaths::ProjectSavedDir()/(Report+TEXT("-cabin.csv")))))return false;
     if(CheckHardware && !FFileHelper::SaveStringToFile(Hardware,*(FPaths::ProjectSavedDir()/(Report+TEXT("-hardware.csv")))))return false;
     if(!FFileHelper::SaveStringToFile(Grippers,*(FPaths::ProjectSavedDir()/(Report+TEXT("-grippers.csv")))))return false;

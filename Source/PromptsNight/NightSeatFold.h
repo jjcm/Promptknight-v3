@@ -116,21 +116,62 @@ namespace NightSeat
         }
         if(Rig.IsCrawler())
         {
-            // Stow each of the inboard walking pairs against the shell.
-            // The foremost pair still steers or grips the passenger rail.
-            // A crab's separate claw chains follow the walking legs and
-            // have the same number of joints. Stop at the last foot so
-            // the fold can never undo either grip on the bar or wheel.
+            // When separate claws hold the wheel, the first walking leg
+            // must fold too. Other crawlers steer with their first feet.
+            const int Claw=Rig.Bone(Side>0?"clawR":"clawL");
+            const int Tip=Claw>0?Claw:Rig.Bone(Side>0?"pad0R":"pad0L");
+            const int Bend=Tip>0?Rig.Parents[Tip]:-1;
+            const int BaseJoint=Bend>0?Rig.Parents[Bend]:-1;
+            if(BaseJoint>0)
+            {
+                // Rotate both links about the line between the shoulder
+                // and the grip. Tuck a claw above the bar or a walking
+                // foot underneath, keeping the next pair clear,
+                // without moving the pincer or changing the contact angle.
+                const V Axis=(S.P[Tip]-S.P[BaseJoint]).GetSafeNormal();
+                const V Center=S.P[BaseJoint]+Axis*((S.P[Bend]-S.P[BaseJoint])|Axis);
+                const V Offset=S.P[Bend]-Center;
+                const V Across=Y-Axis*(Y|Axis);
+                const float Span=Across.Size()*Offset.Size();
+                const float Edge=(Center|Y)+Span;
+                const float Upper=V::Dist(Rig.Rest[Bend],Rig.Rest[BaseJoint]);
+                const float Limit=Claw>0?FMath::Lerp(56.f,63.f,FMath::SmoothStep(40.f,67.f,Upper)):64.f;
+                if(Edge>Limit-.5f && Span>1.f && !Axis.IsNearlyZero())
+                {
+                    const V Shelf=Across.GetSafeNormal();
+                    const V Guide=(Axis^Shelf)*(Claw>0?Side:-Side);
+                    const float Cos=FMath::Clamp((Limit-(Center|Y))/Span,-.96f,.975f);
+                    const V Toward=Shelf*Cos+Guide*FMath::Sqrt(1.f-Cos*Cos);
+                    const V Before=Offset.GetSafeNormal();
+                    const float Turn=FMath::Atan2((Before^Toward)|Axis,Before|Toward);
+                    const Q Tuck(Axis,Turn*FMath::SmoothStep(Limit-.5f,Limit+3.5f,Edge));
+                    const Q Hold=S.Q[Tip];
+                    S.PointJoint(Rig,BaseJoint,Tuck*S.Q[BaseJoint],Frame);
+                    S.PointJoint(Rig,Bend,Tuck*S.Q[Bend],Frame);
+                    S.PointJoint(Rig,Tip,Hold,Frame);
+                }
+            }
             const int End=FMath::Min(Rig.Rest.Num(),4+3*Rig.Feet.Num());
-            for(int I=Rig.Bone(Side>0?"coxa1R":"coxa1L");I>0 && I+2<End;I+=6)
+            const int First=Claw>0?Rig.Bone(Side>0?"coxa0R":"coxa0L"):Rig.Bone(Side>0?"coxa1R":"coxa1L");
+            for(int I=First;I>0 && I+2<End;I+=6)
             {
                 if(Rig.Parents[I]!=0 || Rig.Parents[I+1]!=I || Rig.Parents[I+2]!=I+1)break;
                 const V Base=S.P[I];
                 const V A=S.P[I+1]-Base,B=S.P[I+2]-S.P[I+1];
-                const float Out=FMath::Clamp((54.f-(Base|Y))/FMath::Max(A.Size(),.01f),.12f,.90f);
+                const bool Lead=Claw>0 && I==First;
                 const float Along=FMath::Clamp((Base.X+40.f)*.014f,-.56f,.56f);
-                const V Rest=(Y*Out+(Z+X*Along).GetSafeNormal()*FMath::Sqrt(1.f-Out*Out)+.095f*A.GetSafeNormal()).GetSafeNormal();
-                const V Foot=(-Z*.95f+X*(.31f+Along*.17f)+.11f*B.GetSafeNormal()).GetSafeNormal();
+                // On a short shell the first two roots can be almost
+                // coincident. Send the leading shin forward into open
+                // space. On a long abdomen it can rest beside the body.
+                const float Room=Lead && I+6<End?FMath::SmoothStep(6.f,24.f,FMath::Abs(Base.X-S.P[I+6].X)):1.f;
+                const float Width=Lead?FMath::Lerp(52.f,56.f,Room):54.f;
+                const float Out=FMath::Clamp((Width-(Base|Y))/FMath::Max(A.Size(),.01f),.12f,.90f);
+                const float Reserve=Claw<1 && I==First && BaseJoint>0?
+                    FMath::SmoothStep(42.f,55.f,(Rig.Rest[Bend]-Rig.Rest[BaseJoint]).Size()):0.f;
+                const V Guide=Lead?FMath::Lerp(X+Z*.21f,Z+X*.17f,Room):Z+X*(Along-.33f*Reserve);
+                const float Step=Lead?FMath::Lerp(.83f,.22f,Room):.31f+Along*.17f-.30f*Reserve;
+                const V Rest=(Y*Out+Guide.GetSafeNormal()*FMath::Sqrt(1.f-Out*Out)+(Lead?.06f:.095f)*A.GetSafeNormal()).GetSafeNormal();
+                const V Foot=(-Z*.95f+X*Step+(Lead?.065f:.11f)*B.GetSafeNormal()).GetSafeNormal();
                 const Q Raise=Q::FindBetweenNormals(A.GetSafeNormal(),Rest);
                 const Q Tuck=Q::FindBetweenNormals(B.GetSafeNormal(),Foot);
                 S.PointJoint(Rig,I,Raise*S.Q[I],Frame);

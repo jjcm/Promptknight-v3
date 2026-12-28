@@ -270,6 +270,7 @@ void ANightStage::Review(float Dt)
     const auto& Rig=*Hero->Rig;
     auto* Track=Rig.Find(Action);
     TOptional<V> Lip;
+    bool WheelView=false;
     if(Action=="swing")
     {
         if(Frame==0)
@@ -308,6 +309,16 @@ void ANightStage::Review(float Dt)
             Props(0,Scenario,Seconds,Gun,V::ZeroVector,FRotator::ZeroRotator,false);
             Lip=V(-10.,0.,NightTravelLab::Deck(Scenario)+19.);
         }
+        if(Scenario==NightTravelLab::Buggy && FParse::Param(FCommandLine::Get(),TEXT("NightCockpit")))
+        {
+            WheelView=true;
+            const bool Detail=FParse::Param(FCommandLine::Get(),TEXT("NightSteering"));
+            const auto Seat=NightTravelLab::At(Scenario,Seconds,Gun);
+            D=Seat.Pose;
+            Hero->SetRelativeLocation(Seat.Feet);
+            Props(0,Scenario,Seconds,Gun,V::ZeroVector,FRotator::ZeroRotator,Detail);
+            Lip=Detail?NightCabin::Hub+V(-16.,0.,4.):V(0.,0.,115.);
+        }
         Hero->Drive(D,Frame<Warmup?0.f:RateScale/Rate);
         if(Frame>=Warmup)UE_LOG(LogTemp,Display,TEXT("Contact,%s,%d,%.4f,%.5f,%.3f,%.3f,%.3f"),*Rig.Id,FrameIndex,
             Hero->Motion.GripError(),Hero->Motion.Phase(),Hero->Motion.Stride(),Hero->Motion.WeightOnFoot(0),Hero->Motion.WeightOnFoot(1));
@@ -319,6 +330,7 @@ void ANightStage::Review(float Dt)
     if(Action=="glide" || Action=="fall")Headroom+=Rig.FlightRoom();
     float Width=Rig.SideMount()?Rig.Dimensions.GetMax()+47.f:Rig.IsCrawler()?Rig.Dimensions.GetMax()+18.f:Rig.IsHound()?196.f:Rig.Dimensions.Y;
     float Height=FMath::Max(Headroom*(Rig.IsOctopus()?1.57f:1.255f),Width*.814f);
+    if(WheelView)Height=256.f;
     double Distance=.5*Height/(tan(35*PI/360.)*9./16.);
     const float Orbit=FMath::SmoothStep(0.f,1.f,FrameIndex/float(FMath::Max(1,Frames-1)));
     FVector Target=Focus.IsNone()?V(0.,0.,Headroom*.51):Hero->Center(Focus)-GetActorLocation();

@@ -1052,7 +1052,11 @@ void ANightFighter::Animate(float Dt)
             if(Ride->Seats()>1)
             {
                 const int Index=Ride->Place(this);
-                if(Index>=0)D.Inboard=(Index&1)?-1:1;
+                if(Index>=0)
+                {
+                    D.Inboard=(Index&1)?-1:1;
+                    D.Bench=Ride->Seats()>2?(Index>=2?1:-1):0;
+                }
             }
             D.Wheel=Ride->Driver==this?Ride->Turn():0.f;
             D.Throttle=FMath::Clamp(FMath::Abs(Ride->Speed())/ANightBuggy::Limit,0.f,1.f);

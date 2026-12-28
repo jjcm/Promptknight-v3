@@ -17,11 +17,12 @@ namespace NightCabin
         return Seats==2?FVector(0.,73.*Side,0.):FVector::ZeroVector;
     }
     // The seat runners sit 5 cm outside the chassis rails. Slide the
-    // rear bench back so the passenger grips clear the driver's back.
+    // rear bench 27 cm back to keep the grips clear of long tails,
+    // including when passengers join partway through a steering cycle.
     inline FVector Station(int Seats,int Index)
     {
         if(Seats<=1)return FVector::ZeroVector;
-        return Chassis(Seats,Index)+FVector(Index<2?0.:-21.,Index%2?5.:-5.,0.);
+        return Chassis(Seats,Index)+FVector(Index<2?0.:-27.,Index%2?5.:-5.,0.);
     }
     inline FVector Axle(int Seats,int Corner)
     {
