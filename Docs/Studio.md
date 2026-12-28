@@ -112,4 +112,4 @@ The installed environments, model weights and offline motion workflow on Sabin a
 NIGHT_READERS=trellis03 bash Tools/publish-forge.sh
 ```
 
-It checks the local dependencies, reader lineage, supported actions and camera setup before switching the link for new jobs. The default without `NIGHT_READERS` trains fresh readers. Existing requests keep their original worker revision. The production publisher excludes the external comparison client. No Meshy key is needed by the app or the Sabin worker.
+It checks the local dependencies, reader lineage, supported actions and camera setup before switching the link for new interactive jobs. The free and rapid queues have [separate release settings](Online.md#queue-operation). The default without `NIGHT_READERS` trains fresh readers. Existing requests keep their original worker revision. The production publisher excludes the external comparison client. No Meshy key is needed by the app or the Sabin worker.

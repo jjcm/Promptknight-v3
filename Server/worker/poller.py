@@ -275,4 +275,7 @@ if __name__=='__main__':
         worker=Worker(lane,config(lane))
         for sig in (signal.SIGINT,signal.SIGTERM):
             signal.signal(sig,worker.stop)
+        # The renderer link and both queue configurations are independent.
+        # Confirm the release this process loaded without logging any lease.
+        print("PromptKnight queue",lane,"loaded",worker.release,flush=True)
         worker.run()
