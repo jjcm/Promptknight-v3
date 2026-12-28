@@ -70,6 +70,15 @@ def returning_player(version):
         rows={row['skin']:row for row in fixture['skins']}
         rows['sumi'].update(state=1,wins=1)
         rows['dash'].update(state=2)
+        if fixture.get('assigned')=='sumi':fixture['assigned']='sol'
+        if 'plays' in rows['sumi']:
+            # 0.7.0 writes both personal and worldwide per-skin totals.
+            # Global values deliberately exceed what two local matches could
+            # reconstruct. The upgrade must preserve those records exactly.
+            rows['sumi'].update(plays=1,tags=3,best=1,games=19,eliminations=31,
+                                owners=5,crowns=7,first=1763341432,last=1764678201)
+            rows['dash'].update(plays=1,tags=1,best=49,games=12,eliminations=17,
+                                owners=3,crowns=4,first=1762736632,last=1764623112)
         fixture['results']=[dict(id=os.urandom(16).hex(),skin=skin,place=place,players=100,tags=tags,
                                  kept=place==1,left=False) for skin,place,tags in [('sumi',1,3),('dash',49,1)]]
         return fixture
@@ -166,6 +175,7 @@ def check(app,upgrade=None):
                             assert [row['skin'] for row in added]==['guest_fiddle']
                         report['upgrade']=dict(source=upgrade,fixture='Synthetic progress in a temporary test locker',
                             selected='sumi',owned='sumi',blended='dash',history_rows=2,settings_preserved=True,
+                            skin_totals='preserved' if 'plays' in prior['sumi'] else 'derived from history',
                                                preserved_skins=len(unchanged),added_trials=[v['skin'] for v in added])
                     else:
                         assert profile_data['selected']==assigned and profile_data['games']==0

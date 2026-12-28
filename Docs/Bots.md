@@ -26,8 +26,8 @@ The percentages are the draw probabilities. A field of 99 bots usually differs f
 - Entry routes use each room's actual authored doorways, floors and stairs. Every chest requires the same server reach and visibility checks as a human's. A blocked route can trigger jumping, mantling, opening a closed door, or hammering a breakable panel.
 - Grounded rivals can slide evasively or down a grade. Mantling requires the regular ledge solver to find a lip and landing. Crouching in ambush and crouch strafing use the normal walk input to avoid accidentally entering a slide.
 - A traveller stalled for at least 1.86 seconds can try a route around a new obstacle. The bot tests capsule clearance and walkable ground, remembers which side it chose, and walks the detour. After nine seconds of trying to move within the same small area, a second check abandons an unreachable destination and explores a wider path along the slope.
-- A vehicle needs an available seat. Drivers use throttle, brakes, steering and boost through the normal vehicle simulation. A small set of forward box sweeps looks for obstacles and steep banks. Bot passengers can shoot. When the driver leaves they try a legal exit.
-- The host indexes public events once per field. Healthy, armed rivals can approach visible drops, follow a marked caravan or use a station cable when the train is due. The public train timetable supplies a stop estimate. A hidden or locked reward remains unavailable.
+- A vehicle needs an available seat. Drivers use throttle, brakes, steering and boost through the normal vehicle simulation. A small set of forward box sweeps looks for obstacles and steep banks. Bot passengers can shoot. When the driver leaves they try a legal exit. A blocked door gets a short search once the rival reaches the car. The bot then resumes its route on foot. It can reconsider the parked car after a minute, when the car has moved, when a driver arrives or when it can board from its new position.
+- The host indexes public events once per field. Supply drops use the final island geometry, including the cavern roofs. Each chosen site has to leave space for a standing player with a clear line to the latch at six of eight test positions. Healthy, armed rivals can approach visible drops, follow a marked caravan or use a station cable when the train is due. The public train timetable supplies a stop estimate. A hidden or locked reward remains unavailable.
 
 ## Teams
 
@@ -60,15 +60,43 @@ Use one additional flag per sights check. Keep `-NightRivals` for all of them.
 | `-NightBotRam` | Steer off the centreline toward a visible target and deal collision damage. |
 | `-NightBotTraverse` | A 219 cm barrier, a near miss, an evasive slide and recovery. |
 | `-NightBotBypass` | Navigate around an uncharted solid wall too tall for the ledge solver. |
+| `-NightBotParcels` | Check all seven drop sites with eight standing and line-of-sight tests per site. |
+| `-NightBotMill -NightMillHeading=45` | Start at the tea mill stairwell and reach the street. Choose a heading in degrees. |
+| `-NightBotShop` | Start unarmed at the Moon Steps market wall and escape the gap. |
+| `-NightBotParking` | Walk away from an inaccessible car door, then recognize the car after it moves. |
 | `-NightBotCargo` | Approach a released supply drop, wait for landing and collect contents. |
 | `-NightBotTrain` | Ascend the cable, board a stopped coach, open its chest and return to the ground. |
 | `-NightBotScrim -NightBotParty=4 -NightBotStudy` | A 162-second party stress test with 99 rivals plus a spectator. Set the time limit to 520. Party sizes 2–4 are supported. |
 
 For a field observation, replace `-NightExercise=sights -NightRivals -NightBotDrive` with `-NightExercise=skipper -NightJourney -NightSkin=sol -NightBotStudy -NightTiming` and allow `-NightLimit=1280`. The report counts distinct bots per milestone. For example, a ram approach means the driver deliberately steered toward a visible opponent. It does not prove that the vehicle hit them.
 
-`python3 Tools/Art/botwatch.py <run-dir> [more-run-dirs] -o <report.json>` accepts sandbox runs only. It rejects failed checks and missing success markers, and emits anonymous summaries. It requires one survivor in a completed solo match. Pass `--live` to inspect a field match in progress. Keep raw logs outside the public repo. Frame intervals are wall-clock measurements in the headless editor. They do not measure GPU frame time or predict packaged client FPS.
+`python3 Tools/Art/botwatch.py <run-dir> [more-run-dirs] -o <report.json>` accepts sandbox runs only. It checks the actual time step against `-NightHz`, rejects failed checks and missing success markers, and emits anonymous summaries. Run `python3 -B Tools/Art/test-botwatch.py` for the report tests. It requires one survivor in a completed solo match. Pass `--live` to inspect a field match in progress. Keep raw logs outside the public repo. Frame intervals are wall-clock measurements in the headless editor. They do not measure GPU frame time or predict packaged client FPS.
 
-Add `-NightFieldTrace` to measure how long a rival stays within a 3 m square after gliding without shooting, taking damage or targeting an opponent. This catches navigation trouble and also counts some intentional pauses, such as waiting for an airdrop. A second metric checks for repeated switchbacks within a 13 m square when sprinting in at least 75% of samples.
+Add `-NightFieldTrace` to measure how long a rival stays within a 3 m square after gliding without shooting, taking damage or targeting an opponent. This catches navigation trouble and also counts some intentional pauses, such as waiting for an airdrop. A second metric checks for repeated switchbacks within a 13 m square when sprinting in at least 75% of samples. Adding `-NightBotBlock` to `-NightBotStudy` captures the goal, the blocking class and the reason for a wait every two seconds during a stop. These records are for local diagnosis only. A lookout, a train passenger waiting for the next stop, and a bot pressed up against a wall need different treatment.
+
+## Packaged navigation checks
+
+[Results for 0.7.0 and 0.7.1](../Proof/Validation/Island/Paths071.json) cover the same eight map seeds and forecast presets in both packaged Mac Development builds. A different seed was used for each forecast. Each game ran headless at a verified 30 Hz and finished with one survivor. These runs exercise gameplay only.
+
+| Observation across eight matches | 0.7.0 | 0.7.1 |
+| --- | ---: | ---: |
+| Rivals activated | 792 | 792 |
+| Found a weapon | 781 | 784 |
+| Fired | 776 | 781 |
+| Drove | 299 | 304 |
+| Longest sprint in a 13 m square outside combat | 28 s | 17 s |
+| Longest pause in a 3 m square on seed 8179 | 38 s | 14 s |
+
+On seed 8179 one supply drop had been under a cavern and could not be opened from any of the eight approach points. Rechecking the full island after building the caves yielded 448 clear approach points across 56 drops. Two separate collection tests opened a landed chest in 24.53 seconds each, including its 23-second descent. The only pause longer than 20 seconds in the new field runs was a 29-second train wait on seed 12167. The platform, wait and zero steering signals all agreed. Shorter pauses still occur.
+
+The packaged checks also cover eight exits from the tea mill, which took 3.40–4.37 seconds, three escapes from the market gap in Moon Steps, which took 7.40–7.46 seconds, and three blocked vehicle doors. The market and parking checks ran at 24, 30 and 60 Hz. A separate 100-slot squad exercise recorded 70 downs and 29 revives. A single pair of matches per seed cannot establish the effect on difficulty.
+
+Reproduce both groups after building the Mac Development candidate. Pass `--game` to select another Development executable. Add `--read` to check a saved set again. Each group writes private logs and a numeric `results.json` under `Saved/QA/RivalLab/<tag>`.
+
+```sh
+python3 -B Tools/Art/botroutes.py launch01 checks
+python3 -B Tools/Art/botroutes.py launch02 fields
+```
 
 ## Observed results
 

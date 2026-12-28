@@ -11,7 +11,7 @@ Win the match and the character is yours. Lose a one-match trial and the skin go
 - **Apple silicon Mac.** Open **PromptKnight.app**. The current build is locally signed and macOS may block it pending notarization.
 - **Linux x86-64.** [Verify and extract the archive](Docs/Linux.md#play), then run `./PromptKnight/PromptKnight.sh` with a Vulkan driver.
 
-Install 0.7.0 once from the site to enable [in-game binary updates](Docs/Updates.md). Use the same game version as your party. The island, sounds, weapons and **35 playable skins** are included for offline play. Local development builds also include five Meshy comparison rigs in the Motion Lab.
+If you’re on 0.7.0, use **Restart for 0.7.1** in the lobby to apply the [binary update](Docs/Updates.md). Earlier versions need one full download from the site. The 0.7.0 and 0.7.1 clients can play together. The island, sounds, weapons and **35 playable skins** are included for offline play. Local development builds also include five Meshy comparison rigs in the Motion Lab.
 
 1. Your first skin is assigned at random. A new custom creation gets a one-match trial automatically. Practice on the island without spending the trial.
 2. Select **Play Solo** or press **Enter**. You have eight seconds to click your landing spot on the map. Steer the glider with **WASD**. Listen for the choir near a chest. Every building starts with at least one chest. Press **E** to open it, then **E** again near the weapon and its companion item. Keep moving toward the safe circle. You face 99 bots in Solo. Multiplayer supports up to eight people with bots filling the field to 32.
@@ -57,10 +57,10 @@ Open [Six legs in motion](Proof/Cricket.html) locally after cloning. Step throug
 | What costs the most GPU time? | [Metal captures](Proof/Validation/Timing/GPU/Metal.json) |
 | Do two four-player parties share a match? | [Eight-client run](Proof/Validation/Online/Squads.json) and [squad map](Proof/Validation/Online/SquadsSharedMap.png) |
 | What happens when a car hits a rock or loses its driver? | [Impact, driving and passenger tests](Proof/Validation/Online/Driving.json) |
-| Can Mac and Linux players host each other? | [Both hosts on the live relay](Proof/Validation/Online/Relay070.json) and [both hosts on LAN](Proof/Validation/Online/CrossPlay070.json) |
+| Can Mac and Linux players host each other? | [Both hosts and mixed builds on the live relay](Proof/Validation/Online/Relay071.json) and [both hosts on LAN](Proof/Validation/Online/CrossPlay071.json) |
 | Can a squad bring a teammate back? | [Revive and ambulance run](Proof/Validation/Online/Rescue.json) and [two squads in the final fight](Proof/Validation/Online/FinalDuel.json) |
 | How does snow cover change across biomes? | [Walk the snowline](Proof/Validation/Island/060/Snowline.mp4), [coverage samples](Proof/Validation/Island/060/Snow.json) and [GPU timings](Proof/Validation/Island/060/TerrainGPU.json) |
-| Does an update preserve progress? | [Clean install and upgrade](Proof/Validation/Archive.json) and download checks for [Mac](Proof/Validation/Online/Release.json) and [Linux](Proof/Validation/Online/ReleaseLinux.json) |
+| Does an update preserve progress? | [In-game patches and rollback](Proof/Validation/Online/Updates071.json), [locker migration](Proof/Validation/Archive.json) and download checks for [Mac](Proof/Validation/Online/Release.json) and [Linux](Proof/Validation/Online/ReleaseLinux.json) |
 
 ## Build from source
 

@@ -95,7 +95,8 @@ private:
 namespace NightExcursion
 {
     void Railroad(ANightMode& Host);
-    void Cargo(ANightMode& Host);
+    void Caravan(ANightMode& Host,FRandomStream& Random);
+    void Airdrops(ANightMode& Host,FRandomStream& Random);
     void Towns(ANightMode& Host);
     void Caverns(ANightMode& Host);
     FVector Convoy(double Distance,FVector& Aim);

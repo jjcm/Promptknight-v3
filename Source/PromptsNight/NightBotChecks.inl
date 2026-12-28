@@ -1,10 +1,14 @@
 // An isolated, fixed-step exercise under the existing temporary sights
 // profile. No online match or real locker is ever modified by these cases.
 const bool CrewTest=FParse::Param(FCommandLine::Get(),TEXT("NightBotCrew"));
+const bool ShopTest=FParse::Param(FCommandLine::Get(),TEXT("NightBotShop"));
+const bool MillTest=FParse::Param(FCommandLine::Get(),TEXT("NightBotMill"));
+const bool ParkingTest=FParse::Param(FCommandLine::Get(),TEXT("NightBotParking"));
 const bool CarTest=FParse::Param(FCommandLine::Get(),TEXT("NightBotDrive"));
 const bool RamTest=FParse::Param(FCommandLine::Get(),TEXT("NightBotRam"));
 const bool TravelTest=FParse::Param(FCommandLine::Get(),TEXT("NightBotTraverse"));
 const bool BypassTest=FParse::Param(FCommandLine::Get(),TEXT("NightBotBypass"));
+const bool Parcels=FParse::Param(FCommandLine::Get(),TEXT("NightBotParcels"));
 const bool CargoTest=FParse::Param(FCommandLine::Get(),TEXT("NightBotCargo"));
 const bool TrainTest=FParse::Param(FCommandLine::Get(),TEXT("NightBotTrain"));
 if(FParse::Param(FCommandLine::Get(),TEXT("NightBotScrim")))
@@ -83,7 +87,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("NightBotScrim")))
     UE_LOG(LogTemp,Display,TEXT("Night bot scrim passed: no friendly targeting or stranded downs"));
     return true;
 }
-if(CrewTest || CarTest || RamTest || TravelTest || BypassTest || CargoTest || TrainTest)
+if(CrewTest || CarTest || ParkingTest || MillTest || ShopTest || RamTest || TravelTest || BypassTest || CargoTest || TrainTest || Parcels)
 {
     if(GetNetMode()!=NM_Standalone || !FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
         return Fail(TEXT("Bot exercise requires the offline sandbox"));
@@ -139,6 +143,42 @@ if(CrewTest || CarTest || RamTest || TravelTest || BypassTest || CargoTest || Tr
     {
         Stage=0;
         Since=Now();
+        if(Parcels)
+        {
+            // After every placeable (including later structures) is present,
+            // a crate must have a clear final descent and several usable sides.
+            int Count=0,BlockedPaths=0,Total=0;
+            for(const auto& Weak:Game->BotSignals)
+            {
+                const auto* Parcel=Weak.Get();
+                if(!Parcel || Parcel->Kind!=ENightEvent::Airdrop)continue;
+                ++Count;
+                int Free=0;
+                const V At=Parcel->Origin;
+                FHitResult Stop;
+                const FCollisionQueryParams Q(SCENE_QUERY_STAT(NightParcelCheck),false,Parcel);
+                const bool Obstacle=GetWorld()->SweepSingleByChannel(Stop,At+V(0,0,136),At+V(0,0,18600),
+                    FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(98.),Q);
+                const auto* Event=Cast<ANightEvent>(Stop.GetActor());
+                for(int I=0;I<8;++I)
+                {
+                    const V Facing=FRotator(0,45.*I,0).Vector();
+                    const V Spot=Foot(At+Facing*176.)+V(0,0,14);
+                    if(V::DistSquared(Spot,At+V(0,0,55))>FMath::Square(224.) ||
+                       GetWorld()->OverlapBlockingTestByChannel(Spot,FQuat::Identity,ECC_Pawn,
+                           FCollisionShape::MakeCapsule(38.f,87.f),Q) ||
+                       GetWorld()->LineTraceTestByChannel(Spot,At+V(0,0,55),ECC_Visibility,Q))continue;
+                    ++Free;
+                }
+                Total+=Free;
+                UE_LOG(LogTemp,Display,TEXT("Night parcel %d at %.0f %.0f %.0f free %d/8 obstacle %s event %d"),
+                    Parcel->Number,At.X,At.Y,At.Z,Free,*GetNameSafe(Stop.GetActor()),Event?int(Event->Kind):INDEX_NONE);
+                if(Obstacle || Free<6)++BlockedPaths;
+            }
+            if(Count<5 || BlockedPaths>0)return Fail(TEXT("parcel clearance or access"));
+            UE_LOG(LogTemp,Display,TEXT("Night bot parcels passed: %d deliveries, %d reachable positions"),Count,Total);
+            return true;
+        }
         if(!CargoTest && !TrainTest)Game->BotSignals.Reset();
         int Roles[int(ERole::Count)]{};
         for(int I=0;I<10000;++I)++Roles[int(NightBots::Role(I))];
@@ -194,6 +234,39 @@ if(CrewTest || CarTest || RamTest || TravelTest || BypassTest || CargoTest || Tr
         Origin=Foot(V(Loop[Start],0.));
         Axis=V((Loop[Start+1]-Loop[Start]).GetSafeNormal(),0.);
         Destination=Foot(V(Loop[Start+56],0.));
+        if(MillTest || ShopTest)
+        {
+            // Start where a traveller lost its route beside the ground-floor
+            // stairs. There is no scripted path or movement after placement.
+            Shooter.Gliding=true;
+            Shooter.GetCharacterMovement()->DisableMovement();
+            Origin=ShopTest?V(-42558,123824,3064):V(-5620,4759,2646);
+            int Angle=0;
+            FParse::Value(FCommandLine::Get(),TEXT("NightMillHeading="),Angle);
+            Axis=FRotator(0,Angle,0).Vector();
+            Destination=ShopTest?V(-46202,128963,2238):Foot(Origin+Axis*8500.);
+            Axis=(Destination-Origin).GetSafeNormal2D();
+            Set(*this,Origin,true);
+            SetActorLocation(Origin,false,nullptr,ETeleportType::TeleportPhysics);
+            BotSquad=0;
+            auto& Mind=RecallPlans();
+            Mind.Style=ShopTest?ERole::Sniper:ERole::Daredevil;
+            if(ShopTest)
+            {
+                Gear[Gun].Equipped=false;
+                for(int I=0;I<16;++I)
+                {
+                    FHitResult Contact;
+                    const V Bearing=FRotator(0,22.5*I,0).Vector();
+                    if(Blocked(*this,Bearing,220.,0.,Contact))
+                        UE_LOG(LogTemp,Display,TEXT("Night shop fence %.1f distance %.0f %s part %d normal %.2f %.2f"),
+                            22.5*I,Contact.Distance,*GetNameSafe(Contact.GetActor()),Board->Island->Breakable(Contact),
+                            Contact.ImpactNormal.X,Contact.ImpactNormal.Y);
+                }
+            }
+            Mind.NextSlide=NextRoom=Mind.Trip.NextCheck=Now()+34.f;
+            return false;
+        }
         if(CargoTest || TrainTest)
         {
             Signal.Reset();
@@ -399,6 +472,28 @@ if(CrewTest || CarTest || RamTest || TravelTest || BypassTest || CargoTest || Tr
             Shooter.Gliding=true;
             Shooter.GetCharacterMovement()->DisableMovement();
             Set(*this,Origin+Side*370.-Axis*680.,true);
+            if(ParkingTest)
+            {
+                // One parked car behind a solid obstruction. Use the usual
+                // chart, seat reach and movement. Never board through a wall.
+                Game->Motors.Reset();
+                Game->Motors.Add(Vehicle.Get());
+                Vehicle->SetActorTickEnabled(false);
+                auto* Screen=GetWorld()->SpawnActor<AActor>();
+                auto* Wall=NewObject<UBoxComponent>(Screen);
+                Screen->SetRootComponent(Wall);
+                Wall->SetMobility(EComponentMobility::Static);
+                Wall->SetBoxExtent(V(465,267,520));
+                Wall->SetWorldLocationAndRotation(At+V(0,0,240),Axis.Rotation());
+                Wall->SetCollisionProfileName(TEXT("BlockAll"));
+                Wall->SetGenerateOverlapEvents(false);
+                Wall->RegisterComponent();
+                BotSquad=0;
+                auto& Mind=RecallPlans();
+                Mind.Style=ERole::Daredevil;
+                Mind.NextSlide=NextRoom=Now()+32.f;
+                return false;
+            }
             if(!RamTest)Set(*Mate,Origin-Side*560.-Axis*880.,false);
             RecallPlans().Style=ERole::Daredevil;
             if(!RamTest)Mate->RecallPlans().Style=ERole::Hunter;
@@ -409,6 +504,53 @@ if(CrewTest || CarTest || RamTest || TravelTest || BypassTest || CargoTest || Tr
     }
 
     const float Age=Now()-Since;
+    if(MillTest || ShopTest)
+    {
+        if(!(Frame%30))
+            UE_LOG(LogTemp,Display,TEXT("Night bot mill %.2f s at %.0f %.0f %.0f room %d exit %d speed %.0f"),
+                Age,GetActorLocation().X,GetActorLocation().Y,GetActorLocation().Z,RoomTrip.Target(),
+                int(RoomTrip.Returning()),GetVelocity().Size2D());
+        if(V::DistSquared2D(GetActorLocation(),Origin)>FMath::Square(2240.))
+        {
+            if(ShopTest)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Night bot shop passed: cleared market wall in %.2f s"),Age);
+                return true;
+            }
+            UE_LOG(LogTemp,Display,TEXT("Night bot mill passed: cleared tea mill and reached the street in %.2f s"),Age);
+            return true;
+        }
+        if(Age>15.f)return Fail(TEXT("market exit timeout"));
+        return false;
+    }
+    if(ParkingTest)
+    {
+        auto& Trip=RecallPlans().Trip;
+        if(!Vehicle.IsValid() || Ride || Trip.Boards)return Fail(TEXT("inaccessible seat"));
+        if(Trip.Attempts>1)return Fail(TEXT("retried blocked car"));
+        if(Trip.Approaching())Stage=1;
+        if(Stage==1 && !Trip.Approaching())Stage=2;
+        if(!(Frame%30))UE_LOG(LogTemp,Display,TEXT("Night bot car %.2f s stage %d gap %.0f cm along %.0f tries %d"),
+            Age,Stage,V::Dist2D(GetActorLocation(),Origin),(GetActorLocation()-Origin)|Axis,Trip.Attempts);
+        if(Stage==2 && V::Dist2D(GetActorLocation(),Origin)>3200.)
+        {
+            const auto TestTime=Now()+3.f;
+            V Check=Foot(GetActorLocation()+Axis*15600.);
+            auto Control=FBotTrip();
+            if(!Control.Approach(*this,*Game,Board->Circle(),ERole::Daredevil,Check,TestTime,false,false))
+                return Fail(TEXT("parked car was not a viable candidate"));
+            Check=Foot(GetActorLocation()+Axis*15600.);
+            if(Trip.Approach(*this,*Game,Board->Circle(),ERole::Daredevil,Check,TestTime,false,false))
+                return Fail(TEXT("looped back to parked car"));
+            Vehicle->SetActorLocation(Foot(GetActorLocation()+Axis*980.),false,nullptr,ETeleportType::TeleportPhysics);
+            if(!Trip.Approach(*this,*Game,Board->Circle(),ERole::Daredevil,Check,TestTime+3.f,false,false))
+                return Fail(TEXT("ignored car after it moved"));
+            UE_LOG(LogTemp,Display,TEXT("Night bot parking passed: skipped blocked door, resumed on foot and reconsidered moved car in %.2f s"),Age);
+            return true;
+        }
+        if(Age>19.f)return Fail(TEXT("parking recovery timeout"));
+        return false;
+    }
     if(CargoTest || TrainTest)
     {
         auto& Visit=RecallPlans().Detour;

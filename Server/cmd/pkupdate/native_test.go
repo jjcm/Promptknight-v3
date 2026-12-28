@@ -18,8 +18,9 @@ import (
 	"promptknight/internal/pkpatch"
 )
 
-// Opt-in release check for an actual installed game. No private publishing key,
-// network service, external test accounts or existing player data are used.
+// Opt-in release check for an installed game. Default to an ephemeral
+// loopback release. PK_TEST_PUBLISHED=1 uses the archived game's original
+// helper and the public HTTPS download. Both run in a disposable profile.
 // Use an extracted old build and an extracted candidate, never the workspace.
 func TestNativeGame(t *testing.T) {
 	before, after := os.Getenv("PK_TEST_BEFORE"), os.Getenv("PK_TEST_AFTER")
@@ -72,6 +73,32 @@ func TestNativeGame(t *testing.T) {
 	if err = os.CopyFS(x.root, os.DirFS(before)); err != nil {
 		t.Fatal(err)
 	}
+	m := stageForGame(t, &x, dir, after, to)
+	if err = pkpatch.CheckTree(after, m.Target); err != nil {
+		t.Fatal("the update does not match the supplied target", err)
+	}
+	runUpdatedGame(t, x, m, home)
+}
+
+func stageForGame(t *testing.T, x *install, dir, after, to string) pkpatch.Manifest {
+	t.Helper()
+	if os.Getenv("PK_TEST_PUBLISHED") == "1" {
+		// Keep the original desktop binary and its embedded URL and key.
+		// This detects stale builds, wrong pins and CDN delivery errors.
+		x.Key = pkpatch.Public()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		out, err := exec.CommandContext(ctx, helper(x.root, x.Platform)).Output()
+		if err != nil || !strings.Contains(string(out), `"phase":"ready"`) {
+			t.Fatalf("published helper did not stage the patch: %v", err)
+		}
+		m, err := x.Ready()
+		if err != nil || m.To != to {
+			t.Fatalf("expected %s, staged %s: %v", to, m.To, err)
+		}
+		t.Logf("original %s %s helper verified the signed public update to %s, %d bytes", x.Platform, x.From, to, m.Bytes)
+		return m
+	}
 	pub, priv, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -107,6 +134,11 @@ func TestNativeGame(t *testing.T) {
 	if _, err = x.Stage(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	return m
+}
+
+func runUpdatedGame(t *testing.T, x install, m pkpatch.Manifest, home string) {
+	t.Helper()
 	x.validate = platformCheck
 	var child *exec.Cmd
 	defer func() {
@@ -134,14 +166,14 @@ func TestNativeGame(t *testing.T) {
 			return child, nil
 		})
 	}
-	started = time.Now()
-	if err = x.apply(); err != nil {
+	started := time.Now()
+	if err := x.apply(); err != nil {
 		t.Fatal(err)
 	}
-	if err = pkpatch.CheckTree(x.root, m.Target); err != nil {
+	if err := pkpatch.CheckTree(x.root, m.Target); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = os.Lstat(x.Delta(m)); !os.IsNotExist(err) {
+	if _, err := os.Lstat(x.Delta(m)); !os.IsNotExist(err) {
 		t.Fatal("delta still present")
 	}
 	t.Logf("native signature and content validated, game acknowledged the new lobby in %s", time.Since(started).Round(time.Millisecond))

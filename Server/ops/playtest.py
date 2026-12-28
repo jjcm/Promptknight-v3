@@ -6,6 +6,7 @@ No payment, reference submission, or production inventory is involved.
 from pathlib import Path
 import os,sys,time,subprocess,json,secrets,hashlib,re,argparse
 
+import plistlib
 import requests
 from smoke import ROOT,OPS,URL,request,login,link
 
@@ -43,6 +44,19 @@ def configure(n,size,accounts):
         request(ls,'party?game=1',dict(action='invite',username=profile['username']))
         request(s,'party?game=1',dict(action='accept',username=target['username']))
 
+def build_for(opts, index):
+    return opts.peer_app if index == 1 and opts.peer_app else opts.app
+
+def version_of(app):
+    path = app.resolve() / 'Contents'
+    if not (path / 'MacOS/PromptsNight').is_file():
+        raise ValueError('Expected a packaged Mac Development client')
+    with (path / 'Info.plist').open('rb') as stream:
+        label = plistlib.load(stream)['CFBundleShortVersionString']
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', label):
+        raise ValueError('Invalid development build version')
+    return label
+
 def cli():
     parser=argparse.ArgumentParser()
     parser.add_argument('tag')
@@ -50,6 +64,7 @@ def cli():
     parser.add_argument('--party',type=int,default=2,choices=range(1,5))
     parser.add_argument('--render',type=int,default=1)
     parser.add_argument('--app',type=Path)
+    parser.add_argument('--peer-app',type=Path,help='Use a second Mac Development build for the second client')
     parser.add_argument('--linux-stage',help='Absolute path to the Linux Development directory on the trusted Sabin builder')
     parser.add_argument('--linux-client',type=int,help='Launch this zero-based QA client on Sabin')
     parser.add_argument('--linux-cpus',default='12-15')
@@ -66,6 +81,11 @@ def cli():
     parser.add_argument('--wide',action='store_true',help='Use an ultrawide display for the first client')
     args=parser.parse_args()
     if not 1<=args.seed<=2147483647:parser.error('--seed must be between 1 and 2147483647')
+    if args.peer_app:
+        if not args.app or args.clients != 2 or args.mode != 'online' or args.linux_client is not None or args.linux_stage:
+            parser.error('--peer-app requires two local online clients and --app')
+        version_of(args.app)
+        version_of(args.peer_app)
     if args.linux_client is not None or args.linux_stage:
         if (not args.app or not args.linux_stage or args.linux_client not in range(args.clients)
                 or args.clients<2 or args.mode!='online' or args.closing):
@@ -183,7 +203,7 @@ def run_game(opts,dest,accounts):
             part=min(opts.clients-(i//opts.party)*opts.party,opts.party)
             skin=selected[i]
             if opts.app:
-                binary=opts.app.resolve()/'Contents/MacOS/PromptsNight'
+                binary=build_for(opts,i).resolve()/'Contents/MacOS/PromptsNight'
                 # In Development, disabling UE's low-level memory tracker at
                 # launch can race another allocation on the AppKit thread.
                 # Keep it on throughout the multi-instance rehearsal. Shipping
@@ -266,6 +286,8 @@ def run_game(opts,dest,accounts):
             assert packets and (opts.clients==1 or min(int(packets[2]),int(packets[3]))>35)
             row=dict(slot=int(packets[1]),partyPins=int(markers[0]),gamePins=int(markers[1]),rank=rank,
                 sent=int(packets[2]),received=int(packets[3]),eliminations=match['eliminations'],signature=hashlib.sha256(out.read_bytes()).hexdigest())
+            if opts.peer_app:
+                row['build']=version_of(build_for(opts,i))
             if opts.linux_client is not None:
                 row['platform']='Linux x86_64' if opts.linux_client==i else 'Mac arm64'
             if row['slot']!=0:

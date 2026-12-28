@@ -1,0 +1,49 @@
+{
+  "version": "0.7.1",
+  "fromVersion": "0.7.0",
+  "builds": [
+    {
+      "platform": "mac",
+      "archive": "https://promptknight.fun/download/mac",
+      "releaseSHA256": "22ea416ae8bf1aa3845ae91f5ad8a337bcc965f4ee9ad905f690ccf5849bc5f2",
+      "releaseBytes": 1197478670,
+      "deltaSHA256": "67ff3e29d741e3390423d2e27f7bb52a6d81602292dc9e742c52c40924e93542",
+      "deltaBytes": 26343545,
+      "installedBytes": 1610441262,
+      "versusFullPercent": 2.2,
+      "appliedAndInLobbySeconds": 15.481,
+      "verified": true,
+      "launchLogSHA256": "ec08e043286e3d75deeb1305ce2b92b462c723bc5da3138cbf0831349c737ed7"
+    },
+    {
+      "platform": "linux",
+      "archive": "https://promptknight.fun/download/linux",
+      "releaseSHA256": "55387653e45fccedeb93e156f87844d436b772808d3088194ad2dcc013525a87",
+      "releaseBytes": 1146211046,
+      "deltaSHA256": "ce638b626e92c87e73c7abbf5eeaf118d24daf1a69f4a6d4b826a056b609b364",
+      "deltaBytes": 19187134,
+      "installedBytes": 1367034011,
+      "versusFullPercent": 1.674,
+      "appliedAndInLobbySeconds": 19.595,
+      "verified": true,
+      "launchLogSHA256": "5e5d787c42810b39381887c693f9399a3ce182b98867b460df71ad1a9242432f"
+    }
+  ],
+  "scope": "The original 0.7.0 helpers on copies of the released Mac and Linux archives checked the signed updates from the public server. The test checked reconstruction against the tested client and waited for each game to acknowledge the new lobby. Timings include verification, replacement and startup after staging.",
+  "limits": "The Mac archive is locally signed. Software Vulkan was used for the Linux launch. The isolated Linux restart and failure tests used a loopback fixture and temporary test keys.",
+  "bothClientsCurrent": true,
+  "linuxLobby": [
+    {
+      "scenario": "Normal restart",
+      "result": "New lobby visible",
+      "filesChecked": 28,
+      "logSHA256": "e0206f913038eff429c33dbf3f194088182733d7fa609cbc51544b915fb70ee1"
+    },
+    {
+      "scenario": "Updated game exits before receipt",
+      "result": "Previous lobby restored",
+      "filesChecked": 28,
+      "logSHA256": "c447dbaaa2603e3ef46b8d830d049d7e0ec98e5b16239d98b9ea2b1497966279"
+    }
+  ]
+}

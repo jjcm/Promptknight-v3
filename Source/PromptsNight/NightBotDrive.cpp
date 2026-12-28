@@ -99,8 +99,14 @@ static double Turn(const FVector& Direction,double Yaw)
 }
 }
 
-void FBotTrip::Cancel(float T)
+void FBotTrip::Cancel(float T,bool Inaccessible)
 {
+    if(Inaccessible && Candidate.IsValid())
+    {
+        Skipped=Candidate;
+        ParkedAt=Candidate->GetActorLocation();
+        AvoidUntil=T+60.f;
+    }
     Candidate.Reset();
     NextCheck=T+2.55f;
 }
@@ -110,7 +116,11 @@ bool FBotTrip::Approach(ANightFighter& Who,ANightMode& Host,const FNightCircle& 
 {
     const FVector Here=Who.GetActorLocation();
     const bool Fan=Style==ERole::Daredevil;
-    if(Candidate.IsValid() && (Balked || T>=WalkUntil || !Wheels::Open(*Candidate.Get(),Who,Host)))Cancel(T);
+    if(Candidate.IsValid())
+    {
+        if(Balked || T>=WalkUntil)Cancel(T,true);
+        else if(!Wheels::Open(*Candidate.Get(),Who,Host))Cancel(T);
+    }
     if(!Candidate.IsValid())
     {
         if(T<NextCheck || Who.Gliding || Who.IsGuard())return false;
@@ -126,6 +136,9 @@ bool FBotTrip::Approach(ANightFighter& Who,ANightMode& Host,const FNightCircle& 
             const FVector Place=Motor->GetActorLocation();
             const double ToCar=FVector::Dist2D(Here,Place);
             const bool Join=Motor->HasDriver();
+            if(!Join && T<AvoidUntil && Skipped.Get()==Motor &&
+               FVector::DistSquared(Place,ParkedAt)<FMath::Square(625.) &&
+               (ToCar>535. || !Motor->CanUse(Who)))continue;
             if(Join)
             {
                 if(ToCar>2460.)continue;
@@ -152,6 +165,11 @@ bool FBotTrip::Approach(ANightFighter& Who,ANightMode& Host,const FNightCircle& 
 #endif
     }
     Goal=Wheels::Door(*Candidate.Get(),Here);
+    // The travel allowance covers the long walk. Once beside the car,
+    // allow a few steps to find a seat even if the street chart ends
+    // before its door. Stop trying if the actual boarding test fails.
+    if(FVector::DistSquared2D(Here,Goal)<FMath::Square(495.))
+        WalkUntil=FMath::Min(WalkUntil,T+3.6f);
     return true;
 }
 

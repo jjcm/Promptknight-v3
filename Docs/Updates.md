@@ -1,6 +1,6 @@
 # Desktop updates
 
-**Install 0.7.0 once** from [Mac](https://promptknight.fun/download/mac) or [Linux](https://promptknight.fun/download/linux). Earlier releases lack the update helper. Keep the extracted app or game folder in a location you can write to. On Mac, move the app out of the download preview before launching it.
+**If you’re still on 0.6.0 or earlier, download the latest release once** from [Mac](https://promptknight.fun/download/mac) or [Linux](https://promptknight.fun/download/linux). In 0.7.0 and later, go to Play to get the next update. Keep the extracted app or game folder in a location you can write to. On Mac, move the app out of the download preview before launching it.
 
 ## In the lobby
 
@@ -23,6 +23,19 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.7.1 update
+
+[The first public patch test](../Proof/Validation/Online/Updates071.json) used the original 0.7.0 helpers on disposable copies of the published game. Each verified the production signature, downloaded its patch over HTTPS and matched the staged client. The test then applied the update and verified that the new lobby acknowledged startup. Both new clients reported that they were current.
+
+| Platform | Full 0.7.1 download | Patch from 0.7.0 | Fraction of download | Apply and reach lobby |
+| --- | ---: | ---: | ---: | ---: |
+| Apple silicon | 1,197.5 MB | 26.3 MB | 2.20% | 15.48 s |
+| Linux x86-64 | 1,146.2 MB | 19.2 MB | 1.67% | 19.60 s |
+
+Sizes use decimal MB. Timings start after download. Linux used software Vulkan. Separate Linux tests clicked **Restart** in a private desktop using a loopback server and a test key. The normal replacement opened the new lobby. When the new game exited before acknowledging startup, the helper restored the previous lobby and all 28 files matched the original installation.
+
+**Parties can update one player at a time.** [Mixed-version parties](../Proof/Validation/Online/Relay071.json) played over the relay with each version hosting. Both use protocol 4 and the 0.7.0 Unreal network version. Keep the handshake aligned only for releases with compatible replication layouts, remote calls and serializers. A protocol change needs a new handshake and matchmaking gate.
+
 ## First release tests
 
 The [0.7.0 rehearsal](../Proof/Validation/Online/Updates070.json) used copies of the previous release on the target platforms. Each reconstructed game confirmed its new lobby. Both published 0.7.0 helpers later recognized their installed version as current over HTTPS.
@@ -32,7 +45,7 @@ The [0.7.0 rehearsal](../Proof/Validation/Online/Updates070.json) used copies of
 | Apple silicon | 1,197.5 MB | 40.6 MB | 3.39% |
 | Linux x86-64 | 1,146.2 MB | 29.3 MB | 2.56% |
 
-This measures the change between two particular releases. A large replacement of textures, music or character assets can increase the next download. The 0.6.0 player has no patch helper. The first public update step will start from 0.7.0.
+This measures the change between two particular releases. A large replacement of textures, music or character assets can increase the next download. The 0.6.0 player has no patch helper. The first public update starts from 0.7.0.
 
 ## Release checklist
 
@@ -55,6 +68,8 @@ cd Server
 PK_TEST_BEFORE="$BEFORE" PK_TEST_AFTER="$AFTER" PK_TEST_FROM="$OLD_VERSION" \
     go test ./cmd/pkupdate -run '^TestNativeGame$' -v -count=1 -timeout=9m
 ```
+
+After publishing, run the same command with `PK_TEST_PUBLISHED=1` and the two consecutive release archives extracted. The older game's own helper fetches and verifies the public step over HTTPS. The test then checks the signed target against the newer archive, installs it in the temporary copy and waits for the new lobby. This mode requires both archives to contain an updater.
 
 For a real lobby check on Linux, run this from the project root with a disposable workspace, the absolute path to an extracted Linux game folder and the version printed by its helper. The test requires the tools listed in [linux_update.sh](../Tools/Network/linux_update.sh). It uses a separate, network-isolated X display. Only the old test helper can talk to the loopback host or accept the temporary signature.
 

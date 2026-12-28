@@ -11,6 +11,7 @@
 #include "Interfaces/IHttpResponse.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Misc/FileHelper.h"
+#include "Misc/NetworkVersion.h"
 #include "Engine/World.h"
 
 using namespace NightRemote;
@@ -27,6 +28,11 @@ FString FNightReply::Error() const
 void UNightOnline::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
+    // Patch 0.7.1 shares the replicated layouts and RPCs of 0.7.0.
+    // Use wire 4's base version for the Unreal handshake too. Keep all
+    // engine and custom serializers in the normal compatibility check.
+    if(FNetworkVersion::GetProjectVersion()==TEXT("0.7.1"))
+        FNetworkVersion::SetProjectVersion(TEXT("0.7.0"));
     Collection.InitializeDependency<UNightBook>();
     Book=GetGameInstance()->GetSubsystem<UNightBook>();
 }

@@ -159,7 +159,12 @@ FVector3f FNightSwingHull::Clearance(const FNightRig& Rig,TConstArrayView<FVecto
     // Bound the origin as well as the final step. When the cradle passes
     // from one side of a wide shell to another, stay in the same opening
     // until the tool is clear of the rim.
-    const auto Origin=Last+((Hint-Last)*(1.f-Follow)).GetClampedToMaxSize(590.f*Dt);
+    // Four-foot crawlers can carry a raised pair of forelimbs in front
+    // of the bell. Give the existing look-ahead more authority on a deck
+    // strike, before the final gap is larger than one permitted step.
+    const bool Raised=Rig.IsCrawler() && Rig.Feet.Num()==4 && Normal.Z<-.72f &&
+        Hint.SizeSquared()>FMath::Square(30.f);
+    const auto Origin=Last+((Hint-Last)*(1.f-Follow)).GetClampedToMaxSize((Raised?895.f:590.f)*Dt);
     const auto Pivot=Frame.Prop+Origin;
     const float Scale=Frame.PropScale;
     const float Length=(65.f+Extension)*Scale;
@@ -168,7 +173,7 @@ FVector3f FNightSwingHull::Clearance(const FNightRig& Rig,TConstArrayView<FVecto
     // On the deck the low edge of a mantle can lie between
     // neighbouring samples. Leave room for the broad side of
     // the rim when it passes that edge on a two-handed strike.
-    const float Margin=Rig.IsOctopus() && Normal.Z<-.72f?1.94f:Rig.IsHound()?.94f:0.f;
+    const float Margin=Rig.IsOctopus() && Normal.Z<-.72f?1.94f:Raised?1.25f:Rig.IsHound()?.94f:0.f;
     const float Radius=12.9f*Scale+2.42f+Margin,Width=20.8f*Scale+2.52f+Margin;
     const float Tube=Rig.IsHuman() || Rig.IsOctopus()?3.33f*Scale+2.76f:2.9f*Scale+2.56f;
     const float Reach=68.f;

@@ -15,7 +15,7 @@ sha256sum -c PromptKnight-*-Linux-x86_64.tar.gz.sha256 &&
     ./PromptKnight/PromptKnight.sh
 ```
 
-The 0.7.0 client includes [binary updates](Updates.md). Keep the extracted directory together. Extract a new version into an empty
+Version 0.7.0 and later include [binary updates](Updates.md). Keep the extracted directory together. Extract a new version into an empty
 directory to avoid mixing files. The game includes the engine runtime.
 Choose **Island practice** to explore without opponents. For an online game,
 choose **Multiplayer** and match the code in your browser. Linux keeps your

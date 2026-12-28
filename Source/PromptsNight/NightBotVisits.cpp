@@ -85,6 +85,7 @@ void FVisit::Cancel(float T)
     Platform.Reset();
     Car.Reset();
     GatheringUntil=0;
+    StillSince=-1.f;
     Leg=ELeg::Road;
     Wait=Local=false;
 }
@@ -195,6 +196,20 @@ bool FVisit::Route(ANightFighter& Who,ANightMode& Host,ERole Style,FRandomStream
         Goal=ANightIsland::At(At.X,At.Y);
         Local=Distance<520.;
         Wait=!Signal.Reward && Distance<365.;
+    }
+    // A vehicle, barricade or another fighter may have moved into
+    // the way. Local steering bypasses the chart's progress checks. Keep
+    // an independent clock here. Jumping in place is not headway.
+    if(!Local || Wait)StillSince=-1.f;
+    else if(StillSince<0.f || FVector::DistSquared2D(Here,LastApproach)>FMath::Square(125.))
+    {
+        LastApproach=Here;
+        StillSince=T;
+    }
+    else if(T-StillSince>2.9f)
+    {
+        Cancel(T);
+        return false;
     }
     return true;
 }

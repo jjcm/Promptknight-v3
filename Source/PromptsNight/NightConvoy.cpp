@@ -49,10 +49,9 @@ FVector Convoy(double Distance,FVector& Aim)
     return Lane.At(Distance);
 }
 
-void Cargo(ANightMode& Host)
+void Caravan(ANightMode& Host,FRandomStream& Random)
 {
     using Kind=ENightEvent;
-    FRandomStream Random(Host.Match->Seed^0x521597);
     FVector Axis;
     const double Init=Random.FRandRange(4900,21500);
     const auto Where=Convoy(Init,Axis);
@@ -62,6 +61,31 @@ void Cargo(ANightMode& Host)
         if(Wagon->Reward)Wagon->Reward->Locked=!Host.Match->Practice;
         if(!Host.Match->Practice)NightBots::Escort(Host,Where,Axis,true);
     }
+}
+
+// A clear vertical column does not guarantee room to stand at the latch.
+// Check an upright fighter at eight bearings. Leave a little headroom for
+// the difference between sampled terrain and its collision mesh.
+static bool CanCollect(UWorld& World,FVector Site)
+{
+    const auto Body=FCollisionShape::MakeCapsule(38.f,88.f);
+    const FVector Latch=Site+FVector(0,0,55.);
+    int Clear=0;
+    for(int I=0;I<8;++I)
+    {
+        const FVector P=Site+FRotator(0,45.*I,0).Vector()*176.;
+        const FVector Stand=ANightIsland::At(P.X,P.Y,110.);
+        if(FVector::DistSquared(Stand,Latch)<FMath::Square(219.) &&
+           !World.OverlapBlockingTestByChannel(Stand,FQuat::Identity,ECC_Pawn,Body) &&
+           !World.LineTraceTestByChannel(Stand,Latch,ECC_Visibility))++Clear;
+        if(Clear+7-I<6)return false;
+    }
+    return Clear>=6;
+}
+
+void Airdrops(ANightMode& Host,FRandomStream& Random)
+{
+    using Kind=ENightEvent;
     // Pick landing sites once, on the match host, from future safe circles.
     // The drop is visible for 23 seconds before the gold chest can open.
     constexpr int Times[]={48,145,241,337,415,502,578};
@@ -78,7 +102,8 @@ void Cargo(ANightMode& Host)
             if(P.Z<200. || NightReach::Clearance(Dot)<530 || NightReach::Trail(Dot)<374 ||
                 ANightIsland::Normal(Dot.X,Dot.Y).Z<.972 || !Host.Match->Island->Room(P,275) ||
                 Host.GetWorld()->SweepTestByChannel(P+V(0,0,136),P+V(0,0,18600),FQuat::Identity,
-                        ECC_Visibility,FCollisionShape::MakeSphere(98.)))continue;
+                        ECC_Visibility,FCollisionShape::MakeSphere(98.)) ||
+                !CanCollect(*Host.GetWorld(),P))continue;
             ANightEvent::Spawn(Host,Kind::Airdrop,FTransform(FRotator(0,63.*K,0),P),K,P,Release);
             break;
         }

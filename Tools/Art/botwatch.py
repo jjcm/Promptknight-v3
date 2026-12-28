@@ -14,12 +14,17 @@ import re
 from statistics import median
 
 
+FRONTS = ("dynamic", "sun", "gold", "night", "rain", "snow", "dust", "fog")
 FIXTURES = {
     "NightBotCrew": "Night bot crew passed:",
+    "NightBotShop": "Night bot shop passed:",
+    "NightBotMill": "Night bot mill passed:",
+    "NightBotParking": "Night bot parking passed:",
     "NightBotDrive": "Night bot drive passed:",
     "NightBotRam": "Night bot ram passed:",
     "NightBotTraverse": "Night bot traverse passed:",
     "NightBotBypass": "Night bot bypass passed:",
+    "NightBotParcels": "Night bot parcels passed:",
     "NightBotCargo": "Night bot cargo passed:",
     "NightBotTrain": "Night bot train passed:",
     "NightBotScrim": "Night bot scrim passed:",
@@ -27,6 +32,7 @@ FIXTURES = {
 }
 FAIL = re.compile(r"Night rivals failed|Fatal error:|Assertion failed:|Ensure condition failed:|Critical error:")
 MILESTONE = re.compile(r"Night rival study (-?\d+) ([A-Za-z]+) ([A-Za-z]+) ([.\d]+)")
+STEP = re.compile(r"Night exercise \w+ \d+s phase \d+ dt ([.\d]+) roster ")
 TICK = re.compile(r"Night exercise skipper (\d+)s phase (\d+) dt [.\d]+ roster \d+ alive (\d+)")
 TRIPS = re.compile(r"Night field study\. (\d+) expeditions, (\d+) cases opened by (\d+) rivals,"
                    r" (\d+) items collected near latches, (\d+) tool hits, (\d+) obstacles cleared")
@@ -48,7 +54,7 @@ def stationary(text: str, side_cm: int = 300, sprinting: bool = False) -> dict:
                 recent.pop(i, None)
                 continue
             window = recent[i]
-            if window and now-window[-1][0] > 1.5:
+            if window and not 0 < now-window[-1][0] <= 1.5:
                 window.clear()
             window.append((now, x, y, bool(status & 8)))
             while any(abs(x-a) > side_cm or abs(y-b) > side_cm for _, a, b, _ in window):
@@ -81,6 +87,16 @@ def profile(path: Path) -> dict:
             for key, vals in buckets.items() if vals}
 
 
+def verify_rate(text: str, hz: int) -> None:
+    """The offscreen engine must actually have honoured the requested time step."""
+    dt = set(STEP.findall(text))
+    if not dt or not 12 <= hz <= 240:
+        raise ValueError("Missing simulation step or unsupported rate")
+    # Unreal logs the step in seconds to four decimal places.
+    if any(abs(float(step) - 1 / hz) > .000051 for step in dt):
+        raise ValueError(f"Observed step differs from requested {hz} Hz")
+
+
 def summarize(path: Path) -> dict:
     if path.is_dir():
         path /= "run.log"
@@ -93,11 +109,19 @@ def summarize(path: Path) -> dict:
         if not match:
             raise ValueError(f"Missing -Night{flag}")
         result[key] = int(match[1])
+    verify_rate(text, result["hz"])
+    if (front := re.search(r"-NightFront=(-?\d+)\b", text)):
+        index = int(front[1])
+        if not 0 <= index < len(FRONTS):
+            raise ValueError("Unknown weather preset")
+        result["weather"] = FRONTS[index]
     for case, passed in FIXTURES.items():
         if f"-{case}" in text:
             if passed not in text:
                 raise ValueError(f"Missing success marker for {case}")
             result["fixture"] = case
+            if case == "NightBotMill" and (heading := re.search(r"-NightMillHeading=(-?\d+)\b", text)):
+                result["heading_deg"] = int(heading[1]) % 360
             if (route := re.search(r"Night bot route (\d+) points ([.\d]+) m, maximum centre offset ([.\d]+) cm", text)):
                 result["convoy"] = dict(samples=int(route[1]), metres=float(route[2]), max_offset_cm=float(route[3]))
             if (drive := re.search(r"fire, boost, ([.\d]+) km/h, ([.\d]+) m covered, stopped ([.\d]+) m from destination, (\d+) HP", text)):
@@ -107,6 +131,8 @@ def summarize(path: Path) -> dict:
                 result["rescue_sec"] = float(crew[1])
             if (ram := re.search(r"([.\d]+) km/h peak, (\d+) impact damage", text)):
                 result["ram"] = dict(peak_kph=float(ram[1]), damage=int(ram[2]))
+            if (sites := re.search(r"Night bot parcels passed: (\d+) deliveries, (\d+) reachable positions", text)):
+                result["drops"] = dict(deliveries=int(sites[1]), approaches=int(sites[2]))
             if (cable := re.search(r"Night bot cable clearance (\d+) routes, (\d+) obstructions", text)):
                 result["cable_sweeps"] = dict(routes=int(cable[1]), blocked=int(cable[2]))
             if (squads := re.search(r"Night bot scrim (\d+) per squad, (\d+) living, (\d+) downs, (\d+) revives, "
@@ -122,7 +148,7 @@ def summarize(path: Path) -> dict:
                     result["crew_actions"] = {key: len(actions[key]) for key in (
                         "active", "drove", "passenger", "passengerFire", "mantle", "ramApproach", "revived")}
             if (visit := re.search(fr"{passed} [^\n]*?([.\d]+) s", text)) and case in (
-                    "NightBotCargo", "NightBotTrain", "NightBotTraverse", "NightBotBypass"):
+                    "NightBotCargo", "NightBotTrain", "NightBotTraverse", "NightBotBypass", "NightBotParking", "NightBotMill", "NightBotShop"):
                 result["elapsed_sec"] = float(visit[1])
             if (retreat := re.search(r"Night rivals: (\d+)/10000 retreat rolls", text)):
                 result["retreats_per_10000"] = int(retreat[1])

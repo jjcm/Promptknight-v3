@@ -60,12 +60,12 @@ Site-only deployment switches the site path without restarting the relay. Use `.
 
 ## Binary patches
 
-Follow the [update checklist](Updates.md) for desktop releases. Keep each tested archive. Starting with the next release after 0.7.0 the publisher reconstructs the new install from the previous one, uploads both the full game and its signed update and verifies both downloads.
+Follow the [update checklist](Updates.md) for desktop releases. Keep each tested archive. For updates from 0.7.0 onward the publisher reconstructs the new install from the previous one, uploads both the full game and its signed update and verifies both downloads.
 
 ## Publishing a Mac preview
 
 1. Set the project version, build Shipping, then run `bash Tools/archive.sh Shipping` with the prior app closed. This keeps the previous archive under `Saved/PreviousBuilds`.
-2. Test a new locker and an upgrade with `.venv/bin/python Tools/check_app.py --assets --publish --upgrade-from 0.6.0`. The old release must have a fresh test fixture in `Saved/Tests/Archive`. [The 0.6.0 to 0.7.0 check](../Proof/Validation/Archive.json) preserved all 35 skins, selected character, ownership, Blender history and settings. For later builds, pass the actual previous version.
+2. Test a new locker and an upgrade with `.venv/bin/python Tools/check_app.py --assets --publish --upgrade-from 0.7.0`. The old release must have a fresh test fixture in `Saved/Tests/Archive`. [The 0.7.0 to 0.7.1 check](../Proof/Validation/Archive.json) preserved all 35 skins, selected character, ownership, per-skin totals, Blender history and settings. For later builds, pass the actual previous version.
 3. Run `.venv/bin/python Server/ops/publish.py stage`. It checks the build receipt, scans the bundle, verifies the signature and tests extraction of the ZIP.
 4. Run `.venv/bin/python Server/ops/publish.py publish`. Uploads use resumable 32 MiB parts. The publisher checks the entire private object before changing `release.json`. A second full download and a range request go through the public server. Use `verify` for a read-only repeat. The publisher rejects a different build at an already promoted version.
 5. Check the live web experience with `.venv/bin/python Server/ops/preview.py --production --download --output releaseweb`. The test reads the actual release version, signature warning and checksum.
@@ -117,6 +117,8 @@ A successful sandbox checkout can still lead to real fal usage. One designated t
 | [Both final music cues](../Proof/Validation/Online/LastLantern.json) | The Mac 0.6.0 Development build played *Last Ferry* with two opponents left. Each seed then played its own take of *The Last Lantern* in the recorded game mix. |
 | [Driving and passenger checks](../Proof/Validation/Online/Driving.json) | Two four-player matches covered all four cameras. The passengers fired and reloaded in motion, kept their seats after the driver left and fired again. |
 | [Riding the express](../Proof/Validation/Online/Transit070.json) | A remote passenger rode the cable, looted a coach moving at 19.3 m/s and stepped onto its open chest. The guest stayed on the deck for all 1,472 samples of stationary riding across three runs. |
+| [Mixed builds on the relay](../Proof/Validation/Online/Relay071.json) | Mac 0.7.0 and 0.7.1 hosted one another. Mac and Linux 0.7.1 then did the same. All four pairs agreed on the revive, ambulance return and results. |
+| [Mac and Linux on 0.7.1](../Proof/Validation/Online/CrossPlay071.json) | Two independent 32-fighter LAN matches. The game build number is checked separately from the shared Unreal handshake version. |
 | [Live relay on 0.7.0](../Proof/Validation/Online/Relay070.json) | All eight players across two squads agreed on the results within each squad. Separate Mac and Linux rescue matches recorded the same revive, interruption and ambulance return in both host directions. |
 | [Mac and Linux on 0.7.0](../Proof/Validation/Online/CrossPlay070.json) | Both host directions reached settlement on two packaged Development clients in 32-fighter matches. The private LAN test uses separate headless profiles and a loopback tunnel. |
 | [Mac and Linux on 0.6.0](../Proof/Validation/Online/CrossPlay060.json) | Two 32-fighter LAN matches finished on packaged Development clients. Each platform hosted once. |

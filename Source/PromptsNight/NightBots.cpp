@@ -79,6 +79,8 @@ namespace NightBots
         FBypass Bypass;
 #if !UE_BUILD_SHIPPING
         uint64 Observed=0;
+        FVector StillAt=FVector::ZeroVector;
+        float StillSince=-1.f,NextReport=0;
 #endif
         // Rooms and loot it couldn't get to, and when to think of them again.
         FRecovery Escape;
@@ -106,7 +108,7 @@ namespace NightBots
         float DoorsAfter=0;
         // Where to strike whatever is in the way, and how long to take aim.
         FVector Blow=FVector::ZeroVector;
-        float AimUntil=0;
+        float AimUntil=0,NextGap=0;
 
         bool Shuns(int Socket,float T) const
         {
@@ -680,6 +682,38 @@ void ANightFighter::PilotBot(float Dt)
         FParse::Param(FCommandLine::Get(),TEXT("NightBotStudy"));
     if(Observe && PlanIn<=Dt && Bot && GetNetMode()==NM_Standalone)
     {
+        // A census can show someone stuck at a corner, but cannot tell
+        // a blocked path from a deliberate wait. Keep this optional and
+        // entirely outside the behaviour and random streams.
+        static const bool Inspect=FParse::Param(FCommandLine::Get(),TEXT("NightBotBlock"));
+        if(Inspect)
+        {
+            if(!Notes.Observed)UE_LOG(LogTemp,Display,TEXT("Night rival index %d %d"),
+                Server->Fighters.IndexOfByKey(this),RoamSeed);
+            if(Notes.StillSince<0.f || FVector::DistSquared2D(Notes.StillAt,Here)>FMath::Square(97.) ||
+               FMath::Abs(Here.Z-Notes.StillAt.Z)>155. ||
+               Gliding || Downed || Ride || Quarry.IsValid() || T-HitAt<1.f)
+            {
+                Notes.StillSince=T;
+                Notes.StillAt=Here;
+            }
+            else if(T-Notes.StillSince>1.6f && T>=Notes.NextReport)
+            {
+                Notes.NextReport=T+2.f;
+                FHitResult Contact;
+                const auto* Buggy=Notes.Trip.Candidate.Get();
+                const FVector Car=Buggy?Buggy->GetActorLocation():FVector::ZeroVector;
+                const bool Block=!Direction.IsNearlyZero() && Blocked(*this,Direction,105.,0.,Contact);
+                UE_LOG(LogTemp,Display,TEXT("Night rival stop %d %d %.1f %.1f at %.0f %.0f %.0f goal %.0f %.0f %.0f dir %.2f %.2f effort %.2f sprint %d room %d exit %d seek %d indoor %d travel %d item %d car %d visit %d wedge %d guard %d post %d hide %.1f rest %.1f push %.1f obstacle %s panel %d legs %d wait %d motor %.0f %.0f %.0f"),
+                    Server->Fighters.IndexOfByKey(this),RoamSeed,T,T-Notes.StillSince,Here.X,Here.Y,Here.Z,
+                    Goal.X,Goal.Y,Goal.Z,Direction.X,Direction.Y,Effort,int(Sprinting),RoomTrip.Target(),
+                    int(RoomTrip.Returning()),Seek.IsValid()?Seek->Socket:INDEX_NONE,int(InsideRoute),int(Travelling),
+                    int(Scavenge.IsValid()),int(Notes.Trip.Approaching()),int(Notes.Detour.Local),Wedge,int(IsGuard()),
+                    int(Notes.Perching && Notes.Posted),Notes.HideUntil-T,T-Notes.RestAt,T-Notes.Bypass.ProgressAt,
+                    Block && Contact.GetActor()?*Contact.GetActor()->GetClass()->GetName():TEXT("-"),
+                    Block?Island->Breakable(Contact):INDEX_NONE,Notes.Detour.VisitStep(),int(Notes.Detour.Wait),Car.X,Car.Y,Car.Z);
+            }
+        }
         auto Record=[&](uint32 Index,const TCHAR* Action,bool Seen)
         {
             const uint64 Bit=uint64(1)<<Index;
@@ -862,9 +896,12 @@ void ANightFighter::PilotBot(float Dt)
         const bool Covering=Seen.Casualty && Best && BestValue<1240.;
         const bool Rescue=Seen.Casualty && !Covering && !Retreat && !Danger && !IsGuard() &&
             Medic(*this,*Server,*Seen.Casualty) && Timely(Circle,Seen.Casualty->GetActorLocation(),2.,Match->Tempo);
+        // A street route can run out of tiles before the goal. Zero
+        // steering there still counts as a failed attempt. Stop the clock
+        // for intentional waits, especially at a chest or on a lookout.
         const bool Pushing=(Travelling || InsideRoute) && !Gliding && !Best && !Rescue && !Retreat &&
             !IsGuard() && !Notes.Detour.Local && Wedge==INDEX_NONE && Notes.HideUntil<T &&
-            HealAt<0 && TakeUntil<T && !(Notes.Perching && Notes.Posted) && !Direction.IsNearlyZero();
+            HealAt<0 && TakeUntil<T && !(Notes.Perching && Notes.Posted);
         if(Notes.Bypass.Stranded(Here,T,Pushing))
         {
             // A vehicle may have blocked a gate, or a floor may have been
@@ -882,7 +919,7 @@ void ANightFighter::PilotBot(float Dt)
             Seek.Reset();
             Scavenge.Reset();
             Notes.Fetch.Reset();
-            if(Notes.Trip.Approaching()){Notes.Trip.Cancel(T);Notes.Trip.NextCheck=T+22.f;}
+            if(Notes.Trip.Approaching())Notes.Trip.Cancel(T,true);
             if(Notes.Detour.Busy())Notes.Detour.Cancel(T);
             if(!RoomTrip.Leave(*Island,Movement->GetActorFeetLocation()))RoomTrip.Clear();
             NextRoom=T+1.75f;
@@ -1387,6 +1424,15 @@ void ANightFighter::PilotBot(float Dt)
                 }
             }
         }
+        const auto FacePanel=[&](int Panel,const FHitResult& Contact)
+        {
+            Wedge=Panel;
+            Notes.Blow=Contact.ImpactPoint-Contact.ImpactNormal*3.;
+            Notes.AimUntil=T+1.1f;
+            BreakUntil=T+3.26f;
+            Stuck=0.f;
+            Trail.Clear();
+        };
         // A broad route can still run into a low sill, trunk or fence, and a
         // fight can end up on the wrong side of a wall. See what is there.
         if(Tour && !InsideRoute && Armed() && Stuck>.56f && Wedge==INDEX_NONE &&
@@ -1425,15 +1471,30 @@ void ANightFighter::PilotBot(float Dt)
                     Stuck=0;
                     Jump();
                 }
-                else if(Panel!=INDEX_NONE)
-                {
-                    Wedge=Panel;
-                    Notes.Blow=Contact.ImpactPoint-Contact.ImpactNormal*3.;
-                    Notes.AimUntil=T+1.1f;
-                    BreakUntil=T+3.26f;
-                    Stuck=0.f;
-                    Trail.Clear();
-                }
+                else if(Panel!=INDEX_NONE)FacePanel(Panel,Contact);
+            }
+        }
+        // Sidestepping in a narrow alley can reset Stuck every time a
+        // pawn brushes the opposite wall. Once ordinary steering, doors
+        // and vaults have failed, look for a breakable side of the gap.
+        // No ground panels or remote targets. The swing still needs a hit.
+        if(Pushing && Tour && !InsideRoute && Armed() && Wedge==INDEX_NONE &&
+           Movement->IsMovingOnGround() && T>=Notes.NextGap && Notes.Bypass.ProgressAt>=0 &&
+           T-Notes.Bypass.ProgressAt>4.f && (Stuck>.1f || Notes.Bypass.Moving(T)) &&
+           FVector::DistSquared2D(Here,Goal)>FMath::Square(230.))
+        {
+            Notes.NextGap=T+1.f;
+            const FVector Forward=MoveTo(Here,Goal);
+            for(double Angle:{0.,-55.,55.,-111.,111.,180.})
+            {
+                FHitResult Contact;
+                const auto Facing=Forward.RotateAngleAxis(Angle,FVector::UpVector);
+                if(!Blocked(*this,Facing,89.,0.,Contact) || Contact.bStartPenetrating ||
+                   FMath::Abs(Contact.ImpactNormal.Z)>.42)continue;
+                const int Panel=Island->Breakable(Contact);
+                if(Panel==INDEX_NONE)continue;
+                FacePanel(Panel,Contact);
+                break;
             }
         }
         const bool CanDivert=OnTheMove && !Hold && !InsideRoute && !Notes.Detour.Local && !Retreat &&
@@ -1448,7 +1509,7 @@ void ANightFighter::PilotBot(float Dt)
         if(Stuck>.42f && Movement->IsMovingOnGround())
         {
             Trail.Clear();
-            if(Stuck>.8f)Jump();
+            if(Stuck>.8f && !Notes.Detour.Local)Jump();
             StrafeBias=-StrafeBias;
             if(Stuck>1.29f)Stuck=0;
         }
@@ -1520,7 +1581,14 @@ void ANightFighter::PilotBot(float Dt)
     }
     else if(InsideRoute)FollowRoom(*Island,Dt);
     else if(Travelling && Notes.Bypass.Moving(T))Direction=MoveTo(Here,Notes.Bypass.Around);
-    else if(Travelling)Direction=Island->Footpaths.Course(Trail,Here,Goal);
+    else if(Travelling)
+    {
+        Direction=Island->Footpaths.Course(Trail,Here,Goal);
+        // A door on a bank can be just outside the last navigable tile.
+        // Walk the final few steps using normal collision and reach tests.
+        if(Direction.IsNearlyZero() && Notes.Trip.Approaching() &&
+           FVector::DistSquared2D(Here,Goal)<FMath::Square(375.))Direction=MoveTo(Here,Goal);
+    }
     if(Gliding)
     {
         // Steering alone takes several seconds to coast to a stop. Brake

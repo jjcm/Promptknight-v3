@@ -86,6 +86,11 @@ def trial(opts, mac_host):
     return qa
 
 
+def handshake(version):
+    # The patch keeps wire 4 and the exact Unreal serializers from 0.7.0.
+    return "0.7.0" if version == "0.7.1" else version
+
+
 def audit(path, version):
     mac = json.loads((path / 'summary.json').read_text())
     rows = (path / 'remote.log').read_text(errors='replace').splitlines()
@@ -98,7 +103,8 @@ def audit(path, version):
         assert item['code'] == 0 and item['clean'] and item['ended'], (platform, item)
         text = '\n'.join(item['lines'])
         role = 'host' if item['host'] else 'guest'
-        code = re.search(r'PromptsNight ' + re.escape(version) +
+        assert 'Set ProjectVersion to ' + version + '.' in text, 'Unexpected packaged game version'
+        code = re.search(r'PromptsNight ' + re.escape(handshake(version)) +
             r', NetCL: (\d+), EngineNetworkVersion: (\d+), GameNetworkVersion: (\d+) \(Checksum: (\d+)\)', text)
         assert code, 'Network version did not match the release'
         versions.add(tuple(map(int, code.groups())))
@@ -147,7 +153,7 @@ def main():
     runs = [audit(path, version) for path in profiles]
     assert runs[0][0] == runs[1][0] and runs[0][1]['host']['platform'] != runs[1][1]['host']['platform']
     cl, engine, game, checksum = runs[0][0]
-    report = dict(game='PromptKnight', version=version, build='Packaged Development',
+    report = dict(game='PromptKnight', version=version, handshake=handshake(version), build='Packaged Development',
                   net_changelist=cl, engine_network_version=engine, game_network_version=game,
                   net_checksum=checksum, rounds=[r[1] for r in runs],
                   scope='Two independent clients with separate QA profiles in private LAN matches over SSH.',

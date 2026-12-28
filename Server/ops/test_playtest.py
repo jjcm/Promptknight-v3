@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+import plistlib
 import unittest
 from unittest.mock import Mock, patch
 
@@ -15,6 +16,19 @@ class PartyChecks(unittest.TestCase):
                  rescue=True, team=dict(players=2, revives=1, returns=1))
             for slot, rank in ((2, 3), (3, 3), (0, 1), (1, 1))
         ]
+
+    def test_peer_uses_selected_release(self):
+        with TemporaryDirectory() as tmp:
+            values = SimpleNamespace(app=Path(tmp) / "a", peer_app=Path(tmp) / "b")
+            for app, version in ((values.app, "0.7.0"), (values.peer_app, "0.7.1")):
+                contents = app / "Contents"
+                (contents / "MacOS").mkdir(parents=True)
+                (contents / "MacOS/PromptsNight").touch()
+                (contents / "Info.plist").write_bytes(plistlib.dumps(dict(CFBundleShortVersionString=version)))
+            self.assertEqual([playtest.version_of(playtest.build_for(values, i)) for i in range(2)],
+                             ["0.7.0", "0.7.1"])
+            values.peer_app = None
+            self.assertEqual(playtest.build_for(values, 1), values.app)
 
     def test_later_party_can_host(self):
         playtest.verify_parties(self.rows, 2, True)

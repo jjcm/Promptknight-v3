@@ -1,0 +1,552 @@
+{
+  "game": "PromptKnight",
+  "scope": "Mac Development. Packaged games with fresh private profiles and fixed simulation steps. Each field uses one scripted pilot and 99 bots.",
+  "checks": [
+    {
+      "drops": {
+        "approaches": 56,
+        "deliveries": 7
+      },
+      "fixture": "NightBotParcels",
+      "hz": 30,
+      "seed": 444
+    },
+    {
+      "drops": {
+        "approaches": 56,
+        "deliveries": 7
+      },
+      "fixture": "NightBotParcels",
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "drops": {
+        "approaches": 56,
+        "deliveries": 7
+      },
+      "fixture": "NightBotParcels",
+      "hz": 30,
+      "seed": 19227
+    },
+    {
+      "drops": {
+        "approaches": 56,
+        "deliveries": 7
+      },
+      "fixture": "NightBotParcels",
+      "hz": 30,
+      "seed": 12167
+    },
+    {
+      "drops": {
+        "approaches": 56,
+        "deliveries": 7
+      },
+      "fixture": "NightBotParcels",
+      "hz": 30,
+      "seed": 712
+    },
+    {
+      "drops": {
+        "approaches": 56,
+        "deliveries": 7
+      },
+      "fixture": "NightBotParcels",
+      "hz": 30,
+      "seed": 8179
+    },
+    {
+      "drops": {
+        "approaches": 56,
+        "deliveries": 7
+      },
+      "fixture": "NightBotParcels",
+      "hz": 30,
+      "seed": 93767
+    },
+    {
+      "drops": {
+        "approaches": 56,
+        "deliveries": 7
+      },
+      "fixture": "NightBotParcels",
+      "hz": 30,
+      "seed": 12806
+    },
+    {
+      "elapsed_sec": 24.53,
+      "fixture": "NightBotCargo",
+      "hz": 30,
+      "seed": 8179
+    },
+    {
+      "elapsed_sec": 24.53,
+      "fixture": "NightBotCargo",
+      "hz": 60,
+      "seed": 1324
+    },
+    {
+      "elapsed_sec": 11.71,
+      "fixture": "NightBotParking",
+      "hz": 24,
+      "seed": 1324
+    },
+    {
+      "elapsed_sec": 7.46,
+      "fixture": "NightBotShop",
+      "hz": 24,
+      "seed": 8179
+    },
+    {
+      "elapsed_sec": 11.8,
+      "fixture": "NightBotParking",
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "elapsed_sec": 7.4,
+      "fixture": "NightBotShop",
+      "hz": 30,
+      "seed": 8179
+    },
+    {
+      "elapsed_sec": 11.95,
+      "fixture": "NightBotParking",
+      "hz": 60,
+      "seed": 1324
+    },
+    {
+      "elapsed_sec": 7.4,
+      "fixture": "NightBotShop",
+      "hz": 60,
+      "seed": 8179
+    },
+    {
+      "elapsed_sec": 3.5,
+      "fixture": "NightBotMill",
+      "heading_deg": 0,
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "elapsed_sec": 3.73,
+      "fixture": "NightBotMill",
+      "heading_deg": 45,
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "elapsed_sec": 4.1,
+      "fixture": "NightBotMill",
+      "heading_deg": 90,
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "elapsed_sec": 4.37,
+      "fixture": "NightBotMill",
+      "heading_deg": 135,
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "elapsed_sec": 3.7,
+      "fixture": "NightBotMill",
+      "heading_deg": 180,
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "elapsed_sec": 3.4,
+      "fixture": "NightBotMill",
+      "heading_deg": 225,
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "elapsed_sec": 3.73,
+      "fixture": "NightBotMill",
+      "heading_deg": 270,
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "elapsed_sec": 3.47,
+      "fixture": "NightBotMill",
+      "heading_deg": 315,
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "drive": {
+        "gap_m": 9.82,
+        "peak_kph": 116.78,
+        "remaining_hp": 460,
+        "travel_m": 157.81
+      },
+      "fixture": "NightBotDrive",
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "fixture": "NightBotRam",
+      "hz": 30,
+      "ram": {
+        "damage": 120,
+        "peak_kph": 112.04
+      },
+      "seed": 1324
+    },
+    {
+      "drive": {
+        "gap_m": 9.85,
+        "peak_kph": 116.78,
+        "remaining_hp": 460,
+        "travel_m": 157.78
+      },
+      "fixture": "NightBotDrive",
+      "hz": 60,
+      "seed": 1324
+    },
+    {
+      "fixture": "NightBotRam",
+      "hz": 60,
+      "ram": {
+        "damage": 120,
+        "peak_kph": 112.04
+      },
+      "seed": 1324
+    },
+    {
+      "cable_sweeps": {
+        "blocked": 0,
+        "routes": 16
+      },
+      "elapsed_sec": 16.47,
+      "fixture": "NightBotTrain",
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "elapsed_sec": 6.77,
+      "fixture": "NightBotTraverse",
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "elapsed_sec": 8.07,
+      "fixture": "NightBotBypass",
+      "hz": 30,
+      "seed": 1324
+    },
+    {
+      "fixture": "NightBotCrew",
+      "hz": 30,
+      "rescue_sec": 2.17,
+      "seed": 1324
+    },
+    {
+      "crew_actions": {
+        "active": 99,
+        "drove": 33,
+        "mantle": 0,
+        "passenger": 13,
+        "passengerFire": 3,
+        "ramApproach": 4,
+        "revived": 17
+      },
+      "crews": {
+        "callouts": 84,
+        "downs": 70,
+        "party": 4,
+        "passengers": 13,
+        "rescuers": 38,
+        "revives": 29,
+        "surviving": 45
+      },
+      "fixture": "NightBotScrim",
+      "hz": 30,
+      "seed": 1324
+    }
+  ],
+  "fields": {
+    "0.7.0": {
+      "totals": {
+        "active": 792,
+        "armed": 781,
+        "fired": 776,
+        "drove": 299,
+        "boardedTrain": 5,
+        "eventOpen": 36,
+        "slide": 675,
+        "healing": 264,
+        "bypass": 120,
+        "boost": 183,
+        "contest": 64,
+        "looted": 757
+      },
+      "rounds": [
+        {
+          "seed": 444,
+          "preset": "dynamic",
+          "end": 1,
+          "armed": 98,
+          "drove": 40,
+          "still3m": {
+            "longest_sec": 14.0,
+            "over_20_sec": 0
+          },
+          "sprinting13m": {
+            "longest_sec": 10.0,
+            "over_20_sec": 0
+          }
+        },
+        {
+          "seed": 1324,
+          "preset": "sun",
+          "end": 1,
+          "armed": 98,
+          "drove": 37,
+          "still3m": {
+            "longest_sec": 25.0,
+            "over_20_sec": 1
+          },
+          "sprinting13m": {
+            "longest_sec": 28.0,
+            "over_20_sec": 1
+          }
+        },
+        {
+          "seed": 19227,
+          "preset": "gold",
+          "end": 1,
+          "armed": 97,
+          "drove": 41,
+          "still3m": {
+            "longest_sec": 15.0,
+            "over_20_sec": 0
+          },
+          "sprinting13m": {
+            "longest_sec": 11.0,
+            "over_20_sec": 0
+          }
+        },
+        {
+          "seed": 12167,
+          "preset": "night",
+          "end": 1,
+          "armed": 98,
+          "drove": 40,
+          "still3m": {
+            "longest_sec": 15.0,
+            "over_20_sec": 0
+          },
+          "sprinting13m": {
+            "longest_sec": 9.0,
+            "over_20_sec": 0
+          }
+        },
+        {
+          "seed": 712,
+          "preset": "rain",
+          "end": 1,
+          "armed": 98,
+          "drove": 40,
+          "still3m": {
+            "longest_sec": 15.0,
+            "over_20_sec": 0
+          },
+          "sprinting13m": {
+            "longest_sec": 18.0,
+            "over_20_sec": 0
+          }
+        },
+        {
+          "seed": 8179,
+          "preset": "snow",
+          "end": 1,
+          "armed": 96,
+          "drove": 34,
+          "still3m": {
+            "longest_sec": 38.0,
+            "over_20_sec": 2
+          },
+          "sprinting13m": {
+            "longest_sec": 23.0,
+            "over_20_sec": 1
+          }
+        },
+        {
+          "seed": 93767,
+          "preset": "dust",
+          "end": 1,
+          "armed": 98,
+          "drove": 31,
+          "still3m": {
+            "longest_sec": 14.0,
+            "over_20_sec": 0
+          },
+          "sprinting13m": {
+            "longest_sec": 15.0,
+            "over_20_sec": 0
+          }
+        },
+        {
+          "seed": 12806,
+          "preset": "fog",
+          "end": 1,
+          "armed": 98,
+          "drove": 36,
+          "still3m": {
+            "longest_sec": 15.0,
+            "over_20_sec": 0
+          },
+          "sprinting13m": {
+            "longest_sec": 16.0,
+            "over_20_sec": 0
+          }
+        }
+      ]
+    },
+    "0.7.1": {
+      "totals": {
+        "active": 792,
+        "armed": 784,
+        "fired": 781,
+        "drove": 304,
+        "boardedTrain": 5,
+        "eventOpen": 39,
+        "slide": 683,
+        "healing": 275,
+        "bypass": 111,
+        "boost": 178,
+        "contest": 58,
+        "looted": 759
+      },
+      "rounds": [
+        {
+          "seed": 444,
+          "preset": "dynamic",
+          "end": 1,
+          "armed": 99,
+          "drove": 41,
+          "still3m": {
+            "longest_sec": 15.0,
+            "over_20_sec": 0
+          },
+          "sprinting13m": {
+            "longest_sec": 11.0,
+            "over_20_sec": 0
+          }
+        },
+        {
+          "seed": 1324,
+          "preset": "sun",
+          "end": 1,
+          "armed": 98,
+          "drove": 40,
+          "still3m": {
+            "longest_sec": 16.0,
+            "over_20_sec": 0
+          },
+          "sprinting13m": {
+            "longest_sec": 14.0,
+            "over_20_sec": 0
+          }
+        },
+        {
+          "seed": 19227,
+          "preset": "gold",
+          "end": 1,
+          "armed": 97,
+          "drove": 45,
+          "still3m": {
+            "longest_sec": 12.0,
+            "over_20_sec": 0
+          },
+          "sprinting13m": {
+            "longest_sec": 16.0,
+            "over_20_sec": 0
+          }
+        },
+        {
+          "seed": 12167,
+          "preset": "night",
+          "end": 1,
+          "armed": 99,
+          "drove": 40,
+          "still3m": {
+            "longest_sec": 29.0,
+            "over_20_sec": 1
+          },
+          "sprinting13m": {
+            "longest_sec": 14.0,
+            "over_20_sec": 0
+          }
+        },
+        {
+          "seed": 712,
+          "preset": "rain",
+          "end": 1,
+          "armed": 98,
+          "drove": 36,
+          "still3m": {
+            "longest_sec": 14.0,
+            "over_20_sec": 0
+          },
+          "sprinting13m": {
+            "longest_sec": 9.0,
+            "over_20_sec": 0
+          }
+        },
+        {
+          "seed": 8179,
+          "preset": "snow",
+          "end": 1,
+          "armed": 97,
+          "drove": 35,
+          "still3m": {
+            "longest_sec": 14.0,
+            "over_20_sec": 0
+          },
+          "sprinting13m": {
+            "longest_sec": 12.0,
+            "over_20_sec": 0
+          }
+        },
+        {
+          "seed": 93767,
+          "preset": "dust",
+          "end": 1,
+          "armed": 98,
+          "drove": 35,
+          "still3m": {
+            "longest_sec": 14.0,
+            "over_20_sec": 0
+          },
+          "sprinting13m": {
+            "longest_sec": 14.0,
+            "over_20_sec": 0
+          }
+        },
+        {
+          "seed": 12806,
+          "preset": "fog",
+          "end": 1,
+          "armed": 98,
+          "drove": 32,
+          "still3m": {
+            "longest_sec": 15.0,
+            "over_20_sec": 0
+          },
+          "sprinting13m": {
+            "longest_sec": 17.0,
+            "over_20_sec": 0
+          }
+        }
+      ]
+    }
+  },
+  "limits": "Each preset uses a different seed. Headless tests measure gameplay, not the rendered weather. The small-square timing screens out combat and gliding. The large square also requires sprinting on at least 75% of samples. Standing still can be intentional. One example in 0.7.1 was a rival waiting on the train platform in seed 12167. A single pair of runs per seed does not establish an improvement in overall bot strength."
+}

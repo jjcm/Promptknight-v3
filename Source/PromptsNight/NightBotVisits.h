@@ -19,12 +19,15 @@ namespace NightBots
         float GatheringUntil=0;
 #if !UE_BUILD_SHIPPING
         bool Contested=false,CableRide=false,Opened=false,OnTrain=false;
+        int VisitStep() const {return Busy()?int(Leg):INDEX_NONE;}
 #endif
     private:
         enum class ELeg : uint8 { Road, Lift, Unhook, Platform, Enter, Boarded, Exit, Return, Align, Descend };
         ELeg Leg=ELeg::Road;
         TWeakObjectPtr<ANightEvent> Objective,Platform,Car,Previous;
         float Next=0,Until=0,IgnoreUntil=0;
+        float StillSince=-1.f;
+        FVector LastApproach=FVector::ZeroVector;
         bool Choose(ANightFighter& Who,ANightMode& Host,ERole Style,FRandomStream& Random,
             const FNightCircle& Zone,float T);
         bool Station(ANightFighter& Who,ANightMode& Host,float T,FVector& Goal);

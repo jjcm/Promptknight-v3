@@ -188,9 +188,12 @@ void ANightEvent::Move(float Dt,float Clock)
 void NightEvents::Place(ANightMode& Host)
 {
     NightExcursion::Railroad(Host);
-    NightExcursion::Cargo(Host);
+    FRandomStream Cargo(Host.Match->Seed^0x521597);
+    NightExcursion::Caravan(Host,Cargo);
     NightExcursion::Towns(Host);
     NightExcursion::Caverns(Host);
+    // Test landing sites against the final island, including cavern roofs.
+    NightExcursion::Airdrops(Host,Cargo);
 }
 void NightEvents::Clear(UWorld* World)
 {

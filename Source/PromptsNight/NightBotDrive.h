@@ -19,13 +19,17 @@ namespace NightBots
         bool Enter(ANightFighter& Who,ANightMode& Host,float T);
         void Update(ANightFighter& Who,ANightMode& Host,ERole Style,const FNightCircle& Zone,
             ANightFighter* Enemy,float T);
-        void Cancel(float T);
+        void Cancel(float T,bool Inaccessible=false);
         bool Approaching() const {return Candidate.IsValid();}
 #if !UE_BUILD_SHIPPING
         int Boards=0,Exits=0,Attempts=0,Changes=0,Rams=0,Boosts=0;
         float Odometer=0,Top=0;
 #endif
     private:
+        // Don't immediately loop back to the same inaccessible parked car.
+        TWeakObjectPtr<ANightBuggy> Skipped;
+        FVector ParkedAt=FVector::ZeroVector;
+        float AvoidUntil=0;
         FVector Rest=FVector::ZeroVector;
         uint8 Keys=0;
         float CourseAt=0,Started=0,WaitUntil=0,ReverseTo=0,CheckAt=0,LastGain=0,StoppingAt=0;
