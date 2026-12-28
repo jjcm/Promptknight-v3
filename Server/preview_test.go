@@ -30,11 +30,17 @@ func TestBrowserPreview(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	// Simulate one completed release for the download control.
+	// Simulate both release targets for the download control.
 	payload := []byte("PromptKnight local test archive")
 	tag := digest(payload)
 	a.files.Store("/release/"+tag+".zip", payload)
 	if e = os.WriteFile(filepath.Join(a.cfg.State, "release.json"), encode(release{"0.4.0", tag, int64(len(payload)), false}), 0600); e != nil {
+		t.Fatal(e)
+	}
+	payload = []byte("PromptKnight local linux archive")
+	tag = digest(payload)
+	a.files.Store("/release/"+tag+".tar.gz", payload)
+	if e = os.WriteFile(filepath.Join(a.cfg.State, "release-linux.json"), encode(release{"0.5.0", tag, int64(len(payload)), false}), 0600); e != nil {
 		t.Fatal(e)
 	}
 	if e = os.MkdirAll(dir, 0700); e != nil {

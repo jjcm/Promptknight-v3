@@ -38,14 +38,19 @@ copy="$tmp/PromptKnight.app"
 ditto "$app" "$copy"
 # Xcode derives CFBundleName from Unreal's configuration-specific target
 # even with the correct display name in Info.Template.plist. Only change
-# our ad-hoc copy. Keep the original bundle identifier and entitlements.
+# our ad-hoc copy. Strip Xcode's debugging entitlement for distribution.
+# The Developer ID path signs a separate copy after this archive is tested.
 info="$copy/Contents/Info.plist"
-if [[ "$(plutil -extract CFBundleName raw "$info")" != PromptKnight ]]; then
+if [[ "$mode" == Shipping || "$(plutil -extract CFBundleName raw "$info")" != PromptKnight ]]; then
     signature=$(codesign -dv "$copy" 2>&1)
     grep -x 'Signature=adhoc' <<<"$signature" >/dev/null
     identifier=$(plutil -extract CFBundleIdentifier raw "$info")
     plutil -replace CFBundleName -string PromptKnight "$info"
-    codesign --force --sign - --preserve-metadata=identifier,entitlements,requirements,flags "$copy"
+    if [[ "$mode" == Shipping ]]; then
+        codesign --force --sign - --preserve-metadata=identifier,requirements,flags "$copy"
+    else
+        codesign --force --sign - --preserve-metadata=identifier,entitlements,requirements,flags "$copy"
+    fi
     test "$(plutil -extract CFBundleIdentifier raw "$info")" = "$identifier"
 fi
 test "$(plutil -extract CFBundleName raw "$info")" = PromptKnight

@@ -10,7 +10,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url), key=url.pathname.slice(1), method=request.method;
     const reading = method==='GET' || method==='HEAD';
-    const build = /^release\/[a-f0-9]{64}\.zip$/.test(key);
+    const build = /^release\/[a-f0-9]{64}\.(?:zip|tar\.gz)$/.test(key);
     const skin = /^skin\/[a-f0-9]{64}\.pns$/.test(key);
     const photo = /^portrait\/[a-f0-9]{64}\.png$/.test(key);
     if(!build && !skin && !photo) return reply(404);
@@ -21,7 +21,7 @@ export default {
       if (!object) return reply(404);
       const n=object.size;
       const headers=new Headers({'ETag':object.httpEtag,'Content-Length':String(n),'Accept-Ranges':'bytes','Cache-Control':'private, no-store',
-        'Content-Type':photo?'image/png':build?'application/zip':'application/octet-stream'});
+        'Content-Type':photo?'image/png':build?(key.endsWith('.zip')?'application/zip':'application/gzip'):'application/octet-stream'});
       if (method==='HEAD') return new Response(null,{headers});
       const range=request.headers.get('Range');
       let options, status=200;

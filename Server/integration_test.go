@@ -416,6 +416,59 @@ func TestRelease(t *testing.T) {
 	check(200, "GET", map[string]string{"If-Range": "\"old\"", "Range": "bytes=120-"}, b)
 }
 
+func TestPlatformReleases(t *testing.T) {
+	a := testServer(t)
+	if r := a.roundtrip("GET", "/download/linux", "", nil, nil); r.Code != 503 {
+		t.Fatalf("unexpected release status %d", r.Code)
+	}
+	b := []byte("Linux release bytes")
+	tag := digest(b)
+	a.files.Store("/release/"+tag+".tar.gz", b)
+	stage := func(name, ver string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(a.cfg.State, name), encode(release{ver, tag, int64(len(b)), false}), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stage("release-linux.json", "0.5.0")
+	show := a.call(200, "", "release", nil)
+	if show["linux"] == nil || show["mac"] != nil || show["url"] != "/download/linux" {
+		t.Fatal("Linux alone should be downloadable")
+	}
+	stage("release.json", "0.4.1")
+	show = a.call(200, "", "release", nil)
+	if show["linux"] == nil || show["mac"] == nil || show["url"] != "/download/mac" {
+		t.Fatal("Mac compatibility URL and both manifests expected")
+	}
+	for _, verb := range []string{"HEAD", "GET"} {
+		r := a.roundtrip(verb, "/download/linux", "", nil, nil)
+		if r.Code != 200 || r.Header().Get("Content-Type") != "application/gzip" || r.Header().Get("X-Checksum-SHA256") != tag ||
+			r.Header().Get("Content-Disposition") != `attachment; filename="PromptKnight-0.5.0-Linux-x86_64.tar.gz"` ||
+			verb == "HEAD" && r.Body.Len() != 0 || verb == "GET" && !bytes.Equal(r.Body.Bytes(), b) {
+			t.Fatalf("%s Linux download response %d, %v", verb, r.Code, r.Header())
+		}
+	}
+	resume := a.roundtrip("GET", "/download/linux", "", nil, map[string]string{"Range": "bytes=-5"})
+	if resume.Code != 206 || resume.Body.String() != "bytes" {
+		t.Fatal("wrong Linux range")
+	}
+	for _, platform := range []string{"mac", "linux"} {
+		sum := a.roundtrip("GET", "/download/"+platform+".sha256", "", nil, nil)
+		filename := "PromptKnight-0.4.1-Mac.zip"
+		if platform == "linux" {
+			filename = "PromptKnight-0.5.0-Linux-x86_64.tar.gz"
+		}
+		if sum.Code != 200 || sum.Body.String() != tag+"  "+filename+"\n" {
+			t.Fatalf("wrong %s checksum file", platform)
+		}
+	}
+	stage("release-linux.json", "../0.5.0")
+	show = a.call(200, "", "release", nil)
+	if show["linux"] != nil || show["mac"] == nil {
+		t.Fatal("bad Linux manifest must not hide Mac")
+	}
+}
+
 func TestPartyMatchAndRelay(t *testing.T) {
 	a := testServer(t)
 	var p [8]player

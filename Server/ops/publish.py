@@ -1,14 +1,16 @@
-"""Stage one checked Apple silicon game archive, publish privately to R2, then promote.
+"""Stage one tested Mac or Linux archive, publish privately to R2, then promote.
 
     .venv/bin/python Server/ops/publish.py stage
     .venv/bin/python Server/ops/publish.py publish
     .venv/bin/python Server/ops/publish.py verify
 
-Keep credentials, upload journals and the archive in the operator's ignored QA
-directory. The only routing change is an atomic release.json swap on the VPS.
+Add --platform linux to any step for Linux x86-64. The Linux builder
+writes a tested archive and receipt to Builds. The operator's staging area
+and upload journals remain private. Promotion swaps one platform manifest.
 """
 import concurrent.futures as futures
-import hashlib, json, os, plistlib, re, subprocess, tempfile, time, zipfile
+import sys
+import hashlib, json, os, plistlib, re, shutil, subprocess, tempfile, time, zipfile
 from argparse import ArgumentParser
 from pathlib import Path
 
@@ -16,7 +18,10 @@ import requests
 from cloud import CREDS, OPS, ROOT, SITE, env
 from deploy import run
 
-GAME=ROOT/"Builds/PromptKnight.app"
+sys.path.insert(0,str(ROOT/"Tools"))
+import sign_mac
+
+GAME=sign_mac.SOURCE
 OUTPUT=OPS/"archives"
 RECEIPT=ROOT/"Proof/Validation/Archive.json"
 ORIGIN=f"https://{SITE}"
@@ -42,11 +47,17 @@ def product():
     check(report["build"]==meta["CFBundleVersion"] and report["exe"]==meta["CFBundleExecutable"] and
           report["platform"]=="Mac arm64" and report["required_assets"] and report["loaded"] and
           "Shipping" in report["exe"] and "guest_fiddle" in report["trials"],"Not a tested shipping build")
+    check(report["signed_locally"]==(GAME!=sign_mac.SIGNED), "Use --developer-id for a notarized game and its matching playtest")
     return version,report,OUTPUT/f"PromptKnight-{version}-Mac.zip"
 
 def stage():
     version,report,destination=product()
     subprocess.run(["codesign","--verify","--deep","--strict",GAME],check=True)
+    notarized=GAME==sign_mac.SIGNED
+    if notarized:
+        sign_mac.verify(GAME,ticket=True)
+    else:
+        sign_mac.check_permissions(GAME)
     main=GAME/"Contents/MacOS"/report["exe"]
     checked=digest(main)
     check(checked==report["executable_sha256"],"Executable has changed since the playtest")
@@ -71,9 +82,11 @@ def stage():
         subprocess.run(["/usr/bin/ditto","-x","-k",temp,folder],check=True)
         restored=folder/GAME.name
         subprocess.run(["codesign","--verify","--deep","--strict",restored],check=True)
+        if notarized:
+            sign_mac.verify(restored,ticket=True)
         program=restored/main.relative_to(GAME)
         check(program.is_file() and os.access(program,os.X_OK) and digest(program)==checked,"Extraction failed")
-        item=dict(version=version,sha256=digest(temp),bytes=temp.stat().st_size,notarized=False)
+        item=dict(version=version,sha256=digest(temp),bytes=temp.stat().st_size,notarized=notarized)
         temp.replace(destination)
         atomic(destination.with_suffix(".json"),item)
     print("Ready",destination.name,item,flush=True)
@@ -81,8 +94,8 @@ def stage():
 def meta():
     version,report,path=product()
     item=json.loads(path.with_suffix(".json").read_text())
-    check(item["version"]==version and item["bytes"]==path.stat().st_size and digest(path)==item["sha256"],
-          "The staged archive changed")
+    check(item["version"]==version and item["bytes"]==path.stat().st_size and digest(path)==item["sha256"] and
+          item["notarized"]==(GAME==sign_mac.SIGNED), "The staged archive changed or has a different signing profile")
     return path,item
 
 def call(method,url,token,*,attempts=1,**kw):
@@ -98,12 +111,47 @@ def call(method,url,token,*,attempts=1,**kw):
         if attempt+1<attempts:time.sleep(2**attempt)
     raise RuntimeError(f"R2 {method} failed ({last})")
 
-def upload(path,item):
+def linux_product():
+    config=(ROOT/"Config/DefaultGame.ini").read_text()
+    m=re.search(r"^ProjectVersion=(\d+\.\d+\.\d+)$",config,re.M)
+    check(m,"Missing Linux build version")
+    version=m.group(1)
+    name=f"PromptKnight-{version}-Linux-x86_64.tar.gz"
+    return version, ROOT/"Builds"/name, OUTPUT/name
+
+def stage_linux():
+    version,source,path=linux_product()
+    check(source.is_file() and not source.is_symlink(),"Missing Linux archive")
+    data=json.loads(source.with_name(source.name+".json").read_bytes())
+    check(data["platform"]=="Linux x86_64" and data["build"]=="Shipping" and data["version"]==version and
+          data["archive"]==source.name and data["trial_count"]>0 and data["loaded"] and
+          data["renderer"] in ("Default Vulkan","Software Vulkan SM5") and data["ran_seconds"]>0 and
+          data["assets"]["pak"]>0 and data["assets"]["utoc"]>0, "Missing packaged Vulkan launch or asset checks")
+    with tempfile.TemporaryDirectory(dir=OUTPUT) as d:
+        temp=Path(d)/source.name
+        shutil.copyfile(source,temp)
+        item=dict(version=version,bytes=temp.stat().st_size,sha256=digest(temp))
+        check(item["sha256"]==data["sha256"] and item["bytes"]==data["bytes"] and item["bytes"]>2048,
+              "Linux archive changed since testing")
+        check(source.with_name(source.name+".sha256").read_text()==item["sha256"]+"  "+source.name+"\n",
+              "Incorrect Linux checksum file")
+        temp.replace(path)
+        atomic(path.with_suffix(".json"),item)
+    print("Ready",path.name,item,flush=True)
+
+def linux_meta():
+    version,_,path=linux_product()
+    item=json.loads(path.with_suffix(".json").read_text())
+    check(item["version"]==version and item["bytes"]==path.stat().st_size and digest(path)==item["sha256"],
+          "Staged Linux build changed")
+    return path,item
+
+def upload(path,item,platform="mac"):
     keys=env(CREDS)
     endpoint=keys["PK_STORE_URL"]
     check(re.fullmatch(r"https://promptknight-assets\.[\w-]+\.workers\.dev",endpoint),"Unexpected asset endpoint")
     key=keys["PK_PUBLISH_KEY"]
-    url=endpoint+"/release/"+item["sha256"]+".zip"
+    url=endpoint+"/release/"+item["sha256"]+(".zip" if platform=="mac" else ".tar.gz")
     journal=OUTPUT/(item["sha256"]+".upload")
     existing=call("HEAD",url,key,attempts=3)
     if existing.status_code==404:
@@ -151,15 +199,21 @@ def verify_stream(r,item):
         size+=len(buf)
     check(sha.hexdigest()==item["sha256"] and size==item["bytes"],"Downloaded bytes do not match staged build")
 
-def promote(item):
+def promote(item,platform="mac"):
     # Never transmit the publish capability or the local archive to the VPS.
     script=r"""
 import json,os,pathlib,re,sys,tempfile
 v=json.loads(sys.argv[1])
-assert set(v)=={'version','sha256','bytes','notarized'} and re.fullmatch(r'\d+\.\d+\.\d+',v['version'])
+target=sys.argv[2]
+assert target in ('mac','linux')
+keys={'version','sha256','bytes'}
+if target=='mac':
+    keys.add('notarized')
+    assert type(v['notarized']) is bool
+assert set(v)==keys and re.fullmatch(r'\d+\.\d+\.\d+',v['version'])
 assert re.fullmatch('[0-9a-f]{64}',v['sha256']) and v['bytes']>0
 root=pathlib.Path('/var/lib/promptknight')
-dest=root/'release.json'
+dest=root/('release.json' if target=='mac' else 'release-linux.json')
 if dest.exists():
     previous=json.loads(dest.read_text())
     assert previous==v or tuple(map(int,v['version'].split('.'))) > tuple(map(int,previous['version'].split('.'))), 'Version already published or newer version online'
@@ -170,44 +224,53 @@ with tempfile.NamedTemporaryFile('w',dir=root,delete=False) as stream:
 os.replace(stream.name,dest)
 """
     import shlex
-    run("sudo -nu promptknight /usr/bin/python3 -I - "+shlex.quote(json.dumps(item)),input=script.encode())
+    run("sudo -nu promptknight /usr/bin/python3 -I - "+shlex.quote(json.dumps(item))+" "+shlex.quote(platform),input=script.encode())
     print("Promoted",item["version"],flush=True)
 
-def public(path,item):
+def public(path,item,platform="mac"):
+    route="/download/"+platform
     head={"Accept-Encoding":"identity"}
     def fetch(route,method="GET",**headers):
         return requests.request(method,ORIGIN+route,headers={**head,**headers},allow_redirects=False,
                                 stream=True,timeout=(10,180))
     with fetch("/v1/release") as r:
-        check(r.status_code==200 and r.json()==dict(available=True,mac=item,url="/download/mac"),"Unexpected release")
-    with fetch("/download/mac","HEAD") as r:
+        check(r.status_code==200 and r.json().get("available") and r.json().get(platform)==item,"Unexpected release")
+    with fetch(route+".sha256") as r:
+        check(r.status_code==200 and r.text==item["sha256"]+"  "+path.name+"\n","Checksum download mismatch")
+    with fetch(route,"HEAD") as r:
         check(r.status_code==200 and int(r.headers["Content-Length"])==item["bytes"] and
               r.headers["X-Checksum-SHA256"]==item["sha256"] and path.name in r.headers["Content-Disposition"] and
               r.headers["Accept-Ranges"]=="bytes","Missing download metadata")
         etag=r.headers["ETag"]
-    with fetch("/download/mac",Range="bytes=-2048",**{"If-Range":etag}) as r:
+    with fetch(route,Range="bytes=-2048",**{"If-Range":etag}) as r:
         size=item["bytes"]
         check(r.status_code==206 and r.headers["Content-Range"]==f"bytes {size-2048}-{size-1}/{size}",
               "Resume request rejected")
         with path.open("rb") as f:
             f.seek(-2048,2)
             check(r.content==f.read(),"Resume test mismatch")
-    with fetch("/download/mac") as r:verify_stream(r,item)
+    with fetch(route) as r:verify_stream(r,item)
     print("Downloaded a complete copy over HTTPS and tested byte range resume",flush=True)
-    atomic(ROOT/"Proof/Validation/Online/Release.json",
-           dict(url=ORIGIN+"/download/mac",verified=["origin","https","range"],**item))
+    receipt="Release.json" if platform=="mac" else "ReleaseLinux.json"
+    atomic(ROOT/"Proof/Validation/Online"/receipt,dict(url=ORIGIN+route,verified=["origin","https","range","checksum"],**item))
 
-def main(action):
+def main(action,platform="mac"):
     os.umask(0o077)
     OUTPUT.mkdir(mode=0o700,parents=True,exist_ok=True)
-    if action=="stage":return stage()
-    path,item=meta()
+    if action=="stage":return stage() if platform=="mac" else stage_linux()
+    path,item=meta() if platform=="mac" else linux_meta()
     if action=="publish":
-        upload(path,item)
-        promote(item)
-    public(path,item)
+        upload(path,item,platform)
+        promote(item,platform)
+    public(path,item,platform)
 
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__)
     p.add_argument("action",choices=("stage","publish","verify"))
-    main(p.parse_args().action)
+    p.add_argument("--platform",choices=("mac","linux"),default="mac")
+    p.add_argument("--developer-id", action="store_true", help="Require a notarized Mac archive")
+    args=p.parse_args()
+    if args.developer_id:
+        if args.platform!="mac":p.error("--developer-id is for macOS only")
+        GAME=sign_mac.SIGNED
+    main(args.action,args.platform)

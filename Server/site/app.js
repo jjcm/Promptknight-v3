@@ -17,7 +17,7 @@ const title={studio:'Skin studio',signup:'Create account',login:'Log in',stats:'
 const here = () => location.pathname.slice(1)
 const draft={prompt:'',lane:'free',ref:'',name:'',preview:'',key:'',sample:0}
 const userState={user:null,social:null,skins:null,stats:null,queue:null,link:'',joined:false,active:false}
-let release, alertTimer, target='', tick=0, task=false, serial=0, pollBusy=false
+let alertTimer, target='', tick=0, task=false, serial=0, pollBusy=false
 const busyStates=new Set(['queued','working','checkout'])
 const currentJob=()=>userState.skins?.find(s=>busyStates.has(s.state))
 // A game deep link carries only an optional draft, never a session key.
@@ -79,7 +79,7 @@ function home(){
  <h2>Win the match. Keep the skin.</h2>
  <p>Describe your character. Drop into battle.<br>Lose and it goes into the Blender.</p>
  <div class="actions">
- <button class="btn lime primary" data-action="download">${icon('apple')}Download for Mac ${icon('arrow')}</button>
+ <button class="btn lime primary" data-action="download">${icon('save')}Download game ${icon('arrow')}</button>
  <a href="/studio" class="btn glass primary">${icon('wand')}Create a skin ${icon('arrow')}</a>
  </div>
  </div>
@@ -99,7 +99,7 @@ function home(){
  <article><div class="shot"><video src="/assets/cricket.mp4" poster="/assets/cricket.jpg" muted playsinline loop controls preload="none" aria-label="Flicker Fiddle, a six-legged cricket, in the Unreal motion lab"></video></div>
  <div><span class="tag">${icon('wand')} From prompt to player</span><h2>Six legs. One <em>battle cry.</em></h2><p>Meet Flicker Fiddle, a cricket in a red neckerchief. Its back-mounted hammer pivots around its antennae, leaving all six feet free to sprint.</p><button class="textlink" data-action="cricket">Try the cricket prompt ${icon('arrow')}</button></div></article>
  <article><div class="shot"><img src="/assets/island.webp" loading="lazy" alt="In-game view of the island and combat HUD"></div>
- <div><span class="tag">${icon('globe')} Battle royale</span><h2>One island. <em>One winner.</em></h2><p>Play solo or bring up to three friends. Mark a landing spot, find a chest and outrun the storm. Win to keep your trial skin. Lose and it joins the random skin Blender.</p><button class="textlink" data-action="download">Get the game ${icon('arrow')}</button></div></article>
+ <div><span class="tag">${icon('globe')} Battle royale</span><h2>One island. <em>One winner.</em></h2><p>Play solo or bring up to three friends. Mark a landing spot, find a chest and outrun the storm. Get a random skin or try your own creation. Win to unlock it in the lobby. Lose and it returns to the Blender.</p><button class="textlink" data-action="download">Get the game ${icon('arrow')}</button></div></article>
  </section>`
 }
 function portraits(){
@@ -110,15 +110,34 @@ function popup(body,cls=''){
  dialog.innerHTML=closeIcon+body
  if(!dialog.open)dialog.showModal()
 }
+const downloads={
+ mac:{title:'macOS',hardware:'Mac with Apple silicon',icon:'apple',file:'ZIP'},
+ linux:{title:'Linux',hardware:'Linux · x86-64 · Vulkan',icon:'desktop',file:'tar.gz'}
+}
+function selectBuild(info,target){
+ const record=info[target], os=downloads[target]
+ for(const el of dialog.querySelectorAll('[data-target]')) el.setAttribute('aria-pressed',String(target===el.dataset.target))
+ const note=target==='linux'?
+   'Extract the archive and run PromptKnight.sh from the PromptKnight folder.':
+   record.notarized?'Open the ZIP and drag PromptKnight into Applications.':'This preview is locally signed. Apple hasn’t notarized it, so macOS may block it from opening.'
+ $('#buildInfo',dialog).innerHTML=`<p class="gameRelease">${os.hardware} <span>v${esc(record.version)} &nbsp;·&nbsp; ${(record.bytes/1e9).toFixed(2)}&nbsp;GB</span></p>
+ <p class="note">${note}</p>
+ <a class="btn primary lime" download href="/download/${target}">${icon('save')}Download ${os.file}</a>
+ <details><summary>Verify the download</summary><p>SHA-256</p><code>${esc(record.sha256)}</code><a class="textlink" href="/download/${target}.sha256" download>Save checksum ${icon('save')}</a></details>`
+}
 async function download(){
- const info=release?.available?release:await api('release')
- release=info
- const mac=info.mac
+ const info=await api('release')
+ const targets=Object.keys(downloads).filter(key=>info[key])
+ const preferred=/Linux/i.test(navigator.userAgent)&&!/Android/i.test(navigator.userAgent)?'linux':'mac'
+ const selected=targets.includes(preferred)?preferred:targets[0]
+ const bar=targets.length>1?`<div class="platforms" role="group" aria-label="Operating system">${targets.map(t=>
+  `<button type="button" data-target="${t}" aria-controls="buildInfo">${icon(downloads[t].icon)}${downloads[t].title}</button>`).join('')}</div>`:''
  popup(`<img class="badge" src="/assets/Brand.png" alt=""><h2>Play <em>PromptKnight</em></h2>
- ${info.available?`<p class="macRelease">Mac with Apple silicon <span>v${esc(mac.version)} &nbsp;·&nbsp; ${(mac.bytes/1e9).toFixed(2)}&nbsp;GB</span></p>
- ${mac.notarized?'':'<p class="note">This preview is locally signed. Apple hasn’t notarized it, so macOS may block it from opening.</p>'}
- <a class="btn primary lime" download href="/download/mac">${icon('apple')}Download the ZIP ${icon('arrow')}</a>
- <details><summary>Verify the download</summary><p>SHA-256</p><code>${esc(mac.sha256)}</code></details>`:`<p>The Mac build is in testing. You can create a character in the meantime.</p><a class="btn lime" href="/studio">Open skin studio ${icon('arrow')}</a>`}`)
+ ${selected?bar+'<div id="buildInfo" aria-live="polite"></div>':`<p>The next build is in testing. You can create a character in the meantime.</p><a class="btn lime" href="/studio">Open skin studio ${icon('arrow')}</a>`}`,'installer')
+ if(selected){
+  selectBuild(info,selected)
+  for(const el of dialog.querySelectorAll('[data-target]'))el.addEventListener('click',()=>selectBuild(info,el.dataset.target))
+ }
 }
 function privacy(){
  popup(`<h2>Player <em>privacy</em></h2><p>PromptKnight stores your username, email, password hash, friends, match results and creations. A session cookie keeps you signed in. Your email stays private.</p><p>Use references you have permission to share. Images are resized, stripped of metadata and sent to our generation machine. Rapid jobs also send rendered character views to fal for animation. Stripe hosts payment details.</p><p>Your skin appears to other players during a match. If you lose on its trial run, the skin goes into the Blender for other players to use. Avoid personal details in prompts and images.</p><button data-action="close" class="btn lime">Got it</button>`)
@@ -235,7 +254,7 @@ function archive(){
  <small class="flag ${j.ownership}">${visibleStates[j.state==='ready'?j.ownership:j.state]}</small>
  <h3>${esc(j.title||'Skin request')}</h3>
  <p>${esc(j.prompt)}</p>
- <small>${j.state==='ready'?(j.ownership==='blended'?'Returned to the Blender':'Available in your game locker'):esc(j.message)}</small>
+ <small>${j.state==='ready'?(j.ownership==='blended'?'Returned to the Blender':j.ownership==='kept'?'Unlocked in your locker':'Assigned automatically for a trial. Win to keep it.'):esc(j.message)}</small>
  <button class="textlink" data-action="reuse" data-key="${j.id}">Use prompt ${icon('arrow')}</button>
  </div>`).join('')}</div>`:`<p class="subtle">Your completed characters will appear here. Link the game to use them in a match.</p>`}
  </section>`
@@ -256,13 +275,13 @@ function studio(){
 function profiles(){
  const p=userState.user, s=userState.stats
  const stat=(id,v,name)=>`<div>${icon(id)}<strong>${v}</strong><span>${name}</span></div>`
- const ready=(userState.skins||[]).filter(x=>x.state==='ready'&&x.ownership!=='blended')
+ const owned=s.owned??(userState.skins||[]).filter(x=>x.state==='ready'&&x.ownership==='kept').length
  return `<section class="inside wrap stats">
  <section class="profile panel">
- <div class="profileCover"></div><div class="name">${avatar(0)}<div><h1>${esc(p.username)}</h1><span>${ready.length} skin${ready.length===1?'':'s'} in your locker</span></div></div>
+ <div class="profileCover"></div><div class="name">${avatar(0)}<div><h1>${esc(p.username)}</h1><span>${owned} skin${owned===1?'':'s'} unlocked</span></div></div>
  <a class="btn lime" href="/studio">${icon('wand')} Create a skin ${icon('arrow')}</a>
  <a class="btn outline" href="/link">Link game ${icon('arrow')}</a>
- <button class="textlink" data-action="download">${icon('apple')} Download for Mac</button>
+ <button class="textlink" data-action="download">${icon('save')} Download game</button>
  <button class="subtle disconnect" data-action="disconnect">Sign out all games</button>
  </section>
  <div class="overview">
@@ -577,7 +596,6 @@ window.addEventListener('popstate',()=>{if(dialog.open)dialog.close();route()})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 async function boot(){
  const stay=serial
- api('release').then(v=>release=v).catch(()=>{})
  if(!here())show()
  try{userState.user=await api('me')}catch(e){if(e.code!==401)notify(e.message)}
  if(stay===serial){

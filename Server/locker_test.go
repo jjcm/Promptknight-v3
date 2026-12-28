@@ -86,8 +86,14 @@ func TestDrawLifecycle(t *testing.T) {
 	}
 	a.call(200, key, "party?game=1", obj{"action": "queue", "skin": next})
 	a.call(200, key, "party?game=1", obj{"action": "cancel"})
-	if a.call(200, key, "stats", nil)["wins"] != float64(1) {
-		t.Fatal("retry counted twice")
+	stats := a.call(200, key, "stats", nil)
+	if stats["wins"] != float64(1) || stats["owned"] != float64(1) {
+		t.Fatal("expected one win and one unlocked skin")
+	}
+	a.call(200, key, "results", score(next, 1))
+	stats = a.call(200, key, "stats", nil)
+	if stats["wins"] != float64(2) || stats["owned"] != float64(1) {
+		t.Fatal("winning again with an owned skin must not increase the collection")
 	}
 }
 

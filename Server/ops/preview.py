@@ -41,28 +41,37 @@ def main(args):
                     assert info["available"]
                     page.locator('[data-action="download"]').first.click()
                     dialog=page.locator('dialog[open]')
-                    dialog.locator('a[download][href="/download/mac"]').wait_for()
-                    assert info["mac"]["version"] in dialog.inner_text()
-                    assert dialog.locator('.macRelease span').evaluate("""node=>{
-                        const r=document.createRange()
-                        r.selectNodeContents(node)
-                        return r.getClientRects().length===1 && node.innerText.endsWith('GB')
-                    }""")
-                    if not info["mac"]["notarized"]:assert 'locally signed' in dialog.inner_text()
-                    dialog.locator('summary').click()
-                    assert dialog.locator('code').text_content()==info['mac']['sha256']
-                    assert dialog.evaluate('(d)=>d.scrollWidth<=d.clientWidth')
-                    capture(page,folder,'download'+str(w))
+                    for os in ('mac','linux'):
+                        if os not in info:
+                            assert not dialog.locator(f'[data-target="{os}"]').count()
+                            continue
+                        if 'mac' in info and 'linux' in info:
+                            button=dialog.locator(f'[data-target="{os}"]')
+                            button.click()
+                            assert button.get_attribute('aria-pressed')=='true'
+                        dialog.locator(f'a[download][href="/download/{os}"]').wait_for()
+                        assert info[os]["version"] in dialog.inner_text()
+                        assert dialog.locator('.gameRelease span').evaluate("""node=>{
+                            const r=document.createRange()
+                            r.selectNodeContents(node)
+                            return r.getClientRects().length===1 && node.innerText.endsWith('GB')
+                        }""")
+                        if os=='mac' and not info[os]["notarized"]:assert 'locally signed' in dialog.inner_text()
+                        if os=='linux':assert 'PromptKnight.sh' in dialog.inner_text() and 'Apple' not in dialog.inner_text()
+                        dialog.locator('summary').click()
+                        assert dialog.locator('code').text_content()==info[os]['sha256']
+                        assert dialog.evaluate('(d)=>d.scrollWidth<=d.clientWidth')
+                        capture(page,folder,'download'+os+str(w))
                     page.keyboard.press('Escape')
                     page.evaluate("window.scrollTo(0,0)")
         if args.flow:
             assert not args.production
-            test_accounts(ctx,page,folder,options)
+            test_accounts(ctx,page,folder,options,sizes=args.sizes)
         browser.close()
         if errors:raise RuntimeError(errors[:4])
         print("Browser passed",args.pages,args.sizes)
 
-def test_accounts(ctx,page,folder,options):
+def test_accounts(ctx,page,folder,options,sizes):
     api=ctx.request
     def post(url,expect=200,**body):
         r=api.post('/v1/'+url,data=body,headers={'Content-Type':'application/json'})
@@ -140,7 +149,13 @@ def test_accounts(ctx,page,folder,options):
     page.get_by_text('Game linked',exact=False).first.wait_for()
     game=post("link/poll",secret=link['secret'])
     assert game['user']['username']==username
-    post('results',match=uuid.uuid4().hex,mode='solo',scores=[dict(id=game['user']['id'],rank=2,eliminations=6,skin='sol')])
+    assert page.request.get('/v1/stats').json()['owned']==0
+    pick=api.get('/v1/locker?draw=1').json()['assigned']['id']
+    post('results',match=uuid.uuid4().hex,mode='solo',scores=[dict(id=game['user']['id'],rank=2,eliminations=6,skin=pick)])
+    assert api.get('/v1/stats').json()['owned']==0
+    second=api.get('/v1/locker?draw=1').json()['assigned']['id']
+    assert second!=pick
+    post('results',match=uuid.uuid4().hex,mode='solo',scores=[dict(id=game['user']['id'],rank=1,eliminations=0,skin=second)])
     other=ctx.browser.new_context(base_url=options['origin'])
     friend='party_'+uuid.uuid4().hex[:9]
     assert other.request.post('/v1/register',data=dict(username=friend,email=friend+'@example.test',password=uuid.uuid4().hex)).ok
@@ -154,6 +169,15 @@ def test_accounts(ctx,page,folder,options):
     page.reload()
     page.locator('[data-op=leave]').wait_for()
     assert page.locator('.numbers strong').nth(2).inner_text()=='6'
+    size_before=page.viewport_size
+    for size in sizes.split(','):
+        w,h=map(int,size.split('x'))
+        page.set_viewport_size(dict(width=w,height=h))
+        text=page.locator('.profile .name').get_by_text('1 skin unlocked',exact=True)
+        assert text.is_visible() and text.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
+        assert page.evaluate('document.body.scrollWidth<=window.innerWidth')
+        capture(page,folder,'locker'+str(w))
+    page.set_viewport_size(size_before)
     capture(page,folder,'squad')
     page.set_viewport_size(dict(width=390,height=844))
     capture(page,folder,'squadMobile')
@@ -166,9 +190,13 @@ def test_accounts(ctx,page,folder,options):
     page.wait_for_selector('.stats')
     assert api.get('/v1/me').json()['username']==username
     page.locator('[data-action=download]').click()
-    with page.expect_download() as ready:
-        page.locator('dialog a[download]').click()
-    assert ready.value.path().read_bytes()==b'PromptKnight local test archive'
+    for os in ('mac','linux'):
+        page.locator(f'dialog [data-target="{os}"]').click()
+        with page.expect_download() as ready:
+            page.locator(f'dialog a[download][href="/download/{os}"]').click()
+        expected=b'PromptKnight local test archive' if os=='mac' else b'PromptKnight local linux archive'
+        assert ready.value.path().read_bytes()==expected
+    page.keyboard.press('Escape')
     other.close()
     print('Reference, signup, queue/cancel, pairing, match stats, social, relogin and download passed.')
 

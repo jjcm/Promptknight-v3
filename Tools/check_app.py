@@ -6,6 +6,7 @@ build drives gameplay and captures. No test commands are needed in Shipping.
 from pathlib import Path
 import hashlib,json,os,plistlib,subprocess,tempfile,time,sys
 from PIL import Image
+import sign_mac
 
 ROOT=Path(__file__).resolve().parents[1]
 def check_icon(app,meta):
@@ -30,7 +31,11 @@ def required_files():
     images.update(f'gear{k}{v}'+(f'_{t}' if t else '') for k in range(5) for v in ('','b','c') for t in range(5))
     cooked={'Reef/M_Enamel','Reef/M_Regalia','Reef/M_Ward','Reef/M_Fracture',
             'Sound/WardTap','Sound/WardCrack','Sound/NovaOut','Sound/HealthHit','Sound/GoldRise'}
-    return {'pak':sorted(root+'Ink/'+i+'.png' for i in images),
+    cooked.add('Reef/M_Paving')
+    cooked.update(f'Sound/Shot{kind}{suffix}' for kind in range(5) for suffix in ('','B','C'))
+    cooked.update(f'Sound/Distant{kind}' for kind in range(5))
+    models=[root+'Wardrobe/Arsenal'+suffix+'.pnw' for suffix in ('','B','C')]
+    return {'pak':sorted(root+'Ink/'+i+'.png' for i in images)+models,
             'utoc':sorted(root+k+'.uasset' for k in cooked)}
 
 def check_assets(app):
@@ -119,6 +124,12 @@ def check(app,upgrade=None):
                     expected=['sol','sumi','dash','kiko','kite']+[
                       s.split('\t',1)[0] for s in (ROOT/'Content/Wardrobe/Samples.pnt').read_text().splitlines() if s.strip()]
                     assert expected==[slot['skin'] for slot in profile_data['skins']]
+                    assigned=profile_data['assigned']
+                    assert assigned in expected and not assigned.endswith('_meshy')
+                    active=next(row for row in profile_data['skins'] if row['skin']==assigned)
+                    assert active['wins']==0 and active['state'] in (0,3)
+                    assert all(row['state']!=3 or row['skin']==assigned for row in profile_data['skins'])
+                    report['draw_validated']=True
                     if seeded:
                         for key in ('identity','alias','selected','games','wins','tags','ticket','atStake',
                                     'sensitivity','audio','music','shake','invert','followSlope','help','host',
@@ -127,7 +138,11 @@ def check(app,upgrade=None):
                         prior={row['skin']:row for row in seeded['skins']}
                         assert len(prior)==len(seeded['skins']) and set(prior)<=set(expected)
                         unchanged=[row for row in profile_data['skins'] if row['skin'] in prior]
-                        assert unchanged==seeded['skins'],'Existing skins or rights changed'
+                        # A blended stock skin may return as the next trial. It
+                        # must keep zero victories and be the only assignment.
+                        migrated=[dict(row,state=3) if row['state']==2 and row['skin']==assigned else row
+                                  for row in seeded['skins']]
+                        assert unchanged==migrated,'Existing skins or rights changed'
                         added=[row for row in profile_data['skins'] if row['skin'] not in prior]
                         assert all(row['state']==0 and row['wins']==0 and row['name'] for row in added)
                         if upgrade=='0.3.25' and version=='0.4.0':
@@ -136,7 +151,7 @@ def check(app,upgrade=None):
                             selected='sumi',owned='sumi',blended='dash',history_rows=2,settings_preserved=True,
                                                preserved_skins=len(unchanged),added_trials=[v['skin'] for v in added])
                     else:
-                        assert profile_data['selected']=='sol' and profile_data['games']==0
+                        assert profile_data['selected']==assigned and profile_data['games']==0
                         assert all(slot['state']==0 and slot['wins']==0 for slot in profile_data['skins'])
                     report['trials']=expected
                     arrived=time.monotonic()
@@ -151,7 +166,7 @@ def check(app,upgrade=None):
                     with executable.open('rb') as f:report['executable_sha256']=hashlib.file_digest(f,'sha256').hexdigest()
                     report['title']=meta['CFBundleDisplayName']
                     report['platform']='Mac arm64'
-                    report['signed_locally']=True
+                    report['signed_locally']=app!=sign_mac.SIGNED
                     report['fields']=sorted(profile_data.keys())
                     print(report,flush=True)
                     (target/'report.json').write_text(json.dumps(report,indent=2)+'\n')
@@ -164,7 +179,11 @@ def check(app,upgrade=None):
                 try:proc.wait(timeout=8)
                 except subprocess.TimeoutExpired:proc.kill();proc.wait()
 if __name__=='__main__':
-    app=ROOT/'Builds/PromptKnight.app'
+    app=sign_mac.SIGNED if '--developer-id' in sys.argv else sign_mac.SOURCE
+    if app==sign_mac.SIGNED:
+        sign_mac.verify(app,ticket=True)
+    elif '--publish' in sys.argv:
+        sign_mac.check_permissions(app)
     report=check(app)
     assert report['loaded']
     if '--upgrade-from' in sys.argv:

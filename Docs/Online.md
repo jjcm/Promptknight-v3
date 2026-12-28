@@ -14,14 +14,14 @@ The local practice arena never reserves a trial. An offline guest has a separate
 
 | Component | Responsibilities | Durable data |
 | --- | --- | --- |
-| Unreal on Mac | Draw the island, simulate bots and combat on the host, relay game traffic, verify downloaded models | Separate guest and account lockers, pending results and downloaded skins. The game sign-in is in the Mac keychain. |
+| Unreal on Mac and Linux | Draw the island, simulate bots and combat on the host, relay game traffic, verify downloaded models | Separate guest and account lockers, pending results and downloaded skins. Mac stores the game token in Keychain. Linux keeps it in memory for the session. |
 | [Go service](../Server) on the game host | Accounts, browser sign-in, parties, matchmaking, WebSocket relay, game results, queue, Stripe callbacks and asset delivery | `/var/lib/promptknight/game.sqlite` and `release.json` |
 | Caddy | Serve HTTPS for promptknight.fun and redirect www | Managed TLS configuration and the isolated PromptKnight site block |
-| Cloudflare | Private R2 bucket behind a scoped [Worker](../Server/ops/assets.mjs) | Portraits, animation bundles and versioned Mac builds |
+| Cloudflare | Private R2 bucket behind a scoped [Worker](../Server/ops/assets.mjs) | Portraits, animation bundles and versioned Mac and Linux builds |
 | Sabin | Two outbound queue workers. Local concept, TRELLIS.2, rig, landmark training, fitting, quality checks and export | Private job directories, model weights and verified camera receipts |
 | fal | Parallel 480p H3 Max Turbo camera jobs only on the rapid path | Receives the generated reference views. The original uploaded player image is excluded from video requests. |
 
-Players install the app without an editor, SSH account or cloud credential. They can play offline in the guest locker. A signed-in player opens the browser to approve a short-lived game code. The service issues a separate token for the game. No password is typed into Unreal. The test Mac has no Developer ID Application identity. The current ZIP is locally signed and has no Apple notarization ticket. The download dialog shows this limitation and the SHA-256.
+Players install the app without an editor, SSH account or cloud credential. They can play offline in the guest locker. A signed-in player opens the browser to approve a short-lived game code. The service issues a separate token for the game. No password is typed into Unreal. The download dialog displays the SHA-256 and warns when the Mac ZIP lacks an Apple notarization ticket.
 
 The VPS does not run an Unreal simulation. Each public match gives one player a listen server and a roster of reserved seats. The other players and host connect out to the relay. The host controls the simulation. If the host disconnects, the game cannot migrate to a different host. Treat these as casual games. The service can check membership and deduplicate reported results, but has no independent simulation to verify them. Signed-in solo outcomes are also client-reported. A competitive service would need authoritative simulation.
 
@@ -46,15 +46,27 @@ The service listens on `127.0.0.1:17490`. Caddy serves the website and upgrades 
 
 Site-only deployment switches the site path without restarting the relay. Use `.venv/bin/python Server/ops/deploy.py full` for a service change between matches. It builds Linux amd64, tests the service, installs its files over SSH, checks health and restores the previous release if startup fails. A restart disconnects live sessions and clears transient party and match reservations. The installer preserves the other Caddy sites. Keep the Cloudflare account token and the R2 publish credential on the operator’s Mac. Never put either into the game or browser.
 
-## Publishing a client
+## Publishing a Mac preview
 
 1. Set the project version, build Shipping, then run `bash Tools/archive.sh Shipping` with the prior app closed. This keeps the previous archive under `Saved/PreviousBuilds`.
-2. Test a new locker and an upgrade with `.venv/bin/python Tools/check_app.py --assets --publish --upgrade-from 0.4.0`. The old release must have a fresh test fixture in `Saved/Tests/Archive`. [The 0.4.1 check](../Proof/Validation/Archive.json) preserved all 35 skins, selected character, ownership, Blender history and settings. For later builds, pass the actual previous version.
+2. Test a new locker and an upgrade with `.venv/bin/python Tools/check_app.py --assets --publish --upgrade-from 0.4.1`. The old release must have a fresh test fixture in `Saved/Tests/Archive`. [The 0.4.1 check](../Proof/Validation/Archive.json) preserved all 35 skins, selected character, ownership, Blender history and settings. For later builds, pass the actual previous version.
 3. Run `.venv/bin/python Server/ops/publish.py stage`. It checks the build receipt, scans the bundle, verifies the signature and tests extraction of the ZIP.
 4. Run `.venv/bin/python Server/ops/publish.py publish`. Uploads use resumable 32 MiB parts. The publisher checks the entire private object before changing `release.json`. A second full download and a range request go through the public server. Use `verify` for a read-only repeat. The publisher rejects a different build at an already promoted version.
 5. Check the live web experience with `.venv/bin/python Server/ops/preview.py --production --download --output releaseweb`. The test reads the actual release version, signature warning and checksum.
 
-For wider distribution, sign a distinct build with the project’s Apple Developer ID, notarize, staple and repeat the archive tests. Update the publisher’s notarization flag only after verifying the ticket on the distributed app.
+For public Mac distribution, follow the [Developer ID and notarization steps](Mac.md) for a new version. The publisher checks the ticket after extraction.
+
+## Publishing a Linux client
+
+Place the tested Linux Shipping archive, its JSON launch report and SHA-256 sidecar in `Builds` on the publishing machine. The Linux build uses x86-64 and Vulkan. The launch check records the actual renderer.
+
+```sh
+.venv/bin/python Server/ops/publish.py stage --platform linux
+.venv/bin/python Server/ops/publish.py publish --platform linux
+.venv/bin/python Server/ops/publish.py verify --platform linux
+```
+
+Each platform has an independent release manifest. Staging verifies the bytes against the tested archive. Promotion checks the full private R2 object before atomically changing the live pointer. The server exposes `/download/mac` and `/download/linux` with byte ranges. Append `.sha256` to either route to save the checksum. Only platforms with valid manifests appear in the download dialog.
 
 ## Queue operation
 

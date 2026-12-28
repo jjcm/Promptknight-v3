@@ -35,8 +35,17 @@ type release struct {
 var version = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 var ranges = regexp.MustCompile(`^bytes=[0-9]{0,14}-[0-9]{0,14}$`)
 
-func (s *server) build() (v release, available bool) {
-	raw, e := os.ReadFile(filepath.Join(s.cfg.State, "release.json"))
+// Each platform can be staged and promoted independently. All object names
+// are derived from validated manifests and fixed server-owned extensions.
+type distribution struct {
+	platform, manifest, suffix, extension, mime string
+}
+
+var macBuild = distribution{"mac", "release.json", "Mac", ".zip", "application/zip"}
+var linuxBuild = distribution{"linux", "release-linux.json", "Linux-x86_64", ".tar.gz", "application/gzip"}
+
+func (s *server) build(target distribution) (v release, available bool) {
+	raw, e := os.ReadFile(filepath.Join(s.cfg.State, target.manifest))
 	available = e == nil && json.Unmarshal(raw, &v) == nil && validID(v.SHA, 64) && version.MatchString(v.Version) && v.Size > 0
 	return v, available
 }
@@ -91,24 +100,47 @@ func (s *server) pipe(w http.ResponseWriter, r *http.Request, key, sha, contentT
 }
 func (s *server) deliver(m *http.ServeMux) {
 	m.HandleFunc("GET /v1/release", func(w http.ResponseWriter, r *http.Request) {
-		v, available := s.build()
-		if !available {
-			ok(w, obj{"available": false})
-			return
+		mac, macOK := s.build(macBuild)
+		linux, linuxOK := s.build(linuxBuild)
+		info := obj{"available": macOK || linuxOK}
+		if linuxOK {
+			info["linux"] = obj{"version": linux.Version, "bytes": linux.Size, "sha256": linux.SHA}
+			info["url"] = "/download/linux"
 		}
-		ok(w, obj{"available": true, "mac": v, "url": "/download/mac"})
+		if macOK {
+			info["mac"], info["url"] = mac, "/download/mac"
+		}
+		ok(w, info)
 	})
-	m.HandleFunc("GET /download/mac", func(w http.ResponseWriter, r *http.Request) {
-		v, available := s.build()
-		if !available {
-			problem(w, 503, "The next build is being prepared.")
-			return
-		}
-		if s.limit(w, "dl/"+addr(r), 160, 600) {
-			return
-		}
-		s.pipe(w, r, "release/"+v.SHA+".zip", v.SHA, "application/zip", "PromptKnight-"+v.Version+"-Mac.zip", v.Size)
-	})
+	for _, target := range []distribution{macBuild, linuxBuild} {
+		m.HandleFunc("GET /download/"+target.platform+".sha256", func(w http.ResponseWriter, r *http.Request) {
+			v, available := s.build(target)
+			if !available {
+				problem(w, 503, "The next build is being prepared.")
+				return
+			}
+			name := "PromptKnight-" + v.Version + "-" + target.suffix + target.extension
+			body := v.SHA + "  " + name + "\n"
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.sha256"`)
+			w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+			if r.Method != "HEAD" {
+				_, _ = io.WriteString(w, body)
+			}
+		})
+		m.HandleFunc("GET /download/"+target.platform, func(w http.ResponseWriter, r *http.Request) {
+			v, available := s.build(target)
+			if !available {
+				problem(w, 503, "The next build is being prepared.")
+				return
+			}
+			if s.limit(w, "dl/"+addr(r), 160, 600) {
+				return
+			}
+			name := "PromptKnight-" + v.Version + "-" + target.suffix + target.extension
+			s.pipe(w, r, "release/"+v.SHA+target.extension, v.SHA, target.mime, name, v.Size)
+		})
+	}
 	m.HandleFunc("GET /v1/skins/{id}/{kind}", s.signed(func(w http.ResponseWriter, r *http.Request, p player) {
 		key, kind := r.PathValue("id"), r.PathValue("kind")
 		var owner, asset, photo, state string
