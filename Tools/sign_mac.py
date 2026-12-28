@@ -57,6 +57,40 @@ def diagnose(table, team=None):
     return len(usable) == 1
 
 
+def keychain_status(path):
+    """Read the lock bit of a specified file. No credentials, unlock or search list changes."""
+    import ctypes as c
+    try:
+        security = c.CDLL("/System/Library/Frameworks/Security.framework/Security")
+        cf = c.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        ref = c.c_void_p()
+        bits = c.c_uint32()
+        if security.SecKeychainOpen(os.fsencode(path), c.byref(ref)) != 0 or not ref.value:
+            return "unknown"
+        try:
+            if security.SecKeychainGetStatus(ref, c.byref(bits)) == 0:
+                return "unlocked" if bits.value & 1 else "locked"
+        finally:
+            cf.CFRelease(ref)
+    except (OSError, AttributeError):
+        pass
+    return "unknown"
+
+
+def signing_ready(table, team, keychain):
+    # A valid public certificate can still be present when macOS has
+    # locked its private key. Check the selected file separately.
+    if not keychain:
+        return diagnose(table, team)
+    status = keychain_status(keychain)
+    print("Signing keychain:", status)
+    if status == "locked":
+        print("Unlock the Mac, then unlock the selected signing keychain in Keychain Access.")
+        print("Enter its local password in the macOS dialog. Leave your Apple account credentials unchanged.")
+        return False
+    return diagnose(table, team)
+
+
 def profile_status(profile):
     # Authenticate with a read-only call. Never send a ZIP or print the
     # team's submission history, Apple Account or a keychain error payload.
@@ -192,7 +226,7 @@ def main():
         for tool in ("notarytool","stapler"):
             print(output("xcrun","--find",tool).strip())
         table = available(a.keychain)
-        found = diagnose(table, a.team)
+        found = signing_ready(table, a.team, a.keychain)
         if source.is_dir():
             print("Embedded Mach-O files apart from the game:", len(list(libraries(source))))
         if a.check_profile:

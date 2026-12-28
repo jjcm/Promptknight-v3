@@ -13,6 +13,12 @@ Look for one **Developer ID Application** identity and an authenticated profile.
 
 If the team uses a dedicated signing keychain, pass `--keychain "$HOME/Library/Keychains/PromptKnight Signing.keychain-db"` to `doctor`, `probe` and `submit`. This selects that file for key lookup without changing the default keychain. The notarization profile stays in its original keychain. A password prompt from `codesign` names the local keychain whose key it needs. Use the password of that keychain in the macOS dialog. Apple’s [signing guide](https://developer.apple.com/forums/thread/712005) explains the difference between one-time and persistent approval.
 
+The Mac can relock the signing keychain when the screen sleeps. A valid certificate may still appear in the identity list. Run `doctor` with `--keychain` to read the lock state before starting another build. If it reports `locked`, unlock the Mac and run the command below from an interactive desktop. The password goes directly into the macOS dialog. Then run the checks again. The login keychain and notarization profile stay in place.
+
+```sh
+security unlock-keychain -u "$HOME/Library/Keychains/PromptKnight Signing.keychain-db"
+```
+
 ## Build and rehearse locally
 
 Install Go 1.26.5 or newer to package the [desktop updater](Updates.md). Test the helper before publishing with a Developer ID signature.

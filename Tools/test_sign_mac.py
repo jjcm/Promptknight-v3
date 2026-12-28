@@ -13,6 +13,27 @@ def row(kind, team='A123456789'):
 
 
 class Distribution(unittest.TestCase):
+    @patch.object(mac, "keychain_status")
+    def test_lock_state_is_separate_from_certificate_type(self, status):
+        chain = mac.Path("/private/test/signing.keychain-db")
+        table = row("Developer ID Application")
+        self.assertEqual(len(mac.identities(table=table)), 1)
+        with redirect_stdout(StringIO()) as stream:
+            status.return_value = "locked"
+            self.assertFalse(mac.signing_ready(table, None, chain))
+            status.assert_called_once_with(chain)
+            self.assertIn("Signing keychain: locked", stream.getvalue())
+            self.assertNotIn("Use probe", stream.getvalue())
+            self.assertNotIn("Sample account", stream.getvalue())
+            self.assertNotIn(str(chain), stream.getvalue())
+            status.return_value = "unlocked"
+            self.assertTrue(mac.signing_ready(table, None, chain))
+            status.return_value = "unknown"
+            self.assertFalse(mac.signing_ready(row("Apple Development"), None, chain))
+            status.reset_mock()
+            self.assertTrue(mac.signing_ready(table, None, None))
+            status.assert_not_called()
+
     def test_store_identity_is_distinct(self):
         table = row('Apple Distribution') + row('Apple Development') + row('Developer ID Installer')
         out = StringIO()
