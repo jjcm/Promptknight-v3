@@ -116,6 +116,8 @@ const downloads={
 }
 function selectBuild(info,target){
  const record=info[target], os=downloads[target]
+ const [major,minor]=record.version.split('.').map(Number)
+ const updates=major>0||minor>=7
  for(const el of dialog.querySelectorAll('[data-target]')) el.setAttribute('aria-pressed',String(target===el.dataset.target))
  const note=target==='linux'?
    'Extract the archive and run PromptKnight.sh from the PromptKnight folder.':
@@ -123,7 +125,12 @@ function selectBuild(info,target){
  $('#buildInfo',dialog).innerHTML=`<p class="gameRelease">${os.hardware} <span>v${esc(record.version)} &nbsp;·&nbsp; ${(record.bytes/1e9).toFixed(2)}&nbsp;GB</span></p>
  <p class="note">${note}</p>
  <a class="btn primary lime" download href="/download/${target}">${icon('save')}Download ${os.file}</a>
+ ${updates?'<p class="patchNote">Future updates download in the lobby. Select <strong>Restart</strong> to install them.</p>':''}
  <details><summary>Verify the download</summary><p>SHA-256</p><code>${esc(record.sha256)}</code><a class="textlink" href="/download/${target}.sha256" download>Save checksum ${icon('save')}</a></details>`
+ const verify=$('#buildInfo details',dialog)
+ verify.addEventListener('toggle',()=>{
+  if(verify.open&&dialog.open)verify.scrollIntoView({block:'nearest'})
+ })
 }
 async function download(){
  const info=await api('release')
@@ -234,7 +241,25 @@ function jobDetail(j){
  ${checkout||j.lane==='free'&&['queued','working'].includes(j.state)?`<button class="btn outline" data-action="cancelJob" data-key="${j.id}">Cancel request</button>`:''}
  </div></div>`
 }
+function inProgress(j){
+ const steps=['Queue','Sketch','Model','Film','Motion','Polish']
+ const phase={queue:0,concept:1,mesh:2,rig:2,reader:3,samples:3,video:3,track:4,finish:5,export:5}
+ const step=phase[j.step]??[.01,.075,.18,.79,.916].filter(t=>j.progress>=t).length
+ const visible=['concept','bind'].includes(j.art)&&/^[a-f0-9]{64}$/.test(j.preview||'')
+ const heading=visible?j.art==='concept'?'First sketch':'Model preview':j.state==='queued'?'In the queue':'Sketch in progress'
+ const message=visible?j.art==='concept'?'This is the drawing your model is built from.':'Your character is being fitted for the island.':
+   'Your first sketch will appear here as soon as it’s ready.'
+ return `<section class="exampleView workshop" aria-label="Your character in progress">
+ <span class="tag">${icon('wand')} Your character</span>
+ ${visible?`<img class="subject ref" src="/v1/skins/${esc(j.id)}/preview?v=${esc(j.preview)}" alt="${heading} of your character">`:
+   `<div class="waitingStar" aria-hidden="true">${sparkle}</div>`}
+ <div class="caption"><h2>${heading}</h2><p>${message}</p></div>
+ <ol aria-label="Production stages" class="phases">${steps.map((x,i)=>`<li ${i===step?'aria-current="step"':i<step?'class="done"':''}>${x}</li>`).join('')}</ol>
+ </section>`
+}
 function showcase(){
+ const job=currentJob()
+ if(job&&job.state!=='checkout')return inProgress(job)
  const sample=samples[draft.sample]
  return `<div class="exampleView">
  <span class="tag">${icon('wand')} ${draft.preview?'Your reference':'From the island'}</span>
@@ -422,7 +447,10 @@ async function progress(){
      if(next?.id!==last?.id||next?.state!==last?.state){
         if(last&&userState.skins.find(j=>j.id===last.id)?.state==='ready')notify('Your new skin is ready.')
         show()
-     }else if(next&&$('#studioLeft'))$('#studioLeft').innerHTML=jobDetail(next)
+     }else if(next&&$('#studioLeft')){
+       $('#studioLeft').innerHTML=jobDetail(next)
+       if(next.preview!==last.preview||next.art!==last.art||next.step!==last.step)refocusView()
+     }
      else if(!$('#lanes')?.contains(document.activeElement))updateFields()
    }
  }catch(e){if(e.code===401){signOut();route()}}

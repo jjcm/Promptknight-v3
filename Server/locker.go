@@ -84,6 +84,15 @@ func (s *server) draw(uid string) (outfit, error) {
 			return item, err
 		}
 	}
+	if key == "" && !locked {
+		err = tx.QueryRow(`SELECT skin FROM rematches g WHERE uid=? AND spent=0
+            AND NOT EXISTS(SELECT 1 FROM rounds r WHERE r.uid=g.uid AND r.skin=g.skin AND r.rank=1)
+            AND (length(g.skin)<>33 OR EXISTS (SELECT 1 FROM skins s WHERE s.id=g.skin AND s.state='ready'
+              AND (s.ownership='blended' OR s.uid=g.uid))) ORDER BY g.rowid LIMIT 1`, uid).Scan(&key)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return item, err
+		}
+	}
 	if key == "" {
 		// Uniform over unwon stock and public Blender entries. Avoid repeating
 		// a loss unless the player has only one unearned model left.
@@ -164,6 +173,31 @@ func (s *server) locker(w http.ResponseWriter, r *http.Request, p player) {
 		return
 	}
 	response["locker"] = inventory
+	if r.URL.Query().Get("history") == "1" {
+		rows.Close()
+		records, err := s.skinRecords(p.ID)
+		if err != nil {
+			internal(w, err)
+			return
+		}
+		response["records"] = records
+		offer, _, err := returning(s.db, p.ID)
+		if err != nil {
+			internal(w, err)
+			return
+		}
+		if offer != nil {
+			response["return"] = offer
+		}
+		if item, ok := response["assigned"].(outfit); ok && item.ID != "" {
+			var waiting bool
+			if err = s.db.QueryRow("SELECT EXISTS(SELECT 1 FROM rematches WHERE uid=? AND skin=? AND spent=0)", p.ID, item.ID).Scan(&waiting); err != nil {
+				internal(w, err)
+				return
+			}
+			response["rematch"] = waiting
+		}
+	}
 	ok(w, response)
 }
 

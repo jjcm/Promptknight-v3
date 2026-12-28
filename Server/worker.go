@@ -135,9 +135,9 @@ func cleanText(v string, n int) string {
 }
 func (s *server) heartbeat(w http.ResponseWriter, r *http.Request, lane string) {
 	var q struct {
-		ID, Lease, State, Title, Message string
-		Progress                         float64
-		Seconds                          int
+		ID, Lease, State, Title, Message, Step string
+		Progress                               float64
+		Seconds                                int
 	}
 	if !parse(w, r, &q, 2048) {
 		return
@@ -187,6 +187,16 @@ func (s *server) heartbeat(w http.ResponseWriter, r *http.Request, lane string) 
 			return
 		}
 	}
+	if q.State == "working" && validStep(q.Step) {
+		// The lease check covers an intervening stop, resume or cancellation.
+		_, e = s.db.Exec(`INSERT INTO previews (skin,step)
+			SELECT id,? FROM skins WHERE id=? AND state='working' AND lane=? AND lease=? AND expires>?
+			ON CONFLICT(skin) DO UPDATE SET step=excluded.step WHERE previews.step!=excluded.step`, q.Step, q.ID, lane, secret, s.sec())
+		if e != nil {
+			internal(w, e)
+			return
+		}
+	}
 	ok(w, obj{"ok": true})
 }
 
@@ -218,6 +228,8 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, lane string) {
 	cap := int64(2 << 20)
 	if kind == "skin" {
 		cap = 44 << 20
+	} else if kind == "concept" || kind == "bind" {
+		cap = 12 << 20
 	} else if kind != "portrait" {
 		bad(w, "Invalid asset.")
 		return
@@ -247,6 +259,10 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, lane string) {
 		cfg, e := png.DecodeConfig(bytes.NewReader(raw))
 		if e != nil || cfg.Width > 2048 || cfg.Height > 2048 || cfg.Width < 16 || cfg.Height < 16 {
 			bad(w, "Invalid portrait.")
+			return
+		}
+		if kind == "concept" || kind == "bind" {
+			s.storePreview(w, r, lane, key, secret, kind, raw)
 			return
 		}
 		if _, e = png.Decode(bytes.NewReader(raw)); e != nil {

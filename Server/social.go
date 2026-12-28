@@ -121,6 +121,12 @@ func (s *server) socialState(w http.ResponseWriter, r *http.Request, p player) {
 				row.Skin = ""
 				continue
 			}
+			if r.URL.Query().Get("history") == "1" {
+				if err := s.db.QueryRow("SELECT count(*) FROM rounds WHERE uid=? AND skin=? AND rank=1", row.ID, row.Skin).Scan(&row.Crowns); err != nil {
+					internal(w, err)
+					return
+				}
+			}
 			if stock[row.Skin] {
 				continue
 			}
@@ -133,10 +139,22 @@ func (s *server) socialState(w http.ResponseWriter, r *http.Request, p player) {
 	if m, present := result["match"].(obj); present {
 		seats := m["seats"].([]seat)
 		for i, x := range seats {
+			row := &seats[i]
+			if r.URL.Query().Get("history") == "1" {
+				offer, _, err := returning(s.db, x.ID)
+				if err != nil {
+					internal(w, err)
+					return
+				}
+				row.Return = offer
+				if err = s.db.QueryRow("SELECT count(*) FROM rounds WHERE uid=? AND skin=? AND rank=1", x.ID, x.Skin).Scan(&row.Crowns); err != nil {
+					internal(w, err)
+					return
+				}
+			}
 			if stock[x.Skin] {
 				continue
 			}
-			row := &seats[i]
 			if err := s.db.QueryRow("SELECT title,bundle,portrait FROM skins WHERE id=? AND state='ready'", x.Skin).Scan(&row.Title, &row.Digest, &row.Portrait); err != nil {
 				internal(w, err)
 				return
@@ -178,7 +196,7 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 	// A user can still manage a party or leave a lobby on an older build.
 	joining := q.Action == "queue" || (q.Action == "ready" && q.Ready)
 	wire := r.URL.Query().Get("wire")
-	if joining && wire != "2" && wire != "3" {
+	if joining && wire != "2" && wire != "3" && wire != "4" {
 		problem(w, http.StatusConflict, "Update PromptKnight at promptknight.fun before joining a match.")
 		return
 	}
@@ -201,8 +219,8 @@ func (s *server) results(w http.ResponseWriter, r *http.Request, p player) {
 	var q struct {
 		Match, Mode string
 		Scores      []struct {
-			ID, Skin           string
-			Rank, Eliminations int
+			ID, Skin, Recovered string
+			Rank, Eliminations  int
 		}
 	}
 	if !parse(w, r, &q, 8192) || s.limit(w, "result/"+p.ID, 35, 300) {
@@ -277,12 +295,33 @@ func (s *server) results(w http.ResponseWriter, r *http.Request, p player) {
 				return
 			}
 		}
+		// Use only the offer determined by the pre-match history. Never
+		// accept an arbitrary unowned skin or award a second permanent right.
+		var offered *outfit
+		var loss string
+		if v.Recovered != "" && v.Recovered != v.Skin && v.Eliminations > 0 {
+			offered, loss, e = returning(tx, v.ID)
+			if e != nil {
+				internal(w, e)
+				return
+			}
+		}
 		res, e := tx.Exec("INSERT OR IGNORE INTO rounds VALUES(?,?,?,?,?,?,?)", q.Match, v.ID, q.Mode, v.Rank, v.Eliminations, s.sec(), v.Skin)
 		if e != nil {
 			internal(w, e)
 			return
 		}
 		if n, _ := res.RowsAffected(); n == 1 {
+			if _, e = tx.Exec("UPDATE rematches SET spent=1 WHERE uid=? AND skin=? AND spent=0", v.ID, v.Skin); e != nil {
+				internal(w, e)
+				return
+			}
+			if offered != nil && v.Recovered == offered.ID {
+				if _, e = tx.Exec("INSERT OR IGNORE INTO rematches(uid,loss,skin,earned) VALUES(?,?,?,?)", v.ID, loss, offered.ID, q.Match); e != nil {
+					internal(w, e)
+					return
+				}
+			}
 			if _, e = tx.Exec("UPDATE draws SET previous=skin,skin='' WHERE uid=? AND skin=?", v.ID, v.Skin); e != nil {
 				internal(w, e)
 				return

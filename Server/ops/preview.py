@@ -1,6 +1,6 @@
 """Run isolated web tests against TestBrowserPreview. The fixtures never use live accounts."""
 from pathlib import Path
-import argparse,json,uuid
+import argparse,json,uuid,sys
 from playwright.sync_api import sync_playwright
 from cloud import OPS,ROOT
 def capture(page,folder,name):
@@ -12,7 +12,9 @@ def capture(page,folder,name):
 def main(args):
     folder=OPS.parent/args.output
     folder.mkdir(exist_ok=True)
-    options=json.loads((OPS/(args.fixture+".json")).read_bytes()) if not args.production else dict(origin="https://promptknight.fun")
+    if args.production:options=dict(origin="https://promptknight.fun")
+    elif args.fixture=="-":options=json.load(sys.stdin)
+    else:options=json.loads((OPS/(args.fixture+".json")).read_bytes())
     origin=options["origin"]
     if not args.production:assert origin.startswith("http://127.0.0.1:")
     with sync_playwright() as p:
@@ -51,6 +53,8 @@ def main(args):
                             assert button.get_attribute('aria-pressed')=='true'
                         dialog.locator(f'a[download][href="/download/{os}"]').wait_for()
                         assert info[os]["version"] in dialog.inner_text()
+                        current=tuple(map(int,info[os]['version'].split('.')))
+                        assert ('Future updates download in the lobby' in dialog.inner_text())==(current>=(0,7,0))
                         assert dialog.locator('.gameRelease span').evaluate("""node=>{
                             const r=document.createRange()
                             r.selectNodeContents(node)
@@ -60,6 +64,13 @@ def main(args):
                         if os=='linux':assert 'PromptKnight.sh' in dialog.inner_text() and 'Apple' not in dialog.inner_text()
                         dialog.locator('summary').click()
                         assert dialog.locator('code').text_content()==info[os]['sha256']
+                        page.wait_for_function("""()=>{
+                            const d=document.querySelector('dialog[open]')
+                            const summary=d.querySelector('summary').getBoundingClientRect()
+                            const bottom=d.querySelector('details a[download]').getBoundingClientRect().bottom
+                            const r=d.getBoundingClientRect()
+                            return summary.top>=r.top && bottom <= Math.min(innerHeight,r.bottom)
+                        }""")
                         assert dialog.evaluate('(d)=>d.scrollWidth<=d.clientWidth')
                         capture(page,folder,'download'+os+str(w))
                     page.keyboard.press('Escape')
@@ -116,7 +127,7 @@ def test_accounts(ctx,page,folder,options,sizes):
     assert not api.get('/v1/skins').json()['skins']
     if page.locator('[data-action=clearImage]').count():
         page.locator('[data-action=clearImage]').click()
-    page.locator('#prompt').fill('A violet octopus with a satchel')
+    page.locator('#prompt').fill('A freckled orange octopus with turquoise eyes')
     with page.expect_request(lambda r:r.method=='POST' and r.url.endswith('/v1/skins')) as sent:
         page.locator('#order').click()
     assert 'rig' not in sent.value.post_data_json
@@ -131,6 +142,19 @@ def test_accounts(ctx,page,folder,options,sizes):
     page.reload()
     page.wait_for_selector('.job')
     assert 'Creating' in page.locator('.job h2').text_content()
+    data=(ROOT/'Content/Ink/sumi.png').read_bytes()
+    status=dict(id=job['id'],lease=job['lease'],state='working',progress=.53,seconds=840,step='video',message="Filming Sumi · 23 / 51")
+    assert api.post('/v1/worker/tick',headers=headers,data=status).ok
+    assert api.put('/v1/worker/store/'+job['id']+'/bind',headers={**headers,'X-PK-Lease':job['lease']},data=data).ok
+    page.locator('.workshop img').wait_for(timeout=12500)
+    assert page.locator('.workshop h2').inner_text().lower()=='model preview'
+    assert page.locator('.phases li[aria-current]').inner_text()=='Film'
+    for w,h in [(1440,900),(1024,768),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        assert page.evaluate('document.body.scrollWidth<=window.innerWidth')
+        if w<800:page.locator('.workshop').scroll_into_view_if_needed()
+        capture(page,folder,'creating'+str(w))
+    page.set_viewport_size(dict(width=1440,height=900))
     page.locator('[data-action=cancelJob]').click()
     page.get_by_text('stop creating this skin',exact=False).first.wait_for()
     page.locator('[data-action=confirmCancel]').click()

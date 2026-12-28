@@ -7,7 +7,7 @@ import origin from './assets.mjs';
 if (!crypto.subtle.timingSafeEqual) crypto.subtle.timingSafeEqual = timingSafeEqual;
 const secret=()=>randomBytes(32).toString('hex');
 
-for (const [extension,mime] of [['zip','application/zip'],['tar.gz','application/gzip']]) {
+for (const [extension,mime] of [['zip','application/zip'],['tar.gz','application/gzip'],['pkd','application/octet-stream']]) {
   test('release reads, range requests and promotion for '+extension, async()=>{
     const object='release/'+secret()+'.'+extension, bytes=new Uint8Array([42,73,77,69,65]);
     const env={PUBLISH:secret(),GATEWAY:secret(),ASSETS:{

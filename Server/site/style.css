@@ -154,9 +154,22 @@ dialog h2{font-size:2.6rem}
 .platforms button{font-size:1rem;border-radius:10px;display:flex;justify-content:center;align-items:center;gap:8px;min-height:43px;color:#c4d5ef;font-weight:700}
 .platforms button:hover{background:#173456}
 .platforms button[aria-pressed=true]{color:var(--lime);background:#224466;box-shadow:inset 0 0 0 1px var(--lime)}
-.installer details .textlink{margin-top:15px}
+.installer details .textlink{margin-top:10px}
+.installer details p{margin:10px 0 5px}
+.installer code{font-size:.81rem;line-height:1.38;display:block;user-select:all}
+.installer.panel{scroll-padding-block:16px}
+@media(max-height:860px){
+ .installer .badge{height:57px;margin-bottom:7px}
+ .installer.panel{padding-block:25px}
+ .installer .platforms{margin-top:13px}
+ .installer .gameRelease,.installer .note{margin-block:.8em}
+ .installer .note{padding:11px}
+}
 .installer #buildInfo .note{font-size:.94rem;line-height:1.42}
 .gameRelease span{white-space:nowrap}
+.installer #buildInfo .patchNote{font-size:.88rem;color:var(--muted);line-height:1.45;margin:1em 0}
+.patchNote strong{color:var(--fg)}
+.patchNote+details{margin-top:.8rem}
 @media(max-height:720px){.installer .badge{height:48px;margin-bottom:6px}.installer.panel{padding-block:20px}.installer p{margin-block:.78em}}
 .gameRelease span::before{content:"·";margin-inline:6px 10px}
 dialog .btn{width:100%}
@@ -503,6 +516,33 @@ td:last-child{color:var(--muted);font-size:.79rem}
 }
 
 main:focus{outline:none}
+.workshop{justify-content:flex-start;gap:0}
+.workshop:after{bottom:32%;width:76%}
+.workshop>.subject.ref{inset:11% auto auto;height:55%;width:88%;border-radius:20px}
+.workshop .caption{margin:auto 0 0;padding:0 16px}
+.workshop .caption h2{font-size:clamp(2.1rem,3.7vw,4rem)}
+.workshop .caption p{max-width:37em;line-height:1.45}
+.phases{margin:clamp(22px,2.6vw,38px) 0 0;width:min(600px,94%);padding:0;list-style:none;display:flex;gap:6px}
+.phases li{flex:1 1 0;text-align:center;color:var(--muted);font-weight:700;font-size:clamp(.74rem,1.1vw,1rem);line-height:1.25}
+.phases li:before{display:block;content:"";height:5px;background:#495676;border-radius:10px;margin-bottom:12px}
+.phases .done{color:var(--lime)}
+.phases [aria-current]{color:var(--aqua)}
+.phases .done:before,.phases [aria-current]:before{background:currentColor}
+.phases [aria-current]:before{box-shadow:0 0 14px #7be8ff75}
+.waitingStar{position:absolute;display:grid;place-content:center;top:36%;transform:translateY(-50%);width:40%;aspect-ratio:1;border:1px solid #9befef40;border-radius:50%;box-shadow:0 0 0 30px #93e7ff06,inset 0 0 55px #22b4de1f}
+.waitingStar svg{width:clamp(68px,7vw,116px);height:auto;color:var(--aqua);margin:0}
+@media(max-width:1050px){
+ .workshop .caption p{font-size:.86rem}
+ .phases{margin-top:20px;width:100%;gap:4px}
+ .phases li{font-size:clamp(.65rem,1.2vw,.86rem)}
+}
+@media(max-width:800px){
+ .workshop{min-height:480px}
+ .workshop .caption h2{font-size:2.25rem}
+ .phases li{font-size:clamp(.64rem,2.6vw,.88rem)}
+ .workshop>.subject.ref{top:9%;height:53%}
+ .workshop:after{bottom:35%}
+}
 .btn:focus:not(:focus-visible){outline:0}
 .friend .links .smallBtn[data-op=remove],.friend .links .smallBtn[data-op=kick]{color:var(--muted)}
 .friend .links .smallBtn[data-op=remove]:hover,.friend .links .smallBtn[data-op=kick]:hover{color:#ffa399;border-color:#cf7282}

@@ -12,6 +12,7 @@ var skinKey = regexp.MustCompile(`^[a-z0-9_]{1,72}$`)
 type member struct {
 	player
 	Ready    bool   `json:"ready"`
+	Crowns   int    `json:"crowns,omitempty"`
 	Skin     string `json:"skin"`
 	Title    string `json:"title,omitempty"`
 	Digest   string `json:"digest,omitempty"`
@@ -41,13 +42,15 @@ type invite struct {
 }
 type seat struct {
 	player
-	Slot     int    `json:"slot"`
-	Team     int    `json:"team"`
-	Skin     string `json:"skin"`
-	Proof    string `json:"proof,omitempty"`
-	Digest   string `json:"digest,omitempty"`
-	Portrait string `json:"portrait,omitempty"`
-	Title    string `json:"title,omitempty"`
+	Slot     int     `json:"slot"`
+	Team     int     `json:"team"`
+	Skin     string  `json:"skin"`
+	Proof    string  `json:"proof,omitempty"`
+	Return   *outfit `json:"return,omitempty"`
+	Crowns   int     `json:"crowns,omitempty"`
+	Digest   string  `json:"digest,omitempty"`
+	Portrait string  `json:"portrait,omitempty"`
+	Title    string  `json:"title,omitempty"`
 	ticket   string
 	left     bool
 }

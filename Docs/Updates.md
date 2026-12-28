@@ -1,0 +1,58 @@
+# Desktop updates
+
+**Install 0.7.0 once** from [Mac](https://promptknight.fun/download/mac) or [Linux](https://promptknight.fun/download/linux). Earlier releases lack the update helper. Keep the extracted app or game folder in a location you can write to. On Mac, move the app out of the download preview before launching it.
+
+## In the lobby
+
+The game checks for updates on the Play screen. If there’s a newer version it downloads a binary patch in the background. You can keep playing. An interrupted download resumes from its last contiguous byte when the server supports the range. There’s no automatic application restart during a match.
+
+Choose **Restart for** and the version number when you’re ready. Finish locker sync and leave any party first. Allow enough space beside the game for another copy and in your cache for the download. The installation stays in the same place. Account data, locally saved preferences and downloaded skins stay outside the installation.
+
+If a few releases have shipped since you last played, the updater offers them in order. The next step becomes available once the updated app is running. Players on different game protocols need compatible builds to queue together.
+
+**Update from site** opens the [download page](https://promptknight.fun/). Choose this option if your copy has been modified or the helper has restored the previous version. Extract the new release into its own location. Avoid merging the contents of two versions.
+
+A restart preserves explicit window mode, resolution and graphics options. Linux players using Vulkan feature-level or CPU-device overrides can keep them across the swap. The launcher also preserves explicit silent and splash-screen options.
+
+## What the player verifies
+
+The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper checks a per-platform, per-version manifest from `/v1/updates/{platform}/{from}`. A 204 response means the installed version has no available next step. The manifest uses a pinned Ed25519 verification key and includes the source and destination versions, file tree hashes, patch digest, byte counts and Mac notarization status. The helper uses a fixed host, download route and executable path.
+
+1. The publisher compares installed files, including cooked game containers. It encodes reusable byte ranges, differences from the old bytes and literal data, then compresses that stream. A changed game archive can still reuse most of the existing installation.
+2. The helper checks the signature and download hash. When the player confirms, it rebuilds a complete sibling directory and verifies the result including executable permissions. Files that have changed since publication can prevent an update. macOS also checks the rebuilt app signature and enforces the distribution channel.
+3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
+4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
+
+## Release checklist
+
+Use the [Mac](Mac.md), [Linux](Linux.md) and [online release](Online.md) instructions. The desktop helper and build tools share the Go module in `Server`. The publisher needs its original, tested archive for each platform and version in the private archive directory. Keep the archives, the live release receipts, prior signed steps and their R2 objects.
+
+The release signing seed belongs in a private 0600 file outside the repository, by default `~/.config/promptknight/release.ed25519` or the path in `PK_RELEASE_KEY`. Keep a secure offline backup. The game, relay and build agents only need the verification key. A different key cannot produce an update accepted by already installed clients.
+
+```sh
+(cd Server && go test -race -count=1 ./... && go run ./cmd/pkdelta -keycheck)
+.venv/bin/python Server/ops/test_publish.py
+node --test Server/ops/test_assets.mjs
+```
+
+Stage a tested release, then use the regular publish command for that platform. From 0.7.0 onwards, the publisher checks the previous archive against the live receipt, generates a patch, reconstructs and verifies the target in a scratch directory and signs the step. It uploads the full install for new players and the patch for existing ones. The public manifest only becomes available once its destination is promoted. The final check downloads the published patch and compares its length and SHA-256. Never reuse a live version number for a different build.
+
+To rehearse a real replacement without a live release, extract the previous and candidate archives into separate directories on the target platform. Supply the two absolute **application directory** paths and the old version. The opt-in test copies the old app to a temporary directory, builds a patch with a disposable key, serves it on loopback, installs it and starts the actual updated game in a fresh offscreen profile. Linux hosts with software Vulkan can set `PK_TEST_LVP` to the ICD file. Set `PK_TEST_NOTARIZED=1` when checking a notarized Mac candidate.
+
+```sh
+cd Server
+PK_TEST_BEFORE="$BEFORE" PK_TEST_AFTER="$AFTER" PK_TEST_FROM="$OLD_VERSION" \
+    go test ./cmd/pkupdate -run '^TestNativeGame$' -v -count=1 -timeout=9m
+```
+
+For a real lobby check on Linux, run this from the project root with a disposable workspace, the absolute path to an extracted Linux game folder and the version printed by its helper. The test requires the tools listed in [linux_update.sh](../Tools/Network/linux_update.sh). It uses a separate, network-isolated X display. Only the old test helper can talk to the loopback host or accept the temporary signature.
+
+```sh
+stage=$(mktemp -d)
+(cd Server && PK_LOBBY_GAME="$GAME" PK_LOBBY_TO="$VERSION" PK_LOBBY_FIXTURE="$stage/test" \
+  go test ./cmd/pkupdate -run '^TestLinuxLobbyFixture$' -v -count=1 -timeout=6m)
+mkdir "$stage/run"
+bash Tools/Network/linux_update.sh "$GAME" "$stage/run" "$stage/test"
+```
+
+The normal test clicks Restart, opens the new lobby, checks the window dimensions, receipt and removal of the previous tree, then compares every installed file and executable bit with the candidate. Repeat in another temporary directory with `PK_LOBBY_ABORT=1` on the Go test to simulate a new build that exits before reporting success. The previous game must return and skip re-downloading the failed patch. Neither test changes the supplied installation.

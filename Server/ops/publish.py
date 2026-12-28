@@ -47,6 +47,10 @@ def product():
     check(report["build"]==meta["CFBundleVersion"] and report["exe"]==meta["CFBundleExecutable"] and
           report["platform"]=="Mac arm64" and report["required_assets"] and report["loaded"] and
           "Shipping" in report["exe"] and "guest_fiddle" in report["trials"],"Not a tested shipping build")
+    if version_tuple(version)>=(0,7,0):
+        check(report.get("update_receipt") is True and
+              report.get("helper_sha256")==digest(GAME/"Contents/Helpers/PromptKnightUpdate"),
+              "Run the packaged game and verify its embedded update helper")
     check(report["signed_locally"]==(GAME!=sign_mac.SIGNED), "Use --developer-id for a notarized game and its matching playtest")
     return version,report,OUTPUT/f"PromptKnight-{version}-Mac.zip"
 
@@ -127,6 +131,9 @@ def stage_linux():
           data["archive"]==source.name and data["trial_count"]>0 and data["loaded"] and
           data["renderer"] in ("Default Vulkan","Software Vulkan SM5") and data["ran_seconds"]>0 and
           data["assets"]["pak"]>0 and data["assets"]["utoc"]>0, "Missing packaged Vulkan launch or asset checks")
+    if version_tuple(version)>=(0,7,0):
+        check(data.get("update_receipt") is True and data.get("lobby_seconds",0)>0,
+              "Missing Linux update helper launch receipt")
     with tempfile.TemporaryDirectory(dir=OUTPUT) as d:
         temp=Path(d)/source.name
         shutil.copyfile(source,temp)
@@ -146,12 +153,12 @@ def linux_meta():
           "Staged Linux build changed")
     return path,item
 
-def upload(path,item,platform="mac"):
+def upload(path,item,platform="mac",*,delta=False):
     keys=env(CREDS)
     endpoint=keys["PK_STORE_URL"]
     check(re.fullmatch(r"https://promptknight-assets\.[\w-]+\.workers\.dev",endpoint),"Unexpected asset endpoint")
     key=keys["PK_PUBLISH_KEY"]
-    url=endpoint+"/release/"+item["sha256"]+(".zip" if platform=="mac" else ".tar.gz")
+    url=endpoint+"/release/"+item["sha256"]+(".pkd" if delta else ".zip" if platform=="mac" else ".tar.gz")
     journal=OUTPUT/(item["sha256"]+".upload")
     existing=call("HEAD",url,key,attempts=3)
     if existing.status_code==404:
@@ -199,6 +206,105 @@ def verify_stream(r,item):
         size+=len(buf)
     check(sha.hexdigest()==item["sha256"] and size==item["bytes"],"Downloaded bytes do not match staged build")
 
+def version_tuple(value):
+    check(re.fullmatch(r"\d+\.\d+\.\d+",value),"Invalid archive version")
+    return tuple(map(int,value.split(".")))
+
+def unpack(file,where,platform):
+    where.mkdir()
+    if platform=="mac":
+        subprocess.run(["/usr/bin/ditto","-x","-k",file,where],check=True)
+        app=where/"PromptKnight.app"
+        subprocess.run(["codesign","--verify","--deep","--strict",app],check=True)
+        return app
+    import tarfile
+    with tarfile.open(file,"r:gz") as bundle:
+        for member in bundle:
+            check(member.isfile() and Path(member.name).parts[0]=="PromptKnight","Unexpected Linux member")
+        bundle.extractall(where,filter="data")
+    return where/"PromptKnight"
+
+def make_delta(path,item,platform,previous,*,dry=False):
+    # Only generate a patch against bytes users actually downloaded.
+    old=previous["version"]
+    new=item["version"]
+    check(version_tuple(new)>version_tuple(old),"Release must advance")
+    name="Mac.zip" if platform=="mac" else "Linux-x86_64.tar.gz"
+    base=OUTPUT/f"PromptKnight-{old}-{name}"
+    check(base.is_file() and base.stat().st_size==previous["bytes"] and
+          digest(base)==previous["sha256"],"Original published archive required for a binary patch")
+    check(digest(path)==item["sha256"],"New archive has changed")
+    check(not previous.get("notarized") or item.get("notarized"),"A notarized build must remain notarized")
+    with tempfile.TemporaryDirectory(dir=OUTPUT) as tmp:
+        scratch=Path(tmp)
+        src=unpack(base,scratch/"before",platform)
+        target=unpack(path,scratch/"after",platform)
+        helper=Path("Contents/Helpers/PromptKnightUpdate") if platform=="mac" else Path("PromptKnightUpdate")
+        if not dry:
+            check((src/helper).is_file() and (target/helper).is_file(),"A game archive is missing its updater")
+        dest=OUTPUT/f"PromptKnight-{platform}-{old}-to-{new}{'-test' if dry else ''}.pkd"
+        patch=scratch/"patch"
+        args=["go","run","./cmd/pkdelta","-platform",platform,"-from",old,"-to",new,
+              "-before",src,"-after",target,"-out",patch]
+        if item.get("notarized"):args.append("-notarized")
+        if dry:args.append("-test")
+        subprocess.run(args,cwd=ROOT/"Server",check=True)
+        index=patch.with_suffix(".json")
+        data=json.loads(index.read_bytes())
+        check(data["release"]["bytes"] < item["bytes"],"Review unexpectedly large update")
+        patch.replace(dest)
+        index.replace(Path(str(dest)+".json"))
+    return dest, data
+
+def next_delta(path,item,platform):
+    with requests.get(ORIGIN+"/v1/release",timeout=30,allow_redirects=False) as r:
+        r.raise_for_status()
+        previous=r.json().get(platform)
+    if not previous or version_tuple(previous["version"])<(0,7,0):
+        return None  # 0.7.0 is the first player with a built-in verifier.
+    if previous["version"]==item["version"]:
+        check(previous["sha256"]==item["sha256"],"Published archive has different bytes")
+        return None
+    return make_delta(path,item,platform,previous)
+
+def promote_delta(data):
+    script=r"""
+import json,os,pathlib,re,sys,tempfile
+env=json.load(sys.stdin)
+assert set(env)=={'release','signature'} and re.fullmatch(r'[A-Za-z0-9+/]{86}==',env['signature'])
+v=env["release"]
+assert v['format']=='PromptKnight/delta-1' and 0 < v['bytes'] <= 12 << 30 and 0 < v['installed'] <= 12 << 30
+assert all(re.fullmatch(r'[a-f0-9]{64}',v[k]) for k in ('base','target'))
+assert type(v['notarized']) is bool and (v['platform']=='mac' or not v['notarized'])
+assert v['platform'] in ('mac','linux') and re.fullmatch(r'\d+\.\d+\.\d+',v['from'])
+assert re.fullmatch(r'\d+\.\d+\.\d+',v['to']) and re.fullmatch(r'[a-f0-9]{64}',v['sha256'])
+root=pathlib.Path('/var/lib/promptknight')
+dest=root/('delta-'+v['platform']+'-'+v['from']+'.json')
+active=json.loads((root/('release.json' if v['platform']=='mac' else 'release-linux.json')).read_bytes())
+assert active['version']==v['from'], 'Release base has moved'
+assert tuple(map(int,v['to'].split('.'))) > tuple(map(int,v['from'].split('.'))), 'Update must advance'
+assert not active.get('notarized') or v['notarized'], 'Missing Developer ID ticket'
+if dest.exists():
+    prev=json.loads(dest.read_bytes())
+    assert prev==env, 'A different signed step already exists'
+with tempfile.NamedTemporaryFile('w',dir=root,delete=False) as stream:
+    json.dump(env,stream)
+    stream.flush()
+    os.fsync(stream.fileno())
+os.replace(stream.name,dest)
+"""
+    import shlex
+    run("sudo -nu promptknight /usr/bin/python3 -I -c "+shlex.quote(script),input=json.dumps(data).encode())
+
+def check_delta(index):
+    v=index["release"]
+    route=ORIGIN+"/v1/updates/"+v["platform"]+"/"+v["from"]
+    with requests.get(route,timeout=30,allow_redirects=False) as res:
+        check(res.status_code==200 and res.json()==index,"Signed public patch record mismatch")
+    with requests.get(route+"/"+v["sha256"],timeout=90,stream=True,allow_redirects=False) as res:
+        verify_stream(res,v)
+    print("Verified signed binary patch over HTTPS",v["from"],"to",v["to"],v["bytes"],flush=True)
+
 def promote(item,platform="mac"):
     # Never transmit the publish capability or the local archive to the VPS.
     script=r"""
@@ -216,7 +322,13 @@ root=pathlib.Path('/var/lib/promptknight')
 dest=root/('release.json' if target=='mac' else 'release-linux.json')
 if dest.exists():
     previous=json.loads(dest.read_text())
-    assert previous==v or tuple(map(int,v['version'].split('.'))) > tuple(map(int,previous['version'].split('.'))), 'Version already published or newer version online'
+    prior=tuple(map(int,previous['version'].split('.')))
+    assert previous==v or tuple(map(int,v['version'].split('.'))) > prior, 'Version already published or newer version online'
+    assert not previous.get('notarized') or v.get('notarized'), 'Missing Developer ID ticket'
+    if previous!=v and prior>=(0,7,0):
+        step=json.loads((root/('delta-'+target+'-'+previous['version']+'.json')).read_bytes())['release']
+        assert step['platform']==target and step['from']==previous['version'] and step['to']==v['version']
+        assert step['notarized']==v.get('notarized',False)
 with tempfile.NamedTemporaryFile('w',dir=root,delete=False) as stream:
     json.dump(v,stream)
     stream.flush()
@@ -260,8 +372,14 @@ def main(action,platform="mac"):
     if action=="stage":return stage() if platform=="mac" else stage_linux()
     path,item=meta() if platform=="mac" else linux_meta()
     if action=="publish":
+        patch=next_delta(path,item,platform)
         upload(path,item,platform)
+        if patch:
+            file,data=patch
+            upload(file,data["release"],platform,delta=True)
+            promote_delta(data)
         promote(item,platform)
+        if patch:check_delta(data)
     public(path,item,platform)
 
 if __name__=="__main__":

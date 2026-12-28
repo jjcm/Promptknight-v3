@@ -68,7 +68,9 @@ class Worker:
 
     def call(self,action,**kw):
         method="PUT" if "data" in kw else "POST"
-        r=self.http.request(method,self.origin+action,allow_redirects=False,timeout=(8,65),**kw)
+        # A transient preview must leave plenty of room for lease renewal.
+        timeout=(3,12) if action.endswith(("/concept","/bind")) else (8,65)
+        r=self.http.request(method,self.origin+action,allow_redirects=False,timeout=timeout,**kw)
         if r.status_code==409:
             # Never stop a process for a generic conflict or transport error.
             # A store uses the same worker identity and lease in its headers.
@@ -151,6 +153,20 @@ class Worker:
         record=self.call("store/"+key+"/"+kind,data=data,headers={"X-PK-Lease":job["lease"]})
         if record["digest"]!=expected:raise ValueError("Storage integrity check failed")
 
+    def send_preview(self,job,work,info,previous):
+        # Only publish the generated, replaceable work image. Never send
+        # the reference, its filename, intermediate mesh or private paths.
+        art=info.get("art")
+        p=work/"preview.png"
+        if art not in ("concept","bind") or not p.is_file() or p.is_symlink():return previous
+        st=p.stat()
+        version=(art,st.st_mtime_ns,st.st_size)
+        if previous==version or not 32<=st.st_size<=12<<20:return previous
+        raw=p.read_bytes()
+        if not raw.startswith(b"\x89PNG\r\n\x1a\n") or len(raw)!=st.st_size:return previous
+        self.call("store/"+job["id"]+"/"+art,data=raw,headers={"X-PK-Lease":job["lease"]})
+        return version
+
     def process(self,job):
         lease=dict(id=job["id"],lease=job["lease"])
         if not self.journal.exists() or read(self.journal)!=lease:
@@ -159,6 +175,8 @@ class Worker:
         print(self.lane,"claimed",flush=True)
         work=self.submit(job)
         state=work/"state.json"
+        preview=None
+        retry_after=0
         while True:
             if self.stopping.is_set():return
             info=read(state) if state.is_file() else dict(stage="queue")
@@ -186,7 +204,15 @@ class Worker:
             seconds=info.get("seconds",0)
             if state.exists() and seconds:seconds=max(30,int(seconds-(time.time()-state.stat().st_mtime)))
             self.call("tick",json=dict(**lease,state="working",progress=min(.999,max(0,info.get("fraction",0))),
-                      seconds=int(seconds),message=info.get("message","Waiting for Sabin")[:150]))
+                      seconds=int(seconds),step=stage,message=info.get("message","Waiting for Sabin")[:150]))
+            if time.monotonic()>=retry_after and not self.stopping.is_set():
+                try:
+                    preview=self.send_preview(job,work,info,preview)
+                except (Canceled,LeaseExpired):
+                    raise
+                except (OSError,RuntimeError,ValueError,requests.RequestException):
+                    # The next heartbeat and final package delivery have priority.
+                    retry_after=time.monotonic()+90.
             self.stopping.wait(10)
 
         self.settle(job["id"])

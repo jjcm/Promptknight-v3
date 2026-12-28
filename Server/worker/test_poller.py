@@ -43,6 +43,27 @@ class CancelTest(unittest.TestCase):
         self.lease=dict(id=self.key,lease=self.message["lease"])
         self.response=server(dict(id=self.key,code="canceled"))
 
+    def test_private_sketch_uses_only_the_latest_generated_png(self):
+        folder=self.root/"jobs"/self.key
+        folder.mkdir()
+        raw=b"\x89PNG\r\n\x1a\n"+b"test"*20
+        (folder/"reference.jpg").write_bytes(b"never served")
+        self.w.call=Mock()
+        self.assertIsNone(self.w.send_preview(self.message,folder,{"art":"concept"},None))
+        (folder/"preview.png").write_bytes(raw)
+        info={"art":"concept"}
+        version=self.w.send_preview(self.message,folder,info,None)
+        self.w.call.assert_called_once_with("store/"+self.key+"/concept",data=raw,headers={"X-PK-Lease":self.message["lease"]})
+        self.assertEqual(version,self.w.send_preview(self.message,folder,info,version))
+        self.w.send_preview(self.message,folder,{"art":"reference"},version)
+        self.w.call.assert_called_once()
+        self.w.send_preview(self.message,folder,{"art":"bind"},version)
+        self.assertEqual(self.w.call.call_count,2)
+        (folder/"preview.png").unlink()
+        (folder/"preview.png").symlink_to(folder/"reference.jpg")
+        self.w.send_preview(self.message,folder,info,None)
+        self.assertEqual(self.w.call.call_count,2)
+
     def test_only_this_job(self):
         self.w.http.request.return_value=self.response
         with self.assertRaises(poller.Canceled):

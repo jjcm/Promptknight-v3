@@ -279,6 +279,14 @@ func (s *server) gallery(w http.ResponseWriter, r *http.Request, p player) {
 		job["seconds"] = t.Seconds
 		job["eta"] = s.sec() + t.Seconds
 		job["online"] = t.Online
+		var step, art, sha string
+		if err := s.db.QueryRow("SELECT step,art,digest FROM previews WHERE skin=?", job["id"]).Scan(&step, &art, &sha); err == nil {
+			job["step"] = step
+			if sha != "" {
+				job["art"] = art
+				job["preview"] = sha
+			}
+		}
 	}
 	ok(w, obj{"skins": list, "queue": s.forecast(p.ID)})
 }

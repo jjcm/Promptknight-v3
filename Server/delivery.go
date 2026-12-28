@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"promptknight/internal/pkpatch"
 	"regexp"
 	"strconv"
 	"strings"
@@ -99,6 +100,7 @@ func (s *server) pipe(w http.ResponseWriter, r *http.Request, key, sha, contentT
 	}
 }
 func (s *server) deliver(m *http.ServeMux) {
+	s.updates(m, pkpatch.Public())
 	m.HandleFunc("GET /v1/release", func(w http.ResponseWriter, r *http.Request) {
 		mac, macOK := s.build(macBuild)
 		linux, linuxOK := s.build(linuxBuild)
@@ -146,6 +148,10 @@ func (s *server) deliver(m *http.ServeMux) {
 		var owner, asset, photo, state string
 		if len(key) != 33 || !strings.HasPrefix(key, "p") || !validID(key[1:], 32) {
 			problem(w, 404, "Skin unavailable.")
+			return
+		}
+		if kind == "preview" {
+			s.servePreview(w, r, p.ID, key)
 			return
 		}
 		e := s.db.QueryRow("SELECT uid,bundle,portrait,ownership FROM skins WHERE id=? AND state='ready'", key).Scan(&owner, &asset, &photo, &state)

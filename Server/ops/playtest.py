@@ -73,6 +73,26 @@ def cli():
     assert args.mode=='online' or args.clients==1
     return args
 
+def check_report_frames(directory, members):
+    """Catch correct counters captured under a blank podium transition."""
+    import numpy as np
+    from PIL import Image
+    # The profile runs at 900 px high, even on the 21:9 viewport. Each
+    # results view has an independent primary button on the centered canvas.
+    foot=125+(4-members)*18+75+157+50+(members if members>1 else 0)*56+79
+    result={}
+    for key,left,top in (('Result',99,715),('Stats',1103,foot-30)):
+        file=directory/(key+'.png')
+        with Image.open(file) as image:
+            w,h=image.size
+            assert h==900 and w>=1600,(key,w,h)
+            x=(w-1600)//2+left
+            rgb=np.asarray(image.convert('RGB').crop((x,top,x+294,top+58)))
+            fraction=((rgb[:,:,0]>176)&(rgb[:,:,1]>210)&(rgb[:,:,2]<135)).mean()
+            assert fraction>.55,(key,'missing control or captured during transition',round(float(fraction),3))
+            result[key.lower()]=dict(width=w,height=h,sha256=hashlib.sha256(file.read_bytes()).hexdigest())
+    return result
+
 def main(opts):
     os.umask(0o077)
     assert 1024<opts.port<60000
@@ -98,7 +118,7 @@ def main(opts):
     try:
         for i,(profile,s) in enumerate(accounts):
             if i==opts.party and opts.first_party_lead:time.sleep(opts.first_party_lead)
-            elif i and opts.app and opts.closing:
+            elif i and opts.app:
                 # Give AppKit time to register each packaged instance before
                 # another one starts. Keep the two-party launch order intact.
                 time.sleep(1.25)
@@ -147,7 +167,7 @@ def main(opts):
                     request(s,'link/allow',dict(code=value))
                     code.unlink()
                 if proc.poll() not in (0,None):
-                    raise RuntimeError(f'Client failed in {out}')
+                    raise RuntimeError(f'Client exited with status {proc.returncode} in {out}')
             time.sleep(.35)
         summary=[]
         for i,(proc,out,token,code,s) in enumerate(entries):
@@ -192,6 +212,8 @@ def main(opts):
                 m=re.search(r'Night report verified (\d+) players, (\d+) elims, (\d+) downs, (\d+) dealt, (\d+) taken, (\d+) revives, (\d+) returns',raw)
                 assert m and int(m[1])==opts.party
                 row['team']=dict(zip(('players','eliminations','knockdowns','dealt','taken','revives','returns'),map(int,m.groups())))
+                if opts.app and i<opts.render:
+                    row['screens']=check_report_frames(out.parent/'Saved/Shots'/(opts.tag+str(i)),opts.party)
             if opts.closing and row['slot']==0:
                 assert 'Night closing verified' in raw and 'Night closing heard LastFerry' in raw
                 cue=re.search(r'Night closing heard (Lantern[AB]) ',raw)
