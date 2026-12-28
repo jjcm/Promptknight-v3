@@ -1030,9 +1030,10 @@ void ANightPilot::Invoke(FString Tag)
     else if(Tag==TEXT("blend"))
     {
         if(Service && Service->SignedIn() && Service->LocalGame()){Service->DrawSkin();return;}
+        const bool WasDraw=Book->Selected==Book->Assigned();
         if(Book->Draw())
         {
-            Toast(TEXT("Next trial   /   ")+Book->Title(Book->Selected));
+            if(!WasDraw)Toast(TEXT("Your draw   /   ")+Book->Title(Book->Selected));
             RosterChanged();
         }
         else Toast(TEXT("No skins in the Blender yet."));

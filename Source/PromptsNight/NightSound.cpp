@@ -78,8 +78,8 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
         Field.LPFFrequencyAtMin=17500.f;
         Field.DistanceAlgorithm=EAttenuationDistanceModel::Custom;
         auto* Curve=Field.CustomAttenuationCurve.GetRichCurve();
-        for(const FVector2f Stop : {FVector2f(0,1),FVector2f(.04f,.69f),FVector2f(.18f,.40f),
-            FVector2f(.42f,.23f),FVector2f(.80f,.135f),FVector2f(.94f,.08f),FVector2f(1,0)})
+        for(const FVector2f Stop : {FVector2f(0,1),FVector2f(.04f,.69f),FVector2f(.18f,.423f),
+            FVector2f(.42f,.28f),FVector2f(.80f,.19f),FVector2f(.94f,.134f),FVector2f(1,0)})
             Curve->SetKeyInterpMode(Curve->AddKey(Stop.X,Stop.Y),RCIM_Linear);
         // Steps are gone at the same 24 m as before. They keep more of their
         // treble on the way, which is where one floor differs from another.

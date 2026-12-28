@@ -84,7 +84,9 @@ struct FLookup
 };
 }
 
-void Preload(){(void)Atlas();}
+// The paved roads are surveyed here as well, so the first wheel on asphalt does not wait for them.
+// NightPaving.cpp answers Paved from its own table and never opens the island file.
+void Preload(){(void)Atlas();(void)Paved(FVector2D::ZeroVector);}
 uint32 IslandStamp(){return Atlas().Stamp;}
 double Height(double X,double Y)
 {

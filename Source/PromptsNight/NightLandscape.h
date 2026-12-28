@@ -5,6 +5,7 @@
 #include "NightGarden.h"
 #include "NightEcology.h"
 #include "NightSeascape.h"
+#include "NightPaving.h"
 #include "Async/Future.h"
 
 // Plain geometry for one deterministic island. Building this touches no
@@ -20,6 +21,8 @@ struct FNightLandscape
     FNightEcology Ecology;
     int SpeciesIndex=0;
     TArray<Reef::FReefMesh> Grass;
+    TArray<NightPaving::FSlab> Paving;
+    int PavingIndex=0;
     int BladePanel=INDEX_NONE;
     FTransform Rotor=FTransform::Identity;
     TArray<FVector> Caches;

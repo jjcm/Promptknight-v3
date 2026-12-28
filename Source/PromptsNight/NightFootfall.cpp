@@ -213,6 +213,13 @@ static FContact Country(const V& Sole,const FHitResult& Hit)
     Weight[Grass]=Weight[Soil]*Tall;
     Weight[Soil]-=Weight[Grass];
 
+    const float Asphalt=NightReach::Paved(At);
+    if(Asphalt>0.f)
+    {
+        for(float& Each:Weight)Each*=1.f-Asphalt;
+        Weight[Pave]+=Asphalt;
+    }
+
     // The lagoon is drawn at -2 and covers anything lower.
     const float Under=float(FMath::SmoothStep(1.,8.,-2.-Floor));
     for(float& Each:Weight)Each*=1.f-Under;

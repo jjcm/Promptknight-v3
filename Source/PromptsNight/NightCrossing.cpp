@@ -3,6 +3,8 @@
 
 #if !UE_BUILD_SHIPPING
 #include "NightStage.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "NightBook.h"
 #include "NightFighter.h"
 #include "NightMode.h"
@@ -35,6 +37,7 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
     {
         TArray<FLane> Legs;
         TWeakObjectPtr<ANightBuggy> Vehicle;
+        TWeakObjectPtr<ACameraActor> Chase;
         TWeakObjectPtr<ANightSupply> Shield;
         double Pause=-1.;
         bool Crouched=false;
@@ -51,6 +54,7 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
     const bool Streaming=FParse::Param(Cmd,TEXT("NightPipe"));
     const bool Sled=FParse::Param(Cmd,TEXT("NightSled"));
     const bool Drive=FParse::Param(Cmd,TEXT("NightAscent"));
+    const bool Trail=Drive && FParse::Param(Cmd,TEXT("NightTires"));
     const bool Vault=FParse::Param(Cmd,TEXT("NightVault"));
     const bool Fell=FParse::Param(Cmd,TEXT("NightFell"));
     const bool Sound=FParse::Param(Cmd,TEXT("DeterministicAudio"));
@@ -187,6 +191,7 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
         Trip.Records=TEXT("frame,seconds,x,y,z,station,cross,speed,fall,hidden,eye_x,eye_y,eye_z,tea,snow,koi,maple,dunes,wind,salt,moon,trail,panel,hp,swings");
         if(Drive || Sled)Trip.Records+=TEXT(",slide,grade,motor,integrity");
         if(Drive)Trip.Records+=TEXT(",angle,yaw,bank,pitch,heading,fov");
+        if(Trail)Trip.Records+=TEXT(",airborne,clearance,traction,vz,slip");
         if(Sled && FParse::Param(Cmd,TEXT("NightSlopeAudit")))Trip.Records+=TEXT(",pitch");
         if(Vault)Trip.Records+=TEXT(",shieldGap,pull,pitch");
         Trip.Records+=TEXT("\n");
@@ -296,6 +301,12 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
         const FRotator Car=Trip.Vehicle->GetActorRotation();
         Trip.Records+=FString::Printf(TEXT(",%.4f,%.4f,%.4f,%.4f,%.4f,%.3f"),Car.Pitch,Car.Yaw,Car.Roll,
             Look.Pitch,Look.Yaw,MotorFov);
+        if(Trail)
+        {
+            const double Over=Feet.Z-NightReach::Height(Feet.X,Feet.Y);
+            Trip.Records+=FString::Printf(TEXT(",%d,%.3f,%.4f,%.3f,%.3f"),
+                int(Trip.Vehicle->Airborne()),Over,Trip.Vehicle->Traction(),Trip.Vehicle->Fall,Trip.Vehicle->Slip);
+        }
     }
     if(Sled && FParse::Param(Cmd,TEXT("NightSlopeAudit")))Trip.Records+=FString::Printf(TEXT(",%.5f"),Look.Pitch);
     if(Vault)Trip.Records+=FString::Printf(TEXT(",%.4f,%.4f,%.4f"),FVector::Dist2D(Feet,Trip.Shield->GetActorLocation()),Hero.PullPose(),Look.Pitch);
@@ -356,6 +367,31 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
         if(Sound){GetWorld()->GetSubsystem<UNightSound>()->FinishBounce();Trip.Tail=1;}
         else FPlatformMisc::RequestExit(false);
         return;
+    }
+    if(Drive && Rendering && FParse::Param(Cmd,TEXT("NightSideCar")))
+    {
+        // A second view of the same inputs. Keep the horizon level and
+        // widen for long drops so the car and landing stay together.
+        if(!Trip.Chase.IsValid())Trip.Chase=GetWorld()->SpawnActor<ACameraActor>();
+        auto* Lens=Trip.Chase->GetCameraComponent();
+        Lens->bConstrainAspectRatio=false;
+        Lens->FieldOfView=55.f;
+        auto& FX=Lens->PostProcessSettings;
+        FX.bOverride_AutoExposureBias=FX.bOverride_MotionBlurAmount=FX.bOverride_BloomIntensity=true;
+        FX.AutoExposureBias=-.33;
+        FX.MotionBlurAmount=.07;
+        FX.BloomIntensity=.28f;
+        float Side=1.f;
+        FParse::Value(Cmd,TEXT("NightSide="),Side);
+        const FVector D=Lane.Forward;
+        const double Above=FMath::Clamp(Feet.Z-NightReach::Height(Feet.X,Feet.Y),0.,2500.);
+        const double Widen=1.+.00087*Above;
+        FVector Center=Feet+D*(70.*Widen);
+        Center.Z=Feet.Z+89.-.185*Above;
+        FVector Boom=Center-((FVector::UpVector^D)*(Side*940.)+D*442.)*Widen;
+        Boom.Z=FMath::Max(Center.Z+186.*Widen,NightReach::Height(Boom.X,Boom.Y)+132.);
+        Trip.Chase->SetActorLocationAndRotation(Boom,(Center-Boom).Rotation());
+        SetViewTarget(Trip.Chase.Get());
     }
     int FirstImage=0,LastImage=MAX_int32;
     FParse::Value(Cmd,TEXT("NightFirstImage="),FirstImage);

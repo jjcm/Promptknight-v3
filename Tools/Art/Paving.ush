@@ -1,0 +1,256 @@
+// The surface of a paved road. Tools/Art/paving.py cuts this file at the lines that begin with
+// the marker of a part and gives each part to a node of M_Paving. A line with //@ is replaced
+// by the part that it names.
+//
+// NightPaving.cpp lays the ribbon, and tells every corner where on the road it is.
+//   Lane   UV0. x is cm from the centreline, one side positive and the other negative. y is cm
+//          along a bay of 900: one dash of the centre line and the gap after it. The mesh is
+//          cut where a bay ends, so y never has to run backwards inside a triangle.
+//   Gate   UV1. x is how much of the centre line shows. y is the asphalt left before the road
+//          ends, as a share of 600 cm.
+//   Tint   two dice that every corner of a bay shares, then how much of the line along this
+//          edge shows. Its alpha is the shade that the terrain gives the same slope.
+// Asphalt ends 300 cm from the centreline. The mesh runs 45 cm past that and is cut back here.
+//
+// Whatever has no fixed place on the road is drawn in world space: grain, tone, wear, dust and
+// the broken edge. None of it repeats from bay to bay, and nothing shows where two bays meet.
+// Only a dash, a mend and a filled crack belong to a bay, and each keeps clear of its ends.
+
+//= Foot
+// Centimetres of ground under one pixel: the finest mark that an 8x anisotropic fetch still holds.
+float3 px=ddx(Pos),py=ddy(Pos);
+float2 axes=sqrt(float2(dot(px.xy,px.xy),dot(py.xy,py.xy)));
+float grain=max(min(axes.x,axes.y),max(axes.x,axes.y)*.125);
+
+//= Field
+// x  cm that the edge of the asphalt wanders in or out
+// y  broad tone, about -1 to 1: brushwork, and strokes dragged along the road
+// z  wear, 0 to 1, in patches a step or two across
+// w  drift, 0 to 1, over many metres: where loose ground gathers and an edge gives way
+float2 ground=Pos.xy;
+float4 roll=0.;
+[unroll]
+for(int k=0;k<4;k++)
+{
+    // Lattice pitch in cm. Each lattice is turned against the others.
+    float pitch=k==0?148.:k==1?41.:k==2?610.:1270.;
+    float2 q=k==0?float2(.8*ground.x-.6*ground.y,.6*ground.x+.8*ground.y):
+             k==1?float2(.28*ground.x+.96*ground.y,.96*ground.x-.28*ground.y):
+             k==2?float2(.6*ground.x+.8*ground.y,.8*ground.x-.6*ground.y):ground;
+    q=q/pitch+7.3*k;
+    float2 cell=floor(q),f=q-cell;
+    f=f*f*(3.-2.*f);
+    float4 dice=frac((cell.x+57.*cell.y+float4(0.,1.,57.,58.))*.1031);
+    dice*=dice+33.33;
+    dice=frac(dice*(dice+dice));
+    float knot=lerp(lerp(dice.x,dice.y,f.x),lerp(dice.z,dice.w,f.x),f.y);
+    roll+=knot*float4(k==0?1.:0.,k==1?1.:0.,k==2?1.:0.,k==3?1.:0.);
+}
+// The island's own brushwork, with its average taken off so that it only moves the tone.
+float4 even=Texture2DSampleLevel(Pattern,PatternSampler,float2(.5,.5),16.);
+float4 wash=Texture2DSample(Pattern,PatternSampler,ground/1570.)-even;
+float4 dab=Texture2DSample(Pattern,PatternSampler,float2(.6*ground.x+.8*ground.y,.8*ground.x-.6*ground.y)/388.+.31)-even;
+// Tyres drag the surface along the road. Two prints fit a bay, so a stroke runs on through the cut.
+float4 pull=Texture2DSample(Pattern,PatternSampler,float2(Lane.x/260.,Lane.y/450.))-even;
+float tone=clamp(1.5*wash.r+1.1*dab.r+.9*pull.g,-.5,.5)+1.3*(roll.w-.5)+.7*(roll.z-.5);
+return float4(24.*(roll.x-.5)+10.*(roll.y-.5),tone,.58*roll.y+.42*roll.x,.62*roll.z+.38*roll.w);
+
+//= Grit
+// x  a chip of stone under this pixel, and y its shade from 0 to 1
+// z  a larger pebble, and w its shade
+// Each keeps to its own cell of a turned grid, and both go as a pixel grows to their size.
+//@ Foot
+float2 ground=Pos.xy;
+float4 grit=float4(0.,.5,0.,.5);
+float2 show=1.-smoothstep(float2(.5,1.3),float2(1.9,4.6),grain.xx);
+[branch]
+if(show.y>0.)
+{
+    [unroll]
+    for(int k=0;k<2;k++)
+    {
+        float pitch=k==0?2.7:7.9;
+        float2 spot=(k==0?float2(.8*ground.x-.6*ground.y,.6*ground.x+.8*ground.y):
+                          float2(.352*ground.x+.936*ground.y,.936*ground.x-.352*ground.y))/pitch;
+        float2 nest=floor(spot);
+        // The dice come round again every 1024 cells, which keeps them exact this far from the origin.
+        float2 lot=nest-1024.*floor(nest/1024.);
+        float3 dice=frac(lot.xyx*float3(.1031,.1030,.0973));
+        dice+=dot(dice,dice.yxz+33.33);
+        dice=frac((dice.xxy+dice.yzz)*dice.zyx);
+        float girth=k==0?.25+.21*dice.z:.14+.30*dice.z*dice.z;
+        float2 d=(spot-nest-.5-(dice.xy-.5)*(.92-1.84*girth))*pitch;
+        float2 u=normalize(dice.yz-.4997);
+        float2 e=float2(dot(d,u),1.35*(d.y*u.x-d.x*u.y));
+        float stone=saturate((girth*pitch-length(e))/max(grain,.05)+.5);
+        float luck=frac(7.31*dice.x+11.73*dice.y);
+        if(k==0)grit.xy=float2(stone*show.x,lerp(.5,luck,show.x));
+        else grit.zw=float2(stone*show.y*step(luck,.4),frac(5.17*dice.z+3.31*dice.x));
+    }
+}
+return grit;
+
+//= Cover
+// x  how much of this pixel is pavement
+// y  loose ground lying on it, thickest along the edge
+// z  a patch of newer asphalt
+// w  poured tar: the seal round a patch, or a crack that was filled by hand
+float2 wide=max(float2(length(float2(ddx(Lane.x),ddy(Lane.x))),length(float2(ddx(Lane.y),ddy(Lane.y)))),.02);
+float blur=max(wide.x,wide.y);
+float fray=Field.x,drift=Field.w;
+// Whole stretches of an edge have crumbled a hand further in.
+float side=300.-abs(Lane.x)+fray-17.*smoothstep(.6,.84,drift);
+// An end breaks up over a couple of metres, in pieces much larger than the bites out of a side.
+// Neither ever reaches the rim of the mesh.
+float butt=.4*(600.*Gate.y-170.)+3.6*fray;
+// Up close the edge is crumbs of the same stone as the surface.
+float inside=min(side,butt)+4.*Grit.x+7.*Grit.z;
+float cover=saturate(.5+inside/max(1.2*blur,5.));
+// Loose ground drifts in from the verge: a narrow band everywhere, and tongues of it where the drift is high.
+float dust=saturate(1.-max(inside,0.)/(16.+62.*drift*drift+24.*Field.z));
+dust*=dust*(.55+.45*smoothstep(.25,.75,Field.z));
+
+// Three dice for the bay, and six more from those.
+float2 key=floor(Tint.rg*255.+.5);
+float3 dice=frac(float3(key.x,key.y,key.x+key.y)*float3(.1031,.1130,.0973)+.37);
+dice+=dot(dice,dice.yzx+33.33);
+dice=frac((dice.xxy+dice.yzz)*dice.zyx);
+float3 luck=frac(float3(key.y,key.x+key.y,key.x)*float3(.0973,.1031,.1099)+.71);
+luck+=dot(luck,luck.zxy+19.19);
+luck=frac((luck.xxy+luck.yzz)*luck.zyx);
+float3 odds=frac(dice.zxy*37.+luck*61.+.19);
+float mend=0.,tar=0.;
+// One bay in five has been dug up and mended, in one lane or the other.
+[branch]
+if(dice.x<.2 && Gate.y>.999)
+{
+    float2 size=float2(lerp(46.,112.,luck.y),lerp(80.,230.,luck.z));
+    float2 middle=float2((dice.y<.5?-1.:1.)*lerp(60.,190.,luck.x),lerp(70.+size.y,830.-size.y,dice.z));
+    float2 q=abs(Lane-middle)-size+8.;
+    float gap=length(max(q,0.))+min(max(q.x,q.y),0.)-8.+2.4*(Field.z-.5);
+    mend=saturate(.5-gap/max(blur,.5));
+    // The joint was sealed with a pour of tar, wider where it ran.
+    float bead=1.5+2.6*Field.z;
+    tar=saturate(.5+(gap+bead)/max(blur,.5))-saturate(.5+(gap-bead)/max(blur,.5));
+}
+// One in six has a crack that someone followed with the kettle. It wanders along the road and
+// thins out at both ends, well inside the bay.
+[branch]
+if(odds.x<.17 && Gate.y>.999)
+{
+    float t=Lane.y/900.;
+    float sway=lerp(10.,34.,odds.z);
+    float turn=6.2831853*(odds.y+odds.z);
+    float mid=lerp(-230.,230.,odds.y)+sway*sin(8.168*t+turn)+.35*sway*sin(23.25*t+2.*turn);
+    float lean=sway*(8.168*cos(8.168*t+turn)+8.137*cos(23.25*t+2.*turn))/900.;
+    float gap=abs(Lane.x-mid)/sqrt(1.+lean*lean);
+    float run=smoothstep(.1,.2,t)*(1.-smoothstep(.78,.9,t));
+    float bead=(1.1+1.5*Field.z)*run;
+    tar=max(tar,saturate(.5+(bead-gap)/max(blur,.4))-saturate(.5-(bead+gap)/max(blur,.4)));
+}
+return float4(cover,dust,mend,tar);
+
+//= Paint
+// x  the warm line down the middle, one dash to a bay
+// y  the pale line set in from each edge
+// z  where wheels have polished the surface
+// w  drips of oil between them
+float2 wide=max(float2(length(float2(ddx(Lane.x),ddy(Lane.x))),length(float2(ddx(Lane.y),ddy(Lane.y)))),.02);
+float2 key=floor(Tint.rg*255.+.5);
+float3 dice=frac(float3(key.x+key.y,key.x,key.y)*float3(.1099,.0973,.1031)+.53);
+dice+=dot(dice,dice.yzx+33.33);
+dice=frac((dice.xxy+dice.yzz)*dice.zyx);
+float across=abs(Lane.x);
+// Paint goes first from the tops of the stones, then in patches.
+float flake=.6*Field.z+.4*lerp(.5,Grit.y,Grit.x)+.12;
+// Whoever painted the lines did not walk quite straight.
+float sway=3.6*(Field.z-.5);
+
+// A line narrower than a pixel is drawn a pixel wide and fainter, up to a point. From the air
+// both lines stay in the picture a good deal longer than their true width would let them.
+float bar=6.6+1.4*Field.z;
+float fat=clamp(.45*wide.x,bar,2.6*bar);
+float off=abs(Lane.x-sway);
+float dash=saturate(.5+(fat-off)/wide.x)-saturate(.5-(fat+off)/wide.x);
+// Three metres of every nine, begun and ended a little out of true. Every dash has its own age.
+float from=300.+14.*(dice.x-.5),to=600.+14.*(dice.y-.5);
+dash*=saturate(.5+(Lane.y-from)/wide.y)-saturate(.5+(Lane.y-to)/wide.y);
+float age=lerp(.2,.62,dice.z)*Wear;
+dash*=smoothstep(age-.14,age+.08,flake)*Gate.x*lerp(1.,bar/fat,.4);
+
+// The edge line sits a foot inside the asphalt, where it outlasts the crumbling. Where the edge
+// itself has given way, the line went with it.
+float rib=5.6+1.2*Field.z;
+float thick=clamp(.45*wide.x,rib,2.6*rib);
+float inset=abs(across-268.-.8*sway);
+float stripe=saturate(.5+(thick-inset)/wide.x)-saturate(.5-(thick+inset)/wide.x);
+float old=(.42+.3*Field.w)*Wear;
+stripe*=smoothstep(old-.14,old+.08,flake)*saturate((Tint.b-.15)/.7)*lerp(1.,rib/thick,.4);
+stripe*=1.-smoothstep(.62,.84,Field.w);
+
+// Two wheel paths to a lane, 84 cm either side of its middle, and what drips between them.
+float2 rut=(across-float2(66.,234.))/38.;
+float track=saturate((exp(-rut.x*rut.x)+exp(-rut.y*rut.y))*(.7+.6*Field.z));
+float sump=(across-150.)/24.;
+float oil=exp(-sump*sump)*smoothstep(.5,.78,.6*Field.w+.4*Field.z+.08);
+return float4(dash,stripe,track,oil);
+
+//= Tone
+float2 ground=Pos.xy;
+float3 px=ddx(Pos),py=ddy(Pos);
+// The painting that colours the ground also colours whatever the ground sheds onto the road.
+float4 chart=Texture2DSampleGrad(Palette,PaletteSampler,ground/384000.+.5,px.xy/384000.,py.xy/384000.);
+float3 soil=chart.rgb;
+float luma=dot(soil,float3(.2126,.7152,.0722));
+float3 cast=clamp(soil/max(luma,.06),.5,1.8);
+
+// Binder, and the same surface after years of sun. The stone is local and takes a little of
+// the country's colour. Wheels darken their paths, and so does oil.
+float3 body=lerp(Binder,Bleached,saturate(.5+.36*Field.y));
+body*=lerp(float3(1.,1.,1.),cast,.13)*(1.-.15*Paint.z)*(1.-.34*Paint.w);
+// Stone shows through the binder: chips everywhere, and now and then a pebble.
+float3 pebble=lerp(float3(.30,.24,.19),float3(.50,.48,.50),Grit.w)*lerp(float3(1.,1.,1.),cast,.3);
+body*=1.+.85*Grit.x*(Grit.y-.4);
+body=lerp(body,pebble,.6*Grit.z);
+
+// Paint lies on the stone and shows its grain. Sun bleaches the warm line towards the pale one.
+float speck=1.+.3*Grit.x*(Grit.y-.5);
+float3 warm=lerp(Amber,lerp(Amber,Cream,.45),saturate(Field.z+.25*Field.y));
+float3 tone=lerp(body,warm*speck,.94*Paint.x);
+tone=lerp(tone,Cream*(1.+.08*Field.y)*speck,.9*Paint.y);
+// A patch is the same road laid later: darker, closer in grain and clean of old paint.
+float3 fresh=.84*Binder*(1.+.5*Grit.x*(Grit.y-.4))*(1.+.07*Field.y);
+tone=lerp(tone,fresh,.9*Cover.z);
+tone=lerp(tone,.33*Binder,.93*Cover.w);
+
+// Whatever lies beside the road lies on it as well: sand in the dunes, snow on the hill, salt
+// on the flats. Pale ground is loose ground, and more of it finds its way across.
+float3 silt=lerp(soil,luma*float3(1.06,1.,.92),.3)*1.06;
+float veil=saturate((Cover.y*lerp(.6,1.,smoothstep(.2,.5,luma))*(1.-.3*Grit.x)+.045)*Dust);
+tone=lerp(tone,silt,veil);
+return saturate(tone*Shade);
+
+//= Gloss
+// Polished wheel paths, fresh tar and oil shine. Dust and old asphalt do not.
+float rough=.9-.12*Paint.z-.2*Paint.w+.03*Field.y;
+rough=lerp(rough,.68,.8*max(Paint.x,Paint.y));
+rough=lerp(rough,.84,Cover.z);
+rough=lerp(rough,.3,Cover.w);
+return saturate(lerp(rough,.97,Cover.y));
+
+//= Shine
+return lerp(.3,.55,Cover.w)*(1.-.5*Cover.y);
+
+//= Bump
+// Stones stand a little proud of the binder, a bead of tar stands on the surface and paint has
+// a thickness. The slope of that height is read from its change across the screen, and the mesh
+// has no tangents of its own, so on level ground this is the world's X and Y.
+//@ Foot
+float high=.5*Grit.x*(Grit.y-.2)+.9*Grit.z+.7*Cover.w+.25*Cover.z+.12*max(Paint.x,Paint.y);
+float2 right=px.xy,down=py.xy;
+float area=right.x*down.y-right.y*down.x;
+float2 rise=float2(ddx(high),ddy(high));
+float2 lean=float2(0.,0.);
+if(abs(area)>1e-7)lean=float2(down.y*rise.x-right.y*rise.y,right.x*rise.y-down.x*rise.x)/area;
+lean=clamp(.55*Strength*lean,-.6,.6)*(1.-smoothstep(1.2,3.4,grain));
+return normalize(float3(-lean,1.));

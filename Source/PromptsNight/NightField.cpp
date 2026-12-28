@@ -557,6 +557,9 @@ void FUI::InGame()
         Cut(At,Top,322,113,Tint(Night,.86),12,10);
         Text(FString::FromInt(FMath::RoundToInt(FMath::Abs(Car->Speed())*.036)),At+18,Top+37,54,Sun,Tall,Left,85);
         Text(TEXT("km/h"),At+98,Top+46,19,Paper,Bold);
+        const TCHAR* Surface=Car->Airborne()?TEXT("AIR"):Car->Traction()>.72f?TEXT("PAVED"):
+            Car->Traction()>.17f?TEXT("DIRT"):TEXT("FIELD");
+        Text(Surface,At+98,Top+22,15,Car->Airborne()?Lime:Sea,Bold,Left,62);
         Text(FString::Printf(TEXT("%s  %d/%d"),Car->ModelName(),Car->Aboard(),Car->Seats()),At+296,Top+25,23,Paper,Tall,Right,152);
         Cut(At+170,Top+47,126,10,Tint(Paper,.19),3,3);
         if(Car->HP>0)Cut(At+170,Top+47,126.*Car->HP/Car->MaxHP,10,Car->HP<134?Red:Lime,3,3);

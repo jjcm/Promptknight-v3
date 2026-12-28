@@ -181,6 +181,21 @@ void FNightEcology::Plant(FNightLandscape& Land)
             UE_LOG(LogTemp,Fatal,TEXT("Bad plant record %d in Copse.pnf"),I);
             return;
         }
+        // Simulate the same stand on dedicated servers and clients.
+        // The tree's species determines how far its solid stem reaches.
+        const FVector2D Foot(X,Y);
+        const uint8 Origin=Region;
+        Region=uint8(Stand(NightReach::Climate(Foot),Foot,Whim.FRand()));
+        if(!Rock)
+        {
+            if(Origin!=Region)
+            {
+                const int Pick=Variety.RandRange(0,99);
+                Choice=0;
+                while(Choice<3 && Pick>=End[Region][Choice])++Choice;
+                check(Choice<ShoalArt::WildCount(Region));
+            }
+        }
         const V Up=V::UpVector;
         const V Base=Land.At(X,Y);
         FQuat Turn(Up,double(Yaw));
@@ -202,8 +217,9 @@ void FNightEcology::Plant(FNightLandscape& Land)
             ++Trunks;
             const double Breadth=Height*Width;
             Pose=FTransform(Turn,Base,V(Breadth,Breadth,Height));
-            Center=Base+V(0,0,125.*Height);
-            Half=V(31.*Breadth,31.*Breadth,194.*Height);
+            const double Stem=StemHalf(Region,Choice);
+            Center=Base+V(0,0,(Stem-StemRoot)*Height);
+            Half=V(31.*Breadth,31.*Breadth,Stem*Height);
         }
         // Trunks and outcrops share the same log and collapse rules as
         // buildings. Geometry is instanced, one collider per object.
@@ -215,22 +231,7 @@ void FNightEcology::Plant(FNightLandscape& Land)
         Part.Boxes.Add(Land.Obstacles.Num());
         Land.Obstacles.Add({Center,Half,Turn,Id});
         if(!Draw)continue;
-        // The archive settles where a trunk stands and how stout it is. Every
-        // kind fits the same proxy, so its species and lean are only costume.
-        const FVector2D Foot(X,Y);
-        const uint8 Origin=Region;
-        Region=uint8(Stand(NightReach::Climate(Foot),Foot,Whim.FRand()));
-        if(!Rock)
-        {
-            if(Origin!=Region)
-            {
-                const int Pick=Variety.RandRange(0,99);
-                Choice=0;
-                while(Choice<3 && Pick>=End[Region][Choice])++Choice;
-                check(Choice<ShoalArt::WildCount(Region));
-            }
-            Pose.SetRotation(FQuat(Up,TreeYaw(Region,Choice,Foot,Yaw)));
-        }
+        if(!Rock)Pose.SetRotation(FQuat(Up,TreeYaw(Region,Choice,Foot,Yaw)));
         int& K=Rock?Rubble[Region][Choice]:KeyFor[Region][Choice];
         if(!K)
         {
@@ -357,6 +358,9 @@ struct FNightMeadow
             const double Size=Draw.FRandRange(.59f,1.4f)*(.79+.29*Bank+.18*Pocket)*(.64+.36*Slender);
             const V Scale(Size,Size*(.77+.51*Draw.FRand()),Size*(.68+.51*Draw.FRand()+.14*Bank));
             Turn=FQuat::FindBetweenNormals(V::UpVector,Up)*Turn;
+            // The painted road field is coarse enough to let a tuft through the asphalt. This
+            // comes after every draw, so no other tuft in the bed moves.
+            if(NightReach::Paved(P)>.5f)continue;
             Shapes[Zone][Species].Emplace(Turn,Base-V(0,0,.52),Scale);
         }
         for(int R=0;R<8;++R)for(int K=0;K<5;++K)

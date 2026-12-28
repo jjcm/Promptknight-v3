@@ -1105,8 +1105,8 @@ bool FFelling::Take(USceneComponent* Root,const FNightBlock& Block,FVector Hit,F
     if(!FellingArt::Recognise(Isle->Architecture.Panels[Block.Panel],Blow))return false;
     // The instance has already been put away, so the tree is measured from the
     // solid it shares its foot with. FNightEcology::Plant has the proportions.
-    Blow.Stretch=FVector(Block.Extent.X/31.,Block.Extent.X/31.,Block.Extent.Z/194.);
-    Blow.Foot=Block.Center-FVector(0,0,125.*Blow.Stretch.Z);
+    Blow.Stretch=FVector(Block.Extent.X/31.,Block.Extent.X/31.,Block.Extent.Z/NightNature::StemHalf(Blow.Region,Blow.Choice));
+    Blow.Foot=Block.Center-FVector(0,0,Block.Extent.Z-NightNature::StemRoot*Blow.Stretch.Z);
     Blow.Yaw=NightNature::TreeYaw(Blow.Region,Blow.Choice,FVector2D(Blow.Foot),2.*FMath::Atan2(Block.Rotation.Z,Block.Rotation.W));
     Blow.Hit=Hit;
     Blow.Out=Outward;

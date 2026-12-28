@@ -38,6 +38,11 @@ namespace NightReach
     uint32 IslandStamp();
     double Height(double X,double Y);
     float Trail(FVector2D P);
+    // How much of the surface at P, in world cm, is asphalt: 1 across the carriageway of a paved
+    // road, 0 on dirt lanes, doorstep paths and open ground. It falls smoothly through the 60 cm
+    // around each edge, 300 cm from the centreline, and over the last 200 cm at either end. Trail
+    // still counts every road and path. Cheap, the same on every machine, and safe on any thread.
+    float Paved(FVector2D P);
     FClimate Climate(FVector2D P);
     // Signed distance in cm to the closest reserved footprint (negative inside).
     float Clearance(FVector2D P);

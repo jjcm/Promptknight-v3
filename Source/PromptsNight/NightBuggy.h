@@ -21,6 +21,7 @@ struct FNightMotorFrame
     UPROPERTY() FRotator Angle=FRotator::ZeroRotator;
     UPROPERTY() int16 Speed=0;
     UPROPERTY() int16 Fall=0;
+    UPROPERTY() int16 Slip=0; // hundredths of a degree, direction of travel relative to chassis
     UPROPERTY() int8 Steer=0;
     UPROPERTY() uint8 Keys=0;
     UPROPERTY() bool Air=false;
@@ -43,7 +44,10 @@ public:
     static ANightBuggy* Nearby(const ANightFighter& Fighter);
     enum : uint8 {Gas=1,Back=2,Left=4,Right=8,Brake=16};
     static constexpr int MaxHP=460;
-    static constexpr float Limit=2260;
+    static constexpr float Limit=2260,Highway=3120;
+    static float TractionAt(FVector At);
+    bool Airborne() const {return Air;}
+    float Traction() const {return Grip;}
     bool Board(ANightFighter& F);
     bool Leave(bool Forced=false);
     bool LeaveRider(ANightFighter& F,bool Forced=false);
@@ -85,6 +89,7 @@ public:
 private:
 #if !UE_BUILD_SHIPPING
     TOptional<int> FirstBlock;
+    TOptional<float> SurfaceOverride;
     double BlockSpeed=0.;
 #endif
     UPROPERTY(ReplicatedUsing=OnRep_Layout) int32 Capacity=1;
@@ -115,6 +120,10 @@ private:
     FVector Offset=FVector::ZeroVector;
     FRotator Bank=FRotator::ZeroRotator;
     float Steering=0,Pace=0,Fall=0,Spin=0,Spring=0,AtRest=0,UntilHit=0,Quiet=0;
+    float Slip=0,Grip=0;
+    float Touchdown=0,LandingCooldown=0;
+    // Motor.Fall is vertical velocity. The suspension transmits uphill
+    // velocity before the last tire releases the crest.
     float Shocks[4]{};
     float Stowed=0,Folded[4]{};
     float LastPedals=0;

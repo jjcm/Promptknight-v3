@@ -7,6 +7,15 @@ class USceneComponent;
 
 namespace NightNature
 {
+    // Spruces have a long straight leader. The three stems of a birch
+    // enclose a similar volume through their first fork. Leave bent pines
+    // and broad spreading crowns clear above their lower trunk.
+    constexpr double StemHalf(int Region,int Choice)
+    {
+        return Region==1 && Choice!=1 ? 313. : 194.;
+    }
+    constexpr double StemRoot=69.;
+
     enum class EFamily : uint8 {Canopy, Groundcover, Crag, Shrub};
     inline FString Asset(EFamily Family,int Region,int Choice)
     {

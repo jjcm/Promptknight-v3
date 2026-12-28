@@ -1,0 +1,252 @@
+{
+  "routes": 768,
+  "airborne_routes": 351,
+  "stopped_at_solid": 124,
+  "terrain_stops": 0,
+  "results": [
+    {
+      "seats": 1,
+      "hz": 24,
+      "routes": 64,
+      "airborne_routes": 30,
+      "highest_metres": 14.78,
+      "stopped_at_solid": [
+        "peak005",
+        "peak007",
+        "peak106",
+        "peak206",
+        "peak303",
+        "peak307",
+        "peak401",
+        "peak402",
+        "peak406",
+        "peak503",
+        "peak606",
+        "peak700",
+        "peak706"
+      ],
+      "terrain_stops": 0
+    },
+    {
+      "seats": 1,
+      "hz": 30,
+      "routes": 64,
+      "airborne_routes": 31,
+      "highest_metres": 14.85,
+      "stopped_at_solid": [
+        "peak005",
+        "peak007",
+        "peak106",
+        "peak206",
+        "peak303",
+        "peak307",
+        "peak401",
+        "peak402",
+        "peak406",
+        "peak503",
+        "peak606",
+        "peak700",
+        "peak706"
+      ],
+      "terrain_stops": 0
+    },
+    {
+      "seats": 1,
+      "hz": 60,
+      "routes": 64,
+      "airborne_routes": 31,
+      "highest_metres": 14.85,
+      "stopped_at_solid": [
+        "peak005",
+        "peak007",
+        "peak106",
+        "peak206",
+        "peak303",
+        "peak307",
+        "peak401",
+        "peak402",
+        "peak406",
+        "peak503",
+        "peak606",
+        "peak700",
+        "peak706"
+      ],
+      "terrain_stops": 0
+    },
+    {
+      "seats": 1,
+      "hz": 120,
+      "routes": 64,
+      "airborne_routes": 30,
+      "highest_metres": 14.85,
+      "stopped_at_solid": [
+        "peak005",
+        "peak007",
+        "peak106",
+        "peak206",
+        "peak303",
+        "peak307",
+        "peak401",
+        "peak402",
+        "peak406",
+        "peak503",
+        "peak606",
+        "peak700",
+        "peak706"
+      ],
+      "terrain_stops": 0
+    },
+    {
+      "seats": 2,
+      "hz": 24,
+      "routes": 64,
+      "airborne_routes": 30,
+      "highest_metres": 14.37,
+      "stopped_at_solid": [
+        "peak007",
+        "peak106",
+        "peak204",
+        "peak206",
+        "peak406",
+        "peak503",
+        "peak700",
+        "peak706",
+        "peak707"
+      ],
+      "terrain_stops": 0
+    },
+    {
+      "seats": 2,
+      "hz": 30,
+      "routes": 64,
+      "airborne_routes": 30,
+      "highest_metres": 14.4,
+      "stopped_at_solid": [
+        "peak007",
+        "peak106",
+        "peak204",
+        "peak206",
+        "peak406",
+        "peak503",
+        "peak700",
+        "peak706",
+        "peak707"
+      ],
+      "terrain_stops": 0
+    },
+    {
+      "seats": 2,
+      "hz": 60,
+      "routes": 64,
+      "airborne_routes": 30,
+      "highest_metres": 14.4,
+      "stopped_at_solid": [
+        "peak007",
+        "peak106",
+        "peak204",
+        "peak206",
+        "peak406",
+        "peak503",
+        "peak700",
+        "peak706",
+        "peak707"
+      ],
+      "terrain_stops": 0
+    },
+    {
+      "seats": 2,
+      "hz": 120,
+      "routes": 64,
+      "airborne_routes": 30,
+      "highest_metres": 14.42,
+      "stopped_at_solid": [
+        "peak007",
+        "peak106",
+        "peak204",
+        "peak206",
+        "peak406",
+        "peak503",
+        "peak700",
+        "peak706",
+        "peak707"
+      ],
+      "terrain_stops": 0
+    },
+    {
+      "seats": 4,
+      "hz": 24,
+      "routes": 64,
+      "airborne_routes": 27,
+      "highest_metres": 13.93,
+      "stopped_at_solid": [
+        "peak007",
+        "peak106",
+        "peak204",
+        "peak206",
+        "peak406",
+        "peak503",
+        "peak700",
+        "peak706",
+        "peak707"
+      ],
+      "terrain_stops": 0
+    },
+    {
+      "seats": 4,
+      "hz": 30,
+      "routes": 64,
+      "airborne_routes": 27,
+      "highest_metres": 13.98,
+      "stopped_at_solid": [
+        "peak007",
+        "peak106",
+        "peak204",
+        "peak206",
+        "peak406",
+        "peak503",
+        "peak700",
+        "peak706",
+        "peak707"
+      ],
+      "terrain_stops": 0
+    },
+    {
+      "seats": 4,
+      "hz": 60,
+      "routes": 64,
+      "airborne_routes": 27,
+      "highest_metres": 13.98,
+      "stopped_at_solid": [
+        "peak007",
+        "peak106",
+        "peak204",
+        "peak206",
+        "peak406",
+        "peak503",
+        "peak700",
+        "peak706",
+        "peak707"
+      ],
+      "terrain_stops": 0
+    },
+    {
+      "seats": 4,
+      "hz": 120,
+      "routes": 64,
+      "airborne_routes": 28,
+      "highest_metres": 13.99,
+      "stopped_at_solid": [
+        "peak007",
+        "peak106",
+        "peak204",
+        "peak206",
+        "peak406",
+        "peak503",
+        "peak700",
+        "peak706",
+        "peak707"
+      ],
+      "terrain_stops": 0
+    }
+  ]
+}

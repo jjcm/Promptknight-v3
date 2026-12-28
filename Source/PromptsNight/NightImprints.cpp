@@ -635,6 +635,7 @@ private:
 
     bool Paved(const ANightIsland& Isle,V At) const
     {
+        if(NightReach::Paved(XY(At))>.55f)return true;
         for(const FSlab& Slab:Slabs)
         {
             if(!Slab.Area.IsInside(XY(At)) || !Isle.Architecture.IsLive(Slab.Panel))continue;

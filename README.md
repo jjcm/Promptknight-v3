@@ -19,6 +19,10 @@ Tap **C** while running to slide. A steep descent carries you until the ground l
 
 Blue flashes mean the shield absorbed damage. Breaking the shield sends glass fragments outward. Red droplets mean the hit cost health. An eliminated player bursts into sparks and drops their weapons and remaining Nectar. Press **E** to collect a drop once it lands. The ammo display shows the rounds in the magazine followed by the reserve.
 
+Follow the [paved circuit](Proof/Motors/Highway.png) for the best steering and braking. Take dirt roads to cut across the island. Build up speed before a hill to [jump the crest](Proof/Motors/Crest.mp4). The suspension compresses on landing.
+
+[Hear the same rifle from increasing distances](Proof/Motors/Distance.m4a). The recording moves from the player’s own gun to 6, 45, 75, 126, 274, 482 and 565 metres. The last firing position is beyond the 600 metre limit, so only the background is audible.
+
 Watch the [amber marks](Proof/Motors/Bearing.png) around your crosshair for distant gunfire. Collect another copy of a gun to improve its damage, accuracy and reload speed. Open **Settings → Video settings** to choose a window mode, resolution, render scale, frame cap and vertical sync. Enable **Show FPS** to check performance while you play. For a 5120 × 1440 display on an M2 Ultra, [start at 90% render scale](Docs/Play.md#video-settings).
 
 To try a full car by yourself, choose **Island practice**. Press **M**, then **B** to start a wall run. Press **E** to take the wheel, then hold **W**. The first run leads straight to a breakable wall at Beacon Hill. Three animated passengers ride along.

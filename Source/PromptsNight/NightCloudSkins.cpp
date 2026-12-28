@@ -341,7 +341,7 @@ void UNightOnline::InstallResults(ANightPilot& Local)
         {
             Skin=&Book->Skins.Add_GetRef(FNightSkin{Item.Id,Item.Title,Item.Prompt.IsEmpty()?TEXT("From the Blender"):Item.Prompt});
             Dirty=true;
-            if(Item.Ownership==TEXT("trial"))Local.Toast(Item.Title+TEXT(" is ready in your locker."),5.);
+            if(Item.Ownership==TEXT("trial"))Local.Toast(Item.Title+TEXT(" is ready for a trial."),5.);
         }
         const int ByJob=Item.Ownership==TEXT("kept")?1:Item.Ownership==TEXT("blended")?0:-1;
         const int* Count=Acquired.Find(Item.Id);
@@ -377,10 +377,11 @@ void UNightOnline::InstallResults(ANightPilot& Local)
 void UNightOnline::DrawSkin()
 {
     if(!SignedIn() || !LocalGame() || Locked() || Saving() || Drawing || !Pilot.IsValid())return;
+    const bool WasDraw=Book->Selected==Book->Assigned();
     if(LockerReady && BlenderPick==Book->Assigned() && Book->Draw())
     {
         Pilot->RosterChanged();
-        Pilot->Toast(TEXT("Next trial   /   ")+Book->Title(Book->Selected));
+        if(!WasDraw)Pilot->Toast(TEXT("Your draw   /   ")+Book->Title(Book->Selected));
         return;
     }
     if(LockerReady && BlenderPick.IsEmpty())

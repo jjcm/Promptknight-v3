@@ -633,6 +633,14 @@ void ANightIsland::Assemble(bool All,double Seconds)
                 Batch.Shops={};
                 break;
             case 4:
+                // One slab of paved road at a time, like the ground it lies on.
+                if(Batch.Paving.IsValidIndex(Batch.PavingIndex))
+                {
+                    auto& Slab=Batch.Paving[Batch.PavingIndex++];
+                    Slab.Render(Landscape);
+                    Slab={};
+                    continue;
+                }
                 Batch.Street.Render(Landscape,TEXT("Lacquer"));
                 Batch.Street={};
                 break;

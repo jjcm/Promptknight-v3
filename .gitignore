@@ -51,6 +51,10 @@ __pycache__/
 !/Proof/Motors/
 /Proof/Motors/*
 !/Proof/Motors/Bearing.png
+!/Proof/Motors/Crests.json
+!/Proof/Motors/Crest.mp4
+!/Proof/Motors/Distance.m4a
+!/Proof/Motors/Highway.png
 !/Proof/Validation/
 /Proof/Validation/*
 !/Proof/Validation/Archive.json

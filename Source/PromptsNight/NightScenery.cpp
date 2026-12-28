@@ -475,6 +475,7 @@ void FNightLandscape::Populate()
         Port=MoveTemp(Art.Port);
         Naturalize(Canopy);
         PlantMeadow(Grass);
+        NightPaving::Lay(Paving);
     }
 }
 

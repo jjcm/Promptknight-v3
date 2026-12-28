@@ -12,6 +12,7 @@
 #include "NightTraversal.h"
 #include "Engine/World.h"
 
+void NightFieldTrips(ANightPilot& Pilot,ANightFighter& Hero,TFunctionRef<void(const TCHAR*)> Capture);
 void NightArsenalChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,TFunctionRef<void(const TCHAR*)> Capture);
 
 void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
@@ -45,6 +46,13 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
         Invoke(TEXT("practice"));
         if(!State->Practice || State->Field!=1)return Fail(TEXT("Lobby could not start a tour"));
         ++TestStep;
+        return;
+    }
+    if(TestStep==2 && (FParse::Param(FCommandLine::Get(),TEXT("NightRoads")) ||
+                       FParse::Param(FCommandLine::Get(),TEXT("NightRange"))))
+    {
+        if(State->Phase!=ENightPhase::Countdown && Hero && Hero->Armed() && !Hero->Gliding && State->Elapsed()>.76f)
+            NightFieldTrips(*this,*Hero,Capture);
         return;
     }
     if(TestStep==2 && FParse::Param(FCommandLine::Get(),TEXT("NightArsenal")))

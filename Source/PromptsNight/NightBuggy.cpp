@@ -655,7 +655,7 @@ bool ANightBuggy::SampleWheels(V Where,double Yaw,double& Height,FRotator& Slope
     // shape cast covers the whole wheelbase, including diagonal ridges
     // and the gaps between tyre contacts. Never climb a wall by probing
     // from inside it. The full chassis is swept again on the way there.
-    if(Ground>=3 && !Air)
+    if(Ground>=3 && (!Air || Height>Where.Z-175.))
     {
         const V Center(Where.X,Where.Y,Height);
         const V At=Center+Slope.RotateVector(Nose);
@@ -687,14 +687,31 @@ int ANightBuggy::ImpactDamage(double NormalSpeed,int Capacity)
     return FMath::RoundToInt(FMath::Clamp(Energy,0.,1.)*(Capacity>=4?250.:Capacity==2?226.:205.));
 }
 
+// An airborne car can strike the top of a stem while its wheels are
+// still metres above the hill. A trunk cap is not a drivable surface.
+static bool StruckStem(const FHitResult& Hit)
+{
+    const auto* Site=Cast<ANightIsland>(Hit.GetActor());
+    if(!Site || !Hit.IsValidBlockingHit())return false;
+    const int Part=Site->Breakable(Hit);
+    if(Part==INDEX_NONE)return false;
+    const auto& Panel=Site->Architecture.Panels[Part];
+    return Panel.Wild && Panel.Type==ENightPart::Timber;
+}
+
 bool ANightBuggy::ResolveImpact(const FHitResult& Hit,V Direction,float SharedSpeed)
 {
-    if(!HasAuthority() || !HasDriver() || !Hit.IsValidBlockingHit() || ImpactLock>0.f ||
-       FMath::Abs(Hit.ImpactNormal.Z)>.64)return false;
-    const V Travel=Direction*(SharedSpeed!=0.f?SharedSpeed:Pace);
+    if(!HasAuthority() || !HasDriver() || !Hit.IsValidBlockingHit() || ImpactLock>0.f)return false;
+    const bool Crown=Air && Fall<0 && Hit.ImpactNormal.Z>.64 && StruckStem(Hit);
+    if(FMath::Abs(Hit.ImpactNormal.Z)>.64 && !Crown)return false;
+    V Travel=Direction*(SharedSpeed!=0.f?SharedSpeed:Pace);
+    if(Crown)Travel.Z=Fall;
     ANightBuggy* Other=Cast<ANightBuggy>(Hit.GetActor());
     const V Relative=Other?Travel-Other->Angle.Vector().GetSafeNormal2D()*Other->Pace:Travel;
-    const double NormalSpeed=-(Relative|Hit.ImpactNormal);
+    // The top face of the stem is horizontal. The contact normal
+    // returned for an edge can follow the tilted chassis instead,
+    // cancelling most of the fall speed on alternate physics steps.
+    const double NormalSpeed=Crown?-Relative.Z:-(Relative|Hit.ImpactNormal);
     const int Damage=ImpactDamage(NormalSpeed,Capacity);
     if(Damage<=0)return false;
     bool Clear=false;
@@ -712,8 +729,8 @@ bool ANightBuggy::ResolveImpact(const FHitResult& Hit,V Direction,float SharedSp
         const int Resist=Piece.Remaining;
 #if !UE_BUILD_SHIPPING
         if(FParse::Param(FCommandLine::Get(),TEXT("NightImpactTrace")))
-            UE_LOG(LogTemp,Display,TEXT("Impact contact %d pos %.2f %.2f face %.3f %.3f distance %.3f speed %.1f shared %.1f damage %d on %d material %d"),
-                Id,Hub.X,Hub.Y,Hit.ImpactNormal.X,Hit.ImpactNormal.Y,Hit.Distance,Pace,SharedSpeed,Damage,Resist,int(Piece.Type));
+            UE_LOG(LogTemp,Display,TEXT("Impact contact %d pos %.2f %.2f face %.3f %.3f distance %.3f speed %.1f shared %.1f damage %d on %d material %d normal %.1f fall %.1f"),
+                Id,Hub.X,Hub.Y,Hit.ImpactNormal.X,Hit.ImpactNormal.Y,Hit.Distance,Pace,SharedSpeed,Damage,Resist,int(Piece.Type),NormalSpeed,Fall);
 #endif
         if(!Site->Strike(Id,Damage,Hit.ImpactPoint,Hit.ImpactNormal))return false;
         Clear=!Site->Architecture.IsLive(Id);
@@ -755,35 +772,70 @@ bool ANightBuggy::ResolveImpact(const FHitResult& Hit,V Direction,float SharedSp
     return false;
 }
 
+float ANightBuggy::TractionAt(FVector At)
+{
+    const FVector2D Pt(At);
+    // Do not give rooftops above a road the grip of the lane below.
+    if(FMath::Abs(At.Z-NightReach::Height(At.X,At.Y))>115.)return 0.f;
+    const float Dirt=.46f*(1.f-FMath::SmoothStep(165.f,416.f,NightReach::Trail(Pt)));
+    const float Paved=NightReach::Paved(Pt);
+    return FMath::Lerp(Dirt,1.f,Paved);
+}
+
 void ANightBuggy::Advance(float Dt)
 {
     const bool Stop=(Pedals&Brake)!=0 || !HasDriver();
     const float Demand=float((Pedals&Gas)!=0)-float((Pedals&Back)!=0);
     const float Wheel=float((Pedals&Right)!=0)-float((Pedals&Left)!=0);
     const float Before=Pace;
-    Steering=FMath::FInterpConstantTo(Steering,Wheel,Dt,Wheel==0?5.f:3.51f);
     if(!Air)
     {
-        if(Stop)Pace=FMath::FInterpConstantTo(Pace,0.f,Dt,HasDriver()?1870.f:2520.f);
+        Grip=TractionAt(Hub);
+#if !UE_BUILD_SHIPPING
+        if(SurfaceOverride.IsSet())Grip=SurfaceOverride.GetValue();
+#endif
+    }
+    const float Response=1.f+.49f*Grip;
+    Steering=FMath::FInterpConstantTo(Steering,Wheel,Dt,Response*(Wheel==0?5.f:3.51f));
+    if(!Air)
+    {
+        const float Cruise=FMath::Lerp(Limit,Highway,Grip);
+        if(Stop)Pace=FMath::FInterpConstantTo(Pace,0.f,Dt,HasDriver()?1870.f+1110.f*Grip:2520.f);
         else if(Demand!=0)
         {
-            // On a sustained steep climb the transmission trades road
-            // speed for traction. Ease into low gear over the existing
-            // acceleration curve, even if we arrive at full throttle.
             const float Climb=float(Angle.Vector().Z)*Demand;
             const float Gear=FMath::SmoothStep(.58f,.84f,Climb);
-            const float Max=Demand>0?FMath::Lerp(Limit,820.f,Gear):FMath::Lerp(-914.f,-588.f,Gear);
-            const float Acceleration=Pace*Demand<0?1640.f:1020.f-365.f*FMath::Clamp(Pace/Limit,0.f,1.f);
+            const float Max=Demand>0?FMath::Lerp(Cruise,820.f,Gear):FMath::Lerp(-914.f-154.f*Grip,-588.f,Gear);
+            const float Torque=(1020.f-365.f*FMath::Clamp(Pace/Cruise,0.f,1.f))*(1.f+.34f*Grip);
+            // The shoulder bleeds off speed instead of clamping the car to
+            // a lower speed limit the instant it leaves the road.
+            const bool RunOut=Pace>Max && Demand>0 && Gear<.01f;
+            const float Acceleration=Pace*Demand<0?1640.f+710.f*Grip:RunOut?423.f:Torque;
             Pace=FMath::FInterpConstantTo(Pace,Max,Dt,Acceleration);
         }
-        else Pace=FMath::FInterpConstantTo(Pace,0.f,Dt,284.f);
+        else Pace=FMath::FInterpConstantTo(Pace,0.f,Dt,284.f-99.f*Grip);
         if(FMath::Abs(Pace)>8.f && !Stop)
-            Pace=FMath::Clamp(Pace-float(Angle.Vector().Z)*Dt*547.f,-980.f,Limit);
+        {
+            const float Cap=FMath::Max(Cruise,FMath::Min(Pace,Highway));
+            Pace=FMath::Clamp(Pace-float(Angle.Vector().Z)*Dt*547.f,-980.f-Grip*157.f,Cap);
+        }
     }
-    const double TurnRate=Steering*(Stop?1.24:1.)*FMath::Clamp(Pace/696.f,-1.f,1.f)*(101.-34.*FMath::Abs(Pace/Limit));
-    const double Yaw=FRotator::NormalizeAxis(Angle.Yaw+TurnRate*(Air?.14:1.)*Dt);
+    const double Speed=FMath::Abs(Pace);
+    const double Rush=FMath::Min(1.,Speed/Limit);
+    const double TurnRate=Steering*(Stop && !Air?1.24:1.)*FMath::Clamp(Pace/696.f,-1.f,1.f)*(101.-34.*Rush+12.*Grip*Rush);
+    const double Turn=TurnRate*(Air?.12:1.)*Dt;
+    const double Yaw=FRotator::NormalizeAxis(Angle.Yaw+Turn);
+    // On soil the tires need a little time to line up with a turn. Once
+    // airborne, rotating the body cannot redirect linear momentum.
+    Slip-=float(Turn);
+    if(!Air)
+    {
+        const float Bite=FMath::Lerp(7.4f,31.f,Grip)+(1.f-float(Rush))*27.f;
+        Slip=FMath::Clamp(Slip*FMath::Exp(-Bite*Dt),-18.f,18.f);
+    }
     const FRotator Flat(0,Yaw,0);
-    V Next=Hub+Flat.Vector()*Pace*Dt;
+    const V Heading=FRotator(0,Yaw+Slip,0).Vector();
+    V Next=Hub+Heading*Pace*Dt;
     double Height=Hub.Z;
     FRotator Slope=Flat;
     float Travel[4];
@@ -796,26 +848,69 @@ void ANightBuggy::Advance(float Dt)
     // banked turn even at a large roll angle. Keep the step and wall
     // guards on built surfaces, tree trunks and unsupported edges.
     const double RiseStep=Terrain?FMath::Max(Road,FMath::Abs(Pace)*Dt*.5):FMath::Abs(Pace)*Dt*.5;
-    const bool Edge=!Terrain && (FMath::Abs(Slope.Pitch)>37. || FMath::Abs(Slope.Roll)>41.);
-    bool Block=!Air && ((Ground>=3 && Gap>36.+RiseStep) || Edge || Water || Ground<2);
+    const bool Edge=Ground>=3 && !Terrain && (FMath::Abs(Slope.Pitch)>37. || FMath::Abs(Slope.Roll)>41.);
+    const bool Unsupported=Ground<3;
+    // A grade supplies a vertical component of velocity. Relax it at
+    // gravity on a convex crest instead of conforming to each downslope
+    // sample. Terrain normals come from the same four wheel contacts
+    // on the server and predicting driver. No fixed height step or timer.
+    constexpr float Gravity=1130.f;
+    const float Tangent=Ground>=3?FMath::Clamp(float(Pace*FMath::Tan(FMath::DegreesToRadians(Slope.Pitch))),-1200.f,1090.f):0.f;
+    const float Inherited=FMath::Clamp(Fall,-1200.f,1090.f);
+    const bool Crest=Speed>865. && Inherited-Tangent>94.f &&
+        (Inherited>126.f || Tangent<-208.f) && Gap<(Inherited-42.-.5*Gravity*Dt)*Dt;
+    const bool Ledge=Unsupported || (Gap<-13.+FMath::Min(0.,Road) && Speed>210.);
+    bool Block=!Air && ((Ground>=3 && Gap>36.+RiseStep) || Edge || Water || (Unsupported && Speed<95.));
+    bool Landed=false;
+    float Compression=0.f;
     if(Block)Slope=Angle;
-    if(Air || (Gap<-13.+FMath::Min(0.,Road) && !Block))
+    if(Air || (!Block && (Crest || Ledge)))
     {
-        if(!Air)Fall=FMath::Clamp(float(Angle.Vector().Z*Pace),-350.f,628.f);
+        const float Takeoff=Air?Fall:Inherited;
         Air=true;
-        Fall=FMath::Max(-2550.f,Fall-1420.f*Dt);
-        Next.Z+=Fall*Dt;
-        if(Ground>=2 && Next.Z<=Height && Fall<=0)
+        Fall=FMath::Max(-3100.f,Takeoff-Gravity*Dt);
+        Next.Z+=.5*(Takeoff+Fall)*Dt;
+        if(!Unsupported && Next.Z<=Height+.55 && Fall<=Tangent+15.f)
         {
             Next.Z=Height;
             Air=false;
-            Spring=FMath::Clamp(Fall*.012f,-11.f,-3.f);
-            Fall=0;
+            Landed=true;
+            Compression=Tangent-Fall;
+            Spring=FMath::Clamp(-Compression*.014f,-13.f,-2.f);
+            Fall=Tangent;
         }
-        else Slope=FRotator(FMath::FInterpTo(float(Angle.Pitch),-8.f,Dt,2.7f),Yaw,Angle.Roll*.997);
+        else
+        {
+            const double Arc=FMath::RadiansToDegrees(FMath::Atan2(double(Fall)*FMath::Sign(Pace),FMath::Max(540.,Speed)));
+            const double NoseGoal=FMath::Clamp(Arc*.68,-29.,28.);
+            const double FlightPitch=FMath::Lerp(Angle.Pitch,NoseGoal,1.-FMath::Exp(-4.35*Dt));
+            const double FlightRoll=Angle.Roll*FMath::Exp(-1.24*Dt);
+            // Bring the wheels parallel to the landing before a bumper
+            // can touch down. Estimate time to contact relative to the
+            // grade, even when the car is still climbing. Require all
+            // four traces on island terrain to exclude walls and roofs.
+            const double Closing=Tangent-Fall;
+            double Settle=0.;
+            if(Terrain && Closing>0.)
+            {
+                const double Room=FMath::Max(0.,Next.Z-Height);
+                const double Remaining=2.*Room/(FMath::Sqrt(Closing*Closing+2.*Gravity*Room)+Closing);
+                const double Weight=1.-FMath::SmoothStep(.025,.24,Remaining);
+                Settle=1.-FMath::Pow(1.-Weight,Dt*17.);
+            }
+            Slope.Pitch=FMath::Lerp(FlightPitch,Slope.Pitch,Settle);
+            Slope.Roll=FMath::Lerp(FlightRoll,Slope.Roll,Settle);
+        }
     }
-    else if(!Block)Next.Z=Height;
-    const double LeanLimit=Terrain?64.:39.;
+    else if(!Block)
+    {
+        Next.Z=Height;
+        // Let short changes of grade unload the suspension before they
+        // separate the tires. On smooth roads Fall follows road velocity.
+        Fall=Speed<865.?Tangent:FMath::Max(Tangent,Inherited-Gravity*Dt);
+        if(Gap>0. && Tangent<=0.f && FMath::Abs(Gap)>24.)Fall=Tangent;
+    }
+    const double LeanLimit=Terrain || Air?64.:39.;
     Slope.Pitch=FMath::Clamp(Slope.Pitch,-LeanLimit,LeanLimit);
     Slope.Roll=FMath::Clamp(Slope.Roll,-LeanLimit,LeanLimit);
     const V Start=Hub+Angle.RotateVector(Nose),End=Next+Slope.RotateVector(Nose);
@@ -846,7 +941,8 @@ void ANightBuggy::Advance(float Dt)
     if(!Block && Sweep(End))
     {
         // A shallow tire brush on a ramp is suspension contact, not an impact.
-        Block=Hit.bStartPenetrating || !Hit.IsValidBlockingHit() || Hit.ImpactNormal.Z<.77;
+        Block=Hit.bStartPenetrating || !Hit.IsValidBlockingHit() || Hit.ImpactNormal.Z<.77 ||
+            (Air && Fall<0.f && StruckStem(Hit));
     }
     UntilHit=FMath::Max(0.f,UntilHit-Dt);
     ImpactLock=FMath::Max(0.f,ImpactLock-Dt);
@@ -872,7 +968,7 @@ void ANightBuggy::Advance(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("Impact recheck %d panel %d edge %.3f aligned %.3f same %d"),K,Index,Hit.Distance-Contact,Face|Hit.ImpactNormal,int(Same));
             }
 #endif
-            if(!ResolveImpact(Hit,Flat.Vector(),Same?Incoming:0.f))break;
+            if(!ResolveImpact(Hit,Heading,Same?Incoming:0.f))break;
             const double Fraction=Hit.Time+(1.-Hit.Time)*FMath::Clamp(double(FMath::Abs(Pace)/FMath::Max(1.f,FMath::Abs(StartPace))),0.,1.);
             Next=FMath::Lerp(Hub,Next,Fraction);
             const V Check=Next+Slope.RotateVector(Nose);
@@ -888,7 +984,7 @@ void ANightBuggy::Advance(float Dt)
         {
             const auto* Land=Cast<ANightIsland>(Hit.GetActor());
             FirstBlock=Land?Land->Breakable(Hit):INDEX_NONE;
-            BlockSpeed=-(Flat.Vector()*Pace|Hit.ImpactNormal);
+            BlockSpeed=-(Heading*Pace|Hit.ImpactNormal);
         }
         if(FMath::Abs(Before)>480.f && FParse::Param(FCommandLine::Get(),TEXT("NightSlopeTrace")))
         {
@@ -898,6 +994,8 @@ void ANightBuggy::Advance(float Dt)
         }
 #endif
         Pace=FMath::Abs(Before)>267.f?-Before*.116f:0.f;
+        Slip=0;
+        if(!Air)Fall=0.f;
         if(HasAuthority() && FMath::Abs(Before)>954.f && UntilHit<=0 && Driver)
         {
             UntilHit=.61f;
@@ -919,7 +1017,8 @@ void ANightBuggy::Advance(float Dt)
         return;
     }
     for(int K=0;K<4;++K)Shocks[K]=FMath::FInterpTo(Shocks[K],Air?-9.f:Travel[K],Dt,18.f);
-    Spring=FMath::FInterpTo(Spring,FMath::Clamp(float(-Gap)*.34f,-5.f,5.f),Dt,13.f);
+    if(Landed)Touchdown=FMath::Max(Touchdown,Compression);
+    if(!Landed)Spring=FMath::FInterpTo(Spring,Air?2.f:FMath::Clamp(float(-Gap)*.34f,-5.f,5.f),Dt,13.f);
     Hub=Next;
     Angle=Slope;
 }
@@ -930,6 +1029,7 @@ void ANightBuggy::SendFrame()
     Motor.Angle=Angle;
     Motor.Speed=FMath::RoundToInt(Pace);
     Motor.Fall=FMath::RoundToInt(Fall);
+    Motor.Slip=FMath::RoundToInt(Slip*100.f);
     Motor.Steer=FMath::RoundToInt(Steering*100);
     Motor.Keys=Pedals;
     Motor.Air=Air;
@@ -945,6 +1045,7 @@ void ANightBuggy::OnRep_Motor()
     Angle=Motor.Angle;
     Steering=Motor.Steer*.01f;
     Fall=Motor.Fall;
+    Slip=Motor.Slip*.01f;
     Air=Motor.Air;
     if(!Predict)Pedals=Motor.Keys;
     if(HasDriver() && Ready)
@@ -1050,8 +1151,30 @@ void ANightBuggy::Present(float Dt)
 {
     auto* Player=GetWorld()->GetFirstPlayerController();
     auto* Target=Player?Player->GetViewTarget():nullptr;
+    // Consume once per presentation, even if several physics substeps or
+    // a prediction correction contributed the same ground contact.
+    const float Force=FMath::SmoothStep(360.f,1740.f,Touchdown);
+    Touchdown=0.f;
+    LandingCooldown=FMath::Max(0.f,LandingCooldown-Dt);
     if(!Target)return;
     const double Distance=V::Dist(GetActorLocation(),Target->GetActorLocation());
+    if(Force>.015f && LandingCooldown<=0.f && UntilHit<=0.f && Distance<5200.)
+    {
+        LandingCooldown=.42f;
+        if(auto* Sounds=GetWorld()->GetSubsystem<UNightSound>())
+            Sounds->At(Driver,TEXT("MotorBump"),Hub,.12f+.47f*Force,.87f-.16f*Force);
+        if(auto* FX=GetWorld()->GetSubsystem<UNightFX>(); FX && Force>.1f && Grip<.94f)
+        {
+            const int Region=NightReach::Climate(FVector2D(Hub)).Region();
+            const uint32 Soil=Region==1?0xe4f8ff:Region==4?0xe4b479:Region==6?0xeedaba:0xbb9b70;
+            for(int I=0;I<4;++I)
+            {
+                const V At=GetActorTransform().TransformPosition(NightCabin::Axle(Capacity,I)+V(0,0,Shocks[I]-35.));
+                FX->Burst(At,(GetActorUpVector()+GetActorRightVector()*(I%2?.72:-.72)).GetSafeNormal(),
+                    2+FMath::RoundToInt(6.f*Force),Soil,115.f+108.f*Force,2.5f+Force,.28f+.16f*Force);
+            }
+        }
+    }
     if(!Paint && Distance<41800.)Dress();
     if(!Paint)return;
     const bool Show=Distance<43000.;
@@ -1108,7 +1231,7 @@ void ANightBuggy::Present(float Dt)
     }
     if(!Show && Engine.IsEmpty())return;
     Rev(Dt,Distance);
-    const float Ratio=FMath::Abs(Pace/Limit);
+    const float Ratio=FMath::Min(1.f,FMath::Abs(Pace/Limit));
     Spin=FMath::Fmod(Spin-Pace*Dt/40.f,2.f*PI);
     const FRotator Lean=NightCabin::Roll(Steering,Ratio);
     Handwheel->SetRelativeLocationAndRotation(NightCabin::Hub+NightCabin::Station(Capacity,0),NightCabin::Turn(Steering));
@@ -1157,8 +1280,9 @@ void ANightBuggy::Rev(float Dt,double Range)
     const float Mix=Quiet*(Book?Book->Volume:.78f);
     const float SpeedMix=FMath::Clamp(FMath::Abs(Pace)/Limit,0.f,1.f);
     const float Effort=(Pedals&(Gas|Back))?.087f:0.f;
-    const float Gain[]={.38f-.255f*SpeedMix,.32f*SpeedMix+Effort,Air?0.f:.19f*SpeedMix};
-    const float Tone[]={.79f+.605f*SpeedMix+Effort,.69f+.712f*SpeedMix+Effort,.77f+.49f*SpeedMix};
+    const float Gain[]={.38f-.255f*SpeedMix,.32f*SpeedMix+Effort,Air?0.f:(.19f-.08f*Grip)*SpeedMix};
+    const float FreeWheel=Air?.115f:0.f;
+    const float Tone[]={.79f+.605f*SpeedMix+Effort,.69f+.712f*SpeedMix+Effort+FreeWheel,.77f+.49f*SpeedMix+.12f*Grip};
     for(int I=0;I<Engine.Num();++I)
     {
         auto* Loop=Engine[I].Get();

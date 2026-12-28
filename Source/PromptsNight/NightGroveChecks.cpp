@@ -82,11 +82,11 @@ void ANightPilot::TestGrove(float Dt,const FString& Cast)
             if(!Piece.Wild || Piece.Type!=ENightPart::Timber || !Piece.Group.IsValid())continue;
             const UStaticMesh* Mesh=Piece.Group->GetStaticMesh();
             if(!Mesh || Mesh->GetName()!=Name)continue;
-            const double Height=B.Extent.Z/194.;
+            const double Height=B.Extent.Z/NightNature::StemHalf(Role/10,Role%10);
             const auto* Shapes=Piece.Group.Get();
             const auto Bounds=Mesh->GetBoundingBox();
             const double Crown=FMath::Max(256.,Bounds.Max.Z*Height);
-            const FVector Base=B.Center-FVector(0,0,125.*Height);
+            const FVector Base=B.Center-FVector(0,0,B.Extent.Z-NightNature::StemRoot*Height);
             const double Score=ANightIsland::Normal(Base.X,Base.Y).Z-.174*FMath::Abs(1.05-Height);
             if(Score<Grade)continue;
             const bool Close=FParse::Param(Cmd,TEXT("NightTrunk"));
@@ -117,11 +117,11 @@ void ANightPilot::TestGrove(float Dt,const FString& Cast)
                     if(!Tree.Wild || Tree.Type!=ENightPart::Timber || !Tree.Group.IsValid())continue;
                     const UStaticMesh* CrownMesh=Tree.Group->GetStaticMesh();
                     if(!CrownMesh)continue;
-                    const double Scale=Other.Extent.Z/194.;
+                    const FVector Foot=ANightIsland::At(Other.Center.X,Other.Center.Y);
+                    const double Scale=(Foot.Z-Other.Center.Z+Other.Extent.Z)/NightNature::StemRoot;
                     const auto Box=CrownMesh->GetBoundingBox();
                     const double Span=Scale*FMath::Max(Box.GetExtent().X,Box.GetExtent().Y);
                     const double H=Scale*Box.Max.Z;
-                    const FVector Foot=Other.Center-FVector(0,0,125.*Scale);
                     const FVector Near=FMath::ClosestPointOnSegment(Foot+FVector(0,0,.68*H),Eye,Center);
                     if(Near.Z<Foot.Z+.31*H || Near.Z>Foot.Z+H+40.)continue;
                     if(FVector::DistSquared2D(Near,Foot)<FMath::Square(Span+122.)){InsideLeaves=true;break;}

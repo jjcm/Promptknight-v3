@@ -1,4 +1,5 @@
 #include "NightCartography.h"
+#include "NightPaving.h"
 #include "NightDestinations.h"
 #include "NightRules.h"
 #include "TextureResource.h"
@@ -19,6 +20,8 @@ static const C Shallow=Print(0x86e2c6),Lagoon=Print(0x2c9fa8),Deep=Print(0x14517
 static const C Foam=Print(0xe3fff2),Shoreline=Print(0x17505f),Dust=Print(0xf2dcab),Clay=Print(0xd9a468),Kerb=Print(0x59513f);
 static const C Dusk=Print(0x1f5a6b),Dawn=Print(0xfff3b8),Rim=Print(0x0d102c),Outline=Print(0x33263f);
 static const C Cream=Print(0xfff1d3),Gold=Print(0xffc65c);
+// A paved road: tar between its pale shoulders, and the warm line down its middle.
+static const C Tarmac=Print(0x4c4a66),Amber=Print(0xf3b24f);
 // These four multiply the ground instead of covering it.
 static const C Gloom(.3f,.33f,.56f),Bower(.46f,.6f,.54f),Inkwell(.42f,.46f,.6f),Crag(.36f,.36f,.5f);
 // Towards the afternoon sun, and the top left of the page.
@@ -89,7 +92,7 @@ struct FGlaze
 
 struct FNode
 {
-    float Height=0,North=0,East=0,Rise=0,Shore=0,Lane=0,Wash=0,Grove=0,Red=0,Green=0,Blue=0;
+    float Height=0,North=0,East=0,Rise=0,Shore=0,Lane=0,Paved=0,Wash=0,Grove=0,Red=0,Green=0,Blue=0;
     float Slope() const {return FMath::Sqrt(North*North+East*East);}
     // Woods deepen the ground they stand on, so their reach shows at any size.
     C Soil() const {return C(Red,Green,Blue)*FMath::Lerp(C::White,Bower,.65f*Grove);}
@@ -118,6 +121,8 @@ struct FSurvey
                 FNode& Site=Nodes[I*Side+J];
                 Site.Height=float(ANightIsland::Height(Q.X,Q.Y));
                 Site.Lane=ANightIsland::RoadDistance(Q);
+                // Asphalt is measured as far as the painter may ask between two nodes, and no further.
+                Site.Paved=float(NightPaving::Stray(Q,1500.+1.5*Step));
                 Site.Wash=float(.5*(sin(Q.X*2.13e-4+2.3*sin(Q.Y*1.31e-4+.7))+sin(Q.Y*2.96e-4-1.9*sin(Q.X*1.86e-4))));
                 const FColor Ground=NightReach::Climate(Q).Paint.ToFColor(true);
                 Site.Red=Ground.R/255.f;
@@ -156,6 +161,7 @@ struct FSurvey
         Site.Rise=Mix(&FNode::Rise);
         Site.Shore=Mix(&FNode::Shore);
         Site.Lane=Mix(&FNode::Lane);
+        Site.Paved=Mix(&FNode::Paved);
         Site.Wash=Mix(&FNode::Wash);
         Site.Grove=Mix(&FNode::Grove);
         Site.Red=Mix(&FNode::Red);
@@ -289,8 +295,9 @@ private:
 static double Carriage(double Em){return FMath::Max(330.,1.15*Em);}
 
 // Bare ground and open water at one spot. Em is the ground under one design
-// unit where the sheet is read, and every line is cut to it.
-static C Paint(const FNode& Site,Point Q,double Em,double Pixel)
+// unit where the sheet is read, and every line is cut to it. Slack is how far
+// the survey can be out between two of its nodes.
+static C Paint(const FNode& Site,Point Q,double Em,double Pixel,double Slack)
 {
     auto Cover=[Pixel](double Inside){return FMath::Clamp(Inside/Pixel+.5,0.,1.);};
     auto Pen=[&Cover](double Half,double Gap){return float(Cover(Half-Gap)-Cover(-Half-Gap));};
@@ -350,6 +357,19 @@ static C Paint(const FNode& Site,Point Q,double Em,double Pixel)
         const C Track=FMath::Lerp(Dust,Clay,.85f*Pale)*FMath::Lerp(C::White,Gloom,.4f*Shade);
         Tone=FMath::Lerp(Tone,Kerb,FMath::Lerp(.55f,.8f,Pale)*float(Cover(Half+FMath::Lerp(.5,.75,double(Pale))*Em-Site.Lane)));
         Tone=FMath::Lerp(Tone,Track,float(Cover(Half-Site.Lane)));
+        // The paved roads are drawn over the dirt they were laid on: tar at its true width for
+        // as long as that can be followed, between shoulders of the same pale earth, with a warm
+        // line down the middle. They show on dark ground by the shoulders and on pale by the tar.
+        // The survey is too coarse to draw a centre line from, so it only says where to measure.
+        const double Deck=FMath::Max(.5*NightPaving::Width,.74*Half),Verge=Deck+.6*Em;
+        if(Site.Paved<Verge+Slack)
+        {
+            const double Off=NightPaving::Stray(Q,Verge+Pixel);
+            const C Tar=Tarmac*FMath::Lerp(C::White,Gloom,.4f*Shade);
+            Tone=FMath::Lerp(Tone,Track,float(Cover(Verge-Off)));
+            Tone=FMath::Lerp(Tone,Tar,.94f*float(Cover(Deck-Off)));
+            Tone=FMath::Lerp(Tone,Amber,.9f*Pen(.13*Em,Off));
+        }
     }
     return FMath::Lerp(Tone,Shoreline,.94f*Pen((.71+.2*Site.Wash)*Em,FMath::Abs(Site.Shore)));
 }
@@ -408,7 +428,7 @@ static void Ground(FStrip& Strip,const FSurvey& Survey)
             uint32 Speck=(uint32(Strip.First+I)*73856093u)^(uint32(J)*19349663u);
             Speck=(Speck^(Speck>>13))*0x5bd1e995u;
             const Point Q=Strip.Place(Strip.First+I,J);
-            C Tone=Paint(Survey.At(Q),Q,Strip.Em,Strip.Pixel);
+            C Tone=Paint(Survey.At(Q),Q,Strip.Em,Strip.Pixel,1.5*Survey.Step);
             Tone*=.994f+.012f*float(Speck>>24)/255.f;
             Tone.A=1;
             Strip.Rows[I*Strip.Side+J]=Tone.ToFColor(false);

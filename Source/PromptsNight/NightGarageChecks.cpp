@@ -137,7 +137,7 @@ struct FNightMotorCourse
         if(Wings<0 || Wings>32)return false;
         const int Lanes=2*Wings+1;
         const int PassCases=RunsPerTrack*Lanes*2;
-        // The two outer spruce stands end below y=864 m. Separately
+        // The two outer tree stands end below y=864 m. Separately
         // exercise the open steeper shoulders above them, including
         // cold starts on the side slope at the crest.
         const V PassFoot=NightDestinations::SnowFoot+(Crown?V(925.,7400.,0.):V::ZeroVector);
@@ -256,7 +256,7 @@ struct FNightMotorCourse
             const bool Stone=Lane<0 && (Lane!=-8 || J<PassCases/2);
             int Part=Car->FirstBlock.Get(INDEX_NONE);
             const auto& Panels=Land->Architecture.Panels;
-            // Only the outer eastern lane runs through a 155 HP spruce.
+            // Only the outer eastern lane runs through a 155 HP birch.
             // Full forward speed must break its trunk. Reversing into it
             // and hitting heavier trees or rocks must still stop the car.
             const bool FellTree=Scenery && Lane==8 && !Reverse;
@@ -288,7 +288,7 @@ struct FNightMotorCourse
             Hero->Destroy();
             Car->Destroy();
             // Each replay starts with the same undamaged obstacle course.
-            // Two consecutive fast runs can otherwise destroy the spruce
+            // Two consecutive fast runs can otherwise destroy the birch
             // or rock and leave the other clocks with an empty lane.
             if(!Match->Damage.Indices.IsEmpty())
             {
@@ -1103,6 +1103,35 @@ struct FNightMotorCourse
                 for(auto* F:Party)F->Destroy();
                 Car->Destroy();
             }
+            // The same lane and steering input with each tire surface. This
+            // isolates handling from hill gradients and placement variance.
+            double LastTop=0.,LastBrake=1.e9,LastLag=1.e9;
+            for(float Traction:{0.f,.46f,1.f})
+            {
+                const V Begin(-17700,-5100,2);
+                Car=World->SpawnActor<Motor>(Origin+Begin,FRotator::ZeroRotator);
+                Hero=Spawn(Begin+V(0,-182,88.2));
+                Check(Car->Board(*Hero),TEXT("traction entry"));
+                Car->SurfaceOverride=Traction;
+                Step(4*Hz,Motor::Gas);
+                const double Cruise=Car->Pace;
+                Check(Cruise>LastTop+200. && !Car->Air && Car->HP==Motor::MaxHP,TEXT("faster on firmer roads"));
+                Car->Pace=1720.f;
+                const auto BeginBrake=Car->Hub;
+                Step(2*Hz,Motor::Brake);
+                const double StopDist=V::Dist2D(BeginBrake,Car->Hub);
+                Check(StopDist<LastBrake-40. && FMath::Abs(Car->Pace)<1.f && !Car->Air,TEXT("shorter stops on road"));
+                Car->Pace=1740.f;
+                Step(Hz/2,Motor::Gas|Motor::Right);
+                const double Lag=FMath::Abs(Car->Slip);
+                Check(Lag<LastLag && Lag>.3 && Car->Angle.Yaw>9.,TEXT("cornering grip"));
+                UE_LOG(LogTemp,Display,TEXT("Traction %d Hz grip %.2f cruise %.1f km/h stop %.2f m sideslip %.2f degrees"),
+                    Hz,Traction,Cruise*.036,StopDist*.01,Lag);
+                LastTop=Cruise;LastBrake=StopDist;LastLag=Lag;
+                Car->Leave(true);
+                Hero->Destroy();
+                Car->Destroy();
+            }
             // Full throttle from flat ground, including the two axle
             // transitions at the foot and the crest of each grade.
             for(double Degrees:{8.,16.,21.,26.,31.,35.})
@@ -1138,6 +1167,33 @@ struct FNightMotorCourse
                         Degrees,Hz,Reverse?1:0,Samples,Least,Car->Hub.X-Origin.X-Approach.X,Car->Hub.Z-Origin.Z,Shoulder.Z,Car->HP);
                     Check(Samples>0 && Least>(Reverse?286.:780.) && Car->Hub.X>Origin.X+Shoulder.X+270. &&
                         Car->Hub.Z>Origin.Z+Shoulder.Z-6. && Car->HP==Motor::MaxHP,TEXT("seamless uphill"));
+                    if(!Reverse)
+                    {
+                        const double Initial=Car->Pace;
+                        double AirTime=0.,Peak=Car->Hub.Z-Origin.Z-Shoulder.Z;
+                        double StartX=Car->Hub.X;
+                        bool Coast=true;
+                        int Hops=Car->Air?1:0;
+                        for(int I=0;I<3*Hz && Car->Hub.X<Origin.X+Shoulder.X+6150.;++I)
+                        {
+                            const bool Free=Car->Air;
+                            const float In=Car->Pace;
+                            Step(1,Free?Motor::Brake:Motor::Gas);
+                            if(Car->Air)
+                            {
+                                if(!Free)++Hops;
+                                else Coast&=FMath::IsNearlyEqual(Car->Pace,In,.05f);
+                                AirTime+=Dt;
+                                Peak=FMath::Max(Peak,Car->Hub.Z-Origin.Z-Shoulder.Z);
+                            }
+                            else if(Free)break;
+                        }
+                        UE_LOG(LogTemp,Display,TEXT("Flight %.0f deg at %d Hz, %.2f s remaining, %.2f m high, %.2f m travel, %d hops, hp %d"),
+                            Degrees,Hz,AirTime,Peak*.01,(Car->Hub.X-StartX)*.01,Hops,Car->HP);
+                        if(Degrees>=16.)Check(Hops==1 && Peak>42. && AirTime>.14 && Coast,TEXT("ballistic crest"));
+                        Check(!Car->Air && FMath::Abs(Car->Hub.Z-Origin.Z-Shoulder.Z-2.)<3.5 &&
+                              Car->Pace>Initial*.75 && Car->HP==Motor::MaxHP,TEXT("controlled landing"));
+                    }
                     Car->Leave(true);
                     Hero->Destroy();
                     Car->Destroy();
