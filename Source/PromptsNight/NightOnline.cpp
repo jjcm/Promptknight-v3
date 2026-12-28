@@ -10,6 +10,7 @@
 #include "Interfaces/IHttpResponse.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Misc/FileHelper.h"
+#include "Misc/NetworkVersion.h"
 #include "Engine/World.h"
 
 using namespace NightRemote;
@@ -26,6 +27,11 @@ FString FNightReply::Error() const
 void UNightOnline::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
+    // 0.5.1 only changes presentation and host decisions. Keep wire 2's
+    // native UE handshake so friends can patch between games independently.
+    // Explicit opt-in: future versions do not inherit this compatibility.
+    if(FNetworkVersion::GetProjectVersion()==TEXT("0.5.1"))
+        FNetworkVersion::SetProjectVersion(TEXT("0.5.0"));
     Collection.InitializeDependency<UNightBook>();
     Book=GetGameInstance()->GetSubsystem<UNightBook>();
 }

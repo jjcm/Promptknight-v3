@@ -15,11 +15,34 @@ namespace NightBots
     // Close enough to call an errand done.
     constexpr double Arrival=280.;
 
+    // Make the choice once per low-health spell. Rolling on every hit or
+    // planning tick would make almost every wounded bot eventually run.
+    struct FRecovery
+    {
+        static constexpr int Low=40;
+        bool Rolled=false;
+        float Until=-1.f,Replan=-1.f,Wait=-1.f,LastHit=-1.f;
+        FVector FireFrom=FVector::ZeroVector,Hide=FVector::ZeroVector;
+        TWeakObjectPtr<ANightSupply> Medicine;
+
+        bool Decide(int HP,float T,FRandomStream& Dice)
+        {
+            if(HP>Low){*this=FRecovery();return false;}
+            if(!Rolled)
+            {
+                Rolled=true;
+                if(Dice.FRand()<.5f)Until=T+8.5f;
+            }
+            return T<Until;
+        }
+    };
+
     // What a rival keeps in mind from one plan to the next, besides the trip
     // it is on. Only the host has these, and they go when the pawn does.
     struct FNotes
     {
         // Rooms and loot it couldn't get to, and when to think of them again.
+        FRecovery Escape;
         TMap<int,float> Shut;
         TMap<FObjectKey,float> Spurned;
         // Lots it has been to or set out for.
@@ -200,42 +223,178 @@ namespace NightBots
         const double R=FMath::Max(32.f,Zone.NextRadius)*Dice.FRandRange(.07f,.83f);
         return Land.SafeAt(Zone.Next+FVector2D(cos(A),sin(A))*R,57,Dice);
     }
-    // Somewhere to go, as a player would choose it from the map. Close yards
-    // come before distant ones, more or less, and those ahead before those
-    // behind. It never calls twice, and knows nothing of what is inside.
-    static FVector NextErrand(FNotes& Notes,const ANightIsland& Land,const FNightCircle& Zone,FVector Here,FVector Ahead,FRandomStream& Dice)
+    static double NearestPlayer(FVector Point,TConstArrayView<FVector> Players)
+    {
+        double Closest=DBL_MAX;
+        for(const FVector& Player:Players)
+            Closest=FMath::Min(Closest,FVector::DistSquared2D(Point,Player));
+        return Closest;
+    }
+    // A map decision, not a target. Roll two independent headings, find a
+    // plausible stop on each, then keep the one nearer any living player.
+    // Neither the human nor the discarded stop goes into the bot's memory.
+    static FVector NextErrand(FNotes& Notes,const ANightIsland& Land,const FNightCircle& Zone,FVector Here,
+                              FVector Ahead,FRandomStream& Dice,TConstArrayView<FVector> Players)
     {
         const auto& Lots=NightReach::Lots();
         const double Within=FMath::Max(0.,Zone.NextRadius*.9-600.);
-        // From the air, the lot right below is as good as any.
         const bool Aloft=Here.Z-ANightIsland::Height(Here.X,Here.Y)>1500.;
-        int Choice=INDEX_NONE;
-        double Least=DBL_MAX;
-        for(int I=0;I<Lots.Num();++I)
+        const bool Compare=!Players.IsEmpty() && !Aloft;
+        struct FStop
         {
-            const FVector2D Yard(Lots[I].Origin);
-            if(FVector2D::Distance(Yard,Zone.Next)>Within || Notes.Calls.Contains(I))continue;
-            const FVector2D Way=Yard-FVector2D(Here);
-            const double Range=Way.Size();
-            if(!Aloft && Range<Lots[I].Radius+400.)
+            int Lot=INDEX_NONE;
+            FVector At=FVector::ZeroVector;
+        };
+        auto Roll=[&](int Skip)
+        {
+            FStop Pick;
+            FVector2D Bearing(Ahead);
+            if(Compare)
             {
-                Notes.Calls.Add(I);
-                continue;
+                const double A=Dice.FRandRange(-PI,PI);
+                Bearing=FVector2D(cos(A),sin(A));
             }
-            // Towns and halls draw more of a crowd than houses. A camp, at 20
-            // to 27, has a single cache by the fire.
-            const int Kind=Lots[I].Kind;
-            const double Draw=Kind<8?1.:Kind>=20 && Kind<28?1.6:.8;
-            const double Score=Range*Draw*Dice.FRandRange(.7f,1.45f)*(1.15-.35*(Way.GetSafeNormal()|FVector2D(Ahead)));
-            if(Score<Least){Least=Score;Choice=I;}
+            double Least=DBL_MAX;
+            for(int I=0;I<Lots.Num();++I)
+            {
+                const FVector2D Yard(Lots[I].Origin);
+                if(I==Skip || FVector2D::Distance(Yard,Zone.Next)>Within || Notes.Calls.Contains(I))continue;
+                const FVector2D Way=Yard-FVector2D(Here);
+                const double Range=Way.Size();
+                if(!Aloft && Range<Lots[I].Radius+400.)
+                {
+                    Notes.Calls.Add(I);
+                    continue;
+                }
+                // Prefer nearby towns and halls to lone houses and camps.
+                const int Kind=Lots[I].Kind;
+                const double Draw=Kind<8?1.:Kind>=20 && Kind<28?1.6:.8;
+                const double Align=Way.GetSafeNormal()|Bearing;
+                const double Score=Range*Draw*Dice.FRandRange(.7f,1.45f)*(1.15-(Compare?.72:.35)*Align);
+                if(Score<Least){Least=Score;Pick.Lot=I;}
+            }
+            if(Pick.Lot==INDEX_NONE)Pick.At=Ramble(Land,Zone,Dice);
+            else
+            {
+                const auto& Lot=Lots[Pick.Lot];
+                const FVector2D Front=FVector2D(Lot.Origin)+FVector2D(cos(Lot.Yaw),sin(Lot.Yaw))*(Lot.Radius*.8);
+                const FVector2D Gate=Land.Footpaths.Destination(Front);
+                Pick.At=ANightIsland::At(Gate.X,Gate.Y);
+            }
+            return Pick;
+        };
+        FStop Choice=Roll(INDEX_NONE);
+        if(Compare)
+        {
+            const FStop Other=Roll(Choice.Lot);
+            if(NearestPlayer(Other.At,Players)<NearestPlayer(Choice.At,Players))Choice=Other;
         }
-        if(Choice==INDEX_NONE)return Ramble(Land,Zone,Dice);
-        Notes.Calls.Add(Choice);
-        // Come up the path to its front. The middle of a lot is mostly roof.
-        const auto& Lot=Lots[Choice];
-        const FVector2D Front=FVector2D(Lot.Origin)+FVector2D(cos(Lot.Yaw),sin(Lot.Yaw))*(Lot.Radius*.8);
-        const FVector2D Gate=Land.Footpaths.Destination(Front);
-        return ANightIsland::At(Gate.X,Gate.Y);
+        if(Choice.Lot!=INDEX_NONE)Notes.Calls.Add(Choice.Lot);
+        return Choice.At;
+    }
+    // Evaluate against the last shot/visible enemy, never a live through-
+    // wall track. Moving pawns and loot are not reliable cover.
+    static bool Sheltered(const ANightFighter& Who,FVector FireFrom,FVector Feet)
+    {
+        const FCollisionQueryParams Q(SCENE_QUERY_STAT(RivalCover),false,&Who);
+        const FCollisionObjectQueryParams Fixed(ECC_WorldStatic);
+        for(const double Height:{92.,148.})
+            if(!Who.GetWorld()->LineTraceTestByObjectType(FireFrom,Feet+FVector(0,0,Height),Fixed,Q))return false;
+        return true;
+    }
+    static FVector FindCover(ANightFighter& Who,ANightMode& Host,ANightIsland& Land,const FNightCircle& Zone,
+                             FRecovery& Escape,FVector Feet)
+    {
+        const FVector Away=MoveTo(Escape.FireFrom,Feet);
+        const float Tempo=Host.Match->Tempo;
+        const double Gap=FVector::Dist2D(Feet,Escape.FireFrom);
+        Escape.Medicine.Reset();
+        // Reachable healing drops are worth a short detour. The regular
+        // pickup and use actions still check range, line of sight and stock.
+        if(!Who.Tonics)
+        {
+            double Cost=DBL_MAX;
+            for(ANightSupply* Drop:Host.Items)
+            {
+                if(!IsValid(Drop) || Drop->Kind!=NightRules::Tonic || Drop->InFlight() || !Who.CanTake(*Drop))continue;
+                const FVector At=Drop->GetActorLocation();
+                const double Length=FVector::Dist2D(Feet,At);
+                if(Length>1470. || FMath::Abs(At.Z-Feet.Z)>210. || !Timely(Zone,At,Length/350.+3.,Tempo) ||
+                   FVector::Dist2D(Escape.FireFrom,At)<Gap-185. ||
+                   !Clear(&Who,Who.AimOrigin(),At+FVector(0,0,50)))continue;
+                const double Price=Length+(Sheltered(Who,Escape.FireFrom,At)?0.:720.);
+                if(Price<Cost){Cost=Price;Escape.Medicine=Drop;}
+            }
+            if(auto* Drop=Escape.Medicine.Get())return Drop->GetActorLocation();
+        }
+        // Sample the island's traversable ground on both sides of the
+        // escape route. A real sight break beats open ground at any range.
+        const double Side=(Who.GetActorRightVector()|Away)<0.?-1.:1.;
+        double Least=DBL_MAX;
+        FVector Choice=Feet;
+        for(const double Span:{455.,965.,1540.})
+        {
+            for(const double Turn:{25.,-25.,60.,-60.,96.,-96.,123.,-123.,0.})
+            {
+                const FVector Travel=Away.RotateAngleAxis(Turn*Side,FVector::UpVector);
+                const FVector2D P=Land.Footpaths.Destination(FVector2D(Feet+Travel*Span));
+                const FVector Foot=ANightIsland::At(P.X,P.Y);
+                const double Distance=FVector::Dist2D(Foot,Feet);
+                if(Distance<185. || Distance>1820. || Foot.Z<34. ||
+                    FMath::Abs(Foot.Z-Feet.Z)>.68*Distance+55. || !Timely(Zone,Foot,Distance/370.+3.,Tempo))continue;
+                const double Gain=FVector::Dist2D(Foot,Escape.FireFrom)-Gap;
+                const bool Hidden=Sheltered(Who,Escape.FireFrom,Foot);
+                if(!Hidden && Gain<.25*Distance)continue;
+                const double Score=Hidden?Distance-.29*Gain:4500.-Gain+FMath::Abs(FMath::Abs(Turn)-42.)*5.;
+                if(Score<Least){Least=Score;Choice=Foot;}
+            }
+            if(Least<2100.)break;
+        }
+        return Choice;
+    }
+    static bool Recover(ANightFighter& Who,ANightMode& Host,ANightIsland& Land,const FNightCircle& Zone,
+                        FRecovery& Escape,ANightFighter* Seen,float T,bool Balked,FVector& Goal)
+    {
+        const FVector Feet=Who.GetCharacterMovement()->GetActorFeetLocation();
+        ANightFighter* Source=T-Who.HitAt<1.f?Who.Threat.Get():nullptr;
+        if(Escape.LastHit!=Who.HitAt || Escape.FireFrom.IsZero())
+        {
+            const ANightFighter* Enemy=Source?Source:Seen;
+            if(!Enemy)return false;
+            Escape.FireFrom=Enemy->AimOrigin();
+            Escape.LastHit=Who.HitAt;
+            Escape.Replan=Escape.Wait=-1.f;
+        }
+        if(Seen)Escape.FireFrom=Seen->AimOrigin();
+        if(auto* Drop=Escape.Medicine.Get();Drop && AtHand(&Who,Drop))
+        {
+            Who.Pickup(Drop);
+            Escape.Medicine.Reset();
+            Escape.Replan=-1.f;
+        }
+        if(!Seen && Sheltered(Who,Escape.FireFrom,Feet))
+        {
+            if(Escape.Wait<0)Escape.Wait=T;
+            if(Who.Tonics>0)
+            {
+                Goal=Feet;
+                if(T-Who.HitAt>.38f)Who.Heal();
+                return true;
+            }
+            // With no Nectar, duck out of the exchange, look for a drop,
+            // then return to ordinary chest scavenging.
+            if(T-Escape.Wait>1.35f && !Escape.Medicine.IsValid()){Escape.Until=-1.f;return false;}
+            if(!Escape.Medicine.IsValid() && Escape.Replan>0){Goal=Feet;return true;}
+        }
+        else Escape.Wait=-1.f;
+        if(T>=Escape.Replan || Balked || FVector::DistSquared2D(Feet,Escape.Hide)<FMath::Square(105.) ||
+            !Timely(Zone,Escape.Hide,3.,Host.Match->Tempo))
+        {
+            Escape.Hide=FindCover(Who,Host,Land,Zone,Escape,Feet);
+            Escape.Replan=T+2.85f;
+        }
+        Goal=Escape.Hide;
+        return true;
     }
 }
 
@@ -449,6 +608,12 @@ void ANightFighter::PilotBot(float Dt)
                 Best=Other;
             }
         }
+        if(Health>FRecovery::Low && Notes.Escape.Rolled)Notes.Escape=FRecovery();
+        if(Danger)Notes.Escape.Until=-1.f;
+        const bool Retreat=!Danger && Armed() && Health<=FRecovery::Low &&
+            (Best || (Threat.IsValid() && T-HitAt<1.f) || Notes.Escape.Rolled) &&
+            Notes.Escape.Decide(Health,T,Strategy) && Recover(*this,*Server,*Island,Circle,Notes.Escape,Best,T,Balked,Goal);
+        if(Retreat)Best=nullptr;
         if(Best!=Quarry.Get())
         {
             Quarry=Best;
@@ -457,7 +622,17 @@ void ANightFighter::PilotBot(float Dt)
             Effort=0;
         }
         FVector Wish=FVector::ZeroVector;
-        if(Best)
+        if(Retreat)
+        {
+            Effort=1.f;
+            Wish=MoveTo(Here,Goal);
+            Memory=FVector::ZeroVector;
+            Holding=false;
+            Wedge=INDEX_NONE;
+            Scavenge.Reset();
+            Notes.Fetch.Reset();
+        }
+        else if(Best)
         {
             Memory=Best->GetActorLocation();
             const double D=FVector::Dist2D(Here,Memory);
@@ -514,6 +689,7 @@ void ANightFighter::PilotBot(float Dt)
                     int K=Supply->Kind;
                     if(K<5 && !Gear[K].Equipped)Factor=.68;
                     if(K==NightRules::Armor && Shield<40)Factor=.59;
+                    if(K==NightRules::Tonic && Health<=FRecovery::Low && !Tonics)Factor=.32;
                     if(Supply==Scavenge.Get())Factor*=.83;
                     if(D*Factor>=Most)continue;
                     // Never into the surf or the storm. It would only have to
@@ -659,7 +835,11 @@ void ANightFighter::PilotBot(float Dt)
                 {
                     // See it through, however far it is. A new idea every few
                     // seconds would only have it run in circles.
-                    const FVector Next=NextErrand(Notes,*Island,Circle,Here,GetActorForwardVector(),Strategy);
+                    TArray<FVector,TInlineAllocator<NightRules::HumanSlots>> Players;
+                    if(!Gliding)for(const ANightFighter* Other:Server->Fighters)
+                        if(IsValid(Other) && !Other->Bot && Other->Alive() && !Other->Gliding)
+                            Players.Add(Other->GetActorLocation());
+                    const FVector Next=NextErrand(Notes,*Island,Circle,Here,GetActorForwardVector(),Strategy,Players);
                     Notes.Head(Next,Here,T,Circle.Stage,false);
                     Balked=false;
                 }
@@ -681,7 +861,7 @@ void ANightFighter::PilotBot(float Dt)
         SetControls(FocusTarget,(!Best || Danger) && HealAt<0,false,false);
         // Someone in sight is no reason to stay indoors when the storm comes.
         const bool OnTheMove=!Gliding && (!Best || Danger);
-        if(OnTheMove)
+        if(OnTheMove && !Retreat)
         {
             // Stairs and doors take a while. Be out of them in good time.
             const bool Imminent=Danger || Late || FMath::Min(Spare,Respite(Circle,Here,Match->Tempo))<8.;
@@ -690,11 +870,11 @@ void ANightFighter::PilotBot(float Dt)
                 FVector::Dist2D(Scavenge->GetActorLocation(),Here)>545.)
                 ChooseRoom(*Server,*Island,Circle,Imminent);
         }
-        InsideRoute=OnTheMove && RoomTrip.Target()!=INDEX_NONE;
+        InsideRoute=OnTheMove && !Retreat && RoomTrip.Target()!=INDEX_NONE;
         if(InsideRoute)Stuck=0;
         // A broad route can still run into a low sill, trunk or fence, and a
         // fight can end up on the wrong side of a wall. See what is there.
-        if(OnTheMove && !InsideRoute && Armed() && Stuck>.56f && Wedge==INDEX_NONE &&
+        if(OnTheMove && !Retreat && !InsideRoute && Armed() && Stuck>.56f && Wedge==INDEX_NONE &&
             Movement->IsMovingOnGround() && HealAt<0 && !Direction.IsNearlyZero())
         {
             FHitResult Contact,Over;
@@ -740,7 +920,7 @@ void ANightFighter::PilotBot(float Dt)
             if(Stuck>1.29f)Stuck=0;
         }
         else if(!Movement->IsMovingOnGround())StopJumping();
-        Travelling=OnTheMove && !InsideRoute;
+        Travelling=OnTheMove && !InsideRoute && (!Retreat || !Wish.IsNearlyZero());
         if(!Travelling)Trail.Clear();
         if(OnTheMove || Gliding || Wish.IsNearlyZero())Direction=Wish;
         else

@@ -38,10 +38,11 @@ void FUI::Collection()
     }
     if(!Count)
     {
-        Sign(Tab==1?Crown:Star,X+48,415,68,Sun);
-        Text(Tab==1?TEXT("Your first trophy awaits"):Records?TEXT("No matches yet"):TEXT("No skin waiting"),X+104,395,28,Paper);
+        const bool Sync=Tab==0 && P.Service && P.Service->SignedIn() && !P.Service->SkinReady();
+        Sign(Tab==1?Crown:Star,X+48,415,68,Sync?Sea:Sun);
+        Text(Tab==1?TEXT("Your first trophy awaits"):Records?TEXT("No matches yet"):Sync?TEXT("Syncing your draw…"):TEXT("No skin waiting"),X+104,395,28,Paper);
         Text(Tab==1?TEXT("Win a match to keep the skin you wore."):Records?TEXT("Your last 64 results will appear here."):
-             TEXT("Use a kept skin or try a new prompt."),X+104,435,20,Soft,Normal,Left,479);
+             Sync?TEXT("Checking your locker and downloading any new skins."):TEXT("Use a kept skin or try a new prompt."),X+104,435,20,Soft,Normal,Left,479);
     }
     for(int I=0;I<Limit && Start+I<Count;++I)
     {

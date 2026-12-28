@@ -64,15 +64,15 @@ void UNightOnline::NewReservation(const Json& Match)
         if(Entry.Slot!=Roster.Num() || Entry.Slot>=NightRules::HumanSlots || Entry.Team<1 ||
             Entry.Team>NightRules::HumanSlots || !Hex(Entry.Id,32) || Entry.Name.IsEmpty() ||
             !UNightBook::IsTrialKey(Entry.Skin) || ((!Index || Index==Entry.Slot) && !Hex(Entry.Proof,32)))return;
-        if(!UWardrobe::IsHouse(Entry.Skin) && !Inventory.Contains(Entry.Skin))
+        if(!UWardrobe::IsHouse(Entry.Skin))
         {
-            FNightJob Costume;
+            FNightJob Costume=Inventory.FindRef(Entry.Skin);
             Costume.Id=Entry.Skin;
             Costume.Title=UNightBook::Clean(Str(V,TEXT("title")),32);
             Costume.Digest=Str(V,TEXT("digest"));Costume.Portrait=Str(V,TEXT("portrait"));
-            Costume.Stage=TEXT("rival");
+            if(Costume.Stage.IsEmpty() && Costume.Ownership.IsEmpty())Costume.Stage=TEXT("rival");
             if(!Hex(Costume.Digest,64) || !Hex(Costume.Portrait,64) || Costume.Title.IsEmpty())return;
-            Inventory.Add(Entry.Skin,Costume);
+            Remember(Costume);
         }
         Roster.Add(MoveTemp(Entry));
     }

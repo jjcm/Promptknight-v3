@@ -1250,6 +1250,18 @@ struct FNightPreparation
     TSet<FString> Failed;
 };
 
+void UWardrobe::RefreshCustom(const FString& Id)
+{
+    if(IsHouse(Id) || !IsKey(Id))return;
+    if(Pending)
+    {
+        Pending->Failed.Remove(Id);
+        Pending->Tasks.Remove(Id);
+    }
+    Rigs.Remove(Id);
+    Skins.Remove(Id);
+}
+
 bool UWardrobe::Rejected(const FString& Id) const
 {
     return Pending && Pending->Failed.Contains(Id);

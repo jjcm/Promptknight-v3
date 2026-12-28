@@ -215,6 +215,7 @@ public:
     int Prime(const TArray<FString>& Ids);
     TSharedPtr<FNightRig> Receive(const FString& Id,const FString& Package,bool& Waiting);
     bool Rejected(const FString& Id) const;
+    void RefreshCustom(const FString& Id);
     bool Loaded(const FString& Id) const {return Rigs.Contains(Id);}
     void DressProp(UProceduralMeshComponent* Component,int Index,int Tier=0,int Model=0);
     UMaterialInterface* FinishFor(int Tier);

@@ -35,9 +35,9 @@ namespace
 
 bool UPerformer::Dress(const FString& Id)
 {
-    if(Rig && Rig->Id==Id)return true;
     auto* Outfit=GetWorld()->GetSubsystem<UWardrobe>();
     auto Next=Outfit->Load(Id);
+    if(Rig && Rig==Next)return true;
     const bool Visible=FApp::CanEverRender() && GetWorld()->GetNetMode()!=NM_DedicatedServer;
     if(!Next || (Visible && !Next->Skin.IsValid()))return false;
     SurfacePose.Reset();

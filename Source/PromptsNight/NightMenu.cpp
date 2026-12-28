@@ -259,9 +259,7 @@ void FUI::Lobby()
     const bool Locked=P.Service && P.Service->Locked();
     Button(TEXT("ready"),Locked?TEXT("RETURN TO PARTY"):Synchronized?TEXT("PLAY SOLO"):TEXT("SYNCING LOCKER"),86,Start+31,480,86,true,Arrow,Locked || Synchronized);
     Button(TEXT("lan"),TEXT("Multiplayer"),86,Start+138,230,56,false,Network);
-    if(Earned && !Book.Assigned().IsEmpty())
-        Button(TEXT("blend"),TEXT("Use draw"),338,Start+138,228,56,false,Shuffle,!Locked);
-    else Button(TEXT("locker"),TEXT("Locker"),338,Start+138,228,56,false,Crown,!Locked);
+    Button(TEXT("locker"),TEXT("Locker"),338,Start+138,228,56,false,Crown,!Locked);
     if(Has && P.GetNetMode()==NM_Standalone)
     {
         Button(TEXT("practice"),TEXT("Island practice"),86,Start+212,230,52,false,Pin,!Locked && Synchronized);
@@ -285,21 +283,36 @@ void FUI::Lobby()
         double StatusW=Measure(StateName,16,Bold).X+26;
         Pill(StateName,CX-.5*StatusW,Y+37,Night,Current->Kept()?Sun:Lime);
     }
-    TArray<FString> ListKeys=Book.Available(true);
-    if(ListKeys.IsEmpty() && Has)
-    {
-        Box(CX-233,807+Shift,466,60,Hue(0x101c36,.91),17);
-        Sign(Shuffle,CX-195,837+Shift,33,Sea);
-        Text(TEXT("One trial per match"),CX-159,824+Shift,19,Paper,Bold,Left,365);
-        Text(TEXT("Win to unlock this skin for future matches."),CX-159,848+Shift,16,Soft,Normal,Left,365);
-    }
-    int Count=FMath::Min(ListKeys.Num(),8);
-    int StartIndex=FMath::Clamp(ListKeys.IndexOfByKey(Book.Selected)-3,0,ListKeys.Num()-Count);
-    double StartX=CX-Count*47.;
+    // Keep the draw at the right end of the rail, even when the kept
+    // selection scrolls. Returning to it never rerolls a parked trial.
+    const TArray<FString> ListKeys=Book.Available(true);
+    const int Count=FMath::Min(ListKeys.Num(),8);
+    const int StartIndex=FMath::Clamp(ListKeys.IndexOfByKey(Book.Selected)-3,0,ListKeys.Num()-Count);
+    const bool Editable=!Locked && !Book.Committed();
+    const bool Assigned=!Book.Assigned().IsEmpty();
+    const bool Equipped=Assigned && Has && Book.Selected==Book.Assigned();
+    const bool CanDraw=Editable && Synchronized && Assigned &&
+        (!P.Service || !P.Service->SignedIn() || P.Service->HasSyncedSkin(Book.Assigned()));
+    const double Y=805+Shift,DrawWidth=102,Step=94;
+    const double Span=Count?Count*Step:Has?394.:0.;
+    const double StartX=CX-.5*(Span+DrawWidth);
     for(int I=0;I<Count;++I)
     {
         const auto& K=ListKeys[I+StartIndex];
-        Portrait(K,StartX+I*94+10,805+Shift,73,Book.Selected==K,TEXT("wear.")+K);
+        Portrait(K,StartX+I*Step,Y,73,Book.Selected==K,Editable?TEXT("wear.")+K:FString());
     }
+    if(!Count && Has)
+    {
+        Box(StartX,Y,Span-17,73,Hue(0x101c36,.91),12);
+        Text(TEXT("One trial per match"),StartX+20,Y+22,20,Paper,Bold,Left,332);
+        Text(TEXT("Win to keep this skin for future matches."),StartX+20,Y+48,16,Soft,Normal,Left,337);
+    }
+    const double X=StartX+Span;
+    const bool Hover=CanDraw && Hot(TEXT("blend"));
+    Box(X-3,Y-3,DrawWidth+6,79,Equipped?Lime:Hover?Paper:Tint(Paper,.28),11);
+    Box(X,Y,DrawWidth,73,Hue(Hover?0x2e467b:0x17254d),8);
+    Sign(Shuffle,X+.5*DrawWidth,Y+24,32,CanDraw || Equipped?Sea:Soft);
+    Text(TEXT("RANDOM SKIN"),X+.5*DrawWidth,Y+55,19,CanDraw || Equipped?Paper:Soft,Tall,Center,DrawWidth-10);
+    if(CanDraw)Tap(TEXT("blend"),X-3,Y-3,DrawWidth+6,79);
 }
 }

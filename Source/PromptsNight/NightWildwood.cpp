@@ -1098,10 +1098,95 @@ static void Thatch(FGrower& G,TConstArrayView<FTwig> Twigs,bool Broad,bool Close
     }
     for(int J=0;J<Facets;++J)G.Face(Hub,Corner(J),Corner(J+1));
 }
-// One bough of a fir, in three layers. A spray of needles folds over its spine
-// and rakes two fingers forward on either side. A darker spray hangs out from
-// under it and fills the gaps between them. A pillow of snow lies on top, and
-// its lip droops over the needles wherever a gap opens.
+// A cluster of needles with a body to it. It swells out of a heel that is Neck
+// of its full girth, follows an arc and closes on a point. Sides counts the
+// corners of its section and Turn is where the first one stands, a quarter turn
+// for a ridge on top. It stands Rise above the arc and hangs Deep below it. Hue
+// tints it by how far along it a corner is and how high, and Free is how far
+// the tip stirs. No two corners swell alike, and normals come from the form.
+template<class THue>
+static void Tuft(FGrower& G,V Heel,V Bend,V Tip,V Sky,double Wide,double Rise,double Deep,double Neck,
+                 int Rungs,int Sides,double Turn,double Free,int Key,THue Hue)
+{
+    // The edges of a spray hang this far below its middle, in shares of its width.
+    constexpr double Droop=.12;
+    struct FRib
+    {
+        V At,Flat,Up;
+    };
+    TArray<FRib,TInlineAllocator<6>> Ribs;
+    for(int J=0;J<=Rungs;++J)
+    {
+        const double T=double(J)/Rungs;
+        const V Fore=Unit(FMath::Lerp(Bend-Heel,Tip-Bend,T),V::ForwardVector),Flat=Unit(Sky^Fore,V::RightVector);
+        Ribs.Add({Arc(Heel,Bend,Tip,T),Flat,Fore^Flat});
+    }
+    auto Girth=[&](int J,int S)
+    {
+        const double T=double(J)/Rungs;
+        return FMath::Min(1.,Neck+2.*T)*sqrt(FMath::Max(0.,1.-T*T))*G.Dice(Key+J*8+S,.86,1.14);
+    };
+    G.Skin(Rungs,Sides,true,
+        [&](int J,int S)
+        {
+            const double A=Turn+Tau*S/Sides,X=cos(A),Y=sin(A);
+            // Nothing hangs into the room that fighters need.
+            return Clear(Ribs[J].At+(Ribs[J].Flat*(X*Wide)+Ribs[J].Up*(Y*(Y>0.?Rise:Deep)-Droop*X*X*Wide))*Girth(J,S));
+        },
+        [&](int J,int S){const double A=Turn+Tau*S/Sides;return Ribs[J].Flat*cos(A)+Ribs[J].Up*sin(A);},
+        [&](int J,int S){return FPaint(Hue(double(J)/Rungs,sin(Turn+Tau*S/Sides)),.84f);},
+        G.Leafage,
+        [&](int J,int S){const double T=double(J)/Rungs;return V(cos(Turn+Tau*S/Sides),T,Free*T*(.3+.7*T));});
+}
+// A drift of snow: a low mound, longer than it is wide, that swells unevenly,
+// leans off its centre and rolls under at the lip. At lies under the middle of
+// it, level with that lip, which belongs a little way inside whatever carries
+// the snow. Normals are those of the smooth mound it is cut from, eased toward
+// the sky, so no facet shows. The lip is the bluest part and the crown the
+// palest.
+static void Drift(FGrower& G,V At,V Fore,V Flat,double Long,double Wide,double Tall,int Spokes,int Rings,const FTone& Snow,int Key)
+{
+    // The lip turns in this far past the brow, in radians from the crown.
+    constexpr double Reach=2.2,Soft=.15;
+    FWildMesh& M=G.M;
+    const V X=Unit(Fore,V::ForwardVector),Y=Unit(Flat-X*(Flat|X),V::RightVector);
+    V Z=X^Y;
+    if(Z.Z<0.)Z=-Z;
+    const double Foot=cos(Reach),Turn=Tau*G.Dice(Key),Pale=G.Dice(Key+1,-.05,.05);
+    const V Lee=X*(Long*G.Dice(Key+2,-.22,.22))+Y*(Wide*G.Dice(Key+3,-.28,.28));
+    const int Hub=M.P.Num();
+    auto Lay=[&](V P,V Normal,double High)
+    {
+        const V Spot=Clear(P);
+        M.Put(Spot,Normal,FPaint(Snow.At(FMath::Lerp(.34,.94,pow(High,.8))+Pale),.62f),ECoat::Plain,Slant(Spot));
+    };
+    Lay(At+Lee+Z*Tall,Z,1.);
+    for(int R=1;R<=Rings;++R)
+    {
+        const double Fall=Reach*R/Rings,Brim=sin(Fall),High=FMath::Max(0.,(cos(Fall)-Foot)/(1.-Foot));
+        for(int S=0;S<Spokes;++S)
+        {
+            const double A=Turn+Tau*(S+G.Dice(Key+8+S,-.22,.22))/Spokes;
+            const double Swell=G.Dice(Key+16+S,.84,1.16)*(R<Rings?G.Dice(Key+24+R*8+S,.92,1.08):1.);
+            Lay(At+Lee*High+(X*(cos(A)*Long)+Y*(sin(A)*Wide))*(Brim*Swell)+Z*(Tall*High),
+                Unit(X*(cos(A)*Brim*Tall/Long)+Y*(sin(A)*Brim*Tall/Wide)+Z*(cos(Fall)+Soft)),High);
+        }
+    }
+    auto Node=[&](int R,int S){return Hub+1+(R-1)*Spokes+S%Spokes;};
+    for(int S=0;S<Spokes;++S)
+    {
+        G.Face(Hub,Node(1,S),Node(1,S+1));
+        for(int R=1;R<Rings;++R)
+        {
+            G.Face(Node(R,S),Node(R+1,S),Node(R+1,S+1));
+            G.Face(Node(R,S),Node(R+1,S+1),Node(R,S+1));
+        }
+    }
+}
+// One bough of a fir, in the round. A spray of needles follows its spine to a
+// point, and twigs rake forward out of both flanks and droop to tips of their
+// own. Dark tassels hang underneath. Snow lies along its back in drifts, and on
+// most of the twigs, and the needles show under it wherever it stops.
 static void Frond(FGrower& G,V Root,V Out,double Length,double Drop,const FTone& Fir,const FTone& Snow,int Key,bool Broad)
 {
     constexpr double Curl=.3;
@@ -1116,36 +1201,68 @@ static void Frond(FGrower& G,V Root,V Out,double Length,double Drop,const FTone&
         G.Blade(Root,Spine(.56),Spine(1.),Lift(1),Length*1.16,Inner,Blend(Edge,Snow.Lit,.6),Edge);
         return;
     }
-    // The chance that shades a bough also leans its two loose layers a little to
-    // one side. Snow lies thinner on a small one.
-    const double Lean=1.4*(Shade-.46),Load=.6+.0014*Length;
-    auto Place=[&](const FTwig& Twig,double Hand,double Loose)
-    {
-        return Spine(Twig.T)+(Side*(Hand*Twig.Share)-Slope(Twig.T)*Twig.Sag)*(Width*(1.+Loose*Hand))+Lift(Twig.Rise*Load);
-    };
+    // Every bough draws its chances from a lot of its own, far from those that
+    // place it, so nothing here can move a branch. The chance that shades a bough
+    // also lets one flank reach further than the other. Snow lies thinner on a
+    // small one, and no two carry quite the same load.
+    const int Lot=1000000+Key*2048;
+    const double Lean=1.4*(Shade-.46),Load=(.6+.0014*Length)*G.Dice(Lot,.82,1.14);
 
-    // The whole spray lies on the map once. Needles rake forward from its spine
-    // and fill it to the edge. Its back stays level and the fingers droop from
-    // there to their tips, which mark the outline of the tree.
-    static constexpr FTwig Needles[]={
-        {.5,0.,0.,0.,0.},
-        {0.,0.,0.,0.,-.32},{.28,.76,.26,0.,.04,true},{.56,1.,.5,0.,.34},{.62,.34,.17,0.,0.},
-        {.9,.66,.33,0.,.34},{.86,.2,.045,0.,0.},{1.,0.,0.,0.,.34}};
+    // The bough itself is a spray with a ridge and a keel that follows the spine to
+    // its point. Snow will lie along its back, so only the leader stirs much. The
+    // spine is an arc, and Knee is the one point that bends it.
+    const double Girth=Width*.4+5.,Crest=Width*.1+2.,Keel=Width*.1+2.;
+    const V Knee=Root+(Out-Lift(Drop))*(.5*Length);
     G.Wake();
-    Thatch(G,Needles,Broad,true,.25,[&](const FTwig& Twig,double Hand)
+    Tuft(G,Root,Knee,Spine(1.),V::UpVector,Girth,Crest,Keel,.4,Broad?4:3,4,Tau/4.,.25,Lot+64,
+        [&](double Run,double Y){return Hue(FMath::Lerp(-.32,.34,Run)+(Y<-.5?-.3:Y<.5?.1:0.));});
+    // Tassels hang out from under it on alternate sides, the darkest needles on the
+    // tree and the freest. They are rooted inside the keel and keep its beat.
+    for(int N=0;N<(Broad?4:2);++N)
     {
-        G.Vein(Place(Twig,Hand,0.),Lift(1),Hue(Twig.Tint),Hand*Twig.Share,Twig.T);
-    });
-    // The lower spray has the map to itself as well. It springs from the spine just
-    // under the first, slips below its long fingers and comes out in the gaps.
-    static constexpr FTwig Under[]={
-        {.36,0.,0.,0.,-.32},
-        {.74,.66,.37,0.,-.1},{.68,.2,.19,0.,-.18,true},{.9,0.,.3,0.,-.08}};
+        const double Stop=(Broad?.3+.16*N:.4+.3*N)+G.Dice(Lot+128+N,-.04,.04),Hand=N%2?-1.:1.;
+        const double Long=(.24*Width+6.)*G.Dice(Lot+136+N,.8,1.25);
+        const V Heel=Spine(Stop)+Side*(Hand*.4*Girth*sqrt(1.-Stop*Stop))-Slope(Stop)*(.3*Keel);
+        const V Tip=Heel+(Out*.4+Side*(Hand*.45)-Lift(1))*Long;
+        Tuft(G,Heel,FMath::Lerp(Heel,Tip,.5),Tip,Out,.3*Long,.3*Long,.3*Long,1.,1,3,Tau/4.,1.,Lot+192+N*16,
+            [&](double Run,double){return Hue(FMath::Lerp(-.44,-.06,Run));});
+    }
+
+    // Twigs rake forward out of both flanks: where each leaves the spine, where its
+    // tip lies along it and how far to the side, and how far that tip hangs, all as
+    // the old fingers had them, so the outline of the tree is the one it always
+    // had. A small bough leaves out the last pair. Each twig is flat on top with a
+    // dark keel below, arches as it leaves and rolls away from the spine.
+    struct FSpur{double From,To,Share,Sag;};
+    static constexpr FSpur Spurs[]={{.22,.56,1.,.42},{.5,.9,.66,.3},{.06,.28,.76,.24}};
+    const int Pairs=Broad?3:2;
     G.Wake();
-    Thatch(G,Under,Broad,false,.3,[&](const FTwig& Twig,double Hand)
+    const double Stir=G.Beat;
+    for(int N=0;N<Pairs;++N)
+    for(const double Hand:{1.,-1.})
     {
-        G.Vein(Place(Twig,Hand,Lean),Lift(1),Hue(Twig.Tint),Hand*Twig.Share/.66,(Twig.T-.36)/.54);
-    });
+        const FSpur& Spur=Spurs[N];
+        const int Turn=2*N+(Hand<0.?1:0),Mine=Lot+256+Turn*128;
+        const double Reach=(1.+Lean*Hand)*G.Dice(Mine,.86,1.14);
+        const V Heel=Spine(Spur.From)+Side*(Hand*.25*Girth);
+        const V End=Spine(Spur.To)+(Side*(Hand*Spur.Share)-Slope(Spur.To)*Spur.Sag)*(Width*Reach);
+        const double Long=(End-Heel).Size(),Wide=.2*Long+3.,Tone=G.Dice(Mine+1,-.07,.07);
+        const V Bow=FMath::Lerp(Heel,End,.5)+Slope(Spur.From)*(.14*Long),Sky=Unit(Lift(1)+Side*(Hand*.3));
+        // One twig on each flank has shed its snow, a different one from bough to
+        // bough, and stirs the more freely for it. Every twig keeps a beat of its
+        // own, a step on from the one before.
+        const bool Bare=(N+Key+(Hand<0.?1:0))%Pairs==0;
+        G.Beat=FMath::Frac(Stir+.19*Turn);
+        Tuft(G,Heel,Bow,End,Sky,Wide,.16*Wide+2.,.3*Wide+1.5,.5,2,3,Tau/12.,Bare?.9:.4,Mine+16,
+            [&](double Run,double Y){return Hue(FMath::Lerp(-.26,.34,Run)+Tone-(Y<0.?.3:0.));});
+        if(Bare)continue;
+        // On the others a drift covers the nearer two thirds and leaves the tip
+        // green. It is narrower than the twig, so needles fringe it all round.
+        const double Stop=.42+G.Dice(Mine+2,-.05,.05);
+        const V Fore=FMath::Lerp(Bow-Heel,End-Bow,Stop),Flat=Sky^Fore;
+        Drift(G,Arc(Heel,Bow,End,Stop)-Unit(Fore^Flat)*(.03*Wide),Fore,Flat,.28*Long,.54*Wide,Load*(.34*Wide+3.),5,2,Snow,Mine+64);
+    }
+    G.Beat=Stir;
     // Two more beats go by, so that the next bough keeps the one it always had.
     G.Leaves+=2;
 
@@ -1160,17 +1277,24 @@ static void Frond(FGrower& G,V Root,V Out,double Length,double Drop,const FTone&
     const V Back=Spine(.02)+Lift(5),Brow=Spine(.46)+Lift(9),Toe=Spine(.92)+Lift(4),Across=Unit(V::UpVector^(Toe-Back));
     G.Shed(Back,Toe,Unit(Unit((Brow-Back)^Across)+Unit((Toe-Brow)^Across)),Width*.92,Snow.Body,Snow.Spark,ECoat::Plain);
 
-    // The snow lies a few centimetres clear of the needles, which stir under it. Its
-    // lobes run out along the fingers. The lip between them hangs over the gap, and
-    // is the darkest part because it is seen from below.
-    static constexpr FTwig Pillow[]={
-        {.5,0.,0.,11.,.88},
-        {.06,0.,0.,5.,.4},{.44,.46,.18,3.,.64},{.655,.4,.21,3.5,.36,true},{.82,.34,.135,4.5,.68},{.97,0.,0.,4.5,.9}};
-    const TGuardValue<ECoat> Bare(G.Leafage,ECoat::Plain);
-    Thatch(G,Pillow,Broad,true,.6,[&](const FTwig& Twig,double Hand)
+    // Snow lies along the back in drifts that run into one another and thin out
+    // toward the leader, which stays green: where each lies on the spine, its half
+    // length in shares of the bough, its half width in shares of the girth and its
+    // height against the load. A heavy bough carries the first three and a light
+    // one the last two. Their lips are sunk into the ridge, which shows between
+    // them wherever two drifts part.
+    struct FHeap{double T,Long,Wide,Tall;int Spokes,Rings;};
+    static constexpr FHeap Heaps[]={
+        {.22,.18,.64,1.,6,3},{.5,.17,.64,.92,6,3},{.75,.1,.44,.6,5,2},
+        {.3,.26,.62,1.,6,2},{.68,.13,.44,.66,5,2}};
+    for(int N=Broad?0:3;N<(Broad?3:5);++N)
     {
-        G.Vein(Place(Twig,Hand,Lean),Lift(1),Snow.At(Twig.Tint),0.,0.,.62);
-    });
+        const FHeap& Heap=Heaps[N];
+        const int Mine=Lot+1024+N*64;
+        const double Stop=Heap.T+G.Dice(Mine+60,-.02,.02);
+        Drift(G,Spine(Stop)+Slope(Stop)*(.1*Crest)+Side*(Girth*G.Dice(Mine+61,-.08,.08)),Out+Lift(2.*Curl*Stop-Drop),Side,
+            Heap.Long*Length,Heap.Wide*Girth,Heap.Tall*Load*(.2*Width+4.),Heap.Spokes,Heap.Rings,Snow,Mine);
+    }
 }
 // Thirteen whorls of heavy boughs on a mast that nods at the top.
 static void Spruce(FGrower& G)

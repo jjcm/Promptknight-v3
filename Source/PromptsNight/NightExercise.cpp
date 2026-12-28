@@ -312,6 +312,22 @@ void ANightPilot::Exercise(float Dt)
         // Viewport requests capture the end of this frame, so change the
         // menu on the following tick, after the named frame was rendered.
         static const TCHAR* Labels[]={TEXT("FirstDraw"),TEXT("Trial"),TEXT("Empty"),TEXT("Owned"),TEXT("SecondDraw"),TEXT("Saved")};
+        auto Tile=[this]()
+        {
+            auto* HUD=Cast<ANightHUD>(GetHUD());
+            if(!HUD)return false;
+            const auto* Draw=HUD->Buttons.FindByPredicate([](const FNightBox& B){return B.Name==TEXT("blend");});
+            if(!Draw || Draw->Lo.Y<HUD->Size.Y*.75 || HUD->Target((Draw->Lo+Draw->Hi)*.5)!=Draw->Name)return false;
+            int Kept=0;
+            for(const auto& B:HUD->Buttons)if(B.Name.StartsWith(TEXT("wear.")))
+            {
+                if(B.Hi.X>=Draw->Lo.X || !FMath::IsNearlyEqual(B.Lo.Y,Draw->Lo.Y))return false;
+                ++Kept;
+            }
+            if(Kept!=FMath::Min(Book->Available(true).Num(),8))return false;
+            Invoke(HUD->Target((Draw->Lo+Draw->Hi)*.5));
+            return Book->Selected==Book->Assigned();
+        };
         const int Phase=TestStep/2;
         if(TestStep++%2==0 && Phase<int(UE_ARRAY_COUNT(Labels)))
         {
@@ -323,7 +339,7 @@ void ANightPilot::Exercise(float Dt)
         {
         case 0:
             ReviewKey=Book->Selected;
-            if(Book->Assigned()!=ReviewKey || ReviewKey.IsEmpty() || Book->Available().Num()!=1)return Bad();
+            if(Book->Assigned()!=ReviewKey || ReviewKey.IsEmpty() || Book->Available().Num()!=1 || !Tile() || !Tile())return Bad();
             for(const auto& K:UWardrobe::Starters())
             {
                 Invoke(TEXT("wear.")+K);
@@ -345,8 +361,7 @@ void ANightPilot::Exercise(float Dt)
             RosterChanged();
             break;
         case 3:
-            Invoke(TEXT("blend"));
-            if(Book->Assigned()!=Book->Selected || ReviewKey==Book->Selected)return Bad();
+            if(!Tile() || !Tile() || ReviewKey==Book->Selected)return Bad();
             break;
         case 4:
             {

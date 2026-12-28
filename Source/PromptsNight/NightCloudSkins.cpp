@@ -3,6 +3,7 @@
 #include "NightBook.h"
 #include "NightPilot.h"
 #include "NightHUD.h"
+#include "Engine/World.h"
 #include "Wardrobe.h"
 #include "HttpModule.h"
 #include "GenericPlatform/GenericPlatformHttp.h"
@@ -54,6 +55,19 @@ namespace NightCloud
     }
 }
 
+// The studio can repair an existing skin without changing its ownership
+// key. A previous verification only describes that exact pair of files.
+void UNightOnline::Remember(const FNightJob& Item)
+{
+    if(const auto* Old=Inventory.Find(Item.Id);Old &&
+        (Old->Digest!=Item.Digest || Old->Portrait!=Item.Portrait))
+    {
+        Verified.Remove(Item.Id);
+        RetryAssets.Remove(Item.Id);
+    }
+    Inventory.Add(Item.Id,Item);
+}
+
 void UNightOnline::ReadQueue(const Json& Info)
 {
     const Json Free=Object(Info,TEXT("free"));
@@ -79,7 +93,7 @@ void UNightOnline::Profiles()
             if(!UNightBook::IsTrialKey(Item.Id) || UWardrobe::IsHouse(Item.Id))continue;
             if(Item.Stage==TEXT("ready") && NightCloud::Valid(Item))
             {
-                Inventory.Add(Item.Id,Item);
+                Remember(Item);
                 if(Item.Id==Active && Item.Ownership==TEXT("trial"))
                 {
                     PendingEquip=Item.Id;
@@ -120,13 +134,13 @@ void UNightOnline::Locker()
             if(!NightCloud::Valid(Item))continue;
             Item.Ownership=Victories<0?TEXT("trial"):Victories>0?TEXT("kept"):TEXT("blended");
             if(const auto* Previous=Inventory.Find(Item.Id))Item.Prompt=Previous->Prompt;
-            Inventory.Add(Item.Id,MoveTemp(Item));
+            Remember(Item);
         }
         if(NightCloud::Valid(Pick))
         {
             Pick.Ownership=OwnTrial?TEXT("trial"):TEXT("blended");
             if(const auto* Prev=Inventory.Find(Pick.Id))Pick.Prompt=Prev->Prompt;
-            Inventory.Add(BlenderPick,MoveTemp(Pick));
+            Remember(Pick);
         }
         LockerReady=true;
         RefreshPending=true;
@@ -292,6 +306,15 @@ void UNightOnline::Retrieve(FNightJob Item,bool Photo,bool Network)
 }
 void UNightOnline::Received(FNightJob Item,bool Photo,bool Valid,bool Network)
 {
+    // An older request can finish after the next locker poll. Never mark
+    // the replacement ready using the previous download's hashes.
+    const auto* Current=Inventory.Find(Item.Id);
+    if(!Current || Current->Digest!=Item.Digest || Current->Portrait!=Item.Portrait)
+    {
+        AssetBusy=false;
+        Downloading.Reset();
+        return;
+    }
     if(!Valid && !Network){Retrieve(Item,Photo,true);return;}
     if(Valid && !Photo){Retrieve(Item,true);return;}
     AssetBusy=false;
@@ -299,6 +322,14 @@ void UNightOnline::Received(FNightJob Item,bool Photo,bool Valid,bool Network)
     if(Valid)
     {
         RetryAssets.Remove(Item.Id);
+        // Until both assets pass verification, leave the old actor on the
+        // pedestal. Prime will prepare its replacement off the game thread.
+        if(auto* Local=Pilot.Get())
+        {
+            if(auto* HUD=Cast<ANightHUD>(Local->GetHUD()))HUD->Textures.Remove(Item.Id);
+            if(auto* World=Local->GetWorld())
+                if(auto* Closet=World->GetSubsystem<UWardrobe>())Closet->RefreshCustom(Item.Id);
+        }
         Verified.Add(Item.Id);
         RefreshPending=true;
 #if !UE_BUILD_SHIPPING

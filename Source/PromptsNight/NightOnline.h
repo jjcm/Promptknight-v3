@@ -109,6 +109,7 @@ private:
     void ReadQueue(const Json& Info);
     void Download();
     void Locker();
+    void Remember(const FNightJob& Item);
     void Install(const FNightJob& Item);
     void Retrieve(FNightJob Item,bool Photo,bool Network=false);
     void Received(FNightJob Item,bool Photo,bool Valid,bool Network);
