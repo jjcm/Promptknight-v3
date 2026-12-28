@@ -85,6 +85,7 @@ python3 -B Tools/Forge/test_reader_plan.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_mounts.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_stage_lines.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_bracing.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_mesh_review.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_face.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_visage.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_sleeve_roll.py

@@ -140,7 +140,13 @@ def missing(stage,home):
         if source.get('type')!='human':return False
         if len(source.get('eyes') or [])==2:return True
     faults=('depth','rim','socket','detached','geometry','coverage','damaged')
-    return len(raw.get('eyes') or [])!=2 or any(f in str(socket.get('reason','')).lower() for f in faults)
+    # Eye boxes alone are detections in a portrait. If a damaged human
+    # head entered restoration and every iris fit failed for contrast,
+    # two boxes do not make either eye usable. Keep visors and single
+    # ambiguous highlights eligible under the existing rules above.
+    reason=str(socket.get('reason','')).lower()
+    low_contrast=reason.count('no contrast')>=2
+    return len(raw.get('eyes') or [])!=2 or low_contrast or any(f in reason for f in faults)
 
 
 def resume_archive(job):

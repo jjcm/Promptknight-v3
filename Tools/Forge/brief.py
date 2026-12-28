@@ -72,6 +72,9 @@ def stationary(design,kind):
     return design
 
 CASTING={
+    "biped": ("A sculpted stylized game hero with crisp, readable costume panels, a strong silhouette "
+              "and a solid head shape. Keep the specified anatomy and accessories. "
+              "Use broad painted shapes and clearly separated values that read at gameplay distance. "),
     "hover": ("Single floating character shown head-on. Its distinctive natural shape gives it personality. "
               "One solid silhouette and a bright readable face, with no added limbs or stand. "),
     "serpent": ("Exactly one intact smooth unbroken snake with a broad head raised above a slim neck. "
@@ -98,8 +101,11 @@ def drawing(spec,view,variant=0):
                 "Both empty hands curl naturally into the shape of a loose C. The thumbs are opposite the fingers, "
                 "with an open gap between them. Four closely grouped, softly curled fingers on each hand.")
         elif special:view=view.replace("Hands relaxed in loose fists.","")
-        shape=("Fully clothed. Empty hands. Include the head, feet and accessories in frame. "
-               "Tactile surfaces and carefully designed costume details.")
+        shape=(CASTING[kind]+"Fully clothed. Empty hands. Include the head, feet and accessories in frame. "
+               "Leave pure white space between the arms and the side of the torso. ")
+        if re.search(r"\b(?:woman|man|girl|boy|child|people|teenager|human|adult|person|hair)\b",desc,re.I):
+            shape+=("Define any visible eyes with clean dark pupils and a strong upper lid. "
+                    "Show any hair as solid sculpted locks joining the head. ")
     elif kind=="radial":
         shape=("An octopus with real cephalopod anatomy. Its large rounded mantle rises above two bright eyes facing straight ahead. Both eyes sit just above "
                "the low web where the eight arms meet. The entire base rests on these tapering tentacles. "

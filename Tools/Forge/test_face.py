@@ -179,6 +179,17 @@ def second_sculpt():
         recovery.save(stage/'done.json',dict(verified=False))
         calibration=stage/'Calibration/boxes.json'
         recovery.save(home/'boxes.json',dict(type="human",eyes=[[200,250,360,360],[640,250,800,360]]))
+        # The contour pass can fail before a calibration has been produced.
+        # A low-contrast detected pair must not suppress a new candidate.
+        recovery.save(home/'socket.json',dict(enabled=False,reason='no contrast, '*4))
+        assert recovery.missing(stage,home)
+        recovery.save(calibration,dict(type='hidden',eyes=[]))
+        assert not recovery.missing(stage,home)
+        calibration.unlink()
+        recovery.save(home/'socket.json',dict(enabled=False,reason='no contrast'))
+        assert not recovery.missing(stage,home)
+        recovery.save(home/'socket.json',dict(enabled=True))
+        assert not recovery.missing(stage,home)
         recovery.save(home/'socket.json',dict(enabled=False,reason='depth, depth'))
         assert recovery.missing(stage,home)
         recovery.save(calibration,dict(type='hidden',eyes=[]))

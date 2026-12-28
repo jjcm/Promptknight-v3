@@ -19,7 +19,7 @@ TRAINENV=dict(PYTHONPATH=str(process.CAP))
 from readers import FAMILIES,family
 ROOT=courier.ROOT
 FOLDER=Path.cwd()
-REVISION=72
+REVISION=73
 GENERATOR='TRELLIS.2'
 FACIAL_ACTIONS='idle win hit heal jump landing down turn glide crouch swap'.split()
 SURFACE=ROOT.parent/".surface/bin/python"
@@ -255,7 +255,11 @@ class Production:
                 self.update("rig",message,.16,attempt=attempt+1,repair=graft)
                 for extra in ('outer.npz','felt.npy','felt.json','neck.json','patches.json','patches.npz','undercoat.json','coverage.json','coat.jpg','anchors.npz','body.bin','body.version','trim.npy'):
                     (self.bind/extra).unlink(missing_ok=True)
-                run(PY,HERE/"anatomy.py","Local/"+self.key)
+                # Reject severe cleanup damage before binding. A failed screen
+                # follows the same cached, bounded retry order as a failed rig.
+                report=Path("Inspections")/f"mesh-{attempt}.json"
+                screen=("--screen",report) if self.kind=="biped" else ()
+                run(PY,HERE/"anatomy.py","Local/"+self.key,*screen)
                 if self.kind in ('quadruped','crawler'):
                     self.update("rig","Checking the silhouette from six angles",.168)
                     run(SURFACE,HERE/"undercoat.py",self.bind,"--auto")

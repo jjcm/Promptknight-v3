@@ -789,8 +789,11 @@ def save(m,r,dest):
     cv2.imwrite(str(dest/'landmarks.jpg'),np.hstack(out)[:,:,::-1],[cv2.IMWRITE_JPEG_QUALITY,95])
     print(dest,len(r.names),'bones',len(m['f']),'triangles',np.round(r.size,1),flush=True)
 
-def prepare(spec,source,dest):
+def prepare(spec,source,dest,screen=None):
     m=studio.load(str(source))
+    if screen is not None and spec['rig']=='biped':
+        import mesh_review
+        mesh_review.screen(m,source,screen)
     rig=Rig(spec,m)
     if spec['rig']=='radial' and spec.get('curl_weights'):
         import lookout
@@ -812,6 +815,12 @@ def prepare(spec,source,dest):
 
 if __name__=='__main__':
     specs={i['id']:i for i in json.load(open('Art/Briefs/cast.json'))}
-    for target in sys.argv[1:]:
+    import argparse
+    ap=argparse.ArgumentParser()
+    ap.add_argument('targets',nargs='+')
+    ap.add_argument('--screen',type=Path)
+    args=ap.parse_args()
+    if args.screen and len(args.targets)!=1:ap.error('One review per candidate')
+    for target in args.targets:
         backend,name=target.split('/')
-        prepare(specs[name],Path('Art')/(target+'.glb'),Path('Binds')/target)
+        prepare(specs[name],Path('Art')/(target+'.glb'),Path('Binds')/target,args.screen)

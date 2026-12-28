@@ -9,6 +9,10 @@ def check():
     assert 'loose C' in brief.drawing(spec,view)
     assert 'loose C' not in brief.drawing(dict(spec,prompt='A robot with pincers.'),view)
     assert 'loose fists' in brief.drawing(spec,view,1)
+    human=brief.drawing(dict(spec,prompt='A man in a tailored jacket.'),view)
+    assert 'solid sculpted locks' in human and 'white space' in human
+    robot=brief.drawing(dict(spec,prompt='A metal robot with pincers.'),view)
+    assert 'hair' not in robot and 'pupils' not in robot
     assert 'slightly spread' in brief.drawing(spec,view,2)
     for variant in range(3):
         custom=brief.drawing(dict(spec,prompt='A robot with pincers.'),view,variant)
