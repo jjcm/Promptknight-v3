@@ -7,7 +7,7 @@ Players receive a ZIP with an Apple silicon app. A local build can boot on the d
 1. Join the [Apple Developer Program](https://developer.apple.com/programs/) or use your existing team. Add the Apple Account under **Xcode → Settings → Apple Accounts** and select the team.
 2. If the team already signs from another Mac, securely transfer its Developer ID Application identity including the private key into the login keychain. Otherwise the Account Holder can use **Manage Certificates → + → Developer ID Application** or [Apple’s certificate portal](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/).
 3. Run `xcrun notarytool store-credentials PromptKnight`. Follow the interactive prompts for the Apple Account, team ID and an [app-specific password](https://support.apple.com/en-us/102654). An existing App Store Connect API key profile also works. Keep passwords, signing keys and credentials in Keychain or the team’s private credential store.
-4. Run `.venv/bin/python Tools/sign_mac.py doctor`. It prints the number of usable Developer ID Application identities. Pass `--team` to choose a team when needed. A profile with a different name can be selected with `--profile`.
+4. Run `.venv/bin/python Tools/sign_mac.py doctor`. It counts Apple Development identities for local testing separately from Developer ID Application identities for direct download. An Apple Development identity alone cannot sign a public release. Pass `--team` to choose a team when needed. A profile with a different name can be selected with `--profile`.
 
 ## Build and rehearse locally
 

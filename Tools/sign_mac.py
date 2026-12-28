@@ -26,8 +26,9 @@ def output(*command):
     return subprocess.check_output(command, stderr=subprocess.STDOUT, text=True)
 
 
-def identities(team=None):
-    table = output("security", "find-identity", "-v", "-p", "codesigning")
+def identities(team=None, table=None):
+    if table is None:
+        table = output("security", "find-identity", "-v", "-p", "codesigning")
     matches = re.findall(r'^\s*\d+\)\s+([A-Fa-f0-9]{40})\s+"Developer ID Application: .* \(([A-Z0-9]{10})\)"', table, re.M)
     return [pair for pair in matches if not team or pair[1] == team]
 
@@ -132,7 +133,18 @@ def main():
     if a.action == "doctor":
         for tool in ("notarytool","stapler"):
             print(output("xcrun","--find",tool).strip())
-        print("Valid Developer ID Application identities:", len(identities(a.team)))
+        table = output("security", "find-identity", "-v", "-p", "codesigning")
+        local = re.findall(r'^\s*\d+\)\s+[A-Fa-f0-9]{40}\s+"Apple Development:', table, re.M)
+        usable = identities(a.team, table)
+        print("Apple Development identities for local testing:", len(local))
+        print("Valid Developer ID Application identities for direct download:", len(usable))
+        if not usable:
+            print("Select your Apple Developer Program team in Xcode and open Manage Certificates.")
+            print("The Account Holder can add a Developer ID Application certificate using +.")
+        elif len(usable) > 1:
+            print("Use --team to select a single signing identity.")
+        else:
+            print("The distribution identity is available. Notarization needs a separate notarytool profile.")
         if SOURCE.is_dir():
             print("Embedded Mach-O libraries:", len(list(libraries(SOURCE))))
         return

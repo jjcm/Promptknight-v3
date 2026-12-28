@@ -3,10 +3,11 @@
   "verified": [
     "origin",
     "https",
-    "range"
+    "range",
+    "checksum"
   ],
-  "version": "0.4.1",
-  "sha256": "06617f5f8908ac50fa53db57d1aaf1146e74c5fafb71e7b44c6bd349d273a0bc",
-  "bytes": 1183601385,
+  "version": "0.5.0",
+  "sha256": "727cab9a83dd07984bd3ce9330c8241a28f3f970574a3d24a28f0c2c425045c4",
+  "bytes": 1186013016,
   "notarized": false
 }

@@ -392,7 +392,8 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
     }
     if(System)Body->SetStringField(TEXT("match"),MatchId);
     const FString Expected=MatchId;
-    Call(TEXT("/v1/party?game=1"),Body,[this,Action,Expected](const FNightReply& R)
+    // Wire 2 adds weapon variants to replicated inventory and gunshots.
+    Call(TEXT("/v1/party?game=1&wire=2"),Body,[this,Action,Expected](const FNightReply& R)
     {
         Requesting=false;
         NextSocial=0.;

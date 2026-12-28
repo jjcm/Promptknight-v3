@@ -21,7 +21,7 @@ func TestDrawLifecycle(t *testing.T) {
 	if a.canEnter(p.ID, "sol") {
 		t.Fatal("unearned starter")
 	}
-	a.call(400, key, "party?game=1", obj{"action": "ready", "ready": true, "skin": "sol"})
+	a.call(400, key, "party?game=1&wire=2", obj{"action": "ready", "ready": true, "skin": "sol"})
 	a.call(400, key, "results", score("sol", 1))
 	const tabs = 12
 	var picks [tabs]string
@@ -53,8 +53,8 @@ func TestDrawLifecycle(t *testing.T) {
 	if a.call(200, key, "blender", obj{"current": first})["id"] != first {
 		t.Fatal("repeated button rerolled")
 	}
-	a.call(200, key, "party?game=1", obj{"action": "queue", "skin": first})
-	a.call(200, key, "party?game=1", obj{"action": "cancel"})
+	a.call(200, key, "party?game=1&wire=2", obj{"action": "queue", "skin": first})
+	a.call(200, key, "party?game=1&wire=2", obj{"action": "cancel"})
 	if a.drawKey(key) != first {
 		t.Fatal("queue cancellation rerolled")
 	}
@@ -68,7 +68,7 @@ func TestDrawLifecycle(t *testing.T) {
 		t.Fatal("immediate repeat")
 	}
 	a.call(400, key, "results", score(first, 1))
-	a.call(400, key, "party?game=1", obj{"action": "queue", "skin": first})
+	a.call(400, key, "party?game=1&wire=2", obj{"action": "queue", "skin": first})
 	a.call(200, key, "results", lost)
 	if a.drawKey(key) != next {
 		t.Fatal("retry burned new trial")
@@ -84,8 +84,8 @@ func TestDrawLifecycle(t *testing.T) {
 	if a.drawKey(key) != after || !a.canEnter(p.ID, next) {
 		t.Fatal("using an owned item disturbed draw")
 	}
-	a.call(200, key, "party?game=1", obj{"action": "queue", "skin": next})
-	a.call(200, key, "party?game=1", obj{"action": "cancel"})
+	a.call(200, key, "party?game=1&wire=2", obj{"action": "queue", "skin": next})
+	a.call(200, key, "party?game=1&wire=2", obj{"action": "cancel"})
 	stats := a.call(200, key, "stats", nil)
 	if stats["wins"] != float64(1) || stats["owned"] != float64(1) {
 		t.Fatal("expected one win and one unlocked skin")
@@ -126,13 +126,13 @@ func TestAllEarnedAndPromptOrder(t *testing.T) {
 		t.Fatal("only public Blender entries should be available")
 	}
 	a.call(200, key, "social?game=1", nil)
-	a.call(200, key, "party?game=1", obj{"action": "queue", "skin": public})
+	a.call(200, key, "party?game=1&wire=2", obj{"action": "queue", "skin": public})
 	first := custom(p.ID, "trial")
 	second := custom(p.ID, "trial")
 	if a.drawKey(key) != public {
 		t.Fatal("queued match changed skin")
 	}
-	a.call(200, key, "party?game=1", obj{"action": "cancel"})
+	a.call(200, key, "party?game=1&wire=2", obj{"action": "cancel"})
 	if a.drawKey(key) != first || a.canEnter(p.ID, public) || a.canEnter(p.ID, second) {
 		t.Fatal("manual trial choice")
 	}

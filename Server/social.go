@@ -152,7 +152,15 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 		bad(w, "Unknown skin.")
 		return
 	}
-	if (q.Action == "queue" || (q.Action == "ready" && q.Ready)) && !s.canEnter(p.ID, q.Skin) {
+	// The 0.5 clients add a new replicated weapon field and change the
+	// gunshot RPC. Reject incompatible clients before reserving any seats.
+	// A user can still manage a party or leave a lobby on an older build.
+	joining := q.Action == "queue" || (q.Action == "ready" && q.Ready)
+	if joining && r.URL.Query().Get("wire") != "2" {
+		problem(w, http.StatusConflict, "Update PromptKnight at promptknight.fun before joining a match.")
+		return
+	}
+	if joining && !s.canEnter(p.ID, q.Skin) {
 		bad(w, "Use an earned skin or your assigned draw. Update PromptKnight if your locker is out of date.")
 		return
 	}

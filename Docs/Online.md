@@ -10,6 +10,10 @@ Completed custom jobs receive their first trial automatically, oldest first. Oth
 
 The local practice arena never reserves a trial. An offline guest has a separate draw saved in the local locker. Solo results still depend on the client reporting a legitimate finish, and party results depend on the match host.
 
+## Multiplayer compatibility
+
+Version 0.5 adds weapon variants to the replicated inventory and gunshot messages. Mac and Linux both send `wire=2` to `/v1/party`. The server checks it when a player readies up or enters matchmaking. A player on 0.4 gets a download reminder before a seat is reserved. The draw stays intact. This compatibility check is independent of the account and skin permission checks.
+
 ## What runs where
 
 | Component | Responsibilities | Durable data |

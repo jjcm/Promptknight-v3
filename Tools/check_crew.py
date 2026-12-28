@@ -401,8 +401,9 @@ if opts.departure:
               and len(profile["results"])==1 and not profile['ticket'] and not profile['atStake'])
         match=profile['results'][0]
         check(tag+"other players unaffected", not match["left"] and match["skin"]==keys[i] and match["players"]==32)
+        returned = 3 if profile["assigned"] == keys[-1] else 2
         check(tag+"departure circulation", [s["state"] for s in profile["skins"] if s["skin"]==keys[-1]]
-              == ([] if early else [2]))
+              == ([] if early else [returned]))
         matches.add(match['id'])
         out["seats"].append(dict(alias=ALIASES[i],placement=match["place"],kept=match["kept"]))
     check("common ticket", len(matches)==1 and (early or departed["results"][0]["id"] in matches))
@@ -434,6 +435,7 @@ if opts.encore:
 champions=[extract("Night champion (.*?) with", field)[0] for field in fields]
 out["champion"]=champions[0]
 if opts.encore:out["second_champion"]=champions[1]
+stock={p.stem for p in (BASE/"Content/Wardrobe").glob("*.pns") if not p.stem.endswith("_meshy")}
 lost=set(key for i,key in enumerate(keys) if profiles[i]["results"][-1]["place"]!=1)
 check("at most one win",len(lost)>=opts.size-1)
 for i in people:
@@ -467,7 +469,8 @@ for i in people:
     check(proxy + "closed", "phase 5" in log and "alive 1 " in log and f"Night exercise settled {role}" in log)
     check(proxy + "clear ticket", summary["games"] == rounds and len(summary["results"]) == rounds
           and not summary["ticket"] and not summary["atStake"])
-    items = {s["skin"]:s for s in summary["skins"] if s["skin"] in expected}
+    inventory = {s["skin"]:s for s in summary["skins"]}
+    items = {k:v for k,v in inventory.items() if k in expected}
     check(proxy+"all public titles", all(items[k]["name"]==titles[keys.index(k)].replace("_"," ") for k in items))
     check(proxy+"prompts private", all(s["prompt"]=="From the Blender" for k,s in items.items() if k!=own))
     history = list(reversed(summary["results"]))
@@ -482,7 +485,7 @@ for i in people:
         place = game["place"]
         ranks[j].add(place)
         current = game["skin"]
-        check(slot+"deployed requested skin", current==deployed[j] and current in expected)
+        check(slot+"deployed requested skin", current==deployed[j] and current in (expected if not j else expected|stock))
         check(slot+"rank", 1 <= place <= 32 and not game["left"] and game["players"] == 32
               and results[j]==(str(place), str(game["tags"])))
         if place==1:
@@ -495,14 +498,23 @@ for i in people:
             check(slot+"original skin", current==own)
             continue
         drew = history[0]["place"]!=1
-        check(slot+"draw or retain", (current!=own and current in lost) if drew else current==own)
-        check(slot+"Blender allocation", f"Night encore {current} {items[current]['name']} {3 if drew else 1}" in log)
+        check(slot+"draw or retain", (current!=own and current in lost|stock) if drew else current==own)
+        # A house skin starts as a trial. A player-generated draw comes
+        # from the Blender. Both are assigned automatically until played.
+        mode = (0 if current in stock else 3) if drew else 1
+        check(slot+"Blender allocation", f"Night encore {current} {inventory[current]['name']} {mode}" in log)
         check(slot+"reused cached packages", "Night synced " not in log.split("Night encore ")[1])
-        replay.append(dict(model=CAST[keys.index(current)], draw=drew, place=place,
+        replay.append(dict(model=CAST[keys.index(current)] if current in keys else current, draw=drew, place=place,
                            kept=game["kept"], eliminations=game["tags"]))
     check(proxy+"saved wins", summary["wins"] == sum(g["place"]==1 for g in history))
-    check(proxy+"earned exactly won outfits", {k for k,v in items.items() if v["state"]==1}==rights)
-    check(proxy+"circulated exactly the lost skins", {k for k,v in items.items() if v["state"]==2}==lost-rights)
+    check(proxy+"earned exactly won outfits", {k for k,v in inventory.items() if v["state"]==1}==rights)
+    assigned = summary["assigned"]
+    draw = {k for k,v in inventory.items() if v["state"]==3}
+    check(proxy+"one pinned draw", assigned in (stock | lost)-rights and assigned in inventory
+          and draw==({assigned} if inventory[assigned]["state"]==3 else set())
+          and inventory[assigned]["state"] in ((0,3) if assigned in stock else (3,)))
+    check(proxy+"can equip only the assigned draw or a win", summary["selected"] in rights|{assigned})
+    check(proxy+"circulated exactly the lost skins", {k for k,v in items.items() if v["state"] in (2,3)}==lost-rights)
     match=history[0]
     rank=match["place"]
     for j in people:

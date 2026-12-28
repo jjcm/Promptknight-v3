@@ -1,0 +1,63 @@
+# PromptKnight on Linux
+
+## Play
+
+Use a 64-bit x86 Linux desktop with glibc 2.28 or newer and a current
+Vulkan driver. When the Linux download is available, save the
+[archive](https://promptknight.fun/download/linux) and its matching
+[SHA-256 file](https://promptknight.fun/download/linux.sha256) in an empty
+directory. Open a terminal there as your regular user. Extract the archive
+only if the checksum passes.
+
+```sh
+sha256sum -c PromptKnight-*-Linux-x86_64.tar.gz.sha256 &&
+    tar -xzf PromptKnight-*-Linux-x86_64.tar.gz &&
+    ./PromptKnight/PromptKnight.sh
+```
+
+Keep the extracted directory together. Extract a new version into an empty
+directory to avoid mixing files. The game includes the engine runtime.
+Choose **Island practice** to explore without opponents. For an online game,
+choose **Multiplayer** and match the code in your browser. Linux keeps your
+sign-in for the current session. See [Play](Play.md) for controls and party setup.
+
+## Build a native client
+
+Start with a clean checkout on an x86-64 Linux host. Follow Epic’s
+[Linux development quickstart](https://dev.epicgames.com/documentation/en-us/unreal-engine/linux-development-quickstart-for-unreal-engine)
+to get the Linux Unreal Engine 5.9 installed build. Extract it onto an
+executable filesystem that supports symbolic links. Set `UE_ROOT` to the
+absolute path that contains the `Engine` directory. Use Python 3.11 or newer
+and GNU tar. The release tools use only the Python standard library.
+
+```sh
+export UE_ROOT="$HOME/UE_5.9"
+python3 Tools/test_linux.py
+bash Tools/linux.sh shipping
+bash Tools/linux.sh release
+```
+
+The first build compiles the project editor and Shipping game, cooks the
+Entry map and game content, and stages the Vulkan client under
+`Saved/StagedBuilds/Linux`. Set `NIGHT_BUILD_JOBS` to change the default of
+four parallel compiler jobs. Cooking runs without rendering.
+
+The release step checks the Shipping ELF architecture, runtime manifest,
+loose credits and cursors, UnrealPak and IoStore contents, CA bundle and
+cooked project version. It extracts a temporary archive and starts the
+included launcher offscreen with a fresh profile. It checks the starting
+character, trial roster and open game containers, then stops only the test
+process. Test logs are under `Saved/Tests/Linux`.
+
+After a successful launch, `Builds/` contains the versioned
+`PromptKnight-<version>-Linux-x86_64.tar.gz`, its `.sha256` checksum and
+a `.json` test report. Existing releases are preserved. Only the archive
+and its checksum are player downloads.
+
+For a host with no available graphics device, `python3 Tools/check_linux.py
+--null-rhi` checks startup without rendering and produces no release.
+To render using Mesa’s software Vulkan driver, use
+`python3 Tools/check_linux.py --software-vulkan /usr/share/vulkan/icd.d/lvp_icd.json`.
+Adjust the ICD path for your distribution. The report records this choice.
+Before distribution, also check the visible lobby, Island practice, input
+and audio on the desktop hardware you intend to support.

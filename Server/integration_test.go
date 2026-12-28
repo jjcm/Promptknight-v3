@@ -334,8 +334,8 @@ func TestQueueAndDelivery(t *testing.T) {
 		t.Fatal("second claim")
 	}
 	path := "/v1/skins/" + k + "/skin"
-	a.call(400, second, "party?game=1", obj{"action": "queue", "skin": k})
-	a.call(400, second, "party?game=1", obj{"action": "queue", "skin": "p" + id(16)})
+	a.call(400, second, "party?game=1&wire=2", obj{"action": "queue", "skin": k})
+	a.call(400, second, "party?game=1&wire=2", obj{"action": "queue", "skin": "p" + id(16)})
 	a.call(400, second, "results", obj{"mode": "solo", "match": id(16), "scores": []obj{{"id": b.ID, "skin": k, "rank": 1}}})
 	trial := a.call(200, first, "locker?draw=1", nil)
 	if trial["assigned"].(obj)["id"] != k {
@@ -481,7 +481,7 @@ func TestPartyMatchAndRelay(t *testing.T) {
 	}
 	party := func(want, i int, action string, other int) obj {
 		t.Helper()
-		return a.call(want, auth[i], "party?game=1", obj{"action": action, "username": p[other].Name, "ready": true, "skin": draws[i]})
+		return a.call(want, auth[i], "party?game=1&wire=2", obj{"action": action, "username": p[other].Name, "ready": true, "skin": draws[i]})
 	}
 	friend := func(i, j int) {
 		a.call(200, auth[i], "friends", obj{"username": strings.ToLower(p[j].Name), "action": "add"})
@@ -600,12 +600,29 @@ func TestPartyMatchAndRelay(t *testing.T) {
 	}
 }
 
+func TestMismatchedClientCannotEnterQueue(t *testing.T) {
+	a := testServer(t)
+	_, key := a.account("Updating")
+	skin := a.drawKey(key)
+	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=3"} {
+		for _, action := range []string{"ready", "queue"} {
+			a.call(409, key, path, obj{"action": action, "ready": true, "skin": skin})
+		}
+	}
+	state := a.call(200, key, "social?game=1", nil)
+	if state["queued"] != false || state["match"] != nil || skin != a.drawKey(key) {
+		t.Fatal("mismatched build consumed a draw or started matchmaking")
+	}
+	a.call(200, key, "party?game=1&wire=2", obj{"action": "queue", "skin": skin})
+	a.call(200, key, "party?game=1", obj{"action": "cancel"})
+}
+
 func TestSingleQueueDelayAndDisconnect(t *testing.T) {
 	a := testServer(t)
 	_, key := a.account("Hero")
 	a.call(200, key, "social?game=1", nil)
 	q := obj{"action": "queue", "skin": a.drawKey(key)}
-	a.call(200, key, "party?game=1", q)
+	a.call(200, key, "party?game=1&wire=2", q)
 	a.step.Add(11)
 	a.lobby.tick()
 	if a.call(200, key, "social?game=1", nil)["match"] != nil {
@@ -621,8 +638,8 @@ func TestSingleQueueDelayAndDisconnect(t *testing.T) {
 	if a.call(200, key, "social?game=1", nil)["match"] != nil {
 		t.Fatal("host timeout")
 	}
-	a.call(200, key, "party?game=1", q)
-	a.call(200, key, "party?game=1", obj{"action": "cancel"})
+	a.call(200, key, "party?game=1&wire=2", q)
+	a.call(200, key, "party?game=1&wire=2", obj{"action": "cancel"})
 	a.step.Add(13)
 	a.lobby.tick()
 	if a.call(200, key, "social?game=1", nil)["match"] != nil {
@@ -638,12 +655,12 @@ func TestIsolatedRehearsal(t *testing.T) {
 		a.call(200, auth, "social?game=1", nil)
 	}
 	q := obj{"action": "queue", "skin": a.drawKey(guest)}
-	a.call(200, guest, "party?game=1", q)
+	a.call(200, guest, "party?game=1&wire=2", q)
 	q["skin"] = a.drawKey(other)
 	q["pool"] = "oops"
-	a.call(400, other, "party?game=1", q)
+	a.call(400, other, "party?game=1&wire=2", q)
 	q["pool"] = id(16)
-	a.call(200, other, "party?game=1", q)
+	a.call(200, other, "party?game=1&wire=2", q)
 	a.step.Add(12)
 	a.lobby.tick()
 	for _, auth := range []string{guest, other} {
