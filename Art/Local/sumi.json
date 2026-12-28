@@ -1,0 +1,27 @@
+{
+  "seed": 91189,
+  "source_faces": 8758430,
+  "triangles": 71090,
+  "extents": [
+    0.9993086159229279,
+    0.49534299969673157,
+    0.9994005858898163
+  ],
+  "seconds": 50.46,
+  "peak_gib": 5.36,
+  "voxel": 0.0006510416666666666,
+  "options": {
+    "names": [
+      "sumi"
+    ],
+    "mode": "1536_cascade",
+    "seed": 91189,
+    "tokens": 104000,
+    "triangles": 72000,
+    "size": 2048,
+    "remesh": false,
+    "master": "Master",
+    "facade": 0,
+    "out": "result/Bake"
+  }
+}

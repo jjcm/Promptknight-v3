@@ -1,0 +1,30 @@
+{
+  "action": "prop",
+  "name": "kiko",
+  "seed": 32776,
+  "triangles": 72000,
+  "tokens": 104000,
+  "size": 2048,
+  "rays": 128,
+  "facade": 0,
+  "concept": {
+    "pixels": [
+      1024,
+      1344
+    ],
+    "silhouette": [
+      98,
+      33,
+      924,
+      1299
+    ],
+    "touches_edge": false
+  },
+  "inputs": {
+    "source.png": "58eeee3273b3aa8e754dd8bf5f408b845a618c4f398ed758b4e08e0c6624c1f4",
+    "prompt.txt": "59d202d2fec36ba5cdab12201dee44c85bc8ccb3cdb9914ad37da37a68f0f134"
+  },
+  "id": "5d0aac1602918e3b",
+  "host": "sabin",
+  "worker_sha256": "32bd06fb4cad8fdeb62cd12dc795d478541327f9deb541c253d0606ca885fe37"
+}

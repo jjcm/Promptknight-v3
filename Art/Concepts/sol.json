@@ -1,0 +1,23 @@
+{
+  "request": {
+    "id": "sol",
+    "name": "Sol",
+    "seed": 45621,
+    "rig": "biped",
+    "height": 194,
+    "prompt": "A knight in shining armor. Athletic, heroic, broad shouldered adult medieval tournament champion in pristine brilliantly reflective silver plate armor with bold gold trim and hammered rivets, closed elegant fluted jousting helmet with a very dark visor slit and short swept-back crimson feather crest, gold sun embossed on breastplate, cobalt quilted underlayer, short blue waist sash, articulated steel gauntlets and sabatons. No cape, sword, shield or props."
+  },
+  "prompt": "Single isolated full-body character in a polished stylized 3D action adventure game. A knight in shining armor. Athletic, heroic, broad shouldered adult medieval tournament champion in pristine brilliantly reflective silver plate armor with bold gold trim and hammered rivets, closed elegant fluted jousting helmet with a very dark visor slit and short swept-back crimson feather crest, gold sun embossed on breastplate, cobalt quilted underlayer, short blue waist sash, articulated steel gauntlets and sabatons. No cape, sword, shield or props. An absolutely straight-on front orthographic camera. Neutral rigging A pose. Symmetric, upright, feet parallel shoulder width apart, head facing straight forward. BOTH arms are straight, held diagonally out 45 degrees from body and angled down, clear open triangular gaps below the armpits. Hands relaxed in loose fists. Both legs straight showing daylight between them down to soles. A beautiful high-end 3D character model render with vibrant saturated colors, intentional chunky forms, crisp heroic silhouette, finely hand-painted surface details and convincing physically based materials. Even diffuse studio light. Centered, fills the frame with some white margin on every edge. Seamless pure white background. No floor, no cast shadow, no base, no scenery, no text, no border. Only one character.",
+  "caption": "{\"high_level_description\":\"A polished stylized 3D action-adventure character model render of a tournament champion knight in silver plate armor with gold trim, standing full-body centered on a pure white studio background, both arms angled diagonally down and both legs parallel, viewed straight-on from a front orthographic camera.\",\"compositional_deconstruction\":{\"background\":\"Pure white seamless studio background with no floor, no cast shadow, no base, no border, no scenery. Even diffuse studio light from all directions produces clean reflections on the armor without harsh shadows. Generous white margin on every edge of the frame, with breathing room above the helmet and below the sabatons.\",\"elements\":[{\"type\":\"obj\",\"desc\":\"Athletic heroic adult male knight in pristine brilliantly reflective silver plate armor with bold gold trim along the shoulder pauldrons, collar, and gauntlet cuffs, hammered rivets catching the light, cobalt quilted underlayer visible at the collar and under the armpits, short blue waist sash tied at the hips. Centered in the frame, front-facing orthographic, symmetric upright pose. Both arms held straight and angled diagonally down at 45 degrees from the body, hands relaxed in loose fists, clear open triangular gaps below the armpits. Both legs straight and parallel, shoulder-width apart, soles of the sabatons visible, daylight gap between the feet. Articulated steel gauntlets on both hands, sabatons on both feet. No cape, no sword, no shield. Finely hand-painted surface details, physically based materials with believable specular highlights.\"},{\"type\":\"obj\",\"desc\":\"Closed elegant fluted jousting helmet on the knight's head, centered above the shoulders. Polished silver with gold trim along the rim, very dark visor slit running horizontally across the face. Short swept-back crimson feather crest rising from the crown, vibrant saturated red catching the studio light.\"},{\"type\":\"obj\",\"desc\":\"Gold sun emblem embossed on the knight's breastplate at center chest, radiating rays catching the studio light. Polished gold with bright specular highlights against the silver plate.\"}]}}",
+  "seed": 45621,
+  "model": "Ideogram 4.6 Turbo 12",
+  "seconds": 36.906920859008096,
+  "box": [
+    102,
+    208,
+    820,
+    1097
+  ],
+  "coverage": 0.17488243466331846,
+  "variant": "sol_0"
+}

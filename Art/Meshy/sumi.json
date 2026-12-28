@@ -1,0 +1,25 @@
+{
+  "input_sha256": "f1fc41a675ba92f1ddfd6ac0f7d0668647fad3a37b48add6e7a39dc66d5c2c22",
+  "settings": {
+    "ai_model": "meshy-7.5",
+    "texture_model": "meshy-7",
+    "enable_pbr": true,
+    "should_remesh": true,
+    "topology": "triangle",
+    "target_polycount": 72000,
+    "texture_resolution": "2k",
+    "should_texture": true,
+    "image_enhancement": false,
+    "target_formats": [
+      "glb"
+    ]
+  },
+  "reserved": 30,
+  "started": 1798051580.520189,
+  "id": "01a2a439-cab2-704c-8f9b-287a320b3dec",
+  "status": "SUCCEEDED",
+  "consumed_credits": 30,
+  "time_seconds": 50.07,
+  "output_sha256": "070382317b0d0d64fce958b388815a1658a525a8ff9d0d26e03fa37b3964758a",
+  "bytes": 9443828
+}

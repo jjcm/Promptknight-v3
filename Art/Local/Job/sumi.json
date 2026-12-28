@@ -1,0 +1,30 @@
+{
+  "action": "prop",
+  "name": "sumi",
+  "seed": 91189,
+  "triangles": 72000,
+  "tokens": 104000,
+  "size": 2048,
+  "rays": 128,
+  "facade": 0,
+  "concept": {
+    "pixels": [
+      1344,
+      1088
+    ],
+    "silhouette": [
+      64,
+      64,
+      1279,
+      1015
+    ],
+    "touches_edge": false
+  },
+  "inputs": {
+    "source.png": "f1fc41a675ba92f1ddfd6ac0f7d0668647fad3a37b48add6e7a39dc66d5c2c22",
+    "prompt.txt": "1bc874ae9faf7cbe36c5c6da02bf017f79f18907752dd99d33a696c834090a71"
+  },
+  "id": "bedfe8dac29241ef",
+  "host": "sabin",
+  "worker_sha256": "32bd06fb4cad8fdeb62cd12dc795d478541327f9deb541c253d0606ca885fe37"
+}

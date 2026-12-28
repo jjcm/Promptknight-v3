@@ -1,0 +1,27 @@
+{
+  "seed": 32776,
+  "source_faces": 8247982,
+  "triangles": 70858,
+  "extents": [
+    0.6861738860607147,
+    0.9987234175205231,
+    0.41046372056007385
+  ],
+  "seconds": 45.61,
+  "peak_gib": 5.13,
+  "voxel": 0.0006510416666666666,
+  "options": {
+    "names": [
+      "kiko"
+    ],
+    "mode": "1536_cascade",
+    "seed": 32776,
+    "tokens": 104000,
+    "triangles": 72000,
+    "size": 2048,
+    "remesh": false,
+    "master": "Master",
+    "facade": 0,
+    "out": "result/Bake"
+  }
+}

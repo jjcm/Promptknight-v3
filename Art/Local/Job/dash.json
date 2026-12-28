@@ -1,0 +1,30 @@
+{
+  "action": "prop",
+  "name": "dash",
+  "seed": 87212,
+  "triangles": 72000,
+  "tokens": 104000,
+  "size": 2048,
+  "rays": 128,
+  "facade": 0,
+  "concept": {
+    "pixels": [
+      1344,
+      1024
+    ],
+    "silhouette": [
+      150,
+      62,
+      1177,
+      974
+    ],
+    "touches_edge": false
+  },
+  "inputs": {
+    "source.png": "799d53a434ccf59eb058dca3157a1051c55b2b4f0e7748235e62c48358b81057",
+    "prompt.txt": "f6da0d13b05aec5002778ccadfecfacd58dfe8142c6f7820aa04105537b18706"
+  },
+  "id": "8946e2cb37dc2b97",
+  "host": "sabin",
+  "worker_sha256": "32bd06fb4cad8fdeb62cd12dc795d478541327f9deb541c253d0606ca885fe37"
+}

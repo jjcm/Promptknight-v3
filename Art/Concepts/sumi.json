@@ -1,0 +1,23 @@
+{
+  "request": {
+    "id": "sumi",
+    "name": "Sumi",
+    "seed": 91188,
+    "rig": "radial",
+    "height": 137,
+    "prompt": "A mischievous bright vermilion orange octopus. Huge bulbous upright mantle with two prominent expressive turquoise eyes looking toward camera, creamy underside, rows of round peach suction cups, golden freckles and aubergine tips. Eight distinct long tapering tentacles fanning outward like the spokes of a wheel, tips curling slightly up. A real octopus anatomy, no human parts, no clothes or props."
+  },
+  "prompt": "Single isolated full-body character in a polished stylized 3D action adventure game. A mischievous bright vermilion orange octopus. Huge bulbous upright mantle with two prominent expressive turquoise eyes looking toward camera, creamy underside, rows of round peach suction cups, golden freckles and aubergine tips. Eight distinct long tapering tentacles fanning outward like the spokes of a wheel, tips curling slightly up. A real octopus anatomy, no human parts, no clothes or props. Frontal view from slightly above showing the radial arrangement. The base is wide, all eight arms arranged evenly in a low flat star around the upright central body with clear gaps. Show all eight curled tips, no overlapping arms. A beautiful high-end 3D character model render with vibrant saturated colors, intentional chunky forms, crisp heroic silhouette, finely hand-painted surface details and convincing physically based materials. Even diffuse studio light. Centered, fills the frame with some white margin on every edge. Seamless pure white background. No floor, no cast shadow, no base, no scenery, no text, no border. Only one character.",
+  "caption": "{\"high_level_description\":\"A polished stylized 3D action-adventure game character model render of a mischievous vermilion orange octopus with turquoise eyes and eight tentacles arranged in a radial star, centered on a clean white studio backdrop.\",\"compositional_deconstruction\":{\"background\":\"A clean, evenly lit white studio backdrop with no floor plane, no base, and no cast shadow. Soft even diffuse lighting from above and slightly in front gives a bright neutral environment with no visible horizon or ground line.\",\"elements\":[{\"type\":\"obj\",\"desc\":\"Stylized 3D action-adventure octopus character model, centered in the frame and filling roughly 80% of the canvas, viewed from a slight high angle in frontal view. Huge bulbous upright vermilion orange mantle as the central vertical mass, with a creamy pale-yellow underside along the lower curve. Two prominent expressive turquoise eyes on the upper mantle looking directly toward the camera, each with a tiny white catchlight. Rows of round peach suction cups run down the length of the mantle body. Eight long tapering tentacles arranged in a low flat radial star around the upright central body, evenly spaced like spokes of a wheel with clear gaps between each arm. Golden freckles scattered across the skin, aubergine-purple tips at the curled ends, each tentacle tip curling slightly upward in a soft S-curve. Soft volumetric glow surrounds the mantle suggesting a faint character halo. Polished game-character aesthetic with crisp clean edges and finely hand-painted surface details.\"}]}}",
+  "seed": 91189,
+  "model": "Ideogram 4.6 Turbo 12",
+  "seconds": 12.753182047046721,
+  "box": [
+    64,
+    64,
+    1215,
+    951
+  ],
+  "coverage": 0.2537756313462885,
+  "variant": "sumi_1"
+}

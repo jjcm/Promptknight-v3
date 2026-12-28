@@ -1,0 +1,30 @@
+{
+  "action": "prop",
+  "name": "sol",
+  "seed": 45621,
+  "triangles": 72000,
+  "tokens": 104000,
+  "size": 2048,
+  "rays": 128,
+  "facade": 0,
+  "concept": {
+    "pixels": [
+      1024,
+      1344
+    ],
+    "silhouette": [
+      102,
+      208,
+      922,
+      1305
+    ],
+    "touches_edge": false
+  },
+  "inputs": {
+    "source.png": "a2213e4a74393d2cfb90a53292159e2f2efa1891e3493367e510639aa047747b",
+    "prompt.txt": "5b40f51e1e260030e1ecffaf87271a7bc2fee193db438cbe811fc6b76e90a716"
+  },
+  "id": "a55d2aef2408f9c2",
+  "host": "sabin",
+  "worker_sha256": "32bd06fb4cad8fdeb62cd12dc795d478541327f9deb541c253d0606ca885fe37"
+}

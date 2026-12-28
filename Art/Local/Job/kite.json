@@ -1,0 +1,30 @@
+{
+  "action": "prop",
+  "name": "kite",
+  "seed": 14925,
+  "triangles": 72000,
+  "tokens": 104000,
+  "size": 2048,
+  "rays": 128,
+  "facade": 0,
+  "concept": {
+    "pixels": [
+      1344,
+      1024
+    ],
+    "silhouette": [
+      55,
+      70,
+      1307,
+      788
+    ],
+    "touches_edge": false
+  },
+  "inputs": {
+    "source.png": "cf0471103e432d91dc535125a8e63c19e90f612cf0463509725a780e8950a33a",
+    "prompt.txt": "cd5d410617f9e8aaaf36ef71f46387ba35e9296f11be0ffa7fb25f9472075e97"
+  },
+  "id": "e1b5295fef54f3e2",
+  "host": "sabin",
+  "worker_sha256": "32bd06fb4cad8fdeb62cd12dc795d478541327f9deb541c253d0606ca885fe37"
+}

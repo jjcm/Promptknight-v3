@@ -1,0 +1,27 @@
+{
+  "seed": 45621,
+  "source_faces": 10087324,
+  "triangles": 63846,
+  "extents": [
+    0.7318359315395355,
+    0.997260332107544,
+    0.2489927113056183
+  ],
+  "seconds": 43.11,
+  "peak_gib": 5.86,
+  "voxel": 0.0006510416666666666,
+  "options": {
+    "names": [
+      "sol"
+    ],
+    "mode": "1536_cascade",
+    "seed": 45621,
+    "tokens": 104000,
+    "triangles": 72000,
+    "size": 2048,
+    "remesh": false,
+    "master": "Master",
+    "facade": 0,
+    "out": "result/Bake"
+  }
+}

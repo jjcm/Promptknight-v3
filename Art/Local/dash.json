@@ -1,0 +1,27 @@
+{
+  "seed": 87212,
+  "source_faces": 13162846,
+  "triangles": 68698,
+  "extents": [
+    0.4551234096288681,
+    0.7742896676063538,
+    0.9967514276504517
+  ],
+  "seconds": 71.69,
+  "peak_gib": 7.53,
+  "voxel": 0.0006510416666666666,
+  "options": {
+    "names": [
+      "dash"
+    ],
+    "mode": "1536_cascade",
+    "seed": 87212,
+    "tokens": 104000,
+    "triangles": 72000,
+    "size": 2048,
+    "remesh": false,
+    "master": "Master",
+    "facade": 0,
+    "out": "result/Bake"
+  }
+}

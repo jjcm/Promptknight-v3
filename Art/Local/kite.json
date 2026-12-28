@@ -1,0 +1,27 @@
+{
+  "seed": 14925,
+  "source_faces": 6611166,
+  "triangles": 69044,
+  "extents": [
+    0.9990070164203644,
+    0.3802681863307953,
+    0.77848219871521
+  ],
+  "seconds": 40.97,
+  "peak_gib": 4.28,
+  "voxel": 0.0006510416666666666,
+  "options": {
+    "names": [
+      "kite"
+    ],
+    "mode": "1536_cascade",
+    "seed": 14925,
+    "tokens": 104000,
+    "triangles": 72000,
+    "size": 2048,
+    "remesh": false,
+    "master": "Master",
+    "facade": 0,
+    "out": "result/Bake"
+  }
+}

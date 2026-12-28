@@ -1,0 +1,23 @@
+{
+  "request": {
+    "id": "dash",
+    "name": "Dash",
+    "seed": 87211,
+    "rig": "quadruped",
+    "height": 105,
+    "prompt": "A jaunty Pembroke Welsh corgi dog with copper and ivory bicolor fur, huge upright ears, bright dark brown eyes, smiling with a little tongue out, a very short bobtail. Brass aviator goggles pushed up on its forehead, turquoise padded flight harness around its shoulders with burnt-orange webbing and two small side pouches. Short sturdy legs and distinct white paws. Real quadrupedal dog anatomy."
+  },
+  "prompt": "Single isolated full-body character in a polished stylized 3D action adventure game. A jaunty Pembroke Welsh corgi dog with copper and ivory bicolor fur, huge upright ears, bright dark brown eyes, smiling with a little tongue out, a very short bobtail. Brass aviator goggles pushed up on its forehead, turquoise padded flight harness around its shoulders with burnt-orange webbing and two small side pouches. Short sturdy legs and distinct white paws. Real quadrupedal dog anatomy. Level three-quarter camera, near side view, facing the left of the image. Whole dog standing naturally on all four paws, looking directly ahead along body axis. Each leg visible and separated. Body horizontal, all four paws on the same plane. A beautiful high-end 3D character model render with vibrant saturated colors, intentional chunky forms, crisp heroic silhouette, finely hand-painted surface details and convincing physically based materials. Even diffuse studio light. Centered, fills the frame with some white margin on every edge. Seamless pure white background. No floor, no cast shadow, no base, no scenery, no text, no border. Only one character.",
+  "caption": "{\"high_level_description\":\"A polished 3D action-adventure character sheet of a jaunty Pembroke Welsh corgi aviator, standing on all four paws in level three-quarter near-side view facing left, wearing brass aviator goggles, a turquoise flight harness, and burnt-orange webbing, isolated on a clean white field.\",\"compositional_deconstruction\":{\"background\":\"Seamless pure white field with no border, no texture, no horizon line, no floor plane, no cast shadow. Even diffuse studio lighting from the upper-left with soft fill from the right, no harsh shadows, no atmospheric haze.\",\"elements\":[{\"type\":\"obj\",\"desc\":\"Pembroke Welsh corgi aviator, the focal subject filling roughly 75% of the frame height and 85% of the frame width, centered horizontally. Standing naturally on all four paws in level three-quarter near-side view facing left, body horizontal with all four paws on the same plane, body axis pointing left toward the frame edge. Copper and ivory bicolor fur with a darker copper saddle along the back and lighter ivory chest and belly, huge upright triangular ears with copper inner fur, bright dark brown eyes catching the soft studio light, smiling mouth with a small pink tongue peeking out, very short bobtail curling up at the rump, short sturdy quadrupedal legs with distinct white paws, white chest blaze and white paws. Brass aviator goggles pushed up on the forehead between the ears, round dark lenses, thin brass frames with small rivets, brass nose bridge resting on the brow. Turquoise padded flight harness wrapping the shoulders and upper back, burnt-orange webbing straps crossing the chest and shoulder, two small side pouches hanging from the harness on the right flank with brass buckles. Finely hand-painted fur detail with visible directional strokes, physically based materials on the brass and webbing.\"}]}}",
+  "seed": 87212,
+  "model": "Ideogram 4.6 Turbo 12",
+  "seconds": 12.13817136909347,
+  "box": [
+    150,
+    62,
+    1027,
+    912
+  ],
+  "coverage": 0.3668489002046131,
+  "variant": "dash_1"
+}
