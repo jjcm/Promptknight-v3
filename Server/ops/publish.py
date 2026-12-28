@@ -146,8 +146,14 @@ def stage_linux():
         atomic(path.with_suffix(".json"),item)
     print("Ready",path.name,item,flush=True)
 
-def linux_meta():
-    version,_,path=linux_product()
+def linux_meta(version=None):
+    # A later cook may have advanced the project while a multipart upload
+    # was in flight. Only resume from a previously tested, staged archive.
+    if version is None:
+        version,_,path=linux_product()
+    else:
+        version_tuple(version)
+        path=OUTPUT/f"PromptKnight-{version}-Linux-x86_64.tar.gz"
     item=json.loads(path.with_suffix(".json").read_text())
     check(item["version"]==version and item["bytes"]==path.stat().st_size and digest(path)==item["sha256"],
           "Staged Linux build changed")
@@ -370,11 +376,13 @@ def public(path,item,platform="mac"):
     receipt="Release.json" if platform=="mac" else "ReleaseLinux.json"
     atomic(ROOT/"Proof/Validation/Online"/receipt,dict(url=ORIGIN+route,verified=["origin","https","range","checksum"],**item))
 
-def main(action,platform="mac"):
+def main(action,platform="mac",staged_version=None):
+    check(staged_version is None or (platform=="linux" and action in {"publish","verify"}),
+          "Use --staged-version for an existing staged Linux build")
     os.umask(0o077)
     OUTPUT.mkdir(mode=0o700,parents=True,exist_ok=True)
     if action=="stage":return stage() if platform=="mac" else stage_linux()
-    path,item=meta() if platform=="mac" else linux_meta()
+    path,item=meta() if platform=="mac" else linux_meta(staged_version)
     if action=="publish":
         patch=next_delta(path,item,platform)
         upload(path,item,platform)
@@ -391,8 +399,9 @@ if __name__=="__main__":
     p.add_argument("action",choices=("stage","publish","verify"))
     p.add_argument("--platform",choices=("mac","linux"),default="mac")
     p.add_argument("--developer-id", action="store_true", help="Require a notarized Mac archive")
+    p.add_argument("--staged-version",help="Publish or verify a previously staged Linux version after the next cook")
     args=p.parse_args()
     if args.developer_id:
         if args.platform!="mac":p.error("--developer-id is for macOS only")
         GAME=sign_mac.SIGNED
-    main(args.action,args.platform)
+    main(args.action,args.platform,args.staged_version)

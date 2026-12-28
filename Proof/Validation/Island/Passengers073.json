@@ -1,0 +1,67 @@
+{
+  "version": "0.7.3",
+  "source": "Mac Development. Recorded steering, independent passenger yaw, pitch, firing and reload. 40 control shapes and 10 synthetic actors.",
+  "geometry": "Deformed rider triangles. A swept bounding hierarchy removes separated shapes, then the remaining candidates use explicit triangle intersections at independent times. Distances are lengths of crossing curves in cm.",
+  "limits": "Does not test unsampled instants, hands on props, or one rider\u2019s weapon against another body. Gun clearance against the rider\u2019s own face is checked separately.",
+  "timing": {
+    "seconds": 13.6,
+    "hz": 30,
+    "posesPerSeat": 409
+  },
+  "beforeAndAfterRearBench": {
+    "stowed223cm": {
+      "framePairTests": 2927417500,
+      "placements": 17500,
+      "placementsWithCuts": 2,
+      "phasePairsWithCuts": 1100,
+      "maxCm": 5.122682554573262
+    },
+    "stowed229cm": {
+      "framePairTests": 2927417500,
+      "placements": 17500,
+      "placementsWithCuts": 0,
+      "phasePairsWithCuts": 0,
+      "maxCm": 0.0
+    }
+  },
+  "roster": 50,
+  "orderedPairs": 2500,
+  "layouts": {
+    "stowed": 7,
+    "oneArmed": 50,
+    "bothSameGun": 15,
+    "bothDifferentGuns": 60
+  },
+  "placements": 330000,
+  "framePairTests": 55202730000,
+  "overlappingPlacements": 0,
+  "overlappingPhasePairs": 0,
+  "maxReconstructionErrorCm": 4.558768664455492e-05,
+  "faceTest": {
+    "pistol": {
+      "passengerFrames": 81800,
+      "nearestFaceCm": 1.5128,
+      "faceContacts": 0
+    },
+    "smg": {
+      "passengerFrames": 81800,
+      "nearestFaceCm": 1.7303,
+      "faceContacts": 0
+    },
+    "rifle": {
+      "passengerFrames": 81800,
+      "nearestFaceCm": 0.4503,
+      "faceContacts": 0
+    },
+    "shotgun": {
+      "passengerFrames": 81800,
+      "nearestFaceCm": 1.4173,
+      "faceContacts": 0
+    },
+    "sniper": {
+      "passengerFrames": 81800,
+      "nearestFaceCm": 1.0316,
+      "faceContacts": 0
+    }
+  }
+}

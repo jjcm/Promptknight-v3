@@ -1,0 +1,39 @@
+{
+  "version": "0.7.3",
+  "fromVersion": "0.7.2",
+  "builds": [
+    {
+      "platform": "mac",
+      "deltaSHA256": "3e100f862bc11df0762fdb26d5916faeb6e1637b948d89a3500f1bcd41c51fb4",
+      "deltaBytes": 22442781,
+      "appliedAndInLobbySeconds": 14.783,
+      "verified": true,
+      "launchLogSHA256": "1c66ff16d2c247cf088b2291735d6169f89c6e69f60527ba49abf6457a1ca55b",
+      "archive": "https://promptknight.fun/download/mac",
+      "releaseSHA256": "d41b439db96eed0237272629b3d64b0c2b8ce573c44266015652ff54976171b3",
+      "releaseBytes": 1197424336,
+      "installedBytes": 1610325176,
+      "versusFullPercent": 1.874,
+      "notarized": true,
+      "rollback": true,
+      "rollbackLogSHA256": "bdba031e62a508c04746ef3703ef42674b8b1955fe69d4203689d1245f2670bd"
+    },
+    {
+      "platform": "linux",
+      "deltaSHA256": "934baae276de48d343e677f5d95f24888550132abe9dd1b28e4b385752c8889a",
+      "deltaBytes": 17829349,
+      "appliedAndInLobbySeconds": 25.313,
+      "verified": true,
+      "launchLogSHA256": "4b36299b4d2615061d366167ef8687406c0266709671112a93018e7c987bfbfb",
+      "archive": "https://promptknight.fun/download/linux",
+      "releaseSHA256": "74667bafed8a5ce4da663763149038f7f3d6646ff51a15ae22b58ffda9aec642",
+      "releaseBytes": 1146223811,
+      "installedBytes": 1367066779,
+      "versusFullPercent": 1.555,
+      "notarized": false,
+      "rollback": true,
+      "rollbackLogSHA256": "6f068207b0fbc463dabf808a3bf3455f39864aeb1e0eda14a4a9824af8c8ade4"
+    }
+  ],
+  "scope": "Production downloads and signed updates applied by the preceding release in isolated profiles. Time starts after download and ends at the new lobby receipt. Mac passed Gatekeeper with the Apple ticket stapled. Linux used software Vulkan. Forced launch failures restored the original installations."
+}

@@ -60,7 +60,10 @@ def main(args):
                             r.selectNodeContents(node)
                             return r.getClientRects().length===1 && node.innerText.endsWith('GB')
                         }""")
-                        if os=='mac' and not info[os]["notarized"]:assert 'locally signed' in dialog.inner_text()
+                        if os=='mac':
+                            message=dialog.inner_text()
+                            assert ('locally signed' in message)==(not info[os]["notarized"])
+                            assert ('drag PromptKnight into Applications' in message)==bool(info[os]["notarized"])
                         if os=='linux':assert 'PromptKnight.sh' in dialog.inner_text() and 'Apple' not in dialog.inner_text()
                         dialog.locator('summary').click()
                         assert dialog.locator('code').text_content()==info[os]['sha256']

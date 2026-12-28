@@ -136,6 +136,8 @@ In the expanded [driver check](../Proof/Validation/Island/DriverFit073.json), th
 
 The [passenger check](../Proof/Validation/Island/Seatmates073.json) found a mantis reaching across the next seat with its front legs. Folding the nearest pair forward and adjusting how far back the tall masks sit cleared all 51 affected combinations. The longer run checks all 17,500 ordered placements, including duplicate outfits, across 409 frames of the same six turns. No unarmed rider meshes crossed. This check measures the deformed skins separately from hardware and weapons.
 
+Giving each seat [its own animation clock](../Proof/Validation/Island/Passengers073.json) exposed two more ways for riders to touch. Moving the back row six centimetres farther aft cleared those contacts. Passengers can turn independently with a gun equipped. Across 330,000 seat, outfit and weapon combinations the animated bodies stayed separate. The weapon check covers the shooter’s own face. It does not measure the barrel against adjacent riders.
+
 [Check the weapon mounts](../Proof/Mounts.html#dash_rifle_rear). The cuff moves with each character’s skin. Try [Spike Cap’s hammer](../Proof/Mounts.html#spike_hammer_rear) or [the beetle’s rifle](../Proof/Mounts.html#scarab_rifle_rear).
 
 [Step through a climb](../Proof/Climb.html#sumi) or [watch all nine clips](../Proof/Sections/Grip.mp4). The side-by-side viewer starts at the marked grip or landing. Use **←** and **→** to move a frame, **C** to return to contact, and **Space** to play. The two sides use the same skin, camera and clock. Try [Curl Crusher’s hands](../Proof/Climb.html#atlas) and [Dash’s first step](../Proof/Climb.html#dash).

@@ -44,6 +44,21 @@ class Release(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Staged Linux build changed"):
             publish.linux_meta()
 
+    def test_resume_pins_linux_version_after_new_cook(self):
+        publish.stage_linux()
+        (self.root / "Config/DefaultGame.ini").write_text("ProjectVersion=0.7.1\n")
+        with self.assertRaises(FileNotFoundError):
+            publish.linux_meta()
+        self.assertEqual(publish.linux_meta("0.7.0"), (self.dest, self.item))
+        with self.assertRaises(RuntimeError):
+            publish.linux_meta("../0.7.0")
+        for action, platform in (("publish","mac"), ("stage","linux")):
+            with self.assertRaises(RuntimeError):
+                publish.main(action, platform, "0.7.0")
+        self.dest.write_bytes(b"unexpected")
+        with self.assertRaisesRegex(RuntimeError, "Staged Linux build changed"):
+            publish.linux_meta("0.7.0")
+
     def test_invalid_build_cannot_replace_staged_copy(self):
         publish.stage_linux()
         for field, violation in (("version", "0.4.1"), ("platform", "Mac arm64"),

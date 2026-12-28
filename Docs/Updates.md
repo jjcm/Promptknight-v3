@@ -23,6 +23,10 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## First notarized Mac update
+
+Version 0.7.3 moved Mac downloads to Developer ID signing with a stapled Apple ticket. The [0.7.2 updaters](../Proof/Validation/Online/Updates073.json) applied 22.44 MB on Mac and 17.83 MB on Linux. The new lobby appeared 14.78 s and 25.31 s after download respectively. The same helper checks passed for direct updates from [0.7.0](../Proof/Validation/Online/Direct070to073.json) and [0.7.1](../Proof/Validation/Online/Direct071to073.json). All six routes restored the previous version after a simulated startup failure. Linux used software Vulkan.
+
 ## Public 0.7.2 update
 
 The patch steadies the transition into and out of a sniper scope near ledges. It improves hand placement when swapping guns and climbing, refines hammer contact for coiled characters and fixes a colored band on Linux software Vulkan. [Mixed-version parties](../Proof/Validation/Online/Relay072.json) and [cross-platform LAN matches](../Proof/Validation/Online/CrossPlay072.json) completed with either player hosting.
@@ -80,6 +84,8 @@ node --test Server/ops/test_assets.mjs
 ```
 
 Stage a tested release, then use the regular publish command for that platform. From 0.7.0 onwards, the publisher checks the previous archive against the live receipt, generates a patch, reconstructs and verifies the target in a scratch directory and signs the step. It uploads the full install for new players and the patch for existing ones. The public manifest only becomes available once its destination is promoted. The final check downloads the published patch and compares its length and SHA-256. Never reuse a live version number for a different build.
+
+For an interrupted Linux upload, run the same publish command again. If a new cook advanced the project version, specify the original archive with `--staged-version 0.7.3`. The publisher rechecks the staged size and hash before resuming the upload.
 
 ### Optional direct updates
 
