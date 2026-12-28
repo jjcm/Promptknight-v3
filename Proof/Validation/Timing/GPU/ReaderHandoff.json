@@ -1,0 +1,16 @@
+{
+  "family": "people",
+  "original_short_fit_s": 50.409,
+  "rehearsal_cpu_only": true,
+  "pairs": 1728,
+  "views": 3456,
+  "verified_route_s": 0.31079,
+  "verified_private_route_s": 0.30951,
+  "full_fit_reached_constructor": true,
+  "missing_or_partial_retry": true,
+  "changed_view_retry": true,
+  "provisional_files_preserved": true,
+  "accepted_model": false,
+  "gpu_initialized": false,
+  "new_films": 0
+}

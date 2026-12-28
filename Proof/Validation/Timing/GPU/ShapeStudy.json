@@ -1,0 +1,3711 @@
+{
+  "study": "ShapeStudy01",
+  "cases": 15,
+  "hardware": "Sabin",
+  "camera": "H3 local two-step",
+  "timing": "Active seconds excluding queue and operator pauses. A 20 s wave overlapping training is hypothetical.",
+  "budget": "Minimum modeled throughput factors for <600 s. A null means that stage alone cannot reach the target.",
+  "observations": {
+    "all_findings": {
+      "face_reversed": 1,
+      "detached_body": 1,
+      "damaged_surface": 2,
+      "misplaced_head": 1,
+      "wrong_character": 1,
+      "missing_eyes": 1,
+      "clipping": 1
+    },
+    "failed_stages": {
+      "rig": 8
+    },
+    "resumed_stages": {
+      "track": 4,
+      "finish": 7,
+      "queue": 1,
+      "export": 1
+    },
+    "first": {
+      "ready": 3,
+      "failed": 5,
+      "held": 1,
+      "wrong_fit": 3,
+      "damaged_eyes": 1,
+      "visual_miss": 1,
+      "fitted": 1
+    },
+    "latest": {
+      "ready": 15
+    },
+    "first_quality": {
+      "fit_checked": 15,
+      "fit_misses": 11,
+      "fit_miss_pct": 73.33,
+      "full_attempts": 4,
+      "full_failures": 1,
+      "full_miss_pct": 25.0,
+      "resumed_after_failure": 0
+    },
+    "latest_quality": {
+      "fit_checked": 15,
+      "fit_misses": 0,
+      "fit_miss_pct": 0.0,
+      "full_attempts": 15,
+      "full_failures": 0,
+      "full_miss_pct": 0.0,
+      "resumed_after_failure": 2
+    },
+    "completed": {
+      "tracks": 765,
+      "frames": 74295,
+      "armed": 465,
+      "contacts": 504,
+      "animated_eyes": 18,
+      "warnings": 19,
+      "films": 645,
+      "retakes": 15
+    },
+    "unreal": {
+      "packages": 15,
+      "frames": 49335,
+      "surface_samples": 3014825671,
+      "failures": 0,
+      "drive_packages": 15,
+      "drive_combinations": 3600,
+      "drive_frames": 2656800,
+      "drive_failures": 0,
+      "hammer_packages": 15,
+      "hammer_swings": 1080,
+      "hammer_failures": 0,
+      "hammer_core": 0,
+      "hammer_edge": 0,
+      "hammer_vertices": 3965380314,
+      "hammer_frames": 64890,
+      "impact_frames": 3150,
+      "impact_vertices": 192494190,
+      "impact_core": 0,
+      "impact_edge": 0
+    }
+  },
+  "latest_paired_budget": {
+    "fresh": 3,
+    "refit": 6,
+    "recut": 6,
+    "under_600_s": 1,
+    "seconds": {
+      "n": 15,
+      "min": 592.5,
+      "median": 861.19,
+      "p90": 983.99,
+      "max": 1201.18
+    },
+    "reader_only_x": {
+      "unreachable": 3,
+      "required_for_all": null
+    },
+    "concept_mesh_reader_x": {
+      "unreachable": 0,
+      "required_for_all": 11.73
+    },
+    "all_nonfilm_x": {
+      "unreachable": 0,
+      "required_for_all": 2.08
+    }
+  },
+  "fresh_seconds": {
+    "concept": {
+      "n": 3,
+      "min": 132.9,
+      "median": 157.77,
+      "p90": 191.73,
+      "max": 200.22
+    },
+    "mesh": {
+      "n": 3,
+      "min": 111.63,
+      "median": 218.11,
+      "p90": 381.07,
+      "max": 421.81
+    },
+    "rig": {
+      "n": 3,
+      "min": 44.81,
+      "median": 47.7,
+      "p90": 112.64,
+      "max": 128.87
+    },
+    "samples": {
+      "n": 3,
+      "min": 11.77,
+      "median": 12.71,
+      "p90": 13.53,
+      "max": 13.73
+    },
+    "reader": {
+      "n": 3,
+      "min": 55.24,
+      "median": 259.98,
+      "p90": 262.7,
+      "max": 263.38
+    },
+    "video": {
+      "n": 3,
+      "min": 824.44,
+      "median": 954.68,
+      "p90": 1182.04,
+      "max": 1238.88
+    },
+    "track": {
+      "n": 3,
+      "min": 38.8,
+      "median": 65.27,
+      "p90": 70.93,
+      "max": 72.35
+    },
+    "finish": {
+      "n": 3,
+      "min": 16.69,
+      "median": 17.35,
+      "p90": 27.63,
+      "max": 30.2
+    },
+    "export": {
+      "n": 3,
+      "min": 5.86,
+      "median": 6.17,
+      "p90": 7.12,
+      "max": 7.36
+    },
+    "active_s": {
+      "n": 3,
+      "min": 1715.4,
+      "median": 1786.29,
+      "p90": 1842.84,
+      "max": 1856.98
+    },
+    "camera20_s": {
+      "n": 3,
+      "min": 618.1,
+      "median": 760.72,
+      "p90": 921.63,
+      "max": 961.86
+    },
+    "paired_camera20_s": {
+      "n": 3,
+      "min": 618.1,
+      "median": 760.72,
+      "p90": 921.63,
+      "max": 961.86
+    },
+    "first_film_s": {
+      "n": 3,
+      "min": 120.36,
+      "median": 167.2,
+      "p90": 296.56,
+      "max": 328.9
+    },
+    "later_film_mean_s": {
+      "n": 3,
+      "min": 18.05,
+      "median": 18.31,
+      "p90": 20.59,
+      "max": 21.16
+    }
+  },
+  "all_complete_runs_seconds": {
+    "concept": {
+      "n": 7,
+      "min": 85.11,
+      "median": 181.64,
+      "p90": 191.84,
+      "max": 200.22
+    },
+    "mesh": {
+      "n": 7,
+      "min": 91.31,
+      "median": 174.55,
+      "p90": 301.24,
+      "max": 421.81
+    },
+    "rig": {
+      "n": 7,
+      "min": 27.11,
+      "median": 44.81,
+      "p90": 80.21,
+      "max": 128.87
+    },
+    "samples": {
+      "n": 7,
+      "min": 9.02,
+      "median": 12.71,
+      "p90": 19.68,
+      "max": 21.44
+    },
+    "reader": {
+      "n": 7,
+      "min": 55.24,
+      "median": 259.98,
+      "p90": 304.08,
+      "max": 358.81
+    },
+    "video": {
+      "n": 7,
+      "min": 823.79,
+      "median": 889.79,
+      "p90": 1068.36,
+      "max": 1238.88
+    },
+    "track": {
+      "n": 7,
+      "min": 38.8,
+      "median": 72.35,
+      "p90": 192.38,
+      "max": 240.03
+    },
+    "finish": {
+      "n": 7,
+      "min": 15.11,
+      "median": 16.69,
+      "p90": 36.54,
+      "max": 46.05
+    },
+    "export": {
+      "n": 7,
+      "min": 4.81,
+      "median": 6.17,
+      "p90": 9.56,
+      "max": 9.56
+    },
+    "active_s": {
+      "n": 7,
+      "min": 1487.66,
+      "median": 1715.4,
+      "p90": 1872.57,
+      "max": 1895.96
+    },
+    "camera20_s": {
+      "n": 7,
+      "min": 597.87,
+      "median": 727.82,
+      "p90": 976.11,
+      "max": 997.49
+    },
+    "paired_camera20_s": {
+      "n": 7,
+      "min": 561.77,
+      "median": 711.99,
+      "p90": 977.4,
+      "max": 1000.71
+    },
+    "first_film_s": {
+      "n": 7,
+      "min": 107.97,
+      "median": 120.97,
+      "p90": 231.88,
+      "max": 328.9
+    },
+    "later_film_mean_s": {
+      "n": 7,
+      "min": 18.05,
+      "median": 18.18,
+      "p90": 19.75,
+      "max": 21.16
+    },
+    "first_retry_s": {
+      "n": 3,
+      "min": 18.48,
+      "median": 18.74,
+      "p90": 120.05,
+      "max": 145.38
+    }
+  },
+  "joined_replay_camera20_s": {
+    "n": 6,
+    "min": 702.57,
+    "median": 795.09,
+    "p90": 923.16,
+    "max": 924.37
+  },
+  "joined_recut_camera20_s": {
+    "n": 6,
+    "min": 592.5,
+    "median": 928.79,
+    "p90": 1201.94,
+    "max": 1355.61
+  },
+  "paired_replay_camera20_s": {
+    "n": 6,
+    "min": 703.97,
+    "median": 796.65,
+    "p90": 924.67,
+    "max": 924.97
+  },
+  "paired_recut_camera20_s": {
+    "n": 6,
+    "min": 592.5,
+    "median": 874.98,
+    "p90": 1099.97,
+    "max": 1201.18
+  },
+  "trials": {
+    "bulldog": [
+      {
+        "attempt": 1,
+        "status": "ready",
+        "sculpts": 1,
+        "revision": 75,
+        "films": 44,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 44,
+          "active_s": 398.71
+        },
+        "clock": {
+          "active_s": 1715.4,
+          "camera20_s": 760.72,
+          "first_film_s": 167.2,
+          "later_film_mean_s": 18.31,
+          "body_retakes": 0,
+          "retry_waves": 0,
+          "retry_camera_s": 0.0,
+          "paired_camera20_s": 760.72
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 48,
+          "eye_controls": true,
+          "passed": true
+        },
+        "package": {
+          "vertices": 46836,
+          "triangles": 66675,
+          "bones": 27,
+          "gaze_samples": 309,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 9.175,
+          "held_out": 135
+        },
+        "budget": {
+          "before_camera_s": 398.71,
+          "initial_wave_s": 272.69,
+          "corrections_s": 0.0,
+          "review_to_export_s": 89.32,
+          "required_savings_s": 160.72,
+          "reader_only_floor_s": 508.03,
+          "reader_only_x": 2.62,
+          "concept_mesh_reader_x": 1.36,
+          "all_nonfilm_x": 1.27
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 154043604,
+          "failures": 0
+        },
+        "timing_s": {
+          "concept": 132.9,
+          "mesh": 218.11,
+          "rig": 47.7,
+          "samples": 12.71,
+          "reader": 259.98,
+          "video": 954.68,
+          "track": 65.27,
+          "finish": 16.69,
+          "export": 7.36
+        },
+        "eyes": {
+          "controls": true,
+          "minimum": 0.92643,
+          "hidden": 0,
+          "detached": 0,
+          "max_separated": 0.01196
+        },
+        "warnings": 0,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 51.5376,
+          "plant_p95_cm": 0.008,
+          "slide_max_cm_per_frame": 0.017
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 0.0,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0183,
+          "max_tick_gap_cm": 0.0034,
+          "frames": 4326,
+          "vertices": 202612536,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 2.8625,
+            "bell": 4.5606,
+            "trim": 0.7811,
+            "collar": 2.4316
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 9835560,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "beetle": [
+      {
+        "attempt": 1,
+        "status": "failed",
+        "stage": "rig",
+        "sculpts": 4,
+        "clock": {
+          "active_s": 876.7,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 139.38,
+          "mesh": 720.51,
+          "rig": 16.8
+        }
+      },
+      {
+        "attempt": 2,
+        "status": "ready",
+        "sculpts": 1,
+        "revision": 75,
+        "films": 40,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "walking_pairs": 3,
+          "claws": false,
+          "planned": 40
+        },
+        "clock": {
+          "active_s": 1228.15,
+          "first_film_s": 123.91,
+          "later_film_mean_s": 18.23,
+          "body_retakes": 0,
+          "retry_waves": 0,
+          "retry_camera_s": 0.0
+        },
+        "replay_estimate": {
+          "original_concept_s": 139.38,
+          "original_mesh_s": 199.41,
+          "sculpts": 1,
+          "reused_sculpts": 1,
+          "combined_active_s": 1566.94,
+          "camera20_s": 732.12,
+          "paired_camera20_s": 732.12
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 72,
+          "eye_controls": false,
+          "passed": true
+        },
+        "package": {
+          "vertices": 68483,
+          "triangles": 75569,
+          "bones": 22,
+          "gaze_samples": 0,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 5.514,
+          "held_out": 135
+        },
+        "budget": {
+          "before_camera_s": 396.52,
+          "initial_wave_s": 276.25,
+          "corrections_s": 0.0,
+          "review_to_export_s": 59.35,
+          "required_savings_s": 132.12,
+          "reader_only_floor_s": 475.87,
+          "reader_only_x": 2.04,
+          "concept_mesh_reader_x": 1.29,
+          "all_nonfilm_x": 1.23
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 225240587,
+          "failures": 0
+        },
+        "timing_s": {
+          "rig": 57.73,
+          "samples": 16.91,
+          "reader": 259.34,
+          "video": 834.82,
+          "track": 32.6,
+          "finish": 18.88,
+          "export": 7.87
+        },
+        "eyes": {
+          "controls": false
+        },
+        "warnings": 0,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 27.4421,
+          "plant_p95_cm": 0.0104,
+          "slide_max_cm_per_frame": 0.3632
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 0.0,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0091,
+          "max_tick_gap_cm": 0.0015,
+          "frames": 4326,
+          "vertices": 296257458,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 2.9458,
+            "bell": 4.1883,
+            "trim": 1.5028,
+            "collar": 2.7387
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 14381430,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "fridge": [
+      {
+        "attempt": 1,
+        "status": "wrong_fit",
+        "sculpts": 1,
+        "fit": {
+          "match": false,
+          "candidate": 1,
+          "planned": 40,
+          "active_s": 341.94
+        },
+        "clock": {
+          "active_s": 341.94,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 128.37,
+          "mesh": 191.12,
+          "rig": 22.45
+        }
+      },
+      {
+        "attempt": 2,
+        "status": "wrong_fit",
+        "sculpts": 1,
+        "fit": {
+          "match": false,
+          "candidate": 1,
+          "planned": 40,
+          "active_s": 309.64
+        },
+        "clock": {
+          "active_s": 309.64,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 128.33,
+          "mesh": 156.84,
+          "rig": 24.47
+        }
+      },
+      {
+        "attempt": 3,
+        "status": "failed",
+        "stage": "rig",
+        "sculpts": 4,
+        "clock": {
+          "active_s": 794.28,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 175.15,
+          "mesh": 603.83,
+          "rig": 15.3
+        }
+      },
+      {
+        "attempt": 4,
+        "status": "ready",
+        "prior_failures": 2,
+        "retry_stages": {
+          "track": 1,
+          "finish": 1
+        },
+        "warnings_by_metric": {
+          "compressed_edge_p01": 1,
+          "loop_join_deg": 1
+        },
+        "sculpts": 4,
+        "revision": 76,
+        "films": 43,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 40
+        },
+        "clock": {
+          "active_s": 1622.47,
+          "first_film_s": 115.15,
+          "later_film_mean_s": 18.19,
+          "first_retry_s": 165.24,
+          "body_retakes": 3,
+          "retry_waves": 2,
+          "retry_camera_s": 201.83
+        },
+        "replay_estimate": {
+          "original_concept_s": 175.15,
+          "original_mesh_s": 132.55,
+          "sculpts": 1,
+          "reused_sculpts": 1,
+          "combined_active_s": 1930.17,
+          "camera20_s": 1105.78,
+          "paired_camera20_s": 943.95
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": false,
+          "passed": true
+        },
+        "package": {
+          "vertices": 44910,
+          "triangles": 69341,
+          "bones": 27,
+          "gaze_samples": 0,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 6.356,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 330.16,
+          "initial_wave_s": 355.79,
+          "corrections_s": 40.0,
+          "review_to_export_s": 218.0,
+          "required_savings_s": 343.95,
+          "reader_only_floor_s": 608.16,
+          "reader_only_x": null,
+          "concept_mesh_reader_x": 2.12,
+          "all_nonfilm_x": 1.62
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 147708990,
+          "failures": 0
+        },
+        "timing_s": {
+          "rig": 22.46,
+          "samples": 10.36,
+          "reader": 345.43,
+          "video": 824.39,
+          "track": 296.3,
+          "finish": 116.63,
+          "export": 6.9
+        },
+        "eyes": {
+          "controls": false
+        },
+        "warnings": 2,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 67.9888,
+          "plant_p95_cm": 0.0229,
+          "slide_max_cm_per_frame": 0.0255
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 2e-05,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0562,
+          "max_tick_gap_cm": 0.0356,
+          "frames": 4326,
+          "vertices": 194280660,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 1.0706,
+            "bell": 4.3436,
+            "trim": 2.9553,
+            "collar": 0.814
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 9431100,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      },
+      {
+        "attempt": 5,
+        "status": "ready",
+        "warnings_by_metric": {
+          "compressed_edge_p01": 1,
+          "joint_accel_deg_per_60hz_step2": 1
+        },
+        "sculpts": 4,
+        "revision": 76,
+        "films": 43,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 40
+        },
+        "clock": {
+          "active_s": 66.94,
+          "body_retakes": 0
+        },
+        "recut": {
+          "source_active_s": 1930.17,
+          "previous_finish_s": 123.53,
+          "replacement_finish_s": 66.94,
+          "combined_active_s": 1873.58,
+          "body_retakes": 3,
+          "new_films": 0,
+          "camera20_s": 1049.19,
+          "paired_camera20_s": 887.36,
+          "retry_camera_s": 201.83,
+          "retry_waves": 2
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": false,
+          "passed": true
+        },
+        "package": {
+          "vertices": 43436,
+          "triangles": 67603,
+          "bones": 27,
+          "gaze_samples": 0,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 6.356,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 330.16,
+          "initial_wave_s": 355.79,
+          "corrections_s": 40.0,
+          "review_to_export_s": 161.42,
+          "required_savings_s": 287.37,
+          "reader_only_floor_s": 551.58,
+          "reader_only_x": 5.95,
+          "concept_mesh_reader_x": 1.79,
+          "all_nonfilm_x": 1.52
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 142861004,
+          "failures": 0
+        },
+        "timing_s": {
+          "finish": 60.2,
+          "export": 6.75
+        },
+        "eyes": {
+          "controls": false
+        },
+        "warnings": 2,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 79.0195,
+          "plant_p95_cm": 0.0229,
+          "slide_max_cm_per_frame": 0.0255
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 2e-05,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0562,
+          "max_tick_gap_cm": 0.0356,
+          "frames": 4326,
+          "vertices": 187904136,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 1.0372,
+            "bell": 4.3564,
+            "trim": 3.0115,
+            "collar": 0.7835
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 9121560,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      },
+      {
+        "attempt": 6,
+        "status": "ready",
+        "warnings_by_metric": {
+          "compressed_edge_p01": 1
+        },
+        "sculpts": 4,
+        "revision": 76,
+        "films": 43,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 40
+        },
+        "clock": {
+          "active_s": 78.33,
+          "body_retakes": 0
+        },
+        "recut": {
+          "source_active_s": 1930.17,
+          "previous_finish_s": 123.53,
+          "replacement_finish_s": 78.33,
+          "combined_active_s": 1884.97,
+          "body_retakes": 3,
+          "new_films": 0,
+          "camera20_s": 1060.58,
+          "paired_camera20_s": 898.75,
+          "retry_camera_s": 201.83,
+          "retry_waves": 2
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": false,
+          "passed": true
+        },
+        "package": {
+          "vertices": 43436,
+          "triangles": 67603,
+          "bones": 27,
+          "gaze_samples": 0,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 6.356,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 330.16,
+          "initial_wave_s": 355.79,
+          "corrections_s": 40.0,
+          "review_to_export_s": 172.8,
+          "required_savings_s": 298.75,
+          "reader_only_floor_s": 562.96,
+          "reader_only_x": 7.4,
+          "concept_mesh_reader_x": 1.85,
+          "all_nonfilm_x": 1.54
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 142861004,
+          "failures": 0
+        },
+        "timing_s": {
+          "finish": 70.42,
+          "export": 7.91
+        },
+        "eyes": {
+          "controls": false
+        },
+        "warnings": 1,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 79.0195,
+          "plant_p95_cm": 0.0229,
+          "slide_max_cm_per_frame": 0.0255
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 2e-05,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0562,
+          "max_tick_gap_cm": 0.0356,
+          "frames": 4326,
+          "vertices": 187904136,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 1.0372,
+            "bell": 4.3564,
+            "trim": 3.0115,
+            "collar": 0.7835
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 9121560,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      },
+      {
+        "attempt": 7,
+        "status": "ready",
+        "warnings_by_metric": {
+          "compressed_edge_p01": 1
+        },
+        "sculpts": 4,
+        "revision": 76,
+        "films": 43,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 40
+        },
+        "clock": {
+          "active_s": 67.86,
+          "body_retakes": 0
+        },
+        "recut": {
+          "source_active_s": 1930.17,
+          "previous_finish_s": 123.53,
+          "replacement_finish_s": 67.86,
+          "combined_active_s": 1874.5,
+          "body_retakes": 3,
+          "new_films": 0,
+          "camera20_s": 1050.11,
+          "paired_camera20_s": 888.28,
+          "retry_camera_s": 201.83,
+          "retry_waves": 2
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": false,
+          "passed": true
+        },
+        "package": {
+          "vertices": 43436,
+          "triangles": 67603,
+          "bones": 27,
+          "gaze_samples": 0,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 6.356,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 330.16,
+          "initial_wave_s": 355.79,
+          "corrections_s": 40.0,
+          "review_to_export_s": 162.34,
+          "required_savings_s": 288.29,
+          "reader_only_floor_s": 552.5,
+          "reader_only_x": 6.05,
+          "concept_mesh_reader_x": 1.8,
+          "all_nonfilm_x": 1.52
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 142861004,
+          "failures": 0
+        },
+        "timing_s": {
+          "finish": 60.81,
+          "export": 7.06
+        },
+        "eyes": {
+          "controls": false
+        },
+        "warnings": 1,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 79.0195,
+          "plant_p95_cm": 0.0229,
+          "slide_max_cm_per_frame": 0.0255
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 2e-05,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0562,
+          "max_tick_gap_cm": 0.0356,
+          "frames": 4326,
+          "vertices": 187904136,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 1.0372,
+            "bell": 4.3564,
+            "trim": 3.0115,
+            "collar": 0.7835
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 9121560,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      },
+      {
+        "attempt": 8,
+        "status": "ready",
+        "warnings_by_metric": {
+          "compressed_edge_p01": 1
+        },
+        "sculpts": 4,
+        "revision": 76,
+        "films": 43,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 40
+        },
+        "clock": {
+          "active_s": 66.03,
+          "body_retakes": 0
+        },
+        "recut": {
+          "source_active_s": 1930.17,
+          "previous_finish_s": 123.53,
+          "replacement_finish_s": 66.03,
+          "combined_active_s": 1872.67,
+          "body_retakes": 3,
+          "new_films": 0,
+          "camera20_s": 1048.28,
+          "paired_camera20_s": 886.45,
+          "retry_camera_s": 201.83,
+          "retry_waves": 2
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": false,
+          "passed": true
+        },
+        "package": {
+          "vertices": 43436,
+          "triangles": 67603,
+          "bones": 27,
+          "gaze_samples": 0,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 6.356,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 330.16,
+          "initial_wave_s": 355.79,
+          "corrections_s": 40.0,
+          "review_to_export_s": 160.5,
+          "required_savings_s": 286.45,
+          "reader_only_floor_s": 550.66,
+          "reader_only_x": 5.86,
+          "concept_mesh_reader_x": 1.79,
+          "all_nonfilm_x": 1.52
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 142861004,
+          "failures": 0
+        },
+        "timing_s": {
+          "finish": 58.65,
+          "export": 7.38
+        },
+        "shell": {
+          "tracks": 51,
+          "samples": 1071,
+          "edges": 11000,
+          "p01_min": 0.52,
+          "p99_max": 2.262,
+          "warnings": 0
+        },
+        "eyes": {
+          "controls": false
+        },
+        "warnings": 1,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 79.0195,
+          "plant_p95_cm": 0.0229,
+          "slide_max_cm_per_frame": 0.0255
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 2e-05,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0562,
+          "max_tick_gap_cm": 0.0356,
+          "frames": 4326,
+          "vertices": 187904136,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 1.0372,
+            "bell": 4.3564,
+            "trim": 3.0115,
+            "collar": 0.7835
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 9121560,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "jellyfish": [
+      {
+        "attempt": 1,
+        "status": "damaged_eyes",
+        "sculpts": 1,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 40,
+          "active_s": 800.83
+        },
+        "clock": {
+          "active_s": 800.83,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 131.76,
+          "mesh": 642.64,
+          "rig": 26.43
+        }
+      },
+      {
+        "attempt": 2,
+        "status": "visual_miss",
+        "finding": "face_reversed",
+        "sculpts": 1,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 40,
+          "active_s": 380.65
+        },
+        "clock": {
+          "active_s": 380.65,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 130.93,
+          "mesh": 228.01,
+          "rig": 21.7
+        }
+      },
+      {
+        "attempt": 3,
+        "status": "ready",
+        "sculpts": 1,
+        "revision": 76,
+        "films": 42,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 42
+        },
+        "clock": {
+          "active_s": 1455.14,
+          "first_film_s": 121.18,
+          "later_film_mean_s": 18.74,
+          "body_retakes": 0,
+          "retry_waves": 0,
+          "retry_camera_s": 0.0
+        },
+        "replay_estimate": {
+          "original_concept_s": 130.93,
+          "original_mesh_s": 228.01,
+          "sculpts": 1,
+          "reused_sculpts": 1,
+          "combined_active_s": 1814.08,
+          "camera20_s": 924.37,
+          "paired_camera20_s": 924.37
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 0,
+          "eye_controls": true,
+          "passed": true
+        },
+        "package": {
+          "vertices": 44252,
+          "triangles": 71649,
+          "bones": 14,
+          "gaze_samples": 618,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "budget": {
+          "before_camera_s": 386.53,
+          "initial_wave_s": 453.63,
+          "corrections_s": 0.0,
+          "review_to_export_s": 84.22,
+          "required_savings_s": 324.38,
+          "reader_only_floor_s": 490.75,
+          "reader_only_x": 3.73,
+          "concept_mesh_reader_x": 1.68,
+          "all_nonfilm_x": 1.55
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 145544828,
+          "failures": 0
+        },
+        "timing_s": {
+          "rig": 27.59,
+          "samples": 10.4,
+          "reader": 443.23,
+          "video": 889.71,
+          "track": 64.29,
+          "finish": 14.83,
+          "export": 5.1
+        },
+        "eyes": {
+          "controls": true,
+          "minimum": 0.96355,
+          "hidden": 0,
+          "detached": 0,
+          "max_separated": 0.00588
+        },
+        "warnings": 0,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 17.5933,
+          "plant_p95_cm": 0.0,
+          "slide_max_cm_per_frame": 0.0
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 0.0,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0048,
+          "max_tick_gap_cm": 0.0004,
+          "frames": 4326,
+          "vertices": 191434152,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 2.4922,
+            "bell": 4.0117,
+            "trim": 1.1641,
+            "collar": 1.9986
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 9292920,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "wizard": [
+      {
+        "attempt": 1,
+        "status": "fitted",
+        "sculpts": 3,
+        "fit": {
+          "match": true,
+          "candidate": 3,
+          "planned": 44,
+          "active_s": 658.06
+        },
+        "clock": {
+          "active_s": 658.06,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 182.4,
+          "mesh": 352.81,
+          "rig": 122.84
+        }
+      },
+      {
+        "attempt": 2,
+        "status": "ready",
+        "prior_failures": 3,
+        "retry_stages": {
+          "track": 1,
+          "finish": 2
+        },
+        "warnings_by_metric": {
+          "compressed_edge_p01": 1
+        },
+        "sculpts": 3,
+        "revision": 76,
+        "films": 46,
+        "fit": {
+          "match": true,
+          "candidate": 3,
+          "planned": 44
+        },
+        "clock": {
+          "active_s": 1875.02,
+          "first_film_s": 159.48,
+          "later_film_mean_s": 18.25,
+          "first_retry_s": 176.19,
+          "body_retakes": 2,
+          "retry_waves": 2,
+          "retry_camera_s": 194.43
+        },
+        "replay_estimate": {
+          "original_concept_s": 182.4,
+          "original_mesh_s": 352.81,
+          "sculpts": 3,
+          "reused_sculpts": 3,
+          "combined_active_s": 2410.23,
+          "camera20_s": 1466.15,
+          "paired_camera20_s": 1311.72
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": true,
+          "passed": true
+        },
+        "package": {
+          "vertices": 87172,
+          "triangles": 89840,
+          "bones": 28,
+          "gaze_samples": 618,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 5,
+          "early_stop_goal": true,
+          "p95_px": 4.937,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 803.05,
+          "initial_wave_s": 140.63,
+          "corrections_s": 40.0,
+          "review_to_export_s": 328.04,
+          "required_savings_s": 711.72,
+          "reader_only_floor_s": 1191.09,
+          "reader_only_x": null,
+          "concept_mesh_reader_x": null,
+          "all_nonfilm_x": 2.28
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 286708708,
+          "failures": 0
+        },
+        "timing_s": {
+          "rig": 267.84,
+          "samples": 18.64,
+          "reader": 121.99,
+          "video": 944.08,
+          "track": 347.11,
+          "finish": 167.72,
+          "export": 7.64
+        },
+        "eyes": {
+          "controls": true,
+          "minimum": 0.92536,
+          "hidden": 0,
+          "detached": 0,
+          "max_separated": 0.0
+        },
+        "warnings": 1,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 71.265,
+          "plant_p95_cm": 0.0169,
+          "slide_max_cm_per_frame": 0.225
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 2e-05,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0366,
+          "max_tick_gap_cm": 0.0414,
+          "frames": 4326,
+          "vertices": 377106072,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 5.8074,
+            "bell": 4.3391,
+            "trim": 2.3882,
+            "collar": 73.6293
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 18306120,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      },
+      {
+        "attempt": 3,
+        "status": "ready",
+        "warnings_by_metric": {
+          "compressed_edge_p01": 1
+        },
+        "sculpts": 3,
+        "revision": 76,
+        "films": 46,
+        "fit": {
+          "match": true,
+          "candidate": 3,
+          "planned": 44
+        },
+        "clock": {
+          "active_s": 64.82,
+          "body_retakes": 0
+        },
+        "recut": {
+          "source_active_s": 2410.23,
+          "previous_finish_s": 175.36,
+          "replacement_finish_s": 64.82,
+          "combined_active_s": 2299.69,
+          "body_retakes": 2,
+          "new_films": 0,
+          "camera20_s": 1355.61,
+          "paired_camera20_s": 1201.18,
+          "retry_camera_s": 194.43,
+          "retry_waves": 2
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": true,
+          "passed": true
+        },
+        "package": {
+          "vertices": 87172,
+          "triangles": 89840,
+          "bones": 28,
+          "gaze_samples": 618,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 5,
+          "early_stop_goal": true,
+          "p95_px": 4.937,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 803.05,
+          "initial_wave_s": 140.63,
+          "corrections_s": 40.0,
+          "review_to_export_s": 217.49,
+          "required_savings_s": 601.17,
+          "reader_only_floor_s": 1080.54,
+          "reader_only_x": null,
+          "concept_mesh_reader_x": 11.73,
+          "all_nonfilm_x": 2.08
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 286708708,
+          "failures": 0
+        },
+        "timing_s": {
+          "finish": 55.57,
+          "export": 9.24
+        },
+        "drape": {
+          "tracks": 51,
+          "samples": 1071,
+          "edges": 11000,
+          "p01_min": 0.458,
+          "p99_max": 1.614,
+          "warnings": 0,
+          "hem": 16546,
+          "before": 0.384,
+          "after": 0.458
+        },
+        "eyes": {
+          "controls": true,
+          "minimum": 0.92536,
+          "hidden": 0,
+          "detached": 0,
+          "max_separated": 0.0
+        },
+        "warnings": 1,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 68.6609,
+          "plant_p95_cm": 0.0169,
+          "slide_max_cm_per_frame": 0.225
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 2e-05,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0366,
+          "max_tick_gap_cm": 0.0414,
+          "frames": 4326,
+          "vertices": 377106072,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 5.8073,
+            "bell": 4.3391,
+            "trim": 2.3882,
+            "collar": 73.6293
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 18306120,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "snake": [
+      {
+        "attempt": 1,
+        "status": "held",
+        "finding": "detached_body",
+        "sculpts": 1,
+        "revision": 76,
+        "films": 43,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 40,
+          "active_s": 304.67
+        },
+        "clock": {
+          "active_s": 1555.66,
+          "camera20_s": 700.55,
+          "first_film_s": 121.56,
+          "later_film_mean_s": 18.81,
+          "first_retry_s": 145.38,
+          "body_retakes": 3,
+          "retry_waves": 2,
+          "retry_camera_s": 178.78,
+          "paired_camera20_s": 561.77
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 0,
+          "eye_controls": false,
+          "passed": true
+        },
+        "package": {
+          "vertices": 45150,
+          "triangles": 71201,
+          "bones": 20,
+          "gaze_samples": 0,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 5,
+          "early_stop_goal": true,
+          "p95_px": 4.448,
+          "held_out": 116
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 148498350,
+          "failures": 0
+        },
+        "timing_s": {
+          "concept": 186.25,
+          "mesh": 91.31,
+          "rig": 27.11,
+          "samples": 9.02,
+          "reader": 126.91,
+          "video": 855.1,
+          "track": 240.03,
+          "finish": 15.11,
+          "export": 4.81
+        },
+        "detached": [
+          {
+            "surface_fraction": 0.14299,
+            "span_cm": 89.786,
+            "gap_cm": 20.866,
+            "relative_gap": 0.08215
+          }
+        ],
+        "eyes": {
+          "controls": false
+        },
+        "warnings": 0,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 47.5872,
+          "plant_p95_cm": 0.0,
+          "slide_max_cm_per_frame": 0.0
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 0.0,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0859,
+          "max_tick_gap_cm": 0.1154,
+          "frames": 4326,
+          "vertices": 195318900,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 1.5151,
+            "bell": 4.1908,
+            "trim": 0.7031,
+            "collar": 1.2483
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 9481500,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      },
+      {
+        "attempt": 2,
+        "status": "ready",
+        "sculpts": 2,
+        "revision": 76,
+        "films": 40,
+        "fit": {
+          "match": true,
+          "candidate": 2,
+          "planned": 40
+        },
+        "clock": {
+          "active_s": 1296.13,
+          "first_film_s": 139.48,
+          "later_film_mean_s": 18.59,
+          "body_retakes": 0,
+          "retry_waves": 0,
+          "retry_camera_s": 0.0
+        },
+        "replay_estimate": {
+          "original_concept_s": 186.25,
+          "original_mesh_s": 91.31,
+          "sculpts": 2,
+          "reused_sculpts": 1,
+          "combined_active_s": 1573.69,
+          "camera20_s": 709.16,
+          "paired_camera20_s": 709.16
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 0,
+          "eye_controls": false,
+          "passed": true
+        },
+        "package": {
+          "vertices": 59791,
+          "triangles": 74560,
+          "bones": 20,
+          "gaze_samples": 0,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 5.933,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 394.02,
+          "initial_wave_s": 247.82,
+          "corrections_s": 0.0,
+          "review_to_export_s": 67.32,
+          "required_savings_s": 109.16,
+          "reader_only_floor_s": 481.34,
+          "reader_only_x": 1.86,
+          "concept_mesh_reader_x": 1.23,
+          "all_nonfilm_x": 1.19
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 196652599,
+          "failures": 0
+        },
+        "timing_s": {
+          "mesh": 90.09,
+          "rig": 26.37,
+          "samples": 11.28,
+          "reader": 236.54,
+          "video": 864.53,
+          "track": 46.48,
+          "finish": 15.6,
+          "export": 5.24
+        },
+        "eyes": {
+          "controls": false
+        },
+        "warnings": 0,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 34.6232,
+          "plant_p95_cm": 0.0,
+          "slide_max_cm_per_frame": 0.0
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 0.0,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0911,
+          "max_tick_gap_cm": 0.1074,
+          "frames": 4326,
+          "vertices": 258655866,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 2.7674,
+            "bell": 3.5209,
+            "trim": 0.9381,
+            "collar": 2.6246
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 12556110,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "crab": [
+      {
+        "attempt": 1,
+        "status": "failed",
+        "stage": "rig",
+        "sculpts": 4,
+        "clock": {
+          "active_s": 656.96,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 159.75,
+          "mesh": 474.83,
+          "rig": 22.38
+        }
+      },
+      {
+        "attempt": 2,
+        "status": "failed",
+        "stage": "rig",
+        "sculpts": 4,
+        "clock": {
+          "active_s": 652.59,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 170.06,
+          "mesh": 467.37,
+          "rig": 15.16
+        }
+      },
+      {
+        "attempt": 3,
+        "status": "visual_miss",
+        "finding": "damaged_surface",
+        "sculpts": 4,
+        "fit": {
+          "match": true,
+          "candidate": 4,
+          "walking_pairs": 3,
+          "claws": true,
+          "planned": 40,
+          "active_s": 691.56
+        },
+        "clock": {
+          "active_s": 691.56,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 189.34,
+          "mesh": 457.85,
+          "rig": 44.38
+        }
+      },
+      {
+        "attempt": 4,
+        "status": "ready",
+        "sculpts": 4,
+        "revision": 76,
+        "films": 40,
+        "fit": {
+          "match": true,
+          "candidate": 4,
+          "walking_pairs": 3,
+          "claws": true,
+          "planned": 40,
+          "active_s": 624.38
+        },
+        "clock": {
+          "active_s": 1786.29,
+          "camera20_s": 961.86,
+          "first_film_s": 120.36,
+          "later_film_mean_s": 18.05,
+          "body_retakes": 0,
+          "retry_waves": 0,
+          "retry_camera_s": 0.0,
+          "paired_camera20_s": 961.86
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 72,
+          "eye_controls": false,
+          "passed": true
+        },
+        "package": {
+          "vertices": 45511,
+          "triangles": 62671,
+          "bones": 28,
+          "gaze_samples": 0,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 6.686,
+          "held_out": 135
+        },
+        "budget": {
+          "before_camera_s": 624.39,
+          "initial_wave_s": 275.15,
+          "corrections_s": 0.0,
+          "review_to_export_s": 62.32,
+          "required_savings_s": 361.86,
+          "reader_only_floor_s": 706.71,
+          "reader_only_x": null,
+          "concept_mesh_reader_x": 1.76,
+          "all_nonfilm_x": 1.61
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 149685679,
+          "failures": 0
+        },
+        "timing_s": {
+          "concept": 157.77,
+          "mesh": 421.81,
+          "rig": 44.81,
+          "samples": 11.77,
+          "reader": 263.38,
+          "video": 824.44,
+          "track": 38.8,
+          "finish": 17.35,
+          "export": 6.17
+        },
+        "eyes": {
+          "controls": false
+        },
+        "warnings": 0,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 37.3514,
+          "plant_p95_cm": 0.0101,
+          "slide_max_cm_per_frame": 0.1832
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 0.0,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0062,
+          "max_tick_gap_cm": 0.0002,
+          "frames": 4326,
+          "vertices": 196880586,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 2.6033,
+            "bell": 4.4096,
+            "trim": 0.1779,
+            "collar": 2.3962
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 9557310,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "giraffe": [
+      {
+        "attempt": 1,
+        "status": "wrong_fit",
+        "sculpts": 1,
+        "fit": {
+          "match": false,
+          "candidate": 1,
+          "planned": 42,
+          "active_s": 324.34
+        },
+        "clock": {
+          "active_s": 324.34,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 184.16,
+          "mesh": 100.32,
+          "rig": 39.86
+        }
+      },
+      {
+        "attempt": 2,
+        "status": "visual_miss",
+        "finding": "misplaced_head",
+        "sculpts": 1,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 40,
+          "active_s": 317.19
+        },
+        "clock": {
+          "active_s": 317.19,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 159.62,
+          "mesh": 124.03,
+          "rig": 33.55
+        }
+      },
+      {
+        "attempt": 3,
+        "status": "ready",
+        "sculpts": 1,
+        "revision": 76,
+        "films": 45,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 44
+        },
+        "clock": {
+          "active_s": 1315.91,
+          "first_film_s": 121.61,
+          "later_film_mean_s": 18.03,
+          "body_retakes": 0,
+          "retry_waves": 1,
+          "retry_camera_s": 18.6,
+          "eye_retry_camera_s": 18.6
+        },
+        "replay_estimate": {
+          "original_concept_s": 159.62,
+          "original_mesh_s": 124.03,
+          "sculpts": 1,
+          "reused_sculpts": 1,
+          "combined_active_s": 1599.56,
+          "camera20_s": 702.57,
+          "paired_camera20_s": 703.97
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 48,
+          "eye_controls": true,
+          "passed": true
+        },
+        "package": {
+          "vertices": 56273,
+          "triangles": 73245,
+          "bones": 28,
+          "gaze_samples": 927,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 6.623,
+          "held_out": 135
+        },
+        "budget": {
+          "before_camera_s": 316.01,
+          "initial_wave_s": 282.16,
+          "corrections_s": 20.0,
+          "review_to_export_s": 85.81,
+          "required_savings_s": 103.98,
+          "reader_only_floor_s": 441.82,
+          "reader_only_x": 1.64,
+          "concept_mesh_reader_x": 1.24,
+          "all_nonfilm_x": 1.18
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 185081897,
+          "failures": 0
+        },
+        "timing_s": {
+          "rig": 32.36,
+          "samples": 13.43,
+          "reader": 268.73,
+          "video": 896.99,
+          "track": 82.79,
+          "finish": 14.65,
+          "export": 6.97
+        },
+        "eyes": {
+          "controls": true,
+          "minimum": 0.94063,
+          "hidden": 0,
+          "detached": 0,
+          "max_separated": 0.03363
+        },
+        "warnings": 0,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 55.6603,
+          "plant_p95_cm": 0.0079,
+          "slide_max_cm_per_frame": 0.0126
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 0.0,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.008,
+          "max_tick_gap_cm": 0.0002,
+          "frames": 4326,
+          "vertices": 243436998,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 2.7456,
+            "bell": 5.5465,
+            "trim": 2.1664,
+            "collar": 2.5228
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 11817330,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "centaur": [
+      {
+        "attempt": 1,
+        "status": "failed",
+        "stage": "rig",
+        "sculpts": 4,
+        "clock": {
+          "active_s": 758.37,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 162.98,
+          "mesh": 585.6,
+          "rig": 9.79
+        }
+      },
+      {
+        "attempt": 2,
+        "status": "visual_miss",
+        "finding": "wrong_character",
+        "sculpts": 1,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 40,
+          "active_s": 274.39
+        },
+        "clock": {
+          "active_s": 274.39,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 133.81,
+          "mesh": 113.39,
+          "rig": 27.19
+        }
+      },
+      {
+        "attempt": 3,
+        "status": "visual_miss",
+        "finding": "damaged_surface",
+        "sculpts": 2,
+        "fit": {
+          "match": true,
+          "candidate": 2,
+          "planned": 40,
+          "active_s": 364.28
+        },
+        "clock": {
+          "active_s": 364.28,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 90.43,
+          "mesh": 241.59,
+          "rig": 32.27
+        }
+      },
+      {
+        "attempt": 4,
+        "status": "ready",
+        "warnings_by_metric": {
+          "joint_accel_deg_per_60hz_step2": 2,
+          "stretched_edge_p99": 1,
+          "joint_speed_deg_s": 1,
+          "eye_repaired": 1,
+          "eye_contrast": 1
+        },
+        "sculpts": 1,
+        "revision": 76,
+        "films": 44,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 44,
+          "active_s": 225.75
+        },
+        "clock": {
+          "active_s": 1487.66,
+          "camera20_s": 597.87,
+          "first_film_s": 107.97,
+          "later_film_mean_s": 18.18,
+          "body_retakes": 0,
+          "retry_waves": 0,
+          "retry_camera_s": 0.0,
+          "paired_camera20_s": 597.87
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 48,
+          "eye_controls": true,
+          "passed": true
+        },
+        "package": {
+          "vertices": 92517,
+          "triangles": 58274,
+          "bones": 29,
+          "gaze_samples": 618,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 5.71,
+          "held_out": 135
+        },
+        "budget": {
+          "before_camera_s": 225.75,
+          "initial_wave_s": 289.04,
+          "corrections_s": 0.0,
+          "review_to_export_s": 83.08,
+          "required_savings_s": 0.0,
+          "reader_only_floor_s": 330.27,
+          "reader_only_x": 1.0,
+          "concept_mesh_reader_x": 1.0,
+          "all_nonfilm_x": 1.0
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 304288413,
+          "failures": 0
+        },
+        "timing_s": {
+          "concept": 85.11,
+          "mesh": 108.61,
+          "rig": 32.03,
+          "samples": 21.44,
+          "reader": 267.6,
+          "video": 889.79,
+          "track": 58.24,
+          "finish": 15.28,
+          "export": 9.56
+        },
+        "eyes": {
+          "controls": true,
+          "minimum": 0.86914,
+          "hidden": 0,
+          "detached": 0,
+          "max_separated": 0.29098
+        },
+        "warnings": 6,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 63.2446,
+          "plant_p95_cm": 0.0081,
+          "slide_max_cm_per_frame": 4.8538
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 0.0,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0297,
+          "max_tick_gap_cm": 0.0021,
+          "frames": 4326,
+          "vertices": 400228542,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 2.7878,
+            "bell": 4.5432,
+            "trim": 2.6847,
+            "collar": 1.943
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 19428570,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      },
+      {
+        "attempt": 5,
+        "status": "ready",
+        "warnings_by_metric": {
+          "eye_repaired": 1,
+          "eye_contrast": 1
+        },
+        "sculpts": 1,
+        "revision": 76,
+        "films": 44,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 44
+        },
+        "clock": {
+          "active_s": 19.47,
+          "body_retakes": 0
+        },
+        "recut": {
+          "source_active_s": 1487.66,
+          "previous_finish_s": 24.84,
+          "replacement_finish_s": 19.47,
+          "combined_active_s": 1482.29,
+          "body_retakes": 0,
+          "new_films": 0,
+          "camera20_s": 592.5,
+          "paired_camera20_s": 592.5,
+          "retry_camera_s": 0.0,
+          "retry_waves": 0
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 48,
+          "eye_controls": true,
+          "passed": true
+        },
+        "package": {
+          "vertices": 92577,
+          "triangles": 58294,
+          "bones": 29,
+          "gaze_samples": 618,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 5.71,
+          "held_out": 135
+        },
+        "budget": {
+          "before_camera_s": 225.75,
+          "initial_wave_s": 289.04,
+          "corrections_s": 0.0,
+          "review_to_export_s": 77.71,
+          "required_savings_s": 0.0,
+          "reader_only_floor_s": 324.9,
+          "reader_only_x": 1.0,
+          "concept_mesh_reader_x": 1.0,
+          "all_nonfilm_x": 1.0
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 304485753,
+          "failures": 0
+        },
+        "timing_s": {
+          "finish": 9.95,
+          "export": 9.52
+        },
+        "eyes": {
+          "controls": true,
+          "minimum": 0.86914,
+          "hidden": 0,
+          "detached": 0,
+          "max_separated": 0.29098
+        },
+        "warnings": 2,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 63.2446,
+          "plant_p95_cm": 0.0088,
+          "slide_max_cm_per_frame": 4.8538
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 0.0,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0297,
+          "max_tick_gap_cm": 0.0021,
+          "frames": 4326,
+          "vertices": 400488102,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 2.7878,
+            "bell": 4.5432,
+            "trim": 2.6847,
+            "collar": 1.943
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 19441170,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "penguin": [
+      {
+        "attempt": 1,
+        "status": "visual_miss",
+        "finding": "missing_eyes",
+        "sculpts": 1,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 40,
+          "active_s": 338.0
+        },
+        "clock": {
+          "active_s": 338.0,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 170.9,
+          "mesh": 134.08,
+          "rig": 33.03
+        }
+      },
+      {
+        "attempt": 2,
+        "status": "ready",
+        "prior_failures": 2,
+        "retry_stages": {
+          "queue": 1,
+          "finish": 1
+        },
+        "warnings_by_metric": {
+          "skin_clearance_cm": 1,
+          "gun_face_cm": 1,
+          "gun_accel_cm_per_60hz_step2": 2,
+          "joint_step_deg": 1,
+          "joint_speed_deg_s": 1,
+          "joint_accel_deg_per_60hz_step2": 2
+        },
+        "sculpts": 1,
+        "revision": 76,
+        "films": 43,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 42
+        },
+        "clock": {
+          "active_s": 1583.54,
+          "first_film_s": 241.05,
+          "later_film_mean_s": 18.08,
+          "first_retry_s": 18.56,
+          "body_retakes": 1,
+          "retry_waves": 1,
+          "retry_camera_s": 18.56
+        },
+        "replay_estimate": {
+          "original_concept_s": 170.9,
+          "original_mesh_s": 134.08,
+          "sculpts": 1,
+          "reused_sculpts": 1,
+          "combined_active_s": 1888.52,
+          "camera20_s": 906.36,
+          "paired_camera20_s": 907.8
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": true,
+          "passed": true
+        },
+        "package": {
+          "vertices": 65201,
+          "triangles": 90566,
+          "bones": 27,
+          "gaze_samples": 618,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 6.458,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 358.63,
+          "initial_wave_s": 370.74,
+          "corrections_s": 20.0,
+          "review_to_export_s": 158.42,
+          "required_savings_s": 307.79,
+          "reader_only_floor_s": 557.05,
+          "reader_only_x": 7.17,
+          "concept_mesh_reader_x": 1.87,
+          "all_nonfilm_x": 1.54
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 214446089,
+          "failures": 0
+        },
+        "timing_s": {
+          "rig": 53.65,
+          "samples": 13.02,
+          "reader": 357.72,
+          "video": 982.16,
+          "track": 83.92,
+          "finish": 86.94,
+          "export": 6.12
+        },
+        "eyes": {
+          "controls": true,
+          "minimum": 0.93812,
+          "hidden": 0,
+          "detached": 0,
+          "max_separated": 0.0
+        },
+        "warnings": 8,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 68.7356,
+          "plant_p95_cm": 0.0306,
+          "slide_max_cm_per_frame": 0.0291
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 1e-05,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.1611,
+          "max_tick_gap_cm": 0.0348,
+          "frames": 4326,
+          "vertices": 282059526,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 4.2157,
+            "bell": 4.2066,
+            "trim": 2.9367,
+            "collar": 4.2157
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 13692210,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      },
+      {
+        "attempt": 3,
+        "status": "ready",
+        "sculpts": 1,
+        "revision": 76,
+        "films": 43,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 42
+        },
+        "clock": {
+          "active_s": 48.76,
+          "body_retakes": 0
+        },
+        "recut": {
+          "source_active_s": 1888.52,
+          "previous_finish_s": 93.06,
+          "replacement_finish_s": 48.76,
+          "combined_active_s": 1844.22,
+          "body_retakes": 1,
+          "new_films": 0,
+          "camera20_s": 862.06,
+          "paired_camera20_s": 863.5,
+          "retry_camera_s": 18.56,
+          "retry_waves": 1
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": true,
+          "passed": true
+        },
+        "package": {
+          "vertices": 65201,
+          "triangles": 90566,
+          "bones": 27,
+          "gaze_samples": 618,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 6.458,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 358.63,
+          "initial_wave_s": 370.74,
+          "corrections_s": 20.0,
+          "review_to_export_s": 114.12,
+          "required_savings_s": 263.49,
+          "reader_only_floor_s": 512.75,
+          "reader_only_x": 3.8,
+          "concept_mesh_reader_x": 1.67,
+          "all_nonfilm_x": 1.46
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 214446089,
+          "failures": 0
+        },
+        "timing_s": {
+          "finish": 42.75,
+          "export": 6.01
+        },
+        "eyes": {
+          "controls": true,
+          "minimum": 0.93812,
+          "hidden": 0,
+          "detached": 0,
+          "max_separated": 0.0
+        },
+        "warnings": 0,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 68.7356,
+          "plant_p95_cm": 0.0306,
+          "slide_max_cm_per_frame": 0.0291
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 1e-05,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.1611,
+          "max_tick_gap_cm": 0.0348,
+          "frames": 4326,
+          "vertices": 282059526,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 4.2157,
+            "bell": 4.2066,
+            "trim": 2.9367,
+            "collar": 4.2157
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 13692210,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "mantis": [
+      {
+        "attempt": 1,
+        "status": "wrong_fit",
+        "sculpts": 1,
+        "fit": {
+          "match": false,
+          "candidate": 1,
+          "walking_pairs": 3,
+          "claws": false,
+          "planned": 40,
+          "active_s": 291.58
+        },
+        "clock": {
+          "active_s": 291.58,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 149.37,
+          "mesh": 109.53,
+          "rig": 32.68
+        }
+      },
+      {
+        "attempt": 2,
+        "status": "held",
+        "finding": "clipping",
+        "warnings_by_metric": {
+          "lowest_cm": 1
+        },
+        "sculpts": 2,
+        "revision": 76,
+        "films": 42,
+        "fit": {
+          "match": true,
+          "candidate": 2,
+          "walking_pairs": 2,
+          "claws": true,
+          "planned": 40,
+          "active_s": 441.26
+        },
+        "clock": {
+          "active_s": 1551.61,
+          "camera20_s": 727.82,
+          "first_film_s": 119.64,
+          "later_film_mean_s": 18.05,
+          "first_retry_s": 18.74,
+          "body_retakes": 2,
+          "retry_waves": 1,
+          "retry_camera_s": 35.83,
+          "paired_camera20_s": 711.99
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 48,
+          "eye_controls": false,
+          "passed": true
+        },
+        "package": {
+          "vertices": 43695,
+          "triangles": 68408,
+          "bones": 22,
+          "gaze_samples": 0,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 6,
+          "early_stop_goal": true,
+          "p95_px": 4.811,
+          "held_out": 135
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 143712855,
+          "failures": 0
+        },
+        "timing_s": {
+          "concept": 184.76,
+          "mesh": 220.86,
+          "rig": 35.64,
+          "samples": 11.16,
+          "reader": 175.17,
+          "video": 823.79,
+          "track": 79.58,
+          "finish": 15.36,
+          "export": 5.29
+        },
+        "forearms": {
+          "tracks": 51,
+          "arm_frames": 9906,
+          "under_floor": 51,
+          "crossed": 43,
+          "lowest_cm": -8.0806,
+          "narrowest_cm": -42.4184
+        },
+        "eyes": {
+          "controls": false
+        },
+        "warnings": 1,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 35.6633,
+          "plant_p95_cm": 0.0225,
+          "slide_max_cm_per_frame": 0.2279
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 0.0,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0031,
+          "max_tick_gap_cm": 0.0001,
+          "frames": 4326,
+          "vertices": 189024570,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 3.3084,
+            "bell": 4.4081,
+            "trim": 0.4507,
+            "collar": 2.351
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 9175950,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      },
+      {
+        "attempt": 3,
+        "status": "ready",
+        "sculpts": 2,
+        "revision": 76,
+        "films": 42,
+        "fit": {
+          "match": true,
+          "candidate": 2,
+          "walking_pairs": 2,
+          "claws": true,
+          "planned": 40
+        },
+        "clock": {
+          "active_s": 29.66,
+          "body_retakes": 0
+        },
+        "recut": {
+          "source_active_s": 1551.61,
+          "previous_finish_s": 20.65,
+          "replacement_finish_s": 29.66,
+          "combined_active_s": 1560.62,
+          "body_retakes": 2,
+          "new_films": 0,
+          "camera20_s": 736.83,
+          "paired_camera20_s": 721.0,
+          "retry_camera_s": 35.83,
+          "retry_waves": 1
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 48,
+          "eye_controls": false,
+          "passed": true
+        },
+        "package": {
+          "vertices": 43695,
+          "triangles": 68408,
+          "bones": 22,
+          "gaze_samples": 0,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 6,
+          "early_stop_goal": true,
+          "p95_px": 4.811,
+          "held_out": 135
+        },
+        "budget": {
+          "before_camera_s": 441.26,
+          "initial_wave_s": 186.33,
+          "corrections_s": 20.0,
+          "review_to_export_s": 73.41,
+          "required_savings_s": 121.0,
+          "reader_only_floor_s": 554.67,
+          "reader_only_x": 3.24,
+          "concept_mesh_reader_x": 1.27,
+          "all_nonfilm_x": 1.21
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 143712855,
+          "failures": 0
+        },
+        "timing_s": {
+          "finish": 22.16,
+          "export": 7.5
+        },
+        "forearms": {
+          "tracks": 51,
+          "arm_frames": 9906,
+          "under_floor": 0,
+          "crossed": 0,
+          "lowest_cm": -0.0031,
+          "narrowest_cm": 17.5501
+        },
+        "eyes": {
+          "controls": false
+        },
+        "warnings": 0,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 27.0173,
+          "plant_p95_cm": 0.0225,
+          "slide_max_cm_per_frame": 0.2279
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 0.0,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0031,
+          "max_tick_gap_cm": 0.0001,
+          "frames": 4326,
+          "vertices": 189024570,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 3.3084,
+            "bell": 4.4081,
+            "trim": 0.4507,
+            "collar": 2.6671
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 9175950,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "chicken": [
+      {
+        "attempt": 1,
+        "status": "failed",
+        "stage": "rig",
+        "sculpts": 4,
+        "clock": {
+          "active_s": 749.32,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 170.8,
+          "mesh": 560.94,
+          "rig": 17.57
+        }
+      },
+      {
+        "attempt": 2,
+        "status": "failed",
+        "stage": "rig",
+        "sculpts": 4,
+        "clock": {
+          "active_s": 548.08,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 125.51,
+          "mesh": 407.11,
+          "rig": 15.46
+        }
+      },
+      {
+        "attempt": 3,
+        "status": "ready",
+        "prior_failures": 4,
+        "retry_stages": {
+          "track": 1,
+          "finish": 3
+        },
+        "warnings_by_metric": {
+          "compressed_edge_p01": 14
+        },
+        "sculpts": 4,
+        "revision": 76,
+        "films": 44,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 42
+        },
+        "clock": {
+          "active_s": 1507.64,
+          "first_film_s": 130.69,
+          "later_film_mean_s": 18.12,
+          "first_retry_s": 18.45,
+          "body_retakes": 2,
+          "retry_waves": 2,
+          "retry_camera_s": 36.87
+        },
+        "replay_estimate": {
+          "original_concept_s": 125.51,
+          "original_mesh_s": 98.4,
+          "sculpts": 1,
+          "reused_sculpts": 1,
+          "combined_active_s": 1731.55,
+          "camera20_s": 858.06,
+          "paired_camera20_s": 861.19
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": true,
+          "passed": true
+        },
+        "package": {
+          "vertices": 50307,
+          "triangles": 71287,
+          "bones": 25,
+          "gaze_samples": 618,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 8.506,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 260.42,
+          "initial_wave_s": 302.02,
+          "corrections_s": 40.0,
+          "review_to_export_s": 258.74,
+          "required_savings_s": 261.18,
+          "reader_only_floor_s": 579.16,
+          "reader_only_x": 9.85,
+          "concept_mesh_reader_x": 2.04,
+          "all_nonfilm_x": 1.47
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 165459723,
+          "failures": 0
+        },
+        "timing_s": {
+          "rig": 36.51,
+          "samples": 11.31,
+          "reader": 290.71,
+          "video": 873.49,
+          "track": 143.88,
+          "finish": 144.11,
+          "export": 7.62
+        },
+        "eyes": {
+          "controls": true,
+          "minimum": 0.94709,
+          "hidden": 0,
+          "detached": 0,
+          "max_separated": 0.0
+        },
+        "warnings": 14,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 76.6319,
+          "plant_p95_cm": 0.0204,
+          "slide_max_cm_per_frame": 0.1059
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 2e-05,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0946,
+          "max_tick_gap_cm": 0.0542,
+          "frames": 4326,
+          "vertices": 217628082,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 1.5641,
+            "bell": 3.7013,
+            "trim": 2.4502,
+            "collar": 1.5641
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 10564470,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "grandma": [
+      {
+        "attempt": 1,
+        "status": "ready",
+        "sculpts": 1,
+        "revision": 76,
+        "films": 44,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 44,
+          "active_s": 440.72
+        },
+        "clock": {
+          "active_s": 1856.98,
+          "camera20_s": 618.1,
+          "first_film_s": 328.9,
+          "later_film_mean_s": 21.16,
+          "body_retakes": 0,
+          "retry_waves": 0,
+          "retry_camera_s": 0.0,
+          "paired_camera20_s": 618.1
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": true,
+          "passed": true
+        },
+        "package": {
+          "vertices": 66787,
+          "triangles": 91580,
+          "bones": 26,
+          "gaze_samples": 309,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 2,
+          "early_stop_goal": true,
+          "p95_px": 4.132,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 440.72,
+          "initial_wave_s": 68.97,
+          "corrections_s": 0.0,
+          "review_to_export_s": 108.41,
+          "required_savings_s": 18.1,
+          "reader_only_floor_s": 569.13,
+          "reader_only_x": 1.49,
+          "concept_mesh_reader_x": 1.06,
+          "all_nonfilm_x": 1.04
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 219662443,
+          "failures": 0
+        },
+        "timing_s": {
+          "concept": 200.22,
+          "mesh": 111.63,
+          "rig": 128.87,
+          "samples": 13.73,
+          "reader": 55.24,
+          "video": 1238.88,
+          "track": 72.35,
+          "finish": 30.2,
+          "export": 5.86
+        },
+        "eyes": {
+          "controls": true,
+          "minimum": 0.91117,
+          "hidden": 0,
+          "detached": 0,
+          "max_separated": 0.0
+        },
+        "warnings": 0,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 45.1131,
+          "plant_p95_cm": 0.0143,
+          "slide_max_cm_per_frame": 0.0243
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 2e-05,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.03,
+          "max_tick_gap_cm": 0.0363,
+          "frames": 4326,
+          "vertices": 288920562,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 3.8202,
+            "bell": 4.705,
+            "trim": 1.6036,
+            "collar": 3.7261
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 14025270,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "gorilla": [
+      {
+        "attempt": 1,
+        "status": "ready",
+        "warnings_by_metric": {
+          "eye_contrast": 1
+        },
+        "sculpts": 1,
+        "revision": 76,
+        "films": 46,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 44,
+          "active_s": 403.95
+        },
+        "clock": {
+          "active_s": 1895.96,
+          "camera20_s": 997.49,
+          "first_film_s": 120.97,
+          "later_film_mean_s": 18.08,
+          "first_retry_s": 18.48,
+          "body_retakes": 1,
+          "retry_waves": 2,
+          "retry_camera_s": 36.78,
+          "eye_retry_camera_s": 18.3,
+          "paired_camera20_s": 1000.71
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": true,
+          "passed": true
+        },
+        "package": {
+          "vertices": 97756,
+          "triangles": 75327,
+          "bones": 27,
+          "gaze_samples": 927,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 6.011,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 403.96,
+          "initial_wave_s": 377.31,
+          "corrections_s": 40.0,
+          "review_to_export_s": 179.45,
+          "required_savings_s": 400.72,
+          "reader_only_floor_s": 643.41,
+          "reader_only_x": null,
+          "concept_mesh_reader_x": 2.28,
+          "all_nonfilm_x": 1.72
+        },
+        "timing_s": {
+          "concept": 181.64,
+          "mesh": 174.55,
+          "rig": 47.77,
+          "samples": 18.5,
+          "reader": 358.81,
+          "video": 898.46,
+          "track": 160.62,
+          "finish": 46.05,
+          "export": 9.56
+        },
+        "eyes": {
+          "controls": true,
+          "minimum": 0.91787,
+          "hidden": 0,
+          "detached": 0,
+          "max_separated": 0.00573
+        },
+        "warnings": 1,
+        "blockers": 0
+      },
+      {
+        "attempt": 2,
+        "status": "ready",
+        "warnings_by_metric": {
+          "eye_contrast": 1
+        },
+        "sculpts": 1,
+        "revision": 76,
+        "films": 46,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 44
+        },
+        "clock": {
+          "active_s": 53.65,
+          "body_retakes": 0
+        },
+        "recut": {
+          "source_active_s": 1895.96,
+          "previous_finish_s": 55.61,
+          "replacement_finish_s": 53.65,
+          "combined_active_s": 1894.0,
+          "body_retakes": 1,
+          "new_films": 0,
+          "camera20_s": 995.53,
+          "paired_camera20_s": 998.75,
+          "retry_camera_s": 36.78,
+          "eye_retry_camera_s": 18.3,
+          "retry_waves": 2
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": true,
+          "passed": true
+        },
+        "package": {
+          "vertices": 98977,
+          "triangles": 77407,
+          "bones": 27,
+          "gaze_samples": 927,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 6.011,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 403.96,
+          "initial_wave_s": 377.31,
+          "corrections_s": 40.0,
+          "review_to_export_s": 177.49,
+          "required_savings_s": 398.76,
+          "reader_only_floor_s": 641.45,
+          "reader_only_x": null,
+          "concept_mesh_reader_x": 2.27,
+          "all_nonfilm_x": 1.72
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 325535353,
+          "failures": 0
+        },
+        "timing_s": {
+          "finish": 40.87,
+          "export": 12.78
+        },
+        "lining": {
+          "vertices": 1221,
+          "triangles": 2080,
+          "edges": 2620,
+          "frames": 4953,
+          "front_views": 5,
+          "edge_min": 0.29014,
+          "edge_max": 1.35671,
+          "holes_before": 887,
+          "holes_after": 12,
+          "through_before": 527,
+          "through_after": 0,
+          "rear_support": 12768
+        },
+        "eyes": {
+          "controls": true,
+          "minimum": 0.91787,
+          "hidden": 0,
+          "detached": 0,
+          "max_separated": 0.00573
+        },
+        "warnings": 1,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0001,
+          "joint_max_deg": 53.51,
+          "plant_p95_cm": 0.086,
+          "slide_max_cm_per_frame": 0.0197
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 2e-05,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0649,
+          "max_tick_gap_cm": 0.0732,
+          "frames": 4326,
+          "vertices": 428174502,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 5.5673,
+            "bell": 2.0045,
+            "trim": 0.2393,
+            "collar": 5.5673
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 20785170,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ],
+    "mushroom": [
+      {
+        "attempt": 1,
+        "status": "failed",
+        "stage": "rig",
+        "sculpts": 4,
+        "clock": {
+          "active_s": 995.48,
+          "body_retakes": 0
+        },
+        "timing_s": {
+          "concept": 188.6,
+          "mesh": 790.26,
+          "rig": 16.63
+        }
+      },
+      {
+        "attempt": 2,
+        "status": "ready",
+        "prior_failures": 2,
+        "retry_stages": {
+          "track": 1,
+          "export": 1
+        },
+        "sculpts": 4,
+        "revision": 76,
+        "films": 42,
+        "fit": {
+          "match": true,
+          "candidate": 1,
+          "planned": 40
+        },
+        "clock": {
+          "active_s": 1427.82,
+          "first_film_s": 153.83,
+          "later_film_mean_s": 18.05,
+          "first_retry_s": 18.5,
+          "body_retakes": 2,
+          "retry_waves": 2,
+          "retry_camera_s": 36.97
+        },
+        "replay_estimate": {
+          "original_concept_s": 188.6,
+          "original_mesh_s": 163.36,
+          "sculpts": 1,
+          "reused_sculpts": 1,
+          "combined_active_s": 1779.78,
+          "camera20_s": 921.94,
+          "paired_camera20_s": 924.97
+        },
+        "audit": {
+          "tracks": 51,
+          "frames": 4953,
+          "armed": 31,
+          "contacts": 24,
+          "eye_controls": false,
+          "passed": true
+        },
+        "package": {
+          "vertices": 47341,
+          "triangles": 71196,
+          "bones": 51,
+          "gaze_samples": 0,
+          "travel_samples": 61,
+          "strikes": 2
+        },
+        "tracking": {
+          "steps": 9,
+          "early_stop_goal": false,
+          "p95_px": 6.359,
+          "held_out": 116
+        },
+        "budget": {
+          "before_camera_s": 384.67,
+          "initial_wave_s": 370.74,
+          "corrections_s": 40.0,
+          "review_to_export_s": 129.56,
+          "required_savings_s": 324.97,
+          "reader_only_floor_s": 574.23,
+          "reader_only_x": 10.5,
+          "concept_mesh_reader_x": 1.85,
+          "all_nonfilm_x": 1.59
+        },
+        "unreal": {
+          "frames": 3289,
+          "surface_samples": 155704549,
+          "failures": 0
+        },
+        "timing_s": {
+          "rig": 32.71,
+          "samples": 11.53,
+          "reader": 359.21,
+          "video": 857.84,
+          "track": 104.03,
+          "finish": 47.58,
+          "export": 14.92
+        },
+        "eyes": {
+          "controls": false
+        },
+        "warnings": 0,
+        "blockers": 0,
+        "weapons": {
+          "combinations": 240,
+          "frames": 177120,
+          "failures": 0,
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 72.8734,
+          "plant_p95_cm": 0.0329,
+          "slide_max_cm_per_frame": 4.4143
+        },
+        "melee": {
+          "failures": 0,
+          "ankle_cm": 1e-05,
+          "swings": 72,
+          "misses": 0,
+          "through": 0,
+          "slid": 0,
+          "max_cue_gap_cm": 0.0539,
+          "max_tick_gap_cm": 0.0001,
+          "frames": 4326,
+          "vertices": 204797166,
+          "core": 0,
+          "edge": 0,
+          "clearance_cm": {
+            "shaft": 3.1161,
+            "bell": 4.3286,
+            "trim": 58.225,
+            "collar": 2.6538
+          },
+          "impact": {
+            "frames": 210,
+            "vertices": 9941610,
+            "core": 0,
+            "edge": 0
+          }
+        }
+      }
+    ]
+  }
+}

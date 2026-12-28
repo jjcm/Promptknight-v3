@@ -1,0 +1,171 @@
+{
+  "case": "bulldog",
+  "batch": 32,
+  "edge": 448,
+  "warmup": 3,
+  "measured": 12,
+  "orders": 2,
+  "units": "CUDA milliseconds per batch, training only",
+  "device": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+  "torch": "2.11.0+cu128",
+  "modes": {
+    "reference": {
+      "runs": [
+        {
+          "trainable": 88800411,
+          "peak_mib": 16220.0,
+          "loss": 0.3386358916759491,
+          "grad_norm": 3.573315143585205,
+          "unused": [
+            "backbone.embeddings.mask_token"
+          ],
+          "initial_max_delta": 0.0,
+          "initial_mean_delta": 0.0,
+          "final_max_delta": 0.0,
+          "final_mean_delta": 0.0
+        },
+        {
+          "trainable": 88800411,
+          "peak_mib": 16220.4,
+          "loss": 0.3382970988750458,
+          "grad_norm": 3.4896349906921387,
+          "unused": [
+            "backbone.embeddings.mask_token"
+          ],
+          "initial_max_delta": 0.0,
+          "initial_mean_delta": 0.0,
+          "final_max_delta": 0.015625,
+          "final_mean_delta": 0.00044072140008211136
+        }
+      ],
+      "step_ms": 211.6399,
+      "first_ms": 210.2298,
+      "second_ms": 212.4166,
+      "stages_ms": {
+        "forward": 67.8811,
+        "target": 0.4946,
+        "backward": 140.6915,
+        "update": 2.4176
+      }
+    },
+    "flash": {
+      "runs": [
+        {
+          "trainable": 88800411,
+          "peak_mib": 16220.4,
+          "loss": 0.33823585510253906,
+          "grad_norm": 3.502741575241089,
+          "unused": [
+            "backbone.embeddings.mask_token"
+          ],
+          "initial_max_delta": 0.0,
+          "initial_mean_delta": 0.0,
+          "final_max_delta": 0.015625,
+          "final_mean_delta": 0.0005760583444498479
+        },
+        {
+          "trainable": 88800411,
+          "peak_mib": 16220.4,
+          "loss": 0.33843448758125305,
+          "grad_norm": 3.5220906734466553,
+          "unused": [
+            "backbone.embeddings.mask_token"
+          ],
+          "initial_max_delta": 0.0,
+          "initial_mean_delta": 0.0,
+          "final_max_delta": 0.015625,
+          "final_mean_delta": 0.0004894036101177335
+        }
+      ],
+      "step_ms": 211.4428,
+      "first_ms": 210.4173,
+      "second_ms": 212.3004,
+      "stages_ms": {
+        "forward": 67.9557,
+        "target": 0.4947,
+        "backward": 140.6096,
+        "update": 2.4185
+      }
+    },
+    "cudnn": {
+      "runs": [
+        {
+          "trainable": 88800411,
+          "peak_mib": 16220.4,
+          "loss": 0.33841055631637573,
+          "grad_norm": 3.609143018722534,
+          "unused": [
+            "backbone.embeddings.mask_token"
+          ],
+          "initial_max_delta": 0.01953125,
+          "initial_mean_delta": 0.00030585250351577997,
+          "final_max_delta": 0.017578125,
+          "final_mean_delta": 0.0005793462041765451
+        },
+        {
+          "trainable": 88800411,
+          "peak_mib": 16220.4,
+          "loss": 0.3383457064628601,
+          "grad_norm": 3.4937055110931396,
+          "unused": [
+            "backbone.embeddings.mask_token"
+          ],
+          "initial_max_delta": 0.01953125,
+          "initial_mean_delta": 0.00030585250351577997,
+          "final_max_delta": 0.015625,
+          "final_mean_delta": 0.0005381834926083684
+        }
+      ],
+      "step_ms": 214.0038,
+      "first_ms": 213.37,
+      "second_ms": 214.7134,
+      "stages_ms": {
+        "forward": 67.9367,
+        "target": 0.4971,
+        "backward": 143.1685,
+        "update": 2.4207
+      }
+    },
+    "efficient": {
+      "runs": [
+        {
+          "trainable": 88800411,
+          "peak_mib": 16220.4,
+          "loss": 0.33843934535980225,
+          "grad_norm": 3.5249133110046387,
+          "unused": [
+            "backbone.embeddings.mask_token"
+          ],
+          "initial_max_delta": 0.015625,
+          "initial_mean_delta": 0.0003041547897737473,
+          "final_max_delta": 0.015625,
+          "final_mean_delta": 0.0005542068975046277
+        },
+        {
+          "trainable": 88800411,
+          "peak_mib": 16220.4,
+          "loss": 0.3382434844970703,
+          "grad_norm": 3.5215115547180176,
+          "unused": [
+            "backbone.embeddings.mask_token"
+          ],
+          "initial_max_delta": 0.015625,
+          "initial_mean_delta": 0.0003041547897737473,
+          "final_max_delta": 0.017578125,
+          "final_mean_delta": 0.00043397158151492476
+        }
+      ],
+      "step_ms": 242.1423,
+      "first_ms": 241.7291,
+      "second_ms": 242.4388,
+      "stages_ms": {
+        "forward": 74.2205,
+        "target": 0.4992,
+        "backward": 165.0145,
+        "update": 2.4207
+      }
+    }
+  },
+  "attention": true,
+  "unsupported": []
+}

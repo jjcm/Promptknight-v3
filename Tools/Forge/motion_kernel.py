@@ -27,6 +27,14 @@ def skinner():
     return fn
 
 
+@lru_cache(maxsize=1)
+def grip_skinner():
+    fn=library('skin_sample.cpp','libnightgrip.so',('-ffp-contract=off',)).grip4
+    fn.argtypes=[ctypes.c_size_t]+[ctypes.c_void_p]*7
+    fn.restype=None
+    return fn
+
+
 def kernel():
     fn=library().refine
     fn.argtypes=[ctypes.c_int]*4+[ctypes.c_void_p]*6+[ctypes.c_double]*2

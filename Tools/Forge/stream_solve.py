@@ -12,6 +12,8 @@ from pathlib import Path
 import re
 import subprocess
 import time
+import zipfile
+import zlib
 
 import courier
 import direct,stunts
@@ -41,6 +43,36 @@ def verify(cue,reader,film):
         if desc['reader']!=reader or desc['film']!=film or desc['source']!=cue.stem or desc['stage']!='clips':
             raise ValueError('Wrong motion source '+name)
         if (dest/(name+'.npz')).stat().st_size<100:raise ValueError('Missing edited motion '+name)
+
+
+def archive(path,fields):
+    """Catch a short or interrupted array write before calling it a solved take."""
+    try:
+        with zipfile.ZipFile(path) as data:
+            return (all(field+'.npy' in data.namelist() for field in fields)
+                    and data.testzip() is None)
+    except (FileNotFoundError,EOFError,zipfile.BadZipFile,zlib.error):
+        return False
+
+
+def resume(cue,reader,film):
+    """Preserve verified detections if a CPU fit or just one derived cut was lost."""
+    import numpy as np
+    source=cue.parent.parent/'clips'/cue.stem
+    detections=source/'det.npz'
+    if not archive(detections,('film','reader','front_uv','side_uv','front_conf','side_conf')):
+        return 'track'
+    with np.load(detections,allow_pickle=False) as saved:
+        if str(saved['film'])!=film or str(saved['reader'])!=reader:
+            raise ValueError('Source changed during detection')
+    dest,names=targets(cue)
+    if not process.done(cue) or not archive(source/'fit.npz',('positions','rotations','points')):
+        return 'refit'
+    if not all(archive(dest/(name+'.npz'),('positions','rotations')) for name in names):
+        return 'refit'
+    try:verify(cue,reader,film)
+    except (FileNotFoundError,json.JSONDecodeError,UnicodeDecodeError,KeyError):return 'refit'
+    return 'complete'
 
 
 def work(cue,reader,steps,recut):
@@ -92,21 +124,26 @@ def run(cues,workers=6,steps=470,timeout=3600.,recut=False,overlay=True,report=N
     waiting={}
     pending=[]
     reused=[]
+    refitted=[]
     for cue in cues:
         detections=cue.parent.parent/'clips'/cue.stem/'det.npz'
         if recut:
             if not detections.exists():raise ValueError('Missing joint observations')
             waiting[cue]=detections
-        elif footage.delivered(cue) and detections.exists() and process.done(cue):
-            # Only reuse a completed, matching set. An uncommitted interim
-            # result is re-read in its entirety after an interrupted writer.
+            continue
+        if footage.delivered(cue) and detections.exists():
             film=footage.digest(cue.parent.parent/'films'/cue.with_suffix('.mp4').name)
-            verify(cue,reader,film)
-            reused.append(cue.stem)
-        else:
-            detections.unlink(missing_ok=True)
-            pending.append(cue)
-            waiting[cue]=detections
+            state=resume(cue,reader,film)
+            if state=='complete':
+                reused.append(cue.stem)
+                continue
+            if state=='refit':
+                refitted.append(cue.stem)
+                waiting[cue]=detections
+                continue
+        if detections.exists():detections.replace(detections.with_suffix('.interrupted'))
+        pending.append(cue)
+        waiting[cue]=detections
     procs=[]
     groups=distribute(pending,streams)
     if len(groups)>1 and process.free_vram()<(len(groups)*6500+3000):
@@ -144,7 +181,7 @@ def run(cues,workers=6,steps=470,timeout=3600.,recut=False,overlay=True,report=N
                 p.kill()
                 p.wait()
     stat=dict(started_monotonic=start,takes=len(cues),streams=len(groups),lanes=[[c.stem for c in g] for g in groups],workers=workers,steps=steps,overlay=overlay,reader=reader,recut=recut,
-              elapsed=elapsed(),reused=reused,rows=rows)
+              elapsed=elapsed(),reused=reused,refitted=refitted,rows=rows)
     print('Solved',len(cues),'takes in',stat['elapsed'],'seconds',flush=True)
     if report:courier.save(report,stat)
     return stat

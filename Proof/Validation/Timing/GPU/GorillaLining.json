@@ -1,0 +1,73 @@
+{
+  "study": "ShapeStudy01",
+  "width": 320,
+  "height": 320,
+  "probe": "Neutral rear projection and 18 synthetic poses",
+  "holes_before": 871,
+  "holes_after": 12,
+  "through_before": 512,
+  "through_after": 0,
+  "front_apertures": 10,
+  "angles_deg": [
+    130,
+    150,
+    160,
+    170,
+    180,
+    190,
+    200,
+    210,
+    230
+  ],
+  "distant_gold_before": [
+    25,
+    18,
+    3,
+    6,
+    49,
+    6,
+    1,
+    0,
+    122
+  ],
+  "distant_gold_after": [
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    8
+  ],
+  "interior": {
+    "vertices": 1212,
+    "triangles": 2064,
+    "edges": 2595,
+    "frames": 18,
+    "edge_min": 0.60948,
+    "edge_max": 1.25599
+  },
+  "control_through_pixels": {
+    "chicken": [
+      0,
+      0,
+      11
+    ],
+    "fridge": [
+      0
+    ],
+    "penguin": [
+      0,
+      0
+    ],
+    "wizard": [
+      0
+    ],
+    "centaur": [
+      0
+    ]
+  },
+  "false_corrections": 0
+}

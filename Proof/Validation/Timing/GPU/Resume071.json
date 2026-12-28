@@ -1,0 +1,33 @@
+{
+  "subjects": "Two synthetic camera studies on Sabin",
+  "timing": "Measured CPU seconds for the final edit, review and export. The GPU was available to other jobs.",
+  "procedure": "Reassemble the approved skin from its original camera receipt. Interrupt a derived action in a disposable copy. Restart and check both sets of bytes against the approved package and portrait.",
+  "results": [
+    {
+      "case": "mantis",
+      "cpu": true,
+      "identical_portrait": true,
+      "identical_skin": true,
+      "interrupted_recut": true,
+      "released": true,
+      "second_seconds": 18.272,
+      "seconds": 22.028,
+      "stable_portrait": true,
+      "stable_skin": true,
+      "tracks": 51
+    },
+    {
+      "case": "jellyfish",
+      "cpu": true,
+      "identical_portrait": true,
+      "identical_skin": true,
+      "interrupted_recut": true,
+      "released": true,
+      "second_seconds": 16.096,
+      "seconds": 18.501,
+      "stable_portrait": true,
+      "stable_skin": true,
+      "tracks": 51
+    }
+  ]
+}

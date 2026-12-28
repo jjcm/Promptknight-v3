@@ -1,0 +1,74 @@
+{
+  "starter": {
+    "packages": 19,
+    "swings": 1368,
+    "misses": 0,
+    "max_cue_gap_cm": 0.0562,
+    "max_frame_gap_cm": 0.0043,
+    "frames": 82194,
+    "samples": 4677106812,
+    "rim_overlaps": 0,
+    "core_overlaps": 0,
+    "impact_samples": 227044020,
+    "impact_frames": 3990,
+    "min_clearance_cm": {
+      "bell": 2.2993,
+      "shaft": 0.4775,
+      "trim": 0.3625,
+      "collar": 0.0146
+    },
+    "failures": 0,
+    "verify_hull": true
+  },
+  "serpent": {
+    "before": {
+      "packages": 1,
+      "swings": 72,
+      "misses": 3,
+      "max_cue_gap_cm": 24.5355,
+      "max_frame_gap_cm": 23.7357,
+      "frames": 4326,
+      "samples": 258655866,
+      "rim_overlaps": 0,
+      "core_overlaps": 0,
+      "impact_samples": 12556110,
+      "impact_frames": 210,
+      "min_clearance_cm": {
+        "bell": 3.5209,
+        "shaft": 2.7674,
+        "trim": 0.9381,
+        "collar": 2.6246
+      },
+      "failures": 3
+    },
+    "after": {
+      "packages": 1,
+      "swings": 72,
+      "misses": 0,
+      "max_cue_gap_cm": 0.0911,
+      "max_frame_gap_cm": 0.1074,
+      "frames": 4326,
+      "samples": 258655866,
+      "rim_overlaps": 0,
+      "core_overlaps": 0,
+      "impact_samples": 12556110,
+      "impact_frames": 210,
+      "min_clearance_cm": {
+        "bell": 3.5209,
+        "shaft": 2.7674,
+        "trim": 0.9381,
+        "collar": 2.6246
+      },
+      "failures": 0
+    },
+    "tip_frames_changed": 205,
+    "max_tip_difference_cm": 30.2445,
+    "max_tip_step_cm": [
+      39.233,
+      39.233
+    ],
+    "verify_hull": false
+  },
+  "serpent_exhaustive_matches": true,
+  "starter_exhaustive_matches": true
+}

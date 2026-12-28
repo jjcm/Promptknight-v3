@@ -3,6 +3,35 @@ import numpy as np
 import deltoid,pose,timing,torso
 
 
+def mushroom():
+    import trimesh
+    def sample(radius=.30,legs=2,left=True):
+        parts=[]
+        def link(p,q,r):
+            parts.append(trimesh.creation.cylinder(radius=r,segment=np.array([p,q]),sections=23))
+        head=trimesh.creation.icosphere(subdivisions=3)
+        head.vertices=head.vertices*[radius,radius,.37]+[0.,0.,.63]
+        head.vertices[:,2]=np.maximum(head.vertices[:,2],.57)
+        parts.append(head)
+        link([0,0,.128],[0,0,.57],.104)
+        for side in (-1,1):
+            if left or side==1:link([0.,.061*side,.487],[0.,.36*side,.216],.048)
+            if legs==2 or side==1:link([0.,.076*side,.0],[0.,.076*side,.155],.054)
+        return trimesh.util.concatenate(parts)
+    spec=dict(original='A mushroom creature with a red cap',rig='biped')
+    a=sample()
+    for h in (1.,150.):
+        rec=torso.oversized(a.vertices*h,a.faces,h,.313,.788,spec)
+        assert rec and rec['area_fit'] and .50<rec['base']/h<.58
+        assert .4<rec['shoulder']/h<.47 and .09<rec['stalk']['opening']/h<.15
+        assert .19<rec['stalk']['hip']/h<.256
+    for controls in (dict(original='A person'),dict(rig='quadruped'),dict(landmarks={'head':[0.,0.,.4]}),
+                     dict(original='A man wearing a mushroom hat')):
+        assert torso.oversized(a.vertices,a.faces,1.,.313,.788,dict(spec,**controls)) is None
+    for shape in (sample(radius=.166),sample(legs=1),sample(left=False)):
+        assert torso.oversized(shape.vertices,shape.faces,1.,.313,.788,spec) is None
+
+
 def oversized():
     import trimesh
     def make(head):
@@ -114,6 +143,7 @@ def shoulders():
 
 
 if __name__=='__main__':
+    mushroom()
     oversized()
     seam()
     shoulders()

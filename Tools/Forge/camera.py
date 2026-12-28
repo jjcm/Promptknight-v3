@@ -63,7 +63,9 @@ def design(a):
     # Include rigid pseudo-landmarks to recover head pitch and rotation.
     extra={'crown': ('head', [0.,0.,.895*a.h-a.at('head')[2]]),
            'nose': ('head',[a.h*.076,0.,.037*a.h])}
-    if a.kind=='quadruped':extra={'nose':('head', [.202*a.h,0.,-.083*a.h])}
+    if a.kind=='quadruped':
+        nose=a.aux.get('long_neck',a.aux.get('centaur',{})).get('nose',[.202*a.h,0.,-.083*a.h])
+        extra={'nose':('head',nose)}
     if a.kind=='radial':extra={'crown':('head',[-.25*a.h,0.,.34*a.h]),
                                'nose':('head',[.255*a.h,0.,.042*a.h])}
     if a.kind=='crawler':extra={'nose':('head',[.66*a.aux['snout'],0.,-.021*a.h]),

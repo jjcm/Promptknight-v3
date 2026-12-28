@@ -1,0 +1,22 @@
+{
+  "case": "jellyfish",
+  "accepted": false,
+  "joints": 18,
+  "units": "camera layout pixels",
+  "training_pairs": 1612,
+  "validation_pairs": 116,
+  "test_pairs": 0,
+  "new_films": 0,
+  "fit_seconds": 217.851,
+  "passes": 9,
+  "selected_pass": 9,
+  "goal": {
+    "mean": 2.25,
+    "p95": 5.0
+  },
+  "validation_p95": 8.2857,
+  "validation_means": {
+    "front": 2.4858,
+    "side": 2.7678
+  }
+}

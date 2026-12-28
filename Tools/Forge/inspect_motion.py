@@ -81,7 +81,8 @@ def contact(a,clip,p,r):
         metrics[end]=record
     return metrics
 
-def stretch(a,p,r):
+def edge_sample(a):
+    """Hold the same deterministic sample through a whole performance."""
     m=a.surface()
     s=m['v']
     f=m['f']
@@ -93,7 +94,52 @@ def stretch(a,p,r):
         edges=edges[np.random.default_rng(617).choice(len(edges),11000,replace=False)]
     idx,local=np.unique(edges,return_inverse=True)
     source=np.linalg.norm(s[edges[:,0]]-s[edges[:,1]],axis=1)
-    local=local.reshape(-1,2)
+    if not len(source):raise ValueError('Missing nondegenerate surface')
+    return edges,idx,local.reshape(-1,2),source
+
+def packet_review(a,clips,quantize):
+    """Remeasure all 51 movements on the finished skin.
+
+    Keep the byte weights, rest positions, roots and local rotations at
+    packet precision. Never feed reconstructed joints back into the take.
+    """
+    from copy import copy
+    from scipy.spatial.transform import Rotation
+    import influences,production_quality as gate
+    if set(clips)!=gate.TRACKS:raise ValueError('Incomplete movement library')
+    actor=copy(a)
+    actor.p=a.p.astype('<f4').astype(float)
+    actor.m=dict(a.surface(),weights=influences.quantize(a).astype('f')/255.,
+                 v=a.surface()['v'].astype('<f4'))
+    sample=edge_sample(actor)
+    report=dict(edges=len(sample[0]),samples=0,tracks={},warnings=[],blockers=[])
+    for name,take in sorted(clips.items()):
+        frames=take['poses']
+        if len(frames)<12:raise ValueError('Truncated movement')
+        ids=np.linspace(0,len(frames)-1,min(21,len(frames))).astype(int)
+        rotations=quantize(np.stack([frames[i].local() for i in ids]))
+        r=Rotation.from_quat(rotations).as_matrix().reshape(len(ids),-1,3,3)
+        p=np.empty(r.shape[:-1],float)
+        p[:,0]=np.asarray([frames[i].p[0] for i in ids],dtype='<f4')
+        for j,prev in enumerate(actor.parent):
+            if j==0:continue
+            p[:,j]=p[:,prev]+r[:,prev]@(actor.p[j]-actor.p[prev])
+            r[:,j]=r[:,prev]@r[:,j]
+        row=stretch(actor,p,r,sample=sample)
+        if not gate.finite(row):raise ValueError('Invalid packed movement')
+        report['samples']+=len(ids)
+        report['tracks'][name]=row
+        if row['p01']<gate.EDGE_MIN[1] or row['p99']>gate.EDGE_MAX[1]:
+            report['blockers'].append(name)
+        elif row['p01']<gate.EDGE_MIN[0] or row['p99']>gate.EDGE_MAX[0]:
+            report['warnings'].append(name)
+    return report
+
+
+def stretch(a,p,r,*,sample=None):
+    m=a.surface()
+    s=m['v']
+    edges,idx,local,source=edge_sample(a) if sample is None else sample
     ii=np.linspace(0,len(p)-1,min(21,len(p))).astype(int)
     motion=vertices(a,p[ii],r[ii],idx)
     lengths=np.linalg.norm(motion[:,local[:,1]]-motion[:,local[:,0]],axis=2)
@@ -104,7 +150,7 @@ def stretch(a,p,r):
                 worst=round(float(ratio.max()),3),origin=np.round(s[edge[0]],2).tolist(),
                 influenced_by=[a.names[j] for j in m['joints'][edge,0]])
 
-def audit(clip,full=True):
+def audit(clip,full=True,*,sample=None):
     a=clip.actor
     p,r=clip.matrices()
     assert np.isfinite(p).all() and np.isfinite(r).all()
@@ -117,9 +163,19 @@ def audit(clip,full=True):
     ext=np.r_[r[-1:],r] if clip.loop else r
     omega=timing.vectors(ext[1:]@ext[:-1].transpose(0,1,3,2))
     degrees=np.degrees(np.linalg.norm(omega,axis=-1))
+    worst_frame,worst_joint=np.unravel_index(np.argmax(degrees),degrees.shape)
     summary=dict(max_fk_error_cm=float(err),duration_seconds=clip.duration,
                  angular_step_degrees=stats(degrees),angular_speed_degrees=stats(degrees*rate),
-                 worst_joint=a.names[int(np.argmax(degrees.max(0)))],frames=len(p),loop=clip.loop)
+                 worst_joint=a.names[worst_joint],worst_frame=int(worst_frame)+int(not clip.loop),
+                 frames=len(p),loop=clip.loop)
+    if full and len(p)>=3:
+        # Use signed rotation increments. A full-speed reversal can have
+        # identical scalar speeds on either side of a visible snap.
+        increments=np.r_[omega,omega[:1]] if clip.loop else omega
+        accel=np.degrees(np.linalg.norm(np.diff(increments,axis=0),axis=-1))*(rate/60.)**2
+        t,j=np.unravel_index(np.argmax(accel),accel.shape)
+        summary.update(angular_accel_deg_per_60hz_step2=stats(accel),
+                       accel_joint=a.names[j],accel_frame=int(t)+int(not clip.loop))
     if clip.loop:summary['seam_degrees']=stats(degrees[0])
     if clip.gun>=0:
         tracked=np.stack([q.weapon for q in clip.poses])
@@ -160,8 +216,18 @@ def audit(clip,full=True):
             summary.update(rear_grip_error_cm=stats(dr),fore_grip_distance_cm=stats(dl))
     if full:
         summary['footing']=contact(a,clip,p,r)
-        summary['edge_length_ratio']=stretch(a,p,r)
+        summary['edge_length_ratio']=stretch(a,p,r,sample=sample)
     return summary
+
+def audit_actions(actor,folder,names):
+    """Every take here uses the same actor and unmodified bind surface."""
+    sample=None
+    for name in names:
+        clip=load_clip(actor,folder,name)
+        if sample is None:
+            sample=edge_sample(actor)
+        yield name,audit(clip,sample=sample)
+
 
 def main():
     ap=argparse.ArgumentParser()
@@ -174,9 +240,9 @@ def main():
         folder=path/args.stage
         a=pose.Actor(json.loads((Path('assets')/key/'creature.json').read_text())['bind'])
         report={}
-        for name in args.actions or sorted(f.stem for f in folder.glob('*.json')):
-            clip=load_clip(a,folder,name)
-            report[name]=row=audit(clip)
+        names=args.actions or sorted(f.stem for f in folder.glob('*.json'))
+        for name,row in audit_actions(a,folder,names):
+            report[name]=row
             print(key,name,row['worst_joint'],row['angular_step_degrees']['max'],'deg max',
                   {n:round(m.get('integrated_slide_cm',m['min_z']),3) for n,m in row['footing'].items()},
                   row['edge_length_ratio'],flush=True)

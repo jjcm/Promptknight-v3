@@ -1,0 +1,58 @@
+{
+  "study": "ShapeStudy01",
+  "device": "Sabin",
+  "model": "Ideogram 4.6, V4_6_TURBO_12, bfloat16",
+  "run_order": [
+    "standard",
+    "direct"
+  ],
+  "notes": [
+    "One separate process for each loader. Model startup includes the captioner. No queue time.",
+    "Each source is a private synthetic JPEG derived from the corresponding study drawing. Both settings use the same inputs, seeds, reference encoder, aspect ratios and diffusion steps.",
+    "Page cache was not flushed. The results measure these two runs and cannot predict a complete production job."
+  ],
+  "startup_s": {
+    "standard": 74.181,
+    "direct": 13.708
+  },
+  "drawings": {
+    "bulldog": {
+      "width": 1344,
+      "height": 1024,
+      "sha256_reference_rgb": "4264e63a69c13d7021e538c5b4c750be64b5cb7fd008e74b53a0c495539270f6",
+      "sha256_rgb": "02ef70edb0f73748bf8fdf2947ca6b79c6bb83d648471a9eada85ec52e09fd8f",
+      "seconds": {
+        "standard": 14.363,
+        "direct": 14.424
+      },
+      "changed_pixels": 0
+    },
+    "mantis": {
+      "width": 1344,
+      "height": 1088,
+      "sha256_reference_rgb": "99ea6a909d2057acdff0bbca0caa292ea969c087f8cd0988b000d1d98f06db8b",
+      "sha256_rgb": "0a40327a6f89eecfb69aeffecf753ed7a2645534e44f352270b6739a2f570e5e",
+      "seconds": {
+        "standard": 14.756,
+        "direct": 14.986
+      },
+      "changed_pixels": 0
+    },
+    "wizard": {
+      "width": 1024,
+      "height": 1344,
+      "sha256_reference_rgb": "0c6babc56d2d4462d6cf23092013e32c51b20bbd6676d54869b6bf6a840ab1ae",
+      "sha256_rgb": "c1eb64e5c00d749e2deb8328e11fe59914501d2ac860e34c1c1a0ff26796d129",
+      "seconds": {
+        "standard": 13.989,
+        "direct": 14.167
+      },
+      "changed_pixels": 0
+    }
+  },
+  "startup_s_saved": 60.473,
+  "startup_and_three_images_s": {
+    "standard": 117.289,
+    "direct": 57.285
+  }
+}

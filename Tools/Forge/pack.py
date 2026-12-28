@@ -92,6 +92,13 @@ def encoded(arr,mode):
 def stance_slots(a):
     if a.kind!='crawler':return 4
     n=len(a.aux['feet'])
+    if n==4 and a.aux['pairs']==2 and 'claws' in a.aux:
+        import chela,crawler_brief,carapace
+        if (crawler_brief.four_feet(a.spec) and a.aux['feet']==carapace.tip_names(2)
+            and len(a.names)==22 and a.names[-6:]==chela.names('R')+chela.names('L')
+            and list(a.parent[-6:])==[0,16,17,0,19,20]):
+            return 8
+        raise ValueError('Four-foot crawlers require the offline reader study')
     if n not in (6,8,10) or 2*a.aux['pairs']!=n:
         raise ValueError('Unexpected walking contact count')
     return 10 if n==10 else 8
@@ -328,6 +335,7 @@ def bundle(folder,out,clips,keep_glb=False,cache=False,identifier=None,swing=b''
         if repair:
             cache=False
             (out/(key+'.feelers.json')).write_text(json.dumps(repair,indent=2,allow_nan=False)+'\n')
+    case=None
     if a.kind=='biped':
         # Also support an older fitting whose source film, painted hand
         # anchors and face tracks must keep their original vertex indices.
@@ -345,6 +353,30 @@ def bundle(folder,out,clips,keep_glb=False,cache=False,identifier=None,swing=b''
             cache=False
             if hasattr(a,'soles'):del a.soles
             (out/(key+'.heel.json')).write_text(json.dumps(repair,indent=2)+'\n')
+        if len(clips)==51:
+            import lining
+            patch=lining.apply(a,expression,clips)
+            if patch:
+                cache=False
+                (out/(key+'.lining.json')).write_text(json.dumps(patch,indent=2,allow_nan=False)+'\n')
+        if 'drape' in a.aux:
+            import drape
+            fold=drape.install(a,clips,quantize_quats)
+            if fold:
+                cache=False
+                (out/(key+'.drape.json')).write_text(json.dumps(fold,indent=2,allow_nan=False)+'\n')
+        if 'case' in a.aux.get('torso',{}):
+            import appliance
+            case=appliance.apply(a,source,clips)
+            if case:
+                cache=False
+        if 'wing_mount' in a.aux.get('torso',{}):
+            import wing_cover
+            layer=wing_cover.apply(a,clips,quantize_quats)
+            if layer:
+                from production_checkpoint import write
+                write(out/(key+'.wing.json'),layer)
+                cache=False
     cached=folder/'body.bin'
     # The original cached bodies used split chart normals. A digest prevents
     # stale shading, bone counts or labels after a restore or re-bind.
@@ -367,16 +399,40 @@ def bundle(folder,out,clips,keep_glb=False,cache=False,identifier=None,swing=b''
         editable(a,source,out/(key+'.glb'),clips,Path('Expressions')/key)
     if swing and a.kind=='biped':
         import hammer_seat
-        swing,seat=hammer_seat.finished(a,swing,clips)
+        swing,seat=hammer_seat.finished(a,swing,clips,compact=bool((swing_record or {}).get('compact_grip')),
+                                       windup='windup_pitch_rad' in (swing_record or {}))
         if swing_record is not None:
             swing_record['grip']=seat
             swing_record['performance']=seat['performance']
     header=body+contact_data(a)
     raw=header+motion_data(a,clips,swing,swing_record,len(header))+travel
     path=Path('Expressions')/key
+    eyes=b''
     if (path/'performance.npy').is_file() or (path/'shutter.npz').is_file():
         import ocular
-        raw+=ocular.packet(path,clips=clips,actor=a)
+        eyes=ocular.packet(path,clips=clips,actor=a)
+    if len(clips)==51:
+        socket=path/'socket.json'
+        expected=socket.is_file() and json.loads(socket.read_bytes())['enabled']
+        if bool(eyes)!=expected:raise ValueError('Eye controls differ from the fitted portrait')
+        if eyes:
+            # Fit-time visibility predates the expression bake, moving
+            # ornaments and mesh edits. Check the final weighted result.
+            import eye_visibility
+            from production_checkpoint import write
+            report=eye_visibility.export_review(a,clips,path,quantize_quats)
+            write(out/(key+'.aperture.json'),report)
+            if report['hidden'] or report['detached']:
+                raise ValueError('Final facial motion obscures or detaches an eye')
+    if case:
+        # The original motion audit is on the unmodified bind. Record
+        # post-fit geometry separately, against the bytes the game reads.
+        from production_checkpoint import write
+        case['package']=appliance.export_review(a,clips,quantize_quats)
+        write(out/(key+'.case.json'),case)
+        if case['package']['blockers']:
+            raise ValueError('Repaired shell failed its final stretch check')
+    raw+=eyes
     payload=magic(a)+struct.pack('<I',len(raw))+zlib.compress(raw,3)
     temp=out/(key+'.partial')
     temp.write_bytes(payload)

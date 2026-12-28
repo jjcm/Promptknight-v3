@@ -243,6 +243,13 @@ def reachable(hips,center,axis,advance,lock,reach,z):
         goal[:2]=tracks[i,:2]+delta[i]*(radius[i]/distance[i])
     return goal
 
+def contact_sigma(sample_rate):
+    # At 130 Hz a fixed 1.87-sample roll-off can drop the whole shell
+    # through a narrow dip in one or two display frames. Spread the
+    # approach to support over 28 ms, before solving the individual feet.
+    return min(4.25,max(1.87,.028*sample_rate))
+
+
 def constrain(clip,forward,moving):
     import feet
     from timing import gaussian,periodic_delta
@@ -298,7 +305,9 @@ def constrain(clip,forward,moving):
         goals.append(dict(chain=chain,goal=dest,contact=contact,weight=weight,hard=hard,sole=sole,
                           pole=hinge(a,j,s),sign=sign))
     if clip.name=='landing':feet.touch(frames,goals)
-    else:drop=feet.reach_curve(frames,goals,clip.loop,1.87)
+    else:
+        sigma=contact_sigma(len(frames)/clip.duration) if moving else 1.87
+        drop=feet.reach_curve(frames,goals,clip.loop,sigma,centered=moving)
     for g in goals:
         chain=g['chain']
         base,knee,pad=chain
@@ -319,6 +328,9 @@ def constrain(clip,forward,moving):
                 target[2]=floor
                 f.ik(*chain,target,f.at(knee)-f.at(base),f.rot(base).copy())
                 f.point(pad,rot[i,2])
+    if a.aux.get('pairs')==2:
+        import chela
+        chela.safe_forearms(clip)
     if moving:
         dates['max_drop_cm']=float(-drop.min())
         clip.meta['contact']=dates

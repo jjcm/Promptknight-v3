@@ -1,0 +1,131 @@
+{
+  "new_films": 0,
+  "cpu_only": true,
+  "cases": {
+    "chicken": {
+      "swing": {
+        "previous": {
+          "clean": false,
+          "swings": 2,
+          "handle_min_cm": -1.48991,
+          "bell_min_cm": 15.57115,
+          "joint_peak_deg": 27.41152,
+          "wrist_error_cm": 0.0,
+          "floor_min_cm": 19.76083,
+          "bad_grip": 6,
+          "opposed": false
+        },
+        "replayed": {
+          "clean": true,
+          "swings": 2,
+          "handle_min_cm": 0.4964,
+          "bell_min_cm": 15.57115,
+          "joint_peak_deg": 27.13276,
+          "wrist_error_cm": 0.0,
+          "floor_min_cm": 18.03687,
+          "bad_grip": 0,
+          "opposed": true
+        },
+        "unchanged_beats": true
+      },
+      "swing_v1": {
+        "previous": {
+          "clean": false,
+          "swings": 2,
+          "handle_min_cm": -1.49014,
+          "bell_min_cm": 15.74514,
+          "joint_peak_deg": 21.16959,
+          "wrist_error_cm": 0.0,
+          "floor_min_cm": 18.49575,
+          "bad_grip": 15,
+          "opposed": false
+        },
+        "replayed": {
+          "clean": true,
+          "swings": 2,
+          "handle_min_cm": 0.39749,
+          "bell_min_cm": 15.74514,
+          "joint_peak_deg": 26.33675,
+          "wrist_error_cm": 0.0,
+          "floor_min_cm": 16.93575,
+          "bad_grip": 0,
+          "opposed": true
+        },
+        "unchanged_beats": true
+      },
+      "swing_v2": {
+        "previous": {
+          "clean": false,
+          "swings": 2,
+          "handle_min_cm": -1.44662,
+          "bell_min_cm": 15.6344,
+          "joint_peak_deg": 24.5897,
+          "wrist_error_cm": 0.0,
+          "floor_min_cm": 21.56269,
+          "bad_grip": 8,
+          "opposed": false
+        },
+        "replayed": {
+          "clean": true,
+          "swings": 2,
+          "handle_min_cm": 0.25432,
+          "bell_min_cm": 15.6344,
+          "joint_peak_deg": 22.34453,
+          "wrist_error_cm": 0.0,
+          "floor_min_cm": 19.96656,
+          "bad_grip": 0,
+          "opposed": true
+        },
+        "unchanged_beats": true
+      }
+    },
+    "wizard": {
+      "swing_v1": {
+        "replayed": {
+          "clean": true,
+          "swings": 2,
+          "handle_min_cm": 0.78592,
+          "bell_min_cm": 15.36645,
+          "joint_peak_deg": 24.48416,
+          "wrist_error_cm": 0.0,
+          "floor_min_cm": 30.81099,
+          "bad_grip": 0,
+          "opposed": false
+        },
+        "identical": true
+      }
+    },
+    "fridge": {
+      "swing_v2": {
+        "replayed": {
+          "clean": true,
+          "swings": 2,
+          "handle_min_cm": 0.09537,
+          "bell_min_cm": 10.13848,
+          "joint_peak_deg": 18.84318,
+          "wrist_error_cm": 0.0,
+          "floor_min_cm": 29.68258,
+          "bad_grip": 0,
+          "opposed": false
+        },
+        "identical": true
+      }
+    },
+    "gorilla": {
+      "swing_v1": {
+        "replayed": {
+          "clean": true,
+          "swings": 2,
+          "handle_min_cm": -0.15019,
+          "bell_min_cm": 24.83005,
+          "joint_peak_deg": 16.74687,
+          "wrist_error_cm": 0.0,
+          "floor_min_cm": 23.46429,
+          "bad_grip": 0,
+          "opposed": false
+        },
+        "identical": true
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "bulldog": [],
+  "beetle": ["wide"],
+  "fridge": ["two", "three", "hinge", "shell", "frame", "final", "checked"],
+  "jellyfish": ["solid", "front"],
+  "wizard": ["drape", "crease"],
+  "snake": ["coil"],
+  "crab": ["shell", "tailored", "crest"],
+  "giraffe": ["hooves", "neck"],
+  "centaur": ["hooves", "classic", "gauntlet", "stride"],
+  "penguin": ["visor", "braced"],
+  "mantis": ["raised", "fold"],
+  "chicken": ["feather", "spur"],
+  "grandma": [],
+  "gorilla": ["nape"],
+  "mushroom": ["cap"]
+}

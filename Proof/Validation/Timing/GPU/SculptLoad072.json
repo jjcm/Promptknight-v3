@@ -1,0 +1,155 @@
+{
+  "device": "Sabin",
+  "model": "TRELLIS.2",
+  "cpu": [
+    {
+      "first": "direct",
+      "standard_s": 56.6401,
+      "direct_s": 16.1274,
+      "compared_tensors": 3201,
+      "compared_bytes": 13100466720,
+      "models": [
+        {
+          "kind": "ss_flow_img_dit_1_3B_64_bf16",
+          "first": "direct",
+          "direct_s": 5.0572,
+          "standard_s": 12.516,
+          "bytes": 2621456416,
+          "tensors": 641,
+          "identical": true
+        },
+        {
+          "kind": "slat_flow_img2shape_dit_1_3B_512_bf16",
+          "first": "direct",
+          "direct_s": 1.9054,
+          "standard_s": 10.7108,
+          "bytes": 2619654272,
+          "tensors": 640,
+          "identical": true
+        },
+        {
+          "kind": "slat_flow_img2shape_dit_1_3B_1024_bf16",
+          "first": "direct",
+          "direct_s": 3.0815,
+          "standard_s": 11.0411,
+          "bytes": 2619654272,
+          "tensors": 640,
+          "identical": true
+        },
+        {
+          "kind": "slat_flow_imgshape2tex_dit_1_3B_512_bf16",
+          "first": "direct",
+          "direct_s": 3.2284,
+          "standard_s": 11.6795,
+          "bytes": 2619850880,
+          "tensors": 640,
+          "identical": true
+        },
+        {
+          "kind": "slat_flow_imgshape2tex_dit_1_3B_1024_bf16",
+          "first": "direct",
+          "direct_s": 2.8549,
+          "standard_s": 10.6927,
+          "bytes": 2619850880,
+          "tensors": 640,
+          "identical": true
+        }
+      ]
+    },
+    {
+      "first": "standard",
+      "standard_s": 55.5562,
+      "direct_s": 7.4732,
+      "compared_tensors": 3201,
+      "compared_bytes": 13100466720,
+      "models": [
+        {
+          "kind": "ss_flow_img_dit_1_3B_64_bf16",
+          "first": "standard",
+          "standard_s": 11.8909,
+          "direct_s": 3.7298,
+          "bytes": 2621456416,
+          "tensors": 641,
+          "identical": true
+        },
+        {
+          "kind": "slat_flow_img2shape_dit_1_3B_512_bf16",
+          "first": "standard",
+          "standard_s": 12.0139,
+          "direct_s": 0.8993,
+          "bytes": 2619654272,
+          "tensors": 640,
+          "identical": true
+        },
+        {
+          "kind": "slat_flow_img2shape_dit_1_3B_1024_bf16",
+          "first": "standard",
+          "standard_s": 10.7118,
+          "direct_s": 0.8822,
+          "bytes": 2619654272,
+          "tensors": 640,
+          "identical": true
+        },
+        {
+          "kind": "slat_flow_imgshape2tex_dit_1_3B_512_bf16",
+          "first": "standard",
+          "standard_s": 10.7503,
+          "direct_s": 0.9759,
+          "bytes": 2619850880,
+          "tensors": 640,
+          "identical": true
+        },
+        {
+          "kind": "slat_flow_imgshape2tex_dit_1_3B_1024_bf16",
+          "first": "standard",
+          "standard_s": 10.1893,
+          "direct_s": 0.986,
+          "bytes": 2619850880,
+          "tensors": 640,
+          "identical": true
+        }
+      ]
+    }
+  ],
+  "gpu": {
+    "study": "ShapeStudy01",
+    "actor": "giraffe",
+    "wall_s": 65.149,
+    "flows": 5,
+    "load_s": 11.029,
+    "sculpt_s": 47.51,
+    "seed": 20014073,
+    "triangles": 71136,
+    "arrays": {
+      "vertices": {
+        "elements": 13446420,
+        "changed": 0
+      },
+      "faces": {
+        "elements": 27140718,
+        "changed": 0
+      },
+      "coords": {
+        "elements": 13415400,
+        "changed": 0
+      },
+      "values": {
+        "elements": 26830800,
+        "changed": 0
+      },
+      "voxel": {
+        "elements": 1,
+        "changed": 0
+      },
+      "origin": {
+        "elements": 3,
+        "changed": 0
+      }
+    }
+  },
+  "limits": [
+    "CPU trials used four low-priority cores with the GPU disabled. The disk cache was left intact. Times measure construction of the five flow networks only.",
+    "One private synthetic GPU replay compared dense surfaces and material fields against a saved master with identical camera input and seed. Counts are elements, including three coordinates per vertex and three indices per triangle.",
+    "The GPU replay measures one direct run. It does not establish a fixed saving on the complete generation pipeline."
+  ]
+}

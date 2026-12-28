@@ -68,11 +68,17 @@ PY
 python3 -B Tools/Forge/test_direction.py
 python3 -B Tools/Forge/test_autobody.py
 python3 -B Tools/Forge/test_stage.py
+python3 -B Tools/Forge/test_lens_loader.py
 python3 -B Tools/Forge/test_restage.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_film_pool.py </dev/null
-python3 -B Tools/Forge/test_mallet.py
+# The packed sleeve tests use the same OpenCV and geometry stack as the exporter.
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_mallet.py
 python3 -B Tools/Forge/test_duration.py
 python3 -B Tools/Forge/test_reader_plan.py
+CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/models/ideogram4.6/venv/bin/python" -B -I Tools/Forge/test_artist_loader.py
+CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/models/ideogram4.6/venv/bin/python" -B -I Tools/Forge/test_artist_flow.py
+CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/code/TRELLIS.2/.venv/bin/python" -B -I Tools/Forge/test_sculpt_loader.py
+CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/code/anymove_local/anymove/.venv/bin/python" -B -I Tools/Forge/test_reader_resume.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_sample.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_lateral.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_selection.py
@@ -82,14 +88,36 @@ python3 -B Tools/Forge/test_reader_plan.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_digits.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_phalanges.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_chela.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_crawler_layout.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_mounts.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_stage_lines.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_bracing.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_arm_motion.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_mesh_review.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_cranial.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_grip_guard.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_production_checkpoint.py
+python3 -B Tools/Forge/test_production_storage.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_production_quality.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_production_overlap.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_wide_pads.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_tail_motion.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_tail_integrity.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_drape.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_cabinet.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_longneck.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_centaur.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_shortwing.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_wing_cover.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_short_reach.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_lining.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_contact_fields.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_facing.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_compact.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_face.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_visor.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_appliance.py
+"$HOME/models/ideogram4.6/venv/bin/python" -B Tools/Forge/test_portrait_cache.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_visage.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_sleeve_roll.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_handpose.py
@@ -113,6 +141,19 @@ python3 -B Tools/Forge/test_reader_plan.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_curl.py
 "$HOME/code/anymove_local/anymove/.venv/bin/python" -B -c 'import sys;sys.path.insert(0,"Tools/Forge");import lenspair,track,filmstream'
 bash -n Tools/Forge/film.sh
+# Each fixed weapon/part uses one slot, shared across revisions. Loaded
+# content must match the exact ordered hulls for the requesting version.
+# Stale volumes fall back to local distance transforms.
+fields="$(cd .. && pwd -P)/grip-fields-v1"
+if nice -n 16 env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 CUDA_VISIBLE_DEVICES=-1 \
+    "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/contact_fields.py --warm "$fields" --reserve-gib 25
+then
+    if [[ ! -e GripFields && ! -L GripFields ]]; then
+        ln -s ../grip-fields-v1 GripFields || echo 'Grip fields unavailable, using original solver' >&2
+    fi
+else
+    echo 'Skipped optional weapon cache, using original solver' >&2
+fi
 cd ..
 if [[ "$4" == --stage ]]; then
     echo "Staged $d"

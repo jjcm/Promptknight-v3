@@ -1,0 +1,91 @@
+{
+  "hz": [
+    24,
+    30,
+    45,
+    60,
+    90,
+    120
+  ],
+  "actors": 2,
+  "frames": 6578,
+  "surface_samples": 320338733,
+  "checks": "Five guns and the hammer during a slide, three climbs of 102, 162 and 230 cm and a steering cycle. All skin vertices use four bone weights. The cabin floor, flat ground and a solid ledge are measured independently.",
+  "contacts": "Both hands, paws, claws or tentacles during 23.5\u201336.3% of the pull and the full drive. Measures distance to a bounded ledge patch or to the padded handwheel. A null entry indicates no gripping limbs.",
+  "measurements": {
+    "slide": {
+      "frames": 3792,
+      "surface_samples": 184664712,
+      "max_intrusion_cm": 0,
+      "inside": 0
+    },
+    "climb": {
+      "frames": 1518,
+      "surface_samples": 73924323,
+      "max_intrusion_cm": 0,
+      "inside": 0
+    },
+    "steer": {
+      "frames": 1268,
+      "surface_samples": 61749698,
+      "max_intrusion_cm": 0,
+      "inside": 0
+    }
+  },
+  "contact": {
+    "climb": {
+      "count": 380,
+      "mean_cm": 0.264,
+      "p95_cm": 0.53,
+      "maximum_cm": 0.79
+    },
+    "steer": {
+      "count": 2536,
+      "mean_cm": 0.0,
+      "p95_cm": 0.0,
+      "maximum_cm": 0.0
+    }
+  },
+  "grippers": {},
+  "performers": {
+    "guest_biscuit": {
+      "sha256": "00c672f8248e6d7151ad3b672b3af9fa49fe8a3be56628d9a815798e6c20c62e",
+      "rig": "quadruped",
+      "peak_cm": 0.0,
+      "contact": {
+        "climb": {
+          "count": 190,
+          "mean_cm": 0.263,
+          "p95_cm": 0.53,
+          "maximum_cm": 0.76
+        },
+        "steer": {
+          "count": 1268,
+          "mean_cm": 0.0,
+          "p95_cm": 0.0,
+          "maximum_cm": 0.0
+        }
+      }
+    },
+    "guest_fox": {
+      "sha256": "867a255d760d67ec8ebd07063ba23f4a0f500062b19b73625111dd5d6adbd95a",
+      "rig": "quadruped",
+      "peak_cm": 0.0,
+      "contact": {
+        "climb": {
+          "count": 190,
+          "mean_cm": 0.265,
+          "p95_cm": 0.49,
+          "maximum_cm": 0.79
+        },
+        "steer": {
+          "count": 1268,
+          "mean_cm": 0.0,
+          "p95_cm": 0.0,
+          "maximum_cm": 0.0
+        }
+      }
+    }
+  },
+  "failures": []
+}

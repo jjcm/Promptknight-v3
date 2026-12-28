@@ -87,11 +87,15 @@ def orient(m,spec):
     return dict(scale=float(scale),rotation=transform.tolist(),offset_xy=mid[:2].tolist())
 
 class Rig:
-    def __init__(self,spec,m):
+    def __init__(self,spec,m,concept=None):
         self.spec=spec
         import standing
         removed=standing.strip_stage(m)
+        import facing
+        direction=facing.choose(spec,m,concept)
+        if direction and direction['turn']:spec=dict(spec,yaw=180.)
         self.conversion=orient(m,spec)
+        if direction:self.conversion['facing']=direction
         if removed:self.conversion['detached_stage']=removed
         if spec['rig']=='biped':
             import groundprint
@@ -100,6 +104,10 @@ class Rig:
         if spec['rig']=='quadruped' and spec.get('seat_pads',False):
             standing.four(m,self.conversion)
         if spec['rig']=='serpent':
+            # The centreline follows the main connected volume. A missing
+            # span otherwise leaves a smoothly animated but floating tail.
+            if standing.separated(m['v'],m['f']):
+                raise ValueError('Disconnected serpent body. Try the next sculpt.')
             import hood
             hood.align(m,self.conversion)
         if spec['rig']=='crawler':
@@ -174,9 +182,22 @@ class Rig:
         hipZ=crotch+.048
         import torso
         shape=torso.outline(v,h,hipZ,shoulderZ)
+        if shape is None:
+            import shortwing
+            shape=shortwing.raised(self.spec,v,h,hipZ)
         collar=None if shape else torso.collar(v,h,hipZ,shoulderZ)
         if shape is None and collar is None:
-            collar=torso.oversized(v,self.surface['f'],h,hipZ,shoulderZ)
+            collar=torso.oversized(v,self.surface['f'],h,hipZ,shoulderZ,self.spec)
+            if collar and 'stalk' in collar:
+                crotch=collar['stalk']['opening']/h
+                hipZ=collar['stalk']['hip']/h
+        if shape is None and collar is None:
+            import drape
+            cloth=drape.measure(self.spec,y,z,crotch,handZ,sy)
+            if cloth:
+                self.aux['drape']=cloth
+                shoulderZ,hipZ=cloth['shoulder'],cloth['hip']
+                outerArm&=z>handZ-.112
         ceiling=.89
         if collar:
             self.aux['collar']=collar
@@ -186,8 +207,11 @@ class Rig:
             ceiling=headline-.017
             outerArm&=z<ceiling
         elif shape:
-            import armour
-            armour.hinges(self.surface,self.spec,shape,h)
+            if 'wing_mount' not in shape:
+                import armour,shortwing
+                armour.hinges(self.surface,self.spec,shape,h)
+                torso.cabinet(self.spec,v,h,shape)
+                shortwing.outline(self.spec,v,h,hipZ,shape)
             self.aux['torso']=shape
             shoulderZ=shape['shoulder']/h
             sy=shape['socket']/h
@@ -198,6 +222,7 @@ class Rig:
         headX=centre(face,.06)[0]/h
         xArm=np.median(x[outerArm]) if outerArm.any() else 0
         if shape and 'hinges' in shape:xArm=shape['hinges']['front']/h
+        if shape and 'wing_mount' in shape:xArm=.305*shape['wing_mount']/h
         spineX=np.clip(spineX,-.019,.018)
         p=self.add('pelvis',[spineX*h,0,hipZ*h])
         self.add('waist',mix(p,[xArm*h,0,shoulderZ*h],.41),'pelvis')
@@ -213,6 +238,8 @@ class Rig:
             zone='arm'+side
             fore=(yy>at*.47)&(yy<at*.89)&band(crotch-.035,ceiling)
             armLine=np.polyfit(yy[fore],z[fore],1)
+            if 'drape' in self.aux or 'breast' in self.aux.get('torso',{}):
+                armLine=np.polyfit([sy,at*.938],[shoulderZ,handZ],1)
             # Locate each joint in the middle of the sliced glove/sleeve.
             def arm(t):
                 pts=v[(np.abs(yy-t)<.014)&(np.abs(z-np.polyval(armLine,t))<.082)&((z<ceiling) if collar else True)]
@@ -266,16 +293,24 @@ class Rig:
         pelvis=self.add('pelvis',[back[0]+.021*h,0,spineZ])
         waist=self.add('waist',[(front[0]+back[0])*.5,0,spineZ+.016*h],'pelvis')
         chest=self.add('chest',[front[0]-.064*h,0,spineZ],'waist')
-        neck=self.add('neck',[front[0]+.016*h,0,spineZ+.095*h],'chest')
+        import longneck
+        tall=longneck.measure(self.spec,v,h,front[0],spineZ+.095*h)
+        if tall:self.aux['long_neck']=tall
+        else:
+            import centaur
+            tall=centaur.measure(self.spec,v,h,front[0],spineZ+.095*h,self.surface['f'])
+            if tall:self.aux['centaur']=tall
+        neck=self.add('neck',tall['neck'] if tall else [front[0]+.016*h,0,spineZ+.095*h],'chest')
         face=v[(x>front[0]-.14*h)&(z>h*.61)&(z<.845*h)]
-        head=self.add('head',centre(face,.06)*[1,0,0]+[0,0,.668*h],'neck')
+        head=self.add('head',tall['head'] if tall else centre(face,.06)*[1,0,0]+[0,0,.668*h],'neck')
         import pinna
-        ears=pinna.measure(v,h,head)
+        ears=None if tall else pinna.measure(v,h,head)
         if ears:self.aux['pinna']=ears
-        self.tip('head',head+np.r_[np.array(ears['direction'] if ears else [1,0])*.19*h,.076*h])
+        if tall:self.tip('head',head+tall['nose'])
+        else:self.tip('head',head+np.r_[np.array(ears['direction'] if ears else [1,0])*.19*h,.076*h])
         for i,(side,s) in enumerate(SIDES):
-            if ears:
-                data=ears['ear'+side]
+            if ears or tall:
+                data=(tall or ears)['ear'+side]
                 self.add('ear'+side,data['base'],'head','ear'+side,link=False)
                 self.tip('ear'+side,data['tip'])
                 continue
@@ -690,6 +725,12 @@ class Rig:
             mass=np.maximum(1.,paws.sum(1,keepdims=True))
             smooth=trunk*np.maximum(0.,1.-paws.sum(1,keepdims=True))
             smooth[:,legs]=paws/mass
+            if 'long_neck' in self.aux:
+                import longneck
+                smooth=longneck.blend(self.aux['long_neck'],pos,self.names,h,smooth)
+            elif 'centaur' in self.aux:
+                import centaur
+                smooth=centaur.blend(self.aux['centaur'],pos,self.names,h,smooth)
             first=smooth.copy()
             for _ in range(9):smooth=.133*first+.867*(A@smooth)
         if kind=='biped':
@@ -704,9 +745,15 @@ class Rig:
             if 'torso' in self.aux:
                 import torso
                 smooth=torso.coat(self,pos,smooth,A)
+                if 'breast' in self.aux['torso']:
+                    import shortwing
+                    smooth=shortwing.belly(self,pos,smooth)
             if 'collar' in self.aux:
                 import torso
                 smooth=torso.cap_weights(self,pos,smooth,A)
+            if 'drape' in self.aux:
+                import drape
+                smooth=drape.weights(self,pos,smooth)
             text=self.spec['prompt'].lower()
             shoulder=self.aux['shoulderZ']
             hip=self.aux['hipZ']
@@ -789,12 +836,22 @@ def save(m,r,dest):
     cv2.imwrite(str(dest/'landmarks.jpg'),np.hstack(out)[:,:,::-1],[cv2.IMWRITE_JPEG_QUALITY,95])
     print(dest,len(r.names),'bones',len(m['f']),'triangles',np.round(r.size,1),flush=True)
 
-def prepare(spec,source,dest,screen=None):
+def prepare(spec,source,dest,screen=None,concept=None):
     m=studio.load(str(source))
     if screen is not None and spec['rig']=='biped':
         import mesh_review
         mesh_review.screen(m,source,screen)
-    rig=Rig(spec,m)
+    if spec['rig']=='crawler' and not Path('reference.jpg').exists():
+        import crawler_layout
+        sheet=crawler_layout.suspended_shadow(m,spec)
+        if sheet:
+            print('Suspended shadow',sheet,flush=True)
+            raise ValueError('Flat shadow crosses the legs. Try the next sculpt.')
+    rig=Rig(spec,m,concept)
+    if 'centaur' in rig.aux and not Path('reference.jpg').exists():
+        import centaur
+        if centaur.wrong_head(spec,rig.aux['centaur'],rig.v,rig.size[2],rig.surface['f']):
+            raise ValueError('An animal muzzle replaced the human face. Try the next sculpt.')
     if spec['rig']=='radial' and spec.get('curl_weights'):
         import lookout
         rig.aux['sightline']=lookout.sightline(m,rig.size[2])
@@ -819,8 +876,9 @@ if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('targets',nargs='+')
     ap.add_argument('--screen',type=Path)
+    ap.add_argument('--concept',type=Path)
     args=ap.parse_args()
-    if args.screen and len(args.targets)!=1:ap.error('One review per candidate')
+    if (args.screen or args.concept) and len(args.targets)!=1:ap.error('One review per candidate')
     for target in args.targets:
         backend,name=target.split('/')
-        prepare(specs[name],Path('Art')/(target+'.glb'),Path('Binds')/target,args.screen)
+        prepare(specs[name],Path('Art')/(target+'.glb'),Path('Binds')/target,args.screen,args.concept)

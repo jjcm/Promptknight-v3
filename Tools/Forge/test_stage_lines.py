@@ -20,7 +20,7 @@ def crab(pairs=4,armed=True):
 
 class Stage(unittest.TestCase):
     def test_stable_take(self):
-        for pairs in [3,4,5]:
+        for pairs in [2,3,4,5]:
             for name in stage.MOVES:
                 actor=crab(pairs)
                 plain=direct.cue('hermit',actor,name,0)
@@ -95,6 +95,10 @@ class Stage(unittest.TestCase):
         self.assertEqual(result['both'],26)
         self.assertEqual(result['near'],[15,0])
         self.assertEqual(result['weak_frames'],26)
+        nominal=np.asarray(['pad0R','pad0L','pad1R','pad1L','clawR','clawL'])
+        self.assertEqual(shotroom.observe(dict(d,names=nominal),536)['feet'],4)
+        nominal[-1]='head'
+        with self.assertRaises(ValueError):shotroom.observe(dict(d,names=nominal),536)
         d['side_conf'][0,0]=np.nan
         with self.assertRaises(ValueError):shotroom.observe(d,536)
 

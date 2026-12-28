@@ -1,0 +1,92 @@
+{
+  "case": "wizard",
+  "fields": 25,
+  "voxels": 66690280,
+  "probes": 102400,
+  "weapon_edits": 5,
+  "tracks": 8,
+  "arrays": 48,
+  "values": 230052,
+  "armed_checks": 31,
+  "armed_frames": 3252,
+  "motion_checks": 51,
+  "different": 0,
+  "order": [
+    "direct",
+    "candidate",
+    "candidate",
+    "direct"
+  ],
+  "mac": {
+    "grid_seconds": {
+      "direct": 11.179,
+      "mapped": 1.548
+    },
+    "five_cuts": {
+      "direct_s": [
+        31.12,
+        34.367
+      ],
+      "candidate_s": [
+        25.268,
+        27.894
+      ]
+    },
+    "hand_audit": {
+      "direct_s": [
+        8.443,
+        8.457
+      ],
+      "candidate_s": [
+        4.519,
+        4.567
+      ]
+    },
+    "motion_audit": {
+      "direct_s": [
+        8.463,
+        7.829
+      ],
+      "candidate_s": [
+        2.04,
+        1.934
+      ]
+    }
+  },
+  "sabin": {
+    "grid_seconds": {
+      "direct": 24.693,
+      "mapped": 1.684
+    },
+    "five_cuts": {
+      "direct_s": [
+        36.83,
+        34.798
+      ],
+      "candidate_s": [
+        28.323,
+        28.281
+      ]
+    },
+    "hand_audit": {
+      "direct_s": [
+        8.244,
+        7.954
+      ],
+      "candidate_s": [
+        4.737,
+        4.574
+      ]
+    },
+    "motion_audit": {
+      "direct_s": [
+        9.906,
+        9.11
+      ],
+      "candidate_s": [
+        1.974,
+        1.833
+      ]
+    }
+  }
+}

@@ -4,6 +4,51 @@ import scipy.sparse as sp
 from scipy.spatial import cKDTree
 import cv2
 
+def parts(v,f,h):
+    """Ignore UV seams without changing the mesh or its original indices."""
+    dummy,inv=np.unique(np.round(v/(h*1.e-5)).astype('int32'),axis=0,return_inverse=True)
+    inv=inv.ravel()
+    uv=inv[f]
+    graph=sp.coo_matrix((np.ones(uv.size,'u1'),(uv.ravel(),np.roll(uv,1,axis=1).ravel())),shape=(len(dummy),)*2)
+    count,part=sp.csgraph.connected_components(graph,directed=False)
+    return count,part[inv]
+
+
+def separated(v,f):
+    """Measure large disconnected parts of a body in centimetres.
+
+    Weight by surface area so UV splits and dense ornamental tessellation
+    cannot turn a loose accessory into the main body. Tiny accidental
+    islands, nearby articulation gaps and seams do not count. Distances
+    are nearest vertex samples, only used on dense reconstructions.
+    """
+    size=np.ptp(v,axis=0)
+    span=float(size.max())
+    if not np.isfinite(v).all() or size[2]<=0 or not len(f):raise ValueError('Empty sculpture')
+    count,group=parts(v,f,size[2])
+    if count==1:return []
+    p,q,r=v[f].transpose(1,0,2)
+    area=np.linalg.norm(np.cross(q-p,r-p),axis=1)
+    if area.sum()==0:raise ValueError('Empty surface')
+    shares=np.bincount(group[f[:,0]],weights=area/area.sum(),minlength=count)
+    main=np.argmax(shares)
+    candidates=np.flatnonzero(shares>=.015)
+    if len(candidates)<2:return []
+    findings=[]
+    for i in candidates:
+        if i==main:continue
+        points=v[group==i]
+        length=float(np.ptp(points,axis=0).max())
+        if length<span*.18:continue
+        # A shin can be attached via a separate thigh, never directly to
+        # the trunk. Test the distance to its closest neighbour.
+        gap=float(cKDTree(v[group!=i]).query(points)[0].min())
+        if gap/span<.035:continue
+        findings.append(dict(surface_fraction=round(float(shares[i]),5),span_cm=round(length,3),
+            gap_cm=round(gap,3),relative_gap=round(gap/span,5)))
+    return sorted(findings,key=lambda v:v['surface_fraction'],reverse=True)
+
+
 def strip_stage(mesh):
     """TRELLIS sometimes interprets a cast shadow as detached geometry.
     Discard only a thin horizontal plate spanning both axes under the subject.
@@ -13,13 +58,7 @@ def strip_stage(mesh):
     z=v[:,2]-np.min(v[:,2])
     h=np.max(z)
     if h<1.e-6:raise ValueError('Empty sculpture')
-    # Weld UV cuts only to test connectivity.
-    dummy,inv=np.unique(np.round(v/(h*1.e-5)).astype('int32'),axis=0,return_inverse=True)
-    inv=inv.ravel()
-    uv=inv[f]
-    graph=sp.coo_matrix((np.ones(uv.size,'u1'),(uv.ravel(),np.roll(uv,1,axis=1).ravel())),shape=(len(dummy),)*2)
-    count,part=sp.csgraph.connected_components(graph,directed=False)
-    group=part[inv]
+    count,group=parts(v,f,h)
     lo,hi=np.full(count,np.inf),np.full(count,-np.inf)
     np.minimum.at(lo,group,z)
     np.maximum.at(hi,group,z)

@@ -1,0 +1,124 @@
+"""Exercise the acceptance boundary without generating or retaining player data."""
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from contextlib import chdir
+import tempfile
+
+from courier import read,save
+import production_quality as q
+
+
+def fixture(kind='biped',legs=2):
+    def peak(value):return {'max':value}
+    motion={}
+    bounds={}
+    grips={}
+    for name in q.TRACKS:
+        loop=name in q.GAITS
+        clip=dict(frames=64,duration_seconds=1.,loop=loop,footing={},max_fk_error_cm=0.,
+                  edge_length_ratio=dict(p01=.65,p99=1.2),worst_joint='knee',worst_frame=4,
+                  angular_step_degrees=peak(6.),angular_speed_degrees=peak(360.))
+        motion[name]=clip
+        bounds[name]=dict(low=0.,high=110.,radius=52.,bone='pad')
+        if loop:
+            clip['seam_degrees']=peak(3.)
+            for j in range(legs):
+                clip['footing'][str(j)]=dict(frames=28,gap_cm=peak(.02),integrated_slide_cm=.04,
+                                              grounded_step_cm=peak(.019))
+        if name in q.ARMED:
+            clip.update(face_gap_cm=2.,gear_floor_cm=12.,prop_accel_cm_per_60hz_step2=peak(.2))
+            if kind in q.HANDS:
+                release=name.startswith('reload')
+                clip.update(rear_grip_error_cm=peak(.02),fore_grip_distance_cm=peak(27. if release else .1),
+                            heading_offset_degrees=peak(2.),skin_clearance_cm=.6)
+                grips[name]=dict(frames=64,primary=dict(samples=22,release=False,min_distance_cm=dict(min=-.6,max=.01)),
+                                 support=dict(samples=32,release=release,min_distance_cm=dict(min=-.5,max=26. if release else .01)))
+    return dict(kind=kind,motion=motion,bounds=bounds,grips=grips,feet=legs)
+
+
+class Quality(unittest.TestCase):
+    def test_known_body_plans(self):
+        self.assertEqual((len(q.TRACKS),len(q.ARMED)),(51,31))
+        with self.assertRaises(ValueError):q.assess(**fixture('crawler',4))
+        self.assertEqual(q.assess(**fixture('crawler',4),forearms=True)['contacts'],48)
+        for kind,feet in [('biped',2),('quadruped',4),('crawler',6),('crawler',8),('crawler',10),
+                          ('ray',0),('hover',0),('radial',0),('serpent',0)]:
+            report=q.assess(**fixture(kind,feet))
+            self.assertTrue(report['passed'])
+            self.assertEqual(report['contacts'],12*feet)
+            self.assertFalse(report['warnings'])
+            self.assertEqual(report['frames'],51*64)
+
+    def test_sharp_jump_and_loop(self):
+        data=fixture('quadruped',4)
+        turn=data['motion']['turn']
+        turn.update(worst_joint='tail0',worst_frame=14,angular_step_degrees={'max':81.96})
+        data['motion']['left']['seam_degrees']['max']=38.
+        report=q.assess(**data)
+        self.assertFalse(report['passed'])
+        self.assertEqual(report['peaks']['joint_step_deg']['point'],'tail0@14')
+        self.assertEqual({i['metric'] for i in report['blockers']},{'loop_join_deg','joint_step_deg'})
+
+    def test_carry_touchdown_and_reversal(self):
+        data=fixture('quadruped',4)
+        carry=data['motion']['carry_smg']
+        carry.update(angular_accel_deg_per_60hz_step2={'max':30.},accel_frame=7,accel_joint='elbowL')
+        carry['footing']['3']['integrated_slide_cm']=2.4
+        report=q.assess(**data)
+        self.assertEqual(report['warnings'][0]['point'],'elbowL@7')
+        self.assertEqual(report['blockers'][0]['track'],'carry_smg')
+
+    def test_review_and_hard_limits(self):
+        data=fixture()
+        data['motion']['run']['footing']['1']['integrated_slide_cm']=.8
+        report=q.assess(**data)
+        self.assertTrue(report['passed'])
+        self.assertEqual(report['warnings'][0]['metric'],'foot_slide_cm')
+        data['motion']['run']['footing']['1']['integrated_slide_cm']=2.1
+        data['motion']['fire_sniper']['skin_clearance_cm']=-6.
+        data['grips']['aim_smg']['support']['min_distance_cm']['max']=3.
+        data['motion']['reload']['rear_grip_error_cm']['max']=17.
+        data['motion']['jump']['edge_length_ratio']['p99']=4.
+        data['bounds']['sprint']['low']=-7.
+        report=q.assess(**data)
+        self.assertFalse(report['passed'])
+        self.assertEqual({i['metric'] for i in report['blockers']},
+                         {'foot_slide_cm','skin_clearance_cm','palm_gap_cm','rear_grip_cm','stretched_edge_p99','lowest_cm'})
+
+    def test_opaque_and_skin_eyes(self):
+        data=fixture()
+        self.assertTrue(q.assess(**data,socket={'enabled':False})['passed'])
+        eyes=[dict(coverage=1.,contrast=.7,repaired=.01) for _ in range(2)]
+        eyes[1]['coverage']=.61
+        report=q.assess(**data,socket=dict(enabled=True,eyes=eyes))
+        self.assertFalse(report['passed'])
+        self.assertEqual(report['blockers'][0]['point'],1)
+
+    def test_missing_or_invalid_measurements_do_not_pass(self):
+        for change in [lambda d:d['motion'].pop('jump'),
+                       lambda d:d['grips']['reload']['primary'].update(release=True),
+                       lambda d:d['grips']['aim_pistol'].update(frames=1),
+                       lambda d:d['motion']['walk']['footing'].pop('0'),
+                       lambda d:d['motion']['run']['footing']['1'].update(frames=0),
+                       lambda d:d['motion']['idle'].update(duration_seconds=float('nan')),
+                       lambda d:d['bounds']['idle'].update(low=float('-inf'))]:
+            data=fixture()
+            change(data)
+            with self.assertRaises(ValueError):q.assess(**data)
+
+    def test_stale_success_is_replaced_on_failure(self):
+        with tempfile.TemporaryDirectory() as folder,chdir(folder):
+            job=SimpleNamespace(key='study',kind='quadruped',bind=Path('bind'),runfolder=Path('runs'))
+            for path in (job.bind,job.runfolder,Path('Export')):path.mkdir()
+            data=fixture(job.kind,4)
+            save(job.bind/'rig.json',dict(aux={}))
+            save(job.runfolder/'cut_audit.json',data['motion'])
+            save(Path('Export/study.bounds.json'),data['bounds'])
+            self.assertTrue(q.verify(job)['passed'])
+            data['motion']['idle'].pop('angular_step_degrees')
+            save(job.runfolder/'cut_audit.json',data['motion'])
+            with self.assertRaises(ValueError):q.verify(job)
+            self.assertFalse(read(Path('Export/study.quality.json'))['passed'])
+
+if __name__=='__main__':unittest.main()

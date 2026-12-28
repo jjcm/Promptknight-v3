@@ -1,0 +1,23 @@
+{
+  "before": {
+    "passes": 5,
+    "goal_met": false,
+    "reroute": true,
+    "pass_two_p95": 7.91,
+    "pass_two_worst_view": 3.994,
+    "seconds": 115.339,
+    "remaining_at_retry_s": 67.865
+  },
+  "trial": {
+    "passes": 2,
+    "goal_met": false,
+    "reroute": true,
+    "pass_two_p95": 7.816,
+    "pass_two_worst_view": 3.959,
+    "seconds": 53.094,
+    "remaining_at_retry_s": 0.0
+  },
+  "observed_s_difference": 62.245,
+  "released_checkpoint": true,
+  "new_films": 0
+}

@@ -7,6 +7,90 @@ from carapace import fan,leg
 
 
 class Pincers(unittest.TestCase):
+    def test_jacket_does_not_grow_human_legs(self):
+        import json
+        import crawler_brief as c
+        original='A crab in a tailored navy business suit with a coral tie and six walking legs'
+        extra=original+', crisp white shirt, and polished black shoes. Two claws.'
+        design=c.refine(original,extra)
+        self.assertEqual(design,original+', crisp white shirt. Two claws.')
+        self.assertEqual(c.refine(original,extra,reference=True),extra)
+        for request in (original+' with boots',original+' on human legs',
+                        'An anthropomorphic crab in a tuxedo','A beetle in a blazer'):
+            self.assertEqual(c.refine(request,extra),extra)
+        spec=dict(original=original,prompt=design,rig='crawler',pairs=3)
+        caption=json.dumps(dict(high_level_description=extra,camera='high',
+                compositional_deconstruction=dict(elements=[dict(type='obj',desc='Black shoes')])))
+        revised=c.shell_caption(spec,caption)
+        self.assertNotIn('shoes',revised.lower())
+        self.assertIn('Exactly six',revised)
+        self.assertIn('coral tie',revised)
+        self.assertEqual(json.loads(revised)['camera'],'high')
+        clean=caption.replace('black shoes','glass buttons').replace('Black shoes','Glass buttons')
+        options=[c.shell_caption(spec,clean,plate=i) for i in (1,2,3)]
+        self.assertEqual(len(set(options)),3)
+        for item in options:
+            self.assertIn('Exactly six walking legs',item)
+            self.assertIn('fan of three',item)
+            self.assertIn('coral tie',item)
+        self.assertEqual(c.shell_caption(spec,'unstructured'),'unstructured')
+        self.assertEqual(c.shell_caption(dict(spec,original='Crab in a suit'),clean),clean)
+        spec['original']+=' with black shoes'
+        self.assertEqual(c.shell_caption(spec,caption),caption)
+
+    def test_stalked_eyes_respect_explicit_pupil_choice(self):
+        import crawler_brief as c
+        def caption(note):
+            prompt='A crab in a suit with six walking legs and red stalk eyes'+note
+            return c.shell_caption(dict(original=prompt,prompt=prompt,rig='crawler',pairs=3),'{}')
+        self.assertIn('dark pupil',caption(''))
+        self.assertIn('red stalk eyes',caption(''))
+        for text in (' under an eyepatch',' with bright yellow pupils',' covered by goggles',
+                     ' glowing brightly',', pupilless',', featureless'):
+            self.assertNotIn('dark pupil',caption(text))
+
+    def test_four_feet_stays_in_private_study(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        import os
+        import crawler_brief as c,pack,readers
+        key='p'+'4'*32
+        original='A green praying mantis, four long walking legs, two folded blue raptorial forelegs.'
+        spec=dict(rig='crawler',pairs=2,id=key,original=original)
+        legs=np.array([[[0.,0.,.31],[.08,.4*s,.3],[x,s*y,z]]
+                       for x,y,z in [(.6,.4,.74),(.28,.92,.08),(-.4,.98,.1)] for s in (1,-1)])
+        self.assertEqual(chela.choose(legs,four_feet=True)[0],0)
+        legs[1,-1,2]=.12
+        with self.assertRaises(ValueError):chela.choose(legs,four_feet=True)
+        names=['pelvis','chest','head','abdomen']+[n for j,s,_ in fan(3) for n in leg(j,s)]
+        base=names+['nose','crest']
+        fixed=names[:16]+chela.names('R')+chela.names('L')
+        fields=fixed+base[-2:]
+        order=chela.channels(base,fields)
+        self.assertEqual(sorted(order),list(range(24)))
+        self.assertEqual([base[i] for i in order[16:19]],leg(0,'R'))
+        with self.assertRaises(ValueError):chela.channels(base,fields[:-3]+['pad2L','nose','crest'])
+        feet=['pad0R','pad0L','pad1R','pad1L']
+        actor=SimpleNamespace(spec=spec,kind='crawler',names=fixed,
+             aux=dict(feet=feet,pairs=2,claws={}),parent=[-1]+[0]*15+[0,16,17,0,19,20])
+        for mark in ('','other'):
+            with patch.dict(os.environ,NIGHT_STUDY_FOREARMS=mark):
+                self.assertFalse(c.requested(spec))
+                with self.assertRaises(ValueError):pack.magic(actor)
+        with patch.dict(os.environ,NIGHT_STUDY_FOREARMS=key):
+            self.assertTrue(c.requested(spec))
+            self.assertFalse(c.flexible(spec))
+            self.assertFalse(c.requested(dict(spec,original='A crab with four walking legs')))
+            self.assertIn('Exactly four individual walking legs',c.pose(spec,'front'))
+            self.assertEqual(readers.family(spec),'legs6')
+            self.assertEqual(pack.magic(actor),b'PNS6')
+            self.assertEqual(pack.magic(actor,True),b'PNF2')
+            actor.parent[-1]=18
+            with self.assertRaises(ValueError):pack.magic(actor)
+            actor.parent[-1]=20
+            actor.aux['feet'][-1]='clawL'
+            with self.assertRaises(ValueError):pack.magic(actor)
+
     def test_turn_uses_shell_markers(self):
         from types import SimpleNamespace
         from fit import shell_heading
@@ -363,6 +447,66 @@ class Pincers(unittest.TestCase):
         self.assertFalse(chela.requested(dict(base,pairs=4,original='crab with six walking legs')))
         self.assertFalse(chela.requested(dict(base,pairs=3,original='8-legged crab')))
         self.assertFalse(chela.requested(dict(base,rig='biped')))
+
+
+class Forearms(unittest.TestCase):
+    def example(self,turn=0.,dip=0.):
+        from types import SimpleNamespace
+        from pose import Pose,ry,rz
+        from timing import Motion
+        links=['pelvis','foot']+chela.names('R')+chela.names('L')
+        parent=np.array([-1,0,0,2,3,0,5,6])
+        rest=np.array([[0.,0.,30.],[0.,0.,0.],[15,12,30],[40,50,66],[75,38,21],
+                       [15,-12,30],[40,-50,66],[75,-38,21]])
+        mesh=dict(v=np.array([[74.,38.,13.],[75.,-38.,13.]]),
+                  joints=np.array([[4,0,0,0],[7,0,0,0]]),weights=np.array([[1.,0.,0.,0.]]*2))
+        actor=SimpleNamespace(index={k:i for i,k in enumerate(links)},h=100.,p=rest,parent=parent,
+                rel=rest-rest[parent],aux=dict(pairs=2,claws={}),surface=lambda:mesh)
+        poses=[]
+        for u in np.linspace(0.,np.pi,61):
+            p=Pose(actor)
+            p.r[2:5]=rz(turn*np.sin(u))@ry(dip*np.sin(u))
+            p.fk()
+            poses.append(p)
+        return Motion(actor,'test',poses,1.,False,{})
+
+    def test_only_correct_free_folded_arms(self):
+        for options in (dict(pairs=3),dict(pairs=2,claws=dict(sockets=[]))):
+            clip=self.example(turn=-1.)
+            clip.actor.aux=options
+            chela.safe_forearms(clip)
+            self.assertFalse(clip.meta)
+        clean=self.example(turn=-.08,dip=.08)
+        chela.safe_forearms(clean)
+        self.assertFalse(clean.meta)
+
+    def test_recover_crossed_sides_without_retiming(self):
+        clip=self.example(turn=-1.15)
+        p,r=clip.matrices()
+        self.assertLess(p[:,4,1].min(),-20.)
+        chela.safe_forearms(clip)
+        after,turn=clip.matrices()
+        self.assertGreater(after[:,4,1].min(),20.)
+        self.assertLess(clip.meta['forearms']['R']['blend'],.88)
+        self.assertTrue(np.array_equal(turn[:,[0,1,5,6,7]],r[:,[0,1,5,6,7]]))
+
+    def test_folded_elbow_lifts_around_stationary_shoulder(self):
+        from inspect_motion import vertices
+        clip=self.example(dip=.31)
+        p,r=clip.matrices()
+        def low(pos,rot):return vertices(clip.actor,pos,rot,[0])[:,:,2].min()
+        self.assertLess(low(p,r),-3.)
+        chela.safe_forearms(clip)
+        after,turn=clip.matrices()
+        self.assertGreater(low(after,turn),.2)
+        np.testing.assert_allclose(p[:,:3],after[:,:3])
+        np.testing.assert_allclose(turn[:,2].swapaxes(-1,-2)@turn[:,3],r[:,2].swapaxes(-1,-2)@r[:,3],atol=1e-8)
+        with self.assertRaisesRegex(ValueError,'floor contact'):chela.safe_forearms(self.example(dip=.66))
+
+    def test_folded_limb_beneath_the_pivot_cannot_be_raised(self):
+        clip=self.example()
+        clip.actor.surface()['v'][0]=[15.,38.,-1.]
+        with self.assertRaisesRegex(ValueError,'below hinge'):chela.safe_forearms(clip)
 
 
 if __name__=='__main__':

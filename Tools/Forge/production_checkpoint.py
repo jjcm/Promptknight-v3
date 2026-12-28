@@ -33,6 +33,37 @@ def write(path,value):
     with pending(path) as f:
         f.write(json.dumps(value,indent=2,ensure_ascii=False).encode("utf8"))
 
+def digest(path):
+    with path.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+
+
+def reader_ready(job,model,generator):
+    """Recover the atomic rename after a crash, but never trust a bare .pt."""
+    receipt=Path('tracking.json')
+    if not receipt.exists():return False
+    row=json.loads(receipt.read_bytes())
+    if (row.get('generator')!=generator or row.get('actor')!=job.key or row.get('family')!=job.family
+            or ('binding' in row and row['binding']!=digest(Path('binding.json')))):
+        raise ValueError('Reader belongs to another binding')
+    for file in (model,model.with_suffix('.training')):
+        if (file.is_file() and file.stat().st_size>4 and digest(file)==row.get('model')):
+            if file!=model:file.replace(model)
+            return True
+    raise ValueError('Missing or changed model for the tracking receipt')
+
+
+def publish_reader(job,model,generator,initial):
+    # The training program already renames a complete output to .training.
+    # Commit its hash first so a restart can finish without training again.
+    staged=model.with_suffix('.training')
+    with staged.open('rb') as f:
+        if os.fstat(f.fileno()).st_size<=4:raise ValueError('Incomplete reader')
+        os.fsync(f.fileno())
+        sha=hashlib.file_digest(f,'sha256').hexdigest()
+    write(Path('tracking.json'),dict(generator=generator,model=sha,family=job.family,
+          initial=initial,actor=job.key,binding=digest(Path('binding.json'))))
+    staged.replace(model)
+
 
 def signature(job):
     # Bind the completed camera pass to the same request, worker, primary
@@ -44,11 +75,51 @@ def signature(job):
         h.update(hashlib.sha256(item.read_bytes()).digest())
     for optional in (Path("tracking.json"),Path("reference.jpg")):
         if optional.is_file():h.update(hashlib.sha256(optional.read_bytes()).digest())
+    # Recut reads these immutable observations. An interrupted fit must
+    # re-enter the per-take solver, even when the camera list is unchanged.
+    root=Path('runs')/job.key
+    slate=[Path(line) for line in Path('session.list').read_text().splitlines() if line]
+    if not slate or len(set(slate))!=len(slate):raise ValueError('Invalid motion checkpoint')
+    for cue in slate:
+        if cue.parent!=root/'cues' or cue.suffix!='.json':raise ValueError('Unexpected slate entry')
+        slot=root/'clips'/cue.stem
+        for item in (cue,root/'films'/cue.name,slot/'det.npz',slot/'fit.json',slot/'fit.npz'):
+            h.update(bytes.fromhex(digest(item)))
     return dict(revision=job.summary["revision"],id=job.key,rig=job.kind,evidence=h.hexdigest())
 
 
 def remember(job):
+    # A freshly recorded slate needs a fresh surface pass even if its
+    # tracking identity matches a previous attempt.
+    Path("surface-complete.json").unlink(missing_ok=True)
     write(Path("motion-complete.json"),signature(job))
+
+
+def surface_signature(job):
+    # The first stretch sees original clips. Recut intentionally changes
+    # them. Never feed a mix of original and recut poses back into stretch.
+    # A receipt belongs to a validated motion slate and these exact weights.
+    return dict(actor=job.key,revision=job.summary['revision'],
+                motion=digest(Path("motion-complete.json")),
+                bind=digest(job.bind/"rig.json"),
+                anchors=digest(job.bind/"anchors.npz"),
+                surface=digest(job.bind/"surface.npz"))
+
+
+def surface_ready(job):
+    marker=Path("surface-complete.json")
+    if not marker.exists():return False
+    # An interrupted atomic write leaves no receipt. An existing but
+    # mismatched receipt indicates changed inputs or a damaged surface.
+    if json.loads(marker.read_bytes())!=surface_signature(job):
+        raise ValueError("Surface does not match the completed fit")
+    return True
+
+
+def remember_surface(job,approved):
+    if surface_signature(job)!=approved:
+        raise ValueError("Surface does not match the approved swing and bind")
+    write(Path("surface-complete.json"),approved)
 
 
 def complete(job):

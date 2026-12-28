@@ -165,6 +165,37 @@ def material_choice():
         except ValueError:pass
         else:raise AssertionError('Released a failed calibration')
 
+def torn_shell():
+    import contextlib
+    with tempfile.TemporaryDirectory() as folder,contextlib.chdir(folder):
+        key="p"+"b"*32
+        home=Path("Expressions")/key
+        job=SimpleNamespace(kind="hover",key=key,bind=Path("Binds/Local")/key,runfolder=Path("runs")/key)
+        for p in [home,job.bind,job.runfolder/'ref']:p.mkdir(parents=True)
+        rig=dict(spec=dict(rig='hover'),names=['pelvis','chest','head'])
+        cover=dict(stitch=dict(open_edges=4562,remaining=2123,affected=[1670,1350,875]))
+        boxes=dict(type='creature',eyes=[[128,134,395,367],[605,134,872,367]])
+        failure=dict(enabled=False,reason='open depth, open depth, width, open depth')
+        assert recovery.torn_eyes(cover,rig,boxes,failure)
+        assert not recovery.torn_eyes(cover,rig,dict(boxes,type='robot'),failure)
+        assert not recovery.torn_eyes(cover,rig,dict(boxes,eyes=[]),failure)
+        assert not recovery.torn_eyes(cover,rig,dict(boxes,eyes=[None,None]),failure)
+        assert not recovery.torn_eyes(cover,rig,boxes,dict(failure,enabled=True))
+        assert not recovery.torn_eyes({},rig,boxes,failure)
+        assert not recovery.torn_eyes(cover,rig,boxes,dict(enabled=False,reason='open depth'))
+        recovery.save(job.bind/'rig.json',rig)
+        recovery.save(job.bind/'undercoat.json',cover)
+        recovery.save(home/'boxes.json',boxes)
+        recovery.save(home/'socket.json',failure)
+        recovery.save(Path("binding.json"),dict(attempt=0,id=key,verified=True))
+        try:recovery.attempt(None,job,home)
+        except recovery.Resculpt:pass
+        else:raise AssertionError("Missed a torn shell over a visible eye pair")
+        recovery.retire(job)
+        assert recovery.rejected(job)=={0}
+        assert (Path("PortraitRetries/0")/home/'socket.json').is_file()
+        assert not Path('binding.json').exists()
+
 def second_sculpt():
     import contextlib
     from unittest.mock import patch
@@ -298,5 +329,6 @@ if __name__=='__main__':
     ear()
     eyes()
     second_sculpt()
+    torn_shell()
     material_choice()
     print('Face rig passed. Crease, welded edges, critical weights, smile clock, ears, lid fit, recovery and gaze.')

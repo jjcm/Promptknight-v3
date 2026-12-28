@@ -1,0 +1,97 @@
+{
+  "cases": 15,
+  "tracks": 765,
+  "different": 0,
+  "results": {
+    "bulldog": {
+      "tracks": 51,
+      "seconds": 6.173,
+      "byte_identical": true,
+      "minimum_visible": 0.92643
+    },
+    "beetle": {
+      "tracks": 51,
+      "seconds": 6.423,
+      "byte_identical": true,
+      "minimum_visible": null
+    },
+    "fridge": {
+      "tracks": 51,
+      "seconds": 6.629,
+      "byte_identical": true,
+      "minimum_visible": null
+    },
+    "jellyfish": {
+      "tracks": 51,
+      "seconds": 4.256,
+      "byte_identical": true,
+      "minimum_visible": 0.96355
+    },
+    "wizard": {
+      "tracks": 51,
+      "seconds": 8.308,
+      "byte_identical": true,
+      "minimum_visible": 0.92536
+    },
+    "snake": {
+      "tracks": 51,
+      "seconds": 4.606,
+      "byte_identical": true,
+      "minimum_visible": null
+    },
+    "crab": {
+      "tracks": 51,
+      "seconds": 4.895,
+      "byte_identical": true,
+      "minimum_visible": null
+    },
+    "mantis": {
+      "tracks": 51,
+      "seconds": 4.548,
+      "byte_identical": true,
+      "minimum_visible": null
+    },
+    "giraffe": {
+      "tracks": 51,
+      "seconds": 6.152,
+      "byte_identical": true,
+      "minimum_visible": 0.94063
+    },
+    "penguin": {
+      "tracks": 51,
+      "seconds": 5.19,
+      "byte_identical": true,
+      "minimum_visible": 0.93812
+    },
+    "centaur": {
+      "tracks": 51,
+      "seconds": 12.153,
+      "byte_identical": true,
+      "minimum_visible": 0.86914
+    },
+    "grandma": {
+      "tracks": 51,
+      "seconds": 5.481,
+      "byte_identical": true,
+      "minimum_visible": 0.91117
+    },
+    "gorilla": {
+      "tracks": 51,
+      "seconds": 13.194,
+      "byte_identical": true,
+      "minimum_visible": 0.91787
+    },
+    "mushroom": {
+      "tracks": 51,
+      "seconds": 6.785,
+      "byte_identical": true,
+      "minimum_visible": null
+    },
+    "chicken": {
+      "tracks": 51,
+      "seconds": 6.979,
+      "byte_identical": true,
+      "minimum_visible": 0.94709
+    }
+  }
+}

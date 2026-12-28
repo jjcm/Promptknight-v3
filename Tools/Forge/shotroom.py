@@ -35,7 +35,9 @@ def boundary(movie,width):
 
 def observe(d,width,frames=None):
     keys=[i for i,k in enumerate(d['names']) if k.startswith('pad')]
-    if len(keys) not in (6,8,10):raise ValueError('A walking pad for each foot is required')
+    arms=len(keys)==4 and all('claw'+s in d['names'] for s in ('R','L'))
+    if len(keys) not in (6,8,10) and not arms:
+        raise ValueError('A walking pad for each foot is required')
     prob=np.stack([d[v+'_conf'][:,keys] for v in ('front','side')])
     uv=np.stack([d[v+'_uv'][:,keys] for v in ('front','side')])
     if not (np.isfinite(uv).all() and np.isfinite(prob).all()):raise ValueError('Nonfinite point')

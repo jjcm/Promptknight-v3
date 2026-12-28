@@ -1,0 +1,32 @@
+{
+  "source": "guest_scarab",
+  "sha256": "9828b1d229684d11561873e25019ce249c10a5b1b1e1aec2701f2059cff15a9a",
+  "valid": {
+    "accepted": [
+      "qa_forearms",
+      "qa_jaws",
+      "qa_legacy"
+    ],
+    "rejected": [],
+    "weapon_checks": 15
+  },
+  "malformed": {
+    "accepted": [
+      "qa_forearms",
+      "qa_jaws"
+    ],
+    "rejected": [
+      "qa_bad_radius",
+      "qa_false_stance",
+      "qa_missing_left",
+      "qa_missing_right",
+      "qa_six_soles",
+      "qa_truncated_jaw",
+      "qa_wrong_order",
+      "qa_wrong_parent",
+      "qa_wrong_sole",
+      "qa_wrong_version"
+    ],
+    "weapon_checks": 10
+  }
+}

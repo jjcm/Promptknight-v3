@@ -4,14 +4,31 @@ An initial wave includes both views of each move and all portrait shots. Retakes
 are separate waves. A partial receipt can be collected again but never re-sent.
 Artist references and account data stay out of the camera request.
 """
-from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 import os
 from types import SimpleNamespace
-import filmwire,footage,produce
+import filmwire,footage,produce,production_clock
 from produce import HERE,PY,run,read,save,Problem
 from filmwire import require
 import fal_import
+
+
+def action_readers(key,features,*,lanes=2):
+    """Measure lids and facial controls on the same committed action films."""
+    if lanes not in (1,2,3):raise ValueError('Unsupported portrait split')
+    actions=produce.FACIAL_ACTIONS
+    if len(actions)!=len(set(actions)) or len(actions)<lanes:
+        raise ValueError('Each facial action must have one writer')
+    tasks={}
+    cpu=dict(CUDA_VISIBLE_DEVICES='-1',OPENCV_FOR_THREADS_NUM='1',OPENCV_FFMPEG_THREADS='1')
+    for i in range(lanes):
+        shots=actions[i::lanes]
+        tasks['eyes'+str(i)]=partial(run,PY,'-u',HERE/'actionface.py',key,'--clips',*shots,env=cpu)
+        if features:
+            tasks['features'+str(i)]=partial(run,PY,'-u',HERE/'liveface.py',key,'--shots',*shots,env=cpu)
+    production_clock.parallel('actions',tasks,limit=4)
+
 
 class Rapid(produce.Production):
     distributed=True
@@ -89,6 +106,15 @@ class Rapid(produce.Production):
     def expose(self,jobs,poll=None):
         self.submit([c for c in Path(jobs).read_text().splitlines() if c],poll)
 
+    def align_face(self,expressions):
+        if not expressions:return
+        # Each per-action optical solve writes its own output. Join every
+        # writer before asking the GPU to read the combined blink evidence.
+        self.update("track","Matching eye movement to the action",.915,seconds=78)
+        action_readers(self.key,len(expressions)>2)
+        self.gpu(26500)
+        run(produce.IDEA,'-u',HERE/'blinkjudge.py',self.key,'--device','cuda')
+
     def film(self,expressions=(),*,train=None):
         files=self.body_cues()
         planned=files+list(expressions)
@@ -97,15 +123,17 @@ class Rapid(produce.Production):
         missing=self.pending(planned)
         # Training and fal are independent. The solver starts only after
         # both the freshly adapted reader and all the reference films exist.
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            capture=pool.submit(self.submit,missing) if missing else None
-            if train:train()
-            if capture:capture.result()
+        tasks={}
+        if missing:tasks['camera']=partial(self.submit,missing)
+        if train:tasks['training']=train
+        if tasks:production_clock.parallel('capture',tasks)
         self.update("track","Checking the camera views",.79,films=len(planned))
-        self.acquire(files,expressions)
+        self.acquire(files,expressions,defer_faces=True)
         self.gpu(26500)
-        self.update("track","Solving the movement in 3D",.81)
-        run(PY,"-u",HERE/"stream_solve.py","session.list","--report","solve.json","--streams","3",log="solve.log")
+        self.update("track","Solving the movement in 3D",.794)
+        body=partial(run,PY,"-u",HERE/"stream_solve.py","session.list","--report","solve.json","--streams","3",log="solve.log")
+        self.portrait_motion(expressions,len(planned),solve_body=body)
+        self.update("track","Checking the solved movements",.81)
         self.review_paired()
         run(PY,HERE/"stuntfit.py",self.key)
         self.align_face(expressions)

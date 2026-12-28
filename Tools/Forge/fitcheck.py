@@ -24,7 +24,7 @@ def probe(key,where=None):
     count=4+6*(a.aux.get('pairs',0)+int('claws' in a.aux))
     if 'claws' in a.aux:
         import chela
-        expect(a.kind=='crawler' and a.aux.get('pairs') in (3,4,5) and len(a.aux['feet'])==2*a.aux['pairs'] and a.names[-6:]==chela.names('R')+chela.names('L')
+        expect(a.kind=='crawler' and a.aux.get('pairs') in (2,3,4,5) and len(a.aux['feet'])==2*a.aux['pairs'] and a.names[-6:]==chela.names('R')+chela.names('L')
                and a.parent[-6:].tolist()==[0,n-6,n-5,0,n-3,n-2],'independent claws')
     expect(n==dict(biped=23,quadruped=26,hover=14,serpent=20,crawler=count,ray=26,radial=83)[a.kind] and (a.parent[1:]<np.arange(1,n)).all() and
            a.parent[1:].min()>=0 and a.parent[0]==-1 and len(set(a.names))==n,"skeleton")

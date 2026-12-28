@@ -3,6 +3,16 @@ from dataclasses import dataclass
 import math
 
 
+def floating_landmarks(family,base,current):
+    """Only the stiff and soft names of the same lower pivot can transfer."""
+    if family!='hover':return False
+    # floatrig.install gives both nodes the same rest position, parent
+    # and mesh weights. Each target still learns its own motion.
+    order=['pelvis','chest','head','crest','motor','finR0','finR1','finR2',
+           'finL0','finL1','finL2','tail0','tail1','tail2','nose','faceL','faceR','rim']
+    return list(base)==order and list(current)==order[:4]+['keel']+order[5:]
+
+
 @dataclass(frozen=True)
 class Schedule:
     name:str
@@ -38,6 +48,30 @@ class Schedule:
         if not all(math.isfinite(v) and v>=0 for v in (*scores.values(),p95)) or set(scores)!={'front','side'}:
             return (True,math.inf)
         return (not self.enough(epoch,scores,p95),max(scores.values())+.21*p95)
+
+
+def persistent_biped_error(family,policy,plan,history):
+    """Switch a badly missed automatic biped to the normal full fit sooner.
+
+    The short recipe never publishes if it misses. If the same view is
+    far outside both quality targets on two consecutive passes, skip
+    three more short attempts. Keep the full family reader, its schedule
+    and its acceptance criteria intact. Other rigs need different curves.
+    """
+    if (family!='people' or policy!='auto' or len(history)!=2 or
+            plan!=choose('people','short')):return False
+    mean_limit,tail_limit=plan.quality
+    views={'front','side'}
+    for i,entry in enumerate(history):
+        if not isinstance(entry,dict) or entry.get('epoch')!=i:return False
+        means=entry.get('means')
+        tail=entry.get('p95')
+        if not isinstance(means,dict) or set(means)!={'front','side'}:return False
+        if any(type(v) not in (float,int) or not math.isfinite(v) or v<0
+               for v in (*means.values(),tail)):return False
+        if tail<1.5*tail_limit:return False
+        views.intersection_update(k for k,x in means.items() if x>=1.6*mean_limit)
+    return bool(views)
 
 
 def choose(family,mode='reference',epochs=None,batch=None):

@@ -1,0 +1,68 @@
+{
+  "model": "biped",
+  "trials": [
+    {
+      "import_s": 2.93292,
+      "cold": {
+        "construct_s": 0.27078,
+        "assign_s": 0.3965,
+        "parameters_and_buffers": 88799895,
+        "tensors": 238
+      },
+      "warm": {
+        "construct_s": 0.04098,
+        "assign_s": 0.27025,
+        "parameters_and_buffers": 88799895,
+        "tensors": 238
+      },
+      "repeated_setup_s": 3.6002,
+      "difference_s": 3.28897,
+      "all_tensors_match": true,
+      "cpu_random_state_match": true,
+      "gpu_initialized": false
+    },
+    {
+      "import_s": 1.63014,
+      "cold": {
+        "construct_s": 0.22688,
+        "assign_s": 0.26716,
+        "parameters_and_buffers": 88799895,
+        "tensors": 238
+      },
+      "warm": {
+        "construct_s": 0.03976,
+        "assign_s": 0.26993,
+        "parameters_and_buffers": 88799895,
+        "tensors": 238
+      },
+      "repeated_setup_s": 2.12418,
+      "difference_s": 1.81449,
+      "all_tensors_match": true,
+      "cpu_random_state_match": true,
+      "gpu_initialized": false
+    },
+    {
+      "import_s": 1.63216,
+      "cold": {
+        "construct_s": 0.21477,
+        "assign_s": 0.28515,
+        "parameters_and_buffers": 88799895,
+        "tensors": 238
+      },
+      "warm": {
+        "construct_s": 0.03047,
+        "assign_s": 0.28153,
+        "parameters_and_buffers": 88799895,
+        "tensors": 238
+      },
+      "repeated_setup_s": 2.13208,
+      "difference_s": 1.82008,
+      "all_tensors_match": true,
+      "cpu_random_state_match": true,
+      "gpu_initialized": false
+    }
+  ],
+  "median_import_s": 1.63216,
+  "median_difference_s": 1.82008,
+  "new_films": 0
+}

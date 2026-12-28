@@ -1,0 +1,144 @@
+"""Private acceptance report for the actual movement library, before publication.
+
+Input is the measured render, never the prompt or its estimated body type.
+Keep borderline readings for artists to inspect. Reject missing evidence or
+gross failures, with the track, attachment and units needed to reproduce it.
+"""
+import math
+from pathlib import Path
+
+from courier import read
+from direct import ACTIONS, GUNS
+from production_checkpoint import write
+
+GAITS={'walk','run','sprint','left','right','reverse','crouch_walk'}|{'carry_'+g for g in GUNS}
+TRACKS=set(ACTIONS)|{phase+'_'+g for g in GUNS for phase in ('ready','aim','fire')}
+ARMED={n for n in TRACKS if n.split('_')[-1] in GUNS or n in ('swap','reload')}
+HANDS={'biped','radial'}
+EDGE_MIN=(.45,.27)
+EDGE_MAX=(2.35,3.25)
+
+
+def finite(data):
+    if isinstance(data,dict):
+        return all(finite(v) for v in data.values())
+    if isinstance(data,list):
+        return all(finite(v) for v in data)
+    return not isinstance(data,float) or math.isfinite(data)
+
+
+def assess(kind,motion,bounds,*,grips=None,socket=None,feet=None,forearms=False):
+    """Compare cm, degrees and dimensionless stretch measured in inspect_motion."""
+    if not finite([motion,bounds,grips,socket]):
+        raise ValueError('Non-finite quality measurement')
+    if set(motion)!=TRACKS or set(bounds)!=TRACKS:
+        raise ValueError('Missing or unexpected motion measurements')
+    if kind in HANDS and (not grips or set(grips)!=ARMED):
+        raise ValueError('Incomplete grip measurements')
+    if kind=='crawler' and feet not in (6,8,10) and not (feet==4 and forearms):
+        raise ValueError('Unknown number of walking pads')
+    count={'biped':2,'quadruped':4,'crawler':feet}.get(kind,0)
+    report=dict(version=1,rig=kind,tracks=len(motion),frames=0,armed=len(ARMED),
+                contacts=0,peaks={},warnings=[],blockers=[])
+    peaks=report['peaks']
+
+    def check(metric,value,warn,fail,point=None,*,minimum=False):
+        if type(value) not in (float,int) or not math.isfinite(value):
+            raise ValueError('Invalid measurement '+metric)
+        def outside(limit):
+            return value<limit if minimum else value>limit
+        marker=dict(track=name,value=round(value,5))
+        if point is not None:marker['point']=point
+        if metric not in peaks or outside(peaks[metric]['value']):peaks[metric]=marker
+        if outside(warn):
+            severity='blockers' if fail is not None and outside(fail) else 'warnings'
+            report[severity].append(dict(marker,metric=metric,review=warn,limit=fail))
+
+    for name,row in sorted(motion.items()):
+        env=bounds[name]
+        if (type(row['frames']) is not int or row['frames']<12 or row['duration_seconds']<=0
+                or env['low']>=env['high'] or env['radius']<=0):
+            raise ValueError('Invalid clip measurements for '+name)
+        report['frames']+=row['frames']
+        check('fk_error_cm',row['max_fk_error_cm'],.0005,.001)
+        check('compressed_edge_p01',row['edge_length_ratio']['p01'],*EDGE_MIN,minimum=True)
+        check('stretched_edge_p99',row['edge_length_ratio']['p99'],*EDGE_MAX)
+        joint=row['worst_joint']
+        if 'worst_frame' in row:joint+='@'+str(row['worst_frame'])
+        check('joint_step_deg',row['angular_step_degrees']['max'],28.,45.,joint)
+        check('joint_speed_deg_s',row['angular_speed_degrees']['max'],1750.,3000.,joint)
+        if 'angular_accel_deg_per_60hz_step2' in row:
+            # Diagnostic only. A fast, intentional change at touchdown can
+            # be acceptable. Early archives recorded speed alone.
+            spike=row['accel_joint']+'@'+str(row['accel_frame'])
+            check('joint_accel_deg_per_60hz_step2',row['angular_accel_deg_per_60hz_step2']['max'],24.,None,spike)
+        if row['loop']:
+            check('loop_join_deg',row['seam_degrees']['max'],19.,33.)
+        if name in GAITS|{'idle'}:
+            check('lowest_cm',env['low'],-1.5,-5.,env['bone'],minimum=True)
+        if name in GAITS:
+            if not row['loop'] or len(row['footing'])!=count:
+                raise ValueError('Missing gait evidence for '+name)
+            for leg,touch in row['footing'].items():
+                report['contacts']+=1
+                if not 1<touch['frames']<=row['frames']:
+                    raise ValueError('Missing planted interval for '+name+' '+leg)
+                check('foot_slide_cm',touch['integrated_slide_cm'],.5,2.,leg)
+                check('foot_step_cm',touch['grounded_step_cm']['max'],.25,1.,leg)
+                check('foot_gap_cm',touch['gap_cm']['max'],.5,2.,leg)
+        if name not in ARMED:continue
+        check('gun_face_cm',row['face_gap_cm'],-1.,-3.,minimum=True)
+        check('gun_floor_cm',row['gear_floor_cm'],2.,-1.,minimum=True)
+        check('gun_accel_cm_per_60hz_step2',row['prop_accel_cm_per_60hz_step2']['max'],4.,9.)
+        if kind not in HANDS:continue
+        check('rear_grip_cm',row['rear_grip_error_cm']['max'],.15,1.)
+        if name.startswith(('aim_','fire_')):
+            check('front_grip_cm',row['fore_grip_distance_cm']['max'],.5,2.)
+            if kind=='biped':
+                check('skin_clearance_cm',row['skin_clearance_cm'],-1.,-3.,minimum=True)
+                check('gaze_offset_deg',row['heading_offset_degrees']['max'],24.,49.)
+        # Also measure the deformed palm, since correct joint targets can
+        # still leave a small hand visibly hovering above the actual gun.
+        pair=grips[name]
+        if pair['frames']!=row['frames']:raise ValueError('Stale grip measurements for '+name)
+        for side in ('primary','support'):
+            grip=pair[side]
+            if grip['release']:
+                if side!='support' or not name.startswith('reload'):
+                    raise ValueError('Unexpected hand release on '+name)
+                continue
+            if grip['samples']<1:raise ValueError('Empty palm on '+name)
+            check('palm_gap_cm',grip['min_distance_cm']['max'],.45,1.5,side)
+            check('palm_depth_cm',grip['min_distance_cm']['min'],-2.1,-4.,side,minimum=True)
+    name='portrait'
+    report['eye_controls']=bool(socket and socket.get('enabled'))
+    if report['eye_controls']:
+        if len(socket['eyes'])!=2:raise ValueError('Missing eye control')
+        for side,eye in enumerate(socket['eyes']):
+            check('eye_coverage',eye['coverage'],.92,.78,side,minimum=True)
+            check('eye_contrast',eye['contrast'],.55,None,side,minimum=True)
+            check('eye_repaired',eye['repaired'],.20,None,side)
+    report['passed']=not report['blockers']
+    return report
+
+
+def verify(job):
+    """Fail closed and leave diagnostics on the worker, outside the game package."""
+    target=Path('Export')/(job.key+'.quality.json')
+    try:
+        rig=read(job.bind/'rig.json')
+        socket=Path('Expressions')/job.key/'socket.json'
+        report=assess(job.kind,read(job.runfolder/'cut_audit.json'),
+                      read(Path('Export')/(job.key+'.bounds.json')),
+                      grips=read(job.runfolder/'cut_grips.json') if job.kind in HANDS else None,
+                      socket=read(socket) if socket.exists() else None,
+                      feet=len(rig['aux'].get('feet',[])),
+                      forearms='claws' in rig['aux'] and rig['aux'].get('pairs')==2)
+    except (OSError,ValueError,KeyError,IndexError,TypeError,AttributeError) as exc:
+        write(target,dict(version=1,passed=False,error=str(exc)))
+        raise ValueError('Missing or invalid skin review') from exc
+    write(target,report)
+    if not report['passed']:
+        first=report['blockers'][0]
+        raise ValueError(first['track']+' failed '+first['metric'])
+    return report

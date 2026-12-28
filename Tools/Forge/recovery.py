@@ -1,4 +1,4 @@
-"""Bounded pre-camera recovery of a damaged human or four-legged face.
+"""Bounded pre-camera recovery of a damaged character face.
 
 Only for NEW requests in Sabin's locked studio. The original is preserved.
 A restart can finish the verified replacement before any action cameras,
@@ -7,6 +7,29 @@ tracking labels or gesture cues are generated.
 from pathlib import Path
 import re,shutil,subprocess
 from courier import read,save
+
+RETRY_KINDS=('biped','quadruped','hover')
+
+
+def torn_eyes(cover,rig,eyes,socket):
+    """A broken shell across two visible eyes is unsafe for a floating creature.
+
+    Do not require eyes on mechanical lights, opaque helmets or eyeless
+    creatures. A large number of seam edges by itself is insufficient.
+    """
+    if (rig['spec']['rig']!='hover' or eyes.get('type') not in ('creature','animal') or
+            socket.get('enabled') or str(socket.get('reason','')).count('open depth')<2):
+        return False
+    pair=eyes.get('eyes')
+    if not isinstance(pair,list) or len(pair)!=2:return False
+    for box in pair:
+        if (not isinstance(box,list) or len(box)!=4 or
+                not all(type(v) in (int,float) and 0<=v<=1000 for v in box)):return False
+    if pair[0][2]>=pair[1][0] or min(r[3] for r in pair)<=max(r[1] for r in pair):return False
+    score=cover.get('stitch',{})
+    damaged=dict(zip(rig['names'],score.get('affected',[])))
+    return (score.get('remaining',0)>=1000 and score.get('open_edges',0)>=2000
+            and damaged.get('head',0)>=250)
 
 def eligible(original,eyes,rig):
     kind=rig['spec']['rig']
@@ -181,7 +204,7 @@ def resume_archive(job):
     entry=read(path)
     n=entry['attempt']
     home=Path('Expressions')/job.key
-    if (job.kind not in ('biped','quadruped') or entry['id']!=job.key or type(n) is not int or not 0<=n<4 or
+    if (job.kind not in RETRY_KINDS or entry['id']!=job.key or type(n) is not int or not 0<=n<4 or
             not editable(job,home)):
         raise ValueError('Invalid portrait retry')
     folder=path.parent/str(n)
@@ -218,7 +241,7 @@ def retire(job):
 
 
 def rejected(job):
-    if job.kind not in ('biped','quadruped'):return set()
+    if job.kind not in RETRY_KINDS:return set()
     out=set()
     for n in range(4):
         p=Path('PortraitRetries')/str(n)/'rejected.json'
@@ -232,7 +255,7 @@ def rejected(job):
 def attempt(P,job,home):
     # Never change input geometry under an existing performance or a
     # partially trained tracker. Editions use a separate camera pickup.
-    if job.kind not in ('biped','quadruped') or not editable(job,home):return
+    if job.kind not in RETRY_KINDS or not editable(job,home):return
     stage=Path('Restoration')
     if (stage/'done.json').exists():
         if missing(stage,home):raise Resculpt()
@@ -241,6 +264,16 @@ def attempt(P,job,home):
         apply(P,job,home,stage)
         return
     cover=job.bind/'undercoat.json'
+    if job.kind=='hover':
+        if (cover.is_file() and torn_eyes(read(cover),read(job.bind/'rig.json'),
+                                          read(home/'boxes.json'),read(home/'socket.json'))):
+            # No skull-specific reprojection for a jellyfish or balloon.
+            # Reuse the next drawn view before spending any camera time.
+            stage.mkdir(exist_ok=True)
+            save(stage/'skull.json',dict(severe=True,reason='visible eyes on fragmented shell'))
+            save(stage/'done.json',dict(verified=False,reason='unresolved depth on both eyes'))
+            raise Resculpt()
+        return
     if not cover.is_file() or not eligible(read(cover),read(home/'boxes.json'),read(job.bind/'rig.json')):return
     stage.mkdir(exist_ok=True)
     if read(home/'socket.json').get('enabled'):

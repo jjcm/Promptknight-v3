@@ -9,13 +9,13 @@ import json
 import os
 from pathlib import Path
 import re
-import runpy
 import socket
 import subprocess
 import sys
 import time
 
 import filmwire
+import lens_loader
 
 HOME = Path.home()
 STAGE = HOME / "demoBuild/petalwake-mocap/motion/film.py"
@@ -46,7 +46,7 @@ def shoot(fd, stage=STAGE):
             if model is None:
                 sys.argv = [str(stage), *paths]
                 sys.path.insert(0, str(stage.parent))
-                model = runpy.run_path(str(stage), run_name="__main__")
+                model = lens_loader.run_stage(stage, int(os.environ["H3_STEPS"]))
             else:
                 for path in paths:
                     model["render"](Path(path))

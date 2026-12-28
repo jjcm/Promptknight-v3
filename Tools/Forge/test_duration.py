@@ -18,4 +18,8 @@ for cadence in [36.,48.,29.]:
         if n>=18:assert abs(left-((38-n)*cadence+194))<3
         history.append(dict(stage='video',films=n,at=t))
         t+=135. if n==11 else cadence
+assert 760<duration.setup('concept','quadruped',shots=44)-duration.setup('concept','quadruped',shots=44,steps=2)<775
+assert duration.batch([],0,44,0,'ray',steps=2)==round(17.7*44+95+194)
+shots=[dict(stage='video',films=i,at=i*15.6) for i in range(12)]
+assert duration.batch(shots,12,44,12*15.6,'ray',steps=2)==round(15.6*32+194)
 print('Estimated remaining time verified after holds, warm-up and camera restarts')

@@ -3,13 +3,15 @@ The standard path uses Sabin offline. Only a dedicated authenticated rapid
 worker may dispatch the camera phase to the metered provider.
 """
 from pathlib import Path
-import json,sys,os,hashlib,shutil,subprocess,time,fcntl,traceback,secrets,contextlib
+from functools import partial
+import json,sys,os,hashlib,shutil,subprocess,time,fcntl,traceback,secrets,contextlib,re
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 import courier
 import production_checkpoint as checkpoint
+import production_clock,production_quality
 from courier import read,save
-import direct,process,duration,stunts
+import direct,process,duration,stunts,filmwire
 from h3session import Camera
 
 HOME=Path.home()
@@ -20,7 +22,7 @@ TRAINENV=dict(PYTHONPATH=str(process.CAP))
 from readers import FAMILIES,family
 ROOT=courier.ROOT
 FOLDER=Path.cwd()
-REVISION=75
+REVISION=76
 GENERATOR='TRELLIS.2'
 FACIAL_ACTIONS='idle win hit heal jump landing down turn glide crouch swap'.split()
 SURFACE=ROOT.parent/".surface/bin/python"
@@ -124,7 +126,7 @@ class Production:
             family=getattr(self,'family','')
             adapt=not family or (ROOT/'Readers'/(family+'.pt')).is_file()
             extra.setdefault('seconds',duration.setup(stage,getattr(self,'kind',''),adapt,
-                                                      getattr(self,'shot_count',42)))
+                                                      getattr(self,'shot_count',42),steps=filmwire.steps()))
         elif stage in ('finish','export'):
             extra.setdefault('seconds',duration.finish(self.kind,fraction))
         if getattr(self.camera_pool,'distributed',False):
@@ -197,16 +199,23 @@ class Production:
         jobroot=HOME/"demoBuild/sabin-assets"
         if policy.is_file():
             last=read(policy)
+            if (not re.fullmatch('[0-9a-f]{16}',last['id']) or last["seed"]!=seed or
+                    last["concept"]["choice"]!=index or last["name"]!=self.key):
+                raise Problem("The interrupted sculpt does not match this request.")
             old=jobroot/last["id"]
             if (old/"result/files.json").is_file():
+                # A valid output manifest alone does not distinguish an earlier
+                # drawing of the same actor. Reuse only the original inputs.
+                if (old.is_symlink() or last['action']!='prop' or read(old/'job.json')!=last or
+                        sha(ref)!=last['inputs']['source.png'] or
+                        sha(ref.with_suffix('.txt'))!=last['inputs']['prompt.txt']):
+                    raise Problem("The completed sculpt does not match this drawing.")
                 return old,validate_sculpt(old,self.key)
             if (old/"sculpt.failed").is_file():
                 raise subprocess.CalledProcessError(2,"previous sculpt failed")
             # A reboot can leave a partial sparse field. Keep it separate
             # for diagnosis, and retry this same seed and concept in a fresh
             # directory rather than consuming one of the artistic retries.
-            if last["seed"]!=seed or last["concept"]["choice"]!=index or last["name"]!=self.key:
-                raise Problem("The interrupted sculpt does not match this request.")
             checkpoint.write(Path(f"interrupted-{attempt}-{last['id']}.json"),last)
         self.gpu(70000)
         detail=f"Trying shape {attempt+1} for {self.name}" if attempt else "Sculpting "+self.name
@@ -222,6 +231,10 @@ class Production:
         if self.kind in ('biped','quadruped'):
             import material_plate
             inp.update(material_plate.stage(folder,ROOT/"Skill/worker.py",sculpt))
+        # Only new work uses the verified shortcut. Interrupted tasks retain
+        # their original launcher and input manifest until the next attempt.
+        import sculpt_loader
+        inp.update(sculpt_loader.stage(folder,sculpt,inp))
         job=dict(action="prop",id=jobid,name=self.key,host="sabin",inputs=inp,
               installed_worker=sha(ROOT/"Skill/worker.py"),sculpt_source=sha(sculpt),
               seed=seed,tokens=104000,triangles=72000,size=2048,rays=128,facade=0,
@@ -229,11 +242,14 @@ class Production:
         checkpoint.write(policy,job)
         checkpoint.write(folder/"job.json",job)
         try:
-            run(sys.executable,"worker.py","run",cwd=folder,log=folder/"job.log")
+            self.run_sculpt(folder)
         except subprocess.CalledProcessError as exc:
             checkpoint.write(folder/"sculpt.failed",{"returncode":exc.returncode})
             raise
         return folder,validate_sculpt(folder,self.key)
+
+    def run_sculpt(self,folder):
+        run(sys.executable,"worker.py","run",cwd=folder,log=folder/"job.log")
 
     def model(self, *, order=fitting_order):
         path=Path("binding.json")
@@ -271,12 +287,13 @@ class Production:
                 if graft:
                     message="Checking the leg pairs" if self.kind=="crawler" else "Checking the rear tentacles"
                 self.update("rig",message,.16,attempt=attempt+1,repair=graft)
-                for extra in ('outer.npz','felt.npy','felt.json','neck.json','patches.json','patches.npz','undercoat.json','coverage.json','coat.jpg','anchors.npz','body.bin','body.version','trim.npy'):
+                for extra in ('outer.npz','felt.npy','felt.json','visor.json','neck.json','patches.json','patches.npz','undercoat.json','coverage.json','coat.jpg','anchors.npz','body.bin','body.version','trim.npy'):
                     (self.bind/extra).unlink(missing_ok=True)
                 # Reject severe cleanup damage before binding. A failed screen
                 # follows the same cached, bounded retry order as a failed rig.
                 report=Path("Inspections")/f"mesh-{attempt}.json"
                 screen=("--screen",report) if self.kind=="biped" else ()
+                if self.kind=="hover":screen=("--concept",ref)
                 run(PY,HERE/"anatomy.py","Local/"+self.key,*screen)
                 if self.kind in ('quadruped','crawler'):
                     self.update("rig","Checking the silhouette from six angles",.168)
@@ -284,6 +301,10 @@ class Production:
                 if self.kind=='biped':
                     run(SURFACE,HERE/"tufts.py","--bind",self.bind)
                 if not (self.bind/'felt.npy').is_file():run(SURFACE,HERE/"stitch.py","--bind",self.bind)
+                if self.kind=='biped' and not Path('reference.jpg').exists():
+                    import brief
+                    if brief.beaked_visor(self.spec.get("original",""),self.spec.get("prompt","")):
+                        run(PY,HERE/"visor.py",self.bind,Path("Art/Local")/(self.key+".glb"),ref)
                 if self.kind=='ray' and self.spec.get("winged"):
                     run(PY,HERE/"membrane.py",self.bind)
                 if self.kind=='radial':
@@ -310,7 +331,8 @@ class Production:
     def teach(self):
         folder=Path("Samples")/self.family
         model=Path("Readers")/(self.family+".pt")
-        if ready(model):return
+        if checkpoint.reader_ready(self,model,GENERATOR):return
+        candidate=model.with_suffix('.training')
         self.update("samples","Checking joint placement",.183)
         model.parent.mkdir(exist_ok=True)
         count=2016 if self.kind in ("quadruped","radial","crawler") else 1728
@@ -326,7 +348,7 @@ class Production:
             schedules=['auto','reference'] if plan.name=='short' else ['reference']
             for policy in schedules:
                 try:
-                    run(AM,"-u",HERE/"adapt.py",folder,base,model,"--policy",policy,env=env)
+                    run(AM,"-u",HERE/"adapt.py",folder,base,candidate,"--policy",policy,env=env)
                     break
                 except subprocess.CalledProcessError:
                     print("Tracking schedule missed its quality target",self.family,policy,flush=True)
@@ -335,9 +357,8 @@ class Production:
             # No family weights or high held-out error. The original local
             # backbone can learn the whole rig from this character alone.
             run(AM,"-u","-m","mocap.train",folder,folder/"labels.json",model.with_suffix(".partial"),17,32,env=env)
-            model.with_suffix(".partial").replace(model)
-        save(Path("tracking.json"),dict(generator=GENERATOR,model=sha(model),family=self.family,
-                                        initial=sha(base) if base else None,actor=self.key))
+            model.with_suffix(".partial").replace(candidate)
+        checkpoint.publish_reader(self,model,GENERATOR,sha(base) if base else None)
 
     def face(self,*,allow_repair=False):
         # Read eyes from the *finished 3D bind*. No support is assumed for
@@ -349,8 +370,10 @@ class Production:
             if not (home/'portrait.png').is_file():return []
             if not (home/'boxes.json').is_file():
                 self.gpu(26500)
-                run(IDEA,"-u",HERE/"findeyes.py",home,"--device","cuda")
-            run(PY,HERE/"ocular.py",self.key)
+                paired=("--pair",) if self.kind in ("biped","quadruped") else ()
+                run(IDEA,"-u",HERE/"findeyes.py",home,"--device","cuda",*paired)
+            if not (home/'socket.json').is_file():
+                run(PY,HERE/"ocular.py",self.key)
         if allow_repair:
             import recovery
             recovery.attempt(sys.modules[__name__],self,home)
@@ -376,7 +399,10 @@ class Production:
         acting=[Path(x) for x in Path("Expressions/acting.list").read_text().splitlines() if x]
         if acting:
             if [x.stem for x in acting]!=['breath','cheer']:raise Problem("Incomplete portrait camera")
-            if not (home/'marks.json').exists():
+            # The accepted photo can change after an eye repair. Reuse
+            # only a byte-for-byte match to today's final projection.
+            import portrait_cache
+            if not portrait_cache.current(home):
                 self.gpu(26500)
                 run(IDEA,"-u",HERE/"facemarks.py",self.key,"--device","cuda")
             run(PY,HERE/"muscles.py",self.key)
@@ -397,11 +423,17 @@ class Production:
         # Use a separate subject folder in the same H3 session, so the body
         # tracker can never mistake an eye close-up for a two-camera shot.
         if getattr(self,'free_worker',False):
-            # A preemptible batch must be able to release ALL GPU memory
-            # between takes. Load the solver after returning the camera.
+            # Capture finishes before tracking. The camera can stay parked for
+            # a retry when the card has room. It never films concurrently with
+            # the free worker's reader and yields in full to a waiting player.
             with self.camera_stage():
                 self.acquire(files,expressions)
-                self.camera.release()
+                self.yield_priority()
+                if self.camera.live():
+                    free=process.free_vram()
+                    if free<26500:self.camera.release()
+                    print("Camera before tracking", "parked" if self.camera.live() else "returned",
+                          free, "MiB available", flush=True)
                 self.track_shots(files,Path("session.list"))
                 self.camera.release()
                 run(PY,HERE/"stuntfit.py",self.key)
@@ -454,7 +486,7 @@ class Production:
         if self.camera_pool:return self.camera_pool.pending(files)
         return [f for f in files if not process.ready(f)]
 
-    def acquire(self,body,expressions,reader=None,*,train=None):
+    def acquire(self,body,expressions,reader=None,*,train=None,defer_faces=False):
         files=body+list(expressions)
         if self.camera_pool:
             from footage import unique
@@ -483,7 +515,8 @@ class Production:
                 count=sum(int(process.ready(f)) for f in files)
                 if self.summary.get("stage")!="video" or self.summary.get("films")!=count:
                     self.update("video",f"Filming {self.name}  ·  {count} / {len(files)}",.31+.483*count/len(files),
-                                films=count,seconds=duration.batch(self.times,count,len(files),time.time(),self.kind))
+                                films=count,seconds=duration.batch(self.times,count,len(files),time.time(),self.kind,
+                                                                   steps=filmwire.steps()))
             if train:
                 self.camera.during_training(todo,train,start_reader,tick)
             else:
@@ -495,8 +528,15 @@ class Production:
             train()
         if self.pending(files):raise Problem("A motion take was interrupted. Reconnect to Sabin.")
         self.summary["films"]=len(files)
+        if not defer_faces:self.portrait_motion(expressions,len(files))
+
+    def portrait_motion(self,expressions,count,*,solve_body=None):
+        """Read portraits independently of the body after all films verify."""
+        if solve_body and not expressions:
+            solve_body()
+            return
         if expressions:
-            self.update("track","Reading the eye close-ups",.794,seconds=208)
+            if not solve_body:self.update("track","Reading the eye close-ups",.794,seconds=208)
             face=Path("Expressions")/self.key
             alternate=Path("runs")/("eyes_"+self.key)/"cues/watch.json"
             # When H3 pushes past the other eye leave the original film in
@@ -504,7 +544,16 @@ class Production:
             if alternate.exists() and not self.camera_pool and not process.ready(alternate):
                 stale=alternate.parent.parent/"films/watch.json"
                 if stale.exists():stale.replace(stale.with_suffix(".interrupted.json"))
-            run(PY,"-u",HERE/"readface.py",self.key,"--shared")
+            eyes=partial(run,PY,"-u",HERE/"readface.py",self.key,"--shared")
+            features=partial(run,PY,"-u",HERE/"facesolve.py",self.key,"--shared")
+            if solve_body:
+                # The CPU reads disjoint portrait films. The GPU reads only
+                # the body slate. Finish all readers before a wider take
+                # can replace a receipt or extend the imported manifest.
+                tasks=dict(body=solve_body,eyes=eyes)
+                if len(expressions)>2:tasks['features']=features
+                production_clock.parallel('tracking',tasks)
+            else:eyes()
             metrics=read(face/"performance.json")
             if metrics['needs_wide'] or alternate.exists():
                 run(PY,HERE/"facecues.py",self.key,"--wide","--shared","--list","wide.list")
@@ -515,14 +564,19 @@ class Production:
                     self.camera_ready(1)
                     self.expose("Expressions/wide.list")
                     if self.pending([alternate]):raise Problem("Incomplete wide portrait")
-                    run(PY,"-u",HERE/"readface.py",self.key,"--shared")
-                self.summary["films"]=len(files)+1
-            if len(expressions)>2:
+                    eyes()
+                self.summary["films"]=count+1
+            if len(expressions)>2 and not solve_body:
                 self.update("track","Fitting expressions to the skull",.797,seconds=205)
-                run(PY,"-u",HERE/"facesolve.py",self.key,"--shared")
+                features()
 
     def track_shots(self,files,allcues,solved=False):
         def track():
+            # A workstation job can arrive during a long reader pass. Give
+            # back the idle H3 reservation without unlocking the active solve.
+            if (getattr(self,'free_worker',False) and self.camera and self.camera.live()
+                    and process.free_vram()<16384):
+                self.camera.release()
             count=sum(1 for p in (self.runfolder/"clips").glob("*/fit.json") if p.parent.name in direct.ACTIONS or p.parent.name=="swing" or p.parent.name in stunts.TAKES)
             if self.summary.get("stage")!="track" or self.summary.get("tracked")!=count:
                 self.update("track",f"Fitting motion  ·  {count} / {len(files)}",.80+.107*count/len(files),tracked=count,seconds=round(92+108*(1.-count/len(files))))
@@ -670,22 +724,43 @@ class Production:
         return len(files)
 
     def finish(self):
+        import hammer_review
         self.update("finish","Checking surface deformation",.916)
-        run(PY,HERE/"stretch.py",self.key,"--write")
+        # Standalone art tools can still request a fresh correction. Pinned
+        # productions use the first completed solve of this camera slate.
+        saving=getattr(self,"resume_surface",False)
+        resumed=saving and checkpoint.surface_ready(self)
+        if not resumed:
+            run(PY,HERE/"stretch.py",self.key,"--write")
+        # The final swing check can feather a blocked forearm back towards
+        # its original weights. Until it succeeds, stretching again from
+        # anchors is safe because no derived clip has been overwritten.
+        if saving:before=checkpoint.surface_signature(self)
         run(PY,HERE/"hammer_review.py",self.key,"--final")
+        if saving:
+            _,approved=hammer_review.selected(self.key)
+            if resumed:
+                if not checkpoint.surface_ready(self):
+                    raise ValueError("Lost the validated surface receipt")
+            else:
+                checkpoint.remember_surface(self,dict(before,surface=approved["surface"]))
         self.update("finish","Balancing footsteps and grips",.936)
         run(PY,HERE/"stream_solve.py","session.list","--recut","--report","polish.json")
         expression=Path("Expressions")/self.key
         if (expression/"evidence").is_dir():
             run(PY,HERE/"merge_eyes.py",self.key)
         self.update("finish","Reviewing the movement library",.967)
+        # fitcheck can stamp crawler sockets. The remaining readers use
+        # only this completed bind and write disjoint private outputs.
         run(PY,HERE/"fitcheck.py",self.key)
-        run(PY,HERE/"inspect_motion.py",self.key)
-        if self.kind in {'radial','biped'}:
-            run(PY,HERE/"test_touch.py",self.key)
-        run(PY,HERE/"envelope.py",self.key)
+        audits=['inspect_motion','envelope','portraits']
+        if self.kind in production_quality.HANDS:audits.insert(1,'test_touch')
+        production_clock.parallel('review',
+            {name:partial(run,PY,HERE/(name+'.py'),self.key) for name in audits})
+        try:production_quality.verify(self)
+        except ValueError as exc:
+            raise Problem("A movement missed the quality check. This skin was saved for review.") from exc
         self.update("export","Packing the character",.985)
-        run(PY,HERE/"portraits.py",self.key)
         run(PY,HERE/"export.py",self.key,"--glb")
         folder=Path("Export")
         if self.kind in {'radial','biped'}:
@@ -701,7 +776,6 @@ class Production:
         manifest=read(folder/(self.key+".json"))
         result=folder/(self.key+".pns")
         portrait=Path("Portraits")/(self.key+".png")
-        import hammer_review
         performance=hammer_review.packed(self.key,folder)
         if (manifest.get('mallet')!=performance or
             read(folder/(self.key+'.sources.json')).get('mallet')!=performance):
@@ -738,6 +812,27 @@ class Production:
                 recovery.retire(self)
                 self.update("rig","Trying another sculpt for clearer eyes",.17)
 
+    def final_stage(self,resources):
+        # The launcher's per-job run.lock stays held through export. Only the
+        # shared GPU and priority reservations can pass to another lane. A
+        # private study or standalone artist can keep the original policy.
+        self.resume_surface=True
+        if os.environ.get('NIGHT_CPU_FINISH')!='1':
+            self.finish()
+            return
+        if self.camera is not None:raise RuntimeError("Camera still owns the render device")
+        resources.close()
+        self.guard=None
+        name="CUDA_VISIBLE_DEVICES"
+        previous=((os.environ,os.environ.get(name)),(ENV,ENV.get(name)))
+        try:
+            os.environ[name]=ENV[name]="-1"
+            self.finish()
+        finally:
+            for target,value in previous:
+                if value is None:target.pop(name,None)
+                else:target[name]=value
+
     def run(self):
         self.update("queue","Waiting for Sabin",.001)
         self.free_worker=os.environ.get('NIGHT_FREE_WORKER')=='1' and not self.camera_pool
@@ -750,13 +845,17 @@ class Production:
             fcntl.flock(guard,fcntl.LOCK_EX)
             self.guard=guard
             self.yield_priority()
-            if shutil.disk_usage(FOLDER).free<22*(1<<30):raise Problem("Sabin needs more space for this character.")
+            if shutil.disk_usage(FOLDER).free<22*(1<<30):
+                # Capacity can change while waiting on the shared GPU. Let the
+                # outbound poller hold the lease and resume when space returns.
+                if self.free_worker or rapid_worker:raise InterruptedError("Studio space")
+                raise Problem("Sabin needs more space for this character.")
             self.design()
             self.yield_priority()
             if checkpoint.complete(self):
                 # Re-run the full quality gate on re-entry. No new cameras
                 # or model calls are needed to finish a verified rehearsal.
-                self.finish()
+                self.final_stage(work)
                 return
             closeups=self.fit_before_cameras()
             self.yield_priority()
@@ -778,7 +877,7 @@ class Production:
                 self.film(closeups)
             checkpoint.remember(self)
             if self.free_worker or rapid_worker:
-                self.finish()
+                self.final_stage(work)
                 return
         self.finish()
 

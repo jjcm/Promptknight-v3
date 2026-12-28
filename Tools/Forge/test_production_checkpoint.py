@@ -22,8 +22,24 @@ class CheckpointTests(unittest.TestCase):
         self.job=produce.Production(self.request)
         self.job.kind="biped"
         self.job.bind.mkdir(parents=True)
-        for item in ("spec.json","binding.json","tracking.json","session.list",self.job.bind/"rig.json"):
+        for item in ("spec.json","binding.json","tracking.json",self.job.bind/"rig.json"):
             checkpoint.write(Path(item),{"test":"stable"})
+        root=self.job.runfolder
+        for path in (root/'cues/idle.json',root/'films/idle.json',root/'clips/idle/det.npz',
+                     root/'clips/idle/fit.json',root/'clips/idle/fit.npz'):
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(b'complete')
+        Path('session.list').write_text(str(root/'cues/idle.json')+'\n')
+
+    def test_missing_or_replaced_fit_reenters_the_solver(self):
+        checkpoint.remember(self.job)
+        for path in (self.job.runfolder/'clips/idle/det.npz',self.job.runfolder/'clips/idle/fit.npz'):
+            path.unlink()
+            self.assertFalse(checkpoint.complete(self.job))
+            path.write_bytes(b'other')
+            self.assertFalse(checkpoint.complete(self.job))
+            path.write_bytes(b'complete')
+            self.assertTrue(checkpoint.complete(self.job))
 
     def test_same_identity_only(self):
         self.assertFalse(checkpoint.complete(self.job))
@@ -67,6 +83,34 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(file.read_bytes(),b"last complete file")
         self.assertFalse(list(Path().glob("*.part")))
 
+    def test_reader_rename_can_be_resumed_without_a_gpu(self):
+        Path('tracking.json').unlink()
+        self.job.family='paws2'
+        model=Path('Readers/paws2.pt')
+        model.parent.mkdir()
+        staged=model.with_suffix('.training')
+        model.write_bytes(b'unrecognised older model')
+        self.assertFalse(checkpoint.reader_ready(self.job,model,produce.GENERATOR))
+        staged.write_bytes(b'calibrated reader')
+        replace=Path.replace
+        def interrupt(path,target):
+            if path==staged:raise InterruptedError()
+            return replace(path,target)
+        with patch.object(Path,'replace',interrupt),self.assertRaises(InterruptedError):
+            checkpoint.publish_reader(self.job,model,produce.GENERATOR,None)
+        with patch.object(produce,'run',side_effect=AssertionError('unexpected retrain')):
+            self.job.teach()
+            self.job.teach()
+        self.assertFalse(staged.exists())
+        self.assertEqual(model.read_bytes(),b'calibrated reader')
+        with patch.object(self.job,'key','foreign'),self.assertRaises(ValueError):self.job.teach()
+        with patch.object(self.job,'family','people'),self.assertRaises(ValueError):self.job.teach()
+        Path('binding.json').write_bytes(b'other character')
+        with self.assertRaises(ValueError):self.job.teach()
+        checkpoint.write(Path('binding.json'),{'test':'stable'})
+        model.write_bytes(b'damaged reader')
+        with self.assertRaises(ValueError):self.job.teach()
+
     def test_interrupted_subprocess_is_not_an_artistic_failure(self):
         for status in (130,137,143):
             with self.assertRaises(InterruptedError):
@@ -94,6 +138,37 @@ class CheckpointTests(unittest.TestCase):
             resumed=json.loads((folder/"job.json").read_bytes())
             for prop in ("seed","name","concept"):self.assertEqual(resumed[prop],receipt[prop])
             self.assertEqual(json.loads(next(Path().glob("interrupted-*.json")).read_text()),receipt)
+
+    def test_completed_sculpt_recheck_binds_the_original_drawing(self):
+        home=Path.cwd()
+        old=home/'demoBuild/sabin-assets/123456789abcdef0'
+        (old/'result').mkdir(parents=True)
+        checkpoint.write(old/'result/files.json',{})
+        ref=Path('Concepts/1.png')
+        ref.parent.mkdir()
+        ref.write_bytes(b'blue wren')
+        ref.with_suffix('.txt').write_bytes(b'blue feather')
+        inputs={'source.png':produce.sha(ref),'prompt.txt':produce.sha(ref.with_suffix('.txt'))}
+        policy=dict(seed=604,name=self.job.key,concept=dict(choice=1),id=old.name,
+                    action='prop',inputs=inputs)
+        checkpoint.write(Path('build-0.json'),policy)
+        checkpoint.write(old/'job.json',policy)
+        validate=Mock(return_value=['wren.glb'])
+        with patch.multiple(produce,HOME=home,validate_sculpt=validate):
+            self.assertEqual(self.job.sculpt(1,604,0),(old,['wren.glb']))
+            for key,value in [('seed',22),('name','other'),('id','../other'),('concept',dict(choice=2))]:
+                checkpoint.write(Path('build-0.json'),{**policy,key:value})
+                with self.assertRaises(produce.Problem):self.job.sculpt(1,604,0)
+            checkpoint.write(Path('build-0.json'),policy)
+            checkpoint.write(old/'job.json',dict(policy,seed=500))
+            with self.assertRaises(produce.Problem):self.job.sculpt(1,604,0)
+            checkpoint.write(old/'job.json',policy)
+            for file in (ref,ref.with_suffix('.txt')):
+                image=file.read_bytes()
+                file.write_bytes(b'changed')
+                with self.assertRaises(produce.Problem):self.job.sculpt(1,604,0)
+                file.write_bytes(image)
+        validate.assert_called_once_with(old,self.job.key)
 
 
 if __name__=="__main__":unittest.main()

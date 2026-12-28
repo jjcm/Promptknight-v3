@@ -1,0 +1,167 @@
+{
+  "wizard": [
+    {
+      "sha256": "48861c82db0fd8dc76dd6908e866e386dd5eba7e1b1bbbcaaf74779b101a856d",
+      "vertices": 46357,
+      "before": {
+        "accepted": false,
+        "p99": 3.9704,
+        "p999": 7.443,
+        "crack_cm": 0.0,
+        "max": 15.469,
+        "patch_vertices": 3645
+      },
+      "after": {
+        "accepted": true,
+        "p99": 1.9438,
+        "p999": 2.5431,
+        "crack_cm": 0.0,
+        "max": 5.4859,
+        "patch_vertices": 3132,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 0.215
+      }
+    },
+    {
+      "sha256": "0f5285dc139de27318e2b4ade82fbfb71c52c04841d126d6d04a220e6133552f",
+      "vertices": 49134,
+      "before": {
+        "accepted": false,
+        "p99": 3.6285,
+        "p999": 6.3961,
+        "crack_cm": 0.0,
+        "max": 19.5898,
+        "patch_vertices": 7521
+      },
+      "after": {
+        "accepted": true,
+        "p99": 1.7693,
+        "p999": 2.2561,
+        "crack_cm": 0.0,
+        "max": 3.8636,
+        "patch_vertices": 7563,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 2.492
+      }
+    },
+    {
+      "sha256": "466e902c2a23723b8dad3340b01c27e61686f7e7d5d676548316fa93c20a0930",
+      "vertices": 48347,
+      "before": {
+        "accepted": true,
+        "p99": 3.1159,
+        "p999": 5.514,
+        "crack_cm": 0.0,
+        "max": 11.6019,
+        "patch_vertices": 6117
+      },
+      "after": {
+        "accepted": true,
+        "p99": 1.8011,
+        "p999": 4.7883,
+        "crack_cm": 0.0,
+        "max": 7.8956,
+        "patch_vertices": 5718,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 2.354
+      }
+    }
+  ],
+  "fridge": [
+    {
+      "sha256": "a00dfa1cf552d7d7345e34a363401f3a28c0ca4c885c3821f238fb44ed5b82cd",
+      "vertices": 43737,
+      "before": {
+        "accepted": false,
+        "p99": 3.6552,
+        "p999": 5.8871,
+        "crack_cm": 0.0,
+        "max": 10.9563,
+        "patch_vertices": 945
+      },
+      "after": {
+        "accepted": true,
+        "p99": 2.8997,
+        "p999": 4.4697,
+        "crack_cm": 0.0,
+        "max": 9.3558,
+        "patch_vertices": 1197,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 9.056
+      }
+    },
+    {
+      "sha256": "4a43175ab335f25e63f6811fefaabacfab67348f48ebc0da5c640d46617b14f2",
+      "vertices": 43930,
+      "before": {
+        "accepted": false,
+        "p99": 5.3159,
+        "p999": 10.5721,
+        "crack_cm": 0.0,
+        "max": 17.1922,
+        "patch_vertices": 789
+      },
+      "after": {
+        "accepted": true,
+        "p99": 3.1929,
+        "p999": 4.9601,
+        "crack_cm": 0.0,
+        "max": 7.4434,
+        "patch_vertices": 1119,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 8.25
+      }
+    },
+    {
+      "sha256": "4444528efd8c33c0cf303da5e1105d273af4b3e4ce5adf94fbfc822518f66442",
+      "vertices": 49221,
+      "before": {
+        "accepted": false,
+        "p99": 3.7539,
+        "p999": 7.5546,
+        "crack_cm": 0.0,
+        "max": 13.6648,
+        "patch_vertices": 8748
+      },
+      "after": {
+        "accepted": true,
+        "p99": 2.6365,
+        "p999": 4.1363,
+        "crack_cm": 0.0,
+        "max": 11.3223,
+        "patch_vertices": 9462,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 9.826
+      }
+    },
+    {
+      "sha256": "b88a2bdde79300069c5ee1754c8719420769d43d53992525e1cbd116315d90d1",
+      "vertices": 43356,
+      "before": {
+        "accepted": false,
+        "p99": 4.051,
+        "p999": 6.5725,
+        "crack_cm": 0.0,
+        "max": 11.2509,
+        "patch_vertices": 1206
+      },
+      "after": {
+        "accepted": true,
+        "p99": 2.5798,
+        "p999": 4.0202,
+        "crack_cm": 0.0,
+        "max": 9.8505,
+        "patch_vertices": 1167,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 8.995
+      }
+    }
+  ]
+}

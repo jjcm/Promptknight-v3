@@ -12,7 +12,7 @@ import faceview,eyeview
 def read(path):return json.loads(path.read_text())
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
-def photo(key,root=Path('Expressions')):
+def photo(key,root=Path('Expressions'),*,preview=None):
     home=root/key
     socket=read(home/'socket.json')
     if not socket.get('enabled') or socket['type'] not in ('human','animal'):return []
@@ -41,6 +41,11 @@ def photo(key,root=Path('Expressions')):
         center[1]=(anchors@axes).mean(0)[1]+spacing*.199
     center=center@axes.T
     img,bboxes=eyeview.photo(model,home,1024,height,axes,scale,center)
+    if preview is not None:
+        # This early view is disposable. Only the regular acting pass
+        # can commit the final camera, its reference or any take.
+        if not cv2.imwrite(str(preview),img[:,:,::-1]):raise OSError(str(preview))
+        return [key]
     ref=home/'acting.png'
     data=home/'acting.json'
     if ref.is_file() and data.is_file() and read(data)['ref']==digest(ref):

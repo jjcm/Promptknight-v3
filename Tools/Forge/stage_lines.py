@@ -14,17 +14,18 @@ MOVES={
 def paired(actor,name):
     aux=actor.get('aux',{})
     return (name in MOVES and actor['spec']['rig']=='crawler' and
-            aux.get('pairs') in (3,4,5) and len(aux.get('claws',{}).get('sockets',[]))==2)
+            aux.get('pairs') in (2,3,4,5) and len(aux.get('claws',{}).get('sockets',[]))==2)
 
 
 def direction(actor,name,ruled=False):
     """Keep lens language separate from the character's gait."""
     count=actor['aux']['pairs']*2
-    if count not in (6,8,10) or not actor['aux'].get('claws',{}).get('sockets'):
+    if count not in (4,6,8,10) or not actor['aux'].get('claws',{}).get('sockets'):
         raise ValueError('Requires two measured pincer sockets')
     backdrop=('The thin measurement lines and floor markers are stationary. ' if ruled else
               'The grey floor edge and narrow black divider are stationary. ')
-    return ('Locked-off long shot. Two fixed orthographic cameras record one colorful crab on a treadmill. '
+    animal='praying mantis' if count==4 else 'crab'
+    return (f'Locked-off long shot. Two fixed orthographic cameras record one colorful {animal} on a treadmill. '
             'Left panel looks straight at its face, right panel shows its side facing screen right. '
             'Both views stay wide and show the whole animal at its original small size, with empty space on all sides. '+
             backdrop+'The two views move in precise sync. '+MOVES[name]+' '+

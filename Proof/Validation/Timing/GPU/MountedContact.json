@@ -1,0 +1,160 @@
+{
+  "check": "Unreal 60 Hz full surface, six targets, twelve hammer strikes each",
+  "threshold": "Contact tolerance 0.5 cm, penetration threshold 0.12 cm. Rim and collar are conservative bounds.",
+  "scope": "Mounted rigs, including a rejected disconnected snake to isolate contact from sculpt changes. A second pair uses the same four-foot mantis with two raised forearms.",
+  "limits": "Vertex tests can miss a triangle crossing between samples. The original snake remains held on geometry. The broad phase check compares every evaluation to an exhaustive pass over the selected collision sites.",
+  "snake_same_package": {
+    "before": {
+      "packages": 1,
+      "swings": 72,
+      "misses": 2,
+      "max_cue_gap_cm": 3.9687,
+      "max_frame_gap_cm": 4.3259,
+      "frames": 4326,
+      "samples": 195318900,
+      "rim_overlaps": 0,
+      "core_overlaps": 0,
+      "impact_samples": 9481500,
+      "impact_frames": 210,
+      "min_clearance_cm": {
+        "bell": 4.1908,
+        "shaft": 1.5151,
+        "trim": 0.7031,
+        "collar": 1.2483
+      },
+      "failures": 2
+    },
+    "after": {
+      "packages": 1,
+      "swings": 72,
+      "misses": 0,
+      "max_cue_gap_cm": 0.0857,
+      "max_frame_gap_cm": 0.1153,
+      "frames": 4326,
+      "samples": 195318900,
+      "rim_overlaps": 0,
+      "core_overlaps": 0,
+      "impact_samples": 9481500,
+      "impact_frames": 210,
+      "min_clearance_cm": {
+        "bell": 4.1908,
+        "shaft": 1.5151,
+        "trim": 0.7031,
+        "collar": 1.2483
+      },
+      "failures": 0
+    },
+    "tip_frames_changed": 183,
+    "max_tip_difference_cm": 8.0075,
+    "max_tip_step_cm": [
+      36.418,
+      36.418
+    ],
+    "verify_hull": false
+  },
+  "shipped": {
+    "kinds": {
+      "quadruped": 6,
+      "hover": 2,
+      "crawler": 4,
+      "serpent": 2,
+      "ray": 5
+    },
+    "packages": 19,
+    "swings": 1368,
+    "misses": 0,
+    "max_cue_gap_cm": 0.0562,
+    "max_frame_gap_cm": 0.0043,
+    "frames": 82194,
+    "samples": 4677106812,
+    "rim_overlaps": 0,
+    "core_overlaps": 0,
+    "impact_samples": 227044020,
+    "impact_frames": 3990,
+    "min_clearance_cm": {
+      "bell": 2.2993,
+      "shaft": 0.4775,
+      "trim": 0.3625,
+      "collar": 0.0146
+    },
+    "failures": 0,
+    "verify_hull": true
+  },
+  "synthetic": {
+    "verify_hull": true,
+    "packages": 4,
+    "swings": 288,
+    "misses": 0,
+    "max_cue_gap_cm": 0.0857,
+    "max_frame_gap_cm": 0.1153,
+    "frames": 17304,
+    "samples": 883213464,
+    "rim_overlaps": 0,
+    "core_overlaps": 0,
+    "impact_samples": 42874440,
+    "impact_frames": 840,
+    "min_clearance_cm": {
+      "bell": 4.1883,
+      "shaft": 1.5151,
+      "trim": 0.4507,
+      "collar": 1.2483
+    },
+    "failures": 0
+  },
+  "mantis_same_package": {
+    "before": {
+      "packages": 1,
+      "swings": 72,
+      "misses": 0,
+      "max_cue_gap_cm": 0.0031,
+      "max_frame_gap_cm": 0.0001,
+      "frames": 4326,
+      "samples": 189024570,
+      "rim_overlaps": 1,
+      "core_overlaps": 1,
+      "impact_samples": 9175950,
+      "impact_frames": 210,
+      "min_clearance_cm": {
+        "bell": -1.0456,
+        "shaft": 3.3084,
+        "trim": -4.5376,
+        "collar": 2.2849
+      },
+      "failures": 1
+    },
+    "after": {
+      "packages": 1,
+      "swings": 72,
+      "misses": 0,
+      "max_cue_gap_cm": 0.0031,
+      "max_frame_gap_cm": 0.0001,
+      "frames": 4326,
+      "samples": 189024570,
+      "rim_overlaps": 0,
+      "core_overlaps": 0,
+      "impact_samples": 9175950,
+      "impact_frames": 210,
+      "min_clearance_cm": {
+        "bell": 4.4081,
+        "shaft": 3.3084,
+        "trim": 0.4507,
+        "collar": 2.6671
+      },
+      "failures": 0
+    },
+    "tip_frames_changed": 221,
+    "max_tip_difference_cm": 40.5086,
+    "max_tip_step_cm": [
+      42.498,
+      43.903
+    ],
+    "verify_hull": true,
+    "prior_overlap": {
+      "station": 6,
+      "tick": 311,
+      "stroke": 5,
+      "phase": 0.3966,
+      "gap_cm": -1.0456
+    }
+  }
+}

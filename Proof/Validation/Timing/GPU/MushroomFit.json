@@ -1,0 +1,97 @@
+{
+  "sculpts": 4,
+  "passed": 3,
+  "new_films": 0,
+  "paired_probes": 32,
+  "results": [
+    {
+      "before": {
+        "accepted": false,
+        "p99": 6.205,
+        "p999": 14.5123,
+        "crack_cm": 0.0,
+        "max": 36.2861,
+        "stalk": false,
+        "pupil_head_p05": 0.0
+      },
+      "after": {
+        "accepted": true,
+        "p99": 2.8003,
+        "p999": 4.5101,
+        "crack_cm": 0.0,
+        "max": 9.4637,
+        "stalk": true,
+        "pupil_head_p05": 1.0,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 4.138
+      }
+    },
+    {
+      "before": {
+        "accepted": false,
+        "p99": 7.5462,
+        "p999": 17.95,
+        "crack_cm": 0.0,
+        "max": 39.7415,
+        "stalk": false,
+        "pupil_head_p05": 0.0
+      },
+      "after": {
+        "accepted": true,
+        "p99": 2.7807,
+        "p999": 5.4118,
+        "crack_cm": 0.0,
+        "max": 10.1412,
+        "stalk": true,
+        "pupil_head_p05": 1.0,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 4.99
+      }
+    },
+    {
+      "before": {
+        "accepted": false,
+        "p99": 5.6974,
+        "p999": 11.84,
+        "crack_cm": 0.0,
+        "max": 24.4433,
+        "stalk": false,
+        "pupil_head_p05": 0.0
+      },
+      "after": {
+        "accepted": false,
+        "p99": 5.6974,
+        "p999": 11.84,
+        "crack_cm": 0.0,
+        "max": 24.4433,
+        "stalk": false,
+        "pupil_head_p05": 0.0
+      }
+    },
+    {
+      "before": {
+        "accepted": false,
+        "p99": 6.1409,
+        "p999": 13.3168,
+        "crack_cm": 0.0,
+        "max": 22.4266,
+        "stalk": false,
+        "pupil_head_p05": 0.0
+      },
+      "after": {
+        "accepted": true,
+        "p99": 2.0204,
+        "p999": 3.4421,
+        "crack_cm": 0.0,
+        "max": 6.7356,
+        "stalk": true,
+        "pupil_head_p05": 1.0,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 4.999
+      }
+    }
+  ]
+}

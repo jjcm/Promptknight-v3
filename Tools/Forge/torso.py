@@ -4,6 +4,7 @@ Scale along the up axis before measuring. Work on both sides independently,
 then require a plausible shared shape. A backpack or plume alone is insufficient
 to change how the shoulders pivot.
 """
+import re
 import numpy as np
 
 def outline(v,h,hip,shoulder):
@@ -57,6 +58,39 @@ def outline(v,h,hip,shoulder):
                 pit=float(armpit*h),seam=float(joins*h),width=float(side*h),
                 depth=float(width(x[central])*h),cap=float(high*h))
 
+def cabinet(spec,v,h,shape):
+    """Identify a face on a rigid appliance, with no narrowing at the neck."""
+    name=r'\b(?:fridge|refrigerator|freezer|vending machine|arcade cabinet)\b'
+    if ('hinges' in shape or not all(re.search(name,spec.get(key,''),re.I)
+                                    for key in ('prompt','original'))):
+        return
+    x,y,z=v.T/h
+    side=shape['width']/h
+    if shape['depth']<.241*h:return
+    top=(z>.909)&(z<.957)
+    middle=(z>.42)&(z<.75)&(np.abs(y)<.90*side)
+    if min(top.sum(),middle.sum())<55:return
+    for sign in (-1,1):
+        if abs(np.quantile(sign*y[top],.962)-side)>.028:return
+    if np.ptp(np.quantile(x[top],[.035,.965]))<.76*shape['depth']/h:return
+    front=np.quantile(x[middle],.975)
+    # The broad plate extends above and below the eyes. The stock must
+    # clear it along with the palms when the shoulder reaches forward.
+    shape['case']=float(np.clip(front+.196,.345,.394)*h)
+    # A raised decoration behind a sleeve is part of the cabinet. Require
+    # a clear depth gap on BOTH sides before separating these two pieces.
+    splits=[]
+    for sign in (-1,1):
+        region=(np.abs(sign*y-side-.063)<.031)&(np.abs(z-shape['shoulder']/h+.045)<.089)
+        a=np.sort(x[region])
+        if len(a)<98:return
+        gap=np.diff(a)
+        k=int(np.argmax(gap))
+        if min(k,len(a)-k)<27 or gap[k]<.028 or a[k]>-.056:return
+        splits.append([a[k],a[k+1]])
+    lo,hi=np.max(np.array(splits)[:,0]),np.min(np.array(splits)[:,1])
+    if hi-lo>.023:shape['back_gap']=[float(lo*h),float(hi*h)]
+
 def coat(rig,points,w,neighbors):
     # Smoothly separate the sleeve, shell and head. Shape the join through
     # the original topology so opposite sides of the armpit never share weights.
@@ -80,8 +114,15 @@ def coat(rig,points,w,neighbors):
     controlled=ease((z-hip+.065*h)/(.124*h))
     # The lateral crease is slightly closer to centre at the shoulder.
     edge=np.interp(z,[hip,under,high,d['cap']],[side+.07*h,pivot,pivot-.013*h,pivot-.024*h])
-    ribbon=.051*h
+    # A feather fan folds over the entire side of a round breast.
+    ribbon=(.17 if 'wing_mount' in d else .051)*h
     sleeve=ease((breadth-edge)/ribbon+.5)
+    if 'case' in d:
+        sleeve=ease((breadth-side-.007*h)/(.077*h))
+        if 'back_gap' in d:
+            left,right=d['back_gap']
+            fixed=(1.-ease((x-left)/(right-left)))*(1.-ease((breadth-side-.095*h)/(.06*h)))
+            sleeve*=(1.-fixed)
     if 'hinges' in d:
         import armour
         hard=armour.separate(points,d['hinges'])
@@ -92,6 +133,10 @@ def coat(rig,points,w,neighbors):
     shell=matrix({'pelvis':.69*(1.-fore),'waist':.31-.18*fore,'chest':.87*fore})
     # Follow the raised face. Keep the broad top plate flat as it looks around.
     cap=ease((z-d['collar']+.021*h)/(.038*h))
+    if 'case' in d:
+        # No articulated neck. Spread its turn below the eyes instead
+        # of stretching a very narrow strip across the door.
+        cap=ease((z-d['collar']+.193*h)/(.186*h))
     head=matrix({'head':1.})
     core=mix(shell,head,cap)
     middle=mix(w,core,controlled)
@@ -133,11 +178,50 @@ def silhouette(v,f,count=84000):
     return (1.-t)*a+t*(q*b+(1.-q)*c)
 
 
-def oversized(v,f,h,hip,estimate):
+def stalk_legs(cloud,h):
+    """Find two short, separate legs that join a thick central stem."""
+    _,y,z=cloud.T/h
+    open_rows=[]
+    joined=0
+    for level in np.arange(.035,.225,.005):
+        row=y[(np.abs(z-level)<.004)&(np.abs(y)<.175)]
+        if len(row)<40:return
+        inner,outer=np.quantile(np.abs(row),[.02,.98])
+        if inner<.011:
+            joined+=1
+            if joined==3:break
+        elif joined or min((row<0).sum(),(row>0).sum())<.27*len(row):
+            return
+        else:
+            open_rows.append((level,outer-inner))
+    if joined!=3 or len(open_rows)<9:return
+    end=open_rows[-1][0]
+    width=np.median([r[1] for r in open_rows[-6:]])
+    if not (.075<end<.18 and .052<width<.138):return
+    # Retain a knee near the leg opening, then rotate the hidden upper
+    # leg about a point inside the stalk instead of the middle of the belly.
+    hip=np.clip(end+width,.185,.265)
+    return dict(opening=float(end*h),hip=float(hip*h))
+
+
+def oversized(v,f,h,hip,estimate,spec=None):
     """Require two open sleeve gaps plus a large cap in both views."""
     if hip>.541:return None
     cloud=silhouette(v,f)
     result=collar(cloud,h,hip,estimate,wide=True)
+    if result is None and spec and spec.get('rig')=='biped' and not spec.get('landmarks'):
+        text=spec.get('original') or ''
+        if (re.search(r'\b(?:mushroom|toadstool|fungus)\b',text,re.I)
+                and not re.search(r'\b(?:hat|helmet|costume|hood)\b',text,re.I)):
+            stalk=stalk_legs(cloud,h)
+            if stalk:
+                result=collar(cloud,h,hip,estimate,wide=True,stalk=True)
+                # A round belly can hide the seam from the vertex-based
+                # hip estimate. Retry the sleeve search from the measured
+                # hip instead of starting above the armpits.
+                hip=stalk['hip']/h
+                if not result:result=collar(cloud,h,hip,estimate,wide=True,stalk=True)
+                if result:result['stalk']=stalk
     if result is None:return None
     base=result["base"]/h
     # A large cuff can mimic one detached sleeve. Require two extremities
@@ -151,7 +235,7 @@ def oversized(v,f,h,hip,estimate):
     return result
 
 
-def collar(v,h,hip,estimate,wide=False):
+def collar(v,h,hip,estimate,wide=False,stalk=False):
     """Detect a narrow neck below a large head on a slender biped.
 
     The outline across the wrists is usually also where we look for a
@@ -170,13 +254,17 @@ def collar(v,h,hip,estimate,wide=False):
         lines.append((a,width,depth))
     if not lines:return None
     stop,w,d=min(lines,key=lambda row:row[1]+row[2])
-    if w>(.212 if wide else .15) or d>.137 or w<.018 or d<.02:return None
+    if stalk:
+        if not wide or min(w,d)<.135 or max(w,d)>.225:return None
+    elif w>(.212 if wide else .15) or d>.137 or w<.018 or d<.02:return None
     cap=(z>stop+.05)&(z<min(stop+.181,.97))
     if np.sum(cap)<250:return None
     breadth=np.ptp(np.quantile(y[cap],[.014,.986]))
     depth=np.ptp(np.quantile(x[cap],[.02,.98]))
     if breadth<max(1.65*w,.19) or depth<max(d*1.59,.157):return None
     if wide and min(breadth,depth)<.228:return None
+    if stalk and (min(breadth,depth)<max(.36,2.*max(w,d),.79*max(breadth,depth))
+                  or stop>.66):return None
     # Locate the armpits where each open gap between sleeve and ribs
     # terminates. Ignore the gap beneath a wide glove.
     shoulders=[]
@@ -202,7 +290,7 @@ def collar(v,h,hip,estimate,wide=False):
         shoulders.append((mount,socket,pit))
     if np.any(np.ptp(shoulders,axis=0)>[.059,.043,.05]):return None
     shoulder,socket,pit=np.mean(shoulders,axis=0)
-    if shoulder<hip+.094 or shoulder<.412 or stop-shoulder>.125:return None
+    if shoulder<hip+.094 or shoulder<.412 or stop-shoulder>(.16 if stalk else .125):return None
     if estimate<shoulder+.025 and estimate+.068<stop+.035:return None
     return dict(shoulder=float(shoulder*h),socket=float(socket*h),pit=float(pit*h),
                 base=float(stop*h),diameter=float(breadth*h),depth=float(depth*h))

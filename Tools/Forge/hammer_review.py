@@ -53,6 +53,24 @@ def cuff_sides(info):
     return tuple(sorted(arms)) if arms and quality(dict(info,strikes=strikes)) else ()
 
 
+def head_obstruction(info):
+    """Require a backswing impact on the head on each recorded strike."""
+    if info.get('rig')!='biped':return False
+    rows=[]
+    for row in info['strikes']:
+        if len(row['bell'])!=3:return False
+        depth,part,frame=row['bell']
+        if not (-7.<=depth<=0. and part=='head' and 11<=frame<=19):return False
+        if row['handle'][0]<-.3:
+            if len(row['handle'])!=3:return False
+            shaft,bone,at=row['handle']
+            if not (-2.1<=shaft and (bone in ('elbowL','elbowR') or
+                                    (bone=='head' and 11<=at<=19))):return False
+            row=dict(row,handle=[0.],badGrip=0)
+        rows.append(dict(row,bell=[1.]))
+    return quality(dict(info,strikes=rows))
+
+
 def evidence(role,take):
     if take not in TAKES:raise ValueError('Invalid mallet take')
     src=Path('runs')/role
@@ -123,13 +141,54 @@ def packed(role,folder):
             audit=fit[side]['surface']
             if audit['empty'] or audit['contact']!=len(base['strikes'])*base['samples']:
                 raise ValueError("Incomplete mallet grip coverage")
+        compact=original.get('compact_grip')
+        if compact or 'windup_pitch_rad' in original:
+            proof=fit.get('compact' if compact else 'windup',{})
+            limits=(proof.get('handle_cm'),proof.get('bell_cm'))
+            if (performance!=packet or original.get('windup_pitch_rad',.70)!=.70
+                    or proof.get('frames')!=len(base['strikes'])*base['samples']
+                    or not all(type(v) in (int,float) and math.isfinite(v) for v in limits)
+                    or limits[0]<-.3 or limits[1]<=0):
+                raise ValueError("Missing or invalid corrected grip clearance")
         base['performance']=fit['source']
     if base!=original:raise ValueError("Mallet refit no longer matches the selected take")
     return record
 
 
-def review(role,final=False,*,allow_guard=True):
+def measure_grip(role,take,contact=None):
+    """Keep all source frames. Retry a measured backswing or sleeve collision."""
     import hammer_clear
+    def check(**options):
+        if contact is not None:contact.clear()
+        return hammer_clear.measure(role,take,180000,save=True,conflicts=contact,**options)
+    info=check()
+    if head_obstruction(info):
+        info=check(windup=True)
+        if cuff_sides(info)==('L',):
+            # A wider wind-up can expose a flared support sleeve against
+            # the butt. Use the existing hold which preserves the solved
+            # arc through export and checks every quantized surface again.
+            info=check(windup=True,cuffs=('L',),compact=True,support_roll=.10)
+        return info
+    sides=cuff_sides(info)
+    if not sides:return info
+    # Reuse this exact film and reader fit before requesting another take.
+    # No alterations to weights, reach or timing.
+    info=check(cuffs=sides)
+    if 'R' in sides and info.get('both_cuffs') is True and 'R' in cuff_sides(info):
+        # Broad mitts or wing tips can straddle both sides of the haft.
+        # Keep the measured arc and try the same fixed hold on both hits.
+        return check(cuffs=('L','R'),compact=True)
+    for roll in (.45,.10):
+        if sides!=('L',) or cuff_sides(info)!=sides:break
+        # A flared sleeve can touch the butt of the handle on every
+        # retake. A rigid cuff may need less pronation. Keep the same
+        # angle on both strikes. Stop at the first clean fit.
+        info=check(cuffs=sides,compact=True,support_roll=roll)
+    return info
+
+
+def review(role,final=False,*,allow_guard=True):
     import numpy as np
     src=Path('runs')/role
     good=[]
@@ -144,13 +203,7 @@ def review(role,final=False,*,allow_guard=True):
                 raise ValueError('Mismatched source detections')
         try:
             contact=set() if final and allow_guard else None
-            info=hammer_clear.measure(role,take,180000,save=True,conflicts=contact)
-            sides=cuff_sides(info)
-            if sides:
-                # Reuse this exact film and reader fit before requesting
-                # another take. No alterations to weights, reach or timing.
-                if contact is not None:contact.clear()
-                info=hammer_clear.measure(role,take,180000,save=True,conflicts=contact,cuffs=sides)
+            info=measure_grip(role,take,contact)
             if contact:collisions[take]=contact
         except ValueError as error:
             attempts.append(dict(take=take,reason=str(error)))

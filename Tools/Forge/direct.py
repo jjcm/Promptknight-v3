@@ -132,6 +132,9 @@ def cue(role,cfg,name,take):
         if 'claws' in cfg['aux']:
             kin=('Keep both bright front pincers off the ground. Raise them together, swing them inward, '
                  'then relax them at chest height. Keep both pincers visible. '+kin)
+        if cfg['aux']['pairs']==2:
+            who='praying mantis with four walking legs and two raised forearms'
+            kin='Exactly four walking feet, staggered diagonal steps. Keep both folded forearms off the floor.'
     gun=name if name in GUNS else ('rifle' if name in ['reload','swap'] else name.split('_')[-1] if name.startswith(('reload_','carry_')) else '')
     if gun and kind=='crawler' and 'sockets' in cfg['aux'].get('claws',{}):
         kin=(f'The {count} feet stay separate. Both colored pincers pinch the gold handles of the same horizontal bar '

@@ -1,0 +1,124 @@
+{
+  "case": "bulldog",
+  "layout": "late_six",
+  "new_films": 0,
+  "reported_over_cm": 5.0,
+  "tracks_checked": 51,
+  "tracks": {
+    "carry_smg": {
+      "source": {
+        "frame": 47,
+        "joint": "backL",
+        "p95_cm": 0.54477,
+        "max_cm": 8.65362
+      },
+      "edited": {
+        "frame": 6,
+        "joint": "backR",
+        "p95_cm": 5.12263,
+        "max_cm": 7.21045
+      },
+      "start_difference_frames": 11.20638,
+      "max_plant_shift": {
+        "pad": "backL",
+        "fraction_of_stride": 0.02916,
+        "frames": 1.866
+      }
+    },
+    "carry_sniper": {
+      "source": {
+        "frame": 54,
+        "joint": "backL",
+        "p95_cm": 0.58498,
+        "max_cm": 9.19467
+      },
+      "edited": {
+        "frame": 7,
+        "joint": "frontL",
+        "p95_cm": 4.40475,
+        "max_cm": 10.01596
+      },
+      "start_difference_frames": 12.07119,
+      "max_plant_shift": {
+        "pad": "frontL",
+        "fraction_of_stride": 0.04687,
+        "frames": 3.0
+      }
+    },
+    "left": {
+      "source": {
+        "frame": 60,
+        "joint": "carpalL",
+        "p95_cm": 0.31213,
+        "max_cm": 1.83211
+      },
+      "edited": {
+        "frame": 56,
+        "joint": "backR",
+        "p95_cm": 6.14953,
+        "max_cm": 9.63068
+      },
+      "start_difference_frames": 0.99743,
+      "max_plant_shift": {
+        "pad": "backL",
+        "fraction_of_stride": 0.06637,
+        "frames": 4.248
+      }
+    },
+    "right": {
+      "source": {
+        "frame": 51,
+        "joint": "hockL",
+        "p95_cm": 0.42177,
+        "max_cm": 2.0409
+      },
+      "edited": {
+        "frame": 43,
+        "joint": "backL",
+        "p95_cm": 12.49125,
+        "max_cm": 18.56189
+      },
+      "start_difference_frames": 24.87692,
+      "max_plant_shift": {
+        "pad": "backL",
+        "fraction_of_stride": 0.218,
+        "frames": 13.952
+      }
+    },
+    "turn": {
+      "source": {
+        "frame": 28,
+        "joint": "waist",
+        "p95_cm": 1.1255,
+        "max_cm": 20.34975
+      },
+      "edited": {
+        "frame": 18,
+        "joint": "waist",
+        "p95_cm": 1.19806,
+        "max_cm": 5.52342
+      },
+      "start_difference_frames": 0.0
+    },
+    "walk": {
+      "source": {
+        "frame": 90,
+        "joint": "backL",
+        "p95_cm": 0.36678,
+        "max_cm": 1.60591
+      },
+      "edited": {
+        "frame": 16,
+        "joint": "backL",
+        "p95_cm": 9.45674,
+        "max_cm": 13.75754
+      },
+      "start_difference_frames": 0.00972,
+      "max_plant_shift": {
+        "pad": "backL",
+        "fraction_of_stride": 0.13453,
+        "frames": 8.61
+      }
+    }
+  }
+}

@@ -347,6 +347,10 @@ def fit(a,folder):
             views=[socket(a,scene,style,i,angle,angle in far,paired,fur) for i in range(2)]
             widths=[item[1]['width'] for item in views]
             if max(widths)>min(widths)*1.42:raise ValueError('asymmetric')
+            # A plausible 2D contour can still lie behind a fold or float
+            # in front of fur. Try the remaining measured angles first.
+            import eye_visibility
+            eye_visibility.visible(a,views)
         except ValueError as exc:
             reason.append(str(exc))
             continue
@@ -414,10 +418,16 @@ def save(a,folder):
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('keys',nargs='+')
+    ap.add_argument('--preview',type=Path)
     args=ap.parse_args()
+    if args.preview and (len(args.keys)!=1 or not args.preview.is_dir()):
+        ap.error('One portrait and an existing temporary directory required')
     for key in args.keys:
         folder=Path('Expressions')/key
-        if (folder/'boxes.json').is_file():save(faceview.actor(key),folder)
+        if not (folder/'boxes.json').is_file():continue
+        if save(faceview.actor(key),folder) is not None and args.preview:
+            import acting
+            acting.photo(key,preview=args.preview/'acting.png')
 
 def performance(folder):
     track=folder/'performance.npy'

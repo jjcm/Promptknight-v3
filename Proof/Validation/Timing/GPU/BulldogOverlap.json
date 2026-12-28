@@ -1,0 +1,125 @@
+{
+  "case": "bulldog",
+  "measurements": [
+    {
+      "policy": "serial",
+      "seconds": 40.498,
+      "body_seconds": 26.695
+    },
+    {
+      "policy": "parallel",
+      "seconds": 29.264,
+      "body_seconds": 29.153,
+      "overlap": {
+        "wall_s": 29.245,
+        "sum_s": 46.2639,
+        "overlap_s": 17.0189,
+        "tasks": {
+          "body": {
+            "start": 0.0088,
+            "passed": true,
+            "end": 29.2429,
+            "seconds": 29.2341
+          },
+          "eyes": {
+            "start": 0.0106,
+            "passed": true,
+            "end": 3.1017,
+            "seconds": 3.0911
+          },
+          "features": {
+            "start": 0.0111,
+            "passed": true,
+            "end": 13.9498,
+            "seconds": 13.9387
+          }
+        }
+      }
+    },
+    {
+      "policy": "parallel",
+      "seconds": 28.91,
+      "body_seconds": 28.773,
+      "overlap": {
+        "wall_s": 28.8732,
+        "sum_s": 44.7618,
+        "overlap_s": 15.8886,
+        "tasks": {
+          "body": {
+            "start": 0.0125,
+            "passed": true,
+            "end": 28.871,
+            "seconds": 28.8585
+          },
+          "eyes": {
+            "start": 0.0158,
+            "passed": true,
+            "end": 2.8719,
+            "seconds": 2.8561
+          },
+          "features": {
+            "start": 0.0169,
+            "passed": true,
+            "end": 13.0641,
+            "seconds": 13.0472
+          }
+        }
+      }
+    },
+    {
+      "policy": "serial",
+      "seconds": 46.757,
+      "body_seconds": 32.422
+    }
+  ],
+  "comparisons": [
+    {
+      "cuts": 51,
+      "position_cm": {
+        "max": 0.0,
+        "p99": 0.0,
+        "samples": 386334
+      },
+      "rotation_matrix": {
+        "max": 0.0,
+        "p99": 0.0,
+        "samples": 1159002
+      },
+      "expressions": {
+        "max": 0.0,
+        "p99": 0.0,
+        "samples": 496
+      },
+      "performance.npy": true,
+      "facial.json": true,
+      "performance.json": true
+    },
+    {
+      "cuts": 51,
+      "position_cm": {
+        "max": 0.0,
+        "p99": 0.0,
+        "samples": 386334
+      },
+      "rotation_matrix": {
+        "max": 0.0,
+        "p99": 0.0,
+        "samples": 1159002
+      },
+      "expressions": {
+        "max": 0.0,
+        "p99": 0.0,
+        "samples": 496
+      },
+      "performance.npy": true,
+      "facial.json": true,
+      "performance.json": true
+    }
+  ],
+  "measurement": "Cold local replay of saved tracking and eye captures. Body fitting, expression motion and facial features. Two balanced order pairs.",
+  "median_s": {
+    "serial": 43.6275,
+    "parallel": 29.087
+  },
+  "median_saving_pct": 33.33
+}

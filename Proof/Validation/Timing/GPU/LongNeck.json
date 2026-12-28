@@ -1,0 +1,74 @@
+{
+  "bones": 26,
+  "vertices": 50624,
+  "triangles": 71362,
+  "before": {
+    "weights": {
+      "skull": {
+        "samples": 5020,
+        "mean": 0.07916
+      },
+      "nose": {
+        "samples": 1014,
+        "mean": 0.86281
+      },
+      "neck": {
+        "samples": 2688,
+        "mean": 0.03927
+      },
+      "horns": {
+        "samples": 1020,
+        "mean": 0.0
+      },
+      "outer_left": {
+        "samples": 115,
+        "mean": 1.0
+      },
+      "outer_right": {
+        "samples": 108,
+        "mean": 1.0
+      }
+    },
+    "head_height": 0.668,
+    "stitch_vertices": 5403,
+    "eye_samples": 538,
+    "in_frame": 0.01673,
+    "poses": 8,
+    "worst_crack_cm": 0.0
+  },
+  "after": {
+    "weights": {
+      "skull": {
+        "samples": 5020,
+        "mean": 0.98426
+      },
+      "nose": {
+        "samples": 1014,
+        "mean": 0.99997
+      },
+      "neck": {
+        "samples": 2688,
+        "mean": 1.0
+      },
+      "horns": {
+        "samples": 1020,
+        "mean": 1.0
+      },
+      "outer_left": {
+        "samples": 115,
+        "mean": 0.94305
+      },
+      "outer_right": {
+        "samples": 108,
+        "mean": 0.9538
+      }
+    },
+    "head_height": 0.87557,
+    "stitch_vertices": 5661,
+    "eye_samples": 538,
+    "in_frame": 1.0,
+    "poses": 8,
+    "worst_crack_cm": 0.0
+  },
+  "new_films": 0
+}

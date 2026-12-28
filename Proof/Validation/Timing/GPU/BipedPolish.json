@@ -1,0 +1,56 @@
+{
+  "penguin": {
+    "tracks": 51,
+    "films": 43,
+    "new_films": 0,
+    "prepack_warnings_before": 8,
+    "prepack_warnings_after": 0,
+    "before": {
+      "aim_clearance_cm": -2.3727,
+      "fire_clearance_cm": -2.2935,
+      "fire_accel_cm": 4.5204,
+      "smg_step_deg": 28.6011,
+      "smg_speed_deg_s": 1873.862,
+      "smg_accel_deg": 27.1257,
+      "swap_accel_deg": 32.9225,
+      "swap_accel_cm": 8.0183
+    },
+    "after": {
+      "aim_clearance_cm": 5.6212,
+      "fire_clearance_cm": 2.9876,
+      "fire_accel_cm": 1.9926,
+      "smg_step_deg": 15.0333,
+      "smg_speed_deg_s": 984.9422,
+      "smg_accel_deg": 15.2095,
+      "swap_accel_deg": 16.3122,
+      "swap_accel_cm": 2.9081
+    }
+  },
+  "wizard": {
+    "tracks": 51,
+    "films": 46,
+    "new_films": 0,
+    "prepack_warnings_before": 1,
+    "prepack_warnings_after": 1,
+    "before": {
+      "edges": 11000,
+      "actions": 51,
+      "crouch_low": 0.384,
+      "sprint_low": 0.486,
+      "low": 0.384,
+      "high": 1.582,
+      "peak": 5.796
+    },
+    "after": {
+      "edges": 11000,
+      "actions": 51,
+      "crouch_low": 0.458,
+      "sprint_low": 0.512,
+      "low": 0.458,
+      "high": 1.614,
+      "peak": 5.796
+    },
+    "packed_stretch_warnings_before": 1,
+    "packed_stretch_warnings_after": 0
+  }
+}

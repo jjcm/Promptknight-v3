@@ -68,6 +68,9 @@ def adjust(p,g,pos,R,s):
     return pos+shift*direction
 
 def protract(p,shoulder,goal,radius):
+    from pose import case_hinge,forward_mount
+    if forward_mount(p.a):
+        return case_hinge(p,shoulder[-1])
     clavicle='clavicle'+shoulder[-1]
     arm=p.pos(shoulder)
     rest=arm-p.at(clavicle)

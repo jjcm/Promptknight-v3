@@ -14,6 +14,69 @@ LEGS=[('frontR','shoulderR','elbowR','carpalR',1,1),
       ('backR','hipR','kneeR','hockR',-1,1),
       ('backL','hipL','kneeL','hockL',-1,-1)]
 
+def damp_tail(bend,rate,loop):
+    """Filter only jumps that remain after limiting the measured tail bend.
+
+    A foreshortened tail can rotate through the +/- pi branch of the
+    tracker. Smoothing that unbounded log first and then applying the
+    anatomical limits can still jump between the two stops in a single
+    sample. The *bounded* local bend lives in one continuous chart.
+    """
+    def speed(x):
+        r=matrices(x)
+        prior=np.roll(r,1,axis=0) if loop else np.concatenate([r[:1],r[:-1]])
+        return np.degrees(np.linalg.norm(vectors(r@prior.transpose(0,2,1)),axis=1))
+    step=speed(bend)
+    abrupt=np.flatnonzero((step>15.) & (step*rate>1250.))
+    if not len(abrupt):return bend,None
+    # The sample pair straddles each boundary. Smooth the affected
+    # neighbourhood symmetrically at all edit rates, including the wrap.
+    distance=np.abs(np.arange(len(bend))[:,None]-abrupt[None,:]+.5)
+    if loop:distance=np.minimum(distance,len(bend)-distance)
+    distance=distance.min(axis=1)
+    width=max(1.,.055*rate)
+    amount=ease((3.5*width-distance)/(1.8*width))
+    clean=mix(bend,gaussian(bend,width,loop),amount[:,None])
+    measured=speed(clean)
+    if measured.max()>=step.max():return bend,None
+    return clean,dict(samples=abrupt.tolist(),before_deg=round(float(step.max()),3),
+                      after_deg=round(float(measured.max()),3))
+
+def trunk_pitch(trunk,loop):
+    """Use horizontal reach when turning past the camera reverses signed X."""
+    pitch=-np.arctan2(trunk[:,2],trunk[:,0])
+    change=np.diff(np.r_[pitch,pitch[:1]] if loop else pitch)
+    if np.any(np.abs(change)>np.pi):
+        # An animal facing away can cross zero elevation in a single
+        # frame. Filtering +pi and -pi would make both elbows snap.
+        return -np.arctan2(trunk[:,2],np.hypot(trunk[:,0],trunk[:,1]))
+    return pitch
+
+def ease_centaur_tail(clip,r):
+    """Let a raised tail settle toward neutral as the hindquarters fold.
+
+    The root shares skin with both thighs. When they pitch back together,
+    a tail still pointing up pulls the shared surface apart. Read all three
+    directions relative to the pelvis so tipping the whole body is harmless.
+    """
+    a=clip.actor
+    if clip.name!='down' or not a.aux.get('centaur'):return
+    tail=[a.index['tail'+str(i)] for i in range(3)]
+    hips=[a.index['hip'+s] for s in 'RL']
+    pelvis=r[:,a.index['pelvis']]
+    inv=pelvis[:,None].swapaxes(-1,-2)
+    bend=vectors(inv@r[:,tail])
+    pitch=bend[:,0,1]
+    thigh=vectors(inv@r[:,hips])[:,:,1].mean(1)
+    # Close only the excess opposing pitch, preserving the filmed sweep.
+    # Give the tip a third of the root's adjustment to retain its follow-through.
+    relax=np.maximum(pitch,0.)*ease((pitch-thigh-1.)/.82)
+    if not np.any(relax):return
+    room=ease((.72+bend[:,1:,1])/.35)
+    bend[:,0,1]-=.84*relax
+    bend[:,1:,1]-=.28*relax[:,None]*room
+    r[:,tail]=pelvis[:,None]@matrices(bend)
+
 def signals(clip):
     a=clip.actor
     rows=clip.poses
@@ -37,7 +100,7 @@ def signals(clip):
     # between cameras look like a large local kink in the lumbar spine.
     # Estimate curvature across the full pelvis-to-shoulder baseline.
     trunk=p[:,a.index['chest']]-p[:,0]
-    baseline=np.stack((.45*theta[:,0],-np.arctan2(trunk[:,2],trunk[:,0]),
+    baseline=np.stack((.45*theta[:,0],trunk_pitch(trunk,clip.loop),
                        np.arctan2(trunk[:,1],trunk[:,0])),axis=1)
     baseline=softlimit(gaussian(baseline,sigma*1.35,clip.loop),-.32,.32,.12)
     if clip.name=='landing':
@@ -94,7 +157,10 @@ def signals(clip):
         vec=vectors(local)
         vec[:,0]*=.23
         vec=softlimit(smooth(vec),-.72,.72,.22)
+        vec,repair=damp_tail(vec,(len(rows)-int(not clip.loop))/clip.duration,clip.loop)
+        if repair:clip.meta.setdefault('tail_damping',{})[a.names[idx]]=repair
         r[:,idx]=r[:,0]@matrices(vec)
+    ease_centaur_tail(clip,r)
     for i,q in enumerate(rows):
         q.r=r[i].copy()
         q.fk()
@@ -114,6 +180,12 @@ def footprint(clip,p,foot,fwd,expected,fast):
     w=np.exp(-score*3.4-(d/.135)**2)
     fitted=t[phase]+np.sum(d*w)/w.sum()
     return float((expected+np.clip(periodic_delta(fitted-expected),-.109,.109))%1.)
+
+def swing_smoothing(hz,fast):
+    # The short 64-sample gallops run at up to 140 Hz. Keep about 24 ms
+    # of swing smoothing through touchdown on those clips, including the
+    # five gun carries. The planted interval remains locked in finish_leg.
+    return max(1.79,min(3.2,.024*hz)) if fast else 2.56
 
 def constrain(clip,forward,moving):
     rows=clip.poses
@@ -153,7 +225,10 @@ def constrain(clip,forward,moving):
             dates['duty'][pad]=float(duty)
             q=periodic_delta(t-phases[j])
             weight=1.-ease((abs(q)-duty*.5)/(.116 if fast else .119))
-            contact=1.-ease((abs(q)-duty*.5)/.075)
+            # During a shuffle the outside paw has to travel farther than
+            # the shoulder. Keep enough crouch through toe-off to avoid
+            # snapping the elbow straight while the pad is still planted.
+            contact=1.-ease((abs(q)-duty*.5)/(.17 if sideway else .075))
             drift=q[:,None]*stride*forward
             if sideway:center[1]+=s*.096*stride
         else:
@@ -208,16 +283,21 @@ def constrain(clip,forward,moving):
             for f,dz in zip(rows,raise_by):f.p[:,2]+=dz
             clip.meta['chest_lift_cm']=round(float(raise_by.max()),4)
     if name=='landing':feet.touch(rows,goals)
+    elif moving and sideway:drop=feet.reach_curve(rows,goals,clip.loop,2.3,max_drop=.32)
     else:drop=feet.reach_curve(rows,goals,clip.loop,1.9)
     for g in goals:
         base,hinge,end,pad=g['chain']
         d,s=g['fore'],g['side']
+        # In a centaur's gallop the filmed hock can travel well behind
+        # the planted target. Carry its signed bend into the support plane
+        # so the knee does not snap as the hoof leaves the ground.
+        transfer=moving and fast and d<0 and a.aux.get('centaur')
         for i,f in enumerate(rows):
             anchor=g['contact'][i]
             lead=np.array([-float(d),s*.128,0.])
-            pole=feet.knee_dir(f,s,base,hinge,end,lead,.37)
-            pre=blendrot(I,f.rot(base),.22)
             target=g['goal'][i]
+            pole=feet.knee_dir(f,s,base,hinge,end,lead,.37,target=target if transfer else None)
+            pre=blendrot(I,f.rot(base),.22)
             feet.two_links(f,base,hinge,end,target,pole,pre,.043-.04*anchor)
             f.point(end,g['r'][i])
             f.point(pad,g['toe'][i])
@@ -226,7 +306,7 @@ def constrain(clip,forward,moving):
         for g in goals:
             pad=g['chain'][-1]
             contact=np.abs(periodic_delta(t-dates[pad]))<=dates['duty'][pad]*.5
-            finish_leg(clip,g['chain'],g['sole'],contact,1.79 if fast else 2.56)
+            finish_leg(clip,g['chain'],g['sole'],contact,swing_smoothing(n/clip.duration,fast))
         dates['max_drop_cm']=float(-np.min(drop))
         clip.meta['contact']=dates
     return clip

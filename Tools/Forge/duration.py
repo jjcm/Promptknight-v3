@@ -14,20 +14,24 @@ def finish(kind,fraction):
     if fraction>=.936:return total-4
     return total
 
-def setup(stage,kind,adapt=True,shots=38):
+def cadence(steps):
+    # Warm two-step H3 took 777.8 s over the 44 Honey Hare films.
+    return {2:17.7,4:35.1}[steps]
+
+def setup(stage,kind,adapt=True,shots=38,*,steps=4):
     # Includes capture warm-up, the tracking pass and the final edit.
     # Some skeletons require the full landmark training session.
     big=kind in ('crawler','quadruped','radial')
     track=162+(25 if kind=='radial' else 0)
-    take=shots*35.1+95+track+finish(kind,.916)
+    take=shots*cadence(steps)+95+track+finish(kind,.916)
     full=515 if big else 440
     warm=265 if big else 225
     teach=warm if adapt else full
-    steps=(('concept',145),('mesh',133),('rig',25),('samples',15),('reader',teach))
-    for index,(name,_) in enumerate(steps):
-        if name==stage:return round(take+sum(t for _,t in steps[index:]))
+    remaining=(('concept',145),('mesh',133),('rig',25),('samples',15),('reader',teach))
+    for index,(name,_) in enumerate(remaining):
+        if name==stage:return round(take+sum(t for _,t in remaining[index:]))
 
-def batch(times,current,total,now,kind):
+def batch(times,current,total,now,kind,*,steps=4):
     # Robust to the four-second polling interval and to a slow first
     # exposure loading H3. Never infer a rate from another session.
     history=[(current,now)]
@@ -40,8 +44,9 @@ def batch(times,current,total,now,kind):
     rates=[]
     for i,(count,t) in enumerate(history[:-1]):
         for prev,at in history[i+1:-1]:
-            if count-prev>=3 and 20.<(t-at)/(count-prev)<74.:
+            # Two-step H3 is commonly faster than the old 20 s floor.
+            if count-prev>=3 and .55*cadence(steps)<(t-at)/(count-prev)<74.:
                 rates.append((t-at)/(count-prev))
-    step=statistics.median(rates) if rates else 35.1
+    step=statistics.median(rates) if rates else cadence(steps)
     warm=95 if current<total and len(history)==1 else 0
     return round((total-current)*step+warm+162+(25 if kind=='radial' else 0)+finish(kind,.916))

@@ -1,0 +1,187 @@
+{
+  "scope": "completed synthetic fixtures only",
+  "rows": [
+    {
+      "actor": "bulldog",
+      "skippedLinks": 0,
+      "bytes": 1065720243,
+      "retained": {
+        "Art": 24289715,
+        "Binds": 18215452,
+        "Concepts": 4870651,
+        "Export": 36746141,
+        "Expressions": 4412080,
+        "Portraits": 216194,
+        "Readers": 355279331,
+        "Stunts": 43367,
+        "other": 311267090,
+        "runs": 174898188,
+        "runs/cues": 60078,
+        "runs/films": 131360820,
+        "runs/ref": 4061136
+      }
+    },
+    {
+      "actor": "beetlewide",
+      "skippedLinks": 0,
+      "bytes": 873377237,
+      "retained": {
+        "Art": 24388441,
+        "Binds": 20205443,
+        "Concepts": 3084486,
+        "Export": 34561880,
+        "Expressions": 610924,
+        "Portraits": 154148,
+        "Readers": 355277739,
+        "Stunts": 37464,
+        "other": 203993384,
+        "runs": 146696710,
+        "runs/cues": 57480,
+        "runs/films": 82770945,
+        "runs/ref": 1538193
+      }
+    },
+    {
+      "actor": "mantisfold",
+      "skippedLinks": 0,
+      "bytes": 694538692,
+      "retained": {
+        "Art": 17989040,
+        "Binds": 17741455,
+        "Concepts": 2764581,
+        "Export": 26219789,
+        "Expressions": 408599,
+        "Portraits": 141368,
+        "Readers": 355277234,
+        "Stunts": 37485,
+        "other": 35311,
+        "runs": 188830161,
+        "runs/cues": 58358,
+        "runs/films": 83962928,
+        "runs/ref": 1072383
+      }
+    },
+    {
+      "actor": "crabcrest",
+      "skippedLinks": 0,
+      "bytes": 921943625,
+      "retained": {
+        "Art": 20884244,
+        "Binds": 17896991,
+        "Concepts": 1921327,
+        "Export": 29743470,
+        "Expressions": 481120,
+        "Portraits": 130815,
+        "Readers": 355280975,
+        "Stunts": 46325,
+        "other": 239635557,
+        "runs": 169273562,
+        "runs/cues": 62271,
+        "runs/films": 85248849,
+        "runs/ref": 1338119
+      }
+    },
+    {
+      "actor": "giraffeneck",
+      "skippedLinks": 0,
+      "bytes": 806329313,
+      "retained": {
+        "Art": 21819771,
+        "Binds": 19146940,
+        "Concepts": 3293437,
+        "Export": 34679412,
+        "Expressions": 3579238,
+        "Portraits": 71369,
+        "Readers": 355279376,
+        "Stunts": 43367,
+        "other": 121512643,
+        "runs": 149141264,
+        "runs/cues": 60968,
+        "runs/films": 95704854,
+        "runs/ref": 1996674
+      }
+    },
+    {
+      "actor": "jellyfishfront",
+      "skippedLinks": 0,
+      "bytes": 715214717,
+      "retained": {
+        "Art": 17663785,
+        "Binds": 18041646,
+        "Concepts": 2042586,
+        "Export": 26205792,
+        "Expressions": 1033585,
+        "Portraits": 106988,
+        "Readers": 355272443,
+        "Stunts": 25668,
+        "other": 120999815,
+        "runs": 102824369,
+        "runs/cues": 58987,
+        "runs/films": 69654997,
+        "runs/ref": 1284056
+      }
+    },
+    {
+      "actor": "wizarddrape",
+      "skippedLinks": 0,
+      "bytes": 1207353951,
+      "retained": {
+        ".npy": 134218752,
+        ".npz": 210448105,
+        "Art": 18243659,
+        "Binds": 37731546,
+        "Concepts": 3267011,
+        "Export": 29745120,
+        "Expressions": 2435781,
+        "Portraits": 132700,
+        "Readers": 355285552,
+        "Stunts": 38939,
+        "other": 187427764,
+        "runs": 134927759,
+        "runs/cues": 62675,
+        "runs/films": 91192669,
+        "runs/ref": 2195919
+      }
+    },
+    {
+      "actor": "fridgehinge",
+      "skippedLinks": 0,
+      "bytes": 877339995,
+      "retained": {
+        "Art": 15648365,
+        "Binds": 17962659,
+        "Concepts": 2798054,
+        "Export": 25607360,
+        "Expressions": 462262,
+        "Portraits": 183679,
+        "Readers": 355287700,
+        "Stunts": 38946,
+        "other": 190329037,
+        "runs": 167925656,
+        "runs/cues": 60688,
+        "runs/films": 99105926,
+        "runs/ref": 1929663
+      }
+    },
+    {
+      "actor": "snakecoil",
+      "skippedLinks": 0,
+      "bytes": 667167943,
+      "retained": {
+        "Art": 19166222,
+        "Binds": 19510544,
+        "Concepts": 1120565,
+        "Export": 30034076,
+        "Expressions": 394943,
+        "Portraits": 79573,
+        "Readers": 355292351,
+        "Stunts": 34518,
+        "other": 89754637,
+        "runs": 96714306,
+        "runs/cues": 61203,
+        "runs/films": 54369612,
+        "runs/ref": 635393
+      }
+    }
+  ]
+}

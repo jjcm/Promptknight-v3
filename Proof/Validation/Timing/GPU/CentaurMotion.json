@@ -1,0 +1,29 @@
+{
+  "centaur": {
+    "tracks": 51,
+    "films": 44,
+    "new_films": 0,
+    "prepack_warnings_before": 6,
+    "prepack_warnings_after": 2,
+    "before": {
+      "sprint_speed_deg_s": 2122.0686,
+      "sprint_accel_deg": 34.5691,
+      "carry_accel_deg": 28.6483,
+      "prop_accel_cm": 0.2067,
+      "min_face_gap_cm": 27.2364,
+      "supports": 28,
+      "max_slide_cm": 0.0058,
+      "down_p99": 2.392
+    },
+    "after": {
+      "sprint_speed_deg_s": 947.392,
+      "sprint_accel_deg": 11.2955,
+      "carry_accel_deg": 19.2263,
+      "prop_accel_cm": 0.2067,
+      "min_face_gap_cm": 27.2367,
+      "supports": 28,
+      "max_slide_cm": 0.0058,
+      "down_p99": 2.193
+    }
+  }
+}

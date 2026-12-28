@@ -4,5 +4,5 @@ FAMILIES=dict(biped='people',quadruped='paws2',ray='wings',radial='coils',hexapo
 def family(spec):
     key=spec['rig']
     if key=='crawler':
-        key={3:'hexapod',4:'arachnid',5:'arachnid'}[spec['pairs']]
+        key={2:'hexapod',3:'hexapod',4:'arachnid',5:'arachnid'}[spec['pairs']]
     return FAMILIES[key]

@@ -10,7 +10,8 @@ def label(agent,folder):
     path=folder/'acting.png'
     out=folder/'marks.json'
     identity=hashlib.sha256(path.read_bytes()).hexdigest()
-    if out.is_file() and json.loads(out.read_text()).get('photo')==identity:return
+    import portrait_cache
+    if portrait_cache.matches(out,identity):return
     image=Image.open(path).convert('RGB')
     request=[dict(type='image',image=image),dict(type='text',text='Detect mouth, tips, brows. Return tight normalized bounding boxes as JSON.')]
     try:

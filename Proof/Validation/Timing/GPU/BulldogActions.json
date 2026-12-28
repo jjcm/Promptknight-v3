@@ -1,0 +1,26 @@
+{
+  "source": "Synthetic bulldog",
+  "lanes": 2,
+  "new_films": 0,
+  "cpu_only": true,
+  "serial_s": [
+    20.3088,
+    20.9286
+  ],
+  "parallel_s": [
+    9.6415,
+    9.338
+  ],
+  "identical": {
+    "evidence": {
+      "frames": 1364,
+      "values": 15026,
+      "files": 22
+    },
+    "actions": {
+      "frames": 1364,
+      "values": 24552,
+      "files": 33
+    }
+  }
+}

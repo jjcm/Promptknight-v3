@@ -84,6 +84,29 @@ class Mallet(unittest.TestCase):
             with self.assertRaises(ValueError):review.packed(self.name,folder)
         save(original,motion)
         with self.assertRaises(ValueError):review.packed(self.name,folder)
+        self.info['windup_pitch_rad']=.7
+        self.receipt.write_text(json.dumps(source))
+        tilted=dict(motion,windup_pitch_rad=.7)
+        save(fitted,tilted)
+        with self.assertRaises(ValueError):review.packed(self.name,folder)
+        tilted['grip']=dict(grip,windup=dict(frames=61,handle_cm=.1,bell_cm=2.))
+        save(fitted,tilted)
+        with self.assertRaises(ValueError):review.packed(self.name,folder)
+        tilted['performance']=tilted['grip']['performance']=self.info['performance']
+        tilted['channel']['bytes']=len(original)
+        save(original,tilted)
+        self.assertEqual(review.packed(self.name,folder),tilted)
+        self.info['compact_grip']=True
+        self.receipt.write_text(json.dumps(source))
+        proof=dict(frames=61,handle_cm=.01,bell_cm=15.)
+        compact=dict(self.info,grip=dict(grip,compact=proof,performance=self.info['performance']),
+                     channel=dict(offset=len(header),bytes=len(original)))
+        save(original,compact)
+        self.assertEqual(review.packed(self.name,folder),compact)
+        for change in [dict(frames=60),dict(handle_cm=-.31),dict(bell_cm=0.),dict(bell_cm=float('nan'))]:
+            entry=dict(compact,grip=dict(compact['grip'],compact=dict(proof,**change)))
+            save(original,entry)
+            with self.assertRaises(ValueError):review.packed(self.name,folder)
 
     def test_mutations(self):
         for item in (self.movie,self.pkt,self.folder/'fit.npz',self.folder/'det.npz',
@@ -122,6 +145,85 @@ class Mallet(unittest.TestCase):
         for changes in [dict(badGrip=2),dict(bell=[0]),dict(handle=[-.32]),dict(maxSlip=float('nan')),
                         dict(minFloor=0),dict(maxJointStep=42),dict(travel=20),dict(impact=2),dict(loopDelta=.1)]:
             self.assertFalse(review.quality(dict(self.info,strikes=[dict(self.row,**changes)])))
+
+    def test_raised_helmet_clearance_only(self):
+        from unittest.mock import patch
+        import hammer_motion
+        samples=[hammer_motion.windup_pitch(frame) for frame in range(61)]
+        self.assertEqual(max(samples),.7)
+        self.assertEqual(samples[:2]+samples[25:],[0.]*38)
+        self.assertLess(max(abs(a-b) for a,b in zip(samples,samples[1:])),.15)
+        row=dict(self.row,bell=[-6.6,'head',16],handle=[-1.5,'head',14],badGrip=8)
+        first=dict(self.info,rig='biped',strikes=[row])
+        self.assertTrue(review.head_obstruction(first))
+        self.assertFalse(review.head_obstruction(dict(first,rig='quadruped')))
+        for change in (dict(bell=[-1.,'head',25]),dict(bell=[-7.01,'head',16]),dict(bell=[-3.,'chest',16]),
+                       dict(bell=[float('nan'),'head',16]),dict(handle=[-.45,'chest',12]),
+                       dict(handle=[-.45,'head',32]),dict(handle=[-2.2,'elbowL',12]),
+                       dict(maxSlip=1.),dict(minFloor=.5),dict(impact=2.),dict(maxJointStep=45.)):
+            self.assertFalse(review.head_obstruction(dict(first,strikes=[row,dict(row,**change)])))
+        cuff=dict(first,strikes=[dict(self.row,handle=[-.6,'elbowL',37],badGrip=4)])
+        ok=dict(first,strikes=[self.row])
+        calls=[]
+        def run(*rows):
+            calls.clear()
+            def measure(*args,**kwargs):
+                calls.append((kwargs.get('windup'),kwargs.get('cuffs'),kwargs.get('support_roll')))
+                return rows[len(calls)-1]
+            with patch('hammer_clear.measure',measure):
+                return review.quality(review.measure_grip(self.name,self.take))
+        self.assertTrue(run(first,cuff,ok))
+        self.assertEqual(calls,[(None,None,None),(True,None,None),(True,('L',),.10)])
+        self.assertFalse(run(first,cuff,cuff))
+        self.assertTrue(run(first,ok))
+        self.assertEqual(len(calls),2)
+        self.assertFalse(run(first,first))
+        self.assertEqual(len(calls),2)
+
+    def test_compact_grip_never_masks_a_different_problem(self):
+        from unittest.mock import patch
+        def test(*rows):
+            hits=set()
+            seen=[]
+            def check(actor,take,limit,save,conflicts,**kw):
+                self.assertEqual((actor,take,limit,save),(self.name,self.take,180000,True))
+                self.assertFalse(conflicts)
+                conflicts.add(len(seen))
+                seen.append(kw.get('support_roll'))
+                return dict(self.info,rig='biped',strikes=[rows[len(seen)-1]])
+            with patch('hammer_clear.measure',check):
+                review.measure_grip(self.name,self.take,hits)
+            self.assertEqual(hits,{len(seen)-1})
+            return seen
+        cuff=dict(self.row,handle=[-.7,'elbowL',9],badGrip=3)
+        self.assertEqual(test(cuff,cuff,cuff,self.row),[None,None,.45,.10])
+        self.assertEqual(test(cuff,cuff,self.row),[None,None,.45])
+        self.assertEqual(test(cuff,cuff,dict(cuff,impact=1.)),[None,None,.45])
+        self.assertEqual(test(cuff,dict(cuff,handle=[-.4,'elbowR',3])),[None,None])
+        self.assertEqual(test(self.row),[None])
+
+    def test_opposed_grip_requires_two_measured_sleeves(self):
+        from unittest.mock import patch
+        primary=dict(self.row,handle=[-1.45,'elbowR',24],badGrip=6)
+        def attempt(*,both=True,retry=primary,last=None):
+            calls=[]
+            def measure(actor,take,limit,save,conflicts,**kw):
+                self.assertEqual((actor,take,limit,save),(self.name,self.take,180000,True))
+                calls.append(kw)
+                row=(primary,retry,last or self.row)[len(calls)-1]
+                return dict(self.info,rig='biped',strikes=[row],both_cuffs=both)
+            with patch('hammer_clear.measure',measure):
+                result=review.measure_grip(self.name,self.take)
+            self.assertEqual(calls[:2],[{},dict(cuffs=('R',))])
+            if len(calls)>2:self.assertEqual(calls[2:], [dict(cuffs=('L','R'),compact=True)])
+            return len(calls),review.quality(result)
+        self.assertEqual(attempt(),(3,True))
+        self.assertEqual(attempt(last=primary),(3,False))
+        self.assertEqual(attempt(both=False),(2,False))
+        self.assertEqual(attempt(retry=self.row),(2,True))
+        for extra in (dict(minFloor=.5),dict(impact=2.),dict(maxSlip=1.),dict(bell=[-.1]),
+                      dict(handle=[-.6,'head',8]),dict(handle=[-2.3,'elbowR',8])):
+            self.assertEqual(attempt(retry=dict(primary,**extra)),(2,False))
 
 
 if __name__=='__main__':unittest.main()

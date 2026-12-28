@@ -1,0 +1,50 @@
+{
+  "case": "bulldog",
+  "training_set_pairs": 2016,
+  "validation_pairs": 135,
+  "test_pairs": 192,
+  "joints": 27,
+  "measurements_per_model": 10368,
+  "early_passes": 0,
+  "full_backbone_passes": 4,
+  "eligible_for_replay": true,
+  "units": "camera layout pixels",
+  "test": "disjoint weighted poses, full precision CPU",
+  "new_films": 0,
+  "schedules": {
+    "reference": {
+      "early_edge": 448,
+      "full_edge": 448,
+      "passes": 9,
+      "selected_pass": 8,
+      "fit_seconds": 254.366,
+      "validation_p95": 9.175,
+      "validation_goal": false,
+      "probes": {
+        "front": 3.9985,
+        "side": 2.5952,
+        "p95": 9.4018,
+        "feet_p95": 7.0991,
+        "face_p95": 6.1008,
+        "worst_joint_mean": 5.8015
+      }
+    },
+    "late_six": {
+      "early_edge": 448,
+      "full_edge": 448,
+      "passes": 9,
+      "selected_pass": 8,
+      "fit_seconds": 214.988,
+      "validation_p95": 9.1293,
+      "validation_goal": false,
+      "probes": {
+        "front": 3.9655,
+        "side": 2.6142,
+        "p95": 9.5182,
+        "feet_p95": 7.1607,
+        "face_p95": 5.9179,
+        "worst_joint_mean": 5.7537
+      }
+    }
+  }
+}

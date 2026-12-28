@@ -71,6 +71,58 @@ def stationary(design,kind):
     design=re.sub(r'\b(?:curled|wrapped|coiled) around (?:the |its )?(?:hind ?legs|hindquarters|paws|feet)\b','curled out behind the body',design,flags=re.I)
     return design
 
+def hoofed(text):
+    return bool(re.search(r'\b(?:hooves|hoofs?|centaur|giraffe|horse|pony|elk|zebra|deer)\b',text,re.I)
+                and not re.search(r'\b(?:paws?|pawed)\b',text,re.I))
+
+def human_centaur(text):
+    # Preserve explicitly masked, animal-headed and multi-headed designs.
+    return bool(re.search(r'\bcentaur\b',text,re.I) and four_legs(text) and
+                re.search(r'\bhuman (?:upper )?(?:body|torso)\b',text,re.I) and
+                re.search(r'\b(?:two|2) arms\b',text,re.I) and
+                not re.search(r'\b(?:heads?|headed|faces?|faced|mask(?:ed)?|visor|helmet(?:ed)?|muzzle|snout|faceless|blindfold(?:ed)?)\b',text,re.I))
+
+
+CENTAUR=('One classical centaur with a single human head, a human face and a short human neck. '
+         'The upright human upper torso has two shoulders and two arms. '
+         'The waist joins directly to the front of the four-legged lower body. '
+         'The back extends behind the waist to the rump. '
+         'One continuous figure from crown to each of the four hooves. '
+         'Both arms are visible beside the chest. All four hooves are flat on the ground with white gaps between them. ')
+
+
+def centaur_arms(text):
+    if re.search(r'\b(?:fists?|gloves?|hands?|amputee|stumps?|fingers?|gauntlets?|prosthe\w*|'
+                 r'petals?|claws?|talons?|tentacles?|hooks?|crossed|folded|sleeves?)\b',text,re.I):
+        return CENTAUR
+    # The generic quadruped caption occasionally ends both arms at the
+    # upper arm. Explicit wrists and paired fists preserve the silhouette.
+    cuffs=('Each hand wears a matching sculpted armored gauntlet. '
+           if re.search(r'\barmou?r\b',text,re.I) else '')
+    return (CENTAUR+'Two complete human arms hang down at the sides with elbows slightly bent. '
+            'Each forearm continues into a thick wrist and a clearly visible closed fist beside the waist. '
+            +cuffs+'Show the rounded knuckles and the curled thumb on each fist. ')
+
+
+def animal_view(text,view):
+    if human_centaur(text):
+        # Generic game-animal text introduces an extra horse head or
+        # turns the upper torso into a rider sitting on the back.
+        return centaur_arms(text)+view.removeprefix(CASTING['quadruped']).replace('paws','hooves')
+    if not hoofed(text):return view
+    view=re.sub(r'\bpaws\b','hooves',view,flags=re.I)
+    if re.search(r'\bgiraffe\b',text,re.I):
+        view+=(' Long natural upright neck above four long separated legs. '
+               'Show all four distinct hooves, front and rear on the ground. '
+               'If dressed the costume follows the horizontal animal torso.')
+    if (re.search(r'\bcentaur\b',text,re.I) and four_legs(text) and
+            re.search(r'\bhuman (?:upper )?(?:body|torso)\b',text,re.I)):
+        view+=(' One centaur. A clothed human upper torso rises upright from the front shoulders '
+               'of the horizontal horse body. Show the whole figure from head to hooves. '
+               'Keep both arms clear of the four long legs. Leave clear white gaps between '
+               'all four planted hooves, with the tail behind the rear pair.')
+    return view
+
 CASTING={
     "biped": ("A sculpted stylized game hero with crisp, readable costume panels, a strong silhouette "
               "and a solid head shape. Keep the specified anatomy and accessories. "
@@ -86,10 +138,40 @@ CASTING={
     "radial": ("A clean solid sculpt with eight equally large arms in an open symmetrical star. Four clearly separated "
                "arms to the right and four to the left. Each slopes down before curling up at the very end. "),
 }
+WING_SHAPE=("The only upper limbs are a single pair of short, rounded feathered wings. "
+            "Each wing emerges directly from the side of the breast and ends in one fan of rounded feather tips.")
+
+
+def short_wings(text):
+    """A walking bird's wingtips serve as grips. Keep intentional arms or flight."""
+    if re.search(r'\b(?:arms?|hands?|fingers?|thumbs?|mittens?|gloves?|extra|additional|missing|'
+                 r'without|no|not|wingless|fly|flying|airborne|tucked|folded|closed|eyeless|blind|'
+                 r'sleeves?|armou?r|helmet|robot|android|prosthetic|human|chicken wings)\b',text,re.I):
+        return False
+    bird=r'\b(?:hens?|chickens?|roosters?|chicks?|ducklings?|ducks?|owls?|puffins?|penguins?|parrots?)\b'
+    wings=r'\b(?:tiny|short|stubby|small|little)(?: [a-z-]+){0,4} wings\b'
+    return bool(re.search(bird,text,re.I) and re.search(wings,text,re.I))
+
+
+def fan_pose(variant):
+    pose=("The wing tips reach gently outward, slightly below the shoulders.",
+          "Broad short wings stretch diagonally downward to either side of the breast.",
+          "Each wing has three broad feather tips curved into a loose C, reaching out to the side.")[variant]
+    return ("Front view, centered, looking straight into the camera. Both feet on the same level, legs apart. "
+            "The two wings open symmetrically. "+pose+
+            " A visible band of white separates each feather fan from the side of the body. "
+            "The feathers make a continuous sculpted surface. Clear eyes with distinct bright highlights. ")
+
+
 def drawing(spec,view,variant=0):
     kind=spec['rig']
     desc=spec["prompt"].strip().rstrip('.')
-    if kind=="biped":
+    if kind=='biped' and desc.endswith(WING_SHAPE.rstrip('.')):
+        # Human hand and finger directions add a second pair of arms to
+        # a compact bird. Keep the same three candidates and camera.
+        shape="Single sculpted character. Bold feather shapes and a clean silhouette."
+        view=fan_pose(variant)
+    elif kind=="biped":
         special=re.search(r"\b(?:pincers?|clamps?|claws?|hooks?|mittens?|flippers?|paws?|closed fists?|hooves|fins?)\b",desc,re.I)
         if variant==2 and not special:
             view=view.replace("Hands relaxed in loose fists.",
@@ -134,6 +216,25 @@ def anatomic_caption(doc,design,kind):
     # An image expansion can turn a hat on an octopus into an entire human
     # costume with boots. Preserve the selected design and the lighting, but
     # remove invented human anatomy before paying for any reconstruction.
+    if kind=='biped' and design.endswith(WING_SHAPE):
+        compose=doc.get('compositional_deconstruction',{})
+        hands=r'\b(?:human|arms?|sleeves?|fingers?|thumbs?|hands?|palms?|fists?|gloves?)\b(?!-painted)'
+        if re.search(hands,str(doc.get('high_level_description','')),re.I):
+            doc['high_level_description']='A single walking bird in front view.'
+        for obj in compose.get('elements',[]) if isinstance(compose,dict) else ():
+            if (isinstance(obj,dict) and obj.get('type')=='obj'
+                    and re.search(hands,str(obj.get('desc','')),re.I)):
+                obj['desc']=design+' '+fan_pose(2)
+        return
+    if kind=='quadruped' and human_centaur(design):
+        # Reassert the requested anatomical boundary in both parts of
+        # the image brief. Leave the camera, materials and background alone.
+        compose=doc.get('compositional_deconstruction',{})
+        for obj in compose.get('elements',[]) if isinstance(compose,dict) else ():
+            if isinstance(obj,dict) and obj.get('type')=='obj' and isinstance(obj.get('desc'),str):
+                obj['desc']=centaur_arms(design)+obj['desc']
+                break
+        return
     if kind!='radial':return
     def misplaced(value):
         words=r"\b(boot|foot|feet|pant|legging|human legs?|tunic|sneaker|shoe|shorts|jeans|trouser|knee|waistband)s?\b"
@@ -163,6 +264,7 @@ def enriched(caption,design,kind=None):
     style=CASTING.get(kind,'')
     if kind=='quadruped':
         doc=remove_motion(doc)
+        style=animal_view(design,style)
         compose=doc.get('compositional_deconstruction',{})
         if isinstance(compose,dict):
             compose['background']='Flat uniform pure white with even diffuse light coming from all sides. No shadow beneath the feet.'
@@ -182,10 +284,99 @@ def remove_motion(value):
     if isinstance(value,list):return [remove_motion(v) for v in value]
     return stationary(value,'quadruped') if isinstance(value,str) else value
 
+DESCRIPTORS=r'(?:[ -]+(?!(?:arms|and|or|with|without|legs|feet|no)\b)[a-z]{2,15}){0,3}[ -]+'
+PAIR=r'\b(?:2|two)'+DESCRIPTORS
+LEG_PAIR=PAIR+r'(?:legs|legged|feet)\b'
+ARM_PAIR=PAIR+r'(?:arms|flippers|wings)\b'
+FOUR_LEGS=r'\b(?:4|four)'+DESCRIPTORS+r'(?:legs|legged|paws|hooves|feet)\b'
+
+def four_legs(text):
+    # A tuxedo and a long upright neck can suggest a standing mascot.
+    # A walking description in both texts takes priority over the outfit.
+    clean=re.sub(r'\b(?:no|without)\s+(?:visible )?(?:weapon|gun|accessor)\w*', '',text,flags=re.I)
+    conflict=r'\b(?:no|not|without|never|missing|floating|flying|biped|winged|airborne|instead|extra|mantis|insect|spider|crab|statuette|riding|rides|rider)\b'
+    return bool(re.search(FOUR_LEGS,clean,re.I) and not re.search(conflict,clean,re.I)
+                and not re.search(LEG_PAIR,clean,re.I))
+
+def stance_note(text):
+    # A named appliance or a bird can bias the classifier toward a floating
+    # silhouette even when the player explicitly describes walking feet.
+    # Give the classifier that context. Never consume a submitted rig label.
+    if four_legs(text):
+        return (" Preserve a four-legged animal's natural walking stance even if wearing clothes. "
+                "Four planted hooves or paws require a quadruped. A bow tie or jacket does not "
+                "imply a humanoid body. Preserve the exact number of hooves and legs.")
+    if not re.search(LEG_PAIR,text,re.I):return ''
+    if re.search(r'\b(?:no|without|never|missing|flying|tucked|floating|winged|hovering|airborne)\b',text,re.I):return ''
+    return (" Pay special attention to the requested leg count. A character standing on two legs "
+            "with two arms, flippers or wings is a biped, even for a walking object or bird. "
+            "Preserve those limbs and feet in the design. Do not make a walking object hover.")
+
+def walking_object(original,design):
+    # A floating-object label can disagree with the model's own design.
+    # Resolve only explicit paired legs AND arms confirmed in both texts.
+    # Ignore the legacy body field and never infer legs out of an arm count.
+    return bool(stance_note(original) and all(re.search(pattern,text,re.I)
+        for pattern in (LEG_PAIR,ARM_PAIR) for text in (original,design)))
+
+BIRD_FACE=('Behind the clear helmet, bright cheeks frame a distinct natural beak. '
+           'Both round eyes stand out against pale feather patches, with a bright catchlight on each pupil. '
+           'The glass is crystal clear across the face, with reflections confined to the rim.')
+
+
+def beaked_visor(original,design):
+    """Match an actual bird in clear headgear. Keep custom faces untouched."""
+    bird=r'\b(?:penguin|puffin|owl|parrot|toucan|cockatiel|cockatoo|macaw|mallard|duckling|raven|crow|magpie|eagle|chickadee|flamingo|kingfisher|hummingbird|robin|goose|chicken)\b'
+    glass=(r'\b(?:clear|transparent|see[ -]through)(?:[ -]+(?:bubble|glass|round|dome|space|'
+           r'pressure|astronaut|protective|flight)){0,3}[ -]+(?:helmet|visor)\b')
+    subject=re.search(bird,original,re.I)
+    depicted=re.search(bird,design,re.I)
+    if not subject or not depicted or subject[0].lower()!=depicted[0].lower():return False
+    if not all(re.search(glass,text,re.I) for text in (original,design)):return False
+    if any(re.search(r'\b(?:with|holding|carrying|beside|wearing|visor|helmet|decorated)\b',prefix,re.I)
+           for prefix in (original[:subject.start()],design[:depicted.start()])):return False
+    special=(r'\b(?:darkened|tinted|reflective|frosted|opaque|hidden|closed|covered|empty|blind|blindfold(?:ed)?|'
+             r'eyeless|faceless|beakless|headless|mask(?:ed)?|skull|robot(?:ic)?|cyborg|cyclops|one eye|skeleton|'
+             r'patch|goggles|sunglasses|ornament|rider|costume|logo|pattern|print|stickers?|decorated|human)\b')
+    if re.search(special,original+' '+design,re.I):return False
+    custom=r'\b(?:eyes?|eyed|face[ds]?|heads?|beaks?|bills?|feathers?|plumage|cheeks?|markings?|no|not|without|except|instead)\b'
+    if re.search(custom,original,re.I):return False
+    # Generated additions such as "no weapons or tools" are unrelated.
+    missing=r'\b(?:no|not|without|instead of)\b(?:[ -]+\w+){0,3}[ -]+(?:eyes?|beak|head|face|visor|helmet|bill)\b'
+    return not re.search(missing,design,re.I)
+
+
+def clear_helmet(original,design):
+    # Dark eyes can vanish into dark feathers under glass during texturing.
+    if BIRD_FACE in design or not beaked_visor(original,design):return design
+    return design.rstrip().rstrip('.')+'. '+BIRD_FACE
+
+
+def rank_focus(spec):
+    """Additional anatomical cues for an existing text-only plate comparison."""
+    original=spec.get('original') or ''
+    design=spec.get('prompt') or ''
+    if spec['rig']=='quadruped' and human_centaur(original) and human_centaur(design):
+        return (' Prefer a single centaur with one human head and two arms directly above the front hooves.'
+                ' Penalize a horse head in addition to or replacing the human head, and a separate rider.')
+    if spec['rig']=='biped' and beaked_visor(original,design):
+        return (' Prefer a transparent helmet with two distinct eyes and a clear beak.'
+                ' Penalize a dark mirrored visor or an empty helmet.')
+    return ''
+
+
+def solid_material(original,design):
+    # The caster can add a glass wall in front of the face. TRELLIS then
+    # has two competing depths for the eyes. Preserve requested materials.
+    if re.search(r'\b(?:transparent|translucent|glass|crystal|see.through|clear|gelatinous)\b',original,re.I):
+        return design
+    return re.sub(r'\b(?:translucent|transparent|see[ -]through)( glow)?\b',
+                  lambda m:'opaque satin finish' if m[1] else 'opaque',design,flags=re.I)
+
 def choose(agent,request,reference=None):
     # Derive anatomy from the submitted character and any reference, even
     # when resuming a legacy job that still has a body preference field.
-    system=INSTRUCTIONS
+    system=INSTRUCTIONS+stance_note(request['prompt'])
     desc=json.dumps(request["prompt"],ensure_ascii=False)
     items=[dict(type="text",text="Character description: "+desc)]
     if reference is not None:
@@ -204,7 +395,15 @@ def choose(agent,request,reference=None):
     if not name:name="Rookie"
     index={'small':0,'tall':2}.get(cast.get('size'),1)
     design=preserve(agent,request['prompt'],' '.join(cast['design'].split())[:552])
+    if kind in ('hover','biped') and four_legs(request['prompt']) and four_legs(design):
+        kind='quadruped'
     design=stationary(design,kind)
+    if kind=='hover' and walking_object(request['prompt'],design):kind='biped'
+    if kind=='hover' and reference is None:design=solid_material(request['prompt'],design)
+    if kind=='biped' and reference is None:
+        design=clear_helmet(request['prompt'],design)
+        if short_wings(request['prompt']):
+            design=stationary(request['prompt'],kind).strip().rstrip('.')+'. '+WING_SHAPE
     if len(design)<4:raise ValueError("Empty description")
     details={}
     if kind=='ray':
@@ -214,8 +413,11 @@ def choose(agent,request,reference=None):
             details=dict(winged=True,span=(192,224,262)[index])
     if kind=='crawler':
         import crawler_brief
-        design=crawler_brief.refine(request['prompt'],design)
+        design=crawler_brief.refine(request['prompt'],design,reference=reference is not None)
         details=dict(pairs=crawler_brief.pairs(request['prompt'],design))
+        if crawler_brief.four_feet(dict(id=request['id'],original=request['prompt'])):
+            details['pairs']=2
+            design=request['prompt']
     return dict(id=request['id'],rig=kind,**details,name=name,height=SIZES[kind][index],prompt=design,
                 seed=10000+int(request['id'][1:9],16)%100000000,original=request["prompt"])
 

@@ -12,9 +12,10 @@ def names(side):
     return ['clawBase'+side,'clawElbow'+side,'claw'+side]
 
 
-def choose(chains):
+def choose(chains,*,four_feet=False):
     # Each joint is expressed in units of total model height.
-    if len(chains) not in (8,10,12):raise ValueError('Expected six, eight or ten feet plus a pair of claws')
+    if len(chains) not in ((6,) if four_feet else (8,10,12)):
+        raise ValueError('Unexpected number of supports for a raised pair')
     pairs=len(chains)//2
     ends=np.asarray([arm[-1] for arm in chains],float).reshape(pairs,2,3)
     if not np.isfinite(ends).all():raise ValueError('Non-finite tips')
@@ -97,6 +98,15 @@ def channels(base,current):
     # output channels for every joint, including all ten walking pads.
     if len(base) not in (24,30) or len(set(base))!=len(base):
         raise ValueError('Unexpected crawler base reader')
+    if len(base)==len(current)==24 and 'clawR' in current:
+        # A mantis has six chains in the same volume as a beetle. Start
+        # both pincers at the anterior row. Transfer the other four legs
+        # to the middle and rear rows without reusing any channel.
+        limbs=[part+str(j)+s for j in range(3) for s in 'RL' for part in ('coxa','knee','pad')]
+        if (list(base[4:22])!=limbs or
+                list(current)!=list(base[:16])+names('R')+names('L')+list(base[-2:])):
+            raise ValueError('Unexpected four-foot crawler reader layout')
+        return [*range(4),*range(10,22),*range(4,10),22,23]
     initial={}
     if len(base)==30 and 'pad4R' in current:
         initial={name+'4'+s:name+'3'+s for s in 'RL' for name in ('coxa','knee','pad')}
@@ -106,6 +116,74 @@ def channels(base,current):
             [k for k in current if k not in initial]!=list(base) or set(current)!=set(base)|set(initial)):
         raise ValueError('Unexpected extended crawler reader layout')
     return [list(base).index(initial.get(k,k)) for k in current]
+
+
+def safe_forearms(clip):
+    """Keep unsupported forearms on their side of the face and clear of the floor."""
+    a=clip.actor
+    if (a.aux.get('pairs')!=2 or 'claws' not in a.aux or 'sockets' in a.aux['claws']):return
+    from pose import ry
+    import feet,timing
+    from inspect_motion import vertices
+    m=a.surface()
+    frames=clip.poses
+    sigma=np.clip(.035*(len(frames)-int(not clip.loop))/clip.duration,1.5,4.)
+    smooth=lambda correction:-feet.smoother_min(-correction,sigma,clip.loop,centered=True)
+    for s,sign in (('R',1),('L',-1)):
+        p,r=clip.matrices()
+        joints=np.array([a.index[k] for k in names(s)])
+        root,bend,tip=joints
+        shell=r[:,0]
+        local=shell[:,None].swapaxes(-2,-1)@r[:,joints]
+        # On a fast exchange the two tips can trade screen positions.
+        # Attenuate only crossed poses towards the measured rest spread.
+        reach=sign*(a.p[tip,1]-a.p[0,1])
+        if reach<.12*a.h:raise ValueError('Unclear forearm spread')
+        def side(rot):
+            q=a.rel[root]+rot[:,0]@a.rel[bend]+rot[:,1]@a.rel[tip]
+            return sign*q[:,1]
+        opened=np.zeros(len(p))
+        if side(local).min()<.27*reach:
+            vector=timing.vectors(local)
+            lo,hi=np.zeros(len(p)),np.ones(len(p))
+            for _ in range(9):
+                mid=(lo+hi)*.5
+                ok=side(timing.matrices(mid[:,None,None]*vector))>=.58*reach
+                lo=np.where(ok,mid,lo)
+                hi=np.where(ok,hi,mid)
+            opened=smooth(np.where(side(local)<.58*reach,1.-lo,0.))
+            if opened.max()>.88:raise ValueError('Unresolved overlapping forearms')
+            moved=shell[:,None]@timing.matrices((1.-opened[:,None,None])*vector)
+            for i in np.flatnonzero(opened):
+                frames[i].r[joints]=moved[i]
+                frames[i].fk()
+            p,r=clip.matrices()
+        # Pitch about the root of the free branch. The position of the
+        # attached shoulder and the measured elbow bend are preserved.
+        use=(np.isin(m['joints'],joints)*m['weights']).sum(1)>.5
+        ids=np.flatnonzero(use)
+        if not len(ids):raise ValueError('Missing forearm support')
+        points=vertices(a,p,r,ids)
+        low=points[:,:,2]
+        raised=np.zeros(len(p))
+        if low.min()<.3:
+            dx=points[:,:,0]-p[:,root,None,0]
+            wanted=np.where((low<.4)&(dx>.15*a.h),(.45-low)/np.maximum(dx,.15*a.h),0.)
+            raised=smooth(wanted.max(1))
+            if raised.max()>.22:raise ValueError('Unresolved forearm floor contact')
+            if low.min()<-.06 and not raised.max():
+                # A folded point directly beneath the hinge has no safe
+                # lever arm. A zero correction must not count as success.
+                raise ValueError('Forearm below hinge cannot clear floor contact')
+            for i in np.flatnonzero(raised):
+                frames[i].r[joints]=ry(-raised[i])@frames[i].r[joints]
+                frames[i].fk()
+        if raised.max() or opened.max():
+            p,r=clip.matrices()
+            spread=sign*np.einsum('tj,tj->t',r[:,0,:,1],p[:,tip]-p[:,0])
+            if spread.min()<=0. or vertices(a,p,r,ids)[:,:,2].min()<-.06:
+                raise ValueError('Forearm clearance failed')
+            clip.meta.setdefault('forearms',{})[s]=dict(blend=float(opened.max()),pitch=float(raised.max()))
 
 
 def reference(p,phase,walk,idle,air,crouch,pitch,kick):

@@ -10,7 +10,6 @@ import gc
 import json
 import os
 from pathlib import Path
-import runpy
 import select
 import shutil
 import sys
@@ -20,6 +19,7 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import filmwire as wire
+import lens_loader
 import process
 from h3session import STAGE
 
@@ -52,7 +52,7 @@ def private():
                 os.chdir(before)
 
 
-def warm():
+def warm(*, placement=True):
     """Load the same local weights and attention settings as production.
 
     H3 supports a queue ending in a stop marker. Start with that marker in
@@ -67,7 +67,7 @@ def warm():
     marker.touch()
     sys.path.insert(0, str(STAGE.parent))
     sys.argv = [str(STAGE)]
-    return runpy.run_path(str(STAGE), run_name='__main__')
+    return lens_loader.run_stage(STAGE, wire.steps(), placement=placement)
 
 
 def take(engine, cue, image):

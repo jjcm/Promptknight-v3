@@ -1,0 +1,92 @@
+{
+  "subject": "refrigerator",
+  "sameSculpt": true,
+  "identicalCameraAndReaderResults": 36,
+  "supplemental": {
+    "hammer": 1,
+    "travel": 3
+  },
+  "selectedFilms": 40,
+  "originalRetakes": 3,
+  "tracks": 51,
+  "extraTakes": 0,
+  "repair": {
+    "removed_triangles": 5103,
+    "added_triangles": 3365,
+    "occupied_gap_faces": 1459,
+    "original_vertices": 44910,
+    "final_vertices": 43436,
+    "preserved_vertices": 41648,
+    "turn_limit_deg": 12.0,
+    "prefitWarnings": [
+      {
+        "track": "down",
+        "value": 0.433,
+        "metric": "compressed_edge_p01",
+        "review": 0.45,
+        "limit": 0.27
+      }
+    ],
+    "package": {
+      "decoderAgrees": true,
+      "edges": 11000,
+      "poses": 1071,
+      "tracks": 51,
+      "warnings": [],
+      "blockers": [],
+      "minimumP01": {
+        "value": 0.52,
+        "track": "down"
+      },
+      "maximumP99": {
+        "value": 2.262,
+        "track": "sniper"
+      },
+      "crouchP99": 2.224
+    }
+  },
+  "before": {
+    "frames": 4953,
+    "panelSamples": 718,
+    "vertices": 44910,
+    "triangles": 69341,
+    "rmsFromFlatCm": {
+      "median": 1.37062,
+      "p95": 2.68214,
+      "peak": 5.85334
+    },
+    "relativeTurnDeg": {
+      "median": 23.53218,
+      "p95": 52.54717,
+      "peak": 71.07643
+    },
+    "downEdges": 111203,
+    "downSamples": 21,
+    "downP01": 0.4258,
+    "downP99": 1.6851,
+    "shoulderMaxRatio": 2.6951,
+    "swapPeakDegPerStepSquared": 17.2016
+  },
+  "after": {
+    "frames": 4953,
+    "panelSamples": 718,
+    "vertices": 43436,
+    "triangles": 67603,
+    "rmsFromFlatCm": {
+      "median": 0.40815,
+      "p95": 0.89435,
+      "peak": 1.35332
+    },
+    "relativeTurnDeg": {
+      "median": 10.8927,
+      "p95": 11.89952,
+      "peak": 11.98657
+    },
+    "downEdges": 108215,
+    "downSamples": 21,
+    "downP01": 0.5295,
+    "downP99": 1.7493,
+    "shoulderMaxRatio": 3.0003,
+    "swapPeakDegPerStepSquared": 22.5219
+  }
+}

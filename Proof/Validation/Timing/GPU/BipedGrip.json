@@ -1,0 +1,131 @@
+{
+  "starter": {
+    "actors": 15,
+    "hz": [
+      24,
+      30,
+      45,
+      60,
+      90,
+      120
+    ],
+    "exchange": {
+      "weapons": 5,
+      "profiles": 1,
+      "sequences": 450,
+      "frames": 332100,
+      "peaks": {
+        "grip_max_cm": 0.0001,
+        "joint_max_deg": 69.8916,
+        "root_max_cm": 16.823,
+        "plant_p95_cm": 0.0191,
+        "swap_max_deg": 69.892
+      },
+      "failures": 0
+    },
+    "ledge": {
+      "heights_cm": [
+        162,
+        230,
+        102
+      ],
+      "frames": 20895,
+      "vertices": 1563723294,
+      "palm_gap_cm": {
+        "steer": {
+          "count": 19020,
+          "mean_cm": 0.0,
+          "p95_cm": 0.0,
+          "maximum_cm": 0.0
+        },
+        "climb": {
+          "count": 2850,
+          "mean_cm": 0.228,
+          "p95_cm": 0.4,
+          "maximum_cm": 0.67
+        }
+      },
+      "failures": 0
+    }
+  },
+  "wizard": {
+    "case": "wizard",
+    "before": {
+      "exchange": {
+        "matrix_frames": 177120,
+        "combinations": 240,
+        "failed": 1,
+        "overall_max_deg": 91.6893,
+        "swap_scenarios": 30,
+        "swap_max_deg": 91.689,
+        "step_max_deg": 91.6893,
+        "grip_max_cm": 0.0
+      },
+      "ledge": {
+        "heights_cm": [
+          162,
+          230,
+          102
+        ],
+        "frames": 1393,
+        "vertices": 121430596,
+        "palm_gap_cm": {
+          "steer": {
+            "count": 1268,
+            "mean_cm": 0.0,
+            "p95_cm": 0.0,
+            "maximum_cm": 0.0
+          },
+          "climb": {
+            "count": 190,
+            "mean_cm": 0.347,
+            "p95_cm": 0.63,
+            "maximum_cm": 3.02
+          }
+        },
+        "failed": 3,
+        "missed_heights_cm": [
+          102
+        ]
+      }
+    },
+    "after": {
+      "exchange": {
+        "matrix_frames": 177120,
+        "combinations": 240,
+        "failed": 0,
+        "overall_max_deg": 71.265,
+        "swap_scenarios": 30,
+        "swap_max_deg": 68.501,
+        "step_max_deg": 68.5015,
+        "grip_max_cm": 0.0
+      },
+      "ledge": {
+        "heights_cm": [
+          162,
+          230,
+          102
+        ],
+        "frames": 1393,
+        "vertices": 121430596,
+        "palm_gap_cm": {
+          "steer": {
+            "count": 1268,
+            "mean_cm": 0.0,
+            "p95_cm": 0.0,
+            "maximum_cm": 0.0
+          },
+          "climb": {
+            "count": 190,
+            "mean_cm": 0.29,
+            "p95_cm": 0.55,
+            "maximum_cm": 1.69
+          }
+        },
+        "failed": 0,
+        "missed_heights_cm": []
+      }
+    },
+    "new_films": 0
+  }
+}

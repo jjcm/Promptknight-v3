@@ -35,6 +35,36 @@ class CameraJobs(unittest.TestCase):
         receipt.with_suffix('.mp4').write_bytes(b'x'*9000)
         receipt.write_text(json.dumps(dict(footage.take_name(cue),steps=4,**extra)))
 
+    def test_resume_only_the_missing_weapon_pass(self):
+        import numpy as np
+        cue=self.shot('rifle')
+        self.write(cue)
+        source=self.home/'clips'/'rifle'
+        source.mkdir(parents=True)
+        dst,labels=stream_solve.targets(cue)
+        dst.mkdir()
+        film=footage.digest(self.home/'films'/'rifle.mp4')
+        state=lambda:stream_solve.resume(cue,'camera',film)
+        self.assertEqual(state(),'track')
+        uv=np.zeros((124,5,2))
+        np.savez(source/'det.npz',front_uv=uv,side_uv=uv,front_conf=uv[:,:,0],
+                 side_conf=uv[:,:,0],film=film,reader='camera')
+        self.assertEqual(state(),'refit')
+        meta=dict(role='player',take='rifle',film=film,reader='camera')
+        (source/'fit.json').write_text(json.dumps(meta))
+        np.savez(source/'fit.npz',positions=uv,rotations=uv,points=uv)
+        for label in labels:
+            self.assertEqual(state(),'refit')
+            (dst/(label+'.json')).write_text(json.dumps(dict(meta,source='rifle',stage='clips')))
+            np.savez(dst/(label+'.npz'),positions=uv,rotations=uv)
+        self.assertEqual(state(),'complete')
+        (dst/'aim_rifle.npz').write_bytes(b'interrupted')
+        self.assertEqual(state(),'refit')
+        with self.assertRaises(ValueError):stream_solve.resume(cue,'different',film)
+        with self.assertRaises(ValueError):stream_solve.resume(cue,'camera','other')
+        (source/'det.npz').write_bytes(b'interrupted')
+        self.assertEqual(state(),'track')
+
     def test_immutable_optics(self):
         from types import SimpleNamespace
         import numpy as np

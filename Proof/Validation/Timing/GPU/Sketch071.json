@@ -1,0 +1,51 @@
+{
+  "study": "ShapeStudy01",
+  "device": "Sabin",
+  "model": "Ideogram 4.6, V4_6_TURBO_12, bfloat16",
+  "run_order": [
+    "direct",
+    "standard"
+  ],
+  "notes": [
+    "One separate process for each loader. Model startup includes the captioner. No queue time.",
+    "Same three text-only synthetic inputs, seeds, model, aspect, sampler and steps. Each RGB array also matched the original archived drawing.",
+    "Page cache was not flushed. The results measure these two runs and cannot predict a complete production job."
+  ],
+  "startup_s": {
+    "direct": 27.81,
+    "standard": 69.742
+  },
+  "drawings": {
+    "bulldog": {
+      "width": 1344,
+      "height": 1024,
+      "sha256_rgb": "1d2df54c0bb460d7f7eba1e2b963b981e58d696259b9de32663ce71854efae12",
+      "seconds": {
+        "direct": 12.34,
+        "standard": 12.027
+      },
+      "changed_pixels": 0
+    },
+    "mantis": {
+      "width": 1344,
+      "height": 1088,
+      "sha256_rgb": "bac858a55a01f1af099f3f81783c28fa475a8f2b36c40e1a3d5134308b251c44",
+      "seconds": {
+        "direct": 12.733,
+        "standard": 12.407
+      },
+      "changed_pixels": 0
+    },
+    "wizard": {
+      "width": 1024,
+      "height": 1344,
+      "sha256_rgb": "95e424b80baf7019e8ae545204db8fb3ba7243e05110752662b222ca77f15b20",
+      "seconds": {
+        "direct": 11.871,
+        "standard": 11.597
+      },
+      "changed_pixels": 0
+    }
+  },
+  "startup_s_saved": 41.932
+}

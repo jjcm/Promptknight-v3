@@ -14,11 +14,40 @@ def detect(agent,path):
         print(type(exc).__name__,str(exc)[:129],flush=True)
         obj=dict(eyes=[],type='unknown')
     print(path.name,json.dumps(obj)[:265],flush=True)
-    (path/'boxes.json').write_text(json.dumps(obj,indent=2)+'\n')
+    out=path/'boxes.json'
+    tmp=out.with_suffix('.part')
+    tmp.write_text(json.dumps(obj,indent=2)+'\n')
+    tmp.replace(out)
+    return obj
+
+
+def preview(agent,home,eyes):
+    """Use the resident model for a second look at the same 3D actor."""
+    if (home.parent!=Path('Expressions') or
+            eyes.get('type') not in ('human','animal') or
+            not isinstance(eyes.get('eyes'),list) or len(eyes['eyes'])!=2 or
+            (home/'marks.json').exists() or (home/'socket.json').exists()):
+        return
+    import subprocess,tempfile
+    import process,facemarks
+    with tempfile.TemporaryDirectory(dir=home,prefix='.face-') as d:
+        work=Path(d)
+        # Ocular runs on CPU in the fitting environment. It makes the
+        # regular depth checks, then draws a provisional mouth/ear view.
+        subprocess.run([process.PY,Path(__file__).with_name('ocular.py'),home.name,
+                        '--preview',work],check=True)
+        if (work/'acting.png').is_file():
+            facemarks.label(agent,work)
+            (work/'marks.json').replace(home/'marks.proposed')
+
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('folders',nargs='+',type=Path)
     ap.add_argument('--device',choices=['cpu','cuda'],default='cpu')
+    ap.add_argument('--pair',action='store_true',help='Also read a tentative expression view')
     q=ap.parse_args()
+    if q.pair and len(q.folders)!=1:ap.error('Pairing expects one production folder')
     model=brief.language(q.device)
-    for d in q.folders:detect(model,d)
+    for d in q.folders:
+        eyes=detect(model,d)
+        if q.pair:preview(model,d,eyes)

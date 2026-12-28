@@ -1,0 +1,231 @@
+{
+  "actors": 15,
+  "frames": 1830,
+  "coordinates": 337164690,
+  "different_coordinates": 0,
+  "different_clearances": 0,
+  "different_guard_sets": 0,
+  "new_films": 0,
+  "ordered_runs": [
+    "reference",
+    "streamed",
+    "streamed",
+    "reference"
+  ],
+  "median_s": {
+    "reference": 1.347075,
+    "streamed": 0.206697
+  },
+  "trials": {
+    "bulldog": {
+      "frames": 122,
+      "vertices": 46836,
+      "seconds": {
+        "reference": [
+          1.141933,
+          1.131913
+        ],
+        "streamed": [
+          0.178121,
+          0.176699
+        ]
+      }
+    },
+    "beetle": {
+      "frames": 122,
+      "vertices": 68654,
+      "seconds": {
+        "reference": [
+          1.623829,
+          1.62654
+        ],
+        "streamed": [
+          0.258209,
+          0.256653
+        ]
+      }
+    },
+    "fridge": {
+      "frames": 122,
+      "vertices": 44934,
+      "seconds": {
+        "reference": [
+          1.120246,
+          1.112669
+        ],
+        "streamed": [
+          0.173661,
+          0.173176
+        ]
+      }
+    },
+    "jellyfish": {
+      "frames": 122,
+      "vertices": 44267,
+      "seconds": {
+        "reference": [
+          1.087662,
+          1.083749
+        ],
+        "streamed": [
+          0.164502,
+          0.1635
+        ]
+      }
+    },
+    "wizard": {
+      "frames": 122,
+      "vertices": 87172,
+      "seconds": {
+        "reference": [
+          2.326066,
+          2.007462
+        ],
+        "streamed": [
+          0.321594,
+          0.325754
+        ]
+      }
+    },
+    "snake": {
+      "frames": 122,
+      "vertices": 59794,
+      "seconds": {
+        "reference": [
+          1.414296,
+          1.383538
+        ],
+        "streamed": [
+          0.222425,
+          0.221448
+        ]
+      }
+    },
+    "crab": {
+      "frames": 122,
+      "vertices": 45598,
+      "seconds": {
+        "reference": [
+          1.122682,
+          1.088437
+        ],
+        "streamed": [
+          0.171246,
+          0.171432
+        ]
+      }
+    },
+    "giraffe": {
+      "frames": 122,
+      "vertices": 56285,
+      "seconds": {
+        "reference": [
+          1.346745,
+          1.347404
+        ],
+        "streamed": [
+          0.206041,
+          0.207352
+        ]
+      }
+    },
+    "centaur": {
+      "frames": 122,
+      "vertices": 93114,
+      "seconds": {
+        "reference": [
+          2.116849,
+          2.134217
+        ],
+        "streamed": [
+          0.337971,
+          0.337609
+        ]
+      }
+    },
+    "penguin": {
+      "frames": 122,
+      "vertices": 65201,
+      "seconds": {
+        "reference": [
+          1.55159,
+          1.557589
+        ],
+        "streamed": [
+          0.242049,
+          0.241751
+        ]
+      }
+    },
+    "mantis": {
+      "frames": 122,
+      "vertices": 43695,
+      "seconds": {
+        "reference": [
+          1.082125,
+          1.080381
+        ],
+        "streamed": [
+          0.168105,
+          0.166775
+        ]
+      }
+    },
+    "chicken": {
+      "frames": 122,
+      "vertices": 50307,
+      "seconds": {
+        "reference": [
+          1.197078,
+          1.192562
+        ],
+        "streamed": [
+          0.190336,
+          0.18945
+        ]
+      }
+    },
+    "grandma": {
+      "frames": 122,
+      "vertices": 66787,
+      "seconds": {
+        "reference": [
+          1.514374,
+          1.594215
+        ],
+        "streamed": [
+          0.247989,
+          0.250019
+        ]
+      }
+    },
+    "gorilla": {
+      "frames": 122,
+      "vertices": 101173,
+      "seconds": {
+        "reference": [
+          2.364874,
+          2.677079
+        ],
+        "streamed": [
+          0.379909,
+          0.378791
+        ]
+      }
+    },
+    "mushroom": {
+      "frames": 122,
+      "vertices": 47398,
+      "seconds": {
+        "reference": [
+          1.146839,
+          1.159971
+        ],
+        "streamed": [
+          0.18371,
+          0.184188
+        ]
+      }
+    }
+  }
+}

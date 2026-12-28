@@ -1,0 +1,249 @@
+{
+  "scope": "Future crawler motion cuts. Replayed four existing cast members and one synthetic beetle with the same captures. No new takes. No changes to the installed crawler assets.",
+  "method": "Compare a 1.87-sample anticipation filter with 28 ms of smoothing between 1.87 and 4.25 samples. Center the support window, then solve and lock the feet. Every pair had identical stride, duration and contact intervals.",
+  "units": "Acceleration peaks use cm per squared 60 Hz step, or degrees for angular acceleration. Aggregate maxima and medians use one peak per track. Weapons are measured only for the 25 armed comparisons.",
+  "clips": [
+    "carry_pistol",
+    "carry_rifle",
+    "carry_shotgun",
+    "carry_smg",
+    "carry_sniper",
+    "crouch_walk",
+    "left",
+    "reverse",
+    "right",
+    "run",
+    "sprint",
+    "walk"
+  ],
+  "aggregate": {
+    "trials": 60,
+    "head": {
+      "reduced": 30,
+      "increased": 0,
+      "max_before": 10.709,
+      "max_after": 2.774,
+      "median_before": 0.5245,
+      "median_after": 0.341
+    },
+    "any_joint": {
+      "reduced": 28,
+      "increased": 3,
+      "max_before": 12.493,
+      "max_after": 6.028,
+      "median_before": 2.0675,
+      "median_after": 1.959
+    },
+    "weapon": {
+      "reduced": 5,
+      "increased": 12,
+      "max_before": 0.7512,
+      "max_after": 0.7512,
+      "median_before": 0.2933,
+      "median_after": 0.2994
+    },
+    "angular": {
+      "reduced": 14,
+      "increased": 15,
+      "max_before": 14.1933,
+      "max_after": 10.3536,
+      "median_before": 2.5773,
+      "median_after": 2.5803
+    },
+    "planted_slide_cm": 0.0,
+    "planted_gap_cm": 0.0,
+    "peak_displacement_cm": 4.1303
+  },
+  "subjects": {
+    "beetle": {
+      "trials": 12,
+      "head": {
+        "reduced": 0,
+        "increased": 0,
+        "max_before": 0.368,
+        "max_after": 0.368,
+        "median_before": 0.233,
+        "median_after": 0.233
+      },
+      "any_joint": {
+        "reduced": 0,
+        "increased": 0,
+        "max_before": 4.238,
+        "max_after": 4.238,
+        "median_before": 1.3195,
+        "median_after": 1.3195
+      },
+      "weapon": {
+        "reduced": 0,
+        "increased": 0,
+        "max_before": 0.2301,
+        "max_after": 0.2301,
+        "median_before": 0.2038,
+        "median_after": 0.2038
+      },
+      "angular": {
+        "reduced": 0,
+        "increased": 0,
+        "max_before": 3.0285,
+        "max_after": 3.0285,
+        "median_before": 1.1886,
+        "median_after": 1.1886
+      },
+      "planted_slide_cm": 0.0,
+      "planted_gap_cm": 0.0,
+      "peak_displacement_cm": 0.0
+    },
+    "fiddle": {
+      "trials": 12,
+      "head": {
+        "reduced": 11,
+        "increased": 0,
+        "max_before": 4.432,
+        "max_after": 1.184,
+        "median_before": 1.867,
+        "median_after": 0.6495
+      },
+      "any_joint": {
+        "reduced": 10,
+        "increased": 1,
+        "max_before": 7.138,
+        "max_after": 5.171,
+        "median_before": 4.0825,
+        "median_after": 2.797
+      },
+      "weapon": {
+        "reduced": 2,
+        "increased": 3,
+        "max_before": 0.4467,
+        "max_after": 0.4613,
+        "median_before": 0.3672,
+        "median_after": 0.3768
+      },
+      "angular": {
+        "reduced": 1,
+        "increased": 9,
+        "max_before": 9.9313,
+        "max_after": 10.3536,
+        "median_before": 4.5479,
+        "median_after": 4.3872
+      },
+      "planted_slide_cm": 0.0,
+      "planted_gap_cm": 0.0,
+      "peak_displacement_cm": 1.5226
+    },
+    "scarab": {
+      "trials": 12,
+      "head": {
+        "reduced": 7,
+        "increased": 0,
+        "max_before": 2.798,
+        "max_after": 0.737,
+        "median_before": 0.4505,
+        "median_after": 0.3115
+      },
+      "any_joint": {
+        "reduced": 6,
+        "increased": 1,
+        "max_before": 4.938,
+        "max_after": 3.772,
+        "median_before": 2.247,
+        "median_after": 1.9905
+      },
+      "weapon": {
+        "reduced": 2,
+        "increased": 2,
+        "max_before": 0.2625,
+        "max_after": 0.2528,
+        "median_before": 0.1773,
+        "median_after": 0.1793
+      },
+      "angular": {
+        "reduced": 2,
+        "increased": 5,
+        "max_before": 5.342,
+        "max_after": 5.3196,
+        "median_before": 2.4494,
+        "median_after": 2.3821
+      },
+      "planted_slide_cm": 0.0,
+      "planted_gap_cm": 0.0,
+      "peak_displacement_cm": 1.3955
+    },
+    "shellseek": {
+      "trials": 12,
+      "head": {
+        "reduced": 5,
+        "increased": 0,
+        "max_before": 10.709,
+        "max_after": 2.774,
+        "median_before": 0.9385,
+        "median_after": 0.8365
+      },
+      "any_joint": {
+        "reduced": 6,
+        "increased": 0,
+        "max_before": 10.939,
+        "max_after": 6.028,
+        "median_before": 2.152,
+        "median_after": 2.1515
+      },
+      "weapon": {
+        "reduced": 1,
+        "increased": 3,
+        "max_before": 0.3956,
+        "max_after": 0.4227,
+        "median_before": 0.2933,
+        "median_after": 0.3307
+      },
+      "angular": {
+        "reduced": 6,
+        "increased": 0,
+        "max_before": 13.3465,
+        "max_after": 6.1052,
+        "median_before": 2.9171,
+        "median_after": 2.9171
+      },
+      "planted_slide_cm": 0.0,
+      "planted_gap_cm": 0.0,
+      "peak_displacement_cm": 4.1303
+    },
+    "velvet": {
+      "trials": 12,
+      "head": {
+        "reduced": 7,
+        "increased": 0,
+        "max_before": 8.949,
+        "max_after": 2.309,
+        "median_before": 1.26,
+        "median_after": 0.6025
+      },
+      "any_joint": {
+        "reduced": 6,
+        "increased": 1,
+        "max_before": 12.493,
+        "max_after": 4.768,
+        "median_before": 2.845,
+        "median_after": 2.735
+      },
+      "weapon": {
+        "reduced": 0,
+        "increased": 4,
+        "max_before": 0.7512,
+        "max_after": 0.7512,
+        "median_before": 0.4884,
+        "median_after": 0.6147
+      },
+      "angular": {
+        "reduced": 5,
+        "increased": 1,
+        "max_before": 14.1933,
+        "max_after": 6.0763,
+        "median_before": 2.8775,
+        "median_after": 2.8775
+      },
+      "planted_slide_cm": 0.0,
+      "planted_gap_cm": 0.0,
+      "peak_displacement_cm": 3.7593
+    }
+  }
+}

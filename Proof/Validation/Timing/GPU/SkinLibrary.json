@@ -1,0 +1,440 @@
+{
+  "actors": 40,
+  "paired_eye_actors": 35,
+  "max_export_difference": 0.0,
+  "eye_projections": 350,
+  "minimum_visible": 0.74699,
+  "maximum_separated": 0.09411,
+  "method": "Two open corneas depth-tested against the cooked body in rest, idle, run, jump and rifle aim. Separated area exceeds 35 percent of eye width in front of the nearest surface. Intentionally closed lids and weapons are excluded. The test measures geometry. Each dynamic pair is reassembled and compared with the export check.",
+  "archived_motion": {
+    "matched": 30,
+    "tracks": 1530,
+    "frames": 148590,
+    "armed": 930,
+    "contacts": 792,
+    "animated_eyes": 54,
+    "warnings": 0
+  },
+  "subjects": [
+    {
+      "name": "dash",
+      "rig": "quadruped",
+      "tracks": 51,
+      "sha256": "5f88e0fae10e615c1f44fc7d71386fcf27ae2b60984d91de19b0246cf06efce6",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.94787,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "dash_meshy",
+      "rig": "quadruped",
+      "tracks": 51,
+      "sha256": "327271adaaf43c182a11509f257a2e35c9448c6fcce9ba5bdc4eecfe5dbb77cd",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.95895,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_atlas",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "e5c286b80fe18841e2a3259192a212237753f2d551a347ea319ba0bc21cb59b7",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.91366,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_biscuit",
+      "rig": "quadruped",
+      "tracks": 51,
+      "sha256": "23b361b29591022150575a75e01b06a1711f32a761675c566c59d738c2accfb0",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.93093,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_boba",
+      "rig": "hover",
+      "tracks": 51,
+      "sha256": "8353b3ed408a0ac550b0182a9cdde6314cb7445e4116af443c27cffdfd3be7c9",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.94753,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_bolt",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "6f7d06180cb1a846b507bc7e53014eed9b955a50df5aa19034e7de588a28332d",
+      "paired_eyes": false
+    },
+    {
+      "name": "guest_bulk",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "f2f33a142eebdf1338adbfb12522de17c4ef20f57ed96fccb882092eb5ad8727",
+      "paired_eyes": false
+    },
+    {
+      "name": "guest_cabinet",
+      "rig": "hover",
+      "tracks": 51,
+      "sha256": "080a78b4042173b664b4f3b7427395a06b4828680849929f75254fd9c4aff93a",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.92687,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_cider",
+      "rig": "radial",
+      "tracks": 51,
+      "sha256": "a0a4ffcedc38121bb95ad73993c2b61c4b05795c481df7d72e1e8dc4f51b4066",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.94388,
+      "maximum_separated": 0.01362,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_delta",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "5e8e49c2e5234116b3759e2345458b87d503176761dad08550c0afbbe6af817a",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.88891,
+      "maximum_separated": 0.02466,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_fiddle",
+      "rig": "crawler",
+      "tracks": 51,
+      "sha256": "21eacc5461b530d3c05eaadd3eb4a686f82932d2aa3f65c914b09fac514f3e40",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.9581,
+      "maximum_separated": 0.01285,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_fox",
+      "rig": "quadruped",
+      "tracks": 51,
+      "sha256": "a92dc1694363e56c49b8d729fe99085faca5991897000f671dc0713882e13db0",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.9416,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "jump"
+    },
+    {
+      "name": "guest_ice",
+      "rig": "quadruped",
+      "tracks": 51,
+      "sha256": "8e1f608fb12b44558f675dd8b413eeb2cec2bd5f351cb85f28fd4f3df2499c55",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.94014,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_iris",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "98946665f2768cf3d6020fc131ae96bb71e5fe49005ed7d5420e28da1ea26b37",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.9234,
+      "maximum_separated": 0.03955,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_juno",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "eec232dd278ca573d9d2d40b00f524449e61eb6c1e43136e9a7eb481a3ecdf0b",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.92722,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_lagoon",
+      "rig": "radial",
+      "tracks": 51,
+      "sha256": "64c7a8b0ceef5c5f4bd8f950da363f5748fb1bb7cadf91824cd1fa615ad36f2d",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.96365,
+      "maximum_separated": 0.01768,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_mango",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "48357ff338183fbf03c8ef21bf58c6ed3bb94fe42b42294dc45c80f0d880a09f",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.89134,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_marin",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "c3a13bc5006f2ba669a5296f5d415ba58bba82b5b4ab2262f182273ab7c536a3",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.91032,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_mochi",
+      "rig": "quadruped",
+      "tracks": 51,
+      "sha256": "a7e7afc22223f7364195fd60a84a4d3a30435226379c70495905d8e3d968b6b8",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.93922,
+      "maximum_separated": 0.00017,
+      "minimum_visible_view": "run"
+    },
+    {
+      "name": "guest_moss",
+      "rig": "serpent",
+      "tracks": 51,
+      "sha256": "aa33f0dfcb2d1a650af085d02324839a63d7c0f3e395f2a6d1f993d4d2902399",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.7875,
+      "maximum_separated": 0.01767,
+      "minimum_visible_view": "run"
+    },
+    {
+      "name": "guest_nova",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "f43b3f658b514abdee4b6f17e8b9272ea88ade4e99b9d59f5d2f5315f2b0af29",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.89143,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_pea",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "dc03c207d871b075a10c2dbae03c5f751ceff786af15cf6ea5fe0f2ef24bb449",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.90381,
+      "maximum_separated": 0.00017,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_plum",
+      "rig": "radial",
+      "tracks": 51,
+      "sha256": "8bc4720fb4a8c8766ccf29189602d5b704c01e2689de7ace26cff692f5b6c11a",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.96176,
+      "maximum_separated": 0.00063,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_pluto",
+      "rig": "ray",
+      "tracks": 51,
+      "sha256": "688b00db5254231f8ed6c0ae7c8b3e2220a59936e4b18f221ef1877be675f5ef",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.88526,
+      "maximum_separated": 0.01021,
+      "minimum_visible_view": "aim_rifle"
+    },
+    {
+      "name": "guest_saffron",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "9833bc452e68ecd602a6238fa1b22f8c3d3de45a0d4bf9a8cc4c976c9eaf69c9",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.90482,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_scarab",
+      "rig": "crawler",
+      "tracks": 51,
+      "sha256": "9828b1d229684d11561873e25019ce249c10a5b1b1e1aec2701f2059cff15a9a",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.97737,
+      "maximum_separated": 0.00018,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_shellseek",
+      "rig": "crawler",
+      "tracks": 51,
+      "sha256": "94219b96175ea3449e6d27f31dafa19b3cdce18119cf2b9be99214debc4ad44d",
+      "paired_eyes": false
+    },
+    {
+      "name": "guest_swift",
+      "rig": "ray",
+      "tracks": 51,
+      "sha256": "1ae3342956f88a48ff0449117cfe538aa84ca55cc5ccd246e2c33f11e78bc66e",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.87221,
+      "maximum_separated": 0.06582,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_tango",
+      "rig": "ray",
+      "tracks": 51,
+      "sha256": "483c6451bc7f825bf24e4b4efe66f5b25840f473dd0bfbe165e3dfcdb95ec4d8",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.91538,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_tide",
+      "rig": "radial",
+      "tracks": 51,
+      "sha256": "3196d5b342a1dfd080d66f32dc4983df22aa681adfa635b54deecf0fb6926c83",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.97352,
+      "maximum_separated": 0.00038,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "guest_velvet",
+      "rig": "crawler",
+      "tracks": 51,
+      "sha256": "872c3d842a17e0faff5b4fa575b77b5422dffe487cf9d75bec683c9553527a73",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.95879,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "run"
+    },
+    {
+      "name": "guest_viper",
+      "rig": "serpent",
+      "tracks": 51,
+      "sha256": "da5a2f02c901de8bbfe0ceb50a062885f9f153726db8ab2ea4b1672d991ebf96",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.91985,
+      "maximum_separated": 0.09411,
+      "minimum_visible_view": "idle"
+    },
+    {
+      "name": "kiko",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "f57aa608803813b6e6adeaf7499868b65f54d5fa6360fa648860c91714009929",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.94227,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "kiko_meshy",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "50e65a468ddbea2663698023072361c19af56e3f5da9b672529e74fbfd7fd669",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.92678,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "kite",
+      "rig": "ray",
+      "tracks": 51,
+      "sha256": "9b34f204c90b5bbd5b5befbf3f1acddef6eba7a17cff1e0dedd0c4e953c7479a",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.74699,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "jump"
+    },
+    {
+      "name": "kite_meshy",
+      "rig": "ray",
+      "tracks": 51,
+      "sha256": "57f54f5b623a4b898e46da88bc8d1f32b0dcf57492401957f8400bffac085b67",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.92497,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "jump"
+    },
+    {
+      "name": "sol",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "49a78f7efbcc6cb18e5916310a0dfe7d8e8e7616baeec2b9fe411fb520db5024",
+      "paired_eyes": false
+    },
+    {
+      "name": "sol_meshy",
+      "rig": "biped",
+      "tracks": 51,
+      "sha256": "34a2fabe9753a64ab080ff6b47214bfb77c124271f3feb75427419e45f568784",
+      "paired_eyes": false
+    },
+    {
+      "name": "sumi",
+      "rig": "radial",
+      "tracks": 51,
+      "sha256": "9920fa09933e555b30d052f5062b72503f2a2d5ad4fc62b1085608e2586b68a8",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.96352,
+      "maximum_separated": 0.0,
+      "minimum_visible_view": "rest"
+    },
+    {
+      "name": "sumi_meshy",
+      "rig": "radial",
+      "tracks": 51,
+      "sha256": "fa26ac49488f19ad7b66af8369153704fcca3e2d029609ce86b9f8f31a60f733",
+      "paired_eyes": true,
+      "export_difference": 0.0,
+      "minimum_visible": 0.9204,
+      "maximum_separated": 0.01034,
+      "minimum_visible_view": "rest"
+    }
+  ]
+}

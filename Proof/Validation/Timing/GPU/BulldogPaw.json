@@ -1,0 +1,35 @@
+{
+  "steps": 64,
+  "rate_hz": 134.4247,
+  "stride_cm": 218.4,
+  "new_films": 0,
+  "changed_setting_before": 1.79,
+  "changed_setting_after": 3.2,
+  "before": {
+    "touchdown": 62,
+    "planted_frames": 10,
+    "peak_world_cm_per_60hz_step": 13.8027,
+    "peak_accel_cm_per_60hz_step2": 12.6787,
+    "mean_accel_cm_per_60hz_step2": 4.3742,
+    "local_fore_aft_cm": 28.7606,
+    "integrated_slide_cm": 0.0052
+  },
+  "after": {
+    "touchdown": 62,
+    "planted_frames": 10,
+    "peak_world_cm_per_60hz_step": 9.9443,
+    "peak_accel_cm_per_60hz_step2": 8.6064,
+    "mean_accel_cm_per_60hz_step2": 2.4537,
+    "local_fore_aft_cm": 13.0182,
+    "integrated_slide_cm": 0.0052
+  },
+  "source_max_error_cm": 0.0,
+  "bind_difference_cm": 0.0,
+  "packed_max_error_cm": [
+    0.01231,
+    0.0104
+  ],
+  "largest_paw_shift_cm": 8.25984,
+  "frame": 56,
+  "planted_max_error_cm": 0.0
+}

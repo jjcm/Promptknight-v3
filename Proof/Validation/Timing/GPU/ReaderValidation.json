@@ -1,0 +1,59 @@
+{
+  "cpu_only": true,
+  "new_films": 0,
+  "new_samples": 0,
+  "pin_memory": false,
+  "workers": 3,
+  "trials": [
+    {
+      "family": "people",
+      "policy": "reference",
+      "batch": 32,
+      "views": 232,
+      "heldout_mib": 532.919,
+      "first_s": 0.697855,
+      "repeated_s": [
+        0.673704,
+        0.599121,
+        0.59159,
+        0.581424,
+        0.643235,
+        0.605326,
+        0.59418,
+        0.722996,
+        0.667385
+      ],
+      "median_reload_s": 0.605326,
+      "total_reload_s": 5.678961,
+      "matching_tensors": 240,
+      "sampler_orders_matched": 9,
+      "cpu_random_state_match": true,
+      "gpu_initialized": false
+    },
+    {
+      "family": "paws2",
+      "policy": "reference",
+      "batch": 32,
+      "views": 270,
+      "heldout_mib": 620.216,
+      "first_s": 0.676895,
+      "repeated_s": [
+        0.728262,
+        0.633109,
+        0.603607,
+        0.593701,
+        0.600951,
+        0.608914,
+        0.601457,
+        0.631578,
+        0.633947
+      ],
+      "median_reload_s": 0.608914,
+      "total_reload_s": 5.635526,
+      "matching_tensors": 270,
+      "sampler_orders_matched": 9,
+      "cpu_random_state_match": true,
+      "gpu_initialized": false
+    }
+  ]
+}

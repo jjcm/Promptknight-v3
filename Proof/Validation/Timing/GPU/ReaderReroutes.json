@@ -1,0 +1,70 @@
+{
+  "probes": {
+    "wizard": {
+      "passes": 5,
+      "goal_met": true,
+      "reroute": false,
+      "pass_two_p95": 5.768,
+      "pass_two_worst_view": 2.606,
+      "seconds": 115.492,
+      "remaining_at_retry_s": 0.0
+    },
+    "fridge": {
+      "passes": 5,
+      "goal_met": false,
+      "reroute": true,
+      "pass_two_p95": 7.91,
+      "pass_two_worst_view": 3.994,
+      "seconds": 115.339,
+      "remaining_at_retry_s": 67.865
+    },
+    "penguin": {
+      "passes": 5,
+      "goal_met": false,
+      "reroute": true,
+      "pass_two_p95": 8.026,
+      "pass_two_worst_view": 3.989,
+      "seconds": 120.244,
+      "remaining_at_retry_s": 70.296
+    },
+    "grandma": {
+      "passes": 2,
+      "goal_met": true,
+      "reroute": false,
+      "pass_two_p95": 4.132,
+      "pass_two_worst_view": 1.88,
+      "seconds": 48.987,
+      "remaining_at_retry_s": 0.0
+    },
+    "gorilla": {
+      "passes": 5,
+      "goal_met": false,
+      "reroute": false,
+      "pass_two_p95": 7.237,
+      "pass_two_worst_view": 2.992,
+      "seconds": 120.413,
+      "remaining_at_retry_s": 0.0
+    },
+    "mushroom": {
+      "passes": 5,
+      "goal_met": false,
+      "reroute": false,
+      "pass_two_p95": 7.563,
+      "pass_two_worst_view": 3.425,
+      "seconds": 121.977,
+      "remaining_at_retry_s": 0.0
+    },
+    "chicken": {
+      "passes": 2,
+      "goal_met": false,
+      "reroute": true,
+      "pass_two_p95": 10.849,
+      "pass_two_worst_view": 5.296,
+      "seconds": 50.409,
+      "remaining_at_retry_s": 0.0
+    }
+  },
+  "wrong_early_exits": 0,
+  "projected_avoided_short_fit_s": 138.161,
+  "new_films": 0
+}

@@ -363,7 +363,51 @@ def fit(a,packet,grips):
     return m.write(),report
 
 
-def finished(a,packet,clips):
+def compact_clearance(m):
+    """Check the recorded narrow hold on the actual exported skin.
+
+    The barrel may never touch a hand. The palms may only wrap the shaft.
+    Also check the two sleeve links the game can turn during a strike.
+    """
+    import sleeve_roll
+    a=m.a
+    part=a.bones[np.arange(len(a.pos)),a.weights.argmax(1)]
+    hand=np.array([k.startswith(('palm','wrist','digit','finger')) for k in a.names])[part]
+    def distances(ids):
+        p,r,c,g=m.pose()
+        skin=a.subset(ids)
+        shaft=bell=np.inf
+        for j in range(0,m.frames,5):
+            sl=slice(j,j+5)
+            v=np.einsum('tvi,tij->tvj',skin(p[sl],r[sl])-c[sl,None],g[sl])/m.scale
+            radial=np.hypot(v[...,1],v[...,2]-65.)
+            cap=np.maximum(np.abs(v[...,0])-21.,radial-12.4)
+            pole=np.maximum(np.hypot(v[...,0],v[...,1])-2.62,np.maximum(-13.-v[...,2],v[...,2]-55.))
+            shaft=min(shaft,float(pole[:,~hand[ids]].min()*m.scale))
+            bell=min(bell,float(cap.min()*m.scale))
+            if not np.isfinite(v).all():raise ValueError('Invalid compact sleeve pose')
+        return shaft,bell
+    shaft,bell=distances(np.arange(len(part)))
+    touched=np.zeros(len(part),bool)
+    for side in 'RL':
+        links=[a.i.get('roll'+side+str(i)) for i in range(2)]
+        if None in links:continue
+        wrist=a.i['wrist'+side]
+        axis=unit(a.offset[wrist])
+        angle=sleeve_roll.twist(Rotation.from_matrix(m.local[:,wrist]).as_quat(),axis)
+        for link,share in zip(links,sleeve_roll.SHARE):
+            m.local[:,link]=twist((angle*share)[:,None]*axis)
+            touched|=((a.bones==link)&(a.weights>0.)).any(1)
+    if (touched&~hand).any():
+        moving,cap=distances(np.flatnonzero(touched))
+        shaft=min(shaft,moving)
+        bell=min(bell,cap)
+    if not shaft>=-.3 or not bell>0:
+        raise ValueError('Compact grip intersects the final sleeve')
+    return dict(handle_cm=shaft,bell_cm=bell,links=int(touched.sum()),frames=m.frames)
+
+
+def finished(a,packet,clips,*,compact=False,windup=False):
     """Use the same int16 angles, rest positions and skin weights as a client."""
     import influences
     import pack as wardrobe
@@ -371,12 +415,22 @@ def finished(a,packet,clips):
     weights=influences.quantize(a).astype(float)/255.
     skin=Surface(a.names,a.parent,a.p.astype('<f4'),mesh['v'].astype('<f4'),
                  mesh['joints'],weights)
-    bank=clips['aim_pistol']['poses']
-    p=bank[len(bank)//2]
-    hold=(turn(wardrobe.quantize_quats(p.local())),
-          p.weapon.astype('<f4').astype(float)-p.p[0].astype('<f4'),
-          turn(wardrobe.quantize_quats(p.weaponR)[0]),float(np.float32(p.weaponS)))
-    data,details=fit(skin,packet,dict(aim_pistol=hold))
+    if compact or windup:
+        # Re-centering these hands on the default pistol grip can pull
+        # the sleeve through the handle or the hammer back into the cap.
+        data=packet
+        details=dict(center_cm=0.,R=dict(limit_cm=0.),L=dict(limit_cm=0.))
+        details['compact' if compact else 'windup']=compact_clearance(Motion(skin,data))
+        if compact:
+            details['R']['ring']=-8.5
+            details['L']['ring']=5.5
+    else:
+        bank=clips['aim_pistol']['poses']
+        p=bank[len(bank)//2]
+        hold=(turn(wardrobe.quantize_quats(p.local())),
+              p.weapon.astype('<f4').astype(float)-p.p[0].astype('<f4'),
+              turn(wardrobe.quantize_quats(p.weaponR)[0]),float(np.float32(p.weaponS)))
+        data,details=fit(skin,packet,dict(aim_pistol=hold))
     # Re-read the bytes. A surface can be fitted perfectly before export
     # and have a misplaced fingertip after joint/weight quantisation.
     check=Motion(skin,data)

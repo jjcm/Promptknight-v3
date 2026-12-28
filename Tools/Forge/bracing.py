@@ -34,7 +34,10 @@ def samples(a):
 
 
 class Frame:
-    def __init__(self,clip):
+    def __init__(self,clip,*,bounded=False):
+        self.bounded=bounded
+        self.guard_reach=False
+        self.outside_reach=False
         self.a=a=clip.actor
         self.clip=clip
         self.n=len(clip.poses)
@@ -83,6 +86,9 @@ class Frame:
         self.eye=t(np.eye(3))
         self.rest=t(self.P[:,self.cols])
         self.links=torch.linalg.vector_norm(self.rest[:,:,2:4]-self.rest[:,:,1:3],dim=3)
+        if self.bounded:
+            self.basis=t(self.U[:,None,None])
+            self.origins=t(self.R[:,self.cols[:,:3]])
         self.opening=t(self.points)
         a=self.a;m=a.surface()
         v=m['v'][self.rank]
@@ -186,10 +192,28 @@ class Frame:
         up=(abs(q[:,:,2]-5.22)-7.38).clamp_min(0.)
         crush=(bottom-3.85*torch.sqrt(side.square()+up.square()+.005)).clamp_min(0.)*self.resting
         loss_behind=crush.amax(1).square().sum()*.963
-        loss=(loss_behind+depth.square().sum()*.578+depth.amax(1).square().sum()*3.66
-              +46.*(upper.clamp_min(0.).square()+lower.clamp_min(0.).square()).sum()
+        weights=(.97,40.,145.) if self.bounded else (.578,3.66,46.)
+        loss=(loss_behind+depth.square().sum()*weights[0]+depth.amax(1).square().sum()*weights[1]
+              +weights[2]*(upper.clamp_min(0.).square()+lower.clamp_min(0.).square()).sum()
               +.193*inputs.square().sum()+.292*(angles.abs()-2.).clamp_min(0.).square().sum()
               +(.039*self.hz)**2*d.square().sum()+(.021*self.hz)**4*jerk.square().sum())
+        if self.bounded:
+            # Changes in the IK pivot can produce large turns even if 'inputs'
+            # barely move. Penalize the actual world-space arm rotation. For
+            # rotation matrices ||A-B||_F/sqrt(2) = 2*sin(angle/2).
+            dr=difference(self.basis@r@self.origins)
+            chord=torch.sqrt(.5*dr.square().sum((-1,-2))+1.e-12)
+            cap=2.*np.sin(np.radians(min(12.,1010./self.hz))*.5)
+            loss=loss+8000.*(chord-cap).clamp_min(0).square().sum()+18.*difference(dr).square().sum()
+            if self.guard_reach:
+                # A smooth correction can still fail the camera-space reach
+                # test. Steer looping grips away from the hard displacement
+                # and speed limits early. Never relax the final clearance,
+                # hand contact or line-of-sight tests to accept a new pose.
+                move=shift*self.s
+                reach=torch.linalg.vector_norm(move,dim=-1)
+                step=torch.linalg.vector_norm(difference(move),dim=-1)
+                loss=loss+120.*(reach-9.).clamp_min(0.).square().sum()+255.*(step-147./self.hz).clamp_min(0.).square().sum()
         loss.backward()
         return float(loss.detach()),inputs.grad.numpy().ravel()
 
@@ -225,14 +249,15 @@ class Frame:
         x=self.phase.copy()
         original=self.gaps[:,0].copy()
         before=np.min(original)*self.s
-        bounds=([(None,None)]*11+[(0.,self.limit/self.gains[-1].item())])*self.n
-        if self.limit:
+        angles=(-5.55,5.55) if self.bounded else (None,None)
+        bounds=([(None,None)]*3+[angles]*8+[(0.,self.limit/self.gains[-1].item())])*self.n
+        if self.limit and not x.any():
             owed=gaussian_filter1d(np.maximum(0.,-original),max(.37,.05*self.hz),mode='wrap')
             x[:,0]=owed*.702
             x[:,11]=np.minimum(self.limit,owed*1.871)/self.gains[-1].item()
         for step in range(repeat):
             fit=minimize(self.cost,x.ravel(),jac=True,method='L-BFGS-B',bounds=bounds,
-                           options=dict(maxiter=102,ftol=6.e-7,maxcor=9))
+                           options=dict(maxiter=158 if self.bounded else 102,ftol=6.e-7,maxcor=9))
             x=fit.x.reshape(self.n,-1)
             if not np.isfinite(x).all() or not self.apply(x):return
             new=Frame(self.clip)
@@ -250,8 +275,7 @@ class Frame:
             which=np.searchsorted(selected,self.rank)
             self.points=(np.take_along_axis(q,which[:,:,None],1)-self.g[:,None])@self.U/self.s
             self.model()
-        move=np.linalg.norm((self.gains[:3].numpy()*x[:,:3])*self.s,axis=1)
-        speed=np.linalg.norm(np.diff(self.gains[:3].numpy()*x[:,:3],axis=0),axis=1)*self.s
+        move,speed=reach_motion(self.gains[:3].numpy()*x[:,:3]*self.s,self.clip.loop)
         info=dict(slide_cm=round(float((x[:,11]*self.s*self.gains[-1].item()).max()),4),clearance_before_cm=round(float(before),4),clearance_after_cm=round(float(np.min(after)),4),
                   shift_cm=round(float(move.max()),4),step_cm=round(float(speed.max()),4),
                   swivel_deg=round(float(np.degrees(np.max(abs(x[:,[6,10]]*[.219,.185])))),3))
@@ -260,14 +284,38 @@ class Frame:
         import clearance
         face=min(clearance.gap(f,self.gun,f.weapon,f.weaponR,self.s) for f in self.clip.poses)
         if face<min(1.54,self.clip.meta.get('face_clearance_cm',1.54))-.042:return
-        if move.max()>9.52 or speed.max()*self.hz>158.:return
+        if move.max()>9.52 or speed.max()*self.hz>158.:
+            self.outside_reach=True
+            return
         if np.max(abs(x[:,3:]))>5.715:return
+        self.phase=x
         self.clip.meta['face_clearance_cm']=round(float(face),4)
         return info
 
     def reset(self):
         for i,p in enumerate(self.clip.poses):
             p.p=self.fp[i].copy();p.r=self.fr[i].copy();p.weapon=self.g[i].copy()
+
+
+def reach_motion(offsets,loop):
+    """Measure displacement from the captured grip and step across the seam."""
+    steps=np.diff(np.r_[offsets,offsets[:1]] if loop else offsets,axis=0)
+    return np.linalg.norm(offsets,axis=1),np.linalg.norm(steps,axis=1)
+
+
+def arm_risk(clip,cols):
+    """Scale per-step turns, speed and signed reversals to watch thresholds."""
+    from timing import vectors
+    r=np.stack([f.r[cols[:,:3].ravel()] for f in clip.poses])
+    if len(r)<3:return 0.
+    rate=(len(r)-int(not clip.loop))/clip.duration
+    extended=np.r_[r[-1:],r] if clip.loop else r
+    omega=vectors(extended[1:]@extended[:-1].swapaxes(-1,-2))
+    steps=np.degrees(np.linalg.norm(omega,axis=-1))
+    increments=np.r_[omega,omega[:1]] if clip.loop else omega
+    accel=np.degrees(np.linalg.norm(np.diff(increments,axis=0),axis=-1))*(rate/60.)**2
+    return float(max(steps.max()/24.,steps.max()*rate/1680.,accel.max()/22.,
+                     steps[0].max()/18. if clip.loop else 0.))
 
 
 def fit(clip,show=False):
@@ -277,10 +325,56 @@ def fit(clip,show=False):
     dist=model.near()
     if dist.min()>-.195:return
     model.model()
+    old_meta=clip.meta.copy()
     record=model.solve(show=show)
     if record is None:
         model.reset()
         return
+    risk=arm_risk(clip,model.cols)
+    if risk>1.:
+        # Solve from the same unmodified capture. Do not smooth a finished
+        # pose, which would detach the hands and change the weapon contact.
+        best=risk
+        previous=[(f.p,f.r,f.weapon) for f in clip.poses]
+        meta=clip.meta.copy()
+        # A heavy sleeve can force a sudden swivel even with a fixed grip.
+        # Start at rest. Only if that fails, seed the optimizer with the
+        # low-frequency part of the accepted adjustment. Sliding grips get
+        # a shorter first retry to preserve the reach during the stride.
+        seeds=(0.,.021,.083) if model.limit else (0.,.065)
+        def retry(sigma,guard):
+            model.reset()
+            clip.meta.clear()
+            clip.meta.update(old_meta)
+            alternate=Frame(clip,bounded=True)
+            alternate.guard_reach=guard
+            if sigma:
+                alternate.phase=gaussian_filter1d(model.phase,sigma*model.hz,axis=0,
+                                                  mode='wrap' if clip.loop else 'reflect')
+            alternate.near()
+            alternate.model()
+            return alternate,alternate.solve(show=show)
+        for sigma in seeds:
+            if sigma and not model.phase.any():break
+            alternate,candidate=retry(sigma,False)
+            if candidate is None and alternate.outside_reach and clip.loop and not model.limit:
+                alternate,candidate=retry(sigma,True)
+            if candidate is None:continue
+            after=arm_risk(clip,alternate.cols)
+            if not after<best:continue
+            record=dict(candidate,arm_risk_before=round(risk,3),arm_risk_after=round(after,3),
+                        seed_seconds=sigma)
+            if alternate.guard_reach:record['guided_reach']=True
+            best=after
+            previous=[(f.p,f.r,f.weapon) for f in clip.poses]
+            meta=clip.meta.copy()
+            if best<=1.:break
+        # A failed optimization may have updated the trial pose. Reapply
+        # the best candidate that passed every unmodified contact test.
+        for f,(p,r,g) in zip(clip.poses,previous):
+            f.p,f.r,f.weapon=p,r,g
+        clip.meta.clear()
+        clip.meta.update(meta)
     clip.meta['pad_fit']=record
     return record
 

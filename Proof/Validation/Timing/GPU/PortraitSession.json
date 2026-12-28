@@ -1,0 +1,42 @@
+{
+  "device": "Sabin",
+  "model": "Local Qwen",
+  "replay": "Tools/SkinQA/portrait_pass.py",
+  "unit": "seconds",
+  "scope": "Eye localization, projection and expression reading on a fixed synthetic mesh. Excludes image generation, repair and waits for other jobs.",
+  "evidence": "SHA-256 of each identical file and the sorted socket array contents in both runs.",
+  "cases": [
+    {
+      "actor": "bulldog",
+      "first": "standard",
+      "standard_s": 19.992,
+      "evidence": {
+        "portrait.png": "0dfae57480e3024ec2dbcce2b2f28c52b9ef3b9d54bb696ecaf2481949d1b824",
+        "socket.json": "bc0966d0a32c7d1b6ec1d0997027ec9db3827b93a7125e1dd4ea4b96ac54a106",
+        "boxes.json": "2c988e492d0dede1c3543ff4fb5b91b3bb9b409f355c29afbf62b910898fd102",
+        "acting.png": "1cc5fb53c3878b4456285dbce9895619ed76d86c5add06e87f6f9d2ffd18e69a",
+        "acting.json": "12802889b18cb54e713709353388326c2557e05061e3036cb4e78d3c0a54d035",
+        "marks.json": "27349c8875bffc4a3f2ada588d928010813028e49e7f44ffa078cc61879933f4",
+        "sockets": "6c50feeb0220883ecfe689c4003cb53a089ed11bba23e585a103c5e154a6eb45"
+      },
+      "paired_s": 13.962,
+      "saved_s": 6.03
+    },
+    {
+      "actor": "wizard",
+      "first": "paired",
+      "paired_s": 12.546,
+      "evidence": {
+        "portrait.png": "80e9fe0feb477e591394f4b5a6e22df1f370be2739c7fb3ceda920c6e0e418c2",
+        "socket.json": "80e32d92b8ea1224d9a28c6e6e12b06bfe8e47db7b8c3d4dee6d57cbc47c183b",
+        "boxes.json": "3c2db24b800aa38973f4e5683507ade545485d3fc156016e80ece5126143058d",
+        "acting.png": "c4d298a4bda20caecee14f2392487db4923e1903938c9a42cf515ede1b246ea8",
+        "acting.json": "3eed7b5aed45336489ce1c887db11e27c07d2ec22f72e57ca90ccc985036c740",
+        "marks.json": "dfe73f870088c351e1917a6dcb0fd1e5048afb7aa670f270f52c55b4be1d9653",
+        "sockets": "2fd568577f038d87071dda6433c29dbe6847226ddc7068261633b2322e4412d2"
+      },
+      "standard_s": 32.808,
+      "saved_s": 20.262
+    }
+  ]
+}

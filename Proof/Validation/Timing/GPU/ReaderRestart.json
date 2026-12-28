@@ -1,0 +1,12 @@
+{
+  "paired_views": 300,
+  "held_out": 20,
+  "epochs": 3,
+  "restored": 1,
+  "selected_epoch": 3,
+  "identical_tensors": 238,
+  "identical_values": 88800024,
+  "identical_validation_scores": 9,
+  "complete_s": 21.121,
+  "resumed_s": 28.611
+}

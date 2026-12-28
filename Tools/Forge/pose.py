@@ -190,6 +190,10 @@ class Pose:
 WEAPONS=('pistol','smg','rifle','shotgun','sniper')
 SUPPORT=np.array([[6,-2,1],[17,0,1],[27,0,3.5],[31,0,3.5],[32,0,3.5]])
 MUZZLES=np.array([[22,0,8],[37,0,9],[59,0,9],[64,0,9],[82,0,9]])
+def forward_mount(a):
+    body=a.aux.get('torso',{})
+    return body.get('case') or body.get('wing_mount')
+
 def reach_scale(a):
     arm=a.length('elbowR')+a.length('wristR')+a.length('palmR')
     # A wide, low jaw can take up half a short character's arm span.
@@ -197,8 +201,19 @@ def reach_scale(a):
     # before both hands reach the rail. Preserve a proper two-hand hold.
     ratio=arm/71.
     lower=np.interp(ratio,[.48,.65],[.44,.70])
+    if forward_mount(a):
+        return float(np.clip(.83*ratio,.44,.68))
     return float(np.clip(ratio,lower,1.14))
 
+def case_hinge(p,side):
+    # Rotate both rigid shoulder sockets forward, never shorten the bones.
+    # Keep this identical on the camera, the tracker and final glove solve.
+    p.point('clavicle'+side,p.rot('chest')@rz(-1.10 if side=='R' else 1.10))
+    return p.pos('shoulder'+side).copy()
+
+def case_origin(p,aim=1.):
+    return p.at('chest')+p.rot('chest')@np.array(
+        [forward_mount(p.a),.008*p.a.h,(.034-.061*(1.-aim))*p.a.h])
 
 def human_hold(p,g,aim=1.,pitch=0.,kick=0.,reload=0.,jitter=None):
     a=p.a
@@ -215,6 +230,9 @@ def human_hold(p,g,aim=1.,pitch=0.,kick=0.,reload=0.,jitter=None):
     tilt=pitch+(1.-aim)*.29-.19*kick-.72*reload
     weaponR=rz(-.045-.20*reload)@ry(tilt)@rx(-.05-.74*reload)
     center=right+offset+ry(pitch)@[dist,0,0]
+    if forward_mount(a):
+        for side,s in SIDES:case_hinge(p,side)
+        center=case_origin(p,aim)+gunScale*np.array([-3.*kick,0.,1.4*kick-24.*np.sin(pitch)])
     center+=np.array([-4*reload,2.4*reload,-3*reload])*scale
     if jitter is not None:center+=jitter
     p.mount(g,center,weaponR,gunScale)
@@ -261,6 +279,10 @@ def biped(p,t,idle=0,speed=0,crouch=0.,air=0.,direction=0.,g=-1,aim=1.,pitch=0.,
     scale=a.scale
     stride=leg*(1.51+1.63*run)
     bh=-.003-.036*walk-.013*(g>=0)+(.013+.049*run)*cos(2*ph+pi*.9)*walk+.10*air-.003*idle-.194*crouch
+    if a.aux.get('torso',{}).get('wing_mount'):
+        # The belly hangs much lower than the knee. Limit the drop in
+        # rehearsal images while retaining the bend and crouch silhouette.
+        bh+=.121*crouch
     # Lean follows the direction of travel, chest rotation opposes the hips.
     pelvisYaw=(-.119*sin(ph+.15)*move+.12*(g>=0))
     pelvis=rz(pelvisYaw)@rx(-.035*cos(ph)*move)@ry(.03+.15*run+.12*crouch)

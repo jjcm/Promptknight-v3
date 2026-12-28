@@ -1,0 +1,27 @@
+{
+  "study": "ShapeStudy01",
+  "slots": 20,
+  "reviewed": 60,
+  "unique": 45,
+  "split_drawings": [
+    {
+      "slot": "centaur",
+      "plate": 3,
+      "relative_area": 0.89016,
+      "missing_extent": 0.42299
+    },
+    {
+      "slot": "centaur",
+      "plate": 2,
+      "relative_area": 0.84611,
+      "missing_extent": 0.51805
+    },
+    {
+      "slot": "crabshell",
+      "plate": 3,
+      "relative_area": 0.20407,
+      "missing_extent": 0.26119
+    }
+  ],
+  "prior_first_choices_affected": 0
+}

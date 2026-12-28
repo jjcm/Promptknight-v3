@@ -133,11 +133,12 @@ def components(a):
     return anchor,weights
 
 
-def two_hands(p,center,turn,scale,cuffs=()):
+def two_hands(p,center,turn,scale,cuffs=(),compact=False,support_roll=.45):
     """Project both wrists onto the same rigid shaft. The upper hand
     travels with the boss and the lower hand absorbs the follow-through."""
     a=p.a
     weight=ease((a.size[0]/a.h-.26)/.14)
+    opposed=compact and cuffs==('L','R')
     grips=[]
     for suffix,sign in pose.SIDES:
         names=[n+suffix for n in ('shoulder','elbow','wrist','palm')]
@@ -149,14 +150,25 @@ def two_hands(p,center,turn,scale,cuffs=()):
         # allowance is in prop space, before the final finger/grasp solve.
         clear=suffix in cuffs
         radius_grip=(2.61 if sign>0 else 3.13)+(.6 if clear else 0.)
-        point=turn@np.array([-.4,sign*radius_grip,-6.4-.7*weight if sign>0 else 9.4-1.28*weight])*scale
+        ring=-6.4-.7*weight if sign>0 else 9.4-1.28*weight
+        # A wide support sleeve can catch the end cap even after rolling.
+        # Move both palms toward the butt, keeping 14 prop cm between them.
+        # Fixed offsets throughout both swings avoid a sliding grip.
+        if compact:ring=-8.5 if sign>0 else 5.5
+        axes=turn
+        if opposed:
+            # Seat broad hands on opposite quadrants of the same shaft.
+            # The offsets are fixed in prop space and bounded in body cm.
+            axes=turn@rz(.80 if sign>0 else -.21)
+            radius_grip+=min(1.2,.75/scale) if sign>0 else min(3.,1.8/scale)
+        point=axes@np.array([-.4,sign*radius_grip,ring])*scale
         # Let the forearm roll around the handle instead of making the
         # wrist inherit the entire change in hammer pitch.
         target=center+point
         forward=unit(target-shoulder)
         # Oppose the lower grip and keep both wrists out of the butt cap.
         roll=(.76 if sign>0 else 1.78)+(.35 if clear else 0.)
-        tangent=forward+.33*turn[:,0]-roll*sign*turn[:,1]
+        tangent=forward+.33*axes[:,0]-roll*sign*axes[:,1]
         sweep=unit(tangent-.53*(tangent@turn[:,2])*turn[:,2])
         offset=point-a.length(pa)*sweep
         grips.append((names,sign,shoulder,radius,offset,sweep,point))
@@ -182,8 +194,13 @@ def two_hands(p,center,turn,scale,cuffs=()):
         park=pose.axis(a.bone(el),unit(np.array([.61,.57*sign,-.72])))
         pre=blendrot(park,p.rot(sh),.24)
         clear=sh[-1] in cuffs
-        if clear:pole=Rotation.from_rotvec(axis*(.40*sign)).apply(pole)
+        angle=.72 if compact else .40
+        if opposed:angle=.40 if sign>0 else .36
+        if clear:pole=Rotation.from_rotvec(axis*(angle*sign)).apply(pole)
         p.ik(sh,el,wr,goal,pole,pre,twist=-.17*sign if clear else 0.)
+        if clear and compact and not opposed:
+            # Pronate around the bone. The solved wrist stays put.
+            p.r[p.idx[el]]=p.rot(el)@Rotation.from_rotvec(unit(a.bone(wr))*(support_roll*sign)).as_matrix()
         elbow=p.rot(el)
         hand=pose.axis(elbow@a.bone(pa),sweep)@elbow
         p.point(wr,hand)
@@ -276,7 +293,12 @@ def clear_dorsal_mallet(a,poses):
         p.weaponR=p.weaponR@rx(angle)
 
 
-def montage(a,ref,side,front,fit,beat,mask,cuffs=()):
+def windup_pitch(frame):
+    """Tip the rising hammer forward. Release before the impact stencil."""
+    return .70*ease((frame-1)/11)*ease((25-frame)/7)
+
+
+def montage(a,ref,side,front,fit,beat,mask,cuffs=(),compact=False,support_roll=.45,windup=False):
     frames=sample_times(beat,len(side))
     q=sample(cleaned(fit['rotations']),frames)
     r=Rotation.from_quat(q.reshape(-1,4)).as_matrix().reshape(SAMPLES,len(a.names),3,3)
@@ -428,6 +450,10 @@ def montage(a,ref,side,front,fit,beat,mask,cuffs=()):
     for i,p in enumerate(poses):
         center0=mix(handles[0][0],translations[i],end[i])
         rot=blendrot(handles[0][1],turns[i],end[i])
+        # Some broad caps protrude well outside the skull landmarks.
+        # Tilt the prop before solving the wrists, only on a measured
+        # backswing obstruction. Keep both planted feet and the impact.
+        if windup and 1<i<25:rot=ry(windup_pitch(i))@rot
         # Rounded head plus the rim of the two caps. Enforce clearance in
         # the rehearsal frame. The live anchor still follows slope and gait.
         size=scale*(21.*abs(rot[2,0])+13.*np.hypot(rot[2,1],rot[2,2]))
@@ -444,7 +470,7 @@ def montage(a,ref,side,front,fit,beat,mask,cuffs=()):
                 axis=unit(np.cross(rot[:,2],np.array([0.,0.,1.])))
                 rot=Rotation.from_rotvec(axis*soft).as_matrix()@rot
         error=0.
-        if a.kind=='biped':error=two_hands(p,center0,rot,scale,cuffs)
+        if a.kind=='biped':error=two_hands(p,center0,rot,scale,cuffs,compact,support_roll)
         elif a.kind=='radial':error=tentacles(p,center0,rot,scale)
         else:p.mount(0,center0,rot,scale)
         p.fk()
@@ -486,11 +512,16 @@ def packet(a,anchor,mask,takes):
     return handle.getvalue()
 
 
-def solve(role,take='swing',save=True,cuffs=()):
+def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,windup=False):
     src=Path('runs')/role
     root=src/'clips'/take
     cfg=json.loads((Path('assets')/role/'creature.json').read_bytes())
     a=pose.Actor(cfg['bind'])
+    if windup and a.kind!='biped':raise ValueError('Only a biped can angle the hammer over its head')
+    if compact and (a.kind!='biped' or cuffs not in (('L',),('L','R'))):
+        raise ValueError('Compact grip requires a measured support sleeve conflict')
+    if support_roll!=.45 and (not compact or cuffs!=('L',) or support_roll!=.10):
+        raise ValueError('Unknown support grip')
     anchor,mask=components(a)
     ref=dict(np.load(src/'ref'/'mallet.npz'))
     side,front,head,scale=hammer_track.run(role,take)
@@ -500,7 +531,7 @@ def solve(role,take='swing',save=True,cuffs=()):
     tracks=[]
     summaries=[]
     for beat in beats:
-        poses,frames,miss=montage(a,ref,side,front,fit,beat,mask,cuffs)
+        poses,frames,miss=montage(a,ref,side,front,fit,beat,mask,cuffs,compact,support_roll,windup)
         tracks.append(poses)
         centers=np.array([p.transfer+p.weapon+p.weaponR[:,2]*(65*scale) for p in poses])
         v=np.diff(centers,axis=0)
@@ -524,6 +555,9 @@ def solve(role,take='swing',save=True,cuffs=()):
         profileObservations=int((side[:,2]>.18).sum()),frontObservations=int((front[:,2]>.18).sum()),
         strikes=summaries)
     if cuffs:model['adjusted_cuffs']=list(cuffs)
+    if windup:model['windup_pitch_rad']=.7
+    if compact and cuffs==('L','R'):model.update(compact_grip=True,opposed_grip=True)
+    elif compact:model.update(compact_grip=True,support_roll_rad=support_roll)
     if save:
         (root/'swing.pnm').write_bytes(payload)
         (root/'swing.json').write_text(json.dumps(model,indent=2,allow_nan=False)+'\n')

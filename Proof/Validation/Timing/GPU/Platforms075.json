@@ -1,0 +1,269 @@
+{
+  "system": [
+    "Metal",
+    "Linux CPU Vulkan"
+  ],
+  "w": 960,
+  "h": 540,
+  "fps": 30,
+  "actions": [
+    "pistol",
+    "smg",
+    "rifle",
+    "shotgun",
+    "sniper",
+    "hammer",
+    "slide",
+    "mantle"
+  ],
+  "limits": {
+    "mean_rgb": 6,
+    "percent_above_64": 0.1,
+    "unmatched_edges": 3.0,
+    "block_size": 10
+  },
+  "actors": {
+    "bulldog": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 3.786908,
+        "percent_above_64": 0.030671,
+        "unmatched_edges": 0.28484,
+        "block_size": 8
+      },
+      "p95": {
+        "mean_rgb": 2.7386,
+        "percent_above_64": 0.00336,
+        "unmatched_edges": 0.05597,
+        "block_size": 2.0
+      }
+    },
+    "mantis": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 3.08926,
+        "percent_above_64": 0.012731,
+        "unmatched_edges": 0.13717,
+        "block_size": 4
+      },
+      "p95": {
+        "mean_rgb": 2.57862,
+        "percent_above_64": 0.00424,
+        "unmatched_edges": 0.05133,
+        "block_size": 2.0
+      }
+    },
+    "beetle": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 3.034467,
+        "percent_above_64": 0.009645,
+        "unmatched_edges": 0.19347,
+        "block_size": 4
+      },
+      "p95": {
+        "mean_rgb": 2.59201,
+        "percent_above_64": 0.00509,
+        "unmatched_edges": 0.06489,
+        "block_size": 2.0
+      }
+    },
+    "jellyfish": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 3.011226,
+        "percent_above_64": 0.01196,
+        "unmatched_edges": 0.38106,
+        "block_size": 6
+      },
+      "p95": {
+        "mean_rgb": 2.61302,
+        "percent_above_64": 0.00509,
+        "unmatched_edges": 0.09822,
+        "block_size": 4.0
+      }
+    },
+    "wizard": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 2.954378,
+        "percent_above_64": 0.015625,
+        "unmatched_edges": 0.36033,
+        "block_size": 4
+      },
+      "p95": {
+        "mean_rgb": 2.5886,
+        "percent_above_64": 0.00671,
+        "unmatched_edges": 0.12161,
+        "block_size": 4.0
+      }
+    },
+    "fridge": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 2.782592,
+        "percent_above_64": 0.008873,
+        "unmatched_edges": 0.31738,
+        "block_size": 4
+      },
+      "p95": {
+        "mean_rgb": 2.42486,
+        "percent_above_64": 0.0027,
+        "unmatched_edges": 0.06975,
+        "block_size": 2.0
+      }
+    },
+    "snake": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 2.944171,
+        "percent_above_64": 0.010417,
+        "unmatched_edges": 0.2359,
+        "block_size": 4
+      },
+      "p95": {
+        "mean_rgb": 2.57206,
+        "percent_above_64": 0.00347,
+        "unmatched_edges": 0.08717,
+        "block_size": 2.0
+      }
+    },
+    "crab": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 3.063091,
+        "percent_above_64": 0.012924,
+        "unmatched_edges": 0.18791,
+        "block_size": 6
+      },
+      "p95": {
+        "mean_rgb": 2.72511,
+        "percent_above_64": 0.0054,
+        "unmatched_edges": 0.05217,
+        "block_size": 2.0
+      }
+    },
+    "giraffe": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 3.118033,
+        "percent_above_64": 0.024498,
+        "unmatched_edges": 0.37253,
+        "block_size": 6
+      },
+      "p95": {
+        "mean_rgb": 2.47028,
+        "percent_above_64": 0.00478,
+        "unmatched_edges": 0.08905,
+        "block_size": 2.0
+      }
+    },
+    "penguin": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 2.934348,
+        "percent_above_64": 0.012153,
+        "unmatched_edges": 0.31639,
+        "block_size": 4
+      },
+      "p95": {
+        "mean_rgb": 2.5449,
+        "percent_above_64": 0.00567,
+        "unmatched_edges": 0.07053,
+        "block_size": 4.0
+      }
+    },
+    "centaur": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 3.188198,
+        "percent_above_64": 0.025656,
+        "unmatched_edges": 0.45003,
+        "block_size": 6
+      },
+      "p95": {
+        "mean_rgb": 2.51882,
+        "percent_above_64": 0.00988,
+        "unmatched_edges": 0.11067,
+        "block_size": 4.0
+      }
+    },
+    "grandma": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 2.867034,
+        "percent_above_64": 0.023148,
+        "unmatched_edges": 0.77301,
+        "block_size": 6
+      },
+      "p95": {
+        "mean_rgb": 2.47821,
+        "percent_above_64": 0.00664,
+        "unmatched_edges": 0.10366,
+        "block_size": 4.0
+      }
+    },
+    "gorilla": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 2.968548,
+        "percent_above_64": 0.009645,
+        "unmatched_edges": 0.25189,
+        "block_size": 4
+      },
+      "p95": {
+        "mean_rgb": 2.61435,
+        "percent_above_64": 0.00482,
+        "unmatched_edges": 0.07676,
+        "block_size": 2.0
+      }
+    },
+    "mushroom": {
+      "frames": 413,
+      "flagged": 0,
+      "worst": {
+        "mean_rgb": 3.08997,
+        "percent_above_64": 0.025077,
+        "unmatched_edges": 0.42,
+        "block_size": 6
+      },
+      "p95": {
+        "mean_rgb": 2.56119,
+        "percent_above_64": 0.00849,
+        "unmatched_edges": 0.14745,
+        "block_size": 4.0
+      }
+    },
+    "chicken": {
+      "frames": 413,
+      "flagged": 2,
+      "worst": {
+        "mean_rgb": 2.965946,
+        "percent_above_64": 0.157407,
+        "unmatched_edges": 0.92744,
+        "block_size": 6
+      },
+      "p95": {
+        "mean_rgb": 2.5394,
+        "percent_above_64": 0.00818,
+        "unmatched_edges": 0.11532,
+        "block_size": 4.0
+      }
+    }
+  },
+  "frames": 6195,
+  "flagged": 2
+}

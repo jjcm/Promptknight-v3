@@ -1,0 +1,185 @@
+{
+  "subjects": 5,
+  "drawings": 15,
+  "orders": [
+    {
+      "initial": [
+        1,
+        2,
+        3
+      ],
+      "revised": [
+        2,
+        1,
+        3
+      ],
+      "states": [
+        "thin",
+        "clear",
+        "uncertain"
+      ]
+    },
+    {
+      "initial": [
+        1,
+        2,
+        3
+      ],
+      "revised": [
+        1,
+        2,
+        3
+      ],
+      "states": [
+        "uncertain",
+        "uncertain",
+        "uncertain"
+      ]
+    },
+    {
+      "initial": [
+        2,
+        1,
+        3
+      ],
+      "revised": [
+        2,
+        1,
+        3
+      ],
+      "states": [
+        "uncertain",
+        "uncertain",
+        "uncertain"
+      ]
+    },
+    {
+      "initial": [
+        3,
+        2,
+        1
+      ],
+      "revised": [
+        3,
+        2,
+        1
+      ],
+      "states": [
+        "uncertain",
+        "uncertain",
+        "uncertain"
+      ]
+    },
+    {
+      "initial": [
+        1,
+        3,
+        2
+      ],
+      "revised": [
+        1,
+        3,
+        2
+      ],
+      "states": [
+        "skip",
+        "skip",
+        "skip"
+      ]
+    }
+  ],
+  "mantis_checks": [
+    {
+      "state": "thin",
+      "symmetry": 0.9704,
+      "sides": [
+        {
+          "open": 0.8235,
+          "diameter": 0.01598
+        },
+        {
+          "open": 0.8431,
+          "diameter": 0.01798
+        }
+      ],
+      "probes": 10
+    },
+    {
+      "state": "clear",
+      "symmetry": 0.9829,
+      "sides": [
+        {
+          "open": 1.0,
+          "diameter": 0.03995
+        },
+        {
+          "open": 1.0,
+          "diameter": 0.03995
+        }
+      ],
+      "probes": 10
+    },
+    {
+      "state": "uncertain",
+      "symmetry": 0.9817,
+      "sides": [
+        {
+          "open": 0.0,
+          "diameter": 0.02098
+        },
+        {
+          "open": 0.0,
+          "diameter": 0.02098
+        }
+      ],
+      "probes": 10
+    }
+  ],
+  "anatomy": {
+    "attempts": [
+      {
+        "plate": 1,
+        "fitted": false,
+        "extra_foot": true
+      },
+      {
+        "plate": 2,
+        "fitted": true,
+        "feet": 4,
+        "forearms": 2,
+        "bones": 22
+      }
+    ],
+    "measured_rejected_s": 122.609,
+    "timing": "Rejected mesh and fitting time. A different order is a replay estimate."
+  },
+  "crab_mattes": [
+    {
+      "plate": 1,
+      "original": 247548,
+      "excluded": 76210,
+      "lost_saturated": 0,
+      "changed_colors": 0
+    },
+    {
+      "plate": 2,
+      "original": 294706,
+      "excluded": 87360,
+      "lost_saturated": 0,
+      "changed_colors": 0
+    },
+    {
+      "plate": 3,
+      "original": 204644,
+      "excluded": 35988,
+      "lost_saturated": 0,
+      "changed_colors": 0
+    }
+  ],
+  "held_sheet": {
+    "height": 0.22273,
+    "area_over_height2": 1.34671,
+    "neutral": 1.0,
+    "triangles": 4159
+  }
+}

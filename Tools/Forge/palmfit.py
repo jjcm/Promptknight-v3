@@ -10,7 +10,7 @@ from scipy.spatial import ConvexHull
 from scipy import ndimage as ndi
 
 class Shell:
-    def __init__(self,g,step=.217,part=None,full=False):
+    def __init__(self,g,step=.217,part=None,full=False,*,cache=None):
         import arsenal
         self.g=g
         self.step=step
@@ -22,6 +22,17 @@ class Shell:
             self.start=np.floor((verts.min(0)-3.)/step)*step
             stop=verts.max(0)+3.
         dim=np.ceil((stop-self.start)/step).astype(int)
+        import contact_fields
+        folder=contact_fields.directory() if cache is None else cache
+        self.cached=False
+        if folder:
+            self.signature=contact_fields.signature(__file__,g,step,part,full,self.start,dim,hulls)
+            field=contact_fields.lookup(folder,self.signature,dim)
+            if field is not None:
+                self.field=field
+                self.shape=dim
+                self.cached=True
+                return
         occ=np.zeros(dim,bool)
         # Every bevel course of the machined pieces is convex. Voxelize
         # their union, so overlapping panels don't create false cavities.

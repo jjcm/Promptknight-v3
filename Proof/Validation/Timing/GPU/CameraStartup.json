@@ -1,0 +1,115 @@
+{
+  "test": "Local H3 cold process startup on Sabin",
+  "subject": "Only the synthetic bulldog running take. A separate process for each trial.",
+  "scope": "The first pair started direct placement first. The second pair reversed that order. Tensor comparison includes shape, data, dtype, aliasing and strides. Movie hashes compare the encoded bytes within each pair.",
+  "limits": "One pair per step count. The filesystem cache was not cleared. Video generation and tensor auditing are outside startup time. The two-step and four-step movies are different outputs.",
+  "comparisons": [
+    {
+      "subject": "synthetic bulldog",
+      "take": "run",
+      "width": 1024,
+      "height": 576,
+      "frames": 124,
+      "steps": 2,
+      "layers": 821,
+      "exact_tensors": true,
+      "exact_movie": true,
+      "tensor_manifest_sha256": "bfb0b9ad87e0d458d8cdc0f02c695d345ca827b1bbcbe73830c9d0efdb205675",
+      "runs": [
+        {
+          "mode": "direct",
+          "ready_s": 80.452,
+          "allocated_bytes": 59258332672,
+          "peak_bytes": 59258332672,
+          "reserved_bytes": 59393441792,
+          "host_peak_kib": 37692672,
+          "take_s": 18.271,
+          "movie_sha256": "6a19d2dc813947f7b4b3c9d6d427465effb31dd2e721a4a3632347a789538272",
+          "movie_bytes": 3966675,
+          "tensor_names": 4553,
+          "named_bytes": 60774399284,
+          "steps": 2
+        },
+        {
+          "mode": "stock",
+          "ready_s": 141.661,
+          "allocated_bytes": 59469323776,
+          "peak_bytes": 59469323776,
+          "reserved_bytes": 59737374720,
+          "host_peak_kib": 52469748,
+          "take_s": 19.023,
+          "movie_sha256": "6a19d2dc813947f7b4b3c9d6d427465effb31dd2e721a4a3632347a789538272",
+          "movie_bytes": 3966675,
+          "tensor_names": 4553,
+          "named_bytes": 60774399284,
+          "steps": 2
+        }
+      ],
+      "startup_saved_s": 61.209,
+      "host_peak_saved_gib": 14.093
+    },
+    {
+      "subject": "synthetic bulldog",
+      "take": "run",
+      "width": 1024,
+      "height": 576,
+      "frames": 124,
+      "steps": 4,
+      "layers": 821,
+      "exact_tensors": true,
+      "exact_movie": true,
+      "tensor_manifest_sha256": "e61cabe57eba30bd6a710d6c444b193186afff81d564327feb74dce929cd80d1",
+      "runs": [
+        {
+          "mode": "stock",
+          "steps": 4,
+          "ready_s": 114.059,
+          "allocated_bytes": 59469323776,
+          "peak_bytes": 59469323776,
+          "reserved_bytes": 59737374720,
+          "host_peak_kib": 58415176,
+          "take_s": 33.806,
+          "movie_sha256": "9ec3e9cfeaf1b2eac8132cc07af6db31b6e4c376cd8538a2bd499a52afd33f40",
+          "movie_bytes": 3735609,
+          "tensor_names": 4553,
+          "named_bytes": 60774399284
+        },
+        {
+          "mode": "direct",
+          "steps": 4,
+          "ready_s": 69.261,
+          "allocated_bytes": 59258332672,
+          "peak_bytes": 59258332672,
+          "reserved_bytes": 59393441792,
+          "host_peak_kib": 43135744,
+          "take_s": 32.215,
+          "movie_sha256": "9ec3e9cfeaf1b2eac8132cc07af6db31b6e4c376cd8538a2bd499a52afd33f40",
+          "movie_bytes": 3735609,
+          "tensor_names": 4553,
+          "named_bytes": 60774399284
+        }
+      ],
+      "startup_saved_s": 44.798,
+      "host_peak_saved_gib": 14.572
+    }
+  ],
+  "local_session": {
+    "mode": "session",
+    "steps": 4,
+    "subject": "synthetic bulldog",
+    "take": "run",
+    "runs": [
+      {
+        "mode": "first",
+        "seconds": 100.42,
+        "movie_sha256": "9ec3e9cfeaf1b2eac8132cc07af6db31b6e4c376cd8538a2bd499a52afd33f40"
+      },
+      {
+        "mode": "warm",
+        "seconds": 31.128,
+        "movie_sha256": "9ec3e9cfeaf1b2eac8132cc07af6db31b6e4c376cd8538a2bd499a52afd33f40"
+      }
+    ],
+    "scope": "First and second socket requests to the same local H3 worker. Complete cold and warm wall time before the separate frame count. Each call rendered the original synthetic take independently and matched the earlier four-step control."
+  }
+}

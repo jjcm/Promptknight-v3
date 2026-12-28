@@ -6,8 +6,51 @@ import numpy as np
 import hammer_motion as bake
 
 
-def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=()):
-    tracks,meta,_=bake.solve(role,take,save=save,cuffs=cuffs)
+def original(joints,weight,verts,bind):
+    def sample(p):
+        transformed=np.zeros_like(verts)
+        for i in range(4):
+            idx=joints[:,i]
+            x=np.einsum('vij,vj->vi',p.r[idx],verts-bind[idx])+p.p[idx]
+            transformed+=weight[:,i,None]*x
+        return transformed
+    return sample
+
+
+def sampler(joints,weight,verts,bind):
+    """Prepare one immutable bind per review. Keep the array implementation
+    for small inputs, other precisions and unavailable native libraries.
+    """
+    import subprocess
+    count,bones=len(joints),len(bind)
+    if (joints.shape!=(count,4) or weight.shape!=joints.shape or verts.shape!=(count,3)
+            or bind.shape!=(bones,3) or not count or not bones or
+            not np.issubdtype(joints.dtype,np.integer)):
+        raise ValueError('Invalid hammer sample indices')
+    # Validate a private snapshot so changing the caller's influence map
+    # cannot change indices between the range check and a native pose.
+    idx=np.array(joints,dtype=np.int64,order='C',copy=True)
+    if idx.min()<0 or idx.max()>=bones:raise ValueError('Invalid hammer sample indices')
+    fallback=original(idx,weight,verts,bind)
+    if count<2048 or verts.dtype!=np.float32 or weight.dtype!=np.float32 or bind.dtype!=np.float64:
+        return fallback
+    import motion_kernel
+    try:kernel=motion_kernel.grip_skinner()
+    except (OSError,AttributeError,subprocess.CalledProcessError):return fallback
+    inputs=[idx,*[np.require(q,requirements=['C','A']) for q in (weight,verts,bind)]]
+    def sample(p):
+        if p.r.shape!=(bones,3,3) or p.p.shape!=(bones,3):
+            raise ValueError('Invalid hammer pose')
+        if p.r.dtype!=np.float64 or p.p.dtype!=np.float64:return fallback(p)
+        out=np.empty((count,3),dtype=np.float32)
+        dynamic=[np.require(q,requirements=['C','A']) for q in (p.r,p.p)]
+        kernel(count,*(q.ctypes.data for q in (*inputs,*dynamic,out)))
+        return out
+    return sample
+
+
+def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=(),*,compact=False,support_roll=.45,windup=False):
+    tracks,meta,_=bake.solve(role,take,save=save,cuffs=cuffs,compact=compact,support_roll=support_roll,windup=windup)
     a=tracks[0][0].a
     m=a.surface()
     ids=np.unique(np.round(np.linspace(0,len(m['v'])-1,min(len(m['v']),count))).astype(int))
@@ -26,15 +69,13 @@ def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=()):
     if a.kind=='radial':
         for arm in a.aux['gripArms']:
             curled[arm]=np.isin(part,[a.index[f't{arm}_{i}'] for i in range(6,10)])
+    transform=sampler(joints,weight,verts,a.p)
+    collisions=set()
     for track,summary in zip(tracks,meta['strikes']):
         head,shaft,floor,arm=[],[],[],[]
         contacts={k:[] for k in curled}
         for j,p in enumerate(track):
-            transformed=np.zeros_like(verts)
-            for i in range(4):
-                idx=joints[:,i]
-                x=np.einsum('vij,vj->vi',p.r[idx],verts-a.p[idx])+p.p[idx]
-                transformed+=weight[:,i,None]*x
+            transformed=transform(p)
             w=(transformed-p.weapon)@p.weaponR/p.weaponS
             # Capsules overestimate contact at the cap bevels by <=.8 cm.
             barrel=(np.maximum(np.abs(w[:,0])-21.,np.hypot(w[:,1],w[:,2]-65.)-12.4))*p.weaponS
@@ -44,6 +85,8 @@ def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=()):
                     d=rod[m]
                     contacts[limb].append((float(d.min()),float((d< -1.).mean())))
             rod[hand]=np.inf
+            if a.kind=='biped':
+                collisions.update(part[rod<-.3].tolist())
             if conflicts is not None and a.kind=='biped' and ((rod < -.3).any() or (barrel <= 0).any()):
                 # The shell around a collision protects adjacent vertices as
                 # they enter and leave the dangerous part of a strike.
@@ -59,6 +102,9 @@ def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=()):
                                farthest=max(r[0] for r in values),deep=max(r[1] for r in values))
                               for k,values in contacts.items() if values]
         summary.update(bell=min(head),handle=min(shaft),minFloor=min(floor),badGrip=max(arm))
+    # The worst point alone can hide the other sleeve. Only a pair of
+    # forearms, with no third body part involved, gets the opposed retry.
+    if {a.names[j] for j in collisions}=={'elbowL','elbowR'}:meta['both_cuffs']=True
     root=Path('runs')/role/'clips'/take
     (root/'clearance.json').write_text(json.dumps(meta,indent=2)+'\n')
     return meta

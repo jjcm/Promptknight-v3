@@ -1,0 +1,82 @@
+[
+  {
+    "name": "bulldog",
+    "prompt": "A chunky bulldog on four short paws, brindle caramel fur, expressive brown eyes, black muzzle and a thick blue collar with brass stars.",
+    "expected": "quadruped"
+  },
+  {
+    "name": "beetle",
+    "prompt": "A mechanical beetle, with six separate articulated bronze legs, a brilliant turquoise enamel shell, riveted head and glowing cyan eyes.",
+    "expected": "crawler",
+    "walkingPairs": 3
+  },
+  {
+    "name": "fridge",
+    "prompt": "A refrigerator with two chunky arms and two legs. Mint green enamel, shiny chrome handles, little orange fridge magnets and two expressive dark eyes.",
+    "expected": "biped"
+  },
+  {
+    "name": "jellyfish",
+    "prompt": "A floating jellyfish with a rounded lavender bell, two big pearl eyes and short thick indigo tentacles dangling beneath it.",
+    "expected": "hover"
+  },
+  {
+    "name": "wizard",
+    "prompt": "An old wizard with a long white beard and long midnight blue robes, silver moon embroidery, a pointed violet hat and tan leather boots.",
+    "expected": "biped"
+  },
+  {
+    "name": "snake",
+    "prompt": "A limbless green snake with copper bands, bright golden eyes and a raised head with a friendly broad smile.",
+    "expected": "serpent"
+  },
+  {
+    "name": "crab",
+    "prompt": "A red crab wearing a tailored navy business suit with a coral tie, six walking legs, two large open red pincers and a pair of stalk eyes.",
+    "expected": "crawler",
+    "walkingPairs": 3,
+    "claws": true
+  },
+  {
+    "name": "giraffe",
+    "prompt": "A towering giraffe in a sharp black tuxedo and red bow tie, long spotted yellow neck, two knobbed horns, four long legs with black hooves.",
+    "expected": "quadruped"
+  },
+  {
+    "name": "centaur",
+    "prompt": "A centaur with a chestnut horse body on four hooves, dark flowing tail, and a human upper body in bronze armor with two arms and a blue crest.",
+    "expected": "quadruped"
+  },
+  {
+    "name": "penguin",
+    "prompt": "A penguin astronaut walking upright on two orange feet in a white pressure suit with a clear bubble helmet and two flipper arms.",
+    "expected": "biped"
+  },
+  {
+    "name": "mantis",
+    "prompt": "A bright green praying mantis, with four long walking legs, two folded sapphire raptorial forelegs, large yellow eyes and two antennae.",
+    "expected": "crawler",
+    "walkingPairs": 2,
+    "claws": true
+  },
+  {
+    "name": "chicken",
+    "prompt": "A plump red chicken walking upright on two yellow legs with extremely short rounded feathered wings, a dark red comb and a golden beak.",
+    "expected": "biped"
+  },
+  {
+    "name": "grandma",
+    "prompt": "An elderly grandmother with warm brown skin, white hair tied into a bun, round red glasses, a violet tracksuit with white stripes and yellow sneakers.",
+    "expected": "biped"
+  },
+  {
+    "name": "gorilla",
+    "prompt": "An enormous muscular gorilla standing upright on two legs with two massive muscular arms, dark silverback fur, gold eyes and a purple wrestling belt.",
+    "expected": "biped"
+  },
+  {
+    "name": "mushroom",
+    "prompt": "A little mushroom creature with two short legs, two stubby arms, a large red spotted mushroom cap, a cream stalk body and two bright black eyes.",
+    "expected": "biped"
+  }
+]

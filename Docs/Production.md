@@ -4,6 +4,8 @@
 
 **The 600-second target starts when the player submits a prompt and ends when Unreal can equip the verified trial.** The game currently runs the models on Sabin. A warm B300 pool is a capacity estimate. No rental, deployment or B300 performance test has taken place.
 
+The timing reports below describe past experiments. The December regression folders and research archives on Sabin have been retired. Exact source replays of those runs are no longer available. For a repeat study, use new [synthetic fixtures](SkinQA.md) and save the measurements before releasing the working directory. [Queue retention](Online.md) keeps three successful source sets across both lanes.
+
 ## What 480p changes
 
 [Step through the seven films and check costs](../Proof/Cricket.html) · [Watch the six-legged sprint](../Proof/Validation/Timing/Cricket/Stride.mp4) · [Compare the pufferfish renders](../Proof/Validation/Timing/NativeDraft/Runtime.mp4) · [See Flicker Fiddle use the rifle, SMG and hammer](../Proof/Validation/Timing/Cricket/Runtime.mp4)
@@ -138,6 +140,25 @@ With eight warm cameras the same reviews project to 86.8 and 61.5 seconds. The e
 
 To isolate the cost of tracking, Sabin replayed the same 40 finished videos twelve times, using 12 CPU workers and one GPU. One reader took 24.1 seconds by median. Two took 24.4, four took 25.1 and eight took 27.0. All twelve reproduced the reference observations and fitted motion, including the new steering, slide and climb takes. Start with one warm reader per GPU and scale the queue across GPUs. Measure the long tail with nonhumanoid rigs and failed sculpts before committing to a launch target. A second sculpt, cold start or reshoot can spend the remaining 4m 14s.
 
+### Restart during the final edit
+
+The outbound workers set `NIGHT_CPU_FINISH=1`. A finished camera slate has receipts for the original actor, rig, footage, detections and solved poses. At that point, the worker closes its GPU reservation. The job keeps its own lock and lease through packaging. The other lane can use the GPU during this interval. A second request on the same lane waits for delivery.
+
+The final edit changes some of the poses used to fit the skin. A second fit over those changed poses can move the surface. The [checkpoint](../Tools/Forge/production_checkpoint.py) now records the first finished weights before editing poses. On restart the worker verifies the original camera slate, rig, anchors and surface, then repeats the motion edit and quality checks. A different surface cannot reuse that receipt.
+
+| [Measured CPU pass](../Proof/Validation/Timing/GPU/Resume071.json) | First export | After interruption | Recovered output |
+| --- | ---: | ---: | --- |
+| Four-foot mantis study | 22.03 s | 18.27 s | Same portrait and 51-track package |
+| Jellyfish | 18.50 s | 16.10 s | Same portrait and 51-track package |
+
+The [replay](../Tools/SkinQA/finish_probe.py) runs with CUDA disabled on disposable copies. It retests a partial edit by interrupting the derived idle track, retaining all camera receipts and starting a second CPU pass. Every package and portrait matched the approved bytes. This exercise measures the time available to overlap with a second lane. It makes no forecast for a real queue.
+
+To reproduce, use the TRELLIS Python environment on Sabin in an empty private scratch folder with at least 30 GiB free. Point `STUDY` at the study volume with the original and corrected packages. The optional flag permits just the synthetic mantis on this offline run.
+
+```sh
+"$PY" -B -I "$FORGE/Tools/SkinQA/finish_probe.py" "$STUDY" mantis+fold jellyfish+front --forearms
+```
+
 ### From Sabin to the locker
 
 The [paired delivery test](../Proof/Validation/Timing/Travel/Delivery.json) used the finished 10.3 MB Honey Hare package on Sabin. Six pairs alternated which Unreal build ran first. Each run started with an empty locker on the same Mac. The new client skips the design preview once the model is ready, fetches its portrait and animation bundle together and checks both before offering a trial. On a retry it keeps any file that still matches the receipt.
@@ -227,6 +248,51 @@ An independent [gameplay test](../Proof/Validation/Timing/Readers/Runtime.json) 
 
 The difference of 244.71 seconds applies only to sequential sculpt time on this job. If all four had already been launched in parallel it would save GPU work only to the extent that the unused jobs could be cancelled early. Count wall time and GPU seconds separately. Glimmer Courier passed earlier with a different model. Star Jumper lacked one archived comparison. The four octopus characters keep the original preference for naturally formed arms. All seven passed the eight pose checks without a split seam. See the [individual records](../Proof/Validation/Timing/Fits.json).
 
+### Start the artist without filling the same weights twice
+
+For the tested dense Ideogram 4.6 checkpoint, [the loader](../Tools/Forge/artist_loader.py) creates empty parameters and binds the saved BF16 tensors directly. It keeps the position frequencies at FP32 and uses the original captioner, image references, autoencoder, sampler and diffusion steps. It falls back to the regular loader on different engine files, unsupported weights or a missing loader dependency.
+
+[Two separate processes on Sabin](../Proof/Validation/Timing/GPU/Sketch071.json) took 27.810 and 69.742 seconds to initialize the artist and captioner. The shortcut saved 41.932 seconds in that pair. File caches were left alone. Each process reproduced all three original RGB drawings exactly, including the bulldog’s face. Generation itself still took about 12 seconds per drawing. The [replay](../Tools/SkinQA/sketch.py) uses fixed text-only designs, then repeats with `--standard`.
+
+[The reference replay](../Proof/Validation/Timing/GPU/SketchReferences072.json) used `--reference`, running the standard loader first. Each test used a synthetic JPEG made from the earlier study. Adding a reference changed every drawing. Both loaders produced identical RGB pixels at the same seed and size for the bulldog, mantis and wizard. Model startup fell from 74.181 to 13.708 seconds. Startup plus three draws fell from 117.289 to 57.285 seconds. The disk cache and GPU were left in their existing state. These two observations measure the drawing step only.
+
+### Load the five TRELLIS.2 networks
+
+The [sculpt loader](../Tools/Forge/sculpt_loader.py) skips random initialization only for the five verified TRELLIS.2 flow configurations. It checks the installed code and configuration, recreates the rotary grid, loads each checkpoint strictly and leaves all other models on the standard path. The job stores the adapted launcher and helper with its input digests. It still records the material field used to repair a face.
+
+[Two low-priority CPU tests and a GPU replay](../Proof/Validation/Timing/GPU/SculptLoad072.json) used Sabin. Each CPU test compared 3,201 tensors totaling 13.10 GB. All values matched. With the shortcut first, constructing the five networks took 16.13 seconds versus 56.64. Reversing the order gave 7.47 versus 55.56 seconds. The file cache remained intact.
+
+On the GPU, a new [giraffe sculpt](../Tools/SkinQA/sculpt_replay.py) took 65.15 seconds from launch to completion using the original image and seed. The dense master and its material field matched the archived original element for element. The resulting game sculpt had 71,136 triangles. That one replay establishes fidelity on this subject. The end-to-end saving will depend on loading, caching, retries and later rig checks.
+
+### Start the local video camera
+
+The [camera loader](../Tools/Forge/lens_loader.py) places the frozen layers on the GPU immediately before the installed FP8 conversion. This avoids a trip back to the CPU and another copy to the same GPU. It uses the original conversion, exclusion lists and precision. Unrecognized stages and quantizers, and devices without enough free memory, keep the ordinary loader.
+
+The [paired trials on Sabin](../Proof/Validation/Timing/GPU/CameraStartup.json) ran a synthetic bulldog through the same 124-frame running take. Each pass used a fresh process. The [comparison](../Tools/SkinQA/camera_start.py) checked all 4,553 tensors, their layouts and the encoded video. Both pairs matched exactly at their respective step counts.
+
+| H3 steps | First loader run | Original startup | Direct startup | Peak host memory saved |
+| --- | --- | ---: | ---: | ---: |
+| 4 (standard) | Original | 114.1 s | 69.3 s | 14.6 GiB |
+| 2 | Direct | 141.7 s | 80.5 s | 14.1 GiB |
+
+Count this once per cold camera. A warm camera reuses the same weights for later takes. The video inference itself is separate. Each row is a single pair, and the system file cache was left intact.
+
+The standard four-step worker also rendered that take twice through the production socket interface. The first request took 100.42 s including startup, the second 31.13 s. Both encoded movies matched the earlier four-step control. The 20 s whole-batch target in the rental calculator remains an assumption.
+
+### Read the face in one session
+
+For bipeds and quadrupeds, keep the local vision model loaded for a provisional reading of the mouth and brows just after locating the eyes. Only reuse that reading if the final projection is byte-for-byte identical. If a repair moved the eyes or changed the mesh, [check the new photo](../Tools/Forge/portrait_cache.py) and read it again as needed.
+
+[Two synthetic replays](../Proof/Validation/Timing/GPU/PortraitSession.json) measured the time from locating the eyes through saving the facial landmarks. Loading the model once took 13.96 seconds for the bulldog and 12.55 seconds for the wizard. Separate loads took 19.99 and 32.81 seconds respectively. The trials reversed the order on the second character. The two images, four JSON files and all eye socket arrays matched in each pair. These are individual runs on Sabin, so cache conditions can affect how much time is saved. The number of animation takes stays the same.
+
+### Reject a split drawing before sculpting it
+
+A cutout keeps its largest connected shape. On a centaur, that can discard the entire rider if a sliver of background separates the two halves. [Check the other shapes](../Tools/Forge/detached.py) while their bounding boxes are still available. Flag a piece if it covers at least 12% of the main shape and 1.2% of the canvas and removing it cuts at least 18% from the combined width or height. Thin floor shadows and highlights inside the body are exempt.
+
+Rank intact drawings first within the existing drawing budget. If every option has a separate part, an accessory smaller than 40% of the main shape is still eligible. If losing a large piece is unavoidable, stop before TRELLIS.2. This check cannot tell whether a connected character has the right face or number of limbs.
+
+[Replaying the study](../Proof/Validation/Timing/GPU/SketchCuts071.json) found three split drawings among 45 distinct images from 60 attempts. The two centaurs would have lost 42% and 52% of their full extent, the crab 26%. None had won their initial selection. The improvement here protects fallback choices when the first sculpt fails. [Reproduce the comparison](../Tools/SkinQA/drawings.py) on an isolated study.
+
 ### Preserve the eyes and their motion
 
 A small hole in the face can leave the overall silhouette almost unchanged. For a four-legged character with extensive repairs near the skull and no working eye pair, [the camera](../Tools/Forge/faceview.py) estimates head direction separately from body direction. [The depth check](../Tools/Forge/cranial.py) compares the fitted face with the original TRELLIS.2 sculpt from the front and from 12° on either side. It looks for connected patches of missing surface where the source was smooth and solid. A gap present in both depths costs nothing.
@@ -236,6 +302,20 @@ When at least two views show a large deficit, the worker builds a denser surface
 Some facial takes contain two closures and a partial reopening. Compressing these as a single blink can reduce the reopening to one frame. The [eye tracker](../Tools/Forge/readface.py) keeps the measured opening and shortens only the two holds. Both closures and the intervening movement must last several samples. The horizontal and vertical gaze tracks keep the original clock.
 
 The [synthetic checks](../Tools/Forge/test_cranial.py) cover head orientation, intentional openings, stance, occlusion, UV layers, fur color, ear weights and eyelid motion from 24 to 144 Hz. Run `.venv/bin/python Tools/Art/check_portrait.py` to check framing on six bundled quadrupeds. Private player imagery stays out of the fixtures.
+
+### A face inside a clear helmet
+
+A dome that looks transparent in the sketch can become opaque when the player draws the surface. In the penguin test, both eyes were behind the front shell. The original fit would have omitted both eye controls. The [visor check](../Tools/Forge/visor.py) requires a text-only request for a clear helmet, a matching drawing, a translucent shell in the source mesh and two hidden eye regions. It leaves reference images and opaque helmets alone. The [repair](../Tools/Forge/visor_form.py) gives the face a real opening with a raised rim so the result works with the existing opaque player material.
+
+[Replaying the same drawing and TRELLIS.2 mesh](../Proof/Validation/Timing/GPU/Helmet.json) produced 65,201 vertices and 90,566 triangles with both eyes working. The existing blink and glance takes were available again. Across 202 poses decoded from the final package, the least visible fraction of each open eye was 93.8% and 94.3% respectively. Neither eye separated from the face. [The playback check](../Tools/SkinQA/helmet.py) also compares the five export samples against the decoded result. These are face-relative views. A raised weapon can still cover the eyes from a gameplay camera.
+
+### A rigid cabinet with moving arms
+
+In the refrigerator study, the sculpt treated enclosed pieces of white background between the sleeves and the body as extra slabs on the back. The [cabinet repair](../Tools/Forge/appliance.py) requires matching evidence in the original cutout and the 3D surface of a text-only design. Reference images, described attachments, working eye controls and unmatched regions bypass this repair. It closes each corner against the original rim, uses spare texture space for enamel and preserves the remaining vertices’ head and body weights used for damage. Separate blends at the hips and the rear lip let the character crouch while the body stays rigid.
+
+The [packaged comparison](../Proof/Validation/Timing/GPU/Appliance.json) uses the same 36 main films, three travel takes and one hammer swing. The initial run also made three retakes. The repair generated zero new films. Across 4,953 frames, the 95th percentile of the rear panel’s RMS distance from a plane fell from 2.68 to 0.89 cm. Triangle count fell from 69,341 to 67,603.
+
+The first fit warned about compression in the down pose. Its edge ratio of 0.433 stays in the review record. The exporter repeats the same check on the corrected geometry with byte weights and compressed rotations. Its worst first-percentile ratio rose to 0.520, above the 0.45 review threshold. The [independent replay](../Tools/SkinQA/enamel.py) reads the actual game file, confirms 1,071 poses across 51 actions and checks every nondegenerate edge of the down pose at 21 phases.
 
 ### Keep the recorded performance
 
@@ -251,6 +331,12 @@ The [completion record](../Tools/Forge/production_checkpoint.py) lets an interru
 - Camera review can replace only the affected takes. Source movies, calibration, fit records and chosen versions remain available for inspection. A failed reconstruction or incomplete animation library cannot become a winning skin.
 
 The [nine replay reports](../Proof/Production.html#evidence) cover seven body types. The test used already-filmed movies with an existing trained reader. The reference is the selected source footage and fitted pose arrays. Final animations are compared against a serial edit with the **same code and weights**, which isolates changes in scheduling from subsequent artistic revisions. The hovering subject still had a flagged stop. Equality with a reference measures repeatability and does not guarantee the take looks correct.
+
+### Leave room to resume
+
+The [capacity study](../Proof/Validation/Timing/GPU/Capacity.json) counted files from nine completed synthetic characters. Each retained 636 to 1,151 MiB on disk with a median of 833 MiB. The fitted motion reader alone accounted for about 339 MiB per character. Files linked multiple times within a case count once. The [measurement tool](../Tools/SkinQA/capacity.py) rejects reference images and unknown requests, skips symlinks and reports how many it skipped. These figures exclude peak scratch space, shared models and the separate sculpt service. They cannot predict exactly how many live jobs will fit.
+
+The [queue worker](../Server/worker/poller.py) checks free space on the actual jobs volume. Below 25 GiB it stops taking new work. It keeps any existing lease alive and can still deliver a finished package, process a cancellation or send a final failure. The [producer](../Tools/Forge/produce.py) checks again after acquiring the GPU. Below 22 GiB it yields before running the models. The worker rechecks capacity every 15 seconds and uses the saved work when room returns. Neither process deletes earlier renders to free space.
 
 ## How to deploy a rental pool
 
@@ -294,7 +380,7 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
   Tests/Timing/StarSpin01 --test p8e8babde1bb8484b828efd374b9b1e69 --serial
 ```
 
-To reproduce the CPU replay, copy the archived [delivery log](../Proof/Validation/Timing/Streams/cider.json) to the test directory on Sabin. Use the same script revision and recorded test ID as the log. Each output folder must be new. Setting `--readers 0` releases every existing observation immediately.
+To run a CPU replay, copy a fresh synthetic fixture and its delivery log to a test directory on Sabin. Match the script revision and test ID to that log. The [historical delivery log](../Proof/Validation/Timing/Streams/cider.json) illustrates the layout. Each output folder must be new. Setting `--readers 0` releases every existing observation immediately.
 
 ```sh
 cd ~/demoBuild/prompts-night

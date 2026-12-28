@@ -1,0 +1,160 @@
+{
+  "short_wings": [
+    {
+      "vertices": 57857,
+      "before": {
+        "accepted": false,
+        "p99": 4.5455,
+        "p999": 11.5882,
+        "crack_cm": 0.0,
+        "max": 41.6347,
+        "patch_vertices": 822
+      },
+      "after": {
+        "accepted": true,
+        "p99": 2.8091,
+        "p999": 4.0805,
+        "crack_cm": 0.0,
+        "max": 14.7151,
+        "patch_vertices": 762,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 3.708
+      }
+    },
+    {
+      "vertices": 55998,
+      "before": {
+        "accepted": false,
+        "p99": 5.144,
+        "p999": 10.0995,
+        "crack_cm": 0.0,
+        "max": 29.4335,
+        "patch_vertices": 20331
+      },
+      "after": {
+        "accepted": true,
+        "p99": 2.9142,
+        "p999": 5.1774,
+        "crack_cm": 0.0,
+        "max": 14.9131,
+        "patch_vertices": 21969,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 2.706
+      }
+    }
+  ],
+  "upper_torso": {
+    "vertices": 81014,
+    "triangles": 41302,
+    "bones": 26,
+    "before": {
+      "head_height": 0.668,
+      "skull_vertices": 9015,
+      "arm_vertices": 86,
+      "skull_to_head": 0.0001,
+      "arms_to_head": 0.82326,
+      "arms_to_upper_trunk": 0.0,
+      "accepted": false,
+      "p99": 1.6565,
+      "p999": 2.5239,
+      "crack_cm": 0.0,
+      "max": 6.768
+    },
+    "after": {
+      "head_height": 0.85268,
+      "skull_vertices": 9015,
+      "arm_vertices": 86,
+      "skull_to_head": 0.99977,
+      "arms_to_head": 0.00017,
+      "arms_to_upper_trunk": 0.99962,
+      "accepted": true,
+      "p99": 1.6564,
+      "p999": 2.5239,
+      "crack_cm": 0.0,
+      "max": 6.768
+    }
+  },
+  "heads": {
+    "animal_face": {
+      "height": 0.84086,
+      "offset": 0.0,
+      "wrong_head": true
+    },
+    "turn": {
+      "height": 0.838,
+      "offset": -0.04674,
+      "wrong_head": false
+    }
+  },
+  "new_films": 0,
+  "raised_wings": [
+    {
+      "vertices": 49224,
+      "before": {
+        "accepted": false,
+        "p99": 9.3774,
+        "p999": 19.1509,
+        "crack_cm": 0.0,
+        "max": 54.8904,
+        "patch_vertices": 1083
+      },
+      "after": {
+        "accepted": true,
+        "p99": 2.9229,
+        "p999": 4.4816,
+        "crack_cm": 0.0,
+        "max": 9.2267,
+        "patch_vertices": 1083,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 14.938
+      }
+    },
+    {
+      "vertices": 51578,
+      "before": {
+        "accepted": false,
+        "p99": 7.5455,
+        "p999": 16.0168,
+        "crack_cm": 0.0,
+        "max": 48.3909,
+        "patch_vertices": 7344
+      },
+      "after": {
+        "accepted": true,
+        "p99": 2.5885,
+        "p999": 4.3379,
+        "crack_cm": 0.0,
+        "max": 8.4049,
+        "patch_vertices": 6885,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 17.68
+      }
+    },
+    {
+      "vertices": 49447,
+      "before": {
+        "accepted": false,
+        "p99": 8.5252,
+        "p999": 18.2506,
+        "crack_cm": 0.0,
+        "max": 51.1232,
+        "patch_vertices": 171
+      },
+      "after": {
+        "accepted": true,
+        "p99": 2.3792,
+        "p999": 3.6801,
+        "crack_cm": 0.0,
+        "max": 16.1257,
+        "patch_vertices": 171,
+        "contacts": 10,
+        "palm_max_cm": 0.0,
+        "head_min_cm": 16.719
+      }
+    }
+  ]
+}

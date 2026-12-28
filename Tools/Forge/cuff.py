@@ -118,7 +118,53 @@ class Cuff:
         self.clip.meta['cuff_fit']=info
         return info
 
+def primary(clip):
+    """Roll a mitten around its fixed wrist-to-palm axis during magazine travel.
+
+    On a wide rigid sleeve the elbow can pull weighted knuckles away from
+    the handle even with the palm joint locked. Test the actual surface
+    against the moving pieces. Keep the smallest single smooth correction.
+    """
+    a=clip.actor
+    if (clip.loop or len(clip.poses)<48 or not clip.name.startswith('reload') or
+            a.kind!='biped' or not a.aux.get('torso',{}).get('case') or
+            a.aux.get('handFans') or clip.gun<0):return
+    w,h=[a.index[k+'R'] for k in ('wrist','palm')]
+    if (a.parent[h]!=w or np.any(a.parent==h) or np.sum(a.parent==w)!=1 or
+            np.linalg.norm(a.rel[h])<.1):return
+    ids,_=palmfit.samples(a,0)
+    if not 20<=len(ids)<=3200:return
+    p,r=clip.matrices()
+    center=np.stack([q.weapon for q in clip.poses])
+    axes=np.stack([q.weaponR for q in clip.poses])
+    scale=clip.poses[0].weaponS
+    travel=mechanism.timing(clip.name,clip.as_track())
+    if travel is None:return
+    def depth(rotation):
+        cloud=(vertices(a,p,rotation,ids)-center[:,None])@axes/scale
+        return palmfit.articulate(clip.gun,cloud,travel).min(1)*scale
+    orig=depth(r)
+    if (not np.isfinite(orig).all() or orig.max()<.69 or orig.min()<-1.44
+            or max(orig[0],orig[-1])>.42):return
+    u=np.linspace(0.,1.,len(p))
+    blend=pose.ease(np.minimum(u,1.-u)/.18)
+    axis=r[:,w]@pose.unit(a.rel[h])
+    trial=r.copy()
+    for angle in (.14,-.14,.28,-.28,.42,-.42,.56,-.56,.69,-.69,.81,-.81):
+        turn=Rotation.from_rotvec(axis*(angle*blend[:,None])).as_matrix()
+        trial[:,[w,h]]=turn[:,None]@r[:,[w,h]]
+        gap=depth(trial)
+        if not np.isfinite(gap).all() or gap.min()<min(-1.06,orig.min()-.03) or gap.max()>.392:continue
+        relative=trial[1:,[w,h]]@trial[:-1,[w,h]].swapaxes(-1,-2)
+        if np.min(np.trace(relative,axis1=-2,axis2=-1))<1.+2.*np.cos(np.radians(18.)):continue
+        for i,q in enumerate(clip.poses[1:-1],1):q.r[[w,h]]=trial[i,[w,h]]
+        clip.meta['mitten']=dict(roll_rad=angle,before_cm=round(float(orig.max()),4),
+                                after_cm=round(float(gap.max()),4))
+        return
+
+
 def fit(clip,debug=False):
     if not clip.name.startswith('reload') or clip.actor.kind!='biped' or clip.gun<0:return
+    primary(clip)
     if 'L' in clip.actor.aux.get('handFans',{}):return
     return Cuff(clip).solve(debug)

@@ -107,4 +107,10 @@ def bake(a,clips):
                              max_deg=round(float(np.degrees(np.max(np.abs(angle)))),3))
         meta[side]=dict(names=names,station=CENTERS.tolist(),share=SHARE.tolist(),
                         vertices=len(ids),tracks=stats)
+    # A quiet wrist can still have a folding elbow. Settle both wing
+    # tips after choosing the independent roll links for each side.
+    if getattr(a,'aux',{}).get('torso',{}).get('wing_mount'):
+        import shortwing
+        corrected={s:shortwing.feather_grip(a,s) for s in 'RL'}
+        if any(corrected.values()):meta['feather_vertices']=corrected
     return a,out or clips,meta

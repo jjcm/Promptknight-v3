@@ -1,0 +1,153 @@
+{
+  "skin": "guest_biscuit",
+  "changes": [
+    {
+      "character": "guest_biscuit",
+      "clip": "turn",
+      "sourceFilm": "92d3badeac2e5b8ad8c2ce67f779873df8d56426eff8566d91e34d0a71e48e9f",
+      "reader": "f788e2cf8ac766c0a8f5ec5cc2c4dc81916082baa4dbb9e157685cbf5a523752",
+      "durationSeconds": 1.31,
+      "frames": 79,
+      "editedFrames": 42,
+      "jointChannels": [
+        "tail0",
+        "tail1"
+      ],
+      "originalPeakDegrees": 81.9658,
+      "recutPeakDegrees": 10.16,
+      "strainP99": [
+        1.387,
+        1.364
+      ],
+      "remainingTracksByteIdentical": 50,
+      "otherJointsMaxPositionDeltaCm": 0.0,
+      "sourceScan": "Body, hands and paws fixed. Only the local tail0 and tail1 quaternions in the turn changed. The 24 exposure samples never use turn.",
+      "sha256": {
+        "before": "374f9326ce15482887dc73c84a479d173e5014f4c6aca6ad6593809a8014129a",
+        "after": "bff776291cfbe509626666e1ed7f236354444a3e24bf30f6c5702ebfc90e8cd1",
+        "sourceBundle": "77f811aab8b9235f9ba5305ec3c4102d9268ba0ac7e992da9678b2a4583ecec2",
+        "editableGLB": "1f8717ac0329404fabc48df0b812b4b7413ce60676190b886acf896f5f50289a"
+      },
+      "cacheKey": "1-A96A22244CE4F5EA86E406D5C8812ABD2893D36FD1C0044A65EB5FE23198A873",
+      "subject": "Sunspot"
+    },
+    {
+      "character": "guest_biscuit",
+      "clip": "left",
+      "sourceFilm": "bb4079ab2cfb88148e12f365029147b4cd17b037b2f8d3fba543d1a2b5b7c0eb",
+      "reader": "f788e2cf8ac766c0a8f5ec5cc2c4dc81916082baa4dbb9e157685cbf5a523752",
+      "durationSeconds": 0.4857026157881173,
+      "frames": 64,
+      "rotations": [
+        "shoulderR",
+        "elbowR",
+        "carpalR",
+        "hipR",
+        "kneeR",
+        "hockR",
+        "shoulderL",
+        "elbowL",
+        "carpalL",
+        "hipL",
+        "kneeL",
+        "hockL"
+      ],
+      "otherTracksByteIdentical": 50,
+      "rootZMaxDeltaCm": 4.1295,
+      "before60Hz": {
+        "cm": {
+          "peak": 5.8724,
+          "joint": "elbowR",
+          "frame": 5
+        },
+        "deg": {
+          "peak": 21.596,
+          "joint": "elbowR",
+          "frame": 5
+        },
+        "cm2": {
+          "peak": 9.8441,
+          "joint": "elbowR",
+          "frame": 5
+        },
+        "deg2": {
+          "peak": 34.4625,
+          "joint": "elbowR",
+          "frame": 5
+        }
+      },
+      "after60Hz": {
+        "cm": {
+          "peak": 4.2514,
+          "joint": "elbowR",
+          "frame": 11
+        },
+        "deg": {
+          "peak": 12.3037,
+          "joint": "hipL",
+          "frame": 8
+        },
+        "cm2": {
+          "peak": 3.2113,
+          "joint": "tail0",
+          "frame": 7
+        },
+        "deg2": {
+          "peak": 10.4264,
+          "joint": "hipR",
+          "frame": 15
+        }
+      },
+      "plantedGapCm": [
+        0.1481,
+        0.0
+      ],
+      "plantedSlideCm": [
+        0.1267,
+        0.0544
+      ],
+      "strainP99": [
+        1.417,
+        1.42
+      ],
+      "sha256": {
+        "before": "bff776291cfbe509626666e1ed7f236354444a3e24bf30f6c5702ebfc90e8cd1",
+        "after": "23b361b29591022150575a75e01b06a1711f32a761675c566c59d738c2accfb0",
+        "sourceBundle": "1a1efd94c9c4194b32051e071a9ebf5284f672f0b8b64461a0955f8c8f2ea50f",
+        "editableGLB": "b6dfee9435a05d4ed416b82db3980a62500934345cfdf12281e3cc23357c4f5d",
+        "travelPayload": "c7b35544f46e50c62dbb91119b902e36913e0125743f0b2f90c6889d19781b5e",
+        "travelSidecar": "00c672f8248e6d7151ad3b672b3af9fa49fe8a3be56628d9a815798e6c20c62e"
+      },
+      "cacheKey": "1-BBD9294186D5E096B99BAF2F0CA749774905EF6FB75891B4AB4C115073B7A403"
+    }
+  ],
+  "units60Hz": {
+    "cm": "Centimetres per 60 Hz frame",
+    "deg": "Degrees per 60 Hz frame",
+    "cm2": "Change in velocity per 60 Hz frame in cm",
+    "deg2": "Change in angular velocity per 60 Hz frame in degrees"
+  },
+  "final": {
+    "before": "374f9326ce15482887dc73c84a479d173e5014f4c6aca6ad6593809a8014129a",
+    "after": "23b361b29591022150575a75e01b06a1711f32a761675c566c59d738c2accfb0",
+    "sourceBundle": "1a1efd94c9c4194b32051e071a9ebf5284f672f0b8b64461a0955f8c8f2ea50f",
+    "editableGLB": "b6dfee9435a05d4ed416b82db3980a62500934345cfdf12281e3cc23357c4f5d",
+    "travelPayload": "c7b35544f46e50c62dbb91119b902e36913e0125743f0b2f90c6889d19781b5e",
+    "travelSidecar": "00c672f8248e6d7151ad3b672b3af9fa49fe8a3be56628d9a815798e6c20c62e",
+    "unchangedTracks": 49,
+    "cacheKey": "1-BBD9294186D5E096B99BAF2F0CA749774905EF6FB75891B4AB4C115073B7A403",
+    "measured": {
+      "bodyCm2": 6808.146,
+      "headCm2": 1818.555,
+      "bodyDamage": 0.957414,
+      "criticalDamage": 1.188413,
+      "denseBodyCm2": 6807.4,
+      "denseHeadCm2": 1817.215
+    },
+    "travelSamples": [
+      61,
+      61,
+      61
+    ]
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "scope": "Offline recut comparison of identical TRELLIS.2 video observations. No new footage. Applies to future cuts. Bundled sprints and runs were left unchanged.",
+  "motions": [
+    "carry_pistol",
+    "carry_rifle",
+    "carry_shotgun",
+    "carry_smg",
+    "carry_sniper",
+    "run",
+    "sprint"
+  ],
+  "subjects": 5,
+  "acceleration": "Maximum over rig joints and frames of angular acceleration expressed in degrees per squared 60 Hz step. The median summarizes one maximum per clip.",
+  "method": "Compare the previous swing filter with a 24 ms Gaussian, capped at 3.2 samples, before foot locks. Require identical stride, duration and contact schedule. Measure paw lift by the vertical range of the front and rear paw centers.",
+  "aggregate": {
+    "total": 35,
+    "improved": 34,
+    "unchanged": 1,
+    "before": {
+      "peak_acceleration": 27.446,
+      "median_acceleration": 12.882,
+      "max_gap_cm": 0.0,
+      "max_integrated_slide_cm": 0.0327,
+      "max_p99_stretch": 1.712
+    },
+    "after": {
+      "peak_acceleration": 19.87,
+      "median_acceleration": 9.659,
+      "max_gap_cm": 0.0,
+      "max_integrated_slide_cm": 0.0327,
+      "max_p99_stretch": 1.702
+    },
+    "minimum_retained_paw_lift_ratio": 0.9665
+  },
+  "by_subject": {
+    "biscuit": {
+      "total": 7,
+      "improved": 7,
+      "unchanged": 0,
+      "before": {
+        "peak_acceleration": 17.454,
+        "median_acceleration": 13.6,
+        "max_gap_cm": 0.0,
+        "max_integrated_slide_cm": 0.0327,
+        "max_p99_stretch": 1.712
+      },
+      "after": {
+        "peak_acceleration": 13.292,
+        "median_acceleration": 10.238,
+        "max_gap_cm": 0.0,
+        "max_integrated_slide_cm": 0.0327,
+        "max_p99_stretch": 1.702
+      },
+      "minimum_retained_paw_lift_ratio": 0.969
+    },
+    "bulldog": {
+      "total": 7,
+      "improved": 7,
+      "unchanged": 0,
+      "before": {
+        "peak_acceleration": 23.007,
+        "median_acceleration": 12.74,
+        "max_gap_cm": 0.0,
+        "max_integrated_slide_cm": 0.0086,
+        "max_p99_stretch": 1.581
+      },
+      "after": {
+        "peak_acceleration": 15.963,
+        "median_acceleration": 10.497,
+        "max_gap_cm": 0.0,
+        "max_integrated_slide_cm": 0.0086,
+        "max_p99_stretch": 1.577
+      },
+      "minimum_retained_paw_lift_ratio": 0.9665
+    },
+    "fox": {
+      "total": 7,
+      "improved": 7,
+      "unchanged": 0,
+      "before": {
+        "peak_acceleration": 27.446,
+        "median_acceleration": 15.794,
+        "max_gap_cm": 0.0,
+        "max_integrated_slide_cm": 0.0099,
+        "max_p99_stretch": 1.673
+      },
+      "after": {
+        "peak_acceleration": 19.87,
+        "median_acceleration": 11.386,
+        "max_gap_cm": 0.0,
+        "max_integrated_slide_cm": 0.0099,
+        "max_p99_stretch": 1.663
+      },
+      "minimum_retained_paw_lift_ratio": 0.9716
+    },
+    "ice": {
+      "total": 7,
+      "improved": 7,
+      "unchanged": 0,
+      "before": {
+        "peak_acceleration": 12.797,
+        "median_acceleration": 8.89,
+        "max_gap_cm": 0.0,
+        "max_integrated_slide_cm": 0.0065,
+        "max_p99_stretch": 1.694
+      },
+      "after": {
+        "peak_acceleration": 8.778,
+        "median_acceleration": 7.023,
+        "max_gap_cm": 0.0,
+        "max_integrated_slide_cm": 0.0065,
+        "max_p99_stretch": 1.689
+      },
+      "minimum_retained_paw_lift_ratio": 0.9801
+    },
+    "mochi": {
+      "total": 7,
+      "improved": 6,
+      "unchanged": 1,
+      "before": {
+        "peak_acceleration": 16.115,
+        "median_acceleration": 13.569,
+        "max_gap_cm": 0.0,
+        "max_integrated_slide_cm": 0.0122,
+        "max_p99_stretch": 1.678
+      },
+      "after": {
+        "peak_acceleration": 11.321,
+        "median_acceleration": 9.897,
+        "max_gap_cm": 0.0,
+        "max_integrated_slide_cm": 0.0122,
+        "max_p99_stretch": 1.67
+      },
+      "minimum_retained_paw_lift_ratio": 0.9816
+    }
+  }
+}

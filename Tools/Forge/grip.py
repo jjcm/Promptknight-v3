@@ -394,7 +394,14 @@ def polish_mount(clip,style,original):
     center=np.stack([p.weapon for p in frames])
     seconds=dict(swap=.041,aim=.044,study=.034,ready=.04,carry=.033,reload=.034,fire=.020)[style]
     w,_=operators(len(frames),clip.loop,round(seconds*hz,2),(False,)*len(frames))
-    if a.kind=='biped' and g and style in ('aim','fire'):
+    pressed=a.kind=='biped' and g and style in ('aim','fire')
+    if pressed:
+        import shortwing
+        # Keep the recorded forward mount when pulling the stock into
+        # a conventional pocket would require a shorter upper arm.
+        pressed=shortwing.stock_reachable(a,g,frames[0].weaponS)
+        if not pressed:clip.meta['forward_stock']=True
+    if pressed:
         # Settle into the upper sleeve while retaining the film's recoil.
         d=w@pad_depth(clip)
         correction=.94*d-(.39 if style=='aim' else .73)
@@ -426,7 +433,7 @@ def polish_mount(clip,style,original):
         # A spring on the harness can absorb changes in the direction of
         # the separating plane when the cheek passes the end of the stock.
         for i,p in enumerate(frames):p.weapon=goal[i].copy()
-    if a.kind=='biped' and g and style in ('aim','fire'):
+    if pressed:
         seat(clip,original,w,style)
     clip.meta['mount_travel_adjustment_cm']=round(float(np.max(np.linalg.norm(goal-center,axis=1))),3)
 
@@ -466,6 +473,11 @@ def attach(clip,take,props,style='study'):
                    f(np.clip(x['start']+u*x['span'],0.,take.N-1.)),weight[:,None])
     else:
         coords=f(x['frames'])
+    if style=='reload' and hasattr(clip,'prop_lift'):
+        # The recovered camera displacement applies equally to the hand and
+        # the observed weapon. Preserve their relative trajectory and pitch.
+        coords[:,2]+=clip.prop_lift
+        coords[:,6]+=clip.prop_lift
     width=.75*count/max(5.,x['span'])
     # A swap is a short cut from a much longer take. Suppress frequency
     # content above what the accelerated cut could play back smoothly.
@@ -478,6 +490,8 @@ def attach(clip,take,props,style='study'):
     aiming=style in ['aim','fire']
     loose=style in ['reload','swap']
     mounted=[]
+    import short_reach
+    short_reach.align(clip,style)
     if a.kind=='biped' and aiming:focus(clip,style,coords)
     original=clip.matrices() if a.kind in ('biped','radial') else None
     for i,p in enumerate(clip.poses):
@@ -523,6 +537,14 @@ def attach(clip,take,props,style='study'):
                 theta=[0.,.345,.428,.574,.592][g]
                 alpha=[0.,.138,.152,.226,.232][g]
                 R=R@rz(theta*pull)@ry(alpha*pull)
+            if pose.forward_mount(a):
+                # Preserve measured travel, recoil and pitch near a forward
+                # mount. A conventional shoulder pocket lies inside the body.
+                anchor=pose.case_origin(p,float(aiming))
+                band=np.array([.023,.031,.065])*a.h
+                xyz=anchor+band*np.tanh((xyz-anchor)/band)
+                human(p,g,xyz,R,scale,reload,aiming,cell=cell)
+                continue
             base=p.at('shoulderR')
             limits=np.array([.94,.94,.27])*a.h
             low=base-np.array([.014,.153,.255 if loose else .187])*a.h
@@ -596,6 +618,10 @@ def attach(clip,take,props,style='study'):
         bracing.fit(clip)
         import cuff
         cuff.fit(clip)
+        short_reach.settle(clip)
+        if style=='swap' and 'case' in a.aux.get('torso',{}):
+            import appliance
+            appliance.unwind(clip,lambda c:float(bracing.Frame(c).near()[1]))
     if a.kind not in ('biped','radial'):
         import mount
         mount.clear(clip)

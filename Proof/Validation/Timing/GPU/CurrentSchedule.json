@@ -1,0 +1,213 @@
+{
+  "wave_s": 20.0,
+  "actors": 15,
+  "measurements": {
+    "artist_s": 41.932,
+    "flow_low_s": 40.5127,
+    "flow_high_s": 48.083,
+    "min_sculpt_s": 65.149
+  },
+  "summary": {
+    "mixed_s": {
+      "n": 15,
+      "min": 592.5,
+      "median": 861.19,
+      "p90": 983.99,
+      "max": 1201.18,
+      "under_600_s": 1
+    },
+    "without_flow_credit_s": {
+      "n": 15,
+      "min": 576.17,
+      "median": 751.27,
+      "p90": 942.06,
+      "max": 1159.25,
+      "under_600_s": 2
+    },
+    "lower_credit_s": {
+      "n": 15,
+      "min": 535.66,
+      "median": 710.76,
+      "p90": 894.26,
+      "max": 1037.71,
+      "under_600_s": 3
+    },
+    "higher_credit_s": {
+      "n": 15,
+      "min": 529.68,
+      "median": 703.19,
+      "p90": 889.72,
+      "max": 1016.81,
+      "under_600_s": 3
+    }
+  },
+  "same_request_bulldog": {
+    "earlier": {
+      "concept_s": 132.9,
+      "mesh_s": 218.11,
+      "rig_s": 47.7,
+      "active_s": 398.71
+    },
+    "later": {
+      "concept_s": 94.16,
+      "mesh_s": 117.97,
+      "rig_s": 30.02,
+      "active_s": 242.16
+    },
+    "same_request": true,
+    "same_mesh": false,
+    "same_binding": false
+  },
+  "cases": {
+    "bulldog": {
+      "mixed_s": 760.72,
+      "artist_s": 41.932,
+      "reader_s": 0.0,
+      "sculpts": 1,
+      "old_flows": 1,
+      "without_flow_credit_s": 718.79,
+      "lower_credit_s": 678.28,
+      "higher_credit_s": 670.71
+    },
+    "beetle": {
+      "mixed_s": 732.12,
+      "artist_s": 41.932,
+      "reader_s": 0.0,
+      "sculpts": 1,
+      "old_flows": 1,
+      "without_flow_credit_s": 690.19,
+      "lower_credit_s": 649.68,
+      "higher_credit_s": 642.11
+    },
+    "fridge": {
+      "mixed_s": 886.45,
+      "artist_s": 41.932,
+      "reader_s": 67.865,
+      "sculpts": 1,
+      "old_flows": 1,
+      "without_flow_credit_s": 776.65,
+      "lower_credit_s": 736.14,
+      "higher_credit_s": 728.57
+    },
+    "jellyfish": {
+      "mixed_s": 924.37,
+      "artist_s": 41.932,
+      "reader_s": 0.0,
+      "sculpts": 1,
+      "old_flows": 1,
+      "without_flow_credit_s": 882.44,
+      "lower_credit_s": 841.93,
+      "higher_credit_s": 834.36
+    },
+    "wizard": {
+      "mixed_s": 1201.18,
+      "artist_s": 41.932,
+      "reader_s": 0.0,
+      "sculpts": 3,
+      "old_flows": 3,
+      "without_flow_credit_s": 1159.25,
+      "lower_credit_s": 1037.71,
+      "higher_credit_s": 1016.81
+    },
+    "snake": {
+      "mixed_s": 709.16,
+      "artist_s": 41.932,
+      "reader_s": 0.0,
+      "sculpts": 2,
+      "old_flows": 2,
+      "without_flow_credit_s": 667.23,
+      "lower_credit_s": 616.12,
+      "higher_credit_s": 616.12
+    },
+    "crab": {
+      "mixed_s": 961.86,
+      "artist_s": 41.932,
+      "reader_s": 0.0,
+      "sculpts": 4,
+      "old_flows": 4,
+      "without_flow_credit_s": 919.93,
+      "lower_credit_s": 761.03,
+      "higher_credit_s": 758.72
+    },
+    "giraffe": {
+      "mixed_s": 703.97,
+      "artist_s": 41.932,
+      "reader_s": 0.0,
+      "sculpts": 1,
+      "old_flows": 1,
+      "without_flow_credit_s": 662.04,
+      "lower_credit_s": 621.53,
+      "higher_credit_s": 613.96
+    },
+    "centaur": {
+      "mixed_s": 592.5,
+      "artist_s": 0.0,
+      "reader_s": 0.0,
+      "sculpts": 1,
+      "old_flows": 0,
+      "without_flow_credit_s": 592.5,
+      "lower_credit_s": 592.5,
+      "higher_credit_s": 592.5
+    },
+    "penguin": {
+      "mixed_s": 863.5,
+      "artist_s": 41.932,
+      "reader_s": 70.296,
+      "sculpts": 1,
+      "old_flows": 1,
+      "without_flow_credit_s": 751.27,
+      "lower_credit_s": 710.76,
+      "higher_credit_s": 703.19
+    },
+    "mantis": {
+      "mixed_s": 721.0,
+      "artist_s": 41.932,
+      "reader_s": 0.0,
+      "sculpts": 2,
+      "old_flows": 2,
+      "without_flow_credit_s": 679.07,
+      "lower_credit_s": 599.51,
+      "higher_credit_s": 591.94
+    },
+    "chicken": {
+      "mixed_s": 861.19,
+      "artist_s": 0.0,
+      "reader_s": 0.0,
+      "sculpts": 1,
+      "old_flows": 0,
+      "without_flow_credit_s": 861.19,
+      "lower_credit_s": 861.19,
+      "higher_credit_s": 861.19
+    },
+    "grandma": {
+      "mixed_s": 618.1,
+      "artist_s": 41.932,
+      "reader_s": 0.0,
+      "sculpts": 1,
+      "old_flows": 1,
+      "without_flow_credit_s": 576.17,
+      "lower_credit_s": 535.66,
+      "higher_credit_s": 529.68
+    },
+    "gorilla": {
+      "mixed_s": 998.75,
+      "artist_s": 41.932,
+      "reader_s": 0.0,
+      "sculpts": 1,
+      "old_flows": 1,
+      "without_flow_credit_s": 956.82,
+      "lower_credit_s": 916.31,
+      "higher_credit_s": 908.74
+    },
+    "mushroom": {
+      "mixed_s": 924.97,
+      "artist_s": 41.932,
+      "reader_s": 0.0,
+      "sculpts": 1,
+      "old_flows": 1,
+      "without_flow_credit_s": 883.04,
+      "lower_credit_s": 842.53,
+      "higher_credit_s": 834.96
+    }
+  }
+}

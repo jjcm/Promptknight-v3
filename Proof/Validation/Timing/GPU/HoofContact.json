@@ -1,0 +1,74 @@
+{
+  "description": "Quadruped front hoof drive, unchanged films and solve. Six stock actors, one synthetic bulldog and the same synthetic giraffe on both sides of the turn limit.",
+  "paired": {
+    "case": "giraffe",
+    "new_films": 0,
+    "before": {
+      "combinations": 240,
+      "frames": 177120,
+      "hz": [
+        24,
+        30,
+        45,
+        60,
+        90,
+        120
+      ],
+      "failures": 90,
+      "peaks": {
+        "grip_max_cm": 0.0,
+        "joint_max_deg": 172.6965,
+        "root_max_cm": 11.8331,
+        "plant_p95_cm": 0.0079,
+        "slide_max_cm_per_frame": 0.0126,
+        "slide_p95_cm_per_frame": 0.008,
+        "joint_p95_deg": 25.3501,
+        "gear_turn_max": 26.719
+      }
+    },
+    "after": {
+      "combinations": 240,
+      "frames": 177120,
+      "hz": [
+        24,
+        30,
+        45,
+        60,
+        90,
+        120
+      ],
+      "failures": 0,
+      "peaks": {
+        "grip_max_cm": 0.0,
+        "joint_max_deg": 55.6603,
+        "root_max_cm": 11.8337,
+        "plant_p95_cm": 0.0079,
+        "slide_max_cm_per_frame": 0.0126,
+        "slide_p95_cm_per_frame": 0.008,
+        "joint_p95_deg": 25.3501,
+        "gear_turn_max": 26.719
+      }
+    },
+    "failed_joints": {
+      "frontL": 75,
+      "frontR": 15
+    },
+    "worst_step_increase_deg": 0.0
+  },
+  "after": {
+    "actors": 8,
+    "frames": 1416960,
+    "combinations": 1920,
+    "failures": 0,
+    "maxima": {
+      "grip_max_cm": 0.0,
+      "joint_max_deg": 63.2237,
+      "root_max_cm": 12.5959,
+      "plant_p95_cm": 0.0081,
+      "slide_max_cm_per_frame": 3.2228,
+      "slide_p95_cm_per_frame": 0.1895,
+      "joint_p95_deg": 27.5648,
+      "gear_turn_max": 27.448
+    }
+  }
+}

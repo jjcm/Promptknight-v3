@@ -76,10 +76,15 @@ def shell(v,f):
     if core.sum()>fill.sum()*1.14:fill|=core
     return base,dx,cap|fill
 
-def find_feet(volume,base,dx,pairs,raised=False):
+def find_feet(volume,base,dx,pairs,raised=False,*,evidence=None):
     try:return _contacts(volume,base,dx,pairs,raised=raised)
     except ValueError:
-        if not raised or pairs not in (4,5,6):raise
+        if not raised and pairs in (3,4,5):
+            feet,split=_contacts(volume,base,dx,pairs,wide=True)
+            if evidence is not None:
+                evidence['broad_pads']=dict(pairs=pairs,split=round(split,4))
+            return feet,split
+        if not raised or pairs not in (3,4,5,6):raise
     # A pincer can clear the ground by more than a fifth of the
     # character's height. Extend the cut only for a raised pair. Never
     # apply this tolerance to a walking spider or to any of the walking pads.
@@ -131,7 +136,7 @@ def loose_pair(m,conversion,spec):
 
 
 def upright(volume,base,dx,pairs):
-    """Three to five grounded pairs with two elevated pincers."""
+    """Two to five grounded pairs with two elevated pincers."""
     feet,split=_contacts(volume,base,dx,pairs-1)
     if feet[:,:,2].max()>=.16:raise ValueError('High walking pads')
     # Follow the two projecting lobes from above. A beret and eye stalks
@@ -170,13 +175,13 @@ def upper_pair(volume,base,dx,feet,first,minimum):
         (r,sr),(l,sl)=sides[1][0],sides[-1][0]
         if min(sr,sl)<.46*max(sr,sl):continue
         tips=np.concatenate((feet,np.array([[r,l]])))
-        try:chela.choose(tips.reshape(-1,1,3))
+        try:chela.choose(tips.reshape(-1,1,3),four_feet=len(feet)==2)
         except ValueError:continue
         options.append((min(sr,sl)/max(sr,sl)-.7*abs(h-.68),tips))
     if options:return max(options,key=lambda pair:pair[0])[1]
 
 
-def _contacts(volume,base,dx,pairs,high=False,raised=False):
+def _contacts(volume,base,dx,pairs,high=False,raised=False,wide=False):
     # Track the separate ground components across many slices. Shoes may
     # sit at slightly different elevations or contain several tiny points.
     options=[]
@@ -196,7 +201,10 @@ def _contacts(volume,base,dx,pairs,high=False,raised=False):
             anchor=np.mean(q,axis=0)
             if abs(anchor[1])<.11:continue
             distance=np.linalg.norm(np.ptp(q,axis=0))
-            if distance>.51:continue
+            # Count a large shoe in the surplus check even when solving
+            # for small feet. Otherwise an eight-legged model with broad
+            # front pads could be accepted as a six-legged one.
+            if distance>(.51 if raised or pairs<3 else .65):continue
             regional.append((len(q),anchor,floor,distance))
         # Distinct pads at the floor outweigh a fused silhouette at a
         # higher slice. A small stray stirrup or toe isn't an extra leg.
@@ -210,6 +218,7 @@ def _contacts(volume,base,dx,pairs,high=False,raised=False):
                         extra=True
         surplus+=int(extra)
         if surplus>=3:raise ValueError('Additional walking legs present at ground contact')
+        if not wide:regional=[e for e in regional if e[3]<=.51]
         sides=[];grade=0
         for sign in (1,-1):
             group=sorted([entry for entry in regional if entry[1][1]*sign>0],key=lambda entry:-entry[0])
@@ -218,6 +227,15 @@ def _contacts(volume,base,dx,pairs,high=False,raised=False):
             chosen=sorted(group[:pairs],key=lambda entry:-entry[1][0])
             coords=np.array([e[1] for e in chosen])
             if np.min(np.linalg.norm(np.diff(coords,axis=0),axis=1))<.094:break
+            if wide:
+                # Oversized shoes on low, wide walkers can exceed the
+                # usual half-height diagonal. Only accept distinct, evenly
+                # sized grounded feet, far from the centre of the shell.
+                diameters=np.array([e[3] for e in chosen])
+                if (max(e[2] for e in chosen)>.095 or np.min(np.abs(coords[:,1]))<.28
+                        or min(e[0] for e in chosen)<.45*group[0][0]):break
+                gaps=np.linalg.norm(np.diff(coords[:,:2],axis=0),axis=1)
+                if np.any(gaps<.45*(diameters[:-1]+diameters[1:])):break
             grade+=min(e[0] for e in chosen)/max(e[0] for e in chosen)
             sides.append(coords)
         if len(sides)==2:
@@ -232,9 +250,10 @@ def _contacts(volume,base,dx,pairs,high=False,raised=False):
                     order.insert(int(right[0]),order.pop(int(left[0])))
                     sides[1]=sides[1][order]
                 tips=np.stack(sides,1).reshape(-1,1,3)
-                try:chela.choose(tips)
+                try:chela.choose(tips,four_feet=pairs==3)
                 except ValueError:continue
             error=np.linalg.norm(sides[0]-sides[1]*[1,-1,1],axis=1)
+            if wide and error.max()>.12:continue
             reward=grade*.12-error.mean()+height*.35
             options.append((reward,np.stack(sides,1),height))
     if not options:raise ValueError('Separate ground contacts for all walking legs were not found')
@@ -415,9 +434,10 @@ def install(rig):
     height=rig.size[2]
     v=rig.v/height
     pairs=int(rig.spec.get('pairs',3))
-    if pairs not in (3,4,5):raise ValueError('Walking legs come in three, four or five pairs')
     import chela
     claws=chela.requested(rig.spec)
+    if pairs not in (3,4,5) and not (pairs==2 and claws):
+        raise ValueError('Unexpected number of walking legs')
     base,dx,volume=shell(v,rig.surface['f'])
     import crawler_brief
     layouts=[pairs]
@@ -427,10 +447,10 @@ def install(rig):
         layouts.extend(n for n in (3,4,5) if n!=pairs)
     for candidate in layouts:
         try:
-            feet,plane=find_feet(volume,base,dx,candidate+int(claws),claws)
+            feet,plane=find_feet(volume,base,dx,candidate+int(claws),claws,evidence=rig.conversion)
             center,chains,points,radii=paths(volume,base,dx,feet)
             if claws:
-                index,chains=chela.choose(chains)
+                index,chains=chela.choose(chains,four_feet=candidate==2)
                 chains=np.asarray(chains)
                 rig.aux['claws']=dict(source_pair=index)
                 if chains[-2:,-1,2].min()>.485:rig.aux['claws']['raised']=True

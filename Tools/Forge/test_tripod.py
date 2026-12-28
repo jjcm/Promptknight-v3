@@ -16,6 +16,21 @@ class AlternatingSupport(unittest.TestCase):
         return skitter.contact_origin(cost,self.center,self.rows,self.grid)
     def test_flat_evidence(self):
         np.testing.assert_allclose(self.solve(np.zeros((6,64))),self.center,atol=1e-12)
+    def test_fast_support_uses_time_before_locking(self):
+        from feet import smoother_min
+        self.assertEqual(skitter.contact_sigma(48),1.87)
+        self.assertAlmostEqual(skitter.contact_sigma(125)/125.,.028)
+        self.assertEqual(skitter.contact_sigma(240),4.25)
+        # A single short reach across the wrap must clear the same target
+        # without the head snapping down and up over a pair of frames.
+        delta=periodic_delta(np.arange(64)/64.)
+        ceiling=-7.5*np.exp(-(delta/.029)**2)
+        old=smoother_min(ceiling,1.87)
+        new=smoother_min(ceiling,skitter.contact_sigma(127),centered=True)
+        def acceleration(z):return np.abs(np.roll(z,1)+np.roll(z,-1)-2.*z).max()
+        self.assertTrue(np.all(new<=ceiling))
+        self.assertLess(acceleration(new),acceleration(old)*.6)
+        self.assertAlmostEqual(new[-1],new[1],places=7)
     def test_contact_across_loop_seam(self):
         t=np.arange(64)/64.
         for shift in (-.06,.06):

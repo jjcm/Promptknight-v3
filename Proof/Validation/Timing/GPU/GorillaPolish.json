@@ -1,0 +1,21 @@
+{
+  "gorilla": {
+    "tracks": 51,
+    "films": 46,
+    "new_films": 0,
+    "prepack_warnings_before": 1,
+    "prepack_warnings_after": 1,
+    "before": {
+      "holes": 887,
+      "through": 527,
+      "direct_gold": 86,
+      "oblique_gold": 145
+    },
+    "after": {
+      "holes": 12,
+      "through": 0,
+      "direct_gold": 0,
+      "oblique_gold": 13
+    }
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "skin": "guest_fox",
+  "changes": [
+    {
+      "character": "guest_fox",
+      "clip": "turn",
+      "sourceFilm": "57d781222b53a31eadf37c060d2f11c8dc67f60c59d34804cead7a776b3e72b2",
+      "reader": "d0d9732aad097ee61fbaae816578aac5ac3bdaa1d64d4558b22d7746196b6dc7",
+      "durationSeconds": 1.31,
+      "frames": 79,
+      "rotations": [
+        "pelvis",
+        "waist",
+        "chest",
+        "neck",
+        "head",
+        "tail0",
+        "tail1",
+        "shoulderR",
+        "elbowR",
+        "carpalR",
+        "hipR",
+        "kneeR",
+        "hockR",
+        "shoulderL",
+        "elbowL",
+        "carpalL",
+        "hipL",
+        "kneeL",
+        "hockL"
+      ],
+      "otherTracksByteIdentical": 50,
+      "rootZMaxDeltaCm": 2.3209,
+      "before60Hz": {
+        "cm": {
+          "peak": 7.3741,
+          "joint": "earL",
+          "frame": 44
+        },
+        "deg": {
+          "peak": 27.3525,
+          "joint": "elbowR",
+          "frame": 28
+        },
+        "cm2": {
+          "peak": 7.1803,
+          "joint": "elbowR",
+          "frame": 29
+        },
+        "deg2": {
+          "peak": 29.4596,
+          "joint": "elbowR",
+          "frame": 29
+        }
+      },
+      "after60Hz": {
+        "cm": {
+          "peak": 5.707,
+          "joint": "tail2",
+          "frame": 56
+        },
+        "deg": {
+          "peak": 10.2675,
+          "joint": "hipL",
+          "frame": 16
+        },
+        "cm2": {
+          "peak": 2.787,
+          "joint": "tail2",
+          "frame": 57
+        },
+        "deg2": {
+          "peak": 6.1373,
+          "joint": "hipL",
+          "frame": 57
+        }
+      },
+      "plantedGapCm": [
+        0,
+        0
+      ],
+      "plantedSlideCm": [
+        0,
+        0
+      ],
+      "strainP99": [
+        1.691,
+        1.693
+      ],
+      "sha256": {
+        "before": "eb5c88ff8dc70d5f908ecd1dbb39375631e938c12e487fae96e9e87275341d4c",
+        "after": "a92dc1694363e56c49b8d729fe99085faca5991897000f671dc0713882e13db0",
+        "sourceBundle": "9b00a4590f2fc0bc3a2366d10c97162632572647615aac3bc1ab8e7074937637",
+        "editableGLB": "38eb8937a77fb5b49bb0710529e64a2c6a296e3f05feea6e29036e45adb24d81",
+        "travelPayload": "ab1d02beef6c626967ea6411313c2bfa0279c8cb6b5c8cd9b30476c7776729a8",
+        "travelSidecar": "867a255d760d67ec8ebd07063ba23f4a0f500062b19b73625111dd5d6adbd95a"
+      },
+      "cacheKey": "1-D4F91A429723B3C233EEBE0DAE051EA07FC5E4025FFC495E624552E23B61460F"
+    }
+  ],
+  "units60Hz": {
+    "cm": "Centimetres per 60 Hz frame",
+    "deg": "Degrees per 60 Hz frame",
+    "cm2": "Change in velocity per 60 Hz frame in cm",
+    "deg2": "Change in angular velocity per 60 Hz frame in degrees"
+  },
+  "final": {
+    "before": "eb5c88ff8dc70d5f908ecd1dbb39375631e938c12e487fae96e9e87275341d4c",
+    "after": "a92dc1694363e56c49b8d729fe99085faca5991897000f671dc0713882e13db0",
+    "sourceBundle": "9b00a4590f2fc0bc3a2366d10c97162632572647615aac3bc1ab8e7074937637",
+    "editableGLB": "38eb8937a77fb5b49bb0710529e64a2c6a296e3f05feea6e29036e45adb24d81",
+    "travelPayload": "ab1d02beef6c626967ea6411313c2bfa0279c8cb6b5c8cd9b30476c7776729a8",
+    "travelSidecar": "867a255d760d67ec8ebd07063ba23f4a0f500062b19b73625111dd5d6adbd95a",
+    "unchangedTracks": 50,
+    "cacheKey": "1-D4F91A429723B3C233EEBE0DAE051EA07FC5E4025FFC495E624552E23B61460F",
+    "measured": {
+      "bodyCm2": 3778.332,
+      "headCm2": 710.856,
+      "bodyDamage": 1.110345,
+      "criticalDamage": 1.696408,
+      "denseBodyCm2": 3778.162,
+      "denseHeadCm2": 709.999
+    },
+    "travelSamples": [
+      61,
+      61,
+      61
+    ]
+  }
+}

@@ -71,9 +71,19 @@ def look(a,folder):
     m=a.surface()
     tag=a.index['head']
     points=m['v'][(m['joints'][:,0]==tag)&(m['weights'][:,0]>.46)].astype(float)
+    if 'centaur' in a.aux:
+        # Hair and helmet UV charts can outnumber the actual face. Frame
+        # this human head from its collar and surface area, omitting the
+        # horse ear and skull searches.
+        from torso import silhouette
+        q=a.aux['centaur']
+        sample=silhouette(m['v'],m['f'])
+        x,y,z=sample.T
+        area=sample[(z>q['collar'])&(abs(y-q['head'][1])<.103*a.h)&(abs(x-q['head'][0])<.14*a.h)]
+        if len(area)>=120:points=area
     if len(points)<64:return
     c,yaw=symmetric(points)
-    if a.kind=='quadruped':
+    if a.kind=='quadruped' and 'centaur' not in a.aux:
         import pinna
         ears=pinna.measure(m['v'],a.h,a.at('head'))
         if ears:

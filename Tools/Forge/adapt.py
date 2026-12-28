@@ -8,7 +8,7 @@ import torch
 from torch.utils.data import DataLoader
 from mocap.model import JointReader,decode,SIZE,HM
 from mocap.train import Views,heatmaps
-import reader_plan,reader_views
+import reader_plan,reader_views,reader_resume
 
 def grade(model,loader):
     with torch.inference_mode():
@@ -24,7 +24,8 @@ def grade(model,loader):
         e=np.concatenate(results)
         return {kind:float(e[j::2].mean()) for j,kind in enumerate(("front","side"))},float(np.quantile(e,.95))
 
-def train(folder,source,out,epochs=None,batch=None,policy='reference',seed_value=1793,strict=False):
+def train(folder,source,out,epochs=None,batch=None,policy='reference',seed_value=1793,strict=False,
+          checkpoint=False,floating_transfer=False):
     plan=reader_plan.choose(source.stem,policy,epochs,batch)
     batch=plan.batch
     if strict:
@@ -37,11 +38,31 @@ def train(folder,source,out,epochs=None,batch=None,policy='reference',seed_value
         torch.backends.cudnn.benchmark=False
     torch.manual_seed(seed_value)
     t0=time.monotonic()
+    files=sorted(folder.glob("*_meta.json"))
+    creature=Path(os.environ['MOCAP_CREATURE'])/'creature.json' if os.environ.get('MOCAP_CREATURE') else None
+    remember=reader_resume.ShortMiss.eligible(source,out,files,policy,plan,strict,floating_transfer,creature)
+    handoff=None
+    if checkpoint or remember:
+        from mocap import model as net,train as sample,layout
+        dependencies=[Path(v.__file__) for v in (net,sample,layout)]
+        if creature and creature.is_file():dependencies.append(creature)
+        device=(str(torch.__version__),torch.version.cuda,torch.cuda.get_device_name(),
+                np.__version__,reader_views.cv2.__version__)
+        stamp=reader_resume.identity(folder,source,files,plan,seed_value,strict,dependencies,device)
+        if remember:
+            handoff=reader_resume.ShortMiss(out,stamp,source.stem,plan,seed_value,len(files))
+            if handoff.route_to_full():
+                # The caller already handles this miss by running the full
+                # fit. Let that fit own its journal and all weight files.
+                raise ValueError('Verified previous short miss, use the full tracking schedule')
     fields=json.loads((folder/"labels.json").read_text())["keypoints"]
     joints=[k["name"] for k in fields]
     model=JointReader(len(joints))
     seed=torch.load(source,map_location="cpu",weights_only=False)
-    if list(seed["names"])!=joints:
+    # The rigid family has the right pivot but the soft subject missed its
+    # quality target after nine passes. Keep that comparison offline.
+    floating=floating_transfer and reader_plan.floating_landmarks(source.stem,seed['names'],joints)
+    if list(seed["names"])!=joints and not floating:
         if source.stem not in ('legs6','legs8'):
             raise ValueError("Joint layout is different from the family reader")
         import chela
@@ -62,7 +83,6 @@ def train(folder,source,out,epochs=None,batch=None,policy='reference',seed_value
         torch.set_float32_matmul_precision("high")
         model.to(device="cuda",memory_format=torch.channels_last)
     else:model.cuda()
-    files=sorted(folder.glob("*_meta.json"))
     train_paths=[p for p in files if int(p.name[:5])%15]
     val_paths=[p for p in files if not int(p.name[:5])%15]
     if len(val_paths)<20:raise ValueError("No held-out motion samples")
@@ -81,7 +101,25 @@ def train(folder,source,out,epochs=None,batch=None,policy='reference',seed_value
     opt=torch.optim.AdamW([{"params":feature},{"params":head}],weight_decay=.035,fused=True)
     best=(True,float("inf"))
     history=[]
-    for epoch in range(plan.main+plan.extra):
+    journal=None
+    resumed=0
+    if checkpoint:
+        journal=reader_resume.Journal(out,stamp,plan)
+        state=journal.read()
+        if state:
+            reader_resume.restore(state,model,opt,study)
+            history=state['history']
+            resumed=len(history)
+            chosen=resumed-1
+            selected=history[-1]
+            best=plan.selection(chosen,selected['means'],selected['p95'])
+            t0-=selected['elapsed']
+            torch.save(dict(state_dict=model.state_dict(),names=joints,epoch=chosen,val=selected['means']),
+                       out.with_suffix('.partial'))
+            del state
+            print('Resuming paired tracking after epoch',resumed,flush=True)
+        else:journal.drop()
+    for epoch in range(resumed,plan.main+plan.extra):
         study.dataset.epoch.fill_(epoch)
         model.train()
         for i,(image,target,_) in enumerate(study):
@@ -98,24 +136,39 @@ def train(folder,source,out,epochs=None,batch=None,policy='reference',seed_value
         rank=plan.selection(epoch,scores,p95)
         print(epoch,scores,"p95",p95,"in",round(time.monotonic()-t0,2),flush=True)
         history.append(dict(epoch=epoch,means=scores,p95=p95,elapsed=round(time.monotonic()-t0,3)))
+        retry=reader_plan.persistent_biped_error(source.stem,policy,plan,history)
         if rank<best:
             best=rank
             chosen=epoch
             torch.save(dict(state_dict=model.state_dict(),names=joints,epoch=epoch,val=scores),out.with_suffix(".partial"))
+            if journal and rank[0] and not retry and epoch+1<plan.main+plan.extra:
+                journal.save(model,opt,history)
         if plan.enough(epoch,scores,p95):break
+        if retry:
+            # Use the existing missed-fit path, including deletion of
+            # the provisional weights and the caller's unchanged fallback.
+            print('Persistent biped error, switching to full tracking',flush=True)
+            break
     # DataLoader workers are persistent. Drop the last references before a
     # failed short fit raises and the traceback holds this frame alive.
     del study,validation
-    if best[1]>16:raise ValueError('Reader fit outside acceptable error for this body')
-    out.with_suffix(".json").write_text(json.dumps(dict(baseline=evaluation,initial_p95=old95,after=history,
+    if best[1]>16:
+        if journal:journal.drop()
+        raise ValueError('Reader fit outside acceptable error for this body')
+    report=dict(baseline=evaluation,initial_p95=old95,after=history,
                 count=len(files),validation=len(val_paths),family=source.stem,
                 schedule=vars(plan),selected=chosen,seed=seed_value,passes=len(history),
-                strict=strict,goal_met=plan.enough(chosen,history[chosen]['means'],history[chosen]['p95'])),indent=2))
-    if plan.name=='short' and not plan.enough(chosen,history[chosen]['means'],history[chosen]['p95']):
-        out.with_suffix(".json").replace(out.with_suffix(".short.json"))
+                strict=strict,floating_pivot=floating,resumed_after=resumed,
+                goal_met=plan.enough(chosen,history[chosen]['means'],history[chosen]['p95']))
+    if (plan.name=='short' or floating) and not report['goal_met']:
         out.with_suffix(".partial").unlink()
+        if journal:journal.drop()
+        if handoff:handoff.save(report)
+        else:out.with_suffix(".pivot.json" if floating else ".short.json").write_text(json.dumps(report,indent=2))
         raise ValueError('Use the full tracking schedule for this actor')
+    out.with_suffix(".json").write_text(json.dumps(report,indent=2))
     out.with_suffix(".partial").replace(out)
+    if journal:journal.drop()
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument('folder',type=Path)
@@ -126,5 +179,7 @@ if __name__=="__main__":
     p.add_argument('--seed',type=int,default=1793)
     p.add_argument('--batch',type=int)
     p.add_argument('--strict',action='store_true',help='Fixed CUDA path for same-machine comparison studies')
+    p.add_argument('--checkpoint',action='store_true',help='Resume the last improved pass of a private, preemptible fit')
+    p.add_argument('--floating-transfer',action='store_true',help='Private hover layout transfer comparison')
     a=p.parse_args()
-    train(a.folder,a.source,a.out,a.epochs,a.batch,a.policy,a.seed,a.strict)
+    train(a.folder,a.source,a.out,a.epochs,a.batch,a.policy,a.seed,a.strict,a.checkpoint,a.floating_transfer)

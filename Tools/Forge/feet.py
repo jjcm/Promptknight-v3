@@ -45,16 +45,18 @@ def get_sole(a,name,children=()):
     if name not in a.soles:a.soles[name]=Sole(a,name,children)
     return a.soles[name]
 
-def smoother_min(z,sigma,periodic=True):
+def smoother_min(z,sigma,periodic=True,*,centered=False):
     # Round the bottom of a reach constraint. The output must remain below z.
     soft=gaussian(z,sigma,periodic)
+    span=max(3,round(sigma*1.6))
+    if centered:span|=1
     for j in range(3):
         deficit=np.maximum(0.,soft-z)
-        soft-=gaussian(maximum_filter1d(deficit,max(3,round(sigma*1.6)),mode='wrap' if periodic else 'nearest'),
+        soft-=gaussian(maximum_filter1d(deficit,span,mode='wrap' if periodic else 'nearest'),
                        sigma*.7,periodic)
     return np.minimum(z,soft)
 
-def reach_curve(rows,goals,periodic=True,sigma=1.7,extension=.987):
+def reach_curve(rows,goals,periodic=True,sigma=1.7,extension=.987,*,max_drop=.285,centered=False):
     """Compute permissible root height for each supporting chain. Smooth the
     maximum downward correction in advance of touchdown for a soft impact."""
     a=rows[0].a
@@ -69,8 +71,8 @@ def reach_curve(rows,goals,periodic=True,sigma=1.7,extension=.987):
         full=(a.length(hinge)+a.length(ankle))*extension
         headroom=np.sqrt(np.maximum(0.,full**2-dist**2))
         drop=np.maximum(0,offsets[:,2]-headroom)
-        z=np.minimum(z,desired-np.minimum(drop,full*.285)*limb['contact'])
-    fixed=smoother_min(z-desired,sigma,periodic)
+        z=np.minimum(z,desired-np.minimum(drop,full*max_drop)*limb['contact'])
+    fixed=smoother_min(z-desired,sigma,periodic,centered=centered)
     for i,p in enumerate(rows):p.p[:,2]+=fixed[i]
     return fixed
 
@@ -351,6 +353,41 @@ def gait_biped(clip,forward):
                               right=0.,left=.5)
     return clip
 
+def recover_stance(clip,goals):
+    """Remove a common camera descent before fitting a reload to the floor.
+
+    A short-legged subject can dip so far below both tracked soles that
+    locking the ankles would put the hips *under* them. Only intervene for
+    a sustained error in both boots together with excessive leg compression.
+    A squat, a single missed ankle or an airborne take retains its own pose.
+    """
+    if clip.loop or not clip.name.startswith('reload') or len(goals)!=2:return
+    actor=clip.actor
+    rows=clip.poses
+    floors=[];minimum=[];maximum=[]
+    for limb in goals:
+        hip,knee,ankle=limb['chain'][:3]
+        goal=limb['goal'][:,2]
+        leg=actor.length(knee)+actor.length(ankle)
+        floors.append(goal-np.array([p.at(ankle)[2] for p in rows]))
+        offset=goal-np.array([p.at(hip)[2] for p in rows])
+        minimum.append(offset+.55*leg)
+        maximum.append(offset+.96*leg)
+    below=np.min(floors,axis=0)
+    compressed=np.max(minimum,axis=0)
+    bad=(below>.085*actor.h)&(compressed>.04*actor.h)
+    if not np.any(bad[2:]&bad[1:-1]&bad[:-2]):return
+    free=np.min(maximum,axis=0)
+    target=np.clip(below,0.,np.maximum(0.,free))
+    # Severe tracking loss cannot be cured by moving the entire body.
+    # Let the existing deformation checks hold an implausible result.
+    if np.max(target)>.33*actor.h:return
+    shift=gaussian(target,min(3.6,max(1.4,len(rows)*.026)),False)
+    for row,up in zip(rows,shift):row.p[:,2]+=up
+    clip.prop_lift=shift
+    clip.meta['stance_recovery_cm']=round(float(shift.max()),4)
+
+
 def planted_biped(clip,multiplier=1.):
     """Retain weight transfers while anchoring both soles in a stationary shot."""
     a=clip.actor
@@ -368,6 +405,7 @@ def planted_biped(clip,multiplier=1.):
         center[2]=sole.height(normal)
         goals.append(dict(chain=[hip,knee,ankle,toe],goal=np.tile(center,(n,1)),contact=np.full(n,multiplier),
                           normal=normal,sign=s))
+    if multiplier==1.:recover_stance(clip,goals)
     if clip.name=='landing':touch(rows,goals)
     elif clip.name=='hit':reach_curve(rows,goals,False,2.3,.974)
     else:reach_curve(rows,goals,clip.loop,max(2.,n*.023))

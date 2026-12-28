@@ -1,0 +1,78 @@
+{
+  "case": "bulldog",
+  "batch": 32,
+  "edge": 448,
+  "warmup": 3,
+  "measured": 12,
+  "orders": 2,
+  "units": "CUDA milliseconds per batch, training only",
+  "device": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+  "torch": "2.11.0+cu128",
+  "modes": {
+    "reference": {
+      "trainable": 88800411,
+      "peak_mib": 16193.4,
+      "step_ms": 218.9938,
+      "first_ms": 217.232,
+      "second_ms": 219.4735,
+      "stages_ms": {
+        "forward": 70.2674,
+        "target": 0.5106,
+        "backward": 145.3391,
+        "update": 2.4236
+      }
+    },
+    "channels_last": {
+      "trainable": 88800411,
+      "peak_mib": 16321.6,
+      "step_ms": 223.5429,
+      "first_ms": 222.8829,
+      "second_ms": 224.6391,
+      "stages_ms": {
+        "forward": 72.6483,
+        "target": 0.5325,
+        "backward": 148.1288,
+        "update": 2.4289
+      }
+    },
+    "late_six": {
+      "trainable": 44754843,
+      "peak_mib": 9299.8,
+      "step_ms": 154.1162,
+      "first_ms": 153.4527,
+      "second_ms": 154.3707,
+      "stages_ms": {
+        "forward": 73.2189,
+        "target": 0.5361,
+        "backward": 78.8434,
+        "update": 1.211
+      }
+    },
+    "late_two": {
+      "trainable": 16397211,
+      "peak_mib": 4654.1,
+      "step_ms": 107.9707,
+      "first_ms": 107.8073,
+      "second_ms": 108.071,
+      "stages_ms": {
+        "forward": 72.0211,
+        "target": 0.5315,
+        "backward": 35.1667,
+        "update": 0.391
+      }
+    },
+    "head": {
+      "trainable": 2216859,
+      "peak_mib": 2237.4,
+      "step_ms": 84.4218,
+      "first_ms": 84.4059,
+      "second_ms": 84.4218,
+      "stages_ms": {
+        "forward": 71.7872,
+        "target": 0.5289,
+        "backward": 11.8807,
+        "update": 0.0919
+      }
+    }
+  }
+}
