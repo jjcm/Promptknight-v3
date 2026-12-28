@@ -1,5 +1,10 @@
 # Guest vehicle prediction and delivery
 
+**Recommendation for `cffda28`** — Keep stock replay. In the
+[16 matched games](#matched-two-mac-comparison-on-cffda28), some runs
+looked smoother with the generated option, but identical input histories
+produced identical replay decisions and maintaining two histories cost more.
+
 All three console variables default to **0**. Leaving them there keeps
 the existing steering history, replay and send timing. They are guest
 settings. The host still validates the driver, ticket and sequence and
@@ -45,7 +50,7 @@ no Janus installation, library, service or generation step.
   hitches **before** advancing the car. The regular history stays live
   for the original RPC clock, held time and fallback. A driver change
   clears both histories. Enabling this option adds a second small
-  history for the local vehicle. Its CPU benefit is unproven.
+  history for the local vehicle.
 
 Delivery is separate. Normal controls repeat a change after 16 ms and
 send a steady heartbeat after 50 ms. At a stable 60 Hz the next poll
@@ -56,7 +61,139 @@ steering timeline. Flushing can shorten a wait for dispatch, while a
 second send can recover a loss. Neither addresses a stall before the
 first input poll.
 
-## Checks on the current protocol
+## Matched two-Mac comparison on `cffda28`
+
+The earlier gains against `86ae4b1` came from a different comparison.
+Main now tracks how far the server has simulated along the input timeline,
+replays changes and repeats transitions promptly. The generated option
+uses the same timestamp and keeps the original replay for fallback.
+
+### What changed on screen and on the host
+
+Each row pools two matches. Compare Stock to Predict with ordinary delivery,
+then Flush to Predict + flush with immediate delivery. Brake refresh stayed
+off. Command is send to host queue for an accepted wheel sequence. Brake
+queue starts at the **first** brake send, including retries. Onset starts
+at that same send and ends when the host steering buffer switches to brake.
+XY compares the visible guest car to the time-aligned host. This includes
+the intended lead from local prediction. Correction estimates the unexpected
+part of the car's displacement between guest frames using
+[`driving.py`](../Tools/Network/driving.py). A smooth car can be far ahead
+of the host. Columns are nearest-rank p95 except for the stall counts.
+
+| Link | Mode | Command ms | Brake queue ms | Onset ms | XY cm | Correction cm | Guest >50 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Remote | Stock | 143.7 | 148.9 | 193.0 | 214.7 | 0.118 | 43 / 2868 |
+| Remote | Predict | 89.6 | 89.3 | 153.3 | 203.9 | 0.065 | 4 / 3099 |
+| Remote | Flush | 81.8 | 79.7 | 150.4 | 275.5 | 0.092 | 9 / 3099 |
+| Remote | Predict + flush | 86.3 | 87.9 | 136.3 | 217.9 | 0.071 | 31 / 2845 |
+| Stress | Stock | 149.4 | 159.4 | 306.9 | 339.4 | 3.527 | 17 / 3078 |
+| Stress | Predict | 151.3 | 153.7 | 178.5 | 543.3 | 1.988 | 12 / 3083 |
+| Stress | Flush | 140.3 | 140.4 | 288.6 | 329.9 | 2.876 | 0 / 3167 |
+| Stress | Predict + flush | 141.8 | 157.5 | 292.4 | 343.3 | 3.208 | 7 / 3136 |
+
+* **Visible correction.** With ordinary delivery this was lower with
+  prediction in all four pairs. The pooled difference on Remote was about
+  half a millimetre. On Stress it was 1.54 cm, but XY separation grew
+  by 204 cm. Neither mode showed a jump above 25 cm. With flushing on,
+  correction was higher with prediction in both Stress pairs. The identical
+  replay decisions below give no evidence of a change in the physics inputs
+  that would explain the smoother runs.
+* **Remote.** In the first pair, stock had 42 guest frame intervals over
+  50 ms and 20.64% timeouts on separate LAN probes. Predict had one and
+  0.76%. In reversed order, command p95s were 89.8 and 89.4 ms. Stock
+  had earlier braking (144.6 vs 153.9 ms) and smaller XY separation
+  (194.6 vs 207.4 cm). The pooled command gap overstates what repeated.
+* **Stress.** On the first pair's second ride, the median wait **after**
+  queueing a brake was 150.9 ms on stock and 50.8 ms on Predict. In
+  reversed order, p95 brake onset was 177.0 vs 178.5 ms and XY was
+  547.4 vs 553.6 cm. Both runs had complete LAN probe replies. Investigate
+  when the host anchors its steering clock and how long changes wait in
+  [`FNightSteeringBuffer`](../Source/PromptsNight/NightMotorPrediction.h).
+  The guest history has no direct control over that wait.
+* **Immediate flush.** With flushing fixed on, adding prediction lowered
+  Stress p95 brake onset by 96 ms in one pair and raised it by 118 ms
+  in the other. In the latter run, the generated code handled 38 of 317
+  callbacks. The server cursor was outside the 0–300 ms window on 268.
+  These runs give no reason to enable either switch by default. They do
+  not evaluate brake refresh.
+
+All 352 brake requests reached the host and had a subsequent brake-on
+transition. We observed absolute speed at or below 72 cm/s under braking
+in 340 cases before release, seat exit or the next request. In the other
+12, the first ride's host trace ended while the car was still braking
+above that threshold. The trace stops when the driver leaves.
+An onset has no sequence ID, so it is a temporal match. The host can
+also brake on timeout. Each pooled onset p95 is just the third highest
+of 44 observations. The two matches per setting cannot establish a
+reliable latency gain.
+
+### Same inputs, both predictors
+
+We replayed all 5,916 recorded callbacks through both C++ paths offline,
+including the histories captured on stock. The generated path covered
+4,580 callbacks. Its other 1,336 attempts emitted no steps before
+fallback. **Zero differences** in replay success or the 8,599 ordered
+control spans, comparing all button bits and exact float32 durations.
+Decisions agreed with the logged live flags. In the eight enabled games,
+2,479 of 2,997 callbacks actually used generated replay. These are
+comparisons of the inputs passed to the physics callback.
+
+The portable CPU test measured 5.01 ns per history event on stock and
+7.34 ns with prediction enabled (medians across 11 alternating pairs).
+Each pass included recording, clock and held time, replay, fallback and
+resets. The enabled path also maintained the ring. The harness compiled
+the original history functions and the PR header with an adapter using
+`std::vector` for Unreal arrays, and hashed the outputs. It excluded
+physics, networking, rendering, logging and console settings. A separate
+test using prebuilt copies measured 8.46 vs 8.61 ns per replay. Neither
+measurement shows a CPU gain or measures end-to-end frame cost.
+
+### What was matched
+
+* Separate UE 5.9 Mac Development builds of `cffda28` and the merge of
+  `fef4baf` into it, with equivalent trace hooks and an extended driving
+  relay. Stock used the main executable. The other three used the PR
+  executable. Only the guest received switch overrides. One unscored pilot
+  verified the setup. All 64 owner and authority lane checks
+  passed across 16 scored matches.
+* A listen host on one M2 Max Mac and a guest on another both rendered
+  Metal offscreen at 1280 × 720 with a 60 fps cap. Seed 36, 30 bots,
+  two entries, steering, boost, reverse, two initial brakes and 20 more
+  acceleration and brake cycles. Each pair ran in both orders, with 1,037
+  and 959 ms between the extra brake requests.
+* A UDP relay added Remote (55 ± 15 ms, 2% target loss) or Stress
+  (100 ± 35 ms, 5%) each way. It assigned the same delay and drop decision
+  by profile, cadence, change index within brake or other controls, and
+  repeat index. Background traffic used a separate ordinal per direction.
+  The two initial brakes were protected. First-send losses were fixed
+  at zero-based slot 18 for Remote at 1,037 ms and slots 9 and 20 for
+  Stress at 1,037 and 959 ms respectively. Extra repeats never advanced
+  another input's schedule. We verified all 118,859 assignments and all
+  50 first sends per run. Frame timing, packet counts, LAN delays
+  and the order the host accepted packets could still differ.
+* Independent 20 Hz probes aligned Mach clocks. Timeouts mean no matching
+  reply within the 50 ms probe period. XY uses confirmed seats and linear
+  interpolation across host gaps of at most 50 ms. The CSV gives excluded
+  counts, a 60 Hz hold-last-pose check and XY bounds for clock uncertainty
+  assuming relative drift within 250 ppm. These bounds exclude run variance.
+* Both executables linked and ran with the same existing cook and plain
+  road fallback. Xcode did not finalize the apps. The license check now
+  passes, but the build toolchain could not load a simulator plug-in.
+  These were locally staged Development runs. A clean cook, packaging
+  and Shipping remain unverified.
+
+[Per-match and pooled results](../Proof/Validation/Online/WheelMatched.csv)
+include commands accepted in both members of a pair (`common_*`, matched
+by change and repeat), guest and host frame gaps and live replay timings
+including physics. The latter compare different workloads. Stock and
+Predict took 96 and 92 µs p95 on Remote, 159 and 177 µs on Stress.
+[Schedule and replay checks](../Proof/Validation/Online/WheelMatched.json)
+include code revisions, shared packet counts and offline CPU results.
+These aggregates come from the instrumented two-Mac run. The loopback
+script below runs a shorter smoke test with Unreal packet emulation.
+
+## Smoke checks on the current protocol
 
 Run the portable regression test from the project root. It covers
 ticket and clock resets, missing history, ring wrap, boost, replay
@@ -169,8 +306,3 @@ position in the horizontal plane.
   for stock. On Stress the ordering reversed. The CSV includes stalls,
   probe gaps, brakes still pending after 150 ms and position error when
   holding the last guest pose on a 60 Hz grid.
-
-Before changing defaults, repeat matched schedules on the current
-protocol with controlled load, and separately time input polling,
-dispatch, host queuing, simulated brake onset and low speed. Require
-stable frame pacing and completed stops as well as good latency tails.

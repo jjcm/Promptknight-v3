@@ -1,0 +1,119 @@
+{
+  "main": "cffda2817b76b5c4c2d61e7f309d4a0ceebcd871",
+  "prCode": "fef4baf8f50db1891b56edcd52756af0499943b4",
+  "mergeTree": "511a81448a47745df34c09431857d7593d4deedf",
+  "runtime": "UE 5.9 Development, two M2 Max Macs, Metal offscreen, existing cook, 1280x720 at 60 fps cap",
+  "seed": 36,
+  "renderedMatches": 16,
+  "laneChecksPassed": 64,
+  "schedule": "promptknight-matched-v1",
+  "packetAssignmentsChecked": 118859,
+  "maxRunP95RelayLatenessMs": 0.6737,
+  "blocks": [
+    {
+      "profile": "remote",
+      "cadence_ms": 1037,
+      "brakeLossSlots": [
+        18
+      ],
+      "sharedChanges": 50,
+      "sharedRepeats": 474,
+      "sharedUp": 2470,
+      "sharedDown": 3953,
+      "changesSHA256": "d44c836ad19d714f577420eb8adf41277f8d13b027f27b25993bba24dcf1c963",
+      "commonSHA256": "b2f67c527d4efc8f26e497110859af8eec4039adee0d4834e9e1dc821a211ca9"
+    },
+    {
+      "profile": "remote",
+      "cadence_ms": 959,
+      "brakeLossSlots": [],
+      "sharedChanges": 50,
+      "sharedRepeats": 431,
+      "sharedUp": 2823,
+      "sharedDown": 4059,
+      "changesSHA256": "b40ccb483e5df6e250308c26c40fb0f5080b128b73ae0e3d17b614706a05e4d9",
+      "commonSHA256": "9ad7bc7b5c2aa16cd3a76b5e934846992d453df617f147552c04db5522b2ca6d"
+    },
+    {
+      "profile": "stress",
+      "cadence_ms": 1037,
+      "brakeLossSlots": [
+        9
+      ],
+      "sharedChanges": 50,
+      "sharedRepeats": 530,
+      "sharedUp": 2644,
+      "sharedDown": 4049,
+      "changesSHA256": "ac32ec22daa66f2e7617a91ee69a125227985f1a4b7419771c510cd48dc7e8f6",
+      "commonSHA256": "37f4fa1681ddebf884ff0d2c96612c94a0ae473d873eb8f3d1ce28e36635a75d"
+    },
+    {
+      "profile": "stress",
+      "cadence_ms": 959,
+      "brakeLossSlots": [
+        20
+      ],
+      "sharedChanges": 50,
+      "sharedRepeats": 456,
+      "sharedUp": 2395,
+      "sharedDown": 4003,
+      "changesSHA256": "9e08c7b1277f2a95c7d4cb79c792932aaed732d6ef9b8702fc91d8245131920f",
+      "commonSHA256": "8c867d01884074fc12223c3985dc202fe8c5ab6b2b809c0716e8f6007ff3af09"
+    }
+  ],
+  "replay": {
+    "stockHeaderSHA256": "f6c96fc83b06d92d91b1948f80d3cc6d4f7b608be852975f047fd7560fbbfaff",
+    "generatedHeaderSHA256": "c3dec0c6296a1777fd78d7e3af2c77a48644bada7b59a8e64dd2e60c6337e541",
+    "records": 9035,
+    "events": 14983,
+    "resets": 32,
+    "replays": 5916,
+    "logged_generated": 2479,
+    "enabled_replays": 2997,
+    "stock_replayed": 5914,
+    "exact_hits": 4580,
+    "clean_declines": 1336,
+    "exact_spans": 8599,
+    "empty_plans": 2,
+    "hit_spans": 6317,
+    "planDifferences": 0,
+    "declinesWithSideEffectsOnSpans": 0,
+    "liveFlagDifferences": 0
+  },
+  "offlineCPU": {
+    "compiler": "Apple clang version 17.0.0 (clang-1700.6.4.2)",
+    "arch": "arm64",
+    "flags": [
+      "-std=c++17",
+      "-O3",
+      "-fno-fast-math",
+      "-ffp-contract=off"
+    ],
+    "full": {
+      "eventsPerPass": 14983,
+      "passesPerTrial": 334,
+      "pairs": 11,
+      "medianStockNs": 5.0069,
+      "medianPredictNs": 7.3421,
+      "medianPairedDeltaNs": 2.2894,
+      "medianPairedRatio": 1.4573,
+      "pairedRatioRange": [
+        1.3487,
+        1.503
+      ]
+    },
+    "plan": {
+      "eventsPerPass": 5916,
+      "passesPerTrial": 846,
+      "pairs": 11,
+      "medianStockNs": 8.4604,
+      "medianPredictNs": 8.6061,
+      "medianPairedDeltaNs": 0.1313,
+      "medianPairedRatio": 1.0157,
+      "pairedRatioRange": [
+        0.947,
+        1.1479
+      ]
+    }
+  }
+}
