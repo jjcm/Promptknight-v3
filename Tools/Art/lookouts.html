@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lantern Shoals • PromptKnight</title>
+<link rel="icon" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-display:swap}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Title;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800;font-display:swap}
+:root{color-scheme:dark;--ink:#091631;--foam:#f3f8ff;--muted:#b1c6df;--sea:#75f6ff;--lime:#deff48;--gold:#ffcf69;--edge:#a5d7fa30;--tile:#162e51;--head:800 21px/1 Title,Impact,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:#06122c}
+body{margin:0;color:var(--foam);font:15px/1.5 Reef,system-ui,sans-serif;background:radial-gradient(ellipse at 50% -20%,#1e4770 0,transparent 75%),linear-gradient(145deg,#0d1c3b,#06122c);min-height:100vh}
+nav,main,footer{width:min(1500px,94%);margin:auto}
+button,a,input,video{touch-action:manipulation}
+button,select{font:inherit;cursor:pointer;border:0;color:inherit;padding:0;background:transparent}
+a{color:var(--sea);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:.23em}
+:focus-visible{outline:3px solid var(--lime);outline-offset:3px;z-index:8}
+h1,h2,h3,p,figure{margin:0}
+button:hover{color:white}
+img{display:block;max-width:100%}
+nav,.row,.key,.caption,footer,.controls,.brand,.readout,.mapbar{display:flex;align-items:center;gap:16px}
+nav{padding:15px 0 13px;border-bottom:1px solid var(--edge);font-size:14px}
+nav a:not(.brand){color:var(--muted)}
+nav .brand{margin-right:auto;font:var(--head);text-transform:uppercase;gap:8px;font-size:23px;color:white}
+.brand img{height:34px;width:34px;object-fit:contain}
+.brand span{padding-left:14px;margin-left:5px;color:var(--sea);border-left:1px solid var(--edge)}
+#biomes{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:15px 0 18px}
+#biomes button{font-size:clamp(13px,1.05vw,16px);border-radius:5px;padding:9px 2px;font-weight:700;white-space:nowrap;color:var(--muted)}
+#biomes button:hover{background:#b4ebff12;color:white}
+#biomes button[aria-pressed=true]{background:#e5faff;color:var(--ink)}
+#compact{display:none;width:100%;background:var(--tile);font-size:18px;border:1px solid var(--edge);padding:9px;font-weight:700;border-radius:6px}
+main{padding-bottom:16px}
+.focus{display:grid;grid-template-columns:minmax(0,1.79fr) minmax(0,1fr);gap:clamp(15px,2vw,32px)}
+.focus>div{min-width:0}
+.row,.mapbar{min-height:68px;margin-bottom:9px}
+.tag{text-transform:uppercase;letter-spacing:.124em;font-size:12px;font-weight:700;color:var(--sea)}
+h1,h2{font:var(--head);text-transform:uppercase;letter-spacing:.006em}
+h1{font-size:clamp(33px,4.1vw,64px);line-height:.98}
+h2{font-size:27px}
+#coord{display:grid;place-content:center;min-width:1.47em;height:1.39em;font:var(--head);font-size:clamp(28px,3.1vw,47px);color:var(--gold);background:#0a1c37;border:1px solid #ebce845c;border-radius:7px}
+.title{margin-right:auto}
+#run,.action,.label,.ctrl{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;border-radius:6px;padding:9px 14px;font-size:14px;font-weight:700}
+#run{color:var(--ink);background:var(--lime);font:var(--head);font-size:19px;transform:skew(-5deg);white-space:nowrap}
+#run:hover{background:#f3ff9d}
+#run svg,.ctrl svg{width:16px;height:16px;fill:currentColor}
+#stage,.map{position:relative;overflow:hidden;background:#081225;box-shadow:0 9px 31px #020b1940,0 0 0 1px var(--edge);border-radius:9px;isolation:isolate}
+#stage{aspect-ratio:16/9}
+#plate,#movie,#picture{width:100%;height:100%;object-fit:contain}
+#picture{display:block;cursor:zoom-in}
+#stage .move{position:absolute;top:50%;margin-top:-23px;width:39px;height:48px;border-radius:6px;background:#041127b9;display:grid;place-content:center;opacity:.78}
+#stage .move:hover,#stage .move:focus-visible{opacity:1}
+.move svg{height:21px;fill:none;stroke:white;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+#left{left:11px}
+#right{right:11px}
+#angles,.views{display:flex;gap:5px}
+#angles{margin-top:12px;align-items:center;flex-wrap:wrap}
+#angles button{font-size:14px;font-weight:700;padding:7px 13px;border-radius:5px;color:var(--muted)}
+#angles button[aria-pressed=true]{background:var(--tile);color:var(--sea);box-shadow:inset 0 0 0 1px #5fd6ed77}
+#angles button:hover,.action:hover,.ctrl:hover{background:#23537e}
+#enlarge{margin-left:auto;font-size:14px;padding:6px 2px}
+#desc{font-size:clamp(15px,1.19vw,18px);line-height:1.5;margin:14px 0 6px;max-width:68ch}
+#approach{color:var(--muted)}
+.mapbar{justify-content:space-between;align-items:end;padding-bottom:3px}
+.mapbar b{display:block;font:var(--head);font-size:28px;text-transform:uppercase;margin-top:5px}
+.action,.ctrl{background:var(--tile);box-shadow:inset 0 0 0 1px var(--edge)}
+.map{aspect-ratio:1}
+#paper{position:absolute;inset:0;pointer-events:none;background:#0c3552 url('Lookouts/Lantern.webp') center/cover;transform-origin:0 0}
+#grid{position:absolute;inset:0;pointer-events:none}
+.hair{position:absolute;background:#e1f9ff28}
+.pin{display:grid;place-content:center;position:absolute;translate:-50% -50%;color:var(--foam);width:20px;height:20px;filter:drop-shadow(0 1px 1px #02091e);border-radius:50%}
+.pin svg{overflow:visible;display:block;width:17px;height:17px;stroke:#061634;stroke-width:3px;paint-order:stroke;stroke-linejoin:round;fill:currentColor}
+.pin[data-type="0"]{color:var(--gold);z-index:1}
+.pin[data-type="0"] svg{width:22px;height:22px}
+.pin[data-type="1"]{color:#88f1ff}
+.pin:hover,.pin:focus-visible{background:#123;z-index:4;scale:1.3}
+.pin[aria-pressed=true]{z-index:3;background:var(--lime);color:var(--ink);box-shadow:0 0 0 2px #081d33,0 0 0 5px white;width:26px;height:26px}
+.pin[aria-pressed=true] svg{width:18px;height:18px;stroke:none}
+.rose{position:absolute;top:10px;right:12px;pointer-events:none;text-align:center;font:var(--head);font-size:17px;filter:drop-shadow(1px 2px 1px #002345);z-index:3}
+.rose svg{height:22px;display:block}
+#scale{font-size:12px;line-height:19px;position:absolute;bottom:12px;left:13px;text-align:center;border-bottom:3px solid var(--foam);text-shadow:0 1px 2px #002345;pointer-events:none}
+#here{position:absolute;max-width:76%;font-size:13px;bottom:10px;right:10px;padding:3px 8px;border-radius:4px;background:#001635b3;pointer-events:none;z-index:5}
+.key{margin:12px 0 13px;gap:6px;color:var(--muted);font-size:14px}
+.key span{display:flex;align-items:center;gap:5px;margin-right:10px}
+.key svg{width:17px;height:17px;fill:currentColor}
+.key span:nth-child(1) svg{color:var(--gold)}
+.key span:nth-child(2) svg{color:var(--sea)}
+.key span:nth-child(3) svg{color:#fff}
+#rooms{display:flex;gap:8px;justify-content:space-between;align-items:center;border-block:1px solid var(--edge);padding:10px 0}
+#stock{color:var(--muted);font-size:14px}
+#floors{font-size:15px;font-weight:700}
+#places{display:grid;grid-template-columns:repeat(6,1fr);gap:13px}
+#places button{min-width:0;border-radius:7px;text-align:left;padding:0 0 11px;box-shadow:0 0 0 1px var(--edge);background:#0f2242;overflow:hidden}
+#places button[aria-pressed=true]{box-shadow:0 0 0 2px var(--lime);background:#1a3651}
+#places button:hover{background:#20466a}
+#places img{aspect-ratio:16/9;width:100%;object-fit:cover}
+#places b,#places small{display:block;line-height:1.23;padding:1px 10px;font-weight:700}
+#places b{margin-top:8px;font-size:clamp(14px,1.2vw,18px)}
+#places small{color:var(--muted);font-size:13px}
+#places button[aria-pressed=true] small{color:var(--lime)}
+.caption{justify-content:space-between;margin:21px 0 13px}
+.caption span{color:var(--muted);font-size:14px}
+.controls{padding-top:12px;flex-wrap:wrap;gap:6px}
+.ctrl{min-width:42px;min-height:39px;padding:7px 12px}
+#time{margin-left:auto;font-variant-numeric:tabular-nums;font-size:15px}
+.readout{margin-top:13px;color:var(--muted);line-height:1.45}
+#profile{width:167px;flex-shrink:0}
+#runtext strong{display:block;color:var(--foam);font-size:17px}
+aside{margin-top:22px;color:var(--muted);font-size:14px;max-width:90ch}
+footer{margin-top:10px;border-top:1px solid var(--edge);color:var(--muted);padding:16px 0 22px;flex-wrap:wrap;font-size:14px}
+footer span{margin-right:auto}
+@media(max-width:1030px){
+#biomes{grid-template-columns:repeat(4,1fr);gap:2px}
+#biomes button{font-size:15px}
+#places{grid-template-columns:repeat(3,1fr)}
+#places b{font-size:17px}
+.focus{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.pin{width:17px;height:17px}
+.pin svg{width:14px;height:14px}
+.pin[data-type="0"] svg{width:19px;height:19px}
+#angles button{font-size:13px;padding:6px 9px}
+.row,.mapbar{min-height:66px}
+.row{gap:10px}
+#rooms{align-items:start;flex-direction:column}
+#here,.key{font-size:12px}
+.key span{margin-right:2px}
+}
+@media(max-width:800px){
+.focus{grid-template-columns:minmax(0,1fr)}
+#biomes,.extra,#heading,.brand span,.caption span{display:none}
+#compact{display:block;margin:12px 0}
+#places{gap:10px}
+.row,.mapbar{min-height:56px}
+.row{margin-top:12px}
+#rooms{flex-direction:row;align-items:center}
+#places small{font-size:12px}
+#stage .move{width:32px;height:42px}
+#left{left:7px}#right{right:7px}
+.guide{display:grid;grid-template-columns:1fr}
+.caption{margin-top:17px}
+nav{padding:10px 0}
+.readout{font-size:14px}
+.controls{padding-top:8px}
+#desc{margin:9px 0 5px}
+#places b{font-size:16px}
+}
+@media(max-width:560px){
+#places{grid-template-columns:repeat(2,1fr)}
+#places b,#places small{padding:1px 7px}
+#rooms{flex-direction:column;align-items:start}
+#enlarge{display:none}
+#angles{gap:3px}
+#angles button{padding:7px;font-size:13px}
+#coord{font-size:25px;min-width:37px}
+.row{gap:8px;flex-wrap:wrap}
+.title{min-width:0}
+h1{font-size:30px}
+#run{font-size:17px;min-height:37px;padding:7px 10px}
+#run svg{width:13px}
+.tag{font-size:11px}
+nav{gap:9px;font-size:13px}
+nav .brand{font-size:21px}
+#profile{width:113px}
+.readout{gap:8px}
+.controls .ctrl{font-size:13px;padding:7px;min-width:36px}
+#time{font-size:13px}
+nav .brand img{height:27px;width:27px}
+.caption h2{font-size:24px}
+#keyhint{display:none}
+}
+@media(max-width:375px){
+nav .brand{font-size:18px}
+nav .brand img{display:none}
+#rooms{gap:6px}
+#time{margin-left:0}
+#angles button{font-size:12px;padding:7px 6px}
+#coord{display:none}
+#profile{width:85px}
+#run{font-size:16px}
+}
+</style></head>
+<body>
+<nav><a href="index.html" class="brand"><img alt="" src="../Content/Ink/Brand.png">PromptKnight<span>Lantern Shoals</span></a><a href="Travel.html" class="extra">Movement course</a><a href="Rooms.html">Chest plans</a><a href="Island.html" class="extra">Early atlas</a></nav>
+<main>
+<div id="biomes" role="group" aria-label="Biome"></div>
+<select id="compact" aria-label="Choose a place"></select>
+<div class="focus">
+<div><div class="row">
+<span id="coord"></span>
+<div class="title"><div id="group" class="tag"></div><h1 aria-live="polite" id="name"></h1></div>
+<button id="run"><svg aria-hidden="true" viewBox="0 0 14 16"><path d="M1 1L13 8 1 15Z"/></svg><span>Watch climb</span></button>
+</div>
+<figure>
+<div id="stage">
+<a href="#" id="picture" aria-label="Open full picture"><img id="plate" alt=""></a>
+<video id="movie" playsinline preload="metadata" controls muted hidden></video>
+<button class="move" id="left" aria-label="Previous view"><svg viewBox="0 0 16 24"><path d="M13 2 3 12 13 22"/></svg></button>
+<button class="move" id="right" aria-label="Next view"><svg viewBox="0 0 16 24"><path d="M3 2 13 12 3 22"/></svg></button>
+</div>
+<div id="watch" hidden>
+<div class="controls">
+<button id="prev" class="ctrl" aria-label="Back one frame">−1</button><button id="next" class="ctrl" aria-label="Forward one frame">+1</button>
+<button id="lid" class="ctrl">Chest opens</button>
+<button id="sound" class="ctrl">Sound on</button>
+<span id="time"></span>
+</div>
+<div class="readout">
+<svg id="profile" viewBox="0 0 190 77" role="img" aria-label="Elevation along this route"><line x1="5" x2="185" y1="70" y2="70" stroke="#a5d7fa52"/><polyline id="trace" fill="none" stroke="#6ceaf4" stroke-width="3" stroke-linejoin="round"/><circle fill="#ffcd69" r="5" id="found"/><circle fill="#e2ff54" stroke="#051331" stroke-width="2" r="6" id="flight"/></svg>
+<div id="runtext"><strong id="pilot"></strong><span id="progress"></span></div>
+</div>
+</div>
+<figcaption>
+<div id="angles" role="group" aria-label="Photo angles"><a href="#" id="enlarge">Full size ↗</a></div>
+<p id="desc"></p><p id="approach"></p>
+</figcaption>
+</figure>
+</div>
+<div class="guide">
+<div class="mapbar"><div><div class="tag">Lantern Shoals</div><b id="region"></b></div><button id="zoom" class="action" aria-pressed="false">Zoom in ＋</button></div>
+<div class="map">
+<div id="paper"></div><div id="grid"></div>
+<div id="pins" role="group" aria-label="Places on the map"></div>
+<span class="rose">N<svg aria-hidden="true" viewBox="0 0 16 25"><path fill="white" d="M8 0 0 23 8 17Z"/><path fill="#ffda80" d="M8 0 16 23 8 17Z"/></svg></span>
+<span id="scale"></span><span id="here" hidden></span>
+</div>
+<div class="key" id="key"></div>
+<div id="rooms"><div><strong id="count"></strong><div id="stock"></div></div><a id="floors" href="Rooms.html">Floor plan ↗</a></div>
+</div>
+</div>
+<div class="caption"><h2 id="near"></h2><span>Choose a location or a pin on the map</span></div>
+<div id="places" role="group" aria-label="Other places in this biome"></div>
+<aside id="context">Each round opens over twelve towns and forts. Two or three players share each starting area. Players can steer away from the drop. Chest positions stay fixed, but the server draws a new set each round. The clips use a stocked chest and timed controls, recorded in Unreal.</aside>
+</main>
+<footer><span id="keyhint">← → views or frames &nbsp; · &nbsp; ↑ ↓ places &nbsp; · &nbsp; M sound</span><a href="Validation/Island/Flights.csv">Drop tests ↗</a><a href="Validation/Island/EveryFacade.json">Climb checks ↗</a><a href="Validation/Island/ChestStock.csv">Chest draws ↗</a></footer>
+<script>
+const {districts}=__WORLD__
+const all=districts.flatMap(d=>d.sites)
+const byId=id=>document.getElementById(id)
+const video=byId('movie'),plate=byId('plate')
+const show=(id,text)=>byId(id).textContent=text
+const pressed=(el,on)=>el.setAttribute('aria-pressed',String(on))
+const set=(el,props)=>Object.entries(props).forEach(([k,v])=>el.setAttribute(k,v))
+const icons=[
+ 'M1 4H5V7H8V3H12V7H15V4H19V11L17 13V18H12V13Q10 10 8 13V18H3V13L1 11Z',
+ 'M1 17 8 3 12 10 15 6 20 17ZM6 12 8 8 10 12 8 11Z',
+ 'M2 9 5 3H15L18 9V11H2ZM4 12H16V18H12V14H8V18H4Z'
+]
+const icon=i=>'<svg viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="'+icons[i]+'"/></svg>'
+const types=['Fort','Landmark','Shop']
+const type=s=>s.slot===0?0:s.slot<3?1:2
+const which=s=>s.kind%10
+const abbr=['I','II','III']
+const title=s=>s.title+(s.slot>2?' '+abbr[s.slot-3]:'')
+const key=s=>s.kind+'/'+s.edition
+const label=view=>view.replace(/^a\d+_\d+/,'')
+const file=view=>'Lookouts/'+view+'.jpg'
+const caption={front:'Front',gate:'Gate',back:'Back',atlas:'Above',high:'Lookout',door:'Entrance',trail:'Trail'}
+const compass={N:'north',NE:'northeast',E:'east',SE:'southeast',S:'south',SW:'southwest',W:'west',NW:'northwest'}
+const pin=new Map(),tabs=[]
+const wrap=(i,n)=>(i%n+n)%n
+const rise=s=>Math.max(...s.path.map(p=>p[2]))-s.path[0][2]
+let active=null,view='',zoom=false,sounding=false,channel=0,seenFrame=-1,points=[]
+const goTop=()=>{if(innerWidth<=800)byId('compact').scrollIntoView({block:'start'})}
+function button(where,name,action){
+ const b=document.createElement('button')
+ b.type='button'
+ b.textContent=name
+ b.onclick=action
+ where.append(b)
+ return b
+}
+function axis(){
+ const grid=byId('grid')
+ grid.replaceChildren()
+ for(let alt of [0,1]){
+  const pos=alt?active.y:active.x
+  const offset=zoom?Math.min(1-1/2.35,Math.max(0,pos-.5/2.35)):0
+  const step=zoom?250:500
+  for(let i=-1750;i<1760;i+=step){
+   const pct=(.5+i/3840-offset)*(zoom?235:100)
+   if(pct<=0||pct>=100||i%step)continue
+   const line=document.createElement('i')
+   line.className='hair'
+   line.style.cssText=alt?'top:'+pct+'%;left:0;width:100%;height:1px':'left:'+pct+'%;top:0;height:100%;width:1px'
+   grid.append(line)
+  }
+ }
+}
+function hover(v){
+ byId('here').hidden=!v
+ if(!v)return
+ const dist=Math.round(3840*Math.hypot(v.x-active.x,v.y-active.y))
+ show('here',v.grid+' · '+title(v)+(v===active?'':' · '+dist+' m'))
+}
+function chart(){
+ const z=zoom?2.35:1
+ const offset=u=>100*Math.max(0,Math.min(z-1,z*u-.5))
+ const dx=offset(active.x),dy=offset(active.y)
+ byId('paper').style.transform='translate('+-dx+'%,'+-dy+'%) scale('+z+')'
+ for(const [v,b] of pin){
+  const x=z*100*v.x-dx,y=z*100*v.y-dy
+  b.hidden=x<1||x>99||y<1||y>99
+  b.style.left=x+'%'
+  b.style.top=y+'%'
+  pressed(b,v===active)
+ }
+ const length=zoom?200:500
+ show('scale',length+' m')
+ byId('scale').style.width=String(100*z*length/3840)+'%'
+ hover(null)
+ show('zoom',zoom?'Zoom out −':'Zoom in ＋')
+ pressed(byId('zoom'),zoom)
+ axis()
+}
+byId('zoom').onclick=()=>{zoom=!zoom;chart()}
+for(const [i,item] of types.entries()){
+ const k=document.createElement('span')
+ k.innerHTML=icon(i)+item
+ byId('key').append(k)
+}
+for(const district of districts){
+ tabs.push(button(byId('biomes'),district.name,()=>visit(district.sites[active.slot],view)))
+ const opt=document.createElement('optgroup')
+ opt.label=district.name
+ byId('compact').append(opt)
+ for(const s of district.sites){
+  opt.append(new Option(s.grid+'   '+title(s),key(s)))
+  const p=button(byId('pins'),'',()=>{visit(s);goTop()})
+  p.className='pin'
+  p.dataset.type=type(s)
+  p.innerHTML=icon(type(s))
+  p.setAttribute('aria-label',title(s)+', '+s.grid+', '+district.name)
+  p.onmouseenter=p.onfocus=()=>hover(s)
+  p.onmouseleave=p.onblur=()=>hover(null)
+  pin.set(s,p)
+ }
+}
+byId('compact').onchange=e=>visit(all.find(s=>key(s)===e.target.value))
+function explore(){
+ const area=districts[which(active)]
+ tabs.forEach((b,i)=>pressed(b,which(active)===i))
+ byId('compact').value=key(active)
+ show('near','Explore '+area.name)
+ show('coord',active.grid)
+ show('group',types[type(active)]+'  /  '+active.z+' m')
+ show('region',area.name)
+ show('name',title(active))
+ show('desc',active.notes)
+ show('approach',active.room?'Approach from the '+compass[active.side]+'. Hold Space to pull up onto the '+active.gain.toFixed(1)+' m balcony. The route to room '+active.room+' covers '+active.metres.toFixed(1)+' m.':'')
+ show('count',active.sockets+(active.sockets===1?' chest position':' chest positions')+' · '+active.floors+(active.floors===1?' level':' levels'))
+ show('stock','Stocked in '+active.rolls+' of 64 draws · '+active.stock.toFixed(1)+' on average')
+ show('floors',active.room?'Room '+active.room+'  ↗':'Chest plan  ↗')
+ byId('floors').href='Rooms.html#'+active.house+'/'+(active.room||1)
+ byId('run').hidden=!active.movie
+ document.title=title(active)+' • '+area.name+' • PromptKnight'
+ chart()
+ if(byId('places').dataset.area!==area.name){
+  byId('places').replaceChildren()
+  byId('places').dataset.area=area.name
+  for(const s of area.sites){
+   const tile=button(byId('places'),'',()=>{visit(s);byId('compact').offsetWidth?goTop():byId('biomes').scrollIntoView({block:'nearest'})})
+   const pic=new Image()
+   pic.src=file(s.views[0])
+   pic.alt=''
+   tile.append(pic)
+   const tag=document.createElement('b')
+   tag.textContent=title(s)
+   const desc=document.createElement('small')
+   desc.textContent=s.grid+' · '+types[type(s)]
+   tile.append(tag,desc)
+  }
+ }
+ ;[...byId('places').children].forEach((b,i)=>pressed(b,i===active.slot))
+ const more=byId('enlarge')
+ byId('angles').replaceChildren()
+ for(const v of active.views){
+  const side=label(v)
+  const b=button(byId('angles'),caption[side],()=>visit(active,side))
+  b.dataset.code=side
+ }
+ byId('angles').append(more)
+}
+function align(dot,p){
+ set(byId(dot),{cx:p[0],cy:p[1]})
+}
+function begin(){
+ seenFrame=-1
+ const s=active
+ const ceiling=rise(s)
+ points=s.path.map((p,i)=>[5+180*i/(s.frames-1),66-57*(p[2]-s.path[0][2])/Math.max(ceiling,.1)])
+ byId('trace').setAttribute('points',points.map(p=>p.map(x=>x.toFixed(2)).join(',')).join(' '))
+ align('found',points[s.opened])
+ show('pilot',s.actor+'  ·  '+s.frames+' frames at '+s.fps+' fps')
+ video.setAttribute('aria-label',s.actor+' climbs '+s.title+' and opens a chest')
+ video.muted=!sounding
+ video.src='Lookouts/'+s.movie+'.mp4'
+ sound()
+ track(0)
+ video.play().catch(()=>{})
+}
+function track(i){
+ if(view!=='run'||!active.movie)return
+ const s=active
+ const frame=Math.max(0,Math.min(i,s.frames-1))
+ if(seenFrame===frame)return
+ seenFrame=frame
+ align('flight',points[frame])
+ const d=s.path[frame][2]-s.path[0][2]
+ show('time',(frame/s.fps).toFixed(2)+' / '+(s.frames/s.fps).toFixed(2)+' s')
+ show('progress','Frame '+(frame+1)+' · '+(d>0?'+':'')+d.toFixed(1)+' m'+(frame>=s.opened?' · Chest open':''))
+}
+const follow=()=>{
+ if(view!=='run')return
+ track(Math.floor(video.currentTime*active.fps+.0001))
+ if(!video.paused&&!video.ended)channel=requestAnimationFrame(follow)
+}
+const sound=()=>{sounding=!video.muted;show('sound',sounding?'Mute':'Sound on')}
+video.onvolumechange=sound
+video.onplaying=()=>{cancelAnimationFrame(channel);follow()}
+video.onpause=video.onseeked=video.onended=()=>{if(view==='run')track(Math.floor(video.currentTime*active.fps+.0001))}
+function seek(i){
+ if(view!=='run'||!active.movie)return
+ const f=Math.max(0,Math.min(i,active.frames-1))
+ video.pause()
+ video.currentTime=(f+.35)/active.fps
+ track(f)
+}
+function visit(s,next='front',remember=true){
+ if(!s)return
+ const running=next==='run'&&!!s.movie
+ const code=s.views.find(k=>label(k)===next)||s.views[0]
+ const block=running?'run':label(code)
+ if(s===active&&block===view)return
+ if(view==='run'){
+  cancelAnimationFrame(channel)
+  video.pause()
+  video.removeAttribute('src')
+  video.load()
+ }
+ view=block
+ if(active!==s){active=s;explore()}
+ const path='#'+key(s)+'/'+view
+ if(remember&&location.hash!==path){
+  try{history.replaceState(null,'',path)}catch{}
+ }
+ byId('run').querySelector('span').textContent=running?'Show photos':'Watch climb'
+ for(const b of byId('angles').querySelectorAll('button'))pressed(b,b.dataset.code===view)
+ for(const id of ['left','right','picture','enlarge'])byId(id).hidden=running
+ byId('watch').hidden=video.hidden=!running
+ if(running){begin();return}
+ byId('enlarge').href=byId('picture').href=plate.src=file(code)
+ plate.alt=caption[view]+' view of '+title(s)+' in '+districts[which(s)].name
+}
+const cycle=step=>{
+ if(view==='run'){seek(seenFrame+step);return}
+ const photos=active.views.map(label)
+ visit(active,photos[wrap(photos.indexOf(view)+step,photos.length)])
+}
+byId('run').onclick=()=>visit(active,view==='run'?'front':'run')
+byId('left').onclick=byId('prev').onclick=()=>cycle(-1)
+byId('right').onclick=byId('next').onclick=()=>cycle(1)
+byId('lid').onclick=()=>seek(active.opened)
+byId('sound').onclick=()=>{video.muted=!video.muted;sound()}
+window.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches('video,select,input'))return
+ if(['ArrowLeft','ArrowRight'].includes(e.key))cycle(e.key==='ArrowLeft'?-1:1)
+ else if(['ArrowUp','ArrowDown'].includes(e.key))visit(all[wrap(all.indexOf(active)+(e.key==='ArrowUp'?-1:1),all.length)])
+ else if(e.key.toLowerCase()==='m'&&view==='run')byId('sound').click()
+ else if(e.key==='Escape'&&view==='run')visit(active)
+ else if(e.key===' '&&view==='run'&&!e.target.matches('a,button'))video.paused?video.play().catch(()=>{}):video.pause()
+ else return
+ e.preventDefault()
+})
+function restore(){
+ const [id,ed,pose]=location.hash.slice(1).split('/')
+ const item=all.find(v=>String(v.kind)===id&&String(v.edition)===ed)
+ visit(item||districts[1].sites[0],pose||'front')
+}
+window.addEventListener('hashchange',restore)
+restore()
+</script></body></html>

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boarding · PromptKnight</title>
+<link rel="icon" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf)}
+@font-face{font-family:Reef;font-weight:700;src:url(../Content/Type/Reef-Bold.ttf)}
+@font-face{font-family:Head;font-weight:800;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf)}
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;color:#eff6ff;font:16px/1.5 Reef,system-ui,sans-serif;background:#101320;font-variant-numeric:tabular-nums}
+main{width:min(1450px,96%);margin:0 auto;padding:26px 14px}
+header,.row,footer,section,.tabs,.shots,.ctrl,.sample,figcaption{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,footer,.row,figcaption{justify-content:space-between}
+h1,figure,p{margin:0}h1,.number{font:800 clamp(36px,4vw,66px)/1 Head,sans-serif;text-transform:uppercase}
+.k,button,select,small,.peak{font-size:13px;font-weight:700;letter-spacing:.04em}small,.k{color:#9faec0;letter-spacing:.12em;text-transform:uppercase}
+header .k{color:#65e5df}header p{max-width:525px;margin-top:5px;color:#cbcfde}
+button,select{font-family:inherit;border:1px solid #495066;border-radius:7px;color:inherit;background:#23283b;padding:11px 16px;min-height:42px;cursor:pointer}
+button:hover,select:hover{border-color:#95a1bc}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffc95c;outline-offset:2px}
+button[aria-pressed=true]{background:#c8ff60;border-color:#c8ff60;color:#111722}
+label{display:grid;gap:5px}select{font-size:16px;padding-right:28px}
+.row{margin-top:24px;padding:14px 0;border-top:1px solid #454c60}
+.tabs{gap:5px}.shots{margin-top:4px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.frame{position:relative;background:#1e2130;aspect-ratio:16/9;overflow:hidden;border-radius:8px}
+img{display:block;width:100%;height:100%;object-fit:contain}
+.overlay{position:absolute;border:1.5px solid #fff9aa;box-shadow:0 0 0 1px #27292a,0 0 0 500vmax #1220380b;pointer-events:none}.clean .overlay{display:none}
+figcaption{padding:12px 4px;gap:6px}.number{font-size:37px;color:#ffd470;letter-spacing:.006em}
+figcaption div:nth-child(2){text-align:right}.sub{font-size:14px;color:#b6bdce}.sub b{color:#fff}
+h2{font-size:23px;margin:0}
+article{padding:20px 0 24px;border-top:1px solid #464959;display:grid;grid-template-columns:minmax(340px,.8fr) 1.4fr;gap:50px;align-items:center}
+article p{max-width:540px;color:#c7cfdd}.note{font-size:14px;color:#b8c2d4;margin-top:8px}
+.chart{display:grid;grid-template-columns:minmax(80px,5fr) repeat(5,minmax(45px,4fr));gap:3px 5px;text-align:center;align-items:center}
+.chart span,.chart strong{font-size:13px}.chart>strong{text-align:left}.chart button{border:0;min-width:0;text-align:center;font-size:14px;background:#272c42;padding:8px 3px}
+.chart button.active{outline:1px solid #bbd0f6;outline-offset:-1px}.chart button:hover{color:#cff670}
+.chart button.hot{color:#ffce71;background:#42342d}
+.chart span{color:#aab6d1}
+footer{padding:15px 0;border-top:1px solid #464959}a{color:#87e2e5;text-underline-offset:4px;text-decoration-thickness:1px}
+footer p{font-size:13px;color:#a7b2c6;max-width:770px}
+@media(max-width:990px){article{grid-template-columns:1fr;gap:14px}article p{max-width:none}header p{max-width:440px}button,select{padding:10px 12px}.number{font-size:30px}h2{font-size:20px}.chart{max-width:780px}.shots{gap:10px}}
+@media(max-width:725px){body{font-size:14px}main{width:100%;padding:16px}.shots{grid-template-columns:1fr}.row{margin:12px 0 0;padding:10px 0}.sub{font-size:13px}.number{font-size:27px}select,label{width:100%}h1{font-size:40px}header .k{font-size:10px}.tabs{display:grid;grid-template-columns:repeat(5,1fr);width:100%}.tabs button{font-size:11px;padding:6px 3px;letter-spacing:0}.ctrl{width:100%;gap:8px}.ctrl button{flex:1;font-size:12px;padding:6px}.chart{grid-template-columns:minmax(59px,6fr) repeat(5,minmax(29px,4fr));gap:4px 2px}.chart button,.chart span,.chart strong{font-size:11px}figcaption{padding:6px 0}.shots{margin-bottom:14px}small{font-size:11px}}
+</style>
+</head><body><main>
+<header><div><div class="k">PromptKnight &nbsp; / &nbsp; Camera study</div><h1>Taking the wheel</h1>
+<p>Does the scene brighten when you board? Compare the same view before, during and after a ride.</p></div>
+<label><small>Test scene</small><select id="scene"></select></label>
+</header>
+<div class="row"><div class="tabs" id="stages" aria-label="Boarding step"></div><div class="ctrl"><button id="play">▶ Cycle</button><button id="marks" aria-pressed="true">Sample areas</button></div></div>
+<div class="shots" id="pair">
+<figure><div class="frame"><img id="foot" alt="Parked vehicle and player on foot"></div><figcaption><div><small id="from"></small><h2>On foot</h2></div><div><b class="number" id="reference"></b><div class="sub">Mean luma</div></div></figcaption></figure>
+<figure><div class="frame"><img id="action" alt="Selected moment of the boarding test"></div><figcaption><div><small id="time"></small><h2 id="step"></h2></div><div><b class="number" id="reading"></b><div class="sub">Change from on foot</div></div></figcaption></figure>
+</div>
+<article>
+<div><h2>Light on the ground</h2>
+<p>The camera stays fixed while the pilot presses E to board and exit. Each value shows the change in average brightness across the two outlined areas, on a scale from 0 to 255.</p>
+<p class="note">The early samples follow the key press by about 0.1 seconds. Shadows, moving grass and weather keep changing. Choose a cell to inspect its frame.</p></div>
+<div id="chart" class="chart" aria-label="Change in mean luma for every step"></div>
+</article>
+<footer><p>Unreal captures at 1600 × 900, saved losslessly. The old build had one vehicle layout. Each test compares the images from a single build. Use ← and → to step through the sequence.</p>
+<div class="ctrl"><a href="Validation/Island/Boarding.json">Readings ↗</a><a href="Motors/Wall.mp4">Wall test ↗</a></div></footer>
+</main>
+<script>
+'use strict'
+const data=__DATA__
+const el=k=>document.getElementById(k), scenes=[...data.current.scenes,...data.earlier.scenes]
+let selected=0, moment=2, timer=null
+function add(parent,tag,label){
+ const item=document.createElement(tag);item.textContent=label;el(parent).appendChild(item);return item
+}
+function sign(n){return Math.abs(n)<.05?'0.0':(n<0?'−':'+')+Math.abs(n).toFixed(1)}
+function visit(i,j,record=true){
+ selected=i;moment=j
+ const shot=scenes[i],name='Boarding/'+shot.source+'-'+(i%4)+'-'
+ const title=shot.site+' · '+shot.version
+ el('scene').value=i
+ el('foot').src=name+'0.webp'
+ el('action').src=name+j+'.webp'
+ el('action').alt=shot.site+', '+data.labels[j]
+ el('from').textContent=shot.version+' · Reference'
+ el('time').textContent='+'+shot.times[j].toFixed(1)+' s'
+ el('step').textContent=data.labels[j]
+ el('reference').textContent=shot.readings[0].mean.toFixed(1)
+ el('reading').textContent=sign(shot.readings[j].meanDelta)
+ el('reading').style.color=Math.abs(shot.readings[j].meanDelta)<2?'#c8ff60':'#ffd470'
+ for(const [k,b] of Array.from(el('stages').children).entries())b.setAttribute('aria-pressed',k===j)
+ for(const cell of document.querySelectorAll('.chart button'))cell.classList.toggle('active',cell.dataset.selection===i+'-'+j)
+ if(record)history.replaceState(null,'','#'+i+'/'+j)
+}
+function stop(){
+ clearInterval(timer);timer=null;el('play').textContent='▶ Cycle'
+}
+function choose(i,j){stop();visit(i,j)}
+for(const img of document.querySelectorAll('.frame')){
+ for(const [x,y,r,b] of data.strips){
+   const m=document.createElement('div');m.className='overlay'
+   Object.assign(m.style,{left:x*100+'%',top:y*100+'%',width:(r-x)*100+'%',height:(b-y)*100+'%'})
+   img.appendChild(m)
+ }
+}
+add('chart','span','')
+data.labels.forEach((label,j)=>{
+ const b=add('stages','button',label)
+ b.onclick=()=>choose(selected,j)
+ add('chart','span',['Foot','Enter','Drive','Exit','Back'][j])
+})
+scenes.forEach((shot,i)=>{
+ const name=shot.site+' · '+shot.version
+ el('scene').add(new Option(name,i))
+ const head=add('chart','strong',['Snow','Buggy','Runner','Rover','Old snow','Old buggy'][i]);head.title=name
+ shot.readings.forEach((value,j)=>{
+    const cell=add('chart','button',sign(value.meanDelta))
+    cell.classList.toggle('hot',Math.abs(value.meanDelta)>=2)
+    cell.dataset.selection=i+'-'+j;cell.onclick=()=>choose(i,j)
+    cell.setAttribute('aria-label',name+' '+data.labels[j]+' '+sign(value.meanDelta))
+ })
+})
+el('scene').onchange=e=>choose(+e.target.value,moment)
+el('marks').onclick=e=>e.target.setAttribute('aria-pressed',!el('pair').classList.toggle('clean'))
+el('play').onclick=()=>{
+ if(timer){stop();return}
+ el('play').textContent='Ⅱ Pause'
+ timer=setInterval(()=>visit(selected,(moment+1)%data.steps.length),950)
+}
+addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();choose(selected,(moment+(e.key==='ArrowLeft'?4:1))%5)}
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+function route(){
+ const m=location.hash.match(/^#([0-5])\/([0-4])$/)
+ stop();visit(m?+m[1]:0,m?+m[2]:2,false)
+}
+addEventListener('hashchange',route);route()
+</script></body></html>

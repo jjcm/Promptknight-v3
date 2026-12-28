@@ -1,0 +1,179 @@
+// The island painting owns every hue. Meadow is brushwork, laid along the wind
+// in patches on two triangular lattices. Each patch is turned, bowed and shifted
+// by its cell, so no two stretches of ground share a print. Relief is centred on
+// zero and retires with the pixel footprint, which leaves the bare painting from
+// the air. 8 fetches underfoot, 5 across a field and 1 beyond.
+
+// Scales relief only. The painting and the feathered trail edges do not change.
+const float contrast=1.;
+
+float2 ground=Pos.xy;
+float3 px=ddx(Pos),py=ddy(Pos);
+float2 axes=sqrt(float2(dot(px.xy,px.xy),dot(py.xy,py.xy)));
+float stretch=max(axes.x,axes.y);
+// Finest mark in cm that an 8x anisotropic fetch still holds at this pixel.
+float grain=max(min(axes.x,axes.y),stretch*.125);
+float2 show=1.-smoothstep(float2(18.,2.2),float2(46.,5.5),grain.xx);
+
+// The mean heading is the axis along which gusts travel in M_Wind.
+float gust=sin(ground.y*.00083-ground.x*.00047);
+float bearing=.43+.52*sin(ground.x*.00031+1.6*sin(ground.y*.00021))+.31*gust;
+float2 wind=float2(cos(bearing),sin(bearing));
+float2 side=float2(-wind.y,wind.x);
+
+float4 tuft=0.,blade=0.;
+float lay=0.;
+[branch]
+if(show.x>0.)
+{
+    // The last mip is the average print. Subtracting it keeps relief neutral.
+    float4 even=Texture2DSampleLevel(Pattern,PatternSampler,float2(.5,.5),16.);
+    [unroll]
+    for(int k=0;k<2;k++)
+    {
+        [branch]
+        if(k==0 || show.y>0.)
+        {
+            // Lattice edge in cm, then uv per cm along and across the strokes.
+            float size=k==0?268.:97.;
+            float2 rate=k==0?float2(.00071,.00164):float2(.00177,.00424);
+            float2 a=k==0?float2(.9563,.2924):float2(.9744,-.2250);
+            float2 b=float2(.5*a.x-.8660254*a.y,.8660254*a.x+.5*a.y);
+            float2 skew=float2(ground.x*b.y-ground.y*b.x,ground.y*a.x-ground.x*a.y)*(1.1547005/size);
+            // Cells are chosen on a bent lattice, so their borders wander.
+            float2 bent=skew+.17*sin(skew.yx*float2(1.9,2.3)+float2(.7,2.1));
+            float2 cell=floor(bent),f=bent-cell;
+            float upper=step(1.,f.x+f.y);
+            float3 w=float3(abs(1.-f.x-f.y),lerp(f,1.-f.yx,upper));
+            w*=w*w;
+            w/=w.x+w.y+w.z;
+            float4 sum=0.;
+            float turns=0.;
+            [unroll]
+            for(int i=0;i<3;i++)
+            {
+                float2 node=cell+(i==0?float2(upper,upper):i==1?float2(1.,0.):float2(0.,1.));
+                float3 roll=frac(node.xyx*float3(.1031,.1030,.0973));
+                roll+=dot(roll,roll.yxz+33.33);
+                roll=frac((roll.xxy+roll.yzz)*roll.zyx);
+                float turn=roll.z-.5;
+                float2 comb=normalize(wind+side*turn*(1.5+.8*gust));
+                float2 arm=(a*(skew.x-node.x)+b*(skew.y-node.y))*size;
+                float2 q=float2(dot(arm,comb),arm.y*comb.x-arm.x*comb.y);
+                float2 qx=float2(dot(px.xy,comb),px.y*comb.x-px.x*comb.y);
+                float2 qy=float2(dot(py.xy,comb),py.y*comb.x-py.x*comb.y);
+                // A parabola bows the strokes. Its slope enters both gradients.
+                float bow=(roll.x-.5)*.7/size*q.x;
+                q.y+=bow*q.x;
+                qx.y+=2.*bow*qx.x;
+                qy.y+=2.*bow*qy.x;
+                sum+=w[i]*Texture2DSampleGrad(Pattern,PatternSampler,q*rate+roll.xy,qx*rate,qy*rate);
+                turns+=w[i]*turn;
+            }
+            // Independent prints lose contrast where they overlap. Restore it.
+            float gain=rsqrt(dot(w,w));
+            sum=(sum-even)*gain*show[k];
+            if(k==0)
+            {
+                tuft=sum;
+                lay=turns*gain*show.x;
+            }
+            else blade=sum;
+        }
+    }
+}
+// Settle the weak strokes and keep the strong ones.
+tuft.g*=.7+2.2*abs(tuft.g);
+blade.g*=.7+2.2*abs(blade.g);
+
+// Every stroke fetches its pigment a short reach away. This feathers trails and
+// biome borders and hides the 94 cm texels of the painting. The reach levels off
+// at one texel, so painted detail survives. The mip comes from the undisturbed
+// position, so the reach cannot make it shimmer.
+float2 reach=wind*(240.*tuft.g+90.*blade.g)+side*(160.*tuft.r+120.*tuft.b+70.*blade.b);
+reach*=1.+2.4*Trail*(1.-Trail);
+reach*=rsqrt(1.+dot(reach,reach)/8800.);
+float4 paint=Texture2DSampleGrad(Palette,PaletteSampler,(ground+reach)/384000.+.5,px.xy/384000.,py.xy/384000.);
+float3 hue=paint.rgb;
+[branch]
+if(show.x<=0.)return saturate(hue*Tint.g);
+
+// Five materials share the painting. The weights sum to one.
+float luma=dot(hue,float3(.2126,.7152,.0722));
+// A patchy thaw follows the same two brush scales as soil and stone.
+float cold=smoothstep(-.10,.16,hue.b-.8*hue.r+.22*tuft.r+.10*blade.g);
+float path=smoothstep(.25,.7,paint.a);
+float rest=1.-path;
+float rock=rest*smoothstep(.22,.68,Tint.b+.9*tuft.r+.3*blade.r);
+rest-=rock;
+float soil=rest*(1.-cold*smoothstep(.22,.42,min(hue.r,min(hue.g,hue.b))));
+float turf=soil*smoothstep(.16,.58,Tint.r+.9*tuft.r+.4*blade.g);
+// In sparse growth, how far this spot is from the average cover.
+float sprout=turf-soil*smoothstep(.16,.58,Tint.r);
+rest-=turf;
+float snow=rest*cold,sand=rest-snow;
+
+// Rock beds follow height, so cliffs stay crisp where a plan projection smears.
+float bed=Pos.z/74.+1.6*tuft.r+.6*sin(ground.x*.0019+ground.y*.0011);
+float shelf=floor(bed),lift=bed-shelf,slip=(abs(px.z)+abs(py.z))/74.;
+float strata=lerp(frac((shelf-1.)*.618034),frac(shelf*.618034),smoothstep(0.,.16+slip,lift))-.5;
+strata-=.035/(.07+slip)*(1.-smoothstep(0.,.07+slip,min(lift,1.-lift)));
+strata*=show.x*(1.-smoothstep(.2,.6,slip));
+
+// Wind ripples 26 cm apart, only where the painting reads as dry sand. Snow
+// takes a trace of them.
+const float2 lane=float2(.03496,.01604);
+float dune=smoothstep(0.,.1,min(hue.r-hue.g,hue.g-hue.b))*smoothstep(.12,.28,luma);
+float crest=6.2831853*frac(dot(ground,lane)+1.9*tuft.r+.35*sin(ground.y*.0067+2.*sin(ground.x*.0029+ground.y*.0011)));
+float ripple=sin(crest+.55*sin(crest))*(.55+.45*gust)*show.y;
+ripple*=1.-smoothstep(.1,.38,abs(dot(px.xy,lane))+abs(dot(py.xy,lane)));
+
+// Columns weight body, strokes, flecks and tooth. Turf is trodden down by trails.
+float mown=turf*(1.-.35*Trail);
+float4 broad=mown*float4(.44,.52,.14,.07)+rock*float4(.55,.12,.26,.40)+path*float4(.30,.04,.16,.14)
+            +sand*float4(.20,.04,.05,.08)+snow*float4(.20,.05,.0,.03);
+float4 close=mown*float4(.18,.64,.18,.10)+rock*float4(.34,.08,.36,.32)+path*float4(.12,.03,.46,.30)
+            +sand*float4(.06,.0,.10,.28)+snow*float4(.08,.03,.0,.06);
+float relief=dot(tuft,broad)+dot(blade,close)+.14*mown*lay+.17*rock*strata
+            +ripple*(.07*sand*dune+.022*snow)-.3*path*(1.-path)*show.x;
+relief=clamp(relief*contrast,-.5,.6);
+
+// Raised turf warms and its hollows cool. Sand pales on the crests. Snow gives up
+// red first in the troughs, which reads as blue shade.
+float3 cast=turf*float3(.42,.05,-.34)+rock*float3(.25,.02,-.35)+path*float3(-.20,.0,.25)
+           +sand*float3(-.30,.0,.35)+snow*float3(1.,.25,-1.2);
+// Sparse growth is the same paint laid thinner, paler and a little warmer where it
+// is bare. This scales the painting, since a tint shared by every biome would split
+// the borders into two colours of equal brightness and read as camouflage.
+float3 tone=hue*(1.+relief-sprout*float3(.36,.20,.17))+luma*relief*cast;
+// Ground within reach of the swash stays damp.
+tone*=1.-float3(.30,.24,.14)*show.x*(1.-smoothstep(5.,40.,Pos.z+60.*tuft.r));
+
+// Blossoms drift through turf and pebbles sit in trails. This grid is rotated so
+// that the key light comes from +x. A mark stays inside its cell and fades as it
+// nears the size of a pixel.
+[branch]
+if(show.y*(turf+path)>.02)
+{
+    float2 spot=float2(.8*ground.x-.6*ground.y,.6*ground.x+.8*ground.y)/31.;
+    float2 nest=floor(spot);
+    float3 dice=frac(nest.xyx*float3(.1031,.1030,.0973));
+    dice+=dot(dice,dice.yxz+33.33);
+    dice=frac((dice.xxy+dice.yzz)*dice.zyx);
+    float girth=1.1+2.1*dice.z*dice.z;
+    float2 d=(spot-nest-.5-.58*(dice.xy-.5))*31.;
+    float2 u=normalize(dice.yz-.4997);
+    float sunny=clamp(d.x/girth,-1.,1.);
+    float2 core=float2(dot(d,u),1.4*(d.y*u.x-d.x*u.y));
+    d.x+=.6*girth;
+    float2 shade=float2(dot(d,u),1.4*(d.y*u.x-d.x*u.y));
+    float blur=max(stretch,.05);
+    float2 cover=saturate((girth-float2(length(core),length(shade)))/blur+.5)*saturate(1.5*girth/blur-.4);
+    float luck=frac(7.31*dice.x+11.73*dice.y);
+    cover*=saturate(12.*(.12*turf*smoothstep(-.04,.1,tuft.r+.05*gust)+.5*path-luck))*show.y;
+    float3 petal=lerp(float3(.92,.80,.58),sqrt(hue),.3);
+    float3 stone=luma*float3(1.22,1.14,1.10)*(1.+.28*sunny);
+    tone*=1.-.28*path*cover.y;
+    tone=lerp(tone,lerp(petal,stone,path),.78*cover.x);
+}
+return saturate(tone*Tint.g);

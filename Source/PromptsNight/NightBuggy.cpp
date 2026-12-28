@@ -1,0 +1,1193 @@
+#include "NightBuggy.h"
+#include "NightMotorArt.h"
+#include "Camera/PlayerCameraManager.h"
+#include "NightCabin.h"
+#include "NightSupport.h"
+#include "NightMode.h"
+#include "NightIsland.h"
+#include "NightTile.h"
+#include "NightFighter.h"
+#include "Performer.h"
+#include "NightPilot.h"
+#include "NightAtlas.h"
+#include "NightDestinations.h"
+#include "NightFX.h"
+#include "NightSound.h"
+#include "NightBook.h"
+#include "ReefGeometry.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/AudioComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Net/UnrealNetwork.h"
+#include "Sound/SoundWave.h"
+
+namespace
+{
+    using V=FVector;
+    const V Nose(0,0,79);
+
+    // On a high bank the door may be above the rider's shoulders or
+    // down beside a knee. Keep the same interaction reach and measure
+    // from the upright capsule axis. Local is relative to the chassis.
+    double DoorGap2(const FTransform& Car,V Local,V Bounds)
+    {
+        const FBox Box(-Bounds,Bounds);
+        const double Mid=Box.ComputeSquaredDistanceToPoint(Local);
+        const V Up=Car.InverseTransformVectorNoScale(V::UpVector);
+        if(Up.Z>=.78 || Mid<=FMath::Square(143.))return Mid;
+        const V Axis=Up*50.;
+        return FMath::Min3(Mid,Box.ComputeSquaredDistanceToPoint(Local+Axis),Box.ComputeSquaredDistanceToPoint(Local-Axis));
+    }
+}
+
+ANightBuggy::ANightBuggy()
+{
+    bReplicates=true;
+    bAlwaysRelevant=true;
+    SetReplicateMovement(false);
+    SetNetUpdateFrequency(24);
+    SetMinNetUpdateFrequency(2);
+    PrimaryActorTick.bCanEverTick=true;
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Suspension")));
+    Hull=CreateDefaultSubobject<UBoxComponent>(TEXT("Chassis"));
+    Hull->SetupAttachment(RootComponent);
+    Hull->SetRelativeLocation(Nose);
+    Hull->SetBoxExtent(NightCabin::Bounds(Capacity));
+    Hull->SetGenerateOverlapEvents(false);
+    Hull->SetCanEverAffectNavigation(false);
+    Hull->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+    Hull->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Hull->CanCharacterStepUpOn=ECB_No;
+}
+void ANightBuggy::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(ANightBuggy,Motor);
+    DOREPLIFETIME(ANightBuggy,Driver);
+    DOREPLIFETIME(ANightBuggy,Capacity);
+    DOREPLIFETIME(ANightBuggy,Passengers);
+    DOREPLIFETIME(ANightBuggy,HP);
+    DOREPLIFETIME(ANightBuggy,Livery);
+}
+void ANightBuggy::BeginPlay()
+{
+    Super::BeginPlay();
+    if(HasAuthority())
+    {
+        Hub=GetActorLocation();
+        Angle=GetActorRotation();
+        Ready=true;
+        SendFrame();
+    }
+    else if(!Ready)OnRep_Motor();
+}
+void ANightBuggy::EndPlay(const EEndPlayReason::Type Reason)
+{
+    for(UAudioComponent* Loop:Engine)if(IsValid(Loop))Loop->Stop();
+    Super::EndPlay(Reason);
+}
+
+void ANightBuggy::Park(ANightMode& Match,const ANightIsland& Island)
+{
+    auto* World=Match.GetWorld();
+    FRandomStream Dice(Match.Match->Seed^0x2e7078);
+    const auto& Lots=NightReach::Lots();
+    TArray<int> ByCoast[8];
+    for(int I=0;I<Lots.Num();++I)
+        ByCoast[NightReach::Climate(FVector2D(Lots[I].Origin)).Region()].Add(I);
+    auto Space=[&](V P,double Heading,int Seats)
+    {
+        if(P.Z<89 || ANightIsland::Normal(P.X,P.Y).Z<.978)return false;
+        if(Match.Match->Practice && FMath::PointDistToSegment(V(P.X,P.Y,0.),
+            NightDestinations::SnowFoot,NightDestinations::SnowCrest)<640.)return false;
+        for(const ANightBuggy* Other:Match.Motors)
+            if(V::DistSquared2D(P,Other->GetActorLocation())<FMath::Square(11700.))return false;
+        const FRotator Rot(0,Heading,0);
+        const V Exit=Rot.Vector()*(Seats==4?442.:362.);
+        if(!Island.Room(P,Seats==4?380:324) || !Island.Room(P+Exit,234))return false;
+        for(int K=0;K<4;++K)
+        {
+            const V Q=P+Rot.RotateVector(NightCabin::Axle(Seats,K));
+            if(FMath::Abs(ANightIsland::Height(Q.X,Q.Y)-P.Z)>24.)return false;
+        }
+        return !World->OverlapBlockingTestByChannel(P+V(0,0,145.),Rot.Quaternion(),ECC_Pawn,FCollisionShape::MakeBox(NightCabin::Bounds(Seats)+V(52,86,56)));
+    };
+    auto Spawn=[&](V P,double Heading,int Color,int Seats)
+    {
+        if(!Space(P,Heading,Seats))return false;
+        const FRotator Rot=FRotationMatrix::MakeFromZX(ANightIsland::Normal(P.X,P.Y),FRotator(0,Heading,0).Vector()).Rotator();
+        auto* Car=World->SpawnActor<ANightBuggy>(P+V(0,0,2),Rot);
+        if(!Car)return false;
+        Car->Livery=Color;
+        Car->SetLayout(Seats);
+        Match.Motors.Add(Car);
+        return true;
+    };
+    for(int I=0;I<8;++I)
+    {
+        TArray<int>& List=ByCoast[I];
+        for(int J=List.Num()-1;J>0;--J)List.Swap(J,Dice.RandRange(0,J));
+        // First offer each landmark a bay. Smaller settlements fill the
+        // remaining slots. No random number is taken from the loot stream.
+        List.StableSort([&](int A,int B){return (Lots[A].Kind/10==4)>(Lots[B].Kind/10==4);});
+        int Count=0;
+        for(int Index:List)
+        {
+            const auto& S=Lots[Index];
+            for(int Try=0;Try<24;++Try)
+            {
+                const double Theta=S.Yaw+(Try<6?(Try%2?1:-1)*(.16+Try*.105):Dice.FRandRange(-PI,PI));
+                const double Range=S.Radius+Dice.FRandRange(460.,1330.);
+                const V P=ANightIsland::At(S.Origin.X+FMath::Cos(Theta)*Range,S.Origin.Y+FMath::Sin(Theta)*Range);
+                if(Spawn(P,FMath::RadiansToDegrees(Theta)+(Try%2?55:-55),I,Count%3==0?4:Count%3==1?2:1)){++Count;break;}
+            }
+            if(Count>=8)break;
+        }
+        UE_LOG(LogTemp,Display,TEXT("Night parking %s %d bays"),NightReach::Region(I),Count);
+    }
+}
+
+bool ANightBuggy::HasDriver() const {return IsValid(Driver);}
+void ANightBuggy::SetLayout(int Seats)
+{
+    if(!HasAuthority() || HasDriver() || Paint || (Seats!=1 && Seats!=2 && Seats!=4))return;
+    Capacity=Seats;
+    Passengers.SetNum(Seats-1);
+    OnRep_Layout();
+    ForceNetUpdate();
+}
+void ANightBuggy::OnRep_Layout()
+{
+    Hull->SetBoxExtent(NightCabin::Bounds(Capacity));
+}
+const TCHAR* ANightBuggy::ModelName() const
+{
+    return Capacity==4?TEXT("REEF ROVER"):Capacity==2?TEXT("TIDE RUNNER"):TEXT("DUNE BUGGY");
+}
+ANightFighter* ANightBuggy::Rider(int Index) const
+{
+    auto* F=Index==0?Driver.Get():Passengers.IsValidIndex(Index-1)?Passengers[Index-1].Get():nullptr;
+    return IsValid(F)?F:nullptr;
+}
+int ANightBuggy::FreeSeat() const
+{
+    if(!PracticeSkins.IsEmpty())return HasDriver()?INDEX_NONE:0;
+    for(int I=0;I<Capacity;++I)if(!Rider(I))return I;
+    return INDEX_NONE;
+}
+int ANightBuggy::Place(const ANightFighter* F) const
+{
+    if(F)for(int I=0;I<Capacity;++I)if(Rider(I)==F)return I;
+    return INDEX_NONE;
+}
+int ANightBuggy::Riders() const
+{
+    int N=0;
+    for(int I=0;I<Capacity;++I)N+=Rider(I)!=nullptr;
+    return N;
+}
+bool ANightBuggy::CanUse(const ANightFighter& F) const
+{
+    const int Index=FreeSeat();
+    if(Index==INDEX_NONE || HP<=0 || Air || FMath::Abs(Pace)>400.f || !F.Alive() || F.Gliding || F.Staged || F.Ride || F.HandsBusy() ||
+       F.SlideProgress()>=0 || F.SwingPhase()>=0 || F.GetCharacterMovement()->IsFalling())return false;
+    const V From=F.GetActorLocation();
+    const V Local=GetActorTransform().InverseTransformPosition(From)-Nose;
+    if(FMath::Abs(Local.Z)>125. || DoorGap2(GetActorTransform(),Local,NightCabin::Bounds(Capacity))>FMath::Square(146.))return false;
+    FCollisionQueryParams Filter(SCENE_QUERY_STAT(NightBoard),false,&F);
+    Filter.AddIgnoredActor(this);
+    return !GetWorld()->LineTraceTestByChannel(From,SeatAt(Index).GetLocation(),ECC_Visibility,Filter);
+}
+ANightBuggy* ANightBuggy::Nearby(const ANightFighter& F)
+{
+    ANightBuggy* Best=nullptr;
+    double D=FMath::Square(480.);
+    for(TActorIterator<ANightBuggy> It(F.GetWorld());It;++It)
+    {
+        const double Gap=V::DistSquared(It->GetActorLocation(),F.GetActorLocation());
+        if(Gap<D && It->CanUse(F)){Best=*It;D=Gap;}
+    }
+    return Best;
+}
+
+bool ANightBuggy::Board(ANightFighter& F)
+{
+    if(!HasAuthority() || !CanUse(F))return false;
+    F.Release();
+    F.ReloadAt=F.SwapAt=F.HealAt=-20.f;
+    F.UnCrouch();
+    F.Travel()->UnCrouch(false);
+    F.Ride=this;
+    if(++F.DriveTicket==0)++F.DriveTicket;
+    const int Index=FreeSeat();
+    if(Index==0)
+    {
+        Driver=&F;
+        SetPedals(0);
+        OnRep_Driver();
+    }
+    else Passengers[Index-1]=&F;
+    F.OnRep_Ride();
+    F.ForceNetUpdate();
+    ForceNetUpdate();
+    return true;
+}
+bool ANightBuggy::FindExit(V& To,bool Forced,const ANightFighter* Who) const
+{
+    if(!Who)Who=Driver.Get();
+    const int Index=Place(Who);
+    if(Index==INDEX_NONE)return false;
+    const V Bounds=NightCabin::Bounds(Capacity);
+    UWorld* World=GetWorld();
+    FCollisionQueryParams Q(SCENE_QUERY_STAT(NightExitCar),false,this);
+    Q.AddIgnoredActor(Who);
+    const auto Shape=FCollisionShape::MakeCapsule(38.2f,88.f);
+    const FRotator Flat(0,Angle.Yaw,0);
+    const V Door=SeatAt(Index).GetLocation();
+    const FTransform Chassis=GetActorTransform();
+    // Ignore our own shell along the path from the seat, but never
+    // accept a destination overlapping it, including under a high door.
+    FCollisionQueryParams Footing(SCENE_QUERY_STAT(NightStandByCar),false,Who);
+    TOptional<V> Reserve;
+    double Best=MAX_dbl;
+    const double FootLimit=Who->Travel()->GetWalkableFloorZ();
+    auto Try=[&](V P,bool Wide,bool Bank)
+    {
+        FHitResult Hit;
+        const double Top=Bank?41.:160.;
+        if(!World->LineTraceSingleByChannel(Hit,P+V(0,0,Top),P-V(0,0,Forced?2400.:240.),ECC_Pawn,Q) ||
+           Hit.ImpactNormal.Z<(Bank?FootLimit:.73) || Hit.ImpactPoint.Z<10. || Cast<APawn>(Hit.GetActor()))return false;
+        if(Bank && !Cast<UNightTile>(Hit.GetComponent()))return false;
+        const V Stand=Hit.ImpactPoint+V(0,0,90.6+38.*(1./Hit.ImpactNormal.Z-1.));
+        const V Local=Chassis.InverseTransformPosition(Stand)-Nose;
+        const double Reach2=DoorGap2(Chassis,Local,Bounds);
+        const bool Close=FMath::Abs(Local.Z)<=120. && Reach2<=FMath::Square(143.);
+        if(Wide && !Close)return false;
+        if(World->OverlapBlockingTestByChannel(Stand,FQuat::Identity,ECC_Pawn,Shape,Footing) ||
+           World->SweepTestByChannel(Door,Stand,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeSphere(36.),Q))return false;
+        if(!Forced)
+        {
+            bool Stable=true;
+            if(Hit.ImpactNormal.Z<.84)
+            {
+                FHitResult Support;
+                Stable=World->SweepSingleByChannel(Support,Stand,Stand-V(0,0,10.),FQuat::Identity,ECC_Pawn,Shape,Q)
+                    && Support.ImpactNormal.Z>=FootLimit;
+            }
+            if(!Close || !Stable)
+            {
+                const double Score=Reach2+(Stable?0.:1000000.);
+                if(Score<Best){Reserve=Stand;Best=Score;}
+                return false;
+            }
+        }
+        To=Stand;
+        return true;
+    };
+    const V SeatOrigin=NightCabin::Station(Capacity,Index);
+    const V Extra=Bounds-NightCabin::Bounds(1);
+    if(Capacity>1)
+    {
+        for(double Gap:{98.,76.,131.})
+        for(double Side:{FMath::Sign(SeatOrigin.Y),-FMath::Sign(SeatOrigin.Y)})
+            if(Try(Hub+Flat.RotateVector(V(SeatOrigin.X-15.,Side*(Bounds.Y+Gap),0.)),false,false))return true;
+    }
+    for(double Multiplier:{1.,1.32,1.7,2.2})
+    {
+        if(!Forced && Multiplier>1.36)break;
+        for(V Aim:{V(0,-232,0),V(0,232,0),V(0,-187,0),V(0,187,0),V(-269,0,0),V(269,0,0),V(151,-186,0),V(151,186,0),V(-147,-186,0),V(-147,186,0)})
+        {
+            const bool Wide=FMath::Abs(Aim.Y)==232.;
+            if(Wide && (Multiplier>1. || Forced))continue;
+            Aim+=V(FMath::Sign(Aim.X)*Extra.X,FMath::Sign(Aim.Y)*Extra.Y,0.);
+            if(Try(Hub+Flat.RotateVector(Aim*Multiplier),Wide,false))return true;
+        }
+        if(Multiplier==1. && !Forced && Chassis.GetUnitAxis(EAxis::Z).Z<.94)
+        {
+            // Flat offsets can land metres below a banked door. Search
+            // just beyond the sills in the tilted car's own frame, then
+            // validate the full upright capsule against real terrain.
+            for(double Side:{202.,225.,180.})
+            for(double X:{0.,-89.,89.,-159.,159.,-198.,198.})
+            for(double Hand:{-1.,1.})
+                if(Try(Chassis.TransformPosition(V(X,Hand*(Side+Extra.Y),86.)),false,true))return true;
+
+            // On a crossfall both doors can open over unwalkable ground.
+            // Follow the rounded corners of the interaction area to look
+            // for a shelf beyond a fender or beside either bumper.
+            for(double Radius:{94.,131.,155.,175.})
+            for(int Sector=0;Sector<=9;++Sector)
+            {
+                const double T=Sector*(UE_DOUBLE_PI/18.);
+                const double X=Bounds.X+Radius*FMath::Cos(T),Y=Bounds.Y+Radius*FMath::Sin(T);
+                for(double Fx:{1.,-1.})for(double Fy:{-1.,1.})
+                    if(Try(Chassis.TransformPosition(V(X*Fx,Y*Fy,48.)),false,true))return true;
+            }
+        }
+    }
+    if(Reserve.IsSet()){To=Reserve.GetValue();return true;}
+    if(!Forced)return false;
+    To=Hub+Flat.RotateVector(V(SeatOrigin.X,SeatOrigin.Y,246));
+    return true;
+}
+bool ANightBuggy::Leave(bool Forced)
+{
+    return HasDriver() && LeaveRider(*Driver,Forced);
+}
+bool ANightBuggy::LeaveRider(ANightFighter& F,bool Forced)
+{
+    if(!HasAuthority() || F.Ride!=this)return false;
+    const int Index=Place(&F);
+    V To;
+    if(Index==INDEX_NONE || !FindExit(To,Forced,&F))return false;
+    if(Index==0)
+    {
+        Driver=nullptr;
+        SetPedals(Brake);
+        // The first remaining passenger takes the wheel with a fresh
+        // ticket. An old exit or throttle RPC cannot move the new driver.
+        if(HP>0)for(auto& Other:Passengers)
+        {
+            if(!IsValid(Other) || !Other->Alive() || Other->Ride!=this)continue;
+            Driver=Other;
+            Other=nullptr;
+            if(++Driver->DriveTicket==0)++Driver->DriveTicket;
+            Driver->OnRep_Ride();
+            Driver->ForceNetUpdate();
+            break;
+        }
+        OnRep_Driver();
+    }
+    else Passengers[Index-1]=nullptr;
+    F.Ride=nullptr;
+    F.SetActorLocation(To,false,nullptr,ETeleportType::TeleportPhysics);
+    F.OnRep_Ride();
+    F.ClientExitMotor(To);
+    F.Release();
+    F.ForceNetUpdate();
+    ForceNetUpdate();
+    return true;
+}
+
+void ANightBuggy::OnRep_Driver()
+{
+    SetActorTickInterval(0);
+    AtRest=Quiet=0;
+    if(GetNetMode()!=NM_DedicatedServer && FApp::CanEverRender())
+        GetWorld()->GetSubsystem<UNightSound>()->At(Driver,HasDriver()?"MotorOn":"MotorOff",GetActorLocation(),.46f);
+}
+void ANightBuggy::SetPedals(uint8 Buttons)
+{
+    Pedals=Buttons&31;
+    LastPedals=NightRules::Now(GetWorld());
+}
+FTransform ANightBuggy::Seat(const ANightFighter* Who) const
+{
+    return SeatAt(Who?FMath::Max(0,Place(Who)):0);
+}
+FTransform ANightBuggy::SeatAt(int Index) const
+{
+    const FQuat Lean=NightCabin::Roll(Steering,FMath::Abs(Pace)/Limit).Quaternion();
+    return FTransform(GetActorQuat()*Lean,GetActorTransform().TransformPosition(Lean.RotateVector(NightCabin::Hip+NightCabin::Station(Capacity,Index))+V(0,0,Spring)));
+}
+void ANightBuggy::DriveView(FRotator Look,FMinimalViewInfo& View)
+{
+    const double Rush=FMath::Clamp(double(FMath::Abs(Pace)/Limit),0.,1.);
+    Look.Pitch=FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch),-49.,16.);
+    Look.Roll=0;
+    const V Here=GetActorLocation();
+    const V Aim=Here+V(0,0,Capacity==4?190.:166.);
+    V Arm=-Look.Vector()*(605.+(Capacity==4?162.:Capacity==2?63.:0.)+88.*Rush)+V(0,0,96.);
+    FHitResult Hit;
+    FCollisionQueryParams Q(SCENE_QUERY_STAT(BuggyCamera),false,this);
+    if(Driver)Q.AddIgnoredActor(Driver);
+    const auto Sphere=FCollisionShape::MakeSphere(17);
+    auto* World=GetWorld();
+    double& LastLook=Orbit.LastLook;
+    double& Reach=Orbit.Reach;
+    double& Rise=Orbit.Rise;
+    const double T=World->GetTimeSeconds(),Dt=T-LastLook;
+    // The road at the camera can be very different from the ground at
+    // the front axle. Look a short way ahead to ease the lens up before
+    // crossing a crest, keeping the camera on the same side of the hill.
+    auto Clearance=[&](V Where)
+    {
+        double Amount=0.;
+        for(const double Band:{.48,.74,1.})
+        {
+            const V At=Where+Arm*Band;
+            const double Room=At.Z-ANightIsland::Height(At.X,At.Y);
+            Amount=FMath::Max(Amount,(126.-Room)/Band);
+        }
+        return Amount;
+    };
+    const double Required=Clearance(Aim);
+    double Lift=Required;
+    if(Rush>.10)
+    {
+        const V Ahead=GetActorRotation().Vector()*Pace;
+        const double Floor=ANightIsland::Height(Aim.X,Aim.Y);
+        for(const double Seconds:{.075,.15,.225,.30,.375,.45,.525})
+        {
+            V Future=Aim+V(Ahead.X,Ahead.Y,0.)*Seconds;
+            Future.Z+=ANightIsland::Height(Future.X,Future.Y)-Floor;
+            Lift=FMath::Max(Lift,Clearance(Future)+21.-Seconds*320.);
+        }
+    }
+    if(Dt<0. || Dt>.25)Rise=Lift;
+    else
+    {
+        const double Step=(Lift-Rise)*(1.-FMath::Exp(-Dt*(Lift>Rise?12.:5.2)));
+        Rise+=FMath::Clamp(Step,-630.*Dt,630.*Dt);
+    }
+    Rise=FMath::Clamp(FMath::Max(Required-12.,Rise),0.,534.);
+    Arm.Z+=Rise;
+    // A ray grazing the edge of a trunk or eave can lose half of its
+    // length in one frame. Start moving in while there is still room.
+    // Only refine the closest clearance if the wider probe is blocked.
+    constexpr double Lens=17.,Pad=92.;
+    // Scan the width swept by the cabin during the next fraction of a
+    // second. An overhang often reaches the side camera first. Enter low
+    // early and leave slowly, keeping the player's chosen bearing.
+    const V Ahead=GetActorRotation().Vector()*Pace;
+    const V Delta=Ahead*.46;
+    const V Probe=Aim+V(0,0,44.)+Delta*.5;
+    const FQuat Axis=FRotator(0.,GetActorRotation().Yaw,0.).Quaternion();
+    const auto Span=FCollisionShape::MakeBox(V(155.+Delta.Size2D()*.5,154.,99.));
+    // As the overhead view comes down, restore its horizontal distance.
+    // Keeping the short top-down radius at eye level crops the near tyres.
+    const double Level=FMath::Cos(FMath::DegreesToRadians(FMath::Max(-27.,Look.Pitch)));
+    const double Flat=Level/FMath::Cos(FMath::DegreesToRadians(Look.Pitch));
+    bool Under=false;
+    if(World->SweepSingleByChannel(Hit,Probe,Probe+V(Arm.X*Flat,Arm.Y*Flat,117.),Axis,ECC_Camera,Span,Q))
+    {
+        const bool Across=FMath::Abs(Axis.GetAxisX()|Arm.GetSafeNormal2D())<.81;
+        Under=Across && !Hit.bStartPenetrating;
+        if(const auto* Site=Cast<ANightIsland>(Hit.GetActor()))
+        {
+            const int Id=Site->Breakable(Hit);
+            if(Id!=INDEX_NONE)
+            {
+                const auto& Panel=Site->Architecture.Panels[Id];
+                Under|=!Panel.Wild && !Panel.Paving;
+            }
+        }
+    }
+    const double Goal=Under?1.:0.;
+    double& Shelter=Orbit.Shelter;
+    Shelter=(Dt<0. || Dt>.25)?Goal:FMath::FInterpConstantTo(Shelter,Goal,Dt,Under?3.32:.88);
+    const double Low=FMath::SmoothStep(0.,1.,Shelter);
+    const double Width=FMath::Lerp(1.,Flat,Low);
+    Arm.X*=Width;
+    Arm.Y*=Width;
+    const double Aisle=Capacity==4?Low*FMath::SmoothStep(.53,.82,-(Axis.GetAxisX()|Arm.GetSafeNormal2D())):0.;
+    if(Aisle>0.)
+    {
+        const V Across=Axis.GetAxisY();
+        Arm-=Across*(.60*Aisle*(Arm|Across));
+    }
+    // The lift already compensates for looking up from below the car.
+    // Only keep the portion required by the terrain under a roof.
+    const double Extra=FMath::Clamp(Arm.Z-60.,0.,FMath::Max(0.,Rise-14.));
+    Arm.Z=FMath::Lerp(Arm.Z,60.+Extra,Low);
+    const V GuardArm(Arm.X,Arm.Y,FMath::Max(Arm.Z,224.-164.*Low));
+    auto ClearanceLimit=[&](V Ray)
+    {
+        if(World->SweepSingleByChannel(Hit,Aim,Aim+Ray,FQuat::Identity,ECC_Camera,Sphere,Q))return double(Hit.Time);
+        if(!World->SweepSingleByChannel(Hit,Aim,Aim+Ray,FQuat::Identity,ECC_Camera,FCollisionShape::MakeSphere(Pad),Q))return 1.;
+        double Free=Lens,Blocked=Pad,Near=Hit.Time;
+        for(int N=0;N<6;++N)
+        {
+            const double R=.5*(Free+Blocked);
+            if(World->SweepSingleByChannel(Hit,Aim,Aim+Ray,FQuat::Identity,ECC_Camera,FCollisionShape::MakeSphere(R),Q))
+            {
+                Blocked=R;
+                Near=Hit.Time;
+            }
+            else Free=R;
+        }
+        return FMath::Lerp(Near,1.,FMath::SmoothStep(Lens,Pad,Blocked));
+    };
+    double Fraction=ClearanceLimit(Arm);
+    if(GuardArm.Z>Arm.Z)Fraction=FMath::Min(Fraction,ClearanceLimit(GuardArm));
+    // Keep a side view close to the body going through a narrow opening.
+    // The camera behind a car can stay much farther back in open air.
+    const double Facing=-(Axis.GetAxisX()|Look.Vector().GetSafeNormal2D());
+    const double EndRoom=Facing>0.?428.:655.;
+    const double SideRoom=Capacity==1?167.:269.;
+    double Room=FMath::InvSqrt(FMath::Lerp(1./FMath::Square(SideRoom),1./FMath::Square(EndRoom),Facing*Facing));
+    // The narrow buggy can punch through one wall section leaving the
+    // frame next to it standing. Anticipate the side camera crossing that
+    // frame so it does not shoot straight up when the bumper gets through.
+    if(Capacity==1 && Low>.02 && FMath::Abs(Facing)<.91 && Rush>.08)
+    {
+        const V ProbeEye=Aim+Arm.GetSafeNormal2D()*(Room*.9);
+        const V Advance=Ahead*.30;
+        if(World->SweepSingleByChannel(Hit,ProbeEye,ProbeEye+Advance,FQuat::Identity,ECC_Camera,
+            FCollisionShape::MakeSphere(75.),Q))
+        {
+            const double Tight=88./FMath::Max(.62,FMath::Sqrt(FMath::Max(0.,1.-Facing*Facing)));
+            Room=FMath::Lerp(FMath::Min(Room,Tight),Room,FMath::SmoothStep(.19,1.,double(Hit.Time)));
+        }
+    }
+    Fraction=FMath::Min(Fraction,FMath::Lerp(1.,FMath::Min(1.,Room/Arm.Size2D()),Low));
+    // Retract immediately at a wall, then ease back into open air. The camera
+    // is also sampled by the review path in the same frame as the player.
+    if(Dt<0. || Dt>.25)Reach=Fraction;
+    else
+    {
+        // A shallow view travels farther vertically on its way out from
+        // under a tree. Ease it out over a longer interval at those angles.
+        const double Speed=1.15/(1.+1.12*FMath::SmoothStep(31.,262.,GuardArm.Z-Arm.Z));
+        // The close sweep can skim a joint in a trunk. When creeping
+        // past it, follow the buggy instead of chasing each small gap.
+        const double Passing=FMath::Lerp(.23,1.15,FMath::SmoothStep(.02,.31,Rush));
+        const double Release=FMath::Min(Speed,Fraction<1.?Passing:9.*(1.-Reach));
+        Reach=FMath::Min(Fraction,Reach+Dt*Release);
+    }
+    LastLook=T;
+    const double Short=1.-FMath::SmoothStep(.16,1.,Reach);
+    Arm.Z=FMath::Lerp(Arm.Z,GuardArm.Z,FMath::SmoothStep(0.,.67,Short));
+    const double Close=1.-FMath::SmoothStep(38.,263.,Arm.Size2D()*Reach);
+    // The single seat fits beneath the low timber by the door. A tall
+    // lift there would move the lens through the trim above the opening.
+    const double LensLift=FMath::Lerp(216.*Short,9.+(Capacity==1?64.:124.)*Close,Low);
+    const V End=Aim+Arm*Reach+V::UpVector*(LensLift+Aisle*FMath::Min(160.,Arm.Size2D()*Reach*.245));
+    // Leave room for trim that projects past the collision box.
+    View.Location=Short>0. && World->SweepSingleByChannel(Hit,Aim,End,FQuat::Identity,ECC_Camera,
+        FCollisionShape::MakeSphere(Lens+8.*Low),Q)?Hit.Location:End;
+    View.FOV=84.f+10.f*Rush+float(11.*Short);
+    View.Rotation=Look;
+    const double Field=FMath::Tan(FMath::DegreesToRadians(.5*View.FOV));
+    const double Frame=FMath::RadiansToDegrees(FMath::Atan(Field*(.112+.055*Rush-.129*Short)));
+    // Keep the seat low in frame with tyres still visible over a crest.
+    // This only affects framing. The player's orbit and controls stay free.
+    View.Rotation.Pitch=FMath::Clamp((Here+V(0,0,94)-View.Location).Rotation().Pitch+Frame,-78.,23.);
+    View.bConstrainAspectRatio=false;
+    View.AspectRatioAxisConstraint=EAspectRatioAxisConstraint::AspectRatio_MaintainYFOV;
+    // A high, retracted view can crop the rear bench before any heads
+    // touch the camera. Centre the cabin in angular space in tight rooms.
+    if(Capacity>=2 && FVector::Dist2D(Here,View.Location)<420.)
+    {
+        const FQuat Back=FRotator(0.,View.Rotation.Yaw,0.).Quaternion().Inverse();
+        double Top=-180.,Bottom=180.;
+        for(int J=0;J<Capacity;++J)
+        {
+            const auto Chair=SeatAt(J);
+            for(double Height:{24.,86.})
+            {
+                const V To=Back.RotateVector(Chair.TransformPosition(V(0.,0.,Height))-View.Location);
+                const double Tuck=FMath::RadiansToDegrees(FMath::Atan2(To.Z,To.X));
+                Top=FMath::Max(Top,Tuck);
+                Bottom=FMath::Min(Bottom,Tuck);
+            }
+        }
+        const double Tilt=FMath::Clamp(.5*(Top+Bottom),-86.,8.);
+        const double Fill=1.-FMath::SmoothStep(218.,420.,FVector::Dist2D(Here,View.Location));
+        View.Rotation.Pitch=FMath::Lerp(View.Rotation.Pitch,Tilt,Fill);
+        const double Need=FMath::Max(Top-View.Rotation.Pitch,View.Rotation.Pitch-Bottom);
+        const double Slope=FMath::Tan(FMath::DegreesToRadians(FMath::Min(Need,48.)));
+        View.FOV=FMath::Max(View.FOV,float(2.*FMath::RadiansToDegrees(FMath::Atan(Slope*16./9.))));
+    }
+}
+
+bool ANightBuggy::SampleWheels(V Where,double Yaw,double& Height,FRotator& Slope,float* Travel,int& Ground) const
+{
+    FCollisionQueryParams Q(SCENE_QUERY_STAT(BuggySuspension),false,this);
+    if(Driver)Q.AddIgnoredActor(Driver);
+    const FCollisionObjectQueryParams Static(ECC_WorldStatic);
+    const FRotator Flat(0,Yaw,0);
+    const V LastUp=Angle.RotateVector(V::UpVector);
+    const double Z=FMath::Max(.45,LastUp.Z);
+    int OnLand=0;
+    double H[4]{};
+    Ground=0;
+    // The origin is at road level. A fixed ray at hub +72 starts
+    // underground as soon as a leading tyre is high enough on a rise.
+    // Cast around the previous contact plane, with room for a grade
+    // change during this step, while keeping the ray below a ceiling.
+    auto FloorAt=[&](V Delta,double Top,double Bottom,double& Surface,bool HillOnly=false)
+    {
+        const V P=Where+V(Delta.X,Delta.Y,0);
+        FHitResult Floor;
+        if(GetWorld()->LineTraceSingleByObjectType(Floor,P+V(0,0,Top),P+V(0,0,Bottom),Static,Q) &&
+           !Floor.bStartPenetrating)
+        {
+            const bool Land=Cast<UNightTile>(Floor.GetComponent())!=nullptr;
+            if((HillOnly && !Land) || Floor.ImpactNormal.Z<=(Land?.45:.62))return false;
+            OnLand+=Land?1:0;
+            Surface=Floor.ImpactPoint.Z;
+            return true;
+        }
+        return false;
+    };
+    for(int K=0;K<4;++K)
+    {
+        const V Contact=Flat.RotateVector(NightCabin::Axle(Capacity,K)-V(0,0,40));
+        const double Grade=FMath::Clamp(-(Contact|LastUp)/Z,-109.,211.);
+        const double Up=92.+FMath::Max(0.,Grade);
+        bool Found=FloorAt(Contact,Up,-445.,H[K]);
+        if(!Found)
+        {
+            // A parked car may not have a contact plane yet. A probe
+            // already below the hill cannot see the upward-facing tile.
+            // Use atlas height only to place a second, short trace just
+            // above the actual surface. Don't search upwards for roofs.
+            const double Hill=ANightIsland::Height(Where.X+Contact.X,Where.Y+Contact.Y)-Where.Z;
+            if(Hill>Up-2. && Hill<288.)
+                Found=FloorAt(Contact,Hill+8.,Hill-8.,H[K],true);
+        }
+        if(Found)++Ground;
+        else H[K]=Where.Z-82.;
+    }
+    const double Front=(H[0]+H[1]-H[2]-H[3])*.5/(NightCabin::Axle(Capacity,0).X-NightCabin::Axle(Capacity,2).X);
+    const double RightGrade=(H[1]+H[3]-H[0]-H[2])*.25/NightCabin::Axle(Capacity,1).Y;
+    const double Mid=(H[0]+H[1]+H[2]+H[3])*.25;
+    const double Length=FMath::Sqrt(1.+Front*Front+RightGrade*RightGrade);
+    Slope=FRotator(FMath::RadiansToDegrees(FMath::Atan(Front)),Yaw,
+        -FMath::RadiansToDegrees(FMath::Atan2(RightGrade,FMath::Sqrt(1.+Front*Front))));
+    const double Twist=FMath::Abs(H[0]+H[3]-H[1]-H[2])*.25;
+    Height=Mid+2.+40.*(Length-1.)+FMath::Max(0.,Twist-8.);
+    // Let the suspension lift the bumper at the foot of a ramp and
+    // the belly when a sharp crest is between the axles. A downward
+    // shape cast covers the whole wheelbase, including diagonal ridges
+    // and the gaps between tyre contacts. Never climb a wall by probing
+    // from inside it. The full chassis is swept again on the way there.
+    if(Ground>=3 && !Air)
+    {
+        const V Center(Where.X,Where.Y,Height);
+        const V At=Center+Slope.RotateVector(Nose);
+        const V Clearance(0.,0.,14.);
+        FHitResult Under;
+        if(GetWorld()->SweepSingleByObjectType(Under,At+V(0,0,42.),At-Clearance,Slope.Quaternion(),
+            Static,FCollisionShape::MakeBox(NightCabin::Bounds(Capacity)),Q) && !Under.bStartPenetrating &&
+           (Under.ImpactNormal.Z>.72 || (OnLand==4 && Under.ImpactNormal.Z>.45 && Cast<UNightTile>(Under.GetComponent()))))
+            Height+=FMath::Clamp(Under.Location.Z+Clearance.Z-At.Z,0.,32.);
+    }
+    for(int K=0;K<4;++K)
+    {
+        const V Local=Slope.RotateVector(NightCabin::Axle(Capacity,K));
+        const V Plan=Flat.UnrotateVector(Local);
+        const double Contact=Mid+Plan.X*Front+Plan.Y*RightGrade+(H[K]-Mid-NightCabin::Axle(Capacity,K).X*Front-NightCabin::Axle(Capacity,K).Y*RightGrade);
+        Travel[K]=FMath::Clamp(float(Contact+40.*Length-Local.Z-Height),-14.f,11.f);
+    }
+    return OnLand==4;
+}
+
+int ANightBuggy::ImpactDamage(double NormalSpeed,int Capacity)
+{
+    // Kinetic energy on the contact normal. A glancing pass and a slow
+    // parking nudge shouldn't pulp a wall. At maximum road speed a single
+    // buggy breaks timber (160 HP) but leaves sound masonry (260 HP).
+    constexpr double Free=325.;
+    if(NormalSpeed<=Free)return 0;
+    const double Energy=(FMath::Square(NormalSpeed)-Free*Free)/(Limit*Limit-Free*Free);
+    return FMath::RoundToInt(FMath::Clamp(Energy,0.,1.)*(Capacity>=4?250.:Capacity==2?226.:205.));
+}
+
+bool ANightBuggy::ResolveImpact(const FHitResult& Hit,V Direction,float SharedSpeed)
+{
+    if(!HasAuthority() || !HasDriver() || !Hit.IsValidBlockingHit() || ImpactLock>0.f ||
+       FMath::Abs(Hit.ImpactNormal.Z)>.64)return false;
+    const V Travel=Direction*(SharedSpeed!=0.f?SharedSpeed:Pace);
+    ANightBuggy* Other=Cast<ANightBuggy>(Hit.GetActor());
+    const V Relative=Other?Travel-Other->Angle.Vector().GetSafeNormal2D()*Other->Pace:Travel;
+    const double NormalSpeed=-(Relative|Hit.ImpactNormal);
+    const int Damage=ImpactDamage(NormalSpeed,Capacity);
+    if(Damage<=0)return false;
+    bool Clear=false;
+    double Loss=1.;
+    if(auto* Site=Cast<ANightIsland>(Hit.GetActor()))
+    {
+        const int Id=Site->Breakable(Hit);
+        if(Id==INDEX_NONE)return false;
+        const auto& Piece=Site->Architecture.Panels[Id];
+        // Rolling over a floor or a sloped stair run is suspension travel.
+        // The upright face of a stairwell can still take a direct hit,
+        // including a second hit after the bumper breaks through a wall.
+        if(Piece.Paving || Piece.Bedrock || Piece.Type==ENightPart::Floor ||
+           (Piece.Type==ENightPart::Stair && FMath::Abs(Hit.ImpactNormal.Z)>.18))return false;
+        const int Resist=Piece.Remaining;
+#if !UE_BUILD_SHIPPING
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightImpactTrace")))
+            UE_LOG(LogTemp,Display,TEXT("Impact contact %d pos %.2f %.2f face %.3f %.3f distance %.3f speed %.1f shared %.1f damage %d on %d material %d"),
+                Id,Hub.X,Hub.Y,Hit.ImpactNormal.X,Hit.ImpactNormal.Y,Hit.Distance,Pace,SharedSpeed,Damage,Resist,int(Piece.Type));
+#endif
+        if(!Site->Strike(Id,Damage,Hit.ImpactPoint,Hit.ImpactNormal))return false;
+        Clear=!Site->Architecture.IsLive(Id);
+        if(Id==PracticePanel)PracticeImpact(NormalSpeed,Damage,Piece.Remaining);
+        Loss=FMath::Min(1.,double(Resist)/Damage)*(SharedSpeed==0.f?1.:.35);
+    }
+    else if(Other && Other->HP>0)
+    {
+        // The peer can sweep back into us on its own tick. Resolve the
+        // relative velocity once and share the short collision lock.
+        Other->ImpactLock=.22f;
+        Other->UntilHit=.32f;
+        Other->Dent(FMath::RoundToInt(Damage*.74));
+        Clear=Other->HP<=0;
+    }
+    else if(auto* Foot=Cast<ANightFighter>(Hit.GetActor()); Foot && Foot->Alive() && !Foot->Ride)
+    {
+        if(Foot==Driver || !Foot->Armed())return false;
+        Foot->Hurt(Damage*.48f,Driver,NightRules::MotorElimination,Hit.ImpactPoint,Hit.ImpactNormal);
+        if(Foot->Alive())
+            Foot->LaunchCharacter(Travel.GetSafeNormal2D()*FMath::Min(NormalSpeed*.71,1050.)+
+                V(0,0,FMath::Min(362.,NormalSpeed*.17)),true,true);
+        Clear=!Foot->Alive();
+        Loss=.44;
+    }
+    else return false;
+    if(!Clear)ImpactLock=.22f;
+    if(UntilHit<=0.f)
+    {
+        UntilHit=.26f;
+        Crash(Hit.ImpactPoint,false);
+        Dent(FMath::Max(1,FMath::RoundToInt(Damage*(Other?.42:.16)*Loss)));
+    }
+    if(Clear && HP>0)
+    {
+        Pace*=float(FMath::Sqrt(FMath::Max(.16,1.-.72*Loss)));
+        return true;
+    }
+    return false;
+}
+
+void ANightBuggy::Advance(float Dt)
+{
+    const bool Stop=(Pedals&Brake)!=0 || !HasDriver();
+    const float Demand=float((Pedals&Gas)!=0)-float((Pedals&Back)!=0);
+    const float Wheel=float((Pedals&Right)!=0)-float((Pedals&Left)!=0);
+    const float Before=Pace;
+    Steering=FMath::FInterpConstantTo(Steering,Wheel,Dt,Wheel==0?5.f:3.51f);
+    if(!Air)
+    {
+        if(Stop)Pace=FMath::FInterpConstantTo(Pace,0.f,Dt,HasDriver()?1870.f:2520.f);
+        else if(Demand!=0)
+        {
+            // On a sustained steep climb the transmission trades road
+            // speed for traction. Ease into low gear over the existing
+            // acceleration curve, even if we arrive at full throttle.
+            const float Climb=float(Angle.Vector().Z)*Demand;
+            const float Gear=FMath::SmoothStep(.58f,.84f,Climb);
+            const float Max=Demand>0?FMath::Lerp(Limit,820.f,Gear):FMath::Lerp(-914.f,-588.f,Gear);
+            const float Acceleration=Pace*Demand<0?1640.f:1020.f-365.f*FMath::Clamp(Pace/Limit,0.f,1.f);
+            Pace=FMath::FInterpConstantTo(Pace,Max,Dt,Acceleration);
+        }
+        else Pace=FMath::FInterpConstantTo(Pace,0.f,Dt,284.f);
+        if(FMath::Abs(Pace)>8.f && !Stop)
+            Pace=FMath::Clamp(Pace-float(Angle.Vector().Z)*Dt*547.f,-980.f,Limit);
+    }
+    const double TurnRate=Steering*(Stop?1.24:1.)*FMath::Clamp(Pace/696.f,-1.f,1.f)*(101.-34.*FMath::Abs(Pace/Limit));
+    const double Yaw=FRotator::NormalizeAxis(Angle.Yaw+TurnRate*(Air?.14:1.)*Dt);
+    const FRotator Flat(0,Yaw,0);
+    V Next=Hub+Flat.Vector()*Pace*Dt;
+    double Height=Hub.Z;
+    FRotator Slope=Flat;
+    float Travel[4];
+    int Ground=0;
+    const bool Terrain=SampleWheels(Next,Yaw,Height,Slope,Travel,Ground);
+    const bool Water=ANightIsland::Height(Next.X,Next.Y)<32. && Height<43.;
+    const double Gap=Height-Hub.Z;
+    const double Road=Pace*Dt*FMath::Tan(FMath::DegreesToRadians(Angle.Pitch));
+    // Four tyre contacts on the continuous island mesh can support a
+    // banked turn even at a large roll angle. Keep the step and wall
+    // guards on built surfaces, tree trunks and unsupported edges.
+    const double RiseStep=Terrain?FMath::Max(Road,FMath::Abs(Pace)*Dt*.5):FMath::Abs(Pace)*Dt*.5;
+    const bool Edge=!Terrain && (FMath::Abs(Slope.Pitch)>37. || FMath::Abs(Slope.Roll)>41.);
+    bool Block=!Air && ((Ground>=3 && Gap>36.+RiseStep) || Edge || Water || Ground<2);
+    if(Block)Slope=Angle;
+    if(Air || (Gap<-13.+FMath::Min(0.,Road) && !Block))
+    {
+        if(!Air)Fall=FMath::Clamp(float(Angle.Vector().Z*Pace),-350.f,628.f);
+        Air=true;
+        Fall=FMath::Max(-2550.f,Fall-1420.f*Dt);
+        Next.Z+=Fall*Dt;
+        if(Ground>=2 && Next.Z<=Height && Fall<=0)
+        {
+            Next.Z=Height;
+            Air=false;
+            Spring=FMath::Clamp(Fall*.012f,-11.f,-3.f);
+            Fall=0;
+        }
+        else Slope=FRotator(FMath::FInterpTo(float(Angle.Pitch),-8.f,Dt,2.7f),Yaw,Angle.Roll*.997);
+    }
+    else if(!Block)Next.Z=Height;
+    const double LeanLimit=Terrain?64.:39.;
+    Slope.Pitch=FMath::Clamp(Slope.Pitch,-LeanLimit,LeanLimit);
+    Slope.Roll=FMath::Clamp(Slope.Roll,-LeanLimit,LeanLimit);
+    const V Start=Hub+Angle.RotateVector(Nose),End=Next+Slope.RotateVector(Nose);
+    FCollisionQueryParams Filter(SCENE_QUERY_STAT(NightBumper),false,this);
+    if(Driver)Filter.AddIgnoredActor(Driver);
+    UWorld* World=GetWorld();
+    FHitResult Hit;
+    const FCollisionShape Body=FCollisionShape::MakeBox(NightCabin::Bounds(Capacity));
+    auto Sweep=[&](V Target)
+    {
+        if(!World->SweepSingleByChannel(Hit,Start,Target,Slope.Quaternion(),ECC_Pawn,Body,Filter))
+            return World->OverlapBlockingTestByChannel(Target,Slope.Quaternion(),ECC_Pawn,Body,Filter);
+        // Chaos sweeps use one orientation over the entire step. On a
+        // crest the *next* pitch can already penetrate the tree at the
+        // old hub, losing a real impact at a few particular frame rates.
+        // Only recover a contact the old orientation independently confirms
+        // on the identical collider. True starting overlaps remain solid.
+        if(Hit.bStartPenetrating && Hit.PenetrationDepth<=4.f && FMath::Abs(Pace)>325.f && HasAuthority())
+        {
+            FHitResult FromRoad;
+            if(World->SweepSingleByChannel(FromRoad,Start,Target,Angle.Quaternion(),ECC_Pawn,Body,Filter) &&
+                FromRoad.IsValidBlockingHit() && FromRoad.GetComponent()==Hit.GetComponent() &&
+                FromRoad.Item==Hit.Item && (FromRoad.ImpactNormal|Hit.ImpactNormal)>.85)
+                Hit=FromRoad;
+        }
+        return true;
+    };
+    if(!Block && Sweep(End))
+    {
+        // A shallow tire brush on a ramp is suspension contact, not an impact.
+        Block=Hit.bStartPenetrating || !Hit.IsValidBlockingHit() || Hit.ImpactNormal.Z<.77;
+    }
+    UntilHit=FMath::Max(0.f,UntilHit-Dt);
+    ImpactLock=FMath::Max(0.f,ImpactLock-Dt);
+    if(Block && Hit.IsValidBlockingHit())
+    {
+        // A wide bumper can meet two adjacent panels on the same tick.
+        // Resolve a single plane at its incoming speed. Anything deeper
+        // sees only the remaining speed. Always leave a final sweep so
+        // the bounded loop cannot push through a wall it didn't remove.
+        const FVector Face=Hit.ImpactNormal;
+        const float Incoming=Pace;
+        const double Contact=Hit.Distance;
+        const auto* Site=Cast<ANightIsland>(Hit.GetActor());
+        for(int K=0;Block && Hit.IsValidBlockingHit() && K<4;++K)
+        {
+            const bool Same=K>0 && Site && Hit.GetActor()==Site && (Face|Hit.ImpactNormal)>.998 &&
+                FMath::Abs(Hit.Distance-Contact)<8.;
+            const float StartPace=Pace;
+#if !UE_BUILD_SHIPPING
+            if(K && FParse::Param(FCommandLine::Get(),TEXT("NightImpactTrace")))
+            {
+                const int Index=Site?Site->Breakable(Hit):INDEX_NONE;
+                UE_LOG(LogTemp,Display,TEXT("Impact recheck %d panel %d edge %.3f aligned %.3f same %d"),K,Index,Hit.Distance-Contact,Face|Hit.ImpactNormal,int(Same));
+            }
+#endif
+            if(!ResolveImpact(Hit,Flat.Vector(),Same?Incoming:0.f))break;
+            const double Fraction=Hit.Time+(1.-Hit.Time)*FMath::Clamp(double(FMath::Abs(Pace)/FMath::Max(1.f,FMath::Abs(StartPace))),0.,1.);
+            Next=FMath::Lerp(Hub,Next,Fraction);
+            const V Check=Next+Slope.RotateVector(Nose);
+            Hit=FHitResult();
+            Block=Sweep(Check);
+        }
+    }
+    if(HP<=0)return;
+    if(Block)
+    {
+#if !UE_BUILD_SHIPPING
+        if(!FirstBlock.IsSet())
+        {
+            const auto* Land=Cast<ANightIsland>(Hit.GetActor());
+            FirstBlock=Land?Land->Breakable(Hit):INDEX_NONE;
+            BlockSpeed=-(Flat.Vector()*Pace|Hit.ImpactNormal);
+        }
+        if(FMath::Abs(Before)>480.f && FParse::Param(FCommandLine::Get(),TEXT("NightSlopeTrace")))
+        {
+            UE_LOG(LogTemp,Display,TEXT("UphillBlock %.0f %.1f gap %.1f slope %.2f %.2f last %.2f n %.3f %.3f %.3f start %d depth %.1f t %.3f water %d ground %d hit%s %s"),
+                Hub.X,Hub.Z,Gap,Slope.Pitch,Slope.Roll,Angle.Pitch,Hit.ImpactNormal.X,Hit.ImpactNormal.Y,Hit.ImpactNormal.Z,
+                Hit.bStartPenetrating?1:0,Hit.PenetrationDepth,Hit.Time,int(Water),Ground,*GetNameSafe(Hit.GetComponent()),*Hit.ImpactPoint.ToCompactString());
+        }
+#endif
+        Pace=FMath::Abs(Before)>267.f?-Before*.116f:0.f;
+        if(HasAuthority() && FMath::Abs(Before)>954.f && UntilHit<=0 && Driver)
+        {
+            UntilHit=.61f;
+            Crash(Hit.IsValidBlockingHit()?Hit.ImpactPoint:End,false);
+            Dent(FMath::RoundToInt((FMath::Abs(Before)-733.f)*.025f));
+        }
+        // Reverse away from an obstacle without steering deeper into it.
+        if(!Air && FMath::Abs(Before)<167 && Demand!=0)
+        {
+            const V Out=Angle.Vector().GetSafeNormal2D()*Demand*135.*Dt;
+            if(!World->SweepTestByChannel(Start,Start+Out,Angle.Quaternion(),ECC_Pawn,Body,Filter) &&
+               !Water && Ground>=2 && FMath::Abs(Gap)<9.)
+            {
+                Hub+=Out;
+                Pace=Demand*96.f;
+            }
+        }
+        if(Air && Hit.ImpactNormal.Z>.58){Air=false;Fall=0;}
+        return;
+    }
+    for(int K=0;K<4;++K)Shocks[K]=FMath::FInterpTo(Shocks[K],Air?-9.f:Travel[K],Dt,18.f);
+    Spring=FMath::FInterpTo(Spring,FMath::Clamp(float(-Gap)*.34f,-5.f,5.f),Dt,13.f);
+    Hub=Next;
+    Angle=Slope;
+}
+
+void ANightBuggy::SendFrame()
+{
+    Motor.Hub=Hub;
+    Motor.Angle=Angle;
+    Motor.Speed=FMath::RoundToInt(Pace);
+    Motor.Fall=FMath::RoundToInt(Fall);
+    Motor.Steer=FMath::RoundToInt(Steering*100);
+    Motor.Keys=Pedals;
+    Motor.Air=Air;
+    Motor.Stamp=NightRules::Now(GetWorld());
+}
+void ANightBuggy::OnRep_Motor()
+{
+    const bool Predict=HasDriver() && Driver->IsLocallyControlled();
+    const V Seen=GetActorLocation();
+    const FRotator Facing=GetActorRotation();
+    Hub=Motor.Hub;
+    Pace=Motor.Speed;
+    Angle=Motor.Angle;
+    Steering=Motor.Steer*.01f;
+    Fall=Motor.Fall;
+    Air=Motor.Air;
+    if(!Predict)Pedals=Motor.Keys;
+    if(HasDriver() && Ready)
+    {
+        float Age=FMath::Clamp(NightRules::Now(GetWorld())-Motor.Stamp,0.f,.124f);
+        while(Age>.0001f)
+        {
+            const float Dt=FMath::Min(Age,.016f);
+            Advance(Dt);
+            Age-=Dt;
+        }
+    }
+    if(Ready && V::DistSquared(Seen,Hub)<FMath::Square(330.) && (HasDriver() || FMath::Abs(Pace)>0))
+    {
+        Offset=Seen-Hub;
+        Bank=(Facing-Angle).GetNormalized();
+    }
+    else
+    {
+        SetActorLocationAndRotation(Hub,Angle);
+        Offset=V::ZeroVector;
+        Bank=FRotator::ZeroRotator;
+    }
+    Ready=true;
+    SetActorTickInterval(0);
+}
+void ANightBuggy::Tick(float Dt)
+{
+    Super::Tick(Dt);
+    if(!Ready || HP<=0)return;
+    const bool Moving=HasDriver() || Air || FMath::Abs(Pace)>.1f || Offset.SizeSquared()>.1;
+    if(Moving)
+    {
+        AtRest=0;
+        if(HasAuthority() && NightRules::Now(GetWorld())-LastPedals>.36f)Pedals=Brake;
+        float Time=FMath::Min(Dt,.17f);
+        while(Time>.0001f && HP>0)
+        {
+            const float Step=FMath::Min(Time,.016667f);
+            Advance(Step);
+            Time-=Step;
+        }
+        const float Blend=FMath::Exp(-Dt*17.f);
+        Offset*=Blend;
+        Bank*=Blend;
+        SetActorLocationAndRotation(Hub+Offset,Angle+Bank);
+        if(HasAuthority())SendFrame();
+    }
+    else AtRest+=Dt;
+    if(FApp::CanEverRender() && GetNetMode()!=NM_DedicatedServer)Present(Dt);
+    if(AtRest>.8f && PracticeSkins.IsEmpty())SetActorTickInterval(.33f);
+}
+
+void ANightBuggy::Dress()
+{
+    Reef::FReefMesh Shell;
+    NightMotorArt::Body(Shell,Livery,Capacity);
+    Paint=Shell.Render(RootComponent);
+    Reef::FReefMesh Controls;
+    NightMotorArt::Handwheel(Controls,Livery);
+    Handwheel=Controls.Render(Paint);
+    if(Capacity==1)
+    {
+        Reef::FReefMesh Frame;
+        NightMotorArt::Rollbar(Frame,Livery);
+        Guard=Frame.Render(Paint);
+    }
+    Reef::FReefMesh Bottom,Rest;
+    NightMotorArt::Upholstery(Bottom,Rest,Livery);
+    for(int I=0;I<Capacity;++I)
+    {
+        auto* Station=NewObject<USceneComponent>(this);
+        Station->SetupAttachment(Paint);
+        Station->SetRelativeLocation(NightCabin::Station(Capacity,I));
+        Station->RegisterComponent();
+        Cushions.Add(Bottom.Render(Station));
+        SeatBacks.Add(Rest.Render(Station));
+    }
+}
+
+void ANightBuggy::SetWheelDetail(bool Distant)
+{
+    // Reuse immutable geometry on both axles and on other cars of the
+    // same livery. Only the mesh section changes. Keep the four original
+    // components, suspension, travel and spin through a level change.
+    check(IsInGameThread());
+    static Reef::FReefMesh Shapes[8][2][2];
+    const int Style=FMath::Clamp(int(Livery),0,7);
+    auto& Pair=Shapes[Style][int(Distant)];
+    const bool Create=Wheels.IsEmpty();
+    for(int Side=0;Side<2;++Side)
+        if(Pair[Side].P.IsEmpty())NightMotorArt::Wheel(Pair[Side],Style,Side?1:-1,Distant);
+    for(int I=0;I<4;++I)
+    {
+        const Reef::FReefMesh& Shape=Pair[I%2];
+        if(Create)Wheels.Add(Shape.Render(RootComponent));
+        else Shape.Section(Wheels[I],0,TEXT("Enamel"));
+    }
+    DistantWheels=Distant;
+}
+
+void ANightBuggy::Present(float Dt)
+{
+    auto* Player=GetWorld()->GetFirstPlayerController();
+    auto* Target=Player?Player->GetViewTarget():nullptr;
+    if(!Target)return;
+    const double Distance=V::Dist(GetActorLocation(),Target->GetActorLocation());
+    if(!Paint && Distance<41800.)Dress();
+    if(!Paint)return;
+    const bool Show=Distance<43000.;
+    if(Show)
+    {
+        // Use angular size so a scope, spectator or high resolution
+        // display sees the detailed hubs from farther away. The two
+        // thresholds keep camera bob from toggling between meshes.
+        const auto* View=Player->PlayerCameraManager.Get();
+        const double Range=View?V::Dist(GetActorLocation(),View->GetCameraLocation()):Distance;
+        const double Fov=View?FMath::Clamp(double(View->GetFOVAngle()),5.,150.):90.;
+        int32 W=0,H=0;
+        Player->GetViewportSize(W,H);
+        const double Coverage=40.*FMath::Clamp(W,1920,3840)/FMath::Max(1.,Range*FMath::Tan(FMath::DegreesToRadians(Fov*.5)));
+        bool Distant=Coverage<(DistantWheels?17.:13.);
+#if !UE_BUILD_SHIPPING
+        static const bool Study=FParse::Param(FCommandLine::Get(),TEXT("NightStillLife"));
+        static const bool Far=FParse::Param(FCommandLine::Get(),TEXT("NightWheelFar"));
+        static const bool Auto=FParse::Param(FCommandLine::Get(),TEXT("NightWheelAuto"));
+        if(Study && !Auto)Distant=Far;
+        if(Study && Auto)
+            UE_LOG(LogTemp,Display,TEXT("Rim view %.1f cm fov %.2f width %d coverage %.3f distant %d"),
+                Range,Fov,W,Coverage,int(Distant));
+#endif
+        if(Wheels.IsEmpty() || Distant!=DistantWheels)SetWheelDetail(Distant);
+    }
+    if(Paint->IsVisible()!=Show)
+    {
+        Paint->SetVisibility(Show);
+        Handwheel->SetVisibility(Show);
+        for(UProceduralMeshComponent* Rim:Wheels)Rim->SetVisibility(Show);
+    }
+    if(!PracticeSkins.IsEmpty())ShowPracticeCrew(Dt,Show);
+    // Fold the frame into the rear deck for broad mantles, tails and wings.
+    // Only the artwork moves. The drive, seat transform and collision are
+    // identical on server and clients, including before a new skin streams in.
+    bool Open=false;
+    for(int I=0;I<Cushions.Num();++I)
+    {
+        const auto* F=Rider(I);
+        const FNightRig* Rig=F && F->Body?F->Body->Rig.Get():nullptr;
+        if(!Rig && PracticeCrew.IsValidIndex(I-1))Rig=PracticeCrew[I-1]->Rig.Get();
+        if(Rig && NightSupport::FoldGuard(*Rig))Open=true;
+        const auto& Fit=Rig?Rig->Seat:FNightSeatFit{};
+        Folded[I]=FMath::FInterpConstantTo(Folded[I],Fit.LowBack?1.f:0.f,Dt,Fit.LowBack?8.f:4.f);
+        Fit.Place(Cushions[I],SeatBacks[I],FMath::SmoothStep(0.f,1.f,Folded[I]),Show);
+    }
+    if(Guard)
+    {
+        Stowed=FMath::FInterpConstantTo(Stowed,Open?1.f:0.f,Dt,Open?7.f:3.4f);
+        const float Travel=FMath::SmoothStep(0.f,1.f,Stowed);
+        if(Guard->IsVisible()!=(Show && Stowed<1.f))Guard->SetVisibility(Show && Stowed<1.f);
+        if(Guard->IsVisible())Guard->SetRelativeLocation(V(0,0,-74*Travel));
+    }
+    if(!Show && Engine.IsEmpty())return;
+    Rev(Dt,Distance);
+    const float Ratio=FMath::Abs(Pace/Limit);
+    Spin=FMath::Fmod(Spin-Pace*Dt/40.f,2.f*PI);
+    const FRotator Lean=NightCabin::Roll(Steering,Ratio);
+    Handwheel->SetRelativeLocationAndRotation(NightCabin::Hub+NightCabin::Station(Capacity,0),NightCabin::Turn(Steering));
+    Paint->SetRelativeLocationAndRotation(V(0,0,Spring),Lean);
+    for(int I=0;I<4;++I)
+    {
+        const FQuat SteeringWheel(V::UpVector,I<2?FMath::DegreesToRadians(Steering*24.f):0.f);
+        Wheels[I]->SetRelativeLocationAndRotation(NightCabin::Axle(Capacity,I)+V(0,0,Shocks[I]),SteeringWheel*FQuat(V::RightVector,-Spin));
+    }
+    if(Distance<5200. && !Air && FMath::Abs(Pace)>24.f)
+    {
+        auto* FX=GetWorld()->GetSubsystem<UNightFX>();
+        if(FX)for(int I=2;I<4;++I)
+        {
+            const V Foot=GetActorTransform().TransformPosition(NightCabin::Axle(Capacity,I)+V(0,0,Shocks[I]-40.));
+            FX->Roll(*this,I==3,Foot,GetActorRightVector(),Pace,(Pedals&Brake)!=0);
+        }
+    }
+}
+
+void ANightBuggy::Rev(float Dt,double Range)
+{
+    const bool Running=HasDriver() && Range<7040.;
+    if(!Running && Engine.IsEmpty())return;
+    if(Engine.IsEmpty())
+    {
+        for(const TCHAR* Id:{TEXT("MotorLow"),TEXT("MotorHigh"),TEXT("TyreRush")})
+        {
+            auto* Sound=LoadObject<USoundWave>(nullptr,*FString::Printf(TEXT("/Game/Sound/%s.%s"),Id,Id));
+            auto* Loop=NewObject<UAudioComponent>(this);
+            Loop->SetupAttachment(RootComponent);
+            Loop->bAutoActivate=false;
+            Loop->bOverrideAttenuation=true;
+            auto& Audio=Loop->AttenuationOverrides;
+            Audio.bAttenuate=true;
+            Audio.bSpatialize=true;
+            Audio.AttenuationShapeExtents=V(450.);
+            Audio.FalloffDistance=6500.f;
+            Loop->SetSound(Sound);
+            Loop->RegisterComponent();
+            Engine.Add(Loop);
+        }
+    }
+    Quiet=FMath::FInterpTo(Quiet,Running?1.f:0.f,Dt,9.f);
+    const auto* Book=GetGameInstance()->GetSubsystem<UNightBook>();
+    const float Mix=Quiet*(Book?Book->Volume:.78f);
+    const float SpeedMix=FMath::Clamp(FMath::Abs(Pace)/Limit,0.f,1.f);
+    const float Effort=(Pedals&(Gas|Back))?.087f:0.f;
+    const float Gain[]={.38f-.255f*SpeedMix,.32f*SpeedMix+Effort,Air?0.f:.19f*SpeedMix};
+    const float Tone[]={.79f+.605f*SpeedMix+Effort,.69f+.712f*SpeedMix+Effort,.77f+.49f*SpeedMix};
+    for(int I=0;I<Engine.Num();++I)
+    {
+        auto* Loop=Engine[I].Get();
+        Loop->SetVolumeMultiplier(Mix*Gain[I]);
+        Loop->SetPitchMultiplier(Tone[I]);
+        if(Mix*Gain[I]>.001f && !Loop->IsPlaying() && Loop->Sound)Loop->Play();
+        if(Mix*Gain[I]<=.001f && Loop->IsPlaying())Loop->Stop();
+    }
+}
+void ANightBuggy::Dent(int Damage)
+{
+    if(!HasAuthority() || Damage<1 || HP<=0)return;
+    HP=FMath::Max(0,HP-Damage);
+    ForceNetUpdate();
+    if(HP>0)return;
+    Hull->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    for(int I=Capacity-1;I>=0;--I)if(auto* F=Rider(I))LeaveRider(*F,true);
+    Crash(Hub+V(0,0,98),true);
+    SetActorHiddenInGame(true);
+    SetLifeSpan(.22f);
+}
+
+void ANightBuggy::Crash_Implementation(FVector_NetQuantize Where,bool Total)
+{
+    if(!FApp::CanEverRender() || GetNetMode()==NM_DedicatedServer)return;
+    if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())
+    {
+        FX->Burst(Where,V::UpVector,Total?48:11,0xffad37,Total?634:246,Total?6.7f:2.6f,Total?.61f:.31f);
+        if(Total)FX->Burst(Where,V::UpVector,27,0x1f3142,312,9.5f,.75f);
+    }
+    GetWorld()->GetSubsystem<UNightSound>()->At(Driver,Total?"MotorBreak":"MotorBump",Where,Total?.93f:.64f);
+}

@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#061526">
+<title>Lantern Shoals · PromptKnight</title>
+<link rel="icon" type="image/png" href="../Content/Ink/Brand.png">
+<link rel="preload" as="image" href="Island/Overview.webp">
+<style>
+@font-face{font-family:Jet;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800;font-display:swap}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700;font-display:swap}
+:root{--bg:#071627;--deep:#04101e;--ink:#f6faff;--silver:#abc0d6;--cyan:#87dfed;--lime:#dcff3c;--amber:#ffd58d;--stroke:#244459;--panel:#0e2439;--label:700 11px/1.3 Reef,system-ui,sans-serif;color-scheme:dark;font:400 15px/1.55 Reef,system-ui,sans-serif;color:var(--ink);background:var(--bg);scroll-behavior:smooth}
+*{box-sizing:border-box}
+body,figure,h1,h2,h3,p,button{margin:0}
+body{background:radial-gradient(ellipse 90% 46% at 7% 13%,#1038569a,transparent 82%)}
+a{color:var(--cyan);text-decoration:none}
+a:hover{color:#fff}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer;border:0;padding:0;background:none}
+button,select,a,input{touch-action:manipulation}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+button:hover{color:var(--lime)}
+img,svg,video{display:block;width:100%}
+strong,b{font-weight:700}
+main,.nav,footer{width:min(1296px,93vw);margin:auto}
+nav{border-bottom:1px solid var(--stroke);background:#061422db}
+.nav,.row,.mark,.navlinks,.switch,.paging,.stats,.index,.pills,.counts,.buttons,.photoCaption,.pager{display:flex;align-items:center}
+.nav{min-height:64px;justify-content:space-between;gap:12px}
+.mark{gap:12px;font:800 23px/1 Jet,sans-serif;letter-spacing:.4px;text-transform:uppercase;color:#fff}
+.mark img{width:34px;height:34px;object-fit:contain;border-radius:7px}
+.mark small{font:var(--label);letter-spacing:1.7px;border-left:1px solid var(--stroke);padding:3px 0 3px 15px;color:var(--cyan)}
+.navlinks{gap:27px;margin-left:auto;font-size:13px}
+.navlinks a{color:var(--silver)}
+.navlinks a:hover{color:var(--lime)}
+.navlinks a:last-child{font-weight:700;color:var(--cyan)}
+.heading{display:flex;align-items:last baseline;justify-content:space-between;gap:18px;margin:27px 0 21px}
+h1,h2,h3{font-family:Jet,Impact,sans-serif;text-transform:uppercase;font-weight:800;line-height:1.02}
+h1{font-size:clamp(48px,5.25vw,78px);letter-spacing:-1px}
+h2{font-size:clamp(30px,3vw,46px)}
+h3{font-size:28px}
+.headline{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.counts{gap:19px;color:var(--silver);font-size:13px;letter-spacing:.12px}
+.counts b{font-size:16px;color:var(--ink)}
+.counts span+span:before{display:inline-block;content:'';width:4px;height:4px;background:#55849b;border-radius:50%;margin:0 16px 3px 0}
+.switch{background:#041529b8;padding:5px;border:1px solid var(--stroke);gap:3px;border-radius:12px;align-self:center;flex-shrink:0}
+.switch button,.pills button{font:700 13px/1.1 Reef,sans-serif;padding:12px 17px;border-radius:8px;color:var(--silver)}
+.switch button[aria-pressed=true],.pills button[aria-pressed=true]{background:var(--lime);color:#0c1921}
+.switch button:hover,.pills button:hover{color:#fff;background:#234961}
+.switch button[aria-pressed=true]:hover,.pills button[aria-pressed=true]:hover{background:var(--lime);color:#0c1921}
+.dashboard{display:grid;grid-template-columns:1.09fr 1fr;gap:20px;align-items:start}
+.chart,.guide,.window,.view,.labview,.clip{position:relative;overflow:hidden;border-radius:18px}
+.chart{aspect-ratio:1/1;background:#0d3859;isolation:isolate;border:1px solid #55809c}
+.chartimg,.overlay,#pins{position:absolute;inset:0;width:100%;height:100%}
+.overlay,#pins{pointer-events:none}
+.gridlines{position:absolute;inset:0;background-image:linear-gradient(to bottom,#c4eeff28 1px,transparent 1px),linear-gradient(to right,#c4eeff28 1px,transparent 1px);background-size:12.5% 12.5%;pointer-events:none}
+.rose{position:absolute;bottom:4%;right:3.3%;width:13%;filter:drop-shadow(0 3px 3px #07112b85)}
+.scale{position:absolute;bottom:4%;left:4%;width:13.02%;height:5px;border:1px solid #142749;background:linear-gradient(90deg,white 20%,#1c3451 20%,#1c3451 40%,white 40%,white 60%,#1c3451 60%,#1c3451 80%,white 80%);box-shadow:0 1px 2px #252953}
+.scale span{position:absolute;left:0;bottom:5px;color:white;white-space:nowrap;font-size:11px;font-weight:700;text-shadow:0 1px 2px #051326}
+.pin{display:grid;justify-items:center;align-items:center;position:absolute;transform:translate(-50%,-50%);pointer-events:auto;overflow:visible;isolation:isolate;width:8.5%;aspect-ratio:1;min-width:28px;border-radius:50%;z-index:1;opacity:.96}
+.pin img{width:79%;height:auto;filter:drop-shadow(0 3px 2px #0b1236a6);transition:transform .18s}
+.pin span{pointer-events:none;position:absolute;top:80%;white-space:nowrap;background:#05172cf2;color:white;border-radius:4px;padding:3px 7px;font:800 clamp(12px,1.1vw,16px)/1 Jet,sans-serif;text-transform:uppercase;letter-spacing:.24px;box-shadow:0 2px 3px #0c10285c}
+.pin[aria-pressed=true],.pin:hover,.pin:focus-visible{z-index:9;opacity:1}
+.pin:hover img,.pin:focus-visible img,.pin[aria-pressed=true] img{transform:translateY(-3%) scale(1.18)}
+.pin[aria-pressed=true] span,.pin:hover span{background:var(--lime);color:#041529}
+.pin[aria-pressed=true]:before{content:'';position:absolute;inset:-6%;border-radius:50%;background:#dfff4b42;box-shadow:0 0 15px #e6ff4a70;border:2px solid var(--lime);z-index:-1}
+.pin.dot{width:6%;border:0}
+.pin.dot:after{content:'';width:36%;height:36%;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #0a1932,0 3px 7px #000c}
+.pin.dot span{display:none;top:88%;left:50%;transform:translateX(-50%);font-size:14px}
+.pin.dot:hover span,.pin.dot:focus-visible span,.pin.dot[aria-pressed=true] span{display:block}
+.pin.dot[aria-pressed=true]:after{background:var(--lime)}
+.pin.dot.edge span{left:auto;right:0;transform:none}
+.pin.dot.west span{left:0;transform:none}
+.pin.dot.south span{top:auto;bottom:88%}
+.mapToggle{position:absolute;right:13px;top:12px;background:#07172de3;box-shadow:0 0 0 1px #7094b1aa;color:white;font:var(--label);letter-spacing:.2px;border-radius:6px;padding:8px 12px}
+.guide{padding:17px 18px 20px;border:1px solid var(--stroke);background:linear-gradient(160deg,#12304a,#0b2036)}
+.paging,.index,.photoCaption,.row{justify-content:space-between;gap:12px}
+.paging{margin-bottom:14px}
+.pager,.buttons{gap:7px}
+.pager button,.iconBtn,#close{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;background:#071a2d;border-radius:8px;color:white;border:1px solid #416178;font-size:22px;line-height:1}
+.pager button:hover,.iconBtn:hover,#close:hover{background:#1c4663;color:var(--lime)}
+.kicker{font:var(--label);color:var(--cyan);letter-spacing:1.65px;text-transform:uppercase}
+.index{min-width:0}
+.index b{color:var(--amber);padding-right:11px;border-right:1px solid #43637a;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+select{appearance:none;min-width:0;border:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2 L8 8 L14 2' fill='none' stroke='%2387dfed' stroke-width='2'/%3E%3C/svg%3E") no-repeat right center /12px 10px;padding:4px 20px 4px 0;font-weight:700;text-overflow:ellipsis;font-size:15px}
+option{background:#071627;color:#fff}
+.view{aspect-ratio:16/9;border-radius:10px;background:var(--deep)}
+.view img,.window img,.labview>img{height:100%;object-fit:cover}
+.open{display:block;cursor:zoom-in;width:100%;height:100%}
+.enlarge{position:absolute;top:10px;right:10px;pointer-events:none;font-size:18px;display:grid;place-items:center;width:32px;height:32px;border-radius:6px;background:#061322c4;text-shadow:0 1px 2px #000}
+.frames{display:flex;gap:8px;margin:11px 0 18px}
+.frames>button{min-width:0;flex:1;height:auto;aspect-ratio:1.98;border-radius:6px;overflow:hidden;position:relative;opacity:.69}
+.frames>button img{height:100%;object-fit:cover}
+.frames>button[aria-pressed=true],.frames>button:hover{opacity:1;box-shadow:0 0 0 2px var(--lime)}
+.frames>button[aria-pressed=true]:after{box-shadow:inset 0 0 0 2px #10240390;position:absolute;content:'';inset:0;border-radius:6px}
+.copy{padding:1px 4px 3px}
+.copy h2{font-size:clamp(32px,2.8vw,43px);margin:6px 0 8px}
+.copy p,section p,details{color:#c0d4e5;font-size:14px}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.links a{padding:8px 11px;font-size:12px;font-weight:700;border:1px solid var(--lime);border-radius:7px;color:#112720;background:var(--lime)}
+.links a:hover{color:#102024;background:var(--cyan);border-color:var(--cyan)}
+.links button{padding:8px 11px;color:var(--cyan);font-size:12px;font-weight:700;background:#162e48;border-radius:7px;border:1px solid #2a4d6b}
+.links button:hover{color:var(--lime)}
+.links:not(:empty){margin-top:15px}
+.mapnote{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 3px 4px 4px;color:var(--silver);font-size:12px}
+.mapnote a{flex-shrink:0}
+[hidden]{display:none!important}
+
+
+#pace{text-align:left}
+#pace h2{margin:6px 0 12px}
+.bearing{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stats{gap:14px;margin:12px 0 19px}
+.stats>div{flex:1}
+.stats>div+div{padding-left:15px;border-left:1px solid var(--stroke)}
+.stats strong{display:block;font:800 clamp(24px,2.3vw,39px)/1.05 Jet,sans-serif;font-variant-numeric:tabular-nums}
+.stats small{font-size:12px;color:var(--silver)}
+#pace .stats>div:nth-child(1) strong,.route[aria-pressed=true] b{color:var(--lime)}
+#pace .stats>div:nth-child(2) strong{color:var(--cyan)}
+#profile{height:84px;margin:12px auto 0}
+.scrub{display:flex;align-items:center;gap:12px;margin-top:8px}
+#scrub{min-width:60px;flex:1;accent-color:var(--lime);cursor:pointer}
+#readback{font-size:12px;min-width:120px;text-align:right;font-variant-numeric:tabular-nums}
+#routes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.route{padding:7px 9px;border:1px solid #33506b;text-align:left;border-radius:8px;color:var(--silver);font-size:12px}
+.route b{display:block;color:#fff;font-size:15px}
+.route[aria-pressed=true]{background:#1f3e4d;border-color:var(--lime)}
+.route:hover{border-color:var(--cyan)}
+.routeviz{pointer-events:stroke;cursor:pointer;opacity:.58}
+.routeviz:hover{opacity:1}
+#pace p{margin-top:13px;font-size:13px}
+section.read{margin:54px 0;padding-top:35px;border-top:1px solid var(--stroke);scroll-margin-top:8px}
+.read .row{align-items:end;margin:8px 0 22px}
+.read .row p{max-width:560px}
+.lower{display:grid;grid-template-columns:1.26fr 1fr;align-items:start;gap:24px}
+.labview{background:#102539;aspect-ratio:16/9;border-radius:12px}
+.pills{gap:4px;flex-wrap:wrap}
+.pills button{background:var(--panel);color:#fff}
+#groundSelect{max-width:100%;font-size:18px;margin-bottom:8px}
+.lab h3{margin-bottom:10px}
+.lab .stats{margin:23px 0}
+.lab .stats strong{font-size:34px;color:var(--lime)}
+.lab .stats div+div strong{color:#edf6ff}
+.lab .proof{margin:5px 0 15px}
+details{border-top:1px solid var(--stroke);padding-top:14px}
+summary{cursor:pointer;color:var(--cyan);font-weight:700}
+details p{margin:8px 0}
+.photoCaption{font-size:12px;margin-top:10px;color:var(--silver)}
+#bedKind{color:var(--amber)}
+.groundrail{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:10px 1px 2px}
+.groundrail button{overflow:hidden;border-radius:4px;opacity:.75;aspect-ratio:1.8}
+.groundrail button[aria-pressed=true],.groundrail button:hover{box-shadow:0 0 0 2px var(--lime);opacity:1}
+.groundrail img{height:100%;object-fit:cover}
+.clip{background:#020a15;aspect-ratio:16/9;border-radius:12px}
+.integrity{position:absolute;top:3.3%;right:2.2%;width:min(186px,47%);padding:7px 11px 10px;background:#071828d9;border:1px solid #ffffff30;border-radius:11px;box-shadow:0 3px 13px #03102022;backdrop-filter:blur(7px);pointer-events:none}
+.integrity>div{display:flex;align-items:baseline;gap:9px;justify-content:space-between;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.integrity b{font:var(--label);letter-spacing:1px;text-transform:uppercase;color:var(--silver)}
+#boardHealth{display:block;margin-top:6px;border-radius:20px;overflow:hidden;height:6px;background:#496075}
+#boardHealth i{display:block;height:100%;width:100%;background:var(--lime);border-radius:20px}
+.integrity[data-hurt] #boardHealth i{background:var(--amber)}
+.integrity[data-broken] span{color:var(--amber)}
+#impactRail{display:flex;gap:6px;flex-wrap:wrap;margin:12px 1px 4px}
+#impactRail button{display:flex;align-items:center;gap:8px;border:1px solid var(--stroke);padding:8px 12px;background:#0e253a;border-radius:20px;color:var(--silver);font:700 13px/1.1 Reef,sans-serif}
+#impactRail button[aria-pressed=true]{border-color:var(--cyan);color:#fff;background:#153951}
+#impactRail button:hover{color:var(--lime);border-color:var(--lime)}
+#impactRail small{font-weight:500;color:var(--cyan);font-variant-numeric:tabular-nums}
+#films{flex-wrap:wrap}
+#bench:not([hidden]){display:flex;align-items:center;flex-wrap:nowrap;gap:5px;min-height:39px;margin:3px 0 -4px}
+#bench button,#bench select{height:34px;color:var(--cyan);border-radius:7px}
+#bench button{width:31px;padding:6px}
+#bench button:hover,#bench select:hover{background:#18354b;color:#fff}
+#bench svg{width:100%;fill:currentColor}
+#bench select{font-weight:700;font-size:13px;padding:0 2px 0 7px;background:#10283d}
+#bench input{min-width:34px;width:auto;flex:1;height:24px;cursor:pointer;accent-color:var(--lime);margin:0 7px 0 4px}
+#bench output{font:var(--label);font-size:12px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;margin-right:6px;color:var(--silver)}
+#bench select option{background:var(--deep);color:var(--ink)}
+@media(max-width:480px){#bench:not([hidden]){gap:2px}#bench button{width:29px}#bench output{font-size:11px}#bench select{padding-left:4px}}
+#workshop video{width:100%}
+@media(max-width:570px){
+ #films button{padding:10px 9px;font-size:12px}
+ #impactRail button{font-size:12px;padding:7px 9px;gap:6px}
+ .integrity{padding:5px 8px 7px;border-radius:8px;width:min(152px,52%)}
+ .integrity>div,.integrity b{font-size:10px}
+ #boardHealth{height:4px;margin-top:3px}
+}
+video{height:100%;object-fit:contain;background:#030b15}
+.facts{display:grid;gap:16px}
+.fact{padding:0 0 15px;border-bottom:1px solid var(--stroke)}
+.fact strong{display:block;margin-bottom:6px;color:var(--amber);font-weight:700}
+footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px 0 35px;border-top:1px solid var(--stroke);font-size:13px;color:var(--silver)}
+footer .navlinks{margin:0;gap:18px;flex-wrap:wrap}
+dialog{outline:0;position:fixed;padding:0;max-width:min(94vw,1800px);max-height:96dvh;overflow:visible;background:transparent;border:none}
+dialog::backdrop{background:#030c18f5;backdrop-filter:blur(8px)}
+dialog img{width:auto;max-width:94vw;max-height:83dvh;object-fit:contain;border-radius:10px}
+dialog .row{margin-top:12px}
+#lbTitle{font-size:15px;color:#fff}
+#close{position:absolute;top:10px;right:10px}
+@media(max-width:1120px){
+ .heading{flex-wrap:wrap;align-items:center}
+ .dashboard{gap:14px;grid-template-columns:1fr 1fr}
+ .guide{padding:13px}
+ .copy h2{font-size:32px}
+ .read .row{align-items:start;flex-direction:column}
+ .frames{gap:6px}
+ .links{gap:5px}
+ .links button{padding:7px}
+ .lower{gap:18px}
+ .counts{gap:10px;font-size:12px}
+ .counts span+span:before{margin-right:10px}
+ .switch button{padding:11px 13px}
+ .mapnote{flex-wrap:wrap}
+}
+@media(max-width:835px){
+ .mark small{display:none}
+ .navlinks{gap:15px}
+ .dashboard,.lower{grid-template-columns:1fr}
+ .heading{margin:22px 0 15px;gap:13px}
+ h1{font-size:55px}
+ main,footer,.nav{width:min(94%,676px)}
+ .switch{width:100%;flex-shrink:1}
+ .switch button{flex:1;white-space:nowrap;padding:10px 6px}
+ .pin span{font-size:14px}
+ .pin.dot{min-width:24px}
+ .copy h2{font-size:37px}
+ .guide{padding:15px}
+ .read .row{align-items:center;flex-direction:row}
+ section.read{margin:34px 0;padding-top:30px}
+ .stats strong{font-size:35px}
+ .route{font-size:13px}
+ .route b{font-size:16px}
+ footer{flex-wrap:wrap}
+}
+@media(max-width:560px){
+ .nav{min-height:55px}
+ .navlinks{gap:11px;font-size:12px}
+ .mark{font-size:19px;gap:7px}
+ .mark img{width:28px;height:28px}
+ .nav .navlinks a:first-child{display:none}
+ .switch{padding:4px;gap:1px}
+ .switch button,.pills button{font-size:12px}
+ .switch button{padding:11px 1px}
+ .counts{gap:6px;flex-wrap:wrap}
+ .counts span+span:before{margin-right:6px}
+ .counts b{font-size:13px}
+ .mapToggle{font-size:10px;right:8px;top:8px;padding:5px 9px}
+ .chart,.guide{border-radius:13px}
+ .pin span{font-size:11px;padding:2px 5px}
+ .pin.dot span{font-size:12px}
+ .mapnote{gap:4px;padding:9px 2px 0;font-size:11px}
+ .guide{padding:11px}
+ .index{gap:7px}
+ .index b{font-size:11px;padding-right:7px}
+ select{font-size:13px}
+ .stats strong{font-size:30px}
+ .stats,.lab .stats{gap:10px}
+ .stats>div+div{padding-left:10px}
+ #routes{gap:5px}
+ .route{padding:6px}
+ .route b{font-size:13px}
+ .frames{margin-bottom:14px}
+ .read .row{flex-direction:column;align-items:start;gap:14px;margin-bottom:14px}
+ .copy h2{font-size:32px}
+ .copy p,section p,details{font-size:13px}
+ .lab .stats{margin:13px 0}
+ .pills button{padding:10px 12px}
+ .lower{gap:16px}
+ #groundSelect{font-size:16px}
+}
+@media(max-width:385px){
+ .nav .navlinks a:nth-child(2){display:none}
+ .pin span{font-size:10px}
+ .pin:not([aria-pressed=true]) span{padding:2px 4px}
+ .pin{width:8%}
+ .pills button{font-size:11px;padding:10px}
+ .stats small{font-size:11px}
+ .pager button{width:32px;height:32px}
+ .navlinks{font-size:11px}
+ .copy{padding-left:1px;padding-right:1px}
+ h1{font-size:46px}
+}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}.pin img{transition:none}}
+#climate{margin:16px 0 8px}
+#climate .bearing{margin:0 0 8px}
+#atM{color:var(--silver);font-size:13px;font-variant-numeric:tabular-nums}
+#meter{display:block;width:100%;height:21px;appearance:none;border-radius:6px;border:1px solid #8ea5bb77;cursor:ew-resize;margin:0}
+#meter::-webkit-slider-thumb{appearance:none;background:transparent;border:3px solid #fff;box-shadow:0 1px 3px #041224;border-radius:5px;width:12px;height:29px}
+#meter::-moz-range-thumb{background:transparent;border:3px solid #fff;border-radius:5px;width:8px;height:23px}
+#percent{display:flex;gap:5px 14px;min-height:19px;flex-wrap:wrap;align-items:baseline;margin:12px 0 0;color:var(--silver);font-size:13px;font-weight:600}
+#percent span:before{content:'';display:inline-block;height:.67em;width:.67em;border-radius:50%;margin-right:6px;background:var(--tint)}
+#chart.sampling #lines{z-index:6;pointer-events:none}
+#chart.sampling .pin[aria-pressed=true]{opacity:.3}
+</style>
+
+</head>
+<body>
+<nav>
+<div class="nav">
+<a class="mark" href="index.html"><img src="../Content/Ink/Brand.png" alt=""> PromptKnight <small>Early atlas</small></a>
+<div class="navlinks"><a href="#terrain">Ground test</a><a href="#workshop">Demolition</a><a href="index.html">Film room ↗</a></div>
+</div>
+</nav>
+<main>
+<header class="heading" id="island">
+<div>
+<h1>Lantern Shoals</h1>
+<p>This atlas shows an earlier settlement plan. <a href="Lookouts.html">See the current island, forts and terraces ↗</a></p>
+<div class="counts"><span><b id="area"></b> of land</span><span><b>8</b> biomes</span><span><b id="roomCount"></b> rooms</span><span><b id="length"></b> of paths</span></div>
+</div>
+<div class="switch" role="group" aria-label="Island layers" id="layers">
+<button data-layer="towns">Landmarks</button><button data-layer="bridges">Biome joins</button><button data-layer="shore">Shoreline</button><button data-layer="routes">Run times</button>
+</div>
+</header>
+<div class="dashboard">
+<div>
+<div class="chart" id="chart">
+<img class="chartimg" id="base" src="Island/Overview.webp" alt="Illustrated map of Lantern Shoals, north at the top">
+<div class="gridlines"></div>
+<img class="rose" src="Island/Pin10.png" alt="North">
+<div class="scale"><span>500 m</span></div>
+<svg id="lines" class="overlay" viewBox="0 0 1000 1000" aria-hidden="true"></svg>
+<div id="pins"></div>
+<button class="mapToggle" id="detail" aria-pressed="false">Street detail</button>
+</div>
+<div class="mapnote"><span id="hint"></span><a href="Island/Overview.webp" id="original" target="_blank" rel="noopener">Full map ↗</a></div>
+</div>
+<div class="guide">
+<div class="paging">
+<div class="index"><b id="number"></b>
+<select id="place" aria-label="Location on the map"></select></div>
+<div class="pager"><button id="prev" aria-label="Previous stop">←</button><button id="next" aria-label="Next stop">→</button></div>
+</div>
+<div id="tour">
+<div class="view">
+<button class="open" id="zoom" aria-label="Enlarge the Unreal capture"><img id="scene" alt=""><span class="enlarge">⤢</span></button>
+</div>
+<div id="thumbs" class="frames" role="group" aria-label="Other views"></div>
+<div class="copy" aria-live="polite">
+<div class="kicker" id="region"></div>
+<h2 id="subject"></h2>
+<p id="notes"></p>
+<div id="climate" hidden>
+  <div class="bearing"><label for="meter" class="kicker">Ground colour across 480 m</label><output id="atM" for="meter"></output></div>
+  <input type="range" id="meter" min="0" max="120" step="1" value="60" aria-label="Sample ground and biome weights along the crossing">
+  <div id="percent"></div>
+</div>
+<div class="links" id="near"></div>
+</div>
+</div>
+<div id="pace" hidden>
+<div class="kicker" id="testType"></div>
+<h2 id="direction"></h2>
+<div class="stats" id="readings"></div>
+<div class="bearing"><span class="kicker">Elevation profile</span><span id="climb"></span></div>
+<svg id="profile" viewBox="0 0 480 80" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div class="scrub">
+<button class="iconBtn" id="go" aria-label="Play route">▷</button>
+<input id="scrub" aria-label="Distance along route" type="range" min="0" max="1000" step="1" value="300">
+<span id="readback"></span>
+</div>
+<div id="routes" role="group" aria-label="Across the island"></div>
+<p id="budget"></p>
+<p><a href="Validation/Island/Crossings.csv">Waypoints ↗</a> &nbsp; <a href="Validation/Island/Routes.csv">Unreal measurements ↗</a></p>
+</div>
+</div>
+</div>
+<section id="terrain" class="read">
+<div class="kicker">Underfoot &nbsp; / &nbsp; Ground test</div>
+<div class="row"><h2>Can you spot a repeat?</h2>
+<div class="pills" id="compare" role="group" aria-label="Surface example">
+<button data-display="real" aria-pressed="true">Unreal capture</button>
+<button data-display="tiled" aria-pressed="false">Tiled comparison</button>
+</div></div>
+<div class="lower">
+<div>
+<div class="labview"><button class="open" id="bedZoom" aria-label="Enlarge the selected surface"><img alt="" id="bed"><span class="enlarge">⤢</span></button></div>
+<div class="groundrail" id="biomes" role="group" aria-label="Biome samples"></div>
+<div class="photoCaption"><span id="bedKind"></span><span>30 m across</span></div>
+</div>
+<div class="lab">
+<select id="groundSelect" aria-label="Ground test site"></select>
+<p id="groundCopy"></p>
+<div class="stats"><div><strong id="realScore"></strong><small>Best local match</small></div><div><strong id="fakeScore"></strong><small>Repeated control</small></div></div>
+<p class="proof" id="summary"></p>
+<details><summary>How the comparison works</summary>
+<p>Each shot looks straight down from 19.5 metres above the playable terrain. The test slides the middle half of the view across the entire picture. It measures normalized correlation after removing large lighting changes and excludes shifts under 85 cm. A perfect match scores 1.</p>
+<p>The tiled control repeats a two-metre square of the same image. Repeated plants and rocks can still stand out even when the ground passes this check. The team reviews those silhouettes from the air and on foot.</p>
+<p><a href="Validation/Island/Ground.json">All 22 test sites ↗</a> &nbsp; <a href="../Tools/Art/groundcheck.py">Test code ↗</a></p></details>
+</div>
+</div>
+</section>
+<section id="workshop" class="read">
+<div class="kicker">Inside the buildings &nbsp; / &nbsp; Playtest</div>
+<div class="row"><h2>Make your own entrance</h2>
+<div class="pills" id="films" role="group" aria-label="Replays">
+<button data-film="Loft" aria-pressed="true">Loft drop</button>
+<button data-film="Strike" aria-pressed="false">Knight</button>
+<button data-film="Arms" aria-pressed="false">Octopus</button>
+<button data-film="Dash" aria-pressed="false">Corgi</button>
+<button data-film="Chest" aria-pressed="false">Chest</button></div></div>
+<div class="lower">
+<div>
+<div class="clip">
+<video id="movie" src="Island/Loft.mp4" preload="metadata" controls playsinline loop aria-label="Workshop test"></video>
+<div class="integrity" id="integrity" hidden>
+<div><b id="boardName">Floor</b><span id="condition"></span></div>
+<div id="boardHealth"><i id="healthFill"></i></div>
+</div>
+</div>
+<div id="bench" role="group" aria-label="Workshop playback" hidden>
+<button id="roll" aria-label="Play" title="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path id="rollIcon" d="M5 3v14l12-7Z"/></svg></button>
+<button id="sound" aria-label="Mute" title="Mute"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7h4l5-4v14l-5-4H2Z"/><path id="soundIcon" d="M13 7q3 3 0 6M15 4q6 6 0 12" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>
+<input id="frames" type="range" min="0" max="257" step="1" value="0" aria-label="Replay frame">
+<output id="elapsed" for="frames">0.00 s</output>
+<select id="slow" aria-label="Replay speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="1.5">1½×</option></select>
+</div>
+<div id="impactRail" role="group" aria-label="Pause on an event"></div>
+<div class="photoCaption"><span id="cue"></span><a id="movieLink" href="Island/Loft.mp4">Open clip ↗</a></div>
+</div>
+<div class="facts">
+<div class="fact"><strong id="blowHeading"></strong><p id="blowStory"></p></div>
+<div class="fact"><strong>Bring down the whole wall</strong><p>Use X or 0 to equip Tidebreaker. Hold the left mouse button to swing or tap V for a quick hit. A swing deals 90 damage. Bullets chip away at the same HP. Smash the timber and the window, charts and lamp go with it.</p></div>
+<div class="fact"><strong>Loot in different rooms each round</strong><p id="roomStory"></p></div>
+<p><a href="Walks.html">Walk all 14 biome boundaries ↗</a> &nbsp; <a href="Rooms.html">Explore every room ↗</a> &nbsp; <a href="Validation/Island/Rooms.csv">Checked paths ↗</a> &nbsp; <a href="Validation/Island/Views.csv">Camera positions ↗</a></p>
+</div>
+</div>
+</section>
+</main>
+<footer>
+<span>PromptKnight &nbsp; / &nbsp; Unreal Engine gameplay captures</span>
+<div class="navlinks"><a href="Performance.html">Cast</a><a href="Balance.html">Hit areas</a><a href="Production.html">Production</a><a href="#island">Back to map ↑</a></div>
+</footer>
+<dialog id="lightbox" aria-label="Full-size view">
+<img src="Island/PlayhouseGate.jpg" id="big" alt="">
+<button id="close" aria-label="Close full-size view">×</button>
+<div class="row"><span id="lbTitle"></span><div class="pager"><button id="lbPrev" aria-label="Previous photograph">←</button><button id="lbNext" aria-label="Next photograph">→</button></div></div>
+</dialog>
+<script>
+const guide=/*ISLAND*/
+
+
+const el=id=>document.getElementById(id)
+const txt=(id,s)=>el(id).textContent=s
+const pressed=(node,v)=>node.setAttribute('aria-pressed',String(!!v))
+const buttons=(id,f)=>Array.from(el(id).querySelectorAll('button')).forEach(f)
+const two=n=>String(n).padStart(2,'0')
+const clock=t=>Math.floor(Math.round(t)/60)+':'+two(Math.round(t)%60)
+const ext=tag=>'Island/'+tag+'.jpg'
+const field=idx=>guide.fields[idx]
+const short=idx=>field(idx).split(' ')[0]
+function make(host,kind,text,cls){
+ const v=document.createElement(kind)
+ if(text!=null)v.textContent=text
+ if(cls)v.className=cls
+ host.append(v)
+ return v
+}
+function image(host,path,alt){
+ const img=make(host,'img')
+ img.alt=alt||''
+ img.src=path
+ return img
+}
+function shape(host,type,attrs){
+ const v=document.createElementNS('http://www.w3.org/2000/svg',type)
+ for(const [key,val]of Object.entries(attrs))v.setAttribute(key,val)
+ host.append(v)
+ return v
+}
+const layers=['towns','bridges','shore','routes']
+const saved={towns:0,bridges:0,shore:0,routes:0}
+let layer='towns',selected=0,photo=0,repeat=false,base=false,timer=0,lightMode=''
+const joinName=pair=>pair.map(short).join(' ↔ ')
+const dir=r=>short(r.start)+' to '+short(r.end)
+function nameOf(mode,r){
+ if(mode==='towns')return r.name
+ if(mode==='bridges')return joinName(r.pair)
+ if(mode==='routes')return r.heading+'° · '+dir(r)
+ return r.title
+}
+function skyPin(r,i){
+ const node=make(el('pins'),'button',null,layer==='towns'?'pin':'pin dot')
+ const name=nameOf(layer,r)
+ node.title=name
+ node.setAttribute('aria-label',name)
+ const [x,y]=r.at
+ node.style.left=x*100+'%'
+ node.style.top=y*100+'%'
+ if(x>.83)node.classList.add('edge')
+ if(x<.17)node.classList.add('west')
+ if(y>.89)node.classList.add('south')
+ if(layer==='towns')image(node,'Island/Pin'+i+'.png')
+ make(node,'span',name)
+ node.onclick=()=>pick(i)
+}
+const photoNames=['Approach','Entrance','Interior','Roofline','District']
+function caption(i){
+ if(layer==='bridges')return ['Across the join','On the ground','High above','Underfoot'][i]
+ if(layer==='shore')return 'Coastline'
+ if(selected>=8)return ['Castle view','Gate','Hall','Upper floor','Courtyard'][i]
+ return selected===0&&i<2?photoNames[1-i]:photoNames[i]
+}
+function showPhoto(i){
+ const row=guide[layer][selected]
+ photo=(row.images.length+i)%row.images.length
+ el('scene').src=ext(row.images[photo])
+ el('scene').alt=nameOf(layer,row)+' · '+caption(photo)
+ buttons('thumbs',(btn,j)=>pressed(btn,j===photo))
+ if(el('lightbox').open&&lightMode==='tour')openPhoto('tour')
+}
+function groundTitle(s){
+ const i=guide.names.indexOf(s)
+ return i>=0?field(i):joinName(guide.bridges.find(b=>b.name===s).pair)
+}
+function nearby(title,mode,i){
+ const button=make(el('near'),'button',title+' ↗')
+ button.onclick=()=>{
+    if(mode==='ground'){
+     showGround(i)
+     el('terrain').scrollIntoView({block:'start'})
+    }else{
+     view(mode,i)
+     el('island').scrollIntoView({block:'start'})
+    }
+ }
+}
+const mixNames=['#a6ed64','#d1f7ff','#ff9fc8','#ff944f','#ffd277','#e4b245','#7ccdf9','#d9abff']
+function sense(){
+ const r=guide.bridges[selected],k=+el('meter').value
+ const [_,h,...w]=r.track[k],m=4*k-240
+ txt('atM',m===0?'Centre':(m>0?'+':'−')+Math.abs(m)+' m')
+ el('percent').replaceChildren()
+ w.map((n,i)=>({n,i})).filter(o=>o.n>0).sort((a,b)=>b.n-a.n).forEach(({n,i})=>{
+    const node=make(el('percent'),'span',field(i)+' '+n+'%')
+    node.style.setProperty('--tint',mixNames[i])
+ })
+ if(h<.32)make(el('percent'),'small','Tide line')
+ el('meter').setAttribute('aria-valuetext',el('atM').textContent+' '+el('percent').innerText)
+ // Island map is north up along world X. A marker on the map links the
+ // metered painting and the weights to the actual ground coordinates.
+ const a=r.angle*Math.PI/180
+ const point=d=>[1000*(r.at[0]+Math.sin(a)*d/3840),1000*(r.at[1]-Math.cos(a)*d/3840)]
+ const [px,py]=point(m),[x1,y1]=point(-240),[x2,y2]=point(240)
+ const draw=(kind,attributes)=>{
+    const mark=document.createElementNS('http://www.w3.org/2000/svg',kind)
+    for(const [tag,v] of Object.entries(attributes))mark.setAttribute(tag,v)
+    el('lines').append(mark)
+ }
+ el('lines').replaceChildren()
+ for(const [stroke,width]of [['#092034',8],['#fcfdf1',3]])
+    draw('line',{x1,y1,x2,y2,stroke,'stroke-width':width,'stroke-linecap':'round'})
+ draw('circle',{cx:px,cy:py,r:10,fill:'#e1ff59',stroke:'#071922','stroke-width':4})
+}
+function meter(r){
+ const w=el('meter')
+ w.style.background='linear-gradient(to right,'+r.track.map(q=>'#'+q[0]).join(',')+')'
+ w.value='60'
+ sense()
+}
+el('meter').addEventListener('input',sense)
+function drawTour(r){
+ el('climate').hidden=layer!=='bridges'
+ el('near').replaceChildren()
+ el('thumbs').replaceChildren()
+ el('thumbs').hidden=r.images.length<2
+ if(r.images.length>1)r.images.forEach((src,i)=>{
+    const b=make(el('thumbs'),'button')
+    b.title=caption(i)
+    b.setAttribute('aria-label',b.title)
+    image(b,ext(src),'')
+    b.onclick=()=>showPhoto(i)
+ })
+ showPhoto(0)
+ if(layer==='towns'){
+    txt('region',field(r.field)+'  /  '+r.rooms+' rooms  /  '+r.paths+' paths')
+    txt('subject',r.title)
+    txt('notes',r.body)
+    const joins=guide.bridges.map((b,i)=>({b,i})).filter(({b})=>b.pair.includes(r.field))
+    for(const {b,i} of joins)nearby('Into '+field(b.pair.find(n=>n!==r.field)),'bridges',i)
+ }else if(layer==='bridges'){
+    const [a,b]=r.pair
+    meter(r)
+    txt('region',r.width?r.width+' metres from 10% to 90%':'Mixed climate near the coast')
+    txt('subject',joinName(r.pair))
+    txt('notes',field(a)+' gives way to '+field(b)+'. '+(r.width?'The ground painting shifts through the same band that changes which trees and stones appear.':'A third climate or the shore interrupts this transect before both endpoints reach 90%.')+' Across the island, '+guide.mixed+'% of dry land has a mix of biomes.')
+    make(el('near'),'a','▶ Walk this boundary').href='Walks.html#'+r.name
+    for(const n of [a,b])nearby(guide.towns[n].name,'towns',n)
+    nearby('Ground test','ground',r.name)
+ }else{
+    txt('region','Along the shore   /   '+two(selected+1)+' of '+guide.shore.length)
+    txt('subject',r.title)
+    const nearest=guide.towns.map((t,i)=>[Math.hypot(r.at[0]-t.at[0],r.at[1]-t.at[1]),i]).sort((a,b)=>a[0]-b[0])[0]
+    txt('notes',(selected<8?'One of eight fragments of a wreck scattered around the island. ':'One of the smaller scenes tucked into the beaches. ')+guide.towns[nearest[1]].name+' is '+Math.round(nearest[0]*3840)+' metres away in a straight line.')
+    nearby(guide.towns[nearest[1]].name,'towns',nearest[1])
+    nearby('Next beach','shore',(selected+1)%guide.shore.length)
+ }
+}
+function pick(i,link=true){
+ stop()
+ const list=guide[layer]
+ selected=(i+list.length)%list.length
+ saved[layer]=selected
+ const row=list[selected]
+ el('place').value=String(selected)
+ txt('number',two(selected+1)+' / '+two(list.length))
+ buttons('pins',(b,j)=>pressed(b,j===selected))
+ if(layer==='routes')showRoute(row)
+ else drawTour(row)
+ if(link)history.replaceState(null,'','#'+layer+'/'+(selected+1))
+}
+function view(mode,i=saved[mode],link=true){
+ if(!layers.includes(mode))return
+ layer=mode
+ const routes=mode==='routes'
+ el('chart').classList.toggle('sampling',mode==='bridges')
+ buttons('layers',b=>pressed(b,b.dataset.layer===mode))
+ el('tour').hidden=routes
+ el('pace').hidden=!routes
+ el('lines').replaceChildren()
+ el('pins').replaceChildren()
+ el('place').replaceChildren()
+ txt('hint',({towns:'Select a crest to visit a building.',bridges:'Each point marks a change of dominant biome.',shore:'Pick a beach to see it at ground level.',routes:'Choose a crossing and drag the marker along the elevation profile.'})[mode])
+ guide[mode].forEach((r,k)=>{
+    make(el('place'),'option',nameOf(mode,r)).value=String(k)
+    if(!routes)skyPin(r,k)
+ })
+ pick(i,link)
+}
+buttons('layers',node=>node.onclick=()=>view(node.dataset.layer))
+el('place').onchange=e=>pick(+e.target.value)
+el('prev').onclick=()=>pick(selected-1)
+el('next').onclick=()=>pick(selected+1)
+el('detail').onclick=()=>{
+ base=!base
+ pressed(el('detail'),base)
+ el('base').src=el('original').href='Island/'+(base?'Detail':'Overview')+'.webp'
+ txt('detail',base?'Overview':'Street detail')
+}
+txt('area',guide.area.toFixed(2)+' km²')
+txt('roomCount',guide.rooms)
+txt('length',guide.trailKm.toFixed(1)+' km')
+txt('roomStory','Every room has a hand-placed chest location, including '+guide.upstairs+' above ground level. The server stocks a random subset each match. Press E to open a chest. If you break the floor, the chest and loose items land on the surface below.')
+
+
+let dot,trace,topY
+function stop(){
+ cancelAnimationFrame(timer)
+ timer=0
+ txt('go','▷')
+ el('go').setAttribute('aria-label','Play route')
+}
+function tracing(){
+ const portion=+el('scrub').value/1000
+ const route=guide.routes[selected]
+ const distance=route.distance*portion
+ const p=route.steps
+ let i=1
+ while(i<p.length-1&&p[i][2]<distance)i++
+ const now=p[i-1].map((a,n)=>a+(p[i][n]-a)*Math.min(1,(distance-p[i-1][2])/Math.max(.001,p[i][2]-p[i-1][2])))
+ dot.setAttribute('cx',now[0]*1000)
+ dot.setAttribute('cy',now[1]*1000)
+ trace.setAttribute('x1',portion*480)
+ trace.setAttribute('x2',portion*480)
+ trace.setAttribute('y1',Math.max(1,topY(now[3])-10))
+ txt('readback',Math.round(distance)+' m  ·  '+clock(route.seconds[0]*portion)+' run')
+ el('scrub').setAttribute('aria-valuetext',Math.round(distance)+' metres along the crossing, '+Math.round(now[3])+' metres high')
+}
+el('scrub').oninput=()=>{stop();tracing()}
+el('go').onclick=()=>{
+ if(timer){stop();return}
+ txt('go','Ⅱ')
+ el('go').setAttribute('aria-label','Pause route')
+ const at=+el('scrub').value
+ const started=performance.now()-(at===1000?0:at*14)
+ function update(t){
+    el('scrub').value=String(Math.round((t-started)/14))
+    tracing()
+    if(+el('scrub').value<1000)timer=requestAnimationFrame(update)
+    else stop()
+ }
+ timer=requestAnimationFrame(update)
+}
+function showRoute(r){
+ const canvas=el('lines')
+ canvas.replaceChildren()
+ el('routes').replaceChildren()
+ const plot=path=>path.steps.map(p=>(p[0]*1000).toFixed(2)+','+(p[1]*1000).toFixed(2)).join(' ')
+ guide.routes.forEach((row,i)=>{
+    const btn=make(el('routes'),'button',null,'route')
+    const t=make(btn,'b',row.heading+'°')
+    btn.append(clock(row.seconds[0])+' run')
+    pressed(btn,selected===i)
+    btn.setAttribute('aria-label',row.heading+' degrees, '+dir(row))
+    btn.onclick=()=>pick(i)
+    if(i!==selected){
+       const g=shape(canvas,'g',{class:'routeviz'})
+       shape(g,'polyline',{points:plot(row),fill:'none',stroke:'#00223e','stroke-width':6})
+       shape(g,'polyline',{points:plot(row),fill:'none',stroke:'#e2fbff','stroke-width':2})
+       shape(g,'polyline',{points:plot(row),fill:'none',stroke:'transparent','stroke-width':19})
+       g.onclick=()=>pick(i)
+    }
+ })
+ for(const [stroke,w] of [['#12203f',15],['#dcff3c',7]])
+     shape(canvas,'polyline',{points:plot(r),fill:'none',stroke,'stroke-width':w,'stroke-linejoin':'round'})
+ for(const p of [r.steps[0],r.steps.at(-1)])
+    shape(canvas,'circle',{cx:p[0]*1000,cy:p[1]*1000,r:13,fill:'#dcff3c',stroke:'#061526','stroke-width':6})
+ dot=shape(canvas,'circle',{r:17,fill:'#fff',stroke:'#0f1d39','stroke-width':7})
+ const profile=el('profile')
+ profile.replaceChildren()
+ const peak=Math.max(...r.steps.map(p=>p[3]),1)
+ topY=h=>76-68*h/peak
+ const path=r.steps.map((p,i)=>(i?'L':'M')+(p[2]/r.distance*480).toFixed(1)+' '+topY(p[3]).toFixed(1)).join(' ')
+ shape(profile,'path',{d:path+' L480 80 L0 80Z',fill:'#1c4b5e'})
+ shape(profile,'path',{d:path,fill:'none',stroke:'#87dfed','stroke-width':2})
+ trace=shape(profile,'line',{y2:80,stroke:'#dcff3c','stroke-width':3.5})
+ tracing()
+ const values=el('readings')
+ values.replaceChildren()
+ const recorded=r.test.length>0
+ const times=recorded?r.test:r.seconds
+ for(const [v,l]of [[clock(times[0]),'Run · '+guide.speed[0]+' m/s'],[clock(times[1]),'Sprint · '+guide.speed[1]+' m/s'],[(r.distance/1000).toFixed(2)+' km','Dry route']]){
+    const col=make(values,'div')
+    make(col,'strong',v)
+    make(col,'small',l)
+ }
+ txt('climb','+'+r.climb+' m climb')
+ txt('direction',dir(r))
+ txt('testType',recorded?'Timed with the Unreal movement controller':'Estimated from traversable distance and speed')
+ const range=k=>[Math.min,Math.max].map(f=>clock(f(...guide.routes.map(q=>q.seconds[k])))).join('–')
+ txt('budget','All 12 crossings fall within 10–15 minutes. Running takes '+range(0)+' and sprinting '+range(1)+'. Four routes were also driven at both speeds. These times exclude fights, looting and detours.')
+}
+function openPhoto(kind){
+ const im=el(kind==='tour'?'scene':'bed')
+ lightMode=kind
+ el('big').src=im.src
+ el('big').alt=im.alt
+ txt('lbTitle',im.alt)
+ if(!el('lightbox').open)el('lightbox').showModal()
+}
+function turn(d){
+ if(lightMode==='bed'){
+    const menu=el('groundSelect')
+    menu.selectedIndex=(menu.selectedIndex+d+menu.length)%menu.length
+    showGround(menu.value)
+    openPhoto('bed')
+ }else if(layer==='shore'){
+    pick(selected+d)
+    openPhoto('tour')
+ }else showPhoto(photo+d)
+}
+el('zoom').onclick=()=>openPhoto('tour')
+el('bedZoom').onclick=()=>openPhoto('bed')
+el('close').onclick=()=>el('lightbox').close()
+el('lbPrev').onclick=()=>turn(-1)
+el('lbNext').onclick=()=>turn(1)
+el('lightbox').onclick=e=>{
+ if(e.target===e.currentTarget){
+    const b=el('lightbox').getBoundingClientRect()
+    if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.currentTarget.close()
+ }
+}
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight'].includes(e.key))return
+ const d=e.key==='ArrowRight'?1:-1
+ if(el('lightbox').open)turn(d)
+ else if(!['INPUT','SELECT','VIDEO'].includes(e.target.tagName)&&window.scrollY<el('chart').getBoundingClientRect().height*.65)pick(selected+d)
+})
+
+
+function showGround(code){
+ const example=guide.samplesGround.find(e=>e.name===code)
+ el('groundSelect').value=code
+ buttons('compare',b=>pressed(b,(b.dataset.display==='tiled')===repeat))
+ buttons('biomes',(b,i)=>pressed(b,guide.names[i]===code))
+ const bed=el('bed')
+ bed.src=ext('Bed'+code+(repeat?'Repeat':''))
+ bed.alt=groundTitle(code)+(repeat?' · deliberately tiled comparison':' · Unreal capture')
+ txt('bedKind',repeat?'Repeated 2 m square':'Actual playable terrain')
+ txt('groundCopy',repeat?'The same patch repeated in a grid. The rings of vegetation and changes in colour line up in rows. Switch back to see the painted island.':'One continuous painting covers the island. Smaller strokes turn and overlap according to the local wind. Their position, angle and scale vary across the surface.')
+ txt('realScore',example.correlation.toFixed(3))
+ txt('fakeScore',example.control.toFixed(3))
+}
+for(const r of guide.samplesGround)make(el('groundSelect'),'option',groundTitle(r.name)).value=r.name
+guide.names.forEach((k,i)=>{
+ const b=make(el('biomes'),'button')
+ b.title=field(i)
+ b.setAttribute('aria-label',field(i))
+ image(b,ext('Bed'+k),'')
+ b.onclick=()=>showGround(k)
+})
+el('groundSelect').onchange=e=>showGround(e.target.value)
+buttons('compare',b=>b.onclick=()=>{repeat=b.dataset.display==='tiled';showGround(el('groundSelect').value)})
+const peak=Math.max(...guide.samplesGround.map(r=>r.correlation))
+txt('summary','Across the eight biomes and fourteen joins, the strongest repeated patch scored '+peak.toFixed(3)+' out of 1. The lower the score, the less similar the displaced patches are.')
+showGround('Tea')
+const movie=el('movie')
+const filmTitles={Loft:'Cider',Strike:'Sol',Arms:'Sumi',Dash:'Dash',Chest:'Chest opening'}
+let showing='',ticks=[],shownTick=-1,videoFrame
+function command(key,verb){
+ el(key).setAttribute('aria-label',verb)
+ el(key).title=verb
+}
+function audioState(){
+ command('sound',movie.muted?'Unmute':'Mute')
+ el('soundIcon').setAttribute('d',movie.muted?'M13 7l5 6M18 7l-5 6':'M13 7q3 3 0 6M15 4q6 6 0 12')
+}
+function transport(){
+ command('roll',movie.paused?'Play':'Pause')
+ el('rollIcon').setAttribute('d',movie.paused?'M5 3v14l12-7Z':'M4 3h4v14H4ZM12 3h4v14h-4Z')
+}
+function locateFrame(frame){
+ const r=guide.films[showing]
+ movie.pause()
+ movie.currentTime=(frame+.24)/r.hz
+ applyTime(movie.currentTime)
+}
+function toggleRoll(){
+ if(movie.paused)movie.play().catch(transport)
+ else movie.pause()
+}
+el('roll').onclick=movie.onclick=toggleRoll
+el('sound').onclick=()=>{movie.muted=!movie.muted}
+el('slow').onchange=e=>{movie.playbackRate=movie.defaultPlaybackRate=+e.target.value}
+el('frames').oninput=e=>locateFrame(+e.target.value)
+movie.addEventListener('loadedmetadata',()=>{movie.playbackRate=+el('slow').value})
+movie.addEventListener('volumechange',audioState)
+movie.addEventListener('play',transport)
+movie.addEventListener('pause',transport)
+movie.controls=false
+movie.style.cursor='pointer'
+el('bench').hidden=false
+function applyTime(seconds){
+ const r=guide.films[showing]
+ if(!r)return
+ const frame=Math.min(r.frames-1,Math.max(0,Math.floor((seconds||0)*r.hz+.01)))
+ el('frames').value=frame
+ const label=(frame/r.hz).toFixed(2)+' s'
+ txt('elapsed',label)
+ el('frames').setAttribute('aria-valuetext','Frame '+(frame+1)+' of '+r.frames+', '+label)
+ let j=0
+ while(j+1<ticks.length&&ticks[j+1].frame<=frame)j++
+ if(j===shownTick)return
+ shownTick=j
+ buttons('impactRail',(b,n)=>pressed(b,j===n))
+ if(r.hp){
+   const left=ticks[j].hp
+   txt('condition',left>0?left+' / '+r.hp+' HP':'Broken')
+   el('healthFill').style.width=(100*left/r.hp)+'%'
+   el('integrity').toggleAttribute('data-hurt',left<r.hp)
+   el('integrity').toggleAttribute('data-broken',left===0)
+ }
+}
+function watch(){
+ const key=showing
+ videoFrame=movie.requestVideoFrameCallback((t,m)=>{
+   if(key!==showing)return
+   applyTime(m.mediaTime)
+   if(!movie.paused)watch()
+ })
+}
+movie.addEventListener('play',()=>{
+ if(movie.requestVideoFrameCallback){
+  if(videoFrame!=null)movie.cancelVideoFrameCallback(videoFrame)
+  watch()
+ }
+})
+movie.addEventListener('timeupdate',()=>{
+ if(movie.paused||!movie.requestVideoFrameCallback)applyTime(movie.currentTime)
+})
+movie.addEventListener('seeked',()=>applyTime(movie.currentTime))
+function film(key,play=true){
+ const v=movie,r=guide.films[key]
+ buttons('films',b=>pressed(b,b.dataset.film===key))
+ const link=el('movieLink')
+ link.href='Island/'+key+'.mp4'
+ if(videoFrame!=null)v.cancelVideoFrameCallback(videoFrame)
+ videoFrame=undefined
+ showing=key
+ el('frames').max=r.frames-1
+ shownTick=-1
+ const floor=!!r.fall
+ txt('cue',filmTitles[key]+'  ·  '+r.hz+' fps  ·  Unreal audio')
+ el('integrity').hidden=!r.hp
+ txt('boardName',floor?'Floor':'Wall')
+ const action=floor?'Break the floor underfoot':r.hp?'Two swings through timber':'Listen for the latch'
+ txt('blowHeading',action)
+ v.setAttribute('aria-label',filmTitles[key]+' in the workshop. '+action)
+ const story=floor?
+    'The workshop loft starts at '+r.hp+' HP. The third hit breaks it. Cider lands first, then the chest drops the full '+(r.fall.chest.height_cm/100).toFixed(2)+' metres in '+r.fall.chest.duration.toFixed(2)+' seconds. Pause on either landing below the film.':
+    r.hp?'Watch '+filmTitles[key]+' swing at the same '+r.hp+' HP timber wall. The first strike leaves '+r.attacks[0].remaining_hp+' HP. Select a hit below the film to freeze the moment of contact.':
+    'Every room has a fixed spot where a chest can appear. In this workshop the lower chest sits beneath the loft. Stop on the latch and press play to see the loot spill onto the floor.'
+ txt('blowStory',story)
+ ticks=[{frame:0,title:'Start',hp:r.hp}]
+ for(const [i,c] of r.attacks.entries()){
+   const title=c.cue==='Coffer'?'Open':c.remaining_hp===0?'Break':'Hit '+(i+1)
+   ticks.push({frame:c.frame,title,hp:c.remaining_hp})
+ }
+ if(floor){
+   ticks.push({frame:r.fall.player.landing_frame,title:'Cider lands',hp:0})
+   ticks.push({frame:r.fall.chest.landing_frame,title:'Chest lands',hp:0})
+   ticks.sort((a,b)=>a.frame-b.frame)
+ }
+ const rail=el('impactRail')
+ rail.replaceChildren()
+ for(const mark of ticks){
+   const b=make(rail,'button',mark.title)
+   b.dataset.frame=mark.frame
+   if(mark.frame)make(b,'small',(mark.frame/r.hz).toFixed(2)+'s')
+   b.onclick=()=>locateFrame(mark.frame)
+ }
+ applyTime(0)
+ if(play){
+    v.src=link.href
+    v.play().catch(()=>{})
+ }
+}
+buttons('films',b=>b.onclick=()=>film(b.dataset.film))
+film('Loft',false)
+function start(){
+ let [mode,index]=location.hash.slice(1).split('/')
+ if(!layers.includes(mode))mode='towns'
+ const n=Number(index)
+ view(mode,Number.isInteger(n)&&n>0&&n<=guide[mode].length?n-1:0,false)
+}
+window.addEventListener('hashchange',()=>{
+ if(layers.includes(location.hash.slice(1).split('/')[0]))start()
+})
+start()
+</script>
+</body>
+</html>

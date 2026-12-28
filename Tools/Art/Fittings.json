@@ -1,0 +1,97 @@
+[
+  {
+    "actor": "sol",
+    "clip": "run",
+    "angle": 64,
+    "arc": -53,
+    "view": "main",
+    "count": 136,
+    "zoom": 0.96
+  },
+  {
+    "actor": "sol",
+    "clip": "rifle",
+    "angle": 32,
+    "arc": 55,
+    "view": "main",
+    "count": 157,
+    "zoom": 1,
+    "at": 0.85
+  },
+  {
+    "actor": "sumi_meshy",
+    "clip": "walk",
+    "angle": -65,
+    "arc": 82,
+    "view": "main",
+    "count": 149,
+    "zoom": 0.94
+  },
+  {
+    "actor": "sumi_meshy",
+    "clip": "smg",
+    "angle": 80,
+    "arc": -50,
+    "view": "main",
+    "count": 188,
+    "at": 0.6,
+    "zoom": 0.924
+  },
+  {
+    "actor": "dash",
+    "clip": "run",
+    "angle": 123,
+    "arc": -80,
+    "view": "main",
+    "count": 135,
+    "zoom": 0.962
+  },
+  {
+    "actor": "dash",
+    "clip": "shotgun",
+    "angle": 61,
+    "arc": -49,
+    "view": "main",
+    "count": 152,
+    "at": 0.94,
+    "zoom": 0.95
+  },
+  {
+    "actor": "kite_meshy",
+    "clip": "sprint",
+    "angle": -115,
+    "arc": 110,
+    "pitch": 8,
+    "view": "main",
+    "count": 162,
+    "zoom": 0.765
+  },
+  {
+    "actor": "kite_meshy",
+    "clip": "pistol",
+    "angle": 28,
+    "arc": 69,
+    "view": "main",
+    "count": 134,
+    "at": 0.95,
+    "zoom": 0.91
+  },
+  {
+    "actor": "kiko",
+    "clip": "carry_sniper",
+    "angle": 86,
+    "arc": -71,
+    "view": "main",
+    "count": 156,
+    "zoom": 0.95
+  },
+  {
+    "actor": "kiko",
+    "clip": "win",
+    "angle": 67,
+    "arc": -48,
+    "view": "main",
+    "count": 228,
+    "zoom": 0.91
+  }
+]

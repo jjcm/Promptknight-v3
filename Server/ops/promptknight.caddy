@@ -1,0 +1,11 @@
+# Begin PromptKnight managed site
+promptknight.fun {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:17490 {
+        header_up X-PK-IP {remote_host}
+    }
+}
+www.promptknight.fun, promptknight.non.io {
+    redir https://promptknight.fun{uri} 308
+}
+# End PromptKnight managed site

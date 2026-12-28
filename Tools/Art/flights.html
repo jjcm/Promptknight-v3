@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The drop · PromptKnight</title>
+<link rel="icon" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-weight:400}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700}
+@font-face{font-family:Display;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800}
+:root{color-scheme:dark;--sea:#081522;--ink:#f8fcff;--a:#82dbff;--b:#c3ff59;--pilot:#ffda68;--fire:#ff9167;--thin:#345065;--quiet:#b6cdde}
+*{box-sizing:border-box}body{margin:0;background:#07131e;color:var(--ink);font:14px/1.45 Reef,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1320px,97vw);margin:auto;padding:18px 14px 32px}h1,h2,p{margin:0}
+h1,h2,.total,output{font:800 48px/.98 Display,sans-serif;text-transform:uppercase;letter-spacing:.01em}
+h1{font-size:clamp(37px,4vw,54px)}h2{font-size:29px}a{color:var(--a);text-underline-offset:3px}a:hover{color:white}
+button,select{background:#152c40;color:var(--ink);border:1px solid var(--thin);font:700 14px Reef;line-height:1;height:39px;border-radius:7px;padding:0 12px;cursor:pointer}
+button:hover,select:hover{background:#20435f}button:focus-visible,select:focus-visible,a:focus-visible,.focus:focus-visible{outline:3px solid var(--pilot);outline-offset:3px}
+button:disabled{opacity:.5;cursor:default}
+.row,header,.legend,.run,.transport,.controls,footer,.pairs,.note{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;margin-bottom:17px}header p{margin-left:22px;border-left:1px solid var(--thin);padding-left:20px;max-width:360px;color:var(--quiet)}
+label,.small,.eyebrow,.total em,.place,.axis{font-size:11px;line-height:1.3;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--quiet)}
+label{display:grid;gap:5px;letter-spacing:.09em}label select{min-width:128px}
+.eyebrow{color:var(--a);margin-bottom:5px}
+.stage{display:grid;grid-template-columns:1fr 1fr 258px;gap:17px}
+article{position:relative;isolation:isolate;overflow:hidden;background:#103953;border-radius:14px;aspect-ratio:1;--accent:var(--a)}
+article:nth-child(2){--accent:var(--b)}
+canvas{display:block;width:100%;height:100%}
+article canvas{position:absolute;inset:0;cursor:crosshair;touch-action:manipulation}
+.run{position:absolute;inset:0 0 auto;pointer-events:none;align-items:flex-start;padding:14px 17px;justify-content:space-between;background:linear-gradient(180deg,#02111fe8,transparent)}
+.place{color:var(--accent);font-size:13px;letter-spacing:.07em;display:flex;gap:7px;align-items:center;line-height:25px;text-shadow:0 1px 4px #000}
+.place:before{content:'';width:9px;height:9px;background:currentColor;border-radius:50%}.total{text-align:right;color:var(--accent);font-size:40px;text-shadow:0 2px 5px #07131e}
+.total em{color:white;font-style:normal;margin-left:5px;letter-spacing:.07em}
+.detail{position:absolute;pointer-events:none;inset:auto 8px 11px;display:flex;align-items:center;justify-content:center;min-height:29px}
+.detail span{color:white;background:#03111ae6;border-radius:6px;padding:6px 10px;font-size:12px;line-height:1.2;font-weight:700}
+.detail span:empty{display:none}
+aside{display:flex;flex-direction:column;justify-content:space-between;gap:16px;padding:4px 0 0 4px}
+aside h2{margin:0 0 9px}aside .small{margin-top:4px;letter-spacing:.06em}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:9px 0;border-bottom:1px solid #1d3749;text-align:right;font-weight:700}
+th:first-child,td:first-child{text-align:left;color:var(--quiet);font-weight:400}
+th:nth-child(2),td:nth-child(2){color:var(--a)}th:nth-child(3),td:nth-child(3){color:var(--b)}
+th{font-size:11px;letter-spacing:.07em;text-transform:uppercase}
+.jump{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}.jump button{font-size:13px;height:34px;padding:0 9px}
+.desc{font-size:13px;color:var(--quiet);line-height:1.55}
+.legend{justify-content:center;gap:21px;padding:14px 0 7px;font-size:13px;color:var(--quiet)}
+.legend span{display:flex;align-items:center;gap:7px}.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;background:white}.legend .yellow{background:var(--pilot);border-radius:1px;transform:rotate(45deg)}.legend .firing{width:12px;height:12px;border:3px solid var(--fire);background:none}.legend .safe{background:transparent;border:1.5px dashed white;width:13px;height:13px}
+.legend button{background:none;border:none;color:var(--a);font-size:12px;line-height:1;padding:0;height:auto}
+.chart{position:relative;margin:0 8px 4px 22px;height:92px}.chart canvas{cursor:ew-resize;touch-action:none}
+.axis{position:absolute;left:-22px;pointer-events:none;font-size:10px;letter-spacing:.03em}.top{top:6px}.low{bottom:23px}
+.transport{justify-content:space-between;border-top:1px solid var(--thin);padding:12px 0 0}.controls{gap:8px}
+#play{min-width:96px;background:var(--b);color:#10240d;border:none}#play:hover{background:#e0ff94}
+output{font-size:29px;margin:0 2px 0 6px}
+.timer{color:#789cb3;white-space:nowrap}.timer b{font-weight:400;color:var(--quiet)}
+footer{border-top:1px solid var(--thin);margin-top:14px;padding-top:13px;justify-content:space-between;align-items:flex-start;color:var(--quiet);font-size:12px}
+footer p{max-width:72ch}footer a{white-space:nowrap;font-weight:bold}footer .row{gap:18px}
+@media(min-width:1011px) and (max-height:820px){main{width:min(97vw,calc(125vh + 220px));padding-top:10px}header{margin-bottom:11px}h1{font-size:40px}.chart{height:76px}aside{gap:10px}td,th{padding:6px 0}.legend{padding:10px 0 4px}}
+@media(max-width:1080px){.stage{grid-template-columns:1fr 1fr;gap:13px}aside{grid-column:1/-1;display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:center;order:3}header p{display:none}main{width:min(99vw,961px)}aside .desc{margin-top:4px}th,td{padding:6px 2px}.jump{margin-top:7px}.wrap{display:flex;flex-direction:column}.stage{display:contents}.pairs{display:grid;grid-template-columns:1fr 1fr;gap:12px}.legend{order:1}.playback{order:2}aside{margin-top:20px;border-top:1px solid var(--thin);padding:20px 0 0}}
+@media(min-width:1081px){.pairs{display:contents}}
+@media(max-width:670px){main{padding:13px 10px 23px;width:100%}header{gap:12px;align-items:flex-start;flex-wrap:wrap}header .controls{width:100%;display:grid;grid-template-columns:1fr 1fr}h1{font-size:39px}.eyebrow{font-size:10px;margin-bottom:2px}header label{font-size:10px}select{height:35px;padding:0 6px}label select{min-width:0;width:100%}
+.pairs{gap:6px}.run{padding:8px 8px;align-items:flex-start}.place{font-size:10px;line-height:1.6;gap:4px;letter-spacing:0}.place:before{width:6px;height:6px}.total{font-size:23px}.total em{font-size:8px;margin:0 0 0 3px;display:block}
+.legend{gap:9px;padding:12px 0 6px;font-size:11px;flex-wrap:wrap}.legend span{gap:4px}.legend button{font-size:11px}
+.detail{inset:auto 3px 2px}.detail span{font-size:10px;padding:4px 5px}.chart{height:83px;margin-right:5px}.timer{font-size:12px}
+aside{grid-template-columns:1fr;gap:12px;margin-top:14px;padding:14px 0 0}.jump button{flex:auto}.transport{gap:9px;flex-wrap:wrap;padding-top:10px}.transport .controls{gap:5px}
+output{font-size:25px;margin:0}button{font-size:13px;height:35px;padding:0 8px}#play{min-width:71px}
+article{border-radius:9px}footer{flex-direction:column;gap:11px}h2{font-size:25px}}
+@media(max-width:380px){.legend{gap:7px}header{margin-bottom:12px}.total em{display:none}.legend button{margin-left:4px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="row"><div><div class="eyebrow">PromptKnight &nbsp; / &nbsp; Lantern Shoals</div><h1>The drop</h1></div>
+<p>One island, 31 bots and a test pilot. Watch how the number of landing areas changes the first fights and the final circle.</p></div>
+<div class="controls"><label>Round<select id="seed" aria-label="Round seed"></select></label>
+<label>Compare with<select id="route" aria-label="Comparison landing areas"></select></label></div>
+</header>
+<div class="wrap">
+<div class="stage">
+<div class="pairs">
+<article><canvas id="a" aria-label="Five landing areas"></canvas>
+<div class="run"><span class="place">5 areas</span><span class="total"><b id="aliveA"></b><em>alive</em></span></div>
+<div class="detail"><span id="detailA"></span></div></article>
+<article><canvas id="b" aria-label="Wider landing pattern"></canvas>
+<div class="run"><span class="place" id="nameB"></span><span class="total"><b id="aliveB"></b><em>alive</em></span></div>
+<div class="detail"><span id="detailB"></span></div></article>
+</div>
+<aside>
+<section><h2>Field size</h2>
+<div class="small" id="scope"></div>
+<table aria-label="Median round statistics"><thead><tr><th>Time from drop</th><th>5 areas</th><th id="target"></th></tr></thead>
+<tbody id="numbers"></tbody></table></section>
+<section><p class="desc">Select a dot to follow a route. Drag the chart to seek. The lines show how many players remain in the two rounds above.</p>
+<div class="jump"><button data-t="0">Drop</button><button data-t="30">30s</button><button data-t="120">2m</button><button data-t="360">6m</button><button data-t="540">9m</button><button id="finale" title="When two remain in the right-hand match">Last two</button></div>
+</section>
+</aside>
+</div>
+<div class="legend"><span><i></i>Bot</span><span><i class="yellow"></i>Pilot</span><span><i class="firing"></i>Firing</span><span><i class="safe"></i>Next circle</span><button id="trails" aria-pressed="true">Hide trails</button></div>
+<div class="playback">
+<div class="chart"><span class="axis top">32</span><span class="axis low">1</span>
+<canvas class="focus" id="chart" role="slider" aria-label="Round time" tabindex="0" aria-valuemin="0" aria-valuenow="0"></canvas></div>
+<div class="transport"><div class="controls">
+<button id="play" aria-label="Play replay">▶ Play</button>
+<select id="rate" aria-label="Speed"><option>1×</option><option>4×</option><option selected>12×</option><option>24×</option><option>48×</option></select>
+<output id="clock">0:00</output><span class="timer"> / <b id="end">…</b></span></div>
+<div class="controls"><button id="back">−15s</button><button id="fwd">+15s</button>
+<button id="action">Next shot →</button></div>
+</div></div></div>
+<footer><p id="method">Recorded in Unreal at one sample per second. Movement between samples is interpolated. A ring marks a surviving player who fired in the preceding second. Quiet spells count the seconds without gunfire after the two-minute mark. Short exchanges can be missed.</p>
+<div class="row"><a href="Validation/Island/__REPORT__.json">Round data ↗</a><a href="Outing.html">Watch a match ↗</a></div>
+</footer>
+</main>
+<script>window.flightData=__META__</script>
+<script src="Flights/viewer.js"></script>
+</body></html>

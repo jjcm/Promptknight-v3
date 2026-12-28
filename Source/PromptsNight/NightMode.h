@@ -1,0 +1,71 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "NightBoarding.h"
+#include "NightMode.generated.h"
+
+struct FNightSlot;
+class ANightState;
+class ANightFighter;
+class ANightPilot;
+class ANightIsland;
+class ANightSupply;
+class ANightChest;
+class ANightBuggy;
+
+UCLASS()
+class ANightMode : public AGameModeBase
+{
+    GENERATED_BODY()
+public:
+    ANightMode();
+    virtual void BeginPlay() override;
+    virtual void Tick(float Dt) override;
+    virtual void PostLogin(APlayerController* NewPlayer) override;
+    virtual void Logout(AController* Exiting) override;
+    virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
+    virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage) override;
+    void Enroll(ANightPilot* Pilot,const FString& User,const FString& Alias,const FString& Skin,const FString& SkinLabel,bool Keeps);
+    void Synced(ANightPilot* Pilot,const FString& Key);
+    void Ready(ANightPilot* Pilot,bool Ready);
+    void Start(ANightPilot* Pilot,bool Training=false);
+    bool Visit(ANightPilot* Pilot,int Destination);
+    void Weather(ANightPilot* Pilot,bool Rain);
+    void Leave(ANightPilot* Pilot);
+    void Death(ANightFighter* Victim,ANightFighter* Attacker,int Cause);
+#if !UE_BUILD_SHIPPING
+    ANightSupply* TestParcel(FVector At,int Kind){return Supply(At,Kind);}
+#endif
+    void FormUp();
+    void ClearIsland();
+    void Drop();
+    void BroadcastSignal(ANightPilot& Source,FVector2D Point,bool Remove,bool Chosen);
+    void SetDrop(ANightPilot& Source,FVector2D Point,bool Reset);
+    void End();
+    void ResetField();
+    void Roster();
+    void SendPool();
+    bool CanShare(const FString& Key) const;
+    UPROPERTY(Transient) TObjectPtr<ANightState> Match;
+    UPROPERTY(Transient) TArray<TObjectPtr<ANightPilot>> Pilots;
+    UPROPERTY(Transient) TArray<TObjectPtr<ANightFighter>> Fighters;
+    UPROPERTY(Transient) TArray<TObjectPtr<ANightSupply>> Items;
+    UPROPERTY(Transient) TArray<TObjectPtr<ANightChest>> Chests;
+    UPROPERTY(Transient) TArray<TObjectPtr<ANightBuggy>> Motors;
+    TWeakObjectPtr<ANightBuggy> CourseCar;
+    TMap<FString,FString> Public;
+    bool Online=false;
+private:
+    int ReturnFort=1;
+    friend class ANightChest;
+    ANightSupply* Supply(FVector Spot,int Index,const FNightSlot* Recovered=nullptr);
+    void Scatter(ANightFighter& Player);
+    void Settle(ANightFighter* Player,int Place,const FString& By);
+    bool Reviewing=false;
+    float DamageIn=0,FinishIn=0,ProgressIn=0;
+    TArray<float> TideDebt;
+    FNightBoarding Boarding;
+    int32 Serial=0,RivalOffset=0;
+    double Heading=0.;
+    FRandomStream Random;
+};

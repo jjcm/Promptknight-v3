@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#061526">
+<link rel="icon" type="image/png" href="../Content/Ink/Brand.png">
+<link rel="preload" href="Island/Overview.webp" as="image">
+<title>On foot · Lantern Shoals · PromptKnight</title>
+<style>
+@font-face{font-family:Jet;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800;font-display:swap}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700;font-display:swap}
+:root{--bg:#071627;--deep:#04101e;--ink:#f6faff;--silver:#abc0d6;--cyan:#87dfed;--lime:#dcff3c;--stroke:#244459;--panel:#0e2439;--label:700 11px/1.3 Reef,system-ui,sans-serif;--title:800 28px/1 Jet,Impact,sans-serif;color-scheme:dark;font:400 15px/1.55 Reef,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box}
+body,h1,h2,h3,figure,p,button,ul{margin:0}
+body{background:radial-gradient(ellipse 72% 55% at 6% 4%,#17415d77,transparent 88%)}
+button,select,input,a{font:inherit;color:inherit}
+button,input,select{cursor:pointer}
+button,select{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;background:none;line-height:1.2;padding:0;border-radius:9px}
+a{text-decoration:none;color:var(--cyan)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid white;outline-offset:3px}
+button:hover,select:hover{background:#204664}
+button[aria-pressed=true]{color:var(--lime)}
+a:hover{color:white}
+svg{display:block;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:20px;height:20px;fill:none}
+main,nav>div,footer{width:min(1430px,94vw);margin:auto}
+nav{background:#051322e6;border-bottom:1px solid var(--stroke)}
+nav>div,header,.caps,.navlinks,.controller,.counter,.controls,.key,.head,.facts,footer{display:flex;align-items:center;gap:16px}
+nav>div,header,.head,.facts,footer{justify-content:space-between}
+nav>div{padding:12px 0}
+.navlinks{font-size:13px;font-weight:bold;gap:26px}
+.logo{display:flex;align-items:center;color:white;text-transform:uppercase;font:800 25px/1 Jet,Impact,sans-serif;gap:9px}
+.logo img{width:32px;height:32px;object-fit:contain}
+.caps{gap:9px;color:var(--cyan);font:var(--label);letter-spacing:.13em;text-transform:uppercase}
+header{padding:22px 0 18px}
+h1,h2,h3{font:var(--title);text-transform:uppercase}
+h1{font-size:clamp(40px,4.1vw,67px);letter-spacing:-.014em;display:flex;flex-wrap:wrap;gap:.14em;align-items:center;margin-top:3px}
+h1 svg{width:.72em;height:.72em;margin:0 .08em;color:var(--lime);stroke-width:2.5}
+h2{font-size:34px}
+.paging{display:flex;gap:10px;align-items:center}
+.paging button{width:41px;height:41px;border:1px solid #36536a}
+.paging output{font-variant-numeric:tabular-nums;font-size:14px;min-width:57px;text-align:center}
+.paging button:first-child svg{transform:rotate(180deg)}
+.player{display:grid;grid-template-columns:minmax(0,1fr) minmax(296px,25%);align-items:start;gap:22px}
+.film{overflow:hidden;min-width:0;border-radius:16px;background:var(--deep);box-shadow:0 12px 50px #0002}
+.film:fullscreen{display:flex;justify-content:center;flex-direction:column;border-radius:0;align-items:stretch;width:100%;height:100%}
+.film:fullscreen .view{flex:auto;min-height:0;aspect-ratio:auto}
+.film:fullscreen video{object-fit:contain}
+.view{position:relative;background:#030c18;aspect-ratio:16/9;cursor:pointer}
+video{display:block;width:100%;height:100%}
+.view video{position:absolute;inset:0}
+#cover{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#big{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#00112500 50%,#00112257 100%);pointer-events:none}
+#big>svg{width:76px;height:76px;padding:24px 22px 24px 27px;border-radius:50%;fill:#071627;background:var(--lime);stroke:none;box-shadow:0 6px 38px #00101f59}
+[hidden]{display:none!important}
+#cue{position:absolute;bottom:16px;left:18px;background:#031222df;border:1px solid #fff2;display:flex;align-items:center;padding:5px 13px 5px 6px;gap:9px;border-radius:999px;font-size:13px;font-weight:bold;pointer-events:none}
+#cue img{width:30px;height:30px;border-radius:50%;background:#22435d}
+#cue small{font-size:11px;font-weight:400;color:var(--silver);margin-left:3px}
+.controls{position:relative;display:block;padding:12px 16px 10px}
+.bar{position:relative;width:100%;height:26px;display:flex;align-items:center}
+#paint{height:10px;width:100%;border-radius:4px}
+#playhead{position:absolute;display:block;top:2px;height:22px;width:6px;background:white;box-shadow:0 0 0 2px #071829,0 1px 5px #0015;border-radius:5px;transform:translateX(-50%);pointer-events:none}
+#seek{position:absolute;inset:0;width:100%;height:100%;opacity:.001;margin:0}
+.bar:focus-within{outline:2px solid white;outline-offset:2px;border-radius:4px}
+#notch{position:absolute;transform:translateX(-50%);border:6px solid transparent;border-top-color:#fff;top:0;pointer-events:none}
+.controller{gap:5px;margin-top:3px}
+.controller button,.controller select{height:39px;padding:0 9px;font-size:13px}
+.controller select{background-color:var(--panel);border:0;max-width:78px}
+.controller svg{width:19px;height:19px}
+.controller .gap{flex:1}
+#play svg{fill:currentColor;stroke:none}
+#play{color:var(--lime)}
+#cross{width:auto;padding:0 12px;gap:8px;color:var(--cyan);border-color:var(--stroke);font-weight:700}
+#time{padding:0 5px;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--silver)}
+#note{font-size:13px;color:var(--silver);margin-top:10px;display:flex;align-items:baseline;gap:9px}
+#note:before{content:'';height:8px;width:8px;flex-shrink:0;border-radius:50%;background:var(--cyan)}
+#note a{white-space:nowrap}
+aside{min-width:0;display:grid;align-content:start;gap:16px}
+.map{aspect-ratio:1.06;overflow:hidden;position:relative;background:#063557;border-radius:14px;border:1px solid #28536a;isolation:isolate}
+.map>img,.map svg{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+.map .north{width:10%;height:auto;inset:13px 12px auto auto}
+.map .scale{width:13.8%;position:absolute;left:6%;bottom:6%;height:7px;border:2px solid white;color:white;border-top:none;font:var(--label);font-size:10px;text-align:center;white-space:nowrap;text-shadow:0 1px 4px #04101e}
+.scale span{position:absolute;bottom:9px;left:50%;transform:translateX(-50%)}
+.map svg{overflow:visible;pointer-events:none;stroke:none}
+.route{stroke:#07162a;stroke-width:27;fill:none}
+.highlight{stroke:white;stroke-width:12;fill:none}
+#scout{filter:drop-shadow(0 3px 10px #061627)}
+.map a{position:absolute;right:11px;bottom:11px;background:#021320dc;padding:5px 10px;border-radius:7px;font-size:12px;font-weight:bold;color:white}
+.map a:hover{color:var(--lime)}
+#zoommap{position:absolute;top:10px;left:10px;background:#061524e3;min-height:30px;padding:0 10px;color:white;font-size:12px;font-weight:bold;border:1px solid #fff3;border-radius:7px}
+#zoommap:hover,#zoommap:focus-visible{color:var(--lime)}
+#zoommap[aria-pressed=true]{color:var(--lime)}
+.map svg{stroke-linejoin:round}
+.side{background:var(--panel);border-radius:15px;border:1px solid var(--stroke);padding:16px 18px 13px}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-bottom:13px;border-bottom:1px solid var(--stroke);margin-bottom:13px}
+.facts strong{font:var(--title);font-size:clamp(25px,2vw,34px);font-variant-numeric:tabular-nums}
+.facts span{font-size:13px;color:var(--silver);padding-left:4px}
+.facts .caps{padding:0;font-size:10px;color:var(--silver);margin-bottom:5px}
+.head{font-size:14px;font-weight:700;color:white}
+#surface{margin-top:6px}
+.line{display:flex;justify-content:space-between;font-size:13px;gap:6px;padding-top:6px;align-items:center}
+.line span{margin-right:auto}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c);flex-shrink:0}
+.line b{font-variant-numeric:tabular-nums}
+.tally{height:5px;margin-top:4px;display:block;background:#203e55;border-radius:3px;overflow:hidden}
+.tally i{background:var(--c);display:block;height:100%;transform-origin:left}
+.sound{color:var(--silver);font-size:13px;margin:11px 0 0}
+.rail{margin-top:30px}
+.rail .head{margin-bottom:15px}
+.rail p{font-size:13px;font-weight:400;color:var(--silver)}
+#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(242px,1fr));gap:13px}
+.tile{position:relative;display:block;overflow:hidden;text-align:left;border:2px solid transparent;background:#0c2236;border-radius:12px}
+.tile img{width:100%;aspect-ratio:1.99;object-fit:cover;display:block}
+.tile[aria-current=true]{border-color:var(--lime)}
+.tile[aria-current=true] .num{background:var(--lime);color:#031425}
+.tile .num,.tile .clock{position:absolute;font:var(--label);letter-spacing:.04em;background:#031324df;padding:4px 6px;border-radius:5px;top:9px;left:9px}
+.tile .clock{left:auto;right:9px}
+.tile b{display:block;padding:11px 9px 12px;font-size:13px}
+.tile em{font-style:normal;margin:0 5px;color:var(--cyan)}
+details{font-size:14px;margin:27px 0 0;padding:19px 0;max-width:82ch;color:var(--silver)}
+summary{cursor:pointer;color:var(--ink);font-weight:bold}
+details p{margin-top:10px}
+footer{font-size:13px;color:var(--silver);border-top:1px solid var(--stroke);padding:20px 0 36px}
+@media(max-width:1200px){
+  .player{gap:16px;grid-template-columns:minmax(0,1fr) 264px}
+  .map{aspect-ratio:1.18}
+  .side{padding:13px 14px}
+  aside{gap:12px}
+  .sound{font-size:12px}
+  .controller button{padding:0 7px}
+  .facts{padding-bottom:11px;margin-bottom:9px}
+  .tally{height:4px}
+}
+@media(max-width:980px){
+  .player{display:block}
+  aside{grid-template-columns:245px 1fr;align-items:stretch;gap:16px;margin-top:17px}
+  .map{aspect-ratio:auto}
+  .side{padding:16px}
+  h1{font-size:clamp(32px,5.1vw,46px)}
+  .paging{gap:5px}
+  .paging button{width:36px;height:36px}
+  .paging output{font-size:13px;min-width:48px}
+  #tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tile b{font-size:12px;padding:9px 5px}
+}
+@media(max-width:735px){
+  main,nav>div,footer{width:93vw}
+  .navlinks{gap:14px;font-size:12px}
+  .logo{font-size:22px}
+  .logo img{width:27px;height:27px}
+  .caps{font-size:10px}
+  header{display:block;padding:19px 0 14px;position:relative}
+  h1{font-size:clamp(24px,6.45vw,39px);margin:13px 0 0;gap:.08em}
+  .paging{position:absolute;right:0;top:11px}
+  .paging button{width:32px;height:32px}
+  .paging svg{width:15px;height:15px}
+  .paging output{font-size:12px;min-width:44px}
+  #tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .film{border-radius:13px}
+  #big>svg{width:55px;height:55px;padding:17px 16px 17px 20px}
+  #cue{left:12px;bottom:10px;font-size:11px;gap:6px;padding:4px 10px 4px 5px}
+  #cue img{width:25px;height:25px}
+  .controls{padding:8px 10px}
+  .controller{gap:1px;justify-content:space-between}
+  .controller button{padding:0 6px}
+  #cross{padding:0 8px}
+  .controller button,.controller select{height:34px;font-size:12px}
+  .controller svg{width:17px;height:17px}
+  .controller select{max-width:67px;padding:0 2px}
+  #time{padding:0 3px;font-size:12px}
+  #note{font-size:12px}
+  aside{grid-template-columns:37% 1fr;gap:10px;margin-top:10px}
+  .side{padding:10px 13px}
+  .facts{gap:4px}
+  .facts strong{font-size:25px}
+  .line,.head{font-size:12px}
+  .map{min-height:170px}
+  .map .scale,.map .north{display:none}
+  .sound{display:none}
+  .rail{margin-top:22px}
+  .rail p{font-size:12px}
+  h2{font-size:27px}
+  .tile .clock,.tile .num{font-size:10px;top:5px}
+}
+@media(max-width:550px){
+ .navlinks a:last-child,#cue small,#cross svg,.rail p,.controller .step{display:none}
+ .paging button{width:30px;height:30px}
+ #cue{font-size:11px}
+ .controller .gap{flex:0}
+ #cross{height:30px}
+ #time,#cross{font-size:11px}
+ .controller select{width:53px}
+ .controller button{padding:0 4px}
+ .controller{gap:1px}
+ aside{grid-template-columns:35% minmax(0,1fr);gap:8px}
+ .side{padding:9px 10px}
+ .facts strong{font-size:23px}
+ .facts .caps{font-size:9px}
+ .facts span{font-size:11px}
+ .facts{margin-bottom:7px;padding-bottom:6px}
+ .map{min-height:155px;border-radius:12px}
+ .map a{font-size:10px;right:6px;bottom:6px;padding:4px 5px}
+ #zoommap{font-size:10px;left:5px;top:5px;padding:0 7px;min-height:24px}
+ .line{font-size:11px;gap:4px;padding-top:5px}
+ .dot{width:7px;height:7px}
+ .tile b{font-size:11px;min-height:45px;line-height:1.25}
+ .tile b em{margin:0 3px}
+ footer{flex-wrap:wrap;gap:9px 18px}
+ #tiles{gap:7px}
+}
+@media(max-width:369px){
+ .caps{letter-spacing:.07em}
+ h1{font-size:22px}
+ .controls{padding:6px}
+ .controller button{padding:0 3px}
+ #cross{padding:0 3px}
+ #time{font-size:10px}
+ .controller select{font-size:11px;width:49px}
+ .paging{gap:2px}.paging output{min-width:39px;font-size:11px}
+ .paging button{width:29px}
+ .facts strong{font-size:20px}
+ .facts .caps{font-size:8px}
+ .line{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0">
+ <defs>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12L13 19"/></symbol>
+  <symbol id="go" viewBox="0 0 24 24"><path d="M3 1L23 12 3 23Z"/></symbol>
+  <symbol id="hold" viewBox="0 0 24 24"><path d="M4 2H10V22H4ZM14 2H20V22H14Z"/></symbol>
+  <symbol id="loud" viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3ZM17 8Q21 12 17 16M20 4Q27 12 20 20"/></symbol>
+  <symbol id="quiet" viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3ZM17 9L23 15M17 15L23 9"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M9 3H3V9M15 3H21V9M3 15V21H9M15 21H21V15"/></symbol>
+  <symbol id="frame" viewBox="0 0 24 24"><path d="M5 4L15 12 5 20ZM19 4V20"/></symbol>
+  <symbol id="splice" viewBox="0 0 24 24"><path d="M3 12H21M12 3V21"/><circle cx="12" cy="12" r="7"/></symbol>
+ </defs>
+</svg>
+<nav><div>
+<a href="index.html" class="logo"><img src="../Content/Ink/Brand.png" alt="">PromptKnight</a>
+<div class="navlinks"><a href="Island.html">Island guide ↗</a><a href="Island.html#terrain">Ground test ↗</a></div>
+</div></nav>
+<main>
+<header id="top">
+ <div><div class="caps">Lantern Shoals &nbsp; / &nbsp; On foot</div>
+ <h1><span id="from"></span><svg aria-label="to"><use href="#arrow"/></svg><span id="to"></span></h1></div>
+ <div class="paging"><button id="prev" aria-label="Previous crossing"><svg><use href="#arrow"/></svg></button>
+ <output id="index"></output>
+ <button id="next" aria-label="Next crossing"><svg><use href="#arrow"/></svg></button></div>
+</header>
+<div class="player">
+ <div>
+  <div id="film" class="film">
+   <div id="view" class="view">
+    <video id="v" playsinline muted preload="metadata" aria-label="Continuous Unreal sprint"></video>
+    <img id="cover" alt="">
+    <div id="big"><svg><use href="#go"/></svg></div>
+    <div id="cue"><img alt="" id="actor"><span id="character"></span><small>Unreal Engine</small></div>
+   </div>
+   <div class="controls">
+    <div class="bar"><canvas id="paint" width="1200" height="5" aria-hidden="true"></canvas>
+    <i id="notch"></i><i id="playhead"></i>
+    <input id="seek" type="range" min="0" step="1" value="0" aria-label="Footage and terrain mixture"></div>
+    <div class="controller">
+     <button id="play" aria-label="Play"><svg><use href="#go"/></svg></button>
+     <button class="step" id="back" aria-label="Previous frame"><svg style="transform:rotate(180deg)"><use href="#frame"/></svg></button>
+     <button class="step" id="forth" aria-label="Next frame"><svg><use href="#frame"/></svg></button>
+     <output id="time"></output>
+     <div class="gap"></div>
+     <button id="cross"><svg><use href="#splice"/></svg>Equal mix</button>
+     <select id="rate" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+     <button id="volume" aria-label="Unmute"><svg><use href="#quiet"/></svg></button>
+     <button id="zoom" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
+    </div>
+   </div>
+  </div>
+  <p id="note">Scrub the colour strip to move along the route. Choose Equal mix to see where the two biomes meet.</p>
+ </div>
+ <aside>
+  <div class="map">
+    <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-label="Player position on the route">
+      <image x="0" y="0" width="1000" height="1000" href="Island/Overview.webp"/>
+      <path class="route" id="shadow"></path><path class="highlight" id="path"></path>
+      <g fill="#dcff3c" stroke="#071627" stroke-width="4"><circle id="firstpin"/><circle id="lastpin"/></g>
+      <g id="scout"><circle r="42" fill="#071627" stroke="#fff" stroke-width="4"/><path d="M0-29L21 22 0 12-21 22Z" fill="#dcff3c"/></g>
+    </svg>
+    <img class="north" src="Island/Pin10.png" alt="North is up">
+    <div class="scale"><span>500 m</span></div>
+    <button id="zoommap" aria-pressed="false">Zoom in</button>
+    <a id="toAtlas" href="Island.html">Ground profile ↗</a>
+  </div>
+  <div class="side">
+    <div class="facts">
+      <div><span class="caps">Distance</span><strong id="walk"></strong><span id="len"></span></div>
+      <div><span class="caps">Elevation</span><strong id="height"></strong><span>m</span></div>
+    </div>
+    <div class="head">Underfoot</div>
+    <div id="surface"></div>
+    <p class="sound" id="ear"></p>
+  </div>
+ </aside>
+</div>
+<section class="rail">
+ <div class="head"><h2>All crossings</h2><p id="count"></p></div>
+ <div id="tiles"></div>
+</section>
+<details>
+ <summary>How the runs were measured</summary>
+ <p id="method"></p>
+ <p>Each film follows one continuous sprint in Unreal. Ground colours in the timeline show which biomes contribute to the terrain, with the percentages sampled at the character’s feet. Elevation follows the terrain beneath the player. Some places pick up a third biome.</p>
+ <p>Equal mix stops at the closest recorded frame to an even split. The cameras use the same obstruction checks as a match, so the character can briefly disappear when a tree gets between the player and the camera.</p>
+ <p>Audio comes from the game mixer. The camera records ambient sound and the blend of materials chosen at each footstep. A step can land on a dirt path, stone or timber even where one biome dominates.</p>
+ <p>Press Space to play or pause. Step a frame with the comma and period keys. Use the left and right arrows to move five seconds and M to toggle sound.</p>
+ <p><a href="Validation/Island/Films.json">Film measurements ↗</a> &nbsp; <a href="Validation/Island/Traverse.json">All short routes ↗</a></p>
+</details>
+</main>
+<footer><a href="Island.html#terrain">Look for texture repeats ↗</a><a href="Rooms.html">Enter the buildings ↗</a><a href="index.html">Film room ↗</a></footer>
+<script>
+'use strict'
+const data=/*TRAILS*/
+const el=id=>document.getElementById(id),video=el('v')
+const swatches=['#a6ed64','#d1f7ff','#ff9fc8','#ff944f','#ffd277','#e4b245','#7ccdf9','#d9abff']
+const rgb=swatches.map(c=>[1,3,5].map(i=>parseInt(c.substring(i,i+2),16)))
+const pad=n=>String(n).padStart(2,'0')
+const time=t=>Math.floor(t/60)+':'+pad(Math.floor(t%60))
+const label=k=>data.fields[k]
+const sequence=data.runs
+let active=0,current=null,handles=[],mark=-1,generation=0,pending=null,closeMap=false
+const icons=(key,shape,word)=>{
+  const button=el(key)
+  button.querySelector('use').setAttribute('href','#'+shape)
+  button.setAttribute('aria-label',word)
+  button.title=word
+}
+const stops=sequence.map((r,i)=>{
+  const b=document.createElement('button')
+  b.className='tile'
+  b.innerHTML='<img alt="" loading="lazy" src="Walks/'+r.key+'Center.jpg"><span class="num">'+pad(i+1)+'</span><span class="clock">'+time(r.frames/r.hz)+'</span><b>'+label(r.pair[0])+'<em>→</em>'+label(r.pair[1])+'</b>'
+  b.onclick=()=>{go(i);el('top').scrollIntoView({block:'start',behavior:'instant'})}
+  el('tiles').appendChild(b)
+  return b
+})
+el('count').textContent=sequence.length+(sequence.length===1?' route · ':' routes · ')+(data.all.walkM/1000).toFixed(2)+' km · '+time(data.all.duration)+' on foot'
+el('method').textContent='Across '+data.all.coverage+' short tests, '+(data.all.coverage-data.all.cleared)+' routes were clear by running alone. A player with a mallet finished all '+data.all.coverage+'. These films use longer paths to show the approaches. Their '+data.all.frames.toLocaleString('en')+' frames were compared against the same terrain file the game reads.'
+const sums=(row,colors)=>Math.round(colors.reduce((s,k,i)=>s+k*row[2+i],0)/10000)
+function drawStrip(r){
+ const canvas=el('paint'),ctx=canvas.getContext('2d')
+ const colors=[0,1,2].map(channel=>rgb.map(shade=>shade[channel]))
+ for(let x=0;x<canvas.width;x++){
+  const row=r.rows[Math.round((r.frames-1)*x/(canvas.width-1))]
+  ctx.fillStyle='rgb('+colors.map(c=>sums(row,c)).join(',')+')'
+  ctx.fillRect(x,0,1,canvas.height)
+ }
+ el('notch').style.left=100*r.joinFrame/(r.frames-1)+'%'
+}
+function axis(r){
+ const points=r.points.map(p=>p.map(v=>v*1000))
+ const d='M'+points.map(p=>p.join(',')).join(' L')
+ for(const key of ['path','shadow'])el(key).setAttribute('d',d)
+ const a=points[0],b=points[points.length-1]
+ const angle=Math.atan2(b[0]-a[0],a[1]-b[1])*180/Math.PI
+ // Keep the trail in frame even when mobile crops the sides of the map.
+ const svg=el('scout').ownerSVGElement
+ const rect=svg.getBoundingClientRect()
+ const ratio=rect.width/(rect.height||1)
+ const factor=closeMap?3.4:1
+ const mx=Math.min(1,ratio)/factor,my=Math.min(1,1/ratio)/factor
+ const lock=(p,s)=>Math.min(1000-500*s,Math.max(500*s,p))
+ const x=lock(.5*(a[0]+b[0]),mx),y=lock(.5*(a[1]+b[1]),my)
+ const rule=svg.parentElement.querySelector('.scale')
+ const bar=closeMap?150:500
+ rule.style.width=100*bar/(3840*mx)+'%'
+ rule.firstElementChild.textContent=bar+' m'
+ for(const [pin,q] of [[el('firstpin'),a],[el('lastpin'),b]]){
+  pin.setAttribute('cx',q[0])
+  pin.setAttribute('cy',q[1])
+  pin.setAttribute('r',12/factor)
+  pin.setAttribute('stroke-width',4/factor)
+ }
+ el('path').style.strokeWidth=9/factor
+ el('shadow').style.strokeWidth=18/factor
+ svg.setAttribute('viewBox',[x-500*mx,y-500*my,1000*mx,1000*my].join(' '))
+ r.bearing=angle
+ r.iconScale=.61/factor
+ if(mark>=0){const f=mark;mark=-1;update(f)}
+}
+function update(f){
+ if(!current)return
+ const r=current
+ f=Math.min(r.frames-1,Math.max(0,Math.floor(f)))
+ if(f===mark)return
+ mark=f
+ const row=r.rows[f]
+ el('seek').value=f
+ el('playhead').style.left=100*f/(r.frames-1)+'%'
+ el('time').textContent=time(f/r.hz)+' / '+time(r.frames/r.hz)
+ el('walk').textContent=(row[0]/100).toFixed(1)
+ el('height').textContent=(row[1]/100).toFixed(1)
+ el('seek').setAttribute('aria-valuetext',time(f/r.hz)+' at '+Math.round(row[0]/100)+' metres')
+ for(const item of handles){
+  const q=row[item.k+2]
+  item.bar.style.transform='scaleX('+q/10000+')'
+  item.text.textContent=(q/100).toFixed(1)+'%'
+ }
+ const p=Math.floor(f/6),lo=r.points[p],hi=r.points[p+1]||lo
+ const step=Math.min(6,r.frames-6*p)
+ const xy=lo.map((v,i)=>1000*(v+(hi[i]-v)*(f%6)/step))
+ el('scout').setAttribute('transform','translate('+xy.join(' ')+') rotate('+r.bearing+') scale('+r.iconScale+')')
+}
+function watch(token){
+ if(generation!==token||video.paused||video.ended)return
+ if('requestVideoFrameCallback'in video){
+  video.requestVideoFrameCallback((t,frame)=>{
+   if(generation!==token||video.paused)return
+   update(Math.round(frame.mediaTime*current.hz))
+   watch(token)
+  })
+ }else requestAnimationFrame(()=>{
+  if(generation!==token||video.paused)return
+  update(video.currentTime*current.hz)
+  watch(token)
+ })
+}
+function go(i,write=true){
+ video.pause()
+ generation++
+ active=(i+sequence.length)%sequence.length
+ const r=current=sequence[active]
+ mark=-1
+ pending=null
+ video.defaultPlaybackRate=Number(el('rate').value)
+ const link=el('toAtlas')
+ link.href=link.href.split('#')[0]+'#bridges/'+r.atlasIndex
+ video.src='Walks/'+r.key+'.mp4'
+ video.load()
+ el('cover').src='Walks/'+r.key+'Start.jpg'
+ el('cover').hidden=false
+ el('big').hidden=false
+ el('cue').hidden=false
+ el('actor').src='../Content/Ink/'+r.actor+'.png'
+ el('character').textContent=r.character
+ el('index').textContent=pad(active+1)+' / '+pad(sequence.length)
+ el('from').textContent=label(r.pair[0])
+ el('to').textContent=label(r.pair[1])
+ document.title=el('from').textContent+' → '+el('to').textContent+' · PromptKnight'
+ video.setAttribute('aria-label',r.character+' from '+el('from').textContent+' to '+el('to').textContent)
+ el('len').textContent='/ '+Math.round(r.walkM)+' m'
+ el('seek').max=r.frames-1
+ el('surface').replaceChildren()
+ const keys=r.pair.concat(data.fields.map((_,k)=>k).filter(k=>!r.pair.includes(k)&&r.rows.some(row=>row[k+2]>=25)))
+ handles=keys.map(k=>{
+   const line=document.createElement('div')
+   line.style.setProperty('--c',swatches[k])
+   line.innerHTML='<div class="line"><i class="dot"></i><span>'+label(k)+'</span><b></b></div><div class="tally"><i></i></div>'
+   el('surface').appendChild(line)
+   return {k,bar:line.querySelector('.tally i'),text:line.querySelector('b')}
+ })
+ el('ear').textContent=r.audio.mixedSteps?
+ r.audio.mixedSteps+' of '+r.audio.steps+' footsteps blend two ground sounds. Unmute to hear the change.':
+ 'Unmute to hear the footsteps and the ambient sound change along this route.'
+ for(let k=0;k<stops.length;k++)stops[k].setAttribute('aria-current',k===active?'true':'false')
+ axis(r)
+ drawStrip(r)
+ update(0)
+ if(write)history.replaceState(null,'','#'+r.key)
+}
+function seek(frame){
+  video.pause()
+  const f=Math.min(current.frames-1,Math.max(0,Math.round(frame)))
+  el('big').hidden=true
+  el('cover').hidden=true
+  pending=f
+  if(video.readyState>0){
+    video.currentTime=(f+.1)/current.hz
+    pending=null
+  }
+  update(f)
+}
+function toggle(){
+ if(!video.paused){video.pause();return}
+ if(video.ended || mark>=current.frames-1)seek(0)
+ video.play().catch(e=>{if(e.name!=='AbortError')el('note').textContent='Playback failed. Open the original file in a browser that supports H.264.'})
+}
+function audio(){
+ video.muted=!video.muted
+ icons('volume',video.muted?'quiet':'loud',video.muted?'Unmute':'Mute')
+}
+video.onloadedmetadata=()=>{
+ video.playbackRate=Number(el('rate').value)
+ if(pending!==null)seek(pending)
+}
+video.onseeked=()=>{if(!video.seeking&&pending===null)update((video.currentTime+.00001)*current.hz)}
+video.onplay=()=>{
+ icons('play','hold','Pause')
+ el('cover').hidden=true
+ el('big').hidden=true
+ el('cue').hidden=true
+ watch(++generation)
+}
+video.onpause=()=>{if(video.paused){icons('play','go','Play');generation++}}
+video.onended=()=>{el('big').hidden=false;update(current.frames-1)}
+el('prev').onclick=()=>go(active-1)
+el('next').onclick=()=>go(active+1)
+el('play').onclick=el('view').onclick=toggle
+el('back').onclick=()=>seek(mark-1)
+el('forth').onclick=()=>seek(mark+1)
+el('volume').onclick=audio
+el('zoommap').onclick=()=>{closeMap=!closeMap;el('zoommap').textContent=closeMap?'Zoom out':'Zoom in';el('zoommap').setAttribute('aria-pressed',String(closeMap));axis(current)}
+el('cross').onclick=()=>seek(current.joinFrame)
+el('seek').oninput=e=>seek(Number(e.target.value))
+el('rate').onchange=e=>{video.playbackRate=Number(e.target.value)}
+el('zoom').onclick=async()=>{
+ if(document.fullscreenElement)await document.exitFullscreen()
+ else if(el('film').requestFullscreen)await el('film').requestFullscreen()
+ else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen()
+}
+if(!el('film').requestFullscreen&&!video.webkitEnterFullscreen)el('zoom').hidden=true
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('button,select,input,a,summary')||e.ctrlKey||e.metaKey||e.altKey)return
+ const keys={' ':toggle,m:audio,ArrowRight:()=>seek(mark+5*current.hz),ArrowLeft:()=>seek(mark-5*current.hz),
+             ',':()=>seek(mark-1),'.':()=>seek(mark+1),Home:()=>seek(0),End:()=>seek(current.frames-1)}
+ const handler=keys[e.key]
+ if(handler){e.preventDefault();handler()}
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)video.pause()})
+function route(){go(Math.max(0,sequence.findIndex(d=>d.key.toLowerCase()===location.hash.slice(1).toLowerCase())),false)}
+window.addEventListener('hashchange',route)
+route()
+if('ResizeObserver'in window)new ResizeObserver(()=>axis(current)).observe(el('scout').ownerSVGElement)
+</script>
+</body>
+</html>

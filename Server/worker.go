@@ -1,0 +1,221 @@
+package main
+
+import (
+	"bytes"
+	"compress/zlib"
+	"database/sql"
+	"encoding/binary"
+	"errors"
+	"image/png"
+	"io"
+	"math"
+	"net/http"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+type workerAction func(http.ResponseWriter, *http.Request, string)
+
+func (s *server) worker(f workerAction) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		lane := ""
+		a := r.Header.Get("Authorization")
+		if len(s.cfg.FreeKey) >= 32 && equal(a, "Bearer "+s.cfg.FreeKey) {
+			lane = "free"
+		}
+		if len(s.cfg.RapidKey) >= 32 && equal(a, "Bearer "+s.cfg.RapidKey) {
+			lane = "rapid"
+		}
+		if lane == "" {
+			problem(w, 403, "Worker authorization required.")
+			return
+		}
+		if _, err := s.db.Exec("INSERT INTO workers(lane,seen) VALUES(?,?) ON CONFLICT(lane) DO UPDATE SET seen=excluded.seen", lane, s.sec()); err != nil {
+			internal(w, err)
+			return
+		}
+		f(w, r, lane)
+	}
+}
+func (s *server) claim(w http.ResponseWriter, r *http.Request, lane string) {
+	var q struct{ ID, Lease string }
+	if !parse(w, r, &q, 512) {
+		return
+	}
+	secret := id(32)
+	var key, prompt, rig string
+	var ref []byte
+	now := s.sec()
+	var row *sql.Row
+	// The claim is one SQL statement. A second poller cannot claim the same skin.
+	if q.ID != "" && validID(q.Lease, 64) {
+		secret = q.Lease
+		row = s.db.QueryRow(`UPDATE skins SET expires=? WHERE lane=? AND state='working'
+   AND id=? AND lease=? AND expires>? RETURNING id,prompt,rig,reference`, now+180, lane, q.ID, hash(secret), now)
+	} else {
+		row = s.db.QueryRow(`UPDATE skins SET state='working',began=?,lease=?,expires=?,progress=0,remaining=0,
+   touched=?,attempts=attempts+1,label='Preparing your character'
+   WHERE seq=(SELECT seq FROM skins WHERE lane=? AND state='queued' ORDER BY queued,seq LIMIT 1)
+   AND NOT EXISTS (SELECT 1 FROM skins WHERE lane=? AND state='working')
+   RETURNING id,prompt,rig,reference`, now, hash(secret), now+180, now, lane, lane)
+	}
+	e := row.Scan(&key, &prompt, &rig, &ref)
+	if errors.Is(e, sql.ErrNoRows) {
+		ok(w, obj{"job": nil, "poll": 12})
+		return
+	}
+	if e != nil {
+		internal(w, e)
+		return
+	}
+	ok(w, obj{"job": obj{"id": key, "prompt": prompt, "rig": rig, "reference": ref, "lease": secret, "lane": lane}, "poll": 12})
+}
+func cleanText(v string, n int) string {
+	v = strings.Join(strings.Fields(v), " ")
+	if utf8.RuneCountInString(v) > n || strings.IndexFunc(v, unicode.IsControl) >= 0 {
+		return ""
+	}
+	return v
+}
+func (s *server) heartbeat(w http.ResponseWriter, r *http.Request, lane string) {
+	var q struct {
+		ID, Lease, State, Title, Message string
+		Progress                         float64
+		Seconds                          int
+	}
+	if !parse(w, r, &q, 2048) {
+		return
+	}
+	if !validID(q.Lease, 64) || q.Seconds < 0 || q.Seconds > 86400 || math.IsNaN(q.Progress) || q.Progress < 0 || q.Progress > 1 {
+		bad(w, "Invalid progress.")
+		return
+	}
+	now := s.sec()
+	secret := hash(q.Lease)
+	var result sql.Result
+	var e error
+	switch q.State {
+	case "working":
+		result, e = s.db.Exec(`UPDATE skins SET progress=?,remaining=?,label=?,touched=?,expires=?
+   WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>?`, q.Progress, q.Seconds, cleanText(q.Message, 155), now, now+180, q.ID, lane, secret, now)
+	case "ready":
+		title := cleanText(q.Title, 32)
+		if title == "" {
+			bad(w, "Invalid skin title.")
+			return
+		}
+		result, e = s.db.Exec(`UPDATE skins SET state='ready',title=?,progress=1,reference=NULL,label='Ready to play',finished=?
+   WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>? AND length(bundle)=64 AND length(portrait)=64`, title, now, q.ID, lane, secret, now)
+	case "failed":
+		reason := "Couldn’t fit this character. Try a different prompt or reference."
+		if lane == "rapid" {
+			reason = "Generation failed. A refund is pending."
+		}
+		result, e = s.db.Exec(`UPDATE skins SET state='failed',label=?,reference=NULL,finished=?
+   WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>?`, reason, now, q.ID, lane, secret, now)
+	default:
+		bad(w, "Invalid worker state.")
+		return
+	}
+	if e != nil {
+		internal(w, e)
+		return
+	}
+	if n, _ := result.RowsAffected(); n != 1 {
+		var saved string
+		if s.db.QueryRow("SELECT state FROM skins WHERE id=? AND lane=? AND lease=?", q.ID, lane, secret).Scan(&saved) != nil || saved != q.State || q.State == "working" {
+			problem(w, 409, "Inactive lease or incomplete uploads.")
+			return
+		}
+	}
+	ok(w, obj{"ok": true})
+}
+
+// The trusted worker uploads only the game's compressed skin format, never
+// game code or arbitrary files. Unreal validates all mesh and track data again.
+func validSkin(key string, raw []byte) bool {
+	if len(raw) < 1024 || len(key) != 33 || (string(raw[:4]) != "PNS5" && string(raw[:4]) != "PNS6" && string(raw[:4]) != "PNS7") {
+		return false
+	}
+	n := int64(binary.LittleEndian.Uint32(raw[4:8]))
+	if n < 1024 || n > 80<<20 {
+		return false
+	}
+	src := bytes.NewReader(raw[8:])
+	z, e := zlib.NewReader(src)
+	if e != nil {
+		return false
+	}
+	defer z.Close()
+	var head [37]byte
+	if _, e := io.ReadFull(z, head[:]); e != nil || binary.LittleEndian.Uint32(head[:4]) != 33 || string(head[4:]) != key {
+		return false
+	}
+	rest, e := io.Copy(io.Discard, io.LimitReader(z, n-36))
+	return e == nil && rest+37 == n && src.Len() == 0
+}
+func (s *server) upload(w http.ResponseWriter, r *http.Request, lane string) {
+	key, kind := r.PathValue("id"), r.PathValue("kind")
+	cap := int64(2 << 20)
+	if kind == "skin" {
+		cap = 44 << 20
+	} else if kind != "portrait" {
+		bad(w, "Invalid asset.")
+		return
+	}
+	secret := hash(r.Header.Get("X-PK-Lease"))
+	var one int
+	if s.db.QueryRow("SELECT 1 FROM skins WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>?", key, lane, secret, s.sec()).Scan(&one) != nil {
+		problem(w, 409, "Inactive lease.")
+		return
+	}
+	raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, cap))
+	if e != nil {
+		bad(w, "Oversized asset.")
+		return
+	}
+	suffix := ".png"
+	if kind == "skin" {
+		if !validSkin(key, raw) {
+			bad(w, "Invalid game bundle.")
+			return
+		}
+		suffix = ".pns"
+	} else {
+		cfg, e := png.DecodeConfig(bytes.NewReader(raw))
+		if e != nil || cfg.Width > 2048 || cfg.Height > 2048 || cfg.Width < 16 || cfg.Height < 16 {
+			bad(w, "Invalid portrait.")
+			return
+		}
+		if _, e = png.Decode(bytes.NewReader(raw)); e != nil {
+			bad(w, "Unreadable portrait.")
+			return
+		}
+	}
+	sha := digest(raw)
+	resp, e := s.store(r.Context(), "PUT", kind+"/"+sha+suffix, raw, "")
+	if e != nil {
+		problem(w, 502, "Storage unavailable.")
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 201 {
+		problem(w, 502, "Storage rejected upload.")
+		return
+	}
+	set := "UPDATE skins SET portrait=?,expires=?"
+	if kind == "skin" {
+		set = "UPDATE skins SET bundle=?,expires=?"
+	}
+	res, e := s.db.Exec(set+" WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>?", sha, s.sec()+180, key, lane, secret, s.sec())
+	if e != nil {
+		internal(w, e)
+		return
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		problem(w, 409, "Inactive lease.")
+		return
+	}
+	ok(w, obj{"digest": sha})
+}

@@ -1,0 +1,40 @@
+"""Derive a silhouette from single-subject, white-studio renders for TRELLIS."""
+import json
+from pathlib import Path
+import cv2
+import numpy as np
+import sys
+
+def cut(path, dest,threshold=None):
+    im=cv2.imread(str(path),cv2.IMREAD_COLOR)
+    edge=np.concatenate([im[0],im[-1],im[:,0],im[:,-1]])
+    white=np.median(edge,0)
+    d=np.linalg.norm(im.astype(float)-white,axis=2)
+    if threshold is None:threshold=72 if 'sumi' in path.stem else 22
+    mask=(d>threshold).astype('uint8')
+    mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
+    n,l,stats,centroids=cv2.connectedComponentsWithStats(mask,8)
+    area=stats[:,4]
+    if n<2:raise ValueError('No silhouette')
+    obj=1+int(np.argmax(area[1:]))
+    mask=(l==obj).astype('uint8')
+    # Fill islands of specular white inside the subject, but keep armpits clear.
+    n,labels,stats,centroids=cv2.connectedComponentsWithStats(1-mask,8)
+    inside=(stats[:,4]<mask.size*.0025)
+    mask[inside[labels]]=1
+    mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
+    x,y,w,h=cv2.boundingRect(mask)
+    if w<im.shape[1]*.18 or h<im.shape[0]*.18 or not .045 < mask.mean() < .90:
+        raise ValueError(f"Wrong size or background for a complete subject: {path}, {mask.mean()}, {w}x{h}")
+    a=cv2.GaussianBlur(mask*255,(3,3),.6)
+    dest.parent.mkdir(exist_ok=True,parents=True)
+    assert cv2.imwrite(str(dest),np.dstack((im,a)))
+    src=json.loads(path.with_suffix('.json').read_text())
+    src.update(box=[x,y,w,h],coverage=float(mask.mean()),variant=path.stem)
+    dest.with_suffix('.json').write_text(json.dumps(src,indent=2))
+    dest.with_suffix('.txt').write_text(src["prompt"]+"\n")
+    print(path.stem,'->',dest,src['box'],round(src['coverage'],3))
+    return src
+if __name__=="__main__":
+    for name in sys.argv[1:]:
+        cut(Path('Plates')/(name+'.png'),Path('Concepts')/(name.rsplit('_',1)[0]+'.png'))

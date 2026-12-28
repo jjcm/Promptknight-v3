@@ -1,0 +1,289 @@
+#include "NightChecks.h"
+#if !UE_BUILD_SHIPPING
+#include "NightFighter.h"
+#include "NightMode.h"
+#include "NightSurface.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "NightRules.h"
+#include "Performer.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Components/BoxComponent.h"
+#include "Misc/FileHelper.h"
+
+namespace NightChecks::Range
+{
+using namespace NightRules;
+using V=FVector;
+const V RangeAxis=V::ForwardVector;
+const V Mark(0.,0.,18000.);
+
+// Find two aim points inside the character's visible silhouette. Exposed
+// patches can be very small, or either side of a hole in the character.
+static bool Seat(ANightFighter* Target,bool Head,V& Focus)
+{
+    V Ideal=Head?Target->Body->Center("head"):Target->Body->CenterMass();
+    auto Inside=[&](V Spot)
+    {
+        FNightContact Hit;
+        Hit.Distance=3000;
+        return Target->Body->TraceBody(Spot-RangeAxis*1000.,RangeAxis,Hit) && Hit.Critical==Head;
+    };
+    double Best=-BIG_NUMBER;
+    for(int Radius=0;Radius<54;++Radius)
+    {
+        for(int Y=-Radius;Y<=Radius;++Y)
+            for(int Z=-Radius;Z<=Radius;++Z)
+            {
+                if(FMath::Max(FMath::Abs(Y),FMath::Abs(Z))!=Radius)continue;
+                const V Spot=Ideal+V(0.,Y*3.4,Z*3.4);
+                if(!Inside(Spot))continue;
+                double Room=0;
+                for(double Pad:{1.2,3.,6.,10.})
+                {
+                    if(!Inside(Spot+V(0,Pad,0)) || !Inside(Spot-V(0,Pad,0)) ||
+                       !Inside(Spot+V(0,0,Pad)) || !Inside(Spot-V(0,0,Pad)))break;
+                    Room=Pad;
+                }
+                const double Value=Room-.088*Radius;
+                if(Value>Best){Focus=Spot;Best=Value;}
+                if(Room>=6.)return true;
+            }
+        if(Best>1.4 && Radius>6)return true;
+    }
+    return Best>-BIG_NUMBER;
+}
+
+static ANightFighter* Make(UWorld* World,const FString& Name,V Where,bool Target,bool IsBot)
+{
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    ANightFighter* F=World->SpawnActor<ANightFighter>(Where,FRotator(0.,Target?180.:0.,0.),Params);
+    if(!F)return nullptr;
+    // The same costume can be worn by two opponents. Account identity
+    // must remain distinct so this also tests mirror matchups.
+    F->Enter(Target?TEXT("range_target"):TEXT("range_shooter"),Name,Name,IsBot,303);
+    F->EquipRangePistol();
+    F->Gliding=false;
+    F->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    F->GetCharacterMovement()->Velocity=V::ZeroVector;
+    if(!F->Body->Dress(Name))return nullptr;
+    return F;
+}
+
+// Place real collision surfaces against the boom, including a narrow door
+// that blocks the diagonal to the camera while leaving the shoulder clear.
+static bool Obstacles(UWorld* World,const TArray<FString>& Keys,const FString& Label)
+{
+    FString CSV=TEXT("skin,gun,zoom,pitch,scene,x,y,z,hit,hidden,blocked,passed\n");
+    auto* Fixture=World->SpawnActor<AActor>();
+    auto* Screen=NewObject<UBoxComponent>(Fixture);
+    Fixture->SetRootComponent(Screen);
+    Screen->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Screen->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Screen->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
+    Screen->RegisterComponent();
+    struct FScenario { const TCHAR* Name; V Center,Span; };
+    const FScenario Scenes[]={
+        {TEXT("open"),V(1000,0,0),V(5,700,700)},
+        {TEXT("left_jamb"),V(-76,-273,0),V(9,315,235)},
+        {TEXT("niche"),V(-116,202,0),V(17,178,245)},
+        {TEXT("back"),V(-58,0,0),V(8,540,440)},
+        {TEXT("right"),V(0,53,0),V(640,5,440)},
+        {TEXT("fence"),V(0,84,0),V(640,6,440)},
+        {TEXT("side"),V(0,115,0),V(640,9,440)},
+        {TEXT("ceiling"),V(0,0,176),V(640,540,12)},
+        {TEXT("ground"),V(0,0,-102),V(640,540,12)}
+    };
+    bool Pass=true;
+    for(const auto& Key:Keys)
+    {
+        auto* Shooter=Make(World,Key,Mark,false,false);
+        if(!Shooter)return false;
+        for(int Kind=0;Kind<5;++Kind)
+        for(int Zoom:{0,1})
+        for(int Pitch:{-65,-22,-2,33,64})
+        {
+            FRotator Look(Pitch,0.,0.);
+            Shooter->IsAiming=Zoom;
+            Shooter->LocalZoom=Zoom;
+            Shooter->Gun=Kind;
+            FNightDrive D;
+            D.Gun=Kind; D.Aiming=Zoom; D.AimPitch=Pitch;
+            D.Velocity=FVector3f(0.,-175.,0.);
+            Shooter->Body->Motion.Reset(*Shooter->Body->Rig);
+            for(int T=0;T<42;++T)Shooter->Body->Drive(D,1.f/60.f);
+            const auto Plan=FNightView::Plan(Shooter->Body->Rig.Get(),Pitch,Zoom,0.f);
+            const V Top=Shooter->GetMesh()->GetComponentLocation()+V(0.,0.,Plan.Height);
+            for(const auto& Scene:Scenes)
+            {
+                Screen->SetBoxExtent(Scene.Span,false);
+                Screen->SetWorldLocation(Mark+Scene.Center);
+                const V Eye=Shooter->CameraPoint(Look,Zoom);
+                const V Delta=Eye-Mark;
+                const bool Hidden=Shooter->HidesWearer(Eye,Look);
+                FNightContact Self;
+                Self.Distance=1600.;
+                const bool Hit=Shooter->Body->TraceBody(Eye,Look.Vector(),Self);
+                const bool Blocked=World->LineTraceTestByChannel(Top,Eye,ECC_Camera);
+                const bool Scope=Kind==Sniper && Zoom!=0;
+                const bool Open=&Scene==&Scenes[0];
+                bool OK=!Blocked && !Eye.ContainsNaN() && (!(Scope || Hit) || Hidden) && (!Open || Hidden==Scope);
+                if(Open)
+                {
+                    const V Expected=Top+V(0.,Plan.Offset,Plan.Raise)-Look.Vector()*Plan.Arm;
+                    OK&=(Eye-Expected).Size()<.1;
+                }
+                Pass&=OK;
+                CSV+=FString::Printf(TEXT("%s,%d,%d,%d,%s,%.3f,%.3f,%.3f,%d,%d,%d,%d\n"),*Key,Kind,Zoom,Pitch,
+                    Scene.Name,Delta.X,Delta.Y,Delta.Z,int(Hit),int(Hidden),int(Blocked),int(OK));
+            }
+        }
+        Shooter->Destroy();
+    }
+    Fixture->Destroy();
+    Pass&=FFileHelper::SaveStringToFile(CSV,*(FPaths::ProjectSavedDir()/(Label+TEXT(".csv"))),
+        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+    UE_LOG(LogTemp,Display,TEXT("Camera collision checks %s"),Pass?TEXT("passed"):TEXT("failed"));
+    return Pass;
+}
+
+// Fire the real gameplay weapon. Predict its rays separately from its
+// deterministic first-shot spread and the exact deformed target surface.
+// Health and shield values are read after the production damage code.
+static bool Test(UWorld* World,ANightFighter* Target,int Kind,V Focus,bool High,
+                 const FString& Case,FString& CSV,UBoxComponent* Screen,const FString& Source)
+{
+    auto* Server=World->GetAuthGameMode<ANightMode>();
+    const auto& W=Gun(Kind);
+    const bool Wall=Case==TEXT("blocked");
+    const bool Bot=Case==TEXT("bot");
+    const bool Far=Case==TEXT("far");
+    const bool Miss=Case==TEXT("miss");
+    const double Range=Far?W.Falloff*1.62:Kind==Shotgun?481.:745.;
+    auto* Shooter=Make(World,Source,Mark-RangeAxis*Range,false,Bot);
+    if(!Shooter)return false;
+    Shooter->IsAiming=true;
+    Shooter->LocalZoom=1.f;
+    Shooter->Gun=Kind;
+    Shooter->Gear[Kind].Loaded=W.Magazine;
+    Shooter->Gear[Kind].Equipped=true;
+    Shooter->Body->Pose(FName(GunKey(Kind)),.38f);
+    if(Shooter->Body->PropId()!=Kind || !Shooter->ReadyToFire())return false;
+    auto Eye=[&](){return Bot?Shooter->AimOrigin():Shooter->CameraPoint(FRotator::ZeroRotator,1.);};
+    V Offset=Focus-Eye();
+    Offset.X=0;
+    if(Miss)Offset.Z+=500.;
+    Shooter->SetActorLocation(Shooter->GetActorLocation()+Offset);
+    Target->Health=500; // allow an over-150 critical to be observed without eliminating the fixture
+    Target->Shield=50;
+    Server->Fighters={Shooter,Target};
+    const V Start=Shooter->Body->Muzzle();
+    FNightContact Fix;
+    Fix.Distance=32500.;
+    const V From=Eye();
+    bool Lock=Target->Body->TraceBody(From,RangeAxis,Fix);
+    if(Lock==Miss || (Lock && Fix.Critical!=High))return false;
+    if(Wall)Screen->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    const V Axis=(From+RangeAxis*Fix.Distance-Start).GetSafeNormal();
+    const int32 Seed=int32(Shooter->GetUniqueID()*196613U+439681U);
+    FRandomStream Noise(Seed);
+    double Cone=W.Spread*(Kind==Sniper?.01f:.29f);
+    if(Shooter->GetCharacterMovement()->IsFalling())Cone*=1.9f;
+    if(Bot)Cone=FMath::Max(Kind==Shotgun?5.5:1.23,Cone);
+    if(Kind==Shotgun)Cone=FMath::Max(3.5,Cone);
+    float Sum=0;
+    int Body=0,Crit=0;
+    if(!Wall)for(int I=0;I<W.Pellets;++I)
+    {
+        FNightContact Contact;
+        Contact.Distance=32300.;
+        const V Path=Noise.VRandCone(Axis,FMath::DegreesToRadians(float(Cone)));
+        if(!Target->Body->TraceBody(Start,Path,Contact))continue;
+        if(Contact.Critical)++Crit;else ++Body;
+        const auto& M=Target->Body->Rig->Balance;
+        const float Zone=Contact.Critical?M.Critical:M.Body;
+        const float Drop=FMath::Clamp((float(Contact.Distance)/W.Falloff-1.f)*.36f,0.f,.68f);
+        Sum+=W.Damage*Zone*(1.f-Drop)*(Bot?.79f:1.f);
+    }
+    Shooter->Fire();
+    Screen->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    const int Used=W.Magazine-Shooter->Gear[Kind].Loaded;
+    const int Damage=FMath::RoundToInt(Sum);
+    const int Shield=50-Target->Shield, Health=500-Target->Health;
+    const bool Precision=Case==TEXT("close") && Kind==Sniper;
+    const bool Passed=Used==1 && Health+Shield==Damage && Shield==FMath::Min(50,Damage) &&
+        (!Precision || (High?Crit:Body)==1) && (!(Miss || Wall) || !Damage);
+    CSV+=FString::Printf(TEXT("%s,%s,%s,%d,%d,%d,%d,%d,%d,%.5f,%d,%d,%d,%d,%s\n"),
+        *Target->Skin,*Case,W.Class,int(High),Used,W.Pellets,Body,Crit,W.Pellets-Body-Crit,Sum,Damage,Shield,Health,int(Passed),*Source);
+    if(!Passed)UE_LOG(LogTemp,Error,TEXT("Range %s vs %s %s %s high %d expected %d got %d + %d"),
+        *Source,*Target->Skin,*Case,W.Class,int(High),Damage,Shield,Health);
+    Shooter->Destroy();
+    return Passed;
+}
+}
+
+bool NightChecks::FireTest(UWorld* World,const TArray<FString>& Keys,const FString& Label)
+{
+    using namespace Range;
+    auto* Server=World->GetAuthGameMode<ANightMode>();
+    if(!Server || !Server->Match || !UWardrobe::IsKey(Label) || Keys.IsEmpty())return false;
+    Server->Match->Phase=ENightPhase::Battle;
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightObstacles")))return Obstacles(World,Keys,Label);
+    FString CSV=TEXT("skin,test,gun,high,spent,pellets,body,critical,miss,expected_float,expected,shield,health,passed,shooter\n");
+    TArray<FString> Shooters={TEXT("sol")};
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightCross")))Shooters=Keys;
+    auto* Fixture=World->SpawnActor<AActor>();
+    auto* Screen=NewObject<UBoxComponent>(Fixture);
+    Fixture->SetRootComponent(Screen);
+    Screen->InitBoxExtent(V(5,450,560));
+    Screen->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Screen->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Screen->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+    Screen->RegisterComponent();
+    Screen->SetWorldLocation(Mark-RangeAxis*312.);
+    bool Valid=true;
+    for(auto& Key:Keys)
+    {
+        auto* Target=Make(World,Key,Mark,true,false);
+        if(!Target)return false;
+        for(int H:{0,1})
+        {
+            Target->Body->Pose(H?FName("walk"):FName("run"),H?.355f:.73f);
+            V Focus;
+            if(!Seat(Target,H,Focus))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Missing exposed target %s zone %d"),*Key,H);
+                Valid=false;
+                continue;
+            }
+            // Test the rendered muzzle and the sight together. A tall
+            // octopus and a crouching dog can share a reticle direction
+            // while firing from different heights and lateral offsets.
+            for(const auto& Shooter:Shooters)
+            {
+                for(int I=0;I<5;++I)
+                    Valid&=Test(World,Target,I,Focus,H,TEXT("close"),CSV,Screen,Shooter);
+                Valid&=Test(World,Target,Pistol,Focus,H,TEXT("bot"),CSV,Screen,Shooter);
+                Valid&=Test(World,Target,Sniper,Focus,H,TEXT("blocked"),CSV,Screen,Shooter);
+                Valid&=Test(World,Target,Sniper,Focus,H,TEXT("miss"),CSV,Screen,Shooter);
+                Valid&=Test(World,Target,Sniper,Focus,H,TEXT("far"),CSV,Screen,Shooter);
+            }
+        }
+        Target->Health=100;
+        Target->Shield=50;
+        Target->Hurt(7.f,nullptr,-1);
+        const int Health=100-Target->Health,Shield=50-Target->Shield;
+        const bool Passed=Health==7 && Shield==0;
+        CSV+=FString::Printf(TEXT("%s,storm,None,0,0,0,0,0,0,7,7,%d,%d,%d,\n"),*Key,Shield,Health,int(Passed));
+        Valid&=Passed;
+        Server->Fighters.Reset();
+        Target->Destroy();
+    }
+    Fixture->Destroy();
+    const bool Recorded=FFileHelper::SaveStringToFile(CSV,*(FPaths::ProjectSavedDir()/(Label+TEXT(".csv"))),
+        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+    UE_LOG(LogTemp,Display,TEXT("Range checks %s"),Valid && Recorded?TEXT("passed"):TEXT("failed"));
+    return Valid && Recorded;
+}
+#endif

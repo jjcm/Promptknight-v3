@@ -1,0 +1,142 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "NightOnline.generated.h"
+
+class ANightPilot;
+class ANightState;
+class UNightBook;
+class FJsonObject;
+class FNightTunnel;
+
+struct FNightAccountMember
+{
+    FString Id,Name,Relation,Skin;
+    bool Online=false,Ready=false;
+};
+
+struct FNightReservation
+{
+    FString Id,Name,Skin,Proof;
+    int32 Slot=0,Team=0;
+};
+
+struct FNightJob
+{
+    FString Id,Title,Prompt,Stage,Message,Ownership,Digest,Portrait,Lane;
+    double Progress=0;
+    int32 Position=0,Seconds=0;
+    bool Reference=false;
+    bool Active() const {return Stage==TEXT("queued") || Stage==TEXT("running") || Stage==TEXT("working");}
+};
+
+struct FNightReply
+{
+    int Status=0;
+    TSharedPtr<FJsonObject> Data;
+    bool Good() const {return Status>=200 && Status<300 && Data.IsValid();}
+    FString Error() const;
+};
+
+// Lives across map travel, while the host and the guests replace their
+// controllers. HTTP callbacks run on the game thread and are scoped to a login.
+UCLASS()
+class UNightOnline : public UGameInstanceSubsystem
+{
+    GENERATED_BODY()
+public:
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+    virtual void Deinitialize() override;
+    void Pump(ANightPilot& Local);
+    void Link(bool Browser=true);
+    void SignOut();
+    void PartyAction(FString Action,FString Username={},bool Ready=false);
+    void FriendAction(FString Action,FString Username);
+    void Create(const FString& Prompt);
+    void OpenStudio(const FString& Prompt={});
+    void DrawSkin();
+    void CancelSkin(const FString& Id);
+    void Refresh();
+    bool Handle(const FString& Tag);
+    void Report(const FString& Match,const FString& User,const FString& Skin,int Rank,int Eliminations,bool PartyRound);
+    void ReportForfeit();
+    void EndSession(bool Travel);
+    bool Saving() const {return Publishing || !PendingScores.IsEmpty();}
+    bool Returning() const {return PendingExit;}
+    FString SeatProof() const;
+    bool ValidateAddress(const FString& Address) const;
+    const FNightReservation* Authorize(ANightPilot& Pilot,const FString& User,const FString& Skin,const FString& Proof) const;
+    const FNightAccountMember* Self() const;
+    bool SignedIn() const {return !Account.IsEmpty();}
+    bool Linked() const {return !LinkCode.IsEmpty();}
+    bool InParty() const {return Party.Num()>1;}
+    bool Captain() const {return SignedIn() && Account==Leader;}
+    bool Matched() const {return !MatchId.IsEmpty();}
+    bool Locked() const {return Matched() || Queued || Requesting || (Self() && Self()->Ready);}
+    bool LocalGame() const;
+    bool CanPlay() const;
+    void LogInBrowser();
+    int LinkRemaining() const;
+    int QueueTime() const;
+    const FNightJob* CurrentJob() const;
+    FString QueueLabel() const;
+    bool HasSyncedSkin(const FString& Key) const;
+    bool HasReservation(const FString& User) const;
+    FString Account,Username,Leader,Status,LinkCode,MatchId,Progress,LastError;
+    FString FriendName;
+    TArray<FNightAccountMember> Friends,Party,Invites;
+    TArray<FNightReservation> Seats;
+    TArray<FNightJob> Jobs;
+    int FriendPage=0,Panel=0,Slot=INDEX_NONE;
+    int Games=0,Wins=0,Tags=0,QueueCount=0,FreeSeconds=0;
+    bool Queued=false,Online=false,Waiting=false,Requesting=false,WorkerReady=false,CanPay=false,TestPayments=true;
+    bool Submitting=false,RefreshPending=false,ReadyToHost=false,PromptAfterLink=false;
+    bool IsAutomated() const {return Sandbox;}
+    bool WaitingForHost() const {return Matched() && Slot!=0 && !ReadyToHost;}
+    FString TestName;
+private:
+    using Json=TSharedPtr<FJsonObject>;
+    using Done=TFunction<void(const FNightReply&)>;
+    void Call(const FString& Path,const Json& Body,Done Callback);
+    void Social();
+    void ReceiveSocial(const Json& Data);
+    void Stats();
+    void Accepted(const Json& User);
+    void ChangeIdentity(ANightPilot& Local);
+    void Reset(bool Erase);
+    void Profiles();
+    void ReadQueue(const Json& Info);
+    void Download();
+    void Locker();
+    void Install(const FNightJob& Item);
+    void Retrieve(FNightJob Item,bool Photo,bool Network=false);
+    void Received(FNightJob Item,bool Photo,bool Valid,bool Network);
+    void InstallResults(ANightPilot& Local);
+    void PumpSession(ANightPilot& Local,ANightState& State);
+    void NewReservation(const Json& Match);
+    void Failed(const FString& Why);
+    void ClearMatch();
+    void SubmitScores();
+    void RestoreScores();
+    void SaveScores();
+    void Error(const FString& Why,bool Toast=true);
+    UPROPERTY(Transient) TObjectPtr<UNightBook> Book;
+    TWeakObjectPtr<ANightPilot> Pilot;
+    TSharedPtr<FNightTunnel> Tunnel;
+    TArray<Json> PendingScores;
+    TMap<FString,FNightJob> Inventory;
+    TMap<FString,int> Acquired;
+    TSet<FString> Verified;
+    TMap<FString,double> RetryAssets;
+    FString Auth,LinkSecret,StagedId,StagedName,Ticket,Failure,Downloading,NewJob,NewPrompt;
+    FString ReservedSkin,PendingEquip,BlenderPick;
+    bool Drawing=false,LockerSync=false;
+    bool Started=false,Sandbox=false,Probe=false,IdentityPending=false,Opening=false;
+    bool Polling=false,Fetching=false,Publishing=false,AssetBusy=false,LaunchIssued=false,Announcing=false,ReadySent=false;
+    bool StartedRound=false,Departing=false,TravelIssued=false,InGame=false,SocialLoaded=false;
+    bool PendingExit=false,AuthExpired=false,ReturnToParty=false;
+    double FlushUntil=0.;
+    int Serial=0,Snapshot=0;
+    double LinkUntil=0.,NextAllow=0.,NextSocial=0.,NextStats=0.,NextAssets=0.,NextProbe=0.,NextSubmit=0.;
+    double QueueStart=0.,MatchedAt=0.,TravelAt=0.,LastContact=0.,RetryAfter=0.;
+};

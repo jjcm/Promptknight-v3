@@ -1,0 +1,256 @@
+package main
+
+import (
+	"database/sql"
+	"net/http"
+	"slices"
+	"sort"
+	"strings"
+)
+
+type contact struct {
+	player
+	Relation string `json:"relation"`
+	Online   bool   `json:"online"`
+}
+
+func (s *server) lookup(name string) (p player) {
+	if !usernamePattern.MatchString(name) {
+		return
+	}
+	_ = s.db.QueryRow("SELECT id,username FROM users WHERE username=?", name).Scan(&p.ID, &p.Name)
+	return
+}
+func pair(a, b string) (string, string) {
+	if a > b {
+		return b, a
+	}
+	return a, b
+}
+func (s *server) friendsOf(p player) ([]contact, error) {
+	rows, e := s.db.Query(`SELECT u.id,u.username,f.accepted,f.sender FROM friends f
+ JOIN users u ON u.id=CASE WHEN f.a=? THEN f.b ELSE f.a END
+ WHERE f.a=? OR f.b=? ORDER BY u.username`, p.ID, p.ID, p.ID)
+	if e != nil {
+		return nil, e
+	}
+	defer rows.Close()
+	result := []contact{}
+	for rows.Next() {
+		var c contact
+		var yes bool
+		var from string
+		if e := rows.Scan(&c.ID, &c.Name, &yes, &from); e != nil {
+			return nil, e
+		}
+		switch {
+		case yes:
+			c.Relation = "friend"
+		case from == p.ID:
+			c.Relation = "sent"
+		default:
+			c.Relation = "received"
+		}
+		result = append(result, c)
+	}
+	return result, rows.Err()
+}
+func (s *server) friendAction(w http.ResponseWriter, r *http.Request, p player) {
+	var q struct{ Action, Username string }
+	if !parse(w, r, &q, 512) || s.limit(w, "friend/"+p.ID, 60, 300) {
+		return
+	}
+	target := s.lookup(strings.TrimSpace(q.Username))
+	if target.ID == "" || target.ID == p.ID {
+		bad(w, "Check your friend’s username.")
+		return
+	}
+	a, b := pair(p.ID, target.ID)
+	var res sql.Result
+	var e error
+	switch q.Action {
+	case "add":
+		res, e = s.db.Exec(`INSERT INTO friends(a,b,sender) SELECT ?,?,?
+   WHERE (SELECT COUNT(*) FROM friends WHERE a IN (?,?) OR b IN (?,?))<500 ON CONFLICT DO NOTHING`, a, b, p.ID, a, b, a, b)
+	case "accept":
+		res, e = s.db.Exec("UPDATE friends SET accepted=1 WHERE a=? AND b=? AND sender=? AND accepted=0", a, b, target.ID)
+	case "remove", "decline":
+		res, e = s.db.Exec("DELETE FROM friends WHERE a=? AND b=?", a, b)
+	default:
+		bad(w, "Unknown friend action.")
+		return
+	}
+	if e != nil {
+		internal(w, e)
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		problem(w, 409, "Check your friends list for an existing request or a full list.")
+		return
+	}
+	if q.Action == "remove" || q.Action == "decline" {
+		s.lobby.revoke(p.ID, target.ID)
+	}
+	ok(w, obj{"ok": true})
+}
+func (s *server) social(m *http.ServeMux) {
+	m.HandleFunc("GET /v1/locker", s.signed(s.locker))
+	m.HandleFunc("POST /v1/blender", s.signed(s.blender))
+	m.HandleFunc("POST /v1/friends", s.signed(s.friendAction))
+	m.HandleFunc("GET /v1/social", s.signed(s.socialState))
+	m.HandleFunc("POST /v1/party", s.signed(s.partyAction))
+	m.HandleFunc("POST /v1/results", s.signed(s.results))
+	m.HandleFunc("GET /v1/relay", s.lobby.socket)
+}
+func (s *server) socialState(w http.ResponseWriter, r *http.Request, p player) {
+	list, e := s.friendsOf(p)
+	if e != nil {
+		internal(w, e)
+		return
+	}
+	result := s.lobby.snapshot(p, list, r.URL.Query().Get("game") == "1")
+	if m, present := result["match"].(obj); present {
+		seats := m["seats"].([]seat)
+		for i, x := range seats {
+			if stock[x.Skin] {
+				continue
+			}
+			row := &seats[i]
+			if err := s.db.QueryRow("SELECT title,bundle,portrait FROM skins WHERE id=? AND state='ready'", x.Skin).Scan(&row.Title, &row.Digest, &row.Portrait); err != nil {
+				internal(w, err)
+				return
+			}
+		}
+	}
+	ok(w, result)
+}
+func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
+	var q struct {
+		Action, Username, Skin, Match, Pool string
+		Ready                               bool
+	}
+	if !parse(w, r, &q, 1024) || s.limit(w, "party/"+p.ID, 90, 60) {
+		return
+	}
+	var other player
+	if slices.Contains([]string{"invite", "accept", "decline", "kick"}, q.Action) {
+		other = s.lookup(q.Username)
+		if other.ID == "" || p.ID == other.ID {
+			bad(w, "Choose another player.")
+			return
+		}
+		if q.Action == "invite" || q.Action == "accept" {
+			a, b := pair(p.ID, other.ID)
+			var accepted bool
+			if s.db.QueryRow("SELECT accepted FROM friends WHERE a=? AND b=?", a, b).Scan(&accepted) != nil || !accepted {
+				bad(w, "Add this player to your friends first.")
+				return
+			}
+		}
+	}
+	if q.Skin != "" && !skinKey.MatchString(q.Skin) {
+		bad(w, "Unknown skin.")
+		return
+	}
+	if (q.Action == "queue" || q.Action == "ready") && !s.canEnter(p.ID, q.Skin) {
+		bad(w, "Choose a trial from your locker.")
+		return
+	}
+	if q.Pool != "" && !validID(q.Pool, 32) {
+		bad(w, "Invalid match group.")
+		return
+	}
+	reason := s.lobby.action(p, other, q.Action, q.Skin, q.Match, q.Ready, q.Pool)
+	if reason != "" {
+		problem(w, 409, reason)
+		return
+	}
+	s.socialState(w, r, p)
+}
+func (s *server) results(w http.ResponseWriter, r *http.Request, p player) {
+	var q struct {
+		Match, Mode string
+		Scores      []struct {
+			ID, Skin           string
+			Rank, Eliminations int
+		}
+	}
+	if !parse(w, r, &q, 8192) || s.limit(w, "result/"+p.ID, 35, 300) {
+		return
+	}
+	if !validID(q.Match, 32) || len(q.Scores) < 1 || len(q.Scores) > 8 {
+		bad(w, "Invalid match.")
+		return
+	}
+	roster := map[string]string{}
+	switch q.Mode {
+	case "solo":
+		if len(q.Scores) != 1 || q.Scores[0].ID != p.ID {
+			bad(w, "Invalid solo result.")
+			return
+		}
+		roster[p.ID] = q.Scores[0].Skin
+	case "party":
+		roster = s.lobby.scoring(p.ID, q.Match)
+		if len(roster) == 0 {
+			problem(w, 403, "Only the host of this match can submit results.")
+			return
+		}
+	default:
+		bad(w, "Unknown game type.")
+		return
+	}
+	seen := map[string]bool{}
+	for _, entry := range q.Scores {
+		skin, ok := roster[entry.ID]
+		field := 100
+		if q.Mode == "party" {
+			field = 32
+		}
+		if !ok || seen[entry.ID] || entry.Rank < 1 || entry.Rank > field || entry.Eliminations < 0 || entry.Eliminations >= field || !skinKey.MatchString(entry.Skin) || (skin != "" && skin != entry.Skin) {
+			bad(w, "Invalid score.")
+			return
+		}
+		if q.Mode == "solo" && !s.canEnter(p.ID, entry.Skin) {
+			bad(w, "Unknown trial.")
+			return
+		}
+		seen[entry.ID] = true
+	}
+	tx, e := s.db.Begin()
+	if e != nil {
+		internal(w, e)
+		return
+	}
+	defer tx.Rollback()
+	for _, v := range q.Scores {
+		res, e := tx.Exec("INSERT OR IGNORE INTO rounds VALUES(?,?,?,?,?,?,?)", q.Match, v.ID, q.Mode, v.Rank, v.Eliminations, s.sec(), v.Skin)
+		if e != nil {
+			internal(w, e)
+			return
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			state := "blended"
+			if v.Rank == 1 {
+				state = "kept"
+			}
+			if _, e := tx.Exec("UPDATE skins SET ownership=? WHERE uid=? AND id=? AND state='ready' AND (ownership='trial' OR (ownership='blended' AND ?='kept'))", state, v.ID, v.Skin, state); e != nil {
+				internal(w, e)
+				return
+			}
+		}
+	}
+	if e = tx.Commit(); e != nil {
+		internal(w, e)
+		return
+	}
+	ok(w, obj{"ok": true})
+}
+func orderedKeys[T any](m map[string]T) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}

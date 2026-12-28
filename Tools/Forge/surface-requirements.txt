@@ -1,0 +1,11 @@
+# Separate CPU tools. Avoid adding packages to a rendering environment.
+numpy==2.4.6
+scikit-image==0.26.0
+pymeshlab==2025.7.post1
+xatlas==0.0.11
+scipy==1.17.1
+pillow==13.0.0
+trimesh==5.2.6
+opencv-python-headless==5.1.0.95
+
+networkx==3.6.1

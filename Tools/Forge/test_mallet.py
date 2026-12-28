@@ -1,0 +1,113 @@
+"""No-GPU publishing and resume checks with deterministic, fake media."""
+import json
+import os
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+
+import footage
+import hammer_review as review
+import process
+import stream_solve
+
+
+class Mallet(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.addCleanup(os.chdir,os.getcwd())
+        os.chdir(temp.name)
+        self.name='kestrel'
+        self.src=Path('runs')/self.name
+        self.take='swing_v1'
+        self.cue=self.src/'cues'/(self.take+'.json')
+        self.folder=self.src/'clips'/self.take
+        for p in [self.folder,self.cue.parent,self.src/'ref',self.src/'films',Path('assets')/self.name,Path('Bind')]:
+            p.mkdir(parents=True,exist_ok=True)
+        cue=dict(action='swing',role=self.name,ref='mallet.png',name=self.take,seed=113)
+        self.cue.write_text(json.dumps(cue))
+        film=self.src/'films'/self.cue.name
+        film.write_text(json.dumps(dict(cue,steps=4)))
+        self.movie=film.with_suffix('.mp4')
+        self.movie.write_bytes(b'F'*8469)
+        (Path('assets')/self.name/'creature.json').write_text(json.dumps(dict(bind='Bind')))
+        for path in [self.src/'ref'/n for n in ('mallet.png','mallet.npz')]+[Path('Bind/surface.npz'),self.folder/'det.npz']:
+            path.write_bytes(b'123')
+        self.assertFalse(process.done(self.cue))
+        (self.folder/'fit.json').write_text(json.dumps(dict(role=self.name,take=self.take,action='swing',reader='a',
+                film=footage.digest(self.movie),frames=124)))
+        self.assertFalse(process.done(self.cue))
+        (self.folder/'fit.npz').write_bytes(b'456')
+        Path('tracking.json').write_text(json.dumps(dict(actor=self.name,model='a',generator='TRELLIS.2')))
+        info=review.evidence(self.name,self.take)
+        self.pkt=self.folder/'swing.pnm'
+        self.pkt.write_bytes(struct.pack('<4sIIIf',b'MAL2',3,1,61,1.)+bytes(4096))
+        self.row=dict(bell=[1],handle=[.1],badGrip=0,minFloor=1.7,maxSlip=.03,maxJointStep=22.,loopDelta=.001,
+                      travel=250.,impact=7.)
+        self.info=dict(info,samples=61,strikes=[self.row],performance=footage.digest(self.pkt))
+        self.receipt=self.src/'hammer.json'
+        self.receipt.write_text(json.dumps(dict(final=True,selected=self.info)))
+
+    def test_exclusion_from_body_bank(self):
+        self.assertTrue(process.done(self.cue))
+        self.assertEqual(stream_solve.targets(self.cue)[1],[])
+        stream_solve.verify(self.cue,'a',footage.digest(self.movie))
+        with self.assertRaises(ValueError):stream_solve.verify(self.cue,'b',footage.digest(self.movie))
+        data,info=review.selected(self.name)
+        self.assertEqual(data,self.pkt.read_bytes())
+        self.assertEqual(info,self.info)
+
+    def test_refit_receipt(self):
+        import hashlib,zlib
+        self.info.update(rig='biped')
+        source=dict(final=True,selected=self.info)
+        self.receipt.write_text(json.dumps(source))
+        original=self.pkt.read_bytes()
+        fitted=original[:20]+b'fitted joints'+original[31:]
+        digest=hashlib.sha256(fitted).hexdigest()
+        hand=dict(surface=dict(empty=0,contact=61))
+        grip=dict(source=self.info['performance'],performance=digest,R=hand,L=hand)
+        header=b'bone and grip data'
+        motion=dict(self.info,performance=digest,grip=grip,channel=dict(offset=len(header),bytes=len(fitted)))
+        folder=Path('Export')
+        folder.mkdir()
+        def save(payload,receipt):
+            raw=header+payload+b'gun mechanisms and eye blinks'
+            (folder/(self.name+'.pns')).write_bytes(b'PNS5'+struct.pack('<I',len(raw))+zlib.compress(raw))
+            (folder/(self.name+'.mallet.json')).write_text(json.dumps(dict(source,selected=receipt)))
+        save(fitted,motion)
+        self.assertEqual(review.packed(self.name,folder),motion)
+        for patch in (dict(channel=dict(offset=1,bytes=len(fitted))),dict(film='other'),
+                      dict(grip=dict(grip,source='other')),dict(grip=dict(grip,R=dict(surface=dict(empty=1,contact=60))))):
+            save(fitted,dict(motion,**patch))
+            with self.assertRaises(ValueError):review.packed(self.name,folder)
+        save(original,motion)
+        with self.assertRaises(ValueError):review.packed(self.name,folder)
+
+    def test_mutations(self):
+        for item in (self.movie,self.pkt,self.folder/'fit.npz',self.folder/'det.npz',
+                     self.src/'ref'/'mallet.npz',Path('Bind/surface.npz')):
+            data=item.read_bytes()
+            item.write_bytes(data+b'xx')
+            with self.assertRaises(ValueError):review.selected(self.name)
+            item.write_bytes(data)
+        self.receipt.write_text(json.dumps(dict(final=False,selected=self.info)))
+        with self.assertRaises(ValueError):review.selected(self.name)
+
+    def test_wrap_contact(self):
+        pad=dict(arm=0,nearest=-1.04,farthest=-.03,deep=.00085)
+        def accepted(patches):
+            return review.quality(dict(self.info,rig='radial',strikes=[dict(self.row,wraps=patches)]))
+        self.assertTrue(accepted([pad,dict(pad,arm=7)]))
+        for patches in ([],[pad],[pad,pad]):self.assertFalse(accepted(patches))
+        for delta in [dict(nearest=-2.),dict(farthest=.8),dict(deep=.005),dict(farthest=float('nan'))]:
+            self.assertFalse(accepted([pad,dict(pad,arm=7,**delta)]))
+
+    def test_fail_closed(self):
+        for changes in [dict(badGrip=2),dict(bell=[0]),dict(handle=[-.32]),dict(maxSlip=float('nan')),
+                        dict(minFloor=0),dict(maxJointStep=42),dict(travel=20),dict(impact=2),dict(loopDelta=.1)]:
+            self.assertFalse(review.quality(dict(self.info,strikes=[dict(self.row,**changes)])))
+
+
+if __name__=='__main__':unittest.main()

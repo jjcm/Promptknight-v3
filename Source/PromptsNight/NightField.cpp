@@ -1,0 +1,684 @@
+#include "NightCanvas.h"
+#include "NightPilot.h"
+#include "NightIsland.h"
+#include "NightBook.h"
+#include "NightOnline.h"
+#include "NightFighter.h"
+#include "NightSupply.h"
+#include "NightUse.h"
+#include "NightChest.h"
+#include "NightBuggy.h"
+#include "Performer.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Engine/Texture2D.h"
+
+namespace Ink
+{
+void FUI::Vitals(ANightFighter* Who)
+{
+    const double X=L+45,Y=Y1-77,W=276;
+    auto Meter=[&](double Top,int Value,C Color,ESign Icon,float At,int Old)
+    {
+        const float Age=P.Time()-At;
+        const float Flash=1.f-FMath::SmoothStep(.03f,.23f,Age);
+        const float Trail=1.f-FMath::SmoothStep(.17f,.63f,Age);
+        const C Accent=Icon==Shield?Sea:Red;
+        Cut(X,Top,328,34,Tint(Night,.79),6,6);
+        Sign(Icon,X+22,Top+17,23+5*Flash,FMath::Lerp(Color,Paper,Flash));
+        Cut(X+43,Top+5,W,24,Tint(Paper,.13),5,3);
+        if(Trail>0 && Old>Value)
+        {
+            const C Lost=Tint(FMath::Lerp(Accent,Paper,Flash),.79f*Trail);
+            Cut(X+43,Top+5,W*FMath::Lerp(float(Value),float(Old),Trail)/100.,24,Lost,5,3);
+        }
+        if(Value>0)Cut(X+43,Top+5,W*(FMath::Min(100,Value)/100.),24,FMath::Lerp(Color,Paper,.56f*Flash),5,3);
+        if(Icon==Shield && Value==0 && P.Time()-Who->ShatterFlash<.62f)
+        {
+            const double AgeBreak=(P.Time()-Who->ShatterFlash)/.62;
+            const Point Origin(X+22,Top+17);
+            Line(Origin+Point(3,-11),Origin+Point(-2,0),2.4,Night);
+            Line(Origin+Point(-2,0),Origin+Point(3,10),2.4,Night);
+            for(int I=0;I<8;++I)
+            {
+                const Point Dir(cos(I*.785-.17),sin(I*.785-.17));
+                const Point Side(-Dir.Y,Dir.X);
+                const Point Tip=Origin+Dir*(15.+AgeBreak*(I%2?32.:20.));
+                const C Cold=Tint(Sea,1.-AgeBreak);
+                Tri(Tip+Dir*6.,Tip+Side*2.,Tip-Side*3.,Tint(Paper,1.-AgeBreak),Cold,Cold);
+            }
+        }
+        for(int J=1;J<4;++J)Rect(X+43+W*.25*J,Top+5,2,24,Tint(Night,.41));
+        Text(FString::FromInt(Value),X+336,Top+17,31,Paper,Tall,Left,65,2);
+    };
+    Meter(Y-37,Who->Shield,Sea,Shield,Who->WardFlash,Who->WardEcho);
+    Meter(Y,Who->Health,Who->Health>30?Lime:Red,Heart,Who->HealthFlash,Who->HealthEcho);
+    Cut(X,Y-97,87,46,Tint(Night,.75),6,8);
+    if(!Who->Gliding && (Who->Stamina()<100 || Who->Bursting()))
+    {
+        const double LeftEdge=X+219;
+        const C Energy=Who->Winded()?Sun:(Who->Bursting()?Lime:Paper);
+        Cut(LeftEdge,Y-94,162,40,Tint(Night,.79),6,5);
+        Text(Who->Winded()?TEXT("RECOVER"):TEXT("STAMINA"),LeftEdge+10,Y-81,15,Energy,Bold,Left,119);
+        Cut(LeftEdge+10,Y-69,142,7,Tint(Paper,.2),2,2);
+        if(Who->Stamina()>0)Cut(LeftEdge+10,Y-69,1.42*Who->Stamina(),7,Energy,2,2);
+        if(Who->Winded())Rect(LeftEdge+80,Y-70,2,9,Paper);
+    }
+    Sign(Heal,X+25,Y-74,28,Lime);
+    Text(FString::FromInt(Who->Tonics),X+60,Y-74,26,Paper,Tall,Center);
+    if(Book.ShowHints && !P.Watching)
+    {
+        Key(TEXT("F"),X+113,Y-74,28,25);
+        Text(TEXT("Nectar"),X+137,Y-74,18,Paper,Bold,Left,0,1.5);
+    }
+}
+void FUI::HammerGlyph(FUI& UI,double X,double Y,double Size)
+{
+    const Point Grip(X,Y);
+    const Point Up=Point(.64,-.768)*Size;
+    const Point Across=Point(.768,.64)*Size;
+    const Point Top=Grip+Up*.29;
+    UI.Line(Grip-Up*.57,Top,Size*.197,Ink::Night);
+    UI.Line(Grip-Up*.53,Top,Size*.122,Ink::Sun);
+    UI.Line(Grip-Up*.47,Grip-Up*.16,Size*.149,Ink::Sea);
+    UI.Line(Top-Across*.43,Top+Across*.43,Size*.45,Ink::Night);
+    UI.Line(Top-Across*.39,Top+Across*.39,Size*.346,Ink::Sun);
+    UI.Line(Top-Across*.27,Top+Across*.27,Size*.358,Ink::Sea);
+    UI.Disk(Top.X,Top.Y,Size*.106,Ink::Night);
+    UI.Disk(Top.X,Top.Y,Size*.062,Ink::Paper);
+}
+
+void FUI::GunRack(ANightFighter* Who)
+{
+    const int Current=Who->Gun;
+    if(!Who->Gear.IsValidIndex(Current))return;
+    const auto& Held=Who->Gear[Current];
+    const auto& Class=NightRules::Gun(Current);
+    const auto Color=Hue(NightRules::TierColor(Held.Tier));
+    const double X=R-493,Y=Y1-119;
+    const bool Tool=Who->UsingTool();
+    const double U0=X-94,V0=Y-(Tool?10.:0.);
+    if(Tool)Cut(U0-3,V0-3,90,87,Paper,7,9);
+    Cut(U0,V0,84,81,Hue(0x152343,.94),7,7);
+    Cut(U0,V0+73,80,7,Sea,1,3);
+    HammerGlyph(*this,U0+42,V0+40,44.);
+    Text(TEXT("X"),U0+13,V0+14,15,Paper,Bold,Center);
+    for(int J=0;J<5;++J)
+    {
+        bool On=!Tool && Current==J;
+        bool Got=Who->Gear.IsValidIndex(J)&&Who->Gear[J].Equipped;
+        double U=X+J*92,V=On?Y-10:Y;
+        const int Tier=Got?Who->Gear[J].Tier:0;
+        C Label=Hue(NightRules::TierColor(Tier));
+        if(On)Cut(U-3,V-3,90,87,Paper,7,9);
+        Cut(U,V,84,81,Got?Hue(0x152343,.94):Tint(Night,.49),7,7);
+        if(Got)
+        {
+            // Filled bars keep rarity legible for players who cannot
+            // distinguish adjacent colours, even with the hammer out.
+            for(int Pips=0;Pips<=NightRules::MaxTier;++Pips)
+                Cut(U+1+Pips*16,V+71,14,6,Pips<=Tier?Label:Tint(Label,.22),1,1);
+        }
+        const FString Icon=NightRules::WeaponIcon(J,Tier);
+        Pic(Icon,U+2,V+26,79,35,Got?C::White:Tint(Paper,.24));
+        if(Got && Tier==NightRules::MaxTier)
+        {
+            const double Shimmer=FMath::Frac(P.Time()*.64+J*.27);
+            if(Shimmer<.39)
+            {
+                const double Sway=sin(PI*Shimmer/.39);
+                const Point Gleam(U+48.,V+31.);
+                const Point N(1.25*Sway,10.*Sway),E(7.5*Sway,-.83*Sway);
+                const C Tip=Tint(Sun,Sway),Core=Tint(Paper,Sway);
+                for(double A:{1.,-1.})for(double B:{1.,-1.})
+                {
+                    const Point Inner=Gleam+(N*A+E*B)*.22;
+                    Tri(Gleam,Gleam+N*A,Inner,Core,Tip,Core);
+                    Tri(Gleam,Inner,Gleam+E*B,Core,Core,Tip);
+                }
+            }
+        }
+        Text(FString::FromInt(J+1),U+13,V+14,15,Got?Paper:Soft,Bold,Center);
+        if(Got)Text(FString::FromInt(Who->Gear[J].Loaded),U+75,V+14,16,Label,Bold,Right);
+    }
+    if(Tool)
+    {
+        Text(TEXT("TIDEBREAKER"),X+249,Y-47,29,Sea,Tall,Right,185,2);
+        Text(TEXT("MELEE"),X+276,Y-46,23,Paper,Bold,Left,119,2);
+        const float Phase=Who->SwingPhase();
+        if(Phase>=0.f)
+        {
+            Rect(X+60,Y-26,328,5,Tint(Night,.74));
+            Rect(X+60,Y-26,328*Phase,5,Sea);
+        }
+        return;
+    }
+    Text(FString(NightRules::Rarity(Held.Tier)).ToUpper(),X+249,Y-72,17,Color,Bold,Right,176,1.5);
+    Text(FString(Class.Name).ToUpper(),X+249,Y-47,28,Paper,Tall,Right,192,2);
+    Text(FString::FromInt(Held.Loaded),X+328,Y-55,58,Held.Loaded?Paper:Red,Tall,Right,68,3);
+    Line({X+340,Y-32},{X+351,Y-72},2.7,Paper);
+    Text(FString::FromInt(Held.Spare),X+365,Y-45,27,Paper,Bold,Left,76,2);
+}
+void FUI::Reticle(ANightFighter* Who)
+{
+    if(Who->Gliding)return;
+    const Point O(800,450);
+    const double Zoom=Who->LocalZoom;
+    const auto Class=Who->WeaponStats();
+    const double ShotAge=FMath::Max(0.f,P.Time()-P.ShotTime);
+    const double Pulse=exp(-15*ShotAge)*Class.Kick;
+    const double Motion=FMath::Min(1.,Who->GetVelocity().Size2D()/400.);
+    const bool Tool=Who->UsingTool();
+    const int Target=Who->ToolTarget();
+    if(State.Island && State.Island->Architecture.IsLive(Target))
+    {
+        const auto& Group=State.Island->Architecture.Panels[Target];
+        const double LeftNow=double(Group.Remaining)/FMath::Max(1,Group.Strength);
+        const bool Finisher=Tool && Group.Remaining<=NightRules::HammerWallDamage;
+        const C Condition=Finisher || (!Tool && LeftNow<.33)?Red:LeftNow<.66?Sun:Sea;
+        Cut(720,369,160,43,Tint(Night,.85),6,6);
+        Rect(732,401,136,4,Tint(Paper,.23));
+        Rect(732,401,136*LeftNow,4,Condition);
+        Text(FString::Printf(TEXT("%d / %d"),Group.Remaining,Group.Strength),738,386,16,Paper,Bold,Left,97);
+        Text(Tool?TEXT("HP"):TEXT("V"),852,386,16,Condition,Bold,Center,31);
+    }
+    if(Tool)
+    {
+        Arc(O.X,O.Y,10.,Tint(Night,.82),0.,1.,4.);
+        Arc(O.X,O.Y,10.,Target>=0?Sea:Paper,0.,1.,2.);
+        Disk(O.X,O.Y,2.6,Paper);
+    }
+    else if(Who->Gun==NightRules::Sniper && Zoom>.85)
+    {
+        double D=392;
+        for(int I=0;I<128;++I)
+        {
+            double A=I*PI/64,B=(I+1)*PI/64;
+            Point V1(cos(A),sin(A)),V2(cos(B),sin(B));
+            Quad(O+V1*D,O+V2*D,O+V2*(R-L+Y1-Y0),O+V1*(R-L+Y1-Y0),Hue(0x05091c,.91));
+        }
+        Arc(800,450,D,Tint(Night,.93),0,1,19);
+        Arc(800,450,D-11,Soft,0,1,2);
+        for(double J:{0.,.25,.5,.75})
+        {
+            Point D1(cos(J*2*PI),sin(J*2*PI));
+            Point V(D1.Y,-D1.X);
+            Line(O+D1*9.,O+D1*D,1.4,Night);
+            for(int K=1;K<=10;++K)
+            {
+                Point B=O+D1*(K*32.);
+                Line(B-V*(K%2?4.:9.),B+V*(K%2?4.:9.),1.7,Night);
+            }
+            Line(O+D1*D*.67,O+D1*D,6,Night);
+        }
+        Disk(O.X,O.Y,3,Red);
+    }
+    else
+    {
+        double Step=FMath::Max(5.,5.+(Class.Spread*2.7+Motion*5.)*(1.-.66*Zoom)+Pulse*10);
+        if(Who->Gun==NightRules::Shotgun)
+        {
+            Arc(800,450,Step+6,Tint(Night,.76),0,1,4);
+            Arc(800,450,Step+6,Paper,0,1,1.8);
+        }
+        for(double A:{0.,.25,.5,.75})
+        {
+            Point V(cos(A*2*PI),sin(A*2*PI));
+            Line(O+V*(Step-1),O+V*(Step+10),4,Tint(Night,.77));
+            Line(O+V*Step,O+V*(Step+9),2.3,Paper);
+        }
+        Disk(O.X,O.Y,3.3,Tint(Night,.72));
+        Disk(O.X,O.Y,1.9,Paper);
+    }
+    float Hit=P.Time()-P.HitTime;
+    if(Hit<.64f)
+    {
+        double Rise=FMath::SmoothStep(.0,.64,double(Hit));
+        const double Opacity=1.-Rise*Rise;
+        const C Tone=Tint(P.KillFlag?Red:P.CriticalFlag?Sun:!P.DamageNumber?Sea:Paper,Opacity);
+        const double Size=43-10*Rise,Y=393-23*Rise;
+        double X=835;
+        if(P.ShieldNumber)
+        {
+            const FString Number=FString::FromInt(P.ShieldNumber);
+            Text(Number,X,Y,Size,Tint(Sea,Opacity),Tall,Left,106,2);
+            X+=FMath::Min(106.,Measure(Number,Size,Tall).X)+5.;
+        }
+        if(P.DamageNumber)
+        {
+            const FString Number=FString::FromInt(P.DamageNumber);
+            Text(P.ShieldNumber?TEXT("+")+Number:Number,X,Y,Size,Tone,Tall,Left,106,2);
+        }
+        if(Hit<.26f)for(double A:{.125,.375,.625,.875})
+        {
+            Point V(cos(A*2*PI),sin(A*2*PI));
+            Line(O+V*9.,O+V*(18+14*Hit),3.3,Tone);
+        }
+        if(P.KillFlag)Text(TEXT("ELIMINATED"),800,572,32,Red,Tall,Center,0,2);
+    }
+    const double Broken=P.Time()-P.BreakTime;
+    if(!P.KillFlag && Broken<.82)
+    {
+        const double Alpha=1.-FMath::SmoothStep(.45,.82,Broken);
+        const double Y=576.-FMath::SmoothStep(0.,.46,Broken)*10.;
+        Cut(719.5,Y-15,161,30,Tint(Night,.77*Alpha),5,5);
+        Sign(Shield,737,Y,17,Tint(Sea,Alpha));
+        Line(Point(740,Y-8),Point(734,Y+7),2,Tint(Night,Alpha));
+        Text(TEXT("SHIELD BREAK"),754,Y,21,Tint(Sea,Alpha),Tall,Left,117);
+    }
+    float Reload=Who->ReloadPhase(),HealTime=Who->HealPhase();
+    if(Reload>=0 || HealTime>=0)
+    {
+        double Fraction=FMath::Max(Reload,HealTime);
+        Arc(O.X,O.Y,47,Tint(Night,.76),0,1,6);
+        Arc(O.X,O.Y,47,HealTime>=0?Lime:Sea,0,Fraction,4);
+        Text(HealTime>=0?TEXT("HEALING"):TEXT("RELOADING"),O.X,O.Y+76,22,Paper,Tall,Center,0,2);
+    }
+    else if(!Tool && Who->Gear.IsValidIndex(Who->Gun)&&Who->Gear[Who->Gun].Loaded==0)
+    {
+        Text(Who->Gear[Who->Gun].Spare?TEXT("R   RELOAD"):TEXT("OUT OF AMMO"),O.X,O.Y+75,24,Red,Tall,Center,0,2);
+    }
+}
+
+void FUI::Compass(ANightFighter* Who)
+{
+    double Yaw=Who->Sight().Yaw;
+    const double Y=Y0+44;
+    const TCHAR* Names[]={TEXT("N"),TEXT("NE"),TEXT("E"),TEXT("SE"),TEXT("S"),TEXT("SW"),TEXT("W"),TEXT("NW")};
+    for(int J=0;J<72;++J)
+    {
+        double Angle=FMath::FindDeltaAngleDegrees(Yaw,5.*J);
+        if(FMath::Abs(Angle)>60.)continue;
+        double U=800+Angle*5.6;
+        double Opacity=1.-FMath::SmoothStep(43.,60.,FMath::Abs(Angle));
+        C Mark=Tint(Paper,Opacity);
+        if(J%9==0)Text(Names[J/9],U,Y,25,Mark,Tall,Center,0,2);
+        else if(J%3==0)Text(FString::FromInt(5*J),U,Y,17,Mark,Bold,Center,0,1.5);
+        else Rect(U-1,Y-(J%2?2:4),1.7,J%2?4:8,Mark);
+    }
+    Tri({793,Y+19},{807,Y+19},{800,Y+27},Lime,Lime,Lime);
+    struct FPin {double Tip,At,Offset,Metres;int N;C Hue;};
+    TArray<FPin,TInlineAllocator<4>> Pins;
+    auto Bearing=[&](Point Location,const FString& Id)
+    {
+        const Point V=Location-Point(Who->GetActorLocation());
+        const double Course=FMath::RadiansToDegrees(atan2(V.Y,V.X));
+        const double Offset=FMath::FindDeltaAngleDegrees(Yaw,Course);
+        const double HX=800+5.6*FMath::Clamp(Offset,-57.,57.);
+        Pins.Add({HX,HX,Offset,V.Size()*.01,SignalIndex(Id),SignalColor(Id)});
+    };
+    if(P.HasMark)Bearing(P.Mark,Book.PlayerId);
+    for(const auto& Seat:State.Roster)
+        if(Seat.User!=Book.PlayerId && State.Squad(Book.PlayerId,Seat.User))
+            if(const auto* Mark=P.Signals.Find(Seat.User))Bearing(Mark->Spot,Seat.User);
+    // Preserve the actual bearings. Spread only the labels, keeping each
+    // overlapping group centered over its mean bearing and inside the strip.
+    Pins.Sort([](const FPin& A,const FPin& B){return A.Tip==B.Tip?A.N<B.N:A.Tip<B.Tip;});
+    constexpr double Gap=108.;
+    for(int I=0;I<Pins.Num();++I)
+    {
+        double Left=Pins[I].Tip;
+        int First=I;
+        while(First>0 && Pins[First-1].At+Gap>Left)
+        {
+            --First;
+            Left=(Pins[First].Tip+(Left-Gap)*(I-First))/(I-First+1);
+        }
+        for(int J=First;J<=I;++J)Pins[J].At=Left+Gap*(J-First);
+    }
+    for(int I=0;I<Pins.Num();++I)
+    {
+        auto& PinSpot=Pins[I];
+        PinSpot.At=FMath::Clamp(PinSpot.At,425.+Gap*I,1175.-Gap*(Pins.Num()-1-I));
+        const Point Tip(PinSpot.Tip,Y+34.),Stem(PinSpot.At,Y+57.);
+        Line(Tip,Stem,4.5,Tint(Night,.7));
+        Line(Tip,Stem,2.,PinSpot.Hue);
+        Disk(Tip.X,Tip.Y,4.8,Night);
+        Disk(Tip.X,Tip.Y,3.,PinSpot.Hue);
+    }
+    const auto* Owner=State.FindSeat(Book.PlayerId);
+    for(const FPin& Mark:Pins)
+    {
+        const double At=Y+69.,HX=Mark.At;
+        Box(HX-50.,At-15.,100.,30.,Tint(Night,.82),10.);
+        if(Owner && Owner->Team)
+        {
+            Disk(HX-33.,At,10.6,Mark.Hue);
+            Text(FString::FromInt(Mark.N+1),HX-33.,At,17,Night,Tall,Center,14.);
+        }
+        else Sign(Pin,HX-33.,At,21.,Mark.Hue);
+        if(FMath::Abs(Mark.Offset)>57.)
+        {
+            const double Dir=Mark.Offset<0.?-1.:1.;
+            const double AX=HX+Dir*47.;
+            Tri({AX+Dir*4.,At},{AX-Dir*3.,At-5.},{AX-Dir*3.,At+5.},Mark.Hue,Mark.Hue,Mark.Hue);
+        }
+        const FString Range=Mark.Metres>=1000.?FString::Printf(TEXT("%.2f km"),Mark.Metres*.001):
+            FString::Printf(TEXT("%.0f m"),Mark.Metres);
+        Text(Range,HX+11.,At,18,Mark.Hue,Bold,Center,60.);
+    }
+    // Hide names in arm's reach and never mark a rival on account of a
+    // friendship. All squadmates are replicated, even outside weapon range.
+    const auto* Me=State.FindSeat(Book.PlayerId);
+    if(!Me || !Me->Team || P.Watching)return;
+    struct FAlly {Point Tip,At; double Width,Alpha; C Tone; int N; FString Name;};
+    TArray<FAlly,TInlineAllocator<3>> Allies;
+    for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
+    {
+        if(*It==Who || It->Bot || !It->Alive() || !State.Squad(Book.PlayerId,It->User))continue;
+        const double Range=(It->GetActorLocation()-Who->GetActorLocation()).Size();
+        if(Range<=3200.)continue;
+        Point ScreenPoint;
+        if(!P.ProjectWorldLocationToScreen(It->GetActorLocation()+FVector(0,0,160),ScreenPoint,true))continue;
+        const Point Label=(ScreenPoint-Base)/S;
+        if(Label.X<L+58 || Label.X>R-58 || Label.Y<Y0+91 || Label.Y>Y1-19)continue;
+        const double Alpha=FMath::SmoothStep(3200.,4200.,Range);
+        const C Tone=Tint(SignalColor(It->User),Alpha);
+        const double Width=FMath::Min(213.,Measure(It->Alias,19,Bold).X+18.);
+        const double X=FMath::Clamp(Label.X,L+Width*.5+12.,R-Width*.5-12.);
+        Allies.Add({Label,Point(X,Label.Y-26.),Width,Alpha,Tone,SignalIndex(It->User),It->Alias});
+    }
+    // Place the lowest marker first and lift the rest over it. Draw all of
+    // the pointers below the type so a close formation stays readable.
+    Allies.Sort([](const FAlly& A,const FAlly& B)
+    {
+        return A.Tip.Y==B.Tip.Y?A.N<B.N:A.Tip.Y>B.Tip.Y;
+    });
+    for(int I=0;I<Allies.Num();++I)
+    {
+        FAlly& A=Allies[I];
+        for(int J=0;J<I;++J)
+        {
+            const FAlly& B=Allies[J];
+            if(FMath::Abs(B.At.X-A.At.X)<(B.Width+A.Width)*.5+6. && FMath::Abs(A.At.Y-B.At.Y)<31.)
+                A.At.Y=B.At.Y-31.;
+        }
+        const double Limit=Y0+((A.At.X>387. && A.At.X<1213.)?(Pins.IsEmpty()?82.:149.):55.);
+        if(A.At.Y<Limit)
+        {
+            A.At.Y=Limit;
+            for(int J=I-1;J>=0;--J)
+            {
+                const FAlly& B=Allies[J];
+                if(FMath::Abs(B.At.X-A.At.X)<(B.Width+A.Width)*.5+6. && FMath::Abs(A.At.Y-B.At.Y)<31.)
+                    A.At.Y=B.At.Y+31.;
+            }
+        }
+        const double Dir=A.Tip.Y>=A.At.Y?1.:-1.;
+        const Point Head=A.Tip-Point(0.,8.*Dir);
+        if(FMath::Abs(A.Tip.Y-A.At.Y)>25.)Line(A.At,Head,1.5,A.Tone);
+        Tri(Head-Point(5.5,0.),Head+Point(5.5,0.),A.Tip,A.Tone,A.Tone,A.Tone);
+    }
+    for(const FAlly& A:Allies)
+    {
+        Box(A.At.X-.5*A.Width,A.At.Y-13.5,A.Width,27,Tint(Night,.78*A.Alpha),8.);
+        Text(A.Name,A.At.X,A.At.Y,19,A.Tone,Bold,Center,A.Width-10.);
+    }
+}
+void FUI::InGame()
+{
+    auto* Who=P.Viewing();
+    if(!Who)return;
+    if(P.InputMap)MapPanel(Who,true);
+    const FNightCircle Tide=State.Circle();
+    const bool Danger=!Who->Gliding && !Tide.Contains(Who->GetActorLocation());
+    const float Since=P.Time()-P.HurtTime;
+    const float DamageAge=P.Time()-FMath::Max(Who->HealthFlash,Who->WardFlash);
+    const C Pulse=Who->WardFlash>Who->HealthFlash?Sea:Red;
+    if(!P.InputMap)
+    {
+        Fade(L,Y0,R-L,156,Tint(Night,.49),Tint(Night,0));
+        Fade(L,Y1-231,R-L,231,Tint(Night,0),Tint(Night,.47));
+    }
+    if(Danger || Since<.93f || DamageAge<.83f)
+    {
+        auto Border=[&](C Edge,double Span)
+        {
+            const C SoftEdge=Tint(Edge,0);
+            Fade(L,Y0,R-L,Span,Edge,SoftEdge);
+            Fade(L,Y1-Span,R-L,Span,SoftEdge,Edge);
+            Fade(L,Y0,Span*1.18,Y1-Y0,Edge,SoftEdge,true);
+            Fade(R-Span*1.18,Y0,Span*1.18,Y1-Y0,SoftEdge,Edge,true);
+        };
+        if(Danger)Border(Hue(0x934fec,.43+.111*sin(T*5)),152);
+        if(DamageAge<.83f)
+        {
+            const float FadeOut=1.f-FMath::SmoothStep(.012f,.83f,DamageAge);
+            Border(Tint(Pulse,.49f*FadeOut),103.+53.*FadeOut);
+            const float Shatter=P.Time()-Who->ShatterFlash;
+            if(Shatter<.32f)Border(Tint(Sea,.67*(1.-Shatter/.32f)),47);
+        }
+        if(!P.InputMap && Since<.93 && P.DamageAngle<720)
+        {
+            double Angle=FMath::FindDeltaAngleDegrees(Who->Sight().Yaw,double(P.DamageAngle))/360.;
+            Arc(800,450,104.,Tint(Night,.46),Angle-.058,Angle+.058,11);
+            Arc(800,450,104.,Tint(Pulse,1.-Since),Angle-.057,Angle+.057,8);
+        }
+        if(Danger && !P.InputMap)
+        {
+            FVector2D To=(Tide.Moving?Tide.Next:Tide.Center)-Point(Who->GetActorLocation());
+            double Direction=FMath::FindDeltaAngleDegrees(Who->Sight().Yaw,FMath::RadiansToDegrees(atan2(To.Y,To.X)));
+            Point F(sin(Direction*PI/180),-cos(Direction*PI/180)),RightOf(-F.Y,F.X);
+            Point V=Point(800,450)+F*135;
+            Tri(V+F*12.,V+RightOf*10.-F*10.,V-RightOf*10.-F*10.,Lime,Lime,Lime);
+            double Need=(To.Size()-(Tide.Moving?Tide.NextRadius:Tide.Radius))*.01;
+            Box(646,185,308,46,Tint(Night,.86),10);
+            Text(State.Practice?FString::Printf(TEXT("CLEAR SKIES    %.0f m"),Need):FString::Printf(TEXT("REACH SAFETY    %.0f m"),Need),800,207,27,Paper,Tall,Center);
+        }
+    }
+    if(P.InputMap)return;
+    if(!Who->Ride && Who->PullProgress()<0)Reticle(Who);
+    // An amber, notched wave for gunfire, outside the red damage arc.
+    // The pulse decays in place relative to the compass as the viewer turns.
+    if(P.Hearing.Get()==Who)
+    for(const auto& Burst:P.Gunfire.Bursts)
+    {
+        const double Age=P.Time()-Burst.At;
+        if(Age<0. || Age>=NightRules::ShotLife)continue;
+        const double A=FMath::FindDeltaAngleDegrees(Who->Sight().Yaw,Burst.Yaw)/360.;
+        const double Kick=FMath::Exp(-Age*9.);
+        const double Radius=156.+Kick*9.;
+        const double Alpha=(.45+.55*Burst.Strength)*(1.-FMath::SmoothStep(.44,double(NightRules::ShotLife),Age));
+        const Point Forward(sin(2.*PI*A),-cos(2.*PI*A));
+        const Point Side(-Forward.Y,Forward.X),At=Point(800,450)+Forward*Radius;
+        const C Shade=Tint(Night,.79*Alpha),Amber=Hue(0xffaa35,Alpha),Core=Hue(0xffefbd,Alpha);
+        const double Span=.017+.008*Burst.Strength;
+        Arc(800,450,Radius,Shade,A-Span,A+Span,8.);
+        Arc(800,450,Radius,Amber,A-Span,A+Span,4.);
+        auto Arrow=[&](double D,double W,C Color)
+        {
+            Tri(At+Forward*D,At-Side*W-Forward*3.,At+Side*W-Forward*3.,Color,Color,Color);
+        };
+        Arrow(17.+Kick*4.,11.,Shade);
+        Arrow(13.+Kick*4.,8.,Amber);
+        Arrow(7.+Kick*4.,4.5,Core);
+        if(Kick>.04)Arc(800,450,Radius-12.+5.*Kick,Tint(Core,Kick*Alpha),A-.01,A+.01,2.8);
+    }
+    Vitals(Who);
+    if(!Who->Gliding && !Who->Ride)GunRack(Who);
+    MapPanel(Who,false);
+    Compass(Who);
+    if(P.DisplayOptions.Current.Counter)
+    {
+        const int Fps=P.DisplayOptions.SampleRate(GFrameCounter,FPlatformTime::Seconds());
+        if(Fps>0)
+        {
+            const double X=R-317.,Y=Y0+53.;
+            Box(X-48.,Y-16.,96.,32.,Tint(Night,.72),7);
+            Text(FString::Printf(TEXT("%d FPS"),Fps),X,Y,17,Paper,Bold,Center,84.);
+        }
+    }
+    auto X=L+41,Y=Y0+47;
+    Portrait(Who->Skin,X,Y-17,52);
+    Text(Who->Alias,X+69,Y,23,Paper,Bold,Left,248,2);
+    Text(Book.Title(Who->Skin),X+69,Y+27,18,Sea,Bold,Left,242,1.7);
+    int Count=0;
+    for(int I=State.Feed.Num()-1;I>=0;--I)
+    {
+        const auto& Event=State.Feed[I];
+        double Age=State.GetServerWorldTimeSeconds()-Event.Time;
+        if(Age>6.15)continue;
+        double U=X,V=Y+90+Count*39;
+        C Ink=Tint(Paper,1.-FMath::SmoothStep(4.8,6.15,Age));
+        double A=FMath::Min(161.,Measure(Event.From,17).X);
+        double B=FMath::Min(161.,Measure(Event.Victim,17).X);
+        Box(U-7,V-16,A+B+91,32,Tint(Night,.65*Ink.A),8);
+        Text(Event.From,U+4,V,17,Ink,Bold,Left,A);
+        if(Event.Cause==NightRules::HammerElimination)HammerGlyph(*this,U+41+A,V,23.);
+        else if(Event.Cause==NightRules::MotorElimination)
+        {
+            const double Axle=U+41+A;
+            const C Body=Tint(Sun,Ink.A);
+            Box(Axle-16,V-4,32,10,Body,3);
+            Line({Axle-10,V-4},{Axle-5,V-11},2.6,Body);
+            Line({Axle-5,V-11},{Axle+5,V-11},2.6,Body);
+            Line({Axle+5,V-11},{Axle+10,V-4},2.6,Body);
+            for(double Side:{-9.,9.})
+            {
+                Disk(Axle+Side,V+6,5,Tint(Night,Ink.A));
+                Disk(Axle+Side,V+6,2.6,Ink);
+            }
+        }
+        else if(Event.Cause>NightRules::Sniper)Sign(Storm,U+41+A,V,24,Tint(Lilac,Ink.A));
+        else Pic(NightRules::WeaponIcon(Event.Cause,Event.Tier),U+14+A,V-11,53,22,Ink);
+        Text(Event.Victim,U+73+A,V,17,Tint(Red,Ink.A),Bold,Left,B);
+        ++Count;
+    }
+    if(P.Watching)
+    {
+        Box(511,Y1-132,578,93,Tint(Night,.84),16);
+        Text(TEXT("WATCHING   /   ")+Who->Alias.ToUpper(),800,Y1-102,27,Sea,Tall,Center,519);
+        Text(TEXT("←   →   Switch player        Esc   Results"),800,Y1-65,19,Paper,Bold,Center);
+        return;
+    }
+    if(auto* Car=Who->Ride.Get())
+    {
+        const double At=R-369,Top=Y1-148;
+        Cut(At,Top,322,113,Tint(Night,.86),12,10);
+        Text(FString::FromInt(FMath::RoundToInt(FMath::Abs(Car->Speed())*.036)),At+18,Top+37,54,Sun,Tall,Left,85);
+        Text(TEXT("km/h"),At+98,Top+46,19,Paper,Bold);
+        Text(FString::Printf(TEXT("%s  %d/%d"),Car->ModelName(),Car->Aboard(),Car->Seats()),At+296,Top+25,23,Paper,Tall,Right,152);
+        Cut(At+170,Top+47,126,10,Tint(Paper,.19),3,3);
+        if(Car->HP>0)Cut(At+170,Top+47,126.*Car->HP/Car->MaxHP,10,Car->HP<134?Red:Lime,3,3);
+        if(Car->Driver==Who)
+        {
+            Key(TEXT("Space"),At+55,Top+86,78,28);
+            Text(TEXT("Brake"),At+106,Top+86,18,Paper,Bold);
+        }
+        else Text(TEXT("PASSENGER"),At+20,Top+86,22,Sun,Tall);
+        Key(TEXT("E"),At+214,Top+86,33,28);
+        Text(TEXT("Exit"),At+246,Top+86,18,Paper,Bold);
+        return;
+    }
+    if(Who->Gliding && Book.ShowHints)
+    {
+        Cut(607,Y1-176,386,55,Tint(Night,.84),8,9);
+        Key(TEXT("W A S D"),680,Y1-149,99,31);
+        Text(TEXT("Steer to land"),759,Y1-149,23,Paper);
+    }
+    else if(Who->IsAiming || Who->LocalZoom>.1f)return;
+    else if(const FNightUse Interact(*Who);Interact.Chest)
+    {
+        Cut(876,473,292,78,Tint(Night,.92),9,11);
+        Key(TEXT("E"),914,512,40,40);
+        Text(TEXT("OPEN CHEST"),950,497,25,Hue(0xffca60),Tall,Left,192);
+        Text(TEXT("Weapon + supplies"),950,527,18,Paper,Normal,Left,185);
+    }
+    else if(auto* Car=Interact.Car)
+    {
+        Cut(876,473,292,78,Tint(Night,.92),9,11);
+        Key(TEXT("E"),914,512,40,40);
+        Text(FString::Printf(TEXT("%s %s"),Car->HasDriver()?TEXT("RIDE"):TEXT("DRIVE"),Car->ModelName()),950,498,24,Sun,Tall,Left,195);
+        Text(FString::Printf(TEXT("%d/%d aboard   %d%% hull"),Car->Aboard(),Car->Seats(),FMath::RoundToInt(100.f*Car->HP/Car->MaxHP)),950,529,17,Paper,Normal,Left,198);
+    }
+    else if(auto* Item=Interact.Item)
+    {
+        FString Title=NightRules::ItemName(Item->Kind).ToUpper();
+        const bool Weapon=Who->Gear.IsValidIndex(Item->Kind);
+        const bool Owned=Weapon && Who->Gear[Item->Kind].Equipped;
+        const int Tier=Weapon?Who->Gear[Item->Kind].AfterPickup(Item->Cargo.Tier):0;
+        const bool Upgrade=Owned && Tier>Who->Gear[Item->Kind].Tier;
+        C Color=Hue(Weapon?NightRules::TierColor(Tier):NightRules::Color(Item->Kind));
+        Cut(876,473,285,83,Tint(Night,.89),9,11);
+        Key(TEXT("E"),914,514,40,40);
+        Text(Title,950,498,25,Color,Tall,Left,184);
+        FString Effect=Item->Kind==NightRules::Armor?TEXT("+50 shield"):Item->Kind==NightRules::Tonic?
+            TEXT("+1 dose"):Item->Kind==NightRules::Ammo?TEXT("Refill ammo"):FString(NightRules::Gun(Item->Kind).Class);
+        if(Weapon)
+        {
+            if(Upgrade)Effect=FString::Printf(TEXT("Upgrade to %s"),NightRules::Rarity(Tier));
+            else if(Owned)Effect=TEXT("Refill ammo");
+            else Effect=FString::Printf(TEXT("%s %s"),NightRules::Rarity(Tier),NightRules::Gun(Item->Kind).Class);
+            if(Item->Cargo.Recovered())
+            {
+                if(!Owned)Effect=FString::Printf(TEXT("%s   %d / %d"),NightRules::Rarity(Tier),int(Item->Cargo.Loaded),int(Item->Cargo.Reserve));
+                else if(!Upgrade)Effect=FString::Printf(TEXT("+%d ammo"),FMath::Min(Item->Cargo.Rounds(),
+                    NightRules::Gun(Item->Kind).Supply*4-Who->Gear[Item->Kind].Spare));
+            }
+        }
+        Text(Effect,950,531,18,Paper,Normal,Left,185);
+    }
+    else if(Book.ShowHints && State.BattleSeconds()<31. && !Who->IsAiming)
+    {
+        Text(TEXT("M  Map    E  Use    V  Strike    R  Reload"),800,Y1-42,18,Paper,Bold,Center,450,1.8);
+    }
+}
+
+void FUI::Result()
+{
+    if(P.ShowingBurst())return;
+    const bool Won=P.Position==1;
+    const bool End=State.Phase==ENightPhase::Results;
+    const ANightFighter* Winner=End?(Won?P.Fighter():State.ChampionPawn()):nullptr;
+    const double Age=Winner && Winner->Winner?Winner->CelebrationTime():20.;
+    if(Age<0.)
+    {
+        const double Shade=FMath::SmoothStep(-.36,-.028,Age);
+        Rect(L,Y0,R-L,Y1-Y0,Tint(Night,Shade));
+        return;
+    }
+    const bool Solo=P.GetNetMode()==NM_Standalone;
+    const auto* Look=Book.Find(P.ReviewKey);
+    const bool Kept=Look && Look->Kept();
+    const bool CanLeave=Solo || !P.IsHost() || End;
+    const C HueA=Won?Sun:Sea;
+    Fade(L,Y0,930.-L,Y1-Y0,Hue(0x11122e,.96),Hue(0x0c1738,0),true);
+    Fade(L,Y1-322,R-L,322,Tint(Night,0),Tint(Night,.92));
+    double X=88,Y=119;
+    Sign(Won?Crown:Star,X+20,Y,41,HueA);
+    Text(Won?TEXT("LAST ONE STANDING"):TEXT("MATCH REPORT"),X+64,Y,31,HueA,Tall,Left,448,2);
+    FString Place=FString::Printf(TEXT("#%d"),P.Position);
+    double Size=Text(Place,X,Y+102,167,Paper,Tall,Left,376,4);
+    Text(FString::Printf(TEXT("/ %d"),P.FieldSize),X+Size+26,Y+132,62,HueA,Tall,Left,165,2);
+    if(Won)Text(TEXT("YOU WIN"),X,Y+225,71,Lime,Tall,Left,480,3);
+    else Text(TEXT("Eliminated by ")+P.Reason,X,Y+213,26,Paper,Bold,Left,530,2);
+    Sign(Target,X+16,Y+289,29,Sea);
+    Text(FString::Printf(TEXT("%d %s"),P.Eliminations,P.Eliminations==1?TEXT("elimination"):TEXT("eliminations")),X+44,Y+289,23,Paper,Bold,Left,355,1.8);
+    Box(X-4,476,491,143,Tint(Night,.87),22);
+    Portrait(P.ReviewKey,X+14,494,105);
+    Sign(Kept?Crown:Shuffle,X+162,517,29,Kept?Sun:Sea);
+    Text(Kept?TEXT("YOURS TO KEEP"):TEXT("IN THE BLENDER"),X+187,517,25,Kept?Sun:Sea,Tall);
+    Text(Book.Title(P.ReviewKey),X+149,568,38,Paper,Bold,Left,303);
+    if(End&&!Won)
+    {
+        Box(R-444,Y0+37,397,77,Tint(Night,.83),14);
+        Sign(Crown,R-395,Y0+75,38,Sun);
+        Text(State.ChampionName+TEXT(" wins"),R-354,Y0+74,24,Paper,Bold,Left,283);
+    }
+    double Top=709;
+    if(CanLeave)
+    {
+        FString Action=Solo?TEXT("LOBBY"):P.IsHost()?TEXT("RETURN TO CREW"):TEXT("LEAVE ROOM");
+        const bool Waiting=P.Service && P.Service->Returning();
+        if(P.Service && P.Service->Matched())Action=Waiting?TEXT("SAVING…"):TEXT("RETURN TO PARTY");
+        Button(TEXT("home"),Action,X,Top,363,78,true,Arrow,!Waiting);
+        if(!End&&!Won)Button(TEXT("spectate"),TEXT("Watch"),X+388,Top,174,78,false,Eye);
+    }
+    else
+    {
+        Button(TEXT("spectate"),TEXT("WATCH MATCH"),X,Top,369,78,true,Eye);
+        Text(TEXT("Your crew returns when the match ends."),X,829,20,Paper,Normal);
+    }
+    if(Age<.39)Rect(L,Y0,R-L,Y1-Y0,Tint(Night,1.-FMath::SmoothStep(.03,.39,Age)));
+}
+}

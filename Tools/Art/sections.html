@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skin in motion · PromptKnight</title>
+<link rel="icon" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-display:swap}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-display:swap;font-weight:bold}
+@font-face{font-family:Head;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800;font-display:swap}
+:root{color-scheme:dark;--ice:#63e7fa;--citron:#d8ff4b;--fog:#bbcae7;--edge:#b1ccff32;--early:#c7b5ff;--deep:#0b142c}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse 1100px 690px at 22% -4%,#263870,transparent 90%),linear-gradient(132deg,#0d1736,#090f21 79%);color:#f0f4ff;font:15px/1.4 Reef,system-ui,sans-serif}
+a{color:var(--ice);text-decoration:none}a:hover{text-decoration:underline}
+button,select,input{font:inherit;color:inherit;letter-spacing:inherit}
+button,select{cursor:pointer;border-radius:10px;background:#21325a;border:1px solid var(--edge);height:40px;padding:0 13px;font-weight:bold;max-width:100%}
+button:hover,select:hover{background:#304474}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+button:disabled{opacity:.58;cursor:default}
+button[aria-pressed=true]{border-color:var(--ice);background:#174268;color:white}
+select{appearance:none;padding-right:35px;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,var(--ice)50%),linear-gradient(135deg,var(--ice)50%,transparent 50%);background-position:right 17px center,right 12px center;background-size:5px 5px;background-repeat:no-repeat}
+select:hover{background-color:#293d6d}
+option{color:white;background:#182747}
+main{max-width:1560px;margin:auto;padding:22px clamp(18px,3.7vw,64px) 50px}
+nav,.row,.tools,.brand,.filters,.legend,.transport,.badge,.terms{display:flex;align-items:center;gap:12px}
+.wrap{flex-wrap:wrap}
+nav{justify-content:space-between;flex-wrap:wrap;font-size:14px}
+.brand{font-size:17px;color:white;gap:8px;letter-spacing:-.025em;font-weight:bold}
+.brand img{width:31px;height:31px;object-fit:contain}
+nav .row{gap:22px}
+h1,h2,p{margin:0}
+header{display:flex;align-items:end;gap:22px;justify-content:space-between;margin:21px 0 18px}
+h1{font:800 clamp(38px,4.4vw,67px)/1.03 Head,sans-serif;text-transform:uppercase;letter-spacing:-.012em}
+h2{font-size:17px;letter-spacing:-.01em}
+header p{color:var(--fog);font-size:14px;margin-top:5px}
+.filters{align-items:end}
+label{display:flex;flex-direction:column;gap:6px;min-width:0}
+label span,.kicker{color:var(--fog);font-size:11px;font-weight:bold;letter-spacing:.11em;text-transform:uppercase}
+#actors{width:255px}#actions{width:198px}
+.lab{border:1px solid var(--edge);border-radius:18px;overflow:hidden;background:#121e3a;box-shadow:0 16px 50px #02051633}
+.tools{padding:11px 17px;justify-content:space-between;border-bottom:1px solid var(--edge);flex-wrap:wrap}
+.tools .row{gap:6px}
+.tools button,.tools select{font-size:13px;height:34px;padding-inline:11px}
+.tools select{padding-right:32px}
+.tools button{background:transparent;color:var(--fog)}
+.tools button:hover{background:#2f4267;color:white}
+.tools button[aria-pressed=true]{background:#25476c;color:#fff}
+#focusMode{border-color:var(--edge)}
+#person{font-size:16px;font-weight:bold}
+#portrait{width:38px;height:38px;border-radius:9px;background:linear-gradient(135deg,#1966ab,#1c3863);object-fit:cover;margin-right:4px}
+.sub{color:var(--fog);font-size:12px;font-weight:400}
+#same{display:inline-block;background:#403d6f;color:#d8d2ff;font-size:12px;padding:4px 8px;border-radius:6px;margin-left:4px}
+#views{height:clamp(330px,45vh,640px);position:relative;display:grid;grid-template-columns:1fr 1fr;isolation:isolate}
+#views>canvas{position:absolute;inset:0;width:100%;height:100%}
+#render{touch-action:none;cursor:grab}#render:active{cursor:grabbing}
+#lines{pointer-events:none}
+.panel{position:relative;pointer-events:none;min-width:0;background:radial-gradient(ellipse at 47% 50%,#233655 4%,#131f3b 62%,#0f1a30 97%);z-index:-1}
+.panel:nth-child(2){border-left:1px solid var(--edge)}
+.panel:after{content:"";position:absolute;inset:54% 0 0;background-image:linear-gradient(0deg,#b4d9ff10 1px,transparent 1px),linear-gradient(90deg,#b4d9ff10 1px,transparent 1px);background-size:47px 33px;mask-image:linear-gradient(transparent,#000 80%,transparent);opacity:.6}
+.summary{position:absolute;text-shadow:0 1px 5px #061027,0 0 4px #071330;top:14px;left:18px;right:18px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:3;pointer-events:none}
+.summary+.summary{top:auto}
+.stageLabel{color:var(--early);font-weight:bold;font-size:16px;display:flex;align-items:center;gap:8px}
+.new .stageLabel{color:var(--citron)}
+.stageLabel:before{content:"";width:16px;height:5px;background:currentColor;border-radius:2px}
+.summary strong{display:block;font-size:24px;line-height:1.12;text-align:right;font-variant-numeric:tabular-nums}
+.summary .sub{display:block;text-align:right}
+.arm{position:absolute;text-shadow:0 1px 5px #071735,0 0 4px #071735;bottom:13px;left:16px;right:16px;pointer-events:none;display:flex;justify-content:space-between;align-items:end;font-size:13px;color:var(--fog)}
+#load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#101b36e8;color:white;font-weight:bold;z-index:5;padding:1em}
+.hud{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:1fr 1fr}
+.cell{position:relative;min-width:0}
+.legend{padding:9px 17px;justify-content:space-between;flex-wrap:wrap;color:var(--fog);font-size:12px;border-top:1px solid var(--edge)}
+.terms{gap:17px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:middle;margin-right:6px}
+.transport{background:#0f1933;padding:12px 17px 14px;gap:10px;border-top:1px solid var(--edge)}
+.transport button{width:40px;padding:0;display:grid;place-items:center}
+.transport svg{width:17px;height:17px;fill:currentColor}
+#play{background:var(--citron);color:#15213c;border-color:transparent}
+#rate{padding-left:9px;font-size:14px}
+#at{min-width:76px;text-align:center;font-variant-numeric:tabular-nums;font-size:16px;font-weight:bold}
+#frame{flex:1;min-width:90px;accent-color:var(--citron);cursor:pointer}
+.chart{margin-top:22px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px}
+.card{background:#15234677;border:1px solid var(--edge);border-radius:16px;padding:16px 18px;min-width:0}
+.card>.row{justify-content:space-between;flex-wrap:wrap}
+.card button,.card select{font-size:13px;height:33px}
+.card p{color:var(--fog);font-size:13px;line-height:1.5}
+#plot{display:block;touch-action:none;cursor:crosshair;height:108px;margin-top:9px;width:100%}
+#loop{width:100%;display:block;height:114px;margin-top:4px}
+#ring{max-width:100%}
+#measure{display:flex;gap:9px;align-items:center}
+#measure select{max-width:min(192px,45vw)}
+#traceCaption,#ringCaption{margin-top:6px;min-height:20px}
+#ringCaption{color:var(--fog)}
+#noLoops{margin-top:19px;font-size:14px}
+details{margin:20px 0 0;border-top:1px solid var(--edge);color:var(--fog);font-size:14px;padding:16px 0;line-height:1.54}
+details p{max-width:965px;margin-top:12px}
+summary{color:#e2eafa;font-weight:bold;cursor:pointer}
+kbd{font:inherit;color:#edf5ff;border-radius:5px;background:#283556;padding:2px 6px}
+@media(max-width:1060px){header{align-items:start;flex-direction:column;gap:12px}.filters{width:100%;display:grid;grid-template-columns:1.2fr 1fr}.filters select{width:100%!important}.tools{gap:8px}.chart{grid-template-columns:1fr 1fr}.summary strong{font-size:21px}.arm{font-size:12px}}
+@media(max-width:790px){main{padding:16px 12px 36px}nav .row{gap:11px;font-size:12px}.brand{font-size:15px}.brand img{width:26px;height:26px}header{margin:13px 0}.tools{padding:10px 12px}#views{height:clamp(257px,40vh,400px)}.chart{grid-template-columns:1fr;gap:12px}.transport{gap:7px;padding:10px 12px}.transport button{width:35px;height:35px}.legend{padding:9px 12px}.legend .tip{display:none}.arm{gap:5px;left:11px;right:11px}.summary{left:11px;right:11px;gap:6px}.stageLabel{font-size:14px}.summary .sub{font-size:10px}.card{padding:13px}.tools .row{flex-wrap:wrap}.chart{margin-top:13px}}
+@media(max-width:590px){.filters{gap:8px}.filters select{padding-left:9px;font-size:14px}nav .row a:first-child{display:none}.filters label span{font-size:10px}.tools{padding:10px 9px}#views{height:clamp(235px,33vh,330px)}.stageLabel{font-size:13px}.stageLabel:before{width:9px;height:4px}.summary strong{font-size:17px}.summary{top:12px;align-items:start}.summary .sub{display:none}.arm{font-size:11px;flex-wrap:wrap;gap:2px;bottom:10px}.arm span{width:100%}.terms{column-gap:12px;row-gap:4px}.legend{font-size:11px}.tools button,.tools select{padding-inline:8px;font-size:12px;height:31px}.tools select{padding-right:28px}#at{font-size:13px;min-width:55px}#rate{height:35px;font-size:12px;padding-right:27px;padding-left:6px}.transport{display:grid;grid-template-columns:repeat(3,35px) 1fr auto;gap:6px 8px}#frame{grid-area:1/1/2/6;width:100%;margin:0}#at{justify-self:end}.badge{gap:8px}#person{font-size:14px}.sub{font-size:11px}header p{font-size:13px}#measure{width:100%}#measure select{flex:1;max-width:100%}}
+@media(max-width:365px){.stageLabel{font-size:12px;gap:4px}.summary{flex-wrap:wrap}.summary strong{font-size:15px}#views{height:245px}.terms{gap:7px}.legend{padding:7px}#views .summary{left:8px;right:8px}}
+</style>
+</head><body><main>
+<nav><a class="brand" href="index.html"><img src="../Content/Ink/Brand.png" alt="">PromptKnight</a>
+<div class="row"><a href="Lookouts.html">Island guide</a><a href="Travel.html" id="trip">Movement course ↗</a></div></nav>
+<header><div><h1>Skin in motion</h1><p>Compare two Unreal builds or <a href="Climb.html">step through a climb ↗</a>.</p></div>
+<div class="filters"><label><span>Character · source</span><select id="actors"></select></label>
+<label><span>Movement</span><select id="actions"></select></label></div></header>
+<section class="lab" aria-label="Side by side poses">
+<div class="tools"><div class="badge"><img id="portrait" width="38" height="38" alt=""><div><div id="person"></div><div class="sub" id="model"></div></div><span id="same" hidden>Unchanged</span></div>
+<div class="row"><select id="view" aria-label="Angle"><option value="free">Orbit</option><option value="side">Side</option><option value="top">Above</option><option value="low">Below</option><option value="front">Front</option><option value="back">Back</option></select><button id="heat" aria-pressed="true">Strain</button><button id="bones" aria-pressed="false">Bones</button><button id="focusMode" aria-pressed="false">Focus ring</button><button id="reset">Reset</button></div></div>
+<div id="views"><div class="panel"></div><div class="panel"></div><canvas id="render" tabindex="0" aria-label="Drag to rotate both poses. Scroll to zoom."></canvas><canvas id="lines" aria-hidden="true"></canvas>
+<div class="hud">
+<div class="cell"><div class="summary"><div class="stageLabel">Earlier</div><div><strong id="s0">—</strong><span class="sub">outside range</span></div></div><div class="arm"><span id="c0"></span><span id="t0"></span></div></div>
+<div class="cell new"><div class="summary"><div class="stageLabel">Current</div><div><strong id="s1">—</strong><span class="sub">outside range</span></div></div><div class="arm"><span id="c1"></span><span id="t1"></span></div></div>
+</div>
+<div id="load" role="status">Reading the pose data…</div></div>
+<div class="legend"><div class="terms wrap"><span><i class="dot" style="background:#43ddf0"></i>Under half</span><span><i class="dot" style="background:#ff9340"></i>Over double</span><span><i class="dot" style="background:#bf89f9"></i>Both</span><span id="ringKey"><i class="dot" style="background:#ffec82"></i>Ring</span></div><span class="tip">Drag to orbit · Scroll to zoom · Shift + drag to pan</span></div>
+<div class="transport">
+<button id="prev" aria-label="Previous frame"><svg viewBox="0 0 24 24"><path d="M4 4h3v16H4zm3 8 13-8v16z"/></svg></button>
+<button id="play" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path id="playIcon" d="M5 2l16 10L5 22z"/></svg></button>
+<button id="next" aria-label="Next frame"><svg viewBox="0 0 24 24"><path d="M17 4h3v16h-3zm0 8L4 4v16z"/></svg></button>
+<input type="range" id="frame" min="0" max="25" value="0" step="1" aria-label="Frame">
+<span id="at"></span><select id="rate" aria-label="Playback speed"><option value=".125">⅛×</option><option value=".25" selected>¼×</option><option value=".5">½×</option><option value="1">1×</option></select></div>
+</section>
+<div class="chart">
+<section class="card"><div class="row"><h2>Across the move</h2><div id="measure"><select id="mode" aria-label="Chart measurement"><option value="stress">Outside range</option><option value="area">Ring area</option><option value="turn">Joint turn</option></select><button id="peak">Peak</button></div></div>
+<canvas id="plot" tabindex="0" aria-label="Scrub both poses on the graph"></canvas><p id="traceCaption"></p></section>
+<section class="card"><div class="row"><h2>Cross-section</h2><select id="ring" aria-label="Tracked ring"></select></div>
+<canvas id="loop" aria-label="Profiles of the same cross-section over time"></canvas><p id="ringCaption"></p><p id="noLoops" hidden></p></section>
+</div>
+<details><summary>What the colors and measurements mean</summary>
+<p>These are the original mesh triangles and final joint transforms recorded in Unreal at 30 frames per second. The gray material makes stretching easier to see. The two views center independently at the same scale. The movement course shows the characters with their textures, tools and vehicles.</p>
+<p>At each triangle we compare lengths in the directions that stretch and compress the most. Cyan marks lengths below half the resting length, orange marks lengths above double, and lavender means both happened on that triangle. Percentages use the resting surface area. The headline counts each affected triangle once. A fold in a coat or a flaring sleeve can be intentional.</p>
+<p>The gold outline follows the same points on the same triangles. The dashed profile shows the resting shape. Ring area compares the projected area with the resting area, using the magnitude of the polygon’s 3D vector area. A folded ring can cancel part of itself. Use the profile and both views to check it. This measure cannot tell us how much volume is left.</p>
+<p>We discard open cuts, ambiguous edges and rings that mostly follow another joint. This leaves gaps on some characters. Joint turn measures the change in orientation between consecutive frames at the start of the selected segment. A dash marks a missing prior frame.</p>
+<p>Use <kbd>←</kbd> <kbd>→</kbd> to step, <kbd>Space</kbd> to play, <kbd>+</kbd> and <kbd>−</kbd> to zoom, and <kbd>R</kbd> to reset the view. Choose another ring to track a different part. The graph shares the same time cursor as the poses.</p>
+</details>
+</main><script>const actors=/*ACTORS*/,actions=/*ACTIONS*/</script>
+<script>/*STAGE*/</script>
+</body></html>

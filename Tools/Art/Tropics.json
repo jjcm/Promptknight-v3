@@ -1,0 +1,18 @@
+{
+  "Gneiss":    ["rock", 2048],
+  "Skerry":    ["rock", 2048],
+  "Driftwood": ["wood", 1024],
+  "Gravel":    ["rock", 1024],
+  "Strata":    ["rock", 2048],
+  "Fern":      ["leaf", 1024],
+  "Butterbur": ["leaf", 1024],
+  "StonePine": ["leaf", 2048],
+  "Caltha":    ["bloom", 1024],
+  "Cyclamen":  ["bloom", 1024],
+  "Willowherb":["bloom", 1024],
+  "Kingfisher":["skiff", 2048],
+  "Piling":    ["wood", 1024],
+  "Hawser":    ["wood", 1024],
+  "Creel":     ["wood", 1024],
+  "QuayCase":  ["wood", 1024]
+}

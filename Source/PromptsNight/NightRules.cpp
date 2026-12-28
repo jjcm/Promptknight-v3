@@ -1,0 +1,343 @@
+#include "NightRules.h"
+#include "NightLandscape.h"
+#include "NightBoarding.h"
+#include "NightWildwood.h"
+#include "NightUnderstory.h"
+#include "Async/Async.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
+#include "NightFighter.h"
+#include "NightBook.h"
+#include "Wardrobe.h"
+#include "NightChecks.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Net/UnrealNetwork.h"
+
+int FNightSlot::AfterPickup(int Incoming) const
+{
+    // A duplicate improves the better of the two guns, whichever was found first.
+    const int Better=Equipped?FMath::Max(int(Tier),Incoming)+1:Incoming;
+    return FMath::Clamp(Better,0,NightRules::MaxTier);
+}
+
+void FNightGunfire::Hear(FVector Offset,float Time)
+{
+    const double Range=Offset.Size();
+    if(Range<=NightRules::DistantShot || Range>NightRules::ShotRange || Offset.SizeSquared2D()<100.)return;
+    const double Angle=Offset.Rotation().Yaw;
+    Bursts.RemoveAll([Time](const FNightBearing& S){return Time-S.At>=NightRules::ShotLife;});
+    const float Strength=float(1.-.54*FMath::SmoothStep(4800.,double(NightRules::ShotRange),Range));
+    // Merge repeated fire, also across north, so an SMG produces one pulse.
+    for(auto& S:Bursts)
+        if(FMath::Abs(FMath::FindDeltaAngleDegrees(S.Yaw,Angle))<18.)
+        {
+            S={Angle,Time,Strength};
+            return;
+        }
+    if(Bursts.Num()==4)
+    {
+        int Weak=0;
+        auto Weight=[Time](const FNightBearing& S){return S.Strength*(1.f-(Time-S.At)/NightRules::ShotLife);};
+        for(int I=1;I<4;++I)if(Weight(Bursts[I])<Weight(Bursts[Weak]))Weak=I;
+        if(Weight(Bursts[Weak])>Strength)return;
+        Bursts.RemoveAtSwap(Weak,1,EAllowShrinking::No);
+    }
+    Bursts.Add(FNightBearing{Angle,Time,Strength});
+}
+
+namespace NightRules
+{
+const FNightGun& Gun(int Index)
+{
+    static const FNightGun Arms[]={
+        {TEXT("Saltpop"),TEXT("Pistol"),0xff7768,14,42,1,.203f,22.f,1.19f,1.24f,5300,1.02f,61.f,false},
+        {TEXT("Mako"),TEXT("SMG"),0x4ae2cb,28,64,1,.079f,13.4f,1.54f,2.34f,3370,.6f,59.f,true},
+        {TEXT("Sunstreak"),TEXT("Rifle"),0xffb340,24,55,1,.125f,21.5f,1.61f,1.35f,7510,.94f,53.f,true},
+        {TEXT("Conch"),TEXT("Shotgun"),0xff72ac,6,18,8,.803f,13.9f,1.94f,4.95f,1920,3.1f,65.f,false},
+        {TEXT("Nightglass"),TEXT("Sniper"),0xb398ff,4,13,1,1.197f,96.f,2.03f,1.45f,14300,3.7f,22.f,false}};
+    return Arms[FMath::Clamp(Index,0,4)];
+}
+const TCHAR* Rarity(int Tier)
+{
+    static const TCHAR* Names[]={TEXT("Common"),TEXT("Uncommon"),TEXT("Rare"),TEXT("Epic"),TEXT("Legendary")};
+    static_assert(UE_ARRAY_COUNT(Names)==MaxTier+1);
+    return Names[FMath::Clamp(Tier,0,MaxTier)];
+}
+uint32 TierColor(int Tier)
+{
+    constexpr uint32 Colors[]={0xd7e3ef,0x77ed96,0x67c6ff,0xcf96ff,0xffbd48};
+    static_assert(UE_ARRAY_COUNT(Colors)==MaxTier+1);
+    return Colors[FMath::Clamp(Tier,0,MaxTier)];
+}
+FString WeaponIcon(int Kind,int Tier)
+{
+    return Tier>0?FString::Printf(TEXT("gear%d_%d"),Kind,FMath::Min(Tier,MaxTier)):
+        TEXT("gear")+FString::FromInt(Kind);
+}
+FNightGun RankedGun(int Index,int Tier)
+{
+    FNightGun Stats=Gun(Index);
+    const int Level=FMath::Clamp(Tier,0,MaxTier);
+    Stats.Damage*=1.f+.08f*Level;
+    Stats.Reload*=1.f-.05f*Level;
+    Stats.Spread*=1.f-.04f*Level;
+    return Stats;
+}
+const TCHAR* GunKey(int Index)
+{
+    static const TCHAR* Keys[]={TEXT("pistol"),TEXT("smg"),TEXT("rifle"),TEXT("shotgun"),TEXT("sniper")};
+    return Keys[FMath::Clamp(Index,0,4)];
+}
+FString ItemName(int Type)
+{
+    if(Type==Tonic)return TEXT("Nectar");
+    if(Type==Armor)return TEXT("Shell shield");
+    if(Type==Ammo)return TEXT("Ammo");
+    return Gun(Type).Name;
+}
+uint32 Color(int Type)
+{
+    switch(Type)
+    {
+    case Ammo:return 0xffd15a;
+    case Tonic:return 0xaffc7b;
+    case Armor:return 0x6ee3fc;
+    default:return Gun(Type).Color;
+    }
+}
+FString CastName(const FString& Key)
+{
+    return UNightBook::HouseTitle(Key);
+}
+FString ClassName(const FString& Key)
+{
+    for(const auto& Entry:UWardrobe::Samples())if(Key==Entry.Id)return Entry.Form;
+    if(Key.StartsWith(TEXT("sol")))return TEXT("Knight");
+    if(Key.StartsWith(TEXT("kiko")))return TEXT("School kid");
+    if(Key.StartsWith(TEXT("dash")))return TEXT("Corgi");
+    if(Key.StartsWith(TEXT("kite")))return TEXT("Manta ray");
+    if(Key.StartsWith(TEXT("sumi")))return TEXT("Octopus");
+    return TEXT("Custom");
+}
+FString Clock(float Seconds)
+{
+    int T=FMath::Max(0,FMath::CeilToInt(Seconds));
+    return FString::Printf(TEXT("%d:%02d"),T/60,T%60);
+}
+float Now(const UWorld* World)
+{
+    const AGameStateBase* State=World?World->GetGameState():nullptr;
+    return State?float(State->GetServerWorldTimeSeconds()):(World?World->GetTimeSeconds():0.f);
+}
+FString CleanIP(const FString& Address)
+{
+    FString IP=Address.TrimStartAndEnd();
+    if(IP.Equals(TEXT("localhost"),ESearchCase::IgnoreCase))return TEXT("127.0.0.1");
+    TArray<FString> Octets;
+    if(IP.ParseIntoArray(Octets,TEXT("."),false)!=4)return {};
+    for(FString& Part:Octets)
+    {
+        if(Part.IsEmpty() || Part.Len()>3)return {};
+        for(TCHAR N:Part)if(N<'0'||N>'9')return {};
+        int Value=FCString::Atoi(*Part);
+        if(Value>255)return {};
+        Part=FString::FromInt(Value);
+    }
+    if(Octets[0]==TEXT("0") || FCString::Atoi(*Octets[0])>=224)return {};
+    return FString::Join(Octets,TEXT("."));
+}
+
+FNightCircle Tide(float Time,int32 Seed)
+{
+    // Waiting and moving windows are derived from server time. Every client can
+    // draw the next safe area at the same time, even after joining mid-round.
+    static constexpr float R[]={ChartLimit,134000,84600,44600,19900,7500,2070,0};
+    static constexpr float Hold[]={86,62,49,35,23,16,8};
+    static constexpr float Close[]={172,148,122,77,42,25,15};
+    static constexpr float Heat[]={1.f,1.5f,2.5f,4.f,7.f,12.f,25.f};
+    FNightCircle Zone;
+    FRandomStream Stream(Seed);
+    float Clock=FMath::Max(0.f,Time);
+    FVector2D At(0,0);
+    for(int I=0;I<7;++I)
+    {
+        const float Angle=Stream.FRandRange(-PI,PI);
+        // From the rim, a runner covers both contraction and drift.
+        // The first rim lies mostly out at sea. Inland, reserve extra
+        // distance for switchbacks and streets as well as 15 s to react.
+        // Keep the same reveal time, closure time and final damage.
+        const float Shrink=R[I]-R[I+1];
+        const float Detour=(I>=1 && I<=4)?.14f*Shrink:0.f;
+        const float Far=(Hold[I]+Close[I]-15.f)*RunSpeed-Detour;
+        const float Drift=FMath::Clamp(Far/Shrink-1.f,.30f,.72f);
+        const float Offset=Shrink*Stream.FRandRange(.30f,Drift);
+        FVector2D To=At+FVector2D(FMath::Cos(Angle),FMath::Sin(Angle))*Offset;
+        if(To.Size()>96500.)To=To.GetSafeNormal()*96500.;
+        if(I>=4 && ANightIsland::Height(To.X,To.Y)<165.)To=At;
+        if(Clock<Hold[I]+Close[I] || I==6)
+        {
+            Zone.Stage=I+1;
+            Zone.Damage=Heat[I];
+            Zone.Moving=Clock>Hold[I];
+            Zone.Left=FMath::Max(0.f,Hold[I]+(Zone.Moving?Close[I]:0)-Clock);
+            Zone.UntilClosed=FMath::Max(0.f,Hold[I]+Close[I]-Clock);
+            float T=FMath::Clamp((Clock-Hold[I])/Close[I],0.f,1.f);
+            Zone.Progress=T;
+            Zone.Radius=FMath::Lerp(R[I],R[I+1],T);
+            Zone.NextRadius=R[I+1];
+            Zone.Center=FMath::Lerp(At,To,double(T));
+            Zone.Next=To;
+            break;
+        }
+        Clock-=Hold[I]+Close[I];
+        At=To;
+    }
+    return Zone;
+}
+}
+
+ANightState::ANightState()
+{
+    PrimaryActorTick.bCanEverTick=true;
+    SetNetUpdateFrequency(12);
+    SetMinNetUpdateFrequency(4);
+}
+void ANightState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(ANightState,Phase);
+    DOREPLIFETIME(ANightState,Roster);
+    DOREPLIFETIME(ANightState,Lineup);
+    DOREPLIFETIME(ANightState,Feed);
+    DOREPLIFETIME(ANightState,PublicPool);
+    DOREPLIFETIME(ANightState,Match);
+    DOREPLIFETIME(ANightState,Damage);
+    DOREPLIFETIME(ANightState,Champion);
+    DOREPLIFETIME(ANightState,ChampionName);
+    DOREPLIFETIME(ANightState,ChampionSkin);
+    DOREPLIFETIME(ANightState,HostAddress);
+    DOREPLIFETIME(ANightState,Started);
+    DOREPLIFETIME(ANightState,LaunchAt);
+    DOREPLIFETIME(ANightState,BattleStart);
+    DOREPLIFETIME(ANightState,Seed);
+    DOREPLIFETIME(ANightState,Field);
+    DOREPLIFETIME(ANightState,Alive);
+    DOREPLIFETIME(ANightState,Tempo);
+}
+void ANightState::BeginPlay()
+{
+    Super::BeginPlay();
+    if(NightChecks::Enabled() || FParse::Param(FCommandLine::Get(),TEXT("NightReview")))return;
+    if(HasAuthority())Started=GetServerWorldTimeSeconds();
+    const auto* Args=FCommandLine::Get();
+    if(FParse::Param(Args,TEXT("NightFilm")) || FString(Args).Contains(TEXT("-NightExercise=survey")))return;
+    Survey=MakeShared<FNightSurvey>();
+    Survey->Pipeline=Async(EAsyncExecution::ThreadPool,[](){return FNightLandscape::Build();});
+    if(FApp::CanEverRender())
+    {
+        // Open the cooked geometry, foliage and effects alongside the survey.
+        // Holding the handle keeps shared meshes and materials resident for
+        // the match even if the lobby stays open across a collection.
+        TArray<FSoftObjectPath> Paths;
+        auto Warm=[&](const TCHAR* Group,const FString& Name)
+        {
+            Paths.Emplace(FString::Printf(TEXT("/Game/%s/%s.%s"),Group,*Name,*Name));
+        };
+        for(auto Species:{TEXT("Butterbur"),TEXT("Caltha"),TEXT("Creel"),TEXT("Cyclamen"),TEXT("Driftwood"),TEXT("Fern"),
+                         TEXT("Gneiss"),TEXT("Gravel"),TEXT("Hawser"),TEXT("Kingfisher"),TEXT("Piling"),TEXT("QuayCase"),
+                         TEXT("Skerry"),TEXT("StonePine"),TEXT("Strata"),TEXT("Willowherb")})
+            Warm(TEXT("Woodland"),FString(TEXT("SM_"))+Species);
+        for(auto Key:{TEXT("Add"),TEXT("Breeze"),TEXT("Cast"),TEXT("Color"),TEXT("Contact"),TEXT("Cornea"),TEXT("Display"),
+                     TEXT("Enamel"),TEXT("Exchange"),TEXT("Field"),TEXT("Fracture"),TEXT("Glass"),TEXT("Glow"),TEXT("Lacquer"),TEXT("Masonry"),
+                     TEXT("Lagoon"),TEXT("Lawn"),TEXT("Lid"),TEXT("Mist"),TEXT("Sky"),TEXT("Sunset"),TEXT("Tide"),
+                     TEXT("Wind"),TEXT("Zones")})
+            Warm(TEXT("Reef"),FString(TEXT("M_"))+Key);
+        for(int R=0;R<8;++R)
+        {
+            for(int J=0;J<ShoalArt::WildCount(R);++J)Warm(TEXT("Archipelago/Copse"),NightNature::Asset(NightNature::EFamily::Canopy,R,J));
+            for(int J=0;J<ShoalArt::PatchCount(R);++J)Warm(TEXT("Archipelago/Copse"),NightNature::Asset(NightNature::EFamily::Groundcover,R,J));
+            for(int J=0;J<2;++J)Warm(TEXT("Archipelago/Copse"),NightNature::Asset(NightNature::EFamily::Crag,R,J));
+            for(int J=0;J<3;++J)Warm(TEXT("Archipelago/Copse"),NightNature::Asset(NightNature::EFamily::Shrub,R,J));
+        }
+        Environment=UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
+    }
+}
+float FNightBoarding::Land(const ANightState& State)
+{
+    if(State.Island)return Building(State.Island->Progress());
+    if(!State.Survey)return 0.f;
+    const float Loaded=State.Environment?State.Environment->GetLoadProgress():1.f;
+    return BeforeIsland(Loaded,State.Survey->Pipeline.IsReady());
+}
+
+void ANightState::Tick(float Delta)
+{
+    Super::Tick(Delta);
+    if(Island)Island->Update(*this,Delta);
+    else if(Survey && Survey->Pipeline.IsReady() && (!Environment || Environment->HasLoadCompleted()))Prepare(false);
+    else if(OnIsland())Prepare();
+#if !UE_BUILD_SHIPPING
+    if(TestingRooms())ExerciseRooms();
+#endif
+}
+// Creating the first glider and equipping every pickup in a single render
+// frame can serialize a large Metal upload. Keep the initial wave small.
+// Never delay pickups that are dropped during live play.
+bool ANightState::BuildThisFrame(bool Character)
+{
+    if(Phase!=ENightPhase::Countdown || !FApp::CanEverRender())return true;
+    if(StartedFrame!=GFrameCounter)
+    {
+        StartedFrame=GFrameCounter;
+        CostumesThisFrame=StockThisFrame=0;
+    }
+    return Character?(++CostumesThisFrame<=2):(++StockThisFrame<=11);
+}
+
+ANightIsland* ANightState::Prepare(bool Blocking)
+{
+    if(!IsValid(Island))
+    {
+        if(Survey)
+        {
+            if(!Blocking && !Survey->Pipeline.IsReady())return nullptr;
+            auto* Actor=GetWorld()->SpawnActorDeferred<ANightIsland>(ANightIsland::StaticClass(),FTransform::Identity);
+            Actor->Draft=Survey->Pipeline.Get();
+            Survey.Reset();
+            Actor->FinishSpawning(FTransform::Identity);
+            Island=Actor;
+        }
+        else Island=GetWorld()->SpawnActor<ANightIsland>();
+    }
+    if(Blocking)Island->Assemble(true);
+    return Island;
+}
+FNightCircle ANightState::Circle() const
+{
+    if(Practice)
+    {
+        FNightCircle Zone;
+        Zone.Next=Zone.Center=PracticeRain?PracticeShelter:FVector2D::ZeroVector;
+        Zone.NextRadius=Zone.Radius=PracticeRain?4500.f:NightRules::MapWidth;
+        return Zone;
+    }
+    auto Zone=NightRules::Tide(BattleSeconds(),Seed);
+    if(Phase!=ENightPhase::Battle)Zone.Damage=0;
+    return Zone;
+}
+FNightSeat* ANightState::FindSeat(const FString& User)
+{
+    return Roster.FindByPredicate([&](const auto& Seat){return Seat.User==User;});
+}
+int ANightState::ReadyCount() const
+{
+    int N=0;
+    for(const auto& Seat:Roster)if(Seat.Ready)++N;
+    return N;
+}
+ANightFighter* ANightState::ChampionPawn() const
+{
+    for(TActorIterator<ANightFighter> It(GetWorld());It;++It)if(It->Winner && It->User==Champion)return *It;
+    return nullptr;
+}

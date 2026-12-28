@@ -1,0 +1,366 @@
+package main
+
+import (
+	"regexp"
+	"slices"
+	"sort"
+	"sync"
+)
+
+var skinKey = regexp.MustCompile(`^[a-z0-9_]{1,72}$`)
+
+type member struct {
+	player
+	Ready bool   `json:"ready"`
+	Skin  string `json:"skin"`
+}
+type party struct {
+	Members []member
+	Since   int64
+	Pool    string
+}
+
+func (p *party) leader() string { return p.Members[0].ID }
+func (p *party) reset() {
+	p.Since = 0
+	p.Pool = ""
+	for i := range p.Members {
+		p.Members[i].Ready = false
+	}
+}
+
+type invite struct {
+	player
+	expires int64
+	group   *party
+}
+type seat struct {
+	player
+	Slot     int    `json:"slot"`
+	Team     int    `json:"team"`
+	Skin     string `json:"skin"`
+	Proof    string `json:"proof,omitempty"`
+	Digest   string `json:"digest,omitempty"`
+	Portrait string `json:"portrait,omitempty"`
+	Title    string `json:"title,omitempty"`
+	ticket   string
+	left     bool
+}
+type reservation struct {
+	id            string
+	start, closed int64
+	seats         []seat
+	ready         bool
+	peers         map[int]*peer
+}
+
+func (m *reservation) index(uid string) int {
+	return slices.IndexFunc(m.seats, func(v seat) bool { return v.ID == uid })
+}
+
+type lobby struct {
+	sync.Mutex
+	server     *server
+	groups     map[string]*party
+	invites    map[string]map[string]invite
+	seen, game map[string]int64
+	matches    map[string]*reservation
+	current    map[string]*reservation
+}
+
+func newLobby(s *server) *lobby {
+	return &lobby{server: s, groups: map[string]*party{}, invites: map[string]map[string]invite{}, seen: map[string]int64{}, game: map[string]int64{}, matches: map[string]*reservation{}, current: map[string]*reservation{}}
+}
+func (l *lobby) solo(p player) *party {
+	a := l.groups[p.ID]
+	if a == nil {
+		a = &party{Members: []member{{player: p}}}
+		l.groups[p.ID] = a
+	}
+	return a
+}
+func (l *lobby) remove(uid string) {
+	a := l.groups[uid]
+	if a == nil {
+		return
+	}
+	a.Members = slices.DeleteFunc(a.Members, func(m member) bool { return m.ID == uid })
+	a.reset()
+	delete(l.groups, uid)
+	for _, list := range l.invites {
+		delete(list, uid)
+	}
+}
+func (l *lobby) revoke(a, b string) {
+	l.Lock()
+	defer l.Unlock()
+	delete(l.invites[a], b)
+	delete(l.invites[b], a)
+}
+func (l *lobby) action(p, target player, op, skin, match string, ready bool, pool string) string {
+	l.Lock()
+	defer l.Unlock()
+	now := l.server.sec()
+	l.seen[p.ID] = now
+	group := l.solo(p)
+	lead := group.leader() == p.ID
+	if m := l.current[p.ID]; m != nil {
+		if match != m.id {
+			return "You already have a match."
+		}
+		switch op {
+		case "hosting":
+			if m.index(p.ID) != 0 {
+				return "Only the host can open the island."
+			}
+			m.ready = true
+		case "finish":
+			l.depart(m, p.ID)
+		default:
+			return "Finish your current match first."
+		}
+		return ""
+	}
+	if op == "finish" {
+		return ""
+	}
+	if group.Since > 0 && op != "cancel" && op != "leave" && op != "decline" {
+		return "Cancel matchmaking first."
+	}
+	switch op {
+	case "invite":
+		if !lead {
+			return "Only the party leader can invite."
+		}
+		if len(group.Members) >= 4 {
+			return "Your party is full."
+		}
+		if l.groups[target.ID] == group {
+			return "Already in your party."
+		}
+		if l.invites[target.ID] == nil {
+			l.invites[target.ID] = map[string]invite{}
+		}
+		l.invites[target.ID][p.ID] = invite{p, now + 180, group}
+	case "decline":
+		delete(l.invites[p.ID], target.ID)
+	case "accept":
+		v, ok := l.invites[p.ID][target.ID]
+		if !ok || v.expires <= now || l.groups[target.ID] != v.group || v.group.Since > 0 || l.current[target.ID] != nil || v.group.leader() != target.ID {
+			return "That invitation has expired."
+		}
+		if len(group.Members) > 1 {
+			return "Leave your current party first."
+		}
+		if len(v.group.Members) >= 4 {
+			return "That party is full."
+		}
+		l.remove(p.ID)
+		v.group.reset()
+		v.group.Members = append(v.group.Members, member{player: p})
+		l.groups[p.ID] = v.group
+		delete(l.invites, p.ID)
+	case "kick":
+		if !lead || l.groups[target.ID] != group || p.ID == target.ID {
+			return "Only the party leader can remove a teammate."
+		}
+		l.remove(target.ID)
+	case "leave":
+		l.remove(p.ID)
+	case "ready", "queue":
+		if skin == "" {
+			return "Choose your skin first."
+		}
+		if op == "queue" && !lead {
+			return "Your party leader starts matchmaking."
+		}
+		for i := range group.Members {
+			if group.Members[i].ID == p.ID {
+				group.Members[i].Ready = ready || op == "queue"
+				group.Members[i].Skin = skin
+			}
+		}
+		if op == "queue" {
+			for _, v := range group.Members {
+				if !v.Ready || l.game[v.ID]+20 < now || l.current[v.ID] != nil {
+					return "Everyone needs to be ready in the game."
+				}
+			}
+			group.Since = now
+			group.Pool = pool
+		}
+	case "cancel":
+		group.reset()
+	default:
+		return "Unknown party action."
+	}
+	return ""
+}
+func (l *lobby) snapshot(p player, contacts []contact, inGame bool) obj {
+	l.Lock()
+	defer l.Unlock()
+	now := l.server.sec()
+	l.seen[p.ID] = now
+	if inGame {
+		l.game[p.ID] = now
+	}
+	for i := range contacts {
+		if contacts[i].Relation == "friend" {
+			contacts[i].Online = l.seen[contacts[i].ID]+25 >= now
+		}
+	}
+	a := l.solo(p)
+	invitations := []player{}
+	for _, k := range orderedKeys(l.invites[p.ID]) {
+		v := l.invites[p.ID][k]
+		if v.expires > now && l.groups[k] == v.group && v.group.Since == 0 && l.current[k] == nil && len(v.group.Members) < 4 {
+			invitations = append(invitations, v.player)
+		}
+	}
+	result := obj{"user": p, "friends": contacts, "party": slices.Clone(a.Members), "leader": a.leader(), "invites": invitations, "queued": a.Since > 0, "queueSeconds": int64(0)}
+	if a.Since > 0 {
+		result["queueSeconds"] = now - a.Since
+	}
+	if m := l.current[p.ID]; m != nil && inGame {
+		i := m.index(p.ID)
+		seats := slices.Clone(m.seats)
+		for j := range seats {
+			if i != 0 && i != j {
+				seats[j].Proof = ""
+			}
+		}
+		result["match"] = obj{"id": m.id, "seats": seats, "slot": i, "ticket": seats[i].ticket, "proof": seats[i].Proof, "hosting": m.ready}
+	}
+	return result
+}
+func (l *lobby) scoring(host, match string) map[string]string {
+	l.Lock()
+	defer l.Unlock()
+	m := l.matches[match]
+	if m == nil || m.seats[0].ID != host || !m.ready {
+		return nil
+	}
+	a := map[string]string{}
+	for _, v := range m.seats {
+		a[v.ID] = v.Skin
+	}
+	return a
+}
+func (l *lobby) visible(uid, key string) bool {
+	l.Lock()
+	defer l.Unlock()
+	if m := l.current[uid]; m != nil {
+		for _, v := range m.seats {
+			if v.Skin == key {
+				return true
+			}
+		}
+	}
+	return false
+}
+func (l *lobby) depart(m *reservation, uid string) {
+	slot := m.index(uid)
+	if slot < 0 || m.closed != 0 {
+		return
+	}
+	if slot == 0 {
+		m.closed = l.server.sec()
+	}
+	for i, v := range m.seats {
+		if slot != 0 && i != slot {
+			continue
+		}
+		m.seats[i].left = true
+		if l.current[v.ID] == m {
+			delete(l.current, v.ID)
+		}
+		if x := m.peers[i]; x != nil {
+			x.cancel()
+			delete(m.peers, i)
+		}
+	}
+}
+func (l *lobby) tick() {
+	l.Lock()
+	defer l.Unlock()
+	now := l.server.sec()
+	for key, m := range l.matches {
+		if m.closed != 0 {
+			if m.closed+240 < now {
+				delete(l.matches, key)
+			}
+			continue
+		}
+		if m.start+3600 < now || (!m.ready && m.start+110 < now) || (m.start+90 < now && m.peers[0] == nil && l.game[m.seats[0].ID]+60 < now) {
+			l.depart(m, m.seats[0].ID)
+		}
+	}
+	for target, list := range l.invites {
+		for sender, inv := range list {
+			if inv.expires <= now {
+				delete(list, sender)
+			}
+		}
+		if len(list) == 0 {
+			delete(l.invites, target)
+		}
+	}
+	for k, t := range l.seen {
+		if now > t+600 && l.current[k] == nil {
+			l.remove(k)
+			delete(l.seen, k)
+			delete(l.game, k)
+		}
+	}
+	queue := []*party{}
+	for uid, a := range l.groups {
+		if uid != a.leader() || a.Since == 0 {
+			continue
+		}
+		for _, m := range a.Members {
+			if l.game[m.ID]+25 < now || l.current[m.ID] != nil {
+				a.reset()
+				break
+			}
+		}
+		if a.Since > 0 {
+			queue = append(queue, a)
+		}
+	}
+	sort.Slice(queue, func(i, j int) bool {
+		if queue[i].Since == queue[j].Since {
+			return queue[i].leader() < queue[j].leader()
+		}
+		return queue[i].Since < queue[j].Since
+	})
+	for len(queue) > 0 {
+		chosen := []*party{}
+		tail := []*party{}
+		count := 0
+		for _, a := range queue {
+			if a.Pool == queue[0].Pool && count+len(a.Members) <= 8 {
+				chosen = append(chosen, a)
+				count += len(a.Members)
+			} else {
+				tail = append(tail, a)
+			}
+		}
+		// Avoid splitting a party. Give a second team 12s to arrive, then fill with bots.
+		if count < 8 && queue[0].Since+12 > now {
+			// Skip this group for this tick, but let a full room in another group launch.
+			pool := queue[0].Pool
+			queue = slices.DeleteFunc(tail, func(a *party) bool { return a.Pool == pool })
+			continue
+		}
+		m := &reservation{id: id(16), start: now, peers: map[int]*peer{}}
+		for team, a := range chosen {
+			for _, v := range a.Members {
+				m.seats = append(m.seats, seat{player: v.player, Slot: len(m.seats), Team: team + 1, Skin: v.Skin, Proof: id(16), ticket: id(32)})
+				l.current[v.ID] = m
+			}
+			a.reset()
+		}
+		l.matches[m.id] = m
+		queue = tail
+	}
+}

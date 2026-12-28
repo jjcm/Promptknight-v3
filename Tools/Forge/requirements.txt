@@ -1,0 +1,7 @@
+numpy
+scipy
+Pillow
+opencv-python-headless
+trimesh
+networkx
+requests

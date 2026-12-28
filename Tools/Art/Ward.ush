@@ -1,0 +1,35 @@
+// Concentric response in centimetres around the point that was hit.
+// Project a honeycomb along each dominant plane in order to wrap it over
+// any body plan, with no dependence on the generative texture layout.
+float3 d=Pos-Origin;
+float3 normal=normalize(Axis);
+float3 importance=pow(abs(normal),6.);
+importance/=max(.0001,importance.x+importance.y+importance.z);
+float2 spacing=float2(1.,1.7320508);
+float cell=0.;
+float grain=0.;
+float3 p=d*.074;
+[unroll] for(int i=0;i<3;++i){
+    float2 uv=i==0?p.yz:i==1?p.xz:p.xy;
+    float2 a=(frac(uv/spacing+.5)-.5)*spacing;
+    float2 b=(frac(uv/spacing)-.5)*spacing;
+    float2 h=dot(a,a)<dot(b,b)?a:b;
+    float2 q=abs(h);
+    float seam=max(q.x,dot(float2(.5,.8660254),q));
+    float edge=1.-smoothstep(.012,.043+min(.09,.55*fwidth(seam)),abs(seam-.5));
+    float2 coord=uv-h;
+    cell+=importance[i]*edge;
+    grain+=importance[i]*frac(sin(dot(coord,float2(33.13,17.1)))*1835.2);
+}
+float t=saturate(Life);
+float rim=pow(1.-saturate(dot(normal,normalize(Eye))),1.75);
+float delta=length(d)-lerp(5.,228.,t*(2.-t));
+float front=exp2(-delta*delta*.00135);
+float spray=1.-smoothstep(.32,.99,t+Cracked*(grain-.3)*.52);
+float core=exp2(-dot(d,d)*.00068)*(1.-smoothstep(.1,.54,t));
+float3 sea=float3(.0,.36,1.42);
+float3 ice=float3(.041,1.42,2.18);
+float3 col=lerp(sea,ice,saturate(.69*rim+.44*front+.55*cell+.13*grain));
+col+=float3(.85,1.21,1.12)*(core+.52*front*cell+.31*rim+.4*Cracked*grain);
+float alpha=saturate((.17+.19*cell+.38*rim+.41*front+.69*core+.12*Cracked)*spray);
+return float4(col,alpha);

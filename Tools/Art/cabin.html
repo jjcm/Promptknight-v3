@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Room for four · PromptKnight</title>
+<link rel="icon" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf)}
+@font-face{font-family:Reef;font-weight:700;src:url(../Content/Type/Reef-Bold.ttf)}
+@font-face{font-family:Headline;font-weight:800;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf)}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--cream:#fbfaf2;--dim:#b9c5d8;--sun:#ffce60;--sea:#6df3d3;--deep:#0c1323;--line:#344059}
+body{margin:0;background:radial-gradient(ellipse at 75% 0,#1d3052,transparent 51rem),var(--deep);color:var(--cream);font:16px/1.45 Reef,system-ui,sans-serif}
+main{margin:0 auto;width:min(96%,1680px);padding:clamp(12px,2vw,32px)}
+header,.track,.tools,.seg,.toggle,.time,.line,footer,.crew,.keys{display:flex;align-items:center;gap:10px}
+header,.line,footer{justify-content:space-between}
+header{gap:15px;flex-wrap:wrap;margin-bottom:clamp(14px,2vw,23px);align-items:flex-end}
+h1,h2,h3,p,figure,ol{margin:0}
+h1,h2,h3,.brand,.badge{font:800 clamp(40px,4.9vw,76px)/.98 Headline,Impact,sans-serif;text-transform:uppercase}
+h1{letter-spacing:-.01em}
+h2{font-size:clamp(29px,2.6vw,44px)}
+h3{font-size:22px}
+.brand,.badge{font-size:17px;letter-spacing:.08em;color:var(--sea)}
+.brand{margin-bottom:6px;display:flex;align-items:center;gap:7px}
+.brand img{width:19px;height:19px;object-fit:contain}
+button,select{font:inherit;font-size:14px;background:#1d2a43;color:var(--cream);border:1px solid #41506b;border-radius:8px;min-height:42px;padding:9px 15px;cursor:pointer;touch-action:manipulation}
+button:hover,select:hover{border-color:var(--sea);background:#2a3a59}
+button:active{transform:translateY(1px)}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid white;outline-offset:3px}
+.seg{background:#101729;border-radius:10px;padding:4px;gap:1px}
+.seg button{background:transparent;color:var(--dim);border-color:transparent;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--sea);color:var(--deep)}
+.seg button:hover{border-color:var(--sea)}
+.fig{border-radius:16px;overflow:hidden;background:#111b30;box-shadow:0 16px 42px #0003}
+.screen{aspect-ratio:32/9;position:relative;overflow:hidden;background:#070c14;isolation:isolate;cursor:pointer}
+video{position:absolute;left:0;top:0;display:block;width:100%;height:100%}
+.screen[data-mode=both]::before{content:"";position:absolute;width:3px;top:0;bottom:0;left:50%;background:var(--deep);z-index:1;transform:translateX(-50%)}
+.screen[data-mode=after],.screen[data-mode=before]{aspect-ratio:16/9}
+.screen:not([data-mode=both]) video{width:200%}
+.screen[data-mode=after] video{left:-100%}
+.screen[data-mode=after] .old,.screen[data-mode=before] .now{display:none}
+.screen:not([data-mode=both]) .now{left:14px}
+.badge{position:absolute;left:14px;top:13px;letter-spacing:.045em;color:var(--cream);background:#0e172bdc;backdrop-filter:blur(6px);padding:8px 12px 9px;border-radius:6px;pointer-events:none}
+.now{color:var(--sea);left:calc(50% + 14px)}
+.tools{flex-wrap:wrap;gap:8px;padding:14px}
+#play{background:var(--sun);color:var(--deep);font-weight:700;border:0;min-width:88px}
+.track{flex:1 0 240px;gap:12px;margin:0 8px}
+input{appearance:none;margin:0;height:26px;width:100%;min-width:68px;background:transparent;cursor:pointer}
+input::-webkit-slider-runnable-track{height:6px;border-radius:4px;background:linear-gradient(to right,var(--sea) var(--pct),#44516a var(--pct))}
+input::-moz-range-track{height:6px;border-radius:4px;background:#44516a}
+input::-moz-range-progress{height:6px;background:var(--sea)}
+input::-webkit-slider-thumb{appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:white;box-shadow:0 0 0 2px #0d182e63}
+input::-moz-range-thumb{background:white;border:0;width:16px;height:16px;border-radius:50%}
+.time{gap:5px;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:13px;color:var(--dim)}
+.time b{color:var(--cream)}
+.icon{width:43px;padding:0;display:grid;place-items:center}
+.icon svg{width:19px;height:19px;fill:currentColor}
+#sound[aria-pressed=true],#repeat[aria-pressed=true]{border-color:var(--sea);color:var(--sea)}
+#sound[aria-pressed=true] .mute,#sound[aria-pressed=false] .waves{display:none}
+.crew{margin:18px 0 20px;display:grid;grid-template-columns:repeat(6,1fr);gap:clamp(5px,.87vw,14px)}
+.crew button{text-align:left;border:2px solid transparent;position:relative;overflow:hidden;padding:0;background:#17243b;display:flex;flex-direction:column;align-items:stretch}
+.crew img{width:100%;display:block;aspect-ratio:20/9;object-fit:cover;object-position:center 44%}
+.crew button[aria-pressed=true]{border-color:var(--sun);background:var(--sun);color:var(--deep)}
+.crew button:hover{border-color:#fff}
+.crew span{font-size:clamp(12px,1.08vw,17px);font-weight:700;display:block;padding:8px 5px;text-align:center;white-space:nowrap}
+.crew em{font-style:normal;position:absolute;left:5px;top:5px;min-width:23px;padding:3px 5px;border-radius:5px;font-size:12px;text-align:center;color:white;background:#0a1026c7}
+.line{gap:18px;align-items:flex-start;padding:4px 0 23px}
+#topic{width:34%;flex-shrink:0}
+#seats{font-size:13px;text-transform:uppercase;color:var(--sun);font-weight:700;letter-spacing:.06em;margin-top:5px}
+#caption{max-width:70ch;line-height:1.58}
+p,footer{color:var(--dim)}
+footer{border-top:1px solid var(--line);font-size:14px;gap:13px;padding:19px 0;flex-wrap:wrap}
+footer nav{display:flex;flex-wrap:wrap;gap:8px 18px}
+a{color:var(--sea);text-underline-offset:3px}
+a:hover{color:#fff}
+.keys{font-size:12px;gap:12px;flex-wrap:wrap}
+kbd{font:inherit;background:#1f2b43;border:1px solid #44516a;border-radius:5px;color:var(--cream);padding:2px 5px}
+#stats{background:#121f33;padding:18px 22px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin:4px 0 21px;border-radius:12px}
+#stats h3{color:var(--sea);margin-bottom:5px}
+#stats p{font-size:14px;line-height:1.5}
+#stats b{color:var(--cream)}
+#error{position:absolute;inset:0;text-align:center;padding:15%;color:white}
+.fig:fullscreen{width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;background:#060b13;border-radius:0}
+.fig:fullscreen .screen,.fig:fullscreen .tools{width:100%}
+.fig:fullscreen .screen{width:min(100vw,calc((100vh - 82px)*32/9))}
+.fig:fullscreen .screen:not([data-mode=both]){width:min(100vw,calc((100vh - 82px)*16/9))}
+@media(max-width:1000px){
+.crew{grid-template-columns:repeat(3,1fr);gap:8px}
+.crew img{aspect-ratio:27/9}
+.tools{padding:10px}
+.track{order:-1;flex-basis:100%}
+.crew span{font-size:14px}
+.keys{display:none}
+.tools #sound{margin-left:auto}
+#stats{gap:15px;padding:15px}
+}
+@media(max-width:680px){
+main{width:100%;padding:14px 12px}
+.seg{width:100%}.seg button{flex:auto;padding:7px 3px;font-size:13px}
+.crew{gap:6px;margin:12px 0 16px}
+.crew span{font-size:12px;white-space:normal;margin:auto;padding:5px 2px}
+.crew img{aspect-ratio:16/9}.crew em{left:2px;top:2px;min-width:16px;font-size:10px;padding:0 3px}
+.line{display:block}.line #topic{width:100%;margin-bottom:10px}
+.badge{font-size:13px;left:6px;top:6px;padding:4px 6px}.now{left:calc(50% + 6px)}
+#stats{grid-template-columns:1fr}
+.tools{padding:6px;gap:4px;justify-content:space-between}
+.tools .icon{width:36px;min-height:38px}
+.tools select,.tools #play{padding:6px;min-height:38px;font-size:13px;min-width:52px}
+.tools #sound{margin-left:0}
+.track{margin:0 3px;gap:8px}
+.fig:fullscreen .screen{width:100%}
+.fig:fullscreen .screen:not([data-mode=both]){width:min(100vw,calc((100vh - 88px)*16/9))}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><div class="brand"><img src="../Content/Ink/Brand.png" alt="">PromptKnight &nbsp;/&nbsp; Motor pool</div>
+<h1>Room for four</h1></div>
+<div class="seg" role="group" aria-label="View">
+<button data-mode="before">Before</button><button data-mode="both">Side by side</button><button data-mode="after">After</button>
+</div>
+</header>
+<figure class="fig" id="stage">
+<div class="screen" id="screen" data-mode="both">
+<video id="film" playsinline muted preload="auto" src="Motors/Riders.mp4" poster="Motors/Riders.jpg" aria-label="Six groups steering on the spot with the previous cabin on the left and the new cabin on the right" aria-describedby="caption"></video>
+<span class="badge old">0.3.20</span><span class="badge now">0.3.21</span>
+<div id="error" hidden>Open <a href="Motors/Riders.mp4">the recording</a> in your video player.</div>
+</div>
+<div class="tools">
+<button id="play" aria-label="Play">Play</button>
+<button id="back" class="icon" title="Previous frame (←)" aria-label="Previous frame"><svg viewBox="0 0 24 24"><path d="M4 4h3v16H4zM20 4v16L9 12z"/></svg></button>
+<button id="next" class="icon" title="Next frame (→)" aria-label="Next frame"><svg viewBox="0 0 24 24"><path d="M17 4h3v16h-3zM4 4v16l11-8z"/></svg></button>
+<div class="track">
+<input id="scrub" type="range" min="0" max="2519" value="0" step="1" aria-label="Recording position">
+<span class="time"><b id="seconds">0:00</b> / 0:42</span>
+</div>
+<select id="speed" aria-label="Playback speed">
+<option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+</select>
+<button class="icon" id="repeat" aria-label="Loop selected crew" title="Loop selected crew" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 4h9V1l5 4.5L16 10V7H7a3 3 0 0 0-3 3v3H1v-3a6 6 0 0 1 6-6zm10 16H8v3l-5-4.5L8 14v3h9a3 3 0 0 0 3-3v-3h3v3a6 6 0 0 1-6 6z"/></svg></button>
+<button class="icon" id="sound" aria-label="Enable game audio" title="Game audio" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 9h5l6-5v16l-6-5H2z"/><path class="waves" d="M15 8q5 4 0 8m3-11q8 7 0 14" fill="none" stroke="currentColor" stroke-width="2"/><path class="mute" d="m16 9 6 6m-6 0 6-6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<button class="icon" id="expand" aria-label="Fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M3 10V3h7v3H6v4zm11-7h7v7h-3V6h-4zM3 14h3v4h4v3H3zm15 0h3v7h-7v-3h4z"/></svg></button>
+</div>
+</figure>
+<nav class="crew" id="crew" aria-label="Passenger groups"></nav>
+<section class="line" aria-label="What to watch"><div id="topic" aria-live="polite"><h2 id="name"></h2><p id="seats"></p></div><p id="caption"></p></section>
+<section id="stats" aria-label="How the test works">
+<div><h3>The same turn</h3><p>Both Unreal builds follow the same camera path and steering inputs. The car is parked. Turn on sound to hear the newer build’s stereo mix.</p></div>
+<div><h3>39 skins, every pairing</h3><p>Across the same 52 frames, riders crossed into each other in <b>3,483 of 10,647</b> possible seating combinations. The revised poses brought that to <b>zero</b>.</p></div>
+<div><h3>Board at any time</h3><p>One rider can be mid-turn when the next climbs in. Checking each of <b>409 frames</b> against every frame of the other rider found no crossings between them.</p></div>
+</section>
+<footer>
+<nav><a href="Motors/Riders.mp4">Full video</a><a href="Validation/Island/Cabin321.json">Contact tests</a><a href="Boarding.html">Lighting test</a><a href="Hills.html">Hill climbs</a></nav>
+<div class="keys"><span><kbd>Space</kbd> Play</span><span><kbd>←</kbd> <kbd>→</kbd> One frame</span><span><kbd>1</kbd> – <kbd>6</kbd> Crew</span></div>
+</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const film=$('film'),screenBox=$('screen'),scrub=$('scrub'),hz=60,frames=420,last=2519
+const groups=[
+  ['twins','Double act','Reef Rover · 4 seats','Watch the center of the back seat as the camera rises. Each Kite raises the fin closest to the other passenger. Up front, the two Sumis curl their inside tentacles while keeping their forward arms on the grips.'],
+  ['rays','Twin dragons','Tide Runner · 2 seats','Two copies of Tango, a little horned dragon, take the front seats. Watch the inner wings rise past each other while the outer wings keep moving. Neither model has been scaled down.'],
+  ['friends','Mixed crew','Reef Rover · 4 seats','Kite takes the wheel beside Kiko. As the view passes over the cabin, follow the gap behind the front seats. The rear row has moved back to give Sumi and Dash room to lean.'],
+  ['bugs','Shells and claws','Reef Rover · 4 seats','Look along the center of the cabin. The beetles tuck their inside walking legs toward the shell. The crab in the rear grips the bar with its pincers while its legs fold separately.'],
+  ['hounds','Four paws','Reef Rover · 4 seats','Track the rear paws against the rolled cushions as the bodies lean. Each seat slides to fit its rider. The front paws can follow the wheel or the passenger bar while the rear feet stay planted.'],
+  ['team','The originals','Reef Rover · 4 seats','Kiko drives with Sol beside her, Dash and Sumi behind. Watch the hands at full steering lock, then check the space between Dash’s ears and the back of the driver’s seat.']
+]
+let current=-1,mode='both',loop=-1,requested=0,token=0,ready=false
+const clamp=n=>Math.min(last,Math.max(0,Math.round(n)))
+const frameNow=()=>clamp(Math.floor(film.currentTime*hz+.0001))
+const buttons=groups.map(([key,title],i)=>{
+  const b=document.createElement('button'),img=new Image(),txt=document.createElement('span'),num=document.createElement('em')
+  img.src='Motors/Seats/'+key+'.jpg';img.alt=''
+  txt.textContent=title;num.textContent=String(i+1).padStart(2,'0');num.setAttribute('aria-hidden','true')
+  b.append(img,num,txt);b.title=title+' ('+(i+1)+')'
+  b.onclick=()=>seek(i*frames)
+  $('crew').append(b)
+  return b
+})
+function mark(){
+  if(current>=0)history.replaceState(null,'','#'+groups[current][0]+'/'+mode+'/'+(requested%frames))
+}
+function setView(value){
+  mode=value;screenBox.dataset.mode=mode
+  document.querySelectorAll('button[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode))
+  mark()
+}
+function draw(index){
+  requested=clamp(index)
+  const chosen=Math.floor(requested/frames)
+  if(chosen!==current){
+    current=chosen
+    const [key,title,seats,body]=groups[current]
+    $('name').textContent=title;$('seats').textContent=seats;$('caption').textContent=body
+    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===chosen))
+    mark()
+  }
+  scrub.value=requested
+  scrub.style.setProperty('--pct',100*requested/last+'%')
+  scrub.setAttribute('aria-valuetext',groups[current][1]+', frame '+(1+requested%frames)+' of '+frames)
+  $('seconds').textContent='0:'+String(Math.floor(requested/hz)).padStart(2,'0')
+  $('seconds').title='Frame '+(1+requested%frames)+' of 420'
+}
+function seek(n){
+  n=clamp(n)
+  if(loop!==-1)loop=Math.floor(n/frames)
+  draw(n)
+  if(ready)film.currentTime=(n+.18)/hz
+  mark()
+}
+function step(delta){
+  const x=film.paused?requested:frameNow()
+  film.pause()
+  seek(x+delta)
+}
+function run(){
+  if(film.paused){
+    if(film.ended||requested===last)seek((loop>=0?loop:0)*frames)
+    film.play().catch(e=>{if(e.name!=='AbortError')$('error').hidden=false})
+  }else film.pause()
+}
+function sync(){
+  if(film.paused)return
+  if(!film.seeking){
+    const n=frameNow()
+    if(loop!==-1&&n>=(loop+1)*frames)seek(loop*frames)
+    else draw(n)
+  }
+  token=requestAnimationFrame(sync)
+}
+function controls(){
+  const label=film.paused?'Play':'Pause'
+  $('play').textContent=label;$('play').setAttribute('aria-label',label)
+  cancelAnimationFrame(token)
+  if(!film.paused)sync()
+  else mark()
+}
+function route(){
+  const [key,layout,f]=location.hash.slice(1).split('/')
+  const i=Math.max(0,groups.findIndex(g=>g[0]===key))
+  setView(['both','before','after'].includes(layout)?layout:matchMedia('(max-width:680px)').matches?'after':'both')
+  const start=/^\d+$/.test(f||'')?Math.min(Number(f),frames-1):key?0:201
+  seek(i*frames+start)
+}
+function focusMode(){
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+  else if($('stage').requestFullscreen)$('stage').requestFullscreen().catch(()=>{})
+  else if(film.webkitEnterFullscreen)film.webkitEnterFullscreen()
+}
+$('expand').hidden=!document.fullscreenEnabled&&!film.webkitEnterFullscreen
+$('expand').onclick=focusMode
+$('sound').onclick=()=>{
+  film.muted=!film.muted
+  $('sound').setAttribute('aria-pressed',!film.muted)
+  $('sound').setAttribute('aria-label',film.muted?'Enable game audio':'Mute game audio')
+}
+$('repeat').onclick=()=>{
+  loop=loop===-1?current:-1
+  $('repeat').setAttribute('aria-pressed',loop!==-1)
+}
+$('play').onclick=run
+$('next').onclick=()=>step(1)
+$('back').onclick=()=>step(-1)
+$('speed').onchange=e=>film.playbackRate=Number(e.target.value)
+scrub.oninput=()=>seek(Number(scrub.value))
+screenBox.onclick=run
+document.querySelectorAll('button[data-mode]').forEach(b=>b.onclick=()=>setView(b.dataset.mode))
+film.onplay=controls
+film.onpause=controls
+film.onended=()=>{if(loop>=0){seek(loop*frames);run()}else{draw(last);mark()}}
+film.onerror=()=>$('error').hidden=false
+window.onhashchange=route
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.altKey||e.ctrlKey||e.target.closest('select'))return
+  if(e.key===' '&&e.target.closest('button'))return
+  if(e.key===' ')run()
+  else if(e.key==='ArrowRight')step(1)
+  else if(e.key==='ArrowLeft')step(-1)
+  else if(e.key.toLowerCase()==='f')focusMode()
+  else if(/^[1-6]$/.test(e.key))seek((Number(e.key)-1)*frames)
+  else return
+  e.preventDefault()
+})
+route()
+function begin(){ready=true;seek(requested)}
+if(film.readyState>=1)begin();else film.addEventListener('loadedmetadata',begin,{once:true})
+</script>
+</body>
+</html>

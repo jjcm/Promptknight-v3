@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PromptKnight · Model comparison</title>
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-weight:400}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700}
+@font-face{font-family:Display;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800}
+:root{color-scheme:dark;--night:#0b0f23;--mid:#171e3e;--paper:#fffff4;--sub:#b0bbdb;--wash:#202746;--lime:#d5ff38;--ice:#70eaff;--cloud:#c0adff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse 84% 50% at 37% 5%,#253970,transparent),var(--night);color:var(--paper);font:400 16px/1.45 Reef,system-ui,sans-serif}
+a,button,input{color:inherit;touch-action:manipulation;accent-color:var(--ice)}
+a,button{transition:background .16s,color .16s,transform .16s}
+button{font:inherit;font-weight:700;cursor:pointer;border:none;padding:0;background:none;transition:transform .16s}
+button:not(:disabled):hover{transform:translateY(-2px)}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+a{text-decoration:none;color:var(--ice)}
+a:hover{text-decoration:underline}
+header,footer,.rail,.title,.inline,.intro,.station,.controls,.times,.tag,.pod,.heading,.ease,.links{display:flex;align-items:center}
+header{height:83px;justify-content:space-between;margin-bottom:14px}
+main{width:min(94%,1512px);margin:0 auto}
+.heading{gap:14px}
+.heading img{width:46px}
+.heading b,.eyebrow,.section-title,.tab b,.badge,.big,.tag strong,h1,h2,h3,.specs th,.caps{font:800 1em/1 Display,Impact,sans-serif;letter-spacing:.012em;text-transform:uppercase}
+.heading b{font-size:26px}
+.heading span{color:#c9d6ff;margin:1px 0 0 2px;font-size:16px;padding-left:18px;border-left:1px solid #fff4}
+.links{gap:24px;font-size:15px}
+.links a{font-weight:700;color:var(--paper)}
+.links a.boxed{background:var(--lime);color:var(--night);border-radius:10px;padding:12px 18px;text-decoration:none}
+.links a.boxed:hover{background:#fff}
+.intro{justify-content:space-between;gap:24px;margin:14px 0 18px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(42px,4.8vw,74px);letter-spacing:-.02em}
+.intro p{max-width:490px;color:#ccd8f6;font-size:16px}
+.rail{gap:9px;list-style:none;padding:0;margin:0 0 17px}
+.tab{display:flex;flex:1;align-items:center;gap:13px;padding:0 12px;height:75px;background:#111835d4;border:1px solid #b2c7ff2b;border-radius:16px;overflow:hidden;text-align:left}
+.tab img{width:75px;align-self:flex-end;margin-bottom:-6px;object-fit:contain;filter:drop-shadow(0 1px 8px #0004)}
+.tab b{font-size:25px}
+.tab small{display:block;font-size:14px;font-weight:400;color:var(--sub);margin-top:1px}
+.tab[aria-pressed=true]{background:var(--paper);color:var(--night);border-color:transparent}
+.tab[aria-pressed=true] small{color:#33405b}
+.tab[aria-pressed=false]:hover,.btn:hover{background:#344476}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(302px,26%);gap:17px}
+.player,.notes,.numbers,.how{background:#131a36;border-radius:21px;overflow:hidden;border:1px solid #c2d0ff1f}
+.player{align-self:start;background:#121830}
+.screen{position:relative;aspect-ratio:16/9;background:#0b1023}
+video{display:block;width:100%;height:100%;cursor:pointer}
+video:focus-visible{outline:3px solid var(--lime);outline-offset:-4px}
+.controls{padding:14px 18px;gap:12px}
+.btn{border-radius:11px;font-weight:700;background:#232f56;height:40px;min-width:41px;font-size:16px;padding:0 13px;line-height:1}
+#play{color:var(--night);background:var(--lime);font-size:22px;min-width:52px;height:44px;display:grid;place-items:center}
+#play svg,.btn svg{width:23px;height:23px;vertical-align:middle;fill:currentColor}
+#seek{width:100%;min-width:65px;cursor:pointer}
+.time{font-size:15px;font-variant-numeric:tabular-nums;color:var(--sub);white-space:nowrap}
+#speed{min-width:67px}
+#full{padding:0 8px}
+.actions,.weapon{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.groups:not([hidden]){display:flex;align-items:center;gap:4px 17px;margin:0 19px 13px;border-bottom:1px solid #ffffff26;flex-wrap:wrap}
+.groups button{font:800 19px/1.15 Display,sans-serif;text-transform:uppercase;letter-spacing:.01em;color:#b2bfe1;border-bottom:3px solid transparent;padding:4px 1px 8px}
+.groups button[aria-pressed=true]{color:var(--lime);border-color:currentColor}
+.groups button:hover{color:#fff}
+.actions{padding:0 19px 17px}
+@media(max-width:570px){.groups:not([hidden]){gap:3px 12px;margin-left:11px;margin-right:11px}.groups button{font-size:17px;padding-bottom:5px}}
+.actions button,.weapon button{font-size:14px;border-radius:8px;padding:6px 12px;background:#222e53;color:#c7d4ff}
+.actions button:hover,.weapon button:hover{background:#41527e}
+.actions button[aria-pressed=true],.weapon button[aria-pressed=true]{color:#0c1938;background:var(--ice)}
+.notes{padding:22px 24px;display:flex;flex-direction:column;gap:18px}
+.notes h2{font-size:40px}
+.notes p,.how p{color:#c7d2ef;line-height:1.53}
+.eyebrow{color:var(--sub);font-size:18px}
+.pod{gap:12px;justify-content:space-between}
+#concept{display:flex;align-items:center;justify-content:center;position:relative;background:linear-gradient(142deg,#304177,#25325b);height:clamp(152px,13vw,207px);border-radius:13px}
+#concept img{max-height:91%;max-width:94%;object-fit:contain;filter:drop-shadow(3px 10px 13px #0c16395c)}
+#concept span{position:absolute;bottom:9px;left:11px;font-size:12px;font-weight:700;color:#fff9df;background:#121833be;padding:4px 9px;border-radius:6px}
+.tag{gap:9px;margin-bottom:9px}
+.tag strong{font-size:24px}
+.tag .local,.tag .meshy{background:var(--ice);color:var(--night);font-size:20px;border-radius:5px;transform:skew(-5deg);padding:5px 9px}
+.tag .meshy{background:var(--cloud)}
+.notes .download{display:grid;gap:8px;border-top:1px solid #fff2;padding-top:15px;margin-top:auto}
+.download a{display:flex;justify-content:space-between;font-weight:700;font-size:15px}
+.download a:nth-child(2){color:var(--cloud)}
+.download small{font-weight:400;font-size:14px}
+.numbers{padding:23px 28px}
+section.grid+section{margin-top:17px}
+section.bottom{align-items:start;margin-top:17px}
+h3{font-size:32px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:15px;line-height:1.3}
+td,th{padding:11px 9px;border-bottom:1px solid #c0d3ff1f}
+td:first-child,th:first-child{padding-left:0}
+td:last-child,th:last-child{padding-right:0}
+td:not(:first-child),th:not(:first-child){text-align:right;width:24%;font-variant-numeric:tabular-nums}
+th{color:var(--sub)}
+.specs th{font-size:19px}
+.specs th:nth-child(2){color:var(--ice)}
+.specs th:nth-child(3){color:var(--cloud)}
+tr:last-child td{border-bottom:none}
+.how{padding:24px}
+.how h3{margin-bottom:14px}
+.how p{font-size:15px;margin-bottom:12px}
+.how p:last-child{margin-bottom:0}
+.how a{font-size:15px}
+.notes .caption,.caption{color:var(--sub);font-size:14px}
+summary{cursor:pointer;color:var(--ice);font-weight:700;margin:14px 0 5px}
+details p{margin-top:10px}
+footer{gap:10px;color:var(--sub);padding:22px 0 35px;font-size:14px;justify-content:space-between}
+footer a{color:var(--sub)}
+kbd{padding:2px 6px;border:1px solid #fff3;border-radius:5px;font-size:13px;font-family:Reef,sans-serif}
+@media(max-width:1100px){.tab{padding:0 9px;gap:6px}.tab img{width:59px}.tab small{font-size:12px}.tab b{font-size:21px}.intro p{font-size:15px;max-width:385px}.grid{grid-template-columns:minmax(0,1fr) 286px}.controls{gap:7px;padding:12px}.btn{min-width:34px;padding:0 9px}.notes{padding:17px}.notes p{font-size:15px}.notes{gap:11px}.notes h2{font-size:33px}.time{font-size:13px}#speed{min-width:50px}.numbers{padding:20px}.tag strong{font-size:22px}}
+@media(max-width:900px){.intro{align-items:start;flex-direction:column;gap:8px}.intro p{max-width:660px}.grid{grid-template-columns:1fr}.tab{display:grid;gap:0;justify-items:center;text-align:center;height:96px;align-content:end;padding-bottom:10px}.tab img{margin:0 0 6px}.tab small,.heading span,.links a:first-child{display:none}.notes{display:grid;grid-template-columns:minmax(160px,.7fr) 1fr;grid-template-rows:auto 1fr auto;gap:9px 19px}.notes #concept{height:100%;min-height:170px;grid-area:1/1/4/2}.notes #concept img{position:absolute}.notes .download{padding-top:9px}.how{padding:21px}footer{flex-wrap:wrap}}
+@media(max-width:570px){header{height:64px;margin-bottom:5px}.heading b{font-size:21px}.heading img{width:33px}.heading{gap:8px}.links a.boxed{padding:10px 12px;font-size:13px}.tab{height:79px;padding:0 0 7px;border-radius:11px}.tab img{width:49px}.tab b{font-size:17px}.rail{gap:5px;margin-bottom:10px}.notes{grid-template-columns:1fr;gap:12px}.notes #concept{grid-area:auto;height:178px}.controls{padding:8px 9px;gap:5px}.controls .prev,.controls .next{display:none}#speed{font-size:13px}#play{min-width:36px;padding:0 5px;height:38px}.btn{height:36px}.time{font-size:12px}.actions{padding:3px 10px 11px;gap:4px}.actions button{font-size:13px;padding:5px 8px}.specs td,.how p,.caption{font-size:13px}.specs th{font-size:17px}.numbers{padding:18px 15px}.intro p{font-size:14px}.intro h1{font-size:40px}td,th{padding:9px 4px}footer{font-size:12px}}
+</style>
+</head>
+
+<body>
+<main>
+ <header>
+  <a class="heading" href="index.html" title="Film room" style="color:var(--paper)"><img alt="" src="../Content/Ink/Brand.png"><b>PromptKnight</b><span>Motion Lab</span></a>
+  <div class="links"><a href="Balance.html" id="zones">Hit zones</a><a class="boxed" href="Performance.html">Watch the reel ↗</a></div>
+ </header>
+ <div class="intro">
+  <h1>Same prompt. Two models.</h1>
+  <p>Compare TRELLIS.2 on Sabin with Meshy 7.5. Each pair starts from the same drawing and gets its own motion capture on Sabin.</p>
+ </div>
+ <nav class="rail" id="cast" aria-label="Choose a character"></nav>
+ <section class="grid">
+  <div class="player">
+   <div class="screen">
+    <video id="clip" preload="auto" aria-label="Unreal motion capture" playsinline muted tabindex="0" controls></video>
+   </div>
+   <div class="controls">
+    <button id="play" title="Play or pause" aria-label="Play"></button>
+    <button class="prev btn" title="Previous frame" aria-label="Previous frame"><svg viewBox="0 0 24 24"><path d="M4 4h3v16H4zM20 4 8 12l12 8z"/></svg></button>
+    <button class="next btn" title="Next frame" aria-label="Next frame"><svg viewBox="0 0 24 24"><path d="M17 4h3v16h-3zM4 4l12 8-12 8z"/></svg></button>
+    <input type="range" id="seek" min="0" max="1" value="0" step="1" aria-label="Frame">
+    <span class="time" id="clock"></span>
+    <button class="btn" id="speed" title="Change playback speed">1×</button>
+    <button class="btn" id="full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3zm18 0v7h-2V5h-5V3zM3 21v-7h2v5h5v2zm18 0h-7v-2h5v-5h2z"/></svg></button>
+   </div>
+   <nav class="groups" id="groups" hidden aria-label="Motion category"></nav>
+   <div id="actions" class="actions" aria-label="Motion clips"></div>
+  </div>
+  <aside class="notes">
+   <div class="pod"><h2 id="name"></h2><span id="bones" class="eyebrow"></span></div>
+   <a id="concept" target="_blank" rel="noopener" title="Open original drawing"><img alt="Source drawing"><span>Shared reference ↗</span></a>
+   <div><div class="tag"><strong>In game</strong><strong id="pick"></strong></div><p id="review"></p></div>
+   <div id="downloads" class="download"></div>
+  </aside>
+ </section>
+ <section class="grid bottom" id="method">
+  <div class="numbers">
+   <h3 id="metrics">Measurements</h3>
+   <table class="specs">
+     <thead><tr><th scope="col">Per character</th><th scope="col">TRELLIS.2</th><th scope="col">Meshy 7.5</th></tr></thead>
+     <tbody id="rows"></tbody>
+   </table>
+   <details><summary>How to read these figures</summary>
+    <p class="caption">The mesh pass targeted 72,000 triangles and 2K textures on both systems. Sabin’s time combines its logged sculpt and surface passes. Meshy’s time runs from submission to the first successful status poll, sampled roughly every 12 seconds. These single runs exclude retries, rigging, downloading, and film production. The times reflect different measurement methods.</p>
+    <p class="caption">Stretch measures changes in distance between neighbouring vertices compared with the rest pose. A value of 1.3× means a 30% increase. The table gives the median across 51 clips of each clip’s 99th percentile. Each clip uses up to 21 poses and 11,000 sampled edges, excluding very small edges. Surface detail, clothing and anatomy affect this measure. It should be read alongside the moving model.</p>
+    <p class="caption">The joint error compares four samples from each Blender animation with matching samples decoded from the game file. It checks export consistency. It cannot establish that a performance is natural.</p>
+    <p class="caption">The gameplay file includes materials, skin weights, contact geometry and the motion library. The GLB download includes a separate copy of the skeleton, weapon geometry, muzzle markers and timed actions for editing.</p>
+   </details>
+  </div>
+  <aside class="how">
+   <h3>What ran where</h3>
+   <p>Sabin drew the concepts with Ideogram 4.6 and reconstructed the local models with TRELLIS.2. Meshy received the same five cutouts through its image-to-3D API.</p>
+   <p>Sabin fitted every skeleton and generated paired front and side videos with H3. Character-specific joint tracking, contact correction and grip fitting turned the footage into animation clips.</p>
+   <p>Unreal aligns the two performances by phase, using the local clip as the clock. Separate takes can differ in stride length and cadence. The gameplay test uses the same 12 seconds of control input on both rigs.</p>
+   <p id="pending" hidden>The alternate mesh is still being filmed. The preview currently shows the selected cast model.</p>
+   <p class="caption" id="total"></p>
+   <p><a href="Capture.html" id="capture">Inspect the source take ↗</a></p>
+   <p><a href="Balance.html">Try the damage calculator ↗</a></p>
+   <p><a href="Validation/comparison.json">Open the measurements ↗</a></p>
+  </aside>
+ </section>
+ <footer>
+  <span>Captured in Unreal Engine 5.9 · 60 fps</span>
+  <span><kbd>Space</kbd> Play &nbsp; <kbd>←</kbd> <kbd>→</kbd> Step &nbsp; <kbd>1</kbd> – <kbd>5</kbd> Character</span>
+  <a href="../Content/Credits/Type.txt">Typeface credits</a>
+ </footer>
+</main>
+
+<script>
+'use strict'
+const data=%%COMPARISON%%
+const $=id=>document.getElementById(id)
+const player=$('clip'), seek=$('seek')
+const cast=data.characters
+let now=null, active=[], at=0, rate=1, watch=0, pending=false
+const fps=60
+const glyph=d=>'<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>'
+const button=(label,fn,host)=>{
+ const b=document.createElement('button')
+ b.textContent=label
+ b.onclick=fn
+ host.append(b)
+ return b
+}
+const sourceName=side=>side==='local'?'TRELLIS.2':'Meshy 7.5'
+const rows=[
+ ['Mesh time',k=>k.seconds.toFixed(1)+' s'],
+ ['Meshy API credits',k=>k.credits??'0'],
+ ['Source triangles',k=>k.sourceFaces.toLocaleString('en-US')],
+ ['Rigged triangles',k=>k.triangles?.toLocaleString('en-US')],
+ ['Sabin films',k=>k.takes],
+ ['Unreal clips',k=>k.clips],
+ ['Typical high stretch',k=>k.midstrain?.toFixed(2)+(k.midstrain?'×':'')],
+ ['Body area',k=>k.area?(k.area[0]/10000).toFixed(3)+' m²':null],
+ ['Critical area',k=>k.area?(k.area[1]/10000).toFixed(3)+' m²':null],
+ ['Body damage taken',k=>k.area?k.area[2].toFixed(2)+'×':null],
+ ['Critical damage taken',k=>k.area?k.area[3].toFixed(2)+'×':null],
+ ['Gameplay file',k=>k.megabytes&&k.megabytes.toFixed(2)+' MB'],
+ ['Max. Blender joint error',k=>k.blender!=null?(10*k.blender).toFixed(3)+' mm':null]
+]
+function stamp(){
+ $('play').innerHTML=glyph(player.paused?'M6 3l15 9L6 21z':'M5 4h5v16H5zm9 0h5v16h-5z')
+ $('play').setAttribute('aria-label',player.paused?'Play':'Pause')
+}
+function pretty(s){return (s/fps).toFixed(2)}
+function clock(){
+ const clip=active[at]
+ if(!clip)return
+ const f=Math.min(clip.frames-1,Math.max(0,Math.floor(player.currentTime*fps+.001)-clip.start))
+ seek.value=f
+ $('clock').textContent=pretty(f)+' / '+pretty(clip.frames)
+}
+function play(){
+ player.playbackRate=rate
+ player.play().catch(()=>stamp())
+}
+function scrub(frame,resume=false){
+ const clip=active[at]
+ const f=Math.max(0,Math.min(clip.frames-1,Math.round(frame)))
+ player.currentTime=(clip.start+f+.05)/fps
+ seek.value=f
+ if(resume)play()
+ clock()
+}
+function categories(){
+ const groups=[...new Set(active.map(q=>q.group).filter(Boolean))]
+ $('groups').hidden=groups.length===0
+ $('groups').replaceChildren()
+ for(const group of groups){
+   const b=button(group,()=>{
+     const mode=active[at]?.name
+     let i=active.findIndex(v=>v.group===group && v.name===mode)
+     changeCut(i<0?active.findIndex(v=>v.group===group):i)
+   },$('groups'))
+   b.dataset.group=group
+ }
+ $('actions').replaceChildren()
+ active.forEach((q,i)=>button(q.name,()=>changeCut(i),$('actions')))
+}
+function changeCut(i,resume=true,fraction=0){
+ const clip=active[i]
+ if(!clip)return
+ at=i
+ seek.max=clip.frames-1
+ Array.from($('groups').children).forEach(b=>b.setAttribute('aria-pressed',b.dataset.group===clip.group))
+ Array.from($('actions').children).forEach((b,j)=>{
+   b.hidden=active[j].group!==clip.group
+   b.setAttribute('aria-pressed',j===i)
+ })
+ $('capture').hidden=!clip.clip||clip.clip==='drive'||!now.paired||!now.lenses.length
+ if(!$('capture').hidden)$('capture').href='Capture.html#'+(now.lenses.length===1?now.lenses[0]:now.key+(now.pick==='meshy'?'_meshy':''))+'/'+clip.clip
+ if(clip.clip)history.replaceState(null,'','#'+now.key+'/'+clip.clip)
+ scrub(fraction*(clip.frames-1),resume)
+}
+function update(){
+ if(!player.paused && !player.seeking && !pending && active[at]){
+  const clip=active[at]
+  if(player.currentTime*fps>=clip.start+clip.frames-1.14 || player.currentTime*fps<clip.start-.5)scrub(0,true)
+  clock()
+ }
+ watch=requestAnimationFrame(update)
+}
+function choose(index,fromLink=false,jump=null,pin=null){
+ if(index<0 || index>=cast.length)return
+ const again=active[at]
+ const resume=!now? !matchMedia('(prefers-reduced-motion:reduce)').matches : !player.paused
+ const position=again && !jump ? Number(seek.value)/Math.max(1,again.frames-1):0
+ player.pause()
+ const c=cast[index]
+ now=c
+ if(!fromLink)history.replaceState(null,'','#'+c.key)
+ Array.from($('cast').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
+ $('zones').href='Balance.html#'+(c.pick==='meshy'?c.key+'_meshy':c.key)
+ $('name').textContent=c.name
+ $('review').textContent=c.notes
+ $('bones').textContent=(c.local.bones||c.meshy.bones)+' bones'
+ $('pick').textContent=sourceName(c.pick)
+ $('pick').className=c.pick
+ $('concept').href='../Art/Concepts/'+c.key+'.png'
+ $('concept').firstElementChild.src=$('concept').href
+ $('rows').replaceChildren()
+ for(const [title,val] of rows){
+   const tr=document.createElement('tr')
+   const key=tr.insertCell()
+   key.textContent=title
+   for(const k of [c.local,c.meshy]){
+     let label=val(k)
+     tr.insertCell().textContent=label==null||String(label).includes('undefined')?'Pending':label
+   }
+   $('rows').append(tr)
+ }
+ $('downloads').replaceChildren()
+ for(const key of ['local','meshy']){
+   const side=c[key]
+   if(!side.skin)continue
+   const a=document.createElement('a')
+   a.textContent=sourceName(key)+' rig'
+   a.href='../Art/Rigs/'+side.skin+'.glb'
+   a.download=side.skin+'.glb'
+   a.append(Object.assign(document.createElement('small'),{textContent:side.clips+' clips · GLB ↓'}))
+   $('downloads').append(a)
+ }
+ $('pending').hidden=c.paired
+ const source=c.paired?'Studio/'+c.key+'_Pair.mp4':'Studio/Fittings01.mp4'
+ active=c.cuts
+ at=Math.max(0,active.findIndex(z=>(jump||again?.clip)?z.clip===(jump||again.clip):z.name===again?.name))
+ categories()
+ pending=true
+ const ready=()=>{
+   pending=false
+   if(pin===null)changeCut(at,resume,position)
+   else changeCut(at,false,Math.min(1,pin/Math.max(1,active[at].frames-1)))
+ }
+ player.onloadedmetadata=null
+ if(player.getAttribute('src')===source && player.readyState>=1)ready()
+ else{
+   player.onloadedmetadata=ready
+   player.src=source
+   player.load()
+ }
+}
+function toggle(){if(player.paused)play();else player.pause()}
+function step(delta){player.pause();scrub(Number(seek.value)+delta)}
+player.controls=false
+player.onclick=toggle
+player.onplay=player.onpause=stamp
+player.onended=()=>scrub(0,true)
+player.onseeked=clock
+$('play').onclick=toggle
+$('full').onclick=()=>{
+ if(player.requestFullscreen)player.requestFullscreen()
+ else player.webkitEnterFullscreen?.()
+}
+$('speed').onclick=()=>{
+ rate=rate===1?.5:rate===.5?.25:1
+ $('speed').textContent=rate+'×'
+ player.playbackRate=rate
+}
+seek.oninput=()=>{player.pause();scrub(Number(seek.value))}
+document.querySelector('.prev').onclick=()=>step(-1)
+document.querySelector('.next').onclick=()=>step(1)
+for(const [i,c] of cast.entries()){
+ const b=button('',()=>choose(i),$('cast'))
+ b.className='tab'
+ b.innerHTML='<img alt="" src="../Content/Ink/'+c.key+(c.pick==='meshy'?'_meshy':'')+'.png"><span><b>'+c.name+'</b><small>'+c.type+'</small></span>'
+}
+$('total').textContent='Five Meshy outputs used '+data.total+' credits. New skins use TRELLIS.2 and local motion models on Sabin.'
+function route(){
+ const [who,scene,atFrame]=location.hash.slice(1).split('/')
+ const pin=/^f[0-9]{1,5}$/.test(atFrame)?Number(atFrame.slice(1)):null
+ const i=Math.max(0,cast.findIndex(c=>c.key===who))
+ if(pin!==null || now!==cast[i] || (scene && active[at]?.clip!==scene))choose(i,true,scene,pin)
+}
+window.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.key===' ' && (e.target.tagName!=='BUTTON'||e.target.closest('#actions,#groups,#cast'))){e.preventDefault();toggle()}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault();step(e.key==='ArrowLeft'?-1:1)
+ }
+ if(/^[1-5]$/.test(e.key))choose(Number(e.key)-1)
+})
+window.onhashchange=()=>{if(location.hash!=='#method')route()}
+stamp();route();update()
+</script>
+</body>
+</html>

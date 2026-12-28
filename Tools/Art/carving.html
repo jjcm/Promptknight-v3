@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Island carvings · PromptKnight</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--paper:#faf5e5;--fade:#bdbbc6;--night:#13131c;--rule:#383846;--sun:#f9d077;--pool:#90e5cf;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+body{background:var(--night);color:var(--paper);font:15px/1.42 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:0}
+a,button,select{color:inherit;font:inherit;cursor:pointer}
+button,select{border:1px solid var(--rule);border-radius:7px;background:transparent;padding:.47rem .8rem;font-size:13px;font-weight:590}
+button:hover,select:hover{background:#2c2c37}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--pool);outline-offset:3px}
+button[aria-pressed=true]{color:var(--night);background:var(--sun);border-color:var(--sun)}
+a{color:var(--fade);text-underline-offset:4px;text-decoration-color:#555568}
+a:hover{color:var(--paper)}
+header,nav,footer,.controls,.group,.tools,.stamp,.trail{display:flex;align-items:center;gap:11px}
+header,nav,footer,.controls{justify-content:space-between}
+header{padding:17px 0;border-bottom:1px solid var(--rule)}
+main,header{width:min(1610px,94%);margin:auto}
+.stamp{font-weight:770;font-size:16px;letter-spacing:-.4px;text-decoration:none;color:var(--paper)}
+.stamp svg{color:var(--sun);width:29px}
+.trail{font-size:13px;gap:22px}
+.eyebrow,.number,.tag,.stats b{font:620 11px var(--mono);text-transform:uppercase;letter-spacing:1.55px}
+.eyebrow{color:var(--sun)}
+nav{padding:23px 0 20px;align-items:end}
+h1{font-size:clamp(24px,3.2vw,43px);font-weight:680;letter-spacing:-1.3px;line-height:1.1;margin:6px 0 0}
+button.arrow{width:38px;height:38px;padding:0;font-size:22px;line-height:1}
+select{max-width:260px;padding-right:10px;min-height:38px}
+option{background:#20202c}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(245px,20vw,304px);gap:23px}
+#stage{--cut:50%;position:relative;isolation:isolate;border-radius:9px;overflow:hidden;background:#07080c;width:100%;aspect-ratio:16/9;cursor:ew-resize;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage:focus-visible{outline:2px solid var(--pool);outline-offset:4px}
+#stage.busy::after{content:'Loading view…';position:absolute;inset:0;display:grid;place-items:center;background:#191923;opacity:.95}
+#stage.failed::after{content:'Paired views unavailable. Check the Carving folder.';position:absolute;inset:0;display:grid;place-items:center;background:#191923;padding:1rem}
+.sheet{position:absolute;inset:0;overflow:hidden}
+.sheet img{position:absolute;display:block;width:100%;height:100%;pointer-events:none;transform-origin:0 0}
+#left{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#edge{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;transform:translateX(-1px);background:#fff;box-shadow:0 0 5px #222a}
+#edge i{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#171722;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;box-shadow:0 2px 8px #0004}
+#edge svg{width:20px}
+.tag{position:absolute;top:14px;left:14px;padding:7px 10px;border-radius:4px;background:#14131eeb;color:#fffbf2;font-size:10px}
+#after{left:auto;right:14px;color:var(--pool)}
+.controls{padding-top:13px;gap:7px;flex-wrap:wrap}
+.tools{gap:4px;flex-wrap:wrap}.tools button{padding:.44em .75em}
+.hint{color:var(--fade);font-size:13px}
+aside{border-top:1px solid var(--rule);padding-top:16px;align-self:start;min-width:0}
+.number{color:var(--pool)}
+h2{font-size:22px;letter-spacing:-.5px;margin:7px 0 9px;font-weight:680}
+aside p{line-height:1.55;font-size:14px;margin:0 0 16px;color:#d3d2dc}
+.reel{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;max-height:41vh;overflow:auto;padding:3px;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.reel button{position:relative;border-radius:6px;display:block;overflow:hidden;padding:0;text-align:left;aspect-ratio:16/10;border:0;min-width:0;background:#22222d}
+.reel button[aria-current=true]{outline:2px solid var(--sun);outline-offset:1px}
+.reel img{width:100%;height:100%;object-fit:cover}
+.reel span{position:absolute;inset:auto 0 0;background:linear-gradient(transparent,#0f0e19eb);color:#fff;padding:20px 6px 5px;font-size:11px;line-height:1.25}
+footer{border-top:1px solid var(--rule);align-items:start;margin:21px 0 34px;padding-top:15px;color:var(--fade);font-size:12px;line-height:1.55;gap:24px}
+footer p{max-width:660px;margin:0}
+.stats{display:flex;gap:26px;flex-shrink:0;font-variant-numeric:tabular-nums}
+.stats b{display:block;font-size:10px;color:var(--fade);margin:0 0 6px}
+.stats span{font-size:17px;color:var(--paper)}
+.stats em{color:#898799;font-size:14px;font-style:normal;vertical-align:1px}
+[hidden]{display:none!important}
+body.theatre{overflow:hidden}
+body.theatre section{position:fixed;inset:0;background:#101019;z-index:2;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:8px}
+body.theatre #stage,body.theatre .controls{width:min(100%,calc((100dvh - 89px) * 16 / 9))}
+@media(max-width:1050px){
+.layout{grid-template-columns:1fr;gap:17px}
+.reel{display:flex;overflow:auto}.reel button{flex:0 0 132px}
+aside{padding-top:10px}aside h2{display:inline-block;margin-left:10px}aside p{margin:0 0 8px}
+footer{flex-direction:column;gap:14px}
+}
+@media(max-width:690px){
+header{padding:10px 0}.stamp{font-size:14px}.stamp svg{width:22px}.trail a:last-child{display:none}
+nav{align-items:stretch;flex-direction:column;padding:16px 0 12px}
+nav .group{gap:7px}select{flex:1;max-width:none;min-width:0}
+button.arrow{width:36px}.tag{top:8px;left:8px;padding:4px 6px;font-size:9px}#after{right:8px}
+.hint{order:3;flex:1 1 100%;margin-top:2px}
+.tools{gap:3px}.tools button{font-size:12px;padding:7px 8px}
+.stats{gap:17px;flex-wrap:wrap}.stats span{font-size:15px}
+#edge i{width:27px;height:27px}.controls{padding-top:10px}
+body.theatre .hint{display:none}body.theatre #stage,body.theatre .controls{width:min(100%,calc((100dvh - 106px) * 16 / 9))}
+}
+</style></head>
+<body>
+<header>
+<a class="stamp" href="index.html"><svg viewBox="0 0 40 32" fill="currentColor" aria-hidden="true"><path d="M19 0L13 13L0 17L13 20L20 32L25 20L39 15L26 12Z"/><path fill="#8de4d2" d="M34 1L32 5L28 7L32 8L34 12L36 8L40 7L36 5Z"/></svg>PromptKnight</a>
+<div class="trail"><a href="Lookouts.html">Island guide ↗</a><a href="Rooms.html">Floor plans ↗</a></div>
+</header>
+<main>
+<nav aria-label="Choose a subject">
+<div><div class="eyebrow" id="sequence"></div><h1 id="place">Island carvings</h1></div>
+<div class="group">
+<button aria-label="Previous location" id="prev" class="arrow">‹</button>
+<select id="sites" aria-label="Location"></select>
+<button aria-label="Next location" id="next" class="arrow">›</button>
+</div>
+</nav>
+<div class="layout">
+<section aria-label="Compare two versions">
+<div id="stage" class="busy" role="slider" tabindex="0" aria-label="Portion of earlier render visible" aria-describedby="hint" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+<div class="sheet" id="right"><img alt="" id="b"></div>
+<div class="sheet" id="left"><img alt="" id="a"></div>
+<span class="tag" id="before">Before</span><span class="tag" id="after">After</span>
+<div id="edge"><i><svg viewBox="0 0 20 15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3L2 7.5L6 12M14 3L18 7.5L14 12"/></svg></i></div>
+</div>
+<div class="controls">
+<div class="tools" aria-label="Display">
+<button type="button" data-cut="100" aria-pressed="false">Before</button>
+<button type="button" data-cut="50" aria-pressed="true">Split</button>
+<button type="button" data-cut="0" aria-pressed="false">After</button>
+</div>
+<div id="hint" class="hint">Drag the divider or press ← →</div>
+<div class="tools" aria-label="Magnification">
+<button type="button" data-scale="1" aria-pressed="true">1×</button>
+<button type="button" data-scale="2" aria-pressed="false">2×</button>
+<button type="button" data-scale="3" aria-pressed="false">3×</button>
+<button type="button" id="focus" aria-pressed="false">Expand</button>
+</div>
+</div>
+</section>
+<aside>
+<span id="count" class="number"></span>
+<h2 id="title" aria-live="polite"></h2>
+<p id="caption"></p>
+<div id="strip" class="reel" aria-label="Viewing angles"></div>
+</aside>
+</div>
+<footer>
+<div class="stats" id="stats"></div>
+<p>Paired Unreal captures at 1920 × 1080. The model counts cover the whole location. The edge check flags sharp changes in shading along shallow bends, including some deliberate creases. Use the images to judge the finish.</p>
+</footer>
+</main>
+<script>
+const atlas=__WORKS__
+</script>
+<script src="Carving/viewer.js"></script>
+</body>
+</html>

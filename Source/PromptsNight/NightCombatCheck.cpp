@@ -1,0 +1,587 @@
+#include "NightCombatCheck.h"
+#if !UE_BUILD_SHIPPING
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "NightPilot.h"
+#include "NightFighter.h"
+#include "NightMode.h"
+#include "NightIsland.h"
+#include "NightRules.h"
+#include "NightSupply.h"
+#include "NightUse.h"
+#include "Performer.h"
+
+namespace
+{
+    // The exercise is only reached in a temporary standalone profile.
+    struct FTrial
+    {
+        TWeakObjectPtr<ACameraActor> Camera;
+        TWeakObjectPtr<ANightFighter> Target;
+        FVector Origin;
+        int Pop=0;
+        int StartRounds=0;
+        int StartTags=0;
+        TArray<TWeakObjectPtr<ANightSupply>> Loot;
+        TArray<TWeakObjectPtr<ANightFighter>> Group;
+
+        void Lens(ANightPilot& Pilot,FVector Eye,FVector Focus,double Angle)
+        {
+            if(!Camera.IsValid())Camera=Pilot.GetWorld()->SpawnActor<ACameraActor>();
+            auto* Lens=Camera->GetCameraComponent();
+            Lens->bConstrainAspectRatio=false;
+            Lens->FieldOfView=Angle;
+            auto& FX=Lens->PostProcessSettings;
+            FX.bOverride_AutoExposureBias=FX.bOverride_MotionBlurAmount=FX.bOverride_BloomIntensity=true;
+            FX.AutoExposureBias=-.65f;
+            FX.MotionBlurAmount=0;
+            FX.BloomIntensity=.28f;
+            Camera->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
+            Pilot.SetViewTarget(Camera.Get());
+        }
+
+        static bool Fail(const TCHAR* Error)
+        {
+            UE_LOG(LogTemp,Error,TEXT("Combat check failed. %s"),Error);
+            FPlatformMisc::RequestExitWithStatus(false,21);
+            return false;
+        }
+
+        // Check the real scene components, including their collision and
+        // removal. A successful effect log alone cannot detect leaked actors.
+        static int Figures(UWorld* World)
+        {
+            int Count=0;
+            for(TActorIterator<AActor> It(World);It;++It)
+            {
+                if(It->GetClass()!=AActor::StaticClass())continue;
+                auto* Mesh=Cast<UPoseableMeshComponent>(It->GetRootComponent());
+                if(!Mesh)continue;
+                auto* Material=Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0));
+                if(!Mesh->IsRegistered() || !Mesh->GetSkinnedAsset() || !Material ||
+                   Material->K2_GetScalarParameterValue(TEXT("Rows"))<=0 ||
+                   Mesh->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+                   Mesh->GetGenerateOverlapEvents() || Mesh->CastShadow)return -1;
+                ++Count;
+            }
+            return Count;
+        }
+
+        bool Crowd(ANightPilot& Pilot,ANightFighter& Hero,int Frame,int Scale,TFunctionRef<void(const TCHAR*)> Capture)
+        {
+            using namespace NightRules;
+            // Process two offscreen bodies first. These must never steal
+            // one of the eight available slots from the visible group.
+            static const TCHAR* Names[]={TEXT("guest_pea"),TEXT("guest_cabinet"),
+                TEXT("sol"),TEXT("sumi"),TEXT("dash"),TEXT("kite"),
+                TEXT("kiko"),TEXT("guest_bulk"),TEXT("guest_shellseek"),TEXT("guest_fox")};
+            constexpr int Count=int(UE_ARRAY_COUNT(Names));
+            constexpr int Fatal=28;
+            const int Beat=Frame/Scale;
+            if(Frame%Scale)return false;
+            auto* World=Pilot.GetWorld();
+            auto* Host=World->GetAuthGameMode<ANightMode>();
+            const FVector Focus=ANightIsland::At(6949,267,104);
+            Lens(Pilot,Focus+FVector(1530.,-76.,790.),Focus,50.);
+            if(auto* HUD=Pilot.GetHUD())HUD->bShowHUD=false;
+            if(!Beat)
+            {
+                if(Figures(World)!=0)return Fail(TEXT("fracture from previous take survived"));
+                Pop=Host->Match->Alive;
+                StartTags=Hero.Takedowns;
+                Hero.SetActorLocation(ANightIsland::At(8400,2200,100),false,nullptr,ETeleportType::TeleportPhysics);
+                for(auto Other:Host->Fighters)if(Other!=&Hero && Other->Alive())
+                {
+                    auto& F=*Other;
+                    const int I=Group.Add(&F);
+                    F.Bot=F.Staged=F.Gliding=F.Mallet=false;
+                    F.SetActorHiddenInGame(false);
+                    F.SetActorEnableCollision(true);
+                    F.SetActorTickEnabled(true);
+                    F.Skin=Names[I];
+                    if(!F.Body->Dress(F.Skin))return Fail(TEXT("missing crowd skin"));
+                    F.Gun=Rifle;
+                    F.Tonics=F.Shield=0;
+                    F.Health=100;
+                    for(auto& Slot:F.Gear)
+                    {
+                        Slot.Equipped=Slot.Type==Rifle;
+                        Slot.Loaded=Slot.Equipped?I+1:0;
+                        Slot.Spare=Slot.Equipped?I+10:0;
+                        Slot.Tier=Slot.Equipped?I%5:0;
+                    }
+                    const int J=I-2;
+                    const FVector At=J<0?ANightIsland::At(9549.,267.+(I-.5)*300.,100.):
+                        ANightIsland::At(6949.+(J<4?-226.:226.),267.+(J%4-1.5)*277.,100.);
+                    F.SetActorLocationAndRotation(At,FRotator(0.,(J%4-1.5)*-14.,0.),false,nullptr,ETeleportType::TeleportPhysics);
+                    F.GetCharacterMovement()->StopMovementImmediately();
+                    F.GetCharacterMovement()->GravityScale=1.31f;
+                    F.GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+                    if(Group.Num()==Count)break;
+                }
+                if(Group.Num()!=Count)return Fail(TEXT("crowd roster"));
+            }
+            if(Beat==Fatal)
+            {
+                const int First=Host->Items.Num();
+                for(auto Entry:Group)
+                {
+                    if(!Entry.IsValid())return Fail(TEXT("missing crowd target"));
+                    Entry->Hurt(180.f,&Hero,Rifle,Entry->Body->CenterMass(),FVector::ForwardVector,false);
+                }
+                if(Host->Items.Num()-First!=Count || Host->Match->Alive!=Pop-Count ||
+                   Hero.Takedowns!=StartTags+Count)return Fail(TEXT("simultaneous settlement"));
+                for(int I=0;I<Count;++I)
+                {
+                    auto* Item=Host->Items[First+I].Get();
+                    if(!IsValid(Item) || Item->Kind!=Rifle || Item->Cargo.Loaded!=I+1 ||
+                       Item->Cargo.Reserve!=I+10 || Item->Cargo.Tier!=I%5 || !Item->InFlight())
+                        return Fail(TEXT("overlapping loot payload"));
+                    Loot.Add(Item);
+                }
+            }
+            if(Beat==Fatal+7)
+            {
+                const int Active=Figures(World);
+                UE_LOG(LogTemp,Display,TEXT("Fracture crowd %d simultaneous deaths, %d figures, %d drops"),Count,Active,Loot.Num());
+                if(Active!=8)return Fail(TEXT("concurrent fracture limit or collision"));
+                for(int I=2;I<Group.Num();++I)
+                {
+                    if(!Group[I].IsValid())return Fail(TEXT("missing visible player"));
+                    bool Found=false;
+                    for(TActorIterator<AActor> It(World);It;++It)
+                        if(It->GetClass()==AActor::StaticClass() && Cast<UPoseableMeshComponent>(It->GetRootComponent()) &&
+                            It->GetActorLocation().Equals(Group[I]->Body->GetComponentLocation(),2.))Found=true;
+                    if(!Found)return Fail(TEXT("offscreen death stole a visible fracture"));
+                }
+                for(auto Entry:Group)if(!Entry.IsValid() || !Entry->IsHidden() ||
+                    Entry->GetCapsuleComponent()->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)
+                    return Fail(TEXT("crowd fighter still solid"));
+            }
+            if(Beat==Fatal-5 || Beat==Fatal+7 || Beat==Fatal+11 || Beat==Fatal+17 || Beat==Fatal+36)
+                Capture(*FString::Printf(TEXT("Crowd_%02d"),Beat));
+            if(Beat==Fatal+38)
+            {
+                if(Figures(World)!=0)return Fail(TEXT("leaked fracture actor"));
+                for(auto Entry:Loot)if(!Entry.IsValid() || Entry->InFlight())return Fail(TEXT("crowd loot in flight"));
+                UE_LOG(LogTemp,Display,TEXT("Fracture crowd passed. 0 figures, %d settled rifles, %d live players"),Loot.Num(),Host->Match->Alive);
+                return true;
+            }
+            return false;
+        }
+
+        bool Shatter(ANightPilot& Pilot,ANightFighter& Hero,int Frame,int Scale,TFunctionRef<void(const TCHAR*)> Capture)
+        {
+            using namespace NightRules;
+            // Test the actual death path on five unrelated skeletons. Match
+            // time, simulation and shader time all advance at their normal rate.
+            static const TCHAR* Skins[]={TEXT("sol"),TEXT("sumi"),TEXT("dash"),TEXT("kite"),TEXT("kiko")};
+            constexpr int Guns[]={Rifle,Shotgun,Pistol,Sniper,SMG};
+            constexpr int Span=67;
+            constexpr int Fatal=28;
+            const int Take=Frame/(Span*Scale);
+            const bool Scoped=FParse::Param(FCommandLine::Get(),TEXT("NightScopeFracture"));
+            const int EndTake=Scoped?1:int(UE_ARRAY_COUNT(Skins));
+            if(Take>=EndTake)
+            {
+                if(FParse::Param(FCommandLine::Get(),TEXT("NightFractureCrowd")))
+                    return Crowd(Pilot,Hero,Frame-Span*Scale*EndTake,Scale,Capture);
+                return true;
+            }
+            const int Step=Frame%(Span*Scale);
+            const float T=float(Step)/(Span*Scale);
+            auto* Host=Pilot.GetWorld()->GetAuthGameMode<ANightMode>();
+            if(!Step)
+            {
+                if(!Take){Pop=Host->Match->Alive;StartTags=Hero.Takedowns;}
+                Target.Reset();
+                for(auto Other:Host->Fighters)if(Other!=&Hero && Other->Alive())
+                {
+                    Target=Other.Get();
+                    break;
+                }
+                if(!Target.IsValid())return Fail(TEXT("missing fracture target"));
+                auto& F=*Target.Get();
+                F.Bot=F.Staged=F.Gliding=F.Mallet=false;
+                F.SetActorHiddenInGame(false);
+                F.SetActorEnableCollision(true);
+                F.SetActorTickEnabled(true);
+                F.Skin=Skins[Take];
+                if(!F.Body->Dress(F.Skin))return Fail(TEXT("missing fracture skin"));
+                F.Gun=Guns[Take];
+                F.Tonics=0;
+                F.Shield=0;
+                F.Health=100;
+                for(auto& Slot:F.Gear)
+                {
+                    Slot.Equipped=Slot.Type==F.Gun;
+                    Slot.Loaded=Slot.Equipped?3:0;
+                    Slot.Spare=Slot.Equipped?9:0;
+                    Slot.Tier=Slot.Equipped?3:0;
+                }
+                const FVector Here=ANightIsland::At(6949,267,96);
+                F.SetActorLocationAndRotation(Here,FRotator(0,0,0),false,nullptr,ETeleportType::TeleportPhysics);
+                F.GetCharacterMovement()->StopMovementImmediately();
+                F.GetCharacterMovement()->GravityScale=1.31f;
+                F.GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+                Hero.Gun=Rifle;
+                Pilot.SetControlRotation(FRotator(-5.,180.,0.));
+                Hero.SetActorRotation(FRotator(0.,180.,0.));
+            }
+            if(!Target.IsValid())return Fail(TEXT("lost fracture target"));
+            auto& F=*Target.Get();
+            if(auto* HUD=Pilot.GetHUD())HUD->bShowHUD=false;
+            // Keep the shooting geometry real while recording two poses that
+            // cannot be reproduced by the stationary turntable.
+            if(Take==2 && Step>=6*Scale && Step<=Fatal*Scale)
+                F.GetCharacterMovement()->Velocity.X=334.;
+            if(Take==4 && Step==17*Scale)
+            {
+                auto* Move=F.GetCharacterMovement();
+                Move->SetMovementMode(MOVE_Falling);
+                Move->Velocity=FVector(84.,-52.,Move->JumpZVelocity);
+            }
+            // Ease the lens outwards as the last plates leave the silhouette.
+            const auto& Size=F.Body->Rig->Dimensions;
+            const double Height=FMath::Clamp(double(Size.Z),85.,238.);
+            const double Breadth=FMath::Max(Size.X,Size.Y);
+            const double Pull=FMath::SmoothStep(.36,.79,double(T));
+            const double Side=Take%2?1.:-1.;
+            const double Angle=Side*((Take==2?1.45:Take==3?.56:.82)-.56*T);
+            const double SpanCM=FMath::Max(Height*1.35,Breadth*.85)+61.*Pull+(Take==4?71.:Take==3?24.:0.);
+            const double Back=SpanCM*2.6;
+            FVector Center=F.Body->GetComponentLocation()+FVector(0,0,Height*.51+23.*Pull+(Take==3?38.:0.));
+            if(Take==4)
+            {
+                const double Floor=ANightIsland::At(6949,267,0).Z;
+                Center.Z=FMath::Lerp(Center.Z,Floor+Height*.51+55.+12.*Pull,.57);
+            }
+            const FVector Eye=Center+FVector(cos(Angle),sin(Angle),.115+T*.075)*Back;
+            if(Scoped)Lens(Pilot,Center+FVector(12000.,-2900.,6600.),Center,Gun(Sniper).Lens);
+            else Lens(Pilot,Eye,Center,37.7);
+            if(Step==Fatal*Scale)
+            {
+                const FVector At=Hero.Body->Muzzle();
+                const FVector To=F.Body->CenterMass();
+                const FVector Ray=(To-At).GetSafeNormal();
+                FNightContact Hit;
+                Hit.Distance=2000.;
+                const bool Found=F.Body->TraceBody(At,Ray,Hit);
+                const FVector Site=Found?At+Ray*Hit.Distance:To;
+                const FVector Normal=Found?Hit.Normal:-Ray;
+                Hero.BroadcastShot(Rifle,2,At,Site,Normal,817+Take,ENightStrike::Body);
+                if(Scoped)
+                {
+                    const auto* View=Pilot.PlayerCameraManager.Get();
+                    const double Range=FVector::Dist(View->GetCameraLocation(),To);
+                    if(Range<13000. || FMath::Abs(View->GetFOVAngle()-Gun(Sniper).Lens)>.1f)
+                        return Fail(TEXT("scope view"));
+                    UE_LOG(LogTemp,Display,TEXT("Fracture scope %.1f cm at %.1f deg"),Range,View->GetFOVAngle());
+                }
+                const auto Velocity=F.GetVelocity();
+                if((Take==2 && Velocity.Size2D()<180.) || (Take==4 && !F.GetCharacterMovement()->IsFalling()))
+                    return Fail(TEXT("expected moving pose"));
+                UE_LOG(LogTemp,Display,TEXT("Fracture contact %s, speed %.1f, airborne %d"),Skins[Take],Velocity.Size(),
+                    F.GetCharacterMovement()->IsFalling()?1:0);
+                F.Hurt(170.f,&Hero,Rifle,Site,Normal,false);
+            }
+            if(Step%Scale==0)
+            {
+                const int Beat=Step/Scale;
+                if(Beat==Fatal+7 && Figures(Pilot.GetWorld())!=1)
+                    return Fail(TEXT("missing fracture figure or unexpected collision"));
+                if(Beat==Fatal+9 && (!F.IsHidden() || F.Place!=Pop-Take || F.Health ||
+                    Hero.Takedowns!=StartTags+Take+1))return Fail(TEXT("fracture changed elimination timing"));
+                if(Beat==4 || Beat==23 || Beat==Fatal+2 || Beat==Fatal+5 || Beat==Fatal+7 ||
+                    Beat==Fatal+9 || Beat==Fatal+11 || Beat==Fatal+14 || Beat==Fatal+19 || Beat==Fatal+32)
+                    Capture(*FString::Printf(TEXT("Fracture_%s_%02d"),Skins[Take],Beat));
+                if(Beat==Span-1)
+                {
+                    for(auto Item:Host->Items)if(IsValid(Item) && FVector::Dist2D(Item->GetActorLocation(),F.GetActorLocation())<240.)
+                    {
+                        if(Item->InFlight())return Fail(TEXT("moving loot after fracture"));
+                        Item->SetActorHiddenInGame(true);
+                        Item->SetActorEnableCollision(false);
+                    }
+                    if(Take==EndTake-1)
+                        UE_LOG(LogTemp,Display,TEXT("Fracture check passed. %d poses, %d live players"),Take+1,Host->Match->Alive);
+                }
+            }
+            return false;
+        }
+
+        bool Finishes(ANightPilot& Pilot,ANightFighter& Hero,int Frame,int Scale,TFunctionRef<void(const TCHAR*)> Capture)
+        {
+            // Regular skeletal controller, exactly the same weapon and
+            // pose across ranks. Camera follows the grip, never the flash.
+            constexpr int Weapons[]={2,2,2,2,2,0,1,3,4};
+            const int Clock=Frame/Scale;
+            const int Take=Clock/54;
+            if(Take>=int(UE_ARRAY_COUNT(Weapons)))return true;
+            const int Kind=Weapons[Take];
+            const int Rank=FMath::Min(Take,NightRules::MaxTier);
+            const int Age=Clock%54;
+            if(Frame%(54*Scale)==0)
+            {
+                Hero.Gun=Kind;
+                Hero.Gear[Kind].Tier=Rank;
+                Hero.Mallet=false;
+                Hero.SwapAt=Hero.ReloadAt=-20;
+                Pilot.SetControlRotation(FRotator(-3.,180.,0.));
+                Hero.SetActorRotation(FRotator(0.,180.,0.));
+            }
+            if(auto* HUD=Pilot.GetHUD())HUD->bShowHUD=false;
+            const auto& Pose=Hero.Body->CurrentPose();
+            const FTransform Gun(FQuat(Pose.PropRotation),FVector(Pose.Prop),FVector(Pose.PropScale));
+            const FVector Tip=Pilot.GetWorld()->GetSubsystem<UWardrobe>()->Muzzle(Kind);
+            constexpr double Back[]={5.,17.,28.,30.,32.};
+            const FVector Center=Hero.Body->GetComponentTransform().TransformPosition(
+                Gun.TransformPosition(FVector(.5*(Tip.X-Back[Kind]),0.,Kind==NightRules::Sniper?9.:6.2)));
+            const double Span=(49.+Tip.X*.91);
+            const FVector CameraAt=Center+FVector(-.38*Span,-1.86*Span,.45*Span);
+            Lens(Pilot,CameraAt,Center,36.);
+            if(Frame%Scale==0 && (Age==34 || Age==48))
+            {
+                if(Hero.Body->PropId()!=Kind || Hero.Body->PropTier()!=Rank)return Fail(TEXT("moving weapon kept a previous rank"));
+                const auto Name=FString::Printf(TEXT("Finish_%d_%d_%02d"),Kind,Rank,Age);
+                Capture(*Name);
+            }
+            return false;
+        }
+    };
+}
+
+bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(const TCHAR*)> Capture)
+{
+    using namespace NightRules;
+    static FTrial Check;
+    if(Frame==0)Check=FTrial{};
+    int Hz=30;
+    const TCHAR* Cmd=FCommandLine::Get();
+    FParse::Value(Cmd,TEXT("NightHz="),Hz);
+    const int Scale=Hz==60?2:1;
+    const int Beat=Frame/Scale;
+    const bool Start=Frame%Scale==0;
+    if(FParse::Param(Cmd,TEXT("NightShatter")))return Check.Shatter(Pilot,Hero,Frame,Scale,Capture);
+    if(FParse::Param(Cmd,TEXT("NightFinishes")))return Check.Finishes(Pilot,Hero,Frame,Scale,Capture);
+    auto* Host=Pilot.GetWorld()->GetAuthGameMode<ANightMode>();
+    auto* Play=Host->Match.Get();
+    if(Frame==0)
+    {
+        Check.Pop=Play->Alive;
+        Check.StartTags=Hero.Takedowns;
+        Check.Origin=Hero.GetActorLocation();
+        for(auto Other:Host->Fighters)if(Other!=&Hero && Other->Alive())
+        {
+            Check.Target=Other.Get();
+            break;
+        }
+        if(!Check.Target.IsValid())return FTrial::Fail(TEXT("no opponent"));
+        auto& Enemy=*Check.Target.Get();
+        Enemy.Bot=false;
+        Enemy.Staged=Enemy.Gliding=Enemy.Mallet=false;
+        Enemy.SetActorHiddenInGame(false);
+        Enemy.SetActorEnableCollision(true);
+        Enemy.SetActorTickEnabled(true);
+        const FVector Here=ANightIsland::At(6949,267,96);
+        Enemy.SetActorLocationAndRotation(Here,FRotator(0,0,0),false,nullptr,ETeleportType::TeleportPhysics);
+        Enemy.GetCharacterMovement()->StopMovementImmediately();
+        Enemy.GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+        FString Costume=TEXT("sumi");
+        FParse::Value(Cmd,TEXT("NightRival="),Costume);
+        Enemy.Skin=Costume;
+        if(!Enemy.Body->Dress(Costume))return FTrial::Fail(TEXT("opponent wardrobe"));
+        Enemy.Gun=Shotgun;
+        Enemy.Tonics=2;
+        Enemy.Shield=75;
+        Enemy.Health=100;
+        for(auto& Slot:Enemy.Gear)
+        {
+            Slot.Equipped=Slot.Type==Shotgun || Slot.Type==Rifle || Slot.Type==Pistol;
+            Slot.Loaded=Slot.Equipped?3:0;
+            Slot.Spare=Slot.Equipped?9:0;
+            Slot.Tier=Slot.Type==Shotgun?MaxTier:Slot.Type==Rifle?2:0;
+        }
+        Hero.Gun=Rifle;
+        Hero.Shield=50;
+        Hero.Health=100;
+        Hero.Tonics=0;
+        for(auto& Slot:Hero.Gear)
+        {
+            Slot.Equipped=Slot.Type==Rifle;
+            Slot.Tier=Slot.Equipped?1:0;
+            Slot.Loaded=Slot.Equipped?12:0;
+            Slot.Spare=Slot.Equipped?20:0;
+        }
+        Hero.Mallet=false;
+        Pilot.SetControlRotation(FRotator(-5.,180.,0.));
+        Hero.SetActorRotation(FRotator(0.,180.,0.));
+        UE_LOG(LogTemp,Display,TEXT("Combat check. %s versus %s, %d fighters"),*Hero.Skin,*Enemy.Skin,Check.Pop);
+    }
+    if(!Check.Target.IsValid())return FTrial::Fail(TEXT("opponent gone"));
+    auto& Enemy=*Check.Target.Get();
+    auto Hit=[&](ANightFighter& Victim,ANightFighter& Attacker,int Amount)
+    {
+        const FVector At=Attacker.Body->Muzzle();
+        const FVector Aim=Victim.Body->CenterMass();
+        const FVector Axis=(Aim-At).GetSafeNormal();
+        FNightContact Contact;
+        Contact.Distance=2000.;
+        const bool Found=Victim.Body->TraceBody(At,Axis,Contact);
+        const FVector Site=Found?At+Axis*Contact.Distance:Aim;
+        const FVector Normal=Found?Contact.Normal:-Axis;
+        Attacker.BroadcastShot(Attacker.Gun,Attacker.Gear[Attacker.Gun].Tier,At,Site,Normal,194+Beat,ENightStrike::Body);
+        Victim.Hurt(Amount,&Attacker,Attacker.Gun,Site,Normal,false);
+    };
+    if(Beat<222)
+    {
+        FRotator Aim=Hero.Sight();
+        for(int Step=0;Step<4;++Step)
+            Aim=(Enemy.Body->CenterMass()-Hero.CameraPoint(Aim,Hero.LocalZoom)).Rotation();
+        Pilot.SetControlRotation(Aim);
+    }
+    if(Start && Beat>32 && Beat<=43 && Beat!=35 && FParse::Param(Cmd,TEXT("NightWardFrames")))
+        Capture(*FString::Printf(TEXT("Pulse%02d"),Beat-32));
+    if(Start)switch(Beat)
+    {
+        case 16:Capture(TEXT("Duel"));break;
+        case 32:Hit(Hero,Enemy,17);break;
+        case 35:
+            if(Hero.Shield!=33 || Hero.Health!=100 || Hero.Wound.Lost!=0 || Hero.Wound.Breaks!=0)
+                return FTrial::Fail(TEXT("shield leaked"));
+            Capture(TEXT("Ward"));break;
+        case 53:Hit(Hero,Enemy,33);break;
+        case 58:
+            if(Hero.Shield!=0 || Hero.Wound.Breaks!=1 || Hero.Wound.Lost!=0)return FTrial::Fail(TEXT("shield boundary"));
+            Capture(TEXT("Crack"));break;
+        case 83:Hit(Hero,Enemy,18);break;
+        case 86:
+            if(Hero.Health!=82 || Hero.Wound.Lost!=18 || Hero.Wound.Breaks!=1)return FTrial::Fail(TEXT("lost HP"));
+            Capture(TEXT("Wound"));break;
+        case 111:
+        {
+            const auto& Bag=Hero.Gear[Rifle];
+            Check.StartRounds=Bag.Loaded;
+            Hero.Fire();
+            UE_LOG(LogTemp,Display,TEXT("Combat live fire, %d shots, %d blocked"),Check.StartRounds-Bag.Loaded,int(Enemy.Wound.Blocked));
+            if(Bag.Loaded!=Check.StartRounds-1 || !Enemy.Wound.Blocked || Enemy.Health!=100)
+                return FTrial::Fail(TEXT("live rifle impact"));
+            break;
+        }
+        case 114:Capture(TEXT("Return"));break;
+        case 142:Hit(Enemy,Hero,Enemy.Shield+9);break;
+        case 146:
+            if(Enemy.Shield!=0 || Enemy.Health!=91 || Enemy.Wound.Breaks!=1 || Enemy.Wound.Lost!=9 ||
+               Pilot.DamageNumber!=9 || Pilot.ShieldNumber<=0 || Pilot.HitTarget.Get()!=&Enemy)
+                return FTrial::Fail(TEXT("carry through"));
+            Capture(TEXT("Shatter"));break;
+        case 174:Hit(Enemy,Hero,36);break;
+        case 177:Capture(TEXT("Direct"));break;
+        case 204:
+        {
+            Hit(Enemy,Hero,144);
+            const int Before=Host->Items.Num();
+            Host->Death(&Enemy,&Hero,Rifle);
+            if(Host->Items.Num()!=Before || Hero.Takedowns!=Check.StartTags+1 || Play->Alive!=Check.Pop-1 ||
+               Enemy.Tonics!=0 || Enemy.Place!=Check.Pop || Enemy.Health || Enemy.Wound.Lost!=100)
+                return FTrial::Fail(TEXT("death must resolve exactly once"));
+            if(Play->Feed.IsEmpty() || Play->Feed.Last().Cause!=Rifle || Play->Feed.Last().Tier!=Hero.Gear[Rifle].Tier)
+                return FTrial::Fail(TEXT("elimination finish"));
+            for(auto& Slot:Enemy.Gear)if(Slot.Equipped || Slot.Spare || Slot.Loaded || Slot.Tier)return FTrial::Fail(TEXT("unsurrendered gun"));
+            for(auto Item:Host->Items)if(IsValid(Item) && FVector::Dist2D(Item->GetActorLocation(),Enemy.GetActorLocation())<229.)
+            {
+                if(!Item->InFlight() || Hero.CanTake(*Item))return FTrial::Fail(TEXT("picked up during toss"));
+                Check.Loot.Add(Item.Get());
+            }
+            if(Check.Loot.Num()!=5)return FTrial::Fail(TEXT("loot count"));
+            break;
+        }
+        case 206:Capture(TEXT("Burst"));break;
+        case 211:
+            if(!Enemy.IsHidden())return FTrial::Fail(TEXT("eliminated mesh still visible"));
+            Capture(TEXT("Scatter"));break;
+        case 218:Capture(TEXT("Stardust"));break;
+        case 245:Capture(TEXT("Spoils"));break;
+        case 267:
+        {
+            for(auto Item:Check.Loot)
+            {
+                if(!Item.IsValid() || Item->InFlight())return FTrial::Fail(TEXT("loot did not settle"));
+                if(Item->Kind==Shotgun)
+                {
+                    if(Item->Cargo.Loaded!=3 || Item->Cargo.Reserve!=9 || Item->Cargo.Tier!=MaxTier)return FTrial::Fail(TEXT("lost rank or rounds"));
+                    Hero.SetActorLocation(Item->GetActorLocation()+FVector(10,0,94),false,nullptr,ETeleportType::TeleportPhysics);
+                }
+            }
+            Pilot.SetControlRotation(FRotator(-29.,180.,0.));
+            break;
+        }
+        case 278:Capture(TEXT("Collect"));break;
+        case 286:
+        {
+            const FNightUse Use(Hero);
+            if(!Use.Item || Use.Item->Kind!=Shotgun)return FTrial::Fail(TEXT("pick up nearest"));
+            Pilot.Interact();
+            const auto& Bag=Hero.Gear[Shotgun];
+            if(!Bag.Equipped || Bag.Tier!=MaxTier || Bag.Loaded!=3 || Bag.Spare!=9)
+                return FTrial::Fail(TEXT("legendary pickup"));
+            break;
+        }
+        case 301:
+        {
+            for(auto Item:Check.Loot)if(Item.IsValid() && Item->Kind==Rifle)
+            {
+                Hero.SetActorLocation(Item->GetActorLocation()+FVector(0,0,94));
+                Hero.Pickup(Item.Get());
+            }
+            const auto& Bag=Hero.Gear[Rifle];
+            if(Bag.Tier!=3 || Bag.Loaded!=Check.StartRounds-1 || Bag.Spare!=32)return FTrial::Fail(TEXT("stacking a recovered weapon"));
+            Pilot.SetControlRotation(FRotator(-3.,180.,0.));
+            break;
+        }
+        case 331:
+            if(Hero.Body->PropTier()!=MaxTier)return FTrial::Fail(TEXT("drawn rank"));
+            Capture(TEXT("Gold"));break;
+    }
+
+    if(Beat>=222 && Beat<267)
+    {
+        const FVector Center=Enemy.GetActorLocation()-FVector(0,0,40);
+        Check.Lens(Pilot,Center+FVector(356.,-74.+(Beat-222)*2.,139.),Center,44.);
+    }
+    if(auto* HUD=Pilot.GetHUD())HUD->bShowHUD=!(Beat>=222 && Beat<267) && !(Beat>=315 && Beat<361);
+    if(Beat>=315 && Beat<361)
+    {
+        const FVector M=Hero.Body->Muzzle();
+        const FVector Focus=M+FVector(41.,0,4.);
+        Check.Lens(Pilot,Focus+FVector(-66.+(Beat-315)*.94,-170.,26.),Focus,39.);
+    }
+    if(Start && Beat==370)
+    {
+        // Force the last point of health off a shielded player with a
+        // storm tick. No weapon sound or phantom shield break here.
+        Hero.Shield=45;
+        Hero.Hurt(450.f,nullptr,-1);
+        if(Hero.Shield!=45 || Hero.Wound.Breaks!=1 || Hero.Wound.Lost!=100 || !Pilot.ShowingBurst())
+            return FTrial::Fail(TEXT("storm bypass or results cut"));
+    }
+    if(Start && Beat==376)Capture(TEXT("Farewell"));
+    if(Start && Beat==403)
+    {
+        if(!Hero.IsHidden() || Pilot.ShowingBurst() || Pilot.Position!=Check.Pop-1)
+            return FTrial::Fail(TEXT("results transition"));
+        Capture(TEXT("Outcome"));
+        UE_LOG(LogTemp,Display,TEXT("Combat check passed. %d placed, %d drops, %d shield breaks, %d HP lost per fighter"),
+            Pilot.Position,Check.Loot.Num(),int(Hero.Wound.Breaks)+int(Enemy.Wound.Breaks),int(Hero.Wound.Lost));
+    }
+    return Beat>=410;
+}
+#endif

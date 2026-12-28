@@ -1,0 +1,590 @@
+'use strict'
+const $ = (q, root=document) => root.querySelector(q)
+const main = $('#main'), dialog=$('#dialog'), statusText=$('#notice')
+const esc = val => String(val??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const icon = (id,cls='') => `<svg aria-hidden="true" class="ico ${cls}"><use href="#${id}"/></svg>`
+const samples=[
+ ['sol','Sol','A knight in shining steel with a crimson plume and a royal blue sash.'],
+ ['sumi','Sumi','A curious tangerine octopus with teal goggles and an adventurous grin.'],
+ ['dash','Dash','A daring corgi pilot in a leather harness and vintage flying goggles.'],
+ ['kiko','Kiko','A fearless island explorer in a sunny yellow jacket and bright sneakers.'],
+ ['kite','Kite','An electric blue manta ray with yellow markings and wide sweeping fins.'],
+ ['guest_fox','Frost Pouch','A small arctic fox mail carrier with a dark teal satchel and brass stamp.'],
+ ['guest_bulk','Anchor Ace','A towering orange harbor rescue robot with a tiny cobalt blue head.'],
+ ['guest_pea','Pea Pilot','A little pea-headed space explorer with leaf ears and a silvery flight suit.']
+]
+const title={studio:'Skin studio',signup:'Create account',login:'Log in',stats:'Player stats',link:'Link your game',checkout:'Checkout'}
+const here = () => location.pathname.slice(1)
+const draft={prompt:'',lane:'free',ref:'',name:'',preview:'',key:'',sample:0}
+const userState={user:null,social:null,skins:null,stats:null,queue:null,link:'',joined:false,active:false}
+let release, alertTimer, target='', tick=0, task=false, serial=0, pollBusy=false
+const busyStates=new Set(['queued','working','checkout'])
+const currentJob=()=>userState.skins?.find(s=>busyStates.has(s.state))
+// A game deep link carries only an optional draft, never a session key.
+if(location.pathname==='/studio' && location.hash.startsWith('#from-game=')){
+ const q=new URLSearchParams(location.hash.slice(1))
+ draft.prompt=(q.get('from-game')||'').slice(0,240)
+ history.replaceState({},'',location.pathname)
+}
+const clipLink=()=>location.hash.slice(1).toLowerCase().replaceAll('-','')
+const pageURL=()=>location.pathname+location.search+location.hash
+function notify(msg){
+ statusText.textContent=msg
+ statusText.hidden=!msg
+ clearTimeout(alertTimer)
+ alertTimer=setTimeout(()=>statusText.hidden=true,5000)
+}
+function problem(e,form){
+ const el=form && $('.error',form)
+ if(el){el.textContent=e.message;el.hidden=false}
+ else notify(e.message)
+}
+async function api(path,input) {
+ const init={credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(input?.reference?90000:19000)}
+ if(input!==undefined)Object.assign(init,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)})
+ let res, data
+ try {res=await fetch('/v1/'+path,init); data=await res.json()}
+ catch {throw Error('The island is out of reach. Check your connection and try again.')}
+ if(!res.ok){ const e=Error(data.error||'Please try again in a moment.');e.code=res.status;throw e }
+ return data
+}
+function minutes(value){
+ if(value<=60)return 'about 1 min'
+ let m=Math.ceil(value/60)
+ return (m>=60?Math.floor(m/60)+' hr ':'')+(m%60?m%60+' min':'')
+}
+const dateText=stamp=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(stamp*1000))
+const avatar=(i,cls='')=>`<span class="avatar tone${i} ${cls}"><img src="/assets/${samples[i][0]}.webp" alt="${samples[i][1]}"></span>`
+const playerIcon=name=>avatar([...name].reduce((a,c)=>a+c.charCodeAt(0),0)%samples.length)
+const heroImage=`<picture class="harbor" aria-hidden="true"><img fetchpriority="high" sizes="(max-width:680px) 140vw,100vw" srcset="/assets/harbor-1170.webp 1170w,/assets/harbor-1952.webp 1952w,/assets/harbor-2880.webp 2880w" src="/assets/harbor-1952.webp" alt=""></picture>`
+const wordmark='<img class="mark" src="/assets/wordmark.webp" width="1666" height="869" alt="PromptKnight">'
+const sparkle=icon('spark','star')
+const closeIcon=`<button class="close" type="button" aria-label="Close" data-action="close">${icon('close')}</button>`
+const promptTip='A pirate penguin in a captain’s hat…'
+const baseError='<p class="error" role="alert" hidden></p>'
+const comp=icon('compass','rose')
+function nav(){
+ const user=userState.user
+ const link=(key,name)=>`<a href="/${key}"${here()===key?' aria-current="page"':''}>${name}</a>`
+ $('#navbar').innerHTML=`<a class="brand" href="/"><img src="/assets/Brand.png" alt="" width="60" height="60">${wordmark}</a>
+ <nav aria-label="Main">${link('','Game')}${link('studio','Skin studio')}${link('stats','Stats')}</nav>
+ <div class="auth">${user?`<a href="/stats" class="btn quiet player">${avatar(0)}<span>${esc(user.username)}</span></a><button class="out" data-action="logout">Log out</button>`:`<a class="btn quiet" href="/login">Log in</a><a class="btn lime" href="/signup">Sign up</a>`}</div>`
+}
+function home(){
+ return `<div class="front">
+ <section class="hero">
+ ${heroImage}
+ <div class="heroCopy">
+ <h1>${wordmark}</h1>
+ <h2>Win the match. Keep the skin.</h2>
+ <p>Describe your character. Drop into battle.<br>Lose and it goes into the Blender.</p>
+ <div class="actions">
+ <button class="btn lime primary" data-action="download">${icon('apple')}Download for Mac ${icon('arrow')}</button>
+ <a href="/studio" class="btn glass primary">${icon('wand')}Create a skin ${icon('arrow')}</a>
+ </div>
+ </div>
+ </section>
+ <section class="jumbo panel">
+ <div class="jumboInner">
+ <div class="jumboTitle"><h2>Create your skin ${sparkle}</h2><p>Describe it. Play it. Win to keep it.</p></div>
+ <form id="promptbar">
+ <label class="promptfield">${icon('wand')}<input type="text" name="prompt" aria-label="Describe your skin" placeholder="${promptTip}" value="${esc(draft.prompt)}" maxlength="240" autocomplete="off"><button type="submit" class="go" aria-label="Take this prompt to the studio">${icon('arrow')}</button></label>
+ </form>
+ <div class="teaser portraits" aria-label="Try a character prompt">${portraits()}</div>
+ <span class="youridea" aria-hidden="true"><svg viewBox="0 0 84 42"><path d="M82 40Q68 0 4 12M15 1 3 12 17 19"/></svg>Your<br>idea<br>here</span>
+ </div>${comp}
+ </section>
+ </div>
+ <section class="stories wrap" aria-label="How to play">
+ <article><div class="shot"><video src="/assets/cricket.mp4" poster="/assets/cricket.jpg" muted playsinline loop controls preload="none" aria-label="Flicker Fiddle, a six-legged cricket, in the Unreal motion lab"></video></div>
+ <div><span class="tag">${icon('wand')} From prompt to player</span><h2>Six legs. One <em>battle cry.</em></h2><p>Meet Flicker Fiddle, a cricket in a red neckerchief. Its back-mounted hammer pivots around its antennae, leaving all six feet free to sprint.</p><button class="textlink" data-action="cricket">Try the cricket prompt ${icon('arrow')}</button></div></article>
+ <article><div class="shot"><img src="/assets/island.webp" loading="lazy" alt="In-game view of the island and combat HUD"></div>
+ <div><span class="tag">${icon('globe')} Battle royale</span><h2>One island. <em>One winner.</em></h2><p>Play solo or bring up to three friends. Mark a landing spot, find a chest and outrun the storm. Win to keep your trial skin. Lose and it joins the random skin Blender.</p><button class="textlink" data-action="download">Get the game ${icon('arrow')}</button></div></article>
+ </section>`
+}
+function portraits(){
+ return samples.map(([key,name],i)=>`<button type="button" class="example" title="Try ${name}’s prompt" aria-label="Use ${name}’s prompt" aria-pressed="${i===draft.sample}" data-action="sample" data-n="${i}">${avatar(i)}</button>`).join('')
+}
+function popup(body,cls=''){
+ dialog.className='panel '+cls
+ dialog.innerHTML=closeIcon+body
+ if(!dialog.open)dialog.showModal()
+}
+async function download(){
+ const info=release?.available?release:await api('release')
+ release=info
+ const mac=info.mac
+ popup(`<img class="badge" src="/assets/Brand.png" alt=""><h2>Play <em>PromptKnight</em></h2>
+ ${info.available?`<p class="macRelease">Mac with Apple silicon <span>v${esc(mac.version)} &nbsp;·&nbsp; ${(mac.bytes/1e9).toFixed(2)}&nbsp;GB</span></p>
+ ${mac.notarized?'':'<p class="note">This preview is locally signed. Apple hasn’t notarized it, so macOS may block it from opening.</p>'}
+ <a class="btn primary lime" download href="/download/mac">${icon('apple')}Download the ZIP ${icon('arrow')}</a>
+ <details><summary>Verify the download</summary><p>SHA-256</p><code>${esc(mac.sha256)}</code></details>`:`<p>The Mac build is in testing. You can create a character in the meantime.</p><a class="btn lime" href="/studio">Open skin studio ${icon('arrow')}</a>`}`)
+}
+function privacy(){
+ popup(`<h2>Player <em>privacy</em></h2><p>PromptKnight stores your username, email, password hash, friends, match results and creations. A session cookie keeps you signed in. Your email stays private.</p><p>Use references you have permission to share. Images are resized, stripped of metadata and sent to our generation machine. Rapid jobs also send rendered character views to fal for animation. Stripe hosts payment details.</p><p>Your skin appears to other players during a match. If you lose on its trial run, the skin goes into the Blender for other players to use. Avoid personal details in prompts and images.</p><button data-action="close" class="btn lime">Got it</button>`)
+}
+
+function authPage(register){
+ const field=(type,id,name,symbol,desc,extra)=>`<label class="field">${icon(symbol)}<span>${name}<input type="${type}" name="${id}" placeholder="${desc}" ${extra} required></span></label>`
+ const alt=register?'Log in':'Create an account'
+ return `<section class="authPage">
+ ${heroImage}
+ <div class="authArt">${wordmark}<h2>Win the match. Keep the skin.</h2></div>
+ <div class="authBox panel">
+ ${comp}
+ <h1>${register?'Create your<br><em>account</em>':'Welcome <em>back</em>'}</h1>
+ <p>${target.startsWith('/link')?'Sign in to connect this game to your account.':register?'One account for your skins, friends and match history.':'Your locker and squad are waiting.'}</p>
+ <form id="authForm">
+ ${field('text','username','Username','person',register?'Choose a unique name':'Enter your username','maxlength="18" minlength="3" pattern="[a-zA-Z0-9_]{3,18}" title="Use letters, numbers or underscores." autocomplete="username" autocapitalize="none" spellcheck="false"')}
+ ${register?field('email','email','Email','mail','you@example.com','maxlength="254" autocomplete="email"'):''}
+ ${field('password','password','Password','lock',register?'At least 6 characters':'Enter your password','minlength="6" pattern=".{6,}" title="Use at least 6 characters." maxlength="256" autocomplete="'+(register?'new-password':'current-password')+'"')}
+ ${baseError}
+ <button class="btn lime primary" type="submit">${icon(register?'person':'arrow')}${register?'Create account':'Log in'} ${icon('arrow')}</button>
+ </form>
+ <div class="divider">or</div>
+ <a class="btn outline wide" href="/${register?'login':'signup'}">${alt} ${icon('arrow')}</a>
+ <button class="privacy" data-action="privacy">How we use your info</button>
+ </div>
+ </section>`
+}
+function linkPage(){
+ const code=clipLink()
+ const value=/^[0-9a-f]{10}$/.test(code)?code.slice(0,5)+'-'+code.slice(5):''
+ return `<section class="authPage">${heroImage}<div class="panel authBox">${comp}
+ <img class="badge" src="/assets/Brand.png" alt="">
+ <h1>${userState.joined?'Game <em>linked</em>':'Link <em>your game</em>'}</h1>
+ ${userState.joined?`<p>Return to PromptKnight to play as <strong>${esc(userState.user.username)}</strong>.</p><a class="btn lime" href="/stats">View player stats</a>`:`<p>Only continue if you started this request in your own game and the codes match.</p>
+ <form id="pair">
+ <label class="field">${icon('lock')}<span>Game code<input type="text" name="code" class="pairCode" value="${esc(value)}" pattern="[0-9a-fA-F]{5}-?[0-9a-fA-F]{5}" maxlength="11" placeholder="ABCDE-12345" autocomplete="off" spellcheck="false" required></span></label>
+ ${baseError}
+ <button class="btn primary lime" type="submit">Link as ${esc(userState.user.username)} ${icon('arrow')}</button>
+ </form><button data-action="logout" class="privacy">Use a different account</button>`}
+ </div></section>`
+}
+function durations(lane){
+ const t=userState.queue?.[lane]
+ if(!t)return 'Checking times…'
+ if(lane==='rapid'&&!userState.queue.canPay)return userState.queue.test?'Private test':'Unavailable'
+ if(!t.online)return 'Worker offline'
+ return 'Est. '+minutes(t.seconds)+(t.waiting?' · '+t.waiting+' ahead':'')
+}
+function lanes(){
+ const q=userState.queue
+ if(!q?.canPay)draft.lane='free'
+ return ['free','rapid'].map((l,i)=>`<label class="lane ${i&&!q?.canPay?'unavailable':''}">
+ <input name="lane" value="${l}" type="radio" ${draft.lane===l?'checked':''} ${i&&!q?.canPay?'disabled':''}>
+ ${icon(i?'bolt':'time')}<span><b>${i?'Rapid · $2':'Free queue'}</b><small>${durations(l)}</small></span></label>`).join('')
+}
+function fieldImage(){
+ if(draft.preview)return `<img class="refIcon" src="${esc(draft.preview)}" alt=""><span>${esc(draft.name)}</span><button type="button" aria-label="Remove reference" data-action="clearImage" class="mini">${icon('close')}</button>`
+ return `<label for="ref">${icon('image')}<span>Attach a reference <small>JPG, PNG or WebP · 6 MB max</small></span>${icon('plus')}</label>`
+}
+function priceButton(){
+ const fast=draft.lane==='rapid'
+ if(!userState.user)return 'Sign up to create'
+ return fast?(userState.queue?.test?'Test checkout · $2':'Continue to $2 checkout'):'Join the free queue'
+}
+function creator(){
+ return `<form id="forge" class="panel">
+ <label class="tag" for="prompt">${icon('spark')} Your prompt</label>
+ <textarea id="prompt" aria-describedby="bodyHint" rows="4" maxlength="240" name="prompt" placeholder="${promptTip}">${esc(draft.prompt)}</textarea>
+ <div class="formline"><span id="bodyHint">Body type is detected automatically.</span><small id="letters">${draft.prompt.length}/240</small></div>
+ <div class="file"><input class="sr" id="ref" type="file" accept="image/jpeg,image/png,image/webp"><div id="fileView">${fieldImage()}</div></div>
+ <div id="lanes" role="group" aria-label="Generation speed">${lanes()}</div>
+ <p id="terms">${terms()}</p>${baseError}
+ <button type="submit" class="btn primary lime" id="order">${priceButton()} ${icon('arrow')}</button>
+ </form>`
+}
+function terms(){
+ return draft.lane==='rapid'?(userState.queue?.test?'Stripe test mode. No real charge. This job uses metered GPU time. ':'One $2 USD priority generation through Stripe. ')+
+ 'Win to keep the trial skin. A loss sends it to the Blender.':'Win a match to keep your trial skin. A loss sends it to the Blender.'
+}
+const visibleStates = {working:'Creating',ready:'Ready',refunded:'Refunded',failed:'Failed',checkout:'Awaiting payment',queued:'In queue',trial:'Trial',kept:'Kept',blended:'Blender'}
+function jobDetail(j){
+ const checkout=j.state==='checkout'
+ return `<div class="panel job">
+ <div class="tag">${icon(j.lane==='rapid'?'bolt':'time')} ${j.lane==='rapid'?'Rapid':'Free queue'}</div>
+ <h2>${visibleStates[j.state]} ${j.state==='queued'?`<em>#${j.position}</em>`:sparkle}</h2>
+ <p class="description">“${esc(j.prompt)}”</p>
+ ${checkout?`<p>Complete checkout to start generation. ${userState.queue?.test?'Test mode is active.':''}</p>`:
+ `<progress value="${j.progress}" max="1" aria-label="Skin progress"></progress>
+ <div class="formline"><strong>${esc(j.message||'Waiting for the studio')}</strong><span>${Math.floor(j.progress*100)}%</span></div>
+ <div class="eta">${icon('time')}<div>${j.online?`<strong>${minutes(j.seconds)} left</strong><small>Estimated finish · ${dateText(j.eta)}</small>`:'The worker is offline. Your place is saved.'}</div></div>`}
+ <div class="stack">
+ ${checkout?`<button class="btn primary lime" data-action="checkout" data-key="${j.id}">Return to checkout ${icon('arrow')}</button>`:''}
+ ${checkout||j.lane==='free'&&j.state==='queued'?`<button class="btn outline" data-action="cancelJob" data-key="${j.id}">Cancel request</button>`:''}
+ </div></div>`
+}
+function showcase(){
+ const sample=samples[draft.sample]
+ return `<div class="exampleView">
+ <span class="tag">${icon('wand')} ${draft.preview?'Your reference':'From the island'}</span>
+ <img class="subject ${draft.preview?'ref':''}" src="${esc(draft.preview||'/assets/'+sample[0]+'.webp')}" alt="${draft.preview?'Your image':sample[1]}">
+ <div class="caption"><h2>${draft.preview?'Your reference':sample[1]}</h2>
+ <p>${draft.preview?'The studio uses your image as a guide.':currentJob()?'Meet one of the island’s characters.':'Choose a character to borrow its prompt.'}</p></div>
+ <div class="portraits">${portraits()}</div>
+ </div>`
+}
+function archive(){
+ if(!userState.user)return ''
+ const jobs=userState.skins?.filter(s=>!busyStates.has(s.state))||[]
+ return `<section class="gallery panel">
+ <div class="formline"><h2>My skins ${sparkle}</h2><a href="/stats" class="textlink">My stats ${icon('arrow')}</a></div>
+ ${jobs.length?`<div class="grid">${jobs.map(j=>`<div class="skinTile">
+ ${j.state==='ready'?`<img loading="lazy" alt="${esc(j.title)}" src="/v1/skins/${j.id}/portrait">`:''}
+ <small class="flag ${j.ownership}">${visibleStates[j.state==='ready'?j.ownership:j.state]}</small>
+ <h3>${esc(j.title||'Skin request')}</h3>
+ <p>${esc(j.prompt)}</p>
+ <small>${j.state==='ready'?(j.ownership==='blended'?'Returned to the Blender':'Available in your game locker'):esc(j.message)}</small>
+ <button class="textlink" data-action="reuse" data-key="${j.id}">Use prompt ${icon('arrow')}</button>
+ </div>`).join('')}</div>`:`<p class="subtle">Your completed characters will appear here. Link the game to use them in a match.</p>`}
+ </section>`
+}
+function studio(){
+ const active=currentJob()
+ const status=here()==='checkout'&&new URLSearchParams(location.search).get('cancel')?'You left checkout. Resume or cancel your pending request.':''
+ return `<section class="inside studio wrap"><div class="studioColumns">
+ <div><div class="intro"><h1>Skin <em>studio</em> ${sparkle}</h1>
+ <p>${status||'Describe your character, add an image, or try both.'}</p></div>
+ <div id="studioLeft">${active?jobDetail(active):creator()}</div></div>
+ <div class="showcase" id="showcase">${showcase()}</div>
+ </div>
+ <div id="archive">${archive()}</div></section>`
+}
+
+
+function profiles(){
+ const p=userState.user, s=userState.stats
+ const stat=(id,v,name)=>`<div>${icon(id)}<strong>${v}</strong><span>${name}</span></div>`
+ const ready=(userState.skins||[]).filter(x=>x.state==='ready'&&x.ownership!=='blended')
+ return `<section class="inside wrap stats">
+ <section class="profile panel">
+ <div class="profileCover"></div><div class="name">${avatar(0)}<div><h1>${esc(p.username)}</h1><span>${ready.length} skin${ready.length===1?'':'s'} in your locker</span></div></div>
+ <a class="btn lime" href="/studio">${icon('wand')} Create a skin ${icon('arrow')}</a>
+ <a class="btn outline" href="/link">Link game ${icon('arrow')}</a>
+ <button class="textlink" data-action="download">${icon('apple')} Download for Mac</button>
+ <button class="subtle disconnect" data-action="disconnect">Sign out all games</button>
+ </section>
+ <div class="overview">
+ <section class="panel"><div class="formline"><h2>Player stats ${sparkle}</h2><small>All time</small></div>
+ <div class="numbers">
+ ${stat('crown',s.wins,'Wins')}${stat('bars',s.matches,'Matches')}${stat('target',s.eliminations,'Eliminations')}${stat('spark',s.best?'#'+s.best:'—','Best place')}
+ </div></section>
+ <section class="panel history"><h2>Recent matches ${sparkle}</h2>
+ ${s.history.length?`<table><thead><tr><th>Place</th><th>Mode</th><th>Elims</th><th>Played</th></tr></thead><tbody>
+ ${s.history.map(r=>`<tr><td><strong class="rank ${r.rank===1?'victory':''}">#${r.rank}</strong></td><td>${r.mode==='solo'?'Solo':'Party'}</td><td>${r.eliminations}</td><td>${dateText(r.at)}</td></tr>`).join('')}
+ </tbody></table>`:`<div class="empty"><img src="/assets/lobby.webp" alt="The in-game lobby" loading="lazy"><p>Your first match is still ahead. Link your account in the game to start tracking wins and eliminations.</p></div>`}</section></div>
+ <section class="panel friends">
+ <div id="social">${friends()}</div>
+ <form id="addFriend">
+ <label for="friend">Add a friend</label>
+ <div class="inline"><input id="friend" name="username" minlength="3" maxlength="18" required placeholder="Enter username" autocapitalize="none" autocomplete="off" spellcheck="false"><button class="lime mini" aria-label="Send friend request">${icon('plus')}</button></div>
+ ${baseError}
+ </form>
+ </section>
+ </section>`
+}
+function friends(){
+ const s=userState.social
+ const act=(kind,op,n,text)=>`<button class="smallBtn" data-action="social" data-kind="${kind}" data-op="${op}" data-name="${esc(n)}">${text}</button>`
+ const people=s.friends.filter(f=>f.relation==='friend')
+ const captain=s.user.id===s.leader
+ const row=(f,status,buttons)=>`<div class="friend">${playerIcon(f.username)}<div><b>${esc(f.username)}</b><small class="${f.online?'online':''}">${status}</small></div><div class="links">${buttons}</div></div>`
+ return `<h2>Friends <em>${people.length}</em></h2>
+ ${s.invites.map(f=>row(f,'Party invite',act('party','accept',f.username,'Join')+act('party','decline',f.username,'Decline'))).join('')}
+ ${s.party.length>1?`<h3>Your party · ${s.party.length}/4</h3>${s.party.map(f=>row(f,f.id===s.leader?'Leader':f.ready?'Ready':'In lobby',f.id===s.user.id?act('party','leave','','Leave'):captain?act('party','kick',f.username,'Remove'):'')).join('')}<p class="subtle">Ready up and start matchmaking from the game.</p>`:''}
+ ${s.friends.length?s.friends.map(f=>{
+ const kind=f.relation, joined=s.party.some(x=>x.id===f.id)
+ if(kind==='received')return row(f,'Friend request',act('friends','accept',f.username,'Accept')+act('friends','decline',f.username,'Decline'))
+ if(kind==='sent')return row(f,'Request sent',act('friends','remove',f.username,'Cancel'))
+ return row(f,f.online?'Online':'Offline',(captain&&!joined&&s.party.length<4?act('party','invite',f.username,'Invite'):'')+act('friends','remove',f.username,'Remove'))
+ }).join(''):'<p class="subtle">Add friends by username to invite them to your party.</p>'}`
+}
+async function loadPlayer(page){
+ if(!userState.user)return
+ const all=[api('skins')]
+ if(page==='stats') all.push(api('social'),api('stats'))
+ const uid=userState.user.id, [data,social,stats]=await Promise.all(all)
+ if(uid!==userState.user?.id)return
+ userState.skins=data.skins;userState.queue=data.queue
+ if(social)Object.assign(userState,{social,stats})
+}
+function show(){
+ const page=here()
+ document.body.dataset.page=page||'game'
+ document.title='PromptKnight · '+(title[page]||'Win the match. Keep the skin.')
+ nav()
+ main.innerHTML=page==='login'||page==='signup'?authPage(page==='signup'):page==='stats'?profiles():page==='link'?linkPage():page==='studio'||page==='checkout'?studio():home()
+}
+function signOut(){
+ Object.assign(userState,{user:null,social:null,skins:null,stats:null,joined:false,queue:null})
+ resetDraft()
+}
+function resetDraft(){
+ if(draft.preview)URL.revokeObjectURL(draft.preview)
+ Object.assign(draft,{prompt:'',sample:0,preview:'',name:'',ref:'',lane:'free',key:''})
+}
+function go(href,replace=false){
+ if(dialog.open)dialog.close()
+ history[replace?'replaceState':'pushState']({},'',href)
+ return route()
+}
+async function route(){
+ const count=++serial, page=here()
+ if(!['signup','login'].includes(page))target=''
+ if(['stats','checkout','link'].includes(page)&&!userState.user){
+    target=pageURL();return go('/login',true)
+ }
+ if((page==='signup'||page==='login')&&userState.user)return go('/stats',true)
+ if(page==='link'&&userState.link!==clipLink()){
+   userState.link=clipLink();userState.joined=false
+ }
+ tick=0
+ try{
+    if(['stats','studio','checkout'].includes(page)){
+        if(userState.user)await loadPlayer(page)
+        else userState.queue=await api('queue')
+    }
+    if(count!==serial)return
+    show()
+    window.scrollTo(0,0)
+    main.focus({preventScroll:true})
+ } catch(e){
+    if(count!==serial)return
+    if(e.code===401){signOut();return route()}
+    nav()
+    main.innerHTML=`<div class="inside wrap"><div class="panel job"><h2>Connection interrupted</h2><p>${esc(e.message)}</p><button data-action="retry" class="btn lime">Try again</button></div></div>`
+ }
+}
+function updateFields(){
+ const order=$('#order')
+ if(!order)return
+ $('#lanes').innerHTML=lanes()
+ $('#terms').textContent=terms()
+ order.innerHTML=priceButton()+' '+icon('arrow')
+}
+function refocusView(){
+ if($('#showcase'))$('#showcase').innerHTML=showcase()
+ if($('#fileView'))$('#fileView').innerHTML=fieldImage()
+}
+function sample(i){
+ const [,name,prompt]=samples[i]
+ draft.sample=i;draft.key=''
+ if(!currentJob()){
+   Object.assign(draft,{prompt})
+   const bar=$('#promptbar input'),field=$('#prompt')
+   if(bar){ bar.value=prompt;bar.focus();bar.select() }
+   if(field){ field.value=prompt;$('#letters').textContent=prompt.length+'/240' }
+ }
+ refocusView()
+ document.querySelectorAll('.example').forEach(e=>e.setAttribute('aria-pressed',String(Number(e.dataset.n)===i)))
+}
+function goStripe(v){
+ if(!v.url)return route()
+ const link=new URL(v.url)
+ if(link.origin!=='https://checkout.stripe.com')throw Error('Couldn’t verify the payment page.')
+ location.assign(link.href)
+}
+async function progress(){
+ const page=here()
+ if(!userState.user||!['studio','stats','checkout'].includes(page)||pollBusy||task||document.hidden||dialog.open)return
+ if(++tick<(currentJob()?4:12))return
+ tick=0
+ const token=serial, last=currentJob(),before=userState.stats?.matches
+ pollBusy=true
+ try{
+   await loadPlayer(page)
+   if(token!==serial||task)return
+   if(page==='stats'){
+     if($('#social'))$('#social').innerHTML=friends()
+     if(before!==userState.stats.matches&&!$('#friend')?.value)show()
+   }else{
+     const next=currentJob()
+     if(next?.id!==last?.id||next?.state!==last?.state){
+        if(last&&userState.skins.find(j=>j.id===last.id)?.state==='ready')notify('Your new skin is ready.')
+        show()
+     }else if(next&&$('#studioLeft'))$('#studioLeft').innerHTML=jobDetail(next)
+     else if(!$('#lanes')?.contains(document.activeElement))updateFields()
+   }
+ }catch(e){if(e.code===401){signOut();route()}}
+ finally{pollBusy=false}
+}
+
+
+document.addEventListener('input',e=>{
+ const el=e.target
+ if(el.name==='prompt'){
+   draft.prompt=el.value;draft.key=''
+   if($('#letters'))$('#letters').textContent=draft.prompt.length+'/240'
+ }
+})
+document.addEventListener('change',async e=>{
+ const el=e.target
+ if(el.name==='lane'){ draft.lane=el.value;draft.key='';updateFields() }
+ if(el.id!=='ref')return
+ const f=el.files[0]
+ if(!f)return
+ const view=$('#order')
+ view.disabled=true
+ const order=serial
+ try{
+   if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>6*1024**2)throw Error('Choose a JPG, PNG or WebP file under 6 MB.')
+   const src=await new Promise((ok,fail)=>{
+      const reader=new FileReader()
+      reader.onerror=()=>fail(Error('Couldn’t read this image.'))
+      reader.onload=()=>ok(reader.result)
+      reader.readAsDataURL(f)
+   })
+   if(order!==serial)return
+   if(draft.preview)URL.revokeObjectURL(draft.preview)
+   Object.assign(draft,{preview:URL.createObjectURL(f),name:f.name,ref:src.split(',')[1],key:''})
+   refocusView()
+ }catch(error){ el.value='';problem(error,el.form) }
+ finally{view.disabled=false}
+})
+async function submit(form){
+ const fd=new FormData(form), fields=Object.fromEntries(fd)
+ if(form.id==='promptbar'){
+   draft.prompt=fields.prompt.trim()
+   draft.key=''
+   return go('/studio')
+ }
+ if(form.id==='authForm'){
+   const res=await api(here()==='login'?'login':'register',fields)
+   userState.user=res
+   const dest=target||((draft.prompt||draft.ref)?'/studio':'/stats')
+   target=''
+   return go(dest,true)
+ }
+ if(form.id==='pair'){
+    await api('link/allow',fields)
+    userState.joined=true
+    show()
+ }else if(form.id==='addFriend'){
+    await socialAction('friends','add',fields.username.trim())
+    form.reset()
+ }else if(form.id==='forge'){
+    if(!draft.ref&&draft.prompt.trim().length<3)throw Error('Tell us about your character or attach a reference image.')
+    if(!userState.user){target='/studio';return go('/signup')}
+    draft.key ||= crypto.randomUUID().replaceAll('-','')
+    let data
+    try{
+       data=await api('skins',{request:draft.key,prompt:draft.prompt.trim(),lane:draft.lane,reference:draft.ref})
+    }catch(e){
+       if(e.code===503||e.code===409||!e.code){
+          try{
+             await loadPlayer('studio')
+             if(currentJob()){resetDraft();show();return}
+          }catch{}
+       }
+       throw e
+    }
+    resetDraft()
+    if(data.url)return goStripe(data)
+    await route()
+    notify('Your request is in the queue.')
+ }
+}
+async function socialAction(kind,action,username){
+ await api(kind,{action,username})
+ userState.social=await api('social')
+ if($('#social'))$('#social').innerHTML=friends()
+ const notices={add:'Friend request sent.',invite:'Party invitation sent.',remove:'Removed.',leave:'You left the party.',accept:'Accepted.'}
+ if(notices[action])notify(notices[action])
+}
+async function action(el){
+ const {action:op,n,key,name,kind,op:verb}=el.dataset
+ if(op==='close'){dialog.close();return}
+ if(op==='retry')return route()
+ if(op==='download')return download()
+ if(op==='privacy')return privacy()
+ if(op==='sample')return sample(Number(n))
+ if(op==='clearImage'){
+    URL.revokeObjectURL(draft.preview);Object.assign(draft,{preview:'',ref:'',name:'',key:''})
+    $('#ref').value=''
+    refocusView()
+ }
+ if(op==='logout'){
+   await api('logout',{})
+   const path=here()==='link'?pageURL():'/'
+   signOut()
+   return go(path,true)
+ }
+ if(op==='disconnect')return popup(`<h2>Sign out your games?</h2><p>All linked games will need a fresh code. This browser stays signed in.</p><button class="btn lime" data-action="disconnectAll">Sign out all games</button>`)
+ if(op==='disconnectAll'){await api('game/signout',{});dialog.close();notify('Linked games signed out.')}
+ if(op==='cricket'){
+   resetDraft()
+   Object.assign(draft,{prompt:'An emerald field cricket with six jointed legs, springy hind legs, long black-tipped antennae, glossy eyes, a red silk neckerchief, folded teal wings and brass shell trim.'})
+   return go('/studio')
+ }
+ if(op==='reuse'){
+   const j=userState.skins.find(j=>j.id===key)
+   if(currentJob()){notify('Finish your current skin before starting another.');return}
+   resetDraft();Object.assign(draft,{prompt:j.prompt});show()
+   $('#prompt').focus()
+ }
+ if(op==='checkout')return goStripe(await api('skins/'+key+'/checkout',{}))
+ if(op==='cancelJob')return popup(`<h2>Cancel this request?</h2><p>You’ll give up your place. Your reference will be removed from the queue.</p><button data-action="confirmCancel" data-key="${key}" class="btn lime">Cancel request</button>`)
+ if(op==='confirmCancel'){ await api('skins/'+key+'/cancel',{});return go('/studio',true) }
+ if(op==='social'){
+    if(['kick','remove'].includes(verb)){
+       popup(`<h2>Remove ${esc(name)}?</h2><p>${kind==='party'?'They will leave your party.':'This removes your friend connection or pending request.'}</p><button data-action="confirmed" data-kind="${kind}" data-op="${verb}" data-name="${esc(name)}" class="btn lime">Remove</button>`)
+       return
+    }
+    await socialAction(kind,verb,name)
+ }
+ if(op==='confirmed'){await socialAction(kind,verb,name);dialog.close()}
+}
+async function run(el,cb,form){
+ if(task)return
+ const btn=el||$('button[type=submit]',form)
+ if(btn?.disabled)return
+ task=true
+ if(btn)btn.disabled=true
+ const label=form&&$('.error',form)
+ if(label)label.hidden=true
+ try{await cb()}
+ catch(e){
+    if(e.code===401&&userState.user){signOut();await route()}
+    else if(dialog.open){
+       let err=$('.error',dialog)
+       if(!err){dialog.insertAdjacentHTML('beforeend',baseError);err=$('.error',dialog)}
+       err.hidden=false;err.textContent=e.message
+    }
+    else problem(e,form)
+ }finally{task=false;if(btn)btn.disabled=false}
+}
+document.addEventListener('submit',e=>{
+ e.preventDefault()
+ run(e.submitter,()=>submit(e.target),e.target)
+})
+document.addEventListener('click',e=>{
+ const a=e.target.closest('a[href]')
+ if(a && a.origin===location.origin && (a.pathname==='/'||title[a.pathname.slice(1)]) && !a.hasAttribute('download') && !a.getAttribute('href').startsWith('#') && !e.metaKey&&!e.ctrlKey&&!e.shiftKey&&e.button===0){
+   e.preventDefault()
+   if(!task)go(a.pathname+a.search+a.hash)
+   return
+ }
+ const el=e.target.closest('button[data-action]')
+ if(el){e.preventDefault();run(el,()=>action(el))}
+})
+dialog.addEventListener('click',e=>{
+ if(e.target!==dialog)return
+ const box=dialog.getBoundingClientRect()
+ if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dialog.close()
+})
+window.addEventListener('popstate',()=>{if(dialog.open)dialog.close();route()})
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+async function boot(){
+ const stay=serial
+ api('release').then(v=>release=v).catch(()=>{})
+ if(!here())show()
+ try{userState.user=await api('me')}catch(e){if(e.code!==401)notify(e.message)}
+ if(stay===serial){
+    if(!here())nav()
+    else await route()
+ }else if(userState.user)await route()
+ setInterval(progress,1000)
+}
+boot()
+

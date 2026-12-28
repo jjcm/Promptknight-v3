@@ -1,0 +1,188 @@
+#include "NightCanvas.h"
+#include "NightPilot.h"
+#include "NightOnline.h"
+#include "NightBook.h"
+#include "NightForge.h"
+#include "Wardrobe.h"
+
+namespace Ink
+{
+void FUI::Collection()
+{
+    const int Tab=P.LockerTab;
+    const bool Records=Tab==2;
+    const auto Choices=Book.Available(Tab==1);
+    int Count=Records?Book.Results.Num():Choices.Num();
+    int Limit=Records?5:8;
+    int Pages=FMath::Max(1,(Count+Limit-1)/Limit);
+    P.LockerPage=FMath::Clamp(P.LockerPage,0,Pages-1);
+    int Start=P.LockerPage*Limit;
+    double X=76;
+    Text(TEXT("LOCKER"),X,163,77,Paper,Tall);
+    auto Stats=FString::Printf(TEXT("%d %s    /    %d %s    /    %d %s"),
+        Book.Games,Book.Games==1?TEXT("match"):TEXT("matches"),
+        Book.Wins(),Book.Wins()==1?TEXT("win"):TEXT("wins"),
+        Book.Tags,Book.Tags==1?TEXT("elimination"):TEXT("eliminations"));
+    Text(Stats,X+4,227,22,Sea);
+    const TCHAR* Tags[]={TEXT("available"),TEXT("owned"),TEXT("records")};
+    FString Tabs[]={TEXT("Available"),FString::Printf(TEXT("Kept  %d"),Book.GallerySize()),TEXT("History")};
+    for(int J=0;J<3;++J)
+    {
+        double TX=X+J*185;
+        bool Here=J==Tab;
+        Tap(Tags[J],TX,273,175,50);
+        Cut(TX,273,175,50,Here?Paper:Hot(Tags[J])?Blue:Tint(Night,.88),8,8);
+        Text(Tabs[J],TX+87.5,298,22,Here?Night:Paper,Bold,Center);
+    }
+    if(!Count)
+    {
+        Sign(Tab==1?Crown:Star,X+48,415,68,Sun);
+        Text(Tab==1?TEXT("Your first trophy awaits"):Records?TEXT("No matches yet"):TEXT("Out of trials"),X+104,395,28,Paper);
+        Text(Tab==1?TEXT("Win a match to keep the skin you wore."):Records?TEXT("Your last 64 results will appear here."):
+             TEXT("Draw a skin or try a new prompt."),X+104,435,20,Soft,Normal,Left,479);
+    }
+    for(int I=0;I<Limit && Start+I<Count;++I)
+    {
+        int Index=I+Start;
+        if(Records)
+        {
+            const auto& Round=Book.Results[Index];
+            double Y=377+I*68.;
+            Box(X,Y-31,586,62,Tint(Night,.84),8);
+            Portrait(Round.Skin,X+12,Y-21,42);
+            Text(Book.Title(Round.Skin),X+76,Y,22,Paper,Bold,Left,165);
+            Text(Round.Abandoned?TEXT("Left"):FString::Printf(TEXT("#%d / %d"),Round.Place,Round.Field),X+249,Y,21,
+                Round.Place==1&&!Round.Abandoned?Sun:Paper,Bold,Left,96);
+            Sign(Target,X+357,Y,20,Soft);
+            Text(FString::FromInt(Round.Eliminations),X+377,Y,20,Soft);
+            Pill(Round.Kept?TEXT("KEPT"):TEXT("BLENDER"),X+440,Y,Night,Round.Kept?Sun:Sea);
+        }
+        else
+        {
+            const auto& K=Choices[Index];
+            const auto& Model=*Book.Find(K);
+            double PX=X+(I%4)*153+3,Y=359+(I/4)*177;
+            Portrait(K,PX,Y,128,K==Book.Selected,TEXT("wear.")+K);
+            if(Model.Kept())
+            {
+                Disk(PX+110,Y+17,19,Night);
+                Sign(Crown,PX+110,Y+17,23,Sun);
+            }
+            Text(Book.Title(K),PX+64,Y+150,21,K==Book.Selected?Lime:Paper,Bold,Center,139);
+        }
+    }
+    if(Pages>1)
+    {
+        if(P.LockerPage>0)Small(TEXT("locker_prev"),Prev,X+161,721,36);
+        if(P.LockerPage<Pages-1)Small(TEXT("locker_next"),Next,X+413,721,36);
+        Text(FString::Printf(TEXT("Page %d of %d"),P.LockerPage+1,Pages),X+287,721,19,Soft,Bold,Center);
+    }
+    Button(TEXT("blend"),TEXT("BLENDER DRAW"),X+2,777,278,63,true,Shuffle);
+    Button(TEXT("prompt"),TEXT("New skin"),X+303,777,265,63,false,Wand,!P.Forge->Busy());
+    Tap(TEXT("rotate"),699,121,849,545);
+    if(const auto* Now=Book.Find(Book.Selected))
+    {
+        double CenterX=1137;
+        Text(Now->Title.ToUpper(),CenterX,700,58,Paper,Tall,Center,570,3);
+        FString Label=P.Status().ToUpper();
+        Text(Label,CenterX,750,19,Now->Kept()?Sun:Lime,Bold,Center,500,2);
+        auto Lines=Wrap(Now->Prompt,20,Normal,607,3);
+        for(int J=0;J<Lines.Num();++J)Text(Lines[J],CenterX,789+J*25,20,Paper,Normal,Center,609,1);
+    }
+}
+void FUI::Group()
+{
+    if(P.Service && P.Service->Panel!=2){Social();return;}
+    const double X=83;
+    Text(TEXT("LOCAL NETWORK"),X,180,68,Paper,Tall);
+    Button(TEXT("net.party"),TEXT("Online"),486,150,145,54,false,Back);
+    Text(TEXT("Play on the same local network"),X,245,25,Sea);
+    Button(TEXT("host"),TEXT("HOST A MATCH"),X,311,501,73,true,Plus);
+    Text(FString::Printf(TEXT("Up to %d people. Bots fill the field to %d."),NightRules::HumanSlots,NightRules::FieldSize),
+         X,422,20,Paper,Normal,Left,513);
+    Rect(X,483,500,1,Tint(Soft,.38));
+    Text(TEXT("JOIN A CREW"),X,540,34,Paper,Tall);
+    Field(TEXT("address"),P.JoinIP,TEXT("Host’s IPv4 address"),X,581,499,65,P.Editing==ENightEdit::Address);
+    Button(TEXT("join"),TEXT("Join"),X,672,499,62,false,Network);
+    Text(TEXT("The host shares their address from the crew screen."),X,793,20,Soft,Normal,Left,560);
+    Tap(TEXT("rotate"),710,125,835,557);
+}
+// Crew capacity is the connection limit. The island has its own field
+// size. Count seated players even while their selected skin is arriving.
+void FUI::MatchCount(double X,double Y,bool Solo)
+{
+    const int Humans=Solo?1:State.Roster.Num();
+    if(Humans==0)return;
+    const int Field=Solo?NightRules::SoloSize:NightRules::FieldSize;
+    const int Bots=FMath::Max(0,Field-Humans);
+    Sign(People,X+13,Y,25,Sea);
+    double At=X+37;
+    At+=Text(FString::Printf(TEXT("%d FIGHTERS"),Field),At,Y,21,Paper,Tall,Left,132,1);
+    Disk(At+14,Y,2.7,Sea);
+    const FString Party=Solo?TEXT("YOU"):Humans==1?TEXT("1 PLAYER"):FString::Printf(TEXT("%d PLAYERS"),Humans);
+    At+=28;
+    At+=Text(Party,At,Y,21,Paper,Tall,Left,105,1);
+    Rect(At+8.5,Y-1.25,11,2.5,Sea);
+    Rect(At+12.75,Y-5.5,2.5,11,Sea);
+    At+=28;
+    At+=Text(FString::Printf(TEXT("%d BOTS"),Bots),At,Y,21,Sea,Tall,Left,91,1);
+    if(Solo)
+    {
+        Disk(At+14,Y,2.7,Sea);
+        Text(TEXT("LANTERN SHOALS"),At+28,Y,21,Paper,Tall,Left,155,1);
+    }
+}
+
+void FUI::Room()
+{
+    const double X=79;
+    bool Host=P.IsHost();
+    Text(TEXT("YOUR CREW"),X,154,64,Paper,Tall);
+    const bool Reserved=P.Service && P.Service->Matched();
+    FString Label=Reserved?P.Service->Progress:State.HostAddress.IsEmpty()?TEXT("Local network"):State.HostAddress;
+    Sign(Network,X+16,218,26,Sea);
+    Text(Label,X+48,218,23,Sea);
+    Box(X+421,198,131,40,Tint(Night,.86),13);
+    Text(FString::Printf(TEXT("CREW   %d / %d"),State.Roster.Num(),NightRules::HumanSlots),X+486.5,218,19,Paper,Bold,Center,112);
+    bool Ready=false;
+    for(int I=0;I<State.Roster.Num();++I)
+    {
+        const auto& Seat=State.Roster[I];
+        bool Me=Seat.User==Book.PlayerId;
+        if(Me)Ready=Seat.Ready;
+        double Y=277+55*I;
+        Box(X,Y-24,552,48,Me?Hue(0x293861):Tint(Night,.83),9);
+        Portrait(Seat.Skin,X+10,Y-17,34);
+        Text(Seat.Alias,X+61,Seat.SkinTitle.IsEmpty()?Y:Y-9,19,Me?Lime:Paper,Bold,Left,252);
+        if(!Seat.SkinTitle.IsEmpty())Text(Seat.SkinTitle,X+61,Y+11,16,Soft,Normal,Left,252);
+        if(Seat.Host)Sign(Crown,X+326,Y,22,Sun);
+        const bool Sync=!Seat.Arrived && !Seat.Skin.IsEmpty();
+        FString Line=Seat.Host?TEXT("Host"):Seat.Ready?TEXT("Ready"):TEXT("Choosing");
+        if(Sync)
+        {
+            Line=FString::Printf(TEXT("Syncing  %d%%"),int(Seat.SyncPercent));
+            Box(X+379,Y+13,156,3,Tint(Soft,.24f),1);
+            if(Seat.SyncPercent>0)Box(X+379,Y+13,1.56f*Seat.SyncPercent,3,Sea,1);
+        }
+        else if(Seat.Skin.IsEmpty())Line=TEXT("Choosing");
+        Text(Line,X+535,Sync?Y-3:Y,19,Sync?Sea:Seat.Host?Sun:Seat.Ready?Lime:Soft,Bold,Right);
+    }
+    const bool Empty=Book.Selected.IsEmpty();
+    if(Reserved)
+    {
+        Button(TEXT("net.exit"),TEXT("Leave match"),X,759,211,57,false,Back);
+        Text(TEXT("Launching when everyone is ready"),X+235,788,19,Sea,Bold,Left,328);
+        MatchCount(X,855,false);
+        return;
+    }
+    Button(TEXT("ready"),Empty?TEXT("DRAW A SKIN"):Host?TEXT("START MATCH"):Ready?TEXT("UNREADY"):TEXT("READY UP"),
+           X,746,330,71,true,Host?Arrow:Check,Empty||P.ReadyToStart());
+    Button(TEXT("leave"),Host?TEXT("Close room"):TEXT("Leave"),X+354,746,195,71);
+    MatchCount(X,855,false);
+    Tap(TEXT("rotate"),698,122,830,557);
+    Text(P.SkinName().ToUpper(),1075,726,52,Paper,Tall,Center,396,2);
+    Small(TEXT("prev"),Prev,831,728,52);
+    Small(TEXT("next"),Next,1319,728,52);
+    Text(P.Status(),1075,773,20,Lime,Bold,Center);
+}
+}

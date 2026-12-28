@@ -1,0 +1,111 @@
+"""The metered camera for ready-to-run jobs. Caller owns the existing GPU + job leases.
+
+An initial wave includes both views of each move and all portrait shots. Retakes
+are separate waves. A partial receipt can be collected again but never re-sent.
+Artist references and account data stay out of the camera request.
+"""
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import os
+from types import SimpleNamespace
+import filmwire,footage,produce
+from produce import HERE,PY,run,read,save,Problem
+from filmwire import require
+import fal_import
+
+class Rapid(produce.Production):
+    distributed=True
+    def __init__(self,request):
+        super().__init__(request)
+        self.camera_pool=self
+        self.manifest=Path.cwd()/"imported.json"
+        os.environ['NIGHT_IMPORTED_PLATES']=produce.ENV['NIGHT_IMPORTED_PLATES']=str(self.manifest)
+        self.root=Path("Fal")
+        self.root.mkdir(mode=0o700,exist_ok=True)
+        self.summary["camera"]="fal H3 Max Turbo 480p"
+
+    def camera_ready(self,count=None):
+        pass
+
+    def pending(self,cues):
+        # Normalization publishes one manifest atomically after *every*
+        # movie in the reserved wave verifies. Recover a crash before that
+        # rename from the saved provider queue, never from new submissions.
+        known=read(self.manifest) if self.manifest.exists() else {}
+        pending=[]
+        for c in cues:
+            if str(c) in known:
+                require(footage.delivered(c),'Missing committed footage')
+                continue
+            target=c.parent.parent/'films'/(c.stem+'.mp4')
+            for partial in (target,target.with_suffix('.json')):
+                if partial.is_file():partial.replace(partial.with_name(partial.name+'.interrupted'))
+            pending.append(c)
+        return pending
+
+    def submit(self,sources,poll=None):
+        paths=footage.unique([Path(p) for p in sources])
+        entries={}
+        for c in paths:
+            cue=footage.take_name(c)
+            require(cue['role'] in (self.key,'eyes_'+self.key),'Wrong actor')
+            plate=c.parent.parent/'ref'/cue['ref']
+            filmwire.check(cue,plate.read_bytes())
+            require(c.stem not in entries,'Duplicate name')
+            entries[c.stem]=dict(cue=footage.digest(c),reference=footage.digest(plate))
+        plan=dict(actor=self.key,body=[p.stem for p in paths if p.parts[1]==self.key],
+                  portraits=[p.stem for p in paths if p.parts[1]!=self.key],planned=entries)
+        wave=self.root/filmwire.digest(filmwire.pack(entries))[:20]
+        # The same subject may be resumed after loss of a network connection.
+        # Count all reserved waves, even those without a response. Never
+        # submit partial duplicates or launch an unbounded set of retakes.
+        total=len(entries)
+        for prior in self.root.glob("*/plan.json"):
+            if prior.parent==wave:continue
+            old=read(prior)['planned']
+            require(not set(old).intersection(entries),"Ambiguous earlier take, inspect saved receipts.")
+            total+=len(old)
+        require(0<len(entries)<=48 and total<=60,"Exceeded the rapid video budget")
+        wave.mkdir(exist_ok=True)
+        if not (wave/"plan.json").exists():save(wave/"plan.json",plan)
+        require(read(wave/"plan.json")==plan,'Changed camera manifest')
+        if not (wave/"runs").exists():(wave/"runs").symlink_to(Path.cwd()/"runs",target_is_directory=True)
+        # A human-operated test can prepare the bundle on the Mac. The
+        # production worker receives permission only for a verified paid job.
+        if os.environ.get("NIGHT_FAL_OPERATOR")=="worker":
+            import fal_takes
+            cred=Path.home()/".config/promptknight/fal.key"
+            require(cred.is_file() and not cred.is_symlink() and not (cred.stat().st_mode&0o077),"Missing private camera credentials")
+            token=cred.read_text().strip()
+            require(len(token)>12,"Unavailable rapid camera")
+            args=SimpleNamespace(root=wave,submit=not (wave/"queue").exists(),estimate=False,resolution="480P",max_usd=6.21)
+            fal_takes.main(args,provider_key=token)
+        if not (wave/"submission.json").exists():
+            raise Problem("Waiting for camera approval in "+str(wave))
+        require(read(wave/"submission.json")["resolution"]=="480P","Different rapid video recipe")
+        fal_import.receive(paths,wave)
+        if poll:poll()
+
+    def expose(self,jobs,poll=None):
+        self.submit([c for c in Path(jobs).read_text().splitlines() if c],poll)
+
+    def film(self,expressions=(),*,train=None):
+        files=self.body_cues()
+        planned=files+list(expressions)
+        self.update("video","Sending the paired camera views",.305,films=0)
+        if (self.runfolder/"decision.json").exists():self.commit_cameras()
+        missing=self.pending(planned)
+        # Training and fal are independent. The solver starts only after
+        # both the freshly adapted reader and all the reference films exist.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            capture=pool.submit(self.submit,missing) if missing else None
+            if train:train()
+            if capture:capture.result()
+        self.update("track","Checking the camera views",.79,films=len(planned))
+        self.acquire(files,expressions)
+        self.gpu(26500)
+        self.update("track","Solving the movement in 3D",.81)
+        run(PY,"-u",HERE/"stream_solve.py","session.list","--report","solve.json","--streams","3",log="solve.log")
+        self.review_paired()
+        run(PY,HERE/"stuntfit.py",self.key)
+        self.align_face(expressions)

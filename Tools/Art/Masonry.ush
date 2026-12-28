@@ -1,0 +1,237 @@
+// The surface of every building. Tools/Art/masonry.py cuts this file at the lines that
+// begin with //= and gives each part to a node of M_Masonry. A line with //@ is replaced
+// by the part that it names.
+//
+// Four tables come from Art/Buildings/Masonry.json. They have one row per surface, in the
+// order of ESkin in NightFacade.cpp. Row 0 is Plain, which draws exactly what M_Lacquer does.
+//   Lay   prints across the band and up it, where the band starts, height of one print
+//   Unit  size of a print in cm, depth of the joints in cm, cm per pixel where it is gone
+//   Bond  shift of each course, how much of that is random, how prints are dealt, joints
+//   Look  brightness of a joint, how much of it is mortar, gain of relief and of pigment
+//
+// Vertices carry two pairs besides the finish in UV0.
+//   Where  UV1, the place on the surface in prints
+//   Kind   UV2.x is the surface times 128, plus 8, plus the height over the ground in
+//          steps of 10 cm. UV2.y packs the whole prints that were taken off Where, so
+//          that both stay exact in half precision.
+// The tangent runs along +u and the bitangent up +v, without a flip.
+
+//= Place
+// Helper pixels just outside a triangle can overshoot, so the row is clamped.
+int c=clamp(int(Kind.x/128.),0,Rows-1);
+float4 lay=Lay[c],unit=Unit[c],bond=Bond[c],look=Look[c];
+float code=floor(Kind.y+2048.5);
+float2 origin=float2(code-64.*floor(code/64.),floor(code/64.));
+float2 px=ddx(Where),py=ddy(Where);
+
+//= Find
+// Deal a print to the place q and find the same spot on it. Courses are numbered up to 64
+// and so are the prints along them, which is where a wall would begin to repeat.
+float row=floor(q.y),rank=row-64.*floor(row/64.);
+float luck=frac((rank+17.*c+1.)*.1031);
+luck*=luck+33.33;
+luck*=luck+luck;
+luck=frac(luck);
+float x=q.x+bond.x*rank+bond.y*luck;
+float turn=1.;
+float2 at=float2(x/lay.x+luck,lay.z+(q.y-row)*lay.w);
+if(bond.z<1.)
+{
+    float col=floor(x),inside=x-col-.5,file=col-64.*floor(col/64.)+3.;
+    float3 roll=frac(float3(file,rank+17.*c+1.,file)*float3(.1031,.1030,.0973));
+    roll+=dot(roll,roll.yxz+33.33);
+    roll=frac((roll.xxy+roll.yzz)*roll.zyx);
+    float2 pick=floor(roll.xy*lay.xy);
+    turn=roll.z<.5?-1.:1.;
+    at=float2((pick.x+.5+inside*turn)/lay.x,lay.z+(pick.y+q.y-row)*lay.w);
+}
+
+//= Slope
+// The footprint of this pixel on the atlas. It comes from the undivided surface, so the
+// edge of a print cannot upset the mip. Up the wall it stays within the gutter.
+float2 gx=float2(px.x*turn/lay.x,px.y*lay.w),gy=float2(py.x*turn/lay.x,py.y*lay.w);
+float room=min(1.,.0068/max(abs(gx.y)+abs(gy.y),1e-6));
+gx.y*=room;
+gy.y*=room;
+
+//= Brush
+// Courses of plaster, rock and grain slide by different amounts. Around their border both
+// neighbours show the same print, and averaging loses contrast that gain restores.
+float rise=q.y-row,next=rank+(rise<.5?-1.:1.);
+next-=64.*floor(next/64.);
+float fate=frac((next+17.*c+1.)*.1031);
+fate*=fate+33.33;
+fate*=fate+fate;
+fate=frac(fate);
+float blend=.5-.5*smoothstep(0.,.16,min(rise,1.-rise));
+float gain=rsqrt(blend*blend+(1.-blend)*(1.-blend));
+float2 beside=float2(q.x/lay.x+fate,at.y);
+
+//= Sight
+// xy  how far the eye slides along the surface before it meets the relief, in prints
+// z   how much of the relief this pixel can resolve
+// w   sunlight that the relief leaves itself
+//@ Place
+float2 a=px*unit.xy,b=py*unit.xy;
+float2 axes=sqrt(float2(dot(a,a),dot(b,b)));
+// Finest mark in cm that an 8x anisotropic fetch still holds at this pixel.
+float grain=max(min(axes.x,axes.y),max(axes.x,axes.y)*.125);
+float show=c>0?1.-smoothstep(.45*unit.w,unit.w,grain):0.;
+// Burnished lime retains the same underlying trowel marks. Its fine
+// skim fills the pores and softens the pigment as well as the relief.
+if(c==1)show*=lerp(.59,.93,smoothstep(.45,.84,Finish.x));
+float3 n=normalize(Normal);
+float face=dot(n,Eye);
+float close=show*(1.-smoothstep(.38,.9,grain))*smoothstep(.1,.35,face);
+float sink=unit.z*Depth;
+float2 slide=float2(0.,0.);
+float lit=1.;
+[branch]
+if(close*sink>.01)
+{
+    float3 t=normalize(Along-n*dot(n,Along)),up=cross(n,t);
+    // Prints that the view crosses on its way from the outer face to the joints.
+    float2 lean=float2(dot(Eye,t),dot(Eye,up))*(close*sink/max(face,.3))/unit.xy;
+    float3 beam=float3(dot(Sun.xyz,t),dot(Sun.xyz,up),dot(Sun.xyz,n));
+    float skim=max(length(beam.xy),.05);
+    float mip=max(0.,log2(grain*lay.w*4096./unit.y));
+    float deep=0.,high=1.;
+    [unroll]
+    for(int k=0;k<4;k++)
+    {
+        // Three steps settle on the height under the eye. The last one looks 1.1 cm
+        // towards the sun for something that stands in its way.
+        float2 q=Where+origin-lean*deep;
+        if(k==3)q+=beam.xy*1.1/(skim*unit.xy);
+        //@ Find
+        high=Texture2DSampleLevel(Relief,ReliefSampler,at,mip).b;
+        // Follow the same interleaved courses as pigment and normals.
+        // Otherwise grazing views split the relief at the edge of a print.
+        [branch]
+        if(bond.z>1.)
+        {
+            //@ Brush
+            high=lerp(high,Texture2DSampleLevel(Relief,ReliefSampler,beside,mip).b,blend);
+        }
+        if(k<3)deep=k==0?1.-high:lerp(deep,1.-high,.6);
+    }
+    slide=-lean*deep;
+    float shade=saturate(((high-1.+deep)*sink-1.1*beam.z/skim)*2.2)*saturate(beam.z*5.);
+    lit=1.-.42*shade*close;
+}
+return float4(slide,show,lit);
+
+//= Carve
+// xy  slope of the surface along u and v
+// z   height, 1 at the outer face
+// w   how open this spot is to the sky
+//@ Place
+float4 cut=float4(0.,0.,1.,1.);
+[branch]
+if(Sight.z>0.)
+{
+    float2 q=Where+origin+Sight.xy;
+    //@ Find
+    //@ Slope
+    cut=Texture2DSampleGrad(Relief,ReliefSampler,at,gx,gy);
+    cut.xy=(cut.xy*2.-1.)*float2(turn,1.);
+    [branch]
+    if(bond.z>1.)
+    {
+        //@ Brush
+        float4 other=Texture2DSampleGrad(Relief,ReliefSampler,beside,gx,gy);
+        other.xy=other.xy*2.-1.;
+        cut=lerp(cut,other,blend);
+        cut.xy*=gain;
+    }
+    cut.xy*=look.z*Sight.z*Strength;
+    cut.zw=lerp(float2(1.,1.),cut.zw,look.z*Sight.z);
+}
+return cut;
+
+//= Stain
+// rgb  tint of the paint, 1 on average
+// a    how much of this spot is joint
+//@ Place
+float4 dye=float4(1.,1.,1.,0.);
+[branch]
+if(Sight.z>0.)
+{
+    float2 q=Where+origin+Sight.xy;
+    //@ Find
+    //@ Slope
+    dye=Texture2DSampleGrad(Pigment,PigmentSampler,at,gx,gy);
+    [branch]
+    if(bond.z>1.)
+    {
+        //@ Brush
+        dye=lerp(dye,Texture2DSampleGrad(Pigment,PigmentSampler,beside,gx,gy),blend);
+        dye.rgb=.5+(dye.rgb-.5)*gain;
+    }
+    dye.rgb=1.+(dye.rgb*2.-1.)*look.w*Sight.z;
+    dye.a=saturate((dye.a-.1)*1.25)*Sight.z;
+}
+return dye;
+
+//= Coat
+// The brushwork of M_Lacquer. Where nothing was engraved it is all there is, so metal,
+// glass, cloth and lamps look the way they always have.
+float3 n=normalize(Normal),facing=abs(n);
+float2 coord=Pos.xy;
+if(facing.z<.68)
+{
+    coord.x=(facing.x>facing.y)?Pos.y:Pos.x;
+    coord.y=Pos.z;
+}
+float4 small=Texture2DSample(Paint,PaintSampler,coord/631.);
+float4 ways=Texture2DSample(Paint,PaintSampler,coord*float2(.00075,.008)+.53*small.r*.026);
+float brush=.28*(small.r-.5)+.09*(small.a-.5)+.21*(ways.r-.5);
+float raised=.08*(small.b-.48)+.083*(ways.a-.5);
+float sheen=.05*smoothstep(.17,.72,small.g);
+float work=(brush+raised+sheen)*smoothstep(.25,.86,Finish.x);
+int c=clamp(int(Kind.x/128.),0,Rows-1);
+[branch]
+if(c==0)return Color*(1.+work);
+
+// A joint is the paint in shade, or mortar. The faces give back most of what it takes, so
+// a wall keeps its colour when distance blurs the two together.
+float4 look=Look[c];
+float luma=dot(Color,float3(.2126,.7152,.0722));
+float3 fill=lerp(Color*look.x,luma*look.x*float3(1.05,1.,.93)+.03,look.y);
+float share=Sight.z*Bond[c].w;
+float3 plain=max(Color+(Color-fill)*.7*share/(1.-share),Color*.3);
+float3 tone=lerp(plain*Stain.rgb,fill,Stain.a);
+
+// The key light only reaches two sides of a house. This models the relief on all of them.
+float3 t=normalize(Along-n*dot(n,Along));
+float3 tilt=t*Carve.x+cross(n,t)*Carve.y;
+tone*=clamp(1.+.42*dot(tilt,normalize(Sun.xyz+float3(0.,0.,.55))),.62,1.34)*Sight.w;
+
+// Rain splashes earth against the foot of a wall, up to a ragged line within a metre.
+float foot=Kind.x-128.*c-8.;
+float splash=Weather*(1.-smoothstep(0.,4.+7.*small.r+4.*ways.r,foot));
+tone*=(1.+work*lerp(1.,.66,Sight.z))*(1.-splash*float3(.12,.15,.17));
+return saturate(tone);
+
+//= Bump
+float2 n=Carve.xy;
+float s=dot(n,n);
+if(s>.9)n*=sqrt(.9/s);
+return float3(n,sqrt(1.-min(s,.9)));
+
+//= Gloss
+// Mortar and hollows are dull. Faces keep the finish they were given.
+float rough=saturate(Finish.x);
+return lerp(rough,max(rough,.9),saturate(Stain.a+.5*(1.-Carve.w)));
+
+//= Metal
+return saturate(Finish.y)*(1.-Stain.a);
+
+//= Shelter
+return lerp(1.,Carve.w,.9);
+
+//= Shine
+return .5*lerp(.4,1.,Carve.w);
+
+//= Glow
+return Tone*(.069+Lamp*4.);

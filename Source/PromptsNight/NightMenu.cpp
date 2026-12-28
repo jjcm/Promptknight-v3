@@ -1,0 +1,290 @@
+#include "NightCanvas.h"
+#include "Misc/CommandLine.h"
+#include "NightRules.h"
+#include "NightBoarding.h"
+#include "NightPilot.h"
+#include "NightOnline.h"
+#include "NightFighter.h"
+#include "NightBook.h"
+#include "NightForge.h"
+#include "NightStage.h"
+#include "Performer.h"
+#include "NightIsland.h"
+#include "Engine/Texture2D.h"
+#include "GameFramework/PlayerController.h"
+
+namespace Ink
+{
+void FUI::Draw()
+{
+#if !UE_BUILD_SHIPPING
+    if(P.PrintStyle>=0)
+    {
+        // Web layouts place the wordmark separately, including on narrow screens.
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightPosterBare")))return;
+        const auto FadeColor=Hue(0x080e2a);
+        Fade(L,Y0,811.-L,Y1-Y0,Tint(FadeColor,.98),Tint(FadeColor,0.),true);
+        Fade(L,Y0,640.-L,Y1-Y0,Tint(FadeColor,.65),Tint(FadeColor,0.),true);
+        Fade(L,Y1-211.,R-L,211.,Tint(FadeColor,0.),Tint(FadeColor,.76));
+        Pic(TEXT("Wordmark"),66,245,578,301);
+        Text(TEXT("WIN THE MATCH. KEEP THE SKIN."),90,604,41,Paper,Tall,Left,527,2);
+        Flush();
+        return;
+    }
+#endif
+    if(State.Phase==ENightPhase::Countdown)
+    {
+        H.Buttons.Reset();
+        const bool Waiting=State.LaunchAt<=0;
+        if(!Waiting && !State.Practice && P.BoardingPawn())
+        {
+            ReadOnly=false;
+            MapPanel(P.BoardingPawn(),true);
+            Flush();
+            return;
+        }
+        const double Span=NightRules::BoardingSeconds(State.Practice);
+        const double Q=Waiting?Span:FMath::Clamp(double(State.UntilLaunch()),0.,Span);
+        const double Phase=1.-Q/Span;
+        Fade(L,Y0,R-L,172,Tint(Night,.75),Tint(Night,0));
+        Fade(L,Y1-394,R-L,394,Tint(Night,0),Tint(Night,.93));
+        const double Iris=FMath::SmoothStep(.18,.56,double(P.StageAge));
+        Rect(L,Y0,R-L,Y1-Y0,Tint(Night,1.-Iris));
+        const double Y=737.+32.*(1.-Iris);
+        Sign(Pin,87,Y-72,32,Lime);
+        Text(State.Practice?TEXT("ISLAND PRACTICE"):TEXT("BATTLE ROYALE"),115,Y-72,25,Lime,Bold,Left);
+        Text(TEXT("LANTERN SHOALS"),65,Y,96,Paper,Tall,Left,890,2);
+        Text(State.Practice?FString(TEXT("Free roam")):FString::Printf(TEXT("%d players"),State.Field),72,Y+74,24,Paper,Bold);
+        Disk(236,Y+74,4,Sea);
+        Text(P.SkinName(),261,Y+74,24,Paper,Bold,Left,467);
+        Box(72,Y+113,1456,5,Tint(Paper,.23),2);
+        const float Land=FNightBoarding::Land(State);
+        const double Progress=Waiting?.43*Land+.21*P.PreparedCount/FMath::Max(1,State.Field):.64+.36*Phase;
+        if(Progress>0.)Box(72,Y+113,1456*Progress,5,Lime,2);
+        FString Caption=State.Practice?TEXT("READY TO EXPLORE"):TEXT("READY TO DROP");
+        if(Waiting)
+        {
+            Caption=Land<1.f?FString::Printf(TEXT("PREPARING THE ISLAND   %d%%"),FMath::FloorToInt(Land*100.f)):
+                P.PreparedCount<State.Field?
+                FString::Printf(TEXT("FITTING CHARACTERS   %d / %d"),P.PreparedCount,State.Field):TEXT("FORMING UP");
+        }
+        const double RightEdge=Waiting?1526:1425;
+        Text(Caption,RightEdge,Y+47,33,Lime,Tall,Right);
+        if(!Waiting)
+        {
+            Disk(1490,Y+49,37,Tint(Night,.82));
+            Arc(1490,Y+49,37,Lime,0.,1.-Phase,5);
+            Text(FString::FromInt(FMath::Max(1,FMath::CeilToInt(Q))),1490,Y+48,46,Paper,Tall,Center);
+        }
+        Flush();
+        return;
+    }
+    if(P.Modal==ENightPopup::Production && P.Forge->Studying && P.Forge->SampleRig &&
+       !P.InBattle() && State.Phase!=ENightPhase::Countdown)
+    {
+        InspectFitting();
+        Flush();
+        return;
+    }
+    ReadOnly=P.Modal!=ENightPopup::None || State.Phase==ENightPhase::Countdown;
+    if(P.InBattle())
+    {
+        if(P.Screen==ENightScreen::Field)InGame();
+        else Result();
+    }
+    else
+    {
+        Fade(L,Y0,R-L,164,Tint(Night,.74),Tint(Night,0));
+        Fade(L,Y1-225,R-L,225,Tint(Night,0),Tint(Night,.85));
+        if(P.Screen!=ENightScreen::Studio)
+        {
+            Rect(L,Y0,120-L,Y1-Y0,Hue(0x080d27,.79));
+            Fade(120,Y0,726,Y1-Y0,Hue(0x080d27,.79),Hue(0x131535,0),true);
+        }
+        switch(P.Screen)
+        {
+        case ENightScreen::Play: Lobby();break;
+        case ENightScreen::Locker: Collection();break;
+        case ENightScreen::Studio:
+            if(P.Stage && P.Stage->Changing)
+            {
+                Rect(L,Y0,R-L,Y1-Y0,Tint(Night,.72));
+                Text(P.Stage->Missing?TEXT("Skin unavailable"):TEXT("Preparing motion"),800,429,46,Paper,Tall,Center);
+                Text(P.Stage->Missing?TEXT("Return to the locker to pick a different skin"):P.Book->Title(P.StudioKey),
+                     800,481,22,Sea,Bold,Center,620);
+            }
+            else Studio();
+            break;
+        case ENightScreen::Network: Group();break;
+        case ENightScreen::Room: Room();break;
+        default:break;
+        }
+        if(!P.FullStage)Top();
+    }
+    if(P.Modal!=ENightPopup::None)
+    {
+        H.Buttons.Reset();
+        ReadOnly=false;
+        Dialog();
+    }
+    if(P.Time()<P.ToastEnd && !P.Message.IsEmpty() && !P.InputMap && P.Modal==ENightPopup::None && P.Screen!=ENightScreen::Result)
+    {
+        double Width=FMath::Min(801.,Measure(P.Message,22).X+62);
+        // The waypoint distance sits 123 units below the safe top.
+        double At=P.InBattle()?Y0+(P.HasMark?175.:147.):107.;
+        Box(800-Width*.5,At-26,Width,52,Tint(Night,.96),14);
+        Text(P.Message,800,At,22,Paper,Bold,Center,Width-30);
+    }
+    Flush();
+}
+
+void FUI::Top()
+{
+    double Y=Y0+52;
+    Pic(TEXT("Brand"),41,Y-32,66,66);
+    if(P.Service && P.Service->Matched())
+    {
+        Text(TEXT("MULTIPLAYER"),146,Y,26,Paper,Tall);
+        return;
+    }
+    Tap(TEXT("play"),34,Y-33,80,66);
+    const bool LAN=State.InRoom();
+    struct FTab {const TCHAR* Name;const TCHAR* Label;ENightScreen Page;};
+    const FTab Tabs[]={{TEXT("play"),LAN?TEXT("CREW"):TEXT("PLAY"),LAN?ENightScreen::Room:ENightScreen::Play},
+                       {TEXT("locker"),TEXT("LOCKER"),ENightScreen::Locker},
+                       {TEXT("studio"),TEXT("MOTION LAB"),ENightScreen::Studio},
+                       {TEXT("lan"),TEXT("MULTIPLAYER"),ENightScreen::Network}};
+    double X=147;
+    for(const auto& Tab:Tabs)
+    {
+        if(LAN && Tab.Page==ENightScreen::Network)continue;
+        double Width=Measure(Tab.Label,26,Tall).X+43;
+        bool Here=P.Screen==Tab.Page;
+        bool Hover=Hot(Tab.Name);
+        if(Here || Hover)Cut(X,Y-23,Width,46,Here?Paper:Tint(Paper,.18),9,7);
+        Text(Tab.Label,X+Width*.5,Y,26,Here?Night:Paper,Tall,Center,0,Here?0:2);
+        Tap(Tab.Name,X,Y-27,Width,54);
+        X+=Width+8;
+    }
+    Small(TEXT("help"),List,1468,Y,46);
+    Small(TEXT("options"),Options,1528,Y,46);
+    double W=FMath::Min(245.,Measure(Book.SafeName(),22).X+70);
+    X=1428-W;
+    Tap(TEXT("rename"),X,Y-23,W,46);
+    Box(X,Y-23,W,46,Hot(TEXT("rename"))?Tint(Paper,.19):Tint(Night,.63),14);
+    Sign(Player,X+26,Y,24,Lime);
+    Text(Book.SafeName(),X+51,Y,22,Paper,Bold,Left,W-64);
+    FString Wins=FString::FromInt(P.Service && P.Service->SignedIn()?FMath::Max(P.Service->Wins,Book.Wins()):Book.Wins());
+    double N=Measure(Wins,24).X;
+    Sign(Crown,X-59-N,Y,28,Sun);
+    Text(Wins,X-29,Y,24,Paper,Bold,Right);
+}
+
+void FUI::Progress()
+{
+    auto& Job=*P.Forge;
+    const double X=83,Y=468;
+    const bool Failed=!Job.Error.IsEmpty();
+    if(!Failed)Tap(TEXT("working"),X,Y,490,100);
+    Box(X,Y,490,100,Hot(TEXT("working"))?Hue(0x293966):Tint(Night,.93),16);
+    if(Job.Preview)
+    {
+        Box(X+10,Y+10,80,80,Hue(0x343c65,.8),10);
+        const float W=Job.Preview->GetSizeX(),Height=Job.Preview->GetSizeY();
+        const float Scale=78.f/FMath::Max(W,Height);
+        Pic(Job.Preview,X+50-W*Scale*.5,Y+50-Height*Scale*.5,W*Scale,Height*Scale);
+    }
+    else
+    {
+        Sign(Failed?Close:Star,X+51,Y+50,33,Failed?Red:Lime);
+        if(!Failed)Arc(X+51,Y+50,29,Lime,T*.45,T*.45+.71,3);
+    }
+    if(Failed)
+    {
+        auto Parts=Wrap(Job.Error,17,Bold,305,3);
+        for(int J=0;J<Parts.Num();++J)Text(Parts[J],X+101,Y+50+(J-(Parts.Num()-1)*.5)*20,17,Red);
+        Small(TEXT("dismiss"),Close,X+453,Y+50);
+    }
+    else
+    {
+        FString Percent=FString::Printf(TEXT("%d%%"),FMath::RoundToInt(Job.Progress*100));
+        Text(Job.Stage==TEXT("queue")?TEXT("IN QUEUE"):TEXT("CREATING SKIN"),X+106,Y+24,20,Lime,Tall);
+        Text(Job.Estimate(),X+255,Y+24,16,Sea,Normal,Left,120);
+        Text(Percent,X+438,Y+24,18,Lime,Bold,Right);
+        Sign(Next,X+455,Y+24,17,Paper);
+        Text(Job.Line,X+106,Y+55,19,Paper,Normal,Left,360);
+        Box(X+106,Y+76,359,5,Tint(Paper,.16),3);
+        Box(X+106,Y+76,359*FMath::Max(.016f,Job.Progress),5,Lime,3);
+    }
+}
+void FUI::Lobby()
+{
+    double CX=1075;
+    const bool Has=!Book.Selected.IsEmpty();
+    const auto* Current=Book.Find(Book.Selected);
+    double Shift=FMath::Max(0.,-Y0*.27);
+    Pic(TEXT("Wordmark"),59,102-Shift,535,279);
+    Text(TEXT("Win the match. Keep your skin."),85,401-Shift,28,Paper,Bold,Left,555,2);
+    Text(TEXT("Lose and it goes into the Blender."),85,437-Shift,21,Hue(0xcfdbec),Normal,Left,546,2);
+    if(P.Service && P.Service->CurrentJob())
+    {
+        const auto* Item=P.Service->CurrentJob();
+        Tap(TEXT("net.jobs"),82,482,490,80);
+        Box(82,482,490,80,Hot(TEXT("net.jobs"))?Hue(0x2c3c72):Tint(Night,.95),18);
+        Sign(Wand,121,520,34,Sea);
+        Text(P.Service->QueueLabel(),155,506,21,Paper,Bold,Left,399);
+        Text(Item->Message.IsEmpty()?Item->Prompt:Item->Message,155,532,18,Soft,Normal,Left,388);
+        Box(155,549,382,4,Tint(Paper,.19),2);
+        Box(155,549,382*FMath::Max(.015,Item->Progress),4,Lime,2);
+    }
+    else if(P.Forge->Busy() || !P.Forge->Error.IsEmpty())Progress();
+    else
+    {
+        bool HotText=Hot(TEXT("prompt"));
+        Tap(TEXT("prompt"),83,483,488,78);
+        Box(82,482,490,80,HotText?Lime:Tint(Paper,.46),18);
+        Box(84,484,486,76,Hue(0x0c1535,.95),16);
+        Sign(Wand,125,522,31,Sea);
+        FString Prompt=P.Draft.IsEmpty()?TEXT("Describe a new skin…"):P.Draft;
+        if(Prompt.Len()>28)Prompt=Prompt.Left(27)+TEXT("…");
+        Text(Prompt,157,522,21,P.Draft.IsEmpty()?Hue(0xdce3ee):Paper,Normal,Left,331);
+        Box(506,496,50,51,HotText?Lime:Hue(0x304570),12);
+        Sign(Arrow,531,521,26,HotText?Night:Paper);
+    }
+    const double Start=615+Shift;
+    MatchCount(86,Start,true);
+    const bool Locked=P.Service && P.Service->Locked();
+    Button(TEXT("ready"),Locked?TEXT("RETURN TO PARTY"):Has?TEXT("PLAY SOLO"):TEXT("DRAW A SKIN"),86,Start+31,480,86,true,Arrow);
+    Button(TEXT("lan"),TEXT("Multiplayer"),86,Start+138,230,56,false,Network);
+    Button(TEXT("blend"),TEXT("Blender"),338,Start+138,228,56,false,Shuffle,!Locked);
+    if(Has && P.GetNetMode()==NM_Standalone)
+    {
+        Button(TEXT("practice"),TEXT("Island practice"),86,Start+212,230,52,false,Pin,!Locked);
+        Text(TEXT("Keep your trial"),348,Start+238,20,Sea,Bold,Left,219,1);
+    }
+    Tap(TEXT("rotate"),638,132,889,540);
+    if(Has)
+    {
+        double Y=717+Shift;
+        auto Title=P.SkinName().ToUpper();
+        double Width=FMath::Clamp(Measure(Title,49,Tall).X+90.,160.,362.);
+        Cut(CX-.5*Width,Y-32,Width,60,Hue(0x12183b,.95),12,8);
+        if(Current->Kept())Sign(Crown,CX-Width*.5+31,Y,29,Sun);
+        Text(Title,CX+(Current->Kept()?11:0),Y-4,49,Paper,Tall,Center,Width-58);
+        Small(TEXT("prev"),Prev,CX-.5*Width-46,Y,49);
+        Small(TEXT("next"),Next,CX+.5*Width+46,Y,49);
+        FString StateName=P.Status().ToUpper();
+        double StatusW=Measure(StateName,16,Bold).X+26;
+        Pill(StateName,CX-.5*StatusW,Y+37,Night,Current->Kept()?Sun:Lime);
+    }
+    TArray<FString> ListKeys=Book.Available();
+    int Count=FMath::Min(ListKeys.Num(),8);
+    int StartIndex=FMath::Clamp(ListKeys.IndexOfByKey(Book.Selected)-3,0,ListKeys.Num()-Count);
+    double StartX=CX-Count*47.;
+    for(int I=0;I<Count;++I)
+    {
+        const auto& K=ListKeys[I+StartIndex];
+        Portrait(K,StartX+I*94+10,805+Shift,73,Book.Selected==K,TEXT("wear.")+K);
+    }
+}
+}

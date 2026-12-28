@@ -1,0 +1,471 @@
+// The storm outside the tide. squall.py cuts this file at each line that begins with the marker
+// below and a title, and makes one Custom node from every piece.
+//
+// Shared inputs, all set by NightSquall.cpp:
+//   Ring   middle of the safe circle, its radius, then strength
+//   Wind   how far rain leans for each centimetre it falls, its speed, then weight of the haze
+//   Eye    aspect, size of a pixel at one centimetre, strength at the reticle, nearest rain
+//   Heart  middle of the rain around the camera, and Box its size
+//   Grid   size of a roof cell, cells to a side, lowest height, height of one step
+
+//! Rain placement
+// Vertex shader. A mark rests at Pos, which holds nothing but three exact random numbers, and is
+// carried from there to its place near Heart. Chart.x is its kind: 0 rain, 1 ripple, 2 crown,
+// 3 a drop breaking on the player, 4 a stroke of wind. Chart.y is its turn to appear as the storm
+// builds. Every corner of a mark must take the same path through here.
+float3 seed=Pos/16384.;
+float3 gone=float3(Camera.xy,Camera.z-90000.)-Pos;
+if(Chart.y>=Ring.w)return gone;
+float kind=Chart.x;
+float beat=0.;
+float3 at=Heart.xyz;
+float2 key;
+if(kind<.5)
+{
+    float3 drift=(Dice.x>.45)?DriftA.xyz:DriftB.xyz;
+    at=Heart.xyz+(frac(seed+drift-Heart.xyz/Box.xyz)-.5)*Box.xyz;
+    key=at.xy+Wind.xy*at.z;
+}
+else if(kind<3.5)
+{
+    beat=Sec*((kind<2.5)?lerp(2.1,3.2,Dice.x):lerp(2.9,4.3,Dice.x))+19.*Dice.y;
+    float2 middle=Heart.xy+Wind.xy*Heart.z;
+    // Keep the roll small. Its rounding would otherwise move with the camera and shake the mark.
+    float2 roll=frac(seed.xy+floor(beat)*float2(.754877666,.569840291));
+    key=middle+(frac(roll-middle/1500.)-.5)*1500.;
+}
+else
+{
+    beat=Sec*lerp(.34,.5,Dice.x)+7.*Dice.y;
+    float3 room=float3(2300.,2300.,620.);
+    float3 middle=Heart.xyz+float3(0.,0.,90.);
+    float3 roll=frac(seed+floor(beat)*float3(.819172513,.671043607,.549700478));
+    at=middle+(frac(roll-middle/room)-.5)*room;
+    key=at.xy+Wind.xy*at.z;
+}
+float turn=floor(beat);
+float age=beat-turn;
+
+// The first thing that a line of falling rain meets. An unread cell counts as a very high roof.
+int wrap=int(Grid.y)-1;
+float2 square=floor(key/Grid.x);
+int2 slot=int2(square)&int2(wrap,wrap);
+float4 texel=Cover.Load(int3(slot,0));
+float roof=dot(floor(texel.rg*255.+.5),float2(256.,1.))*Grid.w+Grid.z;
+
+if(kind<.5)
+{
+    // Thin threads fall right behind the wall and the heavy ones within a few steps of it.
+    if(length(at.xy-Ring.xy)-Ring.z<15.+430.*Dice.y*Dice.y)return gone;
+    float3 axis=normalize(float3(Wind.xy,-1.)*Wind.z-Rush.xyz);
+    float span=lerp(40.,106.,frac(7.31*Dice.x+3.17*Dice.y));
+    float3 tail=at-axis*span;
+    if(tail.z<roof+4.)return gone;
+    float3 head=lerp(tail,at,saturate((tail.z-roof)/max(tail.z-at.z,1.)));
+    if(min(length(head-Camera),length(tail-Camera))<Eye.w)return gone;
+    float3 spot=lerp(tail,head,Corner.y);
+    float3 sight=spot-Camera;
+    float3 side=cross(axis,sight);
+    side/=max(length(side),.001);
+    float wide=1.7*max(lerp(.26,.58,Dice.y),.72*length(sight)*Eye.y);
+    return spot+side*(Corner.x*wide)-Pos;
+}
+if(kind>3.5)
+{
+    // One brush stroke along the wind: a long swell that ends in a curl.
+    if(at.z<roof+55.||length(at.xy-Ring.xy)-Ring.z<320.)return gone;
+    float2 heading=normalize(Wind.xy);
+    float3 ahead=float3(heading,0.);
+    float3 across=float3(-heading.y,heading.x,0.);
+    float body=lerp(560.,1080.,Dice.y);
+    float coil=lerp(24.,44.,seed.x);
+    float3 path[2];
+    [unroll] for(int i=0;i<2;i++)
+    {
+        float s=Corner.y*(body+4.6*coil)+2.*i;
+        float run=min(s,body);
+        // The swell flattens out before the curl begins, so the two join without a corner.
+        float ease=1.-run/body;
+        ease=ease*ease*(3.-2.*ease);
+        float bend=max(0.,s-body)/coil;
+        float tight=coil*(1.-.11*bend);
+        path[i]=at+ahead*(run-.5*body+tight*sin(bend)+230.*age)
+            +across*(38.*ease*sin(.0071*run+6.2831853*seed.y))
+            +float3(0.,0.,21.*ease*sin(.0123*run+9.*seed.z)+tight*(1.-cos(bend)));
+    }
+    float3 sight=path[0]-Camera;
+    float3 side=cross(path[1]-path[0],sight);
+    side/=max(length(side),.001);
+    float taper=smoothstep(0.,.35,Corner.y)*(1.-.75*smoothstep(.72,1.,Corner.y));
+    float wide=max(lerp(1.,2.1,Dice.x)*taper,.8*length(sight)*Eye.y);
+    return path[0]+side*(Corner.x*wide)-Pos;
+}
+
+float3 foot;
+float3 up;
+float3 normal=float3(0.,0.,1.);
+float size;
+if(kind>2.5)
+{
+    // Drops breaking on the head and shoulders of the player in view.
+    if(Dice.x>=Hero.w)return gone;
+    float2 dart=frac(seed.xy+turn*float2(.754877666,.569840291));
+    float swing=6.2831853*dart.x;
+    float3 away=float3(cos(swing),sin(swing),0.);
+    float low=step(.36,dart.y);
+    foot=Hero.xyz+away*lerp(3.+6.*seed.z,15.+10.*seed.z,low)-float3(0.,0.,lerp(4.,37.+7.*seed.z,low));
+    up=normalize(.55*away+float3(0.,0.,1.));
+    size=lerp(4.5,7.5,seed.x);
+}
+else
+{
+    if(roof>Grid.z+65534.5*Grid.w)return gone;
+    float2 tilt=texel.ba*2.-1.;
+    normal=float3(tilt,sqrt(saturate(1.-dot(tilt,tilt))));
+    if(normal.z<.55)return gone;
+    // The height belongs to the middle of the cell. Follow the slope out from there. When the
+    // next cell is not where that slope leads there is an edge between them, so draw nothing.
+    float2 middle=(square+.5)*Grid.x;
+    float steep=max(normal.z-dot(tilt,Wind.xy),.2);
+    float2 lean=sign(key-middle);
+    int2 beside=int2(square+lean)&int2(wrap,wrap);
+    float4 other=Cover.Load(int3(beside,0));
+    float rise=dot(floor(other.rg*255.+.5),float2(256.,1.))*Grid.w+Grid.z-roof;
+    if(abs(rise+dot(tilt,lean)*Grid.x/steep)>24.)return gone;
+    roof-=dot(tilt,key-middle)/steep;
+    foot=float3(key-Wind.xy*roof,roof);
+    if(length(foot.xy-Ring.xy)-Ring.z<30.+400.*Dice.y)return gone;
+    up=normalize(normal+float3(0.,0.,.6));
+    size=lerp(6.5,11.,Dice.x);
+}
+float3 view=foot-Camera;
+float range=length(view);
+if(range<max(90.,Eye.w)||range>1250.)return gone;
+if(kind<1.5)
+{
+    float reach=1.25*lerp(2.5,lerp(9.,15.,Dice.y),sqrt(age));
+    float3 along=normalize(cross(normal,float3(0.,1.,0.)));
+    float3 over=cross(along,normal);
+    return foot+1.6*normal+along*(Corner.x*reach)+over*((2.*Corner.y-1.)*reach)-Pos;
+}
+float3 flank=cross(up,view);
+flank/=max(length(flank),.001);
+return foot+flank*(Corner.x*size)+up*((1.9*Corner.y-.1)*size)-Pos;
+
+//! Rain colour
+// Pixel shader for every mark. Unlit colour, then coverage.
+float kind=Chart.x;
+float range=max(distance(Pos,Camera),1.);
+float grain=range*Eye.y;
+float across=abs(Corner.x);
+float far=length(float2(Corner.x,2.*Corner.y-1.)*1.25);
+float blur=max(fwidth(far),.001);
+// The middle of the view stays quiet for the reticle and whatever stands behind it.
+float calm=lerp(Eye.z,1.,smoothstep(.07,.43,length((Screen-.5)*float2(Eye.x,1.))));
+// Sheets of heavier rain cross the ground with the wind.
+float sweep=dot(Pos.xy,normalize(Wind.xy));
+float gust=.74+.26*sin(.0031*sweep-2.6*Sec+.9*sin(.0013*sweep+.7*Sec));
+float3 ice=float3(.54,.74,1.16);
+float3 ink=float3(.05,.045,.18);
+float3 hue=ice;
+float alpha=0.;
+if(kind<.5)
+{
+    // A thread is never drawn thinner than a pixel. It gives up strength instead.
+    float thin=min(1.,lerp(.26,.58,Dice.y)/(.72*grain));
+    float3 reach=abs(Pos-Heart.xyz)/(.5*Box.xyz);
+    float rim=1.-smoothstep(.70,.98,max(reach.x,max(reach.y,reach.z)));
+    // One side is lit and the other is inked, so rain reads against snow as well as cloud.
+    hue=lerp(ink,ice*(.75+.55*Corner.y),smoothstep(-.55,.1,Corner.x));
+    alpha=.66*gust*thin*rim*(1.-smoothstep(.3,1.,across));
+    alpha*=smoothstep(0.,.5,Corner.y)*(1.-smoothstep(.95,1.,Corner.y));
+    alpha*=smoothstep(Eye.w,2.4*Eye.w+60.,range);
+}
+else if(kind<1.5)
+{
+    float age=frac(Sec*lerp(2.1,3.2,Dice.x)+19.*Dice.y);
+    float pen=lerp(.15,.05,age);
+    float mark=1.-smoothstep(pen,pen+blur,abs(far-1.+pen));
+    alpha=.46*mark*min(1.,2.2*pen/blur)*(1.-age)*(1.-smoothstep(650.,1250.,range));
+}
+else if(kind<3.5)
+{
+    float hit=step(2.5,kind);
+    float pace=lerp(lerp(2.1,3.2,Dice.x),lerp(2.9,4.3,Dice.x),hit);
+    float age=frac(Sec*pace+19.*Dice.y);
+    float soft=grain/lerp(lerp(6.5,11.,Dice.x),6.,hit);
+    float2 q=float2(Corner.x,1.9*Corner.y-.1);
+    float shed=0.;
+    // Four ticks of water thrown up from the contact, each drawn along its own arc.
+    [unroll] for(int i=0;i<4;i++)
+    {
+        float way=.5*(i-1.5)+.16*sin(40.*Dice.y+2.4*i);
+        float2 throwing=float2(1.15*way,3.7-1.9*abs(way));
+        float later=.82*age;
+        float sooner=max(0.,later-.13);
+        float2 b=float2(throwing.x*later,throwing.y*later-3.1*later*later);
+        float2 a=float2(throwing.x*sooner,throwing.y*sooner-3.1*sooner*sooner);
+        float2 ray=b-a;
+        float2 gap=q-a;
+        float t=saturate(dot(gap,ray)/max(dot(ray,ray),.00001));
+        float fat=lerp(.03,.085,t)*(1.-.5*age);
+        shed=max(shed,(1.-smoothstep(fat,fat+1.4*soft,length(gap-ray*t)))*min(1.,1.6*fat/soft));
+    }
+    alpha=lerp(.74,.5,hit)*shed*(1.-smoothstep(.45,.95,age))*(1.-smoothstep(750.,1250.,range));
+    hue=1.15*ice;
+}
+else
+{
+    // The stroke is drawn from its tail and lifts away behind the brush.
+    float front=1.75*frac(Sec*lerp(.34,.5,Dice.x)+7.*Dice.y);
+    float drawn=(1.-smoothstep(front-.07,front,Corner.y))*smoothstep(front-.8,front-.3,Corner.y);
+    alpha=.34*drawn*(1.-smoothstep(.25,1.,across));
+    alpha*=smoothstep(170.,430.,range)*(1.-smoothstep(1300.,2100.,range));
+    hue=float3(.60,.72,1.06);
+}
+float outside=length(Pos.xy-Ring.xy)-Ring.z;
+// The late translucency pass has no hardware depth test. Without this
+// a thread ABOVE a solid roof draws over everyone in the room below.
+// Compare per pixel so open windows and missing wall panels still work.
+// Water rings sit just off a surface and need a tighter fade than wind.
+float fade=(kind>.5 && kind<3.5)?1.25:6.;
+float visible=smoothstep(0.,fade,SurfaceDepth-DropDepth);
+return float4(hue,visible*saturate(alpha*calm*smoothstep(0.,60.,outside)));
+
+//! Storm air
+// Pixel shader for a box around the camera. It is drawn over everything solid and under the tide
+// wall. Each line of sight is measured only where it runs through open weather, so the safe
+// ground stays as clear as it ever was and shows the way back.
+float3 dir=-Sight;
+float2 heading=normalize(Wind.xy);
+float bound=min(Depth,6000000.)*length(Pos-Camera)/max(Plane,1.);
+
+// A slow field of gusts, carried on the wind.
+float2 q=3.4*dir.xy/(.55+abs(dir.z))-.32*Sec*heading;
+float2 cell=floor(q);
+float2 f=frac(q);
+f=f*f*(3.-2.*f);
+float4 dice=frac((cell.x+57.*cell.y+float4(0.,1.,57.,58.))*.1031);
+dice*=dice+33.33;
+dice=frac(dice*(dice+dice));
+float gust=lerp(lerp(dice.x,dice.y,f.x),lerp(dice.z,dice.w,f.x),f.y);
+
+// Haze lies under a low ceiling. Take out the stretch of it that crosses the calm.
+float reach=min(bound,9500./max(dir.z,.0001));
+float plan=max(dot(dir.xy,dir.xy),.0000002);
+float2 from=Camera.xy-Ring.xy;
+float away=length(from);
+float b=dot(from,dir.xy);
+float disc=b*b-plan*(away-Ring.z)*(away+Ring.z);
+float clear=0.;
+if(disc>0.)
+{
+    float root=sqrt(disc);
+    clear=max(0.,min(reach,(root-b)/plan)-max(0.,(-b-root)/plan));
+}
+float weather=max(0.,reach-clear);
+float fog=.66*(1.-exp(-.000062*weather*Wind.w*(.72+.56*gust)));
+float3 air=lerp(float3(.092,.098,.285),float3(.205,.185,.43),smoothstep(200.,9000.,clear));
+air*=.86+.3*gust;
+
+// A deck of cloud far above the ground, torn open over the safe circle.
+float3 sky=0.;
+float deck=0.;
+float lid=(30000.-Camera.z)/max(dir.z,.0001);
+[branch] if(dir.z>.012&&lid>0.&&bound>lid)
+{
+    float2 above=Camera.xy+dir.xy*lid;
+    float over=smoothstep(-2600.,3400.,length(above-Ring.xy)-Ring.z);
+    float2 p=above/15500.-.021*Sec*heading;
+    // Width of a pixel on the deck. Detail finer than this melts into its average.
+    float dab=lid*Eye.y/(15500.*dir.z);
+    float melt=dab;
+    float mass=0.;
+    float gain=.56;
+    [unroll] for(int i=0;i<3;i++)
+    {
+        cell=floor(p);
+        f=frac(p);
+        f=f*f*(3.-2.*f);
+        dice=frac((cell.x+57.*cell.y+float4(0.,1.,57.,58.))*.1031);
+        dice*=dice+33.33;
+        dice=frac(dice*(dice+dice));
+        float puff=lerp(lerp(dice.x,dice.y,f.x),lerp(dice.z,dice.w,f.x),f.y);
+        puff=lerp(puff,.5,smoothstep(.15,.6,melt));
+        mass+=gain*puff;
+        // Every octave is pushed about by the one before it, which rolls the billows over.
+        p=2.13*p+float2(1.7,-1.1)*puff+float2(11.3,4.7);
+        melt*=2.13;
+        gain*=.52;
+    }
+    float bulk=smoothstep(.33,.66,mass);
+    sky=lerp(float3(.048,.050,.160),float3(.205,.210,.470),bulk);
+    // Brushed contours, kin to the scales on the tide.
+    float width=.045+8.*dab;
+    float brush=1.-smoothstep(.4*width,width,abs(frac(7.*mass)-.5));
+    sky+=brush*(1.-smoothstep(.2,.5,width))*bulk*float3(.10,.135,.27);
+    // Evening light comes up through the opening and catches its edge.
+    sky+=4.*over*(1.-over)*(.4+.6*bulk)*float3(.34,.17,.25);
+    deck=.90*over*smoothstep(.012,.10,dir.z);
+}
+
+// Three rings of far rain, strung along the line it falls so they lean the same way as the near
+// rain from every side.
+float3 down=normalize(float3(Wind.xy,-1.));
+float3 ax=normalize(float3(down.y,-down.x,0.));
+float3 ay=cross(down,ax);
+float2 bearing=float2(dot(dir,ax),dot(dir,ay));
+float spread=max(length(bearing),.03);
+float swing=.159154943*atan2(bearing.y,bearing.x)+.5;
+float climb=-dot(dir,down)/spread;
+float rain=0.;
+[unroll] for(int j=0;j<3;j++)
+{
+    float radius=1250.*(1.+j*(.9+.35*j));
+    float count=floor(.31*radius);
+    float u=swing*count;
+    float column=floor(u);
+    float2 roll=frac(float2(.7548777,.5698403)*column+float2(.37,.71)*j);
+    float v=(climb*radius+(2300.+500.*roll.x)*Sec)/lerp(250.,430.,roll.y)+31.*roll.x;
+    float row=floor(v);
+    float pick=frac(17.31*roll.y+.618034*row);
+    float slip=.6*(frac(43.7*pick)-.5);
+    float trim=max(.028,.62*count*Eye.y/(6.2831853*spread));
+    float x=abs(u-column-.5-slip);
+    float strand=(1.-smoothstep(.4*trim,1.4*trim,x))*min(1.,.045/trim)*step(pick,.58);
+    float y=v-row;
+    strand*=smoothstep(0.,.05,y)*(1.-smoothstep(.09,.40,y));
+    float run=radius/spread;
+    float2 spot=Camera.xy+dir.xy*run;
+    strand*=smoothstep(0.,160.,bound-run)*smoothstep(0.,420.,length(spot-Ring.xy)-Ring.z);
+    rain+=strand*(.66-.13*j);
+}
+rain*=(.4+1.2*gust)*lerp(.15,1.,Open);
+rain*=lerp(Eye.z,1.,smoothstep(.08,.42,length((Screen-.5)*float2(Eye.x,1.))));
+float sheet=saturate(.30*rain);
+
+// Cloud first, then haze in front of it, then rain.
+float3 sum=sky*deck*(1.-fog)+air*fog;
+sum=lerp(sum,float3(.42,.55,.95),sheet);
+float cover=1.-(1.-deck)*(1.-fog)*(1.-sheet);
+return float4(sum/max(cover,.0001),cover*Ring.w);
+
+//! Lens water
+// Post process. Water on the glass, measured in heights of the screen. Returns xy to bend the
+// picture, z for ink and w for light. The middle of the view never has any.
+// Storm is strength, wetness, how far the wind blows to the right, and aspect.
+float2 size=float2(Storm.w,1.);
+float2 p=(Uv-.5)*size;
+float px=max(abs(ddy(Uv.y)),.0002);
+float2 square=abs(Uv-.5)*2.;
+square*=square;
+float edge=sqrt(sqrt(dot(square,square)));
+float4 water=float4(0.,0.,0.,0.);
+if(edge<.44||Storm.x*Storm.y<.002)return water;
+[unroll] for(int j=0;j<3;j++)
+{
+    float2 home;
+    float r;
+    if(j<2)
+    {
+        // Beads land at once, sit, slip a little and dry. Each keeps to its own square.
+        float pitch=(j==0)?.118:.047;
+        float2 shift=float2(3.7,9.1)*j;
+        // Two different rotations and a staggered origin break up rows
+        // of beads without any seams as the lens gets wetter.
+        float2 roll=j==0?float2(.94275,.33349):float2(.81849,-.57450);
+        float2 local=float2(dot(p,roll),dot(p,float2(-roll.y,roll.x)));
+        shift.x+=.47*floor(local.y/pitch+shift.y);
+        float2 cell=floor(local/pitch+shift);
+        float3 dice=frac(float3(cell.x,cell.y,cell.x+cell.y)*float3(.1031,.1130,.0973)+.37*j+.11);
+        dice+=dot(dice,dice.yzx+33.33);
+        dice=frac((dice.xxy+dice.yzz)*dice.zyx);
+        float beat=Sec*lerp(.15,.32,dice.x)*(1.+.6*j)+11.*dice.y;
+        float turn=floor(beat);
+        float age=beat-turn;
+        dice=frac(dice+turn*float3(.7548777,.5698403,.3819660));
+        float fat=lerp(.102,.229,dice.z*dice.z);
+        float2 seat=(dice.xy-.5)*(.82-2.*fat);
+        seat.y+=.12*(smoothstep(.5,1.,age)-.5);
+        float2 centre=(cell+.5+seat-shift)*pitch;
+        home=centre.x*roll+centre.y*float2(-roll.y,roll.x);
+        float2 place=abs(home/size)*2.;
+        place*=place;
+        float want=smoothstep(.60,1.02,sqrt(sqrt(dot(place,place))));
+        float live=step(frac(5.17*dice.x+3.31*dice.z),want*Storm.y*((j==0)?.52:.53));
+        live*=smoothstep(0.,.03,age)*(1.-smoothstep(.7,1.,age));
+        r=max(fat*pitch*sqrt(live),.00001);
+    }
+    else
+    {
+        // A few run down the sides, carried over by the wind, and leave a track.
+        float lane=(p.x-.22*Storm.z*p.y)/.15;
+        float column=floor(lane);
+        float tall=p.y/.7+frac(.7548777*column+.31);
+        float row=floor(tall);
+        float3 dice=frac(float3(column,row,column+row)*float3(.1031,.1130,.0973)+.83);
+        dice+=dot(dice,dice.yzx+33.33);
+        dice=frac((dice.xxy+dice.yzz)*dice.zyx);
+        float beat=Sec*lerp(.15,.26,dice.x)+9.*dice.y;
+        float turn=floor(beat);
+        float age=beat-turn;
+        dice=frac(dice+turn*float3(.7548777,.5698403,.3819660));
+        float want=smoothstep(.60,.95,.3*abs(column+.5)/size.x);
+        float live=step(frac(7.7*dice.x+dice.z),.55*want*Storm.y)*(1.-smoothstep(.86,1.,age));
+        // It sticks and slips, and wanders on the way.
+        float y=tall-row-.5;
+        float head=lerp(-.40,.36,saturate(age+.035*sin(25.*age+6.*dice.y)));
+        float2 path=float2(y,head);
+        path=.13*sin(9.*path+6.2831853*dice.z)+.05*sin(23.*path+12.5663706*dice.z);
+        float x=lane-column-.5-.3*(dice.x-.5);
+        float drop=.7*(y-head);
+        r=max(lerp(.010,.017,dice.y)*smoothstep(0.,.05,age)*live,.00001);
+        home=p-float2(.15*(x-path.y)+.22*Storm.z*drop,drop);
+        float trail=saturate((y+.40)/max(head+.40,.001));
+        float slim=r*lerp(.25,.62,trail);
+        float gap=.15*(x-path.x);
+        float track=step(y,head)*step(.0005,live)*trail;
+        track*=1.-smoothstep(max(slim-1.5*px,0.),slim,abs(gap));
+        water.x-=2.6*gap*track;
+        water.z=max(water.z,.22*track*smoothstep(.3,1.,abs(gap)/slim));
+        water.w+=.07*track;
+    }
+    // A drop shows the view upside down inside an inked rim, with one glint and light along
+    // its lower edge.
+    float2 q=(p-home)/r;
+    q.y*=(q.y<0.)?.80:1.05;
+    float d=length(q);
+    float soft=1.5*px/r;
+    float inside=1.-smoothstep(1.-soft,1.,d);
+    float rim=smoothstep(.66,.97,d);
+    float lit=smoothstep(.40,.84,d)*(1.-smoothstep(.84,1.,d))*saturate(.2+.9*q.y);
+    float glint=1.-smoothstep(.11,.16+soft,length((q+float2(.36,.40))*float2(1.,1.4)));
+    float4 bead=float4(.963*home-1.61*(p-home)-p,rim*(.414-.18*q.y),.19*lit+.57*glint);
+    water=lerp(water,bead,inside);
+}
+// Along the frame the wind keeps a film of water moving.
+float film=smoothstep(.86,1.17,edge)*Storm.y;
+float2 flow=float2(p.x-.35*Storm.z*p.y,p.y);
+float s1=sin(37.*flow.x+2.1*sin(11.*flow.y-2.3*Sec)+.7*Sec);
+float s2=sin(61.*flow.x-1.7*sin(17.*flow.y-3.1*Sec)+1.3);
+water.xy+=float2(s1+.6*s2,.5*s2)*(.0034*film);
+water.w+=.083*film*pow(saturate(.5+.5*s1*s2),4.);
+return float4(water.xy/size,water.zw)*Storm.x;
+
+//! Storm grade
+// Post process, on the finished picture. Neutral and warm tones move to ink, slate violet and
+// pale ice by their own brightness, so nothing that was lighter than its surroundings stops
+// being lighter. Strong colours are players, loot and signs, and keep most of themselves.
+float3 c=Shot.rgb;
+float luma=dot(c,float3(.299,.587,.114));
+float vivid=smoothstep(.28,.72,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));
+float3 cool=lerp(float3(.045,.050,.150),float3(.36,.40,.67),smoothstep(0.,.55,luma));
+cool=lerp(cool,float3(.86,.93,1.),smoothstep(.45,1.,luma));
+float2 square=abs(Uv-.5)*2.;
+square*=square;
+float edge=sqrt(sqrt(dot(square,square)));
+float hold=lerp(.49,.62,smoothstep(.35,1.05,edge))*(1.-.62*vivid);
+float3 graded=lerp(c,cool,hold)*lerp(1.,.90,smoothstep(.3,1.1,edge));
+graded=lerp(graded,float3(.055,.055,.190),saturate(Wet.z));
+graded+=float3(.62,.78,1.)*Wet.w;
+return lerp(c,saturate(graded),Storm.x);

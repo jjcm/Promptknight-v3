@@ -1,0 +1,38 @@
+float3 p=float3(Plane.xy,Height.x);
+float3 n=normalize(Axis);
+float3 v=normalize(Eye);
+float3 reflected=reflect(-v,n);
+float rim=pow(saturate(1.-dot(n,v)),3.);
+float metal=saturate(Plate.a*1.4);
+float3 base=Plate.rgb;
+float3 tint=lerp(base,float3(1.,1.,1.),.22);
+float epic=step(2.5,Grade);
+float crown=step(3.5,Grade);
+float3 light=base*(.15+.043*Grade+Glow*(3.1+.5*epic));
+float sine=sin(.29*p.x-p.z*.32+Sec*2.16);
+light+=rim*tint*(.16+.07*Grade);
+light+=metal*base*(.076+.102*epic)*(.5+.5*sine);
+if(Grade>1.5){
+    // Two curved bands in the reflected sky show the roundness of the barrel.
+    float horizon=reflected.z+.12*reflected.x;
+    float narrow=1.-smoothstep(.009,.071,abs(horizon-.24));
+    float wide=smoothstep(.33,.54,horizon)*(1.-smoothstep(.66,.94,horizon));
+    light+=metal*(base*(.13+.12*epic)*wide+tint*(.14+.24*crown)*narrow);
+}
+if(Grade>2.5){
+    float a=p.x*.77+p.z*.98+abs(p.y)*.55;
+    float slide=frac(Sec*(.347+.141*crown));
+    float turn=lerp(-58.,158.,slide);
+    float bandDist=abs(a-turn);
+    float trailing=abs(a-turn+7.);
+    float soft=exp2(-bandDist*bandDist*.009);
+    float flare=exp2(-bandDist*bandDist*.25)+.22*exp2(-trailing*trailing*1.34);
+    float3 gleam=lerp(float3(.84,.42,1.36),float3(1.5,.99,.42),crown);
+    light+=gleam*metal*(soft*.31+flare*(.43+1.44*crown));
+    // A warm, broad travelling reflection over the upper polished edges.
+    float skyline=abs(reflected.z-.54+.23*sin(Sec*2.43+p.x*.03));
+    float pulse=exp2(-skyline*skyline*29.);
+    light+=metal*crown*float3(1.,.79,.37)*pulse*(.24+.42*rim);
+    light+=pow(saturate(dot(reflected,normalize(float3(sin(Sec*3.45),cos(Sec*3.45),.64)))),32.)*gleam*.75*metal;
+}
+return light;

@@ -1,0 +1,226 @@
+# Play PromptKnight
+
+[Back to the game](../README.md) · [Character studio](Studio.md) · [Hit zones](Combat.md)
+
+**Play Solo** starts a 100-player round with 99 bots. You may see multiple rivals wearing the same skin. **Multiplayer** has up to eight human seats. Bots fill the remaining spots to reach 32 contestants. **Island practice** keeps the island to yourself.
+
+Watch nearby gliders. Bots favor entrances with fewer rivals, but several can still meet in the same house. [See the results from four paired rounds](../Proof/Validation/Island/Bots.json).
+
+[Follow Coral Pearl across four biomes](../Proof/Outing.html) in an earlier Solo recording against 31 bots. The automated pilot opens a chest 30 seconds in, wins eight fights and keeps the skin. Use a chapter or a point on the map to jump into the full recording. Follow the shrinking circle and the next safe area as the ground changes underfoot. [Storm Seeker’s trial](../Proof/Match.html) ends in second place with four eliminations. Choose Highlights to skip the six minutes spent waiting in the circle and watch the skin enter the Blender after the last fight. Both replays use automated controls and temporary profiles. Your locker stays separate.
+
+[Ride along with Spike Cap in Solo 100](../Proof/Spike.html). Jump between fights on the map, or follow the full 13m 57s match. This run used a test profile with automated controls and motion from the [parallel video trial](Production.md#spike-cap-on-fal-and-sabin). [The second round](../Proof/Encore.html) follows the same skin from the salt flats to a final duel in the orchard. The [54-second cut](../Proof/Play/Encore/Roving.mp4) keeps the camera in third person.
+
+[Follow a bot through its first doorway](../Proof/Solo.html#8179/319/23/10). Choose **Street view** to track a different bot or return to the whole island with **Esc**. The yellow box marks its planned chest. In eight recorded pairs, 719 of 792 bots armed themselves within 15 seconds of landing, up from 438 before the timer fix. These are automated matches on the same eight seeds. [Read the results](../Proof/Validation/Island/SoloOpening.json).
+
+[Frame times in Solo](../Proof/Validation/Island/Solo321.json) cover the first 20 seconds of fighting across six runs on an M2 Ultra. In 7,179 of 7,206 frames, Unreal stayed within 16.67 ms. The median was 10.41 ms, the 99th percentile was 14.45 ms and the slowest frame took 34.27 ms. These are offscreen development runs at 1600 × 900 with audio and VSync off. The measurements exclude startup, the drop and display presentation.
+
+In Solo, gliders start in groups of five or six over 18 towns and forts. Multiplayer uses 12 landing areas. Steer toward the other gliders for a quick fight or peel away to a quieter house. [Follow a 32-player opening](../Proof/Flights.html).
+
+### Pick a drop
+
+When the island is ready, the [map opens for eight seconds](../Proof/Validation/Online/Boarding.png). Click the island to select a drop point. Click again to move it or right-click to return to the assigned location. The map shows your party’s choices in different colours with a number for each player. The server finds dry ground nearby for invalid landings. Very close choices are spaced apart. You can still steer during the glide.
+
+Middle-click in the world to mark what you are looking at. Middle-click the open map to set a distant point. Each party member gets one [marker on the compass](../Proof/Validation/Online/SquadSignals.png) and [map](../Proof/Validation/Online/SquadsSharedMap.png). Only your party sees these signals. A squadmate’s username appears above them as they move from 32 to 42 metres away. Friends on opposing teams stay hidden.
+
+### Video settings
+
+**[Graphics preset](../Proof/Validation/Online/Display.png)** starts on **Quality**. Try **Balanced** to reduce shadow resolution, lighting and reflection costs. **Performance** also turns off screen-space reflections, ambient occlusion and depth of field. Render scale stays independent. On an M2 Ultra, Performance reduced median GPU time from 16.37 to 13.37 ms on one 1080p opening and from 18.37 to 13.69 ms on a second. A faster GPU pass can leave the CPU as the limit. [Per-pass measurements and conditions](../Proof/Validation/Timing/GPU/Metal.json) · [Frame comparison](../Proof/Validation/Timing/GPU/Comparison.csv)
+
+
+Under **Settings → Video settings**, choose [Fullscreen](../Proof/Island/Play/Display.png), [Borderless](../Proof/Island/Play/Borderless.png) or [Windowed](../Proof/Island/Play/Windowed.png). Borderless uses the desktop resolution. Try a lower render scale for smoother play without shrinking the window. The **3D target** shows the approximate number of pixels drawn for the scene. The menus stay at full resolution. Set a frame cap, toggle vertical sync or turn on [Show FPS](../Proof/Island/Play/Counter.png) for a small frame counter beside the minimap. Press **Apply**. When the [display confirmation](../Proof/Island/Play/Confirm.png) appears, choose **Keep** within 15 seconds or the previous settings will return.
+
+[Five launches in an isolated profile](../Proof/Validation/Island/Display322.json) passed 44 checks, including saving each mode, reloading the frame counter preference, manual undo and automatic reversion after 15.03 seconds. The test intercepted the physical mode switch. It leaves the Mac’s display untouched, so the monitor transition itself still needs a desktop playtest.
+
+For a 5120 × 1440 screen on an M2 Ultra, start at **90%**. Try **80%** to keep the 99th percentile under the 16.67 ms budget for 60 frames per second.
+
+| Render scale | 3D target | Median | 95th percentile | 99th percentile | Frames within 16.67 ms |
+|---:|---:|---:|---:|---:|---:|
+| 100% | 5120 × 1440 | 14.95 ms | 17.29 ms | 19.76 ms | 91.55% |
+| 90% | 4608 × 1296 | 13.64 ms | 15.20 ms | 16.93 ms | 98.96% |
+| 80% | 4096 × 1152 | 12.46 ms | 13.98 ms | 15.95 ms | 99.21% |
+| 70% | 3584 × 1008 | 11.27 ms | 13.08 ms | 15.30 ms | 99.29% |
+| 60% | 3072 × 864 | 10.90 ms | 12.56 ms | 14.60 ms | 99.46% |
+
+[All ten runs](../Proof/Validation/Island/Ultrawide322.json) use the same two Solo openings at each scale with Sol and 99 bots. Each row includes 2,402 measured frame intervals from the first 20 seconds of combat. The offscreen Unreal development build runs its simulation at a fixed 60 Hz. The table uses elapsed wall time and includes stalls. Audio and VSync were off. Startup, the drop and physical display presentation are excluded.
+
+## In a match
+
+| Input | Action |
+| --- | --- |
+| WASD | Steer during the drop, then move on foot |
+| Mouse | Look around |
+| Left mouse button | Fire or swing Tidebreaker. Hold for an automatic weapon or repeated swings. |
+| Right mouse button | Aim. The sniper has a tighter zoom. |
+| Left Shift / Left Option | Sprint while stamina lasts / walk |
+| Space | Jump, including during a slide. Keep holding while running at a ledge to pull yourself over it. Brake while driving. |
+| C or Left Control | Crouch. Tap while running to slide. A steep descent sustains the slide until the slope flattens. Steer with A and D or hold back to brake. |
+| E | Open a chest, pick up an item or enter or leave a vehicle |
+| X or 0 | Equip or put away Tidebreaker |
+| V | Take one quick swing, even with a gun equipped |
+| 1–5 | Select an acquired pistol, SMG, rifle, shotgun or sniper, in that order |
+| Q or mouse wheel | Cycle weapons |
+| R | Reload |
+| F or H | Use a healing tonic |
+| Middle mouse button | Place a party marker in the world or on the map |
+| M / hold Tab | Toggle the map / check the map briefly |
+| F1 / Esc | Open help / go back or open the match menu |
+
+Everyone lands with **Tidebreaker**. Every building has at least one chest at the start of a match. Look for gold light and listen for the [sustained choir](../Proof/Choir.mp4). [See the lock open up close](../Proof/Coffer.mp4) in a preview mixed with the two game cues. Press **E** to open one. Each contains a gun and one of three supplies — ammunition, a tonic or armour. Stand near each item and press **E** to pick it up. Even the Saltpop pistol comes from a chest. Mako fires fast at short range. Sunstreak is an automatic rifle. Conch fires eight pellets. Nightglass hits hard at long range. Each pellet checks the animated character surface independently.
+
+Armour adds 50 shield. Outside the circle the air turns violet and rain starts falling. Roofs shelter you from the rain, but the storm still damages health directly. It bypasses shields and ignores the character-size adjustment. Check **M** for the next safe area.
+
+After elimination, use **Space** to spectate and the arrows or wheel to change players. A committed trial goes back into the Blender if you quit or leave an unfinished match. Returning from the pre-match room leaves the trial available. Once a skin is won, future defeats never remove that ownership.
+
+## Getting around
+
+* On foot, run at 3.85 m/s. Hold **Shift** for up to 4.5 seconds at 6.95 m/s. The stamina bar appears above your shields. Take a breather on the ground to refill it. If you empty it, wait for the halfway mark before sprinting again.
+* Tap **C** or **Left Control** on a run to slide. [Try a recorded descent](../Proof/Hills.html#slide). Start after sprinting for extra distance. A downhill slide carries you as long as you keep descending at about 11° or steeper. Heading across a hill slows you down. Keep holding to stay crouched at the end. On steep ground the camera tips down during a slide and can start earlier if you sprint with the hammer out. If you stand up on the same steep slope, the camera eases back toward level as the ground flattens. It lifts around trees and closes in across rock ledges. [Watch the camera over a crest and through the landing](../Proof/Hills/Snowcap/ShoulderCam.mp4). Adjust your vertical look, aim or fire to take over. Switch off **Settings → Follow steep slopes** to keep full pitch control. [Watch the camera at three obstacles](../Proof/Hills/Snowcap/Outcrops.mp4). [Compare the two runs](../Proof/Chutes.html) or [see the camera on Sumi](../Proof/Chutes.html#sumi).
+* Run toward the wall and hold **Space**. The pull starts when your character finds a reachable edge with enough space to land. A wall extending above a balcony can block the grab. Try the open side or knock out a railing.
+* Press **E** to take a free seat in a [Dune Buggy](../Proof/Motors/Buggy.png) (one), [Tide Runner](../Proof/Motors/Runner.png) (two) or [Reef Rover](../Proof/Motors/Rover.png) (four). [Look inside a full Rover](../Proof/Motors/Cabin.png) or [compare the lighting before and after boarding](../Proof/Boarding.html#0/2). The first person drives. If the driver gets out, a passenger takes the wheel. Use **W** and **S** for forward and reverse, **A** and **D** to steer, **Space** to brake and **E** to get out. Check the vehicle's health beside the speedometer. After you stop on open ground, you can get right back in with **E**. Look for paired tire marks on soft ground. They fade after a few seconds. [Ride along from the chalet](../Proof/Hills.html#chalet) or [see how the driving camera handles low branches](../Proof/Canopy.mp4).
+* In [tight stairways and doorways](../Proof/Lookouts/Stairways.mp4), the view tucks around the hammer and under low ceilings. Watch for the balcony chest behind Paw Bell or the short headroom above Pixel Jet at 15 seconds.
+* [Amber pulses around the reticle](../Proof/Motors/Bearing.png) point to gunfire between roughly 26 and 300 metres away. A burst from one direction produces one marker. Up to four directions can show at once.
+* If the magazine runs dry, press **R** to reload. [Out of ammo](../Proof/Combat/Ammo.png) means the magazine and reserve are both empty. Switch weapons or press **X** to draw Tidebreaker.
+* Watch for a cyan flash on a shield hit and flying glass on a shield break. Red droplets mean a loss of health. When a bullet breaks through, the blue damage number shows what the shield absorbed and the second number shows health lost. On elimination a player drops their guns with their remaining ammunition and any unused Nectar. Press **E** on a landed drop to collect it.
+* Combine two copies of the same gun to gain [one tier above the better copy](Combat.md), even with a full ammo reserve. Each upgrade adds 8% of base damage and cuts base reload time by 5% and spread by 4%. [Count the lit bars](../Proof/Combat/Ammo.png) below its icon or check the name above the ammo count. Legendary guns accept extra rounds when you have room. [Compare all five tiers on Sumi](../Proof/Balance.html#sumi/rifle/legendary).
+* Footsteps change with the surface. Listen for a transition from turf to timber or tile to hear someone coming indoors.
+
+In [1,365 identical walks to upstairs chests](../Proof/Validation/Island/Indoor316.json), each character reached and opened every chest. In 0.3.15 the camera hid the character or lost all body samples on 248 walks. In 0.3.16 neither occurred. Of 684,567 frames, 72 still showed less than 10% of the sampled surface. This test measures framing at 30 fps in a 16∶9 view. Furniture can still block the view.
+
+[Watch Kiko cross a shield and wooden rail](../Proof/Motors/Kiko.mp4). Run at a ledge and hold **Space** to pull yourself up. A broad skin like [Buoy Bolt](../Proof/Grip.html#bolt) reaches around its torso and plants its gloves further apart. The adjustment only moves the visible skin and gear. It leaves the timing, jump height and ledge requirements alone. [Watch the five comparisons](../Proof/Grip/Grip.mp4).
+
+[Compare two landings at quarter speed](../Proof/Motors/Shoulder.mp4). The camera eases back after clearing the wall. Across [1,673 approaches](../Proof/Validation/Island/Rails318.json) in 0.3.18 it never asked to hide the player. These checks cover the player’s position inside the camera frame. Scenery can still block your view.
+
+[Compare the six crews](../Proof/Cabin.html#twins/both/162) in the Tide Runner and Reef Rover. Use **1–6** to switch groups and **←** or **→** to move a frame. The two pictures share a camera and steering input. Both cars are stationary. Watch how the inside wings fold, how Sumi gathers her tentacles, and where the dogs place their rear paws.
+
+[The cabin test](../Proof/Validation/Island/Cabin321.json) puts all 34 playable trials and five Meshy comparison rigs in each pair of seats, including two copies of the same skin. Of 10,647 seating combinations, 3,483 showed intersections on the earlier 52-frame test. The revised cabins passed the same test and a longer six-turn test with the riders at independent points in their animations. Thirty skins steer with their hands, paws, pincers or tentacles. The other nine use [two articulated arms](../Proof/Validation/Island/Clamps321.json) that follow the wheel. Their clamps and elbows also cleared the other riders.
+
+[Check the weapon mounts](../Proof/Mounts.html#dash_rifle_rear). The cuff moves with each character’s skin. Try [Spike Cap’s hammer](../Proof/Mounts.html#spike_hammer_rear) or [the beetle’s rifle](../Proof/Mounts.html#scarab_rifle_rear).
+
+[Step through a climb](../Proof/Climb.html#sumi) or [watch all nine clips](../Proof/Sections/Grip.mp4). The side-by-side viewer starts at the marked grip or landing. Use **←** and **→** to move a frame, **C** to return to contact, and **Space** to play. The two sides use the same skin, camera and clock. Try [Curl Crusher’s hands](../Proof/Climb.html#atlas) and [Dash’s first step](../Proof/Climb.html#dash).
+
+[Compare the old and new poses](../Proof/Sections.html#sumi/0/0/15/area). Select a skin and look at the same part of the arm or leg as it moves. The colored rings track how much of the original cross-section remains in projection. A small reading can point to pinching as the limb twists. A folded ring can overlap itself and give a small reading too. Check the silhouette in the [recorded course](../Proof/Travel.html#sumi/dash/119).
+
+## Exploring Lantern Shoals
+
+[Look under the Citadel clock](../Proof/Details.html#hour_gear), [inside the Drowned Coil](../Proof/Details.html#coil_jaws) and [through the Playhouse mask](../Proof/Details.html#mask_face).
+
+[Climb Barley Abbey](../Proof/Details.html#barley_waist) for a close look at the bell, or follow its rope down to the ground floor. Look up from the balcony at [Emberhall](../Proof/Details.html#fire_skirt) to see its corner lanterns. On the coast, the faceted beacon above [Opalguard](../Proof/Details.html#opal_approach) catches the light over the bridge.
+
+[Visit the orchid baths](../Proof/Details.html#spa_crown), [air mail hangar](../Proof/Details.html#flight_parcel) and [Nocturne hall](../Proof/Details.html#moonhall_gallery). Use **2** and **3** to zoom in on the metalwork, then drag the divider. Each panel still breaks away with its attached ornaments.
+
+[Explore 16 landmarks up close](../Proof/Landmarks.html#rain_brow). Drag to compare the two builds. Start with [the feathers at Rainspire](../Proof/Landmarks.html#rain_rays), [the Petal Warden](../Proof/Landmarks.html#petal_face) or [the telescope](../Proof/Landmarks.html#optic_scale).
+
+Choose **Island practice** in the solo lobby to explore with your selected skin. You start on foot with a melee tool. The island has real chests, breakable buildings and buggies. Practice has no rivals, wins or losses. Leaving keeps your trial intact.
+
+In practice, press **M** to open the map. Press **1–8** or click a fort to travel there. You can also click the map and choose **Travel to mark**. Under **Vehicles** on the [practice map](../Proof/Island/Play/Practice.png), choose **Buggy** for one seat, **Runner** for two or **Rover** for four. Each button takes you next to a parked vehicle of that type. Press **E** to get in, then press **E** again to step out before using fast travel. Choose **Storm** to try the rain without taking damage. Open the map and select it again to clear the sky. Use **Esc** to leave practice.
+
+[**Wall run**](../Proof/Motors/WallRun.mp4) lets you try a full Rover on your own. Press **M**, then **B** or choose **Wall run**. Three animated passengers have taken their seats. Press **E** and hold **W** straight ahead. The impact readout shows the speed into the wall, damage and whether the panel held. Brake with **Space**. Use the mouse to look around.
+
+Step out with **E** and choose **Wall run** again. If the wall is still standing, you get another run at it with its remaining health. Otherwise you go to the next intact wall. The first of four runs starts at Beacon Hill. All four use the same structures and impact rules as a match. You can restart practice to restore the island. [See the speeds and damage on each run](../Proof/Validation/Island/WallRun323.json). [Compare the broken boards at Beacon Hill](../Proof/Motors/Timber.jpg) or [check the six practice sessions](../Proof/Validation/Island/Practice323.json).
+
+[Frame times for the four wall runs](../Proof/Validation/Island/WallTime323.json) include the approach, impact and first 1.5 seconds after the wall breaks. At 5120 × 1440 on an M2 Ultra, 832 of 840 frames fit the 16.67 ms budget at native resolution. At 90% scale, 837 did. Both tests used the offscreen Unreal development build with sound and VSync off. They exclude map travel and display presentation.
+
+**Snowcap Pass** has two [practice shortcuts](../Proof/Hills/Snowcap/Map.png). Press **M**, then **9** for **Drive up**. Get into the buggy with **E**, hold **W** and brake with **Space** as you reach the crest. Step out with **E**. Press **M**, then **0** for **Slide down**. Hold **W** for a few strides, then tap **C** once. [Watch the route with the controls on screen](../Proof/Pass.html).
+
+Vehicles shift down on steep climbs. Keep **W** held to let it pull uphill. On a bank, **E** checks for safe footing beside the doors and around the bumpers. The driver steps out upright. [A fast, square impact](../Proof/Motors/Wall.mp4) can punch through a timber wall. A glancing blow does less damage. Masonry takes more than one hit. [Watch Kiko drive the same three lines before and after the change](../Proof/Hills/Snowcap/Shoulders.mp4).
+
+For a fresh **160 HP timber wall**, line up straight and aim for these speeds on the dashboard. The car’s capacity determines impact damage even if you drive alone. Hitting at an angle reduces the speed into the wall. At 70 km/h a Rover does 184 damage head-on but only 89 coming in at 45°.
+
+| Vehicle | Seats | Speed to aim for | Damage at top speed |
+| --- | ---: | ---: | ---: |
+| Dune Buggy | 1 | 73 km/h | 205 |
+| Tide Runner | 2 | 70 km/h | 226 |
+| Reef Rover | 4 | 66 km/h | 250 |
+
+You can rotate the view as you drive. The camera [moves under low beams](../Proof/Motors/Lintel.jpg) when you break through a wall. When you look forward in a full Rover, it looks down the aisle so the front seats are easier to see. The [camera test](../Proof/Validation/Island/Eaves322.json) checks head and torso positions against the actual remaining building trim. Fellow riders and flying splinters can still cross your view.
+
+[Explore the current island](../Proof/Lookouts.html) to plan a drop. A straight crossing takes roughly 13–15 minutes at a run. Looting and skirmishes take time, so check the closing tide before heading across the island.
+
+[Walk the 14 biome boundaries](../Proof/Walks.html) to get a sense of the terrain. Choose **Equal mix** and move one frame at a time to watch the two ground surfaces blend. The map follows your character. Unmute to hear the footsteps change. [Open the room guide](../Proof/Rooms.html) for routes to individual chest locations.
+
+For a first climb, go through the red gates at Pearl Keep. Turn past the painted screen, take the wooden stairs and follow the upper gallery. Each room has a fixed place for a chest. Every building starts with at least one chest. The server rolls a coin for each spot. If a building comes up empty, it chooses one of its rooms at random. Outdoor spots can be empty. Listen for the sustained choir near an unopened chest, even through a wall. Press **E** at an unopened chest.
+
+[See the destruction tests](../Proof/Island.html#workshop) for examples with a knight, octopus, corgi and other builds.
+
+To make a shortcut, walk up to a wall, aim at a panel and press **V**. A typical timber wall takes two swings. A window, frame, lantern and painting attached to that panel come down with it. Damage from gunfire counts toward the same total. Removing the last support can drop a floor and anything resting on it. Terrain and permanent paving stay in place.
+
+## Play with friends
+
+### Online
+
+1. Create a [PromptKnight account](https://promptknight.fun/signup) with a unique username, email and a password of at least six characters. You can start immediately. From **Multiplayer**, select **Sign in or create account**. Approve the code that matches your game in the browser. Use a separate account on each machine.
+2. In **Friends**, enter an exact username and press **Add friend**. The other player accepts the request, then accepts a party invitation. A party has one to four members. Solo players can queue for public games too.
+3. Pick a skin. Everyone except the leader selects **Ready up**. The leader selects **Find match**. To change a skin after joining the search, cancel or unready first.
+4. Wait for the game to fetch the other players’ skins. A player hosts the Unreal simulation and the service relays the packets. Everyone connects out to the service. The host must stay connected. Up to eight people can play at once and bots fill the remaining slots to 32.
+5. [Pick a drop](#pick-a-drop) and watch your party’s bearings. Friendly fire is off. After elimination you can spectate surviving teammates. Stay through the result to share the party placement. A winning team keeps its trial skins. Check [your stats](https://promptknight.fun/stats) for recorded results.
+
+The guest locker and each account have separate saves. Use **Multiplayer → My skins** to check generation progress. Sign out after leaving the party and finishing any pending saves. Internet play is for casual matches. The relay authenticates the participants and passes messages between them. A host still runs the simulation and reports results.
+
+### Local network
+
+1. Use the same build on each Mac on a trusted local network. Open **Multiplayer → Local network**. One player chooses **Host a Match** and shares the IPv4 address on the crew screen.
+2. The other players enter that address under **Join a Crew** and choose **Join**. The host uses Unreal's listen server on UDP port 7777. Allow local network access if macOS asks.
+3. Choose a skin. Let custom skins finish transferring. Each guest presses **Ready Up** and the host presses **Start Match**.
+4. Up to eight people can join, including the host. Bots fill the rest of the 32-player field. Return to the room to play another round or draw from the Blender.
+
+The host runs combat and resolves placements. A player's custom model, portrait and animation bundle travel to the other players in the room for rendering and hit detection. Only a machine creating a new skin needs the studio connection. Room play uses direct connections, with local profiles and no public account or matchmaking service. The host must stay connected.
+
+The crew counter shows how many people have joined out of eight. The line below **Start match** shows the number of bots and the total field. If someone leaves before the drop, the crew can restart the countdown. In a [three-person test](../Proof/Validation/Island/Crew.json), two people returned to the room after the third left during boarding. The next launch filled the field with 30 bots. The departing player kept their unused trial.
+
+[Watch the crew drive through Beacon Hill](../Proof/Convoy.html#1/all/201). Use **0** to see all four viewpoints, **1** to **4** to pick a rider, and the arrow keys to advance one frame. The Rover hits at 81 km/h and deals 250 damage to the outer timber panel. The speedometer drops when the panel breaks. Compare [the next round](../Proof/Convoy.html#2/all/201) after the winner keeps their skin and the other three players draw from the Blender.
+
+[The two drives](../Proof/Validation/Island/Convoy322.json) use four game processes on one Mac, each with its own automated player, locker and custom skin, plus 28 bots per match. The test places the car and players on the snow. Their controllers then board, accelerate and brake. Each outgoing connection has 24 ms of simulated delay, 6 ms of variation and 1% packet loss. All four clients verified that the panel stopped blocking the car. The silent captures align at the first frame each player saw it break. Each video runs at half speed.
+
+[The 0.3.25 multiplayer test](../Proof/Validation/Island/Crew325.json) passed all 783 checks across two matches using the packaged Development build on one Mac. Eight automated clients joined 24 bots. The host rendered the game and seven guests ran without graphics. Each match put four riders in a Rover and two in each Runner. All six driver handoffs succeeded. All eight clients agreed on the 2,839 panels destroyed in the first stress test and 2,858 in the second.
+
+Each connection added 55 ms of delay in each direction, 15 ms of jitter and 2% packet loss. Eight new profiles exchanged 646 MB of custom skins and reached the first countdown after 87.68 seconds. The rematch reused every skin and reached countdown in 1.47 seconds. [The earlier editor test](../Proof/Validation/Island/Crew323.json) took 98.26 and 1.44 seconds respectively. These are loopback tests with simulated network conditions.
+
+[Repeating the test without simulated delay or loss](../Proof/Validation/Island/CrewLocal322.json) took 47.01 seconds from the host entering the lobby to the first countdown. All eight clients reused the full set of skins on the rematch. It took 1.48 seconds to start the countdown again. These timings include scripted player joins on a single machine.
+
+The included skins are already on each Mac. A first-time guest needs to exchange custom skins. In an [earlier Mac timing comparison](../Proof/Validation/Island/Crew.json), eight games on one Mac exchanged 646 MB across 56 transfers. With simulated lag and 2% packet loss, the first countdown began after 86.5 seconds, down from 147 seconds. The rematch took 1.5 seconds. The host and each guest request precise timing from macOS during transfers and multiplayer rounds. The request ends when the room is idle. Your loading time depends on the network, the machines and the skins already in the local cache.
+
+## Lobby and locker
+
+The [red-plumed knight in the lobby](../Proof/Combat/Lobby.png) is Sol, the default for a new locker. Joining again keeps your last available selection. The [36-point pointer](../Proof/Combat/Pointer.png) changes colour over a control and while you press or drag. It hides when you aim.
+
+Press **A/D** or the arrows to change character. **L** opens the locker, **Tab** opens the Motion Lab and **B** draws a random skin. **Enter** starts solo play or performs the current ready action in a room. The default guest name is Rookie. Click the name to change it. Signed-in players use their account name.
+
+The locker distinguishes available trials from skins you have won. A Blender draw gives you a chance to earn a lost skin, including another player's shared trial. Drawing or inspecting a skin awards no ownership by itself.
+
+## Motion Lab
+
+Choose **Acts → Elimination** to watch the current character break apart. **Cracks**, [**Split**](../Proof/Combat/Breakaway.png) and **Scatter** pause the effect at three points. Drag to orbit, use comma and period to step, or click the rate to slow playback. [**Compare**](../Proof/Combat/BreakawayPair.png) holds two versions at the same instant. Switching on hit zones temporarily restores the intact model. This preview leaves the locker and match record untouched. [Inspect the five original characters](../Proof/Combat.html#shatter).
+
+**Travel** includes two slides, three ledge heights and a buggy. Choose a motion, then use the three time marks to pause on a catch, pull or foot plant. Press **1–5** for the slide with a gun or **X** for the hammer. Switching loadouts during a slide preserves the current frame. Use **G** to inspect the wheel or ledge and **R** to reset the camera.
+
+The [movement course](../Proof/Travel.html) shows the same actions in a match environment. Select two skins with **Compare** or choose **Match models** for the TRELLIS.2 and Meshy versions of one character. The reading switches from stamina to steering while driving. The cut at 5.3 seconds moves the test character from the deck to the parked buggy.
+
+Select a movement, an action, Tidebreaker or one of the five guns. The gameplay rehearsal combines changes of speed, orientation and equipment. The individual clips show the fitted performances.
+
+| Input | Action |
+| --- | --- |
+| A/D or arrows | Previous / next character |
+| Drag / wheel | Orbit / zoom |
+| Space | Pause or resume |
+| Comma / period | Step back or forward by 1/60 second |
+| 1–5 | Inspect a gun, retaining the selected action where available |
+| X or 0 | Inspect Tidebreaker, including both swings and moving attacks |
+| B | Compare local and Meshy models for the five original studies |
+| H | Show body and critical regions. Point at the model to test a hit. |
+| Q/E with zones on | Cycle the weapon used for the damage probe |
+| J | Show joints |
+| G | Cycle camera lenses in the single-character view |
+| V on Tidebreaker | Cycle through a free swing, four wall approaches, a doorway and floorboards |
+| V on Glide | Toggle the canopy |
+| V on Gameplay test | Switch to the next of eight 12-second rehearsals |
+| R | Reset camera |
+| F | Toggle the expanded stage |
+| Esc | Back |
+
+Press **X** and choose **First impact**. Press **V** to place a practice surface in front of the same character. The camera stays put as the target changes. The dotted center marks your aim. The brackets show the wall or floor orientation. Follow the gold arc to see the hammer extend and come back. The distance reads from the striking face to the surface. A green flash marks the damage window when they touch. Try the moving strike, switch characters with the arrows, or use **B** on Sol to compare the two versions in the same stance.
+
+In [**Motion Lab → Gear**](../Proof/Combat/MotionLab.png), select a weapon and use the five **Finish** swatches to compare factory paint, green enamel, blue steel, purple metalwork and polished gold. Drag to orbit it. Switch to **Reload** to see how the parts move. These choices apply only to the preview.
+
+Choose **Gameplay test** at the bottom of Gear or Acts. Press **V** or click the routine at the lower left to cycle through Match, Steep aim, Hillside, Quick swap, Glide to win, Strafe, Last stand and Cancel reload. You can scrub the sequence and see the same in-between poses when you go back. Quick swap changes the weapon on screen as each grip takes over. Last stand includes the glider release and elimination.
+
+Pick Sumi, choose the SMG and pause during a reload. Inspect the two working tentacles with the grip lens, advance a few frames, then turn on the hit regions. Switch to Dash to see how a harness replaces the hand grip. Open the [capture viewer](../Proof/Capture.html) to compare the rendered performance with the corresponding Sabin takes.

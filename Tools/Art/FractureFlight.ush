@@ -1,0 +1,14 @@
+// Each patch spins as a rigid piece. WPO is applied only once, in the
+// vertex shader. No skinning or per-frame vertex uploads during flight.
+if(Age>.88)return float3(0.,0.,0.);
+float3 offset=(Here-Centre)-pivot;
+float3 axis=normalize(hash*2.-1.+float3(.067,.077,.039));
+float angle=travel*(5.+hash.z*10.)*(hash.y>.5?1.:-1.);
+float sn,cs;
+sincos(angle,sn,cs);
+float3 rotation=offset*(cs-1.)+cross(axis,offset)*sn+axis*dot(axis,offset)*(1.-cs);
+float3 direction=normalize(pivot*.87-Strike*.21+axis*23.+float3(0.,0.,12.));
+direction.z=max(-.21,direction.z);
+float3 speed=direction*(176.+237.*hash.y)+float3(0.,0.,93.+121.*hash.x)+Carry;
+float3 move=speed*((1.-exp2(-3.7*travel))*.39)-float3(0.,0.,253.*travel*travel);
+return rotation+move;

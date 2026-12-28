@@ -1,0 +1,219 @@
+#include "NightFX.h"
+#include "NightTile.h"
+#include "NightRules.h"
+#include "ReefGeometry.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/Actor.h"
+
+using namespace Reef;
+
+TStatId UNightFX::GetStatId() const
+{
+    RETURN_QUICK_DECLARE_CYCLE_STAT(UNightFX,STATGROUP_Tickables);
+}
+void UNightFX::Clear()
+{
+    Imprints.Clear();
+    Combat.Reset();
+    if(Shards)Shards->ClearAllMeshSections();
+    if(Light)Light->ClearAllMeshSections();
+    Sprites.Reset();
+    if(Glass)Glass->ClearAllMeshSections();
+}
+void UNightFX::Deinitialize()
+{
+    Clear();
+    Glass=nullptr;
+    Shards=nullptr;
+    Light=nullptr;
+    Stage=nullptr;
+    Super::Deinitialize();
+}
+void UNightFX::Spark(V Point,V Velocity,C Hue,float Size,float Duration,float Trail,float Drag,float Gravity)
+{
+    if(Sprites.Num()>1600 || !FApp::CanEverRender())return;
+    Sprites.Add(FNightSpark{Point,Velocity,Hue,Size,Duration,0.f,Trail,Drag,Gravity});
+}
+void UNightFX::Burst(V Point,V Normal,int Count,uint32 Color,float Spread,float Size,float Life)
+{
+    for(int I=0;I<Count;++I)
+    {
+        V Delta=(Style.VRand()+Normal*.83)*Style.FRandRange(.35f,1.14f)*Spread;
+        Spark(Point+Delta*.018,Delta,Dye(Color,Style.FRandRange(.61,1)),Size*Style.FRandRange(.47,1.2),Life*Style.FRandRange(.68,1.41),.039,3.6,413);
+    }
+}
+void UNightFX::Shot(int Gun,int Tier,V From,V To,V Normal,int Seed,bool Solid,bool Hit)
+{
+    const uint32 Tint=Tier>0?NightRules::TierColor(Tier):NightRules::Color(Gun);
+    Style.Initialize(Seed);
+    const V Delta=To-From;
+    const V Aim=Delta.GetSafeNormal();
+    const bool Loud=Gun==NightRules::Shotgun || Gun==NightRules::Sniper;
+    const float Flash=Loud?13:8;
+    Spark(From,Aim*218.,Dye(Tier>0?Tint:0xffda77),Flash,.086,.043,2.,0.);
+    Spark(From+Aim*4.,Aim*541.,Dye(0xfff8bb),Flash*.6,.052,.027,1.,0.);
+    Burst(From,Aim,7,Tint,266,1.7,.133);
+    const float Time=.078f;
+    Spark(To,V::ZeroVector,Dye(Tint,.9),Loud?3.3:1.84,Time,0,0,0);
+    // A full bright segment fades to a narrow line. Encode its extent as a
+    // negative trail so the endpoints remain pinned as the light decays.
+    Spark(To,Delta,Dye(Tint,.89),Loud?2.35:1.12,Time,-1,0,0);
+    Spark(To,Delta,Dye(0xfffee8),Loud?1.2:.66,.056,-1,0,0);
+    if(Gun==NightRules::Shotgun)
+    {
+        for(int K=0;K<6;++K)
+        {
+            V Travel=Style.VRandCone(Aim,.048)*FMath::Min(2310.,Delta.Size());
+            Spark(From+Travel,Travel,Dye(Tier>0?Tint:0xffb091,.62f),.69,.07,-1,0,0);
+        }
+    }
+    if(Solid && !Hit)Burst(To+Normal*2.,Normal,10,0xffce7b,387,1.76,.29);
+}
+void UNightFX::Step(V P,V Heading,float Speed,const FString& Kind,int Side,float Scale,bool Accent)
+{
+    if(Imprints.Press(GetWorld(),P,Heading,Speed,Kind,Side,Scale))return;
+    if(!Accent || Speed<240 || Style.FRand()>.79)return;
+    bool Gentle=Kind==TEXT("ray") || Kind==TEXT("radial") || Kind==TEXT("hover") || Kind==TEXT("serpent");
+    Burst(P+V(0,0,5),V::UpVector,Gentle?4:3,Gentle?0x42d6e5:0xffecae,77.,1.8,.21);
+}
+void UNightFX::Slide(AActor& Rider,V At,V Travel,const FHitResult& Floor,float Strength)
+{
+    if(!Floor.bBlockingHit || Floor.bStartPenetrating || Strength<.01f)return;
+    const V Up=Floor.ImpactNormal;
+    if(Up.Z<.43)return;
+    const V Along=V::VectorPlaneProject(Travel.GetSafeNormal2D(),Up).GetSafeNormal();
+    if(Along.IsNearlyZero())return;
+    const V Across=Up^Along;
+    At=V::PointPlaneProject(At,V(Floor.ImpactPoint),Up)-Along*8.;
+    Strength*=FMath::Clamp(float(Travel.Size2D())/910.f,.12f,1.f);
+    const bool Open=Cast<UNightTile>(Floor.GetComponent())!=nullptr;
+    const float White=Open?Imprints.Glide(Rider,At,Along,Up,Strength):0.f;
+    if(White<0.f)return;
+    const auto Tint=FMath::Lerp(Dye(Open?0xe0b77e:0xfed087),Dye(0xd3f3ff),White);
+    for(int Sign:{-1,1})
+    {
+        if(Style.FRand()>Strength*(.43f+.48f*White))continue;
+        const V Side=Across*Sign;
+        const V Site=At+Side*Style.FRandRange(6.f,16.f)+Up*4.;
+        const V Velocity=Along*Style.FRandRange(-76.f,94.f)+Side*Style.FRandRange(32.f,127.f)+Up*Style.FRandRange(52.f,119.f);
+        FLinearColor Chip=Tint;
+        Chip.A=.43f+.28f*White;
+        Spark(Site,Velocity,Chip,Style.FRandRange(.87f,1.84f),.216f,.021f,2.5f,515.f);
+    }
+}
+void UNightFX::Land(V P)
+{
+    Burst(P+V(0,0,4),V::UpVector,16,0xffd780,164,4,.45);
+}
+void UNightFX::Celebrate(V At)
+{
+    for(int J=0;J<120;++J)
+    {
+        const double A=2*PI*Style.FRand();
+        V D(cos(A),sin(A),0);
+        V P=At+D*Style.FRandRange(24,64);
+        V Vel=D*Style.FRandRange(48,445)+V(0,0,Style.FRandRange(89,965));
+        C Tint=Dye(J%2?0xffde56:0xf8ffbe);
+        Spark(P,Vel,Tint,Style.FRandRange(2,6),Style.FRandRange(.45,3.4),.019,1.12,373);
+    }
+}
+void UNightFX::Tick(float Dt)
+{
+    if(!FApp::CanEverRender())return;
+    auto* W=GetWorld();
+    Imprints.Tick(W,Dt);
+    if((Sprites.IsEmpty() && !Combat.Live()) || W->bIsTearingDown)return;
+    auto* PC=W->GetFirstPlayerController();
+    if(!PC || !PC->PlayerCameraManager)return;
+    if(!IsValid(Glass))
+    {
+        Stage=W->SpawnActor<AActor>();
+        auto* Root=NewObject<USceneComponent>(Stage,NAME_None,RF_Transient);
+        Stage->SetRootComponent(Root);
+        Root->RegisterComponent();
+        Glass=Make<UProceduralMeshComponent>(Root);
+        Glass->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Glass->SetCastShadow(false);
+        Shards=Make<UProceduralMeshComponent>(Root);
+        Light=Make<UProceduralMeshComponent>(Root);
+        for(auto* Layer:{Shards.Get(),Light.Get()})
+        {
+            Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Layer->SetCastShadow(false);
+            Layer->SetReceivesDecals(false);
+            Layer->SetGenerateOverlapEvents(false);
+        }
+        Light->SetTranslucentSortPriority(2);
+    }
+    if(Combat.Live())Combat.Draw(W,Dt,Shards,Light);
+    if(Sprites.IsEmpty())return;
+    FReefMesh M;
+    const V Eye=PC->PlayerCameraManager->GetCameraLocation();
+    const FRotationMatrix Basis(PC->PlayerCameraManager->GetCameraRotation());
+    V Up=Basis.GetUnitAxis(EAxis::Z);
+    V Right=Basis.GetUnitAxis(EAxis::Y);
+    for(int K=Sprites.Num()-1;K>=0;--K)
+    {
+        auto& S=Sprites[K];
+        if(S.Age>S.Life){Sprites.RemoveAtSwap(K,1,EAllowShrinking::No);continue;}
+        const float Fade=1.f-S.Age/S.Life;
+        const bool Beam=S.Tail<0;
+        V P=S.At;
+        V D=Beam?S.V:S.V*S.Tail;
+        double Width=S.Width*(.38+.62*Fade);
+        double Meters=(P-Eye).Size()*.01;
+        if(!Beam)Width*=FMath::Lerp(.34,1.,FMath::SmoothStep(1.2,5.,Meters));
+        V Ax=Width*Up,Lat=Right*Width;
+        if(D.SizeSquared()>Width*Width)
+        {
+            V N=(D^(P-Eye)).GetSafeNormal();
+            if(!N.IsNearlyZero())Lat=N*Width;
+            Ax=D.GetSafeNormal()*Width;
+        }
+        C Color=S.Color;
+        Color.A*=Fade*(Beam?1.:FMath::Lerp(.24,1.,FMath::SmoothStep(1.5,5.4,Meters)));
+        auto Facet=[&](V A,V B,V C0,float A0,float A1,float A2)
+        {
+            int J=M.P.Num();
+            for(auto E:{TPair<V,float>{A,A0},TPair<V,float>{B,A1},TPair<V,float>{C0,A2}})
+            {
+                C Lit=Color;
+                Lit.A*=E.Value;
+                M.Vertex(E.Key,Up,FPaint(Lit));
+            }
+            M.Tri(J,J+1,J+2);
+        };
+        // A feathered core leaves the sight picture clear on a close hit.
+        if(Beam)
+        {
+            for(double Q:{-1.,1.})
+            {
+                V A=P-D,B=P;
+                Facet(A,A+Lat*Q,B,1,0,1);
+                Facet(A+Lat*Q,B+Lat*Q,B,0,0,1);
+            }
+        }
+        else
+        {
+            V Center=P-D*.21;
+            V A=P+Ax,B=P-D-Ax;
+            for(double Q:{-1.,1.})
+            {
+                V Tip=Center+Lat*Q;
+                Facet(A,Tip,Center,0,0,1);
+                Facet(B,Center,Tip,0,1,0);
+            }
+        }
+        if(!Beam)
+        {
+            S.At+=S.V*Dt;
+            S.V*=FMath::Exp(-S.Drag*Dt);
+            S.V.Z-=S.Gravity*Dt;
+        }
+        S.Age+=Dt;
+    }
+    if(!M.P.IsEmpty())M.Section(Glass,0,TEXT("Add"));
+    else Glass->ClearAllMeshSections();
+}

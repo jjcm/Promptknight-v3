@@ -1,0 +1,14 @@
+// Measured from the final contact in the frozen pose, in centimetres.
+// Launch times and trajectories must agree on both sides of a UV island.
+float tileId=floor(Fields.y);
+float seamWeight=saturate(2.*frac(Fields.y)-.5);
+float row=floor(tileId/64.);
+float2 location=(float2(tileId-64.*row,row)+.5)/float2(64.,Rows);
+float4 piece=Texture2DSampleLevel(Pivots,PivotsSampler,location,0.);
+float3 pivot=piece.x*Forward+piece.y*Right+piece.z*Up;
+float seed=piece.w;
+float3 hash=frac(float3(24.713,57.631,97.023)*seed+float3(.28,.92,.51));
+float reach=saturate(length(pivot-Strike)*InverseSpan);
+float launch=.129+.178*reach+.047*hash.z;
+float travel=max(0.,Age-launch);
+float flight=saturate(travel/(.29+.21*seed));

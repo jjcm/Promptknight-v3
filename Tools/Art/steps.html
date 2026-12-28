@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two steps or four? · PromptKnight</title>
+<link rel="icon" type="image/png" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Jet;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800;font-display:swap}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#090d21;--white:#f8fbff;--cold:#8ae8ff;--muted:#b7c4df;--lime:#d4ff3d;--line:#324668;--plane:#121c39;--peach:#ffb892}
+body{margin:0;background:radial-gradient(ellipse at 84% -180px,#21407b,transparent 760px),var(--bg);color:var(--white);font:400 15px/1.5 Reef,sans-serif}
+body>div{width:min(94%,1200px);margin:0 auto}
+a{color:var(--cold);text-decoration:none}
+a:hover{text-decoration:underline}
+nav,.brand,.links,.choices,.tabs,.deck,.controls,.shuttle,.rates,.tapes,.info,footer{display:flex;align-items:center;gap:16px}
+nav,footer,.deck,.choices{justify-content:space-between}
+nav,footer{padding:18px 0;font-size:14px;font-weight:bold}
+nav{border-bottom:1px solid var(--line)}
+.brand{color:white;font-size:16px;gap:9px}
+.brand img{width:34px;height:34px;object-fit:contain}
+main{padding-top:clamp(18px,3.2vw,40px)}
+h1,h2,b,p{margin:0}
+h1,h2,.stat b,.head,.track b{font-family:Jet,Impact,sans-serif;font-weight:800;text-transform:uppercase;line-height:1.02}
+h1{font-size:clamp(40px,6vw,72px);letter-spacing:-.025em}
+h2{font-size:clamp(26px,3.4vw,40px)}
+em{font-style:normal;color:var(--lime)}
+.deck p{color:var(--muted);max-width:50ch;margin-top:7px}
+#retries:not([hidden]){display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;color:var(--cold);font-size:14px}
+#retries button{background:var(--plane);color:var(--white);border:1px solid var(--line)}
+#retries button[aria-pressed=true]{background:var(--lime,#dbfb65);color:#09142b}
+.label,label,th,.keys,.kicker{font-weight:700;letter-spacing:.089em;text-transform:uppercase;font-size:11px;color:var(--cold)}
+.kicker{margin-bottom:5px;display:block}
+.stat{text-align:right;line-height:1.15;min-width:146px}
+.stat b{color:var(--lime);font-size:clamp(36px,5vw,62px);display:block}
+.stat small{color:var(--muted)}
+.choices{align-items:stretch;margin:23px 0 14px}
+.tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;flex:1}
+button,select{font:inherit;font-weight:700;background:var(--plane);color:var(--white);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover,select:hover{border-color:var(--cold)}
+button[aria-pressed="true"],button.active{background:var(--lime);color:var(--bg);border-color:transparent}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ffba66;outline-offset:2px}
+.tabs button[data-whole]{border-color:#669390}
+.tabs button{line-height:1.35;text-align:left;font-size:clamp(13px,1.6vw,16px);padding:9px 12px;overflow-wrap:anywhere}
+.tabs small{display:block;font-weight:400;font-size:.81em;opacity:.81}
+.chooser{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:190px}
+.chooser select{padding:5px 9px;max-width:100%;font-size:15px}
+.stage{background:#111b34;border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.tapes{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.track{display:flex;align-items:baseline;justify-content:space-between;gap:10px;color:var(--cold);padding:9px 17px;line-height:1}
+.track:nth-child(2){border-left:1px solid var(--line);color:var(--lime)}
+.track b{font-size:clamp(18px,2.2vw,26px)}
+.track span{font-size:14px;font-variant-numeric:tabular-nums}
+.films{background:#11192d;position:relative}
+.films:after{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;background:#10172c;pointer-events:none}
+video{display:block;aspect-ratio:32/9;width:100%;object-fit:contain;cursor:pointer}
+.controls{padding:13px 16px;gap:12px}
+.shuttle,.rates{gap:5px}
+.controls button{font-size:13px;padding:7px 10px;white-space:nowrap}
+#play{color:var(--bg);background:var(--white);min-width:82px}
+input{flex:1;min-width:60px;accent-color:var(--lime);cursor:pointer;margin:0}
+#count{font-variant-numeric:tabular-nums;min-width:78px;color:var(--muted);font-size:14px;text-align:center}
+#count strong{color:var(--white)}
+.info{margin:14px 0 22px;align-items:flex-start;justify-content:space-between;color:var(--muted)}
+#note{max-width:82ch}
+#note strong{color:white}
+#note .warn{color:var(--peach)}
+.keys{font-size:10px;min-width:fit-content}
+.details{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);padding:24px 0;gap:6%;border-top:1px solid var(--line)}
+.details p{color:var(--muted);font-size:14px;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;border-bottom:1px solid var(--line);padding:8px 0}
+th:first-child,td:first-child{text-align:left}
+td:nth-child(2){color:var(--cold)}
+td:last-child{color:var(--lime)}
+footer{border-top:1px solid var(--line);color:var(--muted);font-weight:400;font-size:13px}
+.error{color:var(--peach);padding:10px}
+@media(max-width:1110px){
+.choices{flex-direction:column;gap:9px}
+.chooser{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px}
+.chooser select{max-width:80%;flex:1}
+.controls{gap:8px;padding:10px}
+.details{gap:4%}
+.info{display:block}.keys{margin-top:8px}
+}
+@media(max-width:650px){
+body>div{width:92%}
+nav{padding:12px 0}.brand{font-size:14px;gap:4px}.brand img{width:27px;height:27px}
+.links a:first-child{display:none}
+body,nav{font-size:13px}
+.deck{display:block}.stat{margin-top:9px;display:flex;align-items:center;gap:9px;text-align:left}.stat b{font-size:27px}.stat small{font-size:13px}
+.tabs{grid-template-columns:1fr 1fr;grid-auto-flow:row;gap:5px}
+.tabs button{padding:7px 10px;font-size:14px}
+.tabs button:last-child:nth-child(odd){grid-column:span 2}
+.tabs small{display:inline;margin-left:6px;font-size:10px}
+.choices{margin:13px 0 10px}
+.track{gap:4px;padding:7px 9px}.track span{font-size:12px}
+.controls{display:grid;grid-template-columns:1fr auto;gap:8px 3px}
+.shuttle{order:3}.rates{order:4;justify-content:flex-end}
+.controls button{padding:6px 8px;font-size:12px}
+#play{min-width:64px}
+#count{justify-self:end}
+.details{grid-template-columns:1fr;gap:15px}
+footer{flex-wrap:wrap;gap:4px}
+.keys{display:none}
+}
+@media(max-width:385px){.tabs small{display:block;margin-left:0}.track span{font-size:11px}.track b{font-size:16px}.controls button{padding:5px 6px}}
+</style>
+</head>
+<body>
+<div>
+<nav><a class="brand" href="index.html"><img src="../Content/Ink/Brand.png" alt="">PromptKnight</a>
+<div class="links"><a id="watch" href="Validation/Timing/Steps/Runtime.mp4">▶ In Unreal</a><a href="Capture.html">Capture library</a><a href="Production.html#course">Production clock ↗</a></div></nav>
+<main>
+<div class="deck">
+<div><span class="kicker">Sabin · Motion study</span><h1>Two steps <em>or four?</em></h1>
+<p>Compare the same motion prompt at two render speeds. Watch the paws land, the arms turn or the hammer change direction.</p></div>
+<div class="stat"><b id="savings"></b><small id="summary"></small></div>
+</div>
+<div class="choices">
+<div class="tabs" id="cast" role="group" aria-label="Choose a character"></div>
+<div class="chooser"><label for="take">Take</label><select id="take"></select></div>
+</div>
+<div id="retries" hidden><button id="retry" type="button" aria-pressed="false">Compare the retake</button><span id="retryTip"></span></div>
+<section class="stage" aria-label="Synchronized H3 comparison">
+<div class="tapes"><div class="track"><b id="leftShot">4 steps</b><span id="orig"></span></div><div class="track"><b id="rightShot">2 steps</b><span id="fast"></span></div></div>
+<div class="films"><video muted playsinline loop preload="auto" id="clip" aria-label="Four steps on the left and two on the right"></video></div>
+<div id="failure" class="error" hidden>Couldn’t load the comparison. <a id="direct">Open the video</a></div>
+<div class="controls">
+<div class="shuttle"><button id="play" aria-label="Play or pause">▶ Play</button><button id="prev" aria-label="Previous frame">←</button><button id="next" aria-label="Next frame">→</button></div>
+<input type="range" id="scrub" min="0" max="123" value="0" step="1" aria-label="Frame">
+<div id="count"><strong id="frame">001</strong> / 124</div>
+<div class="rates" role="group" aria-label="Playback speed"><button data-speed=".25">¼×</button><button data-speed=".5">½×</button><button data-speed="1">1×</button></div>
+</div>
+</section>
+<div class="info"><p id="note" aria-live="polite"></p><div class="keys">Space to play &nbsp; / &nbsp; ← → to step</div></div>
+<div class="details">
+<div><span class="kicker" id="mode"></span><h2 id="results"></h2>
+<p id="where"></p><p id="redoStats" hidden></p>
+<p id="wider" hidden><b>One extra close-up</b> · <a id="alternate">Watch the wider take ↗</a> · <a id="retained">Warm retry ↗</a><br><span id="reason"></span></p><p>These are motion references. Colored joint marks help the tracker recover the pose. The game uses the finished skin. Both views use the same actor, reference, prompt and seed.</p>
+<p><a id="screen" href="Validation/Timing/Steps/Runtime.mp4">▶ Watch Honey Hare in Unreal · 24 s</a> &nbsp; <a id="raw" href="Validation/Timing/Steps/Study.json">Inspect measurements ↗</a></p></div>
+<div><table><thead><tr><th>Measure</th><th>4 steps</th><th>2 steps</th></tr></thead><tbody id="facts"></tbody></table>
+<p>Fit error uses the less accurate view’s median distance between tracked and projected points. Smaller is better. A close fit can still look unnatural in motion.</p></div>
+</div>
+</main>
+<footer><span>1× RTX PRO 6000 Blackwell &nbsp;·&nbsp; 24 fps &nbsp;·&nbsp; 124 frames per film</span><a href="Production.html">Explore the full budget ↗</a></footer>
+</div>
+<script>
+const DATA=__STUDY__
+
+const $=id=>document.getElementById(id)
+const base='Validation/Timing/Steps/',film=$('clip'),scrub=$('scrub')
+const names={skid:'Slide',steer:'Driving',clamber:'Mantle',swing:'Hammer strike',smg:'SMG',blink:'Blink',cheer:'Cheer',glance:'Glance',breath:'Breath'}
+const title=s=>names[s]||s.replaceAll('_',' ').replace(/^./,x=>x.toUpperCase()).replace('smg','SMG')
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+let active,rate=1,wish=!reduced,current=0,initial=0
+function timer(n){
+ const value=Math.round(n)
+ return Math.floor(value/60)+'m '+String(value%60).padStart(2,'0')+'s'
+}
+function jump(i){
+ current=Math.max(0,Math.min(123,i))
+ scrub.value=current
+ $('frame').textContent=String(current+1).padStart(3,'0')
+}
+function seek(i){
+ wish=false
+ film.pause()
+ jump(i)
+ if(film.readyState)film.currentTime=(current+.2)/24
+ else initial=current
+}
+function frame(){
+ if(!film.paused)jump(Math.floor(film.currentTime*24+.00001))
+ requestAnimationFrame(frame)
+}
+function toggle(){
+ wish=film.paused
+ if(wish)film.play().catch(()=>{})
+ else film.pause()
+}
+function updateSpeed(v) {
+ rate=v
+ film.playbackRate=v
+ document.querySelectorAll('[data-speed]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.speed)===v))
+}
+function openTake(study,slug,frameIndex=0,retry=false){
+ active=study
+ const take=study.rows.find(t=>t.name===slug)||study.rows.find(t=>t.name===study.default)||study.rows[0]
+ const full=!!study.summary,group=study.summary||DATA.pilot
+ const finished=DATA.studies.find(s=>s.role===study.role&&s.runtime)||DATA.studies.find(s=>s.runtime)
+ if(finished){
+   $('watch').href=$('screen').href=base+finished.runtime
+   $('screen').textContent='▶ Watch '+finished.title+' in Unreal · 24 s'
+ }
+ const w=study.wide
+ $('wider').hidden=!w
+ if(w){
+   $('alternate').href=base+w.file
+   $('retained').href=base+w.file.replace('Watch.mp4','Warm.json')
+   const pct=x=>(100*x).toFixed(1)+'%'
+   $('reason').textContent='The eye tracker accepted '+pct(w.original)+' of the glance frames, below its 66% threshold. The wider view reached '+pct(w.retry)+'. '+(w.used?'The final animation uses the wider shot. ':'Only the accepted original takes were used. ')+'It cost '+w.render.toFixed(1)+' s to render or '+timer(w.elapsed)+' with a cold start. Cue preparation and eye fitting added another '+w.cpu.toFixed(1)+' s by median. A second run on a retained worker took '+w.retained.toFixed(1)+' s including review. This extra take is outside the '+study.rows.length+' pairs.'
+ }
+ const a=group.baseline,b=group.candidate
+ document.querySelectorAll('#cast button').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.key===study.id))
+ $('take').replaceChildren(...study.rows.map(t=>new Option(title(t.name),t.name)))
+ $('take').value=take.name
+ const change=study.retakes?.clips[take.name]
+ const review=!!change&&retry
+ const clip=review?change.file:take.file
+ $('leftShot').textContent=review?'First':'4 steps'
+ $('rightShot').textContent=review?'Retake':'2 steps'
+ $('retries').hidden=!change
+ $('retry').setAttribute('aria-pressed',String(review))
+ $('retry').textContent=review?'Back to 4 vs 2 steps':'Compare the retake'
+ $('retryTip').textContent=review?'Both use two steps. The Unreal skin uses the version on the right.':'This motion was filmed again before export.'
+ $('retry').onclick=()=>openTake(study,take.name,current,!review)
+ $('redoStats').hidden=!study.retakes
+ if(study.retakes){
+   const x=study.retakes
+   $('redoStats').textContent=(x.count===1?'One extra render took ':x.count+' extra renders took ')+x.render.toFixed(1)+' s. Review and filming the replacements took '+timer(x.review)+' on one GPU, including startup. '+(x.count===1?'See the retake under ':'See the retakes under ')+Object.keys(x.clips).map(title).join(', ')+'.'
+ }
+ $('orig').textContent=(review?take.trial:take.original).seconds.toFixed(1)+' s'
+ $('fast').textContent=(review?change:take.trial).seconds.toFixed(1)+' s'
+ $('savings').textContent=group.saving.toFixed(1)+'% less'
+ $('summary').textContent='render time across '+a.shots+' pairs'
+ $('mode').textContent=full?'Full session · '+study.title:'Pilot · Four characters'
+ $('results').textContent=timer(a.seconds)+' → '+timer(b.seconds)
+ const status=study.recoveredTakes?'The first pass timed out. We verified and reused '+study.recoveredTakes+' takes, then filmed the remaining '+(a.shots-study.recoveredTakes)+'. ':full?'The '+a.shots+' new takes took '+timer(study.filming)+' with loading and shutdown. ':'The pilot includes 32 body films and three eye close-ups. '
+ $('where').textContent='One GPU rendered each set in sequence. '+status+'The comparison above counts rendering alone. It excludes model startup, skin creation and motion processing.'
+ const measures=[['Median render',x=>x.medianSeconds.toFixed(1)+' s'],['Longest render',x=>x.maxSeconds.toFixed(1)+' s'],['Fit error, median',x=>x.medianResidualPx.toFixed(2)+' px'],['Camera flags',x=>x.flagged],['Fit errors',x=>x.errors],['Clear strikes',x=>x.hammerStrikes]]
+ $('facts').replaceChildren(...measures.map(([label,fn])=>{
+  const row=document.createElement('tr')
+  for(const value of [label,fn(a),fn(b)])row.insertCell().textContent=value
+  return row
+ }))
+ const info=take.fits
+ let line=''
+ if(!info)line='This close-up has no body tracking score. Compare the eyelids and the image stability.'
+ else if(info.candidate.error||info.baseline.error)line='One fit failed verification. Inspect the motion before using this take.'
+ else{
+  const left=info.baseline,right=info.candidate
+  const px=x=>Math.max(...x.residualPx).toFixed(2)
+  line='Fit error went from '+px(left)+' to '+px(right)+' px. '
+  if(right.hammer)line+=right.hammer.passes?'The two-step strikes passed the grip and clearance checks.':'The two-step hammer movement needs review.'
+  else if(right.stunt)line+='The central pose falls at frame '+(left.stunt.window[1]+1)+' on the left and '+(right.stunt.window[1]+1)+' on the right.'
+  else if(right.camera?.suspect)line+='The two-step take triggered a camera check.'
+  else if(right.lowConfidenceFrames)line+=right.lowConfidenceFrames+' frames had low tracker confidence.'
+  else line+='All 124 frames cleared the tracking confidence threshold.'
+ }
+ if(review){
+   line=change.strikes?'The first take missed the hammer strike. The retake passed with '+change.strikes+' clean strike'+(change.strikes===1?'.':'s.'):
+     'The camera score fell from '+change.first.toFixed(1)+' to '+change.final.toFixed(1)+' after '+change.attempts.length+' retake'+(change.attempts.length===1?'.':'s.')+' Lower is better.'
+ }
+ const head=document.createElement('strong')
+ head.textContent=study.title+' · '+title(take.name)+'   '
+ if(!review&&(info?.candidate.error||info?.candidate.camera?.suspect||info?.candidate.hammer?.passes===false))head.className='warn'
+ $('note').replaceChildren(head,document.createTextNode(' '+line))
+ $('failure').hidden=true
+ $('direct').href=base+clip
+ film.setAttribute('aria-label',study.title+' '+title(take.name)+(review?'. First shot on the left and selected retake on the right.':'. Four steps on the left and two on the right.'))
+ initial=Math.max(0,Math.min(123,frameIndex))
+ jump(initial)
+ film.src=base+clip
+ film.defaultPlaybackRate=rate
+ film.load()
+ history.replaceState(null,'','#'+study.id+'/'+take.name+(review?'/'+(initial+1)+'/retry':''))
+}
+film.addEventListener('loadedmetadata',()=>{
+ film.playbackRate=rate
+ if(initial)film.currentTime=(initial+.2)/24
+ if(wish)film.play().catch(()=>{})
+})
+film.addEventListener('error',()=>{$('failure').hidden=false})
+film.addEventListener('pause',()=>{$('play').textContent='▶ Play'})
+film.addEventListener('play',()=>{$('play').textContent='Ⅱ Pause'})
+film.addEventListener('click',toggle)
+$('play').onclick=toggle
+$('prev').onclick=()=>seek(current-1)
+$('next').onclick=()=>seek(current+1)
+scrub.oninput=()=>seek(Number(scrub.value))
+$('take').onchange=e=>openTake(active,e.target.value)
+document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>updateSpeed(Number(b.dataset.speed)))
+for(const item of DATA.studies){
+ const btn=document.createElement('button')
+ btn.dataset.key=item.id
+ const tag=document.createElement('small')
+ tag.textContent=item.summary?item.rows.length+' takes':'Pilot · '+item.rig
+ if(item.summary)btn.dataset.whole='true'
+ btn.append(item.title,tag)
+ btn.onclick=()=>openTake(item,item.default)
+ $('cast').append(btn)
+}
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||e.target.matches('select,input,[contenteditable]'))return
+ if(e.key===' '&&!e.target.matches('button,a')){e.preventDefault();toggle()}
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){
+  e.preventDefault()
+  seek(current+(e.key==='ArrowLeft'?-1:1))
+ }
+})
+function route(){
+ let [key,take,index,view]=location.hash.slice(1).split('/')
+ const study=DATA.studies.find(x=>x.id===key)||DATA.studies[0]
+ if(index!==undefined)wish=false
+ openTake(study,take,Math.trunc(Number(index)) - 1 || 0,view==='retry')
+}
+window.addEventListener('hashchange',route)
+updateSpeed(1)
+route()
+frame()
+</script>
+</body>
+</html>

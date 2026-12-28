@@ -1,0 +1,186 @@
+// Lagoon, reef and open sea. One packed map supplies every wave: slope in xy,
+// height in z, and in w a cell network that falls to zero along its seams.
+// Shore.x is optical depth: 0 on the beach, .42 over the shelf, 1 past the reef.
+// Shore.y is the surveyed depth of water over the sand, reaching 1 at 184 cm.
+// ZoomSky above zero is the harbor menu, which keeps its own palette and tints.
+float harbor=saturate(ZoomSky);
+float2 here=Pos.xy;
+float shoal=Shore.y;
+float range=distance(Pos,Camera);
+float dist=smoothstep(5500.,64500.,range);
+float fine=1./(1.+7e-9*range*range);
+float broad=1./(1.+4e-10*range*range);
+float tame=saturate(.3+5.*abs(Eye.z));
+// Take derivatives here, ahead of the branches.
+float2 spanX=ddx(here),spanY=ddy(here);
+float grain=3.5*fwidth(shoal);
+
+// The breeze ruffles broad patches and leaves glassy lanes between them.
+float paw=sin(dot(here,float2(.00021,.00034))+.047*Sec+1.7*sin(dot(here,float2(-.00039,.00017))-.021*Sec));
+float gust=.5+broad*(.28*paw+.22*sin(dot(here,float2(.00052,-.00027))-.038*Sec+1.3*paw));
+
+// Four headings and four unrelated sizes hide the tile. Longer waves run faster.
+// Small waves settle with distance and at grazing angles. The swell carries on.
+float2x2 turnA=float2x2(.9613,.2756,-.2756,.9613);
+float2x2 turnB=float2x2(.7986,-.6018,.6018,.7986);
+float2x2 turnC=float2x2(.3584,.9336,-.9336,.3584);
+float2x2 turnD=float2x2(.9925,-.1219,.1219,.9925);
+float soften=.2+1.1*(1.-tame);
+float4 a=Texture2DSampleBias(Waves,WavesSampler,mul(turnA,here)*.000427+Sec*float2(.0265,.0061),soften);
+float4 b=Texture2DSampleBias(Waves,WavesSampler,mul(turnB,here)*.000694+Sec*float2(.0333,-.0092),soften);
+float4 c=Texture2DSampleBias(Waves,WavesSampler,mul(turnC,here)*.001786+Sec*float2(-.0474,.0287),soften);
+float2 wander=2600.*sin(here.yx*float2(.00009,.00011)+float2(.7,-1.1))+200.*(a.xy-.5);
+float4 d=Texture2DSample(Waves,WavesSampler,mul(turnD,here+wander)*.00011+Sec*float2(.0139,.0021));
+float2 slope=fine*tame*(.7+.6*gust)*(.43*mul(a.xy-.5,turnA)+.34*mul(b.xy-.5,turnB)+.22*mul(c.xy-.5,turnC))
+            +.4*broad*(.5+.5*tame)*mul(d.xy-.5,turnD);
+float lift=fine*(.6*a.z+.4*b.z-.5)+.8*broad*(d.z-.5);
+
+// Start from open sea, with a few flecks of white where the breeze is up.
+float3 under=float3(.006,.172,.166);
+float3 sun=float3(.76647,-.62067,.16524);
+float lace=c.w+.3*b.w;
+float cover=.3*fine*smoothstep(.22,.42,lift)*smoothstep(.5,.85,gust);
+float face=0.,melt=0.,film=1.;
+[branch] if(ZoomSky>0.)
+{
+    float depth=saturate(Shore.x+.2*lift);
+    under=lerp(lerp(float3(.022,.663,.581),float3(.013,.239,.394),depth),
+               lerp(float3(.035,.148,.321),float3(.021,.065,.186),depth),smoothstep(.12,.86,depth));
+    float seam=.32*(1.-smoothstep(.012,.071,a.w+.36*b.w));
+    float vein=.24*(1.-smoothstep(.006,.03,abs(a.w-.08)+.03*abs(b.z-.5)));
+    under*=1.+(seam+vein)*(1.-depth);
+    under+=float3(.12,.176,.15)*(1.-depth)*smoothstep(-.07,.26,lift);
+    // Put the sun exactly where the widened sky draws it.
+    float high=.16524/(1.+ZoomSky);
+    float heading=(frac(.8333333-Turn)-.5)*6.2831853/(1.+ZoomSky)-2.77507351;
+    sun=float3(float2(cos(heading),sin(heading))*sqrt(1.-high*high),high);
+    cover=0.;
+}
+else
+{
+    [branch] if(Shore.x<1.)
+    {
+        // Swell meets the beach in uneven sets. Its phase rides on the surveyed
+        // depth, so each front bends around the real waterline, topples and
+        // trails its own lace.
+        float reach=sin(dot(here,float2(.00093,.00061)))+sin(dot(here,float2(-.00047,.00131))+1.9);
+        float beat=.165*Sec+.62*reach+.35*d.z+.1*a.z;
+        float roll=beat+2.7*shoal;
+        float behind=frac(roll);
+        float might=.5+.5*sin(2.4*floor(roll+.3)+1.1*reach);
+        face=smoothstep(.66,.93,behind)*(1.-smoothstep(.93,1.,behind))*(1.-smoothstep(.5,1.,shoal))*(.4+.6*might);
+        slope*=.45+.55*smoothstep(0.,.35,shoal);
+        slope-=here*(.2*face/max(length(here),1.));
+        float wake=saturate(1.-1.42*behind);
+        wake*=(.3+.7*wake)*smoothstep(0.,.05+grain,behind);
+        float fall=wake*(.35+1.15*might)*(1.-smoothstep(.2,.64-.18*fine,shoal));
+        // The last of each wave climbs the sand, then drains to lace before the next.
+        // The survey has a post every 750 cm and stops at zero ashore, so a beach keeps
+        // up to .12 of shoal at its true waterline. The brim rests outside that error.
+        // Any tighter and the surf line breaks into chips one post long.
+        float late=frac(beat);
+        float climb=smoothstep(0.,.22,late)*(1.-late);
+        float brim=.15+.11*climb;
+        float wash=1.-smoothstep(brim-.06,brim+.05,shoal+.2*(lace-.25));
+        cover=max(cover,max(fall,(.8+.45*climb)*wash));
+        // Lace too small to resolve becomes a soft tint of the same weight.
+        melt=.2*(1.-fine*tame)*(1.-shoal);
+        // The last hand's breadth of water is too thin to hold a mirror.
+        film=.4+.6*smoothstep(0.,.16,shoal);
+
+        // Follow the refracted view down to the sand. Caustics and coral lie there
+        // and slide beneath the surface as the camera moves. From the air the fine
+        // net gives way to the broad one, which is still wide enough to resolve.
+        float2 ray=Eye.xy*(.7519/sqrt(1.-.5653*dot(Eye.xy,Eye.xy)))-.8*slope;
+        float2 bottom=here-184.*shoal*ray;
+        float web=0.,crisp=saturate(1.15*fine-.15);
+        [branch] if(crisp>0.)
+        {
+            // Refraction squeezes the sand by up to a third, so widen the footprint too.
+            float4 net=Texture2DSampleGrad(Waves,WavesSampler,mul(turnC,bottom)*.00083+Sec*float2(.0121,.0167),
+                                           mul(turnC,spanX)*.0011,mul(turnC,spanY)*.0011);
+            web=1.-smoothstep(.015,.17,net.w+.3*b.w);
+        }
+        float veins=1.-smoothstep(0.,.22,d.w);
+        float light=lerp(.55*veins*veins,web*web,crisp)*smoothstep(.02,.22,shoal);
+
+        // Reef beds lie where two slow waves cross. The reach of the coast bends both,
+        // and a wider swing leaves some shores bare, so they read as a few broad shapes.
+        float2 beds=sin(float2(dot(bottom,float2(.0013,-.0008))+reach,dot(bottom,float2(.0005,.0017))-1.3*reach));
+        float coral=.5*(beds.x+beds.y)+.22*reach+.3*sin(dot(here,float2(.00023,-.00029))+.8);
+        float murk=max(Shore.x,.41*shoal*shoal);
+        murk+=.55*murk*(1.-murk)*coral;
+        // The wading shelf ends at 69 / 184 cm for standing and crouched
+        // players. Weather can warn earlier without bleaching the drop-off.
+        float blur=min(grain,.12);
+        float sill=fine*smoothstep(.22-blur,.4+blur,shoal+.08*saturate(lift));
+        murk=max(murk,.4*sill);
+        float reef=smoothstep(.3,1.,coral)*smoothstep(.35,.95,shoal)*(1.-smoothstep(.5,.85,murk));
+
+        // Water takes red first: pale sand, seafoam, light jade, jade shelf, deep teal.
+        // Red also fades with plain depth, so wading water turns to seafoam while it is
+        // still as bright as the beach. Without that a grey gutter opens between them.
+        // Every term settles on the open sea by the time the branch ends.
+        float3 sand=float3(.7,.62,.5)*(.88+.5*light);
+        float3 body=lerp(float3(.012,.285,.21),under,smoothstep(.36,1.,murk));
+        float gone=murk*murk;
+        float3 clear=exp(-float3(19.*murk+6.*shoal,3.4*murk,3.8*murk))*(1.-gone*gone);
+        under=lerp(body,sand,clear)*(1.-reef*float3(.5,.22,.08));
+    }
+}
+
+// Crests and breaking faces glow when they stand between the camera and the sun.
+// Water that is already pale over sand takes less of it and keeps its colour.
+float backlit=saturate(-dot(Eye.xy,sun.xy));
+under*=max(.3,1.+.7*lift+1.2*dot(slope,sun.xy)-.2*face-.2*(gust-.5)*(1.-harbor));
+under+=float3(.01,.16,.1)*saturate(1.4-1.4*under)*(1.-harbor)*(.3+backlit*backlit)*(smoothstep(.05,.36,lift)+.8*face);
+
+// Rough water hides part of its mirror. The reflection uses a calmer surface than
+// the fresnel term, which keeps the colour in broad shapes.
+float graze=1.-saturate(dot(normalize(float3(slope,1.)),Eye));
+float cube=graze*graze*graze;
+float fresnel=film*lerp((.03+.46*cube*graze)*(1.14-.28*gust),.05+.7*cube*(.65+.35*graze),harbor);
+// Blend the haze into grazing rays only. During the drop, a kilometre
+// to the seabed is still an overhead view of water. Stretching the last
+// row of the panorama across that entire depth creates radial streaks.
+float grazeHaze=1.-smoothstep(.011,.165,abs(Eye.z));
+float veil=(1.-harbor)*smoothstep(0.,3.45,log2(max(1.,range/53200.)))*grazeHaze;
+float3 rd=reflect(-Eye,normalize(float3(slope*lerp(.5,1.,harbor),1.)));
+float swing=atan2(rd.y,rd.x)*.15915494;
+float lon=swing+.5+Turn+ZoomSky*(frac(swing+.9416667)-.5);
+float el=asin(clamp(rd.z,0.,.9999));
+el=lerp(lerp(.05+.9*el,.024,veil),el*(1.+ZoomSky),harbor);
+float2 coord=float2(lon,min(.99968,(1.5707963-el)*.61889));
+float3 env=Texture2DSampleLevel(Cloud,CloudSampler,coord,lerp(3.,1.8+dist,harbor)).rgb;
+env*=env*4.;
+
+// Match facets to the sun in slope space. Detail lost to distance widens the lobe,
+// so the glints settle into one warm path instead of sparkling.
+float3 halfway=Eye+sun;
+float2 facet=halfway.xy/max(halfway.z,.03);
+float2 miss=facet-slope;
+float2 stray=facet-.35*slope;
+float path=.8*exp(-dot(stray,stray)/.07)
+          +2.7*(.2+.8*fine)*exp(-dot(miss,miss)/(.0036+.02*(1.-fine*tame)));
+
+// Away from the sun the water filters the pink out of the clouds and stays jade.
+float warmth=pow(saturate(.5-.5*dot(Eye.xy,float2(.777146,-.62932))),3.8);
+float3 glaze=lerp(float3(lerp(.46,.95,warmth),.92,.96),float3(1.,1.,1.),harbor);
+float3 color=lerp(under,env*glaze,fresnel)+fresnel*path*(1.+.6*harbor)*float3(1.,.64,.3);
+float foam=smoothstep(0.,.2,cover)*(1.-smoothstep(.5*cover-melt,.5*cover+.08+melt,lace));
+color=lerp(color,lerp(float3(.46,.74,.7),float3(1.04,1.08,.98),foam)*(.9+.5*lift),foam);
+
+[branch] if(ZoomSky>0.)
+{
+    color=lerp(color,float3(.26,.231,.459),(.22+.11*ZoomSky)*dist);
+    color=lerp(color,float3(.22,.19,.32),.2*smoothstep(49000.,170000.,range));
+    color=lerp(color,color*float3(.28,.42,.89)+float3(.012,.029,.113),.51*harbor);
+}
+else
+{
+    // Sea, sky and outer islands share one haze. The island fog lands on this water
+    // but never reaches the dome, so take its settled .48 share back out in advance.
+    float3 mist=lerp(float3(.313,.237,.46),float3(1.,.46,.26),warmth);
+    color=lerp(color,max(1.951*lerp(env,mist,.5)-float3(.32,.268,.513),0.),.94*veil);
+}
+return color*Gain;

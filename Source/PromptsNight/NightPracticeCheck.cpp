@@ -1,0 +1,388 @@
+#include "NightPilot.h"
+#if !UE_BUILD_SHIPPING
+#include "NightBook.h"
+#include "InputKeyEventArgs.h"
+#include "NightBuggy.h"
+#include "NightDestinations.h"
+#include "NightFighter.h"
+#include "Performer.h"
+#include "NightMode.h"
+#include "NightRules.h"
+#include "NightIsland.h"
+#include "NightTraversal.h"
+#include "Engine/World.h"
+
+void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
+{
+    if(TestStep<0)return;
+    auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>();
+    auto* State=StateOfPlay();
+    auto* Hero=Fighter();
+    auto Fail=[&](const TCHAR* Why)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Night practice failed step %d. %s"),TestStep,Why);
+        TestStep=-1;
+        FPlatformMisc::RequestExitWithStatus(false,1);
+    };
+    if(!Mode || !State || !Book || !Book->Temporary || GetNetMode()!=NM_Standalone)
+        return Fail(TEXT("Temporary local session required"));
+    if(!Greeted || TestClock<NextPhoto || TestClock<1.45f)return;
+    if(TestStep==0)
+    {
+        FString Wanted;
+        if(FParse::Value(FCommandLine::Get(),TEXT("NightSkin="),Wanted))Book->Select(Wanted);
+        if(!ReadyToStart())return;
+        ReviewKey=Book->Selected;
+        Capture(TEXT("Lobby"));
+        TestStep=1;
+        NextPhoto=TestClock+.42f;
+        return;
+    }
+    if(TestStep==1)
+    {
+        Invoke(TEXT("practice"));
+        if(!State->Practice || State->Field!=1)return Fail(TEXT("Lobby could not start a tour"));
+        ++TestStep;
+        return;
+    }
+    if(TestStep==2 && FParse::Param(FCommandLine::Get(),TEXT("NightPassRun"))){TestPassRun();return;}
+    if(TestStep==2 && FParse::Param(FCommandLine::Get(),TEXT("NightSnowRun"))){TestSnowRun();return;}
+    if(TestStep<=29)
+    {
+        if(!State->Practice || State->Field!=1 || Book->Committed() || !MatchTicket.IsEmpty() || Book->Games ||
+           Book->Wins() || !Book->Pool().IsEmpty() || Book->Selected!=ReviewKey)
+            return Fail(TEXT("Practice reserved or spent a skin"));
+        if(State->Phase==ENightPhase::Countdown)return;
+        if(!Hero || !Hero->Alive() || !Hero->Armed() || Mode->Fighters.Num()!=1 || State->Alive!=1 ||
+            Mode->Chests.Num()==0 || Mode->Motors.Num()==0 || Mode->Items.Num()!=0)
+            return Fail(TEXT("Wrong population, starting loadout or loot"));
+        if(!Hero->Ride && State->Elapsed()<.56f)return;
+        if(Hero->Gliding || !Hero->Body || Hero->Body->GliderVisible())return Fail(TEXT("Glider still deployed after travel"));
+    }
+    auto Tap=[&](FKey Key)
+    {
+        FInputKeyEventArgs Args{};
+        Args.Key=Key;
+        Args.Event=IE_Pressed;
+        Args.AmountDepressed=1.f;
+        InputKey(Args);
+        Args.Event=IE_Released;
+        Args.AmountDepressed=0.f;
+        InputKey(Args);
+    };
+    auto Map=[&](){if(!InputMap)Tap(EKeys::M);};
+    const float Wait=FApp::CanEverRender()?.67f:.25f;
+    NextPhoto=TestClock+Wait;
+    if(TestStep==2)
+    {
+        Capture(TEXT("Start"));
+        if(Hero->Travel()->IsFalling())return Fail(TEXT("Arrival is above the ground"));
+    }
+    else if(TestStep==3)
+    {
+        Map();
+        Capture(TEXT("Map"));
+    }
+    else if(TestStep>=4 && TestStep<12)
+    {
+        const int I=TestStep-4;
+        if(I && SavedTake!=I)
+        {
+            const auto& Where=NightDestinations::Districts()[ANightIsland::Places().Num()+I-1];
+            if(InputMap || Hero->Travel()->IsFalling() ||
+               FVector2D::Distance(Where.At,FVector2D(Hero->GetActorLocation()))>Where.Flatten+3100.)
+                return Fail(TEXT("Bad fort arrival"));
+            Capture(*FString::Printf(TEXT("Fort%d"),I-1));
+            SavedTake=I;
+            return;
+        }
+        Map();
+        static const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight};
+        if(!InputMap)return Fail(TEXT("M did not open map"));
+        Tap(Keys[I]);
+        if(InputMap)return Fail(TEXT("Could not reach a fort"));
+    }
+    else if(TestStep==12)
+    {
+        const auto& Last=NightDestinations::Districts().Last();
+        if(FVector2D::Distance(Last.At,FVector2D(Hero->GetActorLocation()))>Last.Flatten+3100. || Hero->Travel()->IsFalling())
+            return Fail(TEXT("Last fort arrival"));
+        Capture(TEXT("Fort7"));
+    }
+    else if(TestStep==13)
+    {
+        Map();
+        Invoke(TEXT("rain"));
+        NextPhoto=TestClock+2.1f;
+    }
+    else if(TestStep==14)
+    {
+        if(!State->PracticeRain || State->Circle().Contains(Hero->GetActorLocation()) || Hero->Health!=100)
+            return Fail(TEXT("Training rain or health"));
+        Capture(TEXT("Rain"));
+    }
+    else if(TestStep==15)
+    {
+        Map();
+        Invoke(TEXT("rain"));
+        if(State->PracticeRain || !State->Circle().Contains(Hero->GetActorLocation()))return Fail(TEXT("Rain toggle"));
+        Map();
+        Mark=ANightIsland::Places()[0].At;
+        HasMark=true;
+        Capture(TEXT("Waypoint"));
+    }
+    else if(TestStep==16)
+    {
+        Invoke(TEXT("visit_mark"));
+        if(HasMark || InputMap || FVector2D(Hero->GetActorLocation()).Size()>4100.)return Fail(TEXT("Waypoint ignored"));
+    }
+    else if(TestStep==17)
+    {
+        if(Hero->Travel()->IsFalling())return Fail(TEXT("Waypoint above the ground"));
+        Capture(TEXT("Plaza"));
+        SavedTake=0;
+    }
+    else if(TestStep==18)
+    {
+        Map();
+        Invoke(SavedTake==0?TEXT("visit_car"):SavedTake==1?TEXT("visit_runner"):TEXT("visit_rover"));
+        if(InputMap)return Fail(TEXT("No accessible vehicle"));
+    }
+    else if(TestStep==19)
+    {
+        const auto* Near=ANightBuggy::Nearby(*Hero);
+        if(!Near || Near->Seats()!=(1<<SavedTake))return Fail(TEXT("Wrong layout or outside boarding range"));
+        Capture(SavedTake==0?TEXT("Garage"):SavedTake==1?TEXT("Runner"):TEXT("Rover"));
+    }
+    else if(TestStep==20)
+    {
+        Tap(EKeys::E);
+        if(!Hero->Ride || Hero->Ride->Seats()!=(1<<SavedTake))return Fail(TEXT("Cannot board requested model"));
+        NextPhoto=TestClock+1.3f;
+    }
+    else if(TestStep==21)
+    {
+        Capture(SavedTake==0?TEXT("Driver"):SavedTake==1?TEXT("DriveRunner"):TEXT("DriveRover"));
+        if(Mode->Visit(this,4) || Mode->Visit(this,NightDestinations::Rover))
+            return Fail(TEXT("Vehicle bypassed restrictions"));
+    }
+    else if(TestStep==22)
+    {
+        Tap(EKeys::E);
+        if(Hero->Ride)return Fail(TEXT("Could not get out"));
+        if(++SavedTake<3){TestStep=18;return;}
+        Map();
+        Tap(EKeys::Nine);
+        if(InputMap || !Mode->CourseCar.IsValid())return Fail(TEXT("Pass key did not create a training buggy"));
+    }
+    else if(TestStep==23)
+    {
+        const auto* Car=Mode->CourseCar.Get();
+        if(!Car || ANightBuggy::Nearby(*Hero)!=Car || !HasMark ||
+            FVector2D::Distance(Mark,FVector2D(NightDestinations::SnowCrest))>1. ||
+            FVector::Dist2D(Car->GetActorLocation(),NightDestinations::SnowFoot)>5.)
+            return Fail(TEXT("Bad buggy arrival on pass"));
+        Capture(TEXT("PassFoot"));
+        Tap(EKeys::E);
+        if(Hero->Ride!=Car)return Fail(TEXT("Cannot board pass buggy"));
+        NextPhoto=TestClock+1.2f;
+    }
+    else if(TestStep==24)
+    {
+        Capture(TEXT("PassDriver"));
+        if(Mode->Visit(this,NightDestinations::SnowSlide))return Fail(TEXT("Cannot warp a driver to the summit"));
+        Tap(EKeys::E);
+        if(Hero->Ride)return Fail(TEXT("Could not leave the training buggy"));
+        Map();
+        Tap(EKeys::Zero);
+    }
+    else if(TestStep==25)
+    {
+        if(InputMap || Mode->CourseCar.IsValid() || !HasMark || Hero->Travel()->IsFalling() ||
+           FVector2D::Distance(Mark,FVector2D(NightDestinations::SnowFoot))>1. ||
+           FVector::Dist2D(Hero->GetActorLocation(),NightDestinations::SnowCrest)>18.)
+            return Fail(TEXT("Bad pass summit arrival"));
+        Capture(TEXT("PassCrest"));
+        Map();
+        Invoke(TEXT("pass_up"));
+    }
+    else if(TestStep==26)
+    {
+        const auto Last=Mode->CourseCar;
+        if(!Last.IsValid() || ANightBuggy::Nearby(*Hero)!=Last.Get())return Fail(TEXT("Pass button did not place car"));
+        const int Count=Mode->Motors.Num();
+        Map();
+        Invoke(TEXT("pass_up"));
+        if(InputMap || Last.IsValid() || !Mode->CourseCar.IsValid() || Mode->Motors.Num()!=Count)
+            return Fail(TEXT("Repeated pass start left another car"));
+    }
+    else if(TestStep==27)
+    {
+        if(!Mode->CourseCar.IsValid() || ANightBuggy::Nearby(*Hero)!=Mode->CourseCar.Get())
+            return Fail(TEXT("Replacement car is inaccessible"));
+        Map();
+        Invoke(TEXT("pass_down"));
+        SavedTake=ScorePhoto=0;
+    }
+    else if(TestStep==28)
+    {
+        if(SavedTake==0 && ScorePhoto==0 && (InputMap || Mode->CourseCar.IsValid() || Hero->Travel()->IsFalling() ||
+           FVector::Dist2D(Hero->GetActorLocation(),NightDestinations::SnowCrest)>18.))
+            return Fail(TEXT("Pass slide button did not reach crest"));
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightWallRun")) && SavedTake<4)
+        {
+            auto* Car=Mode->CourseCar.Get();
+            auto& Site=*State->Island;
+            const FString Prefix=FString::Printf(TEXT("Wall%d"),SavedTake);
+            if(ScorePhoto>1 && (!Car || Car->Seats()!=4 || Car->PracticeSkins.Num()!=3 ||
+                Car->PracticeSkins.Contains(Hero->Skin) || Car->PracticePanel==INDEX_NONE))
+                return Fail(TEXT("Wrong training crew"));
+            if(ScorePhoto==0)
+            {
+                Map();
+                if(!InputMap)return Fail(TEXT("Wall run map"));
+                const auto* Available=NightDestinations::NextWall(Site);
+                if(!Available || Available->Number!=SavedTake+1)return Fail(TEXT("Incorrect wall order"));
+                Capture(*(Prefix+TEXT("Map")));
+                ++ScorePhoto;
+                return;
+            }
+            if(ScorePhoto==1)
+            {
+                if(!InputMap)return Fail(TEXT("Wall run map closed"));
+                const TWeakObjectPtr<ANightBuggy> Old=Mode->CourseCar;
+                if(SavedTake%2)Invoke(TEXT("wall_run"));else Tap(EKeys::B);
+                if(InputMap || Old.IsValid() || !Mode->CourseCar.IsValid() || !HasMark)
+                    return Fail(TEXT("No available wall run"));
+                NextPhoto=TestClock+1.25f;
+            }
+            else if(ScorePhoto==2)
+            {
+                if(Hero->Ride || Car->HasDriver() || Car->Aboard()!=3 || Car->FreeSeat()!=0 ||
+                   !Site.Architecture.IsLive(Car->PracticePanel) || ANightBuggy::Nearby(*Hero)!=Car)
+                    return Fail(TEXT("Driver cannot reach the crew"));
+                if(FApp::CanEverRender() && Car->PracticeCrew.Num()!=3)
+                    return Fail(TEXT("Incomplete practice passengers"));
+                Capture(*(Prefix+TEXT("Board")));
+            }
+            else if(ScorePhoto==3)
+            {
+                Tap(EKeys::E);
+                if(Hero->Ride!=Car || Car->Driver!=Hero || Car->Aboard()!=4 || Car->FreeSeat()!=INDEX_NONE)
+                    return Fail(TEXT("Wrong driver or crew count"));
+                NextPhoto=TestClock+1.3f;
+            }
+            else if(ScorePhoto==4)
+            {
+                Capture(*(Prefix+TEXT("Seated")));
+                HeldKeys.Add(EKeys::W);
+                NextPhoto=TestClock+2.15f;
+            }
+            else if(ScorePhoto==5)
+            {
+                if(Hero->Ride!=Car || !Site.Architecture.IsLive(Car->PracticePanel) || Car->Speed()<1700.f)
+                    return Fail(TEXT("No run up to wall"));
+                Capture(*(Prefix+TEXT("Approach")));
+                NextPhoto=TestClock+.80f;
+            }
+            else if(ScorePhoto==6)
+            {
+                Capture(*(Prefix+TEXT("Strike")));
+                NextPhoto=TestClock+1.05f;
+            }
+            else if(ScorePhoto==7)
+            {
+                HeldKeys.Remove(EKeys::W);
+                HeldKeys.Add(EKeys::SpaceBar);
+                if(Hero->Ride!=Car || Car->Driver!=Hero || Car->HP<=0 || Car->HP==Car->MaxHP ||
+                   Car->Aboard()!=4 || Site.Architecture.IsLive(Car->PracticePanel))
+                    return Fail(TEXT("Missed wall or lost a seat"));
+                const double Metres=FVector2D::Distance(Mark,FVector2D(Car->GetActorLocation()))*.01;
+                UE_LOG(LogTemp,Display,TEXT("Night wall run %d broke panel %d, %.2f m from mark, %d hull %d aboard"),
+                    SavedTake,Car->PracticePanel,Metres,Car->HP,Car->Aboard());
+                if(FApp::CanEverRender())
+                {
+                    for(int I=0;I<3;++I)
+                    {
+                        const auto* Model=Car->PracticeCrew[I].Get();
+                        const FTransform Seat=Car->SeatAt(I+1);
+                        if(!IsValid(Model) || !Model->Rig || Model->Skeleton().IsEmpty() ||
+                           Model->bHiddenInGame || Model->PropId()!=-1 ||
+                           FVector::Dist(Seat.TransformPosition(FVector(0,0,-88)),Model->GetComponentLocation())>.05)
+                            return Fail(TEXT("Passenger moved off the seat"));
+                    }
+                }
+                Capture(*(Prefix+TEXT("Result")));
+                NextPhoto=TestClock+.95f;
+            }
+            else
+            {
+                HeldKeys.Remove(EKeys::SpaceBar);
+                Tap(EKeys::E);
+                if(Hero->Ride || Car->HasDriver() || Car->Aboard()!=3 || Car->FreeSeat()!=0)
+                    return Fail(TEXT("Practice passenger took the wheel"));
+                if(++SavedTake==4)
+                {
+                    if(NightDestinations::NextWall(Site) || Mode->Visit(this,NightDestinations::WallRun))
+                        return Fail(TEXT("A broken wall returned"));
+                    Map();
+                    Invoke(TEXT("pass_down"));
+                    if(Mode->CourseCar.IsValid())return Fail(TEXT("Practice Rover survived reset"));
+                }
+                ScorePhoto=0;
+                return;
+            }
+            ++ScorePhoto;
+            return;
+        }
+        Invoke(TEXT("back"));
+        Invoke(TEXT("leave"));
+        Capture(TEXT("Leave"));
+    }
+    else if(TestStep==29)
+    {
+        Invoke(TEXT("quitround"));
+        if(InBattle() || State->Practice)return Fail(TEXT("Still on island"));
+    }
+    else if(TestStep==30)
+    {
+        const auto* Unused=Book->Find(ReviewKey);
+        if(!Unused || Unused->Right!=ENightRight::Trial || !Book->Results.IsEmpty() || Book->Committed() ||
+           !Book->Pool().IsEmpty() || Book->Games || Book->Wins() || !Mode->Fighters.IsEmpty() ||
+           !Mode->Chests.IsEmpty() || !Mode->Motors.IsEmpty() || !Mode->Items.IsEmpty())
+            return Fail(TEXT("Practice leaked into the locker or next game"));
+        Capture(TEXT("Home"));
+        UE_LOG(LogTemp,Display,TEXT("Night practice returned with %s still a trial and no results."),*ReviewKey);
+    }
+    else if(TestStep==31)
+    {
+        Ready();
+        if(State->Practice || State->Field!=NightRules::SoloSize)return Fail(TEXT("Regular match unavailable"));
+    }
+    else if(TestStep==32)
+    {
+        if(State->Phase==ENightPhase::Countdown){NextPhoto=TestClock+.15f;return;}
+        if(!Hero || !Book->Committed() || State->Alive<2 || State->Practice || Mode->Fighters.Num()!=NightRules::SoloSize)
+            return Fail(TEXT("Trial not committed on the next actual drop"));
+        NextPhoto=TestClock+.68f;
+    }
+    else if(TestStep==33)
+    {
+        Capture(TEXT("RealDrop"));
+    }
+    else if(TestStep==34)
+    {
+        Invoke(TEXT("quitround"));
+    }
+    else
+    {
+        if(Book->Results.Num()!=1 || Book->Games!=1 || Book->Wins()!=0 || Book->Committed() ||
+            !Book->Pool().Contains(ReviewKey))return Fail(TEXT("Incorrect settlement on real departure"));
+        UE_LOG(LogTemp,Display,TEXT("Night practice passed. Eight forts, storm, marked travel, 1/2/4 seat travel and boarding, Snowcap Pass keys and buttons, untouched trial, regular %d-player rematch and one forfeiture."),NightRules::SoloSize);
+        TestStep=-1;
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    ++TestStep;
+}
+#endif

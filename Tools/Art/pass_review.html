@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowcap Pass · PromptKnight</title>
+<link rel="icon" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-display:swap}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Head;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800;font-display:swap}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ice:#84e7ff;--gold:#ffe76b;--line:#354569;--hint:#c1d1e9;--ink:#101935}
+body{margin:0;color:#f3f8ff;background:radial-gradient(ellipse at 78% 7%,#253c69,transparent 45%),#0a1026;font:16px/1.5 Reef,system-ui,sans-serif}
+main,nav,footer{width:min(1240px,92%);margin:auto}
+nav,footer,.bar,.heading,.stats,.press,.route{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+nav,footer{padding:17px 0;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
+nav a:first-child,footer a:first-child{display:flex;align-items:center;gap:11px;margin-right:auto;color:white}
+nav img{width:36px;height:36px;object-fit:contain}
+a{color:var(--ice);text-decoration:none}
+a:hover{text-decoration:underline}
+.heading{justify-content:space-between;margin:24px 0 18px;gap:14px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font:800 clamp(48px,5.2vw,76px)/.98 Head,Impact,sans-serif;text-transform:uppercase;letter-spacing:-.01em}
+h2{font-size:clamp(38px,4vw,54px)}
+h3{font-size:26px}
+b{color:var(--gold)}
+.kicker,.desc,.tag{font:bold 12px/1.4 Reef,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.14em;color:var(--ice)}
+.kicker{margin-bottom:6px}
+p{color:var(--hint);max-width:52ch}
+.stats{gap:30px}
+.stats div{display:grid;gap:5px}
+.stats strong{font:800 34px/1 Head,sans-serif;letter-spacing:-.01em}
+.stats small{font-size:20px}
+.stats .desc{letter-spacing:.07em;font-size:11px;color:var(--hint)}
+.run{display:grid;grid-template-columns:minmax(0,2.8fr) minmax(304px,1fr);gap:15px}
+.frame,.stages,.photo{background:var(--ink);border:1px solid var(--line);border-radius:18px;overflow:hidden;min-width:0}
+video{display:block;width:100%;aspect-ratio:16/9;background:#050817}
+.bar{gap:9px;padding:12px 15px}
+button,select,kbd,.time{font:700 14px/1.25 Reef,sans-serif}
+button,select{min-height:38px;background:#213058;border:1px solid #40527d;border-radius:8px;color:inherit;padding:6px 11px;cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:hover,select:hover{border-color:var(--ice);background:#2d416a}
+button svg{width:15px;vertical-align:middle;fill:currentColor}
+.time{font-variant-numeric:tabular-nums;flex:1;text-align:center;color:var(--hint);min-width:103px}
+.time span{color:white}
+#toggle{min-width:75px;background:var(--gold);color:var(--ink);border:0}
+#toggle:hover{background:#fff0ac}
+.trace{position:relative;padding:0 17px 14px}
+.route{justify-content:space-between;font-size:13px;color:var(--hint);gap:7px}
+#distance{font-weight:700;color:var(--ice)}
+#chart{display:block;width:100%;height:97px;cursor:ew-resize;touch-action:none}
+#chart path,#chart line{vector-effect:non-scaling-stroke}
+#track{stroke:var(--ice);stroke-width:2}
+#pointer{stroke:var(--gold);stroke-width:2;stroke-dasharray:4,3}
+#dot{position:absolute;width:13px;height:13px;background:var(--gold);border:2px solid var(--ink);box-shadow:0 0 0 2px #ffe76b80;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.contour{position:relative}
+.stages{padding:17px;display:flex;flex-direction:column;gap:10px}
+.stages .route{margin-bottom:3px}
+#chapters{display:grid;gap:5px}
+#chapters button{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 10px;text-align:left;min-height:44px;color:#e6efff;background:#192647;border:1px solid transparent}
+#chapters button[aria-current=true]{border-color:var(--ice);background:#213e66;color:var(--ice)}
+#chapters button:hover{background:#2e4267}
+#chapters i{color:#afc3e6;font-size:12px;font-style:normal;font-variant-numeric:tabular-nums;margin-right:9px}
+kbd{display:inline-block;font-size:12px;background:#10172f;border:1px solid #627497;color:#f2f7ff;padding:3px 6px;border-radius:5px;text-align:center;min-width:25px}
+.keys{white-space:nowrap}
+.live{border-top:1px solid var(--line);padding-top:12px;margin-top:auto}
+.press{gap:6px;justify-content:space-between}
+.press output{font:800 32px/1 Head,sans-serif}
+.press output small{font-size:18px}
+.press kbd.active{background:var(--gold);border-color:var(--gold);color:#10172f}
+#caption{font-size:15px;margin-top:8px;min-height:4.5em}
+.facts{font-size:15px;color:var(--hint);margin:16px 0 42px;max-width:100%}
+.facts a{font-weight:bold;white-space:nowrap}
+.compare{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(250px,1fr);align-items:center;gap:4%;margin-bottom:42px}
+.photo{position:relative;isolation:isolate;--lineX:47%}
+.photo img{display:block;width:100%;height:auto}
+#new{position:absolute;inset:0;clip-path:inset(0 0 0 var(--lineX))}
+#divider{position:absolute;left:var(--lineX);inset-block:0;width:2px;transform:translateX(-50%);background:white;box-shadow:0 0 6px #10172f55}
+#divider::before{content:"◀  ▶";font:bold 13px system-ui;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--gold);color:var(--ink);box-shadow:0 3px 14px #05173b5c}
+.photo input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+.photo:focus-within{outline:3px solid var(--gold);outline-offset:3px}
+.tag{position:absolute;top:12px;background:#10172fe6;color:white;border-radius:6px;padding:6px 10px;letter-spacing:.06em;left:12px}
+.tag.after{left:auto;right:12px;color:var(--gold)}
+.compare p{margin:14px 0}
+footer{border-top:1px solid var(--line);border-bottom:none;margin-bottom:18px}
+@media(max-width:1100px){
+.run{grid-template-columns:minmax(0,2.5fr) 296px;gap:12px}
+.stages{padding:12px}
+#chapters button{padding:6px 8px;min-height:40px}
+#caption{font-size:14px}
+.stats{gap:18px}
+}
+@media(max-width:930px){
+.run,.compare{grid-template-columns:1fr}
+.compare{gap:20px}
+.compare p{max-width:70ch}
+#chapters{grid-template-columns:1fr 1fr}
+.press{justify-content:flex-start;gap:18px}
+#caption{min-height:3em}
+}
+@media(max-width:625px){
+nav,footer{gap:11px;font-size:13px}
+nav a:first-child{gap:7px}
+nav img{width:26px;height:26px}
+nav{padding:14px 0}
+main,nav,footer{width:94%}
+.heading{margin:18px 0}
+.stats{gap:12px;width:100%;justify-content:space-between;padding-right:4px}
+.stats strong{font-size:28px}
+.stats .desc{font-size:10px}
+.bar{padding:11px 8px;gap:5px}
+button,select{padding:6px 8px;min-height:36px;font-size:13px}
+#toggle{min-width:58px}
+.time{min-width:80px;font-size:12px}
+.trace{padding:0 12px 10px}
+#chart{height:74px}
+.route{font-size:12px}
+#chapters button{flex-direction:column;align-items:flex-start;gap:4px;font-size:13px}
+#chapters i{margin-right:6px;font-size:10px}
+#chapters kbd{font-size:11px;padding:2px 4px;min-width:20px}
+.stages{padding:12px}
+.live{order:-1;border:0;border-bottom:1px solid var(--line);padding:0 0 11px}
+#caption{min-height:4.5em}
+.facts{margin-bottom:31px}
+}
+@media(max-width:370px){
+nav a:first-child span{display:none}
+#chapters i{display:none}
+.stats strong{font-size:24px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="PromptKnight">
+<a href="index.html"><img src="../Content/Ink/Brand.png" alt=""><span>PromptKnight</span></a>
+<a href="Hills.html#chalet">Chalet run</a>
+<a href="Practice.html">Island practice</a>
+</nav>
+<main>
+<header class="heading">
+<div><div class="kicker">Island practice &nbsp; / &nbsp; Snowcap Ridge</div><h1>Snowcap <b>Pass</b></h1></div>
+<div class="stats" aria-label="Replay highlights">
+<div><strong id="gain"></strong><span class="desc">Climbed</span></div>
+<div><strong id="top"></strong><span class="desc">Top speed</span></div>
+<div><strong id="glide"></strong><span class="desc">One slide</span></div>
+</div>
+</header>
+<div class="run">
+<div class="frame">
+<video id="replay" controls playsinline preload="auto" src="Hills/Snowcap/Pass.mp4" aria-label="Sol follows the practice marker by buggy. At the crest Sol gets out and slides down the pass." aria-describedby="caption"></video>
+<div class="bar">
+<button id="toggle" type="button">Play</button>
+<button id="prev" type="button" aria-label="Previous frame" title="Previous frame"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h2v12H1zm14 0v12L4 8z"/></svg></button>
+<button id="next" type="button" aria-label="Next frame" title="Next frame"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 2h2v12h-2zM1 2l11 6-11 6z"/></svg></button>
+<div class="time"><span id="clock"></span> / <span id="duration"></span></div>
+<select id="rate" aria-label="Playback speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+</div>
+<div class="trace">
+<div class="route"><span>Valley</span><span id="distance"></span><span>Crest</span></div>
+<div class="contour">
+<svg id="chart" role="slider" tabindex="0" aria-label="Position on the pass" aria-valuemin="0" aria-valuemax="142" viewBox="0 0 710 110" preserveAspectRatio="none">
+<defs><linearGradient id="wash" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#5edfff" stop-opacity=".41"/><stop offset="1" stop-color="#5edfff" stop-opacity=".025"/></linearGradient></defs>
+<path d="M0 28H710M0 61H710M0 94H710" stroke="#435683" stroke-dasharray="3 6"/>
+<path id="fill" fill="url(#wash)"/>
+<path id="track" fill="none"/>
+<line id="pointer" x1="0" x2="0" y1="0" y2="110"/>
+</svg><span id="dot"></span>
+</div>
+</div>
+</div>
+<section class="stages" aria-label="Driving and sliding">
+<div class="route"><h3>Ride along</h3><span class="desc">60 fps</span></div>
+<div id="chapters" role="group" aria-label="Replay chapters"></div>
+<div class="live">
+<div class="press">
+<output id="speed" aria-live="off"></output>
+<div aria-label="Current movement inputs"><kbd id="w">W</kbd> <kbd id="brake">Space</kbd> <kbd id="c">C</kbd></div>
+</div>
+<p id="caption"></p>
+</div>
+</section>
+</div>
+<p class="facts">Drag along the snow profile to seek on the current leg. The curve follows the ground under Sol’s feet at one-metre intervals. <a href="Hills/Snowcap/Map.png">Open the map ↗</a></p>
+<section class="compare">
+<div class="photo" id="photo">
+<img src="Hills/Snowcap/Earlier.png" alt="The old western face of Snowcap Ridge, nearly vertical at the lip">
+<img id="new" src="Hills/Snowcap/Overlook.png" alt="A pale snow chute bends into the ridge between the two steeper shoulders">
+<div id="divider"></div>
+<span class="tag">0.3.9</span><span class="tag after">0.3.10</span>
+<input id="split" aria-label="Reveal the old ridge from the left" value="47" min="0" max="100" type="range">
+</div>
+<div>
+<div class="kicker">Same ridge &nbsp; / &nbsp; Same camera</div>
+<h2>A way over<br>the <b>lip</b></h2>
+<p>The old approach stalled every buggy we tried. Drag the handle to see where the fresh powder cuts through the steepest section. A pine near the bottom moved to the verge, leaving room to slide out.</p>
+<p id="checks"></p>
+<a href="Validation/Island/SnowPass.json">Read the test results ↗</a>
+<p><a href="Hills/Snowcap/Shoulders.mp4">Compare three uphill starts ↗</a></p>
+<p><a href="Chutes.html">Compare the downhill runs ↗</a></p>
+</div>
+</section>
+</main>
+<footer><a href="Hills/Snowcap/Pass.mp4">Watch the full run ↗</a><a href="Rooms.html">Chest routes</a><a href="Climb.html">Ledge climbs</a></footer>
+<script>
+"use strict";
+const run=__REPLAY__;
+const $=id=>document.getElementById(id);
+const v=$("replay"), chart=$("chart"), {times:T,tape,rate:fps,elevation}=run;
+const bound=(v,a,b)=>Math.min(b,Math.max(a,v));
+const last=tape.length-1, width=elevation.length-1;
+const time=f=>Math.floor(f/(fps*60))+":"+String(Math.floor(f/fps)%60).padStart(2,"0");
+const chapters=[
+["map","Find the pass",["M","9"],"Choose Island practice, open the map and pick Drive up. The marker points to the crest."],
+["board","Get in",["E"],"Press E next to the training buggy. Its wheels already point up the pass."],
+["climb","Drive up",["W"],"Hold W and leave the steering alone. Watch the speed as the buggy climbs the steepest part."],
+["brake","Stop at the crest",["Space"],"Release W and hold Space just before the marker. The buggy rolls to a stop at the crest."],
+["exit","Step out",["E"],"Press E to get out before opening the map again."],
+["return","Face downhill",["M","0"],"Choose Slide down. The buggy disappears and the marker moves to the valley."],
+["run","Start running",["W"],"Hold W for a few strides. You can reach sliding speed without using any sprint stamina."],
+["slide","Slide down",["W","C"],"Tap C once and keep moving forward. The slope carries the slide. You can step through the recording to see the single key press."],
+["finish","Coast to a stop",[],"The slope levels out. Sol slows to a walk and comes to a stop."]
+];
+const links=chapters.map(([key,title,keys],index)=>{
+ const button=document.createElement("button");
+ button.type="button";
+ button.id="go-"+key;
+ button.innerHTML='<span><i>'+time(T[key])+'</i>'+title+'</span><span class="keys">'+keys.map(k=>'<kbd>'+k+'</kbd>').join(' ')+'</span>';
+ button.onclick=()=>{history.replaceState(null,"","#"+key);jump(T[key]);};
+ $("chapters").appendChild(button);
+ return button;
+});
+const show=(id,value,unit)=>{$(id).innerHTML=value+' <small>'+unit+'</small>'};
+show("gain",run.rise.toFixed(1),"m");
+show("top",Math.max(...tape.slice(T.climb,T.exit).map(row=>row[1])).toFixed(1),"km/h");
+show("glide",run.glide.toFixed(1),"m");
+$("checks").textContent="The new pass cleared "+run.checks[0]+" drives and "+run.checks[1]+" slide tests. All "+run.checks[2]+" round trips finished using the game controls at frame rates from 24 to 120 fps.";
+$("duration").textContent=time(run.frames);
+const y=z=>102-z*1.99;
+const profile=elevation.map((z,i)=>(i?"L":"M")+(i*5)+" "+y(z).toFixed(2)).join("");
+$("track").setAttribute("d",profile);
+$("fill").setAttribute("d",profile+"L710 110H0Z");
+let current=-1,stage=-1;
+function draw(frame){
+ const n=bound(frame,0,last);
+ if(n===current)return;
+ current=n;
+ const [station,kmh,bits,slide]=tape[n];
+ let i=0;
+ while(i+1<chapters.length && T[chapters[i+1][0]]<=n)i++;
+ if(stage!==i){
+  stage=i;
+  links.forEach((button,j)=>button.setAttribute("aria-current",String(i===j)));
+  $("caption").textContent=chapters[i][3];
+ }
+ show("speed",Math.abs(kmh).toFixed(1),"km/h");
+ $("clock").textContent=time(n);
+ ["w","brake","c"].forEach((name,b)=>$(name).classList.toggle("active",!!(bits&(1<<b))));
+ const x=bound(station,0,width), f=Math.floor(x), high=elevation[f]*(1-x+f)+elevation[Math.min(width,f+1)]*(x-f);
+ const prefix=n<T.crest?"Up":slide<0?"Down":"Sliding";
+ $("distance").textContent=prefix+" · "+high.toFixed(1)+" m above valley";
+ chart.setAttribute("aria-valuenow",Math.round(x));
+ chart.setAttribute("aria-valuetext",Math.round(x)+" metres from the foot, "+prefix.toLowerCase());
+ $("dot").style.left=x/width*100+"%";
+ $("dot").style.top=y(high)/110*100+"%";
+ for(const k of ["x1","x2"])$("pointer").setAttribute(k,x*5);
+}
+function jump(frame){
+ const n=bound(frame,0,last);
+ v.currentTime=(n+.08)/fps;
+ draw(n);
+}
+function step(amount){
+ v.pause();
+ jump(current+amount);
+}
+function sample(){draw(Math.floor(v.currentTime*fps+.0001))}
+function playState(){$("toggle").textContent=v.paused?"Play":"Pause"}
+$("toggle").onclick=()=>v.paused?v.play():v.pause();
+$("prev").onclick=()=>step(-1);
+$("next").onclick=()=>step(1);
+$("rate").onchange=e=>v.playbackRate=Number(e.target.value);
+v.onratechange=()=>{$("rate").value=String(v.playbackRate)};
+v.onplay=playState;
+v.onpause=playState;
+v.onseeked=sample;
+v.onended=sample;
+if("requestVideoFrameCallback" in v){
+ function tick(_,meta){
+  if(!v.paused&&!v.seeking)draw(Math.round(meta.mediaTime*fps));
+  v.requestVideoFrameCallback(tick);
+ }
+ v.requestVideoFrameCallback(tick);
+}else{
+ function tick(){if(!v.paused)sample();requestAnimationFrame(tick)}
+ requestAnimationFrame(tick);
+}
+function station(to){
+ const up=current<T.crest;
+ const first=up?T.climb:T.crest, end=up?T.brake:T.finish;
+ let best=first, dist=Infinity;
+ for(let i=first;i<=(up?T.exit-1:end);i++){
+  const err=Math.abs(tape[i][0]-to);
+  if(err<dist){dist=err;best=i}
+ }
+ jump(best);
+}
+function seek(e){
+ const box=chart.getBoundingClientRect();
+ station(width*bound((e.clientX-box.left)/box.width,0,1));
+}
+let moving=false;
+chart.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return;
+ moving=!v.paused;
+ v.pause();
+ chart.setPointerCapture(e.pointerId);
+ seek(e);
+};
+chart.onpointermove=e=>{if(chart.hasPointerCapture(e.pointerId))seek(e)};
+chart.onlostpointercapture=()=>{if(moving)v.play();moving=false};
+chart.onkeydown=e=>{
+ const pos=tape[current][0];
+ const keys={Home:0,End:width,ArrowLeft:pos-3,ArrowRight:pos+3,ArrowUp:pos+3,ArrowDown:pos-3};
+ if(Object.hasOwn(keys,e.key)){e.preventDefault();v.pause();station(keys[e.key])}
+};
+$("split").oninput=e=>$("photo").style.setProperty("--lineX",e.target.value+"%");
+function opened(){
+ const key=location.hash.slice(1);
+ if(Object.hasOwn(T,key))jump(T[key]);
+ else sample();
+}
+addEventListener("hashchange",opened);
+draw(0);
+if(v.readyState>=1)opened();else v.addEventListener("loadedmetadata",opened,{once:true});
+</script>
+</body>
+</html>

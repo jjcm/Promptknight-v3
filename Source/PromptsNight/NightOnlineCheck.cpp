@@ -1,0 +1,301 @@
+#include "NightOnline.h"
+
+#if !UE_BUILD_SHIPPING
+#include "NightRemote.h"
+#include "NightBook.h"
+#include "NightRules.h"
+#include "NightMode.h"
+#include "NightPilot.h"
+#include "NightFighter.h"
+#include "NightDestinations.h"
+#include "Wardrobe.h"
+#include "Engine/World.h"
+#include "UnrealClient.h"
+#include "Misc/FileHelper.h"
+
+// This test drives the real menu handlers and the installed game net driver.
+// Only isolated, temporary test clients can exercise the scripted endgame.
+bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
+{
+    const bool TestMatch=Name==TEXT("online");
+    const bool Solo=Name==TEXT("onlinesolo");
+    const bool FastReturn=FParse::Param(FCommandLine::Get(),TEXT("NightFastReturn"));
+    const bool TestLogin=Name==TEXT("onlineprofile");
+    const bool LoginOnly=Name==TEXT("linkgame");
+    if(!TestMatch && !TestLogin && !LoginOnly && !Solo)return false;
+    if(!P.Service || !P.Book || !P.Book->Temporary || !FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))return true;
+    auto* State=P.StateOfPlay();
+    if(!State)return true;
+    auto& Net=*P.Service;
+    const TCHAR* Cmd=FCommandLine::Get();
+    static FString Out,Pool,Skin;
+    static int Count=0,Members=0,Step=0,LastPhase=-1;
+    static double Started=FPlatformTime::Seconds(),Since=Started,At=0.,ShotAt=0.;
+    static bool Selected=false,Linked=false,Verified=false,Settled=false,Steered=false;
+    static int LastStatus=-1;
+    const double Time=FPlatformTime::Seconds();
+    auto Fail=[](const TCHAR* Message)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Night online test failed. %s"),Message);
+        FPlatformMisc::RequestExitWithStatus(false,1);
+    };
+    if(Time-Started>205.){Fail(TEXT("timeout"));return true;}
+    if(Out.IsEmpty())
+    {
+        FParse::Value(Cmd,TEXT("NightOut="),Out);
+        FParse::Value(Cmd,TEXT("NightPool="),Pool);
+        FParse::Value(Cmd,TEXT("NightSkin="),Skin);
+        FParse::Value(Cmd,TEXT("NightCrew="),Count);
+        FParse::Value(Cmd,TEXT("NightParty="),Members);
+        if(!UWardrobe::IsKey(Out) || (TestMatch && (!NightRemote::Hex(Pool,32) || Count<1 || Count>8 || Members<1 || Members>4)))
+        {Fail(TEXT("invalid rehearsal configuration"));return true;}
+    }
+    auto Shot=[&](const TCHAR* Tag)
+    {
+        if(!FApp::CanEverRender())return;
+        const FString Folder=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/Out);
+        IFileManager::Get().MakeDirectory(*Folder,true);
+        FScreenshotRequest::RequestScreenshot(Folder/(FString(Tag)+TEXT(".png")),false,false);
+    };
+    if(LastPhase!=int(State->Phase))
+    {
+        UE_LOG(LogTemp,Display,TEXT("Night online test phase %d net %d"),int(State->Phase),int(P.GetNetMode()));
+        LastPhase=int(State->Phase);
+        Since=Time;
+    }
+    if(int(Time-Started)/5!=LastStatus)
+    {
+        LastStatus=int(Time-Started)/5;
+        UE_LOG(LogTemp,Display,TEXT("Night online test %d s account %d online %d party %d queued %d match %d seats %d server roster %d, clock %.1f. %s %s"),
+            int(Time-Started),Net.SignedIn(),Net.Online,Net.Party.Num(),Net.Queued,Net.Matched(),Net.Seats.Num(),State->Roster.Num(),State->UntilLaunch(),*Net.Progress,*Net.LastError);
+    }
+    if(LoginOnly && Step==11 && !Net.SignedIn() && Time>ShotAt){FPlatformMisc::RequestExit(false);return true;}
+    if(!Net.SignedIn())
+    {
+        if(LoginOnly && Time-Started>.9)
+        {
+            if(!Step){Net.Handle(TEXT("net.party"));Net.Link(false);++Step;}
+            if(Net.Linked() && !Linked)
+            {
+                Linked=true;
+                const FString Path=FPaths::ProjectSavedDir()/TEXT("QA/Online")/(Out+TEXT(".code"));
+                if(!FFileHelper::SaveStringToFile(Net.LinkCode,*Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))Fail(TEXT("write game code"));
+                Step=0;
+            }
+        }
+        return true;
+    }
+    if(!Net.Username.StartsWith(TEXT("pkqa_"))){Fail(TEXT("reserved for test accounts"));return true;}
+    if(FastReturn && Step==15)
+    {
+        if(!Net.Matched() && Net.LocalGame() && !Net.Saving() && !Net.Requesting &&
+            P.Screen==ENightScreen::Network)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Night online rehearsal completed with instant return"));
+            FPlatformMisc::RequestExit(false);
+            Step=16;
+        }
+        return true;
+    }
+    if(!Net.Online || !Net.Self())return true;
+    if(Solo)
+    {
+        if(P.GetNetMode()!=NM_Standalone || Net.Matched() || Net.Queued || Net.InParty() || Count!=1)
+        {Fail(TEXT("not an isolated solo game"));return true;}
+        if(!Step && Time-Started>2. && Net.HasSyncedSkin(Skin))
+        {
+            P.Book->Select(Skin);
+            if(P.Book->Selected!=Skin){Fail(TEXT("solo trial unavailable"));return true;}
+            P.RosterChanged();
+            P.Ready();
+            ++Step;
+        }
+        if(Step==1 && State->Phase==ENightPhase::Drop && Time-Since>.6)
+        {
+            if(State->Field!=NightRules::SoloSize || !P.Book->Committed()){Fail(TEXT("solo start"));return true;}
+            P.Invoke(TEXT("home"));
+            ++Step;
+        }
+        if(Step==2 && Net.LocalGame() && !Net.Saving())
+        {
+            if(P.Book->Results.IsEmpty() || P.Book->Results[0].Place<=1 || P.Book->Committed())
+            {Fail(TEXT("solo forfeit"));return true;}
+            UE_LOG(LogTemp,Display,TEXT("Night online solo saved #%d"),P.Book->Results[0].Place);
+            ++Step;
+            FPlatformMisc::RequestExit(false);
+        }
+        return true;
+    }
+    if(TestLogin || LoginOnly)
+    {
+        if(Time<ShotAt)return true;
+        if(Step==0){Net.Handle(TEXT("net.party"));ShotAt=Time+1.;++Step;}
+        else if(Step==1){Shot(TEXT("Party"));++Step;ShotAt=Time+.4;}
+        else if(Step==2){Net.Handle(TEXT("net.friends"));++Step;ShotAt=Time+.25;}
+        else if(Step==3){Shot(TEXT("Friends"));++Step;ShotAt=Time+.4;}
+        else if(Step==4){Net.Handle(TEXT("net.jobs"));++Step;ShotAt=Time+.25;}
+        else if(Step==5){Shot(TEXT("Jobs"));++Step;ShotAt=Time+.4;}
+        else if(Step==6){Net.Handle(TEXT("net.make"));++Step;ShotAt=Time+.25;}
+        else if(Step==7){Shot(TEXT("Prompt"));++Step;ShotAt=Time+.4;}
+        else if(Step==8)
+        {
+            P.Menu(ENightScreen::Play);
+            if(!Skin.IsEmpty())
+            {
+                if(!Net.HasSyncedSkin(Skin) || !P.Book->Find(Skin))return true;
+                P.Book->Select(Skin);P.RosterChanged();
+                if(P.Book->Selected!=Skin){Fail(TEXT("couldn't equip"));return true;}
+            }
+            ++Step;ShotAt=Time+2.4;
+        }
+        else if(Step==9){Shot(TEXT("Profile"));++Step;ShotAt=Time+.6;}
+        else if(Step==10)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Night online profile verified. Fresh game link %d"),Linked);
+            if(LoginOnly)Net.SignOut();
+            ++Step;ShotAt=Time+.5;
+        }
+        else FPlatformMisc::RequestExit(false);
+        return true;
+    }
+    if(!Net.Matched())
+    {
+        if(Step>=5){Fail(TEXT("lost reservation"));return true;}
+        if(!Selected && Net.Party.Num()==Members)
+        {
+            if(!Skin.IsEmpty() && (!Net.HasSyncedSkin(Skin) || !P.Book->Find(Skin)))return true;
+            if(!Skin.IsEmpty())P.Book->Select(Skin);
+            if(!Skin.IsEmpty() && P.Book->Selected!=Skin){Fail(TEXT("private fixture skin unavailable"));return true;}
+            P.RosterChanged();
+            Net.Handle(TEXT("net.party"));
+            Selected=true;
+            At=Time;
+        }
+        if(Selected && Step==0 && Time-At>.95){Shot(TEXT("Party"));++Step;}
+        if(Selected && Step==1 && Time-At>1.6 && Net.CanPlay() && !Net.Queued && !Net.Self()->Ready)
+        {
+            Net.Handle(TEXT("net.queue"));
+            ++Step;
+        }
+        if(Step==2 && Net.Queued){Shot(TEXT("Searching"));++Step;}
+        return true;
+    }
+    if(Net.Seats.Num()!=Count || Net.Seats.ContainsByPredicate([](const auto& Seat){return !Seat.Name.StartsWith(TEXT("pkqa_"));}))
+    {Fail(TEXT("refuse to drive a public match"));return true;}
+    if(Step<5)
+    {
+        const FString Chosen=P.Book->Selected;
+        P.Step(1);
+        P.Invoke(TEXT("wear.kiko"));
+        P.Message.Reset();
+        P.Ready();
+        if(P.Book->Selected!=Chosen || Chosen!=Skin){Fail(TEXT("reservation changed"));return true;}
+        Shot(TEXT("Matched"));Step=5;
+    }
+    if(State->Phase==ENightPhase::Countdown && State->LaunchAt>0)
+    {
+        if(Step==5 && State->UntilLaunch()<7.f)
+        {
+            const auto Center=NightDestinations::Districts()[3].At;
+            P.Signal(Center+FVector2D(0.,(Net.Slot%4)*7200.));
+            ++Step;
+        }
+        if(Step==6 && State->UntilLaunch()<4.5f)
+        {
+            if(P.Signals.Num()!=Members || !P.HasMark || !P.Signals.Contains(Net.Account))
+            {Fail(TEXT("drop visibility"));return true;}
+            for(const auto& Pair:P.Signals)if(!Pair.Value.Chosen || !State->Squad(Net.Account,Pair.Key))
+            {Fail(TEXT("unconfirmed squad choice"));return true;}
+            UE_LOG(LogTemp,Display,TEXT("Night online verified %d private drop pins"),P.Signals.Num());
+            Shot(TEXT("SquadDrop"));++Step;
+        }
+        return true;
+    }
+    auto* F=P.Fighter();
+    if(!F || !State->OnIsland())return true;
+    if(State->Phase==ENightPhase::Drop)
+    {
+        if(Step==7 && Time-Since>.6)
+        {
+            double Radius=(FVector2D(F->GetActorLocation())-P.Mark).Size();
+            if(!P.Book->Committed() || Radius>1300. || State->Field!=32)
+            {Fail(TEXT("departure from assigned position"));return true;}
+            P.AimOffset.X=.1;
+            P.SetControlRotation(FRotator(0.,Net.Slot==0?90.:-90.,0.));
+            ++Step;
+        }
+        if(Step==8 && Time-Since>1.45)
+        {
+            P.PingSight();Steered=true;
+            ++Step;
+        }
+        if(Step==9 && Time-Since>2.5)
+        {
+            if(P.Signals.Num()!=Members || !P.HasMark){Fail(TEXT("field visibility"));return true;}
+            Shot(TEXT("Signals"));++Step;
+        }
+        if(Step==10 && Time-Since>3.25)
+        {
+            P.InputMap=true;P.Focus();
+            Shot(TEXT("SharedMap"));++Step;
+        }
+        if(Step==11 && Time-Since>4.1)
+        {
+            P.InputMap=false;P.Focus();++Step;
+            UE_LOG(LogTemp,Display,TEXT("Night online verified %d field markers"),P.Signals.Num());
+        }
+        return true;
+    }
+    if(State->Phase==ENightPhase::Battle && Time-Since>.45 && Net.Slot==0)
+    {
+        auto* Mode=P.GetWorld()->GetAuthGameMode<ANightMode>();
+        if(!Mode || Mode->Pilots.Num()!=Count){Fail(TEXT("incomplete authority roster"));return true;}
+        if(!Verified)
+        {
+            if(Step<12 || Mode->Fighters.Num()!=32){Fail(TEXT("skipped deployment"));return true;}
+            for(ANightFighter* Other:Mode->Fighters)if(Other!=F && Other->Alive() && State->Squad(F->User,Other->User))
+            {
+                const int Before=Other->Shield+Other->Health;
+                Other->Hurt(10,F,NightRules::Pistol);
+                if(Before!=Other->Shield+Other->Health){Fail(TEXT("friendly fire"));return true;}
+                if(Members>1){Mode->Death(Other,nullptr,NightRules::StormElimination);break;}
+            }
+            Verified=true;
+            At=Time;
+        }
+        else if(!Settled && Time-At>2.3)
+        {
+            for(ANightFighter* Other:Mode->Fighters)if(Other!=F && Other->Alive() && !State->Squad(F->User,Other->User))
+                Mode->Death(Other,F,NightRules::Pistol);
+            Settled=true;
+        }
+    }
+    if(State->Phase==ENightPhase::Results && Time-Since>1.25 && !Verified && P.SquadWatching)
+        Fail(TEXT("squad outcome not applied"));
+    if(State->Phase==ENightPhase::Results && P.Position>0 && Time-Since>(FastReturn?.03:1.9) && Step<14)
+    {
+        const bool Won=State->Squad(Net.Account,State->Champion);
+        if(!Steered || P.Book->Committed() || (P.Position==1)!=Won){Fail(TEXT("wrong team result"));return true;}
+        Shot(TEXT("Result"));
+        UE_LOG(LogTemp,Display,TEXT("Night online verified result #%d, field %d"),P.Position,P.FieldSize);
+        Step=14;
+    }
+    if(Step==14 && FastReturn)
+    {
+        if(!Net.Slot || Time-Since>1.)
+        {
+            Step=15;
+            P.Invoke(TEXT("home"));
+        }
+        return true;
+    }
+    if(Step==14 && Time-Since>(Net.Slot?4.:7.))
+    {
+        UE_LOG(LogTemp,Display,TEXT("Night online rehearsal completed"));
+        Net.EndSession(false);
+        FPlatformMisc::RequestExit(false);
+        ++Step;
+    }
+    return true;
+}
+#endif

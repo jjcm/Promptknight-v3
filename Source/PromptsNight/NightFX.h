@@ -1,0 +1,46 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "NightImprints.h"
+#include "NightBurst.h"
+#include "NightFX.generated.h"
+
+class UProceduralMeshComponent;
+
+struct FNightSpark
+{
+    FVector At,V;
+    FLinearColor Color;
+    float Width,Life,Age,Tail,Drag,Gravity;
+};
+
+UCLASS()
+class UNightFX : public UTickableWorldSubsystem
+{
+    GENERATED_BODY()
+public:
+    virtual void Tick(float DeltaTime) override;
+    virtual TStatId GetStatId() const override;
+    virtual void Deinitialize() override;
+    void Shot(int Gun,int Tier,FVector From,FVector To,FVector Normal,int Seed,bool Solid,bool Hit);
+    void Land(FVector P);
+    void Step(FVector P,FVector Heading,float Speed,const FString& Kind,int Side,float Scale,bool Accent);
+    void Roll(AActor& Car,bool Right,FVector Point,FVector Axis,float Speed,bool Braking)
+    {
+        Imprints.Roll(Car,Right,Point,Axis,Speed,Braking);
+    }
+    void Slide(AActor& Rider,FVector At,FVector Travel,const FHitResult& Floor,float Strength);
+    void Celebrate(FVector At);
+    void Spark(FVector Point,FVector Velocity,FLinearColor Hue,float Size,float Duration,float Trail,float Drag,float Gravity);
+    void Burst(FVector Point,FVector Normal,int Count,uint32 Color,float Spread,float Size,float Life);
+    FNightBurst Combat;
+    void Clear();
+private:
+    ShoalArt::FImprints Imprints;
+    TArray<FNightSpark> Sprites;
+    UPROPERTY(Transient) TObjectPtr<AActor> Stage;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Glass;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Shards;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Light;
+    FRandomStream Style{7761};
+};

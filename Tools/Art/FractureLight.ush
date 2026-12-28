@@ -1,0 +1,42 @@
+// Preserve the original paint under a narrow front of white-hot gold.
+// The front is continuous over the frozen skin until launch. Afterwards,
+// use the phase at the pivot, so it stays attached during flight.
+float radius=saturate(length((Here-Centre)-Strike)*InverseSpan);
+float wave=Age-.15*lerp(radius,reach,smoothstep(0.,.045,travel));
+float current=smoothstep(-.018,.024,wave);
+float crest=exp2(-2850.*(wave-.006)*(wave-.006));
+float edge=smoothstep(.69,.99,seamWeight);
+float filament=smoothstep(.923,.998,seamWeight);
+float3 normal=normalize(Axis);
+float rim=pow(1.-saturate(abs(dot(normal,Eye))),2.85);
+float sun=.44+.37*dot(normal,normalize(float3(.45,-.48,.93)));
+float3 base=Tint.rgb*(sun+.065)+float3(.002,.003,.007);
+float3 dusk=float3(.012,.003,.056);
+float3 azure=float3(.004,.052,.42);
+float3 ice=float3(.025,.76,1.53);
+float3 gold=float3(1.9,.245,.009);
+float3 white=float3(4.2,2.15,.52);
+float3 jewel=lerp(dusk,azure,hash.x*.68+rim*.32);
+float charge=smoothstep(.036,.161,wave);
+float3 result=lerp(base,base*.54+jewel*(.39+.78*sun),charge);
+result+=rim*current*ice*(.76+.33*crest);
+result+=(.036*ice+.13*gold)*crest;
+float spark=exp2(-3200.*(Age-launch)*(Age-launch));
+float3 seam=lerp(gold,white,filament*.73);
+result+=current*edge*seam*(.48+.86*spark);
+result+=spark*(.14*ice+.069*gold);
+// Facets catch different highlights as they revolve, with golden bevels
+// and a cool interior. Dark faces keep their value against snow and sky.
+float gleam=pow(.5+.5*cos(hash.x*14.1+travel*27.+sun*4.4),9.);
+float3 enamel=lerp(azure,ice,hash.z*.43);
+if(hash.x<.32)enamel=lerp(float3(.078,.004,.38),float3(.47,.008,.32),hash.y);
+if(hash.x>.76)enamel=lerp(float3(.74,.055,.002),gold,.44*hash.y);
+float3 faces=enamel*(.22+sun*.31)+base*.45+ice*rim*.21;
+faces+=edge*(enamel*.43+ice*.11)+gleam*(enamel*.75+white*.14);
+result=lerp(result,faces,smoothstep(.009,.116,travel));
+// Erode each individual plate from the outside in. Its last edge flares
+// for a moment and leaves open air above the dropped equipment.
+float field=1.-flight*1.47-.22*seamWeight+.27*reach+.065*hash.y;
+float fringe=1.-smoothstep(.0,.092,abs(field));
+result+=fringe*lerp(ice,white,.34);
+return float4(result,step(.0,field));

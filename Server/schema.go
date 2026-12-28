@@ -1,0 +1,54 @@
+package main
+
+const schema = `
+CREATE TABLE IF NOT EXISTS users(
+ id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+ email TEXT NOT NULL COLLATE NOCASE UNIQUE, password BLOB NOT NULL, salt BLOB NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(
+ hash TEXT PRIMARY KEY, uid TEXT REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL, kind TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS expires ON sessions(expires);
+CREATE TABLE IF NOT EXISTS pairing(
+ code TEXT PRIMARY KEY, secret TEXT UNIQUE NOT NULL, user TEXT REFERENCES users(id) ON DELETE CASCADE,
+ expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS friends(
+ a TEXT REFERENCES users(id) ON DELETE CASCADE,b TEXT REFERENCES users(id) ON DELETE CASCADE,
+ sender TEXT NOT NULL, accepted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(a,b), CHECK(a<b));
+CREATE INDEX IF NOT EXISTS friends2 ON friends(b);
+CREATE TABLE IF NOT EXISTS rounds(
+ match TEXT NOT NULL, uid TEXT REFERENCES users(id) ON DELETE CASCADE, mode TEXT NOT NULL,
+ rank INTEGER NOT NULL, eliminations INTEGER NOT NULL, played INTEGER NOT NULL, skin TEXT NOT NULL,
+ PRIMARY KEY(match,uid));
+CREATE INDEX IF NOT EXISTS history ON rounds(uid,played);
+CREATE INDEX IF NOT EXISTS wardrobe ON rounds(uid,skin,rank);
+CREATE TABLE IF NOT EXISTS skins(
+ seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL, uid TEXT REFERENCES users(id) ON DELETE CASCADE,
+ prompt TEXT NOT NULL, rig TEXT NOT NULL, lane TEXT NOT NULL CHECK(lane IN ('free','rapid')),
+ state TEXT NOT NULL CHECK(state IN ('checkout','queued','working','ready','failed','canceled','refunded')),
+ reference BLOB, created INTEGER NOT NULL, queued INTEGER NOT NULL DEFAULT 0,
+ began INTEGER NOT NULL DEFAULT 0, finished INTEGER NOT NULL DEFAULT 0,
+ lease TEXT NOT NULL DEFAULT '', expires INTEGER NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0,
+ label TEXT NOT NULL DEFAULT '', progress REAL NOT NULL DEFAULT 0, remaining INTEGER NOT NULL DEFAULT 0,
+ touched INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL DEFAULT '', bundle TEXT NOT NULL DEFAULT '', portrait TEXT NOT NULL DEFAULT '',
+ payment TEXT NOT NULL DEFAULT '', checkout TEXT NOT NULL DEFAULT '', amount INTEGER NOT NULL DEFAULT 0,
+ price TEXT NOT NULL DEFAULT '',refund TEXT NOT NULL DEFAULT '',
+ ownership TEXT NOT NULL DEFAULT 'trial');
+CREATE INDEX IF NOT EXISTS queue ON skins(lane,state,queued,seq);
+CREATE INDEX IF NOT EXISTS owner ON skins(uid,seq);
+CREATE UNIQUE INDEX IF NOT EXISTS active ON skins(uid) WHERE state IN ('checkout','queued','working');
+CREATE TABLE IF NOT EXISTS workers(lane TEXT PRIMARY KEY, seen INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS receipts(event TEXT PRIMARY KEY, seen INTEGER NOT NULL);
+`
+
+func (s *server) cleanup() {
+	n := s.sec()
+	for _, query := range []string{
+		"DELETE FROM sessions WHERE expires<=?",
+		"DELETE FROM pairing WHERE expires<=?",
+		"UPDATE skins SET state='queued',lease='',expires=0 WHERE state='working' AND expires<? AND attempts<4",
+	} {
+		if _, e := s.db.Exec(query, n); e != nil {
+			return
+		}
+	}
+	_, _ = s.db.Exec("UPDATE skins SET state='failed',finished=?,label='Generation interrupted. Try again.',reference=NULL WHERE state='working' AND expires<? AND attempts>=4", n, n)
+}

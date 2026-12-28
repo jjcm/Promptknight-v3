@@ -1,0 +1,66 @@
+"""No models. Check the deterministic candidate and retry sequence."""
+import contextlib
+import io
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import produce
+
+
+class FittingTests(unittest.TestCase):
+    def test_distinct_sculpts(self):
+        self.assertEqual(produce.fitting_order('crawler'),
+                         [(i,r) for i in range(4) for r in (False,True)])
+        radial=produce.fitting_order('radial')
+        self.assertEqual(radial[:3],[(i,False) for i in range(3)])
+        self.assertEqual(radial[3:6],[(i,True) for i in range(3)])
+        self.assertEqual(radial[6:],[(i+3,flag) for i,flag in radial[:6]])
+        for kind in ('ray','biped','serpent','quadruped','hover'):
+            self.assertEqual(produce.fitting_order(kind),[(i,False) for i in range(4)])
+
+    def test_control(self):
+        import refit_study
+        self.assertEqual(refit_study.before('crawler'),
+                         [(i,r) for r in (False,True) for i in range(4)])
+        self.assertEqual(refit_study.before('radial'),produce.fitting_order('radial'))
+
+    def test_first_cached_fix(self):
+        with tempfile.TemporaryDirectory() as root, contextlib.chdir(root), contextlib.redirect_stdout(io.StringIO()):
+            job=produce.Production(dict(id='fixture'))
+            job.kind='crawler'
+            job.spec={'rig':'crawler'}
+            job.name='Trial'
+            job.choices={'order':[2,3,1],'plates':{'2':dict(seed=424)}}
+            job.bind.mkdir(parents=True)
+            Path('Art/Local').mkdir(parents=True)
+            Path('Art/Local/fixture.glb').write_bytes(b'source')
+            Path('Portraits').mkdir(exist_ok=True)
+            Path('Portraits/fixture.png').write_bytes(b'portrait')
+            calls=[]
+            def fetch(index,seed,attempt):
+                self.assertEqual((index,seed,attempt),(2,424,0))
+                calls.append(job.spec['mirror_legs'])
+                return Path('existing'),[]
+            job.sculpt=fetch
+            def command(*cmd):
+                if Path(cmd[1]).name=='anatomy.py':
+                    if not job.spec['mirror_legs']:
+                        raise produce.subprocess.CalledProcessError(1,'anatomy')
+                    produce.save(job.bind/'rig.json',dict(aux=dict(repair={'pairs':3})))
+                    (job.bind/'surface.npz').write_bytes(b'fitted')
+            with patch.object(produce,'run',side_effect=command):
+                job.update('mesh','Shape',.09)
+                job.model()
+                job.model()
+                job.update('mesh','Resume',.09)
+            self.assertEqual([False,True],calls)
+            self.assertTrue(produce.read(Path('binding.json'))['verified'])
+            self.assertEqual(produce.read(Path('binding.json'))['shape_repair'],dict(pairs=3))
+            fractions=[t['fraction'] for t in job.times]
+            self.assertEqual(fractions,sorted(fractions))
+
+
+if __name__=='__main__':
+    unittest.main()

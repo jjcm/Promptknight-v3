@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Starclaw in sync · PromptKnight</title>
+<link rel="icon" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Jet;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800;font-display:swap}
+:root{color-scheme:dark;--ink:#090e23;--card:#121e3b;--steel:#2a4064;--ice:#8ceaff;--frost:#b4c8e8;--now:#d3ff4b;--then:#ffa774;--snow:#f6fbff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(74% 640px at 15% 0%,#193365,transparent),var(--ink);color:var(--snow);font:15px/1.47 Reef,Arial,sans-serif}
+[hidden]{display:none!important}
+button,a,select,input{cursor:pointer}
+a{color:var(--ice);text-decoration:none}
+a:hover{text-decoration:underline}
+button,select{font:inherit;font-weight:700;color:inherit;border:0;background:none;padding:0;touch-action:manipulation}
+button,select,a,input{touch-action:manipulation}
+button,select{border-radius:6px}
+button:hover,select:hover{background-color:#294070}
+:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+h1,h2,.logo,.read,.action,.stat{display:inline-block;transform:skew(-6deg);font:800 1em/.99 Jet,Impact,sans-serif;text-transform:uppercase;letter-spacing:-.02em}
+header,main{max-width:1410px;margin:auto;padding:0 clamp(14px,3.7vw,66px)}
+header,.logo,.head,.switch,.hbox,.tools,.parts,.sketch,.rack,.legend,footer,.stamps,.lab{display:flex;align-items:center}
+header{height:65px;border-bottom:1px solid var(--steel);gap:34px;font-size:14px;font-weight:700}
+.logo{gap:8px;color:var(--snow);font-size:29px;margin-right:auto}
+.logo img{width:37px;transform:skew(6deg)}
+h1{font-size:clamp(40px,4.3vw,67px)}
+h2{font-size:clamp(29px,2.8vw,42px)}
+h3{font-size:17px}
+p,small{color:var(--frost)}
+.tag{font-weight:700;text-transform:uppercase;letter-spacing:.13em;color:var(--ice);font-size:11px}
+.head{justify-content:space-between;gap:16px;padding:22px 0 20px}
+.head p{margin:5px 0 0}
+.switch{border:1px solid #405885;background-color:#111d3b;gap:3px;padding:4px;border-radius:10px}
+.switch button{display:flex;gap:1px;flex-direction:column;align-items:start;padding:6px 16px;line-height:1.32}
+.switch small{font-size:12px}
+[aria-pressed=true]:is(.switch button,.nowButton){color:var(--ink);background:var(--now)}
+.switch [aria-pressed=true] small{color:#33412c}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) clamp(283px,24.2vw,343px);gap:20px;align-items:start}
+.box{border-radius:12px;background:var(--card);border:1px solid #2b4269;overflow:hidden}
+.screen{position:relative;aspect-ratio:16/9;overflow:hidden;isolation:isolate;background:#1c3359;--scale:1;--x:0%;--y:0%}
+video{display:block;width:100%;height:100%;object-fit:contain;transform-origin:0 0;transform:scale(var(--scale)) translate(var(--x),var(--y));pointer-events:none}
+.screen button{position:absolute;text-align:left;display:flex;align-items:flex-start;justify-content:space-between;inset:var(--t) 0 0 var(--l);width:50%;height:50%;padding:9px;background:transparent;border-radius:0;color:var(--then)}
+.screen button:nth-of-type(n+3){color:var(--now)}
+.screen button:hover,.screen button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.screen button:nth-of-type(odd){border-right:1px solid #101a34}
+.screen button:nth-of-type(-n+2){border-bottom:1px solid #101a34}
+.screen button.solo{border:0;inset:0;width:100%;height:100%}
+.screen button span,.screen button b{font-size:12px;padding:3px 8px;border-radius:4px;background:#0a1229ce;line-height:1.35;display:flex;gap:6px}
+.screen button i{color:var(--snow);font-style:normal;font-weight:400}
+.screen button b{font-size:15px;color:var(--snow);opacity:0}
+.screen button:is(.solo,:hover,:focus-visible) b{opacity:1}
+.tools{padding:10px 14px;gap:9px;border-bottom:1px solid var(--steel)}
+.tools button{width:35px;height:35px;border:1px solid #3e557b;display:grid;place-items:center}
+.tools button svg{fill:currentColor;width:16px;height:16px}
+#play{width:49px;border:0;color:var(--ink);background:var(--now)}
+#play:hover{background:#efffb3}
+#frame{font-size:13px;font-variant-numeric:tabular-nums;color:var(--frost)}
+#frame strong{color:white}
+#action{font-size:22px;margin-right:auto}
+select{font-size:13px;background-color:#223659;padding:6px}
+.rack{justify-content:space-between;gap:8px}
+.sketch{gap:19px;padding:11px 16px 13px}
+.legend{gap:16px;align-self:stretch}
+.read{font-size:26px}
+.read small{font-size:16px;color:inherit;text-transform:lowercase}
+.first{color:var(--then)}
+.last{color:var(--now)}
+.legend>div{min-width:67px}
+.legend .tag{font-size:10px;display:block;letter-spacing:.05em;color:inherit;margin-bottom:2px}
+#graph{height:56px;position:relative;flex:1;min-width:0}
+#graph svg{width:100%;height:100%;overflow:visible}
+#graph path{fill:none;vector-effect:non-scaling-stroke;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#graph .first{stroke:var(--then)}
+#graph .last{stroke:var(--now)}
+#graph line{stroke:#3a5074;vector-effect:non-scaling-stroke}
+#graph input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0}
+#graph:focus-within{outline:2px solid var(--ice);outline-offset:3px}
+#cursor{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--snow);transform:translateX(-1px);pointer-events:none}
+#cursor:after{content:'';position:absolute;width:8px;height:8px;left:-3px;top:-1px;border-radius:50%;background:inherit}
+.stamps{flex-direction:column;gap:4px;align-items:stretch}
+.stamps button{text-align:left;font-size:12px;padding:4px 7px;white-space:nowrap;background:#203457}
+.stamps button:hover{background:#2c497a}
+aside .rack{padding:16px 15px 12px}
+aside .rack small{font-size:12px}
+#list button{display:grid;grid-template-columns:22px 1fr 44px 44px;align-items:center;gap:5px;width:100%;height:clamp(42px,3.77vw,56px);text-align:left;padding:0 16px;border-radius:0;border-top:1px solid #2b4061;font-size:14px}
+#list em{font-size:12px;color:var(--frost);font-style:normal;font-weight:400}
+#list b{text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+#list [aria-pressed=true]{background:#263f6b;box-shadow:inset 4px 0 var(--now)}
+#list [aria-pressed=true] em{color:var(--now)}
+aside p,.hint{font-size:13px;line-height:1.55}
+aside p{padding:14px 16px;border-top:1px solid var(--steel)}
+.clipnote{padding:15px 6px}
+.clipnote h3{margin-bottom:6px;display:flex;align-items:center;gap:9px}
+.clipnote h3:before{content:'';width:12px;height:12px;border-radius:100%;background:var(--ice);box-shadow:inset 0 0 0 3px #1c3f66}
+.clipnote p{border:0;padding:0}
+.hint{margin:10px 0 0}
+.lab{gap:22px;border-top:1px solid var(--steel);margin:24px 0;padding:29px 0 0;align-items:stretch}
+.lab>div{flex:1}
+.lab p{margin-top:8px;max-width:610px}
+.lab .box{padding:18px 21px;display:grid;gap:14px;grid-template-columns:1fr 1fr 1fr;align-content:center}
+.stat{font-size:clamp(27px,2.4vw,39px)}
+.lab .tag{margin-bottom:6px;display:block}
+.lab strong{grid-column:1/-1;font-size:13px;color:var(--frost)}
+#summary strong b{color:var(--snow)}
+.study{margin-top:28px;border-top:1px solid var(--steel);padding-top:28px}
+.study>p{max-width:880px;margin:8px 0 20px}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:11px 18px}
+th{font-size:12px;background:#1a2b51}
+th:first-child,td:first-child{text-align:left}
+td{border-top:1px solid #2b4061}
+tr.best{background:#25475273}
+tr.best td:nth-child(2){color:var(--now);font-weight:700}
+.scroll{overflow:auto}
+footer{margin:26px 0 34px;gap:20px;font-size:14px;flex-wrap:wrap}
+footer small{margin-right:auto;font-size:13px}
+@media(max-width:1100px){
+.head{padding:17px 0}.switch button{padding:6px 11px}.stage{gap:12px}header,main{padding-inline:22px}
+.sketch{padding:10px;gap:12px}.legend{gap:8px}.legend>div{min-width:55px}.read{font-size:23px}
+.lab .box{gap:8px;padding:14px}.lab{gap:14px}td,th{padding:9px}
+}
+@media(max-width:930px){
+.stage{display:block}.head{flex-wrap:wrap}.head p{font-size:14px}
+#list{display:grid;grid-template-columns:1fr 1fr}aside{margin-top:18px}#list button{padding:0 12px}
+#list button:nth-child(odd){border-right:1px solid var(--steel)}
+.lab{display:block}.lab .box{margin-top:14px}.lab p{max-width:none}
+header{gap:21px}.switch button{font-size:14px}.switch small{font-size:11px}
+.stat{font-size:35px}.clipnote{padding-bottom:0}
+}
+@media(max-width:625px){
+header,main{padding-inline:12px}header{gap:15px;height:54px;font-size:12px}.logo{font-size:22px;gap:5px}.logo img{width:28px}
+header a:nth-child(2){display:none}.head{display:block;padding:14px 0}.head p{font-size:13px}
+.switch{margin-top:11px}.switch button{flex:1;align-items:center;text-align:center}
+.screen button{padding:4px}.screen button span{font-size:10px;padding:2px 4px;gap:3px}.screen button b{padding:2px 5px;font-size:11px}
+.tools{gap:6px;padding:9px}.tools button{width:31px;height:31px}#play{width:38px}#action{font-size:18px}
+#frame{font-size:12px}.tools select{font-size:12px;padding:5px}
+.sketch{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 13px}
+.legend{grid-column:1;gap:12px}#graph{grid-column:1/-1;grid-row:1;height:46px;margin:3px 4px}
+.stamps{grid-column:2;flex-direction:row;justify-content:end}.stamps button{padding:4px 5px;white-space:normal;text-align:center;font-size:11px}
+#list button{font-size:13px;grid-template-columns:1fr 34px 34px;padding:0 9px;height:42px;gap:3px}#list em{display:none}
+#list b{font-size:12px}aside .rack{padding:12px}.hint{font-size:12px}.lab,.study{margin-top:17px;padding-top:19px}
+.stat{font-size:28px}.lab .tag{font-size:10px}.scroll{margin-inline:-1px}table{min-width:665px}th:first-child,td:first-child{position:sticky;left:0;background:#172744;border-right:1px solid #334975}
+}
+@media(max-width:470px){
+h1{font-size:37px}.logo{font-size:20px}header{gap:10px}
+#list button{grid-template-columns:1fr 31px 31px;gap:0}#list button span{max-width:74px;line-height:1.1}
+#action{display:none}#frame{margin-right:auto}
+.switch button{padding:5px 3px}.stat{font-size:24px}
+}
+@media(max-width:375px){
+.logo img{display:none}#list button{font-size:12px;padding:0 5px}
+.lab .box{padding:10px}.lab .tag{font-size:9px}
+.read{font-size:21px}.legend{gap:4px}.legend>div{min-width:48px}.legend .tag{font-size:9px}
+}
+@media(prefers-reduced-motion:no-preference){button,a{transition:color .14s,background-color .14s}}
+</style>
+</head><body>
+<header>
+<a class="logo" href="index.html"><img src="../Content/Ink/Brand.png" alt="">PromptKnight</a>
+<a href="Starclaw.html">Five sculpts</a><a href="Production.html#grips">Production clock</a><a href="#training">Training</a>
+</header>
+<main>
+<div class="head"><div>
+<span class="tag">Motion lab &nbsp; / &nbsp; 60 fps replay</span><br>
+<h1>Starclaw in sync</h1>
+<p>Train twice on one sculpt. See how closely the claws follow the same film.</p></div>
+<div class="switch" id="casts" role="group" aria-label="Sculpt"></div></div>
+<div class="stage"><div>
+<div class="box">
+<div class="screen" id="screen">
+<video id="video" preload="auto" playsinline muted aria-label="Four synchronized Unreal Engine renders"></video>
+</div>
+<div class="tools">
+<button id="play" title="Play or pause (space)" aria-label="Play"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="symbol" d="M3 1L15 8L3 15Z"/></svg></button>
+<button id="back" title="Previous frame (←)" aria-label="Previous frame"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2H3V14H1ZM14 2 4 8 14 14Z"/></svg></button>
+<button id="next" title="Next frame (→)" aria-label="Next frame"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M15 2H13V14H15ZM2 2 12 8 2 14Z"/></svg></button>
+<span class="action" id="action"></span>
+<span id="frame"></span>
+<select id="speed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5" selected>½×</option><option value="1">1×</option></select>
+<select id="loop" aria-label="Playback mode"><option value="one">Loop clip</option><option value="all">Play reel</option></select>
+</div>
+<div class="sketch">
+<div class="legend">
+<div class="first"><span class="tag">Earlier</span><div class="read"><span id="old"></span><small> cm</small></div></div>
+<div class="last"><span class="tag">Revised</span><div class="read"><span id="new"></span><small> cm</small></div></div>
+</div>
+<div id="graph">
+<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+<line x1="0" x2="100" y1="0" y2="0"/><line x1="0" x2="100" y1="50" y2="50"/><line x1="0" x2="100" y1="100" y2="100"/>
+<path id="before" class="first"/><path id="after" class="last"/>
+</svg>
+<span id="cursor"></span><input type="range" aria-label="Frame in clip" id="scrub" min="0" step="1" value="0">
+</div>
+<div class="stamps">
+<button class="first" id="first" title="Go to the largest difference with the earlier fit">Earlier peak ↗</button>
+<button class="last" id="last" title="Go to the largest difference with the revised fit">Revised peak ↗</button>
+</div>
+</div>
+</div>
+<div role="alert" id="warning" hidden></div>
+<p class="hint">Select a view to enlarge it. Select it again to compare all four. Drag the graph to scrub or use the arrow keys.</p>
+</div>
+<aside>
+<div class="box">
+<div class="rack"><h3>Clips</h3><small>Peak gap &nbsp;·&nbsp; <b class="first">then</b> &nbsp;<b class="last">now</b> &nbsp;cm</small></div>
+<div id="list" aria-label="Select a clip" role="group"></div>
+<p id="callout"></p>
+</div>
+<div class="clipnote">
+<h3>Reading the gap</h3>
+<p>The columns show two trackers trained on the same model. Each row uses one way to fit motion. The graph follows whichever claw differs most between the columns at each frame, relative to the body.</p>
+</div>
+</aside></div>
+<section class="lab">
+<div>
+<span class="tag" id="bench"></span><br><h2>Beyond the eight clips</h2>
+<p id="finding"></p><p id="trainingNote" class="hint"></p>
+</div>
+<div id="summary" class="box"></div>
+</section>
+<p class="hint" id="inGame"></p>
+<section class="study" id="training">
+<span class="tag">Sabin &nbsp; / &nbsp; RTX PRO 6000 Blackwell &nbsp; / &nbsp; Sculpt 5</span><br>
+<h2>What faster training costs</h2>
+<p id="studyNote"></p>
+<div class="box scroll" tabindex="0" role="region" aria-label="Ten tracker trials">
+<table><thead><tr><th scope="col">Training change</th><th scope="col">Seconds</th><th scope="col">Passes</th><th scope="col">Test P95</th><th scope="col">Validation</th><th scope="col" class="first">Earlier max</th><th scope="col" class="last">Revised max</th></tr></thead><tbody id="results"></tbody></table>
+</div>
+<p class="hint">Test P95 is the 95th percentile of joint prediction distances in pixels on held-out views. Lower is better. Training includes validation and saving weights. It excludes model loading, video generation, tracking, fitting and delivery. Only trackers that passed validation went through the full replay. The two layout trials stopped after two passes.</p>
+</section>
+<footer><small>Captured in Unreal Engine &nbsp;·&nbsp; TRELLIS.2 geometry &nbsp;·&nbsp; Sabin motion</small><a id="raw" href="#">Full reel ↗</a><a id="data" href="#">Frame data ↗</a><a href="Validation/Timing/Readers/Replay.json">All results ↗</a></footer>
+</main>
+<script type="application/json" id="receipts">__REELS__</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const {reels,tests,baseline,runtime}=JSON.parse($('receipts').textContent)
+const video=$('video'),screenBox=$('screen'),bar=$('scrub')
+const num=(x,d=1)=>x.toFixed(d)
+const pair=x=>String(x).padStart(2,'0')
+const cm=x=>x==null?'—':num(x)+' cm'
+const color=i=>i?'last':'first'
+const label=i=>i?'Revised':'Earlier'
+const pressed=(el,yes)=>el.setAttribute('aria-pressed',String(yes))
+const node=(tag,txt)=>Object.assign(document.createElement(tag),{textContent:txt})
+let reel,shot,position=0,solo=-1,running=false,token=0,call,waiting=false
+const regions=[]
+function isolate(n){
+  solo=n===solo?-1:n
+  const enlarged=solo!==-1
+  screenBox.style.setProperty('--scale',enlarged?'2':'1')
+  screenBox.style.setProperty('--x',enlarged&&solo%2?'-50%':'0%')
+  screenBox.style.setProperty('--y',enlarged&&solo>1?'-50%':'0%')
+  regions.forEach((button,i)=>{
+    button.hidden=enlarged&&i!==solo
+    button.classList.toggle('solo',enlarged&&i===solo)
+    pressed(button,solo===i)
+    button.lastElementChild.textContent=solo===i?'All four':'↗'
+  })
+}
+for(let i=0;i<4;i++){
+  let button=node('button','')
+  button.style.setProperty('--t',i>1?'50%':'0%')
+  button.style.setProperty('--l',i%2?'50%':'0%')
+  const row=label(i>>1),col=i%2?'Repeat':'Original'
+  let caption=node('span',row)
+  caption.append(node('i',col))
+  button.append(caption,node('b','↗'))
+  button.setAttribute('aria-label',row+' fit with '+col.toLowerCase()+' tracker')
+  button.onclick=()=>isolate(i)
+  screenBox.append(button)
+  regions.push(button)
+}
+isolate(-1)
+function summarize(){
+  $('inGame').textContent='In gameplay, we ran both revised skins with five weapons at six frame rates. For this sculpt, smoothing the body during fast sideways steps changed the largest step from '+num(reel.body[0],2)+' to '+num(reel.body[1],2)+' cm per 60 Hz frame. Across all three sculpts, '+runtime.after.scenarios.toLocaleString('en-US')+' trials passed after the change.'
+  const extra=node('a',' Gameplay checks ↗')
+  extra.href='Validation/Timing/Readers/Runtime.json'
+  $('inGame').append(extra)
+  $('raw').href=reel.file
+  $('data').href='Validation/Timing/Readers/Repeat'+reel.cast+'.json'
+  $('bench').textContent='Sculpt '+reel.cast+'   /   51 motions   /   4,953 frames'
+  const [a,b]=reel.grips
+  const stat=(title,field)=>'<div><span class="tag">'+title+'</span><span class="stat"><span class="first">'+num(a[field],2)+'</span> <span class="last">'+num(b[field],2)+'</span></span></div>'
+  $('summary').innerHTML=stat('Median','median')+stat('95th pct.','p95')+stat('Maximum','peak')+
+    '<strong>Gap between trackers in cm &nbsp; · &nbsp; <span class="first">earlier</span> &nbsp; <span class="last">revised</span><br><b>Training time</b> &nbsp; '+reel.times.map(x=>num(x)+' s').join(' &nbsp; / &nbsp; ')+'</strong>'
+  $('finding').textContent='The largest difference across both claws fell from '+cm(a.peak)+' to '+cm(b.peak)+'. The 95th percentile '+(a.p95>b.p95?'also fell':'rose')+' from '+num(a.p95,2)+' to '+num(b.p95,2)+' cm. '+(a.p95>b.p95?'Two fits can still agree on the wrong pose.':'The worst outlier improved, but more frames show moderate differences.')
+  $('trainingNote').textContent=reel.note+' The full comparison samples both claw sockets at matching points in each motion. Two separate hammer swings are excluded.'
+}
+function fillTests(){
+  const pass=tests.filter(x=>x.state==='Pass'),fast=pass.reduce((a,b)=>a.seconds<b.seconds?a:b),ref=tests[0]
+  $('studyNote').textContent='The original run took '+num(baseline)+' seconds. Of '+pass.length+' repeat runs that passed validation, the fastest trained in '+num(fast.seconds)+' seconds. It saved '+num(ref.seconds-fast.seconds)+' seconds over the standard repeat, but its largest gap reached '+cm(fast.revised)+' versus '+cm(ref.revised)+'. We kept the standard schedule.'
+  for(const item of tests){
+    const tr=document.createElement('tr')
+    tr.classList.toggle('best',item===fast)
+    const fields=[item.title,num(item.seconds),item.passes,item.held==null?'—':num(item.held,2),item.state,cm(item.previous),cm(item.revised)]
+    fields.forEach((text,i)=>{
+      const td=node('td',text)
+      if(i===4)td.className=item.state==='Pass'?'last':item.state==='Miss'?'first':''
+      tr.append(td)
+    })
+    $('results').append(tr)
+  }
+}
+function chart(){
+  const top=Math.max(1,Math.ceil(Math.max(...shot.peaks)))
+  shot.track.forEach((line,i)=>{
+    const points=line.map((pt,j)=>num(j*100/(line.length-1),3)+' '+num(100-100*Math.max(...pt)/top,3))
+    $(i?'after':'before').setAttribute('d','M'+points.join(' L'))
+  })
+  bar.max=shot.frames-1
+  bar.setAttribute('aria-label',shot.title+' frame')
+  $('action').textContent=shot.title
+  $('callout').textContent=shot.title+' peaks at '+cm(shot.peaks[0])+' with the earlier fit and '+cm(shot.peaks[1])+' with the revised fit. The two peaks can happen on different frames.'
+  Array.from($('list').children).forEach((btn,i)=>pressed(btn,reel.shots[i]===shot))
+}
+function update(n){
+  position=n
+  const percent=100*n/(shot.frames-1)
+  bar.value=n
+  $('cursor').style.left=percent+'%'
+  $('frame').innerHTML='<strong>'+pair(n+1)+'</strong> / '+shot.frames
+  const values=shot.track.map(line=>Math.max(...line[n]))
+  $('old').textContent=num(values[0])
+  $('new').textContent=num(values[1])
+  bar.setAttribute('aria-valuetext','Frame '+(n+1)+' of '+shot.frames+', earlier '+cm(values[0])+', revised '+cm(values[1]))
+}
+function remember(){
+  const key='#'+reel.cast+'/'+shot.id+'/'+(position+1)
+  if(location.hash!==key)history.replaceState(null,'',key)
+}
+function controls(){
+  $('symbol').setAttribute('d',running?'M3 2H7V14H3ZM9 2H13V14H9Z':'M3 1L15 8L3 15Z')
+  $('play').setAttribute('aria-label',running?'Pause':'Play')
+}
+function cancel(){
+  ++token
+  if(call!==undefined){
+    if(video.cancelVideoFrameCallback)video.cancelVideoFrameCallback(call)
+    else cancelAnimationFrame(call)
+    call=undefined
+  }
+}
+function stop(){
+  cancel()
+  running=false
+  controls()
+  video.pause()
+}
+function jump(n,resume=false,record=true){
+  stop()
+  update(Math.max(0,Math.min(shot.frames-1,n)))
+  if(record)remember()
+  if(video.readyState>=1)video.currentTime=(shot.frame+position+.14)/60
+  else waiting=true
+  if(resume)play()
+}
+function play(){
+  if(running)return
+  running=true
+  controls()
+  video.playbackRate=Number($('speed').value)
+  if(waiting)return
+  const guard=++token
+  video.play().catch(e=>{if(guard===token){stop();error('Playback interrupted. Press play to try again.')}})
+  function watch(){
+    if(!running||guard!==token)return
+    call=video.requestVideoFrameCallback?video.requestVideoFrameCallback(tick):requestAnimationFrame(tick)
+  }
+  function tick(t,meta){
+    if(!running||guard!==token)return
+    call=undefined
+    if(video.seeking){watch();return}
+    const frame=meta?Math.round(meta.mediaTime*60):Math.floor(video.currentTime*60)
+    if(frame>=shot.frame+shot.frames){
+      if($('loop').value==='one'){jump(0,true,false);return}
+      const next=reel.shots.find(s=>frame>=s.frame&&frame<s.frame+s.frames)
+      if(next){shot=next;chart()}
+      else{nextScene();return}
+    }
+    if(frame>=shot.frame&&frame-shot.frame!==position)update(frame-shot.frame)
+    watch()
+  }
+  watch()
+}
+function nextScene(){
+  if(!running)return
+  if($('loop').value==='all'){
+    shot=reel.shots[(reel.shots.indexOf(shot)+1)%reel.shots.length]
+    chart()
+  }
+  jump(0,true,false)
+}
+function choose(s,n,resume=false,record=true){
+  shot=s
+  chart()
+  jump(n??shot.crest[0],resume,record)
+}
+function load(r,id,n,record=true){
+  stop()
+  reel=r
+  isolate(-1)
+  $('warning').hidden=true
+  Array.from($('casts').children).forEach((btn,i)=>pressed(btn,reels[i]===r))
+  const from=video.getAttribute('src')
+  if(from!==r.file){
+    waiting=true
+    video.src=r.file
+    video.load()
+  }
+  $('list').replaceChildren()
+  r.shots.forEach((s,i)=>{
+    const btn=document.createElement('button')
+    btn.append(node('em',pair(i+1)),node('span',s.title))
+    for(let j=0;j<2;j++){
+      const metric=node('b',num(s.peaks[j]))
+      metric.className=color(j)
+      btn.append(metric)
+    }
+    btn.setAttribute('aria-label',s.title+', earlier '+cm(s.peaks[0])+', revised '+cm(s.peaks[1]))
+    btn.onclick=()=>choose(s,running?0:null,running)
+    $('list').append(btn)
+  })
+  summarize()
+  choose(r.shots.find(s=>s.id===id)??r.shots[0],n,false,record)
+}
+function error(msg){$('warning').textContent=msg;$('warning').hidden=false}
+video.onloadedmetadata=()=>{
+  if(Math.abs(video.duration-reel.frames/60)>.012)error('This video has a different length from the motion report.')
+  waiting=false
+  jump(position,running,false)
+}
+video.onended=()=>{if(video.ended)nextScene()}
+video.onerror=()=>{stop();error('Could not load the reel. Keep this page with the Studio folder and open it in a browser with H.264 support.')}
+function toggle(){
+  if(running)jump(position)
+  else if(position===shot.frames-1)jump(0,true)
+  else play()
+}
+$('play').onclick=toggle
+$('first').onclick=()=>jump(shot.crest[0])
+$('last').onclick=()=>jump(shot.crest[1])
+$('back').onclick=()=>jump(position-1)
+$('next').onclick=()=>jump(position+1)
+$('speed').onchange=()=>{video.playbackRate=Number($('speed').value)}
+bar.oninput=()=>jump(Number(bar.value),false,false)
+bar.onchange=()=>remember()
+document.addEventListener('keydown',e=>{
+  if(e.altKey||e.metaKey||e.ctrlKey||e.target.matches('select'))return
+  if(e.key==='Escape'&&solo!==-1)isolate(-1)
+  else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();jump(position+(e.key==='ArrowRight'?1:-1)*(e.shiftKey?5:1))}
+  else if(e.code==='Space'&&!e.target.matches('button')){e.preventDefault();toggle()}
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)jump(position)})
+function route(){
+  const [cast,id,frame]=location.hash.slice(1).split('/')
+  if(cast==='training'&&reel)return
+  const r=reels.find(s=>s.cast===Number(cast))??reels[0]
+  const n=Number(frame)
+  load(r,id,Number.isInteger(n)&&n>0?n-1:null,cast!=='training')
+}
+for(const r of reels){
+  const btn=node('button','Sculpt '+pair(r.cast))
+  btn.append(node('small',r.feet+' feet'))
+  btn.onclick=()=>{
+    const id=shot.id
+    const found=r.shots.find(s=>s.id===id)
+    const tick=found?Math.round(position*(found.frames-1)/(shot.frames-1)):null
+    load(r,id,tick)
+  }
+  $('casts').append(btn)
+}
+fillTests()
+window.addEventListener('hashchange',route)
+route()
+</script></body></html>

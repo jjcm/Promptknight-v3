@@ -1,0 +1,258 @@
+#include "NightOnline.h"
+#include "NightRemote.h"
+#include "NightTunnel.h"
+#include "NightPilot.h"
+#include "NightMode.h"
+#include "NightBook.h"
+#include "NightRules.h"
+#include "Wardrobe.h"
+#include "Engine/World.h"
+#include "Engine/NetConnection.h"
+#include "Engine/NetDriver.h"
+#include "IPAddress.h"
+#include "Kismet/GameplayStatics.h"
+
+using namespace NightRemote;
+
+bool UNightOnline::HasReservation(const FString& User) const
+{
+    return Seats.ContainsByPredicate([&](const FNightReservation& X){return X.Id==User;});
+}
+FString UNightOnline::SeatProof() const
+{
+    return Seats.IsValidIndex(Slot)?Seats[Slot].Proof:FString();
+}
+bool UNightOnline::ValidateAddress(const FString& Address) const
+{
+    return !Matched() || (Tunnel && Tunnel->Ready && Slot==0 &&
+        (Address==TEXT("127.0.0.1") || Address==TEXT("::ffff:127.0.0.1")));
+}
+const FNightReservation* UNightOnline::Authorize(ANightPilot& Player,const FString& User,
+    const FString& Skin,const FString& Proof) const
+{
+    if(Slot!=0 || !Matched() || !Tunnel || !Tunnel->Ready)return nullptr;
+    int Index=0;
+    if(!Player.IsLocalController())
+    {
+        auto* Connection=Player.GetNetConnection();
+        const auto Address=Connection?Connection->GetRemoteAddr():nullptr;
+        if(!Address || !ValidateAddress(Address->ToString(false)))return nullptr;
+        Index=Tunnel->GuestAt(Address->GetPort());
+    }
+    if(!Seats.IsValidIndex(Index))return nullptr;
+    const auto& Entry=Seats[Index];
+    if(Entry.Id!=User || Entry.Skin!=Skin || !Hex(Proof,32) || !Entry.Proof.Equals(Proof,ESearchCase::CaseSensitive))return nullptr;
+    return &Entry;
+}
+
+void UNightOnline::NewReservation(const Json& Match)
+{
+    auto Id=Str(Match,TEXT("id"));
+    auto Key=Str(Match,TEXT("ticket"));
+    int Index=int(Num(Match,TEXT("slot"),-1.));
+    if(!Hex(Id,32) || !Hex(Key,64) || Index<0 || Index>=NightRules::HumanSlots)return;
+    TArray<FNightReservation> Roster;
+    for(const auto& V:Rows(Match,TEXT("seats")))
+    {
+        FNightReservation Entry;
+        Entry.Id=Str(V,TEXT("id"));
+        Entry.Name=UNightBook::Clean(Str(V,TEXT("username")),18);
+        Entry.Slot=int(Num(V,TEXT("slot"),-1.));
+        Entry.Team=int(Num(V,TEXT("team")));
+        Entry.Skin=Str(V,TEXT("skin"));
+        Entry.Proof=Str(V,TEXT("proof"));
+        if(Entry.Slot!=Roster.Num() || Entry.Slot>=NightRules::HumanSlots || Entry.Team<1 ||
+            Entry.Team>NightRules::HumanSlots || !Hex(Entry.Id,32) || Entry.Name.IsEmpty() ||
+            !UNightBook::IsTrialKey(Entry.Skin) || ((!Index || Index==Entry.Slot) && !Hex(Entry.Proof,32)))return;
+        if(!UWardrobe::IsHouse(Entry.Skin) && !Inventory.Contains(Entry.Skin))
+        {
+            FNightJob Costume;
+            Costume.Id=Entry.Skin;
+            Costume.Title=UNightBook::Clean(Str(V,TEXT("title")),32);
+            Costume.Digest=Str(V,TEXT("digest"));Costume.Portrait=Str(V,TEXT("portrait"));
+            Costume.Stage=TEXT("rival");
+            if(!Hex(Costume.Digest,64) || !Hex(Costume.Portrait,64) || Costume.Title.IsEmpty())return;
+            Inventory.Add(Entry.Skin,Costume);
+        }
+        Roster.Add(MoveTemp(Entry));
+    }
+    if(!Roster.IsValidIndex(Index) || Roster[Index].Id!=Account)return;
+    // A singleton playing against other parties is its own side.
+    for(auto& Member:Roster)
+    {
+        if(!Roster.ContainsByPredicate([&](auto& Other){return Other.Id!=Member.Id && Member.Team==Other.Team;}))Member.Team=0;
+    }
+    MatchId=Id;
+    Slot=Index;
+    Seats=MoveTemp(Roster);
+    Ticket=Key;
+    ReservedSkin=Seats[Slot].Skin;
+    if(!Book->Find(ReservedSkin) || !Book->Find(ReservedSkin)->Available())
+    {
+        Failed(TEXT("The reserved skin is no longer available."));
+        return;
+    }
+    Book->Select(ReservedSkin);
+    if(Pilot.IsValid())
+    {
+        Pilot->Menu(ENightScreen::Network);
+        Pilot->RosterChanged();
+    }
+    ReadyToHost=Flag(Match,TEXT("hosting"));
+    MatchedAt=FPlatformTime::Seconds();
+    Progress=TEXT("Checking player skins");
+    Queued=false;
+    NextSocial=0.;
+    UE_LOG(LogTemp,Display,TEXT("Night reserved slot %d, humans %d, party %d"),Slot,Seats.Num(),Party.Num());
+}
+
+void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
+{
+    const double Now=FPlatformTime::Seconds();
+    if(!Failure.IsEmpty())
+    {
+        const FString Message=Failure;
+        Failure.Reset();
+        if(Matched())EndSession(Local.GetNetMode()!=NM_Standalone);
+        Error(Message);
+        return;
+    }
+    if(!Matched())return;
+    if(State.Phase==ENightPhase::Results && StartedRound)
+    {
+        if(PendingExit){EndSession(true);return;}
+        Progress=TEXT("Match complete");
+        return;
+    }
+    if(Tunnel && !Tunnel->Error.IsEmpty()){Failed(Tunnel->Error);return;}
+    if(!StartedRound && Now-MatchedAt>102.)
+    {
+        Failed(TEXT("Match timed out while forming the crew. Please queue again."));
+        return;
+    }
+    if(!Tunnel)
+    {
+        for(const auto& Member:Seats)if(!HasSyncedSkin(Member.Skin))return;
+        Tunnel=MakeShared<FNightTunnel>();
+        if(!Tunnel->Open(Slot,Seats.Num(),MatchId,Ticket))
+        {
+            Failed(TEXT("Could not open the local game connection."));
+            return;
+        }
+        Ticket.Reset();
+        Progress=TEXT("Connecting to the relay");
+    }
+    if(!Tunnel->Ready)return;
+    if(!TravelIssued)
+    {
+        if(Slot!=0 && !ReadyToHost)
+        {
+            Progress=TEXT("Waiting for the host");
+            return;
+        }
+        TravelIssued=true;
+        TravelAt=Now;
+        Progress=TEXT("Opening Lantern Shoals");
+        if(Slot==0)
+            UGameplayStatics::OpenLevel(&Local,FName(TEXT("/Engine/Maps/Entry")),true,TEXT("listen"));
+        else
+            Local.ClientTravel(FString::Printf(TEXT("127.0.0.1:%d"),Tunnel->PortOf(0)),TRAVEL_Absolute);
+        return;
+    }
+    if(Local.GetNetMode()==NM_Standalone)
+    {
+        if(InGame || Now-TravelAt>41.)Failed(TEXT("Could not join the island. Rejoin from Multiplayer."));
+        return;
+    }
+    InGame=true;
+    if(Slot==0 && !Announcing)
+    {
+        const auto* World=Local.GetWorld();
+        auto* Driver=World?World->GetNetDriver():nullptr;
+        const auto Address=Driver?Driver->GetLocalAddr():nullptr;
+        if(!Address || Address->GetPort()<=0)return;
+        if(!Tunnel->SetHost(Address->GetPort())){Failed(TEXT("The host couldn't open the island."));return;}
+        Announcing=true;
+        PartyAction(TEXT("hosting"));
+    }
+    if(State.Phase==ENightPhase::Room)
+    {
+        Progress=FString::Printf(TEXT("Joining island    %d / %d"),State.Roster.Num(),Seats.Num());
+        if(StartedRound){Failed(TEXT("A player left before launch. Your trial is safe."));return;}
+        const auto* Seat=State.FindSeat(Account);
+        if(!Seat)return;
+        if(Slot!=0 && !Seat->Ready && !ReadySent)
+        {
+            ReadySent=true;
+            Local.ServerReady(true);
+        }
+        if(Slot==0 && ReadyToHost && !LaunchIssued && State.Roster.Num()==Seats.Num() && Local.ReadyToStart())
+        {
+            LaunchIssued=true;
+            Local.ServerStart();
+        }
+    }
+    else if(State.Phase==ENightPhase::Countdown || State.OnIsland())
+    {
+        StartedRound=true;
+        Progress=TEXT("Match in progress");
+    }
+}
+
+void UNightOnline::Failed(const FString& Why)
+{
+    if(Failure.IsEmpty())Failure=Why;
+}
+void UNightOnline::ClearMatch()
+{
+    if(Tunnel)
+    {
+        UE_LOG(LogTemp,Display,TEXT("Night closed relay slot %d, datagrams out %llu in %llu"),Slot,Tunnel->Sent,Tunnel->Received);
+        Tunnel->Close();
+        Tunnel.Reset();
+    }
+    ReadyToHost=Announcing=ReadySent=LaunchIssued=StartedRound=TravelIssued=InGame=false;
+    MatchedAt=TravelAt=FlushUntil=0.;
+    PendingExit=false;
+    Slot=INDEX_NONE;
+    MatchId.Reset();Ticket.Reset();Seats.Reset();ReservedSkin.Reset();Progress.Reset();
+}
+void UNightOnline::EndSession(bool Travel)
+{
+    if(!Matched())return;
+    // Give the last reliable result RPCs time to reach teammates before closing
+    // the host transport. A player who disconnected cannot hold the host here.
+    auto* Local=Pilot.Get();
+    auto* State=Local?Local->StateOfPlay():nullptr;
+    if(Travel && StartedRound && Slot==0 && State && State->Phase==ENightPhase::Results)
+    {
+        const double Now=FPlatformTime::Seconds();
+        if(!PendingExit)FlushUntil=Now+3.;
+        bool WaitingForPeers=false;
+        if(auto* Mode=Local->GetWorld()->GetAuthGameMode<ANightMode>())
+            for(ANightPilot* Peer:Mode->Pilots)
+                if(Peer && Peer!=Local && Peer->HasSeat && Peer->ConfirmedTicket!=State->Match)
+                    WaitingForPeers=true;
+        if(Now<FlushUntil && (WaitingForPeers || (Saving() && !Auth.IsEmpty())))
+        {
+            if(!PendingExit)Local->Toast(TEXT("Saving the crew’s results…"),3.f);
+            PendingExit=true;
+            return;
+        }
+    }
+    Departing=true;
+    if(Pilot.IsValid() && Pilot->IsHost() && Book->Committed())
+        if(auto* Mode=Pilot->GetWorld()->GetAuthGameMode<ANightMode>())Mode->Leave(Pilot.Get());
+    if(Book->Committed())Book->Forfeit();
+    if(SignedIn() && !Auth.IsEmpty())PartyAction(TEXT("finish"));
+    ClearMatch();
+    ReturnToParty=Travel;
+    Departing=false;
+    Refresh();
+    if(Pilot.IsValid())
+    {
+        if(Travel)UGameplayStatics::OpenLevel(Pilot.Get(),FName(TEXT("/Engine/Maps/Entry")),true,TEXT(""));
+        else Pilot->Menu(ENightScreen::Network);
+    }
+    if(Auth.IsEmpty())Reset(true);
+}

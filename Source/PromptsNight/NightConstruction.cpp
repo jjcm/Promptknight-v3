@@ -1,0 +1,968 @@
+#include "NightChecks.h"
+#include "NightHouseRoute.h"
+#include "Wardrobe.h"
+#if !UE_BUILD_SHIPPING
+#include "NightAtlas.h"
+#include "NightCartography.h"
+#include "NightTile.h"
+#include "NightChest.h"
+#include "NightFighter.h"
+#include "NightIsland.h"
+#include "NightMode.h"
+#include "NightRules.h"
+#include "NightSupply.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Misc/FileHelper.h"
+
+// Bring down every upper floor on the production map and put it back, twice.
+// Each raised room is stocked and looted, then loses its supports one at a time
+// to real hammer blows. All that lies between the rounds is the reset players
+// get, so anything it leaves behind will spoil the second.
+namespace NightChecks::Demolition
+{
+using V=FVector;
+constexpr int Blow=90;       // one hammer contact, as in the loft test
+constexpr double Storey=64.; // anything less is settling, and earns no coverage
+
+// A support, with the nearest wall that does not lean on it.
+struct FProp
+{
+    int Id,Beside;
+    double Gap;
+};
+struct FLoft
+{
+    int Room=INDEX_NONE,Site=0,Loot=0;
+    V Stand=V::ZeroVector;
+    TArray<FProp> Props;
+    TArray<V> Spill;
+};
+struct FTally
+{
+    V Spot=V::ZeroVector;
+    int Rooms=0,Blows=0,Walls=0,Cases=0,Pickups=0;
+};
+struct FScar
+{
+    int Panel;
+    FHitResult Hit;
+};
+
+struct FTrial
+{
+    UWorld& World;
+    ANightMode& Mode;
+    ANightState& State;
+    ANightIsland& Land;
+    const FNightArchitecture& A;
+    TFunctionRef<void(ANightFighter&)> Swing;
+    const FCollisionObjectQueryParams Fixed;
+    FCollisionQueryParams Query;
+    ANightFighter* Fighter=nullptr;
+    TArray<FLoft> Lofts;
+    TMap<int,FTally> Kinds;
+    TArray<int> HP;               // what every panel ought to have left
+    TArray<int> Story[2];         // panels in the order they went
+    TArray<V> Rest[2];            // where each case and pickup came to lie
+    TArray<FScar> Scars;          // hits taken on supports before they broke
+    TArray<FVector2D> Posts,Ways; // supports on the bots' chart, and the way around them
+    FString CSV=TEXT("type,id,kind,edition,x,y,z,localX,localY,localZ,panel,info\n");
+    int Round=0,Errors=0,Remote=0;
+
+    FTrial(UWorld& InWorld,ANightMode& InMode,ANightState& InState,ANightIsland& InLand,TFunctionRef<void(ANightFighter&)> InSwing)
+        :World(InWorld),Mode(InMode),State(InState),Land(InLand),A(InLand.Architecture),Swing(InSwing),Fixed(ECC_WorldStatic){}
+
+    static int Lot(V Point)
+    {
+        const auto& Sites=NightReach::Lots();
+        int Best=0;
+        for(int I=1;I<Sites.Num();++I)
+            if(V::DistSquaredXY(Point,Sites[I].Origin)<V::DistSquaredXY(Point,Sites[Best].Origin))Best=I;
+        return Best;
+    }
+    void Note(const TCHAR* Type,int Index,V Point,int Panel,int Info=0,bool Failed=true)
+    {
+        const auto& Owner=NightReach::Lots()[Lot(Point)];
+        const V P=FQuat(V::UpVector,Owner.Yaw).UnrotateVector(Point-Owner.Origin);
+        const FString Line=FString::Printf(TEXT("%s,%d,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d"),Type,Index,
+            Owner.Kind,Owner.Edition,Point.X,Point.Y,Point.Z,P.X,P.Y,P.Z,Panel,Info);
+        CSV+=Line+LINE_TERMINATOR;
+        if(Failed && ++Errors<=10)UE_LOG(LogTemp,Display,TEXT("Demolition issue %s"),*Line);
+    }
+    V Where(int Id) const
+    {
+        const auto& Boxes=A.Panels[Id].Boxes;
+        return Boxes.IsEmpty()?V::ZeroVector:Land.Obstacles[Boxes[0]].Center;
+    }
+
+    // Half the height of a box, however it is turned.
+    static double Rise(const FNightBlock& B){return B.Rotation.UnrotateVector(V::UpVector).GetAbs()|B.Extent;}
+    static V Onto(const FNightBlock& B,V P)
+    {
+        return B.Center+B.Rotation.RotateVector(B.Rotation.UnrotateVector(P-B.Center).BoundToBox(-B.Extent,B.Extent));
+    }
+    // Step back and forth between two boxes until neither can come any closer.
+    static double Apart(const FNightBlock& One,const FNightBlock& Two)
+    {
+        V P=One.Center,Q=Onto(Two,P);
+        for(int K=0;K<12;++K){P=Onto(One,Q);Q=Onto(Two,P);}
+        return V::Distance(P,Q);
+    }
+    bool Leans(int Id,int Root,int Depth=8) const
+    {
+        if(Depth>0)for(int Next:A.Panels[Id].Supports)if(Next==Root || Leans(Next,Root,Depth-1))return true;
+        return false;
+    }
+    FProp Beside(int Id) const
+    {
+        FProp Prop{Id,INDEX_NONE,120.};
+        for(int Shape:A.Panels[Id].Boxes)
+        {
+            const auto& B=Land.Obstacles[Shape];
+            for(const auto& Other:Land.Obstacles)
+            {
+                if(Other.Panel==Id || !A.Panels.IsValidIndex(Other.Panel) ||
+                   V::DistSquared(B.Center,Other.Center)>FMath::Square(B.Extent.Size()+Other.Extent.Size()+Prop.Gap))continue;
+                // Waist high and wider than a post, so the wall below a window counts.
+                const auto& P=A.Panels[Other.Panel];
+                if(P.Type>ENightPart::Glass || P.Wild || P.Paving || Rise(Other)<45. ||
+                   FMath::Max(Other.Extent.X,Other.Extent.Y)<20. || Leans(Other.Panel,Id))continue;
+                const double D=Apart(B,Other);
+                if(D<Prop.Gap){Prop.Beside=Other.Panel;Prop.Gap=D;}
+            }
+        }
+        return Prop;
+    }
+
+    // Read the targets from the map, so that a building can change its panels,
+    // floors or rooms without a visit to this file.
+    void Plan()
+    {
+        for(int I=0;I<A.Rooms.Num();++I)
+        {
+            const auto& Room=A.Rooms[I];
+            if(Room.Floor==INDEX_NONE)continue;
+            auto& Loft=Lofts.AddDefaulted_GetRef();
+            Loft.Room=I;
+            Loft.Site=Lot(Room.Foot);
+            const V Front=Room.Foot+Room.Facing.GetAxisX()*136.;
+            double Best=DBL_MAX;
+            for(const auto& Walk:A.Walks)
+            {
+                if(Walk.IsEmpty())continue;
+                const double D=V::DistSquared(Front,Walk.Last());
+                if(D<Best){Best=D;Loft.Stand=Walk.Last();}
+            }
+            for(int Id:A.Panels[Room.Floor].Supports)Loft.Props.Add(Beside(Id));
+            // A slab bedded on the land has nothing to knock away but itself.
+            if(Loft.Props.IsEmpty())Loft.Props.Add(Beside(Room.Floor));
+            Loft.Props.StableSort([](const FProp& L,const FProp& R){return L.Gap<R.Gap;});
+            for(const FProp& Prop:Loft.Props)
+            {
+                Posts.Add(FVector2D(Where(Prop.Id)));
+                Ways.Add(Land.Footpaths.Destination(Posts.Last()));
+            }
+            auto& Tally=Kinds.FindOrAdd(NightReach::Lots()[Loft.Site].Kind);
+            if(!Tally.Rooms++)Tally.Spot=Room.Foot;
+        }
+        Kinds.KeySort(TLess<int>());
+        // Work down through each building. From the bottom, the first floor to go
+        // would take the rooms above it before their turn.
+        Lofts.StableSort([this](const FLoft& L,const FLoft& R)
+        {
+            return L.Site==R.Site?A.Rooms[L.Room].Foot.Z>A.Rooms[R.Room].Foot.Z:L.Site<R.Site;
+        });
+    }
+
+    // The rule of the kit, worked out again from the supports alone. A part stands
+    // while any one of them does, and a cord needs both of its ends.
+    void Cascade()
+    {
+        for(bool Again=true;Again;)
+        {
+            Again=false;
+            for(int Id=0;Id<HP.Num();++Id)
+            {
+                const auto& P=A.Panels[Id];
+                if(!HP[Id] || P.Supports.IsEmpty())continue;
+                int Held=0;
+                for(int Root:P.Supports)Held+=HP[Root]>0;
+                if(P.NeedsBoth?Held==2:Held>0)continue;
+                HP[Id]=0;
+                Again=true;
+            }
+        }
+    }
+    // Nothing on the island may lose health that the blows do not account for.
+    bool Audit()
+    {
+        bool Agreed=true;
+        for(int Id=0;Id<HP.Num();++Id)
+        {
+            const int Real=A.Panels[Id].Remaining;
+            if(Real==HP[Id])continue;
+            Note(TEXT("health"),HP[Id],Where(Id),Id,Real);
+            HP[Id]=Real;
+            Agreed=false;
+        }
+        return Agreed;
+    }
+
+    // Ask the physics scene itself, with a line through the middle of the box from
+    // face to face. Flags and health could agree on a wall that stops nobody.
+    bool Blocks(int Shape,FHitResult* Found=nullptr) const
+    {
+        const auto& B=Land.Obstacles[Shape];
+        const int Thin=B.Extent.X<=B.Extent.Y?(B.Extent.X<=B.Extent.Z?0:2):(B.Extent.Y<=B.Extent.Z?1:2);
+        V Reach=V::ZeroVector;
+        Reach[Thin]=B.Extent[Thin]+2.;
+        Reach=B.Rotation.RotateVector(Reach);
+        TArray<FHitResult> Hits;
+        World.LineTraceMultiByObjectType(Hits,B.Center+Reach,B.Center-Reach,Fixed);
+        for(const FHitResult& Hit:Hits)
+        {
+            V Middle=V::ZeroVector,Half=V::ZeroVector;
+            if(const auto* Group=Cast<UInstancedStaticMeshComponent>(Hit.GetComponent()))
+            {
+                FTransform At;
+                if(!Group->GetInstanceTransform(Hit.Item,At,true))continue;
+                Middle=At.GetLocation();
+                Half=At.GetScale3D()*50.;
+            }
+            else if(const auto* Single=Cast<UBoxComponent>(Hit.GetComponent()))
+            {
+                Middle=Single->GetComponentLocation();
+                Half=Single->GetScaledBoxExtent();
+            }
+            if(!Middle.Equals(B.Center,.05) || !Half.Equals(B.Extent,.05))continue;
+            if(Found)*Found=Hit;
+            return true;
+        }
+        return false;
+    }
+    // Its flags, its bodies and its picture must agree on whether a panel is there.
+    void Bodies(int Id,bool Live)
+    {
+        const auto& P=A.Panels[Id];
+        for(int Shape:P.Boxes)
+        {
+            const auto& B=Land.Obstacles[Shape];
+            if(B.Gone!=Live && Blocks(Shape)==Live)continue;
+            Note(Live?TEXT("missing"):TEXT("ghost"),Id,B.Center,Id,Shape);
+            return;
+        }
+        // Banners and lanterns are drawn apart from the panel that carries them.
+        const auto* Model=P.Model.Get();
+        if(Model && (Model->IsMeshSectionVisible(P.Section)!=Live ||
+           (P.ClothSection!=INDEX_NONE && Model->IsMeshSectionVisible(P.ClothSection)!=Live)))
+            Note(TEXT("picture"),Id,Where(Id),Id,P.Section);
+    }
+    bool Lies(const AActor& Thing,double Slack) const
+    {
+        FHitResult Hit;
+        const V Base=Thing.GetActorLocation();
+        const V Top=Base+V(0,0,5),Bottom=Base-V(0,0,Slack);
+        if(Thing.IsA<ANightSupply>() && World.LineTraceSingleByChannel(Hit,Top,Bottom,ECC_Visibility))
+        {
+            // A supply may sit on a lid. Verify that this particular
+            // chest has solid ground as well. Reject any other actor.
+            if(auto* Catcher=Cast<ANightChest>(Hit.GetActor()))
+                return Hit.ImpactNormal.Z>.8 && Lies(*Catcher,7.);
+        }
+        return World.LineTraceSingleByObjectType(Hit,Top,Bottom,Fixed);
+    }
+
+    // Find where a player could stand to reach this part. It takes a floor, room
+    // for the capsule, and the hammer's own reticle on the right panel.
+    bool Approach(int Id)
+    {
+        const FCollisionShape Capsule=FCollisionShape::MakeCapsule(38,88);
+        for(int Shape:A.Panels[Id].Boxes)
+        {
+            const auto& B=Land.Obstacles[Shape];
+            const V Inset=(B.Extent-V(6.)).ComponentMax(B.Extent*.5);
+            const double Low=B.Center.Z-Rise(B);
+            for(double Gap:{80.,130.})
+            for(double Level:{Low+150.,B.Center.Z,Low-10.})
+            for(double Along:{0.,.55,-.55,.9,-.9})
+            for(int Side=0;Side<4;++Side)
+            {
+                const double Out=Side&1?-1.:1.;
+                V Spot=Side<2?V(Along*B.Extent.X,Out*(B.Extent.Y+Gap),0):V(Out*(B.Extent.X+Gap),Along*B.Extent.Y,0);
+                Spot=B.Center+B.Rotation.RotateVector(Spot);
+                Spot.Z=Level;
+                FHitResult Floor;
+                if(!World.LineTraceSingleByObjectType(Floor,Spot,Spot-V(0,0,420),Fixed) ||
+                   Floor.bStartPenetrating || Floor.ImpactNormal.Z<.75)continue;
+                const V Stand=Floor.ImpactPoint+V(0,0,94);
+                if(World.OverlapBlockingTestByChannel(Stand,FQuat::Identity,ECC_Pawn,Capsule,Query))continue;
+                Fighter->SetActorLocation(Stand,false,nullptr,ETeleportType::TeleportPhysics);
+                const V Eye=Fighter->AimOrigin();
+                const V Mark=B.Center+B.Rotation.RotateVector(B.Rotation.UnrotateVector(Eye-B.Center).BoundToBox(-Inset,Inset));
+                Fighter->BotLook=(Mark-Eye).Rotation();
+                if(Fighter->ToolTarget()==Id)return true;
+            }
+        }
+        return false;
+    }
+    // Swing until it goes. Out of reach, the server takes the same blows directly
+    // and the report says so.
+    void Break(int Id,FTally& Tally)
+    {
+        const V Spot=Where(Id);
+        const TArray<int> Was=HP;
+        FHitResult Hit;
+        Bodies(Id,true);
+        if(!A.Panels[Id].Boxes.IsEmpty() && Blocks(A.Panels[Id].Boxes[0],&Hit))Scars.Add({Id,Hit});
+        const bool Reached=Approach(Id);
+        if(!Reached)
+        {
+            ++Remote;
+            Note(TEXT("remote"),Id,Spot,Id,HP[Id],false);
+        }
+        auto Take=[&](int Amount,bool ByHand)
+        {
+            HP[Id]=FMath::Max(0,HP[Id]-Amount);
+            if(!HP[Id])Cascade();
+            if(ByHand)Swing(*Fighter);
+            else Land.Strike(Id,Amount,Spot,V::UpVector);
+            for(const auto& Box:Mode.Chests)
+                if(IsValid(Box) && !Box->CheckDescent())Note(TEXT("descent"),Id,Box->GetActorLocation(),Box->Footing);
+            for(const auto& Parcel:Mode.Items)
+                if(IsValid(Parcel) && !Parcel->CheckDescent())Note(TEXT("parcel"),Id,Parcel->GetActorLocation(),-1);
+            return Audit();
+        };
+        bool Agreed=true;
+        while(Agreed && HP[Id]>0)
+        {
+            Agreed=Take(Blow,Reached);
+            if(Reached)++Tally.Blows;
+        }
+        // A stray blow has been reported by now. Finish the job regardless.
+        if(HP[Id]>0)Take(HP[Id],false);
+        for(int Other=0;Other<HP.Num();++Other)
+        {
+            if(!Was[Other] || HP[Other])continue;
+            Story[Round].Add(Other);
+            Bodies(Other,false);
+        }
+        if(Land.Breakable(Hit)!=INDEX_NONE)Note(TEXT("queued"),Id,Spot,Id,Land.Breakable(Hit));
+    }
+
+    // Fill every room, as the walking test does, and empty the raised ones. The
+    // second round also proves that each socket got its floor and its space back.
+    bool Stock()
+    {
+        if(!Mode.Chests.IsEmpty() || !Mode.Items.IsEmpty() || !Mode.Fighters.IsEmpty())
+        {
+            UE_LOG(LogTemp,Error,TEXT("Demolition needs an empty test room before stocking"));
+            return false;
+        }
+        State.Phase=ENightPhase::Battle;
+        State.Match=FString::Printf(TEXT("Demolition-%d"),Round+1);
+        Land.Update(State,1.f/60.f);
+        Note(TEXT("round"),Round+1,V::ZeroVector,-1,Lofts.Num(),false);
+        HP.Reset();
+        for(const auto& P:A.Panels)HP.Add(P.Strength);
+        Audit();
+        FActorSpawnParameters Spawn;
+        Spawn.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        for(int I=0;I<A.Rooms.Num();++I)
+        {
+            const auto& Room=A.Rooms[I];
+            FHitResult Hit;
+            if(!World.LineTraceSingleByObjectType(Hit,Room.Foot+V(0,0,15),Room.Foot-V(0,0,32),Fixed) || Land.Breakable(Hit)!=Room.Floor)
+                Note(TEXT("floor"),I,Room.Foot,Room.Floor,Land.Breakable(Hit));
+            if(World.OverlapBlockingTestByChannel(Room.Foot+V(0,0,44),Room.Facing,ECC_Pawn,FCollisionShape::MakeBox(V(44,52,39))))
+                Note(TEXT("case"),I,Room.Foot,Room.Floor);
+            auto* Chest=World.SpawnActor<ANightChest>(Room.Foot+V(0,0,1),Room.Facing.Rotator(),Spawn);
+            if(!Chest)return false;
+            Chest->Socket=I;
+            Chest->Footing=Room.Floor;
+            Mode.Chests.Add(Chest);
+        }
+        Fighter=World.SpawnActor<ANightFighter>(V(0,0,20000),FRotator::ZeroRotator,Spawn);
+        if(!Fighter)return false;
+        Mode.Fighters.Add(Fighter);
+        Fighter->Enter(TEXT("tester"),TEXT("Builder"),TEXT("sol"),false,112);
+        Fighter->EquipRangePistol();
+        Fighter->Gliding=false;
+        Fighter->Bot=true;
+        Fighter->GetCharacterMovement()->StopMovementImmediately();
+        Query=FCollisionQueryParams(SCENE_QUERY_STAT(Demolition),false,Fighter);
+        for(FLoft& Loft:Lofts)
+        {
+            auto* Chest=Mode.Chests[Loft.Room].Get();
+            Fighter->SetActorLocation(Loft.Stand+V(0,0,94),false,nullptr,ETeleportType::TeleportPhysics);
+            Loft.Loot=Mode.Items.Num();
+            Loft.Spill.Reset();
+            const bool First=Chest->Open(Fighter),Second=Chest->Open(Fighter);
+            for(int J=Loft.Loot;J<Mode.Items.Num();++J)Loft.Spill.Add(Mode.Items[J]->GetActorLocation());
+            if(!First || Second || Loft.Spill.Num()!=2)
+                Note(TEXT("latch"),Loft.Room,Loft.Stand,A.Rooms[Loft.Room].Floor,Loft.Spill.Num());
+        }
+        return true;
+    }
+
+    void Collapse(const FLoft& Loft)
+    {
+        const auto& Room=A.Rooms[Loft.Room];
+        const ANightChest& Chest=*Mode.Chests[Loft.Room];
+        const V Perch=Room.Foot+V(0,0,1);
+        FTally& Tally=Kinds[NightReach::Lots()[Loft.Site].Kind];
+        for(const FProp& Prop:Loft.Props)
+        {
+            // Either may have gone already, with a room that shared it.
+            if(!HP[Room.Floor] || !HP[Prop.Id])continue;
+            Break(Prop.Id,Tally);
+            if(Prop.Beside!=INDEX_NONE && HP[Prop.Beside]>0)
+            {
+                Bodies(Prop.Beside,true);
+                ++Tally.Walls;
+            }
+            // One support is enough. The slab and its case wait for the last.
+            if(!HP[Room.Floor])continue;
+            Bodies(Room.Floor,true);
+            if(Chest.Footing!=Room.Floor || !Chest.GetActorLocation().Equals(Perch,.5))
+                Note(TEXT("early"),Loft.Room,Chest.GetActorLocation(),Room.Floor,Prop.Id);
+        }
+        // It must come down onto something that is really there. How far depends on
+        // the building, so the distance is on record and only a storey counts.
+        const V Now=Chest.GetActorLocation();
+        const double Drop=Perch.Z-Now.Z;
+        const bool Fell=!HP[Room.Floor] && Drop>0. && Lies(Chest,7.) && (Chest.Footing==INDEX_NONE || A.IsLive(Chest.Footing));
+        Note(Fell?TEXT("fell"):TEXT("collapse"),Loft.Room,Now,Room.Floor,int(Drop),!Fell);
+        if(Fell && Drop>=Storey)++Tally.Cases;
+        // Production leaves a pickup alone if the next surface is within 9 cm.
+        for(int J=0;J<Loft.Spill.Num();++J)
+        {
+            const ANightSupply& Item=*Mode.Items[Loft.Loot+J];
+            const double Fall=Loft.Spill[J].Z-Item.GetActorLocation().Z;
+            if(!Lies(Item,9.5))Note(TEXT("float"),Loft.Room,Item.GetActorLocation(),Room.Floor,int(Fall));
+            else if(Fall>=Storey)++Tally.Pickups;
+        }
+    }
+
+    // With all the lofts down, look over the whole island once.
+    void Sweep()
+    {
+        // Leave some of what still stands hurt. A reset has to heal that as well.
+        for(int Id=0;Id<HP.Num();Id+=41)
+        {
+            if(HP[Id]<=27)continue;
+            HP[Id]-=27;
+            Land.Strike(Id,27,Where(Id),V::UpVector);
+        }
+        Audit();
+        // A late player rebuilds the damage from this log and nothing else.
+        int Worn=0;
+        for(int Id=0;Id<HP.Num();++Id)
+        {
+            if(HP[Id]==A.Panels[Id].Strength)continue;
+            ++Worn;
+            const int* Row=State.Damage.Indices.Find(Id);
+            const FNightWear* Edit=Row && State.Damage.Items.IsValidIndex(*Row)?&State.Damage.Items[*Row]:nullptr;
+            if(!Edit || Edit->Panel()!=Id || Edit->Health()!=HP[Id] || Edit->Round!=State.RoundStamp())
+                Note(TEXT("wear"),HP[Id],Where(Id),Id,Edit?Edit->Health():-1);
+        }
+        if(Worn!=State.Damage.Items.Num())Note(TEXT("edits"),Worn,V::ZeroVector,-1,State.Damage.Items.Num());
+        // The next frame lets the bots through.
+        Land.Update(State,1.f/60.f);
+        int Opened=0;
+        for(int I=0;I<Posts.Num();++I)if(!Land.Footpaths.Destination(Posts[I]).Equals(Ways[I],1.))++Opened;
+        if(!Opened)Note(TEXT("closed"),Round+1,V::ZeroVector,-1,Posts.Num());
+        for(int I=0;I<Mode.Chests.Num();++I)
+        {
+            const ANightChest& Chest=*Mode.Chests[I];
+            const auto& Room=A.Rooms[I];
+            const V Now=Chest.GetActorLocation();
+            Rest[Round].Add(Now);
+            if(Room.Floor==INDEX_NONE && !Now.Equals(Room.Foot+V(0,0,1),.5))Note(TEXT("moved"),I,Now,-1);
+            if(!Lies(Chest,7.) || (Chest.Footing!=INDEX_NONE && !A.IsLive(Chest.Footing)))Note(TEXT("hanging"),I,Now,Chest.Footing);
+            for(int J=0;J<I;++J)
+            {
+                const V Gap=Now-Mode.Chests[J]->GetActorLocation();
+                if(Gap.Size2D()<86. && FMath::Abs(Gap.Z)<38.)Note(TEXT("stacked"),I,Now,Chest.Footing,J);
+            }
+        }
+        for(int I=0;I<Mode.Items.Num();++I)
+        {
+            const V Now=Mode.Items[I]->GetActorLocation();
+            Rest[Round].Add(Now);
+            if(!Lies(*Mode.Items[I],9.5))Note(TEXT("litter"),I,Now,-1);
+        }
+    }
+
+    // The very call that ends a match. Nothing from this round may outlive it.
+    void Reset()
+    {
+        Fighter=nullptr;
+        Mode.ClearIsland();
+        int Stale=Mode.Chests.Num()+Mode.Items.Num()+Mode.Fighters.Num()+State.Damage.Items.Num()+State.Damage.Indices.Num();
+        for(TActorIterator<ANightChest> It(&World);It;++It)++Stale;
+        for(TActorIterator<ANightSupply> It(&World);It;++It)++Stale;
+        for(TActorIterator<ANightFighter> It(&World);It;++It)++Stale;
+        if(Stale)Note(TEXT("leftover"),Round+1,V::ZeroVector,-1,Stale);
+        for(int Id=0;Id<HP.Num();++Id)HP[Id]=A.Panels[Id].Strength;
+        Audit();
+        for(int Id:Story[Round])Bodies(Id,true);
+        for(const auto& B:Land.Obstacles)if(B.Gone)Note(TEXT("gone"),Round+1,B.Center,B.Panel);
+        // A hit that was in flight still means the same panel in a rematch.
+        for(const FScar& Scar:Scars)
+            if(Land.Breakable(Scar.Hit)!=Scar.Panel)Note(TEXT("queued"),Scar.Panel,Scar.Hit.ImpactPoint,Scar.Panel,Land.Breakable(Scar.Hit));
+        Scars.Reset();
+        for(int I=0;I<Posts.Num();++I)
+            if(!Land.Footpaths.Destination(Posts[I]).Equals(Ways[I],.01))Note(TEXT("chart"),I,V(Posts[I],0.),-1);
+    }
+
+    bool Play(int Index)
+    {
+        Round=Index;
+        if(!Stock())return false;
+        for(const FLoft& Loft:Lofts)Collapse(Loft);
+        Sweep();
+        Reset();
+        return true;
+    }
+    // Two rounds on a clean island are the same round. Every kind of building must
+    // also have been struck by hand, beside a wall that held, and have dropped both
+    // a case and a pickup by a storey.
+    void Judge()
+    {
+        int First=0;
+        while(Story[0].IsValidIndex(First) && Story[1].IsValidIndex(First) && Story[0][First]==Story[1][First])++First;
+        if(First<FMath::Max(Story[0].Num(),Story[1].Num()))
+        {
+            const int Id=Story[Story[0].IsValidIndex(First)?0:1][First];
+            Note(TEXT("repeat"),First,Where(Id),Id,Story[1].Num()-Story[0].Num());
+        }
+        if(Rest[0].Num()!=Rest[1].Num())Note(TEXT("count"),Rest[0].Num(),V::ZeroVector,-1,Rest[1].Num());
+        for(int I=0;I<FMath::Min(Rest[0].Num(),Rest[1].Num());++I)
+            if(!Rest[0][I].Equals(Rest[1][I],.1))Note(TEXT("drift"),I,Rest[1][I],-1,int(V::Distance(Rest[0][I],Rest[1][I])));
+        for(const auto& Pair:Kinds)
+        {
+            const FTally& T=Pair.Value;
+            UE_LOG(LogTemp,Display,TEXT("Demolition kind %d. %d raised rooms. Over both rounds %d blows, %d neighbours held, %d cases and %d pickups fell."),
+                Pair.Key,T.Rooms,T.Blows,T.Walls,T.Cases,T.Pickups);
+            if(!T.Blows || !T.Walls || !T.Cases || !T.Pickups)Note(TEXT("coverage"),Pair.Key,T.Spot,-1,T.Blows);
+        }
+    }
+};
+
+static bool Run(UWorld& World,ANightMode& Mode,ANightState& State,ANightIsland& Land,TFunctionRef<void(ANightFighter&)> Swing)
+{
+    const double Began=FPlatformTime::Seconds();
+    FTrial Trial(World,Mode,State,Land,Swing);
+    Trial.Plan();
+    bool Played=!Trial.Lofts.IsEmpty();
+    for(int Round=0;Played && Round<2;++Round)Played=Trial.Play(Round);
+    if(Played)Trial.Judge();
+    const bool Wrote=FFileHelper::SaveStringToFile(Trial.CSV,*(FPaths::ProjectSavedDir()/TEXT("Demolition.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+    UE_LOG(LogTemp,Display,TEXT("Demolition tests. %d raised rooms in %d kinds of building. %d and %d panels down in two rounds, %d supports out of reach. %d issues in %.0f ms."),
+        Trial.Lofts.Num(),Trial.Kinds.Num(),Trial.Story[0].Num(),Trial.Story[1].Num(),Trial.Remote,Trial.Errors,1000.*(FPlatformTime::Seconds()-Began));
+    return Played && Wrote && !Trial.Errors;
+}
+}
+
+bool NightChecks::Construction(UWorld* World)
+{
+    using V=FVector;
+    auto* Mode=World->GetAuthGameMode<ANightMode>();
+    auto* State=World->GetGameState<ANightState>();
+    if(!Mode || !State)return false;
+    State->Phase=ENightPhase::Battle;
+    State->Match=TEXT("Carpentry");
+    State->Seed=4259;
+    auto* Land=State->Prepare();
+    if(!Land || !Land->Ready())return false;
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightSheets")))
+        Ink::Cartography::Engrave(Ink::Cartography::FScenery(*Land));
+    auto& A=Land->Architecture;
+    const int N=A.Rooms.Num();
+    const bool Reference=FParse::Param(FCommandLine::Get(),TEXT("NightLoft"));
+    if(!N || !A.Panels.Num())return false;
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightRehearse")))return FNightHouseRoute::Rehearse(*Land)==0;
+    auto Demolish=[&]()
+    {
+        if(Reference)
+        {
+            UE_LOG(LogTemp,Error,TEXT("Demolition runs on the production map. Leave out -NightLoft."));
+            return false;
+        }
+        // The fighter's action clock is only open to this function. Carry one
+        // swing through to its contact frame, as the loft test below does.
+        return Demolition::Run(*World,*Mode,*State,*Land,[](ANightFighter& Crew)
+        {
+            Crew.NextShot=0;
+            Crew.SelectTool(true);
+            Crew.Swing();
+            Crew.SwingAt-=FNightSwing::Seconds*FNightSwing::Impact+.01f;
+            Crew.ImpactTool();
+            Crew.SwingAt=-20.f;
+        });
+    };
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightDemolish")))return Demolish();
+
+    int Errors=0,Reached=0,Steps=0,Upper=0,Changes=0;
+    FString CSV=TEXT("type,id,kind,edition,x,y,z,localX,localY,localZ,panel,info\n");
+    auto Note=[&](const TCHAR* Type,int Index,V Point,int Panel,int Info=0,bool Failed=true)
+    {
+        double Best=DBL_MAX;
+        const NightReach::FSite* Owner=nullptr;
+        for(const auto& Site:NightReach::Lots())
+        {
+            const double D=V::DistSquaredXY(Point,Site.Origin);
+            if(D<Best){Owner=&Site;Best=D;}
+        }
+        const V P=FQuat(V::UpVector,Owner->Yaw).UnrotateVector(Point-Owner->Origin);
+        const FString Line=FString::Printf(TEXT("%s,%d,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d"),Type,Index,
+            Owner->Kind,Owner->Edition,Point.X,Point.Y,Point.Z,P.X,P.Y,P.Z,Panel,Info);
+        CSV+=Line+LINE_TERMINATOR;
+        if(Failed && ++Errors<=10)UE_LOG(LogTemp,Display,TEXT("Building issue %s"),*Line);
+    };
+    if(!Reference && FParse::Param(FCommandLine::Get(),TEXT("NightEdges")))
+    {
+        // A player's foot on the last strip of a roof should still meet
+        // real collision. Alternate petals are removed in one pass so the
+        // test also catches a neighbour lending its collider across a gap.
+        int Eaves=0,Jetty=0,Shots=0;
+        struct FProbe {V Base,Offset;int Panel;bool Down;};
+        TArray<FProbe> Probes;
+        TSet<int> Remove;
+        auto Ray=[&](V Base,V Offset,double& Z)->int
+        {
+            ++Shots;
+            FHitResult Hit;
+            if(!World->LineTraceSingleByObjectType(Hit,Base+Offset+V(0,0,Offset.Z),Base+Offset-V(0,0,Offset.Z),
+                FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionQueryParams(SCENE_QUERY_STAT(CheckBrim),false)))return INDEX_NONE;
+            Z=Hit.ImpactPoint.Z-Base.Z;
+            return Land->Breakable(Hit);
+        };
+        for(const auto& Site:NightReach::Lots())
+        {
+            const FQuat Q(V::UpVector,Site.Yaw);
+            if(Site.Kind==7)
+            {
+                constexpr double Arc=UE_DOUBLE_PI/4.;
+                for(int K=0;K<8;++K)
+                {
+                    int Petal=INDEX_NONE;
+                    for(double S:{-1.,1.})
+                    {
+                        const double Alpha=K*Arc+S*(.5*Arc-.032);
+                        const V Offset=Q.RotateVector(V(764.*cos(Alpha),764.*sin(Alpha),K==0?350.:230.));
+                        double Z=0;
+                        const int Id=Ray(Site.Origin,Offset,Z);
+                        if(!A.IsLive(Id) || A.Panels[Id].Type!=ENightPart::Roof ||
+                           Z<(K==0?540.:263.) || Z>(K==0?644.:431.) || (S>0 && Petal!=Id))
+                            Note(TEXT("petal"),K,Site.Origin+Offset,Id,FMath::RoundToInt(Z));
+                        Petal=Id;
+                        Probes.Add({Site.Origin,Offset,Id,K%2==0});
+                        ++Eaves;
+                    }
+                    if(K%2==0 && Petal!=INDEX_NONE)Remove.Add(Petal);
+                }
+            }
+            if(Site.Kind==2)
+            {
+                FRandomStream Dice(int32(uint32(Site.Edition)*2654435761u^0x51ed27u));
+                const double Side=Dice.FRand()<.5f?-1.:1.;
+                Dice.RandHelper(4);Dice.RandHelper(3);Dice.RandHelper(4);Dice.FRand();
+                if(Dice.FRand()>=.6f)continue;
+                int Deck=INDEX_NONE;
+                for(double X:{0.,-46.,46.})
+                {
+                    const V Offset=Q.RotateVector(V(-250.+X,Side*(X!=0.?648.:572.),60.));
+                    double Z=0;
+                    const int Id=Ray(Site.Origin,Offset,Z);
+                    if(!A.IsLive(Id) || A.Panels[Id].Type!=ENightPart::Prop ||
+                       FMath::Abs(Z-(X!=0.?52.:13.))>1. || (X!=0. && Id!=Deck))
+                        Note(TEXT("jetty"),Jetty,Site.Origin+Offset,Id,FMath::RoundToInt(Z));
+                    Deck=Id;
+                    Probes.Add({Site.Origin,Offset,Id,true});
+                }
+                if(Deck!=INDEX_NONE)Remove.Add(Deck);
+                ++Jetty;
+            }
+        }
+        for(int Id:Remove)
+            if(!Land->Strike(Id,A.Panels[Id].Strength,Land->Obstacles[A.Panels[Id].Boxes[0]].Center,V::UpVector))++Errors;
+        for(const auto& Probe:Probes)
+        {
+            double Z=0;
+            const int Id=Ray(Probe.Base,Probe.Offset,Z);
+            if(Probe.Down?(Id==Probe.Panel || (Z>248. && Probe.Offset.Z>100.) || (Z>11. && Probe.Offset.Z<100.)):(Id!=Probe.Panel))
+                Note(TEXT("opening"),Probe.Panel,Probe.Base+Probe.Offset,Id,FMath::RoundToInt(Z));
+        }
+        State->Damage.Clear();
+        Land->Restore();
+        for(const auto& Probe:Probes)
+        {
+            double Z=0;
+            const int Id=Ray(Probe.Base,Probe.Offset,Z);
+            if(Id!=Probe.Panel)Note(TEXT("restore"),Probe.Panel,Probe.Base+Probe.Offset,Id);
+        }
+        if(!Jetty || !Eaves)++Errors;
+        UE_LOG(LogTemp,Display,TEXT("Night edges. %d roof corners, %d piers, %d strikes, %d probes, %d issues"),Eaves,Jetty,Remove.Num(),Shots,Errors);
+    }
+    // Validate the physics mesh against the playable surface on both
+    // sides of every streaming boundary, not just underneath buildings.
+    int GroundSamples=0;
+    TArray<UNightTile*> Tiles;
+    Land->GetComponents(Tiles);
+    if(Tiles.Num()!=64)Note(TEXT("tile count"),Tiles.Num(),V::ZeroVector,-1);
+    for(int Tile=0;Tile<Tiles.Num();++Tile)
+    {
+        auto* T=Tiles[Tile];
+        const auto* Mesh=T->GetProcMeshSection(0);
+        if(!Mesh || Mesh->ProcVertexBuffer.Num()<4){Note(TEXT("missing tile"),Tile,V::ZeroVector,-1);continue;}
+        const V Lo=Mesh->ProcVertexBuffer[0].Position;
+        const V Hi=Mesh->ProcVertexBuffer.Last().Position;
+        for(double U:{.00031,.173,.2931,.568,.863,.9997})
+            for(double W:{.00026,.2681,.495,.706,.872,.9994})
+            {
+                V P=Lo+(Hi-Lo)*V(U,W,0.);
+                P.Z=Land->Height(P.X,P.Y);
+                FHitResult Hit;
+                if(!T->LineTraceComponent(Hit,P+V(0,0,100),P-V(0,0,100),FCollisionQueryParams::DefaultQueryParam)
+                    || FMath::Abs(Hit.ImpactPoint.Z-P.Z)>.22)
+                    Note(TEXT("terrain"),Tile,P,-1,int(Hit.ImpactPoint.Z));
+                ++GroundSamples;
+            }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Terrain collision. %d tiles, %d samples, %d errors."),Tiles.Num(),GroundSamples,Errors);
+    if(N>A.Walks.Num())Note(TEXT("walk count"),N,V::ZeroVector,-1,A.Walks.Num());
+    if(A.Panels.Num()>=65535)Note(TEXT("panel count"),N,V::ZeroVector,-1,A.Panels.Num());
+    // Prove all supports resolve to land. Multiple supports are OR at
+    // runtime, but even a spare cyclic path would leave floating debris.
+    TArray<int> Need,Queue;
+    for(int Id=0;Id<A.Panels.Num();++Id)
+    {
+        const auto& P=A.Panels[Id];
+        if(P.Supports.IsEmpty())Queue.Add(Id);
+        Need.Add(P.Supports.Num());
+        if(P.Strength<=0 || P.Strength>=65535 || (P.Boxes.IsEmpty() && !P.Paving && !(P.NeedsBoth && P.Supports.Num()==2)))
+            Note(TEXT("no body"),Id,P.Paint && P.Paint->P.Num()?V(P.Paint->P[0]):V::ZeroVector,Id,P.Strength);
+        for(int Shape:P.Boxes)
+        {
+            if(!Land->Obstacles.IsValidIndex(Shape) || Land->Obstacles[Shape].Panel!=Id)
+                Note(TEXT("wrong body"),Id,V::ZeroVector,Id,Shape);
+        }
+    }
+    for(int I=0;I<Queue.Num();++I)
+        for(int Above:A.Panels[Queue[I]].Dependents)if(!(--Need[Above]))Queue.Add(Above);
+    if(Queue.Num()!=A.Panels.Num())
+        for(int I=0;I<Need.Num();++I)if(Need[I]>0)Note(TEXT("cycle"),I,V::ZeroVector,I);
+
+    TArray<int> Frequency;
+    Frequency.Init(0,N);
+    for(int J=0;J<128;++J)
+    {
+        auto Layout=ANightChest::Choose(A.Rooms,17399+J);
+        TSet<int> Set(Layout);
+        if(Layout!=ANightChest::Choose(A.Rooms,17399+J) || Set.Num()!=Layout.Num() || Set.Num()<1 || (N>1 && Set.Num()>=N))
+            Note(TEXT("shuffle"),J,V::ZeroVector,-1);
+        for(int K:Layout)++Frequency[K];
+    }
+
+    // Place *every* possible chest before walking. This tests the worst
+    // case, including paths to a second floor through a stocked room.
+    FActorSpawnParameters Spawn;
+    Spawn.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    const FCollisionObjectQueryParams Fixed(ECC_WorldStatic);
+    TArray<int> GroupSize;
+    GroupSize.Init(0,N);
+    for(const auto& Socket:A.Rooms)if(GroupSize.IsValidIndex(Socket.Building))++GroupSize[Socket.Building];
+    for(int I=0;I<N;++I)
+    {
+        const auto& Room=A.Rooms[I];
+        const V Spot=Room.Foot;
+        FHitResult Hit;
+        const bool Sole=Room.Building==I && GroupSize[I]==1;
+        if(Frequency[I]==0 || (Sole?Frequency[I]!=128:(Frequency[I]==128 && N>1)))
+            Note(TEXT("constant"),I,Spot,Room.Floor);
+        if(!World->LineTraceSingleByObjectType(Hit,Spot+V(0,0,15),Spot-V(0,0,32),Fixed)
+          || FMath::Abs(Hit.ImpactPoint.Z-Spot.Z)>5. || Hit.ImpactNormal.Z<.97
+          || Land->Breakable(Hit)!=Room.Floor)
+            Note(TEXT("floor"),I,Spot,Room.Floor,Land->Breakable(Hit));
+
+        if(Room.Floor!=-1)++Upper;
+        if(World->OverlapBlockingTestByChannel(Spot+V(0,0,44),Room.Facing,ECC_Pawn,FCollisionShape::MakeBox(V(44,52,39))))
+            Note(TEXT("case"),I,Spot,Room.Floor);
+        auto* Chest=World->SpawnActor<ANightChest>(Spot+V(0,0,1),Room.Facing.Rotator(),Spawn);
+        if(!Chest)return false;
+        Chest->Socket=I;
+        Chest->Footing=Room.Floor;
+        Mode->Chests.Add(Chest);
+    }
+    auto* Fighter=World->SpawnActor<ANightFighter>(V(0,0,20000),FRotator::ZeroRotator,Spawn);
+    if(!Fighter)return false;
+    Fighter->Enter(TEXT("tester"),TEXT("Builder"),TEXT("sol"),false,112);
+    Fighter->EquipRangePistol();
+    Fighter->Gliding=false;
+    Fighter->GetCharacterMovement()->StopMovementImmediately();
+    const FCollisionShape Body=FCollisionShape::MakeCapsule(38,88);
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(Construction),false,Fighter);
+    TArray<int> Visits;
+    Visits.Init(0,N);
+    for(int I=0;I<A.Walks.Num();++I)
+    {
+        const auto& Route=A.Walks[I];
+        if(Route.Num()<2){Note(TEXT("empty"),I,V::ZeroVector,-1);continue;}
+        int Room=-1;
+        double Best=DBL_MAX;
+        for(int R=0;R<N;++R)
+        {
+            const auto& Socket=A.Rooms[R];
+            const double D=V::DistSquared(Socket.Foot+Socket.Facing.GetAxisX()*136.,Route.Last());
+            if(D<Best){Best=D;Room=R;}
+        }
+        if(Room<0){Note(TEXT("orphan"),I,Route.Last(),-1);continue;}
+        const auto& Socket=A.Rooms[Room];
+        const V Offset=Route.Last()-Socket.Foot;
+        ++Visits[Room];
+        if(Offset.Length()>180. || Offset.Length()<94. || (Socket.Facing.GetAxisX()|Offset.GetSafeNormal())<.6)
+            Note(TEXT("latch"),I,Route.Last(),Room,int(Offset.Length()));
+
+        auto Walk=[&](V P,int Segment,bool Initial)
+        {
+            ++Steps;
+            // Let the round foot rise over the leading edge of a stair.
+            // Sweep the real capsule, then move the real pawn along that path.
+            FHitResult Hit;
+            const V Expect=P+V(0,0,88);
+            if(!World->SweepSingleByObjectType(Hit,Expect+V(0,0,38),Expect-V(0,0,28),FQuat::Identity,Fixed,Body,Query)
+              || Hit.bStartPenetrating || Hit.ImpactNormal.Z<.69 || FMath::Abs(Hit.Location.Z-Expect.Z)>26)
+            {
+                if(Errors<3)UE_LOG(LogTemp,Display,TEXT("Loft sample %d z %.1f expect %.1f depth %.2f up %.3f"),int(Hit.bBlockingHit),Hit.Location.Z,Expect.Z,Hit.PenetrationDepth,Hit.ImpactNormal.Z);
+                Note(TEXT("ground"),I,P,Land->Breakable(Hit),Segment);
+                return false;
+            }
+            const V To=Hit.Location+V(0,0,5.5);
+            if(Initial)
+            {
+                if(World->OverlapBlockingTestByChannel(To,FQuat::Identity,ECC_Pawn,Body,Query))
+                {
+                    Note(TEXT("start"),I,P,-1);
+                    return false;
+                }
+                Fighter->SetActorLocation(To,false,nullptr,ETeleportType::TeleportPhysics);
+            }
+            else
+            {
+                Fighter->SetActorLocation(To,true,&Hit);
+                if(!Fighter->GetActorLocation().Equals(To,.75))
+                {
+                    const auto* Other=Cast<ANightChest>(Hit.GetActor());
+                    Note(Other?TEXT("chest"):TEXT("wall"),I,P,Other?Other->Socket:Land->Breakable(Hit),Segment);
+                    return false;
+                }
+            }
+            return true;
+        };
+        bool Clear=Walk(Route[0],0,true);
+        for(int J=1;Clear && J<Route.Num();++J)
+        {
+            int Count=FMath::Max(1,FMath::CeilToInt(V::Distance(Route[J-1],Route[J])/10.));
+            for(int K=1;Clear && K<=Count;++K)
+                Clear=Walk(FMath::Lerp(Route[J-1],Route[J],double(K)/Count),J,false);
+        }
+        if(!Clear)continue;
+        auto* Chest=Mode->Chests[Room].Get();
+        if(!Chest->CanReach(*Fighter) || ANightChest::Nearby(*Fighter)!=Chest)
+        {
+            Note(TEXT("reach"),I,Route.Last(),Room);
+            continue;
+        }
+        ++Reached;
+        Note(TEXT("clear"),I,Route.Last(),Room,Route.Num(),false);
+    }
+    for(int I=0;I<N;++I)
+    {
+        if(Visits[I]<1)Note(TEXT("visits"),I,A.Rooms[I].Foot,I,Visits[I]);
+    }
+    if(Reference && N==2)
+    {
+        auto* High=Mode->Chests[1].Get();
+        const V Start=High->GetActorLocation();
+        if(!High->Open(Fighter) || High->Open(Fighter) || Mode->Items.Num()!=2)
+            Note(TEXT("prizes"),1,Start,1);
+        const int Floor=A.Rooms[1].Floor;
+        const auto& Supports=A.Panels[Floor].Supports;
+        auto Strike=[&](int Id,int Amount)
+        {
+            const auto& Shape=Land->Obstacles[A.Panels[Id].Boxes[0]];
+            if(!Land->Strike(Id,Amount,Shape.Center,Shape.Rotation.GetAxisY()))Note(TEXT("strike"),Id,Shape.Center,Id);
+        };
+        const int Window=Supports[1];
+        const auto& Datum=NightReach::Lots()[0];
+        const FQuat Pose(V::UpVector,Datum.Yaw);
+        Fighter->SetActorLocation(Datum.Origin+Pose.RotateVector(V(0,-300,91)),false,nullptr,ETeleportType::TeleportPhysics);
+        Fighter->Bot=true;
+        Fighter->BotLook=FRotator(0,FMath::RadiansToDegrees(Datum.Yaw)-90.,0);
+        Fighter->SetActorRotation(Fighter->BotLook);
+        Fighter->NextShot=0;
+        const int HP=A.Panels[Window].Strength;
+        const int Before=Fighter->Gear[Fighter->Gun].Loaded;
+        Fighter->Fire();
+        const int Shot=A.Panels[Window].Remaining;
+        if(Before-Fighter->Gear[Fighter->Gun].Loaded!=1 || Shot>=HP || Shot<=90)
+            Note(TEXT("shot"),Window,Fighter->GetActorLocation(),Window,Shot);
+        Fighter->NextShot=0;
+        Fighter->SelectTool(true);
+        if(!Fighter->UsingTool() || Fighter->ToolTarget()!=Window)Note(TEXT("target"),Window,Fighter->GetActorLocation(),Window,Fighter->ToolTarget());
+        Fighter->Swing();
+        Fighter->ImpactTool();
+        if(!Fighter->PendingBlow || A.Panels[Window].Remaining!=Shot)Note(TEXT("premature"),Window,Start,Window);
+        Fighter->SwingAt-=FNightSwing::Seconds*FNightSwing::Impact+.01f;
+        Fighter->ImpactTool();
+        Fighter->ImpactTool();
+        if(Fighter->PendingBlow || A.Panels[Window].Remaining!=Shot-90)Note(TEXT("contact"),Window,Start,Window,A.Panels[Window].Remaining);
+        Fighter->SwingAt=-20.f;
+        Fighter->NextShot=0;
+        Fighter->Swing();
+        Fighter->SwingAt-=FNightSwing::Seconds*FNightSwing::Impact+.01f;
+        Fighter->ImpactTool();
+        if(A.IsLive(Window) || Fighter->ToolTarget()==Window)Note(TEXT("window"),Window,Start,Window);
+        UE_LOG(LogTemp,Display,TEXT("Loft common wall pool %d, pistol %d, first swing %d, second swing %d"),HP,Shot,Shot-90,A.Panels[Window].Remaining);
+        int Wall=Supports[0];
+        Strike(Wall,27);
+        if(A.Panels[Wall].Remaining!=A.Panels[Wall].Strength-27)Note(TEXT("hp"),Wall,Start,Wall);
+        for(int S=0;S<Supports.Num();++S)
+        {
+            int Id=Supports[S];
+            if(!A.IsLive(Floor))Note(TEXT("early"),1,Start,Id);
+            for(int K=0;A.IsLive(Id) && K<4;++K)Strike(Id,90);
+            for(int Shape:A.Panels[Id].Boxes)if(!Land->Obstacles[Shape].Gone)Note(TEXT("collider"),1,Start,Id);
+        }
+        UE_LOG(LogTemp,Display,TEXT("Loft collapsed to %.1f"),High->GetActorLocation().Z);
+        if(V::Dist2D(Mode->Chests[0]->GetActorLocation(),High->GetActorLocation())<100.)
+            Note(TEXT("stacked"),1,High->GetActorLocation(),Floor);
+        if(A.IsLive(Floor) || FMath::Abs(High->GetActorLocation().Z-A.Rooms[0].Foot.Z-1.)>5.)Note(TEXT("collapse"),1,Start,Floor);
+        for(ANightSupply* Item:Mode->Items)if(Item->GetActorLocation().Z>=Start.Z-230.)Note(TEXT("float"),1,Start,Floor);
+        Changes=State->Damage.Items.Num();
+        if(Changes!=4)Note(TEXT("edits"),1,Start,Floor,Changes);
+        Land->Restore();
+        State->Damage.Clear();
+        for(int Id=0;Id<A.Panels.Num();++Id)if(!A.IsLive(Id) || A.Panels[Id].Remaining!=A.Panels[Id].Strength)Note(TEXT("reset"),Id,Start,Id);
+    }
+    const bool Wrote=FFileHelper::SaveStringToFile(CSV,*(FPaths::ProjectSavedDir()/TEXT("Construction.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+    UE_LOG(LogTemp,Display,TEXT("Construction tests. %d panels. %d paths to %d rooms. %d raised. %d capsule samples. %d edits. %d issues."),
+        A.Panels.Num(),Reached,N,Upper,Steps,Changes,Errors);
+    // Run the same probes in increasing order of disruption, on one
+    // assembly. The walking test must see all supports restored.
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightHouseSuite")))
+    {
+        if(!Wrote || Errors || Reference)return false;
+        Fighter->Destroy();
+        for(auto& Box:Mode->Chests)if(IsValid(Box))Box->Destroy();
+        Mode->Chests.Reset();
+        return FNightHouseRoute::Rehearse(*Land)==0 && Demolish();
+    }
+    return Wrote && !Errors;
+}
+#endif

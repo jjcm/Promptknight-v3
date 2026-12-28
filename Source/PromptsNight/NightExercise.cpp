@@ -1,0 +1,1354 @@
+#include "NightPilot.h"
+#include "NightDestinations.h"
+#include "NightHUD.h"
+#include "Performer.h"
+#include "NightStage.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/HUD.h"
+#include "NightBook.h"
+#include "NightForge.h"
+#include "NightFighter.h"
+#include "NightSupply.h"
+#include "NightChest.h"
+#include "NightRules.h"
+#include "NightIsland.h"
+#include "NightMode.h"
+#include "Wardrobe.h"
+#include "Engine/World.h"
+#include "UnrealClient.h"
+
+#if !UE_BUILD_SHIPPING
+#include "RenderTimer.h"
+#include "HAL/IConsoleManager.h"
+#include "NightSurvey.h"
+#include "NightCombatCheck.h"
+#include "NightFracture.h"
+#include "Components/PoseableMeshComponent.h"
+#include "NightStillLife.h"
+#include "DynamicRHI.h"
+#include "Misc/FileHelper.h"
+
+namespace
+{
+    // Sample all living contestants through the end of a local QA round,
+    // including the time our test pilot spends watching after elimination.
+    // No user IDs, names, AI inputs or network changes are needed.
+    void NightFieldSample(UWorld* World,const ANightState& Match,float Clock)
+    {
+        const auto* Host=World->GetAuthGameMode<ANightMode>();
+        if(!Host || World->GetNetMode()!=NM_Standalone || Match.Practice ||
+           (Match.Phase!=ENightPhase::Drop && Match.Phase!=ENightPhase::Battle))return;
+        const FNightCircle Zone=Match.Circle();
+        const float Now=NightRules::Now(World);
+        FString Field;
+        Field.Reserve(Host->Fighters.Num()*55);
+        for(int I=0;I<Host->Fighters.Num();++I)
+        {
+            const ANightFighter* Pawn=Host->Fighters[I];
+            if(!IsValid(Pawn) || !Pawn->Alive())continue;
+            const FVector P=Pawn->GetActorLocation();
+            const int Target=Pawn->Quarry.IsValid()?Host->Fighters.IndexOfByKey(Pawn->Quarry.Get()):INDEX_NONE;
+            const int Tool=Pawn->Mallet || !Pawn->Gear.IsValidIndex(Pawn->Gun) ||
+                !Pawn->Gear[Pawn->Gun].Equipped?INDEX_NONE:Pawn->Gun;
+            const int Status=(Pawn->Gliding?1:0) | (Now-Pawn->LastShot<1.f?2:0) |
+                (Now-Pawn->HitAt<1.f?4:0) | (Pawn->Sprinting?8:0);
+            Field.Appendf(TEXT(" %d,%.0f,%.0f,%.0f,%d,%d,%d,%d,%d,%d"),I,P.X,P.Y,P.Z,
+                Pawn->Health,Pawn->Shield,Tool,Status,Target,Pawn->Takedowns);
+        }
+        UE_LOG(LogTemp,Display,TEXT("Night census %.3f %d %.0f %.0f %.0f %.0f %.0f %.0f%s"),Clock,
+            Zone.Stage,Zone.Center.X,Zone.Center.Y,Zone.Radius,Zone.Next.X,Zone.Next.Y,Zone.NextRadius,*Field);
+    }
+
+    // Offscreen QA only. Do not take screenshots during a timing run.
+    // The timestamps are consecutive wall clock samples. UE thread counters
+    // refer to the most recently *completed* frames on each thread.
+    void NightFrameTimes(const ANightState& Match,bool Last=false)
+    {
+        static FString Tag;
+        static FString Trace=TEXT("wall_ms,phase,active,alive,elapsed,game,render,rhi,gpu,wait\n");
+        static double First=0;
+        static bool Done=false;
+        if(Done)return;
+        const double Now=FPlatformTime::Seconds();
+        if(!First)
+        {
+            if(!FParse::Value(FCommandLine::Get(),TEXT("NightOut="),Tag) || !UWardrobe::IsKey(Tag)){Done=true;return;}
+            First=Now;
+            Trace.Reserve(1<<20);
+            auto& Vars=IConsoleManager::Get();
+            auto* Resolution=Vars.FindConsoleVariable(TEXT("sg.ResolutionQuality"));
+            auto* Screen=Vars.FindConsoleVariable(TEXT("r.ScreenPercentage"));
+            if(Resolution && Screen)
+                UE_LOG(LogTemp,Display,TEXT("Night scale settings group=%.2f render=%.2f"),Resolution->GetFloat(),Screen->GetFloat());
+        }
+        const double K=FPlatformTime::GetSecondsPerCycle()*1.e3;
+        const double GPU=FApp::CanEverRender() && GDynamicRHI?K*RHIGetGPUFrameCycles():0;
+        Trace.Appendf(TEXT("%.4f,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n"),
+            (Now-First)*1.e3,int(Match.Phase),Match.Field,Match.Alive,Match.Elapsed(),
+            K*GGameThreadTime,K*GRenderThreadTime,K*GRHIThreadTime,GPU,K*GGameThreadWaitTime);
+        if(Last || (Match.Phase==ENightPhase::Results && Match.Elapsed()>=1.2f) || Now-First>300.)
+        {
+            Done=true;
+            const FString Path=FPaths::ProjectSavedDir()/TEXT("QA/Timing")/(Tag+TEXT(".csv"));
+            if(FFileHelper::SaveStringToFile(Trace,*Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+            {
+                UE_LOG(LogTemp,Display,TEXT("Night times recorded %s"),*Tag);
+            }
+            else { UE_LOG(LogTemp,Error,TEXT("Night timing failed")); }
+        }
+    }
+}
+
+bool NightTestSession(ANightPilot& Pilot,const FString& Name,float Dt);
+void ANightPilot::Exercise(float Dt)
+{
+    static FString Scenario;
+    static bool Testing=FParse::Value(FCommandLine::Get(),TEXT("NightExercise="),Scenario);
+    if(!Testing)return;
+    if(NightTestSession(*this,Scenario,Dt))return;
+    if(Scenario==TEXT("cinema")){FilmStage();return;}
+    if(Scenario==TEXT("survey") && FParse::Param(FCommandLine::Get(),TEXT("NightTrialRun"))){TestOuting(Dt);return;}
+    FString Course;
+    if(Scenario==TEXT("survey") && FParse::Value(FCommandLine::Get(),TEXT("NightGrove="),Course))
+    {
+        TestGrove(Dt,Course);
+        return;
+    }
+    if(Scenario==TEXT("survey") && FParse::Value(FCommandLine::Get(),TEXT("NightTravel="),Course))
+    {
+        TestCrossing(Dt,Course);
+        return;
+    }
+    int Walk=INDEX_NONE;
+    if(Scenario==TEXT("survey") && FParse::Value(FCommandLine::Get(),TEXT("NightVisit="),Walk))
+    {
+        TestVisit(Dt,Walk);
+        return;
+    }
+    if(Scenario==TEXT("survey") && FParse::Param(FCommandLine::Get(),TEXT("NightBreach")))
+    {
+        TestWorkshop(Dt);
+        return;
+    }
+    // A client returning to its default map after a network failure must
+    // not replay the standalone script or spend a second trial.
+    FString DepartAt;
+    FParse::Value(FCommandLine::Get(),TEXT("NightBreak="),DepartAt);
+    const bool Leaving=FParse::Param(FCommandLine::Get(),TEXT("NightDepart"));
+    if(Scenario==TEXT("guest") && GetNetMode()==NM_Standalone)
+    {
+        if(Leaving && !DepartAt.IsEmpty())
+        {
+            UE_LOG(LogTemp,Display,TEXT("Night exercise settled guest, left %s"),*DepartAt);
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        UE_LOG(LogTemp,Error,TEXT("Guest exercise left the network room unexpectedly"));
+        FPlatformMisc::RequestExitWithStatus(false,1);
+        return;
+    }
+    TestClock+=Dt;
+    float Limit=65;
+    FParse::Value(FCommandLine::Get(),TEXT("NightLimit="),Limit);
+    ANightState* Match=StateOfPlay();
+    if(TestClock>Limit)
+    {
+        if(Match && FParse::Param(FCommandLine::Get(),TEXT("NightTiming")))NightFrameTimes(*Match,true);
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(!Match)return;
+    auto* F=Fighter();
+    static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("NightTiming"));
+    static const bool Filming=FParse::Param(FCommandLine::Get(),TEXT("NightRoundFilm"));
+    if(Filming && FilmRound())return;
+    if(Timing)NightFrameTimes(*Match);
+    int StageNo=int(Match->Phase);
+    if(TestClock>TestFrame)
+    {
+        ++TestFrame;
+        static const bool FieldTrace=FParse::Param(FCommandLine::Get(),TEXT("NightFieldTrace"));
+        if(FieldTrace)NightFieldSample(GetWorld(),*Match,TestClock);
+        FVector P=F?F->GetActorLocation():FVector(0);
+        UE_LOG(LogTemp,Display,TEXT("Night exercise %s %ds phase %d dt %.4f roster %d alive %d position %.0f %.0f %.0f hp %d gliding %d"),
+             *Scenario,TestFrame,StageNo,Dt,Match->Roster.Num(),Match->Alive,P.X,P.Y,P.Z,F?F->Health:0,F?int(F->Gliding):0);
+    }
+    auto Capture=[&](const TCHAR* Label)
+    {
+        if(Filming)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Night marker %.5f %s"),TestClock,Label);
+            return;
+        }
+        if(Timing || !FApp::CanEverRender())return;
+        FString Folder;
+        FParse::Value(FCommandLine::Get(),TEXT("NightOut="),Folder);
+        FString Directory=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/(Folder.IsEmpty()?Scenario:Folder));
+        IFileManager::Get().MakeDirectory(*Directory,true);
+        FScreenshotRequest::RequestScreenshot(Directory/(FString(Label)+TEXT(".png")),false,false);
+    };
+    if(Scenario==TEXT("host") && Match->Phase==ENightPhase::Room &&
+       Match->Roster.Num()!=LastCrewSize && FParse::Param(FCommandLine::Get(),TEXT("NightCrewProof")))
+    {
+        const int Now=Match->Roster.Num();
+        UE_LOG(LogTemp,Display,TEXT("Night crew size %d to %d. %d bots expected."),LastCrewSize,Now,NightRules::FieldSize-Now);
+        Capture(*FString::Printf(TEXT("Crew_%d_%d"),LastCrewSize,Now));
+        LastCrewSize=Now;
+    }
+    if(Match->Phase==ENightPhase::Countdown && FParse::Param(FCommandLine::Get(),TEXT("NightPreview")))
+    {
+        const double Span=NightRules::BoardingSeconds(Match->Practice);
+        if(Match->LaunchAt>0 && ScorePhoto<3 && Span-Match->UntilLaunch()>(.12+ScorePhoto*.405)*Span)
+        {
+            ++ScorePhoto;
+            Capture(*FString::Printf(TEXT("Preview%d"),ScorePhoto));
+        }
+    }
+    if(Scenario==TEXT("signals") && Book->Temporary && TestStep>=3)
+    {
+        auto Require=[&](bool Pass,const TCHAR* Why)
+        {
+            if(Pass)return true;
+            UE_LOG(LogTemp,Error,TEXT("Night signal failed at %d. %s"),ScorePhoto,Why);
+            FPlatformMisc::RequestExitWithStatus(false,1);
+            return false;
+        };
+        if(Match->Phase==ENightPhase::Countdown)
+        {
+            if(Match->LaunchAt<=0)return;
+            auto* H=Cast<ANightHUD>(GetHUD());
+            const float Remain=Match->UntilLaunch();
+            if(ScorePhoto==0 && Remain<7.5f)
+            {
+                if(!Require(Remain>6.9f && PointerFree && HasMark && H && H->Buttons.Num()>0,TEXT("eight-second input window")))return;
+                Capture(TEXT("Suggested"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==1 && Remain<6.8f)
+            {
+                const auto* Box=H->Buttons.FindByPredicate([](const auto& Area){return Area.Name==TEXT("mark");});
+                if(!Require(Box!=nullptr,TEXT("chart hit target")))return;
+                const auto At=NightDestinations::Districts()[3].At;
+                const FVector2D UV(.5+At.Y/NightRules::MapWidth,.5-At.X/NightRules::MapWidth);
+                LastMouse=Box->Lo+(Box->Hi-Box->Lo)*UV;
+                const bool Handled=PointerPress();
+                Pointer(false);
+                if(!Require(Handled && HasDrop && HasMark && (At-Mark).Size()<105.,TEXT("map coordinate projection")))return;
+                Capture(TEXT("Selected"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==2 && Remain<5.4f)
+            {
+                Invoke(TEXT("drop.reset"));
+                if(!Require(!HasDrop && HasMark,TEXT("reset to district")))return;
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==3 && Remain<4.7f)
+            {
+                Signal(FVector2D(190200.,0.));
+                if(!Require(HasDrop && ANightIsland::Height(Mark.X,Mark.Y)>0.,TEXT("water moved to dry land")))return;
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==4 && Remain<3.8f)
+            {
+                Signal(NightDestinations::Districts()[3].At);
+                const auto Prior=Mark;
+                ServerSignal(Match->RoundStamp()+1,FVector(1600.,1400.,0.),true,false);
+                if(!Require((Prior-Mark).IsNearlyZero(),TEXT("reject stale round")))return;
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==5 && Remain<2.6f){Capture(TEXT("Boarding"));++ScorePhoto;}
+        }
+        else if(Match->Phase==ENightPhase::Drop && F)
+        {
+            if(ScorePhoto==6 && Match->Elapsed()>.4f)
+            {
+                const double Radius=(Mark-FVector2D(F->GetActorLocation())).Size();
+                if(!Require(!PointerFree && HasMark && FMath::Abs(Radius-980.)<45.,TEXT("deploy beside confirmed pin")))return;
+                Capture(TEXT("Launch"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==7 && Match->Elapsed()>1.f)
+            {
+                const auto Before=Mark;
+                SetControlRotation(FRotator(-14.,44.,0.f));
+                PingSight();
+                if(!Require(HasMark && (Before-Mark).Size()>200.,TEXT("sight marker")))return;
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==8 && Match->Elapsed()>1.6f)
+            {
+                Capture(TEXT("Ping"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==9 && Match->Elapsed()>2.1f)
+            {
+                InputMap=true;Focus();Capture(TEXT("Map"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==10 && Match->Elapsed()>2.6f)
+            {
+                Invoke(TEXT("remove_mark"));
+                if(!Require(!HasMark && Signals.IsEmpty(),TEXT("clear marker")))return;
+                UE_LOG(LogTemp,Display,TEXT("Night signal verified eight-second map, placement, reset, water, deploy, sight ping, clear"));
+                FPlatformMisc::RequestExit(false);
+                ++ScorePhoto;
+            }
+        }
+        return;
+    }
+    if(Scenario==TEXT("practice")){TestPractice(Capture);return;}
+    if(Scenario==TEXT("opening") && Greeted && Stage)
+    {
+        const int Shot=TestStep++;
+        for(int I:{0,1,2,3,4,5,7,9,12,16,21,28,36,60})
+            if(Shot==I)Capture(*FString::Printf(TEXT("Start%02d"),Shot));
+        if(Shot>68)
+        {
+            bool Good=Book->SawOpening && !Stage->Changing && Stage->Hero->Rig &&
+                Stage->Hero->Rig->Id==(Book->Selected.IsEmpty()?TEXT("sol"):Book->Selected);
+            UE_LOG(LogTemp,Display,TEXT("Opening view %s first choice %s match %d"),
+                Stage->Hero->Rig?*Stage->Hero->Rig->Id:TEXT("missing"),*Book->Selected,int(Good));
+            FPlatformMisc::RequestExitWithStatus(false,Good?0:1);
+        }
+        return;
+    }
+    if(Scenario==TEXT("poster") && Book->Temporary && Greeted && Stage)
+    {
+        PrintStyle=TestStep/26;
+        Stage->Poster(PrintStyle);
+        if(TestStep%26==23)Capture(*FString::Printf(TEXT("Lobby%d"),PrintStyle));
+        if(++TestStep>=6*26)FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(Scenario==TEXT("footage") && Book->Temporary && Greeted)
+    {
+        FString Name;
+        FParse::Value(FCommandLine::Get(),TEXT("NightSample="),Name);
+        if(!UWardrobe::IsKey(Name)){FPlatformMisc::RequestExitWithStatus(false,1);return;}
+        auto Base=FPaths::ProjectSavedDir()/TEXT("QA/Production")/Name;
+        if(!TestStep)
+        {
+            FFileHelper::LoadFileToString(Book->PendingText,*(Base/TEXT("prompt.txt")));
+            Forge->Review(Base);
+            Invoke(TEXT("working"));
+        }
+        const bool WithRig=FParse::Param(FCommandLine::Get(),TEXT("NightFitting"));
+        if(!Forge->Take || (WithRig && !Forge->SampleRig))
+        {
+            if(++TestStep>260)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Missing footage or decoder timed out"));
+                FPlatformMisc::RequestExitWithStatus(false,1);
+            }
+            return;
+        }
+        TestStep=FMath::Max(TestStep,1000);
+        const int StepNo=TestStep++-1000;
+        if(StepNo==8)Capture(TEXT("Side"));
+        if(StepNo==27)Capture(TEXT("Next"));
+        if(StepNo==36)Invoke(TEXT("viewtake.1"));
+        if(StepNo==45)Capture(TEXT("Front"));
+        if(StepNo==51)Invoke(TEXT("footage"));
+        if(StepNo==54)Capture(TEXT("Stop"));
+        if(StepNo==65)Capture(TEXT("Still"));
+        if(StepNo==69)Invoke(TEXT("viewtake.0"));
+        if(StepNo==75)Capture(TEXT("Model"));
+        if(WithRig)
+        {
+            if(StepNo==79)Invoke(TEXT("inspect3d"));
+            if(StepNo==95)Capture(TEXT("Inspect3D"));
+            if(StepNo==98)Invoke(TEXT("fit.1"));
+            if(StepNo==102)Capture(TEXT("Bones"));
+            if(StepNo==104){Forge->Turn=98;Forge->Elevation=22;}
+            if(StepNo==113)Capture(TEXT("SideBones"));
+            if(StepNo==116)Invoke(TEXT("fit.2"));
+            if(StepNo==122)Capture(TEXT("FitZones"));
+            if(StepNo==124){Invoke(TEXT("fit.0"));Invoke(TEXT("resetfit"));Invoke(TEXT("spin"));}
+            if(StepNo==150)Capture(TEXT("Spin"));
+            if(StepNo==155)Invoke(TEXT("back"));
+            if(StepNo==164)Capture(TEXT("Return"));
+        }
+        const int ViewStep=StepNo-(WithRig?173:84);
+        if(ViewStep==0)Invoke(TEXT("watchtake"));
+        if(ViewStep==3){Forge->Seek(0);Invoke(TEXT("prevframe"));}
+        if(ViewStep==7)Capture(TEXT("First"));
+        if(ViewStep==11){Forge->Seek(Forge->Frames()-1);Invoke(TEXT("nextframe"));}
+        if(ViewStep==15)Capture(TEXT("Last"));
+        if(ViewStep==19){Forge->Seek(Forge->Frames()/2-1);Invoke(TEXT("nextframe"));Invoke(TEXT("previewspeed"));}
+        if(ViewStep==24)Capture(TEXT("Both"));
+        if(ViewStep==33)Capture(TEXT("Held"));
+        if(ViewStep==38)
+        {
+            if(!Forge->Screening || !Forge->TakePaused || Forge->Frame()!=Forge->Frames()/2 || Forge->Playback!=.5f)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Scrubbing the paired take failed"));
+                FPlatformMisc::RequestExitWithStatus(false,1);return;
+            }
+            Invoke(TEXT("footage"));
+        }
+        if(ViewStep==59)Capture(TEXT("Slow"));
+        if(ViewStep==63){Invoke(TEXT("footage"));Invoke(TEXT("back"));}
+        if(ViewStep==70)
+        {
+            if(!Forge->TakePaused || Forge->Camera!=2 || Forge->Studying || Forge->Screening)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Take controls failed"));
+                FPlatformMisc::RequestExitWithStatus(false,1);
+            }
+            else
+            {
+                UE_LOG(LogTemp,Display,TEXT("Production views completed"));
+                FPlatformMisc::RequestExit(false);
+            }
+        }
+        return;
+    }
+    if(Scenario==TEXT("podium"))
+    {
+        if(!Book->Temporary || !Greeted || !Stage || !Match->Island || !Match->Island->Ready() || Time()<7.)return;
+        static TArray<FString> Cast;
+        if(Cast.IsEmpty())
+        {
+            FString All;
+            FParse::Value(FCommandLine::Get(),TEXT("NightRoster="),All);
+            All.ParseIntoArray(Cast,TEXT("+"),true);
+            if(Cast.IsEmpty())Cast={TEXT("sol"),TEXT("sumi"),TEXT("dash"),TEXT("kiko"),TEXT("kite")};
+        }
+        const int Tick=TestStep++%98;
+        const int Index=(TestStep-1)/98;
+        if(Index>=Cast.Num()){FPlatformMisc::RequestExit(false);return;}
+        const auto& Key=Cast[Index];
+        if(!Tick)
+        {
+            if(F){UnPossess();F->Destroy();}
+            Match->Phase=ENightPhase::Results;
+            Match->Champion=User;
+            Match->ChampionName=ActorName();
+            Match->ChampionSkin=ReviewKey=Key;
+            if(Book->Find(Key))
+            {
+                Book->Selected=Key;
+                const FString Token=FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+                if(Book->Reserve(Token,Key,16))Book->Resolve(Token,1,16,3);
+            }
+            Match->Alive=Position=1;
+            Match->Field=FieldSize=GetNetMode()==NM_Standalone?NightRules::SoloSize:NightRules::FieldSize;
+            Match->Island->Show(true);
+            Eliminations=3;
+            Stage->Show(false);
+            FRandomStream Seed(9164);
+            FVector Feet=Match->Island->SafeAt(FVector2D(5130.,-4990.),290,Seed);
+            if(FParse::Param(FCommandLine::Get(),TEXT("NightObstacle")))
+                Feet=Match->Island->SafeAt(FVector2D(1900.*(Index%4)-3000,5800.),69,Seed);
+            FActorSpawnParameters Args;
+            Args.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+            const double Altitude=Index%2?190.:0.;
+            const FRotator Rotation(0,107.,0);
+            F=GetWorld()->SpawnActor<ANightFighter>(Feet+FVector(0,0,89.+Altitude),Rotation,Args);
+            F->Enter(User,ActorName(),Key,false,42,false);
+            F->EquipRangePistol();
+            F->Gliding=false;
+            Possess(F);
+            SetControlRotation(Rotation);
+            Menu(ENightScreen::Result);
+            F->Finish(1,TEXT(""));
+            LookAt(F);
+            UE_LOG(LogTemp,Display,TEXT("Night podium %s from %.2f, drop %.2f"),*Key,Altitude,F->EndDrop);
+        }
+        const double At=Tick<16?.055:Tick<47?(.055+.054*(Tick-16)):Tick<67?2.23:6.61;
+        F->EndAt=F->Now()-float(At);
+        if(Tick==40 || Tick==65 || Tick==96)
+            Capture(*(Key+(Tick==40?TEXT("_Arc"):Tick==65?TEXT("_Pose"):TEXT("_End"))));
+        return;
+    }
+    if(Scenario==TEXT("making") && Book->Temporary && Greeted)
+    {
+        const int Tick=TestStep++%19;
+        const int Sample=(TestStep-1)/19;
+        const TCHAR* Labels[]={TEXT("Prompt"),TEXT("Queue"),TEXT("Concept"),TEXT("Rig"),
+                                TEXT("Shooting"),TEXT("Motion"),TEXT("Delivery"),TEXT("Lobby")};
+        if(Sample>=UE_ARRAY_COUNT(Labels)){FPlatformMisc::RequestExit(false);return;}
+        const FString Base=FPaths::ProjectSavedDir()/TEXT("QA/Making");
+        if(!Tick)
+        {
+            const FString Label=Labels[Sample];
+            if(!Sample)Invoke(TEXT("prompt"));
+            else
+            {
+                if(Sample==1)
+                {
+                    Invoke(TEXT("back"));
+                    FFileHelper::LoadFileToString(Book->PendingText,*(Base/TEXT("prompt.txt")));
+                }
+                Forge->Review(Base/Label);
+                if(Sample==1)Invoke(TEXT("working"));
+                if(Label==TEXT("Lobby"))Invoke(TEXT("back"));
+            }
+        }
+        if(Tick==15)Capture(Labels[Sample]);
+        return;
+    }
+    if(Scenario==TEXT("survey") && Stage && Stage->Camera)
+    {
+        static const TArray<FNightLook> List=FNightLook::Survey();
+        static TWeakObjectPtr<ANightIsland> SurveyGround;
+        static FNightStillLife StillLife;
+        static const bool Objects=FParse::Param(FCommandLine::Get(),TEXT("NightStillLife")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")) && GetNetMode()==NM_Standalone;
+        if(TestStep==0)
+        {
+            Stage->Show(false);
+            if(auto* H=GetHUD())H->bShowHUD=false;
+            int Seed=0;
+            auto* Game=GetWorld()->GetAuthGameMode<ANightMode>();
+            if(Game && Game->Match && FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")) &&
+               GetNetMode()==NM_Standalone && FParse::Value(FCommandLine::Get(),TEXT("NightStocked="),Seed))
+            {
+                auto& Board=*Game->Match;
+                Board.Phase=ENightPhase::Battle;
+                Board.Match=TEXT("Overlook");
+                Board.Seed=Seed;
+                Board.BattleStart=Board.Started=NightRules::Now(GetWorld());
+                SurveyGround=Board.Prepare(true);
+                if(SurveyGround.IsValid())ANightChest::Place(*Game,*SurveyGround.Get(),Seed);
+            }
+            else SurveyGround=GetWorld()->SpawnActor<ANightIsland>();
+            if(Objects && SurveyGround.IsValid())StillLife.Begin(*SurveyGround.Get());
+        }
+        static const bool Flying=FParse::Param(FCommandLine::Get(),TEXT("NightFly"));
+        static const bool PanelStudy=FParse::Param(FCommandLine::Get(),TEXT("NightMaskProof"));
+        static const int PerView=[]()
+        {
+            int Frames=30;
+            FParse::Value(FCommandLine::Get(),TEXT("NightStillFrames="),Frames);
+            return FMath::Clamp(Frames,8,90);
+        }();
+        const int Settle=Flying?1:PerView;
+        const int I=FMath::Max(0,TestStep-22)/Settle;
+        if(I>=List.Num())
+        {
+            if(++TestStep>List.Num()*Settle+33)FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const FNightLook& L=List[I];
+        if(PanelStudy && TestStep>=22 && (TestStep-22)%Settle==0 && SurveyGround.IsValid())
+            FNightLook::CompareSections(*SurveyGround.Get(),L.Label);
+        if(L.Label==TEXT("Foyer"))
+        {
+            const FRotator Face(0,180.+.48*180./PI,0.);
+            FVector Door=ANightIsland::At(1250*.69*cos(.48),1250*.69*sin(.48));
+            Stage->Camera->SetActorLocationAndRotation(Door+FVector(0,0,141.)-Face.Vector()*221,Face+FRotator(-6,22,0));
+        }
+        else Stage->Camera->SetActorLocationAndRotation(Objects?StillLife.Aim(L.Label)+L.Eye:L.Eye,L.Aim);
+        if(SurveyGround.IsValid())SurveyGround->PlantNear(Stage->Camera->GetActorLocation(),Stage->Camera->GetActorForwardVector(),Dt);
+        auto* Lens=Stage->Camera->GetCameraComponent();
+        Lens->SetFieldOfView(L.Lens);
+        Lens->PostProcessSettings.AutoExposureBias=-.65f;
+        Lens->PostProcessSettings.VignetteIntensity=.28;
+        if(TestStep>=22 && (TestStep-22)%Settle==Settle-1)
+        {
+            if(Objects)StillLife.Study(L.Label);
+            Capture(*L.Label);
+        }
+        ++TestStep;
+        return;
+    }
+    if(TestStep==0 && TestClock>1.f && Greeted)
+    {
+        FString Wear;
+        if(FParse::Value(FCommandLine::Get(),TEXT("NightSkin="),Wear)){Book->Select(Wear);RosterChanged();}
+        FString Share;
+        if(FParse::Value(FCommandLine::Get(),TEXT("NightShare="),Share) && UNightBook::IsTrialKey(Share) && !UWardrobe::IsHouse(Share))
+        {
+            Book->Alias=IsHost()?TEXT("Reef"):TEXT("Lagoon");
+            FString GuestName;
+            if(FParse::Value(FCommandLine::Get(),TEXT("NightAlias="),GuestName))
+                Book->Alias=UNightBook::Clean(GuestName,18);
+            if(IFileManager::Get().FileExists(*UWardrobe::PathFor(Share)))
+            {
+                FString Label=TEXT("Guest");
+                FParse::Value(FCommandLine::Get(),TEXT("NightShareTitle="),Label);
+                Book->Publish(Share,Label.Replace(TEXT("_"),TEXT(" ")),TEXT("Test fixture"));
+                Book->Select(Share);
+                RosterChanged();
+            }
+        }
+        TestStep++;
+    }
+    if(TestStep==1 && TestClock>2.)
+    {
+        Capture(TEXT("Menu"));
+        TestStep++;
+    }
+    if(Scenario==TEXT("shatter") && TestStep>=2 && Book->Temporary && GetNetMode()==NM_Standalone)
+    {
+        if(!Stage || Stage->Changing)return;
+        const int Frame=TestStep++-2;
+        auto Verify=[&](const TCHAR* Name,bool Broken)
+        {
+            auto* Figure=Stage->Breakaway[0].Get();
+            const bool Visible=Figure && !Figure->bHiddenInGame;
+            if(Broken!=Visible || Stage->Hero->bHiddenInGame!=Broken ||
+               (Broken && (!Frozen || Figure->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)) || Book->Committed())
+            {
+                UE_LOG(LogTemp,Error,TEXT("Fracture preview failed at %s frame %d"),Name,Frame);
+                FPlatformMisc::RequestExitWithStatus(false,24);
+                return;
+            }
+            Capture(Name);
+        };
+        switch(Frame)
+        {
+            case 0:Invoke(TEXT("studio"));Invoke(TEXT("group.2"));Invoke(TEXT("clip.fracture"));break;
+            case 3:Scrub(.12f);break;
+            case 12:Verify(TEXT("Before"),false);break;
+            case 14:Invoke(TEXT("fracture.0"));break;
+            case 23:Verify(TEXT("Cracks"),true);break;
+            case 25:Invoke(TEXT("fracture.1"));break;
+            case 34:Verify(TEXT("Split"),true);break;
+            case 35:Invoke(TEXT("side"));break;
+            case 41:Verify(TEXT("Side"),true);break;
+            case 43:Invoke(TEXT("fracture.2"));break;
+            case 52:Verify(TEXT("Scatter"),true);break;
+            case 53:Scrub(.12f);break;
+            case 59:Verify(TEXT("Backwards"),false);break;
+            case 60:Invoke(TEXT("front"));Invoke(TEXT("fracture.1"));Invoke(TEXT("star.sumi"));break;
+            case 71:Verify(TEXT("Octopus"),true);break;
+            case 72:Invoke(TEXT("compare"));break;
+            case 83:Verify(TEXT("Pair"),true);break;
+            case 84:Invoke(TEXT("local"));Invoke(TEXT("zones"));break;
+            case 91:Verify(TEXT("Zones"),false);break;
+            case 93:Invoke(TEXT("zones"));Invoke(TEXT("star.dash"));Invoke(TEXT("fracture.0"));break;
+            case 103:Verify(TEXT("Corgi"),true);break;
+            case 104:Invoke(TEXT("home"));break;
+            case 119:Verify(TEXT("Lobby"),false);break;
+            case 120:UE_LOG(LogTemp,Display,TEXT("Fracture preview passed"));FPlatformMisc::RequestExit(false);break;
+        }
+        return;
+    }
+    if(Scenario==TEXT("finishes") && TestStep>=2 && Book->Temporary && GetNetMode()==NM_Standalone)
+    {
+        const int Frame=TestStep++-2;
+        if(Frame==0)
+        {
+            Invoke(TEXT("studio"));
+            Invoke(TEXT("group.1"));
+            Invoke(TEXT("gun.2"));
+            Invoke(TEXT("side"));
+        }
+        const int Step=Frame/32;
+        if(Frame%32==1 && Step<=4)Invoke(FString::Printf(TEXT("finish.%d"),Step));
+        if(Frame%32==25 && Step<=4)
+        {
+            if(!Stage || !Stage->Hero || Stage->Hero->PropTier()!=Step || StudioTier!=Step)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Finish preview failed at tier %d"),Step);
+                FPlatformMisc::RequestExitWithStatus(false,23);
+                return;
+            }
+            Capture(NightRules::Rarity(Step));
+        }
+        if(Frame==161)Invoke(TEXT("clip.reload"));
+        if(Frame==183)Capture(TEXT("Reload"));
+        if(Frame==202)Invoke(TEXT("mallet"));
+        if(Frame==222)Capture(TEXT("Mallet"));
+        if(Frame>226)FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(Scenario==TEXT("joints") && TestStep>=2)
+    {
+        const int Frame=TestStep++-2;
+        if(Frame==0)
+        {
+            Invoke(TEXT("studio"));
+            Invoke(TEXT("star.sumi"));
+            Invoke(TEXT("group.1"));
+            Invoke(TEXT("gun.1"));
+            Invoke(TEXT("clip.fire_smg"));
+            Invoke(TEXT("side"));
+            Navigation(EKeys::J);
+            Scrub(.39f);
+        }
+        if(!Stage || !Stage->Hero || Frame<13)return;
+        auto CheckPanel=[&](bool Good)
+        {
+            if(Good)return;
+            UE_LOG(LogTemp,Error,TEXT("Motion Lab gesture %d failed, picked %s pinned %s"),Frame,
+                *NearestJoint.ToString(),*PinnedJoint.ToString());
+            FPlatformMisc::RequestExitWithStatus(false,9);
+        };
+        if(Frame<24)
+        {
+            ProjectWorldLocationToScreen(Stage->Hero->Muzzle(),LastMouse,true);
+            if(Frame==17)
+            {
+                CheckPanel(Joints && !Zones && NearestJoint=="Muzzle" && PointerPress());
+                Pointer(false);
+                CheckPanel(PinnedJoint=="Muzzle");
+            }
+        }
+        else LastMouse=FVector2D(20.,600.);
+        if(Frame==29)
+        {
+            Capture(TEXT("Muzzle"));
+            CheckPanel(PinnedJoint=="Muzzle");
+        }
+        if(Frame==32)
+        {
+            const float At=StudioTime;
+            Navigation(EKeys::Period);
+            CheckPanel(Frozen && StudioTime>At);
+        }
+        if(Frame==41)
+        {
+            Invoke(TEXT("clip.carry_smg"));
+            Scrub(.67f);
+            Invoke(TEXT("front"));
+        }
+        if(Frame>=49 && Frame<=59)
+        {
+            ProjectWorldLocationToScreen(Stage->Hero->Center("head"),LastMouse,true);
+            if(Frame==56)
+            {
+                CheckPanel(NearestJoint=="head" && PointerPress());
+                Pointer(false);
+                CheckPanel(PinnedJoint=="head");
+            }
+        }
+        if(Frame==65)
+        {
+            ProjectWorldLocationToScreen(Stage->Hero->CenterMass(),LastMouse,true);
+            CheckPanel(PointerPress() && Drag==TEXT("rotate"));
+            LastMouse.X+=26;
+            Pointer(false);
+            CheckPanel(PinnedJoint=="head");
+        }
+        if(Frame==72)
+        {
+            Navigation(EKeys::B);
+            CheckPanel(TwoUp);
+        }
+        if(Frame==82)
+        {
+            Capture(TEXT("Both"));
+            CheckPanel(PinnedJoint=="head");
+        }
+        if(Frame==87)Navigation(EKeys::H);
+        if(Frame==98)
+        {
+            CheckPanel(Zones && !Joints && PinnedJoint.IsNone());
+            Capture(TEXT("Zones"));
+        }
+        if(Frame==105)
+        {
+            Navigation(EKeys::J);
+            CheckPanel(!Zones && Joints);
+            Navigation(EKeys::F);
+        }
+        if(Frame==117)Capture(TEXT("Wide"));
+        if(Frame==124)
+        {
+            Invoke(TEXT("play"));
+            CheckPanel(!Zones && !Joints && !FullStage && PinnedJoint.IsNone());
+            UE_LOG(LogTemp,Display,TEXT("Motion Lab controls passed"));
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
+    if(Scenario==TEXT("probe") && TestStep>=2)
+    {
+        // Quiet, off-screen replay. Project into a real game viewport and
+        // leave enough frames for the turntable pose and camera to settle.
+        const int Shot=(TestStep-2)/25;
+        const int Frame=(TestStep++-2)%25;
+        if(Shot>=5){FPlatformMisc::RequestExit(false);return;}
+        if(Frame==0)
+        {
+            if(!Shot)
+            {
+                Invoke(TEXT("studio"));
+                Invoke(TEXT("zones"));
+                Invoke(TEXT("front"));
+                Invoke(TEXT("clip.idle"));
+                Scrub(.3f);
+            }
+            if(Shot==1)Invoke(TEXT("probe_next"));
+            if(Shot==2){Invoke(TEXT("probe_next"));Invoke(TEXT("compare"));}
+            if(Shot==3){Invoke(TEXT("probe_next"));Invoke(TEXT("fullstage"));}
+            if(Shot==4){Invoke(TEXT("probe_next"));Invoke(TEXT("side"));}
+        }
+        UPerformer* Target=Shot>=2 && Stage && Stage->Twin && TwoUp?Stage->Twin.Get():Stage?Stage->Hero.Get():nullptr;
+        if(!Target || !Target->Rig || Frame<8)return;
+        const auto& Rig=*Target->Rig;
+        FVector Aim=Target->CenterMass();
+        if(Shot==1 || Shot==3)Aim=Target->Center(TEXT("head"))+FVector(0,0,Rig.Dimensions.Z*(Rig.IsHuman()?.046f:.037f));
+        ProjectWorldLocationToScreen(Aim,LastMouse);
+        if(Frame==22)
+        {
+            const TCHAR* Labels[]={TEXT("Body"),TEXT("Head"),TEXT("Compare"),TEXT("FullHead"),TEXT("Side")};
+            Capture(Labels[Shot]);
+        }
+        return;
+    }
+    if(Scenario==TEXT("forge") && TestStep>=2)
+    {
+        if(TestClock<2.4f+.86f*(TestStep-2))return;
+        switch(TestStep++)
+        {
+            case 2:
+                if(Forge && Book && Book->Pending.IsEmpty() && !Book->Temporary &&
+                   FParse::Param(FCommandLine::Get(),TEXT("NightSubmit")) &&
+                   !Book->Skins.ContainsByPredicate([](const FNightSkin& Skin){return !UWardrobe::IsHouse(Skin.Key);}))
+                {
+                    FString Profile,Value;
+                    // An explicit development profile with its own request
+                    // file. Keep ordinary lockers out of automated tests.
+                    if(!FParse::Value(FCommandLine::Get(),TEXT("NightProfile="),Profile) ||
+                       !UWardrobe::IsKey(Profile) || !Profile.StartsWith(TEXT("study_")) ||
+                       !FFileHelper::LoadFileToString(Value,*(FPaths::ProjectSavedDir()/TEXT("QA/Production")/Profile/TEXT("prompt.txt"))))
+                    {
+                        FPlatformMisc::RequestExitWithStatus(false,1);
+                        return;
+                    }
+                    Value=UNightBook::Clean(Value,240);
+                    Invoke(TEXT("prompt"));
+                    for(const TCHAR Letter:Value)Text(Letter);
+                    if(Draft!=Value || Draft.Len()<3){FPlatformMisc::RequestExitWithStatus(false,1);return;}
+                    SubmitDraft=true;
+                }
+                break;
+            case 3:Capture(TEXT("Idea"));break;
+            case 4:
+                // A damaged delivery can restore its text for the player to
+                // edit. A collection-only run must never resubmit this draft.
+                if(SubmitDraft && !Draft.IsEmpty() && FParse::Param(FCommandLine::Get(),TEXT("NightSubmit")))
+                {
+                    Invoke(TEXT("make"));
+                    if(Book->Pending.IsEmpty()){FPlatformMisc::RequestExitWithStatus(false,1);return;}
+                    UE_LOG(LogTemp,Display,TEXT("Night submitted %s from the character prompt"),*Book->Pending);
+                }
+                break;
+            case 6:Capture(TEXT("Submitted"));break;
+            case 9:
+                UE_LOG(LogTemp,Display,TEXT("Night job %s state %s / %s in %s"),*Forge->Key,*Forge->Line,*Forge->Error,*Book->Location());
+                Invoke(TEXT("locker"));
+                break;
+            case 10:Capture(TEXT("Locker"));break;
+            case 12:Invoke(TEXT("studio"));break;
+            case 14:Capture(TEXT("Lab"));break;
+            case 15:
+            {
+                FString Expected;
+                if(FParse::Value(FCommandLine::Get(),TEXT("NightExpectSkin="),Expected))
+                {
+                    const auto* Found=Book->Find(Expected);
+                    const bool Ok=Found && Found->Available() && Book->Selected==Expected &&
+                        Book->Pending.IsEmpty() && Forge->Key.IsEmpty() && Forge->Error.IsEmpty();
+                    UE_LOG(LogTemp,Display,TEXT("Night delivery %s %s"),*Expected,Ok?TEXT("passed"):TEXT("FAILED"));
+                    FPlatformMisc::RequestExitWithStatus(false,Ok?0:1);
+                }
+                else FPlatformMisc::RequestExit(false);
+                break;
+            }
+            default:break;
+        }
+        return;
+    }
+    if(Scenario==TEXT("catwalk") && TestStep>=2)
+    {
+        const int I=(TestStep-2)/37;
+        if(I>=5){FPlatformMisc::RequestExit(false);return;}
+        const FString Key=UWardrobe::HouseSkins()[I];
+        if((TestStep-2)%37==0)Invoke(TEXT("wear.")+Key);
+        if((TestStep-2)%37==34)Capture(*Key);
+        TestStep++;
+        return;
+    }
+    if(Scenario==TEXT("ui") && TestStep>=2)
+    {
+        if(TestClock<2.36f+.54f*(TestStep-2))return;
+        switch(TestStep++)
+        {
+            case 2:Invoke(TEXT("prompt"));break;
+            case 3:Capture(TEXT("Prompt"));break;
+            case 4:Draft=TEXT("An orange octopus with turquoise eyes, sunset freckles and a sailor cap.");break;
+            case 5:Capture(TEXT("Description"));break;
+            case 6:Invoke(TEXT("back"));Invoke(TEXT("locker"));break;
+            case 7:Capture(TEXT("Locker"));break;
+            case 8:Invoke(TEXT("wear.sumi"));Invoke(TEXT("studio"));break;
+            case 9:Capture(TEXT("Lab"));break;
+            case 10:Invoke(TEXT("compare"));Invoke(TEXT("group.1"));Invoke(TEXT("gun.1"));break;
+            case 11:Capture(TEXT("Compare"));break;
+            case 12:Invoke(TEXT("star.kiko"));Invoke(TEXT("clip.drive"));Scrub(.321f);break;
+            case 13:Capture(TEXT("Drive"));break;
+            case 14:Invoke(TEXT("lan"));break;
+            case 15:Capture(TEXT("Join"));break;
+            case 16:Invoke(TEXT("help"));break;
+            case 17:Capture(TEXT("Help"));break;
+            case 18:
+                Invoke(TEXT("options"));
+                if(FParse::Param(FCommandLine::Get(),TEXT("NightManualSlide")))Invoke(TEXT("slopes"));
+                break;
+            case 19:Capture(TEXT("Options"));break;
+            case 20:Invoke(TEXT("rename"));break;
+            case 21:Capture(TEXT("Name"));break;
+            case 22:Invoke(TEXT("close"));Invoke(TEXT("play"));break;
+            case 23:Capture(TEXT("Back"));break;
+            case 24:Invoke(TEXT("options"));Invoke(TEXT("video"));break;
+            case 25:Capture(TEXT("Display"));break;
+            case 26:
+                Invoke(TEXT("video.mode.1"));
+                Invoke(TEXT("video.rate.next"));
+                Invoke(TEXT("video.scale.prev"));
+                Invoke(TEXT("video.quality.prev"));
+                Invoke(TEXT("video.counter"));
+                Invoke(TEXT("video.sync"));
+                break;
+            case 27:Capture(TEXT("Borderless"));break;
+            case 28:
+                Invoke(TEXT("video.mode.0"));
+                Invoke(TEXT("video.apply"));
+                break;
+            case 29:Capture(TEXT("Confirm"));break;
+            case 30:Invoke(TEXT("video.undo"));break;
+            case 31:Capture(TEXT("Reset"));break;
+            default:FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
+    static bool SentRetry=false;
+    // Drop the last network guest during boarding or after possession.
+    // Pause no other process and settle through the regular travel path.
+    if(!DepartAt.IsEmpty() && (Scenario==TEXT("host") || Scenario==TEXT("guest")))
+    {
+        const bool Early=DepartAt==TEXT("board");
+        if(Leaving)
+        {
+            if(TestStep==144)return;
+            if((Early && Match->Phase==ENightPhase::Countdown && Match->Elapsed()>.45f) ||
+               (!Early && Match->Phase==ENightPhase::Drop && Match->Elapsed()>2.f && Book->Committed()))
+            {
+                UE_LOG(LogTemp,Display,TEXT("Night leaving %s with reservation %d"),*DepartAt,int(Book->Committed()));
+                TestStep=144;
+                if(Early)ExitRoom();
+                else {Invoke(TEXT("leave"));Invoke(TEXT("quitround"));}
+                return;
+            }
+        }
+        else if(Early && !SentRetry && TestStep>=3 && Match->Phase==ENightPhase::Room)
+        {
+            int Expected=3;
+            FParse::Value(FCommandLine::Get(),TEXT("NightCrew="),Expected);
+            if(Match->Roster.Num()!=Expected-1)return;
+            if(auto* GM=GetWorld()->GetAuthGameMode<ANightMode>(); GM &&
+                (!GM->Items.IsEmpty() || !GM->Fighters.IsEmpty() || (GM->Match->Island && GM->Match->Island->Open)))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Aborted boarding left a live field"));
+                FPlatformMisc::RequestExitWithStatus(false,8);
+                return;
+            }
+            if(Book->Committed() || Book->Games>0)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Charged for an aborted deployment"));
+                FPlatformMisc::RequestExitWithStatus(false,8);
+                return;
+            }
+            SentRetry=true;
+            UE_LOG(LogTemp,Display,TEXT("Night boarding restored, retrying"));
+            TestStep=2;
+            return;
+        }
+    }
+    // Keep all clients connected for a second trial. Pick other people's
+    // failed trials through the regular Blender. A champion keeps wearing
+    // the winning skin to check that a later loss does not revoke it.
+    if((Scenario==TEXT("host") || Scenario==TEXT("guest")) && FParse::Param(FCommandLine::Get(),TEXT("NightEncore")))
+    {
+        if(TestStep==140)
+        {
+            // Room replication and the reliable player reset arrive on
+            // separate actor channels. Press B only once the player's own
+            // menu is accepting room input. Results still eats that key.
+            if(Match->Phase!=ENightPhase::Room || NeedLobby || TestClock<PauseUntil)return;
+            if(Screen!=ENightScreen::Room)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Night awaiting room controls on page %d"),int(Screen));
+                return;
+            }
+            if(Book->Results.IsEmpty() || Book->Committed()) {FPlatformMisc::RequestExitWithStatus(false,7);return;}
+            const auto& Last=Book->Results[0];
+            if(Last.Place!=1)
+            {
+                if(Book->Pool().Num()<2)return;
+                Invoke(TEXT("blend"));
+                if(Book->Selected==Last.Skin)Invoke(TEXT("blend"));
+            }
+            const auto* Item=Book->Find(Book->Selected);
+            if(!Item || (Last.Place==1?(!Item->Kept() || Last.Skin!=Book->Selected):
+                (Item->Right!=ENightRight::Draw || Last.Skin==Book->Selected)))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Invalid Blender assignment on page %d after #%d with %d draws, right %d, same %d"),
+                    int(Screen),int(Last.Place),Book->Pool().Num(),Item?int(Item->Right):-1,int(Last.Skin==Book->Selected));
+                FPlatformMisc::RequestExitWithStatus(false,7);
+                return;
+            }
+            UE_LOG(LogTemp,Display,TEXT("Night encore %s %s %d"),*Book->Selected,*Item->Title,int(Item->Right));
+            TestTarget.Reset();TestCache.Reset();Outing=FNightOuting{};ScorePhoto=SavedTake=0;
+            NextPhoto=SelectIn=0;LastTrigger=-1;CrewPhoto=false;
+            TestStep=141;PauseUntil=TestClock+.8;
+            return;
+        }
+        if(TestStep==141)
+        {
+            const auto* Seat=Match->FindSeat(Book->PlayerId);
+            if(!Seat || Seat->Skin!=Book->Selected || Seat->SkinTitle!=Book->Title(Book->Selected) || TestClock<PauseUntil)return;
+            Capture(TEXT("Encore"));
+            TestStep=2;
+            return;
+        }
+        // The reliable ClientResult can precede the state replication.
+        // The host may also return to the room between two guest ticks.
+        // A guest waits on its recorded placement, not the host's clock.
+        const bool InRecap=Match->Phase==ENightPhase::Results && Position>0;
+        const bool Next=IsHost()?(InRecap && Match->Elapsed()>1.4f):
+            (InRecap || Match->Phase==ENightPhase::Room);
+        if(!EncoreClaimed && Book->Games==1 && Next)
+        {
+            EncoreClaimed=true;
+            TestStep=140;
+            PauseUntil=TestClock+.8;
+            if(IsHost())Invoke(TEXT("home"));
+            return;
+        }
+    }
+    // Switch off while a real upload is in flight. The observer has already
+    // requested this skin when it leaves and re-enters the room's manifest.
+    if(Scenario==TEXT("guest") && TestStep>0 && TestStep<=2 && FParse::Param(FCommandLine::Get(),TEXT("NightSwapTest")))
+    {
+        if(PauseUntil==0 && Sending.Total>0 && Sending.Offset>=Sending.Total/3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Night change mid-upload %d of %d"),Sending.Offset,Sending.Total);
+            Book->Select(TEXT("sol"));
+            RosterChanged();
+            PauseUntil=TestClock+1.3f;
+        }
+        if(PauseUntil>=0)
+        {
+            if(PauseUntil==0 || TestClock<PauseUntil)return;
+            FString Share;
+            if(FParse::Value(FCommandLine::Get(),TEXT("NightShare="),Share))Book->Select(Share);
+            RosterChanged();
+            UE_LOG(LogTemp,Display,TEXT("Night resumed original selection"));
+            PauseUntil=-1;
+        }
+    }
+    if(Scenario==TEXT("host") && TestStep==2 && FParse::Param(FCommandLine::Get(),TEXT("NightCrewProof")))
+    {
+        int Count=2;
+        FParse::Value(FCommandLine::Get(),TEXT("NightCrew="),Count);
+        if(Match->Roster.Num()>=Count)
+        {
+            const bool Active=Match->Roster.ContainsByPredicate([](const FNightSeat& S){return S.SyncPercent>6 && S.SyncPercent<94;});
+            if(Active && !SyncPhoto && !FScreenshotRequest::IsScreenshotRequested()){SyncPhoto=true;Capture(TEXT("Sync"));}
+            if(ReadyToStart() && !CrewPhoto)
+            {
+                CrewPhoto=true;
+                Capture(TEXT("Crew"));
+                PauseUntil=TestClock+.38f;
+            }
+            if(TestClock<PauseUntil)return;
+        }
+    }
+    if(TestStep==2 && TestClock>3.f)
+    {
+        if(Scenario==TEXT("menu")){FPlatformMisc::RequestExit(false);return;}
+        int Crew=2;
+        FParse::Value(FCommandLine::Get(),TEXT("NightCrew="),Crew);
+        if(DepartAt==TEXT("board") && !Leaving && Match->Roster.Num()==Crew-1 && SentRetry)Crew--;
+        if(Scenario==TEXT("host") && (Match->Roster.Num()<FMath::Clamp(Crew,2,NightRules::HumanSlots) || !ReadyToStart()))return;
+        if(Scenario==TEXT("guest") && !Match->FindSeat(Book->PlayerId))return;
+        Ready();
+        TestStep++;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightCrewDrops")) && Book->Temporary &&
+       (Scenario==TEXT("host") || Scenario==TEXT("guest")))
+    {
+        if(Match->OnIsland() && F)NightCombatCheck::Crew(*this,*Match,Capture);
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightRelay")) &&
+       (Scenario==TEXT("host") || Scenario==TEXT("guest")) && ExerciseRelay(*Match,Dt))return;
+    const bool Skipper=Scenario==TEXT("skipper") || FParse::Param(FCommandLine::Get(),TEXT("NightSkipper"));
+    if(Skipper && Match->OnIsland() && F && TestStep<110)
+    {
+        if(F->Alive())SailTrial(Dt);
+        const float T=Match->Elapsed();
+        if(TestStep==3 && T>1.7f){Capture(TEXT("Sky"));TestStep++;}
+        else if(TestStep==4 && T>6.6f){Capture(TEXT("Approach"));TestStep++;}
+        else if(TestStep==5 && !F->Gliding){Capture(TEXT("Land"));TestStep++;}
+        else if(Playing() && F->Armed())
+        {
+            bool Action=TestTarget.IsValid() || F->ReloadAt>0 || T>5;
+            if(KillFlag && Time()-HitTime<.19f && ScorePhoto<F->Takedowns)
+            {
+                Capture(*FString::Printf(TEXT("Elimination_%02d"),++ScorePhoto));
+                NextPhoto=TestClock+1.2f;
+            }
+            else if(Action && TestClock>NextPhoto && SavedTake<32)
+            {
+                Capture(*FString::Printf(TEXT("Action_%02d"),++SavedTake));
+                NextPhoto=TestClock+(TestTarget.IsValid()?1.33f:4.f);
+            }
+        }
+        if(TestStep<91 && Position>0 && PageAge>.46f){Capture(TEXT("Report"));TestStep=91;}
+        if(TestStep==91 && Position>0 && Match->Phase==ENightPhase::Results && T>1.78f)
+        {
+            Capture(TEXT("Result"));TestStep++;
+        }
+        if(TestStep==92 && T>3.3f){Capture(TEXT("Winner"));TestStep++;}
+        if(TestStep==93 && T>5.45f)
+        {
+            Capture(TEXT("Crown"));TestStep++;
+            const auto* Record=Book->Find(ReviewKey);
+            UE_LOG(LogTemp,Display,TEXT("Trial settled %s rank %d score %d saved %d blended %d in progress %d"),
+                *ReviewKey,Position,Eliminations,Record && Record->Kept()?1:0,
+                Book->Pool().Contains(ReviewKey)?1:0,Book->Committed()?1:0);
+        }
+        if(TestStep==94 && T>6.3f)
+        {
+            if(GetNetMode()!=NM_Standalone)
+            {
+                if(IsHost() && Match->Roster.Num()>1)return;
+                UE_LOG(LogTemp,Display,TEXT("Night exercise settled %s, seats %d"),*Scenario,Match->Roster.Num());
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            TestStep=110;
+            PauseUntil=TestClock+.85f;
+            Invoke(TEXT("home"));
+        }
+        return;
+    }
+    if(Skipper && TestStep>=110)
+    {
+        if(TestClock<PauseUntil || Match->OnIsland())return;
+        PauseUntil=TestClock+.51f;
+        switch(TestStep++)
+        {
+            case 110:Invoke(TEXT("locker"));break;
+            case 111:Invoke(TEXT("records"));break;
+            case 112:Capture(TEXT("History"));break;
+            case 113:Invoke(TEXT("owned"));break;
+            case 114:Capture(TEXT("Kept"));break;
+            case 115:
+                if(!Book->Pool().IsEmpty()){Invoke(TEXT("available"));Invoke(TEXT("blend"));}
+                break;
+            case 116:Capture(TEXT("After"));break;
+            default:FPlatformMisc::RequestExit(false);break;
+        }
+        return;
+    }
+    if(Scenario==TEXT("sights") && F && Match->OnIsland() && Book->Temporary && GetNetMode()==NM_Standalone)
+    {
+        if(TestStep==3)
+        {
+            auto* GM=GetWorld()->GetAuthGameMode<ANightMode>();
+            for(auto Other:GM->Fighters)if(Other!=F)
+            {
+                Other->SetActorTickEnabled(false);
+                Other->SetActorHiddenInGame(true);
+                Other->SetActorEnableCollision(false);
+                Other->GetCharacterMovement()->DisableMovement();
+            }
+            for(auto Item:GM->Items)
+                if(IsValid(Item) && FVector::Dist2D(Item->GetActorLocation(),FVector(7521,264,0))<340)Item->Destroy();
+            F->SetActorLocation(ANightIsland::At(7521,264,100));
+            F->Gliding=false;
+            F->GetCharacterMovement()->GravityScale=1.31;
+            F->GetCharacterMovement()->Velocity=FVector::ZeroVector;
+            F->Mallet=false;
+            for(auto& S:F->Gear)
+            {
+                S.Equipped=true;
+                S.Loaded=NightRules::Gun(S.Type).Magazine;
+                S.Spare=NightRules::Gun(S.Type).Supply;
+            }
+            Match->Phase=ENightPhase::Battle;
+            Match->Started=Match->BattleStart=NightRules::Now(GetWorld());
+            if(auto* H=GetHUD())H->bShowHUD=FParse::Param(FCommandLine::Get(),TEXT("ShowHud"));
+            TestStep++;
+        }
+        if(TestStep<4 || Match->Elapsed()<.45f)return;
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightCombatVisit")) || FParse::Param(FCommandLine::Get(),TEXT("NightFinishes")))
+        {
+            if(NightCombatCheck::Visit(*this,*F,TestStep++-4,Capture))
+            {
+                if(Filming)TestStep=93001;
+                else FPlatformMisc::RequestExit(false);
+            }
+            return;
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightRankVisit")))
+        {
+            // Fixed spot and camera, ordinary authoritative pickups. Start
+            // with an empty rack and fill the reserve before the final one.
+            constexpr int Kind=NightRules::Rifle;
+            const int Frame=TestStep++-4;
+            constexpr int Interval=52;
+            const int Level=Frame/Interval;
+            if(!Frame)
+            {
+                for(auto& S:F->Gear)
+                {
+                    S.Equipped=false;
+                    S.Loaded=S.Spare=S.Tier=0;
+                }
+                SetControlRotation(FRotator(-7.,180.,0.));
+                F->Mallet=true;
+            }
+            if(Level>NightRules::MaxTier)
+            {
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            if(Frame%Interval==5)
+            {
+                const FVector Here=F->GetActorLocation()+FVector(-65.,0.,-86.);
+                auto* Item=GetWorld()->SpawnActor<ANightSupply>(Here,FRotator::ZeroRotator);
+                if(Item)Item->Kind=Kind;
+                F->Pickup(Item);
+                const auto& Bag=F->Gear[Kind];
+                if(!Item || IsValid(Item) || !Bag.Equipped || Bag.Tier!=Level || F->Gun!=Kind)
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Rarity pickup failed at tier %d"),Level);
+                    FPlatformMisc::RequestExitWithStatus(false,1);
+                    return;
+                }
+                const auto Stats=F->WeaponStats();
+                UE_LOG(LogTemp,Display,TEXT("Rarity pickup %s %.3f %.3f %.3f reserve %d"),NightRules::Rarity(Level),Stats.Damage,Stats.Reload,Stats.Spread,Bag.Spare);
+            }
+            if(Frame%Interval==29)Capture(NightRules::Rarity(Level));
+            if(Level==NightRules::MaxTier)
+            {
+                if(Frame%Interval==35)F->Gear[Kind].Loaded=F->Gear[Kind].Spare=0;
+                if(Frame%Interval==46)Capture(TEXT("Empty"));
+            }
+            return;
+        }
+        struct FShot { const TCHAR* Name; double Pitch; int Gun; bool Aim,Crouch; };
+        const FShot Shots[]={
+            {TEXT("Hip"),-6,1,false,false},{TEXT("Aim"),-5,1,true,false},
+            {TEXT("Rifle"),-2,2,true,false},{TEXT("Sight"),-4,4,true,false},
+            {TEXT("Low"),-32,3,true,true},{TEXT("High"),24,0,true,false},
+            {TEXT("Up"),52,1,false,false},{TEXT("Down"),-66,2,true,false}
+        };
+        constexpr int Frames=27;
+        int Frame=TestStep++-4;
+        int Hero=Frame/(UE_ARRAY_COUNT(Shots)*Frames);
+        int Index=(Frame/Frames)%UE_ARRAY_COUNT(Shots);
+        int Count=5;
+        FParse::Value(FCommandLine::Get(),TEXT("NightHeroes="),Count);
+        TArray<FString> CastList=UWardrobe::HouseSkins();
+        FString Spec;
+        if(FParse::Value(FCommandLine::Get(),TEXT("NightCast="),Spec))
+            Count=Spec.ParseIntoArray(CastList,TEXT("+"),true);
+        if(Hero>=Count || !CastList.IsValidIndex(Hero))
+        {
+            if(Frame%Frames>4)FPlatformMisc::RequestExit(false);
+            return;
+        }
+        Match->BattleStart=NightRules::Now(GetWorld())-43.5f;
+        const FShot& Lens=Shots[Index];
+        if(Frame%Frames==0)
+        {
+            F->Skin=CastList[Hero];
+            F->Body->Dress(F->Skin);
+            F->Gun=Lens.Gun;
+            F->LocalZoom=float(Lens.Aim);
+            F->CameraFov=Lens.Aim?NightRules::Gun(Lens.Gun).Lens:83;
+            SetControlRotation(FRotator(Lens.Pitch,180.,0.));
+            HeldKeys.Reset();
+            if(Lens.Aim)HeldKeys.Add(EKeys::RightMouseButton);
+            if(Lens.Crouch)HeldKeys.Add(EKeys::LeftControl);
+        }
+        if(Frame%Frames==Frames-1)Capture(*(F->Skin+TEXT("_")+Lens.Name));
+        return;
+    }
+    if(Match->OnIsland() && F)
+    {
+        if(TestStep==3 && Match->Elapsed()>1.65f){Capture(TEXT("Sky"));TestStep++;}
+        if(TestStep==4 && Match->Elapsed()>6.f){Capture(TEXT("Approach"));TestStep++;}
+        if(TestStep==5 && !F->Gliding)
+        {
+            SetControlRotation(FRotator(-6,GetControlRotation().Yaw,0));
+            TestStep++;
+        }
+        if(TestStep==6 && Match->Phase==ENightPhase::Battle && Match->Elapsed()>.57f)
+        {
+            Capture(TEXT("Land"));
+            HeldKeys.Add(EKeys::W);
+            TestStep++;
+        }
+        if(TestStep==7 && Match->Elapsed()>1.46)
+        {
+            Capture(TEXT("Travel"));
+            if(auto* Loot=F->ClosestSupply())ServerAction(0,0);
+            HeldKeys.Remove(EKeys::W);
+            HeldKeys.Add(EKeys::RightMouseButton);
+            TestStep++;
+        }
+        if(TestStep==8 && Match->Elapsed()>2.47)
+        {
+            Capture(TEXT("Aim"));
+            ServerAttack(true);
+            TestStep++;
+        }
+        if(TestStep==9 && Match->Elapsed()>2.8)
+        {
+            ServerAttack(false);
+            HeldKeys.Reset();
+            TestStep++;
+        }
+        if(TestStep==10 && Match->Elapsed()>3.5)
+        {
+            InputMap=true;
+            Mark=FVector2D(-3200,2400);
+            HasMark=true;
+            Capture(TEXT("Map"));
+            TestStep++;
+        }
+        if(TestStep==11 && Match->Elapsed()>4.2)
+        {
+            InputMap=false;
+            TestStep++;
+        }
+        if(TestStep==12 && Match->Elapsed()>6.35)
+        {
+            Capture(TEXT("Battle"));
+            TestStep++;
+        }
+        if(TestStep<90 && Position>0 && PageAge>.95)
+        {
+            Capture(TEXT("Result"));
+            TestStep=90;
+        }
+        if(TestStep==90 && PageAge>2.8 && Match->Phase==ENightPhase::Results)
+        {
+            Capture(TEXT("Crown"));
+            TestStep=91;
+        }
+        if(TestStep==91 && Match->Elapsed()>4.f)
+        {
+            // Let the remote player acknowledge the result and disconnect.
+            // Simultaneous local exits can drop the client back into Entry.
+            if(Scenario==TEXT("host") && Match->Roster.Num()>1)return;
+            UE_LOG(LogTemp,Display,TEXT("Night exercise settled %s, seats %d"),*Scenario,Match->Roster.Num());
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+    }
+
+}
+#endif

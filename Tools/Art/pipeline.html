@@ -1,0 +1,1230 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Production clock · PromptKnight</title>
+<link rel="icon" type="image/png" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Jet;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800;font-display:swap}
+:root{color-scheme:dark;--bg:#090d21;--white:#f7f9ff;--cold:#8ae8ff;--muted:#b2c2e2;--lime:#d4ff3d;--line:#304267;--panel:#131e3c;--warm:#ffac78}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(75% 570px at 8% 4%,#1b3069,transparent),var(--bg);color:var(--white);font:15px/1.5 Reef,Arial,sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--cold);text-decoration:none}
+a:hover{text-decoration:underline}
+button,input{font:inherit;cursor:pointer}
+button{color:inherit;font-weight:700;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--cold);outline-offset:4px}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}
+h1,h2,.brand,.count,.number{font:800 1em/.99 Jet,Impact,sans-serif;letter-spacing:-.02em;text-transform:uppercase;display:inline-block;transform:skew(-7deg);margin-left:2px}
+h1{font-size:clamp(42px,4.6vw,68px)}
+h2{font-size:clamp(29px,3vw,42px)}
+small,p{color:var(--muted)}
+small{font-size:13px}
+header,main{max-width:1340px;padding:0 clamp(18px,4vw,66px);margin:auto}
+header,nav,.brand,.line,.tabs,.stats,.lab,.note{display:flex;align-items:center}
+header{height:74px;gap:clamp(20px,5vw,88px);border-bottom:1px solid var(--line)}
+.brand{font-size:30px;gap:10px;color:var(--white);white-space:nowrap}
+.brand img{width:40px;transform:skew(7deg)}
+nav{height:100%;gap:24px;flex:1}
+nav a,header>a:last-child{color:#dae5ff;font-size:14px;font-weight:700;white-space:nowrap}
+nav a[aria-current]{height:100%;display:grid;align-items:center;border-bottom:4px solid var(--lime);padding-top:4px;color:var(--lime)}
+header>a:last-child{color:var(--cold)}
+.tag{font-size:11px;font-weight:700;letter-spacing:.135em;text-transform:uppercase;color:var(--cold)}
+.line{justify-content:space-between;gap:16px}
+.title{padding:36px 0 26px;align-items:end}
+.tabs{background:#0c1632;border:1px solid #354b77;padding:5px;border-radius:13px;gap:3px}
+.tabs button{font-size:14px;padding:11px 17px;border-radius:8px;color:var(--muted);white-space:nowrap}
+.tabs button:hover{background:#20335e;color:white}
+.tabs button[aria-pressed=true]{color:#12182c;background:var(--lime)}
+.deck{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:22px}
+.cast{position:relative;border-radius:12px;isolation:isolate;background:linear-gradient(135deg,#223e77,#142242);border:1px solid #394e77;min-height:93px;overflow:hidden;display:flex;align-items:end;justify-content:start}
+.cast:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 80% 80%,var(--tint),transparent 71%);opacity:.51}
+.cast:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(4,9,30,.9),transparent 56%)}
+.cast:hover img{transform:translateY(-3px)}
+.cast[aria-pressed=true]{border-color:var(--lime);box-shadow:inset 0 0 0 2px var(--lime);color:var(--lime)}
+.cast img{height:117%;position:absolute;top:0;right:-2%;z-index:-1;transition:transform .18s}
+.cast span{padding:10px 10px 8px;line-height:1.04;text-shadow:0 1px 6px #070d2e;text-align:left}
+.grid{display:grid;grid-template-columns:minmax(290px,.4fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.panel{min-width:0;border:1px solid var(--line);border-radius:18px;padding:clamp(16px,1.95vw,27px);background:linear-gradient(130deg,#1b2a50 0%,#121c3a 88%)}
+#sidebar{background:linear-gradient(143deg,#2c4583 0%,#19294f 42%,#121c3b)}
+.number{font-size:clamp(70px,7.4vw,108px);color:var(--lime);letter-spacing:-.035em}
+.read{margin:9px 0 3px;display:flex;align-items:end;gap:11px}
+.read small{margin-bottom:7px}
+#verdict{font-size:15px;margin:9px 0 16px;font-weight:700}
+.meter{height:6px;background:#405175;border-radius:10px;margin-top:11px}
+.meter i,.bed i,.axis i{display:block;background:var(--lime);border-radius:inherit;height:100%}
+#knobs{border-top:1px solid #45587d;padding-top:13px}
+#knobs label{display:block;font-size:14px;font-weight:700;margin:6px 0 10px}
+#knobs output{color:var(--cold)}
+#knobs label.check{display:flex;align-items:center;gap:9px;font-weight:400;line-height:1.25}
+input[type=range]{accent-color:var(--cold);width:100%;margin:5px 0 0;height:15px}
+input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:var(--lime)}
+#restore{font-size:13px;color:var(--cold);margin-top:5px}
+.explain{font-size:14px;line-height:1.5}
+.lab{align-items:start;justify-content:space-between;gap:12px}
+#badge{font-size:12px;line-height:1.1;color:var(--cold);background:#1d3e5f;padding:8px 10px;border-radius:7px;white-space:nowrap;font-weight:700}
+#caption{margin:8px 0 18px;max-width:64ch}
+#scale,.item{display:grid;grid-template-columns:126px minmax(0,1fr) 64px;gap:12px;font-size:14px;align-items:center}
+#scale{font-size:12px;color:#b6c7eb;margin-bottom:4px}
+#scale>div{display:flex;justify-content:space-between}
+.item{height:33px;font-weight:700}
+.item b{text-align:right}
+.axis{height:100%;position:relative;background:linear-gradient(to right,#41578277 1px,transparent 1px) left/25% 100%;border-right:1px solid #41578277;display:flex;align-items:center}
+.axis i{background:var(--ink);border-radius:4px;position:absolute;height:14px;min-width:2px}
+.axis .pair{position:absolute;height:100%;background:#64dbff11;border-inline:1px solid #63cfff44}
+.waiting,.delivery{--ink:#a0b2d6}
+.design{--ink:#ddb8ff}.build{--ink:#aa92ff}.capture{--ink:#5de0ff}.teach{--ink:#e0fa5d}.readpose{--ink:#4becb9}.solve{--ink:#72c7ff}.finish{--ink:#f7cf66}.retry{--ink:#ff967c}
+.note{border-top:1px solid var(--line);gap:14px;padding-top:15px;margin-top:15px;align-items:start;line-height:1.48}
+.note strong{display:block;color:var(--white);margin-bottom:3px}
+.note svg{width:26px;flex:none;color:var(--cold)}
+section{margin-top:38px}
+#secondary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
+#secondary p{font-size:14px;margin:10px 0 12px}
+#secondary h2{font-size:32px}
+.load{display:grid;grid-template-columns:56px 1fr 63px;gap:11px;align-items:center;font-size:13px;padding:5px 0;width:100%;text-align:left}
+.load b{text-align:right}
+.load:hover{color:var(--lime)}
+.bed{height:9px;border-radius:2px;background:#35476b}
+.bed i{background:var(--cold);min-width:2px}
+.load[aria-pressed=true]{color:var(--lime)}
+.load[aria-pressed=true] i{background:var(--lime)}
+select{font:inherit}
+.stats{gap:26px;margin-top:14px}
+.count{font-size:40px;color:var(--cold)}
+.stats small{display:block}
+#shots{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:15px 0 10px}
+#shots button{aspect-ratio:1.16;max-height:39px;background:hsl(200,77%,var(--lum));color:#092348;border-radius:5px;font-size:13px}
+#shots button.face{background:#e5b9ff}
+#shots button[aria-pressed=true]{background:var(--lime);box-shadow:0 0 0 2px #fcfff1}
+#take{min-height:44px}
+#receipt{font-size:13px;color:var(--cold)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:right;padding:10px 13px;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--muted);font-weight:400}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td:last-child,th:last-child{padding-right:0}
+td:first-child{font-weight:700}
+td img{width:40px;height:40px;object-fit:cover;background:#243966;border-radius:50%;margin-right:14px;vertical-align:middle}
+td small{margin-left:8px}
+.green{color:var(--lime)}
+section>p{margin:9px 0 16px;max-width:78ch}
+details{margin-top:22px;background:#101a34;border:1px solid var(--line);border-radius:14px;padding:16px 20px}
+summary{cursor:pointer;font-weight:700}
+details p{margin-top:12px;max-width:94ch;font-size:14px}
+footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:24px 0 44px;font-size:13px}
+@media(max-width:1040px){header{gap:33px}.tabs button{padding:11px 12px}.cast{min-height:88px}.cast span{font-size:13px}.cast img{right:-11%}.item,#scale{grid-template-columns:108px 1fr 55px;gap:8px}#sidebar{padding:18px}td small{display:none}}
+@media(max-width:859px){header>a:last-child{display:none}.grid{grid-template-columns:1fr}.title{display:block;padding:22px 0 15px}.tabs{margin-top:20px;width:max-content}.deck{display:flex;overflow:auto;padding:3px 3px 7px;margin:0 -3px 10px}.cast{flex:none;width:112px}.cast img{right:-5%}#sidebar{display:grid;grid-template-columns:1fr 1.22fr;gap:26px}#knobs{border:0;padding:0}.number{font-size:82px}#secondary{grid-template-columns:1fr}.stats{float:right;margin-top:-12px}nav{justify-content:end}.item{height:30px}}
+@media(max-width:620px){header{gap:18px;height:62px}.brand{font-size:22px;gap:5px}.brand img{width:26px}nav{gap:14px}nav a{font-size:12px}nav a:nth-child(2){display:none}.tabs{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px}.tabs button{padding:10px 0;font-size:12px}.cast{width:91px;min-height:73px}.cast span{font-size:12px;padding:8px}.title{padding-top:20px}#sidebar{grid-template-columns:1fr;gap:4px}.panel{border-radius:14px}.number{font-size:70px}#knobs{border-top:1px solid var(--line);padding-top:9px}.item,#scale{grid-template-columns:95px 1fr 46px;font-size:12px;gap:6px}#scale{font-size:10px}#scale div span:nth-child(even){display:none}#scale>div{min-width:0}.item{height:28px}.stats{float:none;gap:14px;margin:14px 0 0}.count{font-size:33px}#shots{gap:4px}#shots button{font-size:11px;aspect-ratio:1}#secondary h2{font-size:28px}th,td{padding:9px 6px;font-size:12px}th:nth-child(3),td:nth-child(3){display:none}td img{width:30px;height:30px;margin-right:6px}td:first-child{max-width:98px}.note svg{display:none}.lab{flex-wrap:wrap;gap:4px}h1{font-size:41px}h2{font-size:30px}#badge{font-size:11px}#caption{margin-top:6px}#verdict{margin-bottom:13px}}
+@media(max-width:390px){header,main{padding-inline:12px}header{gap:10px}.tabs button{font-size:11px}.brand{font-size:19px}.brand img{width:23px}nav{gap:10px}nav a{font-size:11px}h1{font-size:35px}.count{font-size:29px}td img{display:none}.stats small{font-size:11px}#shots{grid-template-columns:repeat(8,1fr)}#knobs label{font-size:13px}}
+#concurrent{scroll-margin:20px}
+#concurrent .panel{padding:22px}
+#concurrent h3{font:700 18px/1.32 Reef,Arial,sans-serif;margin:0 0 6px;letter-spacing:-.025em}
+#concurrent p{font-size:14px;max-width:84ch}
+#concurrent>p{font-size:15px}
+#concurrent .tag{display:block;margin:0 0 10px}
+.streamGrid{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:18px}
+.streamGrid a{font-size:13px}
+.streamGrid .lab{justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0 0}
+#streamScale{position:relative;padding-left:30px}
+#streamTicks{position:absolute;left:0;top:-6px;bottom:-7px;display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--muted);line-height:13px}
+#streamBars{height:153px;display:grid;grid-template-columns:repeat(36,minmax(0,1fr));gap:clamp(1px,.23vw,4px);align-items:end;background:repeating-linear-gradient(transparent 0 32.4%,#495e874f 32.4% 33%);border-bottom:1px solid #667a9e}
+#streamBars button{height:100%;display:flex;flex-direction:column-reverse;position:relative;gap:0;align-items:stretch}
+#streamBars button:hover,#streamBars button[aria-pressed=true]{background:#ffffff18;outline:1px solid var(--lime);outline-offset:1px}
+#streamBars i{display:block;pointer-events:none;background:var(--ink)}
+#streamBars i:last-child{border-radius:3px 3px 0 0}
+.streamKey{font-size:12px;line-height:1.2;display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;color:var(--muted);margin:12px 0}
+.streamKey>span:before{content:"";display:inline-block;background:var(--ink);border-radius:50%;width:9px;height:9px;margin-right:6px}
+#concurrent .annotation{margin-top:12px;font-size:13px;line-height:1.55}
+#streamDetail{padding-top:12px;min-height:68px;font-size:14px;color:var(--cold)}
+#streamDetail b{display:block;color:var(--white);margin-bottom:2px}
+#burstPicks{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 14px}
+#burstPicks button{font-size:13px;border-radius:7px;padding:8px 12px;background:#26385d}
+#burstPicks button[aria-pressed=true]{background:var(--lime);color:#101a31}
+#burstTrials{display:grid;gap:10px}
+#burstTrials a{display:grid;grid-template-columns:65px 1fr 57px;gap:12px;align-items:center;color:var(--white)}
+#burstTrials a:hover{color:var(--lime)}
+#burstTrials .bed{height:12px;display:flex;overflow:hidden}
+#burstTrials .bed i{display:block;height:100%;background:var(--ink);border-radius:0}
+#burstTrials b{text-align:right;color:var(--cold)}
+#burstTrials a:first-child{margin-top:2px}
+#burstTrials a[aria-current=true] b{color:var(--lime)}
+@media(max-width:900px){.streamGrid{grid-template-columns:1fr}}
+@media(max-width:620px){#concurrent .panel{padding:15px}#concurrent h3{font-size:17px}#streamDetail{min-height:85px}#burstTrials a{gap:8px;grid-template-columns:52px 1fr 55px}#burstPicks button{padding:8px 9px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#grips{scroll-margin-top:24px}
+#grips .lineup{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:15px 0}
+#grips button,#grips select{padding:9px 13px;border:1px solid #3c5785;border-radius:9px;background:#18294f;color:var(--white);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+#grips button:hover,#grips select:hover{border-color:var(--cold)}
+#grips button[aria-pressed=true],#gripPlay{background:var(--lime);color:var(--bg);border-color:var(--lime)}
+#grips #gripPlay{background:var(--lime);color:var(--bg);min-width:74px}
+#gripSaving{margin-left:auto;font-size:.93rem;color:var(--lime)}
+#gripMovie{display:block;background:#122244;width:100%;border-radius:12px;aspect-ratio:32/9;cursor:pointer}
+#grips .takes{display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:8px;font-size:clamp(12px,1.2vw,17px);margin-bottom:9px}
+#gripReference{color:var(--cold)}
+#gripTrial{color:var(--warm)}
+#grips .ruler{position:relative;margin:14px 0 8px}
+#gripPlot{display:block;width:100%;height:68px;overflow:visible}
+#grips .grip-meter{padding:1px 8px 10px}
+#gripRuler{display:block;margin:3px -8px 0;width:calc(100% + 16px);height:18px;cursor:ew-resize}
+#grips #gripJump{color:var(--warm)}
+#grips .reading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 15px;margin-top:6px;font-size:14px;color:#bfcde6}
+#grips #gripNow{font-weight:700;color:var(--white)}
+#gripNote{margin:0 0 12px}
+#grips .panel>p{max-width:900px}
+@media(max-width:680px){
+#grips .panel{padding:12px}
+#grips .lineup{gap:6px}
+#grips button,#grips select{font-size:13px;padding:8px}
+#gripSaving{width:100%;margin-left:0}
+#grips #gripJump{margin-left:0}
+#grips .reading{font-size:12px}
+#gripPlot{height:48px}
+}
+.readerGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,238px),1fr));gap:12px}
+.readerGrid a{display:block;background:#1a294b;padding:18px 18px 16px;border:1px solid #415575;border-radius:12px;text-decoration:none}
+.readerGrid a:hover{border-color:var(--cold)}
+.readerGrid strong{font-size:20px;display:block;margin-bottom:5px}
+.readerGrid i{display:block;height:6px;border-radius:4px;margin:7px 0;background:#7b94bf}
+.readerGrid span{display:block;font-size:14px;color:#c4d3eb;line-height:1.57}
+.readerGrid b{display:block;font-size:15px;padding:5px 0 9px}
+#toolnote{font-size:13px;line-height:1.4;margin:5px 0 10px}
+#toolnote:empty{display:none}
+#teachcheck[hidden]{display:none}
+#field{scroll-margin-top:20px}
+#field .tag{display:block;margin-bottom:9px}
+#field .takeTabs{display:flex;gap:9px;flex-wrap:wrap;margin:19px 0 13px}
+.takeTabs button{border:1px solid #374b73;background:#1a294a;border-radius:11px;display:flex;align-items:center;gap:10px;line-height:1.25;text-align:left;padding:7px 14px 7px 8px}
+.takeTabs button img{height:44px;width:44px;border-radius:7px;object-fit:cover;background:#264066}
+.takeTabs button b{font-size:14px}
+.takeTabs button:hover{background:#25416c}
+.takeTabs button[aria-pressed=true]{border-color:var(--lime);color:var(--lime);background:#233655}
+.takeGrid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
+.takeGrid .panel{min-width:0}
+.takeGrid .headline{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.takeGrid .headline b{font:800 44px/1 Jet;color:var(--lime);font-variant-numeric:tabular-nums}
+.takeGrid h3{margin:0 0 13px;font-size:18px}
+.takeGrid p{font-size:14px;margin:10px 0;line-height:1.48}
+#costs{margin:20px auto 14px}
+#costs .row{display:grid;grid-template-columns:minmax(99px,140px) 1fr 48px;gap:9px;align-items:center;font-size:13px;min-height:28px}
+#costs i{display:block;height:8px;border-radius:4px;background:#2f4162}
+#costs em{display:block;border-radius:4px;height:100%}
+#costs .row b:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#traces,.timingFoot{display:flex;gap:14px;flex-wrap:wrap;margin-top:17px;font-size:13px;font-weight:bold}
+#measuredReaders>a{line-height:1.32;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+#measuredReaders strong{text-align:right;white-space:nowrap;color:var(--lime)}
+#measuredReaders small{display:block}
+#field .fieldKnob{display:flex;margin:16px 0 0;align-items:center;font-weight:700;gap:10px;font-size:14px}
+#field .fieldKnob output{color:var(--lime);margin-left:auto}
+#field .fieldKnob input{flex:1;min-width:44px;width:100%;max-width:230px;accent-color:var(--lime);margin:0}
+#proposal{margin:14px 0;padding:14px 0 0;border-top:1px solid #344971}
+#proposal strong{font-weight:700;color:var(--white)}
+#proposal span{font-weight:700;color:var(--lime)}
+#field .repeat{display:block;border-left:3px solid #a8e4fa;padding-left:14px;font-size:14px;color:var(--cold);line-height:1.53;margin:17px 0}
+#field .repeat:empty{display:none}
+#field .repeat a{display:inline-block;margin-right:12px;color:var(--lime)}
+#field .recheck{font-size:14px;line-height:1.5;padding:11px 14px;background:#142440;border:1px solid #395070;border-radius:10px}
+#field .recheck:not([hidden]){display:block}
+#field .recheck input{accent-color:var(--lime);margin-right:5px}
+#field summary{color:var(--cold);font-size:13px;font-weight:700}
+@media(max-width:880px){.takeGrid{grid-template-columns:1fr}}
+@media(max-width:480px){.takeGrid .panel{padding:15px}.takeTabs button{flex:1;min-width:127px;padding-right:7px;gap:6px}.takeTabs button b{font-size:12px}.takeTabs button img{width:33px;height:33px}#costs .row{grid-template-columns:112px 1fr 41px;gap:6px;font-size:12px}#field .fieldKnob{flex-wrap:wrap}#field .fieldKnob input{flex-basis:100%;order:3;max-width:none}.takeGrid .headline{gap:5px}}
+#pilot{scroll-margin-top:20px}
+#pilot .tag{display:block;margin-bottom:9px}
+#pilot .takeTabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#pilot .takeTabs button{padding:5px 12px 5px 5px}
+#pilot p.muted{font-size:13px}
+#shotRail{display:flex;gap:3px;margin-top:17px}
+#shotRail button{font-size:13px;height:34px;background:var(--tint);color:#101630;border-radius:6px;flex-basis:0;min-width:0;overflow:hidden}
+#shotRail button[aria-pressed=true]{box-shadow:0 0 0 2px white;z-index:1}
+#shotRail button:hover{filter:brightness(1.13)}
+#pilot .eyeline{display:flex;justify-content:space-between;margin:5px 0 13px;font-size:12px}
+#pilotMeasures{display:grid;grid-template-columns:minmax(106px,1.6fr) repeat(3,1fr);align-items:center;gap:1px;font-size:13px}
+#pilotMeasures>*{text-align:right;border-bottom:1px solid #2b3a61;padding:6px 0}
+#pilotMeasures button,#pilotMeasures small:first-child{text-align:left}
+#pilotMeasures button{white-space:nowrap;font-size:13px}
+#pilotMeasures button[aria-pressed=true],#pilotMeasures button:hover{color:var(--lime)}
+#pilotInspect{padding:12px 14px;background:#0b1630;margin-top:15px;font-size:14px;color:var(--cold);border-radius:10px;line-height:1.5}
+.pilotTune,.pilotCheck{display:flex;align-items:center;gap:9px;margin-top:18px;font-size:14px}
+.pilotTune input{flex:1;min-width:50px}
+.pilotTune output{color:var(--lime);font-weight:bold}
+.pilotCheck{margin:11px 0 21px}
+#poolChart>div{background:#0d152e;border-radius:5px;display:flex;overflow:hidden;margin-bottom:5px;height:30px;align-items:stretch}
+#poolChart span{display:grid;place-content:center;color:#131b34;font-size:13px;font-weight:700;border-right:2px solid #101834;white-space:nowrap;overflow:hidden}
+#poolEstimate b{font-size:20px;display:block;color:var(--lime);margin:13px 0 7px}
+@media(max-width:520px){#pilotMeasures{font-size:11px}#pilotMeasures button,#pilotMeasures small{font-size:11px}#pilotMeasures button{white-space:normal}#pilotMeasures{grid-template-columns:minmax(0,1.65fr) repeat(3,1fr)}}
+
+#firstfit{scroll-margin-top:20px}
+#firstfit .tag{display:block;margin-bottom:9px}
+#firstfit h3{margin:0 0 7px;font-size:21px}
+#firstfit .fitMethod,#fitAudit{font-size:13px;line-height:1.55}
+#fitTabs{display:flex;gap:5px;flex-wrap:wrap;margin:-4px -4px 19px}
+#fitTabs button{display:flex;align-items:center;gap:7px;padding:4px 10px 4px 4px;border-radius:99px;border:1px solid var(--line);font-size:13px}
+#fitTabs button[aria-pressed=true]{background:var(--lime);color:var(--bg);border-color:var(--lime)}
+#fitTabs img{height:32px;width:32px;object-fit:contain;border-radius:50%;background:#283861}
+.fitStory{display:grid;grid-template-columns:minmax(226px,.74fr) 1.26fr;gap:clamp(20px,4vw,60px)}
+#fitHeadline{color:var(--lime);font-size:clamp(19px,1.8vw,26px);line-height:1.24}
+#fitResult{margin:8px 0 15px;max-width:54ch}
+#fitRows article{margin-bottom:15px}
+#fitRows header{display:flex;height:auto;flex-wrap:wrap;justify-content:space-between;padding:0;gap:4px 10px;border:0;font-size:14px;margin-bottom:6px}
+#fitRows header small{color:var(--cold);font-weight:700}
+#fitRows ol{display:flex;gap:4px;list-style:none;margin:0;padding:0}
+#fitRows li{flex:1;background:#2e477d;padding:6px 0;border-radius:5px;font-size:12px;text-align:center;font-weight:700;min-width:0}
+#fitRows li.repair{background:repeating-linear-gradient(135deg,#584084 0 6px,#66479c 6px 12px)}
+#fitRows li:last-child{box-shadow:inset 0 0 0 2px var(--lime);color:var(--lime)}
+.fitKey,.fitKey span{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.fitKey{margin:4px 0 12px;font-size:12px;color:var(--muted)}
+.fitKey span{gap:5px}
+.fitKey span:before{content:"";width:12px;height:9px;display:inline-block;background:#4262a2;border-radius:3px}
+.fitKey span:nth-child(2):before{background:repeating-linear-gradient(135deg,#745795 0 3px,#9269ca 3px 6px)}
+.fitKey span:last-child:before{background:transparent;border:2px solid var(--lime);box-sizing:border-box}
+@media(max-width:740px){.fitStory{grid-template-columns:1fr}#fitTabs button{font-size:12px;padding-right:8px}#fitTabs img{width:25px;height:25px}#fitTabs button{gap:4px}#fitRows li{font-size:11px}}
+
+
+#course{scroll-margin-top:22px}
+#course .headStrip{display:flex;align-items:center;gap:17px}
+#course .headStrip img{width:86px;height:86px;border-radius:18px;background:#294871;object-fit:cover}
+#course .headStrip span{display:block;margin-bottom:6px}
+#course .plate{display:grid;grid-template-columns:1.18fr 1fr;gap:16px}
+#course .split{display:flex;justify-content:space-between;align-items:center;gap:14px}
+#course .value{font:800 53px/.97 Jet,Impact,sans-serif;display:block;margin:0 0 4px;color:var(--lime)}
+#course .explain{margin:8px 0 14px;font-size:14px;color:var(--muted)}
+#course .miniTitle{color:var(--muted);font-size:13px;font-weight:700}
+#course .readTotals{margin:12px 0 13px;display:flex;flex-direction:column;gap:9px}
+#course .minirow{display:grid;grid-template-columns:150px minmax(55px,1fr) 50px;align-items:center;gap:10px;font-size:13px}
+#course .minirow b{font-weight:700;text-align:right}
+#course .minirow i{height:13px;border-radius:4px;background:#081329;display:block;overflow:hidden}
+#course .minirow em{display:block;height:100%;background:#87dbff;border-radius:4px}
+#course .minirow em.other{background:#c5a6ff}#course .minirow em.choice{background:var(--lime)}
+#course .overlap{font-size:13px;color:var(--cold);padding-top:10px;border-top:1px solid var(--line)}
+#course .numbers{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+#course button{border:1px solid var(--line);border-radius:8px;flex:auto;min-height:38px;padding:7px 12px;font-size:14px;background:#0a1531}
+#course button:hover{border-color:var(--cold)}
+#course button[aria-pressed=true]{background:var(--lime);color:var(--bg);border-color:var(--lime)}
+#course button span{display:block;font-size:12px}
+#course label{display:block;margin-bottom:13px;font-size:14px}
+#course output{color:var(--cold);font-weight:700}
+#course input[type=range]{width:100%;accent-color:var(--lime)}
+#course .reset{display:flex;align-items:center;gap:8px}
+#course details{margin-top:14px;color:var(--muted);font-size:14px}
+#course summary{cursor:pointer;font-weight:700;color:var(--white)}
+#course details p{margin:9px 0}
+#course .replays{display:grid;grid-template-columns:repeat(4,1fr);margin:9px 0;gap:7px}
+#course .replays button{padding:10px 4px;font-weight:500;font-size:12px}
+#course .replays b{display:block;font-size:17px}
+#course .replays.eyes{grid-template-columns:repeat(3,minmax(0,1fr))}
+#course [hidden]{display:none!important}
+#courseLive{font-size:14px;font-weight:700;line-height:1.5;display:block;margin-top:9px}
+@media(min-width:921px) and (min-height:700px){
+ #course .plate>.panel:first-child{align-self:start;position:sticky;top:14px}
+ #courseLive{display:none}
+}
+#course .green{color:var(--lime)}
+#course .red{color:#ffbc90}
+#course .file{display:flex;gap:20px;flex-wrap:wrap;font-size:13px;margin-top:16px}
+#course .h3{font-size:16px;font-weight:700;margin:17px 0 0}
+@media(max-width:920px){#course .plate{grid-template-columns:1fr}}
+@media(max-width:540px){#course .minirow{grid-template-columns:108px minmax(32px,1fr) 41px;gap:6px;font-size:12px}
+#course .replays{grid-template-columns:1fr 1fr}#course .headStrip img{width:64px;height:64px}
+#course .split{gap:8px;flex-wrap:wrap}#course .value{font-size:43px}#course .numbers button{font-size:12px;padding:7px}}
+
+
+#spike{scroll-margin-top:22px}
+#spike .tag{display:block;margin:0 0 10px}
+#spike .plates{display:grid;grid-template-columns:1.04fr 1fr;gap:16px}
+#spike .mark{font:800 clamp(37px,4vw,55px)/1 Jet,sans-serif;color:var(--lime)}
+#spike h3{font-size:20px;margin:0 0 9px}
+#spike p{color:var(--muted)}
+#spike .stats{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0 19px;line-height:1.25}
+#spike .stats b{color:var(--white);font-size:19px;display:block}
+#spike .stats span{color:var(--muted);font-size:13px}
+#spike #sTiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}
+#sTiles span{display:grid;place-items:center;color:#d2dbfa;font-weight:700;background:#27365c;border-radius:4px;font-size:12px;line-height:26px}
+#sTiles span[data-state="1"]{background:var(--cold);color:var(--bg)}
+#sTiles span[data-state="2"]{background:var(--lime);color:var(--bg)}
+#spike input{width:100%;accent-color:var(--lime);margin:18px 0 4px}
+#spike .readout{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+#spike .readout output{font-size:18px;color:var(--lime);font-weight:700}
+#spike #sStep{display:flex;flex-wrap:wrap;gap:8px 14px;margin:10px 0 14px}
+#spike #sStep button{font-size:14px;color:var(--cold);border-bottom:2px solid transparent}
+#spike #sStep button[aria-pressed="true"]{color:var(--lime);border-color:currentColor}
+#spike video{width:100%;display:block;background:#0a1432;border-radius:10px}
+#spike .file{display:flex;flex-wrap:wrap;gap:7px 19px;margin-top:12px;font-size:14px}
+#spike .file a{white-space:normal}
+#spike .fine{font-size:14px;line-height:1.5;margin:12px 0 0}
+#spike p b{color:var(--white)}
+@media(max-width:870px){#spike .plates{grid-template-columns:1fr}}
+@media(max-width:480px){#spike .stats{gap:12px 19px}#spike .readout{gap:4px 8px}#spike .stats b{font-size:17px}}
+</style></head>
+<body>
+<header>
+<a class="brand" href="index.html"><img src="../Content/Ink/Brand.png" alt="">PromptKnight</a>
+<nav aria-label="Studio"><a href="index.html">Film room</a><a href="Capture.html">Motion capture</a><a href="Production.html" aria-current="page">Production</a></nav>
+<a href="#course">44-take run ↓</a>
+</header>
+<main>
+<div class="line title"><h1>Prompt to playable</h1>
+<div class="tabs" role="group" aria-label="Timing scenario">
+<button data-mode="batch">B300 estimate</button><button data-mode="farm">Parallel cameras</button><button data-mode="solo">Sabin log</button>
+</div></div>
+<div id="cast" class="deck" role="group" aria-label="Choose a recorded run"></div>
+<div class="grid">
+<aside id="sidebar" class="panel">
+<div aria-live="polite">
+<div id="label" class="tag"></div>
+<div class="read"><b id="total" class="number"></b><small>min : sec</small></div>
+<div class="meter"><i id="used"></i></div>
+<div id="verdict"></div>
+<p class="explain" id="scope"></p>
+</div>
+<div id="knobs">
+<label id="speedgroup"><span class="line">GPU speed assumption <output id="speedval"></output></span><input id="speed" type="range" min="1" max="3" step=".1" value="1.8"></label>
+<label id="batchgroup"><span class="line">Entire video batch <output id="videoval"></output></span><input id="video" type="range" min="5" max="240" step="5" value="20"></label>
+<label id="workergroup"><span class="line">Warm video GPUs <output id="workersval"></output></span><input id="workers" type="range" min="1" max="40" step="1" value="8"></label>
+<label><span class="line">Queue delay <output id="delayval"></output></span><input id="delay" type="range" min="0" max="300" step="15" value="0"></label>
+<label class="check" id="teachcheck"><input type="checkbox" id="faster">Short reader training</label>
+<label class="check"><input type="checkbox" id="tool">Include a hammer session</label>
+<p id="toolnote"></p>
+<label class="check"><input type="checkbox" id="extraShape">Both first sculpts fail</label>
+<label class="check"><input type="checkbox" id="retake">One more camera retake</label>
+<button id="restore">Reset estimates ↺</button>
+</div>
+</aside>
+<div class="panel">
+<div class="lab"><h2 id="name"></h2><span id="badge"></span></div>
+<p id="caption" class="explain"></p>
+<div id="scale" aria-hidden="true"></div>
+<div id="bars" aria-label="Work by elapsed time"></div>
+<div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v10l5 2m-5-14a11 11 0 1 1-8 3.4M1 3v5h5"/></svg>
+<div><strong id="gate"></strong><p class="explain" id="why"></p></div></div>
+</div>
+</div>
+<div id="secondary">
+<div class="panel">
+<h2>How many cameras?</h2>
+<p id="pool"></p>
+<div id="lanes" aria-label="Estimated filming time with warm GPUs"></div>
+<p id="economy"></p>
+</div>
+<div class="panel">
+<h2>Inside the take list</h2>
+<div class="stats"><div><b class="count">36</b><small>Body</small></div><div><b id="faces" class="count"></b><small>Portrait</small></div><div><b class="count">51</b><small>Game clips</small></div></div>
+<p id="totalFilm"></p>
+<div id="shots" role="group" aria-label="Recorded shot times"></div>
+<p id="take"></p>
+<a id="receipt" href="#">Original job timeline ↗</a>
+</div></div>
+<section id="course" aria-labelledby="courseTitle">
+<div class="headStrip"><img src="Validation/Timing/Travel/HoneyHare.png" alt="Honey Hare"><div>
+<span class="tag">LOCAL RUN &nbsp; / &nbsp; TRELLIS.2 &nbsp; / &nbsp; 44 TAKES</span>
+<h2 id="courseTitle">Honey Hare on the move</h2></div></div>
+<p>Forty body and gear films include the hammer, slide, wall climb and steering. Four close-ups drive eye and face movement. Compare the measured run with a warm camera pool or a 20-second video batch.</p>
+<div class="plate">
+<div class="panel">
+<div class="split"><div><span class="miniTitle" id="courseWhich"></span><strong id="courseClock" class="value"></strong></div>
+<div><b id="courseBudget"></b><p class="miniTitle">10-minute target</p></div></div>
+<div class="numbers" role="group" aria-label="Honey Hare timing mode">
+<button id="cReal">Sabin log</button><button id="cPool">Camera pool</button><button id="cBatch">B300 estimate</button>
+</div>
+<div id="courseRows" class="readTotals" aria-label="Elapsed seconds for each stage"></div>
+<p class="overlap" id="courseBound"></p>
+<div class="file"><a href="Validation/Timing/Travel/Run.json">Timing record ↗</a>
+<a href="Validation/Timing/Travel/HoneyHare.mp4">Watch Honey Hare ↗</a>
+<a href="Travel.html">Compare rigs ↗</a><a href="#spike">42 parallel films ↓</a><a href="Steps.html#course/skid">4 steps vs 2 ↗</a></div>
+</div>
+<div class="panel">
+<div id="courseOptions">
+<label id="courseLaneRow"><span class="split">Warm video GPUs <output id="courseLaneValue"></output></span><input type="range" min="1" max="44" value="8" id="courseLane"></label>
+<label class="reset" id="courseStepsRow" hidden><input type="checkbox" id="courseSteps">Use experimental two-step film times</label>
+<div id="courseWide" hidden>
+<div class="h3">One wider eye shot</div>
+<div class="replays eyes" role="group" aria-label="Eye shot retry">
+<button id="noEye">No retry<b>+0 s</b></button>
+<button id="warmEye">Warm GPU<b id="warmCost"></b></button>
+<button id="coldEye">Cold start<b id="coldCost"></b></button>
+</div>
+<p class="explain">Stress test the hare’s schedule with <a href="Steps.html#coral/glance">Coral Pearl’s actual reshoot</a>. <span id="eyeHint"></span></p>
+<div class="h3">Four directions and a hammer</div>
+<div class="replays eyes" role="group" aria-label="Motion retries">
+<button id="noBody">No retry<b>+0 s</b></button>
+<button id="splitBody">Separate<b id="splitCost"></b></button>
+<button id="pairedBody">Together<b id="pairedCost"></b></button>
+</div>
+<label class="reset" id="bodyStart" hidden><input type="checkbox" id="courseCold">Include cold camera startup</label>
+<p class="explain">Add <a href="Steps.html#shell/swing/71/retry">Shellseek’s six reshoots</a> after the hare’s review. <span id="bodyHint"></span></p>
+<output aria-live="polite" id="courseLive"></output>
+<details><summary>How the motion retries were timed</summary>
+<p>One Sabin GPU took 266.8 s checking the movement and then the hammer, or 258.3 s checking both together. Both runs included cold startup. They chose the same frames and exported identical skins.</p>
+<p>With spare GPUs the hammer can film alongside four direction changes. The second right strafe has to wait for the first. The estimate keeps every processing delay and adds the crab’s entire review to the hare’s. It includes no allowance for contention or network delays.</p>
+<p><a href="Validation/Timing/Steps/p6372ff9c20094c7387e84fc1199c09e5/Post.json">Separate run ↗</a> &nbsp; <a href="Validation/Timing/Steps/p6372ff9c20094c7387e84fc1199c09e5/Paired.json">Combined run ↗</a></p>
+</details>
+</div>
+<div id="courseHardware">
+<label><span class="split">Whole video batch <output id="courseVideoValue"></output></span><input type="range" min="5" max="300" step="5" value="20" id="courseVideo"></label>
+<label><span class="split">GPU speed assumption <output id="courseSpeedValue"></output></span><input type="range" min="1" max="3" step=".1" value="1.8" id="courseSpeed"></label>
+</div>
+<label><span class="split">Queue and retry allowance <output id="courseExtraValue"></output></span><input type="range" min="0" max="360" step="5" value="0" id="courseExtra"></label>
+<label class="reset"><input type="checkbox" id="coursePickup">Use the local delivery test (<span id="courseLocal"></span>)</label>
+<label class="reset"><input type="checkbox" id="courseSketch" checked>Parallel sketches and a warm design model</label>
+</div>
+<p id="courseMeasured" class="explain">Sabin spent 27m 10s filming, including 1m 44s outside the renders. Tracking ran under filming and finished the 40th body fit 2m 20s before the camera stage ended. Adding those two durations together would count the same minutes twice.</p>
+<div class="h3">Tracking on one Sabin GPU</div>
+<p class="explain">Median time to read, fit and edit 40 ready videos with 12 CPU workers. Three runs per setting. Choose how many reader processes share one GPU.</p>
+<div class="replays" id="courseReaders" role="group" aria-label="Number of reader processes"></div>
+<p class="explain" id="courseVariance"></p>
+<details><summary id="courseHeadline">Sabin to locker</summary>
+<p id="courseReceipt"></p>
+<p>The clock starts when the game’s helper asks Sabin for a completed skin. It stops when Unreal has dressed the character. Each test starts with an empty locker in a running game. Other players receive their copies separately.</p>
+<p>Local mode uses the slowest delivery plus one second for the next check during export, rounded up. The 15-second default allows for a slower connection. Both leave server queueing and retries to the separate control.</p>
+<div class="file"><a href="Validation/Timing/Travel/Delivery.json">All transfers ↗</a></div></details>
+<details><summary>How the estimate works</summary>
+<p>This is a single biped with an existing base reader, one sculpt and no retakes. All twelve replays reproduced the observations, fitted poses, 51 clips, hammer motion and three travel actions. The original log ends at export. Forecasts use the selected delivery allowance.</p>
+<p>With warm design, allow 10 seconds for the brief, draw the three designs simultaneously and retain the recorded ranking time. The camera pool schedules each recorded render on the next free GPU. The B300 case substitutes the chosen duration for all 44 renders together. The speed assumption applies to sketch drawing, TRELLIS.2 and reader training. Other steps retain their Sabin timings.</p>
+<p>In both estimates, training and filming start together after rigging. Tracking begins once both are ready. The forecast reserves all measured time for preparing labels, checking faces, reviewing motion, polishing and packing. Busy servers, corrections and new skeleton types may need more time. No B300 run has been measured.</p>
+</details></div>
+</div></section>
+<section id="spike" aria-labelledby="spikeTitle">
+<span class="tag">MEASURED RUN &nbsp; / &nbsp; 42 TAKES &nbsp; / &nbsp; 768P</span>
+<h2 id="spikeTitle">Spike Cap’s 42 films in parallel</h2>
+<p>One pufferfish, two motion sets. The same 40 action shots and two eye close-ups went to Sabin and to fal’s H3 Max Turbo. Each pair shared a prompt, seed and reference image. Sabin handled the tracking and pose work for both.</p>
+<div class="file"><a href="Cricket.html">Try the 480p cricket and cost calculator ↗</a><a href="Cricket.html#puffer">Compare 768p and 480p ↗</a></div>
+<div class="plates">
+<div class="panel">
+<h3>Time until the last download</h3>
+<div id="sElapsed" class="mark"></div>
+<div class="stats" id="sStats"></div>
+<div class="readout"><b>Follow the batch</b><output for="sRange" id="sTime"></output></div>
+<div id="sTiles" aria-hidden="true"></div>
+<input id="sRange" type="range" min="0" step="0.01" aria-label="Seconds after submitting the films" />
+<div class="readout" id="sStatus"></div>
+<p class="fine">Drag to replay. A dark tile is pending, blue means fal reported a completed film and lime means it reached the Mac. Polling adds some uncertainty to completion times.</p>
+<div class="file"><a href="Validation/Timing/SpikeCap/Motion.json">Timing record ↗</a><a href="../Docs/Production.md">Trial method ↗</a></div>
+</div>
+<div class="panel">
+<h3>Same rig in Unreal</h3>
+<video id="sFilm" src="Validation/Timing/SpikeCap/Runtime.mp4" muted playsinline controls preload="metadata" aria-label="Spike Cap in Unreal with Sabin on the left and fal on the right"></video>
+<div id="sStep" role="group" aria-label="Choose an action"></div>
+<p class="fine" id="sRead"></p>
+<p class="fine" id="sFit"></p>
+<div class="file"><a href="Validation/Timing/SpikeCap/Runtime.mp4">Open both views ↗</a><a href="Validation/Timing/SpikeCap/Runtime.json">Frame index ↗</a></div>
+</div>
+</div>
+<p class="fine" id="sBudget"></p>
+</section>
+<section id="field" aria-labelledby="fieldTitle">
+<span class="tag">HAMMER STUDY · FROM REQUEST TO EXPORT</span>
+<h2 id="fieldTitle">All 37 takes, including the hammer</h2>
+<p><a href="#pilot">See a live camera test with fresh video ↓</a> · <a href="#firstfit">Compare sculpt retries ↓</a> · <a href="#grips">Inspect the grip test ↓</a></p>
+<p>One video shows front and side views of the same action. Sabin tracks each take as it finishes. The first 36 produce 51 body and gun clips. A separate film drives two hammer swings. Eyes get their own close-ups.</p>
+<div class="takeTabs" id="selectField" role="group" aria-label="Choose a hammer test"></div>
+<div class="takeGrid">
+ <div class="panel">
+   <div class="headline"><b id="fieldTime"></b><strong id="fieldLabel"></strong></div>
+   <p id="fieldCaption"></p>
+   <div id="costs" aria-label="Measured wall time by stage"></div>
+   <p id="parallel"></p>
+   <div id="traces"></div>
+   <div class="repeat" id="replayProof"></div>
+ </div>
+ <div class="panel">
+   <h3>How close is ten minutes?</h3>
+   <p id="fieldRisk"></p>
+   <div id="measuredReaders"></div>
+   <label id="applyReplay" class="recheck" hidden><input type="checkbox" id="useReplay"> <span id="replayTitle"></span></label>
+   <div id="proposal" aria-live="polite"></div>
+   <label class="fieldKnob">GPU speedup <input id="newSpeed" type="range" min="1" max="3" value="1.8" step="0.1"><output id="newSpeedOut"></output></label>
+   <label class="fieldKnob">Parallel sculpts <input id="sculptSlots" type="range" min="1" max="4" value="2" step="1"><output id="slotsOut"></output></label>
+   <label class="fieldKnob">Full video batch <input id="newBatch" type="range" min="5" max="120" value="20" step="5"><output id="newBatchOut"></output></label>
+   <label class="fieldKnob">Delivery &amp; equip <input id="packLag" type="range" min="0" max="90" value="15" step="5"><output id="lagOut"></output></label>
+   <details><summary>Forecast assumptions</summary><p id="breakdown"></p><p>Start with warm models and a 10-second brief. Run the sketches together, then use the selected number of sculptors. Each takes the next candidate as soon as it is free. Larger pools spend GPU time on possible retries before the first rig check finishes. Only GPU stages get the assumed speedup. Fit the body before training and filming in parallel. Allow time for the entire motion batch to arrive before solving. All observed retries are charged unless you opt into a verified change above. The last slider reserves time for transfer and equipping the skin. A queue or a manual repair can still push a run over ten minutes. These are scenarios. No B300 was used in these tests.</p></details>
+ </div>
+</div>
+</section>
+<section id="concurrent" aria-labelledby="concurrentTitle">
+<span class="tag">Octopus test · Sabin</span>
+<h2 id="concurrentTitle">When the videos arrive together</h2>
+<p id="streamSummary"></p>
+<div class="streamGrid">
+<div class="panel">
+ <h3>One video at a time</h3>
+ <p id="streamDescription"></p>
+ <div class="streamKey"><span class="readpose">Tracking</span><span class="build">Fitting</span><span class="capture">Editing</span><span class="waiting">Other</span></div>
+ <div id="streamScale"><div id="streamTicks" aria-hidden="true"></div><div id="streamBars" role="group" aria-label="Seconds to motion for each body video"></div></div>
+ <div id="streamDetail" aria-live="polite"></div>
+ <div class="lab"><a href="Validation/Timing/Streams/cider.json">36 time records ↗</a><a href="Validation/Timing/Captures/cider/timeline.json">Original job ↗</a></div>
+</div>
+<div class="panel">
+ <h3>All 36 videos ready at once</h3>
+ <p>Pick a CPU pool. The replay simulates reader arrival times and runs the full fitting and editing code on Sabin.</p>
+ <div id="burstPicks" role="group" aria-label="CPU workers for the replay"></div>
+ <div class="streamKey"><span class="readpose">Simulated reader time</span><span class="capture">CPU time remaining</span></div>
+ <div id="burstTrials" aria-label="Elapsed time by number of readers"></div>
+ <p class="annotation" id="burstSummary" aria-live="polite"></p>
+</div>
+</div>
+<p class="annotation" id="streamScope"></p>
+</section>
+<section id="pilot" aria-labelledby="pilotTitle" hidden>
+<span class="tag">CAMERA TEST &nbsp; / &nbsp; MEASURED ON SABIN</span>
+<h2 id="pilotTitle">Five takes on one GPU</h2>
+<p>Can a camera keep its model loaded, switch from a weapon to a face and reproduce the same movement? These tests start with a finished rig and a trained reader. The production runs above include the earlier steps.</p>
+<div id="pilotTabs" class="takeTabs" role="group" aria-label="Choose a camera test"></div>
+<div class="takeGrid">
+ <div class="panel">
+  <div class="headline"><b id="pilotElapsed"></b><strong id="pilotActor"></strong></div>
+  <p id="pilotNote"></p>
+  <div id="shotRail" role="group" aria-label="Inspect a measured stage"></div>
+  <p class="eyeline"><span>0 s</span><span id="pilotSpan"></span></p>
+  <div id="pilotMeasures"></div>
+  <div id="pilotInspect" aria-live="polite"></div>
+  <p id="repeatability"></p>
+  <a id="pilotSource">Open the measurements ↗</a>
+ </div>
+ <div class="panel">
+  <h3>Estimate a pool of warm cameras</h3>
+  <p>Each camera receives one complete take at a time. A front view and a side view share a frame, so both see the same motion.</p>
+  <div class="pilotTune">
+   <label for="pilotKnob">Cameras</label>
+   <input id="pilotKnob" type="range" min="1" max="5" step="1" value="2">
+   <output for="pilotKnob" id="pilotCount"></output>
+  </div>
+  <label class="pilotCheck"><input type="checkbox" id="coldStart"> Load each model at the start</label>
+  <div id="poolChart"></div>
+  <p id="poolEstimate" aria-live="polite"></p>
+  <p class="muted">This forecast covers the same five shots. Each device runs at the measured speed. Loading happens in parallel. It excludes queueing, remote transfer, pose solving and game export.</p>
+ </div>
+</div>
+</section>
+<section id="firstfit" aria-labelledby="firstfitTitle">
+<span class="tag">Anatomy · Seven Sabin replays</span>
+<h2 id="firstfitTitle">Try a repair before sculpting again</h2>
+<p>A six-legged crab also needs two working pincers. We tested whether we could keep those limbs, skip expensive sculpts and still pass the same eight fitting checks per character.</p>
+<div class="panel">
+ <div id="fitTabs" role="group" aria-label="Select a fit"></div>
+ <div class="fitStory" aria-live="polite">
+  <div><h3 id="fitName"></h3><b id="fitHeadline"></b>
+   <p id="fitResult"></p><a href="Validation/Timing/Fits.json">Open the fit records ↗</a> &nbsp; <a href="Crab.html">Watch the crab ↗</a>
+  </div>
+  <div>
+   <div id="fitRows"></div>
+   <div class="fitKey"><span>New sculpt</span><span>Same mesh, repaired</span><span>Passed</span></div>
+   <small id="fitAudit"></small>
+  </div>
+ </div>
+</div>
+<p class="fitMethod">Each replay uses the saved 3D models and the same acceptance checks. Sculpt time comes from the original Sabin log. The comparison excludes queue, fitting, training, filming and delivery.</p>
+</section>
+<section id="readers">
+<h2>Shorter reader training</h2>
+<p>Sabin trained a new tracker for each of four characters, then read the same 36 films and cut all 51 body clips. Both training columns use elapsed time inside the training loop. The calculator uses the full time to launch, train and save the shorter run.</p>
+<div class="readerGrid" id="readerGrid"></div>
+<p>The error in centimetres compares joint motion against the original tracker after removing root translation. It measures how much the two solutions differ. The serpent passed the landmark check but its fall still looked wrong, so that family keeps the full training schedule.</p>
+</section>
+<section id="grips" aria-labelledby="gripTitle">
+<span class="tag">Starclaw · Motion check</span>
+<h2 id="gripTitle">What changes when training runs faster?</h2>
+<p>Both trackers saw the same 37 films for each crab. We changed the training schedule, cut all 51 clips again and recorded six actions in Unreal. Watch the left claw on the SMG reload. The gun stays close to the original path even while the supporting arm shifts.</p>
+<div class="lineup" id="gripCast" role="group" aria-label="Walking legs">
+<button type="button">Six feet</button><button type="button">Eight feet</button>
+<strong id="gripSaving"></strong>
+</div>
+<div class="panel">
+<div id="gripShots" role="group" aria-label="Actions" class="lineup"></div>
+<div class="takes"><b id="gripReference"></b><b id="gripTrial"></b></div>
+<video muted playsinline preload="metadata" id="gripMovie" aria-label="Unreal comparison with original training on the left and shorter training on the right"></video>
+<div class="lineup">
+<button id="gripPlay" type="button">Play</button>
+<button id="gripPrev" type="button" aria-label="Previous frame">−1</button>
+<button id="gripNext" type="button" aria-label="Next frame">+1</button>
+<select id="gripSpeed" aria-label="Comparison speed"><option value=".25">¼ speed</option><option value=".5" selected>½ speed</option><option value="1">60 fps</option></select>
+<button type="button" id="gripJump">Largest difference</button>
+</div>
+<div class="reading"><span id="gripNow"></span><span id="gripPosition"></span></div>
+<div class="grip-meter">
+<div class="ruler">
+<svg id="gripPlot" viewBox="0 0 1000 68" preserveAspectRatio="none" role="img" aria-label="Largest distance between the same claw in the two recordings, frame by frame">
+<path id="gripUnder" fill="#4abef427"></path>
+<path id="gripLine" fill="none" stroke="var(--cold)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"></path>
+<path id="gripPin" fill="none" stroke="var(--warm)" stroke-width="3" vector-effect="non-scaling-stroke"></path>
+<path id="gripCursor" fill="none" stroke="var(--lime)" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+</svg></div>
+<input id="gripRuler" type="range" min="0" max="95" value="0" step="1" aria-label="Comparison frame">
+</div>
+<p id="gripNote"></p>
+<p>The graph shows the larger of the two claw shifts relative to the body at the same point in the animation. The readings show disagreement between the two solutions. They can’t tell us which is closer to the original motion. Both rigs still use the full training schedule.</p>
+<a id="gripFile">All 51 clips and timing data ↗</a> &nbsp; <a href="Starclaw.html#7/2">Inspect the filmed motion ↗</a> &nbsp; <a href="Repeat.html#5/turn/33">Watch the revised fit ↗</a>
+</div>
+</section>
+<section id="evidence">
+<h2>Replay checks</h2>
+<p id="evidenceSummary"></p>
+<table aria-label="Measured motion pipeline in seconds"><thead><tr><th>Character</th><th>Track, fit & edit</th><th>Serial re-edit</th><th>Parallel re-edit</th><th>Matched</th></tr></thead>
+<tbody id="checks"></tbody></table>
+<details><summary>How the estimate works</summary>
+<p>The Sabin log covers a request through the verified game file, including any wait for the GPU. It ends before transfer to a player. The other two tabs project the entire trip to the player, including the queue you set and 15 seconds for delivery. They assume warm models. The 10-minute limit counts queue time.</p>
+<p>The B300 estimate defaults to a hypothetical 20 seconds for the whole video batch. Its speed factor divides GPU time for drawing, reconstruction, lighting and training. Ten seconds cover the shared brief and ranking. We use the longest recorded plate time with concurrent artists. Two TRELLIS.2 candidates can run together. Each sculpt wave gets 24 seconds for fitting and the facial check. The extra sculpt option adds a whole wave. These are planning assumptions. No B300 run has been measured.</p>
+<p>Parallel cameras uses the logged render seconds, assigned in order to the next free device. All other GPU stages run at Sabin speed. This tests the impact of concurrent jobs with separate capacity for drawing, sculpting and teaching. The camera chart uses only the original batch in each run, before any retakes. A front and side pair stays in one video.</p>
+<p>After the bind, the reader trains alongside filming. Each body film can be read once its receipt and the trained model are both present. Reader cost is estimated from the corresponding replay or the median for the body type. We treat 46% of detection time as GPU work. The CPU tail keeps its measured duration. The forecast allows 14 seconds to check the face and cameras. A corrective wave adds filming, reading and eight seconds of review. The finishing pass substitutes the parallel re-edit time for the old serial pass.</p>
+<p>The replay test starts with a trained reader and the original set of selected movies. It compares each landmark and fitted joint array to the historical result, then compares every animation with a serial edit on the same revision. Earlier rigs use the original neutral lens transform. The comparison uses the project’s in-house test characters. Waiting for footage, optical review, surface refinement, delivery and matchmaking are outside the replay times.</p>
+<p><a href="Validation/Timing/bench.json">Timing data ↗</a> &nbsp; <a href="../Docs/Production.md">Production notes ↗</a></p>
+</details>
+</section>
+<footer><span>PromptKnight &nbsp;·&nbsp; TRELLIS.2 &nbsp;·&nbsp; AnyMove</span><a href="index.html">Back to the film room ↗</a></footer>
+</main>
+<script>
+__MODEL__
+const {runs,reruns,streams,teachers,field,pilots,fits,grips,course,spike}=__LOGS__;
+const $=id=>document.getElementById(id)
+const set=(id,value)=>$(id).textContent=value
+const labelCase=s=>s.replaceAll('_',' ').replace(/\b\w/g,x=>x.toUpperCase()).replace('Smg','SMG')
+const clock=x=>{const s=Math.round(Math.max(0,x));return [Math.floor(s/60),s%60].map(q=>String(q).padStart(2,'0')).join(':')}
+const duration=s=>s>=60?clock(s):s<1?s.toFixed(1)+'s':Math.round(s)+'s'
+__COURSE__
+__SPIKE__
+__READER__
+function selectFit(row) {
+ const {selected,control}=row
+ const showControl=control&&!control.unavailable
+ const summary=control
+   ? showControl
+     ? row.same
+       ? 'Both searches selected the same mesh, joint binding and portrait. Repairing the second sculpt early would have let Sabin skip two more.'
+       : 'The first repaired sculpt passed. The longer search chose a different model. We have no comparable sculpt timings for this character.'
+     : 'The repaired first sculpt passed. One archived model was missing from the longer search, so this comparison has no baseline.'
+   : 'The octopus rigs still try complete, naturally formed arms first. That helps preserve details like a crown. This replay checks the unchanged order.'
+ for(const [i,button] of [...$('fitTabs').children].entries())button.setAttribute('aria-pressed',String(row===fits.rows[i]))
+ set('fitName',row.title)
+ set('fitHeadline',row.skippedS>0?clock(row.skippedS)+' less sculpt time':showControl?selected.sculpts+' sculpt instead of '+control.sculpts:selected.checked+' of '+selected.checked+' poses passed')
+ set('fitResult',summary)
+ const rows=$('fitRows')
+ rows.replaceChildren()
+ function bar(label,data){
+   const block=document.createElement('article')
+   const heading=document.createElement('header')
+   const name=document.createElement('strong')
+   const count=document.createElement('small')
+   name.textContent=label
+   count.textContent=data.sculpts+' sculpt'+(data.sculpts===1?'':'s')+(data.totalS?' · '+clock(data.totalS):'')
+   heading.append(name,count)
+   const track=document.createElement('ol')
+   for(const call of data.calls){
+     const box=document.createElement('li')
+     if(call.repair)box.className='repair'
+     box.textContent=(call.repair?'Fix ':'')+(call.attempt+1)
+     const status=call===data.calls.at(-1)?'passed':'rejected'
+     box.title=(call.repair?'Repair':'Sculpt')+' '+(call.attempt+1)+' · '+status
+     box.setAttribute('aria-label',box.title)
+     track.append(box)
+   }
+   block.append(heading,track)
+   rows.append(block)
+ }
+ if(showControl)bar('All sculpts first',control)
+ bar(control?'Repair early':'Natural arms first',selected)
+ set('fitAudit','Fitting took '+selected.elapsed.toFixed(1)+' s on CPU. All '+selected.checked+' test poses passed. The widest seam gap was '+selected.gap+' cm.'+(selected.handles===2?' Both pincers have weapon grips.':''))
+}
+for(const item of fits.rows){
+ const button=document.createElement('button')
+ const portrait=document.createElement('img')
+ portrait.src=item.image
+ portrait.alt=''
+ button.append(portrait,item.title)
+ button.addEventListener('click',()=>selectFit(item))
+ $('fitTabs').append(button)
+}
+selectFit(fits.rows.find(x=>x.sample===fits.hero))
+
+const presets=['delta','juno','iris','atlas','marin','tango','nova']
+const games=Object.keys(runs).sort((a,b)=>((presets.indexOf(a)+8)%8)-((presets.indexOf(b)+8)%8))
+const colors=['#fe9541','#e695fb','#a4eeff','#fd7775','#e8d974','#bed6fc','#91e699']
+const profiles={biped:'Biped',radial:'Octopus',ray:'Winged',crawler:'Crawler',quadruped:'Quadruped',hover:'Hover',serpent:'Serpent'}
+const args=location.hash.slice(1).split('/')
+let key=games.includes(args[0])?args[0]:'delta'
+let mode=['batch','farm','solo'].includes(args[1])?args[1]:'batch'
+let selected=0
+const allProof=Object.values(reruns)
+const teacherFor = who=>{
+ const test=runs[who]
+ if(test.training==='fresh')return 0
+ const family=({biped:'people',radial:'coils'})[test.rig]
+ const trials=Object.values(teachers).filter(t=>t.family===family&&t.auto)
+ if(!trials.length)return 0
+ return teachers[who]?.auto?teachers[who].seconds:Timing.median(trials.map(t=>t.seconds))
+}
+const options=()=>({mode,workers:+$('workers').value,speed:+$('speed').value,
+ tool:$('tool').checked,rehearsal:$('faster').checked?teacherFor(key):0,
+ video:+$('video').value,delay:+$('delay').value,retake:$('retake').checked,extraShape:$('extraShape').checked})
+function button(root,text,callback,aria){
+ const b=document.createElement('button')
+ b.type='button'
+ b.textContent=text
+ if(aria)b.setAttribute('aria-label',aria)
+ b.addEventListener('click',callback)
+ $(root).append(b)
+ return b
+}
+function setPick(node,active){node.setAttribute('aria-pressed',String(active))}
+for(const [j,id] of games.entries()){
+ const r=runs[id]
+ const c=button('cast','',()=>{key=id;selected=0;update(true)})
+ c.style.setProperty('--tint',colors[j%colors.length])
+ c.className='cast'
+ c.dataset.key=id
+ const i=new Image()
+ i.alt=''
+ i.src='Validation/Live/'+id+'/portrait.png'
+ const name=document.createElement('span')
+ name.textContent=r.name
+ c.append(i,name)
+}
+function showTake(i){
+ const run=runs[key],t=run.takes[i]
+ selected=i
+ Array.from($('shots').children).forEach((item,j)=>setPick(item,i===j))
+ set('take',String(i+1).padStart(2,'0')+'  ·  '+labelCase(t.shot)+'  ·  '+t.seconds.toFixed(1)+'s  ·  '+t.peakGiB.toFixed(1)+' GiB peak')
+}
+function takes(run){
+ const raw=run.takes.slice(0,run.first)
+ const pool=Timing.schedule(raw,1)
+ set('totalFilm',clock(pool.busy)+' rendering with '+clock(run.overhead)+' for startup and overhead. Select any take to see its recorded time.')
+ set('faces',raw.filter(t=>t.face).length)
+ $('shots').replaceChildren()
+ for(const [j,v] of raw.entries()){
+    const title=labelCase(v.shot)+' · '+v.seconds.toFixed(1)+' seconds'
+    const b=button('shots',String(j+1).padStart(2,'0'),()=>showTake(j),title)
+    b.title=title;b.classList.toggle('face',v.face)
+    b.style.setProperty('--lum',(68+Math.min(12,Math.max(-10,(v.seconds-33)*3)))+'%')
+ }
+ showTake(selected)
+ $('receipt').href='Validation/Live/'+key+'/timeline.json'
+}
+function makeCameras(run,opts,refresh){
+ const raw=run.takes.slice(0,run.first)
+ const original=Timing.schedule(raw,1).elapsed
+ set('pool','One warm GPU per camera, with '+raw.length+' takes at their recorded Sabin speeds. Select a row to model the full job.')
+ if(refresh){
+   $('lanes').replaceChildren()
+   for(const lane of [...new Set([1,4,8,13,19,raw.length])]){
+     const s=Timing.schedule(raw,lane)
+     const b=button('lanes','',()=>{$('workers').value=lane;mode='farm';update(false)},
+        'Model '+lane+' cameras, '+clock(s.elapsed)+' filming time')
+     b.className='load'
+     b.dataset.size=lane
+     b.innerHTML='<span>'+lane+' GPU'+(lane===1?'':'s')+'</span><span class="bed"><i style="width:'+100*s.elapsed/original+'%"></i></span><b>'+clock(s.elapsed)+'</b>'
+   }
+ }
+ for(const lane of $('lanes').children)setPick(lane,mode==='farm'&&Number(lane.dataset.size)===opts.workers)
+ const video=Timing.schedule(raw,raw.length).elapsed
+ set('economy','Even with '+raw.length+' warm cameras, speeding up only the video step would leave '+clock(run.total-run.capture+video)+' to reach the original Sabin export.')
+}
+function timeline(now){
+ const max=now.total
+ $('scale').innerHTML='<span></span><div>'+[0,.25,.5,.75,1].map(v=>'<span>'+clock(max*v)+'</span>').join('')+'</div><span></span>'
+ $('bars').replaceChildren()
+ for(const row of now.rows){
+   const b=document.createElement('div')
+   b.className='item '+(row.key==='read'?'readpose':row.key)
+   b.title=row.label+'  ·  '+clock(row.start)+' – '+clock(row.start+row.duration)
+   b.setAttribute('aria-label',b.title)
+   const overlap=!now.measured && ['teach','capture'].includes(row.key)?'<span class="pair" style="left:'+now.first/max*100+'%;width:'+now.overlap/max*100+'%"></span>':''
+   b.innerHTML='<span>'+row.label+'</span><span class="axis">'+overlap+'<i style="left:'+row.start/max*100+'%;width:'+row.duration/max*100+'%"></i></span><b>'+duration(row.duration)+'</b>'
+   $('bars').append(b)
+ }
+}
+function update(refresh=false){
+ const run=runs[key]
+ $('teachcheck').hidden=!teacherFor(key)
+ $('workers').max=run.first+Number($('tool').checked&&mode!=='solo')
+ const opts=options()
+ const now=Timing.project(run,allProof,opts)
+ const original=now.measured
+ const bg=mode==='batch'
+ for(const b of document.querySelectorAll('[data-mode]'))setPick(b,b.dataset.mode===mode)
+ for(const b of $('cast').children)setPick(b,b.dataset.key===key)
+ if(refresh){
+   const deck=$('cast'),b=deck.querySelector('[aria-pressed=true]')
+   if(b.offsetLeft-deck.offsetLeft+b.offsetWidth>deck.clientWidth+deck.scrollLeft||b.offsetLeft-deck.offsetLeft<deck.scrollLeft)deck.scrollLeft=b.offsetLeft-deck.offsetLeft-(deck.clientWidth-b.offsetWidth)/2
+ }
+ $('knobs').hidden=original
+ $('speedgroup').hidden=$('batchgroup').hidden=!bg
+ $('workergroup').hidden=bg
+ const notes=[]
+ if(opts.rehearsal)notes.push((teachers[key]?.auto?'This actor’s trial':'The family median')+' took '+duration(opts.rehearsal)+' on Sabin.')
+ if(opts.tool)notes.push('Adds a two-view hammer film at the median take time and estimates 10s for two clearance checks. The film fits inside the assumed parallel batch.')
+ set('toolnote',notes.join(' '))
+ set('workersval',opts.workers+' GPUs')
+ set('speedval',opts.speed.toFixed(1)+'×')
+ for(const k of ['video','delay'])set(k+'val',clock(opts[k]))
+ set('label',original?'Original time to export':'Estimated time to play')
+ set('total',clock(now.total))
+ const color=original?'var(--cold)':now.margin>=0?'var(--lime)':'var(--warm)'
+ $('used').style.background=$('total').style.color=color
+ $('used').style.width=Math.min(100,now.total/6)+'%'
+ set('verdict',original?'Recorded on one GPU':clock(Math.abs(now.margin))+(now.margin>=0?' left in the 10-minute budget':' over the 10-minute budget'))
+ set('scope',original?'The clock ran from job acceptance through the verified export on Sabin. It includes '+clock(run.waiting)+' of queue time. Transfer to the player was outside this test.':'')
+ set('name',run.name)
+ set('badge',original?'Measured  ·  Rev '+run.revision:bg?'Forecast  ·  B300':'Forecast  ·  Sabin speed')
+ set('caption',profiles[run.rig]+'  /  '+run.drawings+' ranked designs  /  '+run.attempts.length+' recorded sculpt'+(run.attempts.length===1?'':'s')+'  /  '+now.retries+' retake'+(now.retries===1?'':'s'))
+ timeline(now)
+ if(original){
+   set('gate','Filming occupied '+Math.round(run.capture/run.total*100)+'% of the original run.')
+   set('why','The reader finished before filming began. All '+run.first+' original videos ran sequentially. Any retakes appear in fitting and review.')
+ }else{
+   const teach=now.gate==='teach'
+   set('gate',(teach?'Reader training':'Filming')+' finishes '+duration(Math.abs(now.teacher-now.video))+' later.')
+   const messages=bg?'The whole video batch takes '+duration(now.video)+' by assumption. We haven’t tested this workload on a B300.':'Each of the '+opts.workers+' cameras processes a separate take. Drawing, sculpting and training have their own workers.'
+   set('why',clock(now.overlap)+' overlaps on the timeline. '+messages+(now.exact?'':' This character uses the median pose time for its body type.'))
+ }
+ if(refresh)takes(run)
+ makeCameras(run,opts,refresh)
+ if(!refresh||!['#spike','#course','#retries','#concurrent','#evidence','#readers','#field','#pilot','#firstfit','#grips'].includes(location.hash)){
+   try{history.replaceState(null,'','#'+key+'/'+mode)}catch(e){}
+ }
+}
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;update()}
+for(const c of $('knobs').querySelectorAll('input'))c.oninput=()=>update()
+$('restore').onclick=()=>{
+ for(const c of $('knobs').querySelectorAll('input')){
+   if(c.type==='checkbox')c.checked=false
+   else c.value=c.defaultValue
+ }
+ update()
+}
+for(const [id,t] of Object.entries(teachers)){
+ const a=document.createElement('a')
+ a.href='Validation/Timing/Readers/'+id+'.json'
+ const ink=t.auto?'var(--lime)':'var(--warm)'
+ const name=runs[id]?.name||({cider:'Octopus',moss:'Serpent'})[id]
+ a.innerHTML='<strong>'+name+'</strong><span>'+t.passes+' passes · '+t.family+'</span>'+
+ '<b>'+clock(t.old)+' → '+clock(t.short)+'</b><i></i><i style="background:'+ink+';width:'+Math.min(100,t.short*100/t.old)+'%"></i>'+
+ '<span>Fit and edit in '+t.solve.toFixed(1)+'s</span><span>95th percentile · '+t.delta.toFixed(1)+' cm</span>'+
+ '<b style="color:'+ink+'">'+(t.auto?'Short pass enabled':'Full pass retained')+' ↗</b>'
+ $('readerGrid').append(a)
+}
+function streaming(run){
+ const t=run.timing,rows=run.rows
+ const sec=v=>v.toFixed(1)+'s'
+ set('streamSummary',run.skin+' took '+clock(t.client)+' from request to download, including '+duration(t.concept)+' in the queue. Its 36 body and weapon videos produced 51 game clips. The two portrait shots and one wider retake ran separately.')
+ set('streamDescription','The first motion pass took a median of '+sec(run.median)+' per film, peaking at '+sec(run.maximum)+'. All '+run.beforeNext+' comparable takes finished before the next body film arrived.')
+ set('streamScope','Body motion finished '+duration(t.review-run.lastBody)+' before the initial filming ended. Both charts exclude reader training, face work, the final '+sec(run.recutSeconds)+' edit after skinning adjustments, and packaging. This timing trial produced no usable blink from the dedicated close-ups. It remains a test asset.')
+ const bars=$('streamBars'),picks=$('burstPicks')
+ const peak=Math.ceil(run.maximum/3)*3
+ for(const value of [peak,peak*2/3,peak/3,0]){
+   const tick=document.createElement('span')
+   tick.textContent=value+'s'
+   $('streamTicks').append(tick)
+ }
+ const fixed=v=>v.toFixed(2)+'s'
+ function show(r,button){
+   for(const el of bars.children)el.setAttribute('aria-pressed',String(el===button))
+   const label=document.createElement('b')
+   label.textContent=labelCase(r.take)+'  ·  '+fixed(r.latency)+' to motion  ·  '+r.tracks+(r.tracks>1?' clips':' clip')
+   $('streamDetail').replaceChildren(label,document.createTextNode('Read '+fixed(r.read)+'  ·  Fit '+fixed(r.fit)+'  ·  Edit '+fixed(r.cut)+'  ·  Other '+fixed(Math.max(0,r.latency-r.read-r.fit-r.cut))))
+ }
+ rows.forEach((r,i)=>{
+    const el=document.createElement('button')
+    const label=(i+1)+'. '+labelCase(r.take)+' · '+fixed(r.latency)
+    el.setAttribute('aria-label',label)
+    el.title=label
+    for(const [type,value] of [['readpose',r.read],['build',r.fit],['capture',r.cut],['waiting',Math.max(0,r.latency-r.read-r.fit-r.cut)]]){
+       const part=document.createElement('i')
+       part.className=type
+       part.style.height=value/peak*100+'%'
+       el.append(part)
+    }
+    el.onclick=()=>show(r,el)
+    el.onfocus=el.onclick
+    bars.append(el)
+ })
+ bars.children[rows.findIndex(r=>r.latency===run.maximum)].click()
+ const pools=[...new Set(run.bursts.map(row=>row.workers))]
+ const limit=Math.ceil(Math.max(...run.bursts.map(r=>r.elapsed))/10)*10
+ const display=n=>{
+   for(const el of picks.children)el.setAttribute('aria-pressed',String(el.dataset.sizePool===String(n)))
+   const list=$('burstTrials')
+   list.replaceChildren()
+   const pool=run.bursts.filter(x=>x.workers===n)
+   for(const r of pool.filter(x=>x.readers)){
+      const row=document.createElement('a')
+      const label=r.readers+(r.readers===1?' reader':' readers')
+      row.href='Validation/Timing/Bursts/cider/'+n+'-'+r.readers+'.json'
+      row.title=label+' · arrivals '+sec(r.last)+' · tail '+sec(r.tail)+' · open replay record'
+      row.setAttribute('aria-label',row.title+' · total '+sec(r.elapsed))
+      const track=document.createElement('span')
+      track.className='bed'
+      for(const [type,value] of [['readpose',r.last],['capture',r.tail]]){
+         const bar=document.createElement('i')
+         bar.className=type
+         bar.style.width=value/limit*100+'%'
+         track.append(bar)
+      }
+      const total=document.createElement('b')
+      total.textContent=sec(r.elapsed)
+      row.append(document.createTextNode(label),track,total)
+      list.append(row)
+   }
+   const cpu=pool.find(r=>!r.readers)
+   const link=document.createElement('a')
+   link.href='Validation/Timing/Bursts/cider/'+n+'-0.json'
+   link.textContent=sec(cpu.elapsed)+' on '+n+' workers ↗'
+   $('burstSummary').replaceChildren('With all poses ready at the start, fitting and editing took ',link,'. All 36 fits and 51 clips matched the original arrays exactly.')
+ }
+ for(const n of pools){
+   const el=document.createElement('button')
+   el.textContent=n+' CPU workers'
+   el.dataset.sizePool=String(n)
+   el.onclick=()=>display(n)
+   picks.append(el)
+ }
+ display(pools[0])
+}
+streaming(streams.cider)
+function fieldReports(data){
+ const ordered=Object.entries(data).sort((a,b)=>b[1].revision-a[1].revision||b[1].total-a[1].total)
+ if(!ordered.length){$('field').hidden=true;return}
+ const make=(kind,text,host)=>{
+   const el=document.createElement(kind)
+   if(text!=null)el.textContent=text
+   host.append(el)
+   return el
+ }
+ const link=(text,host,where)=>{
+   const el=make('a',text,host)
+   el.href=where
+   return el
+ }
+ const names=['Queue','Design','Sculpt & rig','Joint samples','Train tracker','Filming','Review & retries','Finish motion','Pack','Repair wait']
+ const palette=['#889fc7','#82dfff','#cbafff','#adbbf7','#ffb677','#d4ff3d','#f98c9b','#58dec6','#8dc9ff','#b792bf']
+ let pick=ordered[0][0]
+ const show=key=>{
+   pick=key
+   const r=data[key],s=r.stages
+   for(const c of $('selectField').children)c.setAttribute('aria-pressed',String(c.dataset.who===key))
+   set('fieldTime',clock(r.total))
+   set('fieldLabel','Sabin  /  '+r.title)
+   set('fieldCaption',r.initial+' initial films · '+r.retakes+' retake'+(r.retakes===1?'':'s')+' · '+r.sculpts.length+' sculpt'+(r.sculpts.length===1?'':'s')+' · '+r.workers+' CPU workers')
+   $('costs').replaceChildren()
+   const max=Math.max(...Object.values(s))
+   Object.values(s).forEach((v,i)=>{
+      const row=make('div',null,$('costs'));row.className='row'
+      make('span',names[i],row)
+      const meter=make('em',null,make('i',null,row))
+      meter.style.background=palette[i]
+      meter.style.width=100*v/max+'%'
+      if(v>.05)meter.style.minWidth='2px'
+      make('b',v<1?'<1s':clock(v),row)
+   })
+   const phase=r.lead>=0?'The last fit finished '+duration(r.lead)+' before wrap.':'The last fit ended '+duration(-r.lead)+' after wrap.'
+   set('parallel',r.concurrent+' of 37 motion takes finished fitting while the camera was running. '+phase+' Fitting overlaps filming for '+duration(r.overlapSeconds)+' in total.')
+   const traces=$('traces');traces.replaceChildren()
+   for(const [title,path] of [['Stage times','Timing/Field/'+key+'.json'],['Job log','Live/'+key+'/timeline.json'],['Swing checks','Live/'+key+'/mallet.json']])
+      link(title+' ↗',traces,'Validation/'+path)
+   const risk=[]
+   if(s.hold)risk.push('This run stopped at the grip check. The total includes '+clock(s.hold)+' waiting for an operator fix and an available GPU. The estimate excludes that wait.')
+   if(r.sculpts.length>1)risk.push('The first '+(r.sculpts.length-1)+' sculpt'+(r.sculpts.length>2?'s took ':' took ')+duration(s.sculpt-r.sculpts.at(-1))+' before the accepted attempt.')
+   if(r.colors>0)risk.push('Face color recovery took '+duration(r.colors)+(r.volume==='source_volume'?' with the original color volume.':' including a second run of the sculptor.'))
+   if(r.lessons.length>1)risk.push('The first tracker missed its early exit target. Training ran again.')
+   if(!r.lessons.at(-1).goal)risk.push('The final tracker ran its full schedule. The motion passed the separate checks for release.')
+   if(r.changed.length)risk.push('Replaced '+r.changed.map(labelCase).join(', ')+' after review.')
+   if(!risk.length)risk.push('This character passed the first sculpt and tracker checks.')
+   set('fieldRisk',risk.join(' '))
+   const test=r.replay,study=$('replayProof')
+   study.replaceChildren()
+   $('useReplay').checked=false
+   $('applyReplay').hidden=!test
+   if(test){
+      if(test.kind==='feet'){
+         set('replayTitle','Estimate with the recovered first sculpt')
+         make('div','Rig replay on Sabin · Both rejected corgis now pass all '+test.checks+' rig checks. The fits took '+test.duration.map(t=>t.toFixed(1)+'s').join(' and ')+'. The estimate keeps the time for all finishing work on a successful sculpt. Motion on these two meshes is untested.',study)
+         for(const i of [1,2])link('Fit '+i+' ↗',study,'Validation/Rigs/Sunspot.'+i+'.jpg')
+      }else{
+         set('replayTitle','Estimate with continued tracker training')
+         make('div','Paired replay on Sabin · Keeping the first training run and extending it saved '+duration(test.saved)+'. With the same 37 videos, the 95th percentile camera error fell from '+test.before.toFixed(2)+' to '+test.after.toFixed(2)+' px. Required grips held in all '+test.grip.toLocaleString('en-US')+' frames.',study)
+         link('Second octopus ↗',study,'Validation/Readers/SquidPost.json')
+      }
+      link('Test record ↗',study,'Validation/'+test.url)
+   }
+   const reader=$('measuredReaders')
+   reader.replaceChildren()
+   for(const a of r.benchmarks){
+      const card=link(null,reader,'Validation/Timing/GPU/'+key+'/'+a.report)
+      const caption=make('div',a.readers+(a.readers===1?' GPU reader':' GPU readers')+'  ·  '+a.workers+' CPU workers',card)
+      make('small','37 takes and 51 clips matched',caption)
+      make('strong',a.time.toFixed(1)+'s ↗',card)
+   }
+   const forecast=()=>{
+     const speed=+$('newSpeed').value,film=+$('newBatch').value
+     set('newSpeedOut',speed.toFixed(1)+'×')
+     set('newBatchOut',film+'s')
+     const design=10+Math.max(...r.designs.map((t,i)=>t-(i?r.designs[i-1]:r.sketched)))/speed
+     const fits=r.sculpts.map((v,i)=>v-r.models[i]+r.models[i]/speed)
+     const slots=+$('sculptSlots').value
+     set('slotsOut',String(slots))
+     const workers=Array(slots).fill(0)
+     for(const t of fits)workers[workers.indexOf(Math.min(...workers))]+=t
+     let fit=Math.max(...workers)
+     const trial=$('useReplay').checked&&test
+     if(trial&&test.kind==='feet')fit=r.models[0]/speed+Math.max(test.duration[0],r.sculpts.at(-1)-r.models.at(-1))
+     const saved=trial&&test.kind==='tracking'?test.saved:0
+     const tracker=s.labels+(s.training-saved)/speed
+     const match=r.benchmarks.filter(a=>!a.overlay).sort((a,b)=>a.time-b.time)[0]
+     const solve=match?match.time:Math.max(32,r.maxFit+18)
+     const review=Math.max(0,s.review-r.otherVideo-r.streamTail)+r.retakes*film
+     const together=Math.max(tracker,film)
+     const delivery=+$('packLag').value
+     set('lagOut',duration(delivery))
+     const total=design+fit+together+solve+review+s.polish+s.export+delivery
+     const proposal=$('proposal');proposal.replaceChildren()
+     const title=make('strong','B300 estimate  ·  '+clock(total),proposal)
+     const margin=make('p',duration(Math.abs(total-600))+(total<600?' under':' over')+' the ten-minute target, including '+duration(delivery)+' for delivery and equipping. Queue time is extra.',proposal)
+     margin.style.color=total<600?'var(--lime)':'#ffb677'
+     const readout=match?'Uses the fastest verified replay above on one Sabin GPU.':'Includes a '+duration(solve)+' allowance for reading and fitting 37 takes. This timing is provisional.'
+     set('breakdown','Design '+duration(design)+' · sculpt and fit '+duration(fit)+' · training '+duration(tracker)+' alongside filming '+duration(film)+' · motion '+duration(solve)+' · review '+duration(review)+' · finish and pack '+duration(s.polish+s.export)+' · deliver and equip '+duration(delivery)+'. '+readout+' Rig and color recovery time stays at Sabin speed. Each retake costs a separate batch.')
+   }
+   $('newSpeed').oninput=$('newBatch').oninput=$('packLag').oninput=$('sculptSlots').oninput=$('useReplay').onchange=forecast
+   forecast()
+ }
+ for(const [key,r] of ordered){
+    const b=make('button',null,$('selectField'));b.dataset.who=key
+    const img=make('img',null,b);img.alt='';img.src='Validation/Live/'+key+'/portrait.png'
+    make('b',r.title,b)
+    b.onclick=()=>show(key)
+ }
+ show(pick)
+}
+fieldReports(field)
+
+
+const sorted=Object.entries(reruns).sort((a,b)=>a[1].solver-b[1].solver)
+set('evidenceSummary','Sabin reprocessed '+(36*sorted.length)+' two-view films across seven body types. All '+(51*sorted.length)+' game clips matched the serial editor, including the weapon transforms. Each row links to the comparison record.')
+for(const [k,r] of sorted){
+ const row=document.createElement('tr')
+ const first=document.createElement('td')
+ const img=new Image()
+ img.alt='';img.src='Validation/Live/'+k+'/portrait.png'
+ const name=document.createElement('span')
+ name.textContent=r.name
+ const form=document.createElement('small')
+ form.textContent=profiles[r.form]
+ first.append(img,name,form)
+ row.append(first)
+ for(const x of ['solver','serialPolish','polish']){
+   const cell=document.createElement('td')
+   cell.textContent=r[x].toFixed(1)+'s'
+   row.append(cell)
+ }
+ const last=document.createElement('td')
+ last.innerHTML='<a class="green" href="Validation/Timing/Replays/'+k+'.json">51 / 51 ↗</a>'
+ row.append(last)
+ $('checks').append(row)
+}
+function cameraTrials(reports){
+ if(!reports.length)return
+ $('pilot').hidden=false
+ const palette=['#9badd8','#d6fc5b','#82deff','#cfaaf7','#ffbb86','#81e2bf']
+ const add=(root,tag,text)=>{
+    const node=document.createElement(tag)
+    node.textContent=text
+    root.append(node)
+    return node
+ }
+ const title=name=>name==='reload_shotgun'?'Reload':labelCase(name)
+ const fmt=x=>x.toFixed(2)+' s'
+ let current
+ function model(){
+    const n=+$('pilotKnob').value
+    const load=$('coldStart').checked?current.ready_s:0
+    const example=current.takes.map((s,i)=>({slot:i+1,name:title(s.take),seconds:s.return_s||s.render_s+s.local_io_s+s.publish_s}))
+    const plan=Timing.schedule(example,n)
+    const span=plan.elapsed+load
+    set('pilotCount',n)
+    $('poolChart').replaceChildren()
+    for(let lane=0;lane<n;lane++){
+       const host=add($('poolChart'),'div','')
+       const row=plan.jobs.filter(r=>r.lane===lane)
+       if(load)row.unshift({slot:0,seconds:load,name:'Load'})
+       const words=[]
+       for(const slot of row){
+          const bar=add(host,'span',slot.slot||'Load')
+          bar.style.background=palette[slot.slot]
+          bar.style.width=(slot.seconds/span*100)+'%'
+          bar.title=slot.name+' · '+fmt(slot.seconds)
+          words.push(bar.title)
+       }
+       host.setAttribute('role','img')
+       host.setAttribute('aria-label','Camera '+(lane+1)+'. '+words.join(', '))
+    }
+    const block=$('poolEstimate')
+    block.replaceChildren()
+    add(block,'b',fmt(span)+' for five videos')
+    add(block,'span',fmt(plan.busy)+' of total camera work'+(load?' plus '+fmt(load)+' of concurrent startup.':'. All models are ready before the first shot.')+' The longest lane sets the finish time.')
+ }
+ function select(report){
+    current=report
+    for(const b of $('pilotTabs').children)setPick(b,b.dataset.actor===report.label)
+    set('pilotElapsed',clock(report.elapsed_s))
+    set('pilotActor',report.name+' · '+labelCase(report.rig))
+    set('pilotNote','One '+report.device+' on Sabin. '+report.reader_note)
+    $('pilotSource').href='Validation/Timing/Pilots/'+report.label+'.json'
+    const t=report.takes
+    const total=t.reduce((n,m)=>n+(m.fit_values||0)+(m.landmark_values||0),0)
+    set('repeatability','All five movies matched byte for byte. All '+total.toLocaleString('en-US')+' recorded values matched across the four sets of landmarks and fitted joints. The portrait comparison covers video only.')
+    const end=t.at(-1).ready_s
+    set('pilotSpan',end.toFixed(1)+' s to last video')
+    const rail=$('shotRail'),list=$('pilotMeasures')
+    rail.replaceChildren()
+    list.replaceChildren()
+    const header=['Take','Render','Check','Ready']
+    header.forEach(h=>add(list,'small',h))
+    const inspect=i=>{
+       for(const b of [...rail.children,...list.querySelectorAll('button')])setPick(b,Number(b.dataset.idx)===i)
+       if(i===0){
+          set('pilotInspect','The H3 model took '+fmt(report.model_s)+' to load. Total camera startup was '+fmt(report.ready_s)+'. It stayed loaded for all five takes.')
+          return
+       }
+       const a=t[i-1]
+       const tail=a.fit_values?'The pose fit took '+fmt(a.fit_s)+' and the clip edit took '+fmt(a.edit_s)+'.':'This is a portrait take. The body tracker skips it.'
+       set('pilotInspect',title(a.take)+' · '+a.frame_count+' frames, '+(a.video_bytes/1e6).toFixed(2)+' MB. Local transfer took '+Math.round(a.local_io_s*1000)+' ms. Validation and publication took '+Math.round(a.publish_s*1000)+' ms. '+tail)
+    }
+    let prev=0
+    for(const [i,shot] of [{take:'Load',ready_s:report.ready_s},...t].entries()){
+       const text=i?title(shot.take):'Load'
+       const b=button('shotRail',i?String(i):'Load',()=>inspect(i),text)
+       b.dataset.idx=i
+       b.style.setProperty('--tint',palette[i])
+       b.style.flexGrow=shot.ready_s-prev
+       b.title=text+' · '+fmt(shot.ready_s-prev)
+       prev=shot.ready_s
+       if(!i)continue
+       const label=button('pilotMeasures',i+' · '+text,()=>inspect(i))
+       label.dataset.idx=i
+       for(const sec of [shot.render_s,shot.publish_s,shot.ready_s])add(list,'span',sec.toFixed(2)+'s')
+    }
+    inspect(0)
+    model()
+ }
+ for(const r of reports){
+    const b=button('pilotTabs','',()=>select(r))
+    b.dataset.actor=r.label
+    const portrait=new Image()
+    portrait.alt=''
+    portrait.src='Validation/Live/'+r.label+'/portrait.png'
+    b.append(portrait)
+    add(b,'b',r.name)
+ }
+ $('pilotKnob').oninput=model
+ $('coldStart').onchange=model
+ select(reports[0])
+}
+cameraTrials(pilots)
+function followSection(){
+ if(['#spike','#course','#retries','#concurrent','#evidence','#readers','#field','#pilot','#firstfit','#grips'].includes(location.hash)){
+    const target=$(location.hash==='#retries'?'course':location.hash.slice(1))
+    document.fonts.ready.then(()=>requestAnimationFrame(()=>target.scrollIntoView()))
+ }
+}
+window.addEventListener('pageshow',followSection)
+window.addEventListener('hashchange',followSection)
+update(true)
+</script></body></html>

@@ -1,0 +1,60 @@
+// Rings of breaking waves at the edge of the shoal.
+// Chart.x is the turn around the island. Chart.y is the height of
+// bare ground at this vertex. The geometry is updated on the CPU.
+float height = Pos.z - max(-16.,Chart.y);
+float facing = saturate(abs(dot(Sight.xy,Normal.xy)));
+float clear = smoothstep(-85., 35., height);
+float fade = 1. - smoothstep(870., 2940., height);
+float turn = Chart.x;
+float swell = sin(6.2831853 * turn * 12. - Sec*.83);
+float surge = sin(6.2831853 * turn * 19. + Sec*1.28 + swell*.92);
+float lift = 15.*swell+10.*surge+6.*sin(Sec*2.1 + turn*188.49556);
+float z = height-lift;
+float shoreMark = 1.-smoothstep(0.,21.,abs(height-22.-.42*lift));
+float surface = 1.-smoothstep(20.,114.,height-12.*surge);
+float2 uv;
+uv.y = (Pos.z-.32*lift-Sec*41.) / 124.;
+// Size the strokes from the unbroken chart. The distance inside a scale jumps at its
+// rim, and a derivative taken across that jump blanks the very pixels that draw the arc.
+float2 span = fwidth(float2(turn,uv.y));
+float bands = 0.;
+float rim = 0.;
+// Twelve octaves hold a scale to a few metres wide, from the opening ring twelve
+// kilometres around down to the last. Fewer would stretch the early rings to stripes.
+float logN=clamp(log2(max(Circumference/320.,1.)),0.,12.);
+float blend=smoothstep(0.,1.,frac(logN));
+[unroll]
+for(int m=0;m<2;m++)
+{
+    float repeats=exp2(floor(logN)+float(m));
+    uv.x = turn*repeats + .04*sin(.7*Sec+uv.y*.5);
+    float row=floor(uv.y);
+    float x=frac(uv.x+.5*row)-.5;
+    float y=frac(uv.y);
+    float cap=sqrt(saturate(.25-x*x))*2.;
+    if(y>cap)
+    {
+        y-=1.;
+        x=frac(x+1.)-.5;
+    }
+    float dist=length(float2(x*2.,y));
+    float width=clamp(length(span*float2(2.*repeats,1.)),.018,.32);
+    float arc=1.-smoothstep(0.,.044+width,abs(1.-dist));
+    float echo=1.-smoothstep(0.,.021+width,abs(.865-dist));
+    float fan=1.-smoothstep(0.,.048+width,abs(.699-dist));
+    float weight=((m==0)?1.-blend:blend)*(1.-smoothstep(.075,.305,width));
+    bands+=weight*(arc+.41*echo+.22*fan);
+    rim+=weight*max(0.,1.-dist)*.45;
+}
+float caustic=sin(Pos.z*.011+turn*157.07963+1.9*Sec)
+            +.7*sin(Pos.z*.015-turn*232.47786-1.4*Sec+swell*.66);
+float light=pow(saturate(.5+caustic*.31),4.)*.6;
+float front=saturate((1.-facing)*.51+rim+.12*surge);
+float scan=1.-smoothstep(0.,.04,abs(frac(z/647.-Sec*.154)-.5));
+float mark=bands*(.31+.12*surge) + scan*.13;
+float shine=(shoreMark+.31*surface);
+float3 hue=lerp(float3(.238,.056,.649),float3(.21,.48,.906),saturate(.79*front+.65*light+.71*surface));
+hue += mark*float3(.279,.749,1.37) + shine*float3(.238,1.63,2.04);
+float alpha=saturate(.239+.17*front+.085*light+.42*mark+.35*shine);
+alpha*=fade*clear*lerp(.55,1.,smoothstep(51.,317.,distance(Pos,Camera)));
+return float4(hue,alpha);

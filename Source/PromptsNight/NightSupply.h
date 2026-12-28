@@ -1,0 +1,49 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "NightDescent.h"
+#include "NightSupply.generated.h"
+class UProceduralMeshComponent;
+
+// A chest uses the class defaults. A carried gun can be genuinely empty.
+USTRUCT()
+struct FNightSalvage
+{
+    GENERATED_BODY()
+    UPROPERTY() int16 Loaded=-1;
+    UPROPERTY() int16 Reserve=0;
+    UPROPERTY() uint8 Tier=0;
+    bool Recovered() const { return Loaded>=0; }
+    int Rounds() const { return Loaded+Reserve; }
+};
+
+UCLASS()
+class ANightSupply : public AActor
+{
+    GENERATED_BODY()
+public:
+    ANightSupply();
+    virtual void BeginPlay() override;
+    virtual void Tick(float Delta) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    void DropTo(FVector Destination);
+    void TossFrom(FVector From,float Lift);
+    FVector VisualBase() const {return Load->GetComponentLocation();}
+    bool InFlight() const {return Falling;}
+#if !UE_BUILD_SHIPPING
+    bool CheckDescent();
+#endif
+    UFUNCTION() void Assemble();
+    UPROPERTY(ReplicatedUsing=Assemble) int32 Kind=0;
+    UPROPERTY(ReplicatedUsing=Assemble) FNightSalvage Cargo;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Item;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Beacon;
+private:
+    UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Load;
+    UPROPERTY(ReplicatedUsing=BeginFall) FNightDescent Descent;
+    UFUNCTION() void BeginFall();
+    void UpdateFall(float Clock);
+    bool Falling=false;
+    int Built=-1,BuiltTier=-1;
+    float Phase=0;
+};

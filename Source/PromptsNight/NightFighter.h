@@ -1,0 +1,233 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "NightTraversal.h"
+#include "NightRules.h"
+#include "NightVictory.h"
+#include "NightCourse.h"
+#include "NightHouseRoute.h"
+#include "NightChecks.h"
+#include "NightFighter.generated.h"
+
+// The first world contact or the last fighter struck by a pellet.
+UENUM()
+enum class ENightStrike : uint8 { Air, Dirt, Metal, Panel, Body };
+
+namespace NightBots { struct FNotes; }
+class UPerformer;
+class UProceduralMeshComponent;
+class ANightPilot;
+class ANightSupply;
+class ANightChest;
+class ANightMode;
+class ANightBuggy;
+
+// Damage is authoritative. Cumulative deltas preserve the difference between
+// armour and health if several pellets or attacks arrive in one net update.
+// Locations follow the victim's transform through interpolation.
+USTRUCT()
+struct FNightWound
+{
+    GENERATED_BODY()
+    UPROPERTY() FVector_NetQuantize10 Offset=FVector::ZeroVector;
+    UPROPERTY() FVector_NetQuantizeNormal Normal=FVector::UpVector;
+    UPROPERTY() uint16 Blocked=0;
+    UPROPERTY() uint16 Lost=0;
+    UPROPERTY() uint8 Breaks=0;
+    UPROPERTY() bool Direct=false;
+};
+
+UCLASS()
+class ANightFighter : public ACharacter
+{
+    GENERATED_BODY()
+public:
+    explicit ANightFighter(const FObjectInitializer& Init);
+    virtual void BeginPlay() override;
+    virtual void Tick(float Delta) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    virtual void Landed(const FHitResult& Hit) override;
+    using ACharacter::SetBase;
+    virtual void SetBase(FMovementBaseInterfaceData* Surface,const FName BoneName=NAME_None,bool Notify=true) override;
+    virtual void CheckJumpInput(float DeltaTime) override;
+    virtual void CalcCamera(float Delta,FMinimalViewInfo& View) override;
+    void Enter(const FString& PlayerKey,const FString& Name,const FString& Costume,bool IsBot,int Seed,bool Preview=false);
+    void LaunchFromSky();
+    bool InFormation() const {return Staged && Drawn;}
+    bool Alive() const { return Health>0 && Place==0; }
+    bool Armed() const;
+    bool ReadyToFire() const;
+    FNightGun WeaponStats() const {return NightRules::RankedGun(Gun,Gear.IsValidIndex(Gun)?Gear[Gun].Tier:0);}
+    float Speed() const;
+    UNightMovement* Travel() const {return CastChecked<UNightMovement>(GetCharacterMovement());}
+    uint16 Pace() const {return GetLocalRole()==ROLE_SimulatedProxy?TravelHint:Travel()->Hint();}
+    int Stamina() const {return Pace()&127;}
+    bool Winded() const {return (Pace()&128)!=0;}
+    bool Bursting() const {return (Pace()&256)!=0;}
+    float SlideProgress() const {int Code=Pace()>>9;return Code>0 && Code<64?(Code-1)/62.f:-1.f;}
+    float PullProgress() const {int Code=Pace()>>9;return Code>=64?(Code-64)/63.f:-1.f;}
+    float PullPose() const {return Catch.Phase>=0.f?Catch.Phase:PullProgress();}
+    bool HandsBusy() const {return PullProgress()>=0 || Ride!=nullptr;}
+    UPROPERTY(ReplicatedUsing=OnRep_Ride) TObjectPtr<ANightBuggy> Ride;
+    UPROPERTY(Replicated) uint16 DriveTicket=0;
+    UFUNCTION() void OnRep_Ride();
+    TWeakObjectPtr<ANightBuggy> SeatTick;
+    UFUNCTION(Client,Reliable) void ClientExitMotor(FVector_NetQuantize10 Where);
+    bool CanBurst() const;
+    float Now() const;
+    float ReloadPhase() const;
+    float SwapPhase() const;
+    float HealPhase() const;
+    float DownTime() const;
+    FVector AimOrigin() const;
+    FRotator Sight() const;
+    double FollowSlide(FRotator Look,float Dt,bool Manual);
+    FVector CameraPoint(FRotator R,float Ads) const;
+    bool HidesWearer(FVector Eye,FRotator Look) const;
+    void SetControls(bool Aim,bool Sprint,bool Walk,bool CrouchKey);
+    void Trigger(bool Down);
+    void SelectTool(bool Equip);
+    void Swing();
+    float SwingPhase() const;
+    bool UsingTool() const {return Mallet || SwingPhase()>=0;}
+    int ToolTarget() const;
+    UFUNCTION(NetMulticast,Unreliable)
+    void ToolContact(FVector_NetQuantize Spot,FVector_NetQuantizeNormal Face,bool Player,bool Breakable);
+    void Reload();
+    void Heal();
+    void Cycle(int Slot);
+    void Pickup(ANightSupply* Item);
+    void Hurt(float Amount,ANightFighter* Source,int Reason,FVector Point=FVector::ZeroVector,
+              FVector Normal=FVector::ZeroVector,bool Critical=false);
+    void Release();
+    void Fire();
+    void PilotBot(float Dt);
+    void Animate(float Dt);
+    void PresentGlider(float Dt);
+    void Finish(int Rank,const FString& WinnerName);
+    bool Usable(int Kind) const;
+    bool CanTake(const ANightSupply& Item) const;
+    ANightSupply* ClosestSupply(float Range=229) const;
+    UFUNCTION(NetMulticast,Unreliable)
+    void BroadcastShot(int32 Kind,uint8 Tier,FVector_NetQuantize Start,FVector_NetQuantize End,FVector_NetQuantizeNormal Normal,int32 Entropy,ENightStrike Contact);
+
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UPerformer> Body;
+    FVector SailVelocity=FVector::ZeroVector;
+    double GliderFold=2.;
+    UPROPERTY(Replicated) FString User;
+    UPROPERTY(Replicated) FString Alias;
+    UPROPERTY(Replicated) FString Skin;
+    UPROPERTY(Replicated) bool Bot=false;
+    UPROPERTY(Replicated) int32 Health=100;
+    UPROPERTY(Replicated) int32 Shield=50;
+    UPROPERTY(Replicated) int32 Takedowns=0;
+    UPROPERTY(Replicated) int32 Gun=0;
+    UPROPERTY(Replicated) bool Mallet=true;
+    UPROPERTY(Replicated) float SwingAt=-20.f;
+    UPROPERTY(Replicated) uint16 Stroke=0;
+    UPROPERTY(Replicated) int32 Place=0;
+    UPROPERTY(Replicated) int32 Tonics=0;
+    UPROPERTY(Replicated) bool IsAiming=false;
+    UPROPERTY(Replicated) bool Sprinting=false;
+    UPROPERTY(Replicated) uint16 TravelHint=100;
+    UPROPERTY(Replicated) FVector_NetQuantize10 GripAt=FVector::ZeroVector;
+    UPROPERTY(Replicated) bool Walking=false;
+    UPROPERTY(Replicated) bool Staged=false;
+    UPROPERTY(Replicated) bool Gliding=true;
+    UPROPERTY(Replicated) bool Winner=false;
+    UPROPERTY(Replicated) float Pitch=0;
+    UPROPERTY(Replicated) float ReloadAt=-20;
+    UPROPERTY(Replicated) float SwapAt=-20;
+    UPROPERTY(Replicated) float HealAt=-20;
+    UPROPERTY(Replicated) float HitAt=-20;
+    UPROPERTY(ReplicatedUsing=OnRep_Wound) FNightWound Wound;
+    UFUNCTION() void OnRep_Wound(const FNightWound& Previous);
+    float WardFlash=-20,ShatterFlash=-20,HealthFlash=-20;
+    int WardEcho=0,HealthEcho=0;
+    UPROPERTY(Replicated) float EndAt=-20;
+    UPROPERTY(Replicated) TArray<FNightSlot> Gear;
+    UPROPERTY(Transient) TObjectPtr<ANightPilot> Pilot;
+    TWeakObjectPtr<ANightFighter> Quarry,Threat;
+    float LastShot=-20;
+    float LocalZoom=0,CameraFov=0,ReachView=0,RailView=0,SlideView=0;
+    FNightFinishView FinishView;
+    UPROPERTY(Replicated) float EndDrop=0;
+    UPROPERTY(Replicated) FVector_NetQuantize EndVelocity=FVector::ZeroVector;
+    float FallApplied=0;
+    float FallSeconds() const;
+    float FallShift(float Age) const;
+    float CelebrationTime() const;
+    void Celebrate();
+    bool OnPodium=false;
+    FVector LastMuzzle=FVector::ZeroVector;
+    FRotator BotLook;
+    bool Holding=false;
+    int32 RoamSeed=0;
+#if !UE_BUILD_SHIPPING
+    void EquipRangePistol();
+    int RoomAttempts=0,RoomOpens=0,RoomItems=0,ReliefHits=0,ReliefClears=0;
+#endif
+    FString DefeatedBy;
+    bool ScoreIssued=false;
+
+private:
+    TSharedPtr<NightBots::FNotes> BotNotes;
+    NightBots::FNotes& RecallPlans();
+#if !UE_BUILD_SHIPPING
+    friend bool NightChecks::Construction(UWorld* World);
+    friend struct FNightMotorCourse;
+#endif
+    void ImpactTool();
+    void FindToolPlane(struct FNightDrive& D);
+    FVector ToolSpot=FVector::ZeroVector,ToolAxis=FVector::ZeroVector;
+    int32 ToolStroke=-1;
+    bool PendingBlow=false;
+    uint16 LastStroke=0;
+    float NextShot=0,FootClock=0,TurnPrev=0,AirClock=0,RetryDress=0,DriftYaw=0;
+    friend class UWardrobe;
+    void PoseEffects(const struct FNightDrive& D,float Dt);
+    struct FLensHistory
+    {
+        double Now=-1.,Dt=0.;
+        FVector Previous{},Latest{},Base{},Pivot{};
+    };
+    mutable FLensHistory Lens;
+    TOptional<FVector> PreviousPoseLocation;
+    void StabilizeCatch(float Dt);
+    uint32 SeenCorrection=0;
+    FNightCatchTrack Catch;
+    float PlanIn=0,ReactAt=0,GoalAge=0,StrafeFor=0,StrafeBias=0,Stuck=0,Effort=0;
+    FVector Goal=FVector::ZeroVector,Memory=FVector::ZeroVector,Direction=FVector::ZeroVector,LastSpot=FVector::ZeroVector;
+    void ChooseRoom(ANightMode& Host,ANightIsland& Land,const FNightCircle& Zone,bool Evacuate);
+    void FollowRoom(ANightIsland& Land,float Dt);
+    FNightHouseRoute RoomTrip;
+    TWeakObjectPtr<ANightChest> Seek;
+    FVector DoorHeading=FVector::ZeroVector;
+    float NextRoom=0,DoorWait=0,TakeUntil=0;
+    int AvoidRoom=INDEX_NONE;
+    bool InsideRoute=false,OutOfRounds=false;
+    float BreakUntil=0;
+    int Wedge=INDEX_NONE;
+    FNightCourse Trail;
+    bool Travelling=false;
+    TWeakObjectPtr<ANightSupply> Scavenge;
+    FRandomStream Strategy;
+    uint32 Shots=0;
+    float NextAction=0,LastZoom=0,LandAge=20,CrouchAlpha=0,CarryHeight=0;
+    double SlideLook=0.;
+    bool SlideManual=false;
+    float Flicker=0;
+    float LastCell=0,LastSlide=0,LastHeal=-1.f;
+    float SkidClock=0,SkidAge=0,LastPull=-1,LastSkid=-1;
+    bool WasWinded=false;
+    bool Drawing=false,WasAiming=false;
+    uint16 LoadedFeet=0;
+    uint32 ContactSerial=0;
+    void UpdateWard();
+    float WardAge=0.f;
+    bool Glowing=false;
+    FVector WardOrigin=FVector::ZeroVector;
+    bool Lifting=false,Departed=false;
+    bool Drawn=false;
+};

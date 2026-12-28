@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /v1/
+Disallow: /link
+Disallow: /checkout
+Disallow: /stats

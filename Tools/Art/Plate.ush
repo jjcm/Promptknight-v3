@@ -1,0 +1,40 @@
+// Paint, bare steel, sight glass and soft grips occupy distinct channels
+// in Arsenal.pnw. Preserve the dark grip and the insets between plates.
+float3 p=float3(Plane.xy,Height.x);
+float value=dot(Old,float3(.226,.7,.074));
+float enamel=1.0-smoothstep(.32,.4,Channels.x);
+float grip=smoothstep(.6,.75,Channels.x);
+float mould=smoothstep(.44,.51,Channels.y)*(1.0-smoothstep(.57,.61,Channels.y));
+float edge=smoothstep(.24,.45,value);
+float3 jewel=Grade<1.5?float3(.022,.61,.27):Grade<2.5?float3(.015,.285,.93):Grade<3.5?float3(.43,.065,.87):float3(1.,.49,.041);
+float3 silk=Grade<1.5?float3(.68,1.,.72):Grade<2.5?float3(.35,.97,1.):Grade<3.5?float3(1.,.46,.94):float3(1.,.83,.35);
+float3 dark=Grade>3.5?float3(.085,.031,.012):float3(.013,.019,.051);
+float3 metal=lerp(jewel*.48,jewel*1.15,smoothstep(.013,.148,value));
+metal=lerp(metal,silk,edge*.62);
+float gold=step(3.5,Grade);
+metal=lerp(metal,lerp(float3(.61,.197,.012),float3(1.,.57,.058),smoothstep(.014,.14,value)),gold*.85);
+// Broken chevrons on the receiver become scalloped sun rays on the gold finish.
+float across=p.x+.73*abs(p.z-8.)+.37*abs(p.y);
+float panel=abs(frac(across*.097)-.5);
+float small=abs(frac(across*.097-.13)-.5);
+float aa=max(.007,min(.12,fwidth(across)*.066));
+float border=1.-smoothstep(.018,.029+aa,panel);
+float inset=1.-smoothstep(.008,.016+aa,small);
+float bands=(border+.62*inset)*(1.-smoothstep(.19,.38,aa));
+float filigree=.5+.5*cos((p.z-7.)*2.4+sin(.31*p.x)*1.9+abs(p.y)*.98);
+metal=lerp(metal,silk,saturate((.20*filigree+.57*bands)*step(2.5,Grade)));
+metal=lerp(metal,dark,mould*(1.-gold*.48));
+metal=lerp(metal,Old,.48*step(Grade,1.5)*(1.-edge)*(1.-enamel*.87));
+metal=lerp(metal,dark*.84,grip);
+metal=lerp(metal,lerp(jewel*.24,silk,smoothstep(.18,.30,Glow)),smoothstep(.012,.08,Glow));
+// Shallow relief on hard surfaces. Attenuate etching at the play camera.
+float goldTrim=gold*(1.-grip);
+float crownEdge=1.-smoothstep(.06,.12+aa,abs(frac((p.z+.11*p.x)*.38)-.5));
+float gild=saturate(.65*border+.8*inset);
+float ridges=.5+.5*cos(p.x*32.+3.*cos(p.y*3.7)+p.z*2.);
+float detail=1.-smoothstep(.095,.29,aa);
+metal=lerp(metal,metal*float3(1.02,.95,.72),goldTrim*.62);
+metal*=1.-goldTrim*detail*(.18*gild+.07*crownEdge+.035*ridges);
+float alloy=lerp(.41,.7+.055*Grade,smoothstep(.26,.56,Channels.y)+gold*.21);
+alloy*=1.-.86*grip;
+return float4(saturate(metal),saturate(alloy));

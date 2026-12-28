@@ -1,0 +1,440 @@
+#include "NightEcology.h"
+#include "NightLandscape.h"
+#include "NightAtlas.h"
+#include "NightFelling.h"
+#include "NightUnderstory.h"
+#include "NightWildwood.h"
+#include "Misc/FileHelper.h"
+#include "Serialization/MemoryReader.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+
+namespace NightNature
+{
+using V=FVector;
+static UStaticMesh* Read(const FString& Label)
+{
+    const FString Path=Package(Label);
+    return LoadObject<UStaticMesh>(nullptr,*(Path+TEXT(".")+Label));
+}
+
+static void Settings(UInstancedStaticMeshComponent& Grove,USceneComponent& Root,UStaticMesh* Mesh,int End)
+{
+    Grove.SetupAttachment(&Root);
+    Grove.SetMobility(EComponentMobility::Static);
+    Grove.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Grove.SetCanEverAffectNavigation(false);
+    Grove.SetGenerateOverlapEvents(false);
+    Grove.bUseAsOccluder=false;
+    Grove.SetStaticMesh(Mesh);
+    Grove.SetCullDistances(FMath::RoundToInt(.77*End),End);
+}
+
+// Who holds a spot where climates meet. Trees, boulders, shrubs and grass all
+// ask this one field, so a border is a mosaic of stands: a maple keeps its own
+// litter and a snow-capped stone its own drift. Over a few stands the shares
+// are still those of the painted climate, but a bare trace of one sends nobody.
+// Purely cosmetic. No position, size or collider depends on the answer.
+static int Stand(const NightReach::FClimate& Air,FVector2D P,double Whim)
+{
+    const int Host=Air.Region();
+    if(Air.Weight[Host]>.97f)return Host;
+    // Groves of some forty metres, copses of fifteen and a ragged hem, each
+    // drawn out along the mean bearing of the sea wind.
+    const FVector2D Flow((.909*P.X+.417*P.Y)/1.5,.909*P.Y-.417*P.X);
+    int Kin=Host;
+    double Best=-1.e9;
+    for(int K=0;K<8;++K)
+    {
+        const double Share=Air.Weight[K];
+        if(Share<.025)continue;
+        const FVector2D Seat(36.9+37.73*K,12.23-61.37*K);
+        const double Grove=FMath::PerlinNoise2D(Seat+Flow/4600.)+.6*FMath::PerlinNoise2D(Seat+Flow/1530.)
+            +.36*FMath::PerlinNoise2D(Seat+Flow/540.);
+        // Log odds against noise of this spread give back the share itself. The
+        // whim, one number shuffled eight ways, lets a few strangers settle in.
+        const double Claim=FMath::Loge(Share*FMath::SmoothStep(.02,.16,Share))+3.7*Grove
+            +1.5*FMath::Frac(Whim*(97.+61.*K));
+        if(Claim>Best){Best=Claim;Kin=K;}
+    }
+    return Kin;
+}
+
+// Windward's plants and the ridge's storm pine are sculpted with their lee on
+// +X. Comb them along the brushwork of Lawn.ush. A sixth of the random bearing
+// is left, so a hillside leans together without repeating itself.
+double Lee(FVector2D P)
+{
+    return .43+.52*FMath::Sin(P.X*.00031+1.6*FMath::Sin(P.Y*.00021))+.31*FMath::Sin(P.Y*.00083-P.X*.00047);
+}
+static double Leeward(FVector2D P,double Yaw,double Spread=1./6.)
+{
+    const double Way=Lee(P);
+    return Way+FMath::UnwindRadians(Yaw-Way)*Spread;
+}
+double TreeYaw(int Region,int Choice,FVector2D Foot,double Yaw)
+{
+    if(Region==5 || (Region==1 && Choice==1))return Leeward(Foot,Yaw,Choice==0?.5:1./6.);
+    return Yaw;
+}
+
+// Brush is soft cover. Keep it out of the obstacle table and the replicated
+// panel index, even when the art is re-painted. Load only on rendering peers.
+static void Hedgerows(FNightLandscape& Land,TArray<FNightEcology::FGroup>& Groups)
+{
+    const FString File=FPaths::ProjectContentDir()/TEXT("Archipelago/Briar.pnf");
+    TArray<uint8> Bytes;
+    if(!FFileHelper::LoadFileToArray(Bytes,*File) || Bytes.Num()<12)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Missing Briar.pnf"));
+        return;
+    }
+    FMemoryReader In(Bytes);
+    uint32 Magic=0,Stamp=0,N=0;
+    In<<Magic<<Stamp<<N;
+    if(Magic!=0x31425253u || Stamp!=NightReach::IslandStamp() || N>30000 || 12+24*int(N)!=Bytes.Num())
+    {
+        UE_LOG(LogTemp,Error,TEXT("Stale Briar.pnf"));
+        return;
+    }
+    int Beds[8][3]{};
+    FRandomStream Whim(0x6d0b5c1);
+    const int Start=Groups.Num();
+    for(uint32 I=0;I<N;++I)
+    {
+        float X,Y,Yaw,Height,Width;
+        uint8 Region,Form;
+        uint16 Padding;
+        In<<X<<Y<<Yaw<<Height<<Width<<Region<<Form<<Padding;
+        if(Region>=8 || Form>=3 || Padding || !(FMath::Abs(X)<192000 && FMath::Abs(Y)<192000 &&
+            Height>.15f && Height<2 && Width>.4f && Width<2 && FMath::IsFinite(Yaw)))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Bad shrub %d in Briar.pnf"),I);
+            Groups.SetNum(Start);
+            return;
+        }
+        const FVector2D Foot(X,Y);
+        Region=uint8(Stand(NightReach::Climate(Foot),Foot,Whim.FRand()));
+        const double Bearing=Region==5?Leeward(Foot,Yaw):double(Yaw);
+        int& Bed=Beds[Region][Form];
+        if(!Bed)
+        {
+            Bed=Groups.AddDefaulted()+1;
+            auto& G=Groups[Bed-1];
+            G.Species=Asset(EFamily::Shrub,Region,Form);
+            G.Range=34100;
+        }
+        const FQuat Tilt=FQuat::FindBetweenNormals(V::UpVector,FMath::Lerp(V::UpVector,Land.Normal(X,Y),.69).GetSafeNormal());
+        Groups[Bed-1].Points.Emplace(Tilt*FQuat(V::UpVector,Bearing),Land.At(X,Y)-V(0,0,3.5),
+            V(Height*Width,Height,Height));
+    }
+    UE_LOG(LogTemp,Display,TEXT("Hedgerows. %d shrubs in %d varieties."),N,Groups.Num()-Start);
+}
+}
+
+void FNightEcology::Prewarm()
+{
+    for(int R=0;R<8;++R)for(int I=0;I<ShoalArt::PatchCount(R);++I)
+        NightNature::Read(NightNature::Asset(NightNature::EFamily::Groundcover,R,I));
+}
+
+void FNightEcology::Plant(FNightLandscape& Land)
+{
+    using namespace NightNature;
+    TArray<uint8> Buffer;
+    const FString File=FPaths::ProjectContentDir()/TEXT("Archipelago/Copse.pnf");
+    if(!FFileHelper::LoadFileToArray(Buffer,*File))
+    {
+        UE_LOG(LogTemp,Fatal,TEXT("Missing Copse.pnf"));
+        return;
+    }
+    FMemoryReader In(Buffer);
+    uint32 Magic=0,Key=0,N=0;
+    In<<Magic<<Key<<N;
+    if(Magic!=0x314f5247u || Key!=NightReach::IslandStamp() || N>40000 || Buffer.Num()!=12+int(N)*24)
+    {
+        UE_LOG(LogTemp,Fatal,TEXT("Copse.pnf is not for this island (%08x vs %08x)"),Key,NightReach::IslandStamp());
+        return;
+    }
+    const bool Draw=FApp::CanEverRender();
+    FRandomStream Whim(0x2f9a4e7);
+    // When a stand crosses into its neighbour, sample that forest's actual mix
+    // (woodland.py VARIETY). Recycling the old ordinal starves fourth species.
+    FRandomStream Variety(0x148be7);
+    constexpr int End[8][3]={{55,83,100},{52,78,100},{32,54,86},{41,73,100},
+                             {26,74,100},{47,67,100},{24,57,100},{33,51,69}};
+    int KeyFor[8][8]{},Rubble[8][2]{};
+    int Trunks=0,Stones=0;
+    auto& Parts=Land.Architecture.Panels;
+    Parts.Reserve(Parts.Num()+N);
+    Land.Obstacles.Reserve(Land.Obstacles.Num()+N);
+    for(uint32 I=0;I<N;++I)
+    {
+        float X,Y,Yaw,Height,Width;
+        uint8 Region,Choice,Rock,Pad;
+        In<<X<<Y<<Yaw<<Height<<Width<<Region<<Choice<<Rock<<Pad;
+        if(Region>=8 || Choice>=(Rock?2:ShoalArt::WildCount(Region)))
+        {
+            UE_LOG(LogTemp,Fatal,TEXT("Bad plant record %d in Copse.pnf"),I);
+            return;
+        }
+        const V Up=V::UpVector;
+        const V Base=Land.At(X,Y);
+        FQuat Turn(Up,double(Yaw));
+        V Half,Center;
+        FTransform Pose;
+        if(Rock)
+        {
+            ++Stones;
+            const auto Lean=FQuat::FindBetweenNormals(Up,FMath::Lerp(Up,Land.Normal(X,Y),.53).GetSafeNormal());
+            Turn=Lean*Turn;
+            // The visual and solid share the same anchor on the slope.
+            const V Scale(Height,Height,Height*Width);
+            Pose=FTransform(Turn,Base,Scale);
+            Center=Pose.TransformPosition(V(0,0,26));
+            Half=V(100,85,71)*Scale;
+        }
+        else
+        {
+            ++Trunks;
+            const double Breadth=Height*Width;
+            Pose=FTransform(Turn,Base,V(Breadth,Breadth,Height));
+            Center=Base+V(0,0,125.*Height);
+            Half=V(31.*Breadth,31.*Breadth,194.*Height);
+        }
+        // Trunks and outcrops share the same log and collapse rules as
+        // buildings. Geometry is instanced, one collider per object.
+        const int Id=Parts.AddDefaulted();
+        auto& Part=Parts[Id];
+        Part.Type=Rock?ENightPart::Masonry:ENightPart::Timber;
+        Part.Wild=true;
+        Part.Strength=Rock?255:Height>1.2?225:155;
+        Part.Boxes.Add(Land.Obstacles.Num());
+        Land.Obstacles.Add({Center,Half,Turn,Id});
+        if(!Draw)continue;
+        // The archive settles where a trunk stands and how stout it is. Every
+        // kind fits the same proxy, so its species and lean are only costume.
+        const FVector2D Foot(X,Y);
+        const uint8 Origin=Region;
+        Region=uint8(Stand(NightReach::Climate(Foot),Foot,Whim.FRand()));
+        if(!Rock)
+        {
+            if(Origin!=Region)
+            {
+                const int Pick=Variety.RandRange(0,99);
+                Choice=0;
+                while(Choice<3 && Pick>=End[Region][Choice])++Choice;
+                check(Choice<ShoalArt::WildCount(Region));
+            }
+            Pose.SetRotation(FQuat(Up,TreeYaw(Region,Choice,Foot,Yaw)));
+        }
+        int& K=Rock?Rubble[Region][Choice]:KeyFor[Region][Choice];
+        if(!K)
+        {
+            K=Groups.AddDefaulted()+1;
+            auto& G=Groups[K-1];
+            G.Tall=!Rock;
+            G.Species=Asset(Rock?EFamily::Crag:EFamily::Canopy,Region,Choice);
+            G.Range=Rock?47500:145000;
+        }
+        Groups[K-1].Points.Add(Pose);
+        Groups[K-1].Panels.Add(Id);
+    }
+    UE_LOG(LogTemp,Display,TEXT("Wildwood. %d trees, %d boulders, %d species."),Trunks,Stones,Groups.Num());
+    // Work out how each kind comes apart while there is still a loading screen.
+    if(Draw)for(int R=0;R<8;++R)for(int J=0;J<ShoalArt::WildCount(R);++J)
+        if(KeyFor[R][J])ShoalArt::FFelling::Study(R,J);
+    if(Draw)Hedgerows(Land,Groups);
+}
+
+void FNightEcology::Render(ANightIsland& Island,int Index) const
+{
+    const auto& Group=Groups[Index];
+    if(Group.Points.IsEmpty())return;
+    auto* Mesh=NightNature::Read(Group.Species);
+    if(!Mesh){UE_LOG(LogTemp,Error,TEXT("No mesh for %s"),*Group.Species);return;}
+    auto* Forest=NewObject<UHierarchicalInstancedStaticMeshComponent>(&Island,NAME_None,RF_Transient);
+    NightNature::Settings(*Forest,*Island.Landscape,Mesh,Group.Range);
+    Forest->SetCastFarShadow(Group.Tall);
+    Forest->bAutoRebuildTreeOnInstanceChanges=false;
+    // Every tree keeps its own time in the breeze, the same in every run.
+    if(Group.Tall)Forest->InstancingRandomSeed=4111+Index;
+    Forest->AddInstances(Group.Points,false,false,false);
+    Forest->RegisterComponent();
+    Forest->BuildTreeIfOutdated(false,true);
+    Forest->bAutoRebuildTreeOnInstanceChanges=true;
+    for(int I=0;I<Group.Panels.Num();++I)
+    {
+        auto& Part=Island.Architecture.Panels[Group.Panels[I]];
+        Part.Group=Forest;
+        Part.Instance=I;
+    }
+}
+
+// A small ring follows the camera. Individual plants are world-anchored and
+// deterministic, a new row is born completely outside the shader's fade.
+// No 3 km grass mesh and no per-blade work on the authority.
+struct FNightMeadow
+{
+    using V=FVector;
+    using XY=FVector2D;
+    using Instance=UInstancedStaticMeshComponent;
+    static constexpr int Side=5;
+    static constexpr int Span=3380;
+    struct FBed
+    {
+        FIntPoint Location=FIntPoint(MAX_int32,MAX_int32);
+        TArray<TWeakObjectPtr<Instance>> Sprigs;
+    };
+    FBed Beds[Side*Side];
+    FIntPoint Center=FIntPoint(MAX_int32,MAX_int32);
+    TWeakObjectPtr<UStaticMesh> Meshes[8][5];
+    TArray<FTransform> Shapes[8][5];
+    static int Wrap(int Axis){return (Axis%Side+Side)%Side;}
+    float Dapple(XY P,float Period) const
+    {
+        return FMath::PerlinNoise2D(FVector2D(36.9,12.23)+P/Period);
+    }
+    void Scatter(ANightIsland& Island,FIntPoint Left)
+    {
+        auto& Bed=Beds[Wrap(Left.X)+Side*Wrap(Left.Y)];
+        if(Bed.Location==Left)return;
+        Bed.Location=Left;
+        for(auto& Petal:Bed.Sprigs)if(auto* Grass=Petal.Get())Grass->ClearInstances();
+        FRandomStream Draw(int(uint32(Left.X)*0x01817741u ^ uint32(Left.Y)*0x60ee092du ^ 32189u));
+        const XY Start(double(Span)*Left.X,double(Span)*Left.Y);
+        const XY Mid=Start+XY(Span/2.);
+        if(NightReach::Height(Mid.X,Mid.Y)<-740.)return;
+        constexpr double Volume[]={.87,.39,.96,.99,.26,1.06,.4,.8};
+        int J=0;
+        for(int I=0;I<1810;++I)
+        {
+            // Evaluate the climate at every root. The sward thins with the
+            // blend and not with the species, so where two forests share a
+            // verge no step in density draws an outline around a stand.
+            const double X=Start.X+Draw.FRand()*Span;
+            const double Y=Start.Y+Draw.FRand()*Span;
+            const XY P(X,Y);
+            const V Base=Island.At(X,Y);
+            if(Base.Z<13.)continue;
+            const float Trail=NightReach::Trail(P);
+            const float Distance=NightReach::Clearance(P);
+            if(Trail<264. || Distance<-260.)continue;
+            const auto Palette=NightReach::Climate(P);
+            double Lush=0.;
+            for(int K=0;K<8;++K)Lush+=Volume[K]*Palette.Weight[K];
+            const double Whim=Draw.FRand();
+            const double Slender=FMath::SmoothStep(268.,553.,double(Trail));
+            const double Open=FMath::SmoothStep(-260.,124.,double(Distance));
+            // Long banks run with the surface brushwork, then break into
+            // shorter drifts. Keeping both fields continuous across cell
+            // edges avoids a visible seam when a neighbouring bed loads.
+            const double Lean=.52*FMath::Sin(P.X*.00031+1.6*FMath::Sin(P.Y*.00021))+.43;
+            const XY Bow=P+XY(-FMath::Sin(Lean),FMath::Cos(Lean))*(248.*Dapple(P,876.));
+            const double Wind=Dapple(Bow,1250.)+.65*Dapple(Bow,482.)+.30*Dapple(Bow,194.);
+            const double Bank=FMath::SmoothStep(-.45,.32,Wind);
+            const double Pocket=FMath::SmoothStep(-.31,.44,double(Dapple(Bow+XY(832.,-91.),152.)));
+            if(Draw.FRand()>Slender*Open*Lush*(.11+.78*Bank+.36*Pocket))continue;
+            const V Up=Island.Normal(X,Y);
+            if(Up.Z<.79)continue;
+            const int Zone=NightNature::Stand(Palette,P,Whim);
+            const double Roll=Draw.FRand();
+            const double Bright=FMath::SmoothStep(.06,.43,double(Dapple(P,671.)));
+            const double Cluster=FMath::SmoothStep(-.32,.41,double(Dapple(P+XY(1843.,-1566.),446.)));
+            // Broad wisps follow the wind. A patch of flowers bends through
+            // several wisps rather than repeating the whole cluster.
+            int Species;
+            if(Zone==3 && Roll<.29+.16*Pocket)Species=0; // loose maple leaves and sedge
+            else if(Roll<.036+.153*Bright+(Zone==3?.30:0.))Species=Draw.FRand()<.26+.47*Cluster?3:2;
+            else if(Roll>.43+.19*Bank && ShoalArt::PatchCount(Zone)>4)Species=4;
+            else Species=Draw.FRand()>.89-.57*Cluster?1:0;
+            if(Species>=ShoalArt::PatchCount(Zone))continue;
+            const double Spin=Draw.FRand()*UE_DOUBLE_TWO_PI;
+            FQuat Turn(V::UpVector,Zone==5?NightNature::Leeward(P,Spin):Spin);
+            const double Size=Draw.FRandRange(.59f,1.4f)*(.79+.29*Bank+.18*Pocket)*(.64+.36*Slender);
+            const V Scale(Size,Size*(.77+.51*Draw.FRand()),Size*(.68+.51*Draw.FRand()+.14*Bank));
+            Turn=FQuat::FindBetweenNormals(V::UpVector,Up)*Turn;
+            Shapes[Zone][Species].Emplace(Turn,Base-V(0,0,.52),Scale);
+        }
+        for(int R=0;R<8;++R)for(int K=0;K<5;++K)
+        {
+            auto& Group=Shapes[R][K];
+            if(Group.IsEmpty())continue;
+            UStaticMesh* Plant=Meshes[R][K].Get();
+            if(!Plant)
+            {
+                Plant=NightNature::Read(NightNature::Asset(NightNature::EFamily::Groundcover,R,K));
+                Meshes[R][K]=Plant;
+            }
+            if(!Plant){Group.Reset();continue;}
+            if(J>=Bed.Sprigs.Num())Bed.Sprigs.AddDefaulted();
+            auto& Old=Bed.Sprigs[J++];
+            Instance* Batch=Old.Get();
+            if(!Batch)
+            {
+                Batch=NewObject<Instance>(&Island,NAME_None,RF_Transient);
+                NightNature::Settings(*Batch,*Island.Landscape,Plant,6710);
+                Batch->SetCastShadow(false);
+                Batch->SetMobility(EComponentMobility::Movable);
+                Batch->RegisterComponent();
+                Old=Batch;
+            }
+            else if(Batch->GetStaticMesh()!=Plant)Batch->SetStaticMesh(Plant);
+            Batch->AddInstances(Group,false,false,false);
+            Group.Reset();
+        }
+    }
+
+    void Tick(ANightIsland& Island,V Camera)
+    {
+        const FIntPoint Tile(FMath::FloorToInt(Camera.X/Span),FMath::FloorToInt(Camera.Y/Span));
+        if(Tile==Center || Camera.Z-Island.Height(Camera.X,Camera.Y)>7710.)return;
+        Center=Tile;
+        for(int J=-Side/2;J<=Side/2;++J)for(int I=-Side/2;I<=Side/2;++I)
+            Scatter(Island,Tile+FIntPoint(I,J));
+    }
+
+    // Debris is all that ever wears the bark of a tree without being an instance.
+    // An invisible speck of it stays ahead of the camera for the first frames of
+    // the open island, or the first tree to come down would wait for its shaders
+    // in the middle of a fight.
+    static constexpr int Overture=90;
+    int Frame=0;
+    TWeakObjectPtr<UProceduralMeshComponent> Speck;
+    void Rehearse(ANightIsland& Island,V Spot)
+    {
+        if(Frame>Overture || !FApp::CanEverRender())return;
+        if(Frame++==0)
+        {
+            const UStaticMesh* Tree=NightNature::Read(NightNature::Asset(NightNature::EFamily::Canopy,0,0));
+            if(Tree)Speck=ShoalArt::FFelling::Rehearse(*Island.Landscape,*Tree,Spot);
+        }
+        auto* Drawn=Speck.Get();
+        if(!Drawn)return;
+        if(Frame>Overture)Drawn->DestroyComponent();
+        else Drawn->SetWorldLocation(Spot);
+    }
+};
+
+void ANightIsland::Garden(float Dt)
+{
+    if(!FApp::CanEverRender() || GetNetMode()==NM_DedicatedServer)return;
+    auto* PC=GetWorld()->GetFirstPlayerController();
+    if(!PC || !PC->PlayerCameraManager)return;
+    const auto* Camera=PC->PlayerCameraManager.Get();
+    const FVector Eye=Camera->GetCameraLocation();
+    if(Open)PlantNear(Eye,Camera->GetCameraRotation().Vector(),Dt);
+    else AirborneLeaves.Step(GetRootComponent(),Eye,FVector::ForwardVector,GetWorld()->GetTimeSeconds(),Dt,false);
+}
+
+void ANightIsland::PlantNear(FVector Camera,FVector Look,float Dt)
+{
+    LightNear(Camera,Look,Dt);
+    AirborneLeaves.Step(GetRootComponent(),Camera,Look,GetWorld()->GetTimeSeconds(),Dt,true);
+    if(!Meadow)Meadow=MakeShared<FNightMeadow>();
+    Meadow->Tick(*this,Camera);
+    Meadow->Rehearse(*this,Camera+Look*300.);
+}

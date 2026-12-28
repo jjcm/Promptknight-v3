@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Through Beacon Hill · PromptKnight</title>
+<link rel="icon" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf)}
+@font-face{font-family:Reef;font-weight:700;src:url(../Content/Type/Reef-Bold.ttf)}
+@font-face{font-family:Display;font-weight:800;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf)}
+*{box-sizing:border-box}
+:root{--mint:#6af3de;--gold:#ffc65b;--paper:#f8f8ef;--stone:#b6c5d6;--line:#354459;--night:#0a121e;--lime:#e0fc73}
+body{margin:0;background:radial-gradient(90vw 60vh at 14% 0,#1b3853,transparent),#0a121e;color:var(--paper);font:16px/1.45 Reef,system-ui,sans-serif}
+main{width:min(1540px,96vw,max(1050px,129vh));margin:0 auto;padding:16px 12px 30px}
+header,nav,.buttons,.byline,.meta,.controls,.numbers,.tag,footer{display:flex;align-items:center;gap:10px}
+header,.byline,.meta,footer{justify-content:space-between}
+a{color:var(--mint);text-decoration:none}
+a:hover{text-decoration:underline}
+nav{font-size:.88rem;font-weight:bold}
+nav img{width:27px;height:27px;object-fit:contain}
+.tag{color:var(--stone);font-size:.8rem;letter-spacing:.11em;text-transform:uppercase}
+button{color:var(--paper);background:#202e40;border:1px solid var(--line);font:700 .91rem Reef,system-ui;cursor:pointer;padding:8px 13px;min-height:37px;border-radius:9px;transition:background .15s}
+button:hover{background:#35455e}
+button[aria-pressed=true],#toggle{color:#071827;background:var(--mint);border-color:transparent}
+button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+header{padding:0 0 8px}
+.byline{gap:14px;margin-bottom:10px;align-items:flex-end}
+h1{font:800 clamp(34px,4.1vw,62px)/.99 Display,sans-serif;text-transform:uppercase;margin:0}
+h1 em{font-style:normal;color:var(--gold)}
+p{margin:.4em 0;color:var(--stone)}
+.byline p{margin-bottom:0;font-size:.92rem}
+.numbers{gap:clamp(12px,2vw,33px);flex-shrink:0;margin:0 0 3px}
+.numbers span{font-size:.78rem;color:var(--stone);font-weight:700}
+.numbers b{display:block;font:800 clamp(28px,3vw,44px)/1 Display,sans-serif;color:var(--paper)}
+.numbers .sun{color:var(--gold)}
+.buttons{gap:6px;flex-wrap:wrap}
+#seats{display:grid;grid-template-columns:minmax(92px,.65fr) repeat(4,1fr);margin-bottom:10px}
+#seats button{padding:7px 5px}
+#seats small{font:500 .8rem Reef,sans-serif;opacity:.85;margin-left:8px;white-space:nowrap}
+#seats span{white-space:nowrap}
+#frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;box-shadow:0 1px 0 #ffffff2b;background:#16243a;isolation:isolate}
+#frame:fullscreen{width:100vw;height:100vh;border-radius:0;background:black;display:grid;place-items:center}
+#frame:fullscreen .film{position:relative;width:min(100vw,177.7778vh);height:auto;aspect-ratio:16/9;overflow:hidden}
+.film{position:absolute;inset:0}
+video{display:block;position:absolute;top:0;left:0;width:100%;height:100%;cursor:pointer}
+.film.grid::before,.film.grid::after{position:absolute;content:"";z-index:1;pointer-events:none;background:var(--night)}
+.film.grid::before{top:0;bottom:0;left:calc(50% - 1.5px);width:3px}
+.film.grid::after{left:0;right:0;top:calc(50% - 1.5px);height:3px}
+.titles{pointer-events:none;position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.titles span{justify-self:center;align-self:end;font-size:.79rem;font-weight:700;color:white;padding:4px 12px;border-radius:7px;background:#081221e0;margin-bottom:8px}
+.titles b{color:var(--gold);margin-right:7px}
+.film:not(.grid) .titles{display:none}
+.controls{padding:13px 0;gap:9px}
+#toggle{width:78px}
+#back,#next,#expand{padding:7px 11px}
+#scrub{min-width:30px;width:100%;accent-color:var(--mint);cursor:pointer;height:22px}
+output{font-weight:700;color:var(--gold);text-align:right;min-width:69px;font-variant-numeric:tabular-nums}
+#status{font-size:.92rem;text-align:right;max-width:47ch}
+.meta{padding-bottom:14px}
+footer{color:var(--stone);border-top:1px solid var(--line);padding-top:12px;flex-wrap:wrap;font-size:.87rem}
+footer>div{display:flex;flex-wrap:wrap;gap:18px}
+details{font-size:.9rem;color:var(--stone);max-width:91ch;margin-top:14px}
+summary{cursor:pointer;color:var(--mint);font-weight:700}
+details p{margin-top:8px}
+#problem{position:absolute;top:35%;left:10%;right:10%;background:var(--night);padding:16px;text-align:center}
+@media(max-width:1010px){#seats small{display:block;margin:3px 0 0}.meta{align-items:flex-start;flex-direction:column}#status{text-align:left;max-width:none}.tag{display:none}.numbers b{font-size:28px}.numbers span{font-size:.74rem}}
+@media(max-width:720px){body{font-size:15px}main{width:100%;padding:12px}.byline{flex-direction:column;align-items:stretch}.numbers{justify-content:space-between}.numbers b{display:inline;margin-right:5px;font-size:25px}.numbers{gap:8px}.numbers span{font-size:12px}.buttons{gap:5px}button{padding:7px 10px;min-height:38px;font-size:.84rem}#seats{grid-template-columns:repeat(2,minmax(0,1fr))}#seats button:first-child{grid-column:1/-1}#seats small{margin:0 0 0 4px;font-size:.76rem;display:inline}#seats button{padding:4px 2px}#frame{border-radius:7px}.titles span{font-size:.69rem;margin-bottom:3px;padding:2px 7px}.titles b{display:none}.controls{flex-wrap:wrap;gap:6px}#scrub{order:-1;flex-basis:100%;margin:0}#expand{margin-left:auto}.buttons#marks{display:grid;width:100%;grid-template-columns:1fr 1fr 1fr 1fr}#marks button{padding:5px 1px}footer{align-items:flex-start;gap:7px}.byline{gap:8px}.byline p{font-size:.87rem}}
+@media(max-width:500px){#seats small{display:block;margin:0}.numbers span{font-size:11px}.numbers b{font-size:22px}#back,#next,#expand{padding:6px 9px}#toggle{width:57px}output{min-width:61px}#marks button{font-size:.77rem}}
+@media(max-width:440px){nav span{display:none}nav a{white-space:nowrap}#rounds{flex-wrap:nowrap}#rounds button{padding:6px 8px;white-space:nowrap}.numbers span{white-space:nowrap}.byline p{font-size:.83rem}.buttons#seats{gap:4px}#seats button{min-height:34px}#seats button:first-child{min-height:30px}h1{font-size:clamp(29px,9.8vw,38px)}.controls{padding:9px 0}main{padding:10px}.numbers b{font-size:21px}.numbers span{font-size:10px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<nav><a href="index.html"><img src="../Content/Ink/Brand.png" alt="PromptKnight"></a><a href="index.html">Film room</a><span aria-hidden="true">/</span><span>Reef Rover</span></nav>
+<div class="tag">Island drives &nbsp;·&nbsp; Multiplayer</div>
+<div class="buttons" id="rounds" role="group" aria-label="Match"></div>
+</header>
+<section class="byline">
+<div><h1>Through <em>Beacon Hill</em></h1>
+<p>Watch the wall break from four seats. Choose a camera to see what each rider saw.</p></div>
+<div class="numbers">
+<span><b id="speed" class="sun">81</b> km/h at impact</span>
+<span><b id="damage">250</b> damage</span>
+<span><b id="health">160</b> wall HP</span>
+</div>
+</section>
+<div id="seats" class="buttons" role="group" aria-label="Choose a rider"></div>
+<div id="frame">
+<div class="film grid" id="film">
+<video id="reel" muted playsinline preload="auto" poster="Motors/Convoy.jpg" aria-label="Four network camera captures, half speed, no sound"></video>
+<div class="titles" id="titles"></div>
+<div id="problem" hidden>Couldn’t load the replay. <a id="fallback" href="Motors/Convoy.mp4">Open the video</a>.</div>
+</div>
+</div>
+<div class="controls">
+<button id="toggle">Play</button>
+<button id="back" aria-label="Previous frame" title="Previous frame">◀</button>
+<button id="next" aria-label="Next frame" title="Next frame">▶</button>
+<input id="scrub" aria-label="Time from impact" type="range" min="0" max="314" step="1" value="0">
+<output id="clock">−3.25 s</output>
+<button id="pace" title="Playback speed">½×</button>
+<button id="expand" aria-label="Full screen" title="Full screen">⛶</button>
+</div>
+<div class="meta">
+<div class="buttons" id="marks" role="group" aria-label="Drive stage"></div>
+<div id="status" aria-live="polite"></div>
+</div>
+<footer>
+<div><a href="Cabin.html#twins/both/162">Steering and seat fit</a><a href="Motors/Wall.mp4">Slow and fast hits</a><a href="Boarding.html#4/2">Boarding light</a></div>
+<div><a href="Validation/Island/Convoy322.json">Match data</a><a id="download" href="Motors/Convoy.mp4">Open video ↗</a></div>
+</footer>
+<details>
+<summary>How to read this replay</summary>
+<p>Each tile is a separate Unreal game on the same Mac. Four automated players joined a match with 28 bots. Each started with a different Sabin skin in a temporary locker. The test placed the car and players on the snow. Boarding, braking and throttle used normal player controls. The host calculated damage and each client tested the wall’s collision independently.</p>
+<p>The winner kept their skin for the next match. The other three players drew from the Blender.</p>
+<p>Each connection added 24 ms of delay per direction, 6 ms of variation and 1% packet loss. The four recordings line up at the first frame where that client saw the exterior panel break. The clock shows real game time relative to this moment. The panel starts a match with 160 HP. The readout shows its health when the car hit it.</p>
+<p>Playback starts at half speed. The footage uses the nearest original frame from each client. Audio was disabled. Use <b>Space</b> to play or pause, the arrow keys to step one frame and <b>0</b> to <b>4</b> to change cameras. Press <b>F</b> for full screen.</p>
+</details>
+</main>
+<script>
+const data=/*TRIPS*/;
+const $=id=>document.getElementById(id),v=$('reel'),scrub=$('scrub');
+const phases=[['Boarded',.1,0],['Run-up',4.94,1.22],['Impact',data.contact+.19,data.contact],['Inside',data.contact+3.34,data.contact+1.62]];
+let ride=0,focusSeat=-1,rate=.5,active=-1,cursor=0;
+const names=['all','driver','front','left','right'];
+const trips=data.trips;
+const maxFrame=data.frames-1;
+scrub.max=maxFrame;
+const clamp=n=>Math.max(0,Math.min(maxFrame,Math.round(n)));
+function add(parent,label,click){
+ const button=document.createElement('button');
+ button.textContent=label;
+ button.onclick=click;
+ $(parent).append(button);
+ return button;
+}
+function select(section,n){
+ [...$(section).children].forEach((b,k)=>b.setAttribute('aria-pressed',k===n?'true':'false'));
+}
+function updateURL(){
+ const value='#'+(ride+1)+'/'+names[focusSeat+1]+'/'+cursor;
+ if(location.hash!==value)history.replaceState(null,'',value);
+}
+function tally(){
+ const trip=trips[ride],t=cursor/data.rate;
+ scrub.value=cursor;
+ const delta=(t-data.contact)/2;
+ $('clock').value=(delta<0?'−':delta>0?'+':'')+Math.abs(delta).toFixed(2)+' s';
+ const phase=phases.findLastIndex(p=>p[2]<=t);
+ if(phase===active)return;
+ active=phase;
+ const text=['Four riders aboard. The driver holds the brake.','The Rover accelerates toward the timber wall.',trip.damage+' damage breaks the '+trip.hp+' HP panel.','All four clients confirm the opening. Everyone stays seated.'];
+ $('status').textContent=text[phase];
+ select('marks',phase);
+}
+function seek(n,hold=true){
+ const playOn=!hold&&!v.paused;
+ if(hold)v.pause();
+ cursor=clamp(n);
+ if(v.readyState>=1)v.currentTime=cursor/data.rate;
+ tally();
+ updateURL();
+ if(playOn)v.play().catch(()=>{});
+}
+function focus(n){
+ focusSeat=n;
+ const all=n<0;
+ $('film').classList.toggle('grid',all);
+ Object.assign(v.style,{width:all?'100%':'200%',height:all?'100%':'200%',left:all?'0':-(n%2)*100+'%',top:all?'0':-Math.floor(n/2)*100+'%'});
+ select('seats',n+1);
+ updateURL();
+}
+function switchRide(n,seat=focusSeat,frame=cursor){
+ ride=n;
+ v.pause();
+ active=-1;
+ cursor=clamp(frame);
+ const trip=trips[n];
+ $('speed').textContent=Math.round(trip.kmh);
+ $('damage').textContent=trip.damage;
+ $('health').textContent=trip.hp;
+ select('rounds',n);
+ $('titles').replaceChildren();
+ $('seats').replaceChildren();
+ add('seats','All four',()=>focus(-1));
+ for(const person of trip.crew){
+   const b=add('seats','',()=>focus(person.seat));
+   const slot=document.createElement('span'),skin=document.createElement('small');
+   slot.textContent=person.label;
+   skin.textContent=person.name;
+   b.append(slot,skin);
+   const caption=document.createElement('span'),side=document.createElement('b');
+   side.textContent=person.label;
+   caption.append(side,person.name);
+   $('titles').append(caption);
+ }
+ $('problem').hidden=true;
+ const file='Motors/'+trip.name+'.mp4';
+ $('download').href=file;
+ $('fallback').href=file;
+ v.poster='Motors/'+trip.name+'.jpg';
+ v.src=file;
+ v.playbackRate=rate*2;
+ focus(seat);
+ tally();
+}
+for(const [n,trip] of trips.entries())add('rounds','Run '+(n+1),()=>switchRide(n));
+for(const [label,t] of phases)add('marks',label,()=>seek(t*data.rate));
+v.onloadedmetadata=()=>{
+ v.playbackRate=rate*2;
+ v.currentTime=cursor/data.rate;
+ if(Math.abs(v.duration*data.rate-data.frames)>.5)$('problem').hidden=false;
+};
+v.onplay=()=>{$('toggle').textContent='Pause';};
+v.onpause=()=>{$('toggle').textContent='Play';updateURL();};
+v.onerror=()=>{$('problem').hidden=false;};
+function draw(){
+ if(!v.paused&&!v.seeking){
+  cursor=clamp(v.currentTime*data.rate);
+  tally();
+ }
+ requestAnimationFrame(draw);
+}
+v.onended=()=>{cursor=maxFrame;tally();updateURL();};
+function toggle(){
+ if(!v.paused)return v.pause();
+ if(v.ended||cursor===maxFrame)seek(0);
+ v.play().catch(()=>{$('problem').hidden=false;});
+}
+function expand(){
+ if(document.fullscreenElement)document.exitFullscreen();
+ else if($('frame').requestFullscreen)$('frame').requestFullscreen().catch(()=>{});
+ else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();
+}
+$('toggle').onclick=v.onclick=toggle;
+$('expand').onclick=expand;
+$('back').onclick=()=>seek(cursor-1);
+$('next').onclick=()=>seek(cursor+1);
+$('pace').onclick=()=>{
+ rate=rate===.5?1:rate===1 ? .25 : .5;
+ v.playbackRate=2*rate;
+ $('pace').textContent=rate===1?'1×':rate===.5?'½×':'¼×';
+};
+scrub.oninput=()=>seek(+scrub.value);
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey)return;
+ if(e.code==='Space'&&e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible'))return;
+ if(e.code==='Space')toggle();
+ else if(e.key==='ArrowLeft'||e.key==='ArrowRight')seek(cursor+(e.key==='ArrowLeft'?-1:1));
+ else if(/^[0-4]$/.test(e.key))focus(Number(e.key)-1);
+ else if(e.key.toLowerCase()==='f')expand();
+ else return;
+ e.preventDefault();
+});
+const parts=location.hash.slice(1).split('/');
+switchRide(Math.min(trips.length-1,Math.max(0,Number.parseInt(parts[0],10)-1||0)),Math.max(-1,names.indexOf(parts[1])-1),Number.parseInt(parts[2],10)||0);
+draw();
+</script>
+</body>
+</html>

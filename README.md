@@ -1,0 +1,84 @@
+# PromptKnight
+
+Win the match and the character is yours. Lose a one-match trial and the skin goes into the Blender, where another player can draw it.
+
+[Website](https://promptknight.fun) · [Download for Apple silicon](https://promptknight.fun/download/mac) · [Skin studio](https://promptknight.fun/studio) · [Build from source](#build-from-source) · [Cricket study](Proof/Cricket.html)
+
+## First match
+
+Open **PromptKnight.app** on an Apple silicon Mac. The downloadable build is locally signed and has yet to be notarized. macOS may block it. The island, sounds and weapons are included. [A fresh locker](Proof/Validation/Archive.json) has **35 playable trials**. The Motion Lab adds five Meshy comparison rigs. No GPU server or editor is needed to play them.
+
+1. Choose a portrait with **A** and **D**. Try Sol the knight, Sumi the octopus, Dash the corgi, Kiko in the yellow school jacket or Kite the manta ray.
+2. Select **Play Solo** or press **Enter**. You have eight seconds to click your landing spot on the map. Steer the glider with **WASD**. Listen for the choir near a chest. Every building starts with at least one chest. Press **E** to open it, then **E** again near the weapon and its companion item. Keep moving toward the safe circle. You face 99 bots in Solo. Multiplayer supports up to eight people with bots filling the field to 32.
+3. Your first win in a trial makes that skin permanent. A later loss leaves an owned skin in your locker. Press **B** in the lobby to draw from the Blender. If the pool is empty, it can offer a random available trial.
+
+Tap **C** while running to slide. A steep descent carries you until the ground levels out. Press **Space** to jump out of the slide or hold it as you approach a ledge to pull yourself over. Hold **Shift** for a burst of speed. Use **E** beside a vehicle to take an open seat.
+
+[Sol, the knight with the crimson plume](Proof/Combat/Lobby.png), is the PromptKnight mascot. Open [**Motion Lab → Gear**](Proof/Combat/MotionLab.png) and select any of the five swatches under **Finish**. Drag to orbit the character and watch the gold catch the light. Previewing a weapon leaves your locker and inventory unchanged.
+
+Blue flashes mean the shield absorbed damage. Breaking the shield sends glass fragments outward. Red droplets mean the hit cost health. An eliminated player bursts into sparks and drops their weapons and remaining Nectar. Press **E** to collect a drop once it lands. The ammo display shows the rounds in the magazine followed by the reserve.
+
+Watch the [amber marks](Proof/Motors/Bearing.png) around your crosshair for distant gunfire. Collect another copy of a gun to improve its damage, accuracy and reload speed. Open **Settings → Video settings** to choose a window mode, resolution, render scale, frame cap and vertical sync. Enable **Show FPS** to check performance while you play. For a 5120 × 1440 display on an M2 Ultra, [start at 90% render scale](Docs/Play.md#video-settings).
+
+To try a full car by yourself, choose **Island practice**. Press **M**, then **B** to start a wall run. Press **E** to take the wheel, then hold **W**. The first run leads straight to a breakable wall at Beacon Hill. Three animated passengers ride along.
+
+[Controls, multiplayer and the Motion Lab](Docs/Play.md) · [Make your own character](Docs/Studio.md) · [Production target](Docs/Production.md)
+
+## Play together
+
+Choose **Multiplayer → Sign in or create account**. Match the game code in your browser. Add friends by username and invite up to three to [your party](Proof/Validation/Online/Party.png). Everyone picks a skin and readies up, then the leader starts the search. Up to eight people share a 32-fighter match. [Choose a landing site](Proof/Validation/Online/SquadDrop.png) together. Middle-click a location to put a numbered pin on the map and compass. Only your party sees it. [Online play and local rooms](Docs/Play.md#play-with-friends) · [Hosting and release checks](Docs/Online.md)
+
+## Create a skin
+
+Click **Describe a new skin**. Describe one original character and submit it. The studio detects anatomy automatically from the description and any reference image. For example, try “A lemon yellow pufferfish with teal spots, coral spines, green fins, one big tooth and a tilted sailor cap.” You can keep playing while the studio works.
+
+Sign in for the free queue or start in the [web studio](https://promptknight.fun/studio). You can use a reference image. Sabin builds and rigs a new TRELLIS.2 character, then solves motion from its own camera takes. Check **Multiplayer → My skins** for queue position and an estimate. The blue six-legged cricket took 40 min 34 s through the free queue, including an extra sculpt. The [green cricket study](Proof/Validation/Timing/Cricket/Comparison.json) used 42 parallel 480p clips from fal. Rapid checkout is limited to a Stripe test account. [Timing and costs](Docs/Production.md)
+
+## Inspect the work
+
+Open [Six legs in motion](Proof/Cricket.html) locally after cloning. Step through two six-legged characters, compare every gun class and check tracker drift against a source take. The [production clock](Proof/Production.html) lets you adjust the camera schedule. The [full film index](Docs/FilmRoom.md) also lists optional local captures that are excluded from Git.
+
+| Check | Evidence |
+| --- | --- |
+| Is a short tracker fit repeatable? | [Matched runs](Proof/Validation/Timing/Cricket/Training.json) and [video](Proof/Validation/Timing/Cricket/Training.mp4) |
+| How do different bodies take damage? | [Area measurements and damage multipliers](Proof/Validation/Balance.csv) |
+| What costs the most GPU time? | [Metal captures](Proof/Validation/Timing/GPU/Metal.json) |
+| Do two four-player parties share a match? | [Eight-client run](Proof/Validation/Online/Squads.json) and [squad map](Proof/Validation/Online/SquadsSharedMap.png) |
+| Does an update preserve progress? | [Clean install and upgrade](Proof/Validation/Archive.json) and [download verification](Proof/Validation/Online/Release.json) |
+
+## Build from source
+
+This is a new Unreal Engine 5.9 C++ project. The map starts on the engine Entry level. The game constructs Lantern Shoals at runtime. The Mac build uses the engine installation under `/Users/Shared/Epic Games/UE_5.9` or the directory given by `UE_ROOT`. Xcode and its Metal toolchain are needed to build.
+
+```sh
+bash Tools/ue.sh editor
+bash Tools/ue.sh play
+```
+
+The project retains `PromptsNight` as its internal module name.
+
+To package and verify the standalone app, run the following from the project root. Python 3 and Pillow are used by the archive checks.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install Pillow
+bash Tools/ue.sh shipping
+bash Tools/archive.sh Shipping
+.venv/bin/python Tools/check_app.py --assets
+```
+
+The archive step checks the arm64 executable, the game data, the absence of local generation credentials and the code signature. It keeps any previous archive in `Saved/PreviousBuilds`. Close the game before replacing the app. A fresh checkout contains the game content and production tools. The app itself is a local build output.
+
+The backend has a separate test suite. With Go 1.26.5 or newer, run `(cd Server && go test ./...)`. The normal suite uses temporary accounts, simulated payments and isolated storage. See [Online operations](Docs/Online.md) before enabling deployment tools.
+
+| Directory | Purpose |
+| --- | --- |
+| [Server](Server) | Go service, web studio, Sabin workers, Cloudflare delivery and operator utilities |
+| [Source/PromptsNight](Source/PromptsNight) | Runtime animation, hit testing, game rules, island, networking, sound and UI |
+| [Content/Wardrobe](Content/Wardrobe) | Playable bundles, sample registry, exposure profiles and comparison controls |
+| [Content/Forge](Content/Forge) | Mac client for a single local production request |
+| [Tools/Forge](Tools/Forge) | Studio tools for reconstruction, binding, two-view motion capture, fitting and export |
+| [Art/Rigs](Art/Rigs) and [Art/Live](Art/Live) | Editable glTF skin, animation and expression exports |
+| [Proof/Validation](Proof/Validation) | Machine-readable checks from the game, Blender and the production pipeline |
+
+The woodland source meshes came from the supplied Petalwake project. The import list is in [botany.sh](Tools/Art/botany.sh). The island layout, structures, effects, custom materials and gameplay are built here. [Font credits](Content/Credits/Type.txt) ship with the app.

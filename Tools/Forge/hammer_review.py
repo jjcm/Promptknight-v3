@@ -1,0 +1,151 @@
+"""Link a fitted, repeatable Tidebreaker performance to the finished surface.
+
+The reader may overlap with filming. Only this step selects a take and
+the selection must survive a second check after final skin weighting.
+"""
+from pathlib import Path
+import argparse
+import math
+import struct
+
+import courier
+import footage
+from footage import digest
+
+TAKES=('swing','swing_v1','swing_v2')
+
+
+def quality(info):
+    rows=info['strikes']
+    if len(rows) not in (1,2) or info['samples']!=61:return False
+    for row in rows:
+        if info.get('rig')=='radial':
+            wraps=row.get('wraps',[])
+            if len(wraps)!=2 or len({contact['arm'] for contact in wraps})!=2:return False
+            for contact in wraps:
+                # A raised sucker may compress against the metal. Keep a
+                # continuous grasp without burying a tentacle in the shaft.
+                if not (-1.55<=contact['nearest']<=contact['farthest']<=.50 and
+                        0<=contact['deep']<.005):return False
+        measured=(row['bell'][0],row['handle'][0],row['minFloor'],row['maxSlip'],
+                  row['maxJointStep'],row['loopDelta'],row['travel'],row['impact'])
+        if not all(math.isfinite(x) for x in measured):return False
+        if not (row['bell'][0]>0 and row['handle'][0]>=-.3 and row['badGrip']==0 and
+                row['minFloor']>1 and row['maxSlip']<1 and row['maxJointStep']<42 and
+                row['loopDelta']<.01 and row['travel']>130 and row['impact']>3):return False
+    return True
+
+
+def evidence(role,take):
+    if take not in TAKES:raise ValueError('Invalid mallet take')
+    src=Path('runs')/role
+    cue=src/'cues'/(take+'.json')
+    if footage.take_name(cue)['action']!='swing' or not footage.delivered(cue):
+        raise ValueError('Missing hammer rehearsal')
+    root=src/'clips'/take
+    cfg=courier.read(Path('assets')/role/'creature.json')
+    fit=courier.read(root/'fit.json')
+    tracking=courier.read(Path('tracking.json'))
+    film=digest(src/'films'/(take+'.mp4'))
+    if (fit['role']!=role or tracking['actor']!=role or fit['take']!=take or fit['action']!='swing'
+        or fit['film']!=film or fit['reader']!=tracking['model'] or fit['frames']!=124
+        or tracking['generator']!='TRELLIS.2'):
+        raise ValueError('Mismatched mallet actor, reader, or take')
+    return dict(role=role,take=take,film=film,motion=digest(root/'fit.npz'),
+                reader=fit['reader'],detections=digest(root/'det.npz'),cue=digest(cue),
+                reference=digest(src/'ref'/'mallet.npz'),photo=digest(src/'ref'/'mallet.png'),
+                surface=digest(Path(cfg['bind'])/'surface.npz'))
+
+
+def selected(role):
+    """Revalidate the chosen take without any numerical imports."""
+    src=Path('runs')/role
+    result=courier.read(src/'hammer.json')
+    info=result.get('selected')
+    if not info or not result.get('final') or not quality(info):raise ValueError('No approved mallet motion')
+    take=info['take']
+    for key,value in evidence(role,take).items():
+        if info.get(key)!=value:raise ValueError('Changed hammer source '+key)
+    folder=src/'clips'/take
+    pkt=folder/'swing.pnm'
+    if digest(pkt)!=info['performance']:raise ValueError('Changed hammer performance')
+    data=pkt.read_bytes()
+    tag,bones,swings,samples,size=struct.unpack_from('<4sIIIf',data)
+    if (tag!=b'MAL2' or not 1<=bones<=256 or swings!=len(info['strikes']) or samples!=info['samples']
+        or not .28<=size<=2.75 or len(data)<swings*samples*24):
+        raise ValueError('Malformed mallet channel')
+    return data,info
+
+
+def packed(role,folder):
+    """Check the fitted channel against the original footage and the exact export."""
+    import hashlib,json,zlib
+    packet,original=selected(role)
+    source=json.loads((Path('runs')/role/'hammer.json').read_bytes())
+    shipped=courier.read(folder/(role+'.mallet.json'))
+    record=shipped['selected']
+    if dict(shipped,selected=original)!=source:
+        raise ValueError("Hammer selection changed at export")
+    base=dict(record)
+    channel=base.pop('channel')
+    raw=(folder/(role+'.pns')).read_bytes()
+    payload=zlib.decompress(raw[8:])
+    start,length=channel['offset'],channel['bytes']
+    if start<0 or length<20 or start+length>len(payload) or len(payload)!=struct.unpack_from('<I',raw,4)[0]:
+        raise ValueError("Invalid mallet channel range")
+    performance=payload[start:start+length]
+    if hashlib.sha256(performance).hexdigest()!=base['performance']:
+        raise ValueError("Exported mallet channel does not match its receipt")
+    if original.get('rig')=='biped':
+        fit=base.pop('grip',{})
+        if fit.get('source')!=original['performance'] or fit.get('performance')!=base['performance']:
+            raise ValueError("Mallet refit has no matching recording")
+        if performance[:4]!=packet[:4] or performance[8:20]!=packet[8:20]:
+            raise ValueError("Mallet refit changed the take count, scale or samples")
+        for side in 'RL':
+            audit=fit[side]['surface']
+            if audit['empty'] or audit['contact']!=len(base['strikes'])*base['samples']:
+                raise ValueError("Incomplete mallet grip coverage")
+        base['performance']=fit['source']
+    if base!=original:raise ValueError("Mallet refit no longer matches the selected take")
+    return record
+
+
+def review(role,final=False):
+    import hammer_clear
+    import numpy as np
+    src=Path('runs')/role
+    good=[]
+    attempts=[]
+    for take in TAKES:
+        folder=src/'clips'/take
+        if not (folder/'fit.json').exists():continue
+        record=evidence(role,take)
+        with np.load(folder/'det.npz',allow_pickle=False) as data:
+            if any(str(data[k])!=record[k] for k in ('film','reader')):
+                raise ValueError('Mismatched source detections')
+        try:
+            info=hammer_clear.measure(role,take,180000,save=True)
+        except ValueError as error:
+            attempts.append(dict(take=take,reason=str(error)))
+            continue
+        if any(info[k]!=record[k] for k in ('role','take','motion','film')):
+            raise ValueError('Sources changed while solving mallet')
+        info.update(record)
+        ok=quality(info)
+        attempts.append(dict(take=take,clean=ok,count=len(info['strikes'])))
+        if ok:good.append(info)
+    best=max(good,default=None,key=lambda m:(len(m['strikes']),min(t['beat']['coverage'] for t in m['strikes'])))
+    result=dict(selected=best,count=len(best['strikes']) if best else 0,attempts=attempts,final=final)
+    courier.save(src/'hammer.json',result)
+    if final:selected(role)
+    return result
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser()
+    cli.add_argument('role')
+    cli.add_argument('--final',action='store_true')
+    args=cli.parse_args()
+    result=review(args.role,args.final)
+    print('Tidebreaker',result['count'],result['attempts'],flush=True)

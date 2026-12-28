@@ -1,0 +1,513 @@
+#include "NightPilot.h"
+#include "Components/PrimitiveComponent.h"
+#include "NightFighter.h"
+#include "NightBook.h"
+#include "NightOnline.h"
+#include "NightStage.h"
+#include "NightChecks.h"
+#include "NightIsland.h"
+#include "NightSupply.h"
+#include "NightForge.h"
+#include "NightHUD.h"
+#include "NightFX.h"
+#include "NightSound.h"
+#include "NightTreasure.h"
+#include "NightSquall.h"
+#include "Performer.h"
+#include "Kismet/GameplayStatics.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerState.h"
+#include "GameFramework/GameUserSettings.h"
+#include "GenericPlatform/GenericPlatformApplicationMisc.h"
+
+#if PLATFORM_MAC
+TSharedPtr<FNightCrewActivity> BeginNightCrewActivity();
+
+static bool NeedsCrewTiming(const ANightState* Match)
+{
+    if(!Match || Match->Roster.Num()<=1)return false;
+    switch(Match->Phase)
+    {
+        case ENightPhase::Room:
+            // The host's local controller can be idle while guests transfer.
+            // The shared roster tracks missing skins across all connections.
+            return Match->Roster.ContainsByPredicate([](const FNightSeat& Seat)
+            {
+                return !Seat.Arrived && !Seat.Skin.IsEmpty();
+            });
+        case ENightPhase::Countdown:
+        case ENightPhase::Drop:
+        case ENightPhase::Battle:
+            return true;
+        default:
+            return false;
+    }
+}
+#endif
+
+ANightPilot::ANightPilot()
+{
+    bAutoManageActiveCameraTarget=false;
+    PrimaryActorTick.bCanEverTick=true;
+    bShowMouseCursor=true;
+}
+bool ANightPilot::IsReview() const
+{
+    return NightChecks::Enabled() || FParse::Param(FCommandLine::Get(),TEXT("NightReview"));
+}
+void ANightPilot::BeginPlay()
+{
+    Super::BeginPlay();
+    if(!IsLocalController() || IsReview())return;
+    Book=GetGameInstance()->GetSubsystem<UNightBook>();
+    Forge=GetGameInstance()->GetSubsystem<UNightForge>();
+    Service=GetGameInstance()->GetSubsystem<UNightOnline>();
+    if(Book->Committed()){Book->Forfeit();if(Service)Service->ReportForfeit();}
+    if(!Book->Notice.IsEmpty()){Toast(Book->Notice,6);Book->Notice.Reset();}
+    DisplayOptions.LoadCounter();
+    AliasEdit=Book->Alias;
+    JoinIP=Book->LastHost;
+    Draft=Book->PendingText;
+    if(PlayerCameraManager)
+    {
+        PlayerCameraManager->ViewPitchMax=72;
+        PlayerCameraManager->ViewPitchMin=-82;
+    }
+    if(FApp::CanEverRender())Stage=GetWorld()->SpawnActor<ANightStage>(FVector(0,0,150000),FRotator::ZeroRotator);
+    if(GetNetMode()!=NM_Standalone)Screen=ENightScreen::Room;
+    MouseIsFree=false;
+    SetCursorMode(true);
+    UE_LOG(LogTemp,Display,TEXT("Night session. Role %d"),int(GetNetMode()));
+}
+void ANightPilot::EndPlay(const EEndPlayReason::Type ReasonForEnd)
+{
+#if PLATFORM_MAC
+    CrewActivity.Reset();
+#endif
+    if(Book && !IsReview() && IsLocalController())
+    {
+        if(Book->Committed()){Book->Forfeit();if(Service)Service->ReportForfeit();}
+        Book->Write();
+    }
+    DisplayOptions.Restore();
+    Super::EndPlay(ReasonForEnd);
+}
+void ANightPilot::ServerWarmed_Implementation(const FString& Ticket)
+{
+    if(auto* Match=StateOfPlay();Match && HasSeat && Match->Phase==ENightPhase::Countdown && Ticket==Match->Match)
+        Warmed=Ticket;
+}
+void ANightPilot::PlayerTick(float Dt)
+{
+    Super::PlayerTick(Dt);
+    if(DisplayOptions.Waiting() && DisplayOptions.Seconds()<=0)
+    {
+        DisplayOptions.Restore();
+        Toast(TEXT("Previous display restored."),2.f);
+    }
+    if(TravelTip)
+    {
+        const auto* Hero=Fighter();
+        if(!Hero || Hero->Ride || Hero->SlideProgress()>=0 || !InBattle() || Time()>=ToastEnd)
+        {
+            TravelTip=false;
+            ToastEnd=-10.f;
+        }
+    }
+    if(!IsLocalController() || !Book || IsReview())return;
+    auto* Match=StateOfPlay();
+#if PLATFORM_MAC
+    const bool Online=NeedsCrewTiming(Match) && GetNetMode()!=NM_Standalone;
+    if(Online && !CrewActivity)CrewActivity=BeginNightCrewActivity();
+    else if(!Online && CrewActivity)CrewActivity.Reset();
+#endif
+    if(!Match)return;
+    Service->Pump(*this);
+    GetWorld()->GetSubsystem<UNightSquall>()->Mix(*this,*Match,Dt);
+    GetWorld()->GetSubsystem<UNightSound>()->Mix(*this,*Match,Dt);
+    GetWorld()->GetSubsystem<UNightTreasure>()->Mix(*this,*Match,Dt);
+    PageAge+=Dt;
+    Decor+=Dt;
+    if(!Greeted && (HasAuthority() || PlayerState))
+    {
+        Handshake();
+        LastPlayerKey=Book->Selected;
+    }
+#if !UE_BUILD_SHIPPING
+    static const bool Survey=FString(FCommandLine::Get()).Contains(TEXT("-NightExercise=survey"));
+#endif
+    if(Match->Phase==ENightPhase::Room || Match->Phase==ENightPhase::Lobby)
+    {
+        static const bool FilmingLab=FParse::Param(FCommandLine::Get(),TEXT("NightFilm"));
+        // Survey cameras never show trial portraits. Avoid preparing the
+        // full gallery in the background during a renderer comparison.
+#if !UE_BUILD_SHIPPING
+        if(!FilmingLab && !Survey)
+#else
+        if(!FilmingLab)
+#endif
+        {
+            auto* Closet=GetWorld()->GetSubsystem<UWardrobe>();
+            TArray<FString> Current;
+            if(!ActiveSkin().IsEmpty())Current.Add(ActiveSkin());
+            if(Screen==ENightScreen::Studio)
+            {
+                FString Key=StudioKey;
+                Key.RemoveFromEnd(TEXT("_meshy"));
+                Current.AddUnique(Key);
+                if(UWardrobe::HasPair(Key))Current.AddUnique(Key+TEXT("_meshy"));
+            }
+            for(const auto& Seat:Match->Roster)
+                if(!Seat.Skin.IsEmpty())Current.AddUnique(Seat.Skin);
+            for(const auto& Key:UWardrobe::Starters())Current.AddUnique(Key);
+            Closet->Prime(Current);
+        }
+    }
+    else if(Match->Phase==ENightPhase::Countdown && !Match->Match.IsEmpty() && LastWarm!=Match->Match &&
+            Match->Field==(Match->Practice?1:(GetNetMode()==NM_Standalone?NightRules::SoloSize:NightRules::FieldSize)) && Match->Lineup.Num()==Match->Field)
+    {
+        if(WarmingFor!=Match->Match)
+        {
+            ClearSignals();
+            WarmingFor=Match->Match;
+            WarmFrames=0;
+            Arrival.Reset();
+            StageAge=0;
+        }
+        PreparedCount=GetWorld()->GetSubsystem<UWardrobe>()->Prime(Match->Lineup);
+        int InFormation=0;
+        for(TActorIterator<ANightFighter> It(GetWorld());It;++It)
+        {
+            if(It->User==Book->PlayerId)Arrival=*It;
+            if(It->InFormation())++InFormation;
+        }
+        if(InFormation==Match->Field && PreparedCount==Match->Field && Arrival.IsValid() &&
+           Match->Island && Match->Island->Ready() && Match->Island->Open)
+            ++WarmFrames;
+        else WarmFrames=0;
+        if(WarmFrames>=(FApp::CanEverRender()?7:1))
+        {
+            LastWarm=Match->Match;
+            UE_LOG(LogTemp,Display,TEXT("Night cast ready %d in %.3f s"),PreparedCount,Match->Elapsed());
+            ServerWarmed(LastWarm);
+        }
+    }
+    // Hold a ready package during deployment so the assignment cannot
+    // race a server reservation for the existing character.
+    if(Match->Phase!=ENightPhase::Countdown)Forge->Update(*Book,Dt);
+    if(Modal==ENightPopup::Production && !Forge->Busy())Popup(ENightPopup::None);
+    Forge->ShowTake(Modal==ENightPopup::Production,Dt);
+    if(!Forge->Delivered.IsEmpty())
+    {
+        GetWorld()->GetSubsystem<UNightSound>()->Play("Ready",.36f);
+        Toast(Book->Title(Forge->Delivered)+TEXT(" is ready in your locker."),6.f);
+        Forge->Delivered.Empty();
+        if(!Book->Committed())Draft.Reset();
+    }
+    if(NeedLobby && (Match->Phase==ENightPhase::Lobby || Match->Phase==ENightPhase::Room))
+    {
+        NeedLobby=false;
+        Handshake();
+        Menu(Match->InRoom()?ENightScreen::Room:ENightScreen::Play);
+    }
+    if(Match->InRoom() && Screen==ENightScreen::Play)Menu(ENightScreen::Room);
+    if(!Match->OnIsland() && Match->Phase!=ENightPhase::Countdown && Greeted && Book->Selected!=LastPlayerKey)
+    {
+        Handshake();
+        LastPlayerKey=Book->Selected;
+    }
+    if(Screen==ENightScreen::Field && Match->Phase==ENightPhase::Results && Position>0)
+        Menu(ENightScreen::Result);
+    if(Screen==ENightScreen::Field || Screen==ENightScreen::Result)
+    {
+        auto* Current=Fighter();
+        if((Position>1 || SquadWatching) && Current && Current->DownTime()>1.4f &&
+           (!Spectating.IsValid() || !(Spectating->Alive() || Spectating->Winner)))Watch(1);
+        if(Match->Phase==ENightPhase::Results && Position!=1 && !ShowingBurst() && Match->ChampionPawn())
+            Spectating=Match->ChampionPawn();
+        if(auto* CameraActor=Viewing())LookAt(CameraActor);
+        if(CanTravel())FieldControls(Dt);
+    }
+    if(GetNetMode()!=NM_Standalone)
+    {
+        SyncIn-=Dt;
+        if(SyncIn<0)
+        {
+            SyncIn=.33f;
+            SyncRoster();
+        }
+        if(!HasAuthority())Transfer(Dt);
+    }
+    Focus();
+#if !UE_BUILD_SHIPPING
+    // An offline recording already supplies the exact next frame.
+    // Replaying its previous pose once more would tick the props twice.
+    static const bool Recording=FParse::Param(FCommandLine::Get(),TEXT("NightFilm"));
+    if(!Survey && !Recording && PrintStyle<0)
+#endif
+        UpdateStage(Dt);
+#if !UE_BUILD_SHIPPING
+    Exercise(Dt);
+#endif
+}
+
+ANightFighter* ANightPilot::Fighter() const {return Cast<ANightFighter>(GetPawn());}
+ANightFighter* ANightPilot::Viewing() const
+{
+    if(Spectating.IsValid())return Spectating.Get();
+    return Fighter();
+}
+ANightState* ANightPilot::StateOfPlay() const {return GetWorld()?GetWorld()->GetGameState<ANightState>():nullptr;}
+float ANightPilot::Time() const {return GetWorld()?GetWorld()->GetTimeSeconds():0.f;}
+bool ANightPilot::InBattle() const
+{
+    return Screen==ENightScreen::Field || Screen==ENightScreen::Result;
+}
+bool ANightPilot::CanTravel() const
+{
+    return InBattle() && Position==0 && Fighter() && Fighter()->Alive() && Modal==ENightPopup::None;
+}
+bool ANightPilot::Playing() const {return !InputMap && CanTravel();}
+bool ANightPilot::IsHost() const {return HasAuthority() && IsLocalController();}
+bool ANightPilot::ReadyToStart() const
+{
+    if(!Book || Book->Selected.IsEmpty() || Book->Committed())return false;
+    auto* Match=StateOfPlay();
+    if(!Match || Match->OnIsland() || Match->Phase==ENightPhase::Countdown)return false;
+    if(Match->Phase==ENightPhase::Lobby)return true;
+    if(!Match->FindSeat(Book->PlayerId))return false;
+    if(IsHost())
+    {
+        for(auto& Row:Match->Roster)
+            if(!Row.Arrived || (!Row.Host && !Row.Ready))return false;
+    }
+    return true;
+}
+FString ANightPilot::ActiveSkin() const {return Book?Book->Selected:FString();}
+FString ANightPilot::ActorName() const {return Book?Book->SafeName():FString();}
+FString ANightPilot::SkinName() const {return !ActiveSkin().IsEmpty()?Book->Title(Book->Selected):TEXT("Draw a skin");}
+FString ANightPilot::Status() const
+{
+    const auto* S=Book?Book->Find(Book->Selected):nullptr;
+    if(!S)return TEXT("Blender");
+    return S->Kept()?TEXT("Yours to keep"):S->Right==ENightRight::Draw?TEXT("Blender draw"):TEXT("One-match trial");
+}
+
+void ANightPilot::LookAt(ANightFighter* To)
+{
+    if(To && GetViewTarget()!=To)SetViewTarget(To);
+}
+void ANightPilot::Watch(int By)
+{
+    if(Position==0 && !SquadWatching)return;
+    TArray<ANightFighter*> Live;
+    for(TActorIterator<ANightFighter> It(GetWorld());It;++It)
+        if(It->Alive() || It->Winner)
+        {
+            if(SquadWatching && (!StateOfPlay() || !StateOfPlay()->Squad(Book->PlayerId,It->User)))continue;
+            Live.Add(*It);
+        }
+    if(Live.IsEmpty()){Spectating.Reset();return;}
+    Live.Sort([](const ANightFighter& A,const ANightFighter& B){return A.User<B.User;});
+    int I=Live.Find(Viewing());
+    if(I<0)I=By<0?0:-1;
+    Spectating=Live[(I+By+Live.Num())%Live.Num()];
+    LookAt(Viewing());
+}
+void ANightPilot::UpdateStage(float Dt)
+{
+    if(!Stage)return;
+    auto* State=StateOfPlay();
+    if(State && State->Phase==ENightPhase::Countdown && Stage->Camera)
+    {
+        Stage->Show(false);
+        if(GetViewTarget()!=Stage->Camera)SetViewTarget(Stage->Camera);
+        // Follow the actual spawn corridor, finishing at the first gameplay
+        // projection. The staging camera shares no transform with the player.
+        StageAge+=FMath::Min(.067f,Dt);
+        const double Duration=NightRules::BoardingSeconds(State->Practice);
+        const double Travel=State->LaunchAt>0?Duration-State->UntilLaunch():0.;
+        const double Ahead=1.-FMath::SmoothStep(.03,Duration-.03,Travel);
+        auto* Lens=Stage->Camera->GetCameraComponent();
+        if(auto* F=Arrival.Get())
+        {
+            const FRotator Aim(-19,F->GetActorRotation().Yaw,0);
+            const FVector Finish=F->CameraPoint(Aim,0);
+            const FVector Offset(-4950.*Ahead,1710.*Ahead,3780.*Ahead);
+            const FVector Eye=Finish+FRotator(0,Aim.Yaw,0).RotateVector(Offset);
+            const FRotator Face(-19.-14.*Ahead,Aim.Yaw-9.*Ahead,-2.8*FMath::Sin(PI*Ahead));
+            Stage->Camera->SetActorLocationAndRotation(Eye,Face);
+        }
+        else Stage->Camera->SetActorLocationAndRotation(FVector(-8940,-5070,7400),FRotator(-33,24,0));
+        Lens->SetFieldOfView(91.-14.*Ahead);
+        Lens->PostProcessSettings.AutoExposureBias=-.65;
+        return;
+    }
+    if(StageAge>0 && Stage->Camera)
+    {
+        Stage->Camera->GetCameraComponent()->PostProcessSettings.AutoExposureBias=-.32;
+        StageAge=0;
+    }
+    bool Hide=InBattle() && State && State->OnIsland();
+    Stage->Show(!Hide);
+    if(!Hide)
+    {
+        if(Stage->Camera && GetViewTarget()!=Stage->Camera)SetViewTarget(Stage->Camera);
+        Stage->Exhibit(this,Dt);
+    }
+}
+void ANightPilot::ClientDeploy_Implementation(const FString& Ticket,const FString& Key,int32 Field)
+{
+    const auto* State=StateOfPlay();
+    const bool Tour=State && State->Practice && GetNetMode()==NM_Standalone && Field==1;
+    if(!Book || (!Tour && !Book->Reserve(Ticket,Key,Field)))
+    {
+        Toast(TEXT("The selected skin could not be entered."),5);
+        ServerLeave();
+        return;
+    }
+    MatchTicket=Tour?FString():Ticket;
+    LaunchLook=0.;
+    FollowDrop=!Tour;
+    // Autonomous proxies predict the initial glider descent immediately.
+    if(!HasAuthority())
+        if(auto* F=Fighter();F && F->Gliding)F->LaunchFromSky();
+    GetWorld()->GetSubsystem<UNightSound>()->Play(Tour?"Pick":"Launch",Tour?.32f:.535f);
+    ReviewKey=Key;
+    FieldSize=Field;
+    Position=Eliminations=DamageNumber=ShieldNumber=0;
+    HitTarget.Reset();
+    Spectating.Reset();
+    Watching=SquadWatching=false;
+    InputMap=false;
+    LastSpawn=Time();
+    PreviousControls=-1;
+    if(const auto* Own=Signals.Find(Book->PlayerId);Own && !Own->Chosen)
+    {
+        const auto* Seat=State?State->Roster.FindByPredicate([this](const FNightSeat& V){return V.User==Book->PlayerId;}):nullptr;
+        if(!Seat || !Seat->Team){HasMark=false;Signals.Remove(Book->PlayerId);}
+    }
+    Flash=HitTime=HurtTime=ShotTime=BreakTime=ResultTime=-10;
+    KillFlag=CriticalFlag=false;
+    Menu(ENightScreen::Field);
+    LookAt(Fighter());
+    UE_LOG(LogTemp,Display,TEXT("Night deployed with %s (%d in match)"),*Key,Field);
+}
+void ANightPilot::ClientSquadWatching_Implementation(const FString& Ticket)
+{
+    if(!Book || Ticket!=MatchTicket || MatchTicket.IsEmpty() || Position!=0)return;
+    SquadWatching=Watching=true;
+    InputMap=false;
+    Blur();
+    Toast(TEXT("Your squad is still in. Stay to share the result."),5.f);
+}
+void ANightPilot::ClientResult_Implementation(const FString& Ticket,int32 Place,int32 Field,int32 Takedowns,const FString& Responsible)
+{
+    if(!Book || MatchTicket.IsEmpty() || Ticket!=MatchTicket || Position!=0)return;
+    if(SquadWatching)
+    {
+        SquadWatching=false;
+        Watching=false;
+        if(Place==1 && StateOfPlay() && StateOfPlay()->ChampionPawn())Spectating=StateOfPlay()->ChampionPawn();
+    }
+    Reason=Responsible;
+    Position=Place;
+    ResultTime=Time();
+    FieldSize=Field;
+    Eliminations=Takedowns;
+    Book->Resolve(Ticket,Place,Field,Takedowns);
+    if(Service && Service->Matched() && !IsHost())ServerAckResult(Ticket);
+    Menu(ENightScreen::Result);
+    UE_LOG(LogTemp,Display,TEXT("Night result #%d of %d, %d tags. Wins %d Blender %d."),Place,Field,Takedowns,Book->Wins(),Book->Pool().Num());
+}
+void ANightPilot::ServerAckResult_Implementation(const FString& Ticket)
+{
+    if(auto* Match=StateOfPlay();Match && HasSeat && Ticket==Match->Match && !ActiveRound)
+        ConfirmedTicket=Ticket;
+}
+void ANightPilot::ClientResetField_Implementation()
+{
+    NeedLobby=true;
+    Spectating.Reset();
+    Watching=SquadWatching=false;
+    ClearSignals();
+    Position=Eliminations=0;
+    MatchTicket.Reset();
+    if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())FX->Clear();
+    Menu(GetNetMode()!=NM_Standalone?ENightScreen::Room:ENightScreen::Play);
+}
+
+void ANightPilot::ClientNotice_Implementation(const FString& Line)
+{
+    Toast(Line);
+}
+void ANightPilot::ClientPickup_Implementation(const FString& Line,bool Legendary)
+{
+    GetWorld()->GetSubsystem<UNightSound>()->Play(Legendary?"GoldRise":"Pick",Legendary?.31f:.244f);
+    Toast(Line);
+}
+void ANightPilot::ClientHurt_Implementation(FVector_NetQuantize From,float Amount){Hurt(From,Amount);}
+void ANightPilot::ClientHit_Implementation(ANightFighter* Target,uint8 Blocked,uint8 Lost,bool Crit,bool Confirmed,bool Broken)
+{
+    // Rapid fire may cross the shield boundary or jump to the next
+    // opponent. Never merge one player's shield with another's health.
+    const bool Same=Target && HitTarget.Get()==Target;
+    if(!Same)BreakTime=-20.f;
+    if(!Same || Time()-HitTime>=.39f)DamageNumber=ShieldNumber=0;
+    HitTarget=Target;
+    DamageNumber+=Lost;
+    ShieldNumber+=Blocked;
+    if(Confirmed || Time()-HitTime>.052f)
+        GetWorld()->GetSubsystem<UNightSound>()->Play(Confirmed?"Down":Crit?"Crit":"Tag",Confirmed?.342f:Crit?.279f:.216f);
+    HitTime=Time();
+    if(Broken)BreakTime=HitTime;
+    KillFlag=Confirmed;
+    CriticalFlag=Crit;
+}
+void ANightPilot::Hurt(FVector From,float Damage)
+{
+    if(!Fighter())return;
+    FVector Offset=From-Fighter()->GetActorLocation();
+    if(Time()-HurtTime>.15f)
+        GetWorld()->GetSubsystem<UNightSound>()->Play("UnderFire",FMath::Clamp(.18f+Damage*.0031f,.18f,.415f));
+    HurtTime=Time();
+    DamageAngle=Offset.SizeSquared()<10?1000:Offset.Rotation().Yaw;
+}
+void ANightPilot::ReportShot(ANightFighter* Source)
+{
+    auto* Listen=Viewing();
+    if(!InBattle() || !Listen || !Source)return;
+    if(Hearing.Get()!=Listen)
+    {
+        Hearing=Listen;
+        Gunfire.Bursts.Reset();
+    }
+    if(Source!=Listen)
+    {
+        Gunfire.Hear(Source->LastMuzzle-Listen->GetActorLocation(),Time());
+        return;
+    }
+    ShotTime=Time();
+    if(Source!=Fighter())return;
+    float Kick=NightRules::Gun(Source->Gun).Kick*(Source->IsAiming?.53f:1.f);
+    RecoilVelocity.Pitch+=Kick*13.f;
+    RecoilVelocity.Yaw+=Kick*FMath::FRandRange(-4.f,4.f);
+}
+
+void ANightPilot::UpdateHiddenComponents(const FVector& Location,TSet<FPrimitiveComponentId>& Hidden)
+{
+    Super::UpdateHiddenComponents(Location,Hidden);
+    ANightFighter* Target=Cast<ANightFighter>(GetViewTarget());
+    if(!Target || !Target->Alive())return;
+    // Never carry a one-frame near clip through a vault or an unzoom.
+    // The arm already checks this frame's actual posed skin.
+    if(!Target->HidesWearer(Location,Target->Sight()))return;
+    TInlineComponentArray<UPrimitiveComponent*> Parts;
+    Target->GetComponents(Parts);
+    for(auto* Component:Parts)
+        if(Component && Component->IsRegistered())Hidden.Add(Component->GetPrimitiveSceneId());
+}

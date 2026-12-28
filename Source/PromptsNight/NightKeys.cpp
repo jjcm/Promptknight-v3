@@ -1,0 +1,1117 @@
+#include "NightPilot.h"
+#include "NightMode.h"
+#include "NightDestinations.h"
+#include "NightTravelLab.h"
+#include "NightFracture.h"
+#include "NightIsland.h"
+#include "NightAnimator.h"
+#include "NightChest.h"
+#include "NightBuggy.h"
+#include "NightFighter.h"
+#include "NightBook.h"
+#include "NightOnline.h"
+#include "NightHUD.h"
+#include "NightSound.h"
+#include "NightForge.h"
+#include "NightSupply.h"
+#include "NightUse.h"
+#include "Performer.h"
+#include "NightStage.h"
+#include "Engine/World.h"
+#include "HAL/PlatformApplicationMisc.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "InputKeyEventArgs.h"
+#include "InputCoreTypes.h"
+
+namespace NightKeys
+{
+    static const FKey Digits[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight};
+    static_assert(UE_ARRAY_COUNT(Digits)==NightDestinations::FortCount);
+    static int GetDigit(const FKey& Key,int Count=5)
+    {
+        for(int I=0;I<Count;++I)if(Key==Digits[I])return I;
+        return -1;
+    }
+    int Limit(ENightEdit Field)
+    {
+        return (Field==ENightEdit::Name || Field==ENightEdit::Friend)?18:(Field==ENightEdit::Address?22:240);
+    }
+}
+
+void ANightPilot::ServerWheel_Implementation(uint8 Buttons,uint16 Ticket,uint16 Sequence)
+{
+    auto* F=Fighter();
+    if(!F || !F->Alive() || !IsValid(F->Ride) || F->Ride->Driver!=F || Ticket!=F->DriveTicket)return;
+    // A delayed throttle packet must not cancel a newer brake, or control
+    // the next car after a rapid exit and re-entry. Allow sequence wrap.
+    if(Ticket==ReceivedTicket && int16(Sequence-ReceivedSequence)<=0)return;
+    ReceivedTicket=Ticket;
+    ReceivedSequence=Sequence;
+    F->Ride->SetPedals(Buttons);
+}
+void ANightPilot::ServerControls_Implementation(bool Aim,bool Sprint,bool Walk,bool CrouchKey)
+{
+    if(auto* F=Fighter())F->SetControls(Aim,Sprint,Walk,CrouchKey);
+}
+void ANightPilot::ServerAttack_Implementation(bool Pressed)
+{
+    if(auto* F=Fighter())F->Trigger(Pressed);
+}
+void ANightPilot::Interact()
+{
+    // Choose the verb from the seat the player can actually see. Both
+    // requests are reliable, but a second press can beat replication of
+    // the first one. It must never turn an entry into an immediate exit.
+    const auto* F=Fighter();
+    if(!F || !F->Alive())return;
+    if(IsValid(F->Ride))ServerAction(NightKeys::ExitRide,F->DriveTicket);
+    else ServerAction(NightKeys::Take,0);
+}
+
+void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
+{
+    auto* F=Fighter();
+    if(!F || !F->Alive())return;
+    if(Action==NightKeys::ExitRide)
+    {
+        // Reuse the ticket that protects steering. An old exit cannot
+        // evict this player from their next ride or open nearby loot.
+        if(IsValid(F->Ride) && Value>0 && Value==F->DriveTicket)
+            F->Ride->LeaveRider(*F);
+        return;
+    }
+    if(IsValid(F->Ride) || F->HandsBusy())return;
+    switch(Action)
+    {
+        case NightKeys::Take:
+            if(const FNightUse Use(*F);Use.Chest)Use.Chest->Open(F);
+            else if(Use.Car)Use.Car->Board(*F);
+            else if(Use.Item)F->Pickup(Use.Item);
+            break;
+        case NightKeys::Cycle:F->Cycle(Value);break;
+        case NightKeys::Mallet:F->SelectTool(Value!=0);break;
+        case NightKeys::Swing:F->Swing();break;
+        case NightKeys::Reload:F->Reload();break;
+        case NightKeys::Restore:F->Heal();break;
+    }
+}
+void ANightPilot::SetGun(int Slot)
+{
+    if(Playing())ServerAction(NightKeys::Cycle,Slot);
+    else if(Screen==ENightScreen::Studio)
+    {
+        if(StudioClip==TEXT("swing"))Frozen=false;
+        InspectGun=StudioGun=FMath::Clamp(Slot,0,4);
+        if(StudioGroup==3)
+        {
+            if(StudioClip==TEXT("slide_hammer"))StudioClip=TEXT("slide");
+            else if(StudioClip!=TEXT("slide"))Invoke(TEXT("clip.slide"));
+            return;
+        }
+        if(StudioClip!=TEXT("drive"))
+        {
+            int32 Underscore;
+            FString Prefix;
+            if(StudioClip.FindLastChar('_',Underscore))Prefix=StudioClip.Left(Underscore+1);
+            if(!Prefix.IsEmpty() && !(Prefix==TEXT("ready_") || Prefix==TEXT("aim_") || Prefix==TEXT("carry_") ||
+                Prefix==TEXT("reload_") || Prefix==TEXT("fire_")))Prefix.Reset();
+            if(StudioClip==TEXT("reload"))Prefix=TEXT("reload_");
+            StudioClip=Prefix==TEXT("reload_") && StudioGun==2?
+                FString(TEXT("reload")):Prefix+NightRules::GunKey(StudioGun);
+            StudioTime=0;
+            StudioGroup=1;
+        }
+    }
+}
+void ANightPilot::FieldControls(float Dt)
+{
+    auto* F=Fighter();
+    if(!F || !CanTravel())return;
+    if(IsValid(F->Ride))
+    {
+        F->FollowSlide(GetControlRotation(),Dt,true);
+        const auto Down=[&](FKey Key){return HeldKeys.Contains(Key);};
+        const uint8 Keys=(Down(EKeys::W)?ANightBuggy::Gas:0)|(Down(EKeys::S)?ANightBuggy::Back:0)|
+            (Down(EKeys::A)?ANightBuggy::Left:0)|(Down(EKeys::D)?ANightBuggy::Right:0)|(Down(EKeys::SpaceBar)?ANightBuggy::Brake:0);
+        PedalTimer-=Dt;
+        const bool Driving=F->Ride->Driver==F;
+        if(Driving && (Keys!=LastPedals || PedalTimer<=0))
+        {
+            LastPedals=Keys;
+            PedalTimer=.052f;
+            if(!HasAuthority())F->Ride->SetPedals(Keys);
+            ServerWheel(Keys,F->DriveTicket,++DriveSequence);
+        }
+        PreviousControls=-1;
+        FRotator R=GetControlRotation();
+        if(!AimOffset.IsNearlyZero())LookTime=1.27f;
+        LookTime-=Dt;
+        const float Gain=Book->Sensitivity*.136f;
+        R.Yaw+=AimOffset.X*Gain;
+        R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+AimOffset.Y*Gain*(Book->Invert?-1.:1.),-49.,16.);
+        R.Roll=0;
+        if(Driving && LookTime<=0 && (FMath::Abs(F->Ride->Speed())>88.f || LastPedals==0))
+        {
+            const double Rear=F->Ride->Speed()<-235.f?180.:0.;
+            // Clear the back row on a full Rover. Mouse look still wins
+            // immediately and the spring takes over when input settles.
+            const double Pitch=F->Ride->Seats()==4 && F->Ride->Aboard()>=3?-21.:-12.;
+            R=FMath::RInterpTo(R,FRotator(Pitch,F->Ride->GetActorRotation().Yaw+Rear,0),Dt,4.7f);
+        }
+        SetControlRotation(R);
+        AimOffset=FVector2D::ZeroVector;
+        return;
+    }
+    LastPedals=255;
+    bool Aim=!InputMap && HeldKeys.Contains(EKeys::RightMouseButton);
+    F->Travel()->Reach=HeldKeys.Contains(EKeys::SpaceBar) && !F->Gliding;
+    bool Walk=HeldKeys.Contains(EKeys::LeftAlt);
+    bool Sprint=HeldKeys.Contains(EKeys::LeftShift);
+    bool Crouching=HeldKeys.Contains(EKeys::C) || HeldKeys.Contains(EKeys::LeftControl);
+    int Bits=int(Aim)+2*int(Sprint)+4*int(Walk)+8*int(Crouching);
+    if(Bits!=PreviousControls)
+    {
+        PreviousControls=Bits;
+        F->SetControls(Aim,Sprint,Walk,Crouching);
+        ServerControls(Aim,Sprint,Walk,Crouching);
+    }
+    FRotator R=GetControlRotation();
+    // Only ease an untouched view toward the horizon. Looking around
+    // hands pitch control to the player for the rest of this flight.
+    if(FollowDrop)
+    {
+        if(!F->Gliding || !AimOffset.IsNearlyZero(.01))FollowDrop=false;
+        else
+        {
+            if(LaunchLook==0.)LaunchLook=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch),-55.,-30.);
+            const FVector At=F->GetActorLocation();
+            const double Above=At.Z-FMath::Max(0.,ANightIsland::Height(At.X,At.Y));
+            const double Sightline=FMath::Lerp(-15.,LaunchLook,FMath::SmoothStep(425.,11000.,Above));
+            R.Pitch=FMath::FInterpTo(FRotator::NormalizeAxis(R.Pitch),Sightline,double(Dt),6.);
+        }
+    }
+    float Lens=1.f-F->LocalZoom*(F->Gun==NightRules::Sniper?.72f:.36f);
+    float Gain=Lens*Book->Sensitivity*.125f;
+    R.Yaw+=AimOffset.X*Gain+RecoilVelocity.Yaw*Dt;
+    R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+AimOffset.Y*Gain*(Book->Invert?-1.:1.)+RecoilVelocity.Pitch*Dt,-82.,72.);
+    R.Pitch=F->FollowSlide(R,Dt,!Book->FollowSlope || Aim || HeldKeys.Contains(EKeys::LeftMouseButton) ||
+        FMath::Abs(AimOffset.Y)>.01 || FMath::Abs(RecoilVelocity.Pitch)>.05);
+    R.Roll=0;
+    AimOffset=FVector2D::ZeroVector;
+    RecoilVelocity*=FMath::Exp(-22.f*Dt);
+    SetControlRotation(R);
+    R.Pitch=0;
+    F->FaceRotation(R,Dt);
+    const float X=int(HeldKeys.Contains(EKeys::W))-int(HeldKeys.Contains(EKeys::S));
+    const float Y=int(HeldKeys.Contains(EKeys::D))-int(HeldKeys.Contains(EKeys::A));
+    if(X || Y)F->AddMovementInput(R.RotateVector(FVector(X,Y,0).GetSafeNormal()));
+}
+bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
+{
+    if(!Book || IsReview() || !IsLocalController())return Super::InputKey(Params);
+    const FKey& K=Params.Key;
+    if(Params.Event==IE_Axis)
+    {
+        if((K==EKeys::MouseX || K==EKeys::MouseY) && Playing())
+        {
+            if(K==EKeys::MouseX)AimOffset.X+=Params.AmountDepressed;
+            else AimOffset.Y+=Params.AmountDepressed;
+            return true;
+        }
+        return Super::InputKey(Params);
+    }
+    if(Params.Event==IE_Released)
+    {
+        HeldKeys.Remove(K);
+        if(K==EKeys::LeftMouseButton)
+        {
+            if(InBattle() && Fighter())ServerAttack(false);
+            Pointer(false);
+        }
+        if(K==EKeys::SpaceBar && Fighter()){Fighter()->Travel()->Reach=false; Fighter()->StopJumping();}
+        if(K==EKeys::MiddleMouseButton && PointerFree)Pointer(false);
+        if(K==EKeys::Tab && TabMap){InputMap=false;TabMap=false;}
+        return Super::InputKey(Params);
+    }
+    if(Params.Event!=IE_Pressed && Params.Event!=IE_Repeat && Params.Event!=IE_DoubleClick)return Super::InputKey(Params);
+    bool Repeated=Params.Event==IE_Repeat;
+    HeldKeys.Add(K);
+    if(Editing!=ENightEdit::None && !K.IsMouseButton())
+    {
+        bool Ctrl=HeldKeys.Contains(EKeys::LeftCommand) || HeldKeys.Contains(EKeys::RightCommand) ||
+                  HeldKeys.Contains(EKeys::LeftControl) || HeldKeys.Contains(EKeys::RightControl);
+        auto& Value=InputText();
+        if(K==EKeys::Escape)
+        {
+            if(Modal==ENightPopup::Name || Modal==ENightPopup::Prompt)Popup(ENightPopup::None);
+            else Edit(ENightEdit::None);
+        }
+        else if(K==EKeys::Enter && !Repeated)
+        {
+            if(Editing==ENightEdit::Address)Connect(false);
+            else if(Editing==ENightEdit::Name)Invoke(TEXT("savename"));
+            else if(Editing==ENightEdit::Friend)Invoke(TEXT("net.add"));
+            else Prompt();
+        }
+        else if(K==EKeys::BackSpace || K==EKeys::Delete)
+        {
+            if(SelectingAll)Value.Reset();
+            else if(!Value.IsEmpty())
+            {
+                int N=Value.Len();
+                bool Pair=N>=2 && Value[N-1]>=0xdc00 && Value[N-1]<=0xdfff &&
+                          Value[N-2]>=0xd800 && Value[N-2]<=0xdbff;
+                Value.LeftChopInline(Pair?2:1,EAllowShrinking::No);
+            }
+            SelectingAll=false;
+        }
+        else if(Ctrl && K==EKeys::A)SelectingAll=true;
+        else if(Ctrl && K==EKeys::V && !Repeated)
+        {
+            FString Clip;
+            FPlatformApplicationMisc::ClipboardPaste(Clip);
+            if(SelectingAll)Value.Reset();
+            Value=UNightBook::Clean(Value+Clip,NightKeys::Limit(Editing));
+            SelectingAll=false;
+        }
+        else if(Ctrl && (K==EKeys::C || K==EKeys::X) && SelectingAll)
+        {
+            FPlatformApplicationMisc::ClipboardCopy(*Value);
+            if(K==EKeys::X)Value.Reset();
+        }
+        return true;
+    }
+    if(Modal==ENightPopup::Production && Forge->Screening && Forge->Take)
+    {
+        if(K==EKeys::Left || K==EKeys::Right)
+        {
+            Invoke(K==EKeys::Left?TEXT("prevframe"):TEXT("nextframe"));
+            return true;
+        }
+        if(K==EKeys::Home || K==EKeys::End){Forge->Seek(K==EKeys::End?Forge->Frames()-1:0);return true;}
+    }
+    if(Repeated)return true;
+    if(const auto* Round=StateOfPlay();Round && Round->Phase==ENightPhase::Countdown)
+    {
+        if(Round->LaunchAt>0 && !Round->Practice)
+        {
+            if(K==EKeys::LeftMouseButton)Pointer(true);
+            if(K==EKeys::MiddleMouseButton && PointerFree)PointerPress(true);
+            if(K==EKeys::RightMouseButton)Signal(FVector2D::ZeroVector,true);
+        }
+        return true;
+    }
+    if(K==EKeys::MiddleMouseButton && Modal==ENightPopup::None && Screen==ENightScreen::Field)
+    {
+        if(InputMap && PointerFree)PointerPress(true);
+        else if(Playing())PingSight();
+        return true;
+    }
+    if(K==EKeys::LeftMouseButton)
+    {
+        if(Playing())ServerAttack(true);
+        else Pointer(true);
+        return true;
+    }
+    if(K==EKeys::Escape)
+    {
+        Invoke(TEXT("back"));
+        return true;
+    }
+    if(Modal!=ENightPopup::None)
+    {
+        if(Modal==ENightPopup::Depart && K==EKeys::Enter)Invoke(TEXT("quitround"));
+        if(Modal==ENightPopup::Production && Forge->Studying)
+        {
+            if(K==EKeys::SpaceBar)Invoke(TEXT("spin"));
+            if(K==EKeys::MouseScrollUp)Forge->Zoom=FMath::Min(1.88f,Forge->Zoom*1.087f);
+            if(K==EKeys::MouseScrollDown)Forge->Zoom=FMath::Max(.75f,Forge->Zoom/1.087f);
+            if(K==EKeys::R)Invoke(TEXT("resetfit"));
+            if(K==EKeys::H)Forge->StudyStyle=Forge->StudyStyle==2?0:2;
+            if(K==EKeys::B)Forge->StudyStyle=Forge->StudyStyle==1?0:1;
+            if(K==EKeys::Left || K==EKeys::Right)
+            {
+                Forge->Orbiting=false;
+                Forge->Turn+=K==EKeys::Left?-15.f:15.f;
+            }
+            return true;
+        }
+        if(Modal==ENightPopup::Production && Forge->Take)
+        {
+            if(K==EKeys::SpaceBar)Invoke(TEXT("footage"));
+            if(K==EKeys::Enter)Invoke(Forge->Screening?TEXT("back"):TEXT("watchtake"));
+            if(Forge->Screening)return true;
+            if(K==EKeys::Left || K==EKeys::Right)
+                Forge->Camera=(Forge->Camera+(K==EKeys::Right?1:2))%3;
+        }
+        return true;
+    }
+    if(K==EKeys::F1){Popup(ENightPopup::Help);return true;}
+    int Wheel=K==EKeys::MouseScrollUp?1:K==EKeys::MouseScrollDown?-1:0;
+    int Digit=NightKeys::GetDigit(K);
+    if(Screen==ENightScreen::Field)
+    {
+        if(K==EKeys::M || K==EKeys::Tab)
+        {
+            TabMap=K==EKeys::Tab;
+            InputMap=!InputMap;
+            if(InputMap)
+            {
+                // Keep the course and pace. Never carry a held trigger into
+                // the chart, or treat a chart click as a shot on return.
+                const auto Before=HeldKeys;
+                Blur();
+                for(const FKey& Move:{EKeys::W,EKeys::A,EKeys::S,EKeys::D,EKeys::LeftShift,EKeys::LeftAlt,EKeys::LeftControl,EKeys::C})
+                    if(Before.Contains(Move))HeldKeys.Add(Move);
+            }
+            Focus();
+        }
+        if(InputMap)
+        {
+            if(const auto* Round=StateOfPlay();Round && Round->Practice && !Repeated)
+            {
+                const int Fort=NightKeys::GetDigit(K,NightDestinations::FortCount);
+                if(Fort>=0)Invoke(FString::Printf(TEXT("fort.%d"),Fort));
+                else if(K==EKeys::Nine)Invoke(TEXT("pass_up"));
+                else if(K==EKeys::Zero)Invoke(TEXT("pass_down"));
+                else if(K==EKeys::B)Invoke(TEXT("wall_run"));
+            }
+            return true;
+        }
+        if(Watching)
+        {
+            if(Wheel || K==EKeys::Right || K==EKeys::Left || K==EKeys::SpaceBar)Watch(K==EKeys::Left || Wheel<0?-1:1);
+            return true;
+        }
+        if(!Playing())return true;
+        if(K==EKeys::E && !Repeated){Interact();return true;}
+        if(IsValid(Fighter()->Ride))return true;
+        if(Digit>=0)SetGun(Digit);
+        if((K==EKeys::X || K==EKeys::Zero) && !Repeated)ServerAction(NightKeys::Mallet,!Fighter()->Mallet);
+        if(K==EKeys::V && !Repeated)ServerAction(NightKeys::Swing,0);
+        if(Wheel || K==EKeys::Q)
+        {
+            auto* F=Fighter();
+            if(F->Mallet){SetGun(F->Gun);return true;}
+            for(int J=1;J<=4;++J)
+            {
+                int Index=(F->Gun+(Wheel>0?-J:J)+5)%5;
+                if(F->Gear.IsValidIndex(Index) && F->Gear[Index].Equipped){SetGun(Index);break;}
+            }
+        }
+        if(K==EKeys::SpaceBar && !Fighter()->Gliding){Fighter()->Travel()->Reach=true; Fighter()->Jump();}
+        if(K==EKeys::R)ServerAction(NightKeys::Reload,0);
+        if(K==EKeys::F || K==EKeys::H)ServerAction(NightKeys::Restore,0);
+        return true;
+    }
+    if(Screen==ENightScreen::Studio && Digit>=0){SetGun(Digit);return true;}
+    Navigation(K);
+    return Super::InputKey(Params) || K.IsValid();
+}
+
+void ANightPilot::FlushPressedKeys()
+{
+    Super::FlushPressedKeys();
+    Blur();
+}
+void ANightPilot::Blur()
+{
+    HeldKeys.Reset();
+    AimOffset=FVector2D::ZeroVector;
+    RecoilVelocity=FRotator::ZeroRotator;
+    PreviousControls=-1;
+    MouseHold=false;
+    Drag.Reset();
+    if(IsLocalController() && Book && Fighter() && Fighter()->Alive())
+    {
+        ServerAttack(false);
+        if(Fighter()->Ride && Fighter()->Ride->Driver==Fighter())ServerWheel(ANightBuggy::Brake,Fighter()->DriveTicket,++DriveSequence);
+        ServerControls(false,false,false,false);
+        Fighter()->Release();
+    }
+}
+bool ANightPilot::Text(TCHAR Ch)
+{
+    if(!Book || Editing==ENightEdit::None)return false;
+    if(Ch<32 || Ch==127 || (Ch>=0xf700 && Ch<=0xf8ff) || HeldKeys.Contains(EKeys::LeftCommand) || HeldKeys.Contains(EKeys::LeftControl))return true;
+    auto& Value=InputText();
+    if(SelectingAll)Value.Reset();
+    if(Value.Len()<NightKeys::Limit(Editing))Value.AppendChar(Ch);
+    SelectingAll=false;
+    return true;
+}
+FString& ANightPilot::InputText()
+{
+    switch(Editing)
+    {
+        case ENightEdit::Address:return JoinIP;
+        case ENightEdit::Name:return AliasEdit;
+        case ENightEdit::Friend:return Service->FriendName;
+        default:return Draft;
+    }
+}
+
+EMouseCursor::Type ANightPilot::GetMouseCursor() const
+{
+    // Use the platform cursor so the tip never trails the pointer by a
+    // rendered frame. All three drawings share one click point.
+    if(!PointerFree || !ShouldShowMouseCursor())return EMouseCursor::None;
+    if(MouseHold && !Drag.IsEmpty())return EMouseCursor::GrabHandClosed;
+    return Hovered.IsEmpty()?EMouseCursor::Default:EMouseCursor::Hand;
+}
+
+void ANightPilot::SetCursorMode(bool Free)
+{
+    PointerFree=Free;
+    if(MouseIsFree==Free)return;
+    MouseIsFree=Free;
+    if(FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen")))
+    {
+        bShowMouseCursor=false;
+        return;
+    }
+    bShowMouseCursor=Free;
+    if(Free)
+    {
+        FInputModeGameAndUI Mode;
+        Mode.SetHideCursorDuringCapture(false);
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        SetInputMode(Mode);
+    }
+    else
+    {
+        FInputModeGameOnly Mode;
+        Mode.SetConsumeCaptureMouseDown(false);
+        SetInputMode(Mode);
+    }
+}
+void ANightPilot::Focus()
+{
+    SetCursorMode(Screen!=ENightScreen::Field || InputMap || Modal!=ENightPopup::None);
+    if(!PointerFree)return;
+    float MX,MY;
+    if(!GetMousePosition(MX,MY))return;
+    FVector2D At(MX,MY),UV;
+    auto* H=Cast<ANightHUD>(GetHUD());
+    Hovered=H?H->Target(At,&UV):FString();
+    if(MouseHold && !Drag.IsEmpty())
+    {
+        FVector2D Delta=At-LastMouse;
+        if(Drag==TEXT("orbitfit") && Forge->Studying)
+        {
+            Forge->Orbiting=false;
+            Forge->Turn=FMath::UnwindDegrees(Forge->Turn+float(Delta.X*.36));
+            Forge->Elevation=FMath::Clamp(Forge->Elevation+float(Delta.Y*.25),.75f,68.f);
+        }
+        else if(Drag==TEXT("rotate"))
+        {
+            Orbit+=Delta.X*.35;
+            Tilt=FMath::Clamp(Tilt+float(Delta.Y*.23),1.f,58.f);
+        }
+        else if((Drag==TEXT("scrub") || Drag==TEXT("takebar")) && H)
+        {
+            for(auto& Item:H->Buttons)if(Item.Name==Drag)
+            {
+                float U=(At.X-Item.Lo.X)/(Item.Hi.X-Item.Lo.X);
+                if(Drag==TEXT("takebar"))Forge->Seek(FMath::RoundToInt(FMath::Clamp(U,0.f,1.f)*(Forge->Frames()-1)));
+                else Scrub(FMath::Clamp(U,0.f,1.f));
+            }
+        }
+        else if(Drag.StartsWith(TEXT("level.")) && H)
+        {
+            for(auto& Item:H->Buttons)if(Item.Name==Drag)
+            {
+                float U=FMath::Clamp(float((At.X-Item.Lo.X)/(Item.Hi.X-Item.Lo.X)),0.f,1.f);
+                if(Drag==TEXT("level.mouse"))Book->Sensitivity=.15f+3.85f*U;
+                if(Drag==TEXT("level.volume"))Book->Volume=U;
+                if(Drag==TEXT("level.music"))Book->Music=U;
+            }
+        }
+    }
+    LastMouse=At;
+}
+bool ANightPilot::Pointer(bool Pressed)
+{
+    if(!Pressed)
+    {
+        if(Joints && Screen==ENightScreen::Studio && Drag==TEXT("rotate") &&
+            Modal==ENightPopup::None && (LastMouse-JointStart).Size()<5.)
+            PinnedJoint=PinnedJoint==PressedJoint?NAME_None:PressedJoint;
+        PressedJoint=NAME_None;
+        if(Drag.StartsWith(TEXT("level.")) && Book)Book->Write();
+        MouseHold=false;
+        Drag.Reset();
+        return false;
+    }
+    if(!PointerFree)return false;
+    Focus();
+    return PointerPress();
+}
+bool ANightPilot::PointerPress(bool MarkOnly)
+{
+    auto* H=Cast<ANightHUD>(GetHUD());
+    FVector2D UV;
+    auto Key=H?H->Target(LastMouse,&UV):FString();
+    if(MarkOnly && Key!=TEXT("mark"))return false;
+    if(!MarkOnly){MouseHold=true;Drag=Key;}
+    if(Key==TEXT("rotate") && Joints)
+    {
+        PressedJoint=NearestJoint;
+        JointStart=LastMouse;
+    }
+    if(Key==TEXT("scrub")){Scrub(UV.X);return true;}
+    if(Key==TEXT("takebar")){Forge->Seek(FMath::RoundToInt(UV.X*(Forge->Frames()-1)));return true;}
+    if(Key==TEXT("rotate") || Key==TEXT("orbitfit") || Key.StartsWith(TEXT("level.")))return true;
+    if(Key==TEXT("mark"))
+    {
+        const FVector2D Spot=FVector2D(.5-UV.Y,UV.X-.5)*NightRules::MapWidth;
+        if(NightRules::CanMark(Spot))Signal(Spot);
+        return true;
+    }
+    if(Key!=TEXT("text") && Key!=TEXT("namebox") && Key!=TEXT("address") && Key!=TEXT("net.friend"))Edit(ENightEdit::None);
+    if(Key.IsEmpty())return false;
+    Invoke(Key);
+    return true;
+}
+void ANightPilot::Toast(const FString& Line,float Duration)
+{
+    Message=Line;
+    ToastEnd=Time()+Duration;
+    TravelTip=false;
+}
+void ANightPilot::Menu(ENightScreen Next)
+{
+    if(Screen==ENightScreen::Field && Screen!=Next)Blur();
+    Screen=Next;
+    InputMap=TabMap=false;
+    Popup(ENightPopup::None);
+    PageAge=0;
+    FocusIndex=0;
+    if(Screen!=ENightScreen::Studio){Dolly=1;Orbit=21;Tilt=6;FullStage=false;Zones=false;Joints=false;PinnedJoint=NAME_None;StudioLens=0;}
+    Focus();
+}
+void ANightPilot::Popup(ENightPopup Type)
+{
+    if(Modal==ENightPopup::Options && Book)Book->Write();
+    if(Modal==ENightPopup::Video)DisplayOptions.Restore();
+    if(Type==ENightPopup::Video)DisplayOptions.Open(GetWorld());
+    if(Type!=ENightPopup::None)Blur();
+    Modal=Type;
+    if(Forge && Type!=ENightPopup::Production)Forge->Studying=Forge->Screening=false;
+    Edit(ENightEdit::None);
+    if(Modal==ENightPopup::Name){AliasEdit=Book->SafeName();Edit(ENightEdit::Name);SelectingAll=true;}
+    if(Modal==ENightPopup::Prompt)Edit(ENightEdit::Prompt);
+    Focus();
+}
+void ANightPilot::Edit(ENightEdit Field)
+{
+    Editing=Field;
+    SelectingAll=false;
+}
+void ANightPilot::Scrub(float Fraction)
+{
+    Frozen=true;
+    const int Trip=NightTravelLab::Kind(*StudioClip);
+    float Duration=NightTravelLab::Duration(Trip);
+    if(Trip<0 && Stage && Stage->Hero && Stage->Hero->Rig)
+        if(auto* Track=Stage->Hero->Rig->Find(FName(*StudioClip)))Duration=Track->Duration;
+    if(StudioClip==TEXT("fracture"))Duration=NightFracture::Duration;
+    StudioTime=Duration*FMath::Min(.99999f,Fraction);
+}
+void ANightPilot::Step(int By)
+{
+    bool Studio=Screen==ENightScreen::Studio;
+    if(!Studio && (InBattle() || Book->Committed() || (Service && Service->Locked())))return;
+    auto Keys=Studio?Book->Studio():Book->Available();
+    if(Keys.IsEmpty()){Toast(TEXT("Draw another skin from the Blender."));return;}
+    int Index=Keys.Find(Studio?StudioKey:Book->Selected);
+    if(Index<0)Index=By<0?0:-1;
+    FString Key=Keys[(Index+By+Keys.Num())%Keys.Num()];
+    if(Studio)
+    {
+        StudioKey=Key;
+        PinnedJoint=NAME_None;
+        if(!UWardrobe::HasPair(Key)){TwoUp=false;StudioSource=0;}
+    }
+    else
+    {
+        Book->Select(Key);
+        RosterChanged();
+    }
+}
+void ANightPilot::RosterChanged()
+{
+    if(!Book)return;
+    LastPlayerKey=Book->Selected;
+    if(auto* State=StateOfPlay();State && State->Phase!=ENightPhase::Countdown && !State->OnIsland())Handshake();
+    Flash=Time();
+}
+void ANightPilot::Ready()
+{
+    if(!Book || InBattle())return;
+    if(Service && Service->Locked())
+    {
+        if(GetNetMode()==NM_Standalone){Service->Panel=0;Menu(ENightScreen::Network);}
+        return;
+    }
+    if(Book->Selected.IsEmpty()){Invoke(TEXT("blend"));return;}
+    auto* State=StateOfPlay();
+    if(!State)return;
+    if(!ReadyToStart())
+    {
+        Toast(TEXT("Waiting for the crew and their skins."));
+        return;
+    }
+    if(IsHost())
+    {
+        Handshake();
+        ServerStart();
+    }
+    else if(auto* Seat=State->FindSeat(Book->PlayerId))ServerReady(!Seat->Ready);
+}
+void ANightPilot::Connect(bool Hosting)
+{
+    if(!Book || Book->Committed() || (Service && Service->Locked()))return;
+    if(GetNetMode()!=NM_Standalone)return;
+    if(Hosting)
+    {
+        Book->Write();
+        UGameplayStatics::OpenLevel(this,FName(TEXT("/Engine/Maps/Entry")),true,TEXT("listen"));
+        return;
+    }
+    auto Address=NightRules::CleanIP(JoinIP);
+    if(Address.IsEmpty())
+    {
+        Toast(TEXT("Enter the host’s IPv4 address."));
+        return;
+    }
+    Book->LastHost=Address;
+    Book->Write();
+    Edit(ENightEdit::None);
+    Toast(TEXT("Connecting to ")+Address,9.f);
+    ClientTravel(Address+FString::Printf(TEXT(":%d"),NightRules::Port),TRAVEL_Absolute);
+}
+void ANightPilot::ExitRoom()
+{
+    if(Service && Service->Matched()){Service->EndSession(true);return;}
+    if(Book->Committed())Book->Forfeit();
+    UGameplayStatics::OpenLevel(this,FName(TEXT("/Engine/Maps/Entry")),true,TEXT(""));
+}
+
+void ANightPilot::Navigation(const FKey& K)
+{
+    if(Screen==ENightScreen::Result)
+    {
+        if(K==EKeys::Enter)Invoke(TEXT("home"));
+        if(K==EKeys::SpaceBar)Invoke(TEXT("spectate"));
+        return;
+    }
+    if(StateOfPlay() && StateOfPlay()->Phase==ENightPhase::Countdown)return;
+    if(K==EKeys::Left || K==EKeys::A)Step(-1);
+    if(K==EKeys::Right || K==EKeys::D)Step(1);
+    if(Screen==ENightScreen::Studio)
+    {
+        if(K==EKeys::SpaceBar)Invoke(TEXT("pause"));
+        if(K==EKeys::F)Invoke(TEXT("fullstage"));
+        if(K==EKeys::Zero || K==EKeys::X){
+            if(StudioGroup==3)Invoke(TEXT("skidtool"));
+            else {StudioGroup=1;Invoke(TEXT("clip.swing"));}
+        }
+        if(K==EKeys::V)Invoke(StudioClip==TEXT("swing")?TEXT("surface"):StudioClip==TEXT("drive")?TEXT("routine"):TEXT("canopy"));
+        if(K==EKeys::H)Invoke(TEXT("zones"));
+        if(K==EKeys::J)Invoke(TEXT("joints"));
+        if(K==EKeys::G && !TwoUp)Invoke(FString::Printf(TEXT("lens.%d"),(StudioLens+1)%4));
+        if(Zones && K==EKeys::Q)Invoke(TEXT("probe_prev"));
+        if(Zones && K==EKeys::E)Invoke(TEXT("probe_next"));
+        if(K==EKeys::B)Invoke(TEXT("compare"));
+        if(K==EKeys::R)Invoke(TEXT("resetcam"));
+        if(K==EKeys::MouseScrollUp)Dolly=FMath::Min(StudioLens?2.27f:3.15f,Dolly*1.099f);
+        if(K==EKeys::MouseScrollDown)Dolly=FMath::Max(.71f,Dolly/1.099f);
+        if(K==EKeys::Comma || K==EKeys::Period)
+        {
+            Frozen=true;
+            StudioTime=FMath::Max(0.f,StudioTime+(K==EKeys::Comma?-1.f:1.f)/60.f);
+        }
+    }
+    else
+    {
+        if(K==EKeys::Enter && (Screen==ENightScreen::Play || Screen==ENightScreen::Room))Ready();
+        if(K==EKeys::L)Invoke(TEXT("locker"));
+        if(K==EKeys::Tab)Invoke(TEXT("studio"));
+        if(K==EKeys::B)Invoke(TEXT("blend"));
+    }
+}
+
+void ANightPilot::Prompt()
+{
+    if(!Book || !Forge || InBattle())return;
+    if(Forge->Busy()){Toast(TEXT("A character is already in production."));return;}
+    FString Clean=UNightBook::Clean(Draft,240);
+    if(Service && !UNightForge::Local())
+    {
+        if(!Service->SignedIn())
+        {
+            Service->PromptAfterLink=true;
+            Menu(ENightScreen::Network);
+            Service->Panel=0;
+            Service->Link();
+        }
+        else if(!Service->LocalGame())Service->OpenStudio(Clean);
+        else if(Service->CurrentJob()){Menu(ENightScreen::Network);Service->Panel=3;}
+        else if(Clean.Len()>=3)Service->Create(Clean);
+        else Popup(ENightPopup::Prompt);
+        return;
+    }
+    if(Clean.Len()<3){Popup(ENightPopup::Prompt);return;}
+    if(Forge->Begin(*Book,Clean))
+    {
+        Popup(ENightPopup::None);
+        Toast(TEXT("Sent to Sabin. Play a match while it works."));
+    }
+    else Toast(Forge->Error);
+}
+void ANightPilot::Invoke(FString Tag)
+{
+    if(!Book || Tag.IsEmpty())return;
+    auto* State=StateOfPlay();
+    if(!State)return;
+    if(State->Phase==ENightPhase::Countdown)
+    {
+        if(Tag==TEXT("drop.reset"))Signal(FVector2D::ZeroVector,true);
+        return;
+    }
+    if(!Tag.StartsWith(TEXT("level.")) && Tag!=TEXT("timeline"))
+    {
+        const bool Exit=Tag==TEXT("back") || Tag==TEXT("home");
+        const bool Small=Tag.StartsWith(TEXT("clip.")) || Tag==TEXT("rate") || Tag==TEXT("pause");
+        GetWorld()->GetSubsystem<UNightSound>()->Play(Exit?"Back":Small?"Tap":"Click",Small?.097f:.154f);
+    }
+    if(Service && Tag.StartsWith(TEXT("net.")) && Service->Handle(Tag))return;
+    if(Service && Service->Locked())
+    {
+        if(Tag==TEXT("practice") || Tag==TEXT("rename") || Tag==TEXT("savename") ||
+            Tag.StartsWith(TEXT("wear.")) || Tag==TEXT("blend"))
+        {
+            Toast(TEXT("Leave matchmaking to change skins or start practice."));
+            return;
+        }
+        if(Service->Matched() && (Tag==TEXT("play") || Tag==TEXT("locker") || Tag==TEXT("studio")))return;
+    }
+    if(Modal==ENightPopup::Video)
+    {
+        if(DisplayOptions.Waiting())
+        {
+            if(Tag==TEXT("video.keep"))
+            {
+                DisplayOptions.Keep();
+                Popup(ENightPopup::Options);
+            }
+            else if(Tag==TEXT("back") || Tag==TEXT("close") || Tag==TEXT("video.undo"))DisplayOptions.Restore();
+        }
+        else if(Tag==TEXT("back") || Tag==TEXT("close"))Popup(ENightPopup::Options);
+        else if(Tag==TEXT("video.apply"))
+        {
+            if(DisplayOptions.Try())Popup(ENightPopup::Options);
+        }
+        else DisplayOptions.Pick(Tag);
+        return;
+    }
+    if(Tag==TEXT("video") && Modal==ENightPopup::Options){Popup(ENightPopup::Video);return;}
+    if(Tag==TEXT("back"))
+    {
+        if(Modal==ENightPopup::Production && Forge->Studying){Forge->Studying=false;return;}
+        if(Modal==ENightPopup::Production && Forge->Screening){Forge->Screening=false;return;}
+        if(Modal==ENightPopup::None && FullStage){FullStage=false;return;}
+        if(Modal==ENightPopup::Options || Modal==ENightPopup::Help || Modal==ENightPopup::Depart)
+        {
+            Popup(InBattle() && Position==0?ENightPopup::Pause:ENightPopup::None);
+            return;
+        }
+        if(Modal!=ENightPopup::None){Popup(ENightPopup::None);return;}
+        if(InputMap){InputMap=TabMap=false;Focus();return;}
+        if(Screen==ENightScreen::Result){Invoke(TEXT("home"));return;}
+        if(Screen==ENightScreen::Field)
+        {
+            if(Watching){Watching=false;Menu(ENightScreen::Result);}
+            else Popup(ENightPopup::Pause);
+            return;
+        }
+        if(Screen==ENightScreen::Network && Service)
+        {
+            if(Service->Panel!=0){Service->Panel=0;Edit(ENightEdit::None);return;}
+            if(Service->Matched())return;
+        }
+        if(Screen==ENightScreen::Play){Popup(ENightPopup::Options);return;}
+        if(Screen==ENightScreen::Room){Popup(ENightPopup::Depart);return;}
+        Menu(State->InRoom()?ENightScreen::Room:ENightScreen::Play);
+        return;
+    }
+    if(Tag==TEXT("close"))Popup(ENightPopup::None);
+    else if(Tag==TEXT("options"))Popup(ENightPopup::Options);
+    else if(Tag==TEXT("help"))Popup(ENightPopup::Help);
+    else if(Tag==TEXT("rename"))
+    {
+        if(Service && Service->SignedIn()){if(!State->InRoom()){Service->Panel=0;Menu(ENightScreen::Network);}}
+        else Popup(ENightPopup::Name);
+    }
+    else if(Tag==TEXT("namebox"))Edit(ENightEdit::Name);
+    else if(Tag==TEXT("savename"))
+    {
+        Book->Alias=UNightBook::Clean(AliasEdit,18);
+        Book->Alias=Book->SafeName();
+        Book->Write();
+        RosterChanged();
+        Popup(ENightPopup::None);
+    }
+    else if(Tag==TEXT("invert"))Book->Invert=!Book->Invert;
+    else if(Tag==TEXT("shake"))Book->Shake=!Book->Shake;
+    else if(Tag==TEXT("slopes"))Book->FollowSlope=!Book->FollowSlope;
+    else if(Tag==TEXT("hints"))Book->ShowHints=!Book->ShowHints;
+    else if(Tag==TEXT("resume"))Popup(ENightPopup::None);
+    else if(Tag==TEXT("leave"))Popup(ENightPopup::Depart);
+    else if(Tag==TEXT("quitround"))
+    {
+        if(GetNetMode()!=NM_Standalone)ExitRoom();
+        else if(InBattle())ServerLeave();
+        else UKismetSystemLibrary::QuitGame(GetWorld(),this,EQuitPreference::Quit,false);
+    }
+    else if(Tag==TEXT("home"))
+    {
+        if(Service && Service->Matched() && (State->Phase==ENightPhase::Results || !IsHost()))Service->EndSession(true);
+        else if(IsHost() && (GetNetMode()==NM_Standalone || State->Phase==ENightPhase::Results))ServerLeave();
+        else if(IsHost() && InBattle())Invoke(TEXT("spectate"));
+        else if(!IsHost() && InBattle())ExitRoom();
+        else Menu(ENightScreen::Play);
+    }
+    else if(Tag==TEXT("spectate"))
+    {
+        if(State->Phase==ENightPhase::Results)return;
+        Watching=true;
+        Watch(1);
+        Menu(ENightScreen::Field);
+    }
+    else if(Tag==TEXT("remove_mark")){Signal(FVector2D::ZeroVector,true);}
+    else if(State->Practice && InputMap && GetNetMode()==NM_Standalone &&
+            (Tag.StartsWith(TEXT("fort.")) || Tag==TEXT("visit_mark") || Tag==TEXT("visit_car") ||
+             Tag==TEXT("visit_runner") || Tag==TEXT("visit_rover") || Tag==TEXT("wall_run") ||
+             Tag==TEXT("pass_up") || Tag==TEXT("pass_down") || Tag==TEXT("rain")))
+    {
+        if(auto* Host=GetWorld()->GetAuthGameMode<ANightMode>())
+        {
+            if(Tag==TEXT("rain"))Host->Weather(this,!State->PracticeRain);
+            else
+            {
+                const int Destination=Tag==TEXT("visit_car")?NightDestinations::Garage:
+                    Tag==TEXT("visit_runner")?NightDestinations::Runner:
+                    Tag==TEXT("visit_rover")?NightDestinations::Rover:
+                    Tag==TEXT("wall_run")?NightDestinations::WallRun:
+                    Tag==TEXT("pass_up")?NightDestinations::SnowDrive:
+                    Tag==TEXT("pass_down")?NightDestinations::SnowSlide:
+                    Tag==TEXT("visit_mark")?NightDestinations::Waypoint:FCString::Atoi(*Tag.Mid(5));
+                if(!Host->Visit(this,Destination))return;
+                Blur();
+            }
+            InputMap=TabMap=false;
+            Focus();
+        }
+    }
+    else if(InBattle())return;
+    else if(Tag==TEXT("play"))Menu(State->InRoom()?ENightScreen::Room:ENightScreen::Play);
+    else if(Tag==TEXT("locker")){LockerTab=LockerPage=0;Menu(ENightScreen::Locker);}
+    else if(Tag==TEXT("owned")){LockerTab=1;LockerPage=0;}
+    else if(Tag==TEXT("available")){LockerTab=0;LockerPage=0;}
+    else if(Tag==TEXT("records")){LockerTab=2;LockerPage=0;}
+    else if(Tag==TEXT("locker_next"))++LockerPage;
+    else if(Tag==TEXT("locker_prev"))LockerPage=FMath::Max(0,LockerPage-1);
+    else if(Tag==TEXT("studio"))
+    {
+        StudioKey=Book->Selected.IsEmpty()?TEXT("sol"):Book->Selected;
+        StudioSource=0;
+        TwoUp=Frozen=false;
+        StudioTime=0;
+        StudioRate=1;
+        Dolly=1;
+        Orbit=29;
+        Tilt=6;
+        Menu(ENightScreen::Studio);
+        if(NightTravelLab::Kind(*StudioClip)>=0)Invoke(TEXT("resetcam"));
+    }
+    else if(Tag==TEXT("lan"))
+    {
+        if(Service){Service->Panel=0;Service->Refresh();}
+        Menu(State->InRoom()?ENightScreen::Room:ENightScreen::Network);
+    }
+    else if(Tag==TEXT("address"))Edit(ENightEdit::Address);
+    else if(Tag==TEXT("join"))Connect(false);
+    else if(Tag==TEXT("host"))Connect(true);
+    else if(Tag==TEXT("practice"))
+    {
+        if(GetNetMode()!=NM_Standalone || Screen!=ENightScreen::Play || !ReadyToStart())return;
+        Handshake();
+        if(auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();Host && Requested==Book->Selected)
+            Host->Start(this,true);
+    }
+    else if(Tag==TEXT("ready"))Ready();
+    else if(Tag==TEXT("next"))Step(1);
+    else if(Tag==TEXT("prev"))Step(-1);
+    else if(Tag==TEXT("prompt"))Popup(ENightPopup::Prompt);
+    else if(Tag==TEXT("text"))Edit(ENightEdit::Prompt);
+    else if(Tag==TEXT("make"))Prompt();
+    else if(Tag==TEXT("inspect3d") && Modal==ENightPopup::Production && Forge->SampleRig)
+    {
+        Forge->Studying=true;
+        Forge->ResetView();
+    }
+    else if(Tag==TEXT("spin") && Forge->Studying)Forge->Orbiting=!Forge->Orbiting;
+    else if(Tag==TEXT("resetfit") && Forge->Studying)Forge->ResetView();
+    else if(Tag.StartsWith(TEXT("fit.")) && Forge->Studying)
+        Forge->StudyStyle=FMath::Clamp(FCString::Atoi(*Tag.Mid(4)),0,2);
+    else if(Tag==TEXT("working") && Forge->Busy())Popup(ENightPopup::Production);
+    else if(Tag==TEXT("watchtake") && Modal==ENightPopup::Production && Forge->Take)
+    {
+        Forge->Screening=true;
+        if(!Forge->Camera)Forge->Camera=2;
+    }
+    else if(Tag==TEXT("latest") && Forge->Screening)Forge->RefreshTake();
+    else if(Tag==TEXT("previewspeed") && Forge->Screening)
+        Forge->Playback=Forge->Playback>.8f?.5f:Forge->Playback>.4f?.25f:1.f;
+    else if(Tag==TEXT("prevframe") && Forge->Screening)Forge->Seek(Forge->Frame()-1);
+    else if(Tag==TEXT("nextframe") && Forge->Screening)Forge->Seek(Forge->Frame()+1);
+    else if(Tag==TEXT("footage") && Modal==ENightPopup::Production && Forge->Take && Forge->Camera)
+        Forge->TakePaused=!Forge->TakePaused;
+    else if(Tag.StartsWith(TEXT("viewtake.")) && Modal==ENightPopup::Production)
+        Forge->Camera=FMath::Clamp(FCString::Atoi(*Tag.Mid(9)),0,2);
+    else if(Tag==TEXT("dismiss"))Forge->Dismiss(*Book);
+    else if(Tag==TEXT("blend"))
+    {
+        if(Service && Service->SignedIn() && Service->LocalGame()){Service->DrawSkin();return;}
+        if(Book->Draw(State->PublicPool))
+        {
+            Toast(TEXT("Blender draw   /   ")+Book->Title(Book->Selected));
+            RosterChanged();
+        }
+        else Toast(TEXT("No skins in the Blender yet."));
+    }
+    else if(Tag.StartsWith(TEXT("wear.")))
+    {
+        Book->Select(Tag.Mid(5));
+        RosterChanged();
+    }
+    else if(Tag.StartsWith(TEXT("star.")))
+    {
+        StudioKey=Tag.Mid(5);
+        PinnedJoint=NAME_None;
+        if(!UWardrobe::HasPair(StudioKey)){TwoUp=false;StudioSource=0;}
+    }
+    else if(Tag==TEXT("resetcam"))
+    {
+        const int Trip=NightTravelLab::Kind(*StudioClip);
+        Orbit=NightTravelLab::Pull(Trip)?104:Trip==NightTravelLab::Buggy?59:Trip>=0?68:26;
+        Tilt=Trip==NightTravelLab::Buggy?17:Trip>=0?9:6;
+        Dolly=1;
+        StudioLens=0;
+    }
+    else if(Tag.StartsWith(TEXT("lens.")) && !TwoUp && Screen==ENightScreen::Studio)
+    {
+        StudioLens=FMath::Clamp(FCString::Atoi(*Tag.Mid(5)),0,3);
+        if(StudioLens==2 && LabGlider && StudioClip==TEXT("glide") && !Zones){Orbit=144;Tilt=18;}
+        Dolly=1;
+    }
+    else if(Tag==TEXT("fullstage"))FullStage=!FullStage;
+    else if(Tag==TEXT("routine") && Screen==ENightScreen::Studio && StudioClip==TEXT("drive"))
+    {
+        StudioRoutine=(StudioRoutine+1)%8;
+        StudioTime=0;
+        Frozen=false;
+    }
+    else if(Tag==TEXT("surface") && Screen==ENightScreen::Studio && StudioClip==TEXT("swing"))
+    {
+        // Keep the selected frame and lens as the target changes.
+        MalletTarget=(MalletTarget+1)%FNightDrive::MalletTargets;
+    }
+    else if(Tag==TEXT("canopy") && Screen==ENightScreen::Studio && StudioClip==TEXT("glide") && !Zones)
+    {
+        LabGlider=!LabGlider;
+        StudioLens=0;
+    }
+    else if(Tag==TEXT("zones") && Screen==ENightScreen::Studio)
+    {
+        InspectGun=StudioGun;
+        Zones=!Zones;
+        Joints=false;
+        PinnedJoint=NAME_None;
+    }
+    else if(Tag==TEXT("joints") && Screen==ENightScreen::Studio)
+    {
+        Joints=!Joints;
+        PinnedJoint=NAME_None;
+        Zones=false;
+    }
+    else if(Tag==TEXT("probe_prev"))InspectGun=(InspectGun+4)%5;
+    else if(Tag==TEXT("probe_next"))InspectGun=(InspectGun+1)%5;
+    else if(Tag==TEXT("pause"))
+    {
+        if(Frozen && Stage && Stage->Hero && Stage->Hero->Rig)
+            if(const auto* Clip=Stage->Hero->Rig->Find(FName(*StudioClip)))
+                if(!Clip->Loop && StudioTime>=Clip->Duration-.001f)StudioTime=0;
+        Frozen=!Frozen;
+    }
+    else if(Tag==TEXT("restart")){StudioTime=0;Frozen=false;}
+    else if(Tag==TEXT("rate"))StudioRate=StudioRate>=1.f?.25f:StudioRate==.25f?.5f:1.f;
+    else if(Tag==TEXT("compare") && UWardrobe::HasPair(StudioKey)){TwoUp=!TwoUp;StudioSource=0;Dolly=1;StudioLens=0;}
+    else if(Tag==TEXT("local") || Tag==TEXT("meshy")){TwoUp=false;StudioSource=Tag==TEXT("meshy")?2:1;}
+    else if(Tag==TEXT("mallet") && Screen==ENightScreen::Studio)Invoke(TEXT("clip.swing"));
+    else if(Tag.StartsWith(TEXT("fracture.")) && Screen==ENightScreen::Studio && StudioClip==TEXT("fracture"))
+    {
+        StudioTime=NightFracture::Marks[FMath::Clamp(FCString::Atoi(*Tag.Mid(9)),0,2)];
+        Frozen=true;
+        Zones=false;
+    }
+    else if(Tag.StartsWith(TEXT("strike.")) && Screen==ENightScreen::Studio)
+    {
+        StudioClip=TEXT("swing");
+        StudioTime=FNightDrive::MalletMark(FCString::Atoi(*Tag.Mid(7)));
+        StudioGroup=1;
+        Frozen=true;
+    }
+    else if(Tag.StartsWith(TEXT("tripmark.")))
+    {
+        const int Trip=NightTravelLab::Kind(*StudioClip);
+        if(Trip>=0)
+        {
+            StudioTime=NightTravelLab::Mark(Trip,FCString::Atoi(*Tag.Mid(9)));
+            Frozen=true;
+        }
+    }
+    else if(Tag==TEXT("skidtool"))
+    {
+        if(StudioClip==TEXT("slide"))StudioClip=TEXT("slide_hammer");
+        else if(StudioClip!=TEXT("slide_hammer"))Invoke(TEXT("clip.slide_hammer"));
+    }
+    else if(Tag.StartsWith(TEXT("clip.")))
+    {
+        const int Prev=NightTravelLab::Kind(*StudioClip);
+        StudioClip=Tag.Mid(5);
+        if(StudioClip==TEXT("fracture")){Zones=Joints=false;StudioLens=0;Dolly=1.f;}
+        StudioTime=0;
+        Frozen=false;
+        const int Trip=NightTravelLab::Kind(*StudioClip);
+        if(Trip!=Prev && (Prev<0 || Trip<0 || NightTravelLab::Pull(Trip)!=NightTravelLab::Pull(Prev) ||
+            Trip==NightTravelLab::Buggy || Prev==NightTravelLab::Buggy))Invoke(TEXT("resetcam"));
+    }
+    else if(Tag.StartsWith(TEXT("group."))){StudioGroup=FCString::Atoi(*Tag.Mid(6));StudioPage=0;}
+    else if(Tag.StartsWith(TEXT("gun.")))SetGun(FCString::Atoi(*Tag.Mid(4)));
+    else if(Tag.StartsWith(TEXT("finish.")) && Screen==ENightScreen::Studio && StudioGroup==1)
+    {
+        StudioTier=FMath::Clamp(FCString::Atoi(*Tag.Mid(7)),0,NightRules::MaxTier);
+        // A visitor can sample a finish right after opening the Gear tab.
+        if(Stage && Stage->Hero && Stage->Hero->PropId()<0 && StudioClip!=TEXT("drive"))SetGun(StudioGun);
+    }
+    else if(Tag==TEXT("moreclips"))StudioPage=1-StudioPage;
+    else if(Tag==TEXT("front")){Orbit=0;Tilt=2;}
+    else if(Tag==TEXT("side")){Orbit=90;Tilt=4;}
+    else if(Tag==TEXT("rear")){Orbit=180;Tilt=6;}
+}

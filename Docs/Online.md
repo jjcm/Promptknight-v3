@@ -1,0 +1,81 @@
+# PromptKnight online play
+
+[Play guide](Play.md#play-with-friends) · [Skin studio](https://promptknight.fun/studio) · [Download for Apple silicon](https://promptknight.fun/download/mac) · [Release receipt](../Proof/Validation/Online/Release.json)
+
+## What runs where
+
+| Component | Responsibilities | Durable data |
+| --- | --- | --- |
+| Unreal on Mac | Draw the island, simulate bots and combat on the host, relay game traffic, verify downloaded models | Separate guest and account lockers, pending results and downloaded skins. The game sign-in is in the Mac keychain. |
+| [Go service](../Server) on the game host | Accounts, browser sign-in, parties, matchmaking, WebSocket relay, game results, queue, Stripe callbacks and asset delivery | `/var/lib/promptknight/game.sqlite` and `release.json` |
+| Caddy | Serve HTTPS for promptknight.fun and redirect www | Managed TLS configuration and the isolated PromptKnight site block |
+| Cloudflare | Private R2 bucket behind a scoped [Worker](../Server/ops/assets.mjs) | Portraits, animation bundles and versioned Mac builds |
+| Sabin | Two outbound queue workers. Local concept, TRELLIS.2, rig, landmark training, fitting, quality checks and export | Private job directories, model weights and verified camera receipts |
+| fal | Parallel 480p H3 Max Turbo camera jobs only on the rapid path | Receives the generated reference views. The original uploaded player image is excluded from video requests. |
+
+Players install the app without an editor, SSH account or cloud credential. They can play offline in the guest locker. A signed-in player opens the browser to approve a short-lived game code. The service issues a separate token for the game. No password is typed into Unreal. The test Mac has no Developer ID Application identity. The current ZIP is locally signed and has no Apple notarization ticket. The download dialog shows this limitation and the SHA-256.
+
+The VPS does not run an Unreal simulation. Each public match gives one player a listen server and a roster of reserved seats. The other players and host connect out to the relay. The host controls the simulation. If the host disconnects, the game cannot migrate to a different host. Treat these as casual games. The service can check membership and deduplicate reported results, but has no independent simulation to verify them. Signed-in solo outcomes are also client-reported. A competitive service would need authoritative simulation.
+
+## Deployment checks
+
+All commands run from the repository root on the operator’s Mac. The current deployment has DNS and HTTPS set up. Set `PK_DEPLOY_HOST` to an SSH alias or `user@host` before deploying, and `PK_SERVER_IP` to the origin IPv4 address for DNS provisioning. The Python tools also read these settings from the untracked file `Saved/QA/Ops/hosts.env`. Use an SSH config alias named `sabin` for the GPU machine or set `SABIN_HOST` for the studio and worker installers. Treat `Saved/QA/Ops`, `Saved/QA/LiveGame` and every worker job directory as private. Keep provisioning credentials, raw job receipts, test profiles and game session files out of the website and app.
+
+```sh
+curl -fsS https://promptknight.fun/v1/health
+curl -fsS https://promptknight.fun/v1/queue
+curl -fsS https://promptknight.fun/v1/release
+ssh -T "$PK_DEPLOY_HOST" 'systemctl is-active promptknight caddy'
+ssh -T sabin 'systemctl --user is-active promptknight-worker@free promptknight-worker@rapid'
+```
+
+The service listens on `127.0.0.1:17490`. Caddy serves the website and upgrades relay connections. The service runs as `promptknight` with a private state directory. Keep a consistent SQLite backup before migrations. Use SQLite’s online backup API to include committed data still in the write-ahead log. Back up the release receipt separately and retain the immutable objects while that build is supported.
+
+```sh
+(cd Server && go test -race -count=1 ./...)
+.venv/bin/python Server/ops/deploy.py site
+```
+
+Site-only deployment switches the site path without restarting the relay. Use `.venv/bin/python Server/ops/deploy.py full` for a service change between matches. It builds Linux amd64, tests the service, installs its files over SSH, checks health and restores the previous release if startup fails. A restart disconnects live sessions and clears transient party and match reservations. The installer preserves the other Caddy sites. Keep the Cloudflare account token and the R2 publish credential on the operator’s Mac. Never put either into the game or browser.
+
+## Publishing a client
+
+1. Set the project version, build Shipping, then run `bash Tools/archive.sh Shipping` with the prior app closed. This keeps the previous archive under `Saved/PreviousBuilds`.
+2. Test a new locker and an upgrade with `.venv/bin/python Tools/check_app.py --assets --publish --upgrade-from 0.4.0`. The old release must have a fresh test fixture in `Saved/Tests/Archive`. [The 0.4.1 check](../Proof/Validation/Archive.json) preserved all 35 skins, selected character, ownership, Blender history and settings. For later builds, pass the actual previous version.
+3. Run `.venv/bin/python Server/ops/publish.py stage`. It checks the build receipt, scans the bundle, verifies the signature and tests extraction of the ZIP.
+4. Run `.venv/bin/python Server/ops/publish.py publish`. Uploads use resumable 32 MiB parts. The publisher checks the entire private object before changing `release.json`. A second full download and a range request go through the public server. Use `verify` for a read-only repeat. The publisher rejects a different build at an already promoted version.
+5. Check the live web experience with `.venv/bin/python Server/ops/preview.py --production --download --output releaseweb`. The test reads the actual release version, signature warning and checksum.
+
+For wider distribution, sign a distinct build with the project’s Apple Developer ID, notarize, staple and repeat the archive tests. Update the publisher’s notarization flag only after verifying the ticket on the distributed app.
+
+## Queue operation
+
+The server accepts a prompt and an optional JPEG, PNG or WebP reference. It normalizes the image before storage and restricts access to that job. A request ID protects against duplicate submissions. The worker claims the oldest queued job using a single database statement, saves its lease locally and renews it while working. The free poller checks about every 12 seconds when idle and claims again immediately after completion. The lease lasts 180 seconds. The status feed considers the worker offline after 90 seconds without a heartbeat.
+
+The estimate includes the active worker’s remaining time plus the mean duration of up to 12 recent jobs for each queued player ahead and the player’s own request. On a single GPU the free and rapid workers use a common lock. Free work can yield between GPU stages and camera takes. Rapid service is prioritized, but it can wait for an in-progress GPU stage. [Measured camera and queue timings](Production.md#what-480p-changes) explain the ten-minute production target.
+
+Stage a new pipeline on Sabin with `NIGHT_READERS=trellis03 bash Tools/publish-forge.sh --stage`. Review its checks. With both queues idle, use `.venv/bin/python Server/ops/workers.py <staged-directory-name> both`. Existing jobs resume against their original release. The two lanes have separate credentials. Keep all job directories and provider journals private and monitor available disk space. Interrupted paid camera submissions should be collected using their receipts. Do not delete the queue journal to force another submission.
+
+## Stripe test mode
+
+The checkout is a single $2 USD payment. Configure it with `Server/ops/stripe_setup.py` using the PromptKnight **test** secret. The server creates the Checkout Session from its own price. Its [payment handler](../Server/payments.go) verifies Stripe signatures, account mode, session metadata, currency, amount and payment status. A browser return cannot authorize a job. Repeated callbacks are safe. Failed paid jobs enter the refund path. See [Stripe’s Checkout fulfillment guidance](https://docs.stripe.com/checkout/fulfillment).
+
+A successful sandbox checkout can still lead to real fal usage. One designated test player can access it. The public can use the free queue. Run `.venv/bin/python Server/ops/tester.py` to check the staged account. To replace it, use `--username` with an existing username and perform a full deploy while idle. Use `--disable` to clear the designation before the next deployment. No card or secret is required in the app. The deployment tool refuses live keys. Enabling live payments requires a separate live price, endpoint signing secret, credentials and explicit live configuration.
+
+[Payment tests](../Server/payments_test.go) exercise events, expiration, duplicate handling and refunds with fixtures. [Checkout validation](../Server/ops/checkout_check.py) verifies a real sandbox session and expires it before payment. The live validation did not make a live charge or send an actual refund.
+
+## Multiplayer verification
+
+| Scenario | Verified behavior |
+| --- | --- |
+| [Two people](../Proof/Validation/Online/Duo.json) | One teammate fell before the final fight. Both received first place. |
+| [Party against an opponent](../Proof/Validation/Online/Match.json) | Four teammates shared markers and placement. The opponent only saw their own pin. |
+| [Two parties of four](../Proof/Validation/Online/Squads.json) | All eight people saw four party pins and synchronized their results. |
+| [Immediate return](../Proof/Validation/Online/Return.json) | Host requested the party as soon as the result arrived. Every client returned with the recorded result. |
+| [Solo exit](../Proof/Validation/Online/Solo.json) | A player left during the drop. The account and local locker recorded the same placement. |
+
+The relay tests used isolated QA matchmaking pools, separate Unreal clients on one Mac and scripted outcomes. They exercised the public HTTPS and WebSocket services. They do not simulate a geographic distribution of players or establish a capacity limit. To repeat with fresh fixture tags, use `Server/ops/playtest.py` and a Development build.
+
+```sh
+.venv/bin/python Server/ops/playtest.py crew_check01 --app Builds/Development/PromptKnight.app --clients 8 --party 4 --first-party-lead 9 --render 1 --fast-return
+```

@@ -1,0 +1,173 @@
+"""Run isolated web tests against TestBrowserPreview. The fixtures never use live accounts."""
+from pathlib import Path
+import argparse,json,uuid
+from playwright.sync_api import sync_playwright
+from cloud import OPS,ROOT
+def capture(page,folder,name):
+    page.evaluate("document.fonts.ready")
+    page.locator("main").evaluate("x=>Promise.all([...x.querySelectorAll('img')].filter(i=>!i.loading||i.loading==='eager').map(i=>i.decode().catch(()=>null)))")
+    page.screenshot(path=str(folder/(name+".png")))
+    over=page.evaluate("Math.max(0,document.body.scrollWidth-window.innerWidth)")
+    if over:print("Horizontal overflow",name,over)
+def main(args):
+    folder=OPS.parent/args.output
+    folder.mkdir(exist_ok=True)
+    options=json.loads((OPS/(args.fixture+".json")).read_bytes()) if not args.production else dict(origin="https://promptknight.fun")
+    origin=options["origin"]
+    if not args.production:assert origin.startswith("http://127.0.0.1:")
+    with sync_playwright() as p:
+        browser=p.chromium.launch(channel="chrome")
+        ctx=browser.new_context(viewport=dict(width=1440,height=900),base_url=origin)
+        page=ctx.new_page()
+        page.set_default_timeout(6000)
+        errors=[]
+        page.on("pageerror",lambda e:errors.append(str(e)[:200]))
+        page.on("console",lambda m:errors.append(m.text[:200]) if m.type=="error" and not m.text.startswith("Failed to load resource: the server responded with a status of 401") else None)
+        for name in args.pages.split(','):
+            page.goto("/"+("" if name=="home" else name))
+            page.wait_for_selector("main h1")
+            if name=="signup":
+                pw=page.locator('#authForm [name=password]')
+                assert pw.get_attribute('minlength')=='6' and pw.get_attribute('placeholder')=='At least 6 characters'
+            if name=="studio":
+                assert page.locator('#forge select,[name=rig]').count()==0
+                assert page.locator('#bodyHint').is_visible()
+            for size in args.sizes.split(','):
+                w,h=map(int,size.split('x'))
+                page.set_viewport_size(dict(width=w,height=h))
+                capture(page,folder,name+str(w))
+                if name=="home" and args.download:
+                    info=ctx.request.get('/v1/release').json()
+                    assert info["available"]
+                    page.locator('[data-action="download"]').first.click()
+                    dialog=page.locator('dialog[open]')
+                    dialog.locator('a[download][href="/download/mac"]').wait_for()
+                    assert info["mac"]["version"] in dialog.inner_text()
+                    assert dialog.locator('.macRelease span').evaluate("""node=>{
+                        const r=document.createRange()
+                        r.selectNodeContents(node)
+                        return r.getClientRects().length===1 && node.innerText.endsWith('GB')
+                    }""")
+                    if not info["mac"]["notarized"]:assert 'locally signed' in dialog.inner_text()
+                    dialog.locator('summary').click()
+                    assert dialog.locator('code').text_content()==info['mac']['sha256']
+                    assert dialog.evaluate('(d)=>d.scrollWidth<=d.clientWidth')
+                    capture(page,folder,'download'+str(w))
+                    page.keyboard.press('Escape')
+                    page.evaluate("window.scrollTo(0,0)")
+        if args.flow:
+            assert not args.production
+            test_accounts(ctx,page,folder,options)
+        browser.close()
+        if errors:raise RuntimeError(errors[:4])
+        print("Browser passed",args.pages,args.sizes)
+
+def test_accounts(ctx,page,folder,options):
+    api=ctx.request
+    def post(url,expect=200,**body):
+        r=api.post('/v1/'+url,data=body,headers={'Content-Type':'application/json'})
+        assert r.status==expect,(url,r.status)
+        return r.json()
+    username="qa_"+uuid.uuid4().hex[:10]
+    password=uuid.uuid4().hex[:6]
+    page.goto('/studio#from-game=Fox%20with%20a%20satchel&rig=radial')
+    page.wait_for_selector('#forge')
+    assert page.locator('#prompt').input_value()=='Fox with a satchel'
+    assert not page.locator('[name=rig]').count() and '#' not in page.url
+    page.goto('/')
+    page.locator('.teaser button').nth(2).click()
+    page.locator('#promptbar button').click()
+    page.wait_for_selector('#forge')
+    assert 'corgi' in page.locator('#prompt').input_value()
+    page.locator('#ref').set_input_files(ROOT/'Content/Ink/dash.png')
+    page.wait_for_selector('.refIcon')
+    page.locator('#order').click()
+    page.locator('[name=username]').fill(username)
+    page.locator('[name=email]').fill(username+'@example.test')
+    pw=page.locator('#authForm [name=password]')
+    assert pw.get_attribute('minlength')=='6' and pw.get_attribute('placeholder')=='At least 6 characters'
+    for text,valid in [('abcde',False),('aβ🐢三é',False),('aβ🐢三éø',True),(password,True)]:
+        pw.fill(text)
+        assert pw.evaluate('el=>el.checkValidity()')==valid
+    page.locator('#authForm button').click()
+    page.wait_for_selector('#forge')
+    assert page.locator('.refIcon').is_visible() and 'corgi' in page.locator('#prompt').input_value()
+    page.set_viewport_size(dict(width=1440,height=900))
+    capture(page,folder,'reference')
+    with page.expect_request(lambda r:r.method=='POST' and r.url.endswith('/v1/skins')) as sent:
+        page.locator('#order').click()
+    assert 'rig' not in sent.value.post_data_json
+    page.wait_for_selector('.job')
+    items=api.get('/v1/skins').json()['skins']
+    assert items[0]['hasReference'] and items[0]['position']==1 and items[0]['rig']=='auto'
+    capture(page,folder,'queue')
+    page.locator('[data-action=cancelJob]').click()
+    page.locator('[data-action=confirmCancel]').click()
+    page.wait_for_selector('#order')
+    assert not api.get('/v1/skins').json()['skins']
+    if page.locator('[data-action=clearImage]').count():
+        page.locator('[data-action=clearImage]').click()
+    page.locator('#prompt').fill('A violet octopus with a satchel')
+    with page.expect_request(lambda r:r.method=='POST' and r.url.endswith('/v1/skins')) as sent:
+        page.locator('#order').click()
+    assert 'rig' not in sent.value.post_data_json
+    page.wait_for_selector('.job')
+    prompt_only=api.get('/v1/skins').json()['skins'][0]
+    assert prompt_only['rig']=='auto' and not prompt_only['hasReference']
+    page.locator('[data-action=cancelJob]').click()
+    page.locator('[data-action=confirmCancel]').click()
+    page.wait_for_selector('#order')
+    assert not api.get('/v1/skins').json()['skins']
+    page.locator('nav a[href="/stats"]').click()
+    page.wait_for_selector('.stats')
+    capture(page,folder,'stats')
+    link=post("link/start")
+    page.goto('/link#'+link['code'])
+    page.wait_for_selector('.pairCode')
+    capture(page,folder,'link')
+    page.locator('#pair button').click()
+    page.get_by_text('Game linked',exact=False).first.wait_for()
+    game=post("link/poll",secret=link['secret'])
+    assert game['user']['username']==username
+    post('results',match=uuid.uuid4().hex,mode='solo',scores=[dict(id=game['user']['id'],rank=2,eliminations=6,skin='sol')])
+    other=ctx.browser.new_context(base_url=options['origin'])
+    friend='party_'+uuid.uuid4().hex[:9]
+    assert other.request.post('/v1/register',data=dict(username=friend,email=friend+'@example.test',password=uuid.uuid4().hex)).ok
+    assert other.request.post('/v1/friends',data=dict(username=username,action='add')).ok
+    page.goto('/stats')
+    page.locator('[data-op=accept]').click()
+    page.locator('[data-op=invite]').wait_for()
+    page.locator('[data-op=invite]').click()
+    assert other.request.get('/v1/social').json()['invites'][0]['username']==username
+    assert other.request.post('/v1/party',data=dict(action='accept',username=username)).ok
+    page.reload()
+    page.locator('[data-op=leave]').wait_for()
+    assert page.locator('.numbers strong').nth(2).inner_text()=='6'
+    capture(page,folder,'squad')
+    page.set_viewport_size(dict(width=390,height=844))
+    capture(page,folder,'squadMobile')
+    page.locator('.out').click()
+    page.locator('.heroCopy').wait_for()
+    page.locator('.auth [href="/login"]').click()
+    page.locator('[name=username]').fill(username.lower())
+    page.locator('[name=password]').fill(password)
+    page.locator('#authForm button').click()
+    page.wait_for_selector('.stats')
+    assert api.get('/v1/me').json()['username']==username
+    page.locator('[data-action=download]').click()
+    with page.expect_download() as ready:
+        page.locator('dialog a[download]').click()
+    assert ready.value.path().read_bytes()==b'PromptKnight local test archive'
+    other.close()
+    print('Reference, signup, queue/cancel, pairing, match stats, social, relogin and download passed.')
+
+if __name__=="__main__":
+    q=argparse.ArgumentParser()
+    q.add_argument("--pages",default="home,studio,signup")
+    q.add_argument("--output",default="Web40")
+    q.add_argument("--sizes",default="1440x900,1024x768,390x844")
+    q.add_argument("--fixture",default="preview40")
+    q.add_argument("--production",action="store_true")
+    q.add_argument("--flow",action="store_true")
+    q.add_argument("--download",action="store_true")
+    main(q.parse_args())

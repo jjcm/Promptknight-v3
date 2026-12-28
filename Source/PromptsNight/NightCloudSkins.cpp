@@ -1,0 +1,382 @@
+#include "NightOnline.h"
+#include "NightRemote.h"
+#include "NightBook.h"
+#include "NightPilot.h"
+#include "NightHUD.h"
+#include "Wardrobe.h"
+#include "HttpModule.h"
+#include "GenericPlatform/GenericPlatformHttp.h"
+#include "Interfaces/IHttpResponse.h"
+#include "Interfaces/IHttpRequest.h"
+#include "Misc/FileHelper.h"
+#include "Async/Async.h"
+
+THIRD_PARTY_INCLUDES_START
+#include <openssl/sha.h>
+THIRD_PARTY_INCLUDES_END
+
+using namespace NightRemote;
+
+namespace NightCloud
+{
+    static bool Valid(const FNightJob& Item)
+    {
+        return Item.Id.StartsWith(TEXT("p")) && Hex(Item.Id.Mid(1),32) &&
+            Hex(Item.Digest,64) && Hex(Item.Portrait,64) && !Item.Title.IsEmpty();
+    }
+    static FNightJob Read(const Json& Row)
+    {
+        FNightJob V;
+        V.Id=Str(Row,TEXT("id"));
+        V.Title=UNightBook::Clean(Str(Row,TEXT("title")),32);
+        V.Digest=Str(Row,TEXT("digest"));V.Portrait=Str(Row,TEXT("portrait"));
+        V.Prompt=UNightBook::Clean(Str(Row,TEXT("prompt")),240);
+        V.Stage=Str(Row,TEXT("state"));V.Ownership=Str(Row,TEXT("ownership"));
+        V.Message=UNightBook::Clean(Str(Row,TEXT("message")),120);
+        V.Position=FMath::Max(0,int(Num(Row,TEXT("position"))));
+        V.Seconds=FMath::Max(0,int(Num(Row,TEXT("seconds"))));
+        V.Progress=FMath::Clamp(Num(Row,TEXT("progress")),0.,1.);
+        V.Lane=Str(Row,TEXT("lane"));V.Reference=Flag(Row,TEXT("hasReference"));
+        return V;
+    }
+    static bool Check(const FNightJob& Item,bool Photo,const TArray<uint8>& Bytes)
+    {
+        if(Bytes.Num()<8 || Bytes.Num()>(Photo?2:44)*1024*1024)return false;
+        uint8 Hash[SHA256_DIGEST_LENGTH];
+        if(!SHA256(Bytes.GetData(),Bytes.Num(),Hash) ||
+           !BytesToHex(Hash,UE_ARRAY_COUNT(Hash)).Equals(Photo?Item.Portrait:Item.Digest,ESearchCase::IgnoreCase))return false;
+        if(Photo)
+        {
+            constexpr uint8 Signature[]={137,80,78,71,13,10,26,10};
+            return FMemory::Memcmp(Bytes.GetData(),Signature,8)==0;
+        }
+        return UWardrobe::CheckPackage(Item.Id,Bytes);
+    }
+}
+
+void UNightOnline::ReadQueue(const Json& Info)
+{
+    const Json Free=Object(Info,TEXT("free"));
+    WorkerReady=Flag(Free,TEXT("online"));CanPay=Flag(Info,TEXT("canPay"));
+    TestPayments=Flag(Info,TEXT("test"));
+    QueueCount=int(Num(Free,TEXT("waiting")));FreeSeconds=int(Num(Free,TEXT("seconds")));
+}
+void UNightOnline::Profiles()
+{
+    Fetching=true;
+    NextAssets=FPlatformTime::Seconds()+20.;
+    Call(TEXT("/v1/skins"),nullptr,[this](const FNightReply& R)
+    {
+        Fetching=false;
+        if(!R.Good()){Error(R.Error(),false);return;}
+        ReadQueue(Object(R.Data,TEXT("queue")));
+        const auto* Previous=CurrentJob();
+        const FString Active=Previous?Previous->Id:FString();
+        Jobs.Reset();
+        for(const auto& Row:Rows(R.Data,TEXT("skins")))
+        {
+            FNightJob Item=NightCloud::Read(Row);
+            if(!UNightBook::IsTrialKey(Item.Id) || UWardrobe::IsHouse(Item.Id))continue;
+            if(Item.Stage==TEXT("ready") && NightCloud::Valid(Item))
+            {
+                Inventory.Add(Item.Id,Item);
+                if(Item.Id==Active && Item.Ownership==TEXT("trial"))PendingEquip=Item.Id;
+            }
+            if(Item.Id==Active && (Item.Stage==TEXT("failed") || Item.Stage==TEXT("refunded")))
+                Error(Item.Message.IsEmpty()?TEXT("Skin creation failed. Open the studio for details."):Item.Message);
+            Jobs.Add(MoveTemp(Item));
+        }
+        NextAssets=FPlatformTime::Seconds()+(CurrentJob()?5.:20.);
+    });
+}
+void UNightOnline::Locker()
+{
+    if(LockerSync || !PendingScores.IsEmpty())return;
+    LockerSync=true;
+    Call(TEXT("/v1/locker"),nullptr,[this](const FNightReply& R)
+    {
+        LockerSync=false;
+        if(!R.Good() || !PendingScores.IsEmpty())return;
+        for(const auto& Row:Rows(R.Data,TEXT("locker")))
+        {
+            auto Item=NightCloud::Read(Row);
+            if(!UNightBook::IsTrialKey(Item.Id))continue;
+            int Victories=FMath::Clamp(int(Num(Row,TEXT("wins"),-1.)),-1,100000);
+            Acquired.Add(Item.Id,Victories);
+            if(!NightCloud::Valid(Item))continue;
+            Item.Ownership=Victories<0?TEXT("trial"):Victories>0?TEXT("kept"):TEXT("blended");
+            if(const auto* Previous=Inventory.Find(Item.Id))Item.Prompt=Previous->Prompt;
+            Inventory.Add(Item.Id,MoveTemp(Item));
+        }
+        RefreshPending=true;
+#if !UE_BUILD_SHIPPING
+        UE_LOG(LogTemp,Display,TEXT("Night remote locker %d rights, %d generated"),Acquired.Num(),Inventory.Num());
+#endif
+    });
+}
+const FNightJob* UNightOnline::CurrentJob() const
+{
+    return Jobs.FindByPredicate([](const FNightJob& Entry){return Entry.Active() || Entry.Stage==TEXT("checkout");});
+}
+FString UNightOnline::QueueLabel() const
+{
+    if(Submitting)return TEXT("Sending your request…");
+    if(AssetBusy)return TEXT("Downloading and checking game art…");
+    if(const auto* J=CurrentJob())
+    {
+        if(J->Stage==TEXT("checkout"))return TEXT("Finish checkout on the website");
+        if(J->Lane==TEXT("free") && !WorkerReady)return TEXT("Waiting for Sabin to reconnect");
+        const int Minutes=FMath::Max(1,(J->Seconds+59)/60);
+        if(J->Stage==TEXT("queued"))return FString::Printf(TEXT("Queue #%d    •    About %d min"),FMath::Max(1,J->Position),Minutes);
+        return FString::Printf(TEXT("%d%%    •    About %d min left"),int(J->Progress*100.),Minutes);
+    }
+    if(!SignedIn())return TEXT("Sign in to send a prompt and sync your skins.");
+    if(FreeSeconds<=0)return TEXT("Checking the free queue…");
+    if(!WorkerReady)return TEXT("Sabin is offline. Your place in line is saved.");
+    return FString::Printf(TEXT("Free queue    •    %d ahead    •    About %d min"),QueueCount,FMath::Max(1,(FreeSeconds+59)/60));
+}
+void UNightOnline::OpenStudio(const FString& Prompt)
+{
+    if(Sandbox)return;
+    FString Address=Site+TEXT("/studio");
+    if(!Prompt.IsEmpty())Address+=TEXT("#from-game=")+FGenericPlatformHttp::UrlEncode(UNightBook::Clean(Prompt,240));
+    FPlatformProcess::LaunchURL(*Address,nullptr,nullptr);
+    NextAssets=FPlatformTime::Seconds()+3.;
+}
+void UNightOnline::Create(const FString& Text)
+{
+    const FString Prompt=UNightBook::Clean(Text,240).TrimStartAndEnd();
+    if(!SignedIn() || !LocalGame() || Submitting || CurrentJob() || Prompt.Len()<3 || Matched())return;
+    // Keep the request ID across timeouts so a retry cannot start another job.
+    if(NewJob.IsEmpty() || NewPrompt!=Prompt)NewJob=FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+    NewPrompt=Prompt;
+    Submitting=true;
+    auto Body=New();
+    Body->SetStringField(TEXT("request"),NewJob);Body->SetStringField(TEXT("prompt"),Prompt);
+    Body->SetStringField(TEXT("lane"),TEXT("free"));
+    Call(TEXT("/v1/skins"),Body,[this](const FNightReply& R)
+    {
+        Submitting=false;
+        NextAssets=0.;
+        if(!R.Good()){Error(R.Error());return;}
+        const FString Key=Str(R.Data,TEXT("id"));
+        if(!UNightBook::IsTrialKey(Key) || UWardrobe::IsHouse(Key))return;
+        PendingEquip=Key;
+        NewJob.Reset();
+        if(Pilot.IsValid())
+        {
+            Pilot->Draft.Reset();
+            if(Pilot->Modal==ENightPopup::Prompt)Pilot->Popup(ENightPopup::None);
+            Pilot->Toast(TEXT("Added to the free queue. You can play while it runs."),5.f);
+        }
+    });
+}
+void UNightOnline::CancelSkin(const FString& Id)
+{
+    auto* Item=CurrentJob();
+    if(!Item || Item->Id!=Id || !UNightBook::IsTrialKey(Id) || Submitting || !SignedIn())return;
+    Submitting=true;
+    Call(TEXT("/v1/skins/")+Id+TEXT("/cancel"),New(),[this](const FNightReply& R)
+    {
+        Submitting=false;
+        NextAssets=0.;
+        if(!R.Good())Error(R.Error());
+        else PendingEquip.Reset();
+    });
+}
+
+bool UNightOnline::HasSyncedSkin(const FString& Key) const
+{
+    return UWardrobe::IsHouse(Key) || (Verified.Contains(Key) && IFileManager::Get().FileExists(*UWardrobe::PathFor(Key)));
+}
+
+void UNightOnline::Download()
+{
+    if(AssetBusy || !SignedIn() || Book->Committed())return;
+    const double Now=FPlatformTime::Seconds();
+    auto Needed=[this,Now](const FString& Key)
+    {
+        if(Key.IsEmpty() || UWardrobe::IsHouse(Key) || Verified.Contains(Key) || RetryAssets.FindRef(Key)>Now)return false;
+        if(const auto* Item=Inventory.Find(Key);Item && NightCloud::Valid(*Item))
+        {
+            Install(*Item);
+            return true;
+        }
+        return false;
+    };
+    for(const auto& Seat:Seats)if(Needed(Seat.Skin))return;
+    if(Matched())return;
+    if(Needed(BlenderPick) || Needed(PendingEquip) || Needed(Book->Selected))return;
+    for(const auto& Job:Jobs)if(Needed(Job.Id))return;
+    for(const auto& Pair:Acquired)if(Needed(Pair.Key))return;
+}
+void UNightOnline::Install(const FNightJob& Item)
+{
+    if(AssetBusy || !NightCloud::Valid(Item))return;
+    AssetBusy=true;
+    Downloading=Item.Id;
+    Retrieve(Item,false);
+}
+void UNightOnline::Retrieve(FNightJob Item,bool Photo,bool Network)
+{
+    // Hash, decompress and validate PNS off the game thread before an
+    // atomic rename. A corrupt cache entry is re-fetched once from HTTPS.
+    const FString Path=Photo?UWardrobe::CustomRoot()/(Item.Id+TEXT(".png")):UWardrobe::PathFor(Item.Id);
+    const int Generation=Serial;
+    TWeakObjectPtr<UNightOnline> Weak=this;
+    auto Check=[Weak,Generation,Path,Item,Photo,Network](TArray<uint8> Bytes)
+    {
+        Async(EAsyncExecution::ThreadPool,[Weak,Generation,Path,Item,Photo,Network,Raw=MoveTemp(Bytes)]()mutable
+        {
+            auto& Files=IFileManager::Get();
+            if(!Network && Files.FileSize(*Path)>0 && Files.FileSize(*Path)<=(Photo?2:44)*1024*1024)
+                FFileHelper::LoadFileToArray(Raw,*Path);
+            bool Valid=NightCloud::Check(Item,Photo,Raw);
+            if(Valid && Network)
+            {
+                Files.MakeDirectory(*FPaths::GetPath(Path),true);
+                const FString Temp=Path+TEXT(".")+FGuid::NewGuid().ToString(EGuidFormats::Digits)+TEXT(".part");
+                Valid=FFileHelper::SaveArrayToFile(Raw,*Temp) && Files.Move(*Path,*Temp,true,false,false,true);
+                if(!Valid)Files.Delete(*Temp,false,true);
+            }
+            AsyncTask(ENamedThreads::GameThread,[Weak,Generation,Item,Photo,Network,Valid]()
+            {
+                if(auto* Self=Weak.Get();Self && Self->Serial==Generation)Self->Received(Item,Photo,Valid,Network);
+            });
+        });
+    };
+    if(!Network){Check({});return;}
+    auto Request=FHttpModule::Get().CreateRequest();
+    Request->SetURL(Site+TEXT("/v1/skins/")+Item.Id+(Photo?TEXT("/portrait"):TEXT("/skin")));
+    Request->SetVerb(TEXT("GET"));
+    Request->SetHeader(TEXT("Authorization"),TEXT("Bearer ")+Auth);
+    Request->SetTimeout(90.f);
+    Request->SetDelegateThreadPolicy(EHttpRequestDelegateThreadPolicy::CompleteOnGameThread);
+    auto Processed=MakeShared<bool>(false);
+    auto Finish=[this,Generation,Item,Photo,Check,Processed](FHttpRequestPtr Sent,FHttpResponsePtr Reply,bool OK)
+    {
+        if(*Processed || Generation!=Serial)return;
+        *Processed=true;
+        if(!OK || !Reply || Reply->GetResponseCode()!=200 ||
+           Reply->GetContent().Num()>(Photo?2:44)*1024*1024 ||
+           Reply->GetHeader(TEXT("X-Checksum-SHA256"))!=(Photo?Item.Portrait:Item.Digest))
+        {
+            Received(Item,Photo,false,true);
+            return;
+        }
+        Check(Reply->GetContent());
+    };
+    Request->OnProcessRequestComplete().BindWeakLambda(this,Finish);
+    if(!Request->ProcessRequest())Finish(Request,nullptr,false);
+}
+void UNightOnline::Received(FNightJob Item,bool Photo,bool Valid,bool Network)
+{
+    if(!Valid && !Network){Retrieve(Item,Photo,true);return;}
+    if(Valid && !Photo){Retrieve(Item,true);return;}
+    AssetBusy=false;
+    Downloading.Reset();
+    if(Valid)
+    {
+        RetryAssets.Remove(Item.Id);
+        Verified.Add(Item.Id);
+        RefreshPending=true;
+#if !UE_BUILD_SHIPPING
+        UE_LOG(LogTemp,Display,TEXT("Night verified skin and portrait from service, validated package"));
+#endif
+    }
+    else
+    {
+        RetryAssets.Add(Item.Id,FPlatformTime::Seconds()+22.);
+        Error(TEXT("Couldn't verify a skin download. It will retry."));
+    }
+}
+void UNightOnline::InstallResults(ANightPilot& Local)
+{
+    if(!RefreshPending || Book->Committed() || Locked() || !PendingScores.IsEmpty())return;
+    RefreshPending=false;
+    bool Dirty=false;
+    auto Rights=[&](FNightSkin& Skin,int Won)
+    {
+        if(Won>0 && (!Skin.Kept() || Skin.Victories<Won))
+        {
+            Skin.Right=ENightRight::Won;
+            Skin.Victories=Won;
+            Dirty=true;
+        }
+        else if(Won==0 && Skin.Right==ENightRight::Trial)
+        {
+            Skin.Right=ENightRight::Blended;
+            Dirty=true;
+        }
+    };
+    for(const auto& Pair:Acquired)
+        if(auto* Skin=Book->Find(Pair.Key))Rights(*Skin,Pair.Value);
+    for(const auto& Pair:Inventory)
+    {
+        const auto& Item=Pair.Value;
+        if(!Verified.Contains(Item.Id) || Item.Stage==TEXT("rival"))continue;
+        auto* Skin=Book->Find(Item.Id);
+        if(!Skin)
+        {
+            Skin=&Book->Skins.Add_GetRef(FNightSkin{Item.Id,Item.Title,Item.Prompt.IsEmpty()?TEXT("From the Blender"):Item.Prompt});
+            Dirty=true;
+            if(Item.Ownership==TEXT("trial"))Local.Toast(Item.Title+TEXT(" is ready in your locker."),5.);
+        }
+        const int ByJob=Item.Ownership==TEXT("kept")?1:Item.Ownership==TEXT("blended")?0:-1;
+        const int* Count=Acquired.Find(Item.Id);
+        Rights(*Skin,Count?*Count:ByJob);
+        if(Item.Id==BlenderPick && !Skin->Kept())
+        {
+            Book->FreeDraw();
+            Skin->Right=ENightRight::Draw;
+            Book->Selected=Item.Id;
+            Local.Toast(TEXT("Blender draw   /   ")+Item.Title);
+            Dirty=true;
+            BlenderPick.Reset();
+        }
+        if(Item.Id==PendingEquip)
+        {
+            if(Skin->Available()){Book->FreeDraw();Book->Selected=Item.Id;Dirty=true;}
+            PendingEquip.Reset();
+        }
+    }
+    if(auto* Selected=Book->Find(Book->Selected);!Selected || !Selected->Available())
+    {
+        Book->Selected.Reset();
+        for(const auto& Entry:Book->Skins)if(Entry.Available() && HasSyncedSkin(Entry.Key)){Book->Selected=Entry.Key;break;}
+        Dirty=true;
+    }
+    if(Dirty)
+    {
+        Book->Write();
+        Local.RosterChanged();
+    }
+}
+void UNightOnline::DrawSkin()
+{
+    if(!SignedIn() || !LocalGame() || Locked() || Drawing)return;
+    Drawing=true;
+    auto Body=New();
+    Body->SetStringField(TEXT("current"),Book->Selected);
+    Call(TEXT("/v1/blender"),Body,[this](const FNightReply& R)
+    {
+        Drawing=false;
+        if(!LocalGame() || Locked() || !Pilot.IsValid())return;
+        const auto Item=NightCloud::Read(R.Data);
+        if(!R.Good() || !NightCloud::Valid(Item))
+        {
+            if(Book->Draw())
+            {
+                Pilot->RosterChanged();
+                Pilot->Toast(TEXT("Blender draw   /   ")+Book->Title(Book->Selected));
+            }
+            return;
+        }
+        BlenderPick=Item.Id;
+        auto& Record=Inventory.FindOrAdd(Item.Id);
+        if(Record.Id.IsEmpty() || Record.Stage==TEXT("rival"))Record=Item;
+        Record.Ownership=TEXT("blended");
+        RefreshPending=true;
+        if(!Verified.Contains(Item.Id))Pilot->Toast(TEXT("Fitting ")+Item.Title+TEXT("…"));
+    });
+}

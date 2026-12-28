@@ -1,0 +1,586 @@
+package main
+
+import (
+	"bytes"
+	"compress/zlib"
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/png"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+type testAPI struct {
+	*testing.T
+	*server
+	h     http.Handler
+	step  atomic.Int64
+	files sync.Map
+}
+
+func testServer(t *testing.T) *testAPI {
+	api := &testAPI{T: t}
+	key := id(24)
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+key {
+			w.WriteHeader(404)
+			return
+		}
+		if r.Method == "PUT" {
+			data, err := io.ReadAll(r.Body)
+			if err != nil || !strings.Contains(r.URL.Path, digest(data)) {
+				w.WriteHeader(400)
+				return
+			}
+			api.files.Store(r.URL.Path, data)
+			w.WriteHeader(201)
+			return
+		}
+		blob, found := api.files.Load(r.URL.Path)
+		if !found {
+			w.WriteHeader(404)
+			return
+		}
+		http.ServeContent(w, r, "asset", time.Time{}, bytes.NewReader(blob.([]byte)))
+	}))
+	t.Cleanup(remote.Close)
+	var err error
+	api.server, err = newServer(config{Origin: "https://promptknight.fun", State: t.TempDir(), Web: "site", StoreKey: key, FreeKey: id(32), RapidKey: id(32), Assets: remote.URL, Price: 200})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { api.db.Close() })
+	api.step.Store(1700000000)
+	api.now = func() time.Time { return time.Unix(api.step.Load(), 0) }
+	api.h = api.routes()
+	return api
+}
+
+func (a *testAPI) roundtrip(method, path, token string, body []byte, headers map[string]string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, bytes.NewReader(body))
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	r.Header.Set("Content-Type", "application/json")
+	for k, v := range headers {
+		r.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	a.h.ServeHTTP(rec, r)
+	return rec
+}
+func encode(x any) []byte {
+	b, err := json.Marshal(x)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+func (a *testAPI) call(status int, token, path string, v any) obj {
+	a.Helper()
+	method := "POST"
+	if v == nil {
+		method = "GET"
+	}
+	res := a.roundtrip(method, "/v1/"+path, token, encode(v), nil)
+	if res.Code != status {
+		a.Fatalf("%s %s got %d want %d", method, path, res.Code, status)
+	}
+	data := obj{}
+	if err := json.Unmarshal(res.Body.Bytes(), &data); err != nil {
+		a.Fatal(err)
+	}
+	return data
+}
+func (a *testAPI) account(name string) (player, string) {
+	a.Helper()
+	p := player{id(16), name}
+	_, err := a.db.Exec("INSERT INTO users VALUES(?,?,?,?,?,?)", p.ID, p.Name, p.Name+"@example.test", []byte(id(16)), []byte(id(16)), a.sec())
+	if err != nil {
+		a.Fatal(err)
+	}
+	k, err := a.issue(p, "game")
+	if err != nil {
+		a.Fatal(err)
+	}
+	return p, k
+}
+
+func TestSquadSignups(t *testing.T) {
+	a := testServer(t)
+	// Simultaneous guests should wait for bounded password hashing capacity.
+	// Catch an immediate 503 when a group signs up from one household.
+	for i := 0; i < 4; i++ {
+		a.authSlotsTester(t, i)
+	}
+}
+
+func (a *testAPI) authSlotsTester(t *testing.T, i int) {
+	t.Helper()
+	t.Run(fmt.Sprintf("member%d", i), func(t *testing.T) {
+		t.Parallel()
+		name := fmt.Sprintf("Friend%d", i)
+		rec := a.roundtrip("POST", "/v1/register", "", encode(obj{"username": name, "password": id(14), "email": name + "@example.test"}), nil)
+		if rec.Code != 200 {
+			t.Fatalf("registration failed: HTTP %d", rec.Code)
+		}
+	})
+}
+
+func TestPasswordLength(t *testing.T) {
+	a := testServer(t)
+	for _, tc := range []struct{ name, short, valid string }{
+		{"SixLetters", "abcde", "abcdef"},
+		{"SixRunes", "aβ🐢三é", "aβ🐢三éø"},
+		{"ExistingLength", "apple", "a longer existing passphrase"},
+	} {
+		fields := obj{"username": tc.name, "email": tc.name + "@example.test", "password": tc.short}
+		a.call(400, "", "register", fields)
+		fields["password"] = tc.valid
+		a.call(200, "", "register", fields)
+		a.call(200, "", "login", obj{"username": tc.name, "password": tc.valid})
+		a.call(401, "", "login", obj{"username": tc.name, "password": tc.valid + "!"})
+	}
+	a.call(400, "", "register", obj{"username": "TooLong", "email": "tooLong@example.test", "password": strings.Repeat("🐢", 65)})
+}
+
+func TestAccountLink(t *testing.T) {
+	a := testServer(t)
+	a.call(401, "", "me", nil)
+	fields := obj{"username": "Bramble", "email": "bramble@example.test", "password": "winter frost pepper"}
+	res := a.roundtrip("POST", "/v1/register", "", encode(fields), map[string]string{"Origin": "https://example.test"})
+	if res.Code != 403 {
+		t.Fatal("Origin bypass")
+	}
+	res = a.roundtrip("POST", "/v1/register", "", encode(fields), nil)
+	if res.Code != 200 {
+		t.Fatalf("registration %d", res.Code)
+	}
+	c := res.Result().Cookies()[0]
+	if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode || c.Name != cookieName {
+		t.Fatal("Cookie flags")
+	}
+	token := c.Value
+	id := a.call(200, token, "me", nil)["id"]
+	fields["email"] = "different@example.test"
+	fields["username"] = "BrAMblE"
+	a.call(409, "", "register", fields)
+	fields["email"] = "BRAMBLE@example.test"
+	fields["username"] = "Raven"
+	a.call(409, "", "register", fields)
+	fields["username"] = "BRAMBLE"
+	if a.call(200, "", "login", fields)["id"] != id {
+		t.Fatal("wrong account")
+	}
+	fields["password"] = "another winter frost"
+	a.call(401, "", "login", fields)
+	link := a.call(200, "", "link/start", obj{})
+	code := link["code"].(string)
+	poll := obj{"secret": link["secret"]}
+	if a.call(200, "", "link/poll", poll)["waiting"] != true {
+		t.Fatal("premature link")
+	}
+	a.call(200, token, "link/allow", obj{"code": strings.ToUpper(code[:5] + "-" + code[5:])})
+	a.call(400, token, "link/allow", obj{"code": code})
+	g := a.call(200, "", "link/poll", poll)["token"].(string)
+	a.call(410, "", "link/poll", poll)
+	if a.call(200, g, "me", nil)["id"] != id {
+		t.Fatal("wrong player")
+	}
+	a.call(200, token, "game/signout", obj{})
+	a.call(401, g, "me", nil)
+	a.call(200, token, "me", nil)
+	hold := a.call(200, "", "link/start", obj{})
+	a.step.Add(301)
+	a.call(400, token, "link/allow", obj{"code": hold["code"]})
+	a.call(200, token, "logout", obj{})
+	a.call(401, token, "me", nil)
+}
+
+func reference() []byte {
+	var b bytes.Buffer
+	if png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 64, 64))) != nil {
+		panic("png")
+	}
+	return b.Bytes()
+}
+
+func testBundle(key string) []byte {
+	b := bytes.NewBufferString("PNS6")
+	noise := make([]byte, 2048)
+	rand.Read(noise)
+	binary.Write(b, binary.LittleEndian, uint32(4+len(key)+len(noise)))
+	z := zlib.NewWriter(b)
+	binary.Write(z, binary.LittleEndian, uint32(len(key)))
+	z.Write([]byte(key))
+	z.Write(noise)
+	z.Close()
+	return b.Bytes()
+}
+
+func (a *testAPI) uploadFile(status int, worker, key, lease, kind string, b []byte) {
+	a.Helper()
+	res := a.roundtrip("PUT", "/v1/worker/store/"+key+"/"+kind, worker, b, map[string]string{"X-PK-Lease": lease})
+	if res.Code != status {
+		a.Fatalf("upload %s got %d want %d", kind, res.Code, status)
+	}
+}
+func (a *testAPI) skinList(token string) []any {
+	a.Helper()
+	return a.call(200, token, "skins", nil)["skins"].([]any)
+}
+
+func TestQueueAndDelivery(t *testing.T) {
+	a := testServer(t)
+	p, first := a.account("Eclipse")
+	b, second := a.account("Sunset")
+	a.call(403, first, "worker/claim", obj{})
+	a.call(400, first, "skins", obj{"request": id(16), "prompt": "Knight", "reference": "not a picture"})
+	picture := append(reference(), []byte("PrivateMetadata")...)
+	submission := obj{"request": id(16), "rig": "crawler", "reference": base64.StdEncoding.EncodeToString(picture)}
+	k := a.call(200, first, "skins", submission)["id"].(string)
+	if a.skinList(first)[0].(obj)["rig"] != "auto" {
+		t.Fatal("legacy body choice must not override image-based detection")
+	}
+	if a.call(200, first, "skins", submission)["id"] != k {
+		t.Fatal("duplicate request not stable")
+	}
+	a.call(409, first, "skins", obj{"request": id(16), "prompt": "second skin"})
+	k2 := a.call(200, second, "skins", obj{"request": id(16), "prompt": "A fluffy terrier"})["id"]
+	wk := a.cfg.FreeKey
+	if job := a.call(200, a.cfg.RapidKey, "worker/claim", obj{})["job"]; job != nil {
+		t.Fatal("wrong worker lane")
+	}
+	row := a.skinList(second)[0].(obj)
+	if row["position"] != float64(2) || row["seconds"] != float64(4800) {
+		t.Fatal("wrong queue position")
+	}
+	var found atomic.Int32
+	var wg sync.WaitGroup
+	var current obj
+	for i := 0; i < 6; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			response := a.roundtrip("POST", "/v1/worker/claim", wk, []byte("{}"), nil)
+			var result struct{ Job obj }
+			if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &result) != nil {
+				t.Error("concurrent claim failed")
+				return
+			}
+			if result.Job != nil && found.Add(1) == 1 {
+				current = result.Job
+			}
+		}()
+	}
+	wg.Wait()
+	if found.Load() != 1 || current["id"] != k || current["rig"] != "auto" {
+		t.Fatal("FIFO or atomic claim")
+	}
+	ref, err := base64.StdEncoding.DecodeString(current["reference"].(string))
+	if err != nil || !bytes.HasPrefix(ref, []byte{255, 216}) || bytes.Contains(ref, []byte("PrivateMetadata")) {
+		t.Fatal("unprocessed reference")
+	}
+	lease := current["lease"].(string)
+	renew := obj{"id": k, "lease": lease}
+	if a.call(200, wk, "worker/claim", renew)["job"].(obj)["lease"] != lease {
+		t.Fatal("resume")
+	}
+	a.call(409, first, "skins/"+k+"/cancel", obj{})
+	a.call(409, a.cfg.RapidKey, "worker/tick", obj{"id": k, "lease": lease, "state": "working"})
+	a.call(200, wk, "worker/tick", obj{"id": k, "lease": lease, "state": "working", "seconds": 372, "progress": .7})
+	a.step.Add(12)
+	row = a.skinList(second)[0].(obj)
+	if row["position"] != float64(2) || row["seconds"] != float64(2760) || row["online"] != true {
+		t.Fatal("live estimate")
+	}
+	a.step.Add(180)
+	a.cleanup()
+	current = a.call(200, wk, "worker/claim", obj{})["job"].(obj)
+	if current["id"] != k || current["lease"] == lease {
+		t.Fatal("lease did not rotate")
+	}
+	a.uploadFile(409, wk, k, lease, "portrait", reference())
+	lease = current["lease"].(string)
+	finish := obj{"id": k, "lease": lease, "state": "ready", "title": "Firefly"}
+	a.call(409, wk, "worker/tick", finish)
+	a.uploadFile(400, wk, k, lease, "portrait", []byte("fake"))
+	a.uploadFile(400, wk, k, lease, "skin", testBundle("p"+id(16)))
+	data := testBundle(k)
+	a.uploadFile(400, wk, k, lease, "skin", data[:len(data)-1])
+	a.uploadFile(200, wk, k, lease, "portrait", reference())
+	a.uploadFile(200, wk, k, lease, "skin", data)
+	a.call(200, wk, "worker/tick", finish)
+	a.call(200, wk, "worker/tick", finish)
+	if a.skinList(first)[0].(obj)["hasReference"] != false {
+		t.Fatal("reference retained")
+	}
+	if a.call(200, wk, "worker/claim", obj{})["job"].(obj)["id"] != k2 {
+		t.Fatal("second claim")
+	}
+	path := "/v1/skins/" + k + "/skin"
+	a.call(400, second, "party?game=1", obj{"action": "queue", "skin": k})
+	a.call(400, second, "party?game=1", obj{"action": "queue", "skin": "p" + id(16)})
+	a.call(400, second, "results", obj{"mode": "solo", "match": id(16), "scores": []obj{{"id": b.ID, "skin": k, "rank": 1}}})
+	own := a.call(200, first, "locker", nil)["locker"].([]any)
+	if len(own) != 1 || own[0].(obj)["wins"] != float64(-1) {
+		t.Fatal("trial inventory")
+	}
+	if a.roundtrip("GET", path, second, nil, nil).Code != 404 {
+		t.Fatal("private download")
+	}
+	fetched := a.roundtrip("GET", path, first, nil, map[string]string{"Range": "bytes=2-4"})
+	if fetched.Code != 206 || !bytes.Equal(fetched.Body.Bytes(), data[2:5]) || fetched.Header().Get("X-Checksum-SHA256") != digest(data) {
+		t.Fatal("incorrect download")
+	}
+	score := obj{"id": p.ID, "skin": k, "rank": 4, "eliminations": 7}
+	round := obj{"mode": "solo", "match": id(16), "scores": []obj{score}}
+	a.call(400, second, "results", round)
+	a.call(200, first, "results", round)
+	score["rank"] = 1
+	a.call(200, first, "results", round)
+	stats := a.call(200, first, "stats", nil)
+	if stats["wins"] != float64(0) || stats["eliminations"] != float64(7) || stats["matches"] != float64(1) || a.skinList(first)[0].(obj)["ownership"] != "blended" {
+		t.Fatal("score replay")
+	}
+	if a.roundtrip("GET", path, second, nil, nil).Code != 200 {
+		t.Fatal("Blender unavailable")
+	}
+	pick := a.call(200, second, "blender", obj{})
+	if pick["id"] != k || pick["prompt"] != nil || pick["reference"] != nil || pick["digest"] != digest(data) {
+		t.Fatal("public draw")
+	}
+	a.call(200, second, "results", obj{"mode": "solo", "match": id(16), "scores": []obj{{"id": b.ID, "skin": k, "rank": 1}}})
+	if a.call(200, second, "blender", obj{})["empty"] != true {
+		t.Fatal("draw repeated kept skin")
+	}
+	a.call(200, first, "results", obj{"mode": "solo", "match": id(16), "scores": []obj{{"id": p.ID, "skin": k, "rank": 1}}})
+	if a.skinList(first)[0].(obj)["ownership"] != "kept" || a.roundtrip("GET", path, second, nil, nil).Code != 200 {
+		t.Fatal("earned rights must persist")
+	}
+	kept := a.call(200, second, "locker", nil)["locker"].([]any)
+	if len(kept) != 1 || kept[0].(obj)["wins"] != float64(1) || kept[0].(obj)["prompt"] != nil {
+		t.Fatal("earned inventory")
+	}
+}
+
+func TestRelease(t *testing.T) {
+	a := testServer(t)
+	a.call(200, "", "release", nil)
+	b := testBundle("p" + id(16))
+	tag := digest(b)
+	a.files.Store("/release/"+tag+".zip", b)
+	if err := os.WriteFile(filepath.Join(a.cfg.State, "release.json"), encode(release{"0.4.0", tag, int64(len(b)), false}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check := func(code int, verb string, headers map[string]string, expected []byte) {
+		t.Helper()
+		r := a.roundtrip(verb, "/download/mac", "", nil, headers)
+		if r.Code != code || !bytes.Equal(expected, r.Body.Bytes()) {
+			t.Fatalf("%s got %d want %d", verb, r.Code, code)
+		}
+	}
+	check(200, "HEAD", nil, nil)
+	check(200, "GET", nil, b)
+	check(206, "GET", map[string]string{"Range": "bytes=-16"}, b[len(b)-16:])
+	check(416, "GET", map[string]string{"Range": "bytes=0-1,8-8"}, nil)
+	check(304, "GET", map[string]string{"If-None-Match": "\"" + tag + "\""}, nil)
+	check(200, "GET", map[string]string{"If-Range": "\"old\"", "Range": "bytes=120-"}, b)
+}
+
+func TestPartyMatchAndRelay(t *testing.T) {
+	a := testServer(t)
+	var p [8]player
+	var auth [8]string
+	for i := range p {
+		p[i], auth[i] = a.account(fmt.Sprintf("Crew_%d", i))
+		a.call(200, auth[i], "social?game=1", nil)
+	}
+	party := func(want, i int, action string, other int) obj {
+		t.Helper()
+		return a.call(want, auth[i], "party?game=1", obj{"action": action, "username": p[other].Name, "ready": true, "skin": "sol"})
+	}
+	friend := func(i, j int) {
+		a.call(200, auth[i], "friends", obj{"username": strings.ToLower(p[j].Name), "action": "add"})
+		a.call(409, auth[i], "friends", obj{"username": p[j].Name, "action": "accept"})
+		a.call(200, auth[j], "friends", obj{"username": p[i].Name, "action": "accept"})
+	}
+	party(400, 0, "invite", 1)
+	for _, lead := range []int{0, 4} {
+		for j := lead + 1; j <= lead+3; j++ {
+			friend(lead, j)
+			party(200, lead, "invite", j)
+			party(200, j, "accept", lead)
+		}
+		party(409, lead+1, "queue", 0)
+		party(409, lead, "queue", 0)
+		for j := lead + 1; j <= lead+3; j++ {
+			party(200, j, "ready", 0)
+		}
+		if lead == 0 {
+			friend(0, 4)
+			party(409, 0, "invite", 4)
+		}
+		party(200, lead, "queue", 0)
+		a.step.Add(1)
+	}
+	a.lobby.tick()
+	match := func(i int) obj {
+		t.Helper()
+		v, ok := a.call(200, auth[i], "social?game=1", nil)["match"].(obj)
+		if !ok {
+			t.Fatal("missing match")
+		}
+		return v
+	}
+	host := match(0)
+	m := host["id"].(string)
+	for i := range p {
+		x := match(i)
+		if x["id"] != m || x["slot"] != float64(i) {
+			t.Fatal("split party")
+		}
+		for j, row := range x["seats"].([]any) {
+			seat := row.(obj)
+			if seat["team"] != float64(1+j/4) || (seat["proof"] != nil) != (i == 0 || i == j) || seat["ticket"] != nil {
+				t.Fatal("seat or credential disclosure")
+			}
+		}
+	}
+	a.call(409, auth[2], "party", obj{"action": "hosting", "match": m})
+	a.call(200, auth[0], "party", obj{"action": "hosting", "match": m})
+	if match(3)["hosting"] != true {
+		t.Fatal("no host")
+	}
+	if a.call(200, auth[2], "social", nil)["match"] != nil {
+		t.Fatal("web response exposed match")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	srv := httptest.NewServer(a.h)
+	defer srv.Close()
+	connect := func(i int, token string, valid bool) *websocket.Conn {
+		t.Helper()
+		ws, _, err := websocket.Dial(ctx, "ws"+srv.URL[4:]+"/v1/relay", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = ws.Write(ctx, websocket.MessageText, encode(obj{"match": m, "slot": i, "ticket": token})); err != nil {
+			t.Fatal(err)
+		}
+		k, b, err := ws.Read(ctx)
+		if !valid {
+			if err == nil {
+				t.Fatal("unauthorized relay")
+			}
+			ws.CloseNow()
+			return nil
+		}
+		if err != nil || k != websocket.MessageText || string(b) != "ready" {
+			t.Fatalf("relay setup %v", err)
+		}
+		return ws
+	}
+	connect(3, host["ticket"].(string), false)
+	server := connect(0, host["ticket"].(string), true)
+	defer server.CloseNow()
+	guest := connect(6, match(6)["ticket"].(string), true)
+	defer guest.CloseNow()
+	connect(6, match(6)["ticket"].(string), false)
+	packet := func(src, dst *websocket.Conn, to, from byte) {
+		t.Helper()
+		if err := src.Write(ctx, websocket.MessageBinary, []byte{to, 5, 25, 2}); err != nil {
+			t.Fatal(err)
+		}
+		k, b, err := dst.Read(ctx)
+		if k != websocket.MessageBinary || err != nil || !bytes.Equal(b, []byte{from, 5, 25, 2}) {
+			t.Fatalf("packet routing %v", err)
+		}
+	}
+	packet(guest, server, 0, 6)
+	packet(server, guest, 6, 0)
+	if err := guest.Write(ctx, websocket.MessageBinary, []byte{3, 42}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := guest.Read(ctx); err == nil {
+		t.Fatal("guest to guest relay allowed")
+	}
+	rank := obj{"mode": "party", "match": m, "scores": []obj{{"id": p[2].ID, "skin": "sol", "rank": 1, "eliminations": 3}}}
+	a.call(403, auth[2], "results", rank)
+	a.call(200, auth[0], "results", rank)
+	a.call(200, auth[0], "party", obj{"action": "finish", "match": m})
+	if a.call(200, auth[2], "stats", nil)["wins"] != float64(1) {
+		t.Fatal("lost win")
+	}
+	if a.call(200, auth[2], "social?game=1", nil)["match"] != nil {
+		t.Fatal("stale match")
+	}
+}
+
+func TestSingleQueueDelayAndDisconnect(t *testing.T) {
+	a := testServer(t)
+	_, key := a.account("Hero")
+	a.call(200, key, "social?game=1", nil)
+	q := obj{"action": "queue", "skin": "sol"}
+	a.call(200, key, "party?game=1", q)
+	a.step.Add(11)
+	a.lobby.tick()
+	if a.call(200, key, "social?game=1", nil)["match"] != nil {
+		t.Fatal("match opened early")
+	}
+	a.step.Add(1)
+	a.lobby.tick()
+	if a.call(200, key, "social?game=1", nil)["match"] == nil {
+		t.Fatal("solo player waiting forever")
+	}
+	a.step.Add(120)
+	a.lobby.tick()
+	if a.call(200, key, "social?game=1", nil)["match"] != nil {
+		t.Fatal("host timeout")
+	}
+	a.call(200, key, "party?game=1", q)
+	a.call(200, key, "party?game=1", obj{"action": "cancel"})
+	a.step.Add(13)
+	a.lobby.tick()
+	if a.call(200, key, "social?game=1", nil)["match"] != nil {
+		t.Fatal("queue cancellation")
+	}
+}
+
+func TestIsolatedRehearsal(t *testing.T) {
+	a := testServer(t)
+	_, guest := a.account("Lantern")
+	_, other := a.account("Maple")
+	for _, auth := range []string{guest, other} {
+		a.call(200, auth, "social?game=1", nil)
+	}
+	q := obj{"action": "queue", "skin": "guest_fiddle"}
+	a.call(200, guest, "party?game=1", q)
+	q["pool"] = "oops"
+	a.call(400, other, "party?game=1", q)
+	q["pool"] = id(16)
+	a.call(200, other, "party?game=1", q)
+	a.step.Add(12)
+	a.lobby.tick()
+	for _, auth := range []string{guest, other} {
+		m := a.call(200, auth, "social?game=1", nil)["match"].(obj)
+		if len(m["seats"].([]any)) != 1 {
+			t.Fatal("isolated matches mixed")
+		}
+	}
+}

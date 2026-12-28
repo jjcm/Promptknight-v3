@@ -1,0 +1,143 @@
+# Weapons, hits and character size
+
+## Weapon finishes and upgrades
+
+Choose **Motion Lab → Gear**, select a gun, then choose a finish. You can try every tier on an available character and compare two versions of a skin at the same time. The preview follows the slide, magazine and barrel during playback. It never grants a weapon in a match.
+
+A first pickup retains the weapon's tier. For duplicates, the server takes the higher tier and raises it one step, up to Legendary. For example, an Uncommon rifle and a Rare rifle make an Epic rifle in either order. The existing loaded magazine stays in place. Recovered rounds go into reserve up to its capacity. A duplicate from a chest adds the normal class ammo supply.
+
+The server applies these changes to the base weapon stats before accounting for distance and the part of the body hit.
+
+| Rarity | Damage | Reload time | Spread |
+| --- | ---: | ---: | ---: |
+| Common | 100% | 100% | 100% |
+| Uncommon | 108% | 95% | 96% |
+| Rare | 116% | 90% | 92% |
+| Epic | 124% | 85% | 88% |
+| Legendary | 132% | 80% | 84% |
+
+[Try a Legendary rifle on Sumi](../Proof/Balance.html#sumi/rifle/legendary) or [a Common rifle on the same target](../Proof/Balance.html#sumi/rifle/common). Change the gun, tier or either target area to see the result. Damage includes all connecting pellets before rounding. [Try a shot](../Proof/Impact.html) to place the crosshair yourself. **Blue** is body, **yellow** is critical. Use the two sliders to test proportions beyond the current cast. The Motion Lab in the game also shows the masks. Press **H** and point at the model to inspect a hit.
+
+## Reading hits and collecting gear
+
+When a shield absorbs damage, a blue honeycomb flashes over the character. A shield that reaches zero shatters. The attacker sees **Shield break** below the crosshair. A hit that crosses the shield boundary shows the blocked amount in blue and the health loss separately. Rapid hits add up per opponent. Red droplets mark lost health. One hit can cause both responses. Storm damage bypasses shields. A brief trail in each meter shows how much the hit took.
+
+The final hit sends a gold line across the skin. The last pose breaks into spinning pieces and flashes out. The shape comes from the equipped model, including ears, wings, plates and tentacles. The player stops blocking shots immediately. [Step through five eliminations](../Proof/Combat.html#shatter) or open **Motion Lab → Acts → Elimination** to inspect a different skin.
+
+[Browse all 39 models](../Proof/Combat.html#lab/sumi) at half speed. **Loop skin** keeps the same character on screen. Choose **Intact**, **Cracks**, **Split** or **Scatter** to pause at that point. For Sol, Sumi, Dash, Kite and Kiko, **See Meshy** and **See TRELLIS.2** switch models at the same frame. The lab recording is silent. The duel and field shots include sound.
+
+Weapons, their remaining ammunition and unused Nectar land nearby. A player can collect each item once with **E** after it lands. Empty guns stay empty. A duplicate empty gun can still give a rarity upgrade. Spent armor and the permanent Tidebreaker tool stay out of the loot pool. Losing a match still sends a one-match trial skin to the Blender.
+
+[Compare Sunstreak finishes](../Proof/Combat/Sunstreak.png) · [Watch all five weapons](../Proof/Combat/Armory.mp4) · [View the in-game footage](../Proof/Combat/Finishes.mp4) · [Watch the duel and pickup](../Proof/Combat/Duel.mp4)
+
+## Character size
+
+A skin has two measured areas and two damage multipliers. A character’s width, pose, orientation, proportions and overlapping limbs all affect how much of either zone an opponent can see. Anchor Ace takes about **0.82×** for a body hit and **2.57×** for a critical. Pea Pilot takes about **1.23×** and **1.29×** respectively. Those numbers multiply the base damage of one projectile. The critical number already includes the bonus.
+
+## What counts as a hit
+
+The movement capsule keeps characters from falling through scenery. For gunfire, the authority queries the triangles of each posed, skinned mesh. Shots can pass between legs or through a gap between tentacles. Weapon parts do not contribute to either zone. An arm shielding a face counts as a body hit. Scenery cuts the shot short. The authority also tests the path from the shooter's shoulder to the muzzle to stop a gun protruding through a wall from firing through it.
+
+Each vertex carries its summed head and facial joint weights. A biped’s skull mask uses the width near the face to move high helmet ornaments and stray neck weights into the body zone. Nonhuman rigs supply their own head region. For instance, the octopus has an exposed mantle. The hit test interpolates the mask at the exact intersection. A weight over one half counts as critical. The area measurement uses this same threshold.
+
+The server resolves every pellet separately. Distance starts at the firing point, and full damage extends to the weapon's falloff distance. The loss fraction beyond that is 0.36 times the fractional excess distance, capped at 0.68. Bot shots get a 0.79 multiplier. The game adds damage by target, rounds once, then consumes shields before health. The storm bypasses both the shape adjustment and the shield.
+
+## How area is measured
+
+1. Skin 24 fixed combat poses from the character’s recorded animation bank. These include walking, sprinting, strafing, crouching, a jump, reloading, and carrying and aiming several weapons.
+2. For each pose, project the player from 12 headings at staggered elevations. An orthographic depth buffer keeps the nearest surface in every occupied pixel. This counts each visible location once, regardless of the number of overlapping layers.
+3. Convert body and critical pixel counts to square centimetres at the projection scale. Average each region independently over the 288 views. The normal grid setting is 176. The validation table includes denser estimates.
+4. Compute a single pair of multipliers per skin. A crouch can hide a head but cannot change its price mid-match. The server measures incoming skins itself. For bundled samples it can reuse stored areas only when the package digest and measurement revision match.
+
+## Response curve
+
+| Region | Reference area | Damage at reference | Limits | Slope for larger area | Slope for smaller area |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Body | 5,500 cm² | 1.00× | 0.46–1.45× | 0.20 | 0.30 |
+| Critical | 790 cm² | 1.57× | 1.068–3.16× | 0.60 | 1.20 |
+
+For either row, let **m** be the reference damage. Let **r** be the distance from **m** to the relevant limit, lower for a large target and upper for a small one.
+
+    raw damage scale = m + r × tanh(slope × ln(reference area / measured area) / r)
+
+The denominator of the area ratio is at least 1 cm². If a very small body and a large head would make a head hit worth less than 105% of a body hit, share the difference between the two. Set the body scale to the mean of the raw body scale and the raw critical scale divided by 1.05. Set the critical scale to 1.05 times the new body scale. This preserves a reward for precision without letting an extreme silhouette dictate unlimited damage.
+
+## Verification
+
+The [solo audit](../Proof/Combat/Solo.json) compares equipped guns, rarity, loaded rounds, reserves and unused Nectar to the actors spawned by every elimination. It checks all 99 placements and detects double collection or an item taken in flight. This test accelerates the storm. The [multiplayer check](../Proof/Combat/Network.json) uses two local Unreal processes, a rendered guest, 55 ms of added lag per direction, 15 ms variation and 2% packet loss. It includes two damage events in the same replication frame. See the guest's [shield hit](../Proof/Combat/GuestShield.png), [elimination](../Proof/Combat/GuestBurst.png) and [pickup](../Proof/Combat/Recovered.png).
+
+To repeat the tests, build the editor module with `bash Tools/ue.sh editor`. Use fresh tags for each run to keep the logs and temporary lockers separate.
+
+```sh
+bash Tools/ue.sh exercise -NightSandbox -NightExercise=skipper -NightAuditLoot \
+    -NightSkin=sol -NightOut=solo1 -NightCache=solo1 -NightSeed=324 -NightTempo=5 \
+    -NightLimit=405 -NightHz=30 -NoVSync -nullrhi >Saved/solo1.log 2>&1
+.venv/bin/python Tools/check_loot.py Saved/solo1.log
+.venv/bin/python Tools/check_salvage.py guest1 --lag --render --publish
+```
+
+The duel mixes controlled damage with a live rifle shot. It checks the skin flash, a clean break, damage crossing the shield boundary, overkill, loot pickup, a duplicate upgrade and elimination by the storm. The [finish test](../Proof/Combat/Finishes.json) follows the moving weapon socket across all five guns. Both use temporary profiles and the game's audio mixer. The second command for each take trims the recording and updates its film under `Proof/Combat`.
+
+```sh
+.venv/bin/python Tools/Art/combat_reel.py take1 duel
+.venv/bin/python Tools/Art/combat_reel.py take1 duel --publish
+.venv/bin/python Tools/Art/combat_reel.py take2 finishes
+.venv/bin/python Tools/Art/combat_reel.py take2 finishes --publish
+```
+
+### Elimination shader
+
+The wardrobe splits the render mesh along the boundaries of irregular cells once per skin. It keeps all triangle positions, bone weights, texture coordinates and critical masks intact. The shot surface, damage model and saved skin file stay unchanged.
+
+[The buffer audit](../Proof/Combat/Geometry.json) checks the actual index, position, texture, critical mask and skinning buffers before upload. Across 39 skins the boundaries add 344,664 render vertices to 2,503,065 referenced vertices, about 13.8%. All 3,055,004 triangles keep their original corners and winding. Four models cross the 16-bit index limit, so the audit also checks the 32-bit path. Use `-NightAuditFracture` in a Development session to check additional skins as they load.
+
+When a player goes down within 76 metres at normal field of view, the client copies the last bone transforms into a temporary, non-colliding figure. It samples one point per piece on the posed surface and sends that small table to the GPU. The shader uses the replicated hit location to time the wave. Each piece has one pivot and a shared launch time, so it rotates without stretching the triangles between pieces. The remaining edges flare and dissolve. Zoom extends the range according to the projected size of the target, up to 330 metres. When eliminations arrive together, figures in view take priority, starting with those closest to the camera. The client keeps up to eight full figures at once and uses lighter particles for more distant eliminations or excess effects. The server handles placement, inventory and loot independently.
+
+[Review the local capture checks](../Proof/Combat/Fracture.json). The [scoped view](../Proof/Combat/Scope.png) uses a 22° camera 140 metres from Sol. For the crowd test, two offscreen players die on the same tick as [eight players in view](../Proof/Combat/Crowd.png). Each visible player gets a full [breakup](../Proof/Combat/CrowdScatter.png). The test checks the collision settings, all ten rifles and the [settled loot](../Proof/Combat/CrowdLoot.png). Measured setup times cover CPU work to pose and submit the figure. They exclude the GPU draw, initial skin preparation and network time.
+
+The [wardrobe check](../Proof/Combat/Roster.json) uses an independent four-frame capture for each of 34 playable models and five comparison meshes. It checks for visible changes inside the original silhouette and for fragments beyond it, using an empty stage as a reference. The [6,942-frame export](../Proof/Combat/Lab.json) checks the same three silhouettes in the encoded video against those stills.
+
+To rebuild the material, check the five camera passes and publish the replay, run the commands below after building the editor module. Use a fresh tag on each recording. The still pass checks the first use of the shader as well as a moving corgi and an airborne student.
+
+```sh
+NIGHT_ART=Art/fracture_material.py bash Tools/ue.sh assets
+NIGHT_WIDTH=1920 NIGHT_HEIGHT=1080 bash Tools/ue.sh exercise -NightSandbox \
+    -NightExercise=sights -NightCombatVisit -NightShatter -NightFly -NightSkin=sol \
+    -NightSeed=1324 -NightLimit=90 -NightHz=30 -NoVSync -ShowHud \
+    -NightOut=plates1 -NightCache=plates1 >Saved/plates1.log 2>&1
+NIGHT_WIDTH=1920 NIGHT_HEIGHT=1080 bash Tools/ue.sh exercise -NightSandbox \
+    -NightExercise=sights -NightCombatVisit -NightShatter -NightFly -NightSkin=sol \
+    -NightSeed=1324 -NightLimit=90 -NightHz=30 -NoVSync -ShowHud \
+    -NightScopeFracture -NightFractureCrowd -NightOut=scope1 -NightCache=scope1 \
+    >Saved/scope1.log 2>&1
+.venv/bin/python Tools/Art/check_fracture.py plates1 --crowd scope1 --publish
+.venv/bin/python Tools/Art/roster_fracture.py figures1 --render --publish
+.venv/bin/python Tools/Art/check_cut.py cut1 --run --publish
+.venv/bin/python Tools/Art/roster_reel.py lab1 --render
+.venv/bin/python Tools/Art/combat_reel.py take3 shatter
+.venv/bin/python Tools/Art/combat_reel.py take3 shatter --publish
+.venv/bin/python Tools/Art/combat_review.py
+.venv/bin/python Tools/Art/test-combat.py
+```
+
+For an independent comparison with the packaged game, keep the original editor captures in place. Build and archive a Development app, then run these checks with fresh names. The first command compares the same four camera cues per model, using the empty frame to isolate the three visible poses. The second exercises a guest's shield, elimination and pickup over loopback.
+
+```sh
+.venv/bin/python Tools/Art/check_cut.py cut2 --run --compare --publish \
+    --app Builds/Development/PromptKnight.app
+.venv/bin/python Tools/check_salvage.py guest2 --lag --render --publish \
+    --app Builds/Development/PromptKnight.app
+```
+
+The optional labelled edit adds Sol's crest, the current weapon names and original game music. After the finish test, run `node Tools/Art/armory.cjs` with the dependencies listed in that file.
+
+### Hit zones
+
+- [Measured areas](../Proof/Validation/Balance.csv) include five hypothetical shapes below the playable entries. The broad body with a tiny head gets about **0.82× / 2.66×**. The small body with a large head gets **1.18× / 1.24×**.
+- [Surface checks](../Proof/Validation/Surfaces.csv) compare the accelerated shot query to a second, double-precision depth renderer. See the [masks](../Proof/Validation/Surfaces.png).
+- [Shot log](../Proof/Validation/Range.csv) and [test method](../Proof/Validation/Range.json) compare actual authority-side ammo use and shield and health loss with the expected results. The isolated test target has extra health so large hits can be measured in full. Each test makes fresh shots. Spreads depend on the spawned actor IDs, so a repeated test can give different pellet counts.
+- [Aim experiment](../Proof/Validation/Spread.csv) includes misses. It integrates a Gaussian aim error centred on the visible silhouette or on the visible head, with standard deviations of 12, 31 and 62 cm per axis. Hidden heads fall back to silhouette aim. The comparison uses population standard deviation divided by mean expected damage across targets.
+- [Aim points](../Proof/Validation/Focus.json) compare the silhouette and critical centroids with three additional targets. The bot's starting point comes from the actual posed skeleton. The two remaining points aim for a wide patch of exposed body or critical pixels. A two-pass distance transform estimates where the largest circle fits in each region. The [interactive study](../Proof/Impact.html) reads the labelled depth masks from this same test. [Playback validation](../Proof/Validation/Impact.json) checks the browser's result against the Unreal calculation.
+- [Calibration history](../Proof/Validation/Calibration/Comparison.json) separates the initial 19 rigs used for tuning from subsequent tests. Variation in this simulation is a diagnostic. It cannot establish equal win rates. Cover, speed, visibility at different ranges and player skill still matter.
+
+The implementation lives in [NightSurface.cpp](../Source/PromptsNight/NightSurface.cpp), [NightBalance.cpp](../Source/PromptsNight/NightBalance.cpp), [NightAim.h](../Source/PromptsNight/NightAim.h) and [NightFighter.cpp](../Source/PromptsNight/NightFighter.cpp). If the pose or mask rules change, bump the area revision before regenerating the baked measurements. When changing a slope, update the offline calculator and its tests too.

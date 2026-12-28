@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chest routes · Lantern Shoals</title>
+<link rel="icon" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Jet;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-display:swap}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700;font-display:swap}
+:root{color-scheme:dark;--sky:#8be9ed;--gold:#ffcd66;--pale:#b2c8dd;--rule:#294359;--lime:#deff50;--body:#061322;--ink:#f6faff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse 75% 540px at 5% -60px,#123e57aa,transparent 88%),var(--body);color:var(--ink);font:16px/1.45 Reef,sans-serif}
+main,footer,nav{width:min(94%,1312px);margin:auto}
+header{border-bottom:1px solid var(--rule)}
+nav,.bar,.brand,.match,.adjust,.switch,.facts,.navlinks,.caption,.statline,.marker,.labels,footer,.head{display:flex;align-items:center;gap:12px}
+nav,.bar,.caption,.statline,.head,footer{justify-content:space-between}
+nav{min-height:62px}
+a{color:var(--sky);text-decoration:none}
+a:hover,button:hover{color:var(--lime)}
+.brand{font:24px Jet,sans-serif;text-transform:uppercase;color:white}
+.brand img{width:36px;height:36px}
+.navlinks{font-size:14px;gap:22px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3,.number{font-family:Jet,Impact,sans-serif;text-transform:uppercase;font-weight:400;line-height:1.04;letter-spacing:.3px}
+h1{font-size:clamp(47px,5vw,78px)}
+h2{font-size:clamp(32px,3.2vw,49px)}
+h3{font-size:29px}
+button,select{background:transparent;font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulation}
+button,a,select{outline-offset:4px}
+button:focus-visible,select:focus-visible,a:focus-visible,[role=button]:focus-visible{outline:3px solid var(--lime)}
+small,.caption,.muted{color:var(--pale)}
+.tag,.labels,.status{font-size:12px;letter-spacing:1.65px;line-height:1.5;font-weight:700;color:var(--sky);text-transform:uppercase}
+.head{margin:28px 0 24px;align-items:end}
+.head p{color:var(--pale);font-size:15px}
+.head .tag{margin-bottom:7px}
+.match{gap:18px;border:1px solid #47778b;background:#103046;padding:14px 17px;border-radius:12px}
+.number{font-size:32px}
+.adjust{gap:4px}
+.adjust button,.switch button,.primary,.tool{font-weight:700;min-height:39px;padding:7px 16px;border-radius:7px;font-size:14px}
+.adjust button,.tool{background:#1a3b52;border:1px solid #385d75}
+.adjust button{font:25px Reef;padding:2px 11px;min-width:41px}
+.primary{color:#142535;background:var(--lime);font-size:15px}
+.primary:hover{background:white;color:#05162b}
+.switch{gap:2px;background:#061524;border:1px solid #2f4f6c;border-radius:9px;padding:3px}
+.switch button[aria-pressed=true]{color:#092636;background:var(--sky)}
+.tool[aria-pressed=true]{border-color:var(--sky);color:var(--sky);background:#12435b}
+.dashboard{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(345px,1fr);gap:22px}
+.plan,.info{background:#0b2135;border:1px solid var(--rule);border-radius:14px;overflow:hidden;min-width:0}
+.plan{display:flex;flex-direction:column}
+.plan .bar{padding:18px 20px}
+select{background:#102e44;border:1px solid #3f6078;border-radius:7px;max-width:100%;width:100%;padding:11px 9px}
+#house{font-size:16px;min-width:0}
+.tool{white-space:nowrap}
+#paper{position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:380px;overflow:hidden;border-block:1px solid var(--rule);background:radial-gradient(ellipse 80% 100% at 50% 50%,#1b4b60,#0c2c46 70%,#0b253c)}
+#floor{display:block;width:100%;height:clamp(440px,51vh,605px);touch-action:manipulation}
+#location{position:absolute;top:15px;left:18px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#bce1f1;max-width:65%;pointer-events:none;text-shadow:0 1px 2px #071826}
+.compass{position:absolute;top:12px;right:17px;width:38px;pointer-events:none}
+.caption{font-size:13px;gap:10px;padding:11px 18px;flex-wrap:wrap}
+#paper .caption{position:absolute;bottom:0;width:100%;pointer-events:none;color:#d9eefa}
+#scale{border-bottom:2px solid var(--sky);text-align:center;color:#c9e6f8;white-space:nowrap}
+#floor [role=button]{cursor:pointer;outline:0}
+#floor [role=button]:hover .ring,#floor [role=button]:focus .ring{stroke:white;stroke-width:4}
+#floor polygon{cursor:crosshair}
+#floor polygon.picked{stroke:#ffe990;fill:#f0b24f;fill-opacity:.94;stroke-width:2.3}
+#parts{display:flex;align-items:center;gap:12px;padding:12px 18px;background:#0a1c2e;border-top:1px solid var(--rule)}
+#parts select{font-size:14px;width:auto;min-width:0;max-width:70%}
+#reading{font-size:13px;color:var(--gold);font-weight:600;font-variant-numeric:tabular-nums}
+#floor .chosen{filter:drop-shadow(0 0 6px #ccfc624a)}
+#floor .mark{font:bold 13px Reef,sans-serif;dominant-baseline:central;text-anchor:middle}
+.marker{gap:7px;font-size:13px;color:#d1dfed}
+.icon{width:13px;height:13px;border-radius:50%;border:2px solid #abcee0;display:inline-block}
+.icon.on{background:var(--gold);border-color:var(--gold)}
+.icon.route{height:0;border:0;width:21px;border-top:3px dashed var(--sky);border-radius:0}
+.icon.floor{background:#366988;width:17px;border:1px solid #6598b1;border-radius:2px}
+.info{display:flex;flex-direction:column;padding:22px 22px 20px;gap:17px}
+.hero{position:relative;overflow:hidden;aspect-ratio:16/9;border-radius:9px;background:#173953;border:1px solid #41637b}
+.hero img{object-fit:cover;width:100%;height:100%;display:block}
+.hero a{display:block;position:absolute;bottom:9px;left:9px;font-size:12px;background:#071827e6;border-radius:5px;padding:6px 11px;color:white}
+.hero a:hover{color:var(--lime)}
+#rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(42px,1fr));gap:5px}
+#rooms button{display:flex;align-items:center;flex-flow:column;gap:5px;padding:8px 4px 5px;min-width:34px;font-size:12px;color:var(--pale);border:1px solid var(--rule);border-radius:9px}
+#rooms button[aria-pressed=true]{border-color:var(--lime);background:#193b47;color:var(--ink)}
+#rooms button:hover{border-color:var(--sky)}
+#where{margin:4px 0 0}
+#roomtitle{font-weight:700;font-size:18px}
+#state{color:var(--gold);font-weight:700;text-align:right;font-size:14px}
+.inspect{border-block:1px solid var(--rule);padding:12px 0}
+#note{margin-top:5px;line-height:1.5;color:var(--pale);font-size:15px;min-height:44px}
+#note b{color:var(--ink)}
+#collapse{width:100%;min-height:43px}
+#collapse[aria-pressed=true]{background:var(--gold)}
+#collapse:disabled{background:#18344c;color:#abc1d7;cursor:default}
+#smallprint{font-size:12px;line-height:1.45;margin-top:-10px}
+#legend{display:flex;flex-wrap:wrap;gap:15px;padding:14px 20px}
+.studies{display:grid;grid-template-columns:minmax(300px,.95fr) 1.2fr;gap:36px;margin:56px 0;align-items:center}
+#map{position:relative;overflow:hidden;aspect-ratio:1;border-radius:13px;border:1px solid #406581;cursor:crosshair;touch-action:manipulation}
+#map img,#map canvas{display:block;position:absolute;width:100%;height:100%;inset:0}
+#map canvas{pointer-events:none}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:20px 0;border-block:1px solid var(--rule);margin:20px 0}
+.stats b{display:block;font:clamp(29px,3vw,46px) Jet;color:var(--sky)}
+.stats p{color:var(--pale);font-size:14px}
+.analysis p{max-width:66ch;line-height:1.6;color:var(--pale)}
+.analysis h2,.analysis h3{margin:8px 0 12px}
+.analysis strong{color:var(--ink)}
+footer{border-top:1px solid var(--rule);padding:22px 0 36px;flex-wrap:wrap;font-size:14px}
+@media(max-width:990px){.head{flex-wrap:wrap;align-items:center;margin-top:21px}.head,.dashboard{gap:17px}.dashboard{grid-template-columns:minmax(0,1.35fr) minmax(318px,1fr)}.info{padding:17px}.plan .bar{padding:14px;gap:8px}.switch button{padding:6px 11px}.tool{padding:6px 10px}.studies{gap:24px}}
+@media(max-width:760px){.dashboard,.studies{grid-template-columns:1fr}.head{align-items:start;margin-bottom:15px}.match{width:100%;justify-content:space-between;gap:8px;padding:11px 14px}.navlinks{gap:12px}.navlinks a:nth-child(2){display:none}.plan .bar{padding:11px}.info{gap:13px}#floor{height:auto;aspect-ratio:1.23}#paper{min-height:310px}.studies{margin-top:28px}.analysis{grid-row:1}#legend{gap:9px 15px;padding:12px}#location{font-size:10px;top:9px;left:12px}.compass{width:27px;right:12px;top:9px}#rooms button{min-height:50px}.caption{padding:10px 12px}.primary{padding-inline:10px}.switch{max-width:100%}.switch button{min-height:37px;padding:6px 9px}.stats{gap:7px}}
+@media(max-width:390px){.brand{font-size:21px}.head .number{font-size:27px}.match small{font-size:12px}.stats p{font-size:12px}.marker{font-size:12px}.tool{font-size:13px}.plan .bar{gap:6px}.match{padding:11px 10px}.switch button{padding:6px}}
+@media(prefers-reduced-motion:no-preference){button{transition:background .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<header><nav><a href="index.html" class="brand"><img src="../Content/Ink/Brand.png" alt="">PromptKnight</a><div class="navlinks"><a href="Lookouts.html" id="guide">Island guide</a><a href="Balance.html">Hit zones</a><a href="#island">All sites ↓</a></div></nav></header>
+<main>
+<div class="head">
+<div><div class="tag">Lantern Shoals &nbsp; / &nbsp; Loot</div><h1>Chest routes</h1>
+<p id="deck"></p></div>
+<div class="match">
+<div><div class="tag" id="round"></div><div class="number" id="total" aria-live="polite"></div></div>
+<div class="adjust"><button id="previous" aria-label="Previous match">←</button><button id="next" aria-label="Next match">→</button></div>
+<button class="primary" id="draw">Shuffle</button>
+</div></div>
+<div class="dashboard" id="visit">
+<div class="plan">
+<div class="bar"><select id="house" aria-label="Choose a site"></select><button class="tool" id="routes" aria-pressed="true">Show path</button></div>
+<div id="paper">
+<svg id="floor" role="group" aria-label="Room locations and paths" viewBox="0 0 700 540"></svg>
+<div id="location"></div>
+<svg class="compass" viewBox="0 0 40 60" aria-hidden="true"><text x="20" y="13" fill="white" text-anchor="middle" font-family="Reef" font-size="14">N</text><path d="M20 18L31 52 20 44 9 52Z" fill="#bbf0fb"/><path d="M20 18L20 44 9 52Z" fill="#56b7c9"/></svg>
+<div class="caption"><span id="which"></span><span id="scale"></span></div>
+</div>
+<div class="bar"><div id="levels" class="switch" aria-label="Storey"></div><span class="muted" id="onlevel"></span></div>
+<div id="legend"><span class="marker"><span class="icon on"></span>Stocked</span><span class="marker"><span class="icon"></span>Empty</span><span class="marker"><span class="icon route"></span>Path</span><span class="marker"><span class="icon floor"></span>Raised floor</span></div>
+<div id="parts"><select id="part" aria-label="Check a panel"></select><span id="reading" aria-live="polite"></span></div>
+</div>
+<aside class="info">
+<div><div class="tag" id="area"></div><h2 id="where"></h2></div>
+<div class="hero"><img id="photo" alt=""><a id="link" href="Island.html">Full picture ↗</a></div>
+<div class="bar"><strong id="hcount"></strong><small id="seed"></small></div>
+<div id="rooms" role="group" aria-label="Rooms in this building"></div>
+<div class="inspect" aria-live="polite"><div class="bar"><span id="roomtitle"></span><span id="state"></span></div>
+<p id="note"></p></div>
+<button id="collapse" class="primary" aria-pressed="false">See where it falls</button>
+<small id="smallprint"></small>
+</aside>
+</div>
+<section class="studies" id="island">
+<div><div id="map" aria-label="Select a building on the island. The building menu above also works with a keyboard."><img src="Lookouts/Lantern.webp" alt="Lantern Shoals, north at top"><canvas id="dots" width="1200" height="1200"></canvas></div><div class="caption">Pick a building to see its rooms ↑</div></div>
+<div class="analysis">
+<div class="tag">Across the island</div><h2>Same rooms, new loot</h2>
+<p id="change"></p>
+<div class="stats"><div><b id="fewest"></b><p>Lightest draw</p></div><div><b id="mean"></b><p>Average chests</p></div><div><b id="most"></b><p>Fullest draw</p></div></div>
+<h3>Beyond the towns</h3>
+<p id="trades"></p>
+<h3>How the walls break</h3>
+<p id="grouping"></p>
+<h3>After the floor breaks</h3>
+<p id="summary"></p>
+<p style="margin-top:16px"><a href="Validation/Island/ChestFall.csv">Floor checks ↗</a> &nbsp; <a href="Validation/Island/ChestStock.csv">Draws ↗</a> &nbsp; <a href="Validation/Island/ChestPaths.csv">Paths ↗</a></p>
+</div>
+</section>
+</main>
+<footer><a href="Lookouts.html">← Explore Lantern Shoals</a><span class="muted">PromptKnight &nbsp; / &nbsp; Unreal Engine measurements</span></footer>
+<script>
+const data=/*ROOMS*/
+const el=id=>document.getElementById(id)
+const txt=(id,s)=>el(id).textContent=s
+const set=(node,value)=>node.setAttribute('aria-pressed',String(value))
+const two=n=>String(n).padStart(2,'0')
+const names=q=>q.title+(q.number?' '+two(q.number):'')
+const list=Object.values(data.buildings).sort((a,b)=>a.area.localeCompare(b.area)||names(a).localeCompare(names(b)))
+const rooms=data.rounds
+const total=data.count
+let round=0,site,spot,after=false,route=true,stock=new Set(),floor=0
+const counts=qs=>qs.filter(q=>stock.has(q.id)).length
+const option=(id,content)=>{const o=document.createElement('option');o.value=id;o.textContent=content;return o}
+const button=(node,label,fn,pressed)=>{
+ const e=document.createElement('button')
+ e.textContent=label
+ e.addEventListener('click',fn)
+ node.append(e)
+ set(e,pressed)
+ return e
+}
+const areaGroups=new Map()
+for(const q of list){
+ if(!areaGroups.has(q.area)){
+  const g=document.createElement('optgroup')
+  g.label=q.area
+  areaGroups.set(q.area,g)
+  el('house').append(g)
+ }
+ areaGroups.get(q.area).append(option(q.id,names(q)+'  ·  '+q.rooms.length+(q.rooms.length>1?' rooms':' room')))
+}
+const goSite=q=>{
+ site=q;after=false
+ spot=q.rooms.find(a=>a.land&&stock.has(a.id))||q.rooms.find(a=>stock.has(a.id))||q.rooms[0]
+ draw()
+}
+const choose=i=>{
+ spot=site.rooms[i]
+ after=false
+ draw()
+}
+const later=()=>{
+ const ground=site.floors.reduce((x,y)=>Math.abs(y.level-spot.land[2])<Math.abs(x.level-spot.land[2])?y:x)
+ return ground.f
+}
+function switchRound(n){
+ round=(n+rooms.length)%rooms.length
+ stock=new Set(rooms[round].rooms)
+ after=false
+ if(site)draw()
+}
+function svg(parent,kind,attrs,text){
+ const n=document.createElementNS('http://www.w3.org/2000/svg',kind)
+ for(const [k,v]of Object.entries(attrs))n.setAttribute(k,v)
+ if(text!==undefined)n.textContent=text
+ parent.append(n)
+ return n
+}
+const pstyle=[
+ ['#bc9269','#ffd8aa'],['#7a9bad','#c1e3e8'],['#67c7d2','#c3ffff'],
+ ['#546c86','#7a95ac'],['#285071','#4a849e'],['#7d8795','#d7d1bc'],['#538899','#88bfd4']
+]
+function blueprint(){
+ const plane=el('floor')
+ plane.replaceChildren()
+ const layer=site.floors.find(x=>x.f===floor)
+ const selector=el('part')
+ const parts=new Map()
+ const last=selector.value
+ selector.replaceChildren(option('', 'Inspect a panel'))
+ function markGroup(value){
+  selector.value=value
+  parts.forEach((part,key)=>{for(const e of part.shapes)e.classList.toggle('picked',String(key)===value)})
+  const item=value!==''&&parts.get(+value)
+  const hp=item?.hp,hits=Math.ceil(hp/data.damage)
+  txt('reading',item?hp+' HP · '+hits+' hit'+(hits===1?'':'s'):'Tap a wall or choose a panel')
+ }
+ selector.onchange=()=>markGroup(selector.value)
+ const scale=212/Math.max(site.span,450)
+ const px=y=>350+y*scale,py=x=>269-x*scale
+ const xy=p=>px(p[1])+','+py(p[0])
+ const geometry=svg(plane,'g',{'stroke-width':.95,'stroke-linejoin':'round'})
+ // Step the grid in whole metres and draw the measured collision slices.
+ const step=100*scale*(scale<.135?2:1)
+ for(let i=0;i<2;i++)for(let d=-Math.ceil(360/step);d<=Math.ceil(360/step);++d){
+  const u=350+d*step,v=269+d*step
+  svg(geometry,'path',{d:i?'M'+u+' 0V540':'M0 '+v+'H700',stroke:'#78d1df','stroke-width':d%5===0?1.2:.7,opacity:d%5===0?.14:.072})
+ }
+ const strip=scale<.14?5:2
+ txt('scale',strip+' m')
+ const render=plane.getBoundingClientRect()
+ el('scale').style.width=Math.max(23,Math.min(render.width/700,render.height/540)*scale*strip*100)+'px'
+ for(const shape of layer.shape){
+  const [part,key,hp,...v]=shape
+  if(after&&key===spot.slab)continue
+  const pts=[]
+  for(let j=0;j<v.length;j+=2)pts.push(px(v[j+1])+','+py(v[j]))
+  const mark=svg(geometry,'polygon',{points:pts.join(' '),fill:pstyle[part][0],stroke:pstyle[part][1],'fill-opacity':part===4?.73:.9})
+  if(!parts.has(key)){
+    parts.set(key,{hp,shapes:[]})
+    selector.append(option(key,data.parts[part]+' '+key))
+  }
+  parts.get(key).shapes.push(mark)
+  mark.addEventListener('click',()=>markGroup(String(key)))
+  svg(mark,'title',{},data.parts[part]+' · '+hp+' HP · Panel '+key)
+ }
+ markGroup(last!==''&&parts.has(+last)?last:'')
+ // Keep the way above the floor but below the location markers.
+ if(route&&!after){
+  spot.ways.forEach((line,idx)=>{
+   const route=svg(plane,'g',{opacity:idx?.56:1})
+   for(const [j,b] of line.entries()){
+    if(!j)continue
+    const a=line[j-1]
+    const open=Math.abs((a[2]+b[2])*.5-layer.level)<140
+    const path='M'+xy(a)+' L'+xy(b)
+    for(const [stroke,width] of [['#052138',6],['#96f5f4',3]])
+      svg(route,'path',{d:path,stroke,'stroke-width':width,opacity:open?1:.58,'stroke-dasharray':open?'none':'6 6','stroke-linecap':'round'})
+   }
+   for(const [idx,p]of line.entries())if(idx===line.length-1||idx===0)
+    svg(route,'circle',{cx:px(p[1]),cy:py(p[0]),r:5,stroke:'#052138','stroke-width':2,fill:'#adfff6'})
+  })
+ }
+ if(after){
+  const a=spot.pos,b=spot.land
+  if(spot.shift>30){
+   svg(plane,'circle',{cx:px(a[1]),cy:py(a[0]),r:13,stroke:'white','stroke-dasharray':'4 4',fill:'none'})
+   svg(plane,'path',{d:'M'+xy(a)+' L'+xy(b),stroke:'#fff','stroke-dasharray':'5 3','stroke-width':2})
+  }
+ }
+ const q=site.rooms.map((r,i)=>({r,i})).filter(a=>a.r.floor===floor||a.r===spot)
+ q.sort((a,b)=>Number(a.r===spot)-Number(b.r===spot))
+ for(const {r,i} of q){
+  const active=r===spot
+  const pos=active&&after?r.land:r.pos
+  const filled=after||stock.has(r.id)
+  const obj=svg(plane,'g',{transform:'translate('+xy(pos).split(',').join(' ')+')',role:'button',
+   tabindex:0,class:active?'chosen':'pin','aria-label':'Room '+(i+1)+(filled?', stocked':', empty'),'aria-pressed':active})
+  const bg=filled?'#ffcd66':'#0c273b',fg=filled?'#11253d':'#d5ebff'
+  svg(obj,'circle',{r:19,fill:'#051526',opacity:active?.9:.6})
+  svg(obj,'circle',{r:16,fill:bg,stroke:active?'#e1ff61':filled?'#ffe7b5':'#9dbfd4','stroke-width':active?3:1.5,class:'ring'})
+  if(active)svg(obj,'circle',{r:22,stroke:'#dfff57','stroke-width':2,fill:'none'})
+  svg(obj,'text',{x:0,y:1,fill:fg,class:'mark'},i+1)
+  const click=()=>{choose(i);plane.querySelector('.chosen')?.focus({preventScroll:true})}
+  obj.addEventListener('click',click)
+  obj.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click()}})
+ }
+}
+function island(){
+ const ctx=el('dots').getContext('2d')
+ ctx.clearRect(0,0,1200,1200)
+ ctx.fillStyle='#08192f47';ctx.fillRect(0,0,1200,1200)
+ for(const q of [...list,site]){
+  const x=600+600*q.y/data.half,y=600-600*q.x/data.half
+  const online=counts(q.rooms)
+  const r=online?Math.min(12,5+2*online):5
+  ctx.fillStyle=online?'#ffcf69':'#153b4e'
+  ctx.strokeStyle=online?'#2a2530':'#9bc5d8';ctx.lineWidth=2.5
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke()
+  if(q===site){ctx.strokeStyle='#edff6a';ctx.lineWidth=7;ctx.beginPath();ctx.arc(x,y,r+13,0,Math.PI*2);ctx.stroke()}
+ }
+}
+function draw(){
+ floor=after?later():spot.floor
+ const seed=rooms[round].seed
+ const roomsHere=site.rooms
+ const current=roomsHere.indexOf(spot)
+ const full=stock.has(spot.id)
+ const n=counts(roomsHere)
+ el('house').value=site.id
+ txt('round','Match '+two(round+1)+' / '+rooms.length)
+ txt('total',stock.size+' chests')
+ txt('seed','Seed '+seed)
+ el('guide').href=site.kind>=40?'Lookouts.html#'+site.kind+'/'+site.edition+'/front':'Lookouts.html'
+ txt('area',site.area)
+ txt('where',names(site))
+ txt('location',after?'Landing · all rooms stocked':site.area+'   /   '+data.levels[floor])
+ txt('which',after?'Tested landing':'North up  ·  '+(route?'Route to room '+(current+1):'Collision plan'))
+ txt('hcount',n+' of '+roomsHere.length+' stocked')
+ txt('onlevel',after?'Test case':counts(roomsHere.filter(r=>r.floor===floor))+' on this level')
+ txt('roomtitle',(spot.wing||'Room '+(current+1))+'  ·  '+data.levels[spot.floor])
+ txt('state',after?'Test drop':full?'Stocked':'Empty')
+ const url='Island/Rooms/'+site.id+'.jpg'
+ if(el('photo').getAttribute('src')!==url){el('photo').setAttribute('src',url);el('photo').alt='Unreal view of '+names(site)}
+ el('link').href='Island/Rooms/'+site.id+'.jpg'
+ el('link').textContent='Open view ↗'
+ el('levels').replaceChildren();el('rooms').replaceChildren()
+ site.floors.forEach((level,j)=>{
+  const b=button(el('levels'),data.levels[level.f],()=>{
+   const group=roomsHere.filter(a=>a.floor===level.f)
+   choose(roomsHere.indexOf(group.find(a=>stock.has(a.id))||group[0]))
+   el('levels').children[j].focus({preventScroll:true})
+  },floor===level.f)
+  b.title=data.levels[level.f]
+ })
+ roomsHere.forEach((r,j)=>{
+  const b=button(el('rooms'),String(j+1),()=>{choose(j);el('rooms').children[j].focus({preventScroll:true})},j===current)
+  b.setAttribute('aria-label','Room '+(j+1)+', '+(r.wing?r.wing+', ':'')+data.levels[r.floor]+(stock.has(r.id)?', stocked':', empty'))
+  const dot=document.createElement('span');dot.className='icon'+(stock.has(r.id)?' on':'')
+  b.prepend(dot)
+ })
+ let note
+ if(after){
+  note='The closed chest dropped <b>'+(spot.drop/100).toFixed(2)+' m</b>'
+  note+=spot.shift>1?' and moved <b>'+(spot.shift/100).toFixed(2)+' m</b> sideways.':' straight down.'
+  note+=' The tester opened it and took both items.'
+ }else{
+  note=site.guaranteed?(spot.rate===100?'This chest is <b>always here</b>. ':spot.wing?'This part of the complex always has a chest. ':'This building always has a chest. '):'This outdoor site can be empty. '
+  if(spot.rate!==100)note+='A chest appeared here in <b>'+spot.rate.toFixed(1)+'%</b> of '+data.seeds.toLocaleString('en-US')+' server draws. '
+  note+=spot.hp?'The supporting floor has <b>'+spot.hp+' HP</b>.':spot.land?'The chest rests on a breakable support.':'The chest rests at ground level.'
+ }
+ el('note').innerHTML=note
+ el('collapse').disabled=!spot.land
+ txt('collapse',after?'Return to the match':spot.land?'See where it falls':'No raised floor')
+ set(el('collapse'),after)
+ set(el('routes'),route&&!after)
+ el('routes').disabled=after
+ txt('smallprint',after?'This separate test stocks every room before breaking one floor. The numbered marker shows the landing.':'Select a room or its marker. Dashed lines show parts of the route on another level.')
+ blueprint()
+ island()
+ const hash='#'+[site.id,current+1,round+1].join('/')
+ try{history.replaceState(null,'',hash)}catch{}
+}
+el('house').onchange=e=>goSite(data.buildings[e.target.value])
+el('previous').onclick=()=>switchRound(round-1)
+el('next').onclick=()=>switchRound(round+1)
+el('draw').onclick=()=>{
+ const variants=rooms.map((m,i)=>i).filter(i=>stock.has(spot.id)!==rooms[i].rooms.includes(spot.id))
+ switchRound(variants.length?variants[Math.floor(Math.random()*variants.length)]:round+1)
+}
+el('routes').onclick=()=>{route=!route;draw()}
+el('collapse').onclick=()=>{if(spot.land){after=!after;draw()}}
+el('map').onclick=e=>{
+ const r=el('map').getBoundingClientRect()
+ const x=(.5-(e.clientY-r.top)/r.height)*data.half*2
+ const y=((e.clientX-r.left)/r.width-.5)*data.half*2
+ const d=q=>Math.hypot(q.x-x,q.y-y)
+ goSite(list.reduce((a,b)=>d(a)<d(b)?a:b))
+ el('visit').scrollIntoView({block:'start'})
+}
+txt('deck',list.length+' sites  ·  '+total+' chest positions  ·  '+rooms.length+' recorded draws')
+txt('fewest',data.extent[0]);txt('mean',data.extent[1].toFixed(1));txt('most',data.extent[2])
+txt('change','All '+data.houses+' buildings start with at least one chest. Towers and halls can have their own rolls within a fort. Outdoor spots can be empty. The server drew '+data.seeds.toLocaleString('en-US')+' layouts. On average, '+data.change.toFixed(1)+'% of rooms changed between stocked and empty from one draw to the next. Use the arrows to step through the first '+rooms.length+'. Shuffle finds a draw where the room changes, if one exists.')
+txt('trades','The island has '+data.camps+' small camps with '+data.designs+' different layouts. Another '+list.filter(q=>q.kind<0).length+' wayside scenes have a chest position. Look for a tea roaster in the terraces, a boat under repair in Blossom Wood, or a tiny firefly nursery in the marsh.')
+txt('grouping','Select a wall on the plan to see how many mallet strikes it takes to break it from full health. Each strike takes off '+data.damage+' HP. Bullets reduce the same pool. Linked parts of the panel disappear together.')
+txt('summary','Each marker shows a fixed chest location. The plans use collision shapes from Unreal. The server checked '+data.trials+' cases, including '+(data.drops/2)+' raised rooms tested twice. It broke the floor before opening the chest, then repeated the test in the opposite order. The players collected all '+data.items.toLocaleString('en-US')+' items.')
+const [buildingId,roomId,matchId]=location.hash.slice(1).split('/')
+const home=Object.hasOwn(data.buildings,buildingId)?data.buildings[buildingId]:list.find(q=>q.kind===9)
+const first=rooms.findIndex(m=>home.rooms.some(r=>r.land&&m.rooms.includes(r.id))&&home.rooms.some(r=>!m.rooms.includes(r.id)))
+switchRound(matchId>0&&matchId<=rooms.length?Math.trunc(+matchId)-1:Math.max(0,first))
+goSite(home)
+if(roomId>0&&roomId<=site.rooms.length)choose(Math.trunc(+roomId)-1)
+window.addEventListener('resize',blueprint)
+</script>
+</body>
+</html>

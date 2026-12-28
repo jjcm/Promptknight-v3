@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PromptKnight · The first cast</title>
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-weight:400}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700}
+@font-face{font-family:Block;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800}
+:root{color-scheme:dark;--ink:#090d20;--mid:#141c38;--white:#fffef3;--soft:#b1bfdf;--lime:#d7ff39;--aqua:#82f0ff;--line:#303b60;--display:800 1em/.97 Block,sans-serif}
+*{box-sizing:border-box}
+html{background:var(--ink)}
+body{margin:0;color:var(--white);font:400 15px/1.52 Reef,system-ui,sans-serif;background:radial-gradient(ellipse 80% 823px at 20% -25px,#253b72 0,transparent 99%),var(--ink)}
+a{color:var(--aqua);text-decoration:none;font-weight:700}
+button{border:0;font:inherit;cursor:pointer;padding:0;background:none;color:inherit;font-weight:700}
+a,button,input,summary,video{touch-action:manipulation}
+button,a{transition:color .14s,background .14s,transform .14s}
+[hidden]{display:none!important}
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--aqua);outline-offset:3px}
+a:hover{color:white;text-decoration:underline}
+main{width:min(94%,1540px);margin:auto}
+header{display:flex;gap:24px;align-items:center;min-height:79px;border-bottom:1px solid #94b2ed3b}
+.id{color:var(--white);display:flex;gap:12px;align-items:center;font:var(--display);font-size:26px;white-space:nowrap}
+.id img{width:43px;height:43px}
+.id:hover{text-decoration:none;transform:rotate(-1deg)}
+nav{display:flex;gap:9px;align-items:center;margin-left:auto}
+nav a{color:#d7e1ff;font-weight:700;padding:10px 16px;border-radius:10px}
+nav a:hover{background:#ffffff17;text-decoration:none}
+nav a[aria-current]{color:var(--lime)}
+nav .down{color:#080d21;background:var(--lime);margin-left:14px}
+a.down:hover{background:#fff;color:#080d21}
+nav .down svg{margin-left:12px}
+.title{display:flex;align-items:center;justify-content:space-between;padding:26px 0 22px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3,.block{font:var(--display);text-transform:uppercase}
+h1{transform:skewX(-8deg);font-size:clamp(48px,5.3vw,86px);letter-spacing:-.016em;text-shadow:0 4px 0 #070b2180}
+h1 span{color:var(--lime)}
+.title .mini{font-weight:700;display:flex;align-items:center;gap:13px;color:#d7e1ff}
+.mini .pipe{width:1px;height:17px;background:#8099d168}
+.mini .block{font-size:21px;color:var(--aqua)}
+.theater{display:grid;grid-template-columns:minmax(0,2.83fr) minmax(321px,1fr);gap:17px}
+.player,.notes,.facts,.behind{background-color:#121a34;border:1px solid var(--line);border-radius:20px}
+.player{overflow:hidden;display:flex;flex-direction:column}
+#screen{position:relative;background:#05081a;display:grid;place-items:center;aspect-ratio:16/9;flex:1;min-width:0}
+video{display:block;width:100%;height:100%;max-height:100%;cursor:pointer;position:absolute;object-fit:contain}
+#progress{position:absolute;left:16px;bottom:15px;color:#fff;background:#0f122bdb;padding:5px 12px;border-radius:6px;pointer-events:none;font-weight:700}
+.transport{display:flex;gap:8px;align-items:center;min-height:65px;padding:5px 16px 10px}
+svg{width:20px;height:20px;vertical-align:middle;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2}
+.solid{fill:currentColor;stroke:none}
+.transport button{display:grid;place-items:center;min-width:39px;height:39px;border-radius:10px;color:var(--white);background:#212d51}
+.transport button:hover{background:#384875}
+#play{background:var(--lime);color:var(--ink);width:65px}
+#play svg{width:25px;height:25px}
+#play:hover{background:var(--white)}
+#toggleLoop,#speed{display:flex;padding:0 12px;gap:6px}
+#speed{min-width:65px;justify-content:center}
+#toggleLoop[aria-pressed=true]{background:#22435a;color:var(--aqua)}
+.time{display:flex;align-items:center;font-weight:700;gap:7px;color:var(--soft);margin-left:7px;font-variant-numeric:tabular-nums}
+#clock{color:var(--white)}
+#clipTime{margin-left:auto;font-size:13px;color:var(--aqua);font-weight:700;font-variant-numeric:tabular-nums}
+#seekline{position:relative;height:23px;margin:5px 18px 0;isolation:isolate}
+#seekline:before,#fill,#markers{position:absolute;display:block;top:10px;left:0;width:100%;height:5px;border-radius:5px}
+#seekline:before{content:"";background:#435172}
+#fill{background:var(--lime);width:0}
+#markers b{width:3px;height:5px;position:absolute;background:#121a34}
+#seek{appearance:none;display:block;margin:0;width:100%;height:100%;cursor:pointer;background:none;border:none;position:relative}
+#seek::-webkit-slider-thumb{appearance:none;background:#fff;border-radius:50%;height:13px;width:13px;box-shadow:0 1px 5px #090d2088}
+#seek::-moz-range-thumb{background:#fff;border-radius:50%;height:13px;width:13px}
+#seekline:hover #seek::-webkit-slider-thumb{background:var(--lime);transform:scale(1.22)}
+#peek{position:absolute;bottom:26px;transform:translateX(-50%);border-radius:6px;background:#0b132cda;backdrop-filter:blur(8px);padding:5px 11px;white-space:nowrap;pointer-events:none;font-weight:700;font-size:13px}
+.player:fullscreen,.player::-webkit-full-screen{display:flex;background:#020411;border:none;border-radius:0;width:100%;height:100%}
+.player:fullscreen #screen{aspect-ratio:auto}
+.notes{padding:clamp(16px,1.55vw,27px);display:flex;flex-direction:column;gap:14px;background:linear-gradient(145deg,#222d55,#131b36 63%)}
+.eyebrow{display:flex;align-items:center;gap:12px;font:var(--display);font-size:19px;text-transform:uppercase;color:var(--soft)}
+.eyebrow em{color:var(--ink);font-style:normal;transform:skew(-9deg);border-radius:4px;background:var(--lime);padding:3px 9px}
+#actor{font-size:clamp(46px,4vw,66px);letter-spacing:-.018em;margin-bottom:8px;word-break:normal}
+#metrics{color:var(--aqua);font-size:14px;font-weight:700}
+#tip{color:#e2e7fa;max-width:39em;min-height:4.5em}
+#links{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:14px;padding-top:13px;border-top:1px solid var(--line)}
+#shots{display:grid;gap:3px}
+#shots button{position:relative;display:flex;align-items:center;gap:12px;border-radius:9px;min-height:36px;width:100%;font-size:15px;padding:6px 13px;color:#e2eaff;font-weight:700;text-align:left}
+#shots button span{font-size:13px;color:#abbde5;font-weight:400;font-variant-numeric:tabular-nums}
+#shots button i{margin-left:auto;font:400 12px/1.4 Reef;color:var(--soft)}
+#shots button:hover{background:#2b3964}
+#shots button[aria-current=true]{background:#cfff3520;color:var(--lime)}
+#shots button[aria-current=true] span,#shots button[aria-current=true] i{color:var(--lime);font-weight:700}
+#shots button[aria-current=true]:after{content:"";display:block;border:5px solid transparent;border-right:none;border-left:7px solid var(--lime)}
+.track{display:flex;gap:8px;align-items:center;margin-top:auto;font:var(--display);font-size:18px;color:#b5c4e3;letter-spacing:.012em}
+.track:after{content:"";height:1px;flex:1;background:#3b476a}
+#cast{display:grid;grid-template-columns:repeat(%%CAST%%,minmax(0,1fr));gap:8px;margin:17px 0}
+#cast button{text-align:left;min-width:0;overflow:hidden;background:radial-gradient(ellipse at 45% 30%,#354577,#17213f 95%);border:2px solid transparent;background-origin:border-box;border-radius:15px;display:flex;align-items:center;padding:0;flex-direction:column;position:relative}
+#cast button:before{content:"";position:absolute;inset:0;opacity:.6;background:linear-gradient(180deg,#3c5684,transparent 62%);pointer-events:none}
+#cast img{position:relative;width:100%;height:clamp(74px,6.1vw,100px);object-position:50% 21%;object-fit:cover;transition:transform .27s}
+#cast span{width:100%;position:relative;background:#121a34;padding:9px 3px 11px;font:var(--display);font-size:clamp(15px,1.29vw,21px);white-space:nowrap;text-align:center;text-transform:uppercase}
+#cast button:hover img{transform:scale(1.065)}
+#cast button[aria-current=true]{border-color:var(--lime)}
+#cast button[aria-current=true] span{background:var(--lime);color:var(--ink)}
+#cast i{position:absolute;top:6px;left:7px;font:var(--display);font-size:16px;font-style:normal;color:#fff;text-shadow:0 1px 4px #090c1c}
+#cast button[aria-current=true] i{color:var(--lime)}
+.quick{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);align-items:center;margin:18px 0 8px;gap:12px}
+kbd{font:700 12px Reef;color:#dce5ff;background:#182242;border:1px solid #415072;padding:2px 5px;border-radius:5px}
+.facts{margin-top:23px;display:grid;grid-template-columns:6fr 5fr;padding:25px 28px;gap:28px}
+.facts p{font-size:15px;max-width:78ch;color:#d0dbf7}
+.facts section+section{border-left:1px solid #303b60;padding-left:31px}
+.facts h3{font-size:28px;margin-bottom:14px}
+.facts h3 b{color:var(--aqua);font-weight:inherit}
+.facts a{display:inline-block;margin-right:17px;margin-top:15px}
+.facts a:last-child{margin-right:0}
+#rig{color:var(--lime)}
+#movie,.repairs{margin:53px 0 19px;font-size:clamp(40px,4vw,67px)}
+.behind{display:grid;grid-template-columns:1.85fr 1fr;overflow:hidden}
+.behind figure{margin:0;display:grid;place-items:center}
+.behind figure a{display:block;line-height:0;width:100%}
+.behind figure img{width:100%;height:auto}
+.behind section{padding:clamp(19px,2vw,31px);align-self:center}
+#steps{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:23px}
+#steps button{display:grid;place-items:center;width:34px;height:33px;border-radius:7px;background:#26355e;font-weight:700;font-size:14px}
+#steps button[aria-current=true]{background:var(--aqua);color:var(--ink)}
+#steps button:hover{background:#415283}
+#stage{font-size:39px}
+#copy{margin:12px 0 18px;max-width:40ch;color:#d8e4ff}
+#next{color:var(--aqua);border-bottom:1px solid #82f0ff52}
+#gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+#gallery a{background:#131b34;border:1px solid #303b60;border-radius:16px;overflow:hidden;color:#fffef2}
+#gallery a:hover{transform:translateY(-2px);text-decoration:none;color:var(--aqua)}
+#gallery img{display:block;object-fit:cover;object-position:50% 44%;height:auto;width:100%;aspect-ratio:16/8}
+#gallery div{padding:14px 19px;display:flex;gap:5px;align-items:center}
+#gallery svg{margin-left:auto}
+footer{border-top:1px solid #303854;margin-top:38px;padding:23px 0 42px;display:flex;gap:15px;justify-content:space-between;font-size:14px;color:var(--soft)}
+
+@media(min-width:1101px) and (max-width:1300px){
+.notes{gap:11px;padding:18px}#actor{font-size:47px}#shots button{min-height:32px;padding:5px 10px}#tip{font-size:14px}.transport{gap:6px}
+}
+@media(max-width:1100px){
+#toggleLoop{font-size:13px;min-width:42px;padding:0 9px}#toggleLoop svg{display:none}
+.theater{grid-template-columns:1fr}
+.notes{display:grid;grid-template-columns:minmax(160px,1fr) 1.4fr;grid-template-rows:auto 1fr auto;gap:10px 26px;padding:20px}
+#nameplate{grid-column:1;grid-row:1}#tip{grid-column:1;grid-row:2;min-height:auto}
+#links{grid-column:1;grid-row:3}
+#shots{grid-column:2;grid-row:2/4;align-content:start;gap:5px;grid-template-columns:repeat(2,1fr)}
+.track{grid-area:1/2;align-self:start;margin-top:5px}
+#shots button{border:1px solid #364570;gap:9px;padding:7px;justify-content:flex-start;font-size:14px}
+#shots button[aria-current=true]{border-color:#d7ff3950}
+#shots button[aria-current=true]:after,#shots button i{display:none}
+#actor{font-size:39px;margin-top:8px}
+#cast{grid-template-columns:repeat(7,1fr);gap:8px}
+#cast span{font-size:clamp(16px,2vw,21px)}#cast img{height:91px}
+header{gap:10px}.id{font-size:24px;gap:9px}nav{gap:4px}nav a{font-size:14px;padding:9px 11px}nav .down{margin-left:5px}
+.behind{grid-template-columns:1.4fr 1fr}.behind section{padding:18px}
+#gallery div{font-size:14px;padding:13px}
+}
+@media(max-width:850px){
+header{flex-direction:column;align-items:flex-start;padding:13px 0 6px}
+nav{margin-left:-8px;gap:3px;width:100%;flex-wrap:wrap}
+nav a{padding:7px 9px;font-size:14px}nav .down{margin-left:auto}
+.title{padding:18px 0 16px}.title .mini{font-size:14px;gap:8px}.mini .block{font-size:18px}
+.facts{gap:19px;padding:20px}.facts section+section{padding-left:21px}
+.behind{grid-template-columns:1fr}
+#copy{max-width:none}
+#steps{margin-bottom:17px}
+#gallery{grid-template-columns:repeat(2,1fr)}
+.quick .shortcuts{display:none}
+}
+@media(max-width:680px){
+main{width:94%}.title .mini{font-size:12px}.mini .pipe,.mini .block,.mini span:last-child{display:none}
+h1{font-size:clamp(33px,8.7vw,52px)}.id img{width:36px;height:36px}
+nav a{font-size:13px;padding:6px 8px}
+nav .down{position:absolute;right:3%;top:13px;margin:0;padding:8px 12px}
+.transport{gap:6px;min-height:51px;padding:4px 8px 10px}
+.transport button{min-width:35px;height:35px;border-radius:7px}
+#play{width:44px}
+.time{gap:0;font-size:13px;margin:0 auto 0 2px}.time span:not(#clock),#clipTime{display:none}
+#speed{min-width:47px;font-size:13px;padding:0 4px}#toggleLoop{padding:0 5px;min-width:33px}
+#seekline{margin:3px 13px 0}
+.theater{gap:13px}
+.notes{display:flex;gap:13px;padding:15px}
+#nameplate{display:grid;grid-template-columns:1fr auto;align-items:end;gap:6px;position:relative}
+.eyebrow{font-size:17px;gap:8px;grid-column:1/-1}
+#actor{font-size:36px;line-height:1;margin:0}
+#metrics{font-size:13px;text-align:right;max-width:148px}
+#tip{font-size:14px}
+#shots button{min-height:33px;gap:9px}
+#shots button span{font-size:12px}
+#cast{grid-template-columns:repeat(3,1fr)}
+#cast img{height:clamp(65px,18vw,97px)}
+#cast span{font-size:18px}#cast i{font-size:14px}
+.facts{grid-template-columns:1fr;padding:16px}
+.facts section+section{border:0;border-top:1px solid var(--line);padding:17px 0 0 0}
+.facts p,.behind p,.facts a{font-size:14px}
+#movie,.repairs{font-size:36px;margin:33px 0 14px}
+#steps button{width:30px;height:32px}#gallery{gap:10px}
+#gallery div{padding:11px;font-size:13px}
+#gallery a{border-radius:10px}
+#gallery svg{width:15px;min-width:15px}
+footer{flex-wrap:wrap;gap:7px;font-size:13px;margin-top:26px}
+}
+@media(max-width:389px){#sound{display:none}#toggleLoop{margin-left:auto}#shots button{font-size:13px}#cast span{font-size:16px}.title .mini{display:none}#stage{font-size:32px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#expressions{margin-top:28px;padding-top:19px}
+.faceTop,.faceTabs,.faceCue button{display:flex;align-items:center}
+.faceTop{justify-content:space-between;gap:13px;margin-bottom:18px;flex-wrap:wrap}
+#facesHeading{font-size:clamp(36px,4vw,66px);letter-spacing:-.01em;transform:skew(-7deg)}
+#facesHeading span{color:var(--lime)}
+.faceTabs{flex-wrap:wrap;background:#1a2240;border:1px solid #364369;border-radius:13px;padding:4px;gap:3px}
+.faceTabs button{padding:10px 12px;border-radius:10px;font-size:14px;color:var(--soft)}
+.faceTabs button:hover,.faceCue button:hover{color:white;background:#354167}
+.faceTabs button[aria-pressed=true]{color:var(--ink);background:var(--lime)}
+.booth{display:grid;grid-template-columns:minmax(0,2.45fr) minmax(286px,1fr);background-color:#121a34;border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.frameBox{position:relative;aspect-ratio:16/9;background:#070c20}
+.frameBox:fullscreen{width:100%;height:100%;background:black}
+.faceTrack{margin:9px 18px 0;position:relative;display:flex;align-items:center;height:19px}
+#blinkSeek{margin:0;width:100%;accent-color:var(--lime);cursor:pointer;height:18px}
+#faceBar{min-height:62px}
+#blinkPlay{background:var(--lime);color:var(--ink);width:60px}
+#blinkFrame{color:var(--white);font-variant-numeric:tabular-nums;letter-spacing:.04em;margin-left:9px;font-weight:700;font-size:14px}
+#blinkRate{min-width:61px;margin-left:auto}
+.faceStory{padding:clamp(18px,2vw,35px);align-self:center}
+#faceHead{font-size:clamp(34px,3.15vw,55px);margin:15px 0 13px}
+#faceCopy{color:#e2e7fa;min-height:7.5em}
+.faceCue{display:grid;gap:6px;margin:23px 0 20px}
+.faceCue button{width:100%;text-align:left;padding:10px 13px;gap:11px;border:1px solid var(--line);border-radius:9px}
+.faceCue button[hidden]{display:none}
+.faceCue button b,.faceCue button i{font:400 13px Reef;color:var(--soft)}
+.faceCue button i{margin-left:auto}
+.faceCue button[aria-current=true]{background:#d7ff3919;border-color:#d7ff3977;color:var(--lime)}
+.faceMeta{color:var(--soft);font-size:14px;margin-bottom:14px}
+@media(max-width:1050px){.booth{grid-template-columns:1fr}.faceCue{grid-template-columns:1fr 1fr}.faceStory{padding-top:5px}#faceCopy{min-height:0}.faceStory .eyebrow{display:none}}
+@media(max-width:760px){.faceTabs{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.faceTabs button{padding:10px 3px}}
+@media(max-width:560px){#blinkFrame{font-size:12px;margin:0;letter-spacing:0}#blinkPlay{width:41px}#blinkRate{min-width:42px}#faceBar{padding:1px 9px 8px;gap:5px}#faceBar button{min-width:31px}#faceBar button svg{width:17px}.faceCue button i{display:none}.faceTabs{width:100%}.faceTabs button{flex:1;padding:7px 2px}.faceMeta{display:none}}
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;width:0;height:0;" aria-hidden="true">
+<defs>
+<symbol id="tri" viewBox="0 0 24 24"><path d="M6 3 21 12 6 21Z" class="solid"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5V19M16 5V19" stroke-width="4" stroke-linecap="butt"/></symbol>
+<symbol id="step" viewBox="0 0 24 24"><path d="M4 4 16 12 4 20Z" class="solid"/><path d="M19 5V19"/></symbol>
+<symbol id="volume" viewBox="0 0 24 24"><path d="M2 9H6L12 4V20L6 15H2Z" class="solid"/><path d="M15 8q4 4 0 8M18 5q7 7 0 14"/></symbol>
+<symbol id="muted" viewBox="0 0 24 24"><path d="M2 9H6L12 4V20L6 15H2Z" class="solid"/><path d="M15 9 21 15M15 15 21 9"/></symbol>
+<symbol id="repeat" viewBox="0 0 24 24"><path d="M3 11v-1q0-4 4-4H20M17 3l3 3-3 3M21 13v1q0 4-4 4H4M7 15l-3 3 3 3"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M4 15V20H9"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3V16M7 11l5 5 5-5M4 19H20"/></symbol>
+<symbol id="open" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5H19V18"/></symbol>
+</defs></svg>
+<main>
+<header>
+<a class="id" href="index.html" title="Film room"><img alt="" src="../Content/Ink/Brand.png">PROMPTKNIGHT</a>
+<nav aria-label="Motion studio"><a aria-current="page" href="Performance.html">Reel</a><a href="#expressions">Close-ups</a><a id="twin" href="Comparison.html">Model comparison</a><a id="film" href="Capture.html">Motion capture</a><a id="check" href="Balance.html">Damage</a>
+<a href="Studio/Debut.mp4" download="PromptKnight - First cast.mp4" class="down" id="moviefile">1080p MP4<svg><use href="#download"/></svg></a>
+</nav>
+</header>
+<div class="title">
+<h1>The first <span>cast</span></h1>
+<p class="mini"><span class="block">Unreal Engine 5.9</span><b class="pipe"></b><span>%%CAST%% skins</span><b class="pipe"></b><span>%%CUTS%% shots</span><b class="pipe"></b><span>60 fps</span></p>
+</div>
+<div class="theater">
+<section class="player" aria-label="Character reel" id="player">
+<div id="screen">
+<video preload="auto" poster="Performance/Opening.jpg" playsinline id="reel" src="Studio/Debut.mp4" aria-label="%%CAST%% TRELLIS.2 characters in motion">Open <a href="Studio/Debut.mp4">the film</a>.</video>
+<span id="progress" role="status" hidden></span>
+</div>
+<div id="seekline"><div id="fill"></div><div id="markers"></div><input aria-label="Film frame" type="range" id="seek" min="0" max="%%END%%" step="1" value="0"><output id="peek" hidden></output></div>
+<div class="transport">
+<button id="play" title="Play (Space)" aria-label="Play"><svg><use href="#tri"/></svg></button>
+<button id="prev" title="Previous frame (←)" aria-label="Previous frame"><svg style="transform:scaleX(-1)"><use href="#step"/></svg></button>
+<button id="nextFrame" title="Next frame (→)" aria-label="Next frame"><svg><use href="#step"/></svg></button>
+<div class="time"><span id="clock">0:00.00</span><span> / </span><span>%%SPAN%%</span></div>
+<span id="clipTime"></span>
+<button id="toggleLoop" aria-label="Loop selection" title="Loop the shot, then the character, then return to the whole film (L)" aria-pressed="false"><svg><use href="#repeat"/></svg><span id="mode">All</span></button>
+<button id="speed" title="Playback speed" aria-label="Playback speed">1×</button>
+<button id="sound" title="Mute (M)" aria-label="Mute"><svg><use href="#volume"/></svg></button>
+<button id="large" title="Full screen (F)" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
+</div></section>
+<aside class="notes" aria-label="Shot notes">
+<div id="nameplate"><p class="eyebrow"><em id="number"></em><span id="type"></span></p><h2 id="actor"></h2><p id="metrics"></p></div>
+<p id="tip"></p>
+<h3 class="track">Shot list</h3>
+<div id="shots" role="group" aria-label="Select shot"></div>
+<div id="links"><a id="source">Source take ↗</a><a id="zones">Hit areas ↗</a></div>
+</aside>
+</div>
+<div id="cast" role="group" aria-label="Jump to a character"></div>
+<div class="quick"><span>Original score · House Lights &nbsp; / &nbsp; 112.5 BPM</span>
+<span class="shortcuts"><kbd>Space</kbd> Play &nbsp;&nbsp; <kbd>←</kbd> <kbd>→</kbd> Step &nbsp;&nbsp; <kbd>L</kbd> Loop &nbsp;&nbsp; <kbd>[</kbd> <kbd>]</kbd> Character &nbsp;&nbsp; <kbd>F</kbd> Full screen</span>
+</div>
+<div class="facts">
+<section><h3><b id="brief"></b> &nbsp; / &nbsp; Prompt</h3><p id="text"></p>
+<a id="concept">Concept art ↗</a><a id="compare">Compare with Meshy ↗</a>
+</section>
+<section><h3>Inside this rig</h3>
+<p id="made"></p><a id="rig" download>Download animated GLB</a><a id="receipt">Motion record ↗</a>
+</section>
+</div>
+<section id="expressions" aria-labelledby="facesHeading">
+<div class="faceTop"><h2 id="facesHeading">In <span>close-up</span></h2>
+<div class="faceTabs" role="group" aria-label="Choose close-ups">
+<button id="takeThree" aria-pressed="true">Three faces</button>
+<button id="takeTwo" aria-pressed="false">Two Kikos</button>
+<button id="takeFix" aria-pressed="false">Courier</button>
+<button id="takeSailor" aria-pressed="false">Sailor</button>
+<button id="takeLifeguard" aria-pressed="false">Lifeguard</button>
+<button id="takeHands" aria-pressed="false">Hands</button>
+<button id="takeTurns" aria-pressed="false">Footwork</button>
+<button id="takeCurls" aria-pressed="false">Tentacles</button>
+<button id="takeDetails" aria-pressed="false">Fine detail</button>
+</div></div>
+<div class="booth">
+<div>
+<div class="frameBox">
+<video id="closeups" src="Play/Expressions/Take.mp4" poster="Play/Expressions/Take.jpg" preload="metadata" playsinline muted loop aria-label="Kiko, Skyflare and Blade Hare in close-up"></video>
+</div>
+<div class="faceTrack"><input aria-label="Close-up frame" type="range" min="0" max="419" step="1" value="0" id="blinkSeek"></div>
+<div class="transport" id="faceBar">
+<button id="blinkPlay" aria-label="Play close-ups"><svg><use href="#tri"/></svg></button>
+<button id="blinkPrev" aria-label="Previous close-up frame"><svg style="transform:scaleX(-1)"><use href="#step"/></svg></button>
+<button id="blinkNext" aria-label="Next close-up frame"><svg><use href="#step"/></svg></button>
+<span id="blinkFrame">001 / 420</span>
+<button id="blinkRate" aria-label="Close-up speed">1×</button>
+<button id="blinkExpand" aria-label="Full screen close-ups"><svg><use href="#expand"/></svg></button>
+</div>
+</div>
+<div class="faceStory">
+<p class="eyebrow"><em>60 FPS</em> <span id="faceLabel">Facial animation</span></p>
+<h3 id="faceHead">Three reactions</h3>
+<p id="faceCopy">Follow Kiko’s cheeks, Skyflare’s smile and the tips of Blade Hare’s ears. Each character follows a separate performance filmed on Sabin.</p>
+<div class="faceCue" role="group" aria-label="Select a moment">
+<button id="blinkIdle" aria-current="true"><b>01</b> At rest <i>0:00.00</i></button>
+<button id="blinkSprint" hidden><b>02</b> Sprint <i>0:03.25</i></button>
+<button id="blinkAim" hidden><b>03</b> Pistol <i>0:05.00</i></button>
+<button id="blinkWin"><b>02</b> Victory <i>0:03.18</i></button>
+<button id="blinkExtra" hidden></button>
+</div>
+<p class="faceMeta"><span id="faceHint">Switch portraits to match the victory cue.</span> Use <kbd>←</kbd> <kbd>→</kbd> to step through the take.</p>
+<a href="Play/Expressions/Take.mp4" download id="faceFile">Download close-ups ↗</a>
+</div></div></section>
+<h2 id="movie">From prompt to podium</h2>
+<div class="behind">
+<figure><a id="still" target="_blank" rel="noopener"><img id="frame" width="1600" height="900" loading="lazy" alt=""></a></figure>
+<section><div id="steps" role="group" aria-label="Creation walkthrough"></div><h3 id="stage"></h3><p id="copy"></p><button id="next"></button></section>
+</div>
+<h2 class="repairs">In the fitting room</h2>
+<div id="gallery"></div>
+<footer><span>PromptKnight &nbsp; / &nbsp; Motion Lab</span><a href="Validation/Debut.json">Shot list &amp; film record ↗</a><a href="../Content/Credits/Type.txt">Typeface credits</a></footer>
+</main>
+<script>
+const data=%%DATA%%
+
+const $=id=>document.getElementById(id)
+const movie=$('reel'), roles=data.cast, fps=60
+const speeds=[1,.5,.25,.75,1.5]
+const player=$('player')
+const pad=(n,l=2)=>String(n).padStart(l,'0')
+const time=f=>Math.floor(f/3600)+':'+pad(Math.floor(f/60)%60)+'.'+pad(Math.floor((f%60)/.6))
+const at=(items,f)=>items.find(s=>s.frame<=f&&f<s.frame+s.frames)
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+let frame=-1,role=null,shot=null,loop=0,speed=0,dragging=false,resume=false
+let step=0,tick=0
+const icon=(name,symbol,label,tip)=>{
+ $(name).querySelector('use').setAttribute('href','#'+symbol)
+ $(name).setAttribute('aria-label',label)
+ $(name).title=label+' ('+tip+')'
+}
+function text(id,value){$(id).textContent=value}
+function flag(element,yes){element.setAttribute('aria-current',yes?'true':'false')}
+function link(id,href){$(id).hidden=!href;if(href)$(id).setAttribute('href',href);else $(id).removeAttribute('href')}
+function loopRange(){return loop===1?shot:loop===2?role:{frame:0,frames:data.n}}
+function button(parent,label,fn){
+ const el=document.createElement('button')
+ el.type='button'
+ el.setAttribute('aria-label',label)
+ el.addEventListener('click',fn)
+ $(parent).appendChild(el)
+ return el
+}
+for(const r of roles){
+ const el=button('cast','Jump to '+r.name,()=>jump(r.frame))
+ const face=document.createElement('img')
+ face.alt=''
+ face.src='../Content/Ink/'+r.key+'.png'
+ const nr=document.createElement('i'),title=document.createElement('span')
+ nr.textContent=pad(r.order)
+ title.textContent=r.key==='guest_scarab'?'Glimmer':r.name
+ el.append(face,title,nr)
+ if(r.frame){
+  const marker=document.createElement('b')
+  marker.style.left=100*r.frame/data.n+'%'
+  $('markers').appendChild(marker)
+ }
+}
+function chapter(next){
+ role=next
+ Array.from($('cast').children).forEach((b,i)=>flag(b,roles[i]===role))
+ text('number',pad(role.order))
+ text('type',role.role)
+ text('actor',role.name)
+ text('metrics',role.bones+' joints  ·  '+role.tracks+' clips')
+ text('tip',role.note)
+ text('brief',role.name)
+ text('text',role.prompt)
+ const k=role.key
+ const count=role.body+' full-body takes'+(role.face?' and '+role.face+' close-ups':'')
+ text('made', 'Sabin built the mesh with TRELLIS.2 and filmed '+count+' for '+role.name+'. Each clip combines motion tracked from those videos with fitted contacts and joint limits. The game adjusts the pose during play.')
+ link('rig',role.glb)
+ $('rig').download='PromptKnight - '+role.name+'.glb'
+ text('rig','Rig & animations · '+role.size+' MB ↓')
+ link('receipt',role.paired?'Validation/Clips/'+k+'.json':'Validation/Live/'+k.slice(6)+'/sources.json')
+ link('concept',role.paired?'../Art/Concepts/'+k+'.png':'../Content/Ink/'+k+'.png')
+ text('concept',role.paired?'Concept art ↗':'Portrait ↗')
+ link('zones','Balance.html#'+k)
+ link('check','Balance.html#'+k)
+ $('shots').replaceChildren()
+ for(const s of role.shots){
+  const b=button('shots','Jump to '+s.title+' at '+time(s.frame),()=>jump(s.frame))
+  const tc=document.createElement('span'),rate=document.createElement('i')
+  tc.textContent=time(s.frame)
+  rate.textContent=s.speed!==1?s.speed.toFixed(2)+'×':''
+  b.append(tc,document.createTextNode(s.title),rate)
+ }
+}
+function shotInfo(s){
+ shot=s
+ Array.from($('shots').children).forEach((b,i)=>flag(b,role.shots[i]===s))
+ const dest='#'+role.key+'/'+s.clip
+ link('source','Capture.html'+dest)
+ text('source','Source frame ↗')
+ link('compare',role.paired?'Comparison.html'+dest:'')
+ link('twin','Comparison.html'+(role.paired?dest:''))
+ link('film','Capture.html'+dest)
+ const take=role.shots.filter(c=>c.clip===s.clip).indexOf(s)
+ const route='#'+role.key+'/'+s.clip+(take>0?'/'+(take+1):'')
+ if(location.hash!==route && !inStudies()){
+  try{history.replaceState(null,'',location.href.split('#')[0]+route)}catch(e){}
+ }
+}
+function show(n){
+ n=clamp(Math.floor(n),0,data.n-1)
+ if(n===frame)return
+ frame=n
+ if(role!==at(roles,n))chapter(at(roles,n))
+ if(shot!==at(role.shots,n))shotInfo(at(role.shots,n))
+ {
+  const phase=(shot.offset+(frame-shot.frame)*shot.speed/fps)/shot.period
+  const f=clamp(Math.round(shot.loops?(phase%1)*shot.span/shot.loops:phase*(shot.span-1)),0,shot.span-1)
+  const to='#'+role.key+'/'+shot.clip+'/f'+f
+  link('source','Capture.html'+to)
+  link('compare',role.paired?'Comparison.html'+to:'')
+ }
+ $('seek').value=n
+ $('seek').setAttribute('aria-valuetext',role.name+' · '+shot.title+' · '+time(n))
+ $('fill').style.width=(100*n/(data.n-1))+'%'
+ text('clock',time(n))
+ text('clipTime',pad(n-shot.frame+1,3)+' / '+pad(shot.frames,3))
+}
+function jump(n){
+ show(n)
+ if(movie.readyState>=1)movie.currentTime=(frame+.25)/fps
+}
+function toggle(){
+ if(!movie.paused){movie.pause();return}
+ if(movie.ended||frame===data.n-1)jump(loopRange().frame)
+ play()
+}
+function play(){
+ movie.play().catch(err=>{if(err.name!=='AbortError')error('Playback unavailable. Open the MP4 link above.')})
+}
+function update(){
+ if(!movie.paused&&!movie.seeking&&!dragging){
+  const n=Math.floor(movie.currentTime*fps+.001), limit=loopRange()
+  if(loop>0 && (n>=limit.frame+limit.frames||n<limit.frame)){
+   jump(limit.frame)
+  }else show(n)
+ }
+}
+function refresh(){
+ update()
+ if(!movie.paused)tick=requestAnimationFrame(refresh)
+}
+function advance(i){
+ movie.pause()
+ const range=loopRange()
+ let n=frame+i
+ if(loop>0)n=range.frame+(n-range.frame+range.frames)%range.frames
+ jump(n)
+}
+function error(msg){
+ text('progress',msg)
+ $('progress').hidden=false
+}
+function route(){
+ if(inStudies()){
+  if(!role)show(0)
+  movie.pause()
+  const tag=location.hash.split('/')[1]||''
+  switchFaces(Object.keys(studies).find(k=>studies[k].tag===tag)||'Take')
+  requestAnimationFrame(()=>$('expressions').scrollIntoView({block:'start'}))
+  return
+ }
+ const [id,clip,order]=location.hash.slice(1).split('/')
+ const r=roles.find(c=>c.key===id)||roles[0]
+ const choices=r.shots.filter(c=>c.clip===clip)
+ const s=choices[+order-1]||choices[0]||r.shots[0]
+ jump(s.frame)
+}
+$('moviefile').title='Download the film · '+data.size+' MB'
+$('play').onclick=movie.onclick=toggle
+$('prev').onclick=()=>advance(-1)
+$('nextFrame').onclick=()=>advance(1)
+$('speed').onclick=()=>{
+ speed=(speed+1)%speeds.length
+ movie.playbackRate=speeds[speed]
+ text('speed',speeds[speed]+'×')
+}
+$('sound').onclick=()=>{movie.muted=!movie.muted}
+$('toggleLoop').onclick=()=>{
+ loop=(loop+1)%3
+ $('toggleLoop').setAttribute('aria-pressed',String(loop>0))
+ const mode=['All','Shot','Skin'][loop]
+ text('mode',mode)
+ $('toggleLoop').setAttribute('aria-label',['Loop a shot','Looping shot. Switch to character','Looping character. Return to all'][loop])
+}
+$('large').onclick=()=>{
+ if(document.fullscreenElement){document.exitFullscreen();return}
+ if(player.requestFullscreen)player.requestFullscreen().catch(()=>{})
+ else if(movie.webkitEnterFullscreen)movie.webkitEnterFullscreen()
+}
+movie.addEventListener('play',()=>{
+ pauseFaces()
+ if(inStudies()){
+  history.replaceState(null,'',location.href.split('#')[0]);shotInfo(shot)
+ }
+ icon('play','pause','Pause','Space')
+ $('progress').hidden=true
+ cancelAnimationFrame(tick)
+ tick=requestAnimationFrame(refresh)
+})
+movie.addEventListener('pause',()=>{
+ icon('play','tri','Play','Space')
+ cancelAnimationFrame(tick)
+ if(!movie.seeking&&!dragging)show(Math.floor(movie.currentTime*fps+.001))
+})
+movie.addEventListener('volumechange',()=>icon('sound',movie.muted?'muted':'volume',movie.muted?'Unmute':'Mute','M'))
+movie.addEventListener('ended',()=>{
+ if(loop>0){jump(loopRange().frame);play()}
+ else show(data.n-1)
+})
+movie.addEventListener('error',()=>error('This browser could not open the film. Try the MP4 link above.'))
+movie.addEventListener('loadedmetadata',()=>{
+ if(Math.abs(movie.duration-data.n/fps)>.05)error('This film and shot list have different lengths.')
+ if(frame>=0)jump(frame)
+})
+const seek=$('seek')
+seek.max=data.n-1
+seek.addEventListener('input',()=>jump(+seek.value))
+seek.onpointerdown=e=>{
+ dragging=true
+ resume=!movie.paused
+ movie.pause()
+ seek.setPointerCapture(e.pointerId)
+}
+seek.onpointerup=seek.onpointercancel=seek.onlostpointercapture=()=>{
+ if(!dragging)return
+ dragging=false
+ $('peek').hidden=true
+ if(resume)play()
+}
+seek.onpointermove=e=>{
+ const box=seek.getBoundingClientRect()
+ const ratio=clamp((e.clientX-box.left)/box.width,0,1)
+ const n=Math.round(ratio*(data.n-1))
+ const who=at(roles,n)
+ text('peek',who.name+'  ·  '+at(who.shots,n).title+'   '+time(n))
+ const width=Math.min(box.width/2,126)
+ $('peek').style.left=clamp(ratio*box.width,width,box.width-width)+'px'
+ $('peek').hidden=false
+}
+seek.onpointerleave=()=>{$('peek').hidden=true}
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest('#expressions'))return
+ const k=e.key.toLowerCase()
+ if(k===' '&&e.target.closest('button,a')&&e.target.matches(':focus-visible'))return
+ if(k===' ')toggle()
+ else if(k==='arrowleft'||k===',')advance(-1)
+ else if(k==='arrowright'||k==='.')advance(1)
+ else if(k==='l')$('toggleLoop').click()
+ else if(k==='f')$('large').click()
+ else if(k==='m')$('sound').click()
+ else if(k==='['||k===']')jump(roles[(role.order-1+(k===']'?1:-1)+roles.length)%roles.length].frame)
+ else if(/^[1-9]$/.test(e.key))jump(roles[+e.key-1].frame)
+ else return
+ e.preventDefault()
+})
+// Every portrait shares the same final 229 frames. Hold the cue when
+// moving between long and short edits. The contact study has its own clock.
+const faces=$('closeups'),dial=$('blinkSeek')
+const basic=[[0,'At rest'],[191,'Victory']]
+const fitting=[[0,'At rest'],[195,'Sprint'],[300,'Pistol'],[420,'Victory']]
+const contact=[[0,'Jumps'],[180,'Gestures'],[469,'Fingertips'],[720,'Landings']]
+const studies={
+ Take:{id:'takeThree',tag:'',cues:basic,n:420,
+  title:'Three reactions',section:'Facial animation',
+  alt:'Kiko, Skyflare and Blade Hare in close-up',
+  copy:'Follow Kiko’s cheeks, Skyflare’s smile and the tips of Blade Hare’s ears. Each character follows a separate performance filmed on Sabin.'},
+ Kiko:{id:'takeTwo',tag:'kiko',cues:basic,n:420,
+  title:'One prompt, two faces',section:'Model comparison',
+  alt:'Kiko on TRELLIS.2 and Meshy',
+  copy:'Both sculpts use the same Kiko drawing. Each has its own filmed takes and facial rig. Watch how the cheek crease and smile differ at the same cue.'},
+ Recovery:{id:'takeFix',tag:'courier',cues:fitting,n:649,
+  title:'Sandy Swift',section:'Surface repair',
+  alt:'Sandy Swift before and after repair',
+  copy:'Both sides use the same TRELLIS.2 sculpt and body takes. Watch the repaired eyes and follow the five joints in the ponytail as Sandy raises the pistol.'},
+ Sailor:{id:'takeSailor',tag:'sailor',cues:fitting,n:649,
+  title:'Salt Racer',section:'Hair and hands',
+  alt:'The sailor’s first fit and finished rig',
+  copy:'Follow the silver hair as Salt Racer runs and turns to aim. In the revision, the hair swings clear of the collar. Look for the separate fingers around the pistol.'},
+ Lifeguard:{id:'takeLifeguard',tag:'lifeguard',cues:fitting,n:649,
+  title:'Curl Crusher',section:'Eyes and shoulders',
+  alt:'The lifeguard before and after the neckline and facial repairs',
+  copy:'Compare the irises and the hairline on this small head. During the victory, watch the shirt at the base of his neck as the shoulders rise. Both edits follow the same body takes.'},
+ Details:{id:'takeDetails',tag:'detail',cues:[[0,'Steady head'],[210,'Curls'],[422,'Bell'],[619,'Elbow'],[785,'Shoulders']],n:960,
+  title:'Balance and flex',section:'Five small repairs',hint:'Both views use the same footage at 25–45% speed. The corgi uses the Meshy comparison sculpt.',
+  alt:'Earlier and revised animation side by side for Star Spin, Kiko, Mochi, the corgi and the heavyweight',
+  copy:'Start with Star Spin’s head as she recovers. Then watch the curls above Kiko’s hair tie, the bell under the cat’s chin and the fabric around the last two characters’ joints.'},
+ Curls:{id:'takeCurls',tag:'tentacles',cues:[[0,'Jump'],[240,'Free fall'],[480,'Turns'],[720,'In flight']],n:960,
+  title:'Eight arms in motion',section:'Octopus movement',hint:'The two views share the original takes. Shots run at 11–35% speed.',
+  alt:'An earlier fit on the left and a corrected fit on the right for four octopus bodies',
+  copy:'Watch the turquoise tip at the back of the blue octopus. It catches on the arm above it in the first fit. The new rig keeps the spiral open as it falls. During the turns, watch the purple and orange heads follow the arms.'},
+ Footwork:{id:'takeTurns',tag:'footwork',cues:[[0,'Knight & corgi'],[300,'Beetle & Kiko'],[600,'Spider & hare'],[900,'Cat & giant']],n:1200,
+  title:'Turn in place',section:'Foot contact',hint:'These eight turns run at 38% speed.',
+  alt:'Eight characters turning on a fixed stage before and after the pivot adjustment',
+  copy:'Pick a foot and use the white ring as a guide. The first pass drags planted feet through the turn. The revision lifts each foot into the next step. Watch how the beetle alternates groups of three.'},
+ Contact:{id:'takeHands',tag:'hands',cues:contact,n:974,hint:'These eight shots run in slow motion.',
+  title:'Wrists and landings',section:'Hand contact',
+  alt:'The original wrist and finger motion next to the revised fits in slow motion',
+  copy:'Watch the wrist as the hand opens. Then step through the falls to see the palms and fingertips take the character’s weight. These slowed views share the original Sabin takes.'}
+}
+const cueNodes=['Idle','Sprint','Aim','Win','Extra'].map(k=>$('blink'+k))
+const faceRates=[1,.5,.25]
+let atFace=0,faceRate=0,swapping=false,faceResume=false,faceRaf=0
+let cutName='Take',faceFrames=studies.Take.n,portraitPosition={cut:'Take',at:0},studyPositions={}
+function inStudies(){return location.hash.split('/')[0]==='#expressions'}
+function chooseStudy(name){
+ const slug=studies[name].tag
+ const hash='#expressions'+(slug?'/'+slug:'')
+ if(location.hash!==hash){
+  try{history.replaceState(null,'',location.href.split('#')[0]+hash)}catch(e){}
+ }
+ switchFaces(name)
+}
+function drawFace(f){
+ atFace=clamp(f,0,faceFrames-1)
+ dial.value=atFace
+ text('blinkFrame',pad(atFace+1,3)+' / '+faceFrames)
+ const cues=studies[cutName].cues
+ const k=cues.findLastIndex(([start])=>start<=atFace)
+ for(const node of cueNodes)flag(node,node.dataset.start==cues[k][0])
+ dial.setAttribute('aria-valuetext',cues[k][1]+', frame '+(atFace+1))
+}
+function seekFace(f){
+ drawFace(f)
+ if(!swapping&&faces.readyState>=1)faces.currentTime=(atFace+.25)/60
+}
+function pauseFaces(){faceResume=false;faces.pause()}
+function runFaces(){
+ movie.pause()
+ if(swapping){faceResume=true;return}
+ faces.play().catch(()=>{})
+}
+function bindCues(study){
+ const short=study.cues===basic
+ cueNodes.forEach((node,i)=>{
+  const index=short&&i===3?1:i
+  node.hidden=(short&&i>0&&i<3)||index>=study.cues.length
+  if(node.hidden){delete node.dataset.start;return}
+  const [start,title]=study.cues[index]
+  node.dataset.start=start
+  const number=document.createElement('b'),clock=document.createElement('i')
+  number.textContent=pad(index+1)
+  clock.textContent=time(start)
+  node.replaceChildren(number,document.createTextNode(title),clock)
+  node.onclick=()=>seekFace(start)
+ })
+}
+function switchFaces(name){
+ if(cutName===name)return
+ if(studies[cutName].hint)studyPositions[cutName]=atFace
+ else portraitPosition={cut:cutName,at:atFace}
+ const study=studies[name]
+ const from=studies[portraitPosition.cut]
+ const victory=from.cues.at(-1)[0]
+ const elapsed=portraitPosition.at-victory
+ const landing=study.cues.at(-1)[0]
+ const frameAt=elapsed>=0?landing+elapsed:Math.min(portraitPosition.at,landing-1)
+ cutName=name
+ faceResume=(!faces.paused||faceResume)
+ faces.pause()
+ swapping=true
+ for(const s of Object.values(studies))$(s.id).setAttribute('aria-pressed',String(s===study))
+ bindCues(study)
+ faceFrames=study.n
+ dial.max=faceFrames-1
+ drawFace(study.hint?(studyPositions[name]||0):frameAt)
+ faces.setAttribute('aria-label',study.alt)
+ const path='Play/Expressions/'+name
+ faces.poster=path+'.jpg'
+ faces.src=path+'.mp4'
+ $('faceFile').href=path+'.mp4'
+ text('faceLabel',study.section)
+ text('faceHead',study.title)
+ text('faceCopy',study.copy)
+ text('faceHint',study.hint||'Switch portraits to match the victory cue.')
+}
+function followFaces(){
+ if(faces.paused||swapping)return
+ drawFace(Math.floor((faces.currentTime+1e-6)*60))
+ faceRaf=requestAnimationFrame(followFaces)
+}
+function stepFace(n){
+ pauseFaces()
+ seekFace((atFace+n+faceFrames)%faceFrames)
+}
+for(const [name,study] of Object.entries(studies))$(study.id).onclick=()=>chooseStudy(name)
+bindCues(studies.Take)
+$('blinkPlay').onclick=faces.onclick=()=>faces.paused&&!faceResume?runFaces():pauseFaces()
+$('blinkNext').onclick=()=>stepFace(1)
+$('blinkPrev').onclick=()=>stepFace(-1)
+$('blinkRate').onclick=()=>{
+ faceRate=(faceRate+1)%faceRates.length
+ faces.playbackRate=faceRates[faceRate]
+ text('blinkRate',faces.playbackRate+'×')
+}
+$('blinkExpand').onclick=()=>{
+ if(document.fullscreenElement)document.exitFullscreen()
+ else if(faces.parentElement.requestFullscreen)faces.parentElement.requestFullscreen().catch(()=>{})
+ else if(faces.webkitEnterFullscreen)faces.webkitEnterFullscreen()
+}
+dial.oninput=()=>{pauseFaces();seekFace(+dial.value)}
+faces.onloadedmetadata=()=>{
+ swapping=false
+ faces.playbackRate=faceRates[faceRate]
+ seekFace(atFace)
+ if(faceResume){faceResume=false;runFaces()}
+}
+faces.onplay=()=>{
+ icon('blinkPlay','pause','Pause close-ups','Space')
+ cancelAnimationFrame(faceRaf)
+ followFaces()
+}
+faces.onpause=()=>{
+ icon('blinkPlay','tri','Play close-ups','Space')
+ cancelAnimationFrame(faceRaf)
+}
+$('expressions').addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.key==='ArrowLeft'||e.key===',')stepFace(-1)
+ else if(e.key==='ArrowRight'||e.key==='.')stepFace(1)
+ else if(e.key===' '&&!e.target.closest('button,a'))$('blinkPlay').click()
+ else return
+ e.preventDefault()
+})
+drawFace(0)
+
+window.addEventListener('hashchange',route)
+route()
+
+const walk=[
+ ['Creation/Prompt','Describe a skin','A little red fox with a canvas satchel and blue scarf. Enter a description and choose a body type, or let the studio choose.'],
+ ['Creation/Queue','Join the queue','Sabin builds each new character locally. You can keep playing while the job runs. Existing skins are ready to try right away.'],
+ ['Creation/Concept','The first drawing','This fox began with a single reference image generated on Sabin. Its satchel, markings and proportions guide the 3D reconstruction.'],
+ ['Creation/Rig','Fit the skeleton','TRELLIS.2 generates the mesh and materials. The rig fitter locates the head, joints and ground contacts. The preview lets you check the result before its first step.'],
+ ['Creation/Shooting','Film the action','The studio renders each character in motion with front and side views. It tracks the same points in both views to recover a moving skeleton.'],
+ ['Creation/Motion','Refine the motion','Sabin fits, retimes and loops the takes. A four-legged character keeps all four feet for running, with its weapon on a fitted mount.'],
+ ['Creation/Delivery','Check the bundle','The studio checks the finished mesh, weapons and animations before delivery. These production screens replay the fox’s recorded stages.'],
+ ['Creation/Lobby','Play for keeps','Pick a trial for your next match. The last player standing keeps their skin. A lost trial goes to the random skin blender.'],
+ ['FirstWin','Last one standing','Dash won this round against fifteen rivals. The game saves a win before returning to the lobby.'],
+ ['Kept','Back in the locker','A winner stays in the locker even after a later loss. The blender offers another shot at a lost trial.']
+]
+function selectStage(index){
+ step=index
+ const [path,title,note]=walk[step]
+ $('frame').src='Play/'+path+'.png'
+ $('frame').alt=title+' in the Unreal client'
+ link('still',$('frame').src)
+ text('stage',title)
+ text('copy',note)
+ text('next',(step===walk.length-1?'Start over':'Next · '+walk[step+1][1])+' →')
+ Array.from($('steps').children).forEach((el,i)=>flag(el,i===step))
+}
+walk.forEach(([file,title],i)=>{
+ const b=button('steps',title,()=>selectStage(i))
+ b.textContent=i+1
+ b.title=title
+})
+$('next').onclick=()=>selectStage((step+1)%walk.length)
+selectStage(0)
+for(const [file,label] of [['Armor','Layered armor'],['Glances','Eye movement'],['Tailoring','Fur and seams'],['Stock','Weapon clearance'],['Shoulders','Shoulder joints'],['Closeups','Facial close-ups']]){
+ const link=document.createElement('a')
+ link.href='Performance/'+file+'.jpg'
+ link.target='_blank';link.rel='noopener'
+ link.innerHTML='<img alt="" src="'+link.href+'"><div>'+label+'<svg aria-hidden="true"><use href="#open"/></svg></div>'
+ $('gallery').appendChild(link)
+}
+</script>
+</body>
+</html>

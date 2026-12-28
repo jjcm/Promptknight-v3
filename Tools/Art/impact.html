@@ -1,0 +1,320 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PromptKnight · Aim study</title>
+<style>
+%%STYLE%%
+:root{--body:#58c7ff;--crit:#ffd055;--miss:#adbbde;--dim:#8797c1}
+body{background:radial-gradient(ellipse 65% 60% at 32% 8%,#203770,transparent),#0b1026}
+main{max-width:1370px;margin:auto;padding:0 3% 45px}
+header,nav,.pair,.centre,.modes,.profile,.caption,.bars,.bank,.line,.chips,.slide{display:flex;align-items:center}
+header,.pair,.caption,.line,.slide{justify-content:space-between}
+header{height:84px;border-bottom:1px solid #fff2;margin-bottom:22px}
+header img{height:43px;width:43px;object-fit:contain}
+header a{display:flex;align-items:center;gap:10px;color:inherit}
+header .home{font:800 25px Display;text-transform:uppercase;letter-spacing:.45px}
+nav{gap:22px;color:var(--ice);font-size:15px}
+a{text-decoration:none;color:var(--ice)}a:hover{text-decoration:underline}
+h1,h2,p{margin:0}
+h1,h2,.caps,#metric,.big{font:800 24px/.97 Display;text-transform:uppercase}
+h1{font-size:clamp(40px,4vw,65px);letter-spacing:-.5px}
+h2{font-size:32px}
+.caps{text-transform:uppercase;color:var(--ice);letter-spacing:.8px;font-size:18px}
+.profile{gap:17px;min-width:0}
+.profile img{width:87px;height:87px;border-radius:20px;object-fit:cover}
+#kind{margin-bottom:5px}
+#rig{font-size:14px;color:var(--sub);display:inline-block}
+.headline{margin-bottom:20px;gap:14px}
+#load{position:absolute;z-index:1;inset:0;background:#101831;display:grid;place-items:center;font-size:28px}
+#load[hidden]{display:none}
+label{display:block;font-size:14px;color:var(--sub)}
+select{display:block;margin-top:4px;max-width:100%;height:43px;background:#212e55;color:var(--paper);font:700 16px Reef;border:1px solid #52668d;border-radius:11px;padding:0 28px 0 13px}
+select:focus{outline:2px solid var(--lime)}
+#skin{min-width:212px}
+.board{display:grid;grid-template-columns:minmax(0,1.37fr) minmax(371px,1fr);gap:21px}
+.preview,.inputs,.notes{overflow:hidden;border:1px solid #fff2;background:linear-gradient(140deg,#19254b,#111a38 90%);border-radius:24px}
+.preview{display:flex;flex-direction:column}
+.scene{position:relative;display:grid;place-items:center;flex:1;overflow:hidden;min-height:390px;background-color:#0d1834;background-image:linear-gradient(#3e548144 1px,transparent 1px),linear-gradient(90deg,#3e548144 1px,transparent 1px),radial-gradient(ellipse 75% 65%,#203d74,transparent);background-size:44px 44px,44px 44px,100% 100%;background-position:50% 50%;border-bottom:1px solid #fff2}
+canvas{display:block;width:min(100%,530px);height:auto;cursor:crosshair;touch-action:none;z-index:0}
+.corner{position:absolute;top:19px;left:20px;display:flex;gap:9px;align-items:center;pointer-events:none;padding:8px 12px;border-radius:9px;background:#0a1129d9;color:white}
+#result{font-size:20px}
+#dot{height:10px;width:10px;border-radius:100%;background:var(--lime)}
+#orient{position:absolute;right:19px;top:23px;font:700 14px Reef;color:var(--sub);pointer-events:none;background:#0a1129df;border-radius:8px;padding:6px 10px}
+#instruction{font-size:13px;text-align:center;position:absolute;bottom:10px;left:14px;right:14px;pointer-events:none;color:#cad7f3}
+#instruction span{background:#0a1129c7;padding:4px 9px;border-radius:8px}
+.timeline{padding:16px 23px 19px;display:grid;grid-template-columns:1fr 1fr;gap:17px;align-items:end}
+#pose{width:100%}
+.chips{gap:5px;margin-top:4px;justify-content:space-between}
+.chips button,.modes button,.bank button{font-size:14px;border-radius:9px;background:#293865;padding:9px 13px;color:#dee7ff}
+.chips button{height:43px;min-width:39px;font-size:23px;padding:0 9px}
+.chips span{font-weight:700;font-size:16px;white-space:nowrap}
+.inputs{padding:24px 24px 22px}
+.line{gap:12px;margin-bottom:11px}
+.big{font-size:27px}
+.note,.light{color:var(--sub);font-size:14px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:7px 0 11px}
+.modes button{min-height:54px;line-height:1.2;padding:6px 9px}
+button[aria-pressed=true]{background:var(--lime);color:#101c39}
+button[disabled]{opacity:.65;cursor:default}
+#explain{font-size:14px;min-height:42px;line-height:1.44;color:#b9c9eb}
+.slide{margin-top:17px}
+input{width:100%;margin:12px 0 6px;cursor:pointer}
+.bank{gap:8px}
+.bank button{flex:1;font-size:13px;padding:7px 4px}
+.readings{border-top:1px solid #fff2;padding-top:15px;margin-top:19px}
+.bars{gap:0;border-radius:5px;overflow:hidden;margin:14px 0 10px}
+.bars i{height:11px;background:currentColor}
+.b{color:var(--body)}.c{color:var(--crit)}.m{color:var(--miss)}
+.probs,.areas,.below{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.probs small{display:block;font-size:14px}
+.probs b{font-size:21px}
+.areas{grid-template-columns:1fr 1fr;margin-top:13px;gap:10px}
+.areas>div{border-radius:13px;background:#0e1935;padding:10px 13px}
+.areas .line{margin:0}
+.areas small{font-size:12px;color:#bdcbea}
+.areas b{font-weight:700;font-size:20px}
+.expect{margin-top:16px}
+#metric{font-size:39px;color:var(--lime)}
+#baseline{font-size:14px;text-align:right;color:var(--sub)}
+.notes{margin-top:20px;padding:25px;display:grid;grid-template-columns:1fr 1fr;gap:6%;background:#131c39}
+h2{margin-bottom:9px}
+p{font-size:15px;color:#c5d3ef;max-width:64ch}p+p{margin-top:10px}
+#numbers{display:grid;grid-template-columns:repeat(2,1fr);margin:13px 0;gap:12px}
+#numbers span{font-size:13px;color:var(--sub)}
+#numbers b{display:block;font-size:32px;color:var(--paper)}
+#numbers span:last-child b{color:var(--lime)}
+footer{font-size:14px;color:#95a7d1;padding:20px 0}
+@media(max-width:940px){main{padding:0 15px 30px}.board{grid-template-columns:minmax(0,1fr) 355px;gap:12px}.timeline{grid-template-columns:auto}.inputs{padding:18px 15px}.scene{min-height:332px}.areas .line{gap:4px}.areas>div{padding:10px}.modes button{font-size:13px}.profile img{width:68px;height:68px}}
+@media(max-width:775px){main{max-width:590px}.board,.notes{grid-template-columns:1fr;gap:17px}.scene{min-height:0}.profile{gap:11px}.profile img{width:61px;height:61px}.headline{flex-wrap:wrap}#skin,.headline label{width:100%}.headline{margin-bottom:12px}.headline label{font-size:0}.timeline{grid-template-columns:minmax(0,1fr) minmax(132px,.86fr);padding:14px;gap:8px}.chips span{font-size:14px}.chips button{min-width:32px}.caps{font-size:16px}.corner{left:9px;top:8px;padding:6px 9px}#result{font-size:16px}#orient{font-size:12px;right:9px;top:8px}header{height:66px;margin-bottom:14px}header .home{font-size:20px}nav{font-size:14px;gap:12px}nav a:first-child{display:none}.notes{padding:20px}.inputs{padding:20px}.modes button{padding:5px}#instruction{font-size:12px}}
+@media(max-width:380px){.timeline{grid-template-columns:auto}.inputs{padding:14px}.modes button{font-size:12px}.probs b{font-size:18px}.areas .line{display:block}.areas small{font-size:11px}}
+</style></head>
+<body><main>
+<header><a class="home" href="index.html"><img src="../Content/Ink/Brand.png" alt="">PromptKnight</a>
+<nav><a href="Capture.html">Motion Lab</a><a href="Balance.html">Damage calculator ↗</a></nav></header>
+<div class="pair headline">
+<div class="profile"><img id="portrait" alt=""><div><div id="kind" class="caps">Aim study</div><h1 id="who"></h1></div></div>
+<label>Character<select id="skin"></select></label></div>
+<div class="board">
+<section class="preview">
+<div class="scene"><div id="load">Preparing views…</div>
+<canvas width="1056" height="1056" aria-label="Aim at the projected character. Drag to move the crosshair. With keyboard focus, use the arrow keys to adjust a custom aim point." tabindex="0" id="scope"></canvas>
+<div class="corner"><i id="dot"></i><span id="result" class="caps"></span></div>
+<div id="orient"></div><div id="instruction"><span>Drag the crosshair to try a shot</span></div>
+</div>
+<div class="timeline"><label>Combat pose<select id="pose"></select></label>
+<div><label for="prev">Viewing angle</label><div class="chips">
+<button aria-label="Previous angle" id="prev">‹</button><span id="angle"></span><button aria-label="Next angle" id="next">›</button>
+</div></div></div></section>
+<section class="inputs">
+<div class="caps">Aim point</div>
+<div class="modes" id="aim" aria-label="Aim methods"></div>
+<div id="explain"></div>
+<label class="slide" for="spread"><span class="caps">Aim error</span><span class="big" id="sigma"></span></label>
+<input type="range" id="spread" min="0" max="80" value="12" step="1">
+<div id="presets" class="bank"></div>
+<div class="readings"><div class="pair"><span class="caps">Where shots land</span><span class="light">This view</span></div>
+<div class="bars"><i class="b"></i><i class="c"></i><i class="m"></i></div>
+<div class="probs">
+<div class="b"><small>Body</small><b></b></div><div class="c"><small>Critical</small><b></b></div><div class="m"><small>Miss</small><b></b></div>
+</div>
+<div class="areas"><div><div class="line b">Body <b id="bm"></b></div><small id="ba"></small></div>
+<div><div class="line c">Critical <b id="hm"></b></div><small id="ha"></small></div></div>
+<div class="pair expect"><div><div class="light">Expected per shot</div><div id="metric"></div></div><div id="baseline"></div></div>
+</div>
+</section>
+</div>
+<section class="notes">
+<div><h2>Across the cast</h2>
+<p id="study"></p><div id="numbers"><span>Fixed damage<b class="big"></b></span><span>Area scaling<b class="big"></b></span></div>
+<p>Lower values mean less variation in average damage between playable skins. This test counts misses. It cannot predict who will win a match.</p></div>
+<div><h2>How to read the view</h2>
+<p>The coloured pixels are the nearest visible surfaces sampled by Unreal. An arm across the face hides part of the critical region. Empty gaps stay open.</p>
+<p>A white ring marks one standard deviation of aim error in the target plane. With a circular Gaussian spread, about 39% of shots fall inside the ring. Set error to zero for a single shot.</p>
+<p>Damage scales use the mean visible areas over all 288 views of a skin. Values multiply base projectile damage before distance and shields. Fixed damage uses 1× for body and 1.57× for critical hits.</p>
+</div></section>
+<footer>Unreal Engine measurement study &nbsp;·&nbsp; <a href="Validation/Focus.json">Data</a> &nbsp;·&nbsp; <a href="Balance.html#method">Measurement details</a></footer>
+</main>
+<script type="application/json" id="roster">%%DATA%%</script>
+<script>
+
+'use strict';
+const $=s=>document.getElementById(s),data=JSON.parse($('roster').textContent);
+const N=data.grid,pad=13,extent=N+pad*2,u=$('scope'),ctx=u.getContext('2d'),S=u.width/extent;
+const tile=document.createElement('canvas'),t=tile.getContext('2d',{willReadFrequently:true});
+const methods=['Silhouette centre','Head centre','Bot aim','Widest body','Widest critical','Custom'];
+const keys=['center','head','anchor','body_core','head_core'];
+const hints=['Mean position of every visible pixel. This can be empty space on coiled shapes.',
+             'Mean position of the visible critical region. Falls back to the silhouette if the head is hidden.',
+             'Where a bot aims before adding error or leading a moving target.',
+             'Approximate centre of the largest visible patch of blue.',
+             'Approximate centre of the largest visible patch of yellow. Falls back to the silhouette if hidden.',
+             'Drag anywhere on the grid. Use arrow keys for a one-pixel adjustment.'];
+const colors=['#adbbde','#58c7ff','#ffd055'];
+const fractions=[0,12,31,62],names=['Exact','12 cm','31 cm','62 cm'];
+const clamp=(a,b,v)=>Math.max(a,Math.min(b,v)),pct=n=>(100*n).toFixed(1)+'%',multiple=n=>n.toFixed(2)+'×';
+let cast,film,frame,coord,manual=null,mode=2,ready=false,view=5,pose=12,stamp=0,output;
+const runs=[],sv=$('skin'),pv=$('pose'),spread=$('spread');
+tile.width=tile.height=N;
+const mask=new Uint8Array(N*N);
+let region=[0,0,0],count=0;
+const swatches=[[0,0,0],[83,191,255],[255,207,75]];
+function headings(){
+  let group;
+  for(const r of data.cast){
+    if(!group||group.dataset.lab!==String(r.lab)){
+      group=document.createElement('optgroup');
+      group.label=r.lab?'Meshy comparisons':'TRELLIS.2';
+      group.dataset.lab=String(r.lab);sv.add(group);
+    }
+    group.append(new Option(r.name+' · '+r.kind,r.key));
+  }
+  data.poses.forEach(([m,a],i)=>pv.add(new Option(m.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())+' · '+Math.round(a*100)+'%',i)));
+  const buttons=(div,list,callback)=>list.forEach((s,i)=>{
+    const b=document.createElement('button');b.textContent=s;b.onclick=()=>callback(i);$(div).append(b);
+  });
+  buttons('aim',methods,i=>{if(i==5&&!manual)manual=target();mode=i;paint()});
+  buttons('presets',names,i=>{spread.value=fractions[i];paint()});
+}
+async function select(key){
+  const token=++stamp;
+  const next=data.cast.find(s=>s.key===key)||data.cast[0];
+  ready=false;
+  sv.value=next.key;
+  $('load').hidden=false;
+  const img=new Image();
+  img.src='data:image/png;base64,'+next.image;
+  try{await img.decode()}catch(error){$('load').textContent='View data unavailable';throw error}
+  if(stamp!=token)return;
+  film=img;cast=next;
+  $('who').textContent=cast.name;
+  $('portrait').src='../Content/Ink/'+cast.key+'.png';
+  $('kind').textContent=cast.kind+'  /  '+(cast.lab?'Meshy':'TRELLIS.2');
+  for(const [tag,k,l] of [['b','b','body'],['h','h','head']]){
+    $(tag+'m').textContent=multiple(cast[k]);
+    $(tag+'a').textContent=Math.round(cast[l]).toLocaleString('en-US')+' cm² average';
+  }
+  $('load').hidden=true;ready=true;project();
+}
+function project(){
+  if(!ready)return;
+  frame=pose*12+view;pv.value=pose;
+  coord=cast.frames[frame];
+  $('angle').textContent=(view+1)+'  /  12';
+  $('orient').textContent=data.angles[frame].map(a=>a+'°').join('  /  ');
+  t.drawImage(film,view*N,pose*N,N,N,0,0,N,N);
+  const im=t.getImageData(0,0,N,N);
+  region.fill(0);runs.length=0;count=0;
+  for(let y=0;y<N;y++){
+    let prev=0;
+    for(let x=0;x<N;x++){
+      const i=y*N+x,k=i*4,c=mask[i]=Math.round(im.data[k]/120);
+      region[c]++;
+      im.data[k]=swatches[c][0];im.data[k+1]=swatches[c][1];im.data[k+2]=swatches[c][2];im.data[k+3]=c?255:0;
+      if(prev!==c){
+        if(prev)runs[count-1][2]=x;
+        if(c)runs[count++]=[y,x,N,c];
+      }
+      prev=c;
+    }
+  }
+  t.putImageData(im,0,0);
+  paint();
+}
+function target(){
+  return mode===5&&manual?manual:mode<5?[coord[1+mode*2],coord[2+mode*2]]:[N/2,N/2];
+}
+function sample(x,y){
+  const a=Math.round(x),b=Math.round(y);
+  return a<0||a>=N||b<0||b>=N?0:mask[b*N+a];
+}
+function probability(x,y,sigma){
+  const hit=sample(x,y);
+  if(!sigma)return [hit===1?1:0,hit===2?1:0,hit===0?1:0];
+  // Separable Gaussian. Prefix sums keep manual aiming responsive while
+  // using the same pixel centres and physical scale as the Unreal export.
+  const sd=sigma/coord[0],k=.5/(sd*sd),sx=new Float64Array(N+1),sy=new Float64Array(N);
+  for(let i=0;i<N;i++){
+    sx[i+1]=sx[i]+Math.exp(-k*(x-i)*(x-i));sy[i]=Math.exp(-k*(y-i)*(y-i));
+  }
+  const result=[0,0,0];
+  for(let i=0;i<count;i++){
+    const r=runs[i];result[r[3]]+=sy[r[0]]*(sx[r[2]]-sx[r[1]]);
+  }
+  const norm=k/Math.PI,body=Math.min(1,result[1]*norm),head=Math.min(1-body,result[2]*norm);
+  return [body,head,Math.max(0,1-body-head)];
+}
+function plot(x,y,sd){
+  ctx.setTransform(S,0,0,S,0,0);ctx.clearRect(0,0,extent,extent);
+  ctx.save();ctx.imageSmoothingEnabled=false;
+  ctx.translate(pad,N+pad);ctx.scale(1,-1);
+  ctx.drawImage(tile,0,0);ctx.restore();
+  ctx.save();
+  ctx.translate(x+pad+.5,N+pad-.5-y);
+  function ring(r,tone,width,dash=[]){
+    if(r<=0)return;
+    ctx.beginPath();ctx.arc(0,0,r,0,2*Math.PI);ctx.strokeStyle=tone;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();
+  }
+  if(sd>0){
+    const g=ctx.createRadialGradient(0,0,0,0,0,Math.min(sd*2.7,550));
+    g.addColorStop(0,'#ffffff65');g.addColorStop(.42,'#ffffff21');g.addColorStop(1,'#fff0');
+    ctx.fillStyle=g;ctx.fillRect(-extent,-extent,2*extent,2*extent);
+    ring(sd,'#02122aaa',1.3);ring(sd,'#fff',.72,[3,1.6]);
+  }
+  const dark='#06132a',lime='#d5ff38';
+  ring(5,dark,1.55);ring(5,lime,.65);
+  ctx.setLineDash([]);ctx.lineCap='round';
+  for(let i=0;i<4;i++){
+    ctx.beginPath();ctx.moveTo(3,0);ctx.lineTo(8,0);
+    ctx.lineWidth=1.8;ctx.strokeStyle=dark;ctx.stroke();
+    ctx.lineWidth=.75;ctx.strokeStyle=lime;ctx.stroke();ctx.rotate(Math.PI/2);
+  }
+  ctx.beginPath();ctx.arc(0,0,1.08,0,Math.PI*2);
+  ctx.fillStyle=lime;ctx.fill();ctx.strokeStyle=dark;ctx.lineWidth=.6;ctx.stroke();
+  ctx.restore();
+}
+function paint(){
+  if(!ready)return;
+  const [x,y]=target(), s=Number(spread.value),hit=sample(x,y);
+  const [b,h,m]=output=probability(x,y,s);
+  plot(x,y,s/coord[0]);
+  $('result').textContent=['Miss','Body  '+multiple(cast.b),'Critical  '+multiple(cast.h)][hit];
+  $('dot').style.background=$('result').style.color=colors[hit];
+  $('sigma').textContent=s?s+' cm':'Exact';
+  $('explain').textContent=hints[mode];
+  [...$('aim').children].forEach((e,i)=>e.setAttribute('aria-pressed',i===mode));
+  [...$('presets').children].forEach((e,i)=>e.setAttribute('aria-pressed',fractions[i]===s));
+  document.querySelectorAll('.bars i').forEach((e,i)=>e.style.width=(output[i]*100)+'%');
+  document.querySelectorAll('.probs b').forEach((e,i)=>e.textContent=pct(output[i]));
+  $('metric').textContent=multiple(b*cast.b+h*cast.h);
+  $('baseline').textContent='Fixed damage   '+multiple(b+1.57*h);
+  const chosen=mode===5?2:mode;
+  const err=[12,31,62].reduce((p,v)=>Math.abs(s-p)<=Math.abs(s-v)?p:v);
+  const cv=data.cv[keys[chosen]].coefficient_of_variation[err];
+  const labels=document.querySelectorAll('#numbers b');
+  labels[0].textContent=pct(cv.fixed);labels[1].textContent=pct(cv.scaled);
+  $('study').textContent='Variation in expected damage for '+methods[chosen].toLowerCase()+' with '+err+' cm of aim error. Measured across '+data.cast.filter(q=>!q.lab).length+' playable skins at 24 poses and 12 angles each.'+(mode===5||err!==s?' The closest available preset is shown here.':'');
+}
+function move(x,y){
+  manual=[x,y].map(v=>clamp(-pad+.5,N+pad-1.5,v));
+  mode=5;paint();
+}
+function pointer(e){
+  if(!ready)return;
+  const rect=u.getBoundingClientRect();
+  move((e.clientX-rect.left)/rect.width*extent-pad-.5,N+pad-.5-(e.clientY-rect.top)/rect.height*extent);
+}
+u.onpointerdown=e=>{u.setPointerCapture(e.pointerId);pointer(e)};
+u.onpointermove=e=>{if(u.hasPointerCapture(e.pointerId))pointer(e)};
+u.onkeydown=e=>{
+  if(!ready)return;
+  const offset={ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+  if(!offset)return;
+  e.preventDefault();const [x,y]=target();move(x+offset[0],y+offset[1]);
+};
+$('prev').onclick=()=>{view=(view+11)%12;project()};
+$('next').onclick=()=>{view=(view+1)%12;project()};
+pv.onchange=()=>{pose=+pv.value;project()};
+sv.onchange=()=>{manual=null;if(mode==5)mode=2;select(sv.value)};
+spread.oninput=paint;
+headings();
+select(location.hash.slice(1)||'guest_viper');
+</script></body></html>

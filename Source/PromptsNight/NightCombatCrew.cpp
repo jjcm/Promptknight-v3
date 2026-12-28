@@ -1,0 +1,221 @@
+#include "NightCombatCheck.h"
+
+#if !UE_BUILD_SHIPPING
+#include "NightPilot.h"
+#include "NightMode.h"
+#include "NightIsland.h"
+#include "NightUse.h"
+#include "Performer.h"
+#include "EngineUtils.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+
+// Isolated listen-server exercise. Drive authority damage only. The guest
+// must see it via normal replication and pick up loot via the ordinary RPC.
+void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<void(const TCHAR*)> Capture)
+{
+    using namespace NightRules;
+    const bool Server=Pilot.IsHost();
+    auto* World=Pilot.GetWorld();
+    auto* Me=Pilot.Fighter();
+    static float VerifyUntil=-1.f;
+    if(VerifyUntil>=0.f)
+    {
+        if(Pilot.Time()>=VerifyUntil)FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(!Me || Match.Roster.Num()!=2)return;
+    ANightFighter* Them=nullptr;
+    for(TActorIterator<ANightFighter> It(World);It;++It)
+        if(*It!=Me && !It->Bot && !It->User.IsEmpty()){Them=*It;break;}
+    if(!Them)return;
+    ANightFighter& Winner=Server?*Them:*Me;
+    ANightFighter& Victim=Server?*Me:*Them;
+    static int Step=0;
+    static float Epoch=-1.f;
+    static bool Shield=false,Spill=false,Waited=false,Settled=false,Ask=false,Done=false;
+    static bool Scattered=false;
+    static float Success=-1.f;
+    static float PulseAt=-1.f;
+    static const TCHAR* PulseName=nullptr;
+    if(!Winner.Gear.IsValidIndex(Rifle) || !Victim.Gear.IsValidIndex(Rifle))return;
+    auto Fail=[](const TCHAR* What)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Salvage crew failed. %s"),What);
+        FPlatformMisc::RequestExitWithStatus(false,27);
+    };
+    if(Epoch<0.f)Epoch=Pilot.Time();
+    const float Age=Pilot.Time()-Epoch;
+    if(PulseName && Age>=PulseAt)
+    {
+        Capture(PulseName);
+        PulseName=nullptr;
+    }
+    if(Server && Step==0)
+    {
+        auto* Host=World->GetAuthGameMode<ANightMode>();
+        for(auto Bot:Host->Fighters)if(Bot->Bot)
+        {
+            Bot->SetActorTickEnabled(false);
+            Bot->SetActorHiddenInGame(true);
+            Bot->SetActorEnableCollision(false);
+            Bot->GetCharacterMovement()->DisableMovement();
+        }
+        for(auto* Actor:{&Winner,&Victim})
+        {
+            const bool Collect=Actor==&Winner;
+            Actor->Gliding=false;
+            Actor->SetActorLocationAndRotation(ANightIsland::At(Collect?7521.:7376.,Collect?264.:143.,99),
+                FRotator(0.,Collect?180.:0.,0.),false,nullptr,ETeleportType::TeleportPhysics);
+            Actor->GetCharacterMovement()->StopMovementImmediately();
+            Actor->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+            Actor->Shield=50;
+            Actor->Health=100;
+            Actor->ForceNetUpdate();
+        }
+        Winner.Gun=Pistol;
+        Winner.Mallet=false;
+        auto& Sidearm=Winner.Gear[Pistol];
+        Sidearm.Equipped=true;
+        Sidearm.Tier=3;
+        Sidearm.Loaded=9;
+        Sidearm.Spare=15;
+        Victim.Gun=Rifle;
+        Victim.Mallet=false;
+        auto& Bag=Victim.Gear[Rifle];
+        Bag.Equipped=true;
+        Bag.Tier=MaxTier;
+        Bag.Loaded=7;
+        Bag.Spare=19;
+        Match.Phase=ENightPhase::Battle;
+        Match.Started=Match.BattleStart=NightRules::Now(World);
+        Match.ForceNetUpdate();
+        ++Step;
+    }
+    if(Me->Alive())Pilot.SetControlRotation(FRotator(-9.,Server?0.:180.,0.));
+    if(Server && Step==1 && Age>2.5)
+    {
+        Winner.BroadcastShot(Pistol,Winner.Gear[Pistol].Tier,Winner.Body->Muzzle(),
+            Victim.Body->CenterMass(),FVector::ForwardVector,324,ENightStrike::Body);
+        Victim.Hurt(16,&Winner,Pistol);
+        ++Step;
+    }
+    if(Server && Step==2 && Age>4.1)
+    {
+        // Both updates occur in the very same replication frame.
+        Victim.Hurt(15,&Winner,SMG);
+        Victim.Hurt(29,&Winner,SMG);
+        ++Step;
+    }
+    if(Server && Step==3 && Age>5.9)
+    {
+        Victim.Hurt(150,&Winner,Pistol);
+        ++Step;
+    }
+    if(!Shield && Victim.Shield==34 && Victim.Health==100 && Victim.Wound.Blocked==16 && Victim.Wound.Lost==0)
+    {
+        if(FApp::CanEverRender() && Victim.WardFlash<0)return Fail(TEXT("first shield flash"));
+        Shield=true;
+        Capture(TEXT("Shield"));
+        PulseAt=Age+.113f;PulseName=TEXT("Flash");
+        UE_LOG(LogTemp,Display,TEXT("Salvage crew shield 16"));
+    }
+    if(!Spill && Victim.Shield==0 && Victim.Health==90 && Victim.Wound.Blocked==50 &&
+       Victim.Wound.Breaks==1 && Victim.Wound.Lost==10)
+    {
+        if(FApp::CanEverRender() && (Victim.ShatterFlash<0 || Victim.HealthFlash<0 ||
+                                   Winner.WardFlash>=0 || Winner.HealthFlash>=0))return Fail(TEXT("coalesced hit response"));
+        Spill=true;
+        Capture(TEXT("Break"));
+        PulseAt=Age+.177f;PulseName=TEXT("Fragments");
+        UE_LOG(LogTemp,Display,TEXT("Salvage crew same-frame break and 10 HP"));
+    }
+    // PNG encoding and network replication can both outlast a few frames.
+    // Take the second picture on the local shader's clock. Seeing the rifle
+    // in flight is insufficient evidence that the guest saw the pose.
+    if(!Server && FApp::CanEverRender() && Victim.Place>1 && !Scattered)
+    {
+        for(TActorIterator<AActor> It(World);It;++It)
+        {
+            if(It->GetClass()!=AActor::StaticClass())continue;
+            auto* Figure=Cast<UPoseableMeshComponent>(It->GetRootComponent());
+            if(!Figure)continue;
+            auto* Look=Cast<UMaterialInstanceDynamic>(Figure->GetMaterial(0));
+            if(!Look || Figure->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+               Figure->GetGenerateOverlapEvents() || Figure->CastShadow || !Figure->IsVisible())
+                return Fail(TEXT("invalid guest fracture"));
+            const float Phase=Look->K2_GetScalarParameterValue(TEXT("Age"));
+            if(Phase<.252f)break;
+            if(Phase>.52f)return Fail(TEXT("missed guest scatter"));
+            Scattered=true;
+            Capture(TEXT("Scatter"));
+            UE_LOG(LogTemp,Display,TEXT("Salvage crew guest fracture at %.4f seconds"),Phase);
+            break;
+        }
+    }
+    const auto& Slot=Winner.Gear[Rifle];
+    if(!Done && Victim.Place>1 && Victim.Wound.Lost==100 && Victim.IsHidden())
+    {
+        for(TActorIterator<ANightSupply> It(World);It;++It)
+        {
+            auto* Drop=*It;
+            if(!IsValid(Drop) || !Drop->Cargo.Recovered())continue;
+            if(Drop->Kind!=Rifle || Drop->Cargo.Tier!=MaxTier || Drop->Cargo.Reserve!=19 || Drop->Cargo.Loaded!=7)
+                return Fail(TEXT("changed payload"));
+            if(Drop->InFlight())
+            {
+                if(Winner.CanTake(*Drop))return Fail(TEXT("in-flight pickup"));
+                if(!Waited && !Scattered)Capture(TEXT("Burst"));
+                Waited=true;
+                continue;
+            }
+            if(!Settled)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Salvage crew landed gold 7/19, gap %.1f cm"),
+                    FVector::Distance(Winner.GetActorLocation(),Drop->GetActorLocation()));
+                Capture(TEXT("Ground"));
+                Settled=true;
+            }
+            if(!Server && !Ask && Age>7.4 && FNightUse(Winner).Item==Drop)
+            {
+                Pilot.Interact();
+                Ask=true;
+            }
+        }
+        if(Slot.Equipped && Slot.Tier==MaxTier && Slot.Loaded==7 && Slot.Spare==19 &&
+           !Victim.Gear[Rifle].Equipped && Winner.Takedowns==1)
+        {
+            if(!Shield || !Spill || !Settled || (!Server && !Ask))return Fail(TEXT("missed milestone"));
+            if(!Server && FApp::CanEverRender() && !Scattered)return Fail(TEXT("guest missed fracture"));
+            const bool Finish=Match.Feed.ContainsByPredicate([&](const FNightMessage& Message)
+            {
+                return Message.From==Winner.Alias && Message.Victim==Victim.Alias &&
+                    Message.Cause==Pistol && Message.Tier==3;
+            });
+            if(!Finish)return Fail(TEXT("replicated weapon finish"));
+            UE_LOG(LogTemp,Display,TEXT("Salvage crew Epic pistol feed, Legendary rifle recovered"));
+            Capture(TEXT("Recovered"));
+            Done=true;
+            Success=Pilot.Time();
+        }
+    }
+    if(Done && Pilot.Time()-Success>.79f)
+    {
+        for(TActorIterator<ANightSupply> It(World);It;++It)
+            if(IsValid(*It) && It->Cargo.Recovered())return Fail(TEXT("duplicate drop"));
+        UE_LOG(LogTemp,Display,TEXT("Salvage crew passed %s, 50 shield, 100 HP, 1 drop, 1 pickup, 7/19 legendary, observed toss %d"),
+            Server?TEXT("host"):TEXT("guest"),int(Waited));
+        VerifyUntil=Pilot.Time()+(Server?2.1f:.65f);
+        return;
+    }
+    if(Age>22.f)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Salvage crew timeout %d %d %d %d %d %d, health %d, place %d, distance %.0f"),
+            Step,int(Shield),int(Spill),int(Settled),int(Ask),int(Done),Victim.Health,Victim.Place,
+            FVector::Distance(Winner.GetActorLocation(),Victim.GetActorLocation()));
+        FPlatformMisc::RequestExitWithStatus(false,28);
+    }
+}
+#endif

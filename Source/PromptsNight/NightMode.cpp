@@ -1,0 +1,754 @@
+#include "NightMode.h"
+#include "NightOnline.h"
+#include "NightDestinations.h"
+#include "Components/CapsuleComponent.h"
+#include "NightStage.h"
+#include "NightChecks.h"
+#include "NightRules.h"
+#include "NightBook.h"
+#include "NightIsland.h"
+#include "NightFighter.h"
+#include "NightPilot.h"
+#include "NightSupply.h"
+#include "NightChest.h"
+#include "NightBuggy.h"
+#include "NightHUD.h"
+#include "Wardrobe.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "SocketSubsystem.h"
+#include "IPAddress.h"
+
+ANightMode::ANightMode()
+{
+    DefaultPawnClass=nullptr;
+    GameStateClass=ANightState::StaticClass();
+    PlayerControllerClass=ANightPilot::StaticClass();
+    HUDClass=ANightHUD::StaticClass();
+    PrimaryActorTick.bCanEverTick=true;
+}
+
+void ANightMode::BeginPlay()
+{
+    Super::BeginPlay();
+    Match=GetGameState<ANightState>();
+    if(NightChecks::Enabled())
+    {
+        Reviewing=true;
+        const bool OK=NightChecks::Wardrobe(GetWorld());
+        if(OK){UE_LOG(LogTemp,Display,TEXT("Night check completed OK"));}
+        else {UE_LOG(LogTemp,Error,TEXT("Night check failed"));}
+        FPlatformMisc::RequestExitWithStatus(false,OK?0:7);
+        return;
+    }
+    Reviewing=FParse::Param(FCommandLine::Get(),TEXT("NightReview"));
+    if(Reviewing)
+    {
+        GetWorld()->SpawnActor<ANightStage>();
+        return;
+    }
+    Online=GetNetMode()==NM_ListenServer || GetNetMode()==NM_DedicatedServer;
+    Match->Phase=Online?ENightPhase::Room:ENightPhase::Lobby;
+    Match->Started=NightRules::Now(GetWorld());
+    if(Online && !GetGameInstance()->GetSubsystem<UNightOnline>()->Matched())
+    {
+        ISocketSubsystem* S=ISocketSubsystem::Get();
+        TArray<TSharedPtr<FInternetAddr>> Addresses;
+        if(S && S->GetLocalAdapterAddresses(Addresses))
+        {
+            for(auto& Address:Addresses)
+            {
+                FString IP=NightRules::CleanIP(Address->ToString(false));
+                if(IP.IsEmpty() || IP.StartsWith(TEXT("127.")) || IP.StartsWith(TEXT("169.254.")))continue;
+                Match->HostAddress=IP;
+                if(IP.StartsWith(TEXT("192.168.")) || IP.StartsWith(TEXT("10.")))break;
+            }
+        }
+    }
+#if !UE_BUILD_SHIPPING
+    if(FParse::Value(FCommandLine::Get(),TEXT("NightTempo="),Match->Tempo))
+        Match->Tempo=FMath::Clamp(Match->Tempo,1.f,24.f);
+#endif
+    Roster();
+}
+void ANightMode::PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& Id,FString& ErrorMessage)
+{
+    Super::PreLogin(Options,Address,Id,ErrorMessage);
+    if(!ErrorMessage.IsEmpty())return;
+    const auto* Net=GetGameInstance()->GetSubsystem<UNightOnline>();
+    if(Net && Net->Matched() && !Net->ValidateAddress(Address))
+    {
+        ErrorMessage=TEXT("Reserved match. Connect through Multiplayer.");
+        return;
+    }
+    if(Pilots.Num()>=NightRules::HumanSlots)ErrorMessage=TEXT("The crew is full.");
+    else if(Match && Match->Phase!=ENightPhase::Room)ErrorMessage=TEXT("This crew has already launched.");
+}
+void ANightMode::PostLogin(APlayerController* NewPlayer)
+{
+    Super::PostLogin(NewPlayer);
+    if(auto* P=Cast<ANightPilot>(NewPlayer))Pilots.AddUnique(P);
+}
+void ANightMode::HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer)
+{
+    // Possession is delayed until each machine has the exact same visual assets.
+}
+void ANightMode::Logout(AController* Exiting)
+{
+    if(auto* P=Cast<ANightPilot>(Exiting))
+    {
+        if(Match && Match->OnIsland() && P->ActiveRound)
+        {
+            Leave(P);
+            for(ANightFighter* F:Fighters)if(IsValid(F) && F->Pilot==P && !F->ScoreIssued && F->Place>1)
+                Settle(F,F->Place,TEXT("Departure"));
+        }
+        Pilots.Remove(P);
+        if(Match && Match->Phase==ENightPhase::Countdown)
+        {
+            ClearIsland();
+            Match->Phase=Online?ENightPhase::Room:ENightPhase::Lobby;
+            for(ANightPilot* Other:Pilots)Other->IsReady=false;
+        }
+        Roster();
+    }
+    Super::Logout(Exiting);
+}
+
+bool ANightMode::CanShare(const FString& Key) const
+{
+    if(!UNightBook::IsTrialKey(Key))return false;
+    if(Public.Contains(Key))return true;
+    for(ANightPilot* P:Pilots)if(P->HasSeat && P->Requested==Key)return true;
+    return false;
+}
+void ANightMode::Enroll(ANightPilot* P,const FString& Id,const FString& Alias,const FString& Key,const FString& SkinLabel,bool Keeps)
+{
+    if(!Match || !Pilots.Contains(P) || Reviewing || (Match->Phase!=ENightPhase::Room && Match->Phase!=ENightPhase::Lobby))return;
+    if(Id.Len()!=32 || !UWardrobe::IsKey(Id) || (!Key.IsEmpty() && !UNightBook::IsTrialKey(Key)))return;
+    if(P->HasSeat && P->User!=Id)
+    {
+        if(GetNetMode()!=NM_Standalone || !P->IsLocalController() || Match->Phase!=ENightPhase::Lobby)return;
+        P->HasSeat=false;
+        P->IsReady=false;
+        P->HasAssets.Reset();
+        Public.Reset();
+        SendPool();
+    }
+    const bool First=!P->HasSeat;
+    for(ANightPilot* Other:Pilots)if(Other!=P && Other->User==Id)
+    {
+        P->ClientNotice(TEXT("This locker is already in use in this crew."));
+        return;
+    }
+    const bool Changing=First || P->Requested!=Key;
+    P->HasSeat=true;
+    P->User=Id;
+    P->Display=UNightBook::Clean(Alias,18);
+    if(P->Display.IsEmpty())P->Display=TEXT("Rookie");
+    P->Requested=Key;
+    P->OwnsRequested=Keeps;
+    P->SkinTitle=Key.IsEmpty()?FString():UWardrobe::IsHouse(Key)?UNightBook::HouseTitle(Key):UNightBook::Clean(SkinLabel,32);
+    if(const FString* Known=Public.Find(Key))P->SkinTitle=*Known;
+    if(P->SkinTitle.IsEmpty() && !Key.IsEmpty())P->SkinTitle=TEXT("Lucky draw");
+    if(Changing)
+    {
+        P->IsReady=false;
+        P->StopReceiving();
+    }
+    P->HasAssets.Add(Key);
+    if(!Key.IsEmpty() && !UWardrobe::IsHouse(Key) && !IFileManager::Get().FileExists(*UWardrobe::PathFor(Key)))
+    {
+        if(!P->IsLocalController())P->ClientAsk(Key);
+        else P->ClientNotice(TEXT("Skin file missing. Choose another trial."));
+    }
+    if(First)for(const auto& Pair:Public)P->ClientBlend(Pair.Key,Pair.Value);
+    Roster();
+}
+void ANightMode::Synced(ANightPilot* P,const FString& Key)
+{
+    if(P && CanShare(Key) && !UWardrobe::IsHouse(Key))
+    {
+        P->HasAssets.Add(Key);
+        Roster();
+    }
+}
+void ANightMode::Roster()
+{
+    if(!Match || Reviewing)return;
+    Match->Roster.Reset();
+    for(ANightPilot* P:Pilots)
+    {
+        if(!P->HasSeat)continue;
+        auto& Row=Match->Roster.AddDefaulted_GetRef();
+        Row.User=P->User;
+        Row.Alias=P->Display;
+        Row.Skin=P->Requested;
+        Row.SkinTitle=P->SkinTitle;
+        Row.Ready=P->IsReady;
+        Row.Team=P->SquadId;
+        Row.Host=P->IsLocalController();
+        Row.Arrived=!Row.Skin.IsEmpty();
+        if(Row.Arrived && !UWardrobe::IsHouse(Row.Skin))
+        {
+            const bool Cached=IFileManager::Get().FileExists(*UWardrobe::PathFor(Row.Skin));
+            Row.Arrived=Cached;
+            float Work=0;
+            for(ANightPilot* Peer:Pilots)
+            {
+                if(!Peer->IsLocalController() && !Peer->HasAssets.Contains(Row.Skin))Row.Arrived=false;
+                if(Peer==P)continue;
+                if(Peer->IsLocalController())
+                {
+                    if(Cached)Work+=1.f;
+                    else if(P->Receiving.Key==Row.Skin && P->Receiving.Total>0)
+                        Work+=float(P->Receiving.Offset)/P->Receiving.Total;
+                }
+                else if(Peer->HasAssets.Contains(Row.Skin))Work+=1.f;
+                else if(Peer->Sending.Key==Row.Skin && Peer->Sending.Total>0)
+                    Work+=float(Peer->Sending.Ack)/Peer->Sending.Total;
+            }
+            Row.SyncPercent=Row.Arrived?100:FMath::Clamp(FMath::FloorToInt(Work*100.f/FMath::Max(1,Pilots.Num()-1)),0,99);
+        }
+    }
+    Match->ForceNetUpdate();
+}
+void ANightMode::Ready(ANightPilot* P,bool On)
+{
+    if(!P->HasSeat || !Match || Match->Phase!=ENightPhase::Room || (On && P->Requested.IsEmpty()))return;
+    P->IsReady=On;
+    Roster();
+}
+void ANightMode::Start(ANightPilot* Host,bool Training)
+{
+    if(!Host || !Host->IsLocalController() || !Host->HasSeat || !Match || Reviewing)return;
+    if(Match->Phase!=ENightPhase::Room && Match->Phase!=ENightPhase::Lobby)return;
+    if(Training && (Online || GetNetMode()!=NM_Standalone || Match->Phase!=ENightPhase::Lobby ||
+       Pilots.Num()!=1 || Pilots[0]!=Host || !Host->ReadyToStart()))return;
+    Roster();
+    const auto* Net=GetGameInstance()->GetSubsystem<UNightOnline>();
+    const bool Reserved=Net && Net->Matched();
+    if(Reserved && (!Online || Net->Slot!=0 || Net->Seats.Num()!=Pilots.Num()))return;
+    bool CanGo=Match->Roster.Num()==Pilots.Num();
+    for(const auto& P:Match->Roster)if(!(P.Host || P.Ready) || !P.Arrived)CanGo=false;
+    if(!CanGo)
+    {
+        Host->ClientNotice(TEXT("Waiting for every player and skin to be ready."));
+        return;
+    }
+    for(ANightPilot* Member:Pilots)Member->ClearSignals();
+    Match->Practice=Training;
+    Match->PracticeRain=false;
+    Host->IsReady=true;
+    Roster();
+    Match->LaunchAt=-1.f;
+    Boarding=FNightBoarding{};
+    Host->PreparedCount=0;
+    Match->Phase=ENightPhase::Countdown;
+    Match->Seed=FMath::Rand();
+#if !UE_BUILD_SHIPPING
+    FParse::Value(FCommandLine::Get(),TEXT("NightSeed="),Match->Seed);
+    if(Serial>0 && Match->TestingRooms())FParse::Value(FCommandLine::Get(),TEXT("NightSecondSeed="),Match->Seed);
+#endif
+    Random.Initialize(Match->Seed);
+    // Select opponents once. Everyone prepares the exact cast while the
+    // countdown is running, and the drop reuses the very same list.
+    Heading=Random.FRandRange(-PI,PI);
+    const bool Solo=GetNetMode()==NM_Standalone;
+    const int Capacity=Solo?NightRules::SoloSize:NightRules::FieldSize;
+    RivalOffset=Random.RandHelper(Capacity);
+    const auto& Stock=UWardrobe::Starters();
+    const int SkinStart=Random.RandHelper(Stock.Num());
+    Match->Lineup.Reset();
+    const int Count=Training?1:Capacity;
+    for(int I=0;I<Count;++I)
+        Match->Lineup.Add(I<Pilots.Num()?Pilots[I]->Requested:Stock[(SkinStart+I)%Stock.Num()]);
+    Match->Damage.Clear();
+    if(Match->Island)Match->Island->Restore();
+    Match->Match=Reserved?Net->MatchId:FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+    Match->Field=Count;
+    Match->Alive=Match->Field;
+    if(Match->Island && Match->Island->Ready())FormUp();
+    Match->Started=NightRules::Now(GetWorld());
+    Match->BattleStart=Match->Started+12;
+    Match->ForceNetUpdate();
+    UE_LOG(LogTemp,Display,TEXT("Night launch %d humans on seed %d"),Pilots.Num(),Match->Seed);
+}
+ANightSupply* ANightMode::Supply(FVector At,int Index,const FNightSlot* Recovered)
+{
+    if(!Match || (!Match->OnIsland() && Match->Phase!=ENightPhase::Countdown))return nullptr;
+    const FTransform Where(FQuat::Identity,At+FVector(0,0,3));
+    auto* Loot=GetWorld()->SpawnActorDeferred<ANightSupply>(ANightSupply::StaticClass(),Where,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+    if(Loot)
+    {
+        Loot->Kind=Index;
+        if(Recovered)
+        {
+            Loot->Cargo.Loaded=Recovered->Loaded;
+            Loot->Cargo.Reserve=Recovered->Spare;
+            Loot->Cargo.Tier=Recovered->Tier;
+        }
+        Loot->FinishSpawning(Where);
+        Items.Add(Loot);
+    }
+    return Loot;
+}
+// Park the actual cast and loot in their starting positions. No possession,
+// physics or trial reservation until all players have seen a complete frame.
+void ANightMode::FormUp()
+{
+    auto* Land=Match->Prepare();
+    Land->Show(true);
+    static const TCHAR* const Rivals[]={
+        TEXT("Taffy"),TEXT("Matcha"),TEXT("Ghost Crab"),TEXT("Skipper"),TEXT("Reverb"),TEXT("Roux"),
+        TEXT("Fig"),TEXT("Marble"),TEXT("Lo-Fi"),TEXT("Lucky Calico"),TEXT("Gale"),TEXT("Yuzu"),
+        TEXT("Vesper"),TEXT("Sizzle"),TEXT("Wisp"),TEXT("Orchid"),
+        TEXT("Parasol"),TEXT("Nimbus"),TEXT("Saffron"),TEXT("Boathook"),TEXT("Juniper"),TEXT("Radish"),
+        TEXT("Lark"),TEXT("Obsidian"),TEXT("Marzipan"),TEXT("Kelp"),TEXT("Pinwheel"),TEXT("Sirocco"),
+        TEXT("Mimosa"),TEXT("Mistral"),TEXT("Cornet"),TEXT("Scallop"),
+        TEXT("Bumble"),TEXT("Teak"),TEXT("Cobbler"),TEXT("Pippin"),TEXT("Mint Chip"),
+        TEXT("Ginkgo"),TEXT("Mako"),TEXT("Bo Peep"),TEXT("Snowcap"),TEXT("Truffle"),
+        TEXT("Charcoal"),TEXT("Bottlecap"),TEXT("Dumpling"),TEXT("Soda Pop"),TEXT("Basil"),
+        TEXT("Fizz"),TEXT("Sea Glass"),TEXT("Cashew"),TEXT("Kite Tail"),TEXT("Cicada"),
+        TEXT("Blossom"),TEXT("Bouquet"),TEXT("Nutmeg"),TEXT("Briar"),TEXT("Quince"),
+        TEXT("Lupin"),TEXT("Paprika"),TEXT("Ripple"),TEXT("Conch"),TEXT("Rumple"),
+        TEXT("Kestrel"),TEXT("Dot Dash"),TEXT("Dapper"),TEXT("Bubble Tea"),TEXT("Cayenne"),
+        TEXT("Knots"),TEXT("Weathervane"),TEXT("Larkspur"),TEXT("Wicket"),TEXT("Brio"),
+        TEXT("Apricot"),TEXT("Sunbeam"),TEXT("Cold Brew"),TEXT("Chive"),TEXT("Almanac"),
+        TEXT("Sorrel"),TEXT("Glowworm"),TEXT("Raven"),TEXT("Drizzle"),TEXT("Praline"),
+        TEXT("Starling"),TEXT("Biscotti"),TEXT("Noodle"),TEXT("Hibiscus"),TEXT("Trinket"),
+        TEXT("Tulip"),TEXT("Macaron"),TEXT("Waffles"),TEXT("Catkin"),TEXT("Pico"),
+        TEXT("Peach Jam"),TEXT("Acorn"),TEXT("Bowtie"),TEXT("Whistler"),TEXT("Twig"),
+        TEXT("Lilac"),TEXT("Nectar"),TEXT("Sprout")};
+    static_assert(UE_ARRAY_COUNT(Rivals)>=NightRules::SoloSize);
+    const double Theta=Heading;
+    const int Offset=RivalOffset;
+    const auto& Districts=NightDestinations::Districts();
+    const auto Airfields=NightDestinations::Flights(Match->Seed,Match->Field==NightRules::SoloSize);
+    TArray<FVector> Spots;
+    // Alternate launch corridors so every human has a choice of unoccupied
+    // ground or the nearest landmark, with a nearby source of supplies.
+    for(int I=0;I<Match->Field;++I)
+    {
+        const double A=Theta+2.*PI*((I*7)%Match->Field)/Match->Field;
+        // Spread players evenly across drop sites. A flight has enough
+        // reach to peel off toward a satellite house or a quieter farm.
+        const int Sector=Airfields[I%Airfields.Num()];
+        const FVector2D Center=Districts[Sector].At;
+        const double R=Random.FRandRange(5730,11500);
+        // A full solo field has five or six gliders around each district.
+        // Evenly space each group around its own centre. Simple slot
+        // multiplication would put the fourth and fifth arrivals together.
+        const int InGroup=1+(Match->Field-1-I%Airfields.Num())/Airfields.Num();
+        const double Wing=2.*PI*(I/Airfields.Num())/InGroup;
+        const double Dir=(Match->Field==NightRules::SoloSize?Theta+Wing:A)+Sector*1.914;
+        FVector Spot=Land->SafeAt(Center+FVector2D(cos(Dir),sin(Dir))*R,155,Random);
+        Spots.Add(Spot);
+    }
+    // Gameplay loot is sealed. The two prizes are created only by the
+    // authority when somebody opens a rolled socket.
+    check(Items.IsEmpty());
+    ANightChest::Place(*this,*Land,Match->Seed);
+    ANightBuggy::Park(*this,*Land);
+#if !UE_BUILD_SHIPPING
+    if(Match->TestingRooms())
+    {
+        const int Room=Match->SelectLoft(*Land);
+        if(Land->Architecture.Rooms.IsValidIndex(Room))
+            for(int I=0;I<Pilots.Num();++I)
+            {
+                const double Angle=2.*PI*I/Pilots.Num();
+                Spots[I]=Land->Architecture.Rooms[Room].Foot+FVector(3650.*cos(Angle),3650.*sin(Angle),0.);
+            }
+    }
+#endif
+    for(int I=0;I<Match->Field;++I)
+    {
+        const FVector Spot=Spots[I]+FVector(0,0,NightRules::DropHeight);
+        const FVector Aim(Districts[Airfields[I%Airfields.Num()]].At,0.);
+        FRotator Orientation(0,(Aim-Spot).Rotation().Yaw,0);
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        auto* F=GetWorld()->SpawnActor<ANightFighter>(Spot,Orientation,Params);
+        check(F);
+        Fighters.Add(F);
+        if(I<Pilots.Num())
+        {
+            ANightPilot* P=Pilots[I];
+            P->DefaultDrop=Districts[Airfields[I%Airfields.Num()]].At;
+            for(int K=0;K<I;++K)
+                if(Match->Squad(P->User,Pilots[K]->User)){P->DefaultDrop=Pilots[K]->DefaultDrop;break;}
+            // Staging can render several frames before the first visit.
+            // Practice has no flight, even while preparing the island.
+            if(Match->Practice)F->Gliding=false;
+            F->Enter(P->User,P->Display,P->Requested,false,Random.RandHelper(MAX_int32),true);
+        }
+        else
+        {
+            const FString Id=FString::Printf(TEXT("guest_%d"),I);
+            F->Enter(Id,Rivals[(Offset+I)%UE_ARRAY_COUNT(Rivals)],Match->Lineup[I],true,Random.RandHelper(MAX_int32),true);
+        }
+    }
+}
+void ANightMode::Drop()
+{
+    if(Fighters.Num()!=Match->Field || Pilots.Num()>Fighters.Num())return;
+    Match->Phase=ENightPhase::Drop;
+    const auto Airfields=NightDestinations::Flights(Match->Seed,Match->Field==NightRules::SoloSize);
+    const auto& Districts=NightDestinations::Districts();
+    for(int I=0;I<Fighters.Num();++I)
+    {
+        auto* F=Fighters[I].Get();
+        double LaunchYaw=F->GetActorRotation().Yaw;
+        if(I>=Pilots.Num()){ F->LaunchFromSky();continue; }
+        auto* P=Pilots[I].Get();
+        F->Pilot=P;
+        P->ActiveRound=true;
+        const bool Chosen=!Match->Practice && (P->HasDrop || P->SquadId>0);
+        const FVector2D Destination=P->HasDrop?P->SelectedDrop:P->DefaultDrop;
+        const FVector Target(Destination,ANightIsland::Height(Destination.X,Destination.Y)+630.);
+        if(Chosen)
+        {
+            // Space gliders around even an identical pin. A hands-off descent
+            // stays close to the pin and leaves full steering to the player.
+            const double A=I*2.399963229728653;
+            const FVector2D Fly=Destination+FVector2D(cos(A),sin(A))*980.;
+            const FVector Start(Fly,NightRules::DropHeight+FMath::Max(Target.Z-630.,ANightIsland::Height(Fly.X,Fly.Y)));
+            LaunchYaw=(Target-Start).Rotation().Yaw;
+            F->SetActorLocationAndRotation(Start,FRotator(0,LaunchYaw,0),false,nullptr,ETeleportType::TeleportPhysics);
+        }
+        P->Possess(F);
+        if(Match->Practice)
+        {
+            // Start on foot. There is no ticket in the player profile
+            // and this world can never resolve a win or a defeat.
+            Match->Phase=ENightPhase::Battle;
+            Match->Started=Match->BattleStart=NightRules::Now(GetWorld());
+            P->ClientDeploy(Match->Match,P->Requested,1);
+            if(!Visit(P,ReturnFort))
+            {
+                ResetField();
+                P->ClientNotice(TEXT("Could not find a safe place to start. Please try again."));
+                return;
+            }
+            P->Toast(TEXT("Island practice    •    M   Travel, find a buggy or try the storm"),6.f);
+            UE_LOG(LogTemp,Display,TEXT("Night practice opened with %d chests and %d buggies."),Chests.Num(),Motors.Num());
+            return;
+        }
+        // Restart clears velocity, so launch only after possession.
+        F->LaunchFromSky();
+        // Show the landing district under the wing at the start, including
+        // short approaches to a fort directly below the launch lane.
+        const auto& Town=Districts[Airfields[I%Airfields.Num()]];
+        const FVector Into=(Chosen?Target:FVector(Town.At,Town.Floor+630.))-F->GetActorLocation();
+        const double Pitch=FMath::Clamp(Into.Rotation().Pitch+16.5,-55.,-30.);
+        P->SetControlRotation(FRotator(Pitch,LaunchYaw,0));
+        if(Chosen)P->ClientSetLocation(F->GetActorLocation(),P->GetControlRotation());
+        else P->ClientSetRotation(P->GetControlRotation(),true);
+        P->ClientDeploy(Match->Match,P->Requested,Match->Field);
+    }
+    DamageIn=.8f;
+    Match->Started=NightRules::Now(GetWorld());
+    Match->BattleStart=Match->Started+18;
+    Match->ForceNetUpdate();
+#if !UE_BUILD_SHIPPING
+    int BotCount=0;
+    for(auto& F:Fighters)BotCount+=F->Bot;
+    UE_LOG(LogTemp,Display,TEXT("Night field has %d players and %d bots"),Pilots.Num(),BotCount);
+    ensure(BotCount+Pilots.Num()==Fighters.Num());
+#endif
+    UE_LOG(LogTemp,Display,TEXT("Night drop. %d contestants, %d sealed chests, %d loose pickups."),Fighters.Num(),Chests.Num(),Items.Num());
+}
+
+void ANightMode::SendPool()
+{
+    if(!Match)return;
+    Match->PublicPool.Reset();
+    for(const auto& Pair:Public)Match->PublicPool.Add(Pair.Key);
+    Match->ForceNetUpdate();
+}
+
+void ANightMode::Death(ANightFighter* V,ANightFighter* Killer,int Cause)
+{
+    if(Match->Practice || !V || V->Place>0 || Match->Alive<=1 || Match->Phase==ENightPhase::Results)return;
+    FString By=Killer?Killer->Alias:(Cause==NightRules::Departure?TEXT("Departure"):(Cause==NightRules::DeepWater?TEXT("Deep water"):TEXT("The tide")));
+    if(Killer && Killer!=V)++Killer->Takedowns;
+    V->Finish(Match->Alive,By);
+    // Finish claims the elimination and vacates any seat. Reserve the
+    // items once, while the round is still live even on the last KO.
+    Scatter(*V);
+    --Match->Alive;
+    FNightMessage M;
+    M.Serial=++Serial;
+    M.Time=NightRules::Now(GetWorld());
+    M.Victim=V->Alias;
+    M.From=By;
+    M.Cause=Cause;
+    if(Killer && Cause<=NightRules::Sniper && Killer->Gear.IsValidIndex(Cause))
+        M.Tier=Killer->Gear[Cause].Tier;
+    if(Match->Feed.Num()>=5)Match->Feed.RemoveAt(0);
+    Match->Feed.Add(M);
+    UE_LOG(LogTemp,Display,TEXT("Night finish #%d %s by %s (%d)"),V->Place,*M.Victim,*M.From,Cause);
+    const bool Party=V->Pilot && V->Pilot->SquadId!=0;
+    const bool Supported=Party && Fighters.ContainsByPredicate([&](const auto& Other)
+    {
+        return Other && Other->Alive() && Match->Squad(Other->User,V->User);
+    });
+    if(Supported && Cause!=NightRules::Departure)V->Pilot->ClientSquadWatching(Match->Match);
+    else
+    {
+        Settle(V,V->Place,By);
+        if(Party && !Supported)for(auto& Member:Fighters)
+            if(Member && !Member->ScoreIssued && !Member->Alive() && Match->Squad(V->User,Member->User))
+                Settle(Member,V->Place,Member->DefeatedBy);
+    }
+    bool LastSide=Match->Alive==1;
+    if(!LastSide && Match->Alive<=4 && Online)
+    {
+        ANightFighter* First=nullptr;
+        LastSide=true;
+        for(ANightFighter* Other:Fighters)if(Other && Other->Alive())
+        {
+            if(!First)First=Other;
+            else if(!Match->Squad(First->User,Other->User)){LastSide=false;break;}
+        }
+    }
+    if(LastSide)End();
+    Match->ForceNetUpdate();
+}
+
+void ANightMode::Settle(ANightFighter* V,int Place,const FString& By)
+{
+    if(!V || V->ScoreIssued || !V->Pilot || Match->Practice)return;
+    V->ScoreIssued=true;
+    ANightPilot* P=V->Pilot;
+    P->ActiveRound=false;
+    P->ClientResult(Match->Match,Place,Match->Field,V->Takedowns,By);
+    if(auto* Net=GetGameInstance()->GetSubsystem<UNightOnline>();Net && (!Online || Net->Matched()))
+        Net->Report(Match->Match,V->User,V->Skin,Place,V->Takedowns,Online);
+    if(Place>1 && !P->OwnsRequested && !Public.Contains(V->Skin))
+    {
+        const FString Name=P->SkinTitle;
+        Public.Add(V->Skin,Name);
+        SendPool();
+        for(ANightPilot* Other:Pilots)if(Other!=P)Other->ClientBlend(V->Skin,Name);
+    }
+}
+void ANightMode::End()
+{
+    if(Match->Practice)return;
+    if(Match->Phase==ENightPhase::Results)return;
+    Match->Phase=ENightPhase::Results;
+    Match->Started=NightRules::Now(GetWorld());
+#if !UE_BUILD_SHIPPING
+    int Trips=0,Openings=0,Drops=0,Hits=0,Clears=0,Looters=0;
+    for(const ANightFighter* Guest:Fighters)
+        if(IsValid(Guest) && Guest->Bot)
+        {
+            Trips+=Guest->RoomAttempts;
+            Openings+=Guest->RoomOpens;
+            Looters+=Guest->RoomOpens>0;
+            Drops+=Guest->RoomItems;
+            Hits+=Guest->ReliefHits;
+            Clears+=Guest->ReliefClears;
+        }
+    UE_LOG(LogTemp,Display,TEXT("Night field study. %d expeditions, %d cases opened by %d rivals, %d items collected near latches, %d tool hits, %d obstacles cleared"),
+           Trips,Openings,Looters,Drops,Hits,Clears);
+#endif
+    for(ANightFighter* F:Fighters)
+    {
+        if(!F->Alive())continue;
+        if(Match->Champion.IsEmpty())
+        {
+            Match->Champion=F->User;
+            Match->ChampionName=F->Alias;
+            Match->ChampionSkin=F->Skin;
+        }
+        F->Finish(1,F->Alias);
+        Settle(F,1,F->Alias);
+        UE_LOG(LogTemp,Display,TEXT("Night champion %s with %d tags"),*F->Alias,F->Takedowns);
+    }
+    for(ANightFighter* F:Fighters)
+        if(F && F->Pilot && !F->ScoreIssued && Match->Squad(F->User,Match->Champion))
+            Settle(F,1,Match->ChampionName);
+    Match->ForceNetUpdate();
+}
+void ANightMode::Leave(ANightPilot* P)
+{
+    if(!P || !Match)return;
+    if(P->ActiveRound && !Match->Practice)
+    {
+        for(ANightFighter* F:Fighters)if(F->Pilot==P && F->Alive()){Death(F,nullptr,NightRules::Departure);break;}
+    }
+    if(P->IsLocalController() && (!Online || Match->Phase==ENightPhase::Results))ResetField();
+}
+void ANightMode::ClearIsland()
+{
+    for(ANightFighter* F:Fighters)if(IsValid(F))F->Destroy();
+    for(ANightSupply* Item:Items)if(IsValid(Item))Item->Destroy();
+    for(ANightChest* Chest:Chests)if(IsValid(Chest))Chest->Destroy();
+    for(ANightBuggy* Car:Motors)if(IsValid(Car))Car->Destroy();
+    Motors.Reset();
+    CourseCar.Reset();
+    Chests.Reset();
+    Items.Reset();
+    Fighters.Reset();
+    TideDebt.Reset();
+    Match->Lineup.Reset();
+    Match->LaunchAt=-1.f;
+    Match->Field=Match->Alive=0;
+    Match->Practice=Match->PracticeRain=false;
+    Match->Damage.Clear();
+    Match->Match.Reset();
+    if(Match->Island)Match->Island->Restore();
+    if(Match->Island)Match->Island->Show(false);
+}
+void ANightMode::ResetField()
+{
+    for(ANightPilot* P:Pilots)
+    {
+        P->IsReady=false;
+        P->ActiveRound=false;
+        P->UnPossess();
+        P->ClientResetField();
+    }
+    ClearIsland();
+    Match->Phase=Online?ENightPhase::Room:ENightPhase::Lobby;
+    Match->Started=NightRules::Now(GetWorld());
+    Match->Champion.Reset();
+    Match->ChampionName.Reset();
+    Match->ChampionSkin.Reset();
+    Match->Feed.Reset();
+    Roster();
+}
+void ANightMode::Tick(float Dt)
+{
+    Super::Tick(Dt);
+    if(Reviewing || !Match)return;
+    for(ANightPilot* P:Pilots)if(!P->IsLocalController())P->Transfer(Dt);
+    if(Match->Phase==ENightPhase::Room && (ProgressIn-=Dt)<=0.f)
+    {
+        ProgressIn=.24f;
+        if(Match->Roster.ContainsByPredicate([](const FNightSeat& S){return !S.Arrived && !S.Skin.IsEmpty();}))
+            Roster();
+    }
+    if(Match->Phase==ENightPhase::Countdown)
+    {
+        if(Match->LaunchAt>0)
+        {
+            if(Match->UntilLaunch()<=0)Drop();
+            return;
+        }
+        if(Fighters.IsEmpty() && Match->Island && Match->Island->Ready())FormUp();
+        bool ReadyNow=Fighters.Num()==Match->Field;
+        const float TerrainProgress=FNightBoarding::Land(*Match);
+        double Progress=TerrainProgress+Fighters.Num();
+        for(const auto& F:Fighters)if(F && F->InFormation())Progress+=1.;
+        for(ANightPilot* P:Pilots)
+        {
+            ReadyNow&=P->Warmed==Match->Match;
+            if(P->IsLocalController())Progress+=P->PreparedCount;
+            if(P->Warmed==Match->Match)Progress+=1.;
+        }
+        if(ReadyNow)
+        {
+            // Start the fly-in on the server clock once every character and
+            // all its materials have been drawn. No charge during warmup.
+            Match->LaunchAt=NightRules::Now(GetWorld())+NightRules::BoardingSeconds(Match->Practice);
+            if(!Match->Practice)
+                for(ANightPilot* Member:Pilots)SetDrop(*Member,Member->DefaultDrop,true);
+            UE_LOG(LogTemp,Display,TEXT("Night fly-in began with %d ready"),Pilots.Num());
+            Match->ForceNetUpdate();
+        }
+        else if(Boarding.Stalled(Progress,FPlatformTime::Seconds(),GFrameCounter,Online))
+        {
+            const bool Terrain=!Match->Island || !Match->Island->Ready();
+            UE_LOG(LogTemp,Warning,TEXT("Boarding stalled after %.1f s, island %.3f, fighters %d"),FPlatformTime::Seconds()-Boarding.Since,TerrainProgress,Fighters.Num());
+            ClearIsland();
+            Match->Phase=Online?ENightPhase::Room:ENightPhase::Lobby;
+            for(ANightPilot* P:Pilots)
+            {
+                P->IsReady=false;
+                P->ClientNotice(Terrain?TEXT("Island loading stalled. Please retry the launch."):
+                    Online?TEXT("A player is still loading. Check the crew and try again."):
+                    TEXT("The lineup couldn't load. Choose a skin and retry."));
+            }
+            Roster();
+        }
+        return;
+    }
+    if(Match->Phase==ENightPhase::Drop)
+    {
+        bool Landed=true;
+        for(ANightFighter* F:Fighters)if(F->Alive() && F->Gliding)Landed=false;
+        if((Landed && Match->Elapsed()>5.f) || Match->Elapsed()>24.f)
+        {
+            Match->Phase=ENightPhase::Battle;
+            Match->Started=Match->BattleStart=NightRules::Now(GetWorld());
+            Match->ForceNetUpdate();
+            UE_LOG(LogTemp,Display,TEXT("Night fight started"));
+        }
+        return;
+    }
+    if(Match->Phase!=ENightPhase::Battle)return;
+    if(Match->Practice)
+    {
+        if(!Pilots.IsEmpty() && !Fighters.IsEmpty())
+        {
+            auto* Hero=Fighters[0].Get();
+            const FVector Pos=Hero->GetActorLocation();
+            if(!Hero->Ride && (Pos.Z< -NightRules::WadeLimit ||
+                !NightRules::CanMark(FVector2D(Pos))))
+                if(Visit(Pilots[0],ReturnFort))Pilots[0]->Toast(TEXT("Back on dry land."));
+        }
+        return;
+    }
+    DamageIn-=Dt;
+    if(DamageIn<=0)
+    {
+        DamageIn+=1.f;
+        const auto Circle=Match->Circle();
+        // The lineup stays in boarding order until ClearIsland. Keep the
+        // fractional part of each player's exposure across ticks and cover.
+        TideDebt.SetNumZeroed(Fighters.Num());
+        struct FExposure
+        {
+            ANightFighter* Fighter;
+            int Loss,Cause;
+            float Survival;
+            double Range;
+            uint32 Draw;
+        };
+        TArray<FExposure,TInlineAllocator<16>> Hits;
+        for(int I=0;I<Fighters.Num();++I)
+        {
+            ANightFighter* F=Fighters[I];
+            if(!F->Alive())continue;
+            const FVector P=F->GetActorLocation();
+            const double Feet=P.Z-F->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+            const bool Drowned=Feet<-NightRules::WadeLimit || !NightRules::CanMark(FVector2D(P));
+            if(!Drowned && Circle.Contains(P))continue;
+            const float Heat=Drowned?25.f:Circle.Damage;
+            if(Heat<=0.f)continue;
+            const float Remaining=(F->Health-TideDebt[I])/Heat;
+            TideDebt[I]+=Heat;
+            const int Loss=FMath::FloorToInt(TideDebt[I]);
+            TideDebt[I]-=Loss;
+            if(Loss)Hits.Add({F,Loss,Drowned?NightRules::DeepWater:NightRules::StormElimination,Remaining,(FVector2D(P)-Circle.Center).SizeSquared(),
+                HashCombineFast(uint32(Match->Seed),GetTypeHash(F->User))});
+        }
+        // Resolve simultaneous knockouts by time left at the current rate,
+        // then distance to shelter. Neither seats nor bots get priority.
+        Hits.Sort([](const FExposure& A,const FExposure& B)
+        {
+            if(A.Survival!=B.Survival)return A.Survival<B.Survival;
+            if(A.Range!=B.Range)return A.Range>B.Range;
+            return A.Draw<B.Draw;
+        });
+        for(auto& Hit:Hits)
+        {
+            if(Match->Alive<=1)break;
+            Hit.Fighter->Hurt(Hit.Loss,nullptr,Hit.Cause);
+        }
+    }
+}

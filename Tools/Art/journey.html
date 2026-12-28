@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One life on Lantern Shoals · PromptKnight</title>
+<link rel="icon" href="../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-weight:400}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700}
+@font-face{font-family:Display;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800}
+:root{color-scheme:dark;--sea:#081522;--deep:#0d1f31;--panel:#11283b;--line:#28465e;--sky:#8ee9ff;--ink:#f8fbff;--pale:#bcd0de;--gold:#dcff43;--tangerine:#ffad78}
+*{box-sizing:border-box}
+html{background:var(--sea);min-height:100%}
+body{margin:0;background:radial-gradient(ellipse 1300px 440px at 68% -130px,#205068,transparent);color:var(--ink);font:400 15px/1.45 Reef,Arial,sans-serif;font-variant-numeric:tabular-nums}
+body>header,main,footer{width:min(94%,1490px);margin:auto}
+a{color:var(--sky);text-decoration:none}
+a:hover{color:#fff;text-decoration:underline}
+button,a,input{touch-action:manipulation}
+button{background:none;color:inherit;border:0;font:inherit;cursor:pointer;padding:0}
+:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+h1,h2,h3,p{margin:0}
+h1,h2,.brand,.score{font:800 1em/1 Display,Impact,sans-serif}
+h1{font-size:clamp(39px,4.9vw,76px);letter-spacing:-.023em}
+h1 span{color:var(--tangerine)}
+h2{font-size:29px}
+header,.nav,.brand,.heading,.switch,.summary,.controls,.stats,.timebar,.headingText,.subhead,.download,footer,.meta{display:flex;align-items:center}
+header,.heading,.summary,.download,.stats,.subhead,footer{justify-content:space-between}
+header{min-height:66px;border-bottom:1px solid var(--line);gap:20px}
+.brand{gap:10px;color:var(--ink);font-size:26px;white-space:nowrap}
+.brand img{width:32px;height:32px}
+.nav,.meta{gap:20px;flex-wrap:wrap;font-weight:bold;font-size:14px}
+.heading{margin:23px auto 21px;gap:18px;flex-wrap:wrap}
+.headingText{gap:17px}
+.headingText img{border:1px solid #386374;background:linear-gradient(150deg,#255568,#15404e);width:88px;height:88px;object-fit:cover;border-radius:50%}
+.kicker{font-size:11px;font-weight:700;letter-spacing:.135em;text-transform:uppercase;color:var(--sky);margin-bottom:6px}
+.switch{background:#0a1825;border:1px solid var(--line);padding:4px;border-radius:14px;gap:3px}
+.switch button{font-weight:700;padding:10px 18px;color:var(--pale);border-radius:10px;line-height:1.3}
+.switch button span{font-size:12px;opacity:.76;padding-left:8px}
+.switch button[aria-pressed=true]{background:var(--gold);color:#1d2f27}
+.switch button[aria-pressed=false]:hover,.controls button:hover,.button:hover{background:var(--line);color:white}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(274px,23.5vw,348px);align-items:start;gap:18px}
+.deck,.panel,.player,.checklist{border-radius:17px;overflow:hidden;border:1px solid var(--line);background:var(--deep);min-width:0}
+.screen{background:#04121d;position:relative;display:grid;aspect-ratio:16/9}
+video{width:100%;height:100%;display:block;max-width:100%;cursor:pointer;object-fit:contain;grid-area:1/1}
+.curtain{position:relative;grid-area:1/1;display:grid;align-items:center;justify-items:center;z-index:1;background:linear-gradient(transparent 72%,#010c1855)}
+.curtain span{display:flex;align-items:center;background:var(--gold);color:#16312b;font-size:16px;font-weight:700;gap:10px;padding:14px 24px;border-radius:32px;box-shadow:0 0 0 6px #0716204d,0 5px 24px #021627a6}
+.curtain:hover span{background:white}
+[hidden]{display:none!important}
+svg{fill:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.icon{height:19px;width:19px;display:block;flex:none}
+.timebar{height:30px;margin:2px 24px 0;position:relative}
+.rail,#passed{position:absolute;inset:13px 0;height:5px;border-radius:4px;pointer-events:none;background:#38516a}
+#passed{background:var(--gold);width:0}
+#scrub{appearance:none;margin:0;cursor:pointer;width:100%;position:absolute;z-index:1;background:none;height:25px}
+#scrub::-webkit-slider-thumb{appearance:none;border-radius:50%;background:#fff;width:13px;height:13px;box-shadow:0 0 0 2px #0003}
+#scrub::-moz-range-thumb{border-radius:50%;background:white;border:0;width:14px;height:14px}
+#ticks i{height:5px;width:3px;position:absolute;top:13px;background:#f4fbe9;transform:translateX(-50%);pointer-events:none}
+.controls{margin:0 12px 10px;gap:3px}
+.controls button{height:40px;min-width:40px;display:grid;place-items:center;border-radius:9px;padding-inline:9px}
+.controls button[aria-pressed=true]{color:var(--gold)}
+#time{font-size:13px;white-space:nowrap;margin-inline:4px 12px}
+#time span{color:var(--pale)}
+#chapter{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sky);flex:1}
+#speed{font-weight:bold}
+#player:fullscreen{display:flex;flex-direction:column;justify-content:center;border:none;background:#02070c}
+#player:fullscreen .screen{flex:1;min-height:0;aspect-ratio:auto}
+#player:fullscreen video{position:absolute;inset:0}
+.deck{background:var(--panel);padding:14px}
+.map{overflow:hidden;display:grid;position:relative;isolation:isolate;aspect-ratio:1/1;border-radius:11px;border:1px solid #487680;background:var(--deep)}
+.map img,.map svg{width:100%;height:100%;grid-area:1/1;pointer-events:none}
+.map img{object-fit:cover;opacity:.83}
+#route{cursor:crosshair}
+.map svg{z-index:2;position:absolute;inset:0;overflow:visible}
+#trail,#routeBase,#shadow{fill:none}
+#shadow{stroke:#031421;stroke-width:20;opacity:.75}
+#routeBase{stroke:#f6fcff;stroke-width:7;stroke-dasharray:10 17}
+#trail{stroke:var(--gold);stroke-width:10}
+#lead{fill:var(--gold);stroke:#112938;stroke-width:9}
+#start{fill:#fff;stroke:#12253a;stroke-width:7}
+#zone{fill:#96f1ff13;stroke:#bdf3ff;stroke-width:5}
+#goal{fill:none;stroke:#ffe589;stroke-width:5;stroke-dasharray:15 12}
+.north{position:absolute;right:10px;top:9px;width:28px;height:28px;background:#05121db3;color:#fff;font-size:13px;border-radius:50%;display:grid;place-items:center;font-weight:bold;z-index:3;pointer-events:none}
+.subhead{gap:6px;margin:0 2px 10px}
+.subhead .kicker{margin:0}
+#world{font-size:13px;font-weight:bold}
+#spot{font-size:28px;margin:16px 2px 5px}
+#bands{border-radius:4px;display:flex;overflow:hidden;height:5px;background:#26374f;margin:8px 2px 3px}
+#bands i{flex-shrink:0;height:100%}
+#bands[hidden]{visibility:hidden}
+#bandText{font-size:12px;color:var(--pale);display:block;line-height:1.4;min-height:1.4em}
+#tide,.note,.summary p,.hint,footer,.chapterTimes,.copy{font-size:14px;color:var(--pale)}
+.note{font-size:12px;margin:9px 2px 0}
+.stats{border-top:1px solid var(--line);padding:11px 2px 2px;margin-top:13px;gap:8px}
+.stats small{display:block;font-weight:700;color:var(--pale);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.stats b{font-size:24px;line-height:1.18}
+.stats>div:last-child{text-align:right}
+.stats b span{color:var(--pale);font-size:12px}
+.summary{align-items:start;gap:18px;border-top:1px solid var(--line);padding:16px 20px;background:var(--panel)}
+.summary p{max-width:63ch}
+#seed{font-weight:bold;font-size:13px;color:var(--sky);white-space:nowrap}
+.download{padding:14px 0 6px;gap:12px 20px;flex-wrap:wrap}
+.download a{font-size:14px;font-weight:700}
+.panel,.checklist{padding:21px 23px}
+.chapters{margin-top:19px}
+.chapters h2{margin-bottom:6px}
+#marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(189px,1fr));gap:9px;margin-top:15px}
+#marks button{min-height:53px;display:flex;align-items:center;gap:10px;border-radius:10px;border:1px solid var(--line);background:#122b40;text-align:left;padding:9px 11px;font-size:14px;line-height:1.25;font-weight:bold}
+#marks button:hover{border-color:var(--sky)}
+#marks button b{font-size:12px;color:var(--sky);font-weight:bold;flex:none}
+#marks button[aria-current=true]{border-color:var(--gold);color:var(--gold);background:#233a3c}
+#marks button[aria-current=true] b{color:var(--gold)}
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.checklist{background:var(--panel)}
+.checklist h2,.lower h2{margin-bottom:12px}
+.keys{display:grid;grid-template-columns:repeat(2,1fr);gap:9px 14px}
+.keys div{display:flex;align-items:center;gap:10px}
+kbd{font:700 13px/1 Reef,sans-serif;padding:6px 8px;min-width:34px;text-align:center;color:var(--ink);background:#284258;border-radius:5px;border-bottom:2px solid #46677e}
+.copy{max-width:67ch}
+.copy+p{margin-top:9px}
+.meta{margin-top:17px;gap:9px 24px}
+footer{padding:22px 0 30px;flex-wrap:wrap;gap:10px}
+@media(min-width:1650px){body>header,main,footer{width:min(91%,1630px)}}
+@media(max-width:1090px){
+ .heading{margin:18px 0}.headingText img{width:68px;height:68px}.headingText{gap:11px}.switch button{padding:9px 12px}
+ .layout{gap:13px;grid-template-columns:minmax(0,1fr) 260px}.controls{margin-inline:9px}.controls button{min-width:35px}.stats b{font-size:22px}.stats small{font-size:10px}
+ .panel,.checklist{padding:17px}.summary{padding:14px}.keys{font-size:14px}.download{gap:5px 12px}.hint{font-size:12px}
+}
+@media(max-width:890px){
+ .layout{grid-template-columns:1fr;gap:12px}.deck{display:grid;grid-template-columns:minmax(130px,32%) 1fr;gap:0 19px;align-content:start;align-items:center}
+ .map{grid-row:1/6;grid-column:1}.subhead{margin:0}#spot{margin-top:5px}.note{grid-column:2;margin-top:8px}.stats{margin-top:10px}
+ .lower{grid-template-columns:1fr}.heading{gap:12px}.headingText img{height:54px;width:54px}.heading h1{font-size:40px}.switch{margin-left:auto}.switch button{padding:8px 15px}.nav{font-size:13px;gap:14px}
+}
+@media(max-width:600px){
+ header{min-height:54px;gap:10px}.brand{font-size:21px;gap:7px}.brand img{width:25px;height:25px}.nav{font-size:12px;gap:10px}.nav a:last-child{display:none}
+ .heading{margin:17px 0 11px}.heading h1{font-size:clamp(32px,8.6vw,44px)}.kicker{font-size:9px;letter-spacing:.11em;margin-bottom:4px}
+ .switch{margin:0;flex:1;min-width:100%}.switch button{flex:1;white-space:nowrap;font-size:13px;padding:7px}.switch button span{font-size:11px}
+ .headingText img{width:48px;height:48px}.controls{margin:0 6px 5px;gap:2px}.controls button{padding:0 5px;min-width:31px;height:35px}
+ .controls button.step{display:none}.icon{width:17px;height:17px}.timebar{margin:0 14px;height:24px}.rail,#passed,#ticks i{top:10px}
+ #time{font-size:12px;margin:0 2px}#chapter{font-size:12px;margin-left:4px}#speed{font-size:12px}
+ .summary{display:block;padding:12px 14px}.summary p{font-size:13px}#seed{display:none}.download{padding:8px 3px 0}.hint{display:none}.download a{font-size:12px}
+ .panel,.checklist{padding:14px}.panel h2,.checklist h2{font-size:24px}.deck{padding:10px;gap:0 12px;grid-template-columns:39% minmax(0,1fr)}
+ #spot{font-size:22px;line-height:1.1;margin-top:4px}#tide,#world,.note{font-size:11px}.note{display:none}.north{width:18px;height:18px;top:3px;right:3px;font-size:11px}.stats b{font-size:19px}.stats small{font-size:9px}.stats{margin-top:5px;padding:7px 1px 0}
+ #marks{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#marks button{font-size:12px;gap:7px;padding:8px;min-height:43px}#marks button b{font-size:11px}.chapterTimes{font-size:12px}.keys{gap:8px;font-size:13px}.keys div{gap:6px}kbd{font-size:11px}
+}
+@media(max-width:359px){.nav a:nth-child(2),#chapter{display:none}.controls{justify-content:space-between}.headingText img{width:36px;height:36px}.keys{grid-template-columns:1fr}#marks button{display:grid;gap:3px}.stats b{font-size:16px}.deck .kicker{display:none}.stats small{font-size:8px}}
+@media(min-width:1050px) and (max-height:940px){
+ body>header,main,footer{width:min(94%,calc((100svh - 253px)*1.777 + 24vw + 18px));min-width:min(1010px,94%)}
+ header{min-height:55px}.heading{margin:14px auto}.headingText img{height:68px;width:68px}
+ h1{font-size:clamp(44px,4.2vw,55px)}.heading .kicker{margin-bottom:3px}
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" style="display:none">
+<symbol id="play" viewBox="0 0 20 20"><path d="M4 2L18 10 4 18Z"/></symbol>
+<symbol id="pause" viewBox="0 0 20 20"><path d="M4 2H8V18H4ZM12 2H16V18H12Z"/></symbol>
+<symbol id="hear" viewBox="0 0 20 20"><path d="M2 7H5L10 3V17L5 13H2Z"/><path d="M13 7Q16 10 13 13M15 4Q21 10 15 16" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="silent" viewBox="0 0 20 20"><path d="M2 7H5L10 3V17L5 13H2Z"/><path d="M13 8L18 13M13 13L18 8" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="expand" viewBox="0 0 20 20"><path d="M3 7V3H7M13 3H17V7M3 13V17H7M13 17H17V13" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="step" viewBox="0 0 20 20"><path d="M3 3L13 10 3 17ZM14 3H17V17H14Z"/></symbol>
+</svg>
+<header>
+<a class="brand" href="index.html"><img src="../Content/Ink/Brand.png" alt="">PromptKnight</a>
+<nav class="nav"><a href="Rooms.html">Chests ↗</a><a href="Island.html">Island atlas ↗</a><a href="Walks.html">Biome walks ↗</a></nav>
+</header>
+<main>
+<div class="heading">
+ <div class="headingText"><img id="avatar" src="<!--PORTRAIT-->" alt=""><div><div class="kicker">Lantern Shoals &nbsp; / &nbsp; Field replay</div><h1>One life as <span id="name">a trial skin</span></h1></div></div>
+ <div class="switch" role="group" aria-label="Choose a recording">
+  <button id="short" aria-pressed="true">Highlights<span></span></button>
+  <button id="whole" aria-pressed="false">Full match<span></span></button>
+ </div>
+</div>
+<div class="layout">
+ <div>
+  <div class="player" id="player">
+   <div class="screen">
+    <video id="film" src="Play/Lantern/Highlights.mp4" preload="metadata" poster="Play/Lantern/Start.jpg" playsinline controls aria-label="Unreal match with original gameplay audio"></video>
+    <button id="curtain" class="curtain" hidden><span><svg class="icon"><use href="#play"/></svg><b>Play highlights</b></span></button>
+   </div>
+   <div class="timebar"><div class="rail"></div><div id="passed"></div><div id="ticks"></div><input id="scrub" aria-label="Playback position" min="0" max="1" value="0" step="1" type="range"></div>
+   <div class="controls">
+    <button id="toggle" aria-label="Play" title="Play or pause (Space)"><svg class="icon"><use href="#play"/></svg></button>
+    <button id="back" class="step" title="Previous frame (,)" aria-label="Previous frame"><svg class="icon" style="transform:rotate(180deg)"><use href="#step"/></svg></button>
+    <button id="next" class="step" title="Next frame (.)" aria-label="Next frame"><svg class="icon"><use href="#step"/></svg></button>
+    <button id="mute" title="Sound (M)" aria-label="Mute"><svg class="icon"><use href="#hear"/></svg></button>
+    <div id="time"><b>0:00</b> <span></span></div>
+    <span id="chapter"></span>
+    <button id="speed" aria-label="Change playback speed" title="Change playback speed">1×</button>
+    <button id="full" title="Full screen (F)" aria-label="Full screen"><svg class="icon"><use href="#expand"/></svg></button>
+   </div>
+   <div class="summary"><p id="story">Follow the trial from the lobby to the result.</p><b id="seed"></b></div>
+  </div>
+  <div class="download">
+   <span class="hint">Space plays or pauses. Use , and . to step a frame.</span>
+   <a id="save" download href="Play/Lantern/Highlights.mp4">Save highlights ↓</a>
+  </div>
+ </div>
+ <aside class="deck">
+  <div class="subhead"><div class="kicker">Island time</div><b id="world"></b></div>
+  <div class="map" id="route" title="Select any point along the route to jump to the full match">
+   <img src="Island/Overview.webp" alt="North-up map of Lantern Shoals">
+   <svg viewBox="0 0 1000 1000" aria-label="Position in the original round">
+    <circle id="zone" r="0"/><circle id="goal" r="0"/>
+    <polyline id="shadow"/><polyline id="routeBase"/><polyline id="trail"/>
+    <circle id="start" r="15"/><circle id="lead" r="19"/>
+   </svg>
+   <span class="north">N</span>
+  </div>
+  <h2 id="spot"></h2><div><p id="tide"></p><div id="bands" aria-hidden="true"></div><span id="bandText"></span></div>
+  <div class="stats">
+   <div><small>Alive</small><b id="alive"></b></div>
+   <div><small id="lifeLabel">Health</small><b id="hp"></b></div>
+   <div><small>On foot</small><b id="distance"></b></div>
+  </div>
+  <p class="note">Pick a point on the route to see it in the full match.</p>
+ </aside>
+</div>
+<section class="panel chapters">
+ <h2>Jump into the round</h2>
+ <p class="chapterTimes">These times open the full recording. The complete match includes travel and waiting inside the circle.</p>
+ <div id="marks"></div>
+</section>
+<div class="lower">
+ <section class="checklist">
+  <h2>Play a round</h2>
+  <div class="keys">
+   <div><kbd>WASD</kbd> Steer and move</div><div><kbd>Shift</kbd> Sprint</div>
+   <div><kbd>Mouse 1</kbd> Fire or swing</div><div><kbd>Mouse 2</kbd> Aim</div>
+   <div><kbd>E</kbd> Take loot</div><div><kbd>V</kbd> Quick swing</div>
+   <div><kbd>1–5</kbd> Choose a gun</div><div><kbd>R</kbd> Reload</div>
+  </div>
+  <nav class="meta"><a href="../Docs/Play.md">All controls ↗</a><a href="Island.html#workshop">Break a building ↗</a></nav>
+ </section>
+ <section class="panel">
+  <h2>What happens to the skin?</h2>
+  <p class="copy">Win a trial and the character stays in your locker. Lose it and the skin returns to the Blender, where someone else can draw it. A skin you already own stays yours.</p>
+  <p class="copy" id="facts"></p>
+  <nav class="meta"><!--OTHER--><a href="<!--POSE-->">See the rig move ↗</a><a href="Validation/Journey.json">Match data ↗</a></nav>
+ </section>
+</div>
+</main>
+<footer><a href="index.html">← Film room</a><span>Unreal Engine · Local trial profile · Sabin motion capture</span></footer>
+<script>
+const d=/*JOURNEY*/
+const by=id=>document.getElementById(id)
+const film=by('film'),scrub=by('scrub'),clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
+const time=f=>Math.floor(f/d.rate/60)+':'+String(Math.floor(f/d.rate)%60).padStart(2,'0')
+const coord=(x,y)=>[500+y*1000/d.width,500-x*1000/d.width]
+const colors=['#7ad489','#eafaff','#fa8db7','#f3934b','#e6b066','#f9d553','#87e0ff','#b497ec']
+const points=d.path.map(a=>coord(a[1],a[2]))
+const bands=d.fields.map((name,i)=>{
+ const tile=document.createElement('i')
+ tile.style.background=colors[i]
+ by('bands').appendChild(tile)
+ return tile
+})
+const covered=[0]
+points.forEach((p,i)=>{if(i)covered.push(covered[i-1]+Math.hypot(p[0]-points[i-1][0],p[1]-points[i-1][1]))})
+const lengthTotal=covered.at(-1)
+const line=points.map(p=>p.map(v=>v.toFixed(3)).join(',')).join(' ')
+for(const id of ['shadow','routeBase','trail'])by(id).setAttribute('points',line)
+by('trail').setAttribute('pathLength',lengthTotal)
+function place(el,xy){el.setAttribute('cx',xy[0]);el.setAttribute('cy',xy[1])}
+place(by('start'),points[0])
+by('name').textContent=d.skin
+by('seed').textContent='Seed '+d.seed
+by('whole').querySelector('span').textContent=time(Math.round(d.frames/d.rate)*d.rate)
+by('short').querySelector('span').textContent=time(Math.round(d.summaryFrames/d.rate)*d.rate)
+by('facts').textContent='The color bar shows the biome weights at the player’s feet. Place names stay steady during near ties. The marker follows the recorded player at '+(d.path[0].length>8?'quarter-second':'one-second')+' intervals. Distances use the horizontal path. Both videos keep the game’s original pace and stereo mix.'
+let full=false,opened=false,rate=1,queued=0,changing=false,lastMark=-2,raf=0
+film.controls=false
+const count=()=>full?d.frames:d.summaryFrames
+function source(f){
+ if(full)return f
+ for(const [a,b] of d.spans){
+  if(f<b-a)return a+f
+  f-=b-a
+ }
+ return d.spans.at(-1)[1]-1
+}
+const buttons=d.chapters.map((entry,i)=>{
+ const b=document.createElement('button')
+ const clock=document.createElement('b')
+ clock.textContent=time(entry.frame)
+ b.append(clock,document.createTextNode(entry.label))
+ b.onclick=()=>locate(entry.frame)
+ by('marks').appendChild(b)
+ return b
+})
+function find(seq,f,frame){
+ let lo=0,hi=seq.length
+ while(lo+1<hi){const mid=(lo+hi)>>1;if(frame(seq[mid])<=f)lo=mid;else hi=mid}
+ return lo
+}
+function draw(f){
+ const i=find(d.path,f,x=>x[0]),a=d.path[i],b=d.path[i+1]||a
+ const weight=clamp((f-a[0])/Math.max(1,b[0]-a[0]),0,1)
+ const mix=j=>a[j]+weight*(b[j]-a[j])
+ const progress=covered[i]+weight*((covered[i+1]??covered[i])-covered[i])
+ const before=f<d.path[0][0],after=f>d.path.at(-1)[0]+d.rate
+ const spot=by('spot'),meta=by('tide')
+ place(by('lead'),coord(mix(1),mix(2)))
+ by('trail').setAttribute('stroke-dasharray',progress+' '+(lengthTotal+.1))
+ by('lead').style.display=before?'none':''
+ by('world').textContent=time(f)
+ by('alive').textContent=before?'–':after?d.place===1?1:'–':a[4]
+ by('lifeLabel').textContent=after?'Place':'Health'
+ by('hp').textContent=before?'–':after?'#'+d.place:a[3]
+ by('distance').textContent=Math.round(mix(7))+' m'
+ spot.textContent=before?'Trial locker':after?d.kept?'Skin kept':'In the Blender':d.fields[a[6]]
+ const terrain=!(before||after||a[5])
+ by('bands').hidden=!terrain
+ by('bandText').textContent=''
+ if(terrain){
+  const mix=d.blends[i].map((v,j)=>v+weight*((d.blends[i+1]?.[j]??v)-v))
+  bands.forEach((bar,k)=>bar.style.width=(mix[k]*100)+'%')
+  const others=d.fields.map((_,k)=>k).filter(k=>k!==a[6]).sort((k,l)=>mix[l]-mix[k])
+  const alt=others[0]
+  by('bandText').textContent=mix[alt]>=.08?Math.round(mix[a[6]]*100)+'% here · '+Math.round(mix[alt]*100)+'% '+d.fields[alt]:'Ground blend · '+Math.round(mix[a[6]]*100)+'% local'
+ }
+ if(a.length>8 && !before && !after){
+  place(by('zone'),coord(mix(14),mix(15)))
+  by('zone').setAttribute('r',mix(16)*1000/d.width)
+  place(by('goal'),coord(a[17],a[18]))
+  by('goal').setAttribute('r',a[19]<a[16]-100?a[19]*1000/d.width:0)
+ }else{
+  by('zone').setAttribute('r',0)
+  by('goal').setAttribute('r',0)
+ }
+ const waiting=d.waits.some(([x,y])=>f>=x&&f<=y)
+ meta.textContent=before?'Ready for the drop':after?d.score+' eliminations':a[5]?'Under the glider':waiting?'Holding position':a.length>8?'Tide '+a[13]+' · '+a[9]+(a[9]===1?' elimination':' eliminations'):'On the island'
+ const chapter=find(d.chapters,f,e=>e.frame)
+ if(chapter!==lastMark){
+   buttons.forEach((b,k)=>b.setAttribute('aria-current',k===chapter))
+   by('chapter').textContent=d.chapters[chapter].label
+   lastMark=chapter
+ }
+}
+function ui(f=clamp(Math.round(film.currentTime*d.rate),0,count()-1)){
+ scrub.value=f
+ scrub.setAttribute('aria-valuetext',time(f)+' of '+time(count()))
+ by('passed').style.width=100*f/(count()-1)+'%'
+ by('time').querySelector('b').textContent=time(f===count()-1?Math.round(count()/d.rate)*d.rate:f)
+ draw(source(f))
+}
+function animate(){
+ cancelAnimationFrame(raf)
+ if(!changing)ui()
+ if(!film.paused)raf=requestAnimationFrame(animate)
+}
+function state(){
+ const pause=film.paused
+ by('toggle').querySelector('use').setAttribute('href',pause?'#play':'#pause')
+ by('toggle').setAttribute('aria-label',pause?'Play':'Pause')
+ by('curtain').hidden=opened||!pause
+}
+function mode(){
+ by('short').setAttribute('aria-pressed',!full)
+ by('whole').setAttribute('aria-pressed',full)
+ by('curtain').querySelector('b').textContent=full?'Play full match':'Play highlights'
+ by('story').textContent='One automated player against '+(d.field-1)+' bots in an isolated profile. '+(full?'Continuous footage from the locker to the result screen.':'Selected moments from one round. The clock on the map follows the full recording.')
+ by('save').textContent=full?'Save full match · '+(d.mediaBytes/1e9).toFixed(1)+' GB ↓':'Save highlights ↓'
+ by('save').href=full?'Play/Lantern/Match.mp4':'Play/Lantern/Highlights.mp4'
+ by('time').querySelector('span').textContent='/ '+time(Math.round(count()/d.rate)*d.rate)
+ scrub.max=count()-1
+ by('ticks').replaceChildren()
+ let frames=0
+ for(const tick of full?d.chapters.map(x=>x.frame):d.spans.map(([a,b])=>{const x=frames;frames+=b-a;return x})){
+  if(tick===0)continue
+  const mark=document.createElement('i')
+  mark.style.left=tick*100/count()+'%'
+  by('ticks').append(mark)
+ }
+ state()
+}
+function seek(f){
+ opened=true
+ queued=clamp(f,0,count()-1)
+ if(!changing)film.currentTime=(queued+.04)/d.rate
+ ui(queued);state()
+}
+function play(){
+ opened=true;state()
+ film.play().catch(e=>{if(e.name!=='AbortError'){opened=false;state()}})
+}
+function toggle(){if(film.paused)play();else film.pause()}
+function choose(to,at=0,resume=!film.paused){
+ full=to;opened=at>0||resume;changing=true;queued=at
+ film.pause()
+ mode()
+ film.src=by('save').getAttribute('href')
+ film.onloadedmetadata=()=>{
+  changing=false
+  film.playbackRate=rate
+  if(queued>0)seek(queued)
+  if(resume)play()
+  ui(queued)
+ }
+ film.load()
+ ui(queued)
+ state()
+}
+function locate(frame){
+ history.replaceState(null,'','#'+frame)
+ if(full){seek(frame);play()}else choose(true,frame,true)
+ if(by('player').getBoundingClientRect().bottom<170)by('player').scrollIntoView({block:'center'})
+}
+by('route').onclick=e=>{
+ const r=by('route').getBoundingClientRect(),x=(e.clientX-r.left)*1000/r.width,y=(e.clientY-r.top)*1000/r.height
+ let best=1e9,k=0
+ points.forEach(([a,b],i)=>{const err=Math.hypot(x-a,y-b);if(err<best){best=err;k=i}})
+ locate(d.path[k][0])
+}
+by('short').onclick=()=>{if(full){history.replaceState(null,'',location.href.split('#')[0]);choose(false)}}
+by('whole').onclick=()=>{if(!full){history.replaceState(null,'','#0');choose(true)}}
+by('toggle').onclick=by('curtain').onclick=film.onclick=toggle
+by('mute').onclick=()=>{film.muted=!film.muted}
+film.onvolumechange=()=>{
+ by('mute').querySelector('use').setAttribute('href',film.muted?'#silent':'#hear')
+ by('mute').setAttribute('aria-label',film.muted?'Unmute':'Mute')
+}
+by('speed').onclick=()=>{
+ const list=[.25,.5,1,1.5,2]
+ rate=list[(list.indexOf(rate)+1)%list.length]
+ film.playbackRate=rate
+ by('speed').textContent=rate+'×'
+}
+by('full').onclick=()=>{
+ if(document.fullscreenElement)document.exitFullscreen()
+ else if(by('player').requestFullscreen)by('player').requestFullscreen()
+ else if(film.webkitEnterFullscreen)film.webkitEnterFullscreen()
+}
+function step(n){film.pause();seek(Number(scrub.value)+n)}
+by('back').onclick=()=>step(-1)
+by('next').onclick=()=>step(1)
+scrub.oninput=()=>seek(Number(scrub.value))
+film.onplay=()=>{state();animate()}
+film.onpause=state
+film.onseeked=film.ontimeupdate=()=>{if(!changing&&!film.seeking)ui()}
+film.onended=()=>{opened=false;by('curtain').querySelector('b').textContent='Play again';state()}
+film.onerror=()=>{by('story').textContent='The video could not load. Open this page next to its Play folder.'}
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.target===scrub)return
+ if(e.code==='Space'&&e.target.tagName==='BUTTON')return
+ const act={Space:toggle,Comma:()=>step(-1),Period:()=>step(1),ArrowLeft:()=>seek(Number(scrub.value)-5*d.rate),ArrowRight:()=>seek(Number(scrub.value)+5*d.rate),KeyM:()=>by('mute').click(),KeyF:()=>by('full').click()}[e.code]
+ if(act){e.preventDefault();act()}
+})
+mode()
+if(/^#\d+$/.test(location.hash))choose(true,Math.min(d.frames-1,Number(location.hash.slice(1))),false)
+else ui(0)
+</script>
+</body>
+</html>
