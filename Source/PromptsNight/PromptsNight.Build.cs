@@ -3,6 +3,9 @@ public class PromptsNight : ModuleRules
 {
     public PromptsNight(ReadOnlyTargetRules target) : base(target)
     {
+        // Independent translation units keep local type aliases and helpers
+        // isolated even when a clean Git checkout has no adaptive working set.
+        bUseUnity = false;
         if (Target.bBuildEditor)
             PrivateDependencyModuleNames.AddRange(new[] {"TextureUtilitiesCommon","TargetPlatform","StaticMeshDescription","MeshDescription","AssetRegistry"});
         if (Target.Platform == UnrealTargetPlatform.Mac) PublicFrameworks.Add("Security");
