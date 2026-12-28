@@ -235,6 +235,8 @@ The included skins are already on each Mac. A first-time guest needs to exchange
 
 ## Lobby and locker
 
+The bottom right of the solo and multiplayer lobbies shows your installed version. Compare it with a friend’s if you’re troubleshooting a party. It stays the same while an update downloads and changes when you start the new build.
+
 The [red-plumed knight in the lobby](../Proof/Combat/Lobby.png) is Sol, the PromptKnight mascot. A new locker starts with a random trial. Joining again keeps your last available selection. The [36-point pointer](../Proof/Combat/Pointer.png) changes colour over a control and while you press or drag. It hides when you aim.
 
 Press **A/D** or the arrows to change character. **L** opens the locker and **B** draws a random skin. **Enter** starts solo play or performs the current ready action in a room. The default guest name is Rookie. Click the name to change it. Signed-in players use their account name.

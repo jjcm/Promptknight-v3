@@ -774,6 +774,19 @@ void ANightPilot::Exercise(float Dt)
     }
     if(TestStep==0 && TestClock>1.f && Greeted)
     {
+        if(Scenario==TEXT("menu") && Book->Temporary && Book->Account.IsEmpty() && GetNetMode()==NM_Standalone &&
+           FParse::Param(FCommandLine::Get(),TEXT("NightFullRail")))
+        {
+            // Exercise the maximum thumbnail row through local trial wins.
+            for(int I=0;I<8;++I)
+            {
+                const FString Draw=Book->Assigned();
+                const FString TestId=FString::Printf(TEXT("rail%d"),I);
+                if(!Book->Draw() || !Book->Reserve(TestId,Draw,100) || !Book->Resolve(TestId,1,100,8))break;
+            }
+            UE_LOG(LogTemp,Display,TEXT("Night lobby thumbnails %d"),Book->Available(true).Num());
+            RosterChanged();
+        }
         FString Wear;
         if(FParse::Value(FCommandLine::Get(),TEXT("NightSkin="),Wear)){Book->Select(Wear);RosterChanged();}
         FString Share;

@@ -8,10 +8,10 @@ Win the match and the character is yours. Lose a one-match trial and the skin go
 
 ## First match
 
-- **Apple silicon Mac.** Open **PromptKnight.app**. The current build is locally signed and macOS may block it pending notarization.
+- **Apple silicon Mac.** Extract the ZIP, move **PromptKnight.app** to Applications and open it. The download is signed with Developer ID and notarized by Apple.
 - **Linux x86-64.** [Verify and extract the archive](Docs/Linux.md#play), then run `./PromptKnight/PromptKnight.sh` with a Vulkan driver.
 
-Choose **Restart for 0.7.2** in the lobby to apply the [binary update](Docs/Updates.md). Both 0.7.0 and 0.7.1 can update directly. Earlier versions need one full download from the site. The 0.7.0, 0.7.1 and 0.7.2 clients can play together. The island, sounds, weapons and **35 playable skins** are included for offline play. Local development builds also include five Meshy comparison rigs in the Motion Lab.
+Check the installed version at the bottom right of the lobby. On 0.7.0 and later, choose **Restart for** when an [update](Docs/Updates.md) is ready. Earlier versions need one full download from the site. Versions 0.7.0 through 0.7.4 can play together. The island, sounds, weapons and **35 playable skins** are included for offline play. Local development builds also include five Meshy comparison rigs in the Motion Lab.
 
 1. Your first skin is assigned at random. A new custom creation gets a one-match trial automatically. Practice on the island without spending the trial.
 2. Select **Play Solo** or press **Enter**. You have eight seconds to click your landing spot on the map. Steer the glider with **WASD**. Listen for the choir near a chest. Every building starts with at least one chest. Press **E** to open it, then **E** again near the weapon and its companion item. Keep moving toward the safe circle. You face 99 bots in Solo. Multiplayer supports up to eight people with bots filling the field to 32.

@@ -12,6 +12,6 @@ public class PromptsNight : ModuleRules
         AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL");
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] {"Core","CoreUObject","Engine","InputCore","ProceduralMeshComponent","NetCore"});
-        PrivateDependencyModuleNames.AddRange(new[] {"Slate","SlateCore","RenderCore","RHI","ApplicationCore","ImageWrapper","ImageCore","Json","JsonUtilities","HTTP","WebSockets","Sockets","Networking","AudioMixer"});
+        PrivateDependencyModuleNames.AddRange(new[] {"Slate","SlateCore","EngineSettings","RenderCore","RHI","ApplicationCore","ImageWrapper","ImageCore","Json","JsonUtilities","HTTP","WebSockets","Sockets","Networking","AudioMixer"});
     }
 }

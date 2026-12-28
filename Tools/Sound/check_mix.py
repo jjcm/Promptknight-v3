@@ -115,6 +115,26 @@ class Mixer:
             return db(np.max(np.abs(correlate(y, x, mode="valid"))) / (x @ x))
         return gain(2500, 4100) - gain(100, 700)
 
+    def lobby(self):
+        """Check the actual stereo output as well as the lobby voice list."""
+        voice = re.search(r"Night mix at one second coast=0 shoreline=0\.0+ voice=0 music=([0-9.]+)", self.log)
+        self.require(voice and float(voice[1]) > .1, "Expected music with no shoreline voice")
+        self.require("Flagging SoundWave" not in self.log, "A failed stream can hide a live sound")
+        # Fixed 30 Hz, default volumes, no user events. Fit the two sources
+        # together since the music has a little correlation with the surf.
+        start, end = round(.6*RATE), round(2.14*RATE)
+        if len(self.wav) < end:
+            raise ValueError("Record at least 2.5 seconds of lobby audio")
+        def source(key):
+            raw = read(SAVED / "AudioSource" / f"{key}.wav")
+            return resample_poly(raw[:10*RATE], 1, 4, axis=0)[start:end].ravel()
+        music, surf = source("HouseLights"), source("Shoreline")
+        sample = self.wav[start:end].ravel()
+        a, b = np.linalg.lstsq(np.column_stack((music, surf)), sample, rcond=None)[0]
+        print(f"  HouseLights {a:.6f}  Shoreline {b:.6f}")
+        self.require(a > .06, "Lobby music is missing or quiet")
+        self.require(abs(b) < .001, "Wave sound in lobby output")
+
     def range(self):
         items = [(int(d), float(t)) for d, t in re.findall(r"Range shot (\d+) m at ([0-9.]+)", self.log)]
         if [d for d, _ in items] != [0, 6, 45, 75, 126, 274, 482, 565, 601]:
@@ -274,6 +294,7 @@ class Mixer:
 
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--lobby", help="Fixed 30 Hz menu recording with default volumes")
     parser.add_argument("--proof", help="-NightBounce tag from -NightAudioProof")
     parser.add_argument("--range", help="-NightBounce tag from -NightRange")
     parser.add_argument("--ride", help="-NightBounce tag from the Sol -NightTrialRun at 30 Hz")

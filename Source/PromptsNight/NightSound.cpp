@@ -317,12 +317,20 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
         }
 #endif
     }
-    const float Surf=Stage?.012f:InPlay?Habitat.Ocean:.098f;
+    // The harbour backdrop is silent. Fade out the world loop on return,
+    // even if the field camera survives the transition for a frame.
+    const bool Coast=Roaming && (Match.Phase==ENightPhase::Drop || Match.Phase==ENightPhase::Battle);
+    const float Surf=Coast?Habitat.Ocean:0.f;
     const float Wall=Roaming?GetWorld()->GetSubsystem<UNightSquall>()->RainLevel():0.f;
     const float Weather=FMath::Max(Wall,.78f*Sky.Cloud());
     const float Atmosphere=EffectsGain*(1.f-.46f*Pressure);
     Landscape(Match,Dt,Roaming,Wall);
-    Bed("Shoreline",Ocean,Surf*Atmosphere*(1.f-.38f*Weather),2.4f,Dt);
+    Bed("Shoreline",Ocean,Surf*Atmosphere*(1.f-.38f*Weather),Coast?2.4f:36.f,Dt);
+#if !UE_BUILD_SHIPPING
+    if(RecordingSeconds>0.f && Clock<1.f && Clock+Dt>=1.f)
+        UE_LOG(LogTemp,Display,TEXT("Night mix at one second coast=%d shoreline=%.6f voice=%d music=%.6f"),
+               int(Coast),Ocean,int(IsValid(Loops.FindRef(FName("Shoreline")).Get())),Hook);
+#endif
     Bed("Brook",Stream,Habitat.Ripples*Atmosphere*(1.f-.73f*Weather),3.7f,Dt);
     static const FName Air[]={TEXT("Vale0"),TEXT("Vale1"),TEXT("Vale2"),TEXT("Vale3"),
         TEXT("Vale4"),TEXT("Vale5"),TEXT("Vale6"),TEXT("Vale7")};

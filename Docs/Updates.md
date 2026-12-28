@@ -4,6 +4,8 @@
 
 ## In the lobby
 
+Starting with 0.7.4, the version in the bottom-right corner of the lobby identifies the game that’s running. The Restart button shows the version you’ll get after updating.
+
 The game checks for updates on the Play screen. If there’s a newer version it downloads a binary patch in the background. You can keep playing. An interrupted download resumes from its last contiguous byte when the server supports the range. There’s no automatic application restart during a match.
 
 Choose **Restart for** and the version number when you’re ready. Finish locker sync and leave any party first. Allow enough space beside the game for another copy and in your cache for the download. The installation stays in the same place. Account data, locally saved preferences and downloaded skins stay outside the installation.
@@ -22,6 +24,19 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 2. The helper checks the signature and download hash. When the player confirms, it rebuilds a complete sibling directory and verifies the result including executable permissions. Files that have changed since publication can prevent an update. macOS also checks the rebuilt app signature and enforces the distribution channel.
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
+
+## Public 0.7.4 update
+
+All four earlier 0.7 builds can reach 0.7.4 with one restart. The tests used the updater in each released game, fetched the public signed patch and checked the resulting installation. The fresh downloads were 1,197.43 MB on Mac and 1,146.22 MB on Linux.
+
+| Installed version | Mac patch | Linux patch |
+| --- | ---: | ---: |
+| [0.7.0](../Proof/Validation/Online/Direct070to074.json) | 34.63 MB | 20.67 MB |
+| [0.7.1](../Proof/Validation/Online/Direct071to074.json) | 22.77 MB | 18.08 MB |
+| [0.7.2](../Proof/Validation/Online/Direct072to074.json) | 22.76 MB | 17.94 MB |
+| [0.7.3](../Proof/Validation/Online/Updates074.json) | 17.10 MB | 9.59 MB |
+
+All eight installations reached the new lobby. Each route also restored the starting version in a separate failed-launch test. The Mac builds passed Apple’s distribution checks. Linux used software Vulkan. Sizes are decimal MB.
 
 ## First notarized Mac update
 

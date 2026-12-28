@@ -8,6 +8,7 @@ The local field guide has 19 short samples. Play a waveform to hear it. Switchin
 
 ## What to listen for
 
+- The lobby plays *House Lights* without the breaking waves. During the drop and the match, surf follows the distance to the coast. Returning to the lobby fades it out quickly.
 - At 160 m an incoming rifle round passes before its report. A slower pistol round can pass after its report. Crossing on the other side of the listener reverses the stereo cue. A round that stops short makes no pass. For a pellet volley the game follows the one trajectory sent to clients.
 - Muzzle reports travel at 343 m/s after the launch event reaches the client. Visual bearings still respond at launch. Range and cover affect the level and treble. Local fire keeps its immediate attack and adds one room response or outdoor reflection. Nearby walls and roofs are sampled from collision, so partial shelter and destroyed panels change the sound.
 - Reloads have separate pull, seat and rack contacts for each gun family. Casings land on the floor where the shot happened, with different sounds on stone, timber, wet ground and soil. Slides still blend snow and ground, with a buckle sound for hard landings.
@@ -67,6 +68,15 @@ record_night_mix earsrange -NightRange
 ```
 
 Listen to the actual stereo outputs in `Saved/BouncedWavFiles`. The checker locates the source waveforms in the recording using normalized cross-correlation. It checks timing relative to the local shot, left and right separation, the absence of a false near miss, filtering behind the baffle, the fade with distance and the reveal timing. The audio proof and WAV recording are excluded from shipping builds.
+
+Check the lobby separately at the default mix. The test checks that the shoreline voice is inactive and fits the music and surf tracks to the captured stereo signal. It needs `HouseLights.wav` and `Shoreline.wav` in `Saved/AudioSource`. Wait for the recording to finish before starting other audio tests.
+
+```sh
+NIGHT_MIXDOWN=1 bash Tools/ue.sh exercise -NightSandbox -NightExercise=menu \
+  -NightSkin=sol -NightBounce=mylobby -NightCache=mylobby -NightOut=mylobby \
+  -NightListen=2.5 -UseFixedTimeStep -FPS=30 -NoVSync >Saved/mylobby.log 2>&1
+.venv/bin/python -B Tools/Sound/check_mix.py --lobby mylobby
+```
 
 For a weather pass, supply a preview code. The mixer check looks for the expected loop repeatedly and checks the attack and tail of thunder in the seeded storm. Use `3` for night, `4` for rain, `5` for blowing snow and `6` for dust.
 

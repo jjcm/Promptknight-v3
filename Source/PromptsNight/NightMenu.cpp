@@ -13,6 +13,7 @@
 #include "Performer.h"
 #include "NightIsland.h"
 #include "Engine/Texture2D.h"
+#include "GeneralProjectSettings.h"
 #include "GameFramework/PlayerController.h"
 
 namespace Ink
@@ -133,6 +134,14 @@ void FUI::Draw()
         default:break;
         }
         if(!P.FullStage)Top();
+        if(P.Screen==ENightScreen::Play || P.Screen==ENightScreen::Network || P.Screen==ENightScreen::Room)
+        {
+            // The handshake stays at the first compatible patch, and the
+            // updater can already be offering a different version.
+            const auto& Installed=GetDefault<UGeneralProjectSettings>()->ProjectVersion;
+            if(!Installed.IsEmpty())
+                Text(TEXT("v")+Installed,R-24,Y1-24,17,Tint(Paper,.78),Mono,Right,88,1.5);
+        }
     }
     if(P.Modal!=ENightPopup::None)
     {
@@ -333,7 +342,9 @@ void FUI::Lobby()
     const bool Equipped=Assigned && Has && Book.Selected==Book.Assigned();
     const bool CanDraw=Editable && Synchronized && Assigned &&
         (!P.Service || !P.Service->SignedIn() || P.Service->HasSyncedSkin(Book.Assigned()));
-    const double Y=805+Shift,DrawWidth=102,Step=94;
+    // Reserve the lower-right corner even with eight outfits and Random Skin.
+    const double Y=805+Shift,DrawWidth=102;
+    const double Step=FMath::Min(94.,(2.*(R-CX-124.)-DrawWidth)/FMath::Max(1,Count));
     const double Span=Count?Count*Step:Has?394.:0.;
     const double StartX=CX-.5*(Span+DrawWidth);
     for(int I=0;I<Count;++I)
