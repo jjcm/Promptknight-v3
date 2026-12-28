@@ -78,6 +78,16 @@ NIGHT_MIXDOWN=1 bash Tools/ue.sh exercise -NightSandbox -NightExercise=menu \
 .venv/bin/python -B Tools/Sound/check_mix.py --lobby mylobby
 ```
 
+To check the return from the island, run a complete practice tour without the sound proof flag. The recording should include the return to Play and end before the next match drops. The test matches two sections of the quiet wave loop to the game recording, then checks the returning music on both channels.
+
+```sh
+NIGHT_MIXDOWN=1 NIGHT_WIDTH=1280 NIGHT_HEIGHT=720 bash Tools/ue.sh exercise \
+  -NightSandbox -NightExercise=practice -NightSeed=8179 -NightSkin=sol \
+  -NightBounce=earstour -NightCache=earstour -NightOut=earstour -NightLimit=150 \
+  -NightListen=47 -UseFixedTimeStep -FPS=30 -NoVSync >Saved/earstour.log 2>&1
+.venv/bin/python -B Tools/Sound/check_mix.py --return-trip earstour
+```
+
 For a weather pass, supply a preview code. The mixer check looks for the expected loop repeatedly and checks the attack and tail of thunder in the seeded storm. Use `3` for night, `4` for rain, `5` for blowing snow and `6` for dust.
 
 ```sh

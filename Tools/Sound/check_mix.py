@@ -135,6 +135,35 @@ class Mixer:
         self.require(a > .06, "Lobby music is missing or quiet")
         self.require(abs(b) < .001, "Wave sound in lobby output")
 
+    def return_trip(self):
+        """From the menu through eight districts and back, including the next queue."""
+        self.lobby()
+        stamps = [float(t) for t in re.findall(r"Night pasture ([0-9.]+)", self.log)]
+        if (not stamps or "Night practice returned" not in self.log or
+                "Night practice passed" not in self.log or len(self.wav)/RATE < stamps[-1]+1.6):
+            raise ValueError("Record the whole practice tour through the return to Play")
+        # The quiet in-game wash is under other sounds. Demand the same onset
+        # in two disjoint stretches rather than trusting a single peak.
+        starts = []
+        for offset, duration in ((3., 5.), (11., 9.)):
+            hit = self.find("Shoreline", stamps[0]+offset, seconds=duration, tolerance=.12, offset=offset)
+            starts.append(hit.t-offset)
+            self.require(min(hit.left, hit.right) > .001, "Missing in-game shoreline")
+        self.require(abs(starts[1]-starts[0]) < .001, "Unstable shoreline match")
+        # Playback resumes at the start of the theme. Check both channels
+        # after the fade and before the next round's countdown sound.
+        hit = self.find("HouseLights", stamps[-1]+.7, seconds=.44, tolerance=.23, offset=.7)
+        start = round((hit.t-.7)*RATE)
+        sample = slice(round(.78*RATE), round(1.25*RATE))
+        music = read(SAVED / "AudioSource" / "HouseLights.wav")
+        theme = filter_band(resample_poly(music[:5*RATE*4], 1, 4, axis=0))[sample].ravel()
+        audio = self.bands[4000][start:][sample].ravel()
+        gain = (audio @ theme)/(theme @ theme)
+        residual = np.linalg.norm(audio-gain*theme)/max(1.e-12, np.linalg.norm(audio))
+        print(f"  Shoreline onset {starts[0]:.3f}s  return music {gain:.6f}  residual {residual:.4f}")
+        self.require(gain > .06, "Lobby music did not return")
+        self.require(residual < .08, "Extra sound over the returning lobby music")
+
     def range(self):
         items = [(int(d), float(t)) for d, t in re.findall(r"Range shot (\d+) m at ([0-9.]+)", self.log)]
         if [d for d, _ in items] != [0, 6, 45, 75, 126, 274, 482, 565, 601]:
@@ -295,6 +324,7 @@ class Mixer:
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--lobby", help="Fixed 30 Hz menu recording with default volumes")
+    parser.add_argument("--return-trip", help="Fixed 30 Hz practice tour, default mix, 47 seconds")
     parser.add_argument("--proof", help="-NightBounce tag from -NightAudioProof")
     parser.add_argument("--range", help="-NightBounce tag from -NightRange")
     parser.add_argument("--ride", help="-NightBounce tag from the Sol -NightTrialRun at 30 Hz")
