@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Misc/FileHelper.h"
 #include "NightAnimator.h"
+#include "NightSkinTrace.h"
 #include "NightIsland.h"
 #include "NightRules.h"
 #include "NightGround.h"
@@ -86,6 +87,61 @@ struct FPoints
 
 
 #if !UE_BUILD_SHIPPING
+// Replay a Motion Lab gun shot without a renderer. Use the same zero-delta
+// warmup and phase as NightStage so two platforms sample the same reload.
+static bool DriveTrace(UWorld* World,const TArray<FString>& Keys,const FString& Report,int Gun,int Rate)
+{
+    const TCHAR* Cmd=FCommandLine::Get();
+    float Phase=.17f;
+    int Count=60,Warmup=35,Profile=0;
+    FParse::Value(Cmd,TEXT("NightPhase="),Phase);
+    FParse::Value(Cmd,TEXT("NightFrames="),Count);
+    FParse::Value(Cmd,TEXT("NightWarmup="),Warmup);
+    FParse::Value(Cmd,TEXT("NightScenario="),Profile);
+    if(!UWardrobe::IsKey(Report) || Keys.IsEmpty() || Count<1 || Count>2048 || Warmup<4 || Warmup>1000 ||
+       Gun<0 || Gun>4 || Profile<0 || Profile>7 || !FMath::IsFinite(Phase) || Phase<0 || Phase>=12.f)return false;
+    for(const auto& Key:Keys)
+    {
+        const auto Rig=World->GetSubsystem<UWardrobe>()->Load(Key);
+        if(!Rig || Rig->Surface.Vertices.IsEmpty())return false;
+        FNightAnimator Motion;
+        Motion.Reset(*Rig);
+        FNightSkinTrace Film;
+        Film.Start(*Rig);
+        FString GunPath=TEXT("frame,x,y,z,w,scale,pad,angle,arm_x,arm_y,arm_z,swivel\n");
+        FNightFrame Pose;
+        FPoints Body;
+        for(int I=-Warmup;I<Count;++I)
+        {
+            const float T=Phase+float(FMath::Max(I,0))/Rate;
+            Motion.Evaluate(*Rig,FNightDrive::Rehearsal(T,Gun,Profile),I<0?0.f:1.f/Rate,Pose);
+            if(I<0)continue;
+            if(!Body.Read(*Rig,Pose))return false;
+            Film.Begin(Rate,Gun,I,T,Pose.Prop,Body.X,Body.R);
+            const FQuat4f Rotation=Pose.PropRotation;
+            const auto Pad=Motion.StockTest(),Arm=Motion.SleeveTest();
+            GunPath.Appendf(TEXT("%d,%.8f,%.8f,%.8f,%.8f,%.6f,%.6f,%.6f,%.7f,%.7f,%.7f,%.7f\n"),
+                I,Rotation.X,Rotation.Y,Rotation.Z,Rotation.W,Pose.PropScale,Pad.Y,Pad.Z,Arm.X,Arm.Y,Arm.Z,Arm.W);
+            for(int J=0;J<Film.Pins;++J)
+            {
+                const int Index=Film.Pin(J);
+                const auto& V=Rig->Surface.Vertices[Index];
+                FVector3f A=FVector3f::ZeroVector;
+                for(int K=0;K<4;++K)if(V.Weight[K])
+                {
+                    const int B=V.Joint[K];
+                    A+=(Body.X[B]+Body.R[B].RotateVector(V.Bind-Rig->Rest[B]))*(V.Weight[K]/255.f);
+                }
+                Film.Verify(Index,A);
+            }
+        }
+        if(!Film.Save(Report,Key))return false;
+        const FString File=FPaths::ProjectSavedDir()/TEXT("Surface")/Report/(Key+TEXT(".csv"));
+        if(!FFileHelper::SaveStringToFile(GunPath,*File,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))return false;
+    }
+    return true;
+}
+
 // A separate check for soft forms. Evaluate the skinned surface rather than
 // assuming a tentacle, a tail or a wing should have a conventional heel.
 struct FSurfaceSweep
@@ -688,6 +744,7 @@ bool Wardrobe(UWorld* World)
 #if !UE_BUILD_SHIPPING
     if(FParse::Param(Cmd,TEXT("NightLocker")))return World->GetGameInstance()->GetSubsystem<UNightBook>()->Test();
     if(FParse::Param(Cmd,TEXT("NightGarage")))return Garage(World);
+    if(FParse::Param(Cmd,TEXT("NightDriveTrace")))return DriveTrace(World,Keys,ReportKey,Gun,FMath::RoundToInt(Rate));
     if(FParse::Param(Cmd,TEXT("NightStunts")))return Stunts(World,Keys,ReportKey,Rates);
     if(FParse::Param(Cmd,TEXT("NightTerraces")))return Terraces(World,ReportKey);
     if(FParse::Param(Cmd,TEXT("NightTraversal")))return Traversal(World);

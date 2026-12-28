@@ -1,0 +1,212 @@
+{
+  "subject": "Synthetic refrigerator, same fitted skin and source tracks in both versions.",
+  "scope": "Unreal Development rehearsals. Grip statistics use the Mac client. Mac/Linux differences are maximum distances across all 43,436 surface vertices in each sampled frame.",
+  "visible": "Use the current weapon above 99.2% of its maximum recorded scale. Measure the supporting hand only when release is below 0.012. The total frame count includes draws and swaps.",
+  "limits": "A contact records a patch within 6.2 mm, not physical pressure. Reported body distances exclude grip vertices. The 1 cm count is a depth threshold. The angle metric is the absolute second difference in degrees per frame squared, including fast swaps.",
+  "control": {
+    "subject": "Synthetic penguin",
+    "hz": 30,
+    "profiles": 8,
+    "unchangedCSV": 6
+  },
+  "versions": {
+    "0.7.4": {
+      "grip": {
+        "hz": [
+          24,
+          30,
+          45,
+          60,
+          90,
+          120
+        ],
+        "seconds_per_pass": 12,
+        "scenarios": 12,
+        "frames": 265680,
+        "pistol": {
+          "trigger": {
+            "samples": 45383,
+            "separated": 0,
+            "no_touch": 0,
+            "over_1cm": 893,
+            "deepest_cm": 1.6923,
+            "farthest_cm": 0.3626,
+            "median_area_cm2": 22.99
+          },
+          "support": {
+            "samples": 35531,
+            "separated": 0,
+            "no_touch": 3,
+            "over_1cm": 0,
+            "deepest_cm": 0.4004,
+            "farthest_cm": 0.6405,
+            "median_area_cm2": 17.08
+          },
+          "body_over_1cm": 18,
+          "body_deepest_cm": 1.4409
+        },
+        "two_handed": {
+          "trigger": {
+            "samples": 181526,
+            "separated": 7822,
+            "no_touch": 11310,
+            "over_1cm": 43405,
+            "deepest_cm": 2.1815,
+            "farthest_cm": 1.5567,
+            "median_area_cm2": 24.33
+          },
+          "support": {
+            "samples": 142118,
+            "separated": 327,
+            "no_touch": 414,
+            "over_1cm": 0,
+            "deepest_cm": 0.8768,
+            "farthest_cm": 1.0242,
+            "median_area_cm2": 31.74
+          },
+          "body_over_1cm": 46952,
+          "body_deepest_cm": 2.747
+        }
+      },
+      "MacLinux": {
+        "rifle": {
+          "frames": 60,
+          "vertices": 43436,
+          "gun_cm": 2.3e-05,
+          "joint_cm": 11.017993,
+          "joint_deg": 25.96371,
+          "vertex_cm": 10.909665,
+          "peak_frame": 35,
+          "frames_above_mm": 53,
+          "peak_joint": "shoulderR",
+          "pin_error_cm": 3.6e-05
+        },
+        "shotgun": {
+          "frames": 44,
+          "vertices": 43436,
+          "gun_cm": 1.1e-05,
+          "joint_cm": 8.144203,
+          "joint_deg": 14.70721,
+          "vertex_cm": 7.717353,
+          "peak_frame": 33,
+          "frames_above_mm": 34,
+          "peak_joint": "shoulderR",
+          "pin_error_cm": 4.8e-05
+        }
+      },
+      "angleChangePerFrameAt60Hz": {
+        "collar": {
+          "peak": 28.6969,
+          "meanP95": 9.3587
+        },
+        "arm": {
+          "peak": 60.0067,
+          "meanP95": 11.9747
+        },
+        "hand": {
+          "peak": 11.1293,
+          "meanP95": 1.7313
+        }
+      }
+    },
+    "0.7.5": {
+      "grip": {
+        "hz": [
+          24,
+          30,
+          45,
+          60,
+          90,
+          120
+        ],
+        "seconds_per_pass": 12,
+        "scenarios": 12,
+        "frames": 265680,
+        "pistol": {
+          "trigger": {
+            "samples": 45383,
+            "separated": 0,
+            "no_touch": 0,
+            "over_1cm": 0,
+            "deepest_cm": 0.9716,
+            "farthest_cm": 0.324,
+            "median_area_cm2": 22.99
+          },
+          "support": {
+            "samples": 35531,
+            "separated": 0,
+            "no_touch": 0,
+            "over_1cm": 0,
+            "deepest_cm": 0.4817,
+            "farthest_cm": 0.5329,
+            "median_area_cm2": 19.93
+          },
+          "body_over_1cm": 0,
+          "body_deepest_cm": 0.7761
+        },
+        "two_handed": {
+          "trigger": {
+            "samples": 181322,
+            "separated": 0,
+            "no_touch": 0,
+            "over_1cm": 0,
+            "deepest_cm": 0.8441,
+            "farthest_cm": 0.3056,
+            "median_area_cm2": 15.2
+          },
+          "support": {
+            "samples": 141914,
+            "separated": 0,
+            "no_touch": 0,
+            "over_1cm": 0,
+            "deepest_cm": 0.5191,
+            "farthest_cm": 0.5348,
+            "median_area_cm2": 27.22
+          },
+          "body_over_1cm": 0,
+          "body_deepest_cm": 0.9578
+        }
+      },
+      "MacLinux": {
+        "rifle": {
+          "frames": 60,
+          "vertices": 43436,
+          "gun_cm": 5.6e-05,
+          "joint_cm": 0.000127,
+          "joint_deg": 0.00036,
+          "vertex_cm": 0.000242,
+          "peak_frame": 3,
+          "frames_above_mm": 0,
+          "peak_joint": "ankleL",
+          "pin_error_cm": 4e-05
+        },
+        "shotgun": {
+          "frames": 44,
+          "vertices": 43436,
+          "gun_cm": 1.2e-05,
+          "joint_cm": 5.1e-05,
+          "joint_deg": 0.00012,
+          "vertex_cm": 7.2e-05,
+          "peak_frame": 11,
+          "frames_above_mm": 0,
+          "peak_joint": "toeR",
+          "pin_error_cm": 4.8e-05
+        }
+      },
+      "angleChangePerFrameAt60Hz": {
+        "collar": {
+          "peak": 13.4275,
+          "meanP95": 2.193
+        },
+        "arm": {
+          "peak": 36.7998,
+          "meanP95": 5.759
+        },
+        "hand": {
+          "peak": 11.2073,
+          "meanP95": 1.773
+        }
+      }
+    }
+  }
+}

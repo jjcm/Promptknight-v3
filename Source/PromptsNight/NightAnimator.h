@@ -123,6 +123,7 @@ private:
         Point Seat[5]={};
         Quat Contact[5]={Quat::Identity,Quat::Identity,Quat::Identity,Quat::Identity,Quat::Identity};
         bool Calibrated[5]={};
+        bool WideCuff=false;
         bool IsBound=false;
     };
     struct FRigSpace

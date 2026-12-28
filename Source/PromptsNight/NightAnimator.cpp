@@ -262,6 +262,40 @@ void FNightAnimator::Reset(const FNightRig& Rig)
                 A.Seat[G]=Shift.SizeSquared()<.0025f?Point::ZeroVector:Shift.GetClampedToMaxSize(Rig.IsHuman()?19.5f:15.f);
             }
         }
+        // A rigid mitt can land on different ends of the same handle in
+        // separate aim takes. On a very wide rig the collar then has more
+        // leverage than the upper arm. Test the original sockets once,
+        // before changing them. Keep articulated fingers and consistent
+        // grips (including wide flippers) on their authored poses.
+        auto& Trigger=Arms[0];
+        if(Rig.IsHuman() && Trigger.Sleeve[1]>=0 && Trigger.Digits.IsEmpty() &&
+           Trigger.Calibrated[1] && Trigger.Calibrated[2] && Trigger.Calibrated[3] && Trigger.Calibrated[4])
+        {
+            const float PalmLength=Length(Rig,Trigger.Palm);
+            Trigger.WideCuff=PalmLength>1.f && Trigger.Seat[2].Z<-.75f*PalmLength &&
+                (Trigger.Seat[1]-Trigger.Seat[2]).SizeSquared()>FMath::Square(PalmLength) &&
+                (Rig.Rest[Trigger.Shoulder]-Rig.Rest[Arms[1].Shoulder]).SizeSquared()>FMath::Square(76.f) &&
+                Length(Rig,Trigger.Shoulder)>Length(Rig,Trigger.Elbow);
+        }
+        if(Trigger.WideCuff)
+        {
+            // All four stocks use the rifle's trigger and grip in
+            // arsenal.py. Pivot on the lower grip and open the wrist
+            // farther on short stocks to clear the cuff. Work in gun
+            // space so the usual draw and reload blends still apply.
+            const Point Nominal(0,1.75,-1.25),Pivot(-2,2,-6);
+            const Point Reference=Nominal+Trigger.Seat[2];
+            const Quat HoldGrip=Trigger.Contact[2];
+            const float Line=(Trigger.Seat[1].Y+Trigger.Seat[2].Y+Trigger.Seat[3].Y+Trigger.Seat[4].Y)*.25f;
+            for(int G=1;G<=4;++G)
+            {
+                const Quat Swing(Point::RightVector,G==1?-.58f:G==2?-.35f:-.19f);
+                Trigger.Seat[G]=Pivot+Swing.RotateVector(Reference-Pivot)-Nominal;
+                Trigger.Seat[G].Y=Line+.30f;
+                Trigger.Seat[G]+=Point(.24f,0.f,.6f);
+                Trigger.Contact[G]=(Swing*HoldGrip).GetNormalized();
+            }
+        }
     }
     if(Rig.IsHuman() && Head>=0)
     {
@@ -1243,6 +1277,18 @@ void FNightAnimator::Hands(const FNightRig& Rig,FNightFrame& Out,Quat Look,float
     const float S=Out.PropScale;
     const float Width=(Rig.Rest[Shoulder]-Rig.Rest[Arms[1].Shoulder]).Size();
     const float Broad=Ease(56.f,88.f,Width);
+    if(Arms[0].WideCuff)
+    {
+        // Keep the stock inside the span and lift it over the rigid forearm
+        // when the support hand lets go. Blend at the same instant as
+        // the sockets so the elbow cannot jump as the weapon changes.
+        const float Stock=FMath::Lerp(PreviousGun>0?1.f:0.f,IncomingGrip>0?1.f:0.f,Reseat);
+        const float Rifle=FMath::Lerp(PreviousGun==2?1.f:0.f,IncomingGrip==2?1.f:0.f,Reseat);
+        const Point Shift=Point(-8.f,-7.25f,10.f)*Stock+
+            Point::UpVector*(14.f*Rifle*Ease(.15f,.85f,Release))-
+            Point::RightVector*(3.8f*(1.f-Stock)*Release);
+        Out.Prop+=Out.PropRotation.RotateVector(Shift);
+    }
     const float Short=1.f-Ease(.73f,.88f,S);
     const float Pocket=1.f-Ease(.506f,.671f,S);
     if(Pocket>0.f)
@@ -1277,6 +1323,13 @@ void FNightAnimator::Hands(const FNightRig& Rig,FNightFrame& Out,Quat Look,float
         const bool Transfer=K==0 && PreviousGun!=IncomingGrip && Reseat>0.f && Reseat<1.f &&
             A.Calibrated[PreviousGun] && A.Calibrated[IncomingGrip];
         if(Transfer)Seated=Point(0,1.75,-1.25)+FMath::Lerp(A.Seat[PreviousGun],A.Seat[IncomingGrip],Reseat);
+        // Keep the support glove on the pistol and shotgun until it
+        // reaches around the trigger guard for the next cartridge.
+        if(K && Arms[0].WideCuff)
+        {
+            if(Gun==0)Seated.Y+=.14f*(1.f-Release);
+            if(Gun==3)Seated.Y+=.36f*(1.f-Release)-1.15f*Release;
+        }
         if(K)Seated.X-=Natural;
         if(K && FollowingReload)Seated+=ReloadShift;
         else if(K && Release>0.f)
@@ -1294,7 +1347,17 @@ void FNightAnimator::Hands(const FNightRig& Rig,FNightFrame& Out,Quat Look,float
         if(A.Calibrated[Gun])
         {
             const float Departure=K?Ease(.011f,.163f+.064f*Pocket,Release):0.f;
-            const Quat GripFrame=Transfer?NightMotion::Turn(A.Contact[PreviousGun],A.Contact[IncomingGrip],Reseat):A.Contact[Gun];
+            Quat GripFrame=Transfer?NightMotion::Turn(A.Contact[PreviousGun],A.Contact[IncomingGrip],Reseat):A.Contact[Gun];
+            if(A.WideCuff)
+            {
+                // The slide passes the inside of a large cuff on reload.
+                // A pistol-to-stock exchange also crosses the heel of
+                // the hand. Roll around the palm without letting go.
+                float Cant=!Gun && FollowingReload?-.17f*Out.Mechanism.Y:0.f;
+                if(Transfer && (!IncomingGrip || !PreviousGun))
+                    Cant-=.36f*(4.f*Reseat*(1.f-Reseat));
+                if(Cant!=0.f)GripFrame=Quat(Point::UpVector,Cant)*GripFrame;
+            }
             Hand[K]=NightMotion::Turn(Out.PropRotation*GripFrame,Hand[K],Departure);
         }
         if(K && Broad>0 && Gun>=2 && A.Sleeve[1]>=0)
@@ -1303,10 +1366,14 @@ void FNightAnimator::Hands(const FNightRig& Rig,FNightFrame& Out,Quat Look,float
             // cuff rolls outside the magazine. The palm is the pivot.
             const auto Across=Out.PropRotation.GetRightVector();
             const Point PalmLine=Unit(Hand[K].RotateVector(Rig.Rest[A.Palm]-Rig.Rest[A.Wrist]));
-            const float Shield=Broad*.118f;
+            // Roll an oversized sleeve outside the scope. Relax the
+            // wrist before changing weapons so the angle fades with
+            // the old hold. The palm keeps its calibrated contact.
+            const float Guard=Gun==4 && Arms[0].WideCuff?.5f*(1.f-Ease(.05f,.83f,Release)):0.f;
+            const float Shield=Broad*(.118f+Guard);
             // While the other hand holds the shotgun grip the receiving
             // wrist passes under its base before the cell snaps home.
-            const float Under=Gun==3?Broad*.241f*Ease(.33f,.842f,Out.Mechanism.X):0.f;
+            const float Under=Gun==3?Broad*(Arms[0].WideCuff?.141f:.241f)*Ease(.33f,.842f,Out.Mechanism.X):0.f;
             const auto Spread=Across*Shield+Out.PropRotation.GetUpVector()*Under;
             Flex=Quat::FindBetweenNormals(PalmLine,Unit(PalmLine+Spread));
             Hand[K]=Flex*Hand[K];
@@ -1525,7 +1592,8 @@ void FNightAnimator::Hands(const FNightRig& Rig,FNightFrame& Out,Quat Look,float
         {
             // The magazine lies under the elbow of a very broad support
             // arm. Keep the palm fixed and open the angle to the forearm.
-            const float Open=Gun==3?.238f:Gun==2?.256f:.174f;
+            float Open=Gun==3?.238f:Gun==2?.256f:.174f;
+            if(Gun==3 && Arms[0].WideCuff)Open+=.31f*Release;
             Pole-=Out.PropRotation.GetRightVector()*(Open*Broad*Pole.Size());
         }
         Body.PointJoint(Rig,A.Shoulder,Look*Hold.Q[A.Shoulder],Out);
@@ -1616,7 +1684,11 @@ void FNightAnimator::Hands(const FNightRig& Rig,FNightFrame& Out,Quat Look,float
             // through that part of the draw, easing out with the grip.
             const float Cross=PreviousGun!=IncomingGrip?4.f*Reseat*(1.f-Reseat):0.f;
             const float Speed=7.68f+4.45f*Short+2.41f*Pocket+4.48f*Cross;
-            NextEaseArm=Rig.Stock.Relief(Rig,Body.P,Body.Q,Out,Gun,EaseArm,First?1.f:MotionStep*Speed,FitArm,NextPad);
+            // Wide mitts already have a fitted stock. On an overlong
+            // collar, alternating corrections on opposite faces of the
+            // buttplate can throw the shoulder several centimetres.
+            if(!A.WideCuff)
+                NextEaseArm=Rig.Stock.Relief(Rig,Body.P,Body.Q,Out,Gun,EaseArm,First?1.f:MotionStep*Speed,FitArm,NextPad);
         }
         GripResidual=FMath::Max(GripResidual,(Body.P[A.Palm]-Out.Prop-Goal[K]).Size());
     }
@@ -1960,6 +2032,11 @@ void FNightAnimator::UpperBody(const FNightRig& Rig,const FNightDrive& D,FNightF
             const float Low=1.f-Ease(.505f,.662f,Layer.PropScale);
             const float Arc=Gun==2?.485f:Gun==1?.127f:Gun==3?.139f:.238f;
             const float Swing=Low*Arc*EaseInOut(ReloadPhase,.173f,.248f);
+            // On a wide rigid mitt, let the rifle stock swing inside
+            // the right cuff as it comes off the shoulder. Use the same
+            // blend for interrupted reloads and the magazine return.
+            if(Gun==2 && Arms[0].WideCuff)
+                Layer.PropRotation=Layer.PropRotation*Quat(Point::UpVector,.21f*Amount);
             Layer.PropRotation=(Layer.PropRotation*Quat(Unit(Point(0,.72f,1)),Swing)).GetNormalized();
         }
         if(Amount>=.001f && Arms[1].IsBound && (Rig.IsHuman() || Rig.IsOctopus()) && Temp.PropScale>.01f)
