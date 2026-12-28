@@ -98,6 +98,8 @@ ssh -o BatchMode=yes sabin 'cd demoBuild/prompts-night && readlink forge'
 
 The studio uses a versioned worker under `~/demoBuild/prompts-night`. The `forge` link selects the revision for new requests. Jobs live under `jobs/<id>/`. Follow `state.json` for progress, `work.log` for the stage history and `film.log` and `solve.log` for motion diagnostics. Recorded takes and fit results remain on Sabin. The player receives a compact preview during production and the playable files at completion.
 
+The [queue retention policy](Online.md) keeps three successful source sets on Sabin across free and rapid. A settled job marked `.trimmed.json` has already released its source files. Its final package, portrait and verification records remain available. Only rerun a fit while the original source files still exist.
+
 ### Rechecking a rejected fit
 
 The operator can run `python3 -B Tools/Forge/restage.py JOB_ID --reuse-sculpts` inside a newer Sabin studio release to retry a character that failed during rigging. This command is limited to an unfilmed shape rejection from an earlier revision. It takes both job locks, checks the prompt identity, seed and plate order, verifies the original images and worker receipts, then verifies the mesh, textures and metadata. If any check fails the job stays in place. The old state, designs, logs and timeline remain under `studies/earlyREVISION/JOB_ID`. Keep that original timeline when reporting end-to-end time. A retry can skip the drawing and sculpting work.

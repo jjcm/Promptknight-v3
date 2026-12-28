@@ -30,7 +30,7 @@ class CancelTest(unittest.TestCase):
     def setUp(self):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root=Path(tmp.name)
+        self.root=Path(tmp.name).resolve()
         (self.root/"jobs").mkdir()
         folders=patch.multiple(poller, ROOT=self.root, SETTINGS=self.root)
         folders.start()

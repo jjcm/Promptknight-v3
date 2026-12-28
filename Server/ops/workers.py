@@ -77,6 +77,7 @@ def main(args):
         "command -v ffprobe; command -v ffmpeg; command -v systemd-run; "
         +" ".join(f"test ! -f {conf}/{lane}-claim.json;" for lane in lanes))
     scripts=ROOT/"Server/worker"
+    upload(home+"service/retention.py",(scripts/"retention.py").read_bytes())
     upload(home+"service/poller.py",(scripts/"poller.py").read_bytes())
     upload(".config/systemd/user/"+service+".service",(scripts/(service+".service")).read_bytes())
     if args.keep_credentials:

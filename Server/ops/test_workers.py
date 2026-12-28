@@ -28,7 +28,8 @@ class QueueRelease(unittest.TestCase):
             path.write_text(json.dumps(dict(key="k"*32, release=OLD, extra=lane)))
             path.chmod(0o600)
         (self.settings / "fal.key").write_text("test")
-        shutil.copy(workers.ROOT / "Server/worker/poller.py", self.home)
+        for script in ("poller.py", "retention.py"):
+            shutil.copy(workers.ROOT / "Server/worker" / script, self.home)
         # Give the shell check a PATH containing only these fixtures.
         self.running = OLD
         self.fake("seq", "echo 30")

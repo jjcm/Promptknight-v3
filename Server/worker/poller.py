@@ -1,12 +1,19 @@
 """Outbound-only PromptKnight GPU worker. No inbound Sabin ports or arbitrary commands."""
 from pathlib import Path
 import base64,fcntl,hashlib,json,os,re,signal,subprocess,sys,threading,time
+import shutil
 import requests
+
+# The service starts with python -I. Import the checked sibling only.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import retention
 
 ROOT=Path.home()/"demoBuild/prompts-night"
 SETTINGS=Path.home()/".config/promptknight"
 KEY=re.compile("p[0-9a-f]{32}")
 LANES=("free","rapid")
+# Leave room above Forge's 22 GiB safety floor for both lanes' intermediate files.
+ADMISSION_SPACE=25<<30
 
 class LeaseExpired(Exception):
     pass
@@ -60,6 +67,30 @@ class Worker:
         self.origin="https://promptknight.fun/v1/worker/"
         self.child=None
         self.stopping=threading.Event()
+        self.short_of_space=False
+        self.next_trim=0.
+
+    def trim(self,now=False):
+        # Local housekeeping is independent of upload, refunds and leases.
+        # Missed locks and interrupted sweeps are retried on an idle poll.
+        if self.journal.exists() or self.stopping.is_set():return
+        if not now and time.monotonic()<self.next_trim:return
+        self.next_trim=time.monotonic()+600.
+        try:
+            stats=retention.sweep(ROOT,SETTINGS)
+            if stats["trimmed"] or stats["deferred"]:
+                print(self.lane,"generation history",stats,flush=True)
+            if stats["deferred"]:self.next_trim=time.monotonic()+30.
+        except retention.RECOVERABLE as exc:
+            print(self.lane,"generation cleanup deferred",type(exc).__name__,flush=True)
+            self.next_trim=time.monotonic()+30.
+
+    def room(self):
+        low=shutil.disk_usage(ROOT/"jobs").free < ADMISSION_SPACE
+        if low!=self.short_of_space:
+            print(self.lane,"waiting for disk space" if low else "storage available",flush=True)
+            self.short_of_space=low
+        return not low
 
     def stop(self,*_):
         # A service restart ends the poller only. The scoped renderer owns
@@ -127,11 +158,14 @@ class Worker:
             # lock acquisition. Never restart an already exported package.
             state=work/"state.json"
             if state.is_file() and read(state)["stage"] in ("ready","failed","canceled"):return
-            if self.stopping.is_set():return
+            if self.stopping.is_set() or not self.room():return
             env=dict(os.environ)
             for key in ('NIGHT_CAMERA_LOCAL_STUDY','NIGHT_CAMERA_STATIONS','NIGHT_IMPORTED_PLATES','FAL_KEY',
                         'NIGHT_FREE_WORKER','NIGHT_RAPID','NIGHT_FAL_OPERATOR','PYTHONPATH'):
                 env.pop(key,None)
+            # Only after all recordings and detections are sealed can another
+            # lane use the GPU while this job checks and packs its CPU output.
+            env['NIGHT_CPU_FINISH']='1'
             if self.lane=='rapid':env.update(NIGHT_RAPID='1',NIGHT_FAL_OPERATOR='worker')
             else:env.update(NIGHT_FREE_WORKER='1')
             command=[sys.executable,"-I","-B","-u",entry,str(lock.fileno())]
@@ -192,6 +226,7 @@ class Worker:
                 break
             if stage=="canceled":raise RuntimeError("Canceled request returned by server")
             if self.child is not None:self.child.poll()
+            waiting=False
             with (work/"run.lock").open("a") as lock:
                 try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
                 except BlockingIOError:pass
@@ -200,7 +235,15 @@ class Worker:
                     # releases its lock. An absent process alone is never
                     # evidence of a bad prompt or a reason for a refund.
                     if state.exists() and read(state)["stage"] in ("ready","failed"):continue
-                    raise Paused("Resume interrupted production")
+                    if self.room():raise Paused("Resume interrupted production")
+                    waiting=True
+            if waiting:
+                # Preserve an existing lease and allow an explicit cancellation.
+                # The terminal paths above must still upload and clean up.
+                self.call("tick",json=dict(**lease,state="working",progress=min(.999,max(0,info.get("fraction",0))),
+                          seconds=0,step="queue",message="Waiting for studio space"))
+                self.stopping.wait(15)
+                continue
             seconds=info.get("seconds",0)
             if state.exists() and seconds:seconds=max(30,int(seconds-(time.time()-state.stat().st_mtime)))
             self.call("tick",json=dict(**lease,state="working",progress=min(.999,max(0,info.get("fraction",0))),
@@ -225,8 +268,10 @@ class Worker:
         work=ROOT/"jobs"/key
         if work.is_symlink():raise RuntimeError("Unexpected job directory")
         (work/"reference.jpg").unlink(missing_ok=True)
+        if work.is_dir():retention.acknowledged(work)
         self.journal.unlink(missing_ok=True)
         print(self.lane,"settled",flush=True)
+        self.trim(now=True)
 
     def cancel(self,key):
         if self.lane!="free" or not KEY.fullmatch(key) or read(self.journal)["id"]!=key:
@@ -253,9 +298,11 @@ class Worker:
                     raise RuntimeError("Render still stopping")
                 safe_json(work/"state.json",dict(stage="canceled",message="Request canceled.",fraction=0))
                 (work/"reference.jpg").unlink(missing_ok=True)
+                retention.acknowledged(work)
             if self.child is not None:self.child.poll()
         self.journal.unlink(missing_ok=True)
         print("free cancellation confirmed",flush=True)
+        self.trim(now=True)
 
     def cycle(self):
         try:
@@ -267,6 +314,9 @@ class Worker:
     def claim(self):
         if self.stopping.is_set():return 0
         body=read(self.journal) if self.journal.is_file() else {}
+        # A new lease starts a delivery clock. Leave queued requests on the
+        # server in FIFO order until the studio can safely accept more work.
+        if not body and not self.room():return 15
         record=self.call("claim",json=body)
         if record["job"]:
             self.process(record["job"])
@@ -281,6 +331,7 @@ class Worker:
         backoff=3
         while not self.stopping.is_set():
             try:
+                self.trim()
                 delay=self.cycle()
                 backoff=3
             except LeaseExpired:

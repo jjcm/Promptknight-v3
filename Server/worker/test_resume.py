@@ -20,7 +20,7 @@ class RestartTest(unittest.TestCase):
     def setUp(self):
         folder=tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.root=Path(folder.name)
+        self.root=Path(folder.name).resolve()
         (self.root/"jobs").mkdir()
         paths=patch.multiple(poller,ROOT=self.root,SETTINGS=self.root)
         paths.start()
@@ -33,6 +33,60 @@ class RestartTest(unittest.TestCase):
         self.work=self.root/"jobs"/self.request["id"]
         self.ticket={k:self.request[k] for k in ("id","lease")}
         self.w=poller.Worker("free",self.cfg)
+        space=patch.object(poller.shutil,"disk_usage")
+        self.space=space.start()
+        self.space.return_value.free=poller.ADMISSION_SPACE
+        self.addCleanup(space.stop)
+
+    def test_queue_keeps_position_until_there_is_room(self):
+        for lane in poller.LANES:
+            with self.subTest(lane=lane):
+                w=poller.Worker(lane,self.cfg)
+                with patch.object(w,"call",return_value=dict(job=None,poll=12)) as call:
+                    self.space.return_value.free=poller.ADMISSION_SPACE-1
+                    self.assertEqual(w.cycle(),15)
+                    self.assertEqual(w.cycle(),15)
+                    call.assert_not_called()
+                    self.assertFalse(w.journal.exists())
+                    self.space.return_value.free=poller.ADMISSION_SPACE
+                    self.assertEqual(w.cycle(),12)
+                    call.assert_called_once_with("claim",json={})
+
+    def test_unlaunched_claim_renews_then_resumes_when_space_returns(self):
+        self.space.return_value.free=21<<30
+        poller.safe_json(self.w.journal,self.ticket)
+        self.work.mkdir()
+        poller.safe_json(self.work/"state.json",dict(stage="track",fraction=.72))
+        def heartbeat(action,json):
+            if action=="claim":
+                self.assertEqual(json,self.ticket)
+                return dict(job=self.request)
+            self.assertEqual(action,"tick")
+            self.assertEqual((json["state"],json["progress"],json["seconds"]),("working",.72,0))
+            self.assertEqual(json["message"],"Waiting for studio space")
+            self.space.return_value.free=poller.ADMISSION_SPACE
+        self.w.call=heartbeat
+        with patch.object(subprocess,"Popen") as start,patch.object(self.w.stopping,"wait") as wait:
+            with self.assertRaises(poller.Paused):self.w.cycle()
+            start.assert_not_called()
+            wait.assert_called_once_with(15)
+            self.assertEqual(poller.read(self.w.journal),self.ticket)
+            self.w.submit(self.request)
+            start.assert_called_once()
+
+    def test_active_worker_keeps_its_progress_even_when_space_drops(self):
+        self.space.return_value.free=21<<30
+        self.work.mkdir()
+        poller.safe_json(self.work/"state.json",dict(stage="video",fraction=.67,message="Filming"))
+        def heartbeat(action,json):
+            self.assertEqual(action,"tick")
+            self.assertEqual((json["step"],json["progress"],json["message"]),("video",.67,"Filming"))
+            self.w.stop()
+        self.w.call=heartbeat
+        with (self.work/"run.lock").open("a") as f, patch.object(subprocess,"Popen") as start:
+            fcntl.flock(f,fcntl.LOCK_EX)
+            self.w.process(self.request)
+            start.assert_not_called()
 
     def test_interrupts_before_and_after_claim(self):
         with patch.object(self.w,"call") as call:
@@ -115,6 +169,7 @@ class RestartTest(unittest.TestCase):
             self.assertEqual(json,self.ticket)
             return dict(job=None,settled=key,poll=0)
         after.call=replay
+        self.space.return_value.free=21<<30
         self.assertEqual(after.cycle(),0)
         self.assertFalse(ref.exists() or self.w.journal.exists())
 
@@ -148,6 +203,7 @@ from pathlib import Path
 sys.path.insert(0,{str(Path(__file__).resolve().parent)!r})
 import poller
 poller.ROOT=poller.SETTINGS=Path(__file__).resolve().parent
+poller.ADMISSION_SPACE=0  # A few bytes of synthetic markers, even on small test volumes.
 worker=poller.Worker({lane!r},{self.cfg!r})
 request={request!r}
 def call(action,json):
@@ -167,6 +223,7 @@ import os,time,sys
 assert os.path.samestat(os.fstat(int(sys.argv[1])),Path("run.lock").stat())
 assert ("NIGHT_RAPID" in os.environ)!=("NIGHT_FREE_WORKER" in os.environ)
 assert "FAL_KEY" not in os.environ
+assert os.environ["NIGHT_CPU_FINISH"]=="1"
 with Path("starts").open("a") as out:out.write(str(os.getpid())+"\\n")
 Path("state.partial").write_text('{"stage":"track","fraction":0.67}')
 Path("state.partial").replace("state.json")
