@@ -64,6 +64,25 @@ class Direct(unittest.TestCase):
                 self.assertEqual(json.loads((self.base/f'delta-{platform}-{v[i]}.json').read_bytes()),history[i])
             self.assertEqual(json.loads(target.read_bytes()),index)
 
+    def test_eight_steps_and_limit(self):
+        platform='linux'
+        versions=[f"0.7.{n}" for n in range(10)]
+        release=dict(bytes=3000,version=versions[8],sha256='f'*64)
+        (self.base/'release-linux.json').write_text(json.dumps(release))
+        def record(i,j):
+            details=dict(platform=platform,format="PromptKnight/delta-1",base=f"{i:064x}",
+                         target=f"{j:064x}",installed=801,notarized=False,
+                         sha256=f"{32*i+j:064x}",**{"from":versions[i],"to":versions[j],"bytes":100})
+            return dict(release=details,signature='Z'*86+'==')
+        for i in range(8):
+            data=json.dumps(record(i,i+1))
+            (self.base/f'delta-linux-{versions[i]}.json').write_text(data)
+            (self.output/f'PromptKnight-linux-{versions[i]}-to-{versions[i+1]}.pkd.json').write_text(data)
+        history=direct.records(platform,versions[:9])
+        direct.promote(record(0,8),history,release)
+        self.assertEqual(json.loads((self.base/'direct-linux-0.7.0-to-0.7.8.json').read_bytes()),record(0,8))
+        with self.assertRaises(ValueError):direct.records(platform,versions)
+
     def test_invalid_routes(self):
         for args in [('mac',['0.7.0','0.7.2']),('linux',['0.7.0','0.7.0','0.7.3']),
                      ('mac',['0.7.1','0.7.0','0.7.2']),('linux',['../u','0.7.1','0.7.4']),

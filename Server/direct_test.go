@@ -31,7 +31,10 @@ func TestDirectDelivery(t *testing.T) {
 				}
 			}
 			version := func(i int) string { return fmt.Sprintf("0.7.%d", i) }
-			trees := []string{t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()}
+			trees := make([]string, pkpatch.MaxSteps+2)
+			for i := range trees {
+				trees[i] = t.TempDir()
+			}
 			for i, name := range trees {
 				content := bytes.Repeat([]byte("old game and assets"), 4096)
 				content[len(content)/2] += byte(i * i)
@@ -163,8 +166,25 @@ func TestDirectDelivery(t *testing.T) {
 			place(all, []byte("not signed"))
 			object(three, 404)
 			step(direct)
+			// Old clients need one verified update past the fourth release.
+			// Check the entire supported history and the first release beyond
+			// the bound. The server can still offer a shorter, valid prefix.
+			var last pkpatch.Manifest
+			for next := 4; next < len(trees); next++ {
+				add(next-1, next)
+				candidate := add(0, next)
+				point(next)
+				if next <= pkpatch.MaxSteps {
+					last = candidate
+				} else {
+					object(candidate, http.StatusNotFound)
+				}
+				step(last)
+				object(direct, http.StatusOK)
+			}
 			place(two, nil)
 			step(one)
+			object(last, http.StatusNotFound)
 		})
 	}
 }

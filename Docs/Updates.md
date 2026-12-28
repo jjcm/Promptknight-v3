@@ -113,7 +113,7 @@ Once the normal route is public, list its versions in order. Keep both endpoint 
 .venv/bin/python Server/ops/direct.py publish mac 0.7.0 0.7.1 0.7.2
 ```
 
-Supply the absolute path to the old installation as `BEFORE` and the signed local .pkd as `PATCH`. Leave the .json sidecar beside it. The builder and the service verify two to four adjacent signatures, matching installed trees at every step, distribution status and a smaller download. The service keeps the historical steps and can still serve an earlier patch by its signed digest during a promotion. A missing or invalid shortcut falls back to the best verified route.
+Supply the absolute path to the old installation as `BEFORE` and the signed local .pkd as `PATCH`. Leave the .json sidecar beside it. The builder and the service verify two to eight adjacent signatures, matching installed trees at every step, distribution status and a smaller download. The service keeps the historical steps and can still serve an earlier patch by its signed digest during a promotion. A missing or invalid shortcut falls back to the best verified route. A client farther behind can install the newest verified patch within this window and check again from there.
 
 `Server/ops/deploy.py service` deploys the companion binary independently of the web files and settings. This mode requires a healthy previous service. It uses a local HTTPS request to distinguish the proxy's HTTP connection from a busy relay, aborts when unable to establish a quiet interval and restores the previous binary if startup fails. This is a point-in-time check. Use a quiet deployment window since parties are held in memory.
 

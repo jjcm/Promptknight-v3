@@ -2,7 +2,7 @@ package pkpatch
 
 // MaxSteps bounds both the release history examined on a request and the
 // number of additional archives the publisher needs to keep at hand.
-const MaxSteps = 4
+const MaxSteps = 8
 
 // Shortens compares a candidate with the authenticated adjacent releases.
 // Both endpoints must be byte-identical installations, including executable

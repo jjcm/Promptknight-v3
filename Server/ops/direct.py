@@ -16,10 +16,13 @@ import shlex
 
 import publish
 
+# Keep in sync with pkpatch.MaxSteps. Both the builder and server verify the chain.
+MAX_STEPS = 8
+
 
 def records(platform, versions):
-    if platform not in ('mac','linux') or not 3<=len(versions)<=5:
-        raise ValueError("Choose one platform and two to four consecutive updates")
+    if platform not in ('mac','linux') or not 3<=len(versions)<=MAX_STEPS+1:
+        raise ValueError("Choose one platform and two to eight consecutive updates")
     for a,b in pairwise(versions):
         publish.check(publish.version_tuple(a)<publish.version_tuple(b),"Expected increasing versions")
     receipt=[]
@@ -44,10 +47,10 @@ def archive(platform, version):
 def promote(index,receipt,release):
     # This transaction cannot advance the release pointer or replace an
     # ordinary step. Refuse to attach an incomplete or stale route.
-    script=r"""
+    script=f"MAX_STEPS={MAX_STEPS}\n"+r"""
 import json,os,pathlib,re,sys,tempfile
 record,steps,release=json.load(sys.stdin)
-assert len(steps) in (2,3,4)
+assert 2<=len(steps)<=MAX_STEPS
 v=record["release"]
 assert set(record)=={'release','signature'} and re.fullmatch(r'[A-Za-z0-9+/]{86}==',record['signature'])
 assert v['format']=='PromptKnight/delta-1' and type(v['bytes']) is int and 0 < v['bytes'] <= 12 << 30
