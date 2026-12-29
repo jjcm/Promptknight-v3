@@ -172,6 +172,8 @@ Each entry is the median of the three slowest frames, one per launch. All 13 fra
 
 Across all six launches, **none of 33,422 frames after the map exceeded 50 ms**. The longer approach frame with the cache retained was visible in all three pairs. The 99th percentile during the first 15 seconds of combat was 11.75 ms at the median in both groups.
 
+[Three more pairs after the Linux focus fix](../Proof/Validation/Timing/GPU/ShippingRetest.json) produced a similar result. The median peak during preparation and selection was 164.91 ms on fresh profiles and 33.02 ms with the driver cache retained. All 11 frames over 50 ms occurred before the glide on fresh profiles. Among the next 33,190 frames, 12 exceeded 25 ms and the longest took 46.02 ms. These repeats used the same route. The game window stayed active throughout.
+
 [Watch Paw Bell land at Tea Terraces](../Proof/TeaTerraces.mp4) or [view Kiko on the snow line](../Proof/Validation/Timing/GPU/TeaTerraces.png). The clip runs for 18 seconds at 60 FPS without sound. Both captures came from separate matches so recording them didn't affect these measurements.
 
 To repeat on an NVIDIA Linux desktop with user namespaces enabled, install Bubblewrap, Xvfb, xauth, xdotool, Python 3 with Pillow and Node.js. Set `PLAYER` to the extracted folder containing `PromptKnight.sh`. The test runs on a private display without access to the network or your player profile. Use new folders for every run. The last command accepts more pairs of cold and warm files in launch order.
@@ -200,6 +202,40 @@ To repeat, use the same Linux test setup as above, plus `xmessage` and libXdamag
 ```sh
 bash Tools/Network/linux_drop.sh "$PLAYER" Saved/focus-60 focus 60
 python3 -B Tools/Network/linux_focus.py Saved/focus-60/focus.json
+```
+
+### Playing alongside an older lobby
+
+[Compare the nine drops](../Proof/FramePacing.html#overlap) or [check the frame counts and lobby redraws](../Proof/Validation/Timing/GPU/TwoGamesLinux.json). All nine matches used the 0.7.9 Linux download. The three solo controls are the warm runs from the repeat test. Each pair of extra matches inherited the same NVIDIA cache as that group’s control. Frame rates cover the glide through 30 seconds on foot, with a 120 FPS limit.
+
+| Background game | Group 1 | Group 2 | Group 3 | Median FPS | Worst frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| None | 115.48 | 116.36 | 117.32 | 116.36 | 43.88 ms |
+| 0.7.8 lobby | 97.97 | 98.26 | 97.68 | 97.97 | 49.99 ms |
+| 0.7.9 lobby | 115.94 | 116.07 | 112.41 | 115.94 | 44.15 ms |
+
+The older lobby cost about **18 FPS** on this machine. With the new lobby open, the median was within half a frame per second of running alone. Across the 47,307 frames in these windows, 13 took longer than 25 ms and none exceeded 50 ms. An inactive 0.7.8 copy still runs at its old rate, so close that copy after updating.
+
+The old lobby drew 116.38 FPS and the revised lobby drew 14.97 FPS at the median, measured across the second game's startup and play. Other changes between the two releases could contribute to the difference. The [Mac drive tests](../Proof/FramePacing.html#clients) isolated the effect of the cap in a single build. Both comparisons use a single GPU on each host. The Linux tests use the 1600 × 900 virtual desktop setup above. No two matches had to draw identical skins or weather.
+
+To repeat the test, put the two extracted releases in separate directories. Set `PLAYER` to 0.7.9 and `OLDER` to the previous player. Use the [Linux download setup](#the-linux-download) with `xmessage` and libXdamage. Run the following block once per group with a different unused path in `SET`. The paired test waits for the idle lobby to finish loading and lose keyboard focus before it starts the match on a second virtual display. Both games can use the same GPU.
+
+```sh
+SET=Saved/group1
+mkdir -m 700 "$SET"
+bash Tools/Network/linux_drop.sh "$PLAYER" "$SET/cold"
+bash Tools/Network/linux_drop.sh "$PLAYER" "$SET/alone" measure "$SET/cold"
+python3 -B Tools/Network/linux_overlap.py "$PLAYER" "$OLDER" "$SET/cold" "$SET/old"
+python3 -B Tools/Network/linux_overlap.py "$PLAYER" "$PLAYER" "$SET/cold" "$SET/new"
+```
+
+For the published measurements, we completed the solo runs first and swapped the order of the paired runs in group 2. Combine the three groups with the following command and pass the result to `frame_pacing.py` using `--overlap Saved/overlap.json`.
+
+```sh
+node Tools/Art/shipping.mjs --overlap \
+  Saved/group1/alone Saved/group1/old Saved/group1/new \
+  Saved/group2/alone Saved/group2/new Saved/group2/old \
+  Saved/group3/alone Saved/group3/old Saved/group3/new > Saved/overlap.json
 ```
 
 ### Windows under Wine

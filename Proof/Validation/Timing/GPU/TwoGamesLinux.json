@@ -1,0 +1,1399 @@
+{
+  "platform": "Linux Shipping",
+  "foreground": "0.7.9",
+  "resolution": [
+    1600,
+    900
+  ],
+  "cap": 120,
+  "hardware": "Ryzen 9 7950X3D and RTX PRO 6000 Blackwell",
+  "scope": "Active drops at Tea Terraces with 99 bots from the glider through 30 seconds on foot. Each group reuses one NVIDIA disk cache. Other settings and profiles are new. Each lobby uses a separate private virtual X11 display on the same GPU. Lobby samples span the second process start, preparation and play. Solo controls ran first. Weather, skins and bots can vary.",
+  "groups": [
+    {
+      "alone": [
+        {
+          "phase": "countdown",
+          "n": 1126,
+          "a": 4.2928,
+          "b": 14.1982,
+          "total": 9905.47,
+          "p95": 11.25,
+          "p99": 21.75,
+          "peak": 28.467,
+          "at": 5.8531,
+          "slow": 5,
+          "late": 0,
+          "stall": 0
+        },
+        {
+          "phase": "drop",
+          "n": 1800,
+          "a": 14.1982,
+          "b": 29.2034,
+          "total": 15005.205,
+          "p95": 10.25,
+          "p99": 10.75,
+          "peak": 15.885,
+          "at": 14.3791,
+          "slow": 0,
+          "late": 0,
+          "stall": 0
+        },
+        {
+          "phase": "drop",
+          "n": 322,
+          "a": 29.2034,
+          "b": 32.0094,
+          "total": 2806.012,
+          "p95": 11,
+          "p99": 12,
+          "peak": 15.051,
+          "at": 29.2854,
+          "slow": 0,
+          "late": 0,
+          "stall": 0
+        },
+        {
+          "phase": "battle",
+          "n": 1692,
+          "a": 32.0094,
+          "b": 47.0135,
+          "total": 15004.103,
+          "p95": 10.75,
+          "p99": 12,
+          "peak": 33.357,
+          "at": 33.8766,
+          "slow": 1,
+          "late": 0,
+          "stall": 0
+        },
+        {
+          "phase": "battle",
+          "n": 1708,
+          "a": 47.0135,
+          "b": 62.0154,
+          "total": 15001.863,
+          "p95": 10,
+          "p99": 11,
+          "peak": 43.88,
+          "at": 56.0419,
+          "slow": 1,
+          "late": 0,
+          "stall": 0
+        }
+      ],
+      "together": [
+        {
+          "version": "0.7.8",
+          "lobbyFPS": 116.38,
+          "foreground": [
+            {
+              "phase": "countdown",
+              "n": 998,
+              "a": 4.5206,
+              "b": 15.0884,
+              "total": 10567.852,
+              "p95": 13.75,
+              "p99": 24,
+              "peak": 32.811,
+              "at": 6.6101,
+              "slow": 7,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "drop",
+              "n": 1660,
+              "a": 15.0884,
+              "b": 30.0885,
+              "total": 15000.067,
+              "p95": 12.25,
+              "p99": 13.75,
+              "peak": 24.157,
+              "at": 15.1126,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "drop",
+              "n": 241,
+              "a": 30.0885,
+              "b": 32.6994,
+              "total": 2610.904,
+              "p95": 14.5,
+              "p99": 15.75,
+              "peak": 16.42,
+              "at": 32.0847,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "battle",
+              "n": 1368,
+              "a": 32.6994,
+              "b": 47.7017,
+              "total": 15002.322,
+              "p95": 13.75,
+              "p99": 16,
+              "peak": 19.958,
+              "at": 35.4161,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "battle",
+              "n": 1396,
+              "a": 47.7017,
+              "b": 62.7056,
+              "total": 15003.874,
+              "p95": 13.25,
+              "p99": 14.75,
+              "peak": 49.991,
+              "at": 56.4505,
+              "slow": 1,
+              "late": 0,
+              "stall": 0
+            }
+          ],
+          "samples": [
+            {
+              "frames": 361,
+              "seconds": 3.00593,
+              "fps": 120.1
+            },
+            {
+              "frames": 291,
+              "seconds": 3.00445,
+              "fps": 96.86
+            },
+            {
+              "frames": 340,
+              "seconds": 3.00549,
+              "fps": 113.13
+            },
+            {
+              "frames": 357,
+              "seconds": 3.00513,
+              "fps": 118.8
+            },
+            {
+              "frames": 307,
+              "seconds": 3.00152,
+              "fps": 102.28
+            },
+            {
+              "frames": 296,
+              "seconds": 3.00725,
+              "fps": 98.43
+            },
+            {
+              "frames": 320,
+              "seconds": 3.00202,
+              "fps": 106.59
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00965,
+              "fps": 119.95
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00937,
+              "fps": 119.96
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00266,
+              "fps": 120.23
+            },
+            {
+              "frames": 362,
+              "seconds": 3.00946,
+              "fps": 120.29
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00964,
+              "fps": 119.95
+            },
+            {
+              "frames": 361,
+              "seconds": 3.01003,
+              "fps": 119.93
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00427,
+              "fps": 120.16
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00946,
+              "fps": 119.96
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00267,
+              "fps": 119.89
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00465,
+              "fps": 120.15
+            },
+            {
+              "frames": 361,
+              "seconds": 3.0091,
+              "fps": 119.97
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00992,
+              "fps": 119.6
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00734,
+              "fps": 120.04
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00732,
+              "fps": 120.04
+            },
+            {
+              "frames": 362,
+              "seconds": 3.00771,
+              "fps": 120.36
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00861,
+              "fps": 119.99
+            }
+          ]
+        },
+        {
+          "version": "0.7.9",
+          "lobbyFPS": 14.96,
+          "foreground": [
+            {
+              "phase": "countdown",
+              "n": 1140,
+              "a": 4.2356,
+              "b": 14.2723,
+              "total": 10036.682,
+              "p95": 11.25,
+              "p99": 21,
+              "peak": 28.744,
+              "at": 5.8704,
+              "slow": 6,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "drop",
+              "n": 1800,
+              "a": 14.2723,
+              "b": 29.2768,
+              "total": 15004.531,
+              "p95": 9.75,
+              "p99": 11,
+              "peak": 12.278,
+              "at": 14.4594,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "drop",
+              "n": 355,
+              "a": 29.2768,
+              "b": 32.3501,
+              "total": 3073.227,
+              "p95": 10.5,
+              "p99": 11.5,
+              "peak": 12.979,
+              "at": 32.0758,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "battle",
+              "n": 1684,
+              "a": 32.3501,
+              "b": 47.3528,
+              "total": 15002.793,
+              "p95": 11,
+              "p99": 12.5,
+              "peak": 22.475,
+              "at": 44.8194,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "battle",
+              "n": 1736,
+              "a": 47.3528,
+              "b": 62.3594,
+              "total": 15006.605,
+              "p95": 10.25,
+              "p99": 11.75,
+              "peak": 23.219,
+              "at": 54.137,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            }
+          ],
+          "samples": [
+            {
+              "frames": 45,
+              "seconds": 3.00002,
+              "fps": 15
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00849,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00249,
+              "fps": 14.99
+            },
+            {
+              "frames": 44,
+              "seconds": 3.00154,
+              "fps": 14.66
+            },
+            {
+              "frames": 44,
+              "seconds": 3.00013,
+              "fps": 14.67
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00468,
+              "fps": 14.98
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00863,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00834,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00739,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00462,
+              "fps": 14.98
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00655,
+              "fps": 14.97
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00861,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00239,
+              "fps": 14.99
+            },
+            {
+              "frames": 45,
+              "seconds": 3.0081,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00871,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00881,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00342,
+              "fps": 14.98
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00041,
+              "fps": 15
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00844,
+              "fps": 14.96
+            },
+            {
+              "frames": 46,
+              "seconds": 3.00873,
+              "fps": 15.29
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00981,
+              "fps": 14.95
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00175,
+              "fps": 14.99
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00287,
+              "fps": 14.99
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "alone": [
+        {
+          "phase": "countdown",
+          "n": 1124,
+          "a": 4.2802,
+          "b": 14.1668,
+          "total": 9886.667,
+          "p95": 11.5,
+          "p99": 20.75,
+          "peak": 33.016,
+          "at": 5.8175,
+          "slow": 6,
+          "late": 0,
+          "stall": 0
+        },
+        {
+          "phase": "drop",
+          "n": 1800,
+          "a": 14.1668,
+          "b": 29.1675,
+          "total": 15000.686,
+          "p95": 10.25,
+          "p99": 10.75,
+          "peak": 11.445,
+          "at": 23.6785,
+          "slow": 0,
+          "late": 0,
+          "stall": 0
+        },
+        {
+          "phase": "drop",
+          "n": 312,
+          "a": 29.1675,
+          "b": 31.8807,
+          "total": 2713.175,
+          "p95": 10.75,
+          "p99": 11.5,
+          "peak": 14.34,
+          "at": 29.2653,
+          "slow": 0,
+          "late": 0,
+          "stall": 0
+        },
+        {
+          "phase": "battle",
+          "n": 1732,
+          "a": 31.8807,
+          "b": 46.882,
+          "total": 15001.308,
+          "p95": 10.25,
+          "p99": 12,
+          "peak": 32.474,
+          "at": 33.915,
+          "slow": 2,
+          "late": 0,
+          "stall": 0
+        },
+        {
+          "phase": "battle",
+          "n": 1709,
+          "a": 46.882,
+          "b": 61.8884,
+          "total": 15006.314,
+          "p95": 10.25,
+          "p99": 11,
+          "peak": 23.958,
+          "at": 48.7545,
+          "slow": 0,
+          "late": 0,
+          "stall": 0
+        }
+      ],
+      "together": [
+        {
+          "version": "0.7.9",
+          "lobbyFPS": 14.97,
+          "foreground": [
+            {
+              "phase": "countdown",
+              "n": 1126,
+              "a": 4.2374,
+              "b": 14.1694,
+              "total": 9931.955,
+              "p95": 11.5,
+              "p99": 22,
+              "peak": 41.576,
+              "at": 5.7679,
+              "slow": 4,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "drop",
+              "n": 1800,
+              "a": 14.1694,
+              "b": 29.1717,
+              "total": 15002.363,
+              "p95": 9.25,
+              "p99": 10.25,
+              "peak": 12.442,
+              "at": 28.5333,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "drop",
+              "n": 359,
+              "a": 29.1717,
+              "b": 32.3132,
+              "total": 3141.532,
+              "p95": 11.25,
+              "p99": 12.5,
+              "peak": 13.212,
+              "at": 31.0729,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "battle",
+              "n": 1688,
+              "a": 32.3132,
+              "b": 47.3139,
+              "total": 15000.646,
+              "p95": 11,
+              "p99": 12.5,
+              "peak": 28.314,
+              "at": 32.6451,
+              "slow": 1,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "battle",
+              "n": 1742,
+              "a": 47.3139,
+              "b": 62.322,
+              "total": 15008.103,
+              "p95": 10.25,
+              "p99": 12,
+              "peak": 44.145,
+              "at": 53.2325,
+              "slow": 1,
+              "late": 0,
+              "stall": 0
+            }
+          ],
+          "samples": [
+            {
+              "frames": 45,
+              "seconds": 3.00803,
+              "fps": 14.96
+            },
+            {
+              "frames": 44,
+              "seconds": 3.00337,
+              "fps": 14.65
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00926,
+              "fps": 14.95
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00438,
+              "fps": 14.98
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00887,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00358,
+              "fps": 14.98
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00685,
+              "fps": 14.97
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00074,
+              "fps": 15
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00453,
+              "fps": 14.98
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00851,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00784,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00787,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00899,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00792,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00876,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00136,
+              "fps": 14.99
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00872,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00768,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00835,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00856,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00906,
+              "fps": 14.95
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00588,
+              "fps": 14.97
+            },
+            {
+              "frames": 46,
+              "seconds": 3.00854,
+              "fps": 15.29
+            }
+          ]
+        },
+        {
+          "version": "0.7.8",
+          "lobbyFPS": 116.32,
+          "foreground": [
+            {
+              "phase": "countdown",
+              "n": 1000,
+              "a": 4.2657,
+              "b": 14.8364,
+              "total": 10570.707,
+              "p95": 13.75,
+              "p99": 24.5,
+              "peak": 33.265,
+              "at": 5.9795,
+              "slow": 10,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "drop",
+              "n": 1663,
+              "a": 14.8364,
+              "b": 29.8409,
+              "total": 15004.477,
+              "p95": 12.75,
+              "p99": 13.75,
+              "peak": 14.804,
+              "at": 29.0984,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "drop",
+              "n": 252,
+              "a": 29.8409,
+              "b": 32.5011,
+              "total": 2660.216,
+              "p95": 13.5,
+              "p99": 15,
+              "peak": 16.509,
+              "at": 32.2315,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "battle",
+              "n": 1398,
+              "a": 32.5011,
+              "b": 47.5117,
+              "total": 15010.631,
+              "p95": 13.5,
+              "p99": 14.75,
+              "peak": 17.24,
+              "at": 35.2116,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "battle",
+              "n": 1372,
+              "a": 47.5117,
+              "b": 62.5143,
+              "total": 15002.573,
+              "p95": 13.5,
+              "p99": 14.5,
+              "peak": 25.736,
+              "at": 56.4417,
+              "slow": 1,
+              "late": 0,
+              "stall": 0
+            }
+          ],
+          "samples": [
+            {
+              "frames": 360,
+              "seconds": 3.00391,
+              "fps": 119.84
+            },
+            {
+              "frames": 295,
+              "seconds": 3.00414,
+              "fps": 98.2
+            },
+            {
+              "frames": 346,
+              "seconds": 3.00613,
+              "fps": 115.1
+            },
+            {
+              "frames": 347,
+              "seconds": 3.00692,
+              "fps": 115.4
+            },
+            {
+              "frames": 303,
+              "seconds": 3.00434,
+              "fps": 100.85
+            },
+            {
+              "frames": 292,
+              "seconds": 3.0067,
+              "fps": 97.12
+            },
+            {
+              "frames": 331,
+              "seconds": 3.00763,
+              "fps": 110.05
+            },
+            {
+              "frames": 359,
+              "seconds": 3.00019,
+              "fps": 119.66
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00963,
+              "fps": 119.95
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00126,
+              "fps": 119.95
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00922,
+              "fps": 119.96
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00831,
+              "fps": 120
+            },
+            {
+              "frames": 359,
+              "seconds": 3.0003,
+              "fps": 119.65
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00273,
+              "fps": 119.89
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00399,
+              "fps": 119.84
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00903,
+              "fps": 119.97
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00266,
+              "fps": 119.89
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00288,
+              "fps": 119.88
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00633,
+              "fps": 119.75
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00212,
+              "fps": 119.92
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00473,
+              "fps": 120.14
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00911,
+              "fps": 119.97
+            },
+            {
+              "frames": 362,
+              "seconds": 3.00935,
+              "fps": 120.29
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "alone": [
+        {
+          "phase": "countdown",
+          "n": 1131,
+          "a": 4.2815,
+          "b": 14.2469,
+          "total": 9965.438,
+          "p95": 11,
+          "p99": 20.25,
+          "peak": 39.108,
+          "at": 5.2255,
+          "slow": 6,
+          "late": 0,
+          "stall": 0
+        },
+        {
+          "phase": "drop",
+          "n": 1800,
+          "a": 14.2469,
+          "b": 29.249,
+          "total": 15002.075,
+          "p95": 10.25,
+          "p99": 10.75,
+          "peak": 11.89,
+          "at": 14.7593,
+          "slow": 0,
+          "late": 0,
+          "stall": 0
+        },
+        {
+          "phase": "drop",
+          "n": 346,
+          "a": 29.249,
+          "b": 32.2783,
+          "total": 3029.348,
+          "p95": 10.75,
+          "p99": 11.5,
+          "peak": 14.178,
+          "at": 29.4046,
+          "slow": 0,
+          "late": 0,
+          "stall": 0
+        },
+        {
+          "phase": "battle",
+          "n": 1727,
+          "a": 32.2783,
+          "b": 47.2828,
+          "total": 15004.468,
+          "p95": 10.25,
+          "p99": 11.75,
+          "peak": 30.943,
+          "at": 33.9778,
+          "slow": 2,
+          "late": 0,
+          "stall": 0
+        },
+        {
+          "phase": "battle",
+          "n": 1763,
+          "a": 47.2828,
+          "b": 62.2877,
+          "total": 15004.977,
+          "p95": 9.5,
+          "p99": 11.25,
+          "peak": 24.041,
+          "at": 58.553,
+          "slow": 0,
+          "late": 0,
+          "stall": 0
+        }
+      ],
+      "together": [
+        {
+          "version": "0.7.8",
+          "lobbyFPS": 117.2,
+          "foreground": [
+            {
+              "phase": "countdown",
+              "n": 1041,
+              "a": 4.4577,
+              "b": 14.8577,
+              "total": 10400.027,
+              "p95": 13,
+              "p99": 26,
+              "peak": 37.242,
+              "at": 5.6287,
+              "slow": 11,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "drop",
+              "n": 1704,
+              "a": 14.8577,
+              "b": 29.8606,
+              "total": 15002.923,
+              "p95": 11.75,
+              "p99": 13.25,
+              "peak": 14.774,
+              "at": 14.9557,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "drop",
+              "n": 276,
+              "a": 29.8606,
+              "b": 32.6203,
+              "total": 2759.723,
+              "p95": 13.5,
+              "p99": 14.25,
+              "peak": 17.36,
+              "at": 32.1695,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "battle",
+              "n": 1358,
+              "a": 32.6203,
+              "b": 47.6227,
+              "total": 15002.352,
+              "p95": 13.5,
+              "p99": 14.75,
+              "peak": 34.618,
+              "at": 32.7066,
+              "slow": 1,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "battle",
+              "n": 1330,
+              "a": 47.6227,
+              "b": 62.6457,
+              "total": 15023.028,
+              "p95": 13.5,
+              "p99": 14.5,
+              "peak": 24.368,
+              "at": 62.6457,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            }
+          ],
+          "samples": [
+            {
+              "frames": 361,
+              "seconds": 3.00405,
+              "fps": 120.17
+            },
+            {
+              "frames": 304,
+              "seconds": 3.0001,
+              "fps": 101.33
+            },
+            {
+              "frames": 341,
+              "seconds": 3.00785,
+              "fps": 113.37
+            },
+            {
+              "frames": 351,
+              "seconds": 3.00628,
+              "fps": 116.76
+            },
+            {
+              "frames": 314,
+              "seconds": 3.00727,
+              "fps": 104.41
+            },
+            {
+              "frames": 316,
+              "seconds": 3.00102,
+              "fps": 105.3
+            },
+            {
+              "frames": 343,
+              "seconds": 3.00886,
+              "fps": 114
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00528,
+              "fps": 119.79
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00099,
+              "fps": 119.96
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00322,
+              "fps": 119.87
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00848,
+              "fps": 119.99
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00937,
+              "fps": 119.96
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00256,
+              "fps": 119.9
+            },
+            {
+              "frames": 361,
+              "seconds": 3.0025,
+              "fps": 120.23
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00326,
+              "fps": 120.2
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00461,
+              "fps": 120.15
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00936,
+              "fps": 119.96
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00036,
+              "fps": 119.99
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00582,
+              "fps": 120.1
+            },
+            {
+              "frames": 360,
+              "seconds": 3.00977,
+              "fps": 119.61
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00988,
+              "fps": 119.94
+            },
+            {
+              "frames": 361,
+              "seconds": 3.00231,
+              "fps": 120.24
+            },
+            {
+              "frames": 362,
+              "seconds": 3.00798,
+              "fps": 120.35
+            }
+          ]
+        },
+        {
+          "version": "0.7.9",
+          "lobbyFPS": 15.01,
+          "foreground": [
+            {
+              "phase": "countdown",
+              "n": 1135,
+              "a": 4.2248,
+              "b": 14.242,
+              "total": 10017.127,
+              "p95": 11.25,
+              "p99": 21.75,
+              "peak": 32.192,
+              "at": 4.6655,
+              "slow": 6,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "drop",
+              "n": 1800,
+              "a": 14.242,
+              "b": 29.2498,
+              "total": 15007.831,
+              "p95": 9.75,
+              "p99": 11,
+              "peak": 12.37,
+              "at": 24.7096,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "drop",
+              "n": 355,
+              "a": 29.2498,
+              "b": 32.3886,
+              "total": 3138.818,
+              "p95": 11.5,
+              "p99": 13.25,
+              "peak": 14.424,
+              "at": 32.0382,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "battle",
+              "n": 1634,
+              "a": 32.3886,
+              "b": 47.3976,
+              "total": 15008.967,
+              "p95": 11.25,
+              "p99": 12.75,
+              "peak": 35.206,
+              "at": 32.6342,
+              "slow": 2,
+              "late": 0,
+              "stall": 0
+            },
+            {
+              "phase": "battle",
+              "n": 1625,
+              "a": 47.3976,
+              "b": 62.4052,
+              "total": 15007.628,
+              "p95": 11.25,
+              "p99": 12.75,
+              "peak": 23.072,
+              "at": 60.3097,
+              "slow": 0,
+              "late": 0,
+              "stall": 0
+            }
+          ],
+          "samples": [
+            {
+              "frames": 46,
+              "seconds": 3.00911,
+              "fps": 15.29
+            },
+            {
+              "frames": 45,
+              "seconds": 3.0002,
+              "fps": 15
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00659,
+              "fps": 14.97
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00359,
+              "fps": 14.98
+            },
+            {
+              "frames": 45,
+              "seconds": 3.0085,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00844,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.0083,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.0064,
+              "fps": 14.97
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00711,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00729,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00852,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00988,
+              "fps": 14.95
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00895,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00884,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00886,
+              "fps": 14.96
+            },
+            {
+              "frames": 46,
+              "seconds": 3.00178,
+              "fps": 15.32
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00918,
+              "fps": 14.95
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00875,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00872,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00873,
+              "fps": 14.96
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00891,
+              "fps": 14.96
+            },
+            {
+              "frames": 46,
+              "seconds": 3.00887,
+              "fps": 15.29
+            },
+            {
+              "frames": 45,
+              "seconds": 3.00588,
+              "fps": 14.97
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -185,6 +185,46 @@ def paired(base, report):
                 **series)
 
 
+def overlap_tests(source):
+    """Validate rates and keep only the displayed metrics, never the logs."""
+    if not source:
+        return []
+    data = json.loads(source.read_text())
+    if (data['platform'] != 'Linux Shipping' or data['foreground'] != '0.7.9'
+            or data['resolution'] != [1600, 900] or data['cap'] != 120 or len(data['groups']) != 3):
+        raise ValueError('Unexpected concurrent player trials')
+
+    def summary(rows, lobby=None):
+        if [r['phase'] for r in rows] != ['countdown', 'drop', 'drop', 'battle', 'battle']:
+            raise ValueError('Incomplete concurrent player test')
+        for r in rows:
+            if (type(r['n']) is not int or type(r['late']) is not int or not 0 <= r['late'] <= r['n']
+                    or not 0 < r['peak'] <= r['total'] or r['n'] <= 0):
+                raise ValueError('Invalid frames')
+        play = rows[1:]
+        frames = sum(r['n'] for r in play)
+        ms = sum(r['total'] for r in play)
+        out = dict(fps=frames * 1000 / ms, peak=max(r['peak'] for r in play),
+                   frames=frames, late=sum(r['late'] for r in play))
+        if lobby:
+            samples = lobby['samples']
+            elapsed = sum(r['seconds'] for r in samples)
+            if elapsed * 1000 < ms + rows[0]['total']:
+                raise ValueError('Short lobby measurement')
+            out['idle'] = sum(r['frames'] for r in samples) / elapsed
+            if not 0 < out['idle'] <= 122 or abs(lobby['lobbyFPS'] - out['idle']) > .0051:
+                raise ValueError('Inconsistent lobby rate')
+        return out
+
+    groups = []
+    for group in data['groups']:
+        pair = sorted(group['together'], key=lambda r: r['version'])
+        if [r['version'] for r in pair] != ['0.7.8', '0.7.9']:
+            raise ValueError('Expected one background lobby from each release')
+        groups.append([summary(group['alone'])] + [summary(r['foreground'], r) for r in pair])
+    return groups
+
+
 def focus_tests(source):
     if not source:
         return []
@@ -231,7 +271,7 @@ def shipping_pairs(source):
     return pairs
 
 
-def build(base, reports, drives, lighting, lobbies, runs, destination, summary, setup, starts, party=None, guests=None, travel=None, shipping=None, focus=None):
+def build(base, reports, drives, lighting, lobbies, runs, destination, summary, setup, starts, party=None, guests=None, travel=None, shipping=None, focus=None, overlap=None):
     checks = [paired(base, row) for source in reports for row in json.loads(source.read_text())]
     coast = json.loads(drives.read_text())
     views = json.loads(lighting.read_text())
@@ -260,7 +300,7 @@ def build(base, reports, drives, lighting, lobbies, runs, destination, summary, 
     visitors = party_pacing.compare(base.parent / "LiveGame", [p.split(":") for p in guests or []], visiting=True)
     changes = party_pacing.compare(base.parent / "LiveGame", [p.split(":") for p in travel or []], travel=True)
     tables = dict(pairs=checks, live=live, boarding=board, duos=duos, guests=visitors, travel=changes,
-                  shipping=shipping_pairs(shipping), focusTests=focus_tests(focus),
+                  shipping=shipping_pairs(shipping), focusTests=focus_tests(focus), overlap=overlap_tests(overlap),
                   setup=dict(original=original, candidate=candidate),
                   drives=[{side: row[side] for side in ("before", "after")} for row in coast],
                   optics=views["views"]["rgb_mae_255"], views=views["views"]["count"],
@@ -287,6 +327,7 @@ if __name__ == "__main__":
     cli.add_argument("--drives", type=Path, required=True)
     cli.add_argument("--lighting", type=Path, required=True)
     cli.add_argument("--setup", type=Path, required=True)
+    cli.add_argument("--overlap", type=Path, help="Solo matches with and without a second player in the lobby")
     cli.add_argument("--focus", type=Path, help="Paired Linux keyboard focus measurements")
     cli.add_argument("--shipping", type=Path, help="Paired Linux player runs from shipping.mjs")
     cli.add_argument("--boarding", type=Path, required=True)
@@ -298,4 +339,4 @@ if __name__ == "__main__":
     cli.add_argument("--out", type=Path, default=ROOT / "Proof/FramePacing.html")
     cli.add_argument("--summary", type=Path)
     opts = cli.parse_args()
-    build(opts.base, opts.pairs, opts.drives, opts.lighting, opts.lobbies, opts.live, opts.out, opts.summary, opts.setup, opts.boarding, opts.duo, opts.guest, opts.guest_travel, opts.shipping, opts.focus)
+    build(opts.base, opts.pairs, opts.drives, opts.lighting, opts.lobbies, opts.live, opts.out, opts.summary, opts.setup, opts.boarding, opts.duo, opts.guest, opts.guest_travel, opts.shipping, opts.focus, opts.overlap)

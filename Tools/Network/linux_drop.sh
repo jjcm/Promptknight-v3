@@ -8,7 +8,7 @@ ulimit -c 0
 game=$(realpath -e "${1:?Path to extracted PromptKnight}")
 out=$(realpath -m "${2:?New output directory}")
 mode=${3:-measure}
-[[ "$mode" == measure || "$mode" == photos || "$mode" == focus ]]
+[[ "$mode" == measure || "$mode" == photos || "$mode" == focus || "$mode" == idle ]]
 test -x "$game/PromptKnight.sh"
 program=$(dirname "$(realpath -e "$0")")/linux_drop.py
 icd=/usr/share/vulkan/icd.d/nvidia_icd.json

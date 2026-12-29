@@ -3,7 +3,7 @@ import {strict as assert} from 'node:assert'
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {intervals, report} from './shipping.mjs'
+import {intervals, overlap, report} from './shipping.mjs'
 
 function record(ms = 95, version = '0.7.9') {
   function at(t) {
@@ -66,4 +66,32 @@ test('requires independent, ordered pairs from the same release', t => {
   assert.throws(() => report([a,b,a,b]), /Duplicate/)
   writeFileSync(b, record(27, '0.7.8'))
   assert.throws(() => report([a,b]), /Cannot mix releases/)
+})
+
+test('compares the same release across two different lobbies and an offline control', t => {
+  const root = mkdtempSync(join(tmpdir(), 'night-overlap-'))
+  t.after(() => rmSync(root, {recursive:true, force:true}))
+  const dirs = ['alone','first','second'].map(s => join(root,s))
+  mkdirSync(dirs[0])
+  writeFileSync(join(dirs[0],'warm.txt'),record(28))
+  const background = (i, version, n = 24) => {
+    const fps = i===1 ? 120 : 15
+    const samples = Array.from({length:n},()=>({seconds:3,frames:fps*3,fps,private:'unused'}))
+    writeFileSync(join(dirs[i],'lobby','idle.json'),JSON.stringify({samples,version}))
+  }
+  for (const i of [1,2]) {
+    mkdirSync(join(dirs[i],'lobby'),{recursive:true})
+    mkdirSync(join(dirs[i],'match'))
+    writeFileSync(join(dirs[i],'match','warm.txt'),record(27+i*2))
+    background(i,i===1?'0.7.8':'0.7.9')
+  }
+  const first = overlap(dirs)
+  assert.equal(first.foreground,'0.7.9')
+  assert.deepEqual(first.groups[0].together.map(r=>r.lobbyFPS), [120,15])
+  assert.doesNotMatch(JSON.stringify(first), /unused|private|413072|night-overlap|\.txt/)
+  assert.throws(()=>overlap(dirs.concat(dirs)), /Duplicate/)
+  background(2,'0.7.9',5)
+  assert.throws(()=>overlap(dirs), /Short background/)
+  background(2,'0.7.8')
+  assert.throws(()=>overlap(dirs), /Compare/)
 })

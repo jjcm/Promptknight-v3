@@ -288,11 +288,36 @@ function switching({cap,before,after}){
  notes(['Keyboard first','Each launch opens the lobby, switches focus to a second window and switches back. Then the test clicks once. The mouse stays still until after the keyboard reading.'],
  ['During a match','The last switch happens while the player glides in a 100-fighter solo match. Each sample counts complete X11 window updates over three seconds, following a two-second settling period.'])
 }
+let gameMetric=0
+function overlapChart(){
+ const groups=data.overlap
+ selector('gameMetric','Active game measurement',['Average FPS','Worst frame'],gameMetric,k=>gameMetric=k)
+ linuxPlayer(120)
+ $('heading').textContent='Two games on Linux'
+ $('lead').textContent='The foreground game always runs 0.7.9. Compare the same drop at Tea Terraces alone, with the old lobby open, and with the new lobby open. All nine matches start with 100 fighters.'
+ const labels=['Alone','0.7.8 lobby','0.7.9 lobby'],palette=[3,0,1]
+ const field=gameMetric?'peak':'fps'
+ const rows=groups.map(g=>g.map(r=>r[field]))
+ const center=i=>median(rows.map(row=>row[i]))
+ const inactive=i=>fmt(median(groups.map(g=>g[i].idle)),1)
+ const units=gameMetric?'ms':'FPS'
+ const late=groups.flat().reduce((a,r)=>a+r.late,0)
+ const total=groups.flat().reduce((a,r)=>a+r.frames,0)
+ stats([labels[0],fmt(center(0)),units,'One game'],[labels[1],fmt(center(1)),units,'Lobby at '+inactive(1)+' FPS','before'],
+   [labels[2],fmt(center(2)),units,'Lobby at '+inactive(2)+' FPS','after'],['Over 50 ms',num(late),'','Of '+num(total)+' frames'])
+ $('key').innerHTML=labels.map((label,i)=>key(label,palette[i])).join('')
+ $('units').textContent=gameMetric?'Longest frame · ms · Lower is better':'Average FPS · Higher is better'
+ const max=Math.max(...rows.flat())
+ $('passlist').innerHTML=rows.map((g,i)=>'<span>Group '+(i+1)+'</span><div>'+g.map((n,k)=>bar(palette[k],n,max)).join('')+'</div>').join('')
+ notes(['Reading the numbers','The first three cards show medians. Each bar covers the glide and the first 30 seconds on foot. The lobby rate counts complete redraws over the other game’s launch and match.'],
+   ['Shared GPU','Each game has its own virtual display. A group shares one starting driver cache. The solo trials ran first. The lobby builds also differ in other ways. Skin draws, weather and bots can vary.'])
+}
 let group=0
 function lobbies(){
  const {drives,focus}=data.lobbies
  selector('group','Window focus test',[...drives.map(x=>'Mac · Drive '+x.single.seed),
-   ...data.focusTests.map(x=>'Linux · '+x.cap+' FPS')],group,k=>group=k)
+   ...data.focusTests.map(x=>'Linux · '+x.cap+' FPS'),...(data.overlap.length?['Linux · Two games']:[])],group,k=>group=k)
+ if(group===drives.length+data.focusTests.length)return overlapChart()
  if(group>=drives.length)return switching(data.focusTests[group-drives.length])
  const {single,overlap,limited}=drives[group]
  const normal=overlap.background_limit_fps, idle=limited.background_limit_fps
@@ -582,6 +607,7 @@ function jump(){
  if(page==='match' && data.live.length){mode=2;match=data.live.length-1}
  else if(numbered && Number(numbered[1])<=data.live.length){mode=2;match=Number(numbered[1])-1}
  else if(page==='focus' && data.focusTests.length){mode=3;group=data.lobbies.drives.length}
+ else if(page==='overlap' && data.overlap.length){mode=3;group=data.lobbies.drives.length+data.focusTests.length;gameMetric=0}
  else if(page==='clients')group=0
  else if(page==='duo' && data.duos.length){mode=5;runIn=data.boarding.length+1}
  else if(page==='guest' && data.guests.length){mode=5;runIn=data.boarding.length+1+(data.duos.length?data.duos.length+1:0)}

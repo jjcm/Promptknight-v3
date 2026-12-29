@@ -2,7 +2,7 @@
 // Keep test profile paths, process IDs, wall-clock times and user logs private.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { basename } from 'node:path'
+import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import readPacing from './read_pacing.js'
 
@@ -51,6 +51,45 @@ export function report(paths) {
     pairs}
 }
 
+export function overlap(paths) {
+  assert.ok(paths.length && paths.length % 3 === 0, 'Supply a solo warm launch and two paired tests per group')
+  const groups = [], launches = new Set()
+  let foreground
+  function active(dir) {
+    const {version, rows} = intervals(readFileSync(join(dir, 'warm.txt'), 'utf8'))
+    foreground ??= version
+    assert.equal(version, foreground, 'The active player must stay on the same build')
+    const signature = JSON.stringify(rows)
+    assert.ok(!launches.has(signature), 'Duplicate timing series')
+    launches.add(signature)
+    return rows
+  }
+  function shared(dir) {
+    const rows = active(join(dir, 'match'))
+    const idle = JSON.parse(readFileSync(join(dir, 'lobby', 'idle.json'), 'utf8'))
+    assert.match(idle.version, /^\d+\.\d+\.\d+$/)
+    let count = 0, elapsed = 0
+    const samples = idle.samples.map(({frames, seconds, fps}) => {
+      assert.ok(Number.isInteger(frames) && frames > 0 && Number.isFinite(seconds) && seconds >= 3 && seconds < 4)
+      assert.ok(Number.isFinite(fps) && Math.abs(frames / seconds - fps) <= .01, 'Invalid background FPS')
+      count += frames
+      elapsed += seconds
+      return {frames, seconds, fps}
+    })
+    assert.ok(elapsed * 1000 >= rows.reduce((sum,r)=>sum+r.total,0), 'Short background session')
+    return {version:idle.version, lobbyFPS:+(count / elapsed).toFixed(2), foreground:rows, samples}
+  }
+  for (let i=0; i<paths.length; i+=3) {
+    const alone = active(paths[i]), together = paths.slice(i+1,i+3).map(shared)
+    assert.ok(together.some(r=>r.version===foreground) && together.some(r=>r.version!==foreground),
+      'Compare a previous lobby with the current lobby')
+    groups.push({alone,together})
+  }
+  return {platform:'Linux Shipping', foreground, resolution:[1600,900], cap:120, groups}
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  console.log(JSON.stringify(report(process.argv.slice(2)), null, 2))
+  const paired = process.argv[2] === '--overlap'
+  const result = paired ? overlap(process.argv.slice(3)) : report(process.argv.slice(2))
+  console.log(JSON.stringify(result, null, 2))
 }

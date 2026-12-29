@@ -21,6 +21,8 @@ def verify(page, shot):
         page.locator('#chart').hover(position={'x': 45, 'y': 128})
         assert int(seek.input_value()) < int(seek.get_attribute('max'))
         page.mouse.move(0, 0)
+    elif page.locator('#gameMetric').is_visible():
+        assert page.locator('#passlist .bar').count() == 9  # 3 conditions × 3 driver caches
     else:
         assert page.locator('#passlist .bar').count() >= 10
     assert page.locator("nav [aria-pressed=true]").count() == 1
@@ -111,6 +113,13 @@ with sync_playwright() as ctx:
                         text = '99th percentile' if metric else 'Peak frame time'
                         expect(p.locator('#units')).to_contain_text(text)
                         verify(p, f"{k}-launch{metric}")
+                elif p.locator('#gameMetric').is_visible():
+                    expect(p.locator('#shipnote')).to_be_visible()
+                    for metric, field in [(1, 'peak'), (0, 'fps')]:
+                        p.locator('#gameMetric').select_option(index=metric)
+                        want = p.evaluate('field=>data.overlap.flat().map(r=>r[field].toFixed(2))', field)
+                        assert len(want) == 9 and p.locator('#passlist .bar b').all_text_contents() == want
+                        verify(p, f"{k}-{field}")
                 elif secondary and p.locator('#'+secondary).is_visible():
                     for trial in range(p.locator('#'+secondary+' option').count()):
                         p.locator('#'+secondary).select_option(index=trial)
@@ -121,6 +130,10 @@ with sync_playwright() as ctx:
         check_log(p,w)
         assert not errors,errors
         print(w, h, 'passed')
+    if p.evaluate("data.overlap.length"):
+        p.goto(Path('Proof/FramePacing.html').resolve().as_uri()+'#overlap')
+        expect(p.locator('#heading')).to_have_text('Two games on Linux')
+        expect(p.locator('#units')).to_contain_text('Average FPS')
     if p.evaluate("data.focusTests.length"):
         for slug, heading in [("focus", "Switching back on Linux"), ("clients", "Two clients")]:
             p.goto(Path('Proof/FramePacing.html').resolve().as_uri()+'#'+slug)

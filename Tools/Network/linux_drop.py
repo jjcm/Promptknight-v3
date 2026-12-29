@@ -90,9 +90,9 @@ def play(game, mode, limit):
 
     control("mousemove", "--window", win, 1430, 95)
     wait_for(game, 45, "Play Solo", ready)
-    if mode == "focus":
+    if mode in ("focus", "idle"):
         from linux_focus import focus_test
-        return focus_test(game, win, limit, control, wait_for, log_text, click)
+        return focus_test(game, win, limit, control, wait_for, log_text, click, idle=mode == "idle")
     sleep(2)
     if photos:
         grab().save("lobby.png")
@@ -146,7 +146,7 @@ def play(game, mode, limit):
 def main(mode, baseline):
     if (Path.cwd() != Path("/qa") or not os.environ.get("DISPLAY", "").startswith(":")
             or Path("/proc/net/dev").read_text().count(":") != 1
-            or mode not in ("measure", "photos", "focus")):
+            or mode not in ("measure", "photos", "focus", "idle")):
         raise RuntimeError("Use the isolated linux_drop.sh fixture")
     limit = 0
     if mode == "focus":
@@ -179,8 +179,8 @@ def main(mode, baseline):
                     game.kill()
                     game.wait()
     # Keep screenshots out of the performance comparison.
-    if mode == "focus":
-        Path("focus.json").write_text(summary)
+    if mode in ("focus", "idle"):
+        Path(mode + ".json").write_text(summary)
     else:
         Path(("photos" if mode == "photos" else baseline) + ".txt").write_text(summary)
     print(summary, end="")

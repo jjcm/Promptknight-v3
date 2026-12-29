@@ -6,6 +6,8 @@ its rows have arrived. A compositing desktop would need a different probe.
 """
 import ctypes as c
 import json
+import re
+from pathlib import Path
 import subprocess
 from time import monotonic, sleep
 
@@ -83,7 +85,7 @@ class Presents:
         return {"frames": frames, "seconds": round(elapsed, 5), "fps": round(frames / elapsed, 2)}
 
 
-def focus_test(game, win, rate, control, wait_for, log_text, click):
+def focus_test(game, win, rate, control, wait_for, log_text, click, idle=False):
     """Check keyboard return before any mouse input can reactivate Slate."""
     alt = subprocess.Popen(["xmessage", "-title", "PKFocusProbe", "-geometry", "106x40+0+0", "Focus test"],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -110,6 +112,26 @@ def focus_test(game, win, rate, control, wait_for, log_text, click):
 
     try:
         other = wait_for(alt, 8, "alternate window", window)
+        if idle:
+            # Let the island finish loading before switching away. Trigger
+            # the active game only after a full sample in the background.
+            sleep(8)
+            control("windowfocus", other)
+            sleep(3)
+            samples = []
+            stop = monotonic() + 166
+            while not Path("finish").exists():
+                if monotonic() >= stop:
+                    raise TimeoutError("No signal from the active game")
+                if game.poll() is not None or alt.poll() is not None or control("getwindowfocus", "-f") != other:
+                    raise ValueError("Lost idle lobby")
+                samples.append(meter.measure())
+                if len(samples) == 1:
+                    Path("ready").touch()
+            version, = re.findall(r"=== PromptKnight (\d+\.\d+\.\d+) Linux Shipping ", log_text())
+            if len(samples) < 2 or "phase=countdown" in log_text():
+                raise ValueError("Expected an idle lobby throughout")
+            return json.dumps(dict(version=version, samples=samples), indent=2) + "\n"
         # The lobby can accept input while the island is still assembling.
         # Let it spend ~720 frames on assembly, even at the 30 FPS setting.
         sleep(720 / result["cap"])
@@ -152,7 +174,6 @@ def validate(result, previous=False):
 
 if __name__ == "__main__":
     import sys
-    from pathlib import Path
     if not sys.argv[1:]:
         raise SystemExit("Supply the focus.json files from linux_drop.sh")
     for name in sys.argv[1:]:
