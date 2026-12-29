@@ -38,7 +38,6 @@ public:
     UPROPERTY(Replicated) float Available=0;
     uint16 Serial=0;
 private:
-    bool Landing(FVector& At) const;
     void Build();
     void UpdateLights(float Time);
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Pillar;

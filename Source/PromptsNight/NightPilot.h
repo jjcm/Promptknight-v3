@@ -99,6 +99,7 @@ public:
     ANightPilot();
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    virtual void PawnLeavingGame() override;
     virtual void PlayerTick(float Delta) override;
     virtual void UpdateHiddenComponents(const FVector& Location,TSet<FPrimitiveComponentId>& Hidden) override;
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;

@@ -1,4 +1,5 @@
 #include "NightPilot.h"
+#include "NightDiagnostics.h"
 #include "NightUpdate.h"
 #include "NightMode.h"
 #include "NightDestinations.h"
@@ -1030,6 +1031,11 @@ void ANightPilot::Invoke(FString Tag)
             if(DisplayOptions.Try())Popup(ENightPopup::Options);
         }
         else DisplayOptions.Pick(Tag);
+        return;
+    }
+    if(Tag==TEXT("logs") && Modal==ENightPopup::Options)
+    {
+        if(!NightDiagnostics::Reveal())Toast(TEXT("Couldn’t open the local log folder."));
         return;
     }
     if(Tag==TEXT("video") && Modal==ENightPopup::Options){Popup(ENightPopup::Video);return;}

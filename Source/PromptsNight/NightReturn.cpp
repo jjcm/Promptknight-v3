@@ -1,5 +1,6 @@
 #include "NightPilot.h"
 #include "NightMode.h"
+#include "NightDiagnostics.h"
 #include "NightFighter.h"
 #include "NightAmbulance.h"
 #include "NightBook.h"
@@ -88,7 +89,7 @@ bool ANightMode::ReturnPlayer(ANightFighter& Patient,ANightFighter& Medic,FVecto
        !Medic.Standing() || !Medic.Helping || !Patient.TokenRecovered || Patient.ScoreIssued || Patient.Place<=1 || Patient.Bot || Medic.Bot ||
        !Match || Match->Practice || Match->Phase!=ENightPhase::Battle || !Match->Squad(Patient.User,Medic.User))return false;
     FActorSpawnParameters Options;
-    Options.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
+    Options.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
     auto* NewBody=GetWorld()->SpawnActor<ANightFighter>(At,Face,Options);
     if(!NewBody)return false;
     // Start with a clean animation and movement state. Only the player,
@@ -97,15 +98,12 @@ bool ANightMode::ReturnPlayer(ANightFighter& Patient,ANightFighter& Medic,FVecto
     NewBody->Takedowns=Patient.Takedowns;
     NewBody->Performance=Patient.Performance;
     NewBody->Pilot=P;
-    NewBody->Staged=false;
-    NewBody->Gliding=false;
     NewBody->Shield=0;
     NewBody->Health=100;
     P->Possess(NewBody);
     if(P->Fighter()!=NewBody){NewBody->Destroy();return false;}
     P->SetControlRotation(Face);
-    NewBody->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
-    NewBody->ForceNetUpdate();
+    NewBody->LaunchFromSky();
     Fighters[Slot]=NewBody;
     if(TideDebt.IsValidIndex(Slot))TideDebt[Slot]=0;
     ++Match->Alive;
@@ -115,7 +113,8 @@ bool ANightMode::ReturnPlayer(ANightFighter& Patient,ANightFighter& Medic,FVecto
     Patient.Pilot=nullptr;
     Patient.Destroy();
     Match->ForceNetUpdate();
-    P->ClientSetLocation(At,Face);
+    NightDiagnostics::Event("ambulance redeploy",Slot,Match->Alive);
+    P->ClientSetLocation(NewBody->GetActorLocation(),Face);
     P->ClientReturned(Match->Match,NewBody);
     for(ANightFighter* F:Fighters)
         if(IsValid(F) && F->Pilot && F!=NewBody && Match->Squad(Medic.User,F->User))
@@ -139,5 +138,5 @@ void ANightPilot::ClientReturned_Implementation(const FString& Ticket,ANightFigh
     LookAt(Body);
     if(Body)GetWorld()->GetSubsystem<UNightFX>()->Burst(Body->GetActorLocation(),FVector::UpVector,34,0x78ffdf,338,5,.8f);
     GetWorld()->GetSubsystem<UNightSound>()->Play("GoldRise",.56f);
-    Toast(TEXT("Back in! Find a chest to rearm."),4.f);
+    Toast(TEXT("You’re back! Glide down and find a chest."),4.f);
 }

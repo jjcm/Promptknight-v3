@@ -146,7 +146,7 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
         Tunnel=MakeShared<FNightTunnel>();
         if(!Tunnel->Open(Slot,Seats.Num(),MatchId,Ticket))
         {
-            Failed(TEXT("Could not open the local game connection."));
+            Failed(Tunnel->Error.IsEmpty()?FString(TEXT("Could not open the local game connection.")):Tunnel->Error);
             return;
         }
         Ticket.Reset();

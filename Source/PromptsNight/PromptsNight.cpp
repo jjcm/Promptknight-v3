@@ -1,4 +1,5 @@
 #include "CoreMinimal.h"
+#include "NightDiagnostics.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/InputSettings.h"
 #include "GenericPlatform/GenericApplication.h"
@@ -11,6 +12,7 @@ public:
     virtual void StartupModule() override
     {
         FDefaultGameModuleImpl::StartupModule();
+        NightDiagnostics::Start();
         const TCHAR* Cmd=FCommandLine::Get();
         if(IsRunningCommandlet() || !FParse::Param(Cmd,TEXT("RenderOffscreen")))return;
 
@@ -42,6 +44,11 @@ public:
             if(FParse::Param(Cmd,TEXT("DeterministicAudio")))FApp::SetDeltaTime(FApp::GetFixedDeltaTime());
 #endif
         }
+    }
+    virtual void ShutdownModule() override
+    {
+        NightDiagnostics::Stop();
+        FDefaultGameModuleImpl::ShutdownModule();
     }
 };
 IMPLEMENT_PRIMARY_GAME_MODULE(FNightModule,PromptsNight,"PromptsNight");

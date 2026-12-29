@@ -166,7 +166,9 @@ namespace NightRules
         const double Drop=FMath::Max(0.,Down*Down/(2.*Gravity)-SpringCredit);
         const double Fraction=FMath::Clamp(Speed/Down,0.,FMath::Max(0.,N.Z));
         const double Impact=Drop*(.25+.75*Fraction*Fraction);
-        return Impact<=600.?0.f:float(FMath::Clamp((Impact-600.)/12.,1.,200.));
+        // Ignore the first eight metres. Above that threshold, the same
+        // impact costs half of its former damage, including very long falls.
+        return Impact<=800.+1.e-3?0.f:float(FMath::Min((Impact-600.)/24.,100.));
     }
     // Weapon IDs occupy 0–4. Keep the feed independent of pickup types.
     // 7–10 also appear in field traces recorded before vehicles could strike players.

@@ -1,4 +1,5 @@
 #include "NightMode.h"
+#include "NightDiagnostics.h"
 #include "NightToken.h"
 #include "NightProfiling.h"
 #if !UE_BUILD_SHIPPING
@@ -43,6 +44,15 @@ void ANightMode::BeginPlay()
     if(NightChecks::Enabled())
     {
         Reviewing=true;
+#if !UE_BUILD_SHIPPING && !WITH_EDITOR
+        const TCHAR* Command=FCommandLine::Get();
+        if(FParse::Param(Command,TEXT("NightSandbox")) && FParse::Param(Command,TEXT("NightDiagnosticFault")) &&
+           FParse::Param(Command,TEXT("unattended")) && FParse::Param(Command,TEXT("nullrhi")))
+        {
+            NightDiagnostics::Event("diagnostic rehearsal");
+            UE_LOG(LogTemp,Fatal,TEXT("PromptKnight offline diagnostic rehearsal."));
+        }
+#endif
         const bool OK=NightChecks::Wardrobe(GetWorld());
         if(OK){UE_LOG(LogTemp,Display,TEXT("Night check completed OK"));}
         else {UE_LOG(LogTemp,Error,TEXT("Night check failed"));}
@@ -106,6 +116,9 @@ void ANightMode::Logout(AController* Exiting)
     if(auto* P=Cast<ANightPilot>(Exiting))
     {
         if(Match && Match->OnIsland() && P->ActiveRound)Leave(P);
+        for(ANightFighter* F:Fighters)
+            if(IsValid(F) && F->Pilot==P)F->Pilot=nullptr;
+        NightDiagnostics::Event("pilot logout",Pilots.Num(),Match?Match->Alive:0);
         Pilots.Remove(P);
         if(Match && Match->Phase==ENightPhase::Countdown)
         {
@@ -437,6 +450,20 @@ void ANightMode::FormUp()
 void ANightMode::Drop()
 {
     if(Fighters.Num()!=Match->Field || Pilots.Num()>Fighters.Num())return;
+    // Do not attempt to possess a seat removed during the fly-in.
+    if(Fighters.ContainsByPredicate([](const auto& Seat){return !IsValid(Seat);}))
+    {
+        NightDiagnostics::Event("lineup interrupted",Fighters.Num(),Pilots.Num());
+        ClearIsland();
+        Match->Phase=Online?ENightPhase::Room:ENightPhase::Lobby;
+        for(ANightPilot* P:Pilots)if(IsValid(P))
+        {
+            P->IsReady=false;
+            P->ClientNotice(TEXT("The lineup changed. Please ready up again."));
+        }
+        Roster();
+        return;
+    }
     Match->Phase=ENightPhase::Drop;
     const auto Airfields=NightDestinations::Flights(Match->Seed,Match->Field==NightRules::SoloSize);
     const auto& Districts=NightDestinations::Districts();
@@ -549,7 +576,7 @@ void ANightMode::Death(ANightFighter* V,ANightFighter* Killer,int Cause,int Shot
     {
         ANightFighter* First=nullptr;
         LastSide=true;
-        for(ANightFighter* Other:Fighters)if(Other && Other->Alive())
+        for(ANightFighter* Other:Fighters)if(IsValid(Other) && Other->Alive())
         {
             if(!First)First=Other;
             else if(!First->SameSide(*Other,*Match)){LastSide=false;break;}
@@ -597,7 +624,7 @@ void ANightMode::Eliminate(ANightFighter* V,ANightFighter* Killer,int Cause,int 
     const bool Party=V->Pilot && V->Pilot->SquadId!=0;
     const bool Supported=Party && Fighters.ContainsByPredicate([&](const auto& Other)
     {
-        return Other && Other->Alive() && Match->Squad(Other->User,V->User);
+        return IsValid(Other) && Other->Alive() && Match->Squad(Other->User,V->User);
     });
     if(Supported && Cause!=NightRules::Departure)
     {
@@ -611,7 +638,7 @@ void ANightMode::Eliminate(ANightFighter* V,ANightFighter* Killer,int Cause,int 
     {
         Settle(V,V->Place,By);
         if(Party && !Supported)for(auto& Member:Fighters)
-            if(Member && !Member->ScoreIssued && !Member->Alive() && Match->Squad(V->User,Member->User))
+            if(IsValid(Member) && !Member->ScoreIssued && !Member->Alive() && Match->Squad(V->User,Member->User))
                 Settle(Member,V->Place,Member->DefeatedBy);
     }
 }
@@ -668,7 +695,7 @@ void ANightMode::End()
 #endif
     for(ANightFighter* F:Fighters)
     {
-        if(!F->Alive())continue;
+        if(!IsValid(F) || !F->Alive())continue;
         if(Match->Champion.IsEmpty())
         {
             Match->Champion=F->User;
@@ -680,7 +707,7 @@ void ANightMode::End()
         UE_LOG(LogTemp,Display,TEXT("Night champion %s with %d tags"),*F->Alias,F->Takedowns);
     }
     for(ANightFighter* F:Fighters)
-        if(F && F->Pilot && !F->ScoreIssued && Match->Squad(F->User,Match->Champion))
+        if(IsValid(F) && F->Pilot && !F->ScoreIssued && Match->Squad(F->User,Match->Champion))
             Settle(F,1,Match->ChampionName);
     Match->ForceNetUpdate();
 }
@@ -786,7 +813,11 @@ void ANightMode::Tick(float Dt)
         bool ReadyNow=Fighters.Num()==Match->Field;
         const float TerrainProgress=FNightBoarding::Land(*Match);
         double Progress=TerrainProgress+Fighters.Num();
-        for(const auto& F:Fighters)if(F && F->InFormation())Progress+=1.;
+        for(const auto& F:Fighters)
+        {
+            if(!IsValid(F))ReadyNow=false;
+            else if(F->InFormation())Progress+=1.;
+        }
         for(ANightPilot* P:Pilots)
         {
             ReadyNow&=P->Warmed==Match->Match;
@@ -823,7 +854,7 @@ void ANightMode::Tick(float Dt)
     if(Match->Phase==ENightPhase::Drop)
     {
         bool Landed=true;
-        for(ANightFighter* F:Fighters)if(F->Alive() && F->Gliding)Landed=false;
+        for(ANightFighter* F:Fighters)if(IsValid(F) && F->Alive() && F->Gliding)Landed=false;
         if((Landed && Match->Elapsed()>5.f) || Match->Elapsed()>24.f)
         {
             Match->Phase=ENightPhase::Battle;
@@ -838,7 +869,7 @@ void ANightMode::Tick(float Dt)
     if(Match->Phase!=ENightPhase::Battle)return;
     if(Match->Practice)
     {
-        if(!Pilots.IsEmpty() && !Fighters.IsEmpty())
+        if(!Pilots.IsEmpty() && !Fighters.IsEmpty() && IsValid(Pilots[0]) && IsValid(Fighters[0]))
         {
             auto* Hero=Fighters[0].Get();
             const FVector Pos=Hero->GetActorLocation();
@@ -868,7 +899,7 @@ void ANightMode::Tick(float Dt)
         for(int I=0;I<Fighters.Num();++I)
         {
             ANightFighter* F=Fighters[I];
-            if(!F->Alive())continue;
+            if(!IsValid(F) || !F->Alive())continue;
             const FVector P=F->GetActorLocation();
             const double Feet=P.Z-F->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
             const bool Drowned=Feet<-NightRules::WadeLimit || !NightRules::CanMark(FVector2D(P));
@@ -893,7 +924,7 @@ void ANightMode::Tick(float Dt)
         for(auto& Hit:Hits)
         {
             if(Match->Alive<=1)break;
-            Hit.Fighter->Hurt(Hit.Loss,nullptr,Hit.Cause);
+            if(IsValid(Hit.Fighter) && Hit.Fighter->Alive())Hit.Fighter->Hurt(Hit.Loss,nullptr,Hit.Cause);
         }
     }
 }

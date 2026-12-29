@@ -1,0 +1,92 @@
+{
+  "release": "0.7.8",
+  "protocol": 5,
+  "build": "Packaged Development",
+  "windows": "Wine on Linux",
+  "runs": [
+    {
+      "host": {
+        "platform": "Windows x86_64",
+        "sent": 2524,
+        "received": 1269,
+        "rank": 1
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "sent": 1269,
+          "received": 2501,
+          "rank": 1
+        }
+      ],
+      "receiptSHA256": "6b0aca166256234777c8e7bff3dc381461a9e726a202433d9bce8a433dee7e9c",
+      "mode": "rescue",
+      "blockedDoors": true,
+      "glider": true,
+      "rechargeSeconds": 59.98
+    },
+    {
+      "host": {
+        "platform": "Linux x86_64",
+        "sent": 2539,
+        "received": 1304,
+        "rank": 1
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "sent": 1304,
+          "received": 2515,
+          "rank": 1
+        }
+      ],
+      "receiptSHA256": "3852b549546621412cca6f63f7b7fd442623d4121849090b99cf42c64e63b05b",
+      "mode": "rescue",
+      "blockedDoors": true,
+      "glider": true,
+      "rechargeSeconds": 59.98
+    },
+    {
+      "host": {
+        "platform": "Mac arm64",
+        "sent": 782,
+        "received": 1670,
+        "rank": 32
+      },
+      "guests": [
+        {
+          "platform": "Windows x86_64",
+          "sent": 1672,
+          "received": 782,
+          "rank": 31
+        }
+      ],
+      "receiptSHA256": "cef42545c493823cf78e3a7eec16ee31d19c5743ef2164707768bdff88989b89",
+      "mode": "retire",
+      "first": "host",
+      "survivorContinued": true,
+      "forcedGarbageCollection": false
+    },
+    {
+      "host": {
+        "platform": "Mac arm64",
+        "sent": 902,
+        "received": 1614,
+        "rank": 31
+      },
+      "guests": [
+        {
+          "platform": "Linux x86_64",
+          "sent": 1614,
+          "received": 889,
+          "rank": 32
+        }
+      ],
+      "receiptSHA256": "a8c3dd3db5c6326b4abd3207a6a501e46d521020f750f631be31558c76e5ee65",
+      "mode": "retire",
+      "first": "guest",
+      "survivorContinued": true,
+      "forcedGarbageCollection": true
+    }
+  ]
+}

@@ -9,7 +9,6 @@
 #include "NightSound.h"
 #include "NightFX.h"
 #include "Components/BoxComponent.h"
-#include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
@@ -187,26 +186,6 @@ void ANightAmbulance::Stop(bool Success)
     ForceNetUpdate();
 }
 
-bool ANightAmbulance::Landing(FVector& At) const
-{
-    // Try the rear doors, each side and then the front. Check headroom
-    // against solid geometry and the actual capsule before charging a use.
-    for(const FVector& Spot:{FVector(-408,0,0),FVector(-390,135,0),FVector(-390,-135,0),
-                              FVector(-130,261,0),FVector(-130,-261,0),FVector(412,0,0)})
-    {
-        FVector P=GetActorTransform().TransformPosition(Spot);
-        FHitResult Ground;
-        if(!GetWorld()->LineTraceSingleByChannel(Ground,P+FVector(0,0,66),P-FVector(0,0,160),ECC_Visibility) ||
-           Ground.ImpactNormal.Z<.76 || Ground.bStartPenetrating)continue;
-        const auto* Shape=Patient->GetCapsuleComponent();
-        P=Ground.ImpactPoint+FVector(0,0,Shape->GetScaledCapsuleHalfHeight()+6.);
-        if(GetWorld()->OverlapBlockingTestByChannel(P,FQuat::Identity,ECC_Pawn,Shape->GetCollisionShape()))continue;
-        At=P;
-        return true;
-    }
-    return false;
-}
-
 void ANightAmbulance::Tick(float Dt)
 {
     Super::Tick(Dt);
@@ -239,9 +218,10 @@ void ANightAmbulance::Tick(float Dt)
             }
             if(Confirmed && Now-Since>=HoldTime)
             {
-                FVector At;
-                const bool Success=Landing(At) && Mode->ReturnPlayer(*Patient,*Medic,At,FRotator(0,GetActorRotation().Yaw+180.,0));
-                if(!Success && Medic->Pilot)Medic->Pilot->ClientNotice(TEXT("Ambulance blocked. Clear the doors and try again."));
+                // Re-enter with the glider, clear of the truck and nearby structures.
+                const FVector At=GetActorLocation()+FVector(0,0,NightRules::DropHeight);
+                const bool Success=Mode->ReturnPlayer(*Patient,*Medic,At,FRotator(0,GetActorRotation().Yaw+180.,0));
+                if(!Success && Medic->Pilot)Medic->Pilot->ClientNotice(TEXT("Couldn’t redeploy your teammate. Try again."));
                 Stop(Success);
             }
         }

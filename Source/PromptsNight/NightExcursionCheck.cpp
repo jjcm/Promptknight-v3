@@ -59,9 +59,11 @@ struct FFieldTrip
                 return LandingLoss(FVector(Along,0.,-FMath::Sqrt(2.*Height*Gravity)),Surface,Gravity,Credit);
             };
             const FVector Slope(.6,0.,.8);
-            Check(Drop(580.,V::UpVector)==0.f && FMath::IsNearlyEqual(Drop(1200.,V::UpVector),50.f,.01f)
-                && FMath::IsNearlyEqual(Drop(1800.,V::UpVector),100.f,.01f)
-                && Drop(1550.,V::UpVector,0.,980.)==0.f,TEXT("fall height and launch allowance"));
+            Check(Drop(799.,V::UpVector)==0.f && Drop(800.,V::UpVector)==0.f && Drop(801.,V::UpVector)>0.f &&
+                FMath::IsNearlyEqual(Drop(1200.,V::UpVector),25.f,.01f) &&
+                FMath::IsNearlyEqual(Drop(1800.,V::UpVector),50.f,.01f) &&
+                FMath::IsNearlyEqual(Drop(4000.,V::UpVector),100.f,.01f) &&
+                Drop(1700.,V::UpVector,0.,980.)==0.f,TEXT("fall height and launch allowance"));
             Check(Drop(1200.,Slope,690.)<Drop(1200.,Slope) && Drop(1200.,Slope)>0 &&
                 Drop(1200.,Slope,-690.)<Drop(1200.,V::UpVector),TEXT("slope and glancing impact"));
         }

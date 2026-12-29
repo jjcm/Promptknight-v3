@@ -226,6 +226,10 @@ void FUI::Dialog()
     else if(P.Modal==ENightPopup::Options)
     {
         Panel(TEXT("SETTINGS"),Options,746,93,807);
+        Tap(TEXT("logs"),741,127,122,48);
+        const bool Logs=Hot(TEXT("logs"));
+        Box(741,127,122,48,Logs?Paper:Blue,14);
+        Text(TEXT("Show logs"),802,151,19,Logs?Night:Paper,Bold,Center,108);
         Tap(TEXT("video"),876,127,195,48);
         const bool HoverVideo=Hot(TEXT("video"));
         Box(876,127,195,48,HoverVideo?Paper:Blue,14);

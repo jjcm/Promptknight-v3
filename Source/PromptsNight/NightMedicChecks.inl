@@ -206,10 +206,28 @@
     else if(Drill==9 && Age>3.)
     {
         if(!P.SquadWatching || !Bay->Active()){Fail(TEXT("spectator or beacon lost"));return true;}
+        // Occupy all six old walk-out positions. The medic can stay beside
+        // the truck, and no ground-space probe can accidentally pass.
+        for(const FVector& Exit:{FVector(-408,0,0),FVector(-390,135,0),FVector(-390,-135,0),
+                                FVector(-130,261,0),FVector(-130,-261,0),FVector(412,0,0)})
+        {
+            auto* Obstacle=NewObject<UBoxComponent>(Bay.Get());
+            Obstacle->SetBoxExtent(FVector(19,19,110));
+            Obstacle->SetWorldLocation(Bay->GetActorTransform().TransformPosition(Exit+FVector(0,0,35)));
+            Obstacle->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+            Obstacle->SetCollisionResponseToAllChannels(ECR_Ignore);
+            Obstacle->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+            Obstacle->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+            Obstacle->RegisterComponent();
+        }
         Shot(TEXT("Beacon"));NextDrill();
     }
     else if(Drill==10 && F->Standing())
     {
+        if(!F->Gliding || F->Staged || F->GetActorLocation().Z-Bay->GetActorLocation().Z<NightRules::DropHeight-500. ||
+           FVector::DistSquared2D(F->GetActorLocation(),Bay->GetActorLocation())>500.*500.)
+        {Fail(TEXT("did not redeploy over the obstructed ambulance"));return true;}
+        UE_LOG(LogTemp,Display,TEXT("Night rescue verified glider above blocked doors"));
         if(Age<6.7f || F->TokenRecovered || F==FirstLife.Get() || F->Health!=100 || F->Shield || P.SquadWatching ||
            F->Gear.ContainsByPredicate([](const auto& Item){return Item.Equipped;}) ||
            Partner->Performance.Recalls!=1 || State->Alive!=AliveAtStart || Partner->Helping ||

@@ -96,7 +96,7 @@ After elimination, use **Space** to spectate and the arrows or wheel to change p
 
 In a party, look at the upper left for your squad’s health, shields and status. A downed player gets a separate **100 HP** pool. A standing teammate can approach within **2.25 m** with a clear line of sight and hold **E** for **5 seconds** to restore them at **35 HP**. Stay close until the bar fills. Releasing the key, losing sight of the player or taking enemy damage interrupts the revive. Enemies can finish a downed player. When the last member goes down, the entire team is out.
 
-An eliminated teammate drops a recovery token. Only a surviving teammate can collect it. Approach the token after it lands to recover it for your whole squad. Find an ambulance on the map and hold **E** beside it for **10 seconds**. Stay there until the bar fills. A column of light reveals the rescue to other players and can attract nearby bots. Breaking off cancels the attempt. A successful return gives your teammate **100 HP**, a hammer and no shield. That ambulance needs **60 seconds** to recharge.
+An eliminated teammate drops a recovery token. Only a surviving teammate can collect it. Approach the token after it lands to recover it for your whole squad. Find an ambulance on the map and hold **E** beside it for **10 seconds**. Stay there until the bar fills. A column of light reveals the rescue to other players and can attract nearby bots. Breaking off cancels the attempt. Your teammate glides down from above the ambulance with **100 HP**, a hammer and no shield. The doors can be blocked. That ambulance needs **60 seconds** to recharge.
 
 Listen for *Last Ferry* when two opponents remain. With one left, the music switches to one of two versions of *The Last Lantern* made with Suno. Downed opponents still count. An ambulance rescue can bring the earlier music back.
 
@@ -106,7 +106,7 @@ When the round ends, press **Tab** for the full breakdown. The first row is your
 
 ## Getting around
 
-Look around freely while on a zipline. Press **Space** anywhere along the ride to jump off with momentum. Landings from up to about **6 m** are safe. Above that, a flat landing costs health even with full shields. Landing on a slope reduces the impact, especially when you move downhill. Glider landings and the launch pad’s own lift are safe.
+Look around freely while on a zipline. Press **Space** anywhere along the ride to jump off with momentum. Landings from up to **8 m** are safe. A flat landing from 12 m costs 25 HP and one from 18 m costs 50 HP, even with full shields. Landing on a slope reduces the impact, especially when you move downhill. Glider landings and the launch pad’s own lift are safe.
 
 **Watch the cross above the service bay.** Drive into the marked lane and stop over the floor marking with a driver in the car. The workshop repairs the hull automatically. Follow the HUD until it says **Hull restored**. The rear shutter opens with **E**. Use the painted number on the side when giving directions to a teammate.
 
@@ -300,3 +300,9 @@ In [**Motion Lab → Gear**](../Proof/Combat/MotionLab.png), select a weapon and
 Choose **Gameplay test** at the bottom of Gear or Acts. Press **V** or click the routine at the lower left to cycle through Match, Steep aim, Hillside, Quick swap, Glide to win, Strafe, Last stand and Cancel reload. You can scrub the sequence and see the same in-between poses when you go back. Quick swap changes the weapon on screen as each grip takes over. Last stand includes the glider release and elimination.
 
 Pick Sumi, choose the SMG and pause during a reload. Inspect the two working tentacles with the grip lens, advance a few frames, then turn on the hit regions. Switch to Dash to see how a harness replaces the hand grip. Open the [capture viewer](../Proof/Capture.html) to compare the rendered performance with the corresponding Sabin takes.
+
+## Reporting a crash
+
+Reopen the game and choose **Settings → Show logs**. Send the playtest organizer `PromptKnight-Crash.log` and the approximate time of the crash. The game appends new sessions, so the previous run should still be there. If it rotated, check `PromptKnight-Crash.previous.log` in the same folder.
+
+This local file records the build, time in UTC, match phase, network role, player state and available crash addresses. It leaves out account names, prompts, chat, command lines and login credentials. A power loss, forced quit or severe fault can interrupt logging. In that case, include the last recorded state and any operating system crash report.

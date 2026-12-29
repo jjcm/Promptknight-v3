@@ -27,7 +27,11 @@
         {
             if(!Casualty.IsValid() || !Casualty->ScoreIssued || Casualty->TokenRecovered)
             {Fail(TEXT("retained revival eligibility"));return true;}
-            if(!LeftAt)LeftAt=Time;
+            if(!LeftAt)
+            {
+                LeftAt=Time;
+                if(First && GEngine)GEngine->ForceGarbageCollection(true);
+            }
             if(!First && Time-LeftAt>1.45 && !EndedAt)
             {
                 if(P.Screen!=ENightScreen::Network || !P.HostingOnly || P.CanTravel())

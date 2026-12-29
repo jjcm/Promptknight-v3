@@ -3,6 +3,8 @@
 #if !UE_BUILD_SHIPPING
 #include "NightRemote.h"
 #include "NightAmbulance.h"
+#include "Components/BoxComponent.h"
+#include "Engine/Engine.h"
 #include "NightToken.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"

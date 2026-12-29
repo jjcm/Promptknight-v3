@@ -36,6 +36,8 @@ private:
     TSharedPtr<IWebSocket> Socket;
     FTSTicker::FDelegateHandle Ticker;
     FString Introduction;
+    double ConnectUntil=0.;
+    bool Ended=false;
     int Slot=0;
     TArray<FRoute> Routes;
     TArray<uint8> Frame;

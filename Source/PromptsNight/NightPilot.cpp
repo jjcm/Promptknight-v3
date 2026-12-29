@@ -4,6 +4,8 @@
 #include "HAL/IConsoleManager.h"
 #endif
 #include "NightChest.h"
+#include "NightDiagnostics.h"
+#include "NightMode.h"
 #include "NightProfiling.h"
 #include "Components/PrimitiveComponent.h"
 #include "NightFighter.h"
@@ -121,6 +123,27 @@ void ANightPilot::EndPlay(const EEndPlayReason::Type ReasonForEnd)
     DisplayOptions.Restore();
     Super::EndPlay(ReasonForEnd);
 }
+void ANightPilot::PawnLeavingGame()
+{
+    // Unreal normally destroys the pawn before GameMode::Logout. The island
+    // owns its seats until ClearIsland, including the stats of players who left.
+    auto* World=GetWorld();
+    auto* Host=World && !World->bIsTearingDown?World->GetAuthGameMode<ANightMode>():nullptr;
+    auto* Body=Fighter();
+    if(Host && IsValid(Host->Match) && Host->Match->OnIsland() && !Host->Match->Practice &&
+       IsValid(Body) && Body->Pilot==this && Host->Fighters.Contains(Body))
+    {
+        NightDiagnostics::Event("departing pawn",Host->Match->Alive,Body->Place);
+        if(ActiveRound)Host->Leave(this);
+        if(IsValid(Body) && !Body->Alive())
+        {
+            Body->Pilot=nullptr;
+            UnPossess();
+            return;
+        }
+    }
+    Super::PawnLeavingGame();
+}
 void ANightPilot::ServerWarmed_Implementation(const FString& Ticket)
 {
     if(auto* Match=StateOfPlay();Match && HasSeat && Match->Phase==ENightPhase::Countdown && Ticket==Match->Match)
@@ -152,6 +175,7 @@ void ANightPilot::PlayerTick(float Dt)
     else if(!Online && CrewActivity)CrewActivity.Reset();
 #endif
     if(!Match)return;
+    NightDiagnostics::Observe(*this,*Match);
     if(Patch)
     {
         const bool HadFailure=Patch->Manual();
