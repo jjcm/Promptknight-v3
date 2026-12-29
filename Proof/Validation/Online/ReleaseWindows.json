@@ -1,0 +1,12 @@
+{
+  "url": "https://promptknight.fun/download/windows",
+  "verified": [
+    "origin",
+    "https",
+    "range",
+    "checksum"
+  ],
+  "version": "0.7.7",
+  "bytes": 1078809962,
+  "sha256": "df3d5af7f876f10602ee931f2b30063e390d7ec59e54152f51479f0f45dcc226"
+}

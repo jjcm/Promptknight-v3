@@ -38,3 +38,14 @@ For multiplayer QA use `Server/ops/playtest.py --windows-stage PATH --windows-cl
 ## Release
 
 Copy the ZIP, corresponding .sha256 and .json launch receipt to `Builds/` on the release machine. Stage with `Server/ops/publish.py stage --platform windows` using the project Python. Publish with `publish --platform windows --staged-version VERSION`. Keep the original archives in the private release store for binary deltas. Verify with `verify --platform windows --staged-version VERSION`. The public endpoint is [the Windows download](https://promptknight.fun/download/windows).
+
+### Test the signed Windows patch
+
+Place both verified release ZIPs and their checksum sidecars in a private directory on the Linux builder. Compile the test executable from the Server folder on the build machine and transfer it with the signed patch and its JSON sidecar. Run the second command from the project root on the builder.
+
+```sh
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go test -c ./cmd/pkupdate -o "$VERIFIER"
+python3 -B Tools/Windows/update.py "$ARCHIVES" "$PATCH" "$VERIFIER"
+```
+
+The network-isolated Wine test uses the original launcher and signed update. It rehearses a failed start on a copy, then checks the exit handshake, real Shipping lobby receipt, archive equality and backup cleanup. The cache is filled offline. Verify the public download separately with the release publisher.

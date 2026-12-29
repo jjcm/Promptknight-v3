@@ -25,6 +25,22 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.7.7 update
+
+Update the whole party before queuing. The recovery token and the new exit rules use protocol 5. [Eight multiplayer checks](../Proof/Validation/Online/Relay077.json) covered cross-platform revives and ambulance returns, both exit orders and a four-player finish. The [player guide](Play.md) covers the new controls.
+
+| Installed version | Mac patch | Linux patch | Windows patch |
+| --- | ---: | ---: | ---: |
+| [0.7.0](../Proof/Validation/Online/Direct070to077.json) | 40.65 MB | 31.82 MB | — |
+| [0.7.1](../Proof/Validation/Online/Direct071to077.json) | 49.80 MB | 34.04 MB | — |
+| [0.7.2](../Proof/Validation/Online/Direct072to077.json) | 49.61 MB | 33.92 MB | — |
+| [0.7.3](../Proof/Validation/Online/Direct073to077.json) | 50.66 MB | 34.08 MB | — |
+| [0.7.4](../Proof/Validation/Online/Direct074to077.json) | 49.99 MB | 33.92 MB | — |
+| [0.7.5](../Proof/Validation/Online/Direct075to077.json) | 49.66 MB | 33.52 MB | — |
+| [0.7.6](../Proof/Validation/Online/Direct076to077.json) | 49.40 MB | 33.65 MB | [30.16 MB](../Proof/Validation/Online/Windows077.json) |
+
+Each original Mac and Linux helper fetched its signed update over HTTPS and reached the new lobby. The Windows 0.7.6 launcher installed the signed patch from a prefilled cache under Wine and DXVK, and every installed file matched the fresh 0.7.7 ZIP. Separate failed launch tests restored all 15 previous installations. The Mac archive passed Gatekeeper. Native Windows remains untested.
+
 ## Public 0.7.6 update
 
 This release makes [bullet flight and impacts](../Proof/Combat/Flight076.mp4) easier to follow. Bullet speed, drop and damage are unchanged. [Four scripted matches](../Proof/Validation/Online/Relay076.json) covered Mac and Linux hosting and a mixed party on 0.7.5 and 0.7.6 in both directions.

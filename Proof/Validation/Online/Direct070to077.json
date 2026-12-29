@@ -1,0 +1,31 @@
+{
+  "fromVersion": "0.7.0",
+  "version": "0.7.7",
+  "builds": [
+    {
+      "platform": "mac",
+      "directBytes": 40650712,
+      "deltaSHA256": "2ea041fc1b1ab017fd63965c8a2373ecd323776a2ef4fb12c915b56909c46643",
+      "previousRouteBytes": 172107166,
+      "identicalTarget": true,
+      "publicHelper": true,
+      "launchLogSHA256": "facab72ff22c54d31eccee825b9d66f30dda27cf761e8126a25247711183907e",
+      "appliedAndInLobbySeconds": 13.927,
+      "rollback": true,
+      "rollbackLogSHA256": "bf338233ac0e07d38d23233c2bf1974eaf73e4702d169dfd413bf3c52e04a5eb"
+    },
+    {
+      "platform": "linux",
+      "directBytes": 31815938,
+      "deltaSHA256": "d987fdc04c90d5c96e8b8a6da12a70782db0360d8ea064c00febdbc226555ef8",
+      "previousRouteBytes": 130856628,
+      "identicalTarget": true,
+      "publicHelper": true,
+      "launchLogSHA256": "115df53cc6e37db3a2a8806bfb48a965653ea9171f32472b24bc3da45fb7f37c",
+      "appliedAndInLobbySeconds": 20.033,
+      "rollback": true,
+      "rollbackLogSHA256": "5aa33e3b30d29dcb8a6af1f70f75fa922760e8690b74a42de4c2c8c8c0c4c4c9"
+    }
+  ],
+  "scope": "The original helpers downloaded signed updates over HTTPS in isolated profiles. Timings start after download. The Mac game passed Gatekeeper with a stapled ticket. Linux used software Vulkan. A separate failure simulation restored each prior version."
+}

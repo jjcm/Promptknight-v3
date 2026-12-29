@@ -1,0 +1,231 @@
+{
+  "release": "0.7.7",
+  "protocol": 5,
+  "build": "Packaged Development",
+  "runs": [
+    {
+      "host": {
+        "platform": "Windows x86_64",
+        "sent": 3473,
+        "received": 3429,
+        "rank": 1
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "sent": 3429,
+          "received": 3450,
+          "rank": 1
+        }
+      ],
+      "receiptSHA256": "0642551698d8bd8e042b40169f8d0b7119ded329018969d3e3d7f6a8b68ee3cf",
+      "mode": "rescue",
+      "team": {
+        "players": 2,
+        "eliminations": 30,
+        "knockdowns": 0,
+        "dealt": 0,
+        "taken": 311,
+        "revives": 1,
+        "returns": 1
+      }
+    },
+    {
+      "host": {
+        "platform": "Mac arm64",
+        "sent": 3435,
+        "received": 3575,
+        "rank": 1
+      },
+      "guests": [
+        {
+          "platform": "Windows x86_64",
+          "sent": 3575,
+          "received": 3413,
+          "rank": 1
+        }
+      ],
+      "receiptSHA256": "1ed79800a14cba748ffa46cd1a3de0b5763ec827b4200861268d230c35616307",
+      "mode": "rescue",
+      "team": {
+        "players": 2,
+        "eliminations": 30,
+        "knockdowns": 0,
+        "dealt": 0,
+        "taken": 311,
+        "revives": 1,
+        "returns": 1
+      }
+    },
+    {
+      "host": {
+        "platform": "Linux x86_64",
+        "sent": 3555,
+        "received": 3470,
+        "rank": 1
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "sent": 3470,
+          "received": 3531,
+          "rank": 1
+        }
+      ],
+      "receiptSHA256": "4fdee0a0aea49edc15b9f464cd36bab9a045a493e0e545374bee1732b2fc726f",
+      "mode": "rescue",
+      "team": {
+        "players": 2,
+        "eliminations": 30,
+        "knockdowns": 0,
+        "dealt": 0,
+        "taken": 311,
+        "revives": 1,
+        "returns": 1
+      }
+    },
+    {
+      "host": {
+        "platform": "Mac arm64",
+        "sent": 3535,
+        "received": 3614,
+        "rank": 1
+      },
+      "guests": [
+        {
+          "platform": "Linux x86_64",
+          "sent": 3614,
+          "received": 3511,
+          "rank": 1
+        }
+      ],
+      "receiptSHA256": "91909e77ba8fb84b99be252c1b96c287fe4e86cebfaf066ae973a1018864fa8d",
+      "mode": "rescue",
+      "team": {
+        "players": 2,
+        "eliminations": 30,
+        "knockdowns": 0,
+        "dealt": 0,
+        "taken": 311,
+        "revives": 1,
+        "returns": 1
+      }
+    },
+    {
+      "host": {
+        "platform": "Mac arm64",
+        "sent": 3410,
+        "received": 3466,
+        "rank": 1
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "sent": 3466,
+          "received": 3385,
+          "rank": 1
+        }
+      ],
+      "receiptSHA256": "828e152a77e655803e2ce5942ce3818a0c6c3e7b25249505235335b02d6e611c",
+      "mode": "rescue",
+      "team": {
+        "players": 2,
+        "eliminations": 30,
+        "knockdowns": 0,
+        "dealt": 0,
+        "taken": 311,
+        "revives": 1,
+        "returns": 1
+      }
+    },
+    {
+      "host": {
+        "platform": "Mac arm64",
+        "sent": 1686,
+        "received": 1591,
+        "rank": 31
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "sent": 1591,
+          "received": 1596,
+          "rank": 32
+        }
+      ],
+      "receiptSHA256": "e5e09975a5082243c1bbb416abdfa30004262f5479d867ef17d7bca81d48c47f",
+      "mode": "retire",
+      "leftFirst": "guest"
+    },
+    {
+      "host": {
+        "platform": "Mac arm64",
+        "sent": 1649,
+        "received": 1771,
+        "rank": 32
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "sent": 1773,
+          "received": 1649,
+          "rank": 31
+        }
+      ],
+      "receiptSHA256": "02140adbf1eafa470aa04619adfadaea89c840572d8c09dc0d2752fefea8bc8f",
+      "mode": "retire",
+      "leftFirst": "host"
+    },
+    {
+      "host": {
+        "platform": "Mac arm64",
+        "sent": 7281,
+        "received": 7503,
+        "rank": 1
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "sent": 2302,
+          "received": 2255,
+          "rank": 1
+        },
+        {
+          "platform": "Mac arm64",
+          "sent": 2581,
+          "received": 2467,
+          "rank": 5
+        },
+        {
+          "platform": "Mac arm64",
+          "sent": 2620,
+          "received": 2486,
+          "rank": 5
+        }
+      ],
+      "receiptSHA256": "e25538e378c9f775e2d61c4b03c2633821aab298d77cd82e0fcfb06c8ed671b4",
+      "mode": "two duos",
+      "teams": [
+        {
+          "players": 2,
+          "eliminations": 2,
+          "knockdowns": 1,
+          "dealt": 300,
+          "taken": 0,
+          "revives": 0,
+          "returns": 0
+        },
+        {
+          "players": 2,
+          "eliminations": 0,
+          "knockdowns": 0,
+          "dealt": 0,
+          "taken": 300,
+          "revives": 0,
+          "returns": 0
+        }
+      ]
+    }
+  ],
+  "scope": "Scripted matches over the deployed relay in isolated parties of two with bots filling to 32. Both roles on Windows under Wine, Linux and macOS. Two additional exits and one four-player finish on Mac. Eliminations are scripted to reach settlement."
+}

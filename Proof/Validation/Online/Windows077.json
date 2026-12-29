@@ -1,0 +1,52 @@
+{
+  "shipping": {
+    "renderer": "Direct3D 11",
+    "runtime": "Wine with DXVK",
+    "update_receipt": true,
+    "ran_seconds": 14.96,
+    "locker_seconds": 2.05,
+    "lobby_seconds": 4.72,
+    "loaded": [
+      "PromptsNight-Windows.pak",
+      "PromptsNight-Windows.ucas",
+      "PromptsNight-Windows.utoc"
+    ],
+    "trial_count": 35,
+    "archive": "PromptKnight-0.7.7-Windows-x86_64.zip",
+    "version": "0.7.7",
+    "bytes": 1078809962,
+    "sha256": "df3d5af7f876f10602ee931f2b30063e390d7ec59e54152f51479f0f45dcc226",
+    "platform": "Windows x86_64",
+    "build": "Shipping",
+    "assets": {
+      "pak": 2220,
+      "utoc": 1718
+    },
+    "loose_files": 37
+  },
+  "update": {
+    "previous": "0.7.6",
+    "version": "0.7.7",
+    "bytes": 30164739,
+    "timingSeconds": 10.86,
+    "platform": "Windows x86_64",
+    "runtime": "Wine with DXVK",
+    "nativeWindows": false,
+    "fixture": "Signed staged patch in an offline cache",
+    "files": 39,
+    "restoredAfterFailedLaunch": true,
+    "archivedLauncher": true,
+    "parentExit": true,
+    "reachedLobby": true,
+    "verifiedBytes": true,
+    "loaded": [
+      "PromptsNight-Windows.pak",
+      "PromptsNight-Windows.ucas",
+      "PromptsNight-Windows.utoc",
+      "global.ucas",
+      "global.utoc"
+    ]
+  },
+  "nativeWindows": false,
+  "relay": "Relay077.json"
+}

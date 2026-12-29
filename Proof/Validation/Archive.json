@@ -1,6 +1,6 @@
 {
-  "version": "0.7.6",
-  "build": "61469031.0.103",
+  "version": "0.7.7",
+  "build": "61469031.0.108",
   "mascot": "sol",
   "icon_sha256": "c04eb32079135e1dad861c311f96ececb3d61c6a1c66a079ee184ee6861c7bae",
   "pointer_states": [
@@ -47,17 +47,17 @@
     "guest_shellseek",
     "guest_fiddle"
   ],
-  "locker_after_seconds": 4.26,
+  "locker_after_seconds": 3.92,
   "update_receipt": true,
-  "lobby_after_seconds": 5.67,
+  "lobby_after_seconds": 5.33,
   "loaded": [
     "PromptsNight-Mac.pak",
     "PromptsNight-Mac.ucas"
   ],
-  "ran_seconds": 13.52,
+  "ran_seconds": 13.18,
   "exe": "PromptsNight-Mac-Shipping",
-  "executable_sha256": "655f396b207eb71a8573cc411a9d4ebe78cb1fd254fc50909217c777290223b7",
-  "helper_sha256": "bd631a054bd7fdffc9e21a00a1f5a351350848df577df25d93e55553bb37fd11",
+  "executable_sha256": "e04d3917b20de54dba91bb9a840840260bb2f75c590324d6a44f2fc442681fd0",
+  "helper_sha256": "94deb9d14a321fb3a13fe606f4780a4a5040a913642d3e3c279766bc090447ec",
   "title": "PromptKnight",
   "platform": "Mac arm64",
   "signed_locally": false,
@@ -88,7 +88,7 @@
     "wins"
   ],
   "upgrade": {
-    "source": "0.7.5",
+    "source": "0.7.6",
     "fixture": "Synthetic progress in a temporary test locker",
     "selected": "sumi",
     "owned": "sumi",
@@ -470,6 +470,7 @@
       "PromptsNight/Content/Sound/GrassDrop1.uasset",
       "PromptsNight/Content/Sound/GrassDrop2.uasset",
       "PromptsNight/Content/Sound/Handhold.uasset",
+      "PromptsNight/Content/Sound/HarborLights.uasset",
       "PromptsNight/Content/Sound/Heal.uasset",
       "PromptsNight/Content/Sound/HealthHit.uasset",
       "PromptsNight/Content/Sound/Heartbeat.uasset",
@@ -483,6 +484,7 @@
       "PromptsNight/Content/Sound/Land.uasset",
       "PromptsNight/Content/Sound/LanternA.uasset",
       "PromptsNight/Content/Sound/LanternB.uasset",
+      "PromptsNight/Content/Sound/LanternCircuit.uasset",
       "PromptsNight/Content/Sound/LastFerry.uasset",
       "PromptsNight/Content/Sound/Latch.uasset",
       "PromptsNight/Content/Sound/Launch.uasset",
@@ -566,6 +568,7 @@
       "PromptsNight/Content/Sound/Room4.uasset",
       "PromptsNight/Content/Sound/Rubble.uasset",
       "PromptsNight/Content/Sound/Rush.uasset",
+      "PromptsNight/Content/Sound/Sailcloth.uasset",
       "PromptsNight/Content/Sound/Salt0.uasset",
       "PromptsNight/Content/Sound/Salt1.uasset",
       "PromptsNight/Content/Sound/Salt2.uasset",
@@ -734,7 +737,7 @@
       "PromptsNight/Content/Sound/ZipStop.uasset"
     ]
   },
-  "PromptsNight-Mac.pak": "6f5d26a86da6269894a5a6d229f1c945b93e662cb698e2ab24afc75299d0f3a4",
-  "PromptsNight-Mac.ucas": "23594bb54ce4feb8261ad17c10ce0a442c9b365776cb00698b065e12472bfa4b",
-  "PromptsNight-Mac.utoc": "cfd0dce6778c12b10b25e30a7e5b84d2a197b302013b17fa8c07c5774f631a01"
+  "PromptsNight-Mac.pak": "de856d976d8c3be380d8f9d863126afa13c40dbbafba4740bfb63df7e5c03c6b",
+  "PromptsNight-Mac.ucas": "23b6855e60c5113e40c22f796827ffa91efcbc0119f9fba3960c767bca85fc74",
+  "PromptsNight-Mac.utoc": "5b4cf405abbfe162818b4ac22582cbe979e52b17831fd54ef333e9b567e60c93"
 }
