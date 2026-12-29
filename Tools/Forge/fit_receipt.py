@@ -6,7 +6,9 @@ Never put the actor name, exception text or arbitrary bone labels in state.
 import json
 
 TIPS=('palmR','palmL','toeR','toeL')
-METHODS=('seam','tip','tension')
+PAWS=tuple(k+side for k in ('front','back') for side in 'RL')
+PADS=tuple('pad'+str(k)+side for k in range(5) for side in 'RL')
+METHODS=('seam','tip','pad','tension','islands')
 OUTCOMES=('ineligible','unchanged','guard','rejected','holdout','accepted','error')
 KINDS=('surface','finite','skeleton','weights','head','seams','length','stretch',
        'floor','endpoint','socket','pose','other')
@@ -26,6 +28,19 @@ def category(check):
 
 def problems(checks):
     return sorted({category(name) for name,ok in checks.items() if ok is False})
+
+
+def rejected(file,key,code):
+    """Retake only a completed negative verdict for the current actor."""
+    if code!=1:return False
+    try:
+        raw=json.loads(file.read_bytes())
+        if not isinstance(raw,dict) or raw.get('key')!=key or raw.get('accepted') is not False:
+            return False
+        checks=raw.get('checks')
+        return isinstance(checks,dict) and any(ok is False for ok in checks.values())
+    except (ValueError,OSError):
+        return False
 
 
 def entry(file):

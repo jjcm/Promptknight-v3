@@ -47,6 +47,17 @@ def check():
     for k in ('v','f'):np.testing.assert_array_equal(v[k],copy[k])
     np.testing.assert_array_equal(frames[49].weapon,[1.,.5,3.2])
     assert_valid(a)
+    # A reprojected body starts from learned weights. Only move the
+    # requested fraction of the original solve, including duplicated seams.
+    b,frames=fixture()
+    partial=tension.fit(b,[dict(poses=frames)],samples=3,relaxation=.56)
+    assert 0.<partial['peak']<stats['peak']
+    np.testing.assert_allclose(partial['peak'],stats['peak']*.56,rtol=.001)
+    assert_valid(b)
+    for k in ('weights','joints'):
+        np.testing.assert_array_equal(b.surface()[k][0],b.surface()[k][4])
+    for value in (-.01,0.,1.001,np.nan):
+        with np.testing.assert_raises(ValueError):tension.fit(b,[],relaxation=value)
     # Common root motion cannot change the edge metric.
     b,frames=fixture()
     for i,f in enumerate(frames):f.p+=np.array([24.,0.,-2.4])*i

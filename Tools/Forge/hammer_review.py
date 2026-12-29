@@ -87,6 +87,30 @@ def head_obstruction(info):
     return quality(dict(info,strikes=rows))
 
 
+def chest_obstruction(info):
+    """Only shallow handle contact with the chest, possibly with a clipped lift."""
+    if info.get('rig')!='biped':return False
+    affected=False
+    rows=[]
+    for row in info['strikes']:
+        if len(row['bell'])!=3 or len(row['handle'])!=3:return False
+        bell,bone,frame=row['bell']
+        if bell<=0:
+            if not (-7.<=bell and bone=='head' and 11<=frame<=19):return False
+            row=dict(row,bell=[1.])
+        gap,bone,frame=row['handle']
+        if gap<-.3:
+            if not (-2.1<=gap and bone=='chest' and 9<=frame<=44):return False
+            # A nearly straight arm can also leave the grip short. Use
+            # this bound solely to decide if a new IK solve is worth it.
+            # The measured packet still needs <1 cm slip on both hits.
+            if not 0<=row['maxSlip']<=2.:return False
+            affected=True
+            row=dict(row,handle=[1.],badGrip=0,maxSlip=0.)
+        rows.append(row)
+    return affected and quality(dict(info,strikes=rows))
+
+
 def evidence(role,take):
     if take not in TAKES:raise ValueError('Invalid mallet take')
     src=Path('runs')/role
@@ -158,6 +182,10 @@ def packed(role,folder):
             if audit['empty'] or audit['contact']!=len(base['strikes'])*base['samples']:
                 raise ValueError("Incomplete mallet grip coverage")
         compact=original.get('compact_grip')
+        if 'shoulder_reach' in original and (type(original['shoulder_reach'])!=int
+                or original['shoulder_reach'] not in (1,2) or compact
+                or original.get('windup_pitch_rad')!=.7 or original.get('adjusted_cuffs')):
+            raise ValueError('Unverified shoulder adjustment')
         if compact or 'windup_pitch_rad' in original:
             proof=fit.get('compact' if compact else 'windup',{})
             limits=(proof.get('handle_cm'),proof.get('bell_cm'))
@@ -178,6 +206,12 @@ def measure_grip(role,take,contact=None):
         if contact is not None:contact.clear()
         return hammer_clear.measure(role,take,180000,save=True,conflicts=contact,**options)
     info=check()
+    if chest_obstruction(info):
+        # A broader suit can trap the end cap between the hands and the
+        # collar. Prefer the smallest correction that passes a full sweep.
+        info=check(windup=True,reach=1)
+        if chest_obstruction(info):info=check(windup=True,reach=2)
+        return info
     if head_obstruction(info):
         info=check(windup=True)
         if cuff_sides(info)==('L',):

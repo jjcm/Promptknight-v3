@@ -107,6 +107,19 @@ class Quality(unittest.TestCase):
             change(data)
             with self.assertRaises(ValueError):q.assess(**data)
 
+    def test_refit_receipt_records_only_selected_edits_and_known_limits(self):
+        with tempfile.TemporaryDirectory() as folder,chdir(folder):
+            job=SimpleNamespace(kind='biped',runfolder=Path('runs'),summary={})
+            Path('runs/cut').mkdir(parents=True)
+            info=dict(shoulder_refit=dict(style='fire',pass_number=1,reason='private'))
+            for name in ('fire_smg','swap','private'):
+                save(Path('runs/cut')/(name+'.json'),info)
+            q.record(job,dict(blockers=[dict(metric=k) for k in ('rear_grip_cm','private','rear_grip_cm')]))
+            self.assertEqual(job.summary,dict(weapon_refits=['fire_smg'],motion_checks=['rear_grip_cm']))
+            save(Path('runs/cut/fire_smg.json'),{})
+            q.record(job,dict(blockers=[]))
+            self.assertEqual(job.summary,dict(weapon_refits=[],motion_checks=[]))
+
     def test_stale_success_is_replaced_on_failure(self):
         with tempfile.TemporaryDirectory() as folder,chdir(folder):
             job=SimpleNamespace(key='study',kind='quadruped',bind=Path('bind'),runfolder=Path('runs'))

@@ -42,6 +42,14 @@ class Settled(unittest.TestCase):
         self.assertEqual(data['swing_obstacles'],dict(arc=2))
         self.assertEqual(data['failures'],dict(swing_arc=1))
 
+    def test_one_take_reach_and_retakes_count_once_per_skin(self):
+        self.job(swing_checks=[],swing_reach=1,swing_attempts=1)
+        self.job(swing_checks=['shaft_clearance'],swing_reach=2,swing_attempts=2)
+        for bad in (0,True,3,'private'):self.job(swing_reach=bad)
+        data=rig_outcomes.report(self.root)['groups'][0]
+        self.assertEqual(data['counts']['resolved_swing_obstacle'],2)
+        self.assertEqual(data['shoulder_reach_ready'],{1:1,2:1})
+
     def test_filters_and_invalid_receipts(self):
         self.job(status='canceled')
         self.job(status='failed',failure='concept')
@@ -63,6 +71,7 @@ class Settled(unittest.TestCase):
     def test_no_user_identifiers(self):
         folder=self.job(status='failed',rig='private',failure='private',swing_checks=['private'],
                         swing_source='private',failed_tool='private',fit_checks=['private'],
+                        motion_checks=['private'],weapon_refits=['private'],
                         fit_diagnostics=[dict(issues=['private'],methods=['private'],graft=False,
                                               attempt=2,result='accepted')])
         text=json.dumps(rig_outcomes.report(self.root))

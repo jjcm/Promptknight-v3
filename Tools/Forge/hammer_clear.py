@@ -49,8 +49,8 @@ def sampler(joints,weight,verts,bind):
     return sample
 
 
-def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=(),*,compact=False,support_roll=.45,windup=False):
-    tracks,meta,_=bake.solve(role,take,save=save,cuffs=cuffs,compact=compact,support_roll=support_roll,windup=windup)
+def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=(),*,compact=False,support_roll=.45,windup=False,reach=0):
+    tracks,meta,_=bake.solve(role,take,save=save,cuffs=cuffs,compact=compact,support_roll=support_roll,windup=windup,reach=reach)
     a=tracks[0][0].a
     m=a.surface()
     ids=np.unique(np.round(np.linspace(0,len(m['v'])-1,min(len(m['v']),count))).astype(int))

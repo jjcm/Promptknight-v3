@@ -26,6 +26,33 @@ class FittingTests(unittest.TestCase):
                          [(i,r) for r in (False,True) for i in range(4)])
         self.assertEqual(refit_study.before('radial'),produce.fitting_order('radial'))
 
+    def test_broken_validator_never_spends_a_second_sculpt(self):
+        import fit_receipt
+        with tempfile.TemporaryDirectory() as root,contextlib.chdir(root),contextlib.redirect_stdout(io.StringIO()):
+            job=produce.Production(dict(id='fixture'))
+            job.kind='biped'
+            job.name='Trial'
+            job.spec=dict(rig=job.kind)
+            job.choices={'order':[1],'plates':{'1':{'seed':51}}}
+            job.bind.mkdir(parents=True)
+            report=job.bind/'fitcheck.json'
+            produce.save(report,dict(key=job.key,accepted=False,checks={'head':False}))
+            self.assertTrue(fit_receipt.rejected(report,job.key,1))
+            self.assertFalse(fit_receipt.rejected(report,'wrong',1))
+            self.assertFalse(fit_receipt.rejected(report,job.key,-9))
+            def broken(*cmd):
+                if Path(cmd[1]).name=='fitcheck.py':
+                    self.assertFalse(report.exists())
+                    raise produce.subprocess.CalledProcessError(1,cmd)
+            with patch.object(job,'sculpt',return_value=(Path('.'),[])) as sculpt,patch.object(produce,'run',side_effect=broken):
+                with self.assertRaises(produce.Problem) as error:
+                    job.model()
+                self.assertEqual(error.exception.code,'')
+                self.assertEqual(job.summary['failed_tool'],'fitcheck')
+                sculpt.assert_called_once()
+            report.write_bytes(b'{')
+            self.assertFalse(fit_receipt.rejected(report,job.key,1))
+
     def test_preserve_first_rejection_and_applied_refit_on_resume(self):
         with tempfile.TemporaryDirectory() as root,contextlib.chdir(root),contextlib.redirect_stdout(io.StringIO()):
             job=produce.Production(dict(id='fixture'))
@@ -50,7 +77,7 @@ class FittingTests(unittest.TestCase):
                 if Path(cmd[1]).name!='fitcheck.py':return
                 self.assertIn('--repair',cmd)
                 if len(calls)==1:
-                    produce.save(job.bind/'fitcheck.json',dict(accepted=False,checks={'head':False}))
+                    produce.save(job.bind/'fitcheck.json',dict(key=job.key,accepted=False,checks={'head':False}))
                     raise produce.subprocess.CalledProcessError(1,cmd)
                 produce.save(job.bind/'fitcheck.json',dict(accepted=True,checks={'seams':True},
                     recovery=dict(original={'seams':False},result='accepted',methods=['seam'])))

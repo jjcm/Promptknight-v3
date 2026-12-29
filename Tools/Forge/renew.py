@@ -17,9 +17,8 @@ def contour(file,faces=88000,resolution=1536):
     import torch,cumesh
     # Follow the local sculptor's contouring settings. It already archived
     # the dense reconstruction. No second prompt or diffusion run is needed.
-    raw=torch.load(file,weights_only=True,map_location='cpu')
-    xyz,tri=raw['vertices'],raw['faces']
-    if xyz.shape[1]!=3 or tri.shape[1]!=3 or len(tri)>18000000:raise ValueError('Unexpected master')
+    import sculpt_geometry
+    xyz,tri=sculpt_geometry.load(file,cuda=True)
     mesh=cumesh.CuMesh()
     mesh.init(xyz.float().contiguous().cuda(),tri.int().contiguous().cuda())
     mesh.fill_holes(max_hole_perimeter=.03)
@@ -187,7 +186,10 @@ def rebuild(actor,source,master,out,cache=None):
     np.save(out/'felt.npy',ink[:,:,3:])
     np.savez(out/'surface.npz',**t)
     shutil.copyfile(actor.folder/'rig.json',out/'rig.json')
-    if not fitcheck.probe(actor.key,out):raise ValueError('Failed deformation check')
+    # This is a fresh topology with transferred weights, not the already
+    # approved input bind. Repair only this candidate and require the full
+    # probe plus off-phase poses before it can replace a single vertex.
+    if not fitcheck.initial(actor.key,out,transfer=True):raise ValueError('Failed deformation check')
     report.update(points=len(t['v']),faces=len(t['f']),iou=iou,master_sha256=digest(master),
                   skin_distance_cm=distance,method='trellis2_dense_contour')
     (out/'felt.json').write_text(json.dumps(report,indent=2)+'\n')

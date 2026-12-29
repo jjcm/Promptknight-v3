@@ -277,7 +277,15 @@ def coverage(actor,home):
         return dict(severe=False)
     view=View(actor,cam)
     mid=(pair[:,:2]+pair[:,2:])*.5*view.n+[(view.w-view.n)*.5,0]
-    return cover_zones(damage(actor,view)>0,view.valid,mid)
+    report=cover_zones(damage(actor,view)>0,view.valid,mid)
+    if not report['severe'] and actor.kind=='biped':
+        # Two usable eyes can hide large gaps in a beard, collar and coat.
+        # Only spend a contour pass when the affected surface is visible.
+        import surface_gaps
+        openings=surface_gaps.score(actor.surface(),actor.h,screen=True)
+        if surface_gaps.widespread(openings):
+            report.update(severe=True,rebuild_surface=True,openings=openings)
+    return report
 
 def soften_strands(a,scene,x,y,depth,rgb,skin,maps,gap):
     """Remove a projection of the ponytail below the ears.
@@ -639,5 +647,10 @@ if __name__=='__main__':
         prepare(pose.Actor(new),args.source,plan)
     elif args.task=='apply':
         actor=transfer(pose.Actor(new),pose.Actor(args.bind),replacement,args.source,plan)
+        audit=args.stage/'coverage.json'
+        if audit.is_file():
+            import surface_gaps
+            report=surface_gaps.validate(read(audit),actor)
+            if report:faceview.write(args.stage/'closed.json',report)
         if not faceview.look(actor,face):raise ValueError('Invalid portrait rig')
     else:check_camera(pose.Actor(replacement),face,plan)

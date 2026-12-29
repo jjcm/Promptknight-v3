@@ -101,14 +101,14 @@ def probe(key,where=None,*,phase=0.):
     return report['accepted']
 
 
-def initial(key,where=None):
+def initial(key,where=None,*,transfer=False):
     """The only point where a failed assignment may be changed."""
     where=where or Path('Binds/Local')/key
     path=where/'fitcheck.json'
     path.unlink(missing_ok=True)
     if probe(key,where):return True
     from fit_recovery import correct
-    result=correct(key,where,json.loads(path.read_bytes()),probe,TRIALS)
+    result=correct(key,where,json.loads(path.read_bytes()),probe,TRIALS,transfer=transfer)
     path.write_text(json.dumps(result,indent=2))
     return result['accepted']
 
@@ -123,4 +123,4 @@ if __name__=="__main__":
                         or any(Path('runs',k,'films').exists() or k.endswith('_meshy') for k in args.actors)):
         cli.error('The fitted surface is already in use')
     check=initial if args.repair else probe
-    sys.exit(0 if all([check(x) for x in args.actors]) else 1)
+    raise SystemExit(0 if all([check(x) for x in args.actors]) else 1)

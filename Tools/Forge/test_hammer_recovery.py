@@ -35,6 +35,32 @@ class Recovery(unittest.TestCase):
     def resolve(self,x,y,other=None,kind='biped'):
         return hammer_recovery.resolve(x,y,1.,self.head,self.fit,kind,hammer_motion.timings,other)
 
+    def test_shoulder_reach_is_symmetric_bounded_and_eased(self):
+        origin=np.array([2.,1.,16.])
+        for level,limit in ((1,.12),(2,.16)):
+            points={}
+            actor=SimpleNamespace(kind='biped',h=180.)
+            p=SimpleNamespace(a=actor,point=points.__setitem__,rot=lambda name:np.eye(3))
+            samples=[]
+            for i in range(61):
+                points.clear()
+                v=hammer_motion.shoulder_reach(p,origin,i,level)
+                if i<=1 or i>=54:
+                    self.assertFalse(points)
+                    np.testing.assert_array_equal(v,origin)
+                if points:
+                    right=points['clavicleR']
+                    np.testing.assert_allclose(points['clavicleL'],right.T)
+                    self.assertAlmostEqual(np.linalg.det(right),1.)
+                    self.assertLessEqual(np.arccos(right[0,0]),limit+1.e-9)
+                samples.append(v-origin)
+            np.testing.assert_allclose(samples[20],np.array([.0225 if level==1 else .0337,0.,-.0225])*actor.h)
+            self.assertLess(np.linalg.norm(np.diff(samples,axis=0),axis=1).max(),1.)
+            for bad in (True,-1,0,3):
+                with self.assertRaises(ValueError):hammer_motion.shoulder_reach(p,origin,20,bad)
+            actor.kind='radial'
+            with self.assertRaises(ValueError):hammer_motion.shoulder_reach(p,origin,20,level)
+
     def test_existing_take_unchanged(self):
         x,y,hits,source=self.resolve(self.side,self.front,lambda:self.fail('unneeded second decode'))
         self.assertIs(x,self.side)

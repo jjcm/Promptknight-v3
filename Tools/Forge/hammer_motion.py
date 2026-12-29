@@ -299,7 +299,24 @@ def windup_pitch(frame):
     return .70*ease((frame-1)/11)*ease((25-frame)/7)
 
 
-def montage(a,ref,side,front,fit,beat,mask,cuffs=(),compact=False,support_roll=.45,windup=False):
+def shoulder_reach(p,center,frame,level):
+    """Protract the clavicles so two nearly straight arms can clear a wide chest.
+
+    Rotate from the filmed pose, then solve both wrists against the same
+    rigid handle. Never lengthen an arm or translate a hand on its own.
+    """
+    if type(level)!=int or level not in (1,2) or p.a.kind!='biped':raise ValueError('Unexpected shoulder reach')
+    blend=ease((frame-1.)/12.)*ease((54.-frame)/14.)
+    if blend<=0:return center
+    theta=.12 if level==1 else .16
+    for side,sign in pose.SIDES:
+        name='clavicle'+side
+        p.point(name,rz(-sign*theta*blend)@p.rot(name))
+    shift=np.array([.0225 if level==1 else .0337,0.,-.0225])
+    return center+shift*(p.a.h*blend)
+
+
+def montage(a,ref,side,front,fit,beat,mask,cuffs=(),compact=False,support_roll=.45,windup=False,reach_level=0):
     frames=sample_times(beat,len(side))
     q=sample(cleaned(fit['rotations']),frames)
     r=Rotation.from_quat(q.reshape(-1,4)).as_matrix().reshape(SAMPLES,len(a.names),3,3)
@@ -471,6 +488,7 @@ def montage(a,ref,side,front,fit,beat,mask,cuffs=(),compact=False,support_roll=.
                 axis=unit(np.cross(rot[:,2],np.array([0.,0.,1.])))
                 rot=Rotation.from_rotvec(axis*soft).as_matrix()@rot
         error=0.
+        if reach_level:center0=shoulder_reach(p,center0,i,reach_level)
         if a.kind=='biped':error=two_hands(p,center0,rot,scale,cuffs,compact,support_roll)
         elif a.kind=='radial':error=tentacles(p,center0,rot,scale)
         else:p.mount(0,center0,rot,scale)
@@ -513,11 +531,13 @@ def packet(a,anchor,mask,takes):
     return handle.getvalue()
 
 
-def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,windup=False):
+def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,windup=False,reach=0):
     src=Path('runs')/role
     root=src/'clips'/take
     cfg=json.loads((Path('assets')/role/'creature.json').read_bytes())
     a=pose.Actor(cfg['bind'])
+    if type(reach)!=int or (reach and (not windup or compact or cuffs or reach not in (1,2))):
+        raise ValueError('Shoulder reach requires the two-handed windup')
     if windup and a.kind!='biped':raise ValueError('Only a biped can angle the hammer over its head')
     if compact and (a.kind!='biped' or cuffs not in (('L',),('L','R'))):
         raise ValueError('Compact grip requires a measured support sleeve conflict')
@@ -534,7 +554,7 @@ def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,
     tracks=[]
     summaries=[]
     for beat in beats:
-        poses,frames,miss=montage(a,ref,side,front,fit,beat,mask,cuffs,compact,support_roll,windup)
+        poses,frames,miss=montage(a,ref,side,front,fit,beat,mask,cuffs,compact,support_roll,windup,reach)
         tracks.append(poses)
         centers=np.array([p.transfer+p.weapon+p.weaponR[:,2]*(65*scale) for p in poses])
         v=np.diff(centers,axis=0)
@@ -560,6 +580,7 @@ def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,
     if restored:model['arc_source']=restored
     if cuffs:model['adjusted_cuffs']=list(cuffs)
     if windup:model['windup_pitch_rad']=.7
+    if reach:model['shoulder_reach']=reach
     if compact and cuffs==('L','R'):model.update(compact_grip=True,opposed_grip=True)
     elif compact:model.update(compact_grip=True,support_roll_rad=support_roll)
     if save:

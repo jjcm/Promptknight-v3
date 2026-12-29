@@ -109,9 +109,9 @@ def sample(master,file,photo,points):
         values=cu(db['values']).float()
     if abs(side*step-1.)>1.e-5 or side!=1536 or x.max()>=side or values.shape!=(len(x),6):
         raise ValueError('Unexpected material channels')
-    raw=torch.load(master,weights_only=True,map_location='cpu')
-    v=raw['vertices'].float().contiguous().cuda()
-    t=raw['faces'].int().contiguous().cuda()
+    import sculpt_geometry
+    vertices, faces = sculpt_geometry.load(master,cuda=True)
+    v,t=vertices.cuda(),faces.cuda()
     bvh=cumesh.cuBVH(v,t)
     xyz=cu(points)
     d,f,weights=bvh.unsigned_distance(xyz,return_uvw=True)

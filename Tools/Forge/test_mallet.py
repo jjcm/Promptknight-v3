@@ -203,6 +203,39 @@ class Mallet(unittest.TestCase):
         self.assertFalse(run(first,first))
         self.assertEqual(len(calls),2)
 
+    def test_chest_repair_preserves_quality_limits(self):
+        from unittest.mock import patch
+        row=dict(self.row,bell=[-3.98,'head',17],handle=[-1.47,'chest',18],badGrip=120,maxSlip=1.59)
+        clean=dict(self.row,bell=[9.,'palmL',17],handle=[.16,'chest',20])
+        def build(*rows,rig='biped'):return dict(self.info,rig=rig,strikes=list(rows))
+        first=build(row,dict(row,bell=[.5,'head',15]))
+        passed=build(clean,clean)
+        self.assertTrue(review.chest_obstruction(first))
+        self.assertFalse(review.quality(first))
+        self.assertFalse(review.chest_obstruction(passed))
+        self.assertFalse(review.chest_obstruction(build(row,rig='radial')))
+        for change in (dict(handle=[-2.11,'chest',18]),dict(handle=[-1.,'head',18]),
+                       dict(handle=[-1.,'chest',45]),dict(bell=[-2.,'chest',17]),
+                       dict(bell=[-7.01,'head',14]),dict(maxSlip=2.01),dict(maxSlip=float('nan')),
+                       dict(impact=3.),dict(minFloor=1.),dict(loopDelta=.01),dict(maxJointStep=42.)):
+            self.assertFalse(review.chest_obstruction(build(row,dict(row,**change))))
+        self.assertFalse(review.chest_obstruction(build(row,dict(clean,maxSlip=1.01))))
+        def attempt(*series):
+            with patch('hammer_clear.measure',side_effect=series) as m:
+                result=review.measure_grip(self.name,self.take)
+            self.assertEqual([c.kwargs.get('reach') for c in m.call_args_list],
+                             [None,1,2][:len(series)])
+            for c in m.call_args_list[1:]:
+                self.assertTrue(c.kwargs['windup'])
+                self.assertEqual(c.args[2],180000)
+            return review.quality(result)
+        self.assertTrue(attempt(passed))
+        self.assertTrue(attempt(first,passed))
+        self.assertTrue(attempt(first,first,passed))
+        self.assertFalse(attempt(first,first,first))
+        self.assertFalse(attempt(first,build(dict(clean,maxSlip=1.))))
+        self.assertFalse(attempt(first,build(dict(clean,maxJointStep=42.))))
+
     def test_compact_grip_never_masks_a_different_problem(self):
         from unittest.mock import patch
         def test(*rows):

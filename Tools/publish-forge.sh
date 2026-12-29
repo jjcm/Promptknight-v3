@@ -77,6 +77,7 @@ python3 -B Tools/Forge/test_restage.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_mallet.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_hammer_recovery.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_fit_recovery.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_fit_islands.py
 python3 -B Tools/Forge/test_duration.py
 python3 -B Tools/Forge/test_reader_plan.py
 CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/models/ideogram4.6/venv/bin/python" -B -I Tools/Forge/test_artist_loader.py
@@ -123,6 +124,8 @@ python3 -B Tools/Forge/test_production_storage.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_appliance.py
 "$HOME/models/ideogram4.6/venv/bin/python" -B Tools/Forge/test_portrait_cache.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_visage.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_surface_gaps.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_sculpt_geometry.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_sleeve_roll.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_handpose.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_torso.py

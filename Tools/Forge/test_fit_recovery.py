@@ -1,5 +1,7 @@
 """No GPU, credentials, source recordings or downloaded models."""
 import json
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
@@ -31,6 +33,69 @@ def actor(m):
 
 
 class FitCorrection(unittest.TestCase):
+    def test_both_worker_commands_write_the_diagnosis(self):
+        # Run the file as a subprocess exactly like produce.py. This tiny
+        # invalid skeleton should give a known rejection, never a crash.
+        with tempfile.TemporaryDirectory() as root:
+            dest=Path(root)/'Binds/Local/fixture'
+            dest.mkdir(parents=True)
+            data=surface()
+            n=len(data['v'])
+            np.savez(dest/'surface.npz',**data,n=np.tile([0.,0.,1.],(n,1)),
+                     tan=np.tile([1.,0.,0.,1.],(n,1)))
+            rig=dict(spec=dict(id='fixture',rig='biped'),names=['root','head'],
+                     size=[30.,30.,100.],parent=[-1,0],rest=[[0.,0.,0.],[0.,0.,90.]],aux={})
+            (dest/'rig.json').write_text(json.dumps(rig))
+            for options in (['--repair'],[]):
+                path=dest/'fitcheck.json'
+                path.unlink(missing_ok=True)
+                run=subprocess.run([sys.executable,'-B',Path(fitcheck.__file__).resolve(),'fixture',*options],
+                                   cwd=root,capture_output=True,text=True,timeout=30)
+                self.assertEqual(run.returncode,1,run.stderr)
+                self.assertNotIn('Traceback',run.stderr)
+                result=json.loads(path.read_bytes())
+                self.assertFalse(result['accepted'])
+                self.assertFalse(result['checks']['skeleton'])
+                self.assertEqual('recovery' in result,bool(options))
+
+    def test_only_borrow_from_a_matching_grounded_leg(self):
+        for crawler in (True,False):
+            with self.subTest(crawler=crawler):
+                m=surface()
+                m['v'][:12]=np.column_stack([np.tile(np.linspace(1.,5.,4),3),np.repeat([14.,16.,18.],4),np.ones(12)])
+                a=actor(m)
+                a.kind='crawler' if crawler else 'quadruped'
+                a.names=(['root','knee0L','pad0L','pad0R','pad1L'] if crawler else
+                         ['root','carpalL','frontL','frontR','backL','backR'])
+                a.index={name:i for i,name in enumerate(a.names)}
+                foot=a.names[2]
+                a.aux=dict(feet=a.names[2:])
+                a.p=np.array([[0.,0.,60.],[3.,16.,40. if crawler else 12.],
+                              [3.,16.,5.],[3.,-16.,5.],[-18.,16.,5.],[-18.,-16.,5.]])
+                # Other bones cannot supply this foot even if nearby.
+                m['joints'][:]=0
+                self.assertFalse(rescue.pad(a,foot))
+                m['joints'][:,0]=1
+                m['v'][:12,2]=8.
+                self.assertFalse(rescue.pad(a,foot))
+                m['v'][:12,2]=1.
+                a.p[4]=a.p[2]
+                self.assertFalse(rescue.pad(a,foot))
+                a.p[4,0]=-18.
+                self.assertTrue(rescue.pad(a,foot))
+                w=rescue.dense(a)
+                self.assertTrue(np.all(w[:12,2]>.19))
+                self.assertFalse(w[12:,2].any())
+                np.testing.assert_allclose(w.sum(axis=1),1.)
+
+    def test_bound_uses_actual_pose_displacement(self):
+        m=surface()
+        a=actor(m)
+        q=SimpleNamespace(p=a.p.copy(),r=np.tile(np.eye(3),(len(a.p),1,1)))
+        q.p[2]+=[3.,-4.,0.]
+        move=rescue.displacement(a,np.array([0,1]),np.array([[0.,-1.,1.,0.,0.],[0.,-.5,.5,0.,0.]]),[q])
+        np.testing.assert_allclose(move,[5.,2.5])
+
     def test_parent_transfer_is_local(self):
         m=surface()
         a=actor(m)
@@ -108,6 +173,24 @@ class FitCorrection(unittest.TestCase):
                         np.testing.assert_array_equal(data['uv'],m['uv'])
                         self.assertEqual(data['sentinel'][0],'unchanged')
                 else:self.assertEqual(before,(where/'surface.npz').read_bytes())
+
+    def test_contour_preserves_initial_acceptance_and_rechecks_failures(self):
+        for transfer in (False,True):
+            for accepted in (False,True):
+                with tempfile.TemporaryDirectory() as folder:
+                    target=Path(folder)
+                    report=target/'fitcheck.json'
+                    def check(key,where):
+                        self.assertEqual(where,target)
+                        report.write_text(json.dumps(dict(accepted=accepted)))
+                        return accepted
+                    with patch.object(fitcheck,'probe',check),patch.object(rescue,'correct') as repair:
+                        repair.return_value=dict(accepted=False)
+                        self.assertEqual(fitcheck.initial('actor',target,transfer=transfer),accepted)
+                        if accepted:repair.assert_not_called()
+                        else:repair.assert_called_once_with('actor',target,dict(accepted=False),check,
+                                                               fitcheck.TRIALS,transfer=transfer)
+                        self.assertEqual(json.loads(report.read_bytes())['accepted'],accepted)
 
     def test_original_success_skips_repair(self):
         with tempfile.TemporaryDirectory() as folder,patch.object(fitcheck,'probe',return_value=True),\

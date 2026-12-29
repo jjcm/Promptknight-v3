@@ -42,7 +42,8 @@ def challenge(job):
         # Preserve the actor's exact original cuff options.
         side,front,head,scale=hammer_track.run(role,take,replace=True,cache=False)
         options=dict(cuffs=tuple(meta.get('adjusted_cuffs',())),compact=bool(meta.get('compact_grip')),
-                     support_roll=meta.get('support_roll_rad',.45),windup='windup_pitch_rad' in meta)
+                     support_roll=meta.get('support_roll_rad',.45),windup='windup_pitch_rad' in meta,
+                     reach=meta.get('shoulder_reach',0))
         for case in ('control','profile_hidden','both_hidden','both_fixed'):
             a,b=side.copy(),front.copy()
             if case!='control':

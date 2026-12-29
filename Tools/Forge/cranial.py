@@ -46,12 +46,9 @@ def original(actor, master, source, cam):
     import torch
     if master.stem != actor.key or source.stem != actor.key or actor.kind != "quadruped":
         raise ValueError("Unrelated master")
-    raw = torch.load(master, map_location="cpu", weights_only=True)
-    v = raw["vertices"].float().numpy()
-    f = raw["faces"].int().numpy()
-    if (v.ndim != 2 or f.ndim != 2 or v.shape[1] != 3 or f.shape[1] != 3 or
-            not 0 < len(f) <= 18000000 or f.min() < 0 or f.max() >= len(v) or not np.isfinite(v).all()):
-        raise ValueError("Invalid master")
+    import sculpt_geometry
+    vertices, faces = sculpt_geometry.load(master)
+    v, f = vertices.numpy(), faces.numpy()
     cfg = actor.meta["conversion"]
     src = studio.load(str(source))["v"]
     lo, hi = src.min(0), src.max(0)

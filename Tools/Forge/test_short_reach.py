@@ -47,6 +47,55 @@ def clip_for(yaw,half=40.,arm=16.,case=False):
 
 
 class ShortReach(unittest.TestCase):
+    def test_refit_of_rejected_shots_only(self):
+        from unittest.mock import patch
+        import bracing,inspect_motion
+        row=dict(angular_step_degrees={'max':8.6},angular_speed_degrees={'max':650.},
+                 prop_accel_cm_per_60hz_step2={'max':1.54},rear_grip_error_cm={'max':0.},
+                 fore_grip_distance_cm={'max':0.},face_gap_cm=2.,gear_floor_cm=70.)
+        failed=dict(row,angular_step_degrees={'max':59.},prop_accel_cm_per_60hz_step2={'max':22.6})
+        slip=dict(row,rear_grip_error_cm={'max':2.73})
+        angle=np.linspace(-.61,1.47,22)
+        shot=clip_for(angle)
+        shot.duration=.28
+        shot.loop=False
+        shot.gun=1
+        raw=short_reach.rehearsal(shot,'fire')
+        def test(reports,style='fire',distance=.0,raw=raw):
+            frames=[]
+            def fit(c):
+                frames.append(c)
+                self.assertIs(c.actor,shot.actor)
+                self.assertIsNot(c,raw)
+                self.assertEqual(c.duration,raw.duration)
+                for old,p in zip(raw.poses,c.poses):
+                    np.testing.assert_array_equal(p.p[0],old.p[0])
+                    for name in ('elbowR','elbowL','wristR','wristL'):
+                        np.testing.assert_array_equal(p.rot(name),old.rot(name))
+                    lengths=np.linalg.norm(p.p[1:]-p.p[p.a.parent[1:]],axis=1)
+                    np.testing.assert_allclose(lengths,np.linalg.norm(p.a.rel[1:],axis=1),atol=1.e-8)
+            def stock(c):
+                return SimpleNamespace(ids=range(123),near=lambda:np.array([distance if c is not shot else 0.]))
+            with patch.object(inspect_motion,'audit',side_effect=reports),patch.object(bracing,'Frame',stock):
+                result=short_reach.regrip(shot,raw,style,fit)
+            return result,len(frames)
+        self.assertEqual(test([row])[1],0)
+        saved,n=test([failed,row])
+        self.assertEqual(n,1)
+        self.assertEqual(saved.meta['shoulder_refit']['step_deg'],[59.,8.6])
+        saved,n=test([slip,slip,row],'swap')
+        self.assertEqual(n,2)
+        self.assertEqual(saved.meta['shoulder_refit']['rear_cm'],[2.73,0.])
+        self.assertIs(test([failed,failed,slip])[0],shot)
+        self.assertIs(test([failed,row,row],distance=-2.)[0],shot)
+        self.assertIs(test([failed,dict(row,face_gap_cm=-3.),slip])[0],shot)
+        for frame,yaw in zip(raw.poses,angle):frame.point('pelvis',pose.rz(yaw))
+        self.assertEqual(test([failed])[1],0)
+        self.assertNotIn('shoulder_refit',shot.meta)
+        for style in ('reload','carry','aim','ready'):self.assertIsNone(short_reach.rehearsal(shot,style))
+        shot.loop=True
+        self.assertIsNone(short_reach.rehearsal(shot,'fire'))
+
     def test_preserve_aim_pitch_lengths_and_loop(self):
         yaw=np.linspace(-1.4,.98,33)
         for style in ('study','ready','reload'):
@@ -100,6 +149,24 @@ class ShortReach(unittest.TestCase):
         np.testing.assert_allclose(w,wp+shift)
         for dx in [cp-wp,np.full_like(wp,400.)]:
             with self.assertRaises(ValueError):short_reach.project(cp,sp,ep,wp,change,dx)
+
+    def test_dense_swap_resolves_only_inside_existing_hand_budget(self):
+        from fair import operators
+        n=72
+        lock=(True,)+(False,)*(n-2)+(True,)
+        q=np.tile([52.,20.,97.],(n,1))
+        q[:,2]+=7.5*np.exp(-.5*((np.arange(n)-36)/1.7)**2)
+        def accel(p):return np.linalg.norm(np.diff(p,n=2,axis=0),axis=1).max()*(138./60.)**2
+        first=operators(n,False,1.5,lock)[1]@np.diff(q,axis=0)
+        self.assertGreater(accel(q),9.)
+        self.assertGreater(accel(q+first),4.)
+        shift=short_reach.swap_shift(q,lock,138.,2.8)
+        self.assertIsNotNone(shift)
+        np.testing.assert_allclose(shift[[0,-1]],0.,atol=1.e-12)
+        self.assertLessEqual(np.linalg.norm(shift,axis=1).max(),2.8)
+        self.assertLess(accel(q+shift),4.)
+        self.assertIsNone(short_reach.swap_shift(q,lock,138.,1.5))
+        np.testing.assert_allclose(short_reach.swap_shift(q,lock,120.,2.8),first)
 
     def test_limited_elbow_reversal_keeps_wrist_and_rolls_back_new_contact(self):
         import bracing

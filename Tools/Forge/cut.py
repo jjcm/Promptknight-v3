@@ -240,10 +240,15 @@ def compose(take,clip,held=False):
     return clip
 
 def arms(clip,take,props,style):
-    grip.attach(clip,take,props,style)
     if take.a.kind=='biped':
-        import steady
-        steady.finish(clip)
+        import short_reach,steady
+        def hold(shot):
+            grip.attach(shot,take,props,style)
+            steady.finish(shot)
+        raw=short_reach.rehearsal(clip,style)
+        hold(clip)
+        return short_reach.regrip(clip,raw,style,hold)
+    grip.attach(clip,take,props,style)
     if take.a.kind=='radial':
         import approach
         for p in clip.poses:

@@ -26,7 +26,12 @@ SCRIPTS=('artist','anatomy','fitcheck','facemarks','undercoat','stitch','tufts',
          'stream_solve','hammer_review','mallet','stuntfit','stretch','inspect_motion',
          'envelope','test_touch','portraits','export','actionface','blinkjudge','liveface')
 FAILURES=('rig','eyes','swing','swing_arc','motion','size')
-METHODS=('seam','tip','tension')
+METHODS=('seam','tip','pad','tension','islands')
+MOTION=('fk_error_cm','compressed_edge_p01','stretched_edge_p99','joint_step_deg','joint_speed_deg_s',
+        'loop_join_deg','lowest_cm','foot_slide_cm','foot_step_cm','foot_gap_cm','gun_face_cm',
+        'gun_floor_cm','gun_accel_cm_per_60hz_step2','rear_grip_cm','front_grip_cm',
+        'skin_clearance_cm','gaze_offset_deg','palm_gap_cm','palm_depth_cm','eye_coverage')
+WEAPON_EDITS=('fire_pistol','fire_smg','fire_rifle','fire_shotgun','fire_sniper','swap')
 
 
 def bounded(value,choices):
@@ -104,6 +109,8 @@ def account(data,row):
         if cause=='unknown':cause=bounded(row.get('failed_step'),PHASES)
         data['failures'][cause]+=1
         if 'failed_tool' in row:data['failed_tools'][bounded(row['failed_tool'],SCRIPTS)]+=1
+    if row.get('surface_repair') in ('restored','declined'):
+        counts['surface_'+row['surface_repair']+'_'+status]+=1
     if 'fit_checks' in row:
         counts['fit_history']+=1
         steps=sequence(row,'fit_checks')
@@ -124,6 +131,10 @@ def account(data,row):
     if methods:
         counts['with_refit_'+status]+=1
         data['refit_'+status].update(methods)
+    edits=sequence(row,'weapon_refits')
+    if edits:data['weapon_refits_'+status].update({bounded(k,WEAPON_EDITS) for k in edits})
+    motion=sequence(row,'motion_checks')
+    if motion:data['motion_obstacles'].update({bounded(k,MOTION) for k in motion})
     checks=sequence(row,'swing_checks')
     if checks:
         data['swing_obstacles'].update({bounded(k,SWING) for k in checks})
@@ -132,7 +143,10 @@ def account(data,row):
         data['swing_'+status][source]+=1
         n=row.get('swing_attempts')
         if type(n)==int and n in (1,2,3):data['hammer_takes'][n]+=1
-    if status=='ready' and checks:counts['resolved_swing_obstacle']+=1
+    reach=row.get('swing_reach')
+    adjusted=row.get('rig')=='biped' and type(reach)==int and reach in (1,2)
+    if adjusted:data['shoulder_reach_'+status][reach]+=1
+    if status=='ready' and (checks or adjusted):counts['resolved_swing_obstacle']+=1
 
 
 def report(root,minimum=1):

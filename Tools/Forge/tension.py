@@ -70,7 +70,8 @@ def source(a,clips,samples):
     return np.ascontiguousarray(np.concatenate((q,origin[:,:,:,None]),axis=3),'d')
 
 
-def fit(a,clips,passes=22,samples=15,strength=1.,mount=None):
+def fit(a,clips,passes=22,samples=15,strength=1.,mount=None,*,relaxation=1.):
+    if not 0.<relaxation<=1.:raise ValueError('Invalid relaxation')
     start=time.monotonic()
     m=a.surface()
     _,first,inv=np.unique(m['v'].astype('d').round(4),axis=0,return_index=True,return_inverse=True)
@@ -135,6 +136,11 @@ def fit(a,clips,passes=22,samples=15,strength=1.,mount=None):
             weights[same,l]=0.
     if not np.isfinite(weights).all() or weights.min()<0 or np.abs(weights.sum(1)-1.).max()>1.e-5:
         raise RuntimeError('Invalid simplex solution')
+    # Preserve the measured bind on a newly reconstructed thin shell. Mix
+    # here, before quantization and the displacement test, while the solver
+    # still uses the same four influences as the original point.
+    if relaxation<1.:
+        weights=previous*(1.-relaxation)+weights*relaxation
     diff=np.abs(weights-previous).sum(1)
     active=np.flatnonzero(diff>1.e-5)
     if np.any(anchors[active]==0):raise RuntimeError('Changed a locked vertex')

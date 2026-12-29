@@ -122,6 +122,28 @@ def assess(kind,motion,bounds,*,grips=None,socket=None,feet=None,forearms=False)
     return report
 
 
+MOTION=('fk_error_cm','compressed_edge_p01','stretched_edge_p99','joint_step_deg','joint_speed_deg_s',
+        'loop_join_deg','lowest_cm','foot_slide_cm','foot_step_cm','foot_gap_cm','gun_face_cm',
+        'gun_floor_cm','gun_accel_cm_per_60hz_step2','rear_grip_cm','front_grip_cm',
+        'skin_clearance_cm','gaze_offset_deg','palm_gap_cm','palm_depth_cm','eye_coverage')
+WEAPON_EDITS=('fire_pistol','fire_smg','fire_rifle','fire_shotgun','fire_sniper','swap')
+
+
+def record(job,report):
+    """Retain selected adjustments and failure classes without user content."""
+    if not hasattr(job,'summary'):return
+    adjusted=[]
+    if job.kind=='biped':
+        for name in WEAPON_EDITS:
+            path=job.runfolder/'cut'/(name+'.json')
+            if not path.is_file():continue
+            info=read(path).get('shoulder_refit')
+            if isinstance(info,dict) and info.get('style')==name.split('_')[0] and info.get('pass_number') in (1,2):
+                adjusted.append(name)
+    job.summary['weapon_refits']=adjusted
+    job.summary['motion_checks']=sorted({r['metric'] for r in report['blockers'] if r['metric'] in MOTION})
+
+
 def verify(job):
     """Fail closed and leave diagnostics on the worker, outside the game package."""
     target=Path('Export')/(job.key+'.quality.json')
@@ -138,6 +160,7 @@ def verify(job):
         write(target,dict(version=1,passed=False,error=str(exc)))
         raise ValueError('Missing or invalid skin review') from exc
     write(target,report)
+    record(job,report)
     if not report['passed']:
         first=report['blockers'][0]
         raise ValueError(first['track']+' failed '+first['metric'])

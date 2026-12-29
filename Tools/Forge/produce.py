@@ -22,7 +22,7 @@ TRAINENV=dict(PYTHONPATH=str(process.CAP))
 from readers import FAMILIES,family
 ROOT=courier.ROOT
 FOLDER=Path.cwd()
-REVISION=78
+REVISION=87
 GENERATOR='TRELLIS.2'
 FACIAL_ACTIONS='idle win hit heal jump landing down turn glide crouch swap'.split()
 SURFACE=ROOT.parent/".surface/bin/python"
@@ -117,7 +117,7 @@ class Production:
             prior=read(self.state)
             if prior.get("revision")==REVISION and prior.get("generator")==GENERATOR:
                 for k in ("fraction","films","art","attempt","repair","walking_legs","title","rig",
-                          "fit_checks","fit_diagnostics","swing_checks","swing_source","swing_attempts"):
+                          "fit_checks","fit_diagnostics","surface_repair","swing_checks","swing_source","swing_attempts","swing_reach"):
                     if k in prior:self.summary[k]=prior[k]
         self.camera=None
 
@@ -320,10 +320,16 @@ class Production:
                 # must always reject a bad surface without changing it.
                 path_report=self.bind/'fitcheck.json'
                 path_report.unlink(missing_ok=True)
-                early=(self.kind=='biped' and not any(p.exists() for p in
-                       (path,Path('tracking.json'),self.runfolder/'films',Path('fitting.pnf'))))
+                early=not any(p.exists() for p in
+                       (path,Path('tracking.json'),self.runfolder/'films',Path('fitting.pnf')))
                 try:
                     run(PY,HERE/"fitcheck.py",self.key,*(('--repair',) if early else ()))
+                except subprocess.CalledProcessError as exc:
+                    # Only a completed negative verdict justifies a new sculpt.
+                    # A broken tool says nothing about the player's design.
+                    if fit_receipt.rejected(path_report,self.key,exc.returncode):raise
+                    self.summary['failed_tool']='fitcheck'
+                    raise Problem("The studio could not finish checking this rig.") from exc
                 finally:
                     issue=fit_receipt.entry(path_report)
                     if issue and len(self.summary['fit_diagnostics'])<12:
@@ -408,6 +414,11 @@ class Production:
         if allow_repair:
             import recovery
             recovery.attempt(sys.modules[__name__],self,home)
+            report=Path("Restoration/coverage.json")
+            if report.is_file() and read(report).get("rebuild_surface"):
+                done=Path("Restoration/done.json")
+                self.summary["surface_repair"]=("restored" if done.is_file() and read(done).get("verified")
+                                                else "declined")
         if not read(home/'socket.json')['enabled']:return []
         if (self.kind=="ray" and self.spec.get("winged") and
                 not (self.bind/"neck.json").exists() and not (self.bind/"anchors.npz").exists() and
@@ -644,6 +655,12 @@ class Production:
         source=selected.get('arc_source','profile' if selected else 'none')
         if source in ('none','profile','front','front_independent','two_wrists'):
             self.summary['swing_source']=source
+        # Recompute on final review. Weight correction can change the
+        # chosen take, so never count a superseded shoulder adjustment.
+        self.summary.pop('swing_reach',None)
+        reach=selected.get('shoulder_reach')
+        if type(reach)==int and reach in (1,2) and selected.get('rig')=='biped':
+            self.summary['swing_reach']=reach
         self.summary['swing_attempts']=min(3,len(result.get('attempts',[])))
         self.summary['swing_checks']=[a['check'] for a in result.get('attempts',[])[:3]
                                       if a.get('check') in hammer_review.CHECKS]

@@ -110,6 +110,15 @@ class Review(unittest.TestCase):
         self.assertEqual(self.job.summary['swing_source'],'two_wrists')
         self.assertEqual(self.job.summary['swing_attempts'],2)
 
+    def test_reach_follows_only_the_approved_take(self):
+        for value in (2,1,True,3,None):
+            self.job.note_swing(dict(selected=dict(shoulder_reach=value,rig='biped')))
+            expected=value if type(value)==int and value in (1,2) else None
+            self.assertEqual(self.job.summary.get('swing_reach'),expected)
+        self.job.note_swing(dict(selected=dict(shoulder_reach=1,rig='biped')))
+        self.job.note_swing(dict(selected=None))
+        self.assertNotIn('swing_reach',self.job.summary)
+
     def test_preserve_selected(self):
         (self.job.runfolder / "decision.json").write_text("[]")
         with patch.object(self.job, "review") as body, patch.object(self.job, "check_tool") as tool:
