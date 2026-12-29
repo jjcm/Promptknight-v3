@@ -9,9 +9,9 @@ import subprocess
 import tempfile
 import zipfile
 
-from check import DRIVE, IMAGE, SETUP, container, digest, require
+from check import MOUNT_CHECK, SETUP, digest, player_command, require
 
-RUN = SETUP + r"""
+RUN = SETUP + MOUNT_CHECK + r"""
 import zipfile
 install=drive/'Extracted Game/PromptKnight'
 old,new=sys.argv[1:]
@@ -56,13 +56,7 @@ try:
     paks=install/'Game/PromptsNight/Content/Paks'
     seen=set()
     while time.monotonic()-began<145:
-        for fd in Path('/proc').glob('[0-9]*/fd/*'):
-            try:
-                path=fd.readlink()
-            except OSError:
-                continue
-            if path.parent==paks:
-                seen.add(path.name)
+        seen.update(open_game_files(paks))
         if any(cache.glob('failed-*')):
             raise RuntimeError('The new client failed to acknowledge the lobby')
         if not (cache/'ready.json').exists() and not target.exists() and seen:
@@ -72,12 +66,12 @@ try:
         print('State',[(p.name,p.stat().st_size) for p in install.iterdir()],flush=True)
         print('Pending',[(p.name.split('-')[0],p.stat().st_size) for p in cache.iterdir()],flush=True)
         raise RuntimeError('The launcher did not finish the update')
-    seconds=round(time.monotonic()-began,2)
+    acknowledged=time.monotonic()
+    seconds=round(acknowledged-began,2)
     if (install/'Game/Version.txt').read_text().strip()!=new:
         raise RuntimeError('Wrong installed version')
     if (install/'Game.previous').exists() or any(install.glob('.PromptKnight-*')):
         raise RuntimeError('Unclean swap')
-    # Unreal can also keep global.utoc/ucas open on this frame.
     if not {'PromptsNight-Windows.'+ext for ext in ('pak','ucas','utoc')} <= seen:
         raise RuntimeError('Missing Windows containers '+str(sorted(seen)))
     with zipfile.ZipFile('/expected.zip') as archive:
@@ -88,11 +82,16 @@ try:
             with f.open('rb') as a,archive.open(path) as b:
                 if file_hash(a)!=file_hash(b):
                     raise RuntimeError('Different bytes for '+path)
+    # The archived launcher exits after the receipt. Check the actual
+    # game again after both payload verification and ten seconds of play.
+    time.sleep(max(0,10-(time.monotonic()-acknowledged)))
+    profiles=[drive/'users/nonroot/AppData/Local/PromptsNight',Path('Saved')]
+    check_survival(open_game_files(paks),profiles,Path('.'))
     result=dict(previous=old,version=new,bytes=record['bytes'],timingSeconds=seconds,
                 platform='Windows x86_64',runtime='Wine with DXVK',nativeWindows=False,
                 fixture='Signed staged patch in an offline cache',files=len(entries),
                 restoredAfterFailedLaunch=True,archivedLauncher=True,parentExit=True,
-                reachedLobby=True,verifiedBytes=True,loaded=sorted(seen))
+                reachedLobby=True,displayMode=True,liveAfterTenSeconds=True,verifiedBytes=True,loaded=sorted(seen))
     print(json.dumps(result),flush=True)
 finally:
     subprocess.run(['wineserver','-k'],check=False)
@@ -125,11 +124,8 @@ def main(args):
                 require((name=='PromptKnight/PromptKnight.exe' or name.startswith('PromptKnight/Game/'))
                         and '..' not in Path(name).parts and '\\' not in name and ':' not in name,'Unsafe ZIP member')
             bundle.extractall(work/'before')
-        cmd=container(6,[(work/'before','/extracted','ro'),(after,'/expected.zip','ro'),
-                         (fixtures,'/fixtures','ro'),(qa,DRIVE+'/qa','rw'),(args.dxvk,'/dxvk','ro'),
-                         (Path('/usr/share/vulkan/icd.d/nvidia_icd.json'),'/etc/vulkan/icd.d/nvidia_icd.json','ro')])
-        cmd+=['--gpus','device=0','-e','NVIDIA_DRIVER_CAPABILITIES=graphics,utility,compute',
-              IMAGE,'xvfb-run','-a','python3','-I','-B','-c',RUN,old,new]
+        extra=[(after,'/expected.zip','ro'),(fixtures,'/fixtures','ro')]
+        cmd=player_command(work/'before',qa,args.dxvk,RUN,old,new,extra=extra)
         result=subprocess.run(cmd,timeout=480)
         if result.returncode:
             raise SystemExit('Windows update test failed')

@@ -244,6 +244,18 @@ node Tools/Art/shipping.mjs --overlap \
 
 These runs diagnose the compatibility layer on the build host. Native Windows frame timing still needs a check on a Windows PC.
 
+#### Switching between Windows apps
+
+[These foreground checks](../Proof/Validation/Timing/GPU/WindowsFocus.json) used the extracted 0.7.9 ZIP at 1600 × 900 on the same NVIDIA host, with sound off. Proton’s Wine runtime used DXVK for Direct3D 11. The game ran in a private virtual display. A small Win32 dialog took the foreground for roughly eight seconds, verified it retained focus, then handed it back to PromptKnight without a click. We checked the foreground process against the game log before and after the switches. Each reading counts three seconds of full window redraws.
+
+| Selected cap | Lobby | Away | Return | Away again | Return again |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 120 FPS | 120.00 | 14.99 | 119.87 | 14.99 | 120.16 |
+| 60 FPS | 59.95 | 14.99 | 59.98 | 14.98 | 59.94 |
+| 30 FPS | 29.99 | 14.99 | 29.97 | 14.99 | 29.98 |
+
+In a separate control, moving X11 keyboard focus to a Linux window alone left the Windows game at 120 FPS. A Wine session can still consider the Windows game active. To test this on a PC, switch to a second Windows app, confirm the original lobby slows down and check the return before clicking. To check the native Linux download, use the [Linux focus test](#switching-windows-on-linux).
+
 ### Checking destructible walls
 
 The [visual check](../Proof/Validation/Timing/GPU/FacadeViews.json) compared 152 pairs of 1600 × 900 frames at the same simulation steps. Each test started with all 13,247 wall sections enabled, then hid 5,224, then 10,600, then restored them all. The section counts include cloth. Across all four sets, the largest mean absolute RGB difference was under 0.003 per channel on a 0–255 scale. At most 11 pixels in any image differed by over 36 in a channel. These comparisons match the same state across render paths so that animated fires and fabric move in sync.

@@ -33,6 +33,10 @@ python3 -I Tools/Windows/check.py --engine "$UE_ROOT" --project "$NIGHT_GAME_ROO
 
 The launcher build uses Go, llvm-rc and llvm-cvtres. Keep its bytes stable between differential updates. The Shipping check reads the staged containers, restricts the archive to redistributable runtime files, extracts into a path with spaces and runs the actual launcher with Direct3D through DXVK. Supply `--dxvk` if the Proton Hotfix libraries are elsewhere. This check uses the host GPU. A native Windows smoke test remains useful for driver, installer and publisher prompts.
 
+Use `python3 -B Tools/Windows/test_lobby.py` to exercise the launch checks without a GPU. The initial launch and the patch rehearsal both open a real window in a private Xvfb session. They check that DXVK selected a hardware display mode and that the game still has its assets open ten seconds after acknowledgment. They reject a stale file list, an Unreal crash report or a failure to present the test window. A receipt alone can arrive before the display driver fails. For windowed results, see the [Proton tests](Performance.md#switching-between-windows-apps).
+
+On the 0.7.9 builder, the old container could acknowledge a window and then quit with a D3D11 viewport error. DXVK reported `Failed to query present modes`. Enabling the NVIDIA container runtime’s `display` capability fixed presentation in the isolated desktop. The [0.7.9 launch report](../Proof/Validation/Online/Windows079.json) covers a clean ZIP extraction and all three signed upgrades. Its update times end when the previous launcher completes the swap. The ten-second observation follows that measurement.
+
 For multiplayer QA use `Server/ops/playtest.py --windows-stage PATH --windows-client 0` and repeat with slot 1 for the guest. Use the Development Windows stage and two private QA accounts. The [initial QA record](../Proof/Validation/Online/Windows076.json) covers both roles. The scripted match forces eliminations to test revives, ambulance returns and placement.
 
 ## Release
@@ -48,4 +52,4 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go test -c ./cmd/pkupdate -o "$VERIFIER"
 python3 -B Tools/Windows/update.py "$ARCHIVES" "$PATCH" "$VERIFIER"
 ```
 
-The network-isolated Wine test uses the original launcher and signed update. It rehearses a failed start on a copy, then checks the exit handshake, real Shipping lobby receipt, archive equality and backup cleanup. The cache is filled offline. Verify the public download separately with the release publisher.
+The network-isolated Wine test uses the original launcher and signed update. It rehearses a failed start on a copy, then checks the exit handshake, real Shipping lobby receipt, archive equality, backup cleanup and a second check that the game is still running at least ten seconds after the update finishes. The cache is filled offline. Verify the public download separately with the release publisher.

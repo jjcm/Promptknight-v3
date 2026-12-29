@@ -147,6 +147,39 @@ def pack(files,launcher,version,archive):
             put('Game/'+str(name),path)
 
 
+# Execute this check inside the isolated Wine PID namespace. Unreal can
+# acknowledge its render queue before the desktop presents a frame. The
+# bootstrap can also exit normally while a child is still starting.
+MOUNT_CHECK = r"""
+def open_game_files(paks, proc=Path('/proc')):
+    mounted=set()
+    for fd in proc.glob('[0-9]*/fd/*'):
+        try:
+            path=fd.readlink()
+        except OSError:
+            continue
+        if path.parent==paks and path.name.startswith('PromptsNight-Windows.'):
+            mounted.add(path.name)
+    return mounted
+
+
+def check_survival(mounted, profiles, logs):
+    graphics=[p.read_text(errors='replace') for p in logs.glob('*_d3d11.log')]
+    if any('Failed to query present modes' in text for text in graphics):
+        raise RuntimeError('DXVK could not present to the test display')
+    if not any('Present mode:' in text and 'NVIDIA' in text for text in graphics):
+        raise RuntimeError('No hardware DXVK display mode for the game')
+    for profile in profiles:
+        if any(profile.rglob('CrashContext.runtime-xml')):
+            raise RuntimeError('Crash report after the Windows launch')
+        for log in profile.rglob('PromptKnight-Crash.log'):
+            if '*** CRASH' in log.read_text(errors='replace'):
+                raise RuntimeError('Windows client reported a crash')
+    if not mounted:
+        raise RuntimeError('No live Windows game containers after the lobby receipt')
+"""
+
+
 # Runs entirely inside the temporary Wine prefix. The receipt is written by
 # the packaged launcher after the Shipping HUD's first rendered lobby frame.
 SETUP = r"""
@@ -170,31 +203,27 @@ os.environ.update(WINEDLLOVERRIDES='dxgi,d3d11=n;winemenubuilder.exe=d',
                   DXVK_FRAME_RATE='25',DXVK_LOG_LEVEL='info',DXVK_LOG_PATH='C:/qa',DXVK_STATE_CACHE_PATH='C:/qa')
 """
 
-RUN = SETUP + r"""
+RUN = SETUP + MOUNT_CHECK + r"""
 version,key,profile=sys.argv[1:]
 root=r'C:\Extracted Game\PromptKnight\Game'
 cache=drive/'users/nonroot/AppData/Local/PromptKnight/Updates'/hashlib.sha256(root.encode()).hexdigest()
 cache.mkdir(parents=True,exist_ok=True)
 marker=cache/('reached-'+key)
 marker.write_text('waiting:'+version)
-cmd=['wine',r'C:\Extracted Game\PromptKnight\PromptKnight.exe','-RenderOffscreen','-dx11','-sm5',
+cmd=['wine',r'C:\Extracted Game\PromptKnight\PromptKnight.exe','-dx11','-sm5',
      '-windowed','-NoSound','-NoCrashReports','-NoSplash','-NoFocus','-unattended',
      '-ResX=960','-ResY=540','-corelimit=5','-NightProfile='+profile,'-UserDir=C:/qa/','-NightUpdateReceipt='+key]
 t=time.monotonic()
 launcher=subprocess.Popen(cmd)
 arrived=lobby=None
+paks=drive/'Extracted Game/PromptKnight/Game/PromptsNight/Content/Paks'
 loaded=set()
 try:
     while time.monotonic()-t<155:
         if launcher.poll() not in (0,None):
             raise RuntimeError('Windows bootstrap exited '+str(launcher.returncode))
-        for fd in Path('/proc').glob('[0-9]*/fd/*'):
-            try:
-                path=fd.readlink()
-            except OSError:
-                continue
-            if path.parent==drive/'Extracted Game/PromptKnight/Game/PromptsNight/Content/Paks' and path.name.startswith('PromptsNight-Windows.'):
-                loaded.add(path.name)
+        mounted=open_game_files(paks)
+        loaded.update(mounted)
         now=time.monotonic()-t
         if not arrived and any(Path('Saved').rglob(profile+'.json')):
             arrived=now
@@ -202,11 +231,10 @@ try:
         if not lobby and marker.exists() and marker.read_text()=='ok:'+version:
             lobby=now
             print('Verified rendered lobby',round(now,2),flush=True)
-        if arrived and lobby and now>max(arrived,lobby)+10 and loaded:
-            if not any('NVIDIA' in p.read_text(errors='ignore') for p in Path('.').glob('*_d3d11.log')):
-                raise RuntimeError('Could not confirm Direct3D 11 device')
+        if arrived and lobby and now>max(arrived,lobby)+10:
+            check_survival(mounted,[Path('Saved')],Path('.'))
             Path('checked.json').write_text(json.dumps(dict(renderer='Direct3D 11',runtime='Wine with DXVK',
-                update_receipt=True,ran_seconds=round(now,2),locker_seconds=round(arrived,2),
+                update_receipt=True,display_mode=True,live_after_ten_seconds=True,ran_seconds=round(now,2),locker_seconds=round(arrived,2),
                 lobby_seconds=round(lobby,2),loaded=sorted(loaded))))
             break
         time.sleep(.5)
@@ -217,14 +245,22 @@ finally:
 """
 
 
+def player_command(install,qa,dxvk,script,*args,extra=()):
+    # The lobby receipt can arrive before DXVK needs to present.
+    # Both the fresh download and an update need a real display mode.
+    icd=Path('/usr/share/vulkan/icd.d/nvidia_icd.json')
+    mounts=[(install,'/extracted','ro'),(qa,DRIVE+'/qa','rw'),(dxvk,'/dxvk','ro'),
+            (icd,'/etc/vulkan/icd.d/nvidia_icd.json','ro'),*extra]
+    return container(6,mounts)+[
+        '--gpus','device=0','-e','NVIDIA_DRIVER_CAPABILITIES=graphics,utility,compute,display',
+        IMAGE,'xvfb-run','-a','python3','-I','-B','-c',script,*args]
+
+
 def play(install,work,dxvk,version):
     qa=work/'player'
     qa.mkdir(mode=0o700)
     profile='release'+secrets.token_hex(6)
-    command=container(6,[(install,'/extracted','ro'),(qa,DRIVE+'/qa','rw'),(dxvk,'/dxvk','ro'),
-                         (Path('/usr/share/vulkan/icd.d/nvidia_icd.json'),'/etc/vulkan/icd.d/nvidia_icd.json','ro')])
-    command+=['--gpus','device=0','-e','NVIDIA_DRIVER_CAPABILITIES=graphics,utility,compute',
-              IMAGE,'xvfb-run','-a','python3','-I','-B','-c',RUN,version,secrets.token_hex(16),profile]
+    command=player_command(install,qa,dxvk,RUN,version,secrets.token_hex(16),profile)
     try:
         subprocess.run(command,check=True,timeout=265)
         data=json.loads((qa/'checked.json').read_bytes())

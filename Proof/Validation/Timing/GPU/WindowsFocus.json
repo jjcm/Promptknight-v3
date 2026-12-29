@@ -1,0 +1,97 @@
+{
+  "platform": "Windows x86_64 Shipping",
+  "version": "0.7.9",
+  "runtime": "Proton Wine, DXVK, D3D11",
+  "nativeWindows": false,
+  "window": [
+    1600,
+    900
+  ],
+  "scope": "Two switches to a foreground Win32 window per cap, using a private Xvfb display. Each returned the foreground to the original game process without a mouse click. Every measurement counts complete window redraws over three seconds.",
+  "runs": [
+    {
+      "cap": 120,
+      "initial": {
+        "frames": 361,
+        "seconds": 3.00841,
+        "fps": 120.0
+      },
+      "inactive": {
+        "frames": 45,
+        "seconds": 3.00129,
+        "fps": 14.99
+      },
+      "restored": {
+        "frames": 360,
+        "seconds": 3.00322,
+        "fps": 119.87
+      },
+      "away": {
+        "frames": 45,
+        "seconds": 3.00212,
+        "fps": 14.99
+      },
+      "back": {
+        "frames": 361,
+        "seconds": 3.00432,
+        "fps": 120.16
+      }
+    },
+    {
+      "cap": 60,
+      "initial": {
+        "frames": 180,
+        "seconds": 3.00254,
+        "fps": 59.95
+      },
+      "inactive": {
+        "frames": 45,
+        "seconds": 3.00208,
+        "fps": 14.99
+      },
+      "restored": {
+        "frames": 180,
+        "seconds": 3.00125,
+        "fps": 59.98
+      },
+      "away": {
+        "frames": 45,
+        "seconds": 3.00356,
+        "fps": 14.98
+      },
+      "back": {
+        "frames": 180,
+        "seconds": 3.00298,
+        "fps": 59.94
+      }
+    },
+    {
+      "cap": 30,
+      "initial": {
+        "frames": 90,
+        "seconds": 3.00142,
+        "fps": 29.99
+      },
+      "inactive": {
+        "frames": 45,
+        "seconds": 3.00126,
+        "fps": 14.99
+      },
+      "restored": {
+        "frames": 90,
+        "seconds": 3.00253,
+        "fps": 29.97
+      },
+      "away": {
+        "frames": 45,
+        "seconds": 3.00171,
+        "fps": 14.99
+      },
+      "back": {
+        "frames": 90,
+        "seconds": 3.00207,
+        "fps": 29.98
+      }
+    }
+  ]
+}

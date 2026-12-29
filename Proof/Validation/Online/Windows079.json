@@ -1,0 +1,64 @@
+{
+  "platform": "Windows x86_64 Shipping",
+  "version": "0.7.9",
+  "sha256": "b03903f9a5b4104850548a00bca684dcfcda8eddc54f0d24ff4abd9af9d342b2",
+  "runtime": "Wine with DXVK",
+  "renderer": "Direct3D 11",
+  "nativeWindows": false,
+  "layout": [
+    960,
+    540
+  ],
+  "cache": "Local signed patch in an isolated Wine prefix",
+  "display": "Xvfb with NVIDIA display libraries",
+  "fresh": {
+    "trial_count": 35,
+    "ran_seconds": 14.29,
+    "lobby_seconds": 4.09,
+    "locker_seconds": 2.04,
+    "update_receipt": true,
+    "display_mode": true,
+    "live_after_ten_seconds": true
+  },
+  "updates": [
+    {
+      "previous": "0.7.8",
+      "bytes": 38832698,
+      "timingSeconds": 10.77,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.7.7",
+      "bytes": 40052670,
+      "timingSeconds": 9.77,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.7.6",
+      "bytes": 51864836,
+      "timingSeconds": 10.46,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    }
+  ]
+}
