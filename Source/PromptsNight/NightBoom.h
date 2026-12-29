@@ -11,6 +11,8 @@ namespace NightBoom
 {
 FVector Dolly(const ANightFighter& Hero,FRotator Look,const FNightView& Plan,FVector Prior,FVector Goal,double Dt);
 FVector KeepFrame(const ANightFighter& Hero,FRotator Look,const FNightView& Plan,FVector Eye);
+FVector EaseContact(const ANightFighter& Hero,FRotator Look,const FNightView& Plan,
+    FVector Previous,FVector Solved,double Dt,double ZoomChange);
 double Chassis(const ANightFighter& Hero,FVector Top,FVector Arm,FRotator Look,const FNightView& Plan,
     double Ads,FVector& Shift,double& CabArm);
 

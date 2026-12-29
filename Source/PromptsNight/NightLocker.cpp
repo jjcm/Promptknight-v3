@@ -17,9 +17,10 @@ void FUI::Collection()
     else if(Tab==0 && !Book.Assigned().IsEmpty())Choices.Add(Book.Assigned());
     int Count=Records?Book.Results.Num():Choices.Num();
     int Limit=Records?5:8;
-    int Pages=FMath::Max(1,(Count+Limit-1)/Limit);
+    const int Waiting=Tab==0 && P.Service?P.Service->WaitingTrials.Num():0;
+    int Pages=Waiting?FMath::DivideAndRoundUp(Waiting,3):FMath::Max(1,(Count+Limit-1)/Limit);
     P.LockerPage=FMath::Clamp(P.LockerPage,0,Pages-1);
-    int Start=P.LockerPage*Limit;
+    int Start=Tab==0?0:P.LockerPage*Limit;
     double X=76;
     Text(TEXT("LOCKER"),X,163,77,Paper,Tall);
     auto Stats=FString::Printf(TEXT("%d %s    /    %d %s    /    %d %s"),
@@ -82,7 +83,21 @@ void FUI::Collection()
     {
         const auto Rival=Book.Opponent();
         const auto* Item=Book.Find(Rival);
-        if(Item && !Rival.IsEmpty() && (!P.Service || !P.Service->SignedIn() || P.Service->HasSyncedSkin(Rival)))
+        if(Waiting)
+        {
+            Box(X,550,566,142,Tint(Night,.87),14);
+            Text(FString::Printf(TEXT("UP NEXT    /    %d"),Waiting),X+20,573,21,Sea,Tall);
+            Text(TEXT("One trial per match"),X+545,573,17,Soft,Normal,Right);
+            for(int I=0;I<3;++I)
+            {
+                const int Row=P.LockerPage*3+I;
+                if(Row>=Waiting)break;
+                const double Y=608+I*31;
+                Text(FString::FromInt(Row+1),X+25,Y,18,Soft,Bold);
+                Text(P.Service->WaitingTrials[Row],X+64,Y,19,Paper,Bold,Left,460);
+            }
+        }
+        else if(Item && !Rival.IsEmpty() && (!P.Service || !P.Service->SignedIn() || P.Service->HasSyncedSkin(Rival)))
         {
             Box(X,558,566,129,Tint(Night,.83),16);
             Portrait(Rival,X+19,577,90);
@@ -143,6 +158,32 @@ void FUI::Collection()
 }
 void FUI::Group()
 {
+    if(P.HostingOnly)
+    {
+        const double X=80.,W=556.;
+        Fade(L,Y0+93,830-L,Y1-Y0-93,Hue(0x080d28,.56),Tint(Night,0),true);
+        Sign(Network,X+15,164,29,Lime);
+        Text(TEXT("STILL HOSTING"),X+48,164,28,Lime,Tall);
+        Text(TEXT("ROUND SUMMARY"),X,235,71,Paper,Tall,Left,W);
+        Text(FString::Printf(TEXT("Lantern Shoals   ·   %d left   ·   %s"),int(State.Alive),
+            *NightRules::Clock(State.BattleSeconds())),X,304,23,Sea,Bold,Left,W);
+        Box(X,355,W,258,Tint(Night,.81),17.);
+        Text(TEXT("AT DEPARTURE"),X+24,388,21,Sea,Tall);
+        Text(TEXT("ELIMS"),X+395,388,20,Soft,Tall,Right);
+        Text(TEXT("DAMAGE"),X+W-26,388,20,Soft,Tall,Right);
+        for(int I=0;I<FMath::Min(4,P.ReportRows.Num());++I)
+        {
+            const auto& Row=P.ReportRows[I];
+            const double Y=438.+I*43.;
+            Text(Row.Name,X+24,Y,21,I?Paper:Lime,Bold,Left,279.);
+            Text(FString::FromInt(Row.Eliminations),X+395,Y,21,Paper,Bold,Right);
+            Text(FString::FromInt(Row.Damage),X+W-26,Y,21,Paper,Bold,Right);
+        }
+        Text(TEXT("Keep the game open for the remaining players."),X,661,21,Paper,Bold,Left,W);
+        Text(TEXT("You’ll return to your party when the match ends."),X,696,20,Soft,Normal,Left,W);
+        Button(TEXT("options"),TEXT("Settings"),X,759,248,60,false,Options);
+        return;
+    }
     if(P.Service && P.Service->Panel!=2){Social();return;}
     const double X=83;
     Text(TEXT("LOCAL NETWORK"),X,180,68,Paper,Tall);

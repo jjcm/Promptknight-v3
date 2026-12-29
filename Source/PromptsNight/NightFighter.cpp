@@ -86,6 +86,10 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,CrownRank);
     DOREPLIFETIME(ANightFighter,Health);
     DOREPLIFETIME(ANightFighter,Helping);
+    DOREPLIFETIME(ANightFighter,TokenRecovered);
+    DOREPLIFETIME(ANightFighter,Raising);
+    DOREPLIFETIME(ANightFighter,Rescuer);
+    DOREPLIFETIME(ANightFighter,RescueStart);
     DOREPLIFETIME(ANightFighter,Downed);
     DOREPLIFETIME(ANightFighter,CableTime);
     DOREPLIFETIME(ANightFighter,FromHigh);
@@ -182,7 +186,8 @@ void ANightFighter::OnRep_Ride()
     const bool Seated=IsValid(Ride);
     if(SeatTick.IsValid())RemoveTickPrerequisiteActor(SeatTick.Get());
     SeatTick.Reset();
-    bUseControllerRotationYaw=!Seated && !Bot;
+    bUseControllerRotationYaw=!Seated && !Bot && !Zipline();
+    if(Seated)SpringCredit=0.;
     auto* M=Travel();
     M->Reach=false;
     M->Motion.Running=false;
@@ -311,7 +316,7 @@ void ANightFighter::CheckJumpInput(float DeltaTime)
 
 void ANightFighter::SetControls(bool Aim,bool Sprint,bool Walk,bool CrouchKey)
 {
-    if(!Standing() || Ride)return;
+    if(!Standing() || Ride || Helping)return;
     IsAiming=Aim && !UsingTool();
     Sprinting=Sprint && !Aim;
     Walking=Walk;
@@ -357,7 +362,7 @@ void ANightFighter::Reload()
 }
 void ANightFighter::Heal()
 {
-    if(!HasAuthority() || Downed || !Armed() || SwingPhase()>=0 || PendingBlow || Tonics<=0 || Health>=100 || SwapAt>0 || HealAt>0)return;
+    if(!HasAuthority() || Downed || Helping || !Armed() || SwingPhase()>=0 || PendingBlow || Tonics<=0 || Health>=100 || SwapAt>0 || HealAt>0)return;
     HealAt=Now();
     Holding=false;
     ReloadAt=-20;
@@ -386,8 +391,13 @@ void ANightFighter::SetBase(FMovementBaseInterfaceData* Surface,const FName Bone
 }
 void ANightFighter::Landed(const FHitResult& Hit)
 {
+    const auto* Move=GetCharacterMovement();
+    const bool ScoreFall=HasAuthority() && Armed() && !Zipline() && !Ride && !Gliding && !Winner;
+    const float Fall=ScoreFall?LandingLoss(Move->Velocity,Hit.ImpactNormal,FMath::Abs(Move->GetGravityZ()),SpringCredit):0.f;
+    SpringCredit=0.;
     Super::Landed(Hit);
     LandAge=0;
+    if(Fall>0.f)Hurt(Fall,nullptr,FallElimination,Hit.ImpactPoint,Hit.ImpactNormal);
     if(Gliding)
     {
 #if !UE_BUILD_SHIPPING
@@ -639,6 +649,7 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
     Performance.Taken+=Loss+Buff;
     if(Source)Source->Performance.Damage+=Loss+Buff;
     HitAt=Now();
+    if(Source && RescueTicket)StopRevive();
     const bool Broken=Buff>0 && Shield==0;
     const FNightWound Previous=Wound;
     if(Normal.IsNearlyZero())
@@ -683,6 +694,8 @@ float ANightFighter::FallShift(float Age) const
 void ANightFighter::Finish(int Rank,const FString& Who)
 {
     if(Place>0)return;
+    if(RescueTicket)StopRevive();
+    if(IsValid(Rescuer))Rescuer->StopRevive();
     // Leaving a seat and disabling movement both clear velocity. Preserve
     // the last impulse for the particles, including on remote clients.
     if(Rank>1)
@@ -783,6 +796,8 @@ FVector ANightFighter::CameraPoint(FRotator R,float Ads) const
     {
         Lens.Dt=Time-Lens.Now;
         Lens.Previous=Lens.Latest;
+        Lens.Start=Lens.Shown;
+        Lens.StartAim=Lens.Aim;
         Lens.Base=Lens.Pivot;
         Lens.Now=Time;
     }
@@ -790,8 +805,15 @@ FVector ANightFighter::CameraPoint(FRotator R,float Ads) const
     // ground act immediately. Only changes in the collision correction lag.
     const bool Tracking=Lens.Dt>0. && Lens.Dt<.14 && FVector::DistSquared(Top,Lens.Base)<FMath::Square(180.);
     const FVector Prior=Tracking?Top+R.RotateVector(Lens.Previous):ViewGoal;
-    const FVector Eye=NightBoom::Dolly(*this,R,Plan,Prior,ViewGoal,Tracking?Lens.Dt:0.);
-    Lens.Latest=R.UnrotateVector(Eye-Top);
+    const FVector Solved=NightBoom::Dolly(*this,R,Plan,Prior,ViewGoal,Tracking?Lens.Dt:0.);
+    // Keep the collision solver's original history independent of the
+    // displayed boom. Repeated sight / pose / render queries in one frame
+    // always start from the previous frame's state.
+    const FVector Eye=Tracking?NightBoom::EaseContact(*this,R,Plan,Top+R.RotateVector(Lens.Start),
+        Solved,Lens.Dt,FMath::Abs(Ads-Lens.StartAim)):Solved;
+    Lens.Latest=R.UnrotateVector(Solved-Top);
+    Lens.Shown=R.UnrotateVector(Eye-Top);
+    Lens.Aim=Ads;
     Lens.Pivot=Top;
     return Eye;
 }
@@ -1371,6 +1393,7 @@ void ANightFighter::Tick(float Dt)
 {
     NIGHT_TIMED_SCOPE(Fighter);
     Super::Tick(Dt);
+    if(HasAuthority() && RescueTicket)CheckRevive();
     if(Zipline())SlideCable(Dt);
     if(Glowing)UpdateWard();
     if(GetLocalRole()==ROLE_AutonomousProxy || Catch.Phase>=0.f)StabilizeCatch(Dt);

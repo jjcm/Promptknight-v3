@@ -72,8 +72,8 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | Left Shift / Left Option | Sprint or boost while driving / walk |
 | Space | Jump, including during a slide. Keep holding while running at a ledge to pull yourself over it. Brake while driving. Jump off a zipline. |
 | C or Left Control | Crouch. Tap while running to slide. A steep descent sustains the slide until the slope flattens. Steer with A and D or hold back to brake. |
-| E | Revive a downed teammate, open a chest or shutter, take a zipline or launch pad, pick up an item, or enter or leave a vehicle |
-| Hold E | Bring back a teammate at an ambulance or swap for a different model in the same weapon class. Walk over an exact match to upgrade. |
+| E | Open a chest or shutter, take a zipline or launch pad, pick up an item, or enter or leave a vehicle |
+| Hold E | Revive a downed teammate, bring back a teammate at an ambulance or swap for a different model in the same weapon class. Walk over an exact match to upgrade. |
 | X or 0 | Equip or put away Tidebreaker |
 | V | Take one quick swing, even with a gun equipped |
 | 1–5 | Select an acquired pistol, SMG, rifle, shotgun or sniper, in that order |
@@ -94,15 +94,19 @@ After elimination, use **Space** to spectate and the arrows or wheel to change p
 
 ## Rescue and results
 
-In a party, look at the upper left for your squad’s health, shields and status. A downed player gets a separate **100 HP** pool. A standing teammate can approach within **2.25 m** with a clear line of sight and tap **E** to restore them at **35 HP**. Enemies can finish a downed player. When the last member goes down, the entire team is out.
+In a party, look at the upper left for your squad’s health, shields and status. A downed player gets a separate **100 HP** pool. A standing teammate can approach within **2.25 m** with a clear line of sight and hold **E** for **5 seconds** to restore them at **35 HP**. Stay close until the bar fills. Releasing the key, losing sight of the player or taking enemy damage interrupts the revive. Enemies can finish a downed player. When the last member goes down, the entire team is out.
 
-An eliminated teammate can still return while you have a survivor. Find an ambulance on the map and hold **E** beside it for **10 seconds**. Stay there until the bar fills. A column of light reveals the rescue to other players and can attract nearby bots. Breaking off cancels the attempt. A successful return gives your teammate **100 HP**, a hammer and no shield. That ambulance needs **60 seconds** to recharge.
+An eliminated teammate drops a recovery token. Only a surviving teammate can collect it. Approach the token after it lands to recover it for your whole squad. Find an ambulance on the map and hold **E** beside it for **10 seconds**. Stay there until the bar fills. A column of light reveals the rescue to other players and can attract nearby bots. Breaking off cancels the attempt. A successful return gives your teammate **100 HP**, a hammer and no shield. That ambulance needs **60 seconds** to recharge.
 
 Listen for *Last Ferry* when two opponents remain. With one left, the music switches to one of two versions of *The Last Lantern* made with Suno. Downed opponents still count. An ambulance rescue can bring the earlier music back.
+
+Once fully eliminated, press **Esc** while watching your squad to leave early. Confirming gives up revival and your share of any later team win. If you host the match, you can leave the fight and see your round summary. Keep the application running for your teammates. The server closes the match once everyone leaves.
 
 When the round ends, press **Tab** for the full breakdown. The first row is yours. The squad total combines damage dealt and taken, eliminations, knockdowns, accuracy, revives, ambulance returns and chests opened. Accuracy uses the total shots and hits across the squad.
 
 ## Getting around
+
+Look around freely while on a zipline. Press **Space** anywhere along the ride to jump off with momentum. Landings from up to about **6 m** are safe. Above that, a flat landing costs health even with full shields. Landing on a slope reduces the impact, especially when you move downhill. Glider landings and the launch pad’s own lift are safe.
 
 **Watch the cross above the service bay.** Drive into the marked lane and stop over the floor marking with a driver in the car. The workshop repairs the hull automatically. Follow the HUD until it says **Hull restored**. The rear shutter opens with **E**. Use the painted number on the side when giving directions to a teammate.
 
@@ -214,6 +218,8 @@ On Mac, PromptKnight saves a game session token in Keychain after you approve yo
 
 The guest locker and each account have separate saves. Use **Multiplayer → My skins** to check generation progress. Sign out after leaving the party and finishing any pending saves. Internet play is for casual matches. The relay authenticates the participants and passes messages between them. A host still runs the simulation and reports results.
 
+Closing the application from the lobby also leaves your current party. Sign back in and have your friends invite you to rejoin.
+
 ### Local network
 
 1. Use the same build on each Mac on a trusted local network. Open **Multiplayer → Local network**. One player chooses **Host a Match** and shares the IPv4 address on the crew screen.
@@ -256,6 +262,8 @@ While making a skin, **My skins** shows the private work in progress. The first 
 ## Motion Lab
 
 Press **Tab** or select **Motion Lab** in a local Editor, Debug or Development build. The public game hides this workspace unless the signed-in account has the developer grant. Everyone can still use Skin Studio to create a character.
+
+In **All Skins**, select a thumbnail to load the character without changing your lobby selection. The authorized online account can preview every finished skin here, including skins belonging to other players. Use **B** to view the alternate Meshy model on a paired study. A preview never spends a trial or adds a win.
 
 Choose **Acts → Elimination** to watch the current character break apart. **Cracks**, [**Split**](../Proof/Combat/Breakaway.png) and **Scatter** pause the effect at three points. Drag to orbit, use comma and period to step, or click the rate to slow playback. [**Compare**](../Proof/Combat/BreakawayPair.png) holds two versions at the same instant. Switching on hit zones temporarily restores the intact model. This preview leaves the locker and match record untouched. [Inspect the five original characters](../Proof/Combat.html#shatter).
 

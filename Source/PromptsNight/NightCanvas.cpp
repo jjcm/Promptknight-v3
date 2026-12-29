@@ -1,6 +1,7 @@
 #include "NightCanvas.h"
 #include "NightPilot.h"
 #include "NightBook.h"
+#include "NightOnline.h"
 #include "NightFighter.h"
 #include "Wardrobe.h"
 #include "CanvasItem.h"
@@ -297,7 +298,8 @@ void FUI::Pill(const FString& Value,double X,double Y,C Label,C Fill)
 void FUI::Portrait(const FString& Id,double X,double Y,double Width,bool Active,const FString& Tag)
 {
     bool Selected=Active || Hot(Tag);
-    auto* Tex=H.Icon(Id);
+    const bool Preview=Tag.StartsWith(TEXT("star.")) && P.Service && P.Service->LabItem(Id) && !P.Service->HasSyncedSkin(Id);
+    auto* Tex=Preview?P.Service->LabPortrait(Id):H.Icon(Id);
     C BaseColor=Id.StartsWith(TEXT("sumi"))?Hue(0xd1614c):Id.StartsWith(TEXT("sol"))?Hue(0x5374ac):
           Id.StartsWith(TEXT("kiko"))?Hue(0xef9e48):Id.StartsWith(TEXT("dash"))?Hue(0x368a97):Hue(0x6753a6);
     Box(X-3,Y-3,Width+6,Width+6,Active?Lime:Selected?Paper:Tint(Paper,.24),11);

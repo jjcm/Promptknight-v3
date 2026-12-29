@@ -28,8 +28,10 @@ class Usage(unittest.TestCase):
                 count.side_effect=values
                 ping.return_value=live
                 self.assertEqual(idle.quiet(),expect)
-            count.side_effect=[None]*3
-            with self.assertRaises(RuntimeError):idle.require_quiet()
+            count.side_effect=None
+            count.return_value=None
+            with patch.object(idle.time,'monotonic',side_effect=[0.,0.,48.,51.,52.]):
+                with self.assertRaises(RuntimeError):idle.require_quiet()
 
     def test_service_only_package(self):
         with tempfile.TemporaryDirectory() as scratch,patch.object(deploy,'OPS',Path(scratch)),patch.object(deploy,'settings') as settings:
@@ -70,4 +72,35 @@ class Usage(unittest.TestCase):
                 self.assertTrue((previous/'promptknight').exists())
 
 
-if __name__=='__main__':unittest.main()
+class Safety(unittest.TestCase):
+    def run_probe(self, traffic, health=True):
+        clock=[0.]
+        probes=[]
+        def advance(dt):clock[0]+=dt
+        def loopback():
+            probes.append(clock[0])
+            return health
+        def observed():return traffic(clock[0],len(probes))
+        with patch.object(idle.time,'monotonic',side_effect=lambda: clock[0]), \
+             patch.object(idle.time,'sleep',side_effect=advance), \
+             patch.object(idle,'loopback',side_effect=loopback), \
+             patch.object(idle,'activity',side_effect=observed):
+            idle.require_quiet()
+        return probes,clock[0]
+
+    def test_align_and_verify(self):
+        probes,end=self.run_probe(lambda t,n:int((t+2.)/3.8)+100*n)
+        self.assertGreaterEqual(probes[0],4.3)
+        self.assertGreaterEqual(end-probes[0],1.)
+
+    def test_refuse_active_or_ambiguous(self):
+        for traffic in [lambda t,n:None,lambda t,n:100,lambda t,n:int(10*t)+100*n,
+                        lambda t,n:100*n+int(t/3.)]:
+            with self.assertRaisesRegex(RuntimeError,'Relay is busy'):
+                self.run_probe(traffic)
+        with self.assertRaisesRegex(RuntimeError,'Relay is busy'):
+            self.run_probe(lambda t,n:n,health=False)
+
+
+if __name__=='__main__':
+    unittest.main()

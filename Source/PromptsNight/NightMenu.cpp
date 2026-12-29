@@ -114,6 +114,14 @@ void FUI::Draw()
             Rect(L,Y0,120-L,Y1-Y0,Hue(0x080d27,.79));
             Fade(120,Y0,726,Y1-Y0,Hue(0x080d27,.79),Hue(0x131535,0),true);
         }
+        if(P.Stage && P.Stage->Changing && (P.Screen==ENightScreen::Play || P.Screen==ENightScreen::Locker))
+        {
+            const double X=P.Screen==ENightScreen::Play?1075.:1137.;
+            Fade(585,Y0,180,Y1-Y0,Tint(Night,0),Tint(Night,.67),true);
+            Rect(765,Y0,R-765,Y1-Y0,Tint(Night,.67));
+            if(auto* Icon=H.Icon(Book.Selected))Pic(Icon,X-72,299,144,144);
+            Text(P.Stage->Missing?TEXT("Checking skin…"):TEXT("Preparing skin…"),X,474,32,Paper,Tall,Center);
+        }
         switch(P.Screen)
         {
         case ENightScreen::Play: Lobby();break;
@@ -124,8 +132,9 @@ void FUI::Draw()
             {
                 Rect(L,Y0,R-L,Y1-Y0,Tint(Night,.72));
                 Text(P.Stage->Missing?TEXT("Skin unavailable"):TEXT("Preparing motion"),800,429,46,Paper,Tall,Center);
-                Text(P.Stage->Missing?TEXT("Return to the locker to pick a different skin"):P.Book->Title(P.StudioKey),
+                Text(P.Stage->Missing?TEXT("Select another skin or try again shortly."):P.LabTitle(P.StudioKey),
                      800,481,22,Sea,Bold,Center,620);
+                if(!P.FullStage)Button(TEXT("catalog"),TEXT("ALL SKINS"),675,526,250,53,false,List);
             }
             else Studio();
             break;
@@ -164,7 +173,7 @@ void FUI::Top()
 {
     double Y=Y0+52;
     Pic(TEXT("Brand"),41,Y-32,66,66);
-    if(P.Service && P.Service->Matched())
+    if(P.HostingOnly || (P.Service && P.Service->Matched()))
     {
         Text(TEXT("MULTIPLAYER"),146,Y,26,Paper,Tall);
         return;
@@ -191,19 +200,29 @@ void FUI::Top()
     }
     Small(TEXT("help"),List,1468,Y,46);
     Small(TEXT("options"),Options,1528,Y,46);
-    const double W=FMath::Min(245.,Measure(Book.SafeName(),22).X+70);
+    const bool Guest=P.Service && !P.Service->SignedIn() && !LAN && P.GetNetMode()==NM_Standalone;
+    const double W=FMath::Min(Guest?218.:245.,Measure(Book.SafeName(),22).X+70);
     const double TabEnd=X;
     X=1428-W;
     Tap(TEXT("rename"),X,Y-23,W,46);
     Box(X,Y-23,W,46,Hot(TEXT("rename"))?Tint(Paper,.19):Tint(Night,.63),14);
     Sign(Player,X+26,Y,24,Lime);
     Text(Book.SafeName(),X+51,Y,22,Paper,Bold,Left,W-64);
+    if(Guest)
+    {
+        X-=130.;
+        const bool Linked=P.Service->Linked();
+        const auto Ink=Hot(TEXT("net.signin"))?Paper:Lime;
+        Cut(X,Y-22.,112,44,Ink,7,7);
+        Text(Linked?TEXT("SIGNING IN"):TEXT("SIGN IN"),X+56,Y,23,Night,Tall,Center,92.);
+        Tap(TEXT("net.signin"),X,Y-24,112,48);
+    }
     FString Wins=FString::FromInt(P.Service && P.Service->SignedIn()?FMath::Max(P.Service->Wins,Book.Wins()):Book.Wins());
     double N=Measure(Wins,24).X;
     if(P.Patch && P.Screen==ENightScreen::Play && (P.Patch->Available() || P.Patch->Downloading() || P.Patch->Manual()))
     {
         const double Edge=X-103.-N;
-        const double Width=FMath::Clamp(Edge-TabEnd,136.,271.);
+        const double Width=FMath::Clamp(Edge-TabEnd,88.,271.);
         const double Start=Edge-Width;
         const bool Clickable=!P.Patch->Downloading();
         const C Fill=Clickable?(Hot(TEXT("patch"))?Paper:Lime):Tint(Night,.85);
@@ -335,7 +354,10 @@ void FUI::Lobby()
     // Keep the draw at the right end of the rail, even when the kept
     // selection scrolls. Returning to it never rerolls a parked trial.
     const TArray<FString> ListKeys=Book.Available(true);
-    const int Count=FMath::Min(ListKeys.Num(),8);
+    const auto* Ahead=Book.Find(Book.Assigned());
+    const bool Trial=Ahead && !UWardrobe::IsHouse(Ahead->Key) &&
+        (P.Service && P.Service->SignedIn()?P.Service->IsTrial(Ahead->Key):Ahead->Right==ENightRight::Trial);
+    const int Count=FMath::Min(ListKeys.Num(),Trial?7:8);
     const int StartIndex=FMath::Clamp(ListKeys.IndexOfByKey(Book.Selected)-3,0,ListKeys.Num()-Count);
     const bool Editable=!Locked && !Book.Committed();
     const bool Assigned=!Book.Assigned().IsEmpty();
@@ -344,8 +366,9 @@ void FUI::Lobby()
         (!P.Service || !P.Service->SignedIn() || P.Service->HasSyncedSkin(Book.Assigned()));
     // Reserve the lower-right corner even with eight outfits and Random Skin.
     const double Y=805+Shift,DrawWidth=102;
-    const double Step=FMath::Min(94.,(2.*(R-CX-124.)-DrawWidth)/FMath::Max(1,Count));
-    const double Span=Count?Count*Step:Has?394.:0.;
+    const int Slots=Count+(Trial?1:0);
+    const double Step=FMath::Min(94.,(2.*(R-CX-124.)-DrawWidth)/FMath::Max(1,Slots));
+    const double Span=Slots?Slots*Step:Has?394.:0.;
     const double StartX=CX-.5*(Span+DrawWidth);
     for(int I=0;I<Count;++I)
     {
@@ -353,18 +376,26 @@ void FUI::Lobby()
         Portrait(K,StartX+I*Step,Y,73,Book.Selected==K,Editable?TEXT("wear.")+K:FString());
         if(const auto* Item=Book.Find(K))Crests::Medal(*this,Item->Trim(),StartX+I*Step+63.,Y+9.,.66);
     }
-    if(!Count && Has)
+    if(!Slots && Has)
     {
         Box(StartX,Y,Span-17,73,Hue(0x101c36,.91),12);
         Text(TEXT("One trial per match"),StartX+20,Y+22,20,Paper,Bold,Left,332);
         Text(TEXT("Win to keep this skin for future matches."),StartX+20,Y+48,16,Soft,Normal,Left,337);
     }
+    if(Trial)
+    {
+        const double LeftX=StartX+Count*Step;
+        Portrait(Ahead->Key,LeftX,Y,73,Equipped,CanDraw?TEXT("blend"):FString());
+        Box(LeftX,Y+50,73,23,Tint(Night,.91),6);
+        Text(TEXT("TRIAL"),LeftX+36,Y+61,16,Equipped?Lime:Paper,Tall,Center);
+        if(Hot(TEXT("blend")) && !Equipped)Pill(Ahead->Title,LeftX-15,Y-23,Night,Sea);
+    }
     const double X=StartX+Span;
-    const bool Hover=CanDraw && Hot(TEXT("blend"));
-    Box(X-3,Y-3,DrawWidth+6,79,Equipped?Lime:Hover?Paper:Tint(Paper,.28),11);
+    const bool Hover=CanDraw && !Trial && Hot(TEXT("blend"));
+    Box(X-3,Y-3,DrawWidth+6,79,Equipped && !Trial?Lime:Hover?Paper:Tint(Paper,.28),11);
     Box(X,Y,DrawWidth,73,Hue(Hover?0x2e467b:0x17254d),8);
-    Sign(Shuffle,X+.5*DrawWidth,Y+24,32,CanDraw || Equipped?Sea:Soft);
-    Text(TEXT("RANDOM SKIN"),X+.5*DrawWidth,Y+55,19,CanDraw || Equipped?Paper:Soft,Tall,Center,DrawWidth-10);
-    if(CanDraw)Tap(TEXT("blend"),X-3,Y-3,DrawWidth+6,79);
+    Sign(Shuffle,X+.5*DrawWidth,Y+24,32,!Trial && (CanDraw || Equipped)?Sea:Soft);
+    Text(TEXT("RANDOM SKIN"),X+.5*DrawWidth,Y+55,19,!Trial && (CanDraw || Equipped)?Paper:Soft,Tall,Center,DrawWidth-10);
+    if(CanDraw)Tap(Trial?TEXT("trialfirst"):TEXT("blend"),X-3,Y-3,DrawWidth+6,79);
 }
 }

@@ -22,7 +22,8 @@ bool UNightOnline::Handle(const FString& Tag)
         P->Edit(ENightEdit::None);
         LastError.Reset();
     };
-    if(Tag==TEXT("net.party")){PanelOf(0);Refresh();}
+    if(Tag==TEXT("net.signin") && !SignedIn()){PanelOf(0);Link();}
+    else if(Tag==TEXT("net.party")){PanelOf(0);Refresh();}
     else if(Tag==TEXT("net.friends")){PanelOf(1);FriendPage=0;}
     else if(Tag==TEXT("net.lan") && !Locked())PanelOf(2);
     else if(Tag==TEXT("net.jobs")){PanelOf(3);Refresh();}

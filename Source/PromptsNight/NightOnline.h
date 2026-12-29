@@ -60,6 +60,12 @@ public:
     void FriendAction(FString Action,FString Username);
     void Create(const FString& Prompt);
     void OpenStudio(const FString& Prompt={});
+    void RefreshLab();
+    void AppendLab(TArray<FString>& List) const;
+    const FNightJob* LabItem(const FString& Key) const { return MayUseLab()?LabCatalog.Find(Key):nullptr; }
+    UTexture2D* LabPortrait(const FString& Key);
+    bool LabLoading() const {return LoadingLab;}
+    bool LabFailed(const FString& Key) const {return RetryAssets.FindRef(Key)>FPlatformTime::Seconds();}
     void DrawSkin();
     void CancelSkin(const FString& Id);
     void Refresh();
@@ -89,6 +95,8 @@ public:
     const FNightJob* CurrentJob() const;
     UPROPERTY(Transient) TObjectPtr<UTexture2D> Sketch;
     FString QueueLabel() const;
+    TArray<FString> WaitingTrials;
+    bool IsTrial(const FString& Key) const {return OwnTrial && BlenderPick==Key;}
     bool HasSyncedSkin(const FString& Key) const;
     bool HasReservation(const FString& User) const;
     FString Account,Username,Leader,Status,LinkCode,MatchId,Progress,LastError;
@@ -106,6 +114,9 @@ public:
 private:
     using Json=TSharedPtr<FJsonObject>;
     using Done=TFunction<void(const FNightReply&)>;
+    void ExitLobby();
+    FString LaunchId;
+    bool LobbyExitSent=false;
     void Call(const FString& Path,const Json& Body,Done Callback);
     void Social();
     void ReceiveSocial(const Json& Data);
@@ -117,6 +128,14 @@ private:
     void PreviewJob();
     FString SketchKey,SketchPending;
     void ReadQueue(const Json& Info);
+    void LabPage(const FString& Before);
+    TMap<FString,FNightJob> LabCatalog,PendingCatalog;
+    UPROPERTY(Transient) TMap<FString,TObjectPtr<UTexture2D>> LabPictures;
+    TSet<FString> RequestingPictures;
+    TMap<FString,double> PictureRetry;
+    TArray<FString> RecentlySeen;
+    double NextLab=0.;
+    bool LoadingLab=false;
     void Download();
     void Locker();
     void Remember(const FNightJob& Item);

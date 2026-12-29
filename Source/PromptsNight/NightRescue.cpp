@@ -37,7 +37,7 @@ bool ANightFighter::TryDown(ANightFighter* Source,int Reason)
     for(auto Other:Mode->Fighters)
         if(IsValid(Other) && Other!=this && !Other->Bot && Other->Standing() && Other->Pilot &&
            Mode->Match->Squad(Other->User,User))
-            Other->Pilot->ClientNotice(Alias+TEXT(" is down. Get close and press E to revive."));
+            Other->Pilot->ClientNotice(Alias+TEXT(" is down. Get close and hold E for 5 seconds."));
     ForceNetUpdate();
     return true;
 }
@@ -67,8 +67,23 @@ void ANightFighter::OnRep_Downed()
     }
 }
 
+bool ANightFighter::CanRevive(const ANightFighter* Patient) const
+{
+    if(!IsValid(Patient) || Patient==this || !Patient->Downed || !Patient->Alive() ||
+       (Patient->Rescuer && Patient->Rescuer!=this) || !Standing() || Ride || Zipline() ||
+       (Helping && Raising!=Patient) || PullProgress()>=0 || !Armed())return false;
+    const FVector Here=GetActorLocation(),There=Patient->GetActorLocation();
+    if(FVector::DistSquared(Here,There)>FMath::Square(225.))return false;
+    const auto* State=GetWorld()->GetGameState<ANightState>();
+    if(!State || !SameSide(*Patient,*State))return false;
+    FCollisionQueryParams Sight(SCENE_QUERY_STAT(NightRevive),false,this);
+    Sight.AddIgnoredActor(Patient);
+    return !GetWorld()->LineTraceTestByChannel(Here,There,ECC_Visibility,Sight);
+}
+
 ANightFighter* ANightFighter::ReviveTarget() const
 {
+    if(IsValid(Raising))return CanRevive(Raising)?Raising.Get():nullptr;
     if(!Standing() || HandsBusy() || !Armed())return nullptr;
     auto* State=GetWorld()->GetGameState<ANightState>();
     if(!State)return nullptr;
@@ -79,22 +94,78 @@ ANightFighter* ANightFighter::ReviveTarget() const
     double Limit=FMath::Square(225.);
     for(TActorIterator<ANightFighter> It(GetWorld());It;++It)
     {
-        if(*It==this || !It->Downed || !It->Alive() || !SameSide(**It,*State))continue;
-        const FVector There=It->GetActorLocation();
-        const double Range=FVector::DistSquared(Here,There);
-        if(Range>Limit)continue;
-        FCollisionQueryParams Sight(SCENE_QUERY_STAT(NightRevive),false,this);
-        Sight.AddIgnoredActor(*It);
-        if(GetWorld()->LineTraceTestByChannel(Here,There,ECC_Visibility,Sight))continue;
+        if(!It->Downed)continue;
+        const double Range=FVector::DistSquared(Here,It->GetActorLocation());
+        if(Range>Limit || !CanRevive(*It))continue;
         Best=*It;
         Limit=Range;
     }
     return Best;
 }
 
-bool ANightFighter::Revive(ANightFighter* Patient)
+bool ANightFighter::Revive(ANightFighter* Patient,uint16 Ticket)
 {
-    if(!HasAuthority() || !IsValid(Patient) || ReviveTarget()!=Patient)return false;
+    if(!HasAuthority() || !IsValid(Patient) || HandsBusy() || RescueTicket || SwingPhase()>=0 ||
+       HealAt>=0 || (!Bot && (!Ticket || !IsValid(Pilot) || !Pilot->ActiveRound)) ||
+       ReviveTarget()!=Patient)return false;
+    Release();
+    ReloadAt=SwapAt=-20.f;
+    TradeItem.Reset();
+    TradeConfirmed=false;
+    Helping=true;
+    Raising=Patient;
+    RescueTicket=Bot?1:Ticket;
+    RescueConfirmed=Bot;
+    Patient->Rescuer=this;
+    Patient->RescueStart=RescueContact=Now();
+    Patient->ForceNetUpdate();
+    ForceNetUpdate();
+    return true;
+}
+
+void ANightFighter::RevivePulse(ANightFighter* Patient,uint16 Ticket,bool Confirm)
+{
+    if(!HasAuthority() || !Ticket || RescueTicket!=Ticket || Raising!=Patient)return;
+    RescueContact=Now();
+    RescueConfirmed|=Confirm;
+}
+
+float ANightFighter::ReviveProgress() const
+{
+    return Rescuer && RescueStart>=0.f?FMath::Clamp((Now()-RescueStart)/ReviveSeconds,0.f,1.f):0.f;
+}
+
+void ANightFighter::StopRevive()
+{
+    if(!HasAuthority() || !RescueTicket)return;
+    if(IsValid(Raising) && Raising->Rescuer==this)
+    {
+        Raising->Rescuer=nullptr;
+        Raising->RescueStart=-20.f;
+        Raising->ForceNetUpdate();
+    }
+    if(IsValid(Pilot))Pilot->ClientAidDone(RescueTicket);
+    Helping=false;
+    Raising=nullptr;
+    RescueTicket=0;
+    ForceNetUpdate();
+}
+
+void ANightFighter::CheckRevive()
+{
+    // Only the authority can complete a rescue. A stale commit or a lost
+    // release cannot pay out after a disconnect or a change of target.
+    auto* Patient=Raising.Get();
+    if(!Helping || !CanRevive(Patient) || Patient->Rescuer!=this ||
+       (!Bot && (!IsValid(Pilot) || !Pilot->ActiveRound || Pilot->Fighter()!=this ||
+                  !IsValid(Patient->Pilot) || !Patient->Pilot->ActiveRound || Now()-RescueContact>1.45f)) ||
+       Now()-Patient->RescueStart>ReviveSeconds+3.f)
+    {
+        StopRevive();
+        return;
+    }
+    if(!RescueConfirmed || Now()-Patient->RescueStart<ReviveSeconds)return;
+    StopRevive();
     ++Performance.Revives;
     Patient->Downed=false;
     Patient->Health=ReviveHealth;
@@ -108,10 +179,4 @@ bool ANightFighter::Revive(ANightFighter* Patient)
                 Other->Pilot->ClientNotice(Patient->Alias+TEXT(" is back on their feet."));
     if(Pilot)Pilot->ClientPickup(TEXT("Revived ")+Patient->Alias,false);
     if(Patient->Pilot)Patient->Pilot->ClientPickup(Alias+TEXT(" got you back up."),false);
-    return true;
-}
-
-void ANightPilot::ServerRevive_Implementation(ANightFighter* Patient)
-{
-    if(auto* F=Fighter())F->Revive(Patient);
 }

@@ -109,6 +109,11 @@ void ANightPilot::ServerStart_Implementation()
 {
     if(auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>())Mode->Start(this);
 }
+void ANightPilot::ServerRetire_Implementation(const FString& Ticket)
+{
+    auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>();
+    ClientRetired(Ticket,Mode && Mode->Retire(this,Ticket));
+}
 void ANightPilot::ServerLeave_Implementation()
 {
     if(auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>())Mode->Leave(this);

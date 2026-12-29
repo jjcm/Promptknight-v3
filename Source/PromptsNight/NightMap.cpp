@@ -5,6 +5,7 @@
 #include "NightFighter.h"
 #include "NightBuggy.h"
 #include "NightAmbulance.h"
+#include "NightToken.h"
 #include "NightEvents.h"
 #include "EngineUtils.h"
 #include "CanvasItem.h"
@@ -790,6 +791,19 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         Disk(Spot.X,Spot.Y,Size,Night);
         Sign(Heal,Spot.X,Spot.Y,1.52*Size,Tone);
     }
+    if(!Planning && Known && Known->Team)
+        for(TActorIterator<ANightToken> It(P.GetWorld());It;++It)
+        {
+            if(!It->ForSquad(Book.PlayerId))continue;
+            const auto Dot=Chart(Point(It->Position()));
+            const double Size=Big?12.:8.;
+            if(!Glass.Holds(Dot,Size+1.))continue;
+            Disk(Dot.X,Dot.Y,Size,Sun);
+            Disk(Dot.X,Dot.Y,Size*.8,Night);
+            Sign(Heal,Dot.X,Dot.Y,Size*1.24,Sea);
+            if(Big && Glass.Holds(Dot,38.))
+                Text(TEXT("TOKEN"),Dot.X,Dot.Y-22.,16,Sea,Tall,Center,88,2);
+        }
     if(!Planning && Known && Known->Team)
         for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
         {

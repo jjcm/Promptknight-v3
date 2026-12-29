@@ -72,6 +72,8 @@ public:
     TArray<FNightResult> Results;
     int Games=0, Crowns=0, Tags=0;
     float Sensitivity=1.f, Volume=.78f, Music=.54f;
+    // Carries the next lobby track across map travel for this game session.
+    int NextOverture=INDEX_NONE;
     bool Invert=false, Shake=true, FollowSlope=true, ShowHints=true;
     bool Temporary=false;
     bool SawOpening=false; // Session only. Do not repeat the reveal after a network travel.

@@ -662,7 +662,7 @@ void ANightFighter::PilotBot(float Dt)
 {
     NIGHT_TIMED_SCOPE(Bot);
     using namespace NightBots;
-    if(!Alive())return;
+    if(!Alive() || Raising)return;
     auto* Server=GetWorld()->GetAuthGameMode<ANightMode>();
     if(!Server || !Server->Match || !Server->Match->Island || !Gear.IsValidIndex(Gun))return;
     auto* Match=Server->Match.Get();

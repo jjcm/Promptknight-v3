@@ -235,3 +235,14 @@ return .5*lerp(.4,1.,Carve.w);
 
 //= Glow
 return Tone*(.069+Lamp*4.);
+
+//= Clearance
+if (GetShadowReplaceState()) return 1.;
+float r2=dot(Relative,Relative);
+if (r2>42.*42. || abs(Wall.z)>.76) return 1.;
+float distanceCM=sqrt(max(r2,1.e-4));
+float graze=1.-smoothstep(.35,.91,abs(dot(Relative/distanceCM,Wall)));
+float coverage=lerp(1.,smoothstep(10.,40.,distanceCM),graze);
+float2 pixel=floor(Parameters.SvPosition.xy);
+float threshold=frac(52.982 * frac(dot(pixel,float2(.06711,.005837))));
+return saturate(.5 + coverage - max(.003,threshold));

@@ -35,6 +35,7 @@ public:
     bool Visit(ANightPilot* Pilot,int Destination);
     void Weather(ANightPilot* Pilot,bool Rain);
     void Leave(ANightPilot* Pilot);
+    bool Retire(ANightPilot* Pilot,const FString& Ticket);
     bool ReturnPlayer(ANightFighter& Patient,ANightFighter& Medic,FVector At,FRotator Face);
     void Death(ANightFighter* Victim,ANightFighter* Attacker,int Cause,int ShotModel=INDEX_NONE);
     void AdvanceRounds(double Time);

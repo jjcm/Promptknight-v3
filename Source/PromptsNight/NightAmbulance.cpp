@@ -128,7 +128,7 @@ ANightFighter* ANightAmbulance::PatientFor(const ANightFighter& F)
     ANightFighter* Next=nullptr;
     for(TActorIterator<ANightFighter> It(F.GetWorld());It;++It)
     {
-        if(It->Bot || It->Place<=1 || It->ScoreIssued || !State->Squad(It->User,F.User))continue;
+        if(It->Bot || It->Place<=1 || !It->TokenRecovered || It->ScoreIssued || !State->Squad(It->User,F.User))continue;
         if(F.HasAuthority() && (!IsValid(It->Pilot) || !It->Pilot->ActiveRound || It->Pilot->Fighter()!=*It))continue;
         bool Reserved=false;
         for(TActorIterator<ANightAmbulance> Van(F.GetWorld());Van;++Van)
@@ -216,7 +216,7 @@ void ANightAmbulance::Tick(float Dt)
         auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>();
         if(!Mode || !IsValid(Medic) || !IsValid(Patient) || !IsValid(Medic->Pilot) || Medic->Pilot->Fighter()!=Medic ||
            !Medic->Helping || !Reachable(*Medic) || !IsValid(Patient->Pilot) || !Patient->Pilot->ActiveRound ||
-           Patient->Pilot->Fighter()!=Patient || Patient->ScoreIssued || Patient->Place<=1 ||
+           Patient->Pilot->Fighter()!=Patient || !Patient->TokenRecovered || Patient->ScoreIssued || Patient->Place<=1 ||
            !Mode->Match->Squad(Medic->User,Patient->User) || Now-Contact>1.45f)
         {
             Stop(false);

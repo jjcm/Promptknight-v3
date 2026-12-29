@@ -11,6 +11,7 @@
 #include "NightMode.h"
 #include "NightBook.h"
 #include "NightUse.h"
+#include "InputKeyEventArgs.h"
 #include "NightRules.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -51,6 +52,19 @@ struct FFieldTrip
     {
         using namespace NightRules;
         int Pass=0;
+        for(double Gravity:{730.,980.,1283.8,1620.})
+        {
+            auto Drop=[&](double Height,FVector Surface,double Along=0.,double Credit=0.)
+            {
+                return LandingLoss(FVector(Along,0.,-FMath::Sqrt(2.*Height*Gravity)),Surface,Gravity,Credit);
+            };
+            const FVector Slope(.6,0.,.8);
+            Check(Drop(580.,V::UpVector)==0.f && FMath::IsNearlyEqual(Drop(1200.,V::UpVector),50.f,.01f)
+                && FMath::IsNearlyEqual(Drop(1800.,V::UpVector),100.f,.01f)
+                && Drop(1550.,V::UpVector,0.,980.)==0.f,TEXT("fall height and launch allowance"));
+            Check(Drop(1200.,Slope,690.)<Drop(1200.,Slope) && Drop(1200.,Slope)>0 &&
+                Drop(1200.,Slope,-690.)<Drop(1200.,V::UpVector),TEXT("slope and glancing impact"));
+        }
         for(int GunId=0;GunId<Ammo;++GunId)for(int VId=0;VId<Variants;++VId)
         for(int Rate:{24,30,48,60,90,144})
         {
@@ -201,11 +215,27 @@ bool Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(co
         if(Frame==184)Capture(TEXT("Zip"));
         if(Frame==328)QA.Check(!Hero.Zipline() && V::Dist(P,Line->End)<125.,FString::Printf(TEXT("cable reaches platform gap %.1f"),V::Dist(P,Line->End)));
         if(Frame==330)QA.Check(Line->Use(Hero) && Hero.FromHigh,TEXT("ride down"));
+        if(Frame==335)
+        {
+            Pilot.SetControlRotation(FRotator(-7.,43.,0.));
+            Pilot.AimOffset=FVector2D(68.,21.);
+            Pilot.FieldControls(1.f/30.f);
+            const FRotator Face=Pilot.GetControlRotation();
+            QA.Check(Hero.Zipline() && Pilot.AimOffset.IsNearlyZero() &&
+                FMath::Abs(Face.Yaw-43.)>1. && FMath::Abs(Face.Pitch+7.)>.2,TEXT("free horizontal and vertical look on cable"));
+        }
         if(Frame==340)
         {
-            Hero.EndCable(true);
-            QA.Check(!Hero.Zipline() && Hero.GetCharacterMovement()->IsFalling(),TEXT("dismount"));
+            FInputKeyEventArgs Key{};
+            Key.Key=EKeys::SpaceBar;Key.Event=IE_Pressed;Key.AmountDepressed=1.f;
+            Pilot.InputKey(Key);
+            Key.Event=IE_Released;Key.AmountDepressed=0.f;
+            Pilot.InputKey(Key);
+            QA.Check(!Hero.Zipline() && Hero.GetCharacterMovement()->IsFalling(),TEXT("jump key dismounts"));
         }
+        if(Frame==341)
+            QA.Check(Hero.GetVelocity().Z>0. && (Hero.GetVelocity()|(Line->Origin-Line->End).GetSafeNormal2D())>500.,
+                TEXT("dismount carries ride momentum"));
     }
     if(Frame==343)Move(Train->WorldPoint(V(286,0,211)));
     if(Frame>=343 && Frame<755)
@@ -250,6 +280,19 @@ bool Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(co
             TEXT("no slide contact at low speed or while moving away"));
         QA.Check(Hero.ShoulderCheck(V(720.,0,0)) && Target->LastBump==Hero.Now() &&
             !Hero.ShoulderCheck(V(720.,0,0)) && Before==Target->Health,TEXT("slide delivers one non-damaging knockback"));
+    }
+    if(Frame==768)
+    {
+        auto* Movement=Hero.GetCharacterMovement();
+        const int SavedShield=Hero.Shield;
+        Hero.Health=100;Hero.SpringCredit=0.;
+        FHitResult Contact;
+        Contact.Normal=Contact.ImpactNormal=V::UpVector;
+        Contact.ImpactPoint=Hero.GetActorLocation()-V(0,0,87);
+        Movement->Velocity=V(0.,0.,-FMath::Sqrt(2400.*FMath::Abs(Movement->GetGravityZ())));
+        Hero.Landed(Contact);
+        QA.Check(Hero.Shield==SavedShield && Hero.Health==50,TEXT("12 metre fall bypasses shields"));
+        Movement->Velocity=V::ZeroVector;
     }
     if(Frame==772 && FParse::Param(FCommandLine::Get(),TEXT("NightReclaim")))
     {

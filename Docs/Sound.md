@@ -69,13 +69,22 @@ record_night_mix earsrange -NightRange
 
 Listen to the actual stereo outputs in `Saved/BouncedWavFiles`. The checker locates the source waveforms in the recording using normalized cross-correlation. It checks timing relative to the local shot, left and right separation, the absence of a false near miss, filtering behind the baffle, the fade with distance and the reveal timing. The audio proof and WAV recording are excluded from shipping builds.
 
-Check the lobby separately at the default mix. The test checks that the shoreline voice is inactive and fits the music and surf tracks to the captured stereo signal. It needs `HouseLights.wav` and `Shoreline.wav` in `Saved/AudioSource`. Wait for the recording to finish before starting other audio tests.
+Check the lobby separately at the default mix. The test checks that the shoreline voice is inactive and fits the music and surf tracks to the captured stereo signal. It needs `HarborLights.wav` and `Shoreline.wav` in `Saved/AudioSource`. Wait for the recording to finish before starting other audio tests.
 
 ```sh
 NIGHT_MIXDOWN=1 bash Tools/ue.sh exercise -NightSandbox -NightExercise=menu \
   -NightSkin=sol -NightBounce=mylobby -NightCache=mylobby -NightOut=mylobby \
   -NightListen=2.5 -UseFixedTimeStep -FPS=30 -NoVSync >Saved/mylobby.log 2>&1
 .venv/bin/python -B Tools/Sound/check_mix.py --lobby mylobby
+```
+
+The lobby rotates through three instrumental Suno tracks with a three-second equal-power crossfade. For a fresh import, run `Tools/Sound/lobby.py` with the three private 48 kHz PCM masters in play order, then run the normal sound import. Use a fixed 30 Hz for Unreal’s offline audio output. The accelerated check measures each incoming track in the full stereo mix during and after the transition.
+
+```sh
+NIGHT_MIXDOWN=1 NIGHT_WIDTH=1280 NIGHT_HEIGHT=720 bash Tools/ue.sh exercise \
+  -NightSandbox -NightExercise=lobbyrotate -NightLobbyRotation -NightBounce=rotation \
+  -NightListen=18 -NightLimit=21 -UseFixedTimeStep -FPS=30 -NoVSync >Saved/rotation.log 2>&1
+.venv/bin/python -B Tools/Sound/check_mix.py --rotation rotation
 ```
 
 To check the return from the island, run a complete practice tour without the sound proof flag. The recording should include the return to Play and end before the next match drops. The test matches two sections of the quiet wave loop to the game recording, then checks the returning music on both channels.

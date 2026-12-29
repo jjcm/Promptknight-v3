@@ -77,6 +77,8 @@ def cli():
     parser.add_argument('--first-party-lead',type=int,default=0,choices=range(0,10),help='Start the opposing team this many seconds later')
     parser.add_argument('--port',type=int,default=17961)
     parser.add_argument('--seed',type=int,default=8179,help='Development match seed. Even seeds play LanternA, odd seeds play LanternB.')
+    parser.add_argument('--quit-party',action='store_true',help='Close the application in a two-person lobby and verify immediate departure')
+    parser.add_argument('--retire',choices=('host','guest'),help='Confirm a dead player can leave without ending play for the other client')
     parser.add_argument('--medic',action='store_true',help='Exercise a knockdown and an ambulance return as a duo')
     parser.add_argument('--report',action='store_true',help='Verify the squad stats screen with Tab')
     parser.add_argument('--closing',action='store_true',help='Knockdown, team wipe and recorded final duel on a host with two private duos')
@@ -99,7 +101,9 @@ def cli():
         args.report=True
         args.first_party_lead=args.first_party_lead or 4
     if args.report:assert not args.fast_return and args.mode=='online'
-    if args.medic:assert args.mode=='online' and args.clients==args.party==2
+    if args.quit_party:assert args.mode=='onlineprofile' and args.clients==1 and args.party==2
+    if args.medic or args.retire:assert args.mode=='online' and args.clients==args.party==2
+    if args.retire:assert not any((args.medic,args.closing,args.fast_return,args.report))
     assert re.fullmatch('[a-z0-9_]{1,22}',args.tag) and re.fullmatch('[a-z0-9_]{1,40}',args.skin)
     assert args.mode=='online' or args.clients==1
     return args
@@ -171,8 +175,13 @@ def main(opts):
     dest.mkdir(mode=0o700,exist_ok=False,parents=True)
     accounts=[]
     try:
-        configure(opts.clients,opts.party,accounts)
-        run_game(opts,dest,accounts)
+        configure(2 if opts.quit_party else opts.clients,opts.party,accounts)
+        if opts.quit_party:
+            assert len(request(accounts[1][1],'social?game=1')['party'])==2
+            run_game(opts,dest,accounts[:1])
+            assert len(request(accounts[1][1],'social?game=1')['party'])==1, 'Game exit left a stale party member'
+            print('Lobby exit removed the player before cleanup',flush=True)
+        else:run_game(opts,dest,accounts)
     finally:
         sign_out(dest,opts.tag,accounts)
 
@@ -233,6 +242,9 @@ def run_game(opts,dest,accounts):
                         command[command.index('-NoSound')]='-DeterministicAudio'
                     else:env['NIGHT_MIXDOWN']='1'
                     command.append('-NightBounce='+tag.replace('_','')+'mix')
+            if opts.retire:
+                command.append('-NightRetire')
+                if opts.retire=='guest':command.append('-NightRetireGuest')
             if opts.medic:command.append('-NightMedic')
             if opts.fast_return:command.append('-NightFastReturn')
             if i>=opts.render:command.append('-nullrhi')
@@ -287,7 +299,7 @@ def run_game(opts,dest,accounts):
             assert match["mode"]=="party"
             markers=re.findall(r'Night online verified (\d+) (?:private drop|field) (?:pins|markers)',raw)
             assert len(markers)==2 and all(int(n)==min(opts.clients-i//opts.party*opts.party,opts.party) for n in markers)
-            rank=int(re.search(r'Night online verified result #(\d+)',raw)[1])
+            rank=int(re.search(r'Night result #(\d+)' if opts.retire else r'Night online verified result #(\d+)',raw)[1])
             assert rank==match['rank']
             packets=re.search(r'Night closed relay slot (\d+), datagrams out (\d+) in (\d+)',raw)
             assert packets and (opts.clients==1 or min(int(packets[2]),int(packets[3]))>35)
@@ -336,7 +348,17 @@ def run_game(opts,dest,accounts):
                 a,b=[s for s in summary if (s['rank']==1)==won]
                 assert a['team']==b['team'] and a['rank']==b['rank']
         if summary:
-            verify_parties(summary,opts.party,opts.medic)
+            if opts.retire:
+                first=int(opts.retire=='guest')
+                host=next(i for i,row in enumerate(summary) if row['slot']==0)
+                assert 'Night verified live teammate after retirement, first '+str(first) in entries[host][1].read_text(errors='replace')
+                assert sorted(row['slot'] for row in summary)==[0,1]
+                for row,entry in zip(summary,entries):
+                    assert row['rank']>1 and 'completed with early departure' in entry[1].read_text(errors='replace')
+                    assert not request(entry[4],'social?game=1').get('match')
+                    row['leftFirst']=row['slot']==first
+            else:
+                verify_parties(summary,opts.party,opts.medic)
             result=dict(fighters=32,humans=opts.clients,groupSize=opts.party,seed=opts.seed,clients=summary,fastReturn=opts.fast_return,
               scope="Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac.")
             if opts.remote_client is not None:

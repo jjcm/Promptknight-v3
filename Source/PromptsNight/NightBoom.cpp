@@ -374,6 +374,63 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
     return Best;
 }
 
+// Filter shoulder displacement relative to the current view. Turning the
+// mouse or moving the pivot is immediate, even when rounding an obstruction.
+FVector NightBoom::EaseContact(const ANightFighter& Hero,FRotator Look,const FNightView& Plan,
+    FVector Previous,FVector Solved,double Dt,double ZoomChange)
+{
+    if(Previous.Equals(Solved,.22) || Dt<=0.)return Solved;
+    const FVector Top=Hero.GetMesh()->GetComponentLocation()+FVector(0,0,Plan.Height);
+    const FVector Forward=Look.Vector();
+    const double Inward=(Solved-Previous)|Forward;
+    // A fast entry keeps the near plane ahead of a wall. Returning to full
+    // length is deliberately slower to bridge small gaps in a row of posts.
+    const double Zoom=FMath::SmoothStep(0.,2.5,ZoomChange/Dt);
+    const double Speed=FMath::Lerp(10.5+9.*FMath::SmoothStep(1.,36.,Inward),55.,Zoom);
+    const double Alpha=1.-FMath::Exp(-Speed*Dt);
+    FVector Wanted=FMath::Lerp(Previous,Solved,Alpha);
+    // Do not build up a correction debt against a fast approaching wall.
+    // A long lag here would be paid in a single frame at the next jamb.
+    const double Gap=(Solved-Wanted)|Forward;
+    if(Gap>7.)Wanted+=Forward*(Gap-7.);
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(ShoulderEase),false,&Hero);
+    const FCollisionShape Room=FCollisionShape::MakeSphere(11.f);
+    FVector Pivot=Top;
+    if(Plan.Height<123. && (Hero.RailView>0.f || Hero.ReachView>0.f))
+    {
+        const double Duck=FMath::SmoothStep(0.,1.,double(Hero.RailView));
+        const double Lift=(123.-Plan.Height)*FMath::SmoothStep(0.,.82,FMath::Max(double(Hero.ReachView),Duck));
+        const FVector Raised=Top+FVector(0,0,Lift);
+        if(!Hero.GetWorld()->SweepTestByChannel(Top,Raised,FQuat::Identity,ECC_Camera,Room,Query))
+            Pivot=Raised;
+    }
+    auto Safe=[&](const FVector& To)
+    {
+        FHitResult Hit;
+        if(Hero.GetWorld()->SweepSingleByChannel(Hit,Pivot,To,FQuat::Identity,ECC_Camera,Room,Query))
+        {
+            // Only the outer edge of a grazing lens can enter the dithered
+            // near-wall region. Keep the optical centre, roof and floor clear.
+            if(Hit.bStartPenetrating || FMath::Abs(Hit.ImpactNormal.Z)>.72 ||
+                FMath::Abs(Hit.ImpactNormal|Forward)>.72 ||
+                Hero.GetWorld()->SweepTestByChannel(Pivot,To,FQuat::Identity,ECC_Camera,
+                    FCollisionShape::MakeSphere(3.5f),Query))return false;
+        }
+        return !Hero.ClipsWearer(To,Look);
+    };
+    if(Safe(Wanted))return Wanted;
+    // Keep as much of the filter as can fit on the near side of a corner.
+    // Never trade a clipped fighter or a blind shot for a slower correction.
+    FVector Best=Solved,Blocked=Wanted;
+    for(int I=0;I<3 && FVector::DistSquared(Best,Blocked)>4.;++I)
+    {
+        const FVector Mid=(Best+Blocked)*.5;
+        if(Safe(Mid))Best=Mid;
+        else Blocked=Mid;
+    }
+    return Best;
+}
+
 // Follow the fall line only while the player is leaving the look stick
 // alone. Move actual input pitch before movement replication, never the
 // render view alone. Aiming down sights or firing inherits the current

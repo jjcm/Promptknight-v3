@@ -212,7 +212,8 @@ void ANightPilot::PlayerTick(float Dt)
             {
                 FString Key=StudioKey;
                 Key.RemoveFromEnd(TEXT("_meshy"));
-                Current.AddUnique(Key);
+                if(!Service || !Service->LabItem(Key) || Service->HasSyncedSkin(Key))
+                    Current.AddUnique(Key);
                 if(UWardrobe::HasPair(Key))Current.AddUnique(Key+TEXT("_meshy"));
             }
             for(const auto& Seat:Match->Roster)
@@ -274,6 +275,7 @@ void ANightPilot::PlayerTick(float Dt)
         Handshake();
         LastPlayerKey=Book->Selected;
     }
+    if(HostingOnly && Match->Phase==ENightPhase::Results && (!Service || !Service->Matched()))ServerLeave();
     if(Screen==ENightScreen::Field && Match->Phase==ENightPhase::Results && Position>0)
         Menu(ENightScreen::Result);
     if(Screen==ENightScreen::Field || Screen==ENightScreen::Result)
@@ -351,6 +353,7 @@ FString ANightPilot::Status() const
     if(!S)return TEXT("Finding your draw");
     if(S->Kept())return TEXT("Yours to keep");
     if(Book->Rematch==S->Key)return TEXT("Second chance");
+    if(Service && Service->SignedIn() && Service->IsTrial(S->Key))return S->Record.Original?TEXT("Your custom trial"):TEXT("Featured trial");
     return S->Right==ENightRight::Trial && !UWardrobe::IsHouse(S->Key)?TEXT("Your custom trial"):TEXT("Random draw");
 }
 
@@ -444,6 +447,7 @@ void ANightPilot::ClientDeploy_Implementation(const FString& Ticket,const FStrin
     ReviewKey=Key;
     FieldSize=Field;
     Position=Eliminations=DamageNumber=ShieldNumber=0;
+    LeavingEarly=HostingOnly=false;
     ReportRows.Reset();
     PlayedSeconds=0;
     ShowReport=false;
@@ -464,6 +468,40 @@ void ANightPilot::ClientDeploy_Implementation(const FString& Ticket,const FStrin
     Menu(ENightScreen::Field);
     LookAt(Fighter());
     UE_LOG(LogTemp,Display,TEXT("Night deployed with %s (%d in match)"),*Key,Field);
+}
+bool ANightPilot::CanLeaveEarly() const
+{
+    auto* State=StateOfPlay();
+    return GetNetMode()!=NM_Standalone && InBattle() && (Position>1 || SquadWatching) &&
+        !MatchTicket.IsEmpty() && State && State->Match==MatchTicket && State->Phase==ENightPhase::Battle;
+}
+void ANightPilot::RequestRetirement()
+{
+    if(LeavingEarly || !CanLeaveEarly())return;
+    LeavingEarly=true;
+    ServerRetire(MatchTicket);
+}
+void ANightPilot::ClientRetired_Implementation(const FString& Ticket,bool Accepted)
+{
+    if(!LeavingEarly || MatchTicket!=Ticket)return;
+    LeavingEarly=false;
+    // The authoritative result arrives first on this same reliable channel.
+    if(!Accepted || Position<=1)
+    {
+        Popup(ENightPopup::None);
+        return;
+    }
+    if(!IsHost()){ExitRoom();return;}
+    Watching=SquadWatching=false;
+    Spectating.Reset();
+    ToastEnd=-10.f;
+    HostingOnly=true;
+    if(Service && Service->Matched())
+    {
+        Service->Panel=0;
+        Service->PartyAction(TEXT("retire"));
+    }
+    Menu(ENightScreen::Network);
 }
 void ANightPilot::ClientSquadWatching_Implementation(const FString& Ticket)
 {
@@ -506,7 +544,7 @@ void ANightPilot::ClientResetField_Implementation()
 {
     NeedLobby=true;
     Spectating.Reset();
-    Watching=SquadWatching=false;
+    Watching=SquadWatching=LeavingEarly=HostingOnly=false;
     ClearSignals();
     Position=Eliminations=0;
     MatchTicket.Reset();

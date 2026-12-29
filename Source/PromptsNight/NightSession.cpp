@@ -120,9 +120,15 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
         return;
     }
     if(!Matched())return;
+    if(Local.HostingOnly && Tunnel && !Tunnel->Error.IsEmpty())
+    {
+        // The relay closes the lease as soon as the last guest departs.
+        EndSession(true);
+        return;
+    }
     if(State.Phase==ENightPhase::Results && StartedRound)
     {
-        if(PendingExit){EndSession(true);return;}
+        if(PendingExit || Local.HostingOnly){EndSession(true);return;}
         Progress=TEXT("Match complete");
         return;
     }

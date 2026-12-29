@@ -167,7 +167,7 @@ void ANightPilot::Exercise(float Dt)
         FPlatformMisc::RequestExit(false);
         return;
     }
-    if(!Match)return;
+    if(!Match || Scenario==TEXT("lobbyrotate"))return;
     auto* F=Fighter();
     static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("NightTiming"));
     static const bool Filming=FParse::Param(FCommandLine::Get(),TEXT("NightRoundFilm"));
@@ -197,6 +197,66 @@ void ANightPilot::Exercise(float Dt)
         IFileManager::Get().MakeDirectory(*Directory,true);
         FScreenshotRequest::RequestScreenshot(Directory/(FString(Label)+TEXT(".png")),false,false);
     };
+    if(Scenario==TEXT("catalog") && Book->Temporary && GetNetMode()==NM_Standalone && Service)
+    {
+        if(!Greeted || TestClock<2.f || TestClock<PauseUntil)return;
+        PauseUntil=TestClock+.52f;
+        static FString Original;
+        // A local fixture can exercise generated art without creating
+        // a real account, entering a match, or granting persistent rights.
+        FString Sample,Label;
+        if(TestStep==0 && !Service->SignedIn() &&
+           FParse::Value(FCommandLine::Get(),TEXT("NightLabSample="),Sample) &&
+           FParse::Value(FCommandLine::Get(),TEXT("NightLabName="),Label) &&
+           UNightBook::IsTrialKey(Sample) && !UWardrobe::IsHouse(Sample) &&
+           IFileManager::Get().FileExists(*UWardrobe::PathFor(Sample)))
+        {
+            if(!Book->Publish(Sample,Label.Replace(TEXT("_"),TEXT(" ")),TEXT("Motion Lab sample")) || Book->Selected!=Sample)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Generated trial was not equipped."));
+                FPlatformMisc::RequestExitWithStatus(false,7);
+                return;
+            }
+            Service->WaitingTrials={TEXT("Harbor fox"),TEXT("Keeper of the lights"),TEXT("River otter"),TEXT("The paper pilot")};
+        }
+        auto Verify=[&](bool OK)
+        {
+            if(OK)return;
+            UE_LOG(LogTemp,Error,TEXT("Catalog test failed at step %d"),TestStep);
+            FPlatformMisc::RequestExitWithStatus(false,7);
+        };
+        if(TestStep==1 && Stage && Stage->Changing)return;
+        switch(TestStep++)
+        {
+            case 0:
+                Original=Book->Selected;
+                break;
+            case 1:Capture(TEXT("Play"));break;
+            case 2:Invoke(TEXT("studio"));break;
+            case 3:Capture(TEXT("Controls"));break;
+            case 4:Invoke(TEXT("catalog"));break;
+            case 5:Verify(Modal==ENightPopup::Catalog && LabCast().Num()>=35);Capture(TEXT("Catalog"));break;
+            case 6:Invoke(TEXT("catnext"));break;
+            case 7:Verify(CatalogPage==1);Capture(TEXT("Next"));break;
+            case 8:Invoke(TEXT("catprev"));Verify(CatalogPage==0);Invoke(TEXT("star.")+LabCast()[1]);break;
+            case 9:
+                Verify(Modal==ENightPopup::None && StudioKey==LabCast()[1] && Book->Selected==Original);
+                Invoke(TEXT("clip.drive"));
+                break;
+            case 10:Capture(TEXT("Preview"));break;
+            case 11:Invoke(TEXT("locker"));break;
+            case 12:Capture(TEXT("Waiting"));break;
+            case 13:Invoke(TEXT("locker_next"));break;
+            case 14:Capture(TEXT("Last"));break;
+            case 15:Invoke(TEXT("play"));break;
+            case 16:
+                Verify(Screen==ENightScreen::Play && Book->Selected==Original);
+                UE_LOG(LogTemp,Display,TEXT("Motion Lab catalog passed, lobby unchanged"));
+                FPlatformMisc::RequestExit(false);
+                break;
+        }
+        return;
+    }
     if(Scenario==TEXT("legacy") && Book->Temporary && GetNetMode()==NM_Standalone && Service &&
        !FParse::Value(FCommandLine::Get(),TEXT("NightSession="),DepartAt))
     {

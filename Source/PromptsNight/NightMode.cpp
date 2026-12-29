@@ -1,4 +1,5 @@
 #include "NightMode.h"
+#include "NightToken.h"
 #include "NightProfiling.h"
 #if !UE_BUILD_SHIPPING
 CSV_DEFINE_CATEGORY(PromptKnight,true);
@@ -104,12 +105,7 @@ void ANightMode::Logout(AController* Exiting)
 {
     if(auto* P=Cast<ANightPilot>(Exiting))
     {
-        if(Match && Match->OnIsland() && P->ActiveRound)
-        {
-            Leave(P);
-            for(ANightFighter* F:Fighters)if(IsValid(F) && F->Pilot==P && !F->ScoreIssued && F->Place>1)
-                Settle(F,F->Place,TEXT("Departure"));
-        }
+        if(Match && Match->OnIsland() && P->ActiveRound)Leave(P);
         Pilots.Remove(P);
         if(Match && Match->Phase==ENightPhase::Countdown)
         {
@@ -243,7 +239,11 @@ void ANightMode::Start(ANightPilot* Host,bool Training)
         Host->ClientNotice(TEXT("Waiting for every player and skin to be ready."));
         return;
     }
-    for(ANightPilot* Member:Pilots)Member->ClearSignals();
+    for(ANightPilot* Member:Pilots)
+    {
+        Member->Retired=false;
+        Member->ClearSignals();
+    }
     Match->Practice=Training;
     Match->PracticeRain=false;
     Host->IsReady=true;
@@ -561,7 +561,8 @@ void ANightMode::Death(ANightFighter* V,ANightFighter* Killer,int Cause,int Shot
 
 void ANightMode::Eliminate(ANightFighter* V,ANightFighter* Killer,int Cause,int ShotModel)
 {
-    FString By=Killer?Killer->Alias:(Cause==NightRules::Departure?TEXT("Departure"):(Cause==NightRules::DeepWater?TEXT("Deep water"):TEXT("The tide")));
+    FString By=Killer?Killer->Alias:Cause==NightRules::Departure?TEXT("Departure"):
+        Cause==NightRules::DeepWater?TEXT("Deep water"):Cause==NightRules::FallElimination?TEXT("A hard landing"):TEXT("The tide");
     if(Killer && Killer!=V)++Killer->Takedowns;
     if(Killer && Killer->Pilot && V->Bot && !V->PursuedBy.IsEmpty() && V->PursuedBy==Killer->User &&
        Killer->Pilot->RivalSkin==V->Skin && !Killer->ScoreIssued)
@@ -600,10 +601,11 @@ void ANightMode::Eliminate(ANightFighter* V,ANightFighter* Killer,int Cause,int 
     });
     if(Supported && Cause!=NightRules::Departure)
     {
+        if(auto* Token=GetWorld()->SpawnActor<ANightToken>(V->GetActorLocation(),FRotator::ZeroRotator))Token->Drop(*V);
         V->Pilot->ClientSquadWatching(Match->Match);
         for(ANightFighter* Other:Fighters)
             if(IsValid(Other) && Other!=V && Other->Pilot && Other->Standing() && Match->Squad(Other->User,V->User))
-                Other->Pilot->ClientNotice(V->Alias+TEXT(" is out. Find an ambulance to bring them back."));
+                Other->Pilot->ClientNotice(V->Alias+TEXT(" is out. Collect their token, then find an ambulance."));
     }
     else
     {
@@ -617,6 +619,8 @@ void ANightMode::Settle(ANightFighter* V,int Place,const FString& By)
 {
     if(!V || V->ScoreIssued || !V->Pilot || Match->Practice)return;
     V->ScoreIssued=true;
+    V->TokenRecovered=false;
+    V->ForceNetUpdate();
     ANightPilot* P=V->Pilot;
     P->ActiveRound=false;
     TArray<FNightRoundLine> Rows;
@@ -680,12 +684,29 @@ void ANightMode::End()
             Settle(F,1,Match->ChampionName);
     Match->ForceNetUpdate();
 }
+// The client can be looking at a stale spectator view as the ambulance
+// completes. Only a final knockout in this exact round can be surrendered.
+bool ANightMode::Retire(ANightPilot* P,const FString& Ticket)
+{
+    if(!P || !Match || !P->HasSeat || Ticket.IsEmpty() || Ticket!=Match->Match ||
+       Match->Practice || Match->Phase!=ENightPhase::Battle || !Pilots.Contains(P))return false;
+    auto* F=P->Fighter();
+    if(!IsValid(F) || F->Pilot!=P || F->Place<=1 || F->Alive() || !Fighters.Contains(F))return false;
+    if(!F->ScoreIssued)Settle(F,F->Place,F->DefeatedBy);
+    P->Retired=F->ScoreIssued;
+    return P->Retired;
+}
 void ANightMode::Leave(ANightPilot* P)
 {
     if(!P || !Match)return;
     if(P->ActiveRound && !Match->Practice)
     {
-        for(ANightFighter* F:Fighters)if(F->Pilot==P && F->Alive()){Death(F,nullptr,NightRules::Departure);break;}
+        for(ANightFighter* F:Fighters)if(IsValid(F) && F->Pilot==P)
+        {
+            if(F->Alive())Death(F,nullptr,NightRules::Departure);
+            else if(!F->ScoreIssued && F->Place>1)Settle(F,F->Place,F->DefeatedBy);
+            break;
+        }
     }
     if(P->IsLocalController() && (!Online || Match->Phase==ENightPhase::Results))ResetField();
 }
@@ -738,6 +759,15 @@ void ANightMode::Tick(float Dt)
     NIGHT_TIMED_SCOPE(Simulation);
     Super::Tick(Dt);
     if(Reviewing || !Match)return;
+    // A retired listen host is transport only. With no guests to watch
+    // or play, stop the island without issuing a win to the remaining bots.
+    if(Online && Match->Phase==ENightPhase::Battle && !Pilots.IsEmpty() && Pilots[0]->HostingOnly &&
+       !Pilots.ContainsByPredicate([](const ANightPilot* Peer){return Peer && !Peer->Retired;}))
+    {
+        Match->Phase=ENightPhase::Results;
+        Match->Started=NightRules::Now(GetWorld());
+        Match->ForceNetUpdate();
+    }
     for(ANightPilot* P:Pilots)if(!P->IsLocalController())P->Transfer(Dt);
     if(Match->Phase==ENightPhase::Room && (ProgressIn-=Dt)<=0.f)
     {

@@ -149,7 +149,7 @@ def pack(files,launcher,version,archive):
 
 # Runs entirely inside the temporary Wine prefix. The receipt is written by
 # the packaged launcher after the Shipping HUD's first rendered lobby frame.
-RUN = r"""
+SETUP = r"""
 import hashlib, json, os
 from pathlib import Path
 import shutil, subprocess, sys, time
@@ -168,6 +168,9 @@ for dll in ('dxgi.dll','d3d11.dll'):
     shutil.copyfile('/dxvk/'+dll,drive/'windows/system32'/dll)
 os.environ.update(WINEDLLOVERRIDES='dxgi,d3d11=n;winemenubuilder.exe=d',
                   DXVK_FRAME_RATE='25',DXVK_LOG_LEVEL='info',DXVK_LOG_PATH='C:/qa',DXVK_STATE_CACHE_PATH='C:/qa')
+"""
+
+RUN = SETUP + r"""
 version,key,profile=sys.argv[1:]
 root=r'C:\Extracted Game\PromptKnight\Game'
 cache=drive/'users/nonroot/AppData/Local/PromptKnight/Updates'/hashlib.sha256(root.encode()).hexdigest()

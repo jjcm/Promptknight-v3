@@ -112,15 +112,15 @@ void ANightPilot::Interact()
     if(F->Downed)return;
     if(F->Zipline())ServerAction(NightKeys::LeaveCable,0);
     else if(IsValid(F->Ride))ServerAction(NightKeys::ExitRide,F->DriveTicket);
-    else if(auto* Patient=F->ReviveTarget())ServerRevive(Patient);
-    else if(const FNightUse Use(*F);Use.Van)
+    else if(const FNightUse Use(*F);Use.Patient || Use.Van)
     {
-        if(AidVan.IsValid())return;
-        AidVan=Use.Van;
+        if(AidSubject.IsValid())return;
+        AActor* Subject=Use.Patient?static_cast<AActor*>(Use.Patient):static_cast<AActor*>(Use.Van);
+        AidSubject=Subject;
         AidPulse=AidPressed=Time();
         AidCommitted=false;
         if(++AidTicket==0)++AidTicket;
-        ServerAid(Use.Van,AidTicket,1);
+        ServerAid(Subject,AidTicket,1);
     }
     else if(Use.Item && F->DifferentModel(*Use.Item))
     {
@@ -280,7 +280,22 @@ void ANightPilot::FieldControls(float Dt)
         return;
     }
     LastPedals=255;
-    if(F->Zipline()){Recoil={};return;}
+    if(F->Zipline())
+    {
+        // Look independently of the cable tangent. Consume mouse deltas
+        // here so the rider cannot inherit a queued spin on dismount.
+        Recoil={};
+        PreviousControls=-1;
+        F->Travel()->Reach=false;
+        const float Gain=Book->Sensitivity*.125f;
+        FRotator Look=GetControlRotation();
+        Look.Yaw=FRotator::NormalizeAxis(Look.Yaw+AimOffset.X*Gain);
+        Look.Pitch=FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch)+AimOffset.Y*Gain*(Book->Invert?-1.:1.),-82.,72.);
+        Look.Roll=0.;
+        SetControlRotation(Look);
+        AimOffset=FVector2D::ZeroVector;
+        return;
+    }
     bool Aim=!InputMap && HeldKeys.Contains(EKeys::RightMouseButton);
     F->Travel()->Reach=HeldKeys.Contains(EKeys::SpaceBar) && !F->Gliding && !F->Downed;
     bool Walk=HeldKeys.Contains(EKeys::LeftAlt);
@@ -488,6 +503,12 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
             }
             Focus();
         }
+        if(K==EKeys::SpaceBar && !Repeated && CanTravel() && Fighter()->Zipline())
+        {
+            ServerAction(NightKeys::LeaveCable,0);
+            if(!HasAuthority())Fighter()->EndCable(true);
+            return true;
+        }
         if(InputMap)
         {
             if(const auto* Round=StateOfPlay();Round && Round->Practice && !Repeated)
@@ -507,11 +528,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         }
         if(!Playing())return true;
         if(K==EKeys::E && !Repeated){Interact();return true;}
-        if(Fighter()->Zipline())
-        {
-            if(K==EKeys::SpaceBar && !Repeated)ServerAction(NightKeys::LeaveCable,0);
-            return true;
-        }
+        if(Fighter()->Zipline())return true;
         const bool Passenger=Fighter()->Passenger();
         if((IsValid(Fighter()->Ride) && !Passenger) || Fighter()->Downed)return true;
         if(Passenger && (K==EKeys::SpaceBar || K==EKeys::X || K==EKeys::Zero || K==EKeys::V ||
@@ -737,6 +754,22 @@ bool ANightPilot::CanUseMotionLab() const
 #endif
 }
 
+TArray<FString> ANightPilot::LabCast() const
+{
+    TArray<FString> Keys;
+    if(!CanUseMotionLab())return Keys;
+    if(Service)Service->AppendLab(Keys);
+    const TSet<FString> Online(Keys);
+    for(const auto& Key:Book->Studio())
+        if(!Online.Contains(Key))Keys.Add(Key);
+    return Keys;
+}
+FString ANightPilot::LabTitle(const FString& Id) const
+{
+    if(Service)if(const auto* Item=Service->LabItem(Id))return Item->Title;
+    return Book->Title(Id);
+}
+
 void ANightPilot::Menu(ENightScreen Next)
 {
     if(Next==ENightScreen::Studio && !CanUseMotionLab())return;
@@ -781,7 +814,7 @@ void ANightPilot::Step(int By)
 {
     bool Studio=Screen==ENightScreen::Studio;
     if(!Studio && (InBattle() || Book->Committed() || (Service && Service->Locked())))return;
-    auto Keys=Studio?Book->Studio():Book->Available();
+    auto Keys=Studio?LabCast():Book->Available();
     if(!Studio && Keys.Num()<=1)return;
     if(Keys.IsEmpty())return;
     int Index=Keys.Find(Studio?StudioKey:Book->Selected);
@@ -964,6 +997,11 @@ void ANightPilot::Invoke(FString Tag)
         Patch->Upgrade();
         return;
     }
+    if(HostingOnly && Modal==ENightPopup::None)
+    {
+        if(Tag==TEXT("options") || Tag==TEXT("back"))Popup(ENightPopup::Options);
+        return;
+    }
     if(Service && Tag.StartsWith(TEXT("net.")) && Service->Handle(Tag))return;
     if(Service && Service->Locked())
     {
@@ -1002,7 +1040,7 @@ void ANightPilot::Invoke(FString Tag)
         if(Modal==ENightPopup::None && FullStage){FullStage=false;return;}
         if(Modal==ENightPopup::Options || Modal==ENightPopup::Help || Modal==ENightPopup::Depart)
         {
-            Popup(InBattle() && Position==0?ENightPopup::Pause:ENightPopup::None);
+            Popup(InBattle() && Position==0 && !SquadWatching?ENightPopup::Pause:ENightPopup::None);
             return;
         }
         if(Modal!=ENightPopup::None){Popup(ENightPopup::None);return;}
@@ -1010,7 +1048,8 @@ void ANightPilot::Invoke(FString Tag)
         if(Screen==ENightScreen::Result){Invoke(ShowReport?TEXT("report"):TEXT("home"));return;}
         if(Screen==ENightScreen::Field)
         {
-            if(Watching){Watching=false;Menu(ENightScreen::Result);}
+            if(SquadWatching){if(CanLeaveEarly())Popup(ENightPopup::Depart);}
+            else if(Watching){Watching=false;Menu(ENightScreen::Result);}
             else Popup(ENightPopup::Pause);
             return;
         }
@@ -1049,7 +1088,8 @@ void ANightPilot::Invoke(FString Tag)
     else if(Tag==TEXT("leave"))Popup(ENightPopup::Depart);
     else if(Tag==TEXT("quitround"))
     {
-        if(GetNetMode()!=NM_Standalone)ExitRoom();
+        if(CanLeaveEarly())RequestRetirement();
+        else if(GetNetMode()!=NM_Standalone)ExitRoom();
         else if(InBattle())ServerLeave();
         else UKismetSystemLibrary::QuitGame(GetWorld(),this,EQuitPreference::Quit,false);
     }
@@ -1057,7 +1097,8 @@ void ANightPilot::Invoke(FString Tag)
         ShowReport=!ShowReport;
     else if(Tag==TEXT("home"))
     {
-        if(Service && Service->Matched() && (State->Phase==ENightPhase::Results || !IsHost()))Service->EndSession(true);
+        if(CanLeaveEarly())RequestRetirement();
+        else if(Service && Service->Matched() && (State->Phase==ENightPhase::Results || !IsHost()))Service->EndSession(true);
         else if(IsHost() && (GetNetMode()==NM_Standalone || State->Phase==ENightPhase::Results))ServerLeave();
         else if(IsHost() && InBattle())Invoke(TEXT("spectate"));
         else if(!IsHost() && InBattle())ExitRoom();
@@ -1097,6 +1138,7 @@ void ANightPilot::Invoke(FString Tag)
     }
     else if(InBattle())return;
     else if(Tag==TEXT("play"))Menu(State->InRoom()?ENightScreen::Room:ENightScreen::Play);
+    else if(Tag==TEXT("trialfirst"))Toast(TEXT("Play your waiting trial before drawing a random skin."));
     else if(Tag==TEXT("locker")){LockerTab=LockerPage=0;Menu(ENightScreen::Locker);}
     else if(Tag==TEXT("owned")){LockerTab=1;LockerPage=0;}
     else if(Tag==TEXT("available")){LockerTab=0;LockerPage=0;}
@@ -1115,6 +1157,7 @@ void ANightPilot::Invoke(FString Tag)
         Orbit=29;
         Tilt=6;
         Menu(ENightScreen::Studio);
+        if(Service && Service->MayUseLab())Service->RefreshLab();
         if(NightTravelLab::Kind(*StudioClip)>=0)Invoke(TEXT("resetcam"));
     }
     else if(Tag==TEXT("lan"))
@@ -1183,9 +1226,21 @@ void ANightPilot::Invoke(FString Tag)
             RosterChanged();
         }
     }
-    else if(Tag.StartsWith(TEXT("star.")))
+    else if(Tag==TEXT("catalog") && Screen==ENightScreen::Studio && CanUseMotionLab())
     {
+        CatalogPage=0;
+        Popup(ENightPopup::Catalog);
+    }
+    else if(Modal==ENightPopup::Catalog && Tag==TEXT("catnext"))
+        CatalogPage=FMath::Min(CatalogPage+1,FMath::Max(0,LabCast().Num()-1)/CatalogSize);
+    else if(Modal==ENightPopup::Catalog && Tag==TEXT("catprev"))
+        CatalogPage=FMath::Max(0,CatalogPage-1);
+    else if(Tag.StartsWith(TEXT("star.")) && Screen==ENightScreen::Studio && CanUseMotionLab())
+    {
+        if(!LabCast().Contains(Tag.Mid(5)))return;
+        if(Modal==ENightPopup::Catalog)Popup(ENightPopup::None);
         StudioKey=Tag.Mid(5);
+        StudioTime=0.f;
         PinnedJoint=NAME_None;
         if(!UWardrobe::HasPair(StudioKey)){TwoUp=false;StudioSource=0;}
     }

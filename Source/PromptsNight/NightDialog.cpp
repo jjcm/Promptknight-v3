@@ -20,7 +20,33 @@ void FUI::Dialog()
         Text(Title,X+100,Top+55,45,Paper,Tall);
         Small(TEXT("back"),Close,X+W-53,Top+53,46);
     };
-    if(P.Modal==ENightPopup::Name)
+    if(P.Modal==ENightPopup::Catalog && P.CanUseMotionLab() && P.Screen==ENightScreen::Studio)
+    {
+        const auto Cast=P.LabCast();
+        const int Count=Cast.Num(),Pages=FMath::Max(1,FMath::DivideAndRoundUp(Count,ANightPilot::CatalogSize));
+        const int Page=FMath::Clamp(P.CatalogPage,0,Pages-1);
+        Panel(TEXT("ALL SKINS"),Lab,1150,57,843);
+        Text(P.Service && P.Service->LabLoading()?TEXT("Syncing…"):FString::Printf(TEXT("%d models"),Count),
+            510,114,21,Sea,Bold);
+        Text(TEXT("Motion Lab previews only. Your lobby skin stays the same."),270,161,20,Soft,Normal);
+        for(int Index=0;Index<ANightPilot::CatalogSize;++Index)
+        {
+            const int I=Page*ANightPilot::CatalogSize+Index;
+            if(!Cast.IsValidIndex(I))break;
+            const FString& Key=Cast[I];
+            const bool Current=P.StudioKey==Key;
+            const auto Tag=TEXT("star.")+Key;
+            const double X=268.+Index%5*215.,Y=194.+Index/5*185.;
+            Box(X,Y,202,174,Current?Hue(0x404d45):Hot(Tag)?Hue(0x3c4870):Tint(Night,.69),14);
+            Portrait(Key,X+43,Y+11,116,Current,Tag);
+            Text(P.LabTitle(Key),X+101,Y+151,21,Current?Lime:Paper,Bold,Center,183);
+            Tap(Tag,X,Y,202,174);
+        }
+        if(Page>0)Small(TEXT("catprev"),Prev,661,787,48);
+        Text(FString::Printf(TEXT("%d  /  %d"),Page+1,Pages),800,787,23,Paper,Bold,Center);
+        if(Page+1<Pages)Small(TEXT("catnext"),Next,939,787,48);
+    }
+    else if(P.Modal==ENightPopup::Name)
     {
         Panel(TEXT("PLAYER NAME"),Player,600,272,627);
         Field(TEXT("namebox"),P.AliasEdit,TEXT("Name"),549,400,502,71,P.Editing==ENightEdit::Name);
@@ -184,11 +210,18 @@ void FUI::Dialog()
             (Host?TEXT("Everyone in your crew will return to their own lobby."):TEXT("You can rejoin until the match starts.")):
             Skin && Skin->Kept()?TEXT("Your skin is yours to keep. Leaving counts as a loss."):
             TEXT("Leaving counts as a loss. Your trial will go into the Blender.");
-        if(Host&&!Room)Body+=TEXT(" This also closes the room for everyone.");
+        const bool Early=P.CanLeaveEarly();
+        if(Early)
+        {
+            Body=TEXT("Leaving counts as a loss. Your squad won’t be able to revive you.");
+            if(Skin && !Skin->Kept())Body+=TEXT(" Your trial goes to the Blender.");
+            if(Host)Body+=TEXT(" Keep the game open to host until the match ends.");
+        }
+        else if(Host&&!Room)Body+=TEXT(" This also closes the room for everyone.");
         auto Lines=Wrap(Body,23,Normal,546,4);
         for(int J=0;J<Lines.Num();++J)Text(Lines[J],526,394+J*32,23,Paper,Normal,Left,554);
         Button(TEXT("back"),TEXT("STAY"),530,535,248,66,true);
-        Button(TEXT("quitround"),Quitting?TEXT("Quit"):Host?TEXT("Close room"):TEXT("Leave"),816,535,253,66);
+        Button(TEXT("quitround"),P.LeavingEarly?TEXT("Saving…"):Quitting?TEXT("Quit"):Host&&!Early?TEXT("Close room"):TEXT("Leave"),816,535,253,66,false,-1,!P.LeavingEarly);
     }
     else if(P.Modal==ENightPopup::Options)
     {
@@ -223,7 +256,7 @@ void FUI::Dialog()
         Switch(TEXT("hints"),TEXT("Control hints"),607,Book.ShowHints);
         Rect(479,646,640,1,Tint(Paper,.16));
         Button(TEXT("back"),TEXT("DONE"),489,690,290,69,true,Check);
-        Button(TEXT("leave"),State.Practice?TEXT("End practice"):P.InBattle()?TEXT("Leave match"):State.InRoom()?TEXT("Leave crew"):TEXT("Quit game"),831,690,281,69);
+        if(!P.HostingOnly)Button(TEXT("leave"),State.Practice?TEXT("End practice"):P.InBattle()?TEXT("Leave match"):State.InRoom()?TEXT("Leave crew"):TEXT("Quit game"),831,690,281,69);
     }
     else if(P.Modal==ENightPopup::Video)
     {
@@ -312,7 +345,7 @@ void FUI::Dialog()
             Key(Rows[J].Key,X+62.5,Y,125,36);
             Text(Rows[J].Label,X+146,Y,21,Paper,Normal,Left,275);
         }
-        Text(TEXT("Hold E to swap guns or use an ambulance. Run over a matching gun to upgrade it."),800,680,19,Sea,Bold,Center,860);
+        Text(TEXT("Hold E to swap or revive. Collect a fallen teammate’s token before using an ambulance."),800,680,19,Sea,Bold,Center,860);
         Button(TEXT("back"),TEXT("GOT IT"),646,708,308,66,true,Check);
     }
 }

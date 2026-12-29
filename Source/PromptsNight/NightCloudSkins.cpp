@@ -188,6 +188,7 @@ void UNightOnline::Locker()
         if(!Pick.Id.IsEmpty() && !UWardrobe::Starters().Contains(Pick.Id) && !NightCloud::Valid(Pick))return;
         BlenderPick=Pick.Id;
         OwnTrial=Num(Assignment,TEXT("wins"),0)<0;
+        WaitingTrials.Reset();
         Acquired.Reset();
         for(const auto& Row:Rows(R.Data,TEXT("locker")))
         {
@@ -196,6 +197,7 @@ void UNightOnline::Locker()
             int Victories=FMath::Clamp(int(Num(Row,TEXT("wins"),-1.)),-1,100000);
             Acquired.Add(Item.Id,Victories);
             if(!NightCloud::Valid(Item))continue;
+            if(Victories<0 && Item.Id!=BlenderPick)WaitingTrials.Add(Item.Title);
             Item.Ownership=Victories<0?TEXT("trial"):Victories>0?TEXT("kept"):TEXT("blended");
             if(const auto* Previous=Inventory.Find(Item.Id))Item.Prompt=Previous->Prompt;
             Remember(Item);
@@ -306,6 +308,142 @@ bool UNightOnline::HasSyncedSkin(const FString& Key) const
     return UWardrobe::IsHouse(Key) || (Verified.Contains(Key) && IFileManager::Get().FileExists(*UWardrobe::PathFor(Key)));
 }
 
+// A separate, session-only index. Nothing in this list counts as an
+// assignment, entitles the user to equip a skin, or enters a local save.
+void UNightOnline::RefreshLab()
+{
+    if(LoadingLab || !MayUseLab())return;
+    PendingCatalog.Reset();
+    LoadingLab=true;
+    NextLab=FPlatformTime::Seconds()+45.;
+    LabPage({});
+}
+void UNightOnline::LabPage(const FString& Before)
+{
+    FString Path=TEXT("/v1/lab/skins");
+    if(!Before.IsEmpty())Path+=TEXT("?before=")+Before;
+    Call(Path,nullptr,[this,Before](const FNightReply& R)
+    {
+        if(!MayUseLab() || !R.Good())
+        {
+            LoadingLab=false;
+            PendingCatalog.Reset();
+            if(R.Status==403)
+            {
+                LabAllowed=false;
+                LabCatalog.Reset();LabPictures.Reset();
+            }
+            else Error(TEXT("Motion Lab catalog unavailable. Retrying shortly."));
+            return;
+        }
+        for(const auto& Row:Rows(R.Data,TEXT("skins")))
+        {
+            FNightJob Item=NightCloud::Read(Row);
+            if(!NightCloud::Valid(Item))continue;
+            Item.Stage=TEXT("rival");
+            PendingCatalog.Add(Item.Id,Item);
+        }
+        const FString Next=Str(R.Data,TEXT("next"));
+        if(!Next.IsEmpty() && Next.Len()<=19 && Next.IsNumeric() && FCString::Atoi64(*Next)>0 &&
+           (Before.IsEmpty() || FCString::Atoi64(*Next)<FCString::Atoi64(*Before)))
+        {
+            LabPage(Next);
+            return;
+        }
+        LoadingLab=false;
+        for(const auto& Pair:LabCatalog)
+        {
+            const auto* Newer=PendingCatalog.Find(Pair.Key);
+            if(!Newer || Pair.Value.Portrait!=Newer->Portrait)
+            {
+                LabPictures.Remove(Pair.Key);
+                RecentlySeen.Remove(Pair.Key);
+                PictureRetry.Remove(Pair.Key);
+            }
+        }
+        LabCatalog=MoveTemp(PendingCatalog);
+        // Invalidate an old verified package only on a real asset revision.
+        // Preserve any personal rights and prompt independently of the lab.
+        for(const auto& Pair:LabCatalog)
+        {
+            if(const auto* Prior=Inventory.Find(Pair.Key))
+            {
+                auto Item=*Prior;
+                Item.Digest=Pair.Value.Digest;
+                Item.Portrait=Pair.Value.Portrait;
+                Item.Title=Pair.Value.Title;
+                Remember(Item);
+            }
+        }
+#if !UE_BUILD_SHIPPING
+        UE_LOG(LogTemp,Display,TEXT("Night lab catalog ready: %d generated"),LabCatalog.Num());
+#endif
+    });
+}
+
+void UNightOnline::AppendLab(TArray<FString>& List) const
+{
+    if(!MayUseLab())return;
+    for(const auto& Entry:LabCatalog)List.Add(Entry.Key);
+}
+
+// Fetch only portraits the operator is actually looking at. Keep them
+// separate from the HUD's ordinary skin cache and bound the working set.
+UTexture2D* UNightOnline::LabPortrait(const FString& Key)
+{
+    const auto* Item=LabItem(Key);
+    if(!Item)return nullptr;
+    if(auto* Pic=LabPictures.Find(Key))
+    {
+        RecentlySeen.Remove(Key);RecentlySeen.Add(Key);
+        return Pic->Get();
+    }
+    if(RequestingPictures.Num()>=4 || RequestingPictures.Contains(Key) ||
+       PictureRetry.FindRef(Key)>FPlatformTime::Seconds())return nullptr;
+    RequestingPictures.Add(Key);
+    auto Request=FHttpModule::Get().CreateRequest();
+    Request->SetURL(Site+TEXT("/v1/skins/")+Key+TEXT("/portrait"));
+    Request->SetVerb(TEXT("GET"));
+    Request->SetHeader(TEXT("Authorization"),TEXT("Bearer ")+Auth);
+    Request->SetTimeout(18.f);
+    Request->SetDelegateThreadPolicy(EHttpRequestDelegateThreadPolicy::CompleteOnGameThread);
+    Request->OnProcessRequestComplete().BindWeakLambda(this,
+        [this,Key,Version=Item->Portrait,Generation=Serial](FHttpRequestPtr,FHttpResponsePtr Reply,bool OK)
+        {
+            if(Generation!=Serial)return;
+            RequestingPictures.Remove(Key);
+            const auto* Current=LabItem(Key);
+            if(!Current || Version!=Current->Portrait)return;
+            PictureRetry.Add(Key,FPlatformTime::Seconds()+30.);
+            if(!OK || !Reply || Reply->GetResponseCode()!=200 || Reply->GetHeader(TEXT("X-Checksum-SHA256"))!=Version ||
+                !NightCloud::Check(*Current,true,Reply->GetContent()))return;
+            const auto& Bytes=Reply->GetContent();
+            if(Bytes.Num()<32)return;
+            for(int I:{16,20})
+            {
+                const uint32 N=(uint32(Bytes[I])<<24)|(uint32(Bytes[I+1])<<16)|(uint32(Bytes[I+2])<<8)|Bytes[I+3];
+                if(!N || N>2048)return;
+            }
+            if(auto* Pic=FImageUtils::ImportBufferAsTexture2D(Bytes))
+            {
+                Pic->NeverStream=true;
+                PictureRetry.Remove(Key);
+                RecentlySeen.Add(Key);
+                LabPictures.Add(Key,Pic);
+                while(RecentlySeen.Num()>32)
+                {
+                    LabPictures.Remove(RecentlySeen[0]);
+                    RecentlySeen.RemoveAt(0);
+                }
+            }
+        });
+    if(!Request->ProcessRequest())
+    {
+        RequestingPictures.Remove(Key);
+        PictureRetry.Add(Key,FPlatformTime::Seconds()+12.);
+    }
+    return nullptr;
+}
 void UNightOnline::Download()
 {
     if(AssetBusy || !SignedIn() || Book->Committed())return;
@@ -322,6 +460,15 @@ void UNightOnline::Download()
     };
     for(const auto& Seat:Seats)if(Needed(Seat.Skin) || Needed(Seat.Opponent))return;
     if(Matched())return;
+    if(auto* Local=Pilot.Get();Local && Local->Screen==ENightScreen::Studio && MayUseLab())
+    {
+        const FString& Key=Local->StudioKey;
+        if(const auto* Item=LabItem(Key))
+        {
+            if(!Inventory.Contains(Key))Remember(*Item);
+            if(Needed(Key))return;
+        }
+    }
     if(Needed(BlenderPick) || Needed(PendingEquip) || Needed(Book->Selected))return;
     for(const auto& Member:Party)if(Member.Id!=Account && Needed(Member.Skin))return;
     if(Needed(ReturningSkin))return;
@@ -455,7 +602,7 @@ void UNightOnline::InstallResults(ANightPilot& Local)
         {
             Skin=&Book->Skins.Add_GetRef(FNightSkin{Item.Id,Item.Title,Item.Prompt.IsEmpty()?TEXT("From the Blender"):Item.Prompt});
             Dirty=true;
-            if(Item.Ownership==TEXT("trial"))Local.Toast(Item.Title+TEXT(" is ready for a trial."),5.);
+            if(Item.Ownership==TEXT("trial") && Item.Id!=BlenderPick)Local.Toast(Item.Title+TEXT(" is waiting in your locker."),5.);
         }
         const int ByJob=Item.Ownership==TEXT("kept")?1:Item.Ownership==TEXT("blended")?0:-1;
         const int* Count=Acquired.Find(Item.Id);

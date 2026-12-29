@@ -6,6 +6,7 @@
 #include "NightWeather.h"
 #include "NightSound.generated.h"
 class ANightPilot;
+class UNightBook;
 class ANightFighter;
 class ANightBuggy;
 struct FNightDriveSound;
@@ -117,6 +118,9 @@ private:
     float MusicGain=.54f,EffectsGain=.78f,Ocean=0,Stream=0,RainMix=0,Wind=0,Hook=0,Heat=0,Lantern[2]={};
     int32 LastStage=-1,LastCount=-1,LastPlace=0;
     bool Active=false,Out=false,CameraEar=false;
+    void Lobby(UNightBook& Book,float Desired,float Dt);
+    int Overture=INDEX_NONE,Outgoing=INDEX_NONE;
+    float Remaining=0.f,Transition=0.f;
     void Bed(FName Key,float& Amount,float Desired,float Rate,float Dt);
     USoundWave* Load(FName Key);
     void Range(FVector Point,FName Key,float Gain,float Pitch,bool LongRange,bool Covered=false);

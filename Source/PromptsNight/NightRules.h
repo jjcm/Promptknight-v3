@@ -11,7 +11,7 @@ UENUM()
 enum class ENightPhase : uint8 { Lobby, Room, Countdown, Drop, Battle, Results };
 
 enum class ENightScreen : uint8 { Play, Locker, Studio, Network, Room, Field, Result };
-enum class ENightPopup : uint8 { None, Options, Video, Pause, Depart, Name, Help, Prompt, Choose, Production };
+enum class ENightPopup : uint8 { None, Options, Video, Pause, Depart, Name, Help, Prompt, Choose, Production, Catalog };
 enum class ENightEdit : uint8 { None, Prompt, Address, Name, Friend };
 
 // Only the owner and the other members of their squad receive these rows.
@@ -154,6 +154,20 @@ namespace NightRules
     constexpr float DistancePace=505;
     constexpr float CollectRadius=229, HealSeconds=2.05f, SwapSeconds=.49f;
     constexpr int HammerWallDamage=90;
+    // Convert the downward velocity into an equivalent drop in centimetres.
+    // A glancing landing can shed energy along the slope. Running uphill
+    // cannot make an ordinary hop lethal or increase a fall beyond flat land.
+    inline float LandingLoss(FVector Velocity,FVector Surface,double Gravity,double SpringCredit=0.)
+    {
+        const double Down=FMath::Max(0.,-Velocity.Z);
+        if(Down<1. || Gravity<1.)return 0.f;
+        const FVector N=Surface.GetSafeNormal(SMALL_NUMBER,FVector::UpVector);
+        const double Speed=FMath::Clamp(-(Velocity|N),0.,Down);
+        const double Drop=FMath::Max(0.,Down*Down/(2.*Gravity)-SpringCredit);
+        const double Fraction=FMath::Clamp(Speed/Down,0.,FMath::Max(0.,N.Z));
+        const double Impact=Drop*(.25+.75*Fraction*Fraction);
+        return Impact<=600.?0.f:float(FMath::Clamp((Impact-600.)/12.,1.,200.));
+    }
     // Weapon IDs occupy 0–4. Keep the feed independent of pickup types.
     // 7–10 also appear in field traces recorded before vehicles could strike players.
     enum EElimination : int
@@ -163,7 +177,8 @@ namespace NightRules
         Departure,
         DeepWater,
         MotorElimination,
-        BarrelElimination
+        BarrelElimination,
+        FallElimination
     };
     static_assert(StormElimination==8 && DeepWater==10 && MotorElimination==11);
     constexpr int Pistol=0, SMG=1, Rifle=2, Shotgun=3, Sniper=4, Ammo=5, Tonic=6, Armor=7;

@@ -64,7 +64,12 @@ def program(key):
 relief,pigment=building_map('MasonryRelief'),building_map('MasonryPigment')
 meadow=L.load_asset(BASE+'/T_Meadow')
 
-material('M_Masonry',two_sided=True)
+material('M_Masonry',two_sided=True,blend_mode=u.BlendMode.BLEND_MASKED,opacity_mask_clip_value=.5)
+# Only the camera side of a nearby jamb fades. Wall faces normal to
+# the sightline, floors, other cameras and the shadow pass stay intact.
+near=node('WorldPosition')
+near.set_editor_property('world_position_shader_offset',u.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+prop(calc(program('Clearance'),dict(Relative=near,Wall=node('VertexNormalWS')),1),'OPACITY_MASK')
 dye=node('VertexColor')
 finish=node('TextureCoordinate',coordinate_index=0)
 where=node('TextureCoordinate',coordinate_index=1)

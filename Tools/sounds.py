@@ -6,6 +6,7 @@ home=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 # These two masters score the proof movie and have no in-game cue.
 files=sorted(p for p in (home/'Saved/AudioSource').glob('*.wav')
              if p.stem not in ('HouseLightsLong','Debut'))
+lobby={'HarborLights','Sailcloth','LanternCircuit'}
 workshop={'Anvil','Rush','Splinter','Rubble','Coffer','Shard'}
 habitats={f'Vale{i}' for i in range(8)}|{"Brook"}
 ground=('Soil','Frost','Leaf','Sand','Salt','Bog','Deck','Tile','Grass','Trail','Surf','Wade',
@@ -28,6 +29,7 @@ if '-NightHabitatAudio' in cmd:selected.update(habitats)
 if '-NightTreadAudio' in cmd:selected.update(tread)
 if '-NightTravelAudio' in cmd:selected.update(landscape)
 if '-NightSlideAudio' in cmd:selected.update(slides)
+if '-NightLobbyAudio' in cmd:selected.update(lobby)
 if '-NightDuelAudio' in cmd:selected.update({'LanternA','LanternB'})
 if '-NightMixAudio' in cmd:selected.update(mix_names)
 if '-NightMixOnly' in cmd:
@@ -54,6 +56,7 @@ if selected:
 dest='/Game/Sound'
 stereo={'HouseLights','LastFerry','LanternA','LanternB','Shoreline','Aloft','Squall'}|habitats
 loop=stereo|motor_loops|slides|{'CofferNear'}
+stereo.update(lobby)  # Single-play tracks. The game overlaps consecutive cues.
 stereo.update(name for name,channels,play in mix if channels=='Stereo')
 loop.update(name for name,channels,play in mix if play=='Loop')
 lib=u.EditorAssetLibrary
@@ -78,9 +81,9 @@ for task,file in zip(tasks,files):
     sound=lib.load_asset(path)
     assert isinstance(sound,u.SoundWave),(path,sound)
     sound.set_editor_property('looping',file.stem in loop)
-    sound.set_editor_property('compression_quality',93 if file.stem in loop else 87)
+    sound.set_editor_property('compression_quality',93 if file.stem in loop or file.stem in lobby else 87)
     assert lib.save_loaded_asset(sound,False)
     names.append(file.stem)
 if selected:assert selected==set(names)
-else:assert (workshop|loop|tread|landscape|impacts|mix_names).issubset(names) and len(names)>=104
+else:assert (workshop|loop|tread|landscape|impacts|mix_names|lobby).issubset(names) and len(names)>=104
 u.log('Sounds verified '+str(len(names))+' original cues')

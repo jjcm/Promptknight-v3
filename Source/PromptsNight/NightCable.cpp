@@ -37,6 +37,7 @@ void ANightFighter::StartCable(ANightEvent& Line,bool FromTop)
     HealAt=SwapAt=ReloadAt=SwingAt=-20;
     StopJumping();
     UnCrouch();
+    SpringCredit=0.;
     FromHigh=FromTop;
     CableTime=Now();
     Cable=&Line;
@@ -47,6 +48,7 @@ void ANightFighter::OnRep_Cable()
 {
     auto* Move=GetCharacterMovement();
     CableT=-1.f;
+    bUseControllerRotationYaw=!Zipline() && !Ride && !Bot;
     if(Zipline())
     {
         Move->StopMovementImmediately();
@@ -61,7 +63,9 @@ void ANightFighter::OnRep_Cable()
 }
 void ANightFighter::EndCable(bool JumpOff)
 {
-    if(!HasAuthority() || !Zipline())return;
+    // Predict a local jump as soon as Space is pressed. A passive proxy
+    // waits for the authoritative detach, including normal end-of-line.
+    if(!Zipline() || (!HasAuthority() && !(JumpOff && IsLocallyControlled())))return;
     FVector Motion(0,0,0);
     if(JumpOff && IsValid(Cable))
         Motion=(Cable->End-Cable->Origin).GetSafeNormal2D()*(FromHigh?-817.:817.)+FVector(0,0,354);
@@ -74,6 +78,8 @@ void ANightFighter::SlideCable(float Dt)
 {
     if(!IsValid(Cable) || !Standing()){EndCable();return;}
     const FVector A=Cable->Origin,B=Cable->End;
+    const FVector Axis=FromHigh?A-B:B-A;
+    SetActorRotation(FRotator(0.,Axis.Rotation().Yaw,0.));
     const float Duration=FMath::Max(1.25,float(FVector::Distance(A,B)/(FromHigh?2130.:1670.)));
     const float Phase=FMath::Max(0.f,Now()-CableTime);
     if(CableT<0 || HasAuthority() || FMath::Abs(Phase-CableT)>.3f)CableT=Phase;
@@ -160,6 +166,9 @@ bool ANightEvent::Use(ANightFighter& Fighter)
     if(T-Switched<.72f)return false;
     if(Kind==ENightEvent::Pad)
     {
+        // The pad pays for its own ascent. A cliff below it still hurts.
+        const double Gravity=FMath::Max(1.,double(FMath::Abs(Fighter.GetCharacterMovement()->GetGravityZ())));
+        Fighter.SpringCredit=1960.*1960./(2.*Gravity);
         Fighter.LaunchCharacter(Fighter.GetActorForwardVector()*885.+FVector(0,0,1960),true,true);
         JumpFlash();
     }

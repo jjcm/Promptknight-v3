@@ -8,10 +8,10 @@
 #include "NightRules.h"
 #include "Wardrobe.h"
 #include "HttpModule.h"
+#include "Misc/CoreDelegates.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Misc/FileHelper.h"
-#include "Misc/NetworkVersion.h"
 #include "Engine/World.h"
 
 using namespace NightRemote;
@@ -28,19 +28,34 @@ FString FNightReply::Error() const
 void UNightOnline::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    // Patches 0.7.1 through 0.7.6 share the replicated layouts and RPCs of 0.7.0.
-    // Use wire 4's base version for the Unreal handshake too. Keep all
-    // engine and custom serializers in the normal compatibility check.
-    const FString& Release=FNetworkVersion::GetProjectVersion();
-    if(Release==TEXT("0.7.1") || Release==TEXT("0.7.2") || Release==TEXT("0.7.3") ||
-       Release==TEXT("0.7.4") || Release==TEXT("0.7.5") || Release==TEXT("0.7.6"))
-        FNetworkVersion::SetProjectVersion(TEXT("0.7.0"));
+    // Wire 5 starts at 0.7.7 with a different pawn layout and rescue RPCs.
+    // Keep Unreal's full engine and serializer compatibility checks.
     Collection.InitializeDependency<UNightBook>();
     Book=GetGameInstance()->GetSubsystem<UNightBook>();
+    LaunchId=FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+    FCoreDelegates::OnEnginePreExit.AddUObject(this,&UNightOnline::ExitLobby);
+}
+
+void UNightOnline::ExitLobby()
+{
+    if(LobbyExitSent || Auth.IsEmpty() || Matched() || (!InParty() && !Queued && !Requesting))return;
+    LobbyExitSent=true;
+    // This code also runs when the window is closed. No delegates or
+    // pending game ticks are needed. The server has a crash fallback.
+    auto Request=FHttpModule::Get().CreateRequest();
+    Request->SetURL(Site+TEXT("/v1/party?game=1&launch=")+LaunchId);
+    Request->SetVerb(TEXT("POST"));
+    Request->SetHeader(TEXT("Authorization"),TEXT("Bearer ")+Auth);
+    Request->SetHeader(TEXT("Content-Type"),TEXT("application/json"));
+    Request->SetContentAsString(TEXT("{\"action\":\"exit\"}"));
+    Request->SetTimeout(1.25f);
+    Request->ProcessRequestUntilComplete();
 }
 
 void UNightOnline::Deinitialize()
 {
+    FCoreDelegates::OnEnginePreExit.RemoveAll(this);
+    ExitLobby();
     ++Serial;
     ClearMatch();
     Auth.Reset();
@@ -188,6 +203,7 @@ void UNightOnline::Pump(ANightPilot& Local)
         if(Now>=NextStats && LocalGame() && !Publishing){Stats();Locker();}
         if(Now>=NextSubmit && !Publishing && !PendingScores.IsEmpty())SubmitScores();
         if(Now>=NextAssets && !Fetching && !Matched() && State->Phase!=ENightPhase::Countdown)Profiles();
+        if(Local.Screen==ENightScreen::Studio && MayUseLab() && Now>=NextLab)RefreshLab();
         if(LocalGame() || Matched())Download();
         if(LocalGame())InstallResults(Local);
     }
@@ -243,8 +259,10 @@ void UNightOnline::Reset(bool Erase)
     Auth.Reset();LinkSecret.Reset();LinkCode.Reset();Leader.Reset();Status.Reset();
     FriendName.Reset();Party.Reset();Invites.Reset();Friends.Reset();Seats.Reset();
     Games=Wins=Tags=QueueCount=FreeSeconds=Panel=FriendPage=0;
-    Legacy.Reset();ReturningSkin.Reset();IsRematch=false;
+    WaitingTrials.Reset();Legacy.Reset();ReturningSkin.Reset();IsRematch=false;
     Sketch=nullptr;SketchKey.Reset();SketchPending.Reset();
+    LabCatalog.Reset();PendingCatalog.Reset();LoadingLab=false;NextLab=0.;
+    LabPictures.Reset();RequestingPictures.Reset();PictureRetry.Reset();RecentlySeen.Reset();
     Jobs.Reset();Inventory.Reset();Acquired.Reset();Verified.Reset();RetryAssets.Reset();PendingScores.Reset();
     BlenderPick.Reset();Downloading.Reset();LockerReady=LockerSync=Drawing=OwnTrial=false;
     NewJob.Reset();NewPrompt.Reset();ReservedSkin.Reset();PendingEquip.Reset();
@@ -262,9 +280,12 @@ void UNightOnline::SignOut()
         Error(TEXT("Finish syncing and leave matchmaking before signing out."));
         return;
     }
+    ExitLobby();
     // End the game session independently of the browser session.
     Call(TEXT("/v1/logout"),New(),[](const FNightReply&){});
     Reset(true);
+    LaunchId=FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+    LobbyExitSent=false;
 }
 int UNightOnline::LinkRemaining() const {return FMath::Max(0,FMath::CeilToInt32(LinkUntil-FPlatformTime::Seconds()));}
 int UNightOnline::QueueTime() const {return Queued?FMath::Max(0,int(FPlatformTime::Seconds()-QueueStart)):0;}
@@ -332,7 +353,22 @@ void UNightOnline::Social()
     const double Now=FPlatformTime::Seconds();
     const bool Fast=Queued || Matched() || (InParty() && LocalGame()) || (Self() && Self()->Ready);
     NextSocial=Now+(Fast?1.:LocalGame()?3.8:12.);
-    Call(TEXT("/v1/social?game=1&history=1"),nullptr,[this,Sequence](const FNightReply& R)
+    FString Path=TEXT("/v1/social?game=1&history=1&launch=")+LaunchId;
+    if(auto* Local=Pilot.Get())
+    {
+        auto* State=Local->StateOfPlay();
+        if(State && State->OnIsland() && Local->IsHost())
+        {
+            const auto* Phase=State->Phase==ENightPhase::Drop?TEXT("drop"):
+                State->Phase==ENightPhase::Battle?TEXT("battle"):TEXT("results");
+            const auto* Mode=Matched()?TEXT("party"):State->Practice?TEXT("practice"):
+                Local->GetNetMode()==NM_Standalone?TEXT("solo"):TEXT("lan");
+            Path+=FString::Printf(TEXT("&phase=%s&mode=%s&field=%d&alive=%d&elapsed=%d"),Phase,Mode,
+                int(State->Field),int(State->Alive),FMath::Max(0,int(State->Elapsed())));
+        }
+        else if(!Matched())Path+=TEXT("&phase=menu");
+    }
+    Call(Path,nullptr,[this,Sequence](const FNightReply& R)
     {
         Polling=false;
         if(Sequence!=Snapshot)return;
@@ -408,7 +444,7 @@ void UNightOnline::ReceiveSocial(const Json& Data)
 }
 void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
 {
-    const bool System=Action==TEXT("hosting") || Action==TEXT("finish");
+    const bool System=Action==TEXT("hosting") || Action==TEXT("finish") || Action==TEXT("retire");
     if(!SignedIn() || (Requesting && !System))return;
     if((Action==TEXT("queue") || (Action==TEXT("ready") && Ready)) && !CanPlay())return;
     ++Snapshot;
@@ -429,12 +465,12 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
     }
     if(System)Body->SetStringField(TEXT("match"),MatchId);
     const FString Expected=MatchId;
-    // Wire 4 includes moving coaches, cables, weather and vehicle editions.
-    Call(TEXT("/v1/party?game=1&wire=4"),Body,[this,Action,Expected](const FNightReply& R)
+    // Older clients use distinct Unreal replication layouts.
+    Call(TEXT("/v1/party?game=1&wire=5&launch=")+LaunchId,Body,[this,Action,Expected](const FNightReply& R)
     {
         Requesting=false;
         NextSocial=0.;
-        if(Action==TEXT("finish"))return;
+        if(Action==TEXT("finish") || (Action==TEXT("retire") && Expected!=MatchId))return;
         if(!R.Good())
         {
             if(Action==TEXT("hosting") && MatchId==Expected)Failed(R.Error());

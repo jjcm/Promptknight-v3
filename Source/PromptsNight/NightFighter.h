@@ -61,7 +61,19 @@ public:
     bool Armed() const;
     bool Standing() const {return Alive() && !Downed;}
     ANightFighter* ReviveTarget() const;
-    bool Revive(ANightFighter* Patient);
+    static constexpr float ReviveSeconds=5.f;
+    bool Revive(ANightFighter* Patient,uint16 Ticket=0);
+    bool CanRevive(const ANightFighter* Patient) const;
+    void RevivePulse(ANightFighter* Patient,uint16 Ticket,bool Confirm);
+    void StopRevive();
+    void CheckRevive();
+    float ReviveProgress() const;
+    UPROPERTY(Replicated) TObjectPtr<ANightFighter> Raising;
+    UPROPERTY(Replicated) TObjectPtr<ANightFighter> Rescuer;
+    UPROPERTY(Replicated) float RescueStart=-20.f;
+    float RescueContact=-20.f;
+    uint16 RescueTicket=0;
+    bool RescueConfirmed=false;
     UFUNCTION() void OnRep_Downed();
     static constexpr int DownPool=100,ReviveHealth=35;
     bool ReadyToFire() const;
@@ -93,6 +105,7 @@ public:
     UPROPERTY(Replicated) float CableTime=-1;
     UPROPERTY(Replicated) bool FromHigh=false;
     float CableT=-1;
+    double SpringCredit=0.;
     bool CanUseGun() const {return !HandsBusy() || Passenger();}
     void WeaponClock();
     bool HandsBusy() const {return Downed || Helping || PullProgress()>=0 || Ride!=nullptr || Zipline();}
@@ -173,6 +186,7 @@ public:
     FVector GuardSpot=FVector::ZeroVector;
     UPROPERTY(Replicated) int32 Health=100;
     UPROPERTY(Replicated) bool Helping=false;
+    UPROPERTY(Replicated) bool TokenRecovered=false;
     void Investigate(FVector PlaceOfInterest,float Duration,bool Incoming=false);
     FVector AlertAt=FVector::ZeroVector;
     float AlertUntil=-20.f,FlinchUntil=-20.f;
@@ -260,7 +274,8 @@ private:
     struct FLensHistory
     {
         double Now=-1.,Dt=0.;
-        FVector Previous{},Latest{},Base{},Pivot{};
+        FVector Previous{},Latest{},Base{},Pivot{},Shown{},Start{};
+        double Aim=0.,StartAim=0.;
     };
     mutable FLensHistory Lens;
     TOptional<FVector> PreviousPoseLocation;

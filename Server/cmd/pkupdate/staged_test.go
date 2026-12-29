@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"os"
@@ -31,6 +32,10 @@ func TestStagedRollback(t *testing.T) {
 		x.Platform = "mac"
 		name += ".app"
 	}
+	if runtime.GOOS == "windows" {
+		x.Platform = "windows"
+		name = "Game"
+	}
 	x.root = filepath.Join(t.TempDir(), name)
 	x.Key = pkpatch.Public()
 	x.From = os.Getenv("PK_TEST_FROM")
@@ -47,6 +52,24 @@ func TestStagedRollback(t *testing.T) {
 	}
 	if err = pkpatch.CheckTree(old, m.Base); err != nil {
 		t.Fatal(err)
+	}
+	if x.Platform == "windows" {
+		// The immutable launcher is a sibling of the payload. Include it
+		// in the temporary install and require it to survive both swaps.
+		launcher, e := pkpatch.ReadRegular(helper(old, x.Platform), 64<<20)
+		if e != nil {
+			t.Fatal(e)
+		}
+		launcherCopy := helper(x.root, x.Platform)
+		if e = os.WriteFile(launcherCopy, launcher, 0755); e != nil {
+			t.Fatal(e)
+		}
+		defer func() {
+			data, e := os.ReadFile(launcherCopy)
+			if e != nil || !bytes.Equal(launcher, data) {
+				t.Error("Windows launcher changed during rollback")
+			}
+		}()
 	}
 	if err = os.CopyFS(x.root, os.DirFS(old)); err != nil {
 		t.Fatal(err)

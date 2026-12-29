@@ -51,11 +51,23 @@ namespace
             Player.GetViewportSize(Wide,High);
             Slope=tan(FMath::DegreesToRadians(.5*FMath::Clamp(double(Camera.GetFOVAngle()),5.,160.)));
             Vertical=Slope*(Wide>0 && High>0?double(High)/Wide:.5625);
-            // A reference pixel at 900p. Preserve at least one physical
-            // pixel on a small window and the same angular size at 4K.
+            // Reference pixels only determine the close-range look.
             Pitch=2.*Vertical/FMath::Clamp(double(High),600.,900.);
         }
         double Depth(V P) const {return (P-Eye)|Forward;}
+        struct FBeam
+        {
+            double Width,Light;
+        };
+        FBeam Beam(V P,double Z) const
+        {
+            // Cap the apparent diameter smoothly as the round moves away.
+            // Use the same falloff for the tip, core and halo. A close flyby
+            // brightens even when the shot originated far from this player.
+            const double Range2=(P-Eye).SizeSquared();
+            return {Z*Pitch/sqrt(1.+Range2/(3600.*3600.)),
+                    1./(1.+Range2/(14500.*14500.))};
+        }
         bool Visible(V P,double Radius) const
         {
             const V E=P-Eye;
@@ -96,8 +108,7 @@ namespace
                 ZB=Near;
             }
             const V Side=((B-A)^(A-Eye)).GetSafeNormal(SMALL_NUMBER,Right);
-            const double WidthA=FMath::Clamp(ZA*Pitch,.01,92.);
-            const double WidthB=FMath::Clamp(ZB*Pitch,.01,92.);
+            const FBeam Ends[]={Beam(A,ZA),Beam(B,ZB)};
             auto Band=[&](FReefMesh& M,double Scale,C Hue,double Gain)
             {
                 const int K=M.P.Num();
@@ -105,9 +116,9 @@ namespace
                 {
                     const double W=sqrt(I?Head:Tail);
                     const V Center=I?B:A;
-                    const V Span=Side*(Scale*(I?WidthB:WidthA)*(.5+.5*W));
+                    const V Span=Side*(Scale*Ends[I].Width*(.5+.5*W));
                     Vertex(M,Center-Span,Opacity(Hue,0.));
-                    Vertex(M,Center,Opacity(Hue,Alpha*W*Gain));
+                    Vertex(M,Center,Opacity(Hue,Alpha*W*Gain*Ends[I].Light));
                     Vertex(M,Center+Span,Opacity(Hue,0.));
                 }
                 for(int J=K;J<=K+1;++J)
@@ -122,10 +133,13 @@ namespace
         }
         void Head(V At,double Energy,C Hue) const
         {
-            const double Pixel=Depth(At)*Pitch;
-            if(Depth(At)<16. || !Visible(At,Pixel*12.))return;
-            // A near-axial trajectory has no useful projected ribbon
-            // length. Always leave the white point visible down the barrel.
+            const double Z=Depth(At);
+            if(Z<16.)return;
+            const auto Tip=Beam(At,Z);
+            const double Pixel=Tip.Width;
+            if(!Visible(At,Pixel*12.))return;
+            Energy*=Tip.Light;
+            // The tip is the only visible part of a near-axial trajectory.
             Fan(Film,At,Up*(Pixel*5.),Right*(Pixel*5.),Opacity(Hue,.94*Energy),Opacity(Hue,0.));
             Fan(Fire,At,Up*(Pixel*10.),Right*(Pixel*10.),Dye(0xffb23a,.34*Energy),Dye(0xff7717,0.));
             Fan(Fire,At,Up*(Pixel*2.65),Right*(Pixel*2.65),Dye(0xffffea,Energy),Dye(0xffdea1,0.));
@@ -388,6 +402,24 @@ bool FNightTracerFX::Check(UWorld& World)
         return true;
     };
     FNightTracerFX Probe;
+    {
+        FReefMesh Film,Fire;
+        FTraceView View(*PC,Film,Fire);
+        double Previous=2.,Brightness=2.;
+        for(double Z:{500.,2500.,5000.,10000.,20000.,40000.})
+        {
+            const V P=Eye+Aim*Z;
+            const auto Tip=View.Beam(P,Z);
+            const double Pixels=Tip.Width/(Z*View.Pitch);
+            if(!(Pixels>0 && Pixels<Previous && Tip.Light>0 && Tip.Light<Brightness)
+                || (Z<1000. && Pixels<.97) || (Z>=10000. && Pixels>.36)
+                || (Z>=20000. && Tip.Light>.36))return false;
+            View.Head(P,1.,C::White);
+            if(!Valid(Film) || !Valid(Fire))return false;
+            Previous=Pixels;
+            Brightness=Tip.Light;
+        }
+    }
     int Count=0;
     for(int Weapon=0;Weapon<Ammo;++Weapon)for(int Model=0;Model<Variants;++Model)
     {

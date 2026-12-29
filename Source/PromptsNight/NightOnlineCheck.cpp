@@ -3,6 +3,8 @@
 #if !UE_BUILD_SHIPPING
 #include "NightRemote.h"
 #include "NightAmbulance.h"
+#include "NightToken.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputKeyEventArgs.h"
 #include "NightBook.h"
@@ -89,6 +91,16 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         return true;
     }
     if(!Net.Username.StartsWith(TEXT("pkqa_"))){Fail(TEXT("reserved for test accounts"));return true;}
+    const bool Retiring=FParse::Param(Cmd,TEXT("NightRetire"));
+    if(Retiring && Step>=14 && !Net.Matched())
+    {
+        if(Net.LocalGame() && !Net.Saving() && !Net.Requesting && P.Screen==ENightScreen::Network)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Night online rehearsal completed with early departure"));
+            FPlatformMisc::RequestExit(false);
+        }
+        return true;
+    }
     if(FastReturn && Step==15)
     {
         if(!Net.Matched() && Net.LocalGame() && !Net.Saving() && !Net.Requesting &&
@@ -256,6 +268,8 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         }
         return true;
     }
+    if(State->Phase==ENightPhase::Battle && Time-Since>.45 && Retiring)
+    #include "NightRetireChecks.inl"
     if(State->Phase==ENightPhase::Battle && Time-Since>.45 && FParse::Param(Cmd,TEXT("NightMedic")))
     #include "NightMedicChecks.inl"
     if(State->Phase==ENightPhase::Battle && Time-Since>.45 && FParse::Param(Cmd,TEXT("NightClosing")))

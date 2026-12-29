@@ -37,9 +37,17 @@ def quiet():
 
 
 def require_quiet():
-    for _ in range(3):
+    # A solo lobby polls every 3.8 seconds. Fixed retries can land at the
+    # same point in every heartbeat. Start the full quiet test just after
+    # the next HTTP exchange. Never proceed on an ambiguous socket count.
+    deadline=time.monotonic()+50.
+    while time.monotonic()<deadline:
         if quiet():return
-        time.sleep(1.)
+        last=activity()
+        until=min(deadline,time.monotonic()+5.)
+        while time.monotonic()<until:
+            time.sleep(.5 if last is None else .075)
+            if activity()!=last:break
     raise RuntimeError("Relay is busy or cannot confirm an idle HTTP keepalive. Keep current server.")
 
 

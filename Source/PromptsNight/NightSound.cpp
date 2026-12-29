@@ -48,6 +48,85 @@ void UNightSound::Bed(FName Key,float& Amount,float Desired,float Rate,float Dt)
         Voice=UGameplayStatics::SpawnSound2D(this,Track,FMath::Max(.0005f,Amount));
 }
 
+void UNightSound::Lobby(UNightBook& Book,float Desired,float Dt)
+{
+    // The two single-play voices overlap at the end of a track. The cursor
+    // survives travel, so even short matches rotate through all three.
+    static const FName Set[]={TEXT("HarborLights"),TEXT("Sailcloth"),TEXT("LanternCircuit")};
+    constexpr int Tracks=UE_ARRAY_COUNT(Set);
+    constexpr float Overlap=3.f;
+    // The mixer may cull a new voice before its first gain ramp at -80 dB.
+    constexpr float MinimumGain=.002f;
+    auto CloseTrack=[&](int& Index)
+    {
+        if(Index==INDEX_NONE)return;
+        auto& Voice=Loops.FindOrAdd(Set[Index]);
+        if(IsValid(Voice))Voice->Stop();
+        Voice=nullptr;
+        Index=INDEX_NONE;
+    };
+    auto Level=[&](int Index,float Value)
+    {
+        if(Index!=INDEX_NONE)
+            if(auto* Voice=Loops.FindRef(Set[Index]).Get();IsValid(Voice))
+                Voice->SetVolumeMultiplier(FMath::Max(MinimumGain,Value));
+    };
+    Hook=FMath::Lerp(Hook,Desired,1.f-FMath::Exp(-(Desired>Hook?2.8f:7.f)*Dt));
+    if(Desired<=0.f && Hook<.00035f)
+    {
+        CloseTrack(Outgoing);
+        CloseTrack(Overture);
+        Remaining=Transition=Hook=0.f;
+        return;
+    }
+    Remaining-=Dt;
+    if(Outgoing!=INDEX_NONE)
+    {
+        Transition=FMath::Max(0.f,Transition-Dt);
+        if(Transition<=0.f)CloseTrack(Outgoing);
+    }
+    if(Overture!=INDEX_NONE)
+    {
+        auto* Voice=Loops.FindRef(Set[Overture]).Get();
+        if(!IsValid(Voice) || !Voice->IsPlaying())CloseTrack(Overture);
+    }
+    if(Desired>0.f && (Overture==INDEX_NONE || Remaining<=Overlap))
+    {
+        if(Book.NextOverture==INDEX_NONE)
+        {
+            Book.NextOverture=int(FPlatformTime::Cycles64()%Tracks);
+#if !UE_BUILD_SHIPPING
+            if(SilentDevice)Book.NextOverture=0;
+#endif
+        }
+        for(int Try=0;Try<Tracks;++Try)
+        {
+            const int I=(Book.NextOverture+Try)%Tracks;
+            if(I==Overture || I==Outgoing)continue;
+            USoundWave* Track=Load(Set[I]);
+            if(!Track || Track->GetDuration()<2.f*Overlap)continue;
+            auto* Voice=UGameplayStatics::SpawnSound2D(this,Track,MinimumGain);
+            if(!IsValid(Voice))continue;
+            CloseTrack(Outgoing);
+            Outgoing=Overture;
+            Transition=Outgoing==INDEX_NONE?0.f:FMath::Clamp(Remaining,.01f,Overlap);
+            Overture=I;
+            Book.NextOverture=(I+1)%Tracks;
+            Loops.Add(Set[I],Voice);
+            Remaining=Track->GetDuration();
+#if !UE_BUILD_SHIPPING
+            if(SilentDevice && Book.Temporary && FParse::Param(FCommandLine::Get(),TEXT("NightLobbyRotation")))
+                Remaining=7.f;
+            UE_LOG(LogTemp,Display,TEXT("Lobby music %s window %.2f overlap %.2f"),*Set[I].ToString(),Remaining,Transition);
+#endif
+            break;
+        }
+    }
+    const float Angle=(.5f*PI)*FMath::Clamp(Transition/Overlap,0.f,1.f);
+    Level(Outgoing,Hook*FMath::Sin(Angle));
+    Level(Overture,Hook*FMath::Cos(Angle));
+}
+
 void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt)
 {
     NIGHT_TIMED_SCOPE(Sound);
@@ -162,13 +241,13 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
         }
         else Blender->SetVolumeMultiplier(.56f*EffectsGain);
     }
-    auto* Watching=Pilot.Viewing();
+    auto* Watching=Pilot.HostingOnly?nullptr:Pilot.Viewing();
     const bool Switched=Focus.Get()!=Watching;
     Focus=Watching;
     // A free spectator camera still has a position in the world. Keep
     // nearby breaks spatial, including a collapse with no instigator.
     const auto* Target=IsValid(Watching)?nullptr:Cast<ACameraActor>(Pilot.GetViewTarget());
-    CameraEar=Target && Match.Phase==ENightPhase::Battle;
+    CameraEar=!Pilot.HostingOnly && Target && Match.Phase==ENightPhase::Battle;
     if(Watching)Ear=Watching->GetActorLocation();
     else if(CameraEar)Ear=Target->GetActorLocation();
     // A spectator has a live ear before the field HUD opens. This includes
@@ -196,7 +275,7 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
     const float Listen=Pilot.Modal!=ENightPopup::None?.72f:1.f;
     const float Main=InPlay || Counting || Results?0.f:Stage?.153f:.414f;
     const bool Flying=InPlay && IsValid(Watching) && Watching->Gliding;
-    Bed("HouseLights",Hook,Main*MusicGain*Listen,Main>Hook?2.3f:5.9f,Dt);
+    Lobby(*Pilot.Book,Main*MusicGain*Listen,Dt);
     Bed("LastFerry",Heat,High?.31f*MusicGain*Listen:0.f,High?1.8f:5.f,Dt);
     Bed("LanternA",Lantern[0],Take==0?.36f*MusicGain*Listen:0.f,Take==0?3.7f:6.4f,Dt);
     Bed("LanternB",Lantern[1],Take==1?.36f*MusicGain*Listen:0.f,Take==1?3.7f:6.4f,Dt);

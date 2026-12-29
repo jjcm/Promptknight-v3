@@ -1,5 +1,6 @@
 #include "NightStage.h"
 #include "NightBook.h"
+#include "NightOnline.h"
 #include "NightTravelLab.h"
 #include "NightFracture.h"
 #include "NightBurst.h"
@@ -396,6 +397,12 @@ void ANightStage::Exhibit(ANightPilot* P,float Dt)
                 !IFileManager::Get().FileExists(*UWardrobe::PathFor(Key)));
             return true;
         };
+        if(Lab && P->Service && P->Service->LabItem(Id) && !P->Service->HasSyncedSkin(Id))
+        {
+            Changing=true;
+            Missing=P->Service->LabFailed(Id);
+            return;
+        }
         if(Pending(Id) || (Compare && Pending(Local+TEXT("_meshy"))))
         {
             Changing=true;

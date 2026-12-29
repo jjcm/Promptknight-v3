@@ -8,6 +8,7 @@
 #include "NightFighter.h"
 #include "NightSupply.h"
 #include "NightUse.h"
+#include "NightToken.h"
 #include "NightChest.h"
 #include "NightBuggy.h"
 #include "Performer.h"
@@ -508,6 +509,26 @@ void FUI::Compass(ANightFighter* Who)
         Sign(Shield,Flag.X,Flag.Y+1,15,Tint(Sun,Alpha));
         Sign(Star,Flag.X,Flag.Y,7,Tint(Red,Alpha));
     }
+    // Keep the marker attached to the actual floor even inside a tower.
+    for(TActorIterator<ANightToken> It(P.GetWorld());It;++It)
+    {
+        if(!It->ForSquad(Book.PlayerId))continue;
+        Point Tip;
+        const FVector At=It->Position();
+        if(!Project(At+FVector(0,0,33),Tip) || Tip.X<L+70 || Tip.X>R-70 || Tip.Y<Y0+124 || Tip.Y>Y1+45)continue;
+        const int Metres=FMath::CeilToInt(FVector::Distance(At,Who->GetActorLocation())*.01);
+        const auto& Name=It->Patient->Alias;
+        const double W=FMath::Clamp(Measure(Name,17,Bold).X+97.,146.,240.);
+        const double X=FMath::Clamp(Tip.X,L+W*.5+6,R-W*.5-6);
+        const double Top=FMath::Min(Tip.Y-66.,Y1-93.);
+        Cut(X-W*.5,Top,W,53,Tint(Night,.86),9,7);
+        Disk(X-W*.5+24,Top+26,15,Sun);
+        Disk(X-W*.5+24,Top+26,12,Night);
+        Sign(Heal,X-W*.5+24,Top+26,18,Sea);
+        Text(Name,X-W*.5+47,Top+15,17,Paper,Bold,Left,W-55);
+        Text(FString::Printf(TEXT("TOKEN  ·  %d m"),Metres),X-W*.5+47,Top+37,18,Sea,Tall,Left,W-55);
+        Tri({X-6,Top+55},{X+6,Top+55},{X,Top+63},Sea,Sea,Sea);
+    }
     // Keep living squadmates labelled at every range. Friend status alone
     // never discloses the position of a rival.
     const auto* Me=State.FindSeat(Book.PlayerId);
@@ -709,7 +730,12 @@ void FUI::InGame()
             }
             else
             {
-                Rect(Bar,Top+35,Span,6,Tint(Muted,.28));
+                if(Mate && Mate->TokenRecovered)
+                {
+                    Sign(Heal,Bar+8,Top+37,14,Sea);
+                    Text(TEXT("TOKEN RECOVERED"),Bar+22,Top+37,16,Sea,Tall);
+                }
+                else Rect(Bar,Top+35,Span,6,Tint(Muted,.28));
                 Text(Dead?TEXT("OUT"):TEXT("…"),X+300,Top+27,19,Muted,Tall,Right);
             }
             ++Slot;
@@ -751,6 +777,8 @@ void FUI::InGame()
                 Disk(Axle+Side,V+6,2.6,Ink);
             }
         }
+        else if(Event.Cause==NightRules::FallElimination)
+            Text(TEXT("FALL"),U+41+A,V,16,Tint(Sun,Ink.A),Tall);
         else if(Event.Cause>NightRules::Sniper)Sign(Storm,U+41+A,V,24,Tint(Lilac,Ink.A));
         else Pic(NightRules::WeaponIcon(Event.Cause,Event.Tier,Event.Variant),U+14+A,V-11,53,22,Ink);
         Text(Event.Victim,U+73+A,V,17,Tint(Red,Ink.A),Bold,Left,B);
@@ -760,15 +788,25 @@ void FUI::InGame()
     {
         Box(511,Y1-132,578,93,Tint(Night,.84),16);
         Text(TEXT("WATCHING   /   ")+Who->Alias.ToUpper(),800,Y1-102,27,Sea,Tall,Center,519);
-        Text(TEXT("←   →   Switch player        Esc   Results"),800,Y1-65,19,Paper,Bold,Center);
+        Text(P.SquadWatching?TEXT("←   →   Switch player        Esc   Leave match"):TEXT("←   →   Switch player        Esc   Results"),800,Y1-65,19,Paper,Bold,Center);
         return;
     }
     if(Who->Downed)
     {
         Cut(536,Y1-114,528,70,Tint(Night,.9),9,8);
-        Sign(Heal,575,Y1-80,39,Red);
-        Text(TEXT("Crawl to a teammate for a revive"),615,Y1-94,23,Paper,Bold,Left,420);
-        Text(TEXT("Middle click to ping for help"),615,Y1-65,18,Sea,Normal,Left,420);
+        const auto* Rescuer=Who->Rescuer.Get();
+        Sign(Heal,575,Y1-80,39,Rescuer?Lime:Red);
+        if(Rescuer)
+        {
+            Text(Rescuer->Alias+TEXT(" is reviving you"),615,Y1-92,22,Paper,Bold,Left,420);
+            Cut(615,Y1-69,407,9,Tint(Paper,.19),3,3);
+            if(Who->ReviveProgress()>0)Cut(615,Y1-69,407*Who->ReviveProgress(),9,Lime,3,3);
+        }
+        else
+        {
+            Text(TEXT("Crawl to a teammate for a revive"),615,Y1-94,23,Paper,Bold,Left,420);
+            Text(TEXT("Middle click to ping for help"),615,Y1-65,18,Sea,Normal,Left,420);
+        }
         return;
     }
     if(auto* Car=Who->Ride.Get())
@@ -827,13 +865,19 @@ void FUI::InGame()
         Key(TEXT("W A S D"),680,Y1-149,99,31);
         Text(TEXT("Steer to land"),759,Y1-149,23,Paper);
     }
-    else if(Who->IsAiming || Who->LocalZoom>.1f)return;
+    else if(!Who->Helping && (Who->IsAiming || Who->LocalZoom>.1f))return;
     else if(const FNightUse Interact(*Who);Interact.Patient)
     {
-        Cut(876,473,304,78,Tint(Night,.92),9,11);
-        Key(TEXT("E"),914,512,40,40);
-        Text(TEXT("REVIVE"),950,497,25,Lime,Tall);
-        Text(Interact.Patient->Alias,950,527,18,Paper,Bold,Left,201);
+        const auto* Mate=Interact.Patient;
+        const bool Holding=Mate->Rescuer==Who;
+        const double Portion=Holding?Mate->ReviveProgress():0.;
+        const int LeftSec=FMath::CeilToInt((1.-Portion)*ANightFighter::ReviveSeconds);
+        Cut(865,477,336,94,Tint(Night,.92),10,11);
+        Key(TEXT("E"),905,519,40,40);
+        Text(Holding?TEXT("REVIVING"):TEXT("HOLD TO REVIVE"),942,502,24,Lime,Tall,Left,227);
+        Text(Mate->Alias+FString::Printf(TEXT("   ·   %d s"),LeftSec),942,532,18,Paper,Bold,Left,232);
+        Cut(893,552,278,7,Tint(Paper,.2),2,2);
+        if(Portion>0.)Cut(893,552,278*Portion,7,Lime,2,2);
     }
     else if(const auto* Van=Interact.Van)
     {
@@ -841,6 +885,9 @@ void FUI::InGame()
         const auto* Mate=Van->Active()?Van->Patient.Get():ANightAmbulance::PatientFor(*Who);
         const int Seconds=FMath::CeilToInt(Van->Wait());
         const bool Can=Mate && !Seconds && (!Van->Active() || Holding);
+        bool MissingToken=false;
+        if(!Mate)for(TActorIterator<ANightToken> It(P.GetWorld());It;++It)
+            if(It->ForSquad(Book.PlayerId)){MissingToken=true;break;}
         const float Portion=Van->Progress();
         Cut(865,477,336,94,Tint(Night,.92),10,11);
         if(Can)Key(TEXT("E"),905,519,40,40);
@@ -849,7 +896,7 @@ void FUI::InGame()
              942,502,24,Can?Lime:Sea,Tall,Left,227);
         FString Info=Seconds?FString::Printf(TEXT("Ready in %d s"),Seconds):
             Mate?Mate->Alias+FString::Printf(TEXT("   ·   %d s"),FMath::CeilToInt32((1.-Portion)*ANightAmbulance::HoldTime)):
-            TEXT("No teammate to return");
+            MissingToken?TEXT("Recover their token first"):TEXT("No teammate to return");
         Text(Info,942,532,18,Paper,Bold,Left,232);
         Cut(893,552,278,7,Tint(Paper,.2),2,2);
         const double Fill=Seconds?1.-Van->Wait()/ANightAmbulance::Recharge:Portion;
@@ -1010,7 +1057,7 @@ void FUI::Result()
     const bool Solo=P.GetNetMode()==NM_Standalone;
     const auto* Look=Book.Find(P.ReviewKey);
     const bool Kept=Won || (Look && Look->Kept());
-    const bool CanLeave=Solo || !P.IsHost() || End;
+    const bool CanLeave=Solo || !P.IsHost() || End || P.CanLeaveEarly();
     const C HueA=Won?Sun:Sea;
     Fade(L,Y0,930.-L,Y1-Y0,Hue(0x11122e,.96),Hue(0x0c1738,0),true);
     Fade(L,Y1-322,R-L,322,Tint(Night,0),Tint(Night,.92));
@@ -1069,8 +1116,9 @@ void FUI::Result()
     if(CanLeave)
     {
         FString Action=Solo?TEXT("LOBBY"):P.IsHost()?TEXT("RETURN TO CREW"):TEXT("LEAVE ROOM");
-        const bool Waiting=P.Service && P.Service->Returning();
+        const bool Waiting=P.LeavingEarly || (P.Service && P.Service->Returning());
         if(P.Service && P.Service->Matched())Action=Waiting?TEXT("SAVING…"):TEXT("RETURN TO PARTY");
+        if(P.IsHost() && !End && !Solo)Action=TEXT("LEAVE MATCH");
         Button(TEXT("home"),Action,X,Top,363,78,true,Arrow,!Waiting);
         if(!End&&!Won)Button(TEXT("spectate"),TEXT("Watch"),X+388,Top,174,78,false,Eye);
     }

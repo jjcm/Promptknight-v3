@@ -271,7 +271,7 @@ void FUI::Studio()
         Tap(TEXT("rotate"),L,Y0,R-L,Y1-Y0);
         const double Header=Y0+59;
         Pic(TEXT("Brand"),44,Header-31,64,62);
-        Text(Book.Title(P.StudioKey).ToUpper(),124,Header-9,42,Paper,Tall,Left,405);
+        Text(P.LabTitle(P.StudioKey).ToUpper(),124,Header-9,42,Paper,Tall,Left,405);
         Text(FString::Printf(TEXT("%d bones   /   %d clips"),Rig.Names.Num(),Rig.Tracks.Num()),
              125,Header+25,17,Soft,Bold);
         FString Label=P.StudioClip.Replace(TEXT("_"),TEXT(" ")).ToUpper();
@@ -337,7 +337,7 @@ void FUI::Studio()
     Text(TEXT("MOTION LAB"),A,152,59,Paper,Tall);
     Small(TEXT("prev"),Prev,A+20,218,40);
     Small(TEXT("next"),Next,A+W-20,218,40);
-    Text(Book.Title(P.StudioKey),A+.5*W,218,29,Paper,Bold,Center,W-93);
+    Text(P.LabTitle(P.StudioKey),A+.5*W,218,29,Paper,Bold,Center,W-93);
     auto GroupTab=[&](int I,const TCHAR* Name)
     {
         const double X=A+I*(W+6)/4.;
@@ -536,8 +536,13 @@ void FUI::Studio()
             Pill(TEXT("MESHY"),1145,714,Night,Lilac);
         }
     }
-    const auto Cast=Book.Studio();
-    const int Count=FMath::Min(8,Cast.Num());
+    const auto Cast=P.LabCast();
+    const FString Catalog=TEXT("catalog");
+    Tap(Catalog,1393,168,164,44);
+    Box(1393,168,164,44,Hot(Catalog)?Paper:Tint(Night,.86),11);
+    Sign(List,1420,190,21,Hot(Catalog)?Night:Sea);
+    Text(TEXT("ALL SKINS"),1441,190,22,Hot(Catalog)?Night:Paper,Tall);
+    const int Count=FMath::Min(7,Cast.Num());
     const int Slot=FMath::Max(0,Cast.Find(P.StudioKey));
     const int Start=FMath::Clamp(Slot-Count/2,0,Cast.Num()-Count);
     const double Size=Count>6?53.:67.;
@@ -545,7 +550,7 @@ void FUI::Studio()
     for(int I=0;I<Count;++I)
     {
         const auto& Id=Cast[I+Start];
-        Portrait(Id,1522-Size*.5,184+I*Advance,Size,Id==P.StudioKey,TEXT("star.")+Id);
+        Portrait(Id,1522-Size*.5,234+I*Advance,Size,Id==P.StudioKey,TEXT("star.")+Id);
     }
     if(Cast.Num()>Count)
         Text(FString::Printf(TEXT("%d / %d"),Slot+1,Cast.Num()),1452,715,15,Soft,Bold,Center);

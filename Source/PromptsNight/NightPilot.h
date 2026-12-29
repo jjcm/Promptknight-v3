@@ -107,6 +107,10 @@ public:
     virtual void FlushPressedKeys() override;
     void RosterChanged();
     bool CanUseMotionLab() const;
+    TArray<FString> LabCast() const;
+    FString LabTitle(const FString& Id) const;
+    static constexpr int CatalogSize=15;
+    int CatalogPage=0;
     void Menu(ENightScreen Screen);
     void Popup(ENightPopup Type);
     void Edit(ENightEdit Field);
@@ -118,6 +122,8 @@ public:
     void Ready();
     void Connect(bool Hosting);
     void ExitRoom();
+    bool CanLeaveEarly() const;
+    void RequestRetirement();
     void Watch(int Step);
     void LookAt(ANightFighter* Target);
     ANightFighter* Fighter() const;
@@ -176,12 +182,12 @@ public:
     void UpdateTradeInput();
     void UpdateAid();
     void ReleaseAid(bool LetGo=false);
-    TWeakObjectPtr<ANightAmbulance> AidVan;
+    TWeakObjectPtr<AActor> AidSubject;
     uint16 AidTicket=0;
     float AidPressed=-20.f,AidPulse=-20.f;
     bool AidCommitted=false;
-    UFUNCTION(Server,Reliable) void ServerAid(ANightAmbulance* Van,uint16 Ticket,uint8 Action);
-    UFUNCTION(Server,Unreliable) void ServerAidPulse(ANightAmbulance* Van,uint16 Ticket);
+    UFUNCTION(Server,Reliable) void ServerAid(AActor* Subject,uint16 Ticket,uint8 Action);
+    UFUNCTION(Server,Unreliable) void ServerAidPulse(AActor* Subject,uint16 Ticket);
     UFUNCTION(Client,Reliable) void ClientAidDone(uint16 Ticket);
     UFUNCTION(Client,Reliable) void ClientReturned(const FString& Ticket,ANightFighter* Body);
     void StopTrade(bool Release=false);
@@ -199,6 +205,8 @@ public:
     UFUNCTION(Server,Reliable) void ServerStart();
     UFUNCTION(Server,Reliable) void ServerWarmed(const FString& Ticket);
     UFUNCTION(Server,Reliable) void ServerLeave();
+    UFUNCTION(Server,Reliable) void ServerRetire(const FString& Ticket);
+    UFUNCTION(Client,Reliable) void ClientRetired(const FString& Ticket,bool Accepted);
     UFUNCTION(Server,Reliable) void ServerAckResult(const FString& Ticket);
     void SendWheel(ANightFighter& Who,uint8 Buttons);
     UFUNCTION(Server,Unreliable) void ServerWheel(uint8 Buttons,uint16 Ticket,uint16 Sequence,uint16 Clock,uint16 Held);
@@ -213,7 +221,6 @@ public:
     UFUNCTION(Server,Reliable) void ServerControls(bool Aim,bool Sprint,bool Walk,bool CrouchKey);
     UFUNCTION(Server,Reliable) void ServerAttack(bool Pressed);
     UFUNCTION(Server,Reliable) void ServerAction(int32 Action,int32 Value);
-    UFUNCTION(Server,Reliable) void ServerRevive(ANightFighter* Patient);
     UFUNCTION(Server,Reliable) void ServerTrade(ANightSupply* Item,bool Confirm);
     UFUNCTION(Server,Reliable) void ServerAsk(const FString& Key);
     UFUNCTION(Server,Reliable) void ServerReceived(const FString& Key);
@@ -244,6 +251,7 @@ public:
     float StageAge=0;
     TSet<FString> HasAssets;
     bool OwnsRequested=false,IsReady=false,HasSeat=false,ActiveRound=false;
+    bool Retired=false; // Authority accepted the exit, even if UDP has yet to time out.
     TArray<FString> Ship;
     FNightDispatch Sending;
     FNightArrival Receiving;
@@ -254,7 +262,7 @@ public:
     UPROPERTY(Transient) TObjectPtr<UNightForge> Forge;
     UPROPERTY(Transient) TObjectPtr<UNightUpdate> Patch;
     UPROPERTY(Transient) TObjectPtr<UNightOnline> Service;
-    bool SquadWatching=false;
+    bool SquadWatching=false,LeavingEarly=false,HostingOnly=false;
     TWeakObjectPtr<ANightFighter> Spectating;
     ENightScreen Screen=ENightScreen::Play;
     ENightPopup Modal=ENightPopup::None;

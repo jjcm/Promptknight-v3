@@ -12,7 +12,7 @@
         UE_LOG(LogTemp,Display,TEXT("Night rescue step %d at %.2f"),Drill,T);
         ++Drill;AtDrill=T;
     };
-    if(Time-Since>53. && !Settled){Fail(TEXT("rescue timeout"));return true;}
+    if(Time-Since>78. && !Settled){Fail(TEXT("rescue timeout"));return true;}
     if(Count!=2 || Members!=2 || Step<12){Fail(TEXT("rescue needs two squad members"));return true;}
     auto Key=[&](bool Press)
     {
@@ -33,7 +33,45 @@
             NextDrill();
         }
         else if(Drill==1 && Age>.6){Shot(TEXT("Reach"));NextDrill();}
-        else if(Drill==2 && Age>1.1){Key(true);Key(false);NextDrill();}
+        else if(Drill==2 && Age>1.1)
+        {
+            static int Try=0;
+            static float Pressed=0;
+            if(!Try){Key(true);Pressed=T;++Try;}
+            else if(Try==1 && T-Pressed>1.2)
+            {
+                if(!F->Helping || !F->Raising || !F->Raising->Downed){Fail(TEXT("missing ground hold"));return true;}
+                Shot(TEXT("FirstAid"));
+                Key(false);Pressed=T;++Try;
+            }
+            else if(Try==2 && T-Pressed>1.2)
+            {
+                if(F->Helping || !F->ReviveTarget()){Fail(TEXT("early release revived teammate"));return true;}
+                Key(true);Pressed=T;++Try;
+            }
+            else if(Try==3 && T-Pressed>3.3)
+            {
+                if(!F->Raising || !F->Raising->Downed || F->Raising->ReviveProgress()>=.9f)
+                {Fail(TEXT("premature ground revive"));return true;}
+                ++Try;
+            }
+            else if(Try==4 && T-Pressed>5.2){Key(false);NextDrill();}
+        }
+        else if(Drill==3 && Van && !ANightAmbulance::PatientFor(*F))
+        {
+            static double SeenAt=0.;
+            static bool Captured=false;
+            for(TActorIterator<ANightToken> It(P.GetWorld());It;++It)
+            {
+                if(!It->ForSquad(F->User))continue;
+                if(!SeenAt)SeenAt=Time;
+                if(!Captured)
+                {
+                    P.SetControlRotation((It->Position()+FVector(0.,0.,20.)-F->GetActorLocation()).Rotation());
+                    if(Time-SeenAt>.58){Shot(TEXT("Token"));Captured=true;}
+                }
+            }
+        }
         else if(Drill==3 && Van && ANightAmbulance::PatientFor(*F))
         {
             Shot(TEXT("Ambulance"));NextDrill();
@@ -116,7 +154,7 @@
     else if(Drill==2 && Age>.64){Shot(TEXT("Downed"));NextDrill();}
     else if(Drill==3 && F->Standing())
     {
-        if(F->Health!=35 || Partner->Performance.Revives!=1){Fail(TEXT("direct revive"));return true;}
+        if(Age<7.4 || F->Rescuer || Partner->Raising || F->Health!=35 || Partner->Performance.Revives!=1){Fail(TEXT("direct revive"));return true;}
         NextDrill();
     }
     else if(Drill==4 && Age>1.)
@@ -126,16 +164,42 @@
     }
     else if(Drill==5 && Age>.7)
     {
+        const auto TokenPoint=Bay->GetActorTransform().TransformPosition(FVector(299,260,137));
+        F->SetActorLocation(TokenPoint,false,nullptr,ETeleportType::TeleportPhysics);
         F->Hurt(500,Threat,NightRules::Pistol);
         F->Hurt(100,Threat,NightRules::Pistol);
-        if(F->Alive() || State->Alive!=AliveAtStart-1 || ANightAmbulance::PatientFor(*Partner)!=F)
-        {Fail(TEXT("spectator missing from queue"));return true;}
+        if(F->Alive() || State->Alive!=AliveAtStart-1 || ANightAmbulance::PatientFor(*Partner) ||
+           Bay->Start(*Partner,830) || F->TokenRecovered)
+        {Fail(TEXT("ambulance accepted missing token"));return true;}
         NextDrill();
     }
-    else if(Drill==6 && Bay->Active()){NextDrill();}
+    else if(Drill==6 && Age>1.5 && !F->TokenRecovered)
+    {
+        static float MovedAt=-1.f;
+        if(MovedAt>0 && T-MovedAt>3.){Fail(TEXT("no token pickup"));return true;}
+        if(MovedAt<0)
+        {
+            ANightToken* Tag=nullptr;
+            for(TActorIterator<ANightToken> It(P.GetWorld());It;++It)if(It->Patient==F)Tag=*It;
+            if(!Tag || Tag->CanTake(*F) || Tag->ForSquad(Threat->User) || !Tag->ForSquad(Partner->User) ||
+               Tag->CanTake(*Partner) || Tag->CanTake(*Threat) || ANightAmbulance::PatientFor(*Partner))
+            {Fail(TEXT("token visibility, squad or distance gate"));return true;}
+            const auto TokenPoint=Bay->GetActorTransform().TransformPosition(FVector(207,245,113));
+            Partner->SetActorLocation(TokenPoint,false,nullptr,ETeleportType::TeleportPhysics);
+            Partner->Pilot->ClientSetLocation(TokenPoint,Partner->Pilot->GetControlRotation());
+            Partner->ForceNetUpdate();
+            MovedAt=T;
+        }
+    }
+    else if(Drill==6 && Bay->Active())
+    {
+        if(!F->TokenRecovered || Bay->Patient!=F || !ANightAmbulance::PatientFor(*Partner))
+        {Fail(TEXT("token not associated with teammate"));return true;}
+        NextDrill();
+    }
     else if(Drill==7 && !Bay->Active())
     {
-        if(Age>3. || Bay->Wait()>0 || F->Alive()){Fail(TEXT("interruption charged or ignored"));return true;}
+        if(Age>3. || Bay->Wait()>0 || F->Alive() || !F->TokenRecovered){Fail(TEXT("interruption charged or ignored"));return true;}
         NextDrill();
     }
     else if(Drill==8 && Bay->Active()){NextDrill();}
@@ -146,7 +210,7 @@
     }
     else if(Drill==10 && F->Standing())
     {
-        if(Age<6.7f || F==FirstLife.Get() || F->Health!=100 || F->Shield || P.SquadWatching ||
+        if(Age<6.7f || F->TokenRecovered || F==FirstLife.Get() || F->Health!=100 || F->Shield || P.SquadWatching ||
            F->Gear.ContainsByPredicate([](const auto& Item){return Item.Equipped;}) ||
            Partner->Performance.Recalls!=1 || State->Alive!=AliveAtStart || Partner->Helping ||
            Bay->Wait()<59.f || Bay->Wait()>60.f || Bay->Start(*Partner,505))

@@ -44,7 +44,7 @@ class PartyChecks(unittest.TestCase):
 
     def test_failed_launch_still_signs_out(self):
         with TemporaryDirectory() as tmp:
-            opts = SimpleNamespace(port=18000, tag="local", clients=1, party=1)
+            opts = SimpleNamespace(port=18000, tag="local", clients=1, party=1, quit_party=False)
             session = Mock()
             fixture = ({"username": "pkqa_fixture", "email": "fixture@example.test"}, session)
             def configure(n, size, accounts):

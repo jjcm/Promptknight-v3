@@ -128,12 +128,38 @@ class Mixer:
         def source(key):
             raw = read(SAVED / "AudioSource" / f"{key}.wav")
             return resample_poly(raw[:10*RATE], 1, 4, axis=0)[start:end].ravel()
-        music, surf = source("HouseLights"), source("Shoreline")
+        music, surf = source("HarborLights"), source("Shoreline")
         sample = self.wav[start:end].ravel()
         a, b = np.linalg.lstsq(np.column_stack((music, surf)), sample, rcond=None)[0]
-        print(f"  HouseLights {a:.6f}  Shoreline {b:.6f}")
+        print(f"  HarborLights {a:.6f}  Shoreline {b:.6f}")
         self.require(a > .06, "Lobby music is missing or quiet")
         self.require(abs(b) < .001, "Wave sound in lobby output")
+
+    def rotation(self):
+        """Compare each incoming theme to the actual stereo signal across a complete wrap."""
+        self.lobby()
+        order = ("HarborLights", "Sailcloth", "LanternCircuit", "HarborLights", "Sailcloth")
+        cues = re.findall(r"Lobby music (\w+) window ([0-9.]+) overlap ([0-9.]+)", self.log)
+        self.require([c[0] for c in cues[:len(order)]] == list(order), "Wrong rotation order")
+        elapsed = 0.
+        for i, (name, window, cross) in enumerate(cues[:len(order)]):
+            # At 30 Hz a transition may begin one tick after the threshold.
+            self.require(float(window) == 7 and abs(float(cross) - (3 if i else 0)) < .04,
+                         "Missing accelerated crossfade")
+            if i:
+                elapsed += float(cues[i-1][1]) - float(cross)
+            # Sample one stretch while the outgoing track is fading and
+            # a second with the incoming theme alone where time permits.
+            for offset in (1.35, 3.26):
+                when = elapsed+offset
+                if when+.48 > len(self.wav)/RATE:
+                    self.require(offset > 3 and i == len(order)-1, "Truncated rotation")
+                    continue
+                hit = self.find(name, when, seconds=.4, tolerance=.18, offset=offset)
+                print(f"  {name} at {hit.t:.3f}s  score {hit.score:.3f}  gain {hit.left:.3f}/{hit.right:.3f}")
+                self.require(hit.score > (.35 if offset < 3 else .90) and min(hit.left, hit.right) > .021,
+                             f"Missing {name} at {when:.2f}s")
+        self.require(17.9 <= len(self.wav)/RATE <= 18.1, "Record 18 seconds at fixed 30 Hz for the rotation test")
 
     def return_trip(self):
         """From the menu through eight districts and back, including the next queue."""
@@ -152,10 +178,10 @@ class Mixer:
         self.require(abs(starts[1]-starts[0]) < .001, "Unstable shoreline match")
         # Playback resumes at the start of the theme. Check both channels
         # after the fade and before the next round's countdown sound.
-        hit = self.find("HouseLights", stamps[-1]+.7, seconds=.44, tolerance=.23, offset=.7)
+        hit = self.find("Sailcloth", stamps[-1]+.7, seconds=.44, tolerance=.23, offset=.7)
         start = round((hit.t-.7)*RATE)
         sample = slice(round(.78*RATE), round(1.25*RATE))
-        music = read(SAVED / "AudioSource" / "HouseLights.wav")
+        music = read(SAVED / "AudioSource" / "Sailcloth.wav")
         theme = filter_band(resample_poly(music[:5*RATE*4], 1, 4, axis=0))[sample].ravel()
         audio = self.bands[4000][start:][sample].ravel()
         gain = (audio @ theme)/(theme @ theme)
@@ -324,6 +350,7 @@ class Mixer:
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--lobby", help="Fixed 30 Hz menu recording with default volumes")
+    parser.add_argument("--rotation", help="18 seconds of accelerated lobby crossfades")
     parser.add_argument("--return-trip", help="Fixed 30 Hz practice tour, default mix, 47 seconds")
     parser.add_argument("--proof", help="-NightBounce tag from -NightAudioProof")
     parser.add_argument("--range", help="-NightBounce tag from -NightRange")

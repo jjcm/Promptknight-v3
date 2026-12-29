@@ -9,59 +9,75 @@
 
 void ANightPilot::ReleaseAid(bool LetGo)
 {
-    auto* Van=AidVan.Get();
-    if(!Van)return;
-    if(LetGo && Playing() && Time()-AidPressed>=ANightAmbulance::HoldTime)
+    AActor* Subject=AidSubject.Get();
+    if(!Subject)return;
+    const float Needed=Subject->IsA<ANightAmbulance>()?ANightAmbulance::HoldTime:ANightFighter::ReviveSeconds;
+    if(LetGo && Playing() && Time()-AidPressed>=Needed)
     {
         if(!AidCommitted)
         {
             AidCommitted=true;
-            ServerAid(Van,AidTicket,2);
+            ServerAid(Subject,AidTicket,2);
         }
         return;
     }
-    AidVan.Reset();
-    ServerAid(Van,AidTicket,0);
+    AidSubject.Reset();
+    ServerAid(Subject,AidTicket,0);
 }
 
 void ANightPilot::UpdateAid()
 {
-    auto* Van=AidVan.Get();
-    if(!Van)return;
-    if(!Playing() || !Van->Reachable(*Fighter()) || (!AidCommitted && !HeldKeys.Contains(EKeys::E)))
+    AActor* Subject=AidSubject.Get();
+    if(!Subject)return;
+    auto* Van=Cast<ANightAmbulance>(Subject);
+    const float Needed=Van?ANightAmbulance::HoldTime:ANightFighter::ReviveSeconds;
+    const float Elapsed=Time()-AidPressed;
+    auto* F=Fighter();
+    if(!Playing() || !F || (!AidCommitted && !HeldKeys.Contains(EKeys::E)) || Elapsed>Needed+3.f ||
+       !(Van?Van->Reachable(*F):F->CanRevive(Cast<ANightFighter>(Subject))))
     {
         ReleaseAid();
         return;
     }
-    const float Elapsed=Time()-AidPressed;
-    if(Elapsed>ANightAmbulance::HoldTime+3.f){ReleaseAid();return;}
-    if(!AidCommitted && Elapsed>=ANightAmbulance::HoldTime){ReleaseAid(true);return;}
+    if(!AidCommitted && Elapsed>=Needed){ReleaseAid(true);return;}
     if(Time()-AidPulse>.23f)
     {
         AidPulse=Time();
-        ServerAidPulse(Van,AidTicket);
+        ServerAidPulse(Subject,AidTicket);
     }
 }
-void ANightPilot::ServerAid_Implementation(ANightAmbulance* Van,uint16 Ticket,uint8 Action)
+void ANightPilot::ServerAid_Implementation(AActor* Subject,uint16 Ticket,uint8 Action)
 {
     auto* F=Fighter();
-    if(!IsValid(Van) || !F || Van->GetWorld()!=GetWorld()){ClientAidDone(Ticket);return;}
+    if(!Ticket || !IsValid(Subject) || !F || Subject->GetWorld()!=GetWorld()){ClientAidDone(Ticket);return;}
+    auto* Van=Cast<ANightAmbulance>(Subject);
+    auto* Patient=Cast<ANightFighter>(Subject);
     if(Action==1)
     {
-        if(!Van->Start(*F,Ticket))ClientAidDone(Ticket);
+        if(!(Van?Van->Start(*F,Ticket):F->Revive(Patient,Ticket)))ClientAidDone(Ticket);
         return;
     }
-    if(Van->Medic!=F || Van->Serial!=Ticket)return;
-    if(Action==0)Van->Stop(false);
-    if(Action==2)Van->Pulse(*F,Ticket,true);
+    if(Van && Van->Medic==F && Van->Serial==Ticket)
+    {
+        if(Action==0)Van->Stop(false);
+        if(Action==2)Van->Pulse(*F,Ticket,true);
+    }
+    else if(Patient && F->Raising==Patient && F->RescueTicket==Ticket)
+    {
+        if(Action==0)F->StopRevive();
+        if(Action==2)F->RevivePulse(Patient,Ticket,true);
+    }
 }
-void ANightPilot::ServerAidPulse_Implementation(ANightAmbulance* Van,uint16 Ticket)
+void ANightPilot::ServerAidPulse_Implementation(AActor* Subject,uint16 Ticket)
 {
-    if(IsValid(Van) && Fighter())Van->Pulse(*Fighter(),Ticket,false);
+    auto* F=Fighter();
+    if(!F || !IsValid(Subject))return;
+    if(auto* Van=Cast<ANightAmbulance>(Subject))Van->Pulse(*F,Ticket,false);
+    else if(auto* Patient=Cast<ANightFighter>(Subject))F->RevivePulse(Patient,Ticket,false);
 }
 void ANightPilot::ClientAidDone_Implementation(uint16 Ticket)
 {
-    if(Ticket==AidTicket)AidVan.Reset();
+    if(Ticket==AidTicket)AidSubject.Reset();
 }
 
 bool ANightMode::ReturnPlayer(ANightFighter& Patient,ANightFighter& Medic,FVector At,FRotator Face)
@@ -69,7 +85,7 @@ bool ANightMode::ReturnPlayer(ANightFighter& Patient,ANightFighter& Medic,FVecto
     auto* P=Patient.Pilot.Get();
     const int Slot=Fighters.IndexOfByKey(&Patient);
     if(!HasAuthority() || Slot==INDEX_NONE || !IsValid(P) || !P->ActiveRound || P->Fighter()!=&Patient ||
-       !Medic.Standing() || !Medic.Helping || Patient.ScoreIssued || Patient.Place<=1 || Patient.Bot || Medic.Bot ||
+       !Medic.Standing() || !Medic.Helping || !Patient.TokenRecovered || Patient.ScoreIssued || Patient.Place<=1 || Patient.Bot || Medic.Bot ||
        !Match || Match->Practice || Match->Phase!=ENightPhase::Battle || !Match->Squad(Patient.User,Medic.User))return false;
     FActorSpawnParameters Options;
     Options.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
