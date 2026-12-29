@@ -60,7 +60,8 @@ public:
     float Progress() const;
     bool Ready() const {return !Draft && Cooking.IsEmpty();}
     void Show(bool Visible);
-    void PlantNear(FVector Camera,FVector Look,float Dt);
+    void PlantNear(FVector Camera,FVector Look,float Dt,bool Stream=false);
+    void PreparePractice(int Fort);
     FNightChart Footpaths;
     FNightArchitecture Architecture;
     TArray<FNightBlock> Obstacles;
@@ -100,6 +101,7 @@ private:
     ShoalAir::FDrift AirborneLeaves;
     TMap<int,FTransform> Fallen;
     TSharedPtr<struct FNightMeadow> Meadow;
+    TOptional<FVector> PracticeGrass;
     struct FSpill
     {
         TWeakObjectPtr<class UPointLightComponent> Light;
@@ -127,5 +129,5 @@ private:
     UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> Spray;
     FVector2D LastCenter=FVector2D::ZeroVector;
     double LastRadius=-1000;
-    void Background();
+    bool Background();
 };

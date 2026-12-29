@@ -514,19 +514,19 @@ func TestPlatformReleases(t *testing.T) {
 
 func TestParallelClientVersions(t *testing.T) {
 	a := testServer(t)
-	var tokens, skins [8]string
+	var tokens, skins [10]string
 	for i := range tokens {
 		_, tokens[i] = a.account(fmt.Sprintf("Version_%d", i))
 		skins[i] = a.drawKey(tokens[i])
 		a.call(200, tokens[i], "social?game=1", nil)
 	}
 	a.call(409, tokens[0], "party?game=1&wire=9", obj{"action": "queue", "skin": skins[0]})
-	for i, wire := range []string{"2", "3", "4", "5", "2", "3", "4", "5"} {
+	for i, wire := range []string{"2", "3", "4", "5", "6", "2", "3", "4", "5", "6"} {
 		a.call(200, tokens[i], "party?game=1&wire="+wire, obj{"action": "queue", "skin": skins[i]})
 	}
 	a.step.Add(13)
 	a.lobby.tick()
-	var rooms [8]string
+	var rooms [10]string
 	for i, key := range tokens {
 		result := a.call(200, key, "social?game=1", nil)["match"].(obj)
 		rooms[i] = result["id"].(string)
@@ -535,8 +535,8 @@ func TestParallelClientVersions(t *testing.T) {
 		}
 	}
 	seen := map[string]bool{}
-	for i, first := range rooms[:4] {
-		if seen[first] || first != rooms[i+4] {
+	for i, first := range rooms[:5] {
+		if seen[first] || first != rooms[i+5] {
 			t.Fatal("incompatible native game builds put in the same room")
 		}
 		seen[first] = true
@@ -684,7 +684,7 @@ func TestMismatchedClientCannotEnterQueue(t *testing.T) {
 	a := testServer(t)
 	_, key := a.account("Updating")
 	skin := a.drawKey(key)
-	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=6"} {
+	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=7"} {
 		for _, action := range []string{"ready", "queue"} {
 			a.call(409, key, path, obj{"action": action, "ready": true, "skin": skin})
 		}

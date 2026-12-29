@@ -181,7 +181,7 @@ static FContact Whole(int Ground)
 static FContact Country(const V& Sole,const FHitResult& Hit)
 {
     const XY At(Sole);
-    const double Floor=NightReach::Height(At.X,At.Y);
+    const double Floor=ANightIsland::Height(At.X,At.Y);
     // At the height of the terrain itself. Given the height of the body, a long
     // stride downhill passes for a pier and a meadow knocks like a floorboard.
     const auto Land=ShoalArt::Underfoot(V(At.X,At.Y,Floor),Hit);

@@ -17,7 +17,7 @@ namespace
         explicit FInlay(int Rank)
             :Tier(Rank),Royal(Rank==NightRules::MaxTier),
              Midnight(Royal?0x271637:0x171535,.34,.27,.074),
-             Metal(Royal?0xffb321:Rank==3?0xcd70ff:0x5cb6fc,.22,.85,.25),
+             Metal(Royal?0xffb321:Rank==3?0xcd70ff:Rank==1?0x4fc087:0x5cb6fc,.22,.85,.25),
              Highlight(Royal?0xffe192:Rank==3?0xffbffc:0x90feff,.18,.77,.38),
              Light(Royal?0xfff8cb:Rank==3?0xff9ee8:0x64faff,.16,.32,1.64),
              Gem(Royal?0xea2557:0x64faff,.14,.39,.93){}
@@ -79,6 +79,103 @@ namespace
             }
             Disc(.326,.199,.055,Highlight,8);
             Disc(.351,.143,.062,Gem,8);
+        }
+
+        // The upper sight on a pistol follows the slide, and extra ammo
+        // belongs to the moving magazine. Pickups contain the whole gun.
+        void Lens(V At,double Radius,FPaint Glass)
+        {
+            const FQuat Axis(V::RightVector,PI*.5);
+            Form.Drum(At,Radius,.22,Glass,24,Axis);
+            for(double Side:{-1.,1.})
+            {
+                Form.Hoop(At+V(Side*.16,0,0),Radius,.14,Highlight,24,6,Axis);
+                Form.Drum(At+V(Side*.13,-Radius*.33,Radius*.42),Radius*.17,.04,Light,10,Axis);
+            }
+        }
+        void AddOptic(int Kind)
+        {
+            const FQuat Axis(V::RightVector,PI*.5);
+            if(Kind==NightRules::Sniper)
+            {
+                Collar(V(-9.3,0,21.42),4.1,3.3);
+                for(int K=0;K<9;++K)
+                {
+                    const double Angle=2.*PI*K/9.;
+                    Form.Box(V(-9.3,4.23*cos(Angle),21.42+4.23*sin(Angle)),V(.65,.11,.25),
+                        Highlight,FQuat(V::ForwardVector,Angle));
+                }
+                return;
+            }
+            const FPaint Glass(0x155790,.13,.58,.43);
+            if(Kind==NightRules::Pistol)
+            {
+                Form.Box(V(2.95,0,12.66),V(3.7,2.67,.5),Midnight);
+                Form.Box(V(2.95,0,13.19),V(3.15,2.18,.17),Metal);
+                const V Eye(4.44,0,15.3);
+                Form.Drum(Eye,2.85,1.71,Midnight,24,Axis);
+                Collar(Eye,2.8,1.63);
+                for(double Side:{1.,-1.})
+                {
+                    const V Face=Eye+V(.88*Side,0,0);
+                    Lens(Face,2.31,Glass);
+                    Form.Drum(Face+V(.16*Side,0,0),.45,.08,FPaint(0xff4532,.14,.15,2.),12,Axis);
+                }
+                return;
+            }
+            const bool Small=Kind==NightRules::SMG;
+            const double X=Small?5.48:7.58,R=Small?2.76:3.22,Half=Small?2.9:5.05;
+            const V Eye(X,0,19.26);
+            Form.Box(V(X,0,16.44),V(Half-.35,2.77,.68),Midnight);
+            Form.Drum(Eye,R,2.*Half,Midnight,24,Axis);
+            for(double Side:{1.,-1.})
+            {
+                Collar(Eye+V(Side*(Half-1.),0,0),R+.32,1.91);
+                Lens(Eye+V(Side*Half,0,0),R-.33,Glass);
+                Form.Box(V(X,Side*2.8,16.47),V(Half*.64,.21,.23),Metal);
+            }
+            if(!Small)
+            {
+                Form.Drum(Eye+V(0,0,R),1.45,1.85,Midnight,16);
+                Form.Drum(Eye+V(0,0,R+1.),1.3,.31,Metal,16);
+            }
+        }
+        void Finder()
+        {
+            // Paired objective and receiver tucked against the main optic.
+            Form.Box(V(5.4,-4.21,20.9),V(4.2,1.97,1.81),Midnight);
+            for(double Z:{20.14,21.79})
+            {
+                Form.Drum(V(9.8,-4.63,Z),.85,.63,Metal,16,FQuat(V::RightVector,PI*.5));
+                Form.Drum(V(10.14,-4.63,Z),.59,.14,Gem,16,FQuat(V::RightVector,PI*.5));
+            }
+            Form.Box(V(5.4,-6.24,21.2),V(2.6,.12,.25),Light);
+        }
+        void MoreRounds(int Kind)
+        {
+            if(Kind==NightRules::SMG)
+            {
+                const V Center(12.37,0,-6.55);
+                const FQuat Q(V::ForwardVector,PI*.5);
+                Form.Drum(Center,4.48,8.62,Midnight,28,Q);
+                for(double Side:{-1.,1.})
+                {
+                    const V Face=Center+V(0,4.33*Side,0);
+                    Form.Drum(Face,4.1,.44,Metal,28,Q);
+                    Form.Drum(Face+V(0,.23*Side,0),3.55,.17,Midnight,24,Q);
+                    Form.Hoop(Face+V(0,.36*Side,0),2.8,.18,Light,24,6,Q);
+                    Form.Drum(Face+V(0,.38*Side,0),1.37,.23,Highlight,12,Q);
+                }
+                return;
+            }
+            const bool Pistol=Kind==NightRules::Pistol;
+            const V Base=Pistol?V(-2.92,0,-10.91):V(13.54,0,-10.82);
+            const FQuat Q(V::RightVector,Pistol?.21:-.26);
+            const V Half(Pistol?2.65:3.42,2.47,Pistol?1.48:2.36);
+            Form.Box(Base,Half,Midnight,Q);
+            for(int I=0;I<3;++I)
+                Form.Box(Base-Q.GetAxisZ()*(Half.Z-.34-.61*I),V(Half.X+.11,Half.Y+.12,.14),
+                         I==1?Light:Metal,Q);
         }
 
         void Rifle(int Kind,V Tip)
@@ -155,10 +252,19 @@ void NightFiligree::Fit(UProceduralMeshComponent& Part,int Index,int Tier,V Tip)
     const bool Whole=Index>=0 && Index<5;
     const bool Static=Index>=6 && Index<11;
     const bool Top=Index==16;
-    if(Tier<2 || (!Whole && !Static && !Top))return;
+    const bool Magazine=Index>=11 && Index<16;
+    if(Tier<1 || (!Whole && !Static && !Top && !Magazine))return;
     const int Kind=Whole?Index:(Index-6)%5;
     FInlay Design(Tier);
-    if(Kind==NightRules::Pistol)Design.Sidearm(Whole||Static,Whole||Top,Tip);
-    else Design.Rifle(Kind,Tip);
+    if(Tier>=2 && !Magazine)
+    {
+        if(Kind==NightRules::Pistol)Design.Sidearm(Whole||Static,Whole||Top,Tip);
+        else Design.Rifle(Kind,Tip);
+    }
+    const bool Receiver=Whole || (Kind==NightRules::Pistol?Top:Static);
+    const auto Stats=NightRules::RankedGun(Kind,Tier);
+    if(Receiver && Stats.Optic)Design.AddOptic(Kind);
+    if(Receiver && Stats.Rangefinder)Design.Finder();
+    if((Whole || Magazine) && Stats.Magazine>NightRules::Gun(Kind).Magazine)Design.MoreRounds(Kind);
     if(!Design.Form.P.IsEmpty())Design.Form.Section(&Part,1,TEXT("Enamel"));
 }

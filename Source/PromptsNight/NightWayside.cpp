@@ -1392,20 +1392,13 @@ static void Heap(const FScene& S,const FPen& Pen,double R,EFill What)
     }
 }
 
-// Five tongues of fire on the wind, and the light they throw. Up is where they
-// start above the spot.
+// The meal and the lanterns elsewhere in camp use this same ornament
+// stream. Advance it by the fourteen draws formerly used for flame tips.
 static void Flames(const FScene& S,int Id,const FSpot& At,double Up,double Size)
 {
-    const FPen Fire=S.Air(Id,At);
-    for(int K=0;K<5;++K)
-    {
-        const double A=Lap*K/5.+.3,Far=K?11.*Size:0.,Tall=(K?S.Toss(34.,50.):66.)*Size,Fat=(K?8.5:12.)*Size;
-        const V Base(Far*cos(A),Far*sin(A),Up),Lean(S.Toss(-7.,7.),S.Toss(-7.,7.),0.);
-        Limb(Fire,6,6,FWay{Base,Base+Lean*.2+V(0,0,Tall*.34),Base+Lean+V(0,0,Tall*.7),Base+Lean*.3+V(0,0,Tall)},
-            [Fat](double T){return Fat*sqrt(FMath::Max(0.,sin(UE_DOUBLE_PI*pow(T,.62))));},
-            [](double T){return Loose(Blend(Blend(Hue(0xffe9a0),Hue(0xff9a2e),T*1.9),Hue(0xe8402a),T*2.-1.),.34*T*T,.5-.28*T);});
-    }
-    S.Kit.Kindle(Id,S.Pen(Id,At).At(V(0,0,Up+48.*Size)),20.*Size,0xff8a3c);
+    for(int K=0;K<14;++K)S.Toss(0.,1.);
+    const V Bed=S.Pen(Id,At).At(V(0,0,Up));
+    S.Kit.Ignite(Id,Bed,30.*Size,81.*Size,20.*Size,Bed+V::UpVector*(48.*Size));
 }
 
 // ---- Camp furniture. Each call is one panel, with its own boxes and strength.

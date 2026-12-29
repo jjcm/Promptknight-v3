@@ -13,9 +13,8 @@
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/RectLightComponent.h"
-#include "Components/SkyLightComponent.h"
+#include "NightWeather.h"
 #include "Engine/GameViewportClient.h"
-#include "Engine/TextureCube.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "UnrealClient.h"
@@ -112,10 +111,7 @@ void ANightStage::Lighting()
     Key->SetDynamicShadowDistanceMovableLight(18000);
     Key->SetDynamicShadowCascades(4);
     Key->SetLightSourceAngle(2.1f);
-    auto* Sky=Make<USkyLightComponent>(RootComponent);
-    Sky->SourceType=SLS_SpecifiedCubemap;
-    Sky->SetCubemap(LoadObject<UTextureCube>(nullptr,TEXT("/Game/Sky.Sky")));
-    Sky->SetIntensity(.79);
+    NightWeather::SharedSkylight(GetWorld());
     auto Panel=[this](V At,C Hue,float Power,float Width,float Height)
     {
         auto* L=Make<URectLightComponent>(RootComponent);

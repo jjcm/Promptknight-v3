@@ -1,4 +1,5 @@
 #include "NightCartography.h"
+#include "NightBiomePaint.h"
 #include "NightPaving.h"
 #include "NightDestinations.h"
 #include "NightRules.h"
@@ -124,7 +125,7 @@ struct FSurvey
                 // Asphalt is measured as far as the painter may ask between two nodes, and no further.
                 Site.Paved=float(NightPaving::Stray(Q,1500.+1.5*Step));
                 Site.Wash=float(.5*(sin(Q.X*2.13e-4+2.3*sin(Q.Y*1.31e-4+.7))+sin(Q.Y*2.96e-4-1.9*sin(Q.X*1.86e-4))));
-                const FColor Ground=NightReach::Climate(Q).Paint.ToFColor(true);
+                const FColor Ground=NightBiomePaint::At(Q);
                 Site.Red=Ground.R/255.f;
                 Site.Green=Ground.G/255.f;
                 Site.Blue=Ground.B/255.f;

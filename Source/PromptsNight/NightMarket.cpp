@@ -2840,7 +2840,7 @@ static void Surround(const FBench& Face,const FMouth& Mouth,std::initializer_lis
 // The fire in such a mouth, from its Back to the Front of the wall. The back glows hottest low
 // down, embers are banked up against it, and two rows of coals lie on them with a few short
 // flames between. A deep one has a lining, black in front and as red behind as the back is.
-static void Embers(const FBench& Face,const FMouth& Mouth,double Back,double Front,int Coals,int Licks,float Heat)
+static void Embers(const FBench& Face,const FMouth& Mouth,double Back,double Front,int Coals,float Heat)
 {
     const FPaint Hot(0xff7a2c,.6f,0.f,1.1f*Heat),Dim(0xc23a20,.6f,0.f,.3f*Heat),Quick(0xffc25c,.5f,0.f,.3f+1.1f*Heat),Crust(0x2b1a1e,.95f);
     const double Tall=Mouth.Crown-Mouth.Low,Deep=Front-Back;
@@ -2849,7 +2849,7 @@ static void Embers(const FBench& Face,const FMouth& Mouth,double Back,double Fro
         const V Edge=Mouth.At(A,0.,Back);
         return V(Back,Edge.Y,FMath::Lerp(Mouth.Low,Edge.Z,T));
     };
-    auto Glow=[&](double A,double T){return Blend(Hot,Dim,float((Rear(A,T).Z-Mouth.Low)/Tall));};
+    auto Glow=[&](double A,double T){return Blend(Dim,Crust,FMath::Clamp(.33f+float((Rear(A,T).Z-Mouth.Low)/Tall),.33f,1.f));};
     Face.Sheet(FMouth::Cuts,1,Rear,Glow);
     if(Deep>6.)Face.Sheet(FMouth::Cuts,1,[&](double A,double T){return Mouth.At(A,0.,FMath::Lerp(Back,Front,T));},
         [&](double A,double T){return Blend(Tone(Glow(A,1.),.8f),Crust,float(.9*T));});
@@ -2868,23 +2868,11 @@ static void Embers(const FBench& Face,const FMouth& Mouth,double Back,double Fro
         const FPaint Top=J%3==1?Blend(Hot,Dim,.6f):Crust;
         Face.Spun(Seat,V(.3*Own,.4*cos(3.7*J),1.).GetSafeNormal(),6,{{-.5*R,.7*R,Quick},{.1*R,R,Blend(Hot,Top,.5f)},{.55*R,.66*R,Top},{.78*R,0.,Top}});
     }
-    for(int J=0;J<Licks;++J)
-    {
-        // The tallest stand in the middle, and each flicks over its own way. A flame is broad low
-        // down and drawn out to a point, and cools towards that and towards both edges.
-        const double Side=(2.*J+1.)/Licks-1.,Short=J%2?.76:1.,High=Tall*(.62-.24*Side*Side)*Short,Broad=.15*Mouth.Half*Short;
-        const V Foot=Bank(.5+.36*Side,J%2?.7:.45);
-        Face.Sheet(2,6,[&](double A,double T)
-        {
-            const double Across=2.*A-1.,Full=FMath::Pow(FMath::Max(0.,sin(UE_DOUBLE_PI*FMath::Pow(T,.55))),1.1);
-            return Foot+V(.5*Broad*Full*(1.-Across*Across),.17*High*T*sin(3.6*T+1.9*J)+Across*Broad*Full,High*T);
-        },[&](double A,double T){return Blend(Quick,Hot,float(FMath::Max(T,.7*FMath::Abs(2.*A-1.))));});
-    }
 }
 
 // A cook's range or a glassblower's furnace, without the slab on top. The mouth is cut out of
 // its front board, is as deep as a palm and has a brass moulding bent round it.
-static void Furnace(const FBench& Side,const FLook& L,double Up)
+static void Furnace(const FBench& Side,const FLook& L,double Up,const FShop& Shop)
 {
     constexpr double Front=41.,Back=28.;
     const double Lintel=Up-24.;
@@ -2903,7 +2891,10 @@ static void Furnace(const FBench& Side,const FLook& L,double Up)
     Fan(3,Key,2);
     Fan(2,Last,1);
     Side.Box(V(21,0,.5*Up-4),V(20,63,.5*Up-2),Coat,1|16|32);
-    Embers(Side,Mouth,Back,Front,9,5,1.f);
+    Embers(Side,Mouth,Back,Front,9,1.f);
+    Shop.Kit.Ignite(Shop.F.Stand,Side.At(V(37,0,21)),22.,1.08*(Lintel-Mouth.Low));
+    for(double S:{-1.,1.})
+        Shop.Kit.Ignite(Shop.F.Stand,Side.At(V(37,16.*S,21)),13.,.64*(Lintel-Mouth.Low));
     Side.Ledge(V(37.4,0,18.4),V(6.6,41,2),Slate);
     // The inner edge of the brass laps over the lining, so no dark line shows between them.
     Surround(Side,Mouth,{V(0,-.6,37.),V(0,-.1,42.2),V(0,2.7,43.2),V(0,4.9,42.3),V(0,5.9,40.)},Honey);
@@ -2911,11 +2902,11 @@ static void Furnace(const FBench& Side,const FLook& L,double Up)
 
 // The guild's own workplace below that display. It is waist high and solid to the
 // counter, and as the only loose furniture it breaks long before a wall does.
-static void Workbench(const FBench& Side,const FHall& H,const FLook& L)
+static void Workbench(const FBench& Side,const FHall& H,const FLook& L,const FShop& Shop)
 {
     const double Up=H.Counter();
     const bool Hearth=H.District==Cooks || H.District==Glassblowers;
-    if(Hearth)Furnace(Side,L,Up);
+    if(Hearth)Furnace(Side,L,Up,Shop);
     else Side.Box(V(21,0,.5*Up-4),V(20,63,.5*Up-2),Tone(L.Timber,1.25f),32);
     Side.Ledge(V(22,0,Up-3),V(22,66,3),Hearth?Slate:Brick);
     if(!Hearth)for(int J:{-1,0,1})
@@ -3084,7 +3075,7 @@ static void Arcade(const FShop& Shop)
         if(!Far)
         {
             TradeWall(Side,H,L);
-            Workbench(Shop.Wood(Shop.F.Stand).Facing(-S*.5*UE_DOUBLE_PI,V(0,S*Y0,0)),H,L);
+            Workbench(Shop.Wood(Shop.F.Stand).Facing(-S*.5*UE_DOUBLE_PI,V(0,S*Y0,0)),H,L,Shop);
             continue;
         }
         // Shelves over the loot side stay shallow, so a pickup always reads against plain wall.
@@ -5948,7 +5939,9 @@ void FMarket::Decorate(int District,V Square,double Spread,int N,double Angle)
             const double Way=Angle+K*Quarter;
             const FBench Oven{Carpentry,Square+Step(Way)*62.,Swivel(Way)};
             const GuildArt::FMouth Mouth{13.,101.,106.,114.5};
-            GuildArt::Embers(Oven,Mouth,1.2,4.2,5,3,1.9f);
+            GuildArt::Embers(Oven,Mouth,1.2,4.2,5,1.9f);
+            if(FApp::CanEverRender())
+                FNightBuild::FlameVolume(Island.SteamerFire,Oven.At(V(4.,0.,101.)),10.,17.);
             Oven.Ledge(V(1,0,99.1),V(5,19.4,2.3),Post);
             GuildArt::Surround(Oven,Mouth,{V(0,-.5,-1.),V(0,-.1,3.4),V(0,1.8,4.2),V(0,3.2,3.2),V(0,3.8,-4.)},Post);
         }

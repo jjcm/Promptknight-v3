@@ -2355,7 +2355,7 @@ struct FFrosthorn
     void Candle(int Id,V Foot,double Tall,double R,int Sides=6)
     {
         Spun(Id,Foot,V::UpVector,Sides,{{0.,R,Bone},{.86*Tall,.92*R,Bone},{Tall,.6*R,Bone},{Tall-1.,0.,Honey}});
-        Spun(Id,Foot+Lift(Tall),V::UpVector,Sides>6?7:5,{{0.,.24*R,Ember},{.9*R,.78*R,Flame},{1.8*R,.5*R,Flame},{3.2*R,0.,Flame}});
+        Kit.Ignite(Id,Kit.At(Foot+Lift(Tall-1.)),1.26*R,4.62*R);
     }
     // A hammered socket, hot pool of wax and a flame that bends with the draft.
     void Taper(int Id,V Base)
@@ -2373,9 +2373,7 @@ struct FFrosthorn
                 {Edge+Lift(15.+S*2.),.88},{Edge+Lift(14.+S*2.),0.}};
             Tube(Id,Drop,6,[&](int,const V&){return Wax;});
         }
-        const FKnot Light[]={{Base+Lift(19.8),.8},{Base+Lift(22.),2.1},{Base+Lift(25.),3.65},
-            {Base+Lift(28.),3.3},{Base+Lift(31.)+Lean,1.8},{Base+Lift(35.)+Lean*1.5,.82},{Base+Lift(38.)+Lean*3.,0.}};
-        Tube(Id,Light,10,[](int J,const V&){return J<2?Ember:J==6?Amber:Flame;});
+        Kit.Ignite(Id,Kit.At(Base+Lift(19.5)),5.8,24.);
     }
     // An iron wheel of candles on one long rod. Its spokes meet in a hub, and a knuckle on the
     // rod gathers the stays.
@@ -2946,34 +2944,10 @@ struct FFrosthorn
     void Fire(int Id,V Bed,double R,double Tall,int Tongues,double Glow)
     {
         if(!Ornate)return;
-        Spun(Id,Bed,V::UpVector,InHall?36:12,{{-4.,R,Ember},{4.,.8*R,Ember},{7.,.48*R,Flame},{8.5,0.,Flame}});
-        for(int N=0;N<Tongues;++N)
-        {
-            const double A=N*2.39996,Share=double(N)/Tongues,Off=N?R*(.2+.5*Share):0.;
-            const double High=Tall*(N?.78-.42*Share+Frost.FRandRange(-.06f,.1f):1.);
-            const V Root=Bed+Compass(A)*Off+Lift(5.),Bend=Compass(A+1.3)*(Tall*.08);
-            if(InHall)
-            {
-                FKnot Tongue[17];
-                for(int J=0;J<=16;++J)
-                {
-                    const double T=J/16.,Curl=sin(4.3*T+Share)*T;
-                    const double Body=(.75+1.65*sin(2.75*T))*FMath::Pow(1.-T,1.28);
-                    Tongue[J]={Root+Bend*(sin(3.*T)+Curl)+Compass(A)*(12.*T*T)+Lift(T*High),R*(N?.13:.2)*Body};
-                }
-                Tube(Id,Tongue,14,[&](int J,const V& D)
-                {
-                    const double Core=FMath::Clamp(.14+J*.095+.16*(D|Compass(A)),0.,1.);
-                    return Mix(Ember,Flame,Core);
-                },.084);
-                continue;
-            }
-            constexpr double Up[]={0.,.16,.36,.6,.82,1.},Full[]={.72,1.3,1.1,.66,.27,0.};
-            FKnot Line[6];
-            for(int J=0;J<6;++J)Line[J]={Root+Bend*sin(3.*Up[J])+Lift(High*Up[J]),R*(N?.13:.2)*Full[J]};
-            Tube(Id,Line,6,[&](int J,const V&){return Mix(Ember,Flame,FMath::Min(1.,1.6*Up[J]));});
-        }
-        Kit.Kindle(Id,Kit.At(Bed+Lift(Tall*.5)),Glow,0xff8a34);
+        Spun(Id,Bed,V::UpVector,InHall?36:12,{{-4.,R,Mix(Iron,Ember,.18)},{4.,.8*R,Mix(Iron,Ember,.48)},{6.,.48*R,Mix(Iron,Ember,.68)},{7.,0.,Mix(Iron,Ember,.44)}});
+        // Leave the decorative stream for the rest of this hall unchanged.
+        for(int N=1;N<Tongues;++N)Frost.FRand();
+        Kit.Ignite(Id,Kit.At(Bed+Lift(3.)),1.16*R,Tall*1.23,Glow,Kit.At(Bed+Lift(Tall*.5)));
     }
     // A smoke hood assembled from twelve overlapping sheets of beaten copper.
     // Each has its own heat colour, from the glow inside the rolled lip to

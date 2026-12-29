@@ -31,11 +31,15 @@ case "${1:-shipping}" in
   shipping|development)
     configuration=Shipping
     stage="$PWD/Saved/StagedBuilds"
+    guard=()
     if [[ ${1:-} == development ]]; then
       configuration=Development
       stage="$PWD/Saved/Development"
+      # Replacing a mounted pak while the remote QA game loads it can crash
+      # the reader. Lock the stable project directory, never the replaced tree.
+      guard=(flock --exclusive --nonblock --close -E 75 "$PWD")
     fi
-    exec "$ue/Build/BatchFiles/RunUAT.sh" BuildCookRun \
+    exec "${guard[@]}" "$ue/Build/BatchFiles/RunUAT.sh" BuildCookRun \
         -project="$PWD/PromptsNight.uproject" -noP4 -platform=Linux -clientconfig="$configuration" -stagingdirectory="$stage" \
         -map=/Engine/Maps/Entry -build -cook -stage -pak -iostore -compressed \
         -nodebuginfo -nobootstrapexe -unattended -ubtargs="-MaxParallelActions=$jobs" \

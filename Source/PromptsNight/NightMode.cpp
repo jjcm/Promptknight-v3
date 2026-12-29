@@ -1,5 +1,6 @@
 #include "NightMode.h"
 #include "NightDiagnostics.h"
+#include "NightFormation.h"
 #include "NightToken.h"
 #include "NightProfiling.h"
 #if !UE_BUILD_SHIPPING
@@ -27,6 +28,47 @@ CSV_DEFINE_CATEGORY(PromptKnight,true);
 #include "GameFramework/CharacterMovementComponent.h"
 #include "SocketSubsystem.h"
 #include "IPAddress.h"
+
+#if !UE_BUILD_SHIPPING
+#include "EngineUtils.h"
+#include "Misc/FileHelper.h"
+
+namespace
+{
+    // Capture only the host's public spatial layout. No account data, skin
+    // prompts or random player IDs. Compare immediate and sliced placement.
+    void CheckPlacement(const ANightMode& Host)
+    {
+        const auto* Args=FCommandLine::Get();
+        if(!FParse::Param(Args,TEXT("NightProofFormation")) || !FParse::Param(Args,TEXT("NightSandbox")) ||
+           Host.GetNetMode()!=NM_Standalone)return;
+        FString Label;
+        if(!FParse::Value(Args,TEXT("NightOut="),Label) || !UWardrobe::IsKey(Label))return;
+        FString Table=TEXT("actor,index,x,y,z,pitch,yaw,roll,kind,variant,extra\n");
+        auto Record=[&](const AActor& Object,const TCHAR* Group,int I,int Kind,int Variant,int Extra)
+        {
+            const auto P=Object.GetActorLocation();
+            const auto R=Object.GetActorRotation();
+            Table+=FString::Printf(TEXT("%s,%d,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%d,%d,%d\n"),
+                                    Group,I,P.X,P.Y,P.Z,R.Pitch,R.Yaw,R.Roll,Kind,Variant,Extra);
+        };
+        int N=0;
+        for(const auto& C:Host.Chests)Record(*C,TEXT("chest"),N++,C->Socket,C->IsLegendary(),C->Locked);
+        N=0;
+        for(const auto& B:Host.Motors)Record(*B,TEXT("motor"),N++,B->Seats(),B->Livery,B->Special());
+        N=0;
+        for(const auto& A:Host.Ambulances)Record(*A,TEXT("clinic"),N++,0,0,0);
+        N=0;
+        for(const auto& F:Host.Fighters)Record(*F,TEXT("start"),N++,F->Bot,0,0);
+        N=0;
+        for(TActorIterator<ANightEvent> It(Host.GetWorld());It;++It)
+            Record(**It,TEXT("event"),N++,int(It->Kind),It->Number,It->HP);
+        const auto Path=FPaths::ProjectSavedDir()/(Label+TEXT("-placement.csv"));
+        if(!FFileHelper::SaveStringToFile(Table,*Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+            UE_LOG(LogTemp,Error,TEXT("Could not write match placement"));
+    }
+}
+#endif
 
 ANightMode::ANightMode()
 {
@@ -314,7 +356,7 @@ void ANightMode::Start(ANightPilot* Host,bool Training)
     Match->Match=Reserved?Net->MatchId:FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
     Match->Field=Count;
     Match->Alive=Match->Field;
-    if(Match->Island && Match->Island->Ready())FormUp();
+    Formation=MakeShared<FNightFormation>(Match->Seed);
     Match->Started=NightRules::Now(GetWorld());
     Match->BattleStart=Match->Started+12;
     Match->ForceNetUpdate();
@@ -342,12 +384,153 @@ ANightSupply* ANightMode::Supply(FVector At,int Index,const FNightSlot* Recovere
     }
     return Loot;
 }
-// Park the actual cast and loot in their starting positions. No possession,
-// physics or trial reservation until all players have seen a complete frame.
+// Spawn in seed order, including all visibility/overlap tests. Spend only
+// a small part of this frame on placement since new scene components also
+// have deferred work at the end of the same frame. Only the server plans.
 void ANightMode::FormUp()
 {
-    auto* Land=Match->Prepare();
-    Land->Show(true);
+    NIGHT_TIMED_SCOPE(FormUp);
+    auto& Plan=*Formation;
+    const double Until=FPlatformTime::Seconds()+.0035;
+#if !UE_BUILD_SHIPPING
+    static const bool Immediate=FParse::Param(FCommandLine::Get(),TEXT("NightSingleFormation"));
+#else
+    constexpr bool Immediate=false;
+#endif
+    using EStep=FNightFormation::EStep;
+    ANightIsland& Land=*Match->Island;
+    do
+    {
+        ++Plan.Completed;
+        switch(Plan.Step)
+        {
+            case EStep::Survey:
+            {
+                NIGHT_TIMED_SCOPE(PlanStarts);
+                Land.Show(true);
+                PlanStarts(Plan,Land);
+                // Gameplay loot stays sealed until a player opens a chest.
+                check(Items.IsEmpty());
+                Plan.Sockets=ANightChest::Choose(Land.Architecture.Rooms,Match->Seed);
+                Plan.Step=EStep::Chests;
+                break;
+            }
+            case EStep::Chests:
+            {
+                NIGHT_TIMED_SCOPE(PlaceChests);
+                const int Stop=FMath::Min(Plan.NextChest+32,Plan.Sockets.Num());
+                while(Plan.NextChest<Stop)
+                    if(auto* Chest=ANightChest::SpawnRoom(Land,Plan.Sockets[Plan.NextChest++],Match->Seed))
+                        Chests.Add(Chest);
+                if(Plan.NextChest==Plan.Sockets.Num())
+                {
+                    UE_LOG(LogTemp,Display,TEXT("Night stocked %d of %d rooms"),Chests.Num(),Land.Architecture.Rooms.Num());
+                    Plan.Step=EStep::Cars;
+                }
+                break;
+            }
+            case EStep::Cars:
+            {
+                NIGHT_TIMED_SCOPE(ParkCars);
+                ANightBuggy::ParkCoast(*this,Land,Plan.NextCoast++,Plan.Parking);
+                if(Plan.NextCoast==8)Plan.Step=EStep::Clinics;
+                break;
+            }
+            case EStep::Clinics:
+            {
+                NIGHT_TIMED_SCOPE(ParkClinics);
+                if(Match->Practice || ANightAmbulance::ParkNext(*this,Land,Plan))Plan.Step=EStep::Fighters;
+                break;
+            }
+            case EStep::Fighters:
+            {
+                NIGHT_TIMED_SCOPE(PlaceFighters);
+                PlaceFighters(Plan);
+                NightBots::Form(*this);
+                Plan.Step=EStep::Railway;
+                break;
+            }
+            case EStep::Railway:
+            {
+                NIGHT_TIMED_SCOPE(PlaceStations);
+                if(NightExcursion::Railroad(*this,Plan.NextTrain))Plan.Step=EStep::Convoy;
+                break;
+            }
+            case EStep::Convoy:
+            {
+                NIGHT_TIMED_SCOPE(PlaceConvoy);
+                NightExcursion::Caravan(*this,Plan.Cargo);
+                Plan.Step=EStep::Shops;
+                break;
+            }
+            case EStep::Shops:
+            {
+                NIGHT_TIMED_SCOPE(PlaceShops);
+                if(NightExcursion::Towns(*this,Plan))Plan.Step=EStep::Bridges;
+                break;
+            }
+            case EStep::Bridges:
+            {
+                NIGHT_TIMED_SCOPE(PlaceBridges);
+                if(NightExcursion::Bridges(*this,Plan))Plan.Step=EStep::Caves;
+                break;
+            }
+            case EStep::Caves:
+            {
+                NIGHT_TIMED_SCOPE(PlaceCaves);
+                if(NightExcursion::Caverns(*this,Plan))Plan.Step=EStep::Finish;
+                break;
+            }
+            case EStep::Finish:
+            {
+                NIGHT_TIMED_SCOPE(PlaceDrops);
+                // Test landing sites against the final island, including cavern roofs.
+                NightExcursion::Airdrops(*this,Plan.Cargo);
+                if(Match->Practice)Land.PreparePractice(ReturnFort);
+                NightBots::IndexSignals(*this);
+#if !UE_BUILD_SHIPPING
+                CheckPlacement(*this);
+#endif
+                Formation.Reset();
+                return;
+            }
+        }
+    }while(Immediate || FPlatformTime::Seconds()<Until);
+}
+
+void ANightMode::PlanStarts(FNightFormation& Plan,ANightIsland& Land)
+{
+    const double Theta=Heading;
+    const auto& Districts=NightDestinations::Districts();
+    auto& Airfields=Plan.Airfields;
+    Airfields=NightDestinations::Flights(Match->Seed,Match->Field==NightRules::SoloSize);
+    auto& Spots=Plan.Spots;
+    Spots.Reserve(Match->Field);
+    // Alternate launch corridors so every human has a choice of unoccupied
+    // ground or the nearest landmark, with a nearby source of supplies.
+    for(int I=0;I<Match->Field;++I)
+    {
+        const double A=Theta+2.*PI*((I*7)%Match->Field)/Match->Field;
+        // Spread players evenly across drop sites. A flight has enough
+        // reach to peel off toward a satellite house or a quieter farm.
+        const int Sector=Airfields[I%Airfields.Num()];
+        const FVector2D Center=Districts[Sector].At;
+        const double R=Random.FRandRange(5730,11500);
+        // A full solo field has five or six gliders around each district.
+        // Evenly space each group around its own centre. Simple slot
+        // multiplication would put the fourth and fifth arrivals together.
+        const int InGroup=1+(Match->Field-1-I%Airfields.Num())/Airfields.Num();
+        const double Wing=2.*PI*(I/Airfields.Num())/InGroup;
+        const double Dir=(Match->Field==NightRules::SoloSize?Theta+Wing:A)+Sector*1.914;
+        FVector Spot=Land.SafeAt(Center+FVector2D(cos(Dir),sin(Dir))*R,155,Random);
+        Spots.Add(Spot);
+    }
+}
+
+// No possession, physics or trial reservation until all players have seen
+// the complete cast. Keep each fighter's seed and the squad order stable.
+void ANightMode::PlaceFighters(FNightFormation& Plan)
+{
     static const TCHAR* const Rivals[]={
         TEXT("Taffy"),TEXT("Matcha"),TEXT("Ghost Crab"),TEXT("Skipper"),TEXT("Reverb"),TEXT("Roux"),
         TEXT("Fig"),TEXT("Marble"),TEXT("Lo-Fi"),TEXT("Lucky Calico"),TEXT("Gale"),TEXT("Yuzu"),
@@ -370,39 +553,14 @@ void ANightMode::FormUp()
         TEXT("Peach Jam"),TEXT("Acorn"),TEXT("Bowtie"),TEXT("Whistler"),TEXT("Twig"),
         TEXT("Lilac"),TEXT("Nectar"),TEXT("Sprout")};
     static_assert(UE_ARRAY_COUNT(Rivals)>=NightRules::SoloSize);
-    const double Theta=Heading;
     const int Offset=RivalOffset;
     const auto& Districts=NightDestinations::Districts();
-    const auto Airfields=NightDestinations::Flights(Match->Seed,Match->Field==NightRules::SoloSize);
-    TArray<FVector> Spots;
-    // Alternate launch corridors so every human has a choice of unoccupied
-    // ground or the nearest landmark, with a nearby source of supplies.
-    for(int I=0;I<Match->Field;++I)
-    {
-        const double A=Theta+2.*PI*((I*7)%Match->Field)/Match->Field;
-        // Spread players evenly across drop sites. A flight has enough
-        // reach to peel off toward a satellite house or a quieter farm.
-        const int Sector=Airfields[I%Airfields.Num()];
-        const FVector2D Center=Districts[Sector].At;
-        const double R=Random.FRandRange(5730,11500);
-        // A full solo field has five or six gliders around each district.
-        // Evenly space each group around its own centre. Simple slot
-        // multiplication would put the fourth and fifth arrivals together.
-        const int InGroup=1+(Match->Field-1-I%Airfields.Num())/Airfields.Num();
-        const double Wing=2.*PI*(I/Airfields.Num())/InGroup;
-        const double Dir=(Match->Field==NightRules::SoloSize?Theta+Wing:A)+Sector*1.914;
-        FVector Spot=Land->SafeAt(Center+FVector2D(cos(Dir),sin(Dir))*R,155,Random);
-        Spots.Add(Spot);
-    }
-    // Gameplay loot is sealed. The two prizes are created only by the
-    // authority when somebody opens a rolled socket.
-    check(Items.IsEmpty());
-    ANightChest::Place(*this,*Land,Match->Seed);
-    ANightBuggy::Park(*this,*Land);
-    if(!Match->Practice)ANightAmbulance::Park(*this,*Land);
+    const auto& Airfields=Plan.Airfields;
+    auto& Spots=Plan.Spots;
 #if !UE_BUILD_SHIPPING
     if(Match->TestingRooms())
     {
+        auto* Land=Match->Island.Get();
         const int Room=Match->SelectLoft(*Land);
         if(Land->Architecture.Rooms.IsValidIndex(Room))
             for(int I=0;I<Pilots.Num();++I)
@@ -443,10 +601,8 @@ void ANightMode::FormUp()
                 F->PursuedBy=Pilots[Challenger]->User;
         }
     }
-    NightBots::Form(*this);
-    NightEvents::Place(*this);
-    NightBots::IndexSignals(*this);
 }
+
 void ANightMode::Drop()
 {
     if(Fighters.Num()!=Match->Field || Pilots.Num()>Fighters.Num())return;
@@ -739,6 +895,8 @@ void ANightMode::Leave(ANightPilot* P)
 }
 void ANightMode::ClearIsland()
 {
+    Formation.Reset();
+    Match->EventSurfaces.Reset();
     NightEvents::Clear(GetWorld());
     BotSignals.Reset();
     Rounds.Reset();
@@ -809,10 +967,12 @@ void ANightMode::Tick(float Dt)
             if(Match->UntilLaunch()<=0)Drop();
             return;
         }
-        if(Fighters.IsEmpty() && Match->Island && Match->Island->Ready())FormUp();
-        bool ReadyNow=Fighters.Num()==Match->Field;
+        if(Formation && Match->Island && Match->Island->Ready())FormUp();
+        bool ReadyNow=!Formation && !Match->EventSurfaces && Fighters.Num()==Match->Field;
         const float TerrainProgress=FNightBoarding::Land(*Match);
         double Progress=TerrainProgress+Fighters.Num();
+        // Partial placement counts as forward progress even on slower hosts.
+        Progress+=Formation?1.-1./(1.+Formation->Completed):1.;
         for(const auto& F:Fighters)
         {
             if(!IsValid(F))ReadyNow=false;

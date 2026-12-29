@@ -2,6 +2,7 @@
 #include "NightAtlas.h"
 #include "NightCourt.h"
 #include "NightIsland.h"
+#include "NightDrifts.h"
 #include "NightRules.h"
 #include "NightTile.h"
 #include "ReefGeometry.h"
@@ -170,6 +171,15 @@ struct FGround
         Share[Sand]=Rest-Icy+Green*Shore;
         Share[Turf]=Green*(1.-Shore)+Icy-Share[Snow]-Share[Salt];
 
+        // Windblown patches reach grass well below the snow line. Keep
+        // tread, footsteps and wheel spray on the same powder as Lawn.
+        const double Bank=NightDrifts::Depth(At.X,At.Y);
+        const double Cover=FMath::SmoothStep(2.,9.,Bank);
+        if(Cover>0.)
+        {
+            for(double& Weight:Share)Weight*=1.-Cover;
+            Share[Snow]+=Cover;
+        }
         const double Soft=Share[Turf]+.6*Share[Path];
         Litter=W[3]*Soft;
         Petals=W[2]*Soft;
@@ -177,6 +187,11 @@ struct FGround
         Damp=1.-FMath::SmoothStep(5.,40.,Floor);
         const float Shade=float(FMath::Clamp(.969+.53*(Upright-.93),.68,1.)),Wet=float(Damp);
         Tone=C(Hue.R*Shade*(1.f-.30f*Wet),Hue.G*Shade*(1.f-.24f*Wet),Hue.B*Shade*(1.f-.14f*Wet));
+        if(Cover>0.)
+        {
+            const C PowderHue=FMath::Lerp(C(.23f,.39f,.61f),C(.85f,.92f,1.f),float(FMath::SmoothStep(6.,22.,Bank)));
+            Tone=FMath::Lerp(Tone,PowderHue*Shade,float(Cover));
+        }
         Soil=Pigment*(.3f*Shade);
     }
     FTake Take() const
@@ -255,7 +270,7 @@ struct FStance
     {
         const V Arm=Lean(Sole);
         const double X=Foot.X+Arm.X,Y=Foot.Y+Arm.Y;
-        return V(X,Y,NightReach::Height(X,Y)+Above);
+        return V(X,Y,ANightIsland::Height(X,Y)+Above);
     }
     // The way back, for a level direction in the world.
     XY Local(XY Plan) const
@@ -462,7 +477,7 @@ public:
     {
         if(!Canvas.IsValid())return false;
         const XY Spot(Step.At);
-        const double Floor=NightReach::Height(Spot.X,Spot.Y);
+        const double Floor=ANightIsland::Height(Spot.X,Spot.Y);
         const bool Wet=Floor<Waterline,Wing=Step.Form==EForm::Wing;
         if(Floor<-110.)return false;
         const double Run=FMath::SmoothStep(150.,480.,Step.Speed);
@@ -519,7 +534,7 @@ public:
     {
         auto* Mesh=Canvas.Get();
         if(!Mesh)return;
-        const double Floor=NightReach::Height(At.X,At.Y);
+        const double Floor=ANightIsland::Height(At.X,At.Y);
         if(Floor<3. || FMath::Abs(At.Z-Floor)>18.)return;
         FHitResult Hit;
         const FCollisionObjectQueryParams Fixed(ECC_WorldStatic);
@@ -597,8 +612,8 @@ private:
         const double X=Step.At.X,Y=Step.At.Y;
         constexpr double Probe=9.;
         Pose.Foot=V(X,Y,Floor);
-        Pose.Up=V(NightReach::Height(X-Probe,Y)-NightReach::Height(X+Probe,Y),
-                  NightReach::Height(X,Y-Probe)-NightReach::Height(X,Y+Probe),2.*Probe).GetSafeNormal();
+        Pose.Up=V(ANightIsland::Height(X-Probe,Y)-ANightIsland::Height(X+Probe,Y),
+                  ANightIsland::Height(X,Y-Probe)-ANightIsland::Height(X,Y+Probe),2.*Probe).GetSafeNormal();
         if(Pose.Up.Z<.62)return false;
         // The caller may give the height of the body for a foot half a stride away.
         if(FMath::Abs(Step.At.Z-Floor)>14.+45.*XY(Pose.Up).Size()/Pose.Up.Z)return false;
@@ -616,7 +631,7 @@ private:
         for(XY End:{XY(Sole.Front,0.),XY(-Sole.Back,0.),XY(0.,Sole.Broad),XY(0.,-Sole.Broad)})
         {
             const V Arm=Pose.Lean(End*Pose.Scale);
-            Bend=FMath::Max(Bend,FMath::Abs(NightReach::Height(X+Arm.X,Y+Arm.Y)-Floor-Arm.Z));
+            Bend=FMath::Max(Bend,FMath::Abs(ANightIsland::Height(X+Arm.X,Y+Arm.Y)-Floor-Arm.Z));
         }
         if(Bend>4.)return false;
         Pose.Lift=.6+.4*FMath::Min(Bend,3.);
@@ -644,7 +659,7 @@ private:
             const FNightPanel& Panel=Isle.Architecture.Panels[Slab.Panel];
             auto* Model=Panel.Model.Get();
             const auto* Part=Model?Model->GetProcMeshSection(Panel.Section):nullptr;
-            if(Part && Covers(Panel,*Part,V(At.X,At.Y,NightReach::Height(At.X,At.Y))))return true;
+            if(Part && Covers(Panel,*Part,V(At.X,At.Y,ANightIsland::Height(At.X,At.Y))))return true;
         }
         return false;
     }
@@ -1010,7 +1025,7 @@ private:
                     const double Slid=1.-FMath::Exp(-7.*Age),U=FMath::Min(1.,Age/Bit.Air);
                     At.X+=Bit.Slide.X*Slid;
                     At.Y+=Bit.Slide.Y*Slid;
-                    At.Z=NightReach::Height(At.X,At.Y)+.1+4.*Bit.Hop*U*(1.-U);
+                    At.Z=ANightIsland::Height(At.X,At.Y)+.1+4.*Bit.Hop*U*(1.-U);
                     Yaw+=Bit.Spin*Slid;
                     Tilt+=.8*FMath::Sin(UE_DOUBLE_PI*U);
                 }
@@ -1093,7 +1108,7 @@ FFooting Underfoot(const FVector& Point,const FHitResult& Support)
             return Result;
         }
     }
-    const double Floor=NightReach::Height(Point.X,Point.Y);
+    const double Floor=ANightIsland::Height(Point.X,Point.Y);
     // An unbreakable pier or bridge is still hard ground.
     if(Point.Z>Floor+32.)
     {

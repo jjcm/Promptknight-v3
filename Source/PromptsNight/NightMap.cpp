@@ -1,4 +1,5 @@
 #include "NightCartography.h"
+#include "NightProfiling.h"
 #include "NightDestinations.h"
 #include "NightPilot.h"
 #include "NightBook.h"
@@ -185,6 +186,7 @@ static FLoupe Loupe;
 
 UTexture2D* ANightHUD::Atlas()
 {
+    NIGHT_TIMED_SCOPE(MapAtlas);
     using namespace Ink::Cartography;
     if(!FApp::CanEverRender())return nullptr;
     if(Press.Owner!=this)
@@ -905,13 +907,14 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
             return;
         }
         Sign(Storm,X+18,Bottom+52,24,TideHue);
-        Sign(People,X+110,Bottom+52,22,Sea);
+        // Leave room for the full solo field between the clock and the crosshair.
+        Sign(People,X+101,Bottom+52,22,Sea);
         Sign(Target,X+167,Bottom+52,21,Red);
         Text(TEXT("N"),X+.5*W,Y+4.5,15,Paper,Tall,Center);
         Text(AreaName.ToUpper(),X+W*.5,Bottom+10,21,Paper,Tall,Center,W+18,2);
-        Text(NightRules::Clock(Zone.Left),X+36,Bottom+52,20,Paper,Bold,Left,52);
-        Text(FString::FromInt(State.Alive),X+126,Bottom+52,20,Paper);
-        Text(FString::FromInt(Who->Takedowns),X+182,Bottom+52,20,Paper);
+        Text(NightRules::Clock(Zone.Left),X+36,Bottom+52,20,Paper,Bold,Left,47);
+        Text(FString::FromInt(State.Alive),X+117,Bottom+52,20,Paper,Bold,Left,34);
+        Text(FString::FromInt(Who->Takedowns),X+182,Bottom+52,20,Paper,Bold,Left,24);
         // The next circle is often off this chart, so say how far there is to
         // run and how long that takes.
         if(Need>0)Text(FString(Zone.NextRadius>0?TEXT("NEXT ZONE   "):TEXT("CENTER   "))+Metres(Need)+TEXT("   ")+Jog(Need),X+W*.5,Bottom+89,19,Hurry,Tall,Center,W+18,2);

@@ -1,0 +1,223 @@
+{
+  "views": {
+    "runs": [
+      "tn079bu",
+      "tn079bv",
+      "tn079bw",
+      "tn079bx"
+    ],
+    "settings": [
+      1,
+      0,
+      0,
+      1
+    ],
+    "count": 16,
+    "width": 1600,
+    "height": 900,
+    "rgb_mae_255": {
+      "toggle": 0.0017464,
+      "repeat": 0.0019224
+    },
+    "views": [
+      {
+        "view": "PlazaRoof",
+        "toggle": 0.010954861111111111,
+        "repeat": 0.010498611111111111
+      },
+      {
+        "view": "LanternRoad",
+        "toggle": 0.0015130787037037035,
+        "repeat": 0.003313310185185185
+      },
+      {
+        "view": "H274a0f0000",
+        "toggle": 0.0,
+        "repeat": 0.0
+      },
+      {
+        "view": "H550a1f0000",
+        "toggle": 0.0,
+        "repeat": 0.0
+      },
+      {
+        "view": "H1082a1f0000",
+        "toggle": 0.0,
+        "repeat": 0.0
+      },
+      {
+        "view": "H7233a0f0000",
+        "toggle": 0.0,
+        "repeat": 0.0
+      },
+      {
+        "view": "H8345a0f0000",
+        "toggle": 0.0,
+        "repeat": 0.0
+      },
+      {
+        "view": "a47_0gate",
+        "toggle": 0.0009133101851851852,
+        "repeat": 0.0008947916666666667
+      },
+      {
+        "view": "a47_0front",
+        "toggle": 0.0024113425925925925,
+        "repeat": 0.0021020833333333334
+      },
+      {
+        "view": "a56_0trail",
+        "toggle": 0.0,
+        "repeat": 0.0
+      },
+      {
+        "view": "a56_0front",
+        "toggle": 4.201388888888889e-05,
+        "repeat": 4.756944444444444e-05
+      },
+      {
+        "view": "PaintLowRemnants",
+        "toggle": 0.006330902777777777,
+        "repeat": 0.0074126157407407404
+      },
+      {
+        "view": "PaintLowDrifts",
+        "toggle": 0.005490046296296297,
+        "repeat": 0.006205324074074074
+      },
+      {
+        "view": "OuterBay",
+        "toggle": 0.0,
+        "repeat": 0.0
+      },
+      {
+        "view": "TideLine",
+        "toggle": 0.0002849537037037037,
+        "repeat": 0.00028240740740740743
+      },
+      {
+        "view": "BayWatch",
+        "toggle": 1.6203703703703703e-06,
+        "repeat": 9.259259259259259e-07
+      }
+    ]
+  },
+  "traces": [
+    {
+      "run": "tn079cg",
+      "frames": 600,
+      "tail_excluded": 16,
+      "volume": 1,
+      "export_sha256": "5722399035493da6c447390ed1804a8e4f00d2fc1dc0187eabc2e3ab0838cedc",
+      "interleaved_warning": true,
+      "collapsed_events": {
+        "PrePass %s %s": 2,
+        "RenderVelocities(%s)": 2
+      },
+      "p50_p95_p99_ms": {
+        "Frame - %d": [
+          9.3335,
+          9.9789,
+          10.1346
+        ],
+        "PrePass %s %s": [
+          0.2242,
+          0.2827,
+          0.3178
+        ],
+        "RenderVelocities(%s)": [
+          1.2789,
+          1.5626,
+          1.7914
+        ],
+        "BasePass": [
+          1.6572,
+          1.74,
+          1.7852
+        ],
+        "ShadowDepths": [
+          0.881,
+          0.9529,
+          0.9714
+        ],
+        "LightCompositionTasks_PreLighting": [
+          0.487,
+          0.4943,
+          0.4967
+        ],
+        "RenderDeferredLighting": [
+          2.3427,
+          2.3761,
+          2.3842
+        ],
+        "TranslucencyLightingVolume": [
+          0.6308,
+          0.6368,
+          0.6407
+        ],
+        "PostProcessing": [
+          1.0212,
+          1.0366,
+          1.0399
+        ]
+      }
+    },
+    {
+      "run": "tn079ch",
+      "frames": 600,
+      "tail_excluded": 16,
+      "volume": 0,
+      "export_sha256": "7c956ce2c3bcf256888a747fd84edb6098e7e569c223136977f27fdd4fa0d438",
+      "interleaved_warning": true,
+      "collapsed_events": {
+        "PrePass %s %s": 4,
+        "RenderVelocities(%s)": 4,
+        "BasePass": 2,
+        "ShadowDepths": 2
+      },
+      "p50_p95_p99_ms": {
+        "Frame - %d": [
+          8.612,
+          9.2052,
+          9.3843
+        ],
+        "PrePass %s %s": [
+          0.2281,
+          0.2845,
+          0.301
+        ],
+        "RenderVelocities(%s)": [
+          1.2654,
+          1.5454,
+          1.7065
+        ],
+        "BasePass": [
+          1.6784,
+          1.7642,
+          1.795
+        ],
+        "ShadowDepths": [
+          0.8804,
+          0.9539,
+          0.9701
+        ],
+        "LightCompositionTasks_PreLighting": [
+          0.4872,
+          0.4935,
+          0.4955
+        ],
+        "RenderDeferredLighting": [
+          1.6503,
+          1.6813,
+          1.6929
+        ],
+        "TranslucencyLightingVolume": null,
+        "PostProcessing": [
+          1.0248,
+          1.0397,
+          1.0429
+        ]
+      }
+    }
+  ]
+}

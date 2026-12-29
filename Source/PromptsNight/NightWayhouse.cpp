@@ -1081,19 +1081,9 @@ struct FCamp
                              Tint(Rock,(J?1.:.62)*(1.+.16*U))};
             });
         }
-        Fire.Thrown(V::ZeroVector,{{50,7,Flame},{0,12,Candle}},10);
-        for(int K=0;K<4;++K)
-        {
-            // Every tongue swells over its foot, and leans round the fire as it thins out.
-            const double A=Quarter*K+.4,Tall=K%2?38.:55.;
-            const V Seat(cos(A)*19,sin(A)*19,8);
-            Fire.Loft(2,5,ShutTip,[&](int J,int N)
-            {
-                if(J==2)return FKnot{Seat+V(-sin(A)*8,cos(A)*8,Tall),Flame};
-                const double B=Tau*N/5.,R=J?13.5:10.5;
-                return FKnot{Seat+V(cos(B)*R,sin(B)*R,J?Tall*.3:0.),K%2 && J?Flame:Candle};
-            });
-        }
+        Fire.Thrown(V::ZeroVector,{{50,7,Glaze(0x631f22,.83f,0.f,.36f)},{0,12,Glaze(0xf3420e,.74f,0.f,1.21f)}},10);
+        Kit.Coals(Fire.Id,Fire.World(V(0,0,9)),49.,true);
+        Kit.Ignite(Fire.Id,Fire.World(V(0,0,9)),43.,71.,21.);
         Fire.Block(V(0,0,9),V(62,62,13));
 
         const FStand S=Raise(Part::Timber,P,170);

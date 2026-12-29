@@ -5,12 +5,14 @@
 #include "NightEvents.generated.h"
 
 class ANightFighter;
+struct FNightFormation;
 class ANightMode;
 class ANightChest;
 class ANightState;
 class ANightIsland;
 class UBoxComponent;
 class UProceduralMeshComponent;
+class UNightFacade;
 namespace Reef {struct FReefMesh;}
 
 UENUM()
@@ -21,9 +23,9 @@ enum class ENightEvent : uint8
 
 namespace NightEvents
 {
-    void Place(ANightMode& Host);
     void Clear(UWorld* World);
-    void Rails(ANightIsland& Island);
+    // Lay one 130 m sector. The island stays closed until all are in.
+    bool Rails(ANightIsland& Island,int& Next);
     bool Locomotive(UWorld* World,FVector& Position,float& SpeedCm);
     FTransform TrainPose(int32 Seed,double T,int Index,float* Speed=nullptr);
     void Chart(TArray<FVector2D>& Path,TArray<FVector2D>& Stops);
@@ -68,6 +70,7 @@ public:
     UBoxComponent* Block(FVector Center,FVector Half,FQuat Turn=FQuat::Identity,USceneComponent* Parent=nullptr);
     UProceduralMeshComponent* Draw(const Reef::FReefMesh& Mesh,const TCHAR* Finish=TEXT("Enamel"),USceneComponent* Parent=nullptr);
     void Relief(Reef::FReefMesh& Mesh);
+    UNightFacade* NewReliefMesh();
     void Stow(ANightMode& Host,FVector Pad,bool Attach=true);
     void Fit();
     void Coach();
@@ -94,10 +97,11 @@ private:
 
 namespace NightExcursion
 {
-    void Railroad(ANightMode& Host);
+    bool Railroad(ANightMode& Host,int& Next);
     void Caravan(ANightMode& Host,FRandomStream& Random);
     void Airdrops(ANightMode& Host,FRandomStream& Random);
-    void Towns(ANightMode& Host);
-    void Caverns(ANightMode& Host);
+    bool Towns(ANightMode& Host,FNightFormation& Plan);
+    bool Bridges(ANightMode& Host,FNightFormation& Plan);
+    bool Caverns(ANightMode& Host,FNightFormation& Plan);
     FVector Convoy(double Distance,FVector& Aim);
 }

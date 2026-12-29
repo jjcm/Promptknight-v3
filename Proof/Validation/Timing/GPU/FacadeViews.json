@@ -1,0 +1,138 @@
+[
+  {
+    "platform": "linux",
+    "before": "tn079xl41a",
+    "after": "tn079xl41b",
+    "comparisons": 24,
+    "width": 1600,
+    "height": 900,
+    "camera_sha256": "246fb97453a8d49a67a4d294803424406c9be6fc2a6de2dae0aef09fc32f0611",
+    "states": {
+      "Whole": {
+        "hidden": 0,
+        "total": 13247,
+        "clothHidden": 0
+      },
+      "Holes": {
+        "hidden": 5224,
+        "total": 13247,
+        "clothHidden": 640
+      },
+      "Gaps": {
+        "hidden": 10600,
+        "total": 13247,
+        "clothHidden": 515
+      },
+      "Restore": {
+        "hidden": 0,
+        "total": 13247,
+        "clothHidden": 0
+      }
+    },
+    "mean_abs_rgb_255": 6.4e-07,
+    "max_pixels_over_36": 0,
+    "most_pixels_changed_by_damage": 1429238
+  },
+  {
+    "platform": "windows_wine",
+    "before": "tn079xw15a",
+    "after": "tn079xw15b",
+    "comparisons": 24,
+    "width": 1600,
+    "height": 900,
+    "camera_sha256": "246fb97453a8d49a67a4d294803424406c9be6fc2a6de2dae0aef09fc32f0611",
+    "states": {
+      "Whole": {
+        "hidden": 0,
+        "total": 13247,
+        "clothHidden": 0
+      },
+      "Holes": {
+        "hidden": 5224,
+        "total": 13247,
+        "clothHidden": 640
+      },
+      "Gaps": {
+        "hidden": 10600,
+        "total": 13247,
+        "clothHidden": 515
+      },
+      "Restore": {
+        "hidden": 0,
+        "total": 13247,
+        "clothHidden": 0
+      }
+    },
+    "mean_abs_rgb_255": 1.17e-06,
+    "max_pixels_over_36": 0,
+    "most_pixels_changed_by_damage": 1429220
+  },
+  {
+    "platform": "mac",
+    "before": "tn079mask5",
+    "after": "tn079mask6",
+    "comparisons": 52,
+    "width": 1600,
+    "height": 900,
+    "camera_sha256": "f4bbf52a5cbeb928da8503fa55387f2be9917983013c250cf55c2b36c931e082",
+    "states": {
+      "Whole": {
+        "hidden": 0,
+        "total": 13247,
+        "clothHidden": 0
+      },
+      "Holes": {
+        "hidden": 5224,
+        "total": 13247,
+        "clothHidden": 640
+      },
+      "Gaps": {
+        "hidden": 10600,
+        "total": 13247,
+        "clothHidden": 515
+      },
+      "Restore": {
+        "hidden": 0,
+        "total": 13247,
+        "clothHidden": 0
+      }
+    },
+    "mean_abs_rgb_255": 0.00265603,
+    "max_pixels_over_36": 11,
+    "most_pixels_changed_by_damage": 1428937
+  },
+  {
+    "platform": "mac",
+    "before": "tn079mask8",
+    "after": "tn079mask7",
+    "comparisons": 52,
+    "width": 1600,
+    "height": 900,
+    "camera_sha256": "f4bbf52a5cbeb928da8503fa55387f2be9917983013c250cf55c2b36c931e082",
+    "states": {
+      "Whole": {
+        "hidden": 0,
+        "total": 13247,
+        "clothHidden": 0
+      },
+      "Holes": {
+        "hidden": 5224,
+        "total": 13247,
+        "clothHidden": 640
+      },
+      "Gaps": {
+        "hidden": 10600,
+        "total": 13247,
+        "clothHidden": 515
+      },
+      "Restore": {
+        "hidden": 0,
+        "total": 13247,
+        "clothHidden": 0
+      }
+    },
+    "mean_abs_rgb_255": 0.00256964,
+    "max_pixels_over_36": 6,
+    "most_pixels_changed_by_damage": 1428943
+  }
+]

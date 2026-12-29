@@ -60,8 +60,10 @@ for k in ['Glow','Sky','Add','Glass']:
 
 # The land, water and backdrop read their maps in linear space.
 source=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
-def island_map(stem):
-    file=source/'Art'/'Islands'/(stem+'.png')
+def island_map(stem, file=None):
+    named_source=file is not None
+    if not named_source:
+        file=source/'Art'/'Islands'/(stem+'.png')
     path=BASE+'/T_'+stem
     # Reimport an amended atlas even after a UE edit-only build. A stale
     # road texture and a fresh collision archive can still load successfully.
@@ -73,7 +75,13 @@ def island_map(stem):
         assert file.exists(),file
         task=setopts(u.AssetImportTask(),filename=str(file),destination_path=BASE,destination_name='T_'+stem,
             automated=True,save=True,replace_existing=True,replace_existing_settings=True)
+        if named_source:
+            # Keep the stable material asset name when the paint source has a different name.
+            task.set_editor_property('factory',u.TextureFactory())
         A.import_asset_tasks([task])
+        if named_source:
+            imported=task.get_editor_property('imported_object_paths')
+            assert list(imported)==[path+'.T_'+stem],(file,imported)
     tex=L.load_asset(path)
     setopts(tex,srgb=False,compression_settings=u.TextureCompressionSettings.TC_BC7,never_stream=True)
     L.set_metadata_tag(tex,key,digest)
@@ -88,7 +96,7 @@ def program(key):
 sky=island_map('Sundown')
 sea=island_map('Swell')
 tile=island_map('Meadow')
-palette=island_map('Palette')
+palette=island_map('Palette', source/'Art'/'Islands'/'BiomePaint.png')
 
 def sun_inputs():
     sun=vector('SunPath',(1.,.72,0.,0.))
@@ -105,71 +113,10 @@ prop(calc(program('Lagoon'),dict(sun_inputs(),Cloud=data(sky),Waves=data(sea),Ey
     ZoomSky=scalar('ZoomSky',0.),Turn=scalar('Turn',0.),Gain=scalar('Gain',1.0))),'EMISSIVE_COLOR')
 save()
 
-# Reconstruct the biome shares from Lantern.pni. The painting contains
-# only the mixed colour. Disable during a comparison with the old ground.
-PATCHES=True
-BIOMES=('Lantern','Beacon','Koi','Market','Sunwash','Windward','Saltglass','Moon')
-# The biomes round the rim that share a channel of T_Climate lie on opposite shores.
-TWINS=((1,4),(2,5),(3,6))
-def climate():
-    import struct,zlib
-    raw=(source/'Content'/'Archipelago'/'Lantern.pni').read_bytes()
-    key,n,stride,count=struct.unpack_from('<4sIII',raw)
-    assert key==b'PNI2' and stride==18 and len(raw)==16+28*count+n*n*stride,'Unexpected Lantern.pni layout'
-    land=raw[16+28*count:]
-    side=n-1
-    # The first lots are the hubs of the biomes, in their order, as NightIsland.cpp reads them.
-    # Each must stand where its own biome is the strongest.
-    hubs=[struct.unpack_from('<2f',raw,16+28*k) for k in range(8)]
-    for k,(x,y) in enumerate(hubs):
-        o=(round(y*side/384000.+side/2)*n+round(x*side/384000.+side/2))*stride
-        assert max(range(8),key=lambda c:land[o+6+c])==k,'Hubs moved'
-    # One texel to a corner of the terrain. The last row and column lie far out to sea and are
-    # left off, which keeps the side a power of two for mips. Moon is stored as what is left of
-    # white, so no texel is ever clear and no importer is tempted to repaint the colour under it.
-    rows=[]
-    for j in range(side):
-        row=land[j*n*stride:(j*n+side)*stride]
-        line=bytearray(4*side)
-        for k,pair in enumerate(TWINS):
-            line[k::4]=bytes(min(255,a+b) for a,b in zip(row[6+pair[0]::stride],row[6+pair[1]::stride]))
-        line[3::4]=bytes(255-a for a in row[13::stride])
-        rows.append(b'\0'+line)
-    def chunk(tag,body):
-        return struct.pack('>I',len(body))+tag+body+struct.pack('>I',zlib.crc32(tag+body))
-    png=(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',side,side,8,6,0,0,0))
-         +chunk(b'IDAT',zlib.compress(b''.join(rows),6))+chunk(b'IEND',b''))
-    file=source/'Art'/'Islands'/'Climate.png'
-    if not file.exists() or file.read_bytes()!=png:file.write_bytes(png)
-    # The usual pigment of each biome, in the linear light of T_Palette: every third corner
-    # that is all one biome and stands clear of the strand.
-    linear=[((v/255+.055)/1.055)**2.4 for v in range(256)]
-    tally=[[0.,0.,0.,0] for _ in BIOMES]
-    for j in range(0,n,3):
-        for o in range(j*n*stride,(j+1)*n*stride,3*stride):
-            weight=land[o+6:o+14]
-            if max(weight)<250 or not 500<=land[o]+256*land[o+1]<32768:continue
-            sums=tally[weight.index(max(weight))]
-            for c in range(3):sums[c]+=linear[land[o+14+c]]
-            sums[3]+=1
-    assert all(sums[3] for sums in tally),'A biome has no ground of its own'
-    dyes=[tuple(c/sums[3] for c in sums[:3]) for sums in tally]
-    # The line halfway between two twins: its normal, then its distance from the origin in cm.
-    forks=[]
-    for a,b in TWINS:
-        (ax,ay),(bx,by)=hubs[a],hubs[b]
-        dx,dy=bx-ax,by-ay
-        apart=(dx*dx+dy*dy)**.5
-        forks.append((dx/apart,dy/apart,((ax+bx)*dx+(ay+by)*dy)/(2*apart)))
-    return island_map('Climate'),dyes,forks
-chart,dyes,forks=climate() if PATCHES else (palette,[(1.,1.,1.)]*8,[(1.,0.,0.)]*3)
-
 material('M_Lawn',two_sided=False)
 col=node('VertexColor')
-lawn=dict(Pattern=data(tile),Palette=data(palette),Pos=node('WorldPosition'),Tint=col,Trail=(col,'A'),
-          Climate=data(chart),Up=node('VertexNormalWS'),Patches=const(1. if PATCHES else 0.))
-lawn.update({name:vector(name,(*dye,1.)) for name,dye in zip(BIOMES,dyes)})
-lawn.update({name:vector(name,(*fork,1.)) for name,fork in zip((BIOMES[a]+BIOMES[b] for a,b in TWINS),forks)})
+lawn=dict(Pattern=data(tile),Palette=data(palette),Pos=node('WorldPosition'),Tint=col,
+          Trail=(col,'A'),Bank=node('TextureCoordinate',coordinate_index=0))
 v=calc(program('Lawn'),lawn)
 prop(v,'BASE_COLOR')
 prop(times(v,scalar('Scatter',.059)),'EMISSIVE_COLOR')
@@ -267,6 +214,9 @@ prop(calc('return saturate(Coat.x);',dict(Coat=finish),1),'ROUGHNESS')
 prop(calc('return saturate(Coat.y);',dict(Coat=finish),1),'METALLIC')
 prop(calc('return C*(.069+Glow*4.);',{'C':shade,'Glow':(dye,'A')}),'EMISSIVE_COLOR')
 save()
+
+# Kept independently authorable for quick shader-only iteration.
+exec(compile((tool_dir/'fire.py').read_text(),'fire.py','exec'),{})
 
 material('M_Tide',two_sided=True,shading_model=u.MaterialShadingModel.MSM_UNLIT,
          blend_mode=u.BlendMode.BLEND_TRANSLUCENT)

@@ -17,6 +17,8 @@ struct FNightSky
 };
 namespace NightWeather
 {
+    constexpr float LobbyIntensity=.79f;
+    USkyLightComponent* SharedSkylight(UWorld* World);
     FNightSky At(const UWorld* World,FVector Where);
     FNightSky Sample(int32 Seed,float Seconds,FVector Where);
 }

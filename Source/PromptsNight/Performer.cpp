@@ -16,6 +16,24 @@
 
 namespace
 {
+    // A drop can put nearly every glider on the ground on adjacent frames.
+    // Stage hidden prop sections a few at a time during descent. Revealing
+    // existing sections needs no mesh rebuild or scene-proxy registration.
+    bool AllowLoadout()
+    {
+#if !UE_BUILD_SHIPPING
+        static const bool Cold=FParse::Param(FCommandLine::Get(),TEXT("NightColdLanding"));
+        if(Cold)return false;
+#endif
+        check(IsInGameThread());
+        static uint64 Last=MAX_uint64;
+        static int Left=0;
+        if(Last!=GFrameCounter){Last=GFrameCounter;Left=2;}
+        if(!Left)return false;
+        --Left;
+        return true;
+    }
+
     bool PresentImmediately()
     {
 #if !UE_BUILD_SHIPPING
@@ -85,6 +103,11 @@ bool UPerformer::Dress(const FString& Id)
         FitThruster();
     }
     Space.SetNum(Rig->Parents.Num());
+    if(PrimedWeapon>=0)
+    {
+        SetWeaponSectionsVisible(true);
+        PrimedWeapon=-1;
+    }
     Equipped=-2;
     Pose("idle",0.f);
     if(Visible)
@@ -185,6 +208,13 @@ void UPerformer::Rehearse(int Weapon,float Time,int Profile)
     Beat=Time*2.4f;
     Thrust=FMath::Clamp(Sample.Velocity.Size()/740.f,0.f,1.f);
     Power=Sample.Down<0?1.f:1.f-FMath::SmoothStep(.08f,.58f,Sample.Down);
+    if(Profile==NightTravelLab::Recovery && Rig->IsRigid())
+    {
+        // Match ApplyDrive without depending on the previous scrub position.
+        const float T=Cursor/60.f+1.f/60.f;
+        Power=FMath::Clamp(Sample.Knocked?1.f-2.f*(T-NightTravelLab::DownAt):
+            T>NightTravelLab::RevivedAt()?3.f*(T-NightTravelLab::RevivedAt()):1.f,0.f,1.f);
+    }
     Present(Display,RecordedEquipment[Lower],Sample.Swap,&Sample);
 }
 
@@ -207,7 +237,8 @@ void UPerformer::ApplyDrive(const FNightDrive& Driver,float Delta,int Weapon)
     {
         Thrust=FMath::Lerp(Thrust,FMath::Clamp(Driver.Velocity.Size()/740.f,0.f,1.f),1.f-FMath::Exp(-Delta*9.f));
         Beat=FMath::Fmod(Beat+Delta*(2.4f+Thrust*1.7f),1.f);
-        Power=Driver.Down<0?1.f:1.f-FMath::SmoothStep(.08f,.58f,Driver.Down);
+        Power=Driver.Knocked?FMath::Max(0.f,Power-2.f*Delta):
+            Driver.Down<0?FMath::Min(1.f,Power+3.f*Delta):1.f-FMath::SmoothStep(.08f,.58f,Driver.Down);
     }
     Present(Display,Weapon,Driver.Swap,&Driver);
 }
@@ -257,6 +288,57 @@ void UPerformer::Unfold(float Phase,bool Changed)
     }
 }
 
+void UPerformer::AssembleWeapon(int Weapon,int Rank,int Model)
+{
+    NIGHT_TIMED_SCOPE(AssembleWeapon);
+    if(Weapon==FNightSwing::VisualId)
+    {
+        // Tidebreaker has six finishes. Generate each set of vertices once
+        // on first use. Sections copy them into per-actor animated pieces.
+        check(IsInGameThread());
+        struct FParts { Reef::FReefMesh Shape,Handgrip,Tube; };
+        constexpr uint32 Hues[]={0x43d3d5,0xff9f54,0x78d3c2,0xb1a1ff,0xf87476,0xffcf62};
+        static FParts Kits[UE_ARRAY_COUNT(Hues)];
+        const uint32 I=GetTypeHash(Rig->Id)%UE_ARRAY_COUNT(Hues);
+        FParts& Kit=Kits[I];
+        if(Kit.Shape.P.IsEmpty())ShoalArt::Tidebreaker(Kit.Shape,Hues[I],Kit.Handgrip,Kit.Tube);
+        for(auto* Piece:{Prop.Get(),Cell.Get(),Slide.Get()})
+            if(Piece->GetNumSections()>1)Piece->ClearMeshSection(1);
+        Kit.Handgrip.Section(Prop,0,TEXT("Lacquer"));
+        Kit.Shape.Section(Cell,0,TEXT("Lacquer"));
+        Kit.Tube.Section(Slide,0,TEXT("Lacquer"));
+        Enamel=Prop->GetMaterial(0);
+        return;
+    }
+    auto* Outfit=GetWorld()->GetSubsystem<UWardrobe>();
+    const bool Moving=Outfit->Articulated();
+    Outfit->DressProp(Prop,(Moving?6:0)+Weapon,Rank,Model);
+    Enamel=Prop->GetMaterial(0);
+    if(Moving)
+    {
+        Slide->SetRelativeScale3D(FVector::OneVector);
+        Outfit->DressProp(Cell,11+Weapon,Rank,Model);
+        Outfit->DressProp(Slide,16+Weapon,Rank,Model);
+        CellRail=Outfit->Muzzle(11+Weapon);
+        SlideRail=Outfit->Muzzle(16+Weapon);
+    }
+}
+
+void UPerformer::SetWeaponSectionsVisible(bool Show)
+{
+    const bool Moving=PrimedWeapon==FNightSwing::VisualId || GetWorld()->GetSubsystem<UWardrobe>()->Articulated();
+    for(auto* Piece:{Prop.Get(),Cell.Get(),Slide.Get()})
+    {
+        if(Piece!=Prop.Get() && !Moving)continue;
+        for(int I=0;I<Piece->GetNumSections();++I)
+        {
+            Piece->SetMeshSectionVisible(I,Show);
+            check(Piece->IsMeshSectionVisible(I)==Show);
+        }
+        if(!Show)Piece->SetVisibility(true);
+    }
+}
+
 void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,const FNightDrive* Action)
 {
     if(!Rig)return;
@@ -270,6 +352,11 @@ void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,cons
         if(Skin)Skin->BoneSpaceTransforms[i]=Local;
         Space[i]=Parent<0?Local:Local*Space[Parent];
     }
+    // On release, Equip returns the pistol grip for the first few frames
+    // while the hammer draw is still folded away. Leave empty hands empty
+    // until the actual tool is ready. Keep a real outgoing pistol on swaps.
+    if(Equipped<0 && Action && Action->Mallet && Weapon==NightRules::Pistol)
+        Weapon=INDEX_NONE;
     const bool Hammer=Weapon==FNightSwing::VisualId;
     if(Skin && (Assist || Rig->Harness.Gripper.Fitted()))Grippers(Action);
     if(!Skin)
@@ -305,33 +392,33 @@ void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,cons
         Connector->SetVisibility(Weapon>=0 && Bracket);
         if(Weapon>=0)
         {
-            // Items lying on the ground use one combined mesh. On the
-            // performer each moving part has its own rail in prop space.
-            if(Hammer)
-            {
-                for(auto* Piece:{Prop.Get(),Cell.Get(),Slide.Get()})
-                    if(Piece->GetNumSections()>1)Piece->ClearMeshSection(1);
-                Reef::FReefMesh Shape,Handgrip,Tube;
-                constexpr uint32 Hues[]={0x43d3d5,0xff9f54,0x78d3c2,0xb1a1ff,0xf87476,0xffcf62};
-                ShoalArt::Tidebreaker(Shape,Hues[GetTypeHash(Rig->Id)%UE_ARRAY_COUNT(Hues)],Handgrip,Tube);
-                Handgrip.Section(Prop,0,TEXT("Lacquer"));
-                Shape.Section(Cell,0,TEXT("Lacquer"));
-                Tube.Section(Slide,0,TEXT("Lacquer"));
-            }
-            else Outfit->DressProp(Prop,(Moving?6:0)+Weapon,Rank,Model);
-            Enamel=Prop->GetMaterial(0);
-            if(Moving && !Hammer)
-            {
-                Slide->SetRelativeScale3D(FVector::OneVector);
-                Outfit->DressProp(Cell,11+Weapon,Rank,Model);
-                Outfit->DressProp(Slide,16+Weapon,Rank,Model);
-                CellRail=Outfit->Muzzle(11+Weapon);
-                SlideRail=Outfit->Muzzle(16+Weapon);
-            }
+            const bool Primed=PrimedWeapon==Weapon && PrimedModel==Model && PrimedRank==Rank;
+#if !UE_BUILD_SHIPPING
+            static const bool TraceDraw=FParse::Param(FCommandLine::Get(),TEXT("NightLandingTrace"));
+            if(TraceDraw && PrimedWeapon>=0)
+                UE_LOG(LogTemp,Display,TEXT("Night draw cached %d weapon %d match %d"),PrimedWeapon,Weapon,int(Primed));
+#endif
+            if(PrimedWeapon>=0)SetWeaponSectionsVisible(true);
+            PrimedWeapon=-1;
+            if(!Primed)AssembleWeapon(Weapon,Rank,Model);
             Barrel=Hammer?FVector(0.,0.,65.):Outfit->Muzzle(Weapon);
         }
     }
-    if(Weapon<0)return;
+    if(Weapon<0)
+    {
+        if(Action && Action->Gliding && PrimedWeapon<0 && Action->Gun>=0 &&
+            Action->Gun<int(UE_ARRAY_COUNT(Ranks)) && AllowLoadout())
+        {
+            // D.Gun identifies the grip track. The melee tool uses the
+            // sidearm's grip, but has different geometry and no rarity.
+            PrimedWeapon=Action->Mallet?FNightSwing::VisualId:Action->Gun;
+            PrimedModel=Action->Mallet?0:Models[PrimedWeapon];
+            PrimedRank=Action->Mallet?0:Ranks[PrimedWeapon];
+            AssembleWeapon(PrimedWeapon,PrimedRank,PrimedModel);
+            SetWeaponSectionsVisible(false);
+        }
+        return;
+    }
     if(Refinish && !Changed && !Hammer)
     {
         auto* Outfit=GetWorld()->GetSubsystem<UWardrobe>();

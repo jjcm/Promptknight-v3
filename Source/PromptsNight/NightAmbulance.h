@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "NightAmbulance.generated.h"
 
+struct FNightFormation;
 class ANightMode;
 class ANightFighter;
 class ANightIsland;
@@ -22,7 +23,7 @@ public:
     virtual void Tick(float Dt) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     static constexpr float HoldTime=10.f,Recharge=60.f;
-    static void Park(ANightMode& Mode,const ANightIsland& Island);
+    static bool ParkNext(ANightMode& Mode,const ANightIsland& Island,FNightFormation& Plan);
     static ANightAmbulance* Nearby(const ANightFighter& F);
     static ANightFighter* PatientFor(const ANightFighter& F);
     bool Reachable(const ANightFighter& F) const;

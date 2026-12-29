@@ -9,6 +9,7 @@
 
 
 class ANightFighter;
+struct FNightBodywork;
 class ANightMode;
 class ANightIsland;
 class UPerformer;
@@ -57,6 +58,7 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     static void Park(ANightMode& Match,const ANightIsland& Island);
+    static void ParkCoast(ANightMode& Match,const ANightIsland& Island,int I,FRandomStream& Dice);
     static ANightBuggy* Nearby(const ANightFighter& Fighter);
     enum : uint8 {Gas=1,Back=2,Left=4,Right=8,Brake=16,Boost=32,Controls=Gas|Back|Left|Right|Brake|Boost};
     static constexpr int MaxHP=460;
@@ -177,7 +179,9 @@ private:
     void HitGround(float Compression,FRotator Grade,FVector Corner);
     bool SampleWheels(FVector Where,double Yaw,double& Height,FRotator& Slope,float* Travel,int& Ground,double* Warp=nullptr,FVector* Peak=nullptr) const;
     void SendFrame();
-    void Dress();
+    TSharedPtr<FNightBodywork,ESPMode::ThreadSafe> Panels;
+    bool AwaitPanels=false;
+    void Dress(double Distance);
     void SetWheelDetail(bool Distant);
     void Present(float Dt);
     void Rev(float Dt,double Range);

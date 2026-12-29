@@ -1,6 +1,7 @@
 """Linux release checks that do not require an engine installation."""
 
 from pathlib import Path
+import os
 import subprocess
 import tarfile
 import tempfile
@@ -97,8 +98,38 @@ class ReleaseTests(unittest.TestCase):
             game = root / 'A path with spaces'
             game.mkdir()
             subprocess.run(['tar', '-xzf', archive, '-C', game], check=True)
-            result = subprocess.check_output([game / check.APP / launcher, '-Title=A B'], text=True)
-            self.assertEqual(result, 'PromptsNight\n-Title=A B\n')
+            def launch(home, cache):
+                env = dict(os.environ, HOME=str(home), XDG_CACHE_HOME=str(cache))
+                result = subprocess.run([game / check.APP / launcher, '-Title=A B'], text=True,
+                                        capture_output=True, check=True, env=env, cwd=game)
+                self.assertEqual(result.stdout, 'PromptsNight\n-Title=A B\n')
+                self.assertEqual(result.stderr, '')
+
+            # A clean profile and an explicit cache both start empty. The
+            # launcher leaves existing permissions and contents alone.
+            home = root / 'Local Player'
+            home.mkdir()
+            custom = home / 'Data' / 'Shader cache'
+            launch(home, custom)
+            self.assertEqual(custom.stat().st_mode & 0o777, 0o700)
+            self.assertFalse((home / '.cache').exists())
+            custom.chmod(0o750)
+            (custom / 'existing').write_text('keep')
+            launch(home, custom)
+            self.assertEqual(custom.stat().st_mode & 0o777, 0o750)
+            self.assertEqual((custom / 'existing').read_text(), 'keep')
+            launch(home, '')
+            self.assertTrue((home / '.cache').is_dir())
+
+            # Existing files, inaccessible parents and invalid relative cache
+            # paths must never prevent launch or create files in the install.
+            blocked = root / 'blocked'
+            blocked.write_text('keep')
+            launch(home, blocked)
+            launch(home, blocked / 'missing')
+            launch(home, 'relative')
+            self.assertEqual(blocked.read_text(), 'keep')
+            self.assertFalse((game / 'relative').exists())
 
 
 if __name__ == '__main__':

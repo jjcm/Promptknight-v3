@@ -6,12 +6,38 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/World.h"
+#include "Engine/SkyLight.h"
+#include "Engine/TextureCube.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 
 namespace NightWeather
 {
+// The lobby and island use the same environment map. Keep its filtered
+// reflection and diffuse lighting in this world when the menu hides. A
+// second SetCubemap would repeat the entire GPU filter and readback.
+USkyLightComponent* SharedSkylight(UWorld* World)
+{
+    static const FName Tag(TEXT("ShoalsSkylight"));
+    for(TActorIterator<ASkyLight> It(World);It;++It)
+        if(It->ActorHasTag(Tag))return It->GetLightComponent();
+
+    FActorSpawnParameters Params;
+    Params.ObjectFlags|=RF_Transient;
+    Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    auto* Actor=World->SpawnActor<ASkyLight>(Params);
+    if(!Actor)return nullptr;
+    Actor->Tags.Add(Tag);
+    auto* Sky=Actor->GetLightComponent();
+    Sky->SetMobility(EComponentMobility::Movable);
+    Sky->SourceType=SLS_SpecifiedCubemap;
+    Sky->SetCubemap(LoadObject<UTextureCube>(nullptr,TEXT("/Game/Sky.Sky")));
+    Sky->SetIntensity(LobbyIntensity);
+    return Sky;
+}
+
 FNightSky Sample(int32 Seed,float Seconds,FVector Where)
 {
     FNightSky R;

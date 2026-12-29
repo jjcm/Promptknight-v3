@@ -304,7 +304,7 @@ void ANightPilot::TestSnowRun()
             R.Frame,R.Time,int(R.Part),Here.X,Here.Y,Here.Z,Hero->GetVelocity().Size2D(),Center.X,Center.Y,Center.Z,Car->Speed(),
             Car->GetActorRotation().Yaw,Car->Turn(),Car->HP,Station,Grade,Hero->SlideProgress(),int(Hero->Travel()->IsFalling()),
             int(Hero->Ride!=nullptr),int(!Box->Closed()),Look.Yaw,Look.Pitch,int(Go)+2*Right+4*Left+8*Brake+16*Sprint+32*Low,Eye.X,Eye.Y,Eye.Z);
-        if(FApp::CanEverRender() && R.Frame%R.Every==0)
+        if(FApp::CanEverRender() && !FParse::Param(Cmd,TEXT("NightNoFrames")) && R.Frame%R.Every==0)
             FScreenshotRequest::RequestScreenshot(R.Dir/FString::Printf(TEXT("f%06d.png"),R.Frame/R.Every),false,false);
         ++R.Frame;
     }
@@ -492,7 +492,7 @@ void ANightPilot::TestPassRun()
         Frame,Clock,int(Leg),Location.X,Location.Y,Location.Z,Hero->GetVelocity().Size2D(),Center.X,Center.Y,Center.Z,
         Car?Car->Speed():0.,Car?Car->GetActorRotation().Yaw:0.,Hero->SlideProgress(),int(Hero->Travel()->IsFalling()),
         int(Hero->Ride!=nullptr),int(HasMark),int(InputMap),int(Go)+2*Brake+4*Low,Eye.X,Eye.Y,Eye.Z);
-    if(FApp::CanEverRender() && Frame%Every==0)
+    if(FApp::CanEverRender() && !FParse::Param(Cmd,TEXT("NightNoFrames")) && Frame%Every==0)
         FScreenshotRequest::RequestScreenshot(Dir/FString::Printf(TEXT("f%06d.png"),Frame/Every),false,false);
     ++Frame;
     Clock+=GetWorld()->GetDeltaSeconds();

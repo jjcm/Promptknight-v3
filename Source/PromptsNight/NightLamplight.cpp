@@ -211,6 +211,14 @@ void ANightIsland::LightNear(const FVector& Eye,const FVector& Forward,float Dt)
             continue;
         }
         // Without inverse squares this is on the scale of the sun, which is 5.4.
-        Light->SetIntensity(FMath::SmoothStep(0.f,1.f,Slot.Blend)*(3.f+.07f*Size(L)));
+        float Intensity=3.f+.07f*Size(L);
+        if(L.Flicker>0.f)
+        {
+            // Share the driver's time and phase with Fire.ush. Only the
+            // existing nearby light pool follows the volume on the CPU.
+            const float A=3.12f*(GetWorld()->GetTimeSeconds()*L.Rate+61.41f*L.Flicker);
+            Intensity*=1.f+.105f*FMath::Sin(A)+.043f*FMath::Sin(2.71f*A+8.f*L.Flicker);
+        }
+        Light->SetIntensity(FMath::SmoothStep(0.f,1.f,Slot.Blend)*Intensity);
     }
 }

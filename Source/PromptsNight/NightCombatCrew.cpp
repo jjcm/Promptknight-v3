@@ -195,6 +195,22 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
                     Message.Cause==Pistol && Message.Tier==3;
             });
             if(!Finish)return Fail(TEXT("replicated weapon finish"));
+            if(!Server)
+            {
+                // The inventory and the reliable pickup card travel independently.
+                const bool Announced=Pilot.Upgrades.ContainsByPredicate([&](const FNightUpgradeCard& Card)
+                {
+                    return Card.Kind==Rifle && Card.Model==Slot.Variant && Card.From==0 && Card.Tier==MaxTier && Card.Found;
+                });
+                if(!Announced)
+                {
+                    if(Age<18.f)return;
+                    return Fail(TEXT("missing upgrade breakdown on receiving client"));
+                }
+                if(!Winner.WeaponStats().Optic || Winner.WeaponStats().Magazine!=RankedGun(Rifle,MaxTier,Slot.Variant).Magazine)
+                    return Fail(TEXT("replicated perks"));
+                UE_LOG(LogTemp,Display,TEXT("Salvage crew confirmed all four rifle parts on guest"));
+            }
             UE_LOG(LogTemp,Display,TEXT("Salvage crew Epic pistol feed, Legendary rifle recovered"));
             Capture(TEXT("Recovered"));
             Done=true;

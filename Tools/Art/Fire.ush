@@ -1,0 +1,102 @@
+// A fire is a small volume in the world. Vertex colour at the entry
+// face locates the ray in that volume. XY have unit radius, Z unit height.
+// Stop at opaque objects inside it, e.g. a grate, a kettle or the logs.
+float3 origin = saturate(Coordinates);
+float3 extent = float3(2.0 * Box.x, 2.0 * Box.x, Box.y);
+float3 dir = -normalize(Eye);
+float3 endDist = abs((step(0.0,dir) - origin) * extent) / max(abs(dir),0.00005);
+float ray = min(min(endDist.x,endDist.y),endDist.z);
+float distanceCm = length(Pos-Camera);
+float cutoff = max(0.,Solid-Front)*max(1.,distanceCm/max(Front,1.));
+ray = min(ray,cutoff);
+float nearFade = smoothstep(3.,16.,distanceCm);
+if(ray <= .003 || nearFade <= 0.) return float4(0,0,0,0);
+
+// Separate phases on neighbouring braziers. The base swells slowly, the
+// bright fingers ascend much faster and curl in the local draft.
+float scale = saturate(Box.y*.012);
+float t = Sec * lerp(1.73,1.,scale) + 61.41*Seed;
+float wick = 1. - smoothstep(6.,11.,Box.x);
+float a = t*3.12;
+float pulse = sin(a)+.41*sin(2.71*a+Seed*8.);
+float2 lean = .115*float2(sin(t*1.83), sin(t*2.07+2.7));
+float2 sweep = float2(cos(Seed*28.),sin(Seed*28.));
+float3 base = origin*float3(2.,2.,1.) - float3(1,1,0);
+float3 stepRay = dir/float3(Box.x,Box.x,Box.y);
+float farLod = smoothstep(15.,47.,distanceCm/Box.y);
+int slices = int(lerp(16.,7.,farLod)+.5);
+float stride = ray/float(slices);
+float amplitude = stride/Box.x;
+float heat = 0.;
+float gold = 0.;
+float aura = 0.;
+float tips = 0.;
+float lift = 1.0 + .055*pulse;
+float gust = lerp(1.,.32,wick);
+float wideBed = saturate(2.8 - Box.y/Box.x);
+float3 pt = base + .5*stride*stepRay;
+[loop]
+for(int i=0; i<slices; i++)
+{
+    float h = pt.z/(lift + .11*wideBed);
+    float2 v = pt.xy - h*lean;
+    // A cross-current and a small wave traveling up through it fold
+    // the hot layer into thin tongues and tear drops away at their tips.
+    float u = h*12.3 - t*6.02;
+    float3 flow = sin(float3(v.y*4.3 + u, v.x*4.5 - u*.87, (v.x+v.y)*4.7+u*1.1));
+    float3 curls = sin(float3(v.x*7.5+u*1.3, v.y*8.1+u*1.14, (v.y-v.x)*6.+u*1.71) + flow.yzx*1.49);
+    float2 w = v + gust*((.07+.19*h)*flow.xy + (.045+.071*h)*curls.xy);
+    float radial = length(v);
+    float fuzz = (flow.z*.079 + curls.z*.074)*gust;
+    // Gaps open between neighbouring jets on a wide bed of coals. They move
+    // with the rising heat, preserving the shape when viewed from the side.
+    float fissure = wideBed*(.183-.244*h+.054*curls.z);
+    float shell = .502-.697*h + .091*sin(h*7.97) + fuzz-length(w)-fissure;
+    shell = lerp(shell,.408-.489*h+.166*sin(h*6.8)+fuzz-length(w),wick);
+    float2 q = float2(dot(w,sweep),dot(w,float2(-sweep.y,sweep.x)));
+    float2 q1 = float2(abs(q.x+.07*flow.x)-.464+h*(.36-.19*wideBed),q.y+.063);
+    float sides = .24-.423*h+wideBed*(.137*h-.048) + (q.x>0.?.119*flow.z:.13*curls.x)-length(q1);
+    float2 q2 = float2(q.x+.065,abs(q.y)-.425+h*(.26-.13*wideBed));
+    sides = max(sides,.211-.456*h-.091*curls.z-length(q2));
+    float burn = max(shell,sides-.018*wideBed-.52*wick);
+    float foot = smoothstep(.0,.075,pt.z);
+    float top = 1.-smoothstep(.73,.957,pt.z);
+    float support = foot*top*(1.-smoothstep(.75,.957,radial));
+    float body = support*smoothstep(-.089+.033*wideBed,.078-.028*wideBed,burn);
+    heat += amplitude*body;
+    gold += amplitude*body*smoothstep(.071,.335,max(shell,sides*.91)+.061-.148*h);
+    aura += amplitude*support*saturate(1.-1.10*radial-.59*h);
+    tips = max(tips,body);
+    pt += stride*stepRay;
+}
+
+// Analytic closest approach to each lifted spark. Subpixel embers stay
+// continuous even at oblique angles and when the number of slices drops.
+float flicker = 0.;
+float3 originCm = base*float3(Box.x,Box.x,Box.y);
+[unroll]
+for(int k=0;k<5;k++)
+{
+    float id = float(k)+Seed;
+    float age = frac(.371*float(k)+t*(.624+.154*sin(2.723*id)));
+    float2 axis = float2(cos(8.19*id),sin(8.19*id));
+    float2 wind = (axis*(.26+.35*age)+lean*age+.133*sin(t*4.32+id*9.1+age*7.)*axis.yx)*Box.x;
+    float3 delta = float3(wind,Box.y*(.18+.79*age))-originCm;
+    float3 wide = float3(1,1,.43);
+    float3 r = dir*wide, d = delta*wide;
+    float along = clamp(dot(r,d)/dot(r,r),0.,ray);
+    float size = (.0095+.0075*frac(id*1.494))*Box.x;
+    float dist = length(d-r*along);
+    float coverage = 1.-smoothstep(size*.33,size*1.45+distanceCm*.00032,dist);
+    flicker += coverage*smoothstep(.02,.34,age)*(1.-smoothstep(.68,.98,age))*saturate(size*3400./distanceCm);
+}
+
+flicker *= 1.-wick;
+float sat = 1.-exp2(-3.8*heat);
+float core = smoothstep(.15,.99,gold);
+float haze = saturate(aura*(.133-.063*wideBed));
+float opacity = saturate(sat+.43*tips+haze+flicker);
+float3 ember = lerp(float3(2.35,.06,.003),float3(3.96,.70,.014),smoothstep(.09,.88,sat));
+ember = lerp(ember,float3(5.14,2.92,.64),core);
+float3 light = ember*saturate(sat+tips*.51) + float3(3.3,.37,.023)*haze + float3(5.9,2.52,.38)*flicker;
+return float4(light/max(.055,opacity),opacity*nearFade);

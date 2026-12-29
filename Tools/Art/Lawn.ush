@@ -2,13 +2,10 @@
 // in patches on two triangular lattices. Each patch is turned, bowed and shifted
 // by its cell, so no two stretches of ground share a print. Relief is centred on
 // zero and retires with the pixel footprint, which leaves the bare painting from
-// the air. 8 fetches underfoot, 5 across a field and 1 beyond. Patches add one.
+// the air. 8 fetches underfoot, 5 across a field and 1 beyond.
 
 // Scales relief only. The painting and the feathered trail edges do not change.
 const float contrast=1.;
-// Where the key light stands on the map. NightScenery.cpp aims it there and M_Mist warms that sky.
-const float2 sun=float2(.777146,-.62932);
-
 float2 ground=Pos.xy;
 float3 px=ddx(Pos),py=ddy(Pos);
 float2 axes=sqrt(float2(dot(px.xy,px.xy),dot(py.xy,py.xy)));
@@ -88,218 +85,54 @@ if(show.x>0.)
 tuft.g*=.7+2.2*abs(tuft.g);
 blade.g*=.7+2.2*abs(blade.g);
 
-// Every stroke fetches its pigment a short reach away. This feathers trails and
-// biome borders and hides the 94 cm texels of the painting. The reach levels off
-// at one texel, so painted detail survives. The mip comes from the undisturbed
-// position, so the reach cannot make it shimmer.
+// On trail verges, a stroke fetches its pigment a short reach away. On open
+// ground the hand-painted seams hold their position, including the smallest
+// snow remnants. The mip comes from the undisturbed position.
 float2 reach=wind*(240.*tuft.g+90.*blade.g)+side*(160.*tuft.r+120.*tuft.b+70.*blade.b);
-reach*=1.+2.4*Trail*(1.-Trail);
+reach*=smoothstep(.04,.23,Trail)*(1.+2.4*Trail*(1.-Trail));
 reach*=rsqrt(1.+dot(reach,reach)/8800.);
 float4 paint=Texture2DSampleGrad(Palette,PaletteSampler,(ground+reach)/384000.+.5,px.xy/384000.,py.xy/384000.);
 float3 hue=paint.rgb;
 
-// Where biomes meet, the painting glazes their pigments over one another. Climate says how much
-// of each belongs at a spot, and here the same amounts are dealt out again as whole ground: first
-// specks of the newcomer, then drifts that join, then the last pockets of what lay there before.
-// A mixture seen from far enough is the painting again, so nothing pops on the way down.
-//
-// Climate holds the seven biomes round the rim in four channels. Lantern in the middle is what
-// they leave over. Two biomes share a channel only from opposite shores, and a line through the
-// middle of the island tells them apart: xy is its normal and z its distance from the origin.
-//   r  Beacon, or Sunwash beyond the line      g  Koi, or Windward
-//   b  Market, or Saltglass                    a  all that is not Moon
-// r is laid over b, b over g, g over Moon and Moon over Lantern, which puts loose cover on top:
-// snow and sand, then fallen leaves and salt, then petals and hay, then the marsh.
-float grow=Tint.r,lip=0.,mixed=0.,home=1.,sigma=1.,quiet=0.,winter=0.,illumination=1.;
-float4 share=0.,odds=0.,edge=0.,bank=0.,grit=0.,crop=0.;
-float3 hub=0.,dose=1.;
-float3 body[4]={float3(0.,0.,0.),float3(0.,0.,0.),float3(0.,0.,0.),float3(0.,0.,0.)};
-[branch]
-if(Patches>0.)
-{
-    // One texel to a corner of the terrain, so this is the climate the island was built from.
-    float4 ring=Texture2DSampleGrad(Climate,ClimateSampler,ground/384000.+.50048828,px.xy/384000.,py.xy/384000.);
-    ring.a=1.-ring.a;
-    // Under 4% a biome is not here at all. That swallows the rounding of the file and keeps
-    // every lone biome exactly as it was painted.
-    share=saturate(ring*1.087-.0435);
-    home=saturate((1.-dot(ring,float4(1.,1.,1.,1.)))*1.087-.0435);
-    float whole=max(home+dot(share,float4(1.,1.,1.,1.)),.01);
-    share/=whole;
-    home/=whole;
-    mixed=step(max(max(max(share.x,share.y),max(share.z,share.w)),home),.9995);
-    [branch]
-    if(mixed>0.)
-    {
-        float3 far=step(float3(BeaconSunwash.z,KoiWindward.z,MarketSaltglass.z),
-                        float3(dot(ground,BeaconSunwash.xy),dot(ground,KoiWindward.xy),dot(ground,MarketSaltglass.xy)));
-        float3 dye[4];
-        dye[0]=lerp(Beacon,Sunwash,far.x);
-        dye[1]=lerp(Koi,Windward,far.y);
-        dye[2]=lerp(Market,Saltglass,far.z);
-        dye[3]=Moon;
-        // How deep each cover lies in cm, how cleanly its edge is cut and how much grows in it.
-        // Lantern is 3 cm of clipped turf with a clean edge. The marsh lies below everything.
-        bank=float4(lerp(9.,7.,far.x),lerp(2.2,4.5,far.y),lerp(1.5,1.,far.z),-2.5);
-        grit=float4(lerp(.25,.15,far.x),lerp(.6,.8,far.y),lerp(.35,.7,far.z),.5);
-        crop=float4(lerp(.26,.038,far.x),1.,lerp(.84,.124,far.z),.64);
-
-        // Each biome's own pigment is its usual one, lit and worked as the painting is here.
-        // A biome that is nearly alone takes all of that working. A newcomer takes less, so
-        // snow does not go dark over a dark stroke of tea. At either end this is the painting.
-        float3 mean=home*Lantern+share.x*dye[0]+share.y*dye[1]+share.z*dye[2]+share.w*dye[3];
-        float3 glaze=clamp(hue/max(mean,.004),.2,5.)-1.;
-        // The winter pigment receives the value of the brush stroke,
-        // with little colour bleed from the grass beneath the drift.
-        winter=(1.-far.x)*(1.-smoothstep(.63,.98,share.x));
-        illumination=clamp(1.+dot(glaze,float3(.08,.16,.10)),.70,1.18);
-        hub=Lantern*(1.+lerp(.4,1.,home)*glaze);
-        dose=home*hub;
-        [unroll]
-        for(int n=0;n<4;n++)
-        {
-            body[n]=dye[n]*(1.+lerp(.4,1.,share[n])*glaze);
-            dose+=share[n]*body[n];
-        }
-
-        // Rotate the three octaves of simplex noise and bend them along
-        // the wind. Use most of the contrast at walking scale. Discard
-        // frequencies that would become subpixel during the drop.
-        float3 field=0.;
-        float2 carry=0.;
-        float power=0.;
-        [unroll]
-        for(int o=0;o<3;o++)
-        {
-            float span=o==0?5400.:o==1?1430.:415.;
-            float gain=(o==0?.42:o==1?.65:.56)*(1.-smoothstep(.16,.4,stretch/span));
-            [branch]
-            if(gain>0.)
-            {
-                float2 at=ground+carry;
-                float2 q=(o==0?at:o==1?float2(.8*at.x-.6*at.y,.6*at.x+.8*at.y):
-                                       float2(.28*at.x+.96*at.y,.96*at.x-.28*at.y))/span+7.3*o;
-                float2 cell=floor(q+(q.x+q.y)*.3660254);
-                float2 f=q-cell+(cell.x+cell.y)*.2113249;
-                float2 hop=f.x>f.y?float2(1.,0.):float2(0.,1.);
-                float3 sum=0.;
-                [unroll]
-                for(int j=0;j<3;j++)
-                {
-                    float2 node=cell+(j==0?float2(0.,0.):j==1?hop:float2(1.,1.));
-                    float2 d=f-(j==0?float2(0.,0.):j==1?hop-.2113249:float2(.5773503,.5773503));
-                    float3 dice=frac(node.xyx*float3(.1031,.1030,.0973));
-                    dice+=dot(dice,dice.yxz+33.33);
-                    dice=frac((dice.xxy+dice.yzz)*dice.zyx)-.5;
-                    float t=max(.5-dot(d,d),0.);
-                    t*=t;
-                    t*=t;
-                    sum+=t*float3(dot(dice.xy,d),dot(dice.yz,d),dot(dice.zx,d));
-                }
-                // To a spread of one.
-                sum*=450.8;
-                field+=gain*sum;
-                power+=gain*gain;
-                carry+=span*(.2*sum.z*wind+.08*sum.y*side);
-            }
-        }
-        // Underfoot the brushwork frays every edge along the strokes.
-        float4 sheet=float4(field.x,field.y,field.z,-field.y);
-        sheet+=float4(1.6*tuft.r+.5*blade.g,1.6*tuft.g+.5*blade.b,1.6*tuft.b+.5*blade.a,.5*blade.r-1.6*tuft.r);
-        sigma=sqrt(power+.1*show.x+1e-6);
-
-        // The share of what the covers above have left. A sheet clears its bar over that much
-        // of the ground, near enough, whatever octaves are still in it.
-        float4 left=float4(1.,1.-share.x-share.z,1.-share.x,1.-share.x-share.z-share.y);
-        odds=saturate(share/max(left,1e-4));
-        float4 chance=clamp(odds,1e-4,.9999);
-        float4 bar=.56*log((1.-chance)/chance);
-        // The lie of the land moves the bar. Snow keeps to the shade and the lee, sand and fallen
-        // leaves to the lee, salt and marsh to the level. None of it can start a cover or end one.
-        float2 tilt=Up.xy;
-        float3 lie=float3(-dot(tilt,sun),dot(tilt,wind),length(tilt));
-        float4 lean=float4(dot(lie,lerp(float3(1.9,1.35,0.),float3(0.,2.2,0.),far.x)),0.,
-                           dot(lie,lerp(float3(0.,1.4,0.),float3(0.,0.,-4.),far.z)),-4.5*lie.z);
-        edge=sheet+sigma*(4.*odds*(1.-odds)*lean-bar);
-        // Trails, cliffs and the strand keep the mixture they were painted with.
-        quiet=(1.-smoothstep(.15,.6,paint.a))*(1.-smoothstep(.35,.8,Tint.b))*smoothstep(55.,415.,Pos.z+90.*field.z);
-    }
-}
-// How fast each sheet runs across the screen. Outside a border all of it is nought.
-float4 across=ddx(edge),down=ddy(edge);
-[branch]
-if(mixed>0.)
-{
-    // An edge is one pixel wide. Where a pixel spans whole patches, or the ground is quiet, the
-    // cover is its share again.
-    float4 wide=abs(across)+abs(down);
-    float4 firm=(1.-smoothstep(.8,1.8,wide/sigma))*quiet*saturate(8.*sigma*sigma);
-    float4 mask=lerp(odds,saturate(.5+edge/max(wide,1e-6)),firm);
-    // Lay the covers from the lowest up, and note the step at the edge of each.
-    float3 coat=hub;
-    float height=3.,cut=.9,sown=1.;
-    float4 rise=0.,sharp=0.;
-    [unroll]
-    for(int s=0;s<4;s++)
-    {
-        int c=s==0?3:s==1?1:s==2?2:0;
-        float4 pick=float4(c==0?1.:0.,c==1?1.:0.,c==2?1.:0.,c==3?1.:0.);
-        rise+=pick*(bank[c]-height);
-        sharp+=pick*(bank[c]>height?grit[c]:cut);
-        coat=lerp(coat,body[c],mask[c]);
-        height=lerp(height,bank[c],mask[c]);
-        cut=lerp(cut,grit[c],mask[c]);
-        sown=lerp(sown,crop[c],mask[c]);
-    }
-    hue*=coat/max(dose,1e-4);
-    hue=lerp(hue,Beacon*illumination,.78*winter*firm.x*mask.x);
-    grow+=sown-home-dot(share,crop);
-
-    // The higher ground ends in a bank. Its face takes the sun or loses it, its brow is rounded,
-    // its foot is dark and it throws a shadow as long as a 35 degree sun makes it. A cut bank is
-    // narrow with a deep foot. A drift is broad and soft. All of it is drawn in cm on the ground,
-    // never thinner than a pixel and fainter for the widening, and it leaves with the footprint.
-    [branch]
-    if(show.x>0.)
-    {
-        float area=px.x*py.y-px.y*py.x;
-        float4 gx=py.y*across-px.y*down,gy=px.x*down-py.x*across;
-        float4 slope=max(sqrt(gx*gx+gy*gy),1e-9);
-        float4 inward=edge*abs(area)/slope;
-        float4 fine=wide*abs(area)/slope;
-        float4 toward=(gx*sun.x+gy*sun.y)*(area<0.?-1.:1.)/slope;
-        float4 tall=abs(rise),high=sign(rise);
-        float4 over=inward*high;
-        float4 face=-toward*high;
-        float4 thick=lerp(.9,.3,sharp)*tall+.8;
-        float4 soft=max(thick,.75*fine);
-        float4 low=saturate(.5-over/soft);
-        float4 bell=saturate(1.-abs(over)/soft);
-        bell*=bell*(3.-2.*bell);
-        float4 gloom=low*saturate(1.+over/(1.43*tall*saturate(-face)+soft))*saturate(-3.*face);
-        float4 foot=low*saturate(1.+over/((.35+.5*sharp)*tall+soft))*lerp(.45,1.,sharp);
-        float4 brow=(1.-low)*saturate(1.-over/((2.5-1.5*sharp)*tall+soft));
-        brow*=brow;
-        float4 mark=(thick/soft)*(.34*face*bell-.3*gloom-.22*foot+brow*(.16*face+.05))*(1.-smoothstep(3.,11.,fine));
-        // The shoulder of a drift still shades a little from across a field.
-        mark+=.07*face*(1.-low)*saturate(1.-over/(12.*tall+25.))*(1.-smoothstep(12.,45.,fine));
-        // A cover hides the edges beneath it.
-        float4 seen=float4(1.,(1.-mask.x)*(1.-mask.z),1.-mask.x,(1.-mask.x)*(1.-mask.z)*(1.-mask.y));
-        lip=show.x*dot(mark*saturate(tall/5.)*seen*firm,float4(1.,1.,1.,1.));
-    }
-}
 [branch]
 if(show.x<=0.)return saturate(hue*Tint.g);
+
+// UV0 carries real drift depth in centimetres and a soft contact shadow.
+// Lay the sharpest powder just above the foot. The blue undercut follows
+// the small brush strokes, while the rounded top keeps the island lighting.
+float bank=Bank.x;
+float drift=0.;
+[branch]
+if(bank>0. || Bank.y>0.)
+{
+    float rim=bank+6.8*tuft.r+3.3*blade.g+2.4*blade.r;
+    float soft=min(1.4,.29+.09*grain);
+    drift=smoothstep(5.7-soft,5.9+soft,rim)*smoothstep(.8,3.7,bank)*show.x;
+    float pillow=smoothstep(6.,22.,rim);
+    float3 fleece=lerp(float3(.23,.39,.61),float3(.85,.92,1.),pillow);
+    float sun=smoothstep(19.,45.,bank);
+    fleece+=float3(.087,.064,.022)*sun;
+    // Soft clumps in the lee, tiny bright crystals on the lit cap. Follow
+    // existing filtered strokes so the flecks vanish before they shimmer.
+    float crystals=smoothstep(.105,.22,blade.a+.28*blade.b)*show.y;
+    fleece*=1.+.30*tuft.r+.15*blade.b+.24*crystals;
+    float hollow=max(Bank.y,.97*smoothstep(.1,3.,bank)*(1.-smoothstep(4.,9.,bank)));
+    hue*=1.-float3(.70,.64,.51)*hollow*show.x;
+    hue=lerp(hue,fleece,drift);
+}
 
 // Five materials share the painting. The weights sum to one.
 float luma=dot(hue,float3(.2126,.7152,.0722));
 // A patchy thaw follows the same two brush scales as soil and stone.
 float cold=smoothstep(-.10,.16,hue.b-.8*hue.r+.22*tuft.r+.10*blade.g);
+cold=max(cold,drift);
 float path=smoothstep(.25,.7,paint.a);
 float rest=1.-path;
-float rock=rest*smoothstep(.22,.68,Tint.b+.9*tuft.r+.3*blade.r);
+float rock=rest*(1.-drift)*smoothstep(.22,.68,Tint.b+.9*tuft.r+.3*blade.r);
 rest-=rock;
-float soil=rest*(1.-cold*smoothstep(.22,.42,min(hue.r,min(hue.g,hue.b))));
+float frost=max(drift,cold*smoothstep(.18,.40,min(hue.r,min(hue.g,hue.b))));
+float grow=Tint.r;
+float soil=rest*(1.-frost);
 float turf=soil*smoothstep(.16,.58,grow+.9*tuft.r+.4*blade.g);
 // In sparse growth, how far this spot is from the average cover.
 float sprout=turf-soil*smoothstep(.16,.58,grow);
@@ -327,9 +160,8 @@ float4 broad=mown*float4(.44,.52,.14,.07)+rock*float4(.55,.12,.26,.40)+path*floa
             +sand*float4(.20,.04,.05,.08)+snow*float4(.20,.05,.0,.03);
 float4 close=mown*float4(.18,.64,.18,.10)+rock*float4(.34,.08,.36,.32)+path*float4(.12,.03,.46,.30)
             +sand*float4(.06,.0,.10,.28)+snow*float4(.08,.03,.0,.06);
-// The banks between covers are relief like the rest, so each ground shades them in its own way.
 float relief=dot(tuft,broad)+dot(blade,close)+.14*mown*lay+.17*rock*strata
-            +ripple*(.07*sand*dune+.022*snow)-.3*path*(1.-path)*show.x+lip;
+            +ripple*(.07*sand*dune+.022*snow)-.3*path*(1.-path)*show.x;
 relief=clamp(relief*contrast,-.5,.6);
 
 // Raised turf warms and its hollows cool. Sand pales on the crests. Snow gives up

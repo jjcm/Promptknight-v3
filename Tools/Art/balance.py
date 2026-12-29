@@ -27,26 +27,42 @@ def rows(name):
 
 def weapons():
     code=(ROOT/'Source/PromptsNight/NightRules.cpp').read_text()
+    # The hit-zone comparison has one representative per class. Match the
+    # default models in the film and the tier order in NightRules::Part.
+    header=(ROOT/'Source/PromptsNight/NightRules.h').read_text()
     data=[]
     for name,typ,line in re.findall(r'{TEXT\("(\w+)"\),TEXT\("(\w+)"\),([^}]+)}',code):
-        if not line.startswith('0x'):continue
+        if not line.startswith('0x') or any(g['kind']==typ for g in data):continue
         specs=line.split(',')
         data.append(dict(name=name,kind=typ,count=int(specs[3]),base=float(specs[5].strip('f')),
-                         reload=float(specs[6].strip('f')),spread=float(specs[7].strip('f')),reach=float(specs[8])/100))
+                         reload=float(specs[6].strip('f')),spread=float(specs[7].strip('f')),
+                         reach=float(specs[8].strip('f'))/100,mag=int(specs[1])))
     assert len(data)==5
+    kit=code.split('static constexpr FUpgrade Kit')[1].split('if(Kind<0')[0]
+    parts=re.findall(r'\{P::(\w+),(\d+),TEXT\("(.+?)"\)\}',kit)
+    assert len(parts)==20 and re.search(r'MaxTier\s*=\s*4\b',header)
+    for i,gun in enumerate(data):
+        stats=dict(reload=gun['reload'],spread=gun['spread'],reach=gun['reach'],mag=gun['mag'],part='')
+        gun['ranked']=[stats.copy()]
+        for kind,value,part in parts[4*i:4*i+4]:
+            amount=int(value)
+            if kind=='Magazine':stats['mag']+=amount
+            if kind=='Spread':stats['spread']*=1-amount/100
+            if kind=='Reload':stats['reload']*=1-amount/100
+            if kind=='Range':stats['reach']*=1+amount/100
+            stats['part']=part
+            gun['ranked'].append(stats.copy())
     return data
 
 def rarities():
-    """Read upgrade labels, colors and linear coefficients from the same C++ rules as the weapons."""
     code=(ROOT/'Source/PromptsNight/NightRules.cpp').read_text()
-    part=code.split('const TCHAR* Rarity(int Tier)')[1].split('const TCHAR* GunKey')[0]
+    part=code.split('const TCHAR* Rarity(int Tier)')[1].split('FString WeaponIcon')[0]
     names=re.findall(r'TEXT\("(\w+)"\)',part.split('uint32 TierColor')[0])
     colors=re.findall(r'0x([0-9a-fA-F]{6})',part)
-    step={field.lower():float(delta) for field,delta in
-          re.findall(r'Stats\.(\w+)\s*\*=\s*1\.f\s*([+-]\.?\d+)f\*Level;',part)}
-    assert len(names)==len(colors)==5 and set(step)=={'damage','reload','spread'}, (names,colors,step)
-    return [dict(name=name,color='#'+colors[i],**{k:round(1+i*v,5) for k,v in step.items()})
-            for i,name in enumerate(names)]
+    header=(ROOT/'Source/PromptsNight/NightRules.h').read_text()
+    step=int(re.search(r'\bDamageStep\s*=\s*(\d+)',header).group(1))
+    assert len(names)==len(colors)==5
+    return [dict(name=name,color='#'+colors[i],damage=(100+step*i)/100) for i,name in enumerate(names)]
 
 def build():
     path='Balance' if (REPORTS/'Balance.csv').exists() else 'LeadBalance'

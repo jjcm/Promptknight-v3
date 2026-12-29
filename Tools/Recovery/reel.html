@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Down &amp; revive</title>
+<style>
+@font-face{font-family:Reef;src:url(../../Content/Type/Reef-Medium.ttf)}
+@font-face{font-family:Reef;font-weight:bold;src:url(../../Content/Type/Reef-Bold.ttf)}
+@font-face{font-family:Barlow;src:url(../../Content/Type/BarlowCondensed-ExtraBold.ttf)}
+*{box-sizing:border-box}
+:root{--lime:#ddff49;--cyan:#6be5ff;--sky:#b8ceed;--ink:#0a162c}
+body{margin:0;color:#f7faff;font:24px Reef;overflow:hidden}
+header,footer{position:absolute;width:1920px;padding:0 30px;display:flex;align-items:center;gap:18px}
+header{height:102px;top:0;background:linear-gradient(110deg,#172e52 2%,var(--ink) 56%)}
+img{height:80px;width:80px;object-fit:contain}
+h1,h2,.state,b{font:60px/1 Barlow;letter-spacing:-.012em;text-transform:uppercase;margin:0}
+h1,h2{transform:skew(-6deg)}
+h1 span,h2 span{color:var(--lime)}
+header aside{margin-left:auto;display:flex;align-items:center;gap:13px}
+.state{display:flex;align-items:center;gap:12px;font-size:33px;color:#92aacb;padding:10px 16px;line-height:1.1;border-radius:9px}
+.state.active{color:var(--ink);background:var(--lime)}
+.state.active:nth-of-type(2){background:#ff997b}
+.state.active:nth-of-type(3),.state.active:nth-of-type(4){background:var(--cyan)}
+.arrow{opacity:.6;width:11px;height:11px;border-top:3px solid #aac4e7;border-right:3px solid #aac4e7;transform:rotate(45deg)}
+main{position:absolute;top:102px;width:1920px;height:928px;display:grid;grid-template-columns:920px 920px;grid-template-rows:456px 456px;gap:16px 20px;padding:0 30px;overflow:hidden}
+article{border-radius:18px;border:2px solid #516f96;box-shadow:0 0 0 15px var(--ink);position:relative;overflow:hidden;background:radial-gradient(ellipse 330px 175px at -12px -18px,#0818319c,transparent)}
+.label{position:absolute;left:24px;top:21px;text-shadow:0 2px 3px #0819328e}
+h2{font-size:36px;letter-spacing:.004em}
+small{display:block;font-size:20px;line-height:1.25;color:#dcf4ff;margin-top:4px}
+footer{height:50px;top:1030px;background:var(--ink);font-size:20px;letter-spacing:.02em;color:var(--sky);padding-bottom:3px}
+b{color:var(--cyan);font-size:23px;font-weight:normal}
+footer i{font-style:normal;color:white;margin-left:auto}
+</style>
+<header><img src="../../Server/site/assets/Brand.png" alt=""><h1>Down <span>&amp; revive</span></h1><aside></aside></header>
+<main></main>
+<footer><b>Motion Lab</b>PromptKnight &nbsp;·&nbsp; 0.7.9 <i></i></footer>
+<script>
+const phases=['Ready','Down','Crawl','5s revive','Back up']
+function shot([cast,part,status]) {
+ document.querySelector('aside').innerHTML=phases.map((p,i)=>'<div class="state '+(i===status?'active':'')+'">'+p+'</div>').join('<span class="arrow"></span>')
+ document.querySelector('main').innerHTML=cast.map(([name,type])=>'<article><div class="label"><h2>'+name+'</h2><small>'+type+'</small></div></article>').join('')
+ document.querySelector('footer i').textContent='Group '+(part+1)+' of 2'
+}
+</script>
+</html>

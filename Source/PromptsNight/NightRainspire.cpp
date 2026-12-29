@@ -3233,10 +3233,9 @@ void FKeeper::Rooms()
     Tint(Oven,Hearth,{6.,44.},{-19.,19.},{128.,SoffitOne+1.},Terra,Apricot);
     Trim(Oven,Hearth,{0.,50.},{-24.,24.},{206.,216.},Gilt);
     Trim(Oven,Hearth,{84.,91.},{-24.,24.},{20.,60.},Plum);
-    Trim(Oven,Hearth,{84.,92.5},{-19.,19.},{22.,36.},Ember);
-    Trim(Oven,Hearth,{84.,92.},{-14.,14.},{36.,47.},Amber);
+    Trim(Oven,Hearth,{84.,92.5},{-19.,19.},{22.,25.},Ember);
     Arch(Oven,Hearth.Shift(90.),{-5.,5.},25.,56.,70.,5);
-    Kit.Kindle(Oven,Kit.At(Hearth.At(106.,0.,44.)),15.,0xff7a3a);
+    Kit.Ignite(Oven,Kit.At(Hearth.At(97.,0.,23.)),20.,44.,15.,Kit.At(Hearth.At(106.,0.,44.)));
 
     // The carver's bench holds pigments, tools and a small study of the mask.
     const FFace Study(Bench.At(-86.,-8.,86.),QuarterTurn);

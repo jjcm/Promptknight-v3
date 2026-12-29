@@ -775,3 +775,68 @@ void UPerformer::ShowGlider(bool Active,double Time,FVector Air,double Fold)
         Rigging->SetVisibility(true);
     }
 }
+
+void FNightWingRest::Bind(const FNightRig& Rig)
+{
+    *this=FNightWingRest();
+    if(!Rig.IsRay() || Rig.Surface.Vertices.IsEmpty())return;
+    const auto* Fall=Rig.Find("down");
+    if(!Fall || Fall->Frames.IsEmpty())return;
+    Shoulder[0]=Rig.Bone("finR0");
+    Shoulder[1]=Rig.Bone("finL0");
+    for(int J:Shoulder)if(J<=0 || Rig.Parents[J]!=0)return;
+    const FNightFrame& End=Fall->Frames.Last();
+    TArray<FTransform> Pose;
+    TArray<int8,TInlineAllocator<48>> Branch;
+    for(int J=0;J<Rig.Rest.Num();++J)
+    {
+        const int Parent=Rig.Parents[J];
+        const FTransform Bone(FQuat(End.Rotations[J]),FVector(Parent<0?End.Root:Rig.Rest[J]-Rig.Rest[Parent]));
+        Pose.Add(Parent<0?Bone:Bone*Pose[Parent]);
+        Branch.Add(J==Shoulder[0]?0:J==Shoulder[1]?1:Parent<0?-1:Branch[Parent]);
+    }
+
+    // A low stroke can carry the whole bird on one wingtip. Measure
+    // the keel and both wing envelopes once per rig, using its actual
+    // skinned vertices. Rays resting on their bellies need no correction.
+    const auto& Points=Rig.Surface.Vertices;
+    auto SideOf=[&](int I)
+    {
+        const auto& V=Points[I];
+        int Strongest=0;
+        for(int K=1;K<4;++K)if(V.Weight[K]>V.Weight[Strongest])Strongest=K;
+        return int(Branch[V.Joint[Strongest]]);
+    };
+    double Floor=MAX_dbl;
+    for(int I=0;I<Points.Num();++I)
+        if(SideOf(I)<0)Floor=FMath::Min(Floor,NightLift::Skin(Rig,Pose,I).Z);
+    if(Floor==MAX_dbl)return;
+    const double MinArm=FMath::Max(2.,Rig.Dimensions.Y*.028);
+    for(int I=0;I<Points.Num();++I)
+    {
+        const int Side=SideOf(I);
+        if(Side<0)continue;
+        const FVector Pivot=Pose[Shoulder[Side]].GetLocation();
+        const FVector Arm=NightLift::Skin(Rig,Pose,I)-Pivot;
+        const double Span=Side?-Arm.Y:Arm.Y;
+        const double Rest=Floor-Pivot.Z-.4;
+        if(Span<=MinArm || Arm.Z>=Rest)continue;
+        // Sweep the vertex along its shoulder arc until it clears the
+        // resting plane. Preserve the artist's bend through the whole fan.
+        const double Radius=FMath::Sqrt(Span*Span+Arm.Z*Arm.Z);
+        const double Delta=FMath::Asin(FMath::Clamp(Rest/Radius,-1.,1.))-FMath::Atan2(Arm.Z,Span);
+        Raise[Side]=FMath::Max(Raise[Side],float(FMath::Min(.91,Delta)));
+    }
+}
+
+void FNightWingRest::Apply(FNightFrame& Frame,float Contact) const
+{
+    if(Contact<=0.f)return;
+    for(int I=0;I<2;++I)
+    {
+        if(Raise[I]<=0.f)continue;
+        const FVector3f Along=Frame.Rotations[0].UnrotateVector(FVector3f::ForwardVector);
+        auto& Joint=Frame.Rotations[Shoulder[I]];
+        Joint=(FQuat4f(Along,Raise[I]*Contact*(I?-1.f:1.f))*Joint).GetNormalized();
+    }
+}

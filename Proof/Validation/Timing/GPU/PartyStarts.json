@@ -1,0 +1,200 @@
+[
+  {
+    "before": {
+      "seed": 8179,
+      "receipt": "e68dbcaf673f3190c8a80c5cf3ba3e96a92ec52e1045cf0036851d52cf514b29",
+      "prepared_host": false,
+      "frames": 861,
+      "peak_ms": 1129.172,
+      "p95_ms": 23.41,
+      "over_50_ms": 6,
+      "reserve_to_ready_s": 8.283,
+      "reserve_to_drop_s": 16.315,
+      "countdown": {
+        "frames": 671,
+        "over25": 34,
+        "over50": 4,
+        "over100": 2,
+        "peak_ms": 186.327
+      },
+      "drop": {
+        "frames": 813,
+        "over25": 190,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 31.825
+      },
+      "battle": {
+        "frames": 1858,
+        "over25": 1,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 27.59
+      }
+    },
+    "after": {
+      "seed": 8179,
+      "receipt": "864532c6daf5a41c42935286d7ca99a03e2b3b02331f98bb4f3947e635a56af9",
+      "prepared_host": true,
+      "frames": 929,
+      "peak_ms": 34.464,
+      "p95_ms": 23.189,
+      "over_50_ms": 0,
+      "reserve_to_ready_s": 2.972,
+      "reserve_to_drop_s": 14.174,
+      "countdown": {
+        "frames": 593,
+        "over25": 7,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 34.465
+      },
+      "drop": {
+        "frames": 791,
+        "over25": 250,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 33.021
+      },
+      "battle": {
+        "frames": 1862,
+        "over25": 1,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 25.327
+      }
+    }
+  },
+  {
+    "before": {
+      "seed": 3917,
+      "receipt": "6e5206b3225e0d02c4eec0f0cea6153780e6bb8660197966cb217ae2ca3f7c20",
+      "prepared_host": false,
+      "frames": 875,
+      "peak_ms": 1136.722,
+      "p95_ms": 23.07,
+      "over_50_ms": 8,
+      "reserve_to_ready_s": 8.195,
+      "reserve_to_drop_s": 16.217,
+      "countdown": {
+        "frames": 701,
+        "over25": 20,
+        "over50": 6,
+        "over100": 4,
+        "peak_ms": 187.121
+      },
+      "drop": {
+        "frames": 900,
+        "over25": 6,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 34.527
+      },
+      "battle": {
+        "frames": 1861,
+        "over25": 1,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 25.318
+      }
+    },
+    "after": {
+      "seed": 3917,
+      "receipt": "eeb3a7113fc35fafeb71335696f2fb7c749a220278efc4375c80da7e1ab71672",
+      "prepared_host": true,
+      "frames": 968,
+      "peak_ms": 33.337,
+      "p95_ms": 19.381,
+      "over_50_ms": 0,
+      "reserve_to_ready_s": 2.698,
+      "reserve_to_drop_s": 13.039,
+      "countdown": {
+        "frames": 611,
+        "over25": 4,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 33.329
+      },
+      "drop": {
+        "frames": 845,
+        "over25": 109,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 30.088
+      },
+      "battle": {
+        "frames": 1861,
+        "over25": 1,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 25.572
+      }
+    }
+  },
+  {
+    "before": {
+      "seed": 7025,
+      "receipt": "4df4901823762033c5105761949386929e9f1971a2fc5f0a41fdcb0c6147c813",
+      "prepared_host": false,
+      "frames": 874,
+      "peak_ms": 1117.995,
+      "p95_ms": 23.371,
+      "over_50_ms": 6,
+      "reserve_to_ready_s": 8.078,
+      "reserve_to_drop_s": 16.102,
+      "countdown": {
+        "frames": 671,
+        "over25": 32,
+        "over50": 5,
+        "over100": 2,
+        "peak_ms": 176.649
+      },
+      "drop": {
+        "frames": 838,
+        "over25": 42,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 28.643
+      },
+      "battle": {
+        "frames": 1859,
+        "over25": 0,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 22.916
+      }
+    },
+    "after": {
+      "seed": 7025,
+      "receipt": "ba91ef5914849ba08c342f8806d27dbfea3986d884abc19dc59a1750c474e709",
+      "prepared_host": true,
+      "frames": 968,
+      "peak_ms": 33.206,
+      "p95_ms": 19.618,
+      "over_50_ms": 0,
+      "reserve_to_ready_s": 2.688,
+      "reserve_to_drop_s": 12.648,
+      "countdown": {
+        "frames": 588,
+        "over25": 7,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 33.195
+      },
+      "drop": {
+        "frames": 870,
+        "over25": 25,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 28.089
+      },
+      "battle": {
+        "frames": 1859,
+        "over25": 0,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 22.161
+      }
+    }
+  }
+]

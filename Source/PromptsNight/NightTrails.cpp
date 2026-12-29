@@ -818,8 +818,9 @@ struct FStop
 {
     V2 At,Out;
     TArray<V2,TInlineAllocator<4>> Arms;
-    double Turn=0,View=0,Spread=Whole;
-    int Region=0;
+    static constexpr int RayCount=60;
+    double Turn=0,View=0;
+    int Region=0,Spread=2*RayCount;
     bool Last=false;
 };
 
@@ -941,7 +942,7 @@ struct FSurvey
     // halfway sample drops a separate path that only passes close by.
     static bool Read(FStop& Stop)
     {
-        constexpr int N=60;
+        constexpr int N=FStop::RayCount;
         constexpr double Ring=2600.;
         const double Z=NightReach::Height(Stop.At.X,Stop.At.Y);
         if(Z<70. || NightReach::Trail(Stop.At)>320. || NightReach::Clearance(Stop.At)<500.)return false;
@@ -979,18 +980,24 @@ struct FSurvey
     static void Face(FStop& Stop)
     {
         const int Count=Stop.Arms.Num();
-        double Widest=0;
+        // Each arm is the midpoint of consecutive occupied rays.
+        // Its heading is exact in half-ray units. Tiny differences in
+        // atan2 on equal gaps used to pick a different junction on ARM
+        // and x64, shifting every subsequent destructible panel ID.
+        constexpr int Divisions=2*FStop::RayCount;
+        constexpr double Unit=Whole/Divisions;
+        int Widest=0;
         for(int I=0;I<Count;++I)
         {
             const V2 A=Stop.Arms[I],B=Stop.Arms[(I+1)%Count];
-            double Wide=atan2(A.X*B.Y-A.Y*B.X,A|B);
-            if(Wide<1.e-6)Wide+=Whole;
+            int Wide=FMath::RoundToInt(atan2(A.X*B.Y-A.Y*B.X,A|B)/Unit);
+            if(Wide<=0)Wide+=Divisions;
             Stop.Spread=FMath::Min(Stop.Spread,Wide);
             if(Wide<=Widest)continue;
             Widest=Wide;
-            Stop.Out=A.GetRotated(FMath::RadiansToDegrees(Wide*.5));
+            Stop.Out=A.GetRotated(FMath::RadiansToDegrees(Wide*Unit*.5));
         }
-        Stop.Turn=Count==2?FMath::Min(1.,Widest-UE_DOUBLE_PI):0.;
+        Stop.Turn=Count==2?FMath::Min(1.,(Widest-FStop::RayCount)*Unit):0.;
     }
 
     // Follow one path to the first named place. A longer path takes the

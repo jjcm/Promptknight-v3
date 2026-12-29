@@ -139,7 +139,7 @@ public:
             const V Left=Lane.Side,Next=FMath::Lerp(Before,Axis,(J*Pitch)/Distance).GetSafeNormal();
             Lane.At=B;
             Lane.Side=Next;
-            if(Soft<.12f || FMath::Abs(NightReach::Height(B.X,B.Y)-B.Z)>8.)continue;
+            if(Soft<.12f || FMath::Abs(ANightIsland::Height(B.X,B.Y)-B.Z)>8.)continue;
             const int Slot=Number%Limit,Offset=Slot%Count;
             auto& Page=Pages[Slot/Count];
             auto& Mark=Page.Tracks[Offset];
@@ -152,7 +152,7 @@ public:
             auto Point=[&](int I,double T,double S,double High,C Hue,float Alpha)
             {
                 V P=FMath::Lerp(A+Left*S,B+Next*S,T);
-                P.Z=NightReach::Height(P.X,P.Y)+High;
+                P.Z=ANightIsland::Height(P.X,P.Y)+High;
                 Page.Sheet.P[First+I]=P;
                 Hue.A=Mark.Alpha[I]=Alpha;
                 Page.Sheet.Colors[First+I]=Hue;

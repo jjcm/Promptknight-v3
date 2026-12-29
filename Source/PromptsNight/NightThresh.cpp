@@ -89,7 +89,7 @@ struct FPalette
         ,Petal(D.Petal,.7f),Lamp(D.Lamp){}
 };
 
-const FPaint Amber(0xffb74e,.34f,.1f,.78f),Ember(0xff6f24,.6f,0.f,2.f),Flame(0xffc04a,.6f,0.f,2.8f);
+const FPaint Amber(0xffb74e,.34f,.1f,.78f),Ember(0xff6f24,.6f,0.f,2.f);
 const FPaint Iron(0x3c3650,.42f,.56f),Gilt(0xf8bf4a,.32f,.5f,.14f),Soot(0x2b2136,.9f);
 const FPaint Flour(0xfff4dd,.9f),Linen(0xeed9ac,.92f),Hemp(0xc9995a,.92f),Grain(0xf6b532,.82f);
 const FPaint Crust(0xc8742f,.74f),Toast(0xe79c48,.74f),Glaze(0x8f4526,.6f);
@@ -2786,19 +2786,23 @@ void FMill::Workshop()
             const double A=Pi*(K+.5)/9.;
             Kit.Box(Oven,Mouth.At(V(3,59.*cos(A),90.+59.*sin(A))),V(5,9.6,8),K%2?Tone.Roof:Tone.Mark,Q(V::ForwardVector,A-Quarter));
         }
-        // Three tongues of fire stand in the embers. Each leans to one side and thins to nothing.
-        Heap(Oven,Mouth.At(V(-22,0,86.8)),V(17,38,5.6),Ember,10);
-        constexpr double Swell[]={.6,1.,.8,.42,0.},Climb[]={0.,.2,.48,.78,1.};
-        for(int K=-1;K<=1;++K)
+        Heap(Oven,Mouth.At(V(-22,0,86.8)),V(17,38,5.6),FPaint(0xd84012,.87f,0.f,.69f),14);
+        if(Ornate)
         {
-            auto Lick=[&](int J)
+            // Two charred billets frame the hot heart of the oven.
+            auto& Bed=Kit.Art(Oven);
+            for(int S:{-1,1})
             {
-                return Kit.At(Mouth.At(V(K?-24.:-18.,K*17.+(K?5.*K:-6.)*sin(Pi*Climb[J]),89.+(K?30.:44.)*Climb[J])));
-            };
-            const V Tongue[]={Lick(0),Lick(1),Lick(2),Lick(3),Lick(4)};
-            Rope(Mesh,Tongue,6,[&](int I){return Swell[I]*(K?6.2:8.);},[&](int I,const V&){return Blend(Ember,Flame,Climb[I]);});
+                const V A=Kit.At(Mouth.At(V(-37,S*8.,92.)));
+                const V B=Kit.At(Mouth.At(V(-7,S*29.,91.)));
+                const V Tip=(B-A).GetSafeNormal();
+                Bed.Rod(A,B,5.7,FPaint(0x462129,.9f),10);
+                Bed.Rod(B,B+Tip*.44,5.44,FPaint(0xb3351a,.89f,0.f,.64f),10);
+                Bed.Rod(A+V::UpVector*5.5,B+V::UpVector*5.5,.45,FPaint(0xff671f,.84f,0.f,1.45f),5);
+            }
+            Kit.Coals(Oven,Kit.At(Mouth.At(V(-22,0,92.))),16.,true);
         }
-        Kit.Kindle(Oven,Kit.At(Mouth.At(V(16,0,122))),27.,0xff8a34);
+        Kit.Ignite(Oven,Kit.At(Mouth.At(V(-18,0,87))),26.,58.,27.,Kit.At(Mouth.At(V(16,0,122))));
     }
     Dress(Oven,Mouth,V(-1,-68,82),V(21,68,91),Tone.Dark);
     Ear(Oven,Mouth,V(1.8,-20,164),0.,38.,Gilt);

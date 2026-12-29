@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>PromptKnight · Frame pacing</title>
+<style>
+@font-face{font-family:Barlow;src:url(BARLOW_FILE)}
+@font-face{font-family:Reef;src:url(REEF_FILE)}
+@font-face{font-family:Reef;font-weight:bold;src:url(REEF_BOLD_FILE)}
+*{box-sizing:border-box}
+html{color-scheme:dark;--lime:#dcff47;--ice:#70e4ff;--old:#ff997b;--fog:#b0c2dc;--dim:#8fa9c9;--edge:#395073;--deep:#0c172b}
+body{margin:0;color:#f5faff;background:radial-gradient(ellipse at 70% -30%,#28486e,transparent 61%),#091428;font:16px/1.48 Reef,sans-serif;min-height:100svh;font-variant-numeric:tabular-nums}
+main{max-width:1216px;width:93vw;margin:auto;padding:clamp(20px,4vh,58px) 0}
+header,.name,nav,.row,.legend,.aux{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+header{margin-bottom:24px}
+h1,h2,h3,p{margin:0}
+h1,h2,.big{font:clamp(35px,3.6vw,48px)/1 Barlow,sans-serif;text-transform:uppercase;letter-spacing:-.018em}
+h1{transform:skew(-7deg);margin-bottom:4px}
+h1 span,.lime{color:var(--lime)}
+.name img{width:64px;height:auto}
+small{color:var(--fog);font-size:14px}
+.name small{color:var(--ice)}
+#logbox{border:1px dashed #6387af;background:var(--deep);border-radius:12px;padding:16px;margin:0 0 18px}
+#logbox.drop{border-color:var(--lime);background:#243d44}
+#logbox .row{justify-content:flex-start;gap:14px}
+#loadLog{background:var(--lime);color:#102142;font-weight:bold}
+#logmessage{color:var(--old)}
+#logmessage:not(:empty){margin-top:12px}
+#session{max-width:min(100%,300px)}
+.metric .big{overflow-wrap:anywhere}
+nav{gap:6px}
+nav button{padding:10px 12px}
+button,select{color:inherit;font:15px Reef,sans-serif;cursor:pointer;border-radius:7px;border:1px solid var(--edge);background:#142744;padding:10px 16px}
+button:hover,select:hover{background:#234269}
+button[aria-pressed=true]{color:#111b36;background:var(--lime);border-color:var(--lime)}
+:focus-visible{outline:3px solid white;outline-offset:2px}
+button[aria-pressed=true]:focus-visible{outline-color:var(--ice)}
+select{padding:8px 12px;max-width:100%}
+.hero{border-radius:18px;border:1px solid var(--edge);background:linear-gradient(115deg,#152b4b,#101f39 65%);padding:clamp(16px,2.2vw,28px);box-shadow:0 16px 48px #0002}
+h2{font-size:clamp(26px,3.3vw,35px)}
+h3{font-size:17px}
+#lead{color:#d6e4f6;margin:8px 0 20px;max-width:62em}
+.aux{gap:8px;max-width:100%}
+#stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:17px 0 22px;gap:14px;border-top:1px solid var(--edge)}
+.metric{border-left:1px solid var(--edge);padding-left:1.6vw}
+.metric:first-child{border:0;padding-left:0}
+.big{margin:4px 0 2px;font-size:clamp(38px,4vw,50px)}
+.big em{font:18px Reef,sans-serif;letter-spacing:0;text-transform:none;color:var(--fog);margin-left:5px}
+.before{color:var(--old)}
+.after{color:var(--ice)}
+.legend{gap:8px 18px;font-size:14px}
+.legend i{display:inline-block;background:currentColor;width:18px;vertical-align:middle;height:3px;border-radius:2px;margin:0 6px 3px 0}
+.legend .dot{border-radius:100%;height:8px;width:8px}
+#field{background:var(--deep);border:1px solid #375379;border-radius:11px;padding:13px 16px}
+#plot{position:relative;margin-top:9px}
+svg{display:block;overflow:visible;touch-action:pan-y}
+#cursor{position:absolute;top:0;width:1px;pointer-events:none;background:#d1e5ff91}
+#cursor span{position:absolute;transform:translate(-50%,-50%);border-radius:10px;display:block;width:11px;height:11px;border:2px solid var(--deep)}
+#readout{color:#d8e8fa;display:flex;flex-wrap:wrap;gap:2px 22px;font-size:14px;margin:5px 0}
+#readout b{font-weight:bold}
+#seek{display:block;width:100%;margin:3px 0;accent-color:var(--ice);cursor:ew-resize}
+#notes{display:grid;grid-template-columns:1fr 1fr;gap:16px 30px;margin-top:22px}
+#notes p{margin-top:5px;color:var(--fog);font-size:15px}
+footer{color:var(--dim);font-size:13px;text-align:center;margin-top:19px;line-height:1.7}
+#passlist{display:grid;grid-template-columns:max-content 1fr;gap:9px 18px;font-size:14px;align-items:center;padding:14px 0 4px}
+#passlist>div{display:flex;flex-direction:column;gap:5px}
+.bar{width:100%;display:flex;align-items:center;height:13px}
+.bar i{display:block;height:7px;border-radius:3px;background:currentColor}
+.bar b{font-weight:normal;margin-left:9px;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:900px){
+ #stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .metric:nth-child(3){padding-left:0;border:0}
+ .metric:nth-child(even){padding-left:18px}
+ #notes{grid-template-columns:1fr}
+}
+@media(max-width:620px){
+ body{font-size:15px}
+ main{width:94vw}
+ header{gap:16px;margin-bottom:14px}
+ .name img{width:50px}
+ nav{width:100%;display:grid;grid-template-columns:1fr 1fr}
+ nav button:last-child{grid-column:1/-1}
+ #logbox .row{flex-direction:column;align-items:stretch;text-align:center;gap:10px}
+ #logbox~#stats .big{font-size:30px}
+ button{flex:1;padding:10px 5px;font-size:14px}
+ .hero{border-radius:12px}
+ .aux{width:100%}
+ select{flex:auto;font-size:14px;padding:8px}
+ small{font-size:13px}
+ #stats{gap:14px 8px}
+ .big{font-size:34px}
+ .big em{font-size:15px;margin-left:4px}
+ .metric:nth-child(even){padding-left:12px}
+ #field{margin:0 -8px;padding:11px 9px}
+ #readout,.legend,#passlist{font-size:13px;gap:5px 10px}
+ #passlist{grid-template-columns:1fr;gap:5px}
+ #passlist>div{margin-bottom:4px}
+ footer{font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="name"><img src="BADGE_FILE" alt=""><div><h1>Frame <span>pacing</span></h1><small>PromptKnight &nbsp;·&nbsp; 0.7.9</small></div></div>
+  <nav aria-label="Report section"><button>Hitches</button><button>GPU</button><button>Matches</button><button>Two clients</button><button>Island setup</button><button>Boarding</button><button>My log</button></nav>
+</header>
+<section class="hero" aria-labelledby="heading">
+  <div class="row"><h2 id="heading"></h2><div class="aux" id="pickers"></div></div>
+  <p id="lead"></p>
+  <div id="logbox" hidden>
+    <div class="row">
+     <input type="file" id="chooseLog" accept=".txt,.log,text/plain" hidden>
+     <button id="loadLog">Choose game log</button><small>or drop a file here · 4 MB max</small>
+     <button id="clearLog" hidden>Clear</button>
+    </div>
+    <p id="logmessage" role="status"></p>
+  </div>
+  <div id="stats"></div>
+  <div id="field">
+    <div class="row"><div id="key" class="legend"></div><small id="units"></small></div>
+    <div id="plot"><svg id="chart" width="100%" role="img"></svg><div id="cursor"></div></div>
+    <div id="passlist"></div>
+    <input id="seek" type="range" aria-label="Inspect frame" min="0" step="1">
+    <div id="readout" aria-live="polite"></div>
+  </div>
+  <div id="notes"></div>
+</section>
+<footer><span id="hardware">Apple M2 Ultra · Metal</span> &nbsp;·&nbsp; Unreal Engine 5.9 &nbsp;·&nbsp; Quality at 100% scale<br>
+Offscreen Development builds. The two-client test runs both games on one Mac. Duo tests pair Mac and Linux. Matches label the sound setup. Public matches may differ.</footer>
+</main>
+<script>
+'use strict'
+const data=TIMING_DATA
+const $=id=>document.getElementById(id)
+const tabs=[...document.querySelectorAll('nav button')]
+const colors=['#ff997b','#70e4ff','#dcff47','#ffc569']
+const stats=(...rows)=>$('stats').innerHTML=rows.map(([label,num,unit,sub,c=''])=>
+ '<div class="metric"><small>'+label+'</small><div class="big '+c+'">'+num+'<em>'+unit+'</em></div><small>'+sub+'</small></div>').join('')
+const notes=(...rows)=>$('notes').innerHTML=rows.map(([title,copy])=>'<div><h3>'+title+'</h3><p>'+copy+'</p></div>').join('')
+function selector(id,label,options,selected,fn){
+ const s=document.createElement('select')
+ s.id=id
+ s.setAttribute('aria-label',label)
+ options.forEach((title,i)=>s.add(new Option(title,i)))
+ s.selectedIndex=selected
+ s.onchange=()=>{fn(s.selectedIndex);render();$(id).focus({preventScroll:true})}
+ $('pickers').append(s)
+}
+const fmt=(n,p=1)=>n.toFixed(p)
+const num=n=>n.toLocaleString('en-US')
+const median=a=>{const s=[...a].sort((a,b)=>a-b);return (s[Math.floor(s.length/2)]+s[Math.ceil(s.length/2)-1])/2}
+const clock=s=>Math.floor(s/60)+'∶'+String(Math.floor(s)%60).padStart(2,'0')
+const key=(title,c,style='')=>'<span style="color:'+colors[c]+'"><i class="'+style+'"></i>'+title+'</span>'
+const eventNames=['Landing','Vehicle reveal','HUD portraits','Grass placement']
+const groups=eventNames.map((_,i)=>data.pairs.filter(r=>i===0?r.key==='landing':i===1?r.key==='garage':r.key==='first_hud'&&r.height===(i===2?1080:1440)))
+const descriptions=[
+ 'Prepare each fighter’s hidden weapon meshes in small batches during the glide. Touchdown now reveals them without rebuilding them.',
+ 'Build vehicle panels on a worker thread. The game thread adds the finished panels when they’re ready.',
+ 'Load weapon and portrait icons in small groups while practice starts.',
+ 'Prepare nearby meadow cells during the countdown and limit how many are built in one frame.'
+]
+const flights=data.pairs.filter(r=>r.key==='flight')
+if(flights.length){
+ eventNames.push('Night Market glide')
+ groups.push(flights)
+ descriptions.push('The camera turns east over Night Market with all 100 fighters airborne. Walls now reuse their placement data on the GPU. Individual panels can still break apart.')
+}
+const drops=data.pairs.filter(r=>r.key==='drop')
+const devices=[...new Set(drops.map(r=>r.renderer))]
+const platforms={metal:'Mac',vulkan:'Linux',dxvk:'Windows on Wine'}
+if(drops.length){
+ eventNames.push('Through touchdown')
+ groups.push(drops)
+ descriptions.push('Start at the first frame of the drop and follow the same 100 fighters for 17.5 seconds. Both runs use the same pilot and route. Only the way the game draws destructible walls changes.')
+}
+const caches=data.pairs.filter(r=>r.key==='cache')
+if(caches.length){
+ eventNames.push('Linux first launch')
+ groups.push(caches)
+ descriptions.push('The old launcher left the NVIDIA driver without a place to cache shaders on a fresh profile. The new launcher creates an empty directory before Unreal starts. Both runs start with no saved pipelines.')
+}
+let mode=0,scene=0,trial=0,match=0,pass=0,lap=0,picture=null,device=0
+function spikes(){
+ const dropping=groups[scene]===drops
+ const runs=dropping?drops.filter(t=>t.renderer===devices[device]):groups[scene]
+ const r=runs[trial], before=Math.max(...r.before),after=Math.max(...r.after)
+ selector('scene','Event',eventNames,scene,k=>{scene=k;trial=0})
+ if(dropping){
+  selector('device','Test platform',devices.map(k=>platforms[k]),device,k=>{device=k;trial=0})
+  if(r.renderer!=='metal')$('hardware').textContent='RTX PRO 6000 Blackwell · '+(r.renderer==='vulkan'?'Vulkan':'D3D11 on Wine and DXVK')
+ }
+ selector('trial','Trial',runs.map((t,i)=>'Run '+(i+1)+' · Seed '+t.seed),trial,k=>trial=k)
+ const flying=r.key==='flight'||dropping, caching=r.key==='cache'
+ if(caching)$('hardware').textContent='RTX PRO 6000 Blackwell · Vulkan'
+ $('heading').textContent=caching?'First run on Linux':dropping?'Through touchdown':flying?'Across Night Market':'Frame spikes'
+ $('lead').textContent=descriptions[scene]
+ const savings=runs.map(t=>Math.max(...t.before)-Math.max(...t.after))
+ if(flying){
+  const a=r.beforeSummary,b=r.afterSummary
+  const hitches=count=>num(count)+(count===1?' frame':' frames')+' over 25 ms'
+  const middle=k=>fmt(median(runs.map(t=>t[k+'Summary'].fps)))
+  stats(['Before',fmt(a.fps),'FPS',hitches(a.over_25_ms),'before'],
+   ['After',fmt(b.fps),'FPS',hitches(b.over_25_ms),'after'],
+   ['99th percentile',fmt(b.p99_ms),'ms','Was '+fmt(a.p99_ms)+' ms','lime'],
+   ['Median FPS',middle('after'),'','Was '+middle('before')+' across '+runs.length+' pairs'])
+ }else stats(['Worst before',fmt(before),'ms','Before this change','before'],
+  ['Worst after',fmt(after),'ms','Same event and seed','after'],
+  ['Peak reduction',fmt((1-after/before)*100,0),'%',fmt(before-after)+' ms saved this run','lime'],
+  ['Typical saving',fmt(median(savings)),'ms','Median of '+runs.length+' paired runs'])
+ $('key').innerHTML=caching?key('Old launcher',0)+key('New launcher',1):key('Before',0)+key('After',1)
+ $('units').textContent=r.width+' × '+r.height+' · ms per frame'
+ notes(['About this window',num(r.before.length)+' consecutive frames from the same '+(r.key==='landing'||flying||caching?'100-fighter drop':'practice route')+
+   '. The simulation advances in fixed steps of 1/60 second. The chart shows the measured wall time between frames.'],
+  caching?['Approaching the roof','At 16.067 seconds a nearby light needs a shader. This frame went from '+fmt(r.before[964],2)+' ms to '+fmt(r.after[964],2)+' ms. A user who already has a writable cache directory may see no change.']:
+  dropping?['Where to look',{
+    metal:'Compare the turn at 0.6 seconds with the rooftop approach at 16 seconds. The view above the roofs ends before touchdown in the shorter glide test.',
+    vulkan:'Both lines spike near 16 seconds on a profile missing its cache directory. Select “Linux first launch” to see the separate fix for that delay.',
+    dxvk:'Both runs stall near 16 seconds. Wine translates D3D11 to Vulkan here. The numbers describe this test machine and do not predict native Windows frame times.'
+  }[r.renderer]]:['Reading the chart','Lower is smoother. A 60 FPS frame has a 16.7 ms budget. Each event isolates a different change, so the savings should be read separately.'])
+ const label=i=>flying||caching?fmt((i+r.tick)/60,3)+' s':'Tick '+(i+r.tick)
+ plot({n:r.before.length,peak:Math.max(before,after),start:after>before?r.after.indexOf(after):r.before.indexOf(before),x:label,
+    tracks:[{c:0,v:r.before},{c:1,v:r.after}],title:eventNames[scene]+' frame times before and after',
+    show:i=>[label(i),'Before '+fmt(r.before[i],2)+' ms','After '+fmt(r.after[i],2)+' ms']})
+}
+const bar=(c,n,max)=>'<div class="bar" style="color:'+colors[c]+'"><i style="width:'+fmt(72*n/max,3)+'%"></i><b>'+(n?fmt(n,2):'Off')+'</b></div>'
+function passes(){
+ const list=data.drives, pick=list[lap], old=pick.before, now=pick.after
+ const saved=list.map(r=>r.before.gpu_p95_ms-r.after.gpu_p95_ms)
+ const mid=side=>median(list.map(r=>r[side].fps))
+ selector('pass','GPU detail',['GPU passes','Drive route'],pass,k=>pass=k)
+ if(pass) selector('lap','Trial',list.map((r,i)=>'Run '+(i+1)+' · Seed '+r.before.seed),lap,k=>lap=k)
+ $('heading').textContent='GPU cost'
+ $('lead').textContent='The island used a lighting grid for translucent materials even though all seven translucent materials were unlit. Turning it off removes that work.'
+ const {passes:[a,b]}=data,raw=a.p50_p95_p99_ms, revised=b.p50_p95_p99_ms
+ const vol='TranslucencyLightingVolume'
+ const labels={'RenderDeferredLighting':'Deferred lighting','TranslucencyLightingVolume':'Translucency grid','BasePass':'Base pass',
+ 'RenderVelocities(%s)':'Motion vectors',PostProcessing:'Post-processing',ShadowDepths:'Shadow depth',
+ LightCompositionTasks_PreLighting:'Pre-lighting','PrePass %s %s':'Depth pre-pass'}
+ if(!pass){
+  stats(['Removed pass',fmt(raw[vol][0],2),'ms','Median GPU time','lime'],
+    ['Before',fmt(mid('before')),'FPS','Median of '+list.length+' drives','before'],
+    ['After',fmt(mid('after')),'FPS','Same seeds and route','after'],
+    ['GPU p95 saved',fmt(median(saved),2),'ms','Median of '+list.length+' drives'])
+ }else{
+  stats(['Before',fmt(old.fps),'FPS','Average over this lap','before'],
+    ['After',fmt(now.fps),'FPS','Same drive route','after'],
+    ['GPU p95 saved',fmt(old.gpu_p95_ms-now.gpu_p95_ms,2),'ms','95th percentile','lime'],
+    ['Frames per run',num(old.frames),'',old.setup.width+' × '+old.setup.height])
+ }
+ $('key').innerHTML=key('Grid on',0)+key('Grid off',1)
+ $('units').textContent=pass?'Drive route · ms':a.frames+' frames per trace · median ms'
+ const detail=pass?[['Median frame','p50_ms'],['95th percentile','p95_ms'],['99th percentile','p99_ms'],
+ ['GPU p95','gpu_p95_ms'],['Game thread p95','game_p95_ms'],['Render thread p95','render_p95_ms']]
+ .map(([label,k])=>[label,old[k],now[k]]):Object.entries(labels).map(([k,label])=>[label,raw[k][0],revised[k]?.[0]||0])
+ const max=Math.max(...detail.flatMap(v=>v.slice(1)))
+ $('passlist').innerHTML=detail.map(([title,m,n])=>'<span>'+title+'</span><div>'+bar(0,m,max)+bar(1,n,max)+'</div>').join('')
+ notes([pass?'How to read p95':'How to read passes',pass?
+   '95% of frames fall at or below this time. Threads can run simultaneously and may wait for each other. Their times overlap.':
+   'Unreal Insights reports inclusive times. The lighting grid sits inside deferred lighting. Adding the bars would count some work twice. Trace ordering warnings limit precision.'],
+   ['Visual check',data.views+' matching views changed by '+fmt(data.optics.toggle,5)+' out of 255 per RGB channel on average. Repeating a view at the same setting changed it by '+fmt(data.optics.repeat,5)+'.'])
+}
+let group=0
+function lobbies(){
+ const {drives,focus}=data.lobbies
+ const {single,overlap,limited}=drives[group]
+ selector('group','Driving course',drives.map((x,i)=>'Set '+(i+1)+' · Seed '+x.single.seed),group,k=>group=k)
+ $('heading').textContent='Two clients'
+ $('lead').textContent='One client drives the same 1440p route in all three runs. A second copy sits in a fully loaded lobby for two of them. The test simulates losing focus in that lobby.'
+ const kept=100*limited.fps/single.fps
+ stats(['Driving alone',fmt(single.fps),'FPS','One game'],
+ ['Two uncapped',fmt(overlap.fps),'FPS','Both at full speed','before'],
+ ['Lobby at 15 FPS',fmt(limited.fps),'FPS','Background limit on','after'],
+ ['Single-client rate',fmt(kept,0),'%','With the limit on','lime'])
+ $('key').innerHTML=key('Alone',3)+key('Two uncapped',0)+key('Lobby limited',1)
+ $('units').textContent=num(single.frames)+' frames per run · ms'
+ const metrics=[['Median frame','p50_ms'],['95th percentile','p95_ms'],['99th percentile','p99_ms'],
+ ['GPU p95','gpu_p95_ms'],['Render thread p95','render_p95_ms'],['Game thread p95','game_p95_ms']]
+ const series=[[single,3],[overlap,0],[limited,1]]
+ const max=Math.max(...series.flatMap(([run])=>metrics.map(([,k])=>run[k])))
+ $('passlist').innerHTML=metrics.map(([label,k])=>'<span>'+label+'</span><div>'+
+    series.map(([r,c])=>bar(c,r[k],max)).join('')+'</div>').join('')
+ notes(['When the limit applies','Only an inactive, fully loaded solo lobby slows to 15 FPS. Online sessions and matches keep running at their normal rate.'],
+ ['Returning to the game','In separate checks, the inactive lobby averaged '+fmt(median(focus.map(f=>f.measured_fps)),2)+' FPS. The game restored '+focus.map(f=>f.restored?f.restored+' FPS':'uncapped rendering').join(' and ')+' on focus.'])
+}
+let compare=0
+function setup(){
+ const {original,candidate}=data.setup
+ selector('setup','Setup comparison',['Median of '+original.length+' runs',...original.map((_,i)=>'Run '+(i+1))],compare,k=>compare=k)
+ const pair=read=>[original,candidate].map(runs=>compare?read(runs[compare-1]):median(runs.map(read)))
+ const assembly=pair(r=>r.work.Assemble.total_ms),elapsed=pair(r=>r.elapsed_ms)
+ const peak=pair(r=>r.entire_capture.peak_ms),uploaded=pair(r=>r.skin_upload_p50_ms)
+ const present=pair(r=>r.entire_capture.first_present_ms),engine=pair(r=>r.entire_capture.engine_ms)
+ const worst=pair(r=>r.work.Assemble.peak_ms),bad=pair(r=>r.over_50_ms)
+ $('heading').textContent='Building the island'
+ $('lead').textContent='The game prepares the island while the lobby rotates. Each 1440p run assembles the same '+num(original[0].geometry.sections)+' building sections and '+num(original[0].geometry.colliders)+' collision boxes.'
+ stats(['Assembly work',fmt(assembly[1]/1000,2),'s','Was '+fmt(assembly[0]/1000,2)+' s on game thread','after'],
+ ['Longest step',fmt(worst[1]),'ms','Was '+fmt(worst[0])+' ms','after'],
+ ['Elapsed time',fmt(elapsed[1]/1000,2),'s','Was '+fmt(elapsed[0]/1000,2)+' s'],
+ ['Frames over 50 ms',num(bad[1]),'','Previously '+num(bad[0])])
+ $('key').innerHTML=key('Before',0)+key('After',1)
+ $('units').textContent='Milliseconds · lower is better'
+ const costs=[
+ ['Full frame peak',r=>r.frame_peak_ms],['Full frame p95',r=>r.p95_ms],['Assembly peak',r=>r.work.Assemble.peak_ms],
+ ['Building peak',r=>r.work.WallBuild.peak_ms],['Railway peak',r=>r.work.Railroad.peak_ms],['Horizon and ships',r=>r.work.Background.peak_ms]
+ ].map(([label,read])=>[label,pair(read)])
+ const max=Math.max(...costs.flatMap(([,v])=>v))
+ $('passlist').innerHTML=costs.map(([label,v])=>'<span>'+label+'</span><div>'+v.map((n,c)=>bar(c,n,max)).join('')+'</div>').join('')
+ notes(['What changed','The game prepares ocean depth and building surfaces in the background. It builds shorter stretches of railway each frame.'],
+ ['What the bars cover','The chart spans the first terrain tile through island assembly. Full frames include waits for rendering and physics. The smaller steps are part of assembly and can peak at different times.'],
+ ['Skin preparation','Separate threads decode skins and pack their render data. Median game-thread work per skin went from '+fmt(uploaded[0],2)+' to '+fmt(uploaded[1],2)+' ms for the '+original[0].geometry.primed_skins+' skins loaded after Sol.'],
+ ['The whole lobby capture','Engine startup took '+fmt(engine[1]/1000,2)+' s, then '+fmt(present[1],0)+' ms for the first display. Across the following '+original[0].entire_capture.remaining_frames+' frames, including skin loading and island setup, the longest frame went from '+fmt(peak[0],1)+' to '+fmt(peak[1],1)+' ms.'])
+}
+let runIn=0
+function partyBoarding(all,index,guest){
+ const selection=index?[all[index-1]]:all
+ const pair=read=>['before','after'].map(side=>median(selection.map(r=>read(r[side]))))
+ const largest=pair(x=>x.peak_ms),waiting=pair(x=>x.reserve_to_drop_s)
+ const slow=pair(x=>x.over_50_ms),map=pair(x=>x.countdown.peak_ms)
+ const reused=selection.every(r=>r.after.prepared_host)
+ $('heading').textContent=guest?'Joining a teammate':'Hosting a squad'
+ $('lead').textContent=(guest?'The Mac joins a Linux host. The test switches between building incoming sites in one frame and spreading the work across the countdown.':'The Mac hosts a Linux teammate and 30 bots. The players pick a drop, revive a teammate, call an ambulance and finish the round.')
+ const glides=['before','after'].map(side=>{
+  const sum=k=>selection.reduce((n,r)=>n+r[side].drop[k],0)
+  return num(sum('over25'))+' of '+num(sum('frames'))
+ })
+ const entry=['Entry peak',fmt(largest[1]),'ms','Was '+fmt(largest[0])+' ms']
+ const countdown=['Countdown peak',fmt(map[1]),'ms','Was '+fmt(map[0])+' ms']
+ stats([...(guest?countdown:entry),'after'],
+ guest?['Sites staged',num(pair(x=>x.sites)[1]),'','During the countdown','after']:
+ ['Entry over 50 ms',num(slow[1]),'','Was '+num(slow[0])+' frames','after'],
+ guest?entry:countdown,
+ ['Match found to drop',fmt(waiting[1],2),'s','Was '+fmt(waiting[0],2)+' s'])
+ $('key').innerHTML=key('Before',0)+key('After',1)
+ $('units').textContent='Each row scaled separately · ms'
+ const costs=[
+ ['Entry peak',r=>r.peak_ms],
+ ['Entry p95',r=>r.p95_ms],
+ ['Loading and map peak',r=>r.countdown.peak_ms],
+ ['Glide peak',r=>r.drop.peak_ms],
+ ['Combat peak',r=>r.battle.peak_ms]
+ ].map(([label,read])=>[label,pair(read)])
+ $('passlist').innerHTML=costs.map(([label,v])=>'<span>'+label+'</span><div>'+v.map((n,c)=>bar(c,n,Math.max(...v))).join('')+'</div>').join('')
+ notes(['Preparing the island',(guest?'Unreal still pauses to replace the guest’s lobby. The countdown begins after that pause. ':
+  (reused?'A fresh host can keep its island open. ':'')+'The game limits simultaneous terrain collision builds. ')+
+  'Entry covers seconds 12–30 of the trace and overlaps part of the countdown.'],
+ ['Reading the numbers','The '+(guest?'guest renders at 1600':'host renders at 2100')+' × 900 at a 54 FPS cap with audio off. During the glide, '+glides[0]+' frames took over 25 ms before the change and '+glides[1]+' afterward. Time to drop includes network delay and eight seconds to pick a landing spot.'])
+}
+function boarding(){
+ const recordings=data.boarding,solo=recordings.filter(x=>x.before.fighters===100)
+ const labels=(title,runs)=>runs.length?[title+' · median of '+runs.length,...runs.map(r=>title+' · seed '+r.before.seed)]:[]
+ const hosts=labels('Host',data.duos)
+ selector('boarding','Compare starts',['Solo · median of '+solo.length,
+  ...recordings.map(x=>(x.before.fighters===1?'Practice':'Solo')+' · seed '+x.before.seed),
+  ...hosts,...labels('Guest',data.guests)],runIn,k=>runIn=k)
+ const net=runIn-recordings.length-1
+ if(net>=hosts.length)return partyBoarding(data.guests,net-hosts.length,true)
+ if(net>=0)return partyBoarding(data.duos,net,false)
+ const selection=runIn?[recordings[runIn-1]]:solo
+ const pair=read=>['before','after'].map(side=>median(selection.map(r=>read(r[side]))))
+ const biggest=pair(x=>x.peak_ms),slow=pair(x=>x.over_50_ms)
+ const ready=pair(x=>x.ready_s),delay=pair(x=>x.seconds)
+ const first=selection[0].before
+ $('heading').textContent='Before the drop'
+ $('lead').textContent='From pressing Play to taking control. '+(first.fighters===100?'Each solo start prepares 100 players and includes the full eight seconds to choose a landing spot.':'Practice prepares one player and starts directly on the ground.')
+ stats(['Worst frame',fmt(biggest[1]),'ms','Was '+fmt(biggest[0])+' ms','after'],
+ ['Frames over 50 ms',num(slow[1]),'','Was '+num(slow[0]),'after'],
+ ['Cast ready',fmt(ready[1],2),'s','Was '+fmt(ready[0],2)+' s'],
+ ['Total time',fmt(delay[1],2),'s','Was '+fmt(delay[0],2)+' s'])
+ $('key').innerHTML=key('Before',0)+key('After',1)
+ $('units').textContent=first.setup.width+' × '+first.setup.height+' · ms'
+ const costs=[
+ ['Full frame peak',r=>r.peak_ms],
+ ['Frame p95',r=>r.p95_ms],
+ ['Controller peak',r=>r.peak_tick_ms],
+ ['Simulation peak',r=>r.section_peaks_ms.Simulation],
+ ['HUD peak',r=>r.section_peaks_ms.HUD]
+ ].map(([label,read])=>[label,pair(read)])
+ const max=Math.max(...costs.flatMap(([,v])=>v))
+ $('passlist').innerHTML=costs.map(([label,v])=>'<span>'+label+'</span><div>'+v.map((n,c)=>bar(c,n,max)).join('')+'</div>').join('')
+ notes(['What changed','The host used to create the entire field at once. It now places objects in batches while players load. The drop waits for the complete field.'],
+ ['How to read the bars','Unreal measures the whole frame. Controller ticks may straddle two frames. The simulation and HUD are parts of frames and can peak at different times.'])
+}
+function matches(){
+ const run=data.live[match],t=run.total, seconds=run.seconds
+ selector('match','Match',data.live.map((x,i)=>'Run '+(i+1)+' · '+x.setup.width+' × '+x.setup.height+' · '+clock(x.total.seconds)),match,k=>match=k)
+ $('heading').textContent='Real-time matches'
+ $('lead').textContent='Each point covers one second of real play by an automated player against 99 bots. The orange line preserves the slowest frame of that second.'
+ const have=run.overlapping!==undefined, count=run.overlapping?.over_25_ms||0
+ stats(['Average',fmt(t.fps),'FPS',num(t.frames)+' frames','after'],
+ ['99% under',fmt(t.p99_ms,2),'ms','99th percentile'],
+ ['Worst frame',fmt(t.peak_ms),'ms',num(t.over_50_ms)+' above 50 ms','before'],
+ ['Over 25 ms',num(t.over_25_ms),'',have?num(count)+' near compiler activity':'CPU sample unavailable'])
+ $('key').innerHTML=key('Median',1)+key('95th percentile',2)+key('Peak',0)+(have?key('Compiler nearby',3,'dot'):'')
+ $('units').textContent='Seed '+run.seed+' · ms'
+ const audio=run.setup.audio==='offline'?'Unreal mixed sound offline with no speaker output.':'Sound was disabled.'
+ const view=run.spectate?'The player was eliminated around '+clock(run.spectate)+'. The shaded area covers spectating. Active play averaged '+fmt(run.player.fps)+' FPS.':'The automated player stayed active throughout the capture.'
+ const walk=run.journey||{}
+ const travel=walk.metres!==undefined?' On the ground the player covered about '+num(walk.metres)+' m and spent '+clock(walk.still_seconds)+' nearly stationary.':''
+ const lag=have?'The CPU sampler observed a compiler near '+count+' of '+t.over_25_ms+' frames above 25 ms. That timing alone cannot establish the cause. Dots mark peaks above 25 ms that coincided with compiler activity.':'No matching CPU samples were recorded.'
+ notes([[run.setup.width,run.setup.height].join(' × ')+' · '+(run.finished?'Full round':'Timed capture'),view+' Landing was around '+clock(run.land)+'.'+travel+' '+audio],['Other processes',lag])
+ const tracks=[2,1,0].map((j,i)=>({c:[0,2,1][i],v:seconds.map(a=>a?.[j]??null)}))
+ plot({n:seconds.length,peak:t.peak_ms,start:tracks[0].v.indexOf(Math.max(...tracks[0].v)),x:clock,tracks,
+  title:'Median, 95th percentile and maximum time per second in milliseconds',shade:run.spectate,
+  dots:seconds.map(s=>s?.[3]),show:i=>{const z=seconds[i]
+   return !z?[clock(i),'No samples']:[clock(i),z[4]+' alive','Median '+fmt(z[0],2)+' ms','p95 '+fmt(z[1],2)+' ms','Peak '+fmt(z[2],2)+' ms',z[3]?'Compiler nearby':'']}})
+}
+PLAY_LOG_SOURCE
+function plot(p){
+ const s=$('seek')
+ $('key').insertAdjacentHTML('beforeend','<span style="color:#afc1da"><i style="height:0;border-top:1px dashed"></i>60 FPS budget</span>')
+ picture=p
+ s.max=p.n-1
+ s.value=p.start
+ s.setAttribute('aria-label',mode===0?'Inspect simulation tick':'Inspect match time')
+ $('chart').setAttribute('aria-label',p.title)
+ draw()
+}
+function draw(){
+ if(!picture)return
+ const p=picture,w=$('plot').clientWidth,h=w>660?240:213
+ const l=31,r=w-26,t=12,b=h-27,goal=1000/60
+ const top=Math.max(25,Math.ceil((p.peak+.4)/5)*5),step=top<35?5:top<70?10:Math.ceil(top/50)*10
+ const x=i=>p.n===1?(l+r)/2:l+(r-l)*i/(p.n-1), y=a=>b-(b-t)*a/top
+ const line=(a,f,g,z,c,d='')=>'<line x1="'+a+'" y1="'+f+'" x2="'+g+'" y2="'+z+'" stroke="'+c+'" stroke-dasharray="'+d+'"/>'
+ const text=(i,j,a,c='#b2c6df',pos='middle')=>'<text x="'+i+'" y="'+j+'" text-anchor="'+pos+'" font-size="12" fill="'+c+'">'+a+'</text>'
+ let content=''
+ if(p.shade){
+   const start=x(p.shade)
+   content+='<rect x="'+start+'" y="'+t+'" width="'+Math.max(0,r-start)+'" height="'+(b-t)+'" fill="#96bcff12"/>'
+   content+=line(start,t,start,b,'#526584','5 3')
+   if(r-start>90) content+=text(r-4,t+12,'Spectating','#acbfdf','end')
+ }
+ for(let i=0;i<=top;i+=step) content+=line(l,y(i),r,y(i),'#273c58')+text(l-9,y(i)+4,i,'#acc3dc','end')
+ const width=w<540?83:98
+ const every=Math.max(1,Math.ceil((p.n-1)*width/(r-l)))
+ for(let i=0;i<p.n-1;i+=every) {
+   if(x(i)>r-width*.84)break
+   content+=text(x(i),b+19,p.x(i))
+ }
+ content+=text(r,b+19,p.x(p.n-1))
+ content+=line(l,y(goal),r,y(goal),'#98adcf','4 4')
+ for(const {v,c} of p.tracks){
+   let d=''
+   for(let i=0;i<v.length;i++)if(v[i]!=null)d+=((i===0||v[i-1]==null)?'M':'L')+x(i).toFixed(1)+','+y(v[i]).toFixed(1)
+   content+='<path d="'+d+'" stroke="'+colors[c]+'" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(p.n>210?1.5:2.5)+'"/>'
+   if(p.n<48)v.forEach((a,i)=>content+='<circle cx="'+x(i)+'" cy="'+y(a)+'" r="2.8" fill="'+colors[c]+'"/>')
+ }
+ if(p.dots) p.dots.forEach((v,i)=>{
+   const n=p.tracks[0].v[i]
+   if(v&&(n>25||mode===6))content+='<circle cx="'+x(i)+'" cy="'+y(n)+'" r="3.5" fill="'+colors[3]+'" stroke="#121e36"/>'
+ })
+ $('chart').setAttribute('height',h)
+ $('chart').innerHTML=content
+ p.coords={l,r,x,y,b}
+ inspect()
+}
+function inspect(){
+ if(!picture)return
+ const n=Number($('seek').value),p=picture,{x,y,b}=p.coords
+ $('cursor').style.cssText='left:'+x(n)+'px;height:'+b+'px'
+ $('cursor').innerHTML=p.tracks.filter(s=>s.v[n]!=null).map(s=>'<span style="top:'+y(s.v[n])+'px;background:'+colors[s.c]+'"></span>').join('')
+ const words=p.show(n).filter(Boolean)
+ $('readout').innerHTML='<b>'+words[0]+'</b>'+words.slice(1).map(s=>'<span>'+s+'</span>').join('')
+ $('seek').setAttribute('aria-valuetext',words.join(', '))
+}
+function render(){
+ picture=null
+ tabs.forEach((t,i)=>t.setAttribute('aria-pressed',mode===i))
+ $('pickers').replaceChildren()
+ $('stats').hidden=$('field').hidden=false
+ $('hardware').textContent='Apple M2 Ultra · Metal'
+ $('logbox').hidden=mode!==6
+ document.querySelector('footer').hidden=mode===6
+ const bars=mode===1 || (mode>=3 && mode<=5)
+ $('passlist').hidden=!bars
+ for(const el of ['plot','readout','seek'])$(el).hidden=bars
+ ;[spikes,passes,matches,lobbies,setup,boarding,myLog][mode]()
+}
+$('chart').onpointerdown=$('chart').onpointermove=e=>{
+ if(!picture)return
+ const {r,l}=picture.coords
+ const v=(e.clientX-$('chart').getBoundingClientRect().left-l)/(r-l)
+ $('seek').value=Math.round(v*(picture.n-1))
+ inspect()
+}
+$('seek').oninput=inspect
+tabs.forEach((t,i)=>t.onclick=()=>{mode=i;render()})
+new ResizeObserver(draw).observe($('field'))
+function jump(){
+ const page=location.hash.slice(1)
+ mode=['hitches','gpu','matches','clients','setup','boarding','my-log'].indexOf(page)
+ const numbered=/^match-([1-9]\d*)$/.exec(page)
+ if(page==='match' && data.live.length){mode=2;match=data.live.length-1}
+ else if(numbered && Number(numbered[1])<=data.live.length){mode=2;match=Number(numbered[1])-1}
+ else if(page==='duo' && data.duos.length){mode=5;runIn=data.boarding.length+1}
+ else if(page==='guest' && data.guests.length){mode=5;runIn=data.boarding.length+1+(data.duos.length?data.duos.length+1:0)}
+ else if(page==='boarding')runIn=0
+ else if(page==='cache' && caches.length){mode=0;scene=groups.indexOf(caches);trial=0}
+ else if(page==='drop' && drops.length){mode=0;scene=groups.indexOf(drops);trial=0;device=0}
+ else if(page==='glide' && flights.length){mode=0;scene=groups.indexOf(flights);trial=0}
+ else if(page==='hitches'){scene=0;trial=0}
+ if(mode<0)mode=0
+ render()
+}
+window.addEventListener('hashchange',jump)
+jump()
+</script>
+</body>
+</html>

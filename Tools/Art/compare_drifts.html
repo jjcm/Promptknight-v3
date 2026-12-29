@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PromptKnight · Snowdrifts</title>
+<style>
+@font-face{font-family:Barlow;src:url(BARLOW_FILE)}
+@font-face{font-family:Reef;src:url(REEF_FILE)}
+*{box-sizing:border-box}html{color-scheme:dark;--lime:#e1ff4c;--ice:#97ecff;--fade:#abc1d9}
+body{margin:0;display:grid;place-items:center;min-height:100svh;background:radial-gradient(ellipse at 80% -15%,#253a5e,transparent 63%),#091223;color:#f3f6fd;font:16px Reef,sans-serif}
+main{width:min(1260px,94vw,132svh);padding:24px 0 20px}
+header,.title,nav,footer{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;flex-wrap:wrap;margin-bottom:17px}
+.title img{width:clamp(40px,5.8vw,68px);height:auto}
+h1{font:clamp(29px,4.6vw,52px)/.96 Barlow,sans-serif;letter-spacing:-.02em;margin:0 0 4px;transform:skew(-7deg);text-transform:uppercase}
+small{font-size:13px;color:var(--ice);display:block}
+nav{gap:6px}
+button{border-radius:8px;padding:.66em 1em;border:1px solid #55739566;background:#172745;color:inherit;font:15px Reef,sans-serif;cursor:pointer}
+button:hover{background:#2b4068}button:focus-visible,.frame:focus-within{outline:3px solid var(--ice);outline-offset:4px}
+button[aria-pressed=true]{background:var(--lime);color:#0d1b2c}
+.frame{--cut:40%;position:relative;aspect-ratio:16/9;border-radius:14px;box-shadow:0 18px 60px #0004;overflow:hidden;background:#132443}
+.view,.view img,.slider{width:100%;height:100%;position:absolute;inset:0}
+.view img{object-fit:contain}
+.old{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+.tag{position:absolute;top:3%;border-radius:5px;padding:.32em .66em;font:clamp(13px,2.4vw,20px) Barlow,sans-serif;text-transform:uppercase;letter-spacing:.03em}
+.tag.a{left:1.8%;background:#101a34ea;color:white}
+.tag.b{right:1.8%;background:var(--ice);color:#0a1731}
+.split{position:absolute;top:0;bottom:0;width:3px;left:var(--cut);background:#faffff;box-shadow:0 0 6px #09112366;transform:translateX(-50%)}
+.grab{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:white;border-radius:50%;width:clamp(32px,5vw,50px);aspect-ratio:1;display:grid;place-items:center;box-shadow:0 3px 17px #17223955}
+.grab svg{width:62%;fill:none;stroke:#101931;stroke-width:2.7;stroke-linejoin:round;stroke-linecap:round}
+.slider{cursor:ew-resize;touch-action:pan-y;margin:0;opacity:0;appearance:none}
+.slider::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+.slider::-moz-range-thumb{width:1px;border:none}
+footer{margin:15px 1px 0;justify-content:space-between;flex-wrap:wrap;gap:7px;color:var(--fade);font-size:14px}
+footer span:last-child{color:#f3f7ff}
+@media(max-width:790px){main{width:94vw}nav{width:100%}button{flex:1;padding:.65em .24em;font-size:clamp(12px,3.7vw,15px)}footer{font-size:13px}.frame{border-radius:9px}}
+@media(max-height:630px) and (orientation:landscape){
+ main{width:min(96vw,calc(177.77svh - 171px));padding:7px 0}
+ header{margin-bottom:9px;gap:6px}.title,.title img{gap:8px}.title img{width:36px}
+ h1{font-size:25px;margin:0}small{font-size:10px}nav{gap:4px;width:auto}
+ button{flex:auto;font-size:12px;padding:7px 10px}
+ footer{margin-top:8px;font-size:12px}footer span:last-child{display:none}
+}
+@media(max-height:385px) and (orientation:landscape){
+ .title img,small{display:none}button{font-size:11px;padding:6px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="title"><img alt="" src="BADGE_FILE"><div><h1>Snowdrifts</h1><small>PromptKnight &nbsp;·&nbsp; 0.7.9 preview</small></div></div>
+ <nav aria-label="Camera position">BUTTONS_HERE</nav>
+</header>
+<div class="frame">VIEWS_HERE
+ <span class="tag a">Before</span><span class="tag b">Raised snow</span>
+ <div class="split"><div class="grab"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m11 9-7 7 7 7m10-14 7 7-7 7"/></svg></div></div>
+ <input class="slider" aria-label="Amount of original view shown" type="range" min="0" max="100" step=".1" value="40">
+</div>
+<footer><span>Drag the divider or use the arrow keys to compare.</span><span>Same camera &nbsp;·&nbsp; Unreal Engine</span></footer>
+</main>
+<script>
+const frame=document.querySelector('.frame'),slider=document.querySelector('.slider');
+const buttons=[...document.querySelectorAll('nav button')];
+const update=()=>{
+ const v=+slider.value;
+ frame.style.setProperty('--cut',v+'%');
+ document.querySelector('.tag.a').hidden=v<19;
+ document.querySelector('.tag.b').hidden=v>73;
+ slider.setAttribute('aria-valuetext',Math.round(v)+' percent original image');
+};
+slider.addEventListener('input',update);
+buttons.forEach((el,i)=>el.addEventListener('click',()=>{
+ buttons.forEach((b,k)=>{
+  document.getElementById(b.getAttribute('aria-controls')).hidden=k!==i;
+  b.setAttribute('aria-pressed',k===i?'true':'false');
+ });
+}));
+update();
+</script>
+</body>
+</html>

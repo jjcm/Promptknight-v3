@@ -210,13 +210,32 @@ void ANightPilot::SailTrial(float Dt)
             }
             TestTarget=Choice;
         }
+        // A visible item can be behind a railing or on another floor.
+        // Avoid spending the rest of a real-time profile at one pickup.
+        if(Explore && Battle && !Drop && !TestTarget.IsValid() && !InDanger &&
+           TestCache.IsValid() && F->HealAt<0 && F->ReloadAt<0)
+        {
+            if(Outing.PickupSince<0.f || FVector::DistSquared(Here,Outing.PickupStart)>FMath::Square(110.))
+            {
+                Outing.PickupStart=Here;
+                Outing.PickupSince=Now;
+            }
+            else if(Now-Outing.PickupSince>2.6f)
+            {
+                Outing.Skipped.Add(TestCache);
+                Outing.PickupSince=-1.f;
+                Outing.Trip.Clear();
+                UE_LOG(LogTemp,Display,TEXT("Night outing passed pickup after stall at %.0f %.0f"),Here.X,Here.Y);
+            }
+        }
+        else Outing.PickupSince=-1.f;
         TestCache.Reset();
         double Score=Drop?3850.:2110.;
         if(!InDanger && !TestTarget.IsValid())
             for(TActorIterator<ANightSupply> It(GetWorld());It;++It)
             {
                 ANightSupply* Item=*It;
-                if(!IsValid(Item))continue;
+                if(!IsValid(Item) || (Explore && Outing.Skipped.Contains(Item)))continue;
                 const int K=Item->Kind;
                 if(!Drop && !F->CanTake(*Item))continue;
                 if(Drop && (K==0 || K>4))continue;

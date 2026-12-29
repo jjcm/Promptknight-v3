@@ -1,11 +1,13 @@
 #include "NightChecks.h"
 #include "NightPanelNet.h"
 #include "NightBoarding.h"
+#include "NightPacing.h"
 #include "NightLandChecks.h"
 #include "NightDestinations.h"
 #include "Engine/World.h"
 #include "Misc/FileHelper.h"
 #include "NightAnimator.h"
+#include "NightTravelLab.h"
 #include "NightSkinTrace.h"
 #include "NightIsland.h"
 #include "NightRules.h"
@@ -261,7 +263,10 @@ static bool Footing(UWorld* World,const TArray<FString>& Keys,const FString& Lab
     TArray<FStep> Steps;
     int Lane=0;
     int Steep=0;
-    for(const auto& Town:ANightIsland::Places())
+    // Keep the original outskirts lanes, then walk the steeper ground
+    // beyond each town. New landmarks and level roads occupy some of
+    // the original approaches. Preserve the steep-sample requirement.
+    for(double Offset:{622.,3230.})for(const auto& Town:ANightIsland::Places())
         for(int I=0;I<4;++I)
         {
             const bool Reverse=((I+Lane/4)%2)!=0;
@@ -272,7 +277,7 @@ static bool Footing(UWorld* World,const TArray<FString>& Keys,const FString& Lab
             bool Restart=true;
             for(int K=0;K<246;++K)
             {
-                const double Distance=Town.Flatten+622.+(K-123)*(Reverse?-Speed:Speed)/60.;
+                const double Distance=Town.Flatten+Offset+(K-123)*(Reverse?-Speed:Speed)/60.;
                 const FVector2D XY=Town.At+Ray*Distance;
                 const V Foot(XY,Land->Height(XY.X,XY.Y));
                 FHitResult Hit;
@@ -391,6 +396,112 @@ static bool Footing(UWorld* World,const TArray<FString>& Keys,const FString& Lab
 }
 
 #if !UE_BUILD_SHIPPING
+// Compare the recoverable knock to the old crouch-only presentation.
+// Measure skinned extrema, not bone centres. A bent leg can clear the floor
+// while the seat, a tail or a pack intersects it.
+static bool Knockdowns(UWorld* World,const TArray<FString>& Keys,const FString& Label,TArrayView<const float> Rates)
+{
+    if(!UWardrobe::IsKey(Label) || Keys.IsEmpty())return false;
+    FNightGround Flat;
+    float Pitch=0.f,Roll=0.f;
+    FParse::Value(FCommandLine::Get(),TEXT("NightKnockPitch="),Pitch);
+    FParse::Value(FCommandLine::Get(),TEXT("NightKnockRoll="),Roll);
+    if(!(FMath::Abs(Pitch)<=46.f && FMath::Abs(Roll)<=46.f))return false;
+    const FVector3f Normal=FRotator3f(Pitch,0,Roll).RotateVector(FVector3f::UpVector);
+    // Match the steepest ground ANightFighter can stand on.
+    if(Normal.Z<FMath::Cos(FMath::DegreesToRadians(46.01f)))return false;
+    Flat.UsePlatform(Normal);
+    auto* Closet=World->GetSubsystem<UWardrobe>();
+    const bool Lab=FParse::Param(FCommandLine::Get(),TEXT("NightRecovery"));
+    const float Total=Lab?NightTravelLab::Duration(NightTravelLab::Recovery)-NightTravelLab::DownAt:6.f;
+    const float Settled=Total-.1f;
+    FString Report=TEXT("skin,hz,t,knocked,gun,low,high,floor_joint,root_step,head_speed,turn,turn_joint,change\n");
+    bool Ok=true;
+    for(const auto& Key:Keys)
+    {
+        auto Rig=Closet->Load(Key);
+        if(!Rig || !Rig->Find("down"))return false;
+        for(float Rate:Rates)
+        {
+            FNightAnimator Test,Control;
+            Test.Reset(*Rig);
+            Control.Reset(*Rig);
+            FNightFrame Pose,Other;
+            FPoints Body,Previous,Old;
+            TArray<FVector4f> Terms;
+            Terms.SetNumUninitialized(Rig->Rest.Num());
+            float Change=0.f,LowMark=BIG_NUMBER,MaxRise=0.f;
+            const int Head=FMath::Max(0,Rig->Bone("head"));
+            for(int I=-int(Rate);I<=FMath::RoundToInt(Rate*Total);++I)
+            {
+                const float Time=I/Rate;
+                FNightDrive D;
+                D.Knocked=Time>=0.f && Time<4.5f;
+                D.Crouching=D.Knocked;
+                D.Gun=D.Knocked?-1:0;
+                D.AimPitch=D.Knocked?-30.f:0.f;
+                D.Velocity.X=Time>2.f && Time<3.6f?84.f:0.f;
+                if(Lab)
+                {
+                    const float T=NightTravelLab::DownAt+Time;
+                    D=FNightDrive::Rehearsal(T,0,NightTravelLab::Recovery);
+                    if(D.Knocked!=(T>=NightTravelLab::DownAt && T<NightTravelLab::RevivedAt()) ||
+                        D.Crouching!=D.Knocked || D.Gun!=(D.Knocked?-1:0))return false;
+                }
+                D.Floor=Normal;
+                D.Ground=&Flat;
+                const int Gun=Test.Evaluate(*Rig,D,1.f/Rate,Pose);
+                if((D.Knocked && Gun>=0) || (Time>Settled && Gun!=0))Ok=false;
+                const bool Down=D.Knocked;
+                D.Knocked=false;
+                Control.Evaluate(*Rig,D,1.f/Rate,Other);
+                if(!Body.Read(*Rig,Pose) || !Old.Read(*Rig,Other))return false;
+                if(Time>=-.1f)
+                {
+                    float Delta=0.f,Angle=-1.f;
+                    int Joint=0;
+                    for(int J=0;J<Terms.Num();++J)
+                    {
+                        const FVector3f Up=Body.R[J].UnrotateVector(Normal);
+                        Terms[J]=FVector4f(Up,(Body.X[J]|Normal)-(Up|Rig->Rest[J]));
+                        const float Rot=FMath::RadiansToDegrees(Previous.R[J].AngularDistance(Body.R[J]));
+                        if(Rot>Angle){Angle=Rot;Joint=J;}
+                        Delta=FMath::Max(Delta,FVector3f::Distance(Body.X[J],Old.X[J]));
+                    }
+                    // A half-turn flip between adjacent samples is visible at
+                    // normal speed even at high rates. Compare at 60 Hz.
+                    if(Angle*Rate>45.f*60.f)Ok=false;
+                    if(Down)Change=FMath::Max(Change,Delta);
+                    if(Time>Settled)MaxRise=FMath::Max(MaxRise,Delta);
+                    float Low=BIG_NUMBER,High=-BIG_NUMBER;
+                    int Part=-1;
+                    for(const auto& Vertex:Rig->Surface.Vertices)
+                    {
+                        float Z=0;
+                        for(int J=0;J<4;++J)if(Vertex.Weight[J])
+                        {
+                            const auto& Q=Terms[Vertex.Joint[J]];
+                            Z+=float(Vertex.Weight[J])*(Vertex.Bind.X*Q.X+Vertex.Bind.Y*Q.Y+Vertex.Bind.Z*Q.Z+Q.W);
+                        }
+                        if(Z<Low){Low=Z;Part=Vertex.Joint[0];}
+                        High=FMath::Max(High,Z);
+                    }
+                    if(Part<0)return false;
+                    LowMark=FMath::Min(LowMark,Low/255.f);
+                    Report.Appendf(TEXT("%s,%.0f,%.5f,%d,%d,%.3f,%.3f,%d,%.3f,%.3f,%.3f,%d,%.3f\n"),
+                        *Key,Rate,Time,int(Down),Gun,Low/255.f,High/255.f,Part,
+                        FVector3f::Distance(Body.X[0],Previous.X[0]),Rate*FVector3f::Distance(Body.X[Head],Previous.X[Head]),Angle,Joint,Delta);
+                }
+                Previous=Body;
+            }
+            Ok&=Change>.2f && MaxRise<.5f && LowMark>=-1.5f;
+            UE_LOG(LogTemp,Display,TEXT("Night knock %s %.0f Hz change %.2f restored %.2f low %.2f"),*Key,Rate,Change,MaxRise,LowMark);
+        }
+    }
+    return FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/(Label+TEXT(".csv"))),
+        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) && Ok;
+}
+
 // Sweep the actual skin, on a common horizontal plane, through distinct
 // entrances to a landing. Include the last airborne tick and the residual
 // animation after CharacterMovement has already returned to walking.
@@ -612,13 +723,33 @@ static bool Check(const FNightRig& Rig,int Gun,float Hz,FString& Report,bool Par
                     {
                         int Parent=Rig.Parents[K];
                         const FQuat4f Start=A.R[Parent].Inverse()*A.R[K],End=B.R[Parent].Inverse()*B.R[K];
-                        Path+=FString::Printf(TEXT(" %s=%.2f/%.2f"),*Rig.Names[K].ToString(),
+                        // Direction changes bend the link, whereas changes to its roll
+                        // can be absorbed without moving either end. Keep both in the
+                        // diagnostic so fast turns and actual positional pops are distinct.
+                        const FVector3f Old=(A.X[K]-A.X[Parent]).GetSafeNormal();
+                        const FVector3f Now=(B.X[K]-B.X[Parent]).GetSafeNormal();
+                        const float Bend=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Old|Now,-1.f,1.f)));
+                        Path+=FString::Printf(TEXT(" %s=%.2f/%.2f/%.2f/%.2f"),*Rig.Names[K].ToString(),
                             FMath::RadiansToDegrees(A.R[K].AngularDistance(B.R[K]))*Hz/60.f,
-                            FMath::RadiansToDegrees(Start.AngularDistance(End))*Hz/60.f);
+                            FMath::RadiansToDegrees(Start.AngularDistance(End))*Hz/60.f,
+                            Bend, (B.X[K]-A.X[K]).Size());
                     }
                     if(J==TraceJoint)
                     {
                         const auto Pos=B.X[J];
+                        if(Rig.IsHuman() && TraceBranch.StartsWith(TEXT("roll")))
+                        {
+                            const int Elbow=Rig.Parents[J];
+                            const int Wrist=Rig.Bone(TraceBranch.Contains(TEXT("rollR"))?TEXT("wristR"):TEXT("wristL"));
+                            if(Wrist>0 && Elbow>0)
+                            {
+                                const auto Before=(A.X[Wrist]-A.X[Elbow]).GetSafeNormal();
+                                const auto After=(B.X[Wrist]-B.X[Elbow]).GetSafeNormal();
+                                Path+=FString::Printf(TEXT(" forearm=%.2f wrist_cm=%.2f"),
+                                    FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Before|After,-1.f,1.f))),
+                                    (B.X[Wrist]-A.X[Wrist]).Size());
+                            }
+                        }
                         UE_LOG(LogTemp,Display,TEXT("TraceJoint %.5f %.3f %.3f %.3f%s"),T,Pos.X,Pos.Y,Pos.Z,*Path);
                     }
                     if(Fingers)UE_LOG(LogTemp,Display,TEXT("Fingertip %.4f %.3f %.3f%s"),T,Input.Swap,Motion.SupportRelease(),*Path);
@@ -703,6 +834,20 @@ static bool Check(const FNightRig& Rig,int Gun,float Hz,FString& Report,bool Par
 bool Wardrobe(UWorld* World)
 {
 #if !UE_BUILD_SHIPPING
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightPacingCheck")))
+    {
+        FNightPacing W;
+        W.Add(1.,1.);
+        W.Add(2.,1.);
+        for(int I=0;I<95;++I)W.Add(3.+I,3.0091+I);
+        for(double Delay:{.025,.050,.100,.250,.251})W.Add(100.,100.+Delay);
+        const bool Ok=W.Count==100 && W.First==3. && W.TotalUs==1540500 && W.PeakUs==251000 &&
+            W.Over25==4 && W.Over50==3 && W.Over100==2 && W.PeakAt==W.End &&
+            W.PercentileBin(95)==37 && W.PercentileBin(99)==1000 &&
+            W.PercentileBin(100)==FNightPacing::Overflow;
+        UE_LOG(LogTemp,Display,TEXT("Frame windows, overflow and threshold checks. Passed %d"),int(Ok));
+        return Ok;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("NightBoarding")))
     {
         FNightBoarding Local,Network;
@@ -757,6 +902,7 @@ bool Wardrobe(UWorld* World)
     if(FParse::Param(Cmd,TEXT("NightCloth")))return Cloth(World,Keys,ReportKey,Rates);
     if(FParse::Param(Cmd,TEXT("NightWings")))return Wings(World,Keys,ReportKey);
     if(FParse::Param(Cmd,TEXT("NightTrails")))return Trails(World,Keys,ReportKey);
+    if(FParse::Param(Cmd,TEXT("NightKnockdowns")))return Knockdowns(World,Keys,ReportKey,Rates);
     if(FParse::Param(Cmd,TEXT("NightFlight")))return Flight(World,Keys,ReportKey,Rates);
     if(FParse::Param(Cmd,TEXT("NightRange")))return FireTest(World,Keys,ReportKey);
 #endif

@@ -30,6 +30,9 @@ struct FNightEnsemble
         bool Supported=false;
         float Delta=0.f;
         int Weapon=-1;
+#if !UE_BUILD_SHIPPING
+        double Begin=0,End=0;
+#endif
     };
     TArray<FPart> Cast;
     TArray<FVector,TInlineAllocator<8>> Eyes;
@@ -42,11 +45,21 @@ struct FNightEnsemble
     int Workers=-1;
     void Solve()
     {
-        auto Part=[this](int I)
+#if !UE_BUILD_SHIPPING
+        const bool Trace=FParse::Param(FCommandLine::Get(),TEXT("NightCastTime"));
+        const double Begin=Trace?FPlatformTime::Seconds():0.;
+#endif
+        auto Part=[&](int I)
         {
             auto& Row=Cast[I];
+#if !UE_BUILD_SHIPPING
+            if(Trace)Row.Begin=FPlatformTime::Seconds();
+#endif
             if(Row.Animator)
                 Row.Weapon=Row.Animator->Evaluate(*Row.Rig,Row.Pose,Row.Delta,*Row.Output);
+#if !UE_BUILD_SHIPPING
+            if(Trace)Row.End=FPlatformTime::Seconds();
+#endif
         };
         if(Workers<0 && Cast.Num()>=32)
         {
@@ -89,7 +102,32 @@ struct FNightEnsemble
         const int Count=FMath::Min(Workers,Cast.Num()/5);
         for(int I=0;I<Count;++I)Workloads.Add(AsyncPool(*Pool,Work));
         Work();
+#if !UE_BUILD_SHIPPING
+        const double Main=Trace?FPlatformTime::Seconds():0.;
+#endif
         for(auto& Task:Workloads)Task.Wait();
+#if !UE_BUILD_SHIPPING
+        if(Trace)
+        {
+            const double Done=FPlatformTime::Seconds();
+            if(Done-Begin>.004)
+            {
+                int Active=0,Last=0;
+                double Sum=0,Max=0;
+                for(int I=0;I<Cast.Num();++I)
+                {
+                    const auto& Job=Cast[I];
+                    if(Job.End>Cast[Last].End)Last=I;
+                    Max=FMath::Max(Max,Job.End-Job.Begin);
+                    Sum+=Job.End-Job.Begin;
+                    Active+=Job.Pose.Gliding?0:1;
+                }
+                UE_LOG(LogTemp,Display,TEXT("Night cast timing %llu n %d land %d total %.3f main %.3f finish %.3f longest %.3f work %.3f"),
+                    (uint64)GFrameCounter,Cast.Num(),Active,1.e3*(Done-Begin),1.e3*(Main-Begin),
+                    1.e3*(Cast[Last].End-Begin),1.e3*Max,1.e3*Sum);
+            }
+        }
+#endif
     }
 
     void Watch(UWorld& World)

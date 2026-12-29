@@ -83,13 +83,13 @@ void NightEvents::Chart(TArray<FVector2D>& Path,TArray<FVector2D>& Platforms)
     for(int I=0;I<NightRail::N;I+=5)Path.Add(FVector2D(NightRail::Node(I)));
     for(int K:NightRail::Stops)Platforms.Add(FVector2D(NightRail::Node(K)));
 }
-void NightEvents::Rails(ANightIsland& Island)
+bool NightEvents::Rails(ANightIsland& Island,int& Next)
 {
     using namespace NightRail;
     const bool Painted=FApp::CanEverRender() && Island.GetNetMode()!=NM_DedicatedServer;
     // One draw per ~130 m sector. Collide the spine in longer spans to
     // keep the broad phase small. Leave room at ground level for cars.
-    for(int First=0;First<N;First+=24)
+    const int First=Next;
     {
         FReefMesh M;
         const V Offset=Node(First);
@@ -157,16 +157,24 @@ void NightEvents::Rails(ANightIsland& Island)
             Visible->SetCullDistance(143000.f);
         }
     }
+    Next+=24;
+    return Next>=N;
 }
-void NightExcursion::Railroad(ANightMode& Host)
+bool NightExcursion::Railroad(ANightMode& Host,int& Next)
 {
     using namespace NightRail;
     const int32 Seed=Host.Match->Seed;
-    for(int I=0;I<4;++I)
+    // Each train car or station is one unit of the host's warmup work.
+    if(Next<4)
+    {
+        const int I=Next++;
         if(auto* Car=ANightEvent::Spawn(Host,ENightEvent::Coach,NightEvents::TrainPose(Seed,0.,I),I))
             if(I)Car->Stow(Host,V(I==2?0:-435,0,103));
-    for(int I=0;I<Stations;++I)
+        return false;
+    }
+    if(Next<4+Stations)
     {
+        const int I=Next++-4;
         const double Stop=Map().CM[Stops[I]];
         const V Mid=Map().Sample(Stop);
         const FRotator Dir=(Map().Sample(Stop+430.)-Map().Sample(Stop-430.)).Rotation();
@@ -193,6 +201,7 @@ void NightExcursion::Railroad(ANightMode& Host)
             break;
         }
     }
+    return Next>=4+Stations;
 }
 void ANightEvent::Coach()
 {

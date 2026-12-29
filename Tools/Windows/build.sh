@@ -33,7 +33,13 @@ if [[ ${PK_DOCKER_SUDO:-0} == 1 ]]; then docker_command=(sudo -n docker); fi
 prefix=/home/nonroot/.local/share/wineprefixes/prefix/drive_c
 image=promptknight/ue-autosdk:5.9-72777b0
 mkdir -p "$root/Saved/WinBuildCache"
-exec "${docker_command[@]}" run --rm --init --network none --cap-drop=ALL \
+# The relay test holds a shared lock on the same game-only directory while
+# Windows reads this stage. Keep the lock outside the build container.
+guard=()
+if [[ $configuration == Development ]]; then
+    guard=(flock --exclusive --nonblock --close -E 75 "$root")
+fi
+exec "${guard[@]}" "${docker_command[@]}" run --rm --init --network none --cap-drop=ALL \
     --security-opt=no-new-privileges --shm-size=2g --memory=28g --cpus="$jobs" \
     --mount "type=bind,source=$engine,target=$prefix/UnrealEngine" \
     --mount "type=bind,source=$root,target=$prefix/project" \

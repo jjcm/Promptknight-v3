@@ -38,7 +38,6 @@ void FNightVideo::ApplyQuality(int Quality)
     static FPass Passes[]={
         {TEXT("r.Shadow.CSM.MaxCascades"),TEXT("3"),TEXT("2")},
         {TEXT("r.Shadow.MaxCSMResolution"),TEXT("1536"),TEXT("1024")},
-        {TEXT("r.TranslucencyLightingVolume.Dim"),TEXT("32"),TEXT("24")},
         {TEXT("r.SSR.Quality"),TEXT("1"),TEXT("0")},
         {TEXT("r.BloomQuality"),TEXT("3"),TEXT("3")},
         {TEXT("r.AmbientOcclusionLevels"),TEXT("1"),TEXT("0")},

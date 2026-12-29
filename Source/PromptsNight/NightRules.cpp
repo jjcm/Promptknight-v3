@@ -1,4 +1,5 @@
 #include "NightRules.h"
+#include "NightTransit.h"
 #include "NightLandscape.h"
 #include "NightBoarding.h"
 #include "NightWildwood.h"
@@ -110,14 +111,85 @@ FString WeaponIcon(int Kind,int Tier,int Model)
     if(Tier>0)Icon+=TEXT("_")+FString::FromInt(FMath::Min(Tier,MaxTier));
     return Icon;
 }
+// Each tier unlocks one part. The authoritative weapon, pickup preview, ADS
+// reticle and upgrade cards all read the same description and effect.
+FUpgrade Part(int Kind,int Tier,int Model)
+{
+    using P=EPart;
+    static constexpr FUpgrade Kit[Ammo][MaxTier]={
+        {{P::Reload,18,TEXT("Speed loader")},{P::Optic,25,TEXT("Red dot")},{P::Magazine,4,TEXT("Extended mag")},{P::Spread,30,TEXT("Match barrel")}},
+        {{P::Magazine,8,TEXT("Drum mag")},{P::Spread,22,TEXT("Ported barrel")},{P::Optic,20,TEXT("Reflex sight")},{P::Reload,28,TEXT("Quick loader")}},
+        {{P::Spread,18,TEXT("Barrel stabilizer")},{P::Optic,40,TEXT("Prism scope")},{P::Magazine,6,TEXT("Extended mag")},{P::Range,35,TEXT("Long barrel")}},
+        {{P::Reload,20,TEXT("Speed gate")},{P::Spread,20,TEXT("Tight choke")},{P::Cycle,16,TEXT("Fast action")},{P::Range,40,TEXT("Heavy buckshot")}},
+        {{P::Reload,18,TEXT("Quick breech")},{P::Finder,0,TEXT("Rangefinder")},{P::Range,25,TEXT("Match rounds")},{P::Optic,30,TEXT("Long scope")}}
+    };
+    if(Kind<0 || Kind>=Ammo || Tier<=0 || Tier>MaxTier)return {P::None,0,TEXT("")};
+    auto Result=Kit[Kind][Tier-1];
+    if(Result.Type==P::Magazine)
+    {
+        constexpr int Bonus[3][Variants]={{4,2,6},{8,10,6},{6,3,10}};
+        if(Kind<3)Result.Amount=Bonus[Kind][FMath::Clamp(Model,0,Variants-1)];
+    }
+    return Result;
+}
+FString FUpgrade::Benefit() const
+{
+    switch(Type)
+    {
+        case EPart::Magazine:return FString::Printf(TEXT("+%d rounds per mag"),Amount);
+        case EPart::Reload:return FString::Printf(TEXT("%d%% less reload time"),Amount);
+        case EPart::Spread:return FString::Printf(TEXT("%d%% tighter spread"),Amount);
+        case EPart::Range:return FString::Printf(TEXT("+%d%% full-damage range"),Amount);
+        case EPart::Optic:return FString::Printf(TEXT("+%d%% zoom when aiming"),Amount);
+        case EPart::Cycle:return FString::Printf(TEXT("%d%% less time between shots"),Amount);
+        case EPart::Finder:return TEXT("Live distance in scope");
+        default:return {};
+    }
+}
+namespace
+{
+    struct FArmory
+    {
+        FNightGun Rows[Ammo][Variants][MaxTier+1];
+        FArmory()
+        {
+            for(int Kind=0;Kind<Ammo;++Kind)for(int Model=0;Model<Variants;++Model)
+            {
+                auto& Chain=Rows[Kind][Model];
+                Chain[0]=Gun(Kind,Model);
+                for(int Level=1;Level<=MaxTier;++Level)
+                {
+                    auto& Stats=Chain[Level];
+                    Stats=Chain[Level-1];
+                    Stats.Damage=Chain[0].Damage*(1.f+DamageStep*.01f*Level);
+                    const FUpgrade Upgrade=Part(Kind,Level,Model);
+                    const float Rate=Upgrade.Amount*.01f;
+                    switch(Upgrade.Type)
+                    {
+                        case EPart::Magazine:Stats.Magazine+=Upgrade.Amount;break;
+                        case EPart::Reload:Stats.Reload*=1.f-Rate;break;
+                        case EPart::Spread:Stats.Spread*=1.f-Rate;break;
+                        case EPart::Range:Stats.Falloff*=1.f+Rate;break;
+                        case EPart::Cycle:Stats.Interval*=1.f-Rate;break;
+                        case EPart::Finder:Stats.Rangefinder=true;break;
+                        case EPart::Optic:
+                            // FOV is a full angle. Change projected scale by
+                            // the advertised amount for every base lens.
+                            Stats.Lens=FMath::RadiansToDegrees(2.f*FMath::Atan(FMath::Tan(
+                                .5f*FMath::DegreesToRadians(Stats.Lens))/(1.f+Rate)));
+                            Stats.Optic=true;
+                            break;
+                        default:break;
+                    }
+                }
+            }
+        }
+    };
+}
 FNightGun RankedGun(int Index,int Tier,int Variant)
 {
-    FNightGun Stats=Gun(Index,Variant);
-    const int Level=FMath::Clamp(Tier,0,MaxTier);
-    Stats.Damage*=1.f+.08f*Level;
-    Stats.Reload*=1.f-.05f*Level;
-    Stats.Spread*=1.f-.04f*Level;
-    return Stats;
+    static const FArmory Catalog;
+    return Catalog.Rows[FMath::Clamp(Index,0,Ammo-1)][FMath::Clamp(Variant,0,Variants-1)][FMath::Clamp(Tier,0,MaxTier)];
 }
 const TCHAR* GunKey(int Index)
 {
@@ -304,10 +376,20 @@ void ANightState::BeginPlay()
     Survey->Pipeline=Async(EAsyncExecution::ThreadPool,[](){return FNightLandscape::Build();});
     if(FApp::CanEverRender())
     {
+        // The new world shares the same island. A handle with no callbacks or
+        // world-owned objects can keep its cooked art resident through travel.
+        auto* Transit=UNightTransit::For(GetWorld());
+        if(Transit && Transit->Environment && Transit->Environment->IsActive() && Transit->Environment->HasLoadCompleted())
+        {
+            Environment=Transit->Environment;
+            UE_LOG(LogTemp,Display,TEXT("Night travel reused shared island assets"));
+            return;
+        }
         // Open the cooked geometry, foliage and effects alongside the survey.
         // Holding the handle keeps shared meshes and materials resident for
         // the match even if the lobby stays open across a collection.
         TArray<FSoftObjectPath> Paths;
+        Paths.Emplace(TEXT("/Game/Sky.Sky"));
         auto Warm=[&](const TCHAR* Group,const FString& Name)
         {
             Paths.Emplace(FString::Printf(TEXT("/Game/%s/%s.%s"),Group,*Name,*Name));
@@ -317,9 +399,9 @@ void ANightState::BeginPlay()
                          TEXT("Skerry"),TEXT("StonePine"),TEXT("Strata"),TEXT("Willowherb")})
             Warm(TEXT("Woodland"),FString(TEXT("SM_"))+Species);
         for(auto Key:{TEXT("Add"),TEXT("Breeze"),TEXT("Cast"),TEXT("Color"),TEXT("Contact"),TEXT("Cornea"),TEXT("Display"),
-                     TEXT("Enamel"),TEXT("Exchange"),TEXT("Field"),TEXT("Fracture"),TEXT("Glass"),TEXT("Glow"),TEXT("Lacquer"),TEXT("Masonry"),
+                     TEXT("Enamel"),TEXT("Exchange"),TEXT("Field"),TEXT("Fire"),TEXT("Fracture"),TEXT("Glass"),TEXT("Glow"),TEXT("Lacquer"),TEXT("Masonry"),
                      TEXT("Lagoon"),TEXT("Lawn"),TEXT("Lid"),TEXT("Mist"),TEXT("Paving"),TEXT("Sky"),TEXT("Sunset"),TEXT("Tide"),
-                     TEXT("Wind"),TEXT("Zones")})
+                     TEXT("Regalia"),TEXT("Ward"),TEXT("Wind"),TEXT("Zones")})
             Warm(TEXT("Reef"),FString(TEXT("M_"))+Key);
         for(int R=0;R<8;++R)
         {
@@ -329,6 +411,7 @@ void ANightState::BeginPlay()
             for(int J=0;J<3;++J)Warm(TEXT("Archipelago/Copse"),NightNature::Asset(NightNature::EFamily::Shrub,R,J));
         }
         Environment=UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
+        if(Transit)Transit->Environment=Environment;
     }
 }
 float FNightBoarding::Land(const ANightState& State)
@@ -354,6 +437,7 @@ void ANightState::Tick(float Delta)
         const double Step=Error*(1.-FMath::Exp(-Rate*Delta));
         ServerWorldTimeSecondsDelta+=float(FMath::Clamp(Step,-.72*Delta,.72*Delta));
     }
+    if(EventSurfaces)MountSurface();
     if(Island)Island->Update(*this,Delta);
     else if(Survey && Survey->Pipeline.IsReady() && (!Environment || Environment->HasLoadCompleted()))Prepare(false);
     else if(OnIsland())Prepare();

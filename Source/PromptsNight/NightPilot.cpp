@@ -176,6 +176,16 @@ void ANightPilot::PlayerTick(float Dt)
 #endif
     if(!Match)return;
     NightDiagnostics::Observe(*this,*Match);
+    if(!Upgrades.IsEmpty())
+    {
+        if(Screen!=ENightScreen::Field || Watching || SquadWatching)Upgrades.Reset();
+        else if(!InputMap && Modal==ENightPopup::None)
+        {
+            auto& First=Upgrades[0];
+            First.Seconds+=Dt;
+            if(First.Seconds>=First.Duration())Upgrades.RemoveAt(0,1,EAllowShrinking::No);
+        }
+    }
     if(Patch)
     {
         const bool HadFailure=Patch->Manual();
@@ -264,7 +274,7 @@ void ANightPilot::PlayerTick(float Dt)
             if(It->User==Book->PlayerId)Arrival=*It;
             if(It->InFormation())++InFormation;
         }
-        if(InFormation==Match->Field && PreparedCount==Match->Field && Arrival.IsValid() &&
+        if(InFormation==Match->Field && PreparedCount==Match->Field && Arrival.IsValid() && !Match->EventSurfaces &&
            Match->Island && Match->Island->Ready() && Match->Island->Open)
             ++WarmFrames;
         else WarmFrames=0;
@@ -584,6 +594,33 @@ void ANightPilot::ClientPickup_Implementation(const FString& Line,bool Legendary
 {
     GetWorld()->GetSubsystem<UNightSound>()->Play(Legendary?"GoldRise":"Pick",Legendary?.31f:.244f);
     Toast(Line);
+}
+void ANightPilot::ClientUpgrade_Implementation(uint8 Kind,uint8 Model,uint8 From,uint8 Tier,bool Found)
+{
+    if(Kind>=NightRules::Ammo || Model>=NightRules::Variants || From>=Tier || Tier>NightRules::MaxTier)return;
+    if(!Found && ToastEnd>Time())
+    {
+        const FString Gun=NightRules::ItemName(Kind,Model);
+        if(Message==TEXT("+  ")+Gun || Message==TEXT("Swapped to ")+Gun)ToastEnd=-10.f;
+    }
+    const bool Gold=Tier==NightRules::MaxTier;
+    GetWorld()->GetSubsystem<UNightSound>()->Play(Gold?"GoldRise":"Pick",Gold?.31f:.244f);
+    // A stack of loot can yield several tiers in one replication frame. Merge
+    // contiguous steps for the same model and retain every unlocked part.
+    if(!Found)
+    {
+        for(int I=Upgrades.Num()-1;I>=0;--I)
+        {
+            auto& Last=Upgrades[I];
+            if(Last.Kind!=Kind)continue;
+            if(Last.Model!=Model || Last.Tier!=From)break;
+            Last.Tier=Tier;
+            Last.Seconds=0.f;
+            return;
+        }
+    }
+    if(Upgrades.Num()>=NightRules::Ammo+1)Upgrades.RemoveAt(1,1,EAllowShrinking::No);
+    Upgrades.Add(FNightUpgradeCard{Kind,Model,From,Tier,Found});
 }
 void ANightPilot::ClientHurt_Implementation(FVector_NetQuantize From,float Amount){Hurt(From,Amount);}
 void ANightPilot::ClientHit_Implementation(ANightFighter* Target,uint8 Blocked,uint8 Lost,bool Crit,bool Confirmed,bool Broken,bool Knock)

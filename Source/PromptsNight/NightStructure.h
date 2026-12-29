@@ -30,13 +30,14 @@ struct FNightPanel
     int Remaining=0;
     int Section=INDEX_NONE;
     int ClothSection=INDEX_NONE;
+    int FireSection=INDEX_NONE;
     int Instance=INDEX_NONE;
     TWeakObjectPtr<class UInstancedStaticMeshComponent> Group;
     TWeakObjectPtr<UProceduralMeshComponent> Model;
     TArray<int> Dependents;
     TArray<int> Supports;
     TArray<int> Boxes;
-    TUniquePtr<Reef::FReefMesh> Paint,Cloth;
+    TUniquePtr<Reef::FReefMesh> Paint,Cloth,Flames;
     TSharedPtr<FNightFloorIndex> FloorIndex;
     FNightFaces FacesAt(const FProcMeshSection& Part,FVector At,bool Fabric=false) const;
 };
@@ -59,6 +60,8 @@ struct FNightLantern
     FVector Center;
     float Radius;
     uint32 Dye;
+    float Flicker=0.f;
+    float Rate=1.f;
 };
 
 struct FNightArchitecture
@@ -77,7 +80,11 @@ struct FNightArchitecture
     TArray<TArray<int,TInlineAllocator<2>>> Entrances;
     static int Strength(ENightPart Type);
     void Seal();
-    void Dress(USceneComponent* Root,int& Start);
+    TSharedPtr<struct FNightWallQueue> WallQueue;
+#if !UE_BUILD_SHIPPING
+    int VerifiedPanels=0,WallErrors=0;
+#endif
+    bool Dress(USceneComponent* Root,int& Start,bool Blocking);
     bool Standing(int Id) const;
     void Strike(int Id,int Amount,TArray<int>& Changes);
     bool IsLive(int Id) const {return Panels.IsValidIndex(Id) && Panels[Id].Remaining>0;}
@@ -104,6 +111,10 @@ struct FNightBuild
     // The additional draw belongs to the same breakable group.
     Reef::FReefMesh& Ribbon(int Id);
     void Kindle(int Id,V WorldCenter,double Radius,uint32 Hue=0xff8629);
+    void Coals(int Id,V Bed,double Radius,bool Compact=false);
+    // A world-space hearth volume. Spill is zero for a satellite tongue.
+    static float FlameVolume(Reef::FReefMesh& Flames,V Bed,double Radius,double Height);
+    void Ignite(int Id,V Bed,double Radius,double Height,double Spill=0.,V Source=V::ZeroVector);
     void WorldWick(int Id,V WorldCenter,double Radius,uint32 Hue=0xff6b29,int Sides=12);
     void Block(int Id,V Center,V Half,FQuat R=FQuat::Identity);
     void Box(int Id,V Center,V Half,Ink Paint,FQuat R=FQuat::Identity);

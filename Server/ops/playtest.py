@@ -57,7 +57,7 @@ def version_of(app):
         raise ValueError('Invalid development build version')
     return label
 
-def cli():
+def cli(argv=None):
     parser=argparse.ArgumentParser()
     parser.add_argument('tag')
     parser.add_argument('--clients',type=int,default=2,choices=range(1,9))
@@ -65,11 +65,10 @@ def cli():
     parser.add_argument('--render',type=int,default=1)
     parser.add_argument('--app',type=Path)
     parser.add_argument('--peer-app',type=Path,help='Use a second Mac Development build for the second client')
-    remote=parser.add_mutually_exclusive_group()
-    remote.add_argument('--windows-stage',help='Absolute Windows Development directory on Sabin for Wine tests')
-    remote.add_argument('--linux-stage',help='Absolute path to the Linux Development directory on the trusted Sabin builder')
-    parser.add_argument('--linux-client','--windows-client',dest='remote_client',type=int,help='Launch this zero-based QA client on Sabin')
-    parser.add_argument('--linux-cpus','--windows-cpus',dest='remote_cpus',default='12-15')
+    for os_name in ('windows', 'linux'):
+        parser.add_argument('--'+os_name+'-stage',help='Absolute '+os_name+' Development directory on Sabin')
+        parser.add_argument('--'+os_name+'-client',type=int,help='Zero-based index of the '+os_name+' player')
+        parser.add_argument('--'+os_name+'-cpus',help='CPU list for the '+os_name+' player')
     parser.add_argument('--skin',default='guest_fiddle')
     parser.add_argument('--timeout',type=int,default=205)
     parser.add_argument('--mode',choices=('online','onlineprofile','linkgame','onlinesolo'),default='online')
@@ -80,26 +79,56 @@ def cli():
     parser.add_argument('--quit-party',action='store_true',help='Close the application in a two-person lobby and verify immediate departure')
     parser.add_argument('--retire',choices=('host','guest'),help='Confirm a dead player can leave without ending play for the other client')
     parser.add_argument('--medic',action='store_true',help='Exercise a knockdown and an ambulance return as a duo')
+    parser.add_argument('--travel',choices=('auto','reload','cold'),default='auto',
+                        help='Mac timing runs can reload the host map or additionally discard shared art')
+    parser.add_argument('--immediate-sites', action='store_true',
+                        help='Build incoming sites in one burst on rendered Mac guests during --timing')
+    parser.add_argument('--insights',action='store_true',help='Record a private Unreal trace on rendered Mac clients during --timing')
+    parser.add_argument('--timing',action='store_true',help='Verify frame summaries without capturing screenshots')
     parser.add_argument('--report',action='store_true',help='Verify the squad stats screen with Tab')
     parser.add_argument('--closing',action='store_true',help='Knockdown, team wipe and recorded final duel on a host with two private duos')
     parser.add_argument('--wide',action='store_true',help='Use an ultrawide display for the first client')
-    args=parser.parse_args()
+    args=parser.parse_args(argv)
     if not 1<=args.seed<=2147483647:parser.error('--seed must be between 1 and 2147483647')
-    args.remote_stage=args.windows_stage or args.linux_stage
-    args.remote_os="Windows" if args.windows_stage else "Linux"
+    args.remotes={}
+    for os_name in ('linux','windows'):
+        stage=getattr(args,os_name+'_stage')
+        index=getattr(args,os_name+'_client')
+        cpus=getattr(args,os_name+'_cpus')
+        if stage is None and index is None and cpus is None:continue
+        if (not args.app or not stage or index not in range(args.clients) or args.clients<2
+                or args.mode!='online' or args.closing or args.peer_app):
+            parser.error(f'--{os_name}-stage and --{os_name}-client need a distinct slot, --app and two or more online clients without --closing or --peer-app')
+        if index in args.remotes:
+            parser.error('Use a different player index for each platform')
+        if cpus is None:
+            cpus='8-11' if os_name=='linux' and args.windows_stage else '12-15'
+        if os_name=='linux':
+            import relay_linux as relay
+        else:
+            import relay_windows as relay
+        try:
+            relay.validate(stage,cpus)
+        except ValueError as exc:
+            parser.error(str(exc))
+        args.remotes[index]=(os_name,stage,cpus)
     if args.peer_app:
-        if not args.app or args.clients != 2 or args.mode != 'online' or args.remote_client is not None or args.remote_stage:
+        if not args.app or args.clients!=2 or args.mode!='online':
             parser.error('--peer-app requires two local online clients and --app')
         version_of(args.app)
         version_of(args.peer_app)
-    if args.remote_client is not None or args.remote_stage:
-        if (not args.app or not args.remote_stage or args.remote_client not in range(args.clients)
-                or args.clients<2 or args.mode!='online' or args.closing):
-            parser.error('Remote QA needs --app, a staged build and a remote client slot with at least two online players, without --closing')
     if args.closing:
         assert args.mode=='online' and args.clients==4 and args.party==2 and args.render>=1
         args.report=True
         args.first_party_lead=args.first_party_lead or 4
+    if args.travel!='auto' and not args.timing:parser.error('--travel comparisons need --timing')
+    if args.immediate_sites and (not args.timing or not any(
+            i not in args.remotes for i in range(1,min(args.clients,args.render)))):
+        parser.error('--immediate-sites requires --timing and a rendered local guest')
+    if args.insights and not args.timing:parser.error('--insights needs --timing')
+    if args.timing and (not args.app or args.mode!='online' or args.peer_app or
+                        not any(i not in args.remotes for i in range(min(args.clients,args.render)))):
+        parser.error('--timing requires a rendered local Development client in an online run')
     if args.report:assert not args.fast_return and args.mode=='online'
     if args.quit_party:assert args.mode=='onlineprofile' and args.clients==1 and args.party==2
     if args.medic or args.retire:assert args.mode=='online' and args.clients==args.party==2
@@ -107,6 +136,30 @@ def cli():
     assert re.fullmatch('[a-z0-9_]{1,22}',args.tag) and re.fullmatch('[a-z0-9_]{1,40}',args.skin)
     assert args.mode=='online' or args.clients==1
     return args
+
+def check_frame_log(saved):
+    """Keep only aggregate counts from private, fully rendered QA runs."""
+    assert not next((saved/'Shots').rglob('*.png'),None), 'Screenshots add render stalls'
+    result={}
+    for line in (saved/'Logs/PromptKnight-Crash.log').read_text(errors='replace').splitlines():
+        if ' pacing ' not in line:continue
+        phase,*fields=line.split(' pacing ',1)[1].split()
+        assert phase in ('countdown','drop','battle')
+        sample=dict(field.split('=',1) for field in fields)
+        count=int(sample['n'])
+        total,peak=float(sample['ms']),float(sample['peak'])
+        slow,late,stall=(int(sample[name]) for name in ('over25','over50','over100'))
+        assert count>0 and 0<peak<=total<1e10 and count>=slow>=late>=stall>=0
+        row=result.setdefault(phase,dict(frames=0,ms=0,peak=0,over25=0,over50=0,over100=0))
+        row['frames']+=count
+        row['ms']=round(row['ms']+total,3)
+        row['peak']=max(row['peak'],peak)
+        row['over25']+=slow
+        row['over50']+=late
+        row['over100']+=stall
+    assert set(result)=={'countdown','drop','battle'}, 'Missing live playtest frame data'
+    return result
+
 
 def check_report_frames(directory, members):
     """Catch correct counters captured under a blank podium transition."""
@@ -229,6 +282,14 @@ def run_game(opts,dest,accounts):
                             f'-NightParty={part}',f'-NightSeed={opts.seed}',f'-NightSkin={skin}',f'-port={opts.port+i}',
                             '-NoVSync','-ExecCmds=t.MaxFPS 54',f'-abslog={home}/unreal.log'])
             env=os.environ.copy()
+            if opts.timing:command.append('-NightNoFrames')
+            if opts.travel!='auto' and i<opts.render and i not in opts.remotes:
+                command.append('-NightFreshHost')
+                if opts.travel=='cold':command.append('-NightColdTravel')
+            if opts.immediate_sites and 0<i<opts.render and i not in opts.remotes:
+                command.append('-NightImmediateSites')
+            if opts.insights and i<opts.render and i not in opts.remotes:
+                command.extend(['-trace=cpu,frame,bookmark,gpu',f'-tracefile={home}/profile.utrace'])
             if opts.report:command.append('-NightReport')
             if opts.wide and i==0:
                 env.update(NIGHT_WIDTH='2100',NIGHT_HEIGHT='900')
@@ -250,12 +311,13 @@ def run_game(opts,dest,accounts):
             if i>=opts.render:command.append('-nullrhi')
             out=home/'game.log'
             with out.open('wb') as stream:
-                if i==opts.remote_client:
-                    if opts.windows_stage:
+                if i in opts.remotes:
+                    os_name,stage,cpus=opts.remotes[i]
+                    if os_name=='windows':
                         from relay_windows import launch
                     else:
                         from relay_linux import launch
-                    proc=launch(opts.remote_stage,opts.remote_cpus,tag,command,token,stream)
+                    proc=launch(stage,cpus,tag,command,token,stream)
                 else:
                     proc=subprocess.Popen(command,cwd=ROOT,env=env,stdout=stream,stderr=subprocess.STDOUT)
             entries.append((proc,out,token,code,s))
@@ -267,6 +329,8 @@ def run_game(opts,dest,accounts):
                     assert re.fullmatch('[0-9a-f]{10}',value)
                     request(s,'link/allow',dict(code=value))
                     code.unlink()
+                if proc.poll()==75 and int(out.parent.name) in opts.remotes:
+                    raise RuntimeError('Remote Development build in progress. Retry once staging finishes.')
                 if proc.poll() not in (0,None):
                     raise RuntimeError(f'Client exited with status {proc.returncode} in {out}')
             time.sleep(.35)
@@ -307,17 +371,29 @@ def run_game(opts,dest,accounts):
                 sent=int(packets[2]),received=int(packets[3]),eliminations=match['eliminations'],signature=hashlib.sha256(out.read_bytes()).hexdigest())
             if opts.peer_app:
                 row['build']=version_of(build_for(opts,i))
-            if opts.remote_client is not None:
-                row['platform']=opts.remote_os+' x86_64' if opts.remote_client==i else 'Mac arm64'
+            if opts.remotes:
+                row['platform']=opts.remotes[i][0].title()+' x86_64' if i in opts.remotes else 'Mac arm64'
             if row['slot']!=0:
                 clock=re.search(r'Night drop clock ([0-9.]+) ready',raw)
                 assert clock and 7.0<=float(clock[1])<=8.01, 'Late or missing drop clock'
                 row['dropSeconds']=round(float(clock[1]),3)
+            if opts.timing and i<opts.render and i not in opts.remotes:
+                row['timing']=check_frame_log(out.parent/'Saved')
+                row['preparedHost']='Night hosting prepared lobby in ' in raw
+                row['sharedArt']='Night travel reused shared island assets' in raw
+                if row['preparedHost']:assert row['slot']==0 and opts.travel=='auto'
+                if opts.travel=='cold':assert not row['sharedArt']
+                if opts.immediate_sites and i>0:
+                    assert row['slot']>0 and '-NightImmediateSites' in raw
+                    assert not re.search(r'Night staged \d+ incoming sites',raw)
+                if opts.insights:
+                    assert (out.parent/'profile.utrace').stat().st_size>0
+                    row['traced']=True
             if opts.report:
                 m=re.search(r'Night report verified (\d+) players, (\d+) elims, (\d+) downs, (\d+) dealt, (\d+) taken, (\d+) revives, (\d+) returns',raw)
                 assert m and int(m[1])==row['partyPins']
                 row['team']=dict(zip(('players','eliminations','knockdowns','dealt','taken','revives','returns'),map(int,m.groups())))
-                if opts.app and i<opts.render and i!=opts.remote_client:
+                if opts.app and i<opts.render and i not in opts.remotes and not opts.timing:
                     row['screens']=check_report_frames(out.parent/'Saved/Shots'/(opts.tag+str(i)),row['partyPins'])
             if opts.closing and row['slot']==0:
                 assert 'Night closing verified' in raw and 'Night closing heard LastFerry' in raw
@@ -361,8 +437,11 @@ def run_game(opts,dest,accounts):
                 verify_parties(summary,opts.party,opts.medic)
             result=dict(fighters=32,humans=opts.clients,groupSize=opts.party,seed=opts.seed,clients=summary,fastReturn=opts.fast_return,
               scope="Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac.")
-            if opts.remote_client is not None:
-                result['scope']="Scripted game on the deployed HTTPS and WSS service with private QA accounts. "+("Windows runs headless under Wine." if opts.windows_stage else "Linux runs headless on a separate machine.")
+            if opts.remotes:
+                scope=["Scripted game on the deployed HTTPS and WSS service with private QA accounts."]
+                if opts.windows_stage:scope.append("Windows runs headless under Wine.")
+                if opts.linux_stage:scope.append("Linux runs headless on the Linux builder.")
+                result['scope']=" ".join(scope)
             (dest/'verified.json').write_text(json.dumps(result,indent=2)+'\n')
     finally:
         for proc,out,token,code,s in entries:

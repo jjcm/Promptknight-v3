@@ -2,7 +2,6 @@
 #include "NightIsland.h"
 #include "NightStructure.h"
 
-#include "Async/ParallelFor.h"
 #include "DynamicMeshBuilder.h"
 #include "Hash/CityHash.h"
 #include "LocalVertexFactory.h"
@@ -44,12 +43,27 @@ class FFacadeProxy final : public FPrimitiveSceneProxy
     FDynamicMeshIndexBuffer32 Elements;
     FLocalVertexFactory Factory;
     TArray<FSpan> Segments,Visible;
+    bool SharedPrimitive=false;
 public:
     explicit FFacadeProxy(UNightFacade* Owner)
         : FPrimitiveSceneProxy(Owner),
           Relevance(Owner->GetMaterialRelevance(GetScene().GetShaderPlatform())),
           Factory(GetScene().GetFeatureLevel(),"NightFacade")
     {
+        // Destruction edits the visible index spans, never the transform.
+        // The local vertex factory can reuse the proxy's scene data across
+        // passes. Keep a per-frame buffer for incompatible vertex factories.
+        SharedPrimitive=Factory.SupportsGPUScene(GetScene().GetFeatureLevel()) &&
+            !IsMobilePlatform(GetScene().GetShaderPlatform());
+#if !UE_BUILD_SHIPPING
+        static const bool PrivateBuffers=FParse::Param(FCommandLine::Get(),TEXT("NightPrivateFacades"));
+        if(PrivateBuffers)SharedPrimitive=false;
+#endif
+        if(SharedPrimitive)
+        {
+            bStaticElementsAlwaysUseProxyPrimitiveUniformBuffer=true;
+            EnableGPUSceneSupportFlags();
+        }
         const int Slots=Owner->GetNumSections();
         TArray<UMaterialInterface*,TInlineAllocator<4>> Materials;
         int Vertices=0,Indices=0;
@@ -143,10 +157,14 @@ public:
                                 uint32 ViewMask,FMeshElementCollector& Collector) const override
     {
         if(Visible.IsEmpty())return;
-        FPrimitiveUniformShaderParametersBuilder Params;
-        BuildUniformShaderParameters(Params);
-        auto& Uniform=Collector.AllocateOneFrameResource<FDynamicPrimitiveUniformBuffer>();
-        Uniform.Set(Collector.GetRHICommandList(),Params);
+        FDynamicPrimitiveUniformBuffer* Uniform=nullptr;
+        if(!SharedPrimitive)
+        {
+            FPrimitiveUniformShaderParametersBuilder Params;
+            BuildUniformShaderParameters(Params);
+            Uniform=&Collector.AllocateOneFrameResource<FDynamicPrimitiveUniformBuffer>();
+            Uniform->Set(Collector.GetRHICommandList(),Params);
+        }
         for(int J=0;J<Views.Num();++J)
         {
             if(!(ViewMask&(1u<<J)))continue;
@@ -165,7 +183,7 @@ public:
                 Draw.NumPrimitives=(Part.End-Part.Begin)/3;
                 Draw.MinVertexIndex=0;
                 Draw.MaxVertexIndex=Points.PositionVertexBuffer.GetNumVertices()-1;
-                Draw.PrimitiveUniformBufferResource=&Uniform.UniformBuffer;
+                if(Uniform)Draw.PrimitiveUniformBufferResource=&Uniform->UniformBuffer;
                 Collector.AddMesh(J,Batch);
             }
         }
@@ -371,22 +389,23 @@ public:
     {
         Split();
         const bool Leafy=Panel.Cloth && Panel.Cloth->P.Num();
-        Each([&](FPart& Part)
+        for(FPart& Part:Parts)
         {
             Part.Stuff=Judge(Mesh.Colors[Part.First],Mesh.UV[Part.First],Panel);
             if(Part.Stuff!=EStuff::None || Leafy || Cover)Measure(Part);
-        });
+        }
         // Turned pieces and nothing else, under something that sways, are a palm.
         const bool Palm=Leafy && !Parts.ContainsByPredicate([](const FPart& Part){return Part.Flat && Part.Count()<=8;});
         if(!Palm)
         {
-            Each([&](FPart& Part)
-            {
+            for(FPart& Part:Parts)
                 if(Part.Flat && Part.Stuff>=EStuff::Wood)Part.Depth=Backing(Part);
-            });
             Align();
             Group();
-            Each([&](FPart& Part){Finish(Part,Out);});
+            // The queue parallelizes independent blocks. Keep the artist's
+            // order inside one panel. A later strip can reuse vertices of
+            // an earlier strip, including its texture and tangent slots.
+            for(FPart& Part:Parts)Finish(Part,Out);
         }
 #if !UE_BUILD_SHIPPING
         if(!Mesh.Wraps.IsEmpty() && FParse::Param(FCommandLine::Get(),TEXT("NightGeometry")))
@@ -401,20 +420,8 @@ public:
     }
 
 private:
-    // One hall can hold thousands of polygons, so a single panel is shared out as well.
-    template<class FWork>
-    void Each(FWork&& Work)
-    {
-        constexpr int Bundle=256;
-        ParallelFor(FMath::DivideAndRoundUp(Parts.Num(),Bundle),[&](int Turn)
-        {
-            const int Stop=FMath::Min(Parts.Num(),(Turn+1)*Bundle);
-            for(int K=Turn*Bundle;K<Stop;++K)Work(Parts[K]);
-        });
-    }
-
-    // Every shape of the kit brings its own vertices, and its triangles only refer back to
-    // those. A triangle made of nothing but new ones is therefore the start of a shape.
+    // The first triangle using only new vertices starts a new part.
+    // Later triangles may reach back to a vertex in the previous part.
     void Split()
     {
         const auto& I=Mesh.I;
@@ -956,7 +963,12 @@ void UNightFacade::Engrave(const FNightPanel& Panel,double* Cover)
 {
     auto* Slice=GetProcMeshSection(Panel.Section);
     if(!Slice || !Panel.Paint || Slice->ProcVertexBuffer.Num()!=Panel.Paint->P.Num())return;
-    NightMason::FEngraver(Panel).Carve(Slice->ProcVertexBuffer,Cover);
+    EngraveSection(Panel,*Slice,Cover);
+}
+
+void UNightFacade::EngraveSection(const FNightPanel& Panel,FProcMeshSection& Slice,double* Cover)
+{
+    NightMason::FEngraver(Panel).Carve(Slice.ProcVertexBuffer,Cover);
 }
 
 FString UNightFacade::Census(const double* Cover)

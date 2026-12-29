@@ -62,6 +62,7 @@ public:
     bool Standing() const {return Alive() && !Downed;}
     ANightFighter* ReviveTarget() const;
     static constexpr float ReviveSeconds=5.f;
+    static constexpr float CrawlSpeed=84.f;
     bool Revive(ANightFighter* Patient,uint16 Ticket=0);
     bool CanRevive(const ANightFighter* Patient) const;
     void RevivePulse(ANightFighter* Patient,uint16 Ticket,bool Confirm);

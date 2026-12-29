@@ -1,0 +1,175 @@
+{
+  "samples": [
+    {
+      "seed": 8179,
+      "practice": true,
+      "counts": {
+        "chest": 502,
+        "motor": 64,
+        "start": 1,
+        "event": 116
+      },
+      "sha256": "05484c1019f228504796de01c7fb7e6699e7e5cba83f4442a8581a3527fcfd6a"
+    },
+    {
+      "seed": 13829,
+      "practice": false,
+      "counts": {
+        "chest": 496,
+        "motor": 64,
+        "clinic": 24,
+        "start": 100,
+        "event": 116
+      },
+      "sha256": "09523c56b1d0bc6377050126a3332bc8d7a8ddee46197056a3555b450ef50e18"
+    },
+    {
+      "seed": 15611,
+      "practice": false,
+      "counts": {
+        "chest": 475,
+        "motor": 64,
+        "clinic": 24,
+        "start": 100,
+        "event": 116
+      },
+      "sha256": "70f93266229b9184739a0756c5f05c076a114c072baa2a8698816e13f69427e1"
+    },
+    {
+      "seed": 31179,
+      "practice": false,
+      "counts": {
+        "chest": 495,
+        "motor": 64,
+        "clinic": 24,
+        "start": 100,
+        "event": 116
+      },
+      "sha256": "8fffe1625e263590b9ba89ca9664134c0936bd9e497d767f5e60d25539cc1869"
+    },
+    {
+      "seed": 3201,
+      "practice": false,
+      "counts": {
+        "chest": 501,
+        "motor": 64,
+        "clinic": 24,
+        "start": 100,
+        "event": 116
+      },
+      "sha256": "aaf95cf39bcd46313123abaf06c95602704892462989e858ac8b6947c5536b72"
+    },
+    {
+      "seed": 3917,
+      "practice": false,
+      "counts": {
+        "chest": 480,
+        "motor": 64,
+        "clinic": 24,
+        "start": 100,
+        "event": 116
+      },
+      "sha256": "9079f8d8654e624f26468fdee8274166246250ad34a33865a46a378c22ad9048"
+    },
+    {
+      "seed": 40015,
+      "practice": false,
+      "counts": {
+        "chest": 492,
+        "motor": 64,
+        "clinic": 24,
+        "start": 100,
+        "event": 116
+      },
+      "sha256": "a8e513e5875b0a8b29983c0b816c50290f0206577505eaf51b6d69e377629963"
+    },
+    {
+      "seed": 65535,
+      "practice": false,
+      "counts": {
+        "chest": 519,
+        "motor": 64,
+        "clinic": 24,
+        "start": 100,
+        "event": 116
+      },
+      "sha256": "d4c094c55e4e318d69a675f3da06dfaa3ac00d0a6ced88e3058fcf6e9bbce31e"
+    },
+    {
+      "seed": 7025,
+      "practice": false,
+      "counts": {
+        "chest": 480,
+        "motor": 64,
+        "clinic": 24,
+        "start": 100,
+        "event": 116
+      },
+      "sha256": "83c9606cab5b346d0406da4152a7cad430390bffa1e125fca09bc9f617da7b42"
+    },
+    {
+      "seed": 8179,
+      "practice": false,
+      "counts": {
+        "chest": 502,
+        "motor": 64,
+        "clinic": 24,
+        "start": 100,
+        "event": 116
+      },
+      "sha256": "e2d176d16a226565e4f60af306d4cbc342c4a5bbfe8889aa860d4ce5d574dc36"
+    },
+    {
+      "seed": 82215,
+      "practice": false,
+      "counts": {
+        "chest": 506,
+        "motor": 64,
+        "clinic": 24,
+        "start": 100,
+        "event": 116
+      },
+      "sha256": "870f26601f8f7d5de94373cbaa94588fbcfc2d980c3332e0a22ed6e1f62a2f34"
+    },
+    {
+      "seed": 91289,
+      "practice": false,
+      "counts": {
+        "chest": 473,
+        "motor": 64,
+        "clinic": 24,
+        "start": 100,
+        "event": 116
+      },
+      "sha256": "da753f5bf7edaa9e8b754bed01ecbd42596ae3171d74a5be79b17cd129f4e98a"
+    },
+    {
+      "seed": 9428,
+      "practice": false,
+      "counts": {
+        "chest": 499,
+        "motor": 64,
+        "clinic": 24,
+        "start": 100,
+        "event": 116
+      },
+      "sha256": "1e1481cb66d4e730bde903311d84b2a5fb526d5813cf683132e11a778e96ce85"
+    }
+  ],
+  "fields": [
+    "actor",
+    "index",
+    "x",
+    "y",
+    "z",
+    "pitch",
+    "yaw",
+    "roll",
+    "kind",
+    "variant",
+    "extra"
+  ],
+  "location_decimals": 5,
+  "identical": true,
+  "total": 10249
+}

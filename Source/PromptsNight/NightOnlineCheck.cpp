@@ -59,7 +59,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     }
     auto Shot=[&](const TCHAR* Tag)
     {
-        if(!FApp::CanEverRender())return;
+        if(!FApp::CanEverRender() || FParse::Param(Cmd,TEXT("NightNoFrames")))return;
         const FString Folder=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/Out);
         IFileManager::Get().MakeDirectory(*Folder,true);
         FScreenshotRequest::RequestScreenshot(Folder/(FString(Tag)+TEXT(".png")),false,false);

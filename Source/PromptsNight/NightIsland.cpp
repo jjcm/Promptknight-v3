@@ -1,4 +1,5 @@
 #include "NightIsland.h"
+#include "Engine/Engine.h"
 #include "NightProfiling.h"
 #include "NightEvents.h"
 #include "NightTile.h"
@@ -15,6 +16,7 @@
 #include "AssetCompilingManager.h"
 #endif
 #include "ReefGeometry.h"
+#include "NightDrifts.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -93,7 +95,7 @@ FString ANightIsland::NameAt(FVector Here,int* MapLabel)
     return NightReach::Region(Top);
 }
 float ANightIsland::RoadDistance(FVector2D XY){return NightReach::Trail(XY);}
-double ANightIsland::Height(double X,double Y){return NightReach::Height(X,Y);}
+double ANightIsland::Height(double X,double Y){return NightReach::Height(X,Y)+NightDrifts::Depth(X,Y);}
 FVector ANightIsland::At(double X,double Y,double Above){return V(X,Y,Height(X,Y)+Above);}
 FVector ANightIsland::Normal(double X,double Y)
 {
@@ -451,7 +453,7 @@ void FNightLandscape::Surface()
         TArray<double> Lift;
         Lift.SetNumUninitialized(Row*Row);
         for(int J=0;J<Row;++J)for(int I=0;I<Row;++I)
-            Lift[I+J*Row]=Height((FirstX+I-1)*Cell-NightReach::Half,(FirstY+J-1)*Cell-NightReach::Half);
+            Lift[I+J*Row]=NightReach::Height((FirstX+I-1)*Cell-NightReach::Half,(FirstY+J-1)*Cell-NightReach::Half);
         for(int J=0;J<=Side;++J)for(int I=0;I<=Side;++I)
         {
             double X=(FirstX+I)*Cell-NightReach::Half,Y=(FirstY+J)*Cell-NightReach::Half;
@@ -465,14 +467,8 @@ void FNightLandscape::Surface()
             float Shade=FMath::Clamp(.969+.53*(Norm.Z-.93),.68,1.);
             float Road=1.f-FMath::SmoothStep(154.f,530.f,RoadDistance({X,Y}));
             M.Vertex(Spot,Norm,FPaint(C(Plants,Shade,Rock,Road)));
-            M.UV.Last()=FVector2D((FirstX+I)/double(NightReach::Grid),(FirstY+J)/double(NightReach::Grid));
-            if(I>0 && J>0)
-            {
-                int K=I+J*(Side+1),Prev=K-Side-1;
-                M.Tri(Prev-1,K,Prev);
-                M.Tri(Prev-1,K-1,K);
-            }
         }
+        NightDrifts::Surface(M,FirstX,FirstY,Side);
         FBlake3 Stamp;
         Stamp.Update(M.P.GetData(),sizeof(FVector)*M.P.Num());
         Stamp.Update(M.I.GetData(),sizeof(int32)*M.I.Num());
@@ -509,9 +505,24 @@ void ANightIsland::WaitForGround()
     for(int I=Cooking.Num()-1;I>=0;--I)
     {
         auto* Tile=Cooking[I].Get();
-        if(Tile->GetBodySetup()==PreviousSetup[I])
+        bool Installed=Tile->GetBodySetup()!=PreviousSetup[I];
+#if !UE_BUILD_SHIPPING
+        // Rehearse a missed completion once, after a real worker has finished.
+        static const bool Rehearse=FParse::Param(FCommandLine::Get(),TEXT("NightMissTerrain"));
+        const bool Miss=Rehearse && Draft && !Draft->SynchronousTerrain && Installed;
+        if(Miss)Installed=false;
+#endif
+        if(!Installed)
         {
-            if(FPlatformTime::Seconds()-CookingSince[I]<9.)continue;
+            bool TimedOut=FPlatformTime::Seconds()-CookingSince[I]>=9.;
+#if !UE_BUILD_SHIPPING
+            TimedOut|=Miss;
+#endif
+            if(!TimedOut)continue;
+            // Stop submitting new jobs if this machine isn't completing them.
+            // With only two outstanding, another timeout per pair could exhaust
+            // the party's launch window. Remaining tiles use the frame budget.
+            if(Draft)Draft->SynchronousTerrain=true;
             UE_LOG(LogTemp,Warning,TEXT("Retrying island terrain collision on the main thread"));
             const auto Section=*Tile->GetProcMeshSection(0);
             Tile->bUseAsyncCooking=false;
@@ -527,6 +538,7 @@ TSharedPtr<FNightLandscape> FNightLandscape::Build()
     const double Start=FPlatformTime::Seconds();
     auto Plans=MakeShared<FNightLandscape>();
     Plans->Surface();
+    if(FApp::CanEverRender())ShoalArt::Ocean(Plans->Sea,-2.f);
     const double Terrain=FPlatformTime::Seconds();
     Plans->Populate();
     Plans->Architecture.Seal();
@@ -560,7 +572,8 @@ float ANightIsland::Progress() const
     const auto& B=*Draft;
     switch(B.Step)
     {
-        case 0:return .069f*B.TileIndex/FMath::Max(1,B.Land.Num());
+        case 0:return .069f*B.TileIndex/FMath::Max(1,B.Land.Num())+
+                      .47f*B.BlockIndex/FMath::Max(1,Obstacles.Num());
         case 1:return .07f+.47f*B.BlockIndex/FMath::Max(1,Obstacles.Num());
         case 2:return .54f;
         case 3:return .55f+.30f*B.PanelCursor/FMath::Max(1,Architecture.Panels.Num());
@@ -568,6 +581,7 @@ float ANightIsland::Progress() const
         case 8:return .93f+.04f*B.SpeciesIndex/FMath::Max(1,B.Ecology.Groups.Num());
         case 9:return .97f;
         case 10:return .98f;
+        case 11:return .99f;
         default:return FMath::Min(.99f,.77f+.02f*B.Step);
     }
 }
@@ -575,11 +589,26 @@ float ANightIsland::Progress() const
 void ANightIsland::Assemble(bool All,double Seconds)
 {
     if(!Draft)return;
+    NIGHT_TIMED_SCOPE(Assemble);
     const double Frame=FPlatformTime::Seconds();
     const bool Draw=FApp::CanEverRender();
     auto& Batch=*Draft;
     const int StartAt=Batch.Step;
-    bool Done=false;
+    // Each tile schedules CPU collision work on the same workers the renderer
+    // needs. Keep spare workers for rendering, even when the frame cap would
+    // otherwise allow a large burst. Box IDs depend only on BlockIndex, so
+    // their registration can overlap the tile cooks without reordering them.
+    int TileLimit=2;
+#if !UE_BUILD_SHIPPING
+    static const int MaxCooks=[]()
+    {
+        int Value=2;
+        FParse::Value(FCommandLine::Get(),TEXT("NightTerrainJobs="),Value);
+        return FMath::Clamp(Value,1,64);
+    }();
+    TileLimit=MaxCooks;
+#endif
+    bool Done=false,WaitingForWork=false;
     do
     {
         switch(Batch.Step)
@@ -587,8 +616,14 @@ void ANightIsland::Assemble(bool All,double Seconds)
             case 0:
                 if(Batch.Land.IsValidIndex(Batch.TileIndex))
                 {
+                    if(!All && Cooking.Num()>=TileLimit)
+                    {
+                        if(Batch.BlockIndex<Obstacles.Num())BlockGroup(Batch.BlockIndex);
+                        else WaitingForWork=true;
+                        continue;
+                    }
                     auto& Patch=Batch.Land[Batch.TileIndex++];
-                    Surface(Patch,All);
+                    Surface(Patch,All || Batch.SynchronousTerrain);
                     Patch={};
                     continue;
                 }
@@ -597,7 +632,11 @@ void ANightIsland::Assemble(bool All,double Seconds)
             {
                 if(Batch.BlockIndex<Obstacles.Num())BlockGroup(Batch.BlockIndex);
                 if(Batch.BlockIndex<Obstacles.Num())continue;
-                if(!Draw){NightEvents::Rails(*this);Done=true;}
+                if(!Draw)
+                {
+                    if(!NightEvents::Rails(*this,Batch.NextRail))continue;
+                    Done=true;
+                }
                 break;
             }
             case 2:
@@ -608,7 +647,7 @@ void ANightIsland::Assemble(bool All,double Seconds)
             case 3:
                 if(Batch.PanelCursor<Architecture.Panels.Num())
                 {
-                    Architecture.Dress(Landscape,Batch.PanelCursor);
+                    WaitingForWork=!Architecture.Dress(Landscape,Batch.PanelCursor,All);
                     continue;
                 }
 #if !UE_BUILD_SHIPPING
@@ -633,6 +672,11 @@ void ANightIsland::Assemble(bool All,double Seconds)
 #endif
                 Batch.Shops.Render(Landscape,TEXT("Lacquer"));
                 Batch.Shops={};
+                if(!Batch.SteamerFire.P.IsEmpty())
+                {
+                    Batch.SteamerFire.Render(Landscape,TEXT("Fire"),false);
+                    Batch.SteamerFire={};
+                }
                 break;
             case 4:
                 // One slab of paved road at a time, like the ground it lies on.
@@ -672,11 +716,16 @@ void ANightIsland::Assemble(bool All,double Seconds)
                     continue;
                 }
                 Batch.Ecology.Groups.Reset();
-                Background();
-                NightEvents::Rails(*this);
+                if(!Background())continue;
                 break;
-            case 9:Atmosphere();Storm();break;
-            case 10:
+            case 9:
+            {
+                NIGHT_TIMED_SCOPE(Railroad);
+                if(!NightEvents::Rails(*this,Batch.NextRail))continue;
+                break;
+            }
+            case 10:Atmosphere();Storm();break;
+            case 11:
 #if WITH_EDITOR
                 // Offscreen views skip the lobby's async preload.
                 // Complete the grass shaders before capturing the first view.
@@ -696,7 +745,7 @@ void ANightIsland::Assemble(bool All,double Seconds)
         UE_LOG(LogTemp,Display,TEXT("Island assembly step %d in %.2f ms"),Batch.Step,Spent-Batch.LastStepTime);
         Batch.LastStepTime=Spent;
         ++Batch.Step;
-    } while(!Done && (All || FPlatformTime::Seconds()-Frame<Seconds));
+    } while(!Done && !WaitingForWork && (All || FPlatformTime::Seconds()-Frame<Seconds));
     if(!Open)Show(false);
     const double Duration=(FPlatformTime::Seconds()-Frame)*1000.;
     if(Duration>8.)UE_LOG(LogTemp,Display,TEXT("Night scenery %d through %d costs %.2f ms"),StartAt,Batch.Step,Duration);
@@ -711,6 +760,17 @@ void ANightIsland::Assemble(bool All,double Seconds)
 }
 void ANightIsland::Show(bool Visible)
 {
+    if(Open!=Visible)
+    {
+        // Clear any rain or dusk tint before the locker appears. Force
+        // a weather sample on re-entry even if the old timer was positive.
+        LightRig.Next=0;
+        if(auto* Sky=LightRig.Skylight.Get())
+        {
+            Sky->SetLightColor(FLinearColor::White);
+            Sky->SetIntensity(Visible?.8f:NightWeather::LobbyIntensity);
+        }
+    }
     Open=Visible;
     if(!Open)Douse();
     // Hiding the actor tears down its render proxies, then makes every
@@ -736,11 +796,22 @@ void ANightIsland::Update(const ANightState& State,float Dt)
     WaitForGround();
     if(Draft)
     {
-        // Spend spare time on the island while the player dresses in
-        // the lobby. In the launch screen reach ready state at the same
-        // rate for people with a 30, 60 or 120 fps limit.
+        // Each body registered here also schedules work on the physics
+        // workers before the next frame. Don't let their slowest wait buy
+        // a larger batch. A selected 30 Hz cap still has more spare time.
         const bool Waiting=State.Phase==ENightPhase::Countdown || State.OnIsland();
-        Assemble(false,Waiting?FMath::Clamp(double(Dt)*.62,.006,.017):.0033);
+        const float Limit=Waiting && GEngine?GEngine->GetMaxFPS():0.f;
+        const double Frame=Limit>0.f?1./FMath::Clamp(double(Limit),30.,90.):1./90.;
+        double Budget=.0033;
+        if(Waiting)
+        {
+            Budget=Draft->Step<=1?Frame*.21:FMath::Min(.014,Frame*.60);
+#if !UE_BUILD_SHIPPING
+            static const bool Rush=FParse::Param(FCommandLine::Get(),TEXT("NightRushIsland"));
+            if(Rush)Budget=FMath::Clamp(double(Dt)*.62,.006,.017);
+#endif
+        }
+        Assemble(false,Budget);
         if(Draft)return;
     }
     ApplyEdits(State);
@@ -748,6 +819,7 @@ void ANightIsland::Update(const ANightState& State,float Dt)
     const bool Visible=State.OnIsland() || State.Phase==ENightPhase::Countdown;
     if(Open!=Visible)Show(Visible);
     if(Open)LightRig.Tick(State,Dt);
+    if(State.Phase!=ENightPhase::Countdown)PracticeGrass.Reset();
     Garden(Dt);
     if(Mill && Open)
         Mill->SetRelativeRotation(FQuat(V::UpVector,-.63)*FQuat(V::ForwardVector,.32*GetWorld()->GetTimeSeconds()));
@@ -767,6 +839,7 @@ void ANightIsland::Update(const ANightState& State,float Dt)
 void ANightIsland::TraceTide(FVector2D Center,double Radius)
 {
     if(!Spray)return;
+    NIGHT_TIMED_SCOPE(Tide);
     static const FName Perimeter(TEXT("Perimeter"));
     Spray->SetScalarParameterValue(Perimeter,Radius*UE_DOUBLE_TWO_PI);
     if(FMath::Abs(Radius-LastRadius)<6. && FVector2D::DistSquared(Center,LastCenter)<36.)return;

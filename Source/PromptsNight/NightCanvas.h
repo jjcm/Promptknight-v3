@@ -107,5 +107,6 @@ namespace Ink
         void MapPanel(ANightFighter* Who,bool Big);
         void Compass(ANightFighter* Who);
         void Reticle(ANightFighter* Who);
+        double UpgradeCard();
     };
 }

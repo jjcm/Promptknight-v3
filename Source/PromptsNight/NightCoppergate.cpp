@@ -3326,7 +3326,10 @@ struct FFort
         const int Hearth=Panel(Part::Masonry);
         Mass(Hearth,V(-1282,452,Root),V(-1122,522,Below-2.),Rust);
         const FBay Fire(V(-1202,452,0),-Quarter);
-        Field(Hearth,Fire,1,0,46,8,72,Glow,Ember);
+        Field(Hearth,Fire,1,0,46,8,72,Clinker,Tone(0x331c24,.9f));
+        Kit.Ignite(Hearth,Kit.At(Fire.At(V(8,0,6))),32.,76.,22.);
+        for(double Side:{-1.,1.})
+            Kit.Ignite(Hearth,Kit.At(Fire.At(V(8,Side*26.,6))),17.,44.);
         Hood(Hearth,Fire,V(0,0,72),53,8,10,Honey,Bends(46));
         for(const double S:{-1.,1.})Trim(Hearth,Fire,V(-1,S*45.4,4),V(9.4,S*60.6,72),Honey);
         Trim(Hearth,Fire,V(-2,-88,138),V(18,88,150),Oak);

@@ -1,4 +1,5 @@
 #include "Wardrobe.h"
+#include "NightTransit.h"
 #include "NightForge.h"
 #include "NightFracture.h"
 #include "NightFiligree.h"
@@ -12,6 +13,7 @@
 #include "IImageWrapper.h"
 #include "IImageWrapperModule.h"
 #include "Async/Async.h"
+#include "Misc/QueuedThreadPool.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/Compression.h"
 #include "Misc/FileHelper.h"
@@ -481,9 +483,7 @@ struct FBody
         int32 Count=In.Int();
         if(!In.Good || Count<2 || Count>128 || Rig->Id!=Id || !UWardrobe::IsKey(Id) ||
            Rig->Dimensions.GetMin()<=0 || Rig->Dimensions.GetMax()>650 ||
-           Walker!=Rig->IsCrawler() || (EightSlots && Count!=22 && Count!=28 && Count!=34) ||
-           (TenSlots && Count!=34 && Count!=40) ||
-           (Rig->IsHover() && Count!=14) || (Rig->IsSerpent() && Count!=20) ||
+           Walker!=Rig->IsCrawler() ||
            !(Rig->IsHuman()||Rig->IsHound()||Rig->IsRay()||Rig->IsOctopus()||Rig->IsCrawler()||Rig->SideMount())) return false;
         for(int i=0;i<Count;++i)
         {
@@ -496,7 +496,23 @@ struct FBody
             Rig->Parents.Add(ParentIndex);
             Rig->Rest.Add(In.Point());
         }
-        if(Rig->Bone("head")==INDEX_NONE || Rig->Bone("pelvis")!=0)return false;
+        const int Head=Rig->Bone("head");
+        if(Head==INDEX_NONE || Rig->Bone("pelvis")!=0)return false;
+        FaceJoints.SetNumZeroed(Count);
+        FaceJoints[Head]=1;
+        for(const char* Name:{"mandible","brow0","brow1","upperLip","tongue","cheekR","cheekL"})
+        {
+            const int Joint=Rig->Bone(Name);
+            if(Joint>0 && Rig->Parents[Joint]==Head)FaceJoints[Joint]=1;
+        }
+        // The expression pass can append head children after the fixed
+        // body layout. Exclude only that exact suffix from limb arithmetic.
+        // Weights, poses and the vertex stream still address every joint.
+        int BodyCount=Count;
+        while(BodyCount>Head+1 && FaceJoints[BodyCount-1])--BodyCount;
+        if((EightSlots && BodyCount!=22 && BodyCount!=28 && BodyCount!=34) ||
+           (TenSlots && BodyCount!=34 && BodyCount!=40) ||
+           (Rig->IsHover() && BodyCount!=14) || (Rig->IsSerpent() && BodyCount!=20))return false;
         if(Rig->IsSerpent() && (Rig->Bone("neck")<=0 || Rig->Bone("tail12")<=0))return false;
         if(Rig->IsHover() && (Rig->Bone("finL2")<=0 || Rig->Bone("finR2")<=0 || (!Rig->IsRigid() && Rig->Bone("keel")<=0)))return false;
         const int V=In.Int();
@@ -521,14 +537,6 @@ struct FBody
                 Total+=Vertex.Weights[i];
             }
             if(Total!=255)return false;
-        }
-        const int Head=Rig->Bone("head");
-        FaceJoints.SetNumZeroed(Count);
-        FaceJoints[Head]=1;
-        for(const char* Name:{"mandible","brow0","brow1","upperLip","tongue","cheekR","cheekL"})
-        {
-            const int Joint=Rig->Bone(Name);
-            if(Joint>0 && Rig->Parents[Joint]==Head)FaceJoints[Joint]=1;
         }
         const float Step=FMath::Max(1.8f,Rig->Dimensions.Z*.014f);
         TSet<FIntVector> Cells;
@@ -566,25 +574,25 @@ struct FBody
             // occupy the final two chains in exactly the order below.
             const bool Claws=Walker && Rig->Bone("clawR")>=0;
             if(Walker && Claws!=(Rig->Bone("clawL")>=0))return false;
-            if(EightSlots && Count==34 && !Claws)return false;
-            if(TenSlots && Claws!=(Count==40))return false;
+            if(EightSlots && BodyCount==34 && !Claws)return false;
+            if(TenSlots && Claws!=(BodyCount==40))return false;
             if(Claws)
             {
                 static const FName Tips[6]={"clawBaseR","clawElbowR","clawR","clawBaseL","clawElbowL","clawL"};
                 for(int Tip=0;Tip<6;Tip++)
                 {
-                    const int Link=Count-6+Tip;
+                    const int Link=BodyCount-6+Tip;
                     if(Rig->Names[Link]!=Tips[Tip] || Rig->Parents[Link]!=(Tip%3?Link-1:0))return false;
                 }
             }
-            const int SupportCount=Walker?((Count-4)/3-(Claws?2:0)):Rig->IsHuman()?2:Rig->IsHound()?4:0;
+            const int SupportCount=Walker?((BodyCount-4)/3-(Claws?2:0)):Rig->IsHuman()?2:Rig->IsHound()?4:0;
             if(!In.Good || Soles!=SupportCount || Soles>Slots)return false;
             for(int J=0;J<Soles;++J)
             {
                 auto& Sole=Rig->Feet.AddDefaulted_GetRef();
                 Sole.Bone=In.Int();
                 const int32 Points=In.Int();
-                if(!In.Good || Sole.Bone<3 || Sole.Bone>=Count || Points<1 || Points>256)return false;
+                if(!In.Good || Sole.Bone<3 || Sole.Bone>=BodyCount || Points<1 || Points>256)return false;
                 if(Walker)
                 {
                     const int Leg=4+3*J;
@@ -645,14 +653,14 @@ struct FBody
             if(!ReadMechanism(In))return false;
         if(Contacts && In.Good && In.Left()>=4 && !FMemory::Memcmp(In.Bytes.GetData()+In.Pos,"JAW1",4))
         {
-            if(!Walker || (Count!=22 && Count!=28 && Count!=34 && Count!=40) || Rig->Bone("clawR")!=Count-4 ||
-               Rig->Feet.Num()!=(Count-10)/3 || In.Left()<36)return false;
+            if(!Walker || Rig->Bone("clawR")!=BodyCount-4 ||
+               Rig->Feet.Num()!=(BodyCount-10)/3 || In.Left()<36)return false;
             In.Take(4);
             const float H=Rig->Dimensions.Z;
             for(int K=0;K<2;++K)
             {
                 auto& Jaw=Rig->Harness.Jaw[K];
-                Jaw.Bone=Count-4+3*K;
+                Jaw.Bone=BodyCount-4+3*K;
                 Jaw.Offset=In.Point();
                 Jaw.Radius=In.Real(.077f*H);
                 if(!In.Good || Jaw.Offset.Size()>.42f*H || Jaw.Radius<.015f*H ||
@@ -792,6 +800,8 @@ struct FBody
         if(!OnlyMask)Rig->GripSpan=GripHalfWidth(*Rig);
     }
     bool Prepare(const FString& Id,bool Render,const FString& Package=FString());
+    TUniquePtr<FSkeletalMeshLODRenderData> Buffers;
+    void StageBuffers();
     USkeletalMesh* Build();
 };
 }
@@ -846,54 +856,13 @@ bool ReefFiles::FBody::CheckCut(const FSkeletalMeshLODRenderData& Lod) const
 }
 #endif
 
-USkeletalMesh* ReefFiles::FBody::Build()
+// The LOD has no UObject, scene or RHI resources until Build attaches
+// it to a mesh. A discarded reader owns its unregistered buffers outright.
+void ReefFiles::FBody::StageBuffers()
 {
-    UMaterialInterface* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Reef/M_Cast.M_Cast"));
-    if(!Base)return nullptr;
-    const double Started=FPlatformTime::Seconds();
-    UTexture2D* Albedo=Diffuse.Upload(true);
-    UTexture2D* Detail=Properties.Upload(false);
-    if(!Albedo||!Detail)return nullptr;
-    const double TexturesReady=FPlatformTime::Seconds();
-    USkeletalMesh* Mesh=NewObject<USkeletalMesh>(GetTransientPackage(),NAME_None,RF_Transient);
-    USkeleton* Skeleton=NewObject<USkeleton>(Mesh,NAME_None,RF_Transient);
-    auto* Look=UMaterialInstanceDynamic::Create(Base,Mesh);
-    Look->SetTextureParameterValue("Paint",Albedo);
-    Look->SetTextureParameterValue("Surface",Detail);
-    Mesh->SetSkeleton(Skeleton);
-    Mesh->NeverStream=true;
-    Mesh->SetHasVertexColors(false);
-    FSkeletalMaterial& Slot=Mesh->GetMaterials().AddDefaulted_GetRef();
-    Slot.MaterialInterface=Look;
-    Slot.MaterialSlotName="Body";
-    Slot.UVChannelData.bInitialized=true;
-    Slot.UVChannelData.LocalUVDensities[0]=64;
-    {
-        FReferenceSkeletonModifier Edit(Mesh->GetRefSkeleton(),Skeleton);
-        for(int32 i=0;i<Rig->Parents.Num();++i)
-        {
-            const int P=Rig->Parents[i];
-            const FVector3f Offset=P<0?Rig->Rest[i]:Rig->Rest[i]-Rig->Rest[P];
-            FMeshBoneInfo Info(Rig->Names[i],Rig->Names[i].ToString(),P);
-            Edit.Add(Info,FTransform(FVector(Offset)));
-        }
-    }
-    Skeleton->MergeAllBonesToBoneTree(Mesh);
-    Mesh->CalculateInvRefMatrices();
-    Mesh->SetImportedBounds(FBoxSphereBounds(FBox(FVector(-180,-205,-68),FVector(188,205,275))));
-    const double SkeletonReady=FPlatformTime::Seconds();
-    Mesh->AllocateResourceForRendering();
-    auto* Render=Mesh->GetResourceForRendering();
-    Render->NumInlinedLODs=1;
-    Render->NumNonOptionalLODs=1;
-    Render->CurrentFirstLODIdx=0;
-    Render->PendingFirstLODIdx=0;
-    Render->bSupportRayTracing=false;
-    FSkeletalMeshLODRenderData* Lod=new FSkeletalMeshLODRenderData();
-    Render->LODRenderData.Add(Lod);
-    FSkeletalMeshLODInfo& LodInfo=Mesh->AddLODInfo();
-    LodInfo.ScreenSize=1.f;
-    LodInfo.LODHysteresis=.02f;
+    check(!Buffers);
+    Buffers=MakeUnique<FSkeletalMeshLODRenderData>(false);
+    auto* Lod=Buffers.Get();
     const bool Cut=!Fracture.Slots.IsEmpty();
     const int N=Cut?Fracture.Slots.Num():Vertices.Num();
     auto& Section=Lod->RenderSections.AddDefaulted_GetRef();
@@ -938,6 +907,60 @@ USkeletalMesh* ReefFiles::FBody::Build()
     Lod->SkinWeightVertexBuffer.SetUse16BitBoneWeight(false);
     Lod->SkinWeightVertexBuffer=Weights;
     Lod->MultiSizeIndexContainer.RebuildIndexBuffer(N<=65535?2:4,Indices);
+}
+
+USkeletalMesh* ReefFiles::FBody::Build()
+{
+    check(IsInGameThread());
+    UMaterialInterface* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Reef/M_Cast.M_Cast"));
+    if(!Base)return nullptr;
+    const double Started=FPlatformTime::Seconds();
+    UTexture2D* Albedo=Diffuse.Upload(true);
+    UTexture2D* Detail=Properties.Upload(false);
+    if(!Albedo||!Detail)return nullptr;
+    const double TexturesReady=FPlatformTime::Seconds();
+    USkeletalMesh* Mesh=NewObject<USkeletalMesh>(GetTransientPackage(),NAME_None,RF_Transient);
+    USkeleton* Skeleton=NewObject<USkeleton>(Mesh,NAME_None,RF_Transient);
+    auto* Look=UMaterialInstanceDynamic::Create(Base,Mesh);
+    Look->SetTextureParameterValue("Paint",Albedo);
+    Look->SetTextureParameterValue("Surface",Detail);
+    Mesh->SetSkeleton(Skeleton);
+    Mesh->NeverStream=true;
+    Mesh->SetHasVertexColors(false);
+    FSkeletalMaterial& Slot=Mesh->GetMaterials().AddDefaulted_GetRef();
+    Slot.MaterialInterface=Look;
+    Slot.MaterialSlotName="Body";
+    Slot.UVChannelData.bInitialized=true;
+    Slot.UVChannelData.LocalUVDensities[0]=64;
+    {
+        FReferenceSkeletonModifier Edit(Mesh->GetRefSkeleton(),Skeleton);
+        for(int32 i=0;i<Rig->Parents.Num();++i)
+        {
+            const int P=Rig->Parents[i];
+            const FVector3f Offset=P<0?Rig->Rest[i]:Rig->Rest[i]-Rig->Rest[P];
+            FMeshBoneInfo Info(Rig->Names[i],Rig->Names[i].ToString(),P);
+            Edit.Add(Info,FTransform(FVector(Offset)));
+        }
+    }
+    Skeleton->MergeAllBonesToBoneTree(Mesh);
+    Mesh->CalculateInvRefMatrices();
+    Mesh->SetImportedBounds(FBoxSphereBounds(FBox(FVector(-180,-205,-68),FVector(188,205,275))));
+    const double SkeletonReady=FPlatformTime::Seconds();
+    Mesh->AllocateResourceForRendering();
+    auto* Render=Mesh->GetResourceForRendering();
+    Render->NumInlinedLODs=1;
+    Render->NumNonOptionalLODs=1;
+    Render->CurrentFirstLODIdx=0;
+    Render->PendingFirstLODIdx=0;
+    Render->bSupportRayTracing=false;
+    // A live fitting or an unprimed skin may have no staged copy.
+    if(!Buffers)StageBuffers();
+    auto* Lod=Buffers.Release();
+    Lod->AddRef();
+    Render->LODRenderData.Add(Lod);
+    FSkeletalMeshLODInfo& LodInfo=Mesh->AddLODInfo();
+    LodInfo.ScreenSize=1.f;
+    LodInfo.LODHysteresis=.02f;
 #if !UE_BUILD_SHIPPING
     if(!BeforeCut.IsEmpty() && !CheckCut(*Lod))
     {
@@ -1184,6 +1207,7 @@ bool ReefFiles::FBody::Prepare(const FString& Id,bool Render,const FString& Pack
         Body.Rig->Belly.Bind(*Body.Rig);
         Body.Rig->SwingHull.Bind(*Body.Rig);
         Body.Rig->Riser.Bind(*Body.Rig);
+        Body.Rig->WingRest.Bind(*Body.Rig);
         const auto Arsenal=ReadArsenal();
         // Decode alternate prop kits once during background skin preparation,
         // before the first chest. They share the same rig and muzzle sockets.
@@ -1228,7 +1252,24 @@ bool ReefFiles::FBody::Prepare(const FString& Id,bool Render,const FString& Pack
 #if !UE_BUILD_SHIPPING
     if(Render && FParse::Param(FCommandLine::Get(),TEXT("NightAuditFracture")))BeforeCut=Indices;
 #endif
-    if(Render)Fracture.Cut(*Rig,Indices);
+    if(Render)
+    {
+        Fracture.Cut(*Rig,Indices);
+#if !UE_BUILD_SHIPPING
+        if(!FParse::Param(FCommandLine::Get(),TEXT("NightSerialBuffers")))
+#endif
+        {
+            StageBuffers();
+#if !UE_BUILD_SHIPPING
+            if(BeforeCut.IsEmpty())
+#endif
+            {
+                Vertices.Empty();
+                Indices.Empty();
+                Fracture.Slots.Empty();
+            }
+        }
+    }
     if(Import)
     {
         auto& Files=IFileManager::Get();
@@ -1249,6 +1290,27 @@ bool ReefFiles::FBody::Prepare(const FString& Id,bool Render,const FString& Pack
 struct FNightPreparation
 {
     using FTask=TFuture<TSharedPtr<ReefFiles::FBody>>;
+    // A skin decode can occupy a worker for hundreds of milliseconds.
+    // Keep both CPU readers off the queue used by scene updates and
+    // physics. A small machine only needs one reader. The resources
+    // themselves still enter the game one per frame on the main thread.
+    TUniquePtr<FQueuedThreadPool> Readers;
+    FNightPreparation()
+    {
+        if(!FPlatformProcess::SupportsMultithreading())return;
+#if !UE_BUILD_SHIPPING
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightSharedReaders")))return;
+#endif
+        const int Count=FPlatformMisc::NumberOfCores()>=6?2:1;
+        Readers.Reset(FQueuedThreadPool::Allocate());
+        if(Readers && !Readers->Create(Count,2*1024*1024,TPri_BelowNormal,TEXT("NightReader")))
+            Readers.Reset();
+    }
+    template<class FRead> FTask Read(FRead&& Work)
+    {
+        if(Readers)return AsyncPool(*Readers,Forward<FRead>(Work));
+        return Async(EAsyncExecution::ThreadPool,Forward<FRead>(Work));
+    }
     TMap<FString,FTask> Tasks;
     TSet<FString> Failed;
 };
@@ -1291,7 +1353,7 @@ TSharedPtr<FNightRig> UWardrobe::Receive(const FString& Id,const FString& Packag
         if(Size<=0 || Size>44*1024*1024)return {};
         ReefFiles::Images();
         const bool Render=FApp::CanEverRender();
-        Tasks.Add(Id,Async(EAsyncExecution::ThreadPool,[Id,Render,Package]()
+        Tasks.Add(Id,Pending->Read([Id,Render,Package]()
         {
             auto Item=MakeShared<ReefFiles::FBody>();
             const bool Valid=Item->Prepare(Id,Render,Package);
@@ -1319,7 +1381,7 @@ int UWardrobe::Prime(const TArray<FString>& Ids)
         if(Rigs.Contains(Id)){++Count;continue;}
         if(Tasks.Num()>=2 || Tasks.Contains(Id) || Pending->Failed.Contains(Id) || !IsKey(Id))continue;
         if(!IsHouse(Id) && !IFileManager::Get().FileExists(*PathFor(Id)))continue;
-        Tasks.Add(Id,Async(EAsyncExecution::ThreadPool,[Id,Render]()
+        Tasks.Add(Id,Pending->Read([Id,Render]()
         {
             TSharedPtr<ReefFiles::FBody> Item=MakeShared<ReefFiles::FBody>();
             if(!Item->Prepare(Id,Render))Item.Reset();
@@ -1331,7 +1393,11 @@ int UWardrobe::Prime(const TArray<FString>& Ids)
 
 TSharedPtr<FNightRig> UWardrobe::Load(const FString& Id)
 {
-    if(auto* Item=Rigs.Find(Id))return *Item;
+    if(auto* Item=Rigs.Find(Id))
+    {
+        if(Arsenal.IsEmpty())LoadArsenal();
+        return *Item;
+    }
     if(!IsKey(Id))return {};
     const double Begin=FPlatformTime::Seconds();
     TSharedPtr<ReefFiles::FBody> Instance;
@@ -1413,12 +1479,37 @@ FVector UWardrobe::Muzzle(int Index) const
     return Arsenal.IsValidIndex(Index)?Arsenal[Index].Muzzle:FVector(35,0,9);
 }
 
+void UWardrobe::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    auto* Transit=UNightTransit::For(GetWorld());
+    if(!Transit || Transit->Skins.IsEmpty())return;
+    Skins=MoveTemp(Transit->Skins);
+    Rigs=MoveTemp(Transit->Rigs);
+    UE_LOG(LogTemp,Display,TEXT("Night travel reused %d built-in skins"),Skins.Num());
+}
+
 void UWardrobe::Deinitialize()
 {
     if(Ensemble)FWorldDelegates::OnWorldPostActorTick.RemoveAll(this);
     Ensemble.Reset();
     if(Pending)for(auto& Task:Pending->Tasks)Task.Value.Wait();
     Pending.Reset();
+    if(auto* Transit=UNightTransit::For(GetWorld()))
+    {
+        Transit->Rigs.Reset();
+        Transit->Skins.Reset();
+        // New packs may arrive at any time under an existing player key.
+        // Keep only the fixed starter roster shipped with this build.
+        for(const FString& Key:Starters())
+        {
+            auto* Skin=Skins.Find(Key);
+            auto* Rig=Rigs.Find(Key);
+            if(!Skin || !IsValid(Skin->Get()) || !Rig || !*Rig || (*Rig)->Skin.Get()!=Skin->Get())continue;
+            Transit->Skins.Add(Key,*Skin);
+            Transit->Rigs.Add(Key,*Rig);
+        }
+    }
     Skins.Reset();
     Rigs.Reset();
     Arsenal=TConstArrayView<FPropGeometry>();

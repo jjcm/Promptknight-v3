@@ -2649,7 +2649,8 @@ struct FPrism
         }
         // A spirit lamp and its flame.
         Spin(Bench,Table.At(V(0,82,84)),Level,16,{{9,0,Dim(Basalt,.8)},{9.8,2.6,Basalt},{8.6,8,Dim(Basalt,1.4)},{5,12.4,Basalt},{5,12.4,Dim(Brass,.7)},{5.8,14.6,Dim(Brass,1.2)},{3.4,17,Brass},
-            {3.4,17,Ember},{4.6,20.6,Ember},{3.4,26,Mixed(Ember,Amber,.6)},{0,34,Amber}});
+            {3.4,17,Ember},{0,17.6,Ember}});
+        Kit.Ignite(Bench,Kit.At(Table.At(V(0,82,100.3))),6.,24.);
 
         // The grindstone runs in a trough. That has a rim worn round by wet sleeves, and the water in it is
         // darkest beside the wood.

@@ -1,0 +1,195 @@
+# Frame pacing on Lantern Shoals
+
+Open [Frame pacing](../Proof/FramePacing.html) locally to inspect a frame, switch seeds or compare a second running client. The viewer works offline. Use the arrow keys on the chart to move between samples.
+
+## Reading a playtest
+
+Choose **Settings → Show logs** and drop `PromptKnight-Crash.log` from one machine into [My log](../Proof/FramePacing.html#my-log). Files stay in the tab. The reader looks at session markers and timing summaries, ignores unrelated text and works offline. A session can contain several rounds. A file that begins mid-session may have no version label.
+
+The client times consecutive Unreal frame boundaries with a monotonic clock. It keeps fixed-size counters for each match phase and writes them about every 15 seconds and at phase changes. The upper bounds for the 95th and 99th percentiles round up to 0.25 ms through 250 ms. For longer frames use the actual peak in the readout. Thresholds count frames strictly over 25, 50 and 100 ms. A sudden crash can lose the last partial period.
+
+The horizontal axis shows time since launch, with equal space for each recorded period. An amber dot requires a timestamped entry from a second process inside that period. A silent window or one writing to a different file can go undetected. Frame times include FPS caps, OS delays and time spent in the background. These summaries can locate a slowdown. Use an engine trace to separate simulation, rendering and GPU costs.
+
+For a cross-check, the game log and Unreal’s CSV profiler both counted 712 frames and four frames over 25 ms in the same solo boarding interval. They reported a 32.136 ms and 32.127 ms peak respectively. During the subsequent glide, the game logged 73.605 ms at the instant the profiler finished its capture. Keep profiler shutdown outside the measured interval.
+
+## What affected play
+
+On a Mac with an Apple M2 Ultra, a second uncapped game in the lobby took the first game from about **105 FPS to 65 FPS** on a repeated drive. Limiting the inactive lobby to 15 FPS brought the drive back to **97 FPS**. The game restores the previous cap on focus. It only applies the limit after the island finishes loading in a standalone lobby. Online sessions, matches and foreground windows are unaffected. [Measurements and focus tests](../Proof/Validation/Timing/GPU/LobbyLimit.json)
+
+The single-client runs also caught slow frames. A 2560 × 1440 run with the offline Unreal audio mixer averaged **95.36 FPS** over 27,646 frames of flight and combat. The player covered 1,330 m and stayed active. The 99th percentile was 13.10 ms. Twelve frames took over 25 ms, including two render waits above 30 ms with no sampled compiler activity. A compiler was busy near the other ten. That overlap is a reason to repeat the test on a quiet machine. It cannot establish what caused any one frame. [Real-time captures](../Proof/Validation/Timing/GPU/MatchPacing.json)
+
+These are local, offscreen, uncapped **Development** builds running Unreal 5.9 and Metal on Quality at full render scale. No window compositor, network clients or physical audio device were in the solo test. The real-time matches include the initial glide. The viewer identifies spectating separately. The fixed-step tests below use a 60 Hz simulation clock and measure the real time between frames. None of these results predict FPS on a different computer.
+
+### Repeat captures on the release code
+
+Three more 100-fighter runs used the same seed and offline audio. The scripted player was eliminated at a different time in each match. The game then followed a survivor. Use the active column to judge play and the spectator column to judge the rest of the capture.
+
+| Run | Resolution | Seconds active | Active FPS | Spectator FPS | Worst frame | Frames above 25 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [8](../Proof/FramePacing.html#match-8) | 2560 × 1440 | 57.1 | 90.5 | 99.6 | 34.89 ms | 22 |
+| [9](../Proof/FramePacing.html#match-9) | 5120 × 1440 | 50.8 | 65.6 | 78.8 | 36.48 ms | 17 |
+| [10](../Proof/FramePacing.html#match-10) | 2560 × 1440 | 70.1 | 90.5 | 101.7 | 36.62 ms | 18 |
+
+Across the three captures, **zero of 79,243 frames exceeded 50 ms**. The CPU sampler saw a separate Go build near 55 of the 57 frames over 25 ms. Together those periods covered about 31 of 870 seconds. The comparison allows 35 ms before each frame and 95 ms after it for sampling and clock alignment. The background process ran independently throughout the tests. These numbers describe how often the events overlapped. They cannot identify what was running on a player's computer during a particular hitch.
+
+## Changes and checks
+
+Each value below is the median of the slowest frame in each complete test window. Earlier and later changes have separate baselines. Their savings overlap.
+
+| Test | Pairs | Before | After | Change |
+| --- | ---: | ---: | ---: | --- |
+| [Island assembly](../Proof/Validation/Timing/GPU/IslandSetup.json) at 1440p | 3 | 122.63 ms | 32.75 ms | Prepare building sections and ocean depth off the game thread, build the railway in shorter sections and reuse the filtered sky. |
+| [Boarding with 99 bots](../Proof/Validation/Timing/GPU/Boarding.json) at 1440p | 3 | 304.34 ms | 27.77 ms | Spread placement across frames and prepare detailed event surfaces on worker threads. |
+| [Night Market glide](../Proof/Validation/Timing/GPU/Glide.json) at 2100 × 900 | 6 | 26.64 ms | 21.59 ms | Reuse fixed placement data for destructible walls. |
+| [Landing with 99 bots](../Proof/Validation/Timing/GPU/FrameHitches.json) at 1080p | 3 | 26.25 ms | 16.53 ms | Prepare equipped weapons ahead of landing. |
+| [First view of parked vehicles](../Proof/Validation/Timing/GPU/FrameHitches.json) at 1080p | 4 | 26.35 ms | 9.49 ms | Spread the initial car geometry across frames. |
+| [First HUD frames](../Proof/Validation/Timing/GPU/FrameHitches.json) at 1080p | 3 | 31.51 ms | 21.99 ms | Prepare HUD resources before showing them in play. |
+| [First HUD frames](../Proof/Validation/Timing/GPU/GrassHitches.json) at 1440p | 3 | 22.70 ms | 15.50 ms | Prepare nearby grass before entering practice. |
+
+The island took **3.23 s** to assemble, down from **4.68 s**. The largest island assembly step on the game thread took 9.92 ms, down from 67.26 ms. Isolated skin readers now decode the characters and pack mesh buffers before handing them to the game thread. The viewer includes the time to start the engine and present the first image separately. Of the next 718 frames in each of the three lobby captures, none exceeded 50 ms after the changes.
+
+The layout audit checked 44,178 collision boxes, 33,035 panels, 836 rooms and 64 terrain tiles. The Mac and Linux outputs agreed exactly. Windows had seven box centers and one panel center differing by 0.001 cm at the printed precision and one equivalent rotation with the opposite quaternion sign. [See the full comparison](../Proof/Validation/Timing/GPU/IslandParity.json). A separate rendered check on Mac and Linux compared each of 12,482 converted panels against its original vertices, tangents, colors, texture coordinates, bounds and triangle indices.
+
+### From Play to the drop
+
+The host used to place the entire field in one frame. It now places chests, vehicles, fighters, rail stops and other sites in small batches, preserving the original seed order and doing the detailed surface work in the background. Each match waits until the field is ready before the eight-second map opens.
+
+Across [three paired solo starts](../Proof/Validation/Timing/GPU/Boarding.json), the median time from Play to drop was **9.89 s**, down from **10.00 s**. The worst whole frame in each run went from 298–306 ms to 25–33 ms. The 95th percentile changed little, from 16.91 to 16.89 ms at the median. Practice went from a peak of 219.85 ms to 22.02 ms in one pair. The analysis uses Unreal’s whole-frame clock and matches it to each controller sample. A controller interval can span pieces of adjacent frames, so its peak can differ from the whole-frame peak.
+
+The [Linux check](../Proof/Validation/Timing/GPU/Formation.json) matched 10,249 placements across 13 pairs, and the [rendered Mac check](../Proof/Validation/Timing/GPU/FormationMac.json) matched 1,489 across two. In both rendered runs the staged geometry for all 24 event surfaces matched the original mesh data. These are local results. Networked starts also wait on party members and their skin downloads.
+
+### Multiplayer
+
+The [host](../Proof/FramePacing.html#duo) and [guest](../Proof/FramePacing.html#guest) comparisons each use three pairs of seeded matches through the live relay. The Mac ran offscreen with sound off, a 54 FPS limit and a CPU and GPU trace. Linux ran headless. Every pair had 30 bots and two scripted players in an isolated party. Each run checked the eight-second drop map, markers, a knockdown, a revive, an ambulance return and matching team results.
+
+| Slowest frame in each run, median of three | Earlier | Revised |
+| --- | ---: | ---: |
+| [Mac host](../Proof/Validation/Timing/GPU/PartyStarts.json) at 2100 × 900, match entry | 1,129.17 ms | 33.34 ms |
+| Host countdown | 186.33 ms | 33.33 ms |
+| [Mac guest](../Proof/Validation/Timing/GPU/GuestStarts.json) at 1600 × 900, match entry | 688.49 ms | 687.39 ms |
+| Guest countdown | 171.52 ms | 35.01 ms |
+
+A fresh lobby can now host the match on the island it already prepared. The host checks the reserved seat, starts the listener and validates the seat again. After a previous round the client loads a fresh map. The host comparison includes the changes to island preparation. The median time from reservation to drop went from **16.22 to 13.04 seconds**. Network timing varies. The Linux builder was also compiling a separate Windows build during some early runs.
+
+Guests still replace the world to join the host. The first trace after the change spent 594 ms of a 710 ms frame purging objects. The client keeps immutable art between maps, then spreads the assembly of the 51 incoming sites across frames. The guest comparison toggles this last change in one build. All six guest clocks opened with eight seconds left. Median time to drop changed from 16.84 to 16.99 seconds.
+
+Entry covers Unreal's outer game ticks starting between seconds 12 and 30 of the trace. The countdown is the client's own log interval from loading the cast through the map. It begins after the guest's world change. The two periods overlap. The host glide had 238 of 2,551 frames over 25 ms before these changes and 384 of 2,506 after. Neither group had a glide or combat frame over 50 ms.
+
+### Gliding over Night Market
+
+When a wall breaks, the game changes which triangles it draws. Its position stays fixed. On supported desktop renderers, Unreal now keeps that placement data in GPU Scene instead of allocating a new buffer for each visible wall every frame. The fallback path still works with vertex factories that require their own buffers. The change keeps the original geometry, materials and draw distances.
+
+The [Mac flight test](../Proof/FramePacing.html#glide) covered six pairs of 100-player drops at 2100 × 900. The baseline ran first in three pairs and second in the other three. We matched the seed, camera and route in each pair. All six flights ran faster. The median 95th percentile went from 19.50 to 17.59 ms. Over the combined 5,040 frames in each group, the count over 17 ms fell from 2,131 to 499. Five exceeded 25 ms before the change and none afterward. The single worst frame went from 37.49 to 22.07 ms.
+
+We repeated the flight in three pairs each on a Ryzen 9 7950X3D and RTX PRO 6000 Blackwell. The Linux client used native Vulkan. The Windows client used D3D11 through Wine and DXVK in a six-CPU container. These are separate Development tests. Use them to compare the two rendering paths within a platform. Native Windows hardware still needs a separate measurement.
+
+| Client | Pairs | Median FPS | Median p99 | Frames over 25 ms |
+| --- | ---: | ---: | ---: | ---: |
+| [Mac, Metal](../Proof/Validation/Timing/GPU/Glide.json) | 6 | 59.95 → 65.10 | 20.99 → 19.16 ms | 5 → 0 |
+| [Linux, Vulkan](../Proof/Validation/Timing/GPU/GlideLinux.json) | 3 | 107.28 → 113.94 | 12.89 → 11.88 ms | 1 → 0 |
+| [Windows, Wine](../Proof/Validation/Timing/GPU/GlideWindows.json) | 3 | 76.19 → 81.90 | 15.51 → 14.44 ms | 3 → 1 |
+
+This test covers flight from seconds 1 through 15. In the Wine captures a 63–76 ms delay occurred around 26 seconds of wall time in all six runs. It fell just beyond the final route sample in two of the faster flights. Counts in the table therefore overstate the change in long stalls on Wine.
+
+The [longer drop view](../Proof/FramePacing.html#drop) uses the same recordings and includes the first turn and the approach to the roof. The window starts at launch and ends at 17.5 seconds, after the local pilot lands. In [six Mac pairs](../Proof/Validation/Timing/GPU/DropMac.json), median FPS rose from 62.20 to 66.12. Frames over 17 ms fell from 2,246 to 585 of 6,300. Four frames still took over 25 ms, down from five. No frame took over 50 ms in either group.
+
+The longer capture exposed a separate hitch. On [Linux](../Proof/Validation/Timing/GPU/DropLinux.json) all six runs paused for 204–215 ms at 16.067 seconds. On [Windows through Wine](../Proof/Validation/Timing/GPU/DropWindows.json) they paused for 98–102 ms at 16.083 seconds. Both groups started each run with a fresh test profile. The Linux profiles lacked even an empty cache directory. We investigated these events in separate Unreal Insights traces to keep the recording cost out of the frame times.
+
+### First launch on Linux
+
+In a trace of the Linux stall, the rendering thread waited 215 ms while a worker spent 224 ms on the first use of a lighting pipeline. Unreal had requested it earlier. The NVIDIA driver produced no disk cache in the test profile. Repeating the launch with just an empty `$XDG_CACHE_HOME` directory reduced the affected rooftop interval from 208–215 ms to 7–12 ms in three tests. No game assets changed.
+
+The [launcher comparison](../Proof/FramePacing.html#cache) repeats the experiment using the actual [launch scripts](../Build/Linux/PromptKnight.sh) and the same packaged Development executable. The older script used a fresh profile with no cache directory. The new script created an empty directory before Unreal loaded. Each of the three new profiles ended up with about 63 MiB of driver cache. The player archive also reached the lobby on the NVIDIA driver using the updated script.
+
+| Seed | At 16.067 s before | At 16.067 s after | Worst frame after |
+| ---: | ---: | ---: | ---: |
+| 8179 | 205.95 ms | 10.47 ms | 37.37 ms |
+| 3917 | 202.99 ms | 8.05 ms | 33.22 ms |
+| 7025 | 205.00 ms | 8.83 ms | 27.99 ms |
+
+No frame exceeded 50 ms in the new [three drops](../Proof/Validation/Timing/GPU/LinuxCache.json). The worst frame moved to the first camera turn. Median p99 was essentially unchanged at 16.07 vs 16.23 ms. These runs cover a missing cache directory on one Linux driver. A normal desktop with a writable cache may already have the benefit.
+
+### Windows under Wine
+
+[Three paired launches](../Proof/Validation/Timing/GPU/WineCache.json) used the same Windows build on the same Linux machine through Wine and DXVK. Each launch started with a fresh user profile. The second kept only the NVIDIA and DXVK shader caches. At the first local light on tick 965, the frame time dropped from **95–104 ms to 13–16 ms**. A second 65–84 ms stall near 26 seconds of wall time remained. In one trace, the game and render threads both spent about 58 ms signaling waiting workers. Restricting the container to six fixed CPU cores moved the stall to a different spot on the route and reduced overall throughput. We kept the normal scheduling settings.
+
+These runs diagnose the compatibility layer on the build host. Native Windows frame timing still needs a check on a Windows PC.
+
+### Checking destructible walls
+
+The [visual check](../Proof/Validation/Timing/GPU/FacadeViews.json) compared 152 pairs of 1600 × 900 frames at the same simulation steps. Each test started with all 13,247 wall sections enabled, then hid 5,224, then 10,600, then restored them all. The section counts include cloth. Across all four sets, the largest mean absolute RGB difference was under 0.003 per channel on a 0–255 scale. At most 11 pixels in any image differed by over 36 in a channel. These comparisons match the same state across render paths so that animated fires and fabric move in sync.
+
+### GPU work
+
+The seven translucent materials in the 49-material audit were all unlit. Disabling the translucent lighting volume removed about 0.63 ms of GPU work in the matched passes. Four paired 1,440-frame drives at 2560 × 1440 went from **99.11 to 105.94 FPS** at the median, with the 95th percentile frame going from 11.145 to 10.420 ms. [Driving results](../Proof/Validation/Timing/GPU/UnlitDrives.json) and [pass timings](../Proof/Validation/Timing/GPU/UnlitViews.json) use separate captures. GPU timer nesting means parent and child times overlap. The trace export had a few interleaved events. The report counts the collapsed events and excludes the final 16 frames from the pass comparison.
+
+A second capture and filtering of the same sky cubemap happened when the island became ready. Unreal Insights showed a 19.16 ms reflection filter on top of the startup filter. Sharing the cubemap removed the second pass. The two scenes keep their own sky tint and intensity. Across [80 visual comparisons](../Proof/Validation/Timing/GPU/Skylight.json) the mean absolute RGB difference was 0.00174 per channel out of 255, close to 0.00172 for repeated captures of unchanged code. Each test used the same 16 cameras and a fixed 30 Hz clock with two captures per build in A, B, B, A order. The conditions were daylight, dusk, night, rain and snow.
+
+Run the material check whenever a new translucent effect is added. If a material needs lit translucency, revisit `r.TranslucencyLightingVolume` and repeat the image comparisons.
+
+```sh
+NIGHT_ART=Art/verify_translucency.py bash Tools/ue.sh assets
+```
+
+## Repeating a measurement
+
+Use a packaged Development client and a fresh tag for each run. Stop any second instance before the individual tests. This example uses the Mac candidate. Replace `CLIENT` with the executable you intend to measure. Keep the profiles, raw logs, traces and account data out of Git.
+
+```sh
+CLIENT="$PWD/Saved/Tests/Candidates/Development/PromptKnight.app/Contents/MacOS/PromptsNight"
+measure_promptknight() (
+  set -eu
+  umask 077
+  tag=$1
+  shift
+  dir="$PWD/Saved/QA/Passes/$tag"
+  mkdir -p "$PWD/Saved/QA/Passes"
+  mkdir "$dir"
+  mkdir -p "$dir/Saved/QA/Timing"
+  "$CLIENT" -RenderOffscreen -NoFocus -NoSplash -NoScreenMessages -NoCrashReports \
+    -unattended -unattendedscript -stdout -installed -windowed -NoVSync -NoSound \
+    -NightSandbox -NightOut="$tag" -NightCache="$tag" -UserDir="$dir/" \
+    -ResX=2560 -ResY=1440 -NightQuality=0 -NightSkin=sol -NightHz=60 \
+    '-ini:GameUserSettings:[ScalabilityGroups]:sg.ResolutionQuality=100' \
+    "$@" > "$dir/measured.log" 2>&1
+)
+measure_promptknight road1 -NightSeed=8179 -NightExercise=practice -NightPassRun \
+  -NightNoFrames -NightLimit=36 -NightTiming -NightFly -NightSerialGrass
+measure_promptknight road2 -NightSeed=8179 -NightExercise=practice -NightPassRun \
+  -NightNoFrames -NightLimit=36 -NightTiming -NightFly
+.venv/bin/python -B Tools/Art/hitches.py first_hud:road1:road2
+```
+
+For an independent check, reverse the order using two new tags. Keep the seed, route, render settings, audio mode and profiler options identical within each pair. The full viewer reads the captures and revalidates them against the saved JSON. A public checkout includes the finished viewer and aggregate metrics.
+
+| What to measure | Additional arguments and analysis |
+| --- | --- |
+| Lobby assembly | Use `-NightSeed=5479 -NightExercise=lobbyrotate -NightRealtime -NightLimit=14 -csvCaptureFrames=720`. Run `Tools/Art/world_setup.py --group candidate TAG --out FILE`. A complete capture must assemble the island and prepare all 34 remaining skins. |
+| Boarding | Use `-NightSeed=8179 -NightExercise=skipper -NightExplore -NightJourney -NightLimit=38 -NightTiming -NightFly -NightRealtime -csvCaptureFrames=1200`. Increase the frame count if the CSV ends before the drop. Run `Tools/Art/boarding.py --pair BEFORE AFTER --out FILE`. |
+| Multiplayer | Follow the [private relay setup](Online.md#multiplayer-verification). Run the same seed with `--timing --insights --wide --medic --report`. For a Mac host pass `--render 1 --linux-client 1`. For a Mac guest use `--render 2 --linux-client 0` and add `--immediate-sites` only on the earlier run. |
+| Glide | Use `-NightSeed=8179 -NightExercise=skipper -NightGlidePass -NightGlideDistrict=3 -FixedSeed -NightLimit=58 -NightTiming -NightFly`. Compare `flight:BEFORE:AFTER` in `hitches.py`. Add `-NightPrivateFacades` to the baseline only. For the recorded comparison both runs used `'-ExecCmds=r.NumBufferedOcclusionQueries 1,r.Occlusion.ResetHoldsBufferedFrames 1,r.NumBufferedOcclusionQueries,r.Occlusion.ResetHoldsBufferedFrames,r.AllowOcclusionQueries'` and logged the console values. The pilot turns east after 0.6 s. The tool checks the drop pin, 13 route samples, all 100 fighters and the 840 frames from 1 s up to 15 s. |
+| Through touchdown | Use the glide setup with `drop:BEFORE:AFTER` for a longer comparison. It checks 1,050 frames beginning on the first drop tick and records the timing of every frame over 25 ms. Use a separate run with `-trace=cpu,gpu,frame,bookmark,log` to inspect the threads. |
+| Wine shader cache | Repeat the same Windows drop in two isolated DXVK profiles. Retain the NVIDIA and DXVK caches only. Write `Cache before N` and `Final driver cache bytes N` on separate lines of each measured log using the initial total cache and final NVIDIA directory sizes in bytes. Compare the pair with `drop:BEFORE:AFTER`. The tool records tick 965 separately from the worst frame. |
+| Linux launcher | Run the drop with independent empty home directories and `XDG_CACHE_HOME=$HOME/.cache`. For each trial, put the same Development binary at the launcher’s expected game path. Run `sha256sum PromptKnight.sh` in each launcher directory and save the result to `launcher.txt` beside the log. Append `No NVIDIA disk cache` if the directory stayed absent or `driver cache KiB N` with the measured size from `du -sk` on the NVIDIA directory. Compare with `drop:BEFORE:AFTER`. |
+| Landing | Use `-NightSeed=8179 -NightExercise=skipper -NightLimit=65 -NightTiming -NightFly`. Add `-NightColdLanding` to disable early weapon preparation. Compare `landing:BEFORE:AFTER` in `hitches.py`. |
+| HUD and cars | Start with the road test. Swap `-NightSerialGrass` for `-NightColdHUD` or `-NightSerialCars`, then compare `first_hud` or `garage`. |
+| Long match | Use the boarding arguments with `-NightLimit=303 -NightLongTiming` in place of the 38-second limit and CSV capture. To exercise the mixer, **replace** `-NoSound` with `-NonRealtimeAudio` and verify Unreal logged a NonRealtime device. |
+| Render passes | Capture a separate drive with `-trace=cpu,gpu,frame,bookmark,log -tracefile=/absolute/path/drive.utrace`. Use Unreal Insights to find expensive passes. Keep this capture separate from the untraced FPS runs. |
+
+For each relay run, export `timers.csv`, `threads.csv` and `game.csv` from Unreal Insights to the rendered client's numbered directory under `Saved/QA/LiveGame`. Use the timing events for the game thread from 12 to 35 seconds with columns for thread ID, timer ID, start, end and depth. The script compares the outer game ticks from 12 to 30 seconds, checks for dropped records, verifies the match result and computes the time from reservation to drop using the same client’s log.
+
+```sh
+.venv/bin/python -B Tools/Art/party_pacing.py earlier:revised --out host.json
+.venv/bin/python -B Tools/Art/party_pacing.py --guest immediate:staged --out guest.json
+```
+
+If a Mac Development client fails before logging its first frame, inspect the macOS crash report. One launch showed AppKit inside `FLLMTracker::PopTag` while the game thread cleared that tracker. For this signature, use `-LLM` to keep Unreal’s memory tracker active through startup. Keep that setting identical on both sides of a timing comparison. The Mac relay tests already use it. Preserve the failed launch separately from completed samples.
+
+Run the Python tests with the same environment as the analysis tools.
+
+```sh
+for check in test_hitches test_pacing test_layout_parity test_formation test_party_pacing
+do
+  .venv/bin/python -B "Tools/Art/$check.py" || exit 1
+done
+```

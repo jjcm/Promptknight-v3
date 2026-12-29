@@ -1,14 +1,16 @@
 #include "NightStructure.h"
+#include "NightProfiling.h"
 #include "Algo/BinarySearch.h"
 #include "NightFacade.h"
 #include "NightModelTrace.h"
 #include "NightIsland.h"
 #include "NightRules.h"
 #include "NightMode.h"
+#include "NightEvents.h"
 #include "NightChest.h"
 #include "NightSound.h"
 #include "NightSupply.h"
-#include "Async/ParallelFor.h"
+#include "Async/Async.h"
 #include "Components/BoxComponent.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -114,15 +116,13 @@ struct FNightFloorIndex
         return {FMath::FloorToInt32(X/320.),FMath::FloorToInt32(Y/320.)};
     }
 
-    static void Build(FNightPanel& Panel,UProceduralMeshComponent& Surface,bool Fabric)
+    static void Build(FNightPanel& Panel,const FProcMeshSection& Part,bool Fabric)
     {
-        const int Section=Fabric?Panel.ClothSection:Panel.Section;
-        const auto* Part=Section>=0?Surface.GetProcMeshSection(Section):nullptr;
-        if(!Part || Part->ProcIndexBuffer.Num()<Threshold*3)return;
+        if(Part.ProcIndexBuffer.Num()<Threshold*3)return;
         if(!Panel.FloorIndex)Panel.FloorIndex=MakeShared<FNightFloorIndex>();
         FCells& Grid=Panel.FloorIndex->Sets[Fabric];
-        const auto& Points=Part->ProcVertexBuffer;
-        const auto& Faces=Part->ProcIndexBuffer;
+        const auto& Points=Part.ProcVertexBuffer;
+        const auto& Faces=Part.ProcIndexBuffer;
         // The heel and toe fall within 16 cm of the ball. Register the
         // expanded bounds once so a lookup never has to visit adjacent bins.
         constexpr double Pad=18.;
@@ -172,76 +172,339 @@ FNightFaces FNightPanel::FacesAt(const FProcMeshSection& Part,FVector At,bool Fa
     return {nullptr,Part.ProcIndexBuffer.Num()/3};
 }
 
-void FNightArchitecture::Dress(USceneComponent* Root,int& Start)
+// Prepare a short run of adjacent panels away from the game thread. Only
+// plain geometry crosses the boundary. While one block is registering with
+// the scene, later blocks can be engraving brickwork and indexing floors.
+namespace NightWalls
 {
-    // Each panel keeps its own section. The proxy joins adjacent visible
-    // ranges on the GPU and takes a single visibility mask on a break.
-    // All of a building shares one material, so relief costs no extra draw.
+    static void Convert(const Reef::FReefMesh& Mesh,FProcMeshSection& Out)
+    {
+        const int Count=Mesh.P.Num();
+        Out.ProcVertexBuffer.SetNum(Count);
+        for(int J=0;J<Count;++J)
+        {
+            auto& V=Out.ProcVertexBuffer[J];
+            V.Position=Mesh.P[J];
+            if(Mesh.N.Num()==Count)V.Normal=Mesh.N[J];
+            if(Mesh.Colors.Num()==Count)V.Color=Mesh.Colors[J].ToFColor(false);
+            if(Mesh.UV.Num()==Count)V.UV0=Mesh.UV[J];
+            Out.SectionLocalBox+=V.Position;
+        }
+        Out.ProcIndexBuffer.Reserve(Mesh.I.Num());
+        for(int J=0;J+2<Mesh.I.Num();J+=3)
+        {
+            const int A=Mesh.I[J],B=Mesh.I[J+1],C=Mesh.I[J+2];
+            if(A==B || B==C || C==A)continue;
+            if(!Mesh.P.IsValidIndex(A) || !Mesh.P.IsValidIndex(B) || !Mesh.P.IsValidIndex(C))continue;
+            Out.ProcIndexBuffer.Add(A);
+            Out.ProcIndexBuffer.Add(B);
+            Out.ProcIndexBuffer.Add(C);
+        }
+    }
+
+    struct FWall
+    {
+        int Index=INDEX_NONE;
+        FNightPanel Ink;
+        FProcMeshSection Stone,Fabric,Fire;
+
+        int Take(FNightPanel& P,int Id,int& Vertices)
+        {
+            Index=Id;
+            Ink.Type=P.Type;
+            Ink.Paving=P.Paving;
+            Ink.Bedrock=P.Bedrock;
+            Ink.Paint=MoveTemp(P.Paint);
+            Ink.Cloth=MoveTemp(P.Cloth);
+            Ink.Flames=MoveTemp(P.Flames);
+            int Count=0;
+            for(const auto* M:{Ink.Paint.Get(),Ink.Cloth.Get(),Ink.Flames.Get()})
+                if(M && !M->P.IsEmpty()){Vertices+=M->P.Num();++Count;}
+            return Count;
+        }
+
+        void Prepare(bool Carved,double* Cover)
+        {
+            Convert(*Ink.Paint,Stone);
+            if(Carved)UNightFacade::EngraveSection(Ink,Stone,Cover);
+            FNightFloorIndex::Build(Ink,Stone,false);
+            if(Ink.Cloth && !Ink.Cloth->P.IsEmpty())
+            {
+                Convert(*Ink.Cloth,Fabric);
+                FNightFloorIndex::Build(Ink,Fabric,true);
+            }
+            if(Ink.Flames && !Ink.Flames->P.IsEmpty())Convert(*Ink.Flames,Fire);
+#if !UE_BUILD_SHIPPING
+            if(FParse::Param(FCommandLine::Get(),TEXT("NightProofWalls")))return;
+#endif
+            Ink.Paint.Reset();
+            Ink.Cloth.Reset();
+            Ink.Flames.Reset();
+        }
+    };
+
+    struct FBlock
+    {
+        int End=0,Vertices=0;
+        TArray<FWall> Walls;
+#if !UE_BUILD_SHIPPING
+        double Area[UNightFacade::Surfaces]{};
+#endif
+        // Keep the old batching boundaries. They also define culling,
+        // the visibility mask and every panel's damage section.
+        void Gather(TArray<FNightPanel>& Panels,int Start)
+        {
+            FVector First=FVector::ZeroVector;
+            int Part=0;
+            for(End=Start;End<Panels.Num();++End)
+            {
+                auto& P=Panels[End];
+                if(!P.Paint || P.Paint->P.IsEmpty())continue;
+                const FVector Origin=P.Paint->P[0];
+                if(!Part)First=Origin;
+                else if(Part>=24 || Vertices>43000 || FVector::DistSquared(Origin,First)>FMath::Square(3400.))break;
+                Part+=Walls.AddDefaulted_GetRef().Take(P,End,Vertices);
+            }
+        }
+
+        void Prepare(bool Carved)
+        {
+            double* Metres=nullptr;
+#if !UE_BUILD_SHIPPING
+            if(Carved)Metres=Area;
+#endif
+            for(FWall& Wall:Walls)Wall.Prepare(Carved,Metres);
+        }
+    };
+
+    static int Place(UNightFacade& Surface,FProcMeshSection& Section,const TCHAR* Key)
+    {
+        if(Section.ProcVertexBuffer.IsEmpty())return INDEX_NONE;
+        const int Slot=Surface.GetNumSections();
+        // SetProcMeshSection copies its argument. Supply the bounds and
+        // collision flags first, then transfer the buffers before the
+        // unregistered, render-only component can create its first proxy.
+        FProcMeshSection Shape;
+        Shape.SectionLocalBox=Section.SectionLocalBox;
+        Surface.SetProcMeshSection(Slot,Shape);
+        *Surface.GetProcMeshSection(Slot)=MoveTemp(Section);
+        Surface.SetMaterial(Slot,Reef::Material(Key));
+        return Slot;
+    }
+
+#if !UE_BUILD_SHIPPING
+    // Run the engine's original conversion and compare each face and
+    // vertex attribute before allowing the candidate to enter the scene.
+    static void Verify(UNightFacade* Test,const FWall& Wall,bool Carved,int& Mismatches)
+    {
+        auto Check=[&](const FProcMeshSection& Part,const Reef::FReefMesh* Source,bool Solid)
+        {
+            if(!Source || Source->P.IsEmpty()){check(Part.ProcVertexBuffer.IsEmpty());return;}
+            Source->Section(Test,0,TEXT("Lacquer"));
+            auto* Expected=Test->GetProcMeshSection(0);
+            if(Solid && Carved)UNightFacade::EngraveSection(Wall.Ink,*Expected,nullptr);
+            check(Part.ProcVertexBuffer.Num()==Expected->ProcVertexBuffer.Num());
+            check(Part.ProcIndexBuffer==Expected->ProcIndexBuffer);
+            check(Part.SectionLocalBox==Expected->SectionLocalBox);
+            for(int I=0;I<Part.ProcVertexBuffer.Num();++I)
+            {
+                const auto& A=Part.ProcVertexBuffer[I];
+                const auto& B=Expected->ProcVertexBuffer[I];
+                if(A.Position==B.Position && A.Normal==B.Normal && A.Color==B.Color &&
+                    A.UV0==B.UV0 && A.UV1==B.UV1 && A.UV2==B.UV2 && A.UV3==B.UV3 &&
+                    A.Tangent.TangentX==B.Tangent.TangentX && A.Tangent.bFlipTangentY==B.Tangent.bFlipTangentY)continue;
+                if(++Mismatches<=12)
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Panel %d vertex %d differs in position %.12g, normal %.12g, colour %08x/%08x, UV %.12g/%.12g/%.12g/%.12g, tangent %.12g flip %d"),
+                        Wall.Index,I,(A.Position-B.Position).Size(),(A.Normal-B.Normal).Size(),
+                        A.Color.ToPackedARGB(),B.Color.ToPackedARGB(),(A.UV0-B.UV0).Size(),(A.UV1-B.UV1).Size(),
+                        (A.UV2-B.UV2).Size(),(A.UV3-B.UV3).Size(),(A.Tangent.TangentX-B.Tangent.TangentX).Size(),
+                        A.Tangent.bFlipTangentY!=B.Tangent.bFlipTangentY);
+                }
+            }
+        };
+        Check(Wall.Stone,Wall.Ink.Paint.Get(),true);
+        Check(Wall.Fabric,Wall.Ink.Cloth.Get(),false);
+        Check(Wall.Fire,Wall.Ink.Flames.Get(),false);
+    }
+#endif
+}
+
+// Event collisions are installed in seed order during placement. Their
+// largest decorative sections can be engraved independently. The producer
+// owns only vertex data. The weak actor stays with the game-thread queue.
+struct FNightEventSurfaces
+{
+    struct FWork
+    {
+        TWeakObjectPtr<ANightEvent> Owner;
+        TFuture<TSharedPtr<NightWalls::FWall>> Geometry;
+    };
+    TArray<TWeakObjectPtr<ANightEvent>> Sites;
+    int32 Head=0;
+    TArray<FWork> Waiting;
+    ~FNightEventSurfaces()
+    {
+        for(auto& Job:Waiting)if(Job.Geometry.IsValid())Job.Geometry.Wait();
+    }
+};
+
+void ANightState::QueueSite(ANightEvent& SiteActor)
+{
+    if(!EventSurfaces)EventSurfaces=MakeShared<FNightEventSurfaces>();
+    EventSurfaces->Sites.Add(&SiteActor);
+}
+
+void ANightState::QueueSurface(ANightEvent& SiteActor,FNightPanel&& Panel)
+{
+    if(!EventSurfaces)EventSurfaces=MakeShared<FNightEventSurfaces>();
+    TSharedPtr<NightWalls::FWall> Part=MakeShared<NightWalls::FWall>();
+    Part->Index=SiteActor.Number;
+    Part->Ink=MoveTemp(Panel);
+    auto& Job=EventSurfaces->Waiting.AddDefaulted_GetRef();
+    Job.Owner=&SiteActor;
+    Job.Geometry=Async(EAsyncExecution::ThreadPool,[Part]()
+    {
+        NightWalls::Convert(*Part->Ink.Paint,Part->Stone);
+        UNightFacade::EngraveSection(Part->Ink,Part->Stone,nullptr);
+        return Part;
+    });
+}
+
+void ANightState::MountSurface()
+{
+    NIGHT_TIMED_SCOPE(MountSurface);
+    auto& Queue=*EventSurfaces;
+    // Fit can enqueue relief geometry. No references to waiting entries
+    // survive across that call. ServerWarmed waits for both queues to drain.
+    if(Queue.Head<Queue.Sites.Num())
+    {
+        const double Deadline=FPlatformTime::Seconds()+.002;
+        do
+        {
+            if(auto* Target=Queue.Sites[Queue.Head++].Get())Target->Fit();
+        }
+        while(Queue.Head<Queue.Sites.Num() && (OnIsland() || FPlatformTime::Seconds()<Deadline));
+        if(Queue.Head<Queue.Sites.Num())return;
+        UE_LOG(LogTemp,Display,TEXT("Night staged %d incoming sites"),Queue.Head);
+        Queue.Sites.Reset();
+        Queue.Head=0;
+    }
+    auto& Waiting=Queue.Waiting;
+    if(Waiting.IsEmpty()){EventSurfaces.Reset();return;}
+    auto& Next=Waiting[0];
+    if(!Next.Geometry.IsReady())return;
+    auto Part=Next.Geometry.Get();
+    if(auto* Target=Next.Owner.Get())
+    {
+#if !UE_BUILD_SHIPPING
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightProofFormation")))
+        {
+            int Mismatches=0;
+            NightWalls::Verify(NewObject<UNightFacade>(this),*Part,true,Mismatches);
+            check(Mismatches==0);
+            UE_LOG(LogTemp,Display,TEXT("Night verified event surface %d %d %d vertices"),
+                   int(Target->Kind),Target->Number,Part->Stone.ProcVertexBuffer.Num());
+        }
+#endif
+        auto* Surface=Target->NewReliefMesh();
+        NightWalls::Place(*Surface,Part->Stone,TEXT("Masonry"));
+        Surface->RegisterComponent();
+    }
+    Waiting.RemoveAt(0,1,EAllowShrinking::No);
+    if(Waiting.IsEmpty())EventSurfaces.Reset();
+}
+
+struct FNightWallQueue
+{
+    using FBlock=NightWalls::FBlock;
+    TArray<TFuture<TSharedPtr<FBlock>>> Jobs;
+    int Next=0,Pending=0;
     const bool Carved=UNightFacade::Carved();
 #if !UE_BUILD_SHIPPING
-    const bool Opening=Start==0;
+    double Cover[UNightFacade::Surfaces]{};
 #endif
-    TArray<FNightPanel*,TInlineAllocator<32>> Dressed;
-    UNightFacade* Batch=nullptr;
-    FVector First=FVector::ZeroVector;
-    int Part=0;
-    int Points=0;
-    for(;Start<Panels.Num();++Start)
+    ~FNightWallQueue()
     {
-        auto& P=Panels[Start];
-        if(!P.Paint || P.Paint->P.IsEmpty())continue;
-        FVector Origin=P.Paint->P[0];
-        if(!Batch)
-        {
-            First=Origin;
-            Batch=NewObject<UNightFacade>(Root->GetOwner(),NAME_None,RF_Transient);
-            Batch->SetupAttachment(Root);
-            Batch->SetMobility(EComponentMobility::Static);
-            Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            Batch->SetGenerateOverlapEvents(false);
-            Batch->SetCanEverAffectNavigation(false);
-        }
-        else if(Part>=24 || Points>43000 || FVector::DistSquared(Origin,First)>FMath::Square(3400.))break;
-        P.Section=Part++;
-        P.Model=Batch;
-        Points+=P.Paint->P.Num();
-        P.Paint->Section(Batch,P.Section,Carved?TEXT("Masonry"):TEXT("Lacquer"));
-        if(P.Cloth && P.Cloth->P.Num())
-        {
-            P.ClothSection=Part++;
-            Points+=P.Cloth->P.Num();
-            P.Cloth->Section(Batch,P.ClothSection,TEXT("Breeze"));
-        }
-        Dressed.Add(&P);
+        for(auto& Job:Jobs)if(Job.IsValid())Job.Wait();
     }
-    // Square metres by surface, a row for each panel. Only development builds keep count.
-    constexpr int Skins=UNightFacade::Surfaces;
-    TArray<double> Areas;
-#if !UE_BUILD_SHIPPING
-    if(Carved)Areas.SetNumZeroed(Dressed.Num()*Skins);
-#endif
-    // The sections exist now and nothing has been drawn yet. Every panel is engraved
-    // from its own source mesh, in double precision, before that is let go.
-    ParallelFor(Dressed.Num(),[&](int J)
+
+    void Fill(TArray<FNightPanel>& Panels)
     {
-        auto& Panel=*Dressed[J];
-        if(Carved)Batch->Engrave(Panel,Areas.IsEmpty()?nullptr:&Areas[J*Skins]);
-        FNightFloorIndex::Build(Panel,*Batch,false);
-        if(Panel.ClothSection>=0)FNightFloorIndex::Build(Panel,*Batch,true);
-    });
-    for(FNightPanel* Panel:Dressed)
-    {
-        Panel->Paint.Reset();
-        Panel->Cloth.Reset();
+        // Bound both the amount of CPU work and memory waiting to be
+        // registered. A single large landmark is allowed to exceed it.
+        while(Next<Panels.Num() && Jobs.Num()<16 && Pending<256000)
+        {
+            TSharedPtr<FBlock> Part=MakeShared<FBlock>();
+            Part->Gather(Panels,Next);
+            Pending+=Part->Vertices;
+            Next=Part->End;
+            Jobs.Add(Async(EAsyncExecution::ThreadPool,[Part,Relief=Carved]()
+            {
+                Part->Prepare(Relief);
+                return Part;
+            }));
+        }
     }
-    if(Batch)Batch->RegisterComponent();
+};
+
+bool FNightArchitecture::Dress(USceneComponent* Root,int& Start,bool Blocking)
+{
+    NIGHT_TIMED_SCOPE(WallBuild);
+    if(!WallQueue)WallQueue=MakeShared<FNightWallQueue>();
+    auto& Queue=*WallQueue;
+    Queue.Fill(Panels);
+    check(!Queue.Jobs.IsEmpty());
+    if(!Blocking && !Queue.Jobs[0].IsReady())return false;
+    auto Block=Queue.Jobs[0].Get();
+    Queue.Jobs.RemoveAt(0,1,EAllowShrinking::No);
+    Queue.Pending-=Block->Vertices;
+    Start=Block->End;
+    if(!Block->Walls.IsEmpty())
+    {
+        auto* Batch=NewObject<UNightFacade>(Root->GetOwner(),NAME_None,RF_Transient);
+        Batch->SetupAttachment(Root);
+        Batch->SetMobility(EComponentMobility::Static);
+        Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Batch->SetGenerateOverlapEvents(false);
+        Batch->SetCanEverAffectNavigation(false);
 #if !UE_BUILD_SHIPPING
-    static double Cover[Skins];
-    if(Opening)FMemory::Memzero(Cover);
-    for(int J=0;J<Areas.Num();++J)Cover[J%Skins]+=Areas[J];
-    if(Carved && Start>=Panels.Num())
-        UE_LOG(LogTemp,Display,TEXT("Night masonry in square metres.%s"),*UNightFacade::Census(Cover));
+        auto* Test=Block->Walls[0].Ink.Paint?NewObject<UNightFacade>():nullptr;
+        if(Test)Test->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 #endif
+        for(auto& Wall:Block->Walls)
+        {
+            NIGHT_TIMED_SCOPE(WallSections);
+#if !UE_BUILD_SHIPPING
+            if(Test){NightWalls::Verify(Test,Wall,Queue.Carved,WallErrors);++VerifiedPanels;}
+#endif
+            auto& P=Panels[Wall.Index];
+            P.Model=Batch;
+            P.FloorIndex=MoveTemp(Wall.Ink.FloorIndex);
+            P.Section=NightWalls::Place(*Batch,Wall.Stone,Queue.Carved?TEXT("Masonry"):TEXT("Lacquer"));
+            P.ClothSection=NightWalls::Place(*Batch,Wall.Fabric,TEXT("Breeze"));
+            P.FireSection=NightWalls::Place(*Batch,Wall.Fire,TEXT("Fire"));
+        }
+        NIGHT_TIMED_SCOPE(WallRegister);
+        Batch->RegisterComponent();
+    }
+#if !UE_BUILD_SHIPPING
+    for(int J=0;J<UNightFacade::Surfaces;++J)Queue.Cover[J]+=Block->Area[J];
+    if(Start>=Panels.Num())
+    {
+        if(Queue.Carved)UE_LOG(LogTemp,Display,TEXT("Night masonry in square metres.%s"),*UNightFacade::Census(Queue.Cover));
+        if(WallErrors)
+        {
+            UE_LOG(LogTemp,Error,TEXT("Wall verification failed at %d vertices"),WallErrors);
+        }
+        else if(VerifiedPanels)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Verified %d panels against original conversion"),VerifiedPanels);
+        }
+    }
+#endif
+    if(Start>=Panels.Num())WallQueue.Reset();
+    return true;
 }
 
 #if !UE_BUILD_SHIPPING
@@ -318,6 +581,7 @@ void ANightIsland::Reveal(int Id,bool Shown)
         auto* Facade=CastChecked<UNightFacade>(Model);
         Facade->RevealSection(P.Section,Shown);
         if(P.ClothSection!=INDEX_NONE)Facade->RevealSection(P.ClothSection,Shown);
+        if(P.FireSection!=INDEX_NONE)Facade->RevealSection(P.FireSection,Shown);
     }
 }
 

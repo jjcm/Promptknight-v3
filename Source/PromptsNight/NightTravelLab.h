@@ -8,12 +8,14 @@ namespace NightTravelLab
     enum ETask : int
     {
         None=-1, Slide=FNightDrive::MalletPractice+FNightDrive::MalletTargets,
-        Hammer, Step, Wall, High, Buggy
+        Hammer, Step, Wall, High, Buggy, Recovery
     };
-    inline bool Has(int Kind){return Kind>=Slide && Kind<=Buggy;}
+    inline bool Has(int Kind){return Kind>=Slide && Kind<=Recovery;}
     inline bool Pull(int Kind){return Kind>=Step && Kind<=High;}
     inline float Height(int Kind){return Kind==Step?102.f:Kind==High?230.f:162.f;}
-    inline float Duration(int Kind){return Kind==Buggy?6.f:Has(Kind)?2.4f:12.f;}
+    inline constexpr float DownAt=1.f, CrawlAt=3.f, AidAt=4.6f;
+    float RevivedAt();
+    inline float Duration(int Kind){return Kind==Recovery?RevivedAt()+1.4f:Kind==Buggy?6.f:Has(Kind)?2.4f:12.f;}
     inline float CatchTime(){return .65f;}
     inline float Launch(int Kind){return Kind==Step?29.f:Kind==High?99.f:73.f;}
     inline float Deck(int Kind){return Height(Kind)+Launch(Kind);}

@@ -2,11 +2,126 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+import hashlib
+import json
 import plistlib
+import shlex
 import unittest
 from unittest.mock import Mock, patch
 
 import playtest
+import relay_report
+import relay_linux
+import relay_windows
+
+
+class ReportChecks(unittest.TestCase):
+    sample = (b"Night relay authorized slot 1 of 2\nNight drop clock 7.969 ready\n"
+              b"Night online verified 2 private drop pins\nNight online verified 2 field markers\n"
+              b"Night online verified result #1, field 32\nNight online rehearsal completed\n"
+              b"Night closed relay slot 1, datagrams out 62 in 98\nprivate_fixture")
+
+    def row(self):
+        return dict(slot=1, rank=1, signature=hashlib.sha256(self.sample).hexdigest(), partyPins=2,
+                    gamePins=2, sent=62, received=98, dropSeconds=7.969, extra="private_fixture")
+
+    def test_summary_only_includes_checked_counters(self):
+        result, _ = relay_report.player(self.row(), 2, 2, self.sample)
+        self.assertNotIn("private_fixture", json.dumps(result))
+        self.assertEqual(result["dropSeconds"], 7.969)
+        with self.assertRaisesRegex(ValueError, "changed"):
+            relay_report.player(self.row(), 2, 2, self.sample + b"exit")
+
+    def test_different_results_and_unknown_platforms_are_rejected(self):
+        for field, value in (("rank", 2), ("gamePins", 1), ("received", 59), ("slot", 0),
+                             ("dropSeconds", 8.), ("platform", "private_fixture")):
+            with self.subTest(field), self.assertRaises(ValueError):
+                relay_report.player(dict(self.row(), **{field: value}), 2, 2, self.sample)
+        with self.assertRaises(ValueError):
+            relay_report.report(["../invalid"])
+
+
+class CaptureChecks(unittest.TestCase):
+    def test_log_excludes_screens_and_requires_all_phases(self):
+        with TemporaryDirectory() as directory:
+            saved = Path(directory)
+            (saved/"Logs").mkdir()
+            log = saved/"Logs/PromptKnight-Crash.log"
+            def lines(*phases):
+                return "".join(f"example pacing {p} n=10 ms=192.50 peak=28 over25=1 over50=0 over100=0\n"
+                               for p in phases)
+            log.write_text(lines("countdown", "drop"))
+            with self.assertRaisesRegex(AssertionError, "Missing"):
+                playtest.check_frame_log(saved)
+            log.write_text(lines("countdown", "drop", "battle", "battle"))
+            result = playtest.check_frame_log(saved)
+            self.assertEqual(result["battle"],dict(frames=20,ms=385,peak=28,over25=2,over50=0,over100=0))
+            (saved/"Shots/sample").mkdir(parents=True)
+            (saved/"Shots/sample/frame.png").touch()
+            with self.assertRaisesRegex(AssertionError, "Screenshots"):
+                playtest.check_frame_log(saved)
+
+    def test_timing_needs_a_rendered_local_player(self):
+        args = ["duo","--timing","--render","1","--app","test.app","--medic","--report"]
+        self.assertTrue(playtest.cli(args).timing)
+        self.assertTrue(playtest.cli(args+["--insights"]).insights)
+        with patch('sys.stderr'), self.assertRaises(SystemExit):
+            playtest.cli(args+['--immediate-sites'])
+        self.assertTrue(playtest.cli(args+['--render','2','--immediate-sites']).immediate_sites)
+        for mode in ['auto','reload','cold']:
+            self.assertEqual(playtest.cli(args+['--travel',mode]).travel,mode)
+        with patch('sys.stderr'), self.assertRaises(SystemExit):
+            playtest.cli(['crew','--travel','cold'])
+        with patch("sys.stderr"),self.assertRaises(SystemExit):
+            playtest.cli(["solo","--insights"])
+        for extra in [["--render","0"],["--windows-stage","/g/Saved/Development/Windows","--windows-client","0"]]:
+            with patch("sys.stderr"), self.assertRaises(SystemExit):
+                playtest.cli(args+extra)
+
+
+class MixedPlatformChecks(unittest.TestCase):
+    base=['crew', '--clients', '4', '--party', '4', '--app', 'candidate.app']
+    linux=['--linux-stage', '/qa/game/Saved/Development/Linux', '--linux-client', '2']
+    windows=['--windows-stage', '/qa/game/Saved/Development/Windows', '--windows-client', '1']
+
+    def test_shared_lock_uses_stable_parent_while_unreal_replaces_stage(self):
+        for runner, flags in [(relay_linux, self.linux), (relay_windows, self.windows)]:
+            with self.subTest(platform=runner.__name__), TemporaryDirectory() as tmp:
+                fixture = Path(tmp) / 'fixture'
+                fixture.write_text('disposable fixture for testing')
+                command = ['client', '-NightSandbox', '-NightExercise=online']
+                with patch.object(runner.subprocess, 'Popen') as launch:
+                    runner.launch(flags[1], '1-3', 'guard', command, fixture, None)
+                remote = launch.call_args.args[0][-1]
+                self.assertNotIn(fixture.read_text(), remote)
+                lock = shlex.split(remote.split('exec ', 1)[1])[:7]
+                self.assertEqual(lock, ['flock', '--shared', '--nonblock', '--close', '-E', '75', '/qa/game'])
+
+    def test_three_platforms_share_a_squad(self):
+        plan=playtest.cli(self.base+self.windows+self.linux)
+        self.assertEqual(plan.remotes, {
+            1: ('windows', self.windows[1], '12-15'),
+            2: ('linux', self.linux[1], '8-11'),
+        })
+
+    def test_single_remote_keeps_legacy_cpu_list(self):
+        self.assertEqual(playtest.cli(self.base+self.linux).remotes[2][2], '12-15')
+        self.assertEqual(playtest.cli(self.base+self.windows).remotes[1][2], '12-15')
+        plan=playtest.cli(self.base+self.linux+self.windows+['--linux-cpus','1,3','--windows-cpus','4-7'])
+        self.assertEqual((plan.remotes[2][2],plan.remotes[1][2]), ('1,3','4-7'))
+        self.assertFalse(playtest.cli(self.base).remotes)
+
+    def test_invalid_slots_or_builds_never_start_a_game(self):
+        for flags in (
+            self.windows+self.linux[:-1]+['1'], self.linux[:-1]+['4'], self.linux[:-1]+['-1'],
+            self.linux[:2], self.linux[2:], self.linux[:2]+self.windows[2:],
+            ['--linux-stage',self.windows[1]]+self.linux[2:],
+            self.linux+['--windows-cpus','1'], self.linux+['--linux-cpus','all'],
+            self.windows+['--peer-app','another.app'], self.windows+['--closing'],
+            self.linux+['--mode','linkgame'],
+        ):
+            with self.subTest(flags=flags), patch('sys.stderr'), self.assertRaises(SystemExit):
+                playtest.cli(self.base+flags)
 
 
 class PartyChecks(unittest.TestCase):

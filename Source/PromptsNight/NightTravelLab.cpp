@@ -2,24 +2,28 @@
 #include "NightTraversal.h"
 #include "NightCabin.h"
 #include "NightRules.h"
+#include "NightFighter.h"
 
 namespace NightTravelLab
 {
-    constexpr const TCHAR* Keys[]={TEXT("slide"),TEXT("slide_hammer"),TEXT("low_ledge"),TEXT("wall_pull"),TEXT("high_ledge"),TEXT("steer")};
-    constexpr const TCHAR* Names[]={TEXT("Slide with gun"),TEXT("Slide with hammer"),TEXT("Low ledge"),TEXT("Wall climb"),TEXT("High ledge"),TEXT("Drive a buggy")};
-    static_assert(UE_ARRAY_COUNT(Keys)==Buggy-Slide+1 && UE_ARRAY_COUNT(Names)==UE_ARRAY_COUNT(Keys));
+    constexpr const TCHAR* Keys[]={TEXT("slide"),TEXT("slide_hammer"),TEXT("low_ledge"),TEXT("wall_pull"),TEXT("high_ledge"),TEXT("steer"),TEXT("rescue")};
+    constexpr const TCHAR* Names[]={TEXT("Slide with gun"),TEXT("Slide with hammer"),TEXT("Low ledge"),TEXT("Wall climb"),TEXT("High ledge"),TEXT("Drive a buggy"),TEXT("Down & revive")};
+    static_assert(UE_ARRAY_COUNT(Keys)==Recovery-Slide+1 && UE_ARRAY_COUNT(Names)==UE_ARRAY_COUNT(Keys));
     const TCHAR* Key(int Task){return Has(Task)?Keys[Task-Slide]:TEXT("");}
     const TCHAR* Label(int Task){return Has(Task)?Names[Task-Slide]:TEXT("");}
     int Kind(FName Name)
     {
-        for(int I=Slide;I<=Buggy;++I)if(Name==Key(I))return I;
+        for(int I=Slide;I<=Recovery;++I)if(Name==Key(I))return I;
         return None;
     }
+
+    float RevivedAt(){return AidAt+ANightFighter::ReviveSeconds;}
 
     float Mark(int Task,int Beat)
     {
         const int I=FMath::Clamp(Beat,0,2);
         if(Pull(Task))return CatchTime()+PullTime(Task)*(I==0?.12f:I==1?.49f:.97f);
+        if(Task==Recovery)return I==0?DownAt+.69f:I==1?CrawlAt+.75f:RevivedAt()+.22f;
         if(Task==Buggy)return I==0?1.22f:I==1?3.f:4.78f;
         return SlideStart()+UNightMovement::SlideTime*(I==0?.11f:I==1?.50f:.97f);
     }
@@ -28,9 +32,10 @@ namespace NightTravelLab
         static const TCHAR* NamesByAction[][3]={
             {TEXT("Drop"),TEXT("Slide"),TEXT("Stand")},
             {TEXT("Catch"),TEXT("Pull"),TEXT("Plant")},
-            {TEXT("Right"),TEXT("Center"),TEXT("Left")}
+            {TEXT("Right"),TEXT("Center"),TEXT("Left")},
+            {TEXT("Down"),TEXT("Crawl"),TEXT("Revive")}
         };
-        return NamesByAction[Pull(Task)?1:Task==Buggy?2:0][FMath::Clamp(Beat,0,2)];
+        return NamesByAction[Pull(Task)?1:Task==Buggy?2:Task==Recovery?3:0][FMath::Clamp(Beat,0,2)];
     }
     FScene At(int Task,float Seconds,int Gun)
     {
@@ -51,6 +56,20 @@ namespace NightTravelLab
         }
         if(!Has(Task))return Scene;
         D.Gun=FMath::Clamp(Gun,0,4);
+        if(Task==Recovery)
+        {
+            // Play the same state transitions used by a teammate picking
+            // the player up. The crawl stays on the disc like a walk cycle.
+            D.Knocked=T>=DownAt && T<RevivedAt();
+            if(D.Knocked)
+            {
+                D.Gun=-1;
+                D.Crouching=true;
+                D.AimPitch=-30.f;
+                if(T>CrawlAt && T<AidAt)D.Velocity.X=ANightFighter::CrawlSpeed;
+            }
+            return Scene;
+        }
         D.Mallet=Task==Hammer;
         const float Speed=NightRules::SprintSpeed;
         D.Velocity=P(Speed,0,0);

@@ -730,14 +730,21 @@ void FNightAnimator::Contacts(const FNightRig& Rig,const FNightDrive& D,float Dt
     const float GroundFactor=FMath::Lerp(UprightContact,1.f,BraceOnBank)*(1.f-Air);
     FloorUp=First?Normal:Unit(FMath::Lerp(FloorUp,Normal,Weight(Dt,33.f)),Point::UpVector);
     Point RelativeUp=Point::UpVector;
-    if(Rig.IsHound() || Rig.IsOctopus() || Rig.IsCrawler() || Rig.SideMount() || (Rig.IsRay() && BraceOnBank>0.f))
+    // Let a hovering wing follow a steep hillside before its low tip
+    // catches. Keep the centre of flight above the capsule. A slide still
+    // pivots around ground level because the belly is in contact.
+    const float Sweep=Rig.IsRay() && D.Ground ?
+        (.68f+.16f*Ease(.17f,.29f,1.f-FloorUp.Z))*GroundFactor*Ease(.029f,.141f,1.f-FloorUp.Z):0.f;
+    if(Rig.IsHound() || Rig.IsOctopus() || Rig.IsCrawler() || Rig.SideMount() || (Rig.IsRay() && (BraceOnBank>0.f || Sweep>0.f)))
     {
         const Quat Follow=Quat::FindBetweenNormals(Point::UpVector,FloorUp);
         // Let the mantle stay more upright than the supporting arms so a stock has room across the cheek.
         const float LoadLimit=1.f-.34f*BraceOnBank*Ease(.17f,.46f,1.f-FloorUp.Z);
-        const float BankWeight=Rig.IsRay()?.84f*BraceOnBank:GroundFactor*(Rig.IsHound()?.96f:Rig.IsHover()?.73f:Rig.IsOctopus()?LoadLimit:1.f);
+        const float BankWeight=Rig.IsRay()?FMath::Max(.84f*BraceOnBank,Sweep):
+            GroundFactor*(Rig.IsHound()?.96f:Rig.IsHover()?.73f:Rig.IsOctopus()?LoadLimit:1.f);
         const Quat Lean=NightMotion::Turn(Quat::Identity,Follow,BankWeight);
-        Out.Root=Lean.RotateVector(Out.Root);
+        const Quat Pivot=Rig.IsRay() && Sweep>0.f?NightMotion::Turn(Quat::Identity,Follow,.84f*BraceOnBank):Lean;
+        Out.Root=Pivot.RotateVector(Out.Root);
         Out.Rotations[0]=Lean*Out.Rotations[0];
         RelativeUp=Lean.GetUpVector();
     }
@@ -5465,7 +5472,7 @@ namespace
     // of every triangle. When all of those lie above the current plane,
     // their weighted skin cannot be lower, even on a curled tail.
     float SlideSupport(const FNightRig& Rig,TConstArrayView<FVector3f> Positions,
-                       TConstArrayView<FQuat4f> Rotations,FVector3f Normal,float Target,TBitArray<>& Seen)
+                       TConstArrayView<FQuat4f> Rotations,FVector3f Normal,float Target,TBitArray<>& Seen,int* Contact=nullptr)
     {
         using V=FVector3f;
         struct FPlaneAtBone {V Axis;float Origin,Offset;};
@@ -5504,11 +5511,77 @@ namespace
                     const auto& Plane=Planes[Vertex.Joint[K]];
                     Distance+=((Plane.Axis|Vertex.Bind)+Plane.Offset)*float(Vertex.Weight[K]);
                 }
-                Target=FMath::Min(Target,Distance*(1.f/255.f));
+                const float Height=Distance*(1.f/255.f);
+                if(Height<Target)
+                {
+                    Target=Height;
+                    if(Contact)*Contact=I;
+                }
             }
         }
         return Target;
     }
+}
+
+// A recoverable fall holds its last frame for much longer than the raw
+// knockout. Ease high necks down while the player waits. Leave paws,
+// coiled tails and the bases of planted tentacles where the take put them.
+void FNightAnimator::RestHead(const FNightRig& Rig,FNightFrame& Frame,float Amount)
+{
+    if(Amount<=0.f || Head<=0 || !(Rig.IsSerpent() || Rig.IsHound() || Rig.IsCrawler() || Rig.IsOctopus()))return;
+    auto& S=StuntSpace;
+    S.From(Rig,Frame);
+    const Quat Facing=S.Q[Head];
+    const Point Forward=Facing.GetForwardVector();
+    const Point Side=Unit(Point::UpVector^Forward,Point::RightVector);
+    if(Rig.IsOctopus() && Waist>0 && Rig.Parents[Head]==Waist && Rig.Parents[Waist]==0)
+    {
+        // A short mantle can lose almost no height even as all eight
+        // arms go limp. Let its mass tip to the side of the original
+        // lean, away from the face. The arm roots stay attached to the
+        // pelvis. Use the last sample to avoid switching sides mid-fall.
+        const auto* Take=Rig.Find("down");
+        if(!Take || Take->Frames.IsEmpty())return;
+        const auto& End=Take->Frames.Last().Rotations;
+        const Quat Rest=End[0]*End[Waist]*End[Head];
+        const float Bank=FMath::Asin(FMath::Clamp(Rest.GetRightVector().Z,-1.f,1.f));
+        const float Lean=FMath::Clamp((.97f-FMath::Abs(Bank))/.97f,0.f,1.f)*Amount;
+        // Low, flat crowns have much less room before the eyes disappear
+        // behind the arms. Fold them sideways and keep the chin forward.
+        const float Room=Ease(.34f,.47f,Rig.Dimensions.Z/FMath::Max(1.f,Rig.Dimensions.GetMax()));
+        const float Tip=(Bank>.05f?1.f:-1.f)*Lean;
+        const Point Along=Unit(Side^Point::UpVector,Point::ForwardVector);
+        const Quat Roll(Along,(.64f+.32f*Room)*Tip);
+        S.PointJoint(Rig,Waist,Roll*Quat(Side,(.12f-.43f*Room)*Lean)*S.Q[Waist],Frame);
+        S.PointJoint(Rig,Head,Roll*Quat(Side,.38f*(1.f-Room)*Lean)*Facing,Frame);
+        return;
+    }
+    if(Rig.IsHound() && Neck>0 && Rig.Parents[Head]==Neck)
+    {
+        // Long ears make a dog with a raised chin read as standing even
+        // when its belly and all four paws have already hit the ground.
+        const Point Reach=S.P[Head]-S.P[Neck];
+        const float Nod=FMath::Clamp(FMath::Atan2(Reach.Z,Reach.Size2D())-.24f,0.f,.61f);
+        S.PointJoint(Rig,Neck,Quat(Side,Nod*Amount)*S.Q[Neck],Frame);
+    }
+    else if(Rig.IsSerpent() && Chest>0 && Neck>Chest && Rig.Parents[Head]==Neck)
+    {
+        // A cobra can fall to either side. Continue its filmed lean,
+        // distributing the bend through the hood instead of tipping its tail.
+        const int FirstRise=Rig.Parents[Chest];
+        if(FirstRise>0)
+        {
+            const Point Span=S.P[Head]-S.P[FirstRise];
+            const Point Axis=Unit(Point::UpVector^Span,Side);
+            const float Tilt=FMath::Clamp(FMath::Atan2(Span.Z,Span.Size2D())-.28f,0.f,.78f)*Amount;
+            S.PointJoint(Rig,FirstRise,Quat(Axis,.57f*Tilt)*S.Q[FirstRise],Frame);
+            S.PointJoint(Rig,Chest,Quat(Axis,Tilt)*S.Q[Chest],Frame);
+            // Carry the new chest orientation through the existing joints.
+            for(int I=Chest+1;I<Head;++I)S.Child(Rig,I,Frame);
+        }
+    }
+    const float PitchDown=FMath::Clamp(FMath::Atan2(Forward.Z,Forward.Size2D())+(Rig.IsCrawler()?.32f:.39f),0.f,.47f);
+    S.PointJoint(Rig,Head,Quat(Side,PitchDown*Amount)*Facing,Frame);
 }
 
 int FNightAnimator::Advance(const FNightRig& Rig,const FNightDrive& D,float Dt,FNightFrame& Out,float SupportStep)
@@ -5747,8 +5820,151 @@ int FNightAnimator::Advance(const FNightRig& Rig,const FNightDrive& D,float Dt,F
             Out.Prop.Z+=Need;
         }
     }
+    // Apply the recoverable knock after the gait and equipment updates.
+    // Planted feet and the next weapon draw must never learn a collapsed
+    // stance. Ease out over a live, fully solved standing pose on revival.
+    if(D.Knocked || KnockTime>0.f)
+    {
+        KnockBlend=FMath::Clamp(KnockBlend+(D.Knocked?Dt/.25f:-Dt/.44f),0.f,1.f);
+        if(D.Knocked)KnockTime=FMath::Min(60.f,KnockTime+Dt);
+        CrawlWeight+=FMath::Clamp(Move-CrawlWeight,-Dt*2.6f,Dt*2.6f);
+        bool CatchUp=false;
+        if(const auto* Fall=Rig.Find("down");Fall && SupportStep>=0.f)
+        {
+            const float Time=KnockTime/FMath::Max(.001f,Fall->Duration);
+            Fall->Sample(FMath::Min(Time,1.f),Temp);
+            const float Breath=.5f-.5f*FMath::Cos(3.4f*Clock);
+            const float Shift=Ease(.58f,1.f,Time)*((Rig.IsHuman()?.016f:.033f)*Breath+(Rig.IsHuman()?.092f:.29f)*CrawlWeight);
+            const float Collapse=Ease(0.f,1.f,KnockBlend);
+            const float Blend=Collapse*(1.f-Shift);
+            RestHead(Rig,Temp,Ease(.46f,1.f,Time)*(1.f-.38f*CrawlWeight-.04f*Breath));
+            if(Rig.IsRay())Rig.WingRest.Apply(Temp,Ease(.36f,1.f,Time));
+            if(Rig.IsHover())
+            {
+                // Rigid hovering bodies can carry the entire gait on
+                // their root. Rock the settled shell from edge to edge
+                // on the filmed stride, without lifting it back to flight.
+                const float Drive=Ease(.62f,1.f,Time);
+                const float Rock=.044f*CrawlWeight*FMath::Sin(UE_TWO_PI*Cycle);
+                const float Pull=.022f*CrawlWeight*FMath::Sin(2.f*UE_TWO_PI*Cycle)+.011f*Breath;
+                Temp.Rotations[0]=(Quat(Point::ForwardVector,Drive*Rock)*
+                    Quat(Point::RightVector,Drive*Pull)*Temp.Rotations[0]).GetNormalized();
+            }
+            if(D.Ground && !D.Airborne)
+            {
+                // Rotate the authored floor, including the root offset, onto
+                // the support plane. A simple vertical lift leaves long bodies
+                // hanging away from the downhill side of a bank.
+                const Quat Bank=Quat::FindBetweenNormals(Point::UpVector,Unit(D.Floor,Point::UpVector));
+                Temp.Rotations[0]=(Bank*Temp.Rotations[0]).GetNormalized();
+                Temp.Root=Bank.RotateVector(Temp.Root);
+            }
+            const int Anchor=Rig.IsHuman() && Arms[0].IsBound?Arms[0].Palm:
+                Rig.IsOctopus() && Arms[0].IsBound?Arms[0].Links[7]:0;
+            Point Local=Point::ZeroVector;
+            Quat Roll=Quat::Identity;
+            if(Visual>=0 && !D.Knocked)
+            {
+                StuntSpace.From(Rig,Out);
+                Local=StuntSpace.Q[Anchor].UnrotateVector(Out.Prop-StuntSpace.P[Anchor]);
+                Roll=StuntSpace.Q[Anchor].Inverse()*Out.PropRotation;
+            }
+            // When a wrist or tentacle rolls past half a turn, choosing the
+            // shortest arc independently on each frame can throw it across
+            // the body. Continue on the side nearest the last visible pose.
+            const bool Starting=KnockPrevious.Num()!=Out.Rotations.Num();
+            if(Starting)KnockPrevious.SetNumUninitialized(Out.Rotations.Num());
+            const float Limit=FMath::Max(.032f,SupportStep*(KnockBlend>0.f?18.f:25.f));
+            for(int J=0;J<Out.Rotations.Num();++J)
+            {
+                const int Parent=Rig.Parents[J];
+                const Quat Up=Parent<0?Quat::Identity:KnockPrevious[Parent];
+                const Quat A=Out.Rotations[J];
+                const Quat B=Temp.Rotations[J];
+                // Preserve the resting root on the slope while the limbs
+                // crawl. Even a small fraction of a standing turn can lift
+                // a long body when it pivots on an elbow or wingtip.
+                const float Motion=Parent<0?Collapse:Blend;
+                Quat Q=Up*Quat::Slerp(A,B,Motion);
+                if(!Starting)
+                {
+                    const Quat Prior=KnockPrevious[J];
+                    const float Dot=A|B;
+                    if(Motion>.005f && Motion<.995f && FMath::Abs(Dot)<.94f)
+                    {
+                        const Quat Other=Up*Quat::SlerpFullPath(A,B*(Dot<0.f?1.f:-1.f),Motion);
+                        if(FMath::Abs(Other|Prior)>FMath::Abs(Q|Prior))Q=Other;
+                    }
+                    const float Arc=Prior.AngularDistance(Q);
+                    if(Arc>Limit)
+                    {
+                        Q=Quat::Slerp(Prior,Q,Limit/Arc);
+                        CatchUp=true;
+                    }
+                }
+                KnockPrevious[J]=Q.GetNormalized();
+                Out.Rotations[J]=(Up.Inverse()*Q).GetNormalized();
+            }
+            Out.Root=FMath::Lerp(Out.Root,Temp.Root,Collapse);
+            Out.Shutter=FMath::Lerp(Out.Shutter,Temp.Shutter,Blend);
+            StuntSpace.From(Rig,Out);
+            if(Visual>=0 && !D.Knocked)
+            {
+                Out.Prop=StuntSpace.P[Anchor]+StuntSpace.Q[Anchor].RotateVector(Local);
+                Out.PropRotation=(StuntSpace.Q[Anchor]*Roll).GetNormalized();
+            }
+            if(D.Ground && !D.Airborne)
+            {
+                // Some early flying rigs finish the fall with their entire
+                // span still above ground. Settle that clearance gradually,
+                // releasing it again as the real hover or flap returns.
+                const float Settle=(Rig.IsRay() || Rig.IsHover())?
+                    Ease(.32f,1.f,Time)*Ease(.05f,.95f,KnockBlend):0.f;
+                const float Low=SlideSupport(Rig,StuntSpace.P,StuntSpace.Q,D.Floor,.6f+62.f*Settle,ClearSurfaceMask(Rig.Surface.Vertices.Num()));
+                const float Lift=(.6f-Low)*(Low<.6f?Ease(0.f,.18f,KnockBlend):Settle)/FMath::Max(.42f,D.Floor.Z);
+                Out.Root.Z+=Lift;
+                Out.Prop.Z+=Lift;
+            }
+        }
+        if(KnockBlend<=0.f && !CatchUp && SupportStep>=0.f)
+        {
+            KnockTime=CrawlWeight=0.f;
+            KnockPrevious.Reset();
+        }
+    }
     First=false;
-    return (D.Seated && !D.Passenger) || D.Climb>=0?INDEX_NONE:Visual;
+    // A wing, tentacle or knee can sweep below the uphill side when
+    // entering or leaving a downed pose. Verify the actual surface at
+    // that point so a ledge cannot lift the body over empty space.
+    if(SupportStep>=0.f && D.Ground && !D.Airborne && !D.Seated && D.Climb<0.f && D.Skid<0.f &&
+        D.Floor.Z<.98f && KnockBlend<.2f && Visual!=FNightSwing::VisualId &&
+        (Rig.IsRay() || Rig.IsOctopus() || (Rig.IsHuman() && D.Floor.Z<.88f)))
+    {
+        StuntSpace.From(Rig,Out);
+        int Contact=INDEX_NONE;
+        const float Gap=SlideSupport(Rig,StuntSpace.P,StuntSpace.Q,D.Floor,0.f,
+            ClearSurfaceMask(Rig.Surface.Vertices.Num()),&Contact);
+        if(Contact>=0)
+        {
+            const auto& Vertex=Rig.Surface.Vertices[Contact];
+            Point At=Point::ZeroVector;
+            for(int I=0;I<4 && Vertex.Weight[I];++I)
+            {
+                const int J=Vertex.Joint[I];
+                At+=(StuntSpace.P[J]+StuntSpace.Q[J].RotateVector(Vertex.Bind-Rig.Rest[J]))*(Vertex.Weight[I]/255.f);
+            }
+            FNightGround::FPatch Patch;
+            if(D.Ground->Sample(At,Patch))
+            {
+                const float Need=FMath::Min(Patch.Z-At.Z,-Gap/FMath::Max(.42f,D.Floor.Z));
+                const float Nudge=Rig.IsHuman()?FMath::Clamp(Need,0.f,9.f)*Ease(.12f,.20f,1.f-D.Floor.Z):
+                    FMath::Clamp(Need,0.f,24.f)*Ease(.02f,.05f,1.f-D.Floor.Z);
+                Out.Root.Z+=Nudge;
+                Out.Prop.Z+=Nudge;
+            }
+        }
+    }
+    return D.Knocked || (D.Seated && !D.Passenger) || D.Climb>=0?INDEX_NONE:Visual;
 }
 
 const TCHAR* FNightDrive::MalletLabel(int Index)

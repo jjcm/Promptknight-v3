@@ -50,6 +50,86 @@ void FNightBuild::Kindle(int Id,V WorldCenter,double Radius,uint32 Hue)
     const int Index=A.Lamps.Add({Id,WorldCenter,float(Radius),Hue});
     A.LampCells.FindOrAdd(FNightArchitecture::LampCell(WorldCenter)).Add(Index);
 }
+void FNightBuild::Coals(int Id,V Bed,double Radius,bool Compact)
+{
+    if(!FApp::CanEverRender())return;
+    // Dark crowns interrupt the hot bed. Only the crevices and an
+    // occasional broken edge glow. Bake into the bowl's existing section.
+    auto& M=Art(Id);
+    FRandomStream Rand{int32(GetTypeHash(Bed))};
+    const Ink Ash[]={Ink(0x42282b,.9f),Ink(0x291d28,.93f),Ink(0x73342d,.86f,.0f,.16f),
+                     Ink(0x542423,.91f,.0f,.09f),Ink(0x863627,.90f,.0f,.23f)};
+    // A small firepit has just 56 triangles for the whole bed. Open
+    // undersides disappear inside the coals. Larger iron braziers get a
+    // second, tapered ring with a broken rim instead of round pebbles.
+    for(int K=0;K<2;++K)
+    {
+        const int Count=Compact?(K?3:11):(K?7:15);
+        const double Offset=Rand.FRandRange(0.f,6.28f);
+        for(int I=0;I<Count;++I)
+        {
+            const double A=Offset+(I+Rand.FRandRange(-.125f,.125f))*UE_DOUBLE_TWO_PI/Count;
+            const V D(cos(A),sin(A),0.);
+            const double Ring=Compact?(K?.32:.72):(K?.44:.82);
+            const V P=Bed+Radius*(D*(Ring+Rand.FRandRange(-.04f,.04f))+
+                                  V::UpVector*((K?.078:.01)+Rand.FRandRange(-.016f,.024f)));
+            const double R=Radius*Rand.FRandRange(.86f,1.07f)*(Compact?.272:.175);
+            const int Sides=Compact?4:7;
+            const Ink Soot=Ash[Rand.RandRange(0,4)];
+            const Ink Cinder(0xff5724,.74f,0.f,1.29f);
+            const V Top=P+R*(V::UpVector*Rand.FRandRange(.49f,.81f)+D*Rand.FRandRange(-.23f,.23f));
+            const double Twist=A+Rand.FRandRange(-.4f,.4f);
+            const int First=M.P.Num();
+            M.Vertex(Top,V::UpVector,Soot);
+            for(int L=0;L<(Compact?1:2);++L)for(int J=0;J<Sides;++J)
+            {
+                const double B=Twist+(J+Rand.FRandRange(-.16f,.16f))*UE_DOUBLE_TWO_PI/Sides;
+                const V Dir(cos(B),sin(B),0.);
+                const V Radial=Dir*1.29-D*(.29*(D|Dir));
+                const double Scale=Rand.FRandRange(.84f,1.08f)*(L || Compact?1.:.68);
+                const double Z=L || Compact?-.32:Rand.FRandRange(.18f,.41f);
+                const V Axis=(Dir+V::UpVector*(L?.16:.82)).GetSafeNormal();
+                M.Vertex(P+(Radial*Scale+V::UpVector*Z)*R,Axis,((I+J)%5==1 && (L || Compact))?Cinder:Soot);
+            }
+            for(int J=0;J<Sides;++J)
+            {
+                const int U=First+1+J,W=First+1+(J+1)%Sides;
+                M.Tri(First,W,U);
+                if(!Compact){M.Tri(U,W,W+Sides);M.Tri(U,W+Sides,U+Sides);}
+            }
+        }
+    }
+}
+void FNightBuild::Ignite(int Id,V Bed,double Radius,double Height,double Spill,V Source)
+{
+    if(!FApp::CanEverRender())return;
+    auto& Flame=Site.Architecture.Panels[Id].Flames;
+    if(!Flame)Flame=MakeUnique<Reef::FReefMesh>();
+    const float Phase=FlameVolume(*Flame,Bed,Radius,Height);
+    if(Spill>0.)
+    {
+        Kindle(Id,Source.IsZero()?Bed+V::UpVector*(Height*.38):Source,Spill,0xff862f);
+        auto& Light=Site.Architecture.Lamps.Last();
+        Light.Flicker=Phase;
+        Light.Rate=FMath::Lerp(1.73f,1.f,FMath::Min(float(Height*.012),1.f));
+    }
+}
+float FNightBuild::FlameVolume(Reef::FReefMesh& Flames,V Bed,double Radius,double Height)
+{
+    // Only the nearest face launches a ray. Keep the bounds world-aligned
+    // even in mirrored buildings so that the material needs no per-site
+    // transform, instance parameters or extra vertex streams.
+    const V Center=Bed+V::UpVector*(Height*.5);
+    const float Phase=float(1+GetTypeHash(Center)%254)/255.f;
+    const int First=Flames.P.Num();
+    Flames.Box(Center,V(Radius,Radius,Height*.5),Reef::FPaint(FLinearColor::White,float(Radius),float(Height)));
+    for(int I=First;I<Flames.P.Num();++I)
+    {
+        const V Corner=Flames.P[I]-Center;
+        Flames.Colors[I]=FLinearColor(Corner.X>0.,Corner.Y>0.,Corner.Z>0.,Phase);
+    }
+    return Phase;
+}
 void FNightBuild::WorldWick(int Id,V WorldCenter,double Radius,uint32 Hue,int Sides)
 {
     ShoalArt::FPort Port;

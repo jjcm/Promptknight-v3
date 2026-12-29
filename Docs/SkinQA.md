@@ -309,9 +309,48 @@ Run `python3 -IB - jobs --since 76 < Tools/SkinQA/rig_outcomes.py` from a checko
 
 ### Repairing a binding before cameras
 
-Only the first local biped fit may repair a rejected surface. Coincident vertices at a texture seam take the assignment best supported by adjacent faces. A weak palm or toe can recover weight only from its own wrist or ankle with distinct distal vertices. For excessive stretching, the same edge solver used by the game exporter tests a limited correction against the eight existing extreme poses. The candidate is read back and must pass those poses and eight extra poses at different times before replacing the weights. Damage to the head, a missing limb or an invalid skeleton stays on the normal alternate-sculpt path. Final review always runs without repair.
+A failed local fit can try a small correction before another sculpt. Coincident vertices at a texture seam take the assignment best supported by adjacent faces. A weak palm, toe or paw can borrow support from its own parent if the mesh has a distinct extremity. A trial runs on disposable files. The ordinary eight extreme poses and eight new poses at different times both read back the proposed weights before installation. An unsupported head, a missing limb or an invalid skeleton stays on the alternate-sculpt path. Final review always runs without repair.
 
-Run `python Tools/SkinQA/refit_replay.py /path/to/bind ...` in the geometry environment. In [two controlled replays](../Proof/Validation/Timing/GPU/BindingRecovery.json) the original surfaces remained identical. Seven induced failures recovered in 0.41–0.63 seconds each, including all four endpoints on both bodies. The same shoulder spill exceeded the strain limit on one body and stayed within it on the other. A change within the limit is counted separately. Four cases with absent wrist support or head weights remained rejected, with the input files intact. These tests establish local behavior. Production rates require more deliveries.
+Revision 87 adds a second chance for broad bipeds whose first local fit failed only the stretch test. When relaxing edge tension fails, the worker reopens the original surface. It checks that it can separate both hands and the lower trunk before changing how the crown and belt follow the body. The worst edge across all 16 poses must improve and stay below 12. A later motion transfer cannot invoke this fallback.
+
+On one reconstructed failure the original worst edge stretched to 41.76 times its rest length. After correction the worst edge in 240 additional poses was 7.07, the largest 99th percentile was 2.15 and the seam gap stayed at zero. The correction and its first 16 checks took 2 seconds on Sabin. The mesh, textures and skeleton were unchanged. This measures the binding stage alone.
+
+Run `python -B Tools/SkinQA/refit_replay.py /path/to/bind ...` in the geometry environment. [The original two-body test](../Proof/Validation/Timing/GPU/BindingRecovery.json) exercised seven successful repairs. A later comparison used 20 retained bindings with 104 trials per version. Revisions 86 and 87 agreed on all of them. All 20 good inputs were untouched, 47 errors were repaired, 36 unsupported cases stayed rejected and one perturbation remained within limits. These controlled results do not predict a production success rate.
+
+## Checking downed motion on shipped skins
+
+Start with the actual exported bytes. Use a directory containing only the exports being audited. For a live inventory, save the distinct ready bundle hashes as a private JSON array and pass `--manifest /path/to/hashes.json` to `skin.py`. It rejects empty, stale or incomplete inventories before reporting coverage. It needs no prompts, source images or videos.
+
+```sh
+python3 -B Tools/Recovery/test_skin.py
+python3 -B Tools/Recovery/skin.py Content/Wardrobe
+"$CLIENT" -NullRHI -NoSound -unattended -installed -NightSandbox -NightCheck -NightKnockdowns -NightSweepHz -NightOut=knock
+```
+
+Use a Development client. The second command groups distinct exports by family and checks the non-looping `down` take. It rejects empty, stationary or corrupt motion, including a sign flip of the same quaternion and movement confined to the face or hidden weapon. A malformed file stops the audit for separate review. The engine exercise checks knockdown, movement while downed and the return to the standing pose at 24, 30, 45, 60, 90 and 120 Hz. Its detailed CSV stays under the private user directory. Use `-NightCast=` with plus-separated test keys for a subset.
+
+All 40 bundled and 19 published player exports in the December 29 audit contained 81-frame, 1.35-second takes. The client sampled 133,104 frames and all 59 returned to their expected poses. A legacy hover rig had a jaw after the 14 body joints. The loader now counts known expression joints at the end separately when they are direct children of the head. Copies with an unknown extra joint or an incorrect jaw parent both failed in the native client. No new video was needed.
+
+### Full crawl and revive
+Use the **Travel → Down & revive** rehearsal to include the entire five-second assist. The sweep compares every rig to its own standing control after recovery and checks the equipped weapon, floor contact, head speed, root motion and joint speeds. Set pitch and roll in degrees. The combined slope must be walkable, up to 46°. Use a separate private user directory for each capture.
+
+```sh
+python3 -B Tools/Recovery/test_check_recovery.py
+"$CLIENT" -NullRHI -NoSound -unattended -installed -NightSandbox -NightCheck \
+  -NightKnockdowns -NightRecovery -NightSweepHz -NightKnockPitch=0 -NightKnockRoll=46 \
+  -NightOut=bank -UserDir="$PROFILE/"
+python3 -B Tools/Recovery/check_recovery.py "$PROFILE/Saved/bank.csv" --skins 40
+```
+
+With a single `-NightHz=60` in place of `-NightSweepHz`, pass `--hz 60` to the report. Check all six rates on the flat and at the two extreme side slopes. A rigorous release test also runs the intermediate slopes in the [reference results](../Proof/Validation/Timing/GPU/Recovery.json). The original down animation supplies the collapse. Keeping the resting body aligned to the slope lets knees, arms and tentacles move without lifting a long torso. Floating bodies rock in time with their normal gait.
+
+The December 29 recovery pass sampled 957,720 frames across the bundled cast and 70,908 frames from 19 live player exports. The largest root movement after settling, normalized to 60 Hz, was 4.11 cm or less on the bundled tests and 6.79 cm or less on the player tests. All weapons returned. The final difference from control rounded to zero. These are controlled plane tests. Uneven surfaces and interrupted assists still need playtesting.
+
+For a visual comparison, run the following command from the repository root on the Mac with a Development executable, Chrome, Playwright, FFmpeg and FFprobe. Use a new working directory for every capture. The [22-second preview](../Proof/DownAndRevive.mp4) includes eight bundled skins. Keep the raw frames in the private working directory.
+
+```sh
+python3 -B Tools/Recovery/reel.py Saved/RehearsalA --app "$CLIENT" --out Proof/DownAndRevive.mp4
+```
 
 ## Replaying missing hammer observations
 

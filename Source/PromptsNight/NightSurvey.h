@@ -4,6 +4,7 @@
 #include "NightAtlas.h"
 #include "NightIsland.h"
 #include "NightFacade.h"
+#include "Materials/MaterialInterface.h"
 #include "Wardrobe.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -38,6 +39,7 @@ struct FNightLook
                 if(Remove)++Hidden;
             };
             Set(Piece.Section);
+            if(Piece.FireSection>=0)Set(Piece.FireSection);
             if(Piece.ClothSection>=0)
             {
                 Set(Piece.ClothSection);
@@ -47,6 +49,51 @@ struct FNightLook
         UE_LOG(LogTemp,Display,TEXT("Night wall sample %s. %d hidden of %d including %d cloth"),*Name,Hidden,Count,Cloth);
     }
 
+    static void InspectFires(ANightIsland& Land)
+    {
+        int Count=0,Volumes=0,Lamps=0;
+        for(int Id=0;Id<Land.Architecture.Panels.Num();++Id)
+        {
+            const auto& Piece=Land.Architecture.Panels[Id];
+            if(Piece.FireSection<0)continue;
+            auto* Model=CastChecked<UNightFacade>(Piece.Model.Get());
+            const auto* Mesh=Model->GetProcMeshSection(Piece.FireSection);
+            check(Mesh && !Mesh->bEnableCollision && Mesh->ProcVertexBuffer.Num()%24==0);
+            check(Mesh->ProcIndexBuffer.Num()*2==Mesh->ProcVertexBuffer.Num()*3);
+            check(Model->GetMaterial(Piece.FireSection));
+            check(GetNameSafe(Model->GetMaterial(Piece.FireSection))==TEXT("M_Fire"));
+            check(Model->IsMeshSectionVisible(Piece.FireSection)==Model->IsMeshSectionVisible(Piece.Section));
+            const auto* Lamp=Land.Architecture.Lamps.FindByPredicate([Id](const FNightLantern& L)
+            {
+                return L.Panel==Id && L.Flicker>0.f;
+            });
+            // Candles share ambient light. Hearths with a spill light must flicker.
+            if(Lamp)++Lamps;
+            ++Count;
+            for(int J=0;J<Mesh->ProcVertexBuffer.Num();J+=24)
+            {
+                const auto& Corner=Mesh->ProcVertexBuffer[J];
+                FVector Low=Corner.Position;
+                FVector High=Corner.Position;
+                for(int K=0;K<24;++K)
+                {
+                    const auto& P=Mesh->ProcVertexBuffer[J+K];
+                    check(P.UV0==Corner.UV0 && P.Color.A==Corner.Color.A);
+                    Low=Low.ComponentMin(P.Position);
+                    High=High.ComponentMax(P.Position);
+                }
+                const auto Span=High-Low;
+                check(FMath::Abs(Span.X-2.*Corner.UV0.X)<.1 && FMath::Abs(Span.Y-Span.X)<.1 &&
+                      FMath::Abs(Span.Z-Corner.UV0.Y)<.1);
+                const FVector Foot=Low+FVector(Span.X,Span.Y,0)*.5;
+                UE_LOG(LogTemp,Display,TEXT("Night hearth %d/%d %.2f %.2f %.2f radius %.2f height %.2f toward %.1f"),
+                    Id,J/24,Foot.X,Foot.Y,Foot.Z,Corner.UV0.X,Corner.UV0.Y,Lamp?(Lamp->Center-Foot).Rotation().Yaw:0.);
+                ++Volumes;
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("Night hearth check %d panels, %d volumes, %d local lights"),Count,Volumes,Lamps);
+        check(Lamps>=80 && Count>=Lamps && Volumes>=141);
+    }
     static TArray<FNightLook> Survey()
     {
         TArray<FNightLook> Result;

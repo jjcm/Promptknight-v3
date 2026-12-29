@@ -203,12 +203,12 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 		bad(w, "Unknown skin.")
 		return
 	}
-	// The 0.5 clients add a new replicated weapon field and change the
-	// gunshot RPC. Reject incompatible clients before reserving any seats.
+	// Wire 6 adds upgrade events and tier-specific magazines, optics and fire rates.
+	// The lobby groups matching versions before reserving any seats.
 	// A user can still manage a party or leave a lobby on an older build.
 	joining := q.Action == "queue" || (q.Action == "ready" && q.Ready)
 	wire := r.URL.Query().Get("wire")
-	if joining && wire != "2" && wire != "3" && wire != "4" && wire != "5" {
+	if joining && wire != "2" && wire != "3" && wire != "4" && wire != "5" && wire != "6" {
 		problem(w, http.StatusConflict, "Update PromptKnight at promptknight.fun before joining a match.")
 		return
 	}

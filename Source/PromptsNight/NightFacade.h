@@ -22,6 +22,7 @@ public:
     // only touches the panel's own section, so panels can be engraved in parallel.
     // Cover gains the square metres of each surface.
     void Engrave(const FNightPanel& Panel,double* Cover=nullptr);
+    static void EngraveSection(const FNightPanel& Panel,FProcMeshSection& Slice,double* Cover);
     static FString Census(const double* Cover);
     void RevealSection(int Slot,bool Visible);
     virtual FPrimitiveSceneProxy* CreateSceneProxy() override;

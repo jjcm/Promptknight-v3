@@ -1,4 +1,5 @@
 #include "NightDiagnostics.h"
+#include "NightPacing.h"
 #include "NightFighter.h"
 #include "NightPilot.h"
 #include "NightRules.h"
@@ -169,6 +170,40 @@ namespace
         Append(Utf8.Get(),Utf8.Length());
         SessionBytes+=Utf8.Length();
     }
+
+    // The controller can tick halfway through a frame. Timestamp the
+    // boundary itself, then attribute the interval to the phase observed
+    // while that frame ran. Skip idle lobbies and missing controllers.
+    FDelegateHandle FrameHandle;
+    FNightPacing Window;
+    const TCHAR* Playing=nullptr;
+    double Boundary=0.;
+    bool Observed=false;
+
+    void BeginFrame()
+    {
+        const double Now=FPlatformTime::Seconds();
+        if(Observed && Boundary>0.)Window.Add(Boundary,Now);
+        Boundary=Now;
+        Observed=false;
+    }
+
+    void FlushPacing()
+    {
+        if(!Window.Count)return;
+        if(SessionBytes<512*1024)
+        {
+            auto Upper=[](int Percent)
+            {
+                const int Bin=Window.PercentileBin(Percent);
+                return Bin==FNightPacing::Overflow?FString(TEXT(">250")):FString::Printf(TEXT("%.2f"),Bin*.25);
+            };
+            Line(FString::Printf(TEXT("pacing %s n=%d from=%.4f to=%.4f ms=%.3f p95=%s p99=%s peak=%.3f at=%.4f over25=%d over50=%d over100=%d"),
+                 Playing,Window.Count,Window.First-Started,Window.End-Started,Window.TotalUs*.001,
+                 *Upper(95),*Upper(99),Window.PeakUs*.001,Window.PeakAt-Started,Window.Over25,Window.Over50,Window.Over100));
+        }
+        Window=FNightPacing{};
+    }
 }
 
 void Start()
@@ -198,6 +233,11 @@ void Start()
     Process=FPlatformProcess::GetCurrentProcessId();
     Started=FPlatformTime::Seconds();
     SessionBytes=0;
+    Boundary=0.;
+    Observed=false;
+    Playing=nullptr;
+    Window=FNightPacing{};
+    FrameHandle=FCoreDelegates::OnBeginFrame.AddStatic(&BeginFrame);
 #if PLATFORM_MAC
     if(!FPlatformMisc::IsDebuggerPresent())NightMacFault::Start(Out);
 #endif
@@ -228,10 +268,15 @@ void Observe(const ANightPilot& Pilot,const ANightState& Match)
     const int State=!IsValid(F)?0:F->Place?1:F->Downed?2:F->Ride?3:F->Gliding?4:5;
     const int Current=(((int(Match.Phase)*16+int(Pilot.Screen))*16+int(Pilot.Modal))*8+Role)*8+State;
     const double Now=FPlatformTime::Seconds();
+    static const TCHAR* Phases[]={TEXT("lobby"),TEXT("room"),TEXT("countdown"),TEXT("drop"),TEXT("battle"),TEXT("results")};
+    const TCHAR* ActivePhase=Match.Phase>=ENightPhase::Countdown && Match.Phase<=ENightPhase::Battle?
+        Phases[int(Match.Phase)]:nullptr;
+    if(Playing!=ActivePhase || Window.TotalUs>=15000000)FlushPacing();
+    Playing=ActivePhase;
+    Observed=Playing!=nullptr;
     if(Current==Previous && Now<Next)return;
     Previous=Current;
     Next=Now+15.;
-    static const TCHAR* Phases[]={TEXT("lobby"),TEXT("room"),TEXT("countdown"),TEXT("drop"),TEXT("battle"),TEXT("results")};
     static const TCHAR* Screens[]={TEXT("play"),TEXT("locker"),TEXT("lab"),TEXT("multiplayer"),TEXT("room"),TEXT("field"),TEXT("result")};
     static const TCHAR* States[]={TEXT("none"),TEXT("finished"),TEXT("downed"),TEXT("riding"),TEXT("gliding"),TEXT("on-foot")};
     const TCHAR* Net=Role==NM_Client?TEXT("guest"):Role==NM_ListenServer?TEXT("host"):Role==NM_DedicatedServer?TEXT("server"):TEXT("solo");
@@ -253,7 +298,12 @@ void Stop()
     if(!Active())return;
     FCoreDelegates::OnHandleSystemError.Remove(ErrorHandle);
     FCoreDelegates::OnShutdownAfterError.Remove(ShutdownHandle);
-    if(!Reported.test_and_set())Line(TEXT("=== clean exit ==="));
+    FCoreDelegates::OnBeginFrame.Remove(FrameHandle);
+    if(!Reported.test_and_set())
+    {
+        FlushPacing();
+        Line(TEXT("=== clean exit ==="));
+    }
 #if PLATFORM_WINDOWS
     ::CloseHandle(Out);
     Out=INVALID_HANDLE_VALUE;

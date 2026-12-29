@@ -1,0 +1,126 @@
+{
+  "reference": "mac",
+  "clients": {
+    "mac": {
+      "sha256": "02c7bc0ccbc24e04589ff481ce6e3b2760eb7c5ec9dd8bffc41c431bdab8fc06",
+      "counts": {
+        "lot": 337,
+        "block": 44178,
+        "panel": 33035,
+        "door": 25,
+        "cache": 191,
+        "room": 836,
+        "walk": 942,
+        "tile": 64
+      },
+      "differences": {},
+      "gameplay_differences": {},
+      "opposite_quaternion_sign": [],
+      "one_printed_unit_cm": 0.001,
+      "rounded_centers": {}
+    },
+    "linux": {
+      "sha256": "02c7bc0ccbc24e04589ff481ce6e3b2760eb7c5ec9dd8bffc41c431bdab8fc06",
+      "counts": {
+        "lot": 337,
+        "block": 44178,
+        "panel": 33035,
+        "door": 25,
+        "cache": 191,
+        "room": 836,
+        "walk": 942,
+        "tile": 64
+      },
+      "differences": {},
+      "gameplay_differences": {},
+      "opposite_quaternion_sign": [],
+      "one_printed_unit_cm": 0.001,
+      "rounded_centers": {}
+    },
+    "windows": {
+      "sha256": "8360b2f5234968a4fca8a4c443d41596014dde5b995bbf4a2b1bce0226656ab0",
+      "counts": {
+        "lot": 337,
+        "block": 44178,
+        "panel": 33035,
+        "door": 25,
+        "cache": 191,
+        "room": 836,
+        "walk": 942,
+        "tile": 64
+      },
+      "differences": {
+        "block": {
+          "changed": 8,
+          "unmatched": 0,
+          "first": 221
+        },
+        "panel": {
+          "changed": 1,
+          "unmatched": 0,
+          "first": 3871
+        }
+      },
+      "gameplay_differences": {},
+      "opposite_quaternion_sign": [
+        [
+          "block",
+          8230
+        ]
+      ],
+      "one_printed_unit_cm": 0.001,
+      "rounded_centers": {
+        "block": [
+          221,
+          222,
+          225,
+          226,
+          6650,
+          6651,
+          6660
+        ],
+        "panel": [
+          3871
+        ]
+      }
+    },
+    "mac_rendered": {
+      "sha256": "02c7bc0ccbc24e04589ff481ce6e3b2760eb7c5ec9dd8bffc41c431bdab8fc06",
+      "counts": {
+        "lot": 337,
+        "block": 44178,
+        "panel": 33035,
+        "door": 25,
+        "cache": 191,
+        "room": 836,
+        "walk": 942,
+        "tile": 64
+      },
+      "differences": {},
+      "gameplay_differences": {},
+      "opposite_quaternion_sign": [],
+      "one_printed_unit_cm": 0.001,
+      "rounded_centers": {}
+    },
+    "linux_rendered": {
+      "sha256": "02c7bc0ccbc24e04589ff481ce6e3b2760eb7c5ec9dd8bffc41c431bdab8fc06",
+      "counts": {
+        "lot": 337,
+        "block": 44178,
+        "panel": 33035,
+        "door": 25,
+        "cache": 191,
+        "room": 836,
+        "walk": 942,
+        "tile": 64
+      },
+      "differences": {},
+      "gameplay_differences": {},
+      "opposite_quaternion_sign": [],
+      "one_printed_unit_cm": 0.001,
+      "rounded_centers": {}
+    }
+  },
+  "exact": false,
+  "passed": true
+}

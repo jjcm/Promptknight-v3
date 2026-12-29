@@ -804,7 +804,8 @@ static void Breaker(FNightBuild& Kit,uint32 Seed)
                           {265.6,48.8,Lit(Basalt,1.1)},{262.,44.,Lit(Basalt,.35)},{250.,0.,Lit(Basalt,.16)}},24);
     // The fire lies behind a mitred iron frame.
     J.Casing(Kiln,V(26,-300,96),Yawed(UE_DOUBLE_PI),32.,31.,11.,13.,11.,1.,Iron);
-    J.Facet(Kiln,V(23,-332,65),V(23,-268,65),V(23,-268,127),V(23,-332,127),V(-1,0,0),Ember,Lit(Ember,1.2));
+    J.Facet(Kiln,V(23,-332,65),V(23,-268,65),V(23,-268,127),V(23,-332,127),V(-1,0,0),Dab(0x72231a,.8f,0.f,.3f),Lit(Basalt,.55));
+    J.Kit.Ignite(Kiln,J.Kit.At(J.Flip(V(16,-300,63))),26.,76.,15.);
     J.Slab(Kiln,V(9,-366,96),V(34,28,3),1.2,Iron,Yawed(-.61)*Q(V::RightVector,-UE_DOUBLE_HALF_PI));
     J.Slab(Kiln,V(22,-300,46),V(14,46,6),2.,Flint);
     J.Boards(Ground,-385,385,-485,45,1.5,4,Flint,Slate);

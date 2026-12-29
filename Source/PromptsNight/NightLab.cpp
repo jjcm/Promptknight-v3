@@ -353,8 +353,9 @@ void FUI::Studio()
     auto Entry=[&](int Row,FString Key,FString Name)
     {
         FString Tag=TEXT("clip.")+Key;
-        const double Y=343+Row*(P.StudioGroup==2?34.4:38.);
-        const double Half=P.StudioGroup==2?16.5:18.;
+        const bool Travel=P.StudioGroup==3;
+        const double Y=Travel?338.+Row*33.:343.+Row*(P.StudioGroup==2?34.4:38.);
+        const double Half=Travel?15.75:P.StudioGroup==2?16.5:18.;
         bool On=P.StudioClip==Key;
         if(On && P.Frozen && Key==TEXT("swing"))
             for(int I=0;I<7;++I)if(FMath::Abs(P.StudioTime-FNightDrive::MalletMark(I))<.008f)On=false;
@@ -403,7 +404,7 @@ void FUI::Studio()
     }
     if(P.StudioGroup==3)
     {
-        for(int I=NightTravelLab::Slide;I<=NightTravelLab::Buggy;++I)
+        for(int I=NightTravelLab::Slide;I<=NightTravelLab::Recovery;++I)
             Entry(I-NightTravelLab::Slide,NightTravelLab::Key(I),NightTravelLab::Label(I));
         Rect(A+19,557,W-38,1,Tint(Paper,.18));
         Text(TEXT("SLIDE LOADOUT"),A+17,584,21,Sea,Tall);

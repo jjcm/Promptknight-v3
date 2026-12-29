@@ -1,5 +1,7 @@
 #include "NightBuggy.h"
 #include "NightProfiling.h"
+#include "Async/Async.h"
+#include <atomic>
 #include "NightEvents.h"
 #include "NightMotorArt.h"
 #include "NightMotorTune.h"
@@ -95,12 +97,14 @@ void ANightBuggy::EndPlay(const EEndPlayReason::Type Reason)
 
 void ANightBuggy::Park(ANightMode& Match,const ANightIsland& Island)
 {
-    auto* World=Match.GetWorld();
     FRandomStream Dice(Match.Match->Seed^0x2e7078);
+    for(int I=0;I<8;++I)ParkCoast(Match,Island,I,Dice);
+}
+
+void ANightBuggy::ParkCoast(ANightMode& Match,const ANightIsland& Island,int I,FRandomStream& Dice)
+{
+    auto* World=Match.GetWorld();
     const auto& Lots=NightReach::Lots();
-    TArray<int> ByCoast[8];
-    for(int I=0;I<Lots.Num();++I)
-        ByCoast[NightReach::Climate(FVector2D(Lots[I].Origin)).Region()].Add(I);
     auto Space=[&](V P,double Heading,int Seats)
     {
         if(P.Z<89 || ANightIsland::Normal(P.X,P.Y).Z<.978)return false;
@@ -130,9 +134,10 @@ void ANightBuggy::Park(ANightMode& Match,const ANightIsland& Island)
         Match.Motors.Add(Car);
         return true;
     };
-    for(int I=0;I<8;++I)
     {
-        TArray<int>& List=ByCoast[I];
+        TArray<int> List;
+        for(int K=0;K<Lots.Num();++K)
+            if(NightReach::Climate(FVector2D(Lots[K].Origin)).Region()==I)List.Add(K);
         for(int J=List.Num()-1;J>0;--J)List.Swap(J,Dice.RandRange(0,J));
         // First offer each landmark a bay. Smaller settlements fill the
         // remaining slots. No random number is taken from the loot stream.
@@ -816,7 +821,7 @@ float ANightBuggy::TractionAt(FVector At)
 {
     const FVector2D Pt(At);
     // Do not give rooftops above a road the grip of the lane below.
-    if(FMath::Abs(At.Z-NightReach::Height(At.X,At.Y))>115.)return 0.f;
+    if(FMath::Abs(At.Z-ANightIsland::Height(At.X,At.Y))>115.)return 0.f;
     const float Dirt=DirtGrip*(1.f-FMath::SmoothStep(165.f,416.f,NightReach::Trail(Pt)));
     const float Paved=NightReach::Paved(Pt);
     return FMath::Lerp(Dirt,1.f,Paved);
@@ -1336,39 +1341,77 @@ void ANightBuggy::Tick(float Dt)
         }
     }
     if(FApp::CanEverRender() && GetNetMode()!=NM_DedicatedServer)Present(Dt);
-    if(AtRest>.8f && PracticeSkins.IsEmpty())SetActorTickInterval(.33f);
+    if(AtRest>.8f && PracticeSkins.IsEmpty())SetActorTickInterval(AwaitPanels?0.f:.33f);
 }
 
-void ANightBuggy::Dress()
+// Only the vertex arrays cross threads. A worker can finish safely after
+// a car is destroyed, respawned with new seats, or its world is torn down.
+struct FNightBodywork
 {
-    Reef::FReefMesh Shell;
-    if(Special())NightMotorArt::SpecialBody(Shell,Livery,Capacity);
-    else NightMotorArt::Body(Shell,Livery,Capacity);
-    Paint=Shell.Render(RootComponent);
-    Reef::FReefMesh Controls;
-    NightMotorArt::Handwheel(Controls,Livery);
-    Handwheel=Controls.Render(Paint);
-    if(Capacity==1)
+    const int Color,Seats;
+    const bool Edition;
+    Reef::FReefMesh Shell,Controls,Frame,Bottom,Rest;
+    std::atomic<bool> Done{false};
+
+    FNightBodywork(int InColor,int InSeats,bool InEdition)
+        :Color(InColor),Seats(InSeats),Edition(InEdition){}
+
+    void Build()
     {
-        Reef::FReefMesh Frame;
-        NightMotorArt::Rollbar(Frame,Livery);
-        Guard=Frame.Render(Paint);
+        if(Edition)NightMotorArt::SpecialBody(Shell,Color,Seats);
+        else NightMotorArt::Body(Shell,Color,Seats);
+        NightMotorArt::Handwheel(Controls,Color);
+        if(Seats==1)NightMotorArt::Rollbar(Frame,Color);
+        NightMotorArt::Upholstery(Bottom,Rest,Color);
+        Done.store(true,std::memory_order_release);
     }
-    Reef::FReefMesh Bottom,Rest;
-    NightMotorArt::Upholstery(Bottom,Rest,Livery);
+};
+
+void ANightBuggy::Dress(double Distance)
+{
+    // A sleeping car checks range three times per second. Start outside
+    // the original reveal radius, including at full road boost. Avoid
+    // holding a spare mesh for cars that were only grazed by that ring.
+    if(Distance>=48600.){Panels.Reset();return;}
+    if(!Panels && Distance>=46500.)return;
+    NIGHT_TIMED_SCOPE(CarBody);
+    bool Immediate=Distance<3500. || Aboard();
+#if !UE_BUILD_SHIPPING
+    static const bool Serial=FParse::Param(FCommandLine::Get(),TEXT("NightSerialCars"));
+    static const bool Studio=FParse::Param(FCommandLine::Get(),TEXT("NightStillLife"));
+    if(Serial && Distance>=41800.)return;
+    Immediate|=Serial || Studio;
+#endif
+    if(!Panels || Panels->Color!=Livery || Panels->Seats!=Capacity || Panels->Edition!=Special())
+    {
+        Panels=MakeShared<FNightBodywork,ESPMode::ThreadSafe>(Livery,Capacity,Special());
+        if(Immediate)Panels->Build();
+        else Async(EAsyncExecution::ThreadPool,[Part=Panels](){Part->Build();});
+    }
+    if(Distance>=41800. || !Panels->Done.load(std::memory_order_acquire))return;
+    // Register at most one distant body per frame, especially on a map
+    // jump. Never hold back a boarding player or change physics timing.
+    static uint64 Last=MAX_uint64;
+    if(!Immediate && Last==GFrameCounter)return;
+    Last=GFrameCounter;
+    const auto Parts=MoveTemp(Panels);
+    Paint=Parts->Shell.Render(RootComponent);
+    Handwheel=Parts->Controls.Render(Paint);
+    if(Capacity==1)Guard=Parts->Frame.Render(Paint);
     for(int I=0;I<Capacity;++I)
     {
         auto* Station=NewObject<USceneComponent>(this);
         Station->SetupAttachment(Paint);
         Station->SetRelativeLocation(NightCabin::Station(Capacity,I));
         Station->RegisterComponent();
-        Cushions.Add(Bottom.Render(Station));
-        SeatBacks.Add(Rest.Render(Station));
+        Cushions.Add(Parts->Bottom.Render(Station));
+        SeatBacks.Add(Parts->Rest.Render(Station));
     }
 }
 
 void ANightBuggy::SetWheelDetail(bool Distant)
 {
+    NIGHT_TIMED_SCOPE(CarWheels);
     // Reuse immutable geometry on both axles and on other cars of the
     // same livery. Only the mesh section changes. Keep the four original
     // components, suspension, travel and spin through a level change.
@@ -1416,7 +1459,8 @@ void ANightBuggy::Present(float Dt)
             }
         }
     }
-    if(!Paint && Distance<41800.)Dress();
+    if(!Paint)Dress(Distance);
+    AwaitPanels=Panels.IsValid() && Distance<41800.;
     if(!Paint)return;
     const bool Show=Distance<43000.;
     if(Show)

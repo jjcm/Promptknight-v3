@@ -1,4 +1,5 @@
 #include "NightEcology.h"
+#include "NightProfiling.h"
 #include "NightFighter.h"
 #include "NightBuggy.h"
 #include "NightEvents.h"
@@ -7,6 +8,7 @@
 #include "Components/CapsuleComponent.h"
 #include "NightLandscape.h"
 #include "NightAtlas.h"
+#include "NightDrifts.h"
 #include "NightFelling.h"
 #include "NightUnderstory.h"
 #include "NightWildwood.h"
@@ -266,6 +268,26 @@ void FNightEcology::Render(ANightIsland& Island,int Index) const
     auto* Forest=NewObject<UHierarchicalInstancedStaticMeshComponent>(&Island,NAME_None,RF_Transient);
     NightNature::Settings(*Forest,*Island.Landscape,Mesh,Group.Range);
     Forest->SetCastFarShadow(Group.Tall);
+    if(Group.Tall)
+    {
+        // Wildwood's breeze has already faded completely at 94 m. Give
+        // instance culling the same bound, padded by the largest scaled
+        // crown in this grove. Keep the full mesh and its far shadows.
+        bool BoundWind=true;
+#if !UE_BUILD_SHIPPING
+        static const bool Full=FParse::Param(FCommandLine::Get(),TEXT("NightFullWind"));
+        BoundWind=!Full;
+#endif
+        if(BoundWind)
+        {
+            const auto Bounds=Mesh->GetBounds();
+            double Scale=1.;
+            for(const auto& Tree:Group.Points)
+                Scale=FMath::Max(Scale,Tree.GetScale3D().GetAbsMax());
+            const double Margin=(Bounds.SphereRadius+Bounds.Origin.Size())*Scale;
+            Forest->SetWorldPositionOffsetDisableDistance(FMath::CeilToInt(9450.+Margin));
+        }
+    }
     // Only decorative hedges lack damage panels. Never remove a solid
     // tree or boulder from its replication-indexed instance group.
     if(Group.Panels.IsEmpty() && !Group.Tall)Forest->ComponentTags.Add(TEXT("NightHedge"));
@@ -478,7 +500,7 @@ struct FNightMeadow
             Turn=FQuat::FindBetweenNormals(V::UpVector,Up)*Turn;
             // The painted road field is coarse enough to let a tuft through the asphalt. This
             // comes after every draw, so no other tuft in the bed moves.
-            if(NightReach::Paved(P)>.5f || Floors.ContainsByPredicate([&](const auto& T){return T.Covers(Base);}))continue;
+            if(NightDrifts::Depth(X,Y)>5. || NightReach::Paved(P)>.5f || Floors.ContainsByPredicate([&](const auto& T){return T.Covers(Base);}))continue;
             Shapes[Zone][Species].Emplace(Turn,Base-V(0,0,.52),Scale);
         }
         for(int R=0;R<8;++R)for(int K=0;K<5;++K)
@@ -512,15 +534,45 @@ struct FNightMeadow
         }
     }
 
-    void Tick(ANightIsland& Island,V Camera)
+    TArray<FIntPoint,TInlineAllocator<Side*Side>> Pending;
+    void Tick(ANightIsland& Island,V Camera,bool Stream)
     {
+        NIGHT_TIMED_SCOPE(Grass);
+#if !UE_BUILD_SHIPPING
+        static const bool Serial=FParse::Param(FCommandLine::Get(),TEXT("NightSerialGrass"));
+        if(Serial)Stream=false;
+#endif
+        // Drop height leaves enough lead time to fill the ring before
+        // the first visible blade. On foot the new outer row is also
+        // beyond the fade distance, even with boost held on pavement.
+        if(Camera.Z-Island.Height(Camera.X,Camera.Y)>(Stream?11100.:7710.))return;
         const FIntPoint Tile(FMath::FloorToInt(Camera.X/Span),FMath::FloorToInt(Camera.Y/Span));
-        if(Camera.Z-Island.Height(Camera.X,Camera.Y)>7710.)return;
         Survey(Island);
-        if(Tile==Center)return;
-        Center=Tile;
-        for(int J=-Side/2;J<=Side/2;++J)for(int I=-Side/2;I<=Side/2;++I)
-            Scatter(Island,Tile+FIntPoint(I,J));
+        if(Tile!=Center)
+        {
+            Center=Tile;
+            Pending.Reset();
+            for(int J=-Side/2;J<=Side/2;++J)for(int I=-Side/2;I<=Side/2;++I)
+            {
+                const FIntPoint At=Tile+FIntPoint(I,J);
+                if(Beds[Wrap(At.X)+Side*Wrap(At.Y)].Location!=At)Pending.Add(At);
+            }
+            const XY Eye=XY(Camera)/Span-XY(.5);
+            Pending.Sort([Eye](FIntPoint A,FIntPoint B)
+            {
+                return (XY(A)-Eye).SizeSquared()>(XY(B)-Eye).SizeSquared();
+            });
+        }
+        if(Pending.IsEmpty())return;
+        // Explicit art surveys need every tile in the requested frame.
+        // Live cameras can spread the same deterministic work over time.
+        const double End=FPlatformTime::Seconds()+.00115;
+        int Count=0;
+        while(!Pending.IsEmpty())
+        {
+            Scatter(Island,Pending.Pop(EAllowShrinking::No));
+            if(Stream && (++Count>=3 || FPlatformTime::Seconds()>=End))break;
+        }
     }
 
     // Debris is all that ever wears the bark of a tree without being an instance.
@@ -545,6 +597,23 @@ struct FNightMeadow
     }
 };
 
+void ANightIsland::PreparePractice(int Fort)
+{
+    PracticeGrass.Reset();
+#if !UE_BUILD_SHIPPING
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightSerialGrass")))return;
+#endif
+    // Practice begins at ground level. Prepare the first candidate used
+    // by Visit during the countdown. The real camera still owns the ring
+    // as soon as the player spawns, including alternate safe starts.
+    for(const auto& Site:NightReach::Lots())if(Site.Kind==40+Fort)
+    {
+        const FVector2D Foot=FVector2D(Site.Origin)+FVector2D(FMath::Cos(Site.Yaw),FMath::Sin(Site.Yaw))*(Site.Radius+445.);
+        PracticeGrass=At(Foot.X,Foot.Y);
+        break;
+    }
+}
+
 void ANightIsland::Garden(float Dt)
 {
     if(!FApp::CanEverRender() || GetNetMode()==NM_DedicatedServer)return;
@@ -552,16 +621,16 @@ void ANightIsland::Garden(float Dt)
     if(!PC || !PC->PlayerCameraManager)return;
     const auto* Camera=PC->PlayerCameraManager.Get();
     const FVector Eye=Camera->GetCameraLocation();
-    if(Open)PlantNear(Eye,Camera->GetCameraRotation().Vector(),Dt);
+    if(Open)PlantNear(Eye,Camera->GetCameraRotation().Vector(),Dt,true);
     else AirborneLeaves.Step(GetRootComponent(),Eye,FVector::ForwardVector,GetWorld()->GetTimeSeconds(),Dt,false);
 }
 
-void ANightIsland::PlantNear(FVector Camera,FVector Look,float Dt)
+void ANightIsland::PlantNear(FVector Camera,FVector Look,float Dt,bool Stream)
 {
     LightNear(Camera,Look,Dt);
     AirborneLeaves.Step(GetRootComponent(),Camera,Look,GetWorld()->GetTimeSeconds(),Dt,true);
     if(!Meadow)Meadow=MakeShared<FNightMeadow>();
-    Meadow->Tick(*this,Camera);
+    Meadow->Tick(*this,Stream && PracticeGrass.IsSet()?PracticeGrass.GetValue():Camera,Stream);
     Meadow->Brush(GetWorld()->GetFirstPlayerController(),Dt);
     Meadow->Rehearse(*this,Camera+Look*300.);
 }

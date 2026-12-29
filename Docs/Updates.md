@@ -25,6 +25,23 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.7.8 update
+
+This release fixed party departures and Linux relay startup, added playtest crash logs and returned rescued teammates to the air above the ambulance. It shares protocol 5 with 0.7.7.
+
+| Installed version | Mac patch | Linux patch | Windows patch |
+| --- | ---: | ---: | ---: |
+| 0.7.0 | 40.03 MB | 31.89 MB | — |
+| 0.7.1 | 49.11 MB | 34.00 MB | — |
+| 0.7.2 | 48.80 MB | 35.20 MB | — |
+| 0.7.3 | 49.61 MB | 35.51 MB | — |
+| 0.7.4 | 48.57 MB | 35.39 MB | — |
+| 0.7.5 | 48.85 MB | 33.93 MB | — |
+| 0.7.6 | 48.63 MB | 34.82 MB | 30.52 MB |
+| 0.7.7 | 24.24 MB | 17.27 MB | 16.94 MB |
+
+[All 18 patches](../Proof/Validation/Online/Updates078.json) passed HTTPS verification. Each restored the previous installation after a simulated launch failure. Both Windows launchers also reached the lobby after applying a locally cached patch under Wine with DXVK. The Windows tests ran on Linux.
+
 ## Public 0.7.7 update
 
 Update the whole party before queuing. The recovery token and the new exit rules use protocol 5. [Eight multiplayer checks](../Proof/Validation/Online/Relay077.json) covered cross-platform revives and ambulance returns, both exit orders and a four-player finish. The [player guide](Play.md) covers the new controls.

@@ -17,6 +17,8 @@ sha256sum -c PromptKnight-*-Linux-x86_64.tar.gz.sha256 &&
 
 Version 0.7.0 and later include [binary updates](Updates.md). Keep the extracted directory together. Extract a new version into an empty
 directory to avoid mixing files. The game includes the engine runtime.
+Start with `PromptKnight.sh` so the graphics driver can reuse shader pipelines on a fresh profile. The launcher creates the cache directory at `$XDG_CACHE_HOME` or `$HOME/.cache` if missing. Existing permissions are unchanged. A read-only cache does not prevent launch. See the [first-run measurements](Performance.md#first-launch-on-linux).
+
 Choose **Island practice** to explore without opponents. For an online game,
 choose **Multiplayer** and match the code in your browser. Linux keeps your
 sign-in for the current session. See [Play](Play.md) for controls and party setup.
@@ -46,7 +48,7 @@ The release step checks the Shipping ELF architecture, runtime manifest,
 loose credits and cursors, UnrealPak and IoStore contents, CA bundle and
 cooked project version. It extracts a temporary archive and starts the
 included launcher offscreen with a fresh profile. It checks the starting
-character, trial roster and open game containers, then stops only the test
+character, trial roster, cache directory and open game containers, then stops only the test
 process. Test logs are under `Saved/Tests/Linux`.
 
 After a successful launch, `Builds/` contains the versioned

@@ -3647,13 +3647,11 @@ struct FAbbey
         Dress(Hearth,Fire,V(-2.,-92.,Under-16.),V(8.,92.,Under-1.),Coping);
         Pole(Hearth,Fire.At(V(10.,-36.,8.)),Fire.At(V(10.,34.,9.)),7.,Oak,7);
         Pole(Hearth,Fire.At(V(15.,-28.,19.)),Fire.At(V(8.,30.,21.)),6.,Smoke,7);
-        for(int K=0;K<5;++K)
+        if(Ornate)
         {
-            // Tongues of flame, the tallest in the middle. Each swells and leans into its point.
-            const double X=4.+3.*(K%2),Y=15.*K-30.,Tall=34.+13.*(K%2)+(K==2?20.:0.);
-            if(Ornate)Kernel(Kit.Art(Hearth),Fire.At(V(X,Y-2.,10.)),Fire.At(V(X+2.,Y+4.,12.+Tall)),8.6,6,Ember,Glow);
+            Kit.Ignite(Hearth,Kit.At(Fire.At(V(6,0,8))),26.,76.,22.,Kit.At(Fire.At(V(34.,0.,62.))));
+            for(double S:{-1.,1.})Kit.Ignite(Hearth,Kit.At(Fire.At(V(6,S*22.,9))),17.,49.);
         }
-        if(Ornate)Kit.Kindle(Hearth,Kit.At(Fire.At(V(34.,0.,62.))),22.);
 
         const int Ale=Stock(FBay(V(-1244.,190.,0.),0.),V(43.,132.,47.));
         for(int K=0;K<3;++K)Cask(Ale,V(-1244.,102.+88.*K,0.),41.,K==1?96.:90.,K==1?Ash:Oak);

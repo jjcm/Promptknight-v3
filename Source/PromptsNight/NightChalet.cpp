@@ -1525,14 +1525,12 @@ static void Lodge(FNightLandscape& Site,V Base,double Yaw,uint32 N)
         static constexpr double Lie[][2]={{-382,0},{-385,11},{-391,16},{-400.6,12}};
         return V(Lie[I][0],-151.+J*17.,2.+(J%6?Lie[I][1]*(1.+.24*sin(2.3*J+1.9*I)):0.));
     },[&](int J,int I){return (I+J)%2?Blend(Soot,Ember,.5):Ember;});
-    for(int K=-1;K<=1;++K)
-        Hut.Blaze(Stack,V(-391,-100+K*29,9),K?61.:91.,K?13.:16.,East*(K?-K*7.:8.),.55);
-    // Blackened split logs and a fire dog on either side of the coals.
-    for(int K=0;K<7;++K)
+    if(Hut.Draw)
     {
-        const V Foot(-388.,-152.+17.*K,10.);
-        Hut.Blaze(Stack,Foot,19.+15.*cos(K*1.3)*cos(K*1.3),5.8,East*(K%2?6.:-6.),.81);
+        Hut.Kit.Ignite(Stack,Hut.At(V(-390,-100,10)),26.,110.,24.,Hut.At(V(-361,-100,51)));
+        for(double S:{-1.,1.})Hut.Kit.Ignite(Stack,Hut.At(V(-390,-100.+S*29.,11)),21.,71.);
     }
+    // Blackened split logs and a fire dog on either side of the coals.
     for(double S:{-1.,1.})
     {
         const V Dog(-378.,-100.+S*53.,2.);
@@ -2548,12 +2546,7 @@ static void Cooperage(FNightLandscape& Site,V Base,double Yaw,uint32 N)
     Hut.Turned(Cresset,Fire,Up,-4.,14.,80.,76.,Basalt,16);
     Hut.Spin(Cresset,Fire,Up,16,{{76,14,Tint(Basalt,.7)},{0,14,Tint(Basalt,.7)}});
     Hut.Spin(Cresset,Fire,Up,9,{{42,32,Blend(Soot,Ember,.4)},{22,36,Ember},{0,38,Ember}});
-    for(int K=0;K<3;++K)
-    {
-        // The flames wind round each other a little.
-        const V Way(cos(K*2.1),sin(K*2.1),0);
-        Hut.Blaze(Cresset,Fire+Way*16.+Up*32.,K?58.:86.,15.,V(-Way.Y,Way.X,0)*9.-Way*4.);
-    }
+    if(Hut.Draw)Hut.Kit.Ignite(Cresset,Hut.At(Fire+Up*31.),46.,170.,28.);
     // Nine staves lean together over it. They are flat boards, but the light bends round them as it
     // does over the vault. They run a little way into the pad, so the ends they stand on are left out.
     constexpr double Foot=-1.03;

@@ -1,5 +1,6 @@
 #include "NightDrift.h"
 #include "NightAtlas.h"
+#include "NightIsland.h"
 #include "ReefGeometry.h"
 #include "Components/DirectionalLightComponent.h"
 #include "GameFramework/Actor.h"
@@ -268,9 +269,9 @@ static void Plan(FFleck& F)
     {
         const XY At=F.Mid+F.Wind*(.5*J*Arm);
         Open=FMath::Min(Open,double(NightReach::Clearance(At)));
-        Lowest=FMath::Min(Lowest,NightReach::Height(At.X,At.Y));
-        const double DX=NightReach::Height(At.X+Probe,At.Y)-NightReach::Height(At.X-Probe,At.Y);
-        const double DY=NightReach::Height(At.X,At.Y+Probe)-NightReach::Height(At.X,At.Y-Probe);
+        Lowest=FMath::Min(Lowest,ANightIsland::Height(At.X,At.Y));
+        const double DX=ANightIsland::Height(At.X+Probe,At.Y)-ANightIsland::Height(At.X-Probe,At.Y);
+        const double DY=ANightIsland::Height(At.X,At.Y+Probe)-ANightIsland::Height(At.X,At.Y-Probe);
         Slope=FMath::Max(Slope,FMath::Sqrt(DX*DX+DY*DY)/(2.*Probe));
     }
     const double Safe=FMath::SmoothStep(280.,640.,Open)*FMath::SmoothStep(25.,110.,Lowest)
@@ -386,7 +387,7 @@ public:
         {
             // It settles in over the last metres of a glide. From a tower the
             // ground is only ground.
-            const double Rise=Eye.Z-FMath::Max(0.,NightReach::Height(Eye.X,Eye.Y));
+            const double Rise=Eye.Z-FMath::Max(0.,ANightIsland::Height(Eye.X,Eye.Y));
             View.Presence=1.-FMath::SmoothStep(700.,1300.,Rise);
         }
         if(View.Presence>0. && Raise(Root))
@@ -544,7 +545,7 @@ private:
         default:
             return;
         }
-        const V P=V(Spot.X,Spot.Y,NightReach::Height(Spot.X,Spot.Y)+.6*F.Size+Lift)+Sway;
+        const V P=V(Spot.X,Spot.Y,ANightIsland::Height(Spot.X,Spot.Y)+.6*F.Size+Lift)+Sway;
         const V Ray=P-View.Eye;
         const double Range=Ray.Size();
         // The ends are hidden in the grass. Lights kindle and fade in the open.
@@ -641,7 +642,7 @@ private:
             const double Snake=F.Swing*T*FMath::Sin(4.*T-1.7*Sec+F.Phase);
             const XY Spot=F.Mid+F.Wind*Along+XY(-F.Wind.Y,F.Wind.X)*Snake;
             Girth[J]=F.Size*FMath::Sin(UE_DOUBLE_PI*(.16+.68*T));
-            Spine[J]=V(Spot.X,Spot.Y,NightReach::Height(Spot.X,Spot.Y)+1.05*Girth[J]+F.Crest*T*T);
+            Spine[J]=V(Spot.X,Spot.Y,ANightIsland::Height(Spot.X,Spot.Y)+1.05*Girth[J]+F.Crest*T*T);
             Sight[J]=(Spine[J]-View.Eye).GetSafeNormal();
             // Fine dust is brightest when you look through it at the sun.
             const double Sunward=FMath::Max(0.,Sight[J]|View.ToSun);

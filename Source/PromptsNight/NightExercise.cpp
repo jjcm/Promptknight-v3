@@ -72,6 +72,7 @@ namespace
         static FString Tag;
         static FString Trace=TEXT("wall_ms,phase,active,alive,elapsed,game,render,rhi,gpu,wait\n");
         static double First=0;
+        static const bool LongCapture=FParse::Param(FCommandLine::Get(),TEXT("NightLongTiming"));
         static bool Done=false;
         if(Done)return;
         const double Now=FPlatformTime::Seconds();
@@ -79,7 +80,7 @@ namespace
         {
             if(!FParse::Value(FCommandLine::Get(),TEXT("NightOut="),Tag) || !UWardrobe::IsKey(Tag)){Done=true;return;}
             First=Now;
-            Trace.Reserve(1<<20);
+            Trace.Reserve(LongCapture?16<<20:1<<20);
             auto& Vars=IConsoleManager::Get();
             auto* Resolution=Vars.FindConsoleVariable(TEXT("sg.ResolutionQuality"));
             auto* Screen=Vars.FindConsoleVariable(TEXT("r.ScreenPercentage"));
@@ -96,7 +97,7 @@ namespace
         Trace.Appendf(TEXT("%.4f,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n"),
             (Now-First)*1.e3,int(Match.Phase),Match.Field,Match.Alive,Match.Elapsed(),
             K*GGameThreadTime,K*GRenderThreadTime,K*GRHIThreadTime,GPU,K*GGameThreadWaitTime);
-        if(Last || (Match.Phase==ENightPhase::Results && Match.Elapsed()>=1.2f) || Now-First>300.)
+        if(Last || (Match.Phase==ENightPhase::Results && Match.Elapsed()>=1.2f) || Now-First>(LongCapture?1800.:300.))
         {
             Done=true;
             const FString Path=FPaths::ProjectSavedDir()/TEXT("QA/Timing")/(Tag+TEXT(".csv"));
@@ -810,6 +811,8 @@ void ANightPilot::Exercise(float Dt)
         }
         const FNightLook& L=List[I];
         if(Objects)StillLife.TurnPassengers(float(I)/FMath::Max(1,List.Num()-1));
+        if(TestStep==22 && SurveyGround.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("NightFires")))
+            FNightLook::InspectFires(*SurveyGround.Get());
         if(PanelStudy && TestStep>=22 && (TestStep-22)%Settle==0 && SurveyGround.IsValid())
             FNightLook::CompareSections(*SurveyGround.Get(),L.Label);
         if(L.Label==TEXT("Foyer"))
@@ -1390,6 +1393,39 @@ void ANightPilot::Exercise(float Dt)
     if(FParse::Param(FCommandLine::Get(),TEXT("NightRelay")) &&
        (Scenario==TEXT("host") || Scenario==TEXT("guest")) && ExerciseRelay(*Match,Dt))return;
     const bool Skipper=Scenario==TEXT("skipper") || FParse::Param(FCommandLine::Get(),TEXT("NightSkipper"));
+    // Reproduce the relay host's horizontal view without a second client.
+    // Use normal map selection and steering, including the abrupt first turn.
+    static const bool GlidePass=FParse::Param(FCommandLine::Get(),TEXT("NightGlidePass"));
+    if(GlidePass && Skipper && Book->Temporary && GetNetMode()==NM_Standalone)
+    {
+        if(Match->Phase==ENightPhase::Countdown && Match->LaunchAt>0 && Match->UntilLaunch()<7. && !HasDrop)
+        {
+            // The map displays a default pin before the pilot has chosen one.
+            int32 District=INDEX_NONE;
+            if(FParse::Value(FCommandLine::Get(),TEXT("NightGlideDistrict="),District)
+               && NightDestinations::Districts().IsValidIndex(District))
+                Signal(NightDestinations::Districts()[District].At);
+        }
+        if(Match->Phase==ENightPhase::Drop && F)
+        {
+            const float T=Match->Elapsed();
+            const int Tick=FMath::RoundToInt(T*60);
+            if(Tick>36)
+            {
+                AimOffset.X=.1;
+                SetControlRotation(FRotator(0.,90.,0.));
+            }
+            static constexpr int Marks[]={32,37,38,39,41,42,50,72,168,300,480,720,900};
+            if(ScorePhoto<int(UE_ARRAY_COUNT(Marks)) && Tick>=Marks[ScorePhoto])
+            {
+                const auto P=F->GetActorLocation();
+                UE_LOG(LogTemp,Display,TEXT("Night glide %d %.3f %.1f %.1f %.1f"),ScorePhoto,T,P.X,P.Y,P.Z);
+                Capture(*FString::Printf(TEXT("Glide%02d"),ScorePhoto));
+                ++ScorePhoto;
+            }
+            return;
+        }
+    }
     if(Skipper && Match->OnIsland() && F && TestStep<110)
     {
         if(F->Alive())SailTrial(Dt);

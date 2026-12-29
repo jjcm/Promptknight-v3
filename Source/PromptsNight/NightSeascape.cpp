@@ -7,7 +7,64 @@
 #include "Math/RandomStream.h"
 
 using namespace Reef;
-void ShoalArt::Horizon(USceneComponent* Parent,bool Bay,float Turn,float Level,float Exposure)
+void ShoalArt::Ocean(FReefMesh& Sea,float Level)
+{
+    // Keep water levels continuous from inland coves to the outer reef.
+    // Search the resident height grid. Only cells that touch the ocean
+    // need triangles, with an extra margin along the shallow edges.
+    constexpr int Steps=512;
+    constexpr double Half=192000.;
+    constexpr double Pitch=2.*Half/Steps;
+    TArray<int> Ids;
+    Ids.Init(INDEX_NONE,(Steps+1)*(Steps+1));
+    auto Point=[&](int I,int J,double Z){return V(I*Pitch-Half,J*Pitch-Half,Z);};
+    auto Depth=[&](int I,int J)
+    {
+        V Pos=Point(I,J,0.);
+        return -ANightIsland::Height(Pos.X,Pos.Y);
+    };
+    auto Wave=[&](int I,int J,double Sand)
+    {
+        int& K=Ids[I+J*(Steps+1)];
+        if(K==INDEX_NONE)
+        {
+            K=Sea.P.Num();
+            Sea.Vertex(Point(I,J,Level),V::UpVector,
+              FPaint(0xffffff,FMath::SmoothStep(-15.,575.,Sand),FMath::Clamp(Sand/184.,0.,1.)));
+        }
+        return K;
+    };
+    // The next row begins with the same depth samples. Keep one
+    // scanline to avoid surveying each snow bank and cove twice.
+    double Row[Steps+1];
+    for(int I=0;I<=Steps;++I)Row[I]=Depth(I,0);
+    for(int J=0;J<Steps;++J)
+    {
+        double A=Row[0],C0=Depth(0,J+1);
+        Row[0]=C0;
+        for(int I=0;I<Steps;++I)
+        {
+            const double B=Row[I+1],D=Depth(I+1,J+1);
+            Row[I+1]=D;
+            if(FMath::Max(FMath::Max(A,B),FMath::Max(C0,D))>-380.)
+            {
+                int I0=Wave(I,J,A),I1=Wave(I+1,J,B),I2=Wave(I,J+1,C0),I3=Wave(I+1,J+1,D);
+                Sea.Tri(I0,I3,I2);Sea.Tri(I0,I1,I3);
+            }
+            A=B;C0=D;
+        }
+    }
+    // Keep even the farthest water corner on the fogged side of the sky cutoff.
+    constexpr double Far=1280000.;
+    const FPaint Deep(0xffffff,1.,1.);
+    for(int S:{-1,1})
+    {
+        Sea.Quad(V(Half*S,-Far,Level),V(Far*S,-Far,Level),V(Far*S,Far,Level),V(Half*S,Far,Level),Deep);
+        Sea.Quad(V(-Half,Half*S,Level),V(Half,Half*S,Level),V(Half,Far*S,Level),V(-Half,Far*S,Level),Deep);
+    }
+}
+
+void ShoalArt::Horizon(USceneComponent* Parent,bool Bay,float Turn,float Level,float Exposure,FReefMesh* Surveyed)
 {
     auto Apply=[=](FReefMesh& Model,const TCHAR* Name,float Bright,float Blur)
     {
@@ -26,85 +83,33 @@ void ShoalArt::Horizon(USceneComponent* Parent,bool Bay,float Turn,float Level,f
             if(Blur>0)Style->SetScalarParameterValue(TEXT("Blur"),Blur);
         }
     };
-    FReefMesh Dome,Sea;
+    FReefMesh Dome,Local;
+    FReefMesh& Sea=Surveyed?*Surveyed:Local;
     constexpr double Limit=2470000.;
     Dome.Lathe(V::ZeroVector,-190000.,Limit,Limit,Limit,FPaint(0xFFFFFF),36);
     Dome.Lathe(V::ZeroVector,Limit,Limit,Limit,0,FPaint(0xFFFFFF),36);
     Apply(Dome,TEXT("Sunset"),1.04f,Bay?1.47f:0.f);
-    const int N=Bay?72:560;
-    auto Shelf=[&](double R)
+    if(!Bay)
     {
-        int K=Sea.P.Num();
-        for(int J=0;J<N;++J)
-        {
-            const double T=J*UE_DOUBLE_TWO_PI/N;
-            const V P=V(cos(T)*R,sin(T)*R,Level);
-            double Clearance=R<8120.?0.:R>14200.?510.:-ANightIsland::Height(P.X,P.Y);
-            float D=FMath::SmoothStep(-15.,437.,Clearance+FMath::Max(0.,R-12200.)*.127);
-            float Shore=FMath::Clamp(Clearance/184.,0.,1.);
-            if(Bay){D=FMath::SmoothStep(1600.,23000.,R);Shore=1;}
-            Sea.Vertex(P,V::UpVector,FPaint(0xFFFFFF,D,Shore));
-            if(K)
-            {
-                const int A=K+J,B=K+(J+1)%N;
-                Sea.Tri(A-N,B,A);
-                if(K>N)Sea.Tri(A-N,B-N,B);
-            }
-        }
-    };
-    if(Bay)
-    {
-        for(double Radius:{0.,1600.,4800.,17400.,24600.,44400.,79300.,124800.,221300.,614000.,1901000.})
-            Shelf(Radius);
+        if(Sea.P.IsEmpty())Ocean(Sea,Level);
     }
     else
     {
-        // Keep water levels continuous from inland coves to the outer reef.
-        // Search the resident height grid. Only cells that touch the ocean
-        // need triangles, with an extra margin along the shallow edges.
-        constexpr int Steps=512;
-        constexpr double Half=192000.;
-        constexpr double Pitch=2.*Half/Steps;
-        TArray<int> Ids;
-        Ids.Init(INDEX_NONE,(Steps+1)*(Steps+1));
-        auto Point=[&](int I,int J,double Z){return V(I*Pitch-Half,J*Pitch-Half,Z);};
-        auto Depth=[&](int I,int J)
+        constexpr int N=72;
+        for(double R:{0.,1600.,4800.,17400.,24600.,44400.,79300.,124800.,221300.,614000.,1901000.})
         {
-            V Pos=Point(I,J,0.);
-            return -ANightIsland::Height(Pos.X,Pos.Y);
-        };
-        auto Wave=[&](int I,int J,double Sand)
-        {
-            int& K=Ids[I+J*(Steps+1)];
-            if(K==INDEX_NONE)
+            const int K=Sea.P.Num();
+            for(int J=0;J<N;++J)
             {
-                K=Sea.P.Num();
-                Sea.Vertex(Point(I,J,Level),V::UpVector,
-                  FPaint(0xffffff,FMath::SmoothStep(-15.,575.,Sand),FMath::Clamp(Sand/184.,0.,1.)));
-            }
-            return K;
-        };
-        for(int J=0;J<Steps;++J)
-        {
-            double A=Depth(0,J),C0=Depth(0,J+1);
-            for(int I=0;I<Steps;++I)
-            {
-                const double B=Depth(I+1,J),D=Depth(I+1,J+1);
-                if(FMath::Max(FMath::Max(A,B),FMath::Max(C0,D))>-380.)
+                const double T=J*UE_DOUBLE_TWO_PI/N;
+                Sea.Vertex(V(cos(T)*R,sin(T)*R,Level),V::UpVector,FPaint(0xFFFFFF,FMath::SmoothStep(1600.,23000.,R),1.f));
+                if(K)
                 {
-                    int I0=Wave(I,J,A),I1=Wave(I+1,J,B),I2=Wave(I,J+1,C0),I3=Wave(I+1,J+1,D);
-                    Sea.Tri(I0,I3,I2);Sea.Tri(I0,I1,I3);
+                    const int A=K+J,B=K+(J+1)%N;
+                    Sea.Tri(A-N,B,A);
+                    if(K>N)Sea.Tri(A-N,B-N,B);
                 }
-                A=B;C0=D;
             }
-        }
-        // Keep even the farthest water corner on the fogged side of the sky cutoff.
-        constexpr double Far=1280000.;
-        const FPaint Deep(0xffffff,1.,1.);
-        for(int S:{-1,1})
-        {
-            Sea.Quad(V(Half*S,-Far,Level),V(Far*S,-Far,Level),V(Far*S,Far,Level),V(Half*S,Far,Level),Deep);
-            Sea.Quad(V(-Half,Half*S,Level),V(Half,Half*S,Level),V(Half,Far*S,Level),V(-Half,Far*S,Level),Deep);
         }
     }
     Apply(Sea,TEXT("Lagoon"),Bay?.55f:1.025f,0.f);

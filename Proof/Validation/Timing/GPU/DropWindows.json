@@ -1,0 +1,316 @@
+[
+  {
+    "window": "drop",
+    "phase": 3,
+    "interval_s": [
+      0.0,
+      17.5
+    ],
+    "before": {
+      "run": "tn079xgw1a",
+      "setup": {
+        "width": 2100,
+        "height": 900,
+        "quality": 0,
+        "exercise": "skipper",
+        "hz": 60,
+        "glide_district": 3,
+        "route_sha256": "6cfb0302133c156c1ab41224dfe3e8d1a5878c8f4d6b61228b2d2fd6b5b859b7",
+        "renderer": "dxvk"
+      },
+      "seed": 8179,
+      "timing_sha256": "f9a8b4a8e3fc16c1a10bcfbf70d2c64a527f4b923eea94a1160cc49299ec8f86",
+      "seconds": 13.804,
+      "frames": 1050,
+      "fps": 76.064,
+      "p50_ms": 12.727,
+      "p95_ms": 17.109,
+      "p99_ms": 21.069,
+      "peak_ms": 99.707,
+      "over_17_ms": 54,
+      "over_25_ms": 3,
+      "over_50_ms": 2,
+      "over_100_ms": 0,
+      "over_250_ms": 0,
+      "game_p95_ms": 15.524,
+      "render_p95_ms": 14.185,
+      "rhi_p95_ms": 8.529,
+      "gpu_p95_ms": 15.776,
+      "wait_p95_ms": 4.172,
+      "long_frames": [
+        {
+          "tick": 41,
+          "wall_ms": 15209.544,
+          "duration_ms": 25.352
+        },
+        {
+          "tick": 869,
+          "wall_ms": 25919.881,
+          "duration_ms": 76.042
+        },
+        {
+          "tick": 965,
+          "wall_ms": 27147.071,
+          "duration_ms": 99.707
+        }
+      ],
+      "peak_tick": 965,
+      "game_peak_ms": 75.477,
+      "private_buffers": true
+    },
+    "after": {
+      "run": "tn079xgw1b",
+      "setup": {
+        "width": 2100,
+        "height": 900,
+        "quality": 0,
+        "exercise": "skipper",
+        "hz": 60,
+        "glide_district": 3,
+        "route_sha256": "6cfb0302133c156c1ab41224dfe3e8d1a5878c8f4d6b61228b2d2fd6b5b859b7",
+        "renderer": "dxvk"
+      },
+      "seed": 8179,
+      "timing_sha256": "46f1369928f4022ea6b2bb02696572949ac67a3d6aa696fdd19ef4a28b9b3c21",
+      "seconds": 12.975,
+      "frames": 1050,
+      "fps": 80.924,
+      "p50_ms": 11.836,
+      "p95_ms": 16.797,
+      "p99_ms": 20.475,
+      "peak_ms": 101.893,
+      "over_17_ms": 50,
+      "over_25_ms": 2,
+      "over_50_ms": 2,
+      "over_100_ms": 1,
+      "over_250_ms": 0,
+      "game_p95_ms": 15.172,
+      "render_p95_ms": 12.971,
+      "rhi_p95_ms": 7.604,
+      "gpu_p95_ms": 14.05,
+      "wait_p95_ms": 3.329,
+      "long_frames": [
+        {
+          "tick": 915,
+          "wall_ms": 25978.041,
+          "duration_ms": 63.231
+        },
+        {
+          "tick": 965,
+          "wall_ms": 26630.302,
+          "duration_ms": 101.893
+        }
+      ],
+      "peak_tick": 965,
+      "game_peak_ms": 63.492,
+      "private_buffers": false
+    },
+    "peak_saved_ms": -2.186
+  },
+  {
+    "window": "drop",
+    "phase": 3,
+    "interval_s": [
+      0.0,
+      17.5
+    ],
+    "before": {
+      "run": "tn079xgw2a",
+      "setup": {
+        "width": 2100,
+        "height": 900,
+        "quality": 0,
+        "exercise": "skipper",
+        "hz": 60,
+        "glide_district": 3,
+        "route_sha256": "6cfb0302133c156c1ab41224dfe3e8d1a5878c8f4d6b61228b2d2fd6b5b859b7",
+        "renderer": "dxvk"
+      },
+      "seed": 3917,
+      "timing_sha256": "a869078bb730fe4112241d09154567d595f96cb32d2e61decd661b4169d7234e",
+      "seconds": 13.985,
+      "frames": 1050,
+      "fps": 75.081,
+      "p50_ms": 12.963,
+      "p95_ms": 15.966,
+      "p99_ms": 20.886,
+      "peak_ms": 98.478,
+      "over_17_ms": 48,
+      "over_25_ms": 2,
+      "over_50_ms": 2,
+      "over_100_ms": 0,
+      "over_250_ms": 0,
+      "game_p95_ms": 15.411,
+      "render_p95_ms": 14.16,
+      "rhi_p95_ms": 8.518,
+      "gpu_p95_ms": 16.843,
+      "wait_p95_ms": 4.32,
+      "long_frames": [
+        {
+          "tick": 885,
+          "wall_ms": 25996.687,
+          "duration_ms": 72.613
+        },
+        {
+          "tick": 965,
+          "wall_ms": 27051.86,
+          "duration_ms": 98.478
+        }
+      ],
+      "peak_tick": 965,
+      "game_peak_ms": 71.519,
+      "private_buffers": true
+    },
+    "after": {
+      "run": "tn079xgw2b",
+      "setup": {
+        "width": 2100,
+        "height": 900,
+        "quality": 0,
+        "exercise": "skipper",
+        "hz": 60,
+        "glide_district": 3,
+        "route_sha256": "6cfb0302133c156c1ab41224dfe3e8d1a5878c8f4d6b61228b2d2fd6b5b859b7",
+        "renderer": "dxvk"
+      },
+      "seed": 3917,
+      "timing_sha256": "520d85c964289c6c5e693be05bdb3ddb9d45dbfaa542527b8ced4c2898b087b0",
+      "seconds": 13.233,
+      "frames": 1050,
+      "fps": 79.349,
+      "p50_ms": 12.185,
+      "p95_ms": 16.035,
+      "p99_ms": 20.877,
+      "peak_ms": 98.817,
+      "over_17_ms": 48,
+      "over_25_ms": 2,
+      "over_50_ms": 2,
+      "over_100_ms": 0,
+      "over_250_ms": 0,
+      "game_p95_ms": 15.119,
+      "render_p95_ms": 13.441,
+      "rhi_p95_ms": 7.79,
+      "gpu_p95_ms": 14.737,
+      "wait_p95_ms": 3.721,
+      "long_frames": [
+        {
+          "tick": 951,
+          "wall_ms": 25898.331,
+          "duration_ms": 65.745
+        },
+        {
+          "tick": 965,
+          "wall_ms": 26153.038,
+          "duration_ms": 98.817
+        }
+      ],
+      "peak_tick": 965,
+      "game_peak_ms": 65.366,
+      "private_buffers": false
+    },
+    "peak_saved_ms": -0.339
+  },
+  {
+    "window": "drop",
+    "phase": 3,
+    "interval_s": [
+      0.0,
+      17.5
+    ],
+    "before": {
+      "run": "tn079xgw3a",
+      "setup": {
+        "width": 2100,
+        "height": 900,
+        "quality": 0,
+        "exercise": "skipper",
+        "hz": 60,
+        "glide_district": 3,
+        "route_sha256": "6cfb0302133c156c1ab41224dfe3e8d1a5878c8f4d6b61228b2d2fd6b5b859b7",
+        "renderer": "dxvk"
+      },
+      "seed": 7025,
+      "timing_sha256": "7bbf0cec0293f84e6803f81dd25ce84c566f09cc04068cf8092e893b5d519f25",
+      "seconds": 13.944,
+      "frames": 1050,
+      "fps": 75.301,
+      "p50_ms": 12.984,
+      "p95_ms": 15.591,
+      "p99_ms": 20.73,
+      "peak_ms": 98.991,
+      "over_17_ms": 39,
+      "over_25_ms": 2,
+      "over_50_ms": 2,
+      "over_100_ms": 0,
+      "over_250_ms": 0,
+      "game_p95_ms": 14.84,
+      "render_p95_ms": 14.425,
+      "rhi_p95_ms": 8.327,
+      "gpu_p95_ms": 15.482,
+      "wait_p95_ms": 4.472,
+      "long_frames": [
+        {
+          "tick": 856,
+          "wall_ms": 25971.366,
+          "duration_ms": 73.883
+        },
+        {
+          "tick": 965,
+          "wall_ms": 27371.581,
+          "duration_ms": 98.991
+        }
+      ],
+      "peak_tick": 965,
+      "game_peak_ms": 74.061,
+      "private_buffers": true
+    },
+    "after": {
+      "run": "tn079xgw3b",
+      "setup": {
+        "width": 2100,
+        "height": 900,
+        "quality": 0,
+        "exercise": "skipper",
+        "hz": 60,
+        "glide_district": 3,
+        "route_sha256": "6cfb0302133c156c1ab41224dfe3e8d1a5878c8f4d6b61228b2d2fd6b5b859b7",
+        "renderer": "dxvk"
+      },
+      "seed": 7025,
+      "timing_sha256": "ebff56377736b7fec4375328626cb0927f517d87a794693067cb456d0c163a84",
+      "seconds": 13.258,
+      "frames": 1050,
+      "fps": 79.195,
+      "p50_ms": 12.249,
+      "p95_ms": 15.2,
+      "p99_ms": 20.299,
+      "peak_ms": 99.195,
+      "over_17_ms": 39,
+      "over_25_ms": 2,
+      "over_50_ms": 2,
+      "over_100_ms": 0,
+      "over_250_ms": 0,
+      "game_p95_ms": 14.723,
+      "render_p95_ms": 13.659,
+      "rhi_p95_ms": 7.615,
+      "gpu_p95_ms": 15.963,
+      "wait_p95_ms": 4.145,
+      "long_frames": [
+        {
+          "tick": 894,
+          "wall_ms": 25996.02,
+          "duration_ms": 75.405
+        },
+        {
+          "tick": 965,
+          "wall_ms": 26886.087,
+          "duration_ms": 99.195
+        }
+      ],
+      "peak_tick": 965,
+      "game_peak_ms": 23.289,
+      "private_buffers": false
+    },
+    "peak_saved_ms": -0.204
+  }
+]

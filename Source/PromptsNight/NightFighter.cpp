@@ -240,7 +240,7 @@ bool ANightFighter::CanBurst() const
 float ANightFighter::Speed() const
 {
     if(Place!=0)return 0;
-    if(Downed)return 84.f;
+    if(Downed)return CrawlSpeed;
     if(Gliding)return 1520;
     if(SlideProgress()>=0)return 930;
     if(bIsCrouched)return CrouchSpeed;
@@ -570,7 +570,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
     if(Bot && Now()<TakeUntil)++RoomItems;
 #endif
     const int K=Item->Kind;
-    bool Legendary=false;
+    bool Announced=false;
     FString Notice=TEXT("+  ")+ItemName(K,Item->Cargo.Variant);
     if(K==Tonic)Tonics++;
     else if(K==Armor)Shield=FMath::Min(100,Shield+50);
@@ -586,12 +586,12 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
     else
     {
         auto& Slot=Gear[K];
-        const auto& Stats=NightRules::Gun(K,Item->Cargo.Variant);
         const int Tier=Slot.AfterPickup(Item->Cargo.Tier,Item->Cargo.Variant);
+        const auto Stats=RankedGun(K,Tier,Item->Cargo.Variant);
         const bool New=!Slot.Equipped;
-        Legendary=Tier==MaxTier && (New || Slot.Tier<MaxTier);
+        const int PreviousTier=New?0:Slot.Tier;
         const bool Salvaged=Item->Cargo.Recovered();
-        const int Rounds=Salvaged?(New?Item->Cargo.Reserve:Item->Cargo.Rounds()):Stats.Supply;
+        int Rounds=Salvaged?(New?Item->Cargo.Reserve:Item->Cargo.Rounds()):Stats.Supply;
         if(New)
         {
             const bool FirstWeapon=!Gear.IsValidIndex(Gun) || !Gear[Gun].Equipped;
@@ -602,7 +602,6 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
             Slot.Equipped=true;
             Slot.Variant=Item->Cargo.Variant;
             Slot.Loaded=Salvaged?Item->Cargo.Loaded:Stats.Magazine;
-            if(Tier>0)Notice=FString::Printf(TEXT("+  %s %s"),Rarity(Tier),Stats.Name);
             if(Trade)
             {
                 Gun=K;
@@ -619,18 +618,28 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
         }
         else if(Slot.Tier<MaxTier)
         {
-            Notice=FString::Printf(TEXT("%s upgraded to %s"),Stats.Name,Rarity(Tier));
+            // Only the new magazine space may be filled by a duplicate.
+            // A depleted player drop cannot mint ammunition or skip a reload.
+            const int Added=Stats.Magazine-RankedGun(K,PreviousTier,Slot.Variant).Magazine;
+            const int Fill=FMath::Clamp(Rounds,0,Added);
+            Slot.Loaded+=Fill;
+            Rounds-=Fill;
         }
         else Notice=FString::Printf(TEXT("+  %s ammo"),Stats.Name);
         Slot.Tier=uint8(Tier);
         Slot.Spare=FMath::Min(Stats.Supply*4,Slot.Spare+Rounds);
+        if(Pilot && Tier>PreviousTier)
+        {
+            Pilot->ClientUpgrade(uint8(K),Slot.Variant,uint8(PreviousTier),Slot.Tier,New);
+            Announced=true;
+        }
     }
 #if !UE_BUILD_SHIPPING
     if(FParse::Param(FCommandLine::Get(),TEXT("NightAuditLoot")))
         UE_LOG(LogTemp,Display,TEXT("Loot collected %s %d %d %d %d %d"),*Item->GetName(),K,
             int(Item->Cargo.Tier),int(Item->Cargo.Loaded),int(Item->Cargo.Reserve),int(Item->InFlight()));
 #endif
-    if(Pilot)Pilot->ClientPickup(Notice,Legendary);
+    if(Pilot && !Announced)Pilot->ClientPickup(Notice,false);
     if(auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>())Mode->Items.RemoveSingleSwap(Item);
     Item->Destroy();
     ForceNetUpdate();
@@ -1034,7 +1043,7 @@ void ANightFighter::Animate(float Dt)
     const float FinishTime=Place>0?DownTime():-1.f;
     const float Descent=Place>0?FallSeconds():0.f;
     const float Drop=Place>0?FallShift(FinishTime):0.f;
-    if(!Place && !Gliding)
+    if(!Place && !Gliding && !Downed)
     {
         D.Skid=SlideProgress();
         D.Climb=PullPose();
@@ -1163,7 +1172,8 @@ void ANightFighter::Animate(float Dt)
         D.Displacement.Reset();
         if(Ride)D.Velocity=FVector3f::ZeroVector;
     }
-    if(Downed)D.AimPitch=-30.f;
+    D.Knocked=Downed && !Place;
+    if(D.Knocked)D.AimPitch=-30.f;
     D.Mallet=!Place && !HandsBusy() && (Mallet || D.Swing>=0.f);
     D.Stroke=FMath::Max(0,int(Stroke)-1);
     if(D.Mallet)

@@ -21,17 +21,19 @@ Each model has a distinct close report. The mix blends into an outdoor tail from
 
 In a development build, choose **Motion Lab → Gear**, select a gun, then choose a finish. You can try every tier on an available character and compare two versions of a skin at the same time. The preview follows the slide, magazine and barrel during playback. It never grants a weapon in a match.
 
-A first pickup retains the weapon's tier. For duplicates, the server takes the higher tier and raises it one step, up to Legendary. For example, an Uncommon Sunstreak and a Rare Sunstreak make an Epic Sunstreak in either order. The existing loaded magazine stays in place. Recovered rounds go into reserve up to its capacity. A duplicate from a chest adds the normal class ammo supply.
+A first pickup keeps its tier. An exact duplicate raises the higher of the two tiers by one step, up to Legendary. An Uncommon Sunstreak and a Rare Sunstreak make an Epic Sunstreak in either order. You get every part up to the new tier. The pickup card names your new parts and shows their effects, even if you jump several tiers.
 
-The server applies these changes to the base weapon stats before accounting for distance and the part of the body hit.
+Each tier adds 8% of the Common model’s damage. A Legendary weapon deals 132% of base damage before distance and hit location. The other benefits depend on the gun.
 
-| Rarity | Damage | Reload time | Spread |
-| --- | ---: | ---: | ---: |
-| Common | 100% | 100% | 100% |
-| Uncommon | 108% | 95% | 96% |
-| Rare | 116% | 90% | 92% |
-| Epic | 124% | 85% | 88% |
-| Legendary | 132% | 80% | 84% |
+| Weapon | Uncommon | Rare | Epic | Legendary |
+| --- | --- | --- | --- | --- |
+| Pistol | 18% less reload time | Red dot, 25% more zoom | Extended magazine | 30% less spread |
+| SMG | Drum magazine | 22% less spread | Reflex sight, 20% more zoom | 28% less reload time |
+| Rifle | 18% less spread | Prism scope, 40% more zoom | Extended magazine | 35% more full-damage range |
+| Shotgun | 20% less reload time | 20% less spread | 16% less time between shots | 40% more full-damage range |
+| Sniper | 18% less reload time | Rangefinder | 25% more full-damage range | 30% more zoom |
+
+The extended magazines add 4 rounds to Saltpop, 2 to Gavel and 6 to Kestrel. Mako, Needle and Reefcat gain 8, 10 and 6 respectively. Sunstreak, Horizon and Tempest gain 6, 3 and 10. Existing rounds stay in the magazine. The extra space fills from the incoming supply, and any remainder goes into reserve up to its limit. A recovered empty weapon adds no ammunition.
 
 [Try a Legendary rifle on Sumi](../Proof/Balance.html#sumi/rifle/legendary) or [a Common rifle on the same target](../Proof/Balance.html#sumi/rifle/common). Change the gun, tier or either target area to see the result. Damage includes all connecting pellets before rounding. [Try a shot](../Proof/Impact.html) to place the crosshair yourself. **Blue** is body, **yellow** is critical. Use the two sliders to test proportions beyond the current cast. The Motion Lab in the game also shows the masks. Press **H** and point at the model to inspect a hit.
 

@@ -98,16 +98,32 @@ void ANightEvent::Relief(Reef::FReefMesh& Mesh)
     Panel.Bedrock=Kind==ENightEvent::Cavern;
     Panel.Type=Kind==ENightEvent::Bridge?ENightPart::Timber:ENightPart::Masonry;
     Panel.Paint=MakeUnique<Reef::FReefMesh>(MoveTemp(Mesh));
+    // A replicated site that first becomes relevant during a match
+    // still draws immediately. Only stage work behind the loading screen.
+    auto* State=GetWorld()->GetGameState<ANightState>();
+#if !UE_BUILD_SHIPPING
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightSingleFormation")))State=nullptr;
+#endif
+    if(State && State->Phase==ENightPhase::Countdown && State->LaunchAt<=0)
+    {
+        State->QueueSurface(*this,MoveTemp(Panel));
+        return;
+    }
+    auto* ReliefMesh=NewReliefMesh();
+    Panel.Paint->Section(ReliefMesh,0,TEXT("Masonry"));
+    ReliefMesh->Engrave(Panel);
+    ReliefMesh->RegisterComponent();
+}
+UNightFacade* ANightEvent::NewReliefMesh()
+{
     auto* ReliefMesh=NewObject<UNightFacade>(this,NAME_None,RF_Transient);
     ReliefMesh->SetupAttachment(RootComponent);
     ReliefMesh->SetMobility(EComponentMobility::Movable);
     ReliefMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     ReliefMesh->SetGenerateOverlapEvents(false);
     ReliefMesh->SetCanEverAffectNavigation(false);
-    Panel.Paint->Section(ReliefMesh,0,TEXT("Masonry"));
-    ReliefMesh->Engrave(Panel);
     ReliefMesh->SetCullDistance(Kind==ENightEvent::Cavern?115000.f:65400.f);
-    ReliefMesh->RegisterComponent();
+    return ReliefMesh;
 }
 void ANightEvent::Stow(ANightMode& Host,FVector Pad,bool Attach)
 {
@@ -127,14 +143,26 @@ void ANightEvent::Stow(ANightMode& Host,FVector Pad,bool Attach)
 void ANightEvent::BeginPlay()
 {
     Super::BeginPlay();
+    // Replication can deliver every train car, station and cave in one
+    // packet burst. Give a loading client the same staged work as the host.
+    // Objects discovered in play still need their collision immediately.
+    if(!HasAuthority() && LocalArt())
+    {
+        auto* State=GetWorld()->GetGameState<ANightState>();
+#if !UE_BUILD_SHIPPING
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightImmediateSites")))State=nullptr;
+#endif
+        if(State && State->Phase==ENightPhase::Countdown && State->LaunchAt<=0)
+        {
+            State->QueueSite(*this);
+            return;
+        }
+    }
     Fit();
-    Assembled=true;
-    if(Wrecked() || Kind==EEventKind::Door)Changed();
-    if(Kind==EEventKind::Garage)SetActorTickInterval(.125f);
-    else if(!Mobile() && Kind!=EEventKind::Airdrop && Kind!=EEventKind::Door)SetActorTickEnabled(false);
 }
 void ANightEvent::Fit()
 {
+    if(Assembled)return;
     switch(Kind)
     {
         case EEventKind::Coach: Coach(); break;
@@ -144,11 +172,16 @@ void ANightEvent::Fit()
         case EEventKind::Cavern: Cave(); break;
         default: Streets();
     }
+    Assembled=true;
+    if(Wrecked() || Kind==EEventKind::Door)Changed();
+    if(Kind==EEventKind::Garage)SetActorTickInterval(.125f);
+    else if(!Mobile() && Kind!=EEventKind::Airdrop && Kind!=EEventKind::Door)SetActorTickEnabled(false);
 }
 void ANightEvent::Tick(float Dt)
 {
     NIGHT_TIMED_SCOPE(Events);
     Super::Tick(Dt);
+    if(!Assembled)return;
     const auto* State=GetWorld()->GetGameState<ANightState>();
     if(!State || !State->OnIsland() || State->Phase==ENightPhase::Results)return;
     const float T=State->Phase==ENightPhase::Battle?FMath::Max(0.,State->GetServerWorldTimeSeconds()-State->BattleStart):0.;
@@ -184,16 +217,6 @@ void ANightEvent::Move(float Dt,float Clock)
         auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();
         if(Host)NightBots::Escort(*Host,GetActorLocation(),GetActorForwardVector(),!Active && Clock<410.f);
     }
-}
-void NightEvents::Place(ANightMode& Host)
-{
-    NightExcursion::Railroad(Host);
-    FRandomStream Cargo(Host.Match->Seed^0x521597);
-    NightExcursion::Caravan(Host,Cargo);
-    NightExcursion::Towns(Host);
-    NightExcursion::Caverns(Host);
-    // Test landing sites against the final island, including cavern roofs.
-    NightExcursion::Airdrops(Host,Cargo);
 }
 void NightEvents::Clear(UWorld* World)
 {

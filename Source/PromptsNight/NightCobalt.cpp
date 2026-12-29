@@ -57,7 +57,7 @@ constexpr FBatch Firings[]={
     {0xf7c7a2,0xfff0dc,0xc96f4e,0xf0c3a0,0x2a72f2,0x2146bd,0x36cdb6,0xff6c50,0xffc445,0xff6aa2},
     {0xfff1da,0xffdfae,0xcb8b66,0xf2cfa4,0x2650da,0x1d309e,0x2aa9dc,0x8c5ce4,0xff9b3c,0xc14fda}};
 const Tone Cedar(0x9c5a42,.82f),Plum(0x5a3244,.78f),Soot(0x35202e,.92f),Terra(0xc96f45,.88f,0.f,.05f),Slip(0xead9bf,.9f,0.f,.08f);
-const Tone Brass(0xffb84f,.34f,.5f,.14f),Amber(0xffb54c,.31f,.2f,.66f),Ember(0xff5a1f,.6f,0.f,1.5f),Flame(0xffc24a,.6f,0.f,2.4f);
+const Tone Brass(0xffb84f,.34f,.5f,.14f),Amber(0xffb54c,.31f,.2f,.66f),Ember(0xff5a1f,.6f,0.f,1.5f);
 const Tone Linen(0xfff1d6,.92f,0.f,.11f),Frond(0x3f9a63,.8f,0.f,.05f),Sprig(0x93c45c,.8f,0.f,.06f),Citrus(0xff8a2a,.55f,0.f,.16f);
 
 // The skin of the kiln by radius and height. Its panels part at rows 2, 6 and 10. The rows
@@ -1025,29 +1025,6 @@ struct FPottery
         for(const double S:{-1.,1.})Jamb(Id,F,S,Half,11,Sill,Spring);
         Trim(Id,F,V(-1,-Half-16.,Sill-8.),V(11,Half+16.,Sill),Pale);
     }
-    // A tongue of fire. It swells over its root, sways to one side and back, and comes to a
-    // point. It is wide and thin, so that it fits into a shallow hollow.
-    void Tongue(int Id,const FSide& F,V Root,double Half,double Tall,double Sway)
-    {
-        static constexpr double Rows[][2]={{.02,.72},{.24,1.},{.52,.74},{.78,.36}};
-        constexpr int Sides=5;
-        auto& Mesh=Kit.Art(Id);
-        const FQuat Pose=Kit.Turn(F.Turn);
-        const int Base=Mesh.P.Num();
-        auto Put=[&](double Rise,V Off,V Normal)
-        {
-            const V Spot=Root+V(0.,Sway*Half*sin(4.4*Rise),Rise*Tall)+Off;
-            Mesh.Vertex(Kit.At(F(Spot)),Pose.RotateVector(Normal),Blend(Flame,Ember,.85*Rise*Rise));
-        };
-        Put(0.,V::ZeroVector,-V::UpVector);
-        for(const auto& Row:Rows)for(int K=0;K<Sides;++K)
-        {
-            const double C=cos(K*Whole/Sides),S=sin(K*Whole/Sides);
-            Put(Row[0],V(.4*C,S,0.)*(Row[1]*Half),V(C,.4*S,.3).GetSafeNormal());
-        }
-        Put(1.,V::ZeroVector,V::UpVector);
-        Stitch(Mesh,Base,int(UE_ARRAY_COUNT(Rows)),Sides);
-    }
     // A slab along the foot of a wall, as far out as Nose, with a rounded front edge.
     void Hearth(int Id,const FSide& F,double S0,double S1,double Nose,double Low,double Top,Tone Paint)
     {
@@ -1088,7 +1065,7 @@ struct FPottery
     {
         if(!Ornate)return;
         const double Half=B.Half,Spring=B.Spring,Rise=B.Rise;
-        Hollow(Id,F,0,B,Soot,Ember);
+        Hollow(Id,F,0,B,Soot,Blend(Soot,Ember,.28));
         // Where each coal lies, across and into the mouth, its size, and how hot it is.
         static constexpr double Coals[][4]={{-.64,.5,.2,.55},{-.22,.42,.24,1.},{.24,.56,.22,.8},{.64,.44,.19,.65}};
         for(const auto& C:Coals)
@@ -1096,8 +1073,9 @@ struct FPottery
             const double R=C[2]*Half;
             Ball(Id,F(-C[1]*B.Depth,C[0]*Half,B.Sill+.35*R),F.Turn.RotateVector(V(.6,1.,.7)*R).GetAbs(),Blend(Soot,Ember,C[3]),6);
         }
-        Tongue(Id,F,V(-.5*B.Depth,0.,B.Sill+2.),.36*Half,.62*Spring+.8*Rise-7.,.34);
-        for(const double S:{-1.,1.})Tongue(Id,F,V(-.58*B.Depth,.43*S*Half,B.Sill+2.),.28*Half,.4*Spring+.62*Rise-7.,-.4*S);
+        Kit.Ignite(Id,Kit.At(F(-.46*B.Depth,0.,B.Sill)),.50*Half,.78*Spring+.96*Rise-7.);
+        for(const double S:{-1.,1.})
+            Kit.Ignite(Id,Kit.At(F(-.48*B.Depth,.48*S*Half,B.Sill)),.36*Half,.52*Spring+.72*Rise-7.);
         Ring(Id,F,Half,Spring,Rise,13);
         for(const double S:{-1.,1.})Jamb(Id,F,S,Half,13,0,Spring);
         const int N=Facets(Half);

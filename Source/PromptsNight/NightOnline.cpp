@@ -28,7 +28,7 @@ FString FNightReply::Error() const
 void UNightOnline::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    // Wire 5 starts at 0.7.7 with a different pawn layout and rescue RPCs.
+    // Wire 6 starts at 0.7.9 with tier-specific weapon stats and upgrade RPCs.
     // Keep Unreal's full engine and serializer compatibility checks.
     Collection.InitializeDependency<UNightBook>();
     Book=GetGameInstance()->GetSubsystem<UNightBook>();
@@ -466,7 +466,7 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
     if(System)Body->SetStringField(TEXT("match"),MatchId);
     const FString Expected=MatchId;
     // Older clients use distinct Unreal replication layouts.
-    Call(TEXT("/v1/party?game=1&wire=5&launch=")+LaunchId,Body,[this,Action,Expected](const FNightReply& R)
+    Call(TEXT("/v1/party?game=1&wire=6&launch=")+LaunchId,Body,[this,Action,Expected](const FNightReply& R)
     {
         Requesting=false;
         NextSocial=0.;

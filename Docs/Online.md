@@ -18,7 +18,7 @@ When the service offers a former trial as an opponent, the match reserves its id
 
 ## Multiplayer compatibility
 
-Version 0.7.7 starts `wire=5` for timed revives and recovery tokens. Versions 0.7.0 through 0.7.6 use `wire=4` for island events, new vehicles and skin history. The 0.6 client uses `wire=3` for the new car controls and projectile messages. Mac and Linux players on 0.5.0 and 0.5.1 share the earlier `wire=2` queue. All pools use the same accounts, friends and lockers. Matchmaking separates them in public and private queues. If your party has both versions, update everyone before queuing. An incompatible group gets an upgrade notice and keeps its draws.
+Version 0.7.9 uses `wire=6` for weapon upgrades and updated terrain collision. Versions 0.7.7 and 0.7.8 use `wire=5` for timed revives and recovery tokens. Versions 0.7.0 through 0.7.6 use `wire=4` for island events, new vehicles and skin history. The 0.6 client uses `wire=3` for the new car controls and projectile messages. Mac and Linux players on 0.5.0 and 0.5.1 share the earlier `wire=2` queue. All pools use the same accounts, friends and lockers. Matchmaking separates them in public and private queues. If your party has both versions, update everyone before queuing. An incompatible group gets an upgrade notice and keeps its draws.
 
 The Motion Lab tab and shortcut are available in local development builds. The production service grants access to a single configured account in the authenticated game profile. Set `PK_MOTION_LAB_ACCOUNT` to its stable ID in the private deployment settings. Omitting it disables public client access. This has no effect on Skin Studio, the free queue or rapid orders.
 
@@ -128,6 +128,7 @@ A successful sandbox checkout can still lead to real fal usage. One designated t
 
 | Scenario | Verified behavior |
 | --- | --- |
+| [Twelve 0.7.9 parties](../Proof/Validation/Online/Relay079.json) | Mac, Linux and Windows each hosted a four-player squad and a recovery drill. Every guest saw eight seconds on the map. The tests also cover a host or guest leaving early, an immediate return to the lobby, a host reloading the world and both final-duo tracks. |
 | [Two people](../Proof/Validation/Online/Duo.json) | One teammate fell before the final fight. Both received first place. |
 | [Party against an opponent](../Proof/Validation/Online/Match.json) | Four teammates shared markers and placement. The opponent only saw their own pin. |
 | [Two parties of four](../Proof/Validation/Online/Squads.json) | All eight people saw four party pins and synchronized their results. |
@@ -153,6 +154,10 @@ A successful sandbox checkout can still lead to real fal usage. One designated t
 
 The relay tests use isolated QA matchmaking pools, separate Unreal clients and scripted outcomes. They exercise the public HTTPS and WebSocket services. Both machines in the mixed-platform test were on the same local network. The relay still carried the gameplay traffic. The tests cover client agreement and leave server capacity and geographic latency for separate measurements.
 
+The 0.7.9 runs used protocol 6. Linux and Windows clients ran headless. Windows used Wine. During the four recovery drills the ambulance doors stayed obstructed. Each returning player appeared on a glider, both clients recorded one revive and one return, and the measured cooldown was 59.98 seconds. The eight-second clocks test when the map opens on the guest. They do not measure network latency.
+
+For a public summary of these checks, use `python3 -B Server/ops/relay_report.py TAG ... --out OUTPUT.json` with tags from the current checkout. Use full squads with `--report`, `--retire` or `--fast-return`. The exporter checks every log against its recorded digest, validates the party totals and copies only approved fields. Keep game logs and account fixtures private.
+
 To repeat the two-squad report test with fresh fixture tags, use `Server/ops/playtest.py` and a Development app. It compares the counters on every client and checks both captured results screens for a fully visible primary button. The first two clients render at 2100 × 900 and 1600 × 900.
 
 ```sh
@@ -166,6 +171,21 @@ For mixed-platform QA, point `STAGE` at the absolute path ending in `Saved/Devel
 .venv/bin/python Server/ops/playtest.py linux_guest01 --app "$app" --clients 2 --party 2 --medic --report --render 2 --wide --linux-stage "$STAGE" --linux-client 1
 .venv/bin/python Server/ops/playtest.py linux_leader01 --app "$app" --clients 2 --party 2 --medic --report --render 2 --wide --linux-stage "$STAGE" --linux-client 0
 ```
+
+To put three platforms in one private squad, use one index per remote build. The remaining clients run locally. Use separate CPU lists for the two headless clients.
+
+```sh
+.venv/bin/python Server/ops/playtest.py crew_mixed01 --app "$app" \
+  --clients 4 --party 4 --render 1 --report --wide \
+  --windows-stage "$WINDOWS_STAGE" --windows-client 1 --windows-cpus 12-15 \
+  --linux-stage "$LINUX_STAGE" --linux-client 2 --linux-cpus 8-11
+```
+
+For a separate frame-time run, add `--timing`. The test keeps the same match and result checks, skips screenshots, and checks the local log for all three match phases. A screenshot can block rendering for hundreds of milliseconds. Use `--timing --insights` only for a diagnostic run. Keep the resulting Unreal traces and raw logs private.
+
+For timing comparisons, `--travel reload` opens a fresh host map while keeping the packaged art. `--travel cold` also discards the art on the rendered Mac. The normal path starts a listen server in a fresh lobby after validating the reserved seat. A lobby that has hosted a previous round opens a new map. Guests always join the server map. On a rendered Mac guest, add `--immediate-sites` to compare a single burst of incoming scenery with the usual batches. Each run still goes through the relay. [Compare the host and guest traces](Performance.md#multiplayer).
+
+The Linux and Windows Development build scripts take an exclusive `flock` on the game directory. The remote test clients hold a shared lock for as long as they read the staged game. Exit 75 means the stage is busy. Finish the current run before retrying. On a builder with a standalone copy of `Tools/Windows/build.sh`, update that copy along with the relay helpers.
 
 The following tests run on a single Mac.
 

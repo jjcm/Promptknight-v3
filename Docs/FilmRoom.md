@@ -8,6 +8,9 @@ This index describes the full review archive on the development Mac. The 31 GB o
 
 | View | What to look for |
 | --- | --- |
+| [Down and revive](../Proof/DownAndRevive.mp4) | Follow eight different bodies through knockdown, movement and a full five-second assist. [Run the motion checks](SkinQA.md#full-crawl-and-revive). |
+| [Snow on the ground](../Proof/Drifts.html) | Compare the painted snow line with the raised drifts at the same viewpoints. |
+| [Frame pacing](../Proof/FramePacing.html) | Compare frame times for landing, driving and preparing the island. Inspect individual spikes in a real-time match. [Read how the tests work](Performance.md). |
 | [Six legs in motion](../Proof/Cricket.html) | Step through ten actions on two crickets, [inspect the five gun classes](../Proof/Cricket.html#weapons), [compare the sprint timing](../Proof/Cricket.html#sprint), or [compare 480p with 768p](../Proof/Cricket.html#puffer) on the same pufferfish. Adjust the batch size to see what each take costs. |
 | [Weapon finishes](../Proof/Combat/Sunstreak.png) | Compare one rifle at all five tiers. The [armory reel](../Proof/Combat/Armory.mp4) shows all five Legendary guns. |
 | [Damage and drops](../Docs/Combat.md#reading-hits-and-collecting-gear) | Try **Motion Lab → Acts → Elimination** to examine a skin in slow motion. Follow a [duel](../Proof/Combat/Duel.mp4) from the first shield hit to the pickup. Check how much ammo changed hands in a [solo round](../Proof/Combat/Solo.json) and a [network test](../Proof/Combat/Network.json). |

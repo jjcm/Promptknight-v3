@@ -760,12 +760,43 @@ struct FRide
     TArray<V> Snags;
 };
 
+// Replay the fixed viaduct plan independently of the spawned components.
+// The track is an immutable world feature, outside the breakable building
+// manifest. Downward probes must still hit its spans before the bedrock.
+namespace Viaduct
+{
+#include "NightViaduct.inl"
+static TArray<FNightBlock> Expected(const ANightIsland& Island)
+{
+    constexpr int N=UE_ARRAY_COUNT(Rail);
+    auto Node=[](int I)
+    {
+        const int K=I%UE_ARRAY_COUNT(Rail);
+        return V(Rail[K][0],Rail[K][1],Rail[K][2]);
+    };
+    TArray<FNightBlock> All=Island.Obstacles;
+    All.Reserve(All.Num()+N/2+2);
+    for(int I=0;I<N;I+=3)
+    {
+        const V A=Node(I),B=Node(FMath::Min(I+3,N));
+        const V Sector=B-A;
+        All.Add(FNightBlock{(A+B)*.5-V(0,0,45),V(.5*Sector.Size()+6,219,46),Sector.Rotation().Quaternion()});
+        if(I%6 || NightReach::Trail(V2(A))<795. || NightReach::Clearance(V2(A))<970.)continue;
+        const double Base=NightReach::Height(A.X,A.Y)-195.,Top=A.Z-100.;
+        const auto Turn=FRotator(0,(Node(I+1)-A).Rotation().Yaw,0);
+        All.Add(FNightBlock{V(A.X,A.Y,(Top+Base)*.5),V(84,102,(Top-Base)*.5),Turn.Quaternion()});
+    }
+    return All;
+}
+}
+
 struct FSurvey
 {
     UWorld* World;
     const ANightIsland& Land;
     const FCollisionQueryParams& Query;
     FReport& Report;
+    const TArray<FNightBlock> ExpectedBlocks;
     const FSolids Solids;
     const FGround Ground;
     double EyeUp,Sky=0.;
@@ -775,7 +806,8 @@ struct FSurvey
     FRegion Regions[8];
 
     FSurvey(UWorld* InWorld,const ANightIsland& Island,const ANightFighter& Runner,const FCollisionQueryParams& Filter,FReport& Out)
-        :World(InWorld),Land(Island),Query(Filter),Report(Out),Solids(Island.Obstacles),
+        :World(InWorld),Land(Island),Query(Filter),Report(Out),
+         ExpectedBlocks(Viaduct::Expected(Island)),Solids(ExpectedBlocks),
          Ground(Solids,Runner.GetCharacterMovement()->GetWalkableFloorZ()),
          EyeUp(Runner.AimOrigin().Z-Runner.GetActorLocation().Z+Tall*.5)
     {
@@ -824,7 +856,7 @@ struct FSurvey
     {
         TInlineComponentArray<UPrimitiveComponent*> Parts;
         Land.GetComponents(Parts);
-        TBitArray<> Matched(false,Land.Obstacles.Num());
+        TBitArray<> Matched(false,ExpectedBlocks.Num());
         int Strays=0,Partial=0,Missing=0,Merged=0,Batched=0;
         TOptional<V> Stray,Leak,Lost;
         for(auto* Part:Parts)
@@ -853,7 +885,7 @@ struct FSurvey
                         const int Panel=Land.Breakable(Hit);
                         Solids.Any(FSolids::Bucket(At.GetLocation()),[&](int I)
                         {
-                            const auto& Plan=Land.Obstacles[I];
+                            const auto& Plan=ExpectedBlocks[I];
                             if(Matched[I] || !Plan.Center.Equals(At.GetLocation(),.05) ||
                                !Plan.Extent.Equals(At.GetScale3D()*50.,.05) ||
                                Plan.Rotation.AngularDistance(At.GetRotation())>.003 ||
@@ -873,7 +905,7 @@ struct FSurvey
             if(const auto* Box=Cast<UBoxComponent>(Part))
                 Solids.Any(FSolids::Bucket(Box->GetComponentLocation()),[&](int I)
                 {
-                    const auto& Plan=Land.Obstacles[I];
+                    const auto& Plan=ExpectedBlocks[I];
                     if(Matched[I] || !Plan.Center.Equals(Box->GetComponentLocation(),.05) ||
                        !Plan.Extent.Equals(Box->GetScaledBoxExtent(),.05) ||
                        Plan.Rotation.AngularDistance(Box->GetComponentQuat())>.003)return false;
@@ -889,10 +921,10 @@ struct FSurvey
         for(int I=0;I<Matched.Num();++I)
         {
             if(Matched[I])continue;
-            const V Centre=Land.Obstacles[I].Center;
+            const V Centre=ExpectedBlocks[I].Center;
             if(World->OverlapBlockingTestByChannel(Centre,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeSphere(2.f),Query)){++Merged;continue;}
             if(++Missing<=5)UE_LOG(LogTemp,Warning,TEXT("Landscape block %d of panel %d has no collider at %.0f %.0f %.0f"),
-                I,Land.Obstacles[I].Panel,Centre.X,Centre.Y,Centre.Z);
+                I,ExpectedBlocks[I].Panel,Centre.X,Centre.Y,Centre.Z);
             Lost=Centre;
         }
         const FString Id=TEXT("island");
@@ -901,12 +933,12 @@ struct FSurvey
         Report.Note(TEXT("solids"),Id,TEXT("batched"),Batched,TEXT("boxes"));
         Report.Expect(Merged==0,TEXT("solids"),Id,TEXT("unmatched"),Merged,TEXT("boxes"),TEXT("0"),Lost);
         Report.Note(TEXT("solids"),Id,TEXT("partial_blocking"),Partial,TEXT("parts"),Leak);
-        Report.Note(TEXT("solids"),Id,TEXT("blocks"),Land.Obstacles.Num(),TEXT("boxes"));
+        Report.Note(TEXT("solids"),Id,TEXT("blocks"),ExpectedBlocks.Num(),TEXT("boxes"));
         Report.Note(TEXT("solids"),Id,TEXT("panels"),Land.Architecture.Panels.Num(),TEXT("panels"));
         Report.Note(TEXT("solids"),Id,TEXT("rooms"),Land.Architecture.Rooms.Num(),TEXT("chests"));
         Report.Note(TEXT("solids"),Id,TEXT("caches"),Land.Caches.Num(),TEXT("caches"));
         UE_LOG(LogTemp,Display,TEXT("Landscape solids. %d blocks, %d panels, %d rooms, %d caches, %d ground tiles. %d missing, %d unplanned"),
-            Land.Obstacles.Num(),Land.Architecture.Panels.Num(),Land.Architecture.Rooms.Num(),Land.Caches.Num(),Tiles.Num(),Missing,Strays);
+            ExpectedBlocks.Num(),Land.Architecture.Panels.Num(),Land.Architecture.Rooms.Num(),Land.Caches.Num(),Tiles.Num(),Missing,Strays);
     }
 
     // The ground the game cooked against the painted one, then every border
@@ -916,6 +948,9 @@ struct FSurvey
         struct FSheet
         {
             const FProcMeshSection* Mesh=nullptr;
+            UProceduralMeshComponent* Tile=nullptr;
+            TArray<V> Traces;
+            int PowderFaces=0;
             FTransform Pose;
             FBox Box;
             V Where=V::ZeroVector;
@@ -930,6 +965,7 @@ struct FSurvey
             if(!Mesh || !Mesh->bEnableCollision || Mesh->ProcVertexBuffer.IsEmpty())continue;
             FSheet& Sheet=Sheets.AddDefaulted_GetRef();
             Sheet.Mesh=Mesh;
+            Sheet.Tile=Tile;
             Sheet.Pose=Tile->GetComponentTransform();
             Sheet.Box=Mesh->SectionLocalBox.TransformBy(Sheet.Pose);
         }
@@ -949,8 +985,45 @@ struct FSurvey
                 Sheet.Points=FCrc::MemCrc32(&Vertex.Position,sizeof(V),Sheet.Points);
             }
             const auto& Faces=Sheet.Mesh->ProcIndexBuffer;
+            // At the vertices even the wrong diagonal can look perfect.
+            // Check every raised triangle at a point strictly inside it.
+            // Keep a spread of these for actual collision queries below.
+            const auto& Points=Sheet.Mesh->ProcVertexBuffer;
+            for(int I=0;I+2<Faces.Num();I+=3)
+            {
+                const auto& A=Points[Faces[I]];
+                const auto& B=Points[Faces[I+1]];
+                const auto& C=Points[Faces[I+2]];
+                if(FMath::Max3(A.UV0.X,B.UV0.X,C.UV0.X)<=0.)continue;
+                const V P=Sheet.Pose.TransformPosition((A.Position+B.Position+C.Position)/3.);
+                const double Error=FMath::Abs(P.Z-ANightIsland::Height(P.X,P.Y));
+                if(Error>Sheet.Worst){Sheet.Worst=Error;Sheet.Where=P;}
+                if((Sheet.PowderFaces++%23)==0)Sheet.Traces.Add(P);
+            }
             Sheet.Faces=FCrc::MemCrc32(Faces.GetData(),int32(Faces.Num()*sizeof(uint32)));
         });
+        int PowderFaces=0,Checks=0,Misses=0;
+        double Deviation=0.;
+        V BankAt=V::ZeroVector;
+        for(const FSheet& Sheet:Sheets)
+        {
+            PowderFaces+=Sheet.PowderFaces;
+            // Probe this tile directly so a tree or bridge can't hide a gap.
+            for(const V& P:Sheet.Traces)
+            {
+                ++Checks;
+                FHitResult Hit;
+                const V Up(0,0,120.);
+                if(!Sheet.Tile->LineTraceComponent(Hit,P+Up,P-Up,Query)){++Misses;BankAt=P;continue;}
+                const double Error=FMath::Abs(Hit.ImpactPoint.Z-P.Z);
+                if(Error>Deviation){Deviation=Error;BankAt=P;}
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("Landscape powder. %d faces, %d traces, %d missed, peak error %.4f cm"),
+            PowderFaces,Checks,Misses,Deviation);
+        Report.Expect(Checks>0,TEXT("terrain"),TEXT("snow"),TEXT("traces"),Checks,TEXT("lines"),TEXT(">0"));
+        Report.Expect(Misses==0,TEXT("terrain"),TEXT("snow"),TEXT("missed"),Misses,TEXT("lines"),TEXT("0"),BankAt);
+        Report.Expect(Deviation<1.,TEXT("terrain"),TEXT("snow"),TEXT("height_error"),Deviation,TEXT("cm"),TEXT("<1"),BankAt);
         TMap<FIntPoint,FBrim> Brims;
         TArray<int> Folds[2];
         double Off=0.,Gap=0.,Crease=0.;
@@ -995,12 +1068,12 @@ struct FSurvey
         if(!Sheets.IsEmpty())
         {
             Report.Expect(Off<1.,TEXT("terrain"),TEXT("mesh"),TEXT("height_error"),Off,TEXT("cm"),TEXT("<1"),OffAt);
+            Report.Expect(Lonely==0,TEXT("terrain"),Id,TEXT("unmatched_vertices"),Lonely,TEXT("vertices"),TEXT("0"),Alone);
             Report.Expect(Gap<.5,TEXT("terrain"),Id,TEXT("gap"),Gap,TEXT("cm"),TEXT("<0.5"),GapAt);
             Report.Expect(Crease<2.,TEXT("terrain"),Id,TEXT("crease"),Crease,TEXT("degrees"),TEXT("<2"),CreaseAt);
         }
         Report.Note(TEXT("terrain"),TEXT("mesh"),TEXT("tiles"),Sheets.Num(),TEXT("tiles"));
         Report.Note(TEXT("terrain"),Id,TEXT("shared_vertices"),Shared,TEXT("vertices"));
-        Report.Note(TEXT("terrain"),Id,TEXT("unmatched_vertices"),Lonely,TEXT("vertices"),Alone);
         Report.Note(TEXT("terrain"),Id,TEXT("colour_step"),Tint,TEXT("of 255"));
 
         int Lines=0,Holes=0;
@@ -1736,6 +1809,12 @@ static bool Examine(UWorld* World)
     const double Start=FPlatformTime::Seconds();
     const TCHAR* Command=FCommandLine::Get();
     const bool Rendered=FApp::CanEverRender();
+    if(FParse::Param(Command,TEXT("NightProofWalls")) &&
+       (!Rendered || Island->Architecture.VerifiedPanels==0 || Island->Architecture.WallErrors>0))
+    {
+        UE_LOG(LogTemp,Error,TEXT("Landscape did not pass the rendered panel comparison"));
+        return false;
+    }
     FString Label,Twin,Laps;
     if(!FParse::Value(Command,TEXT("NightOut="),Label) || !UWardrobe::IsKey(Label))Label=TEXT("landscape");
     FReport Report;

@@ -1,5 +1,6 @@
 
 #include "NightLandscape.h"
+#include "NightProfiling.h"
 #if !UE_BUILD_SHIPPING
 #include "Misc/FileHelper.h"
 #endif
@@ -35,7 +36,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyLightComponent.h"
-#include "Engine/TextureCube.h"
+#include "NightWeather.h"
 
 namespace NightThreshold { void Dress(FNightLandscape& Site,const NightReach::FSite& Lot); }
 namespace NightWayside { void Place(FNightLandscape& Site); }
@@ -508,10 +509,6 @@ void ANightIsland::Atmosphere()
     Return->SetIntensity(1.4f);
     Return->SetLightColor(C(.59f,.83f,1.f));
     Return->SetVolumetricScatteringIntensity(0.f);
-    auto* Sky=Make<USkyLightComponent>(Daylight);
-    Sky->SourceType=SLS_SpecifiedCubemap;
-    Sky->SetCubemap(LoadObject<UTextureCube>(nullptr,TEXT("/Game/Sky.Sky")));
-    Sky->SetIntensity(.8);
     auto* Haze=Make<UExponentialHeightFogComponent>(Daylight);
     Haze->SetRelativeLocation(V(0,0,210));
     Haze->SetFogDensity(.0065f);
@@ -522,14 +519,28 @@ void ANightIsland::Atmosphere()
     Haze->SetFogCutoffDistance(2050000);
     LightRig.Sun=Key;
     LightRig.Fill=Return;
-    LightRig.Skylight=Sky;
+    LightRig.Skylight=NightWeather::SharedSkylight(GetWorld());
     LightRig.Mist=Haze;
 }
-void ANightIsland::Background()
+bool ANightIsland::Background()
 {
     using namespace ShoalArt;
-    Horizon(Landscape);
-    Islands(Landscape,false);
+    NIGHT_TIMED_SCOPE(Background);
+    if(Draft->BackgroundIndex==0)
+    {
+        NIGHT_TIMED_SCOPE(Horizon);
+        Horizon(Landscape,false,0.f,-2.f,1.f,&Draft->Sea);
+        Draft->Sea={};
+        ++Draft->BackgroundIndex;
+        return false;
+    }
+    if(Draft->BackgroundIndex==1)
+    {
+        NIGHT_TIMED_SCOPE(Offshore);
+        Islands(Landscape,false);
+        ++Draft->BackgroundIndex;
+        return false;
+    }
     FPort Fleet;
     FRandomStream Wind(454814);
     for(int K=0;K<18;K++)
@@ -540,6 +551,7 @@ void ANightIsland::Background()
     }
     Fleet.Render(Landscape);
     Flocks.Begin(Landscape);
+    return true;
 }
 void ANightIsland::Storm()
 {

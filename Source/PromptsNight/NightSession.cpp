@@ -7,6 +7,8 @@
 #include "NightRules.h"
 #include "Wardrobe.h"
 #include "Engine/World.h"
+#include "Engine/GameInstance.h"
+#include "Misc/CommandLine.h"
 #include "Engine/NetConnection.h"
 #include "Engine/NetDriver.h"
 #include "IPAddress.h"
@@ -108,6 +110,49 @@ void UNightOnline::NewReservation(const Json& Match)
     UE_LOG(LogTemp,Display,TEXT("Night reserved slot %d, humans %d, party %d"),Slot,Seats.Num(),Party.Num());
 }
 
+namespace
+{
+    bool HostLobby(UNightOnline& Service,ANightPilot& Local,ANightState& State)
+    {
+#if !UE_BUILD_SHIPPING
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightFreshHost")))return false;
+#endif
+        // A new standalone lobby already has precisely the island we will
+        // host. Only use it before its first round. A lobby that has held
+        // a solo game, practice or LAN session takes the normal map route.
+        auto* World=Local.GetWorld();
+        if(!World || World->WorldType!=EWorldType::Game || World->GetNetDriver() ||
+           World->GetNetMode()!=NM_Standalone || !Local.IsLocalController() ||
+           !Local.HasSeat || Local.ActiveRound || Local.GetPawn() || !Local.Book ||
+           Local.Book->Committed() || Local.Book->PlayerId!=Local.User || Local.Book->Selected!=Local.Requested ||
+           State.Phase!=ENightPhase::Lobby || State.BattleStart!=0 || State.Practice ||
+           State.Field || !State.Match.IsEmpty() || !State.HostAddress.IsEmpty())return false;
+        auto* Mode=World->GetAuthGameMode<ANightMode>();
+        if(!Mode || Mode->Online || Mode->Match!=&State || Mode->Pilots.Num()!=1 ||
+           Mode->Pilots[0]!=&Local || !Mode->Fighters.IsEmpty() ||
+           !Service.Authorize(Local,Local.User,Local.Requested,Service.SeatProof()))return false;
+
+        // Use the engine's normal driver and address checks. Only announce
+        // a host to the relay on the next tick, after authenticated enrollment.
+        auto* Game=World->GetGameInstance();
+        const double Begin=FPlatformTime::Seconds();
+        if(!Game || !Game->EnableListenServer(true) || World->GetNetMode()!=NM_ListenServer)return false;
+        Mode->Online=true;
+        Mode->Public.Reset();
+        State.PublicPool.Reset();
+        State.Roster.Reset();
+        State.Phase=ENightPhase::Room;
+        State.Started=NightRules::Now(World);
+        Local.IsReady=Local.HasSeat=false;
+        Local.HasAssets.Reset();
+        Local.Menu(ENightScreen::Room);
+        Local.RosterChanged();
+        if(!Local.HasSeat || !State.FindSeat(Local.User))return false;
+        UE_LOG(LogTemp,Display,TEXT("Night hosting prepared lobby in %.2f ms"),(FPlatformTime::Seconds()-Begin)*1000.);
+        return true;
+    }
+}
+
 void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
 {
     const double Now=FPlatformTime::Seconds();
@@ -164,7 +209,10 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
         TravelAt=Now;
         Progress=TEXT("Opening Lantern Shoals");
         if(Slot==0)
-            UGameplayStatics::OpenLevel(&Local,FName(TEXT("/Engine/Maps/Entry")),true,TEXT("listen"));
+        {
+            if(!HostLobby(*this,Local,State))
+                UGameplayStatics::OpenLevel(&Local,FName(TEXT("/Engine/Maps/Entry")),true,TEXT("listen"));
+        }
         else
             Local.ClientTravel(FString::Printf(TEXT("127.0.0.1:%d"),Tunnel->PortOf(0)),TRAVEL_Absolute);
         return;

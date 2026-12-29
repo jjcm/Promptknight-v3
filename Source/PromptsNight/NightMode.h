@@ -15,6 +15,7 @@ class ANightBuggy;
 class ANightAmbulance;
 class ANightEvent;
 struct FNightBallistics;
+struct FNightFormation;
 
 UCLASS()
 class ANightMode : public AGameModeBase
@@ -43,7 +44,6 @@ public:
 #if !UE_BUILD_SHIPPING
     ANightSupply* TestParcel(FVector At,int Kind){return Supply(At,Kind);}
 #endif
-    void FormUp();
     void ClearIsland();
     void Drop();
     void BroadcastSignal(ANightPilot& Source,FVector2D Point,bool Remove,bool Chosen);
@@ -79,6 +79,10 @@ private:
     float DamageIn=0,FinishIn=0,ProgressIn=0;
     TArray<float> TideDebt;
     FNightBoarding Boarding;
+    TSharedPtr<FNightFormation> Formation;
+    void FormUp();
+    void PlanStarts(FNightFormation& Plan,ANightIsland& Land);
+    void PlaceFighters(FNightFormation& Plan);
     int32 Serial=0,RivalOffset=0;
     double Heading=0.;
     FRandomStream Random;

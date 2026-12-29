@@ -1,0 +1,438 @@
+{
+  "original": [
+    {
+      "run": "tn079dm",
+      "geometry": {
+        "components": 1026,
+        "sections": 13247,
+        "ranges": 1421,
+        "colliders": 44178,
+        "caches": 191,
+        "primed_skins": 34
+      },
+      "timing_sha256": "7b1d8b465c876f5f8d5ab7528682b17d2aa50fcc09181d7503b6620799f630a2",
+      "skin_upload_p50_ms": 7.68,
+      "skin_upload_max_ms": 9.29,
+      "work": {
+        "Assemble": {
+          "total_ms": 1971.36,
+          "peak_ms": 65.236,
+          "frames": 403
+        },
+        "WallBuild": {
+          "total_ms": 1590.85,
+          "peak_ms": 28.542,
+          "frames": 320
+        },
+        "WallRegister": {
+          "total_ms": 566.21,
+          "peak_ms": 9.383,
+          "frames": 320
+        },
+        "WallSections": {
+          "total_ms": 553.49,
+          "peak_ms": 6.069,
+          "frames": 320
+        },
+        "Railroad": {
+          "total_ms": 41.4,
+          "peak_ms": 41.404,
+          "frames": 1
+        },
+        "Background": {
+          "total_ms": 23.25,
+          "peak_ms": 23.253,
+          "frames": 1
+        },
+        "Horizon": {
+          "total_ms": 15.67,
+          "peak_ms": 15.666,
+          "frames": 1
+        },
+        "Offshore": {
+          "total_ms": 5.13,
+          "peak_ms": 5.127,
+          "frames": 1
+        }
+      },
+      "entire_capture": {
+        "engine_ms": 2037.909,
+        "first_present_ms": 96.632,
+        "remaining_frames": 718,
+        "peak_ms": 506.408,
+        "p95_ms": 17.204,
+        "over_25_ms": 22,
+        "over_50_ms": 7,
+        "through_assembly_ms": 6313.95
+      },
+      "elapsed_ms": 4715.45,
+      "frames": 403,
+      "frame_peak_ms": 122.625,
+      "p95_ms": 22.098,
+      "over_25_ms": 19,
+      "over_50_ms": 5
+    },
+    {
+      "run": "tn079dn",
+      "geometry": {
+        "components": 1026,
+        "sections": 13247,
+        "ranges": 1421,
+        "colliders": 44178,
+        "caches": 191,
+        "primed_skins": 34
+      },
+      "timing_sha256": "bbcfb5c1720fb930fba1b588969b95a2aa6212638a083e5fb8297bec7388203a",
+      "skin_upload_p50_ms": 7.74,
+      "skin_upload_max_ms": 9.29,
+      "work": {
+        "Assemble": {
+          "total_ms": 1999.9,
+          "peak_ms": 68.216,
+          "frames": 407
+        },
+        "WallBuild": {
+          "total_ms": 1617.21,
+          "peak_ms": 27.765,
+          "frames": 324
+        },
+        "WallRegister": {
+          "total_ms": 563.78,
+          "peak_ms": 9.078,
+          "frames": 324
+        },
+        "WallSections": {
+          "total_ms": 554.44,
+          "peak_ms": 5.916,
+          "frames": 324
+        },
+        "Railroad": {
+          "total_ms": 42.29,
+          "peak_ms": 42.288,
+          "frames": 1
+        },
+        "Background": {
+          "total_ms": 25.09,
+          "peak_ms": 25.091,
+          "frames": 1
+        },
+        "Horizon": {
+          "total_ms": 17.21,
+          "peak_ms": 17.208,
+          "frames": 1
+        },
+        "Offshore": {
+          "total_ms": 5.45,
+          "peak_ms": 5.447,
+          "frames": 1
+        }
+      },
+      "entire_capture": {
+        "engine_ms": 2033.855,
+        "first_present_ms": 98.032,
+        "remaining_frames": 718,
+        "peak_ms": 502.282,
+        "p95_ms": 18.508,
+        "over_25_ms": 19,
+        "over_50_ms": 6,
+        "through_assembly_ms": 6238.74
+      },
+      "elapsed_ms": 4683.08,
+      "frames": 407,
+      "frame_peak_ms": 157.946,
+      "p95_ms": 21.962,
+      "over_25_ms": 15,
+      "over_50_ms": 3
+    },
+    {
+      "run": "tn079do",
+      "geometry": {
+        "components": 1026,
+        "sections": 13247,
+        "ranges": 1421,
+        "colliders": 44178,
+        "caches": 191,
+        "primed_skins": 34
+      },
+      "timing_sha256": "ad137a808e4bacc10daaa7155b9565b900ef7e553291df0d4f7ef12ac8f86a28",
+      "skin_upload_p50_ms": 8.13,
+      "skin_upload_max_ms": 9.42,
+      "work": {
+        "Assemble": {
+          "total_ms": 1992.36,
+          "peak_ms": 67.264,
+          "frames": 406
+        },
+        "WallBuild": {
+          "total_ms": 1607.93,
+          "peak_ms": 28.506,
+          "frames": 321
+        },
+        "WallRegister": {
+          "total_ms": 566.29,
+          "peak_ms": 9.424,
+          "frames": 321
+        },
+        "WallSections": {
+          "total_ms": 560.25,
+          "peak_ms": 6.008,
+          "frames": 321
+        },
+        "Railroad": {
+          "total_ms": 41.41,
+          "peak_ms": 41.405,
+          "frames": 1
+        },
+        "Background": {
+          "total_ms": 23.8,
+          "peak_ms": 23.804,
+          "frames": 1
+        },
+        "Horizon": {
+          "total_ms": 16.19,
+          "peak_ms": 16.187,
+          "frames": 1
+        },
+        "Offshore": {
+          "total_ms": 5.21,
+          "peak_ms": 5.212,
+          "frames": 1
+        }
+      },
+      "entire_capture": {
+        "engine_ms": 2032.493,
+        "first_present_ms": 101.01,
+        "remaining_frames": 718,
+        "peak_ms": 510.861,
+        "p95_ms": 16.709,
+        "over_25_ms": 19,
+        "over_50_ms": 6,
+        "through_assembly_ms": 6042.86
+      },
+      "elapsed_ms": 4476.7,
+      "frames": 406,
+      "frame_peak_ms": 95.916,
+      "p95_ms": 20.025,
+      "over_25_ms": 14,
+      "over_50_ms": 3
+    }
+  ],
+  "candidate": [
+    {
+      "run": "tn079gm",
+      "geometry": {
+        "components": 1026,
+        "sections": 13247,
+        "ranges": 1421,
+        "colliders": 44178,
+        "caches": 191,
+        "primed_skins": 34
+      },
+      "timing_sha256": "30a34351ce66f43d698a7ab56897875a773671a74fc63b2008d628fd8f2ffd0a",
+      "skin_upload_p50_ms": 4.695,
+      "skin_upload_max_ms": 12.2,
+      "work": {
+        "Assemble": {
+          "total_ms": 1238.76,
+          "peak_ms": 9.536,
+          "frames": 325
+        },
+        "WallBuild": {
+          "total_ms": 827.89,
+          "peak_ms": 9.516,
+          "frames": 214
+        },
+        "WallRegister": {
+          "total_ms": 637.72,
+          "peak_ms": 9.44,
+          "frames": 211
+        },
+        "WallSections": {
+          "total_ms": 176.07,
+          "peak_ms": 1.521,
+          "frames": 211
+        },
+        "Railroad": {
+          "total_ms": 56.85,
+          "peak_ms": 4.774,
+          "frames": 15
+        },
+        "Background": {
+          "total_ms": 14.19,
+          "peak_ms": 6.239,
+          "frames": 3
+        },
+        "Horizon": {
+          "total_ms": 4.86,
+          "peak_ms": 4.861,
+          "frames": 1
+        },
+        "Offshore": {
+          "total_ms": 6.24,
+          "peak_ms": 6.238,
+          "frames": 1
+        }
+      },
+      "entire_capture": {
+        "engine_ms": 2172.856,
+        "first_present_ms": 111.905,
+        "remaining_frames": 718,
+        "peak_ms": 34.803,
+        "p95_ms": 11.641,
+        "over_25_ms": 5,
+        "over_50_ms": 0,
+        "through_assembly_ms": 4622.97
+      },
+      "elapsed_ms": 3229.25,
+      "frames": 325,
+      "frame_peak_ms": 34.803,
+      "p95_ms": 13.138,
+      "over_25_ms": 5,
+      "over_50_ms": 0
+    },
+    {
+      "run": "tn079gn",
+      "geometry": {
+        "components": 1026,
+        "sections": 13247,
+        "ranges": 1421,
+        "colliders": 44178,
+        "caches": 191,
+        "primed_skins": 34
+      },
+      "timing_sha256": "2b84b0ea8bdeaec0d4ff538d63b7d30984ac53a3cdff6f0146fb9e246c2934e4",
+      "skin_upload_p50_ms": 4.89,
+      "skin_upload_max_ms": 9.64,
+      "work": {
+        "Assemble": {
+          "total_ms": 1249.54,
+          "peak_ms": 9.922,
+          "frames": 327
+        },
+        "WallBuild": {
+          "total_ms": 846.94,
+          "peak_ms": 9.902,
+          "frames": 215
+        },
+        "WallRegister": {
+          "total_ms": 665.06,
+          "peak_ms": 9.838,
+          "frames": 212
+        },
+        "WallSections": {
+          "total_ms": 168.35,
+          "peak_ms": 1.452,
+          "frames": 212
+        },
+        "Railroad": {
+          "total_ms": 55.02,
+          "peak_ms": 4.507,
+          "frames": 15
+        },
+        "Background": {
+          "total_ms": 13.17,
+          "peak_ms": 5.838,
+          "frames": 3
+        },
+        "Horizon": {
+          "total_ms": 4.63,
+          "peak_ms": 4.628,
+          "frames": 1
+        },
+        "Offshore": {
+          "total_ms": 5.84,
+          "peak_ms": 5.838,
+          "frames": 1
+        }
+      },
+      "entire_capture": {
+        "engine_ms": 1972.549,
+        "first_present_ms": 109.448,
+        "remaining_frames": 718,
+        "peak_ms": 36.19,
+        "p95_ms": 11.355,
+        "over_25_ms": 4,
+        "over_50_ms": 0,
+        "through_assembly_ms": 4631.66
+      },
+      "elapsed_ms": 3231.75,
+      "frames": 327,
+      "frame_peak_ms": 32.753,
+      "p95_ms": 13.069,
+      "over_25_ms": 2,
+      "over_50_ms": 0
+    },
+    {
+      "run": "tn079go",
+      "geometry": {
+        "components": 1026,
+        "sections": 13247,
+        "ranges": 1421,
+        "colliders": 44178,
+        "caches": 191,
+        "primed_skins": 34
+      },
+      "timing_sha256": "03c9998ff30216cfa3c731c513e8d0085b306b06093100ef10221aaf80c65ce7",
+      "skin_upload_p50_ms": 5.01,
+      "skin_upload_max_ms": 8.19,
+      "work": {
+        "Assemble": {
+          "total_ms": 1243.27,
+          "peak_ms": 10.151,
+          "frames": 323
+        },
+        "WallBuild": {
+          "total_ms": 858.65,
+          "peak_ms": 10.125,
+          "frames": 215
+        },
+        "WallRegister": {
+          "total_ms": 672.63,
+          "peak_ms": 9.998,
+          "frames": 213
+        },
+        "WallSections": {
+          "total_ms": 172.42,
+          "peak_ms": 1.457,
+          "frames": 213
+        },
+        "Railroad": {
+          "total_ms": 52.07,
+          "peak_ms": 4.977,
+          "frames": 14
+        },
+        "Background": {
+          "total_ms": 13.65,
+          "peak_ms": 5.908,
+          "frames": 3
+        },
+        "Horizon": {
+          "total_ms": 5.0,
+          "peak_ms": 5.002,
+          "frames": 1
+        },
+        "Offshore": {
+          "total_ms": 5.91,
+          "peak_ms": 5.908,
+          "frames": 1
+        }
+      },
+      "entire_capture": {
+        "engine_ms": 2037.014,
+        "first_present_ms": 119.15,
+        "remaining_frames": 718,
+        "peak_ms": 43.683,
+        "p95_ms": 11.18,
+        "over_25_ms": 2,
+        "over_50_ms": 0,
+        "through_assembly_ms": 4511.47
+      },
+      "elapsed_ms": 3160.3,
+      "frames": 323,
+      "frame_peak_ms": 25.794,
+      "p95_ms": 12.359,
+      "over_25_ms": 1,
+      "over_50_ms": 0
+    }
+  ]
+}

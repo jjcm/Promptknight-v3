@@ -1,0 +1,384 @@
+{
+  "comparisons": 80,
+  "mean_abs_rgb_255": {
+    "change": 0.0017369,
+    "repeat": 0.0017171
+  },
+  "weather": {
+    "1": {
+      "runs": [
+        "tn079s00",
+        "tn079s01",
+        "tn079s02",
+        "tn079s03"
+      ],
+      "cameras": "5306c8e2943080035bcf59fb27f8159174cb9edcba237d1bbb8a91df2fd59997",
+      "mean_abs_rgb_255": {
+        "PlazaRoof": {
+          "change": 0.0115177,
+          "repeat": 0.0102395
+        },
+        "LanternRoad": {
+          "change": 0.0021256,
+          "repeat": 0.0021061
+        },
+        "H274a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H550a1f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H1082a1f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H7233a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H8345a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "a47_0gate": {
+          "change": 0.0011655,
+          "repeat": 0.001366
+        },
+        "a47_0front": {
+          "change": 0.0021912,
+          "repeat": 0.0023363
+        },
+        "a56_0trail": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "a56_0front": {
+          "change": 6.9e-05,
+          "repeat": 6.55e-05
+        },
+        "PaintLowRemnants": {
+          "change": 0.0061679,
+          "repeat": 0.0069682
+        },
+        "PaintLowDrifts": {
+          "change": 0.0069872,
+          "repeat": 0.0068179
+        },
+        "OuterBay": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "TideLine": {
+          "change": 0.0004291,
+          "repeat": 0.0004186
+        },
+        "BayWatch": {
+          "change": 3.61e-05,
+          "repeat": 3.56e-05
+        }
+      }
+    },
+    "3": {
+      "runs": [
+        "tn079s04",
+        "tn079s05",
+        "tn079s06",
+        "tn079s07"
+      ],
+      "cameras": "5306c8e2943080035bcf59fb27f8159174cb9edcba237d1bbb8a91df2fd59997",
+      "mean_abs_rgb_255": {
+        "PlazaRoof": {
+          "change": 0.0079142,
+          "repeat": 0.0077867
+        },
+        "LanternRoad": {
+          "change": 0.0015184,
+          "repeat": 0.0016024
+        },
+        "H274a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H550a1f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H1082a1f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H7233a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H8345a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "a47_0gate": {
+          "change": 0.001085,
+          "repeat": 0.0012021
+        },
+        "a47_0front": {
+          "change": 0.002897,
+          "repeat": 0.0027102
+        },
+        "a56_0trail": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "a56_0front": {
+          "change": 0.0001237,
+          "repeat": 9.85e-05
+        },
+        "PaintLowRemnants": {
+          "change": 0.00404,
+          "repeat": 0.0041058
+        },
+        "PaintLowDrifts": {
+          "change": 0.0050084,
+          "repeat": 0.0049272
+        },
+        "OuterBay": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "TideLine": {
+          "change": 0.0004451,
+          "repeat": 0.0004486
+        },
+        "BayWatch": {
+          "change": 2.56e-05,
+          "repeat": 3.14e-05
+        }
+      }
+    },
+    "4": {
+      "runs": [
+        "tn079s08",
+        "tn079s09",
+        "tn079s10",
+        "tn079s11"
+      ],
+      "cameras": "5306c8e2943080035bcf59fb27f8159174cb9edcba237d1bbb8a91df2fd59997",
+      "mean_abs_rgb_255": {
+        "PlazaRoof": {
+          "change": 0.0096987,
+          "repeat": 0.010139
+        },
+        "LanternRoad": {
+          "change": 0.0019522,
+          "repeat": 0.0018793
+        },
+        "H274a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H550a1f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H1082a1f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H7233a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H8345a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "a47_0gate": {
+          "change": 0.0010356,
+          "repeat": 0.0010775
+        },
+        "a47_0front": {
+          "change": 0.0026882,
+          "repeat": 0.0026028
+        },
+        "a56_0trail": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "a56_0front": {
+          "change": 9.12e-05,
+          "repeat": 8.73e-05
+        },
+        "PaintLowRemnants": {
+          "change": 0.0057581,
+          "repeat": 0.0053262
+        },
+        "PaintLowDrifts": {
+          "change": 0.0058039,
+          "repeat": 0.0056167
+        },
+        "OuterBay": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "TideLine": {
+          "change": 0.0003509,
+          "repeat": 0.000353
+        },
+        "BayWatch": {
+          "change": 1.47e-05,
+          "repeat": 1.91e-05
+        }
+      }
+    },
+    "5": {
+      "runs": [
+        "tn079s12",
+        "tn079s13",
+        "tn079s14",
+        "tn079s15"
+      ],
+      "cameras": "5306c8e2943080035bcf59fb27f8159174cb9edcba237d1bbb8a91df2fd59997",
+      "mean_abs_rgb_255": {
+        "PlazaRoof": {
+          "change": 0.0094691,
+          "repeat": 0.009473
+        },
+        "LanternRoad": {
+          "change": 0.0019308,
+          "repeat": 0.0017113
+        },
+        "H274a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H550a1f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H1082a1f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H7233a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H8345a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "a47_0gate": {
+          "change": 0.0011829,
+          "repeat": 0.0011984
+        },
+        "a47_0front": {
+          "change": 0.002298,
+          "repeat": 0.002214
+        },
+        "a56_0trail": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "a56_0front": {
+          "change": 7.72e-05,
+          "repeat": 8.48e-05
+        },
+        "PaintLowRemnants": {
+          "change": 0.0053144,
+          "repeat": 0.0050292
+        },
+        "PaintLowDrifts": {
+          "change": 0.0053428,
+          "repeat": 0.0053317
+        },
+        "OuterBay": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "TideLine": {
+          "change": 0.0002973,
+          "repeat": 0.0002834
+        },
+        "BayWatch": {
+          "change": 7.5e-06,
+          "repeat": 9.8e-06
+        }
+      }
+    },
+    "2": {
+      "runs": [
+        "tn079s16",
+        "tn079s17",
+        "tn079s18",
+        "tn079s19"
+      ],
+      "cameras": "5306c8e2943080035bcf59fb27f8159174cb9edcba237d1bbb8a91df2fd59997",
+      "mean_abs_rgb_255": {
+        "PlazaRoof": {
+          "change": 0.01131,
+          "repeat": 0.0106525
+        },
+        "LanternRoad": {
+          "change": 0.0020469,
+          "repeat": 0.0018321
+        },
+        "H274a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H550a1f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H1082a1f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H7233a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "H8345a0f0000": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "a47_0gate": {
+          "change": 0.0013593,
+          "repeat": 0.0014764
+        },
+        "a47_0front": {
+          "change": 0.0026067,
+          "repeat": 0.002559
+        },
+        "a56_0trail": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "a56_0front": {
+          "change": 8.04e-05,
+          "repeat": 7.37e-05
+        },
+        "PaintLowRemnants": {
+          "change": 0.0066586,
+          "repeat": 0.0073731
+        },
+        "PaintLowDrifts": {
+          "change": 0.0073589,
+          "repeat": 0.007224
+        },
+        "OuterBay": {
+          "change": 0.0,
+          "repeat": 0.0
+        },
+        "TideLine": {
+          "change": 0.0004438,
+          "repeat": 0.0004495
+        },
+        "BayWatch": {
+          "change": 3.01e-05,
+          "repeat": 2.52e-05
+        }
+      }
+    }
+  }
+}

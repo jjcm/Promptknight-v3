@@ -38,6 +38,8 @@ Middle-click in the world to mark what you are looking at. Middle-click the open
 
 ### Video settings
 
+[Explore the latest frame times](../Proof/FramePacing.html) or [read the test conditions](Performance.md). If two copies are open, the inactive solo lobby slows to 15 FPS after loading. The game restores your previous frame cap when you switch back.
+
 **[Graphics preset](../Proof/Validation/Online/Display.png)** starts on **Quality**. Try **Balanced** to reduce shadow resolution, lighting and reflection costs. **Performance** also turns off screen-space reflections, ambient occlusion and depth of field. Render scale stays independent. On an M2 Ultra, Performance reduced median GPU time from 16.37 to 13.37 ms on one 1080p opening and from 18.37 to 13.69 ms on a second. A faster GPU pass can leave the CPU as the limit. [Per-pass measurements and conditions](../Proof/Validation/Timing/GPU/Metal.json) · [Frame comparison](../Proof/Validation/Timing/GPU/Comparison.csv)
 
 
@@ -94,7 +96,7 @@ After elimination, use **Space** to spectate and the arrows or wheel to change p
 
 ## Rescue and results
 
-In a party, look at the upper left for your squad’s health, shields and status. A downed player gets a separate **100 HP** pool. A standing teammate can approach within **2.25 m** with a clear line of sight and hold **E** for **5 seconds** to restore them at **35 HP**. Stay close until the bar fills. Releasing the key, losing sight of the player or taking enemy damage interrupts the revive. Enemies can finish a downed player. When the last member goes down, the entire team is out.
+In a party, look at the upper left for your squad’s health, shields and status. When you go down, your skin collapses, puts its weapon away and stays low while you move. You have a separate **100 HP** pool. A standing teammate can approach within **2.25 m** with a clear line of sight and hold **E** for **5 seconds** to restore them at **35 HP**. Stay close until the bar fills. Releasing the key, losing sight of the player or taking enemy damage interrupts the revive. Enemies can finish a downed player. When the last member goes down, the entire team is out.
 
 An eliminated teammate drops a recovery token. Only a surviving teammate can collect it. Approach the token after it lands to recover it for your whole squad. Find an ambulance on the map and hold **E** beside it for **10 seconds**. Stay there until the bar fills. A column of light reveals the rescue to other players and can attract nearby bots. Breaking off cancels the attempt. Your teammate glides down from above the ambulance with **100 HP**, a hammer and no shield. The doors can be blocked. That ambulance needs **60 seconds** to recharge.
 
@@ -125,7 +127,7 @@ Look around freely while on a zipline. Press **Space** anywhere along the ride t
 * [Amber pulses around the reticle](../Proof/Motors/Bearing.png) point to gunfire between roughly 26 and 600 metres away. The gun report loses high frequencies with distance. A burst from one direction produces one marker. Up to four directions can show at once.
 * If the magazine runs dry, press **R** to reload. [Out of ammo](../Proof/Combat/Ammo.png) means the magazine and reserve are both empty. Switch weapons or press **X** to draw Tidebreaker.
 * Watch for a cyan flash on a shield hit and flying glass on a shield break. Red droplets mean a loss of health. When a bullet breaks through, the blue damage number shows what the shield absorbed and the second number shows health lost. On elimination a player drops their guns with their remaining ammunition and any unused Nectar. Press **E** on a landed drop to collect it.
-* Run over a second copy of the same [weapon model](../Proof/Arsenal.png) to gain [one tier above the better copy](Combat.md), even with a full ammo reserve. Each upgrade adds 8% of base damage and cuts base reload time by 5% and spread by 4%. [Count the lit bars](../Proof/Combat/Ammo.png) below its icon or check the name above the ammo count. Legendary guns accept extra rounds when you have room. [Compare all five tiers on Sumi](../Proof/Balance.html#sumi/rifle/legendary).
+* Run over a second copy of the same [weapon model](../Proof/Arsenal.png) to gain [one tier above the better copy](Combat.md), even with a full ammo reserve. Each upgrade adds 8% of base damage and a new part. The pickup card explains what changed. Hold aim to use a new sight or check the distance with a sniper’s rangefinder. [Count the lit bars](../Proof/Combat/Ammo.png) below its icon or check the name above the ammo count. Legendary guns accept extra rounds when you have room. [Compare all five tiers on Sumi](../Proof/Balance.html#sumi/rifle/legendary).
 * Footsteps change with the surface. Listen for a transition from turf to timber or tile to hear someone coming indoors.
 
 In [1,365 identical walks to upstairs chests](../Proof/Validation/Island/Indoor316.json), each character reached and opened every chest. In 0.3.15 the camera hid the character or lost all body samples on 248 walks. In 0.3.16 neither occurred. Of 684,567 frames, 72 still showed less than 10% of the sampled surface. This test measures framing at 30 fps in a 16∶9 view. Furniture can still block the view.
@@ -267,7 +269,9 @@ In **All Skins**, select a thumbnail to load the character without changing your
 
 Choose **Acts → Elimination** to watch the current character break apart. **Cracks**, [**Split**](../Proof/Combat/Breakaway.png) and **Scatter** pause the effect at three points. Drag to orbit, use comma and period to step, or click the rate to slow playback. [**Compare**](../Proof/Combat/BreakawayPair.png) holds two versions at the same instant. Switching on hit zones temporarily restores the intact model. This preview leaves the locker and match record untouched. [Inspect the five original characters](../Proof/Combat.html#shatter).
 
-**Travel** includes two slides, three ledge heights and a buggy. Choose a motion, then use the three time marks to pause on a catch, pull or foot plant. Press **1–5** for the slide with a gun or **X** for the hammer. Switching loadouts during a slide preserves the current frame. Use **G** to inspect the wheel or ledge and **R** to reset the camera.
+Select **Travel → Down & revive** to check the fall, crawl, five-second assist and return to standing. Pause on **Down**, **Crawl** or **Revive** to inspect the pose. Your weapon comes back when you stand up.
+
+**Travel** also includes two slides, three ledge heights and a buggy. Choose a motion, then use the three time marks to pause on a catch, pull or foot plant. Press **1–5** for the slide with a gun or **X** for the hammer. Switching loadouts during a slide preserves the current frame. Use **G** to inspect the wheel or ledge and **R** to reset the camera.
 
 The [movement course](../Proof/Travel.html) shows the same actions in a match environment. Select two skins with **Compare** or choose **Match models** for the TRELLIS.2 and Meshy versions of one character. The reading switches from stamina to steering while driving. The cut at 5.3 seconds moves the test character from the deck to the parked buggy.
 
@@ -306,3 +310,9 @@ Pick Sumi, choose the SMG and pause during a reload. Inspect the two working ten
 Reopen the game and choose **Settings → Show logs**. Send the playtest organizer `PromptKnight-Crash.log` and the approximate time of the crash. The game appends new sessions, so the previous run should still be there. If it rotated, check `PromptKnight-Crash.previous.log` in the same folder.
 
 This local file records the build, time in UTC, match phase, network role, player state and available crash addresses. It leaves out account names, prompts, chat, command lines and login credentials. A power loss, forced quit or severe fault can interrupt logging. In that case, include the last recorded state and any operating system crash report.
+
+## Reporting a slowdown
+
+After a match, select **Settings → Show logs** and open `PromptKnight-Crash.log` in [My log](../Proof/FramePacing.html#my-log). Download the HTML report and open it in a browser if you are reading this on GitHub. Choose the session and select a point to see when the slowest frame occurred. Include the UTC time and what you were doing in your report.
+
+Version 0.7.9 starts recording local timing summaries when you enter a match. The report also checks for other copies writing to the same log. An overlap can help diagnose a slowdown. It cannot show the cause on its own.

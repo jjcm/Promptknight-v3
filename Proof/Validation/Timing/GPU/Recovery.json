@@ -1,0 +1,450 @@
+{
+  "revision": "0.7.9",
+  "fall_seconds": 1.35,
+  "assist_seconds": 5,
+  "ready": {
+    "skins": 19,
+    "rates_hz": [
+      24,
+      30,
+      45,
+      60,
+      90,
+      120
+    ],
+    "cases": 114,
+    "samples": 70908,
+    "minimum_floor_cm": -1.209,
+    "peak_turn_degrees_per_60hz": 17.189,
+    "peak_root_cm_per_60hz": 6.789,
+    "peak_head_cm_s": 621.194,
+    "peak_prone_root_cm_per_60hz": 6.789,
+    "minimum_peak_knock_displacement_cm": 35.964,
+    "maximum_final_difference_cm": 0.0
+  },
+  "bundled": [
+    {
+      "pitch": 0,
+      "roll": -34,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.345,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 8.647,
+      "peak_head_cm_s": 740.69,
+      "peak_prone_root_cm_per_60hz": 3.157,
+      "minimum_peak_knock_displacement_cm": 29.798,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 0,
+      "roll": 36,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.347,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 8.793,
+      "peak_head_cm_s": 784.072,
+      "peak_prone_root_cm_per_60hz": 3.235,
+      "minimum_peak_knock_displacement_cm": 30.506,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 34,
+      "roll": -23,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.353,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 14.123,
+      "peak_head_cm_s": 839.753,
+      "peak_prone_root_cm_per_60hz": 3.43,
+      "minimum_peak_knock_displacement_cm": 37.955,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": -14,
+      "roll": -37,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.351,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 9.317,
+      "peak_head_cm_s": 851.386,
+      "peak_prone_root_cm_per_60hz": 3.378,
+      "minimum_peak_knock_displacement_cm": 29.282,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 0,
+      "roll": -41,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.354,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 9.573,
+      "peak_head_cm_s": 812.76,
+      "peak_prone_root_cm_per_60hz": 3.468,
+      "minimum_peak_knock_displacement_cm": 29.772,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 0,
+      "roll": 41,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.354,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 9.49,
+      "peak_head_cm_s": 835.28,
+      "peak_prone_root_cm_per_60hz": 3.468,
+      "minimum_peak_knock_displacement_cm": 30.556,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": -40,
+      "roll": 0,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.353,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 9.81,
+      "peak_head_cm_s": 1075.294,
+      "peak_prone_root_cm_per_60hz": 3.417,
+      "minimum_peak_knock_displacement_cm": 31.8,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 39,
+      "roll": 0,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.351,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 9.56,
+      "peak_head_cm_s": 892.645,
+      "peak_prone_root_cm_per_60hz": 3.368,
+      "minimum_peak_knock_displacement_cm": 37.986,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 0,
+      "roll": -46,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.565,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 10.345,
+      "peak_head_cm_s": 885.207,
+      "peak_prone_root_cm_per_60hz": 3.768,
+      "minimum_peak_knock_displacement_cm": 29.793,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 0,
+      "roll": 46,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.157,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 10.292,
+      "peak_head_cm_s": 896.501,
+      "peak_prone_root_cm_per_60hz": 3.768,
+      "minimum_peak_knock_displacement_cm": 30.716,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": -46,
+      "roll": 0,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.007,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 11.006,
+      "peak_head_cm_s": 1170.247,
+      "peak_prone_root_cm_per_60hz": 3.768,
+      "minimum_peak_knock_displacement_cm": 33.268,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 46,
+      "roll": 0,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.623,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 14.264,
+      "peak_head_cm_s": 997.179,
+      "peak_prone_root_cm_per_60hz": 3.768,
+      "minimum_peak_knock_displacement_cm": 38.204,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": -32,
+      "roll": -34,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.356,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 10.105,
+      "peak_head_cm_s": 1013.242,
+      "peak_prone_root_cm_per_60hz": 3.723,
+      "minimum_peak_knock_displacement_cm": 29.92,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 32,
+      "roll": 34,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.365,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 11.088,
+      "peak_head_cm_s": 1053.093,
+      "peak_prone_root_cm_per_60hz": 3.723,
+      "minimum_peak_knock_displacement_cm": 37.282,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": -32,
+      "roll": 34,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.352,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 10.065,
+      "peak_head_cm_s": 961.784,
+      "peak_prone_root_cm_per_60hz": 3.723,
+      "minimum_peak_knock_displacement_cm": 29.374,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 32,
+      "roll": -34,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.368,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 16.369,
+      "peak_head_cm_s": 975.127,
+      "peak_prone_root_cm_per_60hz": 3.723,
+      "minimum_peak_knock_displacement_cm": 37.941,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 10,
+      "roll": -23,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -0.831,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 15.395,
+      "peak_head_cm_s": 919.153,
+      "peak_prone_root_cm_per_60hz": 3.462,
+      "minimum_peak_knock_displacement_cm": 30.657,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 24,
+      "roll": 21,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -1.01,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 8.833,
+      "peak_head_cm_s": 864.702,
+      "peak_prone_root_cm_per_60hz": 3.069,
+      "minimum_peak_knock_displacement_cm": 33.866,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": -25,
+      "roll": 4,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -1.437,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 8.006,
+      "peak_head_cm_s": 913.216,
+      "peak_prone_root_cm_per_60hz": 2.895,
+      "minimum_peak_knock_displacement_cm": 29.144,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 0,
+      "roll": 29,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -1.049,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 8.032,
+      "peak_head_cm_s": 742.345,
+      "peak_prone_root_cm_per_60hz": 2.993,
+      "minimum_peak_knock_displacement_cm": 30.432,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 8,
+      "roll": 9,
+      "skins": 40,
+      "rates_hz": [
+        60
+      ],
+      "cases": 40,
+      "samples": 24280,
+      "minimum_floor_cm": -1.226,
+      "peak_turn_degrees_per_60hz": 17.189,
+      "peak_root_cm_per_60hz": 7.077,
+      "peak_head_cm_s": 665.247,
+      "peak_prone_root_cm_per_60hz": 2.676,
+      "minimum_peak_knock_displacement_cm": 30.543,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 0,
+      "roll": 0,
+      "skins": 40,
+      "rates_hz": [
+        24,
+        30,
+        45,
+        60,
+        90,
+        120
+      ],
+      "cases": 240,
+      "samples": 149280,
+      "minimum_floor_cm": -1.244,
+      "peak_turn_degrees_per_60hz": 17.19,
+      "peak_root_cm_per_60hz": 7.124,
+      "peak_head_cm_s": 666.604,
+      "peak_prone_root_cm_per_60hz": 2.85,
+      "minimum_peak_knock_displacement_cm": 30.026,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 0,
+      "roll": 46,
+      "skins": 40,
+      "rates_hz": [
+        24,
+        30,
+        45,
+        60,
+        90,
+        120
+      ],
+      "cases": 240,
+      "samples": 149280,
+      "minimum_floor_cm": -0.157,
+      "peak_turn_degrees_per_60hz": 17.19,
+      "peak_root_cm_per_60hz": 17.286,
+      "peak_head_cm_s": 1045.164,
+      "peak_prone_root_cm_per_60hz": 4.102,
+      "minimum_peak_knock_displacement_cm": 30.628,
+      "maximum_final_difference_cm": 0.0
+    },
+    {
+      "pitch": 0,
+      "roll": -46,
+      "skins": 40,
+      "rates_hz": [
+        24,
+        30,
+        45,
+        60,
+        90,
+        120
+      ],
+      "cases": 240,
+      "samples": 149280,
+      "minimum_floor_cm": -0.565,
+      "peak_turn_degrees_per_60hz": 17.19,
+      "peak_root_cm_per_60hz": 11.784,
+      "peak_head_cm_s": 888.799,
+      "peak_prone_root_cm_per_60hz": 4.102,
+      "minimum_peak_knock_displacement_cm": 29.631,
+      "maximum_final_difference_cm": 0.0
+    }
+  ]
+}

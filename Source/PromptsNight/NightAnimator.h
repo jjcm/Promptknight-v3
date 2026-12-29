@@ -26,6 +26,7 @@ struct FNightDrive
     float Swing=-1.f;
     int Stroke=0;
     bool Aiming=false, Crouching=false, Airborne=false, Gliding=false;
+    bool Knocked=false; // recoverable, unlike the terminal Motion Lab preview
     float ShotAge=10, HitAge=10, Reload=-1, Swap=-1, Heal=-1;
     float Down=-1, Win=-1;
     float Skid=-1,Climb=-1,Wheel=0,Throttle=0,SeatScale=1;
@@ -211,6 +212,9 @@ private:
     float Cycle=0,Clock=0,CycleCm=0,Move=0,Crouch=0,CrouchIntent=0,Aim=0,Elevate=0,Twist=0;
     float Arrival=0,FlightMix=0,ElevationRate=0,TwistRate=0;
     float Air=0,Loft=0,Touchdown=10,Start=10,Stop=10,Turn=10,GripResidual=0;
+    void RestHead(const FNightRig& Rig,FNightFrame& Frame,float Amount);
+    float KnockTime=0,KnockBlend=0,CrawlWeight=0;
+    TArray<Quat> KnockPrevious;
     float Load[NightMaxFeet]={},Clearance=99,FlightZ=0,Glide=0;
     FPlant Plants[NightMaxFeet];
     Point Lengthen[NightMaxFeet]={};

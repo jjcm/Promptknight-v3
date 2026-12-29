@@ -1594,8 +1594,9 @@ struct FRoaster
             Limb(Mesh,Eased(Leg,2),6.5,8,6.5,8,Copper);
         }
         Spin(Id,Axis+Up(Top+30.),{{14,0},{40,6},{46,17},{42,17}},Copper,16);
-        Spin(Id,Axis+Up(Top+30.),{{42,15},{0,15}},Ember,16);
-        Kit.Kindle(Id,Kit.At(Axis+V(60,0,Top+56.)),24,Vat.Lamp);
+        Spin(Id,Axis+Up(Top+30.),{{42,15},{0,15}},Paint(0xb93416,.78f,0.f,.74f),20);
+        Kit.Coals(Id,Kit.At(Axis+Up(Top+45.)),41.);
+        Kit.Ignite(Id,Kit.At(Axis+Up(Top+42.)),48.,47.,24,Kit.At(Axis+V(60,0,Top+56.)));
         if(Cut==0)
         {
             for(const double S:{-1.,1.})
@@ -1607,15 +1608,12 @@ struct FRoaster
             return;
         }
         Mesh.Hoop(Kit.At(Foot-Up(3)),62,6.5,Bright,26,7,Kit.Turn());
-        for(int K=0;K<7;++K)
-        {
-            const double A=K*Tau/6.,R=K==6?0.:26.;
-            Spin(Id,Axis+V(R*cos(A),R*sin(A),Top+44.),{{7,0},{9,7},{0,K==6?28.:19.+7.*Stray(K)}},Ember,6);
-        }
     }
     void Emblem()
     {
-        constexpr double Seats[]={64,152,74},Sizes[]={1.,.9,1.04},Turns[]={Quarter,-Quarter,Quarter-.35};
+        // Leave room between the coal bed and the underside of the pot.
+        // The middle kettle stands over lit paper instead of a fire.
+        constexpr double Seats[]={112,152,121},Sizes[]={1.,.9,1.04},Turns[]={Quarter,-Quarter,Quarter-.35};
         const double Top=EaveZ+Vat.Rise,S=Sizes[Cut];
         const V Foot(-390,-140,Top+Seats[Cut]);
         const FQuat Lie(V::UpVector,Turns[Cut]);    // its spout runs out along local +X
@@ -1922,8 +1920,10 @@ struct FRoaster
             const double U=55.*S;
             Disc(Kiln,Front,U,32,28,1.8,Soot,12,UE_DOUBLE_PI);
             Plank(Kiln,Front,U,21,28,11,1.8,Soot);
-            Disc(Kiln,Front,U,30,20,2.5,Ember,12,UE_DOUBLE_PI);
-            Plank(Kiln,Front,U,21.5,20,8.5,2.5,Ember);
+            const Paint Char(0x5c241b,.83f,0.f,.13f);
+            Disc(Kiln,Front,U,30,20,2.5,Char,20,UE_DOUBLE_PI);
+            Plank(Kiln,Front,U,21.5,20,8.5,2.5,Char);
+            Kit.Ignite(Kiln,Kit.At(Front.At(U,12,8.)),19.,43.,12.);
             // One roll of stone goes up one jamb, over the arch and down to the plinth again.
             FLine Arch;
             Arch.Add(Kit.At(Front.At(U-30.,8,1)));

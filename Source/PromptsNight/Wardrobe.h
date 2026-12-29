@@ -125,6 +125,7 @@ struct FNightRig
     FNightStock Stock;
     FNightSwingHull SwingHull;
     FNightRiser Riser;
+    FNightWingRest WingRest;
     // Sparse skin samples relative to the head, for stock and optic clearance.
     TArray<FVector3f> Face;
     TSharedPtr<FNightEyes> Eyes;
@@ -222,6 +223,7 @@ public:
     FVector Muzzle(int Index) const;
     bool Articulated() const {return Arsenal.Num()==21;}
     void LoadArsenal();
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
     bool Queue(class ANightFighter& Fighter,const struct FNightDrive& Pose,float Delta);
 

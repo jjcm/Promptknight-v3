@@ -204,6 +204,7 @@ def run_player(archive, scratch, null_rhi, software_vulkan):
                     lobby = time.monotonic()
                 if arrived is not None and (null_rhi or lobby is not None) and time.monotonic() - arrived >= 10:
                     require(loaded, 'Could not confirm mounted game containers')
+                    require((user / '.cache').is_dir(), 'Launcher did not prepare the fresh driver cache directory')
                     return dict(trial_count=trials, loaded=sorted(loaded), update_receipt=lobby is not None,
                                 lobby_seconds=round(lobby - started, 2) if lobby else None,
                                 locker_seconds=round(arrived - started, 2),

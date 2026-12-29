@@ -1,0 +1,43 @@
+{
+  "samples": [
+    {
+      "seed": 8179,
+      "practice": true,
+      "counts": {
+        "chest": 502,
+        "motor": 64,
+        "start": 1,
+        "event": 116
+      },
+      "sha256": "c436350fa9bab505660141620918007460201da806b8ee8d1bc0bba319b68d1b"
+    },
+    {
+      "seed": 8179,
+      "practice": false,
+      "counts": {
+        "chest": 502,
+        "motor": 64,
+        "clinic": 24,
+        "start": 100,
+        "event": 116
+      },
+      "sha256": "f6c6fb052a79fa8a7ae909435f217912d44dd755218a5c03f468f20186a76742"
+    }
+  ],
+  "fields": [
+    "actor",
+    "index",
+    "x",
+    "y",
+    "z",
+    "pitch",
+    "yaw",
+    "roll",
+    "kind",
+    "variant",
+    "extra"
+  ],
+  "location_decimals": 5,
+  "identical": true,
+  "total": 1489
+}

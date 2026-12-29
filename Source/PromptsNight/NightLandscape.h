@@ -15,11 +15,13 @@ struct FNightLandscape
 {
     TArray<Reef::FReefMesh> Land;
     TArray<FString> TerrainKeys;
-    Reef::FReefMesh Shops,Street,Blades;
+    bool SynchronousTerrain=false;
+    Reef::FReefMesh Shops,Street,Blades,SteamerFire;
     ShoalArt::FPort Port;
     ShoalArt::FNursery Canopy;
     FNightEcology Ecology;
-    int SpeciesIndex=0;
+    int SpeciesIndex=0,BackgroundIndex=0,NextRail=0;
+    Reef::FReefMesh Sea;
     TArray<Reef::FReefMesh> Grass;
     TArray<NightPaving::FSlab> Paving;
     int PavingIndex=0;

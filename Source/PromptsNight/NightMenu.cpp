@@ -49,6 +49,31 @@ void FUI::Draw()
     {
         H.Buttons.Reset();
         const bool Waiting=State.LaunchAt<=0;
+#if !UE_BUILD_SHIPPING
+        static const bool ColdHUD=FParse::Param(FCommandLine::Get(),TEXT("NightColdHUD"));
+        if(!ColdHUD)
+#endif
+        {
+            // The empty inventory shows one silhouette for each weapon.
+            // Decode at most one per loading frame, before controls go live.
+            if(H.ReadySlots<5)H.Icon(NightRules::WeaponIcon(H.ReadySlots++,0));
+            else if(!Waiting)
+            {
+                // Don't ask for an unfinished custom download. The roster is
+                // stable after boarding and can include up to four portraits.
+                if(const FNightSeat* Local=State.FindSeat(Book.PlayerId))
+                    for(const FNightSeat& Seat:State.Roster)
+                    {
+                        if(Seat.User!=Local->User && (!Local->Team || Seat.Team!=Local->Team))continue;
+                        if(Seat.Skin.IsEmpty() || H.Textures.Contains(Seat.Skin))continue;
+                        H.Icon(Seat.Skin);
+                        break;
+                    }
+            }
+            // Practice skips drop selection. Give the artist the finished
+            // island during the same countdown the online map would use.
+            if(State.Practice && !Waiting)H.Atlas();
+        }
         if(!Waiting && !State.Practice && P.BoardingPawn())
         {
             ReadOnly=false;
@@ -158,11 +183,13 @@ void FUI::Draw()
         ReadOnly=false;
         Dialog();
     }
+    const double UpgradeBottom=UpgradeCard();
     if(P.Time()<P.ToastEnd && !P.Message.IsEmpty() && !P.InputMap && P.Modal==ENightPopup::None && P.Screen!=ENightScreen::Result)
     {
         double Width=FMath::Min(801.,Measure(P.Message,22).X+62);
         // The waypoint distance sits 123 units below the safe top.
         double At=P.InBattle()?Y0+(P.HasMark?175.:147.):107.;
+        if(UpgradeBottom>0.)At=UpgradeBottom+34.;
         Box(800-Width*.5,At-26,Width,52,Tint(Night,.96),14);
         Text(P.Message,800,At,22,Paper,Bold,Center,Width-30);
     }

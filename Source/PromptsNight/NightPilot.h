@@ -91,6 +91,14 @@ struct FNightArrival : FNightParcel
     void Clear(){*this=FNightArrival{};}
 };
 
+struct FNightUpgradeCard
+{
+    uint8 Kind,Model,From,Tier;
+    bool Found;
+    float Seconds=0.f;
+    float Duration() const {return 3.f+.65f*(Tier-From);}
+};
+
 UCLASS()
 class ANightPilot : public APlayerController
 {
@@ -236,6 +244,8 @@ public:
     UFUNCTION(Client,Reliable) void ClientAsk(const FString& Key);
     UFUNCTION(Client,Reliable) void ClientNotice(const FString& Line);
     UFUNCTION(Client,Reliable) void ClientPickup(const FString& Line,bool Legendary);
+    UFUNCTION(Client,Reliable) void ClientUpgrade(uint8 Kind,uint8 Model,uint8 From,uint8 Tier,bool Found);
+    TArray<FNightUpgradeCard> Upgrades;
     UFUNCTION(Client,Reliable) void ClientDeploy(const FString& Ticket,const FString& Key,int32 Field);
     UFUNCTION(Client,Reliable) void ClientSquadWatching(const FString& Ticket);
     UFUNCTION(Client,Reliable) void ClientResult(const FString& Ticket,int32 Place,int32 Field,int32 Takedowns,const FString& Responsible,const TArray<FNightRoundLine>& Rows,int32 Seconds,const FString& Recovered);

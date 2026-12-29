@@ -11,6 +11,8 @@ namespace ShoalArt
         void Wick(Reef::V At,double Radius,uint32 Hue=0xff6b29,int Sides=12);
         void Render(USceneComponent* Root);
     };
+    void Ocean(Reef::FReefMesh& Surface,float Level);
     /** Ocean and sky share the same longitude. Turn is in revolutions. */
-    void Horizon(USceneComponent* Parent, bool Bay=false,float Turn=0.f,float Level=-2.f,float Exposure=1.f);
+    void Horizon(USceneComponent* Parent, bool Bay=false,float Turn=0.f,float Level=-2.f,float Exposure=1.f,
+                 Reef::FReefMesh* Surveyed=nullptr);
 }

@@ -5,6 +5,8 @@
 #include "NightRules.generated.h"
 
 class ANightIsland;
+class ANightEvent;
+struct FNightPanel;
 class ANightFighter;
 
 UENUM()
@@ -126,6 +128,7 @@ struct FNightGun
     float Interval, Damage, Reload, Spread, Falloff, Kick, Lens;
     bool Repeating;
     const TCHAR* Trait;
+    bool Optic=false,Rangefinder=false;
     float Impact(float Zone,float Distance=0.f,bool IsBot=false) const
     {
         const float Loss=FMath::Clamp((Distance/Falloff-1.f)*.36f,0.f,.68f);
@@ -184,12 +187,22 @@ namespace NightRules
     };
     static_assert(StormElimination==8 && DeepWater==10 && MotorElimination==11);
     constexpr int Pistol=0, SMG=1, Rifle=2, Shotgun=3, Sniper=4, Ammo=5, Tonic=6, Armor=7;
-    // Every gun starts at Common. One duplicate buys one step.
+    // One duplicate buys one step above the higher of the two tiers.
     constexpr int MaxTier=4,Variants=3;
     constexpr float AutoRadius=115.f, TradeSeconds=.58f;
     constexpr float DistantShot=2610.f,ShotRange=60000.f,ShotLife=1.65f;
     const FNightGun& Gun(int Index,int Variant=0);
     FNightGun RankedGun(int Index,int Tier,int Variant=0);
+    constexpr int DamageStep=8;
+    enum class EPart : uint8 { None, Magazine, Reload, Spread, Range, Optic, Cycle, Finder };
+    struct FUpgrade
+    {
+        EPart Type;
+        int Amount;
+        const TCHAR* Name;
+        FString Benefit() const;
+    };
+    FUpgrade Part(int Kind,int Tier,int Model=0);
 
     struct FBallistics
     {
@@ -270,6 +283,10 @@ public:
     FNightCircle Circle() const;
     ANightIsland* Prepare(bool Blocking=true);
     TSharedPtr<struct FNightSurvey> Survey;
+    TSharedPtr<struct FNightEventSurfaces> EventSurfaces;
+    void QueueSite(ANightEvent& SiteActor);
+    void QueueSurface(ANightEvent& SiteActor,FNightPanel&& Panel);
+    void MountSurface();
     TSharedPtr<struct FStreamableHandle> Environment;
     FNightSeat* FindSeat(const FString& User);
     bool Squad(const FString& A,const FString& B) const

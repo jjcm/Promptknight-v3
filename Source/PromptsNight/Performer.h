@@ -88,6 +88,9 @@ private:
     bool RefreshSurface=true;
     FNightFrame Display;
     int AppliedRank=0,AppliedModel=0;
+    int PrimedWeapon=-1,PrimedRank=0,PrimedModel=0;
+    void AssembleWeapon(int Weapon,int Rank,int Model);
+    void SetWeaponSectionsVisible(bool Show);
     int Equipped=-1,RehearsalGun=-1,RehearsalProfile=-1;
     TArray<int8> RecordedEquipment;
     bool Zones=false;

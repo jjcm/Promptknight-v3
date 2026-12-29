@@ -276,6 +276,9 @@ void FNightBurst::Evolve(float Dt,bool Clear)
         }
         Look->SetScalarParameterValue(TEXT("PreviousAge"),Look->K2_GetScalarParameterValue(TEXT("Age")));
         Look->SetScalarParameterValue(TEXT("Age"),Figure.Age);
-        Figure.Age+=Figure.Age<.15f && Dt<.90f?FMath::Min(Dt,.083f):Dt;
+        // A slow frame as loot appears can skip straight from the intact pose to
+        // dust. Preserve the first visible scatter, then continue at real speed.
+        const float Step=Figure.Age<.15f?FMath::Min(Dt,.083f):Dt;
+        Figure.Age+=Dt>=.90f?Dt:Figure.Age<.26f?FMath::Min(Step,.34f-Figure.Age):Step;
     }
 }

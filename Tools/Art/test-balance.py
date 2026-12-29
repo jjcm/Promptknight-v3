@@ -91,8 +91,11 @@ with sync_playwright() as ctx:
         scaled=dmg*(1+i*.08)
         assert abs(float(power.split(' × ')[-1])-scaled)<.00051
         assert (pellets==1 and ' × ' not in power) or power.startswith(str(pellets)+' × ')
-        assert abs(reload_sec-base_reload*(1-.05*i))<.00051
-        assert abs(cone-spread*(1-.04*i))<.00051
+        reload_rank,reload_cut,spread_rank,spread_cut=[
+            (1,.18,4,.30),(4,.28,2,.22),(5,0,1,.18),(1,.20,2,.20),(1,.18,5,0)
+        ][idx//5]
+        assert abs(reload_sec-base_reload*(1-(i>=reload_rank)*reload_cut))<.00051
+        assert abs(cone-spread*(1-(i>=spread_rank)*spread_cut))<.00051
         for display,m in zip(damage,measurements):
             for reading,key in zip(display,['body_mult','crit_mult']):
                 assert abs(reading-scaled*pellets*float(m[key]))<.0503,(weapon,rarity,m['skin'],key,reading)
@@ -101,8 +104,10 @@ with sync_playwright() as ctx:
     p.goto(url+'#sumi/rifle/legendary')
     p.wait_for_function("target?.id==='sumi' && arm===2 && tier===4")
     assert p.locator('#power').inner_text()=='28.38'
-    assert p.locator('#reload').inner_text()=='1.288 s'
-    assert p.locator('#cone').inner_text()=='1.134°'
+    assert p.locator('#reload').inner_text()=='1.61 s'
+    assert p.locator('#cone').inner_text()=='1.107°'
+    assert '30 rounds' in p.locator('#arm-info').inner_text()
+    assert 'Long barrel' in p.locator('#arm-info').inner_text()
     p.locator('#tiers button').first.click()
     assert p.url.endswith('#sumi/rifle/common')
     assert p.locator('#power').inner_text()=='21.5'

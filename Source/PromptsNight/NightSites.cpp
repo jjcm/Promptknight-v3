@@ -1,4 +1,5 @@
 #include "NightEvents.h"
+#include "NightFormation.h"
 #include "NightAtlas.h"
 #include "NightMode.h"
 #include "NightIsland.h"
@@ -44,14 +45,15 @@ namespace Survey
         if(Host.Match->Island->Room(Out,168))ANightEvent::Spawn(Host,K::Pad,FTransform(Base.GetRotation(),Out),N);
     }
 }
-void Towns(ANightMode& Host)
+bool Towns(ANightMode& Host,FNightFormation& Plan)
 {
     using namespace Survey;
     using namespace Reef;
-    int Taken=0;
-    TArray<V> Shops;
-    for(const auto& Site:Garages)
+    auto& Shops=Plan.Shops;
+    auto& Taken=Plan.Shelters;
+    while(Plan.NextShop<UE_ARRAY_COUNT(Garages))
     {
+        const auto& Site=Garages[Plan.NextShop++];
         const int Bit=1<<Site.Biome;
         if(Taken&Bit)continue;
         const auto P=ANightIsland::At(Site.X,Site.Y);
@@ -68,10 +70,18 @@ void Towns(ANightMode& Host)
         PlaceStation(Host,FTransform(Q,V(P.X,P.Y,Z+5.)),Site.Biome);
         Shops.Add(P);
         Taken|=Bit;
+        return false;
     }
-    int Bridged=0;
-    for(const auto& Site:Spans)
+    return true;
+}
+bool Bridges(ANightMode& Host,FNightFormation& Plan)
+{
+    using namespace Survey;
+    using namespace Reef;
+    auto& Bridged=Plan.Bridges;
+    while(Plan.NextBridge<UE_ARRAY_COUNT(Spans))
     {
+        const auto& Site=Spans[Plan.NextBridge++];
         const int Bit=1<<Site.Biome;
         if(Bridged&Bit)continue;
         const auto P=V(Site.X,Site.Y,0);
@@ -84,17 +94,20 @@ void Towns(ANightMode& Host)
             !Clear(Host,Center+V(0,0,204),Q,V(Reach+93,210,146)))continue;
         ANightEvent::Spawn(Host,ENightEvent::Bridge,FTransform(Q,Center),Site.Biome,V(Reach,0,0));
         Bridged|=Bit;
+        return false;
     }
-    UE_LOG(LogTemp,Display,TEXT("Island workshop regions 0x%02x, rope crossings 0x%02x"),Taken,Bridged);
+    UE_LOG(LogTemp,Display,TEXT("Island workshop regions 0x%02x, rope crossings 0x%02x"),Plan.Shelters,Bridged);
+    return true;
 }
 
-void Caverns(ANightMode& Host)
+bool Caverns(ANightMode& Host,FNightFormation& Plan)
 {
     using namespace Survey;
     using namespace Reef;
-    int Taken=0;
-    for(const auto& Site:Grottos)
+    auto& Taken=Plan.Caves;
+    while(Plan.NextCave<UE_ARRAY_COUNT(Grottos))
     {
+        const auto& Site=Grottos[Plan.NextCave++];
         const int Bit=1<<Site.Biome;
         if(Taken&Bit)continue;
         const auto P=ANightIsland::At(Site.X,Site.Y);
@@ -115,8 +128,10 @@ void Caverns(ANightMode& Host)
                     ANightEvent::Spawn(Host,Side<0?ENightEvent::Barrel:ENightEvent::Pad,FTransform(Q,Out),Site.Biome);
             }
             Taken|=Bit;
+            return false;
         }
     }
     UE_LOG(LogTemp,Display,TEXT("Island cavern regions 0x%02x"),Taken);
+    return true;
 }
 }

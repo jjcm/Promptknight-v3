@@ -100,6 +100,58 @@ void FUI::HammerGlyph(FUI& UI,double X,double Y,double Size)
     UI.Disk(Top.X,Top.Y,Size*.062,Ink::Paper);
 }
 
+double FUI::UpgradeCard()
+{
+    if(P.Upgrades.IsEmpty() || P.Screen!=ENightScreen::Field || P.InputMap ||
+       P.Modal!=ENightPopup::None || P.Watching || P.SquadWatching)return 0.;
+    const auto& Card=P.Upgrades[0];
+    const double Age=Card.Seconds;
+    const double TimeLeft=Card.Duration()-Age;
+    const double Enter=FMath::SmoothStep(0.,.21,Age);
+    const double Exit=1.-FMath::SmoothStep(0.,.25,TimeLeft);
+    const double Alpha=(1.-Exit)*FMath::SmoothStep(0.,.095,Age);
+    const int Levels=Card.Tier-Card.From;
+    // Keep the entire sight picture open when a duplicate is picked up mid-aim.
+    // In the narrow rail between the squad and health, wrap each benefit below its part.
+    const auto* Who=P.Fighter();
+    const bool Dock=Who && (Who->IsAiming || Who->LocalZoom>.1f);
+    const double W=Dock?263.:418.,Height=65.+(Dock?44.:26.)*Levels;
+    const double X=Dock?HudLeft()+11.:800.-W*.5;
+    const double Y=(Dock?450.-Height*.5:Y0+130.)-12.*(1.-Enter)+7.*Exit;
+    const C Rank=Hue(NightRules::TierColor(Card.Tier),Alpha);
+    const C White=Tint(Paper,Alpha);
+    const auto& Gun=NightRules::Gun(Card.Kind,Card.Model);
+    Cut(X+1.,Y+4.,W,Height,Tint(Night,.34*Alpha),10,12);
+    Cut(X,Y,W,Height,Tint(Night,.94*Alpha),10,12);
+    if(!Dock)
+    {
+        Cut(X+7.,Y+6.,89.,44.,Tint(Rank,.15*Alpha),5,7);
+        Cut(X+11.,Y+47.,80.,3.,Rank,1,1);
+        Pic(NightRules::WeaponIcon(Card.Kind,Card.Tier,Card.Model),X+10.,Y+8.,84.,37.,Tint(C::White,Alpha));
+    }
+    const double TitleX=X+(Dock?17.:108.),DamageX=X+W-(Dock?18.:21.);
+    const FString StateText=FString(NightRules::Rarity(Card.Tier)).ToUpper()+
+        (Card.Found?TEXT("  PICKUP"):TEXT("  UPGRADE"));
+    Text(FString(Gun.Name).ToUpper(),TitleX,Y+18.,Dock?24:26,White,Tall,Left,Dock?154.:172.);
+    Text(StateText,TitleX,Y+41.,Dock?14:15,Rank,Bold,Left,Dock?149.:189.);
+    Text(FString::Printf(TEXT("+%d%%"),Levels*NightRules::DamageStep),DamageX,Y+18.,Dock?23:25,Rank,Tall,Right,Dock?75.:107.);
+    Text(TEXT("BASE DAMAGE"),DamageX,Y+40.,Dock?13:14,Tint(Soft,Alpha),Bold,Right,Dock?79.:105.);
+    Rect(X+15.,Y+55.,W-34.,1.,Tint(Paper,.16*Alpha));
+    for(int I=1;I<=Levels;++I)
+    {
+        const int Level=Card.From+I;
+        const auto Upgrade=NightRules::Part(Card.Kind,Level,Card.Model);
+        const double At=Y+73.+(I-1)*(Dock?44.:26.);
+        const C Tone=Hue(NightRules::TierColor(Level),Alpha);
+        const double D=4.+FMath::Max(0.,1.-FMath::Abs(Age-.18*I)*6.)*3.;
+        Quad({X+19.-D,At},{X+19.,At-D},{X+19.+D,At},{X+19.,At+D},Tone);
+        Text(Upgrade.Name,X+33.,At,17,Tone,Bold,Left,Dock?208.:157.);
+        if(Dock)Text(Upgrade.Benefit(),X+33.,At+19.,16,White,Normal,Left,208.);
+        else Text(Upgrade.Benefit(),X+W-22.,At,17,White,Normal,Right,221.);
+    }
+    return Dock?0.:Y+Height;
+}
+
 void FUI::GunRack(ANightFighter* Who)
 {
     const int Current=Who->Gun;
@@ -226,6 +278,43 @@ void FUI::Reticle(ANightFighter* Who)
             Line(O+D1*D*.67,O+D1*D,6,Night);
         }
         Disk(O.X,O.Y,3,Red);
+        if(Class.Rangefinder)
+        {
+            // Only the object under the crosshair. Stop at solid cover,
+            // including breakable walls, even if an opponent is in line.
+            if(P.Time()>=H.NextReading || H.NextReading-P.Time()>.2f)
+            {
+                H.NextReading=P.Time()+.08f;
+                const int Model=Who->Gear.IsValidIndex(Who->Gun)?Who->Gear[Who->Gun].Variant:0;
+                const double Limit=NightRules::Flight(NightRules::Sniper,Model).Range;
+                FVector Eye;
+                FRotator Look;
+                P.GetPlayerViewPoint(Eye,Look);
+                const FVector Axis=Look.Vector();
+                FCollisionQueryParams Q(SCENE_QUERY_STAT(NightRanging),false,Who);
+                if(Who->Ride)Q.AddIgnoredActor(Who->Ride);
+                FHitResult Wall;
+                FNightContact Surface;
+                Surface.Distance=P.GetWorld()->LineTraceSingleByChannel(Wall,Eye,Eye+Axis*Limit,
+                    ECC_Visibility,Q)?Wall.Distance:Limit;
+                for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
+                {
+                    auto* TargetBody=*It;
+                    if(TargetBody==Who || !TargetBody->Alive() || !TargetBody->Body ||
+                       (Who->Ride && Who->Ride==TargetBody->Ride))continue;
+                    const FVector Delta=TargetBody->GetActorLocation()-Eye;
+                    const double Along=Delta|Axis;
+                    if(Along < -310. || Along>Surface.Distance+310. || (Delta-Axis*Along).SizeSquared()>310.*310.)continue;
+                    TargetBody->Body->TraceBody(Eye,Axis,Surface);
+                }
+                H.RangeMetres=Surface.Distance<Limit?
+                    FMath::RoundToInt(FVector::Dist(Who->AimOrigin(),Eye+Axis*Surface.Distance)*.01):-1;
+            }
+            const FString Value=H.RangeMetres<0?FString(TEXT("— m")):FString::Printf(TEXT("%d m"),H.RangeMetres);
+            Cut(855.,488.,92.,33.,Tint(Night,.80),4.,6.);
+            Rect(861.,495.,3.,19.,Sea);
+            Text(Value,905.,504.,18.,Sea,Bold,Center,72.);
+        }
     }
     else
     {
@@ -239,14 +328,25 @@ void FUI::Reticle(ANightFighter* Who)
             Arc(800,450,Step+6,Tint(Night,.76),0,1,4);
             Arc(800,450,Step+6,Paper,0,1,1.8);
         }
+        const bool Lit=Class.Optic && Zoom>.75;
+        const C Dot=Who->Gun==NightRules::Pistol?Hue(0xff593c):Sea;
+        if(Lit)
+        {
+            const double RadiusAim=FMath::Max(15.,Step+6.);
+            for(double A:{.045,.295,.545,.795})
+            {
+                Arc(O.X,O.Y,RadiusAim,Tint(Night,.7),A,A+.16,3.8);
+                Arc(O.X,O.Y,RadiusAim,Tint(Dot,.95),A,A+.16,1.75);
+            }
+        }
         for(double A:{0.,.25,.5,.75})
         {
             Point V(cos(A*2*PI),sin(A*2*PI));
             Line(O+V*(Step-1),O+V*(Step+10),4,Tint(Night,.77));
             Line(O+V*Step,O+V*(Step+9),2.3,Paper);
         }
-        Disk(O.X,O.Y,3.3,Tint(Night,.72));
-        Disk(O.X,O.Y,1.9,Paper);
+        Disk(O.X,O.Y,Lit?4.:3.3,Tint(Night,.72));
+        Disk(O.X,O.Y,Lit?2.65:1.9,Lit?Dot:Paper);
     }
     float Hit=P.Time()-P.HitTime;
     if(Hit<.64f)
@@ -942,7 +1042,7 @@ void FUI::InGame()
         const C Color=Hue(Weapon?NightRules::TierColor(Tier):NightRules::Color(Kind));
         const FString Title=NightRules::ItemName(Kind,Model).ToUpper();
         const float Hold=P.TradeProgress(Item);
-        const double Width=Trade?354.:313.;
+        const double Width=Trade?354.:Upgrade?364.:313.;
         const double Height=Trade?124.:Weapon?105.:83.;
         Cut(876,473,Width,Height,Tint(Night,.91),9,11);
         Key(TEXT("E"),914,514,40,40);
@@ -951,13 +1051,15 @@ void FUI::InGame()
             TEXT("+1 dose"):TEXT("Refill ammo");
         if(Weapon)
         {
-            const auto& Stats=NightRules::Gun(Kind,Model);
+            const auto Stats=NightRules::RankedGun(Kind,Tier,Model);
             if(Trade)Pic(NightRules::WeaponIcon(Kind,Item->Cargo.Tier,Model),1127,484,89,37,Paper);
             Effect=FString::Printf(TEXT("%s %s"),NightRules::Rarity(Tier),Stats.Class);
             if(Upgrade)Effect=FString::Printf(TEXT("Upgrade to %s"),NightRules::Rarity(Tier));
             else if(Match)Effect=FString::Printf(TEXT("+%d ammo"),FMath::Min(
                 Item->Cargo.Recovered()?Item->Cargo.Rounds():Stats.Supply,Stats.Supply*4-Who->Gear[Kind].Spare));
-            const FString Detail=Match?FString(TEXT("Run over to collect")):
+            const auto Next=NightRules::Part(Kind,Tier,Model);
+            const FString Detail=Upgrade?FString(Next.Name)+TEXT("   ")+Next.Benefit():
+                Match?FString(TEXT("Run over to collect")):
                 FString::Printf(TEXT("%s   %d / %d"),Stats.Trait,Item->Cargo.Recovered()?int(Item->Cargo.Loaded):Stats.Magazine,
                     Item->Cargo.Recovered()?int(Item->Cargo.Reserve):Stats.Supply);
             Text(Detail,950,553,16,Soft,Normal,Left,Width-88.);

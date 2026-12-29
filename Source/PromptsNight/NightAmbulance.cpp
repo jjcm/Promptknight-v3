@@ -1,4 +1,5 @@
 #include "NightAmbulance.h"
+#include "NightFormation.h"
 #include "NightFighter.h"
 #include "NightBuggy.h"
 #include "NightIsland.h"
@@ -54,16 +55,17 @@ void ANightAmbulance::BeginPlay()
     if(FApp::CanEverRender() && GetNetMode()!=NM_DedicatedServer)Build();
 }
 
-void ANightAmbulance::Park(ANightMode& Mode,const ANightIsland& Island)
+bool ANightAmbulance::ParkNext(ANightMode& Mode,const ANightIsland& Island,FNightFormation& Plan)
 {
     // Put the stations off the principal entrances. Use an independent
     // stream so an extra bay cannot move a chest or a player spawn.
-    FRandomStream Draw(Mode.Match->Seed^0x312fad6);
+    auto& Draw=Plan.Rescue;
     const auto& Lots=NightReach::Lots();
-    int Placed[8]={};
-    for(int Pass=0;Pass<3;++Pass)
-    for(const auto& Lot:Lots)
+    auto& Placed=Plan.Clinics;
+    while(Plan.NextLot<3*Lots.Num())
     {
+        const int Pass=Plan.NextLot/Lots.Num();
+        const auto& Lot=Lots[Plan.NextLot++%Lots.Num()];
         const int Coast=NightReach::Climate(FVector2D(Lot.Origin)).Region();
         if(Placed[Coast]>Pass || (Pass==0 && Lot.Kind/10!=4))continue;
         for(int Attempt=0;Attempt<18;++Attempt)
@@ -89,12 +91,13 @@ void ANightAmbulance::Park(ANightMode& Mode,const ANightIsland& Island)
             {
                 Mode.Ambulances.Add(Van);
                 ++Placed[Coast];
-                break;
+                return false;
             }
         }
     }
     UE_LOG(LogTemp,Display,TEXT("Night ambulances %d, bays %d %d %d %d %d %d %d %d"),Mode.Ambulances.Num(),
         Placed[0],Placed[1],Placed[2],Placed[3],Placed[4],Placed[5],Placed[6],Placed[7]);
+    return true;
 }
 
 bool ANightAmbulance::Reachable(const ANightFighter& F) const

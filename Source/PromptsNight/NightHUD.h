@@ -29,7 +29,10 @@ public:
     TSharedPtr<class FRenderCommandFence> FirstScene;
     uint64 LastDraw=MAX_uint64;
     int Presented=0;
+    int ReadySlots=0;
     float Reveal=-1.f;
+    float NextReading=-1.f;
+    int RangeMetres=-1;
     TMap<int,TSharedPtr<const struct FCompositeFont>> Fonts;
     UPROPERTY(Transient) TObjectPtr<UFont> FontBridge;
 };

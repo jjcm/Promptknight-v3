@@ -1809,27 +1809,6 @@ struct FCastle
         return Id;
     }
     void Body(int Id,V A,V B){Kit.Block(Id,(A+B)*.5,((B-A)*.5).GetAbs());}
-    // One lick of a fire, along its nodes. It swells low down, draws in and flicks over, and it
-    // cools toward the tip and toward both edges. One that leans out from the others is only
-    // a shell, which is broad and hot in front and shows the same colours from behind. A Free
-    // one is seen from all round and is closed.
-    void Lick(int Id,TConstArrayView<V> Nodes,V Out,double Wide,double Thick,bool Free)
-    {
-        if(!Ornate)return;
-        // Across, out, and how hot it is there.
-        static constexpr double Shell[][3]={{1.,0.,0.},{.42,1.,1.},{-.42,1.,1.},{-1.,0.,0.}},
-            Whole[][3]={{1.,0.,.2},{.5,.87,1.},{-.5,.87,.45},{-1.,0.,1.},{-.5,-.87,.3},{.5,-.87,.85}};
-        constexpr int Rows=6;
-        const V Across=(Out^(Nodes.Last()-Nodes[0])).GetSafeNormal();
-        Weave(Id,Rows,Free?6:3,Free?ShutTip:ShutTip|Unrolled,-.2,[&](int R,int K)
-        {
-            const double U=Stage(R,Rows),Full=Swell(U);
-            const double* Row=Free?Whole[K]:Shell[K];
-            return FKnot{Curve(Nodes,U)+Across*(Row[0]*Wide*Full)+Out*(Row[1]*Thick*Full),
-                         Blend(Blend(Ember,Coal,.6*U),Blend(Candle,Ember,1.05*U-.05),Row[2])};
-        });
-    }
-    // A heap of coals. What burns shows between dark crusts, and the Key makes every heap its own.
     void Embers(int Id,V Foot,double Radius,double Rise,int Key)
     {
         if(!Ornate)return;
@@ -1846,19 +1825,7 @@ struct FCastle
     void Fire(int Id,V Foot,double Size)
     {
         if(!Ornate)return;
-        Kit.Kindle(Id,Kit.At(Foot+Lift(Size*.6)),Size*.8);
-        // Six licks of all heights lean out round a tall one. Each bends one way and then flicks
-        // back the other.
-        for(int K=0;K<6;++K)
-        {
-            const double A=2.4*K+.5,Tall=Size*(.5+.42*Chance(7*K+3));
-            const V Arm(cos(A),sin(A),0),Flick=V(-sin(A),cos(A),0)*((K%2?1.:-1.)*(.08+.07*Chance(7*K+5))*Size);
-            const V Nodes[]={Foot+Arm*(.16*Size),Foot+Arm*(.42*Size)-Flick*.3+Lift(.3*Tall),Foot+Arm*(.45*Size)-Flick*.55+Lift(.66*Tall),
-                Foot+Arm*(.5*Size)+Flick+Lift(Tall)};
-            Lick(Id,Nodes,Arm,.2*Size,.14*Size,false);
-        }
-        const V Spine[]={Foot,Foot+V(.08*Size,.05*Size,.42*Size),Foot+V(-.04*Size,-.02*Size,.88*Size),Foot+V(.08*Size,.03*Size,1.3*Size)};
-        Lick(Id,Spine,V(1,0,0),.3*Size,.27*Size,true);
+        Kit.Ignite(Id,Kit.At(Foot),.96*Size,1.68*Size,Size*.8,Kit.At(Foot+Lift(Size*.6)));
     }
     int Brazier(V Foot,int On=INDEX_NONE)
     {

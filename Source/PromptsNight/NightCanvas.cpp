@@ -1,4 +1,5 @@
 #include "NightCanvas.h"
+#include "NightProfiling.h"
 #include "NightPilot.h"
 #include "NightBook.h"
 #include "NightOnline.h"
@@ -18,6 +19,7 @@ UTexture2D* ANightHUD::Icon(const FString& Name)
 {
     if(auto* Tex=Textures.Find(Name))return *Tex;
     if(Name.IsEmpty() || !UWardrobe::IsKey(Name.ToLower()))return nullptr;
+    NIGHT_TIMED_SCOPE(IconLoad);
     FString File=UNightBook::IsTrialKey(Name) && !UWardrobe::IsHouse(Name)?
              UWardrobe::CustomRoot()/(Name+TEXT(".png")):FPaths::ProjectContentDir()/TEXT("Ink")/(Name+TEXT(".png"));
     UTexture2D* Texture=nullptr;

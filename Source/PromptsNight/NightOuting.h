@@ -5,6 +5,7 @@
 #include "NightHouseRoute.h"
 class ANightFighter;
 class ANightChest;
+class ANightSupply;
 #endif
 
 class ANightIsland;
@@ -25,6 +26,9 @@ struct FNightOuting
     FNightHouseRoute Inside;
     TWeakObjectPtr<ANightChest> Target;
     TSet<int> Passed;
+    TSet<TWeakObjectPtr<ANightSupply>> Skipped;
+    FVector PickupStart=FVector::ZeroVector;
+    float PickupSince=-1.f;
     FVector Heading=FVector::ZeroVector,Gate=FVector::ZeroVector;
     float TimeLimit=-1.f,NextTurn=-1.f,NextPick=-1.f,AtLatch=-1.f,Pace=0;
     bool Routing=false,FirstOpened=false;

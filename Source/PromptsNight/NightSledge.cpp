@@ -1229,19 +1229,12 @@ static void SnowRing(const FDyes& D,FStand& S,int Trait)
     // The fire is laid on two flat stones, one turned against the other. The bowl is one casting and
     // gives most of its corners to the rolled rim, which is what shows from above. The embers
     // begin right at the iron, dull at first, and are heaped towards the middle.
-    const Coat Coal(0xff7a2c,.7f,0.f,2.1f),Fire(0xffc04a,.6f,0.f,2.6f);
+    const Coat Coal(0xe83d13,.82f,0.f,1.06f);
     S.Footing(Hearth,V2(30,6),V2(21,12),19.5,Stone,Slate,.2,.4,0);
     S.Spun(Hearth,{{10.5,18.5,.72,-.7,Lit(D.Dark,.7),8},{21.5,34.6,.86,-.5,D.Dark,8,.5},{30.,38.6,.8,.6,Lit(D.Dark,1.5),16},
                    {26.5,33.8,-.55,.83,Lit(D.Dark,.8),16,.5},{26.5,33.8,0.,1.,Lit(Coal,.55),16,.5},{31.,0.,0.,1.,Lit(Coal,1.15)}});
-    // Three tongues of fire. Each of them sways out, in and out again on its way up.
-    for(int J=0;J<3;++J)
-    {
-        const double A=J*2.1,Tall=34.-J*6.;
-        const V Way(cos(A),sin(A),0),Seat=Hearth+Way*13.+V(0,0,26);
-        const FGirth Tongue[]={{Seat,6.2,6.2,Lit(Coal,1.1)},{Seat+Way*2.2+V(0,0,Tall*.27),8.4,8.4,Fire},
-                               {Seat-Way*1.6+V(0,0,Tall*.62),4.4,4.4,Lit(Fire,1.06)},{Seat+Way*3.+V(0,0,Tall),0.,0.,Lit(Coal,1.3)}};
-        S.Grown(Tongue,V(-Way.Y,Way.X,0),4);
-    }
+    S.Build.Coals(S.Id,S.Map(Hearth+V(0,0,27)),33.);
+    S.Build.Ignite(S.Id,S.Map(Hearth+V(0,0,26)),29.,48.,17.);
     for(int Side:{-1,1})
         S.Stick(Hearth+V(0,47*Side,Sunk),Hearth+V(0,40*Side,112),4.,3.,D.Timber,5,1);
     S.Stick(Hearth+V(0,-50,108),Hearth+V(0,50,108),3.2,3.2,D.Dark,5,2);

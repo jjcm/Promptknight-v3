@@ -2,16 +2,17 @@
 
 Win the match and the character is yours. Lose a one-match trial and the skin goes into the Blender, where another player can draw it.
 
-[Website](https://promptknight.fun) · [Mac download](https://promptknight.fun/download/mac) · [Linux download](https://promptknight.fun/download/linux) · [Skin studio](https://promptknight.fun/studio) · [Build from source](#build-from-source) · [Cricket study](Proof/Cricket.html)
+[Website](https://promptknight.fun) · [Mac download](https://promptknight.fun/download/mac) · [Windows download](https://promptknight.fun/download/windows) · [Linux download](https://promptknight.fun/download/linux) · [Skin studio](https://promptknight.fun/studio) · [Build from source](#build-from-source) · [Cricket study](Proof/Cricket.html)
 
 [Explore the island in 36 views and 19 sound samples](Proof/Excursion.html) · [Sound design](Docs/Sound.md) · [Rival behavior](Docs/Bots.md) · [How updates work](Docs/Updates.md)
 
 ## First match
 
 - **Apple silicon Mac.** Extract the ZIP, move **PromptKnight.app** to Applications and open it. The download is signed with Developer ID and notarized by Apple.
+- **Windows x86-64.** Extract the whole ZIP to a writable folder. Open `PromptKnight.exe` next to the `Game` folder to get updates. The [Windows build](Docs/Windows.md) is unsigned.
 - **Linux x86-64.** [Verify and extract the archive](Docs/Linux.md#play), then run `./PromptKnight/PromptKnight.sh` with a Vulkan driver.
 
-Check the installed version at the bottom right of the lobby. On 0.7.0 and later, choose **Restart for** when an [update](Docs/Updates.md) is ready. Earlier versions need one full download from the site. Versions 0.7.0 through 0.7.6 share a multiplayer protocol. [See the cross-play tests](Proof/Validation/Online/Relay076.json). The island, sounds, weapons and **35 playable skins** are included for offline play. Local development builds also include five Meshy comparison rigs in the Motion Lab.
+Check the installed version at the bottom right of the lobby. On 0.7.0 and later, choose **Restart for** when an [update](Docs/Updates.md) is ready. Earlier versions need one full download from the site. Everyone in your party should install the [same multiplayer version](Docs/Online.md#multiplayer-compatibility). Version 0.7.9 changes terrain collision and weapon upgrades. The island, sounds, weapons and **35 playable skins** are included for offline play. Local development builds also include five Meshy comparison rigs in the Motion Lab.
 
 1. Your first skin is assigned at random. A new custom creation gets a one-match trial automatically. Practice on the island without spending the trial.
 2. Select **Play Solo** or press **Enter**. You have eight seconds to click your landing spot on the map. Steer the glider with **WASD**. Listen for the choir near a chest. Every building starts with at least one chest. Press **E** to open it, then **E** again near the weapon and its companion item. Keep moving toward the safe circle. You face 99 bots in Solo. Multiplayer supports up to eight people with bots filling the field to 32.
@@ -20,7 +21,7 @@ Check the installed version at the bottom right of the lobby. On 0.7.0 and later
 
 Tap **C** while running to slide. A steep descent carries you until the ground levels out. Press **Space** to jump out of the slide or hold it as you approach a ledge to pull yourself over. Hold **Shift** for a burst of speed. Use **E** beside a vehicle to take an open seat. Drivers can hold **Shift** while accelerating to boost. Passengers can aim, fire and reload.
 
-Use **E** next to a downed teammate to revive them. After elimination, a surviving teammate can bring them back by holding **E** at an ambulance for ten seconds. The light column gives your position away. Press **Tab** on the results screen to see [squad stats](Docs/Play.md#rescue-and-results).
+Hold **E** next to a downed teammate for five seconds to [help them up](Proof/DownAndRevive.mp4). If they’re eliminated, collect their recovery token and hold **E** at an ambulance for ten seconds. The light column gives your position away. Your teammate glides back down from the sky. Press **Tab** on the results screen to see [squad stats](Docs/Play.md#rescue-and-results).
 
 [Sol, the knight with the crimson plume](Proof/Combat/Lobby.png), is the PromptKnight mascot. In a development build, open [**Motion Lab → Gear**](Proof/Combat/MotionLab.png) and select any of the five swatches under **Finish**. Drag to orbit the character and watch the gold catch the light. Previewing a weapon leaves your locker and inventory unchanged.
 
@@ -30,7 +31,7 @@ Follow the [paved circuit](Proof/Motors/Highway.png) for the best steering and b
 
 [Hear the same rifle from increasing distances](Proof/Motors/Distance.m4a). The recording moves from the player’s own gun to 6, 45, 75, 126, 274, 482 and 565 metres. The last firing position is beyond the 600 metre limit, so only the background is audible.
 
-Watch the [amber marks](Proof/Motors/Bearing.png) around your crosshair for distant gunfire. Collect another copy of a gun to improve its damage, accuracy and reload speed. Open **Settings → Video settings** to choose a window mode, resolution, render scale, frame cap and vertical sync. Enable **Show FPS** to check performance while you play. For a 5120 × 1440 display on an M2 Ultra, [start at 90% render scale](Docs/Play.md#video-settings).
+Watch the [amber marks](Proof/Motors/Bearing.png) around your crosshair for distant gunfire. Walk over an exact duplicate to upgrade a gun. Each tier adds a [weapon perk](Docs/Combat.md), such as a larger magazine or a scope. Look for the upgrade card below the compass. It moves to the left edge when you aim. Open **Settings → Video settings** to choose a window mode, resolution, render scale, frame cap and vertical sync. Enable **Show FPS** to check performance while you play. For a 5120 × 1440 display on an M2 Ultra, [start at 90% render scale](Docs/Play.md#video-settings).
 
 To try a full car by yourself, choose **Island practice**. Press **M**, then **B** to start a wall run. Press **E** to take the wheel, then hold **W**. The first run leads straight to a breakable wall at Beacon Hill. Three animated passengers ride along.
 
@@ -48,19 +49,22 @@ Sign in for the free queue or start in the [web studio](https://promptknight.fun
 
 ## Inspect the work
 
-Open [Six legs in motion](Proof/Cricket.html) locally after cloning. Step through two six-legged characters, compare every gun class and check tracker drift against a source take. The [production clock](Proof/Production.html) lets you adjust the camera schedule. The [full film index](Docs/FilmRoom.md) also lists optional local captures that are excluded from Git.
+Open [Six legs in motion](Proof/Cricket.html) locally after cloning. Step through two six-legged characters, compare every gun class and check tracker drift against a source take. The [production clock](Proof/Production.html) lets you adjust the camera schedule. [Compare the snow drifts](Proof/Drifts.html) or [explore the frame times](Proof/FramePacing.html) from the latest [performance tests](Docs/Performance.md). The [full film index](Docs/FilmRoom.md) also lists optional local captures that are excluded from Git.
 
 | Check | Evidence |
 | --- | --- |
 | Is a short tracker fit repeatable? | [Matched runs](Proof/Validation/Timing/Cricket/Training.json) and [video](Proof/Validation/Timing/Cricket/Training.mp4) |
 | How do different bodies take damage? | [Area measurements and damage multipliers](Proof/Validation/Balance.csv) |
+| Where do frames slow down? | [Gliding over Night Market](Proof/FramePacing.html#glide), [touchdown on three platforms](Proof/FramePacing.html#drop), [the Linux launcher fix](Proof/FramePacing.html#cache), [hosting a party](Proof/FramePacing.html#duo), [joining a teammate](Proof/FramePacing.html#guest) and [reading a playtest log](Proof/FramePacing.html#my-log) |
+| Can the older skins go down and get back up? | [Watch eight different bodies](Proof/DownAndRevive.mp4), [review all 59](Proof/Validation/Timing/GPU/Recovery.json) or [repeat the checks](Docs/SkinQA.md#checking-downed-motion-on-shipped-skins) |
 | What costs the most GPU time? | [Metal captures](Proof/Validation/Timing/GPU/Metal.json) |
 | Do two four-player parties share a match? | [Eight-client run](Proof/Validation/Online/Squads.json) and [squad map](Proof/Validation/Online/SquadsSharedMap.png) |
 | What happens when a car hits a rock or loses its driver? | [Impact, driving and passenger tests](Proof/Validation/Online/Driving.json) |
+| Can Mac, Windows and Linux players join one party? | [Each platform hosting a four-player squad, ambulance checks and early exits](Proof/Validation/Online/Relay079.json) on the public relay. The Windows tests ran under Wine. |
 | Can Mac and Linux players host each other? | [Both hosts and mixed builds on the live relay](Proof/Validation/Online/Relay071.json) and [both hosts on LAN](Proof/Validation/Online/CrossPlay071.json) |
 | Can a squad bring a teammate back? | [Revive and ambulance run](Proof/Validation/Online/Rescue.json) and [two squads in the final fight](Proof/Validation/Online/FinalDuel.json) |
-| How does snow cover change across biomes? | [Walk the snowline](Proof/Validation/Island/060/Snowline.mp4), [coverage samples](Proof/Validation/Island/060/Snow.json) and [GPU timings](Proof/Validation/Island/060/TerrainGPU.json) |
-| Does an update preserve progress? | [In-game patches and rollback](Proof/Validation/Online/Updates071.json), [locker migration](Proof/Validation/Archive.json) and download checks for [Mac](Proof/Validation/Online/Release.json) and [Linux](Proof/Validation/Online/ReleaseLinux.json) |
+| How does snow cover change across biomes? | [Raised snow in the same three views](Proof/Drifts.html), [earlier snowline](Proof/Validation/Island/060/Snowline.mp4), [coverage samples](Proof/Validation/Island/060/Snow.json) and [GPU timings](Proof/Validation/Island/060/TerrainGPU.json) |
+| Does an update preserve progress? | [In-game patches and rollback](Proof/Validation/Online/Updates071.json), [locker migration](Proof/Validation/Archive.json) and download checks for [Mac](Proof/Validation/Online/Release.json), [Windows](Proof/Validation/Online/ReleaseWindows.json) and [Linux](Proof/Validation/Online/ReleaseLinux.json) |
 
 ## Build from source
 

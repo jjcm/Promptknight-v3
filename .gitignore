@@ -38,6 +38,9 @@ __pycache__/
 # motion studies and release receipts. See Docs/FilmRoom.md for the full index.
 /Proof/*
 !/Proof/Arsenal.png
+!/Proof/Drifts.html
+!/Proof/FramePacing.html
+!/Proof/DownAndRevive.mp4
 !/Proof/Cricket.html
 !/Proof/Cricket.js
 !/Proof/Production.html

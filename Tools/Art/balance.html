@@ -183,7 +183,7 @@ body{background:radial-gradient(ellipse 87% 40% at 43% 5%,#233768,transparent),v
   <h3>Behind the numbers</h3>
   <p>The server checks the nearest visible triangle. A raised arm can shield a face. Shots can pass between limbs. Weapons do not count toward either zone.</p>
   <p>Every skin is sampled in 24 combat poses from 12 directions. The two average areas stay fixed during the match. Smaller targets take more damage. A critical hit always deals at least 5% more than a body hit.</p>
-  <p>Each duplicate raises the gun’s rarity by one tier. Damage rises 8% of its Common value per tier. Reload time drops 5% and hip spread narrows 4% of their Common values. Spread is the half-angle of the shot cone while standing still.</p>
+  <p>An exact duplicate raises the higher tier by one, up to Legendary. Each upgrade adds a part and 8% of the Common model’s damage. The calculator uses the first model in each class. Hip spread is the half-angle of the shot cone while standing still.</p>
   <p>Hit values assume full damage range, before rounding or shields. The shotgun total assumes all eight pellets hit the same zone. Storm damage stays the same.</p>
   <details><summary>Check the results</summary>
    <p id="probes"></p>
@@ -266,12 +266,12 @@ function graph(){
  $('plot').innerHTML=lines.join('')
 }
 function damage(){
- const [b,c]=scale(B,H),w=data.arms[arm],t=data.tiers[tier],base=w.count*w.base*t.damage
+ const [b,c]=scale(B,H),w=data.arms[arm],t=data.tiers[tier],rank=w.ranked[tier],base=w.count*w.base*t.damage
  select($('weapons'),arm)
  select($('tiers'),tier)
  $('power').textContent=(w.count>1?w.count+' × ':'')+Number((w.base*t.damage).toFixed(3))
- $('reload').textContent=Number((w.reload*t.reload).toFixed(3))+' s'
- $('cone').textContent=Number((w.spread*t.spread).toFixed(3))+'°'
+ $('reload').textContent=Number(rank.reload.toFixed(3))+' s'
+ $('cone').textContent=Number(rank.spread.toFixed(3))+'°'
  $('bd').textContent=(b*base).toFixed(1)
  $('hd').textContent=(c*base).toFixed(1)
  $('bm').textContent=b.toFixed(2)+'× base damage'
@@ -282,7 +282,7 @@ function damage(){
  $('head').setAttribute('aria-valuetext',$('ho').textContent)
  $('gun').textContent=w.name
  $('fire').textContent=w.count===1?'One shot':'All 8 pellets'
- $('arm-info').textContent='Full damage to '+w.reach+' m · '+(tier===0?'First copy':tier+' duplicate'+(tier===1?'':'s')+' · +'+Math.round((t.damage-1)*100)+'% damage')
+ $('arm-info').textContent=Number(rank.reach.toFixed(2))+' m full damage · '+rank.mag+' rounds'+(tier?' · '+rank.part+' · +'+Math.round((t.damage-1)*100)+'% damage':'')
  function effect(value,ref){
   const pc=Math.round((value/ref-1)*100)
   return !pc?'match the standard':'deal '+Math.abs(pc)+'% '+(pc>0?'more':'less')+' damage'

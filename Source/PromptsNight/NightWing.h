@@ -2,6 +2,16 @@
 #include "CoreMinimal.h"
 
 struct FNightRig;
+struct FNightFrame;
+
+/** Fit the end of the authored fall to the floor under the body. */
+struct FNightWingRest
+{
+    int Shoulder[2]={INDEX_NONE,INDEX_NONE};
+    float Raise[2]={};
+    void Bind(const FNightRig& Rig);
+    void Apply(FNightFrame& Frame,float Contact) const;
+};
 
 struct FNightWing
 {

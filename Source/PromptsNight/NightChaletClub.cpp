@@ -52,7 +52,7 @@ const Paint SlateEdge(0x151926,.6f),Granite(0x7f89ab,.88f),Gneiss(0x59618a,.9f),
 const Paint Ivory(0xfff4dd,.74f),Honey(0xd99a58,.76f),Cream(0xffe6bd,.84f),Walnut(0x47304a,.76f);
 const Paint PlankA(0xc58a5a,.78f),PlankB(0xb67a4c,.78f),PlankC(0xd09a68,.78f);
 const Paint Iron(0x343248,.42f,.56f),Brass(0xffc04e,.32f,.5f,.16f),Rope(0xf0d49a,.9f),Soot(0x221c2e,.92f);
-const Paint Lit(0xffb851,.32f,.1f,.78f),Cold(0xa9ecff,.24f,.05f,.5f),Ember(0xff6a2c,.5f,0.f,2.f),Flame(0xffc04a,.5f,0.f,2.7f);
+const Paint Lit(0xffb851,.32f,.1f,.78f),Cold(0xa9ecff,.24f,.05f,.5f),Ember(0xff6a2c,.5f,0.f,2.f);
 
 struct FCoat
 {
@@ -1339,42 +1339,6 @@ struct FClub
         }
     }
 
-    // One tongue of a fire. It swells above its foot, leans to one side and then curls over to the
-    // other at its tip. It is flatter from front to back, and its colour runs from Root up to Tip
-    // without a step. Sway is how far the tip is carried along Side.
-    void Tongue(int Id,V Foot,V Side,V Front,double High,double R,double Sway,const Paint& Root,const Paint& Tip)
-    {
-        if(!Ornate)return;
-        // How high, how far over, how thick, and how far from the one colour to the other.
-        static constexpr double Lick[][4]={{0.,0.,.5,0.},{.1,-.08,.84,.05},{.24,-.18,1.,.18},{.42,-.2,.86,.42},{.6,-.02,.6,.66},{.77,.3,.35,.85},{.91,.74,.15,.97},{1.,1.12,0.,1.}};
-        constexpr int Sides=8,Last=UE_ARRAY_COUNT(Lick)-1;
-        constexpr double Flat=.72;
-        auto& Mesh=Kit.Art(Id);
-        auto Heart=[&](int J){return Foot+Side*(Lick[J][1]*Sway)+V(0.,0.,Lick[J][0]*High);};
-        const int First=Mesh.P.Num();
-        for(int J=0;J<=Last;++J)
-        {
-            const int Back=FMath::Max(J-1,0),Fore=FMath::Min(J+1,Last);
-            const V Reach=Heart(Fore)-Heart(Back),Ahead=Reach.GetSafeNormal(),Across=(Side-Ahead*(Side|Ahead)).GetSafeNormal();
-            const double Thick=Lick[J][2]*R,Swell=(Lick[Fore][2]-Lick[Back][2])*R/Reach.Size();
-            const Paint Tone=Mix(Root,Tip,Lick[J][3]);
-            for(int K=0;K<(J<Last?Sides:1);++K)
-            {
-                const double A=K*Tau/Sides;
-                const V Out=(Across*(cos(A)*Flat)+Front*sin(A)).GetSafeNormal();
-                Mesh.Vertex(Kit.At(Heart(J)+Across*(cos(A)*Thick)+Front*(sin(A)*Thick*Flat)),
-                    Kit.Heading.RotateVector(J<Last?(Out-Ahead*Swell).GetSafeNormal():Ahead),Tone);
-            }
-            // The last ring is a single corner.
-            const int Below=First+(J-1)*Sides,Here=Below+Sides;
-            for(int K=0;J && K<Sides;++K)
-            {
-                const int Next=(K+1)%Sides;
-                Facet(Mesh,Below+K,Below+Next,J<Last?Here+Next:Here);
-                if(J<Last)Facet(Mesh,Below+K,Here+Next,Here+K);
-            }
-        }
-    }
     // A fire in the face of the chimney. F stands on the finished floor.
     void Fireplace(int Id,const FSide& F)
     {
@@ -1391,13 +1355,8 @@ struct FClub
             static constexpr double Lie[][2]={{15.,0.},{13.,5.},{8.,7.4},{1.,5.8}};
             return F(Lie[I][0],-31.+J*62./6.,6.8+(J%6?Lie[I][1]*(1.+.22*sin(2.3*J+1.9*I)):0.));
         },[&](int J,int I){return (I+J)%2?Mix(Soot,Ember,.5):Ember;});
-        // Three tongues rise out of it and curl apart. They are a deep orange among the coals, and the
-        // tall one is pale gold by the time it reaches its tip.
-        const Paint Pale(0xffe39a,.5f,0.f,2.7f);
-        Tongue(Id,F(10,0,11),F.Run,F.Out,66.,13.,13.,Mix(Flame,Ember,.6),Pale);
-        Tongue(Id,F(10.5,-19,11),F.Run,F.Out,40.,10.,-9.,Ember,Flame);
-        Tongue(Id,F(8.5,19,11),F.Run,F.Out,40.,10.,8.,Ember,Flame);
-        Kit.Kindle(Id,Kit.At(F(34,0,44)),20.,0xff8a3a);
+        Kit.Ignite(Id,Kit.At(F(10,0,10)),32.,85.,20.,Kit.At(F(34,0,44)));
+        for(double Side:{-1.,1.})Kit.Ignite(Id,Kit.At(F(9,Side*20.,11)),16.,46.);
     }
     // Proud stones on the four faces of a pier.
     void Rubble(int Id,V Lo,V Hi,int Count)
