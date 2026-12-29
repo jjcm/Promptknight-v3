@@ -262,7 +262,6 @@ void FUI::Dialog()
     {
         const auto& Video=P.DisplayOptions;
         const auto& Choice=Video.Draft;
-        const bool Borderless=Choice.Mode==1;
         if(Video.Waiting())
         {
             Panel(TEXT("KEEP THIS DISPLAY?"),Timer,790,241,660);
@@ -276,16 +275,16 @@ void FUI::Dialog()
             Button(TEXT("video.keep"),TEXT("KEEP"),819,544,286,70,true,Check);
             return;
         }
-        Panel(TEXT("VIDEO SETTINGS"),Options,840,82,822);
-        Text(TEXT("Display mode"),435,204,22,Paper);
+        Panel(TEXT("VIDEO SETTINGS"),Options,840,103,797);
+        Text(TEXT("Display mode"),435,225,22,Paper);
         for(int Index=0;Index<3;++Index)
         {
             FString Tag=FString::Printf(TEXT("video.mode.%d"),Index);
             const bool On=Choice.Mode==Index;
             const double X=435.+Index*247.;
-            Tap(Tag,X,231,235,56);
-            Box(X,231,235,56,Hot(Tag)?Paper:On?Sea:Blue,14);
-            Text(FNightVideo::ModeName(Index),X+117.5,259,22,On||Hot(Tag)?Night:Paper,Bold,Center,194);
+            Tap(Tag,X,252,235,56);
+            Box(X,252,235,56,Hot(Tag)?Paper:On?Sea:Blue,14);
+            Text(FNightVideo::ModeName(Index),X+117.5,280,22,On||Hot(Tag)?Night:Paper,Bold,Center,194);
         }
         auto Pick=[&](const TCHAR* Tag,const TCHAR* Name,const FString& Value,double Y,bool CanChange)
         {
@@ -298,30 +297,24 @@ void FUI::Dialog()
             }
             Text(Value,994.5,Y,22,CanChange?Paper:Soft,Bold,Center,CanChange?238:319);
         };
-        Pick(TEXT("video.size"),TEXT("Resolution"),Video.SizeLabel(),327,Video.Sizes.Num()>1);
-        Text(Borderless?TEXT("Borderless uses your desktop resolution."):TEXT("Choose a size supported by your screen."),
-            435,365,17,Soft,Normal,Left,632);
+        Pick(TEXT("video.size"),TEXT("Resolution"),Video.SizeLabel(),348,Video.Sizes.Num()>1);
         Pick(TEXT("video.scale"),TEXT("3D render scale"),FString::Printf(TEXT("%d%%"),Choice.Scale),411,true);
-        const double Fraction=Choice.Scale*.01;
-        Text(FString::Printf(TEXT("3D target   %d × %d     ·     Menus stay at full resolution."),
-            FMath::RoundToInt32(Choice.Size.X*Fraction),FMath::RoundToInt32(Choice.Size.Y*Fraction)),
-            435,449,17,Soft,Normal,Left,700);
-        Pick(TEXT("video.quality"),TEXT("Graphics preset"),FNightVideo::QualityName(Choice.Quality),496,true);
+        Pick(TEXT("video.quality"),TEXT("Graphics preset"),FNightVideo::QualityName(Choice.Quality),474,true);
         Pick(TEXT("video.rate"),TEXT("Frame rate limit"),Choice.Rate>0?FString::Printf(TEXT("%d FPS"),Choice.Rate):
-            FString(TEXT("Unlimited")),557,true);
+            FString(TEXT("Unlimited")),537,true);
         auto Option=[&](const TCHAR* Tag,const TCHAR* Label,double X,bool On)
         {
-            Text(Label,X,623,22,Paper);
-            Tap(Tag,X-5.,595,341,56);
+            Text(Label,X,600,22,Paper);
+            Tap(Tag,X-5.,572,341,56);
             const bool Bright=Hot(Tag);
-            Box(X+250.,605,81,36,On?(Bright?Paper:Lime):(Bright?Hue(0x49557d):Blue),18);
-            Disk(X+269.+(On?43:0),623,12,On?Night:Soft);
+            Box(X+250.,582,81,36,On?(Bright?Paper:Lime):(Bright?Hue(0x49557d):Blue),18);
+            Disk(X+269.+(On?43:0),600,12,On?Night:Soft);
         };
         Option(TEXT("video.sync"),TEXT("Vertical sync"),435,Choice.Sync);
         Option(TEXT("video.counter"),TEXT("Show FPS"),832,Choice.Counter);
-        Rect(435,670,730,1,Tint(Paper,.16));
-        Button(TEXT("back"),TEXT("Back"),435,707,333,70,false,Back);
-        Button(TEXT("video.apply"),TEXT("APPLY"),833,707,332,70,true,Check,Video.Changed());
+        Rect(435,645,730,1,Tint(Paper,.16));
+        Button(TEXT("back"),TEXT("Back"),435,682,333,70,false,Back);
+        Button(TEXT("video.apply"),TEXT("APPLY"),833,682,332,70,true,Check,Video.Changed());
     }
     else if(P.Modal==ENightPopup::Help)
     {

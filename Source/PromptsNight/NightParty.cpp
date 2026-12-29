@@ -132,26 +132,23 @@ void FUI::Social()
     }
     else
     {
-        Text(TEXT("YOUR PARTY"),X,160,61,Paper,Tall,Left,380.);
-        Text(FString::Printf(TEXT("%d / 4"),Net.Party.Num()),End,160,39,Sea,Tall,Right);
-        Sign(Net.Online?Check:Clock,X+10,221,23,Net.Online?Lime:Sun);
-        Text(!Net.Online?TEXT("Connecting…"):Net.Captain()?TEXT("You lead this party"):TEXT("Your leader starts matchmaking"),
-             X+37,221,21,Paper,Bold,Left,351);
-        if(Net.InParty())Button(TEXT("net.leave"),TEXT("Leave party"),End-147,201,147,42,false,-1,!Net.Requesting && !Net.Queued);
+        Text(TEXT("YOUR PARTY"),X,160,61,Paper,Tall,Left,280.);
+        Text(FString::Printf(TEXT("%d / 4"),Net.Party.Num()),X+382,160,39,Sea,Tall,Right,88.);
+        if(Net.InParty())Button(TEXT("net.leave"),TEXT("Leave party"),End-147,139,147,42,false,-1,!Net.Requesting && !Net.Queued);
         for(int I=0;I<4;++I)
         {
             const auto* Member=Net.Party.IsValidIndex(I)?&Net.Party[I]:nullptr;
-            const double Y=288.+I*69.;
+            const double Y=247.+I*82.;
             const bool Own=Member && Member->Id==Net.Account;
             const bool Leader=Member && Member->Id==Net.Leader;
-            Box(X,Y-29,W,58,Own?Hue(0x2a3e69,.98):Tint(Night,Member?.82:.47),10);
+            Box(X,Y-34,W,68,Own?Hue(0x2a3e69,.98):Tint(Night,Member?.82:.47),10);
             if(!Member)
             {
                 if(I==Net.Party.Num() && Net.Captain() && !Net.Queued)
                 {
                     Sign(Plus,X+35,Y,24,Lime);
                     Text(TEXT("Invite a friend"),X+75,Y,20,Hot(TEXT("net.friends"))?Lime:Paper,Bold);
-                    Tap(TEXT("net.friends"),X,Y-29,W,58);
+                    Tap(TEXT("net.friends"),X,Y-34,W,68);
                 }
                 else
                 {
@@ -179,9 +176,11 @@ void FUI::Social()
         Button(TEXT("net.jobs"),TEXT("My skins"),X+288,557,270,55,false,Wand);
         const FString Tip=Net.Queued?TEXT("Searching for other parties…"):
             !Net.LastError.IsEmpty()?Net.LastError:
+            !Net.Online?TEXT("Connecting…"):
             Net.Saving()?TEXT("Saving match results…"):
             !Net.SkinReady()?TEXT("Syncing your draw and earned skins…"):
-            Net.Captain() && !Net.CanPlay() && Net.Online?TEXT("Waiting for every party member to ready up."):
+            !Net.Captain()?TEXT("Your leader starts matchmaking"):
+            !Net.CanPlay()?TEXT("Waiting for every party member to ready up."):
             TEXT("32 fighters   •   Up to 8 people   •   Bots fill open places");
         Text(Tip,X,656,20,Net.LastError.IsEmpty()?Sea:Sun,Bold,Left,W);
         Button(TEXT("net.queue"),Entry,X,690,W,75,true,Net.Queued?Close:Arrow,!Net.Requesting && (Net.Queued || Ready || Net.CanPlay()));
