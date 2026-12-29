@@ -56,7 +56,8 @@ func (l *lobby) drawLocked(uid string) bool {
 }
 
 // All callers share one assignment across restarts, lobby buttons and devices.
-// A completed prompt is automatically tried first, oldest ready job first.
+// An explicitly assigned featured trial takes precedence. Otherwise use
+// the oldest unplayed personal prompt, then any earned second chance.
 // Only a result retires a trial. Looking at the locker never rerolls one.
 func (s *server) draw(uid string) (outfit, error) {
 	var item outfit
@@ -75,9 +76,14 @@ func (s *server) draw(uid string) (outfit, error) {
 	key := prior
 	if !locked {
 		var trial string
-		err = tx.QueryRow(`SELECT id FROM skins s WHERE uid=? AND state='ready' AND ownership='trial'
-        AND NOT EXISTS (SELECT 1 FROM rounds WHERE uid=? AND skin=s.id)
-        ORDER BY seq LIMIT 1`, uid, uid).Scan(&trial)
+		err = tx.QueryRow(`SELECT id FROM (
+          SELECT s.id,0 priority,s.seq FROM featured_trials f JOIN skins s ON s.id=f.skin
+            WHERE f.uid=?1 AND s.state='ready' AND s.ownership='blended' AND NOT EXISTS
+            (SELECT 1 FROM rounds WHERE uid=?1 AND skin=s.id AND rank=1)
+          UNION ALL
+          SELECT id,1,seq FROM skins s WHERE uid=?1 AND state='ready' AND ownership='trial'
+            AND NOT EXISTS (SELECT 1 FROM rounds WHERE uid=?1 AND skin=s.id)
+        ) ORDER BY priority,seq LIMIT 1`, uid).Scan(&trial)
 		if err == nil {
 			key = trial
 		} else if !errors.Is(err, sql.ErrNoRows) {
@@ -127,8 +133,9 @@ func (s *server) draw(uid string) (outfit, error) {
 	}
 	item.ID = key
 	if !stock[key] {
-		err = tx.QueryRow(`SELECT title,bundle,portrait,CASE WHEN uid=? AND ownership='trial' THEN -1 ELSE 0 END
-             FROM skins WHERE id=? AND state='ready'`, uid, key).Scan(&item.Title, &item.Digest, &item.Portrait, &item.Wins)
+		err = tx.QueryRow(`SELECT title,bundle,portrait,CASE WHEN (uid=?1 AND ownership='trial') OR
+             EXISTS (SELECT 1 FROM featured_trials WHERE uid=?1 AND skin=?2) THEN -1 ELSE 0 END
+             FROM skins WHERE id=?2 AND state='ready'`, uid, key).Scan(&item.Title, &item.Digest, &item.Portrait, &item.Wins)
 		if err != nil {
 			return item, err
 		}
@@ -148,12 +155,13 @@ func (s *server) locker(w http.ResponseWriter, r *http.Request, p player) {
 	}
 	// Include the whole inventory, even when the personal studio history is paged.
 	rows, err := s.db.Query(`WITH plays AS (SELECT skin,sum(rank=1) AS wins FROM rounds WHERE uid=? GROUP BY skin)
-        SELECT v.skin,coalesce(s.title,''),coalesce(s.bundle,''),coalesce(s.portrait,''),v.wins
+        SELECT skin,title,bundle,portrait,wins FROM (
+        SELECT v.skin,coalesce(s.title,'') AS title,coalesce(s.bundle,'') AS bundle,coalesce(s.portrait,'') AS portrait,v.wins,0 AS position
         FROM plays v LEFT JOIN skins s ON s.id=v.skin AND s.state='ready'
         WHERE s.id IS NULL OR s.uid=? OR v.wins>0 OR s.ownership='blended'
         UNION ALL
-        SELECT id,title,bundle,portrait,-1 FROM skins s WHERE s.uid=? AND state='ready'
-        AND NOT EXISTS (SELECT 1 FROM plays v WHERE v.skin=s.id)`, p.ID, p.ID, p.ID)
+        SELECT id,title,bundle,portrait,-1,seq FROM skins s WHERE s.uid=? AND state='ready' AND ownership='trial'
+        AND NOT EXISTS (SELECT 1 FROM plays v WHERE v.skin=s.id)) ORDER BY position,skin`, p.ID, p.ID, p.ID)
 	if err != nil {
 		internal(w, err)
 		return

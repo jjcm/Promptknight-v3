@@ -95,6 +95,7 @@ func (s *server) friendAction(w http.ResponseWriter, r *http.Request, p player) 
 }
 func (s *server) social(m *http.ServeMux) {
 	m.HandleFunc("GET /v1/locker", s.signed(s.locker))
+	m.HandleFunc("GET /v1/lab/skins", s.signed(s.labSkins))
 	m.HandleFunc("POST /v1/blender", s.signed(s.blender))
 	m.HandleFunc("POST /v1/friends", s.signed(s.friendAction))
 	m.HandleFunc("GET /v1/social", s.signed(s.socialState))
@@ -108,6 +109,7 @@ func (s *server) socialState(w http.ResponseWriter, r *http.Request, p player) {
 		internal(w, e)
 		return
 	}
+	s.lobby.observe(p, r)
 	result := s.lobby.snapshot(p, list, r.URL.Query().Get("game") == "1", r.URL.Query().Get("launch"))
 	// Enrich only this snapshot, after releasing the lobby mutex. Never
 	// copy a prompt, source photo, proof, ownership or lease into previews.
@@ -322,6 +324,10 @@ func (s *server) results(w http.ResponseWriter, r *http.Request, p player) {
 			return
 		}
 		if n, _ := res.RowsAffected(); n == 1 {
+			if _, e = tx.Exec("DELETE FROM featured_trials WHERE uid=? AND skin=?", v.ID, v.Skin); e != nil {
+				internal(w, e)
+				return
+			}
 			if _, e = tx.Exec("UPDATE rematches SET spent=1 WHERE uid=? AND skin=? AND spent=0", v.ID, v.Skin); e != nil {
 				internal(w, e)
 				return

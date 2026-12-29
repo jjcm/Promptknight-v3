@@ -22,6 +22,11 @@ def settings():
         subject=tester.read_text().strip()
         assert re.fullmatch("[0-9a-f]{32}",subject)
         result.update(PK_TEST_USER=subject)
+    admin=OPS/"admin-id"
+    if admin.exists():
+        subject=admin.read_text().strip()
+        assert re.fullmatch("[0-9a-f]{32}",subject)
+        result.update(PK_ADMIN_ACCOUNT=subject)
     lab=OPS/"motion-lab-id"
     if lab.exists():
         subject=lab.read_text().strip()

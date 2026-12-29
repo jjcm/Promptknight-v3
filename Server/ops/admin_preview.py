@@ -1,0 +1,81 @@
+"""Exercise the admin surface only on the loopback TestAdminBrowser fixture."""
+import json
+import re
+import sys
+from playwright.sync_api import sync_playwright, expect
+from cloud import OPS
+
+def run():
+    cfg = json.load(sys.stdin)
+    origin = cfg["origin"]
+    assert re.fullmatch(r"https://127\.0\.0\.1:[0-9]+", origin)
+    folder = OPS.parent / "AdminPreview"
+    folder.mkdir(exist_ok=True)
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(channel="chrome")
+        ctx = browser.new_context(base_url=origin, viewport={"width":1440,"height":940}, ignore_https_errors=True)
+        page = ctx.new_page()
+        page.set_default_timeout(7000)
+        errors = []
+        page.on("pageerror", lambda e:errors.append(str(e)[:100]))
+        page.goto("/admin")
+        page.wait_for_url("**/login?next=admin")
+        ctx.add_cookies([dict(name="__Host-promptknight",value=cfg["cookie"],url=origin+"/",secure=True,httpOnly=True)])
+        page.goto("/")
+        page.locator('nav a[href="/admin"]').click()
+        page.locator("tbody .user").first.wait_for()
+        def shot(name):
+            page.evaluate("document.fonts.ready")
+            page.evaluate("Promise.all([...document.images].map(i=>{i.loading='eager';return i.decode()}))")
+            over = page.evaluate("document.documentElement.scrollWidth>innerWidth || [...document.querySelectorAll('.table-frame,.meters,.console-bar,.console-width,.lane-box,.match,.filters')].some(n=>n.scrollWidth>n.clientWidth+1)")
+            page.screenshot(path=folder/(name+".png"))
+            if over:
+                print(page.evaluate("""[document.documentElement,...document.querySelectorAll('.table-frame,.meters,.console-bar,.console-width,.lane-box,.match,.filters')].filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>[n.tagName,n.className,n.scrollWidth,n.clientWidth])"""))
+                raise AssertionError(name+" overflow")
+            assert not page.locator("#alert").is_visible()
+        def tab(key,selector):
+            page.locator('[data-view="'+key+'"]').click()
+            page.locator(selector).first.wait_for()
+        for w,h in [(1440,940),(1024,900),(768,1024),(390,844),(320,728)]:
+            page.set_viewport_size({"width":w,"height":h})
+            tab("players","tbody .user")
+            shot("players"+str(w))
+            tab("games",".match")
+            shot("games"+str(w))
+            assert page.locator(".match").count()==3
+            tab("queue",".lane-box ol")
+            shot("queue"+str(w))
+            assert page.locator(".pos").count()==5
+            tab("skins",".creation")
+            shot("skins"+str(w))
+            page.locator(".creation").first.click()
+            shot("detail"+str(w))
+            assert page.locator("#detail script").count()==0
+            assert "<script>" in page.locator("#detail p").first.inner_text()
+            page.keyboard.press("Escape")
+        tab("players","tbody .user")
+        page.locator('#q').fill("Firefly")
+        expect(page.locator('tbody .user')).to_have_count(1)
+        page.locator(".user-skins").click()
+        page.locator(".creation").first.wait_for()
+        assert page.locator(".creation").count()==1
+        tab("skins",".creation")
+        page.locator("#next").click()
+        expect(page.locator("#pages span")).to_have_text(re.compile("^25"))
+        page.locator("#prev").click()
+        expect(page.locator("#pages span")).to_have_text(re.compile("^1"))
+        page.locator("#filter").select_option("original")
+        expect(page.locator("#pages span")).to_have_text(re.compile("40$"))
+        assert page.locator(".state[data-state=original]").count() > 0
+        page.locator("#next").click()
+        expect(page.locator("#pages span")).to_have_text(re.compile("^25"))
+        assert page.locator(".state[data-state=study]").count() > 0
+        ctx.clear_cookies()
+        page.locator("button#refresh").click()
+        page.wait_for_url("**/login?next=admin")
+        assert not errors,errors
+        browser.close()
+    print("Admin sign-in, roster, games, queues, skins, filters, dialogs, expiry and responsive layouts passed.")
+
+if __name__=="__main__":
+    run()

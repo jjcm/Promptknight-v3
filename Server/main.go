@@ -32,6 +32,7 @@ import (
 type obj = map[string]any
 type config struct {
 	Origin, Assets, StoreKey, FreeKey, RapidKey, State, Web, Stripe, Signing, PriceID, TestUser, LabUser string
+	AdminUser                                                                                            string
 	Live                                                                                                 bool
 	Price, DefaultSeconds, RapidSeconds                                                                  int
 }
@@ -143,7 +144,7 @@ func (s *server) headers(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'")
-		if strings.HasPrefix(r.URL.Path, "/v1/") {
+		if strings.HasPrefix(r.URL.Path, "/v1/") || strings.HasPrefix(r.URL.Path, "/admin") {
 			w.Header().Set("Cache-Control", "no-store")
 		}
 		if origin := r.Header.Get("Origin"); origin != "" && origin != s.cfg.Origin && r.Method != "GET" && r.Method != "HEAD" {
@@ -161,6 +162,7 @@ func configFromEnv() config {
 	cfg := config{Origin: get("PK_ORIGIN"), Assets: get("PK_STORE_URL"), StoreKey: get("PK_STORE_KEY"), FreeKey: get("PK_FREE_KEY"), RapidKey: get("PK_RAPID_KEY"), State: get("PK_STATE"), Web: get("PK_SITE"), Stripe: get("PK_STRIPE"), Signing: get("PK_WEBHOOK"), PriceID: get("PK_PRICE_ID")}
 	cfg.TestUser = get("PK_TEST_USER")
 	cfg.LabUser = get("PK_MOTION_LAB_ACCOUNT")
+	cfg.AdminUser = get("PK_ADMIN_ACCOUNT")
 	cfg.Live = get("PK_ENABLE_LIVE") == "yes"
 	cfg.Price, _ = strconv.Atoi(get("PK_PRICE_CENTS"))
 	cfg.DefaultSeconds, _ = strconv.Atoi(get("PK_FREE_SECONDS"))
@@ -214,6 +216,7 @@ func (s *server) routes() http.Handler {
 		ok(w, obj{"ok": true, "protocol": 1})
 	})
 	s.accounts(m)
+	s.adminRoutes(m)
 	s.social(m)
 	s.studio(m)
 	s.deliver(m)

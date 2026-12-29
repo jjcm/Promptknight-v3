@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -42,6 +43,85 @@ func TestBrowserPreview(t *testing.T) {
 	check := exec.Command(py, "ops/preview.py", "--fixture", "-", "--output", "WebOvernight", "--flow", "--download")
 	check.Stdin = bytes.NewReader(encode(obj{"origin": ui.URL, "free": a.cfg.FreeKey}))
 	report, err := check.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, report)
+	}
+	t.Log(string(report))
+}
+
+func TestAdminBrowser(t *testing.T) {
+	if os.Getenv("PK_TEST_BROWSER") != "1" {
+		t.Skip("opt in with PK_TEST_BROWSER=1")
+	}
+	a := testServer(t)
+	a.step.Store(time.Now().Unix())
+	ui := httptest.NewUnstartedServer(a.h)
+	a.cfg.Origin = "https://" + ui.Listener.Addr().String()
+	owner, _ := a.account("Captain")
+	a.cfg.AdminUser = owner.ID
+	web, err := a.issue(owner, "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	execSQL := func(sql string, args ...any) {
+		if _, e := a.db.Exec(sql, args...); e != nil {
+			t.Fatal(e)
+		}
+	}
+	names := []string{"Firefly", "Zephyr", "Moonstone", "Willow", "Fjord", "Acorn", "Harbor", "BlueJay", "NightOwl", "Sunny", "Briar", "Reef", "Crane", "Starfish"}
+	stockKeys := orderedKeys(stock)
+	for i := 0; i < 30; i++ {
+		username := fmt.Sprintf("Lighthouse_%07d", i)
+		if i < len(names) {
+			username = names[i]
+		}
+		p, token := a.account(username)
+		for j := 0; j < i%9+1; j++ {
+			execSQL("INSERT INTO rounds VALUES(?,?,'solo',?,?,?,'sol')", id(16), p.ID, 1+(i+j)%6, 2+i%5, a.sec()-int64(100*i+j))
+		}
+		url := "social?game=1&launch=" + id(16)
+		if i < 3 {
+			a.call(200, token, url+"&phase=battle&mode=solo&field=100&alive=71&elapsed=97", nil)
+		} else if i < 6 {
+			a.call(200, token, url+"&phase=menu", nil)
+		} else if i < 8 {
+			a.call(200, token, "social", nil)
+		}
+		if i <= 3 || i == 26 {
+			lane, status := "free", "queued"
+			if i == 0 || i == 3 {
+				status = "working"
+			}
+			if i == 3 {
+				lane = "rapid"
+			}
+			execSQL(`insert into skins(id,uid,prompt,rig,lane,state,created,queued,began,remaining,touched,progress,label)
+        values(?,?,?,'auto',?,?,?,?,?,320,?,0.46,'Fitting movement')`, "p"+id(16), p.ID, "A silver owl with a blue scarf and a tiny lantern", lane, status, a.sec(), a.sec(), a.sec(), a.sec())
+		}
+		if i <= 8 || i == 26 {
+			k := stockKeys[i]
+			pic, e := os.ReadFile(filepath.Join(a.cfg.Web, "assets", "cast", k+".webp"))
+			if e != nil {
+				t.Fatal(e)
+			}
+			sha := digest(pic)
+			a.files.Store("/portrait/"+sha+".png", pic)
+			execSQL(`insert into skins(id,uid,prompt,rig,lane,state,created,title,ownership,portrait)
+       values(?,?,?,'auto','free','ready',?,?,?,?)`, "p"+id(16), p.ID, "A silver owl. <script>test</script> Firefly", a.sec()-int64(1000*i), castNames[k], []string{"kept", "trial", "blended"}[i%3], sha)
+		}
+	}
+	for _, lane := range []string{"free", "rapid"} {
+		execSQL("INSERT INTO workers(lane,seen) VALUES(?,?)", lane, a.sec())
+	}
+	ui.StartTLS()
+	defer ui.Close()
+	py := os.Getenv("PK_TEST_PYTHON")
+	if py == "" {
+		py = "python3"
+	}
+	cmd := exec.Command(py, "ops/admin_preview.py")
+	cmd.Stdin = bytes.NewReader(encode(obj{"origin": ui.URL, "cookie": web}))
+	report, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v\n%s", err, report)
 	}

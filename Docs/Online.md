@@ -6,7 +6,7 @@
 
 An account can queue with a skin it has won or its one assigned trial. The game calls `GET /v1/locker?draw=1` to read both the inventory and this assignment. The server persists the assignment across sessions. Repeating a request, changing devices or canceling a queue cannot roll a new skin. The Blender endpoint returns the same assignment. Stock comparison meshes stay in the lab.
 
-Completed custom jobs receive their first trial automatically, oldest first. Otherwise the draw includes unwon house skins and public Blender entries. Public draws share only finished art, the title and checksums. Prompts and references stay private. A result consumes the assignment in the same database transaction that records the score. A first place grants permanent use. Playing an earned skin leaves an unused draw in place.
+An operator can feature a finished Blender skin for one player via `featured_trials`. This gives the player one trial without a win, keeps their other requests waiting and leaves any active match reservation unchanged. Personal prompts otherwise receive their first trial automatically, oldest first. Otherwise the draw includes unwon house skins and public Blender entries. Public draws share only finished art, the title and checksums. Prompts and references stay private. A result consumes the assignment in the same database transaction that records the score. A first place grants permanent use. Playing an earned skin leaves an unused draw in place.
 
 The local practice arena never reserves a trial. An offline guest has a separate draw saved in the local locker. Solo results still depend on the client reporting a legitimate finish, and party results depend on the match host.
 
@@ -22,11 +22,25 @@ Version 0.7.7 starts `wire=5` for timed revives and recovery tokens. Versions 0.
 
 The Motion Lab tab and shortcut are available in local development builds. The production service grants access to a single configured account in the authenticated game profile. Set `PK_MOTION_LAB_ACCOUNT` to its stable ID in the private deployment settings. Omitting it disables public client access. This has no effect on Skin Studio, the free queue or rapid orders.
 
+Use **All Skins** in Motion Lab to preview any finished skin. `GET /v1/lab/skins` requires the designated account's native game session. It paginates 128 records at a time. Each record contains a public title and package and portrait identifiers. The game requests the portrait grid on demand and downloads the full model only when selected. This operation never assigns a trial or changes an account's locker.
+
+### Operator dashboard
+
+Set `PK_ADMIN_ACCOUNT` to a stable user ID to enable [the dashboard](https://promptknight.fun/admin). The deployment tool reads this value from the private `Saved/QA/Ops/admin-id` file. Leave it unset to disable access. Only a valid browser login for that user can open the dashboard, read snapshots or fetch its portraits. The game and worker credentials have separate scopes.
+
+The read-only dashboard lists players, active games, the skin catalog and both queues. Select a player to see their stats and requests. Running jobs appear above waiting jobs in each lane. The catalog combines the bundled cast, alternate studies and completed player creations. Signed-in clients from 0.7.7 report local solo and practice activity. Anonymous offline games cannot appear here. Request text and queue details are private operator data.
+
+### Departures
+
+When the native client closes in a lobby, it releases the current party seat. A launch identifier protects a newer game from a delayed exit request. The server also expires stale native lobby presence.
+
+After a full elimination, a player can leave early and lock in their individual result. A still-living teammate continues. Retiring the listen host keeps the local simulation running for remaining connections. The application must stay open until the match ends. When no players remain the service closes the relay and retains a four-minute score submission window. A reconnect grace period applies to interrupted sockets.
+
 ## What runs where
 
 | Component | Responsibilities | Durable data |
 | --- | --- | --- |
-| Unreal on Mac and Linux | Draw the island, simulate bots and combat on the host, relay game traffic, verify downloaded models | Separate guest and account lockers, pending results and downloaded skins. Mac stores the game token in Keychain. Linux keeps it in memory for the session. |
+| Unreal on Mac, Linux and Windows | Draw the island, simulate bots and combat on the host, relay game traffic, verify downloaded models | Separate guest and account lockers, pending results and downloaded skins. Mac stores the game token in Keychain. Linux keeps it in memory for the session. |
 | [Go service](../Server) on the game host | Accounts, browser sign-in, parties, matchmaking, WebSocket relay, game results, queue, Stripe callbacks and asset delivery | `/var/lib/promptknight/game.sqlite` and `release.json` |
 | Caddy | Serve HTTPS for promptknight.fun and redirect www | Managed TLS configuration and the isolated PromptKnight site block |
 | Cloudflare | Private R2 bucket behind a scoped [Worker](../Server/ops/assets.mjs) | Portraits, animation bundles and versioned Mac and Linux builds |

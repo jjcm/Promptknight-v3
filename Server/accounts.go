@@ -141,6 +141,10 @@ func (s *server) authenticate(create bool) http.HandlerFunc {
 			return
 		}
 		writeCookie(w, token)
+		if s.isAdmin(p) {
+			ok(w, obj{"id": p.ID, "username": p.Name, "admin": true})
+			return
+		}
 		ok(w, p)
 	}
 }
@@ -154,7 +158,13 @@ func (s *server) gameProfile(p player) obj {
 func (s *server) accounts(m *http.ServeMux) {
 	m.HandleFunc("POST /v1/register", s.authenticate(true))
 	m.HandleFunc("POST /v1/login", s.authenticate(false))
-	m.HandleFunc("GET /v1/me", s.signed(func(w http.ResponseWriter, r *http.Request, p player) { ok(w, s.gameProfile(p)) }))
+	m.HandleFunc("GET /v1/me", s.signed(func(w http.ResponseWriter, r *http.Request, p player) {
+		profile := s.gameProfile(p)
+		if s.isAdmin(p) && s.webSession(r, p.ID) {
+			profile["admin"] = true
+		}
+		ok(w, profile)
+	}))
 	m.HandleFunc("POST /v1/logout", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = s.db.Exec("DELETE FROM sessions WHERE hash=?", hash(sessionKey(r)))
 		writeCookie(w, "")

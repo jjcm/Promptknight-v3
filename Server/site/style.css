@@ -547,3 +547,9 @@ main:focus{outline:none}
 .btn:focus:not(:focus-visible){outline:0}
 .friend .links .smallBtn[data-op=remove],.friend .links .smallBtn[data-op=kick]{color:var(--muted)}
 .friend .links .smallBtn[data-op=remove]:hover,.friend .links .smallBtn[data-op=kick]:hover{color:#ffa399;border-color:#cf7282}
+
+/* Make room for the private fourth navigation item. */
+#navbar:has(a[href="/admin"]) nav{gap:clamp(14px,2.1vw,42px)}
+@media(max-width:1024px){#navbar:has(a[href="/admin"]){gap:2vw}#navbar:has(a[href="/admin"]) .auth .player>span:last-child{max-width:96px}}
+@media(max-width:780px){#navbar:has(a[href="/admin"]){gap:0}#navbar:has(a[href="/admin"]) nav{gap:clamp(14px,6vw,38px)}}
+@media(max-width:359px){#navbar:has(a[href="/admin"]) nav a{font-size:.93rem}}

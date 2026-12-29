@@ -141,3 +141,43 @@ func TestAllEarnedAndPromptOrder(t *testing.T) {
 		t.Fatal("next custom trial or kept win missing")
 	}
 }
+
+func TestFeaturedTrial(t *testing.T) {
+	for _, rank := range []int{2, 1} {
+		a := testServer(t)
+		owner, _ := a.account("Original")
+		guest, key := a.account("Guest")
+		m, n := "p"+id(16), "p"+id(16)
+		if _, e := a.db.Exec(`INSERT INTO skins(id,uid,prompt,rig,lane,state,created,title,ownership)
+            VALUES(?,?,'mine','auto','free','ready',1,'Mine','trial'),
+            (?,?,'personal note','auto','free','ready',2,'Special','blended')`, m, guest.ID, n, owner.ID); e != nil {
+			t.Fatal(e)
+		}
+		if a.drawKey(key) != m {
+			t.Fatal("expected personal trial")
+		}
+		if _, e := a.db.Exec("INSERT INTO featured_trials(uid,skin) VALUES (?,?)", guest.ID, n); e != nil {
+			t.Fatal(e)
+		}
+		a.call(200, key, "party?game=1&wire=5", obj{"action": "ready", "skin": m, "ready": true})
+		if a.drawKey(key) != m {
+			t.Fatal("changed a match-ready skin")
+		}
+		a.call(200, key, "party?game=1&wire=5", obj{"action": "cancel"})
+		slot := a.call(200, key, "locker?draw=1", nil)["assigned"].(obj)
+		if slot["id"] != n || slot["wins"] != float64(-1) || slot["prompt"] != nil || a.drawKey(key) != n {
+			t.Fatal("missing priority trial")
+		}
+		if a.canEnter(guest.ID, m) || !a.canEnter(guest.ID, n) {
+			t.Fatal("invalid lease")
+		}
+		a.call(200, key, "results", obj{"mode": "solo", "match": id(16), "scores": []obj{{"id": guest.ID, "skin": n, "rank": rank}}})
+		if a.drawKey(key) != m || a.canEnter(guest.ID, n) != (rank == 1) {
+			t.Fatal("personal trial or ownership lost")
+		}
+		var state string
+		if a.db.QueryRow("SELECT ownership FROM skins WHERE uid=? AND id=?", owner.ID, n).Scan(&state) != nil || state != "blended" {
+			t.Fatal("changed creator's record")
+		}
+	}
+}

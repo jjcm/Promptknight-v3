@@ -67,7 +67,7 @@ function nav(){
  const user=userState.user
  const link=(key,name)=>`<a href="/${key}"${here()===key?' aria-current="page"':''}>${name}</a>`
  $('#navbar').innerHTML=`<a class="brand" href="/"><img src="/assets/Brand.png" alt="" width="60" height="60">${wordmark}</a>
- <nav aria-label="Main">${link('','Game')}${link('studio','Skin studio')}${link('stats','Stats')}</nav>
+ <nav aria-label="Main">${link('','Game')}${link('studio','Skin studio')}${link('stats','Stats')}${user?.admin?link('admin','Admin'):''}</nav>
  <div class="auth">${user?`<a href="/stats" class="btn quiet player">${avatar(0)}<span>${esc(user.username)}</span></a><button class="out" data-action="logout">Log out</button>`:`<a class="btn quiet" href="/login">Log in</a><a class="btn lime" href="/signup">Sign up</a>`}</div>`
 }
 function home(){
@@ -376,7 +376,9 @@ function go(href,replace=false){
  history[replace?'replaceState':'pushState']({},'',href)
  return route()
 }
+const returnToAdmin=()=>here()==='login' && new URLSearchParams(location.search).get('next')==='admin' && userState.user?.admin
 async function route(){
+ if(returnToAdmin()){location.replace('/admin');return}
  const count=++serial, page=here()
  if(!['signup','login'].includes(page))target=''
  if(['stats','checkout','link'].includes(page)&&!userState.user){
@@ -502,6 +504,7 @@ async function submit(form){
  if(form.id==='authForm'){
    const res=await api(here()==='login'?'login':'register',fields)
    userState.user=res
+   if(returnToAdmin()){location.replace('/admin');return}
    const dest=target||((draft.prompt||draft.ref)?'/studio':'/stats')
    target=''
    return go(dest,true)

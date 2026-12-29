@@ -42,6 +42,11 @@ CREATE TABLE IF NOT EXISTS skins(
  payment TEXT NOT NULL DEFAULT '', checkout TEXT NOT NULL DEFAULT '', amount INTEGER NOT NULL DEFAULT 0,
  price TEXT NOT NULL DEFAULT '',refund TEXT NOT NULL DEFAULT '',
  ownership TEXT NOT NULL DEFAULT 'trial');
+-- One priority trial for an existing Blender outfit. This does not copy
+-- the private source, create a fake match or displace an earned rematch.
+CREATE TABLE IF NOT EXISTS featured_trials(
+ uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ skin TEXT NOT NULL REFERENCES skins(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS previews(
  skin TEXT PRIMARY KEY REFERENCES skins(id) ON DELETE CASCADE, step TEXT NOT NULL DEFAULT '',
  art TEXT NOT NULL DEFAULT '', digest TEXT NOT NULL DEFAULT '', thumb BLOB);

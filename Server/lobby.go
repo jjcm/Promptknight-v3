@@ -75,12 +75,13 @@ type lobby struct {
 	invites    map[string]map[string]invite
 	seen, game map[string]int64
 	launch     map[string]string
+	activity   map[string]activity
 	matches    map[string]*reservation
 	current    map[string]*reservation
 }
 
 func newLobby(s *server) *lobby {
-	return &lobby{server: s, groups: map[string]*party{}, invites: map[string]map[string]invite{}, seen: map[string]int64{}, game: map[string]int64{}, launch: map[string]string{}, matches: map[string]*reservation{}, current: map[string]*reservation{}}
+	return &lobby{server: s, groups: map[string]*party{}, invites: map[string]map[string]invite{}, seen: map[string]int64{}, game: map[string]int64{}, launch: map[string]string{}, activity: map[string]activity{}, matches: map[string]*reservation{}, current: map[string]*reservation{}}
 }
 func (l *lobby) solo(p player) *party {
 	a := l.groups[p.ID]
@@ -231,6 +232,7 @@ func (l *lobby) exitLobby(uid, launch string) {
 	l.remove(uid)
 	delete(l.launch, uid)
 	delete(l.game, uid)
+	delete(l.activity, uid)
 }
 func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch string) obj {
 	l.Lock()
@@ -384,6 +386,11 @@ func (l *lobby) tick() {
 		}
 		if m.start+3600 < now || (!m.ready && m.start+110 < now) || (m.start+90 < now && m.peers[0] == nil && l.game[m.seats[0].ID]+60 < now) {
 			l.depart(m, m.seats[0].ID)
+		}
+	}
+	for uid, a := range l.activity {
+		if now > a.seen+30 {
+			delete(l.activity, uid)
 		}
 	}
 	for target, list := range l.invites {
