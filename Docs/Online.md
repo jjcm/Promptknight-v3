@@ -81,12 +81,14 @@ Follow the [update checklist](Updates.md) for desktop releases. Keep each tested
 1. Set the project version, build Shipping, then run `bash Tools/archive.sh Shipping --candidate`. Test the candidate, sign it with Developer ID, submit it for notarization and verify the stapled ticket using the [Mac release procedure](Mac.md).
 2. Test a new locker and an upgrade with `.venv/bin/python Tools/check_app.py --developer-id --assets --publish --upgrade-from 0.7.4`. The old release must have a fresh test fixture in `Saved/Tests/Archive`. [The latest locker check](../Proof/Validation/Archive.json) preserved all 35 skins, selected character, ownership, per-skin totals, Blender history and settings. For later builds, pass the actual previous version.
 3. Run `.venv/bin/python Server/ops/publish.py stage --developer-id`. It checks the build receipt, scans the bundle, verifies the signature and tests extraction of the ZIP.
-4. Run `.venv/bin/python Server/ops/publish.py publish --developer-id`. Uploads use resumable 32 MiB parts. The publisher checks the entire private object before changing `release.json`. A second full download and a range request go through the public server. Use `verify --developer-id` for a read-only repeat. The publisher rejects a different build at an already promoted version.
+4. For a new multiplayer protocol, [publish all three platforms together](Updates.md#coordinated-multiplayer-releases). For a compatible Mac-only update, run `.venv/bin/python Server/ops/publish.py publish --developer-id`. Uploads use resumable 32 MiB parts. The publisher checks the entire private object before changing `release.json`. A second full download and a range request go through the public server. Use `verify --developer-id` for a read-only repeat. The publisher rejects a different build at an already promoted version.
 5. Check the live web experience with `.venv/bin/python Server/ops/preview.py --production --download --output releaseweb`. The test reads the actual release version, signature warning and checksum.
 
 After the first notarized release, both the publisher and clients require a notarized successor. The publisher checks the ticket again after extracting the ZIP.
 
 ## Publishing a Linux client
+
+For a multiplayer protocol change, stage the archive and [publish the three platforms together](Updates.md#coordinated-multiplayer-releases). The independent Linux release below assumes compatible multiplayer versions.
 
 Place the tested Linux Shipping archive, its JSON launch report and SHA-256 sidecar in `Builds` on the publishing machine. The Linux build uses x86-64 and Vulkan. The launch check records the actual renderer.
 

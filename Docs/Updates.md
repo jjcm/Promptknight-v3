@@ -176,12 +176,41 @@ The release signing seed belongs in a private 0600 file outside the repository, 
 ```sh
 (cd Server && go test -race -count=1 ./... && go run ./cmd/pkdelta -keycheck)
 .venv/bin/python Server/ops/test_publish.py
+.venv/bin/python Server/ops/test_release_set.py
 .venv/bin/python Server/ops/test_direct.py
 .venv/bin/python Server/ops/test_idle.py
 node --test Server/ops/test_assets.mjs
 ```
 
-Stage a tested release, then use the regular publish command for that platform. From 0.7.0 onwards, the publisher checks the previous archive against the live receipt, generates a patch, reconstructs and verifies the target in a scratch directory and signs the step. It uploads the full install for new players and the patch for existing ones. The public manifest only becomes available once its destination is promoted. The final check downloads the published patch and compares its length and SHA-256. Never reuse a live version number for a different build.
+### Coordinated multiplayer releases
+
+When the multiplayer protocol changes, use one publish command for all three platforms. This lets someone who is waiting for Apple prepare Windows and Linux without moving any players to a different protocol.
+
+Stage each tested archive on the release Mac. Substitute the previous public version and the new version in the example below. Use the same two versions throughout.
+
+```sh
+base=0.7.8
+target=0.7.9
+.venv/bin/python Server/ops/publish.py stage --developer-id
+.venv/bin/python Server/ops/publish.py stage --platform linux
+.venv/bin/python Server/ops/publish.py stage --platform windows
+.venv/bin/python Server/ops/release_set.py prepare "$base" "$target"
+.venv/bin/python Server/ops/release_set.py check "$base" "$target"
+```
+
+To prepare a single staged archive early, append `--platform linux`, `--platform windows` or `--platform mac` to **prepare**. Preparation builds and signs the binary patch, verifies the reconstructed files and reads the archive and patch back from private storage. Keep the staged archives and receipts for the launch and rollback tests below. **Check** compares the files with those receipts, verifies the signed steps using the game’s public key and checks the current versions over HTTPS. It needs no signing key.
+
+After testing, run the following command once.
+
+```sh
+.venv/bin/python Server/ops/release_set.py publish "$base" "$target"
+```
+
+The publisher checks every private download again before sending a single request to the server. The server locks out competing publishers and checks all three previous versions and checksums before changing any pointer. Each platform file is replaced atomically. A write error restores the files already replaced. The three replacements are separate filesystem operations, so a machine crash could still interrupt them. If interrupted, repeat **check** and **publish** with the same versions and files. Matching targets stay in place. A conflicting version, checksum or signed step stops the operation. Use **verify** in place of **publish** for a read-only repeat of the public download checks.
+
+### Single-platform releases
+
+For a compatible change to one platform, stage a tested release, then use the regular publish command for that platform. From 0.7.0 onwards, the publisher checks the previous archive against the live receipt, generates a patch, reconstructs and verifies the target in a scratch directory and signs the step. It uploads the full install for new players and the patch for existing ones. The public manifest only becomes available once its destination is promoted. The final check downloads the published patch and compares its length and SHA-256. Never reuse a live version number for a different build.
 
 For an interrupted Linux upload, run the same publish command again. If a new cook advanced the project version, specify the original archive with `--staged-version 0.7.3`. The publisher rechecks the staged size and hash before resuming the upload.
 

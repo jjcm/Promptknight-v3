@@ -65,6 +65,8 @@ See Apple’s [code signing instructions](https://developer.apple.com/documentat
 
 ## Test the signed game and distribute
 
+For a multiplayer protocol change, run the first two commands, then [publish the three platforms together](Updates.md#coordinated-multiplayer-releases). The last command publishes a compatible Mac-only update.
+
 ```sh
 .venv/bin/python Tools/check_app.py --developer-id --assets --publish --upgrade-from 0.7.0
 .venv/bin/python Server/ops/publish.py stage --developer-id

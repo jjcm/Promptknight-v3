@@ -41,6 +41,8 @@ For multiplayer QA use `Server/ops/playtest.py --windows-stage PATH --windows-cl
 
 ## Release
 
+For a multiplayer protocol change, [prepare the ZIP privately and publish the three platforms together](Updates.md#coordinated-multiplayer-releases). The independent publish command below is for compatible changes.
+
 Copy the ZIP, corresponding .sha256 and .json launch receipt to `Builds/` on the release machine. Stage with `Server/ops/publish.py stage --platform windows` using the project Python. Publish with `publish --platform windows --staged-version VERSION`. Keep the original archives in the private release store for binary deltas. Verify with `verify --platform windows --staged-version VERSION`. The public endpoint is [the Windows download](https://promptknight.fun/download/windows).
 
 ### Test the signed Windows patch

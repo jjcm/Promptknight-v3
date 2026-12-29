@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -51,7 +52,25 @@ func run() error {
 	prior := flag.String("history", "", "signed adjacent release manifests for a direct update")
 	test := flag.Bool("test", false, "use a disposable key to measure an unpublished delta")
 	pin := flag.Bool("keycheck", false, "check the offline key against the embedded verifier")
+	verify := flag.Bool("verify", false, "verify a signed update manifest from stdin using only the player public key")
 	flag.Parse()
+	if *verify {
+		if *test || *pin || *before != "" || *after != "" || *output != "" || *prior != "" {
+			return fmt.Errorf("verification cannot build or sign a patch")
+		}
+		body, err := io.ReadAll(io.LimitReader(os.Stdin, pkpatch.MaxIndex+1))
+		if err != nil {
+			return err
+		}
+		existing, err := pkpatch.Verify(body, m.Platform, m.From)
+		if err != nil {
+			return err
+		}
+		if existing.To != m.To || existing.Notarized != m.Notarized {
+			return fmt.Errorf("unexpected update destination or notarization")
+		}
+		return nil
+	}
 	var priv ed25519.PrivateKey
 	var err error
 	if *test {

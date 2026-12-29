@@ -1,5 +1,7 @@
 """Stage one tested Mac, Linux or Windows archive, publish privately to R2, then promote.
 
+For a multiplayer protocol change, stage here and use release_set.py for the cutover.
+
     .venv/bin/python Server/ops/publish.py stage
     .venv/bin/python Server/ops/publish.py publish
     .venv/bin/python Server/ops/publish.py verify
@@ -308,7 +310,7 @@ def next_delta(path,item,platform):
 
 def promote_delta(data):
     script=r"""
-import json,os,pathlib,re,sys,tempfile
+import fcntl,json,os,pathlib,re,sys,tempfile
 env=json.load(sys.stdin)
 assert set(env)=={'release','signature'} and re.fullmatch(r'[A-Za-z0-9+/]{86}==',env['signature'])
 v=env["release"]
@@ -318,6 +320,8 @@ assert type(v['notarized']) is bool and (v['platform']=='mac' or not v['notarize
 assert v['platform'] in ('mac','linux','windows') and re.fullmatch(r'\d+\.\d+\.\d+',v['from'])
 assert re.fullmatch(r'\d+\.\d+\.\d+',v['to']) and re.fullmatch(r'[a-f0-9]{64}',v['sha256'])
 root=pathlib.Path('/var/lib/promptknight')
+lock=os.open(root,os.O_RDONLY|os.O_DIRECTORY)
+fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
 dest=root/('delta-'+v['platform']+'-'+v['from']+'.json')
 active=json.loads((root/('release.json' if v['platform']=='mac' else 'release-'+v['platform']+'.json')).read_bytes())
 assert active['version']==v['from'], 'Release base has moved'
@@ -347,7 +351,7 @@ def check_delta(index):
 def promote(item,platform="mac"):
     # Never transmit the publish capability or the local archive to the VPS.
     script=r"""
-import json,os,pathlib,re,sys,tempfile
+import fcntl,json,os,pathlib,re,sys,tempfile
 v=json.loads(sys.argv[1])
 target=sys.argv[2]
 assert target in ('mac','linux','windows')
@@ -358,6 +362,8 @@ if target=='mac':
 assert set(v)==keys and re.fullmatch(r'\d+\.\d+\.\d+',v['version'])
 assert re.fullmatch('[0-9a-f]{64}',v['sha256']) and v['bytes']>0
 root=pathlib.Path('/var/lib/promptknight')
+lock=os.open(root,os.O_RDONLY|os.O_DIRECTORY)
+fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
 dest=root/('release.json' if target=='mac' else 'release-'+target+'.json')
 if dest.exists():
     previous=json.loads(dest.read_text())
