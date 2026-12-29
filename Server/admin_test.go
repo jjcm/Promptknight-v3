@@ -78,7 +78,7 @@ func TestAdminCatalogAndQueue(t *testing.T) {
 	for i := 0; i < 27; i++ {
 		p, _ := a.account(fmt.Sprintf("Player_%02d", i))
 		_, err := a.db.Exec(`insert into skins(id,uid,prompt,rig,lane,state,created,title,ownership,portrait,reference,payment)
-       values(?,?,?,'auto','free','ready',?,'New character','trial',?,'mustStayPrivate','privateStripe')`, "p"+id(16), p.ID, "sample "+p.Name, a.sec(), sha)
+       values(?,?,?,'auto','free','ready',?,'New character','trial',?,'mustStayPrivate',?)`, "p"+id(16), p.ID, "sample "+p.Name, a.sec(), sha, "privateStripe"+id(8))
 		if err != nil {
 			t.Fatal(err)
 		}

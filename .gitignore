@@ -94,3 +94,5 @@ __pycache__/
 !/Proof/Validation/Timing/SpikeCap/
 !/Proof/Validation/Timing/Travel/
 !/Proof/Validation/Timing/Readers/
+# Operator-supplied Studio photo travels only with the website.
+/Server/site/assets/jacobs-gpu.jpg

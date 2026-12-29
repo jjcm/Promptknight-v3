@@ -58,6 +58,8 @@ CREATE INDEX IF NOT EXISTS owner ON skins(uid,seq);
 CREATE UNIQUE INDEX IF NOT EXISTS active ON skins(uid) WHERE state IN ('checkout','queued','working');
 CREATE TABLE IF NOT EXISTS workers(lane TEXT PRIMARY KEY, seen INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS receipts(event TEXT PRIMARY KEY, seen INTEGER NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS stripe_session ON skins(checkout) WHERE checkout!='';
+CREATE UNIQUE INDEX IF NOT EXISTS stripe_payment ON skins(payment) WHERE payment!='';
 `
 
 // Liveness and generation validity are independent. Requeue without

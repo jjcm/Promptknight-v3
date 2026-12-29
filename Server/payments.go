@@ -14,6 +14,18 @@ import (
 	"github.com/stripe/stripe-go/v84/webhook"
 )
 
+// Both the site and the app link to the same one-time USD offer.
+// A stale tab must refresh before opening a different price or account mode.
+const rapidCents = 500
+const awaitingPayment = "Waiting for Stripe to confirm your payment."
+
+func (s *server) offer() string {
+	if s.testMode() {
+		return "test-usd-500"
+	}
+	return "live-usd-500"
+}
+
 type order struct {
 	key, owner, state, session, intent, price, refund string
 	created                                           int64
@@ -33,8 +45,9 @@ type gateway struct {
 func stripeGateway(c config) payments { return &gateway{stripe.NewClient(c.Stripe), c.Origin} }
 func (g *gateway) create(ctx context.Context, x order) (*stripe.CheckoutSession, error) {
 	params := &stripe.CheckoutSessionCreateParams{
-		PaymentMethodTypes: []*string{stripe.String("card")},
-		Mode:               stripe.String("payment"), ClientReferenceID: stripe.String(x.key),
+		// Keep the merchant's Managed Payments settings. Stripe presents
+		// local currencies and returns line items in the price currency.
+		Mode: stripe.String("payment"), ClientReferenceID: stripe.String(x.key),
 		SuccessURL:        stripe.String(g.origin + "/checkout?skin=" + x.key),
 		CancelURL:         stripe.String(g.origin + "/checkout?cancel=1&skin=" + x.key),
 		ExpiresAt:         stripe.Int64(x.created + 3600),
@@ -42,14 +55,19 @@ func (g *gateway) create(ctx context.Context, x order) (*stripe.CheckoutSession,
 		Metadata:          map[string]string{"skin": x.key},
 		PaymentIntentData: &stripe.CheckoutSessionCreatePaymentIntentDataParams{Metadata: map[string]string{"skin": x.key}},
 	}
+	params.AddExpand("line_items")
 	params.SetIdempotencyKey("skin-checkout-" + x.key)
 	return g.client.V1CheckoutSessions.Create(ctx, params)
 }
 func (g *gateway) get(ctx context.Context, key string) (*stripe.CheckoutSession, error) {
-	return g.client.V1CheckoutSessions.Retrieve(ctx, key, nil)
+	params := &stripe.CheckoutSessionRetrieveParams{}
+	params.AddExpand("line_items")
+	params.AddExpand("payment_intent")
+	return g.client.V1CheckoutSessions.Retrieve(ctx, key, params)
 }
 func (g *gateway) expire(ctx context.Context, key string) (*stripe.CheckoutSession, error) {
 	params := &stripe.CheckoutSessionExpireParams{}
+	params.AddExpand("line_items")
 	params.SetIdempotencyKey("skin-expire-" + key)
 	return g.client.V1CheckoutSessions.Expire(ctx, key, params)
 }
@@ -66,12 +84,12 @@ func (s *server) testMode() bool {
 }
 func (s *server) paymentsEnabled(uid string) bool {
 	c := s.cfg
-	if s.pay == nil || c.Price != 200 || c.PriceID == "" || c.Signing == "" {
+	if s.pay == nil || c.Price != rapidCents || c.PriceID == "" || c.Signing == "" {
 		return false
 	}
 	// A publicly usable test card must never grant the world unlimited real GPU spend.
 	if s.testMode() {
-		return uid != "" && uid == c.TestUser
+		return !c.Live && uid != "" && uid == c.TestUser
 	}
 	return c.Live && (strings.HasPrefix(c.Stripe, "rk_live_") || strings.HasPrefix(c.Stripe, "sk_live_"))
 }
@@ -92,7 +110,7 @@ var inconsistent = errors.New("invalid checkout")
 
 func (s *server) checkout(ctx context.Context, uid, key string) (string, error) {
 	x, e := s.order(key)
-	if e != nil || uid != x.owner || !s.paymentsEnabled(uid) || x.amount != s.cfg.Price {
+	if e != nil || uid != x.owner || !s.paymentsEnabled(uid) || x.amount != s.cfg.Price || x.price != s.cfg.PriceID {
 		return "", inconsistent
 	}
 	if x.state != "checkout" {
@@ -142,6 +160,10 @@ func (s *server) expirePayment(ctx context.Context, uid, key string) error {
 	return s.applyCheckout(c, "", key)
 }
 func (s *server) applyCheckout(c *stripe.CheckoutSession, event, key string) error {
+	return s.applyEvent(c, event, key, "")
+}
+
+func (s *server) applyEvent(c *stripe.CheckoutSession, event, key string, kind stripe.EventType) error {
 	if c == nil || c.ID == "" || c.Metadata["skin"] != key || c.ClientReferenceID != key || c.Mode != "payment" || c.Currency != "usd" || c.Livemode == s.testMode() {
 		return inconsistent
 	}
@@ -151,11 +173,23 @@ func (s *server) applyCheckout(c *stripe.CheckoutSession, event, key string) err
 	}
 	defer tx.Rollback()
 	var amount int
-	var existing, state, intent string
-	if e = tx.QueryRow("SELECT amount,checkout,state,payment FROM skins WHERE id=? AND lane='rapid'", key).Scan(&amount, &existing, &state, &intent); e != nil {
+	var existing, state, intent, price string
+	if e = tx.QueryRow("SELECT amount,checkout,state,payment,price FROM skins WHERE id=? AND lane='rapid'", key).Scan(&amount, &existing, &state, &intent, &price); e != nil {
 		return e
 	}
-	if amount <= 0 || c.AmountTotal != int64(amount) || (existing != "" && existing != c.ID) {
+	// Stripe supplies expanded items on every create, retrieval and expiry.
+	// A customer returning with a URL, or an unrelated equal-value payment,
+	// cannot authorize fulfillment.
+	if amount <= 0 || c.AmountTotal != int64(amount) || (existing != "" && existing != c.ID) ||
+		c.LineItems == nil || len(c.LineItems.Data) != 1 || c.LineItems.HasMore {
+		return inconsistent
+	}
+	item := c.LineItems.Data[0]
+	if item == nil || item.Quantity != 1 || item.Price == nil || price == "" || item.Price.ID != price ||
+		item.Price.Currency != "usd" || item.Price.UnitAmount != int64(amount) || item.Price.Livemode != c.Livemode || item.Price.Type != "one_time" {
+		return inconsistent
+	}
+	if c.PaymentStatus == "paid" && c.Status != "complete" {
 		return inconsistent
 	}
 	if event != "" {
@@ -176,7 +210,17 @@ func (s *server) applyCheckout(c *stripe.CheckoutSession, event, key string) err
 			if c.PaymentIntent == nil || c.PaymentIntent.ID == "" {
 				return inconsistent
 			}
-			_, e = tx.Exec("UPDATE skins SET payment=?,state='queued',queued=? WHERE id=? AND state='checkout'", c.PaymentIntent.ID, s.sec(), key)
+			_, e = tx.Exec("UPDATE skins SET payment=?,state='queued',queued=?,label='' WHERE id=? AND state='checkout'", c.PaymentIntent.ID, s.sec(), key)
+		case c.Status == "complete" && c.PaymentStatus == "unpaid":
+			// Delayed methods complete Checkout before funds settle. A card
+			// decline on an OPEN page is retryable. A failed async transfer
+			// on a completed session returns the player to the studio.
+			if kind == "checkout.session.async_payment_failed" ||
+				(c.PaymentIntent != nil && (c.PaymentIntent.Status == "canceled" || c.PaymentIntent.Status == "requires_payment_method")) {
+				_, e = tx.Exec("UPDATE skins SET state='failed',reference=NULL,label='Payment failed. Please try again.',finished=? WHERE id=? AND state='checkout'", s.sec(), key)
+			} else {
+				_, e = tx.Exec("UPDATE skins SET label=? WHERE id=? AND state='checkout'", awaitingPayment, key)
+			}
 		case c.Status == "expired":
 			_, e = tx.Exec("UPDATE skins SET state='canceled',reference=NULL WHERE id=? AND state='checkout'", key)
 		}
@@ -232,7 +276,7 @@ func (s *server) payment(m *http.ServeMux) {
 				return
 			}
 			c, e := s.pay.get(r.Context(), eventCopy.ID)
-			if e != nil || c.ID != eventCopy.ID || s.applyCheckout(c, event.ID, key) != nil {
+			if e != nil || c == nil || c.ID != eventCopy.ID || s.applyEvent(c, event.ID, key, event.Type) != nil {
 				problem(w, 503, "Checkout unavailable.")
 				return
 			}
@@ -265,13 +309,13 @@ func (s *server) reconcile(ctx context.Context) {
 		_, _ = s.db.Exec("UPDATE skins SET touched=? WHERE id=?", s.sec(), key)
 		if x.state == "failed" && x.intent != "" {
 			ref, err := s.pay.refundOrder(ctx, x)
-			if err != nil || ref == nil || ref.ID == "" || ref.Amount != int64(x.amount) || ref.Currency != "usd" || ref.PaymentIntent == nil || ref.PaymentIntent.ID != x.intent {
+			if err != nil || ref == nil || ref.ID == "" || (x.refund != "" && x.refund != ref.ID) || ref.Amount != int64(x.amount) || ref.Currency != "usd" || ref.PaymentIntent == nil || ref.PaymentIntent.ID != x.intent {
 				continue
 			}
 			state, message := "failed", "Generation failed. A refund is pending."
 			if ref.Status == "succeeded" {
 				state = "refunded"
-				message = "Generation failed. Your $2 was refunded."
+				message = "Generation failed. Your payment was refunded."
 			}
 			if ref.Status == "failed" || ref.Status == "canceled" {
 				message = "Your refund needs review. Contact support."

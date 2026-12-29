@@ -71,7 +71,7 @@ func (s *server) requestSkin(w http.ResponseWriter, r *http.Request, p player) {
 	}
 	// Keep accepting the old client field so a cached form or older game can
 	// still submit. Only the studio may select a skeleton for a new request.
-	var q struct{ Request, Prompt, Rig, Lane, Reference string }
+	var q struct{ Request, Prompt, Rig, Lane, Reference, Offer string }
 	if !parse(w, r, &q, base64Limit()) {
 		return
 	}
@@ -97,6 +97,10 @@ func (s *server) requestSkin(w http.ResponseWriter, r *http.Request, p player) {
 	}
 	if q.Lane == "rapid" && !s.onSale(p.ID) {
 		problem(w, 409, "Rapid generation is unavailable right now. You can still join the free queue.")
+		return
+	}
+	if q.Lane == "rapid" && q.Offer != s.offer() {
+		problem(w, 409, "The rapid offer changed. Refresh the studio to see the current price.")
 		return
 	}
 	var ref []byte
@@ -151,6 +155,13 @@ func (s *server) skinReceipt(w http.ResponseWriter, r *http.Request, p player, k
 		}
 		if redirect != "" {
 			resp["url"] = redirect
+		} else {
+			// Stripe may have settled before a webhook reached the server.
+			if e := s.db.QueryRow("SELECT state FROM skins WHERE id=? AND uid=?", key, p.ID).Scan(&state); e != nil {
+				internal(w, e)
+				return
+			}
+			resp["state"] = state
 		}
 	}
 	ok(w, resp)
@@ -237,7 +248,7 @@ func (s *server) estimate(lane string, ahead int64) timing {
 	return t
 }
 func (s *server) forecast(uid string) obj {
-	return obj{"free": s.estimate("free", 0), "rapid": s.estimate("rapid", 0), "canPay": s.onSale(uid), "price": s.cfg.Price, "test": s.testMode()}
+	return obj{"free": s.estimate("free", 0), "rapid": s.estimate("rapid", 0), "canPay": s.onSale(uid), "price": s.cfg.Price, "test": s.testMode(), "offer": s.offer()}
 }
 func (s *server) gallery(w http.ResponseWriter, r *http.Request, p player) {
 	rows, e := s.db.Query(`SELECT seq,id,prompt,rig,lane,state,label,progress,title,bundle,portrait,created,ownership,reference IS NOT NULL
@@ -258,6 +269,9 @@ func (s *server) gallery(w http.ResponseWriter, r *http.Request, p player) {
 			break
 		}
 		v := obj{"id": key, "prompt": prompt, "rig": rig, "lane": lane, "state": state, "message": label, "progress": progress, "title": title, "digest": bundle, "portrait": portrait, "created": created, "ownership": owned, "hasReference": hasRef}
+		if state == "checkout" && label == awaitingPayment {
+			v["processing"] = true
+		}
 		list = append(list, v)
 		if state == "queued" || state == "working" {
 			active = seq

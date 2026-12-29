@@ -95,6 +95,11 @@ if mode=="service":
             raise
     print("Ready",tag,mode)
     sys.exit()
+# Serialize site and full updates with service-only rollouts. Never switch
+# live content or secrets before verifying an idle relay on an existing install.
+import fcntl
+lock=(base/"change.lock").open("a")
+fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
 release.mkdir()
 shutil.copytree(inbox/"site",release/"site")
 for f in (release/"site").rglob("*"):
@@ -102,6 +107,15 @@ for f in (release/"site").rglob("*"):
     f.chmod(0o755 if f.is_dir() else 0o644)
 (release/"site").chmod(0o755)
 previous=(base/"site").resolve() if (base/"site").is_symlink() else None
+# The Studio photo belongs to the site. A clean checkout may omit it.
+# Preserve just this file when rolling forward from the deployed site.
+portrait=Path("assets/jacobs-gpu.jpg")
+photo=release/"site"/portrait
+if previous and not photo.exists():
+    source=previous/portrait
+    if source.is_file() and source.resolve()==source and source.stat().st_size<=6*1024*1024:
+        shutil.copyfile(source,photo)
+        photo.chmod(0o644)
 # The first Win64 release went live while an earlier game relay was in use.
 # Keep the immutable links already handed to players across site swaps, without
 # repackaging the game or copying arbitrary content out of a previous site.
@@ -117,7 +131,7 @@ if previous:
         target=release/"site"/"assets"/name
         os.link(frozen,target,follow_symlinks=False)
         target.with_suffix(".zip.sha256").write_text(digest+"  "+name+"\n")
-switch(base/"site",release/"site")
+if mode=="site":switch(base/"site",release/"site")
 if mode=="full":
     unit=Path("/etc/systemd/system/promptknight.service")
     env=Path("/etc/promptknight.env")
@@ -130,14 +144,20 @@ if mode=="full":
         shutil.copy2(unit,rollback/"service")
         shutil.copy2(env,rollback/"settings")
     install("promptknight",release/"promptknight","0755")
-    install("promptknight.service",unit)
-    install("config",env,"0600")
-    switch(current,release)
-    run("systemctl","daemon-reload")
-    run("systemctl","enable","promptknight.service")
+    if prior:
+        assert prior.parent==releases and previous is not None
+        run("/usr/bin/python3","-I","-B",str(inbox/"idle.py"))
+        assert current.resolve()==prior
     try:
+        install("promptknight.service",unit)
+        install("config",env,"0600")
+        switch(current,release)
+        run("systemctl","daemon-reload")
+        run("systemctl","enable","promptknight.service")
         run("systemctl","restart","promptknight.service")
         if not healthy():raise RuntimeError("Server health check failed")
+        switch(base/"site",release/"site")
+        caddy()
     except Exception:
         if prior:
             switch(current,prior)
@@ -146,6 +166,6 @@ if mode=="full":
             install(rollback/"settings",env,"0600")
             run("systemctl","daemon-reload")
             run("systemctl","restart","promptknight.service")
+            if not healthy():raise RuntimeError("Service rollback failed")
         raise
-    caddy()
 print("Ready",tag,mode)

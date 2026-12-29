@@ -45,7 +45,7 @@ Choose **Multiplayer → Sign in or create account**. Match the game code in you
 
 Click **Describe a new skin**. Describe one original character and submit it. The studio detects anatomy automatically from the description and any reference image. For example, try “A lemon yellow pufferfish with teal spots, coral spines, green fins, one big tooth and a tilted sailor cap.” You can keep playing while the studio works.
 
-Sign in for the free queue or start in the [web studio](https://promptknight.fun/studio). You can use a reference image. Sabin builds and rigs a new TRELLIS.2 character, then solves motion from its own camera takes. Check **Multiplayer → My skins** for queue position and an estimate. The blue six-legged cricket took 40 min 34 s through the free queue, including an extra sculpt. The [green cricket study](Proof/Validation/Timing/Cricket/Comparison.json) used 42 parallel 480p clips from fal. Rapid checkout is limited to a Stripe test account. [Timing and costs](Docs/Production.md)
+Sign in for the free queue or start in the [web studio](https://promptknight.fun/studio). You can use a reference image. Sabin builds and rigs a new TRELLIS.2 character, then solves motion from its own camera takes. Check **Multiplayer → My skins** for queue position and an estimate. The blue six-legged cricket took 40 min 34 s through the free queue, including an extra sculpt. The [green cricket study](Proof/Validation/Timing/Cricket/Comparison.json) used 42 parallel 480p clips from fal. Rapid costs $5 USD including tax. The info button next to the queues explains where that money goes. [Timing and costs](Docs/Production.md)
 
 ## Inspect the work
 

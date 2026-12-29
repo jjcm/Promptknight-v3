@@ -105,10 +105,13 @@ function home(){
 function portraits(){
  return samples.map(([key,name],i)=>`<button type="button" class="example" title="Try ${name}’s prompt" aria-label="Use ${name}’s prompt" aria-pressed="${i===draft.sample}" data-action="sample" data-n="${i}">${avatar(i)}</button>`).join('')
 }
-function popup(body,cls=''){
+function popup(body,cls='',heading=''){
+ if(heading)dialog.setAttribute('aria-labelledby',heading)
+ else dialog.removeAttribute('aria-labelledby')
  dialog.className='panel '+cls
  dialog.innerHTML=closeIcon+body
  if(!dialog.open)dialog.showModal()
+ dialog.scrollTop=0
 }
 const downloads={
  mac:{title:'macOS',hardware:'Mac with Apple silicon',icon:'apple',file:'ZIP'},
@@ -204,12 +207,29 @@ function durations(lane){
  if(!t.online)return 'Worker offline'
  return 'Est. '+minutes(t.seconds)+(t.waiting?' · '+t.waiting+' ahead':'')
 }
+function rapidPrice(){
+ const cents=userState.queue?.price
+ return Number.isSafeInteger(cents)&&cents>0?'$'+(cents/100).toFixed(cents%100?2:0):''
+}
+// One paired-view video per take. Keep this in sync with the rapid 480p
+// recipe in Tools/Art/fal_takes.py and the two full runs in Docs/Production.md.
+const typicalVideoCost = '$'+(42 * 5.17 * .025).toFixed(2)
+function queueInfo(){
+ popup(`<div class="queueCopy panel">
+   <h2 id="queueTitle">Why is the free queue so slow and why does the <em>rapid tier cost so much?</em></h2>
+   <figure><img src="/assets/jacobs-gpu.jpg" width="1024" height="1365" alt="Jacob pointing to the wood-fronted computer that runs the free queue in his office.">${icon('spark')}</figure>
+   <p>The free queue runs on <strong>Jacob's GPU in his office.</strong> It's literally this one right here he's pointing at, and it keeps his office warm in the winter.</p>
+   <p>The paid queue uses <strong>H3 Max Turbo</strong> to render videos for the motion work, which, while fast, costs an average of <strong class="videoCost">${typicalVideoCost}</strong> in API costs. Getting all of the animations for literally <strong>ANY</strong> type of character requires a lot of reference videos.</p>
+   <p>Jacob is subsidizing these slightly, so <em>you're welcome.</em></p>
+ </div>`,'queueStory','queueTitle')
+}
 function lanes(){
  const q=userState.queue
- if(!q?.canPay)draft.lane='free'
- return ['free','rapid'].map((l,i)=>`<label class="lane ${i&&!q?.canPay?'unavailable':''}">
- <input name="lane" value="${l}" type="radio" ${draft.lane===l?'checked':''} ${i&&!q?.canPay?'disabled':''}>
- ${icon(i?'bolt':'time')}<span><b>${i?'Rapid · $2':'Free queue'}</b><small>${durations(l)}</small></span></label>`).join('')
+ const ready=q?.canPay&&q.offer&&rapidPrice()
+ if(!ready)draft.lane='free'
+ return ['free','rapid'].map((l,i)=>`<label class="lane ${i&&!ready?'unavailable':''}">
+ <input name="lane" data-offer="${i?esc(q?.offer||''):''}" value="${l}" type="radio" ${draft.lane===l?'checked':''} ${i&&!ready?'disabled':''}>
+ ${icon(i?'bolt':'time')}<span><b>${i?'Rapid'+(rapidPrice()?' · '+rapidPrice():''):'Free queue'}</b><small>${durations(l)}</small></span></label>`).join('')
 }
 function fieldImage(){
  if(draft.preview)return `<img class="refIcon" src="${esc(draft.preview)}" alt=""><span>${esc(draft.name)}</span><button type="button" aria-label="Remove reference" data-action="clearImage" class="mini">${icon('close')}</button>`
@@ -218,7 +238,7 @@ function fieldImage(){
 function priceButton(){
  const fast=draft.lane==='rapid'
  if(!userState.user)return 'Sign up to create'
- return fast?(userState.queue?.test?'Test checkout · $2':'Continue to $2 checkout'):'Join the free queue'
+ return fast?(userState.queue?.test?'Test checkout · '+rapidPrice():'Continue to '+rapidPrice()+' checkout'):'Join the free queue'
 }
 function creator(){
  return `<form id="forge" class="panel">
@@ -226,29 +246,35 @@ function creator(){
  <textarea id="prompt" aria-describedby="bodyHint" rows="4" maxlength="240" name="prompt" placeholder="${promptTip}">${esc(draft.prompt)}</textarea>
  <div class="formline"><span id="bodyHint">Body type is detected automatically.</span><small id="letters">${draft.prompt.length}/240</small></div>
  <div class="file"><input class="sr" id="ref" type="file" accept="image/jpeg,image/png,image/webp"><div id="fileView">${fieldImage()}</div></div>
- <div id="lanes" role="group" aria-label="Generation speed">${lanes()}</div>
+ <div class="queuePicker">
+   <div id="lanes" role="group" aria-label="Generation speed">${lanes()}</div>
+   <button type="button" class="queueInfo" data-action="queueInfo" aria-label="About free queue times and Rapid pricing" aria-haspopup="dialog" aria-controls="dialog" title="About free queue times and Rapid pricing">${icon('info')}</button>
+ </div>
  <p id="terms">${terms()}</p>${baseError}
  <button type="submit" class="btn primary lime" id="order">${priceButton()} ${icon('arrow')}</button>
  </form>`
 }
 function terms(){
- return draft.lane==='rapid'?(userState.queue?.test?'Stripe test mode. No real charge. This job uses metered GPU time. ':'One $2 USD priority generation through Stripe. ')+
- 'Win to keep the trial skin. A loss sends it to the Blender.':'Win a match to keep your trial skin. A loss sends it to the Blender.'
+ const trial='Win a match to keep your trial skin. A loss sends it to the Blender.'
+ if(draft.lane!=='rapid')return trial
+ const payment=userState.queue?.test?'Stripe test checkout. No real charge.':
+   'One '+rapidPrice()+' USD payment, tax included. Stripe shows your local total at checkout. If generation fails, you get a full refund.'
+ return payment+' '+trial+'\n'
 }
 const visibleStates = {working:'Creating',ready:'Ready',refunded:'Refunded',failed:'Failed',checkout:'Awaiting payment',queued:'In queue',trial:'Trial',kept:'Kept',blended:'Blender'}
 function jobDetail(j){
- const checkout=j.state==='checkout'
+ const checkout=j.state==='checkout',pending=checkout&&j.processing
  return `<div class="panel job">
  <div class="tag">${icon(j.lane==='rapid'?'bolt':'time')} ${j.lane==='rapid'?'Rapid':'Free queue'}</div>
- <h2>${visibleStates[j.state]} ${j.state==='queued'?`<em>#${j.position}</em>`:sparkle}</h2>
+ <h2>${pending?'Confirming payment':visibleStates[j.state]} ${j.state==='queued'?`<em>#${j.position}</em>`:sparkle}</h2>
  <p class="description">“${esc(j.prompt)}”</p>
- ${checkout?`<p>Complete checkout to start generation. ${userState.queue?.test?'Test mode is active.':''}</p>`:
+ ${pending?`<p>Stripe is processing your payment. Your skin will join the rapid queue automatically once it clears.</p>`:checkout?`<p>Complete checkout to start generation. ${userState.queue?.test?'Test mode is active.':''}</p>`:
  `<progress value="${j.progress}" max="1" aria-label="Skin progress"></progress>
  <div class="formline"><strong>${esc(j.message||'Waiting for the studio')}</strong><span>${Math.floor(j.progress*100)}%</span></div>
  <div class="eta">${icon('time')}<div>${j.online?`<strong>${minutes(j.seconds)} left</strong><small>Estimated finish · ${dateText(j.eta)}</small>`:'The worker is offline. Your place is saved.'}</div></div>`}
  <div class="stack">
- ${checkout?`<button class="btn primary lime" data-action="checkout" data-key="${j.id}">Return to checkout ${icon('arrow')}</button>`:''}
- ${checkout||j.lane==='free'&&['queued','working'].includes(j.state)?`<button class="btn outline" data-action="cancelJob" data-key="${j.id}">Cancel request</button>`:''}
+ ${checkout&&!pending?`<button class="btn primary lime" data-action="checkout" data-key="${j.id}">Return to checkout ${icon('arrow')}</button>`:''}
+ ${(checkout&&!pending)||j.lane==='free'&&['queued','working'].includes(j.state)?`<button class="btn outline" data-action="cancelJob" data-key="${j.id}">Cancel request</button>`:''}
  </div></div>`
 }
 function inProgress(j){
@@ -296,7 +322,10 @@ function archive(){
 }
 function studio(){
  const active=currentJob()
- const status=here()==='checkout'&&new URLSearchParams(location.search).get('cancel')?'You left checkout. Resume or cancel your pending request.':''
+ const query=new URLSearchParams(location.search)
+ const returned=here()==='checkout' && active?.id===query.get('skin') && active?.lane==='rapid'
+ const status=!returned?'':active.state!=='checkout'?'Payment confirmed. You can leave this page while your skin is being made.':
+    query.get('cancel')&&!active.processing?'You left checkout. Resume or cancel your pending request.':'Checking payment status with Stripe.'
  return `<section class="inside studio wrap"><div class="studioColumns">
  <div><div class="intro"><h1>Skin <em>studio</em> ${sparkle}</h1>
  <p>${status||'Describe your character, add an image, or try both.'}</p></div>
@@ -398,7 +427,16 @@ async function route(){
  tick=0
  try{
     if(['stats','studio','checkout'].includes(page)){
-        if(userState.user)await loadPlayer(page)
+        if(userState.user){
+          await loadPlayer(page)
+          // A redirect identifies the order only. The API checks Stripe independently.
+          const order=currentJob(), params=new URLSearchParams(location.search)
+          if(count===serial && page==='checkout' && !params.has('cancel') &&
+             order?.state==='checkout' && order.id===params.get('skin') && !order.processing){
+             try{ await api('skins/'+order.id+'/checkout',{});await loadPlayer(page) }
+             catch{ /* The signed webhook and polling can finish this order. */ }
+          }
+        }
         else userState.queue=await api('queue')
     }
     if(count!==serial)return
@@ -438,7 +476,7 @@ function sample(i){
 function goStripe(v){
  if(!v.url)return route()
  const link=new URL(v.url)
- if(link.origin!=='https://checkout.stripe.com')throw Error('Couldn’t verify the payment page.')
+ if(link.origin!=='https://checkout.stripe.com'||link.username||link.password)throw Error('Couldn’t verify the payment page.')
  location.assign(link.href)
 }
 async function progress(){
@@ -456,7 +494,7 @@ async function progress(){
      if(before!==userState.stats.matches&&!$('#friend')?.value)show()
    }else{
      const next=currentJob()
-     if(next?.id!==last?.id||next?.state!==last?.state){
+     if(next?.id!==last?.id||next?.state!==last?.state||next?.processing!==last?.processing){
         if(last&&userState.skins.find(j=>j.id===last.id)?.state==='ready')notify('Your new skin is ready.')
         show()
      }else if(next&&$('#studioLeft')){
@@ -573,12 +611,13 @@ async function submit(form){
     draft.key ||= crypto.randomUUID().replaceAll('-','')
     let data
     try{
-       data=await api('skins',{request:draft.key,prompt:draft.prompt.trim(),lane:draft.lane,reference:draft.ref})
+       data=await api('skins',{request:draft.key,prompt:draft.prompt.trim(),lane:draft.lane,reference:draft.ref,offer:form.querySelector('input[name=lane]:checked')?.dataset.offer||''})
     }catch(e){
        if(e.code===503||e.code===409||!e.code){
           try{
              await loadPlayer('studio')
              if(currentJob()){resetDraft();show();return}
+             updateFields()
           }catch{}
        }
        throw e
@@ -676,6 +715,8 @@ document.addEventListener('click',e=>{
    return
  }
  const el=e.target.closest('button[data-action]')
+ // Keep the trigger enabled so native dialog dismissal restores keyboard focus.
+ if(el?.dataset.action==='queueInfo'){if(!task)queueInfo();return}
  if(el){e.preventDefault();run(el,()=>action(el))}
 })
 dialog.addEventListener('click',e=>{

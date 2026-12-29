@@ -70,7 +70,9 @@ The service listens on `127.0.0.1:17490`. Caddy serves the website and upgrades 
 .venv/bin/python Server/ops/deploy.py site
 ```
 
-Site-only deployment switches the site path without restarting the relay. Use `.venv/bin/python Server/ops/deploy.py full` for a service change between matches. It builds Linux amd64, tests the service, installs its files over SSH, checks health and restores the previous release if startup fails. A restart disconnects live sessions and clears transient party and match reservations. The installer preserves the other Caddy sites. Keep the Cloudflare account token and the R2 publish credential on the operator’s Mac. Never put either into the game or browser.
+The operator supplies `Server/site/assets/jacobs-gpu.jpg` (1024 × 1365) for the Studio's queue explanation. Git excludes the office photo. A deployment from a clean checkout carries that file forward from the prior site. The offline layout test uses a placeholder of the same size if the photo is absent.
+
+Site-only deployment switches the site path without restarting the relay. Use `.venv/bin/python Server/ops/deploy.py service` for a binary-only change between matches. Use `.venv/bin/python Server/ops/deploy.py full --payments=live` for the full live site, configuration and service. Select `--payments=sandbox` for a test installation. It builds Linux amd64, tests the service, installs its files over SSH, checks health and restores the previous release if startup fails. A restart disconnects live sessions and clears transient party and match reservations. The installer preserves the other Caddy sites. Keep the Cloudflare account token and the R2 publish credential on the operator’s Mac. Never put either into the game or browser.
 
 ## Binary patches
 
@@ -118,13 +120,22 @@ The estimate includes the active worker’s remaining time plus the mean duratio
 
 Stage a new pipeline on Sabin with `NIGHT_READERS=trellis03 bash Tools/publish-forge.sh --stage`. Review its checks. The interactive studio and the two queues select their releases independently. Once both queues are idle, run `.venv/bin/python Server/ops/workers.py <staged-directory-name> both --keep-credentials`. For the first install or a credential rotation, omit `--keep-credentials`. The installer checks both saved release pins and the version logged by each current service process. To repeat that check without restarting anything, replace `--keep-credentials` with `--check`. Existing jobs resume against their original release. The two lanes have separate credentials. Keep all job directories and provider journals private and monitor available disk space. Interrupted paid camera submissions should be collected using their receipts. Do not delete the queue journal to force another submission.
 
-## Stripe test mode
+## Rapid checkout
 
-The checkout is a single $2 USD payment. Configure it with `Server/ops/stripe_setup.py` using the PromptKnight **test** secret. The server creates the Checkout Session from its own price. Its [payment handler](../Server/payments.go) verifies Stripe signatures, account mode, session metadata, currency, amount and payment status. A browser return cannot authorize a job. Repeated callbacks are safe. Failed paid jobs enter the refund path. See [Stripe’s Checkout fulfillment guidance](https://docs.stripe.com/checkout/fulfillment).
+The [Skin Studio](https://promptknight.fun/studio) offers one Rapid generation for **$5 USD, tax included**. Stripe Managed Payments can display a localized total at checkout. The free queue still runs on the local GPU. Both routes create a trial skin under the same win-to-keep rule. The information button beside the queues explains the [typical cost of 42 video takes](Production.md#what-480p-changes). Retakes can raise that cost.
 
-A successful sandbox checkout can still lead to real fal usage. One designated test player can access it. The public can use the free queue. Run `.venv/bin/python Server/ops/tester.py` to check the staged account. To replace it, use `--username` with an existing username and perform a full deploy while idle. Use `--disable` to clear the designation before the next deployment. No card or secret is required in the app. The deployment tool refuses live keys. Enabling live payments requires a separate live price, endpoint signing secret, credentials and explicit live configuration.
+The [payment handler](../Server/payments.go) creates Checkout from the server's configured price. A stale browser offer must refresh before switching modes or amounts. The service verifies the event signature, environment, order reference, metadata, line item, quantity, currency, price and payment status. Only a confirmed payment can queue work. Duplicate callbacks are safe. A delayed payment stays pending until settlement. If generation fails, reconciliation requests the full refund and tracks it through Stripe. See [Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment) and [Managed Payments](https://docs.stripe.com/payments/managed-payments/update-checkout).
 
-[Payment tests](../Server/payments_test.go) exercise events, expiration, duplicate handling and refunds with fixtures. [Checkout validation](../Server/ops/checkout_check.py) verifies a real sandbox session and expires it before payment. The live validation did not make a live charge or send an actual refund.
+Keep the PromptKnight sandbox and live secrets on the operator machine. `Server/ops/stripe_setup.py` defaults to the sandbox. Add `--live` to select the production merchant. Use `--check` to verify the existing account, one-time price and signed webhook. Provision without `--check` only when setting up that environment. Keep the two generated configuration files private. A full deployment requires an explicit choice of environment. Site and service updates preserve the running configuration.
+
+| Check | Coverage |
+| --- | --- |
+| `cd Server && go test -race ./...` | [Payment fixtures](../Server/payments_test.go) cover fulfillment, cancellation, idempotency and refund handling. |
+| [Stripe sandbox test](../Server/stripe_sandbox_test.go) | Exercises test payments and refunds with a test key. It does not render a skin. |
+| `.venv/bin/python Server/ops/checkout_check.py --new --live` | Creates an unpaid live Checkout for a QA account, verifies the amount and retry URL, cancels it and checks event delivery. No card or generation job is submitted. Omit `--live` on a sandbox deployment. |
+| `.venv/bin/python Server/ops/test_queue_info.py` | Offline browser checks for pricing, keyboard access, mobile layouts and preserved form state. |
+
+A successful sandbox checkout through the studio can still trigger paid fal work. Use `.venv/bin/python Server/ops/tester.py` to review the designated sandbox player. Change it with `--username` or clear it with `--disable` before a full sandbox deploy. Drain pending payments and refunds before switching merchants.
 
 ## Multiplayer verification
 

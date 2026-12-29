@@ -30,7 +30,7 @@ class Usage(unittest.TestCase):
                 self.assertEqual(idle.quiet(),expect)
             count.side_effect=None
             count.return_value=None
-            with patch.object(idle.time,'monotonic',side_effect=[0.,0.,48.,51.,52.]):
+            with patch.object(idle,'pool_quiet',return_value=False),patch.object(idle.time,'monotonic',side_effect=[0.,0.,48.,51.,52.]):
                 with self.assertRaises(RuntimeError):idle.require_quiet()
 
     def test_service_only_package(self):
@@ -81,12 +81,33 @@ class Safety(unittest.TestCase):
             probes.append(clock[0])
             return health
         def observed():return traffic(clock[0],len(probes))
-        with patch.object(idle.time,'monotonic',side_effect=lambda: clock[0]), \
+        with patch.object(idle,'pool_quiet',return_value=False),patch.object(idle.time,'monotonic',side_effect=lambda: clock[0]), \
              patch.object(idle.time,'sleep',side_effect=advance), \
              patch.object(idle,'loopback',side_effect=loopback), \
              patch.object(idle,'activity',side_effect=observed):
             idle.require_quiet()
         return probes,clock[0]
+
+    def test_multi_connection_probe(self):
+        clock=[0.]
+        probes=[]
+        def advance(dt):clock[0]+=dt
+        def check(flow):
+            clock[0]=0.
+            probes.clear()
+            def counters():
+                now=clock[0]
+                state={'one':int(now/3.)*413+252*len(probes),'other':123}
+                if flow=='relay':state['other']+=int(now/15.)
+                if flow=='replaced' and probes:state['third']=state.pop('other')
+                return state
+            with patch.object(idle.time,'monotonic',side_effect=lambda:clock[0]),patch.object(idle.time,'sleep',side_effect=advance),patch.object(idle,'sockets',side_effect=counters),patch.object(idle,'loopback',side_effect=lambda:probes.append(clock[0]) or True):
+                return idle.pool_quiet()
+        self.assertFalse(check('relay'))
+        self.assertFalse(check('replaced'))
+        self.assertTrue(check('http'))
+        self.assertGreaterEqual(probes[0],35.)
+        self.assertEqual(len(probes),1)
 
     def test_align_and_verify(self):
         probes,end=self.run_probe(lambda t,n:int((t+2.)/3.8)+100*n)

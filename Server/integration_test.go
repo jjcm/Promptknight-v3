@@ -60,7 +60,7 @@ func testServer(t *testing.T) *testAPI {
 	}))
 	t.Cleanup(remote.Close)
 	var err error
-	api.server, err = newServer(config{Origin: "https://promptknight.fun", State: t.TempDir(), Web: "site", StoreKey: key, FreeKey: id(32), RapidKey: id(32), Assets: remote.URL, Price: 200})
+	api.server, err = newServer(config{Origin: "https://promptknight.fun", State: t.TempDir(), Web: "site", StoreKey: key, FreeKey: id(32), RapidKey: id(32), Assets: remote.URL, Price: rapidCents})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -684,7 +684,7 @@ func TestMismatchedClientCannotEnterQueue(t *testing.T) {
 	a := testServer(t)
 	_, key := a.account("Updating")
 	skin := a.drawKey(key)
-	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=7"} {
+	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=8"} {
 		for _, action := range []string{"ready", "queue"} {
 			a.call(409, key, path, obj{"action": action, "ready": true, "skin": skin})
 		}
