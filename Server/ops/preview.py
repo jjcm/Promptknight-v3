@@ -18,7 +18,8 @@ def main(args):
     origin=options["origin"]
     if not args.production:assert origin.startswith("http://127.0.0.1:")
     with sync_playwright() as p:
-        browser=p.chromium.launch(channel="chrome")
+        # Headless Chrome on a Mac with the display asleep cannot capture GPU frames.
+        browser=p.chromium.launch(channel="chrome",args=["--disable-gpu"] if sys.platform=="darwin" else [])
         ctx=browser.new_context(viewport=dict(width=1440,height=900),base_url=origin)
         page=ctx.new_page()
         page.set_default_timeout(6000)
@@ -86,6 +87,54 @@ def main(args):
         if errors:raise RuntimeError(errors[:4])
         print("Browser passed",args.pages,args.sizes)
 
+def test_signup_validation(page,folder):
+    # Type one character at a time. No blur, submit or server call should be
+    # necessary to diagnose a space, or to clear the hint on backspace.
+    sends=[]
+    def watch(request):
+        if request.method=='POST' and request.url.endswith('/v1/register'):
+            sends.append(request.url)
+    page.on("request",watch)
+    form=page.locator('#authForm')
+    name=form.locator('[name=username]')
+    email=form.locator('[name=email]')
+    pw=form.locator('[name=password]')
+    def issue(el):
+        message=page.locator('#'+el.get_attribute('aria-describedby')).text_content()
+        assert bool(message)==(el.get_attribute('aria-invalid')=='true')
+        assert el.evaluate('x=>x.checkValidity()')==bool(not message)
+        return message
+    assert form.locator('[aria-invalid=true]').count()==0
+    name.press_sequentially('Tern ')
+    assert name.evaluate('x=>x===document.activeElement') and 'spaces' in issue(name)
+    assert form.locator('[aria-invalid=true]').count()==1
+    assert form.get_by_label('Username',exact=True).count()==1
+    capture(page,folder,'signup-space')
+    name.press('Backspace')
+    assert not issue(name)
+    for val,expected in [(' xz','spaces'),('xZ','3'),('name!','A–Z'),('x'*19,'18'),('Tern_8','')]:
+        name.fill(val)
+        message=issue(name)
+        assert (expected in message if expected else not message)
+    for addr,valid in [('a@example',False),('a..b@test.co',False),('a+1@example.test',True)]:
+        email.fill(addr)
+        assert bool(issue(email))!=valid
+    for value,valid in [('🐢'*65,False),('🐢'*64,True),('aβ🐢三é',False),('aβ🐢三éø',True)]:
+        pw.fill(value)
+        assert bool(issue(pw))!=valid
+    name.fill('');email.fill('');pw.fill('')
+    form.locator('button[type=submit]').click()
+    assert name.evaluate('x=>x===document.activeElement')
+    assert all([issue(name),issue(email),issue(pw)])
+    size=page.viewport_size
+    page.set_viewport_size(dict(width=320,height=820))
+    capture(page,folder,'signup-correction')
+    assert page.evaluate('document.body.scrollWidth<=window.innerWidth')
+    assert form.evaluate('x=>x.scrollWidth<=x.clientWidth')
+    page.set_viewport_size(size)
+    assert not sends
+    page.remove_listener("request",watch)
+
 def test_accounts(ctx,page,folder,options,sizes):
     api=ctx.request
     def post(url,expect=200,**body):
@@ -106,6 +155,7 @@ def test_accounts(ctx,page,folder,options,sizes):
     page.locator('#ref').set_input_files(ROOT/'Content/Ink/dash.png')
     page.wait_for_selector('.refIcon')
     page.locator('#order').click()
+    test_signup_validation(page,folder)
     page.locator('[name=username]').fill(username)
     page.locator('[name=email]').fill(username+'@example.test')
     pw=page.locator('#authForm [name=password]')

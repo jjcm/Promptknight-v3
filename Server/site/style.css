@@ -134,6 +134,11 @@ footer{display:flex;align-items:center;gap:clamp(16px,3vw,55px);font-size:.9rem;
 .authBox>p{margin:1rem auto 1.5rem;max-width:34ch;color:#cbdff7}
 .authBox form{display:grid;gap:14px}
 .field,.inline{display:flex;align-items:center;gap:15px;background:#142945;border:1px solid #466786;border-radius:11px;padding:12px 18px;min-width:0}
+.fieldHead{display:flex;align-items:baseline;justify-content:space-between;gap:3px 8px;flex-wrap:wrap}
+.fieldHint{color:#ffb9b9;font-size:.8rem}
+.fieldHint:empty{display:none}
+.field.invalid{border-color:#ff999e}
+.field.invalid:focus-within{box-shadow:0 0 0 3px #ff999e29}
 .field>.ico{width:1.4rem;height:1.4rem;color:var(--aqua)}
 .field>span{flex:1;text-align:left;color:#def1ff;font-weight:bold;font-size:.77rem;min-width:0}
 .field input{display:block;color:white;font-size:1rem;font-weight:500;margin-top:4px}

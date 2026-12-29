@@ -154,7 +154,14 @@ function privacy(){
 }
 
 function authPage(register){
- const field=(type,id,name,symbol,desc,extra)=>`<label class="field">${icon(symbol)}<span>${name}<input type="${type}" name="${id}" placeholder="${desc}" ${extra} required></span></label>`
+ const field=(type,id,name,symbol,desc,extra)=>{
+   const hint=register?`<span id="${id}Hint" class="fieldHint" aria-live="polite" aria-atomic="true"></span>`:''
+   const aria=register?`aria-labelledby="${id}Label" aria-describedby="${id}Hint"`:''
+   return `<label class="field">${icon(symbol)}<span>
+    <span class="fieldHead"><span id="${id}Label">${name}</span>${hint}</span>
+    <input type="${type}" name="${id}" placeholder="${desc}" ${aria} ${extra} required>
+   </span></label>`
+ }
  const alt=register?'Log in':'Create an account'
  return `<section class="authPage">
  ${heroImage}
@@ -163,10 +170,10 @@ function authPage(register){
  ${comp}
  <h1>${register?'Create your<br><em>account</em>':'Welcome <em>back</em>'}</h1>
  <p>${target.startsWith('/link')?'Sign in to connect this game to your account.':register?'One account for your skins, friends and match history.':'Your locker and squad are waiting.'}</p>
- <form id="authForm">
- ${field('text','username','Username','person',register?'Choose a unique name':'Enter your username','maxlength="18" minlength="3" pattern="[a-zA-Z0-9_]{3,18}" title="Use letters, numbers or underscores." autocomplete="username" autocapitalize="none" spellcheck="false"')}
- ${register?field('email','email','Email','mail','you@example.com','maxlength="254" autocomplete="email"'):''}
- ${field('password','password','Password','lock',register?'At least 6 characters':'Enter your password','minlength="6" pattern=".{6,}" title="Use at least 6 characters." maxlength="256" autocomplete="'+(register?'new-password':'current-password')+'"')}
+ <form id="authForm" ${register?'novalidate':''}>
+ ${field('text','username','Username','person',register?'Choose a unique name':'Enter your username',(register?'':'maxlength="18" ')+'minlength="3" pattern="[a-zA-Z0-9_]{3,18}" title="Use letters, numbers or underscores." autocomplete="username" autocapitalize="none" spellcheck="false"')}
+ ${register?field('email','email','Email','mail','you@example.com','autocomplete="email"'):''}
+ ${field('password','password','Password','lock',register?'At least 6 characters':'Enter your password',(register?'':'maxlength="256" ')+'minlength="6" pattern=".{6,}" title="Use at least 6 characters." autocomplete="'+(register?'new-password':'current-password')+'"')}
  ${baseError}
  <button class="btn lime primary" type="submit">${icon(register?'person':'arrow')}${register?'Create account':'Log in'} ${icon('arrow')}</button>
  </form>
@@ -463,6 +470,50 @@ async function progress(){
 }
 
 
+// Keep format checks local. Only a valid form submission reaches registration.
+function signupIssue(input){
+ const value=input.value
+ switch(input.name){
+   case 'username':
+     if(!value)return 'Choose a username.'
+     if(/\s/.test(value))return 'No spaces allowed.'
+     if(/[^a-zA-Z0-9_]/.test(value))return 'Use A–Z, a–z, 0–9 or _'
+     if(value.length<3)return 'Use at least 3 characters.'
+     if(value.length>18)return 'Use at most 18 characters.'
+     break
+   case 'email':
+     if(!value)return 'Enter your email.'
+     if(new TextEncoder().encode(value).length>254)return 'Email is too long.'
+     if(input.validity.typeMismatch || !/^[^@]+@[^@]+\.[^@]+$/.test(value) || /^\.|\.\.|\.@/.test(value))
+       return 'Use name@example.com.'
+     break
+   case 'password':
+     if(value.length>256 || new TextEncoder().encode(value).length>256)return 'Too long. Limit is 256 bytes.'
+     if([...value].length<6)return 'Use at least 6 characters.'
+     break
+ }
+ return ''
+}
+function checkSignup(input){
+ const issue=signupIssue(input)
+ const hint=document.getElementById(input.name+'Hint')
+ if(hint.textContent!==issue)hint.textContent=issue
+ input.setCustomValidity(issue)
+ if(issue)input.setAttribute('aria-invalid','true')
+ else input.removeAttribute('aria-invalid')
+ input.closest('.field').classList.toggle('invalid',!!issue)
+ return !issue
+}
+function editSignup(e){
+ const input=e.target
+ if(e.isComposing || input.form?.id!=='authForm' || !input.form.noValidate || !input.matches('input'))return
+ $('.error',input.form).hidden=true
+ checkSignup(input)
+}
+document.addEventListener('input',editSignup)
+document.addEventListener('change',editSignup)
+document.addEventListener('compositionend',editSignup)
+
 document.addEventListener('input',e=>{
  const el=e.target
  if(el.name==='prompt'){
@@ -609,7 +660,13 @@ async function run(el,cb,form){
 }
 document.addEventListener('submit',e=>{
  e.preventDefault()
- run(e.submitter,()=>submit(e.target),e.target)
+ const form=e.target
+ if(form.id==='authForm' && form.noValidate){
+    $('.error',form).hidden=true
+    const invalid=[...form.querySelectorAll('input')].filter(input=>!checkSignup(input))
+    if(invalid.length){invalid[0].focus();return}
+ }
+ run(e.submitter,()=>submit(form),form)
 })
 document.addEventListener('click',e=>{
  const a=e.target.closest('a[href]')
