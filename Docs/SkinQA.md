@@ -299,6 +299,20 @@ For each distinct edge, measure the largest positive change from its resting len
 
 The early cabinet export had 153 edges above the 5% mark. The next version had 91. The final cabinet had none. Its largest stretch dropped from 16.71 cm to 5.88 cm. Three controls on the wizard, bulldog and cabinet gave the same worst frame and peak length to the nearest millimeter using either double or single precision for the decoded weights.
 
+## Learning from a failed fit
+
+Run `python3 -IB - jobs --since 76 < Tools/SkinQA/rig_outcomes.py` from a checkout on Sabin, with the absolute production jobs directory in place of `jobs` when needed. The report reads acknowledged records, groups them by revision and skeleton, and excludes unsettled and declined requests. The same issue on three candidate meshes counts once for that skin. Rejected correction attempts are counted individually. Only the selected mesh receives credit for a successful local repair. Older workers may have recorded only the stage. Missing history means unknown.
+
+1. Identify the first failed check and the last verified artifact. A repeated failure on different sculpts needs a local test before another expensive attempt. Preserve a small fixed code in the receipt. Keep footage and reference art under the existing three-skin policy.
+2. Reproduce the fault on a private copy and keep an unchanged control and an intentionally unsupported case. Isolate the correction, recheck motion, and compare the final game model at playing distance and close up.
+3. Count a delivery only after the normal game export, network upload and server acknowledgement. Check `with_refit_ready`, `refit_failed`, `swing_ready`, `swing_failed` and `after_rejected_sculpt_ready` separately. Track unresolved blockers and keep the existing acceptance limits. Compare like skeletons and versions as the sample grows.
+
+### Repairing a binding before cameras
+
+Only the first local biped fit may repair a rejected surface. Coincident vertices at a texture seam take the assignment best supported by adjacent faces. A weak palm or toe can recover weight only from its own wrist or ankle with distinct distal vertices. For excessive stretching, the same edge solver used by the game exporter tests a limited correction against the eight existing extreme poses. The candidate is read back and must pass those poses and eight extra poses at different times before replacing the weights. Damage to the head, a missing limb or an invalid skeleton stays on the normal alternate-sculpt path. Final review always runs without repair.
+
+Run `python Tools/SkinQA/refit_replay.py /path/to/bind ...` in the geometry environment. In [two controlled replays](../Proof/Validation/Timing/GPU/BindingRecovery.json) the original surfaces remained identical. Seven induced failures recovered in 0.41–0.63 seconds each, including all four endpoints on both bodies. The same shoulder spill exceeded the strain limit on one body and stayed within it on the other. A change within the limit is counted separately. Four cases with absent wrist support or head weights remained rejected, with the input files intact. These tests establish local behavior. Production rates require more deliveries.
+
 ## Replaying missing hammer observations
 
 Run `python -B Tools/SkinQA/hammer_replay.py /path/to/settled/job` on Sabin with the Forge environment before the source footage expires. The test copies the necessary inputs into a temporary directory and checks the original 61-sample packet byte for byte. It then hides the side marker, hides both markers, and finally supplies two stationary, clearly visible markers. It leaves the job, export and clearance receipts alone.

@@ -1,0 +1,51 @@
+"""Keep bounded diagnoses after the worker retires the source mesh.
+
+Shared between the lightweight job controller and the geometry process.
+Never put the actor name, exception text or arbitrary bone labels in state.
+"""
+import json
+
+TIPS=('palmR','palmL','toeR','toeL')
+METHODS=('seam','tip','tension')
+OUTCOMES=('ineligible','unchanged','guard','rejected','holdout','accepted','error')
+KINDS=('surface','finite','skeleton','weights','head','seams','length','stretch',
+       'floor','endpoint','socket','pose','other')
+
+
+def category(check):
+    if check in ('surface','finite','skeleton','weights','head','seams'):return check
+    if check=='bone lengths':return 'length'
+    if check=='no widespread stretching':return 'stretch'
+    if check.startswith('rest floor '):return 'floor'
+    if check.startswith('weighted '):return 'endpoint'
+    if check.startswith('pose '):return 'pose'
+    if check.startswith(('free ','stalk ')) or check in ('paired upper grip sockets','balanced stalks','independent claws'):
+        return 'socket'
+    return 'other'
+
+
+def problems(checks):
+    return sorted({category(name) for name,ok in checks.items() if ok is False})
+
+
+def entry(file):
+    """Only failures and successful repairs need an entry."""
+    try:
+        raw=json.loads(file.read_bytes())
+        if not isinstance(raw,dict):return
+        fix=raw.get('recovery')
+        if not isinstance(fix,dict):fix={}
+        checks=fix.get('original',raw.get('checks'))
+        if not isinstance(checks,dict) or not (failed:=problems(checks)):return
+        data=dict(issues=failed)
+        methods=fix.get('methods')
+        if isinstance(methods,list):data['methods']=[m for m in METHODS if m in methods]
+        result=fix.get('result')
+        if result in OUTCOMES:
+            if result=='accepted' and raw.get('accepted') is not True:result='error'
+            data['result']=result
+        if isinstance(fix.get('remaining'),list):
+            data['remaining']=[k for k in KINDS if k in fix['remaining']]
+        return data
+    except (ValueError,OSError):
+        return

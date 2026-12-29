@@ -1,0 +1,153 @@
+"""Read settled Sabin job summaries and emit counts, never prompts or IDs.
+
+Run on the worker with Python's standard library. A skin counts once, after
+the server has acknowledged its terminal state. Only the current result of a requeued job counts.
+Canceled requests and moderation decisions do not count as rig failures.
+"""
+import argparse
+from collections import Counter,defaultdict
+import json
+import os
+from pathlib import Path
+import re
+import stat
+
+
+RIGS=('biped','quadruped','crawler','hover','ray','serpent','radial')
+FITS=('surface','finite','skeleton','weights','head','seams','length','stretch',
+      'floor','endpoint','socket','pose','other')
+STEPS=('sculpt','anatomy','mesh_cleanup','fitcheck','portraits','stitch','membrane',
+       'tufts','sucker','camera','undercoat','visor')
+SOURCES=('profile','front','front_independent','two_wrists')
+SWING=('samples','wraps','finite','head_clearance','shaft_clearance','floor','slip',
+       'step','loop','travel','impact','arc','measurement')
+PHASES=('setup','queue','concept','mesh','rig','samples','reader','video','track','finish','export')
+SCRIPTS=('artist','anatomy','fitcheck','facemarks','undercoat','stitch','tufts','camera',
+         'stream_solve','hammer_review','mallet','stuntfit','stretch','inspect_motion',
+         'envelope','test_touch','portraits','export','actionface','blinkjudge','liveface')
+FAILURES=('rig','eyes','swing','swing_arc','motion','size')
+METHODS=('seam','tip','tension')
+
+
+def bounded(value,choices):
+    return value if isinstance(value,str) and value in choices else 'unknown'
+
+
+def read(path):
+    before=path.lstat()
+    if not stat.S_ISREG(before.st_mode) or before.st_size>1024*1024:raise ValueError('Invalid record')
+    with open(path,'rb',opener=lambda name,flags:os.open(name,flags|os.O_NOFOLLOW)) as stream:
+        if not os.path.samestat(os.fstat(stream.fileno()),before):raise ValueError('Changed record')
+        data=json.loads(stream.read(1024*1024+1))
+    if not isinstance(data,dict):raise ValueError('Expected object')
+    return data
+
+
+def legacy(row):
+    # Pre-76 builds only kept the operator message. Match complete,
+    # fixed strings to avoid classifying or printing arbitrary text.
+    if row['stage']!='failed' or row['revision']>=76:return
+    label=row.get('message')
+    if label=='Please describe an original, fully clothed character.':row['failure']='concept'
+    elif label=='No clear hammer swing. Try a less crowded silhouette.':row['failure']='swing'
+    elif label=='This shape did not fit the rig. Try clearer, separated limbs or another body type.':
+        row['failure']='rig'
+    elif label=='Sabin stopped during concept. Job saved for inspection.':row['failed_step']='concept'
+
+
+def rows(root,ignored):
+    for folder in root.iterdir():
+        if not (re.fullmatch('p[0-9a-f]{32}',folder.name) and stat.S_ISDIR(folder.lstat().st_mode)):
+            continue
+        try:
+            receipt=read(folder/'.settled.json')
+        except FileNotFoundError:
+            ignored['unsettled']+=1
+            continue
+        except (OSError,ValueError):
+            ignored['invalid']+=1
+            continue
+        try:
+            src=folder/'state.json'
+            row=read(src)
+            if (receipt.get('key')!=folder.name or receipt.get('generated_ns')!=src.stat().st_mtime_ns
+                or row.get('stage')!=receipt.get('stage') or row.get('stage') not in ('ready','failed','canceled')):
+                raise ValueError('Unsettled')
+            if row['stage']=='ready' and any(receipt.get(k)!=row.get(k) or
+                    not re.fullmatch('[0-9a-f]{64}',str(row.get(k))) for k in ('result','portrait')):
+                raise ValueError('Stale delivery')
+            if type(row.get('revision'))!=int or not 0<row['revision']<100000:
+                ignored['unversioned']+=1
+                continue
+            legacy(row)
+            if row['stage']=='canceled' or row.get('failure') in ('policy','safety','moderation','concept'):
+                ignored['canceled_or_policy']+=1
+                continue
+            yield row
+        except (OSError,ValueError):
+            ignored['invalid']+=1
+
+
+def sequence(row,key):
+    data=row.get(key,[])
+    return data[:12] if isinstance(data,list) else []
+
+
+def account(data,row):
+    # Use a delivered skin as the unit for success. Count diagnostics per
+    # affected skin too, even if the fitter tried the same change four times.
+    counts=data['counts']
+    status=row['stage']
+    counts[status]+=1
+    if status=='failed':
+        cause=bounded(row.get('failure'),FAILURES)
+        if cause=='unknown':cause=bounded(row.get('failed_step'),PHASES)
+        data['failures'][cause]+=1
+        if 'failed_tool' in row:data['failed_tools'][bounded(row['failed_tool'],SCRIPTS)]+=1
+    if 'fit_checks' in row:
+        counts['fit_history']+=1
+        steps=sequence(row,'fit_checks')
+        for name in {bounded(name,STEPS) for name in steps}:data['fit_stages'][name]+=1
+        if steps:counts['after_rejected_sculpt_'+status]+=1
+    issues,methods=set(),set()
+    for fix in sequence(row,'fit_diagnostics'):
+        if not isinstance(fix,dict):continue
+        issues.update(bounded(k,FITS) for k in sequence(fix,'issues'))
+        if fix.get('result')=='accepted':
+            # A candidate can pass fit but later be rejected during face
+            # review. Only count the one used by the delivered skin.
+            if fix.get('attempt')==row.get('attempt') and fix.get('graft')==row.get('repair'):
+                methods.update(bounded(k,METHODS) for k in sequence(fix,'methods'))
+        elif fix.get('result') in ('holdout','guard','rejected','ineligible','unchanged','error'):
+            data['rejected_attempts'][fix['result']]+=1
+    if issues:data['fit_issues'].update(issues)
+    if methods:
+        counts['with_refit_'+status]+=1
+        data['refit_'+status].update(methods)
+    checks=sequence(row,'swing_checks')
+    if checks:
+        data['swing_obstacles'].update({bounded(k,SWING) for k in checks})
+    source=bounded(row.get('swing_source'),SOURCES)
+    if source!='unknown':
+        data['swing_'+status][source]+=1
+        n=row.get('swing_attempts')
+        if type(n)==int and n in (1,2,3):data['hammer_takes'][n]+=1
+    if status=='ready' and checks:counts['resolved_swing_obstacle']+=1
+
+
+def report(root,minimum=1):
+    ignored=Counter()
+    groups=defaultdict(lambda:defaultdict(Counter))
+    for row in rows(root,ignored):
+        if row['revision']<minimum:continue
+        account(groups[(row['revision'],bounded(row.get('rig'),RIGS))],row)
+    return dict(ignored=ignored,groups=[dict(revision=r,rig=kind,**data)
+                 for (r,kind),data in sorted(groups.items())])
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('jobs',type=Path)
+    parser.add_argument('--since',type=int,default=1,help='Lowest Forge revision to include')
+    args=parser.parse_args()
+    print(json.dumps(report(args.jobs,args.since),indent=2,sort_keys=True))

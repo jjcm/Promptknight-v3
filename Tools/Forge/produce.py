@@ -22,7 +22,7 @@ TRAINENV=dict(PYTHONPATH=str(process.CAP))
 from readers import FAMILIES,family
 ROOT=courier.ROOT
 FOLDER=Path.cwd()
-REVISION=77
+REVISION=78
 GENERATOR='TRELLIS.2'
 FACIAL_ACTIONS='idle win hit heal jump landing down turn glide crouch swap'.split()
 SURFACE=ROOT.parent/".surface/bin/python"
@@ -116,7 +116,8 @@ class Production:
         if ready(self.state):
             prior=read(self.state)
             if prior.get("revision")==REVISION and prior.get("generator")==GENERATOR:
-                for k in ("fraction","films","art","attempt","walking_legs","title","rig"):
+                for k in ("fraction","films","art","attempt","repair","walking_legs","title","rig",
+                          "fit_checks","fit_diagnostics","swing_checks","swing_source","swing_attempts"):
                     if k in prior:self.summary[k]=prior[k]
         self.camera=None
 
@@ -267,6 +268,8 @@ class Production:
         import recovery
         skipped=recovery.rejected(self)
         checks=[]
+        self.summary['fit_checks']=checks
+        self.summary['fit_diagnostics']=[]
         for attempt,graft in plan:
             if attempt in skipped:continue
             if self.kind=="radial":self.spec['graft_rear']=graft
@@ -312,7 +315,19 @@ class Production:
                     run(PY,HERE/"membrane.py",self.bind)
                 if self.kind=='radial':
                     run(PY,HERE/'sucker.py',self.bind,self.bind)
-                run(PY,HERE/"fitcheck.py",self.key)
+                import fit_receipt
+                # Pre-camera only. The later verification and export checks
+                # must always reject a bad surface without changing it.
+                path_report=self.bind/'fitcheck.json'
+                path_report.unlink(missing_ok=True)
+                early=(self.kind=='biped' and not any(p.exists() for p in
+                       (path,Path('tracking.json'),self.runfolder/'films',Path('fitting.pnf'))))
+                try:
+                    run(PY,HERE/"fitcheck.py",self.key,*(('--repair',) if early else ()))
+                finally:
+                    issue=fit_receipt.entry(path_report)
+                    if issue and len(self.summary['fit_diagnostics'])<12:
+                        self.summary['fit_diagnostics'].append(dict(issue,attempt=attempt+1,graft=graft))
                 run(PY,HERE/"camera.py","ref",self.bind)
                 run(PY,HERE/"portraits.py",self.key)
                 copy(Path("Portraits")/(self.key+".png"),Path("preview.png"))
@@ -335,7 +350,6 @@ class Production:
                         if read(report).get('rejected') is True:step='mesh_cleanup'
                     except (ValueError,OSError,AttributeError):pass
                 checks.append(step)
-        self.summary['fit_checks']=checks
         if skipped:raise Problem("I couldn't recover the eyes on this character. Try a clearer face or a closed helmet.",code="eyes")
         if checks and all(c in ('sculpt','camera','portraits') for c in checks):
             raise Problem("Studio could not complete the model or the portrait.")
@@ -779,7 +793,15 @@ class Production:
         # its original weights. Until it succeeds, stretching again from
         # anchors is safe because no derived clip has been overwritten.
         if saving:before=checkpoint.surface_signature(self)
-        run(PY,HERE/"hammer_review.py",self.key,"--final")
+        try:
+            run(PY,HERE/"hammer_review.py",self.key,"--final")
+        finally:
+            # Final weights can change which take has clean clearance.
+            # Record that decision even if no take survives the last check.
+            receipt=self.runfolder/'hammer.json'
+            if receipt.is_file():
+                review=read(receipt)
+                if review.get('final'):self.note_swing(review)
         if saving:
             _,approved=hammer_review.selected(self.key)
             if resumed:
@@ -958,6 +980,16 @@ def main():
         # Keep the stage and a bounded category through source retirement.
         # Never forward exception text, player prompts or filenames to the site.
         code=exc.code if isinstance(exc,Problem) else ''
+        if isinstance(exc,subprocess.CalledProcessError) and isinstance(exc.cmd,(list,tuple)):
+            # Subprocess arguments may include player data. Record just a
+            # known script, never a full command or path.
+            known=('artist','anatomy','fitcheck','facemarks','undercoat','stitch','tufts','camera',
+                   'stream_solve','hammer_review','mallet','stuntfit','stretch','inspect_motion',
+                   'envelope','test_touch','portraits','export','actionface','blinkjudge','liveface')
+            for arg in exc.cmd[1:4]:
+                if isinstance(arg,(str,Path)) and Path(arg).name in {k+'.py' for k in known}:
+                    job.summary['failed_tool']=Path(arg).stem
+                    break
         job.update("failed",message,job.summary.get("fraction",0),failed_step=label,failure=code)
         sys.exit(1)
 

@@ -5,11 +5,15 @@ Duplicate UV seams are deliberately included in the crack test. Tiny edges
 and faces are excluded from strain measurement only.
 """
 from pathlib import Path
-import json,sys
+import json
 import numpy as np
 from pose import Actor,sample
 
-def probe(key,where=None):
+TRIALS=[dict(speed=1.72),dict(speed=.9,direction=-.76),dict(air=1.,speed=.5),
+            dict(g=0,aim=1),dict(g=1,aim=.33,speed=1.5),dict(g=2,reload=.8),
+            dict(g=3,crouch=1,pitch=.21),dict(g=4,pitch=-.28)]
+
+def probe(key,where=None,*,phase=0.):
     where=where or Path("Binds")/("Meshy" if key.endswith("_meshy") else "Local")/key.removesuffix("_meshy")
     a=Actor(where)
     m=a.surface()
@@ -30,7 +34,9 @@ def probe(key,where=None):
            a.parent[1:].min()>=0 and a.parent[0]==-1 and len(set(a.names))==n,"skeleton")
     expect(j.shape==w.shape==(len(v),4) and j.min()>=0 and j.max()<n and w.min()>=0 and
            np.abs(w.sum(1)-1).max()<.00015,"weights")
-    if not all(checks.values()):return False
+    if not all(checks.values()):
+        (where/'fitcheck.json').write_text(json.dumps(dict(key=key,kind=a.kind,checks=checks,accepted=False)))
+        return False
     digest={}
     mass=np.bincount(j.ravel(),weights=w.ravel(),minlength=n)/len(j)
     for side in ('R','L'):
@@ -69,9 +75,7 @@ def probe(key,where=None):
     length=np.linalg.norm(a.rel[1:],axis=-1)
     expect(length.min()>.11 and length.max()<.55*a.size.max(),'bone lengths')
     # Probe the mounted long rifle as well as the shortest support distance.
-    trials=[dict(speed=1.72),dict(speed=.9,direction=-.76),dict(air=1.,speed=.5),
-            dict(g=0,aim=1),dict(g=1,aim=.33,speed=1.5),dict(g=2,reload=.8),
-            dict(g=3,crouch=1,pitch=.21),dict(g=4,pitch=-.28)]
+
     u,h=np.vstack([f[:,[k,(k+1)%3]] for k in range(3)]).T
     d=np.linalg.norm(v[u]-v[h],axis=-1)
     good=d>max(.2,a.size.max()*.00165)
@@ -79,8 +83,8 @@ def probe(key,where=None):
     _,anchor,index=np.unique(np.round(v*500.),axis=0,return_index=True,return_inverse=True)
     tie=anchor[index.flatten()]
     measures=[]
-    for i,kwargs in enumerate(trials):
-        pose=sample(a,.11+i*.23,**kwargs)
+    for i,kwargs in enumerate(TRIALS):
+        pose=sample(a,.11+i*.23+phase,**kwargs)
         r=a.deform(pose)['v']
         expect(np.isfinite(r).all(),"pose "+str(i))
         strain=np.linalg.norm(r[u]-r[h],axis=-1)/d
@@ -95,6 +99,28 @@ def probe(key,where=None):
     (where/'fitcheck.json').write_text(json.dumps(report,indent=2))
     print(key,len(v),n,'strain %.2f/%.2f  crack %.3f cm  peak %.2f'%tuple(values),report['accepted'],flush=True)
     return report['accepted']
+
+
+def initial(key,where=None):
+    """The only point where a failed assignment may be changed."""
+    where=where or Path('Binds/Local')/key
+    path=where/'fitcheck.json'
+    path.unlink(missing_ok=True)
+    if probe(key,where):return True
+    from fit_recovery import correct
+    result=correct(key,where,json.loads(path.read_bytes()),probe,TRIALS)
+    path.write_text(json.dumps(result,indent=2))
+    return result['accepted']
+
+
 if __name__=="__main__":
-    if len(sys.argv)<2:raise SystemExit("Specify an actor")
-    sys.exit(0 if all([probe(x) for x in sys.argv[1:]]) else 1)
+    import argparse
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('actors',nargs='+')
+    cli.add_argument('--repair',action='store_true',help='Initial local fit only, before any filming or reader training')
+    args=cli.parse_args()
+    if args.repair and (Path('binding.json').exists() or Path('tracking.json').exists()
+                        or any(Path('runs',k,'films').exists() or k.endswith('_meshy') for k in args.actors)):
+        cli.error('The fitted surface is already in use')
+    check=initial if args.repair else probe
+    sys.exit(0 if all([check(x) for x in args.actors]) else 1)

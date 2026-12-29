@@ -26,6 +26,46 @@ class FittingTests(unittest.TestCase):
                          [(i,r) for r in (False,True) for i in range(4)])
         self.assertEqual(refit_study.before('radial'),produce.fitting_order('radial'))
 
+    def test_preserve_first_rejection_and_applied_refit_on_resume(self):
+        with tempfile.TemporaryDirectory() as root,contextlib.chdir(root),contextlib.redirect_stdout(io.StringIO()):
+            job=produce.Production(dict(id='fixture'))
+            job.kind='biped'
+            job.name='Trial'
+            job.spec=dict(rig=job.kind)
+            job.choices={'order':[1,2,3],'plates':{str(i):{'seed':50+i} for i in range(1,4)}}
+            job.bind.mkdir(parents=True)
+            Path('Art/Local').mkdir(parents=True)
+            Path('Art/Local/fixture.glb').write_bytes(b'mesh')
+            Path('Portraits').mkdir(exist_ok=True)
+            Path('Portraits/fixture.png').write_bytes(b'portrait')
+            calls=[]
+            def fetch(index,seed,attempt):
+                calls.append(attempt)
+                return Path('.'),[]
+            job.sculpt=fetch
+            def command(*cmd):
+                if Path(cmd[1]).name=='anatomy.py':
+                    produce.save(job.bind/'rig.json',dict(aux={}))
+                    (job.bind/'surface.npz').write_bytes(b'fitted')
+                if Path(cmd[1]).name!='fitcheck.py':return
+                self.assertIn('--repair',cmd)
+                if len(calls)==1:
+                    produce.save(job.bind/'fitcheck.json',dict(accepted=False,checks={'head':False}))
+                    raise produce.subprocess.CalledProcessError(1,cmd)
+                produce.save(job.bind/'fitcheck.json',dict(accepted=True,checks={'seams':True},
+                    recovery=dict(original={'seams':False},result='accepted',methods=['seam'])))
+            with patch.object(produce,'run',side_effect=command):
+                job.model()
+                job.update('samples','Training',.2)
+                resumed=produce.Production(dict(id='fixture'))
+                resumed.model()
+            self.assertEqual(calls,[0,1])
+            self.assertEqual(resumed.summary['fit_checks'],['fitcheck'])
+            self.assertEqual(resumed.summary['fit_diagnostics'],[
+                dict(issues=['head'],attempt=1,graft=False),
+                dict(issues=['seams'],attempt=2,graft=False,methods=['seam'],result='accepted')])
+            self.assertEqual(resumed.summary['attempt'],2)
+
     def test_first_cached_fix(self):
         with tempfile.TemporaryDirectory() as root, contextlib.chdir(root), contextlib.redirect_stdout(io.StringIO()):
             job=produce.Production(dict(id='fixture'))

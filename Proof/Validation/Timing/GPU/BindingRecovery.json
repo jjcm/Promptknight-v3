@@ -1,0 +1,207 @@
+[
+  [
+    {
+      "case": "control",
+      "accepted": true,
+      "unchanged": true,
+      "seconds": 0.121,
+      "poses": 8,
+      "maxP99": 1.8257,
+      "maxP999": 3.0157,
+      "maxSeamCm": 0.0
+    },
+    {
+      "case": "tip_pair",
+      "accepted": true,
+      "unchanged": false,
+      "issues": [
+        "endpoint"
+      ],
+      "methods": [
+        "tip"
+      ],
+      "result": "accepted",
+      "remaining": [],
+      "seconds": 0.411,
+      "poses": 16,
+      "maxP99": 1.8687,
+      "maxP999": 3.0157,
+      "maxSeamCm": 0.0
+    },
+    {
+      "case": "all_tips",
+      "accepted": true,
+      "unchanged": false,
+      "issues": [
+        "endpoint"
+      ],
+      "methods": [
+        "tip"
+      ],
+      "result": "accepted",
+      "remaining": [],
+      "seconds": 0.427,
+      "poses": 16,
+      "maxP99": 1.8687,
+      "maxP999": 3.0157,
+      "maxSeamCm": 0.0
+    },
+    {
+      "case": "split",
+      "accepted": true,
+      "unchanged": false,
+      "issues": [
+        "seams"
+      ],
+      "methods": [
+        "seam"
+      ],
+      "result": "accepted",
+      "remaining": [],
+      "seconds": 0.412,
+      "poses": 16,
+      "maxP99": 1.8687,
+      "maxP999": 3.0157,
+      "maxSeamCm": 0.0
+    },
+    {
+      "case": "stretch",
+      "accepted": true,
+      "unchanged": false,
+      "issues": [
+        "stretch"
+      ],
+      "methods": [
+        "tension"
+      ],
+      "result": "accepted",
+      "remaining": [],
+      "seconds": 0.542,
+      "poses": 16,
+      "maxP99": 2.0377,
+      "maxP999": 3.5669,
+      "maxSeamCm": 0.0
+    },
+    {
+      "case": "no_support",
+      "accepted": false,
+      "unchanged": true,
+      "issues": [
+        "endpoint"
+      ],
+      "methods": [],
+      "result": "unchanged",
+      "seconds": 0.138
+    },
+    {
+      "case": "missing_head",
+      "accepted": false,
+      "unchanged": true,
+      "issues": [
+        "head"
+      ],
+      "methods": [],
+      "result": "ineligible",
+      "seconds": 0.118
+    }
+  ],
+  [
+    {
+      "case": "control",
+      "accepted": true,
+      "unchanged": true,
+      "seconds": 0.172,
+      "poses": 8,
+      "maxP99": 2.3052,
+      "maxP999": 4.0786,
+      "maxSeamCm": 9e-06
+    },
+    {
+      "case": "tip_pair",
+      "accepted": true,
+      "unchanged": false,
+      "issues": [
+        "endpoint"
+      ],
+      "methods": [
+        "tip"
+      ],
+      "result": "accepted",
+      "remaining": [],
+      "seconds": 0.593,
+      "poses": 16,
+      "maxP99": 2.3052,
+      "maxP999": 4.0931,
+      "maxSeamCm": 9e-06
+    },
+    {
+      "case": "all_tips",
+      "accepted": true,
+      "unchanged": false,
+      "issues": [
+        "endpoint"
+      ],
+      "methods": [
+        "tip"
+      ],
+      "result": "accepted",
+      "remaining": [],
+      "seconds": 0.622,
+      "poses": 16,
+      "maxP99": 2.3052,
+      "maxP999": 4.0931,
+      "maxSeamCm": 9e-06
+    },
+    {
+      "case": "split",
+      "accepted": true,
+      "unchanged": false,
+      "issues": [
+        "seams"
+      ],
+      "methods": [
+        "seam"
+      ],
+      "result": "accepted",
+      "remaining": [],
+      "seconds": 0.612,
+      "poses": 16,
+      "maxP99": 2.3052,
+      "maxP999": 4.0931,
+      "maxSeamCm": 9e-06
+    },
+    {
+      "case": "stretch",
+      "accepted": true,
+      "unchanged": true,
+      "seconds": 0.169,
+      "result": "inside_envelope",
+      "poses": 8,
+      "maxP99": 2.3942,
+      "maxP999": 4.461,
+      "maxSeamCm": 9e-06
+    },
+    {
+      "case": "no_support",
+      "accepted": false,
+      "unchanged": true,
+      "issues": [
+        "endpoint"
+      ],
+      "methods": [],
+      "result": "unchanged",
+      "seconds": 0.207
+    },
+    {
+      "case": "missing_head",
+      "accepted": false,
+      "unchanged": true,
+      "issues": [
+        "head"
+      ],
+      "methods": [],
+      "result": "ineligible",
+      "seconds": 0.171
+    }
+  ]
+]
