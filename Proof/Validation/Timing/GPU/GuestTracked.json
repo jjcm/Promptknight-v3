@@ -1,0 +1,278 @@
+[
+  {
+    "before": {
+      "seed": 8179,
+      "receipt": "d73770a144033b2ccc66a119d5940c69844e1903cee892b1a390c8678b45df47",
+      "prepared_host": false,
+      "frames": 1310,
+      "peak_ms": 682.598,
+      "p95_ms": 22.358,
+      "over_50_ms": 1,
+      "reserve_to_ready_s": 7.755,
+      "reserve_to_drop_s": 15.833,
+      "countdown": {
+        "frames": 778,
+        "over25": 9,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 45.094
+      },
+      "drop": {
+        "frames": 998,
+        "over25": 1,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 27.659
+      },
+      "battle": {
+        "frames": 1861,
+        "over25": 0,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 23.647
+      },
+      "sites": 51,
+      "clock_s": 8.0,
+      "cleanup": {
+        "tracker": true,
+        "kept": true,
+        "cap": 54
+      },
+      "over_25_ms": 22,
+      "excess_25_ms": 752.214
+    },
+    "after": {
+      "seed": 8179,
+      "receipt": "28506d998883c9fffbdfced40f56a5891ccec7363823d4c7f7d79115c064724a",
+      "prepared_host": false,
+      "frames": 1336,
+      "peak_ms": 110.166,
+      "p95_ms": 23.115,
+      "over_50_ms": 1,
+      "reserve_to_ready_s": 8.415,
+      "reserve_to_drop_s": 16.494,
+      "countdown": {
+        "frames": 792,
+        "over25": 16,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 45.205
+      },
+      "drop": {
+        "frames": 997,
+        "over25": 0,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 21.651
+      },
+      "battle": {
+        "frames": 1857,
+        "over25": 0,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 23.316
+      },
+      "sites": 51,
+      "clock_s": 8.0,
+      "cleanup": {
+        "tracker": true,
+        "kept": false,
+        "cap": 54,
+        "hidden_meshes": 1194,
+        "during_queue": true,
+        "groups": 231,
+        "retired": 231,
+        "steps": 68,
+        "sections": 13564,
+        "peak_ms": 2.252,
+        "total_ms": 128.691
+      },
+      "over_25_ms": 32,
+      "excess_25_ms": 201.489
+    }
+  },
+  {
+    "before": {
+      "seed": 3917,
+      "receipt": "d3f920edae59e39371c1610b2c296210da1075ecc5e1a8d454b323bf4a10f170",
+      "prepared_host": false,
+      "frames": 1311,
+      "peak_ms": 680.644,
+      "p95_ms": 22.769,
+      "over_50_ms": 1,
+      "reserve_to_ready_s": 8.851,
+      "reserve_to_drop_s": 16.931,
+      "countdown": {
+        "frames": 785,
+        "over25": 17,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 37.675
+      },
+      "drop": {
+        "frames": 951,
+        "over25": 0,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 22.522
+      },
+      "battle": {
+        "frames": 1859,
+        "over25": 0,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 23.226
+      },
+      "sites": 51,
+      "clock_s": 8.0,
+      "cleanup": {
+        "tracker": true,
+        "kept": true,
+        "cap": 54
+      },
+      "over_25_ms": 31,
+      "excess_25_ms": 754.859
+    },
+    "after": {
+      "seed": 3917,
+      "receipt": "d123117589e5a82f8b12e037c5f9e746df048ad17175e635f9d03ee6c2e66054",
+      "prepared_host": false,
+      "frames": 1340,
+      "peak_ms": 107.569,
+      "p95_ms": 22.965,
+      "over_50_ms": 1,
+      "reserve_to_ready_s": 7.371,
+      "reserve_to_drop_s": 15.485,
+      "countdown": {
+        "frames": 792,
+        "over25": 18,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 42.822
+      },
+      "drop": {
+        "frames": 950,
+        "over25": 0,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 21.92
+      },
+      "battle": {
+        "frames": 1857,
+        "over25": 0,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 23.366
+      },
+      "sites": 51,
+      "clock_s": 8.0,
+      "cleanup": {
+        "tracker": true,
+        "kept": false,
+        "cap": 54,
+        "hidden_meshes": 1194,
+        "during_queue": true,
+        "groups": 231,
+        "retired": 231,
+        "steps": 59,
+        "sections": 13564,
+        "peak_ms": 2.289,
+        "total_ms": 110.102
+      },
+      "over_25_ms": 36,
+      "excess_25_ms": 205.328
+    }
+  },
+  {
+    "before": {
+      "seed": 7025,
+      "receipt": "b2d52caa411a2dab65c1661d46a76d1f4980e77ed5f10fa96d6dfaf5e04e6077",
+      "prepared_host": false,
+      "frames": 1312,
+      "peak_ms": 684.175,
+      "p95_ms": 22.313,
+      "over_50_ms": 1,
+      "reserve_to_ready_s": 8.634,
+      "reserve_to_drop_s": 16.711,
+      "countdown": {
+        "frames": 774,
+        "over25": 10,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 36.457
+      },
+      "drop": {
+        "frames": 934,
+        "over25": 0,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 21.976
+      },
+      "battle": {
+        "frames": 1862,
+        "over25": 0,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 21.319
+      },
+      "sites": 51,
+      "clock_s": 8.0,
+      "cleanup": {
+        "tracker": true,
+        "kept": true,
+        "cap": 54
+      },
+      "over_25_ms": 26,
+      "excess_25_ms": 751.65
+    },
+    "after": {
+      "seed": 7025,
+      "receipt": "31d9ca4522e410d9eaba9c6d75e4971489a011612a886969ba31e375e1f40f57",
+      "prepared_host": false,
+      "frames": 1342,
+      "peak_ms": 108.326,
+      "p95_ms": 22.787,
+      "over_50_ms": 1,
+      "reserve_to_ready_s": 7.349,
+      "reserve_to_drop_s": 15.445,
+      "countdown": {
+        "frames": 790,
+        "over25": 12,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 32.481
+      },
+      "drop": {
+        "frames": 934,
+        "over25": 0,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 21.859
+      },
+      "battle": {
+        "frames": 1856,
+        "over25": 0,
+        "over50": 0,
+        "over100": 0,
+        "peak_ms": 22.717
+      },
+      "sites": 51,
+      "clock_s": 8.0,
+      "cleanup": {
+        "tracker": true,
+        "kept": false,
+        "cap": 54,
+        "hidden_meshes": 1194,
+        "during_queue": true,
+        "groups": 231,
+        "retired": 231,
+        "steps": 61,
+        "sections": 13564,
+        "peak_ms": 2.324,
+        "total_ms": 113.337
+      },
+      "over_25_ms": 29,
+      "excess_25_ms": 159.9
+    }
+  }
+]

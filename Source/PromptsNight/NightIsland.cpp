@@ -1,13 +1,20 @@
 #include "NightIsland.h"
 #include "Engine/Engine.h"
 #include "NightProfiling.h"
+#if !UE_BUILD_SHIPPING
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#endif
 #include "NightEvents.h"
 #include "NightTile.h"
 #include "Hash/Blake3.h"
 #include "NightAtlas.h"
 #include "Async/ParallelFor.h"
+#include "Async/Async.h"
+#include "ProceduralMeshComponent.h"
 #include "NightLandscape.h"
 #include "NightRules.h"
+#include "NightOnline.h"
+#include "Engine/GameInstance.h"
 #include "Wardrobe.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "GameFramework/PlayerController.h"
@@ -588,6 +595,7 @@ float ANightIsland::Progress() const
 
 void ANightIsland::Assemble(bool All,double Seconds)
 {
+    if(All && Retired)PrepareTravel(false,true);
     if(!Draft)return;
     NIGHT_TIMED_SCOPE(Assemble);
     const double Frame=FPlatformTime::Seconds();
@@ -791,6 +799,145 @@ void ANightIsland::Tick(float DeltaSeconds)
     Rubble.Tick(DeltaSeconds);
     if(Open)Flocks.Tick(DeltaSeconds);
 }
+// Guests visit a new world. Retire the hidden lobby's query bodies while
+// waiting for that connection, before Chaos has to flush them all in LoadMap.
+// Keep the instance arrays: if the join fails we can recreate the very same
+// bodies without remapping a single destructible panel or building a second map.
+bool ANightIsland::LeavingLobby(const ANightState& State) const
+{
+    if(Open || State.Phase!=ENightPhase::Lobby || State.Field || State.Practice || State.BattleStart!=0 ||
+       !State.Match.IsEmpty() || !ChangedPanels.IsEmpty() || !State.HasAuthority())return false;
+#if !UE_BUILD_SHIPPING
+    static const bool Keep=FParse::Param(FCommandLine::Get(),TEXT("NightKeepLobbyBodies"));
+    if(Keep)return false;
+#endif
+    // A pending network URL makes the old world report NM_Client between
+    // ClientTravel and welcome. Only the new world owns the game net driver.
+    if(GetWorld()->GetNetDriver() || !GetWorld()->GetAuthGameMode())return false;
+    auto* Game=GetWorld()->GetGameInstance();
+    auto* Service=Game?Game->GetSubsystem<UNightOnline>():nullptr;
+    if(!Service)return false;
+    if(Service->Matched())return Service->Slot>0;
+    // Each party stays together, in order, with its leader first. A queued
+    // teammate can never be the listen server. The leader and solo players
+    // keep their island intact until a non-host seat is actually reserved.
+    const bool Joining=Service->Queued && Service->InParty() && Service->SignedIn() &&
+        !Service->Captain() && Service->Party[0].Id==Service->Leader && Service->Self();
+#if !UE_BUILD_SHIPPING
+    if(Joining && !Retired)UE_LOG(LogTemp,Display,TEXT("Night travel queued teammate"));
+#endif
+    return Joining;
+}
+
+void ANightIsland::EndPlay(const EEndPlayReason::Type Reason)
+{
+    // LevelTransition is irreversible. A pending connection or cancelled join
+    // alone never touches the old world's geometry.
+    RetiringMap=Retired && Reason==EEndPlayReason::LevelTransition && !Draft && Cooking.IsEmpty();
+    Super::EndPlay(Reason);
+}
+
+void ANightIsland::PostUnregisterAllComponents()
+{
+    Super::PostUnregisterAllComponents();
+    if(!RetiringMap)return;
+    RetiringMap=false;
+    // Unregistered mesh components normally free several million vertices
+    // synchronously in GC. Only transfer the plain CPU buffers. All engine
+    // objects, physics cooks, and render proxies stay on their usual threads.
+    TInlineComponentArray<UProceduralMeshComponent*> Meshes(this);
+    struct FBuffers
+    {
+        TArray<FProcMeshVertex> Vertices;
+        TArray<uint32> Indices;
+    };
+    TArray<FBuffers> Discard;
+    Discard.Reserve(Meshes.Num());
+    for(auto* Mesh:Meshes)
+    {
+        if(!IsValid(Mesh) || Mesh->IsRegistered())continue;
+        for(int I=0;I<Mesh->GetNumSections();++I)
+        {
+            auto* Section=Mesh->GetProcMeshSection(I);
+            if(!Section || Section->ProcVertexBuffer.IsEmpty())continue;
+            auto& Free=Discard.AddDefaulted_GetRef();
+            Free.Vertices=MoveTemp(Section->ProcVertexBuffer);
+            Free.Indices=MoveTemp(Section->ProcIndexBuffer);
+        }
+    }
+    if(Discard.IsEmpty())return;
+#if !UE_BUILD_SHIPPING
+    UE_LOG(LogTemp,Display,TEXT("Night travel sent %d mesh sections for disposal"),Discard.Num());
+#endif
+    Async(EAsyncExecution::ThreadPool,[Buffers=MoveTemp(Discard)]() mutable {Buffers.Empty();});
+}
+
+// The menu camera already excludes this island. Drop its static draw resources
+// in batches as well, so the render thread can drain them before LoadMap.
+// Never modify children, weather visibility or the underlying geometry.
+void ANightIsland::RetireScenery(int Before)
+{
+    if(!FApp::CanEverRender())return;
+    if(!Before)
+    {
+        TInlineComponentArray<UMeshComponent*> Meshes(this);
+        LobbyMeshes.Reserve(Meshes.Num());
+        for(UMeshComponent* Mesh:Meshes)
+            if(IsValid(Mesh) && Mesh->IsRegistered() && Mesh->Mobility==EComponentMobility::Static &&
+               Mesh->IsVisible() && (Mesh->IsA<UProceduralMeshComponent>() || Mesh->IsA<UInstancedStaticMeshComponent>()))
+                LobbyMeshes.Add(Mesh);
+    }
+    // Map the same interval in either direction so a cancelled join, or a
+    // second connection while recovering, restores exactly the right pieces.
+    auto Edge=[this](int N){return int(int64(N)*LobbyMeshes.Num()/BodyGroups.Num());};
+    const int From=Edge(FMath::Min(Before,Retired));
+    const int To=Edge(FMath::Max(Before,Retired));
+    for(int I=From;I<To;++I)
+        if(auto* Mesh=LobbyMeshes[I].Get())Mesh->SetVisibility(Retired<Before,false);
+#if !UE_BUILD_SHIPPING
+    if(!Before || !Retired || Retired==BodyGroups.Num())
+        UE_LOG(LogTemp,Display,TEXT("Night travel hidden meshes %d of %d"),Edge(Retired),LobbyMeshes.Num());
+#endif
+    if(!Retired)LobbyMeshes.Reset();
+}
+
+void ANightIsland::PrepareTravel(bool Release,bool Finish,float Dt)
+{
+    const int Target=Release?BodyGroups.Num():0;
+    if(Retired==Target)return;
+    const double Start=FPlatformTime::Seconds();
+    const int Before=Retired;
+#if !UE_BUILD_SHIPPING
+    TRACE_CPUPROFILER_EVENT_SCOPE(NightGuestCleanup);
+#endif
+    // Removal also costs time on the solver thread. Never let a slow frame
+    // increase the next batch beyond the player's chosen frame interval.
+    const float Cap=GEngine?GEngine->GetMaxFPS():0.f;
+    const float Frame=FMath::Clamp(Dt,1.f/120,1.f/FMath::Clamp(Cap>0.f?Cap:90.f,30.f,120.f));
+    const double Seconds=Release?FMath::Clamp(Frame*.095,.00075,.00165):.0025;
+    const int Limit=Release?FMath::Clamp(FMath::CeilToInt(BodyGroups.Num()*Frame/.32f),4,24):4;
+    do
+    {
+        // Remove the most recently inserted groups first. They have no visuals,
+        // overlap events or navigation state. No gameplay object is touched.
+        const int Index=BodyGroups.Num()-(Release?Retired+1:Retired);
+        auto* Group=BodyGroups[Index].Get();
+        if(Group)
+        {
+            if(Release)Group->DestroyPhysicsState();
+            else Group->CreatePhysicsState();
+        }
+        Retired+=Release?1:-1;
+    }
+    while(Retired!=Target && (Finish ||
+          (FMath::Abs(Retired-Before)<Limit && FPlatformTime::Seconds()-Start<Seconds)));
+    RetireScenery(Before);
+#if !UE_BUILD_SHIPPING
+    UE_LOG(LogTemp,Display,TEXT("Night travel bodies %d to %d target %d in %.3f ms"),
+        Before,Retired,Target,(FPlatformTime::Seconds()-Start)*1000.);
+#endif
+}
+
 void ANightIsland::Update(const ANightState& State,float Dt)
 {
     WaitForGround();
@@ -813,6 +960,20 @@ void ANightIsland::Update(const ANightState& State,float Dt)
         }
         Assemble(false,Budget);
         if(Draft)return;
+    }
+    if(Retired || (!Open && State.Phase==ENightPhase::Lobby && !BodyGroups.IsEmpty()))
+    {
+        bool Release=LeavingLobby(State);
+#if !UE_BUILD_SHIPPING
+        static const bool Audit=FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("NightRetireProof"));
+        if(Audit && Cooking.IsEmpty())Release=CheckGuestReturn();
+#endif
+        if(Release || Retired)
+        {
+            PrepareTravel(Release,State.OnIsland(),Dt);
+            if(Retired)return;
+        }
     }
     ApplyEdits(State);
     if(!Breaches.IsEmpty())Rechart();

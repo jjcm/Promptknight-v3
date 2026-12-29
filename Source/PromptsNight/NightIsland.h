@@ -58,7 +58,7 @@ public:
     TSharedPtr<struct FNightLandscape> Draft;
     void Assemble(bool All=false,double Seconds=.0033);
     float Progress() const;
-    bool Ready() const {return !Draft && Cooking.IsEmpty();}
+    bool Ready() const {return !Draft && Cooking.IsEmpty() && !Retired;}
     void Show(bool Visible);
     void PlantNear(FVector Camera,FVector Look,float Dt,bool Stream=false);
     void PreparePractice(int Fort);
@@ -85,6 +85,18 @@ private:
     void Block(int Index);
     void BlockGroup(int Start);
     static constexpr int GroupSize=192;
+    // Trailing BodyGroups that have no physics state in the outgoing lobby.
+    int Retired=0;
+    bool RetiringMap=false;
+    TArray<TWeakObjectPtr<class UMeshComponent>> LobbyMeshes;
+    void RetireScenery(int Before);
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    virtual void PostUnregisterAllComponents() override;
+    void PrepareTravel(bool Release,bool Finish=false,float Dt=0.f);
+    bool LeavingLobby(const ANightState& State) const;
+#if !UE_BUILD_SHIPPING
+    bool CheckGuestReturn();
+#endif
     UPROPERTY() TObjectPtr<class UStaticMesh> UnitSolid;
     TArray<TWeakObjectPtr<class UInstancedStaticMeshComponent>> BodyGroups;
     TMap<const UPrimitiveComponent*,int> FirstByGroup;

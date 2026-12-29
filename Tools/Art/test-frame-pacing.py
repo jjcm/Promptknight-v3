@@ -112,12 +112,17 @@ with sync_playwright() as ctx:
         assert not errors,errors
         print(w, h, 'passed')
     for slug, title, label in [('duo', 'Hosting a squad', 'Host'), ('guest', 'Joining a teammate', 'Guest'),
-                               ('boarding', 'Before the drop', 'Solo')]:
-        if label != 'Solo' and not p.evaluate('k => data[k].length', 'guests' if label=='Guest' else 'duos'):
+                               ('travel','Changing worlds','Travel'), ('boarding', 'Before the drop', 'Solo')]:
+        if label != 'Solo' and not p.evaluate('k => data[k].length', dict(Travel="travel", Guest="guests", Host="duos")[label]):
             continue
         p.goto(Path('Proof/FramePacing.html').resolve().as_uri()+'#'+slug)
         expect(p.locator('#heading')).to_have_text(title)
         assert p.locator('#boarding option:checked').inner_text().startswith(label)
+        if slug == 'travel':
+            cap = p.evaluate('data.travel[0].after.cleanup.cap')
+            expect(p.locator('body')).to_contain_text(f'{cap} FPS cap')
+            expect(p.locator('body')).to_contain_text('seconds 5–30')
+            expect(p.locator('body')).to_contain_text('Total beyond 25 ms')
     assert not errors, errors
     n = p.evaluate("data.live.length")
     checks = [("match", n-1), ("match-1", 0), (f"match-{n}", n-1)]

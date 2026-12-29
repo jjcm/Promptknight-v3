@@ -1,11 +1,13 @@
-"""Compare private co-op starts, from the relay reservation through the drop.
+"""Compare private co-op starts, from matchmaking through the drop.
 
 Use the rendered Mac host, a Linux guest and the --timing --insights --wide
 --medic --report options. Export Unreal Insights timers.csv, threads.csv and
 game.csv (TimingEvents, GameThread, seconds 12 to 35) in client directory 0.
 Use --guest to reverse roles, exporting client 1 instead. Its baseline
-adds --immediate-sites to the same build. Only fixed labels, numbers and
-file digests leave the private QA directory.
+adds --immediate-sites to the same build. For --guest-travel export the
+entire first 35 s to cover matchmaking, add --keep-lobby-bodies to the
+control run and use the same frame cap on both. Only fixed labels, numbers
+and file digests leave the private QA directory.
 """
 import argparse
 import csv
@@ -25,7 +27,7 @@ def require(test, reason):
         raise ValueError(reason)
 
 
-def frame_times(directory):
+def frame_times(directory, cleanup=None):
     def ids(file, label):
         with (directory / file).open(encoding="utf-8-sig", newline="") as f:
             return [int(row["Id"]) for row in csv.DictReader(f) if row["Name"] == label]
@@ -33,14 +35,57 @@ def frame_times(directory):
     timers = ids("timers.csv", "FEngineLoop::Tick")
     require(len(threads) == 1 and timers, "Missing game thread or outer timer")
     t, i, start, end, depth = np.loadtxt(directory / "game.csv", skiprows=1, delimiter=",", unpack=True)
-    ticks = (t == threads[0]) & np.isin(i, timers) & (depth == 0) & (start >= 12) & (start < 30)
+    begin = 12 if cleanup is None else 5
+    if cleanup is not None:
+        markers = (t == threads[0]) & np.isin(i, ids("timers.csv", "NightGuestCleanup"))
+        require(markers.sum() == cleanup.get("steps", 0)
+                and (start[markers] >= begin).all() and (end[markers] <= 30).all(),
+                "Trace must cover every step of guest cleanup")
+    ticks = (t == threads[0]) & np.isin(i, timers) & (depth == 0) & (start >= begin) & (start < 30)
     s, e = start[ticks], end[ticks]
-    require(len(s) and s[0] <= 12.1 and e[-1] >= 29.99, "Incomplete 12–30 s capture")
+    require(len(s) and s[0] <= begin + .1 and e[-1] >= 29.99, f"Incomplete {begin}–30 s capture")
     require(np.all(np.abs(s[1:] - e[:-1]) < .001) and np.all(e >= s), "Missing or overlapping frames")
     return (e - s) * 1000.
 
 
-def read(directory, visiting=False):
+def guest_cleanup(command, text):
+    """Verify that we did not rebuild retired groups before travel."""
+    control = "-NightKeepLobbyBodies" in command
+    moves = re.findall(r"Night travel bodies (\d+) to (\d+) target (\d+) in ([0-9.]+) ms", text)
+    retired = re.findall(r"Night travel sent (\d+) mesh sections for disposal", text)
+    require(not any(word in command for word in ("-NightImmediateSites", "-NightRetireProof")), "Conflicting guest options")
+    matches = re.findall(r't\.MaxFPS (\d+)(?=[\s"\']|$)', command)
+    require(matches in (["54"], ["120"]), "Unsupported or ambiguous guest frame cap")
+    data = dict(tracker="-LLM" in command.split(), kept=control, cap=int(matches[0]))
+    require(not (data["tracker"] and data["cap"] == 120), "Expected untracked 120 FPS measurement")
+    visibility = re.findall(r"Night travel hidden meshes (\d+) of (\d+)", text)
+    if control:
+        require(not moves and not retired and not visibility, "Baseline removed lobby collision")
+        return data
+    require(moves and len(retired) == 1 and int(retired[0]) > 0, "Missing guest cleanup")
+    previous, total = 0, int(moves[0][2])
+    costs = []
+    for start, end, target, cost in moves:
+        require(previous == int(start) < int(end) <= total == int(target), "Nonconsecutive guest cleanup")
+        previous = int(end)
+        costs.append(float(cost))
+    if previous == total:
+        require(visibility and int(visibility[-1][0]) == int(visibility[-1][1]) > 0,
+                "Incomplete clearing of guest graphics")
+        data["hidden_meshes"] = int(visibility[-1][1])
+    queued = text.find("Night travel queued teammate")
+    seat = text.index("Night reserved slot")
+    data["during_queue"] = queued >= 0
+    require((queued < 0 or queued < seat) and seat < text.index("Night travel sent")
+            and (queued if queued >= 0 else seat) < text.index("Night travel bodies")
+            <= text.rindex("Night travel bodies") < text.index("Night travel sent")
+            < text.index("Night online test phase 2 net 3"), "Cleanup outside the lobby")
+    data.update(groups=total, retired=previous, steps=len(costs), sections=int(retired[0]),
+                peak_ms=max(costs), total_ms=round(sum(costs), 3))
+    return data
+
+
+def read(directory, visiting=False, travel=False):
     record = (directory / "verified.json").read_bytes()
     run = json.loads(record)
     host, guest = run["clients"]
@@ -63,8 +108,10 @@ def read(directory, visiting=False):
     text = log.decode(errors="replace")
     command = next(line for line in text.splitlines() if "LogCsvProfiler:" in line and "commandline=" in line)
     width = 1600 if visiting else 2100
+    if not travel:
+        require("t.MaxFPS 54" in command, "Unexpected timing configuration")
     require(all(x in command for x in (f"-ResX={width} ", "-ResY=900 ", "-NightNoFrames", "-RenderOffscreen",
-                                      "-NoSound", "t.MaxFPS 54", "-NightSeed=" + str(run["seed"]) + " ")),
+                                      "-NoSound", "-NightSeed=" + str(run["seed"]) + " ")),
             "Unexpected timing configuration")
     require(b"Night rescue verified glider above blocked doors" in host_log, "Incomplete ambulance test")
 
@@ -78,7 +125,8 @@ def read(directory, visiting=False):
     ready = when("Night cast ready 32 in ")
     drop = when("Night online test phase 3 net 3" if visiting else "Night online test phase 3 net 2")
     require(start < launch < ready < drop, "Out-of-order events")
-    frames = frame_times(here)
+    cleanup = guest_cleanup(command, text) if travel else None
+    frames = frame_times(here, cleanup)
     result = dict(seed=int(run["seed"]), receipt=sha256(record).hexdigest(),
                   prepared_host="Night hosting prepared lobby in " in text,
                   frames=len(frames), peak_ms=round(float(frames.max()), 3),
@@ -101,15 +149,30 @@ def read(directory, visiting=False):
         require((not staged) if "-NightImmediateSites" in command else result["sites"] > 0,
                 "Site staging does not match command")
         result["clock_s"] = float(guest["dropSeconds"])
+        if travel:
+            result["cleanup"] = cleanup
+            # A lower peak is not enough if the guest now hitches for many
+            # frames in a row. Keep the count and total time past 25 ms too.
+            result["over_25_ms"] = int((frames > 25).sum())
+            result["excess_25_ms"] = round(float(np.maximum(frames - 25., 0.).sum()), 3)
     return result
 
 
-def compare(base, pairs, visiting=False):
+def compare(base, pairs, visiting=False, travel=False):
+    visiting = visiting or travel
     group, used = [], set()
     for before, after in pairs:
         require(all(re.fullmatch(r"[a-z0-9_]{1,22}", key) for key in (before, after)), "Invalid capture tag")
-        x, y = read(base / before, visiting), read(base / after, visiting)
-        if visiting:
+        x, y = read(base / before, visiting, travel), read(base / after, visiting, travel)
+        if travel:
+            require(x["sites"] == y["sites"] > 0 and x["cleanup"]["kept"] and not y["cleanup"]["kept"],
+                    "Guest travel needs a baseline with intact collision and identical site staging")
+            require(x["cleanup"]["tracker"] == y["cleanup"]["tracker"], "Different memory trackers")
+            require(x["cleanup"]["cap"] == y["cleanup"]["cap"], "Different guest frame caps")
+            if group:
+                previous = group[0]["before"]["cleanup"]
+                require(all(previous[k] == x["cleanup"][k] for k in ("tracker","cap")), "Mixed travel settings")
+        elif visiting:
             require(x["sites"] == 0 < y["sites"], "Guest comparison requires an immediate baseline")
         require(x["seed"] == y["seed"], "Mismatched seeds")
         for row in (x, y):
@@ -122,11 +185,13 @@ def compare(base, pairs, visiting=False):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("pair", nargs="+", help="earlier:revised match tags")
-    cli.add_argument("--guest", action="store_true", help="Compare the Mac guest instead of the host")
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--guest", action="store_true", help="Compare site staging on the Mac guest")
+    mode.add_argument("--guest-travel", action="store_true", help="Compare lobby cleanup on the Mac guest")
     cli.add_argument("--base", type=Path, default=ROOT / "Saved/QA/LiveGame")
     cli.add_argument("--out", type=Path, required=True)
     opts = cli.parse_args()
-    rows = compare(opts.base, [p.split(":") for p in opts.pair], opts.guest)
+    rows = compare(opts.base, [p.split(":") for p in opts.pair], opts.guest, opts.guest_travel)
     opts.out.write_text(json.dumps(rows, allow_nan=False, indent=2) + "\n")
     for pair in rows:
         for stage, run in pair.items():

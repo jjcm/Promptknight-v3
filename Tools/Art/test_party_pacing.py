@@ -28,7 +28,7 @@ class PartyStart(unittest.TestCase):
         (home / "game.log").write_bytes(log)
         (home / "timers.csv").write_text("Id,Name\n4,FEngineLoop::Tick\n")
         (home / "threads.csv").write_text("Id,Name\n7,GameThread\n8,RenderThread\n")
-        cuts = list(range(12000, 18001, 20)) + list(range(18100, 30001, 20))
+        cuts = list(range(5000, 18001, 20)) + list(range(18100, 30001, 20))
         (home / "game.csv").write_text("ThreadId,TimerId,StartTime,EndTime,Depth\n8,4,12,26,0\n7,4,12,16,1\n"
                                        + "".join(f"7,4,{s/1000},{e/1000},0\n" for s,e in zip(cuts, cuts[1:])))
         phase = dict(frames=300, over25=1, over50=0, over100=0, peak=34.2)
@@ -76,6 +76,63 @@ class PartyStart(unittest.TestCase):
         local.update(traced=False, platform="Linux x86_64")
         path.write_text(json.dumps(run))
         return host
+
+    def test_guest_uses_the_entire_available_connection_window(self):
+        self.make_guest("control")
+        self.make_guest("travel")
+
+        def update(key, change):
+            root = self.root / key
+            path = root / "1/game.log"
+            raw = change(path.read_text()).encode()
+            path.write_bytes(raw)
+            run = json.loads((root / "verified.json").read_bytes())
+            run["clients"][1]["signature"] = sha256(raw).hexdigest()
+            (root / "verified.json").write_text(json.dumps(run))
+
+        update("control", lambda s: s.replace("-NightNoFrames", "-NightNoFrames -NightKeepLobbyBodies"))
+        message = ("Night travel bodies 0 to 3 target 7 in 1.230 ms\n"
+                   "Night travel bodies 3 to 6 target 7 in 2.385 ms\n"
+                   "Night travel sent 12 mesh sections for disposal\n")
+        update("travel", lambda s: s.replace("[2026.12.29-12.00.18", message + "[2026.12.29-12.00.18"))
+        pair = [("control", "travel")]
+        for name, rows in [("timers.csv", "9,NightGuestCleanup\n"),
+                           ("game.csv", "7,9,17,17.00123,4\n7,9,17.1,17.102385,4\n")]:
+            with (self.root / "travel" / "1" / name).open("a") as f:
+                f.write(rows)
+        result, = party_pacing.compare(self.root, pair, travel=True)
+        self.assertEqual(result["after"]["over_25_ms"], 1)
+        self.assertEqual(result["after"]["excess_25_ms"], 75)
+        self.assertEqual(result["after"]["cleanup"], dict(groups=7, retired=6, steps=2, sections=12,
+                         tracker=False, kept=False, cap=54, during_queue=False, peak_ms=2.385, total_ms=3.615))
+        path = self.root / "travel/1/game.csv"
+        raw = path.read_text()
+        path.write_text(raw.replace("7,9,17,", "7,9,4,"))
+        with self.assertRaisesRegex(ValueError, "every step"):
+            party_pacing.compare(self.root, pair, travel=True)
+        path.write_text(raw)
+        update("travel", lambda s: "Night travel queued teammate\n" + s.replace("3 to 6", "3 to 7"))
+        with self.assertRaisesRegex(ValueError, "guest graphics"):
+            party_pacing.compare(self.root, pair, travel=True)
+        update("travel", lambda s: s.replace("Night travel sent", "Night travel hidden meshes 9 of 9\nNight travel sent"))
+        stats = party_pacing.compare(self.root, pair, travel=True)[0]["after"]["cleanup"]
+        self.assertTrue(stats["during_queue"])
+        self.assertEqual(stats["hidden_meshes"], 9)
+        with self.assertRaisesRegex(ValueError, "intact collision"):
+            party_pacing.compare(self.root, [("travel", "control")], travel=True)
+        update("travel", lambda s: s.replace("MaxFPS 54", "MaxFPS 120"))
+        with self.assertRaisesRegex(ValueError, "frame caps"):
+            party_pacing.compare(self.root, pair, travel=True)
+        update("control", lambda s: s.replace("MaxFPS 54", "MaxFPS 120"))
+        self.assertEqual(party_pacing.compare(self.root, pair, travel=True)[0]["after"]["cleanup"]["cap"],120)
+        for key in ("control","travel"):
+            update(key, lambda s: s.replace("MaxFPS 120", "MaxFPS 54"))
+        update("travel", lambda s: s.replace("-NightNoFrames", "-NightNoFrames -LLM"))
+        with self.assertRaisesRegex(ValueError, "memory trackers"):
+            party_pacing.compare(self.root, pair, travel=True)
+        update("travel", lambda s: s.replace("3 to 7", "2 to 5"))
+        with self.assertRaisesRegex(ValueError, "Nonconsecutive"):
+            party_pacing.compare(self.root, pair, travel=True)
 
     def test_guest_order_and_site_counts(self):
         self.make_guest("revised")

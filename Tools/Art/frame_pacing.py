@@ -185,7 +185,7 @@ def paired(base, report):
                 **series)
 
 
-def build(base, reports, drives, lighting, lobbies, runs, destination, summary, setup, starts, party=None, guests=None):
+def build(base, reports, drives, lighting, lobbies, runs, destination, summary, setup, starts, party=None, guests=None, travel=None):
     checks = [paired(base, row) for source in reports for row in json.loads(source.read_text())]
     coast = json.loads(drives.read_text())
     views = json.loads(lighting.read_text())
@@ -212,7 +212,9 @@ def build(base, reports, drives, lighting, lobbies, runs, destination, summary, 
     # data. Rebuild the numeric subset rather than serializing raw reports.
     duos = party_pacing.compare(base.parent / "LiveGame", [p.split(":") for p in party or []])
     visitors = party_pacing.compare(base.parent / "LiveGame", [p.split(":") for p in guests or []], visiting=True)
-    tables = dict(pairs=checks, live=live, boarding=board, duos=duos, guests=visitors, setup=dict(original=original, candidate=candidate),
+    changes = party_pacing.compare(base.parent / "LiveGame", [p.split(":") for p in travel or []], travel=True)
+    tables = dict(pairs=checks, live=live, boarding=board, duos=duos, guests=visitors, travel=changes,
+                  setup=dict(original=original, candidate=candidate),
                   drives=[{side: row[side] for side in ("before", "after")} for row in coast],
                   optics=views["views"]["rgb_mae_255"], views=views["views"]["count"],
                   passes=views["traces"], lobbies=json.loads(lobbies.read_text()))
@@ -239,10 +241,11 @@ if __name__ == "__main__":
     cli.add_argument("--setup", type=Path, required=True)
     cli.add_argument("--boarding", type=Path, required=True)
     cli.add_argument("--duo", action="append", help="Earlier:revised private relay capture tags for a Mac host")
+    cli.add_argument("--guest-travel", action="append", help="Deferred:incremental cleanup tags for a Mac guest")
     cli.add_argument("--guest", action="append", help="Immediate:staged private relay capture tags for a Mac guest")
     cli.add_argument("--lobbies", type=Path, required=True)
     cli.add_argument("--live", action="append", required=True)
     cli.add_argument("--out", type=Path, default=ROOT / "Proof/FramePacing.html")
     cli.add_argument("--summary", type=Path)
     opts = cli.parse_args()
-    build(opts.base, opts.pairs, opts.drives, opts.lighting, opts.lobbies, opts.live, opts.out, opts.summary, opts.setup, opts.boarding, opts.duo, opts.guest)
+    build(opts.base, opts.pairs, opts.drives, opts.lighting, opts.lobbies, opts.live, opts.out, opts.summary, opts.setup, opts.boarding, opts.duo, opts.guest, opts.guest_travel)

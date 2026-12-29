@@ -56,6 +56,19 @@ The island took **3.23 s** to assemble, down from **4.68 s**. The largest island
 
 The layout audit checked 44,178 collision boxes, 33,035 panels, 836 rooms and 64 terrain tiles. The Mac and Linux outputs agreed exactly. Windows had seven box centers and one panel center differing by 0.001 cm at the printed precision and one equivalent rotation with the opposite quaternion sign. [See the full comparison](../Proof/Validation/Timing/GPU/IslandParity.json). A separate rendered check on Mac and Linux compared each of 12,482 converted panels against its original vertices, tangents, colors, texture coordinates, bounds and triangle indices.
 
+### Editing the snowbanks
+
+[Compare the raised banks with the original fields](../Proof/Drifts.html). The [painted edges](../Art/Islands/BiomeSeams.svg) place each patch. Forty [crest strokes](../Art/Islands/DriftCrests.svg) shape the high points. Each drawing unit is 3.75 m. In the crest drawing, `data-cm` sets the extra height and `data-feather` sets the soft edge in drawing units. A stronger stroke takes precedence over a weaker one. Change a crest to raise one side of a patch without changing the ground cover.
+
+The bake adds detail around the banks and shares edge splits across tiles. The collision surface, footprints and tire contacts follow the raised mesh. Roads, building floors, shoreline and steep slopes limit the lift. The current bake adds 406,308 triangles across the island and reaches 60 cm at its highest. Both sides matched at all 203,154 split edges.
+
+Run these commands from the project root to check the split edges and compare the bake to the shipped file. If the paint changed, rebuild it first with [biome_paint.py](../Tools/Art/biome_paint.py). To accept an intentional change, run [snowdrifts.py](../Tools/Art/snowdrifts.py) again with `--publish` before packaging the clients.
+
+```sh
+.venv/bin/python Tools/Art/snowdrifts.py
+cmp Saved/QA/Paint078/LanternDrifts.pni Content/Archipelago/LanternDrifts.pni
+```
+
 ### From Play to the drop
 
 The host used to place the entire field in one frame. It now places chests, vehicles, fighters, rail stops and other sites in small batches, preserving the original seed order and doing the detailed surface work in the background. Each match waits until the field is ready before the eight-second map opens.
@@ -77,11 +90,28 @@ The [host](../Proof/FramePacing.html#duo) and [guest](../Proof/FramePacing.html#
 
 A fresh lobby can now host the match on the island it already prepared. The host checks the reserved seat, starts the listener and validates the seat again. After a previous round the client loads a fresh map. The host comparison includes the changes to island preparation. The median time from reservation to drop went from **16.22 to 13.04 seconds**. Network timing varies. The Linux builder was also compiling a separate Windows build during some early runs.
 
-Guests still replace the world to join the host. The first trace after the change spent 594 ms of a 710 ms frame purging objects. The client keeps immutable art between maps, then spreads the assembly of the 51 incoming sites across frames. The guest comparison toggles this last change in one build. All six guest clocks opened with eight seconds left. Median time to drop changed from 16.84 to 16.99 seconds.
+Guests replace the world to join the host. The first trace after staging sites spent 594 ms of a 710 ms frame purging objects. The client keeps immutable art between maps, then spreads the assembly of the 51 incoming sites across frames. The guest comparison toggles this last change in one build. All six guest clocks opened with eight seconds left. Median time to drop changed from 16.84 to 16.99 seconds.
 
 Entry covers Unreal's outer game ticks starting between seconds 12 and 30 of the trace. The countdown is the client's own log interval from loading the cast through the map. It begins after the guest's world change. The two periods overlap. The host glide had 238 of 2,551 frames over 25 ms before these changes and 384 of 2,506 after. Neither group had a glide or combat frame over 50 ms.
 
-**Profiling overhead.** The co-op harness sets `-LLM` so simultaneous Development clients can safely record memory use. This matters when interpreting the load spike. A separate two-player run with one rendered Mac guest and a headless Linux host measured 652 ms inside `LoadMap` with the tracker and 271 ms with it disabled. The Shipping build omits the tracker. Both Development runs still use Unreal's debug memory fill. These times describe the pre-match world change and do not predict the duration in Shipping.
+**Profiling overhead.** By default, the co-op harness sets `-LLM` so simultaneous Development clients can safely record memory use. This matters when interpreting the load spike. A separate two-player run with one rendered Mac guest and a headless Linux host measured 652 ms inside `LoadMap` with the tracker and 271 ms with it disabled. The Shipping build omits the tracker. Both Development runs still use Unreal's debug memory fill. These times describe the pre-match world change and do not predict the duration in Shipping.
+
+### Joining a teammate
+
+The [next test](../Proof/FramePacing.html#travel) starts earlier, during matchmaking. Previously, the game waited for a confirmed connection before releasing all 44,178 collision boxes and 1,194 visible static meshes. The guest now releases them in small groups while waiting for a match. The game can do this for a party member because the leader always has the earlier seat. A solo player or party leader keeps the lobby ready to host until assigned a guest seat.
+
+If matchmaking is cancelled, the game restores the groups it released. Three checks interrupted the process partway through, after all groups were cleared and just before immediate local play. All three restored all 44,178 collision boxes and the original visibility of all 1,425 static meshes. A separate live test cancelled a private party’s search after the last group cleared. The guest restored the island, queued with the same teammate again and finished the match. The game waits until the world change is final before handing vertex and index arrays from 13,564 mesh sections to a worker thread.
+
+We compared three pairs of Linux-hosted rounds on seeds 8179, 3917 and 7025 at each frame limit. Each row shows medians from the Mac guest. The 120 FPS runs toggled cleanup in the same build. The 54 FPS controls ran on an earlier build with cleanup disabled. The interval runs from second 5 through second 30 of the trace, including all cleanup work. Excess time adds up just the portion of each frame beyond 25 ms.
+
+| Guest setting | Worst frame, before → after | Frames over 25 ms | Excess time | Reservation to drop |
+| --- | ---: | ---: | ---: | ---: |
+| [120 FPS without memory tracking](../Proof/Validation/Timing/GPU/GuestTravel.json) | 271.11 → 49.20 ms | 4 → 4 | 258.69 → 32.48 ms | 13.796 → 13.605 s |
+| [54 FPS with memory tracking](../Proof/Validation/Timing/GPU/GuestTracked.json) | 682.60 → 108.33 ms | 26 → 32 | 752.21 → 201.49 ms | 16.711 → 15.485 s |
+
+At 120 FPS, each new run kept the worst frame between 49.12 and 49.25 ms. On the first seed, the game thread spent 25.3 ms on garbage collection in that frame. The old peak spent 220.6 ms there. The 54 FPS tests recorded more frames over 25 ms with the change, though the excess time fell 73%. A separate font cache flush during initial application startup still takes roughly 0.1 s and falls outside this interval.
+
+All twelve rounds gave the guest eight seconds to choose a landing spot. At 120 FPS the median worst frame during the countdown rose from 25.70 to 30.77 ms. Neither set of 120 FPS runs had a frame over 25 ms during the glide or combat. These timings come from Development builds with sound off. Network latency varies, so a shorter frame does not guarantee a faster match start.
 
 ### Gliding over Night Market
 
@@ -195,7 +225,15 @@ For each relay run, export `timers.csv`, `threads.csv` and `game.csv` from Unrea
 .venv/bin/python -B Tools/Art/party_pacing.py --guest immediate:staged --out guest.json
 ```
 
-If a Mac Development client fails before logging its first frame, inspect the macOS crash report. One launch showed AppKit inside `FLLMTracker::PopTag` while the game thread cleared that tracker. For this signature, use `-LLM` to keep Unreal’s memory tracker active through startup. Keep that setting identical on both sides of a timing comparison. The Mac relay tests already use it. Preserve the failed launch separately from completed samples.
+To compare guest cleanup, export game thread events from the **start** of the trace through 35 seconds. Use a Linux host in slot zero and one rendered Mac guest. Add `--timing --insights --medic --report --render 2 --guest-120` to both launches. Add `--keep-lobby-bodies` to the control only. This setting retains collision, mesh visibility and CPU buffers until the standard world change. The analysis covers seconds 5–30 and verifies that every `NightGuestCleanup` event in the game log appears inside this interval. Use separate pairs for the 54 FPS rehearsal with `--guest-120` omitted.
+
+```sh
+.venv/bin/python -B Tools/Art/party_pacing.py --guest-travel intact:incremental --out travel.json
+```
+
+To check interrupted joins offline, add `-NightSandbox -NightExercise=skipper -NightRetireProof` to the Development client. This run stops on its own. Check all three `Night retire test round` lines for missing boxes and all three visibility checks for changes.
+
+If a Mac Development client fails before logging its first frame, inspect the macOS crash report. One launch showed AppKit inside `FLLMTracker::PopTag` while the game thread cleared that tracker. For this signature, use `-LLM` to keep Unreal’s memory tracker active through startup. Keep that setting identical on both sides of a timing comparison. The Mac relay tests use it by default. A single local client running with `--guest-120` turns it off. Preserve the failed launch separately from completed samples.
 
 Run the Python tests with the same environment as the analysis tools.
 

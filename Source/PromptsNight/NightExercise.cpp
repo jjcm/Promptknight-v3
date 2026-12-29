@@ -110,12 +110,54 @@ namespace
     }
 }
 
+// Abandon one join partway through and a second after all groups retire.
+// A third attempt checks the blocking path used for immediate local play.
+bool ANightIsland::CheckGuestReturn()
+{
+    static int Round=0;
+    static bool Restoring=false;
+    if(Round>=3)return false;
+    static TMap<TWeakObjectPtr<UMeshComponent>,bool> Visible;
+    if(!Restoring && !Retired)
+    {
+        Visible.Reset();
+        TInlineComponentArray<UMeshComponent*> Meshes(this);
+        for(auto* Mesh:Meshes)
+            if(IsValid(Mesh) && Mesh->Mobility==EComponentMobility::Static)
+                Visible.Add(Mesh,Mesh->GetVisibleFlag());
+    }
+    if(Restoring && !Retired)
+    {
+        int Missing=0;
+        for(int I=0;I<Obstacles.Num();++I)
+            if(!CheckBody(I,true))++Missing;
+        UE_LOG(LogTemp,Display,TEXT("Night retire test round %d of %d boxes, missing %d"),Round,Obstacles.Num(),Missing);
+        int Changed=0;
+        for(const auto& Pair:Visible)
+            if(!Pair.Key.IsValid() || Pair.Key->GetVisibleFlag()!=Pair.Value)++Changed;
+        UE_LOG(LogTemp,Display,TEXT("Night retire test %d static meshes, changed %d"),Visible.Num(),Changed);
+        if(Missing || Changed || !LobbyMeshes.IsEmpty() || !Ready())
+        {
+            FPlatformMisc::RequestExitWithStatus(false,1);
+            return false;
+        }
+        if(++Round==3){FPlatformMisc::RequestExit(false);return false;}
+        Restoring=false;
+    }
+    if(Retired==BodyGroups.Num() || (Round==0 && Retired>BodyGroups.Num()/3))Restoring=true;
+    if(Restoring && Round==2)Assemble(true);
+    return !Restoring;
+}
+
 bool NightTestSession(ANightPilot& Pilot,const FString& Name,float Dt);
 void ANightPilot::Exercise(float Dt)
 {
     static FString Scenario;
     static bool Testing=FParse::Value(FCommandLine::Get(),TEXT("NightExercise="),Scenario);
     if(!Testing)return;
+    static const bool Retire=FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("NightRetireProof"));
+    if(Retire)return;
     if(NightTestSession(*this,Scenario,Dt))return;
     if(Scenario==TEXT("cinema")){FilmStage();return;}
     if(Scenario==TEXT("survey") && FParse::Param(FCommandLine::Get(),TEXT("NightTrialRun"))){TestOuting(Dt);return;}

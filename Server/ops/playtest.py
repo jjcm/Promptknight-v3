@@ -81,8 +81,13 @@ def cli(argv=None):
     parser.add_argument('--medic',action='store_true',help='Exercise a knockdown and an ambulance return as a duo')
     parser.add_argument('--travel',choices=('auto','reload','cold'),default='auto',
                         help='Mac timing runs can reload the host map or additionally discard shared art')
-    parser.add_argument('--immediate-sites', action='store_true',
+    comparison=parser.add_mutually_exclusive_group()
+    comparison.add_argument('--keep-lobby-bodies',action='store_true',
+                        help='Retain all lobby collision until LoadMap on rendered Mac guests during --timing')
+    comparison.add_argument('--immediate-sites', action='store_true',
                         help='Build incoming sites in one burst on rendered Mac guests during --timing')
+    parser.add_argument('--guest-120',action='store_true',
+                        help='Profile one rendered Mac guest at the normal 120 FPS cap without memory tracking')
     parser.add_argument('--insights',action='store_true',help='Record a private Unreal trace on rendered Mac clients during --timing')
     parser.add_argument('--timing',action='store_true',help='Verify frame summaries without capturing screenshots')
     parser.add_argument('--report',action='store_true',help='Verify the squad stats screen with Tab')
@@ -122,9 +127,13 @@ def cli(argv=None):
         args.report=True
         args.first_party_lead=args.first_party_lead or 4
     if args.travel!='auto' and not args.timing:parser.error('--travel comparisons need --timing')
-    if args.immediate_sites and (not args.timing or not any(
+    if (args.immediate_sites or args.keep_lobby_bodies) and (not args.timing or not any(
             i not in args.remotes for i in range(1,min(args.clients,args.render)))):
-        parser.error('--immediate-sites requires --timing and a rendered local guest')
+        parser.error('Guest comparisons require --timing and a rendered local guest')
+    if args.guest_120 and not (args.timing and args.clients==args.party==args.render==2 and
+            args.remotes.keys()=={0} and args.remotes[0][0]=='linux' and args.travel=='auto' and
+            not args.immediate_sites):
+        parser.error('--guest-120 requires --timing with one rendered local guest and a Linux host')
     if args.insights and not args.timing:parser.error('--insights needs --timing')
     if args.timing and (not args.app or args.mode!='online' or args.peer_app or
                         not any(i not in args.remotes for i in range(min(args.clients,args.render)))):
@@ -277,17 +286,21 @@ def run_game(opts,dest,accounts):
                 command=[str(binary),'-LLM','-RenderOffscreen','-NoSound','-NoFocus','-NoSplash','-NoScreenMessages',
                          '-NoCrashReports','-unattended','-windowed','-ResX=1600','-ResY=900','-stdout']
             else:command=['bash','Tools/ue.sh','exercise']
+            guest_profile=opts.guest_120 and i==1
+            if guest_profile:command.remove('-LLM')
+            cap=120 if guest_profile else 54
             command.extend([f'-UserDir={home}/','-NightSandbox',f'-NightOut={tag}',f'-NightCache={tag}',
                             f'-NightSession={tag}',f'-NightExercise={opts.mode}',f'-NightPool={room}',f'-NightCrew={opts.clients}',
                             f'-NightParty={part}',f'-NightSeed={opts.seed}',f'-NightSkin={skin}',f'-port={opts.port+i}',
-                            '-NoVSync','-ExecCmds=t.MaxFPS 54',f'-abslog={home}/unreal.log'])
+                            '-NoVSync',f'-ExecCmds=t.MaxFPS {cap}',f'-abslog={home}/unreal.log'])
             env=os.environ.copy()
             if opts.timing:command.append('-NightNoFrames')
             if opts.travel!='auto' and i<opts.render and i not in opts.remotes:
                 command.append('-NightFreshHost')
                 if opts.travel=='cold':command.append('-NightColdTravel')
-            if opts.immediate_sites and 0<i<opts.render and i not in opts.remotes:
-                command.append('-NightImmediateSites')
+            if 0<i<opts.render and i not in opts.remotes:
+                if opts.immediate_sites:command.append('-NightImmediateSites')
+                if opts.keep_lobby_bodies:command.append('-NightKeepLobbyBodies')
             if opts.insights and i<opts.render and i not in opts.remotes:
                 command.extend(['-trace=cpu,frame,bookmark,gpu',f'-tracefile={home}/profile.utrace'])
             if opts.report:command.append('-NightReport')
@@ -386,6 +399,9 @@ def run_game(opts,dest,accounts):
                 if opts.immediate_sites and i>0:
                     assert row['slot']>0 and '-NightImmediateSites' in raw
                     assert not re.search(r'Night staged \d+ incoming sites',raw)
+                if opts.keep_lobby_bodies and i>0:
+                    assert row['slot']>0 and '-NightKeepLobbyBodies' in raw
+                    assert 'Night travel bodies ' not in raw
                 if opts.insights:
                     assert (out.parent/'profile.utrace').stat().st_size>0
                     row['traced']=True

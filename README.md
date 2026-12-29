@@ -55,7 +55,7 @@ Open [Six legs in motion](Proof/Cricket.html) locally after cloning. Step throug
 | --- | --- |
 | Is a short tracker fit repeatable? | [Matched runs](Proof/Validation/Timing/Cricket/Training.json) and [video](Proof/Validation/Timing/Cricket/Training.mp4) |
 | How do different bodies take damage? | [Area measurements and damage multipliers](Proof/Validation/Balance.csv) |
-| Where do frames slow down? | [Gliding over Night Market](Proof/FramePacing.html#glide), [touchdown on three platforms](Proof/FramePacing.html#drop), [the Linux launcher fix](Proof/FramePacing.html#cache), [hosting a party](Proof/FramePacing.html#duo), [joining a teammate](Proof/FramePacing.html#guest) and [reading a playtest log](Proof/FramePacing.html#my-log) |
+| Where do frames slow down? | [Gliding over Night Market](Proof/FramePacing.html#glide), [touchdown on three platforms](Proof/FramePacing.html#drop), [the Linux launcher fix](Proof/FramePacing.html#cache), [hosting a party](Proof/FramePacing.html#duo), [joining a teammate](Proof/FramePacing.html#travel), [loading the drop map](Proof/FramePacing.html#guest) and [reading a playtest log](Proof/FramePacing.html#my-log) |
 | Can the older skins go down and get back up? | [Watch eight different bodies](Proof/DownAndRevive.mp4), [review all 59](Proof/Validation/Timing/GPU/Recovery.json) or [repeat the checks](Docs/SkinQA.md#checking-downed-motion-on-shipped-skins) |
 | What costs the most GPU time? | [Metal captures](Proof/Validation/Timing/GPU/Metal.json) |
 | Do two four-player parties share a match? | [Eight-client run](Proof/Validation/Online/Squads.json) and [squad map](Proof/Validation/Online/SquadsSharedMap.png) |

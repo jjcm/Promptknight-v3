@@ -318,24 +318,30 @@ function setup(){
  ['The whole lobby capture','Engine startup took '+fmt(engine[1]/1000,2)+' s, then '+fmt(present[1],0)+' ms for the first display. Across the following '+original[0].entire_capture.remaining_frames+' frames, including skin loading and island setup, the longest frame went from '+fmt(peak[0],1)+' to '+fmt(peak[1],1)+' ms.'])
 }
 let runIn=0
-function partyBoarding(all,index,guest){
+function partyBoarding(all,index,guest,travel=false){
  const selection=index?[all[index-1]]:all
  const pair=read=>['before','after'].map(side=>median(selection.map(r=>read(r[side]))))
  const largest=pair(x=>x.peak_ms),waiting=pair(x=>x.reserve_to_drop_s)
  const slow=pair(x=>x.over_50_ms),map=pair(x=>x.countdown.peak_ms)
  const reused=selection.every(r=>r.after.prepared_host)
- $('heading').textContent=guest?'Joining a teammate':'Hosting a squad'
- $('lead').textContent=(guest?'The Mac joins a Linux host. The test switches between building incoming sites in one frame and spreading the work across the countdown.':'The Mac hosts a Linux teammate and 30 bots. The players pick a drop, revive a teammate, call an ambulance and finish the round.')
+ const sites=guest&&!travel
+ $('heading').textContent=travel?'Changing worlds':guest?'Joining a teammate':'Hosting a squad'
+ $('lead').textContent=travel?'The Mac guest used to unload the entire island in one frame. Now it releases collision and graphics resources in small batches while waiting for the Linux host.':(guest?'The Mac joins a Linux host. The test switches between building incoming sites in one frame and spreading the work across the countdown.':'The Mac hosts a Linux teammate and 30 bots. The players pick a drop, revive a teammate, call an ambulance and finish the round.')
  const glides=['before','after'].map(side=>{
   const sum=k=>selection.reduce((n,r)=>n+r[side].drop[k],0)
-  return num(sum('over25'))+' of '+num(sum('frames'))
+  return {slow:sum('over25'),frames:sum('frames')}
  })
+ const glideLabel=row=>num(row.slow)+' of '+num(row.frames)
+ const glide=glides.some(row=>row.slow)?
+  'Glide frames over 25 ms went from '+glideLabel(glides[0])+' to '+glideLabel(glides[1])+'.':
+  'All '+num(glides[0].frames+glides[1].frames)+' glide frames across both tests took 25 ms or less.'
  const entry=['Entry peak',fmt(largest[1]),'ms','Was '+fmt(largest[0])+' ms']
  const countdown=['Countdown peak',fmt(map[1]),'ms','Was '+fmt(map[0])+' ms']
- stats([...(guest?countdown:entry),'after'],
- guest?['Sites staged',num(pair(x=>x.sites)[1]),'','During the countdown','after']:
+ stats([...(sites?countdown:entry),'after'],
+ sites?['Sites staged',num(pair(x=>x.sites)[1]),'','During the countdown','after']:
+ travel?['Total beyond 25 ms',fmt(pair(r=>r.excess_25_ms)[1],0),'ms','Was '+fmt(pair(r=>r.excess_25_ms)[0],0)+' ms','after']:
  ['Entry over 50 ms',num(slow[1]),'','Was '+num(slow[0])+' frames','after'],
- guest?entry:countdown,
+ sites?entry:countdown,
  ['Match found to drop',fmt(waiting[1],2),'s','Was '+fmt(waiting[0],2)+' s'])
  $('key').innerHTML=key('Before',0)+key('After',1)
  $('units').textContent='Each row scaled separately · ms'
@@ -347,19 +353,31 @@ function partyBoarding(all,index,guest){
  ['Combat peak',r=>r.battle.peak_ms]
  ].map(([label,read])=>[label,pair(read)])
  $('passlist').innerHTML=costs.map(([label,v])=>'<span>'+label+'</span><div>'+v.map((n,c)=>bar(c,n,Math.max(...v))).join('')+'</div>').join('')
- notes(['Preparing the island',(guest?'Unreal still pauses to replace the guest’s lobby. The countdown begins after that pause. ':
-  (reused?'A fresh host can keep its island open. ':'')+'The game limits simultaneous terrain collision builds. ')+
-  'Entry covers seconds 12–30 of the trace and overlaps part of the countdown.'],
- ['Reading the numbers','The '+(guest?'guest renders at 1600':'host renders at 2100')+' × 900 at a 54 FPS cap with audio off. During the glide, '+glides[0]+' frames took over 25 ms before the change and '+glides[1]+' afterward. Time to drop includes network delay and eight seconds to pick a landing spot.'])
+ let setup=sites?'This earlier test still replaced the guest’s lobby all at once. The countdown starts after that pause. ':
+  (reused?'A fresh host can keep its island open. ':'')+'The game limits simultaneous terrain collision builds. '
+ const cap=travel?selection[0].after.cleanup.cap:54
+ let spikes=''
+ if(travel){
+  const done=pair(x=>x.cleanup.retired)[1],total=pair(x=>x.cleanup.groups)[1]
+  const count=pair(x=>x.over_25_ms)
+  setup='The guest cleared '+(done===total?'all '+num(total):num(done)+' of '+num(total))+' collision groups before switching worlds. '
+  spikes=(selection.length>1?' The median count of frames over 25 ms':' The count of frames over 25 ms')+
+   (count[0]===count[1]?' stayed at '+num(count[1]):' went from '+num(count[0])+' to '+num(count[1]))+
+   '. We add up only the extra time. A 40 ms frame contributes 15 ms.'
+  if(selection[0].after.cleanup.tracker)spikes+=' Development memory tracking slows both world changes.'
+ }
+ notes(['Preparing the island',setup+'Entry covers seconds '+(travel?'5':'12')+'–30 of the trace and overlaps part of the countdown.'+spikes],
+ ['Reading the numbers','The '+(guest?'guest renders at 1600':'host renders at 2100')+' × 900 with a '+cap+' FPS cap and audio off. '+glide+' Time to drop includes network delay and eight seconds to pick a landing spot.'])
 }
 function boarding(){
  const recordings=data.boarding,solo=recordings.filter(x=>x.before.fighters===100)
  const labels=(title,runs)=>runs.length?[title+' · median of '+runs.length,...runs.map(r=>title+' · seed '+r.before.seed)]:[]
- const hosts=labels('Host',data.duos)
+ const hosts=labels('Host',data.duos),guests=labels('Guest',data.guests)
  selector('boarding','Compare starts',['Solo · median of '+solo.length,
   ...recordings.map(x=>(x.before.fighters===1?'Practice':'Solo')+' · seed '+x.before.seed),
-  ...hosts,...labels('Guest',data.guests)],runIn,k=>runIn=k)
+  ...hosts,...guests,...labels('Travel',data.travel)],runIn,k=>runIn=k)
  const net=runIn-recordings.length-1
+ if(net>=hosts.length+guests.length)return partyBoarding(data.travel,net-hosts.length-guests.length,true,true)
  if(net>=hosts.length)return partyBoarding(data.guests,net-hosts.length,true)
  if(net>=0)return partyBoarding(data.duos,net,false)
  const selection=runIn?[recordings[runIn-1]]:solo
@@ -505,6 +523,7 @@ function jump(){
  else if(numbered && Number(numbered[1])<=data.live.length){mode=2;match=Number(numbered[1])-1}
  else if(page==='duo' && data.duos.length){mode=5;runIn=data.boarding.length+1}
  else if(page==='guest' && data.guests.length){mode=5;runIn=data.boarding.length+1+(data.duos.length?data.duos.length+1:0)}
+ else if(page==='travel' && data.travel.length){mode=5;runIn=data.boarding.length+1+[data.duos,data.guests].reduce((n,rows)=>n+(rows.length?rows.length+1:0),0)}
  else if(page==='boarding')runIn=0
  else if(page==='cache' && caches.length){mode=0;scene=groups.indexOf(caches);trial=0}
  else if(page==='drop' && drops.length){mode=0;scene=groups.indexOf(drops);trial=0;device=0}

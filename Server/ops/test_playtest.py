@@ -68,6 +68,19 @@ class CaptureChecks(unittest.TestCase):
         with patch('sys.stderr'), self.assertRaises(SystemExit):
             playtest.cli(args+['--immediate-sites'])
         self.assertTrue(playtest.cli(args+['--render','2','--immediate-sites']).immediate_sites)
+        with patch('sys.stderr'), self.assertRaises(SystemExit):
+            playtest.cli(args+['--keep-lobby-bodies'])
+        guest=args+['--render','2','--keep-lobby-bodies']
+        self.assertTrue(playtest.cli(guest).keep_lobby_bodies)
+        # Disabling the startup tracker is reserved for one local process.
+        single=guest+['--guest-120']
+        linux=['--linux-stage','/qa/game/Saved/Development/Linux','--linux-client','0']
+        self.assertTrue(playtest.cli(single+linux).guest_120)
+        for other in ([],linux[:-1]+['1'],linux+['--clients','3']):
+            with patch('sys.stderr'), self.assertRaises(SystemExit):
+                playtest.cli(single+other)
+        with patch('sys.stderr'), self.assertRaises(SystemExit):
+            playtest.cli(guest+['--immediate-sites'])
         for mode in ['auto','reload','cold']:
             self.assertEqual(playtest.cli(args+['--travel',mode]).travel,mode)
         with patch('sys.stderr'), self.assertRaises(SystemExit):
