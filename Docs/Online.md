@@ -18,7 +18,7 @@ When the service offers a former trial as an opponent, the match reserves its id
 
 ## Multiplayer compatibility
 
-The 0.7 client uses `wire=4` for island events, new vehicles and skin history. The 0.6 client uses `wire=3` for the new car controls and projectile messages. Mac and Linux players on 0.5.0 and 0.5.1 share the earlier `wire=2` queue. All pools use the same accounts, friends and lockers. Matchmaking separates them in public and private queues. If your party has both versions, update everyone before queuing. An incompatible group gets an upgrade notice and keeps its draws.
+Version 0.7.7 starts `wire=5` for timed revives and recovery tokens. Versions 0.7.0 through 0.7.6 use `wire=4` for island events, new vehicles and skin history. The 0.6 client uses `wire=3` for the new car controls and projectile messages. Mac and Linux players on 0.5.0 and 0.5.1 share the earlier `wire=2` queue. All pools use the same accounts, friends and lockers. Matchmaking separates them in public and private queues. If your party has both versions, update everyone before queuing. An incompatible group gets an upgrade notice and keeps its draws.
 
 The Motion Lab tab and shortcut are available in local development builds. The production service grants access to a single configured account in the authenticated game profile. Set `PK_MOTION_LAB_ACCOUNT` to its stable ID in the private deployment settings. Omitting it disables public client access. This has no effect on Skin Studio, the free queue or rapid orders.
 

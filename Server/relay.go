@@ -47,12 +47,14 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 	}
 	self := &peer{send: make(chan []byte, 192), cancel: cancel}
 	m.peers[auth.Slot] = self
+	m.seats[auth.Slot].lostAt = 0
 	l.Unlock()
 	defer func() {
 		l.Lock()
 		defer l.Unlock()
 		if m.peers[auth.Slot] == self {
 			delete(m.peers, auth.Slot)
+			m.seats[auth.Slot].lostAt = l.server.sec()
 		}
 	}()
 	if ws.Write(ctx, websocket.MessageText, []byte("ready")) != nil {

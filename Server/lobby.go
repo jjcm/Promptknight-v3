@@ -53,12 +53,14 @@ type seat struct {
 	Title    string  `json:"title,omitempty"`
 	ticket   string
 	left     bool
+	lostAt   int64 // Only set after a previously connected relay has gone away.
 }
 type reservation struct {
 	id            string
 	start, closed int64
 	seats         []seat
 	ready         bool
+	hostRetired   bool // May continue simulating for connected guests.
 	peers         map[int]*peer
 }
 
@@ -72,12 +74,13 @@ type lobby struct {
 	groups     map[string]*party
 	invites    map[string]map[string]invite
 	seen, game map[string]int64
+	launch     map[string]string
 	matches    map[string]*reservation
 	current    map[string]*reservation
 }
 
 func newLobby(s *server) *lobby {
-	return &lobby{server: s, groups: map[string]*party{}, invites: map[string]map[string]invite{}, seen: map[string]int64{}, game: map[string]int64{}, matches: map[string]*reservation{}, current: map[string]*reservation{}}
+	return &lobby{server: s, groups: map[string]*party{}, invites: map[string]map[string]invite{}, seen: map[string]int64{}, game: map[string]int64{}, launch: map[string]string{}, matches: map[string]*reservation{}, current: map[string]*reservation{}}
 }
 func (l *lobby) solo(p player) *party {
 	a := l.groups[p.ID]
@@ -122,6 +125,12 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 				return "Only the host can open the island."
 			}
 			m.ready = true
+		case "retire":
+			if m.index(p.ID) != 0 || !m.ready {
+				return "Only the active host can stay connected as a server."
+			}
+			m.hostRetired = true
+			l.closeEmpty(m)
 		case "finish":
 			l.depart(m, p.ID)
 		default:
@@ -129,7 +138,7 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 		}
 		return ""
 	}
-	if op == "finish" {
+	if op == "finish" || op == "retire" {
 		return ""
 	}
 	if group.Since > 0 && op != "cancel" && op != "leave" && op != "decline" {
@@ -210,13 +219,29 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 	}
 	return ""
 }
-func (l *lobby) snapshot(p player, contacts []contact, inGame bool) obj {
+
+// Ignore delayed exits from a previous copy of the game. Browser sessions
+// and a match already assigned to this player must remain untouched.
+func (l *lobby) exitLobby(uid, launch string) {
+	l.Lock()
+	defer l.Unlock()
+	if launch == "" || l.launch[uid] != launch || l.current[uid] != nil {
+		return
+	}
+	l.remove(uid)
+	delete(l.launch, uid)
+	delete(l.game, uid)
+}
+func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch string) obj {
 	l.Lock()
 	defer l.Unlock()
 	now := l.server.sec()
 	l.seen[p.ID] = now
 	if inGame {
 		l.game[p.ID] = now
+		if validID(launch, 32) {
+			l.launch[p.ID] = launch
+		}
 	}
 	for i := range contacts {
 		if contacts[i].Relation == "friend" {
@@ -296,6 +321,20 @@ func (l *lobby) visible(uid, key string) bool {
 	}
 	return false
 }
+
+// The listen host can return to the menu while its process still runs
+// the world. The last guest ends that lease. Keep the scoring grace period.
+func (l *lobby) closeEmpty(m *reservation) {
+	if !m.hostRetired || m.closed != 0 {
+		return
+	}
+	for i := 1; i < len(m.seats); i++ {
+		if !m.seats[i].left {
+			return
+		}
+	}
+	l.depart(m, m.seats[0].ID)
+}
 func (l *lobby) depart(m *reservation, uid string) {
 	slot := m.index(uid)
 	if slot < 0 || m.closed != 0 {
@@ -311,11 +350,15 @@ func (l *lobby) depart(m *reservation, uid string) {
 		m.seats[i].left = true
 		if l.current[v.ID] == m {
 			delete(l.current, v.ID)
+			l.game[v.ID] = l.server.sec()
 		}
 		if x := m.peers[i]; x != nil {
 			x.cancel()
 			delete(m.peers, i)
 		}
+	}
+	if slot != 0 {
+		l.closeEmpty(m)
 	}
 }
 func (l *lobby) tick() {
@@ -327,6 +370,16 @@ func (l *lobby) tick() {
 			if m.closed+240 < now {
 				delete(l.matches, key)
 			}
+			continue
+		}
+		// A missing socket on first join is normal. Once connected, give
+		// lost peers a short reconnect window even if their web tab is open.
+		for i, v := range m.seats {
+			if !v.left && m.peers[i] == nil && v.lostAt != 0 && v.lostAt+20 < now {
+				l.depart(m, v.ID)
+			}
+		}
+		if m.closed != 0 {
 			continue
 		}
 		if m.start+3600 < now || (!m.ready && m.start+110 < now) || (m.start+90 < now && m.peers[0] == nil && l.game[m.seats[0].ID]+60 < now) {
@@ -343,10 +396,20 @@ func (l *lobby) tick() {
 			delete(l.invites, target)
 		}
 	}
+	// Crash fallback uses native heartbeats only. The social website has
+	// a separate lifetime and cannot keep an abandoned lobby seat alive.
+	for uid := range l.launch {
+		if l.current[uid] == nil && now > l.game[uid]+30 {
+			l.remove(uid)
+			delete(l.launch, uid)
+			delete(l.game, uid)
+		}
+	}
 	for k, t := range l.seen {
 		if now > t+600 && l.current[k] == nil {
 			l.remove(k)
 			delete(l.seen, k)
+			delete(l.launch, k)
 			delete(l.game, k)
 		}
 	}

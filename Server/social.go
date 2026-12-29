@@ -108,7 +108,7 @@ func (s *server) socialState(w http.ResponseWriter, r *http.Request, p player) {
 		internal(w, e)
 		return
 	}
-	result := s.lobby.snapshot(p, list, r.URL.Query().Get("game") == "1")
+	result := s.lobby.snapshot(p, list, r.URL.Query().Get("game") == "1", r.URL.Query().Get("launch"))
 	// Enrich only this snapshot, after releasing the lobby mutex. Never
 	// copy a prompt, source photo, proof, ownership or lease into previews.
 	if party, ok := result["party"].([]member); ok && len(party) > 1 {
@@ -171,6 +171,16 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 	if !parse(w, r, &q, 1024) || s.limit(w, "party/"+p.ID, 90, 60) {
 		return
 	}
+	if q.Action == "exit" {
+		launch := r.URL.Query().Get("launch")
+		if r.URL.Query().Get("game") != "1" || !validID(launch, 32) {
+			bad(w, "Missing game instance.")
+			return
+		}
+		s.lobby.exitLobby(p.ID, launch)
+		ok(w, obj{"ok": true})
+		return
+	}
 	var other player
 	if slices.Contains([]string{"invite", "accept", "decline", "kick"}, q.Action) {
 		other = s.lookup(q.Username)
@@ -196,7 +206,7 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 	// A user can still manage a party or leave a lobby on an older build.
 	joining := q.Action == "queue" || (q.Action == "ready" && q.Ready)
 	wire := r.URL.Query().Get("wire")
-	if joining && wire != "2" && wire != "3" && wire != "4" {
+	if joining && wire != "2" && wire != "3" && wire != "4" && wire != "5" {
 		problem(w, http.StatusConflict, "Update PromptKnight at promptknight.fun before joining a match.")
 		return
 	}
