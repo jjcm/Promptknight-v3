@@ -173,6 +173,15 @@ class RestartTest(unittest.TestCase):
         self.assertEqual(after.cycle(),0)
         self.assertFalse(ref.exists() or self.w.journal.exists())
 
+    def test_failed_job_only_sends_safe_category(self):
+        with patch.object(self.w,"start"):self.w.submit(self.request)
+        poller.safe_json(self.work/"state.json",dict(stage="failed",failure="swing",
+                         message="private exception",failed_step="track"))
+        with patch.object(self.w,"call") as call:
+            self.w.process(self.request)
+            call.assert_called_once_with("tick",json=dict(**self.ticket,state="failed",step="swing"))
+        self.assertFalse(self.w.journal.exists())
+
     def test_explicit_terminal_error_still_settles(self):
         with patch.object(self.w,"start"):self.w.submit(self.request)
         poller.safe_json(self.work/"state.json",dict(stage="failed"))

@@ -1,6 +1,11 @@
 """H3 direction for paired wings and fins. No generated keyframes here."""
+import re
+
+
 def subject(spec):
     stem=spec.get('prompt','').lower()
+    if re.search(r'\bmoth\b',stem):return 'flying moth'
+    if re.search(r'\bbutterfly\b',stem):return 'flying butterfly'
     if 'bat' in stem.split():return 'airborne fruit bat'
     if 'dragon' in stem or 'wyvern' in stem:return 'flying winged dragon'
     if 'bird' in stem or 'feather' in stem or 'beak' in stem or 'bill' in stem:return 'flying bird'
@@ -14,8 +19,13 @@ def direction(spec,name,base,prop):
         style=('Each wing bends at the shoulder, elbow and wrist together. Extend the wings on the downstroke. '
                'Fold the wrists slightly on the recovery stroke. Outer tips flex and follow slightly behind. '
                'The head stays steady. Legs tucked close. Keep the natural animal anatomy.')
+        if subject(spec) in ('flying moth','flying butterfly'):
+            style=('Flap the two broad wing fans together at the thorax. Keep each fan intact with its '
+                   'surface pattern fixed. Tuck the little legs close under the short body. Keep the head steady.')
         slow='Make four complete, shallow synchronized wingbeats. The body rises gently after each downstroke. Keep station in the air.'
         fast='Drive both wings down together with strength, pull the wrists inward to recover, extend both wings fully and repeat six times. Steady head, body bobbing lightly.'
+        if subject(spec) in ('flying moth','flying butterfly'):
+            fast='Make six strong paired wingbeats from the thorax. Keep the head steady and the wing pattern intact.'
     else:
         part='fins'
         style='Broad pectoral fins undulate in unison from root to tip. The long tail follows in a smooth trailing curve.'

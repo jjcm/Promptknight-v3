@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import brief
 import courier
+import flight_cues
 
 
 class AutomaticBody(unittest.TestCase):
@@ -23,6 +24,46 @@ class AutomaticBody(unittest.TestCase):
             self.assertEqual(ask.call_args[0][1], brief.INSTRUCTIONS)
             self.assertEqual(ask.call_args[0][2], [
                 dict(type='text', text='Character description: "' + self.job['prompt'] + '"')])
+
+    def test_natural_winged_insects_use_the_flight_skeleton(self):
+        for subject in ('a blue moth with the word "LUNA" on its wings','An orange butterfly.','A moth, golden spots'):
+            answer=dict(rig='biped',name='Luna',design=subject+' with two human arms.')
+            with patch.object(brief,'ask',return_value=answer):
+                cast=brief.choose(None,dict(self.job,prompt=subject))
+            self.assertEqual((cast['rig'],cast['winged']),('ray',True))
+            direction=flight_cues.direction(cast,'run','','')
+            self.assertIn('thorax',direction)
+            self.assertNotIn('wrist',direction)
+            desc=brief.drawing(cast,'tail stretched straight backward')
+            self.assertIn(subject,desc)
+            self.assertIn('scalloped fan',desc)
+            self.assertNotIn('human arms',desc)
+            self.assertNotIn('tail stretched',desc)
+            if 'LUNA' in subject:self.assertNotIn('props, lettering',desc)
+        for other in ('an upright humanoid moth with wings','a moth knight','a moth with folded wings',
+                      'a kid wearing butterfly wings','a robot styled like a moth','a flightless moth',
+                      'Butterfly with six walking legs','a butterfly tattoo', 'A black moth with two arms'):
+            self.assertFalse(brief.natural_insect(other),other)
+
+    def test_wing_and_costume_rules_respect_references_and_declines(self):
+        for subject in ('A furry moth','A person dressed as a hot dog'):
+            with patch.object(brief,'ask',return_value=dict(rig='biped',name='Sample',design=subject)):
+                cast=brief.choose(None,dict(self.job,prompt=subject),reference=object())
+            self.assertEqual(cast['prompt'],subject)
+            with patch.object(brief,'ask',return_value=dict(rig='decline')):
+                self.assertIsNone(brief.choose(None,dict(self.job,prompt=subject)))
+
+    def test_costume_preserves_wearer_and_working_space(self):
+        subject='A woman in a hot-dog costume with red shoes'
+        with patch.object(brief,'ask',return_value=dict(rig='hover',name='Summer',design=subject)):
+            cast=brief.choose(None,dict(self.job,prompt=subject))
+        self.assertEqual(cast['rig'],'biped')
+        caption=brief.drawing(cast,'')
+        for phrase in ('red shoes','human wearer','arms project outside','shoulders'):
+            self.assertIn(phrase,caption)
+        for other in ('A sausage dog','A walking hot dog','A cat in a hot dog suit','A person holding a hot dog',
+                      'A person in a beanie eating a hot dog', 'A woman wearing a hotdog T-shirt'):
+            self.assertFalse(brief.food_costume(other))
 
     def test_walking_bird_retains_a_single_pair_of_wings(self):
         text='A red chicken walking on two yellow feet with very short rounded feathered wings and a golden beak.'

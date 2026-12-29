@@ -78,6 +78,15 @@ def action(actor,role,number=0):
         'hover':"The hard body tips back then lunges forward into a bow. An attached mechanical pivot projects the hammer straight ahead. No limbs.",
         'ray':"The tool swings on the forward clamp under the floating belly. Bank back then pitch forward with one strong downbeat of the wings. Remain in the air."
     }[kind]
+    if kind=='biped':
+        import brief
+        if brief.food_costume(actor.spec.get('original','')):
+            who='person in a fitted hot dog costume'
+            # Make both existing retakes meaningfully different. Keep the
+            # exact same prop, grip, dual camera calibration and take count.
+            grip+=(' Keep the elbows outside the bun. Both hands and the whole mallet stay in front of the suit.',
+                   ' Angle the shaft forward at the top. Pause with the brass head in clear view above the forehead. Keep both elbows wide.',
+                   ' Hold the hands forward at shoulder height. Leave daylight between the shaft and the chest. Finish each swing well out in front.')[min(2,max(0,number))]
     if kind=='crawler' and 'sockets' in actor.aux.get('claws',{}):
         grip=('Both colorful pincers hold the same horizontal brass bar. The mallet swings on the middle of this bar '
               'in front of the eyes. Lift both pincers together and punch them forward and down with the swing. '

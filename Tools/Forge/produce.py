@@ -29,7 +29,9 @@ SURFACE=ROOT.parent/".surface/bin/python"
 ENV=dict(os.environ,HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1",OPENBLAS_NUM_THREADS="1",
          OMP_NUM_THREADS="1",PYTHONDONTWRITEBYTECODE="1",TOKENIZERS_PARALLELISM="false")
 class Problem(Exception):
-    pass
+    def __init__(self, message, *, code=''):
+        super().__init__(message)
+        self.code=code
 
 def sha(path):
     with path.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
@@ -177,7 +179,7 @@ class Production:
             self.gpu(76000)
             self.update("concept","Sketching the character",.012)
             run(IDEA,"-u",HERE/"artist.py")
-            if Path("declined.json").exists():raise Problem(read(Path("declined.json"))["reason"])
+            if Path("declined.json").exists():raise Problem(read(Path("declined.json"))["reason"],code="concept")
         self.spec=read(Path("spec.json"))
         self.name=self.spec["name"]
         self.kind=self.spec["rig"]
@@ -264,12 +266,14 @@ class Production:
             plan=[pick]+[k for k in plan if k!=pick]
         import recovery
         skipped=recovery.rejected(self)
+        checks=[]
         for attempt,graft in plan:
             if attempt in skipped:continue
             if self.kind=="radial":self.spec['graft_rear']=graft
             if self.kind=="crawler":self.spec['mirror_legs']=graft
             idx=choices[attempt%len(choices)]
             seed=self.choices["plates"][str(idx)]["seed"]+7963*(attempt//len(choices))
+            report=Path("Inspections")/f"mesh-{attempt}.json"
             try:
                 # The player sees the actual selected concept, even if
                 # a later attempt wins. The verified 3D portrait replaces it.
@@ -291,7 +295,6 @@ class Production:
                     (self.bind/extra).unlink(missing_ok=True)
                 # Reject severe cleanup damage before binding. A failed screen
                 # follows the same cached, bounded retry order as a failed rig.
-                report=Path("Inspections")/f"mesh-{attempt}.json"
                 screen=("--screen",report) if self.kind=="biped" else ()
                 if self.kind=="hover":screen=("--concept",ref)
                 run(PY,HERE/"anatomy.py","Local/"+self.key,*screen)
@@ -321,8 +324,22 @@ class Production:
                 return
             except subprocess.CalledProcessError as exc:
                 print("Rig attempt",attempt,exc,flush=True)
-        if skipped:raise Problem("I couldn't recover the eyes on this character. Try a clearer face or a closed helmet.")
-        raise Problem("This shape did not fit the rig. Try clearer, separated limbs or another body type.")
+                # Survive retirement of the sculpt without retaining its files.
+                scripts=('anatomy','fitcheck','portraits','stitch','membrane','tufts','sucker','camera','undercoat','visor')
+                step='sculpt'
+                if isinstance(exc.cmd,(list,tuple)) and len(exc.cmd)>1:
+                    name=Path(exc.cmd[1]).stem
+                    if name in scripts:step=name
+                if step=='anatomy' and report.is_file():
+                    try:
+                        if read(report).get('rejected') is True:step='mesh_cleanup'
+                    except (ValueError,OSError,AttributeError):pass
+                checks.append(step)
+        self.summary['fit_checks']=checks
+        if skipped:raise Problem("I couldn't recover the eyes on this character. Try a clearer face or a closed helmet.",code="eyes")
+        if checks and all(c in ('sculpt','camera','portraits') for c in checks):
+            raise Problem("Studio could not complete the model or the portrait.")
+        raise Problem("This shape did not fit the rig. Try clearer, separated limbs or another body type.",code="rig")
 
     def cast(self):
         Path("Art/Briefs").mkdir(parents=True,exist_ok=True)
@@ -601,7 +618,13 @@ class Production:
             if attempt==2:break
             run(PY,HERE/"mallet.py",self.key,"--number",attempt+1,"--list",jobs)
             self.corrections(jobs,attempt+1)
-        raise Problem("No clear hammer swing. Try a less crowded silhouette.")
+        self.swing_failure(result)
+
+    def swing_failure(self,result):
+        import hammer_review
+        self.summary['swing_checks']=[a['check'] for a in result.get('attempts',[])[:3]
+                                      if a.get('check') in hammer_review.CHECKS]
+        raise Problem("No clear hammer swing. Try a less crowded silhouette.",code="swing")
 
     def align_face(self,expressions):
         if expressions:
@@ -652,11 +675,12 @@ class Production:
             shots=list(angles)
             if check:
                 run(PY,HERE/"hammer_review.py",self.key)
-                count=read(self.runfolder/"hammer.json")["count"]
+                report=read(self.runfolder/"hammer.json")
+                count=report["count"]
                 check=count!=2 and not (count==1 and attempt>1)
                 if check:
                     if attempt==3:
-                        raise Problem("No clear hammer swing. Try a less crowded silhouette.")
+                        self.swing_failure(report)
                     run(PY,HERE/"mallet.py",self.key,"--number",attempt,"--list",tool)
                     mallet=lines(tool)
                     if mallet!=[str(self.runfolder/"cues"/f"swing_v{attempt}.json")]:
@@ -759,7 +783,7 @@ class Production:
             {name:partial(run,PY,HERE/(name+'.py'),self.key) for name in audits})
         try:production_quality.verify(self)
         except ValueError as exc:
-            raise Problem("A movement missed the quality check. This skin was saved for review.") from exc
+            raise Problem("A movement missed the quality check.",code="motion") from exc
         self.update("export","Packing the character",.985)
         run(PY,HERE/"export.py",self.key,"--glb")
         folder=Path("Export")
@@ -789,7 +813,7 @@ class Production:
                     raise Problem('Motion study film receipt mismatch.')
         if manifest["fallback"] or len(manifest["tracks"])!=51 or not manifest["sha256"]==sha(result):
             raise Problem("The exported skin is missing some motion. Try again.")
-        if result.stat().st_size>courier.LIMITS["result"]:raise Problem("This skin is too large for multiplayer.")
+        if result.stat().st_size>courier.LIMITS["result"]:raise Problem("This skin is too large for multiplayer.",code="size")
         for f in manifest["tracks"].values():
             film=self.runfolder/"films"/(f["take"]+".mp4")
             if sha(film)!=f["digest"]:raise Problem("Motion film receipt mismatch.")
@@ -912,7 +936,10 @@ def main():
         traceback.print_exc()
         label=job.summary.get("stage","setup")
         message=str(exc) if isinstance(exc,Problem) else f"Sabin stopped during {label}. Job saved for inspection."
-        job.update("failed",message,job.summary.get("fraction",0))
+        # Keep the stage and a bounded category through source retirement.
+        # Never forward exception text, player prompts or filenames to the site.
+        code=exc.code if isinstance(exc,Problem) else ''
+        job.update("failed",message,job.summary.get("fraction",0),failed_step=label,failure=code)
         sys.exit(1)
 
 if __name__=="__main__":main()

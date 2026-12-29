@@ -67,6 +67,7 @@ PY
 ../.surface/bin/python -B Tools/Forge/test_material_plate.py
 python3 -B Tools/Forge/test_direction.py
 python3 -B Tools/Forge/test_autobody.py
+python3 -B Tools/Forge/test_review.py
 python3 -B Tools/Forge/test_stage.py
 python3 -B Tools/Forge/test_lens_loader.py
 python3 -B Tools/Forge/test_restage.py

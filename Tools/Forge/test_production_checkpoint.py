@@ -31,6 +31,21 @@ class CheckpointTests(unittest.TestCase):
             path.write_bytes(b'complete')
         Path('session.list').write_text(str(root/'cues/idle.json')+'\n')
 
+    def test_bounded_fit_checks(self):
+        self.job.spec={'rig':'biped'}
+        self.job.choices={'order':[0],'plates':{'0':{'seed':12}}}
+        self.job.sculpt=Mock(return_value=(Path('.'),[]))
+        def reject(script):
+            return subprocess.CalledProcessError(1,('/private/location',script,'confidential'))
+        errors=[reject(s) for s in ['anatomy.py','membrane.py','fitcheck.py','/secret']]
+        with patch.object(produce,'run',side_effect=errors),self.assertRaises(produce.Problem) as caught:
+            self.job.model()
+        self.assertEqual(caught.exception.code,'rig')
+        self.assertEqual(self.job.summary['fit_checks'],['anatomy','membrane','fitcheck','sculpt'])
+        self.job.sculpt.side_effect=reject('worker.py')
+        with self.assertRaises(produce.Problem) as caught:self.job.model()
+        self.assertEqual(caught.exception.code,'')
+
     def test_missing_or_replaced_fit_reenters_the_solver(self):
         checkpoint.remember(self.job)
         for path in (self.job.runfolder/'clips/idle/det.npz',self.job.runfolder/'clips/idle/fit.npz'):

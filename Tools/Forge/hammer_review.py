@@ -15,25 +15,41 @@ from footage import digest
 TAKES=('swing','swing_v1','swing_v2')
 
 
-def quality(info):
+# Stored on a failed job after the raw clips expire. Keep a bounded code
+# rather than an exception, stage pathname, bone name or piece of footage.
+CHECKS=('samples','wraps','finite','head_clearance','shaft_clearance','floor',
+        'slip','step','loop','travel','impact','arc','measurement')
+
+
+def obstruction(info):
+    """Return the first failed quality check. None means every strike passed."""
     rows=info['strikes']
-    if len(rows) not in (1,2) or info['samples']!=61:return False
+    if len(rows) not in (1,2) or info['samples']!=61:return 'samples'
     for row in rows:
         if info.get('rig')=='radial':
             wraps=row.get('wraps',[])
-            if len(wraps)!=2 or len({contact['arm'] for contact in wraps})!=2:return False
+            if len(wraps)!=2 or len({contact['arm'] for contact in wraps})!=2:return 'wraps'
             for contact in wraps:
                 # A raised sucker may compress against the metal. Keep a
                 # continuous grasp without burying a tentacle in the shaft.
                 if not (-1.55<=contact['nearest']<=contact['farthest']<=.50 and
-                        0<=contact['deep']<.005):return False
+                        0<=contact['deep']<.005):return 'wraps'
         measured=(row['bell'][0],row['handle'][0],row['minFloor'],row['maxSlip'],
                   row['maxJointStep'],row['loopDelta'],row['travel'],row['impact'])
-        if not all(math.isfinite(x) for x in measured):return False
-        if not (row['bell'][0]>0 and row['handle'][0]>=-.3 and row['badGrip']==0 and
-                row['minFloor']>1 and row['maxSlip']<1 and row['maxJointStep']<42 and
-                row['loopDelta']<.01 and row['travel']>130 and row['impact']>3):return False
-    return True
+        if not all(math.isfinite(x) for x in measured):return 'finite'
+        if row['bell'][0]<=0:return 'head_clearance'
+        if row['handle'][0]<-.3 or row['badGrip']!=0:return 'shaft_clearance'
+        if row['minFloor']<=1:return 'floor'
+        if row['maxSlip']>=1:return 'slip'
+        if row['maxJointStep']>=42:return 'step'
+        if row['loopDelta']>=.01:return 'loop'
+        if row['travel']<=130:return 'travel'
+        if row['impact']<=3:return 'impact'
+    return None
+
+
+def quality(info):
+    return obstruction(info) is None
 
 
 def cuff_sides(info):
@@ -206,14 +222,15 @@ def review(role,final=False,*,allow_guard=True):
             info=measure_grip(role,take,contact)
             if contact:collisions[take]=contact
         except ValueError as error:
-            attempts.append(dict(take=take,reason=str(error)))
+            check='arc' if str(error)=='Refilm. No confirmed hammer lift and strike' else 'measurement'
+            attempts.append(dict(take=take,reason=str(error),check=check))
             continue
         if any(info[k]!=record[k] for k in ('role','take','motion','film')):
             raise ValueError('Sources changed while solving mallet')
         info.update(record)
-        ok=quality(info)
-        attempts.append(dict(take=take,clean=ok,count=len(info['strikes'])))
-        if ok:good.append(info)
+        check=obstruction(info)
+        attempts.append(dict(take=take,clean=check is None,count=len(info['strikes']),check=check))
+        if check is None:good.append(info)
     best=max(good,default=None,key=lambda m:(len(m['strikes']),min(t['beat']['coverage'] for t in m['strikes'])))
     result=dict(selected=best,count=len(best['strikes']) if best else 0,attempts=attempts,final=final)
     courier.save(src/'hammer.json',result)

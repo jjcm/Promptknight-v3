@@ -133,6 +133,30 @@ func cleanText(v string, n int) string {
 	}
 	return v
 }
+
+// Only prewritten explanations cross the worker boundary. A traceback or
+// private job description is never suitable text for a player-facing label.
+func failureLabel(lane, step string) string {
+	if lane == "rapid" {
+		return "Generation failed. A refund is pending."
+	}
+	switch step {
+	case "rig":
+		return "We couldn’t fit the skeleton. Try a pose with clear space between the limbs and body."
+	case "swing":
+		return "The hammer swing didn’t pass the motion check. Try leaving more room around the arms and shoulders."
+	case "eyes":
+		return "We couldn’t place the eyes. Try a clearer face or a closed helmet."
+	case "concept":
+		return "We couldn’t use this design. Try describing an original, fully clothed character."
+	case "motion":
+		return "The animation didn’t pass the motion check. Try a simpler silhouette."
+	case "size":
+		return "The skin was too large for multiplayer. Try fewer accessories."
+	}
+	return "The studio couldn’t finish this skin. You can try again with the same prompt."
+}
+
 func (s *server) heartbeat(w http.ResponseWriter, r *http.Request, lane string) {
 	var q struct {
 		ID, Lease, State, Title, Message, Step string
@@ -163,10 +187,7 @@ func (s *server) heartbeat(w http.ResponseWriter, r *http.Request, lane string) 
 		result, e = s.db.Exec(`UPDATE skins SET state='ready',title=?,progress=1,reference=NULL,label='Ready to play',finished=?
    WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>? AND length(bundle)=64 AND length(portrait)=64`, title, now, q.ID, lane, secret, now)
 	case "failed":
-		reason := "Couldn’t fit this character. Try a different prompt or reference."
-		if lane == "rapid" {
-			reason = "Generation failed. A refund is pending."
-		}
+		reason := failureLabel(lane, q.Step)
 		result, e = s.db.Exec(`UPDATE skins SET state='failed',label=?,reference=NULL,finished=?
    WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>?`, reason, now, q.ID, lane, secret, now)
 	default:

@@ -222,7 +222,11 @@ class Worker:
                 self.call("tick",json=dict(**lease,state="ready",title=info["title"],progress=1))
                 break
             if stage=="failed":
-                self.call("tick",json=dict(**lease,state="failed"))
+                report=dict(**lease,state="failed")
+                code=info.get("failure")
+                if code in ("rig","swing","eyes","concept","motion","size"):
+                    report["step"]=code
+                self.call("tick",json=report)
                 break
             if stage=="canceled":raise RuntimeError("Canceled request returned by server")
             if self.child is not None:self.child.poll()

@@ -15,7 +15,7 @@ quadruped: animals and creatures standing naturally on four legs. This includes 
 crawler: a walking insect or arachnid with a distinct head, low shell or body and six, eight or ten bent, separate legs. Use for beetles, spiders and crustaceans. Crabs, lobsters and crayfish use six separate walking legs and two raised front pincers unless the player specifies otherwise.
 radial: octopus-like characters with an upright mantle and eight tentacles.
 ray: an aquatic creature with two broad, flexible lateral fins and a long tail, such as a manta ray.
-flier: birds in flight, bats, and flying dragons with two broad outstretched wings and feet tucked in. Use for a winged airborne animal, unless the prompt explicitly asks for a different stance.
+flier: flying moths and butterflies, birds in flight, bats, and flying dragons with outstretched wings and feet tucked in. Use for a winged airborne animal, unless the prompt explicitly asks for a different stance.
 serpent: a limbless snake, cobra, eel or long serpentine dragon. One head on a raised neck, a long tapering tail trailing behind.
 hover: unusual floating objects and mascots without walking legs. Use for sentient objects, machines, floating foods, clouds, fish and airborne blobs without large wings. Preserve the requested shape and do not invent human legs, arms or bodies.
 Adapt fanciful objects to the most natural playable body, preserving what the user asks for visually. Prefer the animal's real skeleton unless the user asks for person-like features.
@@ -185,6 +185,10 @@ def drawing(spec,view,variant=0):
         elif special:view=view.replace("Hands relaxed in loose fists.","")
         shape=(CASTING[kind]+"Fully clothed. Empty hands. Include the head, feet and accessories in frame. "
                "Leave pure white space between the arms and the side of the torso. ")
+        if food_costume(desc):
+            shape+=("Soft bun halves hugging the ribs from below the armpits to the hips. "
+                    "The face, shoulders and elbows are clear of the bun. Both arms project outside "
+                    "the sides of the suit. Slim sleeves and clearly separated hands. ")
         if re.search(r"\b(?:woman|man|girl|boy|child|people|teenager|human|adult|person|hair)\b",desc,re.I):
             shape+=("Define any visible eyes with clean dark pupils and a strong upper lid. "
                     "Show any hair as solid sculpted locks joining the head. ")
@@ -206,11 +210,19 @@ def drawing(spec,view,variant=0):
             shape+=" Show the soft texture as broad chiseled tufts."
         if kind=="crawler" and not re.search(r"\b(?:levitating|floating|suspended|orbiting|detached|thin|wire)\b",desc,re.I):
             shape+=" Join each accessory directly to the body with a short, thick attachment."
+    excluded="lettering"
+    if kind=='ray' and spec.get('winged') and natural_insect(spec.get('original','')):
+        view=("Front view from 34 degrees above the compact flying insect. Both wings spread flat, "
+              "forming a wide silhouette. On each side, the forewing and hindwing overlap as one "
+              "connected scalloped fan with a thick root. Show all wing markings. The short legs fold "
+              "under the belly. Small antennae angle forward. Entire silhouette in frame.")
+        if re.search(r'\b(?:letters?|text|words?|written|stamped|lettering)\b',desc,re.I):
+            excluded="extra text beyond the specified wing markings"
     return ("Single isolated full-body character in a polished stylized 3D action adventure game. "
             +desc+". "+shape+" "+view+" Premium 3D model render with vibrant colors, intentional chunky forms, "
             "a crisp silhouette, fine hand-painted detail and convincing materials. Symmetric resting anatomy. "
             "Soft diffuse neutral studio lighting. Centered with white margin on all sides. Pure white background. "
-            "No floor plane, cast shadow, base, scenery, props, lettering, borders or extra characters.")
+            f"No floor plane, cast shadow, base, scenery, props, {excluded}, borders or extra characters.")
 
 def anatomic_caption(doc,design,kind):
     # An image expansion can turn a hat on an octopus into an entire human
@@ -298,6 +310,23 @@ def four_legs(text):
     return bool(re.search(FOUR_LEGS,clean,re.I) and not re.search(conflict,clean,re.I)
                 and not re.search(LEG_PAIR,clean,re.I))
 
+def natural_insect(text):
+    """Allow a plain moth or butterfly to fly. Leave explicit poses to casting."""
+    start=r'^\s*(?:(?:a|an|the)\s+)?(?:[a-z-]+\s+){0,5}(?:moth|butterfly)\b(?=\s+(?:with|whose|that|in flight|flying|hovering|and|painted)\b|[,.!?]|\s*$)'
+    conflict=(r'\b(?:no|not|without|wingless|tucked|folded|closed|crawling|crawls?|perched|walking|stands?|standing|'
+              r'grounded|flightless|biped|two-legged|six-legged|antenna-less|humanoid|human|anthropomorphic|'
+              r'character wearing|helmet|rider|costume|mascot|hands?|fists?|arms?|boots?|gloves?|boy|girl|man|woman|'
+              r'person|dog|cat|robot|tattoo|suit|wearing|holding|knight|warrior|fairy|moth-like)\b')
+    return bool(re.search(start,text,re.I) and not re.search(conflict,text,re.I))
+
+def food_costume(text):
+    # Keep a wearer distinct from a sentient food or an animal in costume.
+    human=r'\b(?:woman|man|person|human|adult|boy|girl|kid|child)\b'
+    food=r'(?:a\s+|the\s+)?(?:giant\s+|oversized\s+|big\s+|funny\s+)?hot[ -]?dog\b'
+    outfit=r'(?:(?:in|wearing|dressed in)\s+'+food+r'\s+(?:suit|costume|outfit)\b|dressed as\s+'+food+')'
+    return bool(re.search(human+r'\s+'+outfit,text,re.I)
+                and not re.search(r'\b(?:nonhuman|headless|faceless|helmet|masked|floating|armless|without|no)\b',text,re.I))
+
 def stance_note(text):
     # A named appliance or a bird can bias the classifier toward a floating
     # silhouette even when the player explicitly describes walking feet.
@@ -377,6 +406,14 @@ def choose(agent,request,reference=None):
     # Derive anatomy from the submitted character and any reference, even
     # when resuming a legacy job that still has a body preference field.
     system=INSTRUCTIONS+stance_note(request['prompt'])
+    flying=reference is None and natural_insect(request['prompt'])
+    costumed=reference is None and food_costume(request['prompt'])
+    if flying:
+        system+=(" Use flier for this natural flying insect. Show one compact insect body, antennae and "
+                 "two broad wing fans, with the legs tucked close. Preserve the specified wing markings.")
+    elif costumed:
+        system+=(" Keep the human wearer clearly visible through the costume face opening. "
+                 "The costume surrounds the torso only. The arms and shoulders are free.")
     desc=json.dumps(request["prompt"],ensure_ascii=False)
     items=[dict(type="text",text="Character description: "+desc)]
     if reference is not None:
@@ -397,6 +434,14 @@ def choose(agent,request,reference=None):
     design=preserve(agent,request['prompt'],' '.join(cast['design'].split())[:552])
     if kind in ('hover','biped') and four_legs(request['prompt']) and four_legs(design):
         kind='quadruped'
+    if flying and kind in ('biped','hover','crawler','ray'):
+        # The caster can invent human arms for a wing pattern. Reassert the
+        # player's anatomy before drawing, while keeping the safety decision.
+        kind,winged='ray',True
+        design=request['prompt'].strip().rstrip('.')+'. A natural flying insect with antennae and a compact body.'
+    if costumed and kind in ('hover','biped','quadruped'):
+        kind='biped'
+        design=request['prompt'].strip().rstrip('.')+'. One fully clothed human wearer, face visible above a torso-length bun.'
     design=stationary(design,kind)
     if kind=='hover' and walking_object(request['prompt'],design):kind='biped'
     if kind=='hover' and reference is None:design=solid_material(request['prompt'],design)

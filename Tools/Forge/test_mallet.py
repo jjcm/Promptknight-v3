@@ -49,6 +49,29 @@ class Mallet(unittest.TestCase):
         self.receipt=self.src/'hammer.json'
         self.receipt.write_text(json.dumps(dict(final=True,selected=self.info)))
 
+    def test_costume_retries_keep_camera_and_change_direction(self):
+        import mallet
+        from types import SimpleNamespace
+        actor=SimpleNamespace(kind='biped',spec=dict(original='A woman dressed as a hot dog'))
+        shots=[mallet.action(actor,'uniform',n) for n in range(3)]
+        self.assertEqual(len({s['prompt'] for s in shots}),3)
+        self.assertEqual({s['ref'] for s in shots},{'mallet.png'})
+        self.assertEqual({(s['frames'],s['width'],s['height']) for s in shots},{(124,1024,576)})
+        actor.spec['original']='A skater in blue'
+        self.assertEqual(len({mallet.action(actor,'plain',n)['prompt'] for n in range(3)}),1)
+
+    def test_rejection_details_preserve_gate_boundaries(self):
+        self.assertIsNone(review.obstruction(self.info))
+        for error,patch in [('head_clearance',dict(bell=[0.])),('shaft_clearance',dict(handle=[-.31])),
+                            ('shaft_clearance',dict(badGrip=1)),('slip',dict(maxSlip=1)),
+                            ('floor',dict(minFloor=1.)),('loop',dict(loopDelta=.01)),
+                            ('travel',dict(travel=130)),('impact',dict(impact=3)),
+                            ('step',dict(maxJointStep=42)),('finite',dict(impact=float('nan')))]:
+            info=dict(self.info,strikes=[self.row,dict(self.row,**patch)])
+            self.assertFalse(review.quality(info))
+            self.assertEqual(review.obstruction(info),error)
+            self.assertIn(error,review.CHECKS)
+
     def test_exclusion_from_body_bank(self):
         self.assertTrue(process.done(self.cue))
         self.assertEqual(stream_solve.targets(self.cue)[1],[])

@@ -88,6 +88,14 @@ class Review(unittest.TestCase):
         self.assertEqual(self.shots, [["swing_v1"], ["swing_v2"]])
         self.assertEqual(self.saved, 0)
 
+    def test_failure_keeps_only_bounded_diagnostics(self):
+        data=dict(attempts=[dict(check='travel'),dict(check='arc',reason='test-only'),
+                            dict(check='/path/private'),dict(check='slip')])
+        with self.assertRaises(produce.Problem) as raised:
+            self.job.swing_failure(data)
+        self.assertEqual(raised.exception.code,'swing')
+        self.assertEqual(self.job.summary['swing_checks'],['travel','arc'])
+
     def test_preserve_selected(self):
         (self.job.runfolder / "decision.json").write_text("[]")
         with patch.object(self.job, "review") as body, patch.object(self.job, "check_tool") as tool:
