@@ -14,11 +14,11 @@ For a cross-check, the game log and Unreal’s CSV profiler both counted 712 fra
 
 ## What affected play
 
-On a Mac with an Apple M2 Ultra, a second game in the lobby with the default 120 FPS limit took the first game from about **105 FPS to 65 FPS** on a repeated drive. Limiting the inactive lobby to 15 FPS brought the drive back to **97 FPS**. The game restores the previous cap on focus. It only applies the limit after the island finishes loading in a standalone lobby. Online sessions, matches and foreground windows are unaffected. [Measurements and focus tests](../Proof/Validation/Timing/GPU/LobbyLimit.json)
+On a Mac with an Apple M2 Ultra, a second game in the lobby with the default 120 FPS limit took the first game from about **105 FPS to 65 FPS** on a repeated drive. Limiting the inactive lobby to 15 FPS brought the drive back to **97 FPS**. The game restores the previous cap on focus. It only applies the limit after the island finishes loading in a standalone lobby. Online sessions, matches and foreground windows are unaffected. [Compare the drives](../Proof/FramePacing.html#clients) or [inspect the measurements](../Proof/Validation/Timing/GPU/LobbyLimit.json).
 
 The single-client runs also caught slow frames. A 2560 × 1440 run with the offline Unreal audio mixer averaged **95.36 FPS** over 27,646 frames of flight and combat. The player covered 1,330 m and stayed active. The 99th percentile was 13.10 ms. Twelve frames took over 25 ms, including two render waits above 30 ms with no sampled compiler activity. A compiler was busy near the other ten. That overlap is a reason to repeat the test on a quiet machine. It cannot establish what caused any one frame. [Real-time captures](../Proof/Validation/Timing/GPU/MatchPacing.json)
 
-These are offscreen **Development** builds running Unreal 5.9 on Quality at full render scale. The solo matches use the default **120 FPS limit** with VSync off. The game can finish rendering well before 8.33 ms and still wait to start the next frame. The viewer includes the initial glide and identifies spectating separately. There is no window compositor, network client or physical audio device in the solo test. The paired fixed-step tests below use a 60 Hz simulation clock and measure real time between frames. Unreal skips the real-time frame limiter in that mode. None of these results predict FPS on a different computer.
+The Mac comparisons use offscreen **Development** builds running Unreal 5.9 on Quality at full render scale. The solo matches use the default **120 FPS limit** with VSync off. The game can finish rendering well before 8.33 ms and still wait to start the next frame. The viewer includes the initial glide and identifies spectating separately. There is no window compositor, network client or physical audio device in the solo test. The paired fixed-step tests below use a 60 Hz simulation clock and measure real time between frames. Unreal skips the real-time frame limiter in that mode. None of these results predict FPS on a different computer.
 
 ### Repeat captures on the release code
 
@@ -153,6 +153,54 @@ No frame exceeded 50 ms in the new [three drops](../Proof/Validation/Timing/GPU/
 A separate **Vulkan SM6** check used the default renderer and a real-time clock on the same six-core allocation as [run 11](../Proof/FramePacing.html#match-11). Two fresh profiles with empty cache directories still had three frames above 50 ms each during map preparation and selection. The worst took **156.02 and 153.24 ms**. Copying only the first run’s driver cache to a third fresh profile brought the peak to **30.00 ms**. None of these three drops had a frame above 50 ms once the glider opened.
 
 A separate trace caught a 161.94 ms tick that waited 150.8 ms on rendering while workers were compiling pipelines. Unreal logged 50 pipeline creation hitches during startup. Several can overlap in one frame. Turning off global shader preparation introduced a 198.47 ms pause in flight. Disabling pipeline precaching raised the map peak to 226.33 ms and left a 102.21 ms pause in flight. Preloading more resource pipelines and keeping compiled objects in memory until first use also left three pauses above 50 ms each during the countdown. The game keeps the original settings.
+
+### The Linux download
+
+[Inspect each launch pair](../Proof/FramePacing.html#shipping) or [review the five timing windows](../Proof/Validation/Timing/GPU/ShippingDrops.json). This test uses the extracted 0.7.9 **Shipping** build on a Ryzen 9 7950X3D with an RTX PRO 6000 Blackwell. Each pair starts with two fresh profiles. The second inherits only the first profile's NVIDIA disk cache. Both play offline through the default Vulkan renderer at 1600 × 900 with a 120 FPS cap, sound off and a virtual X11 display.
+
+Each player selects the same map point in Tea Terraces and runs across the snow line. The test checks the position of the map pin and the presence of all 100 fighters in the drop. It then holds W and D for 1.1 seconds and W alone for the rest of the first 30 seconds on foot. The game still draws random skins and chooses the weather and bot actions. The bars compare the same build across launches. OS file caches can warm up between runs too.
+
+| Phase | Fresh profile | Driver cache retained |
+| --- | ---: | ---: |
+| Preparation and map | 145.69 ms | 33.96 ms |
+| Glide, first 15 s | 32.89 ms | 11.65 ms |
+| Glide, approach | 11.91 ms | 14.94 ms |
+| Battle, first 15 s | 46.31 ms | 14.21 ms |
+| Battle, next 15 s | 22.36 ms | 22.24 ms |
+
+Each entry is the median of the three slowest frames, one per launch. All 13 frames above 50 ms came during preparation and map selection on fresh profiles. On each of those launches the worst frame ended 9.28–9.42 seconds before the glider opened. The eight-second [selection timer](../Source/PromptsNight/NightRules.h) starts [after preparation](../Source/PromptsNight/NightMode.cpp). The median wait from entering preparation to the glide was 12.37 seconds on first launch and 9.98 seconds with the cache retained.
+
+Across all six launches, **none of 33,422 frames after the map exceeded 50 ms**. The longer approach frame with the cache retained was visible in all three pairs. The 99th percentile during the first 15 seconds of combat was 11.75 ms at the median in both groups.
+
+[Watch Paw Bell land at Tea Terraces](../Proof/TeaTerraces.mp4) or [view Kiko on the snow line](../Proof/Validation/Timing/GPU/TeaTerraces.png). The clip runs for 18 seconds at 60 FPS without sound. Both captures came from separate matches so recording them didn't affect these measurements.
+
+To repeat on an NVIDIA Linux desktop with user namespaces enabled, install Bubblewrap, Xvfb, xauth, xdotool, Python 3 with Pillow and Node.js. Set `PLAYER` to the extracted folder containing `PromptKnight.sh`. The test runs on a private display without access to the network or your player profile. Use new folders for every run. The last command accepts more pairs of cold and warm files in launch order.
+
+```sh
+bash Tools/Network/linux_drop.sh "$PLAYER" Saved/first-launch
+bash Tools/Network/linux_drop.sh "$PLAYER" Saved/second-launch measure Saved/first-launch
+node --test Tools/Art/test-shipping.mjs
+node Tools/Art/shipping.mjs Saved/first-launch/cold.txt Saved/second-launch/warm.txt > Saved/launches.json
+```
+
+Pass the resulting report to `frame_pacing.py` with `--shipping Saved/launches.json` when rebuilding the viewer. To collect only images, use a new output folder and `photos` in place of `measure`. Keep the disposable profiles and raw logs private.
+
+### Switching windows on Linux
+
+[Compare the Linux focus tests](../Proof/FramePacing.html#focus) or [read the three pairs of measurements](../Proof/Validation/Timing/GPU/LinuxFocus.json). We switched between the packaged game's lobby and a second window without touching the mouse. In the first build, returning focus via the keyboard left the lobby at 15 FPS until the next click. Unreal's Linux application updates the focused window first and can leave Slate inactive. The Linux player now checks which window has SDL keyboard focus when deciding whether to limit the lobby.
+
+| Selected cap | Inactive lobby | Keyboard return before | Keyboard return now | Inactive glide |
+| ---: | ---: | ---: | ---: | ---: |
+| 120 FPS | 14.97 FPS | 14.98 FPS | 119.89 FPS | 119.99 FPS |
+| 60 FPS | 14.99 FPS | 14.99 FPS | 60.27 FPS | 59.94 FPS |
+| 30 FPS | 14.95 FPS | 14.99 FPS | 29.99 FPS | 29.93 FPS |
+
+To repeat, use the same Linux test setup as above, plus `xmessage` and libXdamage. The test allows about 720 lobby frames for island assembly, then counts complete window redraws. Xvfb can send one frame in several horizontal strips, so the counter checks every row before recording a frame. Each reading covers three seconds after a two-second delay for the switch. The final reading moves focus away during a live solo glide to check that the lobby limit stays off. Choose a frame cap your test machine can sustain, or omit the last argument for the default.
+
+```sh
+bash Tools/Network/linux_drop.sh "$PLAYER" Saved/focus-60 focus 60
+python3 -B Tools/Network/linux_focus.py Saved/focus-60/focus.json
+```
 
 ### Windows under Wine
 

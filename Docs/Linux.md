@@ -19,6 +19,8 @@ Version 0.7.0 and later include [binary updates](Updates.md). Keep the extracted
 directory to avoid mixing files. The game includes the engine runtime.
 Start with `PromptKnight.sh` so the graphics driver can reuse shader pipelines on a fresh profile. The launcher creates the cache directory at `$XDG_CACHE_HOME` or `$HOME/.cache` if missing. Existing permissions are unchanged. A read-only cache does not prevent launch. See the [first-run measurements](Performance.md#first-launch-on-linux).
 
+Starting with 0.7.9, switching away from a loaded, offline lobby lowers its frame limit to 15 FPS. Returning with **Alt+Tab** restores your chosen cap. The limit stays off during matches. See the [window focus tests](Performance.md#switching-windows-on-linux).
+
 Choose **Island practice** to explore without opponents. For an online game,
 choose **Multiplayer** and match the code in your browser. Linux keeps your
 sign-in for the current session. See [Play](Play.md) for controls and party setup.

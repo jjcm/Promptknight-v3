@@ -3,7 +3,7 @@
   "fall_seconds": 1.35,
   "assist_seconds": 5,
   "ready": {
-    "skins": 19,
+    "skins": 20,
     "rates_hz": [
       24,
       30,
@@ -12,8 +12,8 @@
       90,
       120
     ],
-    "cases": 114,
-    "samples": 70908,
+    "cases": 120,
+    "samples": 74640,
     "minimum_floor_cm": -1.209,
     "peak_turn_degrees_per_60hz": 17.189,
     "peak_root_cm_per_60hz": 6.789,

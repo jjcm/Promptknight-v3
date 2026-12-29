@@ -9,6 +9,8 @@ public class PromptsNight : ModuleRules
         if (Target.bBuildEditor)
             PrivateDependencyModuleNames.AddRange(new[] {"TextureUtilitiesCommon","TargetPlatform","StaticMeshDescription","MeshDescription","AssetRegistry"});
         if (Target.Platform == UnrealTargetPlatform.Mac) PublicFrameworks.Add("Security");
+        if (Target.Platform == UnrealTargetPlatform.Linux && !Target.bBuildEditor)
+            AddEngineThirdPartyPrivateStaticDependencies(Target, "SDL3");
         AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL");
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] {"Core","CoreUObject","Engine","InputCore","ProceduralMeshComponent","NetCore"});

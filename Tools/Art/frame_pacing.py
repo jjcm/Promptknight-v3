@@ -185,7 +185,53 @@ def paired(base, report):
                 **series)
 
 
-def build(base, reports, drives, lighting, lobbies, runs, destination, summary, setup, starts, party=None, guests=None, travel=None):
+def focus_tests(source):
+    if not source:
+        return []
+    report = json.loads(source.read_text())
+    if (report["platform"] != "Linux Shipping" or report["version"] != "0.7.9"
+            or report["window"] != [1600, 900]):
+        raise ValueError("Expected the Linux player at 1600 × 900")
+    tests = []
+    for pair in report["pairs"]:
+        cap = pair["cap"]
+        if cap not in (120, 90, 75, 60, 45, 30):
+            raise ValueError("Invalid frame cap")
+        test = dict(cap=cap)
+        for side in ("before", "after"):
+            summary = {k: pair[side][k]["fps"] for k in
+                       ("lobby", "background", "refocus", "clicked", "gliderBackground")}
+            if any(type(n) not in (float, int) or not 0 < n <= cap + 2 for n in summary.values()):
+                raise ValueError("Invalid frame rate")
+            test[side] = summary
+        tests.append(test)
+    return tests
+
+
+def shipping_pairs(source):
+    """Embed just the frame summaries from shipping.mjs."""
+    if not source:
+        return []
+    report = json.loads(source.read_text())
+    if (report["version"] != "0.7.9" or report["platform"] != "Linux Shipping"
+            or report["resolution"] != [1600, 900] or report["roster"] != 100
+            or report["mapClick"] != [659, 467] or not report["pairs"]):
+        raise ValueError("Expected the 0.7.9 Tea Terraces drop test")
+    columns = ("n", "p99", "peak", "late", "at", "b", "total")
+    pairs = []
+    for pair in report["pairs"]:
+        result = {}
+        for side in ("cold", "warm"):
+            rows = pair[side]
+            if ([r["phase"] for r in rows] != ["countdown", "drop", "drop", "battle", "battle"]
+                    or any(type(r[k]) not in (float, int) or r[k] < 0 for r in rows for k in columns)):
+                raise ValueError("Invalid Shipping launch data")
+            result[side] = [{k: row[k] for k in columns} for row in rows]
+        pairs.append(result)
+    return pairs
+
+
+def build(base, reports, drives, lighting, lobbies, runs, destination, summary, setup, starts, party=None, guests=None, travel=None, shipping=None, focus=None):
     checks = [paired(base, row) for source in reports for row in json.loads(source.read_text())]
     coast = json.loads(drives.read_text())
     views = json.loads(lighting.read_text())
@@ -214,6 +260,7 @@ def build(base, reports, drives, lighting, lobbies, runs, destination, summary, 
     visitors = party_pacing.compare(base.parent / "LiveGame", [p.split(":") for p in guests or []], visiting=True)
     changes = party_pacing.compare(base.parent / "LiveGame", [p.split(":") for p in travel or []], travel=True)
     tables = dict(pairs=checks, live=live, boarding=board, duos=duos, guests=visitors, travel=changes,
+                  shipping=shipping_pairs(shipping), focusTests=focus_tests(focus),
                   setup=dict(original=original, candidate=candidate),
                   drives=[{side: row[side] for side in ("before", "after")} for row in coast],
                   optics=views["views"]["rgb_mae_255"], views=views["views"]["count"],
@@ -224,7 +271,8 @@ def build(base, reports, drives, lighting, lobbies, runs, destination, summary, 
             .replace("REEF_FILE", embed(ROOT / "Content/Type/Reef-Medium.ttf", "font/ttf"))
             .replace("REEF_BOLD_FILE", embed(ROOT / "Content/Type/Reef-Bold.ttf", "font/ttf"))
             .replace("BADGE_FILE", embed(ROOT / "Server/site/assets/Brand.png", "image/png"))
-            .replace("PLAY_LOG_SOURCE", Path(__file__).with_name("play_log.js").read_text())
+            .replace("PLAY_LOG_SOURCE", Path(__file__).with_name("read_pacing.js").read_text()
+                     + Path(__file__).with_name("play_log.js").read_text())
             .replace("TIMING_DATA", content))
     destination.write_text(html)
     if summary:
@@ -239,6 +287,8 @@ if __name__ == "__main__":
     cli.add_argument("--drives", type=Path, required=True)
     cli.add_argument("--lighting", type=Path, required=True)
     cli.add_argument("--setup", type=Path, required=True)
+    cli.add_argument("--focus", type=Path, help="Paired Linux keyboard focus measurements")
+    cli.add_argument("--shipping", type=Path, help="Paired Linux player runs from shipping.mjs")
     cli.add_argument("--boarding", type=Path, required=True)
     cli.add_argument("--duo", action="append", help="Earlier:revised private relay capture tags for a Mac host")
     cli.add_argument("--guest-travel", action="append", help="Deferred:incremental cleanup tags for a Mac guest")
@@ -248,4 +298,4 @@ if __name__ == "__main__":
     cli.add_argument("--out", type=Path, default=ROOT / "Proof/FramePacing.html")
     cli.add_argument("--summary", type=Path)
     opts = cli.parse_args()
-    build(opts.base, opts.pairs, opts.drives, opts.lighting, opts.lobbies, opts.live, opts.out, opts.summary, opts.setup, opts.boarding, opts.duo, opts.guest, opts.guest_travel)
+    build(opts.base, opts.pairs, opts.drives, opts.lighting, opts.lobbies, opts.live, opts.out, opts.summary, opts.setup, opts.boarding, opts.duo, opts.guest, opts.guest_travel, opts.shipping, opts.focus)

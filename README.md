@@ -56,14 +56,16 @@ Open [Six legs in motion](Proof/Cricket.html) locally after cloning. Step throug
 | Is a short tracker fit repeatable? | [Matched runs](Proof/Validation/Timing/Cricket/Training.json) and [video](Proof/Validation/Timing/Cricket/Training.mp4) |
 | How do different bodies take damage? | [Area measurements and damage multipliers](Proof/Validation/Balance.csv) |
 | Where do frames slow down? | [Gliding over Night Market](Proof/FramePacing.html#glide), [touchdown on three platforms](Proof/FramePacing.html#drop), [the Linux launcher fix](Proof/FramePacing.html#cache), [hosting a party](Proof/FramePacing.html#duo), [joining a teammate](Proof/FramePacing.html#travel), [loading the drop map](Proof/FramePacing.html#guest) and [reading a playtest log](Proof/FramePacing.html#my-log) |
-| Can the older skins go down and get back up? | [Watch eight different bodies](Proof/DownAndRevive.mp4), [review all 59](Proof/Validation/Timing/GPU/Recovery.json) or [repeat the checks](Docs/SkinQA.md#checking-downed-motion-on-shipped-skins) |
+| Can leaving a second copy open affect FPS? | [Two games on one Mac](Proof/FramePacing.html#clients) and [switching windows on Linux](Proof/FramePacing.html#focus) |
+| Does a Linux player hitch on first launch? | [Compare launches](Proof/FramePacing.html#shipping) in the [packaged game](Docs/Performance.md#the-linux-download) at [Tea Terraces](Proof/Validation/Timing/GPU/TeaTerraces.png) |
+| Can the older skins go down and get back up? | [Watch eight different bodies](Proof/DownAndRevive.mp4), [review all 60](Proof/Validation/Timing/GPU/Recovery.json) or [repeat the checks](Docs/SkinQA.md#checking-downed-motion-on-shipped-skins) |
 | What costs the most GPU time? | [Metal captures](Proof/Validation/Timing/GPU/Metal.json) |
 | Do two four-player parties share a match? | [Eight-client run](Proof/Validation/Online/Squads.json) and [squad map](Proof/Validation/Online/SquadsSharedMap.png) |
 | What happens when a car hits a rock or loses its driver? | [Impact, driving and passenger tests](Proof/Validation/Online/Driving.json) |
 | Can Mac, Windows and Linux players join one party? | [Each platform hosting a four-player squad, ambulance checks and early exits](Proof/Validation/Online/Relay079.json) on the public relay. The Windows tests ran under Wine. |
 | Can Mac and Linux players host each other? | [Both hosts and mixed builds on the live relay](Proof/Validation/Online/Relay071.json) and [both hosts on LAN](Proof/Validation/Online/CrossPlay071.json) |
 | Can a squad bring a teammate back? | [Revive and ambulance run](Proof/Validation/Online/Rescue.json) and [two squads in the final fight](Proof/Validation/Online/FinalDuel.json) |
-| How does snow cover change across biomes? | [Raised snow in the same three views](Proof/Drifts.html), [earlier snowline](Proof/Validation/Island/060/Snowline.mp4), [coverage samples](Proof/Validation/Island/060/Snow.json) and [GPU timings](Proof/Validation/Island/060/TerrainGPU.json) |
+| How does snow cover change across biomes? | [Raised snow in the same three views](Proof/Drifts.html), [landing at Tea Terraces](Proof/TeaTerraces.mp4), [earlier snowline](Proof/Validation/Island/060/Snowline.mp4), [coverage samples](Proof/Validation/Island/060/Snow.json) and [GPU timings](Proof/Validation/Island/060/TerrainGPU.json) |
 | Does an update preserve progress? | [In-game patches and rollback](Proof/Validation/Online/Updates071.json), [locker migration](Proof/Validation/Archive.json) and download checks for [Mac](Proof/Validation/Online/Release.json), [Windows](Proof/Validation/Online/ReleaseWindows.json) and [Linux](Proof/Validation/Online/ReleaseLinux.json) |
 
 ## Build from source

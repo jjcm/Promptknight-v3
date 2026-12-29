@@ -9,9 +9,28 @@ import unittest
 from unittest.mock import patch
 
 import check_linux as check
+from Network import linux_focus
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_lobby_cap_on_focus_change(self):
+        def sample(n):
+            return dict(frames=n * 3, seconds=3.0, fps=n)
+
+        report = dict(cap=60, default=False, lobby=sample(60), background=sample(15),
+                      refocus=sample(60), clicked=sample(60), gliderBackground=sample(58))
+        linux_focus.validate(report)
+        for phase in ("lobby", "refocus", "clicked", "gliderBackground"):
+            changed = {**report, phase: sample(15)}
+            with self.subTest(phase=phase), self.assertRaisesRegex(ValueError, phase):
+                linux_focus.validate(changed)
+            if phase == "refocus":
+                linux_focus.validate(changed, previous=True)
+        with self.assertRaisesRegex(ValueError, "background"):
+            linux_focus.validate({**report, "background": sample(60)})
+        with self.assertRaisesRegex(ValueError, "count"):
+            linux_focus.validate({**report, "refocus": dict(frames=45, seconds=3.0, fps=60.)})
+
     def test_private_files_denied(self):
         check.check_member(check.CA_BUNDLE)
         for path in ('PromptsNight/Saved/Locker/player.json', 'PromptsNight/Content/Forge/client.py',

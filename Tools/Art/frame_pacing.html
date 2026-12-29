@@ -107,7 +107,7 @@ footer{color:var(--dim);font-size:13px;text-align:center;margin-top:19px;line-he
 <main>
 <header>
   <div class="name"><img src="BADGE_FILE" alt=""><div><h1>Frame <span>pacing</span></h1><small>PromptKnight &nbsp;·&nbsp; 0.7.9</small></div></div>
-  <nav aria-label="Report section"><button>Hitches</button><button>GPU</button><button>Matches</button><button>Two clients</button><button>Island setup</button><button>Boarding</button><button>My log</button></nav>
+  <nav aria-label="Report section"><button>Hitches</button><button>GPU</button><button>Matches</button><button>Window focus</button><button>Island setup</button><button>Boarding</button><button>My log</button></nav>
 </header>
 <section class="hero" aria-labelledby="heading">
   <div class="row"><h2 id="heading"></h2><div class="aux" id="pickers"></div></div>
@@ -130,8 +130,9 @@ footer{color:var(--dim);font-size:13px;text-align:center;margin-top:19px;line-he
   </div>
   <div id="notes"></div>
 </section>
-<footer><span id="hardware">Apple M2 Ultra · Metal</span> &nbsp;·&nbsp; Unreal Engine 5.9 &nbsp;·&nbsp; Quality at 100% scale<br>
-Offscreen Development builds. The two-client test runs both games on one Mac. Duo tests pair Mac and Linux. Matches label the sound setup. Public matches may differ.</footer>
+<footer><span id="hardware">Apple M2 Ultra · Metal</span> &nbsp;·&nbsp; Unreal Engine 5.9 &nbsp;·&nbsp; <span id="quality">Quality at 100% scale</span><br>
+<span id="devnote">Offscreen Development builds. The two-client test runs both games on one Mac. Duo tests pair Mac and Linux. Matches label the sound setup. Public matches may differ.</span>
+<span id="shipnote" hidden></span></footer>
 </main>
 <script>
 'use strict'
@@ -264,13 +265,38 @@ function passes(){
    'Unreal Insights reports inclusive times. The lighting grid sits inside deferred lighting. Adding the bars would count some work twice. Trace ordering warnings limit precision.'],
    ['Visual check',data.views+' matching views changed by '+fmt(data.optics.toggle,5)+' out of 255 per RGB channel on average. Repeating a view at the same setting changed it by '+fmt(data.optics.repeat,5)+'.'])
 }
+function linuxPlayer(cap){
+ $('hardware').textContent='RTX PRO 6000 Blackwell · Vulkan'
+ $('quality').textContent='Default graphics'
+ $('devnote').hidden=true
+ $('shipnote').textContent='Linux Shipping · 1600 × 900 · '+cap+' FPS cap · Virtual display · Sound off · Offline solo'
+ $('shipnote').hidden=false
+}
+function switching({cap,before,after}){
+ linuxPlayer(cap)
+ $('heading').textContent='Switching back on Linux'
+ $('lead').textContent='After a keyboard switch, the lobby used to stay at 15 FPS until the next click. The game now checks which window has keyboard focus. Each test uses a '+cap+' FPS limit.'
+ const rows=[['Lobby','lobby'],['Switch away','background'],['Switch back','refocus'],['Click in lobby','clicked'],['Away during glide','gliderBackground']]
+ const max=Math.max(...rows.flatMap(([,id])=>[before[id],after[id]]))
+ stats(['Back · before',fmt(before.refocus),'FPS','Keyboard only','before'],
+       ['Back · now',fmt(after.refocus),'FPS','Keyboard only','after'],
+       ['Inactive lobby',fmt(after.background),'FPS','Target 15 FPS'],
+       ['Inactive match',fmt(after.gliderBackground),'FPS','Target '+cap+' FPS'])
+ $('key').innerHTML=key('Before',0)+key('After',1)
+ $('units').textContent='Full window redraws per second'
+ $('passlist').innerHTML=rows.map(([label,id])=>'<span>'+label+'</span><div>'+bar(0,before[id],max)+bar(1,after[id],max)+'</div>').join('')
+ notes(['Keyboard first','Each launch opens the lobby, switches focus to a second window and switches back. Then the test clicks once. The mouse stays still until after the keyboard reading.'],
+ ['During a match','The last switch happens while the player glides in a 100-fighter solo match. Each sample counts complete X11 window updates over three seconds, following a two-second settling period.'])
+}
 let group=0
 function lobbies(){
  const {drives,focus}=data.lobbies
+ selector('group','Window focus test',[...drives.map(x=>'Mac · Drive '+x.single.seed),
+   ...data.focusTests.map(x=>'Linux · '+x.cap+' FPS')],group,k=>group=k)
+ if(group>=drives.length)return switching(data.focusTests[group-drives.length])
  const {single,overlap,limited}=drives[group]
  const normal=overlap.background_limit_fps, idle=limited.background_limit_fps
  const lobby=rate=>'Lobby cap '+rate
- selector('group','Driving course',drives.map((x,i)=>'Set '+(i+1)+' · Seed '+x.single.seed),group,k=>group=k)
  $('heading').textContent='Two clients'
  $('lead').textContent='One client drives the same 1440p route in all three runs. A second copy sits in a fully loaded lobby for two of them, with limits of '+normal+' and '+idle+' FPS. The test simulates losing focus in that lobby.'
  const kept=100*limited.fps/single.fps
@@ -369,13 +395,44 @@ function partyBoarding(all,index,guest,travel=false){
  notes(['Preparing the island',setup+'Entry covers seconds '+(travel?'5':'12')+'–30 of the trace and overlaps part of the countdown.'+spikes],
  ['Reading the numbers','The '+(guest?'guest renders at 1600':'host renders at 2100')+' × 900 with a '+cap+' FPS cap and audio off. '+glide+' Time to drop includes network delay and eight seconds to pick a landing spot.'])
 }
+const launchPairs=data.shipping || []
+const launchSlot=data.boarding.length+1+[data.duos,data.guests,data.travel].reduce((i,r)=>i+(r.length?r.length+1:0),0)
+let launchMetric=0
+function shippingStarts(index){
+ const selection=index?[launchPairs[index-1]]:launchPairs
+ const sides=['cold','warm']
+ const label=launchMetric?'99th percentile':'Peak frame time'
+ const field=launchMetric?'p99':'peak'
+ selector('launchMetric','Frame time',['Worst frame','99th percentile'],launchMetric,k=>launchMetric=k)
+ const rows=['Prep and map','Glide · first 15 s','Glide · approach','Battle · first 15 s','Battle · next 15 s'].map((title,i)=>
+  [title,sides.map(side=>median(selection.map(x=>x[side][i][field])))])
+ const max=Math.max(...rows.flatMap(r=>r[1]))
+ const counts=sides.map(side=>selection.flatMap(x=>x[side]).reduce((c,r)=>[c[0]+r.late,c[1]+r.n],[0,0]))
+ $('heading').textContent='Landing at Tea Terraces'
+ $('lead').textContent='Each test drops a solo player at the same spot on the snow line with 99 bots. Each launch uses the packaged Linux game and a new profile. The second inherits only the NVIDIA shader cache.'
+ linuxPlayer(120)
+ const title='Pre-drop '+(launchMetric?'p99':'peak')
+ stats([title,fmt(rows[0][1][0]),'ms','Fresh profile','before'],
+  [title,fmt(rows[0][1][1]),'ms','Cache retained','after'],
+  ...counts.map(([slow,total],i)=>['Over 50 ms',num(slow),slow===1?'frame':'frames','Of '+num(total)+' · '+(i?'retained':'fresh'),i?'after':'before']))
+ $('key').innerHTML=key('Fresh profile',0)+key('Cache retained',1)
+ $('units').textContent=(index?'':'Median · ')+label+' · ms'
+ $('passlist').innerHTML=rows.map(([title,v])=>'<span>'+title+'</span><div>'+v.map((n,c)=>bar(c,n,max)).join('')+'</div>').join('')
+ const wait=sides.map(side=>fmt(median(selection.map(x=>x[side][0].total))*.001,2))
+ const left=selection.map(x=>x.cold[0].b-x.cold[0].at)
+ const margin=left.length===1?fmt(left[0],2):fmt(Math.min(...left),2)+'–'+fmt(Math.max(...left),2)
+ notes(['Before the drop','The '+(selection.length===1?'wait':'median wait')+' went from '+wait[0]+' s to '+wait[1]+' s, including an eight-second map timer. The longest frame on a fresh profile ended '+margin+' s before the glide. Weather, skins and bots vary.'],
+ ['Reading the numbers',(selection.length===1?'The bars show one launch pair. ':'Each bar shows the median across '+selection.length+' launches. ')+(launchMetric?'Each window contributes the time that covers at least 99% of its frames. ':'Each window contributes its slowest frame. ')+'Counts include all five windows from preparation through the first 30 seconds on foot.'])
+}
 function boarding(){
  const recordings=data.boarding,solo=recordings.filter(x=>x.before.fighters===100)
  const labels=(title,runs)=>runs.length?[title+' · median of '+runs.length,...runs.map(r=>title+' · seed '+r.before.seed)]:[]
  const hosts=labels('Host',data.duos),guests=labels('Guest',data.guests)
+ const packaged=launchPairs.length?['Linux · median of '+launchPairs.length,...launchPairs.map((_,i)=>'Linux · launch pair '+(i+1))]:[]
  selector('boarding','Compare starts',['Solo · median of '+solo.length,
   ...recordings.map(x=>(x.before.fighters===1?'Practice':'Solo')+' · seed '+x.before.seed),
-  ...hosts,...guests,...labels('Travel',data.travel)],runIn,k=>runIn=k)
+  ...hosts,...guests,...labels('Travel',data.travel),...packaged],runIn,k=>runIn=k)
+ if(launchPairs.length && runIn>=launchSlot)return shippingStarts(runIn-launchSlot)
  const net=runIn-recordings.length-1
  if(net>=hosts.length+guests.length)return partyBoarding(data.travel,net-hosts.length-guests.length,true,true)
  if(net>=hosts.length)return partyBoarding(data.guests,net-hosts.length,true)
@@ -500,6 +557,9 @@ function render(){
  $('hardware').textContent='Apple M2 Ultra · Metal'
  $('logbox').hidden=mode!==6
  document.querySelector('footer').hidden=mode===6
+ $('quality').textContent='Quality at 100% scale'
+ $('devnote').hidden=false
+ $('shipnote').hidden=true
  const bars=mode===1 || (mode>=3 && mode<=5)
  $('passlist').hidden=!bars
  for(const el of ['plot','readout','seek'])$(el).hidden=bars
@@ -521,9 +581,12 @@ function jump(){
  const numbered=/^match-([1-9]\d*)$/.exec(page)
  if(page==='match' && data.live.length){mode=2;match=data.live.length-1}
  else if(numbered && Number(numbered[1])<=data.live.length){mode=2;match=Number(numbered[1])-1}
+ else if(page==='focus' && data.focusTests.length){mode=3;group=data.lobbies.drives.length}
+ else if(page==='clients')group=0
  else if(page==='duo' && data.duos.length){mode=5;runIn=data.boarding.length+1}
  else if(page==='guest' && data.guests.length){mode=5;runIn=data.boarding.length+1+(data.duos.length?data.duos.length+1:0)}
  else if(page==='travel' && data.travel.length){mode=5;runIn=data.boarding.length+1+[data.duos,data.guests].reduce((n,rows)=>n+(rows.length?rows.length+1:0),0)}
+ else if(page==='shipping' && launchPairs.length){mode=5;runIn=launchSlot;launchMetric=0}
  else if(page==='boarding')runIn=0
  else if(page==='cache' && caches.length){mode=0;scene=groups.indexOf(caches);trial=0}
  else if(page==='drop' && drops.length){mode=0;scene=groups.indexOf(drops);trial=0;device=0}

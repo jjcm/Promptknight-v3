@@ -8,6 +8,10 @@
 #include "Engine/World.h"
 #if PLATFORM_LINUX
 #include "UnrealClient.h"
+#if !WITH_EDITOR
+#include "GenericPlatform/GenericWindow.h"
+#include <SDL3/SDL_keyboard.h>
+#endif
 
 bool UNightViewport::GetMousePosition(FVector2D& MousePosition) const
 {
@@ -88,6 +92,16 @@ void UNightViewport::Tick(float DeltaTime)
         if(Offscreen)return;
         const auto GameWindow=GetWindow();
         Hidden=GameWindow && (GameWindow->IsWindowMinimized() || !FSlateApplication::Get().IsActive());
+#if PLATFORM_LINUX && !WITH_EDITOR
+        // On Linux, Alt-Tab can restore SDL keyboard focus without activating
+        // Slate until the next mouse click. Use the actual game window here.
+        if(GameWindow && !GameWindow->IsWindowMinimized())
+        {
+            const auto Native=GameWindow->GetNativeWindow();
+            if(void* Handle=Native?Native->GetOSWindowHandle():nullptr)
+                Hidden=SDL_GetKeyboardFocus()!=Handle;
+        }
+#endif
     }
 
     const UWorld* LobbyWorld=GetWorld();

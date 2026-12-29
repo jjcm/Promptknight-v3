@@ -9,34 +9,34 @@
       "host": {
         "platform": "Linux x86_64",
         "rank": 1,
-        "sent": 5933,
-        "received": 5650
+        "sent": 5977,
+        "received": 5764
       },
       "guests": [
         {
           "platform": "Mac arm64",
           "rank": 1,
-          "sent": 1901,
-          "received": 1960,
+          "sent": 1923,
+          "received": 1978,
           "dropSeconds": 8.0
         },
         {
           "platform": "Windows x86_64",
           "rank": 1,
-          "sent": 1921,
-          "received": 1971,
+          "sent": 2063,
+          "received": 2100,
           "dropSeconds": 8.0
         },
         {
           "platform": "Mac arm64",
           "rank": 1,
-          "sent": 1828,
-          "received": 1926,
+          "sent": 1778,
+          "received": 1824,
           "dropSeconds": 8.0
         }
       ],
       "pinsPerSquad": 4,
-      "receiptSHA256": "187c60fff4fefe82ae00ff642e94e1b15d733e35f12b00ebb64ef4db59a4326a",
+      "receiptSHA256": "df31138ac44429c95ee0ba0838e04418ad50a035b8427f54a77188d0a059adf3",
       "preparedHost": true,
       "teamReportAgreed": true,
       "mode": "squad"
@@ -46,34 +46,34 @@
       "host": {
         "platform": "Windows x86_64",
         "rank": 1,
-        "sent": 5955,
-        "received": 5810
+        "sent": 5871,
+        "received": 5672
       },
       "guests": [
         {
           "platform": "Mac arm64",
           "rank": 1,
-          "sent": 1884,
-          "received": 1924,
+          "sent": 1895,
+          "received": 1940,
           "dropSeconds": 8.0
         },
         {
           "platform": "Linux x86_64",
           "rank": 1,
-          "sent": 1943,
-          "received": 1940,
+          "sent": 1926,
+          "received": 1950,
           "dropSeconds": 8.0
         },
         {
           "platform": "Mac arm64",
           "rank": 1,
-          "sent": 1983,
-          "received": 2023,
+          "sent": 1851,
+          "received": 1906,
           "dropSeconds": 8.0
         }
       ],
       "pinsPerSquad": 4,
-      "receiptSHA256": "4b57419ee8c9aa24bd1f3597ae1db10bcd84a0a13edb40910b3f57f59c21ef13",
+      "receiptSHA256": "552afec4d5b24ef8e6889a2adf9f2d445ad4402613e96c4c11e1ebf4069ef276",
       "preparedHost": true,
       "teamReportAgreed": true,
       "mode": "squad"
@@ -83,35 +83,35 @@
       "host": {
         "platform": "Mac arm64",
         "rank": 1,
-        "sent": 5399,
-        "received": 5864,
+        "sent": 5472,
+        "received": 5826,
         "screensChecked": true
       },
       "guests": [
         {
           "platform": "Windows x86_64",
           "rank": 1,
-          "sent": 1960,
-          "received": 1761,
+          "sent": 1981,
+          "received": 1810,
           "dropSeconds": 8.0
         },
         {
           "platform": "Linux x86_64",
           "rank": 1,
-          "sent": 2057,
-          "received": 1834,
+          "sent": 2015,
+          "received": 1825,
           "dropSeconds": 8.0
         },
         {
           "platform": "Mac arm64",
           "rank": 1,
-          "sent": 1847,
-          "received": 1748,
+          "sent": 1830,
+          "received": 1778,
           "dropSeconds": 8.0
         }
       ],
       "pinsPerSquad": 4,
-      "receiptSHA256": "61d5c62c4eb0b9ea577053b5674d3177dee7f29c6d247b778d9bffdae998b64e",
+      "receiptSHA256": "bcae2f9e5f252c167a5ef94ced8a232274faff68a486788c7b21060b7341576c",
       "preparedHost": true,
       "teamReportAgreed": true,
       "mode": "squad"
@@ -121,20 +121,20 @@
       "host": {
         "platform": "Linux x86_64",
         "rank": 1,
-        "sent": 3563,
-        "received": 3568
+        "sent": 3589,
+        "received": 3526
       },
       "guests": [
         {
           "platform": "Mac arm64",
           "rank": 1,
-          "sent": 3568,
-          "received": 3540,
+          "sent": 3526,
+          "received": 3566,
           "dropSeconds": 8.0
         }
       ],
       "pinsPerSquad": 2,
-      "receiptSHA256": "efbc524a4482a6773d17b2612cc1cfb5eefede4dd069e6da3c1697bbc63d3c01",
+      "receiptSHA256": "b8cef2338a9400dc7cead24da586e86d2e1db5f18d8a19596ec8d640fc149118",
       "preparedHost": true,
       "teamReportAgreed": true,
       "mode": "rescue",
@@ -147,20 +147,20 @@
       "host": {
         "platform": "Mac arm64",
         "rank": 1,
-        "sent": 3138,
-        "received": 3582
+        "sent": 3446,
+        "received": 3607
       },
       "guests": [
         {
           "platform": "Linux x86_64",
           "rank": 1,
-          "sent": 3582,
-          "received": 3121,
+          "sent": 3607,
+          "received": 3427,
           "dropSeconds": 8.0
         }
       ],
       "pinsPerSquad": 2,
-      "receiptSHA256": "864532c6daf5a41c42935286d7ca99a03e2b3b02331f98bb4f3947e635a56af9",
+      "receiptSHA256": "42a8b7619117734c0d893a35ed498a7685d781f1cd9a3724e386849b4a2ca367",
       "preparedHost": true,
       "teamReportAgreed": true,
       "mode": "rescue",
@@ -173,20 +173,20 @@
       "host": {
         "platform": "Windows x86_64",
         "rank": 1,
-        "sent": 3695,
-        "received": 3634
+        "sent": 3664,
+        "received": 3612
       },
       "guests": [
         {
           "platform": "Mac arm64",
           "rank": 1,
-          "sent": 3634,
-          "received": 3671,
+          "sent": 3612,
+          "received": 3640,
           "dropSeconds": 8.0
         }
       ],
       "pinsPerSquad": 2,
-      "receiptSHA256": "306511bb25fc85c1783bf69043f99349187846b56d6172eb0df4b38af55096c4",
+      "receiptSHA256": "2a5de883822f8c566a2caeb280999e954bc039720400292581cb52ca6fbc43e7",
       "preparedHost": true,
       "teamReportAgreed": true,
       "mode": "rescue",
@@ -199,20 +199,20 @@
       "host": {
         "platform": "Mac arm64",
         "rank": 32,
-        "sent": 1875,
-        "received": 1883
+        "sent": 1781,
+        "received": 1814
       },
       "guests": [
         {
           "platform": "Windows x86_64",
           "rank": 31,
-          "sent": 1884,
-          "received": 1875,
+          "sent": 1815,
+          "received": 1781,
           "dropSeconds": 8.0
         }
       ],
       "pinsPerSquad": 2,
-      "receiptSHA256": "cd2cc9b4ded7ca1f7563a08723dbcbfbb6767b112723cfb2c6b393e1dd57e777",
+      "receiptSHA256": "22060c30df5932ecc2fc96db63eaab1d5c356f2891412f01c9b703c995566201",
       "preparedHost": true,
       "mode": "retire",
       "first": "host",
@@ -223,20 +223,20 @@
       "host": {
         "platform": "Mac arm64",
         "rank": 31,
-        "sent": 1751,
-        "received": 1678
+        "sent": 1662,
+        "received": 1568
       },
       "guests": [
         {
           "platform": "Linux x86_64",
           "rank": 32,
-          "sent": 1678,
-          "received": 1660,
+          "sent": 1568,
+          "received": 1571,
           "dropSeconds": 8.0
         }
       ],
       "pinsPerSquad": 2,
-      "receiptSHA256": "2a76fd83617558f87b01cd67d2d7cd1bdaff15a7f0f98fec61ed8089c41aa96e",
+      "receiptSHA256": "8ccce33c9533677e9528cfe425231871630d42f2034ac7e922b24df9f45d2601",
       "preparedHost": true,
       "mode": "retire",
       "first": "guest",
@@ -247,20 +247,20 @@
       "host": {
         "platform": "Mac arm64",
         "rank": 1,
-        "sent": 1651,
-        "received": 1648
+        "sent": 1756,
+        "received": 1760
       },
       "guests": [
         {
           "platform": "Linux x86_64",
           "rank": 1,
-          "sent": 1649,
-          "received": 1651,
+          "sent": 1761,
+          "received": 1756,
           "dropSeconds": 8.0
         }
       ],
       "pinsPerSquad": 2,
-      "receiptSHA256": "3cbab413777aadba95f72d7cd8a23c831aac1302715694c46cf4b4263dfb852c",
+      "receiptSHA256": "781481b0f061ebf1d97b117c4bd2290419717f382b81dcf1adc9c391044fcfe2",
       "preparedHost": true,
       "mode": "return"
     },
@@ -269,20 +269,20 @@
       "host": {
         "platform": "Mac arm64",
         "rank": 1,
-        "sent": 3435,
-        "received": 3658
+        "sent": 3597,
+        "received": 3727
       },
       "guests": [
         {
           "platform": "Linux x86_64",
           "rank": 1,
-          "sent": 3658,
-          "received": 3417,
+          "sent": 3727,
+          "received": 3580,
           "dropSeconds": 8.0
         }
       ],
       "pinsPerSquad": 2,
-      "receiptSHA256": "ff5b69c300f8f2fa753112a042ce460b8d5705aed606b76bf4140c73b9b75416",
+      "receiptSHA256": "0b4e1a1c09acf1ca11466a36167473ea967342e527951c4a67d361bf2d97dc1a",
       "preparedHost": false,
       "teamReportAgreed": true,
       "mode": "rescue",
@@ -295,77 +295,77 @@
       "host": {
         "platform": "Mac arm64",
         "rank": 1,
-        "sent": 7483,
-        "received": 7785,
+        "sent": 7579,
+        "received": 7843,
         "screensChecked": true
       },
       "guests": [
         {
           "platform": "Mac arm64",
           "rank": 1,
-          "sent": 2447,
-          "received": 2366,
+          "sent": 2600,
+          "received": 2502,
           "dropSeconds": 8.0,
           "screensChecked": true
         },
         {
           "platform": "Mac arm64",
           "rank": 5,
-          "sent": 2659,
-          "received": 2558,
+          "sent": 2649,
+          "received": 2534,
           "dropSeconds": 8.0
         },
         {
           "platform": "Mac arm64",
           "rank": 5,
-          "sent": 2679,
-          "received": 2497,
+          "sent": 2594,
+          "received": 2483,
           "dropSeconds": 8.0
         }
       ],
       "pinsPerSquad": 2,
-      "receiptSHA256": "21701b72074d66b30a5f59997015e3818ddde5db46041b27878587d7dbefffb3",
+      "receiptSHA256": "d2b65288827e7684507d01585f08b43cb3e72ed9cefe5de6dce2c92945b8492f",
       "preparedHost": true,
       "teamReportAgreed": true,
       "mode": "closing",
       "music": "LanternB",
-      "recordedSeconds": 20.03
+      "recordedSeconds": 20.05
     },
     {
       "seed": 3918,
       "host": {
         "platform": "Mac arm64",
         "rank": 1,
-        "sent": 7521,
-        "received": 7755,
+        "sent": 7539,
+        "received": 7814,
         "screensChecked": true
       },
       "guests": [
         {
           "platform": "Mac arm64",
           "rank": 1,
-          "sent": 2536,
-          "received": 2471,
+          "sent": 2614,
+          "received": 2515,
           "dropSeconds": 8.0,
           "screensChecked": true
         },
         {
           "platform": "Mac arm64",
           "rank": 5,
-          "sent": 2634,
-          "received": 2497,
+          "sent": 2581,
+          "received": 2467,
           "dropSeconds": 8.0
         },
         {
           "platform": "Mac arm64",
           "rank": 5,
-          "sent": 2585,
-          "received": 2498,
+          "sent": 2619,
+          "received": 2505,
           "dropSeconds": 8.0
         }
       ],
       "pinsPerSquad": 2,
-      "receiptSHA256": "dbdfea69007532bf1c661af953d37b7f5f414808a312c8e174260960f3126fc9",
+      "receiptSHA256": "200d9aebe41fbd4d745716280b89f34b70d65e7044f0a3b1fa8bb3c6d74cf16c",
       "preparedHost": true,
       "teamReportAgreed": true,
       "mode": "closing",

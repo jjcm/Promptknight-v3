@@ -1,0 +1,193 @@
+{
+  "version": "0.7.9",
+  "platform": "Linux Shipping",
+  "device": "RTX PRO 6000 Blackwell",
+  "renderer": "Vulkan",
+  "window": [
+    1600,
+    900
+  ],
+  "measurement": "Full X11 window updates inside a private Xvfb display. Three seconds per focus state. Background glide measured in a 100-fighter solo round.",
+  "pairs": [
+    {
+      "cap": 120,
+      "default": true,
+      "after": {
+        "sha256": "40522d948951db8162682c258bd0ec72aecb8498c4a46e5d1db3fc7a7c982093",
+        "lobby": {
+          "frames": 359,
+          "seconds": 3.00288,
+          "fps": 119.55
+        },
+        "background": {
+          "frames": 45,
+          "seconds": 3.00623,
+          "fps": 14.97
+        },
+        "refocus": {
+          "frames": 360,
+          "seconds": 3.00285,
+          "fps": 119.89
+        },
+        "clicked": {
+          "frames": 360,
+          "seconds": 3.00356,
+          "fps": 119.86
+        },
+        "gliderBackground": {
+          "frames": 360,
+          "seconds": 3.00022,
+          "fps": 119.99
+        }
+      },
+      "before": {
+        "sha256": "f6a82480163d918c51f2c4a1450498fff0df5b172842101b0cffa9136000af63",
+        "lobby": {
+          "frames": 359,
+          "seconds": 3.00341,
+          "fps": 119.53
+        },
+        "background": {
+          "frames": 45,
+          "seconds": 3.00518,
+          "fps": 14.97
+        },
+        "refocus": {
+          "frames": 45,
+          "seconds": 3.00377,
+          "fps": 14.98
+        },
+        "clicked": {
+          "frames": 360,
+          "seconds": 3.0037,
+          "fps": 119.85
+        },
+        "gliderBackground": {
+          "frames": 360,
+          "seconds": 3.0008,
+          "fps": 119.97
+        }
+      }
+    },
+    {
+      "cap": 60,
+      "default": false,
+      "before": {
+        "sha256": "94ccc38391695127f455cc519fb3a53edcb42f0327296e79c96470b118451c9a",
+        "lobby": {
+          "frames": 181,
+          "seconds": 3.00292,
+          "fps": 60.27
+        },
+        "background": {
+          "frames": 45,
+          "seconds": 3.00278,
+          "fps": 14.99
+        },
+        "refocus": {
+          "frames": 45,
+          "seconds": 3.00188,
+          "fps": 14.99
+        },
+        "clicked": {
+          "frames": 180,
+          "seconds": 3.00253,
+          "fps": 59.95
+        },
+        "gliderBackground": {
+          "frames": 181,
+          "seconds": 3.00402,
+          "fps": 60.25
+        }
+      },
+      "after": {
+        "sha256": "b2fb77c8a2719e446a5ad01f41cf022dd5fda7e52f49016a85688e536a8f1157",
+        "lobby": {
+          "frames": 180,
+          "seconds": 3.00236,
+          "fps": 59.95
+        },
+        "background": {
+          "frames": 45,
+          "seconds": 3.00211,
+          "fps": 14.99
+        },
+        "refocus": {
+          "frames": 181,
+          "seconds": 3.0034,
+          "fps": 60.27
+        },
+        "clicked": {
+          "frames": 180,
+          "seconds": 3.00247,
+          "fps": 59.95
+        },
+        "gliderBackground": {
+          "frames": 180,
+          "seconds": 3.00281,
+          "fps": 59.94
+        }
+      }
+    },
+    {
+      "cap": 30,
+      "default": false,
+      "after": {
+        "sha256": "70ad5cae61ac28015b2d0399037f1e36e2cf2e6ea2dfd43a16400a522b802cf2",
+        "lobby": {
+          "frames": 90,
+          "seconds": 3.00223,
+          "fps": 29.98
+        },
+        "background": {
+          "frames": 45,
+          "seconds": 3.00939,
+          "fps": 14.95
+        },
+        "refocus": {
+          "frames": 90,
+          "seconds": 3.00054,
+          "fps": 29.99
+        },
+        "clicked": {
+          "frames": 90,
+          "seconds": 3.00955,
+          "fps": 29.9
+        },
+        "gliderBackground": {
+          "frames": 90,
+          "seconds": 3.00684,
+          "fps": 29.93
+        }
+      },
+      "before": {
+        "sha256": "8eff623b9c4bab09544885dc97fe9ca1af7c35ddd1545bce5fdcf4e9ade860da",
+        "lobby": {
+          "frames": 90,
+          "seconds": 3.00373,
+          "fps": 29.96
+        },
+        "background": {
+          "frames": 45,
+          "seconds": 3.00241,
+          "fps": 14.99
+        },
+        "refocus": {
+          "frames": 45,
+          "seconds": 3.00277,
+          "fps": 14.99
+        },
+        "clicked": {
+          "frames": 90,
+          "seconds": 3.00422,
+          "fps": 29.96
+        },
+        "gliderBackground": {
+          "frames": 90,
+          "seconds": 3.00818,
+          "fps": 29.92
+        }
+      }
+    }
+  ]
+}

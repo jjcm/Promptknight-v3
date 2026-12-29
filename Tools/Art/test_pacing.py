@@ -1,6 +1,7 @@
 """Guard the less obvious assumptions behind the private performance viewer."""
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import json
 import tempfile
 import unittest
 
@@ -13,6 +14,34 @@ import world_setup
 
 
 class Timing(unittest.TestCase):
+    def test_linux_player(self):
+        self.assertEqual(frame_pacing.shipping_pairs(None), [])
+        rows = [dict(phase=phase, n=500, p99=13.50, peak=17.2, late=0, at=2.0, b=5.0,
+                     total=5000., private="profile")
+                for phase in ("countdown", "drop", "drop", "battle", "battle")]
+        doc = dict(version="0.7.9", platform="Linux Shipping", resolution=[1600, 900], roster=100,
+                   mapClick=[659, 467], pairs=[dict(cold=rows, warm=rows, private="game log")])
+        with tempfile.TemporaryDirectory() as directory:
+            local = Path(directory) / "launch.json"
+
+            def read():
+                local.write_text(json.dumps(doc))
+                return frame_pacing.shipping_pairs(local)
+
+            self.assertNotIn("private", json.dumps(read()))
+            self.assertEqual(read()[0]["cold"][3]["p99"], 13.50)
+            doc["roster"] = 32
+            with self.assertRaises(ValueError):
+                read()
+            doc["roster"] = 100
+            rows[2]["p99"] = "text"
+            with self.assertRaises(ValueError):
+                read()
+            rows[2]["p99"] = 13.50
+            rows.pop()
+            with self.assertRaises(ValueError):
+                read()
+
     def test_distance(self):
         samples = "".join(f"Night journey {i/4} {x} 120 44 {hp} 0 17 2 {air}\n"
                           for i, (x, hp, air) in enumerate([(500, 100, 1), (0, 100, 0), (150, 100, 0),

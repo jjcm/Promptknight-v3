@@ -70,7 +70,9 @@ def check_log(page, width):
 dest = Path("Saved/QA/Passes/dashboard")
 dest.mkdir(exist_ok=True, parents=True)
 with sync_playwright() as ctx:
-    browser = ctx.chromium.launch(channel='chrome', args=['--mute-audio', '--disable-background-networking'])
+    # Keep full-page screenshots stable when the build Mac locks its display.
+    browser = ctx.chromium.launch(channel='chrome', args=['--mute-audio', '--disable-background-networking',
+                                                         '--disable-gpu'])
     p = browser.new_page(viewport=dict(width=1440, height=970), offline=True)
     errors = []
     p.on('pageerror', lambda ex: errors.append(str(ex)))
@@ -101,6 +103,14 @@ with sync_playwright() as ctx:
                         for trial in range(p.locator('#trial option').count()):
                             p.locator('#trial').select_option(index=trial)
                             verify(p, f"{k}-{device}-{trial}")
+                elif p.locator('#launchMetric').is_visible():
+                    expect(p.locator('#shipnote')).to_be_visible()
+                    expect(p.locator('#devnote')).to_be_hidden()
+                    for metric in [1, 0]:
+                        p.locator('#launchMetric').select_option(index=metric)
+                        text = '99th percentile' if metric else 'Peak frame time'
+                        expect(p.locator('#units')).to_contain_text(text)
+                        verify(p, f"{k}-launch{metric}")
                 elif secondary and p.locator('#'+secondary).is_visible():
                     for trial in range(p.locator('#'+secondary+' option').count()):
                         p.locator('#'+secondary).select_option(index=trial)
@@ -111,6 +121,33 @@ with sync_playwright() as ctx:
         check_log(p,w)
         assert not errors,errors
         print(w, h, 'passed')
+    if p.evaluate("data.focusTests.length"):
+        for slug, heading in [("focus", "Switching back on Linux"), ("clients", "Two clients")]:
+            p.goto(Path('Proof/FramePacing.html').resolve().as_uri()+'#'+slug)
+            expect(p.locator('#heading')).to_have_text(heading)
+            if slug == 'focus':
+                expect(p.locator('#shipnote')).to_be_visible()
+                for index, row in enumerate(p.evaluate("data.focusTests")):
+                    option = index + p.evaluate("data.lobbies.drives.length")
+                    p.locator('#group').select_option(index=option)
+                    expect(p.locator('#shipnote')).to_contain_text(str(row["cap"])+' FPS cap')
+                    fps = p.evaluate('i=>data.focusTests[i].after.refocus.toFixed(2)', index)
+                    expect(p.locator('#passlist .bar b').nth(5)).to_have_text(fps)
+            else:
+                expect(p.locator('#devnote')).to_be_visible()
+                expect(p.locator('#shipnote')).to_be_hidden()
+    if p.evaluate("data.shipping.length"):
+        p.goto(Path('Proof/FramePacing.html').resolve().as_uri()+'#shipping')
+        expect(p.locator('#heading')).to_have_text('Landing at Tea Terraces')
+        expect(p.locator('#units')).to_contain_text('Median')
+        assert p.locator('#boarding option:checked').inner_text().startswith('Linux')
+        assert p.locator('#passlist .bar').count() == 10
+        p.locator('#boarding').select_option(index=int(p.locator('#boarding').input_value())+1)
+        peak = p.evaluate('data.shipping[0].cold[0].peak.toFixed(2)')
+        expect(p.locator('#passlist .bar b').first).to_have_text(peak)
+        p.locator('#launchMetric').select_option(index=1)
+        p99 = p.evaluate('data.shipping[0].cold[0].p99.toFixed(2)')
+        expect(p.locator('#passlist .bar b').first).to_have_text(p99)
     for slug, title, label in [('duo', 'Hosting a squad', 'Host'), ('guest', 'Joining a teammate', 'Guest'),
                                ('travel','Changing worlds','Travel'), ('boarding', 'Before the drop', 'Solo')]:
         if label != 'Solo' and not p.evaluate('k => data[k].length', dict(Travel="travel", Guest="guests", Host="duos")[label]):
@@ -118,6 +155,8 @@ with sync_playwright() as ctx:
         p.goto(Path('Proof/FramePacing.html').resolve().as_uri()+'#'+slug)
         expect(p.locator('#heading')).to_have_text(title)
         assert p.locator('#boarding option:checked').inner_text().startswith(label)
+        expect(p.locator('#shipnote')).to_be_hidden()
+        expect(p.locator('#devnote')).to_be_visible()
         if slug == 'travel':
             cap = p.evaluate('data.travel[0].after.cleanup.cap')
             expect(p.locator('body')).to_contain_text(f'{cap} FPS cap')
