@@ -64,6 +64,7 @@ assert (produce.process.CAP/'understory/sculpt.py').is_file()
 PY
 ../.surface/bin/python -B -c 'import numpy, cv2, scipy, trimesh, skimage, pymeshlab, xatlas'
 ../.surface/bin/python -B Tools/Forge/test_panels.py
+../.surface/bin/python -B Tools/Forge/test_undercoat.py
 ../.surface/bin/python -B Tools/Forge/test_material_plate.py
 python3 -B Tools/Forge/test_direction.py
 python3 -B Tools/Forge/test_autobody.py

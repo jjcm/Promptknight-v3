@@ -302,7 +302,7 @@ def silhouette(a,b):
         scores.append(round(float(np.sum(ref&new)/max(1,np.sum(ref|new))),6))
     return scores
 
-def automatic(folder,m,*,grid=418,radius=10,crawler=False):
+def automatic(folder,m,*,grid=418,radius=10,crawler=False,require_closed=False):
     """Run only on a failed coverage check. Originals remain available for
     comparing another reconstruction or reverting to the thinner lining."""
     import tempfile,fitcheck
@@ -320,9 +320,17 @@ def automatic(folder,m,*,grid=418,radius=10,crawler=False):
                 raise ValueError('Incomplete closed surface')
             # Some broken shells still have full projected coverage. Test
             # actual joint support as well as new silhouette and pinholes.
-            tolerance=.00025 if crawler else 0.
+            tolerance=.00025 if crawler or require_closed else 0.
             if np.mean(report['after'])>=np.mean(report['before'])+tolerance:
                 raise ValueError('Coverage got worse')
+            if require_closed:
+                # Check the final UV-split and decimated mesh, not just
+                # the volume used by the contouring pass.
+                from topology_report import stats
+                report['topology']=top=stats(dressed)
+                if (top['boundary_edges'] or top['nonmanifold'] or top['components']!=1
+                        or min(score)<.945 or np.mean(report['after'])>.002):
+                    raise ValueError('Incomplete reconstruction of torn surface')
             if crawler:
                 if min(score)<.961 or report['distance_cm'][1]>.012*np.ptp(m['v'],axis=0).max():
                     raise ValueError('Leg outline changed during repair')

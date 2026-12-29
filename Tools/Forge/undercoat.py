@@ -153,6 +153,20 @@ def build(m,div,depth,level,sigma,ears,head):
                 tex=np.vstack((atlas0,rgb)))
     return result,rows
 
+def recovery(kind,components,edges,faces,views):
+    """Opaque interior fragments can hide a shredded exterior in silhouette.
+
+    Look at the welded cut edges as well as background seen through the
+    model. A sparse tuft or intentional space between limbs by itself
+    shouldn't trigger a rebuild.
+    """
+    torn=components>=70 and edges>.084*faces
+    if kind=='crawler':return 'wrap' if torn else 'none'
+    if kind!='quadruped' or components<70:return 'none'
+    if torn and (np.median(views)>=.001 or (edges>.15*faces and components>=180)):
+        return 'closed'
+    return 'wrap' if np.median(views)>=.006 else 'none'
+
 def prepare(folder,args):
     file=folder/'surface.npz'
     original=folder/'outer.npz'
@@ -170,11 +184,11 @@ def prepare(folder,args):
         kind=rig['spec']['rig']
         # Hands on hips and the gap between two coiled arms also enclose
         # background. Look for persistent gaps and fragmented topology.
-        torn=components>=70 and edges>.084*len(m['f'])
+        plan=recovery(kind,components,edges,len(m['f']),before)
         crawler=kind=='crawler'
-        use=(kind=='quadruped' and components>=70 and np.median(before)>=.006) or (crawler and torn)
+        use=plan!='none'
         (folder/'coverage.json').write_text(json.dumps(dict(views=before,components=components,
-            open_edges=edges,repair=bool(use)),indent=2))
+            open_edges=edges,repair=bool(use),plan=plan),indent=2))
         if not use:
             original.unlink()
             return
@@ -184,7 +198,11 @@ def prepare(folder,args):
                 # Leave this mesh available for the small seam repair.
                 original.unlink()
             return
-        if plush.automatic(folder,m):return
+        if plush.automatic(folder,m,require_closed=plan=='closed'):return
+        if plan=='closed':
+            # The smaller patcher leaves disconnected scraps visible over
+            # an underlayer. Advance to the next bounded sculpt candidate.
+            raise ValueError('Unable to close fragmented quadruped safely')
     ear=[x[2] for key,x in zip(rig['names'],rig['rest']) if key.startswith('ear')]
     ears=np.mean(ear) if ear else None
     head=rig['rest'][rig['names'].index('head')]
