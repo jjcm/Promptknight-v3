@@ -25,6 +25,27 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.7.9 update
+
+**Update everyone in your party before queuing.** This release uses [multiplayer protocol 6](Online.md#multiplayer-compatibility). It changes [weapon upgrades](Combat.md#weapon-finishes-and-upgrades) and the shape of the ground under [snowdrifts](../Proof/TeaTerraces.mp4). It also fixes a legacy rig that could miss [downed motion](SkinQA.md#checking-downed-motion-on-shipped-skins) in play.
+
+If two copies are open, the [inactive offline lobby](Performance.md#what-affected-play) now runs at 15 FPS. Returning to that window restores the normal frame limit. If a match still stutters, [check the local frame timings](Play.md#reporting-a-slowdown).
+
+| Installed version | Mac patch | Linux patch | Windows patch |
+| --- | ---: | ---: | ---: |
+| 0.7.1 | 71.06 MB | 53.60 MB | — |
+| 0.7.2 | 71.19 MB | 53.33 MB | — |
+| 0.7.3 | 71.42 MB | 53.02 MB | — |
+| 0.7.4 | 70.75 MB | 52.97 MB | — |
+| 0.7.5 | 70.58 MB | 54.74 MB | — |
+| 0.7.6 | 70.76 MB | 53.04 MB | 51.86 MB |
+| 0.7.7 | 52.61 MB | 39.66 MB | 40.05 MB |
+| 0.7.8 | 52.81 MB | 39.56 MB | 38.83 MB |
+
+On 0.7.0, install 0.7.8 first, then restart again for 0.7.9. Both patches are available from Play.
+
+[All 19 patches](../Proof/Validation/Online/Updates079.json) passed HTTPS verification and restored the previous build after a simulated launch failure. The original Mac and Linux 0.7.8 updaters downloaded the public patch. Applying it and reaching the lobby took 14.33 seconds on Mac and 9.66 seconds on Linux, excluding the download. The Mac 0.7.7 updater reached the lobby directly in 14.12 seconds. The Mac archive passed Gatekeeper. The [Windows tests](../Proof/Validation/Online/Windows079.json) covered a fresh install and three updates from a local patch cache under Wine and DXVK. Native Windows remains untested.
+
 ## Public 0.7.8 update
 
 This release fixed party departures and Linux relay startup, added playtest crash logs and returned rescued teammates to the air above the ambulance. It shares protocol 5 with 0.7.7.
