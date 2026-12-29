@@ -7,14 +7,22 @@
 
 FString UNightUpdate::Executable() const
 {
-#if UE_BUILD_SHIPPING && (PLATFORM_MAC || PLATFORM_LINUX)
+#if UE_BUILD_SHIPPING && (PLATFORM_MAC || PLATFORM_LINUX || PLATFORM_WINDOWS)
     FString Dir=FPaths::GetPath(FPlatformProcess::ExecutablePath());
+#if PLATFORM_WINDOWS
+    // The stable launcher stays outside Game so a running updater can
+    // replace the entire cooked payload after the player exits.
+    FPaths::NormalizeDirectoryName(Dir);
+    for(int I=0;I<4;++I)Dir=FPaths::GetPath(Dir);
+    const FString Program=Dir/TEXT("PromptKnight.exe");
+#else
 #if PLATFORM_MAC
     Dir=FPaths::GetPath(Dir)/TEXT("Helpers");
 #else
     for(int I=0;I<3;++I)Dir=FPaths::GetPath(Dir);
 #endif
     const FString Program=Dir/TEXT("PromptKnightUpdate");
+#endif
     if(IFileManager::Get().FileExists(*Program))return Program;
 #endif
     return {};
@@ -30,6 +38,9 @@ void UNightUpdate::Confirm()
     const FString Path=Executable();
     if(Path.IsEmpty())return;
     FString Args=TEXT("-confirm ")+Nonce;
+#if PLATFORM_WINDOWS
+    Args=TEXT("-pk-update ")+Args;
+#endif
     auto Ack=FPlatformProcess::CreateProc(*Path,*Args,true,true,true,nullptr,0,nullptr,nullptr);
     if(Ack.IsValid())FPlatformProcess::CloseProc(Ack);
 }
@@ -54,6 +65,10 @@ bool UNightUpdate::Start(bool Apply)
         {
             if(FParse::Param(Cmd,Mode))Args+=FString::Printf(TEXT(" -keep-%s"),Mode);
         }
+#if PLATFORM_WINDOWS
+        for(const TCHAR* Mode:{TEXT("dx11"),TEXT("dx12"),TEXT("d3d11"),TEXT("d3d12")})
+            if(FParse::Param(Cmd,Mode))Args+=FString::Printf(TEXT(" -keep-%s"),Mode);
+#endif
         for(const TCHAR* Axis:{TEXT("resx="),TEXT("resy=")})
         {
             int32 Size=0;
@@ -61,6 +76,9 @@ bool UNightUpdate::Start(bool Apply)
                 Args+=FString::Printf(TEXT(" -keep-%s%d"),Axis,Size);
         }
     }
+#if PLATFORM_WINDOWS
+    Args=TEXT("-pk-update ")+Args;
+#endif
     Worker=FPlatformProcess::CreateProc(*Path,*Args,true,true,true,nullptr,0,nullptr,Output);
     FPlatformProcess::ClosePipe(nullptr,Output);
     if(!Worker.IsValid()){Close();return false;}

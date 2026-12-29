@@ -27,7 +27,7 @@ void FNightBurst::Emit(EPart Kind,V At,V Velocity,uint32 Hue,float Size,float Du
     // cost stay independent of the number of players still in the match.
     if(Parts.Num()>=1536)Parts.RemoveAt(0,128,EAllowShrinking::No);
     Parts.Add({At,Velocity,Random.VRand(),Dye(Hue),-Delay,Duration,Size,Drag,Gravity,
-               Random.FRandRange(-PI,PI),Random.FRandRange(-13.f,13.f),Kind});
+               float(Random.FRandRange(-PI,PI)),float(Random.FRandRange(-13.f,13.f)),Kind});
 }
 
 void FNightBurst::Smoke(V Point,V Motion,bool Blast)

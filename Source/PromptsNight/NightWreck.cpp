@@ -47,7 +47,7 @@ void UNightFX::Wreck(UProceduralMeshComponent* Shell,const TArray<TObjectPtr<UPr
         const V Kick=V(0.,0.,Dice.FRandRange(259.f,558.f))+(At-Centre).GetSafeNormal2D()*Dice.FRandRange(210.f,511.f);
         const V Drift=(Motion*(Tire?.52:.36)).GetClampedToMaxSize(825.);
         const V Axis=Tire?(Original.GetRightVector()+Dice.VRand()*.16).GetSafeNormal():Dice.VRand();
-        Salvage.Add({Part,Drift+Kick,Axis,Dice.FRandRange(4.f,11.f),Tire?34.f:17.f,Tire?2.13f:1.03f});
+        Salvage.Add({Part,Drift+Kick,Axis,float(Dice.FRandRange(4.f,11.f)),Tire?34.f:17.f,Tire?2.13f:1.03f});
     };
     for(auto& Rim:Rims)
     {

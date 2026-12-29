@@ -43,11 +43,11 @@ def main(args):
                     assert info["available"]
                     page.locator('[data-action="download"]').first.click()
                     dialog=page.locator('dialog[open]')
-                    for os in ('mac','linux'):
+                    for os in ('mac','linux','windows'):
                         if os not in info:
                             assert not dialog.locator(f'[data-target="{os}"]').count()
                             continue
-                        if 'mac' in info and 'linux' in info:
+                        if dialog.locator('[data-target]').count() > 1:
                             button=dialog.locator(f'[data-target="{os}"]')
                             button.click()
                             assert button.get_attribute('aria-pressed')=='true'
@@ -64,6 +64,7 @@ def main(args):
                             message=dialog.inner_text()
                             assert ('locally signed' in message)==(not info[os]["notarized"])
                             assert ('drag PromptKnight into Applications' in message)==bool(info[os]["notarized"])
+                        if os=='windows':assert 'PromptKnight.exe' in dialog.inner_text() and 'unsigned' in dialog.inner_text()
                         if os=='linux':assert 'PromptKnight.sh' in dialog.inner_text() and 'Apple' not in dialog.inner_text()
                         dialog.locator('summary').click()
                         assert dialog.locator('code').text_content()==info[os]['sha256']
@@ -217,11 +218,11 @@ def test_accounts(ctx,page,folder,options,sizes):
     page.wait_for_selector('.stats')
     assert api.get('/v1/me').json()['username']==username
     page.locator('[data-action=download]').click()
-    for os in ('mac','linux'):
+    for os in ('mac','linux','windows'):
         page.locator(f'dialog [data-target="{os}"]').click()
         with page.expect_download() as ready:
             page.locator(f'dialog a[download][href="/download/{os}"]').click()
-        expected=b'PromptKnight local test archive' if os=='mac' else b'PromptKnight local linux archive'
+        expected=b'PromptKnight local test archive' if os=='mac' else f'PromptKnight local {os} archive'.encode()
         assert ready.value.path().read_bytes()==expected
     page.keyboard.press('Escape')
     other.close()

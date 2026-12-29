@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -23,7 +24,7 @@ class Release(unittest.TestCase):
         values = patch.multiple(publish, ROOT=self.root, OUTPUT=self.root / "staged")
         values.start()
         self.addCleanup(values.stop)
-        version, src, self.dest = publish.linux_product()
+        version, src, self.dest = publish.desktop_product('linux')
         self.src = src
         blob = bytes(range(256)) * 64
         src.write_bytes(blob)
@@ -38,29 +39,62 @@ class Release(unittest.TestCase):
         self.receipt.write_text(json.dumps(self.report))
 
     def test_archive_matches_playtest(self):
-        publish.stage_linux()
-        self.assertEqual(publish.linux_meta(), (self.dest, self.item))
+        publish.stage_desktop('linux')
+        self.assertEqual(publish.desktop_meta('linux'), (self.dest, self.item))
         self.dest.write_bytes(b"X" * self.item["bytes"])
         with self.assertRaisesRegex(RuntimeError, "Staged Linux build changed"):
-            publish.linux_meta()
+            publish.desktop_meta('linux')
+
+    def test_windows_staging_and_update_root(self):
+        _, src, dest = publish.desktop_product('windows')
+        src.write_bytes(self.src.read_bytes())
+        receipt = src.with_name(src.name + ".json")
+        report = dict(self.report, platform="Windows x86_64", archive=src.name)
+        receipt.write_text(json.dumps(report))
+        src.with_name(src.name+".sha256").write_text(self.item["sha256"]+"  "+src.name+"\n")
+        with self.assertRaisesRegex(RuntimeError, "Missing packaged Windows"):
+            publish.stage_desktop('windows')
+        receipt.write_text(json.dumps(dict(report, renderer="Direct3D 11")))
+        publish.stage_desktop('windows')
+        self.assertEqual(publish.desktop_meta('windows',"0.7.0"), (dest,self.item))
+        self.assertFalse(self.dest.exists())
+        root=self.root / "unpacked"
+        members=["PromptKnight/PromptKnight.exe", "PromptKnight/Game/Version.txt",
+                 "PromptKnight/Game/PromptsNight.exe",
+                 "PromptKnight/Game/PromptsNight/Binaries/Win64/PromptsNight-Win64-Shipping.exe"]
+        def fixture(names):
+            with zipfile.ZipFile(src,"w") as z:
+                for name in names:
+                    z.writestr(name,b"test")
+        fixture(members)
+        self.assertEqual(publish.unpack(src,root,"windows"),root/"PromptKnight/Game")
+        bad=["PromptKnight/Game/../../escape", "PromptKnight/Game/vErsion.txt",
+             "PromptKnight/Game/D:bad", "PromptKnight/Game/foo\\..\\bad", "/tmp/game", "extra"]
+        for i,name in enumerate(bad):
+            with self.subTest(name=name), self.assertRaises(RuntimeError):
+                fixture(members+[name])
+                publish.unpack(src,self.root/str(i),"windows")
+        with self.assertRaisesRegex(RuntimeError,"Missing Windows launcher"):
+            fixture(members[1:])
+            publish.unpack(src,self.root/"missing","windows")
 
     def test_resume_pins_linux_version_after_new_cook(self):
-        publish.stage_linux()
+        publish.stage_desktop('linux')
         (self.root / "Config/DefaultGame.ini").write_text("ProjectVersion=0.7.1\n")
         with self.assertRaises(FileNotFoundError):
-            publish.linux_meta()
-        self.assertEqual(publish.linux_meta("0.7.0"), (self.dest, self.item))
+            publish.desktop_meta('linux')
+        self.assertEqual(publish.desktop_meta('linux',"0.7.0"), (self.dest, self.item))
         with self.assertRaises(RuntimeError):
-            publish.linux_meta("../0.7.0")
+            publish.desktop_meta('linux',"../0.7.0")
         for action, platform in (("publish","mac"), ("stage","linux")):
             with self.assertRaises(RuntimeError):
                 publish.main(action, platform, "0.7.0")
         self.dest.write_bytes(b"unexpected")
         with self.assertRaisesRegex(RuntimeError, "Staged Linux build changed"):
-            publish.linux_meta("0.7.0")
+            publish.desktop_meta('linux',"0.7.0")
 
     def test_invalid_build_cannot_replace_staged_copy(self):
-        publish.stage_linux()
+        publish.stage_desktop('linux')
         for field, violation in (("version", "0.4.1"), ("platform", "Mac arm64"),
                                  ("build", "Development"), ("renderer", "NullRHI"),
                                  ("trial_count", 0), ("loaded", False), ("ran_seconds", 0),
@@ -69,15 +103,15 @@ class Release(unittest.TestCase):
             with self.subTest(field=field):
                 self.receipt.write_text(json.dumps({**self.report, field: violation}))
                 with self.assertRaises(RuntimeError):
-                    publish.stage_linux()
+                    publish.stage_desktop('linux')
         self.receipt.write_text(json.dumps(self.report))
         self.checksum.write_text(self.item["sha256"] + "  different.tar.gz\n")
         with self.assertRaisesRegex(RuntimeError, "Incorrect Linux checksum"):
-            publish.stage_linux()
+            publish.stage_desktop('linux')
         self.src.write_bytes(b"Y" * self.item["bytes"])
         with self.assertRaisesRegex(RuntimeError, "changed since testing"):
-            publish.stage_linux()
-        self.assertEqual(publish.linux_meta(), (self.dest, self.item))
+            publish.stage_desktop('linux')
+        self.assertEqual(publish.desktop_meta('linux'), (self.dest, self.item))
 
     def test_delta_required_for_current_clients(self):
         live = self.root / "live"
@@ -93,7 +127,7 @@ class Release(unittest.TestCase):
             subprocess.run([sys.executable, "-I", *call], input=input, check=True, capture_output=True)
 
         with patch.object(publish, "run", local):
-            for platform in ("mac", "linux"):
+            for platform in ("mac", "linux", "windows"):
                 base = dict(self.item)
                 if platform == "mac":
                     base["notarized"] = True

@@ -1,0 +1,132 @@
+{
+  "shipping": {
+    "renderer": "Direct3D 11",
+    "runtime": "Wine with DXVK",
+    "update_receipt": true,
+    "ran_seconds": 15.0,
+    "locker_seconds": 2.05,
+    "lobby_seconds": 4.75,
+    "loaded": [
+      "PromptsNight-Windows.pak",
+      "PromptsNight-Windows.ucas",
+      "PromptsNight-Windows.utoc"
+    ],
+    "trial_count": 35,
+    "archive": "PromptKnight-0.7.6-Windows-x86_64.zip",
+    "version": "0.7.6",
+    "bytes": 1066741367,
+    "sha256": "38c8c9a529169798afa81669d89763f41a8d7c2068711f36d4cf91e450960264",
+    "platform": "Windows x86_64",
+    "build": "Shipping",
+    "assets": {
+      "pak": 2220,
+      "utoc": 1712
+    },
+    "loose_files": 37
+  },
+  "nativeWindows": false,
+  "rehearsals": [
+    {
+      "fighters": 32,
+      "humans": 2,
+      "groupSize": 2,
+      "seed": 8179,
+      "clients": [
+        {
+          "slot": 0,
+          "partyPins": 2,
+          "gamePins": 2,
+          "rank": 1,
+          "sent": 3137,
+          "received": 3092,
+          "eliminations": 30,
+          "platform": "Windows x86_64",
+          "team": {
+            "players": 2,
+            "eliminations": 30,
+            "knockdowns": 0,
+            "dealt": 0,
+            "taken": 311,
+            "revives": 1,
+            "returns": 1
+          },
+          "rescue": true
+        },
+        {
+          "slot": 1,
+          "partyPins": 2,
+          "gamePins": 2,
+          "rank": 1,
+          "sent": 3092,
+          "received": 3112,
+          "eliminations": 0,
+          "platform": "Mac arm64",
+          "dropSeconds": 8.0,
+          "team": {
+            "players": 2,
+            "eliminations": 30,
+            "knockdowns": 0,
+            "dealt": 0,
+            "taken": 311,
+            "revives": 1,
+            "returns": 1
+          },
+          "rescue": true
+        }
+      ],
+      "fastReturn": false,
+      "scope": "Scripted game on the deployed HTTPS and WSS service with private QA accounts. Windows runs headless under Wine."
+    },
+    {
+      "fighters": 32,
+      "humans": 2,
+      "groupSize": 2,
+      "seed": 8182,
+      "clients": [
+        {
+          "slot": 0,
+          "partyPins": 2,
+          "gamePins": 2,
+          "rank": 1,
+          "sent": 2974,
+          "received": 3067,
+          "eliminations": 30,
+          "platform": "Mac arm64",
+          "team": {
+            "players": 2,
+            "eliminations": 30,
+            "knockdowns": 0,
+            "dealt": 0,
+            "taken": 311,
+            "revives": 1,
+            "returns": 1
+          },
+          "rescue": true
+        },
+        {
+          "slot": 1,
+          "partyPins": 2,
+          "gamePins": 2,
+          "rank": 1,
+          "sent": 3067,
+          "received": 2951,
+          "eliminations": 0,
+          "platform": "Windows x86_64",
+          "dropSeconds": 8.0,
+          "team": {
+            "players": 2,
+            "eliminations": 30,
+            "knockdowns": 0,
+            "dealt": 0,
+            "taken": 311,
+            "revives": 1,
+            "returns": 1
+          },
+          "rescue": true
+        }
+      ],
+      "fastReturn": false,
+      "scope": "Scripted game on the deployed HTTPS and WSS service with private QA accounts. Windows runs headless under Wine."
+    }
+  ]
+}

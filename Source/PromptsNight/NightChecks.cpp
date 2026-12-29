@@ -264,7 +264,7 @@ static bool Footing(UWorld* World,const TArray<FString>& Keys,const FString& Lab
     for(const auto& Town:ANightIsland::Places())
         for(int I=0;I<4;++I)
         {
-            const bool Reverse=(I+Lane/4)%2;
+            const bool Reverse=((I+Lane/4)%2)!=0;
             const float Speed=I%3==0?253.f:I%3==1?454.f:597.f;
             const double Angle=Lane*2.3999632;
             const FVector2D Ray(FMath::Cos(Angle),FMath::Sin(Angle));

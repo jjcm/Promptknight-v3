@@ -5929,7 +5929,7 @@ FNightDrive FNightDrive::Rehearsal(float At,int Gun,int Profile)
         const float Phase=T-2.f*Pass;
         D.YawSpeed=Spin[Pass]*Ease(.16f,.46f,Phase)*(1.f-Ease(1.31f,1.76f,Phase));
         D.Crouching=Pass==2 || Pass==4;
-        D.Aiming=Pass%2;
+        D.Aiming=(Pass%2)!=0;
         D.AimPitch=28.f*FMath::Cos(T*2.1f);
         D.AimYaw=22.f*FMath::Sin(T*3.05f);
     }

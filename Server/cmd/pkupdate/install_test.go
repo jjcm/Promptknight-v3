@@ -11,8 +11,8 @@ import (
 )
 
 func TestSwapAndRollback(t *testing.T) {
-	for _, osName := range []string{"linux", "mac"} {
-		for _, scenario := range []string{"success", "failed-launch", "wrote-data", "blocked", "modified", "invalid", "bad-base", "cancelled"} {
+	for _, osName := range []string{"linux", "mac", "windows"} {
+		for _, scenario := range []string{"success", "failed-launch", "wrote-data", "blocked", "modified", "tampered-game", "invalid", "bad-base", "cancelled"} {
 			t.Run(osName+"/"+scenario, func(t *testing.T) {
 				var x install
 				base := t.TempDir()
@@ -52,6 +52,11 @@ func TestSwapAndRollback(t *testing.T) {
 				x.validate = func(a, b string, m pkpatch.Manifest) error {
 					if scenario == "blocked" {
 						return broken
+					}
+					if scenario == "tampered-game" {
+						if err := os.WriteFile(executable(b, x.Platform), []byte("replaced"), 0755); err != nil {
+							t.Fatal(err)
+						}
 					}
 					if scenario == "modified" {
 						os.WriteFile(helper(b, x.Platform), []byte("replaced"), 0755)

@@ -71,8 +71,8 @@ void ANightPilot::TestGrove(float Dt,const FString& Cast)
     {
         const auto& Label=Run.Choices[Run.Index];
         if(Label.Len()!=2 || !Label.IsNumeric())return Fail(TEXT("choice"));
-        const int Role=FCString::Atoi(*Label);
-        const FString Name=NightNature::Asset(NightNature::EFamily::Canopy,Role/10,Role%10);
+        const int GroveRole=FCString::Atoi(*Label);
+        const FString Name=NightNature::Asset(NightNature::EFamily::Canopy,GroveRole/10,GroveRole%10);
         double Grade=-1;
         for(int J=0;J<Site.Obstacles.Num();++J)
         {
@@ -82,7 +82,7 @@ void ANightPilot::TestGrove(float Dt,const FString& Cast)
             if(!Piece.Wild || Piece.Type!=ENightPart::Timber || !Piece.Group.IsValid())continue;
             const UStaticMesh* Mesh=Piece.Group->GetStaticMesh();
             if(!Mesh || Mesh->GetName()!=Name)continue;
-            const double Height=B.Extent.Z/NightNature::StemHalf(Role/10,Role%10);
+            const double Height=B.Extent.Z/NightNature::StemHalf(GroveRole/10,GroveRole%10);
             const auto* Shapes=Piece.Group.Get();
             const auto Bounds=Mesh->GetBoundingBox();
             const double Crown=FMath::Max(256.,Bounds.Max.Z*Height);

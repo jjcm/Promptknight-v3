@@ -71,6 +71,8 @@ func (s *server) updates(mux *http.ServeMux, key ed25519.PublicKey) {
 		target := macBuild
 		if platform == "linux" {
 			target = linuxBuild
+		} else if platform == "windows" {
+			target = windowsBuild
 		}
 		latest, ok := s.build(target)
 		var data []byte

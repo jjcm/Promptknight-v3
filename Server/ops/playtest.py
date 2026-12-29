@@ -65,9 +65,11 @@ def cli():
     parser.add_argument('--render',type=int,default=1)
     parser.add_argument('--app',type=Path)
     parser.add_argument('--peer-app',type=Path,help='Use a second Mac Development build for the second client')
-    parser.add_argument('--linux-stage',help='Absolute path to the Linux Development directory on the trusted Sabin builder')
-    parser.add_argument('--linux-client',type=int,help='Launch this zero-based QA client on Sabin')
-    parser.add_argument('--linux-cpus',default='12-15')
+    remote=parser.add_mutually_exclusive_group()
+    remote.add_argument('--windows-stage',help='Absolute Windows Development directory on Sabin for Wine tests')
+    remote.add_argument('--linux-stage',help='Absolute path to the Linux Development directory on the trusted Sabin builder')
+    parser.add_argument('--linux-client','--windows-client',dest='remote_client',type=int,help='Launch this zero-based QA client on Sabin')
+    parser.add_argument('--linux-cpus','--windows-cpus',dest='remote_cpus',default='12-15')
     parser.add_argument('--skin',default='guest_fiddle')
     parser.add_argument('--timeout',type=int,default=205)
     parser.add_argument('--mode',choices=('online','onlineprofile','linkgame','onlinesolo'),default='online')
@@ -81,15 +83,17 @@ def cli():
     parser.add_argument('--wide',action='store_true',help='Use an ultrawide display for the first client')
     args=parser.parse_args()
     if not 1<=args.seed<=2147483647:parser.error('--seed must be between 1 and 2147483647')
+    args.remote_stage=args.windows_stage or args.linux_stage
+    args.remote_os="Windows" if args.windows_stage else "Linux"
     if args.peer_app:
-        if not args.app or args.clients != 2 or args.mode != 'online' or args.linux_client is not None or args.linux_stage:
+        if not args.app or args.clients != 2 or args.mode != 'online' or args.remote_client is not None or args.remote_stage:
             parser.error('--peer-app requires two local online clients and --app')
         version_of(args.app)
         version_of(args.peer_app)
-    if args.linux_client is not None or args.linux_stage:
-        if (not args.app or not args.linux_stage or args.linux_client not in range(args.clients)
+    if args.remote_client is not None or args.remote_stage:
+        if (not args.app or not args.remote_stage or args.remote_client not in range(args.clients)
                 or args.clients<2 or args.mode!='online' or args.closing):
-            parser.error('Linux QA needs --app, --linux-stage and --linux-client with at least two online players, without --closing')
+            parser.error('Remote QA needs --app, a staged build and a remote client slot with at least two online players, without --closing')
     if args.closing:
         assert args.mode=='online' and args.clients==4 and args.party==2 and args.render>=1
         args.report=True
@@ -234,9 +238,12 @@ def run_game(opts,dest,accounts):
             if i>=opts.render:command.append('-nullrhi')
             out=home/'game.log'
             with out.open('wb') as stream:
-                if i==opts.linux_client:
-                    import relay_linux
-                    proc=relay_linux.launch(opts.linux_stage,opts.linux_cpus,tag,command,token,stream)
+                if i==opts.remote_client:
+                    if opts.windows_stage:
+                        from relay_windows import launch
+                    else:
+                        from relay_linux import launch
+                    proc=launch(opts.remote_stage,opts.remote_cpus,tag,command,token,stream)
                 else:
                     proc=subprocess.Popen(command,cwd=ROOT,env=env,stdout=stream,stderr=subprocess.STDOUT)
             entries.append((proc,out,token,code,s))
@@ -288,8 +295,8 @@ def run_game(opts,dest,accounts):
                 sent=int(packets[2]),received=int(packets[3]),eliminations=match['eliminations'],signature=hashlib.sha256(out.read_bytes()).hexdigest())
             if opts.peer_app:
                 row['build']=version_of(build_for(opts,i))
-            if opts.linux_client is not None:
-                row['platform']='Linux x86_64' if opts.linux_client==i else 'Mac arm64'
+            if opts.remote_client is not None:
+                row['platform']=opts.remote_os+' x86_64' if opts.remote_client==i else 'Mac arm64'
             if row['slot']!=0:
                 clock=re.search(r'Night drop clock ([0-9.]+) ready',raw)
                 assert clock and 7.0<=float(clock[1])<=8.01, 'Late or missing drop clock'
@@ -298,7 +305,7 @@ def run_game(opts,dest,accounts):
                 m=re.search(r'Night report verified (\d+) players, (\d+) elims, (\d+) downs, (\d+) dealt, (\d+) taken, (\d+) revives, (\d+) returns',raw)
                 assert m and int(m[1])==row['partyPins']
                 row['team']=dict(zip(('players','eliminations','knockdowns','dealt','taken','revives','returns'),map(int,m.groups())))
-                if opts.app and i<opts.render and i!=opts.linux_client:
+                if opts.app and i<opts.render and i!=opts.remote_client:
                     row['screens']=check_report_frames(out.parent/'Saved/Shots'/(opts.tag+str(i)),row['partyPins'])
             if opts.closing and row['slot']==0:
                 assert 'Night closing verified' in raw and 'Night closing heard LastFerry' in raw
@@ -332,8 +339,8 @@ def run_game(opts,dest,accounts):
             verify_parties(summary,opts.party,opts.medic)
             result=dict(fighters=32,humans=opts.clients,groupSize=opts.party,seed=opts.seed,clients=summary,fastReturn=opts.fast_return,
               scope="Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac.")
-            if opts.linux_client is not None:
-                result['scope']="Scripted game on the deployed HTTPS and WSS service with private QA accounts. Linux runs headless on a separate machine."
+            if opts.remote_client is not None:
+                result['scope']="Scripted game on the deployed HTTPS and WSS service with private QA accounts. "+("Windows runs headless under Wine." if opts.windows_stage else "Linux runs headless on a separate machine.")
             (dest/'verified.json').write_text(json.dumps(result,indent=2)+'\n')
     finally:
         for proc,out,token,code,s in entries:

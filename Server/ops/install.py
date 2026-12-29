@@ -102,6 +102,21 @@ for f in (release/"site").rglob("*"):
     f.chmod(0o755 if f.is_dir() else 0o644)
 (release/"site").chmod(0o755)
 previous=(base/"site").resolve() if (base/"site").is_symlink() else None
+# The first Win64 release went live while an earlier game relay was in use.
+# Keep the immutable links already handed to players across site swaps, without
+# repackaging the game or copying arbitrary content out of a previous site.
+if previous:
+    name="PromptKnight-0.7.6-Windows-x86_64.zip"
+    digest="38c8c9a529169798afa81669d89763f41a8d7c2068711f36d4cf91e450960264"
+    frozen=previous/"assets"/name
+    if frozen.exists():
+        assert previous.parent.parent==releases and not frozen.parent.is_symlink()
+        assert frozen.is_file() and not frozen.is_symlink() and frozen.stat().st_size==1066741367
+        with frozen.open("rb") as stream:
+            assert hashlib.file_digest(stream,"sha256").hexdigest()==digest
+        target=release/"site"/"assets"/name
+        os.link(frozen,target,follow_symlinks=False)
+        target.with_suffix(".zip.sha256").write_text(digest+"  "+name+"\n")
 switch(base/"site",release/"site")
 if mode=="full":
     unit=Path("/etc/systemd/system/promptknight.service")

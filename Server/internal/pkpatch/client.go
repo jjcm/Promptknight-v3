@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"time"
 )
@@ -150,7 +151,7 @@ func (c Client) download(ctx context.Context, m Manifest) error {
 	name := c.Delta(m) + ".part"
 	var offset int64
 	if info, err := os.Lstat(name); err == nil {
-		if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+		if !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode().Perm()&0077 != 0) {
 			return ErrData
 		}
 		offset = info.Size()

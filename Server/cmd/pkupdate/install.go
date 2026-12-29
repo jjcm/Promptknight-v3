@@ -8,10 +8,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
-	"golang.org/x/sys/unix"
 	"promptknight/internal/pkpatch"
 )
 
@@ -25,12 +25,18 @@ type install struct {
 }
 
 func executable(root, platform string) string {
+	if platform == "windows" {
+		return filepath.Join(root, "PromptsNight", "Binaries", "Win64", "PromptsNight-Win64-Shipping.exe")
+	}
 	if platform == "mac" {
 		return filepath.Join(root, "Contents", "MacOS", "PromptsNight-Mac-Shipping")
 	}
 	return filepath.Join(root, "PromptsNight", "Binaries", "Linux", "PromptsNight-Linux-Shipping")
 }
 func helper(root, platform string) string {
+	if platform == "windows" {
+		return filepath.Join(filepath.Dir(root), "PromptKnight.exe")
+	}
 	if platform == "mac" {
 		return filepath.Join(root, "Contents", "Helpers", "PromptKnightUpdate")
 	}
@@ -38,7 +44,7 @@ func helper(root, platform string) string {
 }
 func runnable(path string) bool {
 	f, err := os.Lstat(path)
-	return err == nil && f.Mode().IsRegular() && f.Mode().Perm()&0100 != 0
+	return err == nil && f.Mode().IsRegular() && (runtime.GOOS == "windows" || f.Mode().Perm()&0100 != 0)
 }
 
 func (x install) receipt(token string) string { return filepath.Join(x.Cache, "reached-"+token) }
@@ -145,6 +151,15 @@ func (x install) apply() error {
 	if !runnable(executable(stage, x.Platform)) || !runnable(helper(stage, x.Platform)) {
 		return pkpatch.ErrData
 	}
+	// The running Windows launcher cannot be swapped. It is the only
+	// executable outside the signed payload, so check it separately.
+	var launcherHash string
+	if x.Platform == "windows" {
+		launcherHash, _, err = pkpatch.FileDigest(helper(x.root, x.Platform))
+		if err != nil {
+			return err
+		}
+	}
 	if err = x.validate(x.root, stage, m); err != nil {
 		return err
 	}
@@ -159,6 +174,11 @@ func (x install) apply() error {
 	}
 	if err = pkpatch.CheckTree(stage, m.Target); err != nil {
 		return err
+	}
+	if x.Platform == "windows" {
+		if h, _, e := pkpatch.FileDigest(helper(x.root, x.Platform)); e != nil || h != launcherHash {
+			return pkpatch.ErrBase
+		}
 	}
 	if err = exchange(x.root, stage); err != nil {
 		return err
@@ -190,15 +210,4 @@ func (x install) apply() error {
 	_ = os.Remove(x.Delta(m))
 	_ = os.Remove(filepath.Join(x.Cache, "ready.json"))
 	return nil
-}
-
-func waitFor(pid int) error {
-	deadline := time.Now().Add(2 * time.Minute)
-	for time.Now().Before(deadline) {
-		if errors.Is(unix.Kill(pid, 0), unix.ESRCH) {
-			return nil
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-	return errors.New("game still running")
 }

@@ -41,7 +41,7 @@ func secret() (ed25519.PrivateKey, error) {
 }
 func run() error {
 	var m pkpatch.Manifest
-	flag.StringVar(&m.Platform, "platform", "", "mac or linux")
+	flag.StringVar(&m.Platform, "platform", "", "mac, linux or windows")
 	flag.StringVar(&m.From, "from", "", "source game version")
 	flag.StringVar(&m.To, "to", "", "new game version")
 	flag.BoolVar(&m.Notarized, "notarized", false, "target has a stapled Developer ID ticket")

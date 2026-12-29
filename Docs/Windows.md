@@ -1,0 +1,40 @@
+# Windows x64
+
+Extract the complete ZIP to a writable folder, then open `PromptKnight.exe`. Keep `Game` next to it. The outer launcher starts Unreal, waits for game exit and manages signed updates to the inner folder. Launching the inner executable directly skips this step. The signed update manifest and the Windows publisher identity are separate checks. The initial ZIP has no Authenticode signature.
+
+## Private Linux builder
+
+The 0.7.6 build used the Win64 installed engine (UE 5.9, CL 61469031), Epic's Wine fork, VS 2022 and Windows SDK 26100. Keep Epic accounts, Legendary authorization, toolchains, caches, images, and engine binaries private. Use a trusted x86-64 host with Docker and a case-preserving writable disk. Allow roughly 28 GiB RAM for each concurrent cook. Never run unreviewed changes on a builder with access to signing or publication credentials.
+
+1. Set `work` to an absolute, private directory. Obtain the licensed Windows installation using the owner's Epic account. Verify the installation against its manifest. Set `UE_ROOT=$work/engine`, the directory containing `Engine`.
+2. Check out [Epic's WineResources](https://github.com/EpicGames/WineResources) under `$work/wine-resources` at the revision in `Tools/Windows/prepare_sdk.py`. Install its build requirements in a Python virtual environment, then run `python build/build.py --layout --no-sudo` in that checkout. Build the generated `build/context` with Docker Buildx as `promptknight/ue-wine:11.7-72777b0` using `--load --platform linux/amd64`. Limit the generated make job count on shared hosts.
+3. Put the pinned [msvc-wine](https://github.com/mstorsjo/msvc-wine) downloader in `$work/msvc/vsdownload.py`. The helper checks its digest and chooses the SDK components from the engine manifest. Run the following from the PromptKnight repository once the owner has accepted the Microsoft terms.
+
+```sh
+python3 -I Tools/Windows/prepare_sdk.py "$work" "$UE_ROOT" --accept-microsoft-license
+docker buildx build --load --platform linux/amd64 -t promptknight/ue-msvc:5.9-vs2022 "$work/sdk-source"
+docker buildx build --load --platform linux/amd64 -t promptknight/ue-autosdk:5.9-72777b0 "$work/sdk"
+```
+
+## Build and check
+
+Use separate working trees and engine directories for simultaneous Development and Shipping builds. The game tree contains only the project, source, configuration, Windows icon and packaged content. Copy generated assets before cooking. The build container runs with networking disabled. It needs write access to both trees. Set `PK_DOCKER_SUDO=1` for a host configured for passwordless Docker through sudo.
+
+```sh
+export UE_ROOT="$work/engine" NIGHT_GAME_ROOT="$work/game" NIGHT_BUILD_JOBS=8
+mkdir -p "$NIGHT_GAME_ROOT"
+rsync -aR --exclude='.*' --exclude='Content/Forge/' PromptsNight.uproject Config Source Content Build/Windows "$NIGHT_GAME_ROOT/"
+Tools/Windows/build.sh development
+python3 -I Tools/Windows/check.py --development --engine "$UE_ROOT" --project "$NIGHT_GAME_ROOT" --output "$work/Builds"
+Tools/Windows/build.sh shipping
+python3 -I Tools/Windows/launcher.py "$work/PromptKnight.exe"
+python3 -I Tools/Windows/check.py --engine "$UE_ROOT" --project "$NIGHT_GAME_ROOT" --output "$work/Builds" --launcher "$work/PromptKnight.exe"
+```
+
+The launcher build uses Go, llvm-rc and llvm-cvtres. Keep its bytes stable between differential updates. The Shipping check reads the staged containers, restricts the archive to redistributable runtime files, extracts into a path with spaces and runs the actual launcher with Direct3D through DXVK. Supply `--dxvk` if the Proton Hotfix libraries are elsewhere. This check uses the host GPU. A native Windows smoke test remains useful for driver, installer and publisher prompts.
+
+For multiplayer QA use `Server/ops/playtest.py --windows-stage PATH --windows-client 0` and repeat with slot 1 for the guest. Use the Development Windows stage and two private QA accounts. The [initial QA record](../Proof/Validation/Online/Windows076.json) covers both roles. The scripted match forces eliminations to test revives, ambulance returns and placement.
+
+## Release
+
+Copy the ZIP, corresponding .sha256 and .json launch receipt to `Builds/` on the release machine. Stage with `Server/ops/publish.py stage --platform windows` using the project Python. Publish with `publish --platform windows --staged-version VERSION`. Keep the original archives in the private release store for binary deltas. Verify with `verify --platform windows --staged-version VERSION`. The public endpoint is [the Windows download](https://promptknight.fun/download/windows).

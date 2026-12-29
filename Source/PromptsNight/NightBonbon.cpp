@@ -734,9 +734,9 @@ struct FBonbon
         {
             static constexpr double Lip[][2]={{-5.,.08},{-3.7,.68},{-1.5,.96},{.8,1.},{2.4,.78},{2.2,.34},{-.3,-.1}};
             const double T=double(K)/(Drips*8),Y=FMath::Lerp(From-Turn0*Far+1.,To+Turn1*Far-1.,T);
-            const double Swell=FMath::Square(sin(Pi*K/8.));
+            const double Drip=FMath::Square(sin(Pi*K/8.));
             const double Width=K/8%3==0?1.15:.74;
-            const double Depth=Run*(.07+Width*(.24+.16*cos(1.9*(K/8)+Look))*Swell*Swell);
+            const double Depth=Run*(.07+Width*(.24+.16*cos(1.9*(K/8)+Look))*Drip*Drip);
             return F.At(V(Nose+Lip[J][0],Y,Hi+1.-Depth*Lip[J][1]));
         },[&](int,int J){return J<3?Shaded(Fold,.76+.09*J):Blend(Icing,Marble,J==4?.44:.14);},F.Out());
         Skin(Id,2,1,1,false,[&](int J,int K)

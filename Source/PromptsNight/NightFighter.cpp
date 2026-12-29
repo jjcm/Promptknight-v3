@@ -369,12 +369,12 @@ void ANightFighter::SetBase(FMovementBaseInterfaceData* Surface,const FName Bone
     // Don't attach relative movement or network object references to it.
     if(Surface && Surface->IsValid())
     {
-        UObject* Owner=Surface->GetMovementBaseObjectOwner();
-        if(Cast<ANightIsland>(Owner))Surface=nullptr;
+        UObject* BaseOwner=Surface->GetMovementBaseObjectOwner();
+        if(Cast<ANightIsland>(BaseOwner))Surface=nullptr;
         // All rigid cargo shares the deck's reference frame. Basing on a
         // chest instead drops the carrier's tick prerequisite for one frame
         // and rotates network corrections about a different origin.
-        if(auto* Chest=Cast<ANightChest>(Owner))
+        if(auto* Chest=Cast<ANightChest>(BaseOwner))
             if(auto* Carrier=Cast<ANightEvent>(Chest->GetAttachParentActor()))
                 if(auto* Deck=Carrier->MovingDeck())
                 {

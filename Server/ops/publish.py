@@ -1,10 +1,10 @@
-"""Stage one tested Mac or Linux archive, publish privately to R2, then promote.
+"""Stage one tested Mac, Linux or Windows archive, publish privately to R2, then promote.
 
     .venv/bin/python Server/ops/publish.py stage
     .venv/bin/python Server/ops/publish.py publish
     .venv/bin/python Server/ops/publish.py verify
 
-Add --platform linux to any step for Linux x86-64. The Linux builder
+Add --platform linux or --platform windows for x86-64. The game builder
 writes a tested archive and receipt to Builds. The operator's staging area
 and upload journals remain private. Promotion swaps one platform manifest.
 """
@@ -115,48 +115,53 @@ def call(method,url,token,*,attempts=1,**kw):
         if attempt+1<attempts:time.sleep(2**attempt)
     raise RuntimeError(f"R2 {method} failed ({last})")
 
-def linux_product():
+SUFFIX = {"mac":"Mac.zip", "linux":"Linux-x86_64.tar.gz", "windows":"Windows-x86_64.zip"}
+
+def desktop_product(platform):
+    check(platform in ("linux","windows"),"Unexpected desktop platform")
     config=(ROOT/"Config/DefaultGame.ini").read_text()
     m=re.search(r"^ProjectVersion=(\d+\.\d+\.\d+)$",config,re.M)
-    check(m,"Missing Linux build version")
+    check(m,"Missing build version")
     version=m.group(1)
-    name=f"PromptKnight-{version}-Linux-x86_64.tar.gz"
+    name=f"PromptKnight-{version}-{SUFFIX[platform]}"
     return version, ROOT/"Builds"/name, OUTPUT/name
 
-def stage_linux():
-    version,source,path=linux_product()
-    check(source.is_file() and not source.is_symlink(),"Missing Linux archive")
+def stage_desktop(platform):
+    label=platform.capitalize()
+    version,source,path=desktop_product(platform)
+    check(source.is_file() and not source.is_symlink(),f"Missing {label} archive")
     data=json.loads(source.with_name(source.name+".json").read_bytes())
-    check(data["platform"]=="Linux x86_64" and data["build"]=="Shipping" and data["version"]==version and
+    renderers={"linux":("Default Vulkan","Software Vulkan SM5"), "windows":("Direct3D 11","Direct3D 12")}
+    check(data["platform"]==label+" x86_64" and data["build"]=="Shipping" and data["version"]==version and
           data["archive"]==source.name and data["trial_count"]>0 and data["loaded"] and
-          data["renderer"] in ("Default Vulkan","Software Vulkan SM5") and data["ran_seconds"]>0 and
-          data["assets"]["pak"]>0 and data["assets"]["utoc"]>0, "Missing packaged Vulkan launch or asset checks")
+          data["renderer"] in renderers[platform] and data["ran_seconds"]>0 and
+          data["assets"]["pak"]>0 and data["assets"]["utoc"]>0, f"Missing packaged {label} launch or asset checks")
     if version_tuple(version)>=(0,7,0):
         check(data.get("update_receipt") is True and data.get("lobby_seconds",0)>0,
-              "Missing Linux update helper launch receipt")
+              f"Missing {label} update helper launch receipt")
     with tempfile.TemporaryDirectory(dir=OUTPUT) as d:
         temp=Path(d)/source.name
         shutil.copyfile(source,temp)
         item=dict(version=version,bytes=temp.stat().st_size,sha256=digest(temp))
         check(item["sha256"]==data["sha256"] and item["bytes"]==data["bytes"] and item["bytes"]>2048,
-              "Linux archive changed since testing")
+              f"{label} archive changed since testing")
         check(source.with_name(source.name+".sha256").read_text()==item["sha256"]+"  "+source.name+"\n",
-              "Incorrect Linux checksum file")
+              f"Incorrect {label} checksum file")
         temp.replace(path)
         atomic(path.with_suffix(".json"),item)
     print("Ready",path.name,item,flush=True)
 
-def linux_meta(version=None):
+def desktop_meta(platform,version=None):
     # A later cook may have advanced the project while a multipart upload
     # was in flight. Only resume from a previously tested, staged archive.
     if version is None:
-        version,_,path=linux_product()
+        version,_,path=desktop_product(platform)
     else:
         version_tuple(version)
-        path=OUTPUT/f"PromptKnight-{version}-Linux-x86_64.tar.gz"
+        path=OUTPUT/f"PromptKnight-{version}-{SUFFIX[platform]}"
     item=json.loads(path.with_suffix(".json").read_text())
     check(item["version"]==version and item["bytes"]==path.stat().st_size and digest(path)==item["sha256"],
-          "Staged Linux build changed")
+          f"Staged {platform.capitalize()} build changed")
     return path,item
 
 def upload(path,item,platform="mac",*,delta=False):
@@ -164,7 +169,7 @@ def upload(path,item,platform="mac",*,delta=False):
     endpoint=keys["PK_STORE_URL"]
     check(re.fullmatch(r"https://promptknight-assets\.[\w-]+\.workers\.dev",endpoint),"Unexpected asset endpoint")
     key=keys["PK_PUBLISH_KEY"]
-    url=endpoint+"/release/"+item["sha256"]+(".pkd" if delta else ".zip" if platform=="mac" else ".tar.gz")
+    url=endpoint+"/release/"+item["sha256"]+(".pkd" if delta else ".zip" if platform in ("mac","windows") else ".tar.gz")
     journal=OUTPUT/(item["sha256"]+".upload")
     existing=call("HEAD",url,key,attempts=3)
     if existing.status_code==404:
@@ -223,6 +228,27 @@ def unpack(file,where,platform):
         app=where/"PromptKnight.app"
         subprocess.run(["codesign","--verify","--deep","--strict",app],check=True)
         return app
+    if platform=="windows":
+        with zipfile.ZipFile(file) as bundle:
+            seen=set()
+            for item in bundle.infolist():
+                name=item.filename
+                path=Path(name)
+                check((name=="PromptKnight/PromptKnight.exe" or name.startswith("PromptKnight/Game/"))
+                      and path.as_posix()==name and not item.is_dir() and ".." not in path.parts and
+                      not any(c in name for c in ("\\",":")) and name.casefold() not in seen,
+                      "Unexpected Windows ZIP member")
+                seen.add(name.casefold())
+                # Windows does not expose POSIX execute bits. Match Go's
+                # Windows inventory when building the delta on macOS.
+                dest=Path(bundle.extract(item,where))
+                dest.chmod(0o644)
+        game=where/"PromptKnight/Game"
+        for rel in ("Version.txt","PromptsNight.exe","PromptsNight/Binaries/Win64/PromptsNight-Win64-Shipping.exe"):
+            check((game/rel).is_file(),"Incomplete Windows game")
+        check((game.parent/"PromptKnight.exe").is_file(),"Missing Windows launcher")
+        return game
+    check(platform=="linux","Unknown archive platform")
     import tarfile
     with tarfile.open(file,"r:gz") as bundle:
         for member in bundle:
@@ -235,7 +261,7 @@ def make_delta(path,item,platform,previous,*,dry=False,history=None):
     old=previous["version"]
     new=item["version"]
     check(version_tuple(new)>version_tuple(old),"Release must advance")
-    name="Mac.zip" if platform=="mac" else "Linux-x86_64.tar.gz"
+    name=SUFFIX[platform]
     base=OUTPUT/f"PromptKnight-{old}-{name}"
     check(base.is_file() and base.stat().st_size==previous["bytes"] and
           digest(base)==previous["sha256"],"Original published archive required for a binary patch")
@@ -246,7 +272,10 @@ def make_delta(path,item,platform,previous,*,dry=False,history=None):
         src=unpack(base,scratch/"before",platform)
         target=unpack(path,scratch/"after",platform)
         helper=Path("Contents/Helpers/PromptKnightUpdate") if platform=="mac" else Path("PromptKnightUpdate")
-        if not dry:
+        if platform=="windows":
+            for tree,ver in ((src,old),(target,new)):
+                check((tree/"Version.txt").read_text().strip()==ver, "Mismatch in Windows payload version")
+        elif not dry:
             check((src/helper).is_file() and (target/helper).is_file(),"A game archive is missing its updater")
         dest=OUTPUT/f"PromptKnight-{platform}-{old}-to-{new}{'-test' if dry else ''}.pkd"
         patch=scratch/"patch"
@@ -286,11 +315,11 @@ v=env["release"]
 assert v['format']=='PromptKnight/delta-1' and 0 < v['bytes'] <= 12 << 30 and 0 < v['installed'] <= 12 << 30
 assert all(re.fullmatch(r'[a-f0-9]{64}',v[k]) for k in ('base','target'))
 assert type(v['notarized']) is bool and (v['platform']=='mac' or not v['notarized'])
-assert v['platform'] in ('mac','linux') and re.fullmatch(r'\d+\.\d+\.\d+',v['from'])
+assert v['platform'] in ('mac','linux','windows') and re.fullmatch(r'\d+\.\d+\.\d+',v['from'])
 assert re.fullmatch(r'\d+\.\d+\.\d+',v['to']) and re.fullmatch(r'[a-f0-9]{64}',v['sha256'])
 root=pathlib.Path('/var/lib/promptknight')
 dest=root/('delta-'+v['platform']+'-'+v['from']+'.json')
-active=json.loads((root/('release.json' if v['platform']=='mac' else 'release-linux.json')).read_bytes())
+active=json.loads((root/('release.json' if v['platform']=='mac' else 'release-'+v['platform']+'.json')).read_bytes())
 assert active['version']==v['from'], 'Release base has moved'
 assert tuple(map(int,v['to'].split('.'))) > tuple(map(int,v['from'].split('.'))), 'Update must advance'
 assert not active.get('notarized') or v['notarized'], 'Missing Developer ID ticket'
@@ -321,7 +350,7 @@ def promote(item,platform="mac"):
 import json,os,pathlib,re,sys,tempfile
 v=json.loads(sys.argv[1])
 target=sys.argv[2]
-assert target in ('mac','linux')
+assert target in ('mac','linux','windows')
 keys={'version','sha256','bytes'}
 if target=='mac':
     keys.add('notarized')
@@ -329,7 +358,7 @@ if target=='mac':
 assert set(v)==keys and re.fullmatch(r'\d+\.\d+\.\d+',v['version'])
 assert re.fullmatch('[0-9a-f]{64}',v['sha256']) and v['bytes']>0
 root=pathlib.Path('/var/lib/promptknight')
-dest=root/('release.json' if target=='mac' else 'release-linux.json')
+dest=root/('release.json' if target=='mac' else 'release-'+target+'.json')
 if dest.exists():
     previous=json.loads(dest.read_text())
     prior=tuple(map(int,previous['version'].split('.')))
@@ -373,16 +402,16 @@ def public(path,item,platform="mac"):
             check(r.content==f.read(),"Resume test mismatch")
     with fetch(route) as r:verify_stream(r,item)
     print("Downloaded a complete copy over HTTPS and tested byte range resume",flush=True)
-    receipt="Release.json" if platform=="mac" else "ReleaseLinux.json"
+    receipt="Release.json" if platform=="mac" else "Release"+platform.capitalize()+".json"
     atomic(ROOT/"Proof/Validation/Online"/receipt,dict(url=ORIGIN+route,verified=["origin","https","range","checksum"],**item))
 
 def main(action,platform="mac",staged_version=None):
-    check(staged_version is None or (platform=="linux" and action in {"publish","verify"}),
-          "Use --staged-version for an existing staged Linux build")
+    check(staged_version is None or (platform in ("linux","windows") and action in {"publish","verify"}),
+          "Use --staged-version for an existing staged desktop build")
     os.umask(0o077)
     OUTPUT.mkdir(mode=0o700,parents=True,exist_ok=True)
-    if action=="stage":return stage() if platform=="mac" else stage_linux()
-    path,item=meta() if platform=="mac" else linux_meta(staged_version)
+    if action=="stage":return stage() if platform=="mac" else stage_desktop(platform)
+    path,item=meta() if platform=="mac" else desktop_meta(platform,staged_version)
     if action=="publish":
         patch=next_delta(path,item,platform)
         upload(path,item,platform)
@@ -397,9 +426,9 @@ def main(action,platform="mac",staged_version=None):
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__)
     p.add_argument("action",choices=("stage","publish","verify"))
-    p.add_argument("--platform",choices=("mac","linux"),default="mac")
+    p.add_argument("--platform",choices=tuple(SUFFIX),default="mac")
     p.add_argument("--developer-id", action="store_true", help="Require a notarized Mac archive")
-    p.add_argument("--staged-version",help="Publish or verify a previously staged Linux version after the next cook")
+    p.add_argument("--staged-version",help="Publish or verify a previously staged desktop version after the next cook")
     args=p.parse_args()
     if args.developer_id:
         if args.platform!="mac":p.error("--developer-id is for macOS only")

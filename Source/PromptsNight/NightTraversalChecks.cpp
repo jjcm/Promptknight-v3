@@ -118,10 +118,10 @@ bool NightChecks::Traversal(UWorld* World)
         for(int Boost=0;Boost<2;++Boost)
         {
             Spawn(-2300);
-            Hero->SetControls(false,Boost,false,false);
+            Hero->SetControls(false,Boost!=0,false,false);
             Step(Hz);
             const double X=Hero->GetActorLocation().X;
-            Hero->SetControls(false,Boost,false,true);
+            Hero->SetControls(false,Boost!=0,false,true);
             Step(1);
             const double Start=M->Velocity.X;
             Check(Hero->SlideProgress()>=0 && Hero->bIsCrouched && Start>(Boost?760.:500.),TEXT("enter slide"));

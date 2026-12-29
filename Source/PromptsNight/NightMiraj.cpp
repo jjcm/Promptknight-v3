@@ -1578,8 +1578,8 @@ struct FKsar
             Mould(Kit.Art(Id),10,24,[&](int J,int K)
             {
                 const double T=J*.1,A=Tau*K/24.,Flute=FMath::Square(sin(3.*A));
-                const double Broad=.5+(.45+.11*Flute)*sin(.5*Tau*T);
-                return Heart+R*(Compass(A)*Broad+Lift(2.08*T-1.08));
+                const double FluteWidth=.5+(.45+.11*Flute)*sin(.5*Tau*T);
+                return Heart+R*(Compass(A)*FluteWidth+Lift(2.08*T-1.08));
             },[&](int J,int K)
             {
                 if(K%4==0)return J==2 || J==8?Bright:Deep;

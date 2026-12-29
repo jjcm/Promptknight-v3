@@ -27,7 +27,7 @@
 void ANightPilot::TestWorkshop(float Dt)
 {
     using V=FVector;
-    static TWeakObjectPtr<ANightFighter> Player;
+    static TWeakObjectPtr<ANightFighter> DemoPlayer;
     static TWeakObjectPtr<ANightChest> Coffer;
     static int West=INDEX_NONE;
     static bool Struck=false,Followed=false,Unlatched=false;
@@ -86,17 +86,17 @@ void ANightPilot::TestWorkshop(float Dt)
         IFileManager::Get().MakeDirectory(*Dir,true);
         double Gap=132.;
         FParse::Value(Cmd,TEXT("NightGap="),Gap);
-        auto* Character=GetWorld()->SpawnActor<ANightFighter>(To(Deck?V(302,67,408):Treasure?V(280,-100,92):V(0,Gap-432.,92)),
+        auto* DemoFighter=GetWorld()->SpawnActor<ANightFighter>(To(Deck?V(302,67,408):Treasure?V(280,-100,92):V(0,Gap-432.,92)),
             Treasure?Pose.Rotator():Face,Spawn);
-        if(!Character)return Fail(TEXT("fighter"));
-        Character->Enter(TEXT("surveyor"),TEXT("Tester"),Wear,false,581);
-        Character->Gliding=false;
-        Character->GetCharacterMovement()->StopMovementImmediately();
-        Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-        if(Deck)Character->Pitch=Slope;
-        Character->SelectTool(!Treasure);
-        Player=Character;
-        if(Mixing && Book && Book->Temporary){Spectating=Character;Book->Music=0;}
+        if(!DemoFighter)return Fail(TEXT("fighter"));
+        DemoFighter->Enter(TEXT("surveyor"),TEXT("Tester"),Wear,false,581);
+        DemoFighter->Gliding=false;
+        DemoFighter->GetCharacterMovement()->StopMovementImmediately();
+        DemoFighter->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+        if(Deck)DemoFighter->Pitch=Slope;
+        DemoFighter->SelectTool(!Treasure);
+        DemoPlayer=DemoFighter;
+        if(Mixing && Book && Book->Temporary){Spectating=DemoFighter;Book->Music=0;}
         const int SpawnRoom=Deck?1:0;
         const auto& Socket=Plan.Rooms[SpawnRoom];
         Coffer=GetWorld()->SpawnActor<ANightChest>(Socket.Foot+V(0,0,1),Socket.Facing.Rotator(),Spawn);
@@ -108,8 +108,8 @@ void ANightPilot::TestWorkshop(float Dt)
         if(Deck)Record=TEXT("frame,t,phase,hit_points,tip_x,tip_y,tip_z,deck_height,root_y,chest_open,travel_cm,face_gap_cm,foot_z,chest_z\n");
         ++TestStep;
     }
-    if(!Player.IsValid() || !Coffer.IsValid() || !State.Island)return Fail(TEXT("lifetime"));
-    auto& Fighter=*Player.Get();
+    if(!DemoPlayer.IsValid() || !Coffer.IsValid() || !State.Island)return Fail(TEXT("lifetime"));
+    auto& Fighter=*DemoPlayer.Get();
     auto* Camera=Stage->Camera.Get();
     if(GetViewTarget()!=Camera)SetViewTarget(Camera);
     V Eye=Treasure?V(-8,-126,167):V(-337,-105,163);

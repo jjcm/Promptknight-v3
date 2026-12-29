@@ -29,7 +29,7 @@ class Direct(unittest.TestCase):
         subprocess.run([sys.executable,'-I','-c',script],input=input,check=True,capture_output=True)
 
     def test_chain_and_recovery(self):
-        for platform in ('linux','mac'):
+        for platform in ('linux','mac','windows'):
             v=['0.7.0','0.7.1','0.7.2']
             def record(i,j):
                 info={'format':'PromptKnight/delta-1','platform':platform,'from':v[i],'to':v[j],
@@ -38,7 +38,7 @@ class Direct(unittest.TestCase):
                 return dict(release=info,signature='Z'*86+'==')
             current=dict(bytes=3000,version=v[2],sha256='f'*64)
             if platform=='mac':current['notarized']=True
-            where=self.base/('release.json' if platform=='mac' else 'release-linux.json')
+            where=self.base/('release.json' if platform=='mac' else 'release-'+platform+'.json')
             where.write_text(json.dumps(current))
             for i in (0,1):
                 data=json.dumps(record(i,i+1))

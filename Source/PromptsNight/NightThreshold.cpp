@@ -886,7 +886,7 @@ struct FVerge
             constexpr double Lean[]={0.,.42,.14,.05,0.,0.},Light[]={.45,1.,1.05,1.12,1.,.92};
             return K%3?Shade(Wash(Moss,Sprig,Lean[J]),Light[J]):Shade(Moss,Light[J]*(J==1 || J==2?.74:1.));
         });
-        for(int I=0;I<4;++I)Rosette(M,P+Radial(A+I*1.7)*32+Up(149*H),34,6,I%2);
+        for(int I=0;I<4;++I)Rosette(M,P+Radial(A+I*1.7)*32+Up(149*H),34,6,I%2!=0);
 
         // One stem from end to end, with a leaf to either side in turn. It runs along the brim,
         // turns down over the corner and curls up again at its tip.

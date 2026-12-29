@@ -47,7 +47,7 @@ type Signed struct {
 	Signature []byte   `json:"signature"`
 }
 
-func Platform(s string) bool { return s == "mac" || s == "linux" }
+func Platform(s string) bool { return s == "mac" || s == "linux" || s == "windows" }
 func Version(s string) bool  { return versionRE.MatchString(s) }
 func Newer(candidate, prev string) bool {
 	if !Version(candidate) || !Version(prev) {

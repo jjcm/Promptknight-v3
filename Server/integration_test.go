@@ -450,10 +450,27 @@ func TestPlatformReleases(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	stage("release-windows.json", "0.7.6")
+	a.files.Store("/release/"+tag+".zip", b)
+	win := a.call(200, "", "release", nil)
+	if win["windows"] == nil || win["url"] != "/download/windows" || win["linux"] != nil || win["mac"] != nil {
+		t.Fatal("Windows alone should be downloadable")
+	}
+	for _, verb := range []string{"HEAD", "GET"} {
+		r := a.roundtrip(verb, "/download/windows", "", nil, nil)
+		if r.Code != 200 || r.Header().Get("Content-Type") != "application/zip" || r.Header().Get("X-Checksum-SHA256") != tag ||
+			r.Header().Get("Content-Disposition") != `attachment; filename="PromptKnight-0.7.6-Windows-x86_64.zip"` ||
+			verb == "HEAD" && r.Body.Len() != 0 || verb == "GET" && !bytes.Equal(r.Body.Bytes(), b) {
+			t.Fatalf("%s Windows download response %d, %v", verb, r.Code, r.Header())
+		}
+	}
+	if r := a.roundtrip("GET", "/download/windows", "", nil, map[string]string{"Range": "bytes=-5"}); r.Code != 206 || r.Body.String() != "bytes" {
+		t.Fatal("wrong Windows range")
+	}
 	stage("release-linux.json", "0.5.0")
 	show := a.call(200, "", "release", nil)
 	if show["linux"] == nil || show["mac"] != nil || show["url"] != "/download/linux" {
-		t.Fatal("Linux alone should be downloadable")
+		t.Fatal("Linux compatibility URL expected")
 	}
 	stage("release.json", "0.4.1")
 	show = a.call(200, "", "release", nil)
@@ -472,15 +489,21 @@ func TestPlatformReleases(t *testing.T) {
 	if resume.Code != 206 || resume.Body.String() != "bytes" {
 		t.Fatal("wrong Linux range")
 	}
-	for _, platform := range []string{"mac", "linux"} {
+	for _, platform := range []string{"mac", "linux", "windows"} {
 		sum := a.roundtrip("GET", "/download/"+platform+".sha256", "", nil, nil)
 		filename := "PromptKnight-0.4.1-Mac.zip"
 		if platform == "linux" {
 			filename = "PromptKnight-0.5.0-Linux-x86_64.tar.gz"
+		} else if platform == "windows" {
+			filename = "PromptKnight-0.7.6-Windows-x86_64.zip"
 		}
 		if sum.Code != 200 || sum.Body.String() != tag+"  "+filename+"\n" {
 			t.Fatalf("wrong %s checksum file", platform)
 		}
+	}
+	stage("release-windows.json", "../0.7.6")
+	if r := a.roundtrip("GET", "/download/windows", "", nil, nil); r.Code != 503 {
+		t.Fatal("invalid Windows manifest")
 	}
 	stage("release-linux.json", "../0.5.0")
 	show = a.call(200, "", "release", nil)

@@ -20,10 +20,12 @@ func TestBrowserPreview(t *testing.T) {
 	a.step.Store(time.Now().Unix())
 	ui := httptest.NewUnstartedServer(a.h)
 	a.cfg.Origin = "http://" + ui.Listener.Addr().String()
-	for _, v := range []distribution{macBuild, linuxBuild} {
+	for _, v := range []distribution{macBuild, linuxBuild, windowsBuild} {
 		b := []byte("PromptKnight local test archive")
 		if v.platform == "linux" {
 			b = []byte("PromptKnight local linux archive")
+		} else if v.platform == "windows" {
+			b = []byte("PromptKnight local windows archive")
 		}
 		tag := digest(b)
 		a.files.Store("/release/"+tag+v.extension, b)

@@ -43,6 +43,7 @@ type distribution struct {
 }
 
 var macBuild = distribution{"mac", "release.json", "Mac", ".zip", "application/zip"}
+var windowsBuild = distribution{"windows", "release-windows.json", "Windows-x86_64", ".zip", "application/zip"}
 var linuxBuild = distribution{"linux", "release-linux.json", "Linux-x86_64", ".tar.gz", "application/gzip"}
 
 func (s *server) build(target distribution) (v release, available bool) {
@@ -104,7 +105,12 @@ func (s *server) deliver(m *http.ServeMux) {
 	m.HandleFunc("GET /v1/release", func(w http.ResponseWriter, r *http.Request) {
 		mac, macOK := s.build(macBuild)
 		linux, linuxOK := s.build(linuxBuild)
-		info := obj{"available": macOK || linuxOK}
+		windows, windowsOK := s.build(windowsBuild)
+		info := obj{"available": macOK || linuxOK || windowsOK}
+		if windowsOK {
+			info["windows"] = obj{"version": windows.Version, "bytes": windows.Size, "sha256": windows.SHA}
+			info["url"] = "/download/windows"
+		}
 		if linuxOK {
 			info["linux"] = obj{"version": linux.Version, "bytes": linux.Size, "sha256": linux.SHA}
 			info["url"] = "/download/linux"
@@ -114,7 +120,7 @@ func (s *server) deliver(m *http.ServeMux) {
 		}
 		ok(w, info)
 	})
-	for _, target := range []distribution{macBuild, linuxBuild} {
+	for _, target := range []distribution{macBuild, linuxBuild, windowsBuild} {
 		m.HandleFunc("GET /download/"+target.platform+".sha256", func(w http.ResponseWriter, r *http.Request) {
 			v, available := s.build(target)
 			if !available {

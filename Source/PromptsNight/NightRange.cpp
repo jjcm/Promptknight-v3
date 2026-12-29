@@ -105,11 +105,11 @@ static bool Obstacles(UWorld* World,const TArray<FString>& Keys,const FString& L
         for(int Pitch:{-65,-22,-2,33,64})
         {
             FRotator Look(Pitch,0.,0.);
-            Shooter->IsAiming=Zoom;
+            Shooter->IsAiming=Zoom!=0;
             Shooter->LocalZoom=Zoom;
             Shooter->Gun=Kind;
             FNightDrive D;
-            D.Gun=Kind; D.Aiming=Zoom; D.AimPitch=Pitch;
+            D.Gun=Kind; D.Aiming=Zoom!=0; D.AimPitch=Pitch;
             D.Velocity=FVector3f(0.,-175.,0.);
             Shooter->Body->Motion.Reset(*Shooter->Body->Rig);
             for(int T=0;T<42;++T)Shooter->Body->Drive(D,1.f/60.f);
@@ -341,7 +341,7 @@ bool NightChecks::FireTest(UWorld* World,const TArray<FString>& Keys,const FStri
         {
             Target->Body->Pose(H?FName("walk"):FName("run"),H?.355f:.73f);
             V Focus;
-            if(!Seat(Target,H,Focus))
+            if(!Seat(Target,H!=0,Focus))
             {
                 UE_LOG(LogTemp,Error,TEXT("Missing exposed target %s zone %d"),*Key,H);
                 Valid=false;
@@ -353,11 +353,11 @@ bool NightChecks::FireTest(UWorld* World,const TArray<FString>& Keys,const FStri
             for(const auto& Shooter:Shooters)
             {
                 for(int I=0;I<5;++I)
-                    Valid&=Test(World,Target,I,Focus,H,TEXT("close"),CSV,Screen,Shooter);
-                Valid&=Test(World,Target,Pistol,Focus,H,TEXT("bot"),CSV,Screen,Shooter);
-                Valid&=Test(World,Target,Sniper,Focus,H,TEXT("blocked"),CSV,Screen,Shooter);
-                Valid&=Test(World,Target,Sniper,Focus,H,TEXT("miss"),CSV,Screen,Shooter);
-                Valid&=Test(World,Target,Sniper,Focus,H,TEXT("far"),CSV,Screen,Shooter);
+                    Valid&=Test(World,Target,I,Focus,H!=0,TEXT("close"),CSV,Screen,Shooter);
+                Valid&=Test(World,Target,Pistol,Focus,H!=0,TEXT("bot"),CSV,Screen,Shooter);
+                Valid&=Test(World,Target,Sniper,Focus,H!=0,TEXT("blocked"),CSV,Screen,Shooter);
+                Valid&=Test(World,Target,Sniper,Focus,H!=0,TEXT("miss"),CSV,Screen,Shooter);
+                Valid&=Test(World,Target,Sniper,Focus,H!=0,TEXT("far"),CSV,Screen,Shooter);
             }
         }
         Target->Health=100;

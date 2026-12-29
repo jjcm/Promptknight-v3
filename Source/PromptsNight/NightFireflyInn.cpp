@@ -752,7 +752,7 @@ struct FInn
             for(const int End:{0,1})
             {
                 if(Rise+Gauge<Hidden[End])continue;
-                const bool Worn=(Free>>End)&1;
+                const bool Worn=((Free>>End)&1)!=0;
                 const V Out=Along*Way(End),Facing=Pose.RotateVector(Out);
                 const int First=Mesh.P.Num();
                 if(Worn)Mesh.Vertex(Kit.At(Ends[End]+Out*.7),Facing,Sawn);

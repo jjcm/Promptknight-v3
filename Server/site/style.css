@@ -150,8 +150,9 @@ dialog.panel{position:fixed;background:linear-gradient(140deg,#142e50,#0b1a35)}
 dialog::backdrop{background:#040920ce;backdrop-filter:blur(7px)}
 dialog p{margin-block:1.1em;color:#d8e6f6}
 dialog h2{font-size:2.6rem}
-.platforms{display:grid;grid-template-columns:1fr 1fr;gap:4px;border:1px solid #35547b;border-radius:14px;padding:4px;margin-top:20px;background:#081b34}
+.platforms{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;border:1px solid #35547b;border-radius:14px;padding:4px;margin-top:20px;background:#081b34}
 .platforms button{font-size:1rem;border-radius:10px;display:flex;justify-content:center;align-items:center;gap:8px;min-height:43px;color:#c4d5ef;font-weight:700}
+@media(max-width:515px){.platforms:has(button:nth-child(3)) button svg{display:none}.platforms:has(button:nth-child(3)) button{font-size:.9rem;min-width:0;padding:0 2px}}
 .platforms button:hover{background:#173456}
 .platforms button[aria-pressed=true]{color:var(--lime);background:#224466;box-shadow:inset 0 0 0 1px var(--lime)}
 .installer details .textlink{margin-top:10px}

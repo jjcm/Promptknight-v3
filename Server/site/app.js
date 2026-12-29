@@ -112,6 +112,7 @@ function popup(body,cls=''){
 }
 const downloads={
  mac:{title:'macOS',hardware:'Mac with Apple silicon',icon:'apple',file:'ZIP'},
+ windows:{title:'Windows',hardware:'Windows · x86-64',icon:'desktop',file:'ZIP'},
  linux:{title:'Linux',hardware:'Linux · x86-64 · Vulkan',icon:'desktop',file:'tar.gz'}
 }
 function selectBuild(info,target){
@@ -119,7 +120,9 @@ function selectBuild(info,target){
  const [major,minor]=record.version.split('.').map(Number)
  const updates=major>0||minor>=7
  for(const el of dialog.querySelectorAll('[data-target]')) el.setAttribute('aria-pressed',String(target===el.dataset.target))
- const note=target==='linux'?
+ const note=target==='windows'?
+   'Extract the entire ZIP, then open PromptKnight.exe. This Windows build is unsigned.':
+   target==='linux'?
    'Extract the archive and run PromptKnight.sh from the PromptKnight folder.':
    record.notarized?'Open the ZIP and drag PromptKnight into Applications.':'This preview is locally signed. Apple hasn’t notarized it, so macOS may block it from opening.'
  $('#buildInfo',dialog).innerHTML=`<p class="gameRelease">${os.hardware} <span>v${esc(record.version)} &nbsp;·&nbsp; ${(record.bytes/1e9).toFixed(2)}&nbsp;GB</span></p>
@@ -135,7 +138,7 @@ function selectBuild(info,target){
 async function download(){
  const info=await api('release')
  const targets=Object.keys(downloads).filter(key=>info[key])
- const preferred=/Linux/i.test(navigator.userAgent)&&!/Android/i.test(navigator.userAgent)?'linux':'mac'
+ const preferred=/Windows NT/i.test(navigator.userAgent)?'windows':/Linux/i.test(navigator.userAgent)&&!/Android/i.test(navigator.userAgent)?'linux':'mac'
  const selected=targets.includes(preferred)?preferred:targets[0]
  const bar=targets.length>1?`<div class="platforms" role="group" aria-label="Operating system">${targets.map(t=>
   `<button type="button" data-target="${t}" aria-controls="buildInfo">${icon(downloads[t].icon)}${downloads[t].title}</button>`).join('')}</div>`:''

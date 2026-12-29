@@ -68,7 +68,7 @@ static int Assess(const FNightRig& Rig,int Gun,FString& CSV,FIntPoint& Checks)
     {
         D=FNightDrive();
         D.Gun=Gun;
-        D.Aiming=Ads;
+        D.Aiming=Ads!=0;
         D.Crouching=Stance==1 || Stance==5;
         const float Speed=D.Crouching?CrouchSpeed:D.Aiming?AimSpeed:RunSpeed;
         if(Stance==2)D.Velocity.X=Speed;

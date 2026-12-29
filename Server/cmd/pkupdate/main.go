@@ -13,9 +13,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
-	"golang.org/x/sys/unix"
 	"promptknight/internal/pkpatch"
 )
 
@@ -32,7 +32,7 @@ func local() (install, error) {
 	if err != nil {
 		return x, err
 	}
-	exe, err = filepath.EvalSymlinks(exe)
+	exe, err = launcherPath(exe)
 	if err != nil {
 		return x, err
 	}
@@ -41,6 +41,9 @@ func local() (install, error) {
 	if runtime.GOOS == "darwin" {
 		root = filepath.Dir(filepath.Dir(root))
 		platform = "mac"
+	} else if runtime.GOOS == "windows" {
+		platform = "windows"
+		root = filepath.Join(root, "Game")
 	}
 	if !pkpatch.Version(version) || exe != helper(root, platform) || !runnable(executable(root, platform)) {
 		return x, pkpatch.ErrBase
@@ -54,7 +57,7 @@ func local() (install, error) {
 		return x, err
 	}
 	info, err := os.Lstat(dir)
-	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
+	if err != nil || !info.IsDir() || (runtime.GOOS != "windows" && info.Mode().Perm()&0077 != 0) {
 		return x, pkpatch.ErrBase
 	}
 	x.root = root
@@ -71,7 +74,7 @@ type displayOptions struct {
 	x, y     *int
 }
 
-var launchSwitches = []string{"windowed", "fullscreen", "borderless", "nosound", "nosplash", "novsync", "sm5", "sm6", "vulkan", "allowcpudevices"}
+var launchSwitches = []string{"windowed", "fullscreen", "borderless", "nosound", "nosplash", "novsync", "sm5", "sm6", "vulkan", "allowcpudevices", "dx11", "dx12", "d3d11", "d3d12"}
 
 func displayFlags(fs *flag.FlagSet) displayOptions {
 	d := displayOptions{switches: make(map[string]*bool)}
@@ -87,6 +90,9 @@ func (d displayOptions) args(platform string) []string {
 	var args []string
 	for _, name := range launchSwitches {
 		if platform != "linux" && (name == "vulkan" || name == "allowcpudevices") {
+			continue
+		}
+		if platform != "windows" && (strings.HasPrefix(name, "dx") || strings.HasPrefix(name, "d3d")) {
 			continue
 		}
 		if *d.switches[name] {
@@ -123,7 +129,7 @@ func run() error {
 		return err
 	}
 	defer lock.Close()
-	if err = unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+	if err = takeLock(lock); err != nil {
 		return err
 	}
 	if *apply == 0 {
@@ -169,7 +175,7 @@ func run() error {
 }
 
 func main() {
-	if err := run(); err != nil {
+	if err := entry(); err != nil {
 		phase := "error"
 		if errors.Is(err, pkpatch.ErrBase) || errors.Is(err, os.ErrPermission) {
 			phase = "manual"
