@@ -62,9 +62,12 @@ The layout audit checked 44,178 collision boxes, 33,035 panels, 836 rooms and 64
 
 The bake adds detail around the banks and shares edge splits across tiles. The collision surface, footprints and tire contacts follow the raised mesh. Roads, building floors, shoreline and steep slopes limit the lift. The current bake adds 406,308 triangles across the island and reaches 60 cm at its highest. Both sides matched at all 203,154 split edges.
 
+The builder also checks the slope of every collision triangle in the snowbank cells. A small lip on an existing hill can exceed the fighter’s 46° walking limit even when the hill and lip pass separately. The check uses the same packed heights and triangle splits as the game. Of 440,986 faces checked, none crossed from walkable to too steep.
+
 Run these commands from the project root to check the split edges and compare the bake to the shipped file. If the paint changed, rebuild it first with [biome_paint.py](../Tools/Art/biome_paint.py). To accept an intentional change, run [snowdrifts.py](../Tools/Art/snowdrifts.py) again with `--publish` before packaging the clients.
 
 ```sh
+.venv/bin/python Tools/Art/test_snowdrifts.py
 .venv/bin/python Tools/Art/snowdrifts.py
 cmp Saved/QA/Paint078/LanternDrifts.pni Content/Archipelago/LanternDrifts.pni
 ```

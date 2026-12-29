@@ -16,6 +16,7 @@ from biome_paint import ROOT, ISLANDS, ATLAS, SVG, FACES, blur, face, points, ra
 
 N = 8
 PITCH = 375 / N
+CELL = np.dtype([("key", "<u4"), ("sample", "u1", (N + 1, N + 1, 2))])
 # Includes all four painted approaches, their off-shore continuation and soft margins.
 X0, Y0, X1, Y1 = 0, 460, 592, 876
 
@@ -139,44 +140,75 @@ def refinement(height, shade):
     return keep
 
 
-def check_splits(data, keep):
-    """Visit the same two triangle trees per cell as the game. Every inserted
-    vertex has exactly two incident split triangles, even across tile seams.
-    Counting by global midpoint also catches a finer child with no parent.
+def check_surface(data, keep, terrain):
+    """Visit the same two triangle trees per cell as NightDrifts::Surface.
+    Count every midpoint on both sides of a seam and check the final faces,
+    including the original terrain slope under each packed snow sample.
     """
     hits = np.zeros_like(keep, dtype="u1")
     keys = data["key"].astype("i4")
-    x, y = (keys % 1024 - X0) * N, (keys // 1024 - Y0) * N
+    i, j = keys % 1024, keys // 1024
+    x, y = (i - X0) * N, (j - Y0) * N
+    limit = np.tan(np.deg2rad(46))  # ANightFighter's walkable floor angle
+    faces = 0
 
-    def visit(indices, a, b, c, left):
-        if not left or not len(indices):
+    def check_grade(rows, a, b, c, ground):
+        nonlocal faces
+        if not len(rows):
+            return
+        # Each child inherits the plane of its parent before the lift.
+        # Solve the two edge equations to recover the extra slope from
+        # quantized heights. A central difference can miss a steep lip.
+        coords = np.array([a, b, c])
+        steps = (coords[1:] - coords[0]) * PITCH
+        depth = data["sample"][rows[:, None], coords[:, 1], coords[:, 0], 0] * .25
+        extra = np.linalg.solve(steps, (depth[:, 1:] - depth[:, :1]).T).T
+        before = ground[rows]
+        blocked = (np.hypot(*before.T) <= limit) & (np.hypot(*(before + extra).T) > limit)
+        if blocked.any():
+            k = rows[blocked.argmax()]
+            raise ValueError(f"Snow blocks a walkable face in cell ({i[k]}, {j[k]}) at {a}, {b}, {c}")
+        faces += len(rows)
+
+    def visit(indices, a, b, c, left, ground):
+        if not len(indices):
+            return
+        if not left:
+            check_grade(indices, a, b, c, ground)
             return
         mx, my = (a[0] + b[0]) // 2, (a[1] + b[1]) // 2
-        split = indices[data["sample"][indices, my, mx, 1] >= 128]
+        divide = data["sample"][indices, my, mx, 1] >= 128
+        check_grade(indices[~divide], a, b, c, ground)
+        split = indices[divide]
         hits[y[split] + my, x[split] + mx] += 1
-        visit(split, c, a, (mx, my), left - 1)
-        visit(split, b, c, (mx, my), left - 1)
+        visit(split, c, a, (mx, my), left - 1, ground)
+        visit(split, b, c, (mx, my), left - 1, ground)
 
     rows = np.arange(len(keys))
-    visit(rows, (0, 0), (N, N), (N, 0), 6)
-    visit(rows, (N, N), (0, 0), (0, N), 6)
+    z = terrain.astype("f8") / (N * PITCH)
+    nw, ne = z[j, i], z[j, i + 1]
+    sw, se = z[j + 1, i], z[j + 1, i + 1]
+    visit(rows, (0, 0), (N, N), (N, 0), 6, np.column_stack((ne - nw, se - ne)))
+    visit(rows, (N, N), (0, 0), (0, N), 6, np.column_stack((se - sw, sw - nw)))
     bad = np.count_nonzero(hits != 2 * keep)
     if bad:
         raise ValueError(f"{bad} unmatched terrain splits")
     print(f"Matched both sides of all {keep.sum()} adaptive edge splits")
+    print(f"Checked {faces} terrain faces for newly blocked slopes")
+    return faces
 
 
-def pack(height, shade, stamp):
+def pack(height, shade, stamp, terrain):
     keep = refinement(height, shade)
     active = (height > 0) | (shade > 0) | keep
     windows = np.lib.stride_tricks.sliding_window_view(active, (N + 1, N + 1))[::N, ::N]
     j, i = np.nonzero(windows.any(axis=(-1, -2)))
-    data = np.empty(len(i), dtype=[("key", "<u4"), ("sample", "u1", (N + 1, N + 1, 2))])
+    data = np.empty(len(i), dtype=CELL)
     data["key"] = i + X0 + 1024 * (j + Y0)
     for k, field in enumerate((height, shade | (keep.astype("u1") << 7))):
         window = np.lib.stride_tricks.sliding_window_view(field, (N + 1, N + 1))
         data["sample"][..., k] = window[j * N, i * N]
-    check_splits(data, keep)
+    check_surface(data, keep, terrain)
     payload = data.tobytes()
     print(f"{len(i)} bank cells, {keep.sum()*2} extra triangles, {height.max()/4:.2f} cm peak, "
           f"{len(payload)/1048576:.2f} MiB")
@@ -189,7 +221,7 @@ def main():
     args = parser.parse_args()
     raw, _, land = unpack(ROOT / ATLAS)
     height, shade = banks(land, ROOT / ISLANDS)
-    result = pack(height, shade, zlib.crc32(raw))
+    result = pack(height, shade, zlib.crc32(raw), land["height"])
     folder = ROOT / ATLAS.parent if args.publish else ROOT / "Saved/QA/Paint078"
     folder.mkdir(parents=True, exist_ok=True)
     dest = folder / "LanternDrifts.pni"
