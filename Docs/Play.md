@@ -86,6 +86,8 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 
 Everyone lands with **Tidebreaker**. Every building has at least one chest at the start of a match. Look for gold light and listen for the [sustained choir](../Proof/Choir.mp4). [See the lock open up close](../Proof/Coffer.mp4) in a preview mixed with the two game cues. Press **E** to open one. Most chests roll Common or Uncommon guns. About one chest in twenty is gold and guarantees an Epic or Legendary gun. Each contains a gun and one of three supplies — ammunition, a tonic or armour. Stand near each item and press **E** to pick it up. Even the Saltpop pistol comes from a chest. Mako fires fast at short range. Sunstreak is an automatic rifle. Conch fires eight pellets. Nightglass hits hard at long range. Each pellet travels independently and drops under gravity. Lead moving targets and aim a little high at long range.
 
+[Watch six shots in slow motion](../Proof/Combat/Flight076.mp4). Follow the bright streak to see where a round went. Dust kicks up from the ground, walls shed chips and a strike on a vehicle throws blue-white sparks. The brief mark left on a wall or the ground helps you correct your aim.
+
 Armour adds 50 shield. Outside the circle the air turns violet and rain starts falling. Roofs shelter you from the rain, but the storm still damages health directly. It bypasses shields and ignores the character-size adjustment. Check **M** for the next safe area.
 
 After elimination, use **Space** to spectate and the arrows or wheel to change players. A committed trial goes back into the Blender if you quit or leave an unfinished match. Returning from the pre-match room leaves the trial available. Once a skin is won, future defeats never remove that ownership.

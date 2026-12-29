@@ -1,6 +1,4 @@
 #include "NightBurst.h"
-#include "NightFighter.h"
-#include "NightImprints.h"
 #include "NightRules.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
@@ -38,33 +36,4 @@ void FNightBurst::Eject(UWorld& World,FVector Point,FVector Axis,int Gun,int Mod
     const float Delay=Gun==Sniper?.17f:Hull && Model!=2?.14f:.012f;
     Casings.Add({Outlet,Toss,Shots.VRand(),Shots.FRand()*3.14,Shots.FRandRange(17.f,29.f),
         Hull?1.13:.76,Hull?3.36:Long?2.9:1.57,Floor,-Delay,0,Hull});
-}
-
-void FNightBurst::Strike(FVector Point,FVector Normal,ENightStrike Contact,int Seed)
-{
-    const bool Steel=Contact==ENightStrike::Metal;
-    const bool Panel=Contact==ENightStrike::Panel;
-    const FVector N=Normal.GetSafeNormal(SMALL_NUMBER,FVector::UpVector);
-    uint32 Hue=Steel?0xa5b0be:0xe0ac69;
-    if(!Steel && !Panel)
-    {
-        // Use the same biome weights as footsteps and tracks, including
-        // partial snow cover. No additional physics scene query is needed.
-        constexpr uint32 Soil[]={0x997959,0xdde6f5,0xab9552,0xe7bc81,0xc7dcd9,0x6d5747,0xbba081,0xa59894};
-        static_assert(UE_ARRAY_COUNT(Soil)==ShoalArt::FFooting::Count);
-        const auto Mix=ShoalArt::Underfoot(Point,FHitResult{});
-        int Dominant=0;
-        for(int I=1;I<ShoalArt::FFooting::Count;++I)
-            if(Mix.Weight[I]>Mix.Weight[Dominant])Dominant=I;
-        Hue=Soil[Dominant];
-    }
-    FRandomStream Scatter(Seed);
-    for(int I=0;I<(Steel?2:6);++I)
-    {
-        const FVector Speed=Scatter.VRandCone(N,1.31f)*Scatter.FRandRange(51,166)+FVector(0,0,58);
-        Emit(EPart::Mist,Point+N*2,Speed,Hue,Scatter.FRandRange(16,32)*(Steel?.51f:1.f),
-            Scatter.FRandRange(.29f,.56f),3.3f,98.f,.012f*I);
-        if(!Steel)Emit(EPart::Fleck,Point+N*1.68,Speed*1.27,Hue,Scatter.FRandRange(.8f,1.88f),
-            .32f,1.1f,863.f);
-    }
 }

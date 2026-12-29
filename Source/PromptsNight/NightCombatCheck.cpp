@@ -11,6 +11,9 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NightPilot.h"
+#include "NightBuggy.h"
+#include "NightAtlas.h"
+#include "NightTracer.h"
 #include "NightFighter.h"
 #include "NightMode.h"
 #include "NightIsland.h"
@@ -73,6 +76,126 @@ namespace
                 ++Count;
             }
             return Count;
+        }
+
+        // Select ordinary island geometry and fire through the live host.
+        // No test targets, damage hooks or test-only launch messages.
+        FVector TraceAim=FVector::ZeroVector;
+        bool Gunfire(ANightPilot& Pilot,ANightFighter& Hero,int Frame,int Scale,TFunctionRef<void(const TCHAR*)> Capture)
+        {
+            using namespace NightRules;
+            using V=FVector;
+            auto* World=Pilot.GetWorld();
+            auto& Island=*World->GetAuthGameMode<ANightMode>()->Match->Island;
+            constexpr int Span=66;
+            const int Take=Frame/(Span*Scale);
+            const int Step=Frame%(Span*Scale);
+            const int Beat=Step/Scale;
+            constexpr int Guns[]={Rifle,Pistol,SMG,Shotgun,Sniper,Pistol};
+            static const TCHAR* Shots[]={TEXT("Wall"),TEXT("Earth"),TEXT("Snow"),TEXT("Steel"),TEXT("Scope"),TEXT("Cross")};
+            if(Take>=int(UE_ARRAY_COUNT(Guns)))
+            {
+                UE_LOG(LogTemp,Display,TEXT("Tracer captures complete"));
+                return true;
+            }
+            if(Frame==0)
+            {
+                if(!FNightTracerFX::Check(*World))return Fail(TEXT("trajectory or contact geometry"));
+                Origin=Hero.GetActorLocation();
+            }
+            if(!Step)
+            {
+                Hero.Gun=Guns[Take];
+                Hero.Gear[Hero.Gun].Loaded=Gun(Hero.Gun).Magazine;
+                Hero.Mallet=false;
+                const bool Wall=Take==0,Ice=Take==2,Car=Take==3,Far=Take>=4;
+                V Spot=Origin;
+                double Best=1.e9;
+                FCollisionQueryParams Q(SCENE_QUERY_STAT(TracerReview),false,&Hero);
+                auto Probe=[&](V Foot,V To,double Desired)
+                {
+                    if(!Island.Room(Foot,98.))return;
+                    const V At=Foot+V(0,0,140);
+                    FHitResult Hit;
+                    if(!World->LineTraceSingleByChannel(Hit,At,To,ECC_Visibility,Q))return;
+                    if(Car)
+                    {
+                        if(!Cast<ANightBuggy>(Hit.GetActor()))return;
+                    }
+                    else if(Wall)
+                    {
+                        if(Island.Breakable(Hit)==INDEX_NONE || FMath::Abs(Hit.ImpactNormal.Z)>.1f)return;
+                        if(((At-Hit.ImpactPoint).GetSafeNormal()|Hit.ImpactNormal)<.85)return;
+                    }
+                    else if(Island.Breakable(Hit)!=INDEX_NONE || Hit.ImpactNormal.Z<.91 ||
+                        FMath::Abs(Hit.ImpactPoint.Z-ANightIsland::Height(Hit.ImpactPoint.X,Hit.ImpactPoint.Y))>19.)return;
+                    const double Score=FMath::Abs(Hit.Distance-Desired);
+                    if(Score<Best && Hit.Distance>390.)
+                    {
+                        Best=Score;
+                        Spot=Foot+V(0,0,100);
+                        TraceAim=Hit.ImpactPoint;
+                    }
+                };
+                if(Car)
+                {
+                    for(TActorIterator<ANightBuggy> It(World);It && Best>16.;++It)
+                    {
+                        const V Hub=It->GetActorLocation();
+                        for(double Sign:{1.,-1.})
+                        {
+                            const V Where=Hub+It->GetActorRightVector()*Sign*996.;
+                            Probe(ANightIsland::At(Where.X,Where.Y),Hub+V(0,0,27.),892.);
+                        }
+                    }
+                }
+                else
+                {
+                    FRandomStream Scan(Ice?273:610);
+                    for(int I=0;I<300 && Best>4.;++I)
+                    {
+                        const double R=Ice?Scan.FRandRange(38000,147000):I<6?0.:Scan.FRandRange(1200,20500);
+                        const double Angle=I*2.39996;
+                        const V F=ANightIsland::At(Origin.X+cos(Angle)*R,Origin.Y+sin(Angle)*R);
+                        if(Ice && NightReach::Climate(FVector2D(F)).Weight[1]<.96f)continue;
+                        for(int K=0;K<20;++K)
+                        {
+                            const double Az=Angle+K*PI/10.;
+                            const V Dir(cos(Az),sin(Az),0.);
+                            const double Distance=Far?8800.:Ice?1880.:1360.;
+                            V End=F+Dir*(Wall?4400.:Distance);
+                            End.Z=Wall?F.Z+168.:ANightIsland::Height(End.X,End.Y)-4.;
+                            Probe(F,End,Wall?820.:Distance);
+                        }
+                    }
+                }
+                if(Best>=1.e9)return Fail(TEXT("surface unavailable"));
+                Hero.SetActorLocationAndRotation(Spot,FRotator(0,(TraceAim-Spot).Rotation().Yaw,0),false,nullptr,ETeleportType::TeleportPhysics);
+                Hero.GetCharacterMovement()->StopMovementImmediately();
+                Hero.GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+                UE_LOG(LogTemp,Display,TEXT("Tracer take %s, %.1f m"),Shots[Take],V::Distance(Spot,TraceAim)*.01);
+            }
+            FRotator Aim=(TraceAim-Hero.GetActorLocation()).Rotation();
+            for(int K=0;K<4;++K)Aim=(TraceAim-Hero.CameraPoint(Aim,Hero.LocalZoom)).Rotation();
+            Pilot.SetControlRotation(Aim);
+            if(Take==4)Hero.SetControls(true,false,false,false);
+            if(Take==5)
+            {
+                if(auto* HUD=Pilot.GetHUD())HUD->bShowHUD=false;
+                Hero.SetControls(false,false,false,false);
+                const V Focus=FMath::Lerp(Hero.GetActorLocation()+V(0,0,60),TraceAim,.47);
+                const V Side=((TraceAim-Hero.GetActorLocation())^V::UpVector).GetSafeNormal();
+                Lens(Pilot,Focus+Side*5160.+V(0,0,1340.),Focus,83.);
+            }
+            if(Step==23*Scale || (Take==2 && (Step==27*Scale || Step==31*Scale || Step==35*Scale)))
+            {
+                const int Before=Hero.Gear[Hero.Gun].Loaded;
+                Hero.Fire();
+                if(Hero.Gear[Hero.Gun].Loaded!=Before-1)return Fail(TEXT("no live round"));
+            }
+            if((Beat>=21 && Beat<=39) || (Step%Scale==0 && (Beat==18 || Beat==42 || Beat==50 || Beat==56)))
+                Capture(*FString::Printf(TEXT("%s_%03d"),Shots[Take],Step));
+            return false;
         }
 
         bool Crowd(ANightPilot& Pilot,ANightFighter& Hero,int Frame,int Scale,TFunctionRef<void(const TCHAR*)> Capture)
@@ -370,6 +493,7 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
     const int Scale=Hz==60?2:1;
     const int Beat=Frame/Scale;
     const bool Start=Frame%Scale==0;
+    if(FParse::Param(Cmd,TEXT("NightTraceCheck")))return Check.Gunfire(Pilot,Hero,Frame,Scale,Capture);
     if(FParse::Param(Cmd,TEXT("NightShatter")))return Check.Shatter(Pilot,Hero,Frame,Scale,Capture);
     if(FParse::Param(Cmd,TEXT("NightFinishes")))return Check.Finishes(Pilot,Hero,Frame,Scale,Capture);
     auto* Host=Pilot.GetWorld()->GetAuthGameMode<ANightMode>();

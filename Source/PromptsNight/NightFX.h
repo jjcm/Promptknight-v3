@@ -12,7 +12,6 @@ struct FNightSpark
     FVector At,V;
     FLinearColor Color;
     float Width,Life,Age,Tail,Drag,Gravity;
-    int32 Tracer=0;
 };
 
 UCLASS()
@@ -25,7 +24,6 @@ public:
     virtual void Deinitialize() override;
     void Launch(int Gun,int Tier,int Variant,FVector From,FVector Aim,int Seed);
     void Impact(FVector At,FVector Normal,int Seed,ENightStrike Contact);
-    void Shot(int Gun,int Tier,FVector From,FVector To,FVector Normal,int Seed,bool Solid,bool Hit);
     void Land(FVector P);
     void Step(FVector P,FVector Heading,float Speed,const FString& Kind,int Side,float Scale,bool Accent);
     void Roll(AActor& Car,bool Right,FVector Point,FVector Axis,float Speed,bool Braking)

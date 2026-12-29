@@ -1,6 +1,7 @@
 #include "NightBurst.h"
 #include "Performer.h"
 #include "ReefGeometry.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
@@ -10,6 +11,7 @@ using namespace Reef;
 void FNightBurst::Reset()
 {
     Evolve(0.f,true);
+    Gunfire.Reset();
     Casings.Reset();
     Parts.Reset();
     Waves.Reset();
@@ -194,7 +196,7 @@ void FNightBurst::Shine(const USceneComponent& Gun,FVector Tip,bool Pickup)
         Highlights.Add({&Gun,Tip,Pickup});
 }
 
-// Two transient mesh sections for the whole view. Opacity gives drops and
+// Shared mesh components for the whole view. Opacity gives drops and
 // metal flecks weight against bright terrain. Additive light is reserved
 // for thin glints, hot edges, tails and pressure fronts.
 namespace
@@ -541,9 +543,24 @@ void FNightBurst::Draw(UWorld* World,float Dt,UProceduralMeshComponent* Surface,
         }
     }
     Highlights.Reset();
-    Active=!Film.P.IsEmpty() || !Fire.P.IsEmpty();
+    FReefMesh Traces;
+    if(Gunfire.Live())Gunfire.Draw(*World,Dt,Film,Traces);
+    Active=!Film.P.IsEmpty() || !Fire.P.IsEmpty() || !Traces.P.IsEmpty();
     if(!Film.P.IsEmpty())Film.Section(Surface,0,TEXT("Glass"));
     else if(Surface->GetNumSections())Surface->ClearAllMeshSections();
     if(!Fire.P.IsEmpty())Fire.Section(Light,0,TEXT("Add"));
-    else if(Light->GetNumSections())Light->ClearAllMeshSections();
+    else if(auto* Old=Light->GetProcMeshSection(0);Old && !Old->ProcIndexBuffer.IsEmpty())Light->ClearMeshSection(0);
+    // A single HDR section for the view, regardless of the number of rounds.
+    // Isolate its exposure from shields, shatter, gun glints and other lights.
+    if(!Traces.P.IsEmpty())
+    {
+        if(!Cast<UMaterialInstanceDynamic>(Light->GetMaterial(1)))
+        {
+            auto* Glow=UMaterialInstanceDynamic::Create(Reef::Material(TEXT("Add")),Light);
+            Glow->SetScalarParameterValue(TEXT("Lux"),7.4f);
+            Light->SetMaterial(1,Glow);
+        }
+        Light->CreateMeshSection_LinearColor(1,Traces.P,Traces.I,Traces.N,Traces.UV,Traces.Colors,{},false,false);
+    }
+    else if(auto* Old=Light->GetProcMeshSection(1);Old && !Old->ProcIndexBuffer.IsEmpty())Light->ClearMeshSection(1);
 }

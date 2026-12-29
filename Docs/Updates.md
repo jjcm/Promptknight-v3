@@ -25,6 +25,21 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.7.6 update
+
+This release makes [bullet flight and impacts](../Proof/Combat/Flight076.mp4) easier to follow. Bullet speed, drop and damage are unchanged. [Four scripted matches](../Proof/Validation/Online/Relay076.json) covered Mac and Linux hosting and a mixed party on 0.7.5 and 0.7.6 in both directions.
+
+| Installed version | Mac patch | Linux patch |
+| --- | ---: | ---: |
+| [0.7.0](../Proof/Validation/Online/Direct070to076.json) | 33.98 MB | 20.81 MB |
+| [0.7.1](../Proof/Validation/Online/Direct071to076.json) | 24.74 MB | 18.55 MB |
+| [0.7.2](../Proof/Validation/Online/Direct072to076.json) | 24.36 MB | 18.22 MB |
+| [0.7.3](../Proof/Validation/Online/Direct073to076.json) | 24.91 MB | 17.53 MB |
+| [0.7.4](../Proof/Validation/Online/Direct074to076.json) | 23.98 MB | 17.40 MB |
+| [0.7.5](../Proof/Validation/Online/Direct075to076.json) | 21.00 MB | 17.68 MB |
+
+All twelve original updaters reached the new lobby using the public signed patches. Simulated failed launches restored each previous build. The Mac tests checked the stapled ticket and Gatekeeper. The Linux games rendered with software Vulkan.
+
 ## Public 0.7.5 update
 
 On Mac, an older Keychain entry that requires confirmation now opens the guest lobby. Use **Multiplayer → Sign in or create account** to link again. [How the Mac session works](Mac.md#game-sign-in-at-launch). Both platforms improve [weapon contact for broad sleeves](../Proof/Validation/Timing/GPU/WideGrips075.json).

@@ -882,7 +882,6 @@ bool ANightFighter::ClipsWearer(FVector Eye,FRotator Look) const
 void ANightFighter::BroadcastShot_Implementation(int32 Kind,uint8 Tier,uint8 Variant,FVector_NetQuantize Start,FVector_NetQuantize End,FVector_NetQuantizeNormal Normal,int32 Entropy,ENightStrike Contact)
 {
     const bool Solid=Contact!=ENightStrike::Air;
-    const bool PlayerHit=Contact==ENightStrike::Body;
     LastShot=Now();
     if(GetNetMode()==NM_DedicatedServer)return;
     if(Body->Rig && Body->PropId()==Kind)
@@ -896,7 +895,10 @@ void ANightFighter::BroadcastShot_Implementation(int32 Kind,uint8 Tier,uint8 Var
     if(auto* PilotLocal=Cast<ANightPilot>(GetWorld()->GetFirstPlayerController()))
         PilotLocal->ReportShot(this);
     if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())
-        FX->Shot(Kind,Tier,Start,End,Normal,Entropy,Solid,PlayerHit);
+    {
+        FX->Launch(Kind,Tier,Variant,Start,(End-Start).GetSafeNormal(),Entropy);
+        FX->Impact(End,Normal,Entropy,Contact);
+    }
 }
 
 void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
