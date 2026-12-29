@@ -268,15 +268,17 @@ let group=0
 function lobbies(){
  const {drives,focus}=data.lobbies
  const {single,overlap,limited}=drives[group]
+ const normal=overlap.background_limit_fps, idle=limited.background_limit_fps
+ const lobby=rate=>'Lobby cap '+rate
  selector('group','Driving course',drives.map((x,i)=>'Set '+(i+1)+' · Seed '+x.single.seed),group,k=>group=k)
  $('heading').textContent='Two clients'
- $('lead').textContent='One client drives the same 1440p route in all three runs. A second copy sits in a fully loaded lobby for two of them. The test simulates losing focus in that lobby.'
+ $('lead').textContent='One client drives the same 1440p route in all three runs. A second copy sits in a fully loaded lobby for two of them, with limits of '+normal+' and '+idle+' FPS. The test simulates losing focus in that lobby.'
  const kept=100*limited.fps/single.fps
  stats(['Driving alone',fmt(single.fps),'FPS','One game'],
- ['Two uncapped',fmt(overlap.fps),'FPS','Both at full speed','before'],
- ['Lobby at 15 FPS',fmt(limited.fps),'FPS','Background limit on','after'],
- ['Single-client rate',fmt(kept,0),'%','With the limit on','lime'])
- $('key').innerHTML=key('Alone',3)+key('Two uncapped',0)+key('Lobby limited',1)
+ [lobby(normal),fmt(overlap.fps),'FPS','Normal background','before'],
+ [lobby(idle),fmt(limited.fps),'FPS','Inactive lobby','after'],
+ ['Single-client rate',fmt(kept,0),'%','With the lower limit','lime'])
+ $('key').innerHTML=key('Alone',3)+key(lobby(normal),0)+key(lobby(idle),1)
  $('units').textContent=num(single.frames)+' frames per run · ms'
  const metrics=[['Median frame','p50_ms'],['95th percentile','p95_ms'],['99th percentile','p99_ms'],
  ['GPU p95','gpu_p95_ms'],['Render thread p95','render_p95_ms'],['Game thread p95','game_p95_ms']]
@@ -387,9 +389,13 @@ function boarding(){
 }
 function matches(){
  const run=data.live[match],t=run.total, seconds=run.seconds
- selector('match','Match',data.live.map((x,i)=>'Run '+(i+1)+' · '+x.setup.width+' × '+x.setup.height+' · '+clock(x.total.seconds)),match,k=>match=k)
+ const systems={metal:['Mac','Metal'],vulkan:['Linux','Vulkan'],d3d11:['Windows build','D3D11'],d3d12:['Windows build','D3D12'],'windows-vulkan':['Windows build','Vulkan']}
+ const system=setup=>systems[setup.renderer][0]
+ const cap=run.setup.limit_fps?run.setup.limit_fps+' FPS limit':'No frame limit'
+ $('hardware').textContent=run.setup.device+' · '+systems[run.setup.renderer][1]
+ selector('match','Match',data.live.map((x,i)=>'Run '+(i+1)+' · '+system(x.setup)+' · '+x.setup.width+' × '+x.setup.height),match,k=>match=k)
  $('heading').textContent='Real-time matches'
- $('lead').textContent='Each point covers one second of real play by an automated player against 99 bots. The orange line preserves the slowest frame of that second.'
+ $('lead').textContent=cap+' · VSync off · '+clock(t.seconds)+' recorded. An automated player entered a match with 99 bots. Each point shows one second. The orange line marks its slowest frame.'
  const have=run.overlapping!==undefined, count=run.overlapping?.over_25_ms||0
  stats(['Average',fmt(t.fps),'FPS',num(t.frames)+' frames','after'],
  ['99% under',fmt(t.p99_ms,2),'ms','99th percentile'],

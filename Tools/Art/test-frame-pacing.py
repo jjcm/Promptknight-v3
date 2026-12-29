@@ -120,10 +120,18 @@ with sync_playwright() as ctx:
         assert p.locator('#boarding option:checked').inner_text().startswith(label)
     assert not errors, errors
     n = p.evaluate("data.live.length")
-    for suffix, pick in (("match", n-1), ("match-1", 0), (f"match-{n}", n-1)):
+    checks = [("match", n-1), ("match-1", 0), (f"match-{n}", n-1)]
+    linux = p.evaluate("data.live.findIndex(x=>x.setup.renderer==='vulkan')")
+    if linux >= 0:
+        checks.append((f"match-{linux+1}", linux))
+    for suffix, pick in checks:
         p.goto(Path('Proof/FramePacing.html').resolve().as_uri()+'#'+suffix)
         expect(p.locator('#heading')).to_have_text("Real-time matches")
         expect(p.locator('#match')).to_have_value(str(pick))
+        assert '120 FPS limit' in p.locator('#lead').inner_text()
+        assert 'VSync off' in p.locator('#lead').inner_text()
+        device = p.evaluate("i => data.live[i].setup.device", pick)
+        assert device in p.locator('#hardware').inner_text()
         verify(p, "match")
     if p.evaluate("flights.length"):
         p.goto(Path('Proof/FramePacing.html').resolve().as_uri()+'#glide')

@@ -1,4 +1,4 @@
-"""Prepare a private offline frame-pacing report from uncapped development captures.
+"""Prepare an offline frame-pacing report from offscreen Development captures.
 
 Run hitches.py first for the paired tests. Add one --live TAG[:METER] per
 real-time run. A METER is optional. If present, it names a sidecar in the
@@ -105,6 +105,9 @@ def captures(base, spec):
     if "Night times recorded " + label not in log or any((root / "Saved/Shots").rglob("*.png")):
         raise ValueError("Interrupted capture or screenshots during test")
     setup = hitches.settings(log, True)
+    setup.update(hitches.hardware(log))
+    engine = root / "Saved/Logs/PromptsNight.log"
+    setup["limit_fps"] = hitches.launch_rate(engine.read_text(errors="replace") if engine.is_file() else log)
     if setup["exercise"] != "skipper":
         raise ValueError("Expected solo test")
     seed, = re.findall(r"Night launch 1 humans on seed (\d+)", log)

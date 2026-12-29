@@ -4,7 +4,7 @@ import tempfile
 import unittest
 import numpy as np
 
-from hitches import dxvk_cache, flight_path, launcher_record, measure, scopes, settings
+from hitches import dxvk_cache, flight_path, hardware, launch_rate, launcher_record, measure, scopes, settings
 
 
 class Hitches(unittest.TestCase):
@@ -48,6 +48,9 @@ class Hitches(unittest.TestCase):
         active = (args + "Initializing audio mixer using platform API: 'NonRealtime'\n"
                   "Audio device 1 render mode: NonRealtime\n")
         self.assertEqual(settings(active, True)["audio"], "offline")
+        quoted = active.replace(" -NightQuality=0", "").replace("commandline=", 'commandline=""')
+        quoted = quoted.replace("-NonRealtimeAudio\n", '-NonRealtimeAudio -NightQuality=0""\n')
+        self.assertEqual(settings(quoted, True), settings(active, True))
         silent = args.replace("-NonRealtimeAudio", "-NoSound")
         self.assertNotIn("audio", settings(silent, True))
         self.assertNotIn("memory_tracker", settings(silent, True))
@@ -56,6 +59,27 @@ class Hitches(unittest.TestCase):
                      active.replace("-NonRealtimeAudio", "-DeterministicAudio")]:
             with self.assertRaises(ValueError):
                 settings(data, True)
+
+    def test_reported_hardware_uses_only_known_labels(self):
+        def sample(system="Windows", api="D3D12", device="private player name"):
+            return "".join(f'LogCsvProfiler: Display: Metadata set : {key}="{value}"\n'
+                           for key, value in (("platform", system), ("rhiname", api), ("gpu", device)))
+        self.assertEqual(hardware(sample()), dict(renderer="d3d12", device="Other GPU"))
+        self.assertEqual(hardware(sample(api="Vulkan"))["renderer"], "windows-vulkan")
+        self.assertEqual(hardware(sample("Linux", "Vulkan"))["renderer"], "vulkan")
+        self.assertEqual(hardware(sample("Mac", "Metal", "Apple M2 Ultra"))["device"], "Apple M2 Ultra")
+        for bad in (sample("Mac", "D3D11"), sample() + sample(), sample("Unknown", "API"), ""):
+            with self.assertRaises(ValueError):
+                hardware(bad)
+
+    def test_vsync_off_is_independent_of_engine_limit(self):
+        log = "-NoVSync\nLogWorld: Bringing World /Engine/Maps/Entry.Entry up for play (max tick rate 120) at 07:00"
+        self.assertEqual(launch_rate(log), 120)
+        self.assertEqual(launch_rate(log.replace("120", "0")), 0)
+        for bad in ("-NoVSync", log + log, log + "\n-ExecCmds=t.MaxFPS 0", log + "\nt.maxfps=60",
+                    log + "\nt.MaxFPS = 75", log + "\nt.MaxFPS=-1"):
+            with self.assertRaises(ValueError):
+                launch_rate(bad)
 
     def test_empty_and_fresh_driver_caches(self):
         prefix = 'b' * 64 + '  PromptKnight.sh\n'

@@ -14,11 +14,11 @@ For a cross-check, the game log and Unreal’s CSV profiler both counted 712 fra
 
 ## What affected play
 
-On a Mac with an Apple M2 Ultra, a second uncapped game in the lobby took the first game from about **105 FPS to 65 FPS** on a repeated drive. Limiting the inactive lobby to 15 FPS brought the drive back to **97 FPS**. The game restores the previous cap on focus. It only applies the limit after the island finishes loading in a standalone lobby. Online sessions, matches and foreground windows are unaffected. [Measurements and focus tests](../Proof/Validation/Timing/GPU/LobbyLimit.json)
+On a Mac with an Apple M2 Ultra, a second game in the lobby with the default 120 FPS limit took the first game from about **105 FPS to 65 FPS** on a repeated drive. Limiting the inactive lobby to 15 FPS brought the drive back to **97 FPS**. The game restores the previous cap on focus. It only applies the limit after the island finishes loading in a standalone lobby. Online sessions, matches and foreground windows are unaffected. [Measurements and focus tests](../Proof/Validation/Timing/GPU/LobbyLimit.json)
 
 The single-client runs also caught slow frames. A 2560 × 1440 run with the offline Unreal audio mixer averaged **95.36 FPS** over 27,646 frames of flight and combat. The player covered 1,330 m and stayed active. The 99th percentile was 13.10 ms. Twelve frames took over 25 ms, including two render waits above 30 ms with no sampled compiler activity. A compiler was busy near the other ten. That overlap is a reason to repeat the test on a quiet machine. It cannot establish what caused any one frame. [Real-time captures](../Proof/Validation/Timing/GPU/MatchPacing.json)
 
-These are local, offscreen, uncapped **Development** builds running Unreal 5.9 and Metal on Quality at full render scale. No window compositor, network clients or physical audio device were in the solo test. The real-time matches include the initial glide. The viewer identifies spectating separately. The fixed-step tests below use a 60 Hz simulation clock and measure the real time between frames. None of these results predict FPS on a different computer.
+These are offscreen **Development** builds running Unreal 5.9 on Quality at full render scale. The solo matches use the default **120 FPS limit** with VSync off. The game can finish rendering well before 8.33 ms and still wait to start the next frame. The viewer includes the initial glide and identifies spectating separately. There is no window compositor, network client or physical audio device in the solo test. The paired fixed-step tests below use a 60 Hz simulation clock and measure real time between frames. Unreal skips the real-time frame limiter in that mode. None of these results predict FPS on a different computer.
 
 ### Repeat captures on the release code
 
@@ -31,6 +31,12 @@ Three more 100-fighter runs used the same seed and offline audio. The scripted p
 | [10](../Proof/FramePacing.html#match-10) | 2560 × 1440 | 70.1 | 90.5 | 101.7 | 36.62 ms | 18 |
 
 Across the three captures, **zero of 79,243 frames exceeded 50 ms**. The CPU sampler saw a separate Go build near 55 of the 57 frames over 25 ms. Together those periods covered about 31 of 870 seconds. The comparison allows 35 ms before each frame and 95 ms after it for sampling and clock alignment. The background process ran independently throughout the tests. These numbers describe how often the events overlapped. They cannot identify what was running on a player's computer during a particular hitch.
+
+### A full Mac round and a fresh Linux profile
+
+[Run 12 on Mac](../Proof/FramePacing.html#match-12) followed a complete 100-fighter round at 1600 × 900. Active play averaged 97.87 FPS over 182.2 seconds, covering 577 metres on the ground. Spectating averaged 96.40 FPS for the remaining 548.0 seconds. The longest frame among 70,661 frames after the countdown was 45.44 ms. The sampler saw compiler activity near 76 of 77 frames over 25 ms.
+
+[Run 11 on Linux](../Proof/FramePacing.html#match-11) used an empty cache, the default Vulkan SM6 renderer and offline mixing at 2560 × 1440. The Ryzen 9 7950X3D host ran the game with `-corelimit=6` on an RTX PRO 6000 Blackwell. The first 59.2 seconds of active play averaged 97.44 FPS. Spectating came close to the 120 FPS limit. None of the 33,219 frames after the map exceeded 50 ms. The **countdown** itself still paused on first use of some graphics pipelines. See the [Linux launch tests](#first-launch-on-linux). The two platforms had different resolutions, routes and drivers.
 
 ## Changes and checks
 
@@ -75,6 +81,8 @@ Guests still replace the world to join the host. The first trace after the chang
 
 Entry covers Unreal's outer game ticks starting between seconds 12 and 30 of the trace. The countdown is the client's own log interval from loading the cast through the map. It begins after the guest's world change. The two periods overlap. The host glide had 238 of 2,551 frames over 25 ms before these changes and 384 of 2,506 after. Neither group had a glide or combat frame over 50 ms.
 
+**Profiling overhead.** The co-op harness sets `-LLM` so simultaneous Development clients can safely record memory use. This matters when interpreting the load spike. A separate two-player run with one rendered Mac guest and a headless Linux host measured 652 ms inside `LoadMap` with the tracker and 271 ms with it disabled. The Shipping build omits the tracker. Both Development runs still use Unreal's debug memory fill. These times describe the pre-match world change and do not predict the duration in Shipping.
+
 ### Gliding over Night Market
 
 When a wall breaks, the game changes which triangles it draws. Its position stays fixed. On supported desktop renderers, Unreal now keeps that placement data in GPU Scene instead of allocating a new buffer for each visible wall every frame. The fallback path still works with vertex factories that require their own buffers. The change keeps the original geometry, materials and draw distances.
@@ -97,7 +105,7 @@ The longer capture exposed a separate hitch. On [Linux](../Proof/Validation/Timi
 
 ### First launch on Linux
 
-In a trace of the Linux stall, the rendering thread waited 215 ms while a worker spent 224 ms on the first use of a lighting pipeline. Unreal had requested it earlier. The NVIDIA driver produced no disk cache in the test profile. Repeating the launch with just an empty `$XDG_CACHE_HOME` directory reduced the affected rooftop interval from 208–215 ms to 7–12 ms in three tests. No game assets changed.
+On the 60 Hz test route with Vulkan SM5, the rendering thread waited 215 ms while a worker spent 224 ms on the first use of a lighting pipeline. Unreal had requested it earlier. The NVIDIA driver produced no disk cache in the test profile. Repeating the launch with just an empty `$XDG_CACHE_HOME` directory reduced the affected rooftop interval from 208–215 ms to 7–12 ms in three tests. No game assets changed.
 
 The [launcher comparison](../Proof/FramePacing.html#cache) repeats the experiment using the actual [launch scripts](../Build/Linux/PromptKnight.sh) and the same packaged Development executable. The older script used a fresh profile with no cache directory. The new script created an empty directory before Unreal loaded. Each of the three new profiles ended up with about 63 MiB of driver cache. The player archive also reached the lobby on the NVIDIA driver using the updated script.
 
@@ -108,6 +116,10 @@ The [launcher comparison](../Proof/FramePacing.html#cache) repeats the experimen
 | 7025 | 205.00 ms | 8.83 ms | 27.99 ms |
 
 No frame exceeded 50 ms in the new [three drops](../Proof/Validation/Timing/GPU/LinuxCache.json). The worst frame moved to the first camera turn. Median p99 was essentially unchanged at 16.07 vs 16.23 ms. These runs cover a missing cache directory on one Linux driver. A normal desktop with a writable cache may already have the benefit.
+
+A separate **Vulkan SM6** check used the default renderer and a real-time clock on the same six-core allocation as [run 11](../Proof/FramePacing.html#match-11). Two fresh profiles with empty cache directories still had three frames above 50 ms each during map preparation and selection. The worst took **156.02 and 153.24 ms**. Copying only the first run’s driver cache to a third fresh profile brought the peak to **30.00 ms**. None of these three drops had a frame above 50 ms once the glider opened.
+
+A separate trace caught a 161.94 ms tick that waited 150.8 ms on rendering while workers were compiling pipelines. Unreal logged 50 pipeline creation hitches during startup. Several can overlap in one frame. Turning off global shader preparation introduced a 198.47 ms pause in flight. Disabling pipeline precaching raised the map peak to 226.33 ms and left a 102.21 ms pause in flight. Preloading more resource pipelines and keeping compiled objects in memory until first use also left three pauses above 50 ms each during the countdown. The game keeps the original settings.
 
 ### Windows under Wine
 
@@ -173,7 +185,7 @@ For an independent check, reverse the order using two new tags. Keep the seed, r
 | Linux launcher | Run the drop with independent empty home directories and `XDG_CACHE_HOME=$HOME/.cache`. For each trial, put the same Development binary at the launcher’s expected game path. Run `sha256sum PromptKnight.sh` in each launcher directory and save the result to `launcher.txt` beside the log. Append `No NVIDIA disk cache` if the directory stayed absent or `driver cache KiB N` with the measured size from `du -sk` on the NVIDIA directory. Compare with `drop:BEFORE:AFTER`. |
 | Landing | Use `-NightSeed=8179 -NightExercise=skipper -NightLimit=65 -NightTiming -NightFly`. Add `-NightColdLanding` to disable early weapon preparation. Compare `landing:BEFORE:AFTER` in `hitches.py`. |
 | HUD and cars | Start with the road test. Swap `-NightSerialGrass` for `-NightColdHUD` or `-NightSerialCars`, then compare `first_hud` or `garage`. |
-| Long match | Use the boarding arguments with `-NightLimit=303 -NightLongTiming` in place of the 38-second limit and CSV capture. To exercise the mixer, **replace** `-NoSound` with `-NonRealtimeAudio` and verify Unreal logged a NonRealtime device. |
+| Long match | Use the boarding arguments with `-NightLimit=303 -NightLongTiming` in place of the 38-second limit and CSV capture. To exercise the mixer, **replace** `-NoSound` with `-NonRealtimeAudio` and verify Unreal logged a NonRealtime device. Use `-NightLimit=1200` for a complete round. Keep the engine log so the reader can check the frame limit independently of the VSync option. |
 | Render passes | Capture a separate drive with `-trace=cpu,gpu,frame,bookmark,log -tracefile=/absolute/path/drive.utrace`. Use Unreal Insights to find expensive passes. Keep this capture separate from the untraced FPS runs. |
 
 For each relay run, export `timers.csv`, `threads.csv` and `game.csv` from Unreal Insights to the rendered client's numbered directory under `Saved/QA/LiveGame`. Use the timing events for the game thread from 12 to 35 seconds with columns for thread ID, timer ID, start, end and depth. The script compares the outer game ticks from 12 to 30 seconds, checks for dropped records, verifies the match result and computes the time from reservation to drop using the same client’s log.

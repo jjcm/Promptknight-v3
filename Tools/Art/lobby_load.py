@@ -38,6 +38,8 @@ def scene(root, name, probe):
     if "r.TranslucencyLightingVolume 0" in cmd:
         raise ValueError("Use the packaged game settings")
     full = (root / name / "Saved/Logs/PromptsNight.log").read_text(errors="replace")
+    if "NightRefocus=" not in cmd and hitches.launch_rate(full) != 120:
+        raise ValueError("Expected the default 120 FPS background client before losing focus")
     if not re.search(r'r\.TranslucencyLightingVolume = "0"\s+LastSetBy: SystemSettingsIni', full):
         raise ValueError("Expected game project lighting settings")
     ready, _ = event(raw, "Lantern Shoals ready")
@@ -78,6 +80,7 @@ def group(base, tags):
         end, _ = event(raw, "Night times recorded " + name)
         if label != "single":
             menu, ready, closed = scene(base, name+"idle", label == "limited")
+            report["background_limit_fps"] = 15 if label == "limited" else 120
             if not ready < start < end < closed or 'Night lobby limit 0 cap' in menu:
                 raise ValueError("The lobby must be ready throughout the course")
             if label == "limited" and event(menu, "Night lobby limit 1 cap")[0] >= start:

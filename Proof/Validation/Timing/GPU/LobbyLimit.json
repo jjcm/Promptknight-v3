@@ -61,7 +61,8 @@
         "gpu_p95_ms": 16.588,
         "wait_p95_ms": 15.25,
         "peak_tick": 1368,
-        "game_peak_ms": 7.903
+        "game_peak_ms": 7.903,
+        "background_limit_fps": 120
       },
       "limited": {
         "run": "tn079db",
@@ -92,7 +93,8 @@
         "gpu_p95_ms": 13.679,
         "wait_p95_ms": 12.122,
         "peak_tick": 144,
-        "game_peak_ms": 7.61
+        "game_peak_ms": 7.61,
+        "background_limit_fps": 15
       }
     },
     {
@@ -156,7 +158,8 @@
         "gpu_p95_ms": 17.041,
         "wait_p95_ms": 15.352,
         "peak_tick": 17,
-        "game_peak_ms": 7.613
+        "game_peak_ms": 7.613,
+        "background_limit_fps": 120
       },
       "limited": {
         "run": "tn079de",
@@ -187,7 +190,8 @@
         "gpu_p95_ms": 13.835,
         "wait_p95_ms": 12.291,
         "peak_tick": 209,
-        "game_peak_ms": 7.426
+        "game_peak_ms": 7.426,
+        "background_limit_fps": 15
       }
     }
   ],

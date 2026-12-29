@@ -116,9 +116,11 @@ def scopes(folder, selected):
 def settings(log, realtime=False):
     """Only whitelist reportable fields. Never store a full launch line."""
     cmd, = re.findall(r"^LogCsvProfiler: .*?commandline=(.*)$", log, flags=re.M)
+    if cmd.startswith('""') and cmd.endswith('""'):
+        cmd = cmd[2:-2]  # CsvProfiler quotes the value, including its final option.
     tokens = set(cmd.split())
     if not {"-NightTiming", "-NightFly", "-NoVSync", "-RenderOffscreen"} <= tokens:
-        raise ValueError("Expected offscreen uncapped timing run")
+        raise ValueError("Expected offscreen timing run with VSync disabled")
     audio = tokens.intersection({"-NoSound", "-NonRealtimeAudio", "-DeterministicAudio"})
     mixing = audio == {"-NonRealtimeAudio"} and realtime
     if mixing:
@@ -151,6 +153,34 @@ def settings(log, realtime=False):
     if mixing:
         opts['audio'] = 'offline'
     return opts
+
+
+def hardware(log):
+    """Report fixed names only. GPU metadata can include untrusted user text."""
+    def field(key):
+        value, = re.findall(r'LogCsvProfiler: Display: Metadata set : ' + key + r'="([^"\n]*)"\s*$', log, re.M)
+        return value
+
+    platform, rhi = field("platform"), field("rhiname")
+    renderer = {("Mac", "Metal"): "metal", ("Linux", "Vulkan"): "vulkan",
+                ("Windows", "D3D11"): "d3d11", ("Windows", "D3D12"): "d3d12",
+                ("Windows", "Vulkan"): "windows-vulkan"}.get((platform, rhi))
+    if renderer is None:
+        raise ValueError("Unsupported platform and graphics API")
+    name = {"Apple M2 Ultra": "Apple M2 Ultra",
+            "NVIDIA RTX PRO 6000 Blackwell Workstation Edition": "RTX PRO 6000 Blackwell"}
+    return dict(renderer=renderer, device=name.get(field("gpu"), "Other GPU"))
+
+
+def launch_rate(log):
+    """Read the engine limit separately from VSync and the fixed simulation rate."""
+    rates = re.findall(r"LogWorld: Bringing World .* up for play \(max tick rate (\d+)\)", log)
+    if len(rates) != 1 or not 0 <= int(rates[0]) <= 1000:
+        raise ValueError("Expected one world and its initial frame limit")
+    # ExecCmds run after map creation and can supersede the reported value.
+    if re.search(r"\bt\.MaxFPS(?:[ \t]+|[ \t]*=[ \t]*)[-+.\d]", log, re.I):
+        raise ValueError("Explicit rate override in a default-rate test")
+    return int(rates[0])
 
 
 def flight_path(log):
