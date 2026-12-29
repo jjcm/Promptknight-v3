@@ -224,7 +224,7 @@ class Worker:
             if stage=="failed":
                 report=dict(**lease,state="failed")
                 code=info.get("failure")
-                if code in ("rig","swing","eyes","concept","motion","size"):
+                if code in ("rig","swing","swing_arc","eyes","concept","motion","size"):
                     report["step"]=code
                 self.call("tick",json=report)
                 break

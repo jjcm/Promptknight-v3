@@ -105,8 +105,9 @@ def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=(),*,c
     # The worst point alone can hide the other sleeve. Only a pair of
     # forearms, with no third body part involved, gets the opposed retry.
     if {a.names[j] for j in collisions}=={'elbowL','elbowR'}:meta['both_cuffs']=True
-    root=Path('runs')/role/'clips'/take
-    (root/'clearance.json').write_text(json.dumps(meta,indent=2)+'\n')
+    if save:
+        root=Path('runs')/role/'clips'/take
+        (root/'clearance.json').write_text(json.dumps(meta,indent=2)+'\n')
     return meta
 
 

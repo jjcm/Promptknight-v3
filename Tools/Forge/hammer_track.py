@@ -142,7 +142,7 @@ def follow(candidates,start,r,profile=None):
     return pts
 
 
-def track(movie,scale,head,layout):
+def track(movie,scale,head,layout,*,front_first=False):
     capture=cv2.VideoCapture(str(movie))
     if not capture.isOpened():raise OSError(movie)
     r=12.*scale/(100*layout['M_PER_PX'])
@@ -163,10 +163,26 @@ def track(movie,scale,head,layout):
     if len(front)<40 or len(front)>300:raise ValueError('Incomplete Tidebreaker film')
     result=[]
     profile=follow(side,ref[[0,2]]*.4,r*.4)
-    for data in (follow(front,ref[[1,2]]*.4,r*.4,profile),profile):
+    # Re-read the original frontal take without bias from the profile.
+    # Keep the second camera independent for corroboration.
+    frontal=follow(front,ref[[1,2]]*.4,r*.4,None if front_first else profile)
+    for data in (frontal,profile):
         data[:,:2]=(data[:,:2]+.5)*2.5-.5
         result.append(data)
     return result
+
+
+def calibrated(front,side,layout):
+    if not len(front) or len(front)!=len(side):
+        raise ValueError('Missing second hammer camera')
+    for view,axis,sign in ((side,'W_SIDE',1.),(front,'W_FRONT',-1.)):
+        view[:,:2]-=np.array([layout[axis]*.5,layout['GROUND_V']])
+        view[:,:2]*=100*layout['M_PER_PX']*np.array([sign,-1.])
+    return side,front
+
+
+def front_first(movie,scale,head,layout):
+    return calibrated(*track(movie,scale,head,layout,front_first=True),layout)
 
 
 def extrema(trace,scale):
@@ -181,7 +197,7 @@ def extrema(trace,scale):
     return int(valid.sum()),sorted(candidates)
 
 
-def run(role,take='swing',replace=False):
+def run(role,take='swing',replace=False,*,cache=True):
     folder=Path('runs')/role
     meta=json.loads((Path('assets')/role/'creature.json').read_bytes())
     layout=meta['layout']
@@ -198,17 +214,12 @@ def run(role,take='swing',replace=False):
             if 'signature' in f and str(f['signature'])==signature:
                 return f['side'],f['front'],head,scale
     front,side=track(movie,scale,head,layout)
-    if len(front) and len(front)==len(side):
-        # Retain camera observations separately in world units. Columns
-        # are Y Z confidence (front), X Z confidence (side).
-        for view,axis,sign in ((side,'W_SIDE',1.),(front,'W_FRONT',-1.)):
-            view[:,:2]-=np.array([layout[axis]*.5,layout['GROUND_V']])
-            view[:,:2]*=100*layout['M_PER_PX']*np.array([sign,-1.])
-        root.mkdir(parents=True,exist_ok=True)
-        partial=saved.with_suffix('.part.npz')
-        np.savez_compressed(partial,side=side,front=front,head=head,scale=scale,signature=signature)
-        partial.replace(saved)
-    else:raise ValueError('Missing second hammer camera')
+    calibrated(front,side,layout)
+    if not cache:return side,front,head,scale
+    root.mkdir(parents=True,exist_ok=True)
+    partial=saved.with_suffix('.part.npz')
+    np.savez_compressed(partial,side=side,front=front,head=head,scale=scale,signature=signature)
+    partial.replace(saved)
     return side,front,head,scale
 
 

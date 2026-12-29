@@ -19,6 +19,7 @@ from scipy.signal import find_peaks
 import pose
 import grip
 import hammer_track
+import hammer_recovery
 from hammer_curl import wrap_slot
 from pose import rx,ry,rz,unit,mix,ease,blendrot
 
@@ -80,7 +81,7 @@ def timings(side,front,scale):
         if min(hit,len(x)-1-hit)<9:score*=.65
         out.append(dict(lift=int(lift),contact=int(center),low=int(hit),high=high,span=span,
                         score=float(score),coverage=covered))
-    if not out:raise ValueError('Refilm. No confirmed hammer lift and strike')
+    if not out:raise hammer_recovery.NoArc()
     out=sorted(out,key=lambda t:-t['score'])
     clean=[out[0]]
     for t in out[1:]:
@@ -524,10 +525,12 @@ def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,
         raise ValueError('Unknown support grip')
     anchor,mask=components(a)
     ref=dict(np.load(src/'ref'/'mallet.npz'))
-    side,front,head,scale=hammer_track.run(role,take)
+    side,front,head,scale=hammer_track.run(role,take,cache=save)
     fit=dict(np.load(root/'fit.npz'))
     if fit['positions'].shape!=(len(side),len(a.names),3):raise ValueError('Incompatible recording')
-    beats=timings(side,front,scale)
+    def alternate():
+        return hammer_track.front_first(src/'films'/(take+'.mp4'),scale,head,cfg['layout'])
+    side,front,beats,restored=hammer_recovery.resolve(side,front,scale,head,fit,a.kind,timings,alternate)
     tracks=[]
     summaries=[]
     for beat in beats:
@@ -554,6 +557,7 @@ def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,
         film=hashlib.sha256((src/'films'/(take+'.mp4')).read_bytes()).hexdigest(),
         profileObservations=int((side[:,2]>.18).sum()),frontObservations=int((front[:,2]>.18).sum()),
         strikes=summaries)
+    if restored:model['arc_source']=restored
     if cuffs:model['adjusted_cuffs']=list(cuffs)
     if windup:model['windup_pitch_rad']=.7
     if compact and cuffs==('L','R'):model.update(compact_grip=True,opposed_grip=True)

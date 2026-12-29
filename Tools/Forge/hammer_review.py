@@ -229,7 +229,8 @@ def review(role,final=False,*,allow_guard=True):
             raise ValueError('Sources changed while solving mallet')
         info.update(record)
         check=obstruction(info)
-        attempts.append(dict(take=take,clean=check is None,count=len(info['strikes']),check=check))
+        attempts.append(dict(take=take,clean=check is None,count=len(info['strikes']),check=check,
+                             source=info.get('arc_source','profile')))
         if check is None:good.append(info)
     best=max(good,default=None,key=lambda m:(len(m['strikes']),min(t['beat']['coverage'] for t in m['strikes'])))
     result=dict(selected=best,count=len(best['strikes']) if best else 0,attempts=attempts,final=final)

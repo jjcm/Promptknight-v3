@@ -1,0 +1,125 @@
+[
+  {
+    "rig": "biped",
+    "originalFrames": [
+      27,
+      95
+    ],
+    "trials": [
+      {
+        "case": "control",
+        "status": "accepted",
+        "method": "profile",
+        "frames": [
+          27,
+          95
+        ],
+        "maxFrameError": 0,
+        "maxSlipCm": 0.0,
+        "handleCm": 5.514
+      },
+      {
+        "case": "profile_hidden",
+        "status": "accepted",
+        "method": "front",
+        "frames": [
+          26,
+          93
+        ],
+        "maxFrameError": 2,
+        "maxSlipCm": 0.0,
+        "handleCm": 4.4248
+      },
+      {
+        "case": "both_hidden",
+        "status": "accepted",
+        "method": "two_wrists",
+        "frames": [
+          28,
+          95
+        ],
+        "maxFrameError": 1,
+        "maxSlipCm": 0.0,
+        "handleCm": 4.987
+      },
+      {
+        "case": "both_fixed",
+        "status": "no_arc"
+      }
+    ]
+  },
+  {
+    "rig": "hover",
+    "originalFrames": [
+      30,
+      78
+    ],
+    "trials": [
+      {
+        "case": "control",
+        "status": "accepted",
+        "method": "profile",
+        "frames": [
+          30,
+          78
+        ],
+        "maxFrameError": 0,
+        "maxSlipCm": 0.0,
+        "handleCm": 6.1281
+      },
+      {
+        "case": "profile_hidden",
+        "status": "accepted",
+        "method": "front",
+        "frames": [
+          30,
+          79
+        ],
+        "maxFrameError": 1,
+        "maxSlipCm": 0.0,
+        "handleCm": 6.1803
+      },
+      {
+        "case": "both_hidden",
+        "status": "no_arc"
+      },
+      {
+        "case": "both_fixed",
+        "status": "no_arc"
+      }
+    ]
+  },
+  {
+    "rig": "hover",
+    "originalFrames": [
+      19,
+      91
+    ],
+    "trials": [
+      {
+        "case": "control",
+        "status": "accepted",
+        "method": "profile",
+        "frames": [
+          19,
+          91
+        ],
+        "maxFrameError": 0,
+        "maxSlipCm": 0.0,
+        "handleCm": 7.3977
+      },
+      {
+        "case": "profile_hidden",
+        "status": "no_arc"
+      },
+      {
+        "case": "both_hidden",
+        "status": "no_arc"
+      },
+      {
+        "case": "both_fixed",
+        "status": "no_arc"
+      }
+    ]
+  }
+]

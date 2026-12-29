@@ -63,7 +63,42 @@ def equipment(p):
         dict(m,v=(m["v"]*s)@r.T+c,n=m["n"]@r.T) for m,c,r,s in arsenal.mounts(p)]
 
 
-def action(actor,role,number=0):
+def retake(path,number):
+    # Use only the immediately preceding measurement. A resume can already
+    # have both alternates. Never feed arbitrary diagnostics to the camera.
+    report=path/'hammer.json'
+    if number not in (1,2) or not report.is_file():return
+    previous='swing' if number==1 else 'swing_v1'
+    for row in json.loads(report.read_bytes()).get('attempts',[]):
+        if row.get('take')==previous:return row.get('check')
+
+
+def direction(number,reason):
+    ordinary=('Two big energetic forward swings of the teal and brass mallet in place. '
+              'Lift it up, pause for a moment, then swing the heavy mallet hard forward and down '
+              'in a clear fast arc, as if ringing a carnival bell, bounce back, recover. Repeat once. ')
+    if number not in (1,2) or not reason:return ordinary
+    if reason in ('arc','impact','travel','step','loop'):
+        if number==1:
+            return ('Show two complete overhead strikes in place. In both views lift the bright brass end of '
+                    'the teal mallet high against the gray sky above the face. Pause briefly. Drive it down '
+                    'quickly in front of the body to knee height. Rebound immediately. Repeat once. '
+                    'The entire tool stays inside both frames, clearly separated from the silhouette. ')
+        # One evidenced hit is playable. Reserve the final existing take
+        # for a single complete action with a longer visible recovery.
+        return ('One deliberate vertical strike. In the first second lift the single teal mallet high and '
+                'forward. Hold its gold striking end still against empty gray space. In the middle of the '
+                'shot swing it straight down fast to waist height, well ahead of the body. Rebound high. '
+                'Settle back into the exact starting pose. Keep the gold end visible from both views. ')
+    if reason in ('shaft_clearance','head_clearance','floor','slip','wraps'):
+        return ordinary+('Hold the grip well away from the torso and keep the shaft in front of the face. '
+                         'Stop the head at hip height. ' if number==1 else
+                         'Carry the shaft vertically out in front. Maintain a firm grip in one place through '
+                         'the entire strike. Lift in front of the face and finish at waist level. ')
+    return ordinary
+
+
+def action(actor,role,number=0,*,reason=None):
     kind=actor.kind
     who,paint,_,_=direct.BODY[kind]
     if kind=='ray' and actor.spec.get('winged'):
@@ -94,7 +129,7 @@ def action(actor,role,number=0):
     title=role+'swing'+str(number)
     label='swing' if not number else 'swing_v'+str(number)
     prompt=('Two synchronized views of the SAME '+who+'. Both cameras stay fixed. Left front view, right profile facing right. '
-            'Two big energetic forward swings of the teal and brass mallet in place. Lift it up, pause for a moment, then swing the heavy mallet hard forward and down in a clear fast arc, as if ringing a carnival bell, bounce back, recover. Repeat once. '+grip+' '
+            +direction(number,reason)+grip+' '
             +paint+' Keep the same single teal and gold mallet at all times, no other props. Full body centered in each view. Uniform gray background, no camera changes, zoom, text, objects, effects or cuts. End at the original pose.')
     return dict(role=role,name=label,action="swing",ref="mallet.png",
                 seed=int(hashlib.sha256(title.encode()).hexdigest()[:7],16),prompt=prompt,
@@ -107,7 +142,7 @@ def prepare(role,number=0):
     path=Path('runs')/role
     p=setup(a)
     gear=equipment(p)
-    cue=action(a,role,number)
+    cue=action(a,role,number,reason=retake(path,number))
     ref=path/'ref'
     ref.mkdir(exist_ok=True,parents=True)
     out=path/'cues'/(cue['name']+'.json')
@@ -115,7 +150,12 @@ def prepare(role,number=0):
     # All alternates use the same calibrated pose and color card. Never
     # replace this reference under a previously exposed camera negative.
     has_ref=all((ref/('mallet.'+ext)).is_file() for ext in ('png','npz'))
-    if out.is_file() and has_ref and json.loads(out.read_bytes())==cue:return out
+    if out.is_file() and has_ref:
+        saved=json.loads(out.read_bytes())
+        if saved==cue:return out
+        # Releases before targeted retakes used the ordinary direction.
+        # Preserve a completed or in-flight historical cue byte for byte.
+        if number in (1,2) and saved==action(a,role,number):return out
     if (path/'films'/(cue['name']+'.mp4')).exists():raise FileExistsError('Preserve the original take')
     if has_ref and (path/'cues'/'swing.json').is_file():
         out.write_text(json.dumps(cue,indent=2))

@@ -143,8 +143,10 @@ func failureLabel(lane, step string) string {
 	switch step {
 	case "rig":
 		return "We couldn’t fit the skeleton. Try a pose with clear space between the limbs and body."
+	case "swing_arc":
+		return "We couldn’t track a full hammer swing in three takes. Your character’s skeleton passed."
 	case "swing":
-		return "The hammer swing didn’t pass the motion check. Try leaving more room around the arms and shoulders."
+		return "We couldn’t fit the hammer swing to this character. A pose with more space around the tool may help."
 	case "eyes":
 		return "We couldn’t place the eyes. Try a clearer face or a closed helmet."
 	case "concept":

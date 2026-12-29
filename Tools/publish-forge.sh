@@ -75,6 +75,7 @@ python3 -B Tools/Forge/test_restage.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_film_pool.py </dev/null
 # The packed sleeve tests use the same OpenCV and geometry stack as the exporter.
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_mallet.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_hammer_recovery.py
 python3 -B Tools/Forge/test_duration.py
 python3 -B Tools/Forge/test_reader_plan.py
 CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/models/ideogram4.6/venv/bin/python" -B -I Tools/Forge/test_artist_loader.py

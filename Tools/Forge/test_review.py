@@ -96,6 +96,20 @@ class Review(unittest.TestCase):
         self.assertEqual(raised.exception.code,'swing')
         self.assertEqual(self.job.summary['swing_checks'],['travel','arc'])
 
+    def test_all_missing_arcs(self):
+        result=dict(attempts=[dict(check='arc',reason='not public') for _ in range(3)])
+        with self.assertRaises(produce.Problem) as raised:self.job.swing_failure(result)
+        self.assertEqual(raised.exception.code,'swing_arc')
+        self.assertEqual(self.job.summary['swing_attempts'],3)
+        self.assertNotIn('not public',str(self.job.summary))
+
+    def test_recovery_receipt(self):
+        self.job.note_swing(dict(selected=dict(arc_source='two_wrists'),
+                                 attempts=[dict(check='arc'),dict(check=None)]))
+        self.assertEqual(self.job.summary['swing_checks'],['arc'])
+        self.assertEqual(self.job.summary['swing_source'],'two_wrists')
+        self.assertEqual(self.job.summary['swing_attempts'],2)
+
     def test_preserve_selected(self):
         (self.job.runfolder / "decision.json").write_text("[]")
         with patch.object(self.job, "review") as body, patch.object(self.job, "check_tool") as tool:

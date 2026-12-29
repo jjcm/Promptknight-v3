@@ -22,7 +22,7 @@ TRAINENV=dict(PYTHONPATH=str(process.CAP))
 from readers import FAMILIES,family
 ROOT=courier.ROOT
 FOLDER=Path.cwd()
-REVISION=76
+REVISION=77
 GENERATOR='TRELLIS.2'
 FACIAL_ACTIONS='idle win hit heal jump landing down turn glide crouch swap'.split()
 SURFACE=ROOT.parent/".surface/bin/python"
@@ -614,16 +614,30 @@ class Production:
             self.update("track","Checking hand placement and hammer clearance",.9145,seconds=92)
             run(PY,HERE/"hammer_review.py",self.key)
             result=read(self.runfolder/"hammer.json")
-            if result["count"]==2 or (result["count"]==1 and attempt>=1):return
+            if result["count"]==2 or (result["count"]==1 and attempt>=1):
+                self.note_swing(result)
+                return
             if attempt==2:break
             run(PY,HERE/"mallet.py",self.key,"--number",attempt+1,"--list",jobs)
             self.corrections(jobs,attempt+1)
         self.swing_failure(result)
 
-    def swing_failure(self,result):
+    def note_swing(self,result):
         import hammer_review
+        # A small diagnostic survives cleanup. No footage, player input or
+        # exception text is needed to count recoveries by rig and strategy.
+        selected=result.get('selected') or {}
+        source=selected.get('arc_source','profile' if selected else 'none')
+        if source in ('none','profile','front','front_independent','two_wrists'):
+            self.summary['swing_source']=source
+        self.summary['swing_attempts']=min(3,len(result.get('attempts',[])))
         self.summary['swing_checks']=[a['check'] for a in result.get('attempts',[])[:3]
                                       if a.get('check') in hammer_review.CHECKS]
+
+    def swing_failure(self,result):
+        self.note_swing(result)
+        if self.summary['swing_checks']==['arc']*3:
+            raise Problem("No confirmed hammer lift and strike after three takes.",code="swing_arc")
         raise Problem("No clear hammer swing. Try a less crowded silhouette.",code="swing")
 
     def align_face(self,expressions):
@@ -678,6 +692,7 @@ class Production:
                 report=read(self.runfolder/"hammer.json")
                 count=report["count"]
                 check=count!=2 and not (count==1 and attempt>1)
+                if not check:self.note_swing(report)
                 if check:
                     if attempt==3:
                         self.swing_failure(report)
@@ -731,7 +746,11 @@ class Production:
                     if (self.summary.get("retakes")!=count or self.summary.get("pass_number")!=attempt or
                         tool!=bool(self.summary.get("tool_pass"))):
                         label=("Repeating camera takes","Locking the wide angles","Matching the last views")[attempt-1]
-                        if tool:label="Refining the hammer grip"
+                        if tool:
+                            report=read(self.runfolder/"hammer.json") if (self.runfolder/"hammer.json").exists() else {}
+                            previous=report.get('attempts',[])[:attempt]
+                            label=("Filming a clearer hammer swing" if previous and previous[-1].get('check')=='arc'
+                                   else "Refining the hammer grip")
                         self.update("track",f"{label}  ·  {count} / {len(files)}",.91 if attempt==1 else .914,
                                     pass_number=attempt,tool_pass=tool,retakes=count,seconds=90+(len(files)-count)*35)
                 tick()

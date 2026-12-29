@@ -299,6 +299,14 @@ For each distinct edge, measure the largest positive change from its resting len
 
 The early cabinet export had 153 edges above the 5% mark. The next version had 91. The final cabinet had none. Its largest stretch dropped from 16.71 cm to 5.88 cm. Three controls on the wizard, bulldog and cabinet gave the same worst frame and peak length to the nearest millimeter using either double or single precision for the decoded weights.
 
+## Replaying missing hammer observations
+
+Run `python -B Tools/SkinQA/hammer_replay.py /path/to/settled/job` on Sabin with the Forge environment before the source footage expires. The test copies the necessary inputs into a temporary directory and checks the original 61-sample packet byte for byte. It then hides the side marker, hides both markers, and finally supplies two stationary, clearly visible markers. It leaves the job, export and clearance receipts alone.
+
+[Three approved recordings](../Proof/Validation/Timing/GPU/HammerRecovery.json) reproduced all six contacts exactly with normal tracking. With the profile hidden, the front view recovered four contacts within two frames. One floating body had insufficient evidence. With both markers hidden, the two wrists of the biped recovered both contacts within one frame. Neither floating body passed without a visible tool. All three stationary controls were rejected. These are controlled losses of evidence in good recordings. We still need live attempts to measure the success rate on new requests.
+
+After a real failure, inspect `swing_checks` in the job state. An `arc` failure means the recording lacked a confirmed lift and strike. The existing two retakes first isolate the hammer above the silhouette, then request a single deliberate hit. Other failures retain their own grip, clearance and motion checks. Review the final `swing_source` and `swing_attempts` along with the export receipt. Never turn an unobserved hit into a default animation.
+
 ## How to read failures
 
 | Check | Evidence and action |
