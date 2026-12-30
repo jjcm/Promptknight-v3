@@ -249,12 +249,17 @@ def correct(key,folder,base,probe,trials,*,transfer=False):
             # body which failed ONLY stretch. Once filming/transfer starts
             # we cannot infer part ownership from this fit alone.
             retry=not transfer and kind=='biped' and failed=={'no widespread stretching'}
-            steps=('local','tension','islands','compact') if retry else ('local','tension')
+            steps=('local','tension','islands','compact','hem') if retry else ('local','tension')
             for step in steps:
-                if step=='compact':
+                if step=='hem':
+                    import hem_fit
+                    actor=Actor(folder)
+                    if not hem_fit.rebind(actor):continue
+                    methods.append('hem')
+                elif step=='compact':
                     import compact_fit
                     actor=Actor(folder)
-                    if not compact_fit.rebind(actor):return original
+                    if not compact_fit.rebind(actor):continue
                     methods.append('compact')
                 elif step=='islands':
                     import fit_islands
@@ -292,7 +297,7 @@ def correct(key,folder,base,probe,trials,*,transfer=False):
                 # Only the surface is replaced. The normal and held-out
                 # passes both re-opened this exact file from disk.
                 extra=json.loads(path.read_bytes())
-                if step in ('islands','compact'):
+                if step in ('islands','compact','hem'):
                     # Percentiles alone can miss a tiny detached part.
                     # Inspect every edge in both passes. The worst edge
                     # must improve too, even when the outlier count is low.

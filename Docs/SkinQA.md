@@ -321,6 +321,12 @@ On one reconstructed failure the original worst edge stretched to 41.76 times it
 
 Run `python -B Tools/SkinQA/refit_replay.py /path/to/bind ...` in the geometry environment. [The original two-body test](../Proof/Validation/Timing/GPU/BindingRecovery.json) exercised seven successful repairs. A later comparison used 20 retained bindings with 104 trials per version. Revisions 86 and 87 agreed on all of them. All 20 good inputs were untouched, 47 errors were repaired, 36 unsupported cases stayed rejected and one perturbation remained within limits. These controlled results do not predict a production success rate.
 
+### When one garment spans two legs
+
+For bipeds with a rejected stretch check, [the hem fitter](../Tools/Forge/hem_fit.py) runs only before recording, after the local corrections. The candidate needs continuous fabric across four horizontal slices, two grounded shoes and a palm clear of each sleeve. A garment in the prompt is insufficient. We only install weights after a fresh read passes the normal and shifted tests and the peak edge ratio improves to under 12. A valid binding always wins. See [the replay](../Proof/Validation/Timing/GPU/HemRecovery.json).
+
+Run `python -B Tools/SkinQA/hem_replay.py "$BIND_A" "$BIND_B"` in the geometry environment. Both inputs must be original bind folders containing `rig.json` and `surface.npz`. It copies each pair to scratch and measures movement before and after a repair. Check the lowest percentile too. On the first sculpt it fell from 0.46 to 0.39, so the tighter folds still need review on the recorded clips. The [synthetic tests](../Tools/Forge/test_hem_fit.py) require no saved inputs or video.
+
 ## Checking downed motion on shipped skins
 
 Start with the actual exported bytes. Use a directory containing only the exports being audited. For a live inventory, save the distinct ready bundle hashes as a private JSON array and pass `--manifest /path/to/hashes.json` to `skin.py`. It rejects empty, stale or incomplete inventories before reporting coverage. It needs no prompts, source images or videos.

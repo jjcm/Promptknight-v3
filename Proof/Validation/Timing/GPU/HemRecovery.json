@@ -1,0 +1,57 @@
+{
+  "revision": 96,
+  "scope": "Eight saved sculpts from two designs. Evidence about rig fits only. These are not player delivery outcomes.",
+  "source": "Tools/SkinQA/hem_replay.py",
+  "test": "Previous bind under movement, new weights after standard and off-phase checks, then the same 36 extra movements. Positions and topology are fixed.",
+  "units": {
+    "p01_min": "Minimum per-frame 1st percentile of deformed edge length over rest length",
+    "p99_max": "Maximum per-frame 99th percentile of the same ratio",
+    "p999_max": "Maximum per-frame 99.9th percentile",
+    "peak": "Largest ratio on any measured edge across all frames",
+    "split_cm": "Maximum separation of coincident chart vertices in centimetres"
+  },
+  "results": [
+    {
+      "eligible": true,
+      "frames": 36,
+      "outcome": "repaired",
+      "before": {
+        "p01_min": 0.4649,
+        "p99_max": 3.9049,
+        "p999_max": 9.9722,
+        "peak": 31.4453,
+        "split_cm": 0
+      },
+      "after": {
+        "p01_min": 0.3923,
+        "p99_max": 2.2536,
+        "p999_max": 3.2603,
+        "peak": 4.3769,
+        "split_cm": 0
+      }
+    },
+    {
+      "eligible": true,
+      "frames": 36,
+      "outcome": "repaired",
+      "before": {
+        "p01_min": 0.4331,
+        "p99_max": 3.4675,
+        "p999_max": 12.7299,
+        "peak": 54.2693,
+        "split_cm": 0
+      },
+      "after": {
+        "p01_min": 0.4319,
+        "p99_max": 2.7968,
+        "p999_max": 4.2234,
+        "peak": 6.2806,
+        "split_cm": 0
+      }
+    }
+  ],
+  "excluded": {
+    "sameDesign": 2,
+    "riderSculpts": 4
+  }
+}

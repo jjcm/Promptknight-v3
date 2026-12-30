@@ -50,6 +50,8 @@ The workshop expects a single body. It has templates for two-legged and four-foo
 
 ## Low tails
 
+A continuous skirt needs different weights from a pair of trousers. The pre-film repair checks both feet, each extended hand and four bands of the lower garment. If these checks pass, a point on the hem can follow two adjacent bones on each side. The blend gets narrower near the shoes. This keeps the cloth connected while the feet move apart. Check for a compressed fold behind each knee in the crouch.
+
 A long brush behind an upright body can look like a third leg to the fitter. The first pass looks for two matching feet and a broad mass behind them. After tracking, a qualifying tail gets one extra joint. The solver reads the pelvis motion, adds a small lag and predicts how high to lift the tip before a landing. It uses the convex hull of the tail to check contact with the floor. A safety cap limits the lift on extreme poses.
 
 `skeleton.json` always describes the camera and tracking points. When an extra joint is present, `export-skeleton.json` describes the final hierarchy. The `tail` section of `receipt.json` records minimum clearances before and after correction, in centimetres. Review any negative clearance and watch for sliding feet in the side view.

@@ -41,6 +41,19 @@ We checked 237,145 edges in each of 37 procedural poses. Both files have the sam
 
 To isolate the extra joint, we also measured the repaired bind immediately before and after applying the lift. The lowest tail point went from **7.83 cm below** the floor to **2.15 cm above**. The worst remaining edge still stretched nearly sixfold. That's a reason to look at the tail in motion, even after the overall distribution passes.
 
+### Two legs under one robe
+
+The bottom of a long robe joins the left and right legs. The first fit treated it like trousers. As the knees moved apart, a few triangles at the centre had to stretch across the entire gap. One edge stretched to 54 times its resting length.
+
+You can catch this before filming. Check for a closed strip of fabric at several heights, two separate shoes, and hands clear of the torso. Spread the pull of the knees across the hem. Narrow that blend at the shoes and belt. Let a sleeve follow the arm while the collar stays with the neck. Each point on the cloth can follow at most four bones. We end one transition before the next begins so a fifth bone never displaces its neighbour.
+
+| Rejected sculpt | Worst edge before | After | 99th percentile after |
+| --- | ---: | ---: | ---: |
+| A | 31.45× | 4.38× | 2.25× |
+| B | 54.27× | 6.28× | 2.80× |
+
+These [36 extra poses per sculpt](../Proof/Validation/Timing/GPU/HemRecovery.json) include running, aiming, crouching and jumping. Both are sculpts of **one design**. Six other meshes failed the clothing test and stayed untouched. We used no new drawing, sculpture or camera time. We still check the finished recordings for folds that pinch when the character crouches.
+
 ## 3. Film two views on one clock
 
 [Watch the sky manta source](../Skills/prompt-to-rig/assets/fin-stroke.mp4) · [Watch the reconstructed rig](../Proof/FromPrompt/manta.mp4)

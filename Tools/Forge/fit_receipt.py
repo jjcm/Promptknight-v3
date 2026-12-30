@@ -8,7 +8,7 @@ import json
 TIPS=('palmR','palmL','toeR','toeL')
 PAWS=tuple(k+side for k in ('front','back') for side in 'RL')
 PADS=tuple('pad'+str(k)+side for k in range(5) for side in 'RL')
-METHODS=('seam','tip','pad','tension','islands','compact')
+METHODS=('seam','tip','pad','tension','islands','compact','hem')
 OUTCOMES=('ineligible','unchanged','guard','rejected','holdout','accepted','error')
 KINDS=('surface','finite','skeleton','weights','head','seams','length','stretch',
        'floor','endpoint','socket','pose','other')
