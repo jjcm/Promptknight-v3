@@ -142,6 +142,22 @@ def cue(role,cfg,name,take):
         hold=('One prop held in front between the two raised claws. Both pincers stay closed around the handles. '
               'The bar and the prop move together with the claws. Keep the shell and hat clear.')
     content=action(kind,name)+' '+kin
+    if kind=='biped':
+        aux=cfg.get('aux',{})
+        if 'rear_mount' in aux:
+            # The source brief may still describe riding the bike. Match
+            # the approved on-foot reference, including on alternative takes.
+            prompt='On foot with the folded bike secured high on the back'
+            color+=' Keep the equipment fixed to the upper back in both views.'
+        if 'crouch_space' in aux and name in ('crouch','crouch_walk'):
+            level=aux['crouch_space']['still' if name=='crouch' else 'walking']
+            depth='a small dip' if level<.071 else 'about a tenth of the standing height'
+            stance=('Bend the knees for '+depth+', tilt the shoulders forward, and keep looking ahead. '
+                    'Leave clear space between the belly and the stage. ')
+            if name=='crouch_walk':
+                content=stance+'Stay crouched and take four careful alternating steps in place. '+kin
+            else:
+                content=stance+'Hold the crouch with both feet planted. Shift weight gently, then rise smoothly. '+kin
     if kind in ('radial','ray'):
         import flight_cues
         prop=PROPS[GUNS.index(gun)] if gun else ''

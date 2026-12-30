@@ -913,6 +913,9 @@ def prepare(spec,source,dest,screen=None,concept=None):
         if not Path('reference.jpg').exists():
             import rider_mount
             rider_mount.attach(rig)
+        import crouch_space
+        room=crouch_space.room(rig.names,rig.bind,rig.aux,rig.size[2],m)
+        if room:rig.aux['crouch_space']=room
     save(m,rig,dest)
 
 if __name__=='__main__':

@@ -130,6 +130,7 @@
       <button type="button" role="tab" id="tab-hammer" aria-controls="hammer">Hammer</button>
       <button type="button" role="tab" id="tab-swap" aria-controls="swap">Weapon swap</button>
       <button type="button" role="tab" id="tab-wings" aria-controls="wings">Wings</button>
+      <button type="button" role="tab" id="tab-crouch" aria-controls="crouch">Crouch</button>
     </div>
   </div>
   <article id="hammer">
@@ -190,6 +191,28 @@
       </div>
     </div>
     <p class="caption">Visible area of the outer wing across 54 views at rest. We tried <a href="https://github.com/jjcm/Promptknight-v3/blob/main/Proof/Validation/Timing/GPU/WingVisibility.json">880 more views</a> across eleven actions. Two still hid most of the wing during a sideways step.</p>
+  </article>
+
+  <article id="crouch">
+    <h2>How low can<br>a chicken <em>go?</em></h2>
+    <div class="textpair">
+      <p>We asked every character to dip by a third of its height. For a chicken, that can be longer than its legs. Our rehearsal tried a smaller dip. Both feet reached the floor, but the belly went straight through it.</p>
+      <p>Now we measure how much space the belly has and how far the knees can bend. We leave a little extra room for each foot to swing forward. Step through frame 34 to see where the first bird sinks deepest.</p>
+    </div>
+    <div class="swings">
+      <video poster="FromPrompt/dip.jpg" src="FromPrompt/dip.mp4" controls playsinline preload="none" muted loop aria-label="A slow rehearsal of one crouching stride. The original bird sinks into the floor on the left. The revised bird takes a shallower, measured step on the right."></video>
+      <div class="timeline" data-fps="16" data-mark="33" hidden>
+        <button class="transport" aria-label="Play crouch comparison"><svg class="play"><use href="#play"/></svg><svg class="pause"><use href="#pause"/></svg></button>
+        <input type="range" min="0" max="63" value="0" step="1" aria-label="Crouch comparison frame">
+        <span class="frame">01 / 64</span>
+        <button class="jump">Deepest dip</button>
+      </div>
+      <div class="readings">
+        <div><small>Fixed depth</small><strong>24.3 cm below</strong></div>
+        <div><small>Measured depth</small><strong>0.7 cm below</strong></div>
+      </div>
+    </div>
+    <p class="caption">The counters in the video follow each frame. The figures underneath show the deepest dip below ground over one stride. In <a href="https://github.com/jjcm/Promptknight-v3/blob/main/Proof/Validation/Timing/GPU/Crouch.json">180 synthetic crouches</a> on 45 versions of a chicken and a mushroom, only one needed a second pass after we started measuring.</p>
   </article>
 </section>
 

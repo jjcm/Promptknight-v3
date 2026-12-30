@@ -186,6 +186,9 @@ def rehearse(a,rng):
              g=int(r()*5) if armed else -1,aim=r(),pitch=rng.uniform(-.35,.35),
              kick=r() if armed and r()<.22 else 0.,reload=r() if armed and r()<.31 else 0.)
     if mode<.04:opt=dict(g=opt["g"],aim=.77)
+    if a.kind=='biped' and opt.get('crouch'):
+        import crouch_space
+        crouch_space.calibrate(a,opt)
     p=pose.sample(a,t,**opt)
     local=p.local()
     # Include generic twists and recoveries, not just idealized poses. Limit

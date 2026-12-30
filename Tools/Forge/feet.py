@@ -224,6 +224,11 @@ def settle_spine(clip):
         p.fk()
 
 def gait_biped(clip,forward):
+    import crouch_space
+    return crouch_space.solve(clip,lambda take,recover:_gait_biped(take,forward,recover))
+
+
+def _gait_biped(clip,forward,recover):
     a=clip.actor
     rows=clip.poses
     n=len(rows)
@@ -329,6 +334,8 @@ def gait_biped(clip,forward):
                 prev=i
         goals.append(dict(chain=chain,goal=fixed,r=orient,contact=stance,phase=q,sign=s,
                           sole=sole,floor=np.array(sole_heights)))
+    import crouch_space
+    lifted=recover and crouch_space.clearance(clip,goals)
     drop=reach_curve(rows,goals,sigma=1.76)
     for spec in goals:
         h,k,b,toe=spec['chain']
@@ -336,8 +343,10 @@ def gait_biped(clip,forward):
         for i,p in enumerate(rows):
             planted=spec['contact'][i]
             fy=np.array([1.,s*.137+.23*forward[1],0.])
-            pole=knee_dir(p,s,h,k,b,fy,.58)
             target=spec['goal'][i]
+            # After a substantial lift the old knee pole can be parallel
+            # to the new stance. Transfer the filmed swivel to its new plane.
+            pole=knee_dir(p,s,h,k,b,fy,.42,target) if lifted else knee_dir(p,s,h,k,b,fy,.58)
             start=p.at(h)
             pre=rz(.055*s+.138*forward[1])
             r=p.rot(h).copy()
@@ -389,6 +398,12 @@ def recover_stance(clip,goals):
 
 
 def planted_biped(clip,multiplier=1.):
+    if multiplier!=1.:return _planted_biped(clip,multiplier,False)
+    import crouch_space
+    return crouch_space.solve(clip,lambda take,recover:_planted_biped(take,multiplier,recover))
+
+
+def _planted_biped(clip,multiplier,recover):
     """Retain weight transfers while anchoring both soles in a stationary shot."""
     a=clip.actor
     rows=clip.poses
@@ -406,6 +421,9 @@ def planted_biped(clip,multiplier=1.):
         goals.append(dict(chain=[hip,knee,ankle,toe],goal=np.tile(center,(n,1)),contact=np.full(n,multiplier),
                           normal=normal,sign=s))
     if multiplier==1.:recover_stance(clip,goals)
+    if recover:
+        import crouch_space
+        crouch_space.clearance(clip,goals)
     if clip.name=='landing':touch(rows,goals)
     elif clip.name=='hit':reach_curve(rows,goals,False,2.3,.974)
     else:reach_curve(rows,goals,clip.loop,max(2.,n*.023))

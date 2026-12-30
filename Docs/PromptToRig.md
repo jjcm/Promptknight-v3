@@ -86,6 +86,30 @@ For a [rider carrying a folded bike](../Tools/Forge/rider_mount.py), we start at
 
 The [synthetic test](../Tools/Forge/test_rider_mount.py) puts a two-piece load behind a 180 cm carrier. The nearest points start **15.71 cm apart**. After the move the two contact pairs each measure **0.15 cm**. Run `python Tools/Forge/test_rider_mount.py` to repeat the check at three sizes. The pose test measures both pairs again while the character moves. A shifted load can fail even when every edge has kept its length.
 
+### How low can a chicken crouch?
+
+[![The same stride at two crouch depths, sliced at the floor](../Proof/FromPrompt/dip.jpg)](https://promptknight.fun/rigging#crouch)
+
+[Scrub the stride](https://promptknight.fun/rigging#crouch) · [Watch the slow replay](../Proof/FromPrompt/dip.mp4)
+
+A third of a chicken’s height can be longer than its legs. We used to ask for that much movement in the crouch shot. Our synthetic rehearsal lowered the hips by a smaller, fixed fraction and still put this bird **24.3 cm underground**. Placing the toes on the floor didn’t catch it. The lowest point was on the belly.
+
+Now [we measure two things](../Tools/Forge/crouch_space.py) while the character is still standing. How much space is under the torso? How far can the hips descend before the legs fold up? We reserve a little more room when one foot needs to swing. We use that budget in both the direction we give the video model and the examples we use to teach the tracker.
+
+What if the video already exists? We keep the first solution, then try raising the body on a copy. We start the lift just before the low point, hold each planted foot to its original target and solve the knees again. We discard the copy if the feet slide too far, a knee snaps, the surface stretches or the loop no longer joins.
+
+We ran [two rehearsals](../Tools/SkinQA/crouch_replay.py) on 45 short-legged skeletons that passed the original pose tests. They’re variations of **two designs**, a chicken and a mushroom. Each skeleton tried a still crouch and a crouching walk with the same rounded weights the game uses.
+
+| Loops outside the test limits | Deep dip | Different depth, cadence and starting phase |
+| --- | ---: | ---: |
+| Original | 74 of 90 | 74 of 90 |
+| Repair the same incoming motion | 12 of 90 | 4 of 90 |
+| Measure first, then repair if needed | 0 of 90 | 0 of 90 |
+
+[Full measurements and thresholds](../Proof/Validation/Timing/GPU/Crouch.json) · [Render the comparison](../Tools/Art/crouch_film.py)
+
+Only one loop needed the second solve once we measured first. The deepest remaining dip was 1.8 cm, inside the 5 cm limit but still worth inspecting. This experiment uses synthetic motion. It tells us why measuring before filming helps. We track real delivery rates separately.
+
 ## 3. Film two views on one clock
 
 [Watch the sky manta source](../Skills/prompt-to-rig/assets/fin-stroke.mp4) · [Watch the reconstructed rig](../Proof/FromPrompt/manta.mp4)

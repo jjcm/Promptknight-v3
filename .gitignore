@@ -45,6 +45,8 @@ __pycache__/
 !/Proof/FromPrompt.html
 !/Proof/FromPrompt/
 /Proof/FromPrompt/*
+!/Proof/FromPrompt/dip.jpg
+!/Proof/FromPrompt/dip.mp4
 !/Proof/FromPrompt/stride.jpg
 !/Proof/FromPrompt/stride.mp4
 !/Proof/FromPrompt/scene.js
