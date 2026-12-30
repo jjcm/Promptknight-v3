@@ -221,6 +221,17 @@ class RestartTest(unittest.TestCase):
         poller.safe_json(work/'interventions.json',dict(reports=[dict(checks=["endpoint","file:///external"])]))
         self.assertEqual(poller.studio_report(work,info)["checks"],["endpoint"])
 
+    def test_motion_gates_are_visible_once_and_never_include_raw_tracks(self):
+        self.work.mkdir()
+        info=dict(stage='failed',failure='motion',motion_checks=['gun_floor_cm','private'])
+        self.assertEqual(poller.studio_report(self.work,info)['checks'],['gun_floor_cm'])
+        rows=[dict(metric='palm_gap_cm',track='private',value=1000)]*12
+        rows.extend([None,dict(metric='private'),dict(metric=['private']),dict(metric='front_grip_cm')])
+        poller.safe_json(self.work/'interventions.json',dict(reports=[dict(checks=[],blockers=rows)]))
+        result=poller.studio_report(self.work,info)
+        self.assertEqual(result['checks'],['palm_gap_cm','front_grip_cm'])
+        self.assertNotIn('private',str(result))
+
     def test_optional_motion_error_cannot_block_settlement(self):
         self.w.studio=True
         self.work.mkdir()

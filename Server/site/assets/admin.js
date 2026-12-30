@@ -92,7 +92,18 @@ const reasons={
  split_subject:'The sketch separated into pieces.',stretch:'The mesh stretched too far.',endpoint:'Limb tips missed the skeleton.',
  head:'The head did not fit.',socket:'The weapon grip missed its socket.',head_clearance:'The hammer came too close to the head.',
  shaft_clearance:'The hammer crossed the body.',skin_clearance_cm:'The equipment clipped through the body.',
- joint_step_deg:'A joint jumped between frames.',gun_face_cm:'The weapon crossed the face.',rear_grip_cm:'A hand missed the grip.'
+ joint_step_deg:'A joint jumped between frames.',joint_speed_deg_s:'A joint turned too quickly.',gun_face_cm:'The weapon crossed the face.',
+ rear_grip_cm:'The trigger hand missed the grip.',front_grip_cm:'The supporting hand missed the fore-end.',
+ palm_gap_cm:'The palm lifted off the weapon.',palm_depth_cm:'The palm sank into the weapon.',
+ gun_accel_cm_per_60hz_step2:'The weapon jerked between frames.',gun_floor_cm:'The weapon crossed the ground.',
+ fk_error_cm:'The joints drifted apart.',loop_join_deg:'The pose jumped when the action repeated.',
+ stretched_edge_p99:'The surface stretched too far.',compressed_edge_p01:'The surface folded too tightly.',
+ foot_step_cm:'A planted foot jumped.',foot_slide_cm:'A planted foot slid.',foot_gap_cm:'A foot floated above the ground.',
+ gaze_offset_deg:'The eyes turned away from the target.',lowest_cm:'The body sank into the ground.',
+ eye_coverage:'Too much of an eye was hidden.',slip:'The hand slipped on the hammer.',torso:'The tool crossed the torso.',
+ travel:'The swing fell short.',loop:'The action did not loop smoothly.',wraps:'The tool turned too far.',
+ shoulder:'The shoulder lost alignment.',step:'The motion jumped.',free_hand:'The free hand crossed the handle.',
+ clearance:'The tool clipped the character.',pose:'The pose could not be fitted.',samples:'Too few usable frames.'
 }
 const stageNames={concept:'Sketch',mesh:'3D model',rig:'Skeleton fit',samples:'Pose samples',reader:'Motion tracking setup',video:'Reference videos',camera:'Reference videos',track:'Motion tracking',face:'Facial motion',finish:'Motion checks',review:'Motion checks',export:'Packaging',repair:'Automatic repair',ready:'Ready',queue:'Queue'}
 const explain=x=>String(x).replaceAll('_',' ')

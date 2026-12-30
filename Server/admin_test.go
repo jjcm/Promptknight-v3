@@ -227,6 +227,10 @@ func TestAdminFailureStages(t *testing.T) {
 	if rows := a.report(t, key, "view=failed")["rows"].([]any); len(rows) != 0 {
 		t.Fatal("reported working request")
 	}
+	motion := studioReport{Checks: []string{"palm_gap_cm", "palm_gap_cm", "swap", "private", "slip", "gun_accel_cm_per_60hz_step2"}}
+	if got := motion.clean().Checks; len(got) != 3 || got[0] != "palm_gap_cm" || got[1] != "slip" || got[2] != "gun_accel_cm_per_60hz_step2" {
+		t.Fatalf("unexpected motion checks %v", got)
+	}
 	note := studioReport{Step: "rig", Rig: "biped", Failure: "rig", Films: 0, Revision: 90, Meshes: 3, Checks: []string{"stretch", "stretch", "privateScript"}, Local: []string{"open_pose"}, Astra: []string{"privateScript", "cannot_repair"}}
 	if e := a.noteStudio(request, "free", "privateLease", a.sec(), note); e != nil {
 		t.Fatal(e)

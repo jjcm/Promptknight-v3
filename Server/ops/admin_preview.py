@@ -59,7 +59,7 @@ def run():
             expect(page.locator(".repairStats footer")).to_contain_text("1 of 1 recovered")
             shot("failed"+str(w))
             page.locator(".creation").first.click()
-            expect(page.locator("#detail .cause")).to_have_text("The hammer crossed the body.")
+            expect(page.locator("#detail .cause")).to_have_text("The hammer crossed the body. The hand slipped on the hammer.")
             expect(page.locator("#detail .motionStat")).to_contain_text("21 tracked")
             expect(page.locator("#detail .stageLine .stopped")).to_have_text("Polish")
             expect(page.locator("#detail .motionToggle")).to_have_text("Pause")

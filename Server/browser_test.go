@@ -150,7 +150,7 @@ func TestAdminBrowser(t *testing.T) {
 	execSQL(`INSERT INTO skins(id,uid,prompt,rig,lane,state,created,touched,progress,label,title)
  VALUES(?,?,?,'auto','free','failed',?,?,0.94,'Motion check failed','Mister Paws')`, failed, owner.ID, "A black and white cat in a yellow raincoat.", a.sec()-500, a.sec())
 	execSQL(`INSERT INTO studio_reports(skin,report,art,thumb,reel,clip) VALUES(?,?,'bind',?,?,?)`, failed,
-		`{"revision":91,"phase":"exhausted","step":"finish","rig":"quadruped","failure":"swing","checks":["shaft_clearance"],"planned":24,"films":24,"tracked":21,"astra":["cannot_repair"]}`, thumb.Bytes(), reel.Bytes(), clip)
+		`{"revision":91,"phase":"exhausted","step":"finish","rig":"quadruped","failure":"swing","checks":["shaft_clearance","slip"],"planned":24,"films":24,"tracked":21,"astra":["cannot_repair"]}`, thumb.Bytes(), reel.Bytes(), clip)
 	for _, lane := range []string{"free", "rapid"} {
 		execSQL("INSERT INTO workers(lane,seen) VALUES(?,?)", lane, a.sec())
 	}

@@ -61,7 +61,7 @@ func (v studioReport) clean() studioReport {
 	v.Tracked = max(0, min(v.Tracked, 256))
 	v.Local = studioLabels(v.Local, interventions)
 	v.Astra = studioLabels(v.Astra, interventions)
-	v.Checks = studioLabels(v.Checks, "frame_cut feet_fused split_subject no_subject head endpoint socket skeleton weights length floor surface seams stretch shaft_clearance head_clearance impact elbow grip hand tracking contact arc joint_step_deg joint_speed_deg_s rear_grip_cm skin_clearance_cm gun_face_cm")
+	v.Checks = studioLabels(v.Checks, "frame_cut feet_fused split_subject no_subject head endpoint socket skeleton weights length floor surface seams stretch shaft_clearance head_clearance impact elbow grip hand tracking contact arc joint_step_deg joint_speed_deg_s rear_grip_cm skin_clearance_cm gun_face_cm slip torso travel loop wraps shoulder step free_hand clearance pose samples fk_error_cm compressed_edge_p01 stretched_edge_p99 loop_join_deg lowest_cm foot_slide_cm foot_step_cm foot_gap_cm gun_floor_cm gun_accel_cm_per_60hz_step2 front_grip_cm gaze_offset_deg palm_gap_cm palm_depth_cm eye_coverage")
 	return v
 }
 

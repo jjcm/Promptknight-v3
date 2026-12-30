@@ -2,7 +2,7 @@
 import json
 
 STEPS="queue setup concept mesh rig samples reader camera video film face track finish review repair export ready".split()
-CHECKS="frame_cut feet_fused split_subject no_subject head endpoint socket skeleton weights length floor surface seams stretch shaft_clearance head_clearance impact elbow grip hand tracking contact arc joint_step_deg joint_speed_deg_s rear_grip_cm skin_clearance_cm gun_face_cm".split()
+CHECKS="frame_cut feet_fused split_subject no_subject head endpoint socket skeleton weights length floor surface seams stretch shaft_clearance head_clearance impact elbow grip hand tracking contact arc joint_step_deg joint_speed_deg_s rear_grip_cm skin_clearance_cm gun_face_cm slip torso travel loop wraps shoulder step free_hand clearance pose samples fk_error_cm compressed_edge_p01 stretched_edge_p99 loop_join_deg lowest_cm foot_slide_cm foot_step_cm foot_gap_cm gun_floor_cm gun_accel_cm_per_60hz_step2 front_grip_cm gaze_offset_deg palm_gap_cm palm_depth_cm eye_coverage".split()
 ACTIONS="retry_saved wider_view spaced_view new_sculpt open_pose clear_face forward_hold low_hold fold_margin swing_side swing_arc texture_budget cannot_repair".split()
 CLIPS="idle walk run sprint swing down reload jump".split()
 
@@ -34,10 +34,18 @@ def studio_report(work,info):
         if journal.is_file() and not journal.is_symlink() and journal.stat().st_size<512<<10:
             try:
                 recent=json.loads(journal.read_bytes())['reports'][-1]
-                many('checks',recent['checks'],CHECKS)
+                # Motion failures record the instrumented gates per take.
+                # Share unique metric codes, never track data or player text.
+                codes=recent.get('checks') if isinstance(recent,dict) else None
+                codes=list(codes) if isinstance(codes,list) else []
+                if isinstance(recent,dict) and isinstance(recent.get('blockers'),list):
+                    codes.extend(row.get('metric') for row in recent['blockers'] if isinstance(row,dict))
+                many('checks',list(dict.fromkeys(x for x in codes if type(x) is str)),CHECKS)
             except (OSError,ValueError,KeyError,IndexError,TypeError):pass
         if 'checks' not in report:
-            if info.get('failure')=='rig':
+            if info.get('failure')=='motion':
+                many('checks',info.get('motion_checks'),CHECKS)
+            elif info.get('failure')=='rig':
                 checks=[]
                 for attempt in (info.get('fit_diagnostics') or [])[-6:]:
                     if isinstance(attempt,dict):
