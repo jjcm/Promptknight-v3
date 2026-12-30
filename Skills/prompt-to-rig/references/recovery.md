@@ -20,6 +20,7 @@ Keep a clean starting point and a new folder per attempt. Use the lowest-cost re
 | Detections appear correct but move out of phase | Height disagreement, retime and residuals | Verify the views really share an action. Check left and right labels. Reuse the calibrated tracks when possible. |
 | One extreme pose tears | First bad frame in inspection, highest edge ratios, coincident vertex separation | Refit the surface. Keep the take if the landmark and camera contract still holds. Avoid freezing the limb or relaxing limits. |
 | Multiple bad frames, moving divider, wrong anatomy or missing view | Actual film at full frame size | Correct the prompt and request a new take only after confirming that the evidence cannot be read back. Respect the user's budget. |
+| Hand floats off a prop only in the game | Compare the posed hand surface before and after packing weights and rotations. Check the moving prop at the same frame. | Measure both the gap and how deeply the mesh intersects. Keep a consistent offset between related clips and exclude deliberate releases. Replay the transitions in the target engine. |
 | Broken fingers, eyes, shoulder or prop clearance despite a pass | Three viewing angles and a close frame at speed | Hold the asset for visual review. The workshop's locomotion check cannot validate weapons or facial detail. |
 
 ## What counts as passing here

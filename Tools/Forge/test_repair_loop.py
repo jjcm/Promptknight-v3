@@ -136,6 +136,80 @@ class RepairTest(unittest.TestCase):
                     self.assertEqual(actor._stock_repair,'forward_hold' if clip=='reload_pistol' else 'low_hold')
             self.assertFalse(hasattr(actor,'_stock_repair'))
 
+    def test_initial_recut_uses_each_weapons_measurements(self):
+        # Disturbances in an old chicken rig separated both palms from
+        # the pistol. Its swap needed a lower mount on the very same film.
+        def issue(name,metric):
+            return dict(track=name,metric=metric,value=2.7,limit=1.5)
+        self.assertEqual(self.start([[
+            issue('fire_pistol','palm_gap_cm'),issue('aim_shotgun','front_grip_cm'),
+            issue('ready_sniper','loop_join_deg'),issue('swap','palm_gap_cm'),
+            issue('carry_smg','rear_grip_cm'),issue('jump','joint_step_deg'),
+            issue('reload','foot_gap_cm')],'interrupt']),75)
+        self.env.clear()
+        self.assertEqual(self.start(['ready']),0)
+        self.assertEqual(self.events[-1],self.events[-2])
+        expected={f'{cut}_{gun}':'low_hold' if gun=='sniper' else 'forward_hold'
+                  for cut in ('aim','ready','fire') for gun in ('pistol','shotgun','sniper')}
+        expected.update(swap='low_hold',carry_smg='fold_margin')
+        self.assertEqual(json.loads(self.env['NIGHT_RECUT_PLAN']),expected)
+        self.assertFalse(self.menus)
+        self.assertEqual(set(self.status()['intervention']['local']),set(repair_tools.HOLDS))
+        self.assertEqual(len(json.loads(loop.JOURNAL.read_bytes())['calls']),1)
+
+    def test_try_same_hold_on_an_independent_group_only(self):
+        def gap(name):return dict(track=name,metric='palm_gap_cm',value=2,limit=1.5)
+        self.assertEqual(self.start([[gap('aim_pistol'),gap('swap')],[gap('swap')],'ready']),0)
+        self.assertEqual(self.menus,[['forward_hold','fold_margin']])
+        self.assertEqual(self.env['NIGHT_RECUT_PROFILE'],'forward_hold')
+        self.assertEqual(self.env['NIGHT_RECUT_TRACKS'],'aim_pistol,fire_pistol,ready_pistol,swap')
+        journal=json.loads(loop.JOURNAL.read_bytes())
+        self.assertEqual(journal['calls'][1]['holds'],dict(swap='forward_hold'))
+        self.assertEqual(ai.evidence(journal['reports'][1])['holds'],dict(swap='low_hold'))
+
+    def test_fold_keeps_the_repaired_mount_and_cleans_up(self):
+        from hold_profile import stance
+        from types import SimpleNamespace
+        self.assertEqual(self.start(['motion',[
+            dict(track='ready_rifle',metric='rear_grip_cm',value=1.2,limit=1.)],'ready']),0)
+        self.assertEqual(self.events[-1][0],'fold_margin')
+        a=SimpleNamespace(kind='biped',h=180.,length=lambda key:15.)
+        with patch.dict(os.environ,self.env,clear=True),patch('hold_profile.offset',return_value=(60.,0.)) as mount:
+            with self.assertRaises(InterruptedError):
+                with stance(a,'fire_rifle') as pad:
+                    self.assertEqual(a._stock_repair,(60.,0.))
+                    self.assertAlmostEqual(pad,7.35)
+                    raise InterruptedError()
+            self.assertFalse(hasattr(a,'_stock_repair'))
+            with stance(a,'fire_sniper') as pad:
+                self.assertIsNone(pad)
+                self.assertFalse(hasattr(a,'_stock_repair'))
+            mount.assert_called_once_with(a,'forward_hold')
+
+    def test_unrelated_move_cannot_steer_a_grip_repair(self):
+        self.assertEqual(self.start([[
+            dict(track='idle',metric='gun_face_cm',value=-5,limit=-3),
+            dict(track='carry_smg',metric='joint_step_deg',value=62,limit=45)],'ready']),0)
+        self.assertEqual(self.env['NIGHT_RECUT_PROFILE'],'low_hold')
+        self.assertEqual(self.env['NIGHT_RECUT_TRACKS'],'carry_smg')
+        self.assertFalse(self.menus)
+
+    def test_mixed_recut_rejects_unmeasured_targets_on_resume(self):
+        self.assertEqual(self.start(['motion','interrupt']),75)
+        book=json.loads(loop.JOURNAL.read_bytes())
+        for field,value in (('reload','low_hold'),('aim_rifle','invented'),('fire_rifle','low_hold')):
+            call=book['calls'][0]
+            old=dict(call['holds'])
+            call['holds'][field]=value
+            with self.assertRaises(ValueError):loop.configure(self.factory(),book,{})
+            call['holds']=old
+
+    def test_unknown_stances_and_track_names_are_never_forwarded(self):
+        rec=dict(holds={'fire_rifle':'forward_hold+fold_margin','private':'low_hold','swap':'private'})
+        evidence=ai.evidence(rec)
+        self.assertEqual(evidence['holds'],{'fire_rifle':'forward_hold+fold_margin'})
+        self.assertNotIn('private',json.dumps(ai.payload([rec],['low_hold'])))
+
     def test_repeated_limb_failures_try_new_view_before_model(self):
         self.assertEqual(self.start(['rig','ready']),0)
         self.assertEqual(self.events[-1][0],'open_pose')

@@ -81,19 +81,66 @@ def diagnosis(job,exc,after,*,problem):
     return item
 
 
-def tracks(item):
-    # Treat an aim/fire pair together, so switching modes keeps the stock
-    # on the same shoulder. Unaffected weapons keep their original edit.
-    result=set()
+def groups(item):
+    # The three active cuts for a weapon must share a hinge. Its full
+    # action study, carry and reload are evaluated separately.
+    result={}
     for row in item.get('blockers',[]):
         name=row['track']
         if name not in model.TRACKS:continue
         if name in model.GUNS or name in ('swap','reload') or name.startswith(('carry_','reload_')):
-            result.add(name)
+            family=(name,)
         elif name.startswith(('ready_','aim_','fire_')):
-            gun=name.split('_')[-1]
-            result.update(prefix+'_'+gun for prefix in ('ready','aim','fire'))
-    return sorted(result)
+            family=tuple(prefix+'_'+name.split('_')[-1] for prefix in ('ready','aim','fire'))
+        else:continue
+        result.setdefault(family,set()).add(row['metric'])
+    return result
+
+
+def tracks(item):
+    return sorted(name for group in groups(item) for name in group)
+
+
+def local_holds(item):
+    # An offset that seats a rifle stock can leave a hand floating on
+    # the much shorter swap gesture. Let each independent shot describe
+    # its own problem, including on the very first recovery pass.
+    plan={}
+    for group,metrics in groups(item).items():
+        if metrics&{'skin_clearance_cm','gun_face_cm'}:op='forward_hold'
+        elif metrics&{'front_grip_cm','palm_gap_cm','palm_depth_cm'}:
+            op='low_hold' if group==('swap',) else 'forward_hold'
+        elif 'rear_grip_cm' in metrics:op='fold_margin'
+        elif metrics&{'joint_step_deg','joint_speed_deg_s','gun_accel_cm_per_60hz_step2','loop_join_deg'}:
+            op='low_hold'
+        else:continue
+        plan.update(dict.fromkeys(group,op))
+    return plan
+
+
+def assignment(item,actor,op,tried):
+    if actor=='local':return local_holds(item)
+    return {t:op for t in tracks(item) if op not in tried.get(t,())}
+
+
+def hold_history(book):
+    """Replay the exact bounded edits, keeping the most recent hold per group."""
+    plan={}
+    tried={}
+    for call,item in zip(book['calls'],book['reports']):
+        op=call['operation']
+        if op not in tools.HOLDS:continue
+        changes=call.get('holds')
+        if not changes or changes!=assignment(item,call['actor'],op,tried):
+            raise ValueError('Invalid weapon intervention')
+        for name,value in changes.items():
+            tried.setdefault(name,set()).add(value)
+            # Reserving elbow travel is independent of the stock placement.
+            # Keep the fitted mount if a trigger error survives the first cut.
+            if value=='fold_margin' and plan.get(name) in ('forward_hold','low_hold'):
+                value=plan[name]+'+fold_margin'
+            plan[name]=value
+    return plan,tried
 
 
 def local_action(item):
@@ -106,11 +153,9 @@ def local_action(item):
         if len(checks)>=2:
             if set(checks)<={'shaft_clearance','head_clearance','torso'}:return 'swing_side'
             if set(checks)<={'arc','impact','travel'}:return 'swing_arc'
-    if category=='motion' and item['rig']=='biped' and tracks(item):
-        metrics={b['metric'] for b in item['blockers']}
-        if metrics&{'skin_clearance_cm','gun_face_cm'}:return 'forward_hold'
-        if 'rear_grip_cm' in metrics:return 'fold_margin'
-        if metrics&{'joint_step_deg','joint_speed_deg_s','gun_accel_cm_per_60hz_step2'}:return 'low_hold'
+    if category=='motion' and item['rig']=='biped':
+        applied=local_holds(item).values()
+        return next((op for op in tools.HOLDS if op in applied),None)
     if category=='rig' and item['scripts'].count('fitcheck')>=3:
         if set(item['checks'])&{'endpoint','stretch','seams','socket'}:return 'open_pose'
     if category=='concept' and item.get('checks'):return studio_frame.placement(item['checks'])
@@ -123,7 +168,7 @@ def choices(job,book):
     if Path('declined.json').exists():return []
     item=book['reports'][-1]
     used={r['operation'] for r in book['calls']}
-    if len(used)>=ATTEMPTS+LOCAL or sum(c['actor']=='astra' for c in book['calls'])>=ATTEMPTS:return []
+    if len(book['calls'])>=ATTEMPTS+LOCAL or sum(c['actor']=='astra' for c in book['calls'])>=ATTEMPTS:return []
     category=item['category']
     menu=[]
     if (category=='concept' and item['stage']=='concept' and item['checks'] and tools.not_filmed(job)
@@ -136,7 +181,12 @@ def choices(job,book):
     if category in ('swing','swing_arc') and Path('tracking.json').exists():
         menu.extend(tools.SWINGS)
     if category=='motion' and item['rig']=='biped' and tracks(item) and Path('motion-complete.json').is_file():
-        menu.extend(tools.HOLDS)
+        # A stance used on one gun can still be the right choice for a
+        # different gun. Never repeat it on the group that already tried it.
+        _,tried=hold_history(book)
+        possible=[op for op in tools.HOLDS if assignment(item,'astra',op,tried)]
+        preferred=local_holds(item)
+        return sorted(possible,key=lambda op:-sum(v==op and op not in tried.get(t,()) for t,v in preferred.items()))
     if category=='size':menu.append('texture_budget')
     # No reconstruction with guessed values. One resume can resolve a
     # service/tool interruption via the real, signature-checked checkpoint.
@@ -146,7 +196,12 @@ def choices(job,book):
 
 def public(book):
     done=[x for x in book['calls'] if x['actor']=='astra']
-    return dict(version=1,phase=book['phase'],local=[x['operation'] for x in book['calls'] if x['actor']=='local'],
+    local=[]
+    for call in book['calls']:
+        if call['actor']=='local':
+            local.append(call['operation'])
+            local.extend(op for op in tools.HOLDS if op!=call['operation'] and op in call.get('holds',{}).values())
+    return dict(version=1,phase=book['phase'],local=local,
                 model=model.MODEL if done else '',operations=[x['operation'] for x in done],
                 tokens=sum(x['tokens'] for x in done),initial=book['reports'][0]['category'])
 
@@ -190,6 +245,10 @@ def decide(job,book,agent):
             raise Pending() from None
         book.pop('retry_at',None)
         call=dict(actor='astra',**result)
+    op=call['operation']
+    if op in tools.HOLDS:
+        _,tried=hold_history(book)
+        call['holds']=assignment(book['reports'][-1],call['actor'],op,tried)
     book['calls'].append(dict(call,at=int(time.time())))
     book['phase']='exhausted' if call['operation']=='cannot_repair' else 'running'
     store(book) # durable instruction before any work, including paid-lane resumes
@@ -203,14 +262,8 @@ def configure(job,book,env):
     job.intervention=action
     # A later interrupted export must not undo an already accepted repair.
     # Reapply the exact previously selected edits on checkpoint replay.
-    plan={}
-    for call,item in zip(book['calls'],book['reports']):
-        op=call['operation']
-        if op in tools.HOLDS:
-            # Each recut rebuilds every take from the original detections.
-            # A new stance replaces the old one only for tracks still failing.
-            plan.update({track:op for track in tracks(item)})
-        if op=='texture_budget':env['NIGHT_REPACK']='1'
+    plan,_=hold_history(book)
+    if any(c['operation']=='texture_budget' for c in book['calls']):env['NIGHT_REPACK']='1'
     if len(set(plan.values()))==1:
         env.update(NIGHT_RECUT_PROFILE=next(iter(plan.values())),NIGHT_RECUT_TRACKS=','.join(sorted(plan)))
     elif plan:
@@ -252,6 +305,9 @@ def run(factory,*,problem,env,agent=model.decide):
                 # A ready publication wins a race with any teardown error.
                 if optional(job.state).get('stage')=='ready':return 0
                 record=diagnosis(job,exc,action,problem=problem)
+                if record['category']=='motion' and book['calls']:
+                    plan,_=hold_history(book)
+                    record['holds']={t:plan[t] for t in tracks(record) if t in plan}
                 book['reports'].append(record)
                 book['phase']='assess'
                 store(book)

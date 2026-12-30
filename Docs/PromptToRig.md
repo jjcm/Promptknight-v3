@@ -117,6 +117,14 @@ In [one replay](../Proof/Validation/Timing/GPU/HandRecovery.json), the hand miss
 
 The hammer passed. The pistol still failed, so the skin stayed out of the game. That independent check sent us back to the shoulders. Keep separate receipts for the individual repair and the final delivery, or a perfectly good fix can hide a broken character.
 
+### Which hand let go?
+
+A rifle has to stay in the same place against the shoulder as a character raises it, aims and fires. Changing the grip on a single frame can make the weapon jump when the player pulls the trigger. The [repair planner](../Tools/Forge/repair_loop.py) therefore moves the ready, aim and fire clips together for the affected weapon. We evaluate the longer study, swap, carry and reload clips independently. On a reload, we expect the support hand to let go.
+
+We [broke one test character in two ways](../Proof/Validation/Timing/GPU/StockRecovery.json). Removing a shoulder offset left a 2.29 cm gap during the weapon swap. Lowering the hold fixed it and left 50 of 51 tracks untouched. Shortening the offset from 46 to 28 cm broke several poses at once. Moving the guns forward and adjusting the swap brought the worst gap on the nine edited tracks down to 2.42 mm. Both tests reused the footage and original timing. Neither required an Astra call. These are controlled regressions on one body. They tell us which repairs work on that body, and say little about how often a new prompt will succeed.
+
+The game stores rounded bone rotations and byte-sized weights. In a separate trial, a 1.493 cm gap became 1.501 cm after packing. We now check both sides of that conversion against the same 1.5 cm limit. The [offline reader](../Tools/SkinQA/packed_grips.py) can also remeasure a trusted biped export with `python -IB Tools/SkinQA/packed_grips.py character.pns`. It checked 6,024 hand contacts per export, including the moving gun parts. A positive number means a gap and a negative one means penetration. Live aiming and blends still need a game test.
+
 ## 5. Recover the earliest broken step
 
 | What we see | What to keep | What to try next | What still blocks release |

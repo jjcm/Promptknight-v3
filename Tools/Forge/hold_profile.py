@@ -33,17 +33,22 @@ def stance(a,track):
     elif track in os.environ.get('NIGHT_RECUT_TRACKS','').split(','):
         profile=os.environ.get('NIGHT_RECUT_PROFILE','')
     else:profile=None
+    folded=profile in ('forward_hold+fold_margin','low_hold+fold_margin')
+    if folded:profile=profile.split('+')[0]
     if profile not in ('forward_hold','low_hold','fold_margin') or a.kind!='biped':
         yield None
         return
+    reserve=None
+    if profile=='fold_margin' or folded:
+        reserve=min(.06*a.h,.49*a.length('elbowR'),.49*a.length('wristR'),10.8)
     if profile=='fold_margin':
-        yield min(.06*a.h,.49*a.length('elbowR'),.49*a.length('wristR'),10.8)
+        yield reserve
         return
     mount=offset(a,profile)
     if mount is None:
-        yield None
+        yield reserve
         return
     if hasattr(a,'_stock_repair'):raise ValueError('Nested stock repair')
     a._stock_repair=mount
-    try:yield None
+    try:yield reserve
     finally:del a._stock_repair

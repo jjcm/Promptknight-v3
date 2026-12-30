@@ -91,6 +91,12 @@ def evidence(record):
         if 'value' not in entry or abs(val-limit)>abs(entry['value']-entry['limit']):
             entry.update(value=val,limit=limit,track=fixed(row.get('track'),TRACKS))
     if by_metric:result['worst']=by_metric
+    # Per-gun placements can differ after one local recut. Include only
+    # known motion labels and fixed stance names, never free-form text.
+    if isinstance(record.get('holds'),dict):
+        known=('forward_hold','low_hold','fold_margin','forward_hold+fold_margin','low_hold+fold_margin')
+        prior={t:v for t,v in record['holds'].items() if t in TRACKS and type(v) is str and v in known}
+        if prior:result['holds']=prior
     return result
 
 

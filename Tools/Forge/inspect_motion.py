@@ -97,34 +97,48 @@ def edge_sample(a):
     if not len(source):raise ValueError('Missing nondegenerate surface')
     return edges,idx,local.reshape(-1,2),source
 
+def packet_actor(a):
+    """Keep a read-only view of the rig at game precision, with its own sample cache."""
+    from copy import copy
+    import influences
+    actor=copy(a)
+    actor.p=a.p.astype('<f4').astype(float)
+    actor.m=dict(a.surface(),weights=influences.quantize(a).astype('f')/255.,
+                 v=a.surface()['v'].astype('<f4'))
+    actor.__dict__.pop('_skin_grips',None)
+    return actor
+
+
+def packet_transforms(actor,frames,quantize):
+    """Reconstruct model space from stored roots and local 16-bit rotations."""
+    from scipy.spatial.transform import Rotation
+    rotations=quantize(np.stack([frame.local() for frame in frames]))
+    r=Rotation.from_quat(rotations).as_matrix().reshape(len(frames),-1,3,3)
+    p=np.empty(r.shape[:-1],float)
+    p[:,0]=np.asarray([frame.p[0] for frame in frames],dtype='<f4')
+    for j,prev in enumerate(actor.parent):
+        if j==0:continue
+        p[:,j]=p[:,prev]+r[:,prev]@(actor.p[j]-actor.p[prev])
+        r[:,j]=r[:,prev]@r[:,j]
+    return p,r
+
+
 def packet_review(a,clips,quantize):
     """Remeasure all 51 movements on the finished skin.
 
     Keep the byte weights, rest positions, roots and local rotations at
     packet precision. Never feed reconstructed joints back into the take.
     """
-    from copy import copy
-    from scipy.spatial.transform import Rotation
-    import influences,production_quality as gate
+    import production_quality as gate
     if set(clips)!=gate.TRACKS:raise ValueError('Incomplete movement library')
-    actor=copy(a)
-    actor.p=a.p.astype('<f4').astype(float)
-    actor.m=dict(a.surface(),weights=influences.quantize(a).astype('f')/255.,
-                 v=a.surface()['v'].astype('<f4'))
+    actor=packet_actor(a)
     sample=edge_sample(actor)
     report=dict(edges=len(sample[0]),samples=0,tracks={},warnings=[],blockers=[])
     for name,take in sorted(clips.items()):
         frames=take['poses']
         if len(frames)<12:raise ValueError('Truncated movement')
         ids=np.linspace(0,len(frames)-1,min(21,len(frames))).astype(int)
-        rotations=quantize(np.stack([frames[i].local() for i in ids]))
-        r=Rotation.from_quat(rotations).as_matrix().reshape(len(ids),-1,3,3)
-        p=np.empty(r.shape[:-1],float)
-        p[:,0]=np.asarray([frames[i].p[0] for i in ids],dtype='<f4')
-        for j,prev in enumerate(actor.parent):
-            if j==0:continue
-            p[:,j]=p[:,prev]+r[:,prev]@(actor.p[j]-actor.p[prev])
-            r[:,j]=r[:,prev]@r[:,j]
+        p,r=packet_transforms(actor,[frames[i] for i in ids],quantize)
         row=stretch(actor,p,r,sample=sample)
         if not gate.finite(row):raise ValueError('Invalid packed movement')
         report['samples']+=len(ids)

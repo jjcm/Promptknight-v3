@@ -5,17 +5,24 @@ from pathlib import Path
 import sys,os,json,argparse
 import numpy as np
 import pose,export,palmfit
-from inspect_motion import vertices
+from inspect_motion import vertices,packet_actor,packet_transforms
 
 def ranges(xs):
     return {k:round(float(np.percentile(xs,t)),4) for k,t in [('min',0),('p50',50),('p95',95),('max',100)]}
 
-def measure(actor,clip):
+def measure(actor,clip,*,encoded=False):
     poses=clip.poses
     origin=np.stack([p.weapon for p in poses])
     rotation=np.stack([p.weaponR for p in poses])
     scale=np.array([p.weaponS for p in poses])[:,None,None]
-    p,r=clip.matrices()
+    if encoded:
+        from scipy.spatial.transform import Rotation
+        from pack import quantize_quats
+        p,r=packet_transforms(actor,poses,quantize_quats)
+        origin=origin.astype('<f4')
+        rotation=Rotation.from_quat(quantize_quats(rotation)).as_matrix()
+        scale=scale.astype('<f4')
+    else:p,r=clip.matrices()
     n=len(p)
     out=dict(frames=n)
     if actor.kind not in ('radial','biped') or clip.gun<0:return {}
@@ -59,10 +66,17 @@ def run(key,folder,actions=None):
     a,baked,_=digits.bake(a,{name:clip.as_track() for name,clip in tracks.items()})
     import sleeve_roll
     a,baked,_=sleeve_roll.bake(a,baked)
+    # A good fit can open when weights become bytes and local rotations
+    # become int16s. Keep both readings and keep the source clip immutable.
+    packed=packet_actor(a) if a.kind=='biped' else None
     for name,clip in tracks.items():
         clip.poses=baked[name]['poses']
         if clip.gun<0:continue
         report[name]=measure(a,clip)
+        if packed is not None:
+            probe=measure(packed,clip,encoded=True)
+            for side in ('primary','support'):
+                report[name][side]['packed_distance_cm']=probe[side]['min_distance_cm']
     dest=root.parent/(folder+'_grips.json')
     dest.write_text(json.dumps(report,indent=2))
     hands=[(k,side,item[side]) for k,item in report.items() for side in ('primary','support') if not item[side]['release']]

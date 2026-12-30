@@ -1,0 +1,136 @@
+{
+  "revision": 100,
+  "scope": "Two controlled faults in independent copies of one original synthetic chicken. All 51 motion tracks keep their own capture and time mapping. This is a regression test, not a measure of player job success.",
+  "method": "Offset changed only on a copied rig before recutting the 31 armed tracks. Original film references, masks, fit observations, body shape, topology and footage were the same for both sides of each test. The interventions ran through the local repair planner, review, export and an independent read of the packed file.",
+  "contactTest": "Signed centimetres from the closest deformed hand surface sample to the animated weapon in each recorded frame. Positive means a gap. Excludes the intentional support release on reloads. Limits are -4 cm to +1.5 cm. No live aim offsets or blends.",
+  "check": "python -IB Tools/SkinQA/packed_grips.py path/to/trusted-biped.pns",
+  "tests": [
+    {
+      "disturbance": "Shoulder mount removed",
+      "measurements": {
+        "originalBlockers": [
+          {
+            "track": "swap",
+            "metric": "palm_gap_cm",
+            "value": 2.2936,
+            "limit": 1.5
+          }
+        ],
+        "beforeWarnings": 38,
+        "afterWarnings": 35,
+        "remainingBlockers": 0,
+        "editedMaxGapCm": 0.0,
+        "editedMinimumCm": -1.34471,
+        "allMaxGapCm": 1.05917,
+        "allMinimumCm": -2.33142,
+        "contactFrames": 6024,
+        "armedFrames": 3252,
+        "releasedHands": 5
+      },
+      "localTools": [
+        "low_hold"
+      ],
+      "astraCalls": 0,
+      "newVideos": 0,
+      "changedTracks": [
+        "swap"
+      ],
+      "unchangedCutArrays": 50,
+      "tracksWithOriginalTiming": 51,
+      "motionFrames": 4953,
+      "bundleSha256": "23ab2b220d09c70bf1290d7c86e0ea44dfb01714c9a73c22c3c6995fc3ee491a"
+    },
+    {
+      "disturbance": "Shoulder mount moved from 46 to 28 cm",
+      "measurements": {
+        "originalBlockers": [
+          {
+            "track": "aim_pistol",
+            "metric": "rear_grip_cm",
+            "value": 3.8154,
+            "limit": 1.0
+          },
+          {
+            "track": "aim_pistol",
+            "metric": "palm_gap_cm",
+            "value": 2.1786,
+            "limit": 1.5
+          },
+          {
+            "track": "aim_shotgun",
+            "metric": "front_grip_cm",
+            "value": 2.484,
+            "limit": 2.0
+          },
+          {
+            "track": "fire_pistol",
+            "metric": "rear_grip_cm",
+            "value": 2.496,
+            "limit": 1.0
+          },
+          {
+            "track": "fire_pistol",
+            "metric": "palm_gap_cm",
+            "value": 2.1295,
+            "limit": 1.5
+          },
+          {
+            "track": "pistol",
+            "metric": "palm_gap_cm",
+            "value": 1.5967,
+            "limit": 1.5
+          },
+          {
+            "track": "ready_pistol",
+            "metric": "palm_gap_cm",
+            "value": 1.5488,
+            "limit": 1.5
+          },
+          {
+            "track": "shotgun",
+            "metric": "palm_gap_cm",
+            "value": 2.0338,
+            "limit": 1.5
+          },
+          {
+            "track": "swap",
+            "metric": "palm_gap_cm",
+            "value": 1.8117,
+            "limit": 1.5
+          }
+        ],
+        "beforeWarnings": 27,
+        "afterWarnings": 20,
+        "remainingBlockers": 0,
+        "editedMaxGapCm": 0.24142,
+        "editedMinimumCm": -1.53263,
+        "allMaxGapCm": 1.20851,
+        "allMinimumCm": -1.63944,
+        "contactFrames": 6024,
+        "armedFrames": 3252,
+        "releasedHands": 5
+      },
+      "localTools": [
+        "forward_hold",
+        "low_hold"
+      ],
+      "astraCalls": 0,
+      "newVideos": 0,
+      "changedTracks": [
+        "aim_pistol",
+        "aim_shotgun",
+        "fire_pistol",
+        "fire_shotgun",
+        "pistol",
+        "ready_pistol",
+        "ready_shotgun",
+        "shotgun",
+        "swap"
+      ],
+      "unchangedCutArrays": 42,
+      "tracksWithOriginalTiming": 51,
+      "motionFrames": 4953,
+      "bundleSha256": "427203bb92a40e84bee2ca3c9b646ba8a1eec459ec077725dac81b8e4df74371"
+    }
+  ]
+}

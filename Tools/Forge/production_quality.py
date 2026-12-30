@@ -108,8 +108,12 @@ def assess(kind,motion,bounds,*,grips=None,socket=None,feet=None,forearms=False)
                     raise ValueError('Unexpected hand release on '+name)
                 continue
             if grip['samples']<1:raise ValueError('Empty palm on '+name)
-            check('palm_gap_cm',grip['min_distance_cm']['max'],.45,1.5,side)
-            check('palm_depth_cm',grip['min_distance_cm']['min'],-2.1,-4.,side,minimum=True)
+            raw=grip['min_distance_cm']
+            packed=grip.get('packed_distance_cm',raw)
+            if any(type(row[k]) not in (int,float) for row in (raw,packed) for k in ('min','max')):
+                raise ValueError('Invalid contact distance')
+            check('palm_gap_cm',max(raw['max'],packed['max']),.45,1.5,side)
+            check('palm_depth_cm',min(raw['min'],packed['min']),-2.1,-4.,side,minimum=True)
     name='portrait'
     report['eye_controls']=bool(socket and socket.get('enabled'))
     if report['eye_controls']:

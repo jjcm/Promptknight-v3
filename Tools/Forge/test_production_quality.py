@@ -50,6 +50,26 @@ class Quality(unittest.TestCase):
             self.assertFalse(report['warnings'])
             self.assertEqual(report['frames'],51*64)
 
+    def test_packed_contact_cannot_hide_an_open_grip_or_deep_clip(self):
+        for raw,packed in ((1.4926,1.5012),(1.5012,1.4926)):
+            data=fixture()
+            pair=data['grips']['swap']
+            pair['support']['min_distance_cm'].update(max=raw)
+            pair['support']['packed_distance_cm']=dict(min=-.7,max=packed)
+            pair['primary']['packed_distance_cm']=dict(min=-4.001,max=.12)
+            result=q.assess(**data)
+            self.assertEqual({(b['metric'],b['point'],b['value']) for b in result['blockers']},
+                             {('palm_gap_cm','support',1.5012),('palm_depth_cm','primary',-4.001)})
+            self.assertFalse(result['passed'])
+
+    def test_check_packet_ranges_and_preserve_intentional_release(self):
+        data=fixture()
+        data['grips']['reload']['support']['packed_distance_cm']=dict(min=-.8,max=25.)
+        self.assertTrue(q.assess(**data)['passed'])
+        for invalid in (float('nan'),False,'2'):
+            data['grips']['swap']['primary']['packed_distance_cm']=dict(min=-1.,max=invalid)
+            with self.assertRaises(ValueError):q.assess(**data)
+
     def test_sharp_jump_and_loop(self):
         data=fixture('quadruped',4)
         turn=data['motion']['turn']
