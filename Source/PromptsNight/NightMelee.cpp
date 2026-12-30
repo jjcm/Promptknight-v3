@@ -117,6 +117,7 @@ void ANightFighter::Swing()
     ReloadAt=HealAt=-20.f;
     SwingAt=Now();
     ++Stroke;
+    WeaponLog.Fire(NightRules::HammerElimination);
     PendingBlow=true;
     NextShot=SwingAt+FNightSwing::Seconds;
     ForceNetUpdate();

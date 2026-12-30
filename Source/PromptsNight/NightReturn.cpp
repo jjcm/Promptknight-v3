@@ -97,6 +97,7 @@ bool ANightMode::ReturnPlayer(ANightFighter& Patient,ANightFighter& Medic,FVecto
     NewBody->Enter(Patient.User,Patient.Alias,Patient.Skin,false,Patient.RoamSeed,true);
     NewBody->Takedowns=Patient.Takedowns;
     NewBody->Performance=Patient.Performance;
+    NewBody->WeaponLog=Patient.WeaponLog;
     NewBody->Pilot=P;
     NewBody->Shield=0;
     NewBody->Health=100;

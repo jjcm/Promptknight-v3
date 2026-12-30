@@ -110,20 +110,20 @@ static bool DriveTrace(UWorld* World,const TArray<FString>& Keys,const FString& 
         Motion.Reset(*Rig);
         FNightSkinTrace Film;
         Film.Start(*Rig);
-        FString GunPath=TEXT("frame,x,y,z,w,scale,pad,angle,arm_x,arm_y,arm_z,swivel\n");
+        FString GunPath=TEXT("frame,x,y,z,w,scale,pad,angle,arm_x,arm_y,arm_z,swivel,visible,cell,slide\n");
         FNightFrame Pose;
         FPoints Body;
         for(int I=-Warmup;I<Count;++I)
         {
             const float T=Phase+float(FMath::Max(I,0))/Rate;
-            Motion.Evaluate(*Rig,FNightDrive::Rehearsal(T,Gun,Profile),I<0?0.f:1.f/Rate,Pose);
+            const int Visible=Motion.Evaluate(*Rig,FNightDrive::Rehearsal(T,Gun,Profile),I<0?0.f:1.f/Rate,Pose);
             if(I<0)continue;
             if(!Body.Read(*Rig,Pose))return false;
             Film.Begin(Rate,Gun,I,T,Pose.Prop,Body.X,Body.R);
             const FQuat4f Rotation=Pose.PropRotation;
             const auto Pad=Motion.StockTest(),Arm=Motion.SleeveTest();
-            GunPath.Appendf(TEXT("%d,%.8f,%.8f,%.8f,%.8f,%.6f,%.6f,%.6f,%.7f,%.7f,%.7f,%.7f\n"),
-                I,Rotation.X,Rotation.Y,Rotation.Z,Rotation.W,Pose.PropScale,Pad.Y,Pad.Z,Arm.X,Arm.Y,Arm.Z,Arm.W);
+            GunPath.Appendf(TEXT("%d,%.8f,%.8f,%.8f,%.8f,%.6f,%.6f,%.6f,%.7f,%.7f,%.7f,%.7f,%d,%.8f,%.8f\n"),
+                I,Rotation.X,Rotation.Y,Rotation.Z,Rotation.W,Pose.PropScale,Pad.Y,Pad.Z,Arm.X,Arm.Y,Arm.Z,Arm.W,Visible,Pose.Mechanism.X,Pose.Mechanism.Y);
             for(int J=0;J<Film.Pins;++J)
             {
                 const int Index=Film.Pin(J);

@@ -23,14 +23,15 @@ def run(driver,opts):
         if (opts.app.resolve().parent.name!="Development" or
                 not (mac/"PromptsNight").is_file() or (mac/"PromptsNight-Mac-Shipping").exists()):
             raise ValueError("Use a packaged Development build or leave out --app")
-    size=max(opts.clients,12 if opts.friends else 2 if opts.quit_party else 1)
+    size=max(opts.clients,12 if opts.friends else 2 if opts.quit_party or opts.update_party else 1)
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="pk-loop-") as scratch:
         base=Path(scratch)
         executable=base/"service"
         subprocess.run(["go","test","-c","-o",str(executable),"."],cwd=smoke.ROOT/"Server",check=True)
         proc=subprocess.Popen([str(executable),"-test.run=^TestLocalRehearsal$"],stdin=subprocess.PIPE,
-                              cwd=base,env={"PK_LOCAL_PLAYTEST":str(size),"TMPDIR":str(base)})
+                              cwd=base,env={"PK_LOCAL_PLAYTEST":str(size),"TMPDIR":str(base),
+                                            "PK_CHECK_WEAPONS":"1" if opts.weapon_check else ""})
         try:
             receipt=base/"session.json"
             for _ in range(200):

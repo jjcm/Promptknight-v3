@@ -71,6 +71,23 @@ func TestLocalRehearsal(t *testing.T) {
 	for {
 		select {
 		case <-done:
+			if os.Getenv("PK_CHECK_WEAPONS") == "1" {
+				var users, bots, versions, slots, tags, ai, damage, score int
+				err = a.db.QueryRow(`SELECT count(*),coalesce(sum(bots),0),count(DISTINCT build),coalesce(sum(r.eliminations),0)
+                 FROM weapon_samples s JOIN rounds r USING(match,uid) WHERE r.mode='party'`).Scan(&users, &bots, &versions, &score)
+				if err != nil {
+					t.Fatal(err)
+				}
+				err = a.db.QueryRow(`SELECT count(DISTINCT slot) FILTER(WHERE NOT bot),coalesce(sum(elims) FILTER(WHERE NOT bot),0),
+                    coalesce(sum(shots) FILTER(WHERE bot),0),coalesce(sum(damage) FILTER(WHERE NOT bot),0) FROM weapon_usage`).Scan(&slots, &tags, &ai, &damage)
+				if err != nil {
+					t.Fatal(err)
+				}
+				println("Authority samples, bots, versions, slots, elims, bot shots, damage, credited:", users, bots, versions, slots, tags, ai, damage, score)
+				if users != n || bots != fullField-n || versions != 1 || slots < 60 || tags != score || tags < 60 || damage < 1000 {
+					t.Fatal("incorrect balance sample")
+				}
+			}
 			return
 		case <-exit.C:
 			t.Fatal("local rehearsal expired")

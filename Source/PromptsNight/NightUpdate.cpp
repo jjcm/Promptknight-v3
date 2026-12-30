@@ -148,7 +148,7 @@ void UNightUpdate::Pump(bool Idle)
 
 void UNightUpdate::Upgrade()
 {
-    if(!Available() || Worker.IsValid() || Installing)return;
+    if(!MayInstall())return;
     if(Simulated){Installing=true;State=TEXT("prepare");return;}
     if(!Start(true))State=TEXT("manual");
 }

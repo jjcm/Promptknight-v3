@@ -9,6 +9,7 @@
 #include "NightBook.h"
 #include "NightForge.h"
 #include "NightPilot.h"
+#include "NightUpdate.h"
 #include "NightRules.h"
 #include "Wardrobe.h"
 #include "HttpModule.h"
@@ -138,6 +139,50 @@ void UNightOnline::Error(const FString& Why,bool Toast)
     if(Toast && Pilot.IsValid())Pilot->Toast(LastError,4.4f);
 }
 
+void UNightOnline::RestartForUpdate()
+{
+    if(Updating() || !Pilot.IsValid() || !Pilot->Patch || !Pilot->Patch->Available())return;
+    if(!LocalGame() || Matched() || Departing)
+    {
+        Error(TEXT("Finish your match before restarting."));
+        return;
+    }
+    // Wait for any action already in flight (including accepting an invite)
+    // before deciding whether this session needs to leave a party.
+    UpdateDeadline=FPlatformTime::Seconds()+30.;
+}
+
+void UNightOnline::ContinueUpdate(ANightPilot& Local,double Now)
+{
+    if(!LocalGame() || Matched() || Departing || !Local.Patch || !Local.Patch->Available())
+    {
+        UpdateDeadline=0.;
+        Error(TEXT("Restart cancelled. Try again from the lobby."));
+        return;
+    }
+    if(Now>=UpdateDeadline)
+    {
+        UpdateDeadline=0.;
+        Error(TEXT("Couldn’t finish syncing. Check your connection and try restarting again."));
+        return;
+    }
+    if(Saving() || Requesting || IdentityPending || !Local.Patch->MayInstall())return;
+    if(InParty() || Queued || (Self() && Self()->Ready))
+    {
+        if(Auth.IsEmpty() || !SignedIn())
+        {
+            UpdateDeadline=0.;
+            Error(TEXT("Couldn’t confirm leaving the party. Sign in again."));
+            return;
+        }
+        PartyAction(TEXT("leave"));
+        return;
+    }
+    UpdateDeadline=0.;
+    Local.Book->Write();
+    Local.Patch->Upgrade();
+}
+
 void UNightOnline::Pump(ANightPilot& Local)
 {
     Pilot=&Local;
@@ -241,7 +286,7 @@ void UNightOnline::Pump(ANightPilot& Local)
     }
     if(SignedIn() && !Auth.IsEmpty())
     {
-        if(Now>=NextSocial && !Polling && !Requesting && !Departing)Social();
+        if(!Updating() && Now>=NextSocial && !Polling && !Requesting && !Departing)Social();
         if(Now>=NextStats && LocalGame() && !Publishing){Stats();Locker();}
         if(Now>=NextSubmit && !Publishing && !PendingScores.IsEmpty())SubmitScores();
         if(Now>=NextAssets && !Fetching && !Matched() && State->Phase!=ENightPhase::Countdown)Profiles();
@@ -250,6 +295,7 @@ void UNightOnline::Pump(ANightPilot& Local)
         if(LocalGame())InstallResults(Local);
     }
     if(Matched() || !Failure.IsEmpty())PumpSession(Local,*State);
+    if(Updating())ContinueUpdate(Local,Now);
 }
 
 void UNightOnline::Accepted(const Json& User)
@@ -308,6 +354,7 @@ void UNightOnline::ForgetSignIn()
 void UNightOnline::Reset(bool Erase)
 {
     ++Serial;
+    UpdateDeadline=0.;
     if(Erase)ForgetSignIn();
     Auth.Reset();LinkSecret.Reset();LinkCode.Reset();Leader.Reset();Status.Reset();
     FriendSearch.Reset();LastSearch.Reset();FriendOptions.Reset();PartyContact.Reset();SendingInvite.Reset();JoiningInvite.Reset();
@@ -506,7 +553,7 @@ void UNightOnline::ReceiveSocial(const Json& Data)
         if(Str(Match,TEXT("id"))==MatchId && Flag(Match,TEXT("hosting")))ReadyToHost=true;
     }
     else if(Matched() && !Departing && !StartedRound)Failed(TEXT("The match was closed. Rejoin from Multiplayer."));
-    if(!Matched() && !Queued && !Requesting && Self() && Book)
+    if(!Updating() && !Matched() && !Queued && !Requesting && Self() && Book)
     {
         // Publish changes even for a leader who never presses Ready. A
         // preview is always unready and must pass the same locker check.
@@ -557,12 +604,21 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
         if(Action==TEXT("finish") || (Action==TEXT("retire") && Expected!=MatchId))return;
         if(!R.Good())
         {
+            if(Action==TEXT("leave"))UpdateDeadline=0.;
             if(Action==TEXT("hosting") && MatchId==Expected)Failed(R.Error());
             else Error(R.Error());
             return;
         }
         if(Action==TEXT("hosting"))ReadyToHost=true;
         ReceiveSocial(R.Data);
+        if(Updating() && Action==TEXT("leave") &&
+            (Str(Object(R.Data,TEXT("user")),TEXT("id"))!=Account || Party.Num()!=1 ||
+             !Self() || !Captain() || Locked()))
+        {
+            UpdateDeadline=0.;
+            Error(TEXT("Couldn’t confirm leaving the party. Try restarting again."));
+            return;
+        }
         if(Action==TEXT("invite") && Pilot.IsValid())Pilot->Toast(TEXT("Party invitation sent."));
         if(Action==TEXT("accept") && InParty() && LocalGame() && !Matched())
         {

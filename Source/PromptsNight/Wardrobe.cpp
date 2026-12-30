@@ -1068,6 +1068,14 @@ bool UWardrobe::CheckPackage(const FString& Id, const TArray<uint8>& Data)
     return Body.Parse(Data,Id) && ReefFiles::FBody::FTexture::Read(Body.Paint) && ReefFiles::FBody::FTexture::Read(Body.Channels);
 }
 
+FRotator UWardrobe::CellRotation(int Family,int Model,double Lift)
+{
+    static constexpr double Tilt[]={-5.,-10.,-7.5,13.,-4.};
+    const double Turn=FMath::SmoothStep(.24,.88,Lift);
+    const double Lean=Tilt[Family]*Turn*(Model==1?1.18:.93);
+    return FRotator(Lean,Turn*(Family==NightRules::Shotgun?-8.:3.),0);
+}
+
 // Immutable part geometry is shared between worlds and the background
 // skin loader. No objects or materials are created on the loader thread.
 static void ReadParts(TArray<FPropGeometry>& Arsenal,int Model)
@@ -1209,9 +1217,11 @@ bool ReefFiles::FBody::Prepare(const FString& Id,bool Render,const FString& Pack
         Body.Rig->Riser.Bind(*Body.Rig);
         Body.Rig->WingRest.Bind(*Body.Rig);
         const auto Arsenal=ReadArsenal();
-        // Decode alternate prop kits once during background skin preparation,
-        // before the first chest. They share the same rig and muzzle sockets.
-        if(Render)for(int Model=1;Model<NightRules::Variants;++Model)ReadArsenal(Model);
+        // The baked pose is shared by all three models. Give the side
+        // mount room for the widest moving magazine before a skin spawns.
+        TConstArrayView<FPropGeometry> Alternates[NightRules::Variants];
+        if(Render || Body.Rig->IsHound())
+            for(int Model=1;Model<NightRules::Variants;++Model)Alternates[Model]=ReadArsenal(Model);
         if(Arsenal.Num()>=6)
         {
             auto& Harness=Body.Rig->Harness;
@@ -1230,6 +1240,22 @@ bool ReefFiles::FBody::Prepare(const FString& Id,bool Render,const FString& Pack
                     {
                         const auto& Part=Arsenal[Index];
                         for(auto V:Part.Hull)Points.Add(V+FVector3f(Part.Muzzle));
+                    }
+                }
+                if(Body.Rig->IsHound() && Arsenal.Num()>=21)
+                {
+                    for(int Model=1;Model<NightRules::Variants;++Model)
+                    {
+                        const auto& Kit=Alternates[Model];
+                        if(!Kit.IsValidIndex(11+K))continue;
+                        const auto& Part=Kit[11+K];
+                        // The narrow straight magazines fit the existing support
+                        // points. Keep wide, round magazines on their own rail.
+                        if(!Part.Hull.ContainsByPredicate([](FVector3f V){return FMath::Abs(V.Y)>4.f;}))continue;
+                        auto& Drum=Harness.Drums[K].AddDefaulted_GetRef();
+                        Drum.Model=Model;
+                        Drum.Hull=Part.Hull;
+                        Drum.Rail=FVector3f(Arsenal[11+K].Muzzle);
                     }
                 }
             }

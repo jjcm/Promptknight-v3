@@ -2,6 +2,7 @@
 
 #if !UE_BUILD_SHIPPING
 #include "NightRemote.h"
+#include "NightUpdate.h"
 #include "NightAmbulance.h"
 #include "Components/BoxComponent.h"
 #include "Engine/Engine.h"
@@ -151,6 +152,52 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     if(TestLogin || LoginOnly)
     {
         if(Time<ShotAt)return true;
+        FString UpdateRole;
+        if(TestLogin && NightRemote::LocalPort() && FParse::Param(Cmd,TEXT("NightPatchPreview")) &&
+           FParse::Value(Cmd,TEXT("NightUpdateParty="),UpdateRole))
+        {
+            if(!P.Patch){Fail(TEXT("missing updater"));return true;}
+            if(!Step)
+            {
+                if(Time-Started<2.5 || Net.Requesting || !Net.InParty() || !P.Patch->Available())return true;
+                if(Net.Captain()!=(UpdateRole==TEXT("leader") || UpdateRole==TEXT("queued")))
+                {Fail(TEXT("wrong party role"));return true;}
+                P.Menu(ENightScreen::Play);
+                if(UpdateRole==TEXT("queued"))Net.PartyAction(TEXT("queue"));
+                if(UpdateRole==TEXT("ready"))Net.PartyAction(TEXT("ready"),{},true);
+                ++Step;
+                ShotAt=Time+.2;
+                return true;
+            }
+            if(Step==1)
+            {
+                if(Net.Requesting)return true;
+                if(!Net.InParty() || (UpdateRole==TEXT("queued") && !Net.Queued) ||
+                    (UpdateRole==TEXT("ready") && !Net.Self()->Ready))
+                {Fail(TEXT("update setup"));return true;}
+                auto* HUD=Cast<ANightHUD>(P.GetHUD());
+                if(!HUD)return true;
+                const auto* Button=HUD->Buttons.FindByPredicate([](const auto& B){return B.Name==TEXT("patch");});
+                if(!Button)
+                {
+                    if(Time-Started>8.)Fail(TEXT("missing update button"));
+                    return true;
+                }
+                P.LastMouse=(Button->Lo+Button->Hi)*.5;
+                if(HUD->Target(P.LastMouse)!=TEXT("patch") || !P.PointerPress()){Fail(TEXT("update hitbox"));return true;}
+                P.Pointer(false);
+                P.Invoke(TEXT("patch")); // A second click must not start a second leave.
+                if(P.Patch->Installing || !Net.Updating()){Fail(TEXT("did not wait for leave"));return true;}
+                ++Step;
+                return true;
+            }
+            if(Net.Updating())return true;
+            if(!P.Patch->Installing || Net.Locked() || Net.InParty() || !Net.Captain() || Net.Saving())
+            {Fail(TEXT("party not cleared before restart"));return true;}
+            UE_LOG(LogTemp,Display,TEXT("Night online profile verified. Restart after party departure %s"),*UpdateRole);
+            FPlatformMisc::RequestExit(false);
+            return true;
+        }
         if(TestLogin && FParse::Param(Cmd,TEXT("NightInboxCheck")) && NightRemote::LocalPort())
         {
             auto* HUD=Cast<ANightHUD>(P.GetHUD());
@@ -485,7 +532,21 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         else if(!Settled && Time-At>2.3)
         {
             for(ANightFighter* Other:Mode->Fighters)if(Other!=F && Other->Alive() && !State->Squad(F->User,Other->User))
-                Mode->Death(Other,F,NightRules::Pistol);
+            {
+                if(!NightRemote::LocalPort() || !FParse::Param(Cmd,TEXT("NightWeaponCheck")))
+                {
+                    Mode->Death(Other,F,NightRules::Pistol);
+                    continue;
+                }
+                // Model the existing scripted finish as volleys with distinct
+                // release models, independent of the gun equipped at settlement.
+                const int Slot=F->Takedowns%75;
+                const int Family=Slot/15,Model=((Slot%5)<<8)|((Slot/5)%3);
+                F->WeaponLog.Fire(Family,Model);
+                F->WeaponLog.Hit(Family,Model);
+                if(Other->Armed())Other->Hurt(500.f,F,Family,FVector::ZeroVector,FVector::ZeroVector,false,Model);
+                if(Other->Alive())Mode->Death(Other,F,Family,Model);
+            }
             Settled=true;
         }
     }

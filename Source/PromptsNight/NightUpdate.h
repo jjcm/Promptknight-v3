@@ -15,6 +15,7 @@ public:
     void Pump(bool Idle);
     void Upgrade();
     bool Available()const{return State==TEXT("ready");}
+    bool MayInstall()const{return Available() && !Installing && !Worker.IsValid();}
     bool Manual()const{return State==TEXT("manual") || State==TEXT("rollback");}
     bool Downloading()const{return State==TEXT("download") || State==TEXT("verify");}
     bool Installing=false,Closing=false;

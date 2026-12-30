@@ -91,6 +91,8 @@ def cli(argv=None):
     parser.add_argument('--seed',type=int,default=8179,help='Development match seed. Even seeds play LanternA, odd seeds play LanternB.')
     parser.add_argument('--inbox',action='store_true',help='Exercise friend requests and one-click invitations on a disposable local service')
     parser.add_argument('--friends',action='store_true',help='Test the party context menu and long friend lists against a disposable local service')
+    parser.add_argument('--weapon-check',action='store_true',help='Verify end-of-match balance counters against a loopback service')
+    parser.add_argument('--update-party',choices=('leader','member','ready','queued'),help='Click a simulated update and verify departure before restart on loopback')
     parser.add_argument('--quit-party',action='store_true',help='Close the application in a two-person lobby and verify immediate departure')
     parser.add_argument('--retire',choices=('host','guest'),help='Confirm a dead player can leave without ending play for the other client')
     parser.add_argument('--road-test',action='store_true',help='Two local opponents exchange a weapon and verify a vehicle impact')
@@ -158,6 +160,10 @@ def cli(argv=None):
     if args.report:assert not args.fast_return and args.mode=='online'
     if args.friends and not (args.loopback and args.mode=='onlineprofile' and args.clients==args.render==1 and args.party==2 and not args.quit_party):
         parser.error('--friends needs one rendered loopback profile with a two-person party')
+    if args.weapon_check:
+        assert args.loopback and args.mode=='online' and args.clients==2 and args.party==2 and not (args.closing or args.medic)
+    if args.update_party:
+        assert args.loopback and args.mode=='onlineprofile' and args.clients==args.render==1 and args.party==2 and not args.quit_party and not args.friends
     if args.quit_party:assert args.mode=='onlineprofile' and args.clients==1 and args.party==2
     if args.road_test and not (args.loopback and args.mode=='online' and args.clients==args.render==2
                                and args.party==1 and not args.fast_return):
@@ -269,7 +275,7 @@ def main(opts):
     dest.mkdir(mode=0o700,exist_ok=False,parents=True)
     accounts=[]
     try:
-        configure(1 if opts.inbox else 2 if opts.quit_party or opts.friends else opts.clients,opts.party,accounts)
+        configure(1 if opts.inbox else 2 if opts.quit_party or opts.friends or opts.update_party else opts.clients,opts.party,accounts)
         if opts.inbox:
             assert opts.loopback and getattr(opts,'local_port',0)
             own,s=accounts[0]
@@ -307,6 +313,20 @@ def main(opts):
             friends=request(other,'social?game=1')['friends']
             assert any(f['id']==own['id'] and f['relation']=='received' for f in friends), 'Missing request'
             print('Right-click sent one request to the correct party member',flush=True)
+        elif opts.update_party:
+            assert opts.loopback and getattr(opts,'local_port',0)
+            which=int(opts.update_party in ('member','ready'))
+            _,peer=accounts[1-which]
+            assert len(request(peer,'social?game=1')['party'])==2
+            if opts.update_party=='queued':
+                pick=fixture_skin(1,opts.skin,request(peer,'locker?draw=1'))
+                request(peer,'party?game=1&wire=8',dict(action='ready',ready=True,skin=pick))
+            run_game(opts,dest,[accounts[which]])
+            assert 'Restart after party departure '+opts.update_party in (dest/'0'/'game.log').read_text(errors='replace')
+            for account,s in accounts:
+                after=request(s,'social?game=1')
+                assert after['leader']==account['id'] and len(after['party'])==1 and not after.get('queued') and not after.get('match')
+            print('Restart after confirmed departure:',opts.update_party,flush=True)
         elif opts.quit_party:
             assert len(request(accounts[1][1],'social?game=1')['party'])==2
             run_game(opts,dest,accounts[:1])
@@ -377,6 +397,8 @@ def run_game(opts,dest,accounts):
                 if opts.keep_lobby_bodies:command.append('-NightKeepLobbyBodies')
             if opts.insights and i<opts.render and i not in opts.remotes:
                 command.extend(['-trace=cpu,frame,bookmark,gpu',f'-tracefile={home}/profile.utrace'])
+            if opts.weapon_check:command.append('-NightWeaponCheck')
+            if opts.update_party:command.extend(['-NightPatchPreview','-NightUpdateParty='+opts.update_party])
             if opts.inbox:command.append('-NightInboxCheck')
             elif opts.friends:command.append('-NightFriendCheck')
             if opts.report:command.append('-NightReport')

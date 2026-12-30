@@ -350,7 +350,7 @@ void ANightPilot::FieldControls(float Dt)
 bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
 {
     if(!Book || IsReview() || !IsLocalController())return Super::InputKey(Params);
-    if(Patch && Patch->Installing)return true;
+    if((Patch && Patch->Installing) || (Service && Service->Updating()))return true;
     const FKey& K=Params.Key;
     if(Params.Event==IE_Axis)
     {
@@ -1033,7 +1033,7 @@ void ANightPilot::Invoke(FString Tag)
         const bool Small=Tag.StartsWith(TEXT("clip.")) || Tag==TEXT("rate") || Tag==TEXT("pause");
         GetWorld()->GetSubsystem<UNightSound>()->Play(Exit?"Back":Small?"Tap":"Click",Small?.097f:.154f);
     }
-    if(Patch && Patch->Installing)return;
+    if((Patch && Patch->Installing) || (Service && Service->Updating()))return;
     if(Tag==TEXT("patch") && Patch && State->Phase==ENightPhase::Lobby && Screen==ENightScreen::Play && GetNetMode()==NM_Standalone)
     {
         if(Patch->Manual())
@@ -1041,13 +1041,7 @@ void ANightPilot::Invoke(FString Tag)
             FPlatformProcess::LaunchURL(TEXT("https://promptknight.fun/"),nullptr,nullptr);
             return;
         }
-        if(Service && (Service->Locked() || Service->Saving() || Service->InParty()))
-        {
-            Toast(TEXT("Finish syncing and leave your party before updating."));
-            return;
-        }
-        Book->Write();
-        Patch->Upgrade();
+        if(Service)Service->RestartForUpdate();
         return;
     }
     if(HostingOnly && Modal==ENightPopup::None)

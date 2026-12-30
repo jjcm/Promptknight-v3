@@ -8,7 +8,7 @@ Starting with 0.7.4, the version in the bottom-right corner of the lobby identif
 
 The game checks for updates on the Play screen. If there’s a newer version it downloads a binary patch in the background. You can keep playing. An interrupted download resumes from its last contiguous byte when the server supports the range. There’s no automatic application restart during a match.
 
-Choose **Restart for** and the version number when you’re ready. Finish locker sync and leave any party first. Allow enough space beside the game for another copy and in your cache for the download. The installation stays in the same place. Account data, locally saved preferences and downloaded skins stay outside the installation.
+Choose **Restart for** and the version number when you’re ready. Wait for locker sync to finish. Starting in 0.8.4, confirming the restart leaves your party automatically. If you are still on 0.8.3 or earlier, leave the party once before updating. Allow enough space beside the game for another copy and in your cache for the download. The installation stays in the same place. Account data, locally saved preferences and downloaded skins stay outside the installation.
 
 If you missed a few releases, the service can offer one patch that skips intermediate restarts. When a direct patch is unavailable, the game offers the next verified step. A patch you already have ready still works. Players on different game protocols need compatible builds to queue together.
 
@@ -25,9 +25,26 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.8.4 update
+
+[Mac](../Proof/Validation/Online/Release.json), [Linux](../Proof/Validation/Online/ReleaseLinux.json) and [Windows](../Proof/Validation/Online/ReleaseWindows.json) use multiplayer protocol 8. This release records [weapon statistics](Online.md#weapon-balance) and leaves the party when you confirm a restart. Your currently installed game manages the restart, so leave the party manually when installing 0.8.4 for the first time.
+
+| Installed version | Mac patch | Linux patch | Windows patch |
+| --- | ---: | ---: | ---: |
+| 0.7.6 | 72.62 MB | 55.45 MB | 53.46 MB |
+| 0.7.7 | 54.04 MB | 42.80 MB | 41.57 MB |
+| 0.7.8 | 53.90 MB | 42.38 MB | 41.02 MB |
+| 0.7.9 | 27.10 MB | 22.54 MB | 21.22 MB |
+| 0.8.0 | 25.94 MB | 20.19 MB | 19.34 MB |
+| 0.8.1 | 25.27 MB | 20.48 MB | 17.64 MB |
+| 0.8.2 | 24.11 MB | 18.43 MB | 18.71 MB |
+| 0.8.3 | 23.90 MB | 15.68 MB | 20.89 MB |
+
+The release checks verified all three downloads, byte-range resume and all 24 signed patches over HTTPS. The Mac and Linux launchers restored all eight prior versions after a simulated launch failure. Windows testing uses Wine and DXVK on Linux.
+
 ## Public 0.8.3 update
 
-[Mac](../Proof/Validation/Online/Release.json), [Linux](../Proof/Validation/Online/ReleaseLinux.json) and [Windows](../Proof/Validation/Online/ReleaseWindows.json) use the same multiplayer protocol as 0.8.2. The signed updates from 0.8.2 are 22.5 MB, 18.4 MB and 19.0 MB respectively. All three were applied to the old game trees and verified against the new ones. We checked full HTTPS downloads, resume requests and the signed steps.
+The 0.8.3 Mac, Linux and Windows releases use the same multiplayer protocol as 0.8.2. The signed updates from 0.8.2 are 22.5 MB, 18.4 MB and 19.0 MB respectively. All three were applied to the old game trees and verified against the new ones. We checked full HTTPS downloads, resume requests and the signed steps.
 
 Two isolated Linux Shipping clients reached the same private 100-fighter countdown. One sent 233 packets and received 271, and the other received 233 and sent 271. Both restored login after restart. The test ended at countdown and used CPU rendering on the same Linux machine. Separate cross-platform development tests played matches with Linux as both guest and host. Windows launch verification used Wine and DXVK.
 

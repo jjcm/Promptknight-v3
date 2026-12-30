@@ -444,12 +444,9 @@ void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,cons
         // Only articulate hard parts. The hand contact stays on the
         // existing rail and all five families share the original pose.
         const double Lift=Frame.Mechanism.X;
-        const double Turn=FMath::SmoothStep(.24,.88,Lift);
         const double Press=Frame.Mechanism.Y;
-        static constexpr double Tilt[]={-5.,-10.,-7.5,13.,-4.};
         const int Family=FMath::Clamp(Weapon,0,NightRules::Sniper);
-        const double Lean=Tilt[Family]*Turn*(Model==1?1.18:.93);
-        Cell->SetRelativeLocationAndRotation(CellRail*Lift,FRotator(Lean,Turn*(Family==NightRules::Shotgun?-8.:3.),0));
+        Cell->SetRelativeLocationAndRotation(CellRail*Lift,UWardrobe::CellRotation(Family,Model,Lift));
         const double Angle=Family==NightRules::Sniper?-9.:Family==NightRules::Shotgun?3.5:0.;
         Slide->SetRelativeLocationAndRotation(SlideRail*Press,FRotator(0,0,Angle*Press));
     }

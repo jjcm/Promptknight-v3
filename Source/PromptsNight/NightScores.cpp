@@ -2,12 +2,29 @@
 #include "NightRemote.h"
 #include "NightBook.h"
 #include "NightRules.h"
+#include "NightWeaponLog.h"
+#include "GeneralProjectSettings.h"
 #include "Misc/FileHelper.h"
 
 using namespace NightRemote;
 
 namespace NightScore
 {
+    static TArray<TSharedPtr<FJsonValue>> Usage(const FNightWeaponLog& Log)
+    {
+        TArray<TSharedPtr<FJsonValue>> Output;
+        Output.Reserve(Log.Rows.Num());
+        for(const auto& Pair:Log.Rows)
+        {
+            const auto& R=Pair.Value;
+            TArray<TSharedPtr<FJsonValue>> Row;
+            for(int Value:{Pair.Key,R.Shots,R.Hits,R.Damage,R.Knocks,R.Elims,R.VsPlayers})
+                Row.Add(MakeShared<FJsonValueNumber>(Value));
+            Output.Add(MakeShared<FJsonValueArray>(MoveTemp(Row)));
+        }
+        return Output;
+    }
+
     static FString Path(const FString& Id)
     {
         return FPaths::ProjectSavedDir()/TEXT("Locker/Accounts")/(Id+TEXT(".pending"));
@@ -50,7 +67,8 @@ void UNightOnline::ReportForfeit()
         Report(Last.Match,Account,Last.Skin,Last.Place,Last.Eliminations,false);
 }
 void UNightOnline::Report(const FString& Match,const FString& User,const FString& Skin,
-    int Rank,int Eliminations,bool PartyRound,const FString& Recovered)
+    int Rank,int Eliminations,bool PartyRound,const FString& Recovered,
+    const FNightWeaponLog* Weapons,int BotCount,const FNightWeaponLog* Bots)
 {
     if(!SignedIn() || !Hex(Match,32) || !Hex(User,32) || Rank<=0 || !UNightBook::IsTrialKey(Skin))return;
     if(PartyRound?(Slot!=0 || Match!=MatchId || !HasReservation(User)):(User!=Account || Matched()))return;
@@ -61,6 +79,18 @@ void UNightOnline::Report(const FString& Match,const FString& User,const FString
     Score->SetStringField(TEXT("id"),User);Score->SetStringField(TEXT("skin"),Skin);
     if(Eliminations>0 && UNightBook::IsTrialKey(Recovered))Score->SetStringField(TEXT("recovered"),Recovered);
     Score->SetNumberField(TEXT("rank"),Rank);Score->SetNumberField(TEXT("eliminations"),Eliminations);
+    if(Weapons)
+    {
+        auto Totals=New();
+        Totals->SetStringField(TEXT("build"),GetDefault<UGeneralProjectSettings>()->ProjectVersion);
+        Totals->SetArrayField(TEXT("rows"),NightScore::Usage(*Weapons));
+        if(BotCount>0 && Bots)
+        {
+            Totals->SetNumberField(TEXT("bots"),BotCount);
+            Totals->SetArrayField(TEXT("ai"),NightScore::Usage(*Bots));
+        }
+        Score->SetObjectField(TEXT("weapons"),Totals);
+    }
     auto Body=New();
     Body->SetStringField(TEXT("match"),Match);
     Body->SetStringField(TEXT("mode"),PartyRound?TEXT("party"):TEXT("solo"));

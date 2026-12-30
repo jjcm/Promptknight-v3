@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "NightTraversal.h"
 #include "NightRules.h"
+#include "NightWeaponLog.h"
 #include "NightRecovery.h"
 #include "NightHandling.h"
 #include "NightVictory.h"
@@ -205,6 +206,7 @@ public:
     int KnockCause=NightRules::StormElimination,KnockModel=INDEX_NONE;
     UPROPERTY(Replicated) int32 Shield=50;
     FNightRoundLine Performance;
+    FNightWeaponLog WeaponLog;
     UPROPERTY(Replicated) int32 Takedowns=0;
     UPROPERTY(Replicated) int32 Gun=0;
     UPROPERTY(Replicated) bool Mallet=true;

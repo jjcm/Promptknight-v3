@@ -19,6 +19,17 @@ CREATE TABLE IF NOT EXISTS rounds(
  rank INTEGER NOT NULL, eliminations INTEGER NOT NULL, played INTEGER NOT NULL, skin TEXT NOT NULL,
  PRIMARY KEY(match,uid));
 CREATE INDEX IF NOT EXISTS history ON rounds(uid,played);
+CREATE INDEX IF NOT EXISTS played_rounds ON rounds(played);
+CREATE TABLE IF NOT EXISTS weapon_samples(
+ match TEXT NOT NULL, uid TEXT NOT NULL, build TEXT NOT NULL, bots INTEGER NOT NULL DEFAULT 0,
+ PRIMARY KEY(match,uid), FOREIGN KEY(match,uid) REFERENCES rounds(match,uid) ON DELETE CASCADE) WITHOUT ROWID;
+CREATE UNIQUE INDEX IF NOT EXISTS bot_sample ON weapon_samples(match) WHERE bots>0;
+CREATE TABLE IF NOT EXISTS weapon_usage(
+ match TEXT NOT NULL, uid TEXT NOT NULL, bot INTEGER NOT NULL, slot INTEGER NOT NULL,
+ shots INTEGER NOT NULL, hits INTEGER NOT NULL, damage INTEGER NOT NULL, knocks INTEGER NOT NULL,
+ elims INTEGER NOT NULL, vs_players INTEGER NOT NULL,
+ PRIMARY KEY(match,uid,bot,slot),
+ FOREIGN KEY(match,uid) REFERENCES weapon_samples(match,uid) ON DELETE CASCADE) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS skin_record ON rounds(skin,uid,rank);
 CREATE TABLE IF NOT EXISTS rematches(
  uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

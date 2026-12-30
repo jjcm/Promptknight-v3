@@ -82,7 +82,11 @@ func TestAdminBrowser(t *testing.T) {
 		}
 		p, token := a.account(username)
 		for j := 0; j < i%9+1; j++ {
-			execSQL("INSERT INTO rounds VALUES(?,?,'solo',?,?,?,'sol')", id(16), p.ID, 1+(i+j)%6, 2+i%5, a.sec()-int64(100*i+j))
+			match := id(16)
+			execSQL("INSERT INTO rounds VALUES(?,?,'solo',?,?,?,'sol')", match, p.ID, 1+(i+j)%6, 2+i%5, a.sec()-int64(100*i+j))
+			execSQL("INSERT INTO weapon_samples VALUES(?,?,?,99)", match, p.ID, "0.8.4")
+			execSQL("INSERT INTO weapon_usage VALUES(?,?,0,?,?,?,?,?,?,0)", match, p.ID, (i*7+j)%75, 21+i+j*4, 9+j, 222+i*7, 1+j%3, 2+i%5)
+			execSQL("INSERT INTO weapon_usage VALUES(?,?,1,20,2010,402,8040,4,53,1)", match, p.ID)
 		}
 		url := "social?game=1&launch=" + id(16)
 		if i < 3 {
@@ -151,7 +155,7 @@ func TestAdminBrowser(t *testing.T) {
 	execSQL(`INSERT INTO skins(id,uid,prompt,rig,lane,state,created,touched,progress,label,title)
  VALUES(?,?,?,'auto','free','failed',?,?,0.94,'Motion check failed','Mister Paws')`, failed, owner.ID, "A black and white cat in a yellow raincoat.", a.sec()-500, a.sec())
 	execSQL(`INSERT INTO studio_reports(skin,report,art,thumb,reel,clip) VALUES(?,?,'bind',?,?,?)`, failed,
-		`{"revision":91,"phase":"exhausted","step":"finish","rig":"quadruped","failure":"swing","checks":["shaft_clearance","slip"],"planned":24,"films":24,"tracked":21,"astra":["cannot_repair"]}`, thumb.Bytes(), reel.Bytes(), clip)
+		`{"revision":91,"phase":"exhausted","step":"finish","rig":"quadruped","failure":"swing","checks":["shaft_clearance","slip"],"planned":24,"films":24,"tracked":21,"astra":["swing_arc","swing_side","cannot_repair"]}`, thumb.Bytes(), reel.Bytes(), clip)
 	// Two different built-in corgi thumbnails stand in for private inputs.
 	// Neither the screenshots nor the local test server need player data.
 	photoPNG := func(name string) []byte {

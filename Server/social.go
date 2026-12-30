@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
 	"net/http"
 	"slices"
 	"sort"
@@ -224,6 +225,7 @@ func (s *server) results(w http.ResponseWriter, r *http.Request, p player) {
 		Scores      []struct {
 			ID, Skin, Recovered string
 			Rank, Eliminations  int
+			Weapons             json.RawMessage
 		}
 	}
 	if !parse(w, r, &q, 48<<10) {
@@ -318,6 +320,10 @@ func (s *server) results(w http.ResponseWriter, r *http.Request, p player) {
 			return
 		}
 		if n, _ := res.RowsAffected(); n == 1 {
+			if e = storeWeapons(tx, q.Match, v.ID, v.Eliminations, field, len(roster), v.Weapons); e != nil {
+				internal(w, e)
+				return
+			}
 			if _, e = tx.Exec("DELETE FROM featured_trials WHERE uid=? AND skin=?", v.ID, v.Skin); e != nil {
 				internal(w, e)
 				return

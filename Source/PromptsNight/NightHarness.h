@@ -40,6 +40,13 @@ struct FNightHarness
     TArray<int> Parts[NumParts];
     TArray<FVector3f> Planes;
     TArray<FVector3f> Carrier[5];
+    struct FDrum
+    {
+        TArray<FVector3f> Hull;
+        FVector3f Rail;
+        int Model;
+    };
+    TArray<FDrum> Drums[5];
 
     void Bind(const FNightRig& Rig);
     FVector3f Extension(const FNightRig& Rig,TConstArrayView<FVector3f> P,

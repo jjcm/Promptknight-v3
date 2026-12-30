@@ -790,6 +790,7 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
     const bool Knock=Health<=0 && TryDown(Source,Reason);
     if(Knock)KnockModel=ShotModel;
     if(Knock && Source)++Source->Performance.Knockdowns;
+    if(Source)Source->WeaponLog.Hurt(Reason,ShotModel,Loss+Buff,Knock);
     if(Source && Source->Pilot)Source->Pilot->ClientHit(this,uint8(Buff),uint8(Loss),Critical,Health<=0,Broken,Knock);
     if(Pilot)Pilot->ClientHurt(Source?Source->GetActorLocation():GetActorLocation(),Buff+Loss);
     ForceNetUpdate();

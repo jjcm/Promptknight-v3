@@ -210,18 +210,13 @@
 }
 
 /* Production review */
-.control .meters button:nth-child(5){--ink:#ffad9a}
-@media(min-width:1030px){.meters{grid-template-columns:repeat(5,minmax(0,1fr))}}
-@media(min-width:761px) and (max-width:1029px){
- .meters{grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.meters button:nth-child(5){--ink:#ffad9a}
+@media(min-width:1120px){.meters{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.meters button{padding-inline:13px;column-gap:.55rem}}
+@media(min-width:761px) and (max-width:1119px){
+ .meters{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
  .meters button{padding:14px 10px;column-gap:6px}
  .meters span{font-size:.8rem}
  .meters small{font-size:.75rem}
-}
-@media(max-width:760px){
- .meters button:last-child{grid-column:1/-1;display:flex;align-items:center;gap:.7rem}
- .meters button:last-child strong{font-size:1.45rem;margin-left:auto}
- .meters button:last-child small{display:none}
 }
 .lane-box li{position:relative}
 .queueDetail{position:absolute;inset:0;width:100%;height:100%;background:none;border:0;border-radius:8px}
@@ -266,6 +261,7 @@
 .stageLine :is(.now,.stopped):before{background:currentColor}
 .motionStat,.studioError,.repairs{font-size:.91rem;margin-top:1rem}
 .cause{background:#311f36;color:#ffccbc;border:1px solid #94586c;border-radius:12px;padding:14px 16px;line-height:1.4;margin-top:1.2em}
+.repairStop{margin:.65rem 0 0;color:#c9d9ed;line-height:1.45;font-size:.9rem}
 .repairs summary{font-weight:700;cursor:pointer}
 .repairs ul{margin:.6em 0;padding-left:1.35em;color:#bdd1eb;line-height:1.65}
 @media(min-width:761px){#detail>div{grid-template-columns:43% minmax(0,1fr)}}
@@ -358,3 +354,75 @@
 #kindStatus{font-size:.91rem;line-height:1.35;margin:14px 0 0;color:#ffcea1}
 @media(max-width:760px){.sectionName{justify-content:space-between;gap:8px}}
 @media(min-width:761px) and (max-width:920px){#search{width:26vw}.filters{gap:8px}.sectionName{gap:8px}#manageKind{padding-inline:8px}}
+
+/* Balance data uses a fixed column order on desktop and labelled values on phones. */
+.meters button:nth-child(6){--ink:#ffa9cc}
+#weaponFilters:not([hidden]){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+#weaponFilters label{display:grid;gap:7px;font-size:.8rem;color:var(--muted);font-weight:600}
+#weaponFilters select{width:100%;min-width:0;color:var(--fg);font-size:.93rem;margin:0;height:43px;border-radius:10px;background-color:#102442;border:1px solid #395371;padding:0 10px}
+#weaponFilters select:disabled{opacity:.5}
+.weaponContext,.otherCredit{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;font-size:.91rem;color:var(--muted)}
+.weaponContext{margin:20px 0 12px}
+.weaponContext strong,.otherCredit b,.otherCredit strong{color:var(--fg)}
+.weaponContext button,.gunName button,.weaponHead button{background:transparent;color:inherit;padding:0;font:inherit}
+.weaponContext button,.gunName button span,.weaponHead [aria-sort=descending],.weaponHead [aria-sort=ascending]{color:var(--aqua)}
+.gunName button:hover,.weaponHead button:hover,.weaponContext button:hover{text-decoration:underline;color:var(--lime)}
+.weaponHeadline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px;border:1px solid #335675;border-radius:14px;background:linear-gradient(120deg,#172f51,#0f233f);padding:18px 0}
+.weaponHeadline div{padding-inline:clamp(12px,2vw,30px);display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.weaponHeadline div+div{border-left:1px solid #334f71}
+.weaponHeadline span{color:#c8d9ef;font-size:.93rem}
+.weaponHeadline strong{font:800 clamp(1.65rem,2vw,2rem)/1 Barlow,Impact,sans-serif}
+.weaponHeadline :first-child strong{color:var(--lime)}
+.weaponTable{border:1px solid var(--rule);border-radius:15px;background:#0e203c;overflow:hidden}
+.weaponLine{display:grid;align-items:center;grid-template-columns:1.38fr 1.8fr .68fr .97fr .73fr .78fr .93fr .8fr .96fr 1.13fr;gap:clamp(6px,.85vw,14px);font-size:clamp(.84rem,1.06vw,1.04rem);text-align:right;padding:13px clamp(11px,1.4vw,22px);color:#dce9f9}
+.weaponLine+.weaponLine{border-top:1px solid #284363}
+.weaponLine:not(.weaponHead):hover{background:#203c5c77}
+.weaponHead{background:#1b3659;color:var(--muted);font-size:clamp(.77rem,.92vw,.87rem);font-weight:600;min-height:54px}
+.weaponLine>:nth-child(-n+2){text-align:left}
+.weaponLine:not(.weaponHead)>:nth-child(3){font-weight:700;color:var(--fg)}
+.weaponLine.quiet{color:#96adc8}
+.type0{--source:#ff958d}.type1{--source:#4ae2cb}.type2{--source:#ffbb52}.type3{--source:#ff88bd}.type4{--source:#b7a1ff}
+.tier0{--source:#d7e3ef}.tier1{--source:#77ed96}.tier2{--source:#67c6ff}.tier3{--source:#cf96ff}.tier4{--source:#ffbd48}
+.gunName{border-left:3px solid var(--source);padding-left:11px;color:var(--fg);font-weight:700}
+.gunName small{display:block;color:var(--muted);font-size:.78rem;margin-top:3px;font-weight:500}
+.gunShare{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.gunShare b{min-width:4.25em;text-align:right;font-weight:600}
+.gunShare progress{display:block;width:100%;min-width:0;height:8px;border-radius:5px;background:#243e5c;appearance:none;border:none;overflow:hidden;color:var(--source);accent-color:var(--source)}
+.gunShare progress::-webkit-progress-bar{background:#243e5c}
+.gunShare progress::-webkit-progress-value{background:var(--source);border-radius:5px}
+.gunShare progress::-moz-progress-bar{background:var(--source);border-radius:5px}
+.otherCredit{margin:17px 0 12px;font-size:.93rem}
+.otherCredit b{padding-left:4px}
+.weaponFoot{font-size:.86rem;line-height:1.55;max-width:92ch;color:var(--muted)}
+@media(max-width:1100px){
+ #weaponFilters:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .weaponHeadline div{display:grid;gap:7px}
+ .weaponHeadline span{font-size:.84rem}
+}
+@media(max-width:960px){
+ .weaponTable{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:none;border:0;gap:13px;border-radius:0;overflow:visible}
+ .weaponLine:not(.weaponHead){grid-template-columns:repeat(4,minmax(0,1fr));gap:15px 9px;border:1px solid var(--rule);background:#0e203c;border-radius:14px;text-align:left;font-size:.94rem;padding:15px;align-items:start}
+ .weaponLine:not(.weaponHead)>:nth-child(-n+2){grid-column:span 2;align-self:center}
+ .weaponHead{grid-column:1/-1;display:flex;flex-wrap:wrap;background:none;padding:0;justify-content:flex-start;font-size:.8rem;gap:6px;min-height:0}
+ .weaponHead>:nth-child(-n+2){display:none}
+ .weaponHead button{padding:8px 9px;border-radius:9px;background:#142d4d}
+ .weaponLine [data-label]::before{content:attr(data-label);display:block;font-size:.76rem;line-height:1.12;min-height:2.4em;font-weight:500;color:var(--muted)}
+ .gunName{font-size:1.04rem}
+}
+@media(max-width:760px){
+ .weaponTable{grid-template-columns:minmax(0,1fr)}
+ .weaponHeadline{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:17px;padding-block:15px}
+ .weaponHeadline div:nth-child(3){border:0}
+ #weaponFilters:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #weaponFilters select{font-size:.84rem;padding:0 6px}
+ .weaponContext{font-size:.8rem;gap:10px}
+}
+@media(max-width:470px){
+ .weaponLine:not(.weaponHead){grid-template-columns:repeat(3,minmax(0,1fr));font-size:.89rem}
+ .weaponLine:not(.weaponHead)>:nth-child(-n+2){grid-column:1/-1}
+ .weaponLine [data-label]::before{min-height:0;margin-bottom:4px}
+ .gunName small{display:inline-block;margin-left:8px}
+ .gunShare:before{content:"Elim share";min-width:max-content;color:var(--muted);font-size:.79rem}
+ .otherCredit{gap:8px 15px}
+ .otherCredit strong{width:100%}
+}

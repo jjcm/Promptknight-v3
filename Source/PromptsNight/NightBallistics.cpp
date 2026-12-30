@@ -199,7 +199,12 @@ struct FVolley
                 if(!Target->Armed() || Mode.Match->Practice ||
                    Owner->SameSide(*Target,*Mode.Match))continue;
                 // Record before Hurt can settle the winning shot.
-                if(!Counted){++Owner->Performance.Hits;Counted=true;}
+                if(!Counted)
+                {
+                    ++Owner->Performance.Hits;
+                    Owner->WeaponLog.Hit(Kind,Model);
+                    Counted=true;
+                }
                 const auto& Mark=Pair.Value;
                 Target->Hurt(Mark.Total,Owner,Kind,Mark.Point,Mark.Normal,Mark.Critical,Model);
                 if(Mode.Match->Phase!=ENightPhase::Battle)return;
@@ -277,6 +282,7 @@ void ANightFighter::Fire()
     const auto& G=Burst.Weapon;
     --Gear[Gun].Loaded;
     ++Performance.Shots;
+    WeaponLog.Fire(Burst.Kind,Burst.Model);
     const float T=Now();
     const float Dt=GetWorld()->GetDeltaSeconds();
     // The deadline can also come from drawing a different gun or a swing.

@@ -10,6 +10,7 @@ class UNightBook;
 class FJsonObject;
 class UTexture2D;
 class FNightTunnel;
+struct FNightWeaponLog;
 
 struct FNightAccountMember
 {
@@ -56,6 +57,8 @@ public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
     void Pump(ANightPilot& Local);
+    void RestartForUpdate();
+    bool Updating() const {return UpdateDeadline>0.;}
     void Link(bool Browser=true);
     void SignOut();
     void PartyAction(FString Action,FString Username={},bool Ready=false);
@@ -72,7 +75,8 @@ public:
     void CancelSkin(const FString& Id);
     void Refresh();
     bool Handle(const FString& Tag);
-    void Report(const FString& Match,const FString& User,const FString& Skin,int Rank,int Eliminations,bool PartyRound,const FString& Recovered=FString());
+    void Report(const FString& Match,const FString& User,const FString& Skin,int Rank,int Eliminations,bool PartyRound,const FString& Recovered=FString(),
+                const FNightWeaponLog* Weapons=nullptr,int BotCount=0,const FNightWeaponLog* Bots=nullptr);
     void ReportForfeit();
     void EndSession(bool Travel);
     bool Saving() const {return Publishing || !PendingScores.IsEmpty();}
@@ -130,6 +134,8 @@ private:
     bool LobbyExitSent=false;
     void Call(const FString& Path,const Json& Body,Done Callback);
     void Social();
+    void ContinueUpdate(ANightPilot& Local,double Now);
+    double UpdateDeadline=0.;
     void ReceiveSocial(const Json& Data);
     void Stats();
     void Accepted(const Json& User);

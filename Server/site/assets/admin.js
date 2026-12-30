@@ -17,7 +17,8 @@ const workbook={
  games:{title:'Active games'},
  skins:{title:'Skins',hint:'Search skin, creator or prompt',filters:{'':'All skins',generated:'Player creations',original:'Originals',trial:'Trials',kept:'Kept by creator',blended:'In the Blender',requests:'Every request',failed:'Failed',canceled:'Canceled',refunded:'Refunded',checkout:'Awaiting payment'}},
  failed:{title:'Failed skins',hint:'Search creator or prompt',filters:{'':'All failures',failed:'Failed',refunded:'Refunded'}},
- queue:{title:'Skin queue'}
+ queue:{title:'Skin queue'},
+ weapons:{title:'Weapon balance'}
 }
 const statusName={match:'In match',game:'Game open',website:'On site',offline:'Offline',drop:'Dropping',battle:'In battle',
  results:'Results',forming:'Forming',connecting:'Connecting',live:'Live',working:'Creating',queued:'Waiting',checkout:'Checkout',ready:'Ready',connected:'Connected',
@@ -28,7 +29,7 @@ const blank=(title,desc)=>`<div class="blank"><h3>${html(title)}</h3><p>${html(d
 const list=$('#rows'), box=$('#detail'), text=$('#q'), filter=$('#filter'), stamp=$('#sync'), tabs=[...document.querySelectorAll('[data-view]')]
 let view='players',page=1,refreshing,lastData,relay,searchTimer,lastHTML='',exactCreator=false
 function meters(s){
- const summaries={players:[s.players,number(s.online)+' online'],games:[s.games,number(s.connected)+' connected'],
+ const summaries={weapons:[guns.length,'Gun variants'],players:[s.players,number(s.online)+' online'],games:[s.games,number(s.connected)+' connected'],
   failed:[s.failed,'Failed or refunded'],skins:[s.ready+s.originals,number(s.ready)+' made · '+s.originals+' built-in'],queue:[s.queue,number(s.running||0)+' running · '+number(s.queue-(s.running||0))+' waiting']}
  for(const tab of tabs){
   const [n,label]=summaries[tab.dataset.view]
@@ -189,6 +190,28 @@ function playContactSheet(s){
  img.onerror=()=>{if(canvas.isConnected)canvas.parentElement.textContent='Motion preview unavailable.'}
  img.src=s.reel
 }
+const repairNames={
+ wider_view:'Wider framing',spaced_view:'More space between limbs',retry_saved:'Retry from saved work',
+ new_sculpt:'Rebuild the model',open_pose:'Redraw in an open pose',clear_face:'Clearer view of the face',
+ forward_hold:'Move the stock forward',low_hold:'Lower the stock',fold_margin:'Adjust the trigger arm’s reach',
+ swing_arc:'Retake with a clearer hammer arc',swing_side:'Retake with the hammer to one side',
+ texture_budget:'Reduce texture size'
+}
+function renderRepairs(r,failed){
+ const tried=[]
+ let exhausted=false
+ for(const [who,actions] of [['Studio',r.local],['Astra',r.astra]]){
+  for(const action of actions||[]){
+   if(action==='cannot_repair'){exhausted=true;continue}
+   tried.push(who+' · '+(repairNames[action]||explain(action)))
+  }
+ }
+ const history=tried.length?`<details class="repairs" ${failed?'open':''}><summary>Repair history (${tried.length})</summary><ul>${tried.map(f=>`<li>${html(f)}</li>`).join('')}</ul></details>`:''
+ const hammer=['swing','swing_arc'].includes(r.failure)
+ const subject=hammer?'the hammer swing':'this issue'
+ const stop=tried.length?'No other automatic fixes are available for ':'No automatic fix is available for '
+ return history+(exhausted&&failed?`<p class="repairStop">${stop}${subject}.</p>`:'')
+}
 function renderStudio(s){
  const failed=['failed','refunded'].includes(s.state), ready=['ready','original','study'].includes(s.state)
  const r=s.report||{}, source=s.lane==='rapid'?'Rapid':s.lane==='free'?'Free queue':'Original cast'
@@ -201,7 +224,6 @@ function renderStudio(s){
  if(phase<0 && s.state==='queued')phase=0
  const stamp=s.finished||s.touched||s.created
  const checks=(r.checks||[]).map(c=>reasons[c]||explain(c))
- const fixes=[...(r.local||[]).map(x=>'Studio · '+explain(x)),...(r.astra||[]).map(x=>'Astra · '+(x==='cannot_repair'?'out of repairs':explain(x)))]
  const count=r.films||r.planned?String(r.films||0)+(r.planned?' / '+Math.max(r.planned,r.films||0):'')+' clips':''
  const tracked=r.tracked?String(r.tracked)+' tracked':''
  const rig={biped:'Two legs',quadruped:'Four legs',hover:'Hover',crawler:'Crawler',ray:'Wings',radial:'Radial',serpent:'Serpentine'}[r.rig]
@@ -228,7 +250,7 @@ function renderStudio(s){
   ${s.lane?`<ol class="stageLine" aria-label="Production stages">${phases.map(([x],i)=>`<li class="${i===phase?failed?'stopped':'now':i<phase?'done':''}" ${i===phase?'aria-current="step"':''}>${x}</li>`).join('')}</ol>`:''}
   ${motion?`<div class="motionStat">${html(motion)}</div>`:''}
   ${failed?`<div class="cause">${html(checks.length?checks.join(' '):s.stage||'No further details were saved.')}${s.state==='refunded'&&checks.length?' Payment refunded.':''}</div>`:''}
-  ${fixes.length?`<details class="repairs" ${failed?'open':''}><summary>Repair history (${fixes.length})</summary><ul>${fixes.map(f=>`<li>${html(f)}</li>`).join('')}</ul></details>`:''}
+  ${renderRepairs(r,failed)}
   <small class="studioMeta">${[rig,r.meshes?r.meshes+(r.meshes===1?' fit':' fits'):'',r.revision?'Forge '+r.revision:'',stamp?date(stamp,true):''].filter(Boolean).join(' · ')}</small>
   <p role="status" class="studioError"></p>
  </section>`
@@ -301,11 +323,97 @@ function queue(data){
    </section>`
  }).join('')}</div>`
 }
+// Position follows NightRules::Gun. The server only sends bounded numeric
+// counters, grouped by shooter type and weapon. No aliases or per-shot logs.
+const guns=['Saltpop','Gavel','Kestrel','Mako','Needle','Reefcat','Sunstreak','Horizon','Tempest','Conch','Breaker','Riptide','Nightglass','Monolith','Stargazer']
+const families=['Pistol','SMG','Rifle','Shotgun','Sniper']
+const tiers=['Common','Uncommon','Rare','Epic','Legendary']
+const uses=['shots','hits','damage','knocks','elims','vsPlayers']
+const tally=()=>({shots:0,hits:0,damage:0,knocks:0,elims:0,vsPlayers:0})
+const combine=(sum,r)=>{for(const k of uses)sum[k]+=r[k];return sum}
+const fraction=(a,b,mult=1)=>b?(a*mult/b).toLocaleString(undefined,{maximumFractionDigits:1}):'–'
+const percent=(a,b)=>b?fraction(a,b,100)+'%':'–'
+let weaponSort='elims',descending=true,focusGun=null
+for(const k of ['Build','Mode','Days'])$('#weapon'+k).onchange=()=>refresh()
+for(const k of ['Who','Group','Tier'])$('#weapon'+k).onchange=()=>{
+ if(k==='Group'){focusGun=null;$('#weaponTier').value=''}
+ if(lastData?.view==='weapons')show(lastData)
+}
+list.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ if(!b||view!=='weapons'||!lastData)return
+ if(b.dataset.gun!==undefined){
+  focusGun=b.dataset.gun===''?null:Number(b.dataset.gun)
+  $('#weaponGroup').value=focusGun===null?'model':'tier'
+  $('#weaponTier').value=''
+  show(lastData)
+  $('#weaponFilters').scrollIntoView({block:'nearest'})
+  list.querySelector(focusGun===null?'button[data-gun]':'button[data-gun=""]')?.focus({preventScroll:true})
+ }else if(b.dataset.sort){
+  const key=b.dataset.sort
+  descending=weaponSort===key?!descending:true
+  weaponSort=key
+  show(lastData)
+  list.querySelector('[data-sort="'+key+'"]')?.focus({preventScroll:true})
+ }
+})
+function weapons(data){
+ const build=$('#weaponBuild'),chosen=build.value
+ const options=[...new Set(['',...data.builds,chosen])]
+ if(options.join(',')!==Array.from(build.options,o=>o.value).join(',')){
+  build.replaceChildren(...options.map(v=>new Option(v?'v'+v:'All builds',v)))
+  build.value=chosen
+ }
+ const who=$('#weaponWho').value,group=$('#weaponGroup').value,tier=$('#weaponTier').value
+ $('#weaponTier').disabled=group==='tier'
+ const sample=data.sample
+ const rounds=who==='bot'?sample.botMatches:sample.matches
+ const counts=who==='bot'?`${number(sample.bots)} bot entries`:who==='player'?`${number(sample.players)} players · ${number(sample.entries)} player entries`:`${number(sample.entries)} player entries · ${number(sample.bots)} bot entries`
+ const back=focusGun===null?'':`<button type="button" data-gun="" class="weaponBack">← All weapons</button><strong>${guns[focusGun]} by rarity</strong>`
+ const context=`<div class="weaponContext">${back}<span>${number(rounds)} ${rounds===1?'match':'matches'} · ${counts}</span></div>`
+ if(!rounds)return context+blank('No weapon reports yet',data.builds.length?'Try a different build, match type or time period.':'Reporting starts with matches hosted on version 0.8.4. Earlier results have no weapon breakdown.')
+ const names=group==='family'?families:group==='tier'?tiers:guns
+ const table=names.map((name,index)=>({name,index,...tally()}))
+ const other=['Hammer','Vehicle','Barrel'].map(name=>({name,...tally()}))
+ const total=tally()
+ for(const r of data.rows){
+  if(who!=='all' && r.bot!==(who==='bot'))continue
+  if(r.slot>=75){if(other[r.slot-75])combine(other[r.slot-75],r);continue}
+  const model=Math.floor(r.slot/5),level=r.slot%5
+  if(focusGun!==null && model!==focusGun || tier!=='' && level!==Number(tier))continue
+  const i=group==='family'?Math.floor(model/3):group==='tier'?level:model
+  combine(table[i],r)
+  combine(total,r)
+ }
+ const stat=(label,n)=>`<div><span>${label}</span><strong>${n}</strong></div>`
+ const headline=`<div class="weaponHeadline">${stat('Gun elims',number(total.elims))}${stat('Vs. players',number(total.vsPlayers))}${stat('Hit rate',percent(total.hits,total.shots))}${stat('Damage / shot',fraction(total.damage,total.shots))}</div>`
+ const columns=[['elims','Elims'],['vsPlayers','Vs. players'],['shots','Shots'],['accuracy','Hit rate'],['damage','Damage'],['knocks','Knocks'],['perShot','Dmg / shot'],['efficiency','Elims / 100 shots']]
+ const value=(r,k)=>k==='accuracy'?r.hits:k==='perShot'?r.damage:k==='efficiency'?r.elims:r[k]
+ const rate=k=>['accuracy','perShot','efficiency'].includes(k)
+ const score=r=>rate(weaponSort)?(r.shots?value(r,weaponSort)/r.shots:-1):r[weaponSort]
+ const format=(r,k)=>k==='accuracy'?percent(r.hits,r.shots):rate(k)?fraction(value(r,k),r.shots,k==='efficiency'?100:1):number(r[k])
+ table.sort((a,b)=>(score(a)-score(b))*(descending?-1:1)||b.shots-a.shots||a.index-b.index)
+ const header=columns.map(([k,label])=>`<div role="columnheader" aria-sort="${weaponSort!==k?'none':descending?'descending':'ascending'}"><button type="button" data-sort="${k}">${label}${weaponSort===k?(descending?' ↓':' ↑'):''}</button></div>`).join('')
+ const rows=table.map(r=>{
+  const model=group==='model',style=(group==='tier'?'tier':'type')+(model?Math.floor(r.index/3):r.index)
+  const name=model?`<button type="button" data-gun="${r.index}" aria-label="Show ${r.name} by rarity">${r.name} <span aria-hidden="true">›</span></button><small>${families[Math.floor(r.index/3)]}</small>`:`<b>${r.name}</b>`
+  const cells=columns.map(([k,label])=>`<div role="cell" data-label="${label}">${format(r,k)}</div>`).join('')
+  return `<div class="weaponLine ${style}${r.shots?'':' quiet'}" role="row">
+    <div class="gunName" role="rowheader">${name}</div>
+    <div class="gunShare" role="cell"><progress max="${total.elims||1}" value="${r.elims}" aria-label="${r.name} share of gun eliminations"></progress><b>${percent(r.elims,total.elims)}</b></div>${cells}
+   </div>`
+ }).join('')
+ const all=focusGun===null && tier===''
+ const extras=all?`<div class="otherCredit"><strong>Other eliminations</strong>${other.map(r=>`<span>${r.name} <b>${number(r.elims)}</b></span>`).join('')}</div>`:''
+ return context+headline+`<div class="weaponTable" role="table" aria-label="Weapon performance">
+  <div class="weaponLine weaponHead" role="row"><div role="columnheader">${group==='tier'?'Rarity':group==='family'?'Class':'Weapon'}</div><div role="columnheader">Elim share</div>${header}</div>${rows}</div>`+extras+
+  `<p class="weaponFoot">Shares use gun eliminations in this view. Vs. players counts eliminations of human opponents. Each shotgun blast counts as one shot. Damage includes shields and excludes overkill. Bots are counted through the last player’s result.</p>`
+}
 function show(data){
  lastData=data
  $('#who').textContent=data.admin
  meters(data.stats)
- const markup=({players,games:matches,queue,skins,failed:failedSkins})[view](data)
+ const markup=({players,games:matches,queue,skins,failed:failedSkins,weapons})[view](data)
  if(lastHTML!==markup){
   const index=document.activeElement?.dataset.item
   // Keep loaded, access-controlled thumbnails only while the same item is
@@ -342,6 +450,7 @@ async function refresh(){
  clearTimeout(searchTimer);relay?.abort()
  const op=relay=new AbortController()
  const params=new URLSearchParams({view,page})
+ if(view==='weapons')for(const key of ['Mode','Build','Days'])params.set(key.toLowerCase(),$('#weapon'+key).value)
  if(exactCreator)params.set('creator',1)
  if(workbook[view].filters){params.set('q',text.value.trim());params.set('filter',filter.value)}
  const timer=setTimeout(()=>op.abort(),15000)
@@ -384,6 +493,7 @@ function openView(name,query='',choice=''){
  if(choice)filter.value=choice
  $('#heading').textContent=cfg.title
  $('#manageKind').hidden=view!=='players'
+ $('#weaponFilters').hidden=view!=='weapons'
  document.title=cfg.title+' · PromptKnight admin'
  for(const btn of tabs)btn.setAttribute('aria-pressed',String(btn.dataset.view===view))
  $('#pages').hidden=true; lastHTML='';lastData=null

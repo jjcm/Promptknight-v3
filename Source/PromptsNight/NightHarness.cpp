@@ -101,6 +101,37 @@ FVector3f FNightHarness::Extension(const FNightRig& Rig,TConstArrayView<FVector3
     const Q Orient=Rotations[Base];
     const Q Relative=Frame.PropRotation.Inverse()*Orient;
     const bool Other=Lerp>.001f && Alternate>=0 && Alternate<5 && Alternate!=Gun;
+    // Test the rotating magazine in its own coordinates. Use its current
+    // angle and rail position so a fully extended reload need not push
+    // every walking or aiming pose away from the body.
+    struct FMovingPart
+    {
+        const FDrum* Part;
+        Q Spin;
+        P Shift;
+    };
+    TArray<FMovingPart,TInlineAllocator<4>> Moving;
+    auto Prepare=[&](int Family,float Travel)
+    {
+        for(const FDrum& Part:Drums[Family])
+        {
+            const Q Spin(UWardrobe::CellRotation(Family,Part.Model,Travel).Quaternion());
+            Moving.Add(FMovingPart{&Part,Spin,Part.Rail*Travel});
+        }
+    };
+    Prepare(Gun,Frame.Mechanism.X);
+    const int Active=Moving.Num();
+    if(Other)Prepare(Alternate,0.f);
+    auto Support=[&](int Family,const P& U,int First,int Last)
+    {
+        float Low=LowerBound(Carrier[Family],U);
+        for(int J=First;J<Last;++J)
+        {
+            const auto& M=Moving[J];
+            Low=FMath::Min(Low,(M.Shift|U)+LowerBound(M.Part->Hull,M.Spin.UnrotateVector(U)));
+        }
+        return Low;
+    };
     // Dot(plane, outward) is one for each sample, so all values can
     // be compared directly in centimetres of bracket extension.
     float Distance=0.f;
@@ -119,8 +150,8 @@ FVector3f FNightHarness::Extension(const FNightRig& Rig,TConstArrayView<FVector3
             if(D>=Cached)
             {
                 const P U=Relative.RotateVector(Axis);
-                float Low=LowerBound(Carrier[Gun],U);
-                if(Other)Low=FMath::Lerp(Low,FMath::Min(Low,LowerBound(Carrier[Alternate],U)),Lerp);
+                float Low=Support(Gun,U,0,Active);
+                if(Other)Low=FMath::Lerp(Low,FMath::Min(Low,Support(Alternate,U,Active,Moving.Num())),Lerp);
                 Boundary[D]=1.71f*Axis.Size()-Frame.PropScale*Low;
                 ++Cached;
             }

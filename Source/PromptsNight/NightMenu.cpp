@@ -35,13 +35,18 @@ void FUI::Draw()
         return;
     }
 #endif
-    if(P.Patch && P.Patch->Installing)
+    const bool Updating=P.Service && P.Service->Updating();
+    if(P.Patch && (P.Patch->Installing || Updating))
     {
         H.Buttons.Reset();
         Rect(L,Y0,R-L,Y1-Y0,Tint(Night,.88));
         Sign(Replay,800,367,52,Sea);
-        Text(P.Patch->Closing?TEXT("RESTARTING"):TEXT("INSTALLING UPDATE"),800,444,62,Paper,Tall,Center);
-        Text(TEXT("Checking the game files before restarting PromptKnight."),800,502,23,Paper,Bold,Center,890);
+        const bool Leaving=Updating && !P.Service->Saving() && (P.Service->InParty() || P.Service->Queued);
+        const auto* Title=Updating?(Leaving?TEXT("LEAVING PARTY"):TEXT("SYNCING")):
+            P.Patch->Closing?TEXT("RESTARTING"):TEXT("INSTALLING UPDATE");
+        Text(Title,800,444,62,Paper,Tall,Center);
+        Text(Updating?TEXT("PromptKnight will restart automatically."):
+            TEXT("Checking the game files before restarting PromptKnight."),800,502,23,Paper,Bold,Center,890);
         Flush();
         return;
     }

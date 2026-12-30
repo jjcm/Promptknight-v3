@@ -221,6 +221,7 @@ public:
     void DressProp(UProceduralMeshComponent* Component,int Index,int Tier=0,int Model=0);
     UMaterialInterface* FinishFor(int Tier);
     FVector Muzzle(int Index) const;
+    static FRotator CellRotation(int Family,int Model,double Lift);
     bool Articulated() const {return Arsenal.Num()==21;}
     void LoadArsenal();
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;

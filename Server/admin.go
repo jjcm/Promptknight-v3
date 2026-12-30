@@ -165,7 +165,7 @@ func (s *server) adminView(w http.ResponseWriter, r *http.Request) {
 		view = "players"
 	}
 	filter := query.Get("filter")
-	if err != nil || page < 1 || page > 1000000 || len(q) > 200 || !slices.Contains([]string{"players", "games", "skins", "queue", "failed"}, view) {
+	if err != nil || page < 1 || page > 1000000 || len(q) > 200 || !slices.Contains([]string{"players", "games", "skins", "queue", "failed", "weapons"}, view) {
 		bad(w, "Unknown admin view.")
 		return
 	}
@@ -189,6 +189,17 @@ func (s *server) adminView(w http.ResponseWriter, r *http.Request) {
 	stats := obj{"players": players, "online": len(live.online), "games": len(live.games), "connected": live.connected, "ready": ready, "requests": requests, "originals": len(stock), "queue": jobs, "running": running, "failed": failed}
 	data := obj{"asOf": now, "stats": stats, "view": view, "size": adminSize, "admin": s.session(r).Name}
 	switch view {
+	case "weapons":
+		days, mode, build := query.Get("days"), query.Get("mode"), query.Get("build")
+		if !slices.Contains([]string{"", "1", "7", "30", "0"}, days) || !slices.Contains([]string{"", "solo", "party"}, mode) || (build != "" && !weaponBuild.MatchString(build)) {
+			bad(w, "Unknown balance filter.")
+			return
+		}
+		if days == "" {
+			days = "7"
+		}
+		d, _ := strconv.Atoi(days)
+		err = s.adminWeapons(ctx, now, d, mode, build, data)
 	case "players":
 		err = s.adminPlayers(ctx, live, q, filter, page, data)
 	case "failed":

@@ -772,7 +772,11 @@ void ANightMode::Eliminate(ANightFighter* V,ANightFighter* Killer,int Cause,int 
 {
     FString By=Killer?Killer->Alias:Cause==NightRules::Departure?TEXT("Departure"):
         Cause==NightRules::DeepWater?TEXT("Deep water"):Cause==NightRules::FallElimination?TEXT("A hard landing"):TEXT("The tide");
-    if(Killer && Killer!=V)++Killer->Takedowns;
+    if(Killer && Killer!=V)
+    {
+        ++Killer->Takedowns;
+        Killer->WeaponLog.Credit(Cause,ShotModel,!V->Bot);
+    }
     if(Killer && Killer->Pilot && V->Bot && !V->PursuedBy.IsEmpty() && V->PursuedBy==Killer->User &&
        Killer->Pilot->RivalSkin==V->Skin && !Killer->ScoreIssued)
     {
@@ -845,7 +849,24 @@ void ANightMode::Settle(ANightFighter* V,int Place,const FString& By)
     const int Seconds=FMath::Max(0,FMath::FloorToInt(NightRules::Now(GetWorld())-Match->BattleStart));
     P->ClientResult(Match->Match,Place,Match->Field,V->Takedowns,By,Rows,Seconds,P->RecoveredSkin);
     if(auto* Net=GetGameInstance()->GetSubsystem<UNightOnline>();Net && (!Online || Net->Matched()))
-        Net->Report(Match->Match,V->User,V->Skin,Place,V->Takedowns,Online,P->RecoveredSkin);
+    {
+        // Capture bots just once, through the end of the last human's
+        // scored round. Solo players can quit without spectating the bots.
+        FNightWeaponLog Bots;
+        int BotCount=0;
+        if(!Fighters.ContainsByPredicate([](const auto& F)
+            {return IsValid(F) && !F->Bot && F->Pilot && !F->ScoreIssued;}))
+        {
+            for(const ANightFighter* Other:Fighters)
+                if(IsValid(Other) && Other->Bot)
+                {
+                    ++BotCount;
+                    Bots.Merge(Other->WeaponLog);
+                }
+        }
+        Net->Report(Match->Match,V->User,V->Skin,Place,V->Takedowns,Online,P->RecoveredSkin,
+                    &V->WeaponLog,BotCount,&Bots);
+    }
     if(Place>1 && !P->OwnsRequested && !Public.Contains(V->Skin))
     {
         const FString Name=P->SkinTitle;
