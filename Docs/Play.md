@@ -32,9 +32,11 @@ Read how [rivals choose their routes](Bots.md), [what each sound means](Sound.md
 
 ### Pick a drop
 
-When the island is ready, the [map opens for eight seconds](../Proof/Validation/Online/Boarding.png). Click the island to select a drop point. Click again to move it or right-click to return to the assigned location. The map shows your party’s choices in different colours with a number for each player. The server finds dry ground nearby for invalid landings. Very close choices are spaced apart. You can still steer during the glide.
+When the island is ready, the map opens for eight seconds. In solo, click to choose your landing or right-click to return to the assigned location. In a party, only the leader chooses. Everyone sees the same destination. Your squad lands nearby with room to move, and you can steer during the glide. The landing point clears automatically, leaving your personal marker free.
 
 Middle-click in the world to mark what you are looking at. Middle-click the open map to set a distant point. Each party member gets one [marker](../Proof/Validation/Online/SquadSignals.png). Within 50 metres, its colour and squad number move from the compass and minimap to a ring on the ground. Open the [full map](../Proof/Validation/Online/SquadsSharedMap.png) to see every marker at any distance. Only your party sees these signals. Squadmates’ names stay above them even at arm’s length. Friends on opposing teams stay hidden.
+
+Sound continues when you switch apps. Turn on **Mute when unfocused** in sound settings if you want the game to go quiet in the background.
 
 ### Video settings
 
@@ -76,7 +78,9 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | C or Left Control | Crouch. Tap while running to slide. A steep descent sustains the slide until the slope flattens. Steer with A and D or hold back to brake. |
 | E | Open a chest or shutter, take a zipline or launch pad, pick up an item, or enter or leave a vehicle |
 | Hold E | Revive a downed teammate, bring back a teammate at an ambulance or swap for a different model in the same weapon class. Walk over an exact match to upgrade. |
-| X or 0 | Equip or put away Tidebreaker |
+| 0 | Equip or put away Tidebreaker |
+| Z | Drop your current gun with its upgrades, loaded rounds and reserve |
+| X | Drop up to one magazine of spare rounds for your current weapon class |
 | V | Take one quick swing, even with a gun equipped |
 | 1–5 | Select an acquired pistol, SMG, rifle, shotgun or sniper, in that order |
 | Q or mouse wheel | Cycle weapons |
@@ -93,6 +97,14 @@ Everyone lands with **Tidebreaker**. Every building has at least one chest at th
 Armour adds 50 shield. Outside the circle the air turns violet and rain starts falling. Roofs shelter you from the rain, but the storm still damages health directly. It bypasses shields and ignores the character-size adjustment. Check **M** for the next safe area.
 
 After elimination, use **Space** to spectate and the arrows or wheel to change players. A committed trial goes back into the Blender if you quit or leave an unfinished match. Returning from the pre-match room leaves the trial available. Once a skin is won, future defeats never remove that ownership.
+
+## Field supplies
+
+Press **E** near ripe green fruit for 25 health or blue fruit for 25 shield. Each plant grows another fruit after 75 seconds. Break a glazed nectar jar to restore up to 35 health to standing players within 4.75 metres. Anyone nearby can benefit, including opponents.
+
+After 12 seconds without damage, your shield gains one point per second up to 25. Fruit and armour can take you to 100.
+
+Give a teammate spare rounds with **X**. A drop contains at most one magazine from your reserves. Your loaded rounds stay in the gun. Any gun of the same class can use the parcel. Take what fits and leave the rest. **Z** drops the entire gun with its rarity, ammo and upgrades. You switch to the next gun you own or to Tidebreaker when your rack is empty.
 
 ## Rescue and results
 
@@ -125,7 +137,7 @@ Look around freely while on a zipline. Press **Space** anywhere along the ride t
 * Press **E** to take a free seat in a [Dune Buggy](../Proof/Motors/Buggy.png) (one), [Tide Runner](../Proof/Motors/Runner.png) (two) or [Reef Rover](../Proof/Motors/Rover.png) (four). [Look inside a full Rover](../Proof/Motors/Cabin.png) or [compare the lighting before and after boarding](../Proof/Boarding.html#0/2). The first person drives. If the driver gets out, passengers keep their seats. Board from outside to take the open driver’s seat. Use **W** and **S** for forward and reverse, **A** and **D** to steer, **Space** to brake and **E** to get out. Passengers can aim, fire, change guns and reload. Check the vehicle's health beside the speedometer. After you stop on open ground, you can get right back in with **E**. Look for paired tire marks on soft ground. They fade after a few seconds. [Ride along from the chalet](../Proof/Hills.html#chalet) or [see how the driving camera handles low branches](../Proof/Canopy.mp4).
 * In [tight stairways and doorways](../Proof/Lookouts/Stairways.mp4), the view tucks around the hammer and under low ceilings. Watch for the balcony chest behind Paw Bell or the short headroom above Pixel Jet at 15 seconds.
 * [Amber pulses around the reticle](../Proof/Motors/Bearing.png) point to gunfire between roughly 26 and 600 metres away. The gun report loses high frequencies with distance. A burst from one direction produces one marker. Up to four directions can show at once.
-* If the magazine runs dry, press **R** to reload. [Out of ammo](../Proof/Combat/Ammo.png) means the magazine and reserve are both empty. Switch weapons or press **X** to draw Tidebreaker.
+* If the magazine runs dry, press **R** to reload. [Out of ammo](../Proof/Combat/Ammo.png) means the magazine and reserve are both empty. Switch weapons or press **0** to draw Tidebreaker.
 * Watch for a cyan flash on a shield hit and flying glass on a shield break. Red droplets mean a loss of health. When a bullet breaks through, the blue damage number shows what the shield absorbed and the second number shows health lost. On elimination a player drops their guns with their remaining ammunition and any unused Nectar. Press **E** on a landed drop to collect it.
 * Run over a second copy of the same [weapon model](../Proof/Arsenal.png) to gain [one tier above the better copy](Combat.md), even with a full ammo reserve. Each upgrade adds 8% of base damage and a new part. The pickup card explains what changed. Hold aim to use a new sight or check the distance with a sniper’s rangefinder. [Count the lit bars](../Proof/Combat/Ammo.png) below its icon or check the name above the ammo count. Legendary guns accept extra rounds when you have room. [Compare all five tiers on Sumi](../Proof/Balance.html#sumi/rifle/legendary).
 * Footsteps change with the surface. Listen for a transition from turf to timber or tile to hear someone coming indoors.
@@ -182,9 +194,13 @@ Step out with **E** and choose **Wall run** again. If the wall is still standing
 
 Hold **W** and **Shift** for up to **3.2 seconds** of boost. It raises the speed limit by 32%, up to about **148 km/h** on pavement. The gauge starts recovering after 0.8 seconds and takes 6.4 seconds to refill from empty. The charge stays with the car when you get out.
 
+A fast head-on hit sends an opponent farther and deals more damage than a glancing hit. Your car loses some speed and keeps moving. The same rule applies in reverse.
+
 A car has **460 HP**. Gunfire, hammer blows and hard crashes can destroy it. Glance off a rock and the car can spin or roll. The harder you hit a solid object head-on, the more speed and health you lose. Everyone still aboard gets thrown clear when the vehicle breaks apart.
 
 Vehicles shift down on steep climbs. Keep **W** held to let it pull uphill. On a bank, **E** checks for safe footing beside the doors and around the bumpers. The driver steps out upright. [A fast, square impact](../Proof/Motors/Wall.mp4) can punch through a timber wall. A glancing blow does less damage. Masonry takes more than one hit. [Watch Kiko drive the same three lines before and after the change](../Proof/Hills/Snowcap/Shoulders.mp4).
+
+A bumper hit pushes an opponent in the direction the car travels, including in reverse. At walking speed it gives a harmless shove. A direct hit in a four-seat Rover at 54 km/h deals about 61 damage and leaves you moving at 46 km/h. At 110 km/h that rises to about 166 damage. Clip someone with the corner and they take less damage. A teammate takes none.
 
 For a fresh **160 HP timber wall**, line up straight and aim for these speeds on the dashboard. The car’s capacity determines impact damage even if you drive alone. Hitting at an angle reduces the speed into the wall. At 70 km/h a Rover does 184 damage head-on but only 89 coming in at 45°.
 
@@ -211,9 +227,9 @@ To make a shortcut, walk up to a wall, aim at a panel and press **V**. A typical
 ### Online
 
 1. Create a [PromptKnight account](https://promptknight.fun/signup) with a unique username, email and a password of at least six characters. You can start immediately. From **Multiplayer**, select **Sign in or create account**. Approve the code that matches your game in the browser. Use a separate account on each machine.
-2. In **Friends**, enter an exact username and press **Add friend**. The other player accepts the request, then accepts a party invitation. A party has one to four members. Solo players can queue for public games too.
+2. In **Friends**, enter an exact username and press **Add friend**. You can also right-click a teammate’s name on the lobby platform or in the party list to send a request. Scroll or search the friends list to invite players. Online friends appear first. **Sent** means the invitation is pending. To remove a friend, open the **…** menu and confirm. A party has one to four members. Solo players can queue for public games too.
 3. Pick a skin. Your party appears together on the lobby platform. Everyone except the leader selects **Ready up**. The leader selects **Find match**. To change a skin after joining the search, cancel or unready first.
-4. Wait for the game to fetch the other players’ skins. A player hosts the Unreal simulation and the service relays the packets. Everyone connects out to the service. The host must stay connected. In 0.8.0, matchmaking admits up to 100 people and fills remaining seats with bots. Parties stay together.
+4. Wait for the game to fetch the other players’ skins. A player hosts the Unreal simulation and the service relays the packets. Everyone connects out to the service. The host must stay connected. Matchmaking admits up to 100 people and fills remaining seats with bots. Parties stay together.
 5. [Pick a drop](#pick-a-drop) and watch your party’s bearings. Friendly fire is off. After elimination you can spectate surviving teammates. Stay through the result to share the party placement. A winning team keeps its trial skins. Check [your stats](https://promptknight.fun/stats) for recorded results.
 
 On Mac, PromptKnight saves a game session token in Keychain after you approve your browser code. Starting with 0.7.5 the game restores it only if macOS can return it silently. If you arrive as a guest, choose **Multiplayer → Sign in or create account** to reconnect. If the keychain stays locked you can still play, then sign in again next time.

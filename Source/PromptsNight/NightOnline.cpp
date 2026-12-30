@@ -28,8 +28,8 @@ FString FNightReply::Error() const
 void UNightOnline::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    // Wire 7 starts at 0.8.0 with a 100-seat roster. Older clients
-    // understand at most eight humans and join a separate queue.
+    // Wire 8 adds fruit, ammo parcels and shared party drops. Wire 7
+    // also admits 100 players, but has its own matchmaking pool.
     // Keep Unreal's full engine and serializer compatibility checks.
     Collection.InitializeDependency<UNightBook>();
     Book=GetGameInstance()->GetSubsystem<UNightBook>();
@@ -44,7 +44,7 @@ void UNightOnline::ExitLobby()
     // This code also runs when the window is closed. No delegates or
     // pending game ticks are needed. The server has a crash fallback.
     auto Request=FHttpModule::Get().CreateRequest();
-    Request->SetURL(Site+TEXT("/v1/party?game=1&launch=")+LaunchId);
+    Request->SetURL(NightRemote::Endpoint(Sandbox)+TEXT("/v1/party?game=1&launch=")+LaunchId);
     Request->SetVerb(TEXT("POST"));
     Request->SetHeader(TEXT("Authorization"),TEXT("Bearer ")+Auth);
     Request->SetHeader(TEXT("Content-Type"),TEXT("application/json"));
@@ -68,10 +68,14 @@ void UNightOnline::Call(const FString& Path,const Json& Body,Done Callback)
 {
     if(!Path.StartsWith(TEXT("/v1/")) || Path.Contains(TEXT(".."))){Callback({});return;}
     auto Request=FHttpModule::Get().CreateRequest();
-    Request->SetURL(Site+Path);
+    Request->SetURL(NightRemote::Endpoint(Sandbox)+Path);
     Request->SetVerb(Body?TEXT("POST"):TEXT("GET"));
     Request->SetHeader(TEXT("Accept"),TEXT("application/json"));
     if(!Auth.IsEmpty())Request->SetHeader(TEXT("Authorization"),TEXT("Bearer ")+Auth);
+    // NewReservation sets MatchId only after validating the full roster.
+    // Older servers ignore the hint and continue sending the complete match.
+    if(Matched() && Path.StartsWith(TEXT("/v1/social?")))
+        Request->SetHeader(TEXT("X-PK-Known-Match"),MatchId);
     if(Body)
     {
         Request->SetHeader(TEXT("Content-Type"),TEXT("application/json"));
@@ -259,8 +263,9 @@ void UNightOnline::Reset(bool Erase)
     ++Serial;
     if(Erase && !Sandbox)NightPass::Erase();
     Auth.Reset();LinkSecret.Reset();LinkCode.Reset();Leader.Reset();Status.Reset();
+    FriendSearch.Reset();LastSearch.Reset();FriendOptions.Reset();PartyContact.Reset();SendingInvite.Reset();
     FriendName.Reset();Party.Reset();Invites.Reset();Friends.Reset();Seats.Reset();
-    Games=Wins=Tags=QueueCount=FreeSeconds=Panel=FriendPage=0;
+    Games=Wins=Tags=QueueCount=FreeSeconds=Panel=FriendOffset=0;
     StatsReady=false;
     WaitingTrials.Reset();Legacy.Reset();ReturningSkin.Reset();IsRematch=false;
     Sketch=nullptr;SketchKey.Reset();SketchPending.Reset();
@@ -402,6 +407,7 @@ void UNightOnline::ReceiveSocial(const Json& Data)
             Entry.Ready=Flag(V,TEXT("ready"));
             Entry.Crowns=int(FMath::Clamp(Num(V,TEXT("crowns")),0.,1.e9));
             Entry.Online=Flag(V,TEXT("online"));
+            Entry.Invited=Flag(V,TEXT("invited"));
             Entry.Skin=Str(V,TEXT("skin"));
             if(FCString::Strcmp(Key,TEXT("party"))==0 && Entry.Id!=Account && !Entry.Skin.IsEmpty())
             {
@@ -451,7 +457,8 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
     const bool System=Action==TEXT("hosting") || Action==TEXT("finish") || Action==TEXT("retire");
     if(!SignedIn() || (Requesting && !System))return;
     if((Action==TEXT("queue") || (Action==TEXT("ready") && Ready)) && !CanPlay())return;
-    ++Snapshot;
+    const int Sequence=++Snapshot;
+    SendingInvite=Action==TEXT("invite")?Name:FString();
     Requesting=true;
     LastError.Reset();
     auto Body=New();
@@ -470,9 +477,13 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
     if(System)Body->SetStringField(TEXT("match"),MatchId);
     const FString Expected=MatchId;
     // Older clients use distinct Unreal replication layouts.
-    Call(TEXT("/v1/party?game=1&wire=7&launch=")+LaunchId,Body,[this,Action,Expected](const FNightReply& R)
+    Call(TEXT("/v1/party?game=1&wire=8&launch=")+LaunchId,Body,[this,Action,Expected,Sequence](const FNightReply& R)
     {
+        // Leaving can send finish while hosting or retire is still in flight.
+        // Only the latest action may unlock the UI or apply a reservation.
+        if(Sequence!=Snapshot)return;
         Requesting=false;
+        SendingInvite.Reset();
         NextSocial=0.;
         if(Action==TEXT("finish") || (Action==TEXT("retire") && Expected!=MatchId))return;
         if(!R.Good())

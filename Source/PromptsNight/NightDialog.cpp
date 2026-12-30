@@ -1,4 +1,5 @@
 #include "NightCanvas.h"
+#include "Misc/App.h"
 #include "NightPilot.h"
 #include "NightOnline.h"
 #include "NightBook.h"
@@ -244,9 +245,8 @@ void FUI::Dialog()
             Disk(754+Fraction*280,Y,Hot(Name)?13.5:10.,Hot(Name)?Lime:Paper);
             Text(Value,1116,Y,20,Paper,Bold,Right);
         };
-        Slider(TEXT("level.volume"),TEXT("Effects"),244,Book.Volume,FString::Printf(TEXT("%.0f%%"),Book.Volume*100.f));
-        Slider(TEXT("level.music"),TEXT("Music"),303,Book.Music,FString::Printf(TEXT("%.0f%%"),Book.Music*100.f));
-        Slider(TEXT("level.mouse"),TEXT("Look sensitivity"),362,(Book.Sensitivity-.15f)/3.85f,FString::Printf(TEXT("%.2f"),Book.Sensitivity));
+        Slider(TEXT("level.volume"),TEXT("Effects"),231,Book.Volume,FString::Printf(TEXT("%.0f%%"),Book.Volume*100.f));
+        Slider(TEXT("level.music"),TEXT("Music"),284,Book.Music,FString::Printf(TEXT("%.0f%%"),Book.Music*100.f));
         auto Switch=[&](const TCHAR* Tag,const TCHAR* Label,double Y,bool On)
         {
             Text(Label,481,Y,22,Paper);
@@ -254,11 +254,14 @@ void FUI::Dialog()
             Box(1032,Y-18,81,36,On?(Hot(Tag)?Paper:Lime):(Hot(Tag)?Hue(0x49557d):Blue),18);
             Disk(1051+(On?43:0),Y,12,On?Night:Soft);
         };
-        Switch(TEXT("invert"),TEXT("Invert vertical look"),427,Book.Invert);
-        Switch(TEXT("shake"),TEXT("Camera kick"),487,Book.Shake);
-        Switch(TEXT("slopes"),TEXT("Follow steep slopes"),547,Book.FollowSlope);
-        Switch(TEXT("hints"),TEXT("Control hints"),607,Book.ShowHints);
-        Rect(479,646,640,1,Tint(Paper,.16));
+        Switch(TEXT("mute.blur"),TEXT("Mute when unfocused"),337,FApp::GetUnfocusedVolumeMultiplier()<=0.f);
+        Rect(479,372,640,1,Tint(Paper,.16));
+        Slider(TEXT("level.mouse"),TEXT("Look sensitivity"),408,(Book.Sensitivity-.15f)/3.85f,FString::Printf(TEXT("%.2f"),Book.Sensitivity));
+        Switch(TEXT("invert"),TEXT("Invert vertical look"),461,Book.Invert);
+        Switch(TEXT("shake"),TEXT("Camera kick"),515,Book.Shake);
+        Switch(TEXT("slopes"),TEXT("Follow steep slopes"),569,Book.FollowSlope);
+        Switch(TEXT("hints"),TEXT("Control hints"),623,Book.ShowHints);
+        Rect(479,658,640,1,Tint(Paper,.16));
         Button(TEXT("back"),TEXT("DONE"),489,690,290,69,true,Check);
         if(!P.HostingOnly)Button(TEXT("leave"),State.Practice?TEXT("End practice"):P.InBattle()?TEXT("Leave match"):State.InRoom()?TEXT("Leave crew"):TEXT("Quit game"),831,690,281,69);
     }
@@ -331,12 +334,13 @@ void FUI::Dialog()
             {TEXT("Alt"),TEXT("Walk")},{TEXT("Q  /  Scroll"),TEXT("Cycle weapons")},
             {TEXT("C  /  Ctrl"),TEXT("Crouch · Slide on a run")},{TEXT("R"),TEXT("Reload")},
             {TEXT("E"),TEXT("Loot · Revive · Enter or exit")},{TEXT("M  /  Tab"),TEXT("Map and waypoint")},
-            {TEXT("X"),TEXT("Equip hammer")},{TEXT("V"),TEXT("Quick strike")},
+            {TEXT("0"),TEXT("Equip hammer")},{TEXT("V"),TEXT("Quick strike")},
+            {TEXT("Z"),TEXT("Drop weapon")},{TEXT("X"),TEXT("Drop spare ammo")},
             {TEXT("F"),TEXT("Use nectar")},{TEXT("Mouse 3"),TEXT("Ping a point for your squad")},
             {TEXT("Esc"),TEXT("Match menu")},{TEXT("Click map"),TEXT("Pick a drop or mark a spot")}};
         for(int J=0;J<UE_ARRAY_COUNT(Rows);++J)
         {
-            const double X=368+J%2*447,Y=251+J/2*46;
+            const double X=368+J%2*447,Y=239+J/2*43;
             Key(Rows[J].Key,X+62.5,Y,125,36);
             Text(Rows[J].Label,X+146,Y,21,Paper,Normal,Left,275);
         }

@@ -491,11 +491,11 @@ void ANightPilot::ClientDeploy_Implementation(const FString& Ticket,const FStrin
     InputMap=false;
     LastSpawn=Time();
     PreviousControls=-1;
-    if(const auto* Own=Signals.Find(Book->PlayerId);Own && !Own->Chosen)
-    {
-        const auto* Seat=State?State->Roster.FindByPredicate([this](const FNightSeat& V){return V.User==Book->PlayerId;}):nullptr;
-        if(!Seat || !Seat->Team){HasMark=false;Signals.Remove(Book->PlayerId);}
-    }
+    // Suggested drops are only for planning. Keep a single explicit
+    // captain's pick visible during descent, never one per passenger.
+    for(auto It=Signals.CreateIterator();It;++It)
+        if(!It.Value().Chosen)It.RemoveCurrent();
+    HasMark=Signals.Contains(Book->PlayerId);
     Flash=HitTime=HurtTime=ShotTime=BreakTime=ResultTime=-10;
     Recoil={};
     KillFlag=KnockFlag=CriticalFlag=false;

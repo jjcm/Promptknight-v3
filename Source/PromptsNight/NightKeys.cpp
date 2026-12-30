@@ -1,4 +1,6 @@
 #include "NightPilot.h"
+#include "Misc/App.h"
+#include "Misc/ConfigCacheIni.h"
 #include "NightDiagnostics.h"
 #include "NightUpdate.h"
 #include "NightMode.h"
@@ -40,7 +42,7 @@ namespace NightKeys
     }
     int Limit(ENightEdit Field)
     {
-        return (Field==ENightEdit::Name || Field==ENightEdit::Friend)?18:(Field==ENightEdit::Address?22:240);
+        return (Field==ENightEdit::Name || Field==ENightEdit::Friend || Field==ENightEdit::FriendSearch)?18:(Field==ENightEdit::Address?22:240);
     }
 }
 
@@ -129,6 +131,10 @@ void ANightPilot::Interact()
         TradePressed=Time();
         ServerTrade(Use.Item,false);
     }
+    else if(Use.Fruit.Id!=INDEX_NONE)
+    {
+        if(!Use.Fruit.Full)ServerAction(NightKeys::Forage,Use.Fruit.Id);
+    }
     else ServerAction(NightKeys::Take,0);
 }
 
@@ -197,7 +203,12 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
             else if(Use.Car)Use.Car->Board(*F);
             else if(Use.Item)F->Pickup(Use.Item);
             break;
+        case NightKeys::Forage:
+            if(Value>=0 && FNightUse(*F).Fruit.Id==Value)FNightFruit::Eat(*F,Value);
+            break;
         case NightKeys::Cycle:F->Cycle(Value);break;
+        case NightKeys::DropGun:
+        case NightKeys::DropAmmo:F->DropHeld(Value,Action==NightKeys::DropAmmo);break;
         case NightKeys::Mallet:F->SelectTool(Value!=0);break;
         case NightKeys::Swing:F->Swing();break;
         case NightKeys::Reload:F->Reload();break;
@@ -368,6 +379,33 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
     if(Params.Event!=IE_Pressed && Params.Event!=IE_Repeat && Params.Event!=IE_DoubleClick)return Super::InputKey(Params);
     bool Repeated=Params.Event==IE_Repeat;
     HeldKeys.Add(K);
+    if(Service && Modal==ENightPopup::None && (Screen==ENightScreen::Play || Screen==ENightScreen::Network))
+    {
+        if(K==EKeys::RightMouseButton && !Repeated)
+        {
+            float MX,MY;
+            if(GetMousePosition(MX,MY))PartyMenuAt(FVector2D(MX,MY));
+            else Service->PartyContact.Reset();
+            return true;
+        }
+        if(K==EKeys::Escape && (!Service->PartyContact.IsEmpty() || !Service->FriendOptions.IsEmpty()))
+        {
+            Service->PartyContact.Reset();
+            Service->FriendOptions.Reset();
+            return true;
+        }
+        if(Screen==ENightScreen::Network && Service->Panel==1)
+        {
+            const int Delta=K==EKeys::MouseScrollUp?-1:K==EKeys::MouseScrollDown?1:
+                            K==EKeys::PageUp?-6:K==EKeys::PageDown?6:0;
+            if(Delta)
+            {
+                Service->FriendOptions.Reset();
+                Service->FriendOffset=FMath::Max(0,Service->FriendOffset+Delta);
+                return true;
+            }
+        }
+    }
     if(Editing!=ENightEdit::None && !K.IsMouseButton())
     {
         bool Ctrl=HeldKeys.Contains(EKeys::LeftCommand) || HeldKeys.Contains(EKeys::RightCommand) ||
@@ -383,6 +421,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
             if(Editing==ENightEdit::Address)Connect(false);
             else if(Editing==ENightEdit::Name)Invoke(TEXT("savename"));
             else if(Editing==ENightEdit::Friend)Invoke(TEXT("net.add"));
+            else if(Editing==ENightEdit::FriendSearch)Edit(ENightEdit::None);
             else Prompt();
         }
         else if(K==EKeys::BackSpace || K==EKeys::Delete)
@@ -528,10 +567,16 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         if(Fighter()->Zipline())return true;
         const bool Passenger=Fighter()->Passenger();
         if((IsValid(Fighter()->Ride) && !Passenger) || Fighter()->Downed)return true;
-        if(Passenger && (K==EKeys::SpaceBar || K==EKeys::X || K==EKeys::Zero || K==EKeys::V ||
+        if(Passenger && (K==EKeys::SpaceBar || K==EKeys::X || K==EKeys::Z || K==EKeys::Zero || K==EKeys::V ||
                          K==EKeys::F || K==EKeys::H))return true;
         if(Digit>=0)SetGun(Digit);
-        if((K==EKeys::X || K==EKeys::Zero) && !Repeated)ServerAction(NightKeys::Mallet,!Fighter()->Mallet);
+        if(K==EKeys::Zero && !Repeated)ServerAction(NightKeys::Mallet,!Fighter()->Mallet);
+        if((K==EKeys::Z || K==EKeys::X) && !Repeated)
+        {
+            auto* F=Fighter();
+            if(!F->UsingTool() && F->Gear.IsValidIndex(F->Gun) && F->Gear[F->Gun].Equipped)
+                ServerAction(K==EKeys::Z?NightKeys::DropGun:NightKeys::DropAmmo,F->Gun+F->Gear[F->Gun].Variant*NightRules::Ammo);
+        }
         if(K==EKeys::V && !Repeated)ServerAction(NightKeys::Swing,0);
         if(Wheel || K==EKeys::Q)
         {
@@ -596,6 +641,7 @@ FString& ANightPilot::InputText()
         case ENightEdit::Address:return JoinIP;
         case ENightEdit::Name:return AliasEdit;
         case ENightEdit::Friend:return Service->FriendName;
+        case ENightEdit::FriendSearch:return Service->FriendSearch;
         default:return Draft;
     }
 }
@@ -692,6 +738,15 @@ void ANightPilot::Focus()
     }
     LastMouse=At;
 }
+void ANightPilot::PartyMenuAt(FVector2D Point)
+{
+    if(!Service)return;
+    auto* H=Cast<ANightHUD>(GetHUD());
+    const FString Hit=H?H->Target(Point):FString();
+    if(Hit.StartsWith(TEXT("net.person.")) || Hit.StartsWith(TEXT("net.row.")))Invoke(Hit);
+    else Service->PartyContact.Reset();
+}
+
 bool ANightPilot::Pointer(bool Pressed)
 {
     if(!Pressed)
@@ -730,7 +785,7 @@ bool ANightPilot::PointerPress(bool MarkOnly)
         if(NightRules::CanMark(Spot))Signal(Spot);
         return true;
     }
-    if(Key!=TEXT("text") && Key!=TEXT("namebox") && Key!=TEXT("address") && Key!=TEXT("net.friend"))Edit(ENightEdit::None);
+    if(Key!=TEXT("text") && Key!=TEXT("namebox") && Key!=TEXT("address") && Key!=TEXT("net.friend") && Key!=TEXT("net.search"))Edit(ENightEdit::None);
     if(Key.IsEmpty())return false;
     Invoke(Key);
     return true;
@@ -771,6 +826,7 @@ void ANightPilot::Menu(ENightScreen Next)
 {
     if(Next==ENightScreen::Studio && !CanUseMotionLab())return;
     if(Screen==ENightScreen::Field && Screen!=Next)Blur();
+    if(Service){Service->PartyContact.Reset();Service->FriendOptions.Reset();}
     Screen=Next;
     InputMap=TabMap=false;
     Popup(ENightPopup::None);
@@ -1090,6 +1146,13 @@ void ANightPilot::Invoke(FString Tag)
         Book->Write();
         RosterChanged();
         Popup(ENightPopup::None);
+    }
+    else if(Tag==TEXT("mute.blur"))
+    {
+        // The engine applies this on the next platform focus change.
+        // Keep this machine setting independent of account and mixer gains.
+        FApp::SetUnfocusedVolumeMultiplier(FApp::GetUnfocusedVolumeMultiplier()>0.f?0.f:1.f);
+        GConfig->Flush(false,GEngineIni);
     }
     else if(Tag==TEXT("invert"))Book->Invert=!Book->Invert;
     else if(Tag==TEXT("shake"))Book->Shake=!Book->Shake;

@@ -25,6 +25,25 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.8.1 update
+
+Update the whole party in **Play**. This release moves matchmaking to [protocol 8](Online.md#multiplayer-compatibility). Fast cars launch an opponent and keep most of their momentum. Use **Z** to hand off your current weapon or **X** to share up to a magazine of spare ammo. **0** selects the hammer. See [controls and combat](Play.md).
+
+| Installed version | Mac patch | Linux patch | Windows patch |
+| --- | ---: | ---: | ---: |
+| 0.7.3 | 72.25 MB | 53.97 MB | — |
+| 0.7.4 | 71.77 MB | 53.68 MB | — |
+| 0.7.5 | 70.64 MB | 54.17 MB | — |
+| 0.7.6 | 71.50 MB | 53.90 MB | 52.74 MB |
+| 0.7.7 | 53.53 MB | 41.44 MB | 41.15 MB |
+| 0.7.8 | 53.34 MB | 40.69 MB | 39.91 MB |
+| 0.7.9 | 26.61 MB | 19.64 MB | 20.37 MB |
+| 0.8.0 | 25.39 MB | 18.31 MB | 18.81 MB |
+
+Players on 0.7.0 through 0.7.2 can take the intermediate update offered in Play and check again after restarting. Look for **0.8.1** in the bottom-right corner of the lobby.
+
+[All 21 patches](../Proof/Validation/Online/Updates081.json) passed public download and rollback checks. Each full download also passed checksum and range-resume checks. Archived 0.7.3 and 0.8.0 updaters on Mac and Linux reached the lobby over the public update path. On Windows the five archived launchers used [signed patches from a local cache under Wine](../Proof/Validation/Online/Windows081.json). These checks leave native Windows hardware untested.
+
 ## Public 0.8.0 update
 
 **Update everyone in your party before queuing.** [Multiplayer protocol 7](Online.md#multiplayer-compatibility) supports matches with 100 fighters and parties of up to four. Open your profile by clicking your name to see your stats and owned skins. Try the [new firing rhythm and reticles](Combat.md) on the island. Look for the new nursery at Orchid, the snow shelves under the rail viaduct and the shaded market in Saffron Dunes.

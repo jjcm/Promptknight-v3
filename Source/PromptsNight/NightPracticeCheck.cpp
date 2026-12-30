@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 
 void NightFieldTrips(ANightPilot& Pilot,ANightFighter& Hero,TFunctionRef<void(const TCHAR*)> Capture);
+void NightOrchardChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,TFunctionRef<void(const TCHAR*)> Capture);
 void NightArsenalChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,TFunctionRef<void(const TCHAR*)> Capture);
 
 void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
@@ -60,6 +61,11 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
     {
         if(State->Phase!=ENightPhase::Countdown && Hero && Hero->Armed() && !Hero->Gliding && State->Elapsed()>.76f)
             GetWorld()->GetSubsystem<UNightSound>()->AudioProof(*Hero);
+        return;
+    }
+    if(TestStep==2 && FParse::Param(FCommandLine::Get(),TEXT("NightHarvest")))
+    {
+        if(Hero && Hero->Armed() && State->Elapsed()>.76f)NightOrchardChecks(*this,*Mode,*Hero,Capture);
         return;
     }
     if(TestStep==2 && FParse::Param(FCommandLine::Get(),TEXT("NightArsenal")))

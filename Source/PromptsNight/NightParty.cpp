@@ -24,7 +24,7 @@ bool UNightOnline::Handle(const FString& Tag)
     };
     if(Tag==TEXT("net.signin") && !SignedIn()){PanelOf(0);Link();}
     else if(Tag==TEXT("net.party")){PanelOf(0);Refresh();}
-    else if(Tag==TEXT("net.friends")){PanelOf(1);FriendPage=0;}
+    else if(Tag==TEXT("net.friends")){PanelOf(1);FriendOffset=0;FriendSearch.Reset();LastSearch.Reset();}
     else if(Tag==TEXT("net.lan") && !Locked())PanelOf(2);
     else if(Tag==TEXT("net.jobs")){PanelOf(3);Refresh();}
     else if(Tag==TEXT("net.link"))Link();
@@ -43,8 +43,11 @@ bool UNightOnline::Handle(const FString& Tag)
         P->Edit(ENightEdit::None);
         FriendAction(TEXT("add"),FriendName);
     }
-    else if(Tag==TEXT("net.prev"))FriendPage=FMath::Max(FriendPage-1,0);
-    else if(Tag==TEXT("net.next"))++FriendPage;
+    else if(Tag==TEXT("net.search"))P->Edit(ENightEdit::FriendSearch);
+    else if(Tag==TEXT("net.clearsearch")){FriendSearch.Reset();P->Edit(ENightEdit::FriendSearch);}
+    else if(Tag==TEXT("net.prev")){FriendOptions.Reset();FriendOffset=FMath::Max(FriendOffset-6,0);}
+    else if(Tag==TEXT("net.next")){FriendOptions.Reset();FriendOffset+=6;}
+    else if(Tag==TEXT("net.dismiss")){PartyContact.Reset();FriendOptions.Reset();}
     else if(Tag==TEXT("net.queue"))
     {
         if(Queued)PartyAction(TEXT("cancel"));
@@ -60,12 +63,39 @@ bool UNightOnline::Handle(const FString& Tag)
     {
         TArray<FString> Parts;
         Tag.ParseIntoArray(Parts,TEXT("."));
+        if(Parts.Num()==3)
+        {
+            const FString& Id=Parts[2];
+            const auto* Member=Party.FindByPredicate([&](const auto& V){return V.Id==Id && V.Id!=Account;});
+            const auto* Friend=Friends.FindByPredicate([&](const auto& V){return V.Id==Id;});
+            if((Parts[1]==TEXT("person") || Parts[1]==TEXT("row")) && Member)
+            {
+                PartyContact=Id;
+                ContactInList=Parts[1]==TEXT("row");
+                FriendOptions.Reset();
+            }
+            else if(Parts[1]==TEXT("befriend") && Member && PartyContact==Id)
+            {
+                PartyContact.Reset();
+                if(!Friend)FriendAction(TEXT("add"),Member->Name);
+                else if(Friend->Relation==TEXT("received"))FriendAction(TEXT("accept"),Member->Name);
+            }
+            else if(Friend && Friend->Relation==TEXT("friend") && !Member)
+            {
+                if(Parts[1]==TEXT("options"))FriendOptions=Id;
+                else if(Parts[1]==TEXT("unfriend") && FriendOptions==Id)
+                {
+                    FriendOptions.Reset();
+                    FriendAction(TEXT("remove"),Friend->Name);
+                }
+            }
+        }
         if(Parts.Num()==4)
         {
             // Bind buttons to names rather than list indices. A refresh
             // between hover and click cannot address a different person.
             if(Parts[1]==TEXT("party"))PartyAction(Parts[2],Parts[3]);
-            if(Parts[1]==TEXT("contact"))FriendAction(Parts[2],Parts[3]);
+            if(Parts[1]==TEXT("contact") && Parts[2]!=TEXT("remove"))FriendAction(Parts[2],Parts[3]);
         }
     }
     return true;
@@ -160,6 +190,7 @@ void FUI::Social()
             const FString Skin=Own?Book.Selected:Member->Skin;
             if(!Skin.IsEmpty() && Net.HasSyncedSkin(Skin))Portrait(Skin,X+13,Y-21,42);
             else Sign(Player,X+35,Y,26,Sea);
+            if(!Own)Tap(TEXT("net.row.")+Member->Id,X+8,Y-28,311,56);
             Text(Member->Name+(Own?TEXT("   (you)"):TEXT("")),X+75,Y,22,Own?Lime:Paper,Bold,Left,245.);
             const bool CanKick=Net.Captain() && !Own && !Net.Queued;
             if(Leader)Sign(Crown,End-128,Y,23,Sun);
@@ -186,12 +217,19 @@ void FUI::Social()
         Button(TEXT("net.queue"),Entry,X,690,W,75,true,Net.Queued?Close:Arrow,!Net.Requesting && (Net.Queued || Ready || Net.CanPlay()));
         Button(TEXT("net.lan"),TEXT("Local network"),X,804,271,50,false,Network,!Net.Locked());
         Button(TEXT("net.logout"),TEXT("Sign out"),X+291,804,267,50,false,Back,!Net.InParty() && !Net.Locked());
-        Text(FString::Printf(TEXT("%d %s     /     %d %s     /     %d %s"),Net.Games,Net.Games==1?TEXT("GAME"):TEXT("GAMES"),
-             Net.Wins,Net.Wins==1?TEXT("WIN"):TEXT("WINS"),Net.Tags,Net.Tags==1?TEXT("ELIMINATION"):TEXT("ELIMINATIONS")),
+        // Account totals and global history belong to different screens.
+        // Resolve on each draw so cycling does not wait for a network refresh.
+        const auto* Skin=Book.Find(Book.Selected);
+        const int Plays=Skin?Skin->Record.Plays:0;
+        const int Wins=Skin?Skin->Victories:0;
+        const int Kills=Skin?Skin->Record.Tags:0;
+        Text(FString::Printf(TEXT("%d %s     /     %d %s     /     %d %s"),
+             Plays,Plays==1?TEXT("GAME"):TEXT("GAMES"),Wins,Wins==1?TEXT("WIN"):TEXT("WINS"),
+             Kills,Kills==1?TEXT("ELIMINATION"):TEXT("ELIMINATIONS")),
              1075,789,23,Sea,Tall,Center,618,2);
     }
-    PartyNames();
     Tap(TEXT("rotate"),707,129,821,548);
+    PartyNames();
     Text(P.SkinName().ToUpper(),1075,722,54,Paper,Tall,Center,531,2.5);
     if(!Net.Locked())
     {
@@ -200,57 +238,136 @@ void FUI::Social()
     }
 }
 
+void FUI::PartyContext()
+{
+    auto& Net=*P.Service;
+    const auto* Person=Net.Party.FindByPredicate([&](const auto& V){return V.Id==Net.PartyContact;});
+    const FString Label=(Net.ContactInList?TEXT("net.row."):TEXT("net.person."))+Net.PartyContact;
+    const auto* Anchor=H.Buttons.FindByPredicate([&](const auto& B){return B.Name==Label;});
+    if(!Person || Person->Id==Net.Account || !Anchor){Net.PartyContact.Reset();return;}
+    // Use the current label's position, even if someone joined or left.
+    const double X=FMath::Clamp(((Anchor->Lo.X+Anchor->Hi.X)*.5-Base.X)/S-133.,L+12.,R-278.);
+    const double Y=FMath::Max(Y0+20.,(Anchor->Lo.Y-Base.Y)/S-123.);
+    const auto* Friend=Net.Friends.FindByPredicate([&](const auto& V){return V.Id==Person->Id;});
+    const bool Here=Friend && Friend->Relation==TEXT("friend");
+    const bool Sent=Friend && Friend->Relation==TEXT("sent");
+    const bool From=Friend && Friend->Relation==TEXT("received");
+    Tap(TEXT("net.dismiss"),L,Y0,R-L,Y1-Y0);
+    Box(X,Y+5,266,114,Tint(Night,.58),14);
+    Box(X,Y,266,114,Hue(0x151f3b),14);
+    Text(Person->Name,X+18,Y+28,21,Paper,Bold,Left,229);
+    Button(TEXT("net.befriend.")+Person->Id,Here?TEXT("Friends"):Sent?TEXT("Request sent"):
+           From?TEXT("Accept request"):TEXT("Add friend"),X+15,Y+52,236,44,false,Here||From?Check:Sent?Clock:Plus,
+           !Sent && !Here && !Net.Requesting);
+}
+
 void FUI::Contacts()
 {
     auto& Net=*P.Service;
     const double X=78.,W=647.,End=X+W;
-    Text(TEXT("FRIENDS"),X,159,62,Paper,Tall);
-    Button(TEXT("net.party"),TEXT("My party"),End-183,130,183,52,false,Back);
-    Field(TEXT("net.friend"),Net.FriendName,TEXT("Enter a username"),X,232,443,58,P.Editing==ENightEdit::Friend);
-    Button(TEXT("net.add"),TEXT("ADD FRIEND"),X+460,232,187,58,true,Plus,!Net.Requesting && Net.FriendName.Len()>=3);
-    TArray<FNightAccountMember> List=Net.Invites;
-    for(const TCHAR* StateName:{TEXT("received"),TEXT("friend"),TEXT("sent")})
-        for(const auto& Friend:Net.Friends)if(Friend.Relation==StateName)List.Add(Friend);
-    const int Pages=FMath::Max(1,(List.Num()+5)/6);
-    Net.FriendPage=FMath::Clamp(Net.FriendPage,0,Pages-1);
-    Text(Net.LastError.IsEmpty()?TEXT("INVITATIONS & FRIENDS"):Net.LastError,X,344,22,
-         Net.LastError.IsEmpty()?Sea:Red,Net.LastError.IsEmpty()?Tall:Bold,Left,W);
+    Text(TEXT("FRIENDS"),X,154,62,Paper,Tall);
+    Button(TEXT("net.party"),TEXT("My party"),End-183,125,183,52,false,Back);
+    Field(TEXT("net.friend"),Net.FriendName,TEXT("Enter a username"),X,211,443,55,P.Editing==ENightEdit::Friend);
+    Button(TEXT("net.add"),TEXT("ADD FRIEND"),X+460,211,187,55,true,Plus,!Net.Requesting && Net.FriendName.Len()>=3);
+    const FString Search=Net.FriendSearch.TrimStartAndEnd();
+    if(Net.LastSearch!=Search)
+    {
+        Net.LastSearch=Search;
+        Net.FriendOffset=0;
+        Net.FriendOptions.Reset();
+    }
+    Field(TEXT("net.search"),Net.FriendSearch,TEXT("Search friends and invitations"),X,288,Search.IsEmpty()?W:W-93.,49,
+          P.Editing==ENightEdit::FriendSearch);
+    if(!Search.IsEmpty())Button(TEXT("net.clearsearch"),TEXT("Clear"),End-80,289,80,45);
+    TArray<FNightAccountMember> List;
+    auto Append=[&](const FNightAccountMember& V)
+    {
+        if(Search.IsEmpty() || V.Name.Contains(Search,ESearchCase::IgnoreCase))List.Add(V);
+    };
+    for(const auto& V:Net.Invites)Append(V);
+    for(const auto& V:Net.Friends)Append(V);
+    auto Rank=[](const auto& V)
+    {
+        if(V.Relation.IsEmpty())return 0;
+        if(V.Relation==TEXT("friend"))return V.Online?1:3;
+        return V.Relation==TEXT("received")?2:4;
+    };
+    List.Sort([&](const auto& A,const auto& B)
+    {
+        int First=Rank(A),Second=Rank(B);
+        return First==Second?A.Name.Compare(B.Name,ESearchCase::IgnoreCase)<0:First<Second;
+    });
+    constexpr int Rows=6;
+    const int MaxOffset=FMath::Max(0,List.Num()-Rows);
+    Net.FriendOffset=FMath::Clamp(Net.FriendOffset,0,MaxOffset);
+    if(!Net.LastError.IsEmpty())Text(Net.LastError,X,361,19,Red,Bold,Left,W);
     if(List.IsEmpty())
     {
-        Box(X,386,W,155,Tint(Night,.79),14);
-        Sign(People,X+49,464,37,Lime);
-        Text(TEXT("Ready to squad up?"),X+94,443,25,Paper,Bold,Left,W-116);
-        Text(TEXT("Add a friend by their unique username."),X+94,482,21,Soft,Normal,Left,W-116);
+        Box(X,383,W,121,Tint(Night,.79),14);
+        Sign(People,X+49,443,37,Lime);
+        Text(Search.IsEmpty()?TEXT("Ready to squad up?"):TEXT("No matches"),X+94,425,25,Paper,Bold,Left,W-116);
+        Text(Search.IsEmpty()?TEXT("Add a friend by their unique username."):TEXT("Try a different name."),
+             X+94,462,21,Soft,Normal,Left,W-116);
     }
-    for(int K=0;K<6;++K)
+    for(int K=0;K<Rows;++K)
     {
-        int I=Net.FriendPage*6+K;
+        int I=Net.FriendOffset+K;
         if(!List.IsValidIndex(I))break;
         const auto& V=List[I];
         const bool Invite=V.Relation.IsEmpty(),Sent=V.Relation==TEXT("sent"),From=V.Relation==TEXT("received");
         const bool Here=Net.Party.ContainsByPredicate([&](const auto& Member){return V.Id==Member.Id;});
-        const double Y=405.+K*71.;
+        const double Y=409.+K*71.;
         Box(X,Y-31,W,62,Tint(Night,.85),11);
         const C Tone=Invite?Sun:From?Sea:V.Online?Lime:Soft;
         Disk(X+26,Y,5.,Tone);
-        Text(V.Name,X+51,Y-10,21,Paper,Bold,Left,284);
-        Text(Invite?TEXT("Party invitation"):From?TEXT("Friend request"):Sent?TEXT("Request sent"):
-             Here?TEXT("In party"):V.Online?TEXT("Online"):TEXT("Offline"),X+51,Y+13,17,Tone,Normal);
+        const bool Friend=V.Relation==TEXT("friend");
+        const bool Removing=Friend && !Here && Net.FriendOptions==V.Id;
+        Text(V.Name,X+51,Y-10,21,Paper,Bold,Left,269);
+        Text(Removing?TEXT("Remove this friend?"):Invite?TEXT("Party invitation"):From?TEXT("Friend request"):Sent?TEXT("Request sent"):
+             Here?TEXT("In party"):V.Online?TEXT("Online"):TEXT("Offline"),X+51,Y+13,17,Removing?Red:Tone,Normal);
         const FString Prefix=Invite?TEXT("net.party."):TEXT("net.contact.");
-        if(!Sent && (Invite || From || !Here))
+        if(Removing)
         {
-            const bool Enabled=Invite?!Net.InParty():From || (Net.Captain() && !Net.Queued && Net.Party.Num()<4);
-            const FString Action=(From || Invite)?Prefix+TEXT("accept."):FString(TEXT("net.party.invite."));
-            Button(Action+V.Name,Invite?TEXT("Join party"):From?TEXT("Accept"):TEXT("Invite"),End-222,Y-22,149,43,false,
-                   Invite || From?Check:Plus,Enabled && !Net.Requesting);
+            Button(TEXT("net.dismiss"),TEXT("Keep"),End-286,Y-22,89,42);
+            Button(TEXT("net.unfriend.")+V.Id,TEXT("Remove friend"),End-183,Y-22,165,42,false,-1,!Net.Requesting);
         }
-        if(!Here || Invite)Small(Prefix+(From || Invite || Sent?TEXT("decline."):TEXT("remove."))+V.Name,Close,End-36,Y,42);
+        else if(Invite || From)
+        {
+            Button(Prefix+TEXT("accept.")+V.Name,Invite?TEXT("Join party"):TEXT("Accept"),End-301,Y-22,149,43,false,
+                   Check,!Net.Requesting && (!Invite || !Net.InParty()));
+            Button(Prefix+TEXT("decline.")+V.Name,TEXT("Decline"),End-140,Y-22,122,43,false,-1,!Net.Requesting);
+        }
+        else if(Sent)
+        {
+            Button(Prefix+TEXT("decline.")+V.Name,TEXT("Cancel request"),End-197,Y-22,179,43,false,-1,!Net.Requesting);
+        }
+        else if(Friend && !Here)
+        {
+            if(V.Invited || Net.SendingInvite==V.Name)
+            {
+                Cut(End-225,Y-22,149,43,Hue(0x203955),6,7);
+                Text(TEXT("Sent"),End-163,Y,18,Sea,Bold,Center);
+                const double A=T*1.05;
+                Arc(End-113,Y,8,Tint(Sea,.23),0,1,2.5);
+                Arc(End-113,Y,8,Sea,A,A+.61,2.5);
+            }
+            else Button(TEXT("net.party.invite.")+V.Name,TEXT("Invite"),End-225,Y-22,149,43,false,Plus,
+                        !Net.Requesting && Net.Captain() && !Net.Queued && Net.Party.Num()<4);
+            const FString More=TEXT("net.options.")+V.Id;
+            Tap(More,End-62,Y-22,46,44);
+            Box(End-62,Y-22,46,44,Hot(More)?Hue(0x3e538f):Tint(Night,.75),10);
+            for(int D=-1;D<=1;++D)Disk(End-39+D*8,Y,2.3,Paper);
+        }
     }
-    if(Pages>1)
+    if(MaxOffset)
     {
-        Text(FString::Printf(TEXT("%d / %d"),Net.FriendPage+1,Pages),X+W*.5,833,22,Paper,Bold,Center);
-        if(Net.FriendPage>0)Small(TEXT("net.prev"),Prev,X+W*.5-81,833,42);
-        if(Net.FriendPage+1<Pages)Small(TEXT("net.next"),Next,X+W*.5+81,833,42);
+        const int Start=Net.FriendOffset;
+        Box(End+8,379,5,415,Tint(Night,.55),2);
+        const double Thumb=FMath::Max(29.,415.*Rows/List.Num());
+        Box(End+8,379+(415-Thumb)*Start/MaxOffset,5,Thumb,Sea,2);
+        Text(FString::Printf(TEXT("%d – %d   /   %d"),Start+1,Start+Rows,List.Num()),X+W*.5,841,21,Paper,Bold,Center);
+        if(Start>0)Small(TEXT("net.prev"),Prev,X+W*.5-117,841,42);
+        if(Start<MaxOffset)Small(TEXT("net.next"),Next,X+W*.5+117,841,42);
     }
 }
 void FUI::JobPanel()

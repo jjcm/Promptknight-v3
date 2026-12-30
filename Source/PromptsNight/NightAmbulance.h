@@ -31,6 +31,7 @@ public:
     void Stop(bool Success);
     void Pulse(ANightFighter& F,uint16 Ticket,bool Commit);
     float Wait() const;
+    static float Charge(float SecondsLeft){return FMath::Clamp(1.f-SecondsLeft/Recharge,0.f,1.f);}
     float Progress() const;
     bool Active() const {return Since>=0;}
     UPROPERTY(Replicated) TObjectPtr<ANightFighter> Medic;

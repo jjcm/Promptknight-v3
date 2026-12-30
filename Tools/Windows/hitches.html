@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PromptKnight · Frame check</title>
+<style>
+:root {color-scheme:dark; font:17px/1.5 system-ui; background:#101924; color:#c2d1dd}
+body {max-width:56rem; margin:6vh auto; padding:0 5vw}
+h1,h2,strong {color:#fff; line-height:1.15}
+h1 {font-size:clamp(2.4rem,6vw,4.6rem); letter-spacing:-.045em; margin:.22em 0}
+h2 {font-size:1.35rem; margin:1.6em 0 .6em}
+p {max-width:45rem}
+small {color:#7ae8ce; font-weight:700; letter-spacing:.13em}
+button,select {font:inherit; font-weight:600; padding:.55em 1em; background:#223649; color:#fff; border-radius:.5em; border:0; cursor:pointer; margin:0 .3em .4em 0}
+button:hover,select:hover {background:#33516d}
+#open {background:#7ae8ce; color:#101924}
+#open:hover {background:#aeffed}
+#message {color:#ffd38a}
+textarea {box-sizing:border-box; width:100%; background:#0a111a; color:#e4eff9; border:1px solid #304355; border-radius:.6rem; padding:1rem; font:15px/1.65 monospace; resize:vertical}
+</style>
+<small>PROMPTKNIGHT &nbsp; / &nbsp; LOCAL PLAYTEST</small>
+<h1>When did it hitch?</h1>
+<p>After playing a match, open <strong>Settings → Show logs</strong>. Choose <strong>PromptKnight-Crash.log</strong> here. It includes normal play from version 0.7.9 onward. The log stays in this tab.</p>
+<input hidden type="file" id="log" accept=".log,.txt">
+<button id="open">Choose game log</button>
+<button id="clear" hidden>Clear</button>
+<p role="status" id="message"></p>
+<section id="results" hidden>
+<label>Launch <select id="launch"></select></label>
+<h2>Timing summary</h2>
+<textarea id="report" readonly rows="17" aria-label="Anonymous timing summary"></textarea>
+<button id="select">Select summary</button> Press Ctrl+C to copy just the summary.
+<p>One peak per period, ranked by duration. Each period covers roughly 15 seconds or less. “Frequent” means more than 5% of frames exceeded 50 ms in a sample of at least 20 frames. The player snapshot is the last observation before the peak frame started. A 30 FPS cap can put every frame above 25 ms. Percentiles round up to the next 0.25 ms.</p>
+</section>
+<h2>Repeat the same route</h2>
+<p>Keep the resolution, frame limit and display mode fixed. Compare the first drop to a repeat after relaunching. For a window-switch test, try the same route again and note when you Alt+Tab. Leave caches intact.</p>
+<p>Lobby time is excluded. A crash can cut off the last period. These timings include waits and time away. They cannot identify a driver, shader compilation, focus changes or a network stall. No raw log lines, dates or process IDs appear in the summary.</p>
+<script id="reader">
+'use strict'
+// NightDiagnostics.cpp writes UTF-8, one process per session. A rotated file
+// can start mid-session. Restrict all displayed words to known enums.
+const prefix = /^(20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z) \+(\d{1,10}\.\d\d)s pid=([1-9]\d{0,9}) (.+)$/
+const header = /^=== PromptKnight \d{1,4}\.\d{1,4}\.\d{1,4} (?:Mac|Windows|Linux|Win64) (?:Development|Shipping) image=0x[\da-fA-F]+ ===$/
+const state = /^phase=(lobby|room|countdown|drop|battle|results) screen=\w+ panel=\d+ net=(guest|host|server|solo) player=(none|finished|downed|riding|gliding|on-foot) alive=\d+\/\d+ crew=\d+$/
+const pacing = /^pacing (countdown|drop|battle) n=(\d+) from=(\d+\.\d{4}) to=(\d+\.\d{4}) ms=(\d+\.\d{3}) p95=(>250|\d+\.\d\d) p99=(>250|\d+\.\d\d) peak=(\d+\.\d{3}) at=(\d+\.\d{4}) over25=(\d+) over50=(\d+) over100=(\d+)$/
+
+function period(match, age, session) {
+  const [n,start,end,ms,p95,p99,peak,at,over25,over50,over100] =
+    match.slice(2).map(x => x === '>250' ? Infinity : Number(x))
+  // Timestamps round to 0.1 ms, frame intervals to 1 us, line ages to 10 ms.
+  const begin = at - peak/1000
+  if (!(n >= 1 && n <= 1e7 && start < end && end <= age+.006 &&
+      start >= (session.rows.at(-1)?.end ?? 0) && begin >= start-.00011 && at <= end &&
+      ms >= peak && peak > 0 && ms <= n*peak+.001 && ms <= (end-start)*1000+.11+.0005*n &&
+      p95 > 0 && p95 <= p99 && (p99 === Infinity ? peak > 250 : p99 <= 250 && p99 < peak+.25001) &&
+      over100 <= over50 && over50 <= over25 && over25 <= n &&
+      (peak>25) === (over25>0) && (peak>50) === (over50>0) && (peak>100) === (over100>0))) return
+  // Never use a state change during or after the stall as its starting state.
+  const snapshot = session.states.findLast(s => s.age-.0051 <= begin)
+  const context = snapshot && snapshot.age+.0051 <= begin && snapshot.phase === match[1] && begin-snapshot.age <= 15.01
+    ? snapshot.net+' / '+snapshot.player : 'snapshot unavailable'
+  return {phase:match[1],n,start,end,ms,p95,p99,peak,at,over25,over50,over100,context}
+}
+
+function launches(text) {
+  const sessions = [], current = new Map()
+  for (const line of text.split(/\r?\n/)) {
+    if (line.length > 512) continue
+    const m = prefix.exec(line)
+    if (!m) continue
+    const [,stamp,elapsed,id,body] = m, age = Number(elapsed), boot = Date.parse(stamp)-age*1000
+    if (!Number.isFinite(boot)) continue
+    const start = header.test(body), snapshot = state.exec(body), sample = pacing.exec(body)
+    if (body === '=== clean exit ===') { current.delete(id); continue }
+    if (!start && !snapshot && !sample) continue
+    let session = current.get(id)
+    if (start || !session || Math.abs(session.boot-boot)>1000) {
+      session = {boot,states:[],rows:[]}
+      current.set(id,session)
+      sessions.push(session)
+    }
+    if (snapshot) session.states.push({age,phase:snapshot[1],net:snapshot[2],player:snapshot[3]})
+    if (sample) {
+      const row = period(sample,age,session)
+      if (row) {
+        session.rows.push(row)
+        // Only a recent snapshot can apply to the next period.
+        session.states = session.states.slice(-1)
+      }
+    }
+  }
+  return sessions.map(s=>s.rows).filter(rows=>rows.length).reverse()
+}
+
+function summary(rows) {
+  const out = ['PromptKnight | recorded game frames','']
+  for (const phase of ['countdown','drop','battle']) {
+    const group = rows.filter(r=>r.phase===phase)
+    if (!group.length) continue
+    const sum = key => group.reduce((v,r)=>v+r[key],0)
+    out.push(phase+' | '+sum('n')+' frames | '+(1000*sum('n')/sum('ms')).toFixed(1)+' FPS')
+    out.push('  >25 ms '+sum('over25')+'   >50 ms '+sum('over50')+'   >100 ms '+sum('over100'))
+  }
+  const ranked = [...rows].sort((a,b)=>b.peak-a.peak).slice(0,5)
+  const bound = n => (n===Infinity ? '>250' : n.toFixed(2))+' ms'
+  out.push('', 'Slowest periods | '+ranked.length+' of '+rows.length+' | times since launch')
+  for (const r of ranked) {
+    const pattern = r.over50===0 ? 'no frames over 50 ms' :
+      r.over50===1 ? 'one frame over 50 ms' :
+      (r.n>=20 && r.over50>r.n*.05 ? 'frequent' : 'repeated')+' | '+r.over50+' frames over 50 ms'
+    out.push('', r.phase+' +'+r.start.toFixed(2)+' to +'+r.end.toFixed(2)+' s | '+pattern,
+      '  '+r.peak.toFixed(3)+' ms ending +'+r.at.toFixed(4)+' s | '+r.context,
+      '  p95 '+bound(r.p95)+' | p99 '+bound(r.p99)+' | '+r.n+' frames')
+  }
+  return out.join('\n')
+}
+</script>
+<script>
+const el = id => document.getElementById(id)
+const input = el('log'), launch = el('launch'), report = el('report')
+let data = [], revision = 0
+function reset() {
+  revision++
+  data = []
+  launch.replaceChildren()
+  report.value = el('message').textContent = ''
+  el('clear').hidden = el('results').hidden = true
+}
+el('open').onclick = () => input.click()
+el('clear').onclick = () => {reset(); el('open').focus()}
+el('select').onclick = () => {report.focus(); report.select()}
+launch.onchange = () => {report.value = summary(data[launch.selectedIndex])}
+input.onchange = async () => {
+  const file = input.files[0]
+  input.value = ''
+  if (!file) return
+  reset()
+  const ticket = revision
+  if (file.size > 4*1024*1024) {
+    el('message').textContent = 'Choose one game log up to 4 MB.'
+    return
+  }
+  try {
+    const text = await file.text()
+    if (ticket !== revision) return
+    data = launches(text)
+    if (!data.length) {
+      el('message').textContent = 'No complete timing periods found. Try a log from a completed match.'
+      return
+    }
+    data.forEach((rows,i)=>launch.add(new Option((i ? i+' earlier' : 'Latest with timings')+' · '+rows.length+(rows.length===1?' period':' periods'))))
+    launch.onchange()
+    el('clear').hidden = el('results').hidden = false
+    el('message').textContent = 'Loaded '+data.length+' launch'+(data.length===1?'':'es')+' with timing data.'
+  } catch {
+    if (ticket === revision) el('message').textContent = 'Could not read this game log.'
+  }
+}
+</script>
+</html>

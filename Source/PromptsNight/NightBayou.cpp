@@ -47,6 +47,7 @@ const Paint Timbers[]={Paint(0x8f7567,.84f),Paint(0x836c66,.82f),Paint(0x9f8672,
 const Paint Stones[]={Paint(0x8aa394,.88f),Paint(0x778f84,.88f),Paint(0x9db5a3,.87f),Paint(0x6b837a,.9f),Paint(0x93a88e,.88f)};
 const Paint Tar(0x5f4e5a,.8f),Hulk(0x826b65,.82f),Drift(0x98826f,.82f),Bleach(0xc6af92,.8f);
 const Paint Mortar(0x62766d,.92f),Wet(0x577269,.72f),Weed(0x719c60,.92f);
+const Paint Silt(0x254454,.51f),Wrack(0x307462,.79f),NewGrowth(0xb5cf69,.91f);
 const Paint Tide(0x2ba39d,.5f,.06f),TidePale(0x8adcc9,.55f),Verdigris(0x57ad9a,.5f,.3f);
 const Paint Rust(0xad6542,.7f,.2f),Brass(0xe5ad55,.34f,.5f,.14f),Bone(0xf1e4c4,.7f),Rope(0xcbab7e,.92f);
 // Red paint at the finish of a brick would be laid in courses, on a shield or on a sail.
@@ -1145,6 +1146,31 @@ struct FBayou
             Rows.Add(FHoop{J%2?R+3.6:R+(J%(2*Turns)?.9:-1.),Z+3.2*J,Shade(Rope,J%2?.08:-.36)});
         Spun(Id,Foot,Rows,Steps,-1.);
     }
+    // One continuous skin from the buried end to the dry lathe. The dark wash
+    // climbs highest in the flutes. A rolled hem of weed hangs over the stain.
+    void TideFoot(int Id,V Foot,double Dry,double R,int Seed)
+    {
+        const int Key=Seed*53+int(Foot.X)+3*int(Foot.Y);
+        const double Phase=2.*Pi*Chance(Key+18),Rise=Dry+Foot.Z;
+        Weave(Id,7,12,0,-.35,[&](int J,int K)
+        {
+            const double A=K*Pi/6.,Fleck=Chance(Key+K);
+            const double Wave=.5+.32*cos(2.*A+Phase)+.18*sin(3.*A-Phase);
+            const double Crest=Dry-Rise*(.09+.12*Wave+.04*Fleck);
+            const double Hem=Crest-Rise*(.09+.17*Wave+.15*Chance(Key+34+K));
+            // The upper lathe starts at world +X. Share its exact rim, including at the seam.
+            const V Out=Kit.Heading.UnrotateVector(Compass(A));
+            auto Pin=[&](double Z,double Radius,Paint Hue){return FKnot{Foot+Up(Z)+Out*Radius,Hue};};
+            if(J==0)return Pin(0.,R*1.2,Silt);
+            if(J==1)return Pin(.16*Rise-Foot.Z,R*1.15,Blend(Silt,Wet,.19+.3*Fleck));
+            if(J==2)return Pin(Hem,R*1.11,Blend(Silt,Wrack,.25+.48*Wave));
+            if(J==3)return Pin(Hem+1.6,R*1.1+1.6,Shade(Wrack,.28*Fleck));
+            if(J==4)return Pin(Crest-1.8,R*1.1+2.2+1.5*Wave,Blend(Weed,NewGrowth,.21+.63*Fleck));
+            if(J==5)return Pin(Crest,R*1.09+1.2,Blend(Weed,NewGrowth,.36+.61*Wave));
+            if(J==6)return Pin(Crest+1.2,R*1.08,Shade(Wet,-.24));
+            return Pin(Dry,R*1.08,Timber(Seed));
+        });
+    }
     // A round log in a square collider. Driven piles start under the terrain and
     // wear the tide line. Arm asks for two knees below the deck, along that way.
     // A post on the Edge of its deck has only the one that Arm points to.
@@ -1156,14 +1182,9 @@ struct FBayou
         if(!Ornate)return Id;
         const bool Driven=Foot.Z<0.;
         const double Waist=Driven?FMath::Min(Tall*.3,112.):Tall*.14;
-        Turned(Id,Foot,0,Waist,R*1.2,R*1.08,Driven?Wet:Tar,12);
+        if(Driven)TideFoot(Id,Foot,Waist-1,R,Seed);
+        else Turned(Id,Foot,0,Waist,R*1.2,R*1.08,Tar,12);
         Turned(Id,Foot,Waist-1,Tall-20,R*1.08,R*.98,Timber(Seed),12);
-        // Weed marks the tide line, and hangs from it in locks.
-        if(Driven)Weave(Id,2,12,0,-.2,[&](int J,int K)
-        {
-            const double Luck=Chance(Seed*53+K+int(Foot.X)+3*int(Foot.Y));
-            return FKnot{Foot+Compass(K*Pi/6.)*(J==1?R*1.1+2.2+1.6*Luck:R*1.07)+Up(Waist+(J==0?-6.-13.*Luck:J==1?-2.:4.)),Shade(Weed,J==0?-.34:J==1?.2*Luck-.04:-.12)};
-        });
         Lashing(Id,Foot,Tall-54,R,3);
         Trim(Id,Foot+V(-R-8,-R-8,Tall-20),Foot+V(R+8,R+8,Tall),Bleach);
         if(Arm.IsNearlyZero())return Id;
@@ -1841,6 +1862,42 @@ struct FBayou
         GateFin(Id,Heart,Size,0.);
     }
 
+    // On the bottom course, a pad of weed grows out of the joint and fans down
+    // the face. Leave some bare stone at one side for a colony of acorn shells.
+    void TideLedge(int Id,const FBay& F,double Y0,double Y1,double Z,double Proud,int Key)
+    {
+        const double Span=Y1-Y0,Hand=Chance(Key+41)<.5?-1.:1.;
+        const double Centre=.5*(Y0+Y1)-Hand*.14*Span;
+        const double Phase=2.*Pi*Chance(Key+42);
+        Weave(Id,4,10,Unrolled,-.2,[&](int J,int K)
+        {
+            const double T=K/10.,Fleck=Chance(Key+50+K);
+            const double Swell=sin(Pi*T),Lobe=.5+.5*cos(5.*Pi*T+Phase);
+            const double Drop=6.+Swell*(8.+14.*Lobe+7.*Fleck);
+            const double Y=Centre+Span*(T-.5)*.61;
+            auto Pin=[&](double Depth,double Fall,Paint Hue)
+            {
+                const double X=K==0 || K==10?-1.:Proud+Depth;
+                return FKnot{F.At(V(X,Y,Z-Fall)),Hue};
+            };
+            if(J==0)return Pin(-1.6,Drop,Shade(Wrack,-.38));
+            if(J==1)return Pin(1.4,Drop-2.,Blend(Wrack,Weed,.42*Fleck));
+            if(J==2)return Pin(2.1+1.4*Swell,Drop*.35,Blend(Weed,NewGrowth,.16+.43*Lobe));
+            if(J==3)return Pin(1.2,.6-2.2*Swell,Blend(Weed,NewGrowth,.4+.55*Fleck));
+            return Pin(-Proud-1.,-2.-2.2*Swell,Wrack);
+        });
+        if(Chance(Key+62)<.36)return;
+        const double Y=.5*(Y0+Y1)+Hand*.24*Span,H=Z-25.-9.*Chance(Key+63);
+        const double Size=FMath::Min(6.5,Span*.083);
+        for(int J=0;J<3;++J)
+        {
+            const double R=Size*(J==0?1.:J==1?.69:.48);
+            const V Hub=F.At(V(Proud,Y+Hand*Size*(J==0?0.:J==1?1.2:-.82),H+Size*(J==0?0.:J==1?.98:-1.14)));
+            Spun(Id,Hub,{{R,-1.8,Wrack},{.81*R,.33*R,J==1?Drift:Rope},{.57*R,.63*R,Bone},
+                {.34*R,.61*R,Bleach},{.25*R,.42*R,Silt},{0.,.4*R,Silt}},7,.3,F.Turn*Outward());
+        }
+    }
+
     // These blocks are dressed to the same course heights as the curtain wall. A battered
     // shoulder, an eased arris and a chipped corner catch the raking light independently.
     void GateCourses(int Id,const FBay& F,double Y0,double Y1,double Top,int Seed)
@@ -1863,7 +1920,7 @@ struct FBayou
                 const double Near=Joint(B),Far=Joint(B+1),Proud=2.31+.63*(Pick%4);
                 const double Half=.5*(Far-Near)-1.,Height=.5*Tall-1.;
                 const V Mid(0.,.5*(Near+Far),Low+.5*Tall);
-                const Paint Stone=Low<26.?Wet:Rubble(Pick);
+                const Paint Stone=J==0?Blend(Wet,Wrack,.42):Rubble(Pick);
                 Weave(Id,4,16,ShutTip,.49,[&](int R,int K)
                 {
                     if(R==4)return FKnot{F.At(Mid+V(Proud+.41,1.2,-2.3)),Shade(Stone,.048*(Chance(Key)-.3))};
@@ -1884,9 +1941,11 @@ struct FBayou
                     const double D=R==0?-1.:Proud+Depth[R]+.53*(Wear-.5);
                     const V Point(D,Corner==0 || Corner==3?Y:-Y,Corner<2?H:-H);
                     const double Stain=.14*(Wear-.5)+.09*Point.Z/Height-(Step==1?.07:0.);
-                    return FKnot{F.At(Mid+Point),Shade(Stone,Gain[R]+Stain)};
+                    const Paint Face=J==0?Blend(Silt,Stone,Soft(-2.,Mid.Z,Mid.Z+Point.Z)):Stone;
+                    return FKnot{F.At(Mid+Point),Shade(Face,Gain[R]+Stain)};
                 });
-                if(Low<110. && Pick%3==0)
+                if(J==0)TideLedge(Id,F,Near,Far,Low+Tall-1.,Proud,Key);
+                else if(Low<110. && Pick%3==0)
                     Moss(Id,F,Near+4,Near+(Far-Near)*(.5+.1*(Pick%4))+1,Low+Tall-1.4,Proud,11.,Pick+int(Low));
             }
         }

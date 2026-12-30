@@ -22,6 +22,7 @@
         Args.AmountDepressed=Press?1.f:0.f;
         P.InputKey(Args);
     };
+    #include "NightHarvestNet.inl"
     if(Net.Slot!=0)
     {
         ANightAmbulance* Van=ANightAmbulance::Nearby(*F);

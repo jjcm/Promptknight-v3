@@ -72,6 +72,7 @@ def version_of(app):
 def cli(argv=None):
     parser=argparse.ArgumentParser()
     parser.add_argument('tag')
+    parser.add_argument('--loopback',action='store_true',help="Run a disposable local service with synthetic accounts and no production connections")
     parser.add_argument('--clients',type=int,default=2,choices=range(1,101))
     parser.add_argument('--party',type=int,default=2,choices=range(1,5))
     parser.add_argument('--render',type=int,default=1)
@@ -88,8 +89,10 @@ def cli(argv=None):
     parser.add_argument('--first-party-lead',type=int,default=0,choices=range(0,10),help='Start the opposing team this many seconds later')
     parser.add_argument('--port',type=int,default=17961)
     parser.add_argument('--seed',type=int,default=8179,help='Development match seed. Even seeds play LanternA, odd seeds play LanternB.')
+    parser.add_argument('--friends',action='store_true',help='Test the party context menu and long friend lists against a disposable local service')
     parser.add_argument('--quit-party',action='store_true',help='Close the application in a two-person lobby and verify immediate departure')
     parser.add_argument('--retire',choices=('host','guest'),help='Confirm a dead player can leave without ending play for the other client')
+    parser.add_argument('--road-test',action='store_true',help='Two local opponents exchange a weapon and verify a vehicle impact')
     parser.add_argument('--medic',action='store_true',help='Exercise a knockdown and an ambulance return as a duo')
     parser.add_argument('--travel',choices=('auto','reload','cold'),default='auto',
                         help='Mac timing runs can reload the host map or additionally discard shared art')
@@ -151,7 +154,12 @@ def cli(argv=None):
                         not any(i not in args.remotes for i in range(min(args.clients,args.render)))):
         parser.error('--timing requires a rendered local Development client in an online run')
     if args.report:assert not args.fast_return and args.mode=='online'
+    if args.friends and not (args.loopback and args.mode=='onlineprofile' and args.clients==args.render==1 and args.party==2 and not args.quit_party):
+        parser.error('--friends needs one rendered loopback profile with a two-person party')
     if args.quit_party:assert args.mode=='onlineprofile' and args.clients==1 and args.party==2
+    if args.road_test and not (args.loopback and args.mode=='online' and args.clients==args.render==2
+                               and args.party==1 and not args.fast_return):
+        parser.error('--road-test requires --loopback --clients 2 --render 2 --party 1')
     if args.medic or args.retire:assert args.mode=='online' and args.clients==args.party==2
     if args.retire:assert not any((args.medic,args.closing,args.fast_return,args.report))
     assert re.fullmatch('[a-z0-9_]{1,22}',args.tag) and re.fullmatch('[a-z0-9_]{1,40}',args.skin)
@@ -208,7 +216,7 @@ def verify_parties(summary, size, medic=False):
     for start in range(0,len(summary),size):
         party=summary[start:start+size]
         for row in party:
-            assert row['gamePins']==row['partyPins']==len(party)
+            assert row['partyPins']==1 and row['gamePins']==len(party)
             assert row['rank']==party[0]['rank'], 'Split party placement'
             if row['slot']!=0:assert 7.0<=row['dropSeconds']<=8.01
             if 'team' in row:
@@ -242,6 +250,16 @@ def sign_out(dest,tag,accounts):
         except (RuntimeError,requests.RequestException):pass
         s.close()
 
+def snapshot_editor_log(out):
+    # The editor's trace service can inherit stdout and keep writing its
+    # shutdown log after the client exits. Keep that stream intact and
+    # verify a single immutable snapshot of what the client returned.
+    stream=out.with_name('editor-console.log')
+    out.rename(stream)
+    with out.open('xb') as snapshot:
+        snapshot.write(stream.read_bytes())
+
+
 def main(opts):
     os.umask(0o077)
     assert 1024<opts.port<60000
@@ -249,8 +267,29 @@ def main(opts):
     dest.mkdir(mode=0o700,exist_ok=False,parents=True)
     accounts=[]
     try:
-        configure(2 if opts.quit_party else opts.clients,opts.party,accounts)
-        if opts.quit_party:
+        configure(2 if opts.quit_party or opts.friends else opts.clients,opts.party,accounts)
+        if opts.friends:
+            if not opts.loopback or not getattr(opts, 'local_port',0):raise ValueError('Temporary local service only')
+            own,s=accounts[0]
+            peer,other=accounts[1]
+            request(s,'friends',dict(action='remove',username=peer['username']))
+            for name in fixture_names(12)[2:]:
+                cfg,user=login(name,True)
+                accounts.append((cfg,user))
+                request(s,'friends',dict(action='add',username=cfg['username']))
+                request(user,'friends',dict(action='accept',username=own['username']))
+            guest=fixture_skin(1,opts.skin,request(other,'locker?draw=1'))
+            request(other,'party?game=1',dict(action='ready',skin=guest,ready=False))
+            # The third and last fixtures are online, including one name
+            # deliberately below the fold in an alphabetic-only list.
+            for i in (2,-1):request(accounts[i][1],'social?game=1')
+            request(s,'party?game=1',dict(action='invite',username=accounts[2][0]['username']))
+            assert len(request(s,'social?game=1')['party'])==2
+            run_game(opts,dest,accounts[:1])
+            friends=request(other,'social?game=1')['friends']
+            assert any(f['id']==own['id'] and f['relation']=='received' for f in friends), 'Missing request'
+            print('Right-click sent one request to the correct party member',flush=True)
+        elif opts.quit_party:
             assert len(request(accounts[1][1],'social?game=1')['party'])==2
             run_game(opts,dest,accounts[:1])
             assert len(request(accounts[1][1],'social?game=1')['party'])==1, 'Game exit left a stale party member'
@@ -309,6 +348,7 @@ def run_game(opts,dest,accounts):
                             f'-NightSession={tag}',f'-NightExercise={opts.mode}',f'-NightPool={room}',f'-NightCrew={opts.clients}',
                             f'-NightParty={part}',f'-NightSeed={opts.seed}',f'-NightSkin={skin}',f'-port={opts.port+i}',
                             '-NoVSync',f'-ExecCmds=t.MaxFPS {cap}',f'-abslog={home}/unreal.log'])
+            if getattr(opts, "local_port",0):command.append(f"-NightLocalRelay={opts.local_port}")
             env=os.environ.copy()
             if opts.timing:command.append('-NightNoFrames')
             if opts.travel!='auto' and i<opts.render and i not in opts.remotes:
@@ -319,6 +359,7 @@ def run_game(opts,dest,accounts):
                 if opts.keep_lobby_bodies:command.append('-NightKeepLobbyBodies')
             if opts.insights and i<opts.render and i not in opts.remotes:
                 command.extend(['-trace=cpu,frame,bookmark,gpu',f'-tracefile={home}/profile.utrace'])
+            if opts.friends:command.append('-NightFriendCheck')
             if opts.report:command.append('-NightReport')
             if opts.wide and i==0:
                 env.update(NIGHT_WIDTH='2100',NIGHT_HEIGHT='900')
@@ -335,6 +376,7 @@ def run_game(opts,dest,accounts):
             if opts.retire:
                 command.append('-NightRetire')
                 if opts.retire=='guest':command.append('-NightRetireGuest')
+            if opts.road_test:command.append('-NightRoadTest')
             if opts.medic:command.append('-NightMedic')
             if opts.fast_return:command.append('-NightFastReturn')
             if i>=opts.render:command.append('-nullrhi')
@@ -366,6 +408,7 @@ def run_game(opts,dest,accounts):
         summary=[]
         for i,(proc,out,token,code,s) in enumerate(entries):
             assert proc.poll()==0,(i,proc.poll())
+            if not opts.app:snapshot_editor_log(out)
             raw=out.read_text(errors='replace')
             if token.exists():assert token.read_text() not in raw
             assert 'Fatal error:' not in raw and 'Ensure condition failed' not in raw
@@ -391,7 +434,7 @@ def run_game(opts,dest,accounts):
             match=view["history"][0]
             assert match["mode"]=="party"
             markers=re.findall(r'Night online verified (\d+) (?:private drop|field) (?:pins|markers)',raw)
-            assert len(markers)==2 and all(int(n)==min(opts.clients-i//opts.party*opts.party,opts.party) for n in markers)
+            assert markers==['1',str(min(opts.clients-i//opts.party*opts.party,opts.party))]
             rank=int(re.search(r'Night result #(\d+)' if opts.retire else r'Night online verified result #(\d+)',raw)[1])
             assert rank==match['rank']
             packets=re.search(r'Night closed relay slot (\d+), datagrams out (\d+) in (\d+)',raw)
@@ -423,10 +466,10 @@ def run_game(opts,dest,accounts):
                     row['traced']=True
             if opts.report:
                 m=re.search(r'Night report verified (\d+) players, (\d+) elims, (\d+) downs, (\d+) dealt, (\d+) taken, (\d+) revives, (\d+) returns',raw)
-                assert m and int(m[1])==row['partyPins']
+                assert m and int(m[1])==row['gamePins']
                 row['team']=dict(zip(('players','eliminations','knockdowns','dealt','taken','revives','returns'),map(int,m.groups())))
                 if opts.app and i<opts.render and i not in opts.remotes and not opts.timing:
-                    row['screens']=check_report_frames(out.parent/'Saved/Shots'/(opts.tag+str(i)),row['partyPins'])
+                    row['screens']=check_report_frames(out.parent/'Saved/Shots'/(opts.tag+str(i)),row['gamePins'])
             if opts.closing and row['slot']==0:
                 assert 'Night closing verified' in raw and 'Night closing heard LastFerry' in raw
                 cue=re.search(r'Night closing heard (Lantern[AB]) ',raw)
@@ -444,6 +487,10 @@ def run_game(opts,dest,accounts):
                     samples=array('h',wav.readframes(wav.getnframes()))
                     assert row['recordedSeconds']>=8 and max(map(abs,samples))>512
                 row['mixHash']=hashlib.sha256(sample.read_bytes()).hexdigest()
+            if opts.road_test:
+                side='host' if row['slot']==0 else 'guest'
+                assert 'Night transfer verified '+side in raw and 'Night road verified '+side in raw, 'Missing '+side+' proof'
+                row['road']=True
             if opts.medic:
                 if row['slot']==0:assert 'Night rescue verified' in raw
                 else:assert 'Night rescue step 9 at' in raw
@@ -469,6 +516,9 @@ def run_game(opts,dest,accounts):
                 verify_parties(summary,opts.party,opts.medic)
             result=dict(fighters=100,humans=opts.clients,groupSize=opts.party,seed=opts.seed,clients=summary,fastReturn=opts.fast_return,
               scope="Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac.")
+            if opts.loopback:
+                result.update(loopback=True,editor=not bool(opts.app),
+                    scope="Scripted local game with temporary accounts and a disposable loopback server.")
             if opts.remotes:
                 scope=["Scripted game on the deployed HTTPS and WSS service with private QA accounts."]
                 if opts.windows_stage:scope.append("Windows runs headless under Wine.")
@@ -483,4 +533,8 @@ def run_game(opts,dest,accounts):
             except subprocess.TimeoutExpired:proc.kill();proc.wait()
 
 if __name__=='__main__':
-    main(cli())
+    options=cli()
+    if options.loopback:
+        import local_field
+        local_field.run(sys.modules[__name__],options)
+    else:main(options)

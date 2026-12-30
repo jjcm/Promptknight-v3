@@ -14,7 +14,7 @@ class FNightTunnel;
 struct FNightAccountMember
 {
     FString Id,Name,Relation,Skin;
-    bool Online=false,Ready=false;
+    bool Online=false,Ready=false,Invited=false;
     int Crowns=0;
 };
 
@@ -100,11 +100,12 @@ public:
     bool HasSyncedSkin(const FString& Key) const;
     bool HasReservation(const FString& User) const;
     FString Account,Username,Leader,Status,LinkCode,MatchId,Progress,LastError;
-    FString FriendName;
+    FString FriendName,FriendSearch,LastSearch,FriendOptions,PartyContact,SendingInvite;
+    bool ContactInList=false;
     TArray<FNightAccountMember> Friends,Party,Invites;
     TArray<FNightReservation> Seats;
     TArray<FNightJob> Jobs;
-    int FriendPage=0,Panel=0,Slot=INDEX_NONE;
+    int FriendOffset=0,Panel=0,Slot=INDEX_NONE;
     bool StatsReady=false;
     int Games=0,Wins=0,Tags=0,QueueCount=0,FreeSeconds=0;
     bool Queued=false,Online=false,Waiting=false,Requesting=false,WorkerReady=false,CanPay=false,TestPayments=true;

@@ -1,0 +1,68 @@
+{
+  "release": "0.8.1",
+  "protocol": 8,
+  "build": "Unreal Editor",
+  "scope": "Private Mac clients on a disposable loopback server with synthetic accounts.",
+  "runs": [
+    {
+      "seed": 8179,
+      "host": {
+        "platform": "Mac arm64",
+        "rank": 1,
+        "sent": 2092,
+        "received": 1342
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "rank": 100,
+          "sent": 1342,
+          "received": 2069,
+          "dropSeconds": 8.0
+        }
+      ],
+      "pinsPerSquad": 1,
+      "receiptSHA256": "29a0c97db14fd31832611c1e1b2cbcdca994d1029d091cab9a27b8ba9b00972e",
+      "preparedHost": true,
+      "mode": "road",
+      "impact": {
+        "damage": 60,
+        "entryKmH": 52.61,
+        "exitKmH": 45.79,
+        "hostLaunchCm": 1448,
+        "guestObservedAtLeastCm": 649,
+        "weaponAndAmmoTransferred": true
+      }
+    },
+    {
+      "seed": 8180,
+      "host": {
+        "platform": "Mac arm64",
+        "rank": 1,
+        "sent": 1894,
+        "received": 1096
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "rank": 100,
+          "sent": 1096,
+          "received": 1871,
+          "dropSeconds": 8.0
+        }
+      ],
+      "pinsPerSquad": 1,
+      "receiptSHA256": "874045d82f7712283240f68f5d475f2daf4f9f8281b03e4d3b342ea912e70862",
+      "preparedHost": true,
+      "mode": "road",
+      "impact": {
+        "damage": 60,
+        "entryKmH": 52.16,
+        "exitKmH": 45.46,
+        "hostLaunchCm": 1488,
+        "guestObservedAtLeastCm": 775,
+        "weaponAndAmmoTransferred": true
+      }
+    }
+  ]
+}

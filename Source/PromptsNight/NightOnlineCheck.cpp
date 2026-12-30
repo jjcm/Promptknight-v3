@@ -6,6 +6,8 @@
 #include "Components/BoxComponent.h"
 #include "Engine/Engine.h"
 #include "NightToken.h"
+#include "NightBuggy.h"
+#include "NightSupply.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputKeyEventArgs.h"
@@ -13,7 +15,10 @@
 #include "NightRules.h"
 #include "NightMode.h"
 #include "NightPilot.h"
+#include "NightHUD.h"
 #include "NightFighter.h"
+#include "NightUse.h"
+#include "NightIsland.h"
 #include "NightDestinations.h"
 #include "Wardrobe.h"
 #include "Engine/World.h"
@@ -146,8 +151,92 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     if(TestLogin || LoginOnly)
     {
         if(Time<ShotAt)return true;
+        const bool Friends=TestLogin && FParse::Param(Cmd,TEXT("NightFriendCheck")) && FString(Cmd).Contains(TEXT("-NightLocalRelay="));
+        if(Friends && Step>=30)
+        {
+            const auto* Peer=Net.Party.FindByPredicate([&](const auto& Person){return Person.Id!=Net.Account;});
+            auto* HUD=Cast<ANightHUD>(P.GetHUD());
+            if(!HUD || !Peer){Fail(TEXT("missing local party"));return true;}
+            auto Find=[&](FString Key){return HUD->Buttons.FindByPredicate([&](const auto& B){return B.Name==Key;});};
+            auto Open=[&](const TCHAR* Tag){
+                const auto* Anchor=Find(FString(Tag)+Peer->Id);
+                if(!Anchor)return false;
+                P.PartyMenuAt((Anchor->Lo+Anchor->Hi)*.5);
+                return Net.PartyContact==Peer->Id;
+            };
+            // Unreal records the next rendered frame. Keep the menu in
+            // place through that frame before sending another input.
+            static int Captured=-1;
+            auto Capture=[&](const TCHAR* Name)
+            {
+                if(Captured==Step)return false;
+                Captured=Step;
+                Shot(Name);
+                ShotAt=Time+.22;
+                return true;
+            };
+            if(Step==30)
+            {
+                if(!Open(TEXT("net.row.")) || !Net.ContactInList){Fail(TEXT("party row right click"));return true;}
+            }
+            if(Step==31)
+            {
+                if(Capture(TEXT("RowFriend")))return true;
+                Net.Handle(TEXT("net.dismiss"));
+                P.Menu(ENightScreen::Play);
+            }
+            if(Step==32 && (!Open(TEXT("net.person.")) || Net.ContactInList)){Fail(TEXT("party disc right click"));return true;}
+            if(Step==33)
+            {
+                if(Capture(TEXT("DiscFriend")))return true;
+                const auto* Add=Find(TEXT("net.befriend.")+Peer->Id);
+                if(!Add){Fail(TEXT("missing add friend"));return true;}
+                P.LastMouse=(Add->Lo+Add->Hi)*.5;
+                P.PointerPress();P.Pointer(false);
+            }
+            if(Step==34)
+            {
+                const auto* Sent=Net.Friends.FindByPredicate([&](const auto& Person){return Person.Id==Peer->Id;});
+                if(!Sent || Sent->Relation!=TEXT("sent"))return true;
+                Net.Handle(TEXT("net.friends"));
+            }
+            if(Step==35)
+            {
+                if(Net.Friends.Num()<10 || !Net.Friends.ContainsByPredicate([](const auto& F){return F.Invited;}))
+                    {Fail(TEXT("missing friends or invite status"));return true;}
+                int Active=0;
+                for(const auto& F:Net.Friends)
+                {
+                    if(!F.Online || F.Relation!=TEXT("friend"))continue;
+                    if(!Find(TEXT("net.options.")+F.Id) || (F.Invited && Find(TEXT("net.party.invite.")+F.Name)))
+                        {Fail(TEXT("online friend order or duplicate invite"));return true;}
+                    ++Active;
+                }
+                if(Active<2){Fail(TEXT("missing online fixtures"));return true;}
+                if(Capture(TEXT("FriendsSent")))return true;
+                FInputKeyEventArgs Args{};
+                Args.Key=EKeys::MouseScrollDown;
+                Args.Event=IE_Pressed;
+                P.InputKey(Args);
+            }
+            if(Step==36)
+            {
+                if(Net.FriendOffset!=1){Fail(TEXT("scroll friends"));return true;}
+                if(Capture(TEXT("FriendsScrolled")))return true;
+                Net.FriendSearch=Peer->Name;
+            }
+            if(Step==37)
+            {
+                if(Net.FriendOffset!=0 || !Find(TEXT("net.contact.decline.")+Peer->Name))
+                    {Fail(TEXT("search friends"));return true;}
+                if(Capture(TEXT("FriendsSearch")))return true;
+                Net.Handle(TEXT("net.clearsearch"));
+                Step=3;ShotAt=Time+.5;return true;
+            }
+            ++Step;ShotAt=Time+.55;return true;
+        }
         if(Step==0){Net.Handle(TEXT("net.party"));ShotAt=Time+1.;++Step;}
-        else if(Step==1){Shot(TEXT("Party"));++Step;ShotAt=Time+.4;}
+        else if(Step==1){Shot(TEXT("Party"));Step=Friends?30:2;ShotAt=Time+.4;}
         else if(Step==2){Net.Handle(TEXT("net.friends"));++Step;ShotAt=Time+.25;}
         else if(Step==3){Shot(TEXT("Friends"));++Step;ShotAt=Time+.4;}
         else if(Step==4){Net.Handle(TEXT("net.jobs"));++Step;ShotAt=Time+.25;}
@@ -215,11 +304,16 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         {
             const auto Center=NightDestinations::Districts()[3].At;
             P.Signal(Center+FVector2D(0.,(Net.Slot%4)*7200.));
+            // Replay a stale client's direct RPC as well as the normal guarded UI.
+            if(!State->CanChooseDrop(Net.Account))
+                P.ServerSignal(State->RoundStamp(),FVector(Center+FVector2D(8200.,4500.),0.),true,false);
             ++Step;
         }
         else if(Step==6 && State->UntilLaunch()<4.5f)
         {
-            if(P.Signals.Num()!=Members || !P.HasMark || !P.Signals.Contains(Net.Account))
+            const auto* Lead=State->DropLeader(Net.Account);
+            if(!Lead || (Members>1 && Lead->User!=Net.Leader) || P.Signals.Num()!=1 ||
+               P.HasMark!=(Lead->User==Net.Account) || !P.Signals.Contains(Lead->User))
             {Fail(TEXT("drop visibility"));return true;}
             for(const auto& Pair:P.Signals)
             {
@@ -241,7 +335,10 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     {
         if(Step==7 && Time-Since>.6)
         {
-            double Radius=(FVector2D(F->GetActorLocation())-P.Mark).Size();
+            const auto* Lead=State->DropLeader(Net.Account);
+            const auto* Shared=Lead?P.Signals.Find(Lead->User):nullptr;
+            if(!Shared || P.Signals.Num()!=1){Fail(TEXT("shared launch pin"));return true;}
+            double Radius=(FVector2D(F->GetActorLocation())-Shared->Spot).Size();
             if(!P.Book->Committed() || Radius>1300. || State->Field!=NightRules::FieldSize)
             {Fail(TEXT("departure from assigned position"));return true;}
             P.AimOffset.X=.1;
@@ -270,6 +367,9 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         }
         return true;
     }
+    if(State->Phase==ENightPhase::Battle && Time-Since>.45 && NightRemote::LocalPort() &&
+       FParse::Param(Cmd,TEXT("NightRoadTest")))
+    #include "NightRoadNet.inl"
     if(State->Phase==ENightPhase::Battle && Time-Since>.45 && Retiring)
     #include "NightRetireChecks.inl"
     if(State->Phase==ENightPhase::Battle && Time-Since>.45 && FParse::Param(Cmd,TEXT("NightMedic")))

@@ -31,6 +31,7 @@ struct FNightLandscape
     TArray<FNightPassage> Passages;
     FNightChart Chart;
     FNightArchitecture Architecture;
+    FNightOrchard Orchard;
     TArray<FNightBlock> Obstacles;
     int Step=0,TileIndex=0,BlockIndex=0,TuftIndex=0,PanelCursor=0;
     double Peak=0,Total=0;

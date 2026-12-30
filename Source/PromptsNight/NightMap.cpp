@@ -260,12 +260,15 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     const double W=Big?Cartography::OpenWidth:Cartography::CornerWidth;
     const double X=Big?(Planning?208.:250.):HudRight()-W-38.,Y=Big?60.:Y0+37.;
     const auto Zone=State.Circle();
-    const auto PlayerAt=Planning && P.HasMark?FVector(P.Mark,0.):Who->GetActorLocation();
+    const auto* DropCaptain=Planning?State.DropLeader(Book.PlayerId):nullptr;
+    const bool CanPick=!Planning || (DropCaptain && DropCaptain->User==Book.PlayerId);
+    const auto* Shared=DropCaptain?P.Signals.Find(DropCaptain->User):nullptr;
+    const auto PlayerAt=Shared?FVector(Shared->Spot,0.):Who->GetActorLocation();
     const FString AreaName=NightDestinations::At(PlayerAt,&H.MapLabel);
     const Point Stand(PlayerAt);
     const auto& Towns=NightDestinations::Districts();
     const C TideHue=Zone.Moving?Lilac:Sea;
-    const bool Pointing=Big && Hot(TEXT("mark"));
+    const bool Pointing=Big && CanPick && Hot(TEXT("mark"));
     auto Metres=[](double Gap){return FString::Printf(TEXT("%.0f m"),FMath::Max(0.,Gap)*.01);};
     // Straight across open ground at an ordinary run.
     auto Jog=[](double Gap){return NightRules::Clock(float(FMath::Max(0.,Gap)/NightRules::RunSpeed));};
@@ -307,7 +310,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         // A waypoint is a place on the full square of the world, so that is
         // what takes the click, however much of it is in view.
         const Point Corner=Chart(Point(NightReach::Half,-NightReach::Half));
-        Tap(TEXT("mark"),Corner.X,Corner.Y,Breadth*Scale,Breadth*Scale);
+        if(CanPick)Tap(TEXT("mark"),Corner.X,Corner.Y,Breadth*Scale,Breadth*Scale);
         if(!ReadOnly && Span<Breadth)
         {
             // Unnamed boxes keep clicks beyond the frame from reaching it.
@@ -481,7 +484,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         Glass.Stroke(Here,Gate,Big?5.:3.2,Tint(Night,.34));
         Glass.Trail(Here,Gate,Big?2.6:1.6,Big?9.:6.,Big?6.:4.,T*(Big?18.:12.),Hurry);
     }
-    const C Mine=SignalColor(Book.PlayerId);
+    const C Mine=SignalColor(DropCaptain?DropCaptain->User:Book.PlayerId);
     if(!Planning && Big && P.HasMark)
     {
         Glass.Stroke(Here,Flag,4.6,Tint(Night,.3));
@@ -790,6 +793,11 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         const double Size=Live?11.:Big?7.5:6.;
         const auto Tone=Live?Sun:Van->Wait()>0?Soft:Sea;
         if(Live)Arc(Spot.X,Spot.Y,Size+4.,Tint(Sun,.85),0,Van->Progress(),2.8);
+        else if(const float LeftSec=Van->Wait();LeftSec>0.f && Glass.Holds(Spot,Size+6.))
+        {
+            Arc(Spot.X,Spot.Y,Size+3.7,Tint(Night,.93),0,1.,3.5);
+            Arc(Spot.X,Spot.Y,Size+3.7,Sea,0,ANightAmbulance::Charge(LeftSec),2.7);
+        }
         Disk(Spot.X,Spot.Y,Size,Night);
         Sign(Heal,Spot.X,Spot.Y,1.52*Size,Tone);
     }
@@ -926,22 +934,21 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     const double CX=Planning?1060.:1096.,CW=Planning?338.:254.,End=CX+CW;
     if(Planning)
     {
-        const auto* Pick=P.Signals.Find(Book.PlayerId);
-        const bool Custom=Pick && Pick->Chosen;
+        const bool Custom=Shared && Shared->Chosen;
         const double TimeLeft=FMath::Clamp(double(State.UntilLaunch()),0.,8.);
         const C Counter=TimeLeft>2.?Lime:Sun;
         const double Beat=FMath::Frac(TimeLeft);
         Sign(People,CX+13,Y+13,24,Sea);
         Text(FString::Printf(TEXT("%d PLAYERS    /    LANTERN SHOALS"),State.Field),CX+37,Y+13,22,Sea,Tall,Left,CW-38);
-        Text(TEXT("CHOOSE"),CX-2,Y+85,87,Paper,Tall,Left,CW);
-        Text(TEXT("YOUR DROP"),CX-2,Y+159,83,Lime,Tall,Left,CW);
+        Text(CanPick?TEXT("CHOOSE"):TEXT("SQUAD"),CX-2,Y+85,87,Paper,Tall,Left,CW);
+        Text(CanPick?(Group?TEXT("TEAM DROP"):TEXT("YOUR DROP")):TEXT("DROP"),CX-2,Y+159,83,Lime,Tall,Left,CW);
         Box(CX,Y+215,CW,76,Tint(Night,.76),12);
         Sign(Timer,CX+30,Y+252,28,Counter);
         Text(TEXT("LAUNCH IN"),CX+54,Y+252,30,Paper,Tall);
         Text(FString::FromInt(FMath::Max(1,FMath::CeilToInt(TimeLeft))),End-20,Y+251,53.+4.*Beat,Counter,Tall,Right);
         Box(CX,Y+298,CW,5,Tint(Paper,.15),2.);
         if(TimeLeft>.1)Box(CX,Y+298,CW*TimeLeft/8.,5,Counter,2.);
-        Text(Custom?TEXT("YOUR PICK"):TEXT("SUGGESTED DROP"),CX,Y+348,23,Soft,Tall);
+        Text(Custom?(Group?TEXT("PARTY DROP"):TEXT("YOUR PICK")):TEXT("SUGGESTED DROP"),CX,Y+348,23,Soft,Tall);
         Sign(Pin,CX+14,Y+387,29,Mine);
         Text(AreaName.ToUpper(),CX+39,Y+387,34,Paper,Tall,Left,CW-91.);
         Text(Reference(Stand),End,Y+387,28,Mine,Tall,Right);
@@ -950,20 +957,31 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         for(const auto& Seat:State.Roster)
         {
             if(!State.Squad(Book.PlayerId,Seat.User))continue;
-            const auto* Their=P.Signals.Find(Seat.User);
             const C Tone=SignalColor(Seat.User);
             const double At=Y+453+Row*42.;
             const bool Own=Seat.User==Book.PlayerId;
             SquadBadge(Point(CX+14,At),SignalIndex(Seat.User),Tone);
             Text(Seat.Alias,CX+39,At,21,Paper,Bold,Left,CW-164);
-            if(Own)Text(TEXT("YOU"),End-55,At,20,Tone,Tall,Right);
-            else if(Their)Text(Metres((Their->Spot-Stand).Size()),End-55,At,19,Soft,Bold,Right,63);
-            Text(Their?Reference(Their->Spot):TEXT("..."),End,At,23,Tone,Tall,Right);
+            if(DropCaptain && Seat.User==DropCaptain->User && Group)
+            {
+                Sign(Crown,End-91,At,21,Sun);
+                Text(Own?TEXT("YOU LEAD"):TEXT("LEADER"),End,At,20,Sun,Tall,Right);
+            }
+            else if(Own)Text(TEXT("YOU"),End,At,20,Tone,Tall,Right);
             ++Row;
         }
-        Text(TEXT("Click the map to choose a spot."),CX,Y+644,20,Paper,Bold,Left,CW);
-        Text(TEXT("Water picks move to dry land."),CX,Y+674,19,Soft,Bold,Left,CW);
-        Button(TEXT("drop.reset"),TEXT("USE SUGGESTED DROP"),CX,Y+W-63,CW,63,false,Replay,Custom);
+        if(CanPick)
+        {
+            Text(Group?TEXT("Pick a spot for your party."):TEXT("Click the map to choose a spot."),CX,Y+644,20,Paper,Bold,Left,CW);
+            Text(TEXT("Water picks move to dry land."),CX,Y+674,19,Soft,Bold,Left,CW);
+            Button(TEXT("drop.reset"),TEXT("USE SUGGESTED DROP"),CX,Y+W-63,CW,63,false,Replay,Custom);
+        }
+        else if(DropCaptain)
+        {
+            Text(TEXT("YOUR PARTY LEADER"),CX,Y+647,21,Soft,Tall);
+            Text(DropCaptain->Alias,CX,Y+683,26,Sun,Bold,Left,CW);
+            Text(TEXT("Picks one spot for the squad."),CX,Y+722,19,Paper,Bold,Left,CW);
+        }
     }
     else if(State.Practice)
     {

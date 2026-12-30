@@ -3951,54 +3951,153 @@ static void SandCastle(FPlot& P)
     const FNature& N=P.Tone;
     const FBasin Moat{0,0,134,152,0.,1.1,0.};
     const double Level=Pool(P,Town,Moat,N,1.3,26);
-    const FPaint Fresh(Shade(N.Sand,1.04),.92f),Damp(Shade(N.Sand,.76),.92f),Roof(Mix(Shade(N.Sand,.62),N.Gem,.16),.86f);
-    const FPaint Window(0xffc25e,.4f,0.f,1.3f);
+    const FPaint Wet(Shade(N.Sand,.52),.9f),Fresh(Shade(N.Sand,1.07),.95f),Damp(Shade(N.Sand,.76),.92f);
+    const FPaint Shell(N.Shell,.52f),Coral(Mix(N.Lip,Vermilion.Color,.46),.55f);
+    const FPaint Tile(Mix(N.Deep,Tint(0x204058),.56),.48f),Edge(Mix(Tile.Color,N.Shallow,.44),.46f);
+    const FPaint Window(0xffbc51,.4f,0.f,1.3f);
     const FPen Pen=P.Pen(Town,V(0,0,Level));
-    Turned(Pen,{{94.,-3.,Damp},{88.,3.,Damp},{82.,9.,Fresh},{0.,11.,Fresh}},20);
+    Turned(Pen,{{94.,-3.,Wet},{90.,2.,Wet},{85.,6.,Damp},{80.,9.,Fresh},{0.,11.,Damp}},28);
 
-    // Three sides of a Turned skin make a gable with its ridge along X.
+    // Press the sand in a mould with the corners rubbed off. Darken the
+    // foot and the shadow under the eaves. Both ends are buried.
+    auto Walls=[&](const FPen& Wall,double X,double Y,double H)
+    {
+        Skin(Wall,8,3,true,
+            [&](int I,int J)
+            {
+                const double U=I<2 || I>=6?1.:-1.,W=I<4?1.:-1.;
+                const double Flare=J?0.:1.4;
+                const double Z[]={-1.8,1.3,H-2.,H};
+                const double Cut=(I+1)%4>=2?1.4:0.;
+                return V(U*(X+Flare-Cut),W*(Y+Flare+Cut-1.4),Z[J]);
+            },
+            [&](int,int J){return J==0?Wet:J==3?Damp:Fresh;});
+    };
+    // A chip of amber in a pinched arch. Its rim disappears into the sand.
+    auto Arch=[&](const FPen& Face,double R,bool Round=false)
+    {
+        Skin(Face,7,2,true,
+            [&](int I,int J)
+            {
+                constexpr double U[]={-1,1,1,.7,0,-.7,-1},Z[]={-1,-1,.22,.83,1.1,.83,.22};
+                const double S=J==0?1.:J==1?.72:0.;
+                const double Y=R*S*U[I],Zed=1.28*R*S*Z[I];
+                const double Seat=Round?-.05*Y*Y-.084*Zed:0.;
+                return V(Seat+(J==0?-.28:J==1?.38:.65),Y,Zed);
+            },
+            [&](int,int J){return J==0?Umber:J==1?Beak:Window;});
+    };
     auto Cottage=[&](V Foot,double Yaw,double Wide,double Long,double Tall)
     {
         const FPen House=Pen.Set(Foot,Swing(Yaw));
-        House.Box(V(0,0,.5*Tall-1.),V(Long,Wide,.5*Tall+1.),Fresh);
-        const double R=1.3*Wide;
-        Turned(House.Set(V(0,0,Tall+.5*R),Nod(-.25*Tau)),{{0.,-Long-2.,Damp},{R,-Long-2.,Damp},{R,-Long-2.,Roof},{R,Long+2.,Roof},{R,Long+2.,Damp},{0.,Long+2.,Damp}},3,true);
-        for(double Side:{-1.,1.})House.Box(V(.45*Long*Side,Wide,.52*Tall),V(1.5,.5,1.9),Window);
-        Scallop(House.Set(V(Long+.6,0,0),Nod(-.25*Tau)*Bank(PI)),.62*Tall,N.Shell,N.Lip,4);
+        Walls(House,Long,Wide,Tall);
+        // Curled half shells make the roofs. The ridge dips between the gables.
+        Skin(House,11,4,true,
+            [&](int I,int J)
+            {
+                constexpr double Y[]={-1.2,1.2,1.32,1.37,1.,.18,0.,-.18,-1.,-1.37,-1.32};
+                constexpr double Z[]={-.09,-.09,.02,.26,.23,1.,1.07,1.,.23,.26,.02};
+                if(!J || J==4)return V(J?Long+2.:-Long-2.,0,Tall+.08*Wide);
+                return V((J-2)*(Long+2.),Wide*Y[I],Tall+Wide*Z[I]-(J==2?.9:0.));
+            },
+            [&](int I,int J)
+            {
+                if(!J || J==4)return Damp;
+                if(I<2)return Wet;
+                if(I==2 || I==3 || I==9 || I==10)return Shell;
+                return I==6?Shell:Coral;
+            });
+        for(double Side:{-1.,1.})
+            Arch(House.Set(V(0,Side*Wide,.5*Tall),Swing(Side*.25*Tau)),2.25);
+        Scallop(House.Set(V(-Long+.1,0,1.1),Nod(-.25*Tau)),.66*Tall,N.Lip,N.Shell,4);
     };
     auto Flag=[&](V Mast,double Tall,C Dyed)
     {
         Pen.Rod(Mast,Mast+Lift(Tall),.55,Drift,3);
-        Skin(P.Silk(Town,V(0,0,Level)+Mast+Lift(Tall)),1,3,false,
-            [&](int I,int J){return P.Breath()*(4.2*J)+V(0,0,(I?0.:-1.)*(5.4-1.6*J)-.5*J);},
-            [&](int,int J){return FPaint(Dyed,.012f+.05f*J);});
+        const V Gale=P.Breath();
+        Skin(P.Silk(Town,V(0,0,Level)+Mast+Lift(Tall)),2,5,false,
+            [&](int I,int J)
+            {
+                const double T=J/5.,Run=T*15.-(J==5 && I==1?2.35:0.);
+                return Gale*Run+Across(Gale)*(1.4*sin(7.*T))+Lift((.5*I-1.)*(6.2-2.*T)-1.2*T);
+            },
+            [&](int I,int J){return FPaint(Shade(Dyed,I==2?1.2:.92),.01f+.03f*J);});
     };
     for(int K=0;K<7;++K)
     {
         const double A=Tau*(K+.5)/7.+PI,Far=57.+5.*(K%2);
         Cottage(Ray(A,Far,9.),A+PI+.25*sin(3.*K),7.6+1.2*(K%3),10.+1.8*(K%2),10.+2.*(K%3));
     }
-    // The pagoda in the middle, patted square, one roof for each good wave.
+    // Four sea-glass roofs. Turn up the corners of each skirt and tuck
+    // the next storey into its crown. Separate faces leave a hip ridge.
     double Up=10.;
     for(int K=0;K<4;++K)
     {
         const double W=19.-4.*K,H=11.-1.2*K;
-        Pen.Box(V(0,0,Up+.5*H),V(W,W,.5*H+1.),Fresh);
-        for(double Side:{-1.,1.})Pen.Box(V(-W,.45*W*Side,Up+.55*H),V(.5,1.8,2.2),Window);
-        Turned(Pen.Set(V(0,0,Up+H),Swing(.125*Tau)),{{0.,-.5,Damp},{1.95*W,-.5,Roof},{1.05*W,5.5,Roof},{0.,6.5,Roof}},4,true);
+        const FPen Storey=Pen.Set(Lift(Up));
+        Walls(Storey,W,W,H);
+        for(int KSide=0;KSide<4;++KSide)
+        {
+            const FPen Face=Storey.Set(V::ZeroVector,Swing(.25*Tau*KSide));
+            Arch(Face.Set(V(W,0,.55*H)),.24*H);
+            Skin(Face,6,5,false,
+                [&](int I,int J)
+                {
+                    constexpr double Span[]={.86,1.39,1.42,1.13,.70,0.};
+                    constexpr double Rise[]={-.6,-1.,.4,1.,4.5,6.5},Curl[]={0.,3.,3.4,1.8,.6,0.};
+                    const double U=(I-3)/3.,X=W*Span[J];
+                    return V(X,X*U,H+Rise[J]+Curl[J]*U*U*U*U);
+                },
+                [&](int I,int J)
+                {
+                    if(J==0 || J==1)return Toned(Tile,.46);
+                    if(J==2)return Shell;
+                    return I==0 || I==6 || J==5?Edge:Tile;
+                });
+        }
         Up+=H+4.6;
     }
     Whelk(Pen.Set(V(4.8,0,Up-1.),Nod(-.25*Tau)),6,N.Shell,N.Lip);
     Flag(V(0,0,Up+6.),13,Vermilion.Color);
     for(double Side:{-1.,1.})
     {
-        // Harbour towers, turned out of a bucket.
+        // A ripple in the rim of the bucket leaves scallops on both towers.
         const V Tower(-80,25.*Side,6);
-        Turned(Pen.Set(Tower),{{12.5,-6.,Damp},{10.5,24.,Fresh},{13.,25.,Fresh},{13.,30.,Fresh},{10.,30.,Damp},{0.,28.,Damp}},10);
-        Flag(Tower+Lift(27),19,Side<0.?Cream.Color:N.Gem);
-        Flag(V(54,54.*Side,8),32,Side<0.?Vermilion.Color:Brass.Color);
+        const FPen Fort=Pen.Set(Tower);
+        Skin(Fort,16,8,true,
+            [&](int I,int J)
+            {
+                constexpr double R[]={14.,12.,10.,10.5,13.,13.,11.,8.,0.};
+                constexpr double Z[]={-9.,-3.,21.,23.,24.,29.,30.,27.,26.};
+                return Ray(Tau*I/16.,R[J],Z[J]+((J==5 || J==6) && I%2?2.:0.));
+            },
+            [&](int,int J){return J<2 || J==8?Wet:J==3 || J==7?Damp:J==5?Shell:Fresh;});
+        for(int K=0;K<4;++K)
+            Arch(Fort.Set(V::ZeroVector,Swing(K*.25*Tau)).Set(V(10.5,0,14)),2.8,true);
+        Flag(Tower+Lift(25),21,Side<0.?Cream.Color:N.Gem);
+        Flag(V(54,54.*Side,6),34,Side<0.?Vermilion.Color:Brass.Color);
     }
-    Beam(Pen,V(-78,0,9),V(-166,3,5.2),8,1.4,Drift);
+
+    // The last slat bites into the actual lip of the moat. Two bent
+    // sticks support the slats all the way back to the island.
+    const V Landing=Brink(P,Moat,.5*Tau,Level,2,1.3)-Lift(Level);
+    auto Deck=[&](double T){return FMath::Lerp(V(-74,0,8),Landing,T)+Lift(36.*T*(1.-T));};
+    for(double Side:{-1.,1.})
+    {
+        Timber(Pen,8,[&](int J){return Deck(.125*J)+V(0,6.1*Side,-1.5);},V::UpVector,
+            [](int){return FVector2D(1.4,1.45);},.38,[](int,int){return 0.;},
+            [&](int,int Face){return Face==1 || Face==3?Coral:Umber;});
+        for(double T:{.1,.9})
+            Turned(Pen.Set(Deck(T)+V(0,6.1*Side,0)),{{1.1,-3.,Umber},{1.1,4.,Coral},{1.5,4.6,Shell},{0.,6.5,Shell}},6);
+    }
+    for(int K=0;K<11;++K)
+    {
+        const V A=Deck(K/11.),B=Deck((K+1)/11.);
+        const double Width=8.6+.48*sin(3.7*K);
+        Timber(Pen,1,[&](int J){return (A+B)*.5+V(0,J?Width:-Width,0);},(V(0,1,0)^(B-A)).GetSafeNormal(),
+            [&](int){return FVector2D(.96,.5*(B-A).Size()-.17);},.36,[](int,int){return 0.;},
+            [&](int,int Face){return Face==0?Toned(Rope,.9+.12*sin(4.1*K)):Umber;});
+    }
     // The best shells went into the harbour wall, hinges up.
     for(int K=0;K<10;++K)
     {
@@ -4007,15 +4106,53 @@ static void SandCastle(FPlot& P)
         Scallop(P.Pen(Toys,Crest+Down*.3-Lift(.6),FRotationMatrix::MakeFromXZ(Down,V::UpVector).ToQuat()),K%2?7.:9.,K%2?N.Lip:N.Shell,K%2?N.Shell:N.Lip,4);
     }
 
-    // The bucket has tipped over and let go of its last tower.
+    // Two bands of cream enamel, a rolled lip and a dark red reflection
+    // deep in the pail. A wire bail folds over its back.
     const FVector2D Tip=Past(P,Moat,4.12,Level,24);
     const FPen Bucket=P.Pen(Toys,P.On(Tip.X,Tip.Y,8),P.Lie(Tip.X,Tip.Y,2.55)*Nod(1.25));
-    Turned(Bucket,{{0.,0.,Vermilion},{11.,0.,Vermilion},{15.,24.,Vermilion},{15.,24.,Cream},{16.2,24.,Cream},{16.2,27.,Cream},{14.4,27.,Cream},{14.4,26.,Soot},{0.,4.,Soot}},12);
+    const FPaint Lacquer(Vermilion.Color,.35f),Cherry(0x912039,.41f),Lining(0x51223a,.65f);
+    Glazed(Bucket,{{0.,0.,Cherry},{10.,0.,Cherry},{11.4,.7,Lacquer},{11.8,2.6,Lacquer},
+        {12.,4.,Lacquer},{12.,4.,Cream},{12.3,6.,Cream},{12.3,6.,Lacquer},
+        {14.4,20.,Lacquer},{14.4,20.,Cream},{14.7,22.,Cream},{14.7,22.,Lacquer},
+        {15.,24.,Lacquer},{15.,24.,Cream},{16.1,24.4,Cream},{16.5,25.8,Cream},{15.5,27.,Cream},
+        {14.,26.6,Cream},{13.8,25.5,Cherry},{10.5,4.,Lining},{0.,3.,Soot}},18);
+    for(int K=0;K<6;++K)
+        Skin(Bucket,10,2,true,
+            [&](int I,int J)
+            {
+                const double R=J==2?0.:(I%2?2.1:5.1)*(J?.72:1.);
+                const double A=Tau*I/10.,Z=13.+R*cos(A);
+                const double Reach=11.4+.15*Z+(J==0?-.36:J==1?.6:1.2);
+                return Ray(Tau*K/6.-R*sin(A)/13.35,Reach,Z);
+            },
+            [](int,int J){return J?Cream:Brass;});
+    for(double Side:{-1.,1.})
+        Bucket.Rod(V(0,12.7*Side,21),V(0,17.2*Side,21),1.95,Brass,8);
+    Sweep(Bucket,14,5,
+        [](double T){return V(-16.*sin(.5*Tau*T),16.*cos(.5*Tau*T),21.-4.*sin(.5*Tau*T));},
+        [](double){return .62;},[](double){return Cream;});
     Swell(P,Toys,Tip.X+37.*cos(2.55),Tip.Y+37.*sin(2.55),23,17,2.7,7,Damp.Color);
-    const V Spade=Brink(P,Moat,3.42,Level,1),Handle=Spade+V(-14,-5,56);
-    P.Pen(Toys).Rod(Spade+(Handle-Spade)*.3,Handle,1.7,Straw,6);
-    P.Pen(Toys).Rod(Handle-V(-2,6,0),Handle+V(-2,6,0),2.1,Vermilion,6);
-    Beam(P.Pen(Toys),Spade+(Handle-Spade)*.36,Spade-(Handle-Spade)*.1,7,1.,Vermilion);
+
+    // A pressed blade curls around the wooden shaft. Its toes are buried
+    // in the bank. The socket and stirrup share the pail's enamel.
+    const V Spade=Brink(P,Moat,3.42,Level,1,1.3),Stem(-14,-5,56);
+    const FPen Scoop=P.Pen(Toys,Spade,FRotationMatrix::MakeFromZY(Stem,V(5,-14,0)).ToQuat());
+    Skin(Scoop,12,4,true,
+        [&](int I,int J)
+        {
+            constexpr double Half[]={6.,8.,7.7,6.7,1.65},High[]={-6.,2.,18.,20.,22.};
+            const double U=I<6?I*.4-1.:3.4-.4*I;
+            const double Bend=U*U*Half[J]*.26;
+            return V(Bend+(I<6?.56:-.56),U*Half[J],High[J]-(J>1?U*U*(J-1):0.));
+        },
+        [&](int I,int J){return !J || I==0 || I==5?Cherry:J==3?Coral:Lacquer;});
+    Turned(Scoop,{{0.,11.,Cherry},{1.2,11.,Cherry},{2.2,20.,Lacquer},{2.3,24.,Lacquer},{2.3,24.,Cream},
+        {2.,25.5,Cream},{1.45,25.5,Cream},{1.45,25.5,Cane},{1.28,47.,Straw},{1.28,47.,Lacquer},{1.7,51.,Cherry},{0.,51.,Cherry}},8);
+    for(double Side:{-1.,1.})
+        Sweep(Scoop,5,6,
+            [&](double T){return V(0,Side*5.6*sin(.25*Tau*T),49.+8.*T*T);},
+            [](double){return 1.1;},[&](double){return Lacquer;});
+    Turned(Scoop.Set(Lift(57.),Bank(-.25*Tau)),{{0.,-7.,Cherry},{1.9,-6.,Lacquer},{1.55,0.,Coral},{1.9,6.,Lacquer},{0.,7.,Cherry}},9);
     for(int K=0;K<6;++K)
     {
         const FVector2D E=Past(P,Moat,1.05*K+.3,Level,17.+9.*(K%2));

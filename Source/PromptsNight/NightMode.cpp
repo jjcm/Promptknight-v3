@@ -269,6 +269,19 @@ void ANightMode::Roster()
             Row.SyncPercent=Row.Arrived?100:FMath::Clamp(FMath::FloorToInt(Work*100.f/FMath::Max(1,Pilots.Num()-1)),0,99);
         }
     }
+    // Use the authenticated reservations, never a client-provided leader
+    // flag or the order in which network handshakes happened to finish.
+    if(const auto* Net=GetGameInstance()->GetSubsystem<UNightOnline>();Online && Net && Net->Matched())
+    {
+        TMap<FString,int32> Order;
+        for(const auto& Seat:Net->Seats)Order.Add(Seat.Id,Seat.Slot);
+        Match->Roster.StableSort([&](const FNightSeat& A,const FNightSeat& B)
+        {
+            const auto* Left=Order.Find(A.User);
+            const auto* Right=Order.Find(B.User);
+            return (Left?*Left:MAX_int32)<(Right?*Right:MAX_int32);
+        });
+    }
     Match->ForceNetUpdate();
 }
 void ANightMode::Ready(ANightPilot* P,bool On)
@@ -352,6 +365,7 @@ void ANightMode::Start(ANightPilot* Host,bool Training)
         Player.RivalSkin=Rival;
     }
     Match->Damage.Clear();
+    Match->Harvest.Reset();
     if(Match->Island)Match->Island->Restore();
     Match->Match=Reserved?Net->MatchId:FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
     Match->Field=Count;
@@ -408,10 +422,10 @@ void ANightMode::FormUp()
             {
                 NIGHT_TIMED_SCOPE(PlanStarts);
                 Land.Show(true);
-                PlanStarts(Plan,Land);
                 // Gameplay loot stays sealed until a player opens a chest.
                 check(Items.IsEmpty());
                 Plan.Sockets=ANightChest::Choose(Land.Architecture.Rooms,Match->Seed);
+                PlanStarts(Plan,Land);
                 Plan.Step=EStep::Chests;
                 break;
             }
@@ -500,30 +514,40 @@ void ANightMode::FormUp()
 
 void ANightMode::PlanStarts(FNightFormation& Plan,ANightIsland& Land)
 {
-    const double Theta=Heading;
-    const auto& Districts=NightDestinations::Districts();
     auto& Airfields=Plan.Airfields;
-    Airfields=NightDestinations::Flights(Match->Seed);
+    Airfields=NightDestinations::Landings(Match->Seed,Land.Architecture.Rooms,Plan.Sockets);
     auto& Spots=Plan.Spots;
     Spots.Reserve(Match->Field);
-    // Alternate launch corridors so every human has a choice of unoccupied
-    // ground or the nearest landmark, with a nearby source of supplies.
+    FRandomStream Paths(Match->Seed^0x5ef784c1);
     for(int I=0;I<Match->Field;++I)
     {
-        // Spread players evenly across drop sites. A flight has enough
-        // reach to peel off toward a satellite house or a quieter farm.
-        const int Sector=Airfields[I%Airfields.Num()];
-        const FVector2D Center=Districts[Sector].At;
-        const double R=Random.FRandRange(5730,11500);
-        // A full field has five or six gliders around each district.
-        // Evenly space each group around its own centre. Simple slot
-        // multiplication would put the fourth and fifth arrivals together.
-        const int InGroup=1+(Match->Field-1-I%Airfields.Num())/Airfields.Num();
+        const int Sector=I%Airfields.Num();
+        const FVector2D Center=Airfields[Sector];
+        const int InGroup=1+(Match->Field-1-Sector)/Airfields.Num();
         const double Wing=2.*PI*(I/Airfields.Num())/InGroup;
-        const double Dir=Theta+Wing+Sector*1.914;
-        FVector Spot=Land.SafeAt(Center+FVector2D(cos(Dir),sin(Dir))*R,155,Random);
-        Spots.Add(Spot);
+        const double Dir=Heading+Wing+Sector*1.914;
+        const double R=Paths.FRandRange(3750.f,8600.f);
+        FVector Best=FVector::ZeroVector;
+        double Score=-1.;
+        for(int J=0;J<8;++J)
+        {
+            const double Turn=Dir+2.399963229728653*J;
+            const auto Pin=Center+FVector2D(cos(Turn),sin(Turn))*(J<5?R:.45*R);
+            const auto Floor=Land.SafeAt(Pin,155,Paths);
+            // SafeAt falls back to the central plaza on a failed search.
+            // Never stack outlying coastal or cliff approaches there.
+            if(FVector2D::DistSquared(FVector2D(Floor),Center)>FMath::Square(13400.))continue;
+            double Near=MAX_dbl;
+            for(const auto& Other:Spots)Near=FMath::Min(Near,FVector::DistSquared2D(Floor,Other));
+            if(Near>Score){Score=Near;Best=Floor;}
+            if(Near>=FMath::Square(11000.))break;
+        }
+        if(Score<0.)Best=FVector(Center,ANightIsland::Height(Center.X,Center.Y));
+        Spots.Add(Best);
     }
+#if !UE_BUILD_SHIPPING
+    UE_LOG(LogTemp,Display,TEXT("Night routing %d gliders via %d supply sites"),Spots.Num(),Airfields.Num());
+#endif
 }
 
 // No possession, physics or trial reservation until all players have seen
@@ -553,7 +577,6 @@ void ANightMode::PlaceFighters(FNightFormation& Plan)
         TEXT("Lilac"),TEXT("Nectar"),TEXT("Sprout")};
     static_assert(UE_ARRAY_COUNT(Rivals)>=NightRules::SoloSize);
     const int Offset=RivalOffset;
-    const auto& Districts=NightDestinations::Districts();
     const auto& Airfields=Plan.Airfields;
     auto& Spots=Plan.Spots;
 #if !UE_BUILD_SHIPPING
@@ -572,7 +595,7 @@ void ANightMode::PlaceFighters(FNightFormation& Plan)
     for(int I=0;I<Match->Field;++I)
     {
         const FVector Spot=Spots[I]+FVector(0,0,NightRules::DropHeight);
-        const FVector Aim(Districts[Airfields[I%Airfields.Num()]].At,0.);
+        const FVector Aim(Airfields[I%Airfields.Num()],0.);
         FRotator Orientation(0,(Aim-Spot).Rotation().Yaw,0);
         FActorSpawnParameters Params;
         Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -582,7 +605,7 @@ void ANightMode::PlaceFighters(FNightFormation& Plan)
         if(I<Pilots.Num())
         {
             ANightPilot* P=Pilots[I];
-            P->DefaultDrop=Districts[Airfields[I%Airfields.Num()]].At;
+            P->DefaultDrop=Airfields[I%Airfields.Num()];
             for(int K=0;K<I;++K)
                 if(Match->Squad(P->User,Pilots[K]->User)){P->DefaultDrop=Pilots[K]->DefaultDrop;break;}
             // Staging can render several frames before the first visit.
@@ -620,8 +643,6 @@ void ANightMode::Drop()
         return;
     }
     Match->Phase=ENightPhase::Drop;
-    const auto Airfields=NightDestinations::Flights(Match->Seed);
-    const auto& Districts=NightDestinations::Districts();
     for(int I=0;I<Fighters.Num();++I)
     {
         auto* F=Fighters[I].Get();
@@ -636,9 +657,16 @@ void ANightMode::Drop()
                 const FVector2D Around(Fighters[K]->GetActorLocation());
                 FRandomStream Pair(Match->Seed ^ (0x36c5a4+K));
                 const double A=Pair.FRandRange(0.f,2.f*PI);
-                const FVector2D Wanted=Around+FVector2D(cos(A),sin(A))*Pair.FRandRange(7900.f,13600.f);
+                // A returning rival gets a neighboring lane rather than a
+                // guaranteed fight on the squad's first chest.
+                const FVector2D Wanted=Around+FVector2D(cos(A),sin(A))*Pair.FRandRange(22400.f,32800.f);
                 const FVector Start=Match->Island->SafeAt(Wanted,155,Pair)+FVector(0,0,NightRules::DropHeight);
-                F->SetActorLocationAndRotation(Start,FRotator(0,A*180./PI+180.,0),false,nullptr,ETeleportType::TeleportPhysics);
+                if(FVector2D::DistSquared(FVector2D(Start),Wanted)<FMath::Square(4600.) &&
+                   !Fighters.ContainsByPredicate([&](const auto& Other)
+                   {
+                       return Other.Get()!=F && FVector::DistSquared2D(Start,Other->GetActorLocation())<FMath::Square(12000.);
+                   }))
+                    F->SetActorLocationAndRotation(Start,FRotator(0,A*180./PI+180.,0),false,nullptr,ETeleportType::TeleportPhysics);
             }
             F->LaunchFromSky();
             continue;
@@ -681,8 +709,7 @@ void ANightMode::Drop()
         F->LaunchFromSky();
         // Show the landing district under the wing at the start, including
         // short approaches to a fort directly below the launch lane.
-        const auto& Town=Districts[Airfields[I%Airfields.Num()]];
-        const FVector Into=(Chosen?Target:FVector(Town.At,Town.Floor+630.))-F->GetActorLocation();
+        const FVector Into=Target-F->GetActorLocation();
         const double Pitch=FMath::Clamp(Into.Rotation().Pitch+16.5,-55.,-30.);
         P->SetControlRotation(FRotator(Pitch,LaunchYaw,0));
         if(Chosen)P->ClientSetLocation(F->GetActorLocation(),P->GetControlRotation());
@@ -916,6 +943,7 @@ void ANightMode::ClearIsland()
     Match->Field=Match->Alive=0;
     Match->Practice=Match->PracticeRain=false;
     Match->Damage.Clear();
+    Match->Harvest.Reset();
     Match->Match.Reset();
     if(Match->Island)Match->Island->Restore();
     if(Match->Island)Match->Island->Show(false);
@@ -989,7 +1017,8 @@ void ANightMode::Tick(float Dt)
             // all its materials have been drawn. No charge during warmup.
             Match->StartBoardingClock();
             if(!Match->Practice)
-                for(ANightPilot* Member:Pilots)SetDrop(*Member,Member->DefaultDrop,true);
+                for(ANightPilot* Member:Pilots)
+                    if(Match->CanChooseDrop(Member->User))SetDrop(*Member,Member->DefaultDrop,true);
             UE_LOG(LogTemp,Display,TEXT("Night fly-in began with %d ready"),Pilots.Num());
             Match->ForceNetUpdate();
         }

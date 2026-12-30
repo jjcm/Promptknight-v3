@@ -96,7 +96,9 @@ void Ink::FUI::PartyNames()
         const C Tone=!I?Lime:Member.Ready?Sea:Paper;
         const double X=Group.X(I),Y=I?624.:649.;
         const double Width=FMath::Min(Group.Width()-12.,FMath::Max(123.,Measure(Member.Name,20,Bold).X+61.));
-        Cut(X-.5*Width,Y-20,Width,40,Tint(Night,.91),6,6);
+        const FString Who=TEXT("net.person.")+Member.Id;
+        if(I)Tap(Who,X-.5*Width,Y-20,Width,40);
+        Cut(X-.5*Width,Y-20,Width,40,I && Hot(Who)?Hue(0x364876):Tint(Night,.91),6,6);
         Sign(Lead?Crown:!Ready?Clock:Member.Ready?Check:Player,X-.5*Width+23,Y,21,Lead?Sun:Tone);
         Text(Member.Name,X+14,Y,20,Tone,Bold,Center,Width-49);
         if(!Ready)Text(Member.Skin.IsEmpty()?TEXT("Choosing…"):TEXT("Loading…"),X,Y-70,18,Paper,Bold,Center,Width,1);

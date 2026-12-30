@@ -128,7 +128,7 @@ void UNightOnline::PreviewJob()
     Sketch=nullptr; SketchKey.Reset();
     auto Request=FHttpModule::Get().CreateRequest();
     Request->SetVerb(TEXT("GET"));
-    Request->SetURL(Site+TEXT("/v1/skins/")+Active->Id+TEXT("/preview?v=")+Active->Preview);
+    Request->SetURL(NightRemote::Endpoint(Sandbox)+TEXT("/v1/skins/")+Active->Id+TEXT("/preview?v=")+Active->Preview);
     Request->SetHeader(TEXT("Authorization"),TEXT("Bearer ")+Auth);
     Request->SetTimeout(14.f);
     Request->SetDelegateThreadPolicy(EHttpRequestDelegateThreadPolicy::CompleteOnGameThread);
@@ -402,7 +402,7 @@ UTexture2D* UNightOnline::LabPortrait(const FString& Key)
        PictureRetry.FindRef(Key)>FPlatformTime::Seconds())return nullptr;
     RequestingPictures.Add(Key);
     auto Request=FHttpModule::Get().CreateRequest();
-    Request->SetURL(Site+TEXT("/v1/skins/")+Key+TEXT("/portrait"));
+    Request->SetURL(NightRemote::Endpoint(Sandbox)+TEXT("/v1/skins/")+Key+TEXT("/portrait"));
     Request->SetVerb(TEXT("GET"));
     Request->SetHeader(TEXT("Authorization"),TEXT("Bearer ")+Auth);
     Request->SetTimeout(18.f);
@@ -520,7 +520,7 @@ void UNightOnline::Retrieve(FNightJob Item,bool Photo,bool Network)
     };
     if(!Network){Check({});return;}
     auto Request=FHttpModule::Get().CreateRequest();
-    Request->SetURL(Site+TEXT("/v1/skins/")+Item.Id+(Photo?TEXT("/portrait"):TEXT("/skin")));
+    Request->SetURL(NightRemote::Endpoint(Sandbox)+TEXT("/v1/skins/")+Item.Id+(Photo?TEXT("/portrait"):TEXT("/skin")));
     Request->SetVerb(TEXT("GET"));
     Request->SetHeader(TEXT("Authorization"),TEXT("Bearer ")+Auth);
     Request->SetTimeout(90.f);

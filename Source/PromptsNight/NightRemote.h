@@ -8,6 +8,25 @@ namespace NightRemote
 {
     using Json=TSharedPtr<FJsonObject>;
     inline const FString Site=TEXT("https://promptknight.fun");
+    // Loopback is for disposable development clients only. Never redirect a
+    // normal session, saved sign-in or browser action to a test listener.
+    inline int LocalPort()
+    {
+#if !UE_BUILD_SHIPPING
+        const TCHAR* Cmd=FCommandLine::Get();
+        int32 Port=0;
+        FString Fixture;
+        if(FParse::Param(Cmd,TEXT("NightSandbox")) && FParse::Param(Cmd,TEXT("RenderOffscreen")) &&
+           FParse::Value(Cmd,TEXT("NightSession="),Fixture) && !Fixture.IsEmpty() &&
+           FParse::Value(Cmd,TEXT("NightLocalRelay="),Port) && Port>1024 && Port<=65535)return Port;
+#endif
+        return 0;
+    }
+    inline FString Endpoint(bool Sandbox)
+    {
+        const int Port=Sandbox?LocalPort():0;
+        return Port?FString::Printf(TEXT("http://127.0.0.1:%d"),Port):Site;
+    }
     inline Json New(){return MakeShared<FJsonObject>();}
     inline bool Hex(const FString& Text,int Length)
     {

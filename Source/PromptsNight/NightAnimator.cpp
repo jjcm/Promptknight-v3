@@ -3519,7 +3519,7 @@ void FNightAnimator::GuardKnees(const FNightRig& Rig,FNightFrame& Out,float Dt,b
 }
 
 // Transfer weight into a strike in tight quarters. Move the pelvis
-// and the whole two-handed grip as a unit along the wall, bending the
+// and the entire grip as a unit along the wall, bending the
 // legs around their existing ankle frames. Keep this out of Previous
 // so that a deep knee bend cannot feed back into ordinary locomotion.
 void FNightAnimator::PressBlow(const FNightRig& Rig,const FNightDrive& D,FNightFrame& Out,float Dt,int Visual)
@@ -3580,6 +3580,16 @@ void FNightAnimator::PressBlow(const FNightRig& Rig,const FNightDrive& D,FNightF
         const float Share=Ease(.264f,.383f,D.Swing)*(1.f-Ease(.455f,.64f,D.Swing));
         Lean=Drift*Share*Ease(9.f,23.f,FMath::Abs(Miss));
         Amount=FMath::Max(Amount,.158f*FMath::Abs(Lean));
+        // Reserve room for the feet under a low, broad belly. The filmed
+        // crouch has already moved the root. Only limit the extra dip we
+        // add when transferring weight into a near-vertical panel.
+        if(Amount>0.f && Rig.SwingHull.PelvisDepth>0.f)
+        {
+            FNightGround::FPatch Patch;
+            const float Floor=D.Ground && D.Ground->Sample(Out.Root,Patch)?Patch.Z:0.f;
+            const float RoomLeft=Out.Root.Z-Floor-Rig.SwingHull.PelvisDepth-.047f*Rig.Dimensions.Z;
+            Amount=FMath::Min(Amount,FMath::Max(0.f,RoomLeft));
+        }
     }
     WallLean+=FMath::Clamp((Lean-WallLean)*Weight(Dt,45.f),-242.f*Dt,242.f*Dt);
     if(FMath::Abs(WallLean)<.036f)WallLean=0.f;

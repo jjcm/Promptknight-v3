@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "NightCourse.h"
 #include "NightStructure.h"
+#include "NightOrchard.h"
 #include "NightBreakFX.h"
 #include "NightFlightArt.h"
 #include "NightDrift.h"
@@ -64,6 +65,7 @@ public:
     void PreparePractice(int Fort);
     FNightChart Footpaths;
     FNightArchitecture Architecture;
+    FNightOrchard Orchard;
     TArray<FNightBlock> Obstacles;
     int Breakable(const FHitResult& Hit) const;
 #if !UE_BUILD_SHIPPING

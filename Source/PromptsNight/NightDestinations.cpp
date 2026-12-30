@@ -144,6 +144,57 @@ namespace NightDestinations
         return DrawSites(Seed,Fanout);
     }
 
+    TArray<FVector2D> Landings(int32 Seed,TConstArrayView<FNightChestSocket> Rooms,
+                               TConstArrayView<int> Stocked)
+    {
+        const auto& Towns=Districts();
+        TArray<FVector2D> Centers;
+        Centers.Reserve(NightRules::FieldSize);
+        for(int Index:Flights(Seed))Centers.Add(Towns[Index].At);
+#if !UE_BUILD_SHIPPING
+        // Preserve the focused warm-start/performance tests.
+        if(Centers.Num()!=Towns.Num())return Centers;
+#endif
+        struct FCandidate {FVector2D At; double Gap,Weight;};
+        TArray<FCandidate> Sites;
+        Sites.Reserve(Stocked.Num());
+        FRandomStream Routes(Seed^0x358a6bdf);
+        // Favor quieter houses, camps and remote stores. A compound with
+        // twenty stocked rooms should not attract twenty arrival lanes.
+        for(int Index:Stocked)
+        {
+            if(!Rooms.IsValidIndex(Index))continue;
+            const FVector2D Spot(Rooms[Index].Foot);
+            if(!NightRules::CanMark(Spot) || Spot.SizeSquared()>FMath::Square(double(NightRules::Arena)))continue;
+            double Gap=MAX_dbl;
+            for(const auto& Town:Centers)Gap=FMath::Min(Gap,FVector2D::DistSquared(Spot,Town));
+            if(Gap<FMath::Square(11500.) || ANightIsland::Height(Spot.X,Spot.Y)<=55.)continue;
+            Sites.Add({Spot,Gap,Routes.FRandRange(.52f,1.f)});
+        }
+        // Update each nearest distance only for the newly added center.
+        // A separate match-seeded draw varies which satellite gets a lane.
+        while(Centers.Num()<NightRules::FieldSize && !Sites.IsEmpty())
+        {
+            double Best=0.;
+            int Pick=INDEX_NONE;
+            for(int I=0;I<Sites.Num();++I)
+            {
+                const auto& Candidate=Sites[I];
+                const double Score=Candidate.Gap*Candidate.Weight;
+                if(Candidate.Gap>=FMath::Square(11500.) && Score>Best){Best=Score;Pick=I;}
+            }
+            if(Pick==INDEX_NONE)break;
+            const FVector2D Site=Sites[Pick].At;
+            Sites.RemoveAtSwap(Pick,1,EAllowShrinking::No);
+            Centers.Add(Site);
+            for(auto& Other:Sites)Other.Gap=FMath::Min(Other.Gap,FVector2D::DistSquared(Site,Other.At));
+        }
+        // Shuffle after selection, giving people and bots the same chance
+        // at a major town. No extra map icons, loot or network payload.
+        for(int I=Centers.Num()-1;I>0;--I)Centers.Swap(I,Routes.RandRange(0,I));
+        return Centers;
+    }
+
 #if !UE_BUILD_SHIPPING
     bool Survey()
     {

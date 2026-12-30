@@ -14,7 +14,7 @@ enum class ENightPhase : uint8 { Lobby, Room, Countdown, Drop, Battle, Results }
 
 enum class ENightScreen : uint8 { Play, Locker, Studio, Network, Room, Field, Result, Profile };
 enum class ENightPopup : uint8 { None, Options, Video, Pause, Depart, Name, Help, Prompt, Choose, Production, Catalog };
-enum class ENightEdit : uint8 { None, Prompt, Address, Name, Friend };
+enum class ENightEdit : uint8 { None, Prompt, Address, Name, Friend, FriendSearch };
 
 // Only the owner and the other members of their squad receive these rows.
 // Send one immutable snapshot with settlement, even if pawns already left view.
@@ -231,6 +231,15 @@ namespace NightRules
     FString CleanIP(const FString& Address);
 }
 
+USTRUCT()
+struct FNightHarvest
+{
+    GENERATED_BODY()
+    UPROPERTY() int32 Id=INDEX_NONE;
+    UPROPERTY() float Until=0;
+    UPROPERTY() uint32 Round=0;
+};
+
 UCLASS()
 class ANightState : public AGameStateBase
 {
@@ -248,6 +257,9 @@ public:
     UPROPERTY(Replicated) TArray<FString> PublicPool;
     UPROPERTY(Replicated) FString Match;
     UPROPERTY(Replicated) FNightWearLog Damage;
+    UPROPERTY(Replicated) TArray<FNightHarvest> Harvest;
+    UFUNCTION(NetMulticast,Unreliable)
+    void Harvested(uint32 Round,int32 Bed);
     UFUNCTION(NetMulticast,Unreliable)
     void Splinters(uint32 Round,const TArray<uint16>& Groups,FVector_NetQuantize Point,FVector_NetQuantizeNormal Normal,bool Broken);
     uint32 RoundStamp() const {return FCrc::StrCrc32(*Match);}
@@ -289,6 +301,19 @@ public:
     void MountSurface();
     TSharedPtr<struct FStreamableHandle> Environment;
     FNightSeat* FindSeat(const FString& User);
+    // Match reservations put the party captain first, independent of
+    // connection order. A solo or LAN player's seat is its own drop leader.
+    const FNightSeat* DropLeader(const FString& User) const
+    {
+        const auto* Own=Roster.FindByPredicate([&](const FNightSeat& Row){return Row.User==User;});
+        if(!Own || !Own->Team)return Own;
+        return Roster.FindByPredicate([&](const FNightSeat& Row){return Row.Team==Own->Team;});
+    }
+    bool CanChooseDrop(const FString& User) const
+    {
+        const auto* Captain=DropLeader(User);
+        return Captain && Captain->User==User;
+    }
     bool Squad(const FString& A,const FString& B) const
     {
         if(A.IsEmpty() || B.IsEmpty())return false;

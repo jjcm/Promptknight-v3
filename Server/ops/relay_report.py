@@ -37,8 +37,8 @@ def player(row, size, players, data, field=100):
             f"Night result #{row['rank']} of {field}," in log, "Field size differs")
     require(f"Night closed relay slot {slot}, datagrams out {row['sent']} in {row['received']}" in log,
             "Transfer did not match the client log")
-    require(row["partyPins"] == row["gamePins"] == size and
-            f"Night online verified {size} private drop pins" in log and
+    require(row["partyPins"] == 1 and row["gamePins"] == size and
+            "Night online verified 1 private drop pins" in log and
             f"Night online verified {size} field markers" in log, "Wrong squad markers")
     result = dict(platform=platform, rank=row["rank"], sent=row["sent"], received=row["received"])
     if slot:
@@ -54,6 +54,21 @@ def player(row, size, players, data, field=100):
         require(m and dict(zip(TOTALS, map(int, m.groups()))) == row["team"] and
                 row["team"]["players"] == size, "Client totals differ")
     return result, log
+
+
+def road_impact(host, guest):
+    contacts = re.findall(r"Night road contact (\d+\.\d+) -> (\d+\.\d+), lost (\d+)", host)
+    require(len(contacts) == 1, "Expected one vehicle contact")
+    speed, exit_speed, loss = contacts[0]
+    require(float(speed)*.65 < float(exit_speed) < float(speed) and int(loss) > 0, "No follow-through")
+    distances = []
+    for side, log in (("host", host), ("guest", guest)):
+        outcome = re.findall(rf"Night road verified {side} (\d+) cm, damage (\d+)", log)
+        require(f"Night transfer verified {side}" in log and len(outcome)==1
+                and outcome[0][1]==loss and int(outcome[0][0])>0, "Transfer, damage or launch mismatch")
+        distances.append(int(outcome[0][0]))
+    return dict(damage=int(loss), entryKmH=round(float(speed)*.036,2), exitKmH=round(float(exit_speed)*.036,2),
+                hostLaunchCm=distances[0], guestObservedAtLeastCm=distances[1], weaponAndAmmoTransferred=True)
 
 
 def match(folder):
@@ -75,7 +90,11 @@ def match(folder):
     out = dict(seed=seed, host=info, guests=[by_slot[i][0] for i in range(1, n)],
                pinsPerSquad=size, receiptSHA256=hashlib.sha256(raw).hexdigest(),
                preparedHost="Night hosting prepared lobby in " in log)
-    if "leftFirst" in host:
+    if host.get("road"):
+        require(n==2 and size==1 and all(row.get("road") for row in rows) and data.get("loopback"),
+                "Road checks require two local opponents")
+        out.update(mode="road", impact=road_impact(log, by_slot[1][1]))
+    elif "leftFirst" in host:
         require(n == 2 and sum(c["leftFirst"] for c in rows) == 1 and
                 f"Night verified live teammate after retirement, first {int(not host['leftFirst'])}" in log and
                 all("completed with early departure" in item[1] for item in by_slot.values()),
@@ -116,6 +135,15 @@ def report(tags):
     require(tags and all(re.fullmatch("[a-z0-9_]+", tag) for tag in tags), "Invalid run name")
     runs = [match(ROOT / "Saved/QA/LiveGame" / tag) for tag in tags]
     require(len({r["receiptSHA256"] for r in runs}) == len(runs), "Duplicate result")
+    locations = set()
+    for tag in tags:
+        data = json.loads((ROOT / "Saved/QA/LiveGame" / tag / "verified.json").read_bytes())
+        locations.add((bool(data.get("loopback")), bool(data.get("editor"))))
+    require(len(locations)==1, "Keep deployment and editor receipts separate")
+    local, editor = locations.pop()
+    if local:
+        return dict(release=version, protocol=int(wire), build="Unreal Editor" if editor else "Packaged Development",
+                    scope="Private Mac clients on a disposable loopback server with synthetic accounts.", runs=runs)
     return dict(release=version, protocol=int(wire), build="Packaged Development",
                 scope="Private scripted parties on the public service. Mac clients also render the HUD. "
                       "Linux and Windows clients are headless. Windows runs under Wine.",

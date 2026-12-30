@@ -56,7 +56,10 @@ bool FNightTunnel::Open(int MySlot,int Count,const FString& Match,const FString&
     Hello->SetNumberField(TEXT("slot"),Slot);
     Hello->SetStringField(TEXT("ticket"),Ticket);
     Introduction=Encode(Hello);
-    Socket=FWebSocketsModule::Get().CreateWebSocket(TEXT("wss://promptknight.fun/v1/relay"));
+    const int LocalPortNumber=NightRemote::LocalPort();
+    const FString Target=LocalPortNumber?
+        FString::Printf(TEXT("ws://127.0.0.1:%d/v1/relay"),LocalPortNumber):TEXT("wss://promptknight.fun/v1/relay");
+    Socket=FWebSocketsModule::Get().CreateWebSocket(Target);
     Socket->OnConnected().AddSP(this,&FNightTunnel::Connected);
     Socket->OnConnectionError().AddSP(this,&FNightTunnel::ConnectionError);
     Socket->OnClosed().AddSP(this,&FNightTunnel::Closed);

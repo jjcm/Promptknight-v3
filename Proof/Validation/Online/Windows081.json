@@ -1,0 +1,85 @@
+{
+  "platform": "Windows x86_64 Shipping",
+  "version": "0.8.1",
+  "sha256": "fb6aab56fa829a572bbf02f8317ec511226e5fdee1e34389194b1fd0bae4b2f9",
+  "runtime": "Wine with DXVK",
+  "renderer": "Direct3D 11",
+  "nativeWindows": false,
+  "cache": "Local signed patch in an isolated Wine prefix",
+  "fresh": {
+    "trial_count": 35,
+    "ran_seconds": 14.84,
+    "lobby_seconds": 4.63,
+    "locker_seconds": 2.04,
+    "update_receipt": true,
+    "display_mode": true,
+    "live_after_ten_seconds": true
+  },
+  "updates": [
+    {
+      "previous": "0.8.0",
+      "bytes": 18810355,
+      "timingSeconds": 10.43,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.7.9",
+      "bytes": 20372208,
+      "timingSeconds": 10.92,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.7.8",
+      "bytes": 39909382,
+      "timingSeconds": 10.81,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.7.7",
+      "bytes": 41147341,
+      "timingSeconds": 10.75,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.7.6",
+      "bytes": 52743828,
+      "timingSeconds": 10.8,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    }
+  ]
+}

@@ -21,6 +21,8 @@ struct FNightSwingHull
     TArray<FBound> Limits;
     TArray<int32> Sites,HeadSites,BootSites,Coil[2];
     TArray<uint8> Gripping;
+    // Distance from pelvis to the underside of a low, torso-weighted body.
+    float PelvisDepth=0.f;
     void Bind(const FNightRig& Rig);
     FVector3f Clearance(const FNightRig& Rig,TConstArrayView<FVector3f> P,TConstArrayView<FQuat4f> Q,
         const FNightFrame& Frame,float Extension,FVector3f Normal,FVector3f Last,float Dt,bool Flying,FVector3f Hint) const;

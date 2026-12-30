@@ -410,6 +410,22 @@ namespace NightLift
         return V(207.*Arch,-S*(Chord*Fall+Sweep*Arch),207.*Chord).GetSafeNormal();
     }
 
+    // The strap and fitting rings turn with the rider, but their local angles
+    // never change. Sample them once, using the same angles as the canopy.
+    template<int Sides>
+    struct FRing
+    {
+        FVector2D Points[Sides];
+        FRing()
+        {
+            for(int K=0;K<Sides;++K)
+            {
+                const double A=2*PI*K/Sides;
+                Points[K]=FVector2D(cos(A),sin(A));
+            }
+        }
+    };
+
     // A cord along any line of points, round and unbroken from end to end. Its first corner
     // points along Rise, or upwards without one. An end that something else covers is left
     // open. Shut has a bit for the first end and one for the last. 2*Sides triangles for every
@@ -418,6 +434,7 @@ namespace NightLift
                        TConstArrayView<V> Rise={})
     {
         const int First=M.P.Num(),Last=Line.Num()-1;
+        static const FRing<6> Strap;
         for(int J=0;J<=Last;++J)
         {
             const V Way=((Line[J]-Line[FMath::Max(J-1,0)]).GetSafeNormal()+
@@ -427,7 +444,8 @@ namespace NightLift
             for(int K=0;K<Sides;++K)
             {
                 const double A=2*PI*K/Sides;
-                const V Out=Top*cos(A)+Side*sin(A);
+                const FVector2D Pair=Sides==6?Strap.Points[K]:FVector2D(cos(A),sin(A));
+                const V Out=Top*Pair.X+Side*Pair.Y;
                 M.Vertex(Line[J]+Out*R,Out,Paint);
                 if(!J)continue;
                 const int Low=First+(J-1)*Sides,Next=(K+1)%Sides;
@@ -620,14 +638,15 @@ namespace NightLift
 
     // A round fitting on a post. It is as square as a drum, but one skin with its light rolled
     // over both edges. X and Y lie across the post. 4*Sides triangles.
-    static void Puck(FReefMesh& M,V At,V X,V Y,double R,double Half,FPaint Paint,int Sides)
+    static void Puck(FReefMesh& M,V At,V X,V Y,double R,double Half,FPaint Paint)
     {
+        constexpr int Sides=10;
         const V Way=X^Y;
         const int Low=M.P.Num(),High=Low+Sides,Hub=High+Sides;
+        static const FRing<Sides> Circle;
         for(int End:{-1,1})for(int K=0;K<Sides;++K)
         {
-            const double A=2*PI*K/Sides;
-            const V Out=X*cos(A)+Y*sin(A);
+            const V Out=X*Circle.Points[K].X+Y*Circle.Points[K].Y;
             M.Vertex(At+Out*R+Way*(End*Half),(Out+Way*(End*.8)).GetSafeNormal(),Paint);
         }
         M.Vertex(At-Way*Half,-Way,Paint);
@@ -705,6 +724,26 @@ namespace NightLift
         }
     }
 
+    // The two ball fittings only translate until the wing folds.
+    static void Ball(FReefMesh& M,V At,double Scale,FPaint Paint)
+    {
+        if(Scale!=1.)
+        {
+            M.Globe(At,V(3.7*Scale),Paint,8);
+            return;
+        }
+        static const auto Shape=[]()
+        {
+            FReefMesh Mesh;
+            Mesh.Globe(V::ZeroVector,V(3.7),FPaint(0u),8);
+            return Mesh;
+        }();
+        const int First=M.P.Num();
+        for(int J=0;J<Shape.P.Num();++J)
+            M.Vertex(At+Shape.P[J],Shape.N[J],Paint);
+        for(int Index:Shape.I)M.I.Add(First+Index);
+    }
+
     // Risers, lines and streamers, 516 triangles on 472 corners.
     static void Lines(FReefMesh& M,const FNightWing& P,double T,double Fold,FVector Air)
     {
@@ -716,13 +755,13 @@ namespace NightLift
             // Everything on a riser shares one frame, so corners and highlights line up.
             const FQuat Axis=FQuat::FindBetweenNormals(V::UpVector,Run.GetSafeNormal());
             const V X=Axis.GetAxisX(),Y=Axis.GetAxisY(),Rise[]={X,X};
-            Puck(M,A,X,Y,6.4*Scale,3.85*Scale,Ink,10);
-            Puck(M,A+Run*.18,X,Y,4.9*Scale,1.15*Scale,Trim,10);
+            Puck(M,A,X,Y,6.4*Scale,3.85*Scale,Ink);
+            Puck(M,A+Run*.18,X,Y,4.9*Scale,1.15*Scale,Trim);
             // The bright sleeve is a length of the strap itself. A second tube over the first
             // would let its corners through.
             const V Strap[]={A,A+Run*.47,A+Run*.76,B};
             for(int J=0;J<3;++J)Piping(M,MakeArrayView(Strap+J,2),2.6*Scale,J==1?Lug:Ink,6,0,Rise);
-            M.Globe(B,V(3.7*Scale),Trim,8);
+            Ball(M,B,Scale,Trim);
             for(int J=0;J<3;++J)
             {
                 const V D=P.End(K,J)-B;

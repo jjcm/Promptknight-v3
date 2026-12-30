@@ -6,6 +6,7 @@
 #include "NightChest.h"
 #include "NightFighter.h"
 #include "NightSupply.h"
+#include "NightOrchard.h"
 
 // The prompt and the authority resolve the same verb. Keep "open" on an
 // unopened chest, but let the player collect loot at their feet without
@@ -18,6 +19,7 @@ struct FNightUse
     ANightBuggy* Car=nullptr;
     ANightEvent* Action=nullptr;
     ANightSupply* Item=nullptr;
+    FNightFruit Fruit;
 
     explicit FNightUse(const ANightFighter& Fighter)
     {
@@ -35,7 +37,7 @@ struct FNightUse
         Action=ANightEvent::Nearby(Fighter);
         if(Action){Item=nullptr;return;}
         Car=ANightBuggy::Nearby(Fighter);
-        if(!Car)return;
+        if(!Car){if(!Item)Fruit=FNightFruit::Near(Fighter);return;}
         if(ToItem<.58*FVector::DistSquared(Here,Car->GetActorLocation()))Car=nullptr;
         else Item=nullptr;
     }

@@ -621,7 +621,11 @@ void ANightIsland::Garden(float Dt)
     if(!PC || !PC->PlayerCameraManager)return;
     const auto* Camera=PC->PlayerCameraManager.Get();
     const FVector Eye=Camera->GetCameraLocation();
-    if(Open)PlantNear(Eye,Camera->GetCameraRotation().Vector(),Dt,true);
+    if(Open)
+    {
+        PlantNear(Eye,Camera->GetCameraRotation().Vector(),Dt,true);
+        if(const auto* State=GetWorld()->GetGameState<ANightState>())Orchard.Tend(*this,*State,Eye,Dt);
+    }
     else AirborneLeaves.Step(GetRootComponent(),Eye,FVector::ForwardVector,GetWorld()->GetTimeSeconds(),Dt,false);
 }
 

@@ -185,6 +185,7 @@ public:
     void Scrub(float Fraction);
     bool Pointer(bool Pressed);
     bool PointerPress(bool MarkOnly=false);
+    void PartyMenuAt(FVector2D Point);
     virtual EMouseCursor::Type GetMouseCursor() const override;
     void SetCursorMode(bool Free);
     void Interact();
@@ -349,5 +350,5 @@ private:
 // Wire values used by both local input and the offscreen match driver.
 namespace NightKeys
 {
-    enum { Take, Reload, Cycle, Restore, Mallet, Swing, ExitRide, LeaveCable };
+    enum { Take, Reload, Cycle, Restore, Mallet, Swing, ExitRide, LeaveCable, Forage, DropGun, DropAmmo };
 }

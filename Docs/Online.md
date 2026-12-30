@@ -18,7 +18,7 @@ When the service offers a former trial as an opponent, the match reserves its id
 
 ## Multiplayer compatibility
 
-Version 0.8.0 uses `wire=7` for **100 seats** in a match and up to **four people** per party. The matchmaker admits whole parties. Every unclaimed seat becomes a bot at launch. A closed party remains on the same team. A full human match therefore needs no bots. Existing versions retain their original field sizes in separate matchmaking pools. Load and network capacity still depend on the listen host, the relay and each client's connection.
+Version 0.8.1 uses `wire=8` for the new shared pickups, vehicle impacts and party controls. Update everyone in the party before joining. This version and 0.8.0 (`wire=7`) both support **100 seats** in a match and up to **four people** per party. The matchmaker admits whole parties. Every unclaimed seat becomes a bot at launch. A closed party remains on the same team. A full human match therefore needs no bots. Existing versions retain their original field sizes in separate matchmaking pools. Load and network capacity still depend on the listen host, the relay and each client's connection.
 
 Version 0.7.9 uses `wire=6` for weapon upgrades and updated terrain collision. Versions 0.7.7 and 0.7.8 use `wire=5` for timed revives and recovery tokens. Versions 0.7.0 through 0.7.6 use `wire=4` for island events, new vehicles and skin history. The 0.6 client uses `wire=3` for the new car controls and projectile messages. Mac and Linux players on 0.5.0 and 0.5.1 share the earlier `wire=2` queue. All pools use the same accounts, friends and lockers. Matchmaking separates them in public and private queues. If your party has both versions, update everyone before queuing. An incompatible group gets an upgrade notice and keeps its draws.
 
@@ -31,6 +31,10 @@ Use **All Skins** in Motion Lab to preview any finished skin. `GET /v1/lab/skins
 Set `PK_ADMIN_ACCOUNT` to a stable user ID to enable [the dashboard](https://promptknight.fun/admin). The deployment tool reads this value from the private `Saved/QA/Ops/admin-id` file. Leave it unset to disable access. Only a valid browser login for that user can open the dashboard, read snapshots or fetch its portraits. The game and worker credentials have separate scopes.
 
 The read-only dashboard lists players, active games, the skin catalog and both queues. Select a player to see their stats and requests. Running jobs appear above waiting jobs in each lane. The catalog combines the bundled cast, alternate studies and completed player creations. Signed-in clients from 0.7.7 report local solo and practice activity. Anonymous offline games cannot appear here. Request text and queue details are private operator data.
+
+The **Failed skins** view opens each request in a private Studio dialog. Play or scrub the most recent saved motion preview and inspect the checks and repair history. A failed action can have a playable draft. A request that stopped before a fit may only have a drawing or a reason for stopping. The service retains a small rendered review separately from the raw production files. Preview images and motion sheets require the same administrator browser session as the dashboard.
+
+The repair summary covers the most recent 100 settled requests. It shows coverage and uses only supported, non-policy records from worker revision 89 onwards. Compare **Sent to Astra** against all tracked requests and **Failed after Astra** against requests handed to the agent. A denominator of zero has no measured rate. See the [operator checks](SkinQA.md#learning-from-a-failed-fit) for a report by revision.
 
 ### Departures
 
@@ -112,6 +116,8 @@ The worker checks for 25 GiB free before it claims a new request. A studio below
 
 Free and rapid share one [local retention policy](../Server/worker/retention.py). Sabin keeps the **last three successful skins and last three failed attempts** in separate histories ordered by generation time. Each history spans both queues. A failure keeps whatever the generator produced, including any films, drawings, meshes, tracked poses and per-skin training files. A fourth failure retires the oldest failure. A successful delivery only displaces an older success. Active jobs stay protected. Canceled jobs release their partial work on confirmation. The worker removes uploaded references at settlement for every outcome and keeps playable packages, portraits, previews and small records when retiring sources.
 
+Run `ssh sabin 'python3 -IB - --titles' < Server/worker/retention.py` from the checkout for a read-only inventory. It lists both histories in completion order, with UTC times, film counts and mesh and bind availability. Omit `--titles` for a nameless report. Unsettled jobs and sources trimmed before the policy changed do not occupy slots.
+
 A restart retries unfinished cleanup. Both queues check their outstanding claims and take the same job locks as the renderer. Cleanup verifies each completed package and portrait before and after removal. It only removes a separate sculpt when both copies of its build record agree. Delivery to the locker, ownership, the shared model library and published downloads are unaffected. A retained playable file can be downloaded again, but rebuilding a trimmed skin from its original takes is no longer possible.
 
 An account can cancel its own free job while it waits or runs. The server removes its reference, prevents publication and frees the queue position in one database update. On its next heartbeat or reconnect the worker confirms the canceled reservation, stops that job’s private systemd scope, verifies the run lock and removes its reference. A network timeout or a stale reservation cannot trigger a stop. Completed and paid jobs are protected. Pending checkout still uses Stripe session expiration.
@@ -143,6 +149,8 @@ A successful sandbox checkout through the studio can still trigger paid fal work
 
 | Scenario | Verified behavior |
 | --- | --- |
+| [Two local 0.8.1 road tests](../Proof/Validation/Online/Road081.json) | Two clients transferred the same rifle, upgrades and 11 rounds. Both reported one 60-damage impact per test. At 52 km/h the driver continued at about 46 km/h and the other player travelled over 14 m. |
+| [Four 0.8.1 clients on the public relay](../Proof/Validation/Online/Relay081.json) | One party joined a 100-fighter match with one shared drop selection, four separate in-match markers and matching results. Two Mac clients rendered the game. Linux and Windows under Wine ran headless. |
 | [Five 0.8.0 matches](../Proof/Validation/Online/Relay080.json) | Four, six and twelve Unreal clients joined matches with 100 total fighters. The Mac, Linux and Windows builds each hosted. All 41 guests received eight seconds to choose a drop. |
 | [Twelve 0.7.9 parties](../Proof/Validation/Online/Relay079.json) | Mac, Linux and Windows each hosted a four-player squad and a recovery drill. Every guest saw eight seconds on the map. The tests also cover a host or guest leaving early, an immediate return to the lobby, a host reloading the world and both final-duo tracks. |
 | [Two people](../Proof/Validation/Online/Duo.json) | One teammate fell before the final fight. Both received first place. |
@@ -177,6 +185,14 @@ One Linux-hosted rehearsal admitted 12 players but missed the drop countdown. Un
 The 12 runs on 0.7.9 used protocol 6. All 22 guest clients received the full eight seconds to choose a landing spot. Eleven hosts kept their prepared island. The fourth recovery drill forced the Mac host to reload it. Linux and Windows clients ran headless. Windows used Wine. During the four recovery drills the ambulance doors stayed obstructed. Each returning player appeared on a glider, both clients recorded one revive and one return, and the measured cooldown was 59.98 seconds. The eight-second timers start when the guest sees the map. They measure selection time only.
 
 For a public summary of these checks, use `python3 -B Server/ops/relay_report.py TAG ... --out OUTPUT.json` with tags from the current checkout. Use full squads with `--report`, `--retire` or `--fast-return`. The exporter checks every log against its recorded digest, validates the party totals and copies only approved fields. Keep game logs and account fixtures private.
+
+Use two opponents on a disposable local server to check equipment sharing and road impacts. With a built editor, run the following from the repository root. Use a fresh tag each time.
+
+```sh
+.venv/bin/python -B Server/ops/playtest.py road_check_01 --loopback --clients 2 --party 1 --render 2 --report --road-test --skin sol --timeout 430 --port 24311 --seed 8179
+```
+
+One client drops spare ammo, then a rifle. The host checks the variant, tier, loaded rounds and remaining reserve after collection. Both clients check the impact and launch. Look in `Saved/QA/LiveGame/road_check_01/` for the per-client logs, screenshots and report. The test requires a loopback relay and disposable profiles and is excluded from Shipping builds.
 
 To repeat the two-squad report test with fresh fixture tags, use `Server/ops/playtest.py` and a Development app. It compares the counters on every client and checks both captured results screens for a fully visible primary button. The first two clients render at 2100 × 900 and 1600 × 900.
 

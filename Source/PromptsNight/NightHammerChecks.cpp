@@ -95,6 +95,16 @@ float FNightAnimator::MeasureStance(const FNightRig& Rig,const FNightGround& Gro
     return Lowest==BIG_NUMBER?0.f:Lowest;
 }
 
+// The regular shaft test excludes the wrapped section of the handle.
+// In a single-handed performance measure each palm on that section too.
+// This opt-in check is for a known one-handed sample in the practice test.
+static bool CheckSoloGrip()
+{
+    static const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("NightSoloGrip")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("NightPractice"));
+    return Enabled;
+}
+
 // Measure the fitted, moving skin in tool space. The core cylinder is
 // deliberately inside the rounded bell. Test only the exposed shaft
 // above the top hand. A negative distance is a real overlap at a sampled
@@ -120,6 +130,20 @@ void FNightAnimator::ProbeTool(const FNightRig& Rig,const FNightFrame& Frame,FSt
     float Bell=BIG_NUMBER,Shaft=BIG_NUMBER,Wrap=BIG_NUMBER;
     int Cover=0,Metal=0,Outer=0,Socket=0;
     float Trim=100.f,TubeSkirt=100.f;
+    const bool Hands=CheckSoloGrip();
+    float Palm[2]={BIG_NUMBER,BIG_NUMBER};
+    TArray<int8,TInlineAllocator<128>> Side;
+    if(Hands)
+    {
+        Side.Init(-1,Rig.Rest.Num());
+        const int R=Rig.Bone("wristR"),L=Rig.Bone("wristL");
+        for(int J=0;J<Side.Num();++J)
+        {
+            const int Parent=Rig.Parents[J];
+            if(J==R || J==L)Side[J]=J==R?0:1;
+            else if(Parent>=0 && Parent<J)Side[J]=Side[Parent];
+        }
+    }
     for(int I=0;I<Count;I+=Step)
     {
         const auto& V=Rig.Surface.Vertices[I];
@@ -131,6 +155,20 @@ void FNightAnimator::ProbeTool(const FNightRig& Rig,const FNightFrame& Frame,FSt
             Pos+=P*float(V.Weight[K]);
         }
         Pos*=Factor;
+        if(Hands)
+        {
+            // Match hammer_seat.Palm on the final byte weights and the
+            // same capped handle segment in tool space.
+            int Amount[2]={};
+            for(int K=0;K<4;++K)
+                if(V.Weight[K] && Side[V.Joint[K]]>=0)Amount[Side[V.Joint[K]]]+=V.Weight[K];
+            for(int Arm=0;Arm<2;++Arm)if(Amount[Arm]>.55f*255.f)
+            {
+                const float Past=FMath::Max(0.f,FMath::Abs(Pos.Z-6.f)-18.f);
+                const float Distance=FMath::Sqrt(Pos.SizeSquared2D()+Past*Past)-2.55f;
+                Palm[Arm]=FMath::Min(Palm[Arm],Distance*Scale);
+            }
+        }
         const float Gap=FMath::Max(FMath::Abs(Pos.X)-18.8f,
             FMath::Sqrt(Pos.Y*Pos.Y+FMath::Square(Pos.Z-End))-9.f);
         const float Tube=FMath::Max3(FMath::Sqrt(Pos.X*Pos.X+Pos.Y*Pos.Y)-2.f,26.f-Pos.Z,Pos.Z-End+9.f);
@@ -162,9 +200,11 @@ void FNightAnimator::ProbeTool(const FNightRig& Rig,const FNightFrame& Frame,FSt
         if(Rig.SwingHull.Gripping[V.Joint[0]])Wrap=FMath::Min(Tube,Wrap);
         else if(Tube<Shaft){Shaft=Tube;Metal=V.Joint[0];}
     }
-    Line+=FString::Printf(TEXT(",%.4f,%s,%.4f,%s,%.4f,%.4f,%s,%.4f,%s,%d,%d\n"),Bell*Scale,*Rig.Names[Cover].ToString(),
+    Line+=FString::Printf(TEXT(",%.4f,%s,%.4f,%s,%.4f,%.4f,%s,%.4f,%s,%d,%d"),Bell*Scale,*Rig.Names[Cover].ToString(),
         Shaft*Scale,*Rig.Names[Metal].ToString(),FMath::Min(99.f,Wrap*Scale),Trim*Scale,*Rig.Names[Outer].ToString(),
         TubeSkirt*Scale,*Rig.Names[Socket].ToString(),Count,Step);
+    if(Hands)Line+=FString::Printf(TEXT(",%.5f,%.5f"),Palm[0],Palm[1]);
+    Line+=TEXT("\n");
 }
 
 // Reconstruct the 60 Hz pose cache used in the Motion Lab. Check the
@@ -180,7 +220,13 @@ static bool PracticeChecks(UWorld* World,const TArray<FString>& Keys,const FStri
     const bool Inspect=FParse::Param(FCommandLine::Get(),TEXT("NightToolClearance"));
     const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("NightPoseTiming"));
     FString Times=TEXT("skin,station,tick,phase,us\n");
-    FString Surface=TEXT("skin,station,stroke,tick,phase,bell_cm,bell_bone,shaft_cm,shaft_bone,wrap_cm,trim_cm,trim_bone,collar_cm,collar_bone,vertices,every\n");
+    FString Surface=TEXT("skin,station,stroke,tick,phase,bell_cm,bell_bone,shaft_cm,shaft_bone,wrap_cm,trim_cm,trim_bone,collar_cm,collar_bone,vertices,every");
+    if(CheckSoloGrip())
+    {
+        if(!Inspect || !FParse::Param(FCommandLine::Get(),TEXT("NightFullSurface")))return false;
+        Surface+=TEXT(",right_hand_cm,left_hand_cm");
+    }
+    Surface+=TEXT("\n");
     FString Dumps=TEXT("skin,station,stroke,tick,phase,tip_x,tip_y,tip_z,hand_x,hand_y,hand_z,slide,gap,floor,yaw,pitch,turn,roll,axis_x,axis_y,axis_z,offset,aim_x,aim_y,aim_z,dip_cm,ankle_error_cm\n");
     FString Rows=TEXT("skin,station,stroke,at,plane_gap_cm,frame_gap_cm,plane_offset_cm,closest_cm,sole_cm,grip_cm,step_cm,peak_deg,phase,link\n");
     for(const auto& Key:Keys)

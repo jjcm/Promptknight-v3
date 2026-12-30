@@ -635,6 +635,8 @@ bool ANightIsland::Strike(int Id,int Damage,FVector Point,FVector Normal)
         if(SplinterIds.Num()>=84)break;
     }
     State->Splinters(Stamp,SplinterIds,Point,Normal,!Architecture.IsLive(Id));
+    for(int Changed:Changes)
+        if(!Architecture.IsLive(Changed) && Orchard.Pots.Contains(Changed))Orchard.Splash(*this,Changed);
     if(!Architecture.IsLive(Id))
     {
         if(auto* Host=GetWorld()->GetAuthGameMode<ANightMode>())
@@ -691,6 +693,8 @@ void ANightIsland::Fracture(TConstArrayView<uint16> Groups,FVector Point,FVector
         if(!Architecture.Panels.IsValidIndex(Groups[I]))continue;
         const auto& P=Architecture.Panels[Groups[I]];
         if(!P.Boxes.Num())continue;
+        if(Broken && Orchard.Pots.Contains(Groups[I]))
+            FNightOrchard::Shine(*GetWorld(),Obstacles[P.Boxes[0]].Center,false,true);
         if(I==0)
         {
             // One spatial cue for the whole collapse, including supported decor.

@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "NightTraversal.h"
 #include "NightRules.h"
+#include "NightRecovery.h"
 #include "NightHandling.h"
 #include "NightVictory.h"
 #include "NightCourse.h"
@@ -146,6 +147,8 @@ public:
     void Heal();
     void Cycle(int Slot);
     void Pickup(ANightSupply* Item);
+    void DropHeld(int Selection,bool AmmoOnly);
+    int SharedRounds(const ANightSupply& Item) const;
     bool DifferentModel(const ANightSupply& Item) const;
     void RequestTrade(ANightSupply* Item,bool Confirm);
     void Hurt(float Amount,ANightFighter* Source,int Reason,FVector Point=FVector::ZeroVector,
@@ -264,6 +267,8 @@ private:
     bool TryDown(ANightFighter* Source,int Reason);
     void UpdateTrade();
     bool CanReachSupply(const ANightSupply& Item,float Range) const;
+    FNightRecharge Recharge;
+    float NextForage=0;
     void Collect(ANightSupply* Item,bool Trade);
     TWeakObjectPtr<ANightSupply> TradeItem;
     float TradeStart=-10,NextSweep=0;

@@ -1,0 +1,60 @@
+#pragma once
+#include "CoreMinimal.h"
+
+class ANightFighter;
+class ANightIsland;
+class ANightState;
+class UProceduralMeshComponent;
+struct FNightLandscape;
+namespace Reef { struct FReefMesh; }
+
+struct FNightFruit
+{
+    int32 Id=INDEX_NONE;
+    uint8 Region=0;
+    bool Blue=false;
+    bool Full=false;
+    const TCHAR* Name() const;
+    static constexpr int Gain=25;
+    static constexpr float Regrow=75.f;
+    static FNightFruit Near(const ANightFighter& Fighter);
+    static bool Eat(ANightFighter& Fighter,int32 Expected);
+};
+
+// One entry per planted cell. The server and clients build the same grid,
+// then only fruit that's been picked needs to cross the network.
+struct FNightOrchard
+{
+    static constexpr int Side=64;
+    static constexpr double Spacing=6000.;
+    struct FRoot
+    {
+        FTransform At=FTransform::Identity;
+        int32 Id=INDEX_NONE;
+        uint8 Region=0;
+        bool Blue=false;
+        FVector Reach() const {return At.TransformPosition(FVector(0,0,84));}
+    };
+    TArray<FRoot> Beds;
+    TArray<int32> Pots;
+    void Sow(FNightLandscape& Site);
+    void Tend(ANightIsland& Island,const ANightState& State,FVector Camera,float Dt);
+    void Splash(ANightIsland& Island,int Panel) const;
+    static void Shine(UWorld& World,FVector Point,bool Blue,bool Pot);
+    static int Index(int X,int Y){return X<0 || Y<0 || X>=Side || Y>=Side?INDEX_NONE:X+Side*Y;}
+    static int Bin(double X){return FMath::FloorToInt(X/Spacing)+Side/2;}
+    bool Ripe(const ANightState& State,int Index) const;
+private:
+    struct FDisplay
+    {
+        TWeakObjectPtr<UProceduralMeshComponent> Stem,Fruit;
+        int Root=INDEX_NONE,Species=INDEX_NONE;
+        bool Visible=false;
+    };
+    TArray<FDisplay> Pool;
+    TSharedPtr<Reef::FReefMesh> Stock[8][3];
+    FVector LastEye=FVector(0,0,-100000);
+    float NextPass=0;
+    int LastPicked=-1;
+    int LastPulse=INDEX_NONE;
+};

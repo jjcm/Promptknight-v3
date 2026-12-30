@@ -2,6 +2,18 @@
 
 Extract the complete ZIP to a writable folder, then open `PromptKnight.exe`. Keep `Game` next to it. The outer launcher starts Unreal, waits for game exit and manages signed updates to the inner folder. Launching the inner executable directly skips this step. The signed update manifest and the Windows publisher identity are separate checks. The initial ZIP has no Authenticode signature.
 
+## Check a stutter on a Windows PC
+
+1. Play the route that stutters, finish the match and open **Settings → Show logs**. Keep the raw log on that PC.
+2. Save [Frame check](../Tools/Windows/hitches.html) as a single HTML file and open it locally in Edge or Chrome. Choose `PromptKnight-Crash.log`. If the game rotated the log, try `PromptKnight-Crash.previous.log` separately.
+3. Pick the launch with the matching play time. **Select summary** and Ctrl+C copy the phase totals and five worst periods without dates, process IDs, paths or raw log lines. The page makes no network requests.
+
+Each peak time is measured from game startup to the end of the longest frame in that period. A player state describes the last nearby snapshot before that frame. A phase can include multiple rounds. No timing is recorded for the lobby. A low frame limit can explain many frames over 25 ms.
+
+Repeat the same drop after relaunch with the same cap, resolution and display mode. Leave shader caches intact. For a separate Alt+Tab check, switch to another Windows app and back, then check recovery before clicking. Note the switch time yourself. The existing log does not record focus changes, driver versions, graphics API or GPU costs. The [Wine cache and focus tests](Performance.md#windows-under-wine) describe the Linux builder. They cannot establish the cause of a hitch on a Windows PC.
+
+Run `node --test Tools/Windows/test_hitches.mjs` with Node 20 or newer for synthetic reader tests.
+
 ## Private Linux builder
 
 The 0.7.6 build used the Win64 installed engine (UE 5.9, CL 61469031), Epic's Wine fork, VS 2022 and Windows SDK 26100. Keep Epic accounts, Legendary authorization, toolchains, caches, images, and engine binaries private. Use a trusted x86-64 host with Docker and a case-preserving writable disk. Allow roughly 28 GiB RAM for each concurrent cook. Never run unreviewed changes on a builder with access to signing or publication credentials.

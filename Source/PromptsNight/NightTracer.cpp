@@ -59,6 +59,10 @@ namespace
         {
             double Width,Light;
         };
+        static double Light(double Range2)
+        {
+            return 1./(1.+Range2/(14500.*14500.));
+        }
         FBeam Beam(V P,double Z) const
         {
             // Cap the apparent diameter smoothly as the round moves away.
@@ -66,7 +70,7 @@ namespace
             // brightens even when the shot originated far from this player.
             const double Range2=(P-Eye).SizeSquared();
             return {Z*Pitch/sqrt(1.+Range2/(3600.*3600.)),
-                    1./(1.+Range2/(14500.*14500.))};
+                    Light(Range2)};
         }
         bool Visible(V P,double Radius) const
         {
@@ -142,7 +146,15 @@ namespace
             // The tip is the only visible part of a near-axial trajectory.
             Fan(Film,At,Up*(Pixel*5.),Right*(Pixel*5.),Opacity(Hue,.94*Energy),Opacity(Hue,0.));
             Fan(Fire,At,Up*(Pixel*10.),Right*(Pixel*10.),Dye(0xffb23a,.34*Energy),Dye(0xff7717,0.));
-            Fan(Fire,At,Up*(Pixel*2.65),Right*(Pixel*2.65),Dye(0xffffea,Energy),Dye(0xffdea1,0.));
+            Fan(Fire,At,Up*(Pixel*2.65),Right*(Pixel*2.65),Opacity(Dye(0xffffea),Energy),Dye(0xffdea1,0.));
+        }
+
+        static double ContactScale(double Pixel)
+        {
+            // Keep the close framing, but cap the distant soil ring at
+            // 2 m across. A camera pullback mustn't turn chips into boulders.
+            const double Extra=FMath::Max(0.,Pixel-2.5)*.29;
+            return FMath::Clamp(Pixel*1.58,.24,1.39)+Extra/(1.+Extra);
         }
 
         void Contact(V Point,V N,C Dust,int Seed,ENightStrike Kind,double Age,bool Mark) const
@@ -152,9 +164,9 @@ namespace
             const bool Metal=Kind==ENightStrike::Metal;
             const bool Soil=Kind==ENightStrike::Dirt && N.Z>.58;
             const double Pixel=Z*Pitch;
-            const double Scale=FMath::Clamp(Pixel*1.58,.24,1.39)+FMath::Max(0.,Pixel-2.5)*.29;
+            const double Scale=ContactScale(Pixel);
             const bool Far=Pixel>8.;
-            const double A=FMath::Clamp((Z-16.)/140.,0.,1.);
+            const double A=FMath::Clamp((Z-16.)/140.,0.,1.)*Light((Point-Eye).SizeSquared());
             const double Phase=double(uint32(Seed)%127)*.47;
             V T,B;
             N.FindBestAxisVectors(T,B);
@@ -182,21 +194,39 @@ namespace
                 const double U=Age/.222;
                 const double R=(5.+(Soil?33.:26.)*(1.-FMath::Square(1.-U)))*Scale;
                 const double Energy=(1.-U)*A;
-                const int Sides=Far?12:23;
+                // A shallow shaded lip keeps the ring visible edge-on
+                // and on snow. Metal keeps its flat, light-only pulse.
+                // Share both edges with the next sector, including the seam.
+                const int Sides=Metal?(Far?12:23):(Far?10:20);
+                const int Hot=Fire.P.Num(),Base=Film.P.Num();
+                const double Lift=R*(1.-U)*(Soil?.24:.13);
+                for(int K=0;K<Sides;++K)
+                {
+                    const double Angle=Phase+2.*PI*K/Sides;
+                    const V D=T*cos(Angle)+B*sin(Angle);
+                    const double Ripple=cos(Angle*5.+Phase);
+                    const double Reach=R*(1.+.073*Ripple);
+                    V Crest=P+D*Reach;
+                    if(!Metal)
+                    {
+                        Vertex(Film,Crest,Opacity(Shade,Energy*.84));
+                        Crest+=N*(Lift*(1.+.39*Ripple))-D*(Reach*.17*(1.-U));
+                        Vertex(Film,Crest,Opacity(Dust,Energy*.68));
+                    }
+                    Vertex(Fire,Crest,Opacity(Rim,Energy*.75));
+                    Vertex(Fire,P+D*(Reach*(.57+.38*U)),Opacity(Rim,0.));
+                }
                 for(int K=0;K<Sides;++K)
                 {
                     if((K+uint32(Seed))%7==4)continue;
-                    const int J=Fire.P.Num();
-                    for(int I=0;I<2;++I)
+                    const int J=2*K,L=2*((K+1)%Sides);
+                    Fire.Tri(Hot+J,Hot+J+1,Hot+L);
+                    Fire.Tri(Hot+J+1,Hot+L+1,Hot+L);
+                    if(!Metal)
                     {
-                        const double Angle=Phase+2.*PI*(K+I)/Sides;
-                        const V D=T*cos(Angle)+B*sin(Angle);
-                        const double Reach=R*(1.+.073*cos(Angle*5.+Phase));
-                        Vertex(Fire,P+D*Reach,Opacity(Rim,Energy*.75));
-                        Vertex(Fire,P+D*(Reach*(.57+.38*U)),Opacity(Rim,0.));
+                        Film.Tri(Base+J,Base+J+1,Base+L);
+                        Film.Tri(Base+J+1,Base+L+1,Base+L);
                     }
-                    Fire.Tri(J,J+1,J+2);
-                    Fire.Tri(J+1,J+3,J+2);
                 }
                 const double Flash=A*(1.-FMath::SmoothStep(.012,.138,Age));
                 if(Flash>.001)
@@ -256,7 +286,7 @@ namespace
                 if(Spark)
                 {
                     const V Tail=At-(Speed-V::UpVector*(826.*Age))*Scale*FMath::Min(.087,Age);
-                    const V Offset=((At-Tail)^Face).GetSafeNormal(SMALL_NUMBER,Up)*FMath::Max(Scale*1.56,Pixel*1.16);
+                    const V Offset=((At-Tail)^Face).GetSafeNormal(SMALL_NUMBER,Up)*FMath::Clamp(Pixel*1.16,Scale*1.56,Scale*3.6);
                     const int J=Fire.P.Num();
                     Vertex(Fire,Tail,Opacity(Rim,0.));
                     Vertex(Fire,At+Offset,Opacity(Rim,Fade));
@@ -414,10 +444,39 @@ bool FNightTracerFX::Check(UWorld& World)
             if(!(Pixels>0 && Pixels<Previous && Tip.Light>0 && Tip.Light<Brightness)
                 || (Z<1000. && Pixels<.97) || (Z>=10000. && Pixels>.36)
                 || (Z>=20000. && Tip.Light>.36))return false;
-            View.Head(P,1.,C::White);
+            View.Head(P,1.23,C::White); // Heaviest tracer, including close flybys.
             if(!Valid(Film) || !Valid(Fire))return false;
             Previous=Pixels;
             Brightness=Tip.Light;
+        }
+    }
+    // At 90 degrees and 1600 wide the grazing dirt lip should stand
+    // above the ground. Look for its shared dark / hot edge, not dust.
+    for(auto Kind:{ENightStrike::Dirt,ENightStrike::Panel})
+    {
+        double Previous=1000.,Brightness=2.;
+        for(double Z:{1400.,5000.,10000.,40000.})
+        {
+            FReefMesh Film,Fire;
+            FTraceView View(*PC,Film,Fire);
+            View.Pitch=2./1600.;
+            const V Point=Eye+Aim*Z;
+            const V N=Kind==ENightStrike::Dirt?V::UpVector:-Aim;
+            View.Contact(Point,N,C::White,47,Kind,.08,false);
+            if(!Valid(Film) || !Valid(Fire) || Film.P.Num()+Fire.P.Num()>300)return false;
+            double Height=0.,Radius=0.,Energy=0.;
+            for(int I=0;I<Fire.P.Num();++I)
+            {
+                const V P=Fire.P[I];
+                if(!Film.P.ContainsByPredicate([P](const V& Q){return P.Equals(Q,.001);}))continue;
+                Height=FMath::Max(Height,((P-Point)|N)-1.12);
+                Radius=FMath::Max(Radius,(P-Point).Size());
+                Energy=FMath::Max(Energy,double(Fire.Colors[I].A));
+            }
+            const double Pixels=Radius/(Z*View.Pitch);
+            if(Height<2. || Radius>100. || Pixels>=Previous || Energy<=0. || Energy>=Brightness)return false;
+            Previous=Pixels;
+            Brightness=Energy;
         }
     }
     int Count=0;

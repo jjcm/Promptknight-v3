@@ -172,6 +172,8 @@ private:
     bool FindExit(FVector& To,bool Forced,const ANightFighter* Who=nullptr) const;
     FTransform SeatAt(int Index) const;
     bool ResolveImpact(const FHitResult& Hit,FVector Direction,float SharedSpeed=0.f);
+    bool PassFighter(ANightFighter& Foot,const FHitResult& Hit,FVector Direction);
+    TMap<TWeakObjectPtr<ANightFighter>,double> Bumped;
     float ImpactLock=0;
     FNightRebound Rebound;
     FTransform Chassis() const;

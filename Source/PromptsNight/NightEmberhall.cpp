@@ -839,7 +839,7 @@ struct FCastle
     // A shallow arch of cut stones on a wall, over an opening with a level head. Each one is a
     // block of its own. Its face keeps the grain of the rock and rolls over on all sides into
     // the joint, both of its long edges bend with the arch, and no two stand out alike.
-    void Voussoirs(int Id,const FRun& W,double O,double Middle,double Reach,double Spring,double Crown,double Tall)
+    void Voussoirs(int Id,const FRun& W,double O,double Middle,double Reach,double Spring,double Crown,double Tall,bool Inlaid=false)
     {
         if(!Ornate)return;
         const double Rise=Crown-Spring,R=(Reach*Reach+Rise*Rise)/(2.*Rise),Swing=asin(FMath::Min(1.,Reach/R));
@@ -887,6 +887,28 @@ struct FCastle
                 Tri(Here+1,Next+1,Next);
                 Tri(Here+1,Next,Here);
             }
+            if(!Inlaid)continue;
+            // The jade line narrows as it falls away from the keystone. Each piece is
+            // set into one flat face, leaving the bevel and the joint in the clear.
+            const Ink Deep(0x123c40,.33f,.28f),Light(0x48afa0,.29f,.24f);
+            if(Key)
+            {
+                const V Seat=W.At(Middle,Proud,Crown+.61*Tall);
+                Stud(Id,Seat+Face*1.6,Face,13.,2.6,Deep,20);
+                Cast(Id,Seat,{{10.,1.8,Gilt},{8.,3.8,Gilt},{0.,5.6,Candle}},4,.85,
+                     FQuat::FindBetweenNormals(V::UpVector,Face));
+                continue;
+            }
+            Veneer(Id,4,4,[&](int J,int N)
+            {
+                const double Angle=Swing*((2.*K+1.+.43*(J-2))/Count-1.);
+                const V Radial=W.Along()*sin(Angle)+Lift(cos(Angle));
+                const double Half=8.5-5.*FMath::Square(Angle/Swing),Offset=.5*(N-2);
+                const bool Edge=!N || N==4 || !J || J==4;
+                const V Seat=W.At(Middle,Proud,Crown-R)+Radial*(R+Tall*.5+Offset*Half);
+                const V Along=W.Along()*cos(Angle)-Lift(sin(Angle));
+                return FSpot{Seat+Face*(Edge?-.2:1.8),Face+Radial*(.6*Offset)+Along*(.12*(J-2)),Edge?Deep:N==1?Light:Bronze};
+            });
         }
     }
 
@@ -1081,7 +1103,7 @@ struct FCastle
 
     // Closed boards under a broad handrail. They cover a crouched body to the eyes, and a
     // standing aim clears them.
-    void Rail(int Id,const FRun& W,double Deep=8.,double Tall=95.)
+    void Rail(int Id,const FRun& W,double Deep=8.,double Tall=95.,bool GateFace=false)
     {
         Mass(Id,W.At(W.From,-Deep,0.),W.At(W.To,Deep,Tall),Vermilion);
         if(!Ornate)return;
@@ -1096,6 +1118,7 @@ struct FCastle
             if(K==Bays || Next-U<34.)continue;
             for(const double Side:{1.,-1.})
             {
+                if(GateFace && Side>0.)continue; // One carving spans all three bays here.
                 const double O=Side*(Deep+.8),Middle=(U+Next)*.5;
                 Pane(Id,W,O,U+11.,Next-11.,19.,Tall-15.,Lime,Plaster);
                 for(const double S:{-1.,1.})
@@ -1276,9 +1299,9 @@ struct FCastle
     // Black jade tile with round cover ribs, between two shares of a slope. Soffit is how
     // far down the slope its underside comes into view. The boards and the rafters under it
     // sag and sweep up with the tiles, so they never show through them. Eaves that come close
-    // to a fighter are cut finest. Fine is for the keep, whose roofs are looked at from close by
-    // and from the air. Its first bit throws the cover tiles round and moulds their ends, and its
-    // second hangs a tier of flying rafters under the eave. Neither takes anything from the kiln.
+    // to a fighter are cut finest. The first bit of Fine rounds the ribs and moulds their ends.
+    // The second hangs flying rafters, the third gilds the hips of the gate tower's little roof.
+    // None of these take anything from the kiln.
     void Tiles(int Id,const FSlope& E,double T0,double T1,int Lanes,int Rows,double Soffit,int Fine=0)
     {
         if(!Ornate)return;
@@ -1352,9 +1375,12 @@ struct FCastle
                 // On the keep no two cover tiles came out of the fire quite alike. That is told by
                 // where each lies, and the kiln is not asked.
                 const double Baked=(Fine&1)?.94+.12*Chance(Batch+97*J+(Lapped?R/2:R)):1.;
+                const Ink Enamel=(Fine&4) && (!J || J==Lanes)
+                    ? Shade(Gilt,-.42+.42*sin(A)+.12*U)
+                    : Glaze(.3+.7*U,Baked*1.15*(Foot?1.1:Lapped?.76:1.)*(.78+.3*sin(A)));
                 return FSpot{E.At(T,U,N%Round?2.+14.5*Girth*sin(A):-1.)-E.Along*(7.4*Girth*cos(A)),
                              E.Facing(T,U)*(.52*sin(A))-E.Along*cos(A)+E.Out*(Foot?.2:0.),
-                             Glaze(.3+.7*U,Baked*1.15*(Foot?1.1:Lapped?.76:1.)*(.78+.3*sin(A)))};
+                             Enamel};
             });
             if(Fine&1)Roundel(Id,E.At(T,1.,8.)+E.Out*1.5,E.Out,9.5,3.4,J%2?Gilt:Bronze,Round>6?16:12);
             else Stud(Id,E.At(T,1.,8.)+E.Out*1.5,E.Out,9.5,3.,J%2?Gilt:Bronze,Round>3?10:8);
@@ -2263,6 +2289,51 @@ struct FCastle
 
     // ---- The gatehouse ---------------------------------------------------------------
 
+    // One pair of flight feathers in low relief. A knot gives the distance from the
+    // centre of the gate, height above ground and half-width measured vertically.
+    // Both edges sink into the lacquer. Reverse the section on the other wing so
+    // the beaten face looks out at the road on both sides.
+    void Pinions(int Id,double X,TConstArrayView<V> Knots,double Rise,const Ink& Root,const Ink& Tip)
+    {
+        const int Rows=4*(Knots.Num()-1);
+        for(const double Hand:{-1.,1.})
+        {
+            Weave(Id,Rows,4,Unrolled|ShutFoot|ShutTip,.35,[&](int R,int K)
+            {
+                const double U=double(R)/Rows;
+                const V Stroke=Curve(Knots,U);
+                const double Across=Hand*(1.-.5*K);
+                const double Relief=Rise*FMath::Min(1.,Stroke.Z*.24)*(1.-Across*Across);
+                const Ink Tone=Blend(Root,Tip,Soft(.04,.84,U));
+                const V Point(X-.18+Relief,Hand*Stroke.X,Stroke.Y+Across*Stroke.Z);
+                return FKnot{Point,Shade(Tone,.16+.18*Across-.46*Across*Across)};
+            });
+        }
+    }
+
+    // A single winged ember spans the bridge. A deep blue-green field sets the
+    // gold apart from the red guard rail. The sun closes over the roots of all
+    // six feathers, with the same three tongues as the standards below.
+    void WingedEmber(int Id)
+    {
+        if(!Ornate)return;
+        const V Out(1,0,0);
+        const Ink Lake(0x103d40,.36f,.16f),Amber(0xf77b25,.34f,.4f,.24f),Gold(0xffda73,.32f,.42f,.28f);
+        Batten(Id,V(1760,-162,408),V(1760,162,408),Out,V::UpVector,35.,4.5,Lake,0,true);
+        Frame(Id,RunY(1748,-162,162,1),1.,-157.,157.,377.,439.,3.4,3.2,Gilt);
+        const V Leading[]={{27,406,0},{53,422,9},{84,426,8},{119,423,6},{153,435,0}};
+        const V Middle[]={{26,397,0},{56,405,6},{84,408,6},{112,409,4},{142,418,0}};
+        const V Trailing[]={{30,386,0},{52,390,5},{74,394,4},{99,398,0}};
+        Pinions(Id,1764.5,Leading,4.8,Amber,Gold);
+        Pinions(Id,1764.5,Middle,3.6,Cinnabar,Amber);
+        Pinions(Id,1764.5,Trailing,3.,Amber,Gold);
+        const V Sun(1764,0,408);
+        Cast(Id,Sun,{{42.,-4.,Bronze},{42.,4.,Bronze},{40.,6.6,Gilt},{38.,8.,Gold},{35.,7.6,Gilt},
+                     {33.,5.,Lacquer},{29.,5.6,Cinnabar},{18.,6.8,Vermilion},{0.,7.2,Ember}},
+             36,.48,FQuat::FindBetweenNormals(V::UpVector,Out));
+        Flame(Id,Sun+Out*7.4-Lift(21.),Out,35.,Gold,Candle);
+    }
+
     void Gatehouse()
     {
         for(int K=0;K<2;++K)
@@ -2357,7 +2428,7 @@ struct FCastle
                 for(int J=0;J<Cuts;++J)Tri(J<Blocks?0:1,2+J,3+J);
                 Weld(Id,Knots,Faces,.5);
             }
-            Voussoirs(Id,RunY(K?1315.:1745.,-160,160,K?-1:1),20.,0,160,205,318,31);
+            Voussoirs(Id,RunY(K?1315.:1745.,-160,160,K?-1:1),20.,0,160,205,318,31,!K);
         }
 
         Span=Floor(1300,1760,-175,175,Deck,ETread::Boards,{GateArch[0],GateArch[1],PassWall[0],PassWall[1]});
@@ -2383,9 +2454,10 @@ struct FCastle
         {
             const int Id=Kit.Panel(EPart::Timber);
             const FRun W=RunY(S>0.?1748.:1312.,K?-605.:-175.,K?-175.:175.,S,Deck);
-            Rail(Id,W,12.);
+            const bool Front=!K && S>0.;
+            Rail(Id,W,12.,95.,Front);
             Kit.RestOn(Id,Middle[K]);
-            if(!K && S>0.)Crest(Id,V(1764.5,0,412),V(1,0,0),39.);
+            if(Front)WingedEmber(Id);
         }
         const int Near=Portal(-175,{1312,1748},14,Deck,588,610,{Span,Guard[0]});
         const int Far=Portal(-593,{1312,1748},14,Deck,588,610,{Guard[0]});
@@ -2467,6 +2539,11 @@ struct FCastle
                 Stud(Inner,On(U,1886.2,8.6),V(1,0,0),6.6,2.4,Glaze(U,1.7));
             }
             for(const double Hand:{-1.,1.})Stud(Inner,V(1886.6,Hand*170.,603.),V(1,0,0),11.5,5.,Gilt,14);
+            // At the bow the feathers turn down to follow the tiles.
+            const V Sweep[]={{26,637,0},{41,632,5.5},{57,622,5},{73,612,4},{96,603,0}};
+            const V Flick[]={{17,615,0},{31,617,4},{48,611,4},{66,603,0}};
+            Pinions(Inner,1866.,Sweep,3.4,Gilt,Candle);
+            Pinions(Inner,1866.,Flick,2.7,Vermilion,Gilt);
             Flame(Inner,V(1868,0,604),V(1,0,0),36.,Gilt,Candle);
             Jewel(Inner,V(1878,0,692),10.5,12);
         }
@@ -2552,7 +2629,7 @@ struct FCastle
             for(const double Y:{312.,468.})Trim(Cap,V(1530+S*88.-6.,Y-6.,1172),V(1530+S*88.+6.,Y+6.,1262),Vermilion);
         }
         const V Peak(1530,390,1424);
-        for(int K=0;K<4;++K)Tiles(Cap,Slope(K,Peak,FVector2D(10,10),FVector2D(206,196),164,30),0,1,8,4,.3);
+        for(int K=0;K<4;++K)Tiles(Cap,Slope(K,Peak,FVector2D(10,10),FVector2D(206,196),164,30),0,1,8,4,.3,4);
         Spire(Cap,Peak,17.,36.);
     }
 

@@ -43,6 +43,16 @@ struct FArsenalCourse
             Args.AmountDepressed=Press?1.f:0.f;
             Pilot.InputKey(Args);
         };
+        auto PressDrop=[&](FKey Chosen)
+        {
+            FInputKeyEventArgs Args{};
+            Args.Key=Chosen;
+            Args.Event=IE_Pressed;
+            Args.AmountDepressed=1.f;
+            Pilot.InputKey(Args);
+            Args.Event=IE_Released;
+            Pilot.InputKey(Args);
+        };
         auto Spawn=[&](int Family,int Variant,double X,int Rank=0)
         {
             auto* Loot=Mode.TestParcel(Floor+FVector(X,0,0),Family);
@@ -348,6 +358,79 @@ struct FArsenalCourse
         case 17:
             if(Age<.32)return;
             Hero.SetControls(false,false,false,false);
+            Clear();
+            Kind=Rifle;
+            Model=Hero.Gear[Rifle].Variant;
+            Hero.Cycle(Kind);
+            To(40);
+            break;
+        case 40:
+            if(Age<.8f)return;
+            if(Hero.Gun!=Kind || !Slot.Equipped || Hero.UsingTool())return Fail(TEXT("setup ammo drop"));
+            Slot.Spare=11;
+            Slot.Loaded=5;
+            Old=Slot;
+            PressDrop(EKeys::X);
+            if(Mode.Items.Num()!=1 || Slot.Loaded!=5 || Slot.Spare || !Slot.Equipped || Hero.Mallet)
+                return Fail(TEXT("reserve conservation"));
+            Target=Mode.Items.Last();
+            To(41);
+            break;
+        case 41:
+            if(Age<.75f)return;
+            if(!Loot || Loot->InFlight() || Loot->Kind!=NightRules::Ammo || Loot->Cargo.AmmoFor!=Kind ||
+                Loot->Cargo.Reserve!=11 || !Hero.CanTake(*Loot))return Fail(TEXT("no shared ammo"));
+            Capture(TEXT("AmmoParcel"));
+            To(47);
+            break;
+        case 47:
+            if(Age<.2f)return;
+            if(!Loot)return Fail(TEXT("ammo parcel vanished before collection"));
+            Slot.Equipped=false;
+            if(Hero.CanTake(*Loot))return Fail(TEXT("unmatched ammo family"));
+            Slot.Equipped=true;
+            Slot.Spare=Stats.Supply*4-3;
+            Hero.Pickup(Loot);
+            if(!Target.IsValid() || Slot.Spare!=Stats.Supply*4 || Loot->Cargo.Reserve!=8 || Hero.CanTake(*Loot))
+                return Fail(TEXT("partial refill"));
+            Slot.Spare=3;
+            To(42);
+            break;
+        case 42:
+            if(Age<.36f)return;
+            Hero.Pickup(Loot);
+            if(Target.IsValid() || Slot.Spare!=Old.Spare || Slot.Loaded!=Old.Loaded)
+                return Fail(TEXT("ammo pickup conservation"));
+            To(43);
+            break;
+        case 43:
+            if(Age<.45f)return;
+            PressDrop(EKeys::Z);
+            if(Mode.Items.Num()!=1 || Slot.Equipped || Slot.Spare || Slot.Loaded || Hero.Gun==Kind || Hero.Mallet)
+                return Fail(TEXT("drop and auto-select"));
+            Target=Mode.Items.Last();
+            To(44);
+            break;
+        case 44:
+            if(Age<.85f)return;
+            if(!Loot || Loot->Kind!=Kind || Loot->Cargo.Variant!=Old.Variant || Loot->Cargo.Tier!=Old.Tier ||
+               Loot->Cargo.Loaded!=Old.Loaded || Loot->Cargo.Reserve!=Old.Spare)
+                return Fail(TEXT("dropped gun metadata"));
+            Hero.DropHeld(Kind+Model*NightRules::Ammo,false);
+            if(Mode.Items.Num()!=1)return Fail(TEXT("replayed stale drop"));
+            Hero.Pickup(Loot);
+            if(!Slot.Equipped || Slot.Spare!=Old.Spare || Slot.Loaded!=Old.Loaded || Slot.Tier!=Old.Tier)
+                return Fail(TEXT("recovered firearm"));
+            To(45);
+            break;
+        case 45:
+            if(Age<.8f)return;
+            for(auto& Other:Hero.Gear)if(Other.Type!=Kind)Other.Equipped=false;
+            PressDrop(EKeys::Z);
+            PressDrop(EKeys::Z);
+            PressDrop(EKeys::X);
+            if(!Hero.Mallet || Mode.Items.Num()!=1 || Slot.Equipped)return Fail(TEXT("hammer fallback"));
+            UE_LOG(LogTemp,Display,TEXT("Weapon sharing passed: rifle, matching reserve, partial transfer, stale input, last gun."));
             UE_LOG(LogTemp,Display,TEXT("Arsenal passed %d models, 75 ranks, 60 perks, merged notifications, optics, empty salvage, extended reload, 15 auto upgrades, 10 held swaps, taps, release, wall, loaded and spare conservation. %.2fs"),Shots,Clock-Started);
             To(30);
             break;

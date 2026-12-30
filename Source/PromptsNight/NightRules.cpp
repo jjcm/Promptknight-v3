@@ -320,6 +320,7 @@ void ANightState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     DOREPLIFETIME(ANightState,PublicPool);
     DOREPLIFETIME(ANightState,Match);
     DOREPLIFETIME(ANightState,Damage);
+    DOREPLIFETIME(ANightState,Harvest);
     DOREPLIFETIME(ANightState,Champion);
     DOREPLIFETIME(ANightState,ChampionName);
     DOREPLIFETIME(ANightState,ChampionSkin);
@@ -424,6 +425,11 @@ float FNightBoarding::Land(const ANightState& State)
 
 void ANightState::Tick(float Delta)
 {
+    if(HasAuthority() && !Harvest.IsEmpty())
+    {
+        const float Stamp=NightRules::Now(GetWorld());
+        Harvest.RemoveAllSwap([Stamp](const FNightHarvest& Crop){return Stamp>=Crop.Until;},EAllowShrinking::No);
+    }
     Super::Tick(Delta);
     if(ClockSample!=INDEX_NONE && Delta>0.f)
     {

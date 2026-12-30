@@ -567,6 +567,7 @@ void ANightIsland::BeginPlay()
     Boxes.SetNum(Obstacles.Num());
     BinScenery();
     Architecture=MoveTemp(Draft->Architecture);
+    Orchard=MoveTemp(Draft->Orchard);
     Passages=MoveTemp(Draft->Passages);
     Caches=MoveTemp(Draft->Caches);
     if(Direct)Assemble(true);

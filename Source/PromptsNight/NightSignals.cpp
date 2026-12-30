@@ -24,7 +24,8 @@ void ANightPilot::Signal(FVector2D Spot,bool Remove)
     auto* State=StateOfPlay();
     if(!State || !Book || !IsLocalController())return;
     const bool MapOpen=State->Phase==ENightPhase::Countdown;
-    if(MapOpen && (State->Practice || State->LaunchAt<=0 || State->UntilLaunch()<=0))return;
+    if(MapOpen && (State->Practice || !State->CanChooseDrop(Book->PlayerId) ||
+                   State->LaunchAt<=0 || State->UntilLaunch()<=0))return;
     if(!MapOpen && (!Fighter() || Position>0 || Watching))return;
     if(Spot.ContainsNaN() || !NightRules::CanMark(Spot))return;
     ServerSignal(State->RoundStamp(),FVector(Spot,0.),MapOpen,Remove);
@@ -59,7 +60,8 @@ void ANightPilot::ServerSignal_Implementation(uint32 Stamp,FVector_NetQuantize S
     if(Now-PreviousSignal<.09)return;
     if(MapOpen)
     {
-        if(State->Phase!=ENightPhase::Countdown || State->Practice || State->LaunchAt<=0 || State->UntilLaunch()<=0)return;
+        if(State->Phase!=ENightPhase::Countdown || State->Practice || State->LaunchAt<=0 ||
+           State->UntilLaunch()<=0 || !State->CanChooseDrop(User))return;
         PreviousSignal=Now;
         Mode->SetDrop(*this,FVector2D(Spot),Remove);
     }
@@ -73,6 +75,7 @@ void ANightPilot::ServerSignal_Implementation(uint32 Stamp,FVector_NetQuantize S
 
 void ANightMode::SetDrop(ANightPilot& Source,FVector2D Point,bool Reset)
 {
+    if(!Match || !Match->CanChooseDrop(Source.User))return;
     if(Reset)Point=Source.DefaultDrop;
     // Markers can be in open water. A deployment needs a dry approach.
     // Search locally first, then pull toward the centre for offshore clicks.
@@ -103,9 +106,15 @@ void ANightMode::SetDrop(ANightPilot& Source,FVector2D Point,bool Reset)
             if(!Found)Point=Source.DefaultDrop;
         }
     }
-    Source.HasDrop=!Reset;
-    Source.SelectedDrop=Point;
-    if(Reset)Source.DefaultDrop=Point;
+    // One dry landing center, one owner-only signal per squad. Individual
+    // waypoints made after launch continue to belong to their own senders.
+    for(ANightPilot* Peer:Pilots)
+        if(Peer && Match->Squad(Source.User,Peer->User))
+        {
+            Peer->HasDrop=!Reset;
+            Peer->SelectedDrop=Point;
+            if(Reset)Peer->DefaultDrop=Point;
+        }
     BroadcastSignal(Source,Point,false,!Reset);
 }
 

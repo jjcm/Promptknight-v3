@@ -737,6 +737,59 @@ static bool StruckStem(const FHitResult& Hit)
     return Panel.Wild && Panel.Type==ENightPart::Timber;
 }
 
+// A swept character capsule isn't a wall. Predict only how much speed the
+// driver sheds. Damage, launch and hit feedback all belong to the authority.
+bool ANightBuggy::PassFighter(ANightFighter& Foot,const FHitResult& Hit,V Direction)
+{
+    if(!HasDriver() || &Foot==Driver || Foot.Ride)return false;
+    if(!Foot.Alive() || !Foot.Armed())return true;
+    const auto* Match=GetWorld()->GetGameState<ANightState>();
+    if(!Match || Match->Practice || Foot.SameSide(*Driver,*Match))return true;
+    const V Along=Direction*FMath::Sign(Pace);
+    // An overlap after a server correction has no known approach speed.
+    // Clear it without dealing damage a second time or bouncing the car.
+    if(Hit.bStartPenetrating)return true;
+    const double Face=FMath::Clamp(-(Along|Hit.ImpactNormal),0.,1.);
+    const double Speed=FMath::Abs(Pace)*Face;
+    const V Away=(Along*.61-Hit.ImpactNormal*.39).GetSafeNormal2D();
+    if(Speed<=325.)
+    {
+        // At walking pace a bumper gives a gentle shove. Brushing the
+        // edge of a capsule at speed should never stop the chassis.
+        Pace*=float(1.-.19*Face*Speed/325.);
+        if(HasAuthority() && Speed>45.)
+        {
+            Foot.LaunchCharacter(Away*(Speed*.9),false,false);
+            Foot.ForceNetUpdate();
+        }
+        return true;
+    }
+
+    // A corner clips less of a player than the centre of the bumper.
+    // Use the signed direction for reverse and the normal speed in cm/s.
+    const double SpeedMS=(Speed-325.)*.01;
+    const double Weight=Capacity>=4?1.10:Capacity==2?1.04:1.;
+    const float Damage=float(FMath::Clamp(Weight*SpeedMS*(4.1+.053*SpeedMS),1.,192.));
+    const double Loss=FMath::Lerp(.19,.105,FMath::SmoothStep(325.,3100.,Speed))*Face/Weight;
+    Pace*=float(1.-Loss);
+    if(!HasAuthority())return true;
+    Foot.Hurt(Damage,Driver,NightRules::MotorElimination,Hit.ImpactPoint,Hit.ImpactNormal);
+    if(Foot.Alive())
+    {
+        const double Forward=FMath::Min(3300.,Speed*1.10+135.);
+        const double Lift=FMath::Min(805.,160.+Speed*.23);
+        Foot.LaunchCharacter(Away*Forward+V(0.,0.,Lift),true,true);
+        Foot.ForceNetUpdate();
+    }
+    if(UntilHit<=0.f)
+    {
+        UntilHit=.24f;
+        Crash(Hit.ImpactPoint,false);
+        Dent(FMath::Max(1,FMath::RoundToInt(Damage*.09f)));
+    }
+    return true;
+}
+
 bool ANightBuggy::ResolveImpact(const FHitResult& Hit,V Direction,float SharedSpeed)
 {
     if(!HasAuthority() || !HasDriver() || !Hit.IsValidBlockingHit() || ImpactLock>0.f)return false;
@@ -790,16 +843,6 @@ bool ANightBuggy::ResolveImpact(const FHitResult& Hit,V Direction,float SharedSp
         Other->UntilHit=.32f;
         Other->Dent(FMath::RoundToInt(Damage*.74));
         Clear=Other->HP<=0;
-    }
-    else if(auto* Foot=Cast<ANightFighter>(Hit.GetActor()); Foot && Foot->Alive() && !Foot->Ride)
-    {
-        if(Foot==Driver || !Foot->Armed())return false;
-        Foot->Hurt(Damage*.48f,Driver,NightRules::MotorElimination,Hit.ImpactPoint,Hit.ImpactNormal);
-        if(Foot->Alive())
-            Foot->LaunchCharacter(Travel.GetSafeNormal2D()*FMath::Min(NormalSpeed*.71,1050.)+
-                V(0,0,FMath::Min(362.,NormalSpeed*.17)),true,true);
-        Clear=!Foot->Alive();
-        Loss=.44;
     }
     else return false;
     if(!Clear)ImpactLock=.22f;
@@ -1057,6 +1100,14 @@ void ANightBuggy::Advance(float Dt)
     FCollisionQueryParams Filter(SCENE_QUERY_STAT(NightBumper),false,this);
     if(Driver)Filter.AddIgnoredActor(Driver);
     UWorld* World=GetWorld();
+    // LaunchCharacter takes effect on the target’s next movement tick.
+    // Exclude just that capsule from re-sweeps and prediction replays.
+    const double Now=World->GetTimeSeconds();
+    for(auto It=Bumped.CreateIterator();It;++It)
+    {
+        if(!It.Key().IsValid() || Now>=It.Value())It.RemoveCurrent();
+        else Filter.AddIgnoredActor(It.Key().Get());
+    }
     FHitResult Hit;
     const FCollisionShape Body=FCollisionShape::MakeBox(NightCabin::Bounds(Capacity));
     auto Sweep=[&](V Target)
@@ -1088,7 +1139,11 @@ void ANightBuggy::Advance(float Dt)
     }
     UntilHit=FMath::Max(0.f,UntilHit-Dt);
     ImpactLock=FMath::Max(0.f,ImpactLock-Dt);
-    if(Block && Hit.IsValidBlockingHit())
+    auto ContactReady=[&]()
+    {
+        return Hit.IsValidBlockingHit() || (Hit.bStartPenetrating && Cast<ANightFighter>(Hit.GetActor()));
+    };
+    if(Block && ContactReady())
     {
         // A wide bumper can meet two adjacent panels on the same tick.
         // Resolve a single plane at its incoming speed. Anything deeper
@@ -1098,7 +1153,7 @@ void ANightBuggy::Advance(float Dt)
         const float Incoming=Pace;
         const double Contact=Hit.Distance;
         const auto* Site=Cast<ANightIsland>(Hit.GetActor());
-        for(int K=0;Block && Hit.IsValidBlockingHit() && K<4;++K)
+        for(int K=0;Block && ContactReady() && K<4;++K)
         {
             const bool Same=K>0 && Site && Hit.GetActor()==Site && (Face|Hit.ImpactNormal)>.998 &&
                 FMath::Abs(Hit.Distance-Contact)<8.;
@@ -1110,7 +1165,13 @@ void ANightBuggy::Advance(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("Impact recheck %d panel %d edge %.3f aligned %.3f same %d"),K,Index,Hit.Distance-Contact,Face|Hit.ImpactNormal,int(Same));
             }
 #endif
-            if(!ResolveImpact(Hit,Heading,Same?Incoming:0.f))break;
+            if(auto* Foot=Cast<ANightFighter>(Hit.GetActor()))
+            {
+                if(!PassFighter(*Foot,Hit,Heading))break;
+                Bumped.Add(Foot,Now+.85);
+                Filter.AddIgnoredActor(Foot);
+            }
+            else if(!ResolveImpact(Hit,Heading,Same?Incoming:0.f))break;
             const double Fraction=Hit.Time+(1.-Hit.Time)*FMath::Clamp(double(FMath::Abs(Pace)/FMath::Max(1.f,FMath::Abs(StartPace))),0.,1.);
             Next=FMath::Lerp(Hub,Next,Fraction);
             const V Check=SweepEnd+(Next-OriginalNext);
@@ -1224,7 +1285,9 @@ void ANightBuggy::OnRep_Motor()
     const FRotator Facing=GetActorRotation();
     Hub=Motor.Hub;
     Pace=Motor.Speed;
-    Angle=Motor.Angle;
+    // Compressed axes can decode a slight nose-down pitch as 359 degrees.
+    // Flight eases pitch and roll as signed slopes before clamping them.
+    Angle=Motor.Angle.GetNormalized();
     Steering=Motor.Steer*.01f;
     Fall=Motor.Fall;
     Slip=Motor.Slip*.01f;

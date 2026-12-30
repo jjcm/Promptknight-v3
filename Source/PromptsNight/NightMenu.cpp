@@ -169,6 +169,7 @@ void FUI::Draw()
         default:break;
         }
         if(!P.FullStage)Top();
+        if(!ReadOnly && P.Service && !P.Service->PartyContact.IsEmpty())PartyContext();
         if(P.Screen==ENightScreen::Play || P.Screen==ENightScreen::Network || P.Screen==ENightScreen::Room)
         {
             // The handshake stays at the first compatible patch, and the
@@ -358,8 +359,8 @@ void FUI::Lobby()
         Button(TEXT("practice"),TEXT("Island practice"),86,Start+138,230,52,false,Pin,!Locked && Synchronized);
         Text(TEXT("No stakes"),348,Start+164,20,Sea,Bold,Left,219,1);
     }
-    PartyNames();
     Tap(TEXT("rotate"),638,132,889,540);
+    PartyNames();
     if(Has)
     {
         double Y=717+Shift;

@@ -23,6 +23,8 @@
 
 #if !UE_BUILD_SHIPPING
 #include "RenderTimer.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/App.h"
 #include "HAL/IConsoleManager.h"
 #include "NightSurvey.h"
 #include "NightCombatCheck.h"
@@ -240,6 +242,36 @@ void ANightPilot::Exercise(float Dt)
         IFileManager::Get().MakeDirectory(*Directory,true);
         FScreenshotRequest::RequestScreenshot(Directory/(FString(Label)+TEXT(".png")),false,false);
     };
+    if(Scenario==TEXT("focus") && Book->Temporary && GetNetMode()==NM_Standalone)
+    {
+        if(!Greeted || TestClock<2.f || TestClock<PauseUntil)return;
+        PauseUntil=TestClock+.55f;
+        const bool Reload=FParse::Param(FCommandLine::Get(),TEXT("NightFocusReload"));
+        auto Check=[&](float Expected)
+        {
+            float Saved=-1;
+            const bool Present=GConfig->GetFloat(TEXT("Audio"),TEXT("UnfocusedVolumeMultiplier"),Saved,GEngineIni);
+            if(!Present || Saved!=Expected || FApp::GetUnfocusedVolumeMultiplier()!=Expected || Modal!=ENightPopup::Options)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Focus setting failed at step %d. Config %.2f runtime %.2f expected %.2f"),
+                    TestStep,Saved,FApp::GetUnfocusedVolumeMultiplier(),Expected);
+                FPlatformMisc::RequestExitWithStatus(false,7);
+            }
+        };
+        switch(TestStep++)
+        {
+            case 0:Invoke(TEXT("options"));break;
+            case 1:Check(Reload?0.f:1.f);Capture(TEXT("Initial"));break;
+            case 2:Invoke(TEXT("mute.blur"));break;
+            case 3:Check(Reload?1.f:0.f);Capture(TEXT("Toggled"));break;
+            case 4:
+                Invoke(TEXT("close"));
+                UE_LOG(LogTemp,Display,TEXT("Focus setting verified. Restart %d, volume %.2f"),int(Reload),FApp::GetUnfocusedVolumeMultiplier());
+                FPlatformMisc::RequestExit(false);
+                break;
+        }
+        return;
+    }
     if(Scenario==TEXT("catalog") && Book->Temporary && GetNetMode()==NM_Standalone && Service)
     {
         if(!Greeted || TestClock<2.f || TestClock<PauseUntil)return;

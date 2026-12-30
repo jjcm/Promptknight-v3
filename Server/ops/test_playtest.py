@@ -17,12 +17,12 @@ import relay_windows
 
 class ReportChecks(unittest.TestCase):
     sample = (b"Night relay authorized slot 1 of 2\nNight drop clock 7.969 ready\n"
-              b"Night online verified 2 private drop pins\nNight online verified 2 field markers\n"
+              b"Night online verified 1 private drop pins\nNight online verified 2 field markers\n"
               b"Night online verified result #1, field 100\nNight online rehearsal completed\n"
               b"Night closed relay slot 1, datagrams out 62 in 98\nprivate_fixture")
 
     def row(self):
-        return dict(slot=1, rank=1, signature=hashlib.sha256(self.sample).hexdigest(), partyPins=2,
+        return dict(slot=1, rank=1, signature=hashlib.sha256(self.sample).hexdigest(), partyPins=1,
                     gamePins=2, sent=62, received=98, dropSeconds=7.969, extra="private_fixture")
 
     def test_summary_only_includes_checked_counters(self):
@@ -35,7 +35,7 @@ class ReportChecks(unittest.TestCase):
             relay_report.player(self.row(), 2, 2, self.sample + b"exit")
 
     def test_different_results_and_unknown_platforms_are_rejected(self):
-        for field, value in (("rank", 2), ("gamePins", 1), ("received", 59), ("slot", 0),
+        for field, value in (("rank", 2), ("partyPins", 2), ("gamePins", 1), ("received", 59), ("slot", 0),
                              ("dropSeconds", 8.), ("platform", "private_fixture")):
             with self.subTest(field), self.assertRaises(ValueError):
                 relay_report.player(dict(self.row(), **{field: value}), 2, 2, self.sample)
@@ -139,6 +139,40 @@ class MixedPlatformChecks(unittest.TestCase):
                 playtest.cli(self.base+flags)
 
 
+class RoadChecks(unittest.TestCase):
+    def test_editor_shutdown_output_cannot_change_receipt(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "game.log"
+            with out.open("wb") as console:
+                console.write(b"game exited")
+                console.flush()
+                playtest.snapshot_editor_log(out)
+                console.write(b" trace server closed")
+            self.assertEqual(out.read_bytes(), b"game exited")
+            self.assertEqual((out.parent / "editor-console.log").read_bytes(), b"game exited trace server closed")
+
+    def test_road_report_checks_both_views_and_excludes_unrelated_data(self):
+        host = ("private_fixture\nNight transfer verified host\n"
+                "Night road contact 1500.0 -> 1260.0, lost 60\nNight road verified host 1200 cm, damage 60")
+        guest = "Night transfer verified guest\nNight road verified guest 530 cm, damage 60"
+        contact = relay_report.road_impact(host, guest)
+        self.assertEqual((contact['entryKmH'], contact['exitKmH'], contact['damage']), (54, 45.36, 60))
+        self.assertNotIn('private_fixture', json.dumps(contact))
+        for h,g in ((host+host, guest), (host, guest.replace("60", "120")),
+                    (host.replace("1260.0", "0.0"), guest), (host, "no transfer")):
+            with self.assertRaises(ValueError):
+                relay_report.road_impact(h, g)
+
+    def test_road_rehearsal_needs_two_opposing_clients_on_local_relay(self):
+        flags = ['roadtest', '--road-test', '--party', '1', '--render', '2']
+        local = flags + ['--loopback']
+        self.assertTrue(playtest.cli(local).road_test)
+        for args in (flags, local + ['--party', '2'], local + ['--clients', '3'],
+                     local + ['--render', '1'], local + ['--fast-return']):
+            with self.subTest(args=args), patch('sys.stderr'), self.assertRaises(SystemExit):
+                playtest.cli(args)
+
+
 class PartyChecks(unittest.TestCase):
     def test_match_slots_start_together_inside_the_queue_window(self):
         self.assertEqual(playtest.launch_gap(4, 0), 1.25)
@@ -161,7 +195,7 @@ class PartyChecks(unittest.TestCase):
 
     def setUp(self):
         self.rows = [
-            dict(slot=slot, partyPins=2, gamePins=2, rank=rank, dropSeconds=7.9,
+            dict(slot=slot, partyPins=1, gamePins=2, rank=rank, dropSeconds=7.9,
                  rescue=True, team=dict(players=2, revives=1, returns=1))
             for slot, rank in ((2, 3), (3, 3), (0, 1), (1, 1))
         ]
@@ -200,7 +234,7 @@ class PartyChecks(unittest.TestCase):
 
     def test_failed_launch_still_signs_out(self):
         with TemporaryDirectory() as tmp:
-            opts = SimpleNamespace(port=18000, tag="local", clients=1, party=1, quit_party=False)
+            opts = playtest.cli(['local', '--port', '18000', '--clients', '1', '--party', '1'])
             session = Mock()
             fixture = ({"username": "pkqa_fixture", "email": "fixture@example.test"}, session)
             def configure(n, size, accounts):

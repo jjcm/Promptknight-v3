@@ -46,11 +46,31 @@ void FNightSwingHull::Bind(const FNightRig& Rig)
     TSet<FIntVector> Seen,Hairs,Shoes;
     const auto& Mesh=Rig.Surface.Vertices;
     const float Grid=1.f/3.48f;
+    // Hip and ankle landmarks can be far apart even when only a small
+    // strip of shin is visible. Estimate the low edge of the dressed body
+    // once, excluding limbs, tails and stray vertices at a hem.
+    PelvisDepth=0.f;
+    const bool Standing=Rig.IsHuman() && Rig.Feet.Num()==2 && Rig.Bone("pelvis")==0;
+    const int Waist=Standing?Rig.Bone("waist"):INDEX_NONE;
+    const int Chest=Standing?Rig.Bone("chest"):INDEX_NONE;
+    TArray<float> Underbody;
     Sites.Reset();
     for(int I=0;I<Mesh.Num();++I)
     {
         const auto& Vertex=Mesh[I];
         const int Bone=Vertex.Joint[0];
+        if(Standing && Vertex.Bind.Z<Rig.Rest[0].Z &&
+           FMath::Abs(Vertex.Bind.X-Rig.Rest[0].X)<.187f*Rig.Dimensions.Z &&
+           FMath::Abs(Vertex.Bind.Y-Rig.Rest[0].Y)<.24f*Rig.Dimensions.Z)
+        {
+            int Torso=0;
+            for(int J=0;J<4;++J)
+            {
+                const int K=Vertex.Joint[J];
+                if(K==0 || K==Waist || K==Chest)Torso+=Vertex.Weight[J];
+            }
+            if(Torso>.55f*255.f)Underbody.Add(Vertex.Bind.Z);
+        }
         if(Crown[Bone])
         {
             const auto T=Vertex.Bind*(1.f/.82f);
@@ -71,6 +91,12 @@ void FNightSwingHull::Bind(const FNightRig& Rig)
         bool Exists=false;
         Seen.Add(Key,&Exists);
         if(!Exists)Sites.Add(I);
+    }
+    if(Underbody.Num()>=64)
+    {
+        Underbody.Sort();
+        const float Low=Underbody[Underbody.Num()/100];
+        if(Low<.25f*Rig.Dimensions.Z)PelvisDepth=Rig.Rest[0].Z-Low;
     }
     // Group only after selecting the sites. Moving one sample to a
     // different group cannot change the swept occupancy intervals.

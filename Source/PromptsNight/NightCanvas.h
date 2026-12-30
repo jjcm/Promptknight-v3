@@ -88,6 +88,7 @@ namespace Ink
         void Group();
         void Social();
         void PartyNames();
+        void PartyContext();
         void Contacts();
         void JobPanel();
         void Room();

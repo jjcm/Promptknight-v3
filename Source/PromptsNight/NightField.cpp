@@ -1,4 +1,6 @@
 #include "NightCanvas.h"
+#include "NightReticle.h"
+#include "NightSquadLayout.h"
 #include "NightCrests.h"
 #include "NightSound.h"
 #include "NightPilot.h"
@@ -8,6 +10,7 @@
 #include "NightFighter.h"
 #include "NightSupply.h"
 #include "NightUse.h"
+#include "NightAmbulance.h"
 #include "NightToken.h"
 #include "NightChest.h"
 #include "NightBuggy.h"
@@ -169,7 +172,7 @@ void FUI::GunRack(ANightFighter* Who)
         Cut(U0,V0,84,81,Hue(0x152343,.94),7,7);
         Cut(U0,V0+73,80,7,Sea,1,3);
         HammerGlyph(*this,U0+42,V0+40,44.);
-        Text(TEXT("X"),U0+13,V0+14,15,Paper,Bold,Center);
+        Text(TEXT("0"),U0+13,V0+14,15,Paper,Bold,Center);
     }
     for(int J=0;J<5;++J)
     {
@@ -254,13 +257,20 @@ void FUI::Reticle(ANightFighter* Who)
         Text(FString::Printf(TEXT("%d / %d"),Group.Remaining,Group.Strength),738,386,16,Paper,Bold,Left,97);
         Text(Tool?TEXT("HP"):TEXT("V"),852,386,16,Condition,Bold,Center,31);
     }
+    const bool Scoped=Who->Gun==NightRules::Sniper && Zoom>.85;
+    const bool Scatter=Who->Gun==NightRules::Shotgun;
+    const double Lens=Who->CameraFov>1.f?Who->CameraFov:83.f;
+    const double ProjectionY=Canvas.SceneView?Canvas.SceneView->ViewMatrices.GetViewToClip().M[1][1]:
+        (16./9.)/tan(Lens*PI/360.);
+    const double Step=Tool?0.:NightReticle::Gap(Y1-Y0,ProjectionY,
+        FMath::DegreesToRadians(double(Who->FiringCone())),Scoped,Scatter);
     if(Tool)
     {
         Arc(O.X,O.Y,10.,Tint(Night,.82),0.,1.,4.);
         Arc(O.X,O.Y,10.,Target>=0?Sea:Paper,0.,1.,2.);
         Disk(O.X,O.Y,2.6,Paper);
     }
-    else if(Who->Gun==NightRules::Sniper && Zoom>.85)
+    else if(Scoped)
     {
         double D=392;
         for(int I=0;I<128;++I)
@@ -275,10 +285,12 @@ void FUI::Reticle(ANightFighter* Who)
         {
             Point D1(cos(J*2*PI),sin(J*2*PI));
             Point V(D1.Y,-D1.X);
-            Line(O+D1*9.,O+D1*D,1.4,Night);
+            Line(O+D1*Step,O+D1*D,1.4,Night);
             for(int K=1;K<=10;++K)
             {
-                Point B=O+D1*(K*32.);
+                const double HashDistance=K*32.;
+                if(!NightReticle::ShowHash(HashDistance,Step))continue;
+                Point B=O+D1*HashDistance;
                 Line(B-V*(K%2?4.:9.),B+V*(K%2?4.:9.),1.7,Night);
             }
             Line(O+D1*D*.67,O+D1*D,6,Night);
@@ -313,7 +325,8 @@ void FUI::Reticle(ANightFighter* Who)
                 for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
                 {
                     auto* TargetBody=*It;
-                    if(TargetBody==Who || !TargetBody->Alive() || !TargetBody->Body ||
+                    // Match the shot trace. Gliders cannot intercept a round.
+                    if(TargetBody==Who || !TargetBody->Armed() || !TargetBody->Body ||
                        (Who->Ride && Who->Ride==TargetBody->Ride))continue;
                     const FVector Delta=TargetBody->GetActorLocation()-Eye;
                     const double Along=Delta|Axis;
@@ -333,13 +346,6 @@ void FUI::Reticle(ANightFighter* Who)
     {
         // The inner ends show the cone. Send the firing impulse out through
         // the ends of the ticks, so it never pretends to be extra spread.
-        // Read the actual view projection, including on ultrawide displays.
-        const double Lens=Who->CameraFov>1.f?Who->CameraFov:83.f;
-        const double Focal=Canvas.SceneView?(Y1-Y0)*.5*Canvas.SceneView->ViewMatrices.GetViewToClip().M[1][1]:
-            800./tan(Lens*PI/360.);
-        const double Radius=Focal*tan(FMath::DegreesToRadians(double(Who->FiringCone())));
-        const bool Scatter=Who->Gun==NightRules::Shotgun;
-        const double Step=FMath::Clamp(Radius,5.5,Scatter?96.:67.);
         const double Length=8.+Pulse*5.;
         if(Scatter)
         {
@@ -521,15 +527,7 @@ void FUI::Compass(ANightFighter* Who)
                     Last=Next;
                 }
             }
-            Point Badge(FMath::Clamp(Dot.X,L+49.,R-49.),FMath::Clamp(Dot.Y-65.,Y0+156.,Y1-142.));
-            if(FMath::Abs(Badge.X-800.)<96. && FMath::Abs(Badge.Y-450.)<61.)Badge.X=Badge.X<800.?692.:908.;
-            for(int K=0;K<Ground.Num();++K)
-            {
-                if(!Ground.ContainsByPredicate([&](const FLanding& Other){
-                    return FMath::Abs(Other.Label.X-Badge.X)<92. && FMath::Abs(Other.Label.Y-Badge.Y)<35.;}))break;
-                Badge.Y+=Dot.Y<Y0+296.?36.:-36.;
-            }
-            Ground.Add({Dot,Badge,Range,N,Hue});
+            Ground.Add({Dot,Dot,Range,N,Hue});
             return;
         }
         const double Course=FMath::RadiansToDegrees(atan2(V.Y,V.X));
@@ -538,9 +536,14 @@ void FUI::Compass(ANightFighter* Who)
         Pins.Add({HX,HX,Offset,V.Size()*.01,SignalIndex(Id),SignalColor(Id)});
     };
     if(P.HasMark)Bearing(P.Mark,Book.PlayerId);
+    int SquadRows=0;
     for(const auto& Seat:State.Roster)
-        if(Seat.User!=Book.PlayerId && State.Squad(Book.PlayerId,Seat.User))
-            if(const auto* Mark=P.Signals.Find(Seat.User))Bearing(Mark->Spot,Seat.User);
+    {
+        if(!State.Squad(Book.PlayerId,Seat.User))continue;
+        ++SquadRows;
+        if(Seat.User==Book.PlayerId)continue;
+        if(const auto* Mark=P.Signals.Find(Seat.User))Bearing(Mark->Spot,Seat.User);
+    }
     // Preserve the actual bearings. Spread only the labels, keeping each
     // overlapping group centered over its mean bearing and inside the strip.
     Pins.Sort([](const FPin& A,const FPin& B){return A.Tip==B.Tip?A.N<B.N:A.Tip<B.Tip;});
@@ -566,12 +569,77 @@ void FUI::Compass(ANightFighter* Who)
         Disk(Tip.X,Tip.Y,4.8,Night);
         Disk(Tip.X,Tip.Y,3.,PinSpot.Hue);
     }
+    // Keep living squadmates labelled at every range. Friend status alone
+    // never discloses the position of a rival.
+    struct FAlly {Point Tip,At; double Width; C Tone; int N; bool Down; FString Name;};
+    TArray<FAlly,TInlineAllocator<3>> Allies;
+    if(Owner && Owner->Team && !P.Watching)
+    {
+        for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
+        {
+            if(*It==Who || It->Bot || !It->Alive() || !State.Squad(Book.PlayerId,It->User))continue;
+            const FVector Root=It->GetActorLocation();
+            Point Label;
+            if(!Project(Root+FVector(0,0,It->Ride?112.:134.),Label))continue;
+            if(Label.X<L || Label.X>R || Label.Y>Y1)continue;
+            if(Label.Y<Y0)
+            {
+                // At touching distance the head can be above the top of the view.
+                // Keep its label visible as long as some of the body is on screen.
+                Point Feet;
+                if(!Project(Root-FVector(0,0,65.),Feet) || Feet.Y<Y0)continue;
+            }
+            Label.Y=FMath::Clamp(Label.Y,Y0+91.,Y1-19.);
+            const C Tone=It->Downed?Red:SignalColor(It->User);
+            const FString LabelText=It->Downed?TEXT("+  ")+It->Alias+TEXT("  ·  ")+FString::FromInt(It->Health):It->Alias;
+            const double Width=FMath::Min(251.,Measure(LabelText,19,Bold).X+18.);
+            Allies.Add({Label,Label,Width,Tone,SignalIndex(It->User),It->Downed,LabelText});
+        }
+    }
+    // Give a downed teammate first choice of space. Ground pings can
+    // move their badges without moving the projected terrain rings.
+    Allies.Sort([](const FAlly& A,const FAlly& B)
+    {
+        if(A.Down!=B.Down)return A.Down;
+        return A.Tip.Y==B.Tip.Y?A.N<B.N:A.Tip.Y>B.Tip.Y;
+    });
+    if(!Allies.IsEmpty() || !Ground.IsEmpty())
+    {
+        int FeedRows=0;
+        const double Now=State.GetServerWorldTimeSeconds();
+        for(const auto& Event:State.Feed)if(Now-Event.Time<=6.15)++FeedRows;
+        using FSquadBounds=NightSquadLayout::FRect;
+        NightSquadLayout::TLayout<TArray<FSquadBounds,TInlineAllocator<24>>> Layout(
+            {L,Y0,R,Y1},HudLeft(),HudRight(),SquadRows,FeedRows,P.DisplayOptions.Current.Counter);
+        for(const auto& Mark:Pins)
+            Layout.Taken.Add({Mark.At-50.,Y+54.,Mark.At+50.,Y+84.});
+        for(const auto& Ally:Allies)Layout.Tip(Ally.Tip.X,Ally.Tip.Y);
+        for(const auto& Spot:Ground)Layout.Tip(Spot.Tip.X,Spot.Tip.Y);
+        for(auto& Ally:Allies)
+        {
+            const auto Bounds=Layout.Place(Ally.Tip.X,Ally.Tip.Y-26.,Ally.Width,false);
+            Ally.At=Point(Bounds.X(),Bounds.Y());
+        }
+        for(auto& Spot:Ground)
+        {
+            const auto Bounds=Layout.Place(Spot.Tip.X,Spot.Tip.Y-65.,86.,true);
+            Spot.Label=Point(Bounds.X(),Bounds.Y());
+        }
+    }
     for(const FLanding& Spot:Ground)
     {
         Line(Spot.Tip,Spot.Label,4.5,Tint(Night,.8));
         Line(Spot.Tip,Spot.Label,2.,Spot.Hue);
         Disk(Spot.Tip.X,Spot.Tip.Y,6.,Night);
         Disk(Spot.Tip.X,Spot.Tip.Y,4.,Spot.Hue);
+    }
+    // Draw all leaders under the type, including leaders displaced sideways.
+    for(const FAlly& Ally:Allies)
+    {
+        const Point Axis=(Ally.Tip-Ally.At).GetSafeNormal();
+        const Point Head=Ally.Tip-Axis*8.,Wing(Axis.Y*5.5,-Axis.X*5.5);
+        Line(Ally.At,Head,1.5,Ally.Tone);
+        Tri(Head-Wing,Head+Wing,Ally.Tip,Ally.Tone,Ally.Tone,Ally.Tone);
     }
     for(const FLanding& Spot:Ground)
     {
@@ -610,6 +678,31 @@ void FUI::Compass(ANightFighter* Who)
     FVector CameraEye;
     FRotator CameraAim;
     P.GetPlayerViewPoint(CameraEye,CameraAim);
+    // The interaction panel is only visible beside the door. Keep the
+    // same server-clock countdown legible while approaching on foot or by car.
+    for(TActorIterator<ANightAmbulance> Van(P.GetWorld());Van;++Van)
+    {
+        const float LeftSec=Van->Wait();
+        if(LeftSec<=0.f)continue;
+        const FVector Roof=Van->GetActorLocation()+FVector(0.,0.,341.);
+        const double Distance=FVector::Dist(CameraEye,Roof);
+        if(Distance>8500.)continue;
+        Point Dot;
+        if(!Project(Roof,Dot) || Dot.X<L+90. || Dot.X>R-90. || Dot.Y<Y0+127. || Dot.Y>Y1-75.)continue;
+        FCollisionQueryParams Trace(SCENE_QUERY_STAT(NightClinicTimer),false,Who);
+        Trace.AddIgnoredActor(*Van);
+        if(Who->Ride)Trace.AddIgnoredActor(Who->Ride.Get());
+        if(P.GetWorld()->LineTraceTestByChannel(CameraEye,Roof,ECC_Visibility,Trace))continue;
+        const double A=1.-FMath::SmoothStep(6220.,8500.,Distance);
+        const double X=Dot.X-85.,Top=Dot.Y-53.;
+        Box(X,Top,170.,51.,Tint(Night,.9*A),10.);
+        Sign(Heal,X+18.,Top+17.,19.,Tint(Sea,A));
+        Text(TEXT("RECHARGING"),X+34.,Top+17.,18,Tint(Paper,A),Tall,Left,87.);
+        Text(FString::Printf(TEXT("%ds"),FMath::CeilToInt(LeftSec)),X+158.,Top+17.,19,Tint(Sea,A),Tall,Right,36.);
+        Box(X+12.,Top+33.,146.,8.,Tint(Paper,.22*A),4.);
+        const double Width=146.*ANightAmbulance::Charge(LeftSec);
+        if(Width>=1.)Box(X+12.,Top+33.,Width,8.,Tint(Sea,A),FMath::Min(4.,Width*.5));
+    }
     const auto LensStar=[&](ANightFighter& Target)
     {
         if(!Target.IsAiming || Target.Gun!=NightRules::Sniper || !Target.Standing() ||
@@ -687,69 +780,9 @@ void FUI::Compass(ANightFighter* Who)
         Text(FString::Printf(TEXT("TOKEN  ·  %d m"),Metres),X-W*.5+47,Top+37,18,Sea,Tall,Left,W-55);
         Tri({X-6,Top+55},{X+6,Top+55},{X,Top+63},Sea,Sea,Sea);
     }
-    // Keep living squadmates labelled at every range. Friend status alone
-    // never discloses the position of a rival.
-    const auto* Me=State.FindSeat(Book.PlayerId);
-    if(!Me || !Me->Team || P.Watching)return;
-    struct FAlly {Point Tip,At; double Width,Alpha; C Tone; int N; FString Name;};
-    TArray<FAlly,TInlineAllocator<3>> Allies;
-    for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
-    {
-        if(*It==Who || It->Bot || !It->Alive() || !State.Squad(Book.PlayerId,It->User))continue;
-        const FVector Root=It->GetActorLocation();
-        Point ScreenPoint;
-        if(!P.ProjectWorldLocationToScreen(Root+FVector(0,0,It->Ride?112.:134.),ScreenPoint,true))continue;
-        Point Label=(ScreenPoint-Base)/S;
-        if(Label.X<L || Label.X>R || Label.Y>Y1)continue;
-        if(Label.Y<Y0)
-        {
-            // At touching distance the head can be above the top of the view.
-            // Keep its label visible as long as some of the body is on screen.
-            if(!P.ProjectWorldLocationToScreen(Root-FVector(0,0,65.),ScreenPoint,true) ||
-               (ScreenPoint.Y-Base.Y)/S<Y0)continue;
-        }
-        Label.Y=FMath::Clamp(Label.Y,Y0+91.,Y1-19.);
-        constexpr double Alpha=1.;
-        const C Tone=Tint(It->Downed?Red:SignalColor(It->User),Alpha);
-        const FString LabelText=It->Downed?TEXT("+  ")+It->Alias+TEXT("  ·  ")+FString::FromInt(It->Health):It->Alias;
-        const double Width=FMath::Min(251.,Measure(LabelText,19,Bold).X+18.);
-        const double X=FMath::Clamp(Label.X,L+Width*.5+12.,R-Width*.5-12.);
-        Allies.Add({Label,Point(X,Label.Y-26.),Width,Alpha,Tone,SignalIndex(It->User),LabelText});
-    }
-    // Place the lowest marker first and lift the rest over it. Draw all of
-    // the pointers below the type so a close formation stays readable.
-    Allies.Sort([](const FAlly& A,const FAlly& B)
-    {
-        return A.Tip.Y==B.Tip.Y?A.N<B.N:A.Tip.Y>B.Tip.Y;
-    });
-    for(int I=0;I<Allies.Num();++I)
-    {
-        FAlly& A=Allies[I];
-        for(int J=0;J<I;++J)
-        {
-            const FAlly& B=Allies[J];
-            if(FMath::Abs(B.At.X-A.At.X)<(B.Width+A.Width)*.5+6. && FMath::Abs(A.At.Y-B.At.Y)<31.)
-                A.At.Y=B.At.Y-31.;
-        }
-        const double Limit=Y0+((A.At.X>387. && A.At.X<1213.)?(Pins.IsEmpty()?82.:149.):55.);
-        if(A.At.Y<Limit)
-        {
-            A.At.Y=Limit;
-            for(int J=I-1;J>=0;--J)
-            {
-                const FAlly& B=Allies[J];
-                if(FMath::Abs(B.At.X-A.At.X)<(B.Width+A.Width)*.5+6. && FMath::Abs(A.At.Y-B.At.Y)<31.)
-                    A.At.Y=B.At.Y+31.;
-            }
-        }
-        const double Dir=A.Tip.Y>=A.At.Y?1.:-1.;
-        const Point Head=A.Tip-Point(0.,8.*Dir);
-        if(FMath::Abs(A.Tip.Y-A.At.Y)>25.)Line(A.At,Head,1.5,A.Tone);
-        Tri(Head-Point(5.5,0.),Head+Point(5.5,0.),A.Tip,A.Tone,A.Tone,A.Tone);
-    }
     for(const FAlly& A:Allies)
     {
-        Box(A.At.X-.5*A.Width,A.At.Y-13.5,A.Width,27,Tint(Night,.78*A.Alpha),8.);
+        Box(A.At.X-.5*A.Width,A.At.Y-13.5,A.Width,27,Tint(Night,.78),8.);
         Text(A.Name,A.At.X,A.At.Y,19,A.Tone,Bold,Center,A.Width-10.);
     }
 }
@@ -1057,7 +1090,7 @@ void FUI::InGame()
             MissingToken?TEXT("Recover their token first"):TEXT("No teammate to return");
         Text(Info,942,532,18,Paper,Bold,Left,232);
         Cut(893,552,278,7,Tint(Paper,.2),2,2);
-        const double Fill=Seconds?1.-Van->Wait()/ANightAmbulance::Recharge:Portion;
+        const double Fill=Seconds?ANightAmbulance::Charge(Van->Wait()):Portion;
         if(Fill>0.)Cut(893,552,278*Fill,7,Seconds?Sea:Lime,2,2);
     }
     else if(Interact.Chest && Interact.Chest->Locked)
@@ -1074,6 +1107,19 @@ void FUI::InGame()
         const bool Gold=Interact.Chest->IsLegendary();
         Text(Gold?TEXT("LEGENDARY CHEST"):TEXT("OPEN CHEST"),950,497,25,Hue(Gold?0xffe16b:0xffca60),Tall,Left,202);
         Text(Gold?TEXT("Epic or Legendary"):TEXT("Weapon + supplies"),950,527,18,Paper,Normal,Left,193);
+    }
+    else if(Interact.Fruit.Id!=INDEX_NONE)
+    {
+        const auto& Fruit=Interact.Fruit;
+        const C TintFruit=Fruit.Blue?Sea:Lime;
+        Cut(876,473,292,78,Tint(Night,.92),9,11);
+        if(Fruit.Full)Sign(Fruit.Blue?Shield:Heart,914,512,30,TintFruit);
+        else Key(TEXT("E"),914,512,40,40);
+        Text(Fruit.Name(),950,497,24,TintFruit,Tall,Left,202);
+        const TCHAR* Stat=Fruit.Blue?TEXT("shield"):TEXT("health");
+        const int Amount=FMath::Min(FNightFruit::Gain,100-(Fruit.Blue?Who->Shield:Who->Health));
+        Text(Fruit.Full?FString::Printf(TEXT("Full %s"),Stat):FString::Printf(TEXT("Eat for +%d %s"),Amount,Stat),
+            950,527,17,Paper,Normal,Left,202);
     }
     else if(const auto* Activity=Interact.Action)
     {
@@ -1107,6 +1153,11 @@ void FUI::InGame()
         Text(Title,950,498,25,Color,Tall,Left,Trade?172.:Width-92.);
         FString Effect=Kind==NightRules::Armor?TEXT("+50 shield"):Kind==NightRules::Tonic?
             TEXT("+1 dose"):TEXT("Refill ammo");
+        if(Kind==NightRules::Ammo && Who->Gear.IsValidIndex(Item->Cargo.AmmoFor))
+        {
+            const auto& Bag=Who->Gear[Item->Cargo.AmmoFor];
+            Effect=FString::Printf(TEXT("+%d %s ammo"),Who->SharedRounds(*Item),NightRules::Gun(Bag.Type,Bag.Variant).Class);
+        }
         if(Weapon)
         {
             const auto Stats=NightRules::RankedGun(Kind,Tier,Model);

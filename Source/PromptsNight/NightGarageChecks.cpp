@@ -2,6 +2,7 @@
 #if !UE_BUILD_SHIPPING
 #include "NightBuggy.h"
 #include "NightCabin.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "NightMotorTune.h"
 #include "NightSupply.h"
 #include "Camera/CameraTypes.h"
@@ -16,6 +17,8 @@
 #include "NightRules.h"
 #include "NightIsland.h"
 #include "Misc/FileHelper.h"
+#include "Serialization/BitReader.h"
+#include "Serialization/BitWriter.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
@@ -842,6 +845,116 @@ struct FNightMotorCourse
             }
             if(Test==2 && Motor::ImpactDamage(Pace*.5,Seats)<Strength && Motor::ImpactDamage(Pace,Seats)>=Strength)++Glancing;
         }
+        // No terrain in this strip of sky. The car and capsule are the
+        // actual collision bodies and the sweeps run at the live substep.
+        int Passed=0;
+        for(const int Seats:{1,2,4})for(const int Hz:{30,60,120})
+        {
+            int Last=0;
+            double Prior=0.;
+            for(const int Pace:{-900,610,1500,2200,3050})
+            {
+                const double Sign=Pace<0?-1.:1.;
+                const V Start(9400+double(Passed)*2200,0,84000.);
+                auto* Car=World->SpawnActor<Motor>(Start,FRotator::ZeroRotator,Args);
+                Car->SetLayout(Seats);
+                const V At=Start+V(Sign*(NightCabin::Bounds(Seats).X+41.),0,86);
+                auto* Target=World->SpawnActor<ANightFighter>(At,FRotator::ZeroRotator,Args);
+                Target->Enter(TEXT("walker"),TEXT("Walker"),TEXT("sol"),true,813);
+                Target->Gliding=false;
+                Target->Shield=Target->Health=100;
+                Car->Pace=Pace;
+                Car->Driver=Pilot;
+                Pilot->Ride=Car;
+                Car->Air=true;
+                Car->SetPedals(Pace<0?Motor::Back:Motor::Gas);
+                Car->Tick(1.f/Hz);
+                const auto Kick=Target->GetCharacterMovement()->PendingLaunchVelocity;
+                const int Damage=200-Target->Shield-Target->Health;
+                const float After=Car->Pace;
+                bool Ok=Damage>0 && Damage<200 && Kick.X*Sign>0. && Kick.Z>0. &&
+                    After*Sign>FMath::Abs(Pace)*.70 && After*Sign<FMath::Abs(Pace);
+                if(Pace>0)
+                {
+                    Ok&=Damage>Last && Kick.Size()>Prior;
+                    Last=Damage;
+                    Prior=Kick.Size();
+                }
+                // The pawn has not processed its launch yet. No repeat
+                // damage and no instantaneous stop on the next sweep.
+                Car->Tick(1.f/Hz);
+                Ok&=Damage==200-Target->Shield-Target->Health && Car->Pace*Sign>FMath::Abs(Pace)*.64;
+                if(!Ok)++Errors;else ++Passed;
+                UE_LOG(LogTemp,Display,TEXT("Impact runner %d seats %d Hz %d in %.1f out %d hit %.1f ahead %.1f up OK %d"),
+                    Seats,Hz,Pace,After,Damage,Kick.X,Kick.Z,int(Ok));
+                Pilot->Ride=nullptr;
+                Car->Driver=nullptr;
+                Target->Destroy();
+                Car->Destroy();
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("Impact runners passed %d of 45"),Passed);
+        // Keep pedestrians, allies and solid obstacles distinct in the
+        // very same substep. Never let a cleared capsule hide a wall.
+        int Checks=0;
+        for(const int Seats:{1,2,4})for(int Case=0;Case<6;++Case)
+        {
+            const V Start(3500.+2200.*Checks,9800.,80000.);
+            const V Bounds=NightCabin::Bounds(Seats);
+            auto* Car=World->SpawnActor<Motor>(Start,FRotator::ZeroRotator,Args);
+            Car->SetLayout(Seats);
+            const bool Slow=Case==0,Edge=Case==1,Friend=Case==2,Overlap=Case==3,Wall=Case==4,Pair=Case==5;
+            auto Place=[&](double Y)
+            {
+                const V At=Start+V(Bounds.X+(Edge?26.:Overlap?31.:39.),Y,86.);
+                auto* Target=World->SpawnActor<ANightFighter>(At,FRotator::ZeroRotator,Args);
+                Target->Enter(Y<0.?TEXT("other"):TEXT("walker"),TEXT("Walker"),TEXT("sol"),true,813);
+                Target->Gliding=false;
+                Target->Shield=Target->Health=100;
+                Target->BotSquad=Friend?7:8;
+                return Target;
+            };
+            auto* Target=Place(Edge?Bounds.Y+31.:55.);
+            auto* Other=Pair?Place(-55.):nullptr;
+            AActor* Stop=nullptr;
+            if(Wall)
+            {
+                Stop=World->SpawnActor<AActor>();
+                auto* Shape=NewObject<UBoxComponent>(Stop);
+                Shape->SetMobility(EComponentMobility::Static);
+                Shape->SetBoxExtent(V(15.,23.,170.));
+                Shape->SetWorldLocation(Start+V(Bounds.X+24.,-55.,79.));
+                Shape->SetCollisionProfileName(TEXT("BlockAll"));
+                Shape->SetGenerateOverlapEvents(false);
+                Shape->RegisterComponent();
+            }
+            Pilot->BotSquad=7;
+            Car->Pace=Slow?245.f:1500.f;
+            Car->Driver=Pilot;
+            Pilot->Ride=Car;
+            Car->Air=true;
+            Car->SetPedals(Motor::Gas);
+            Car->Tick(1.f/60.f);
+            const auto Kick=Target->GetCharacterMovement()->PendingLaunchVelocity;
+            const int Damage=200-Target->Shield-Target->Health;
+            const float After=Car->Pace;
+            bool Ok=false;
+            if(Slow)Ok=!Damage && Kick.X>0. && After>170 && After<245;
+            if(Edge)Ok=Damage>0 && Damage<48 && Kick.Y>0. && After>1300 && After<1500;
+            if(Friend || Overlap)Ok=!Damage && Kick.IsNearlyZero() && After>1450;
+            if(Wall)Ok=Damage>48 && Car->FirstBlock.IsSet() && Car->Hub.X-Start.X<10. && After<1000;
+            if(Pair)Ok=Damage>0 && Other->Shield<100 && After>900 && After<1190;
+            UE_LOG(LogTemp,Display,TEXT("Impact case %d seats %d out %.0f damage %d push %.1f,%.1f OK %d"),
+                Case,Seats,After,Damage,Kick.X,Kick.Y,int(Ok));
+            if(!Ok)++Errors;
+            ++Checks;
+            Pilot->Ride=nullptr;
+            Car->Driver=nullptr;
+            Target->Destroy();
+            if(Other)Other->Destroy();
+            if(Stop)Stop->Destroy();
+            Car->Destroy();
+        }
         Pilot->Destroy();
         FString Name(TEXT("Impacts"));
         FParse::Value(FCommandLine::Get(),TEXT("NightOut="),Name);
@@ -1017,6 +1130,7 @@ struct FNightMotorCourse
             {
                 auto& Slot=Rival->Gear[Kind];
                 const auto& Base=NightRules::Gun(Kind);
+                int ExpectedMagazine=Base.Magazine;
                 for(int Level=0;Level<=NightRules::MaxTier;++Level)
                 {
                     Rival->NextAction=0.f;
@@ -1025,12 +1139,30 @@ struct FNightMotorCourse
                     Check(Rival->Usable(Kind),TEXT("can claim duplicate"));
                     Rival->Pickup(Item);
                     Check(!IsValid(Item) && Slot.Equipped && Slot.Tier==Level,TEXT("pickup changes tier"));
-                    Check(Slot.Loaded==Base.Magazine,TEXT("loaded magazine survives"));
                     Slot.Spare=Base.Supply*4;
                     const auto Stats=NightRules::RankedGun(Kind,Slot.Tier);
-                    Check(FMath::IsNearlyEqual(Stats.Impact(1.f),Base.Damage*(1.f+.08f*Level),.0001f) &&
-                        FMath::IsNearlyEqual(Stats.Reload,Base.Reload*(1.f-.05f*Level)) &&
-                        FMath::IsNearlyEqual(Stats.Spread,Base.Spread*(1.f-.04f*Level)),TEXT("tier effects"));
+                    Check(FMath::IsNearlyEqual(Stats.Impact(1.f),Base.Damage*(1.f+.08f*Level),.0001f),TEXT("tier damage"));
+                    if(Level>0)
+                    {
+                        // Only the advertised part changes at this tier. A normal pickup
+                        // supplies the extra magazine capacity but never refills spent rounds.
+                        using PartType=NightRules::EPart;
+                        const auto Part=NightRules::Part(Kind,Level);
+                        const auto Prior=NightRules::RankedGun(Kind,Level-1);
+                        const auto Rate=[&](PartType Type){return Part.Type==Type?Part.Amount/100.f:0.f;};
+                        if(Part.Type==PartType::Magazine)ExpectedMagazine+=Part.Amount;
+                        Check(!Part.Benefit().IsEmpty() && Stats.Magazine==ExpectedMagazine &&
+                            FMath::IsNearlyEqual(Stats.Reload,Prior.Reload*(1.f-Rate(PartType::Reload)),.0001f) &&
+                            FMath::IsNearlyEqual(Stats.Spread,Prior.Spread*(1.f-Rate(PartType::Spread)),.0001f) &&
+                            FMath::IsNearlyEqual(Stats.Interval,Prior.Interval*(1.f-Rate(PartType::Cycle)),.0001f) &&
+                            FMath::IsNearlyEqual(Stats.Falloff,Prior.Falloff*(1.f+Rate(PartType::Range)),.01f) &&
+                            Stats.Rangefinder==(Prior.Rangefinder || Part.Type==PartType::Finder) &&
+                            Stats.Optic==(Prior.Optic || Part.Type==PartType::Optic) &&
+                            FMath::IsNearlyEqual(FMath::Tan(FMath::DegreesToRadians(.5f*Stats.Lens))*(1.f+Rate(PartType::Optic)),
+                                FMath::Tan(FMath::DegreesToRadians(.5f*Prior.Lens)),.0001f),TEXT("advertised tier effect"));
+                    }
+                    Check(Slot.Loaded==ExpectedMagazine-(Level>0?1:0),TEXT("duplicate preserves spent rounds"));
+                    if(Level==0)--Slot.Loaded;
                 }
                 Check(!Rival->Usable(Kind),TEXT("full legendary"));
                 --Slot.Spare;
@@ -1266,6 +1398,36 @@ struct FNightMotorCourse
                 Check(FMath::Abs(Car->Hub.X-X-Motor::Limit*.275)<1.,TEXT("hitch integrates all substeps"));
                 Car->Leave(true);
                 Hero->Destroy();
+                Car->Destroy();
+            }
+            {
+                // A delayed downhill frame leaves enough free flight to
+                // replay the controls before the landing probes can settle it.
+                const V Start=Origin+V(-17000.,-5300.,1250.);
+                Car=World->SpawnActor<Motor>(Start,FRotator::ZeroRotator);
+                FRotator Grade(-7.,-4.,-12.);
+                FBitWriter Wire(128);
+                Grade.SerializeCompressedShort(Wire);
+                FBitReader Reader(Wire.GetData(),Wire.GetNumBits());
+                Car->Motor.Angle.SerializeCompressedShort(Reader);
+                Car->Motor.Hub=Start;
+                Car->Motor.Air=true;
+                Car->Motor.Speed=3120;
+                Car->Motor.Fall=-480;
+                Car->OnRep_Motor();
+                Check(!Wire.IsError() && !Reader.IsError() && Reader.GetBitsLeft()==0 &&
+                    FMath::Abs(Car->Angle.Pitch+7.)<.004 && FMath::Abs(Car->Angle.Roll+12.)<.004,
+                    TEXT("signed pitch and roll after motor decode"));
+                float Elapsed=0.f;
+                while(Elapsed<.35f)
+                {
+                    const float Span=FMath::Min(Dt,1.f/60.f);
+                    Car->Advance(Span);
+                    Elapsed+=Span;
+                }
+                Check(Car->Air && Car->Angle.Pitch<0. &&
+                    FMath::Abs(Car->Angle.Roll+12.*FMath::Exp(-1.24*Elapsed))<.004,
+                    TEXT("airborne replay preserves downhill bank"));
                 Car->Destroy();
             }
             // One-sided touchdown, angled glancing strike and a square

@@ -1,4 +1,5 @@
 #include "NightFighter.h"
+#include "NightOrchard.h"
 #include "NightProfiling.h"
 #include "NightEvents.h"
 #include "NightSlide.h"
@@ -454,6 +455,7 @@ bool ANightFighter::CanTake(const ANightSupply& Item) const
     // keeps its current model, avoiding two bots trading the same loot forever.
     if(DifferentModel(Item))return !Bot && Alive() && !Gliding && !HandsBusy() && !PendingBlow && SwingPhase()<0;
     if(!Usable(Item.Kind))return false;
+    if(Item.Kind==Ammo && Item.Cargo.AmmoFor>=0)return SharedRounds(Item)>0;
     if(!Item.Cargo.Recovered() || !Gear.IsValidIndex(Item.Kind))return true;
     const auto& Bag=Gear[Item.Kind];
     // An empty gun still grants a weapon or a rarity upgrade, but it
@@ -549,6 +551,86 @@ void ANightFighter::UpdateTrade()
     }
 }
 
+// Identify the displayed slot and model in the request. Delayed/repeated
+// presses must never discard the gun selected automatically after a drop.
+void ANightFighter::DropHeld(int Selection,bool AmmoOnly)
+{
+    if(!HasAuthority() || !Armed() || HandsBusy() || UsingTool() || PendingBlow ||
+       SwapAt>=0.f || HealAt>=0.f || Now()<NextAction || Staged || !Gear.IsValidIndex(Gun))return;
+    auto& Slot=Gear[Gun];
+    if(!Slot.Equipped || Selection!=Gun+Slot.Variant*NightRules::Ammo)return;
+    auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();
+    if(!Host || !Host->Match || Host->Match->Phase!=ENightPhase::Battle)return;
+    const auto Stats=WeaponStats();
+    const int Count=FMath::Min<int>(Stats.Magazine,Slot.Spare);
+    if(AmmoOnly && Count<=0)
+    {
+        if(Pilot)Pilot->ClientPickup(TEXT("No spare ammo"),false);
+        return;
+    }
+
+    // Place a reachable parcel on this floor. Back up to the feet when
+    // facing a wall. Never spend ammo or unequip on a failed placement.
+    const FVector Here=GetActorLocation(),Up=FVector::UpVector;
+    const FVector Forward=FRotator(0.,GetBaseAimRotation().Yaw,0.).Vector();
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(NightShare),false,this);
+    const FCollisionObjectQueryParams Ground(ECC_WorldStatic);
+    ANightSupply* Loot=nullptr;
+    for(const double Offset:{156.,93.,40.,0.})
+    {
+        const FVector Above=Here+Forward*Offset;
+        FHitResult Floor;
+        if(!GetWorld()->LineTraceSingleByObjectType(Floor,Above,Above-Up*186.,Ground,Query) ||
+            !Floor.IsValidBlockingHit() || Floor.ImpactNormal.Z<.55)continue;
+        if(GetWorld()->SweepTestByChannel(Here,Floor.ImpactPoint+Up*44.,FQuat::Identity,
+            ECC_Visibility,FCollisionShape::MakeSphere(18.f),Query))continue;
+        Loot=Host->Supply(Floor.ImpactPoint,AmmoOnly?NightRules::Ammo:Gun,AmmoOnly?nullptr:&Slot);
+        break;
+    }
+    if(!Loot)
+    {
+        if(Pilot)Pilot->ClientPickup(TEXT("No room to drop here"),false);
+        return;
+    }
+    NextAction=Now()+.28f;
+    TradeItem.Reset();
+    TradeConfirmed=false;
+    if(AmmoOnly)
+    {
+        Loot->Cargo.AmmoFor=Gun;
+        Loot->Cargo.Reserve=Count;
+        Slot.Spare-=Count;
+        if(Pilot)Pilot->ClientPickup(FString::Printf(TEXT("Dropped %d %s ammo"),Count,Stats.Class),false);
+    }
+    else
+    {
+        const int Previous=Gun;
+        Holding=BufferedPress=IsAiming=false;
+        ReloadAt=-20.f;
+        Slot=FNightSlot{};
+        Slot.Type=Previous;
+        Mallet=true;
+        for(int I=1;I<Gear.Num();++I)
+        {
+            const int Next=(Previous+I)%Gear.Num();
+            if(Gear[Next].Equipped){Cycle(Next);break;}
+        }
+        if(Pilot)Pilot->ClientPickup(FString::Printf(TEXT("Dropped %s"),Stats.Name),false);
+    }
+    Loot->TossFrom(Here-Up*12.,100.f);
+    Loot->ForceNetUpdate();
+    ForceNetUpdate();
+}
+
+int ANightFighter::SharedRounds(const ANightSupply& Item) const
+{
+    const int Kind=Item.Cargo.AmmoFor;
+    if(Item.Kind!=NightRules::Ammo || !Gear.IsValidIndex(Kind) || !Gear[Kind].Equipped)return 0;
+    const auto& Slot=Gear[Kind];
+    const int Space=NightRules::Gun(Kind,Slot.Variant).Supply*4-Slot.Spare;
+    return FMath::Clamp<int>(Item.Cargo.Reserve,0,FMath::Max(0,Space));
+}
+
 void ANightFighter::Pickup(ANightSupply* Item)
 {
     Collect(Item,false);
@@ -582,6 +664,22 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
     FString Notice=TEXT("+  ")+ItemName(K,Item->Cargo.Variant);
     if(K==Tonic)Tonics++;
     else if(K==Armor)Shield=FMath::Min(100,Shield+50);
+    else if(K==Ammo && Item->Cargo.AmmoFor>=0)
+    {
+        const int Count=SharedRounds(*Item);
+        if(Count<=0)return;
+        auto& Bag=Gear[Item->Cargo.AmmoFor];
+        Bag.Spare+=Count;
+        Item->Cargo.Reserve-=Count;
+        Notice=FString::Printf(TEXT("+%d %s ammo"),Count,NightRules::Gun(Bag.Type,Bag.Variant).Class);
+        if(Item->Cargo.Reserve>0)
+        {
+            if(Pilot)Pilot->ClientPickup(Notice,false);
+            ForceNetUpdate();
+            Item->ForceNetUpdate();
+            return;
+        }
+    }
     else if(K==Ammo)
     {
         for(auto& Slot:Gear)
@@ -666,6 +764,7 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
     Performance.Taken+=Loss+Buff;
     if(Source)Source->Performance.Damage+=Loss+Buff;
     HitAt=Now();
+    Recharge.Pause();
     if(Source && RescueTicket)StopRevive();
     const bool Broken=Buff>0 && Shield==0;
     const FNightWound Previous=Wound;
@@ -1511,6 +1610,19 @@ void ANightFighter::Tick(float Dt)
     }
     if(HasAuthority() && !User.IsEmpty())
     {
+        const float Clock=Now();
+        const bool Active=Standing() && !Staged && Armed();
+        const int OldShield=Shield;
+        Shield=Recharge.Advance(Shield,Clock,Active);
+        if(Shield!=OldShield)ForceNetUpdate();
+        if(Bot && Active && Clock>=NextForage && (Shield<100 || Health<100))
+        {
+            // Take fruit a route already passes. Bots don't seek out and
+            // strip the best cover before the ring gets there.
+            NextForage=Clock+.47f;
+            const FNightFruit Nearby=FNightFruit::Near(*this);
+            if(Nearby.Id!=INDEX_NONE && !Nearby.Full)FNightFruit::Eat(*this,Nearby.Id);
+        }
         if(Bot)PilotBot(Dt);
         else
         {

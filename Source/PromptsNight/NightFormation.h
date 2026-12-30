@@ -11,7 +11,8 @@ struct FNightFormation
     enum class EStep { Survey, Chests, Cars, Clinics, Fighters, Railway, Convoy, Shops, Bridges, Caves, Finish };
     EStep Step=EStep::Survey;
     int Completed=0;
-    TArray<int> Airfields,Sockets;
+    TArray<FVector2D> Airfields;
+    TArray<int> Sockets;
     TArray<FVector> Spots,Shops;
     FRandomStream Parking,Rescue,Cargo;
     int NextChest=0,NextCoast=0,NextLot=0,Clinics[8]={};

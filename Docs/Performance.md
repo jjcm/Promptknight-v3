@@ -187,6 +187,21 @@ node Tools/Art/shipping.mjs Saved/first-launch/cold.txt Saved/second-launch/warm
 
 Pass the resulting report to `frame_pacing.py` with `--shipping Saved/launches.json` when rebuilding the viewer. To collect only images, use a new output folder and `photos` in place of `measure`. Keep the disposable profiles and raw logs private.
 
+### First 100 ms of a drop or battle
+
+In all six pairs from [the original test](../Proof/Validation/Timing/GPU/ShippingDrops.json) and [the repeat](../Proof/Validation/Timing/GPU/ShippingRetest.json), the longest frame in the first 15 seconds of battle on a fresh profile ended **61.7–67.1 ms** after the phase changed. Those frames lasted **42.593–47.453 ms**. Battle usually begins once the last fighter has landed. A local player can already be on foot.
+
+Compare frames ending within 100 ms of the phase boundary. On the second launch of each pair, every such battle frame took at most **32.474 ms**. The median paired difference between the slowest opening frames was at least **19.453 ms**. Four of six fresh drops also had a 32.9–33.5 ms frame ending about 51 ms after the glider opened. The other two drop peaks fell later.
+
+The [analysis](../Tools/Art/linux_transitions.py) uses the peak's end timestamp and allows 0.1 ms for rounding the two clocks. If the peak fell later, the report can still bound earlier frames. For example, the second warm run had one frame over 25 ms in its first battle window. That frame ended 14.72 seconds into battle, so every opening frame took at most 25 ms. If multiple frames exceeded the threshold, the analysis retains the higher bound. The table uses zero for an unknown lower bound. A negative minimum gap leaves the direction uncertain.
+
+```sh
+python3 -B Tools/Art/test_linux_transitions.py
+python3 -B Tools/Art/linux_transitions.py Proof/Validation/Timing/GPU/ShippingDrops.json Proof/Validation/Timing/GPU/ShippingRetest.json
+```
+
+These timings isolate a recurring transition on one GPU. The second launch also benefits from warm OS caches. To identify the cause, trace a separate fresh and warm Development pair on Vulkan SM6 with `-trace=cpu,gpu,frame,bookmark,log`. Align the game, rendering and pipeline worker threads around `Night fight started`. The [tide wall](../Source/PromptsNight/NightIsland.cpp) first becomes visible at battle. Check whether its first draw waits for pipeline creation and compare that with the cost of `TraceTide` on the game thread. A timing summary alone cannot identify a particular draw. If testing earlier preparation, repeat the untraced Shipping pairs and check for added stalls during map selection and flight.
+
 ### Switching windows on Linux
 
 [Compare the Linux focus tests](../Proof/FramePacing.html#focus) or [read the three pairs of measurements](../Proof/Validation/Timing/GPU/LinuxFocus.json). We switched between the packaged game's lobby and a second window without touching the mouse. In the first build, returning focus via the keyboard left the lobby at 15 FPS until the next click. Unreal's Linux application updates the focused window first and can leave Slate inactive. The Linux player now checks which window has SDL keyboard focus when deciding whether to limit the lobby.

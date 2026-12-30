@@ -465,6 +465,7 @@ void FNightLandscape::Populate()
     ShoalArt::LayTrails(*this,Market.Carpentry,Canopy,Art.Port);
     NightFinds::Place(*this);
     NightWayside::Place(*this);
+    Orchard.Sow(*this);
     // A boulder's buried origin can be a metre below the trail on
     // the other side of the stone. Ground the pickup at its own coordinates
     // after all cover has been placed, independent of visual scatter.
