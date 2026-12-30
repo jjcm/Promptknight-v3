@@ -126,7 +126,7 @@ func (s *server) adminStudio(w http.ResponseWriter, r *http.Request) {
         k.created,k.queued,k.began,k.finished,k.touched,k.progress,k.remaining,k.attempts,length(k.portrait)=64,
         coalesce(d.report,'{}'),coalesce(p.step,d.step,''),coalesce(p.art,d.art,''),
         coalesce(length(p.thumb),length(d.thumb),0)>0, coalesce(length(d.reel),0)>0,coalesce(d.clip,'')
-        FROM skins k JOIN users u ON u.id=k.uid LEFT JOIN studio_reports d ON d.skin=k.id
+        FROM admin_skins k JOIN users u ON u.id=k.uid LEFT JOIN studio_reports d ON d.skin=k.id
         LEFT JOIN previews p ON p.skin=k.id WHERE k.seq=?`, seq).Scan(&name, &title, &prompt, &lane, &state, &label, &owned,
 		&created, &queued, &started, &finished, &touched, &progress, &remaining, &attempts, &portrait, &raw, &phase, &art, &thumb, &reel, &clip)
 	if e != nil {
@@ -181,7 +181,7 @@ func (s *server) adminArt(w http.ResponseWriter, r *http.Request) {
 	}
 	var img []byte
 	if s.db.QueryRowContext(r.Context(), `SELECT CASE WHEN ?='reel' THEN d.reel ELSE coalesce(p.thumb,d.thumb) END
-       FROM skins k LEFT JOIN studio_reports d ON d.skin=k.id LEFT JOIN previews p ON p.skin=k.id
+       FROM admin_skins k LEFT JOIN studio_reports d ON d.skin=k.id LEFT JOIN previews p ON p.skin=k.id
        WHERE k.seq=? AND k.state IN ('working','queued','ready','failed','refunded')`, kind, seq).Scan(&img) != nil || len(img) == 0 {
 		problem(w, 404, "Preview unavailable.")
 		return
@@ -200,7 +200,7 @@ func (s *server) adminArt(w http.ResponseWriter, r *http.Request) {
 // flight. The latest retry outcome is measured separately, once per design.
 func (s *server) adminRepairs(ctx context.Context) (obj, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT k.state,r.skin IS NOT NULL,coalesce(r.initial,d.report,'{}')
-      FROM skins k LEFT JOIN studio_retries r ON k.id=r.skin
+      FROM admin_skins k LEFT JOIN studio_retries r ON k.id=r.skin
       LEFT JOIN studio_reports d ON k.id=d.skin AND r.skin IS NULL
       WHERE k.state IN ('ready','failed','refunded') OR r.skin IS NOT NULL
       ORDER BY k.seq DESC LIMIT 100`)

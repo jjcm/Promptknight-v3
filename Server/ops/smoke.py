@@ -29,6 +29,11 @@ def login(name,create=False):
         result=request(s,'register',{k:cfg[k] for k in ('username','email','password')},(200,409))
         if 'id' not in result:result=request(s,'login',{k:cfg[k] for k in ('username','password')})
         cfg['id']=result['id']
+        # Only the private operator tool can tag a new playtest identity.
+        # Loopback sessions and arbitrary signup payloads never do so.
+        if URL=="https://promptknight.fun":
+            from fixture_accounts import sync
+            sync([cfg],write=True)
         saved(name).write_text(json.dumps(cfg))
     else:
         result=request(s,'login',{k:cfg[k] for k in ('username','password')})

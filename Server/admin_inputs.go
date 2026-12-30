@@ -46,7 +46,7 @@ func (s *server) studioInputs(ctx context.Context, seq int64) (obj, error) {
  coalesce(i.sketch_sha,p.digest,''),
  coalesce(length(i.earlier),0)>0,coalesce(i.earlier_sha,''),
  k.state IN ('checkout','working','queued'),i.original IS NOT NULL
- FROM skins k LEFT JOIN studio_inputs i ON i.skin=k.id
+ FROM admin_skins k LEFT JOIN studio_inputs i ON i.skin=k.id
  LEFT JOIN previews p ON p.skin=k.id LEFT JOIN studio_reports d ON d.skin=k.id
  WHERE k.seq=?`, seq).Scan(&text, &attached, &hasPhoto, &available, &hash, &old, &earlier, &working, &recorded)
 	if err != nil {
@@ -85,14 +85,14 @@ func (s *server) serveInput(w http.ResponseWriter, r *http.Request, seq int64, k
 	case "reference":
 		mime = "image/jpeg"
 		err = s.db.QueryRowContext(r.Context(), `SELECT i.photo,CASE WHEN i.photo IS NULL AND k.state IN ('queued','working','checkout') THEN k.reference END
-  FROM skins k LEFT JOIN studio_inputs i ON i.skin=k.id WHERE k.seq=? AND k.state!='canceled'`, seq).Scan(&data, &legacy)
+  FROM admin_skins k LEFT JOIN studio_inputs i ON i.skin=k.id WHERE k.seq=? AND k.state!='canceled'`, seq).Scan(&data, &legacy)
 		if err == nil && len(data) == 0 {
 			data = adminPhoto(legacy)
 		}
 	case "sketch", "earlier":
 		err = s.db.QueryRowContext(r.Context(), `SELECT CASE WHEN ?='earlier' THEN i.earlier ELSE coalesce(i.sketch,
   CASE WHEN p.art='concept' THEN p.thumb END,CASE WHEN d.art='concept' THEN d.thumb END) END
-  FROM skins k LEFT JOIN studio_inputs i ON i.skin=k.id LEFT JOIN previews p ON p.skin=k.id
+  FROM admin_skins k LEFT JOIN studio_inputs i ON i.skin=k.id LEFT JOIN previews p ON p.skin=k.id
   LEFT JOIN studio_reports d ON d.skin=k.id WHERE k.seq=? AND k.state IN ('working','queued','ready','failed','refunded')`, kind, seq).Scan(&data)
 	default:
 		err = sql.ErrNoRows

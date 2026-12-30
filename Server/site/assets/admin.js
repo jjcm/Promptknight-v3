@@ -327,6 +327,7 @@ function show(data){
  $('#next').disabled=page*data.size>=data.total
 }
 function expire(){
+ if(kindDialog.open)kindDialog.close()
  clearArt()
  relay?.abort()
  list.replaceChildren()
@@ -382,12 +383,53 @@ function openView(name,query='',choice=''){
  filter.replaceChildren(...Object.entries(cfg.filters||{}).map(([key,value])=>new Option(value,key)))
  if(choice)filter.value=choice
  $('#heading').textContent=cfg.title
+ $('#manageKind').hidden=view!=='players'
  document.title=cfg.title+' · PromptKnight admin'
  for(const btn of tabs)btn.setAttribute('aria-pressed',String(btn.dataset.view===view))
  $('#pages').hidden=true; lastHTML='';lastData=null
  list.innerHTML='<div class="blank">Loading…</div>'
  history.replaceState(null,'','/admin?view='+view)
  refresh()
+}
+const kindDialog=$('#changeKind'),kindForm=$('#kindForm'),kindName=$('#kindName')
+let writingKind=false
+function updateKind(){
+ const kind=kindForm.elements.kind.value
+ $('#saveKind').disabled=writingKind||!kind||!kindName.validity.valid
+ $('#saveKind').textContent=writingKind?'Saving…':kind==='test'?'Hide from admin':kind==='player'?'Show in admin':'Save'
+}
+$('#manageKind').onclick=()=>{
+ if(view!=='players'||writingKind)return
+ kindForm.reset()
+ $('#kindStatus').textContent=''
+ kindDialog.showModal()
+ updateKind()
+}
+kindForm.oninput=()=>{$('#kindStatus').textContent='';updateKind()}
+$('#cancelKind').onclick=()=>kindDialog.close()
+kindDialog.onclose=()=>{kindForm.reset();$('#kindStatus').textContent=''}
+kindForm.onsubmit=async e=>{
+ e.preventDefault()
+ const kind=kindForm.elements.kind.value
+ if(writingKind||!kind||!kindForm.reportValidity())return
+ const username=kindName.value.trim()
+ writingKind=true;kindName.disabled=true;$('fieldset',kindForm).disabled=true
+ updateKind()
+ try{
+  const res=await fetch('/v1/admin/account-kind',{method:'POST',credentials:'same-origin',cache:'no-store',
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({username,kind}),signal:AbortSignal.timeout(12000)})
+  if([401,403].includes(res.status)){expire();location.replace(res.status===401?'/login?next=admin':'/stats');return}
+  const body=await res.json()
+  if(!res.ok){if(kindDialog.open)$('#kindStatus').textContent=body.error||'Couldn’t update this account.';return}
+  if(body.kind!==kind)throw Error()
+  if(kindDialog.open)kindDialog.close()
+  if(view==='players'){page=1;text.value='';filter.value=''}
+  refresh()
+ }catch{if(kindDialog.open)$('#kindStatus').textContent='Couldn’t confirm the change. Refresh and try again.'}
+ finally{
+  writingKind=false;kindName.disabled=false;$('fieldset',kindForm).disabled=false
+  updateKind()
+ }
 }
 for(const tab of tabs)tab.onclick=()=>openView(tab.dataset.view)
 $('#refresh').onclick=refresh

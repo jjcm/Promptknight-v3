@@ -333,3 +333,28 @@
 .queueArt img{width:100%;height:80px;object-fit:contain;background:radial-gradient(ellipse at 50% 34%,#405e82,#1c355b 84%);display:block}
 .queueArt figcaption{padding:5px 7px;font-size:.77rem;font-weight:700;color:#def8ff}
 .queueArt:empty{display:none}
+
+.sectionName{display:flex;align-items:center;gap:16px}
+#manageKind{padding:8px 13px;border:1px solid #436183;border-radius:10px;background:#102340;color:var(--aqua);font:600 .85rem/1.25 Reef,sans-serif;white-space:nowrap}
+#manageKind:is(:hover,:focus-visible){background:#1a365b;border-color:var(--aqua)}
+#changeKind{margin:auto;width:min(424px,94vw);padding:0;max-height:94svh;border:1px solid #426082;border-radius:20px;background:linear-gradient(135deg,#122c50,#0d1d35);box-shadow:0 18px 70px #02091d96;color:var(--fg)}
+#changeKind::backdrop{background:#02091fcf;backdrop-filter:blur(4px)}
+#kindForm{padding:clamp(18px,4vw,28px)}
+#kindForm header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+#kindTitle{font-size:2.05rem}
+#cancelKind{border:1px solid #415c80;border-radius:10px;font-size:1.5rem;background:#0b1c36;color:var(--fg);width:36px;height:36px}
+#kindForm>label,#kindForm legend{font-size:.97rem;font-weight:600}
+#kindName{display:block;border-radius:11px;border:1px solid #496384;background:#091b33;padding:13px 14px;color:var(--fg);width:100%;margin:8px 0 18px}
+#kindForm fieldset{padding:0;margin:0;border:0;min-width:0}
+#kindForm legend{padding:0}
+#kindForm fieldset label{display:flex;align-items:center;gap:13px;cursor:pointer;background:#0b203b;border:1px solid #3b5776;border-radius:12px;padding:12px 14px;margin-top:8px}
+#kindForm fieldset label:has(:checked){background:#17384b;border-color:var(--lime)}
+#kindForm fieldset input{width:18px;height:18px;accent-color:var(--lime);flex-shrink:0;margin:0}
+#kindForm fieldset span{font-size:.86rem;color:#b7cce3;line-height:1.35}
+#kindForm strong{display:block;font-size:1.01rem;color:var(--fg);margin-bottom:2px}
+#saveKind{font-weight:700;background:var(--lime);color:var(--deep);border:0;border-radius:12px;min-height:48px;width:100%;margin-top:20px}
+#saveKind:disabled{background:#263d5d;color:#aec5dd}
+#kindStatus:empty{display:none}
+#kindStatus{font-size:.91rem;line-height:1.35;margin:14px 0 0;color:#ffcea1}
+@media(max-width:760px){.sectionName{justify-content:space-between;gap:8px}}
+@media(min-width:761px) and (max-width:920px){#search{width:26vw}.filters{gap:8px}.sectionName{gap:8px}#manageKind{padding-inline:8px}}

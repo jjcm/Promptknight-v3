@@ -60,13 +60,14 @@ func (s *server) adminRoutes(m *http.ServeMux) {
 		http.ServeFile(w, r, filepath.Join(s.cfg.Web, "admin.html"))
 	}))
 	m.HandleFunc("GET /v1/admin", s.adminOnly(false, s.adminView))
+	m.HandleFunc("POST /v1/admin/account-kind", s.adminOnly(false, s.adminAccountKind))
 	m.HandleFunc("GET /v1/admin/studio/{seq}", s.adminOnly(false, s.adminStudio))
 	m.HandleFunc("GET /v1/admin/studio/{seq}/{art}", s.adminOnly(false, s.adminArt))
 	// Only generated portraits use the asset store. Input thumbnails stay private.
 	m.HandleFunc("GET /v1/admin/portrait/{seq}", s.adminOnly(false, func(w http.ResponseWriter, r *http.Request) {
 		n, err := strconv.ParseInt(r.PathValue("seq"), 10, 64)
 		var image string
-		if err != nil || n <= 0 || s.db.QueryRowContext(r.Context(), "SELECT portrait FROM skins WHERE seq=? AND state='ready'", n).Scan(&image) != nil || !validID(image, 64) {
+		if err != nil || n <= 0 || s.db.QueryRowContext(r.Context(), "SELECT portrait FROM admin_skins WHERE seq=? AND state='ready'", n).Scan(&image) != nil || !validID(image, 64) {
 			problem(w, 404, "Portrait unavailable.")
 			return
 		}
@@ -82,22 +83,22 @@ type matchView struct {
 
 // Only take a small copy while holding the matchmaking lock. Never serialize
 // reservations or member records here. They include transport credentials.
-func (l *lobby) adminLive(now int64) matchView {
+func (l *lobby) adminLive(now int64, tests map[string]bool) matchView {
 	l.Lock()
 	defer l.Unlock()
 	v := matchView{games: []obj{}, online: map[string]string{}}
 	for uid, seen := range l.seen {
-		if seen+25 >= now {
+		if !tests[uid] && seen+25 >= now {
 			v.online[uid] = "website"
 		}
 	}
 	for uid, seen := range l.game {
-		if seen+25 >= now {
+		if !tests[uid] && seen+25 >= now {
 			v.online[uid] = "game"
 		}
 	}
 	for uid, p := range l.activity {
-		if p.seen+25 < now || l.current[uid] != nil || p.mode == "" {
+		if tests[uid] || p.seen+25 < now || l.current[uid] != nil || p.mode == "" {
 			continue
 		}
 		v.online[uid] = "match"
@@ -112,7 +113,7 @@ func (l *lobby) adminLive(now int64) matchView {
 		roster := []obj{}
 		connected := 0
 		for i, r := range m.seats {
-			if r.left || (i == 0 && m.hostRetired) {
+			if tests[r.ID] || r.left || (i == 0 && m.hostRetired) {
 				continue
 			}
 			status := "joining"
@@ -169,14 +170,19 @@ func (s *server) adminView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.sec()
-	live := s.lobby.adminLive(now)
+	tests, err := s.adminTestAccounts(ctx)
+	if err != nil {
+		internal(w, err)
+		return
+	}
+	live := s.lobby.adminLive(now, tests)
 	var players, ready, requests, failed int
-	if err = s.db.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM skins WHERE state='ready'), (SELECT count(*) FROM skins), (SELECT count(*) FROM skins WHERE state IN ('failed','refunded'))").Scan(&players, &ready, &requests, &failed); err != nil {
+	if err = s.db.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM admin_players), (SELECT count(*) FROM admin_skins WHERE state='ready'), (SELECT count(*) FROM admin_skins), (SELECT count(*) FROM admin_skins WHERE state IN ('failed','refunded'))").Scan(&players, &ready, &requests, &failed); err != nil {
 		internal(w, err)
 		return
 	}
 	var jobs, running int
-	if err = s.db.QueryRowContext(ctx, "SELECT count(*),count(*) FILTER (WHERE state='working') FROM skins WHERE state IN ('queued','working')").Scan(&jobs, &running); err != nil {
+	if err = s.db.QueryRowContext(ctx, "SELECT count(*),count(*) FILTER (WHERE state='working') FROM admin_skins WHERE state IN ('queued','working')").Scan(&jobs, &running); err != nil {
 		internal(w, err)
 		return
 	}
@@ -223,10 +229,12 @@ func (s *server) adminView(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) adminQueue(ctx context.Context, lanes map[string]timing) ([]obj, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT k.seq,u.username,k.lane,k.state,k.queued,k.began,k.title,
+	rows, err := s.db.QueryContext(ctx, `WITH jobs AS (SELECT seq, row_number() OVER (PARTITION BY lane ORDER BY state='working' DESC,queued,seq) AS place
+ FROM skins WHERE state IN ('queued','working'))
+ SELECT k.seq,u.username,k.lane,k.state,k.queued,k.began,k.title,
         coalesce(i.original,nullif(k.prompt,?),''),k.progress,k.label,k.attempts,
-        coalesce(length(i.photo),length(k.reference),0)>0,coalesce(substr(i.sketch_sha,1,12),'')
-        FROM skins k JOIN users u ON u.id=k.uid LEFT JOIN studio_inputs i ON i.skin=k.id
+        coalesce(length(i.photo),length(k.reference),0)>0,coalesce(substr(i.sketch_sha,1,12),''), j.place
+        FROM jobs j JOIN admin_skins k ON k.seq=j.seq JOIN users u ON u.id=k.uid LEFT JOIN studio_inputs i ON i.skin=k.id
         WHERE k.state IN ('queued','working')
         ORDER BY k.lane,k.state='working' DESC,k.queued,k.seq`, imageOnlyPrompt)
 	if err != nil {
@@ -238,24 +246,27 @@ func (s *server) adminQueue(ctx context.Context, lanes map[string]timing) ([]obj
 	for rows.Next() {
 		var name, lane, state, title, prompt, label, sketchTag string
 		var photo bool
+		var place int
 		var queued, began, attempt, seq int64
 		var progress float64
-		if err := rows.Scan(&seq, &name, &lane, &state, &queued, &began, &title, &prompt, &progress, &label, &attempt, &photo, &sketchTag); err != nil {
+		if err := rows.Scan(&seq, &name, &lane, &state, &queued, &began, &title, &prompt, &progress, &label, &attempt, &photo, &sketchTag, &place); err != nil {
 			return nil, err
 		}
 		positions[lane]++
-		out = append(out, obj{"seq": seq, "name": name, "lane": lane, "state": state, "queued": queued, "began": began, "title": title, "description": prompt,
-			"progress": progress, "stage": label, "attempts": attempt, "position": positions[lane], "hasPhoto": photo, "sketchTag": sketchTag})
+		entry := obj{"seq": seq, "name": name, "lane": lane, "state": state, "queued": queued, "began": began, "title": title, "description": prompt,
+			"progress": progress, "stage": label, "attempts": attempt, "position": positions[lane], "hasPhoto": photo, "sketchTag": sketchTag}
+		// Player-facing ETAs still include any unseen work ahead in the real lane.
+		if t := lanes[lane]; t.Online && !t.Delayed {
+			entry["seconds"] = max(0, t.Seconds-t.Typical*int64(t.Waiting-place+1))
+		}
+		out = append(out, entry)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	for lane, t := range lanes {
-		for _, entry := range out {
-			if entry["lane"] == lane && t.Online && !t.Delayed {
-				entry["seconds"] = max(0, t.Seconds-t.Typical*int64(t.Waiting-entry["position"].(int)+1))
-			}
-		}
+		t.Waiting = positions[lane]
+		lanes[lane] = t
 	}
 	return out, nil
 }
@@ -279,7 +290,7 @@ func (s *server) adminRosters(ctx context.Context, games []obj) error {
 			if _, ok := seen[key]; !ok {
 				var title string
 				var n int64
-				err := s.db.QueryRowContext(ctx, "SELECT seq,title FROM skins WHERE id=? AND state='ready'", key).Scan(&n, &title)
+				err := s.db.QueryRowContext(ctx, "SELECT seq,title FROM admin_skins WHERE id=? AND state='ready'", key).Scan(&n, &title)
 				if err != nil && err != sql.ErrNoRows {
 					return err
 				}
@@ -303,7 +314,7 @@ func (s *server) adminPlayers(ctx context.Context, live matchView, q, filter str
 	}
 	// The list is paged before evaluating per-player history. Even a very
 	// large locker cannot trigger an unbounded result or include login data.
-	const from = ` FROM users u LEFT JOIN json_each(?) r ON r.key=u.id
+	const from = ` FROM admin_players u LEFT JOIN json_each(?) r ON r.key=u.id
         WHERE instr(lower(u.username),?) AND (?='' OR (?='online' AND r.value IS NOT NULL)
         OR (?='offline' AND r.value IS NULL) OR r.value=?)`
 	params := []any{string(recent), q, filter, filter, filter, filter}
@@ -317,7 +328,7 @@ func (s *server) adminPlayers(ctx context.Context, live matchView, q, filter str
         (SELECT count(*) FROM rounds h WHERE h.uid=u.id AND rank=1),
         (SELECT coalesce(sum(eliminations),0) FROM rounds h WHERE h.uid=u.id),
         (SELECT coalesce(max(played),0) FROM rounds h WHERE h.uid=u.id),
-        (SELECT count(*) FROM skins k WHERE k.uid=u.id AND k.state='ready')` +
+        (SELECT count(*) FROM admin_skins k WHERE k.uid=u.id AND k.state='ready')` +
 		from + ` ORDER BY CASE r.value WHEN 'match' THEN 0 WHEN 'game' THEN 1 WHEN 'website' THEN 2 ELSE 3 END,
         u.created DESC, u.username LIMIT ? OFFSET ?`
 	rows, err := s.db.QueryContext(ctx, qry, append(params, adminSize, (page-1)*adminSize)...)
@@ -360,7 +371,7 @@ func (s *server) adminSkins(ctx context.Context, q, filter string, page int, byC
 	if filter != "" && filter != "generated" && filter != "original" {
 		state = filter
 	}
-	from := ` FROM skins k JOIN users u ON u.id=k.uid WHERE (?='requests' OR k.state=? OR (?='failures' AND k.state IN ('failed','refunded'))
+	from := ` FROM admin_skins k JOIN users u ON u.id=k.uid WHERE (?='requests' OR k.state=? OR (?='failures' AND k.state IN ('failed','refunded'))
         OR (? IN ('trial','blended','kept') AND k.state='ready' AND k.ownership=?))
         AND (?='' OR instr(lower(u.username),?) OR instr(lower(k.title),?) OR instr(lower(k.prompt),?))`
 	params := []any{state, state, state, state, state, q, q, q, q}

@@ -9,8 +9,8 @@
 <link rel="icon" href="/assets/Brand.png">
 <link rel="preload" as="font" type="font/ttf" href="/assets/BarlowCondensed-ExtraBold.ttf" crossorigin>
 <link rel="stylesheet" href="/style.css">
-<link rel="stylesheet" href="/assets/admin.css?inputs2">
-<script defer src="/assets/admin.js?inputs2"></script>
+<link rel="stylesheet" href="/assets/admin.css?people1">
+<script defer src="/assets/admin.js?people1"></script>
 </head>
 <body class="control">
 <a class="jump" href="#main">Skip to content</a>
@@ -44,7 +44,7 @@
 </div>
 <section class="data-area" aria-labelledby="heading">
 <div class="data-heading">
-<h2 id="heading">Players</h2>
+<div class="sectionName"><h2 id="heading">Players</h2><button id="manageKind" type="button" aria-haspopup="dialog">Account type</button></div>
 <div class="filters">
 <label id="search"><svg class="ico" aria-hidden="true"><use href="#find"/></svg><input type="search" maxlength="64" autocomplete="off" id="q" placeholder="Find a player" aria-label="Search"></label>
 <select aria-label="Filter results" id="filter"></select>
@@ -56,5 +56,19 @@
 </main>
 <dialog id="detail" aria-labelledby="detail-title"><form method="dialog"><button aria-label="Close" autofocus>×</button></form><div></div></dialog>
 <dialog id="inspectArt" aria-labelledby="artCaption"><form method="dialog"><h3 id="artCaption"></h3><button aria-label="Close image" autofocus>×</button></form><img alt="" referrerpolicy="no-referrer"></dialog>
+<dialog id="changeKind" aria-labelledby="kindTitle">
+ <form id="kindForm" autocomplete="off">
+  <header><h2 id="kindTitle">Account type</h2><button type="button" aria-label="Close" id="cancelKind">×</button></header>
+  <label for="kindName">Exact username</label>
+  <input id="kindName" type="text" required autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Username" maxlength="18" pattern="[a-zA-Z0-9_]{3,18}" autofocus>
+  <fieldset>
+    <legend>Show in admin</legend>
+    <label><input type="radio" name="kind" value="player" required><span><strong>Player</strong>Visible in the dashboard</span></label>
+    <label><input type="radio" name="kind" value="test" required><span><strong>Test</strong>Hidden from the dashboard</span></label>
+  </fieldset>
+  <p id="kindStatus" role="status" aria-live="polite"></p>
+  <button type="submit" id="saveKind" disabled>Save</button>
+ </form>
+</dialog>
 </body>
 </html>

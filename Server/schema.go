@@ -42,6 +42,20 @@ CREATE TABLE IF NOT EXISTS skins(
  payment TEXT NOT NULL DEFAULT '', checkout TEXT NOT NULL DEFAULT '', amount INTEGER NOT NULL DEFAULT 0,
  price TEXT NOT NULL DEFAULT '',refund TEXT NOT NULL DEFAULT '',
  ownership TEXT NOT NULL DEFAULT 'trial');
+-- Reporting only. Neither a purchase nor an administrator's gameplay or
+-- billing privileges can change an account's classification. Explicit
+-- player overrides survive future fixture imports.
+CREATE TABLE IF NOT EXISTS account_kinds(
+ uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL CHECK(kind IN ('player','test')),
+ source TEXT NOT NULL CHECK(source IN ('admin','fixture')),
+ changed INTEGER NOT NULL);
+CREATE VIEW IF NOT EXISTS admin_players AS
+ SELECT id, username, created FROM users u
+ WHERE NOT EXISTS(SELECT 1 FROM account_kinds a WHERE a.uid=u.id AND a.kind='test');
+CREATE VIEW IF NOT EXISTS admin_skins AS
+ SELECT k.* FROM skins k
+ WHERE NOT EXISTS(SELECT 1 FROM account_kinds a WHERE a.uid=k.uid AND a.kind='test');
 -- One priority trial for an existing Blender outfit. This does not copy
 -- the private source, create a fake match or displace an earned rematch.
 CREATE TABLE IF NOT EXISTS featured_trials(
