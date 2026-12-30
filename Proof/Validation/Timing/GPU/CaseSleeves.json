@@ -1,0 +1,87 @@
+{
+  "fixture": "Synthetic walking cabinet, one sculpt",
+  "receipt": {
+    "issues": [
+      "stretch"
+    ],
+    "methods": [
+      "case_sleeves"
+    ],
+    "result": "accepted",
+    "remaining": []
+  },
+  "constant_surface_fields": [
+    "f",
+    "n",
+    "tan",
+    "tex",
+    "uv",
+    "v"
+  ],
+  "same_hierarchy": true,
+  "trials_per_phase": 8,
+  "before": {
+    "design_poses": 228,
+    "design": {
+      "p01_min": 0.3959,
+      "p99_max": 6.4411,
+      "p999_max": 14.7293,
+      "peak": 39.5195,
+      "split_cm": 0.0
+    },
+    "extra_poses": 384,
+    "extra": {
+      "p01_min": 0.4083,
+      "p99_max": 6.3597,
+      "p999_max": 14.8628,
+      "peak": 39.087,
+      "split_cm": 0.0
+    },
+    "weapons": 5,
+    "holds_per_weapon": 3,
+    "hands": {
+      "hand_samples": 30,
+      "hand_loose_over_1_5_cm": 0,
+      "hand_deeper_than_4_cm": 0,
+      "hand_min_cm": -1.0919,
+      "hand_max_cm": -0.0362,
+      "trigger_over_1_cm": 0,
+      "trigger_peak_cm": 0.0,
+      "support_peak_cm": 0.0,
+      "face_inside": 0,
+      "face_min_cm": 9.3192
+    }
+  },
+  "after": {
+    "design_poses": 228,
+    "design": {
+      "p01_min": 0.4669,
+      "p99_max": 2.5618,
+      "p999_max": 3.825,
+      "peak": 8.2387,
+      "split_cm": 0.0
+    },
+    "extra_poses": 384,
+    "extra": {
+      "p01_min": 0.4732,
+      "p99_max": 2.4964,
+      "p999_max": 3.7902,
+      "peak": 8.3721,
+      "split_cm": 0.0
+    },
+    "weapons": 5,
+    "holds_per_weapon": 3,
+    "hands": {
+      "hand_samples": 30,
+      "hand_loose_over_1_5_cm": 0,
+      "hand_deeper_than_4_cm": 0,
+      "hand_min_cm": -0.4941,
+      "hand_max_cm": 0.0179,
+      "trigger_over_1_cm": 0,
+      "trigger_peak_cm": 0.0,
+      "support_peak_cm": 0.0,
+      "face_inside": 0,
+      "face_min_cm": 5.0687
+    }
+  }
+}

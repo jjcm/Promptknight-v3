@@ -239,7 +239,7 @@ def build_surface(model, spec, target, attempt, out, *, capture_initial=False, c
         shifted = dict(checks=repair['original'], tests=repair['offset_before'], phase=.109)
         dump(folder/'offset-before.json', shifted)
         attempt.update(failed=problems(shifted['checks']), offset_before=peaks(shifted))
-    if passed and {'sleeves', 'footprints'}.intersection(repair.get('methods', [])):
+    if passed and {'sleeves', 'case_sleeves', 'footprints'}.intersection(repair.get('methods', [])):
         # The accepted pass changed both the joints and their weights.
         original_view = folder/'landmarks.jpg'
         if original_view.exists():

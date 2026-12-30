@@ -216,11 +216,18 @@ def retry(key,folder,base,probe):
         try:
             a=Actor(folder)
             if a.key!=key:return base
-            shape=propose(a)
+            if 'case' in (a.aux.get('torso') or {}):
+                if failed!={'no widespread stretching'}:return base
+                import case_fit
+                shape=case_fit.propose(a)
+                builder,method=case_fit.rebuild,'case_sleeves'
+            else:
+                shape=propose(a)
+                builder,method=rebuild,'sleeves'
             if not shape:return base
-            repair=dict(original=base['checks'],methods=['sleeves'],result='guard')
+            repair=dict(original=base['checks'],methods=[method],result='guard')
             base=dict(base,recovery=repair)
-            if not rebuild(a,shape,trial):return base
+            if not builder(a,shape,trial):return base
             previous=max(row['max'] for row in base['tests'])
             verdict=validate(key,trial,previous,probe)
             if not verdict:return base

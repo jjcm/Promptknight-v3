@@ -62,6 +62,18 @@ You can catch this before filming. Check for a closed strip of fabric at several
 
 These [36 extra poses per sculpt](../Proof/Validation/Timing/GPU/HemRecovery.json) include running, aiming, crouching and jumping. Both are sculpts of **one design**. Six other meshes failed the clothing test and stayed untouched. We used no new drawing, sculpture or camera time. We still check the finished recordings for folds that pinch when the character crouches.
 
+### Why did a refrigerator door move with the hand?
+
+The first rig puts the elbow almost at the wrist. When the character reaches for a shotgun, its hands drag the door and even the bottom of the cabinet along with them. Look at the yellow magnets and the corner beside the boots in the first row. Only the joint positions, weapon hold and skin weights change in the second row.
+
+![First fit above and repaired fit below. The five views show a running pose, a shotgun from three angles and a pistol.](../Proof/Validation/Timing/GPU/CaseSleeves.png)
+
+Try cutting a horizontal slice just below the shoulders. On this shape the part below the cut falls into three connected pieces. The two smaller pieces are the sleeves. A fingertip can sit millimetres from the door while the shortest path **along the surface** runs all the way back up the arm. That difference tells the solver where to stop the door following the forearm. The same cut would fail on a fused hand, so the worker checks connectivity before it moves any joints.
+
+We measured one synthetic sculpt after packing the weights into bytes. On the 228 poses used during development, the worst frame’s 99th percentile fell from 6.44× to 2.56×. Then we tested [384 more pose combinations](../Proof/Validation/Timing/GPU/CaseSleeves.json). That figure fell from 6.36× to 2.50×. The single worst edge still stretched 8.37×, so the solver also checks for local spikes. Neither set opened a seam. All 30 hand contacts across five weapons stayed within the grip limits. These are pre-film checks. They tell us whether to spend time filming the sculpt.
+
+To repeat the comparison, run [case_replay.py](../Tools/SkinQA/case_replay.py) with the archived synthetic bind directory and `--sheet comparison.png`. The program works on a temporary copy, verifies the surface arrays and bone hierarchy, then emits the measurements as JSON.
+
 ### How far can a weight change pull the skin?
 
 The first solver sometimes fixes a stretched edge by pulling the sleeve too far from the wrist. We kept seeing two bad options. A full correction moved too much fabric. Taking a fixed fraction of that correction could still drag a point too far when the player lifted the arm.

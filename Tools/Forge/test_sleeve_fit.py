@@ -108,6 +108,13 @@ class Safety(unittest.TestCase):
                     retry.assert_not_called()
 
     def test_all_three_checks_and_no_partial_replacement(self):
+        self.exercise_guard(fit,{},'sleeves')
+
+    def test_case_rebuild_has_the_same_replacement_rules(self):
+        import case_fit
+        self.exercise_guard(case_fit,{'torso':{'case':65.}},'case_sleeves')
+
+    def exercise_guard(self,module,aux,method):
         for mode in ('ok','held','float_spike','byte_spike','worse','packed'):
             with self.subTest(mode=mode),tempfile.TemporaryDirectory() as tmp:
                 path=Path(tmp)
@@ -130,9 +137,10 @@ class Safety(unittest.TestCase):
                                                                   accepted=ok,tests=[dict(max=peak)])))
                     return ok
                 old=failed(tests=[dict(max=8.9 if mode=='worse' else 22.)])
-                with patch('pose.Actor',return_value=SimpleNamespace(key='qa')),\
-                     patch.object(fit,'propose',return_value={'sleeve_front':.05}),\
-                     patch.object(fit,'rebuild',side_effect=candidate),\
+                if method=='case_sleeves':old['checks']={STRETCH:False}
+                with patch('pose.Actor',return_value=SimpleNamespace(key='qa',aux=aux)),\
+                     patch.object(module,'propose',return_value={'sleeve_front':.05}),\
+                     patch.object(module,'rebuild',side_effect=candidate),\
                      patch('influences.quantize',return_value=np.array([[178,77,0,0]])):
                     report=fit.retry('qa',path,old,probe)
                 self.assertEqual(report['accepted'],mode=='ok')
@@ -144,7 +152,7 @@ class Safety(unittest.TestCase):
                         self.assertEqual(result['weights'][0,0],.7)
                     record=path/'fitcheck.json'
                     record.write_text(json.dumps(report))
-                    self.assertEqual(fit_receipt.entry(record)['methods'],['sleeves'])
+                    self.assertEqual(fit_receipt.entry(record)['methods'],[method])
                 else:
                     self.assertTrue(all(f.read_bytes()==b'old' for f in path.iterdir()))
 

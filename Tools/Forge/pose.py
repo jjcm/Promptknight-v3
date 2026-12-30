@@ -209,7 +209,8 @@ def reach_scale(a):
 def case_hinge(p,side):
     # Rotate both rigid shoulder sockets forward, never shorten the bones.
     # Keep this identical on the camera, the tracker and final glove solve.
-    p.point('clavicle'+side,p.rot('chest')@rz(-1.10 if side=='R' else 1.10))
+    turn=(p.a.aux.get('torso') or {}).get('elbow_turn',1.10)
+    p.point('clavicle'+side,p.rot('chest')@rz(-turn if side=='R' else turn))
     return p.pos('shoulder'+side).copy()
 
 def case_origin(p,aim=1.):
