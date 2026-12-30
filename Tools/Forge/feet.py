@@ -335,7 +335,7 @@ def _gait_biped(clip,forward,recover):
         goals.append(dict(chain=chain,goal=fixed,r=orient,contact=stance,phase=q,sign=s,
                           sole=sole,floor=np.array(sole_heights)))
     import crouch_space
-    lifted=recover and crouch_space.clearance(clip,goals)
+    lifted=recover and crouch_space.clearance(clip,goals,recover)
     drop=reach_curve(rows,goals,sigma=1.76)
     for spec in goals:
         h,k,b,toe=spec['chain']
@@ -423,7 +423,7 @@ def _planted_biped(clip,multiplier,recover):
     if multiplier==1.:recover_stance(clip,goals)
     if recover:
         import crouch_space
-        crouch_space.clearance(clip,goals)
+        crouch_space.clearance(clip,goals,recover)
     if clip.name=='landing':touch(rows,goals)
     elif clip.name=='hit':reach_curve(rows,goals,False,2.3,.974)
     else:reach_curve(rows,goals,clip.loop,max(2.,n*.023))

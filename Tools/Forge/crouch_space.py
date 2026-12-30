@@ -66,13 +66,14 @@ def clean(clip):
     soles=report['footing']
     if len(soles)!=2:return False
     if clip.name=='crouch_walk':
-        return all(row['gap_cm']['max']<2. and row['integrated_slide_cm']<2.
+        return all(1<row.get('frames',0)<=len(clip.poses) and
+                   row['gap_cm']['max']<2. and row['integrated_slide_cm']<2.
                    and row['grounded_step_cm']['max']<1. for row in soles.values())
     return all(max(abs(row['min_z']),abs(row['max_z']))<2. for row in soles.values())
 
 
 def solve(clip,fit):
-    """Try one corrected solve on a private copy of the same recorded frames."""
+    """Evaluate bounded corrections on private copies of the same recorded frames."""
     if (clip.name not in ('crouch','crouch_walk') or not clip.loop or clip.gun>=0
             or clip.actor.kind!='biped' or clip.actor.aux.get('hipZ',clip.actor.h)>.41*clip.actor.h
             or 'crouch_lift_cm' in clip.meta):
@@ -81,16 +82,30 @@ def solve(clip,fit):
     fit(clip,False)
     before=floor(clip)
     if before>=-1.5:return clip
-    fit(source,True)
-    if 'crouch_lift_cm' not in source.meta:return clip
-    after=floor(source)
-    if not (-1.5<=after<1.5 and after>before+.5 and clean(source)):return clip
-    source.meta['crouch_floor_cm']=[round(before,3),round(after,3)]
-    clip.poses,clip.meta,clip.stride=source.poses,source.meta,source.stride
+    severe=clip.name=='crouch_walk' and before < -5.
+    # A thick knee can meet the floor before the belly. Try one more bend
+    # range only on a deep walking failure, always from the untouched take.
+    for fraction in ((.46,.62) if severe else (.46,)):
+        second=fraction>.46
+        candidate=deepcopy(source,{id(source.actor):source.actor}) if severe and not second else source
+        fit(candidate,fraction)
+        if 'crouch_lift_cm' not in candidate.meta:continue
+        after=floor(candidate)
+        if not (-1.5<=after<1.5 and after>before+.5 and clean(candidate)):continue
+        if second:
+            # A capped lift must preserve the recorded loading and unloading
+            # of the stride. Otherwise keep the failed motion for review.
+            incoming=np.ptp([q.p[0,2] for q in clip.poses])
+            outgoing=np.ptp([q.p[0,2] for q in candidate.poses])
+            if outgoing<min(.006*clip.actor.h,.5*incoming):continue
+        candidate.meta['crouch_floor_cm']=[round(before,3),round(after,3)]
+        candidate.meta['crouch_reserve_fraction']=fraction
+        clip.poses,clip.meta,clip.stride=candidate.poses,candidate.meta,candidate.stride
+        break
     return clip
 
 
-def clearance(clip,goals):
+def clearance(clip,goals,fraction=.46):
     """Compute a lower bound for a crouch before solving the legs."""
     import feet
     a=clip.actor
@@ -127,7 +142,7 @@ def clearance(clip,goals):
         delta=p[:,a.index[base]]-goal['goal']
         leg=a.length(hinge)+a.length(end)
         reach=.962*leg
-        reserve=np.maximum(reserve,(.46*leg-delta[:,2])*goal['contact'])
+        reserve=np.maximum(reserve,(fraction*leg-delta[:,2])*goal['contact'])
         up=np.sqrt(np.maximum(0.,reach**2-(delta[:,:2]**2).sum(1)))-delta[:,2]
         room.append(np.where(goal['contact']>.2,up,np.inf))
     depth=a.p[0,2]-.039*a.h-p[:,0,2]
@@ -135,7 +150,11 @@ def clearance(clip,goals):
     rate=n/clip.duration
     lift=np.maximum(reserve,.013*a.h-z)
     if not np.any((lift>.5)&(np.roll(lift,1)>.5)):return
-    if lift.max()>.172*a.h:return
+    # Never move more than the original 17.2% limit. Very short legs
+    # can request more space than exists. On the second solve saturate
+    # the lift and test the actual soles, floor and movement afterwards.
+    if fraction>.46:cap=np.minimum(cap,.172*a.h)
+    elif lift.max()>.172*a.h:return
     # Lead the bottom of the squat. Preserve most of the original
     # vertical motion and keep the upper body moving as one unit.
     lead=maximum_filter1d(lift,2*max(1,round(.056*rate))+1,mode='wrap')
@@ -143,6 +162,7 @@ def clearance(clip,goals):
     up=np.maximum(lift,.68*smooth+.32*lead.max())
     up=np.minimum(up,np.maximum(0.,feet.smoother_min(cap,1.7,True,centered=True)))
     if np.min(z+up)<-.5 or np.max(abs(up-np.roll(up,1)))*rate>1.1*a.h:return
+    if up.max()>.172*a.h+1.e-6:return
     for q,dz in zip(clip.poses,up):q.p[:,2]+=dz
     clip.meta['crouch_lift_cm']=round(float(up.max()),4)
     return True

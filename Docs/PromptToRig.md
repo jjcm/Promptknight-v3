@@ -98,7 +98,7 @@ Now [we measure two things](../Tools/Forge/crouch_space.py) while the character 
 
 What if the video already exists? We keep the first solution, then try raising the body on a copy. We start the lift just before the low point, hold each planted foot to its original target and solve the knees again. We discard the copy if the feet slide too far, a knee snaps, the surface stretches or the loop no longer joins.
 
-We ran [two rehearsals](../Tools/SkinQA/crouch_replay.py) on 45 short-legged skeletons that passed the original pose tests. They’re variations of **two designs**, a chicken and a mushroom. Each skeleton tried a still crouch and a crouching walk with the same rounded weights the game uses.
+We ran [two rehearsals](https://github.com/jjcm/Promptknight-v3/blob/db557d66b6a7bddee7d9aad4a7d05ae49d61ef78/Tools/SkinQA/crouch_replay.py) on 45 short-legged skeletons that passed the original pose tests. They’re variations of **two designs**, a chicken and a mushroom. Each skeleton tried a still crouch and a crouching walk with the same rounded weights the game uses.
 
 | Loops outside the test limits | Deep dip | Different depth, cadence and starting phase |
 | --- | ---: | ---: |
@@ -109,6 +109,14 @@ We ran [two rehearsals](../Tools/SkinQA/crouch_replay.py) on 45 short-legged ske
 [Full measurements and thresholds](../Proof/Validation/Timing/GPU/Crouch.json) · [Render the comparison](../Tools/Art/crouch_film.py)
 
 Only one loop needed the second solve once we measured first. The deepest remaining dip was 1.8 cm, inside the 5 cm limit but still worth inspecting. This experiment uses synthetic motion. It tells us why measuring before filming helps. We track real delivery rates separately.
+
+### Can we still rescue an old take?
+
+All 16 remaining misses in the middle row happened on a step. When the legs were very short, the solver sometimes requested more lift than we allowed. On another build, part of a thick knee was still below ground once the belly cleared.
+
+We kept the same lift limit. For a deep walking failure we return to the original poses and try keeping more room between hip and ankle under load. When that calls for too much height, we stop at the limit and measure the actual surface. The new take must keep the rise and fall of the step and pass the same checks on both feet.
+
+[Replaying the same 180 inputs](../Proof/Validation/Timing/GPU/CrouchStrides.json) cleared all 16 misses. We then [changed the cadence, roll and side-to-side movement](../Proof/Validation/Timing/GPU/CrouchTurns.json). All 180 additional rehearsals finished inside the limits. Those are new motions on the same skeletons. The sharpest joint movement still reached **42.5°** after repair, compared with **9.0°** when we measured before the quick stride. We prefer to get that first take right. Run the [current replay](../Tools/SkinQA/crouch_replay.py) on the synthetic archive with `--extra` for the additional motions.
 
 ## 3. Film two views on one clock
 

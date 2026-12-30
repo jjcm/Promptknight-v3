@@ -94,6 +94,51 @@ class MeasuredCrouch(unittest.TestCase):
             self.assertEqual(m.meta['contact']['duty'],before.meta['contact']['duty'])
             self.assertGreater(a.at('pelvis')[2]-np.mean([q.at('pelvis')[2] for q in m.poses]),a.h*.035)
 
+    def test_short_stride_retry_is_independent_and_bounded(self):
+        a=subject()
+        m=take(a)
+        seed=m.matrices()[0].copy()
+        forward=np.array([1.,0.,0.])
+        check=crouch_space.clean
+        tried=[]
+        def reject_first(candidate):
+            tried.append(candidate)
+            return len(tried)>1 and check(candidate)
+        def replay(motion,extension):
+            if extension:np.testing.assert_array_equal(motion.matrices()[0],seed)
+            return feet._gait_biped(motion,forward,extension)
+        with patch.object(crouch_space,'clean',side_effect=reject_first):
+            crouch_space.solve(m,replay)
+        self.assertEqual(len(tried),2)
+        self.assertIsNot(tried[0].poses,tried[1].poses)
+        self.assertAlmostEqual(m.meta['crouch_reserve_fraction'],.62)
+        self.assertLessEqual(m.meta['crouch_lift_cm'],a.h*.172+.0001)
+        self.assertTrue(check(m))
+        self.assertLess(abs(crouch_space.floor(m)),1.5)
+        self.assertGreater(np.ptp(m.matrices()[0][:,0,2]),.006*a.h)
+
+    def test_missing_stance_never_counts_as_planted(self):
+        import inspect_motion
+        m=take(subject())
+        feet.gait_biped(m,np.array([1.,0.,0.]))
+        d=inspect_motion.audit(m)
+        self.assertEqual(len(d['footing']),2)
+        one=next(iter(d['footing'].values()))
+        for missing in ({'min_z':0.,'max_z':0.}, {'frames':1,'gap_cm':{'max':0.}}):
+            one.clear()
+            one.update(missing)
+            with patch.object(inspect_motion,'audit',return_value=d):
+                self.assertFalse(crouch_space.clean(m))
+
+    def test_minor_dip_never_gets_the_deep_stride_retry(self):
+        m=take(subject(),amount=.60)
+        forward=np.array([1.,0.,0.])
+        with patch.object(crouch_space,'clean',return_value=False) as guard:
+            feet.gait_biped(m,forward)
+        guard.assert_called_once()
+        self.assertNotIn('crouch_reserve_fraction',m.meta)
+        self.assertGreater(crouch_space.floor(m),-5.)
+
     def test_rejected_lift_and_healthy_or_airborne_clips_are_unchanged(self):
         a=subject()
         forward=np.array([1.,0.,0.])
@@ -102,7 +147,7 @@ class MeasuredCrouch(unittest.TestCase):
         feet._gait_biped(original,forward,False)
         with patch.object(crouch_space,'clean',return_value=False) as guard:
             feet.gait_biped(attempt,forward)
-            guard.assert_called_once()
+            self.assertEqual(guard.call_count,2)
         for x,y in zip(original.matrices(),attempt.matrices()):np.testing.assert_array_equal(x,y)
         self.assertEqual(original.meta,attempt.meta)
         for key in ('crouch','down','landing','hit','jump','crouch_walk'):
