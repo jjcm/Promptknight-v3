@@ -131,6 +131,73 @@ def raised(spec,v,h,hip):
         wings.append([shoulder,base,radius,reach,np.quantile(tip,.98)])
     if np.max(np.ptp(wings,axis=0))>.033:return
     level,base,width,reach,cap=np.mean(wings,axis=0)
+    return mounts(x,y,z,h,hip,level,base,width,cap,depth)
+
+
+def shelf(spec,v,h,hip):
+    """Locate a pair of exposed wing roots by the change in chest thickness.
+
+    In front view a short level wing can overlap the belly all the way
+    out to its tip. Only trust the depth profile if *both* attached fans
+    have a distinct shoulder, a narrowing tip and a narrower head above.
+    """
+    if spec.get('rig')!='biped' or spec.get('landmarks') or not .255<hip<.357 or h<=0:return
+    from brief import short_wings
+    if not short_wings(spec.get('original','')):return
+    x,y,z=np.asarray(v,float).T/h
+    body=(z>.2)&(z<.4)
+    if body.sum()<180:return
+    depth=np.ptp(np.quantile(x[body],[.025,.975]))
+    if not .366<depth<.758:return
+    wings=[]
+    for sign in (-1.,1.):
+        k=sign*y
+        reach=np.quantile(k,.998)
+        radius=np.quantile(k[body],.975)
+        if not (.23<radius<.345 and radius+.05<reach<.46):return
+        tips=z[k>.90*reach]
+        if len(tips)<80:return
+        lo,level,cap=np.quantile(tips,[.02,.50,.98])
+        if not (.51<level<.655 and .046<cap-lo<.15 and lo>hip+.104):return
+        apex=(z>level+.124)&(z<level+.245)
+        if apex.sum()<110 or np.quantile(k[apex],.98)>.67*radius:return
+        # Overlapping slices smooth over individual feather ridges. A
+        # missing band is evidence of a cut or a detached accessory.
+        centers=np.linspace(.115,reach-.035,29)
+        cross=[]
+        for r in centers:
+            band=(abs(k-r)<.012)&(abs(z-level)<.086)
+            if band.sum()<32:return
+            cross.append(np.ptp(np.quantile(x[band],[.035,.965])))
+        cross=np.asarray(cross)
+        core=np.median(cross[:3])
+        if not .32<core<.69:return
+        light=np.flatnonzero(cross<.52*core)
+        if not len(light):return
+        shoulder=centers[light[0]]
+        if not (.143<shoulder<radius-.038 and reach-shoulder>.105):return
+        if np.max(cross[light[0]:])>.59*core or not .08<np.median(cross[-4:])/core<.34:return
+        wings.append([level,shoulder,radius,reach,cap])
+    if np.max(np.ptp(wings,axis=0))>.026:return
+    level,base,width,reach,cap=np.mean(wings,axis=0)
+    shape=mounts(x,y,z,h,hip,level,base,width,cap,depth)
+    if shape:shape['wing_shelf']=True
+    return shape
+
+
+def feather(smooth,weights):
+    """Fade a marginal joint before a fifth influence can replace it.
+
+    Keep strong anchors. When no joint wins (e.g. five equal supports)
+    preserve the incoming four rather than normalize a zero vector.
+    """
+    fifth=np.partition(smooth,-5,axis=1)[:,-5:-4]
+    gap=np.clip((weights-fifth)/np.maximum(.012,.9*fifth),0.,1.)
+    trial=weights*(gap*gap*(3.-2.*gap))
+    return np.where((fifth>.004)&(trial.sum(1,keepdims=True)>.54),trial,weights)
+
+
+def mounts(x,y,z,h,hip,level,base,width,cap,depth):
     shoulder=level-.046
     if shoulder-hip<.178:return
     seam=base+.023

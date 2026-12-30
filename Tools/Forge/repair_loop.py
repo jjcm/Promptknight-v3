@@ -112,9 +112,24 @@ def local_holds(item):
     # portion of each independent gesture. Moving the stock lower opens
     # the elbow. A large bend reserve alone makes the target less reachable.
     limited=min(upper,lower)>0 and abs(upper-lower)>.29*(upper+lower)
-    for group,metrics in groups(item).items():
+    grouped=groups(item)
+    # On a broad, short reach the stock can sit right at full extension.
+    # If the trigger hand lets go *as the elbow flips*, reaching farther
+    # only makes it worse. Lower that gun across its affected holds. Leave
+    # actual face or body collisions on the clearance path.
+    width=item.get('shoulder_width_cm') or 0
+    sag=set()
+    if min(upper,lower)>0 and width>2.*(upper+lower):
+        for group,metrics in grouped.items():
+            if (len(group)==3 and {'palm_gap_cm','rear_grip_cm'}<=metrics
+                    and metrics&{'joint_step_deg','joint_speed_deg_s'}
+                    and not metrics&{'skin_clearance_cm','gun_face_cm'}):
+                sag.add(group[0].split('_')[-1])
+    for group,metrics in grouped.items():
         gesture=group[0] in ('swap','reload') or group[0].startswith(('reload_','carry_'))
-        if limited and gesture and 'rear_grip_cm' in metrics:op='low_hold'
+        if group[0].split('_')[-1] in sag and not metrics&{'gun_face_cm','skin_clearance_cm'}:
+            op='low_hold'
+        elif limited and gesture and 'rear_grip_cm' in metrics:op='low_hold'
         elif metrics&{'skin_clearance_cm','gun_face_cm'}:op='forward_hold'
         elif metrics&{'front_grip_cm','palm_gap_cm','palm_depth_cm'}:
             op='low_hold' if group==('swap',) else 'forward_hold'

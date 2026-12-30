@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "scope": "One early synthetic chicken mesh. Static poses, no video.",
+  "vertices": 48771,
+  "faces": 69248,
+  "poses": 228,
+  "before": {
+    "p01_min": 0.3506,
+    "p99_max": 8.7437,
+    "p999_max": 17.6235,
+    "peak": 40.2353,
+    "split_cm": 0.0
+  },
+  "after": {
+    "p01_min": 0.3791,
+    "p99_max": 3.0362,
+    "p999_max": 4.2059,
+    "peak": 10.404,
+    "split_cm": 0.0
+  },
+  "byte_weights": {
+    "p01_min": 0.3796,
+    "p99_max": 3.0372,
+    "p999_max": 4.2323,
+    "peak": 10.6544,
+    "split_cm": 0.0
+  },
+  "camera_poses": 15,
+  "contacts": {
+    "hand_samples": 30,
+    "hand_loose_over_1_5_cm": 0,
+    "hand_deeper_than_4_cm": 0,
+    "hand_min_cm": -0.5499,
+    "hand_max_cm": 0.5164,
+    "trigger_over_1_cm": 0,
+    "trigger_peak_cm": 0.0,
+    "support_peak_cm": 0.0,
+    "face_inside": 0,
+    "face_min_cm": 15.9589
+  }
+}

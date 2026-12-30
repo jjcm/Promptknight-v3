@@ -487,6 +487,7 @@ def install(rig):
     # Prefer a visible constriction in that profile to a fixed neck height.
     x,y,z=points.T
     interior=(abs(y)<.095)&(z>.16)&(radii>.035)
+    if not interior.any():raise ValueError('Missing central shell')
     fore=np.quantile(x[interior],.995)
     aft=np.quantile(x[interior],.005)
     reach=fore-aft
@@ -498,6 +499,7 @@ def install(rig):
     balance=(grid[j]-aft)/reach
     neck=grid[j[np.argmin(width[j]+(balance-.686)**2*4.)]]
     facial=interior&(x>neck)
+    if not facial.any():raise ValueError('Missing facial shell')
     at=np.quantile(z[facial],[.035,.965]).mean()
     pivot=chains[:2*pairs,0].mean(0)
     root=.62*pivot+.38*center;root[1]=0

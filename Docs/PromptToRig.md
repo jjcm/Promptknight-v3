@@ -68,6 +68,16 @@ On another sculpt the shoulders were 93.5 cm apart, while each arm could reach o
 
 The [second check](../Tools/Forge/drape.py) traces the ridge of each sleeve back toward the neck. It only overrides an unusually wide, low pair of pivots when both sides agree and the hem is continuous. That brought the ratio of shoulder span to combined arm reach down from **1.67 to 0.48** on the same sculpt. The rule left the other seven fits in this replay alone. Fantasy bodies have wildly different proportions. The ratio on its own would make a poor rule.
 
+### Where does a short wing start?
+
+![The original shoulder fit drops sharply from the neck into the wing.](../Proof/Validation/Timing/GPU/LevelWingBefore.jpg)
+
+The front view hid the most useful clue. Look at the top view on the right. The body is thick from front to back, and the wing thins out abruptly. Measuring that change on both sides [gave us a shoulder](../Tools/Forge/shortwing.py) when the usual armpit search came up empty.
+
+![The replacement joints follow the wings from the change in thickness out to the feather tips.](../Proof/Validation/Timing/GPU/LevelWingAfter.jpg)
+
+We also found a seam where two vertices a few millimetres apart disagreed about which joint should get the fourth and final influence. We taper that weight as a fifth joint catches up. Across [228 extra poses on this mesh](../Proof/Validation/Timing/GPU/LevelWing.json), the worst frame's 99th percentile edge stretch fell from **8.74× to 3.04×**. Rounding the weights to bytes gave 3.04× too. All 30 hand contacts across five weapons stayed within the surface limits. The [replay](../Tools/SkinQA/shelf_replay.py) uses static poses. A separate test below checks how visible the feathers are in motion.
+
 ## 3. Film two views on one clock
 
 [Watch the sky manta source](../Skills/prompt-to-rig/assets/fin-stroke.mp4) · [Watch the reconstructed rig](../Proof/FromPrompt/manta.mp4)
@@ -152,6 +162,12 @@ In the [next Unreal replay](../Proof/Validation/Timing/GPU/Wings.mp4), look at t
 The [shoulder adjustment](../Tools/Forge/wing_clearance.py) measures the width of the chest at different heights and depths. On short folded wings, we ease the shoulder out along an arc and let the elbow and wrist come along. We reject the change if it adds too much stretch or makes the motion jerk. The [overlapping feathers](../Tools/Forge/wing_cover.py) now have rounder tips, with the innermost row anchored closer to the chest. We reused the same recordings, timing and triangle count. Only eleven unarmed tracks changed. All 31 gun tracks stayed byte-for-byte identical.
 
 To test that, [render the near wing on its own and again with the whole bird](../Tools/SkinQA/wing_visibility.py). Count how many pixels of those same triangles survive. If fewer than a quarter remain, flag the view. Across 594 views of eleven actions, the [number of flags](../Proof/Validation/Timing/GPU/WingVisibility.json) fell from 311 to zero. The visible fraction at rest rose to **81.4%**. Changing the timing and camera angles gave us 880 more views of the same bird. Flags fell from 517 to two. Both came from behind the shoulder during a right strafe. A real occlusion from that angle can look like a rigging fault to a depth test.
+
+### Why did the floor test fail when both feet were planted correctly?
+
+The boot test can tell us that a foot stays still. It misses the underside of a low belly, where a few vertices followed the shin below the floor. A dangling hand did the same thing in a crouch. On a fresh sculpt we can catch the overhang before it picks up the shin's weight. On a filmed character the bind is already fixed.
+
+We [measure the lowest surface points throughout the swing](../Tools/Forge/low_swing.py). For a swinging leg we lift the thigh and shin together while preserving the boot's orientation. For a free hand we turn the shoulder and let the whole arm follow. A point moving in that arc has a sinusoidal height curve. Two test rotations and its starting height let us try small angle changes without deforming the whole mesh on every guess. After smoothing, we recheck the full surface, stance and stretch. The [test puppet](../Tools/Forge/test_low_swing.py) also checks that a held arm stays still during the repair.
 
 ## 5. Recover the earliest broken step
 

@@ -209,7 +209,7 @@ class Rig:
             shape=None
         elif shape is None:
             import shortwing
-            shape=shortwing.raised(self.spec,v,h,hipZ)
+            shape=shortwing.raised(self.spec,v,h,hipZ) or shortwing.shelf(self.spec,v,h,hipZ)
         collar=None if shape or sleeves else torso.collar(v,h,hipZ,shoulderZ)
         if shape is None and collar is None and not sleeves:
             collar=torso.oversized(v,faces,h,hipZ,shoulderZ,self.spec)
@@ -809,6 +809,8 @@ class Rig:
         smooth=np.maximum(smooth,1.e-10)
         ind=np.argsort(-smooth,axis=1)[:,:4]
         w=np.take_along_axis(smooth,ind,axis=1)
+        if kind=='biped' and self.aux.get('torso',{}).get('wing_shelf'):
+            w=shortwing.feather(smooth,w)
         w[w<.007]=0
         w/=w.sum(1,keepdims=True)
         m['joints']=ind[inv].astype(np.uint8)

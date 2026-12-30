@@ -105,6 +105,50 @@ class BirdTests(unittest.TestCase):
         for spec in (dict(side=False),dict(join=False),dict(actor='A wizard with a winged helmet.')):
             self.assertIsNone(measure(1.,**spec))
 
+    def test_level_wings_need_matching_depth_changes_on_both_sides(self):
+        def model(scale=1.,right=True,tip=.32,uniform=False,gap=False,wide=False,skew=0.,
+                  subject=BIRD,manual=False):
+            rng=np.random.default_rng(71)
+            belly=rng.uniform([-.287,-.272,.22],[.287,.272,.39],(2800,3))
+            # Occlusion is total in the front projection. The shallow band
+            # at the outer end and the narrow head distinguish the wing.
+            u=rng.uniform(.071,tip,(5200,))
+            extent=.26 if uniform else .057+.204*np.clip((.230-u)/.097,0.,1.)
+            wing=np.column_stack([rng.uniform(-1.,1.,len(u))*extent,u,rng.uniform(.514,.606,len(u))])
+            if gap:wing=wing[(u<.18)|(u>.222)]
+            crown=.237 if wide else .112
+            head=rng.uniform([-.091,-crown,.691],[.184,crown,.79],(500,3))
+            front=rng.uniform([.257,-.081,.469],[.29,.081,.55],(330,3))
+            cloud=[belly,wing,head,front]
+            if right:cloud.append(wing*[1.,-1.,1.]+[0,0,skew])
+            spec=dict(rig='biped',original=subject)
+            if manual:spec.update(landmarks={'palm':[1,2,3]})
+            return shortwing.shelf(spec,np.vstack(cloud)*scale,scale,.308)
+        for scale in (1.,150.,212.):
+            out=model(scale=scale)
+            self.assertIsNotNone(out)
+            self.assertTrue(.13<out['socket']/scale<.195)
+            self.assertTrue(.49<out['shoulder']/scale<.55)
+            self.assertLess(out['pit'],out['shoulder'])
+            self.assertLess(out['seam'],out['width'])
+        for args in (dict(right=False),dict(tip=.27),dict(uniform=True),dict(gap=True),
+                     dict(wide=True),dict(skew=.058),dict(manual=True),
+                     dict(subject='A knight in a winged helmet'),dict(subject=BIRD+' Wearing gloves.')):
+            self.assertIsNone(model(**args),args)
+
+    def test_feather_an_influence_before_it_swaps_at_the_wing_seam(self):
+        source=np.array([[.61,.21,.06,.0601,.0599,0.],
+                         [.61,.21,.06,.0599,.0601,0.],
+                         [.2,.2,.2,.2,.2,0.],
+                         [.58,.2,.14,.08,0.,0.]])
+        ordered=np.sort(source,axis=1)[:,::-1][:,:4]
+        actual=shortwing.feather(source,ordered)
+        np.testing.assert_array_equal(actual[2:],ordered[2:])
+        np.testing.assert_array_equal(actual[:2,:2],ordered[:2,:2])
+        self.assertLess(actual[:2,2:].max(),1.e-5)
+        self.assertGreater(actual.sum(1).min(),.7)
+        np.testing.assert_array_equal(actual,shortwing.feather(source[:,::-1],ordered))
+
     def test_taper_only_at_pelvis_and_tail(self):
         h=123.
         p=np.array([[.11,.118,.245],[-.199,.059,.116],

@@ -125,6 +125,7 @@ python3 -B Tools/Forge/test_repair_loop.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_stock_reference.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_wing_cover.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_wing_clearance.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_low_swing.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_short_reach.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_rear_grip.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_small_body.py

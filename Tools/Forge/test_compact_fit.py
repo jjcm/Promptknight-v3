@@ -21,6 +21,18 @@ def sample():
 class Compact(unittest.TestCase):
     spec=dict(rig='biped',original='A red panda with one bushy striped tail')
 
+    def test_thin_shell_is_a_recoverable_layout_error(self):
+        from unittest.mock import patch
+        import carapace
+        rig=SimpleNamespace(spec=dict(rig='crawler',pairs=3,prompt='bronze beetle'),
+            v=np.ones((6,3)),surface={'f':[]},size=[1.,1.,1.],conversion={},aux={})
+        with patch.object(carapace,'shell',return_value=(0.,1.,None)), \
+             patch.object(carapace,'find_feet',return_value=([],None)), \
+             patch.object(carapace,'paths',return_value=(None,[],rig.v,np.zeros(len(rig.v)))):
+            with self.assertRaisesRegex(ValueError,'Missing central shell'):
+                carapace.install(rig)
+        self.assertFalse(rig.aux)
+
     def test_landmarks_ignore_one_low_tail(self):
         v=sample()
         expected=np.array([1.02,-3.02])

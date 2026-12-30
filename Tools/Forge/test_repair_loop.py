@@ -68,6 +68,22 @@ class RepairTest(unittest.TestCase):
     def status(self):
         return json.loads(Path('state.json').read_bytes())
 
+    def test_short_arms_clear_a_flip_and_palm_gap_on_only_the_affected_gun(self):
+        rows=[dict(track=t,metric=m) for t,m in [
+            ('aim_sniper','joint_step_deg'),('aim_sniper','rear_grip_cm'),
+            ('fire_sniper','palm_gap_cm'),('sniper','palm_gap_cm'),('carry_sniper','palm_gap_cm'),
+            ('aim_rifle','skin_clearance_cm'),('swap','rear_grip_cm')]]
+        evidence=dict(upper_arm_cm=20,forearm_cm=15,shoulder_width_cm=79)
+        plan=loop.local_holds(dict(evidence,blockers=rows))
+        for name in ('aim_sniper','fire_sniper','ready_sniper','sniper','carry_sniper'):
+            self.assertEqual(plan[name],'low_hold')
+        self.assertEqual(plan['aim_rifle'],'forward_hold')
+        self.assertEqual(plan['swap'],'fold_margin')
+        for other in (dict(evidence,shoulder_width_cm=67,blockers=rows),
+                      dict(evidence,blockers=rows[1:]),
+                      dict(evidence,blockers=rows+[dict(track='fire_sniper',metric='gun_face_cm')])):
+            self.assertEqual(loop.local_holds(other)['aim_sniper'],'forward_hold')
+
     def test_short_fold_selects_lower_gestures_and_keeps_the_sights(self):
         tracks=('swap','carry_shotgun','reload','reload_sniper','aim_sniper')
         item=dict(upper_arm_cm=21,forearm_cm=44,

@@ -115,6 +115,7 @@ def predict(a):
     hip,sh,pit,seam=bounds
     low_tail=a.aux.get('low_tail')
     hanging='hanging' in a.aux['torso']
+    deep=(not hanging and not low_tail and seam>.21 and a.aux['torso']['depth']>.4*h)
     m=a.surface()
     v,inv=np.unique((m['v']/h).round(6),axis=0,return_inverse=True)
     inv=inv.ravel()
@@ -169,6 +170,11 @@ def predict(a):
         floor=min(pit-.158,hip-.139) if low_tail else pit-.158
         if hanging:floor=.09
         gate*=ramp((z-floor)/.136)
+        if deep:
+            # A low cuff can be below the pit yet well outside the body.
+            # Only trust the surface island which reaches the measured palm.
+            # This prevents a fifth, spinal influence from tearing the wrist.
+            gate=np.maximum(gate,ramp((k-seam-.010)/.126)*distal*ramp((z-floor+.045)/.082))
         # Keep the cuff of a disconnected glove with its hand.
         if np.mean(gate[outer])<.86:return
         return gate
@@ -191,6 +197,12 @@ def predict(a):
         gate*=ramp((hip+.065-z)/.14)
         gate*=ramp((x-root[0]+.215)/.163)
         gate*=ramp((s*y+.025)/.067)
+        if deep:
+            # Keep the underside projecting beyond the boots on the pelvis.
+            # The ankle, sole and toes keep their support even on a big shoe.
+            toe=a.at('toe'+side)[0]/h
+            front=max(.033,toe-.025)
+            gate*=1.-ramp((x-front)/.132)*ramp((z-.061)/.066)
         if low_tail:
             # The lips of a boot and loose fur islands at the toe need to
             # stay with the foot. Do not let the swept tail own a sole.
