@@ -802,3 +802,23 @@ func TestSharedRapidWorkerCannotReopenSales(t *testing.T) {
 		t.Fatal("legacy heartbeat kept the dedicated lane online")
 	}
 }
+
+func TestAllTimeAveragePlace(t *testing.T) {
+	a := testServer(t)
+	p, token := a.account("placement")
+	if a.call(200, token, "stats", nil)["averagePlace"] != float64(0) {
+		t.Fatal("new account has a placement")
+	}
+	// The history window holds twelve results. The earliest win must
+	// still contribute even after it falls off the visible page.
+	for i := 0; i < 14; i++ {
+		mode := []string{"solo", "party"}[i%2]
+		if _, err := a.db.Exec("INSERT INTO rounds(match,uid,mode,rank,eliminations,played,skin) VALUES(?,?,?,?,0,?,?)", fmt.Sprint(i), p.ID, mode, i+1, i, "sol"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stats := a.call(200, token, "stats", nil)
+	if stats["averagePlace"] != 7.5 || stats["best"] != float64(1) || len(stats["history"].([]any)) != 12 {
+		t.Fatal(stats)
+	}
+}

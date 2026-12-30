@@ -234,6 +234,7 @@ def test_accounts(ctx,page,folder,options,sizes):
     assert stop.status==409 and stop.json()['code']=='canceled'
     page.locator('nav a[href="/stats"]').click()
     page.wait_for_selector('.stats')
+    assert page.locator('.numbers strong').last.inner_text()=='—'
     capture(page,folder,'stats')
     link=post("link/start")
     page.goto('/link#'+link['code'])
@@ -263,6 +264,8 @@ def test_accounts(ctx,page,folder,options,sizes):
     page.reload()
     page.locator('[data-op=leave]').wait_for()
     assert page.locator('.numbers strong').nth(2).inner_text()=='6'
+    assert page.locator('.numbers strong').last.inner_text()=='#1.5'
+    assert page.locator('.numbers span').last.text_content()=='Average place'
     size_before=page.viewport_size
     for size in sizes.split(','):
         w,h=map(int,size.split('x'))
@@ -270,6 +273,7 @@ def test_accounts(ctx,page,folder,options,sizes):
         text=page.locator('.profile .name').get_by_text('1 skin unlocked',exact=True)
         assert text.is_visible() and text.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
         assert page.evaluate('document.body.scrollWidth<=window.innerWidth')
+        assert page.locator('.numbers>div').last.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
         capture(page,folder,'locker'+str(w))
     page.set_viewport_size(size_before)
     capture(page,folder,'squad')

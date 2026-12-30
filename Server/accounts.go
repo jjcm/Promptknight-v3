@@ -243,7 +243,8 @@ func (s *server) accounts(m *http.ServeMux) {
 }
 func (s *server) stats(w http.ResponseWriter, _ *http.Request, p player) {
 	var matches, wins, kills, best, owned int
-	e := s.db.QueryRow("SELECT count(*),COALESCE(sum(rank=1),0),COALESCE(sum(eliminations),0),COALESCE(min(rank),0),count(DISTINCT CASE WHEN rank=1 THEN skin END) FROM rounds WHERE uid=?", p.ID).Scan(&matches, &wins, &kills, &best, &owned)
+	var averagePlace float64
+	e := s.db.QueryRow("SELECT count(*),COALESCE(sum(rank=1),0),COALESCE(sum(eliminations),0),COALESCE(min(rank),0),COALESCE(avg(rank),0),count(DISTINCT CASE WHEN rank=1 THEN skin END) FROM rounds WHERE uid=?", p.ID).Scan(&matches, &wins, &kills, &best, &averagePlace, &owned)
 	if e != nil {
 		internal(w, e)
 		return
@@ -269,5 +270,5 @@ func (s *server) stats(w http.ResponseWriter, _ *http.Request, p player) {
 		internal(w, e)
 		return
 	}
-	ok(w, obj{"player": p, "matches": matches, "wins": wins, "best": best, "owned": owned, "eliminations": kills, "history": records})
+	ok(w, obj{"player": p, "matches": matches, "wins": wins, "best": best, "averagePlace": averagePlace, "owned": owned, "eliminations": kills, "history": records})
 }

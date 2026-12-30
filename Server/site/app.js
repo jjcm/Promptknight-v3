@@ -351,7 +351,7 @@ function profiles(){
  <div class="overview">
  <section class="panel"><div class="formline"><h2>Player stats ${sparkle}</h2><small>All time</small></div>
  <div class="numbers">
- ${stat('crown',s.wins,'Wins')}${stat('bars',s.matches,'Matches')}${stat('target',s.eliminations,'Eliminations')}${stat('spark',s.best?'#'+s.best:'—','Best place')}
+ ${stat('crown',s.wins,'Wins')}${stat('bars',s.matches,'Matches')}${stat('target',s.eliminations,'Eliminations')}${stat('spark',s.averagePlace>0?'#'+Number(s.averagePlace.toFixed(1)):'—','Average place')}
  </div></section>
  <section class="panel history"><h2>Recent matches ${sparkle}</h2>
  ${s.history.length?`<table><thead><tr><th>Place</th><th>Mode</th><th>Elims</th><th>Played</th></tr></thead><tbody>
