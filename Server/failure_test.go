@@ -10,7 +10,7 @@ func TestFailureMessages(t *testing.T) {
 	_, owner := a.account("Willow")
 	worker := a.cfg.FreeKey
 	for _, x := range []struct{ code, detail string }{
-		{"swing", "hammer swing"}, {"swing_arc", "three takes"}, {"rig", "skeleton"}, {"eyes", "eyes"}, {"motion", "animation"},
+		{"swing", "hammer swing"}, {"swing_arc", "alternate takes"}, {"rig", "skeleton"}, {"eyes", "eyes"}, {"motion", "animation"},
 		{"concept", "original"}, {"size", "too large"}, {"private-data", "studio"}, {"", "studio"},
 	} {
 		key := a.call(200, owner, "skins", obj{"request": id(16), "prompt": "A flying animal"})["id"]

@@ -153,7 +153,7 @@ async function download(){
  }
 }
 function privacy(){
- popup(`<h2>Player <em>privacy</em></h2><p>PromptKnight stores your username, email, password hash, friends, match results and creations. A session cookie keeps you signed in. Your email stays private.</p><p>Use references you have permission to share. Images are resized, stripped of metadata and sent to our generation machine. Rapid jobs also send rendered character views to fal for animation. Stripe hosts payment details.</p><p>Your skin appears to other players during a match. If you lose on its trial run, the skin goes into the Blender for other players to use. Avoid personal details in prompts and images.</p><button data-action="close" class="btn lime">Got it</button>`)
+ popup(`<h2>Player <em>privacy</em></h2><p>PromptKnight stores your username, email, password hash, friends, match results and creations. A session cookie keeps you signed in. Your email stays private.</p><p>Use references you have permission to share. Images are resized, stripped of metadata and sent to our generation machine. Rapid sends your prompt, resized reference if provided and generated views to fal for sketches and animation. Stripe hosts payment details.</p><p>Your skin appears to other players during a match. If you lose on its trial run, the skin goes into the Blender for other players to use. Avoid personal details in prompts and images.</p><button data-action="close" class="btn lime">Got it</button>`)
 }
 
 function authPage(register){
@@ -205,7 +205,7 @@ function durations(lane){
  if(!t)return 'Checking times…'
  if(lane==='rapid'&&!userState.queue.canPay)return userState.queue.test?'Private test':'Unavailable'
  if(!t.online)return 'Worker offline'
- return 'Est. '+minutes(t.seconds)+(t.waiting?' · '+t.waiting+' ahead':'')
+ return (t.delayed?'Delayed':'Est. '+minutes(t.seconds))+(t.waiting?' · '+t.waiting+' ahead':'')
 }
 function rapidPrice(){
  const cents=userState.queue?.price
@@ -259,7 +259,7 @@ function terms(){
  if(draft.lane!=='rapid')return trial
  const payment=userState.queue?.test?'Stripe test checkout. No real charge.':
    'One '+rapidPrice()+' USD payment, tax included. Stripe shows your local total at checkout. If generation fails, you get a full refund.'
- return payment+' '+trial+'\n'
+ return payment+' Rapid sends your prompt, any resized reference and generated views to fal for sketches and animation. '+trial+'\n'
 }
 const visibleStates = {working:'Creating',ready:'Ready',refunded:'Refunded',failed:'Failed',checkout:'Awaiting payment',queued:'In queue',trial:'Trial',kept:'Kept',blended:'Blender'}
 function jobDetail(j){
@@ -271,7 +271,7 @@ function jobDetail(j){
  ${pending?`<p>Stripe is processing your payment. Your skin will join the rapid queue automatically once it clears.</p>`:checkout?`<p>Complete checkout to start generation. ${userState.queue?.test?'Test mode is active.':''}</p>`:
  `<progress value="${j.progress}" max="1" aria-label="Skin progress"></progress>
  <div class="formline"><strong>${esc(j.message||'Waiting for the studio')}</strong><span>${Math.floor(j.progress*100)}%</span></div>
- <div class="eta">${icon('time')}<div>${j.online?`<strong>${minutes(j.seconds)} left</strong><small>Estimated finish · ${dateText(j.eta)}</small>`:'The worker is offline. Your place is saved.'}</div></div>`}
+ <div class="eta">${icon('time')}<div>${!j.online?'The worker is offline. Your place is saved.':j.delayed?(j.state==='queued'?'A skin ahead of you is taking longer than usual. Your place is saved.':'Your skin is taking longer than usual. We’ll update the estimate when work progresses.'):`<strong>${minutes(j.seconds)} left</strong><small>Estimated finish · ${dateText(j.eta)}</small>`}</div></div>`}
  <div class="stack">
  ${checkout&&!pending?`<button class="btn primary lime" data-action="checkout" data-key="${j.id}">Return to checkout ${icon('arrow')}</button>`:''}
  ${(checkout&&!pending)||j.lane==='free'&&['queued','working'].includes(j.state)?`<button class="btn outline" data-action="cancelJob" data-key="${j.id}">Cancel request</button>`:''}

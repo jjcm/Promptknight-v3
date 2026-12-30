@@ -3,6 +3,10 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"image"
+	"image/draw"
+	"image/jpeg"
+	"image/png"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -110,9 +114,42 @@ func TestAdminBrowser(t *testing.T) {
        values(?,?,?,'auto','free','ready',?,?,?,?)`, "p"+id(16), p.ID, "A silver owl. <script>test</script> Firefly", a.sec()-int64(1000*i), castNames[k], []string{"kept", "trial", "blended"}[i%3], sha)
 		}
 	}
+	// A failed motion pass still has its last fitted model and partial tracks.
+	var thumb, reel bytes.Buffer
+	if err := png.Encode(&thumb, image.NewRGBA(image.Rect(0, 0, 256, 256))); err != nil {
+		t.Fatal(err)
+	}
+	if err := jpeg.Encode(&reel, image.NewRGBA(image.Rect(0, 0, 1280, 1024)), nil); err != nil {
+		t.Fatal(err)
+	}
+	clip := "run"
+	if path := os.Getenv("PK_TEST_REEL"); path != "" {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		im, err := jpeg.Decode(bytes.NewReader(data))
+		if err != nil || im.Bounds() != image.Rect(0, 0, 1280, 1024) {
+			t.Fatal("Expected an offline 20-frame contact sheet")
+		}
+		reel.Reset()
+		reel.Write(data)
+		thumb.Reset()
+		still := image.NewRGBA(image.Rect(0, 0, 256, 256))
+		draw.Draw(still, still.Bounds(), im, image.Point{}, draw.Src)
+		if err := png.Encode(&thumb, still); err != nil {
+			t.Fatal(err)
+		}
+	}
+	failed := "p" + id(16)
+	execSQL(`INSERT INTO skins(id,uid,prompt,rig,lane,state,created,touched,progress,label,title)
+ VALUES(?,?,?,'auto','free','failed',?,?,0.94,'Motion check failed','Mister Paws')`, failed, owner.ID, "A black and white cat in a yellow raincoat.", a.sec()-500, a.sec())
+	execSQL(`INSERT INTO studio_reports(skin,report,art,thumb,reel,clip) VALUES(?,?,'bind',?,?,?)`, failed,
+		`{"revision":91,"phase":"exhausted","step":"finish","rig":"quadruped","failure":"swing","checks":["shaft_clearance"],"planned":24,"films":24,"tracked":21,"astra":["cannot_repair"]}`, thumb.Bytes(), reel.Bytes(), clip)
 	for _, lane := range []string{"free", "rapid"} {
 		execSQL("INSERT INTO workers(lane,seen) VALUES(?,?)", lane, a.sec())
 	}
+	execSQL("UPDATE skins SET began=?,remaining=30 WHERE state='working' AND lane='free'", a.sec()-7200)
 	ui.StartTLS()
 	defer ui.Close()
 	py := os.Getenv("PK_TEST_PYTHON")

@@ -16,6 +16,7 @@ const workbook={
  players:{title:'Players',hint:'Find a player',filters:{'':'All players',online:'Online',match:'In a match',game:'Game open',website:'On the site',offline:'Offline'}},
  games:{title:'Active games'},
  skins:{title:'Skins',hint:'Search skin, creator or prompt',filters:{'':'All skins',generated:'Player creations',original:'Originals',trial:'Trials',kept:'Kept by creator',blended:'In the Blender',requests:'Every request',failed:'Failed',canceled:'Canceled',refunded:'Refunded',checkout:'Awaiting payment'}},
+ failed:{title:'Failed skins',hint:'Search creator or prompt',filters:{'':'All failures',failed:'Failed',refunded:'Refunded'}},
  queue:{title:'Skin queue'}
 }
 const statusName={match:'In match',game:'Game open',website:'On site',offline:'Offline',drop:'Dropping',battle:'In battle',
@@ -28,7 +29,7 @@ const list=$('#rows'), box=$('#detail'), text=$('#q'), filter=$('#filter'), stam
 let view='players',page=1,refreshing,lastData,relay,searchTimer,lastHTML='',exactCreator=false
 function meters(s){
  const summaries={players:[s.players,number(s.online)+' online'],games:[s.games,number(s.connected)+' connected'],
-  skins:[s.ready+s.originals,number(s.ready)+' made · '+s.originals+' built-in'],queue:[s.queue,number(s.running||0)+' running · '+number(s.queue-(s.running||0))+' waiting']}
+  failed:[s.failed,'Failed or refunded'],skins:[s.ready+s.originals,number(s.ready)+' made · '+s.originals+' built-in'],queue:[s.queue,number(s.running||0)+' running · '+number(s.queue-(s.running||0))+' waiting']}
  for(const tab of tabs){
   const [n,label]=summaries[tab.dataset.view]
   $('strong',tab).textContent=number(n)
@@ -52,6 +53,21 @@ function matches(data){
   <ul>${g.seats.map(p=>`<li><div class="art">${picture(p)}</div><div><strong>${html(p.name)}</strong><small>${html(p.title||g.mode)}${p.host?' · Host':''}</small></div><span>${p.status!=='connected'?badge(p.status):p.team?'Team '+p.team:''}</span></li>`).join('')}</ul>
  </article>`).join('')}</div>`
 }
+function failedSkins(data){
+ const r=data.repairs
+ if(!r||!r.eligible)return skins(data)
+ const {seen,eligible:n,local,handed,unresolved:failed}=r
+ const meter=(label,count,total)=>{
+  const ratio=total?(count/total).toLocaleString(undefined,{style:'percent',maximumFractionDigits:1}):'–'
+  return `<div><span>${label}</span><strong>${ratio}</strong><small>${total?count+' of '+total:'No handoffs'}</small></div>`
+ }
+ return `<section class="repairStats" aria-label="Generation reliability">
+  <header><strong>Automatic repairs</strong><small>All players · Tracking available for ${n} of ${seen} recent requests. ${local} fixed locally.</small></header>
+  ${meter('Sent to Astra',handed,n)}
+  ${meter('Failed after Astra',failed,handed)}
+  ${meter('Overall failures',failed,n)}
+ </section>`+skins(data)
+}
 function skins(data){
  if(!data.rows.length)return blank('No matching skins','Try a different creator, description or filter.')
  return `<div class="catalog">${data.rows.map((s,i)=>`<button type="button" class="creation" data-item="${i}">
@@ -59,25 +75,141 @@ function skins(data){
   <div class="caption"><h3>${html(s.title||s.description||'Image request')}</h3><span>${html(s.name)}</span></div>
  </button>`).join('')}</div>`
 }
+let activeSkin=0, studioRequest, studioTimer, playingTimer, studioKey=''
+const phases=[['Queue','queue','setup'],['Sketch','concept'],['Model','mesh','rig'],['Film','samples','reader','video','camera','film'],['Motion','track','face'],['Polish','finish','review','export','ready']]
+const reasons={
+ frame_cut:'The character reached the edge of the sketch.',feet_fused:'The feet overlapped.',no_subject:'No complete silhouette was found.',
+ split_subject:'The sketch separated into pieces.',stretch:'The mesh stretched too far.',endpoint:'Limb tips missed the skeleton.',
+ head:'The head did not fit.',socket:'The weapon grip missed its socket.',head_clearance:'The hammer came too close to the head.',
+ shaft_clearance:'The hammer crossed the body.',skin_clearance_cm:'The equipment clipped through the body.',
+ joint_step_deg:'A joint jumped between frames.',gun_face_cm:'The weapon crossed the face.',rear_grip_cm:'A hand missed the grip.'
+}
+const stageNames={concept:'Sketch',mesh:'3D model',rig:'Skeleton fit',samples:'Pose samples',reader:'Motion tracking setup',video:'Reference videos',camera:'Reference videos',track:'Motion tracking',face:'Facial motion',finish:'Motion checks',review:'Motion checks',export:'Packaging',repair:'Automatic repair',ready:'Ready',queue:'Queue'}
+const explain=x=>String(x).replaceAll('_',' ')
+function stopDetail(){
+ clearTimeout(studioTimer);clearInterval(playingTimer)
+ studioRequest?.abort();activeSkin=0;studioKey=''
+}
+function playContactSheet(s){
+ const canvas=$('canvas',box), bar=$('input[type=range]',box), button=$('.motionToggle',box)
+ if(!canvas)return
+ const img=new Image(),ctx=canvas.getContext('2d')
+ let frame=0
+ function paint(n){
+  frame=n%20;bar.value=String(frame)
+  ctx.drawImage(img,frame%5*256,Math.floor(frame/5)*256,256,256,0,0,256,256)
+ }
+ function flip(play){
+  clearInterval(playingTimer)
+  if(play)playingTimer=setInterval(()=>{if(!document.hidden)paint(frame+1)},80)
+  button.textContent=play?'Pause':'Play'
+  button.setAttribute('aria-pressed',String(play))
+ }
+ img.onload=()=>{
+  if(!canvas.isConnected||!box.open||activeSkin!==s.seq)return
+  paint(0)
+  flip(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  button.onclick=()=>flip(button.textContent==='Play')
+  bar.oninput=()=>{flip(false);paint(Number(bar.value))}
+ }
+ img.onerror=()=>{if(canvas.isConnected)canvas.parentElement.textContent='Motion preview unavailable.'}
+ img.src=s.reel
+}
+function renderStudio(s){
+ const failed=['failed','refunded'].includes(s.state), ready=['ready','original','study'].includes(s.state)
+ const r=s.report||{}, source=s.lane==='rapid'?'Rapid':s.lane==='free'?'Free queue':'Original cast'
+ const label=stageNames[r.step]||stageNames[r.failure]||({swing:'Hammer swing',swing_arc:'Hammer swing',eyes:'Eyes',motion:'Motion checks',size:'Packaging'})[r.failure]
+ const status=ready?'Ready':failed?(label?'Stopped at '+label.toLowerCase():'Generation stopped'):
+    s.state==='queued'?'Queued':s.state==='checkout'?'Awaiting payment':s.state==='canceled'?'Canceled':s.stage||label||'Preparing'
+ let phase=phases.findIndex(values=>values.slice(1).includes(r.step))
+ if(ready)phase=phases.length
+ if(phase<0 && !failed && s.progress>0)phase=[.01,.075,.18,.79,.916].filter(t=>s.progress>=t).length
+ if(phase<0 && s.state==='queued')phase=0
+ const stamp=s.finished||s.touched||s.created
+ const checks=(r.checks||[]).map(c=>reasons[c]||explain(c))
+ const fixes=[...(r.local||[]).map(x=>'Studio · '+explain(x)),...(r.astra||[]).map(x=>'Astra · '+(x==='cannot_repair'?'out of repairs':explain(x)))]
+ const count=r.films||r.planned?String(r.films||0)+(r.planned?' / '+Math.max(r.planned,r.films||0):'')+' clips':''
+ const tracked=r.tracked?String(r.tracked)+' tracked':''
+ const rig={biped:'Two legs',quadruped:'Four legs',hover:'Hover',crawler:'Crawler',ray:'Wings',radial:'Radial',serpent:'Serpentine'}[r.rig]
+ const showProgress=s.state==='working'||(failed&&s.progress>0)
+ const motion=[count,tracked].filter(Boolean).join(' · ')|| (ready?'Animation complete':phase>=0&&phase<3?'Animation not started':failed?'No motion data saved':'')
+ const heading=s.title||'Skin request'
+ const still=s.image?`<img class="studioImage" src="${html(s.image)}" alt="${html(heading)}">`:
+  `<div class="noPreview">${picture(s)}<span>${failed?'No preview saved':'Waiting for a sketch'}</span></div>`
+ $('div',box).innerHTML=`<section class="studioArt">
+  ${s.reel?`<div class="reviewPlayer"><canvas width="256" height="256" aria-label="${html(s.clip)} motion preview"></canvas><div>
+   <button type="button" class="motionToggle">Play</button><input type="range" min="0" max="19" value="0" aria-label="Preview frame"></div></div>`:still}
+  <span class="artType">${html(s.reel?explain(s.clip)+' · motion preview':s.art==='concept'?'Last sketch':s.art==='bind'?'Model preview':s.image?'Portrait':'')}</span>
+  ${s.reel&&s.image?'<button class="swapArt" type="button">Portrait</button>':''}
+ </section><section class="copy">
+  <div class="studioTitle">Skin studio <i aria-hidden="true">✦</i></div>
+  <h2 id="detail-title">${html(heading)}</h2>
+  <div class="studioBy">${badge(s.ownership||s.state)} <strong>${html(s.name)}</strong> · ${source}</div>
+  ${s.description?`<p class="studioPrompt">${html(s.description)}</p>`:''}
+  <div class="studioStage"><strong>${html(status)}</strong>${showProgress?`<b>${Math.min(99,Math.floor(s.progress*100))}%</b>`:''}</div>
+  ${showProgress?`<progress value="${Math.max(0,Math.min(s.progress,1))}" max="1" aria-label="Skin progress"></progress>`:''}
+  ${s.lane?`<ol class="stageLine" aria-label="Production stages">${phases.map(([x],i)=>`<li class="${i===phase?failed?'stopped':'now':i<phase?'done':''}" ${i===phase?'aria-current="step"':''}>${x}</li>`).join('')}</ol>`:''}
+  ${motion?`<div class="motionStat">${html(motion)}</div>`:''}
+  ${failed?`<div class="cause">${html(checks.length?checks.join(' '):s.stage||'No further details were saved.')}${s.state==='refunded'&&checks.length?' Payment refunded.':''}</div>`:''}
+  ${fixes.length?`<details class="repairs" ${failed?'open':''}><summary>Repair history (${fixes.length})</summary><ul>${fixes.map(f=>`<li>${html(f)}</li>`).join('')}</ul></details>`:''}
+  <small class="studioMeta">${[rig,r.meshes?r.meshes+(r.meshes===1?' fit':' fits'):'',r.revision?'Forge '+r.revision:'',stamp?date(stamp,true):''].filter(Boolean).join(' · ')}</small>
+  <p role="status" class="studioError"></p>
+ </section>`
+ if(s.reel)playContactSheet(s)
+ const swap=$('.swapArt',box)
+ if(swap)swap.onclick=()=>{
+   const art=$('.studioArt',box),player=$('.reviewPlayer',art)
+   if(!$('.studioImage',art))art.insertAdjacentHTML('afterbegin',still)
+   const showing=player.hidden=!player.hidden
+   $('.studioImage',art).hidden=!showing
+   $('.artType',art).textContent=showing?'Portrait':explain(s.clip)+' · motion preview'
+   if(showing && $('.motionToggle',art)?.textContent==='Pause')$('.motionToggle',art).click()
+   swap.textContent=showing?'Motion':'Portrait'
+ }
+}
+async function pollStudio(seq){
+ if(!box.open||activeSkin!==seq)return
+ const op=studioRequest=new AbortController()
+ const timer=setTimeout(()=>op.abort(),12000)
+ let again=true
+ try{
+  const res=await fetch('/v1/admin/studio/'+seq,{cache:'no-store',credentials:'same-origin',signal:op.signal})
+  if(!box.open||op!==studioRequest)return
+  if([401,403].includes(res.status)){expire();location.replace(res.status===401?'/login?next=admin':'/stats');return}
+  if(!res.ok)throw Error()
+  const s=await res.json()
+  if(op!==studioRequest||activeSkin!==seq||s.seq!==seq)return
+  const key=JSON.stringify({...s,asOf:0,touched:0,image:s.image?.split('?')[0]})
+  if(studioKey!==key){clearInterval(playingTimer);renderStudio(s);studioKey=key}
+  else $('.studioError',box).textContent=''
+  again=['queued','checkout','working'].includes(s.state)
+ }catch{
+  if(op===studioRequest&&box.open&&activeSkin===seq&&$('.studioError',box))$('.studioError',box).textContent='Couldn’t refresh this request. Retrying…'
+ }finally{
+  clearTimeout(timer)
+  if(again&&box.open&&op===studioRequest)studioTimer=setTimeout(()=>pollStudio(seq),4000)
+ }
+}
 function detail(s){
  if(!s)return
- $('div',box).innerHTML=`<div class="art">${picture(s)}</div><div class="copy">${badge(s.ownership||s.state)}
- <h2 id="detail-title">${html(s.title||'Skin request')}</h2>
- <strong>${html(s.name)}</strong>${s.created?`<small>${s.lane==='rapid'?'Rapid':'Free'} · ${date(s.created,true)}</small>`:''}
- <p>${html(s.description||s.stage)}</p>${s.stage&&s.description?`<p>${html(s.stage)}</p>`:''}</div>`
+ stopDetail()
+ activeSkin=s.seq
+ renderStudio(s)
  box.showModal()
+ if(Number.isSafeInteger(s.seq)&&s.seq>0)pollStudio(s.seq)
 }
+box.addEventListener('close',()=>{stopDetail();$('div',box).replaceChildren()})
 function queue(data){
  const active=data.rows.filter(s=>s.state==='working').length
  $('[data-view="queue"] small').textContent=active+' running · '+(data.total-active)+' waiting'
  return `<div class="lanes-view">${['free','rapid'].map(lane=>{
   const info=data.lanes[lane], jobs=data.rows.filter(s=>s.lane===lane)
   return `<section class="lane-box"><header><h3>${lane==='free'?'Free':'Rapid'} <span>${jobs.length}</span></h3><div class="worker" data-up="${info.online}">${info.online?'Worker online':'Worker offline'}</div></header>
-    ${!jobs.length?'<div class="quiet-lane">No requests in this queue.</div>':`<ol>${jobs.map(s=>`<li>
+    ${!jobs.length?'<div class="quiet-lane">No requests in this queue.</div>':`<ol>${jobs.map(s=>`<li><button class="queueDetail" data-item="${data.rows.indexOf(s)}" aria-label="Inspect ${html(s.name)}’s skin"></button>
      <span class="pos">${s.position}</span><div class="row-info"><div><strong>${html(s.name)}</strong>${badge(s.state)}</div>
      <p>${html(s.title||s.description||'Image request')}</p>
      ${s.state==='working'?`<div class="work-progress"><span>${html(s.stage||'Creating')}</span><b>${Math.round(s.progress*100)}%</b></div><progress value="${Math.max(0,Math.min(1,s.progress))}" max="1"></progress>`:''}
-     <small>Queued ${date(s.queued,true)}</small><span class="eta">${info.online&&s.seconds!=null?`Est. ${clock(data.asOf+s.seconds)} · ${duration(s.seconds)}`:'Estimate unavailable'}</span>
+     <small>Queued ${date(s.queued,true)}</small><span class="eta">${info.delayed?'Delayed · awaiting a new estimate':info.online&&s.seconds!=null?`Est. ${clock(data.asOf+s.seconds)} · ${duration(s.seconds)}`:'Estimate unavailable'}</span>
     </div></li>`).join('')}</ol>`}
    </section>`
  }).join('')}</div>`
@@ -86,7 +218,7 @@ function show(data){
  lastData=data
  $('#who').textContent=data.admin
  meters(data.stats)
- const markup=({players,games:matches,queue,skins})[view](data)
+ const markup=({players,games:matches,queue,skins,failed:failedSkins})[view](data)
  if(lastHTML!==markup){
   const index=document.activeElement?.dataset.item
   list.innerHTML=markup;lastHTML=markup

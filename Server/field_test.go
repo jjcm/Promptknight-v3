@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 
@@ -28,7 +30,7 @@ func TestHundredHumanSeats(t *testing.T) {
 	}
 	action := func(expect, i int, op string, j int) {
 		t.Helper()
-		a.call(expect, tokens[i], "party?game=1&wire=7", obj{"action": op, "username": players[j].Name, "ready": true, "skin": skins[i]})
+		a.call(expect, tokens[i], "party?game=1&wire=8", obj{"action": op, "username": players[j].Name, "ready": true, "skin": skins[i]})
 	}
 	add := func(i, j int) {
 		a.call(200, tokens[i], "friends", obj{"action": "add", "username": players[j].Name})
@@ -64,7 +66,7 @@ func TestHundredHumanSeats(t *testing.T) {
 	m := match(0)
 	matchID := m["id"].(string)
 	host := people[m["seats"].([]any)[0].(obj)["id"].(string)]
-	a.call(200, tokens[host], "party?game=1&wire=7", obj{"action": "hosting", "match": matchID})
+	a.call(200, tokens[host], "party?game=1&wire=8", obj{"action": "hosting", "match": matchID})
 	tickets := make([]string, size)
 	for i := range players {
 		r := match(i)
@@ -82,6 +84,28 @@ func TestHundredHumanSeats(t *testing.T) {
 				t.Fatal("split party")
 			}
 		}
+	}
+	// Once the client has validated the frozen roster, each one-second
+	// poll only needs the live hosting flag and the usual social updates.
+	fullBytes, knownBytes := 0, 0
+	for _, token := range tokens {
+		const path = "/v1/social?game=1&history=1"
+		full := a.roundtrip("GET", path, token, nil, nil)
+		known := a.roundtrip("GET", path, token, nil, map[string]string{"X-PK-Known-Match": matchID})
+		fullBytes += full.Body.Len()
+		knownBytes += known.Body.Len()
+		var got, want obj
+		if full.Code != 200 || known.Code != 200 || json.Unmarshal(full.Body.Bytes(), &want) != nil {
+			t.Fatal("failed social poll")
+		}
+		want["match"] = obj{"id": matchID, "hosting": true}
+		if json.Unmarshal(known.Body.Bytes(), &got) != nil || !reflect.DeepEqual(got, want) {
+			t.Fatal("unexpected change to known match heartbeat")
+		}
+	}
+	t.Logf("100 social response bodies, full %d bytes, known %d bytes", fullBytes, knownBytes)
+	if knownBytes >= fullBytes {
+		t.Fatal("known match still transfers the roster")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -209,6 +233,50 @@ func TestFullAndLegacyGroupsAndRoomForAFour(t *testing.T) {
 			if len(m.seats) != 4 || m != l.current[ids[99]] || m.field != 100 {
 				t.Fatal("party split")
 			}
+		}
+	}
+}
+
+func TestKnownMatchHeartbeat(t *testing.T) {
+	a := testServer(t)
+	p, token := a.account("Heartbeat")
+	key := a.drawKey(token)
+	a.call(200, token, "social?game=1", nil)
+	const path = "/v1/social?game=1"
+	poll := func(path, known string) obj {
+		t.Helper()
+		r := a.roundtrip("GET", path, token, nil, map[string]string{"X-PK-Known-Match": known})
+		var result obj
+		if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &result) != nil {
+			t.Fatal("social poll failed")
+		}
+		m, _ := result["match"].(obj)
+		return m
+	}
+	last := ""
+	for _, wire := range []string{"8", "8", "7", "7", "2", "3", "4", "5", "6"} {
+		a.call(200, token, "party?game=1&wire="+wire, obj{"action": "queue", "skin": key})
+		a.step.Add(13)
+		a.lobby.tick()
+		match := poll(path, last)
+		if match["ticket"] == nil || match["proof"] == nil || match["seats"].([]any)[0].(obj)["id"] != p.ID {
+			t.Fatal("missing initial or replacement roster", wire)
+		}
+		last = match["id"].(string)
+		known := poll(path, last)
+		if wire == "7" || wire == "8" {
+			if !reflect.DeepEqual(known, obj{"id": last, "hosting": false}) {
+				t.Fatal("missing host wait state")
+			}
+		} else if !reflect.DeepEqual(known, match) {
+			t.Fatal("changed legacy roster", wire)
+		}
+		if poll("/v1/social", last) != nil {
+			t.Fatal("browser received a match")
+		}
+		a.call(200, token, "party?game=1", obj{"action": "finish", "match": last})
+		if poll(path, last) != nil {
+			t.Fatal("closed match still visible")
 		}
 	}
 }

@@ -50,6 +50,22 @@ CREATE TABLE IF NOT EXISTS featured_trials(
 CREATE TABLE IF NOT EXISTS previews(
  skin TEXT PRIMARY KEY REFERENCES skins(id) ON DELETE CASCADE, step TEXT NOT NULL DEFAULT '',
  art TEXT NOT NULL DEFAULT '', digest TEXT NOT NULL DEFAULT '', thumb BLOB);
+-- Keep a generated thumbnail and a small, allowlisted progress report.
+-- This is separate from the transient, owner-visible preview and uploads.
+CREATE TABLE IF NOT EXISTS studio_reports(
+ skin TEXT PRIMARY KEY REFERENCES skins(id) ON DELETE CASCADE,
+ report TEXT NOT NULL DEFAULT '{}', step TEXT NOT NULL DEFAULT '',
+ art TEXT NOT NULL DEFAULT '',thumb BLOB, reel BLOB, clip TEXT NOT NULL DEFAULT '');
+CREATE TRIGGER IF NOT EXISTS keep_failed_art BEFORE UPDATE OF state ON skins
+ WHEN NEW.state='failed' AND OLD.state='working'
+ BEGIN
+ INSERT INTO studio_reports(skin,step,art,thumb)
+ SELECT skin,step,art,thumb FROM previews WHERE skin=NEW.id
+ ON CONFLICT(skin) DO UPDATE SET step=excluded.step,art=excluded.art,thumb=excluded.thumb;
+ END;
+CREATE TRIGGER IF NOT EXISTS drop_abandoned_report AFTER UPDATE OF state ON skins
+ WHEN NEW.state='canceled' OR (OLD.state IN ('failed','refunded') AND NEW.state='queued')
+ BEGIN DELETE FROM studio_reports WHERE skin=NEW.id; END;
 CREATE TRIGGER IF NOT EXISTS finish_preview AFTER UPDATE OF state ON skins
  WHEN NEW.state NOT IN ('working','queued')
  BEGIN DELETE FROM previews WHERE skin=NEW.id; END;

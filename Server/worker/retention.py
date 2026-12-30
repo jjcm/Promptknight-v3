@@ -142,7 +142,7 @@ def sculpts(job, cache):
         record = read(entry)
         ident = record["id"]
         require(re.fullmatch(r"[a-f0-9]{16}", ident) and record["name"] == job.name
-                and record["action"] == "prop" and record["host"] in ("sabin", "j@sabin"))
+                and record["action"] == "prop" and record["host"] in ("sabin", "j@sabin", "dedicated-rapid"))
         path = cache / ident
         # A previous pass can have finished removing the scratch copy.
         if not os.path.lexists(path):
@@ -269,3 +269,49 @@ def sweep(root, settings):
                 # another user's delivery or to clear their claim.
                 totals["deferred"] += 1
         return totals
+
+
+def inventory(jobs, *, titles=False):
+    """Report only the two retained histories. Never sweep or read user prompts."""
+    from datetime import datetime, timezone
+    kept, _ = plan(jobs)
+    result = {"ready": [], "failed": []}
+
+    def available(p):
+        try:
+            meta = p.lstat()
+            return stat.S_ISREG(meta.st_mode) and meta.st_size > 0 and p.resolve() == p
+        except FileNotFoundError:
+            return False
+
+    for job in kept:
+        tag = read(job / RECEIPT)
+        require(tag == describe(job))
+        t = tag["generated_ns"]
+        row = dict(completed=datetime.fromtimestamp(t / 1e9, timezone.utc).isoformat(),
+                   mesh=available(job / "Art" / "Local" / (job.name + ".glb")),
+                   bind=available(job / "Binds" / "Local" / job.name / "surface.npz"),
+                   films=0)
+        for role in (job.name, "eyes_" + job.name):
+            films = job / "runs" / role / "films"
+            if os.path.lexists(films):
+                folder(films)
+                row["films"] += sum(available(p) for p in films.glob("*.mp4"))
+        if titles:
+            title = read(job / "state.json").get("title")
+            if not title and available(job / "spec.json"):
+                title = read(job / "spec.json").get("name")
+            if isinstance(title, str):
+                row["title"] = "".join(c for c in title if c.isprintable())[:64]
+        result[tag["stage"]].append((t, job.name, row))
+
+    return {stage: [r for _, _, r in sorted(items, reverse=True)] for stage, items in result.items()}
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description="List retained skin sources without changing any files.")
+    parser.add_argument("--jobs", type=Path, default=Path.home() / "demoBuild/prompts-night/jobs")
+    parser.add_argument("--titles", action="store_true", help="Include skin names for local operator review")
+    args = parser.parse_args()
+    print(json.dumps(inventory(args.jobs.absolute(), titles=args.titles), indent=2))

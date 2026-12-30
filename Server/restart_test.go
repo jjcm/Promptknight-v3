@@ -102,3 +102,103 @@ func TestCancelDuringOutage(t *testing.T) {
 		t.Fatal("canceled request revived")
 	}
 }
+
+func TestPlannerOutagePreservesSkinAndReleasesLane(t *testing.T) {
+	for _, lane := range []string{"free", "rapid"} {
+		t.Run(lane, func(t *testing.T) {
+			a := testServer(t)
+			_, owner := a.account("Sun")
+			_, second := a.account("Cloud")
+			wk := a.cfg.FreeKey
+			first := a.call(200, owner, "skins", obj{"request": id(16), "reference": base64.StdEncoding.EncodeToString(reference())})["id"]
+			other := a.call(200, second, "skins", obj{"request": id(16), "prompt": "Red beetle"})["id"]
+			if lane == "rapid" {
+				wk = a.cfg.RapidKey
+				if _, err := a.db.Exec("UPDATE skins SET lane='rapid' WHERE id IN (?,?)", first, other); err != nil {
+					t.Fatal(err)
+				}
+			}
+			job := a.call(200, wk, "worker/claim", obj{})["job"].(obj)
+			ticket := obj{"id": first, "lease": job["lease"]}
+			a.call(200, wk, "worker/tick", obj{"id": first, "lease": job["lease"], "state": "working", "step": "repair", "progress": .86})
+			deferJob := obj{"id": first, "lease": job["lease"], "state": "deferred", "seconds": 601, "step": "repair"}
+			a.call(400, wk, "worker/tick", deferJob)
+			deferJob["seconds"] = 60
+			a.call(200, wk, "worker/tick", deferJob)
+			a.call(200, wk, "worker/tick", deferJob)
+			if a.call(200, wk, "worker/claim", ticket)["job"] != nil {
+				t.Fatal("Lost receipt allowed a new claim")
+			}
+			a.call(409, wk, "worker/tick", obj{"id": first, "lease": job["lease"], "state": "failed"})
+			next := a.call(200, wk, "worker/claim", obj{})["job"].(obj)
+			if next["id"] != other {
+				t.Fatal("Repair blocked FIFO")
+			}
+			a.call(200, wk, "worker/tick", obj{"id": other, "lease": next["lease"], "state": "failed"})
+			a.step.Add(59)
+			a.cleanup()
+			if a.call(200, wk, "worker/claim", obj{})["job"] != nil {
+				t.Fatal("Too early")
+			}
+			a.step.Add(1)
+			again := a.call(200, wk, "worker/claim", obj{})["job"].(obj)
+			if again["id"] != first || again["lease"] == job["lease"] || again["reference"] != job["reference"] {
+				t.Fatal("Repair lost work")
+			}
+			a.call(409, wk, "worker/tick", deferJob)
+			var ok bool
+			if err := a.db.QueryRow("SELECT state='working' AND progress=.86 AND finished=0 AND attempts=2 FROM skins WHERE id=?", first).Scan(&ok); err != nil || !ok {
+				t.Fatal("Repair settled or lost progress", err)
+			}
+		})
+	}
+}
+
+func TestOverdueEstimateRecoversWithoutLosingPosition(t *testing.T) {
+	a := testServer(t)
+	_, first := a.account("Spruce")
+	_, next := a.account("Birch")
+	for _, token := range []string{first, next} {
+		a.call(200, token, "skins", obj{"request": id(16), "prompt": "A silver pine cone"})
+	}
+	w := a.cfg.FreeKey
+	j := a.call(200, w, "worker/claim", obj{})["job"].(obj)
+	tick := func(seconds int) {
+		a.call(200, w, "worker/tick", obj{"id": j["id"], "lease": j["lease"], "progress": .22, "seconds": seconds, "state": "working"})
+	}
+	tick(30)
+	if a.estimate("free", 0).Delayed {
+		t.Fatal("a short estimate on time shouldn't be delayed")
+	}
+	if _, err := a.db.Exec("UPDATE skins SET began=? WHERE id=?", a.sec()-int64(a.cfg.DefaultSeconds)-301, j["id"]); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []int{0, 30} {
+		tick(s)
+		late := a.estimate("free", 0)
+		if !late.Online || !late.Delayed || late.Waiting != 2 || a.estimate("rapid", 0).Delayed {
+			t.Fatalf("wrong lane or queue state: %+v", late)
+		}
+		for i, token := range []string{first, next} {
+			row := a.skinList(token)[0].(obj)
+			if row["delayed"] != true || row["online"] != true || row["position"] != float64(i+1) {
+				t.Fatal("customer lost position or warning")
+			}
+		}
+		rows, err := a.adminQueue(t.Context(), map[string]timing{"free": late})
+		if err != nil || len(rows) != 2 || rows[0]["seconds"] != nil || rows[1]["seconds"] != nil {
+			t.Fatal("admin exposed overdue time", err)
+		}
+	}
+	a.step.Add(91)
+	if status := a.estimate("free", 0); status.Online || status.Delayed {
+		t.Fatal("offline is different from delayed")
+	}
+	tick(520)
+	for i, token := range []string{first, next} {
+		row := a.skinList(token)[0].(obj)
+		if row["delayed"] == true || row["seconds"] != float64(520+i*a.cfg.DefaultSeconds) || row["position"] != float64(i+1) {
+			t.Fatal("forecast failed to recover")
+		}
+	}
+}

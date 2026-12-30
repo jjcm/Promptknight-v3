@@ -50,7 +50,7 @@ func TestAdminAccess(t *testing.T) {
 	if a.web(t, "", "/admin", 303).Header().Get("Location") != "/login?next=admin" {
 		t.Fatal("admin login handoff")
 	}
-	for _, path := range []string{"/admin", "/v1/admin", "/v1/admin/portrait/1"} {
+	for _, path := range []string{"/admin", "/v1/admin", "/v1/admin/portrait/1", "/v1/admin/studio/1", "/v1/admin/studio/1/preview", "/v1/admin/studio/1/reel"} {
 		a.web(t, rival, path, 403)
 		a.web(t, game, path, 403)
 		if a.roundtrip("GET", path, web, nil, nil).Code != 403 {
@@ -201,5 +201,108 @@ func TestAdminMatchPrivacy(t *testing.T) {
 	}
 	if a.roundtrip(http.MethodPost, "/v1/admin", token, []byte("{}"), nil).Code < 400 {
 		t.Fatal("writeable admin")
+	}
+}
+
+func TestAdminFailureStages(t *testing.T) {
+	a := testServer(t)
+	owner, _ := a.account("Captain")
+	a.cfg.AdminUser = owner.ID
+	key, _ := a.issue(owner, "web")
+	player, _ := a.account("Scout")
+	request := "p" + id(16)
+	must := func(query string, args ...any) {
+		if _, err := a.db.Exec(query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(`INSERT INTO skins(id,uid,prompt,rig,lane,state,created,queued,expires,lease,progress,label)
+ VALUES(?,?,?,'auto','free','working',?,?,?,?,0.12,'Fitting')`, request, player.ID, "Paper glider", a.sec(), a.sec(), a.sec()+240, "privateLease")
+	var seq int
+	if err := a.db.QueryRow("SELECT seq FROM skins WHERE id=?", request).Scan(&seq); err != nil {
+		t.Fatal(err)
+	}
+	path := fmt.Sprintf("/v1/admin/studio/%d", seq)
+	must("INSERT INTO previews(skin,step,art,thumb) VALUES(?,?,?,?)", request, "rig", "bind", []byte("last fit"))
+	if rows := a.report(t, key, "view=failed")["rows"].([]any); len(rows) != 0 {
+		t.Fatal("reported working request")
+	}
+	note := studioReport{Step: "rig", Rig: "biped", Failure: "rig", Films: 0, Revision: 90, Meshes: 3, Checks: []string{"stretch", "stretch", "privateScript"}, Local: []string{"open_pose"}, Astra: []string{"privateScript", "cannot_repair"}}
+	if e := a.noteStudio(request, "free", "privateLease", a.sec(), note); e != nil {
+		t.Fatal(e)
+	}
+	if e := a.noteStudio(request, "free", "wrong", a.sec(), studioReport{Step: "ready"}); e != nil {
+		t.Fatal(e)
+	}
+	must("UPDATE skins SET state='failed',label='Skeleton fit failed' WHERE id=?", request)
+	if rows := a.report(t, key, "view=failed")["rows"].([]any); len(rows) != 1 || rows[0].(obj)["image"] != path+"/preview" {
+		t.Fatal(rows)
+	}
+	detail := a.web(t, key, path, 200).Body.String()
+	for _, v := range []string{request, "privateLease", "privateScript", "/jobs/"} {
+		if strings.Contains(detail, v) {
+			t.Fatal("unexpected field", v)
+		}
+	}
+	for _, v := range []string{`"step":"rig"`, `"checks":["stretch"]`, "cannot_repair", "open_pose"} {
+		if !strings.Contains(detail, v) {
+			t.Fatal("missing", v)
+		}
+	}
+	if a.web(t, key, path+"/preview", 200).Body.String() != "last fit" {
+		t.Fatal("lost thumbnail")
+	}
+	a.web(t, key, path+"/reel", 404)
+	must("UPDATE skins SET state='refunded' WHERE id=?", request)
+	if a.report(t, key, "view=failed&filter=refunded")["total"] != float64(1) {
+		t.Fatal("missing refund")
+	}
+	if a.report(t, key, "view=failed&filter=failed")["total"] != float64(0) {
+		t.Fatal("refund double counted")
+	}
+	must("UPDATE skins SET state='canceled' WHERE id=?", request)
+	a.web(t, key, path+"/preview", 404)
+	if a.report(t, key, "view=failed")["total"] != float64(0) {
+		t.Fatal("canceled request retained")
+	}
+}
+
+func TestAdminRepairCohort(t *testing.T) {
+	a := testServer(t)
+	owner, _ := a.account("Captain")
+	a.cfg.AdminUser = owner.ID
+	key, _ := a.issue(owner, "web")
+	add := func(state, report string) {
+		k := "p" + id(16)
+		_, err := a.db.Exec(`insert into skins(id,uid,prompt,rig,lane,state,created,finished)
+            values(?,?,'test','auto','free',?,?,?)`, k, owner.ID, state, a.sec(), a.sec())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = a.db.Exec("insert into studio_reports(skin,report) values(?,?)", k, report); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("ready", `{"revision":91}`)
+	add("ready", `{"revision":89,"local":["swing_arc"],"phase":"recovered"}`)
+	add("ready", `{"revision":90,"astra":["swing_side","swing_arc"],"phase":"recovered"}`)
+	add("refunded", `{"revision":91,"astra":["swing_side","cannot_repair"],"phase":"exhausted"}`)
+	add("failed", `{"revision":91,"policy":true,"phase":"exhausted","astra":["cannot_repair"]}`)
+	add("failed", `{"revision":89}`)
+	add("ready", `{"revision":87}`)
+	add("working", `{"revision":91,"phase":"assess"}`)
+	add("canceled", `{"revision":91}`)
+	p := a.report(t, key, "view=failed&filter=failed")["repairs"].(obj)
+	for label, want := range map[string]float64{"seen": 7, "eligible": 4, "local": 1, "handed": 2, "unresolved": 1} {
+		if p[label] != want {
+			t.Fatal(label, p)
+		}
+	}
+	for i := 0; i < 100; i++ {
+		add("ready", `{"revision":91}`)
+	}
+	p = a.report(t, key, "view=failed")["repairs"].(obj)
+	if p["eligible"] != float64(100) || p["unresolved"] != float64(0) {
+		t.Fatal(p)
 	}
 }

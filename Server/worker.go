@@ -31,6 +31,13 @@ func (s *server) worker(f workerAction) http.HandlerFunc {
 			problem(w, 403, "Worker authorization required.")
 			return
 		}
+		// The key authenticates the lane. A separate protocol marker keeps
+		// older, co-hosted workers from re-opening sales after a restart.
+		// They can finish existing receipts without advertising capacity.
+		if lane == "rapid" && !admittedRapid(r) {
+			f(w, r, lane)
+			return
+		}
 		if _, err := s.db.Exec("INSERT INTO workers(lane,seen) VALUES(?,?) ON CONFLICT(lane) DO UPDATE SET seen=excluded.seen", lane, s.sec()); err != nil {
 			internal(w, err)
 			return
@@ -58,6 +65,11 @@ func (s *server) canceledLease(w http.ResponseWriter, lane, key, secret string) 
 	return canceled
 }
 
+func admittedRapid(r *http.Request) bool {
+	role := r.Header.Get("X-PK-Worker")
+	return role == "dedicated-rapid" || role == "hybrid-rapid"
+}
+
 func (s *server) claim(w http.ResponseWriter, r *http.Request, lane string) {
 	var q struct{ ID, Lease string }
 	if !parse(w, r, &q, 512) {
@@ -71,6 +83,10 @@ func (s *server) claim(w http.ResponseWriter, r *http.Request, lane string) {
 	// A short reconnect keeps its lease. After an outage, rotate it on
 	// the oldest eligible request, even before periodic cleanup runs.
 	resuming := q.ID != "" && validID(q.Lease, 64)
+	if lane == "rapid" && !resuming && !admittedRapid(r) {
+		problem(w, http.StatusConflict, "An approved rapid studio is required.")
+		return
+	}
 	if resuming {
 		row = s.db.QueryRow(`UPDATE skins SET expires=? WHERE lane=? AND state='working'
    AND id=? AND lease=? AND expires>? RETURNING id,prompt,rig,reference`, now+180, lane, q.ID, hash(q.Lease), now)
@@ -92,10 +108,10 @@ func (s *server) claim(w http.ResponseWriter, r *http.Request, lane string) {
 		row = s.db.QueryRow(`UPDATE skins SET state='working',began=CASE WHEN began=0 THEN ? ELSE began END,
    lease=?,expires=?,touched=?,attempts=attempts+1,
    label=CASE WHEN attempts=0 THEN 'Preparing your character' ELSE 'Resuming your character' END
-   WHERE seq=(SELECT seq FROM skins WHERE lane=? AND state='queued' ORDER BY queued,seq LIMIT 1)
+   WHERE seq=(SELECT seq FROM skins WHERE lane=? AND state='queued' AND expires<=? ORDER BY queued,seq LIMIT 1)
    AND NOT EXISTS (SELECT 1 FROM skins WHERE lane=? AND state='working')
    AND (? OR (id=? AND lease=?))
-   RETURNING id,prompt,rig,reference`, now, hash(secret), now+180, now, lane, lane, !resuming, q.ID, hash(q.Lease))
+   RETURNING id,prompt,rig,reference`, now, hash(secret), now+180, now, lane, now, lane, !resuming, q.ID, hash(q.Lease))
 		e = row.Scan(&key, &prompt, &rig, &ref)
 	}
 	if errors.Is(e, sql.ErrNoRows) {
@@ -124,7 +140,7 @@ func (s *server) claim(w http.ResponseWriter, r *http.Request, lane string) {
 		internal(w, e)
 		return
 	}
-	ok(w, obj{"job": obj{"id": key, "prompt": prompt, "rig": rig, "reference": ref, "lease": secret, "lane": lane}, "poll": 12})
+	ok(w, obj{"job": obj{"id": key, "prompt": prompt, "rig": rig, "reference": ref, "lease": secret, "lane": lane}, "poll": 12, "studio": 1})
 }
 func cleanText(v string, n int) string {
 	v = strings.Join(strings.Fields(v), " ")
@@ -144,7 +160,7 @@ func failureLabel(lane, step string) string {
 	case "rig":
 		return "We couldn’t fit the skeleton. Try a pose with clear space between the limbs and body."
 	case "swing_arc":
-		return "We couldn’t track a full hammer swing in three takes. Your character’s skeleton passed."
+		return "We couldn’t track a full hammer swing after checking the alternate takes."
 	case "swing":
 		return "We couldn’t fit the hammer swing to this character. A pose with more space around the tool may help."
 	case "eyes":
@@ -152,7 +168,7 @@ func failureLabel(lane, step string) string {
 	case "concept":
 		return "We couldn’t use this design. Try describing an original, fully clothed character."
 	case "motion":
-		return "The animation didn’t pass the motion check. Try a simpler silhouette."
+		return "The animation still missed a movement check after automatic repairs."
 	case "size":
 		return "The skin was too large for multiplayer. Try fewer accessories."
 	}
@@ -164,8 +180,9 @@ func (s *server) heartbeat(w http.ResponseWriter, r *http.Request, lane string) 
 		ID, Lease, State, Title, Message, Step string
 		Progress                               float64
 		Seconds                                int
+		Studio                                 *studioReport
 	}
-	if !parse(w, r, &q, 2048) {
+	if !parse(w, r, &q, 4096) {
 		return
 	}
 	if !validID(q.Lease, 64) || q.Seconds < 0 || q.Seconds > 86400 || math.IsNaN(q.Progress) || q.Progress < 0 || q.Progress > 1 {
@@ -174,12 +191,29 @@ func (s *server) heartbeat(w http.ResponseWriter, r *http.Request, lane string) 
 	}
 	now := s.sec()
 	secret := hash(q.Lease)
+	if q.Studio != nil && (q.State == "working" || q.State == "failed" || q.State == "ready") {
+		if err := s.noteStudio(q.ID, lane, secret, now, *q.Studio); err != nil {
+			internal(w, err)
+			return
+		}
+	}
 	var result sql.Result
 	var e error
 	switch q.State {
 	case "working":
 		result, e = s.db.Exec(`UPDATE skins SET progress=max(progress,?),remaining=?,label=?,touched=?,expires=?
    WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>?`, q.Progress, q.Seconds, cleanText(q.Message, 155), now, now+180, q.ID, lane, secret, now)
+	case "deferred":
+		// Azure outages are infrastructure delays. Keep the original
+		// priority, private inputs, progress and payment while letting the
+		// next eligible skin work. A stale lease cannot postpone another.
+		if q.Step != "repair" || q.Seconds < 1 || q.Seconds > 600 {
+			bad(w, "Invalid repair delay.")
+			return
+		}
+		result, e = s.db.Exec(`UPDATE skins SET state='queued',expires=?,remaining=0,touched=?,label='Waiting for automatic repairs'
+          WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>?`,
+			now+int64(q.Seconds), now, q.ID, lane, secret, now)
 	case "ready":
 		title := cleanText(q.Title, 32)
 		if title == "" {
@@ -205,7 +239,11 @@ func (s *server) heartbeat(w http.ResponseWriter, r *http.Request, lane string) 
 			return
 		}
 		var saved string
-		if s.db.QueryRow("SELECT state FROM skins WHERE id=? AND lane=? AND lease=?", q.ID, lane, secret).Scan(&saved) != nil || saved != q.State || q.State == "working" {
+		target := q.State
+		if target == "deferred" {
+			target = "queued"
+		}
+		if s.db.QueryRow("SELECT state FROM skins WHERE id=? AND lane=? AND lease=?", q.ID, lane, secret).Scan(&saved) != nil || saved != target || q.State == "working" {
 			problem(w, 409, "Inactive lease or incomplete uploads.")
 			return
 		}
@@ -253,7 +291,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, lane string) {
 		cap = 44 << 20
 	} else if kind == "concept" || kind == "bind" {
 		cap = 12 << 20
-	} else if kind != "portrait" {
+	} else if kind != "portrait" && kind != "reel" {
 		bad(w, "Invalid asset.")
 		return
 	}
@@ -269,6 +307,10 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, lane string) {
 	raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, cap))
 	if e != nil {
 		bad(w, "Oversized asset.")
+		return
+	}
+	if kind == "reel" {
+		s.storeReel(w, r, lane, key, secret, raw)
 		return
 	}
 	suffix := ".png"

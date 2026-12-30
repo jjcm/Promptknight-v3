@@ -60,8 +60,9 @@ func (s *server) adminRoutes(m *http.ServeMux) {
 		http.ServeFile(w, r, filepath.Join(s.cfg.Web, "admin.html"))
 	}))
 	m.HandleFunc("GET /v1/admin", s.adminOnly(false, s.adminView))
-	// Only the final game portrait is available here. Private uploads, source
-	// frames, player session data and model downloads are never exposed.
+	m.HandleFunc("GET /v1/admin/studio/{seq}", s.adminOnly(false, s.adminStudio))
+	m.HandleFunc("GET /v1/admin/studio/{seq}/{art}", s.adminOnly(false, s.adminArt))
+	// Only derived artwork is available. Never expose uploads or source files.
 	m.HandleFunc("GET /v1/admin/portrait/{seq}", s.adminOnly(false, func(w http.ResponseWriter, r *http.Request) {
 		n, err := strconv.ParseInt(r.PathValue("seq"), 10, 64)
 		var image string
@@ -163,14 +164,14 @@ func (s *server) adminView(w http.ResponseWriter, r *http.Request) {
 		view = "players"
 	}
 	filter := query.Get("filter")
-	if err != nil || page < 1 || page > 1000000 || len(q) > 200 || !slices.Contains([]string{"players", "games", "skins", "queue"}, view) {
+	if err != nil || page < 1 || page > 1000000 || len(q) > 200 || !slices.Contains([]string{"players", "games", "skins", "queue", "failed"}, view) {
 		bad(w, "Unknown admin view.")
 		return
 	}
 	now := s.sec()
 	live := s.lobby.adminLive(now)
-	var players, ready, requests int
-	if err = s.db.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM skins WHERE state='ready'), (SELECT count(*) FROM skins)").Scan(&players, &ready, &requests); err != nil {
+	var players, ready, requests, failed int
+	if err = s.db.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM skins WHERE state='ready'), (SELECT count(*) FROM skins), (SELECT count(*) FROM skins WHERE state IN ('failed','refunded'))").Scan(&players, &ready, &requests, &failed); err != nil {
 		internal(w, err)
 		return
 	}
@@ -179,11 +180,23 @@ func (s *server) adminView(w http.ResponseWriter, r *http.Request) {
 		internal(w, err)
 		return
 	}
-	stats := obj{"players": players, "online": len(live.online), "games": len(live.games), "connected": live.connected, "ready": ready, "requests": requests, "originals": len(stock), "queue": jobs, "running": running}
+	stats := obj{"players": players, "online": len(live.online), "games": len(live.games), "connected": live.connected, "ready": ready, "requests": requests, "originals": len(stock), "queue": jobs, "running": running, "failed": failed}
 	data := obj{"asOf": now, "stats": stats, "view": view, "size": adminSize, "admin": s.session(r).Name}
 	switch view {
 	case "players":
 		err = s.adminPlayers(ctx, live, q, filter, page, data)
+	case "failed":
+		if filter != "" && filter != "failed" && filter != "refunded" {
+			bad(w, "Unknown status.")
+			return
+		}
+		if filter == "" {
+			filter = "failures"
+		}
+		data["repairs"], err = s.adminRepairs(ctx)
+		if err == nil {
+			err = s.adminSkins(ctx, q, filter, page, query.Get("creator") == "1", data)
+		}
 	case "skins":
 		err = s.adminSkins(ctx, q, filter, page, query.Get("creator") == "1", data)
 	case "games":
@@ -210,7 +223,7 @@ func (s *server) adminView(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) adminQueue(ctx context.Context, lanes map[string]timing) ([]obj, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT u.username,k.lane,k.state,k.queued,k.began,k.title,k.prompt,k.progress,k.label,k.attempts
+	rows, err := s.db.QueryContext(ctx, `SELECT k.seq,u.username,k.lane,k.state,k.queued,k.began,k.title,k.prompt,k.progress,k.label,k.attempts
         FROM skins k JOIN users u ON u.id=k.uid WHERE k.state IN ('queued','working')
         ORDER BY k.lane,k.state='working' DESC,k.queued,k.seq`)
 	if err != nil {
@@ -221,13 +234,13 @@ func (s *server) adminQueue(ctx context.Context, lanes map[string]timing) ([]obj
 	positions := map[string]int{}
 	for rows.Next() {
 		var name, lane, state, title, prompt, label string
-		var queued, began, attempt int64
+		var queued, began, attempt, seq int64
 		var progress float64
-		if err := rows.Scan(&name, &lane, &state, &queued, &began, &title, &prompt, &progress, &label, &attempt); err != nil {
+		if err := rows.Scan(&seq, &name, &lane, &state, &queued, &began, &title, &prompt, &progress, &label, &attempt); err != nil {
 			return nil, err
 		}
 		positions[lane]++
-		out = append(out, obj{"name": name, "lane": lane, "state": state, "queued": queued, "began": began, "title": title, "description": prompt,
+		out = append(out, obj{"seq": seq, "name": name, "lane": lane, "state": state, "queued": queued, "began": began, "title": title, "description": prompt,
 			"progress": progress, "stage": label, "attempts": attempt, "position": positions[lane]})
 	}
 	if err := rows.Err(); err != nil {
@@ -235,7 +248,7 @@ func (s *server) adminQueue(ctx context.Context, lanes map[string]timing) ([]obj
 	}
 	for lane, t := range lanes {
 		for _, entry := range out {
-			if entry["lane"] == lane && t.Online {
+			if entry["lane"] == lane && t.Online && !t.Delayed {
 				entry["seconds"] = max(0, t.Seconds-t.Typical*int64(t.Waiting-entry["position"].(int)+1))
 			}
 		}
@@ -343,10 +356,10 @@ func (s *server) adminSkins(ctx context.Context, q, filter string, page int, byC
 	if filter != "" && filter != "generated" && filter != "original" {
 		state = filter
 	}
-	from := ` FROM skins k JOIN users u ON u.id=k.uid WHERE (?='requests' OR k.state=?
+	from := ` FROM skins k JOIN users u ON u.id=k.uid WHERE (?='requests' OR k.state=? OR (?='failures' AND k.state IN ('failed','refunded'))
         OR (? IN ('trial','blended','kept') AND k.state='ready' AND k.ownership=?))
         AND (?='' OR instr(lower(u.username),?) OR instr(lower(k.title),?) OR instr(lower(k.prompt),?))`
-	params := []any{state, state, state, state, q, q, q, q}
+	params := []any{state, state, state, state, state, q, q, q, q}
 	if byCreator {
 		from += " AND lower(u.username)=?"
 		params = append(params, q)
@@ -358,7 +371,8 @@ func (s *server) adminSkins(ctx context.Context, q, filter string, page int, byC
 			return err
 		}
 		qry := `SELECT k.seq,u.username,k.title,k.prompt,k.state,k.lane,k.created,k.finished,k.ownership,k.label,
-            length(k.portrait)=64` + from + " ORDER BY k.seq DESC LIMIT ? OFFSET ?"
+            length(k.portrait)=64, EXISTS(SELECT 1 FROM studio_reports d WHERE d.skin=k.id AND length(d.thumb)>0)
+            OR EXISTS (SELECT 1 FROM previews p WHERE p.skin=k.id AND length(p.thumb)>0)` + from + " ORDER BY k.seq DESC LIMIT ? OFFSET ?"
 		rows, err := s.db.QueryContext(ctx, qry, append(params, adminSize, start)...)
 		if err != nil {
 			return err
@@ -367,11 +381,11 @@ func (s *server) adminSkins(ctx context.Context, q, filter string, page int, byC
 		for rows.Next() {
 			var name, title, prompt, status, lane, owned, label string
 			var seq, created, finished int64
-			var hasArt bool
-			if err = rows.Scan(&seq, &name, &title, &prompt, &status, &lane, &created, &finished, &owned, &label, &hasArt); err != nil {
+			var hasArt, draft bool
+			if err = rows.Scan(&seq, &name, &title, &prompt, &status, &lane, &created, &finished, &owned, &label, &hasArt, &draft); err != nil {
 				return err
 			}
-			entry := obj{"name": name, "title": title, "description": prompt, "state": status, "lane": lane, "created": created, "finished": finished}
+			entry := obj{"seq": seq, "name": name, "title": title, "description": prompt, "state": status, "lane": lane, "created": created, "finished": finished}
 			if status == "ready" {
 				entry["ownership"] = owned
 				if hasArt {
@@ -379,6 +393,9 @@ func (s *server) adminSkins(ctx context.Context, q, filter string, page int, byC
 				}
 			} else {
 				entry["stage"] = label
+				if draft {
+					entry["image"] = "/v1/admin/studio/" + strconv.FormatInt(seq, 10) + "/preview"
+				}
 			}
 			entries = append(entries, entry)
 		}

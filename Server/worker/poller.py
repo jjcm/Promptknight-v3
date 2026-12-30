@@ -7,6 +7,7 @@ import requests
 # The service starts with python -I. Import the checked sibling only.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import retention
+from studio_receipt import CLIPS,studio_report
 
 ROOT=Path.home()/"demoBuild/prompts-night"
 SETTINGS=Path.home()/".config/promptknight"
@@ -14,6 +15,42 @@ KEY=re.compile("p[0-9a-f]{32}")
 LANES=("free","rapid")
 # Leave room above Forge's 22 GiB safety floor for both lanes' intermediate files.
 ADMISSION_SPACE=25<<30
+
+def delay(info):
+    until=info.get('retry_at')
+    if info.get('stage')!='repair' or type(until) is not int:return 0
+    return min(600,max(0,until-int(time.time())))
+
+
+def reviewed(work,info):
+    # Older active jobs stay pinned to their version during upgrades.
+    # A current worker may publish failure only with the corresponding
+    # terminal agent decision, bound to this job and generation revision.
+    rev=info.get('revision')
+    if type(rev) is int and rev<89:return True
+    proof=info.get('intervention')
+    if not isinstance(proof,dict) or proof.get('phase')!='exhausted' or proof.get('model')!='gpt-6.3-astra':
+        return False
+    log=read(work/'interventions.json')
+    calls=log.get('calls',[])
+    return (log.get('phase')=='exhausted' and log.get('revision')==rev and log.get('id')==work.name
+            and bool(calls) and calls[-1].get('operation')=='cannot_repair' and calls[-1].get('actor')=='astra'
+            and proof.get('operations')==[x['operation'] for x in calls if x['actor']=='astra'])
+
+
+def fitted_take(work,script):
+    """The worker never loads mesh code in its own process or exports raw tracks."""
+    if not script.is_file() or script.is_symlink() or not (work/'runs').is_dir():return
+    python=Path.home()/'code/TRELLIS.2/.venv/bin/python'
+    env=dict(HOME=str(Path.home()),PATH='/usr/bin:/bin',CUDA_VISIBLE_DEVICES='-1',
+             OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
+    result=subprocess.run([python,'-IB',script],env=env,cwd=work,stdin=subprocess.DEVNULL,
+            timeout=28,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=False)
+    if result.returncode:return
+    label,_,data=result.stdout.partition(b'\n')
+    if label in [v.encode() for v in CLIPS] and data.startswith(b'\xff\xd8') and len(data)<=2<<20:
+        return label.decode(),data
+
 
 class LeaseExpired(Exception):
     pass
@@ -64,6 +101,13 @@ class Worker:
         self.http.headers.update(Authorization='Bearer '+info['key'])
         self.journal=SETTINGS/(lane+"-claim.json")
         self.release=info["release"]
+        self.studio=False
+        self.dedicated=lane=="rapid" and info.get("role")=="dedicated-rapid"
+        self.hybrid=lane=="rapid" and info.get("role")=="hybrid-rapid"
+        if self.dedicated and not self.free_host():
+            self.http.headers["X-PK-Worker"]="dedicated-rapid"
+        if self.hybrid and self.free_host() and (ROOT/self.release/'Tools/Forge/fal_sketch.py').is_file():
+            self.http.headers["X-PK-Worker"]="hybrid-rapid"
         self.origin="https://promptknight.fun/v1/worker/"
         self.child=None
         self.stopping=threading.Event()
@@ -100,7 +144,7 @@ class Worker:
     def call(self,action,**kw):
         method="PUT" if "data" in kw else "POST"
         # A transient preview must leave plenty of room for lease renewal.
-        timeout=(3,12) if action.endswith(("/concept","/bind")) else (8,65)
+        timeout=(3,12) if action.endswith(("/concept","/bind","/reel")) else (8,65)
         r=self.http.request(method,self.origin+action,allow_redirects=False,timeout=timeout,**kw)
         if r.status_code==409:
             # Never stop a process for a generic conflict or transport error.
@@ -157,16 +201,21 @@ class Worker:
             # A render can finish between the outer status read and the
             # lock acquisition. Never restart an already exported package.
             state=work/"state.json"
-            if state.is_file() and read(state)["stage"] in ("ready","failed","canceled"):return
+            if state.is_file():
+                info=read(state)
+                if info["stage"] in ("ready","failed","canceled") or delay(info):return
             if self.stopping.is_set() or not self.room():return
             env=dict(os.environ)
             for key in ('NIGHT_CAMERA_LOCAL_STUDY','NIGHT_CAMERA_STATIONS','NIGHT_IMPORTED_PLATES','FAL_KEY',
-                        'NIGHT_FREE_WORKER','NIGHT_RAPID','NIGHT_FAL_OPERATOR','PYTHONPATH'):
+                        'NIGHT_FREE_WORKER','NIGHT_RAPID','NIGHT_FAL_OPERATOR','NIGHT_SHARED_GPU','PYTHONPATH',
+                        'NIGHT_RECUT_TRACKS','NIGHT_RECUT_PROFILE','NIGHT_FIT_VIEW','NIGHT_REPACK'):
                 env.pop(key,None)
             # Only after all recordings and detections are sealed can another
             # lane use the GPU while this job checks and packs its CPU output.
             env['NIGHT_CPU_FINISH']='1'
-            if self.lane=='rapid':env.update(NIGHT_RAPID='1',NIGHT_FAL_OPERATOR='worker')
+            if self.lane=='rapid':
+                env.update(NIGHT_RAPID='1',NIGHT_FAL_OPERATOR='worker')
+                if self.hybrid:env['NIGHT_SHARED_GPU']='1'
             else:env.update(NIGHT_FREE_WORKER='1')
             command=[sys.executable,"-I","-B","-u",entry,str(lock.fileno())]
             # Neither lane belongs to the service cgroup. The unit name is
@@ -215,6 +264,20 @@ class Worker:
             if self.stopping.is_set():return
             info=read(state) if state.is_file() else dict(stage="queue")
             stage=info["stage"]
+            if self.studio:
+                lease['studio']=studio_report(work,info)
+                if stage in ("ready","failed"):
+                    # The ordinary delivery path always wins over diagnostics.
+                    try:
+                        if stage=="failed":self.send_preview(job,work,info,preview)
+                        take=fitted_take(work,ROOT/self.release/"Tools/Forge/admin_motion.py")
+                        if take:
+                            clip,data=take
+                            self.call("store/"+job["id"]+"/reel",data=data,
+                                      headers={"X-PK-Lease":job["lease"],"X-PK-Clip":clip})
+                    except (Canceled,LeaseExpired):raise
+                    except (OSError,ValueError,RuntimeError,subprocess.SubprocessError,requests.RequestException):
+                        print("Optional studio preview unavailable",flush=True)
             if stage=="ready":
                 for kind,prop in (("portrait","portrait"),("skin","result")):
                     if self.stopping.is_set():return
@@ -222,6 +285,7 @@ class Worker:
                 self.call("tick",json=dict(**lease,state="ready",title=info["title"],progress=1))
                 break
             if stage=="failed":
+                if not reviewed(work,info):raise Paused("Waiting for repair receipt")
                 report=dict(**lease,state="failed")
                 code=info.get("failure")
                 if code in ("rig","swing","swing_arc","eyes","concept","motion","size"):
@@ -239,6 +303,12 @@ class Worker:
                     # releases its lock. An absent process alone is never
                     # evidence of a bad prompt or a reason for a refund.
                     if state.exists() and read(state)["stage"] in ("ready","failed"):continue
+                    if (seconds:=delay(read(state) if state.is_file() else {})):
+                        # Release only after the worker exits and the server
+                        # confirms a pause. Do not mark this render settled.
+                        self.call("tick",json=dict(**lease,state="deferred",step="repair",seconds=seconds))
+                        self.journal.unlink(missing_ok=True)
+                        return
                     if self.room():raise Paused("Resume interrupted production")
                     waiting=True
             if waiting:
@@ -251,7 +321,7 @@ class Worker:
             seconds=info.get("seconds",0)
             if state.exists() and seconds:seconds=max(30,int(seconds-(time.time()-state.stat().st_mtime)))
             self.call("tick",json=dict(**lease,state="working",progress=min(.999,max(0,info.get("fraction",0))),
-                      seconds=int(seconds),step=stage,message=info.get("message","Waiting for Sabin")[:150]))
+                      seconds=int(seconds),step=stage,message=info.get("message","Preparing the rapid studio" if self.lane=="rapid" else "Waiting for Sabin")[:150]))
             if time.monotonic()>=retry_after and not self.stopping.is_set():
                 try:
                     preview=self.send_preview(job,work,info,preview)
@@ -308,6 +378,10 @@ class Worker:
         print("free cancellation confirmed",flush=True)
         self.trim(now=True)
 
+    @staticmethod
+    def free_host():
+        return any((SETTINGS/name).exists() for name in ("free.json","free-claim.json"))
+
     def cycle(self):
         try:
             return self.claim()
@@ -318,10 +392,19 @@ class Worker:
     def claim(self):
         if self.stopping.is_set():return 0
         body=read(self.journal) if self.journal.is_file() else {}
+        # A legacy worker may finish its existing lease. It must never
+        # advertise fresh capacity, including after a restart or upgrade.
+        if self.lane=="rapid" and not ((self.dedicated and not self.free_host()) or (self.hybrid and self.free_host())):
+            self.http.headers.pop("X-PK-Worker",None)
+        if self.lane=="rapid" and not body and "X-PK-Worker" not in self.http.headers:
+            print("Rapid admission disabled on this host",flush=True)
+            self.stopping.set()
+            return 0
         # A new lease starts a delivery clock. Leave queued requests on the
         # server in FIFO order until the studio can safely accept more work.
         if not body and not self.room():return 15
         record=self.call("claim",json=body)
+        self.studio=record.get("studio")==1
         if record["job"]:
             self.process(record["job"])
             return 0

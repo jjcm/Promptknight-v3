@@ -12,6 +12,7 @@ type contact struct {
 	player
 	Relation string `json:"relation"`
 	Online   bool   `json:"online"`
+	Invited  bool   `json:"invited,omitempty"`
 }
 
 func (s *server) lookup(name string) (p player) {
@@ -75,7 +76,9 @@ func (s *server) friendAction(w http.ResponseWriter, r *http.Request, p player) 
 	case "accept":
 		res, e = s.db.Exec("UPDATE friends SET accepted=1 WHERE a=? AND b=? AND sender=? AND accepted=0", a, b, target.ID)
 	case "remove", "decline":
-		res, e = s.db.Exec("DELETE FROM friends WHERE a=? AND b=?", a, b)
+		// A pending request can be accepted between the last refresh and
+		// clicking Cancel. Never remove an established friend on that click.
+		res, e = s.db.Exec("DELETE FROM friends WHERE a=? AND b=? AND accepted=?", a, b, q.Action == "remove")
 	default:
 		bad(w, "Unknown friend action.")
 		return
@@ -110,7 +113,12 @@ func (s *server) socialState(w http.ResponseWriter, r *http.Request, p player) {
 		return
 	}
 	s.lobby.observe(p, r)
-	result := s.lobby.snapshot(p, list, r.URL.Query().Get("game") == "1", r.URL.Query().Get("launch"))
+	query := r.URL.Query()
+	knownMatch := ""
+	if r.Method == http.MethodGet {
+		knownMatch = r.Header.Get("X-PK-Known-Match")
+	}
+	result := s.lobby.snapshot(p, list, query.Get("game") == "1", query.Get("launch"), knownMatch)
 	// Enrich only this snapshot, after releasing the lobby mutex. Never
 	// copy a prompt, source photo, proof, ownership or lease into previews.
 	if party, ok := result["party"].([]member); ok && len(party) > 1 {
@@ -123,7 +131,7 @@ func (s *server) socialState(w http.ResponseWriter, r *http.Request, p player) {
 				row.Skin = ""
 				continue
 			}
-			if r.URL.Query().Get("history") == "1" {
+			if query.Get("history") == "1" {
 				if err := s.db.QueryRow("SELECT count(*) FROM rounds WHERE uid=? AND skin=? AND rank=1", row.ID, row.Skin).Scan(&row.Crowns); err != nil {
 					internal(w, err)
 					return
@@ -139,9 +147,11 @@ func (s *server) socialState(w http.ResponseWriter, r *http.Request, p player) {
 		}
 	}
 	if m, present := result["match"].(obj); present {
-		if err := s.describeSeats(m["id"].(string), m["seats"].([]seat), r.URL.Query().Get("history") == "1"); err != nil {
-			internal(w, err)
-			return
+		if seats, ok := m["seats"].([]seat); ok {
+			if err := s.describeSeats(m["id"].(string), seats, query.Get("history") == "1"); err != nil {
+				internal(w, err)
+				return
+			}
 		}
 	}
 	ok(w, result)
@@ -189,7 +199,7 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 	// A user can still manage a party or leave a lobby on an older build.
 	joining := q.Action == "queue" || (q.Action == "ready" && q.Ready)
 	wire := r.URL.Query().Get("wire")
-	if joining && wire != "2" && wire != "3" && wire != "4" && wire != "5" && wire != "6" && wire != fullWire {
+	if joining && wire != "2" && wire != "3" && wire != "4" && wire != "5" && wire != "6" && wire != previousFullWire && wire != fullWire {
 		problem(w, http.StatusConflict, "Update PromptKnight at promptknight.fun before joining a match.")
 		return
 	}

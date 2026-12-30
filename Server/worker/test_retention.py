@@ -144,6 +144,28 @@ class Retention(unittest.TestCase):
         r.clean_one(failure, r.describe(failure), self.settings, self.cache)
         self.assertEqual(r.plan(self.jobs), (set(self.last), {}))
 
+    def test_read_only_inventory_shows_partial_failures_separately(self):
+        f = self.add(5, "failed")
+        self.add(6, "canceled")
+        self.add(7, "failed", delivered=False)
+        r.write(f / "spec.json", {"name": "Tide Bell", "original": "private description"})
+        for role in (f.name, "eyes_" + f.name):
+            d = f / "runs" / role / "films"
+            d.mkdir(parents=True)
+            (d / "filmed.mp4").write_bytes(b"tracked")
+            (d / "empty.mp4").touch()
+        before = set(self.jobs.rglob("*"))
+        public = r.inventory(self.jobs)
+        self.assertEqual(len(public["ready"]), 3)
+        self.assertEqual(len(public["failed"]), 1)
+        self.assertNotIn("Tide Bell", str(public))
+        private = r.inventory(self.jobs, titles=True)
+        self.assertEqual(private["failed"][0]["title"], "Tide Bell")
+        self.assertEqual(private["failed"][0]["films"], 2)
+        self.assertNotIn("private description", str(private))
+        self.assertNotIn(f.name, str(private))
+        self.assertEqual(before, set(self.jobs.rglob("*")))
+
     def test_active_failure_is_not_retired_while_either_lane_has_a_claim(self):
         failed = self.add(5, "failed")
         held = [self.add(i, "failed") for i in (6, 7, 8)]

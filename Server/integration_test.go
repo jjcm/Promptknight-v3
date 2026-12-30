@@ -76,6 +76,9 @@ func (a *testAPI) roundtrip(method, path, token string, body []byte, headers map
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)
 	}
+	if token == a.cfg.RapidKey {
+		r.Header.Set("X-PK-Worker", "dedicated-rapid")
+	}
 	r.Header.Set("Content-Type", "application/json")
 	for k, v := range headers {
 		r.Header.Set(k, v)
@@ -684,7 +687,7 @@ func TestMismatchedClientCannotEnterQueue(t *testing.T) {
 	a := testServer(t)
 	_, key := a.account("Updating")
 	skin := a.drawKey(key)
-	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=8"} {
+	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=9"} {
 		for _, action := range []string{"ready", "queue"} {
 			a.call(409, key, path, obj{"action": action, "ready": true, "skin": skin})
 		}
@@ -748,5 +751,28 @@ func TestIsolatedRehearsal(t *testing.T) {
 		if len(m["seats"].([]any)) != 1 {
 			t.Fatal("isolated matches mixed")
 		}
+	}
+}
+
+func TestSharedRapidWorkerCannotReopenSales(t *testing.T) {
+	a := testServer(t)
+	for _, role := range []string{"", "free", "rapid"} {
+		res := a.roundtrip("POST", "/v1/worker/claim", a.cfg.RapidKey, []byte("{}"), map[string]string{"X-PK-Worker": role})
+		if res.Code != 409 || a.estimate("rapid", 0).Online {
+			t.Fatal("legacy worker advertised capacity or claimed a new job", role)
+		}
+	}
+	a.call(200, a.cfg.FreeKey, "worker/claim", obj{})
+	if !a.estimate("free", 0).Online || a.estimate("rapid", 0).Online {
+		t.Fatal("free worker influenced rapid availability")
+	}
+	a.call(200, a.cfg.RapidKey, "worker/claim", obj{})
+	if !a.estimate("rapid", 0).Online {
+		t.Fatal("missing dedicated heartbeat")
+	}
+	a.step.Add(91)
+	a.roundtrip("POST", "/v1/worker/claim", a.cfg.RapidKey, []byte("{}"), map[string]string{"X-PK-Worker": ""})
+	if a.estimate("rapid", 0).Online {
+		t.Fatal("legacy heartbeat kept the dedicated lane online")
 	}
 }

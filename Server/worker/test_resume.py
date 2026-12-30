@@ -25,7 +25,7 @@ class RestartTest(unittest.TestCase):
         paths=patch.multiple(poller,ROOT=self.root,SETTINGS=self.root)
         paths.start()
         self.addCleanup(paths.stop)
-        self.cfg=dict(key="unused",release="forge-"+"7"*20+"-cold")
+        self.cfg=dict(key="unused",role="dedicated-rapid",release="forge-"+"7"*20+"-cold")
         self.entry=self.root/self.cfg["release"]/"Tools/Forge/produce.py"
         self.entry.parent.mkdir(parents=True)
         self.entry.touch()
@@ -37,6 +37,40 @@ class RestartTest(unittest.TestCase):
         self.space=space.start()
         self.space.return_value.free=poller.ADMISSION_SPACE
         self.addCleanup(space.stop)
+
+    def test_hybrid_requires_explicit_role_and_hosted_artist(self):
+        info=dict(self.cfg,role='hybrid-rapid')
+        self.assertNotIn("X-PK-Worker",poller.Worker("rapid",info).http.headers)
+        (self.root/"free.json").touch()
+        self.assertNotIn("X-PK-Worker",poller.Worker("rapid",info).http.headers)
+        self.entry.with_name("fal_sketch.py").touch()
+        self.assertEqual(poller.Worker("rapid",info).http.headers['X-PK-Worker'],'hybrid-rapid')
+        self.assertNotIn('X-PK-Worker',poller.Worker("free",info).http.headers)
+
+    def test_only_dedicated_worker_advertises_rapid(self):
+        self.assertNotIn("X-PK-Worker",self.w.http.headers)
+        fresh=poller.Worker("rapid",self.cfg)
+        self.assertEqual(fresh.http.headers["X-PK-Worker"],"dedicated-rapid")
+        (self.root/"free-claim.json").touch()
+        with patch.object(fresh,"call") as claim:
+            fresh.cycle()
+            claim.assert_not_called()
+        self.assertNotIn("X-PK-Worker",fresh.http.headers)
+        self.assertNotIn("X-PK-Worker",poller.Worker("rapid",self.cfg).http.headers)
+
+    def test_never_advertise_rapid_from_free_host(self):
+        for role,other in (("",False),("dedicated-rapid",True)):
+            w=poller.Worker("rapid",dict(self.cfg,role=role))
+            if other:(self.root/"free.json").touch()
+            with patch.object(w,"call",return_value=dict(job=None,poll=12)) as call:
+                # A held lease may be reconciled even while draining.
+                poller.safe_json(w.journal,self.ticket)
+                self.assertEqual(w.cycle(),0)
+                call.assert_called_once_with("claim",json=self.ticket)
+                self.assertFalse(w.stopping.is_set())
+                self.assertEqual(w.cycle(),0)
+                self.assertTrue(w.stopping.is_set())
+                self.assertEqual(call.call_count,1)
 
     def test_queue_keeps_position_until_there_is_room(self):
         for lane in poller.LANES:
@@ -173,18 +207,68 @@ class RestartTest(unittest.TestCase):
         self.assertEqual(after.cycle(),0)
         self.assertFalse(ref.exists() or self.w.journal.exists())
 
+    def test_studio_fields_never_contain_logs_or_paths(self):
+        work=self.work
+        work.mkdir()
+        info=dict(stage="failed",revision=90,failed_step="rig",failure="rig",rig="biped",attempt=4,planned=44,
+                  tracked=-1,message="a secret",fit_diagnostics=[dict(issues=["stretch","a secret"])],
+                  intervention=dict(phase='exhausted',local=["open_pose","a secret"],
+                                    operations=["retry_saved","cannot_repair","a secret"]))
+        note=poller.studio_report(work,info)
+        self.assertEqual(note,dict(step="rig",revision=90,failure="rig",rig="biped",meshes=4,
+                                    planned=44,checks=["stretch"],phase="exhausted",local=["open_pose"],
+                                    astra=["retry_saved","cannot_repair"]))
+        poller.safe_json(work/'interventions.json',dict(reports=[dict(checks=["endpoint","file:///external"])]))
+        self.assertEqual(poller.studio_report(work,info)["checks"],["endpoint"])
+
+    def test_optional_motion_error_cannot_block_settlement(self):
+        self.w.studio=True
+        self.work.mkdir()
+        poller.safe_json(self.work/'state.json',dict(stage='failed',failure='motion',
+                   failed_step='track',revision=87,films=12,tracked=11))
+        with patch.object(self.w,"call") as call,patch.object(poller,"fitted_take",side_effect=subprocess.TimeoutExpired('renderer',28)):
+            self.w.process(self.request)
+            call.assert_called_once_with("tick",json=dict(**self.ticket,state="failed",step="motion",
+                    studio=dict(step="track",revision=87,failure="motion",films=12,tracked=11)))
+        self.assertFalse(self.w.journal.exists())
+
     def test_failed_job_only_sends_safe_category(self):
         with patch.object(self.w,"start"):self.w.submit(self.request)
-        poller.safe_json(self.work/"state.json",dict(stage="failed",failure="swing",
+        poller.safe_json(self.work/"state.json",dict(stage="failed",revision=88,failure="swing",
                          message="private exception",failed_step="track"))
         with patch.object(self.w,"call") as call:
             self.w.process(self.request)
             call.assert_called_once_with("tick",json=dict(**self.ticket,state="failed",step="swing"))
         self.assertFalse(self.w.journal.exists())
 
+    def test_unreviewed_failure_cannot_settle(self):
+        with patch.object(self.w,"start"):self.w.submit(self.request)
+        poller.safe_json(self.work/"state.json",dict(stage="failed",revision=89))
+        with patch.object(self.w,"call") as call:
+            with self.assertRaises(poller.Paused):self.w.process(self.request)
+            call.assert_not_called()
+        self.assertTrue(self.w.journal.exists())
+        self.assertFalse((self.work/".settled.json").exists())
+
+    def test_repair_backoff_releases_lane_without_settling(self):
+        with patch.object(self.w,"start"):self.w.submit(self.request)
+        poller.safe_json(self.work/"state.json",dict(stage="repair",revision=89,retry_at=1060))
+        with patch.object(poller.time,"time",return_value=1000),patch.object(self.w,"call") as call:
+            self.w.process(self.request)
+            call.assert_called_once_with("tick",json=dict(**self.ticket,state="deferred",seconds=60,step="repair"))
+        self.assertFalse(self.w.journal.exists())
+        self.assertFalse((self.work/".settled.json").exists())
+        self.assertTrue((self.work/"request.json").exists())
+
     def test_explicit_terminal_error_still_settles(self):
         with patch.object(self.w,"start"):self.w.submit(self.request)
-        poller.safe_json(self.work/"state.json",dict(stage="failed"))
+        proof=dict(phase="exhausted",model="gpt-6.3-astra",operations=["retry_saved","cannot_repair"])
+        info=dict(stage="failed",revision=89,intervention=proof)
+        log=dict(id=self.work.name,phase="exhausted",revision=89,calls=[dict(actor="astra",operation=op) for op in proof["operations"]])
+        poller.safe_json(self.work/"interventions.json",dict(log,id="wrong"))
+        self.assertFalse(poller.reviewed(self.work,info))
+        poller.safe_json(self.work/"interventions.json",log)
+        poller.safe_json(self.work/"state.json",info)
         with patch.object(self.w,"call") as call:
             self.w.process(self.request)
             call.assert_called_once_with("tick",json=dict(**self.ticket,state="failed"))

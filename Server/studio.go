@@ -210,6 +210,7 @@ type timing struct {
 	Waiting int   `json:"waiting"`
 	Online  bool  `json:"online"`
 	Typical int64 `json:"typical"`
+	Delayed bool  `json:"delayed,omitempty"`
 }
 
 func (s *server) estimate(lane string, ahead int64) timing {
@@ -233,6 +234,12 @@ func (s *server) estimate(lane string, ahead int64) timing {
 		if remaining > 0 {
 			left = max(30, remaining-(now-touched))
 		}
+		// A heartbeat renews the lease even when the renderer is stuck.
+		// At the worker's 30 s floor (or no estimate) stop promising a
+		// finish time for everyone behind an overdue job. Keep positions
+		// and the numeric fields for older clients. A fresh estimate clears
+		// the warning immediately, without touching the lease or progress.
+		t.Delayed = t.Online && began > 0 && now-began >= t.Typical+300 && (remaining == 0 || left <= 30)
 		if ahead == seq {
 			t.Seconds = left
 			return t
@@ -293,6 +300,9 @@ func (s *server) gallery(w http.ResponseWriter, r *http.Request, p player) {
 		job["seconds"] = t.Seconds
 		job["eta"] = s.sec() + t.Seconds
 		job["online"] = t.Online
+		if t.Delayed {
+			job["delayed"] = true
+		}
 		var step, art, sha string
 		if err := s.db.QueryRow("SELECT step,art,digest FROM previews WHERE skin=?", job["id"]).Scan(&step, &art, &sha); err == nil {
 			job["step"] = step

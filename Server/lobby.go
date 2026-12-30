@@ -8,17 +8,19 @@ import (
 	"sync"
 )
 
-// Only wire 7 understands a full 100-human manifest. The field size is
+// Wires 7 and 8 support a full 100-human manifest. Harvests first replicate
+// on wire 8. Keep the two versions in separate pools. The field size is
 // fixed at reservation time so older binaries can still finish their rounds.
 const (
-	fullWire    = "7"
-	fullField   = 100
-	legacyField = 32
-	maxParty    = 4
+	fullWire         = "8"
+	previousFullWire = "7"
+	fullField        = 100
+	legacyField      = 32
+	maxParty         = 4
 )
 
 func capacity(pool string) (humans, field int) {
-	if strings.HasPrefix(pool, fullWire+"/") {
+	if strings.HasPrefix(pool, fullWire+"/") || strings.HasPrefix(pool, previousFullWire+"/") {
 		return fullField, fullField
 	}
 	return 8, legacyField
@@ -254,7 +256,7 @@ func (l *lobby) exitLobby(uid, launch string) {
 	delete(l.game, uid)
 	delete(l.activity, uid)
 }
-func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch string) obj {
+func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch, knownMatch string) obj {
 	l.Lock()
 	defer l.Unlock()
 	now := l.server.sec()
@@ -265,12 +267,14 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch strin
 			l.launch[p.ID] = launch
 		}
 	}
+	a := l.solo(p)
 	for i := range contacts {
 		if contacts[i].Relation == "friend" {
 			contacts[i].Online = l.seen[contacts[i].ID]+25 >= now
+			v, ok := l.invites[contacts[i].ID][p.ID]
+			contacts[i].Invited = ok && v.expires > now && v.group == a && a.leader() == p.ID && l.groups[contacts[i].ID] != a
 		}
 	}
-	a := l.solo(p)
 	invitations := []player{}
 	for _, k := range orderedKeys(l.invites[p.ID]) {
 		v := l.invites[p.ID][k]
@@ -283,6 +287,12 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch strin
 		result["queueSeconds"] = now - a.Since
 	}
 	if m := l.current[p.ID]; m != nil && inGame {
+		// The full-field roster is immutable. Only skip it for a client that
+		// already has this exact reservation. Hosting can change every poll.
+		if m.field == fullField && m.id == knownMatch {
+			result["match"] = obj{"id": m.id, "hosting": m.ready}
+			return result
+		}
 		i := m.index(p.ID)
 		seats := slices.Clone(m.seats)
 		for j := range seats {

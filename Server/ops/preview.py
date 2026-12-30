@@ -196,11 +196,27 @@ def test_accounts(ctx,page,folder,options,sizes):
     page.reload()
     page.wait_for_selector('.job')
     assert 'Creating' in page.locator('.job h2').text_content()
+    # Simulate the overdue UI independently of the server's clock. The
+    # lease and deadline calculations are exercised in restart_test.go.
+    snapshot=api.get('/v1/skins').json()
+    capture_url="**/v1/skins"
+    for ui_state,notice in [('queued','A skin ahead of you'),('working','Your skin is taking longer')]:
+        snapshot['skins'][0].update(delayed=True,online=True,state=ui_state,position=2 if ui_state=='queued' else 1)
+        page.route(capture_url,lambda route:route.fulfill(json=snapshot))
+        try:
+            page.reload()
+            page.locator('.job .eta',has_text=notice).wait_for()
+            assert 'Estimated finish' not in page.locator('.job .eta').inner_text()
+            if ui_state=='queued':
+                assert '#2' in page.locator('.job h2').text_content()
+        finally:
+            page.unroute(capture_url)
     data=(ROOT/'Content/Ink/sumi.png').read_bytes()
     status=dict(id=job['id'],lease=job['lease'],state='working',progress=.53,seconds=840,step='video',message="Filming Sumi · 23 / 51")
     assert api.post('/v1/worker/tick',headers=headers,data=status).ok
     assert api.put('/v1/worker/store/'+job['id']+'/bind',headers={**headers,'X-PK-Lease':job['lease']},data=data).ok
     page.locator('.workshop img').wait_for(timeout=12500)
+    page.locator('.job .eta',has_text='Estimated finish').wait_for()
     assert page.locator('.workshop h2').inner_text().lower()=='model preview'
     assert page.locator('.phases li[aria-current]').inner_text()=='Film'
     for w,h in [(1440,900),(1024,768),(390,844)]:

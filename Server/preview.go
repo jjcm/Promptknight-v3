@@ -10,7 +10,7 @@ import (
 
 func validStep(v string) bool {
 	switch v {
-	case "queue", "concept", "mesh", "rig", "samples", "reader", "video", "track", "finish", "export":
+	case "queue", "concept", "mesh", "rig", "samples", "reader", "video", "track", "finish", "export", "repair":
 		return true
 	}
 	return false
