@@ -183,25 +183,41 @@ func (s *server) adminArt(w http.ResponseWriter, r *http.Request) {
 	w.Write(img)
 }
 
-// The sample is the most recent 100 terminal requests across both lanes.
-// A skin counts once, independently of mesh attempts, retries or refunds.
-// Exclude older receipts without intervention tracking or a final decision.
+// Count the most recently requested 100 designs with an initial outcome.
+// A manual retry keeps its original slot even while the new attempt is in
+// flight. The latest retry outcome is measured separately, once per design.
 func (s *server) adminRepairs(ctx context.Context) (obj, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT k.state,coalesce(d.report,'{}')
-      FROM skins k LEFT JOIN studio_reports d ON k.id=d.skin
-      WHERE k.state IN ('ready','failed','refunded')
-      ORDER BY k.finished DESC,k.seq DESC LIMIT 100`)
+	rows, err := s.db.QueryContext(ctx, `SELECT k.state,r.skin IS NOT NULL,coalesce(r.initial,d.report,'{}')
+      FROM skins k LEFT JOIN studio_retries r ON k.id=r.skin
+      LEFT JOIN studio_reports d ON k.id=d.skin AND r.skin IS NULL
+      WHERE k.state IN ('ready','failed','refunded') OR r.skin IS NOT NULL
+      ORDER BY k.seq DESC LIMIT 100`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var seen, eligible, local, handed, unresolved int
+	var rescued, retriedFailed, pending, canceled int
 	for rows.Next() {
 		var state, raw string
-		if err := rows.Scan(&state, &raw); err != nil {
+		var retried bool
+		if err := rows.Scan(&state, &retried, &raw); err != nil {
 			return nil, err
 		}
 		seen++
+		if retried {
+			switch state {
+			case "ready":
+				rescued++
+			case "failed", "refunded":
+				retriedFailed++
+			case "canceled":
+				canceled++
+			default:
+				pending++
+			}
+			state = "failed"
+		}
 		var r studioReport
 		if json.Unmarshal([]byte(raw), &r) != nil || r.Revision < 89 || r.Policy {
 			continue
@@ -231,5 +247,6 @@ func (s *server) adminRepairs(ctx context.Context) (obj, error) {
 		}
 		eligible++
 	}
-	return obj{"seen": seen, "eligible": eligible, "local": local, "handed": handed, "unresolved": unresolved}, rows.Err()
+	return obj{"seen": seen, "eligible": eligible, "local": local, "handed": handed, "unresolved": unresolved,
+		"retries": obj{"recovered": rescued, "failed": retriedFailed, "pending": pending, "canceled": canceled}}, rows.Err()
 }

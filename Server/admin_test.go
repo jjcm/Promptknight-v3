@@ -306,3 +306,64 @@ func TestAdminRepairCohort(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+func TestAdminManualRetriesKeepOriginalFailure(t *testing.T) {
+	a := testServer(t)
+	owner, _ := a.account("Cobalt")
+	a.cfg.AdminUser = owner.ID
+	key, _ := a.issue(owner, "web")
+	run := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := a.db.Exec(sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(eligible, rescued, anotherFailure, pending, canceled float64) {
+		t.Helper()
+		p := a.report(t, key, "view=failed")["repairs"].(obj)
+		if p["seen"] != float64(1) || p["eligible"] != eligible || p["unresolved"] != eligible || p["handed"] != eligible || p["local"] != float64(0) {
+			t.Fatalf("first pass changed %v", p)
+		}
+		q := p["retries"].(obj)
+		if q["recovered"] != rescued || q["failed"] != anotherFailure || q["pending"] != pending || q["canceled"] != canceled {
+			t.Fatalf("wrong retry counts %v", q)
+		}
+	}
+	request := "p" + id(16)
+	run(`insert into skins(id,uid,prompt,rig,lane,state,created,finished)
+        values(?,?,'test','auto','free','failed',1,3)`, request, owner.ID)
+	run(`insert into studio_reports(skin,report,thumb,reel) values(?,?,x'1234',x'0123')`, request,
+		`{"revision":89,"phase":"exhausted","astra":["open_pose","cannot_repair"]}`)
+	check(1, 0, 0, 0, 0)
+	run("update skins set state='queued',finished=0 where id=?", request)
+	check(1, 0, 0, 1, 0)
+	run("update skins set state='working' where id=?", request)
+	run(`insert into studio_reports(skin,report) values(?,?)`, request, `{"revision":98,"policy":true}`)
+	run("update skins set state='failed',finished=8 where id=?", request)
+	check(1, 0, 1, 0, 0)
+	run("update skins set state='queued',finished=0 where id=?", request)
+	check(1, 0, 0, 1, 0)
+	run("update skins set state='working' where id=?", request)
+	// A lapsed lease must leave both records intact.
+	run(`insert into studio_reports(skin,report) values(?,?)`, request, `{"revision":99,"phase":"recovered","local":["retry_saved"]}`)
+	run("update skins set state='queued' where id=?", request)
+	check(1, 0, 0, 1, 0)
+	run("update skins set state='ready',finished=11 where id=?", request)
+	check(1, 1, 0, 0, 0)
+	run("delete from skins where id=?", request)
+	var left int
+	if err := a.db.QueryRow("select count(*) from studio_retries").Scan(&left); err != nil || left != 0 {
+		t.Fatal("orphaned replay record", left, err)
+	}
+
+	// An older failure with no repair metadata cannot enter the sample as
+	// an unassisted success. Cancellation of an attempted replay is separate.
+	run(`insert into skins(id,uid,prompt,rig,lane,state,created,finished)
+        values(?,?,'older','auto','free','failed',1,3)`, request, owner.ID)
+	run("update skins set state='queued' where id=?", request)
+	run(`insert into studio_reports(skin,report) values(?,?)`, request, `{"revision":99}`)
+	run("update skins set state='ready' where id=?", request)
+	check(0, 1, 0, 0, 0)
+	run("update skins set state='canceled' where id=?", request)
+	check(0, 0, 0, 0, 1)
+}

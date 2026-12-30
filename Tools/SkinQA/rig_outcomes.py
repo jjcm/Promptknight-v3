@@ -1,7 +1,8 @@
 """Read settled Sabin job summaries and emit counts, never prompts or IDs.
 
 Run on the worker with Python's standard library. A skin counts once, after
-the server has acknowledged its terminal state. Only the current result of a requeued job counts.
+the server has acknowledged its terminal state. Requeued designs retain their
+first result. The latest operator retry counts separately.
 Canceled requests and moderation decisions do not count as rig failures.
 """
 import argparse

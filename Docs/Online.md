@@ -45,7 +45,7 @@ The read-only dashboard lists players, active games, the skin catalog and both q
 
 The **Failed skins** view opens each request in a private Studio dialog. Play or scrub the most recent saved motion preview and inspect the checks and repair history. A failed action can have a playable draft. A request that stopped before a fit may only have a drawing or a reason for stopping. The service retains a small rendered review separately from the raw production files. Preview images and motion sheets require the same administrator browser session as the dashboard.
 
-The repair summary covers the most recent 100 settled requests. It shows coverage and uses only supported, non-policy records from worker revision 89 onwards. Compare **Sent to Astra** against all tracked requests and **Failed after Astra** against requests handed to the agent. A denominator of zero has no measured rate. See the [operator checks](SkinQA.md#learning-from-a-failed-fit) for a report by revision.
+**First attempts** covers the latest 100 designs with an initial result, ordered by request number across both queues. A design keeps its original result even while an operator retries it. **Later retries** shows how many designs the newest retry recovered. Pending and canceled retries appear separately. Replaying one request twice never counts it twice. The first-attempt rates use only supported, non-policy records from worker revision 89 onwards. Compare **Sent to Astra** against all tracked requests and **Failed after Astra** against requests handed to the agent. A denominator of zero has no measured rate. See the [operator checks](SkinQA.md#learning-from-a-failed-fit) for a report by revision.
 
 ### Departures
 

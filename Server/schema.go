@@ -63,6 +63,18 @@ CREATE TRIGGER IF NOT EXISTS keep_failed_art BEFORE UPDATE OF state ON skins
  SELECT skin,step,art,thumb FROM previews WHERE skin=NEW.id
  ON CONFLICT(skin) DO UPDATE SET step=excluded.step,art=excluded.art,thumb=excluded.thumb;
  END;
+-- Snapshot only the small, allowlisted diagnostic report on the first
+-- operator retry. The normal progress cleanup below still removes the media.
+CREATE TABLE IF NOT EXISTS studio_retries(
+ skin TEXT PRIMARY KEY REFERENCES skins(id) ON DELETE CASCADE,
+ initial TEXT NOT NULL DEFAULT '{}');
+CREATE TRIGGER IF NOT EXISTS keep_first_failure BEFORE UPDATE OF state ON skins
+ WHEN OLD.state IN ('failed','refunded') AND NEW.state='queued'
+ BEGIN
+ INSERT INTO studio_retries(skin,initial)
+ VALUES(OLD.id,coalesce((SELECT report FROM studio_reports WHERE skin=OLD.id),'{}'))
+ ON CONFLICT(skin) DO NOTHING;
+ END;
 CREATE TRIGGER IF NOT EXISTS drop_abandoned_report AFTER UPDATE OF state ON skins
  WHEN NEW.state='canceled' OR (OLD.state IN ('failed','refunded') AND NEW.state='queued')
  BEGIN DELETE FROM studio_reports WHERE skin=NEW.id; END;

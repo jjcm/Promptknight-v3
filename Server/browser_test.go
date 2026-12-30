@@ -114,6 +114,11 @@ func TestAdminBrowser(t *testing.T) {
        values(?,?,?,'auto','free','ready',?,?,?,?)`, "p"+id(16), p.ID, "A silver owl. <script>test</script> Firefly", a.sec()-int64(1000*i), castNames[k], []string{"kept", "trial", "blended"}[i%3], sha)
 		}
 	}
+	// One prior failure now has a successful retry. Its latest status
+	// should stay out of the gallery of failures.
+	execSQL(`insert into studio_retries(skin,initial) select id,?
+        from skins where state='ready' order by seq limit 1`,
+		`{"revision":89,"phase":"exhausted","astra":["cannot_repair"]}`)
 	// A failed motion pass still has its last fitted model and partial tracks.
 	var thumb, reel bytes.Buffer
 	if err := png.Encode(&thumb, image.NewRGBA(image.Rect(0, 0, 256, 256))); err != nil {

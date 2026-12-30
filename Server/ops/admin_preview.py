@@ -27,10 +27,10 @@ def run():
         def shot(name):
             page.evaluate("document.fonts.ready")
             page.evaluate("Promise.all([...document.images].map(i=>{i.loading='eager';return i.decode()}))")
-            over = page.evaluate("document.documentElement.scrollWidth>innerWidth || [...document.querySelectorAll('.table-frame,.meters,.console-bar,.console-width,.lane-box,.match,.filters')].some(n=>n.scrollWidth>n.clientWidth+1)")
+            over = page.evaluate("document.documentElement.scrollWidth>innerWidth || [...document.querySelectorAll('.table-frame,.meters,.console-bar,.console-width,.lane-box,.match,.filters,.repairStats,.repairStats footer')].some(n=>n.scrollWidth>n.clientWidth+1)")
             page.screenshot(path=folder/(name+".png"))
             if over:
-                print(page.evaluate("""[document.documentElement,...document.querySelectorAll('.table-frame,.meters,.console-bar,.console-width,.lane-box,.match,.filters')].filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>[n.tagName,n.className,n.scrollWidth,n.clientWidth])"""))
+                print(page.evaluate("""[document.documentElement,...document.querySelectorAll('.table-frame,.meters,.console-bar,.console-width,.lane-box,.match,.filters,.repairStats,.repairStats footer')].filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>[n.tagName,n.className,n.scrollWidth,n.clientWidth])"""))
                 raise AssertionError(name+" overflow")
             assert not page.locator("#alert").is_visible()
         def tab(key,selector):
@@ -54,7 +54,9 @@ def run():
             tab("failed",".creation")
             expect(page.locator(".creation")).to_have_count(1)
             expect(page.locator(".repairStats")).to_contain_text("Failed after Astra")
-            expect(page.locator(".repairStats div").nth(1)).to_contain_text("1 of 1")
+            expect(page.locator(".repairStats header")).to_contain_text("First attempts")
+            expect(page.locator(".repairStats div").nth(1)).to_contain_text("2 of 2")
+            expect(page.locator(".repairStats footer")).to_contain_text("1 of 1 recovered")
             shot("failed"+str(w))
             page.locator(".creation").first.click()
             expect(page.locator("#detail .cause")).to_have_text("The hammer crossed the body.")

@@ -42,6 +42,8 @@ class TestAdmission(unittest.TestCase):
             label,ownership,amount,payment,refund,price FROM skins""").fetchall(),[
             (KEY,'one',PROMPT,1,'queued',1000,0,3,0,'Retrying with an improved rig','trial',0,'','','price_set_at_checkout')])
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM studio_reports").fetchone(),(0,))
+        self.assertEqual(self.db.execute('SELECT skin,initial FROM studio_retries').fetchall(),
+                         [(KEY,'{"failure":"motion"}')])
         self.assertFalse(retry.admit(self.db,self.ticket,1000))
 
     def test_busy_both_lanes_including_a_late_arrival(self):

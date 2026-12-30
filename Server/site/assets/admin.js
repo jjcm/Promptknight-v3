@@ -55,17 +55,27 @@ function matches(data){
 }
 function failedSkins(data){
  const r=data.repairs
- if(!r||!r.eligible)return skins(data)
+ if(!r)return skins(data)
  const {seen,eligible:n,local,handed,unresolved:failed}=r
+ const {recovered=0,failed:unrecovered=0,pending=0,canceled=0}=r.retries||{}
+ const finished=recovered+unrecovered
+ const later=[
+  finished&&`<b>${recovered} of ${finished}</b> recovered`,
+  pending&&`${pending} in progress`,
+  canceled&&`${canceled} canceled`
+ ].filter(Boolean).join(' · ')
+ if(!n&&!later)return skins(data)
  const meter=(label,count,total)=>{
   const ratio=total?(count/total).toLocaleString(undefined,{style:'percent',maximumFractionDigits:1}):'–'
-  return `<div><span>${label}</span><strong>${ratio}</strong><small>${total?count+' of '+total:'No handoffs'}</small></div>`
+  const empty=label==='Failed after Astra'?'No handoffs':'No data'
+  return `<div><span>${label}</span><strong>${ratio}</strong><small>${total?count+' of '+total:empty}</small></div>`
  }
  return `<section class="repairStats" aria-label="Generation reliability">
-  <header><strong>Automatic repairs</strong><small>All players · Tracking available for ${n} of ${seen} recent requests. ${local} fixed locally.</small></header>
+  <header><strong>First attempts</strong><small>${n} of ${seen} recent requests tracked · ${local} fixed locally</small></header>
   ${meter('Sent to Astra',handed,n)}
   ${meter('Failed after Astra',failed,handed)}
   ${meter('Overall failures',failed,n)}
+  ${later?`<footer><strong>Later retries</strong> <span>${later}</span></footer>`:''}
  </section>`+skins(data)
 }
 function skins(data){
