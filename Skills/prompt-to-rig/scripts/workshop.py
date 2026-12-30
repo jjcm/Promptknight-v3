@@ -230,6 +230,12 @@ def build_surface(model, spec, target, attempt, out, *, capture_initial=False):
     tested = load(report)
     dump(folder/'after.json', tested)
     repair = tested.get('recovery', {})
+    if passed and 'sleeves' in repair.get('methods', []):
+        # The accepted pass changed both the joints and their weights.
+        original_view = folder/'landmarks.jpg'
+        if original_view.exists():
+            original_view.replace(folder/'landmarks-before.jpg')
+        shutil.copyfile(target/'landmarks.jpg', original_view)
     attempt.update(after=peaks(tested), methods=repair.get('methods', []),
                    failed_after=problems(tested['checks']))
     require(passed and tested['accepted'], 'Surface failed ' + ', '.join(attempt['failed_after']))

@@ -121,6 +121,9 @@ def initial(key,where=None,*,transfer=False):
     if probe(key,where):return True
     from fit_recovery import correct
     result=correct(key,where,json.loads(path.read_bytes()),probe,TRIALS,transfer=transfer)
+    if not transfer and not result['accepted'] and result.get('kind')=='biped':
+        from sleeve_fit import retry
+        result=retry(key,where,result,probe)
     path.write_text(json.dumps(result,indent=2))
     return result['accepted']
 

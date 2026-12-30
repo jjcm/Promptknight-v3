@@ -83,6 +83,7 @@ python3 -B Tools/Forge/test_restage.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_silhouette_cue.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_pale_surface.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_fit_recovery.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_sleeve_fit.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_fit_islands.py
 python3 -B Tools/Forge/test_duration.py
 python3 -B Tools/Forge/test_reader_plan.py

@@ -135,6 +135,12 @@ class Rig:
             import chela
             count=int(spec.get('pairs',3))+int(chela.requested(spec))
             carapace.recover(m,count,self.conversion,chela.requested(spec))
+        self.layout(m)
+
+    def layout(self,m,*,sleeves=None):
+        """Fit an already oriented mesh. A retry must not transform it twice."""
+        spec=self.spec
+        self.sleeves=sleeves
         self.surface=m
         self.v=m['v']
         self.size=np.ptp(self.v,0)
@@ -239,6 +245,7 @@ class Rig:
                 if not self.manual:
                     import small_body
                     shape=small_body.hanging(v,h,hipZ,shape) or shape
+            if self.sleeves is not None:shape=self.sleeves
             self.aux['torso']=shape
             shoulderZ=shape['shoulder']/h
             sy=shape['socket']/h
@@ -781,6 +788,9 @@ class Rig:
             if 'torso' in self.aux:
                 import torso
                 smooth=torso.coat(self,pos,smooth,A)
+                if 'sleeve_front' in self.aux['torso']:
+                    import sleeve_fit
+                    smooth=sleeve_fit.separate(self,pos,smooth)
                 if 'breast' in self.aux['torso']:
                     import shortwing
                     smooth=shortwing.belly(self,pos,smooth)
@@ -874,6 +884,24 @@ def save(m,r,dest):
     cv2.imwrite(str(dest/'landmarks.jpg'),np.hstack(out)[:,:,::-1],[cv2.IMWRITE_JPEG_QUALITY,95])
     print(dest,len(r.names),'bones',len(m['f']),'triangles',np.round(r.size,1),flush=True)
 
+def fit_hands(rig,m,*,allow_mount):
+    import handtree
+    record=rig.info()
+    if handtree.fit(record,m):
+        rig.bind=np.asarray(record['rest'])
+        rig.p.update(zip(rig.names,rig.bind))
+        if rig.aux.get('low_tail'):
+            # Palm fitting can shorten the usable span substantially.
+            import compact_fit
+            compact_fit.shoulder_reach(rig)
+    if allow_mount:
+        import rider_mount
+        rider_mount.attach(rig)
+    import crouch_space
+    room=crouch_space.room(rig.names,rig.bind,rig.aux,rig.size[2],m)
+    if room:rig.aux['crouch_space']=room
+
+
 def prepare(spec,source,dest,screen=None,concept=None):
     m=studio.load(str(source))
     if screen is not None and spec['rig']=='biped':
@@ -901,21 +929,7 @@ def prepare(spec,source,dest,screen=None,concept=None):
             rig.bind=np.asarray(record['rest'])
             rig.p.update(zip(rig.names,rig.bind))
     if spec['rig']=='biped':
-        import handtree
-        record=rig.info()
-        if handtree.fit(record,m):
-            rig.bind=np.asarray(record['rest'])
-            rig.p.update(zip(rig.names,rig.bind))
-            if rig.aux.get('low_tail'):
-                # Palm fitting can shorten the usable span substantially.
-                import compact_fit
-                compact_fit.shoulder_reach(rig)
-        if not Path('reference.jpg').exists():
-            import rider_mount
-            rider_mount.attach(rig)
-        import crouch_space
-        room=crouch_space.room(rig.names,rig.bind,rig.aux,rig.size[2],m)
-        if room:rig.aux['crouch_space']=room
+        fit_hands(rig,m,allow_mount=not Path('reference.jpg').exists())
     save(m,rig,dest)
 
 if __name__=='__main__':
