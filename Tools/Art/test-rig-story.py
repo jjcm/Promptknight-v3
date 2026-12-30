@@ -174,7 +174,10 @@ def session(browser,full=True,no_msaa=False):
     assert not errors,errors
     assert p.evaluate('window.policy')==[], 'Content policy violation'
     p.get_by_role('link',name='Compare both fits frame by frame').click()
-    p.locator('#before').wait_for(state='visible')
+    # The peak stills are served in the HTML. Wait until the subsequent frame
+    # set has installed the controls before decoding or switching frames.
+    p.locator('#play').wait_for(state='visible')
+    p.locator('#before[src]').wait_for(state='visible')
     p.evaluate('Promise.all([...document.images].map(i=>i.decode()))')
     assert p.locator('#left').inner_text() == '3.63×'
     p.locator('#skin').click()
@@ -186,6 +189,23 @@ def session(browser,full=True,no_msaa=False):
     assert p.locator('#timeline').input_value() == '0'
     assert not errors, errors
     assert p.evaluate('window.policy')==[], 'Content policy violation on recovery report'
+    if options.url and not no_msaa:
+        # The first frame, measurements and return link must also work on
+        # slow connections when the interactive playback cannot load.
+        still=browser.new_page(java_script_enabled=False,viewport=dict(width=350,height=800))
+        still.goto(p.url,wait_until='load')
+        assert still.locator('#left').inner_text()=='3.63×' and still.locator('#right').inner_text()=='1.31×'
+        assert still.locator('button:visible, input:visible').count()==0
+        assert still.locator('img[src]').count()==2
+        assert still.evaluate('Array.from(document.images).every(i=>i.naturalWidth && i.complete)')
+        assert still.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        assert still.locator('a[href="/rigging#repair"]').is_visible()
+        still.locator('summary').click()
+        with still.expect_download() as report:
+            still.locator('a[download]').click()
+        assert report.value.path().read_bytes()==(entry.parent/'FromPrompt/recovery.json').read_bytes()
+        still.screenshot(path=out/'stills350.png',full_page=True)
+        still.close()
     print('Passed comparisons, recovery report, GPU heat, joint overlay, synchronized scrubbing and film playback.')
 
 

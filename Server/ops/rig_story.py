@@ -3,12 +3,44 @@ from pathlib import Path
 import argparse
 import io
 import hashlib
+import json
 import tarfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 FILES = ('page.js', 'scene.js', 'manta.js', 'porter.js', 'manta.mp4',
          'porter.mp4', 'grip.mp4', 'stride.mp4', 'stride.jpg', 'reference.jpg', 'grip.jpg', 'share.png')
+
+
+def still_frames(body, css, js, stats):
+    """Give visitors the measured peak pair before the full film arrives."""
+    data = json.loads(js.split('const data=', 1)[1].splitlines()[0])
+    report = json.loads(stats)
+    frames = data['frames']
+    if (report['p99_by_frame'] != [f['p99'] for f in frames] or
+            report['shared_joints'] != data['shared'] or report['measured_edges'] != data['edges']):
+        raise ValueError('Mismatched study measurements')
+    peak = max(frames, key=lambda f: f['p99'][0])
+    for k, name in enumerate(('before', 'after')):
+        value = 'right' if k else 'left'
+        body = body.replace(f'<img id="{name}"', f'<img id="{name}" src="data:image/webp;base64,{peak["stress"][k]}"')
+        body = body.replace(f'id="{value}"></span>', f'id="{value}">{peak["p99"][k]:.2f}×</span>')
+    for name, num in [('edges', data['edges']), ('joints', data['shared'])]:
+        body = body.replace(f'id="{name}"></span>', f'id="{name}">{num:,}</span>')
+    # Playback is optional. Keep the two images, their numbers and the article
+    # usable with scripts disabled, or if the multi-megabyte frame set fails.
+    body = (body.replace('PROMPT TO RIG &nbsp; / &nbsp; FIT TEST',
+                         '<a href="/rigging#repair">← PROMPT TO RIG</a>')
+                .replace('See recovery.json for the complete measurements.',
+                         '<a href="recovery.json" download>Download measurements for all 37 poses</a>.')
+                .replace('Use the arrow keys to step through individual frames.', '')
+                .replace('class="controls"', 'class="controls" hidden')
+                .replace('class="mode"', 'class="mode" hidden')
+                .replace('Scrub to see the difference.', 'Compare the same pose before and after the repair.'))
+    css += ('\n[hidden]{display:none!important} a{color:var(--aqua);text-underline-offset:3px}'
+            'header a{text-decoration:none}header a:hover{text-decoration:underline}\n')
+    js += "\nfor (const el of document.querySelectorAll('.controls, .mode')) el.hidden = false\n"
+    return body, css, js
 
 
 def public_parts(root=ROOT):
@@ -39,9 +71,14 @@ def public_parts(root=ROOT):
     css, rest = rest.split('</style>')
     body, rest = rest.split('<script>')
     js, end = rest.split('</script>')
+    stats = read('Proof/FromPrompt/recovery.json')
+    if hashlib.sha256(stats).hexdigest() != 'f66870451ac1f541583da1d5b12729077d46dc79c1ca0b10a8d82ca4a1be1548':
+        raise ValueError('Check the public stationmaster metrics before publishing')
+    body, css, js = still_frames(body, css, js, stats)
+    yield 'assets/rigging/recovery.json', stats
     standalone = (start.replace("'unsafe-inline'", "'self'") +
-        '<link rel="stylesheet" href="recovery.css">' + body +
-        '<script src="recovery.js"></script>' + end)
+        '<link rel="stylesheet" href="recovery.css?poster">' + body +
+        '<script src="recovery.js?poster"></script>' + end)
     yield 'assets/rigging/recovery.html', standalone.encode()
     yield 'assets/rigging/recovery.css', css.encode()
     yield 'assets/rigging/recovery.js', js.encode()
