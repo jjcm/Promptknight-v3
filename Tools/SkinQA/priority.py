@@ -165,7 +165,11 @@ def command_gate(produce,job,masters,waiting):
             master=masters/cwd.name
             master.mkdir(mode=0o700)
             (cwd/'Master').symlink_to(master,target_is_directory=True)
-        if kind=='concept' and (cwd or Path('reference.jpg').exists()):
+        # Production.draw now passes Path('.') explicitly for the first
+        # sketch. Keep nested redraws and user-supplied photos out of this
+        # text-only study. Never resolve a foreign cwd through a symlink.
+        if kind=='concept' and ((cwd is not None and Path(cwd)!=Path('.')) or
+                                Path('reference.jpg').exists() or Path('reference.jpg').is_symlink()):
             raise ValueError('Expected an isolated study prompt')
         if kind=='extract':
             material=Path(cmd[cmd.index('extract')+3])

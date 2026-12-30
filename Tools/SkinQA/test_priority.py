@@ -33,6 +33,34 @@ class Preemption(unittest.TestCase):
         self.job=SimpleNamespace(gpu=Mock(),key='study',yield_priority=Mock(),camera_pool=None)
         self.gate=lambda:priority.command_gate(self.produce,self.job,self.masters,self.waiting)
 
+    def test_root_sketch_still_runs_in_a_private_copy(self):
+        Path('request.json').write_text('{"id":"study"}')
+        Path('spec.json').write_text('{"rig":"biped"}')
+
+        def draw(cmd,waiting,*,cwd,**options):
+            self.assertEqual(cwd.parent,self.root)
+            self.assertNotEqual(cwd,self.root)
+            for name in ('request.json','spec.json'):
+                self.assertEqual((cwd/name).read_bytes(),Path(name).read_bytes())
+            self.assertFalse((cwd/'reference.jpg').exists())
+            (cwd/'choices.json').write_text('{"order":[1]}')
+            return True
+
+        with self.gate(),patch.object(priority,'attempt',side_effect=draw) as sketch:
+            for folder in (None,Path('.')):
+                self.produce.run('python','-u','artist.py',cwd=folder)
+                self.assertEqual(json.loads(Path('choices.json').read_bytes()),{'order':[1]})
+            for folder in (Path('Repair/other'),Path('..'),self.root):
+                with self.assertRaisesRegex(ValueError,'isolated'):
+                    self.produce.run('python','-u','artist.py',cwd=folder)
+            for name in ('missing','spec.json'):
+                ref=Path('reference.jpg')
+                ref.symlink_to(name)
+                with self.assertRaisesRegex(ValueError,'isolated'):
+                    self.produce.run('python','-u','artist.py',cwd=Path('.'))
+                ref.unlink()
+            self.assertEqual(sketch.call_count,2)
+
     def test_handoff(self):
         guard=self.enterContext((self.owners/'production.lock').open('a'))
         fcntl.flock(guard,fcntl.LOCK_EX)
