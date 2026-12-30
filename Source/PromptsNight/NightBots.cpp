@@ -147,6 +147,14 @@ namespace NightBots
         return !Who->GetWorld()->LineTraceSingleByChannel(Hit,Start,End,ECC_Visibility,Q) ||
                (Other && (Hit.GetActor()==Other || (Other->Ride && Hit.GetActor()==Other->Ride)));
     }
+    static float SemiAutoPause(int Kind,int Variant,FRandomStream& Dice)
+    {
+        // Fire already charged the weapon interval. Shorten only the extra
+        // hesitation for Gavel and Horizon, keeping one draw per shot.
+        const bool Quick=Variant==1 && (Kind==NightRules::Pistol || Kind==NightRules::Rifle);
+        const float Pause=Dice.FRandRange(.076f,.35f);
+        return Quick ? Pause*.5f : Pause;
+    }
     static FVector LeadVelocity(const ANightFighter& Other)
     {
         // Seated movement is disabled. Approximate the visible car's motion
@@ -1656,7 +1664,7 @@ void ANightFighter::PilotBot(float Dt)
         Fire();
         // Slower follow-up shots and short breathers between automatic bursts.
         if(!WeaponStats().Repeating)
-            NextShot+=Strategy.FRandRange(.076f,.35f);
+            NextShot+=SemiAutoPause(Gun,Gear[Gun].Variant,Strategy);
         else if(Shots%6==0)NextShot+=Strategy.FRandRange(.19f,.52f);
     }
 }

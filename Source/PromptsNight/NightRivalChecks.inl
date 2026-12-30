@@ -18,6 +18,23 @@ bool ANightFighter::CheckRival(ANightFighter& Shooter,int Frame)
 #include "NightBotChecks.inl"
     if(Frame==0)
     {
+        FRandomStream Actual(317),Expected(317);
+        int QuickModels=0;
+        for(int Kind=0;Kind<NightRules::Ammo;++Kind)
+        for(int Variant=0;Variant<NightRules::Variants;++Variant)
+        {
+            const auto& Weapon=NightRules::Gun(Kind,Variant);
+            if(Weapon.Repeating)continue;
+            const FString Model=Weapon.Name;
+            const bool Quick=Model==TEXT("Gavel") || Model==TEXT("Horizon");
+            QuickModels+=int(Quick);
+            const float Wait=Quick?Expected.FRandRange(.038f,.175f):Expected.FRandRange(.076f,.35f);
+            if(!FMath::IsNearlyEqual(SemiAutoPause(Kind,Variant,Actual),Wait) ||
+               Actual.GetCurrentSeed()!=Expected.GetCurrentSeed())
+                return Fail(TEXT("semi-auto follow-up timing or draw count"));
+        }
+        if(QuickModels!=2)return Fail(TEXT("expected semi-auto Gavel and Horizon"));
+
         FRandomStream Coin(64);
         int Fled=0;
         for(int I=0;I<10000;++I)
