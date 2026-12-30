@@ -7,7 +7,7 @@ import requests
 # The service starts with python -I. Import the checked sibling only.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import retention
-from studio_receipt import CLIPS,studio_report
+from studio_receipt import CLIPS,studio_report,selected_sketch
 
 ROOT=Path.home()/"demoBuild/prompts-night"
 SETTINGS=Path.home()/".config/promptknight"
@@ -144,7 +144,7 @@ class Worker:
     def call(self,action,**kw):
         method="PUT" if "data" in kw else "POST"
         # A transient preview must leave plenty of room for lease renewal.
-        timeout=(3,12) if action.endswith(("/concept","/bind","/reel")) else (8,65)
+        timeout=(3,12) if action.endswith(("/concept","/bind","/reel","/sketch")) else (8,65)
         r=self.http.request(method,self.origin+action,allow_redirects=False,timeout=timeout,**kw)
         if r.status_code==409:
             # Never stop a process for a generic conflict or transport error.
@@ -279,6 +279,16 @@ class Worker:
                     except (Canceled,LeaseExpired):raise
                     except (OSError,ValueError,RuntimeError,subprocess.SubprocessError,requests.RequestException):
                         print("Optional studio preview unavailable",flush=True)
+                    # This also covers jobs which bypassed the concept tick
+                    # because they resumed straight from a rig checkpoint.
+                    try:
+                        sketch=selected_sketch(work,info)
+                        if sketch:
+                            self.call("store/"+job["id"]+"/sketch",data=sketch,
+                                      headers={"X-PK-Lease":job["lease"]})
+                    except (Canceled,LeaseExpired):raise
+                    except (OSError,ValueError,RuntimeError,requests.RequestException):
+                        print("Optional studio sketch unavailable",flush=True)
             if stage=="ready":
                 for kind,prop in (("portrait","portrait"),("skin","result")):
                     if self.stopping.is_set():return

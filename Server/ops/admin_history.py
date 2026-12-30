@@ -70,7 +70,7 @@ def review(path,key):
 
 def collect(release,mode,wanted=None):
     import collections,hashlib
-    from studio_receipt import studio_report
+    from studio_receipt import selected_sketch,studio_report
     if not re.fullmatch(r'forge-[a-f0-9]{20}-trellis[0-9]+',release):raise ValueError('Unknown release')
     base=Path.home()/'demoBuild/prompts-night'
     sys.path.append(str(base/release/'Tools/Forge'))
@@ -87,12 +87,29 @@ def collect(release,mode,wanted=None):
             if status not in ('ready','failed') or ack.get('stage')!=status:continue
             if ack['key']!=folder.name or state.stat().st_mtime_ns!=ack['generated_ns']:continue
         except (OSError,ValueError,KeyError):continue
-        if mode!='all' and mode!=status:continue
+        if mode not in ('all','sketch') and mode!=status:continue
         digest=info.get('result','') if status=='ready' else ''
         if wanted is not None:
             token=hashlib.sha256((folder.name+'|'+status+'|'+digest).encode()).hexdigest()
             if token not in wanted:continue
         stats[status]+=1
+        if mode=='sketch':
+            if status=='ready' and (not re.fullmatch('[a-f0-9]{64}',digest) or ack.get('result')!=digest):continue
+            try:
+                data=selected_sketch(folder,info)
+                if not data:continue
+                with Image.open(io.BytesIO(data),formats=['PNG']) as src:
+                    if max(src.size)>2048 or min(src.size)<16:continue
+                    image=src.convert('RGBA')
+                    image.thumbnail((448,448),Image.Resampling.LANCZOS)
+                    out=io.BytesIO()
+                    image.info.clear()
+                    image.save(out,format='PNG')
+                packet.append(dict(key=folder.name,state=status,bundle=digest,
+                                   sketch=base64.b64encode(out.getvalue()).decode()))
+                stats['sketches']+=1
+            except (OSError,ValueError,KeyError,TypeError):stats['unavailable']+=1
+            continue
         row=dict(key=folder.name,state=status,bundle=digest,report=studio_report(folder,info))
         if status=='failed':
             # Only generated artifacts. Do not glob for images: some work
@@ -125,6 +142,32 @@ def collect(release,mode,wanted=None):
                 except Exception as err:stats['unavailable_'+type(err).__name__]+=1
         packet.append(row)
     return dict(stats=dict(stats),rows=packet)
+
+
+def apply_sketches(rows, path='file:/var/lib/promptknight/game.sqlite?mode=rw'):
+    import sqlite3,hashlib
+    db=sqlite3.connect(path,uri=True,timeout=8)
+    added=0
+    with db:
+        for row in rows:
+            key,status,bundle=row['key'],row['state'],row['bundle']
+            if not re.fullmatch('p[0-9a-f]{32}',key) or status not in ('ready','failed'):
+                raise ValueError('Invalid historical row')
+            if status=='ready' and not re.fullmatch('[0-9a-f]{64}',bundle):raise ValueError('Missing bundle hash')
+            data=base64.b64decode(row['sketch'],validate=True)
+            if not data.startswith(b'\x89PNG\r\n\x1a\n') or len(data)>2<<20:raise ValueError('Invalid thumbnail')
+            # Check again inside the write. A queued retry, new bundle or
+            # live worker receipt always wins over this one-off migration.
+            cur=db.execute("""INSERT INTO studio_inputs(skin,sketch,sketch_sha)
+              SELECT id,?,? FROM skins WHERE id=? AND
+                ((?='ready' AND state='ready' AND bundle=?) OR
+                 (?='failed' AND state IN ('failed','refunded')))
+              ON CONFLICT(skin) DO UPDATE SET sketch=excluded.sketch,
+                sketch_sha=excluded.sketch_sha WHERE studio_inputs.sketch IS NULL""",
+              (data,hashlib.sha256(data).hexdigest(),key,status,bundle,status))
+            added+=cur.rowcount
+    db.close()
+    return added
 
 
 def apply(rows):
@@ -201,8 +244,8 @@ def main():
     from cloud import ROOT,operator
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('release')
-    parser.add_argument('--mode',choices=('ready','failed','all','store'),default='all',
-                        help='store recovers missing final previews from verified game packages on the private asset service')
+    parser.add_argument('--mode',choices=('ready','failed','all','store','sketch'),default='all',
+                        help='store recovers final previews from game packages. sketch collects only retained generated sketches.')
     parser.add_argument('--apply',action='store_true',help='Insert missing private reports only')
     args=parser.parse_args()
     if not re.fullmatch('forge-[a-f0-9]{20}-trellis[0-9]+',args.release):raise SystemExit('Invalid release')
@@ -213,7 +256,8 @@ def main():
     def finish(data):
         print('Historical reports',data['stats'],flush=True)
         if args.apply and data['rows']:
-            insert='import sys,json,re,base64\n'+inspect.getsource(apply)+'\nprint(apply(json.load(sys.stdin)))'
+            fn=apply_sketches if args.mode=='sketch' else apply
+            insert='import sys,json,re,base64\n'+inspect.getsource(fn)+f'\nprint({fn.__name__}(json.load(sys.stdin)))'
             result=run(server,'sudo -n -u promptknight python3 -IB -c '+shlex.quote(insert),
                        json.dumps(data['rows']).encode())
             print('New reports',int(result))
@@ -231,6 +275,8 @@ rows=db.execute('''SELECT id,case when state='ready' then state else 'failed' en
     (SELECT 1 FROM studio_reports WHERE skin=skins.id)''')
 print(json.dumps([hashlib.sha256('|'.join(row).encode()).hexdigest() for row in rows]))
 """
+    if args.mode=='sketch':
+        tokens=tokens.replace("studio_reports WHERE skin=skins.id", "studio_inputs WHERE skin=skins.id AND sketch IS NOT NULL")
     wanted=json.loads(run(server,'sudo -n -u promptknight python3 -IB -c '+shlex.quote(tokens),b''))
     if not all(re.fullmatch('[0-9a-f]{64}',v) for v in wanted):raise SystemExit('Bad report match')
     if not wanted:print('No missing reports');return

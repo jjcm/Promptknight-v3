@@ -26,7 +26,7 @@ def run():
         page.locator("tbody .user").first.wait_for()
         def shot(name):
             page.evaluate("document.fonts.ready")
-            page.evaluate("Promise.all([...document.images].map(i=>{i.loading='eager';return i.decode()}))")
+            page.evaluate("Promise.all([...document.images].filter(i=>i.hasAttribute('src')).map(i=>{i.loading='eager';return i.decode()}))")
             over = page.evaluate("document.documentElement.scrollWidth>innerWidth || [...document.querySelectorAll('.table-frame,.meters,.console-bar,.console-width,.lane-box,.match,.filters,.repairStats,.repairStats footer')].some(n=>n.scrollWidth>n.clientWidth+1)")
             page.screenshot(path=folder/(name+".png"))
             if over:
@@ -44,12 +44,35 @@ def run():
             shot("games"+str(w))
             assert page.locator(".match").count()==3
             tab("queue",".lane-box ol")
+            card=page.locator(".lane-box li").first
+            expect(card.locator('p')).to_have_text('A corgi pilot in goggles and a leather flight jacket.')
+            expect(card.locator('figcaption')).to_have_text(['Reference','Sketch'])
+            assert card.locator('img').evaluate_all("async a=>{await Promise.all(a.map(i=>i.decode()));return a.length===2}")
+            assert card.evaluate("d=>d.scrollWidth<=d.clientWidth+1")
             shot("queue"+str(w))
             assert page.locator(".pos").count()==5
             assert page.locator(".lane-box").first.locator(".eta").all_inner_texts()==["Delayed · awaiting a new estimate"]*4
             expect(page.locator(".lane-box").last.locator(".eta")).to_contain_text("Est.")
             page.locator(".queueDetail").first.click()
             expect(page.locator("#detail .stageLine li")).to_have_count(6)
+            expect(page.locator('#detail .sourceTile')).to_have_count(2)
+            expect(page.locator('#detail .studioPrompt')).to_have_text('A corgi pilot in goggles and a leather flight jacket.')
+            for kind,label in [('sketch','Sketch'),('reference','Reference')]:
+                chip=page.locator('#detail [data-source="'+kind+'"]')
+                expect(chip).to_be_visible()
+                chip.click()
+                expect(page.locator('#inspectArt')).to_be_visible()
+                expect(page.locator('#artCaption')).to_have_text(label)
+                assert page.locator('#inspectArt img').evaluate("async n=>{await n.decode();return n.naturalWidth>0}")
+                assert page.locator('#inspectArt').evaluate('d=>d.scrollWidth<=d.clientWidth+1')
+                page.keyboard.press('Escape')
+                expect(page.locator('#inspectArt')).not_to_be_visible()
+                expect(page.locator('#detail')).to_be_visible()
+                expect(chip).to_be_focused()
+            assert page.locator('#detail').evaluate('d=>d.scrollWidth<=d.clientWidth+1')
+            expect(page.locator('#detail .artType')).to_have_text("Sketch")
+            expect(page.locator('#detail .noPreview')).to_have_count(0)
+            shot('inputs'+str(w))
             page.keyboard.press("Escape")
             tab("failed",".creation")
             expect(page.locator(".creation")).to_have_count(1)
@@ -67,6 +90,8 @@ def run():
             expect(page.locator("#detail .motionToggle")).to_have_text("Play")
             page.locator("#detail input[type=range]").press("End")
             expect(page.locator("#detail input[type=range]")).to_have_value("19")
+            expect(page.locator('#detail .sourceTile')).to_have_count(3)
+            assert page.locator('#detail').evaluate('d=>d.scrollWidth<=d.clientWidth+1')
             shot("motion"+str(w))
             page.locator("#detail .swapArt").click()
             expect(page.locator("#detail .studioImage")).to_be_visible()

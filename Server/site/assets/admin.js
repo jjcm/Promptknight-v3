@@ -107,7 +107,60 @@ const reasons={
 }
 const stageNames={concept:'Sketch',mesh:'3D model',rig:'Skeleton fit',samples:'Pose samples',reader:'Motion tracking setup',video:'Reference videos',camera:'Reference videos',track:'Motion tracking',face:'Facial motion',finish:'Motion checks',review:'Motion checks',export:'Packaging',repair:'Automatic repair',ready:'Ready',queue:'Queue'}
 const explain=x=>String(x).replaceAll('_',' ')
+const artViewer=$('#inspectArt')
+function studioInputs(s){
+ const input=s.inputs
+ if(!input)return s.description?`<p class="studioPrompt">${html(s.description)}</p>`:''
+ const items=[['reference','Reference'],['earlier','Earlier sketch'],['sketch','Sketch']].filter(([key])=>input[key])
+ const waiting=['queued','checkout','working'].includes(s.state)
+ const notes=[]
+ if(input.expired)notes.push('Reference expired')
+ if(!input.sketch)notes.push(waiting?'Waiting for sketch':'Sketch not saved')
+ const tiles=items.map(([key,label])=>`<button class="sourceTile" type="button" data-source="${key}" aria-label="Enlarge ${label.toLowerCase()}">
+   <img src="${html(input[key])}" alt="${label}" decoding="async" referrerpolicy="no-referrer">
+   <span>${label}<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><path d="M9 2h5v5M14 2 9 7M7 14H2V9m0 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+ </button>`).join('')
+ return `<div class="studioInputs${items.length===1?' oneArt':''}">
+    <div class="sourceText"><h3>Original prompt</h3>
+    <p class="studioPrompt" dir="auto">${input.prompt?html(input.prompt):'<em>Image only</em>'}</p>
+    ${notes.length?`<span class="inputNote">${notes.join(' · ')}</span>`:''}</div>
+    ${tiles?`<div class="sourceTiles">${tiles}</div>`:''}
+   </div>`
+}
+function clearArt(){
+ if(artViewer.open)artViewer.close()
+ $('img',artViewer).removeAttribute('src')
+ $('img',artViewer).alt=''
+ $('#artCaption').textContent=''
+}
+artViewer.addEventListener('close',()=>{if(!artViewer.open)clearArt()})
+artViewer.addEventListener('click',e=>{
+ if(e.target===artViewer){
+  const r=artViewer.getBoundingClientRect()
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)artViewer.close()
+ }
+})
+function bindStudioInputs(){
+ for(const tile of box.querySelectorAll('[data-source]')){
+  const image=$('img',tile)
+  function missing(){
+   tile.disabled=true;image.hidden=true
+   $('span',tile).textContent=image.alt+' unavailable'
+  }
+  image.onerror=missing
+  if(image.complete&&!image.naturalWidth)missing()
+  tile.onclick=()=>{
+   const shown=$('img',artViewer)
+   $('#artCaption').textContent=image.alt
+   shown.alt=image.alt
+   shown.onerror=()=>{if(artViewer.open){clearArt();missing()}}
+   shown.src=image.src
+   if(!artViewer.open)artViewer.showModal()
+  }
+ }
+}
 function stopDetail(){
+ clearArt()
  clearTimeout(studioTimer);clearInterval(playingTimer)
  studioRequest?.abort();activeSkin=0;studioKey=''
 }
@@ -155,18 +208,21 @@ function renderStudio(s){
  const showProgress=s.state==='working'||(failed&&s.progress>0)
  const motion=[count,tracked].filter(Boolean).join(' · ')|| (ready?'Animation complete':phase>=0&&phase<3?'Animation not started':failed?'No motion data saved':'')
  const heading=s.title||'Skin request'
- const still=s.image?`<img class="studioImage" src="${html(s.image)}" alt="${html(heading)}">`:
-  `<div class="noPreview">${picture(s)}<span>${failed?'No preview saved':'Waiting for a sketch'}</span></div>`
+ const pictureUrl=s.image||s.inputs?.sketch||s.inputs?.reference||s.inputs?.earlier
+ const stillLabel=s.image?(s.art==='concept'?'Sketch':s.art==='bind'?'Model':'Portrait'):
+  s.inputs?.sketch?'Sketch':s.inputs?.reference?'Reference':s.inputs?.earlier?'Earlier sketch':''
+ const still=pictureUrl?`<img class="studioImage" src="${html(pictureUrl)}" alt="${html(heading)} · ${stillLabel}" referrerpolicy="no-referrer">`:
+  `<div class="noPreview">${picture(s)}<span>${failed||ready||s.state==='canceled'?'No preview saved':'Waiting for a sketch'}</span></div>`
  $('div',box).innerHTML=`<section class="studioArt">
   ${s.reel?`<div class="reviewPlayer"><canvas width="256" height="256" aria-label="${html(s.clip)} motion preview"></canvas><div>
    <button type="button" class="motionToggle">Play</button><input type="range" min="0" max="19" value="0" aria-label="Preview frame"></div></div>`:still}
-  <span class="artType">${html(s.reel?explain(s.clip)+' · motion preview':s.art==='concept'?'Last sketch':s.art==='bind'?'Model preview':s.image?'Portrait':'')}</span>
-  ${s.reel&&s.image?'<button class="swapArt" type="button">Portrait</button>':''}
+  <span class="artType">${html(s.reel?explain(s.clip)+' · motion preview':stillLabel)}</span>
+  ${s.reel&&pictureUrl?`<button class="swapArt" type="button">${stillLabel}</button>`:''}
  </section><section class="copy">
   <div class="studioTitle">Skin studio <i aria-hidden="true">✦</i></div>
   <h2 id="detail-title">${html(heading)}</h2>
   <div class="studioBy">${badge(s.ownership||s.state)} <strong>${html(s.name)}</strong> · ${source}</div>
-  ${s.description?`<p class="studioPrompt">${html(s.description)}</p>`:''}
+  ${studioInputs(s)}
   <div class="studioStage"><strong>${html(status)}</strong>${showProgress?`<b>${Math.min(99,Math.floor(s.progress*100))}%</b>`:''}</div>
   ${showProgress?`<progress value="${Math.max(0,Math.min(s.progress,1))}" max="1" aria-label="Skin progress"></progress>`:''}
   ${s.lane?`<ol class="stageLine" aria-label="Production stages">${phases.map(([x],i)=>`<li class="${i===phase?failed?'stopped':'now':i<phase?'done':''}" ${i===phase?'aria-current="step"':''}>${x}</li>`).join('')}</ol>`:''}
@@ -176,6 +232,7 @@ function renderStudio(s){
   <small class="studioMeta">${[rig,r.meshes?r.meshes+(r.meshes===1?' fit':' fits'):'',r.revision?'Forge '+r.revision:'',stamp?date(stamp,true):''].filter(Boolean).join(' · ')}</small>
   <p role="status" class="studioError"></p>
  </section>`
+ bindStudioInputs()
  if(s.reel)playContactSheet(s)
  const swap=$('.swapArt',box)
  if(swap)swap.onclick=()=>{
@@ -183,9 +240,9 @@ function renderStudio(s){
    if(!$('.studioImage',art))art.insertAdjacentHTML('afterbegin',still)
    const showing=player.hidden=!player.hidden
    $('.studioImage',art).hidden=!showing
-   $('.artType',art).textContent=showing?'Portrait':explain(s.clip)+' · motion preview'
+   $('.artType',art).textContent=showing?stillLabel:explain(s.clip)+' · motion preview'
    if(showing && $('.motionToggle',art)?.textContent==='Pause')$('.motionToggle',art).click()
-   swap.textContent=showing?'Motion':'Portrait'
+   swap.textContent=showing?'Motion':stillLabel
  }
 }
 async function pollStudio(seq){
@@ -220,6 +277,14 @@ function detail(s){
  if(Number.isSafeInteger(s.seq)&&s.seq>0)pollStudio(s.seq)
 }
 box.addEventListener('close',()=>{stopDetail();$('div',box).replaceChildren()})
+function queueArt(s){
+ if(!Number.isSafeInteger(s.seq)||s.seq<=0)return ''
+ const url='/v1/admin/studio/'+s.seq+'/'
+ const tile=(path,label)=>`<figure><img data-input="${url+path}" alt="" decoding="async" loading="lazy" referrerpolicy="no-referrer"><figcaption>${label}</figcaption></figure>`
+ const ref=s.hasPhoto?tile('reference','Reference'):''
+ const sketch=/^[0-9a-f]{12}$/.test(s.sketchTag)?tile('sketch?v='+s.sketchTag,'Sketch'):''
+ return ref||sketch?`<div class="queueArt">${ref+sketch}</div>`:''
+}
 function queue(data){
  const active=data.rows.filter(s=>s.state==='working').length
  $('[data-view="queue"] small').textContent=active+' running · '+(data.total-active)+' waiting'
@@ -228,7 +293,8 @@ function queue(data){
   return `<section class="lane-box"><header><h3>${lane==='free'?'Free':'Rapid'} <span>${jobs.length}</span></h3><div class="worker" data-up="${info.online}">${info.online?'Worker online':'Worker offline'}</div></header>
     ${!jobs.length?'<div class="quiet-lane">No requests in this queue.</div>':`<ol>${jobs.map(s=>`<li><button class="queueDetail" data-item="${data.rows.indexOf(s)}" aria-label="Inspect ${html(s.name)}’s skin"></button>
      <span class="pos">${s.position}</span><div class="row-info"><div><strong>${html(s.name)}</strong>${badge(s.state)}</div>
-     <p>${html(s.title||s.description||'Image request')}</p>
+     <p dir="auto">${html(s.description||'Image only')}</p>
+     ${queueArt(s)}
      ${s.state==='working'?`<div class="work-progress"><span>${html(s.stage||'Creating')}</span><b>${Math.round(s.progress*100)}%</b></div><progress value="${Math.max(0,Math.min(1,s.progress))}" max="1"></progress>`:''}
      <small>Queued ${date(s.queued,true)}</small><span class="eta">${info.delayed?'Delayed · awaiting a new estimate':info.online&&s.seconds!=null?`Est. ${clock(data.asOf+s.seconds)} · ${duration(s.seconds)}`:'Estimate unavailable'}</span>
     </div></li>`).join('')}</ol>`}
@@ -242,7 +308,16 @@ function show(data){
  const markup=({players,games:matches,queue,skins,failed:failedSkins})[view](data)
  if(lastHTML!==markup){
   const index=document.activeElement?.dataset.item
+  // Keep loaded, access-controlled thumbnails only while the same item is
+  // visible in this queue. Polling a timer must not fetch the same image.
+  const thumbs=new Map([...list.querySelectorAll('img[data-input]')].map(img=>[img.dataset.input,img]))
   list.innerHTML=markup;lastHTML=markup
+  for(const image of list.querySelectorAll('img[data-input]')){
+   const url=image.dataset.input, existing=thumbs.get(url)
+   if(existing){image.replaceWith(existing);continue}
+   image.onerror=()=>{image.closest('figure')?.remove()}
+   image.src=url
+  }
   if(index!==undefined)list.querySelector('[data-item="'+Number(index)+'"]')?.focus({preventScroll:true})
  }
  const pages=$('#pages')
@@ -252,6 +327,7 @@ function show(data){
  $('#next').disabled=page*data.size>=data.total
 }
 function expire(){
+ clearArt()
  relay?.abort()
  list.replaceChildren()
  $('#who').textContent='My account'

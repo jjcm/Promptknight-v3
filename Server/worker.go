@@ -289,7 +289,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, lane string) {
 	cap := int64(2 << 20)
 	if kind == "skin" {
 		cap = 44 << 20
-	} else if kind == "concept" || kind == "bind" {
+	} else if kind == "concept" || kind == "bind" || kind == "sketch" {
 		cap = 12 << 20
 	} else if kind != "portrait" && kind != "reel" {
 		bad(w, "Invalid asset.")
@@ -326,7 +326,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, lane string) {
 			bad(w, "Invalid portrait.")
 			return
 		}
-		if kind == "concept" || kind == "bind" {
+		if kind == "concept" || kind == "bind" || kind == "sketch" {
 			s.storePreview(w, r, lane, key, secret, kind, raw)
 			return
 		}

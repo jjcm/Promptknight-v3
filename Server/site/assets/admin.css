@@ -292,3 +292,44 @@
 .repairStats div small{display:inline-block;margin-left:.64em}
 @media(max-width:1000px){.repairStats{grid-template-columns:repeat(3,1fr)}.repairStats header{grid-column:1/-1}.repairStats div{padding:0;border:0}}
 @media(max-width:640px){.repairStats{grid-template-columns:1fr;gap:.5rem;padding:.95rem}.repairStats div{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 .5rem;padding-top:.43em;border-top:1px solid var(--rule)}.repairStats div strong{font-size:1.17rem;grid-row:1/3;grid-column:2}.repairStats div small{margin:0;font-size:.8em}.repairStats div span{color:var(--fg)}}
+
+/* Keep the submitted artwork separate from the rendered portrait. */
+#detail .studioInputs{margin-top:21px;display:grid;gap:15px;min-width:0}
+#detail .sourceText{min-width:0}
+#detail .sourceText h3,#inspectArt h3{font:800 1.03rem/1.2 Barlow,Impact,sans-serif;letter-spacing:.055em;text-transform:uppercase;color:var(--aqua);margin:0 0 7px}
+#detail .studioInputs .studioPrompt{font-size:1.03rem;line-height:1.44;margin:0;overflow-wrap:anywhere;max-height:10.5em;overflow:auto}
+#detail .studioInputs .studioPrompt em,.inputNote{color:#abc2dc}
+.inputNote{display:block;font-size:.83rem;margin-top:8px}
+.sourceTiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
+.sourceTile{color:#edfbff;text-align:left;padding:0;background:#12294a;border:1px solid #416283;border-radius:13px;min-width:0;overflow:hidden;display:grid;grid-template-rows:1fr auto}
+.sourceTile:is(:hover,:focus-visible){border-color:var(--aqua);background:#1c3e5f}
+.sourceTile:focus-visible{outline:2px solid var(--aqua);outline-offset:2px}
+.sourceTile img{display:block;object-fit:contain;width:100%;height:clamp(100px,15.5vh,150px);background:radial-gradient(ellipse at 50% 34%,#405e82,#1c355b 84%)}
+.sourceTile[data-source=reference] img{background:#09192f}
+.sourceTile span{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:.87rem;font-weight:700;line-height:1.1;padding:9px 11px}
+.sourceTile svg{color:var(--aqua);flex-shrink:0}
+.sourceTile:disabled{cursor:default;color:#a8c0db}
+#detail .studioInputs.oneArt{grid-template-columns:1fr minmax(108px,30%);align-items:start}
+.oneArt img{height:clamp(90px,13.8vh,129px)}
+#inspectArt{width:min(670px,94vw);max-width:94vw;max-height:94svh;padding:0;background:#0b223e;border:1px solid #416283;overflow:hidden;border-radius:18px;box-shadow:0 18px 74px #02081fb3}
+#inspectArt form{margin:0;padding:10px 12px 10px 22px;display:flex;align-items:center;justify-content:space-between}
+#inspectArt h3{font-size:1.26rem;margin:0}
+#inspectArt button{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;border:1px solid #54779d;background:#0a1732;color:white;font-size:25px}
+#inspectArt img{display:block;width:100%;height:min(74svh,670px);object-fit:contain;background:radial-gradient(ellipse at 50% 36%,#3d597a,#162d50)}
+#inspectArt::backdrop{background:#020814d4;backdrop-filter:blur(8px)}
+@media(max-width:990px){
+ .sourceTile span{font-size:.78rem;padding:8px}
+}
+@media(max-width:450px){
+ #detail .studioInputs{margin-top:16px}
+ .sourceTile span{font-size:.76rem;min-height:37px}
+ .sourceTile img{height:104px}
+ .sourceTile svg{display:none}
+}
+
+.row-info p{white-space:pre-wrap}
+.row-info .queueArt{display:flex;justify-content:flex-start;gap:9px;margin:0 0 14px}
+.queueArt figure{width:min(108px,48%);margin:0;overflow:hidden;border:1px solid #405e82;border-radius:10px;background:#153152}
+.queueArt img{width:100%;height:80px;object-fit:contain;background:radial-gradient(ellipse at 50% 34%,#405e82,#1c355b 84%);display:block}
+.queueArt figcaption{padding:5px 7px;font-size:.77rem;font-weight:700;color:#def8ff}
+.queueArt:empty{display:none}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"fmt"
 	"image"
 	"image/draw"
@@ -151,6 +152,32 @@ func TestAdminBrowser(t *testing.T) {
  VALUES(?,?,?,'auto','free','failed',?,?,0.94,'Motion check failed','Mister Paws')`, failed, owner.ID, "A black and white cat in a yellow raincoat.", a.sec()-500, a.sec())
 	execSQL(`INSERT INTO studio_reports(skin,report,art,thumb,reel,clip) VALUES(?,?,'bind',?,?,?)`, failed,
 		`{"revision":91,"phase":"exhausted","step":"finish","rig":"quadruped","failure":"swing","checks":["shaft_clearance","slip"],"planned":24,"films":24,"tracked":21,"astra":["cannot_repair"]}`, thumb.Bytes(), reel.Bytes(), clip)
+	// Two different built-in corgi thumbnails stand in for private inputs.
+	// Neither the screenshots nor the local test server need player data.
+	photoPNG := func(name string) []byte {
+		data, err := os.ReadFile(filepath.Join(a.cfg.Web, "assets", "cast", name+".webp"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		src, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		if err = png.Encode(&out, src); err != nil {
+			t.Fatal(err)
+		}
+		return out.Bytes()
+	}
+	normalized, err := normalizeImage(base64.StdEncoding.EncodeToString(photoPNG("dash_meshy")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	concept := photoPNG("dash")
+	execSQL(`INSERT INTO studio_inputs(skin,original,has_reference,photo,sketch,sketch_sha)
+		SELECT id,?,1,?,?,? FROM skins WHERE state='working'`, "A corgi pilot in goggles and a leather flight jacket.", adminPhoto(normalized), concept, digest(concept))
+	execSQL(`INSERT INTO studio_inputs(skin,original,has_reference,photo,sketch,sketch_sha,earlier,earlier_sha) VALUES(?,?,1,?,?,?,?,?)`, failed,
+		"A black and white cat in a yellow raincoat.", adminPhoto(normalized), concept, digest(concept), thumb.Bytes(), digest(thumb.Bytes()))
 	for _, lane := range []string{"free", "rapid"} {
 		execSQL("INSERT INTO workers(lane,seen) VALUES(?,?)", lane, a.sec())
 	}

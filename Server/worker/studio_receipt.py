@@ -55,3 +55,32 @@ def studio_report(work,info):
             elif info.get('failure') in ('swing','swing_arc'):
                 many('checks',info.get('swing_checks'),CHECKS)
     return report
+
+def selected_sketch(work, info):
+    """Return the drawing used to build this model, even after a warm resume.
+
+    Never guess from directory order or substitute a portrait for a drawing.
+    Failed art runs can have a first draft but no selected mesh yet.
+    """
+    if work.is_symlink() or (work/'Concepts').is_symlink():
+        return
+    receipt=work/'binding.json'
+    if receipt.is_symlink():return
+    if receipt.exists():
+        if not receipt.is_file() or receipt.stat().st_size>128*1024:return
+        binding=json.loads(receipt.read_bytes())
+        if not isinstance(binding,dict) or binding.get('verified') is not True or binding.get('id')!=work.name:return
+        index=binding.get('index')
+        # The base sketchbook and the two alternate pose books.
+        if type(index)!=int or index//10 not in (0,1,2) or index%10 not in range(1,6):return
+        art=work/'Concepts'/f'{index}.png'
+    elif info.get('stage')=='failed':
+        art=work/'preview.png' if info.get('art')=='concept' else work/'Concepts/1.png'
+    else:
+        return
+    if art.is_symlink() or not art.is_file():return
+    stat=art.stat()
+    if stat.st_nlink!=1 or not 32<=stat.st_size<=12<<20:return
+    with art.open('rb') as src:
+        data=src.read(stat.st_size+1)
+    if data.startswith(b'\x89PNG\r\n\x1a\n') and len(data)==stat.st_size:return data

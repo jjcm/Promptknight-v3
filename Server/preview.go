@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"database/sql"
 	"golang.org/x/image/draw"
 	"image"
 	"image/png"
@@ -16,8 +17,9 @@ func validStep(v string) bool {
 	return false
 }
 
-// Only one small working thumbnail per job. Re-encode the generated artwork,
-// drop metadata and discard the row with the terminal state transaction.
+// Re-encode generated artwork to drop metadata. The player sees only
+// the latest working image. Save the selected drawing separately so a
+// late upload can never displace the model in the player's preview.
 func (s *server) storePreview(w http.ResponseWriter, r *http.Request, lane, key, secret, kind string, raw []byte) {
 	src, err := png.Decode(bytes.NewReader(raw))
 	if err != nil {
@@ -37,10 +39,18 @@ func (s *server) storePreview(w http.ResponseWriter, r *http.Request, lane, key,
 		return
 	}
 	keyHash := digest(data.Bytes())
-	result, err := s.db.Exec(`INSERT INTO previews (skin,art,digest,thumb)
+	var result sql.Result
+	if kind == "sketch" {
+		result, err = s.db.ExecContext(r.Context(), `INSERT INTO studio_inputs(skin,sketch,sketch_sha)
+    SELECT id,?,? FROM skins WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>?
+    ON CONFLICT(skin) DO UPDATE SET sketch=excluded.sketch,sketch_sha=excluded.sketch_sha`,
+			data.Bytes(), keyHash, key, lane, secret, s.sec())
+	} else {
+		result, err = s.db.ExecContext(r.Context(), `INSERT INTO previews (skin,art,digest,thumb)
         SELECT id,?,?,? FROM skins WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>?
         ON CONFLICT(skin) DO UPDATE SET art=excluded.art,digest=excluded.digest,thumb=excluded.thumb`,
-		kind, keyHash, data.Bytes(), key, lane, secret, s.sec())
+			kind, keyHash, data.Bytes(), key, lane, secret, s.sec())
+	}
 	if err != nil {
 		internal(w, err)
 		return

@@ -153,7 +153,7 @@ async function download(){
  }
 }
 function privacy(){
- popup(`<h2>Player <em>privacy</em></h2><p>PromptKnight stores your username, email, password hash, friends, match results and creations. A session cookie keeps you signed in. Your email stays private.</p><p>Use references you have permission to share. Images are resized, stripped of metadata and sent to our generation machine. Rapid sends your prompt, resized reference if provided and generated views to fal for sketches and animation. Stripe hosts payment details.</p><p>Your skin appears to other players during a match. If you lose on its trial run, the skin goes into the Blender for other players to use. Avoid personal details in prompts and images.</p><button data-action="close" class="btn lime">Got it</button>`)
+ popup(`<h2>Player <em>privacy</em></h2><p>PromptKnight stores your username, email, password hash, friends, match results and creations. A session cookie keeps you signed in. Your email stays private.</p><p>Use references you have permission to share. Images are resized, stripped of metadata and sent to our generation machine. For troubleshooting, the game administrator can compare the prompt and generated sketch with a private reference thumbnail. Reference thumbnails expire after three newer results of the same kind (completed or failed) and are removed if you cancel. Rapid sends your prompt, resized reference if provided and generated views to fal for sketches and animation. Stripe hosts payment details.</p><p>Your skin appears to other players during a match. If you lose on its trial run, the skin goes into the Blender for other players to use. Avoid personal details in prompts and images.</p><button data-action="close" class="btn lime">Got it</button>`)
 }
 
 function authPage(register){
@@ -611,7 +611,7 @@ async function submit(form){
     draft.key ||= crypto.randomUUID().replaceAll('-','')
     let data
     try{
-       data=await api('skins',{request:draft.key,prompt:draft.prompt.trim(),lane:draft.lane,reference:draft.ref,offer:form.querySelector('input[name=lane]:checked')?.dataset.offer||''})
+       data=await api('skins',{request:draft.key,prompt:draft.prompt,lane:draft.lane,reference:draft.ref,offer:form.querySelector('input[name=lane]:checked')?.dataset.offer||''})
     }catch(e){
        if(e.code===503||e.code===409||!e.code){
           try{

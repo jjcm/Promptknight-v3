@@ -144,6 +144,14 @@ func (s *server) adminStudio(w http.ResponseWriter, r *http.Request) {
 		"stage": label, "created": created, "queued": queued, "began": started, "finished": finished, "touched": touched,
 		"progress": progress, "remaining": remaining, "attempts": attempts, "report": v.clean(), "asOf": s.sec()}
 	id := strconv.FormatInt(seq, 10)
+	if state != "canceled" {
+		inputs, err := s.studioInputs(r.Context(), seq)
+		if err != nil {
+			internal(w, err)
+			return
+		}
+		data["inputs"] = inputs
+	}
 	if state == "ready" {
 		data["ownership"] = owned
 		if portrait {
@@ -163,6 +171,10 @@ func (s *server) adminStudio(w http.ResponseWriter, r *http.Request) {
 func (s *server) adminArt(w http.ResponseWriter, r *http.Request) {
 	seq, err := strconv.ParseInt(r.PathValue("seq"), 10, 64)
 	kind := r.PathValue("art")
+	if err == nil && seq > 0 && (kind == "reference" || kind == "sketch" || kind == "earlier") {
+		s.serveInput(w, r, seq, kind)
+		return
+	}
 	if err != nil || seq <= 0 || (kind != "preview" && kind != "reel") {
 		problem(w, 404, "Preview unavailable.")
 		return

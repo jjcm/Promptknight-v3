@@ -64,6 +64,34 @@ class CancelTest(unittest.TestCase):
         self.w.send_preview(self.message,folder,info,None)
         self.assertEqual(self.w.call.call_count,2)
 
+    def test_verified_selection_wins_over_first_sketch_and_model(self):
+        work=self.root/"jobs"/self.key
+        (work/'Concepts').mkdir(parents=True)
+        png=b"\x89PNG\r\n\x1a\n"+b"sample"*6
+        img=work/'Concepts/12.png'
+        for path,tag in ((work/'Concepts/1.png', b"first"),(img,b"chosen"),(work/'preview.png',b"model")):
+            path.write_bytes(png+tag)
+        ready=dict(stage="ready",art="bind")
+        receipt=work/"binding.json"
+        self.assertIsNone(poller.selected_sketch(work,ready))
+        self.assertEqual(poller.selected_sketch(work,dict(stage='failed')),png+b"first")
+        self.assertEqual(poller.selected_sketch(work,dict(stage='failed',art="concept")),png+b"model")
+        for idx in ("../reference",0,True,19,26,1.0,None):
+            poller.safe_json(receipt,dict(id=self.key,verified=True,index=idx))
+            self.assertIsNone(poller.selected_sketch(work,ready))
+        poller.safe_json(receipt,dict(id='different',verified=True,index=12))
+        self.assertIsNone(poller.selected_sketch(work,ready))
+        poller.safe_json(receipt,dict(id=self.key,verified=True,index=12))
+        self.assertEqual(poller.selected_sketch(work,ready),png+b"chosen")
+        (work/"Concepts").rename(work/"real")
+        (work/"Concepts").symlink_to(work/"real")
+        self.assertIsNone(poller.selected_sketch(work,ready))
+        (work/"Concepts").unlink()
+        (work/"real").rename(work/"Concepts")
+        img.unlink()
+        img.symlink_to(work/'preview.png')
+        self.assertIsNone(poller.selected_sketch(work,ready))
+
     def test_only_this_job(self):
         self.w.http.request.return_value=self.response
         with self.assertRaises(poller.Canceled):

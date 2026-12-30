@@ -19,6 +19,7 @@ import (
 )
 
 const maxReference = 6 << 20
+const imageOnlyPrompt = "Create an original playable character inspired by this reference."
 
 const automaticRig = "auto"
 
@@ -75,12 +76,18 @@ func (s *server) requestSkin(w http.ResponseWriter, r *http.Request, p player) {
 	if !parse(w, r, &q, base64Limit()) {
 		return
 	}
+	original := q.Prompt
 	q.Prompt = strings.Join(strings.Fields(q.Prompt), " ")
+	if q.Prompt == "" {
+		original = ""
+	} else if len(original) > 4096 {
+		original = q.Prompt
+	}
 	if q.Lane == "" {
 		q.Lane = "free"
 	}
 	if q.Prompt == "" && q.Reference != "" {
-		q.Prompt = "Create an original playable character inspired by this reference."
+		q.Prompt = imageOnlyPrompt
 	}
 	if utf8.RuneCountInString(q.Prompt) < 3 || utf8.RuneCountInString(q.Prompt) > 240 || strings.IndexFunc(q.Prompt, unicode.IsControl) >= 0 || !validID(q.Request, 32) || (q.Lane != "rapid" && q.Lane != "free") {
 		bad(w, "Use a short character description (3–240 characters) or add a reference.")
@@ -118,7 +125,14 @@ func (s *server) requestSkin(w http.ResponseWriter, r *http.Request, p player) {
 		amount = s.cfg.Price
 		queued = 0
 	}
-	res, err := s.db.Exec(`INSERT INTO skins(id,uid,prompt,rig,lane,state,reference,created,queued,amount,price)
+	photo := adminPhoto(ref)
+	tx, err := s.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		internal(w, err)
+		return
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`INSERT INTO skins(id,uid,prompt,rig,lane,state,reference,created,queued,amount,price)
  SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE
  (SELECT count(*) FROM skins WHERE state IN ('checkout','queued','working'))<500
  ON CONFLICT DO NOTHING`, key, p.ID, q.Prompt, automaticRig, q.Lane, state, ref, s.sec(), queued, amount, s.cfg.PriceID)
@@ -126,7 +140,19 @@ func (s *server) requestSkin(w http.ResponseWriter, r *http.Request, p player) {
 		internal(w, err)
 		return
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	n, err := res.RowsAffected()
+	if err == nil && n == 1 {
+		_, err = tx.Exec(`INSERT INTO studio_inputs(skin,original,has_reference,photo) VALUES(?,?,?,?)`,
+			key, original, len(ref) > 0, photo)
+	}
+	if err == nil {
+		err = tx.Commit()
+	}
+	if err != nil {
+		internal(w, err)
+		return
+	}
+	if n == 0 {
 		if s.db.QueryRow("SELECT lane FROM skins WHERE id=? AND uid=?", key, p.ID).Scan(&lane) != nil {
 			var busy bool
 			if s.db.QueryRow("SELECT EXISTS(SELECT 1 FROM skins WHERE uid=? AND state IN ('checkout','queued','working'))", p.ID).Scan(&busy) == nil && busy {

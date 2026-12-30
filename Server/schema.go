@@ -50,6 +50,46 @@ CREATE TABLE IF NOT EXISTS featured_trials(
 CREATE TABLE IF NOT EXISTS previews(
  skin TEXT PRIMARY KEY REFERENCES skins(id) ON DELETE CASCADE, step TEXT NOT NULL DEFAULT '',
  art TEXT NOT NULL DEFAULT '', digest TEXT NOT NULL DEFAULT '', thumb BLOB);
+-- Only the browser admin can read the comparison. Preserve the chosen
+-- sketch when the worker swaps preview.png for the first 3D portrait.
+CREATE TABLE IF NOT EXISTS studio_inputs(
+ skin TEXT PRIMARY KEY REFERENCES skins(id) ON DELETE CASCADE,
+ original TEXT, has_reference INTEGER, photo BLOB, sketch BLOB, sketch_sha TEXT,
+ earlier BLOB, earlier_sha TEXT);
+CREATE TRIGGER IF NOT EXISTS studio_new_sketch AFTER INSERT ON previews
+ WHEN NEW.art='concept' AND length(NEW.thumb)>0
+ BEGIN
+ INSERT INTO studio_inputs(skin,sketch,sketch_sha) VALUES(NEW.skin,NEW.thumb,NEW.digest)
+ ON CONFLICT(skin) DO UPDATE SET sketch=excluded.sketch,sketch_sha=excluded.sketch_sha;
+ END;
+CREATE TRIGGER IF NOT EXISTS studio_changed_sketch AFTER UPDATE OF art,thumb ON previews
+ WHEN NEW.art='concept' AND length(NEW.thumb)>0
+ BEGIN
+ INSERT INTO studio_inputs(skin,sketch,sketch_sha) VALUES(NEW.skin,NEW.thumb,NEW.digest)
+ ON CONFLICT(skin) DO UPDATE SET sketch=excluded.sketch,sketch_sha=excluded.sketch_sha;
+ END;
+CREATE TRIGGER IF NOT EXISTS studio_earlier_sketch BEFORE UPDATE OF state ON skins
+ WHEN OLD.state IN ('failed','refunded') AND NEW.state='queued'
+ BEGIN
+ UPDATE studio_inputs SET earlier=coalesce(earlier,sketch),
+ earlier_sha=coalesce(earlier_sha,sketch_sha), sketch=NULL, sketch_sha=NULL
+ WHERE skin=NEW.id;
+ END;
+CREATE TRIGGER IF NOT EXISTS studio_drop_canceled AFTER UPDATE OF state ON skins
+ WHEN NEW.state='canceled' OR (OLD.state='checkout' AND NEW.state='failed')
+ BEGIN DELETE FROM studio_inputs WHERE skin=NEW.id; END;
+-- The original worker JPEG is discarded on settlement. Bound even the
+-- private, resized photo comparisons by the last three results in each
+-- history, including text-only jobs in those counts. A refund stays in
+-- the failure history.
+CREATE TRIGGER IF NOT EXISTS studio_trim_inputs AFTER UPDATE OF state ON skins
+ WHEN NEW.state IN ('ready','failed','refunded') AND NEW.state<>OLD.state
+ BEGIN
+ UPDATE studio_inputs SET photo=NULL WHERE photo IS NOT NULL
+ AND skin IN (SELECT id FROM skins WHERE state IN ('ready','failed','refunded'))
+ AND skin NOT IN (SELECT id FROM skins WHERE state='ready' ORDER BY finished DESC,seq DESC LIMIT 3)
+ AND skin NOT IN (SELECT id FROM skins WHERE state IN ('failed','refunded') ORDER BY finished DESC,seq DESC LIMIT 3);
+ END;
 -- Keep a generated thumbnail and a small, allowlisted progress report.
 -- This is separate from the transient, owner-visible preview and uploads.
 CREATE TABLE IF NOT EXISTS studio_reports(

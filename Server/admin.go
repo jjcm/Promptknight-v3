@@ -62,7 +62,7 @@ func (s *server) adminRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /v1/admin", s.adminOnly(false, s.adminView))
 	m.HandleFunc("GET /v1/admin/studio/{seq}", s.adminOnly(false, s.adminStudio))
 	m.HandleFunc("GET /v1/admin/studio/{seq}/{art}", s.adminOnly(false, s.adminArt))
-	// Only derived artwork is available. Never expose uploads or source files.
+	// Only generated portraits use the asset store. Input thumbnails stay private.
 	m.HandleFunc("GET /v1/admin/portrait/{seq}", s.adminOnly(false, func(w http.ResponseWriter, r *http.Request) {
 		n, err := strconv.ParseInt(r.PathValue("seq"), 10, 64)
 		var image string
@@ -223,9 +223,12 @@ func (s *server) adminView(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) adminQueue(ctx context.Context, lanes map[string]timing) ([]obj, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT k.seq,u.username,k.lane,k.state,k.queued,k.began,k.title,k.prompt,k.progress,k.label,k.attempts
-        FROM skins k JOIN users u ON u.id=k.uid WHERE k.state IN ('queued','working')
-        ORDER BY k.lane,k.state='working' DESC,k.queued,k.seq`)
+	rows, err := s.db.QueryContext(ctx, `SELECT k.seq,u.username,k.lane,k.state,k.queued,k.began,k.title,
+        coalesce(i.original,nullif(k.prompt,?),''),k.progress,k.label,k.attempts,
+        coalesce(length(i.photo),length(k.reference),0)>0,coalesce(substr(i.sketch_sha,1,12),'')
+        FROM skins k JOIN users u ON u.id=k.uid LEFT JOIN studio_inputs i ON i.skin=k.id
+        WHERE k.state IN ('queued','working')
+        ORDER BY k.lane,k.state='working' DESC,k.queued,k.seq`, imageOnlyPrompt)
 	if err != nil {
 		return nil, err
 	}
@@ -233,15 +236,16 @@ func (s *server) adminQueue(ctx context.Context, lanes map[string]timing) ([]obj
 	out := []obj{}
 	positions := map[string]int{}
 	for rows.Next() {
-		var name, lane, state, title, prompt, label string
+		var name, lane, state, title, prompt, label, sketchTag string
+		var photo bool
 		var queued, began, attempt, seq int64
 		var progress float64
-		if err := rows.Scan(&seq, &name, &lane, &state, &queued, &began, &title, &prompt, &progress, &label, &attempt); err != nil {
+		if err := rows.Scan(&seq, &name, &lane, &state, &queued, &began, &title, &prompt, &progress, &label, &attempt, &photo, &sketchTag); err != nil {
 			return nil, err
 		}
 		positions[lane]++
 		out = append(out, obj{"seq": seq, "name": name, "lane": lane, "state": state, "queued": queued, "began": began, "title": title, "description": prompt,
-			"progress": progress, "stage": label, "attempts": attempt, "position": positions[lane]})
+			"progress": progress, "stage": label, "attempts": attempt, "position": positions[lane], "hasPhoto": photo, "sketchTag": sketchTag})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
