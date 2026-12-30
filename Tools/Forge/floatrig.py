@@ -7,6 +7,31 @@ landmarks. Soft shapes get an independently tracked crown, tail and flanks.
 import re
 import numpy as np
 
+_SHAFT=re.compile(r'\b(?:pencils?|crayons?|(?:fountain |ballpoint |felt[- ]tip |marker )?pens?|markers?|chalk sticks?|drumsticks?|batons?|pool cues?)\b',re.I)
+_SOFT=re.compile(r'\b(?:bendy|bending|flexible|floppy|jelly(?:fish)?|rubber|squishy|soft|plush|wiggly|noodle|balloon|slime|tentacles?)\b',re.I)
+_ART=re.compile(r'\b(?:pencil|marker|crayon|pen)(?:[- ]and[- ]ink)?[- ](?:sketch|drawing|shading|art|illustration|style|drawn|strokes?)\b',re.I)
+
+
+def rigid_shaft(spec,size):
+    """Recognize tall hard props even on a preserved soft-rig take.
+
+    A drawing medium, an accessory on a wide creature, and an explicitly
+    flexible body should not remove local movement.
+    """
+    if size[2]<2.*max(size[:2]):return False
+    subject=spec.get('original') or spec.get('prompt','')
+    return bool(_SHAFT.search(subject) and not _SOFT.search(subject) and not _ART.search(subject))
+
+
+def flex_gain(size):
+    """Limit differential rotation where side weights converge on a thin shaft.
+
+    Tip travel grows with height. The blend across the two sides only grows
+    with their span. Keep root rotation, translation and bank independent.
+    """
+    return min(1.,2.*max(size[:2])/size[2])
+
+
 def install(rig):
     v=rig.v
     size=rig.size
@@ -19,6 +44,7 @@ def install(rig):
     x,y,z=u.T
     text=rig.spec.get('original','')+' '+rig.spec.get('prompt','')
     stiff=bool(re.search(r'\b(?:robot|cabinet|toaster|android|machine|satellite|television|monitor|box|tin|vehicle|drone|metal|tank|computer|console|truck|ship|tv|steel|mecha|chassis|spaceship|arcade|clock|crate|cannon|kettle|appliance)\b',text,re.I))
+    stiff=stiff or rigid_shaft(rig.spec,size)
     center=np.array([.5,.5,.452])
     def joint(name,at,parent=None,tint=None):
         return rig.add(name,lo+size*np.asarray(at),parent,tint=tint,link=False)
@@ -126,7 +152,10 @@ def suspend(clip,key):
     rate=n/clip.duration
     smooth=lambda x,t=.039:gaussian(x,max(.61,t*rate),clip.loop)
     root=p[:,0]
-    stiff=a.aux['rigid']
+    # Older saved recordings name the same lower pivot keel instead of
+    # motor. Fit their original points without editing the bind or the film.
+    stiff=a.aux['rigid'] or rigid_shaft(a.spec,a.size)
+    gain=flex_gain(a.size)
     height=a.aux['hover_cm']
     h=a.h
     mix=.24 if key in ('win','down','hit','turn') else .16
@@ -153,7 +182,7 @@ def suspend(clip,key):
         else:
             limit=.491 if label.startswith(('fin','tail')) else .178 if label=='head' else .13
             delta=smooth(local[:,j],.053)
-            r[:,j]=bank@matrices(limit*np.tanh(delta/limit))
+            r[:,j]=bank@matrices(gain*limit*np.tanh(delta/limit))
     for i,frame in enumerate(clip.poses):
         frame.p[0]=loc[i]
         frame.r=r[i]
@@ -165,4 +194,5 @@ def suspend(clip,key):
     lift=-feet.smoother_min(np.minimum(low-safe,0.),max(1.4,rate*.036),clip.loop)
     for q,dz in zip(clip.poses,lift):q.p[:,2]+=dz
     clip.meta.update(suspension='rigid' if stiff else 'soft',clearance_cm=float((low+lift).min()))
+    if not stiff and gain<1.:clip.meta['flex_gain']=float(gain)
     return clip

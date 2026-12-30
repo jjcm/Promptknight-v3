@@ -140,6 +140,7 @@ python3 -B Tools/Forge/test_repair_loop.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_lining.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_contact_fields.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_facing.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_floatrig.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_compact.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_face.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_visor.py

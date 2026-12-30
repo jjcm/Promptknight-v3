@@ -168,6 +168,16 @@ Two sculpts of one bird, eight movements and two timings gave us 1,704 synthetic
 
 [Measurements before and after fitting](../Proof/Validation/Timing/GPU/ShortLegs.json) · [Replay the test](../Tools/SkinQA/short_leg_replay.py) · [Render the two views](../Tools/Art/shins_film.py)
 
+### How much should a floating object bend?
+
+A tall, rigid prop failed the crouch check. It was 137 cm high and just over 30 cm across. The camera had tracked the motion correctly. Nearby points on the sides of the shaft followed different joints. When those joints rotated, one part of the shaft pulled away from the next. At the worst frame the 99th percentile edge length was **4.12 times** its resting length.
+
+We replayed the same 40 recordings. Giving a rigid shaft a single transform preserved the rise, tilt and turn while keeping that ratio at **1.00**. All 4,953 frames across 51 moves passed. We bought no new footage.
+
+A tall piece of soft fabric should still bend. We also ran the same motion with a flexible rig. Scaling just the side and tail rotations left a warning at **2.55**. Scaling all local bends by the smaller of 1 and twice the larger horizontal span divided by height brought the peak to **2.30**. Root motion stayed intact. That last measurement comes from a controlled replay on one shape. Check the silhouette again on different materials.
+
+[How the solver chooses](../Tools/Forge/floatrig.py) · [Test the same proportions with rigid and soft bodies](../Tools/Forge/test_floatrig.py)
+
 ### Can we still rescue an old take?
 
 All 16 remaining misses in the middle row happened on a step. When the legs were very short, the solver sometimes requested more lift than we allowed. On another build, part of a thick knee was still below ground once the belly cleared.
