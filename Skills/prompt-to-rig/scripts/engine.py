@@ -14,7 +14,7 @@ HELPERS = {
     "concept": ("", "VIEWS"),
     "sculpt_budget": ("import math, time", "MAX_FACES AIM BATCH cluster prepare reconstruct simplify"),
     "artist": ("import math\nimport numpy as np\nfrom PIL import Image", "score prepare_reference"),
-    "courier": ("import json, os", "read save"),
+    "courier": ("import json, os", "LIMITS read save"),
     "topology_report": ("import numpy as np\nfrom scipy.sparse import coo_matrix, csgraph", "stats"),
     "brief": ("import re", "SIZES DESCRIPTORS PAIR LEG_PAIR FOUR_LEGS four_legs human_centaur short_wings food_costume WING_SHAPE CASTING fan_pose natural_insect drawing animal_view hoofed CENTAUR centaur_arms"),
 }

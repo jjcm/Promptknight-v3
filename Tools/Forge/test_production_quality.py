@@ -38,6 +38,23 @@ def fixture(kind='biped',legs=2):
 
 
 class Quality(unittest.TestCase):
+    def test_oversize_packet_tries_lossless_before_altering_surface(self):
+        import pack, zlib, struct
+        from unittest.mock import patch
+        raw=bytes(range(128))*2048
+        ordinary=zlib.compress(raw,3)
+        tight=zlib.compress(raw,9)
+        self.assertLess(len(tight),len(ordinary))
+        header=b'PNS7'+struct.pack('<I',len(raw))
+        with patch('pack.zlib.compress',wraps=zlib.compress) as compressor:
+            self.assertEqual(pack.encode_packet(b'PNS7',raw,len(header+ordinary)),header+ordinary)
+            compressor.assert_called_once_with(raw,3)
+        encoded=pack.encode_packet(b'PNS7',raw,len(header+ordinary)-1)
+        self.assertEqual(encoded,header+tight)
+        self.assertEqual(zlib.decompress(encoded[8:]),raw)
+        self.assertEqual(pack.encode_packet(b'PNS7',raw,1),encoded)
+        self.assertEqual(pack.encode_packet(b'PNS7',raw,1,repack=True),encoded)
+
     def test_known_body_plans(self):
         self.assertEqual((len(q.TRACKS),len(q.ARMED)),(51,31))
         with self.assertRaises(ValueError):q.assess(**fixture('crawler',4))

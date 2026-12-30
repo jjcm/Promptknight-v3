@@ -17,8 +17,8 @@ import repair_tools as tools
 import studio_frame
 
 JOURNAL=Path('interventions.json')
-ATTEMPTS=4
-LOCAL=1
+MAX_ASTRA_REPAIRS=4
+MAX_REPAIRS=5  # Local and model-directed combined. The final review runs no tool.
 ENV_KEYS=('NIGHT_RECUT_PROFILE','NIGHT_RECUT_TRACKS','NIGHT_RECUT_PLAN','NIGHT_REPACK','NIGHT_FIT_VIEW')
 
 
@@ -164,11 +164,27 @@ def local_action(item):
     if category=='tool' and item['stage'] not in ('concept','rig'):return 'retry_saved'
 
 
+def first_remedy(reports):
+    # A cleanly resolved fit does not make a later hammer or gun failure
+    # ambiguous. Limit automatic repairs to one per independent step, even
+    # across restarts or an intervening Astra operation. Treat alternate
+    # diagnoses at the same step as one problem for escalation.
+    def step(record):
+        kind=record['category']
+        if kind in ('rig','eyes'):return 'fit'
+        if kind in ('swing','swing_arc'):return 'swing'
+        if kind in ('unknown','tool'):return 'tool'
+        return kind
+    current=step(reports[-1])
+    if all(step(r)!=current for r in reports[:-1]):
+        return local_action(reports[-1])
+
+
 def choices(job,book):
     if Path('declined.json').exists():return []
     item=book['reports'][-1]
     used={r['operation'] for r in book['calls']}
-    if len(book['calls'])>=ATTEMPTS+LOCAL or sum(c['actor']=='astra' for c in book['calls'])>=ATTEMPTS:return []
+    if len(book['calls'])>=MAX_REPAIRS or sum(c['actor']=='astra' for c in book['calls'])>=MAX_ASTRA_REPAIRS:return []
     category=item['category']
     menu=[]
     if (category=='concept' and item['stage']=='concept' and item['checks'] and tools.not_filmed(job)
@@ -220,7 +236,7 @@ def read_book(job):
     book=json.loads(JOURNAL.read_bytes())
     if (book['version']!=1 or book['id']!=job.key or book['revision']!=job.summary['revision']
         or book['phase'] not in ('assess','running','exhausted','recovered')
-        or not 1<=len(book['reports'])<=ATTEMPTS+LOCAL+1 or len(book['calls'])>ATTEMPTS+LOCAL+1
+        or not 1<=len(book['reports'])<=MAX_REPAIRS+1 or len(book['calls'])>MAX_REPAIRS+1
         or any(c['operation'] not in model.TOOLS or c['actor'] not in ('astra','local') for c in book['calls'])):
         raise ValueError('Invalid intervention history')
     return book
@@ -228,7 +244,7 @@ def read_book(job):
 
 def decide(job,book,agent):
     menu=choices(job,book)
-    first=local_action(book['reports'][0]) if not book['calls'] else None
+    first=first_remedy(book['reports']) if menu else None
     if first and first in menu:
         call=dict(actor='local',operation=first,tokens=0)
     else:

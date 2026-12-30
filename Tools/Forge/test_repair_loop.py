@@ -215,6 +215,49 @@ class RepairTest(unittest.TestCase):
         self.assertEqual(self.events[-1][0],'open_pose')
         self.assertFalse(self.menus)
 
+    def test_known_faults_get_one_local_pass_each(self):
+        self.assertEqual(self.start(['rig','swing','motion','size','ready']),0)
+        self.assertFalse(self.menus)
+        expected=['open_pose','swing_side','forward_hold','texture_budget']
+        self.assertEqual(self.status()['intervention']['local'],expected)
+        self.assertEqual(self.status()['intervention']['phase'],'recovered')
+        self.assertEqual(self.env['NIGHT_RECUT_TRACKS'],'aim_rifle,fire_rifle,ready_rifle')
+        self.assertEqual(self.env['NIGHT_REPACK'],'1')
+        self.assertEqual(self.env['NIGHT_RECUT_PROFILE'],'forward_hold')
+        self.assertEqual([e[0] for e in self.events],['initial',*expected])
+
+    def test_changing_symptoms_at_one_step_still_need_review(self):
+        for a,b in (('swing','swing_arc'),('swing_arc','swing'),('rig','eyes'),('tool','unknown')):
+            left={'category':a}
+            right=dict(category=b,stage='review',checks=['shaft_clearance']*2)
+            with self.subTest(first=a,next=b):
+                self.assertIsNone(loop.first_remedy([left,right]))
+        self.assertEqual(loop.first_remedy([dict(category='motion'),dict(category='size')]),'texture_budget')
+
+    def test_second_problem_after_model_can_still_be_local(self):
+        self.assertEqual(self.start(['swing','swing','motion','ready']),0)
+        self.assertEqual(self.menus,[['swing_arc']])
+        self.assertEqual(self.status()['intervention']['local'],['swing_side','forward_hold'])
+        self.assertEqual(self.status()['intervention']['operations'],['swing_arc'])
+
+    def test_restart_preserves_both_fixes_and_escalates_unresolved_fault(self):
+        self.assertEqual(self.start(['rig','motion','interrupt']),75)
+        self.assertFalse(self.menus)
+        self.assertEqual(self.start(['motion','ready']),0)
+        self.assertEqual([x[0] for x in self.events],['initial','open_pose','forward_hold','forward_hold','low_hold'])
+        self.assertEqual(self.events[2][1],self.events[3][1])
+        self.assertEqual(self.menus,[['low_hold','fold_margin']])
+        self.assertEqual(self.status()['intervention']['local'],['open_pose','forward_hold'])
+
+    def test_later_diagnoses_preserve_overall_action_budget_and_last_review(self):
+        self.assertEqual(self.start(['rig','swing','swing','motion','motion','motion']),1)
+        self.assertEqual(len(self.events),6)
+        self.assertEqual(self.menus,[['swing_arc'],['low_hold','fold_margin'],['cannot_repair']])
+        self.assertEqual(self.status()['intervention']['local'],['open_pose','swing_side','forward_hold'])
+        self.assertEqual(self.status()['intervention']['phase'],'exhausted')
+        self.assertEqual(self.start([]),1)
+        self.assertEqual(len(self.menus),3)
+
     def test_interruption_resumes_selected_action(self):
         self.assertEqual(self.start(['swing','interrupt']),75)
         self.assertEqual(self.status()['stage'],'queue')

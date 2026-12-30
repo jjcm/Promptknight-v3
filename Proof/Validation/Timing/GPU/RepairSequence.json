@@ -1,0 +1,59 @@
+{
+  "revision": 101,
+  "scope": "The same synthetic short shoulder mount test as StockRecovery. Two artificially tight download limits exercise the live repair planner offline. No published skin or player request was modified.",
+  "productionLimitBytes": 46137344,
+  "testLimitsOnly": true,
+  "referenceBundleBytes": 9919145,
+  "method": "Replay 31 armed tracks from captured motion. Recheck the entire 51-clip set and pack it with a tighter budget. Check the two image sizes independently, then compare every decoded byte outside both texture fields with the reference. The Astra transport raises on any attempt to contact the service.",
+  "tests": [
+    {
+      "ceilingBytes": 9890000,
+      "beforeTexturePixels": [
+        2048,
+        2048
+      ],
+      "afterTexturePixels": [
+        2048,
+        2048
+      ],
+      "bytes": 9876080,
+      "uncompressedContentIdentical": true,
+      "geometryAndMotionBytesUnchanged": true,
+      "motionBlockersBefore": 9,
+      "motionBlockersAfter": 0,
+      "contacts": 6024,
+      "operations": [
+        "forward_hold",
+        "low_hold"
+      ],
+      "newVideos": 0,
+      "astraCalls": 0,
+      "sha256": "dc1777ae318ac0958cb5cc9ac788e542b8993270019bb08c0ea5a8bb768eb19c"
+    },
+    {
+      "ceilingBytes": 9800000,
+      "beforeTexturePixels": [
+        2048,
+        2048
+      ],
+      "afterTexturePixels": [
+        1536,
+        1536
+      ],
+      "bytes": 7141867,
+      "uncompressedContentIdentical": false,
+      "geometryAndMotionBytesUnchanged": true,
+      "motionBlockersBefore": 9,
+      "motionBlockersAfter": 0,
+      "contacts": 6024,
+      "operations": [
+        "forward_hold",
+        "low_hold",
+        "texture_budget"
+      ],
+      "newVideos": 0,
+      "astraCalls": 0,
+      "sha256": "0d74fc1e37fe0ee0207b36afb198b3755ac1d90ef9883e955f69084dda0b6b62"
+    }
+  ]
+}

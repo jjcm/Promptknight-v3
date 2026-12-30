@@ -279,6 +279,17 @@ def rehearsal(a):
         clips[key]=dict(poses=poses,loop=True,length=[3.3,1.,.65][speed],stride=[0,128,279][speed],weapon=g)
     return clips
 
+def encode_packet(version,raw,limit,*,repack=False):
+    """Try stronger lossless compression before asking for a smaller texture."""
+    header=version+struct.pack('<I',len(raw))
+    data=zlib.compress(raw,9 if repack else 3)
+    if not repack and len(header)+len(data)>limit:
+        candidate=zlib.compress(raw,9)
+        if len(candidate)<len(data):
+            data=candidate
+    return header+data
+
+
 def bundle(folder,out,clips,keep_glb=False,cache=False,identifier=None,swing=b'',swing_record=None,travel=b''):
     key=identifier or role_for(folder)
     a=pose.Actor(folder)
@@ -384,6 +395,9 @@ def bundle(folder,out,clips,keep_glb=False,cache=False,identifier=None,swing=b''
                 from production_checkpoint import write
                 write(out/(key+'.wing.json'),layer)
                 cache=False
+    # A size retry must actually resize the texture. Leave the original
+    # full-size cache untouched for subsequent exports.
+    repack=os.environ.get('NIGHT_REPACK')=='1'
     cached=folder/'body.bin'
     # The original cached bodies used split chart normals. A digest prevents
     # stale shading, bone counts or labels after a restore or re-bind.
@@ -395,11 +409,11 @@ def bundle(folder,out,clips,keep_glb=False,cache=False,identifier=None,swing=b''
     for path in inputs:
         with path.open('rb') as f:signature.update(hashlib.file_digest(f,'sha256').digest())
     cache=cache and not makeup and stamp.is_file() and stamp.read_text()==signature.hexdigest()
-    if cached.exists() and cache:
+    if not repack and cached.exists() and cache:
         body=cached.read_bytes()
     else:
         body=mesh_body(a,source,key)
-        if not hasattr(a,'_ornament') and not adjustment and not patches and not makeup and not gesture and not ornament and not fingers and not getattr(a,'_fitted_plate',False):
+        if not repack and not hasattr(a,'_ornament') and not adjustment and not patches and not makeup and not gesture and not ornament and not fingers and not getattr(a,'_fitted_plate',False):
             cached.write_bytes(body)
             stamp.write_text(signature.hexdigest())
     if keep_glb:
@@ -441,7 +455,8 @@ def bundle(folder,out,clips,keep_glb=False,cache=False,identifier=None,swing=b''
         if case['package']['blockers']:
             raise ValueError('Repaired shell failed its final stretch check')
     raw+=eyes
-    payload=magic(a)+struct.pack('<I',len(raw))+zlib.compress(raw,9 if os.environ.get('NIGHT_REPACK')=='1' else 3)
+    from courier import LIMITS
+    payload=encode_packet(magic(a),raw,LIMITS['result'],repack=repack)
     temp=out/(key+'.partial')
     temp.write_bytes(payload)
     temp.replace(out/(key+'.pns'))
