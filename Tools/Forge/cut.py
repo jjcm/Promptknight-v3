@@ -334,6 +334,10 @@ def run(role,take_names=None,pilot=False,force=False,dest='cut',crown=False):
             if a.kind=='biped' and clip.loop:
                 import low_swing
                 low_swing.apply(clip)
+        if a.kind=='biped' and any(c.gun>=0 for c in edits):
+            import cheek_room
+            edits=cheek_room.finish(edits)
+        for clip in edits:
             if crown:clip.meta['crown_fit']=take.revised
             if clip.gun>=0 and a.restored_mount:
                 clip.meta['restored_mount']=a.restored_mount

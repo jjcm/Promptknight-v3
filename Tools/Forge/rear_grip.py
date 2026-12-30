@@ -25,13 +25,13 @@ def unit(v):
     return v/d[:,None]
 
 
-def project(cp,sp,ep,wrist,lengths,pad,hz,loop):
+def project(cp,sp,ep,wrist,lengths,pad,hz,loop,*,rim=.7):
     collar,upper,lower=lengths
     if min(lengths)<.1:raise ValueError("Collapsed link")
     axis=unit(wrist-cp)
     radius=length(wrist-cp)
     inner=abs(upper-lower)+pad
-    outer=upper+lower-.7
+    outer=upper+lower-rim
     if inner>=outer:raise ValueError("No usable bend")
     high=(collar**2+radius**2-inner**2)/(2*collar*radius)
     low=(collar**2+radius**2-outer**2)/(2*collar*radius)

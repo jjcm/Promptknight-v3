@@ -251,6 +251,16 @@ We started checking the [posed drawing used for the video](../Tools/Forge/camera
 
 In the [camera replay](../Proof/Validation/Timing/GPU/ReferenceContacts.json) we tried five weapons on 71 biped rigs and measured the same holds at two more angles. Of 1,065 poses, 14 missed the trigger target by over 1 cm and three had cheek interference. The revised holds cleared both checks. Measuring the surface separately caught six loose contacts on the supporting side, all on a single early wing rig that failed the stretch check. The 53 rigs that passed both sets of initial poses had zero surface gaps over 1.5 cm in 1,590 contacts. Only the five regular holds go to the camera.
 
+### Where does the scope go when the head fills half the screen?
+
+We found a character whose palms both met the gun. The sniper scope still went through its face on recoil. The support arm was nearly straight, so pushing the whole weapon forward would pull the fingers off the rail.
+
+The [stock correction](../Tools/Forge/cheek_room.py) first tests a change in head angle alone. During a run the character can look over the sight. To aim, a short-armed character can turn the chest slightly, bring one shoulder forward and slide the support hand toward the receiver. We move the wrist, solve both elbows and measure the deformed fingers against the gun. During a reload the support hand keeps its original path relative to the magazine. Aim and recoil must accept the same adjustment together. If the sleeve or chest sinks farther into the stock, we discard that alternative.
+
+On **one privately replayed recording**, we changed 17 of 51 clips, using the same 4,953 frames. The worst measured gap between the posed face and gun during aim and recoil went from **−2.43 cm to +0.25 cm**. The largest gap from either hand to a held prop was 1.12 mm, including the packed checks. All 19 warnings cleared. A separate test of the rounded rotations and byte weights found no stretch warnings across 1,071 sampled poses. These are movement checks on one existing rig. They say nothing about how often a new prompt succeeds.
+
+We also [tried 80 synthetic pairs of aim and recoil](../Proof/Validation/Timing/GPU/StockSpace.json). Only one pair changed. All 60 pairs from rigs that passed both original preflight poses stayed identical. To repeat the comparison, run `python Tools/SkinQA/stock_space.py "$STUDY"` on a local shape study. The [small tests](../Tools/Forge/test_cheek_room.py) build their own skeleton and need no saved study.
+
 ### The wing that passed every test and vanished
 
 In the [next Unreal replay](../Proof/Validation/Timing/GPU/Wings.mp4), look at the silhouette as the bird turns. The wingtips almost disappear into the breast. At rest, only **13.9%** of the projected outer wing was visible across our first camera set. The skeleton was doing exactly what we asked. It had no idea how wide the chest was.

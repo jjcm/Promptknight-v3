@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "scope": "Paired synthetic aim and recoil. Variants share surfaces and are not unique players.",
+  "screened": 71,
+  "eligible": 16,
+  "families": {
+    "chicken": 1,
+    "fridge": 1,
+    "mushroom": 13,
+    "wizard": 1
+  },
+  "all_eligible": {
+    "pairs": 80,
+    "frames": 2560,
+    "changed": 1,
+    "worst_before_cm": -0.6357,
+    "worst_after_cm": -0.2594
+  },
+  "passing_both_preflight_phases": {
+    "pairs": 60,
+    "frames": 1920,
+    "changed": 0,
+    "worst_before_cm": 3.0945,
+    "worst_after_cm": 3.0945
+  }
+}
