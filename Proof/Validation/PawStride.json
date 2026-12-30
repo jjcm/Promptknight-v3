@@ -1,0 +1,13 @@
+{
+  "steps": 96,
+  "target": "kneeL",
+  "units": "cm",
+  "fixed": {
+    "max_knee_step_cm": 13.422,
+    "step_at": 31
+  },
+  "carried": {
+    "max_knee_step_cm": 5.113,
+    "step_at": 93
+  }
+}

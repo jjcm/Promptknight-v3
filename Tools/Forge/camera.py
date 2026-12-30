@@ -97,14 +97,14 @@ def pigment(a,power):
 def estimate(p,cfg):
     return np.stack([p.at(n) for n in cfg['tracked']]+[p.at(n)+p.rot(n)@xyz for n,xyz in cfg['markers'].values()])
 
-def pair(a,p,cfg,scale=1.,power=.66,gear=True):
+def pair(a,p,cfg,scale=1.,power=.66,gear=True,*,marks=None):
     m=a.deform(p)
     if a.aux.get('handFans'):
         import phalanges
         phalanges.reference(a,p,m)
     loc=cfg['layout']
     ground=loc['GROUND_V']
-    marks=pigment(a,power) if power>0 else None
+    if marks is None and power>0:marks=pigment(a,power)
     points=estimate(p,cfg)
     result=dict(scale=scale)
     views=[]

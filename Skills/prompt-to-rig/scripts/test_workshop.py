@@ -189,6 +189,26 @@ class WorkshopChecks(unittest.TestCase):
         self.assertFalse(compare_pair.improves(dict(win,p99_step_change_cm=2.),ref,ref))
         self.assertFalse(compare_pair.improves(dict(win,side=dict(good,iou_p10=.57)),ref,ref))
 
+    def test_refinement_respects_both_silhouettes_and_stops(self):
+        def stats(front, side):
+            return dict(front=dict(iou_median=front, iou_p10=front-.1),
+                        side=dict(iou_median=side, iou_p10=side-.1), p99_step_change_cm=2.)
+        ref = stats(.53, .72)
+        broken = stats(.52, .85)
+        self.assertFalse(compare_pair.improves(broken, ref, ref))
+        self.assertTrue(compare_pair.improves(ref, stats(.52, .73), ref))
+        self.assertFalse(compare_pair.another(0, 0, stats(.92, .97), ref))
+        self.assertTrue(compare_pair.another(3, 2, ref, ref))
+        self.assertFalse(compare_pair.another(3, 1, ref, ref))
+        self.assertFalse(compare_pair.another(4, 4, ref, stats(.55, .62)))
+        self.assertFalse(compare_pair.another(5, 5, ref, ref))
+
+    def test_frames_are_returned_in_order_or_propagate_failure(self):
+        import rehearsal
+        self.assertEqual(list(rehearsal.ordered(lambda x: x*x, range(25))), [x*x for x in range(25)])
+        with self.assertRaises(ZeroDivisionError):
+            list(rehearsal.ordered(lambda x: 1/x, (2, 1, 0, 3)))
+
     def test_existing_output_is_never_overwritten(self):
         file = self.root/'old'
         file.write_text('keep')

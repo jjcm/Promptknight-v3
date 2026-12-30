@@ -131,19 +131,19 @@ def ink(x):
 
 def better(train, labels, tests, guess, squared, centers, hold, k=4):
     from scipy.ndimage import map_coordinates
-    memo = {}
-    flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
-    flow.setFinestScale(0)
-    flow.setGradientDescentIterations(13)
-    flow.setVariationalRefinementIterations(3)
     n = len(train) - hold
-    proposals = []
-    for i, image in enumerate([*train[n:], *tests]):
+    nearest = np.stack([np.argsort(row)[:k] for row in squared])
+    memo = {j: ink(train[j]) for j in np.unique(nearest)}
+
+    def match(pair):
+        i, image = pair
+        flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+        flow.setFinestScale(0)
+        flow.setGradientDescentIterations(13)
+        flow.setVariationalRefinementIterations(3)
         target = ink(image)
         ref = []
-        for j in np.argsort(squared[i])[:k]:
-            if j not in memo:
-                memo[j] = ink(train[j])
+        for j in nearest[i]:
             delta = (centers[i+n] - centers[j]) * rehearsal.SCALE
             former = cv2.warpAffine(memo[j], np.c_[np.eye(2), delta].astype('f'),
                                     (target.shape[1], target.shape[0]), borderValue=9)
@@ -151,8 +151,9 @@ def better(train, labels, tests, guess, squared, centers, hold, k=4):
             warp = flow.calc(former, target, None)
             dxy = np.stack([map_coordinates(w, uv.T[::-1], order=1, mode='nearest') for w in warp.transpose(2, 0, 1)], 1)
             ref.append((uv + dxy) / rehearsal.SCALE)
-        proposals.append(np.mean(ref, axis=0))
-    proposals = np.array(proposals)
+        return np.mean(ref, axis=0)
+
+    proposals = np.array(list(rehearsal.ordered(match, enumerate([*train[n:], *tests]))))
     delta = proposals - guess
     # Learn which landmarks transfer, including those hidden in one camera.
     adjust = hold // 2

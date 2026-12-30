@@ -22,7 +22,7 @@ TRAINENV=dict(PYTHONPATH=str(process.CAP))
 from readers import FAMILIES,family
 ROOT=courier.ROOT
 FOLDER=Path.cwd()
-REVISION=91
+REVISION=95
 GENERATOR='TRELLIS.2'
 FACIAL_ACTIONS='idle win hit heal jump landing down turn glide crouch swap'.split()
 SURFACE=ROOT.parent/".surface/bin/python"
@@ -244,7 +244,7 @@ class Production:
         copy(ROOT/"Skill/worker.py",folder/"worker.py")
         inp={p:sha(folder/p) for p in ("source.png","prompt.txt")}
         sculpt=process.CAP/"understory/sculpt.py"
-        if self.kind in ('biped','quadruped'):
+        if self.kind in ('biped','quadruped','hover'):
             import material_plate
             inp.update(material_plate.stage(folder,ROOT/"Skill/worker.py",sculpt))
         # Only new work uses the verified shortcut. Interrupted tasks retain
@@ -296,7 +296,12 @@ class Production:
         checks=[]
         self.summary['fit_checks']=checks
         self.summary['fit_diagnostics']=[]
-        for attempt,graft in plan:
+        # A verified reconstruction is retried exactly once, against all the
+        # same preshoot gates. The original sculpt and its manifest stay intact.
+        from collections import deque
+        pending=deque((n,g,None) for n,g in plan)
+        while pending:
+            attempt,graft,contour=pending.popleft()
             if attempt in skipped:continue
             if self.kind=="radial":self.spec['graft_rear']=graft
             if self.kind=="crawler":self.spec['mirror_legs']=graft
@@ -316,6 +321,7 @@ class Production:
                 for name in names:
                     target=Path("Art/Local")/(Path(name).name if name.startswith("Bake/") else name)
                     copy(source/"result"/name,target)
+                if contour:copy(contour,Path('Art/Local')/(self.key+'.glb'))
                 self.cast()
                 layout="flight" if self.spec.get("winged") else self.kind
                 message="Fitting the "+layout+" skeleton"
@@ -351,11 +357,26 @@ class Production:
                 early=not any(p.exists() for p in
                        (path,Path('tracking.json'),self.runfolder/'films',Path('fitting.pnf')))
                 try:
-                    run(PY,HERE/"fitcheck.py",self.key,*(('--repair',) if early else ()))
+                    options=('--verify-contour',) if contour else ('--repair',) if early else ()
+                    run(PY,HERE/"fitcheck.py",self.key,*options)
                 except subprocess.CalledProcessError as exc:
                     # Only a completed negative verdict justifies a new sculpt.
                     # A broken tool says nothing about the player's design.
-                    if fit_receipt.rejected(path_report,self.key,exc.returncode):raise
+                    if fit_receipt.rejected(path_report,self.key,exc.returncode):
+                        if early and not contour and self.kind=='hover':
+                            import dense_shell
+                            master=source/'Master'/(self.key+'.pt')
+                            diagnosis=fit_receipt.entry(path_report)
+                            if dense_shell.eligible(self.spec,diagnosis,master.with_suffix('.pbr.json')):
+                                candidate=Path('Repair')/f'shell-{attempt}'/'opaque.glb'
+                                self.update('rig','Separating the solid body from its glow',.168)
+                                try:
+                                    run(SURFACE,HERE/'dense_shell.py',master,ref,candidate)
+                                except subprocess.CalledProcessError:
+                                    print('Opaque contour unavailable. Continuing the original fit plan.',flush=True)
+                                else:
+                                    pending.appendleft((attempt,graft,candidate))
+                        raise
                     self.summary['failed_tool']='fitcheck'
                     raise Problem("The studio could not finish checking this rig.") from exc
                 finally:
@@ -367,7 +388,13 @@ class Production:
                 copy(Path("Portraits")/(self.key+".png"),Path("preview.png"))
                 self.summary['art']='bind'
                 record=read(self.bind/'rig.json')
+                repair=read(contour.with_suffix('.json')) if contour else None
+                if repair:
+                    if repair['mesh']!=sha(Path('Art/Local')/(self.key+'.glb')):
+                        raise Problem("The fitted contour changed while it was being checked.")
+                    self.summary['surface_repair']='opaque'
                 save(path,dict(id=self.key,attempt=attempt,job=source.name,seed=seed,index=idx,verified=True,
+                               contour=repair,
                                shape_repair=record['aux'].get('repair'),bind_sha256=sha(self.bind/'surface.npz'),
                                generator=GENERATOR,mesh_sha256=sha(Path('Art/Local')/(self.key+'.glb'))))
                 return

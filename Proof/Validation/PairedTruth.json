@@ -1,0 +1,68 @@
+{
+  "source": "synthetic",
+  "fps": 24,
+  "frames": 60,
+  "size": [
+    832,
+    480
+  ],
+  "actors": {
+    "sol": {
+      "joints": 23,
+      "samples": 1380,
+      "film": "245e023098aef05aec5e9661de759a09f27c383820b1f18a8e1b3155d60cc1be",
+      "glb": "15676ec04faaa696f74a47c096baa0360886d2d4a204dbea49727deb4189d3d8",
+      "selected_pass": 1,
+      "mean_cm": 1.4316,
+      "p95_cm": 3.2693,
+      "peak_cm": 8.8809,
+      "front": {
+        "iou_median": 0.8648,
+        "iou_p10": 0.8487
+      },
+      "side": {
+        "iou_median": 0.8775,
+        "iou_p10": 0.8308
+      },
+      "mesh": "d33a497e2e1ce2bb86cb471d4d802760041741332dfdc38b3aa78606c82a21f0"
+    },
+    "dash": {
+      "joints": 26,
+      "samples": 1560,
+      "film": "614881541209d4a731adc13a977efb75b9cfc97c9c367287f2f87d9d29d2b5fe",
+      "glb": "1db1dc736dbfd03eac0500a2167a0946bb626766bdc0b295a709508b7ec8fdef",
+      "selected_pass": 0,
+      "mean_cm": 1.2776,
+      "p95_cm": 3.1197,
+      "peak_cm": 6.4131,
+      "front": {
+        "iou_median": 0.9399,
+        "iou_p10": 0.9223
+      },
+      "side": {
+        "iou_median": 0.9375,
+        "iou_p10": 0.9261
+      },
+      "mesh": "70eb3de1724f03eed5a870cdbd02f194e40498685a0068e6132e285d545df2ab"
+    },
+    "sumi": {
+      "joints": 83,
+      "samples": 4980,
+      "film": "992b0379359a633f4fd62a2032153d70244161be492b371038e4c82b4d716eac",
+      "glb": "ebf351364ee66b4861ff06a78c1be0d89d0933162a089158c65da09e45db0ead",
+      "selected_pass": 0,
+      "mean_cm": 2.5385,
+      "p95_cm": 6.0533,
+      "peak_cm": 13.358,
+      "front": {
+        "iou_median": 0.8995,
+        "iou_p10": 0.8848
+      },
+      "side": {
+        "iou_median": 0.9006,
+        "iou_p10": 0.8865
+      },
+      "mesh": "8ebf4bffb15fc02f3e991ebea16092165490e23e5dffc9bd0cecbd69cec30603"
+    }
+  }
+}

@@ -15,6 +15,8 @@ import re
 import stat
 from urllib.parse import urlsplit
 
+from direct import ACTIONS,GUNS
+
 MODEL='gpt-6.3-astra'
 DEPLOYMENT='promptknight-skin-repair'
 CONFIG=Path.home()/'.config/promptknight/azure-repair.json'
@@ -48,9 +50,9 @@ CHECKS=('surface finite skeleton weights head seams length stretch floor endpoin
 METRICS=('fk_error_cm compressed_edge_p01 stretched_edge_p99 joint_step_deg joint_speed_deg_s loop_join_deg '
          'lowest_cm foot_slide_cm foot_step_cm foot_gap_cm gun_face_cm gun_floor_cm gun_accel_cm_per_60hz_step2 '
          'rear_grip_cm front_grip_cm skin_clearance_cm gaze_offset_deg palm_gap_cm palm_depth_cm eye_coverage').split()
-GUNS='pistol smg rifle shotgun sniper'.split()
-TRACKS={'swap','reload','idle','walk','run','sprint','jump','crouch','crouch_walk','reverse','left','right','down'}
-TRACKS.update(x+'_'+g for g in GUNS for x in ('aim','ready','fire','carry'))
+# Only fixed action names, including each full weapon take and its separate
+# reload, may cross this boundary. Unknown labels are still stripped.
+TRACKS=set(ACTIONS)|{x+'_'+g for g in GUNS for x in ('aim','ready','fire')}
 DIMS='height_cm upper_arm_cm forearm_cm shoulder_width_cm stock_offset_cm'.split()
 
 

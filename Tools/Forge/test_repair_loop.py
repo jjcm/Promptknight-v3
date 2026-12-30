@@ -36,12 +36,14 @@ class RepairTest(unittest.TestCase):
                 if step=='ready':
                     self.update('ready','ok',1.)
                     return
-                if step=='motion':
+                if isinstance(step,list) or step=='motion':
+                    rows=step if isinstance(step,list) else None
+                    step='motion'
                     self.update('finish','review',.967)
                     Path('motion-complete.json').touch()
                     Path('Export').mkdir(exist_ok=True)
                     checkpoint.write(Path('Export')/(self.key+'.quality.json'),
-                        dict(blockers=[dict(track='aim_rifle',metric='gun_face_cm',value=-4.98,limit=-3),
+                        dict(blockers=rows if rows is not None else [dict(track='aim_rifle',metric='gun_face_cm',value=-4.98,limit=-3),
                                        dict(track='fire_rifle',metric='joint_step_deg',value=176,limit=45)]))
                 if step=='rig':
                     self.update('rig','review',.16,fit_checks=['fitcheck']*4,
@@ -78,6 +80,61 @@ class RepairTest(unittest.TestCase):
         self.assertNotIn('forward_hold',self.menus[0])
         self.assertEqual(self.status()['intervention']['phase'],'recovered')
         self.assertNotIn('player-private',loop.JOURNAL.read_text())
+
+    def test_every_delivery_check_reaches_a_known_azure_track(self):
+        import production_quality as quality
+        self.assertEqual(ai.TRACKS,quality.TRACKS)
+        for name in sorted(quality.TRACKS|{'private-user-text','reload_rifle'}):
+            with self.subTest(name=name):
+                item=dict(blockers=[dict(track=name,metric='gun_face_cm',value=-6,limit=-2)])
+                note=ai.evidence(item)['worst']['gun_face_cm']
+                self.assertEqual(note['track'],name if name in quality.TRACKS else 'unknown')
+                affected=set(loop.tracks(item))
+                if name in quality.ARMED:
+                    self.assertIn(name,affected)
+                    self.assertTrue(affected<=quality.ARMED)
+                else:self.assertFalse(affected)
+
+    def test_study_and_reload_get_their_own_local_repair(self):
+        self.assertEqual(self.start([[
+            dict(track='pistol',metric='gun_face_cm',value=-6,limit=-2),
+            dict(track='reload_sniper',metric='gun_face_cm',value=-7,limit=-2)] ,'ready']),0)
+        self.assertFalse(self.menus)
+        self.assertEqual(self.events[-1][0],'forward_hold')
+        self.assertEqual(self.events[-1][1]['NIGHT_RECUT_TRACKS'],'pistol,reload_sniper')
+
+    def test_next_weapon_does_not_undo_the_previous_repair(self):
+        from hold_profile import stance
+        from types import SimpleNamespace
+        self.assertEqual(self.start(['motion',[
+            dict(track='ready_shotgun',metric='joint_step_deg',value=71,limit=45)],'interrupt']),75)
+        self.env.clear()
+        self.assertEqual(self.start(['ready']),0)
+        self.assertEqual(self.events[-1],self.events[-2])
+        self.assertEqual(self.events[-1][0],'low_hold')
+        avatar=SimpleNamespace(kind='biped')
+        with patch.dict(os.environ,self.env,clear=True),patch('hold_profile.offset',side_effect=lambda a,op:op):
+            for weapon,expected in [('rifle','forward_hold'),('shotgun','low_hold'),('smg',None)]:
+                for action in ('ready','aim','fire'):
+                    with stance(avatar,action+'_'+weapon):
+                        self.assertEqual(getattr(avatar,'_stock_repair',None),expected)
+                    self.assertFalse(hasattr(avatar,'_stock_repair'))
+            for other in ('carry_rifle','rifle','reload','swap'):
+                with stance(avatar,other):self.assertFalse(hasattr(avatar,'_stock_repair'))
+        loop.configure(self.factory(),dict(calls=[]),self.env)
+        self.assertFalse(self.env)
+
+    def test_replacement_retargets_only_the_failed_weapon_group(self):
+        from hold_profile import stance
+        from types import SimpleNamespace
+        def block(name):return dict(track=name,metric='gun_face_cm',value=-6,limit=-2)
+        self.assertEqual(self.start([[block('aim_smg'),block('reload_pistol')],[block('fire_smg')],'ready']),0)
+        actor=SimpleNamespace(kind='biped')
+        with patch.dict(os.environ,self.env,clear=True),patch('hold_profile.offset',side_effect=lambda a,op:op):
+            for clip in ('ready_smg','aim_smg','fire_smg','reload_pistol'):
+                with stance(actor,clip):
+                    self.assertEqual(actor._stock_repair,'forward_hold' if clip=='reload_pistol' else 'low_hold')
+            self.assertFalse(hasattr(actor,'_stock_repair'))
 
     def test_repeated_limb_failures_try_new_view_before_model(self):
         self.assertEqual(self.start(['rig','ready']),0)

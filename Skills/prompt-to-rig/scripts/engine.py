@@ -12,7 +12,7 @@ NATIVE = "envelope felt project skin_sample stretch weave".split()
 # Only these helpers from the job system are needed by the rigging code.
 HELPERS = {
     "concept": ("", "VIEWS"),
-    "sculpt_budget": ("import math, time", "MAX_FACES AIM BATCH cluster prepare simplify"),
+    "sculpt_budget": ("import math, time", "MAX_FACES AIM BATCH cluster prepare reconstruct simplify"),
     "artist": ("import math\nimport numpy as np", "score"),
     "courier": ("import json, os", "read save"),
     "topology_report": ("import numpy as np\nfrom scipy.sparse import coo_matrix, csgraph", "stats"),

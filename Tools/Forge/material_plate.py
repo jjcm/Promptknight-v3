@@ -1,6 +1,6 @@
 """Capture an optional, local TRELLIS.2 colour plate before simplification.
 
-A verified biped or quadruped job's dense master and sparse volume
+A verified biped, quadruped or hover job's dense master and sparse volume
 come from the same mesh and stay beside one another on Sabin. The installed
 worker, the shared modelling scripts and old jobs are never edited. The
 compatibility path still replays a seed if this optional pass isn't available.

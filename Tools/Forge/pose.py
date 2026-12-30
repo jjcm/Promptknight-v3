@@ -337,12 +337,44 @@ def biped(p,t,idle=0,speed=0,crouch=0.,air=0.,direction=0.,g=-1,aim=1.,pitch=0.,
     if g>=0:human_hold(p,g,aim,pitch,kick,reload,kw.get('jitter'))
     return p
 
+def paw_swing(p,base,hinge,ankle,contact,side,fore,walk,rise):
+    """Limit a lifted paw by the space below its moving shoulder or hip."""
+    a=p.a
+    origin=p.pos(base)
+    span0,span1=a.length(hinge),a.length(ankle)
+    span=span0+span1
+    standing=a.at(base)[2]-a.at(ankle)[2]
+    # Never shorten a bone to lift a paw above its own joint. Round the
+    # transition into the reachable region to avoid a hitch at the limit.
+    keep=min(.78*standing,max(.43*span,abs(span0-span1)+.1*span))
+    gap=origin[2]-contact[2]-keep
+    band=.08*span
+    if gap<band and rise>0.:
+        trim=-gap if gap<-band else (band-gap)**2/(4.*band)
+        # Reserve enough lift to keep crouch-walking paws from sliding.
+        room=origin[2]-contact[2]+rise-(abs(span0-span1)+.085*span)
+        minimum=min(.15*rise,max(0.,room))
+        contact[2]-=min(trim,rise-minimum)
+    # Carry the elbow or knee plane from vertical through the stride.
+    # A fixed pole parallel to the leg can flip the joint in one frame.
+    pole=np.array([-1 if fore else 1,side*.155,0.])
+    if walk>0:
+        pole=mix(pole,axis([0.,0.,-1.],contact-origin)@pole,walk)
+    p.ik(base,hinge,ankle,contact,pole)
+
+
 def quadruped(p,t,idle=0,speed=0,crouch=0.,air=0.,direction=0.,g=-1,aim=1.,pitch=0.,kick=0.,reload=0.,**kw):
     a=p.a
     h=a.h
     ph=t*TAU
     walk=np.clip(speed,0,1)
     run=np.clip(speed-1,0,1)
+    # Scale the dip for a short-legged body. Head height alone can put a
+    # crouching dog's shoulder below its front paw.
+    if crouch>0.:
+        reach=min(a.at(base+s)[2]-a.at(joint+s)[2]
+                  for s,_ in SIDES for base,joint in (('shoulder','carpal'),('hip','hock')))
+        crouch*=np.clip(reach/(.29*h),.2,1.)
     height=-.026+.018*idle+.026*cos(2*ph)*walk+.042*sin(ph)*run-.105*crouch+.12*air
     p.root(np.array([-.012*idle,.021*sin(ph)*walk,height])*h,
            ry(.06*idle-.14*sin(ph+.2)*run+.095*air)@rz(.077*sin(ph)*walk))
@@ -363,14 +395,22 @@ def quadruped(p,t,idle=0,speed=0,crouch=0.,air=0.,direction=0.,g=-1,aim=1.,pitch
             phase=mix(delay,(.11 if s>0 else .29)+(.45 if fore else 0),run)
             dx,lift=cycle(t+phase,.542-.274*run)
             target=a.at(end+side).copy()
-            target+=rz(direction)@np.array([dx*h*(.65+.99*run)*walk*(1-air),
-                                     .014*s*h*lift,(.117+.094*run)*lift*walk*h])
+            rise=(.117+.094*run)*lift*walk*h
+            stride=rz(direction)@np.array([dx*h*(.65+.99*run)*walk*(1-air),.014*s*h*lift,rise])
+            # Strafe without forcing the paws through one another. The
+            # ordinary straight-ahead step stays in the linear region.
+            radius=max(.03*h,.78*abs(target[1]))
+            excess=abs(stride[1])-.55*radius
+            if excess>0.:
+                free=.45*radius
+                stride[1]-=np.sign(stride[1])*(excess-free*np.tanh(excess/free))
+            target+=stride
             target+=np.array([.068 if fore else -.103,0,.105])*h*air
             # Treat short metacarpals separately from upper-leg IK.
             foot=ry((.53*walk*lift+.268*air)*(-1 if fore else 1))
             lower=a.bone(end+side)
             contact=target-foot@lower
-            p.ik(base+side,hinge+side,ankle+side,contact,[-1 if fore else 1,s*.155,0])
+            paw_swing(p,base+side,hinge+side,ankle+side,contact,s,fore,walk,rise)
             p.point(ankle+side,foot)
             p.point(end+side,ry(.4*walk*lift+.19*air))
     if g>=0:

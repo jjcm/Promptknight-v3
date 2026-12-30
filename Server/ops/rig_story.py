@@ -7,7 +7,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 FILES = ('page.js', 'scene.js', 'manta.js', 'porter.js', 'manta.mp4',
-         'porter.mp4', 'grip.mp4', 'reference.jpg', 'grip.jpg', 'share.png')
+         'porter.mp4', 'grip.mp4', 'stride.mp4', 'stride.jpg', 'reference.jpg', 'grip.jpg', 'share.png')
 
 
 def public_parts(root=ROOT):

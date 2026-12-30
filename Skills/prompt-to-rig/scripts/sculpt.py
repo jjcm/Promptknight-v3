@@ -63,9 +63,10 @@ def generate(image, opts):
         rembg.BiRefNet = original
     with torch.no_grad():
         pipe.cuda()
-        mesh = pipe.run(image, seed=opts.seed, pipeline_type='1536_cascade', max_num_tokens=104000,
-                        sparse_structure_sampler_params={'steps':16}, shape_slat_sampler_params={'steps':17},
-                        tex_slat_sampler_params={'steps':18})[0]
+        mesh = sculpt_budget.reconstruct(
+            pipe, image, seed=opts.seed, pipeline_type='1536_cascade', max_num_tokens=104000,
+            sparse_structure_sampler_params={'steps':16}, shape_slat_sampler_params={'steps':17},
+            tex_slat_sampler_params={'steps':18})[0]
         dense = len(mesh.faces)
         sculpt_budget.simplify(mesh, 16777216)
         bake_faces = len(mesh.faces)

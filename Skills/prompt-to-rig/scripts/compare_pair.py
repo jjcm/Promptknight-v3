@@ -4,7 +4,7 @@ import numpy as np
 from scipy.ndimage import map_coordinates, gaussian_filter1d
 
 import read_pair
-from rehearsal import SCALE
+from rehearsal import SCALE, ordered
 
 
 def flow_reader():
@@ -17,10 +17,14 @@ def flow_reader():
 
 def inspect(actor, cfg, poses, panels, timeline):
     import camera
-    flow = flow_reader()
     result, quality, overlaps = {}, [], []
-    for i, p in enumerate(poses):
-        im, dots = camera.pair(actor, p, cfg, scale=SCALE, power=.66, gear=False)
+    marks = camera.pigment(actor, .66)
+
+    def compare(pair):
+        i, p = pair
+        flow = flow_reader()
+        offsets = {}
+        im, dots = camera.pair(actor, p, cfg, scale=SCALE, marks=marks, gear=False)
         row, cells = [], []
         for key, projected in zip(read_pair.VIEWS, im):
             t = round(timeline[i]) if key == 'front' else i
@@ -35,17 +39,22 @@ def inspect(actor, cfg, poses, panels, timeline):
             warp = flow.calc(source, target, None)
             dxy = np.stack([map_coordinates(w, (uv * SCALE).T[::-1], order=1, mode='nearest')
                             for w in warp.transpose(2, 0, 1)], 1)
-            result.setdefault(key, []).append((uv, dxy/SCALE))
+            offsets[key] = (uv, dxy/SCALE)
+        return row, offsets, np.hstack(cells)
+
+    for row, offsets, image in ordered(compare, enumerate(poses)):
+        for key, change in offsets.items():
+            result.setdefault(key, []).append(change)
         quality.append(row)
-        overlaps.append(np.hstack(cells))
+        overlaps.append(image)
     return np.array(quality), {k: np.array(v) for k,v in result.items()}, overlaps
 
 
-def correct(previous, result, timeline):
+def correct(previous, result, timeline, settle=False):
     out = previous.copy()
     for view in read_pair.VIEWS:
         vec = result[view]
-        delta = gaussian_filter1d(vec[:, 1], .96, axis=0)
+        delta = gaussian_filter1d(vec[:, 1], 1.16 if settle else .96, axis=0)
         delta *= np.minimum(1, 45./(np.linalg.norm(delta, axis=-1, keepdims=True) + .0001))
         base = vec[:, 0]
         propose = base + delta * 1.19
@@ -55,7 +64,10 @@ def correct(previous, result, timeline):
             left = np.minimum(t.astype(int), len(timeline)-2)
             propose = propose[left] + (propose[left+1]-propose[left])*(t-left)[:, None, None]
         key = view+'_uv'
-        out[key] = .84 * propose + .16 * previous[key]
+        if settle:
+            out[key] = gaussian_filter1d(.93 * propose + .07 * previous[key], .55, axis=0)
+        else:
+            out[key] = .84 * propose + .16 * previous[key]
     return out
 
 
@@ -74,6 +86,20 @@ def assess(s):
     return float(mean)
 
 
+MAX_FITS = 6
+
+
+def usable(s):
+    return all(s[k]['iou_median'] >= .53 and s[k]['iou_p10'] >= .34 for k in read_pair.VIEWS)
+
+
+def another(index, selected, best, current):
+    """Allow at most two extra fits, and only while the movie still provides evidence of progress."""
+    if index + 1 >= MAX_FITS or min(best[k]['iou_p10'] for k in read_pair.VIEWS) >= .8:
+        return False
+    return index < 3 or (selected >= index-1 and assess(current) + .006 >= assess(best))
+
+
 def improves(candidate, best, start):
     # Do not trade a bad camera for a higher average. Reject improvements
     # which need a jump in acceleration or an implausible landmark shift.
@@ -82,6 +108,8 @@ def improves(candidate, best, start):
     if any(candidate[k][metric] + .03 < best[k][metric]
            for k in read_pair.VIEWS for metric in ('iou_median', 'iou_p10')):
         return False
+    if usable(best) != usable(candidate):
+        return usable(candidate)
     return assess(candidate) > assess(best) + .006
 
 
@@ -114,13 +142,14 @@ def fit(actor, cfg, video, out, receipt, action):
     history = receipt['reprojection'] = []
     best = start = None
     best_q = None
-    for i in range(4):
+    selected = -1
+    for i in range(MAX_FITS):
         folder = out/f'pass-{i}'
         folder.mkdir()
         points = folder/'observations.npz'
         np.savez_compressed(points, **evidence)
         sub = {}
-        trial = dict(index=i, selected=False)
+        trial = dict(index=i, selected=False, method='initial' if i == 0 else 'settle' if i >= 3 else 'flow')
         history.append(trial)
         prior = Path('runs')/cfg['name']/'clips'/action
         if prior.exists():
@@ -147,15 +176,16 @@ def fit(actor, cfg, video, out, receipt, action):
         if best is None or improves(metrics, best, start):
             for earlier in history[:-1]:
                 earlier['selected'] = False
-            best, best_q = metrics, q
+            best, best_q, selected = metrics, q, i
             trial['selected'] = True
             receipt['solve'] = sub['solve']
             for name in ('observations.npz', 'overlap.png', 'solve.json'):
                 (out/name).write_bytes((folder/name).read_bytes())
-        if min(metrics[k]['iou_p10'] for k in read_pair.VIEWS) >= .8:
+        if not another(i, selected, best, metrics):
             break
-        evidence = correct(original, changes, timeline)
-    require(best is not None and all(best[k]['iou_median'] >= .53 and best[k]['iou_p10'] >= .34
-                                     for k in read_pair.VIEWS),
+        # Keep sharp initial motion. On later passes, sub-frame filtering
+        # lets evidence from neighbouring frames resolve a noisy contour.
+        evidence = correct(original, changes, timeline, settle=i >= 2)
+    require(best is not None and usable(best),
             'Silhouettes diverged. Inspect overlap.png before attempting a new film.')
     return best_q

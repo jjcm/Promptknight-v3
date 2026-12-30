@@ -208,7 +208,8 @@ class Worker:
             env=dict(os.environ)
             for key in ('NIGHT_CAMERA_LOCAL_STUDY','NIGHT_CAMERA_STATIONS','NIGHT_IMPORTED_PLATES','FAL_KEY',
                         'NIGHT_FREE_WORKER','NIGHT_RAPID','NIGHT_FAL_OPERATOR','NIGHT_SHARED_GPU','PYTHONPATH',
-                        'NIGHT_RECUT_TRACKS','NIGHT_RECUT_PROFILE','NIGHT_FIT_VIEW','NIGHT_REPACK'):
+                        'NIGHT_RECUT_TRACKS','NIGHT_RECUT_PROFILE','NIGHT_RECUT_PLAN',
+                        'NIGHT_FIT_VIEW','NIGHT_REPACK'):
                 env.pop(key,None)
             # Only after all recordings and detections are sealed can another
             # lane use the GPU while this job checks and packs its CPU output.

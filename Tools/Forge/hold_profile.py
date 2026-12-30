@@ -1,5 +1,6 @@
 """Per-recut biped stances. The original filmed bind remains immutable."""
 from contextlib import contextmanager
+import json
 import os
 
 import numpy as np
@@ -26,8 +27,12 @@ def offset(a,mode):
 
 @contextmanager
 def stance(a,track):
-    profile=os.environ.get('NIGHT_RECUT_PROFILE','')
-    if track not in os.environ.get('NIGHT_RECUT_TRACKS','').split(','):profile=''
+    plan=os.environ.get('NIGHT_RECUT_PLAN')
+    if plan:
+        profile=json.loads(plan).get(track)
+    elif track in os.environ.get('NIGHT_RECUT_TRACKS','').split(','):
+        profile=os.environ.get('NIGHT_RECUT_PROFILE','')
+    else:profile=None
     if profile not in ('forward_hold','low_hold','fold_margin') or a.kind!='biped':
         yield None
         return

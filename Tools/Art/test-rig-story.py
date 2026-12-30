@@ -70,7 +70,12 @@ def session(browser,full=True,no_msaa=False):
     if not full:
         assert status==['fallback']*2
         assert p.locator('.alternate:visible').count()==2
-        assert p.locator('button.transport:visible').count()==0
+        assert p.locator(':is(#porter,#manta) button.transport:visible').count()==0
+        assert p.locator('#stride button.transport:visible').count()==1
+        stride=p.locator('#stride')
+        stride.locator('.jump').click()
+        until(p,"document.querySelector('#stride video').paused&&!document.querySelector('#stride video').seeking")
+        assert stride.locator('input').input_value()=='31'
         return
     assert status==['ready']*2, 'Expected two WebGL viewers'
     assert p.evaluate("[...document.querySelectorAll('.figure')].every(c=>c.getContext('webgl2') && !c.getContext('webgl2').isContextLost())")
@@ -138,6 +143,22 @@ def session(browser,full=True,no_msaa=False):
     p.locator('#grip video').scroll_into_view_if_needed()
     p.locator('#grip video').evaluate('v=>v.currentTime=.78')
     until(p,"document.querySelector('#grip video').videoWidth>0&&!document.querySelector('#grip video').seeking")
+    stride=p.locator('#stride')
+    stride.locator('.jump').click()
+    until(p,"document.querySelector('#stride video').paused && !document.querySelector('#stride video').seeking")
+    frame=stride.locator('input')
+    assert frame.input_value()=='31' and stride.locator('.frame').inner_text()=='32 / 96'
+    before=stride.locator('video').evaluate('v=>v.currentTime')
+    frame.press('ArrowLeft')
+    until(p,"document.querySelector('#stride input').value==='30'&&!document.querySelector('#stride video').seeking")
+    assert abs(before-stride.locator('video').evaluate('v=>v.currentTime')-1/24)<.001
+    stride.locator('.transport').click()
+    until(p,"document.querySelector('#stride video').currentTime>1.6")
+    stride.locator('.transport').click()
+    assert stride.locator('video').evaluate('v=>v.paused&&v.videoWidth===1392')
+    stride.locator('.jump').click()
+    until(p,"!document.querySelector('#stride video').seeking")
+    stride.screenshot(path=out/'stride.png')
     if not options.quick:assert (entry.parent.parent/'Skills/prompt-to-rig.zip').is_file()
     assert not errors,errors
     assert p.evaluate("[...document.querySelectorAll('.figure')].every(c=>!c.getContext('webgl2').isContextLost())")

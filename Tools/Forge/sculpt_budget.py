@@ -75,6 +75,37 @@ def prepare(xyz,faces,aim=AIM):
     raise ValueError('Could not bound the sculpt')
 
 
+def reconstruct(pipe,*args,**kwargs):
+    """Bound the *first* CuMesh pass, before TRELLIS returns a material field.
+
+    The 3D pipeline closes holes immediately after decoding the latent, while
+    the sparse material and decoder tensors are resident. For a huge surface
+    this can OOM before the caller even sees the vertices. Hand back the raw
+    geometry in that case. The regular GLB postprocessor closes the holes
+    after our CPU reduction, using the identical source material.
+    """
+    from types import SimpleNamespace
+    decode=getattr(pipe,'decode_shape_slat',None)
+    if decode is None:return pipe.run(*args,**kwargs)
+    own='decode_shape_slat' in vars(pipe)
+    def bounded(*a,**kw):
+        surfaces,subs=decode(*a,**kw)
+        result=[]
+        for m in surfaces:
+            if len(m.faces)>MAX_FACES:
+                print('Postponing hole fill for',len(m.faces),'faces',flush=True)
+                m=SimpleNamespace(vertices=m.vertices,faces=m.faces,fill_holes=lambda:None)
+            result.append(m)
+        return result,subs
+    # Scope to one pipeline instance and one invocation. Never patch the
+    # installed mesh class, or change a shared model on disk.
+    pipe.decode_shape_slat=bounded
+    try:return pipe.run(*args,**kwargs)
+    finally:
+        if own:pipe.decode_shape_slat=decode
+        else:del pipe.decode_shape_slat
+
+
 def simplify(mesh,target):
     if len(mesh.faces)<=MAX_FACES:return mesh.simplify(target)
     import torch
@@ -95,6 +126,9 @@ def stage(folder):
     marker='    mesh.simplify(16777216)'
     if code.count(marker)!=1:return {}
     staged=code.replace(marker,'    import sculpt_budget\n    sculpt_budget.simplify(mesh,16777216)')
+    launch='    mesh = pipe.run(image,'
+    if staged.count(launch)==1:
+        staged=staged.replace(launch,'    import sculpt_budget\n    mesh = sculpt_budget.reconstruct(pipe,image,')
     compile(staged,source.name,'exec')
     module=folder/'sculpt_budget.py'
     module.write_bytes(Path(__file__).read_bytes())

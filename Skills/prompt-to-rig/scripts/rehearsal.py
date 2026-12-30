@@ -1,4 +1,7 @@
 """Render synthetic camera pairs for one subject. Labels come from its own forward kinematics."""
+from concurrent.futures import ThreadPoolExecutor
+import os
+
 import numpy as np
 
 SCALE = .2
@@ -22,16 +25,40 @@ def practice(actor, rng):
     return p
 
 
+def ordered(fn, samples):
+    """Keep time order and bound CPU and per-frame scratch memory."""
+    threads = getattr(os, 'process_cpu_count', os.cpu_count)() or 1
+    if hasattr(os, 'sched_getaffinity'):
+        threads = min(threads, len(os.sched_getaffinity(0)))
+    if threads < 2:
+        yield from map(fn, samples)
+        return
+    with ThreadPoolExecutor(max_workers=min(4, threads)) as workers:
+        yield from workers.map(fn, samples)
+
+
 def collect(actor, cfg, count, seed=SEED):
     import camera
     import pose
     rng = np.random.default_rng(seed)
     bank = {}
-    for i in range(count):
-        p = pose.sample(actor, .03, g=-1, aim=.73) if not i else practice(actor, rng)
-        # Match the film plate. A little random pigment strength helps the
-        # model depend on silhouette and texture when colors wash out.
-        views, meta = camera.pair(actor, p, cfg, scale=SCALE, power=rng.uniform(.5,.78), gear=False)
+    # Bones, weights and tint are immutable throughout this rehearsal.
+    # Material strength varies. Only the alpha column changes with strength.
+    palette = camera.pigment(actor, 1.)
+
+    def render(sample):
+        p, power = sample
+        marks = palette.copy()
+        marks[:, 3] *= power
+        return camera.pair(actor, p, cfg, scale=SCALE, marks=marks, gear=False)
+
+    def samples():
+        # Consume every random draw here, independent of completion order.
+        for i in range(count):
+            p = pose.sample(actor, .03, g=-1, aim=.73) if not i else practice(actor, rng)
+            yield p, rng.uniform(.5, .78)
+
+    for i, (views, meta) in enumerate(ordered(render, samples())):
         for name, image in zip(('front', 'side'), views):
             bank.setdefault(name, []).append(image)
             bank.setdefault(name+'_uv', []).append(meta[name+'_uv'])

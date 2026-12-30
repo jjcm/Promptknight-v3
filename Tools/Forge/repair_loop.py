@@ -19,7 +19,7 @@ import studio_frame
 JOURNAL=Path('interventions.json')
 ATTEMPTS=4
 LOCAL=1
-ENV_KEYS=('NIGHT_RECUT_PROFILE','NIGHT_RECUT_TRACKS','NIGHT_REPACK','NIGHT_FIT_VIEW')
+ENV_KEYS=('NIGHT_RECUT_PROFILE','NIGHT_RECUT_TRACKS','NIGHT_RECUT_PLAN','NIGHT_REPACK','NIGHT_FIT_VIEW')
 
 
 class Pending(InterruptedError):
@@ -87,11 +87,12 @@ def tracks(item):
     result=set()
     for row in item.get('blockers',[]):
         name=row['track']
-        if name in ('swap','reload'):result.add(name)
-        gun=name.split('_')[-1]
-        if gun in model.GUNS:
-            if name.startswith('carry_'):result.add(name)
-            else:result.update(prefix+'_'+gun for prefix in ('ready','aim','fire'))
+        if name not in model.TRACKS:continue
+        if name in model.GUNS or name in ('swap','reload') or name.startswith(('carry_','reload_')):
+            result.add(name)
+        elif name.startswith(('ready_','aim_','fire_')):
+            gun=name.split('_')[-1]
+            result.update(prefix+'_'+gun for prefix in ('ready','aim','fire'))
     return sorted(result)
 
 
@@ -202,11 +203,18 @@ def configure(job,book,env):
     job.intervention=action
     # A later interrupted export must not undo an already accepted repair.
     # Reapply the exact previously selected edits on checkpoint replay.
+    plan={}
     for call,item in zip(book['calls'],book['reports']):
         op=call['operation']
         if op in tools.HOLDS:
-            env.update(NIGHT_RECUT_PROFILE=op,NIGHT_RECUT_TRACKS=','.join(tracks(item)))
+            # Each recut rebuilds every take from the original detections.
+            # A new stance replaces the old one only for tracks still failing.
+            plan.update({track:op for track in tracks(item)})
         if op=='texture_budget':env['NIGHT_REPACK']='1'
+    if len(set(plan.values()))==1:
+        env.update(NIGHT_RECUT_PROFILE=next(iter(plan.values())),NIGHT_RECUT_TRACKS=','.join(sorted(plan)))
+    elif plan:
+        env['NIGHT_RECUT_PLAN']=json.dumps(plan,sort_keys=True,separators=(',',':'))
     return action
 
 

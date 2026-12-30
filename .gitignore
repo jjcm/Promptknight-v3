@@ -45,6 +45,8 @@ __pycache__/
 !/Proof/FromPrompt.html
 !/Proof/FromPrompt/
 /Proof/FromPrompt/*
+!/Proof/FromPrompt/stride.jpg
+!/Proof/FromPrompt/stride.mp4
 !/Proof/FromPrompt/scene.js
 !/Proof/FromPrompt/page.js
 !/Proof/FromPrompt/layout.css
@@ -83,6 +85,8 @@ __pycache__/
 !/Proof/Motors/Highway.png
 !/Proof/Validation/
 /Proof/Validation/*
+!/Proof/Validation/PairedTruth.json
+!/Proof/Validation/PawStride.json
 !/Proof/Validation/Archive.json
 !/Proof/Validation/Balance.csv
 !/Proof/Validation/Online/

@@ -117,10 +117,15 @@ if __name__=="__main__":
     import argparse
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('actors',nargs='+')
-    cli.add_argument('--repair',action='store_true',help='Initial local fit only, before any filming or reader training')
+    mode=cli.add_mutually_exclusive_group()
+    mode.add_argument('--repair',action='store_true',help='Initial local fit only, before any filming or reader training')
+    mode.add_argument('--verify-contour',action='store_true',help='Test the reconstructed surface at two sets of motion phases')
     args=cli.parse_args()
     if args.repair and (Path('binding.json').exists() or Path('tracking.json').exists()
                         or any(Path('runs',k,'films').exists() or k.endswith('_meshy') for k in args.actors)):
         cli.error('The fitted surface is already in use')
-    check=initial if args.repair else probe
+    def verify(key):
+        # Leave the ordinary report on success and the failed one on rejection.
+        return probe(key,phase=.41) and probe(key)
+    check=initial if args.repair else verify if args.verify_contour else probe
     raise SystemExit(0 if all([check(x) for x in args.actors]) else 1)

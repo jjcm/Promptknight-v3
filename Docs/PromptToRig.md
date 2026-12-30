@@ -49,9 +49,32 @@ A ray turns by flexing its wings. A human pose detector has no reliable name for
 
 We render the front and profile side by side, with different colors on neighboring limbs. We ask the video model to animate the sheet in place. Generating both views in one film gives them a shared clock. The model can still invent an extra limb, drift away from the divider or put the same hand at two different heights. We keep both observations and their confidence. A solver fits a skeleton with fixed bone lengths, then projects it back into each panel. Low disagreement is useful evidence of consistency. It cannot tell us the true pose of an invisible joint.
 
-The live worker trains a reader for the character and shares it across the action set. The [portable CPU reader](../Skills/prompt-to-rig/scripts/read_pair.py) has a smaller job. It rehearses 768 paired poses, fits on 624, calibrates on 72 and holds out 72. It uses optical flow and tests up to three refinements against the actual movie. Every candidate gets an overlap image. White pixels match, cyan pixels belong only to the projection, and orange pixels belong only to the film.
+The live worker trains a reader for the character and shares it across the action set. The [portable CPU reader](../Skills/prompt-to-rig/scripts/read_pair.py) rehearses 768 paired poses. It uses 624 for training, 72 for calibration and 72 to check its work. Up to four CPU threads can compare the film with the rehearsals. The first fit can stand on its own. If the silhouettes disagree, the reader uses optical flow to refine the landmarks up to five times. The last two passes only run if recent changes helped. We keep the strongest acceptable fit and an overlap image for every pass. White pixels match, cyan pixels belong only to the projection, and orange pixels belong only to the film.
 
-The bundled manta take has **124 frames at 24 fps**. We exported a 26-joint GLB and read the file back. Its worst frame had 1.54× stretch at the 99th percentile, 2.61× at the 99.9th and zero measured seam separation. On a warm Linux machine the supplied observations took about 11 seconds to turn into a checked rig and movie. A second run read the film from scratch in about 45 seconds, including the bind, solve and export. Both start with a finished sculpture and movie. [Full production timings](Production.md) include concept generation, sculpting, model startup and many more actions.
+The bundled manta take has **124 frames at 24 fps**. Start with the supplied observations and you get a 26-joint GLB in about 10 seconds on either of our test machines. Reading the film back from scratch took 23 seconds on the Mac. In the second run the 99th percentile of edge stretch peaked at 1.66×, the 99.9th at 3.13×, and no seam opened. These times start with a finished sculpture and movie. [Full production timings](Production.md) include concept generation, sculpting, model startup and many more actions.
+
+### Can we measure an invisible knee?
+
+A good silhouette can hide a bad joint. We made one take where we knew the answer. We rendered an accelerating run from two angles, squeezed both views into one 832 × 480 movie, then gave the reader just the mesh, body description and movie. After the reader exported its animation, a separate player recovered every joint position from the GLB and compared it with the source.
+
+| Character | Joints | Mean distance | 95th percentile | Worst sample |
+| --- | ---: | ---: | ---: | ---: |
+| Sol, armored knight | 23 | 1.43 cm | 3.27 cm | 8.88 cm |
+| Dash, corgi | 26 | 1.28 cm | 3.12 cm | 6.41 cm |
+| Sumi, octopus | 83 | 2.54 cm | 6.05 cm | 13.36 cm |
+
+Each row covers 60 frames at 24 fps. These [7,920 comparisons](../Proof/Validation/PairedTruth.json) measure a controlled round trip. The renderer and reader share a skeleton and camera layout. A generative video can change the anatomy, hide a foot or give the two cameras different performances. We still need to inspect those clips.
+
+Our first pass found a 19.4 cm error on Dash. Looking at the original 3D motion revealed that **the knee had already flipped in the rehearsal**. The paw rose nearly to the hip, leaving too little room for the two links to bend. We limited lift to the available space and made the bend follow the leg. That changes the source movement itself. The table above measures the corrected rehearsal.
+
+[Watch the old and new stride together](../Proof/FromPrompt.html#stride). On a separate straight gallop we recorded 96 evenly spaced samples around a single stride. The biggest jump of the left knee [fell from 13.4 to 5.1 cm](../Proof/Validation/PawStride.json). This was a change to the rigging code. It cost zero additional video calls.
+
+To reproduce both checks, run these commands from the repository root after installing the workshop dependencies. Each output directory should be new.
+
+```sh
+python -IB Tools/SkinQA/paired_truth.py --out Saved/paired-truth
+python -IB Tools/SkinQA/paw_swing_replay.py --out Saved/stride
+```
 
 ## 4. Check the object in the hand
 
@@ -76,6 +99,7 @@ That is a replay study and a synthetic export test. They do not give us a succes
 | Drawing meets the frame | Original RGB pixels | Pad only a verified blank rim. Otherwise redraw from farther back or open gaps around the limbs | A missing tip, a fused stance or multiple subjects |
 | Pale face vanished | RGB drawing | Compare the masked sheet with a conservative connected cutout | No trustworthy face or silhouette |
 | Legs end at pedals or hands end at handlebars | Character design | Try a second design with a folded bike or miniature motorbike on the rider’s back so feet and hands are free | A reference would have to change, or the anatomy is still fused |
+| A dense floating character loses its tips | Sculpt and verified material samples | Rebuild one opaque shell, transfer color and test the bind at two phases | Intentional transparency, uncertain color transfer or either pose test fails |
 | Tail reads as a third foot | Sculpture | Separate the low rear mass and find a matching pair of soles | No evidence for two feet |
 | Bad stretching or a seam opens | Geometry and rest pose | Reweight along the surface, replay the probe and check another phase | Either test still fails |
 | Panel drifts or points jump | Bind, camera layout and other films | Recalibrate, compare both projections, then retake the affected action if necessary | Wrong limb count, unreliable observation or joint discontinuity |
@@ -95,6 +119,8 @@ A tool can fail for two different reasons that look identical in a progress bar.
 Our [repair loop](../Tools/Forge/repair_loop.py) saves the diagnosis and selected operation before running it. This matters when a worker loses power halfway through a paid recording. The next worker can look up the original request and pick up the same repair. The [Azure agent](../Tools/Forge/astra_repair.py) only gets a small set of measurements, failure codes and permissible next steps. It gets no player prompt, image, video or shell access. A decision to take a new angle still has to pass the normal geometry, motion and export checks. A timeout leaves a request eligible for another attempt. A terminal failure needs an explicit decision that the available repairs are exhausted.
 
 One failure taught us to look outside the skeleton. A sculpt had roughly 169 million triangles. GPU simplification ran out of memory. A helper then printed the end of its diagnostic log into the very file it was reading, so the error itself could keep the job alive. We separated the two logs and added a [preflight check](../Tools/Forge/sculpt_budget.py) for surfaces above 24 million triangles. Replaying the geometry alone on the CPU reduced that example to about 6.6 million triangles in 21 seconds. That tells us the smaller mesh fits the geometry budget. Color, motion and the finished character still need their own checks.
+
+A later job taught us why the triangle count alone can mislead us. The simplified mesh had spent detail inside a glow and left almost no weight on the tips of the character. The [recovery](../Tools/Forge/dense_shell.py) starts from the original opaque material samples, removes the detached support and builds a new surface with a separate texture layout. We verified that the source and drawing matched the job before transferring color. One retained sculpt passed both pose checks at 72,000 triangles. This measures the bind. Animation and delivery can still fail.
 
 We count each completed request once. How many requests need the agent? Of those, how many still fail? Multiplying those two fractions gives the final failure rate when every failure gets reviewed. A decline for content policy, a canceled request and an incomplete history are reported separately. A successful replay is useful evidence for a repair, but it earns no credit as a new player delivery.
 
