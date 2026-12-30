@@ -106,8 +106,16 @@ def local_holds(item):
     # the much shorter swap gesture. Let each independent shot describe
     # its own problem, including on the very first recovery pass.
     plan={}
+    upper=item.get('upper_arm_cm') or 0
+    lower=item.get('forearm_cm') or 0
+    # A very uneven trigger arm can hit its fold limit on the return
+    # portion of each independent gesture. Moving the stock lower opens
+    # the elbow. A large bend reserve alone makes the target less reachable.
+    limited=min(upper,lower)>0 and abs(upper-lower)>.29*(upper+lower)
     for group,metrics in groups(item).items():
-        if metrics&{'skin_clearance_cm','gun_face_cm'}:op='forward_hold'
+        gesture=group[0] in ('swap','reload') or group[0].startswith(('reload_','carry_'))
+        if limited and gesture and 'rear_grip_cm' in metrics:op='low_hold'
+        elif metrics&{'skin_clearance_cm','gun_face_cm'}:op='forward_hold'
         elif metrics&{'front_grip_cm','palm_gap_cm','palm_depth_cm'}:
             op='low_hold' if group==('swap',) else 'forward_hold'
         elif 'rear_grip_cm' in metrics:op='fold_margin'

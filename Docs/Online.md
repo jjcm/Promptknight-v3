@@ -147,6 +147,8 @@ Add `--apply` for a single retry. The operator verifies the worker is idle, prep
 
 To preserve a particular drawing and mesh, choose one of `--sculpt 0`, `--sculpt 1`, `--sculpt 2`, `--sculpt 3`, or `--open-pose` (candidate 8). Use the candidate ID from the original sealed receipt. The dry run checks eligibility. With `--apply`, the worker copies that candidate into a private staging directory, checks the hashes and recomputes the bind on CPU before admitting the job. An unverified fit stops the retry. It never falls back to a new draw or sculpt. The previous working set expires under the same three-success and three-failure limits.
 
+For a **motion** failure with preserved footage, use `--motion` instead of a sculpt selection. The dry run checks the type of failure, recording inventory and receipt identities. On `--apply`, the staging copy must validate the old request, binding, mesh, reader, surface, camera cues, videos, detections and fits. Only the worker revision and its receipt link change. An incomplete copy stops before admission. The worker starts with the verified observations and repeats the motion edit, contact and deformation checks, portrait and package export. It skips sketching, sculpting and filming. A partial render, planner verdict or old package cannot authorize publication.
+
 ## Rapid checkout
 
 The [Skin Studio](https://promptknight.fun/studio) offers one Rapid generation for **$5 USD, tax included**. Stripe Managed Payments can display a localized total at checkout. The free queue still runs on the local GPU. Both routes create a trial skin under the same win-to-keep rule. The information button beside the queues explains the [typical cost of 42 video takes](Production.md#what-480p-changes). Retakes can raise that cost.

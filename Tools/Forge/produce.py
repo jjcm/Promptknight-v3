@@ -22,7 +22,7 @@ TRAINENV=dict(PYTHONPATH=str(process.CAP))
 from readers import FAMILIES,family
 ROOT=courier.ROOT
 FOLDER=Path.cwd()
-REVISION=103
+REVISION=104
 GENERATOR='TRELLIS.2'
 FACIAL_ACTIONS='idle win hit heal jump landing down turn glide crouch swap'.split()
 SURFACE=ROOT.parent/".surface/bin/python"
@@ -187,6 +187,8 @@ class Production:
 
     def design(self):
         if not Path("choices.json").is_file():
+            if Path('motion-reuse.json').exists():
+                raise ValueError("Missing design for preserved motion")
             import repair_tools,studio_frame
             profile=getattr(self,'intervention','')
             if profile in studio_frame.PROFILES:
@@ -1021,6 +1023,8 @@ class Production:
                 # or model calls are needed to finish a verified rehearsal.
                 self.final_stage(work)
                 return
+            if Path('motion-reuse.json').exists():
+                raise ValueError("Retry does not match the preserved motion")
             closeups=self.fit_before_cameras()
             self.yield_priority()
             if not Path("fitting.pnf").exists():

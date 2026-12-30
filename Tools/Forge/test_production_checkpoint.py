@@ -92,6 +92,71 @@ sys.exit(2)
         self.job.request["prompt"]="new"
         self.assertFalse(checkpoint.complete(self.job))
 
+    def recorded(self):
+        job=self.job
+        old=job.summary['revision']-1
+        job.summary['revision']=old
+        job.family='paws2'
+        parts=[job.bind/'anchors.npz',job.bind/'surface.npz',Path('Readers/paws2.pt'),
+               Path('Art/Local/example.glb'),job.runfolder/'films/idle.mp4']
+        for i,path in enumerate(parts):
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(bytes([i+1])*128)
+        checkpoint.write(Path('binding.json'),dict(id=job.key,verified=True,
+                   generator=produce.GENERATOR,mesh_sha256=checkpoint.digest(parts[3])))
+        reader=checkpoint.digest(parts[2])
+        checkpoint.write(Path('tracking.json'),dict(actor=job.key,model=reader,family=job.family,
+            generator=produce.GENERATOR,binding=checkpoint.digest(Path('binding.json'))))
+        checkpoint.write(job.runfolder/'clips/idle/fit.json',dict(take='idle',reader=reader,
+                         role=job.key,film=checkpoint.digest(parts[4])))
+        checkpoint.remember(job)
+        checkpoint.remember_surface(job,checkpoint.surface_signature(job))
+        job.summary['revision']=old+1
+        return old,parts
+
+    def test_verified_motion_survives_only_an_explicit_staged_transfer(self):
+        old,parts=self.recorded()
+        sig=json.loads(Path('motion-complete.json').read_bytes())
+        self.assertFalse(checkpoint.complete(self.job))
+        with patch('footage.delivered',return_value=True):
+            self.assertEqual(checkpoint.reuse_motion(self.job,old,generator=produce.GENERATOR),1)
+        self.assertTrue(checkpoint.complete(self.job))
+        self.assertTrue(checkpoint.surface_ready(self.job))
+        self.assertEqual(json.loads(Path('motion-complete.json').read_bytes()),dict(sig,revision=old+1))
+        self.assertEqual(checkpoint.digest(parts[1]),json.loads(Path('motion-reuse.json').read_bytes())['surface'])
+        with self.assertRaises(ValueError):
+            checkpoint.reuse_motion(self.job,old,generator=produce.GENERATOR)
+
+    def test_changed_movie_reader_mesh_weights_or_take_are_rejected(self):
+        old,parts=self.recorded()
+        records=[Path('motion-complete.json'),Path('surface-complete.json')]
+        before=[q.read_bytes() for q in records]
+        def reject():
+            with self.assertRaises(ValueError):
+                checkpoint.reuse_motion(self.job,old,generator=produce.GENERATOR)
+            self.assertFalse(Path('motion-reuse.json').exists())
+            self.assertEqual([q.read_bytes() for q in records],before)
+        with patch('footage.delivered',return_value=False):reject()
+        with patch('footage.delivered',return_value=True):
+            for path in parts+[self.job.runfolder/'clips/idle/fit.npz',Path('session.list')]:
+                with self.subTest(path=path):
+                    original=path.read_bytes()
+                    path.write_bytes(b'changed')
+                    reject()
+                    path.write_bytes(original)
+            Path('state.json').touch()
+            reject()
+
+    def test_missing_transferred_receipt_never_falls_back_to_rendering(self):
+        Path('motion-reuse.json').touch()
+        self.job.draw=Mock(side_effect=AssertionError('unrequested sketch'))
+        with self.assertRaisesRegex(ValueError,'Missing design'):self.job.design()
+        Path('jobs').mkdir()
+        self.job.design=Mock()
+        self.job.fit_before_cameras=Mock(side_effect=AssertionError('unrequested refit'))
+        with patch.object(produce.courier,'WORK',Path('jobs')), patch.object(produce.shutil,'disk_usage',return_value=Mock(free=99<<30)):
+            with self.assertRaisesRegex(ValueError,'preserved motion'):self.job.run()
+
     def test_reenter_finish_without_another_movie(self):
         self.job.summary.update(fraction=.941,films=39)
         checkpoint.write(self.job.state,self.job.summary)

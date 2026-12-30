@@ -197,6 +197,39 @@ class TestWorker(unittest.TestCase):
         (self.work/'Concepts/art.png').symlink_to(outside)
         with self.assertRaises(ValueError):retry.copy_source(self.work,'Concepts',self.root,keep)
 
+    def test_only_a_preserved_motion_failure_can_transfer(self):
+        work=self.work
+        data=dict(op='prepare',ticket=self.ticket,motion=True)
+        def retrying(**overrides):
+            return retry.prepare(self.root,self.settings,dict(data,**overrides),keep)
+        with self.assertRaisesRegex(ValueError,'preserved'):retrying()
+        for overrides in (dict(plate=True),dict(sculpt=0),dict(motion=1)):
+            with self.assertRaisesRegex(ValueError,'motion or a sculpt'):retrying(**overrides)
+        keep.write(work/'state.json',dict(stage='failed',revision=91,generator='TRELLIS.2',
+                                          failure='motion',rig='biped'))
+        keep.acknowledged(work)
+        with self.assertRaisesRegex(ValueError,'Incomplete motion'):retrying()
+        for f in retry.MOTION_FILES:(work/f).touch()
+        keep.write(work/'motion-complete.json',dict(id=KEY,rig='biped',revision=91))
+        keep.write(work/'surface-complete.json',dict(actor=OTHER,revision=91))
+        with self.assertRaisesRegex(ValueError,'Mismatched motion'):retrying()
+        keep.write(work/'surface-complete.json',dict(actor=KEY,revision=91))
+        self.assertTrue(retrying(op='inspect')['motion'])
+        with mock.patch.object(retry,'recover_motion',side_effect=ValueError('bad movie')):
+            with self.assertRaisesRegex(ValueError,'bad movie'):retrying()
+        self.assertFalse(self.stage.exists())
+        self.assertEqual(keep.read(work/keep.RECEIPT),keep.describe(work))
+        def transfer(src,dest,forge,r,original):
+            r.write(dest/'motion-reuse.json',dict(previous=91,revision=94))
+            r.write(dest/'binding.json',dict(id=KEY))
+        with mock.patch.object(retry,'recover_motion',side_effect=transfer) as called:
+            self.assertTrue(retrying()['prepared'])
+            self.assertTrue(retrying()['prepared'])
+            called.assert_called_once()
+            self.assertFalse((work/'interventions.json').exists())
+            self.assertEqual(keep.read(work/'Repair/Previous'/KEY/'state.json')['failure'],'motion')
+            with self.assertRaisesRegex(ValueError,'Prepared request changed'):retrying(motion=False)
+
     def test_standard_sculpt_zero_is_a_real_selection(self):
         data=dict(op='prepare',ticket=self.ticket,sculpt=0)
         keep.write(self.work/'build-0.json',dict(id='3'*16,name=KEY,action='prop',host='sabin'))

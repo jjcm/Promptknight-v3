@@ -51,6 +51,25 @@ class RearGrip(unittest.TestCase):
         a,b=dst.poses[0],dst.poses[-1]
         self.assertLess(np.linalg.norm(a.at('elbowR')-b.at('elbowR')),.18)
 
+    def test_aim_and_recoil_keep_the_same_stock_and_wrist_orientation(self):
+        for style in ('aim','fire'):
+            src=sample(5.5,name=style+'_sniper')
+            src.loop=style=='aim'
+            with patch.object(rear_grip,'safe',return_value=True):
+                dst=rear_grip.fit(src,style,reserve=11.)
+            self.assertIsNot(src,dst)
+            self.assertAlmostEqual(dst.meta['trigger_refit']['reserve_cm'],.24)
+            self.assertLess(np.max(np.abs(rear_grip.error(dst))),1.e-6)
+            for old,new in zip(src.poses,dst.poses):
+                np.testing.assert_array_equal(old.weapon,new.weapon)
+                np.testing.assert_array_equal(old.weaponR,new.weaponR)
+                np.testing.assert_array_equal(old.at('palmL'),new.at('palmL'))
+                np.testing.assert_array_equal(old.rot('wristR'),new.rot('wristR'))
+            with patch.object(rear_grip,'safe',return_value=False):
+                self.assertIs(src,rear_grip.fit(src,style))
+            good=sample(0.,name=src.name)
+            self.assertIs(good,rear_grip.fit(good,style,reserve=11.))
+
     def test_motion_or_sleeve_rejection_is_atomic(self):
         src=sample()
         before=src.matrices()

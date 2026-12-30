@@ -68,6 +68,19 @@ class RepairTest(unittest.TestCase):
     def status(self):
         return json.loads(Path('state.json').read_bytes())
 
+    def test_short_fold_selects_lower_gestures_and_keeps_the_sights(self):
+        tracks=('swap','carry_shotgun','reload','reload_sniper','aim_sniper')
+        item=dict(upper_arm_cm=21,forearm_cm=44,
+                  blockers=[dict(track=t,metric='rear_grip_cm') for t in tracks])
+        item['blockers'].extend(dict(track=t,metric='gun_face_cm') for t in ('swap','aim_sniper'))
+        plan=loop.local_holds(item)
+        for t in tracks[:-1]:self.assertEqual(plan[t],'low_hold')
+        for t in ('ready_sniper','aim_sniper','fire_sniper'):self.assertEqual(plan[t],'forward_hold')
+        for u in (None,43,0):
+            ordinary=loop.local_holds(dict(item,upper_arm_cm=u))
+            self.assertEqual(ordinary['swap'],'forward_hold')
+            self.assertEqual(ordinary['reload'],'fold_margin')
+
     def test_normal_never_contacts_agent(self):
         self.assertEqual(self.start(['ready']),0)
         self.assertFalse(self.menus)

@@ -107,7 +107,7 @@ def safe(raw,trial):
 def fit(clip,style,*,reserve=None):
     a=clip.actor
     if (a.kind!='biped' or clip.gun<0 or len(clip.poses)<12 or clip.duration<=0 or
-        style not in ('study','ready','reload','swap','carry') or
+        style not in ('study','ready','reload','swap','carry','aim','fire') or
         'grips_cm' not in clip.meta or 'trigger_refit' in clip.meta):return clip
     try:
         delta=error(clip)
@@ -123,7 +123,12 @@ def fit(clip,style,*,reserve=None):
                 small=min(np.linalg.norm(q.at('wristR')-q.at('shoulderR')+e)
                           for q,e in zip(clip.poses,delta))
                 if small<abs(u-l)+margin-.1:pad=max(pad,margin)
-        if reserve is not None:pad=float(np.clip(reserve,.45,13.))
+        if style in ('aim','fire'):
+            # Recoil and the sight line share a stock. Take only enough
+            # clavicle travel to seat the palm. Reserving a carry-sized
+            # margin here can flip the elbow across the shoulder plane.
+            pad=.24
+        elif reserve is not None:pad=float(np.clip(reserve,.45,13.))
         if peak<=1. and pad<=1.5:return clip
         out,shift=candidate(clip,delta,pad)
         if shift<.01 or not safe(clip,out):return clip

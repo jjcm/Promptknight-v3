@@ -129,3 +129,51 @@ def complete(job):
     # Presence alone must not authorize a mismatched model for export.
     try:return json.loads(marker.read_bytes())==signature(job)
     except (ValueError,FileNotFoundError):return False
+
+
+def reuse_motion(job,previous,*,generator):
+    """Reissue two matching receipts inside a private, disposable staging copy.
+
+    Operator only. This must never turn a normal resume with mismatched
+    evidence into a hit. No previous verdict, planner history or export is
+    accepted by the new worker.
+    """
+    import footage
+    revision=job.summary['revision']
+    if (type(previous) is not int or not 0<previous<revision or
+        any(Path(name).exists() for name in ('state.json','motion-reuse.json',
+            'interventions.json','Export','Portraits','.settled.json','declined.json'))):
+        raise ValueError('Need an unstarted staging copy and a newer worker')
+    old=dict(job.summary,revision=previous)
+    from copy import copy
+    source=copy(job)
+    source.summary=old
+    if not complete(source) or not surface_ready(source):
+        raise ValueError('Missing or invalid motion or surface receipt')
+    bind=json.loads(Path('binding.json').read_bytes())
+    track=json.loads(Path('tracking.json').read_bytes())
+    if (bind['id']!=job.key or bind['generator']!=generator or bind['verified'] is not True
+        or bind['mesh_sha256']!=digest(Path('Art/Local')/(job.key+'.glb'))
+        or track['binding']!=digest(Path('binding.json')) or track['generator']!=generator
+        or track['actor']!=job.key or track['family']!=job.family
+        or track['model']!=digest(Path('Readers')/(job.family+'.pt'))):
+        raise ValueError('Mesh or reader changed after recording')
+    slate=footage.unique([Path(line) for line in Path('session.list').read_text().splitlines() if line])
+    for cue in slate:
+        fit=json.loads((job.runfolder/'clips'/cue.stem/'fit.json').read_bytes())
+        if (not footage.delivered(cue) or fit['take']!=cue.stem or fit['role']!=job.key
+            or fit['reader']!=track['model']
+            or fit['film']!=digest(job.runfolder/'films'/cue.with_suffix('.mp4').name)):
+            raise ValueError('Incomplete or changed recording')
+    # Evidence and the approved post-stretch weights are immutable. Re-link
+    # only the release and the hash of the motion receipt that carries it.
+    motion=json.loads(Path('motion-complete.json').read_bytes())
+    weights=json.loads(Path('surface-complete.json').read_bytes())
+    write(Path('motion-complete.json'),dict(motion,revision=revision))
+    write(Path('surface-complete.json'),dict(weights,revision=revision,
+          motion=digest(Path('motion-complete.json'))))
+    if not complete(job) or not surface_ready(job):
+        raise ValueError('Cannot transfer completed motion')
+    write(Path('motion-reuse.json'),dict(previous=previous,revision=revision,
+        evidence=motion['evidence'],surface=weights['surface'],takes=len(slate)))
+    return len(slate)
