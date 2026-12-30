@@ -127,6 +127,8 @@ The error surfaced when the left hand changed weapons. Each camera saved the gun
 
 The cameras agreed on **46.0 cm** in both cases. We reused all 4,953 frames of motion, cut the 31 weapon tracks again and left the 20 other tracks intact. Both runs produced the same game file. [Unreal replayed each one](../Proof/Validation/Timing/GPU/StockTransitions.json) against five weapons, eight gameplay sequences and six frame rates. The previous 63 and 43 failed combinations both fell to zero. All 72 hammer swings on each copy hit their targets. That verifies the repair for this test character. A different body still has to pass the same checks.
 
+[Watch the same swap from both rigs](../Proof/Validation/Timing/GPU/Grip.mp4). In one 60 Hz tick, the left wrist turned 146.9° with separate fixes and 12.4° with the shared grip. The plot shows the [largest turn of any joint](../Proof/Validation/Timing/GPU/Grip.json) on each tick. The annotation isolates the wrist at frame 181. The new pose still pulls the feathers into long, thin shapes. A numerical pass is only part of a visual review.
+
 The game stores rounded bone rotations and byte-sized weights. In a separate trial, a 1.493 cm gap became 1.501 cm after packing. We now check both sides of that conversion against the same 1.5 cm limit. The [offline reader](../Tools/SkinQA/packed_grips.py) can also remeasure a trusted biped export with `python -IB Tools/SkinQA/packed_grips.py character.pns`. It checked 6,024 hand contacts per export, including the moving gun parts. A positive number means a gap and a negative one means penetration. Live aiming and blends still need a game test.
 
 ## 5. Recover the earliest broken step
