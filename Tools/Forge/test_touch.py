@@ -58,7 +58,9 @@ def measure(actor,clip,*,encoded=False):
 
 def run(key,folder,actions=None):
     root=Path('runs')/key/folder
-    a=pose.Actor(json.load(open('assets/'+key+'/creature.json'))['bind'])
+    import stock_reference
+    folder_path=json.loads((Path('assets')/key/'creature.json').read_bytes())['bind']
+    a=stock_reference.actor(folder_path,Path('runs')/key/'ref')
     if a.kind not in {'radial','biped'}:return
     report={}
     import digits

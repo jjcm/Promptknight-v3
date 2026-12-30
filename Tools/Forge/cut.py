@@ -312,7 +312,8 @@ def run(role,take_names=None,pilot=False,force=False,dest='cut',crown=False):
     root=Path('runs')/role
     stage='pilot' if pilot else 'clips'
     cfg=json.loads((Path('assets')/role/'creature.json').read_text())
-    a=pose.Actor(cfg['bind'])
+    import stock_reference
+    a=stock_reference.actor(cfg['bind'],root/'ref')
     actions=take_names or direct.ACTIONS
     out=root/dest
     for name in actions:
@@ -330,6 +331,8 @@ def run(role,take_names=None,pilot=False,force=False,dest='cut',crown=False):
                 handpose.finish(clip)
                 if clip.name=='down':pin_surface(clip)
             if crown:clip.meta['crown_fit']=take.revised
+            if clip.gun>=0 and a.restored_mount:
+                clip.meta['restored_mount']=a.restored_mount
             clip.meta['stage']=stage
             clip.store(out)
         print(role,name,'=>',','.join(clip.name for clip in edits),round(time.monotonic()-stamp,2),'s',flush=True)

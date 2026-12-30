@@ -292,7 +292,8 @@ def encode_packet(version,raw,limit,*,repack=False):
 
 def bundle(folder,out,clips,keep_glb=False,cache=False,identifier=None,swing=b'',swing_record=None,travel=b''):
     key=identifier or role_for(folder)
-    a=pose.Actor(folder)
+    import stock_reference
+    a=stock_reference.actor(folder,Path('runs')/key/'ref')
     source=Path('Art')/folder.parent.name/(folder.name+'.glb')
     out.mkdir(exist_ok=True,parents=True)
     import secondary

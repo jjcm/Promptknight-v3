@@ -1,0 +1,180 @@
+{
+  "revision": 102,
+  "scope": "Two deliberate faults on copies of the same original synthetic chicken used in StockRecovery.json. One rig, no new player samples. Unreal runs the actual animation and gameplay code headlessly. These checks do not measure appearance.",
+  "method": "Reconstruct the mount in the local chest frame from all five original prop captures. Verify the fitted rig, transverse offsets, scale, anatomy and agreement of the cameras. Recut the armed tracks with that single mount, then replay the packed file in Unreal. Each result has a second independent export and identical headless drive measurements.",
+  "previous": "The shorter per-clip result used the lossless encoding from RepairSequence.json. Its decoded contents matched the original per-clip export byte for byte.",
+  "totalsPerDrive": {
+    "weapons": 5,
+    "profiles": 8,
+    "hz": [
+      24,
+      30,
+      45,
+      60,
+      90,
+      120
+    ],
+    "seconds": 12,
+    "combinations": 240,
+    "frames": 177120
+  },
+  "exclusiveLimits": {
+    "grip_max_cm": 0.85,
+    "joint_max_deg": 85.0,
+    "root_max_cm": 24.0,
+    "plant_p95_cm": 3.5
+  },
+  "counts": "A combination can cross more than one limit. Count it once in atOrOverAnyLimit.",
+  "restoredPerCopy": {
+    "mountCm": 45.99501,
+    "newFilms": 0,
+    "astraCalls": 0,
+    "clipsWithSameTiming": 51,
+    "changedArmedTracks": 31,
+    "unchangedUnarmedTracks": 20,
+    "recordedFrames": 4953,
+    "recordedHandChecks": 6024,
+    "recordedHandFailures": 0,
+    "bytes": 9916889
+  },
+  "control": {
+    "sha256": "47c30c2847e908a8f9699d85ea5b8b50058e872112bf328937357c4e1df6cf1f",
+    "belowAllLimits": 240,
+    "atOrOverAnyLimit": 0,
+    "violations": {
+      "grip_max_cm": 0,
+      "joint_max_deg": 0,
+      "root_max_cm": 0,
+      "plant_p95_cm": 0
+    },
+    "overLimitJoints": {},
+    "peaks": {
+      "grip_max_cm": 0.0,
+      "joint_max_deg": 76.6319,
+      "root_max_cm": 14.4576,
+      "plant_p95_cm": 0.0204,
+      "slide_max_cm_per_frame": 0.1059,
+      "slide_p95_cm_per_frame": 0.0153,
+      "joint_p95_deg": 29.4259,
+      "gear_turn_max": 26.961
+    }
+  },
+  "tests": [
+    {
+      "fault": "Removed",
+      "perClipRepair": {
+        "sha256": "23ab2b220d09c70bf1290d7c86e0ea44dfb01714c9a73c22c3c6995fc3ee491a",
+        "belowAllLimits": 177,
+        "atOrOverAnyLimit": 63,
+        "violations": {
+          "grip_max_cm": 38,
+          "joint_max_deg": 44,
+          "root_max_cm": 0,
+          "plant_p95_cm": 0
+        },
+        "overLimitJoints": {
+          "wristL": 44
+        },
+        "peaks": {
+          "grip_max_cm": 2.1539,
+          "joint_max_deg": 172.007,
+          "root_max_cm": 14.4576,
+          "plant_p95_cm": 0.0204,
+          "slide_max_cm_per_frame": 0.1059,
+          "slide_p95_cm_per_frame": 0.0153,
+          "joint_p95_deg": 28.8479,
+          "gear_turn_max": 26.961
+        }
+      },
+      "sharedMount": {
+        "sha256": "5606978f7f6fc0c48e28eaee54c22468505cd700ab64edce895bde849ec302d0",
+        "belowAllLimits": 240,
+        "atOrOverAnyLimit": 0,
+        "violations": {
+          "grip_max_cm": 0,
+          "joint_max_deg": 0,
+          "root_max_cm": 0,
+          "plant_p95_cm": 0
+        },
+        "overLimitJoints": {},
+        "peaks": {
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 77.6423,
+          "root_max_cm": 14.4576,
+          "plant_p95_cm": 0.0204,
+          "slide_max_cm_per_frame": 0.1059,
+          "slide_p95_cm_per_frame": 0.0153,
+          "joint_p95_deg": 29.623,
+          "gear_turn_max": 26.961
+        }
+      },
+      "hammer": {
+        "swings": 72,
+        "misses": 0,
+        "through": 0,
+        "slid": 0,
+        "max_cue_gap_cm": 0.0563,
+        "max_tick_gap_cm": 0.0507,
+        "peak_degrees": 35.135
+      }
+    },
+    {
+      "fault": "Shortened to 28 cm",
+      "perClipRepair": {
+        "sha256": "dc1777ae318ac0958cb5cc9ac788e542b8993270019bb08c0ea5a8bb768eb19c",
+        "belowAllLimits": 197,
+        "atOrOverAnyLimit": 43,
+        "violations": {
+          "grip_max_cm": 10,
+          "joint_max_deg": 35,
+          "root_max_cm": 0,
+          "plant_p95_cm": 0
+        },
+        "overLimitJoints": {
+          "wristL": 35
+        },
+        "peaks": {
+          "grip_max_cm": 1.575,
+          "joint_max_deg": 176.721,
+          "root_max_cm": 14.4576,
+          "plant_p95_cm": 0.0204,
+          "slide_max_cm_per_frame": 0.1059,
+          "slide_p95_cm_per_frame": 0.0153,
+          "joint_p95_deg": 31.365,
+          "gear_turn_max": 26.961
+        }
+      },
+      "sharedMount": {
+        "sha256": "5606978f7f6fc0c48e28eaee54c22468505cd700ab64edce895bde849ec302d0",
+        "belowAllLimits": 240,
+        "atOrOverAnyLimit": 0,
+        "violations": {
+          "grip_max_cm": 0,
+          "joint_max_deg": 0,
+          "root_max_cm": 0,
+          "plant_p95_cm": 0
+        },
+        "overLimitJoints": {},
+        "peaks": {
+          "grip_max_cm": 0.0,
+          "joint_max_deg": 77.6423,
+          "root_max_cm": 14.4576,
+          "plant_p95_cm": 0.0204,
+          "slide_max_cm_per_frame": 0.1059,
+          "slide_p95_cm_per_frame": 0.0153,
+          "joint_p95_deg": 29.623,
+          "gear_turn_max": 26.961
+        }
+      },
+      "hammer": {
+        "swings": 72,
+        "misses": 0,
+        "through": 0,
+        "slid": 0,
+        "max_cue_gap_cm": 0.0563,
+        "max_tick_gap_cm": 0.0507,
+        "peak_degrees": 35.135
+      }
+    }
+  ]
+}
