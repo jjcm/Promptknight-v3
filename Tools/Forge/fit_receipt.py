@@ -8,10 +8,10 @@ import json
 TIPS=('palmR','palmL','toeR','toeL')
 PAWS=tuple(k+side for k in ('front','back') for side in 'RL')
 PADS=tuple('pad'+str(k)+side for k in range(5) for side in 'RL')
-METHODS=('seam','tip','pad','tension','islands','compact','hem','damped','sleeves','footprints')
+METHODS=('seam','tip','pad','tension','islands','compact','hem','damped','sleeves','footprints','wing_frame')
 OUTCOMES=('ineligible','unchanged','guard','rejected','holdout','accepted','error')
 KINDS=('surface','finite','skeleton','weights','head','seams','length','stretch',
-       'floor','endpoint','socket','pose','other')
+       'floor','endpoint','socket','pose','flight_axis','other')
 
 
 def category(check):
@@ -49,6 +49,9 @@ def entry(file):
     try:
         raw=json.loads(file.read_bytes())
         if not isinstance(raw,dict):return
+        if (raw.get('alignment')=='wing_frame' and raw.get('kind')=='ray'
+                and raw.get('accepted') is True and not raw.get('recovery')):
+            return dict(issues=['flight_axis'],methods=['wing_frame'],result='accepted')
         fix=raw.get('recovery')
         if not isinstance(fix,dict):fix={}
         checks=fix.get('original',raw.get('checks'))

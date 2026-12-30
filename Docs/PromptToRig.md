@@ -136,6 +136,16 @@ We had been measuring knee room only when a low belly was obvious. A higher wais
 
 That change admitted one more skeleton from the same archive, a penguin. We ran [the original pair of signals](../Proof/Validation/Timing/GPU/KneeRoom.json) and [two changes in timing and balance](../Proof/Validation/Timing/GPU/KneeRoomExtra.json) on 46 skeletons. Each signal drove a stationary crouch and a crouching walk. Of the 368 rehearsals, 296 missed a limit with the early solver. Both the repair pass and the measured approach cleared all 368. The worst floor intrusion on a measured take was still 2.91 cm against a 5 cm limit. These tests use synthetic motion and rounded game weights. They do not estimate how often a new prompt will succeed.
 
+### When eight sculpts were really one orientation problem
+
+We asked for a flying insect. The first seven reconstructions failed before the fitter could place a single joint. The eighth passed. The rejected models all had wide, open wings. Six faced the camera like a specimen in a display case. One faced sideways. Our fitter read the thin edge of the wing as the length of the animal.
+
+We now check the shape before drawing again. Is the centre thicker than the two panels? Do those panels extend through every band out to each tip? Do their slopes agree? If so, we can tip the whole surface forward into flight. Every vertex and normal gets the same rotation. We keep the UVs, register the new floor height for eye and texture recovery, and repeat the motion checks between the original timestamps.
+
+For a side view we also need to know which way the face points. We compare the two possible views to the original cutout. Both halves of the head must match at a common offset. A featureless silhouette gives us no evidence, so we decline the turn. In the [workshop](../Skills/prompt-to-rig/SKILL.md) pass the sculpt's cutout as `--concept` and review `wing_frame` in the receipt.
+
+We replayed the same seven rejected sculpts privately. All seven passed 16 poses before and after packing the weights. Across 228 additional poses per sculpt the smallest measured distance from a weapon to the head was 1.97 cm, and no UV seam opened. Those 1,596 poses cover **one design**. They measure the bind. The filmed movements and the fidelity of the markings need their own review. A [synthetic closed surface](../Tools/Forge/test_wing_frame.py) tests the turn, face ambiguity, material registration and packed deformation without distributing player art.
+
 ## 3. Film two views on one clock
 
 [Watch the sky manta source](../Skills/prompt-to-rig/assets/fin-stroke.mp4) · [Watch the reconstructed rig](../Proof/FromPrompt/manta.mp4)

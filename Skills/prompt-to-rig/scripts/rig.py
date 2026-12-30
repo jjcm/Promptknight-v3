@@ -94,7 +94,7 @@ def run(args):
     if args.action == 'build' and args.film and not args.points:
         if not all(shutil.which(name) for name in ('ffmpeg', 'ffprobe')):
             raise ValueError('Raw take reading requires ffmpeg and ffprobe in PATH')
-    for attr in ('mesh', 'points', 'film'):
+    for attr in ('mesh', 'points', 'film', 'concept'):
         name = getattr(args, attr, None)
         if name:
             p = Path(name).expanduser().resolve(strict=True)
@@ -130,7 +130,13 @@ def run(args):
                 receipt['input'] = workshop.canonical(args.mesh, src)
                 stage('bind and stress test')
                 compare = args.action == 'repair-demo'
-                actor, cfg = workshop.bind(src, spec, out, receipt, capture_initial=compare)
+                concept = None
+                if getattr(args, 'concept', None):
+                    import sculpt
+                    concept = Path('concept.png')
+                    sculpt.cutout(args.concept).save(concept)
+                    receipt['concept_sha256'] = workshop.digest(args.concept)
+                actor, cfg = workshop.bind(src, spec, out, receipt, capture_initial=compare, concept=concept)
                 if args.film and not args.points:
                     import compare_pair
                     stage('learn landmarks and compare silhouettes')
@@ -190,6 +196,8 @@ def main():
         if name in ('inspect','build'):
             sub.add_argument('--mesh', type=Path, required=True, help='One local, self-contained GLB')
         if name == 'build':
+            sub.add_argument('--concept', type=Path,
+                             help='Original transparent PNG for comparing front and back markings')
             sub.add_argument('--points', type=Path, help='24 fps front/side observations as a numeric NPZ')
             sub.add_argument('--film', type=Path, help='Read a paired take, or verify the film digest with --points')
             sub.add_argument('--movement', choices=['run', 'idle', 'walk'], default='run')

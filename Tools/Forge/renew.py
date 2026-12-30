@@ -46,7 +46,7 @@ def register(actor,src,t):
     rot=np.array(cfg['rotation'])
     t['n']=t['n']@rot.T
     v=(t['v']-(hi+lo)*.5)@rot.T*cfg['scale']
-    v[:,2]+=(hi[2]-lo[2])*.5*cfg['scale']
+    v[:,2]+=cfg.get('lift_cm',(hi[2]-lo[2])*.5*cfg['scale'])
     v[:,:2]-=np.array(cfg['offset_xy'])
     t['v']=v
     # Narrow duplicate charts on a collapsed edge can lose their normal.

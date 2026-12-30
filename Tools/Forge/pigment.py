@@ -70,7 +70,7 @@ def inverse(vertices,cfg,bounds):
     scale=cfg['scale']
     v=vertices.astype('d').copy()
     v[:,:2]+=np.asarray(cfg['offset_xy'])
-    v[:,2]-=(hi[2]-lo[2])*.5*scale
+    v[:,2]-=cfg.get('lift_cm',(hi[2]-lo[2])*.5*scale)
     # Undo both the actor registration and the importer's axis convention.
     v=v@np.asarray(cfg['rotation'])/scale+(lo+hi)*.5
     xyz=v[:,[1,0,2]]*[-1.,-1.,1.]

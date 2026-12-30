@@ -22,7 +22,7 @@ TRAINENV=dict(PYTHONPATH=str(process.CAP))
 from readers import FAMILIES,family
 ROOT=courier.ROOT
 FOLDER=Path.cwd()
-REVISION=114
+REVISION=115
 GENERATOR='TRELLIS.2'
 FACIAL_ACTIONS='idle win hit heal jump landing down turn glide crouch swap'.split()
 SURFACE=ROOT.parent/".surface/bin/python"
@@ -335,7 +335,8 @@ class Production:
                 # Reject severe cleanup damage before binding. A failed screen
                 # follows the same cached, bounded retry order as a failed rig.
                 screen=("--screen",report) if self.kind=="biped" else ()
-                if self.kind=="hover":screen=("--concept",ref)
+                if self.kind=="hover" or (self.kind=="ray" and self.spec.get("winged")):
+                    screen=("--concept",ref)
                 run(PY,HERE/"anatomy.py","Local/"+self.key,*screen)
                 if self.kind in ('quadruped','crawler'):
                     self.update("rig","Checking the silhouette from six angles",.168)

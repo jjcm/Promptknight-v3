@@ -43,7 +43,7 @@ CODES='rig eyes swing swing_arc motion concept size tool'.split()
 SCRIPTS=('artist anatomy fitcheck facemarks undercoat stitch tufts camera stream_solve hammer_review '
          'mallet stuntfit stretch inspect_motion envelope test_touch portraits export actionface blinkjudge '
          'liveface membrane sucker visor sculpt mesh_cleanup').split()
-CHECKS=('surface finite skeleton weights head seams length stretch floor endpoint socket pose other slip '
+CHECKS=('surface finite skeleton weights head seams length stretch floor endpoint socket pose flight_axis other slip '
         'frame_cut feet_fused split_subject no_subject '
         'head_clearance shaft_clearance wraps samples arc measurement impact travel step loop elbow '
         'upper_arm free_hand grip clearance torso hand shoulder tracking path contact').split()

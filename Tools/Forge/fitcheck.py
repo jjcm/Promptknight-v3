@@ -89,7 +89,10 @@ def probe(key,where=None,*,phase=0.):
         secured=rider_mount.check(a,v)
     # A repositioned, separately surfaced load must stay seated on the
     # second set of timings too, even if the first assignment passes.
-    phases=(0.,.109) if mounted and phase==0. else (phase,)
+    # Do the same for a reoriented flight frame. A visible tip can
+    # still have a folding problem between the standard samples.
+    pitched=a.kind=='ray' and 'wing_frame' in a.meta.get('conversion',{})
+    phases=(0.,.109) if (mounted or pitched) and phase==0. else (phase,)
     for i,kwargs in enumerate(TRIALS*len(phases)):
         cycle,frame=divmod(i,len(TRIALS))
         pose=sample(a,.11+frame*.23+phases[cycle],**kwargs)
@@ -107,6 +110,7 @@ def probe(key,where=None,*,phase=0.):
         expect(secured,'rear mount contact')
         expect(values[3]<12.,'peak stretch')
     report=dict(key=key,kind=a.kind,checks=checks,surface_mass=digest,tests=measures,accepted=all(checks.values()))
+    if pitched:report['alignment']='wing_frame'
     if 'claws' in a.aux:report['sockets_cm']=pin
     (where/'fitcheck.json').write_text(json.dumps(report,indent=2))
     print(key,len(v),n,'strain %.2f/%.2f  crack %.3f cm  peak %.2f'%tuple(values),report['accepted'],flush=True)

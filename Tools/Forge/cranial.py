@@ -54,7 +54,7 @@ def original(actor, master, source, cam):
     lo, hi = src.min(0), src.max(0)
     v = v[:, [1, 0, 2]]*np.array([-1., -1., 1.], "f")
     v = (v - np.float32((hi+lo)*.5)) @ np.asarray(cfg["rotation"], "f").T * np.float32(cfg["scale"])
-    v[:, 2] += (hi[2]-lo[2])*.5*cfg["scale"]
+    v[:, 2] += cfg.get("lift_cm", (hi[2]-lo[2])*.5*cfg["scale"])
     v[:, :2] -= np.array(cfg["offset_xy"])
     # Keep only the head and a safety margin. Never crop on depth near the
     # eyes or on the original mesh's bone weights, which may be asymmetric.

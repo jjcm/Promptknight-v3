@@ -186,7 +186,7 @@ def peaks(row):
             for k in ('p99', 'p999', 'crack_cm', 'max') if row.get('tests')}
 
 
-def build_surface(model, spec, target, attempt, out, *, capture_initial=False):
+def build_surface(model, spec, target, attempt, out, *, capture_initial=False, concept=None):
     import anatomy
     import fitcheck
     import pose
@@ -194,7 +194,11 @@ def build_surface(model, spec, target, attempt, out, *, capture_initial=False):
     from fit_receipt import problems
 
     kind, key = spec['rig'], spec['id']
-    anatomy.prepare(spec, model, target)
+    anatomy.prepare(spec, model, target, concept=concept)
+    if kind == 'ray' and spec.get('winged'):
+        alignment = load(target/'rig.json').get('conversion', {}).get('wing_frame')
+        if alignment:
+            attempt['wing_frame'] = alignment
     if kind in ('quadruped', 'crawler'):
         import undercoat
         undercoat.prepare(target, SimpleNamespace(auto=True, div=265, depth=9, level=.885, sigma=1.51))
@@ -254,7 +258,7 @@ def build_surface(model, spec, target, attempt, out, *, capture_initial=False):
     return pose.Actor(target)
 
 
-def bind(model, spec, out, receipt, *, capture_initial=False):
+def bind(model, spec, out, receipt, *, capture_initial=False, concept=None):
     import camera
     import pose
     key, kind = spec['id'], spec['rig']
@@ -268,7 +272,7 @@ def bind(model, spec, out, receipt, *, capture_initial=False):
         if step != 'standard':
             options[step] = True
         try:
-            actor = build_surface(model, options, folder, attempt, out, capture_initial=capture_initial)
+            actor = build_surface(model, options, folder, attempt, out, capture_initial=capture_initial, concept=concept)
         except (ValueError, AssertionError, np.linalg.LinAlgError) as e:
             attempt['error'] = str(e) or 'Anatomy assertion failed'
             if step == steps[-1]:

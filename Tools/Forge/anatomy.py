@@ -19,7 +19,7 @@ def unit(d):
 def mix(a,b,t):
     return np.asarray(a)*(1-t)+np.asarray(b)*t
 
-def orient(m,spec):
+def orient(m,spec,concept=None):
     v=m['v'].astype(float)
     kind=spec['rig']
     v-=(v.max(0)+v.min(0))*.5
@@ -52,7 +52,16 @@ def orient(m,spec):
                 ang=np.arctan2(axis[0],axis[1])
     transform=np.array([[np.cos(ang),-np.sin(ang),0],[np.sin(ang),np.cos(ang),0],[0,0,1]])
     v=v@transform.T
-    v[:,2]-=v[:,2].min()
+    wing=None
+    if kind=='ray' and spec.get('winged'):
+        import wing_frame
+        wing=wing_frame.recover(m,v,spec,concept)
+        if wing:
+            turn,record=wing
+            transform=turn@transform
+            v=v@turn.T
+    bottom=v[:,2].min()
+    v[:,2]-=bottom
     if kind=='radial':
         # Use the mantle to infer the bearing if the reconstruction faces sideways.
         hi=v[:,2].max()
@@ -91,6 +100,11 @@ def orient(m,spec):
     m['v']=v
     m['n']=m['n']@transform.T
     result=dict(scale=float(scale),rotation=transform.tolist(),offset_xy=mid[:2].tolist())
+    if wing:
+        result['wing_frame']=record
+        # Pitch changes the floor translation as well as the basis.
+        # Keep dense pigment and eye registration exactly reversible.
+        result['lift_cm']=float(-bottom*scale)
     if tail_center is not None:result['low_tail']=True
     return result
 
@@ -108,7 +122,7 @@ class Rig:
         import facing
         direction=facing.choose(spec,m,concept)
         if direction and direction['turn']:spec=dict(spec,yaw=180.)
-        self.conversion=orient(m,spec)
+        self.conversion=orient(m,spec,concept)
         if direction:self.conversion['facing']=direction
         if removed:self.conversion['detached_stage']=removed
         if sheet:self.conversion['footprint']=sheet

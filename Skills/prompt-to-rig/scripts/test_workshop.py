@@ -44,6 +44,26 @@ class WorkshopChecks(unittest.TestCase):
         self.root = Path(tmp.name)
         self.mesh, self.points, self.video = rig.example()
 
+    def test_vertical_insect_recovers_without_a_different_mesh(self):
+        import anatomy, wing_frame
+        spec = workshop.route('An amber moth with white dots')
+        self.assertTrue(spec['winged'])
+        # A thin pair of spread wings with a rounder centre, facing the viewer.
+        y = np.linspace(-.49, .49, 132)[:, None]
+        t = np.linspace(0., np.pi*2, 38)[None, :]
+        x = (.012 + .05*np.exp(-(y/.06)**2))*np.cos(t)
+        z = .18*np.sqrt(1.-(2*y)**2)*np.sin(t)
+        v = np.stack([x, y+0.*t, z], axis=2).reshape(-1, 3)
+        self.assertIsNone(wing_frame.upright(v, dict(spec, original='A bat')))
+        normals = np.tile([1., 0., 0.], (len(v), 1))
+        mesh = dict(v=v, n=normals)
+        info = anatomy.orient(mesh, spec)
+        self.assertAlmostEqual(info['wing_frame']['pitch_deg'], 45., places=1)
+        self.assertGreater(np.ptp(mesh['v'][:, 0]), .16*spec['span'])
+        before = np.linalg.norm(np.diff(v, axis=0), axis=1)
+        after = np.linalg.norm(np.diff(mesh['v'], axis=0), axis=1)
+        np.testing.assert_allclose(before*info['scale'], after, atol=1e-7)
+
     def test_stationmaster_surface(self):
         model, = rig.example(rig.REPAIR_MODEL)
         self.assertEqual(workshop.route(rig.REPAIR_PROMPT)['rig'], 'biped')

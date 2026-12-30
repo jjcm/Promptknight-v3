@@ -162,6 +162,7 @@ python3 -B Tools/Forge/test_repair_loop.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_ponytail.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_cradle.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_flight.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_wing_frame.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_portraits.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_reach.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_curl.py
