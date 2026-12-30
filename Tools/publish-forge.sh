@@ -90,6 +90,7 @@ python3 -B Tools/Forge/test_duration.py
 python3 -B Tools/Forge/test_reader_plan.py
 CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/models/ideogram4.6/venv/bin/python" -B -I Tools/Forge/test_artist_loader.py
 CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/models/ideogram4.6/venv/bin/python" -B -I Tools/Forge/test_artist_flow.py
+CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/models/ideogram4.6/venv/bin/python" -B -I Tools/Forge/test_casting.py
 CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/models/ideogram4.6/venv/bin/python" -B -I Tools/Forge/test_fal_sketch.py
 CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/code/TRELLIS.2/.venv/bin/python" -B -I Tools/Forge/test_sculpt_loader.py
 CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/code/anymove_local/anymove/.venv/bin/python" -B -I Tools/Forge/test_reader_resume.py

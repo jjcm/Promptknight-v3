@@ -25,7 +25,7 @@ FUNCTION='choose_repair'
 TOOLS={
     'wider_view':'An otherwise complete subject reaches the picture frame. Draw a smaller full-length figure on a larger white field, using different seeds.',
     'spaced_view':'Recover missing, fused or fragmented body parts. Draw the same single connected figure in a wider pose with room between limbs, using fresh seeds.',
-    'retry_saved':'Resume the existing verified checkpoint. For an interrupted tool or missing proof, never discard a completed take.',
+    'retry_saved':'Resume the existing verified checkpoint. For casting_format, ask separately for anatomy and visual details. Never discard a completed take.',
     'new_sculpt':'Rebuild up to two meshes with different deterministic seeds, using the approved local drawings. For individual mesh or eye defects.',
     'open_pose':'Draw fresh views of the same design locally, with clear space between limbs, props and torso. Refit from those views. For repeated fused tips, bad sockets, high stretch or seams.',
     'clear_face':'Re-illustrate the same design locally with a clear front view of its face, then refit. For missing or occluded facial landmarks.',
@@ -44,7 +44,7 @@ SCRIPTS=('artist anatomy fitcheck facemarks undercoat stitch tufts camera stream
          'mallet stuntfit stretch inspect_motion envelope test_touch portraits export actionface blinkjudge '
          'liveface membrane sucker visor sculpt mesh_cleanup').split()
 CHECKS=('surface finite skeleton weights head seams length stretch floor endpoint socket pose flight_axis other slip '
-        'frame_cut feet_fused split_subject no_subject '
+        'frame_cut feet_fused split_subject no_subject casting_format '
         'head_clearance shaft_clearance wraps samples arc measurement impact travel step loop elbow '
         'upper_arm free_hand grip clearance torso hand shoulder tracking path contact').split()
 METRICS=('fk_error_cm compressed_edge_p01 stretched_edge_p99 joint_step_deg joint_speed_deg_s loop_join_deg '

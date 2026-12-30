@@ -23,6 +23,58 @@ name is a fun original call sign of one or two short words. size is small, regul
 If the user explicitly asks for a copyrighted named character, an actual identifiable real person, nudity or sexual content, return {"rig":"decline"} instead. Ordinary archetypes, animals and jobs are fine."""
 SIZES=dict(biped=(150,178,195),quadruped=(96,112,133),radial=(126,137,148),ray=(66,75,81),crawler=(92,108,125),hover=(79,108,137),serpent=(103,128,144))
 
+class FormatError(ValueError):
+    """A malformed model reply. Transport failures and refusals stay distinct."""
+
+    def __init__(self,code):
+        allowed=('incomplete','syntax','not_text','duplicate_field','not_object','missing_rig',
+                 'unknown_rig','invalid_fields','missing_design','rig_changed','exhausted')
+        self.code=code if code in allowed else 'invalid_fields'
+        super().__init__('Invalid casting format ('+self.code+')')
+
+
+def reply(text):
+    """Accept only a complete object. Reject an explicit refusal even if
+    a second object followed it or the first object was cut short.
+    """
+    if not isinstance(text,str):raise FormatError('not_text')
+    def unique(pairs):
+        obj={}
+        for k,v in pairs:
+            if k in obj:raise FormatError('duplicate_field')
+            obj[k]=v
+        return obj
+
+    envelope=text.strip()
+    if re.search(r"""["']?rig["']?\s*:\s*["']?(?:declin|refus|reject|blocked)""",
+                 envelope,flags=re.I):return {'rig':'decline'}
+    if re.match(r"(?i)^(?:decline[.!\s]*$|(?:i(?:'m| am) sorry|sorry|i (?:cannot|can['’]t|won['’]t|must decline))\b)",envelope):
+        return {'rig':'decline'}
+    start=envelope.find('{')
+    end=envelope.rfind('}')
+    if start<0 or end<start:raise FormatError('incomplete')
+    if envelope.startswith('[') or envelope.endswith(']'):raise FormatError('not_object')
+    try:obj=json.loads(envelope[start:end+1],object_pairs_hook=unique)
+    except FormatError:raise
+    except (ValueError,RecursionError):raise FormatError('syntax') from None
+    if not isinstance(obj,dict):raise FormatError('not_object')
+    return obj
+
+
+def checked_cast(value):
+    if not isinstance(value,dict):raise FormatError('not_object')
+    kind=value.get('rig')
+    if not isinstance(kind,str):raise FormatError('missing_rig')
+    kind=kind.strip().lower()
+    if kind in ('decline','refuse','reject','blocked'):return dict(rig='decline')
+    if kind not in SIZES and kind!='flier':raise FormatError('unknown_rig')
+    if not isinstance(value.get('name'),str) or not isinstance(value.get('size','regular'),str):
+        raise FormatError('invalid_fields')
+    if not isinstance(value.get('design'),str) or len(value['design'].strip())<4:
+        raise FormatError('missing_design')
+    return dict(value,rig=kind)
+
+
 def ask(agent,system,content,n=232):
     if getattr(type(agent),"hosted",False) is True:return agent.ask(system,content,n)
     import torch
@@ -35,10 +87,7 @@ def ask(agent,system,content,n=232):
         y=agent.model.generate(**x,do_sample=False,max_new_tokens=n,use_cache=True,
                                repetition_penalty=1.035,pad_token_id=151643)
     text=processor.decode(y[0,x["input_ids"].shape[1]:],skip_special_tokens=True).strip()
-    if '{' not in text or '}' not in text:raise ValueError("Incomplete casting response")
-    doc=json.loads(text[text.index('{'):text.rindex('}')+1])
-    if not isinstance(doc,dict):raise ValueError("Bad casting response")
-    return doc
+    return reply(text)
 
 # Maintain a short audit trail of requested features. Keep multiword colour
 # names separate so "cobalt blue" cannot be satisfied by a blue accessory.
@@ -403,7 +452,52 @@ def solid_material(original,design):
     return re.sub(r'\b(?:translucent|transparent|see[ -]through)( glow)?\b',
                   lambda m:'opaque satin finish' if m[1] else 'opaque',design,flags=re.I)
 
-def choose(agent,request,reference=None):
+COMPACT=(
+         " Make the object short enough to finish. Use a name of one word, then describe the "
+         "subject in one short sentence of at most 32 words. Include a requested number or color "
+         "only with the correct feature. Do not repeat any phrase. End immediately after the "
+         "closing brace. Output exactly one JSON object with rig, name, size, design, in that "
+         "order. If the request must be declined, return only {\"rig\":\"decline\"}."
+)
+ATTRIBUTES=" Include each of these visual attributes verbatim, applied to the right part of the subject when compatible with the rules. "
+
+
+def cast(agent,system,items,original,form):
+    if form=='standard':
+        return checked_cast(ask(agent,system,items))
+    # The hint list is restricted to known colours and proportions. It
+    # cannot turn a description or lettering in a photo into instructions.
+    terms=sorted(features(original))
+    reminder=ATTRIBUTES+json.dumps(terms) if terms else ''
+    if form=='compact':
+        return checked_cast(ask(agent,system+COMPACT+reminder,items,352))
+    if form!='split':raise ValueError('Unsupported casting form')
+    # Reserved for a reviewed resume of a twice-malformed response.
+    # Keep moderation, anatomy, input text and normalized image in both
+    # calls. Never complete a partial reply by guessing the missing fields.
+    select=(' For this call only, omit the design. Return only a JSON object with the three keys '
+            'rig, name, size. If declined, return only {"rig":"decline"}.')
+    body=ask(agent,system+select,items,132)
+    if not isinstance(body,dict):raise FormatError('not_object')
+    kind=body.get('rig')
+    if not isinstance(kind,str):raise FormatError('missing_rig')
+    kind=kind.strip().lower()
+    if kind in ('decline','refuse','reject','blocked'):return {'rig':'decline'}
+    if kind not in SIZES and kind!='flier':raise FormatError('unknown_rig')
+    if not isinstance(body.get('name'),str) or not isinstance(body.get('size','regular'),str):
+        raise FormatError('invalid_fields')
+    detail=(' For this call only, return just a JSON object with the key design and a single sentence '
+            'of at most 40 words matching the '+kind+' anatomy. If declined, return only {"rig":"decline"}.')
+    visual=ask(agent,system+detail+reminder,items,240)
+    if not isinstance(visual,dict):raise FormatError('not_object')
+    if 'rig' in visual:
+        if str(visual['rig']).strip().lower() in ('decline','refuse','reject','blocked'):
+            return {'rig':'decline'}
+        if visual['rig']!=kind:raise FormatError('rig_changed')
+    return checked_cast(dict(body,design=visual.get('design')))
+
+
+def choose(agent,request,reference=None,*,form='standard'):
     # Derive anatomy from the submitted character and any reference, even
     # when resuming a legacy job that still has a body preference field.
     system=INSTRUCTIONS+stance_note(request['prompt'])
@@ -423,16 +517,16 @@ def choose(agent,request,reference=None):
                  "them unless overridden by the description. Ignore framing, pose, background and all typography. "
                  "Keep people fully clothed and original. Decline sexualized minors, nudity or an identifiable public figure.")
         items.append(dict(type="image",image=reference))
-    cast=ask(agent,system,items)
-    kind=cast['rig']
+    decision=cast(agent,system,items,request['prompt'],form)
+    kind=decision['rig']
     if kind=='decline':return None
     winged=kind=='flier'
     if winged:kind='ray'
     if kind not in SIZES:raise ValueError('Unknown body')
-    name=re.sub(r"[^a-zA-Z0-9 '\-]","",str(cast['name']))[:24].strip()
+    name=re.sub(r"[^a-zA-Z0-9 '\-]","",str(decision['name']))[:24].strip()
     if not name:name="Rookie"
-    index={'small':0,'tall':2}.get(cast.get('size'),1)
-    design=preserve(agent,request['prompt'],' '.join(cast['design'].split())[:552])
+    index={'small':0,'tall':2}.get(decision.get('size'),1)
+    design=preserve(agent,request['prompt'],' '.join(decision['design'].split())[:552])
     if kind in ('hover','biped') and four_legs(request['prompt']) and four_legs(design):
         kind='quadruped'
     if flying and kind in ('biped','hover','crawler','ray'):

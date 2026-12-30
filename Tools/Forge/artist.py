@@ -181,6 +181,37 @@ def prepare_reference(source):
     return canvas
 
 
+def casting(agent,job,image):
+    """Recapture a malformed answer in memory before loading a second artist.
+
+    Save only form identifiers and failure codes. Already accepted specs and
+    provider receipts survive restarts. A safety decision is terminal.
+    """
+    path=Path('Plates/casting.json')
+    if Path('declined.json').is_file():return None
+    if Path('spec.json').is_file():return read(Path('spec.json'))
+    history=read(path) if path.is_file() else dict(version=1,attempts=[])
+    failed=history['attempts']
+    forms=('standard','compact','split')
+    if history.get('version')!=1 or type(failed) is not list or len(failed)>len(forms) or any(
+            type(t) is not dict or t.get('form')!=forms[i] for i,t in enumerate(failed)):
+        raise ValueError('Invalid casting receipt')
+    for form in forms[len(failed):]:
+        if form=='split' and os.environ.get('NIGHT_CAST_REVIEW')!='1':break
+        try:
+            spec=(brief.choose(agent,job,image) if form=='standard'
+                  else brief.choose(agent,job,image,form=form))
+        except brief.FormatError as error:
+            failed.append(dict(form=form,issue=error.code))
+            save(path,history)
+            continue
+        if spec is None:return None
+        save(Path('spec.json'),spec)
+        if failed:save(path,dict(history,selected=form))
+        return spec
+    raise brief.FormatError('exhausted')
+
+
 def main(*,hosted=None):
     began=previous=time.monotonic()
     elapsed={}
@@ -206,11 +237,10 @@ def main(*,hosted=None):
         pipe,agent=None,hosted
         def aspect_ratio_from_size(w,h):return (w,h)
     lap("load")
-    spec=read(Path("spec.json")) if Path("spec.json").exists() else brief.choose(agent,job,refs[0] if refs else None)
+    spec=casting(agent,job,refs[0] if refs else None)
     if spec is None:
         save(Path("declined.json"),dict(reason="Please describe an original, fully clothed character."))
         return
-    save(Path("spec.json"),spec)
     lap("casting")
     kind=spec['rig']
     import silhouette_cue

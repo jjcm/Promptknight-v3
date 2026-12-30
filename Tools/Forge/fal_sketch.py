@@ -181,10 +181,11 @@ class Artist:
         if images:request['image_urls']=images
         val=self.call(VISION if images else CAST,request)
         text=val.get('output','')
-        if not isinstance(text,str) or '{' not in text or val.get('error'):raise ValueError('Incomplete casting response')
-        doc=json.loads(text[text.index('{'):text.rindex('}')+1])
-        if not isinstance(doc,dict):raise ValueError('Malformed casting response')
-        return doc
+        # A reported provider error is not a formatting problem. Keep
+        # its existing request receipt and do not dispatch an alternative.
+        if val.get('error'):raise ValueError('Provider rejected casting response')
+        import brief
+        return brief.reply(text)
 
     def expand(self,prompt,**kwargs):
         # brief.drawing already contains the camera, topology and pose cues.

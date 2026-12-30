@@ -20,6 +20,14 @@ The free worker makes concept images locally. We score the actual cutout before 
 
 The same principle applies to 3D. A thin web of geometry between a crawler's feet can come from a painted shadow. [The floor test](../Tools/Forge/pad_sheet.py) looks for distinct supports before trimming a sheet. If the evidence could describe a real base, we leave it alone.
 
+### What if the first answer ends mid-sentence?
+
+One request failed twice before the artist could draw anything. We replayed just the anatomy decision on a CPU. The model wrote 1,016 characters, hit the 232-token limit and stopped with an open JSON object. Retrying the same deterministic call gave us the same failure.
+
+Giving it more space and asking for one sentence got us a complete answer. The sentence lost a requested detail. We then listed the relevant colour and proportion words from a fixed vocabulary and asked the model to keep each on the right part. The answer used **48 tokens** and kept all four attributes. That measured the description. The picture and the finished rig still have to pass their own checks.
+
+The [artist](../Tools/Forge/artist.py) reuses the loaded model for one shorter answer. If that fails too, a reviewed retry can [separate anatomy from visual detail](../Tools/Forge/brief.py). The worker saves which form failed so it can resume at the right step. [Tests](../Tools/Forge/test_casting.py) cover interruptions, conflicting body choices and explicit refusals. A refusal ends the request. A network outage keeps its original request receipt.
+
 ## 2. Test a cheap pose before buying a film
 
 [Anatomy](../Tools/Forge/anatomy.py) orients the sculpture, locates joints and builds a hierarchy. We give each vertex up to four joint influences. A leg joint should move the trouser leg, a wrist should move the glove, and two vertices split for a texture seam still need to travel together.

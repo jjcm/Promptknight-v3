@@ -19,7 +19,7 @@ import studio_frame
 JOURNAL=Path('interventions.json')
 MAX_ASTRA_REPAIRS=4
 MAX_REPAIRS=5  # Local and model-directed combined. The final review runs no tool.
-ENV_KEYS=('NIGHT_RECUT_PROFILE','NIGHT_RECUT_TRACKS','NIGHT_RECUT_PLAN','NIGHT_REPACK','NIGHT_FIT_VIEW')
+ENV_KEYS=('NIGHT_RECUT_PROFILE','NIGHT_RECUT_TRACKS','NIGHT_RECUT_PLAN','NIGHT_REPACK','NIGHT_FIT_VIEW','NIGHT_CAST_REVIEW')
 
 
 class Pending(InterruptedError):
@@ -48,6 +48,10 @@ def diagnosis(job,exc,after,*,problem):
     checks=[]
     if step=='concept' and not Path('choices.json').exists() and not Path('declined.json').exists():
         folder=Path('Repair')/after if after in studio_frame.PROFILES else Path('.')
+        if script=='artist' and not (folder/'spec.json').exists():
+            attempts=optional(folder/'Plates/casting.json').get('attempts',[])
+            if isinstance(attempts,list) and len(attempts)>=2:
+                checks=['casting_format']
         rejected=optional(folder/'Plates/rejected.json')
         reasons=rejected.get('reasons',[])
         if isinstance(reasons,list) and 1<=len(reasons)<=5 and all(x in studio_frame.REASONS for x in reasons):
@@ -299,6 +303,9 @@ def configure(job,book,env):
     action=book['calls'][-1]['operation']
     job.summary['intervention']=public(book)
     job.intervention=action
+    if (action=='retry_saved' and book['calls'][-1]['actor']=='astra'
+            and 'casting_format' in book['reports'][-1].get('checks',[])):
+        env['NIGHT_CAST_REVIEW']='1'
     # A later interrupted export must not undo an already accepted repair.
     # Reapply the exact previously selected edits on checkpoint replay.
     plan,_=hold_history(book)

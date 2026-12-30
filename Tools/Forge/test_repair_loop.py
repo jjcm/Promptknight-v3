@@ -68,6 +68,28 @@ class RepairTest(unittest.TestCase):
     def status(self):
         return json.loads(Path('state.json').read_bytes())
 
+    def test_reviewed_cast_format_recovery_is_alternate_and_scoped(self):
+        from subprocess import CalledProcessError
+        job=self.factory()
+        job.update('concept','design',.012)
+        Path('Plates').mkdir(exist_ok=True)
+        checkpoint.write(Path('Plates/casting.json'),dict(version=1,attempts=[
+            dict(form='standard',issue='incomplete'),dict(form='compact',issue='syntax')]))
+        err=CalledProcessError(1,['python','-u','artist.py'])
+        item=loop.diagnosis(job,err,'initial',problem=produce.Problem)
+        self.assertEqual(item['checks'],['casting_format'])
+        self.assertEqual(ai.evidence(item)['checks'],{'casting_format':1})
+        book=dict(phase='running',calls=[],reports=[item])
+        self.assertEqual(loop.choices(job,book),['retry_saved'])
+        self.assertNotIn('player-private',json.dumps(item))
+        book['calls'].append(dict(operation='retry_saved',actor='astra',tokens=58))
+        loop.configure(job,book,self.env)
+        self.assertEqual(self.env.get('NIGHT_CAST_REVIEW'),'1')
+        loop.configure(job,dict(calls=[]),self.env)
+        self.assertNotIn('NIGHT_CAST_REVIEW',self.env)
+        Path('spec.json').touch()
+        self.assertNotIn('casting_format',loop.diagnosis(job,err,'retry_saved',problem=produce.Problem)['checks'])
+
     def test_short_arms_clear_a_flip_and_palm_gap_on_only_the_affected_gun(self):
         rows=[dict(track=t,metric=m) for t,m in [
             ('aim_sniper','joint_step_deg'),('aim_sniper','rear_grip_cm'),
