@@ -206,17 +206,24 @@ def settle(clip):
     """Bound the sharp reversal when a stock crosses the reach limit."""
     if clip.loop or clip.gun<1 or not clip.name.startswith(('reload','swap')):return
     a=clip.actor
-    if not wide(a) or len(clip.poses)<8 or clip.duration<=0:return
-    import bracing,fair,clearance
+    if a.kind!='biped' or len(clip.poses)<8 or clip.duration<=0:return
+    # A fast swap can reach the shoulder limit even on long arms. A
+    # backpack, for instance, can move the shoulder pivots inwards.
+    # Keep the filmed path on regular builds unless the weapon itself
+    # reverses too sharply. Separate forward holds have their own solver.
+    limited=wide(a)
+    if not limited and (clip.name!='swap' or pose.forward_mount(a) or 'drape' in a.aux):return
     rows=clip.poses
     n=len(rows)
     hz=(n-1)/clip.duration
-    pos,rot=clip.matrices()
     q=np.stack([f.weapon for f in rows])
-    cols=np.array([[a.index[name+side] for name in ('clavicle','shoulder','elbow')] for side in 'RL'])
-    risk=bracing.arm_risk(clip,cols)
     accel=lambda v:float(_length(np.diff(v,n=2,axis=0)).max())*(hz/60.)**2
     prop=accel(q)
+    if not limited and prop<=4.:return
+    import bracing,fair,clearance
+    pos,rot=clip.matrices()
+    cols=np.array([[a.index[name+side] for name in ('clavicle','shoulder','elbow')] for side in 'RL'])
+    risk=bracing.arm_risk(clip,cols)
     if risk<=1. and prop<=4.:return
     lock=(True,)+(False,)*(n-2)+(True,)
     _,change=fair.operators(n,False,1.14,lock)

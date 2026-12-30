@@ -86,6 +86,8 @@ For a [rider carrying a folded bike](../Tools/Forge/rider_mount.py), we start at
 
 The [synthetic test](../Tools/Forge/test_rider_mount.py) puts a two-piece load behind a 180 cm carrier. The nearest points start **15.71 cm apart**. After the move the two contact pairs each measure **0.15 cm**. Run `python Tools/Forge/test_rider_mount.py` to repeat the check at three sizes. The pose test measures both pairs again while the character moves. A shifted load can fail even when every edge has kept its length.
 
+The [packed attachment check](../Tools/SkinQA/packed_mount.py) follows the actual vertex pairs after rounding the joint rotations and weights for the game. For one other rider, the starting gap was **17.76 cm**. Across all 4,953 exported frames in 51 actions, the two contacts stayed within **1.79 mm** and **1.44 mm** of the body. A separate test detaches the load for a single frame to check that the scan catches it. These distances describe the two ties. Inspect the rest of the load for clipping too.
+
 ### How low can a chicken crouch?
 
 [![The same stride at two crouch depths, sliced at the floor](../Proof/FromPrompt/dip.jpg)](https://promptknight.fun/rigging#crouch)
@@ -194,6 +196,14 @@ That is a replay study and a synthetic export test. They do not give us a succes
 In [one replay](../Proof/Validation/Timing/GPU/HandRecovery.json), the hand missed the handle by about 11 mm. We kept the timing from the recording and moved the grip a little higher and closer. After packing, the worst gap was under **1 mm** across all 61 frames. We also measured how much of the shaft the hand wrapped around. A hand buried in wood would score very well on distance alone.
 
 The hammer passed. The pistol still failed, so the skin stayed out of the game. That independent check sent us back to the shoulders. Keep separate receipts for the individual repair and the final delivery, or a perfectly good fix can hide a broken character.
+
+### Why did a good grip still look jerky?
+
+Both hands stayed on the handles. The rifle changed direction so abruptly during a swap that the right collarbone snapped back with it. Our original correction only ran when a character's shoulders were unusually wide. That missed an otherwise ordinary pair of arms carrying a load on the back.
+
+For a two-handed swap, [measure the acceleration of the weapon itself](../Tools/Forge/short_reach.py). If it crosses the warning threshold, fit the smallest smooth change that holds the opening and closing poses fixed. Move the wrists with the handles, preserve both hand orientations, and solve the shoulders and elbows again. Discard a candidate if it loses contact, introduces an obstruction or leaves the arms moving too fast.
+
+On the same recording, moving the weapon by **at most 8 mm** reduced the peak change in travel per 60 Hz step from **5.14 to 2.17 cm**. The largest change in joint rotation per step on that clip fell from **24.21° to 13.24°**. Both hands kept their original offsets. Recutting the full library on CPU from 40 saved motion takes cleared both warnings in 46 seconds. This is the cost of a repair on one rig. Generating the footage in the first place took much longer.
 
 ### Which hand let go?
 

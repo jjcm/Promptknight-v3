@@ -46,6 +46,37 @@ def clip_for(yaw,half=40.,arm=16.,case=False):
     return shot
 
 
+def snap(half=19.,arm=34.,amplitude=2.5,n=72):
+    """Two hands follow the same sudden dip on an ordinary biped."""
+    from timing import Motion
+    sample=clip_for(np.zeros(n),half=half,arm=arm)
+    a=sample.actor
+    a.aux=dict(rear_mount={})
+    clip=Motion(a,'swap',sample.poses,.61,False,{},gun=2)
+    dz=amplitude*np.exp(-.5*((np.arange(n)-.5*n)/1.15)**2)
+    shift=np.zeros((n,3))
+    shift[:,2]=-dz
+    for i,p in enumerate(clip.poses):
+        p.weapon=np.array([52.,0.,111.])+shift[i]
+        for side,s in [('R',1.),('L',-1.)]:
+            p.point('shoulder'+side,pose.rz(-.80*s))
+            p.point('elbow'+side,pose.rz(-2.65*s))
+        p.fk()
+    xyz=clip.matrices()[0]
+    for side in 'RL':
+        keys=[k+side for k in ('clavicle','shoulder','elbow','wrist')]
+        orig=[xyz[:,a.index[name]] for name in keys]
+        shoulder,elbow,tip=short_reach.project(*orig,np.zeros((n,n-1)),shift)
+        after=(orig[0],shoulder,elbow,tip)
+        for i,p in enumerate(clip.poses):
+            for j,name in enumerate(keys[:3]):
+                before_axis=orig[j+1][i]-orig[j][i]
+                after_axis=after[j+1][i]-after[j][i]
+                p.point(name,pose.axis(before_axis,after_axis)@p.rot(name))
+            p.fk()
+    return clip
+
+
 class ShortReach(unittest.TestCase):
     def test_refit_of_rejected_shots_only(self):
         from unittest.mock import patch
@@ -211,6 +242,58 @@ class ShortReach(unittest.TestCase):
         np.testing.assert_array_equal(p[[0,-1]],pos[[0,-1]])
         np.testing.assert_allclose(p[:,wrists],pos[:,wrists],atol=1.e-6)
         np.testing.assert_array_equal(r[:,wrists],rot[:,wrists])
+
+    def test_backpack_swap_preserves_both_contacts_and_endpoints(self):
+        from unittest.mock import patch
+        import bracing,clearance
+        with patch.object(bracing,'Frame') as hull,patch.object(clearance,'gap',return_value=6.):
+            hull.return_value.ids=np.arange(110)
+            hull.return_value.near.return_value=np.array([.12])
+            for half,arm in ((19.,34.),(24.,25.),(27.,17.)):
+                with self.subTest(half=half):
+                    clip=snap(half,arm,3.1)
+                    a=clip.actor
+                    ids=[a.index[k+s] for s in 'RL' for k in ('wrist','palm')]
+                    self.assertFalse(short_reach.wide(a))
+                    def states():
+                        p,r=clip.matrices()
+                        gun=np.stack([f.weapon for f in clip.poses])
+                        return p,r,gun,p[:,ids]-gun[:,None]
+                    p,r,g,contact=states()
+                    short_reach.settle(clip)
+                    new,turn,gun,after=states()
+                    acc=clip.meta['arm_recovery']['acceleration']
+                    self.assertGreater(acc[0],4.)
+                    self.assertLess(acc[1],4.)
+                    np.testing.assert_allclose(after,contact,atol=1.e-6)
+                    np.testing.assert_array_equal(turn[:,ids],r[:,ids])
+                    np.testing.assert_array_equal(new[:,0],p[:,0])
+                    for x,y in ((new,p),(turn,r),(gun,g)):
+                        np.testing.assert_array_equal(x[[0,-1]],y[[0,-1]])
+                    self.assertLessEqual(np.linalg.norm(gun-g,axis=1).max(),.016*a.h)
+                    for t,parent in enumerate(a.parent):
+                        if t:
+                            length=lambda x:np.linalg.norm(x[:,t]-x[:,parent],axis=1)
+                            np.testing.assert_allclose(length(p),length(new),atol=1.e-7)
+
+    def test_regular_swap_keeps_original_when_clear_or_obstructed(self):
+        from unittest.mock import patch
+        import bracing,clearance
+        for case in ('clear','reload','drape','case','obstructed'):
+            with self.subTest(case=case):
+                clip=snap(amplitude=1. if case=='clear' else 3.)
+                if case=='drape':clip.actor.aux['drape']={}
+                if case=='case':clip.actor.aux['torso']=dict(case=True)
+                if case=='reload':clip.name='reload'
+                def state():return (*clip.matrices(),np.stack([f.weapon for f in clip.poses]))
+                prior=state()
+                with patch.object(bracing,'Frame') as hull,patch.object(clearance,'gap',return_value=6.):
+                    hull.return_value.ids=np.arange(110)
+                    hull.return_value.near.side_effect=[np.array([.12]),np.array([-.2])]
+                    short_reach.settle(clip)
+                    self.assertEqual(hull.call_count,2 if case=='obstructed' else 0)
+                self.assertNotIn('arm_recovery',clip.meta)
+                for old,new in zip(prior,state()):np.testing.assert_array_equal(old,new)
 
     def test_leave_regular_reach_and_other_tracks_alone(self):
         for options,style,angle in [({'half':31.},'study',-1.),
