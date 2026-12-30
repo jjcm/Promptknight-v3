@@ -28,6 +28,7 @@ namespace NightDestinations
     const TArray<FNightPlace>& Districts();
     const TCHAR* Name(int Kind,int Edition);
     FString At(FVector Here,int* Label=nullptr);
+    FString LootArea(FVector Here);
     TArray<int> Flights(int32 Seed);
     // One runway per seat when the map has enough separated supply sites.
     // Named districts are left intact for geography, capture tools and labels.

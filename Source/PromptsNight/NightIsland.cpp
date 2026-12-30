@@ -1,4 +1,5 @@
 #include "NightIsland.h"
+#include "NightRoomLoot.h"
 #include "Engine/Engine.h"
 #include "NightProfiling.h"
 #if !UE_BUILD_SHIPPING
@@ -567,6 +568,7 @@ void ANightIsland::BeginPlay()
     Boxes.SetNum(Obstacles.Num());
     BinScenery();
     Architecture=MoveTemp(Draft->Architecture);
+    if(GetNetMode()!=NM_Client)RoomLoot=FNightRoomLoot::Load(Architecture.Rooms);
     Orchard=MoveTemp(Draft->Orchard);
     Passages=MoveTemp(Draft->Passages);
     Caches=MoveTemp(Draft->Caches);

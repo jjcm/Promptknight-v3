@@ -1,4 +1,7 @@
 #include "NightChest.h"
+#include "NightRoomLoot.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "NightProfiling.h"
 #include "NightEvents.h"
 #include "NightChestArt.h"
@@ -189,7 +192,14 @@ bool ANightChest::Open(ANightFighter* Fighter)
         Parcel->DropTo(Spot-FVector(0,0,30));
     }
     FRandomStream Dice(Salt);
-    int Prizes[]={Dice.RandRange(NightRules::Pistol,NightRules::Sniper),Dice.RandRange(NightRules::Ammo,NightRules::Armor)};
+    const auto* Island=Host->Match->Island.Get();
+    const int Gun=!Legendary && Island && Island->RoomLoot?Island->RoomLoot->Weapon(Dice,Socket):
+        Dice.RandRange(NightRules::Pistol,NightRules::Sniper);
+    int Prizes[]={Gun,Dice.RandRange(NightRules::Ammo,NightRules::Armor)};
+#if !UE_BUILD_SHIPPING
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightAuditLoot")))
+        UE_LOG(LogTemp,Display,TEXT("Night chest loot %d %d %d %d"),Socket,Gun,Prizes[1],int(NightChestLoot::Tier(Salt,Legendary)));
+#endif
     FVector Base=GetActorLocation();
     FCollisionQueryParams Filter(SCENE_QUERY_STAT(Spill),false,this);
     Filter.AddIgnoredActor(Fighter);
@@ -237,6 +247,8 @@ bool ANightChest::CheckFortune(ANightFighter& Hero)
 {
     auto* Mode=Hero.GetWorld()->GetAuthGameMode<ANightMode>();
     if(!Mode || !Mode->Match || Mode->Chests.IsEmpty())return false;
+    const auto* Island=Mode->Match->Island.Get();
+    if(!Island || !Island->RoomLoot || !Island->RoomLoot->Verify(Island->Architecture.Rooms))return false;
     // Exercise the population, then real room spawns, collision checks, the
     // one-shot latch, loot payloads and the duplicate rule for all four tiers.
     int Counts[NightRules::MaxTier+1]={};
@@ -274,6 +286,11 @@ bool ANightChest::CheckFortune(ANightFighter& Hero)
         const auto& Supply=Mode->Items[Before+1];
         if(!Weapon || !Supply || Weapon->Kind>=NightRules::Ammo || Supply->Kind<NightRules::Ammo ||
            Weapon->Cargo.Recovered() || Weapon->Cargo.Tier!=Want || Supply->Cargo.Tier!=0)return false;
+        FRandomStream Original(Box->Salt),Local(Box->Salt);
+        const int Equal=Original.RandRange(NightRules::Pistol,NightRules::Sniper);
+        const int Expected=Box->Legendary?Equal:Island->RoomLoot->Weapon(Local,Box->Socket);
+        if(Weapon->Kind!=Expected || Supply->Kind!=Original.RandRange(NightRules::Ammo,NightRules::Armor) ||
+           Weapon->Cargo.Variant!=Original.RandRange(0,NightRules::Variants-1))return false;
         FNightSlot Slot;
         Slot.Variant=Weapon->Cargo.Variant;
         if(Slot.AfterPickup(Want,Slot.Variant)!=Want)return false;
