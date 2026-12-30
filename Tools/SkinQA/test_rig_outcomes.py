@@ -120,9 +120,10 @@ class Settled(unittest.TestCase):
         fit(['tension','islands','compact'])
         fit(['tension','islands','compact','hem','damped'])
         fit(['seam','tip','tension'])
+        fit(['sleeves'])
         data=rig_outcomes.report(self.root)['groups'][0]
-        self.assertEqual(data['refit_tried'],dict(tension=3,islands=2,compact=2,hem=1,damped=1,seam=1,tip=1))
-        self.assertEqual(data['refit_ready'],dict(compact=1,damped=1,tension=1,seam=1,tip=1))
+        self.assertEqual(data['refit_tried'],dict(tension=3,islands=2,compact=2,hem=1,damped=1,seam=1,tip=1,sleeves=1))
+        self.assertEqual(data['refit_ready'],dict(compact=1,damped=1,tension=1,seam=1,tip=1,sleeves=1))
 
     def test_no_agent_samples_never_imply_perfect_agent_success(self):
         self.job(revision=91)

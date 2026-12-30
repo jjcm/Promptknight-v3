@@ -73,6 +73,20 @@ class MeasuredCrouch(unittest.TestCase):
             a.aux['hipZ']=.47*height
             self.assertIsNone(crouch_space.room(a.names,a.p,a.aux,height,a.surface()))
 
+    def test_high_waist_still_needs_knee_room(self):
+        names=['pelvis','waist','chest','ankleR','ankleL']
+        for h in (97.,164.,223.):
+            m=dict(joints=np.zeros((56,4),'i'),weights=np.tile([1.,0.,0.,0.],(56,1)),
+                   v=np.tile([0.,0.,.267*h],(56,1)))
+            rest=np.zeros((len(names),3))
+            rest[3:,2]=.059*h
+            plan=crouch_space.room(names,rest,dict(hipZ=.373*h),h,m)
+            self.assertAlmostEqual(plan['walking'],.47*(.373-.059)-.041)
+            self.assertAlmostEqual(plan['still'],.47*(.373-.059)-.021)
+            self.assertIsNone(crouch_space.room(names,rest,dict(hipZ=.272*h),h,m))
+            m['v'][:,2]=.04*h
+            self.assertIsNone(crouch_space.room(names,rest,dict(hipZ=.373*h),h,m))
+
     def test_continuous_reach_with_the_same_planted_targets(self):
         a=subject()
         raw=take(a)

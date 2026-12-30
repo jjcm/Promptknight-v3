@@ -1,0 +1,181 @@
+{
+  "study": "Short-leg crouch rehearsal",
+  "unit": "distinct rest skeleton",
+  "source": "synthetic rehearsal with byte weights and a periodic disturbance",
+  "includes_generated_video": false,
+  "distinct_bipeds": 71,
+  "measured_before_two_crouches": {
+    "chicken": 21,
+    "mushroom": 24,
+    "penguin": 1
+  },
+  "limits": {
+    "floor_cm": -5.0,
+    "foot_gap_cm": 2.0,
+    "slip_cm": 2.0,
+    "step_cm": 1.0,
+    "edge_p01": 0.27,
+    "edge_p99": 3.25,
+    "angle_deg": 45.0,
+    "speed_deg_s": 3000.0,
+    "join_deg": 33.0
+  },
+  "minimum_metrics": [
+    "edge_p01",
+    "floor_cm"
+  ],
+  "signals": {
+    "quick": {
+      "count": 47,
+      "duration": 0.817,
+      "amount": 0.92,
+      "shift": 0.271,
+      "sway": 0.01,
+      "harmonic": 4,
+      "bank": 0.029
+    },
+    "slow": {
+      "count": 83,
+      "duration": 1.302,
+      "amount": 0.793,
+      "shift": 0.432,
+      "sway": 0.035,
+      "harmonic": 2,
+      "bank": -0.032
+    }
+  },
+  "results": {
+    "quick": {
+      "tracks": 92,
+      "original": {
+        "outside": 75,
+        "corrected": 0,
+        "regressions": 0,
+        "lifts": 0,
+        "knee_retries_used": 0,
+        "counts": {
+          "angle_deg": 44,
+          "floor_cm": 75,
+          "foot_gap_cm": 5,
+          "join_deg": 6,
+          "slip_cm": 1,
+          "speed_deg_s": 41,
+          "step_cm": 9
+        },
+        "worst": {
+          "floor_cm": -22.3932,
+          "foot_gap_cm": 3.3479,
+          "slip_cm": 2.3953,
+          "step_cm": 3.1661,
+          "edge_p01": 0.451,
+          "edge_p99": 3.182,
+          "angle_deg": 179.7821,
+          "speed_deg_s": 10342.4235,
+          "join_deg": 35.5555
+        }
+      },
+      "repair_only": {
+        "outside": 0,
+        "corrected": 75,
+        "regressions": 0,
+        "lifts": 76,
+        "knee_retries_used": 5,
+        "counts": {},
+        "worst": {
+          "floor_cm": -1.242,
+          "foot_gap_cm": 0.6361,
+          "slip_cm": 0.8008,
+          "step_cm": 0.3415,
+          "edge_p01": 0.5,
+          "edge_p99": 2.598,
+          "angle_deg": 42.5384,
+          "speed_deg_s": 2447.1266,
+          "join_deg": 10.0076
+        }
+      },
+      "measured": {
+        "outside": 0,
+        "corrected": 75,
+        "regressions": 0,
+        "lifts": 0,
+        "knee_retries_used": 0,
+        "counts": {},
+        "worst": {
+          "floor_cm": -2.9069,
+          "foot_gap_cm": 0.5976,
+          "slip_cm": 0.5093,
+          "step_cm": 0.0788,
+          "edge_p01": 0.506,
+          "edge_p99": 2.295,
+          "angle_deg": 8.9632,
+          "speed_deg_s": 515.6321,
+          "join_deg": 7.2492
+        }
+      }
+    },
+    "slow": {
+      "tracks": 92,
+      "original": {
+        "outside": 71,
+        "corrected": 0,
+        "regressions": 0,
+        "lifts": 0,
+        "knee_retries_used": 0,
+        "counts": {
+          "angle_deg": 41,
+          "floor_cm": 71,
+          "speed_deg_s": 41
+        },
+        "worst": {
+          "floor_cm": -19.6642,
+          "foot_gap_cm": 1.6004,
+          "slip_cm": 1.0391,
+          "step_cm": 0.698,
+          "edge_p01": 0.459,
+          "edge_p99": 2.98,
+          "angle_deg": 175.8923,
+          "speed_deg_s": 11212.794,
+          "join_deg": 27.9835
+        }
+      },
+      "repair_only": {
+        "outside": 0,
+        "corrected": 71,
+        "regressions": 0,
+        "lifts": 76,
+        "knee_retries_used": 3,
+        "counts": {},
+        "worst": {
+          "floor_cm": -1.1365,
+          "foot_gap_cm": 0.7698,
+          "slip_cm": 0.4488,
+          "step_cm": 0.0865,
+          "edge_p01": 0.503,
+          "edge_p99": 2.476,
+          "angle_deg": 33.1082,
+          "speed_deg_s": 2110.5862,
+          "join_deg": 7.1178
+        }
+      },
+      "measured": {
+        "outside": 0,
+        "corrected": 71,
+        "regressions": 0,
+        "lifts": 0,
+        "knee_retries_used": 0,
+        "counts": {},
+        "worst": {
+          "floor_cm": -0.8624,
+          "foot_gap_cm": 0.6698,
+          "slip_cm": 0.4817,
+          "step_cm": 0.032,
+          "edge_p01": 0.516,
+          "edge_p99": 2.189,
+          "angle_deg": 5.833,
+          "speed_deg_s": 371.844,
+          "join_deg": 3.5236
+        }
+      }
+    }
+  }
+}

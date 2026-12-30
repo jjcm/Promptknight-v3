@@ -30,7 +30,7 @@ SCRIPTS=('artist','anatomy','fitcheck','facemarks','undercoat','stitch','tufts',
          'stream_solve','hammer_review','mallet','stuntfit','stretch','inspect_motion',
          'envelope','test_touch','portraits','export','actionface','blinkjudge','liveface')
 FAILURES=('rig','eyes','swing','swing_arc','motion','size')
-METHODS=('seam','tip','pad','tension','islands','compact','hem','damped')
+METHODS=('seam','tip','pad','tension','islands','compact','hem','damped','sleeves')
 MOTION=('fk_error_cm','compressed_edge_p01','stretched_edge_p99','joint_step_deg','joint_speed_deg_s',
         'loop_join_deg','lowest_cm','foot_slide_cm','foot_step_cm','foot_gap_cm','gun_face_cm',
         'gun_floor_cm','gun_accel_cm_per_60hz_step2','rear_grip_cm','front_grip_cm',
@@ -184,7 +184,7 @@ def account(data,row):
                 # Rebinds restart from the original on disk. An earlier
                 # tension proposal is absent from the installed assignment.
                 # Receipts use fit_receipt.METHODS order, even after a restart.
-                installed=next((m for m in ('damped','hem','compact','islands') if m in tried),None)
+                installed=next((m for m in ('sleeves','damped','hem','compact','islands') if m in tried),None)
                 methods.update({installed} if installed else tried)
         elif fix.get('result') in ('holdout','guard','rejected','ineligible','unchanged','error'):
             data['rejected_attempts'][fix['result']]+=1

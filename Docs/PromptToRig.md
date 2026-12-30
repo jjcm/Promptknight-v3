@@ -120,6 +120,12 @@ We kept the same lift limit. For a deep walking failure we return to the origina
 
 [Replaying the same 180 inputs](../Proof/Validation/Timing/GPU/CrouchStrides.json) cleared all 16 misses. We then [changed the cadence, roll and side-to-side movement](../Proof/Validation/Timing/GPU/CrouchTurns.json). All 180 additional rehearsals finished inside the limits. Those are new motions on the same skeletons. The sharpest joint movement still reached **42.5°** after repair, compared with **9.0°** when we measured before the quick stride. We prefer to get that first take right. Run the [current replay](../Tools/SkinQA/crouch_replay.py) on the synthetic archive with `--extra` for the additional motions.
 
+### The waist cleared, but the knees did not
+
+We had been measuring knee room only when a low belly was obvious. A higher waist can still sit over very short legs. Now, when the lower torso is clearly below the hips, we also compare its clearance with the vertical distance between ankles and hips. We reserve more of that distance during a step. The test poses keep their original depth.
+
+That change admitted one more skeleton from the same archive, a penguin. We ran [the original pair of signals](../Proof/Validation/Timing/GPU/KneeRoom.json) and [two changes in timing and balance](../Proof/Validation/Timing/GPU/KneeRoomExtra.json) on 46 skeletons. Each signal drove a stationary crouch and a crouching walk. Of the 368 rehearsals, 296 missed a limit with the early solver. Both the repair pass and the measured approach cleared all 368. The worst floor intrusion on a measured take was still 2.91 cm against a 5 cm limit. These tests use synthetic motion and rounded game weights. They do not estimate how often a new prompt will succeed.
+
 ## 3. Film two views on one clock
 
 [Watch the sky manta source](../Skills/prompt-to-rig/assets/fin-stroke.mp4) · [Watch the reconstructed rig](../Proof/FromPrompt/manta.mp4)

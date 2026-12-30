@@ -9,6 +9,13 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d,maximum_filter1d
 
 
+def supported(hip,bottom):
+    # Some compact characters have a high waist. The knees still run out
+    # of room when the torso drops by a fixed fraction of total height.
+    # Require a measured lower body in the band below the hips.
+    return .052<bottom<.245 or .245<=bottom<min(.302,hip-.032)
+
+
 def room(names,rest,aux,h,m):
     """Safe fraction of standing height to lower the root at rest and in stride."""
     hip=aux.get('hipZ',h)/h
@@ -18,7 +25,7 @@ def room(names,rest,aux,h,m):
     ids=(mass>.94)&(m['v'][:,2]<.302*h)
     if ids.sum()<32:return
     bottom=float(m['v'][ids,2].min()/h)
-    if not .052<bottom<.245:return
+    if not supported(hip,bottom):return
     shoe=max(rest[names.index('ankle'+s),2]/h for s in 'RL')
     if not .01<shoe<hip-.054:return
     # Reserve height for an alternating step. The existing rehearsal also
@@ -118,7 +125,7 @@ def clearance(clip,goals,fraction=.46):
     ids=np.flatnonzero((mass>.94)&(m['v'][:,2]<.302*a.h))
     if len(ids)<32:return
     floor=m['v'][ids,2].min()
-    if not .052*a.h<floor<.245*a.h:return
+    if not supported(a.aux['hipZ']/a.h,float(floor/a.h)):return
     # Account for any skirt or hand that crosses the belly on the way down.
     legs=[a.index[k+s] for s in 'RL' for k in ('hip','knee','ankle','toe')]
     leg_mass=(np.isin(m['joints'],legs)*m['weights']).sum(1)

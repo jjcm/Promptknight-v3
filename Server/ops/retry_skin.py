@@ -183,11 +183,19 @@ if not (record['verified'] and record['attempt']==attempt and record['id']==job.
         record['bind_sha256']==P.sha(job.bind/'surface.npz') and
         record['mesh_sha256']==P.sha(Path('Art/Local')/(job.key+'.glb'))):
     raise ValueError('Rebound candidate is not the approved plate')
+# model() fills in the receipt after its last progress write. Without
+# this checkpoint a fresh worker remembers the attempt number but loses
+# which repair it actually used on the retained sculpt.
+evidence=job.summary.get('fit_diagnostics',[])
+if evidence:
+    job.update('rig','Verifying the repaired sculpt',.168)
 # Resume as a fresh standard worker, without the intervention override.
 # Stop at the face gate, which is the first step requiring a live camera GPU.
 job=P.Production(P.read(Path('request.json')))
 job.gpu=job.draw=job.sculpt=offline
 job.design()
+if job.summary.get('fit_diagnostics',[])!=evidence:
+    raise ValueError('Resumed fit diagnostics changed')
 job.face=lambda *,allow_repair: 'bound' if allow_repair else None
 if job.fit_before_cameras()!='bound' or P.read(Path('binding.json'))!=record:
     raise ValueError('Plate cannot resume')
