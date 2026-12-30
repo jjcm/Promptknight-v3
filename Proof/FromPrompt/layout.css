@@ -134,18 +134,30 @@ h2{font-size:clamp(49px,5.3vw,78px);line-height:.96;margin:16px 0 25px}
 .readings small{color:#ffb69c}
 .readings div+div small{color:var(--aqua)}
 .readings strong{font:800 2rem/1.23 Display,sans-serif;text-transform:uppercase}
+#grip .tests{display:flex;align-items:center;gap:14px;justify-content:space-between;flex-wrap:wrap}
+#grip [hidden]{display:none}
+#grip [role=tablist] button{min-height:36px}
+#grip [aria-selected=true]{background:var(--lime);color:var(--ink)}
+#grip article:not([role])+article{margin-top:62px}
+#grip article{scroll-margin-block-start:110px}
+#grip .caption a{color:var(--aqua);text-decoration:underline;text-underline-offset:3px}
+#grip .caption a:hover{color:var(--paper)}
+#hammer video{aspect-ratio:1280/620}
+#swap video,#wings video{aspect-ratio:1584/580}
 #stride video{aspect-ratio:1392/526}
-#stride .timeline{padding:11px 18px;background:#142340}
-#stride .timeline[hidden]{display:none}
-#stride .frame{min-width:4.6em;font-variant-numeric:tabular-nums}
-#stride .jump{color:var(--aqua);padding:7px 10px;border-radius:6px;background:#203555;font-size:.86rem;white-space:nowrap}
-#stride .jump:hover{color:var(--paper);background:#304a72}
+.swings .timeline{padding:11px 18px;background:#142340}
+.swings .timeline[hidden]{display:none}
+.swings .frame{min-width:4.8em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.swings .jump{display:flex;color:var(--aqua);padding:8px 11px;border-radius:6px;background:#203555;font-size:.86rem;white-space:nowrap}
+.swings .jump:hover{color:var(--paper);background:#304a72}
 @media(max-width:520px){
-  #stride .timeline{gap:8px;padding:10px}
-  #stride .jump{font-size:.75rem;padding:7px}
-  #stride .frame{min-width:3.9em;font-size:.76rem}
+  #grip [role=tablist]{width:100%;justify-content:space-between}
+  #grip [role=tablist] button{flex:1}
+  .swings .timeline{gap:8px;padding:10px}
+  .swings .jump{font-size:.75rem;padding:8px 7px}
+  .swings .frame{min-width:3.9em;font-size:.76rem}
 }
-#grip>.caption,#stride>.caption{margin-inline:auto;text-align:center}
+#grip article>.caption,#stride>.caption{margin-inline:auto;text-align:center}
 .kit{background:radial-gradient(ellipse at 12% 12%,#283f68,#192443 70%);border-radius:16px;padding:6%;gap:5%;align-items:center}
 .kit h2{color:var(--lime)}
 .cta{display:inline-flex;gap:22px;color:var(--ink);padding:15px 24px;background:var(--lime);margin-top:26px;border-radius:8px}

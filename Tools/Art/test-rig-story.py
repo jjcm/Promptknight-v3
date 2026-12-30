@@ -140,9 +140,56 @@ def session(browser,full=True,no_msaa=False):
     until(p,"document.querySelector('#pair').currentTime>3.3")
     p.locator('#manta .transport').click()
     assert p.locator('#pair').evaluate('v=>v.paused')
-    p.locator('#grip video').scroll_into_view_if_needed()
-    p.locator('#grip video').evaluate('v=>v.currentTime=.78')
-    until(p,"document.querySelector('#grip video').videoWidth>0&&!document.querySelector('#grip video').seeking")
+    # The matching recordings share a single video track. Exercise a cold
+    # seek with preload off before either optional clip is played.
+    hammer=p.get_by_role('tab',name='Hammer')
+    wings=p.get_by_role('tab',name='Wings')
+    swap=p.get_by_role('tab',name='Weapon swap')
+    assert hammer.get_attribute('aria-selected')=='true'
+    assert p.locator('#wings video,#swap video').evaluate_all('vs=>vs.every(v=>v.readyState===0)')
+    p.locator('#hammer video').scroll_into_view_if_needed()
+    p.locator('#hammer video').evaluate('v=>v.currentTime=.78')
+    until(p,"document.querySelector('#hammer video').videoWidth>0&&!document.querySelector('#hammer video').seeking")
+    hammer.press('ArrowRight')
+    assert swap.get_attribute('aria-selected')=='true'
+    assert p.evaluate("document.activeElement.id==='tab-swap' && location.hash==='#swap'")
+    assert p.locator('#hammer video').evaluate('v=>v.paused')
+    s=p.locator('#swap')
+    s.locator('.jump').click()
+    until(p,"document.querySelector('#swap video').readyState>=2&&!document.querySelector('#swap video').seeking")
+    assert s.locator('.frame').inner_text()=='Tick 181'
+    assert s.locator('input').input_value()=='45'
+    snap=s.locator('video').evaluate('v=>v.currentTime')
+    assert abs(snap-(45+.35)/12)<.001
+    compare=s.locator('video').screenshot()
+    s.locator('input').press('ArrowLeft')
+    until(p,"document.querySelector('#swap .frame').textContent==='Tick 180'&&!document.querySelector('#swap video').seeking")
+    assert abs(snap-s.locator('video').evaluate('v=>v.currentTime')-1/12)<.001
+    assert compare!=s.locator('video').screenshot()
+    s.locator('.jump').click()
+    until(p,"document.querySelector('#swap .frame').textContent==='Tick 181'&&!document.querySelector('#swap video').seeking")
+    p.locator('#grip').screenshot(path=out/'swap.png')
+    s.locator('.transport').click()
+    until(p,"document.querySelector('#swap video').currentTime>4")
+    wings.click()
+    assert s.locator('video').evaluate('v=>v.paused')
+    p.locator('#wings .jump').click()
+    until(p,"document.querySelector('#wings video').readyState>=2&&!document.querySelector('#wings video').seeking")
+    assert abs(p.locator('#wings video').evaluate('v=>v.currentTime')-(182+.35)/30)<.001
+    assert p.locator('#wings .frame').inner_text()=='183 / 397'
+    for w in (1440,819,390,320):
+        p.set_viewport_size(dict(width=w,height=850))
+        assert p.locator('#grip .tests, #grip .choice, #wings .timeline').evaluate_all(
+            'items=>items.every(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=innerWidth+1)'),w
+        p.locator('#grip').screenshot(path=out/f'wings{w}.png')
+    wings.press('Home')
+    assert hammer.get_attribute('aria-selected')=='true'
+    p.evaluate("location.hash='swap'")
+    until(p,"document.querySelector('#tab-swap').getAttribute('aria-selected')==='true'")
+    assert s.locator('.timeline').evaluate('n=>n.scrollWidth<=n.clientWidth+1')
+    p.locator('#grip').screenshot(path=out/'swap320.png')
+    p.set_viewport_size(dict(width=1440,height=940))
+    hammer.click()
     stride=p.locator('#stride')
     stride.locator('.jump').click()
     until(p,"document.querySelector('#stride video').paused && !document.querySelector('#stride video').seeking")
@@ -205,7 +252,28 @@ def session(browser,full=True,no_msaa=False):
             still.locator('a[download]').click()
         assert report.value.path().read_bytes()==(entry.parent/'FromPrompt/recovery.json').read_bytes()
         still.screenshot(path=out/'stills350.png',full_page=True)
+        still.goto(url+'#wings',wait_until='load')
+        assert still.locator('#grip [role=tablist]').is_hidden()
+        assert still.locator('#grip article:visible video[controls]:visible').count()==3
+        assert still.evaluate('document.documentElement.scrollWidth<=innerWidth')
         still.close()
+        # Deep links should arrive at the right study, with other recordings
+        # still unloaded. Stop and resume playback using the same buttons.
+        linked=browser.new_page(viewport=dict(width=390,height=840),reduced_motion='no-preference')
+        linked.goto(url+'#wings',wait_until='load')
+        linked.evaluate('document.fonts.ready')
+        until(linked,"document.querySelector('#tab-wings').getAttribute('aria-selected')==='true'")
+        linked.locator('#wings video').scroll_into_view_if_needed()
+        until(linked,"document.querySelector('#wings video').currentTime>.12")
+        assert linked.locator('#swap video').evaluate('v=>v.paused&&v.readyState===0')
+        linked.locator('#wings .jump').click()
+        until(linked,"document.querySelector('#wings video').paused&&!document.querySelector('#wings video').seeking")
+        assert linked.locator('#wings .frame').inner_text()=='183 / 397'
+        linked.get_by_role('tab',name='Weapon swap').click()
+        linked.locator('#swap video').scroll_into_view_if_needed()
+        until(linked,"document.querySelector('#swap video').currentTime>.12")
+        assert linked.locator('#wings video').evaluate('v=>v.paused')
+        linked.close()
     print('Passed comparisons, recovery report, GPU heat, joint overlay, synchronized scrubbing and film playback.')
 
 

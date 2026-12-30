@@ -28,57 +28,110 @@
       if(id==='manta')document.getElementById('pair').controls=true
     }
   }
-  const stride=document.querySelector('#stride video')
-  if(stride){
-    const bar=document.querySelector('#stride .timeline')
+  const tabs=document.querySelector('#grip [role="tablist"]')
+  if(tabs){
+    const choices=[...tabs.querySelectorAll('[role="tab"]')]
+    const panels=choices.map(tab=>document.getElementById(tab.getAttribute('aria-controls')))
+    const select=(index,focus=false)=>{
+      for(const [i,panel] of panels.entries()){
+        const active=i===index
+        panel.hidden=!active
+        panel.setAttribute('role','tabpanel')
+        panel.setAttribute('aria-labelledby',choices[i].id)
+        if(!active)panel.querySelector('video').pause()
+        choices[i].setAttribute('aria-selected',String(active))
+        choices[i].tabIndex=active?0:-1
+      }
+      if(focus){
+        choices[index].focus({preventScroll:true})
+        try{history.replaceState(history.state,'','#'+panels[index].id)}catch{}
+      }
+    }
+    const readHash=()=>{
+      const index=panels.findIndex(el=>'#'+el.id===location.hash)
+      select(Math.max(0,index))
+      if(index>=0)tabs.closest('section').scrollIntoView({behavior:'instant'})
+    }
+    choices.forEach((tab,i)=>{
+      tab.addEventListener('click',()=>select(i,true))
+      tab.addEventListener('keydown',evt=>{
+        const at={ArrowLeft:(i+choices.length-1)%choices.length,ArrowRight:(i+1)%choices.length,
+          Home:0,End:choices.length-1}[evt.key]
+        if(typeof at!=='number')return
+        evt.preventDefault()
+        select(at,true)
+      })
+    })
+    tabs.hidden=false
+    readHash()
+    window.addEventListener('hashchange',()=>{
+      if(location.hash==='#grip'||panels.some(el=>'#'+el.id===location.hash))readHash()
+    })
+  }
+  for(const bar of document.querySelectorAll('.swings .timeline[data-fps]')){
+    const video=bar.parentElement.querySelector('video')
     const slider=bar.querySelector('input')
     const play=bar.querySelector('.transport')
+    const label=play.getAttribute('aria-label').slice(5)
     const number=bar.querySelector('.frame')
-    const fps=24
+    const fps=Number(bar.dataset.fps)
+    const start=Number(bar.dataset.start||0)
     const end=Number(slider.max)
-    let animation=0
+    const digits=String(end+1).length
+    let animation=0,pending=null
     const update=()=>{
-      const f=Math.min(end,Math.floor(stride.currentTime*fps+.001))
+      const f=pending??Math.min(end,Math.floor(video.currentTime*fps+.001))
       slider.value=f
       slider.style.setProperty('--at',100*f/end+'%')
-      slider.setAttribute('aria-valuetext','Frame '+(f+1)+' of '+(end+1))
-      number.textContent=String(f+1).padStart(2,'0')+' / '+(end+1)
+      slider.setAttribute('aria-valuetext',start?'Tick '+(f+start):'Frame '+(f+1)+' of '+(end+1))
+      number.textContent=start?'Tick '+(f+start):String(f+1).padStart(digits,'0')+' / '+(end+1)
     }
     const tick=()=>{
       update()
-      if(!stride.paused)animation=requestAnimationFrame(tick)
+      if(!video.paused)animation=requestAnimationFrame(tick)
     }
     const state=()=>{
       cancelAnimationFrame(animation)
-      bar.classList.toggle('playing',!stride.paused)
-      play.setAttribute('aria-label',stride.paused?'Play stride':'Pause stride')
+      bar.classList.toggle('playing',!video.paused)
+      play.setAttribute('aria-label',(video.paused?'Play ':'Pause ')+label)
       tick()
     }
-    const seek=f=>{
-      stride.pause()
-      stride.currentTime=(f+.35)/fps
+    const move=()=>{
+      if(pending!==null&&video.readyState>=1){
+        video.currentTime=(pending+.35)/fps
+        pending=null
+      }
       update()
     }
-    const fallback=()=>{
-      bar.hidden=true
-      stride.controls=true
+    const seek=f=>{
+      video.pause()
+      pending=f
+      if(video.readyState===0)video.preload='auto'
+      move()
     }
-    stride.addEventListener('play',state)
-    stride.addEventListener('pause',state)
-    stride.addEventListener('seeked',update)
-    stride.addEventListener('error',fallback)
+    const fallback=()=>{
+      cancelAnimationFrame(animation)
+      bar.hidden=true
+      video.controls=true
+    }
+    video.addEventListener('play',state)
+    video.addEventListener('pause',state)
+    video.addEventListener('loadedmetadata',move)
+    video.addEventListener('seeked',update)
+    video.addEventListener('error',fallback)
     play.addEventListener('click',()=>{
-      if(stride.paused)stride.play().catch(fallback)
-      else stride.pause()
+      if(video.paused){
+        video.play().catch(e=>{if(e.name!=='AbortError')fallback()})
+      }else video.pause()
     })
     slider.addEventListener('input',()=>seek(Number(slider.value)))
     bar.querySelector('.jump').addEventListener('click',()=>{
-      seek(31)
+      seek(Number(bar.dataset.mark))
       slider.focus({preventScroll:true})
     })
-    if(!stride.error){
+    if(!video.error){
       state()
-      stride.controls=false
+      video.controls=false
       bar.hidden=false
     }
   }

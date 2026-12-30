@@ -15,11 +15,11 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Turn a red panda, inspect a broken rig and compare a filmed manta with the motion recovered in 3D. Includes the Prompt to Rig skill.">
 <link rel="icon" href="../Server/site/assets/Brand.png">
-<link rel="stylesheet" href="FromPrompt/layout.css">
+<link rel="stylesheet" href="FromPrompt/layout.css?wing1">
 <script defer src="FromPrompt/scene.js"></script>
 <script defer src="FromPrompt/porter.js"></script>
 <script defer src="FromPrompt/manta.js"></script>
-<script defer src="FromPrompt/page.js"></script>
+<script defer src="FromPrompt/page.js?wing1"></script>
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -124,20 +124,73 @@
 </section>
 
 <section id="grip" class="section shell story">
-  <p class="eyebrow">03 &nbsp; / &nbsp; Corny Cluck</p>
-  <h2>How does a chicken<br>hold a <em>hammer?</em></h2>
-  <div class="textpair">
-    <p>Both hands have to reach the same handle. On a round body, that can put the shaft straight through an elbow. We measure the space in front of the torso against the length of the arm.</p>
-    <p>Here we kept the timing from one recording, moved the grip wider and let the other wing balance the swing. The skin generator checks for contact with the striking hand and clearance everywhere else before a skin can ship.</p>
-  </div>
-  <div class="swings">
-    <video poster="FromPrompt/grip.jpg" src="FromPrompt/grip.mp4" controls playsinline preload="metadata" muted loop aria-label="Two synchronized swings. Original two-handed grip on the left and repaired one-handed grip on the right."></video>
-    <div class="readings">
-      <div><small>Two hands</small><strong>1.24 cm inside</strong></div>
-      <div><small>One hand</small><strong>0.34 cm clear</strong></div>
+  <div class="tests">
+    <p class="eyebrow">03 &nbsp; / &nbsp; Corny Cluck</p>
+    <div class="choice" hidden role="tablist" aria-label="Chicken tests">
+      <button type="button" role="tab" id="tab-hammer" aria-controls="hammer">Hammer</button>
+      <button type="button" role="tab" id="tab-swap" aria-controls="swap">Weapon swap</button>
+      <button type="button" role="tab" id="tab-wings" aria-controls="wings">Wings</button>
     </div>
   </div>
-  <p class="caption">Closest shaft distance on the first swing, before final export. Nine recordings across a chicken, a wizard and a refrigerator gave us 1,098 samples to check again after packing.</p>
+  <article id="hammer">
+    <h2>How does a chicken<br>hold a <em>hammer?</em></h2>
+    <div class="textpair">
+      <p>Both hands have to reach the same handle. On a round body, that can put the shaft straight through an elbow. We measure the space in front of the torso against the length of the arm.</p>
+      <p>Here we kept the timing from one recording, moved the grip wider and let the other wing balance the swing. The skin generator checks for contact with the striking hand and clearance everywhere else before a skin can ship.</p>
+    </div>
+    <div class="swings">
+      <video poster="FromPrompt/grip.jpg" src="FromPrompt/grip.mp4" controls playsinline preload="metadata" muted loop aria-label="Two synchronized swings. Original two-handed grip on the left and repaired one-handed grip on the right."></video>
+      <div class="readings">
+        <div><small>Two hands</small><strong>1.24 cm inside</strong></div>
+        <div><small>One hand</small><strong>0.34 cm clear</strong></div>
+      </div>
+    </div>
+    <p class="caption">Closest shaft distance on the first swing, before final export. Nine recordings across a chicken, a wizard and a refrigerator gave us 1,098 samples to check again after packing.</p>
+  </article>
+
+  <article id="swap">
+    <h2>Watch the wrist<br>on the <em>weapon swap.</em></h2>
+    <div class="textpair">
+      <p>Every recorded grip passed. Then we switched weapons in the game. The left wrist turned nearly halfway around in a single frame. Each pose had put the stock in a slightly different place.</p>
+      <p>We measured where the gun sat against the chest in all five reference shots. Using one point for all five fixed the snap. Jump to tick 181 and step back once to see it.</p>
+    </div>
+    <div class="swings">
+      <video poster="FromPrompt/swap.jpg" src="FromPrompt/swap.mp4" controls playsinline preload="none" muted loop aria-label="A weapon swap at one fifth speed. The wrist flips on the left and stays steady on the right."></video>
+      <div class="timeline" data-fps="12" data-start="136" data-mark="45" hidden>
+        <button class="transport" aria-label="Play weapon swap"><svg class="play"><use href="#play"/></svg><svg class="pause"><use href="#pause"/></svg></button>
+        <input type="range" min="0" max="90" value="0" step="1" aria-label="Weapon swap frame">
+        <span class="frame">Tick 136</span>
+        <button class="jump">See tick 181</button>
+      </div>
+      <div class="readings">
+        <div><small>Separate grips · Tick 181</small><strong>146.9° turn</strong></div>
+        <div><small>Shared grip · Tick 181</small><strong>12.4° turn</strong></div>
+      </div>
+    </div>
+    <p class="caption">Left wrist rotation from tick 180 to 181, just 1/60 of a second. In <a href="https://github.com/jjcm/Promptknight-v3/blob/main/Proof/Validation/Timing/GPU/StockTransitions.json">240 gameplay tests</a> on this rig, the number of failures fell from 63 to zero.</p>
+  </article>
+
+  <article id="wings">
+    <h2>Where did<br>the <em>wings go?</em></h2>
+    <div class="textpair">
+      <p>The bird could fire every weapon, yet most of each wing disappeared into the chest when it relaxed. To see how much went missing, we rendered the wing alone, then counted how many of the same pixels survived when we drew the whole bird.</p>
+      <p>We used the chest’s width to guide each shoulder out along an arc. Then we gave the feathers rounder tips and anchored their roots to the chest. We kept the same recordings and triangle count.</p>
+    </div>
+    <div class="swings">
+      <video poster="FromPrompt/feathers.jpg" src="FromPrompt/feathers.mp4" controls playsinline preload="none" muted loop aria-label="The bird rests, walks and raises a gun at half speed. The wings disappear into the chest on the left and stay visible on the right."></video>
+      <div class="timeline" data-fps="30" data-mark="182" hidden>
+        <button class="transport" aria-label="Play wing comparison"><svg class="play"><use href="#play"/></svg><svg class="pause"><use href="#pause"/></svg></button>
+        <input type="range" min="0" max="396" value="0" step="1" aria-label="Wing comparison frame">
+        <span class="frame">001 / 397</span>
+        <button class="jump">See walk</button>
+      </div>
+      <div class="readings">
+        <div><small>Before · at rest</small><strong>13.9% visible</strong></div>
+        <div><small>After · at rest</small><strong>81.4% visible</strong></div>
+      </div>
+    </div>
+    <p class="caption">Visible area of the outer wing across 54 views at rest. We tried <a href="https://github.com/jjcm/Promptknight-v3/blob/main/Proof/Validation/Timing/GPU/WingVisibility.json">880 more views</a> across eleven actions. Two still hid most of the wing during a sideways step.</p>
+  </article>
 </section>
 
 <section id="stride" class="section shell story">
@@ -149,7 +202,7 @@
   </div>
   <div class="swings">
     <video poster="FromPrompt/stride.jpg" src="FromPrompt/stride.mp4" controls playsinline preload="metadata" muted loop aria-label="Slow motion of Dash. The orange knee flips upward on the left. The blue knee follows the stride on the right."></video>
-    <div class="timeline" hidden>
+    <div class="timeline" data-fps="24" data-mark="31" hidden>
       <button class="transport" aria-label="Play stride"><svg class="play"><use href="#play"/></svg><svg class="pause"><use href="#pause"/></svg></button>
       <input type="range" min="0" max="95" value="0" step="1" aria-label="Stride frame">
       <span class="frame">01 / 96</span>
