@@ -93,12 +93,23 @@ def settled(folder):
     return row
 
 
-def rows(root,ignored,retries=None,minimum=1):
+def refused(row,folder=None):
+    # Before version 89 all concept failures were refusals. A later
+    # technical framing failure is a real failure unless explicitly declined.
+    if row.get('failure') in ('policy','safety','moderation') or row.get('policy_declined') is True:
+        return True
+    return row.get('failure')=='concept' and (row['revision']<89 or
+        (folder is not None and (folder/'declined.json').is_file()))
+
+
+def rows(root,ignored,retries=None,minimum=1,reruns=None):
     for folder in root.iterdir():
         if not (re.fullmatch('p[0-9a-f]{32}',folder.name) and stat.S_ISDIR(folder.lstat().st_mode)):
             continue
         try:
             first=history(folder)
+            extra=None
+            latest='pending'
             if first is None:
                 if not os.path.lexists(folder/'.settled.json'):
                     ignored['unsettled']+=1
@@ -108,30 +119,30 @@ def rows(root,ignored,retries=None,minimum=1):
                 row=first
                 # Report only the most recent retry per original request.
                 # Include pending attempts in neither numerator nor denominator.
-                latest='pending'
                 if os.path.lexists(folder/'.settled.json'):
                     try:
                         extra=settled(folder)
                         latest=extra['stage']
-                        if type(extra.get('revision'))!=int or extra['revision']<=first['revision']:
+                        if type(extra.get('revision'))!=int or not first['revision']<extra['revision']<100000:
                             latest='invalid'
                     except (OSError,ValueError):
                         latest='invalid'
-                if retries is not None and first['revision']>=minimum:
-                    retries[latest]+=1
             if type(row.get('revision'))!=int or not 0<row['revision']<100000:
                 ignored['unversioned']+=1
                 continue
             legacy(row)
-            # Before revision 89, "concept" was reserved for refusals. A
-            # newer sketch can also fail *technical* framing checks, which
-            # belong in the denominator. Never hide those as policy.
-            refused=row.get('failure') in ('policy','safety','moderation') or row.get('policy_declined') is True
-            if row.get('failure')=='concept' and (row['revision']<89 or (folder/'declined.json').is_file()):
-                refused=True
-            if row['stage']=='canceled' or refused:
+            # A retry's refusal marker cannot change an older technical
+            # failure. The preserved first outcome has its own policy flag.
+            if row['stage']=='canceled' or refused(row,folder if first is None else None):
                 ignored['canceled_or_policy']+=1
                 continue
+            if first is not None:
+                # Count re-queued originals by original revision. Measure
+                # recovery performance by the retry's revision.
+                if retries is not None and first['revision']>=minimum:retries[latest]+=1
+                if (reruns is not None and latest in ('ready','failed') and
+                        extra['revision']>=minimum and not refused(extra,folder)):
+                    reruns.add(extra)
             yield row
         except (OSError,ValueError):
             ignored['invalid']+=1
@@ -160,18 +171,25 @@ def account(data,row):
         steps=sequence(row,'fit_checks')
         for name in {bounded(name,STEPS) for name in steps}:data['fit_stages'][name]+=1
         if steps:counts['after_rejected_sculpt_'+status]+=1
-    issues,methods=set(),set()
+    issues,methods,attempted=set(),set(),set()
     for fix in sequence(row,'fit_diagnostics'):
         if not isinstance(fix,dict):continue
         issues.update(bounded(k,FITS) for k in sequence(fix,'issues'))
+        tried={bounded(k,METHODS) for k in sequence(fix,'methods')}
+        attempted.update(tried)
         if fix.get('result')=='accepted':
             # A candidate can pass fit but later be rejected during face
             # review. Only count the one used by the delivered skin.
             if fix.get('attempt')==row.get('attempt') and fix.get('graft')==row.get('repair'):
-                methods.update(bounded(k,METHODS) for k in sequence(fix,'methods'))
+                # Rebinds restart from the original on disk. An earlier
+                # tension proposal is absent from the installed assignment.
+                # Receipts use fit_receipt.METHODS order, even after a restart.
+                installed=next((m for m in ('damped','hem','compact','islands') if m in tried),None)
+                methods.update({installed} if installed else tried)
         elif fix.get('result') in ('holdout','guard','rejected','ineligible','unchanged','error'):
             data['rejected_attempts'][fix['result']]+=1
     if issues:data['fit_issues'].update(issues)
+    if attempted:data['refit_tried'].update(attempted)
     if methods:
         counts['with_refit_'+status]+=1
         data['refit_'+status].update(methods)
@@ -236,22 +254,47 @@ def rates(outcomes):
                 failed_overall=fraction(outcomes['unresolved'],terminal))
 
 
+class Cohort:
+    """Technical outcomes, coverage and escalation cross-tab for one kind of run."""
+    def __init__(self):
+        self.tally=Counter()
+        self.outcomes=Counter()
+        self.by_revision=defaultdict(Counter)
+        self.obstacles=defaultdict(Counter)
+        self.groups=defaultdict(lambda:defaultdict(Counter))
+
+    def add(self,row):
+        outcome=recovery(row)
+        self.tally[row['stage']]+=1
+        self.outcomes[outcome]+=1
+        self.by_revision[row['revision']][outcome]+=1
+        account(self.groups[(row['revision'],bounded(row.get('rig'),RIGS))],row)
+        # The final failure can be entirely different from the first fault.
+        note=row.get('intervention')
+        if isinstance(note,dict) and outcome in ('local','assisted','unresolved'):
+            initial=bounded(note.get('initial'),FAILURES+('concept','tool'))
+            self.obstacles[initial][outcome]+=1
+
+    def summary(self):
+        total=self.tally['ready']+self.tally['failed']
+        failed=self.tally['failed']
+        return dict(technical_failures=dict(count=failed,total=total,
+                        rate=round(failed/total,6) if total else None),
+                    repairs=rates(self.outcomes),
+                    by_first_obstacle=dict(sorted(self.obstacles.items())),
+                    revisions=[dict(revision=rev,**rates(values)) for rev,values in sorted(self.by_revision.items())],
+                    groups=[dict(revision=r,rig=kind,**data)
+                            for (r,kind),data in sorted(self.groups.items())])
+
+
 def report(root,minimum=1):
     ignored=Counter()
-    groups=defaultdict(lambda:defaultdict(Counter))
-    outcomes=Counter()
-    by_revision=defaultdict(Counter)
+    originals=Cohort()
+    reruns=Cohort()
     retries=Counter()
-    for row in rows(root,ignored,retries,minimum):
-        if row['revision']<minimum:continue
-        status=recovery(row)
-        outcomes[status]+=1
-        by_revision[row['revision']][status]+=1
-        account(groups[(row['revision'],bounded(row.get('rig'),RIGS))],row)
-    return dict(ignored=ignored,repairs=rates(outcomes),replays=retries,
-                revisions=[dict(revision=rev,**rates(values)) for rev,values in sorted(by_revision.items())],
-                groups=[dict(revision=r,rig=kind,**data)
-                 for (r,kind),data in sorted(groups.items())])
+    for row in rows(root,ignored,retries,minimum,reruns):
+        if row['revision']>=minimum:originals.add(row)
+    return dict(ignored=ignored,replays=retries,latest_replays=reruns.summary(),**originals.summary())
 
 
 if __name__=='__main__':

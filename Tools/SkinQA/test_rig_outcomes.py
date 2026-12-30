@@ -101,6 +101,29 @@ class Settled(unittest.TestCase):
         self.assertIsNone(report['revisions'][0]['failed_overall']['rate'])
         self.assertEqual(report['ignored']['canceled_or_policy'],1)
 
+    def test_terminal_failures_do_not_disappear_when_review_is_missing(self):
+        self.job(revision=103)
+        self.job(status='failed',revision=103,failure='tool')
+        self.job(status='failed',revision=103,failure='policy')
+        self.job(revision=103,intervention=dict(version=1,phase='recovered',
+            initial='motion',operations=[],local=['low_hold']))
+        data=rig_outcomes.report(self.root)
+        self.assertEqual(data['technical_failures'],dict(count=1,total=3,rate=.333333))
+        self.assertEqual(data['repairs']['eligible'],2)
+        self.assertEqual(data['by_first_obstacle'],dict(motion=dict(local=1)))
+        self.assertEqual(data['latest_replays']['technical_failures'],dict(count=0,total=0,rate=None))
+
+    def test_rebind_replaces_discarded_weights_but_retains_attempt_totals(self):
+        def fit(methods):
+            self.job(fit_diagnostics=[dict(issues=['stretch'],methods=methods,result='accepted',
+                     attempt=2,graft=False)])
+        fit(['tension','islands','compact'])
+        fit(['tension','islands','compact','hem','damped'])
+        fit(['seam','tip','tension'])
+        data=rig_outcomes.report(self.root)['groups'][0]
+        self.assertEqual(data['refit_tried'],dict(tension=3,islands=2,compact=2,hem=1,damped=1,seam=1,tip=1))
+        self.assertEqual(data['refit_ready'],dict(compact=1,damped=1,tension=1,seam=1,tip=1))
+
     def test_no_agent_samples_never_imply_perfect_agent_success(self):
         self.job(revision=91)
         data=rig_outcomes.report(self.root)['repairs']
@@ -124,6 +147,35 @@ class Settled(unittest.TestCase):
         recent=rig_outcomes.report(self.root,minimum=95)
         self.assertEqual(recent['groups'],[])
         self.assertEqual(recent['replays'],{})
+        replay=recent['latest_replays']
+        self.assertEqual(replay['technical_failures'],dict(count=1,total=2,rate=.5))
+        self.assertEqual(replay['repairs']['outcomes'],dict(direct=1,missing=1))
+        self.assertEqual(replay['groups'][0]['revision'],96)
+        self.assertEqual(recent['technical_failures']['total'],0)
+
+    def test_retry_recovery_is_separate_and_uses_closed_labels(self):
+        for initial in ('rig','private'):
+            folder=self.job(revision=105,intervention=dict(version=1,local=['open_pose'],initial=initial,
+                phase='recovered',operations=['new_sculpt'],model='gpt-6.3-astra'))
+            first=dict(revision=88,stage='failed',rig='biped',failure='swing')
+            (folder/'.first-outcome.json').write_text(json.dumps(dict(version=1,key=folder.name,outcome=first)))
+        report=rig_outcomes.report(self.root)
+        self.assertEqual(report['replays'],dict(ready=2))
+        self.assertEqual(report['technical_failures']['rate'],1.)
+        recent=report['latest_replays']
+        self.assertEqual(recent['technical_failures']['rate'],0.)
+        self.assertEqual(recent['by_first_obstacle'],dict(rig=dict(assisted=1),unknown=dict(assisted=1)))
+        self.assertNotIn('private',json.dumps(report))
+
+    def test_late_refusal_belongs_only_to_replay(self):
+        f=self.job(status='failed',revision=105,failure='concept')
+        (f/'declined.json').write_text('{}')
+        initial=dict(revision=92,stage='failed',failure='concept')
+        (f/'.first-outcome.json').write_text(json.dumps(dict(version=1,key=f.name,outcome=initial)))
+        report=rig_outcomes.report(self.root)
+        self.assertEqual(report['technical_failures']['count'],1)
+        self.assertEqual(report['latest_replays']['technical_failures']['total'],0)
+        self.assertEqual(report['replays'],dict(failed=1))
 
     def test_malformed_retry_cannot_count_as_new_success(self):
         first=self.job(revision=95)

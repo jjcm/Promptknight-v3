@@ -309,6 +309,10 @@ Run `python3 -IB - jobs --since 76 < Tools/SkinQA/rig_outcomes.py` from a checko
 
 Run the same report with `--since 89` to measure the repair loop. `repairs.sent_to_astra` divides reviewed requests by eligible requests. `repairs.failed_after_astra` uses only reviewed requests as its denominator. `repairs.failed_overall` divides unresolved requests by all eligible requests. Each entry includes the raw count and denominator. A missing rate means that no eligible observations exist for that fraction. Group by worker revision before comparing two policies. Historical jobs with no review receipt cannot demonstrate the reliability of the new worker.
 
+Check `technical_failures` as well. This includes acknowledged technical failures with incomplete planner history. `by_first_obstacle` separates the issue that triggered the repair loop from the final rejection. `refit_tried` records proposals. A new assignment from the original mesh supersedes earlier corrections, so only the installed method receives credit in `refit_ready`.
+
+The `replays` counts show what happened to requeued originals. The separate `latest_replays` report applies the version filter to the latest acknowledged retry, even when the original request used an older worker. Cancellations, refusals and pending retries stay outside its technical rates. A replay replaces the previous retry in this view. It never replaces the first attempt.
+
 When the helper fails, compare `job.log` with `launcher.log` before blaming a fit. They must be distinct files. For a memory failure, check the master face count, the reported vertex count after CPU clustering and the axis extents before paying for new source art. A geometry-only checkpoint does not carry the voxel material field. If that field was lost, reuse the verified drawing and seed to rerun the sculpt, then check the texture bake and normal fit probes.
 
 ### Repairing a binding before cameras
