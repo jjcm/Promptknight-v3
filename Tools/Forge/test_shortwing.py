@@ -168,5 +168,43 @@ class BirdTests(unittest.TestCase):
         self.assertIs(shortwing.belly(rig,p*h,w),w)
 
 
+class LowerBody(unittest.TestCase):
+    @staticmethod
+    def bird():
+        rng=np.random.default_rng(7305)
+        toes=rng.uniform([-.115,.04,.0],[.105,.125,.03],(350,3))
+        shin=rng.uniform([-.035,.047,.063],[.036,.115,.125],(180,3))
+        belly=rng.uniform([-.118,-.202,.144],[.161,.202,.195],(2500,3))
+        side=np.vstack((toes,shin))
+        return np.vstack((side,side*[1,-1,1],belly))
+
+    def test_requires_two_shins_and_central_shelf(self):
+        v=self.bird()
+        self.assertTrue(.144<shortwing.underside(v)<.156)
+        x,y,z=v.T
+        for bad in (v[y>0],v[z<.13],v[z>.059],v[z<.024],
+                    np.vstack((v,[.01,.001,.094])),np.vstack((v,[0.,0.,.021])),
+                    v*[1.,1.,1.68],v*[2.7,1.,1.]):
+            self.assertIsNone(shortwing.underside(bad))
+
+    def test_no_knee_on_the_heels_no_toe_on_the_breast(self):
+        names=['pelvis','waist','kneeR','kneeL','ankleR','ankleL','hipR','hipL','toeR','toeL','palmL']
+        extra=np.array([[.1,.08,.001],[0.,-.08,.002],[0.,0.,.169],[.08,-.332,.291],[0.,0.,.5]])
+        v=np.vstack((self.bird(),extra))
+        w=np.zeros((len(v),len(names)))
+        w[:,2:4]=np.c_[v[:,1]>=0,v[:,1]<0]
+        w[-3:]=np.eye(len(names))[[8,10,0]]
+        original=w.copy()
+        out=shortwing.shins(names,v,w)
+        np.testing.assert_array_equal(original,w)
+        np.testing.assert_allclose(out.sum(1),1.)
+        self.assertTrue(np.all(out>=0.))
+        np.testing.assert_allclose(out[-5:-3],np.eye(len(names))[[4,5]])
+        np.testing.assert_allclose(out[-3,:2],[.81,.19])
+        np.testing.assert_array_equal(out[-2:],w[-2:])
+        small=w[-5:]
+        self.assertIs(shortwing.shins(names,extra,small),small)
+
+
 if __name__=='__main__':
     unittest.main()

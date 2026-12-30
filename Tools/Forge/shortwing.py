@@ -214,6 +214,65 @@ def mounts(x,y,z,h,hip,level,base,width,cap,depth):
                 depth=float(depth*h),breast=float(pit*h),wing_mount=mount)
 
 
+def underside(points):
+    """Find the bottom of a round breast above two separate narrow shins."""
+    x,y,z=points.T
+    join=(np.abs(y)<.022)&(np.abs(x)<.112)&(z>.09)&(z<.215)
+    if join.sum()<32:return
+    floor=float(np.quantile(z[join],.016))
+    if not .124<floor<.177:return
+    band=(z>.076)&(z<floor-.022)
+    if band.sum()<110 or np.any(np.abs(y[band])<.022):return
+    # A bridging cuff, an extra foot or a long tail down here makes
+    # the measured shelf unreliable. Check the whole cross section.
+    if np.quantile(np.abs(x[band]),.99)>.08:return
+    if np.min(np.abs(y[z<.058]),initial=0.5)<.01:return
+    centers=[]
+    for sign in (-1.,1.):
+        leg=band&(sign*y>0.)
+        foot=(z<.031)&(sign*y>0.)
+        if min(leg.sum(),foot.sum())<49:return
+        lo,mid,hi=np.quantile(sign*y[leg],[.025,.5,.975])
+        if not (.032<lo<mid<.125 and .036<hi-lo<.10):return
+        if not .118<np.ptp(np.quantile(x[foot],[.02,.98]))<.31:return
+        if abs(float(np.median(sign*y[foot]))-mid)>.038:return
+        centers.append([np.median(x[leg]),mid])
+    if np.max(np.ptp(centers,axis=0))>.021:return
+    base=(z>floor+.013)&(z<floor+.044)
+    if base.sum()<300 or (base&(abs(y)<.022)).sum()<22:return
+    if min(np.quantile(s*y[base],.965) for s in (1.,-1.))<.141:return
+    return floor
+
+
+def shins(names,points,w):
+    floor=underside(points)
+    if floor is None:return w
+    _,y,z=points.T
+    def smooth(t):
+        u=np.clip(t,0.,1.)
+        return u*u*(3.-2.*u)
+    # The belly sits below the skeleton's knee. Fade up the visible
+    # shin into the same pelvis and waist mixture as the breast above.
+    body=smooth((z-.058)/(floor+.006-.058))*(1.-smooth((z-.25)/.07))
+    # Leave the feather tips and their grip weights in place.
+    body*=1.-smooth((abs(y)-.224)/.057)
+    out=w*(1.-body[:,None])
+    out[:,names.index('pelvis')]+=.81*body
+    out[:,names.index('waist')]+=.19*body
+    # The ankle drives the back of the foot when the toes plant.
+    # Sharing the heel with the knee would push it through the floor.
+    sole=1.-smooth((z-.02)/.038)
+    for s,sign in (('R',1),('L',-1)):
+        heel=names.index('ankle'+s)
+        take=sole*(sign*y>0)
+        for bone in ('knee','hip'):
+            k=names.index(bone+s)
+            move=take*out[:,k]
+            out[:,k]-=move
+            out[:,heel]+=move
+    return out
+
+
 def belly(rig,points,weights):
     """Keep the low central mass with the pelvis, including its rear plume."""
     shape=rig.aux['torso']
@@ -240,4 +299,7 @@ def belly(rig,points,weights):
     body[:,rig.names.index('pelvis')]=.81*(1.-lift)
     body[:,rig.names.index('waist')]=.19-.06*lift
     body[:,rig.names.index('chest')]=.87*lift
-    return (1.-blend[:,None])*weights+blend[:,None]*body
+    out=(1.-blend[:,None])*weights+blend[:,None]*body
+    if 'wing_mount' not in shape and .27<hip<.34:
+        return shins(rig.names,np.c_[x,y,z],out)
+    return out

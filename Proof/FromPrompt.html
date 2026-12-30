@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Turn a red panda, inspect a broken rig and compare a filmed manta with the motion recovered in 3D. Includes the Prompt to Rig skill.">
 <link rel="icon" href="../Server/site/assets/Brand.png">
-<link rel="stylesheet" href="FromPrompt/layout.css?wing1">
+<link rel="stylesheet" href="FromPrompt/layout.css?sprint1">
 <script defer src="FromPrompt/scene.js"></script>
 <script defer src="FromPrompt/porter.js"></script>
 <script defer src="FromPrompt/manta.js"></script>
@@ -132,6 +132,7 @@
       <button type="button" role="tab" id="tab-wings" aria-controls="wings">Wings</button>
       <button type="button" role="tab" id="tab-crouch" aria-controls="crouch">Crouch</button>
       <button type="button" role="tab" id="tab-knees" aria-controls="knees">Knees</button>
+      <button type="button" role="tab" id="tab-sprint" aria-controls="sprint">Sprint</button>
     </div>
   </div>
   <article id="hammer">
@@ -235,6 +236,27 @@
       </div>
     </div>
     <p class="caption">Jump to frame 50 and step forward once. The graph shows how far the marked joint turns in 3D by the next frame. Across <a href="https://github.com/jjcm/Promptknight-v3/blob/main/Proof/Validation/Timing/GPU/CrawlerSupport.json">162 synthetic rehearsals</a> on nine skeletons, 20 missed at least one motion check before the fix. All 162 passed afterward.</p>
+  </article>
+  <article id="sprint">
+    <h2>Why does the belly<br>follow <em>the foot?</em></h2>
+    <div class="textpair">
+      <p>Watch the red feathers just above the yellow heel. Every foot test passed, but the knee was pulling those feathers along for the ride. At full stride, one point on the belly moved 43 cm away from where the hips would have carried it.</p>
+      <p>A weight tells the game how much a bone moves a piece of the skin. We looked for the two thin legs below the feathers, gave the heel to the ankle and let the hips and waist carry the belly. Same bird, same sprint.</p>
+    </div>
+    <div class="swings">
+      <video poster="FromPrompt/shins.jpg" src="FromPrompt/shins.mp4" controls playsinline preload="none" muted loop aria-label="A slow sprint with a second camera on the feet. The feathers jut forward over the heel on the left. On the right, the belly stays round as the foot lifts."></video>
+      <div class="timeline" data-fps="16" data-mark="14" hidden>
+        <button class="transport" aria-label="Play sprint comparison"><svg class="play"><use href="#play"/></svg><svg class="pause"><use href="#pause"/></svg></button>
+        <input type="range" min="0" max="55" value="0" step="1" aria-label="Sprint comparison frame">
+        <span class="frame">01 / 56</span>
+        <button class="jump">Biggest pull</button>
+      </div>
+      <div class="readings">
+        <div><small>Original peak</small><strong>43.0 cm</strong></div>
+        <div><small>Repaired peak</small><strong>0.7 cm</strong></div>
+      </div>
+    </div>
+    <p class="caption">The counters track the biggest drift on a patch of belly feathers in each frame. The figures below the video show the peak for this sprint. Across <a href="https://github.com/jjcm/Promptknight-v3/blob/main/Proof/Validation/Timing/GPU/ShortLegs.json">32 synthetic loops</a> on two versions of this bird, the repaired patch stayed within 1 cm of its target.</p>
   </article>
 </section>
 

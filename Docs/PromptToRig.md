@@ -142,6 +142,22 @@ We ran [two rehearsals](https://github.com/jjcm/Promptknight-v3/blob/db557d66b6a
 
 Only one loop needed the second solve once we measured first. The deepest remaining dip was 1.8 cm, inside the 5 cm limit but still worth inspecting. This experiment uses synthetic motion. It tells us why measuring before filming helps. We track real delivery rates separately.
 
+### What if the feet pass and the feathers move with them?
+
+[![A slow sprint with a second camera watching the heel under the belly](../Proof/FromPrompt/shins.jpg)](https://promptknight.fun/rigging#sprint)
+
+[Step to the biggest pull](https://promptknight.fun/rigging#sprint) · [Watch the slow replay](../Proof/FromPrompt/shins.mp4)
+
+The feet passed on **all 32 loops**. The chicken still looked wrong. Watch the red feathers on the left in frame 15. When the heel lifts, the belly comes to a point. The knee is inside the body and it had picked up some of the feathers when we assigned the weights.
+
+We found the bottom of the breast by taking slices through the standing mesh. [The repair](../Tools/Forge/shortwing.py) needs two narrow, separate shins over matching feet. A bridge, an extra foot or a low tail can make the measurement ambiguous. In that case we leave the old weights alone. Otherwise we blend from the shin into the pelvis and waist as we move up the body, and transfer the heel’s share of the knee motion to the ankle.
+
+To check it, we picked a patch in the middle of the belly before the bird moved. On the bird in the replay, the two knees had **76% of the weight** across those 176 points. After the repair the pelvis and waist share over 99%. We calculated where each point would be if the pelvis carried it rigidly. Then we compared those positions with the actual skin in every frame. We want a little flex. We don’t want feathers chasing a foot halfway through a step.
+
+Two sculpts of one bird, eight movements and two timings gave us 1,704 synthetic frames per version. With the final byte weights, the largest departure from the pelvis fell from **42.96 cm to 0.83 cm** across all 32 loops. The clip shows just one sprint, where the repaired peak was 0.70 cm. Both sides start from the same timing and speed. We solve foot placement again with each set of weights. The largest measured foot slide also went from 0.46 cm to under 0.01 cm. This check only describes the little patch we measured.
+
+[Measurements before and after fitting](../Proof/Validation/Timing/GPU/ShortLegs.json) · [Replay the test](../Tools/SkinQA/short_leg_replay.py) · [Render the two views](../Tools/Art/shins_film.py)
+
 ### Can we still rescue an old take?
 
 All 16 remaining misses in the middle row happened on a step. When the legs were very short, the solver sometimes requested more lift than we allowed. On another build, part of a thick knee was still below ground once the belly cleared.

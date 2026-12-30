@@ -1,0 +1,617 @@
+{
+  "fixture": "Short wings, one bird design",
+  "sculpts": [
+    {
+      "before": {
+        "design": {
+          "before_projection": {
+            "frames": 464,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -1.6303,
+              "foot_gap_cm": 0.3598,
+              "slip_cm": 0.429,
+              "step_cm": 0.1628,
+              "edge_p01": 0.501,
+              "edge_p99": 2.038,
+              "angle_deg": 11.7805,
+              "speed_deg_s": 1069.2201,
+              "join_deg": 10.6393
+            },
+            "patch": {
+              "vertices": 231,
+              "mean_by_bone": {
+                "pelvis": 0.155505,
+                "waist": 0.013513,
+                "hipR": 0.142161,
+                "kneeR": 0.263373,
+                "hipL": 0.117681,
+                "kneeL": 0.307767
+              }
+            },
+            "drift_cm": {
+              "walk": 17.9972,
+              "run": 30.7516,
+              "sprint": 36.3411,
+              "reverse": 21.1985,
+              "left": 23.1314,
+              "right": 23.1476,
+              "crouch": 27.2321,
+              "crouch_walk": 31.4298
+            }
+          },
+          "after_projection": {
+            "frames": 464,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -1.6303,
+              "foot_gap_cm": 0.3598,
+              "slip_cm": 0.429,
+              "step_cm": 0.1628,
+              "edge_p01": 0.502,
+              "edge_p99": 2.027,
+              "angle_deg": 11.7805,
+              "speed_deg_s": 1069.2201,
+              "join_deg": 10.6393
+            },
+            "patch": {
+              "vertices": 231,
+              "mean_by_bone": {
+                "pelvis": 0.208149,
+                "waist": 0.012359,
+                "hipR": 0.136729,
+                "kneeR": 0.232799,
+                "hipL": 0.105424,
+                "kneeL": 0.304541
+              }
+            },
+            "drift_cm": {
+              "walk": 17.9972,
+              "run": 30.7516,
+              "sprint": 36.3411,
+              "reverse": 21.1985,
+              "left": 22.9971,
+              "right": 23.1476,
+              "crouch": 27.1697,
+              "crouch_walk": 31.4298
+            }
+          }
+        },
+        "shifted": {
+          "before_projection": {
+            "frames": 388,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -1.189,
+              "foot_gap_cm": 0.4033,
+              "slip_cm": 0.4427,
+              "step_cm": 0.1313,
+              "edge_p01": 0.51,
+              "edge_p99": 1.989,
+              "angle_deg": 12.5651,
+              "speed_deg_s": 1084.6503,
+              "join_deg": 10.7787
+            },
+            "patch": {
+              "vertices": 231,
+              "mean_by_bone": {
+                "pelvis": 0.155505,
+                "waist": 0.013513,
+                "hipR": 0.142161,
+                "kneeR": 0.263373,
+                "hipL": 0.117681,
+                "kneeL": 0.307767
+              }
+            },
+            "drift_cm": {
+              "walk": 17.6158,
+              "run": 27.2103,
+              "sprint": 32.6755,
+              "reverse": 19.9772,
+              "left": 21.3338,
+              "right": 20.8201,
+              "crouch": 26.0925,
+              "crouch_walk": 30.1995
+            }
+          },
+          "after_projection": {
+            "frames": 388,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -1.189,
+              "foot_gap_cm": 0.4033,
+              "slip_cm": 0.4427,
+              "step_cm": 0.1313,
+              "edge_p01": 0.51,
+              "edge_p99": 1.971,
+              "angle_deg": 12.5651,
+              "speed_deg_s": 1084.6503,
+              "join_deg": 10.7787
+            },
+            "patch": {
+              "vertices": 231,
+              "mean_by_bone": {
+                "pelvis": 0.200662,
+                "waist": 0.013547,
+                "hipR": 0.14486,
+                "kneeR": 0.230439,
+                "hipL": 0.112096,
+                "kneeL": 0.298396
+              }
+            },
+            "drift_cm": {
+              "walk": 17.6158,
+              "run": 27.2103,
+              "sprint": 32.6755,
+              "reverse": 19.9772,
+              "left": 21.2072,
+              "right": 20.8201,
+              "crouch": 26.0925,
+              "crouch_walk": 30.1995
+            }
+          }
+        }
+      },
+      "after": {
+        "design": {
+          "before_projection": {
+            "frames": 464,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -0.0,
+              "foot_gap_cm": 0.0,
+              "slip_cm": 0.0,
+              "step_cm": 0.0,
+              "edge_p01": 0.629,
+              "edge_p99": 1.744,
+              "angle_deg": 11.7705,
+              "speed_deg_s": 1068.3082,
+              "join_deg": 10.5696
+            },
+            "patch": {
+              "vertices": 231,
+              "mean_by_bone": {
+                "pelvis": 0.810491,
+                "waist": 0.188235,
+                "kneeR": 0.000373,
+                "kneeL": 0.0009
+              }
+            },
+            "drift_cm": {
+              "walk": 0.4457,
+              "run": 0.6234,
+              "sprint": 0.5639,
+              "reverse": 0.6355,
+              "left": 0.6625,
+              "right": 0.6625,
+              "crouch": 0.6195,
+              "crouch_walk": 0.7228
+            }
+          },
+          "after_projection": {
+            "frames": 464,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -0.0,
+              "foot_gap_cm": 0.0,
+              "slip_cm": 0.0,
+              "step_cm": 0.0,
+              "edge_p01": 0.627,
+              "edge_p99": 1.768,
+              "angle_deg": 11.7705,
+              "speed_deg_s": 1068.3082,
+              "join_deg": 10.5696
+            },
+            "patch": {
+              "vertices": 231,
+              "mean_by_bone": {
+                "pelvis": 0.810491,
+                "waist": 0.188235,
+                "kneeR": 0.000373,
+                "kneeL": 0.0009
+              }
+            },
+            "drift_cm": {
+              "walk": 0.4457,
+              "run": 0.6234,
+              "sprint": 0.5639,
+              "reverse": 0.6355,
+              "left": 0.6625,
+              "right": 0.6625,
+              "crouch": 0.6195,
+              "crouch_walk": 0.7228
+            }
+          }
+        },
+        "shifted": {
+          "before_projection": {
+            "frames": 388,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -0.0,
+              "foot_gap_cm": 0.0,
+              "slip_cm": 0.0,
+              "step_cm": 0.0014,
+              "edge_p01": 0.641,
+              "edge_p99": 1.669,
+              "angle_deg": 12.6097,
+              "speed_deg_s": 1088.4973,
+              "join_deg": 10.3403
+            },
+            "patch": {
+              "vertices": 231,
+              "mean_by_bone": {
+                "pelvis": 0.810491,
+                "waist": 0.188235,
+                "kneeR": 0.000373,
+                "kneeL": 0.0009
+              }
+            },
+            "drift_cm": {
+              "walk": 0.3879,
+              "run": 0.6535,
+              "sprint": 0.5924,
+              "reverse": 0.5531,
+              "left": 0.6267,
+              "right": 0.6267,
+              "crouch": 0.5945,
+              "crouch_walk": 0.8107
+            }
+          },
+          "after_projection": {
+            "frames": 388,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -0.0,
+              "foot_gap_cm": 0.0,
+              "slip_cm": 0.0,
+              "step_cm": 0.0014,
+              "edge_p01": 0.639,
+              "edge_p99": 1.691,
+              "angle_deg": 12.6097,
+              "speed_deg_s": 1088.4973,
+              "join_deg": 10.3403
+            },
+            "patch": {
+              "vertices": 231,
+              "mean_by_bone": {
+                "pelvis": 0.810491,
+                "waist": 0.188235,
+                "kneeR": 0.000373,
+                "kneeL": 0.0009
+              }
+            },
+            "drift_cm": {
+              "walk": 0.3879,
+              "run": 0.6535,
+              "sprint": 0.5924,
+              "reverse": 0.5531,
+              "left": 0.6267,
+              "right": 0.6267,
+              "crouch": 0.5945,
+              "crouch_walk": 0.8107
+            }
+          }
+        }
+      }
+    },
+    {
+      "before": {
+        "design": {
+          "before_projection": {
+            "frames": 464,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -2.0925,
+              "foot_gap_cm": 0.3446,
+              "slip_cm": 0.309,
+              "step_cm": 0.1171,
+              "edge_p01": 0.567,
+              "edge_p99": 2.172,
+              "angle_deg": 11.7059,
+              "speed_deg_s": 1062.449,
+              "join_deg": 10.5031
+            },
+            "patch": {
+              "vertices": 176,
+              "mean_by_bone": {
+                "pelvis": 0.071123,
+                "waist": 0.014951,
+                "hipR": 0.054902,
+                "kneeR": 0.381952,
+                "toeR": 0.008913,
+                "hipL": 0.065174,
+                "kneeL": 0.398507,
+                "toeL": 0.004479
+              }
+            },
+            "drift_cm": {
+              "walk": 21.1216,
+              "run": 36.8214,
+              "sprint": 42.9618,
+              "reverse": 25.7506,
+              "left": 24.9054,
+              "right": 24.662,
+              "crouch": 30.6467,
+              "crouch_walk": 37.7748
+            }
+          },
+          "after_projection": {
+            "frames": 464,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -2.0925,
+              "foot_gap_cm": 0.3446,
+              "slip_cm": 0.309,
+              "step_cm": 0.1171,
+              "edge_p01": 0.566,
+              "edge_p99": 2.069,
+              "angle_deg": 11.7059,
+              "speed_deg_s": 1062.449,
+              "join_deg": 10.5031
+            },
+            "patch": {
+              "vertices": 176,
+              "mean_by_bone": {
+                "pelvis": 0.078855,
+                "waist": 0.014951,
+                "hipR": 0.056127,
+                "kneeR": 0.376181,
+                "toeR": 0.009759,
+                "hipL": 0.070789,
+                "kneeL": 0.38574,
+                "toeL": 0.007598
+              }
+            },
+            "drift_cm": {
+              "walk": 20.9968,
+              "run": 36.8214,
+              "sprint": 42.9618,
+              "reverse": 25.7506,
+              "left": 24.9054,
+              "right": 22.8094,
+              "crouch": 30.6467,
+              "crouch_walk": 37.7748
+            }
+          }
+        },
+        "shifted": {
+          "before_projection": {
+            "frames": 388,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -2.9069,
+              "foot_gap_cm": 0.4663,
+              "slip_cm": 0.4621,
+              "step_cm": 0.2099,
+              "edge_p01": 0.578,
+              "edge_p99": 2.062,
+              "angle_deg": 12.5362,
+              "speed_deg_s": 1082.157,
+              "join_deg": 10.757
+            },
+            "patch": {
+              "vertices": 176,
+              "mean_by_bone": {
+                "pelvis": 0.071123,
+                "waist": 0.014951,
+                "hipR": 0.054902,
+                "kneeR": 0.381952,
+                "toeR": 0.008913,
+                "hipL": 0.065174,
+                "kneeL": 0.398507,
+                "toeL": 0.004479
+              }
+            },
+            "drift_cm": {
+              "walk": 19.6025,
+              "run": 32.495,
+              "sprint": 38.7418,
+              "reverse": 23.2633,
+              "left": 24.1054,
+              "right": 23.3849,
+              "crouch": 29.0726,
+              "crouch_walk": 32.7825
+            }
+          },
+          "after_projection": {
+            "frames": 388,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -2.9069,
+              "foot_gap_cm": 0.4663,
+              "slip_cm": 0.4621,
+              "step_cm": 0.2099,
+              "edge_p01": 0.574,
+              "edge_p99": 1.984,
+              "angle_deg": 12.5362,
+              "speed_deg_s": 1082.157,
+              "join_deg": 10.757
+            },
+            "patch": {
+              "vertices": 176,
+              "mean_by_bone": {
+                "pelvis": 0.077451,
+                "waist": 0.014951,
+                "hipR": 0.05586,
+                "kneeR": 0.376738,
+                "toeR": 0.010963,
+                "hipL": 0.070432,
+                "kneeL": 0.385918,
+                "toeL": 0.007687
+              }
+            },
+            "drift_cm": {
+              "walk": 19.6025,
+              "run": 32.495,
+              "sprint": 38.7418,
+              "reverse": 23.2633,
+              "left": 24.1054,
+              "right": 22.0307,
+              "crouch": 29.0726,
+              "crouch_walk": 32.7825
+            }
+          }
+        }
+      },
+      "after": {
+        "design": {
+          "before_projection": {
+            "frames": 464,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -0.0,
+              "foot_gap_cm": 0.0,
+              "slip_cm": 0.0,
+              "step_cm": 0.0,
+              "edge_p01": 0.65,
+              "edge_p99": 1.718,
+              "angle_deg": 11.6965,
+              "speed_deg_s": 1061.5916,
+              "join_deg": 10.4303
+            },
+            "patch": {
+              "vertices": 176,
+              "mean_by_bone": {
+                "pelvis": 0.810918,
+                "waist": 0.188213,
+                "kneeR": 0.000423,
+                "kneeL": 0.000446
+              }
+            },
+            "drift_cm": {
+              "walk": 0.4531,
+              "run": 0.6059,
+              "sprint": 0.7041,
+              "reverse": 0.6028,
+              "left": 0.7731,
+              "right": 0.8176,
+              "crouch": 0.6182,
+              "crouch_walk": 0.6956
+            }
+          },
+          "after_projection": {
+            "frames": 464,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -0.0,
+              "foot_gap_cm": 0.0,
+              "slip_cm": 0.0,
+              "step_cm": 0.0,
+              "edge_p01": 0.652,
+              "edge_p99": 1.718,
+              "angle_deg": 11.6965,
+              "speed_deg_s": 1061.5916,
+              "join_deg": 10.4303
+            },
+            "patch": {
+              "vertices": 176,
+              "mean_by_bone": {
+                "pelvis": 0.810918,
+                "waist": 0.188213,
+                "kneeR": 0.000423,
+                "kneeL": 0.000446
+              }
+            },
+            "drift_cm": {
+              "walk": 0.4531,
+              "run": 0.6059,
+              "sprint": 0.7041,
+              "reverse": 0.6028,
+              "left": 0.7731,
+              "right": 0.8176,
+              "crouch": 0.6182,
+              "crouch_walk": 0.6956
+            }
+          }
+        },
+        "shifted": {
+          "before_projection": {
+            "frames": 388,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -0.0,
+              "foot_gap_cm": 0.0,
+              "slip_cm": 0.0,
+              "step_cm": 0.0014,
+              "edge_p01": 0.672,
+              "edge_p99": 1.624,
+              "angle_deg": 12.5859,
+              "speed_deg_s": 1086.4426,
+              "join_deg": 10.2772
+            },
+            "patch": {
+              "vertices": 176,
+              "mean_by_bone": {
+                "pelvis": 0.810918,
+                "waist": 0.188213,
+                "kneeR": 0.000423,
+                "kneeL": 0.000446
+              }
+            },
+            "drift_cm": {
+              "walk": 0.4135,
+              "run": 0.6712,
+              "sprint": 0.7415,
+              "reverse": 0.5685,
+              "left": 0.8274,
+              "right": 0.7693,
+              "crouch": 0.5942,
+              "crouch_walk": 0.7869
+            }
+          },
+          "after_projection": {
+            "frames": 388,
+            "tracks": 8,
+            "outside": 0,
+            "worst": {
+              "floor_cm": -0.0,
+              "foot_gap_cm": 0.0,
+              "slip_cm": 0.0,
+              "step_cm": 0.0014,
+              "edge_p01": 0.675,
+              "edge_p99": 1.614,
+              "angle_deg": 12.5859,
+              "speed_deg_s": 1086.4426,
+              "join_deg": 10.2772
+            },
+            "patch": {
+              "vertices": 176,
+              "mean_by_bone": {
+                "pelvis": 0.810918,
+                "waist": 0.188213,
+                "kneeR": 0.000423,
+                "kneeL": 0.000446
+              }
+            },
+            "drift_cm": {
+              "walk": 0.4135,
+              "run": 0.6712,
+              "sprint": 0.7415,
+              "reverse": 0.5685,
+              "left": 0.8274,
+              "right": 0.7693,
+              "crouch": 0.5942,
+              "crouch_walk": 0.7869
+            }
+          }
+        }
+      }
+    }
+  ]
+}
