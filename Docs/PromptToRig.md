@@ -20,6 +20,16 @@ The free worker makes concept images locally. We score the actual cutout before 
 
 The same principle applies to 3D. A thin web of geometry between a crawler's feet can come from a painted shadow. [The floor test](../Tools/Forge/pad_sheet.py) looks for distinct supports before trimming a sheet. If the evidence could describe a real base, we leave it alone.
 
+### A better rig can still be the wrong character
+
+Imagine two sketches for the same prompt. One shows a folded cloth with little arms and feet. In the second, the cloth drapes over a hovering figure. Both can match the description. If a repair discards the first sketch and starts with the words alone, the player can get a completely different character. Comparing the finished mesh only with the last drawing would miss the switch.
+
+We now separate three kinds of repair. If the motion is wrong, keep the mesh and rework the motion. If the fit is wrong, try binding the same mesh again. If a fresh drawing is necessary, show the artist the original design. An uploaded reference takes priority.
+
+For an eligible free retry, [the worker](../Server/worker/poller.py) checks the original thumbnail against the same request. [The artist](../Tools/Forge/artist.py) sees it when choosing the skeleton, describing the pose and drawing the first views. If neither of the first two views has a usable silhouette, the next seed can try a different pose without the image constraint. We still compare the candidates with the original, looking for the same face, markings, clothing, proportions and limbs. This costs no extra video clips.
+
+There are two separate questions to check after this change. Did the rig pass? Would the player recognize the character? [The tests](../Tools/Forge/test_artist_flow.py) establish which inputs the artist gets. They cannot establish likeness by themselves.
+
 ### What if the first answer ends mid-sentence?
 
 One request failed twice before the artist could draw anything. We replayed just the anatomy decision on a CPU. The model wrote 1,016 characters, hit the 232-token limit and stopped with an open JSON object. Retrying the same deterministic call gave us the same failure.
@@ -272,6 +282,16 @@ If a good recording fails clearance, we can reuse the timing and test a differen
 - Those three rigs had simple hands. A separate [articulated hand test](../Tools/Forge/test_hammer_solo.py) checks 30 finger joints and four sleeve joints across 122 samples. It also moves the shaft out of reach and verifies rejection.
 
 That is a replay study and a synthetic export test. They do not give us a success rate for new prompts.
+
+### Check what the palm controls before filming
+
+The widest part of a character can be a wing. A fitter that treats that outline as arm reach can place an elbow at the hand and a palm in empty space. Enough feathers follow the palm to pass a test that only counts weighted vertices. Another camera take then records the same mistake.
+
+[The arm fitter](../Tools/Forge/wing_arms.py) joins duplicate points along UV seams and cuts the mesh just outside each shoulder. It looks for a narrow forward branch on each side and a broader layer behind it that extends beyond the fingertips. A second plausible arm, unmatched sides or explicit landmarks leave the original assignment in place. The fitter follows the surface from the forearm back to the shoulder so a nearby feather cannot pull a hand along with it. When a robe hides two disconnected legs, it measures the knees from the parts that touch the floor.
+
+On one test, the nearest vertices controlled mainly by the palm were 14.2 cm and 12.8 cm from their pivots. After refitting the same sculpt those distances fell to **1.6 cm and 1.4 cm**. Both palms now moved the fingers. All nine strikes in five archived camera takes passed the pre-export collision and hold checks on the refit. This replay isolates the cause. The original film still depicts the incorrect rig, so a delivery run needs fresh cameras and the complete export checks.
+
+For a new rig, record the nearest controlled surface for both wrists and palms in `fitcheck.json`. Inspect both views if the wrist is far from its surface. A deep pivot inside a large glove can be legitimate. [The tests](../Tools/Forge/test_wing_arms.py) include a chest point exactly on the palm pivot to ensure an unrelated surface cannot pass the check.
 
 ### A good swing can still belong to a broken skin
 

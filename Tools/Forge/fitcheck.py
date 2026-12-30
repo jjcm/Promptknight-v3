@@ -71,6 +71,11 @@ def probe(key,where=None,*,phase=0.):
         if pin:
             pincer.check_layout(a)
             (where/'rig.json').write_text(json.dumps(a.meta,indent=2)+'\n')
+    if a.kind=='biped':
+        import wing_arms
+        hands=wing_arms.contact_distances(a.names,a.p,m)
+        expect(wing_arms.supported(hands,a.h,refit='separate_arms' in a.aux),
+               'palm surface reach')
     expect(mass[a.index["head"]]>.015,'head')
     length=np.linalg.norm(a.rel[1:],axis=-1)
     expect(length.min()>.11 and length.max()<.55*a.size.max(),'bone lengths')
@@ -110,6 +115,8 @@ def probe(key,where=None,*,phase=0.):
         expect(secured,'rear mount contact')
         expect(values[3]<12.,'peak stretch')
     report=dict(key=key,kind=a.kind,checks=checks,surface_mass=digest,tests=measures,accepted=all(checks.values()))
+    if a.kind=='biped':
+        report['hand_surface_cm']={k:round(d,3) for k,d in hands.items()}
     if pitched:report['alignment']='wing_frame'
     if 'claws' in a.aux:report['sockets_cm']=pin
     (where/'fitcheck.json').write_text(json.dumps(report,indent=2))

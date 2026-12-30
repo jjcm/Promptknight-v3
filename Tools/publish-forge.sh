@@ -129,6 +129,7 @@ python3 -B Tools/Forge/test_repair_loop.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_longneck.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_centaur.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_shortwing.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_wing_arms.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_stock_reference.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_wing_cover.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_wing_clearance.py

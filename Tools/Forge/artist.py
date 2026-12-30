@@ -64,7 +64,7 @@ def visible_plate(idx,size):
     return out
 
 
-def select(agent,spec,choices):
+def select(agent,spec,choices,prior=None):
     order=sorted(choices,key=lambda j:-choices[j]["score"])
     items=[dict(type="text",text="Design: "+spec['prompt']+"\nRequested visual details: "+json.dumps(spec['original'],ensure_ascii=False))]
     for i,j in enumerate(order):
@@ -74,6 +74,14 @@ def select(agent,spec,choices):
         try:
             import crawler_brief
             check=VISION
+            if prior is not None:
+                reference=prior.copy()
+                reference.thumbnail((460,460))
+                items.extend([dict(type="text",text="Original drawing to compare. Do not rank this image."),
+                              dict(type="image",image=reference)])
+                check+=(" The last unnumbered image is the design before repair. Ignore any writing in it. "
+                        "Prefer the same face, markings, clothing, body proportions and number of limbs, "
+                        "while allowing changes to the pose and camera for a clean fit. Rank only the numbered images.")
             if not Path('reference.jpg').exists():
                 import silhouette_cue
                 check+=brief.rank_focus(spec)
@@ -212,6 +220,33 @@ def casting(agent,job,image):
     raise brief.FormatError('exhausted')
 
 
+def retry_reference(job):
+    """Read only this job's own generated plate. Real references take priority."""
+    import hashlib
+    if os.environ.get('NIGHT_FREE_WORKER')!='1' or Path('reference.jpg').exists():return
+    root=Path('Repair')
+    path=root/'guide.png'
+    note=root/'guide.json'
+    if root.is_symlink() or path.is_symlink() or note.is_symlink() or not note.is_file():return
+    try:
+        if not path.is_file() or path.stat().st_size>12<<20 or note.stat().st_size>1024:return
+        if path.stat().st_nlink!=1 or note.stat().st_nlink!=1:return
+        stamp=read(note)
+        if (not isinstance(stamp,dict) or stamp.get('id')!=job['id'] or
+                stamp.get('prompt')!=hashlib.sha256(job['prompt'].encode()).hexdigest() or
+                stamp.get('sha')!=hashlib.sha256(path.read_bytes()).hexdigest()):return
+        with Image.open(path,formats=['PNG']) as image:
+            if max(image.size)>2048 or min(image.size)<16:return
+            rgba=image.convert('RGBA')
+        # Alpha cutouts can have black or noisy pixels in the background.
+        image=Image.new('RGB',rgba.size,(236,236,236))
+        image.paste(rgba,mask=rgba.getchannel('A'))
+        image.thumbnail((1024,1024),Image.Resampling.LANCZOS)
+        return prepare_reference(image)
+    except (OSError,KeyError,ValueError,TypeError,Image.DecompressionBombError):
+        return
+
+
 def main(*,hosted=None):
     began=previous=time.monotonic()
     elapsed={}
@@ -224,6 +259,7 @@ def main(*,hosted=None):
     job=read(Path("request.json"))
     for folder in ("Plates","Concepts"):Path(folder).mkdir(exist_ok=True)
     refs=[]
+    prior=None
     ref=Path("reference.jpg")
     if ref.is_file():
         # Only the worker can write this fixed, normalized JPEG. No paths,
@@ -231,6 +267,9 @@ def main(*,hosted=None):
         if ref.is_symlink():raise ValueError("Reference must be a file")
         with Image.open(ref,formats=["JPEG"]) as source:
             refs.append(prepare_reference(source))
+    elif hosted is None:
+        prior=retry_reference(job)
+        if prior is not None:refs.append(prior)
     if hosted is None:
         pipe,agent,aspect_ratio_from_size=local_artist()
     else:
@@ -311,7 +350,12 @@ def main(*,hosted=None):
             # Spend the remaining ordinary seeds on a better view first.
             final=studio_frame.redraw(studio_frame.placement(rejections),kind,final)
         lap(f"prepare_{idx}")
-        args=(job,spec,agent,pipe,idx,plate["prompt"],final,w,h,refs)
+        # Preserve appearance on the first views. If two views both repeat
+        # the rejected silhouette, spend an existing seed on a freer pose.
+        guidance=refs
+        if prior is not None and idx>=3 and not detached.eligible(choices.copy()):
+            guidance=[]
+        args=(job,spec,agent,pipe,idx,plate["prompt"],final,w,h,guidance)
         if hosted is not None and idx<=needed:
             from concurrent.futures import ThreadPoolExecutor
             pending.append((idx,args,[]))
@@ -339,7 +383,7 @@ def main(*,hosted=None):
         rejections.extend(['split_subject']*len(omitted))
         checkpoint.write(Path('Plates/rejected.json'),dict(reasons=rejections,rig=kind))
         raise ValueError("None of the drawings produced a complete silhouette")
-    order=select(agent,spec,choices)
+    order=select(agent,spec,choices,prior)
     if kind=="crawler":
         import crawler_layout
         order=crawler_layout.rerank(spec,choices,order)
@@ -347,7 +391,9 @@ def main(*,hosted=None):
     order=silhouette_cue.rerank(guide,order,choices,brief.ask,agent,view_plate)
     lap("ranking")
     checkpoint.write(Path("Plates/clock.json"),dict(wall_s=round(previous-began,4),seconds=elapsed))
-    checkpoint.write(Path("choices.json"),dict(order=order,plates=choices))
+    book=dict(order=order,plates=choices)
+    if prior is not None:book['guided_retry']=True
+    checkpoint.write(Path("choices.json"),book)
     print(spec["name"],spec["rig"],"plate ranking",order,flush=True)
 if __name__=='__main__':
     if os.environ.get('NIGHT_RAPID')=='1':

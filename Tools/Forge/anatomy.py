@@ -166,7 +166,11 @@ class Rig:
         self.zones={}
         self.tint={}
         self.manual=spec.get('landmarks',{})
+        self.arm_plan=None
         getattr(self,spec['rig'])()
+        if spec['rig']=='biped':
+            import wing_arms
+            self.arm_plan=wing_arms.install(self)
         self.bind=np.stack([self.p[n] for n in self.names])
         assert np.isfinite(self.bind).all() and len(self.names)<128
 
@@ -839,6 +843,9 @@ class Rig:
                 band=ramp((z-hip-.035*h)/(.093*h))*ramp((shoulder+.06*h-z)/(.061*h))
                 coverage=ramp((.123*h-abs(y))/(.041*h))*ramp((abs(x-self.p['chest'][0])/h-.014)/.051)
                 anchor(.96*band*coverage,dict(waist=.09,chest=.91))
+        if kind=='biped' and getattr(self,'arm_plan',None) is not None:
+            import wing_arms
+            smooth=wing_arms.bind(self,pos,smooth,A)
         # Four influences per render vertex including duplicated UV boundary points.
         smooth=np.maximum(smooth,1.e-10)
         ind=np.argsort(-smooth,axis=1)[:,:4]

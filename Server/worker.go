@@ -140,7 +140,24 @@ func (s *server) claim(w http.ResponseWriter, r *http.Request, lane string) {
 		internal(w, e)
 		return
 	}
-	ok(w, obj{"job": obj{"id": key, "prompt": prompt, "rig": rig, "reference": ref, "lease": secret, "lane": lane}, "poll": 12, "studio": 1})
+	job := obj{"id": key, "prompt": prompt, "rig": rig, "reference": ref, "lease": secret, "lane": lane}
+	// A reviewed free retry can reuse its first generated thumbnail, even
+	// after the full-size work files expire. Never substitute it for a player
+	// upload or release it to a different job, the paid lane or a new request.
+	if lane == "free" && len(ref) == 0 {
+		var sketch []byte
+		var sha string
+		err := s.db.QueryRowContext(r.Context(), `SELECT i.earlier,i.earlier_sha
+    FROM studio_inputs i JOIN studio_retries h ON i.skin=h.skin
+    JOIN skins k ON k.id=i.skin WHERE i.skin=? AND k.lease=? AND k.state='working'
+    AND k.lane='free' AND k.amount=0 AND k.reference IS NULL
+    AND coalesce(json_extract(h.initial,'$.policy'),0)=0
+    AND length(i.earlier) BETWEEN 32 AND 2097152`, key, hash(secret)).Scan(&sketch, &sha)
+		if err == nil && digest(sketch) == sha {
+			job["retrySketch"] = sketch
+		}
+	}
+	ok(w, obj{"job": job, "poll": 12, "studio": 1})
 }
 func cleanText(v string, n int) string {
 	v = strings.Join(strings.Fields(v), " ")

@@ -85,6 +85,42 @@ def safe_json(p,obj):
 
 def read(p):
     return json.loads(p.read_bytes())
+def carry_drawing(work,job):
+    """Stage a drawing for a fresh free retry without changing the submitted inputs."""
+    receipt=work/'.retry-prepared.json'
+    if (job.get('lane')!='free' or job.get('reference') or (work/'reference.jpg').exists()
+            or work.name!=job['id'] or not receipt.is_file() or receipt.is_symlink()
+            or (work/'state.json').exists() or (work/'spec.json').exists()):return
+    tag=retention.read(receipt)
+    if not isinstance(tag,dict) or tag.get('motion') or tag.get('plate') or tag.get('sculpt') is not None:return
+    key=job['id']
+    fingerprint=hashlib.sha256(job['prompt'].encode()).hexdigest()
+    ticket=tag.get('ticket',{})
+    if type(ticket)!=dict or ticket.get('id')!=key or ticket.get('prompt')!=fingerprint:return
+    old=work/'Repair'/'Previous'/key
+    retention.folder(old)
+    if (old/'declined.json').exists() or retention.read(old/'request.json')!=dict(id=key,rig='auto',prompt=job['prompt']):return
+    info=retention.read(old/'state.json')
+    if not isinstance(info,dict):return
+    if (info.get('stage')!='failed' or info.get('policy_declined') or
+        info.get('failure') in ('safety','moderation','policy') or
+        retention.read(old/retention.RECEIPT)!=dict(version=1,key=key,stage='failed',
+            generated_ns=(old/'state.json').stat().st_mtime_ns)):return
+    # The server snapshot is the first drawing, even on a second retry.
+    # A legacy failure may only have a full-size drawing left on this worker.
+    raw=job.get('retrySketch')
+    if raw and len(raw)>3<<20:return
+    data=base64.b64decode(raw,validate=True) if raw else selected_sketch(old,info)
+    if not data or not (32<=len(data)<=12<<20 and data.startswith(b'\x89PNG\r\n\x1a\n')):return
+    folder=work/'Repair'
+    for name in ('guide.png','guide.json'):
+        target=folder/name
+        if target.is_symlink() or target.with_name(name+'.pending').is_symlink():return
+    atomic(folder/'guide.png',data)
+    safe_json(folder/'guide.json',dict(id=key,prompt=fingerprint,sha=hashlib.sha256(data).hexdigest(),
+             source='thumbnail' if raw else 'retained'))
+
+
 def config(lane):
     file=SETTINGS/(lane+".json")
     if file.is_symlink() or file.stat().st_mode&0o077:raise RuntimeError("Check private worker settings")
@@ -185,6 +221,9 @@ class Worker:
                 if photo.exists() and photo.read_bytes()!=data:raise ValueError("Changed reference")
                 if not photo.exists():atomic(photo,data)
             if not note.exists():safe_json(note,params)
+            try:carry_drawing(work,job)
+            except (OSError,ValueError,KeyError,TypeError,RuntimeError):
+                print("Previous drawing unavailable",flush=True)
         state=work/"state.json"
         if not self.stopping.is_set() and (not state.exists() or read(state)["stage"] not in ("ready","failed","canceled")):
             self.start(work,entry)

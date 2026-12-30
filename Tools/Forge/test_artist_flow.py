@@ -62,6 +62,54 @@ class Study(unittest.TestCase):
         self.enterContext(patch.object(artist.brief, 'choose', side_effect=cast))
         self.rank = self.enterContext(patch.object(artist.brief, 'ask', return_value={'order': [1,2,3]}))
 
+    def guide(self):
+        import hashlib
+        self.enterContext(patch.dict(os.environ,dict(NIGHT_FREE_WORKER='1')))
+        art=subject().convert('RGBA')
+        art.putpixel((0,0),(0,0,0,0))
+        Path('Repair').mkdir()
+        path=Path('Repair/guide.png')
+        art.save(path)
+        data=dict(id=self.request['id'],prompt=hashlib.sha256(self.request['prompt'].encode()).hexdigest(),
+                  sha=hashlib.sha256(path.read_bytes()).hexdigest())
+        path.with_suffix('.json').write_text(json.dumps(data))
+        return path
+
+    def test_retry_uses_drawing_for_anatomy_render_and_comparison(self):
+        self.guide()
+        self.pipe.side_effect=[[subject()]]*3
+        artist.main()
+        self.assertIsNotNone(self.image)
+        self.assertTrue(read('choices.json')['guided_retry'])
+        self.assertTrue(all(x.kwargs['reference_images'][0]==[self.image] for x in self.pipe.call_args_list))
+        self.assertEqual(self.agent.expand.call_args.kwargs['reference_images'],[self.image])
+        self.assertEqual(len([x for x in self.rank.call_args.args[2] if x['type']=='image']),4)
+        self.assertEqual(self.pipe.call_count,3)
+        self.assertFalse(Path('reference.jpg').exists())
+
+    def test_broken_pose_can_relax_one_seed_without_more_pictures(self):
+        self.guide()
+        self.pipe.side_effect=[[subject(True)], [subject(True)], [subject()]]
+        artist.main()
+        self.assertIsNotNone(self.image)
+        self.assertEqual([len(x.kwargs['reference_images'][0]) for x in self.pipe.call_args_list],[1,1,0])
+        self.assertEqual(read('choices.json')['order'],[3])
+
+    def test_guide_cannot_override_upload_or_cross_requests(self):
+        path=self.guide()
+        self.assertIsNone(artist.retry_reference(dict(self.request,prompt="Other")))
+        self.assertIsNone(artist.retry_reference(dict(self.request,id='other')))
+        with patch.dict(os.environ,dict(NIGHT_FREE_WORKER="0")):
+            self.assertIsNone(artist.retry_reference(self.request))
+        Image.new('RGB',(320,320),'white').save('reference.jpg')
+        self.assertIsNone(artist.retry_reference(self.request))
+        Path('reference.jpg').unlink()
+        path.write_bytes(path.read_bytes()+b'changed')
+        self.assertIsNone(artist.retry_reference(self.request))
+        path.unlink()
+        path.symlink_to('guide.json')
+        self.assertIsNone(artist.retry_reference(self.request))
+
     def test_choose_whole_and_reuse_complete_sketches(self):
         artist.main()
         self.assertIsNone(self.image)

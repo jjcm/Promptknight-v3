@@ -131,6 +131,23 @@ class TestWorker(unittest.TestCase):
         self.assertFalse(self.stage.exists())
         self.assertTrue(work.is_dir())
 
+    def test_prepared_retry_hands_the_first_sketch_to_a_fresh_worker(self):
+        import base64,hashlib,poller
+        drawing=b'\x89PNG\r\n\x1a\n'+b'first synthetic sketch for the current ticket'
+        self.assertTrue(self.attempt()['prepared'])
+        job=dict(id=KEY,lane='free',prompt=PROMPT,reference='',retrySketch=base64.b64encode(drawing).decode())
+        poller.carry_drawing(self.work,job)
+        repair=self.work/'Repair'
+        self.assertEqual((repair/'guide.png').read_bytes(),drawing)
+        self.assertEqual(keep.read(repair/'guide.json'),dict(id=KEY,prompt=retry.digest(PROMPT),
+                         sha=hashlib.sha256(drawing).hexdigest(),source='thumbnail'))
+        self.assertFalse((self.work/'reference.jpg').exists())
+        self.assertEqual(keep.read(self.work/'request.json'),dict(id=KEY,rig='auto',prompt=PROMPT))
+        self.assertEqual(keep.sweep(self.root,self.settings)['trimmed'],0)
+        keep.write(self.work/'state.json',dict(stage='sketch'))
+        poller.carry_drawing(self.work,dict(job,retrySketch=base64.b64encode(drawing+b'new').decode()))
+        self.assertEqual((repair/'guide.png').read_bytes(),drawing)
+
     def test_recovery_survives_real_retention_cycle(self):
         import hashlib,os
         work=self.work

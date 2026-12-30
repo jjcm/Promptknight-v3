@@ -57,12 +57,13 @@ def redraw(P,job,profile):
 def alternate_book(P,job,profile):
     work=Path('Repair')/profile
     work.mkdir(parents=True,exist_ok=True,mode=0o700)
-    for part in ('request.json','spec.json','reference.jpg'):
+    for part in ('request.json','spec.json','reference.jpg','Repair/guide.png','Repair/guide.json'):
         source=Path(part)
         copy=work/part
         if not source.exists():
-            if copy.exists() or part!='reference.jpg':raise ValueError('Missing repair input')
+            if copy.exists() or part in ('request.json','spec.json'):raise ValueError('Missing repair input')
             continue
+        if source.is_symlink() or source.parent.is_symlink() or copy.is_symlink():raise ValueError('Invalid repair input')
         if not copy.exists():P.copy(source,copy)
         if P.sha(source)!=P.sha(copy):raise ValueError('Different repair input')
     if not (work/'choices.json').is_file():

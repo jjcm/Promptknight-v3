@@ -73,7 +73,7 @@ def signature(job):
     h.update(json.dumps(job.request,sort_keys=True,ensure_ascii=False).encode("utf8"))
     for item in (Path("spec.json"),Path("binding.json"),job.bind/"rig.json",Path("session.list")):
         h.update(hashlib.sha256(item.read_bytes()).digest())
-    for optional in (Path("tracking.json"),Path("reference.jpg")):
+    for optional in (Path("tracking.json"),Path("reference.jpg"),Path("Repair/guide.png"),Path("Repair/guide.json")):
         if optional.is_file():h.update(hashlib.sha256(optional.read_bytes()).digest())
     # Recut reads these immutable observations. An interrupted fit must
     # re-enter the per-take solver, even when the camera list is unchanged.

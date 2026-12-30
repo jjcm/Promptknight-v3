@@ -92,6 +92,46 @@ class CancelTest(unittest.TestCase):
         img.symlink_to(work/'preview.png')
         self.assertIsNone(poller.selected_sketch(work,ready))
 
+    def test_previous_sketch_stays_with_its_own_free_retry(self):
+        command=dict(self.message,reference=None)
+        work=self.root/'jobs'/self.key
+        prior=work/'Repair/Previous'/self.key
+        (prior/'Concepts').mkdir(parents=True)
+        raw=b"\x89PNG\r\n\x1a\n"+b"guide"*20
+        (prior/'Concepts/1.png').write_bytes(raw)
+        poller.safe_json(prior/'request.json',dict(prompt=command['prompt'],id=self.key,rig='auto'))
+        poller.safe_json(prior/'state.json',dict(stage='failed'))
+        poller.safe_json(prior/'.settled.json',dict(stage='failed',version=1,key=self.key,
+            generated_ns=(prior/'state.json').stat().st_mtime_ns))
+        stamp=work/'.retry-prepared.json'
+        tag=dict(ticket=dict(id=self.key,prompt=poller.hashlib.sha256(command["prompt"].encode()).hexdigest()))
+        guide=work/'Repair/guide.png'
+        poller.carry_drawing(work,command)
+        self.assertFalse(guide.exists())
+        for flag in (dict(sculpt=0),dict(motion=True),dict(plate=True)):
+            poller.safe_json(stamp,dict(tag,**flag))
+            poller.carry_drawing(work,command)
+            self.assertFalse(guide.exists())
+        poller.safe_json(stamp,tag)
+        for overrides in (dict(lane='rapid'),dict(prompt='Other'),dict(reference='something'),dict(id='other')):
+            poller.carry_drawing(work,dict(command,**overrides))
+            self.assertFalse(guide.exists())
+        (prior/'declined.json').touch()
+        poller.carry_drawing(work,command)
+        self.assertFalse(guide.exists())
+        (prior/'declined.json').unlink()
+        poller.carry_drawing(work,command)
+        self.assertEqual(guide.read_bytes(),raw)
+        (prior/'Concepts/1.png').unlink()
+        packet=dict(command,retrySketch=base64.b64encode(raw+b'first').decode())
+        poller.carry_drawing(work,packet)
+        self.assertEqual(guide.read_bytes(),raw+b'first')
+        self.assertEqual(poller.read(guide.with_suffix('.json'))['source'],'thumbnail')
+        (work/'state.json').touch()
+        poller.carry_drawing(work,dict(command,retrySketch=base64.b64encode(raw).decode()))
+        self.assertEqual(guide.read_bytes(),raw+b'first')
+        self.assertFalse((work/'reference.jpg').exists())
+
     def test_only_this_job(self):
         self.w.http.request.return_value=self.response
         with self.assertRaises(poller.Canceled):
