@@ -1,6 +1,7 @@
 """Run the offline story on a local Chrome, including software-rendering fallback."""
 import argparse
 import io
+import time
 from PIL import Image, ImageChops
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -8,6 +9,9 @@ from playwright.sync_api import sync_playwright
 parser=argparse.ArgumentParser()
 parser.add_argument('--output',default='Saved/QA/Journal/preview')
 parser.add_argument('--quick',action='store_true')
+parser.add_argument('--url',help='Check the hosted version of the same page')
+parser.add_argument('--cover',action='store_true',help='Capture the 1200 by 630 sharing preview')
+
 options=parser.parse_args()
 entry=Path('Proof/FromPrompt.html').resolve()
 out=Path(options.output)
@@ -23,12 +27,31 @@ def compare_frames(a,b):
     assert sum(changed[10:])>sum(changed)*.01, 'Unexpectedly static surface'
 
 
+def until(page, condition, timeout=12000):
+    # wait_for_function installs an in-page evaluator that the live site's
+    # content policy rejects. Poll from the test process instead.
+    deadline=time.monotonic()+timeout/1000
+    while not page.evaluate(condition):
+        if time.monotonic()>deadline:
+            raise AssertionError('Timed out waiting for '+condition)
+        page.wait_for_timeout(60)
+
+
 def session(browser,full=True,no_msaa=False):
     p=browser.new_page(viewport=dict(width=1460,height=942),reduced_motion='reduce')
     errors=[]
     p.on('pageerror',lambda err:errors.append(str(err)))
     p.on('console',lambda msg:print(msg.type,msg.text[:168]) if msg.type in ('error','warning') else None)
-    p.on('request',lambda req:errors.append('external dependency') if req.url.startswith(('http:','https:')) else None)
+    from urllib.parse import urlsplit
+    url=options.url or entry.as_uri()
+    def sent(req):
+        remote=urlsplit(req.url)
+        origin=urlsplit(url)
+        if remote.scheme in ('http','https') and (remote.scheme,remote.netloc)!=(origin.scheme,origin.netloc):
+            errors.append('external dependency')
+    p.on('request',sent)
+    p.on('response',lambda res:errors.append(res.status) if res.status>=400 else None)
+    p.add_init_script("window.policy=[];document.addEventListener('securitypolicyviolation',e=>policy.push(e.violatedDirective))")
     if no_msaa:
         p.add_init_script("""{
           const get = HTMLCanvasElement.prototype.getContext
@@ -37,9 +60,9 @@ def session(browser,full=True,no_msaa=False):
             return get.call(this,type,options)
           }
         }""")
-    p.goto(entry.as_uri(),wait_until='load')
+    p.goto(url,wait_until='load')
     p.evaluate('document.fonts.ready')
-    p.wait_for_function("['porter','manta'].every(i=>document.getElementById(i).dataset.state)",timeout=25000)
+    until(p,"['porter','manta'].every(i=>document.getElementById(i).dataset.state)",timeout=25000)
     status=p.evaluate("['porter','manta'].map(i=>document.getElementById(i).dataset.state)")
     assert not errors,errors
     print(status)
@@ -55,6 +78,25 @@ def session(browser,full=True,no_msaa=False):
         assert p.evaluate("[...document.querySelectorAll('.figure')].every(c=>!c.getContext('webgl2').getContextAttributes().antialias)")
         print('Both figures rendered without multisampling.')
         return
+    if options.cover and not options.url:
+        # Render the article itself, framed for an unfurled link.
+        cover=p.add_style_tag(content="""
+          header.shell{position:absolute;left:72px;top:86px;z-index:1;border:none;width:auto}
+          .hero>.grid:first-child{display:block;width:100%;height:650px}
+          .hero .viewer{position:absolute;top:12px;right:6px;width:668px}
+          .hero .stage{height:559px}
+          .hero .intro{position:absolute;top:208px;left:72px;max-width:530px;z-index:1}
+          h1{font-size:101px;margin:0 0 38px -10px}
+          .hero .lead{font-size:21px;max-width:490px}
+          .hero .stage~*,.hero .heading,.hero .reset,.hero .drag,.hero .jump,header nav,
+          .hero blockquote,.hero .eyebrow,header .download{display:none}
+        """)
+        p.set_viewport_size(dict(width=1200,height=630))
+        p.wait_for_timeout(400)
+        p.screenshot(path=out/'share.png')
+        cover.evaluate('element=>element.remove()')
+        p.set_viewport_size(dict(width=1460,height=942))
+        p.wait_for_timeout(260)
     p.screenshot(path=out/'start.png')
     for w,h in ((1460,942),(920,850),(819,943),(430,884),(390,844),(355,760),(320,712)):
         p.set_viewport_size(dict(width=w,height=h))
@@ -71,7 +113,7 @@ def session(browser,full=True,no_msaa=False):
         print('checked',w)
     p.set_viewport_size(dict(width=1440,height=940))
     p.get_by_role('button',name='Inspect first fit').click()
-    p.wait_for_function("document.querySelector('#porter .frame').textContent.startsWith('019')")
+    until(p,"document.querySelector('#porter .frame').textContent.startsWith('019')")
     assert '23 joints' in p.locator('#porter .count').inner_text().lower()
     p.locator('#porter .viewer').screenshot(path=out/'stress.png')
     before=p.locator('#porter .figure').screenshot()
@@ -85,17 +127,17 @@ def session(browser,full=True,no_msaa=False):
     p.locator('#manta').scroll_into_view_if_needed()
     start=p.locator('#manta .figure').screenshot()
     p.locator('#manta input').fill('75')
-    p.wait_for_function("Math.abs(document.querySelector('#pair').currentTime-75/24)<.05 && !document.querySelector('#pair').seeking")
+    until(p,"Math.abs(document.querySelector('#pair').currentTime-75/24)<.05 && !document.querySelector('#pair').seeking")
     p.wait_for_timeout(100)
     p.locator('#manta').screenshot(path=out/'manta.png')
     compare_frames(start,p.locator('#manta .figure').screenshot())
     p.locator('#manta .transport').click()
-    p.wait_for_function("document.querySelector('#pair').currentTime>3.3")
+    until(p,"document.querySelector('#pair').currentTime>3.3")
     p.locator('#manta .transport').click()
     assert p.locator('#pair').evaluate('v=>v.paused')
     p.locator('#grip video').scroll_into_view_if_needed()
     p.locator('#grip video').evaluate('v=>v.currentTime=.78')
-    p.wait_for_function("document.querySelector('#grip video').videoWidth>0&&!document.querySelector('#grip video').seeking")
+    until(p,"document.querySelector('#grip video').videoWidth>0&&!document.querySelector('#grip video').seeking")
     if not options.quick:assert (entry.parent.parent/'Skills/prompt-to-rig.zip').is_file()
     assert not errors,errors
     assert p.evaluate("[...document.querySelectorAll('.figure')].every(c=>!c.getContext('webgl2').isContextLost())")
@@ -109,6 +151,7 @@ def session(browser,full=True,no_msaa=False):
         assert p.locator('#porter [data-replay]:visible').count()==0
         assert p.locator('#manta').get_attribute('data-state')=='ready'
     assert not errors,errors
+    assert p.evaluate('window.policy')==[], 'Content policy violation'
     print('Passed two comparisons, GPU heat, joint overlay, synchronized scrubbing and film playback.')
 
 

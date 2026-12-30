@@ -1,6 +1,6 @@
 # How we put a skeleton in a drawing
 
-[Open the interactive comparison](../Proof/FromPrompt.html) · [Download the skill](https://raw.githubusercontent.com/jjcm/Promptknight-v3/main/Skills/prompt-to-rig.zip) · [Watch the hammer test](../Proof/FromPrompt/grip.mp4)
+[Open the interactive comparison](https://promptknight.fun/rigging) · [Offline version](../Proof/FromPrompt.html) · [Download the skill](https://raw.githubusercontent.com/jjcm/Promptknight-v3/main/Skills/prompt-to-rig.zip) · [Watch the hammer test](../Proof/FromPrompt/grip.mp4)
 
 Our red panda looked fine until it took a step. A patch of tail followed its foot. On the worst frame, one edge of the model stretched to 38 times its original length.
 

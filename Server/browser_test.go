@@ -164,3 +164,29 @@ func TestAdminBrowser(t *testing.T) {
 	}
 	t.Log(string(report))
 }
+
+func TestRiggingBrowser(t *testing.T) {
+	if os.Getenv("PK_TEST_BROWSER") != "1" {
+		t.Skip("set PK_TEST_BROWSER=1 with Playwright and Chrome installed")
+	}
+	py := os.Getenv("PK_TEST_PYTHON")
+	if py == "" {
+		py = "python3"
+	}
+	a := testServer(t)
+	a.cfg.Web = filepath.Join(t.TempDir(), "story")
+	if report, err := exec.Command(py, "-IB", "ops/rig_story.py", a.cfg.Web).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, report)
+	}
+	ui := httptest.NewUnstartedServer(a.h)
+	a.cfg.Origin = "http://" + ui.Listener.Addr().String()
+	ui.Start()
+	defer ui.Close()
+	check := exec.Command(py, "-IBu", "Tools/Art/test-rig-story.py", "--url", ui.URL+"/rigging", "--output", "Saved/QA/Journal/served")
+	check.Dir = ".."
+	if report, err := check.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, report)
+	} else {
+		t.Log(string(report))
+	}
+}

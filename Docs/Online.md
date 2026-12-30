@@ -16,6 +16,17 @@ The game opts into skin history with `GET /v1/locker?draw=1&history=1`. The resp
 
 When the service offers a former trial as an opponent, the match reserves its identity. A qualifying elimination can enqueue a second chance. The server checks the reserved opponent, result and ownership before granting a retry. A retry uses the normal trial and win rules. It cannot replace an outstanding custom assignment. As with ordinary results, the match host reports which player made the elimination.
 
+## Public rigging walkthrough
+
+[How skins are made](https://promptknight.fun/rigging) ships in a site or full deployment. The [packager](../Server/ops/rig_story.py) reads the checked-in exhibit, skill ZIP and sample film from the same checkout as the site. It checks the archive and compares the sample movie before bundling it. Keep the full checkout when staging the site. Player jobs and admin reports stay private.
+
+Open [the standalone comparison](../Proof/FromPrompt.html) locally or run the following from the repository root with Chrome and Playwright installed. The browser exercise checks the server's content policy, animation controls, first and repaired meshes, video fallback and downloaded ZIP.
+
+```sh
+cd Server
+PK_TEST_BROWSER=1 PK_TEST_PYTHON="$PWD/../.venv/bin/python" go test -count=1 -run '^TestRiggingBrowser$' .
+```
+
 ## Multiplayer compatibility
 
 Version 0.8.1 uses `wire=8` for the new shared pickups, vehicle impacts and party controls. Update everyone in the party before joining. This version and 0.8.0 (`wire=7`) both support **100 seats** in a match and up to **four people** per party. The matchmaker admits whole parties. Every unclaimed seat becomes a bot at launch. A closed party remains on the same team. A full human match therefore needs no bots. Existing versions retain their original field sizes in separate matchmaking pools. Load and network capacity still depend on the listen host, the relay and each client's connection.

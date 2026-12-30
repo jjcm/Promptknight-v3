@@ -222,6 +222,10 @@ func (s *server) routes() http.Handler {
 	s.deliver(m)
 	s.payment(m)
 	m.HandleFunc("GET /v1/", func(w http.ResponseWriter, r *http.Request) { problem(w, 404, "Unknown request.") })
+	m.HandleFunc("GET /rigging", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFile(w, r, filepath.Join(s.cfg.Web, "rigging.html"))
+	})
 	m.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
 		if p == "/" || p == "/link" || p == "/studio" || p == "/stats" || p == "/login" || p == "/signup" || p == "/checkout" {

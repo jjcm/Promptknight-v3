@@ -51,7 +51,10 @@ def pack(mode,payments=None):
             add(OPS/"promptknight","promptknight")
             add(SERVER/"ops/idle.py","idle.py")
         folder=SERVER/"site"
-        if mode!="service":assert (folder/"index.html").exists()
+        if mode!="service":
+            import rig_story
+            assert (folder/"index.html").exists()
+            rig_story.include(out)
         for path in (folder.rglob("*") if mode!="service" else ()):
             if path.is_dir() or path.name.startswith("."):continue
             assert path.suffix in {".html",".css",".js",".png",".webp",".jpg",".ttf",".txt",".woff2",".svg",".mp4",".ico",".webmanifest"}

@@ -318,6 +318,7 @@
   }
   window.rigScene=scene=>{
     const root=document.getElementById(scene.name)
+    root.dataset.started='1'
     setup(scene,root).catch(error=>{console.warn('Offline playback fallback',error);fail(root)})
   }
   window.rigMissing=id=>fail(document.getElementById(id))

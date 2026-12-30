@@ -15,6 +15,19 @@
     }
     setTimeout(()=>{btn.textContent='Copy'},1800)
   })
+  // Deferred scripts execute in order. A missing model should leave
+  // its own movie available while the other viewer stays interactive.
+  for(const id of ['porter','manta']){
+    const root=document.getElementById(id)
+    if(root.dataset.started)continue
+    if(window.rigMissing)window.rigMissing(id)
+    else{
+      root.dataset.state='fallback'
+      root.querySelector('.alternate').controls=true
+      for(const button of root.querySelectorAll('[data-replay]'))button.hidden=true
+      if(id==='manta')document.getElementById('pair').controls=true
+    }
+  }
   const grip=document.querySelector('.swings video')
   let auto=!matchMedia('(prefers-reduced-motion: reduce)').matches
   if(auto){
