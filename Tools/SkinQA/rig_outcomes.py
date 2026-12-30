@@ -63,27 +63,61 @@ def legacy(row):
     elif label=='Sabin stopped during concept. Job saved for inspection.':row['failed_step']='concept'
 
 
-def rows(root,ignored):
+def history(folder):
+    """A later operator retry cannot improve the original delivery cohort."""
+    keep=folder/'.first-outcome.json'
+    if not os.path.lexists(keep):
+        if os.path.lexists(folder/'.retry-prepared.json'):
+            raise ValueError('Missing first result')
+        return None
+    saved=read(keep)
+    row=saved.get('outcome')
+    if (saved.get('version')!=1 or saved.get('key')!=folder.name
+            or not isinstance(row,dict) or row.get('stage')!='failed'
+            or type(row.get('revision'))!=int or not 0<row['revision']<100000):
+        raise ValueError('Invalid first result')
+    return row
+
+
+def settled(folder):
+    receipt=read(folder/'.settled.json')
+    src=folder/'state.json'
+    row=read(src)
+    if (receipt.get('key')!=folder.name or receipt.get('generated_ns')!=src.stat().st_mtime_ns
+        or row.get('stage')!=receipt.get('stage') or row.get('stage') not in ('ready','failed','canceled')):
+        raise ValueError('Unsettled')
+    if row['stage']=='ready' and any(receipt.get(k)!=row.get(k) or
+            not re.fullmatch('[0-9a-f]{64}',str(row.get(k))) for k in ('result','portrait')):
+        raise ValueError('Stale delivery')
+    return row
+
+
+def rows(root,ignored,retries=None,minimum=1):
     for folder in root.iterdir():
         if not (re.fullmatch('p[0-9a-f]{32}',folder.name) and stat.S_ISDIR(folder.lstat().st_mode)):
             continue
         try:
-            receipt=read(folder/'.settled.json')
-        except FileNotFoundError:
-            ignored['unsettled']+=1
-            continue
-        except (OSError,ValueError):
-            ignored['invalid']+=1
-            continue
-        try:
-            src=folder/'state.json'
-            row=read(src)
-            if (receipt.get('key')!=folder.name or receipt.get('generated_ns')!=src.stat().st_mtime_ns
-                or row.get('stage')!=receipt.get('stage') or row.get('stage') not in ('ready','failed','canceled')):
-                raise ValueError('Unsettled')
-            if row['stage']=='ready' and any(receipt.get(k)!=row.get(k) or
-                    not re.fullmatch('[0-9a-f]{64}',str(row.get(k))) for k in ('result','portrait')):
-                raise ValueError('Stale delivery')
+            first=history(folder)
+            if first is None:
+                if not os.path.lexists(folder/'.settled.json'):
+                    ignored['unsettled']+=1
+                    continue
+                row=settled(folder)
+            else:
+                row=first
+                # Report only the most recent retry per original request.
+                # Include pending attempts in neither numerator nor denominator.
+                latest='pending'
+                if os.path.lexists(folder/'.settled.json'):
+                    try:
+                        extra=settled(folder)
+                        latest=extra['stage']
+                        if type(extra.get('revision'))!=int or extra['revision']<=first['revision']:
+                            latest='invalid'
+                    except (OSError,ValueError):
+                        latest='invalid'
+                if retries is not None and first['revision']>=minimum:
+                    retries[latest]+=1
             if type(row.get('revision'))!=int or not 0<row['revision']<100000:
                 ignored['unversioned']+=1
                 continue
@@ -118,7 +152,7 @@ def account(data,row):
         if cause=='unknown':cause=bounded(row.get('failed_step'),PHASES)
         data['failures'][cause]+=1
         if 'failed_tool' in row:data['failed_tools'][bounded(row['failed_tool'],SCRIPTS)]+=1
-    if row.get('surface_repair') in ('restored','declined'):
+    if row.get('surface_repair') in ('restored','declined','opaque'):
         counts['surface_'+row['surface_repair']+'_'+status]+=1
     if 'fit_checks' in row:
         counts['fit_history']+=1
@@ -206,13 +240,14 @@ def report(root,minimum=1):
     groups=defaultdict(lambda:defaultdict(Counter))
     outcomes=Counter()
     by_revision=defaultdict(Counter)
-    for row in rows(root,ignored):
+    retries=Counter()
+    for row in rows(root,ignored,retries,minimum):
         if row['revision']<minimum:continue
         status=recovery(row)
         outcomes[status]+=1
         by_revision[row['revision']][status]+=1
         account(groups[(row['revision'],bounded(row.get('rig'),RIGS))],row)
-    return dict(ignored=ignored,repairs=rates(outcomes),
+    return dict(ignored=ignored,repairs=rates(outcomes),replays=retries,
                 revisions=[dict(revision=rev,**rates(values)) for rev,values in sorted(by_revision.items())],
                 groups=[dict(revision=r,rig=kind,**data)
                  for (r,kind),data in sorted(groups.items())])

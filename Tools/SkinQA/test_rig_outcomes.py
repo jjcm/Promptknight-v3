@@ -107,6 +107,33 @@ class Settled(unittest.TestCase):
         self.assertIsNone(data['failed_after_astra']['rate'])
         self.assertEqual(data['failed_overall']['rate'],0)
 
+    def test_retry_never_replaces_failed_baseline(self):
+        for status in ('ready','failed','canceled','pending','invalid'):
+            f=self.job(status='ready' if status in ('pending','invalid') else status,revision=96)
+            first=dict(revision=91,stage='failed',rig='biped',failure='swing',
+                       intervention=dict(version=1,local=[],model='gpt-6.3-astra',phase='exhausted',
+                                         operations=['cannot_repair']))
+            (f/'.first-outcome.json').write_text(json.dumps(dict(version=1,key=f.name,outcome=first)))
+            if status=='pending':(f/'.settled.json').unlink()
+            if status=='invalid':(f/'.settled.json').write_text('{}')
+        report=rig_outcomes.report(self.root)
+        self.assertEqual(report['replays'],dict(ready=1,failed=1,pending=1,canceled=1,invalid=1))
+        self.assertEqual(report['repairs']['failed_overall'],dict(count=5,total=5,rate=1.))
+        self.assertEqual(report['groups'][0]['failures'],dict(swing=5))
+        self.assertNotIn(f.name,json.dumps(report))
+        recent=rig_outcomes.report(self.root,minimum=95)
+        self.assertEqual(recent['groups'],[])
+        self.assertEqual(recent['replays'],{})
+
+    def test_malformed_retry_cannot_count_as_new_success(self):
+        first=self.job(revision=95)
+        (first/'.first-outcome.json').write_text('{"version":1}')
+        second=self.job(revision=96)
+        (second/'.retry-prepared.json').write_text('{}')
+        report=rig_outcomes.report(self.root)
+        self.assertEqual(report['ignored'],dict(invalid=2))
+        self.assertEqual(report['repairs']['eligible'],0)
+
     def test_no_user_identifiers(self):
         folder=self.job(status='failed',rig='private',failure='private',swing_checks=['private'],
                         swing_source='private',failed_tool='private',fit_checks=['private'],

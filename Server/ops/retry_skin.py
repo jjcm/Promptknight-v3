@@ -1,0 +1,310 @@
+"""Retry ONE selected technical failure, only if the player queues are empty.
+
+Always inspect first. A server transaction rechecks idleness after the local
+handoff. The existing free worker owns generation, leases and delivery. No
+checkout, receipt, account, entitlement, ready skin or match is edited here.
+"""
+import argparse
+import ast
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+
+
+def require(ok,why):
+    if not ok:raise ValueError(why)
+
+
+def digest(text):
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def eligible(db,seq):
+    # studio.go stores the current catalog price ID on every job, even free
+    # ones. Only a free lane with zero amount and no payment records qualifies.
+    row=db.execute("""SELECT id,prompt,finished,attempts,uid FROM skins s
+       WHERE s.seq=? AND s.state='failed' AND s.lane='free' AND s.uid IS NOT NULL
+       AND s.amount=0 AND s.payment='' AND s.checkout='' AND s.refund=''
+       AND s.bundle='' AND s.portrait='' AND s.ownership='trial' AND s.finished>0
+       AND length(trim(s.prompt))>0
+       AND NOT EXISTS (SELECT 1 FROM skins other WHERE s.uid=other.uid AND s.id<>other.id
+          AND lower(trim(s.prompt))=lower(trim(other.prompt)) AND other.state IN ('ready','working','queued'))
+       """,(seq,)).fetchone()
+    require(row,'Not an eligible, unpaid, unsettled design')
+    key,prompt,finished,attempts,uid=row
+    saved=db.execute('SELECT report FROM studio_reports WHERE skin=?',(key,)).fetchone()
+    if saved:
+        report=json.loads(saved[0])
+        require(type(report) is dict and not report.get('policy'),'Cannot retry a declined design')
+    require(re.fullmatch('p[0-9a-f]{32}',key),'Unexpected key')
+    return dict(seq=seq,id=key,prompt=digest(prompt),finished=finished,attempts=attempts,owner=digest(uid))
+
+
+def available(db,now):
+    if db.execute("SELECT EXISTS(SELECT 1 FROM skins WHERE state IN ('queued','working','checkout'))").fetchone()[0]:
+        return False
+    return bool(db.execute("SELECT 1 FROM workers WHERE lane='free' AND seen>=?",(now-90,)).fetchone())
+
+
+def admit(db,ticket,now):
+    # Never advance past a player in either lane, including a deferred request.
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        if not available(db,now):
+            db.rollback()
+            return False
+        require(eligible(db,ticket['seq'])==ticket,'Original reservation changed')
+        res=db.execute("""UPDATE skins SET state='queued',queued=?,began=0,finished=0,
+          touched=?,label='Retrying with an improved rig',progress=0,remaining=0,expires=0,lease=''
+          WHERE id=? AND seq=? AND state='failed' AND lane='free'""",
+          (now,now,ticket['id'],ticket['seq']))
+        require(res.rowcount==1,'No matching failed skin')
+        db.commit()
+        return True
+    except BaseException:
+        db.rollback()
+        raise
+
+
+def server(data):
+    writable=data['op']=='admit'
+    db=sqlite3.connect('file:/var/lib/promptknight/game.sqlite?mode='+('rw' if writable else 'ro'),
+                       timeout=8,uri=True)
+    try:
+        now=int(time.time())
+        if writable:return dict(queued=admit(db,data['ticket'],now))
+        return dict(ticket=eligible(db,data['seq']),idle=available(db,now))
+    finally:db.close()
+
+
+def revision(file):
+    tree=ast.parse(file.read_text())
+    for n in tree.body:
+        if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='REVISION' for t in n.targets):
+            v=ast.literal_eval(n.value)
+            if type(v) is int and 0<v<100000:return v
+    raise ValueError('Invalid worker release')
+
+
+def assess(work,ticket,new,r):
+    # The server discards reference uploads on settlement. A photo, if
+    # present, is reused in place. Never invent a prompt for an image-only job.
+    r.folder(work)
+    entry=r.read(work/'request.json')
+    require(entry==dict(id=work.name,rig='auto',prompt=entry.get('prompt')) and
+            work.name==ticket['id'] and digest(entry['prompt'])==ticket['prompt'],
+            'Original request mismatch')
+    state=r.read(work/'state.json')
+    require(state['stage']=='failed' and r.describe(work)==r.read(work/r.RECEIPT),
+            'Need an acknowledged failed attempt')
+    require(not (work/'declined.json').exists() and not state.get('policy_declined') and
+            state.get('failure') not in ('safety','moderation','policy') and
+            not str(state.get('message','')).startswith('Please describe an original'),
+            'Cannot retry a declined design')
+    require(type(state.get('revision')) is int and 0<state['revision']<new,
+            'A new generator revision is required')
+    return state
+
+
+def origin(work,state,r):
+    """Remember the first technical outcome even after the old assets expire."""
+    saved=work/'.first-outcome.json'
+    if os.path.lexists(saved):
+        first=r.read(saved)
+        require(first.get('version')==1 and first.get('key')==work.name and
+                first['outcome'].get('stage')=='failed' and
+                0<first['outcome']['revision']<state['revision'],'Invalid first outcome')
+        return first
+    fields=('stage revision rig attempt repair failure failed_step failed_tool '
+            'policy_declined intervention fit_checks fit_diagnostics surface_repair '
+            'motion_checks weapon_refits swing_checks swing_source swing_attempts '
+            'swing_conflicts swing_reach swing_hold swing_strategy').split()
+    prior={name:state[name] for name in fields if name in state}
+    if state['revision']<76:
+        # The historical worker did not have structured motion errors yet.
+        messages={
+           'No clear hammer swing. Try a less crowded silhouette.':dict(failure='swing'),
+           'This shape did not fit the rig. Try clearer, separated limbs or another body type.':dict(failure='rig'),
+           'Sabin stopped during concept. Job saved for inspection.':dict(failed_step='concept'),
+        }
+        prior.update(messages.get(state.get('message'),{}))
+    return dict(version=1,key=work.name,outcome=prior)
+
+
+def copy_source(work,name,dest,r):
+    src=work/name
+    r.check_tree(src,work.stat().st_dev)
+    require(src.resolve()==src and not src.is_symlink() and
+            not any(p.is_symlink() for p in src.rglob('*')),'Refusing to follow source links')
+    if src.is_dir():shutil.copytree(src,dest/name)
+    else:shutil.copyfile(src,dest/name)
+
+
+def recover_plate(work,dest,forge,r):
+    """Optional CPU preflight of an existing Astra open-pose candidate.
+
+    No unreviewed QA outputs are installed. Re-run the production verifier
+    against the original sealed sculpt and approved plate. Never call a model.
+    """
+    key=work.name
+    for name in ('spec.json','choices.json','build-8.json','Concepts','Repair/open_pose'):
+        copy_source(work,name,dest,r)
+    program="""from pathlib import Path
+import sys,os
+sys.path.insert(0,sys.argv[1])
+import produce as P,repair_tools
+job=P.Production(P.read(Path('request.json')))
+def offline(*a,**kw):raise RuntimeError('Need an existing candidate')
+job.gpu=job.draw=offline
+job.design()
+repair_tools.alternatives(P,job,'open_pose')
+job.supplemental={8:job.supplemental[8]}
+job.model()
+record=P.read(Path('binding.json'))
+if not (record['verified'] and record['attempt']==8 and record['id']==job.key and
+        record['bind_sha256']==P.sha(job.bind/'surface.npz') and
+        record['mesh_sha256']==P.sha(Path('Art/Local')/(job.key+'.glb'))):
+    raise ValueError('Rebound candidate is not the approved plate')
+# Resume as a fresh standard worker, without the intervention override.
+# Stop at the face gate, which is the first step requiring a live camera GPU.
+job=P.Production(P.read(Path('request.json')))
+job.gpu=job.draw=job.sculpt=offline
+job.design()
+job.face=lambda *,allow_repair: 'bound' if allow_repair else None
+if job.fit_before_cameras()!='bound' or P.read(Path('binding.json'))!=record:
+    raise ValueError('Plate cannot resume')
+"""
+    env=dict(os.environ,CUDA_VISIBLE_DEVICES='',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1')
+    with (dest/'work.log').open('ab') as out:
+        subprocess.run([sys.executable,'-IBu','-c',program,str(forge)],check=True,cwd=dest,
+                       env=env,stdin=subprocess.DEVNULL,stdout=out,stderr=out)
+    require(r.read(dest/'binding.json')['id']==key,'Preflight ID mismatch')
+
+
+def prepare(root,settings,data,r):
+    """Keep the failed generation under Repair until normal 3+3 retirement.
+
+    Prepare on the same filesystem before moving the original. An interrupted
+    handoff can finish its second rename on the next operator invocation.
+    """
+    jobs=root/'jobs'
+    ticket=data['ticket']
+    key=ticket['id']
+    require(r.KEY.fullmatch(key),'Invalid skin ID')
+    release=r.read(settings/'free.json')['release']
+    require(re.fullmatch(r'forge-[0-9a-f]{20}-trellis[0-9]+',release),'Missing free worker')
+    forge=root/release/'Tools/Forge'
+    new=revision(forge/'produce.py')
+    work=jobs/key
+    stage=jobs/('.retry-'+key)
+    stamp=dict(ticket=ticket,release=release,plate=data.get('plate',False))
+    ready='.retry-prepared.json'
+    apply=data['op']=='prepare'
+    base=dict(revision=new)
+    r.folder(jobs)
+    with r.exclusive(jobs,directory=True):
+        if apply:
+            require(not r.claim_keys(settings),'A worker is busy')
+            require(shutil.disk_usage(jobs).free>25<<30,'Not enough disk space')
+        if stage.exists() and not work.exists() and apply:
+            r.folder(stage)
+            require(r.read(stage/ready)==stamp,'Unexpected partial handoff')
+            prior=stage/'Repair'/'Previous'/key
+            require(r.read(prior/r.RECEIPT)['stage']=='failed' and r.read(prior/'request.json')['id']==key,
+                    'Incomplete handoff')
+            stage.rename(work)
+            r.sync(jobs)
+        if (work/ready).exists() and not (work/r.RECEIPT).exists():
+            require(r.read(work/ready)==stamp and (work/'binding.json').exists()==stamp['plate'],
+                    'Prepared request changed')
+            require((work/'distribution').read_text()==release,'Wrong prepared release')
+            require((work/'.first-outcome.json').is_file(),'Missing original outcome')
+            origin(work,dict(revision=new),r)
+            return dict(**base,prepared=True)
+        original=assess(work,ticket,new,r)
+        base.update(old=original['revision'],source=not (work/r.CLEAN).exists(),
+                    photo=(work/'reference.jpg').is_file())
+        require(base['photo'] or r.read(work/'request.json')['prompt'].strip()!=
+                'Create an original playable character inspired by this reference.',
+                'The original reference is required')
+        if not apply:return base
+        require(not stage.exists(),'Staging area already occupied')
+        with r.exclusive(work/'entry.lock'),r.exclusive(work/'run.lock'):
+            require(not r.claim_keys(settings),'A worker is busy')
+            assess(work,ticket,new,r)
+            stage.mkdir(mode=0o700)
+            try:
+                r.write(stage/'.first-outcome.json',origin(work,original,r))
+                copy_source(work,'request.json',stage,r)
+                if base['photo']:
+                    copy_source(work,'reference.jpg',stage,r)
+                (stage/'distribution').write_text(release)
+                # Keep the original sealed asset receipts visible to the
+                # existing retention sweep even if this fresh attempt fails.
+                for i,(path,record) in enumerate(r.sculpts(work,root.parent/'sabin-assets').items()):
+                    r.write(stage/f'interrupted-{i+1000}-{path.name}.json',record)
+                previous=stage/'Repair'/'Previous'
+                previous.mkdir(parents=True)
+                if stamp['plate']:
+                    recover_plate(work,stage,forge,r)
+                r.write(stage/ready,stamp)
+                r.sync(stage)
+                require(not r.claim_keys(settings),'A player arrived')
+            except BaseException:
+                # This is solely a temporary copy created by this invocation.
+                shutil.rmtree(stage)
+                raise
+            work.rename(previous/key)
+            r.sync(previous)
+            stage.rename(work)
+            r.sync(jobs)
+    return dict(**base,prepared=True)
+
+
+def worker(data):
+    root=Path.home()/'demoBuild/prompts-night'
+    sys.path.insert(0,str(root/'service'))
+    import retention
+    return prepare(root,Path.home()/'.config/promptknight',data,retention)
+
+
+def remote(host,role,data):
+    # All parameters travel over stdin. No credentials or player text in argv.
+    code=Path(__file__).read_text().split('\nif __name__==')[0]
+    code+='\nos.umask(0o077)\nprint(json.dumps('+role+'('+repr(data)+')))\n'
+    command=('sudo -n -u promptknight ' if role=='server' else '')+'python3 -IB -'
+    result=subprocess.run(['ssh','-T','-oBatchMode=yes','-oConnectTimeout=15',host,command],
+                          input=code.encode(),stdout=subprocess.PIPE,check=True)
+    return json.loads(result.stdout)
+
+
+def main():
+    from cloud import operator
+    from workers import target
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('seq',type=int,help='The selected failed request sequence')
+    parser.add_argument('--apply',action='store_true',help='Retry if both queues are still idle')
+    parser.add_argument('--open-pose',action='store_true',help='First verify and rebind preserved open-pose sculpt 8 on CPU')
+    args=parser.parse_args()
+    host=operator('PK_DEPLOY_HOST')
+    view=remote(host,'server',dict(op='inspect',seq=args.seq))
+    if args.apply and not view['idle']:
+        print('Studio busy. No change.')
+        return
+    ticket=view['ticket']
+    outcome=remote(target('free'),'worker',dict(op='prepare' if args.apply else 'inspect',
+                                                  ticket=ticket,plate=args.open_pose))
+    print('Studio idle',view['idle'],'revision checks',outcome)
+    if args.apply and outcome.get('prepared'):
+        reply=remote(host,'server',dict(op='admit',ticket=ticket))
+        print('Queued for recovery' if reply['queued'] else 'A player arrived. Ready for a later idle window.')
+
+
+if __name__=='__main__':main()
