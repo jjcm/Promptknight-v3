@@ -131,6 +131,14 @@ The cameras agreed on **46.0 cm** in both cases. We reused all 4,953 frames of m
 
 The game stores rounded bone rotations and byte-sized weights. In a separate trial, a 1.493 cm gap became 1.501 cm after packing. We now check both sides of that conversion against the same 1.5 cm limit. The [offline reader](../Tools/SkinQA/packed_grips.py) can also remeasure a trusted biped export with `python -IB Tools/SkinQA/packed_grips.py character.pns`. It checked 6,024 hand contacts per export, including the moving gun parts. A positive number means a gap and a negative one means penetration. Live aiming and blends still need a game test.
 
+### The wing that passed every test and vanished
+
+In the [next Unreal replay](../Proof/Validation/Timing/GPU/Wings.mp4), look at the silhouette as the bird turns. The wingtips almost disappear into the breast. At rest, only **13.9%** of the projected outer wing was visible across our first camera set. The skeleton was doing exactly what we asked. It had no idea how wide the chest was.
+
+The [shoulder adjustment](../Tools/Forge/wing_clearance.py) measures the width of the chest at different heights and depths. On short folded wings, we ease the shoulder out along an arc and let the elbow and wrist come along. We reject the change if it adds too much stretch or makes the motion jerk. The [overlapping feathers](../Tools/Forge/wing_cover.py) now have rounder tips, with the innermost row anchored closer to the chest. We reused the same recordings, timing and triangle count. Only eleven unarmed tracks changed. All 31 gun tracks stayed byte-for-byte identical.
+
+To test that, [render the near wing on its own and again with the whole bird](../Tools/SkinQA/wing_visibility.py). Count how many pixels of those same triangles survive. If fewer than a quarter remain, flag the view. Across 594 views of eleven actions, the [number of flags](../Proof/Validation/Timing/GPU/WingVisibility.json) fell from 311 to zero. The visible fraction at rest rose to **81.4%**. Changing the timing and camera angles gave us 880 more views of the same bird. Flags fell from 517 to two. Both came from behind the shoulder during a right strafe. A real occlusion from that angle can look like a rigging fault to a depth test.
+
 ## 5. Recover the earliest broken step
 
 | What we see | What to keep | What to try next | What still blocks release |

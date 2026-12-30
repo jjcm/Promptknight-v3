@@ -160,7 +160,8 @@ def covert(a,side,start,end,radius,depth,tint,kink,low,high):
     latitude=np.r_[0.,np.repeat(np.arange(1,rings),count),rings]*np.pi/rings
     angle=np.r_[0.,np.tile(np.arange(count),rings-1),0.]*2.*np.pi/count
     fraction=.5-.5*np.cos(latitude)
-    profile=np.sin(latitude)*(1.19-.5*fraction)
+    # Keep the closed tips round when the wing stretches across the stock.
+    profile=np.sin(latitude)*(.9+.25*fraction)
     db=profile*np.cos(angle)
     dc=profile*np.sin(angle)
     v=start+fraction[:,None]*dz
@@ -191,7 +192,9 @@ def covert(a,side,start,end,radius,depth,tint,kink,low,high):
     bow=np.sin(np.pi*f)*.085
     root=(1.-f)*(1.-bow)
     tip=f*(1.-bow)
-    weights=np.column_stack([root*.27,bow+root*.73,tip*.29,tip*.71])
+    # Anchor the first row at the breast. The outer fan travels with the arm.
+    base=root*(.495-.265*ease((station-.16)/.54))
+    weights=np.column_stack([base,root-base+bow,tip*.29,tip*.71])
     bones=np.array([a.index['chest'],*[a.index[name+side] for name in ('clavicle','shoulder','elbow')]])
     order=np.argsort(-weights,axis=1)
     return dict(v=v,n=normals,uv=uv,joints=bones[order],weights=np.take_along_axis(weights,order,axis=1),
@@ -210,13 +213,14 @@ def insert(a,stations,tones):
             p=start+(end-start)*lo+[ox0*w,0.,oz0*w]
             q=start+(end-start)*hi+[ox1*w,0.,oz1*w]
             plumage.append(covert(a,side,p,q,width*w,depth*w,tones[color],sign*w*bend,lo,hi))
-        feather(-.07,1.,1.,1.,2,0.,0.,0.,0.,0.)
+        # Stagger the overlapping tips to follow the leading edge.
+        feather(-.08,1.04,1.44,1.11,3,0.,-.06,-.23,-.11,.02)
         for k in (-1.,0.,1.):
-            feather(.1 if k else .18,.92 if k else 1.06,.48,.55,2 if k>0 else 3,
-                    -.65,-.33,.56*k,.77*k,.047)
+            feather(.049,1.02-.065*abs(k)+.064*k,.67,.76,2 if k>=0 else 3,
+                    -.75,-.53,.44*k+.21,.96*k-.45,.185)
         for k in (-1.,0.,1.):
-            feather(-.06,.54 if k else .615,.52,.52,1 if k<0 else 0,
-                    -.58,-1.04,.65*k,.75*k,.154)
+            feather(-.075,.716-.048*abs(k)+.067*k,.777,.835,1 if k<0 else 0,
+                    -.78,-1.35,.58*k+.14,1.015*k-.6,.21)
     count=len(m['v'])
     v0=count
     faces=[m['f']]

@@ -327,8 +327,9 @@ def run(role,take_names=None,pilot=False,force=False,dest='cut',crown=False):
         edits=list(edit(take))
         for clip in edits:
             if a.kind=='biped' and clip.gun<0:
-                import handpose
+                import handpose,wing_clearance
                 handpose.finish(clip)
+                wing_clearance.apply(clip)
                 if clip.name=='down':pin_surface(clip)
             if crown:clip.meta['crown_fit']=take.revised
             if clip.gun>=0 and a.restored_mount:

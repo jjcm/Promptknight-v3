@@ -1,0 +1,848 @@
+{
+  "scope": "One original synthetic chicken. Identical 51 motion recordings, triangle indices and joint frames. All 31 gun tracks and nine other tracks are unchanged. Modified eleven unarmed tracks and the shape of the existing feather cover. No additional video or agent call.",
+  "render": "Each test looks at the same distal triangles in both exports. The measurement excludes the shaped feather cover. One of 2,874 measured vertices changed influence during smoothing. The second set uses different angles, elevation and times on this same rig.",
+  "note": "The two remaining flagged views are oblique views during a right strafe. Foreshortening can hide a tip even with the wing clear of the body.",
+  "method": "Fit the resting and locomotion poses to the chest profile. Verify both game files with the regular offline checks and the packaged Mac Development build. The full production export matched the SHA-256 of the independent recut used in Unreal.",
+  "gameplay": {
+    "weapons": 5,
+    "profiles": 8,
+    "hz": [
+      24,
+      30,
+      45,
+      60,
+      90,
+      120
+    ],
+    "seconds": 12,
+    "combinations": 240,
+    "simulationFrames": 177120
+  },
+  "exclusiveLimits": {
+    "grip_max_cm": 0.85,
+    "joint_max_deg": 85.0,
+    "root_max_cm": 24.0,
+    "plant_p95_cm": 3.5
+  },
+  "before": {
+    "revision": 102,
+    "drive": {
+      "sha256": "5606978f7f6fc0c48e28eaee54c22468505cd700ab64edce895bde849ec302d0",
+      "belowAllLimits": 240,
+      "atOrOverAnyLimit": 0,
+      "violations": {
+        "grip_max_cm": 0,
+        "joint_max_deg": 0,
+        "root_max_cm": 0,
+        "plant_p95_cm": 0
+      },
+      "overLimitJoints": {},
+      "peaks": {
+        "grip_max_cm": 0.0,
+        "joint_max_deg": 77.6423,
+        "root_max_cm": 14.4576,
+        "plant_p95_cm": 0.0204,
+        "slide_max_cm_per_frame": 0.1059,
+        "slide_p95_cm_per_frame": 0.0153,
+        "joint_p95_deg": 29.623,
+        "gear_turn_max": 26.961
+      }
+    },
+    "hammer": {
+      "swings": 72,
+      "misses": 0,
+      "through": 0,
+      "slid": 0,
+      "max_cue_gap_cm": 0.0563,
+      "max_tick_gap_cm": 0.0507,
+      "peak_degrees": 35.135
+    },
+    "uncompressedFrames": 4953,
+    "contacts": 6024,
+    "gripErrors": 0,
+    "wingPanel": {
+      "low": 0.458,
+      "high": 2.272,
+      "warnings": []
+    },
+    "bytes": 9916889
+  },
+  "after": {
+    "revision": 103,
+    "drive": {
+      "sha256": "cf4a887245f430bfa13af94617721663fc863baa02557ac789f506a392776986",
+      "belowAllLimits": 240,
+      "atOrOverAnyLimit": 0,
+      "violations": {
+        "grip_max_cm": 0,
+        "joint_max_deg": 0,
+        "root_max_cm": 0,
+        "plant_p95_cm": 0
+      },
+      "overLimitJoints": {},
+      "peaks": {
+        "grip_max_cm": 0.0,
+        "joint_max_deg": 77.6423,
+        "root_max_cm": 14.4576,
+        "plant_p95_cm": 0.0204,
+        "slide_max_cm_per_frame": 0.1059,
+        "slide_p95_cm_per_frame": 0.0153,
+        "joint_p95_deg": 29.623,
+        "gear_turn_max": 26.961
+      }
+    },
+    "hammer": {
+      "swings": 72,
+      "misses": 0,
+      "through": 0,
+      "slid": 0,
+      "max_cue_gap_cm": 0.0563,
+      "max_tick_gap_cm": 0.0507,
+      "peak_degrees": 35.135
+    },
+    "uncompressedFrames": 4953,
+    "contacts": 6024,
+    "gripErrors": 0,
+    "wingPanel": {
+      "low": 0.453,
+      "high": 2.286,
+      "warnings": []
+    },
+    "bytes": 9917614
+  },
+  "shoulderAdjustments": {
+    "idle": {
+      "L": {
+        "frames": 232,
+        "before": 232,
+        "after": 0,
+        "median_gain_cm": 19.803,
+        "max_angle": 30.76
+      },
+      "R": {
+        "frames": 232,
+        "before": 232,
+        "after": 0,
+        "median_gain_cm": 19.927,
+        "max_angle": 29.29
+      }
+    },
+    "walk": {
+      "L": {
+        "frames": 64,
+        "before": 64,
+        "after": 0,
+        "median_gain_cm": 19.361,
+        "max_angle": 29.9
+      },
+      "R": {
+        "frames": 64,
+        "before": 64,
+        "after": 0,
+        "median_gain_cm": 19.379,
+        "max_angle": 28.95
+      }
+    },
+    "left": {
+      "L": {
+        "frames": 64,
+        "before": 64,
+        "after": 0,
+        "median_gain_cm": 16.372,
+        "max_angle": 31.55
+      },
+      "R": {
+        "frames": 64,
+        "before": 64,
+        "after": 0,
+        "median_gain_cm": 14.51,
+        "max_angle": 30.25
+      }
+    },
+    "right": {
+      "L": {
+        "frames": 64,
+        "before": 44,
+        "after": 0,
+        "median_gain_cm": 12.893,
+        "max_angle": 32.21
+      },
+      "R": {
+        "frames": 64,
+        "before": 64,
+        "after": 0,
+        "median_gain_cm": 17.206,
+        "max_angle": 35.89
+      }
+    },
+    "reverse": {
+      "L": {
+        "frames": 64,
+        "before": 64,
+        "after": 0,
+        "median_gain_cm": 19.557,
+        "max_angle": 30.71
+      },
+      "R": {
+        "frames": 64,
+        "before": 64,
+        "after": 0,
+        "median_gain_cm": 19.625,
+        "max_angle": 30.2
+      }
+    },
+    "turn": {
+      "L": {
+        "frames": 79,
+        "before": 79,
+        "after": 0,
+        "median_gain_cm": 20.431,
+        "max_angle": 33.01
+      },
+      "R": {
+        "frames": 79,
+        "before": 79,
+        "after": 0,
+        "median_gain_cm": 19.914,
+        "max_angle": 32.21
+      }
+    },
+    "start": {
+      "L": {
+        "frames": 30,
+        "before": 10,
+        "after": 0,
+        "median_gain_cm": 8.744,
+        "max_angle": 23.6
+      },
+      "R": {
+        "frames": 30,
+        "before": 24,
+        "after": 0,
+        "median_gain_cm": 12.014,
+        "max_angle": 26.41
+      }
+    },
+    "stop": {
+      "L": {
+        "frames": 30,
+        "before": 30,
+        "after": 0,
+        "median_gain_cm": 17.776,
+        "max_angle": 28.03
+      },
+      "R": {
+        "frames": 30,
+        "before": 30,
+        "after": 0,
+        "median_gain_cm": 21.623,
+        "max_angle": 32.36
+      }
+    },
+    "crouch_walk": {
+      "L": {
+        "frames": 64,
+        "before": 64,
+        "after": 0,
+        "median_gain_cm": 16.993,
+        "max_angle": 33.9
+      },
+      "R": {
+        "frames": 64,
+        "before": 64,
+        "after": 0,
+        "median_gain_cm": 17.778,
+        "max_angle": 30.04
+      }
+    },
+    "run": {
+      "L": {
+        "frames": 64,
+        "before": 25,
+        "after": 0,
+        "median_gain_cm": 5.184,
+        "max_angle": 10.95
+      },
+      "R": {
+        "frames": 64,
+        "before": 35,
+        "after": 4,
+        "median_gain_cm": 5.574,
+        "max_angle": 29.1
+      }
+    },
+    "sprint": {
+      "R": {
+        "frames": 64,
+        "before": 37,
+        "after": 0,
+        "median_gain_cm": 7.207,
+        "max_angle": 25.22
+      }
+    }
+  },
+  "tests": [
+    {
+      "yawDegrees": [
+        55,
+        90,
+        125
+      ],
+      "elevationDegrees": 11,
+      "phases": [
+        0.04,
+        0.155,
+        0.27,
+        0.385,
+        0.5,
+        0.615,
+        0.73,
+        0.845,
+        0.96
+      ],
+      "sameTriangles": 4459,
+      "matchingTipVertices": 2874,
+      "changedInfluences": 1,
+      "unchangedOtherClips": 40,
+      "method": "From both sides in the moving chest frame, compare pixels of the near wing alone with the same triangles after occlusion by the full packed character. Mark a view mostly hidden below 25 percent. Assesses body occlusion, not artistic merit.",
+      "before": {
+        "sha256": "5606978f7f6fc0c48e28eaee54c22468505cd700ab64edce895bde849ec302d0",
+        "views": 594,
+        "mostlyHidden": 311,
+        "byAction": {
+          "idle": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 143,
+              "side": "R",
+              "yaw": 125
+            },
+            "minVisiblePct": 2.08,
+            "visiblePct": 13.91,
+            "mostlyHidden": 39
+          },
+          "walk": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 55,
+              "side": "R",
+              "yaw": 125
+            },
+            "minVisiblePct": 4.48,
+            "visiblePct": 14.08,
+            "mostlyHidden": 51
+          },
+          "left": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 62,
+              "side": "L",
+              "yaw": -55
+            },
+            "minVisiblePct": 5.86,
+            "visiblePct": 34.48,
+            "mostlyHidden": 19
+          },
+          "right": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 47,
+              "side": "R",
+              "yaw": 55
+            },
+            "minVisiblePct": 0.12,
+            "visiblePct": 32.77,
+            "mostlyHidden": 22
+          },
+          "reverse": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 47,
+              "side": "R",
+              "yaw": 125
+            },
+            "minVisiblePct": 4.4,
+            "visiblePct": 12.25,
+            "mostlyHidden": 50
+          },
+          "turn": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 21,
+              "side": "L",
+              "yaw": -55
+            },
+            "minVisiblePct": 0.0,
+            "visiblePct": 10.26,
+            "mostlyHidden": 47
+          },
+          "start": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 1,
+              "side": "L",
+              "yaw": -125
+            },
+            "minVisiblePct": 11.07,
+            "visiblePct": 54.92,
+            "mostlyHidden": 4
+          },
+          "stop": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 28,
+              "side": "R",
+              "yaw": 125
+            },
+            "minVisiblePct": 1.51,
+            "visiblePct": 13.53,
+            "mostlyHidden": 46
+          },
+          "crouch_walk": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 32,
+              "side": "R",
+              "yaw": 125
+            },
+            "minVisiblePct": 9.59,
+            "visiblePct": 26.98,
+            "mostlyHidden": 30
+          },
+          "run": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 62,
+              "side": "R",
+              "yaw": 125
+            },
+            "minVisiblePct": 8.93,
+            "visiblePct": 59.73,
+            "mostlyHidden": 3
+          },
+          "sprint": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 18,
+              "side": "R",
+              "yaw": 125
+            },
+            "minVisiblePct": 35.57,
+            "visiblePct": 69.56,
+            "mostlyHidden": 0
+          }
+        }
+      },
+      "after": {
+        "sha256": "cf4a887245f430bfa13af94617721663fc863baa02557ac789f506a392776986",
+        "views": 594,
+        "mostlyHidden": 0,
+        "byAction": {
+          "idle": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 197,
+              "side": "L",
+              "yaw": -55
+            },
+            "minVisiblePct": 71.62,
+            "visiblePct": 81.42,
+            "mostlyHidden": 0
+          },
+          "walk": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 47,
+              "side": "L",
+              "yaw": -125
+            },
+            "minVisiblePct": 70.42,
+            "visiblePct": 80.04,
+            "mostlyHidden": 0
+          },
+          "left": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 32,
+              "side": "L",
+              "yaw": -125
+            },
+            "minVisiblePct": 41.7,
+            "visiblePct": 78.17,
+            "mostlyHidden": 0
+          },
+          "right": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 55,
+              "side": "L",
+              "yaw": -125
+            },
+            "minVisiblePct": 34.48,
+            "visiblePct": 76.81,
+            "mostlyHidden": 0
+          },
+          "reverse": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 62,
+              "side": "L",
+              "yaw": -125
+            },
+            "minVisiblePct": 66.72,
+            "visiblePct": 79.88,
+            "mostlyHidden": 0
+          },
+          "turn": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 30,
+              "side": "L",
+              "yaw": -125
+            },
+            "minVisiblePct": 62.77,
+            "visiblePct": 81.11,
+            "mostlyHidden": 0
+          },
+          "start": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 11,
+              "side": "L",
+              "yaw": -125
+            },
+            "minVisiblePct": 43.5,
+            "visiblePct": 76.38,
+            "mostlyHidden": 0
+          },
+          "stop": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 1,
+              "side": "L",
+              "yaw": -125
+            },
+            "minVisiblePct": 68.49,
+            "visiblePct": 80.11,
+            "mostlyHidden": 0
+          },
+          "crouch_walk": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 32,
+              "side": "L",
+              "yaw": -125
+            },
+            "minVisiblePct": 59.92,
+            "visiblePct": 83.92,
+            "mostlyHidden": 0
+          },
+          "run": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 62,
+              "side": "L",
+              "yaw": -125
+            },
+            "minVisiblePct": 36.33,
+            "visiblePct": 72.55,
+            "mostlyHidden": 0
+          },
+          "sprint": {
+            "samples": 54,
+            "leastVisible": {
+              "frame": 10,
+              "side": "L",
+              "yaw": -125
+            },
+            "minVisiblePct": 41.28,
+            "visiblePct": 77.69,
+            "mostlyHidden": 0
+          }
+        }
+      }
+    },
+    {
+      "yawDegrees": [
+        30,
+        68,
+        107,
+        143
+      ],
+      "elevationDegrees": 21,
+      "phases": [
+        0.019,
+        0.119,
+        0.219,
+        0.319,
+        0.419,
+        0.519,
+        0.619,
+        0.719,
+        0.819,
+        0.919
+      ],
+      "sameTriangles": 4459,
+      "matchingTipVertices": 2874,
+      "changedInfluences": 1,
+      "unchangedOtherClips": 40,
+      "method": "From both sides in the moving chest frame, compare pixels of the near wing alone with the same triangles after occlusion by the full packed character. Mark a view mostly hidden below 25 percent. Assesses body occlusion, not artistic merit.",
+      "before": {
+        "sha256": "5606978f7f6fc0c48e28eaee54c22468505cd700ab64edce895bde849ec302d0",
+        "views": 880,
+        "mostlyHidden": 517,
+        "byAction": {
+          "idle": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 144,
+              "side": "R",
+              "yaw": 143
+            },
+            "minVisiblePct": 0.82,
+            "visiblePct": 10.81,
+            "mostlyHidden": 70
+          },
+          "walk": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 47,
+              "side": "R",
+              "yaw": 143
+            },
+            "minVisiblePct": 2.19,
+            "visiblePct": 10.75,
+            "mostlyHidden": 78
+          },
+          "left": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 1,
+              "side": "L",
+              "yaw": -143
+            },
+            "minVisiblePct": 3.3,
+            "visiblePct": 30.28,
+            "mostlyHidden": 34
+          },
+          "right": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 47,
+              "side": "R",
+              "yaw": 30
+            },
+            "minVisiblePct": 0.0,
+            "visiblePct": 30.16,
+            "mostlyHidden": 40
+          },
+          "reverse": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 8,
+              "side": "R",
+              "yaw": 143
+            },
+            "minVisiblePct": 1.84,
+            "visiblePct": 9.39,
+            "mostlyHidden": 77
+          },
+          "turn": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 17,
+              "side": "L",
+              "yaw": -30
+            },
+            "minVisiblePct": 0.0,
+            "visiblePct": 8.28,
+            "mostlyHidden": 72
+          },
+          "start": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 1,
+              "side": "L",
+              "yaw": -143
+            },
+            "minVisiblePct": 6.3,
+            "visiblePct": 47.78,
+            "mostlyHidden": 15
+          },
+          "stop": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 6,
+              "side": "R",
+              "yaw": 143
+            },
+            "minVisiblePct": 0.38,
+            "visiblePct": 11.09,
+            "mostlyHidden": 69
+          },
+          "crouch_walk": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 27,
+              "side": "R",
+              "yaw": 143
+            },
+            "minVisiblePct": 3.47,
+            "visiblePct": 22.22,
+            "mostlyHidden": 52
+          },
+          "run": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 60,
+              "side": "R",
+              "yaw": 30
+            },
+            "minVisiblePct": 0.0,
+            "visiblePct": 55.88,
+            "mostlyHidden": 7
+          },
+          "sprint": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 21,
+              "side": "R",
+              "yaw": 143
+            },
+            "minVisiblePct": 20.43,
+            "visiblePct": 63.34,
+            "mostlyHidden": 3
+          }
+        }
+      },
+      "after": {
+        "sha256": "cf4a887245f430bfa13af94617721663fc863baa02557ac789f506a392776986",
+        "views": 880,
+        "mostlyHidden": 2,
+        "byAction": {
+          "idle": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 28,
+              "side": "L",
+              "yaw": -143
+            },
+            "minVisiblePct": 61.9,
+            "visiblePct": 71.08,
+            "mostlyHidden": 0
+          },
+          "walk": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 53,
+              "side": "L",
+              "yaw": -143
+            },
+            "minVisiblePct": 54.68,
+            "visiblePct": 69.95,
+            "mostlyHidden": 0
+          },
+          "left": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 40,
+              "side": "L",
+              "yaw": -143
+            },
+            "minVisiblePct": 29.66,
+            "visiblePct": 68.8,
+            "mostlyHidden": 0
+          },
+          "right": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 53,
+              "side": "L",
+              "yaw": -143
+            },
+            "minVisiblePct": 22.87,
+            "visiblePct": 68.1,
+            "mostlyHidden": 2
+          },
+          "reverse": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 60,
+              "side": "L",
+              "yaw": -143
+            },
+            "minVisiblePct": 50.04,
+            "visiblePct": 69.74,
+            "mostlyHidden": 0
+          },
+          "turn": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 40,
+              "side": "L",
+              "yaw": -143
+            },
+            "minVisiblePct": 52.15,
+            "visiblePct": 73.14,
+            "mostlyHidden": 0
+          },
+          "start": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 9,
+              "side": "L",
+              "yaw": -143
+            },
+            "minVisiblePct": 33.44,
+            "visiblePct": 67.7,
+            "mostlyHidden": 0
+          },
+          "stop": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 1,
+              "side": "L",
+              "yaw": -143
+            },
+            "minVisiblePct": 48.82,
+            "visiblePct": 69.78,
+            "mostlyHidden": 0
+          },
+          "crouch_walk": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 34,
+              "side": "L",
+              "yaw": -143
+            },
+            "minVisiblePct": 39.77,
+            "visiblePct": 71.64,
+            "mostlyHidden": 0
+          },
+          "run": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 1,
+              "side": "L",
+              "yaw": -143
+            },
+            "minVisiblePct": 26.22,
+            "visiblePct": 66.48,
+            "mostlyHidden": 0
+          },
+          "sprint": {
+            "samples": 80,
+            "leastVisible": {
+              "frame": 14,
+              "side": "L",
+              "yaw": -143
+            },
+            "minVisiblePct": 30.89,
+            "visiblePct": 71.21,
+            "mostlyHidden": 0
+          }
+        }
+      }
+    }
+  ]
+}
