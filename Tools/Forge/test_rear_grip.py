@@ -70,6 +70,53 @@ class RearGrip(unittest.TestCase):
             good=sample(0.,name=src.name)
             self.assertIs(good,rear_grip.fit(good,style,reserve=11.))
 
+    def camera(self,amount):
+        p=sample(amount).poses[0]
+        p.a.shape_grip=True
+        self.enterContext(patch('palmfit.glove',return_value=(np.zeros(3),np.eye(3))))
+        return p
+
+    def test_reference_fits_inner_limit_without_moving_stock(self):
+        p=self.camera(5.5)
+        with patch('clearance.gap',return_value=2.),patch.object(rear_grip,'sleeve_clearance',
+                side_effect=[-.1,-1.1,.1]):
+            q=rear_grip.reference(p,2)
+        self.assertIsNot(q,p)
+        self.assertAlmostEqual(np.linalg.norm(p.at('palmR')-p.weapon),5.5)
+        np.testing.assert_allclose(q.at('palmR'),p.weapon,atol=1e-6)
+        np.testing.assert_array_equal(q.weaponR,p.weaponR)
+        np.testing.assert_array_equal(q.rot('palmR'),p.rot('palmR'))
+        np.testing.assert_array_equal(q.at('palmL'),p.at('palmL'))
+        prior=q.p.copy()
+        q.fk()
+        np.testing.assert_allclose(q.p,prior,atol=1.e-6)
+
+    def test_clean_plates_and_new_intersections_are_untouched(self):
+        healthy=self.camera(0.)
+        blocked=self.camera(4.)
+        with patch('clearance.gap',return_value=.5),patch.object(rear_grip,'sleeve_clearance',
+                side_effect=[.05]+[-1.]*8) as check:
+            self.assertIs(rear_grip.reference(healthy,2),healthy)
+            self.assertEqual(check.call_count,0)
+            self.assertIs(rear_grip.reference(blocked,2),blocked)
+        blocked.a.shape_grip=False
+        self.assertIs(rear_grip.reference(blocked,2),blocked)
+
+    def test_cheek_clearance_changes_only_neck_and_head(self):
+        p=self.camera(0.)
+        with patch('clearance.gap',side_effect=[-1.,-.4,.2]),patch.object(
+                rear_grip,'sleeve_clearance',return_value=.5):
+            q=rear_grip.reference(p,4)
+        self.assertIsNot(q,p)
+        self.assertGreater(np.linalg.norm(p.at('head')-q.at('head')),.01)
+        for n in p.a.names:
+            if n not in ('head','neck'):
+                np.testing.assert_array_equal(p.at(n),q.at(n))
+                np.testing.assert_array_equal(p.rot(n),q.rot(n))
+        with patch('clearance.gap',return_value=-1.),patch.object(
+                rear_grip,'sleeve_clearance',return_value=.5):
+            self.assertIs(rear_grip.reference(p,4),p)
+
     def test_motion_or_sleeve_rejection_is_atomic(self):
         src=sample()
         before=src.matrices()

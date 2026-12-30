@@ -88,19 +88,22 @@ def candidate(clip,delta,pad):
     return out,shift
 
 
+def sleeve_clearance(c):
+    import bracing
+    frame=bracing.Frame(c)
+    if len(frame.ids)<98:raise ValueError("Missing surface")
+    return float(frame.near().min())
+
+
 def safe(raw,trial):
-    import bracing,inspect_motion
+    import inspect_motion
     report=inspect_motion.audit(trial,full=False)
     if (report['angular_step_degrees']['max']>=28 or report['angular_speed_degrees']['max']>=1750 or
         trial.loop and report['seam_degrees']['max']>=19):
         return False
     # A correction can press the stock into a sleeve. Keep the old take if
     # there is a new obstruction. The full surface and palm checks still run.
-    def clearance(c):
-        frame=bracing.Frame(c)
-        if len(frame.ids)<98:raise ValueError("Missing surface")
-        return float(frame.near().min())
-    before,after=clearance(raw),clearance(trial)
+    before,after=sleeve_clearance(raw),sleeve_clearance(trial)
     return np.isfinite([before,after]).all() and after>=min(before,0.)-.01
 
 
@@ -137,3 +140,65 @@ def fit(clip,style,*,reserve=None):
     out.meta['trigger_refit']=dict(before_cm=round(peak,4),shift_cm=round(shift,4),
                                   reserve_cm=round(pad,4),after_cm=round(float(length(error(out)).max()),5))
     return out
+
+
+def swivel(trial,angle):
+    """Rotate the chain about fixed clavicle and wrist pivots for a still."""
+    from scipy.spatial.transform import Rotation
+    p,=trial.poses
+    axis=unit((p.at('wristR')-p.at('clavicleR'))[None])[0]
+    turn=Rotation.from_rotvec(angle*axis).as_matrix()
+    for name in CHAIN[:3]:
+        p.point(name,turn@p.rot(name))
+    for name in CHAIN[3:]:p.pos(name)
+
+
+def reference(p,g):
+    """Check just the posed camera plate. Never alter its prop or rest rig."""
+    if p.a.kind!='biped' or not 0<=g<=4 or not getattr(p.a,'shape_grip',False):return p
+    from timing import Motion
+    import clearance,palmfit
+    a=p.a
+    seated,_=palmfit.glove(a,g,0,p.weaponS)
+    raw=Motion(a,'reference',[p],1/30.,False,{'grips_cm':[seated]},gun=g)
+    try:
+        delta=error(raw)
+        gap=float(length(delta)[0])
+        face=clearance.gap(p,g,p.weapon,p.weaponR,p.weaponS)
+        if not np.isfinite([gap,face]).all() or gap>min(12.,.075*a.h):return p
+        if gap<=1. and face>=0:return p
+        before=sleeve_clearance(raw)
+        if not np.isfinite(before):return p
+        limit=min(before,0.)-.01
+        current=raw
+        if gap>1.:
+            # Find a seat without pulling a sleeve through the butt. Small
+            # changes of the swivel cost no wrist or support-hand travel.
+            for pad,turn in ((.24,0.),(.24,-.06),(.24,.06),(.24,-.12),(.24,.12),
+                             (.06,0.),(.60,0.),(1.8,0.)):
+                try:
+                    trial,_=candidate(raw,delta,pad)
+                    if turn:swivel(trial,turn)
+                    q=trial.poses[0]
+                    if (max(np.linalg.norm(q.at(k)-p.at(k)) for k in CHAIN)>min(13.,.079*a.h)
+                        or length(error(trial))[0]>.001 or not sleeve_clearance(trial)>=limit):
+                        continue
+                    current=trial
+                    break
+                except ValueError:continue
+            else:return p
+        if face<0:
+            # Give the stock room under the cheek. The head follows half
+            # of the neck roll so the sight line stays close to the camera.
+            for pitch,roll in ((-.08,0.),(0.,.10),(-.08,.08),(-.12,.11),
+                               (-.14,.14),(-.08,.18),(-.14,.18),(-.19,.14)):
+                trial=deepcopy(current,{id(a):a})
+                q=trial.poses[0]
+                tilt=pose.ry(pitch)@pose.rx(roll)
+                q.point('neck',tilt@p.rot('neck'))
+                q.point('head',pose.blendrot(pose.I,tilt,.51)@p.rot('head'))
+                if clearance.gap(q,g,q.weapon,q.weaponR,q.weaponS)>.1 and sleeve_clearance(trial)>=limit:
+                    return q
+        return current.poses[0]
+    except (ValueError,FloatingPointError,ArithmeticError):
+        return p

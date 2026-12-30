@@ -184,27 +184,57 @@ def displacement(actor,idx,delta,poses):
     return peak
 
 
-def relax(actor,trials,*,transfer=False):
+def sweep_bound(actor,idx,delta):
+    """Conservative root-relative bound for *any* rigid rotation of each bone.
+
+    Expand every changed influence as a lever at its pivot plus a path up
+    to the root. A child offset moves with its parent, weighted by the
+    total change below it. Collect all terms sharing a rotation before
+    applying the triangle inequality. No motion samples or camera needed.
+    """
+    if delta.shape!=(len(idx),len(actor.p)) or not np.isfinite(delta).all():
+        raise ValueError('Invalid sweep')
+    out=np.empty(len(idx))
+    for start in range(0,len(idx),1024):
+        batch=slice(start,start+1024)
+        mass=delta[batch].copy()
+        v=actor.surface()['v'][idx[batch]]
+        arms=mass[:,:,None]*(v[:,None,:]-actor.p[None,:,:])
+        for bone in range(len(actor.p)-1,0,-1):
+            up=actor.parent[bone]
+            if not 0<=up<bone:raise ValueError('Invalid sweep hierarchy')
+            arms[:,up]+=mass[:,bone,None]*(actor.p[bone]-actor.p[up])
+            mass[:,up]+=mass[:,bone]
+        out[batch]=np.linalg.norm(arms,axis=2).sum(axis=1)
+    return out
+
+
+def relax(actor,trials,*,transfer=False,damped=False):
+    """Return None only for a proposal over budget before testing held-out poses."""
     import tension
     frames=[sample(actor,.11+i*.23,**kw) for i,kw in enumerate(trials)]
     before=dense(actor)
     change=tension.fit(actor,[dict(poses=frames)],passes=22,strength=.74,
-                       relaxation=.56 if transfer else 1.)
+                       relaxation=.56 if transfer else 2./3. if damped else 1.)
     limit=.055*actor.h
-    if not 0<=change['peak']<1.4*limit or change['moved']>.025*len(before):return False
+    if not np.isfinite(change['peak']) or change['peak']<0:return False
+    if change['peak']>=1.4*limit or change['moved']>.025*len(before):return None
     # A few isolated rows can overshoot while the remainder are valid.
     # Only shorten those deltas. Linear skinning scales the per-pose
     # displacement by the same factor as the change in the weight vector.
     delta=dense(actor)-before
     idx=np.flatnonzero(np.any(delta!=0,axis=1))
     if not len(idx):return False
-    peak=displacement(actor,idx,delta[idx],frames)
+    # On the single reduced retry, guard even unsampled extreme rotations.
+    # The authored bind keeps at least one third of its prior influence.
+    peak=sweep_bound(actor,idx,delta[idx]) if damped else displacement(actor,idx,delta[idx],frames)
     excess=peak>=limit
     if np.any(excess):
         rows=idx[excess]
         scale=.98*limit/peak[excess]
         assign(actor.surface(),rows,before[rows]+delta[rows]*scale[:,None])
         delta=dense(actor)-before
+    if damped and not np.all(sweep_bound(actor,idx,delta[idx])<limit):return False
     # Check actual stored values on every pose. The second phase is
     # held out of the solver and never used for further adjustments.
     extra=[sample(actor,.219+i*.23,**kw) for i,kw in enumerate(trials)]
@@ -249,7 +279,8 @@ def correct(key,folder,base,probe,trials,*,transfer=False):
             # body which failed ONLY stretch. Once filming/transfer starts
             # we cannot infer part ownership from this fit alone.
             retry=not transfer and kind=='biped' and failed=={'no widespread stretching'}
-            steps=('local','tension','islands','compact','hem') if retry else ('local','tension')
+            steps=('local','tension','islands','compact','hem','damped') if retry else ('local','tension')
+            over_budget=False
             for step in steps:
                 if step=='hem':
                     import hem_fit
@@ -271,7 +302,19 @@ def correct(key,folder,base,probe,trials,*,transfer=False):
                 elif step=='tension':
                     if 'no widespread stretching' not in failed:return original
                     methods.append('tension')
-                    if not relax(actor,trials,transfer=transfer):
+                    passed=relax(actor,trials,transfer=transfer)
+                    if not passed:
+                        over_budget=passed is None
+                        repair['result']='guard'
+                        continue
+                elif step=='damped':
+                    # One smaller step from the original skin, only if the
+                    # full step would exceed the motion budget. Never tune
+                    # against the holdout or iterate a rejected assignment.
+                    if not over_budget:continue
+                    actor=Actor(folder)
+                    methods.append('damped')
+                    if not relax(actor,trials,damped=True):
                         repair['result']='guard'
                         continue
                 elif not methods:continue
@@ -297,7 +340,7 @@ def correct(key,folder,base,probe,trials,*,transfer=False):
                 # Only the surface is replaced. The normal and held-out
                 # passes both re-opened this exact file from disk.
                 extra=json.loads(path.read_bytes())
-                if step in ('islands','compact','hem'):
+                if step in ('islands','compact','hem','damped'):
                     # Percentiles alone can miss a tiny detached part.
                     # Inspect every edge in both passes. The worst edge
                     # must improve too, even when the outlier count is low.

@@ -321,6 +321,19 @@ On one reconstructed failure the original worst edge stretched to 41.76 times it
 
 Run `python -B Tools/SkinQA/refit_replay.py /path/to/bind ...` in the geometry environment. [The original two-body test](../Proof/Validation/Timing/GPU/BindingRecovery.json) exercised seven successful repairs. A later comparison used 20 retained bindings with 104 trials per version. Revisions 86 and 87 agreed on all of them. All 20 good inputs were untouched, 47 errors were repaired, 36 unsupported cases stayed rejected and one perturbation remained within limits. These controlled results do not predict a production success rate.
 
+### Checking a smaller weight correction and the first camera hold
+
+Run these in the geometry environment with the paths to the synthetic study folders in a stable order. Each command uses the first example of a rest skeleton. Only fixtures named by the study manifest are eligible. The scripts leave the input binds intact.
+
+```sh
+python -IB Tools/SkinQA/bounded_replay.py "$STUDY" "$JOURNAL" "$EXTRA"
+python -IB Tools/SkinQA/reference_contacts.py "$STUDY" "$JOURNAL" "$EXTRA"
+```
+
+[Bounded weights](../Proof/Validation/Timing/GPU/BoundedWeights.json) counts the first accepted route once per bind. The final reduced step is available only for a biped whose full proposal exceeded its movement budget before the off-phase check and whose sole failure was stretch. It cannot run during transfer or use the holdout to adjust the weights. The replay verifies every changed vertex's rotation bound. It adds 36 garment and 192 seeded movement probes, then repeats with byte weights.
+
+[Camera holds](../Proof/Validation/Timing/GPU/ReferenceContacts.json) separates the real reference from two extra poses. The marker at the centre of the palm and the closest point on the posed fingers are different tests. Read the counts for both. The final group contains only the original binds that cleared both phases without repair. To test the entire finished recording, run the [packed grip audit](../Tools/SkinQA/packed_grips.py).
+
 ### When one garment spans two legs
 
 For bipeds with a rejected stretch check, [the hem fitter](../Tools/Forge/hem_fit.py) runs only before recording, after the local corrections. The candidate needs continuous fabric across four horizontal slices, two grounded shoes and a palm clear of each sleeve. A garment in the prompt is insufficient. We only install weights after a fresh read passes the normal and shifted tests and the peak edge ratio improves to under 12. A valid binding always wins. See [the replay](../Proof/Validation/Timing/GPU/HemRecovery.json).

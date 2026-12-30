@@ -174,6 +174,98 @@ class FitCorrection(unittest.TestCase):
                         self.assertEqual(data['sentinel'][0],'unchanged')
                 else:self.assertEqual(before,(where/'surface.npz').read_bytes())
 
+    def test_sweep_bound_for_multi_branch_and_single_pivot(self):
+        import pose
+        rng=np.random.default_rng(218)
+        a=actor(surface())
+        a.rel=a.p-a.p[a.parent]
+        a.rel[0]=a.p[0]
+        idx=np.tile(np.arange(len(a.surface()['v'])),57)
+        delta=np.zeros((len(idx),len(a.names)))
+        delta[:,1],delta[:,2]=-.25,.25
+        # Moving one quarter of the influence from wrist to palm rotates
+        # a lever about the palm. A half-turn attains the bound.
+        expected=.5*np.linalg.norm(a.surface()['v'][idx]-a.p[2],axis=-1)
+        np.testing.assert_allclose(rescue.sweep_bound(a,idx,delta),expected)
+        twist=pose.Pose(a)
+        twist.r[2]=pose.rz(np.pi)
+        twist.fk()
+        np.testing.assert_allclose(rescue.displacement(a,idx,delta,[twist]),expected,atol=1.e-10)
+        # Random branched weight changes and unseen rotations, including
+        # translated roots. Sampling must never find a larger change.
+        delta=rng.dirichlet(np.ones(5),len(idx))-rng.dirichlet(np.ones(5),len(idx))
+        limit=rescue.sweep_bound(a,idx,delta)
+        moves=[]
+        for i in range(64):
+            p=pose.Pose(a)
+            p.p[0]+=rng.normal(size=3)*20.
+            p.r=np.array([pose.rx(x)@pose.ry(y)@pose.rz(z) for x,y,z in rng.normal(size=(5,3))*2.])
+            p.fk()
+            moves.append(p)
+        actual=rescue.displacement(a,idx,delta,moves)
+        self.assertTrue(np.all(actual<=limit+1.e-9))
+        self.assertTrue(np.all(actual>0.))
+        with self.assertRaises(ValueError):rescue.sweep_bound(a,idx,delta[:1])
+        a.parent[3]=3
+        with self.assertRaises(ValueError):rescue.sweep_bound(a,idx,delta)
+
+    def test_damped_candidate_is_fresh_bounded_and_independently_verified(self):
+        from contextlib import ExitStack
+        for outcome in ('accepted','guard','transfer','rejected','holdout','outlier','regression'):
+            with self.subTest(outcome=outcome),tempfile.TemporaryDirectory() as tmp,ExitStack() as stack:
+                where=Path(tmp)
+                original=surface()
+                np.savez(where/'surface.npz',**original)
+                before=(where/'surface.npz').read_bytes()
+                (where/'rig.json').write_text('{}')
+                base=dict(kind='biped',accepted=False,checks={'no widespread stretching':False},
+                          tests=[{'max':11.5}]*8)
+                seen=[]
+                phases=[]
+                def solve(a,trials,*,transfer=False,damped=False):
+                    self.assertEqual(transfer,outcome=='transfer')
+                    seen.append(damped)
+                    m=a.surface()
+                    # A proposal that would move too many vertices must never
+                    # become the starting point for the bounded proposal.
+                    np.testing.assert_array_equal(m['joints'],original['joints'])
+                    if not damped or outcome=='transfer':
+                        m['joints'][:]=3
+                        return False if outcome=='guard' else None
+                    m['joints'][0,0]=2
+                    return True
+                def probe(key,path,*,phase=0.):
+                    self.assertEqual((where/'surface.npz').read_bytes(),before)
+                    with np.load(path/'surface.npz') as candidate:
+                        self.assertEqual(candidate['joints'][0,0],2)
+                        self.assertFalse(np.any(candidate['joints']==3))
+                    phases.append(phase)
+                    ok=outcome!='rejected' and not (phase and outcome=='holdout')
+                    extreme=dict(outlier=12.02,regression=11.5).get(outcome,9.) if phase else 9.
+                    (path/'fitcheck.json').write_text(json.dumps(dict(kind='biped',accepted=ok,
+                        checks={'no widespread stretching':ok},tests=[{'max':extreme}]*8)))
+                    return ok
+                for module in ('fit_islands','compact_fit','hem_fit'):
+                    stack.enter_context(patch(module+'.rebind',return_value=False))
+                stack.enter_context(patch.object(rescue,'Actor',side_effect=lambda path:actor(surface())))
+                stack.enter_context(patch.object(rescue,'relax',side_effect=solve))
+                report=rescue.correct('fixture',where,base,probe,fitcheck.TRIALS,transfer=outcome=='transfer')
+                self.assertEqual(seen,dict(transfer=[False],guard=[False]).get(outcome,[False,True]))
+                self.assertEqual(phases,dict(transfer=[],guard=[],rejected=[0.]).get(outcome,[0.,.109]))
+                self.assertEqual(report['accepted'],outcome=='accepted')
+                verdict=outcome if outcome in ('accepted','rejected','holdout') else 'guard'
+                self.assertEqual(report['recovery']['result'],verdict)
+                if report['accepted']:
+                    self.assertEqual(report['recovery']['methods'],['tension','damped'])
+                    with np.load(where/'surface.npz') as current:
+                        self.assertEqual(current['joints'][0,0],2)
+                        for k in ('v','f','uv','sentinel'):np.testing.assert_array_equal(original[k],current[k])
+                    receipt=where/'receipt.json'
+                    receipt.write_text(json.dumps(report))
+                    self.assertEqual(fit_receipt.entry(receipt)['methods'],['tension','damped'])
+                else:self.assertEqual((where/'surface.npz').read_bytes(),before)
+                self.assertFalse(list(where.glob('.refit-*')))
+
     def test_contour_preserves_initial_acceptance_and_rechecks_failures(self):
         for transfer in (False,True):
             for accepted in (False,True):

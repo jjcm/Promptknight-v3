@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "scope": "Static fitted camera poses. Synthetic rest skeleton variants, not player requests or motion success rates.",
+  "variants": 71,
+  "designs": {
+    "chicken": 30,
+    "fridge": 5,
+    "gorilla": 1,
+    "mushroom": 28,
+    "penguin": 1,
+    "wizard": 6
+  },
+  "reference": {
+    "count": 355,
+    "edited": 4,
+    "before": {
+      "hand_samples": 710,
+      "hand_loose_over_1_5_cm": 2,
+      "hand_deeper_than_4_cm": 0,
+      "hand_min_cm": -2.5131,
+      "hand_max_cm": 1.8834,
+      "trigger_over_1_cm": 3,
+      "trigger_peak_cm": 3.6416,
+      "support_peak_cm": 0.0,
+      "face_inside": 1,
+      "face_min_cm": -1.9457
+    },
+    "after": {
+      "hand_samples": 710,
+      "hand_loose_over_1_5_cm": 2,
+      "hand_deeper_than_4_cm": 0,
+      "hand_min_cm": -2.5131,
+      "hand_max_cm": 1.8834,
+      "trigger_over_1_cm": 0,
+      "trigger_peak_cm": 0.9258,
+      "support_peak_cm": 0.0,
+      "face_inside": 0,
+      "face_min_cm": 0.1999
+    }
+  },
+  "other_poses": {
+    "count": 710,
+    "edited": 13,
+    "before": {
+      "hand_samples": 1420,
+      "hand_loose_over_1_5_cm": 4,
+      "hand_deeper_than_4_cm": 0,
+      "hand_min_cm": -2.6159,
+      "hand_max_cm": 1.8852,
+      "trigger_over_1_cm": 11,
+      "trigger_peak_cm": 5.2525,
+      "support_peak_cm": 0.0,
+      "face_inside": 2,
+      "face_min_cm": -2.0309
+    },
+    "after": {
+      "hand_samples": 1420,
+      "hand_loose_over_1_5_cm": 4,
+      "hand_deeper_than_4_cm": 0,
+      "hand_min_cm": -2.6159,
+      "hand_max_cm": 1.8852,
+      "trigger_over_1_cm": 0,
+      "trigger_peak_cm": 0.9277,
+      "support_peak_cm": 0.0,
+      "face_inside": 0,
+      "face_min_cm": 0.1092
+    }
+  },
+  "passing_both_preflight_phases": {
+    "variants": 53,
+    "count": 795,
+    "before": {
+      "hand_samples": 1590,
+      "hand_loose_over_1_5_cm": 0,
+      "hand_deeper_than_4_cm": 0,
+      "hand_min_cm": -1.5201,
+      "hand_max_cm": 1.0064,
+      "trigger_over_1_cm": 5,
+      "trigger_peak_cm": 2.5014,
+      "support_peak_cm": 0.0,
+      "face_inside": 2,
+      "face_min_cm": -2.0309
+    },
+    "after": {
+      "hand_samples": 1590,
+      "hand_loose_over_1_5_cm": 0,
+      "hand_deeper_than_4_cm": 0,
+      "hand_min_cm": -1.5201,
+      "hand_max_cm": 1.0064,
+      "trigger_over_1_cm": 0,
+      "trigger_peak_cm": 0.9277,
+      "support_peak_cm": 0.0,
+      "face_inside": 0,
+      "face_min_cm": 0.1092
+    }
+  }
+}

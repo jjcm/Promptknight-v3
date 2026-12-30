@@ -54,6 +54,14 @@ You can catch this before filming. Check for a closed strip of fabric at several
 
 These [36 extra poses per sculpt](../Proof/Validation/Timing/GPU/HemRecovery.json) include running, aiming, crouching and jumping. Both are sculpts of **one design**. Six other meshes failed the clothing test and stayed untouched. We used no new drawing, sculpture or camera time. We still check the finished recordings for folds that pinch when the character crouches.
 
+### How far can a weight change pull the skin?
+
+The first solver sometimes fixes a stretched edge by pulling the sleeve too far from the wrist. We kept seeing two bad options. A full correction moved too much fabric. Taking a fixed fraction of that correction could still drag a point too far when the player lifted the arm.
+
+Our [smaller retry](../Tools/Forge/fit_recovery.py) starts with the original weights. Imagine moving one quarter of a point's weight from a wrist to a palm joint 4 cm from the point. In a half turn the point could swing by 8 cm, so that transfer can move it by up to **2 cm**. For multiple joints, collect the contributions rotating around the same pivot first. Add the lengths of those vectors up the parent chain. That gives a conservative bound for any rotation on this fixed-length skeleton. We reduce the change again on individual points that could move more than 5.5% of the character's height.
+
+We [replayed 71 research rigs](../Proof/Validation/Timing/GPU/BoundedWeights.json) from six designs, including broken early experiments. We left 53 alone. The usual fit saved one. The smaller retry saved a mushroom and a wizard. Fifteen still needed a different approach. In 228 extra poses each, the wizard's worst edge fell from 21.57 times its original length to 11.60 after rounding the weights for the game. Its worst frame at the 99th percentile fell from 4.07 to 3.17. We still inspect that isolated outlier. These are tests of the rig before filming. One player request can produce several rigs.
+
 ### Check the pivot, too
 
 On another sculpt the shoulders were 93.5 cm apart, while each arm could reach only 28 cm. The cloth had a real opening, but it was down at the cuffs. A stretch test alone missed that. The resulting hand could hang more than 20 cm off a weapon during a swap.
@@ -130,6 +138,12 @@ The cameras agreed on **46.0 cm** in both cases. We reused all 4,953 frames of m
 [Watch the same swap from both rigs](../Proof/Validation/Timing/GPU/Grip.mp4). In one 60 Hz tick, the left wrist turned 146.9° with separate fixes and 12.4° with the shared grip. The plot shows the [largest turn of any joint](../Proof/Validation/Timing/GPU/Grip.json) on each tick. The annotation isolates the wrist at frame 181. The new pose still pulls the feathers into long, thin shapes. A numerical pass is only part of a visual review.
 
 The game stores rounded bone rotations and byte-sized weights. In a separate trial, a 1.493 cm gap became 1.501 cm after packing. We now check both sides of that conversion against the same 1.5 cm limit. The [offline reader](../Tools/SkinQA/packed_grips.py) can also remeasure a trusted biped export with `python -IB Tools/SkinQA/packed_grips.py character.pns`. It checked 6,024 hand contacts per export, including the moving gun parts. A positive number means a gap and a negative one means penetration. Live aiming and blends still need a game test.
+
+### Is the first frame already wrong?
+
+We started checking the [posed drawing used for the video](../Tools/Forge/camera.py) as well. A long upper arm can keep the trigger hand from folding back far enough. Moving the clavicle a little buys room to bend the elbow while the other hand, the prop and the wrist orientation stay fixed. A small neck tilt can clear the cheek. A new collision at the sleeve vetoes the edit.
+
+In the [camera replay](../Proof/Validation/Timing/GPU/ReferenceContacts.json) we tried five weapons on 71 biped rigs and measured the same holds at two more angles. Of 1,065 poses, 14 missed the trigger target by over 1 cm and three had cheek interference. The revised holds cleared both checks. Measuring the surface separately caught six loose contacts on the supporting side, all on a single early wing rig that failed the stretch check. The 53 rigs that passed both sets of initial poses had zero surface gaps over 1.5 cm in 1,590 contacts. Only the five regular holds go to the camera.
 
 ### The wing that passed every test and vanished
 

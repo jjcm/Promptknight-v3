@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "scope": "Distinct biped rest skeletons in synthetic studies. Includes early rejected rigs.",
+  "comparison": "Controls, ordinary fixes and rejections counted once. Extra poses only for the reduced step.",
+  "variants": 71,
+  "outcomes": {
+    "damped": 2,
+    "rejected": 15,
+    "tension": 1,
+    "unchanged": 53
+  },
+  "recovered": [
+    {
+      "family": "mushroom",
+      "poses": 228,
+      "max_fraction_of_height": 0.05484,
+      "observed_fraction_of_height": 0.049813,
+      "before": {
+        "p01_min": 0.443,
+        "p99_max": 3.3308,
+        "p999_max": 6.4394,
+        "peak": 10.6802,
+        "split_cm": 0.0
+      },
+      "after": {
+        "p01_min": 0.437,
+        "p99_max": 2.8651,
+        "p999_max": 4.4657,
+        "peak": 8.5077,
+        "split_cm": 0.0
+      },
+      "packed": {
+        "p01_min": 0.4354,
+        "p99_max": 2.8737,
+        "p999_max": 4.4358,
+        "peak": 8.3678,
+        "split_cm": 0.0
+      }
+    },
+    {
+      "family": "wizard",
+      "poses": 228,
+      "max_fraction_of_height": 0.054995,
+      "observed_fraction_of_height": 0.050413,
+      "before": {
+        "p01_min": 0.3525,
+        "p99_max": 4.0694,
+        "p999_max": 7.7883,
+        "peak": 21.5667,
+        "split_cm": 0.0
+      },
+      "after": {
+        "p01_min": 0.3497,
+        "p99_max": 3.1725,
+        "p999_max": 5.8313,
+        "peak": 11.5074,
+        "split_cm": 0.0
+      },
+      "packed": {
+        "p01_min": 0.3492,
+        "p99_max": 3.1717,
+        "p999_max": 5.8107,
+        "peak": 11.6008,
+        "split_cm": 0.0
+      }
+    }
+  ]
+}

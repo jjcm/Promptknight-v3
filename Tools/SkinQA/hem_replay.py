@@ -31,7 +31,7 @@ def exercise():
         yield at,dict(air=.96,speed=.39,pitch=-.19)
 
 
-def metrics(actor):
+def metrics(actor,sequence=None):
     surface=actor.surface()
     v=surface['v']
     f=surface['f']
@@ -43,7 +43,7 @@ def metrics(actor):
     _,anchor,group=np.unique(np.round(v*500.),axis=0,return_index=True,return_inverse=True)
     tie=anchor[group.ravel()]
     readings=[]
-    for at,settings in exercise():
+    for at,settings in (exercise() if sequence is None else sequence):
         moving=actor.deform(sample(actor,at,**settings))['v']
         if not np.all(np.isfinite(moving)):raise ValueError('Nonfinite motion')
         strain=np.linalg.norm(moving[u]-moving[q],axis=1)/base

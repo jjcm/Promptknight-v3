@@ -165,7 +165,9 @@ def references(folder,role=None):
             if a.kind=='radial':
                 grip.octopus(p,g,p.weapon,p.weaponR,p.weaponS)
             else:
+                import rear_grip
                 grip.human(p,g,p.weapon,p.weaponR,p.weaponS,aiming=True)
+                p=rear_grip.reference(p,g)
             front,side=silhouette(a,p,cfg)
             np.savez_compressed(ref/(name+'.npz'),positions=p.p[None],rotations=p.r[None],
                      prop=p.weapon[None],q=p.weaponR[None],scale=np.array([p.weaponS]),gun=g,
