@@ -112,10 +112,41 @@ class Study(unittest.TestCase):
             artist.main()
         self.assertEqual(self.pipe.call_count,2)
 
+    def test_small_upload_keeps_aspect_and_all_four_edges(self):
+        # This thumbnail used to become 128 x 160 in the model.
+        src=Image.new('RGB',(159,181),'white')
+        pen=ImageDraw.Draw(src)
+        pen.rectangle((0,0,158,180),outline='red',width=4)
+        src.save('reference.jpg',format='JPEG')
+        before=Path('reference.jpg').read_bytes()
+        artist.main()
+        self.assertEqual(Path('reference.jpg').read_bytes(),before)
+        self.assertEqual(self.image.size,(256,320))
+        self.assertEqual(self.image.getpixel((4,0)),(236,236,236))
+        for x,y in [(0,14),(255,14),(0,304),(255,304)]:
+            self.assertGreater(self.image.getpixel((x,y))[0]-self.image.getpixel((x,y))[1],160)
+        self.assertEqual(self.pipe.call_args.kwargs['reference_images'],[[self.image]])
+
+    def test_narrow_and_extreme_full_resolution_uploads(self):
+        for w,h in [(1,1024),(1024,4),(32,32),(239,87),(255,1023),(256,257),
+                    (159,181),(600,1000),(1024,1024),(256,768)]:
+            raw=Image.new('RGB',(w,h),'orange')
+            clean=artist.prepare_reference(raw)
+            self.assertEqual(clean.mode,'RGB')
+            self.assertTrue(all(256<=side<=1024 and side%32==0 for side in clean.size))
+            self.assertLessEqual(max(clean.size),6*min(clean.size))
+            self.assertEqual(clean.tobytes(),artist.prepare_reference(clean).tobytes())
+            if min(w,h)>=256 and not (w%32 or h%32):
+                self.assertEqual(clean.size,(w,h))
+                self.assertEqual(clean.tobytes(),raw.tobytes())
+            self.assertEqual((w,h),raw.size)
+        with self.assertRaisesRegex(ValueError,'Unnormalized'):
+            artist.prepare_reference(Image.new('RGB',(1025,1024)))
+
     def test_reference_and_missing_receipt(self):
         subject().save('reference.jpg', format='JPEG')
         artist.main()
-        self.assertEqual(self.image.size, (240,240))
+        self.assertEqual(self.image.size, (256,256))
         self.assertEqual(self.pipe.call_args.kwargs['reference_images'], [[self.image]])
         self.assertEqual(self.agent.expand.call_args.kwargs['reference_images'], [self.image])
         self.assertEqual(read('choices.json')['order'], [2])

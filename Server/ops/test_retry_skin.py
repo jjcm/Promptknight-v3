@@ -195,6 +195,35 @@ class TestWorker(unittest.TestCase):
         (self.work/'Concepts/art.png').symlink_to(outside)
         with self.assertRaises(ValueError):retry.copy_source(self.work,'Concepts',self.root,keep)
 
+    def test_standard_sculpt_zero_is_a_real_selection(self):
+        data=dict(op='prepare',ticket=self.ticket,sculpt=0)
+        keep.write(self.work/'build-0.json',dict(id='3'*16,name=KEY,action='prop',host='sabin'))
+        calls=[]
+        def rebound(work,dest,forge,r,*,sculpt=None):
+            calls.append(sculpt)
+            r.write(dest/'binding.json',dict(id=KEY,attempt=sculpt))
+        with mock.patch.object(retry,'recover_plate',side_effect=rebound):
+            self.assertEqual(retry.prepare(self.root,self.settings,dict(data,op='inspect'),keep)['sculpt'],0)
+            self.assertFalse(calls)
+            self.assertTrue(retry.prepare(self.root,self.settings,data,keep)['prepared'])
+            self.assertTrue(retry.prepare(self.root,self.settings,data,keep)['prepared'])
+            self.assertEqual(calls,[0])
+            for overrides in (dict(sculpt=None),dict(sculpt=1),dict(sculpt=None,plate=True)):
+                with self.assertRaisesRegex(ValueError,'Prepared request changed'):
+                    retry.prepare(self.root,self.settings,dict(data,**overrides),keep)
+
+    def test_invalid_selection_leaves_rejected_job_intact(self):
+        data=dict(op='prepare',ticket=self.ticket)
+        for choice in (True,False,1.5,'1',-1,4,8):
+            with self.assertRaisesRegex(ValueError,'Select one'):
+                retry.prepare(self.root,self.settings,dict(data,sculpt=choice),keep)
+        with self.assertRaisesRegex(ValueError,'Select one'):
+            retry.prepare(self.root,self.settings,dict(data,sculpt=1,plate=True),keep)
+        with self.assertRaisesRegex(ValueError,'No retained'):
+            retry.prepare(self.root,self.settings,dict(data,sculpt=2),keep)
+        self.assertFalse(self.stage.exists())
+        self.assertEqual(keep.read(self.work/keep.RECEIPT),keep.describe(self.work))
+
     def test_cpu_preflight_failure_or_interrupted_by_new_player(self):
         with mock.patch.object(retry,'recover_plate',side_effect=RuntimeError):
             with self.assertRaises(RuntimeError):self.attempt(plate=True)

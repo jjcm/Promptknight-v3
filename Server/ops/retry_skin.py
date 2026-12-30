@@ -147,15 +147,18 @@ def copy_source(work,name,dest,r):
     else:shutil.copyfile(src,dest/name)
 
 
-def recover_plate(work,dest,forge,r):
-    """Optional CPU preflight of an existing Astra open-pose candidate.
+def recover_plate(work,dest,forge,r,*,sculpt=None):
+    """Preflight a sealed ordinary sculpt or the saved open-pose candidate.
 
     No unreviewed QA outputs are installed. Re-run the production verifier
     against the original sealed sculpt and approved plate. Never call a model.
     """
     key=work.name
-    for name in ('spec.json','choices.json','build-8.json','Concepts','Repair/open_pose'):
+    attempt=8 if sculpt is None else sculpt
+    require(type(attempt) is int and attempt in (0,1,2,3,8),'Unsupported saved sculpt')
+    for name in ('spec.json','choices.json',f'build-{attempt}.json','Concepts'):
         copy_source(work,name,dest,r)
+    if attempt==8:copy_source(work,'Repair/open_pose',dest,r)
     program="""from pathlib import Path
 import sys,os
 sys.path.insert(0,sys.argv[1])
@@ -164,11 +167,19 @@ job=P.Production(P.read(Path('request.json')))
 def offline(*a,**kw):raise RuntimeError('Need an existing candidate')
 job.gpu=job.draw=offline
 job.design()
-repair_tools.alternatives(P,job,'open_pose')
-job.supplemental={8:job.supplemental[8]}
-job.model()
+attempt=int(sys.argv[2])
+if attempt==8:
+    repair_tools.alternatives(P,job,'open_pose')
+    job.supplemental={8:job.supplemental[8]}
+    job.model()
+else:
+    # Only replay a pose the ordinary worker would try for this body.
+    # sculpt() checks the accepted plate, source and prompt hashes, seed
+    # and full model receipt. Missing evidence must not start a fresh GPU job.
+    if (attempt,False) not in P.fitting_order(job.kind):raise ValueError('Unexpected attempt')
+    job.model(order=lambda kind:[(attempt,False)])
 record=P.read(Path('binding.json'))
-if not (record['verified'] and record['attempt']==8 and record['id']==job.key and
+if not (record['verified'] and record['attempt']==attempt and record['id']==job.key and
         record['bind_sha256']==P.sha(job.bind/'surface.npz') and
         record['mesh_sha256']==P.sha(Path('Art/Local')/(job.key+'.glb'))):
     raise ValueError('Rebound candidate is not the approved plate')
@@ -183,7 +194,7 @@ if job.fit_before_cameras()!='bound' or P.read(Path('binding.json'))!=record:
 """
     env=dict(os.environ,CUDA_VISIBLE_DEVICES='',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1')
     with (dest/'work.log').open('ab') as out:
-        subprocess.run([sys.executable,'-IBu','-c',program,str(forge)],check=True,cwd=dest,
+        subprocess.run([sys.executable,'-IBu','-c',program,str(forge),str(attempt)],check=True,cwd=dest,
                        env=env,stdin=subprocess.DEVNULL,stdout=out,stderr=out)
     require(r.read(dest/'binding.json')['id']==key,'Preflight ID mismatch')
 
@@ -205,6 +216,12 @@ def prepare(root,settings,data,r):
     work=jobs/key
     stage=jobs/('.retry-'+key)
     stamp=dict(ticket=ticket,release=release,plate=data.get('plate',False))
+    sculpt=data.get('sculpt')
+    require(type(stamp['plate']) is bool,'Bad open-pose option')
+    if sculpt is not None:
+        require(not stamp['plate'] and type(sculpt) is int and 0<=sculpt<=3,'Select one saved sculpt')
+        stamp['sculpt']=sculpt
+    rebinding=stamp['plate'] or sculpt is not None
     ready='.retry-prepared.json'
     apply=data['op']=='prepare'
     base=dict(revision=new)
@@ -222,7 +239,7 @@ def prepare(root,settings,data,r):
             stage.rename(work)
             r.sync(jobs)
         if (work/ready).exists() and not (work/r.RECEIPT).exists():
-            require(r.read(work/ready)==stamp and (work/'binding.json').exists()==stamp['plate'],
+            require(r.read(work/ready)==stamp and (work/'binding.json').exists()==rebinding,
                     'Prepared request changed')
             require((work/'distribution').read_text()==release,'Wrong prepared release')
             require((work/'.first-outcome.json').is_file(),'Missing original outcome')
@@ -234,6 +251,9 @@ def prepare(root,settings,data,r):
         require(base['photo'] or r.read(work/'request.json')['prompt'].strip()!=
                 'Create an original playable character inspired by this reference.',
                 'The original reference is required')
+        if sculpt is not None:
+            require(base['source'] and (work/f'build-{sculpt}.json').is_file(),'No retained sculpt receipt')
+            base['sculpt']=sculpt
         if not apply:return base
         require(not stage.exists(),'Staging area already occupied')
         with r.exclusive(work/'entry.lock'),r.exclusive(work/'run.lock'):
@@ -252,8 +272,8 @@ def prepare(root,settings,data,r):
                     r.write(stage/f'interrupted-{i+1000}-{path.name}.json',record)
                 previous=stage/'Repair'/'Previous'
                 previous.mkdir(parents=True)
-                if stamp['plate']:
-                    recover_plate(work,stage,forge,r)
+                if rebinding:
+                    recover_plate(work,stage,forge,r,sculpt=sculpt)
                 r.write(stage/ready,stamp)
                 r.sync(stage)
                 require(not r.claim_keys(settings),'A player arrived')
@@ -291,7 +311,9 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('seq',type=int,help='The selected failed request sequence')
     parser.add_argument('--apply',action='store_true',help='Retry if both queues are still idle')
-    parser.add_argument('--open-pose',action='store_true',help='First verify and rebind preserved open-pose sculpt 8 on CPU')
+    poses=parser.add_mutually_exclusive_group()
+    poses.add_argument('--open-pose',action='store_true',help='First verify and rebind preserved open-pose sculpt 8 on CPU')
+    poses.add_argument('--sculpt',type=int,choices=range(4),help='Rebind a particular retained standard sculpt on CPU')
     args=parser.parse_args()
     host=operator('PK_DEPLOY_HOST')
     view=remote(host,'server',dict(op='inspect',seq=args.seq))
@@ -300,7 +322,7 @@ def main():
         return
     ticket=view['ticket']
     outcome=remote(target('free'),'worker',dict(op='prepare' if args.apply else 'inspect',
-                                                  ticket=ticket,plate=args.open_pose))
+                                                  ticket=ticket,plate=args.open_pose,sculpt=args.sculpt))
     print('Studio idle',view['idle'],'revision checks',outcome)
     if args.apply and outcome.get('prepared'):
         reply=remote(host,'server',dict(op='admit',ticket=ticket))

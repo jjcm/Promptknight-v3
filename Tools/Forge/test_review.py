@@ -102,6 +102,10 @@ class Review(unittest.TestCase):
         self.assertEqual(raised.exception.code,'swing_arc')
         self.assertEqual(self.job.summary['swing_attempts'],3)
         self.assertNotIn('not public',str(self.job.summary))
+        resumed=produce.Production(self.job.request)
+        self.assertEqual(resumed.summary['swing_checks'],['arc']*3)
+        self.assertEqual(resumed.summary['swing_attempts'],3)
+        self.assertNotIn('not public',str(resumed.summary))
 
     def test_recovery_receipt(self):
         self.job.note_swing(dict(selected=dict(arc_source='two_wrists'),

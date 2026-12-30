@@ -202,20 +202,22 @@ class Rig:
         spineX=np.quantile(waist,.60) if len(waist) else 0
         # The neck rests under the head, forward of any backpack.
         hipZ=crotch+.048
-        import torso
+        import torso,drape
         shape=torso.outline(v,h,hipZ,shoulderZ)
-        if shape is None:
+        sleeves=None if self.manual else drape.long_sleeves(self.spec,y,z,crotch,handZ,sy,shape,h)
+        if sleeves:
+            shape=None
+        elif shape is None:
             import shortwing
             shape=shortwing.raised(self.spec,v,h,hipZ)
-        collar=None if shape else torso.collar(v,h,hipZ,shoulderZ)
-        if shape is None and collar is None:
+        collar=None if shape or sleeves else torso.collar(v,h,hipZ,shoulderZ)
+        if shape is None and collar is None and not sleeves:
             collar=torso.oversized(v,faces,h,hipZ,shoulderZ,self.spec)
             if collar and 'stalk' in collar:
                 crotch=collar['stalk']['opening']/h
                 hipZ=collar['stalk']['hip']/h
         if shape is None and collar is None:
-            import drape
-            cloth=drape.measure(self.spec,y,z,crotch,handZ,sy)
+            cloth=sleeves or drape.measure(self.spec,y,z,crotch,handZ,sy)
             if cloth:
                 self.aux['drape']=cloth
                 shoulderZ,hipZ=cloth['shoulder'],cloth['hip']

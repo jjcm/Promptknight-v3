@@ -22,7 +22,7 @@ TRAINENV=dict(PYTHONPATH=str(process.CAP))
 from readers import FAMILIES,family
 ROOT=courier.ROOT
 FOLDER=Path.cwd()
-REVISION=96
+REVISION=99
 GENERATOR='TRELLIS.2'
 FACIAL_ACTIONS='idle win hit heal jump landing down turn glide crouch swap'.split()
 SURFACE=ROOT.parent/".surface/bin/python"
@@ -732,6 +732,9 @@ class Production:
 
     def swing_failure(self,result):
         self.note_swing(result)
+        # The repair loop constructs a fresh worker after every failed
+        # attempt. Save the bounded observations before it reloads state.
+        checkpoint.write(self.state,self.summary)
         if len(self.summary['swing_checks'])>=3 and set(self.summary['swing_checks'])=={'arc'}:
             raise Problem("No confirmed hammer lift and strike.",code="swing_arc")
         raise Problem("No clear hammer swing. Try a less crowded silhouette.",code="swing")

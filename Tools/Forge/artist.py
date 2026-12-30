@@ -158,6 +158,29 @@ def local_artist():
     return pipe,agent,aspect_ratio_from_size
 
 
+def prepare_reference(source):
+    """Keep every pixel of the server's normalized reference visible.
+
+    The local camera encoder rounds both sides down to a 32-pixel grid
+    *before* enforcing its 256-pixel minimum and 6:1 aspect limit. Use
+    one scale for both axes and extend the canvas for a wide panorama or
+    a narrow scan. The uploaded JPEG and its digest remain unchanged.
+    """
+    if min(source.size)<1 or max(source.size)>1024:
+        raise ValueError("Unnormalized reference")
+    image=source.convert('RGB')
+    if min(image.size)<256:
+        scale=min(1024/max(image.size),256/min(image.size))
+        target=tuple(max(1,round(n*scale)) for n in image.size)
+        if target!=image.size:
+            image=image.resize(target,Image.Resampling.LANCZOS)
+    size=tuple(max(256,((n+31)//32)*32) for n in image.size)
+    if size==image.size:return image
+    canvas=Image.new('RGB',size,(236,236,236))
+    canvas.paste(image,tuple((a-b)//2 for a,b in zip(size,image.size)))
+    return canvas
+
+
 def main(*,hosted=None):
     began=previous=time.monotonic()
     elapsed={}
@@ -176,8 +199,7 @@ def main(*,hosted=None):
         # links or generation parameters are accepted from an image.
         if ref.is_symlink():raise ValueError("Reference must be a file")
         with Image.open(ref,formats=["JPEG"]) as source:
-            if max(source.size)>1024:raise ValueError("Unnormalized reference")
-            refs.append(source.convert('RGB'))
+            refs.append(prepare_reference(source))
     if hosted is None:
         pipe,agent,aspect_ratio_from_size=local_artist()
     else:

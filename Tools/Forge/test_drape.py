@@ -26,6 +26,21 @@ class DrapedBiped(unittest.TestCase):
         z[(self.y>.24)&(self.y<.275)]=.84
         self.assertIsNone(self.detect(z=z))
 
+    def test_cloth_ridge_can_overrule_a_cuff_mistaken_for_a_shoulder(self):
+        def choose(text='long silk robe',height=180.,socket=.245,shoulder=.64,z=None):
+            outline=dict(socket=socket*height,shoulder=shoulder*height)
+            return drape.long_sleeves({'prompt':text},self.y,self.z if z is None else z,
+                                      .26,.51,.12,outline,height)
+        for h in (66.,180.,236.):
+            self.assertEqual(choose(height=h),self.detect())
+        self.assertIsNone(choose(text='round man with a winter coat'))
+        self.assertIsNone(choose(socket=.17))
+        self.assertIsNone(choose(shoulder=.702))
+        # One lifted sleeve cannot determine both shoulder positions.
+        z=self.z.copy()
+        z[(self.y<-.14)&(z>.34)]+=.09
+        self.assertIsNone(choose(z=z))
+
     def test_shoulder_comes_from_sleeves(self):
         measure=self.detect()
         self.assertAlmostEqual(measure['shoulder'],.721,delta=.009)

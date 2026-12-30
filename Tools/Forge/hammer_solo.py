@@ -38,7 +38,12 @@ def preferred(a):
 
 # The wide-cuff variant offsets the palm farther around the same shaft.
 # One fixed hold for both strikes, including the first and last frame.
-HOLDS={'right':(.87,4.,-10.,.62,.14),'wide':(1.08,4.,-11.5,.82,.18)}
+# With a narrow hand the palm bone can follow its target exactly while
+# every visible fingertip misses the shaft. For the last hold move the
+# hand up from the butt and closer to the axis. Keep the same wide lane
+# through the wind-up and follow-through. All distances use tool space.
+HOLDS={'right':(.87,4.,-10.,.62,.14),'wide':(1.08,4.,-11.5,.82,.18),
+       'snug':(1.08,.8,-4.,.82,.18)}
 
 
 def balance(p,delta):

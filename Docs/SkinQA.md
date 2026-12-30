@@ -370,6 +370,12 @@ Run `python -B Tools/SkinQA/hammer_replay.py /path/to/settled/job` on Sabin with
 
 After a real failure, inspect `swing_checks` in the job state. An `arc` failure means the recording lacked a confirmed lift and strike. The existing two retakes first isolate the hammer above the silhouette, then request a single deliberate hit. Other failures retain their own grip, clearance and motion checks. Review the final `swing_source` and `swing_attempts` along with the export receipt. Never turn an unobserved hit into a default animation.
 
+### Check the hand on both sides of packing
+
+A measured `slip` on a right-handed swing permits one closer grip on the same observations. It preserves the recorded arc. The exported hand must touch in every frame with at most 2.5 mm of positive gap and at most 14.5 mm of penetration. The check divides the shaft into twelve sectors. Contact needs at least two sectors every frame and four on average. The deep-overlap fraction must stay at or below 4%. The other hand stays clear. The same gate runs after reading the game packet. Missing or invalid measurements fail closed.
+
+Run `python -B -m unittest test_drape test_hammer_solo test_review` in `Tools/Forge` with the geometry environment. The [separate replay](../Proof/Validation/Timing/GPU/HandRecovery.json) includes a case where the hammer cleared but firearm handling still blocked release. Inspect the upper arm pivots before spending another film on a character whose hands miss multiple weapons.
+
 ## How to read failures
 
 | Check | Evidence and action |

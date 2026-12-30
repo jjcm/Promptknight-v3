@@ -32,6 +32,21 @@ class SketchLoadTest(unittest.TestCase):
     def bind(self):
         return artist_loader.transformer(self.api, self.config, torch.device("cpu"), torch.bfloat16)
 
+    def test_reference_sizes_against_the_installed_encoder(self):
+        import artist
+        from PIL import Image
+        from ideogram4.pipeline_ideogram4_6 import check_sizes
+        # No model, personal data or GPU. Reproduce the failure on a blank
+        # thumbnail, then ask the real local encoder about both orientations.
+        sample=Image.new('RGB',(159,181))
+        with self.assertRaises(ValueError):
+            check_sizes(reference_images=[[sample]],height=1024,width=1024)
+        for size in ((159,181),(181,159),(32,32),(4,1024),(1024,4),(100,601),
+                     (255,256),(256,255),(1023,1023),(1024,1024)):
+            prepared=artist.prepare_reference(Image.new('RGB',size))
+            self.assertEqual(check_sizes(reference_images=[[prepared]],height=1024,width=1024),
+                             (1024,1024))
+
     def test_exact_frequencies_and_weights(self):
         reference = Pencil()
         reference.load_state_dict(self.state)

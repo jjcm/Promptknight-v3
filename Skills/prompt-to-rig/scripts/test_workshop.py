@@ -44,6 +44,26 @@ class WorkshopChecks(unittest.TestCase):
         self.root = Path(tmp.name)
         self.mesh, self.points, self.video = rig.example()
 
+    def test_small_guides_fit_encoder_without_loosening_cutouts(self):
+        from PIL import Image
+        file = self.root/'guide.png'
+        for dims, target in [((159,181), (256,320)), ((1024,1), (1024,256)),
+                             ((4,1700), (256,1024)), ((768,512), (768,512))]:
+            with self.subTest(size=dims):
+                image = Image.new('RGBA', dims, (0,44,255,255))
+                image.save(file)
+                before = file.read_bytes()
+                guide = design.reference(file)
+                self.assertEqual(guide.size, target)
+                self.assertEqual(guide.mode, 'RGB')
+                self.assertEqual(guide.getpixel(tuple((n-1)//2 for n in target)), (0,44,255))
+                self.assertEqual(before, file.read_bytes())
+                if min(dims) < 256:
+                    with self.assertRaisesRegex(ValueError, 'cutout'):
+                        design.plate(file)
+        Image.new('RGBA', (512,512), (0,0,0,0)).save(file)
+        self.assertEqual(design.reference(file).getpixel((0,0)), (255,255,255))
+
     def test_examples(self):
         for desc, expected in [
             ('A knight in gleaming armour', 'biped'), ('A corgi in a knight costume', 'quadruped'),

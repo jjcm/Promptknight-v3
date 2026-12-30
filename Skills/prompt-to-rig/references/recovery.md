@@ -6,12 +6,14 @@ Keep a clean starting point and a new folder per attempt. Use the lowest-cost re
 | --- | --- | --- |
 | Wrong stance | Plan and source artwork | Describe the visible feet, wing posture or tentacles. Correct the drawing before reconstruction. |
 | Missing foot, cut tail, detached face | Input edges, alpha, sketch scores | Restore the source silhouette. A rig cannot recreate missing anatomy. |
+| A thumbnail fails before drawing | Check the encoder dimensions after rounding | Use `--reference` for a guide. The local adapter fits the image to the encoder grid and adds a border on extreme shapes. A finished `--input` cutout still needs at least 256 px on each edge. |
 | An arm touches the frame | Original unmasked edge pixels | Pad a complete drawing only if there is visible background all around it. Ask for a more distant view when any body part leaves the frame. |
 | Motorbike and legs fuse | Side view, boot gaps and wrist clearance | If a dismounted version fits the brief, keep a miniature of the vehicle on the back. Preserve the requested riding pose when it is essential and flag it for a separate vehicle rig. |
 | GPU memory runs out during simplification | Triangle counts before and after preflight | Above 24 million faces, the sculpt command first merges nearby vertices on the CPU. Check the extremities and inspect the color bake. Geometry alone cannot restore lost material data. |
 | Web between feet | Side and underside of the mesh | Check for a flat cast-shadow sheet. The crawler retry tests evidence near the floor before trimming. Preserve real connected feet. |
 | One set of walking legs fails | Landmark image and contact count | Mirrored walking supports are a bounded retry. Check that the raised claws are still separate from walking feet. |
 | Centre of a robe tears as the legs separate | Check the hem at several heights, both boots and both free hands | If only stretch fails before filming, the fitter can blend both knees across a closed hem. Keep the toes independent. Inspect a deep crouch for pinching. |
+| Shoulders pivot at the cuffs | Compare shoulder span with combined reach and inspect both sleeve ridges | Check for a continuous hem and two similar sleeves. Rerun the bind on the original sculpt. Verify the joints before capturing any more video. |
 | Wrong sleeve follows torso | Stretch in normal and shifted stress poses | Refit weights before buying film. The compact biped pass handles stocky clothing only after earlier repairs fail. |
 | Octopus rear arm missing | Visible tips, front and back | Inspect the radial retry. Reject merged, duplicated or visibly artificial limbs. |
 | Low confidence on only one view | Divider, array axes, panel width, color and first frame | Recalibrate and retrack the same film. For a frames by height by width array, split the width dimension. Verify that neither view has lost rows. |

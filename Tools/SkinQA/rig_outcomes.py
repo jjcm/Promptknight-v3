@@ -18,7 +18,7 @@ FITS=('surface','finite','skeleton','weights','head','seams','length','stretch',
       'floor','endpoint','socket','pose','other')
 STEPS=('sculpt','anatomy','mesh_cleanup','fitcheck','portraits','stitch','membrane',
        'tufts','sucker','camera','undercoat','visor')
-GRIPS=('two','right','wide')
+GRIPS=('two','right','wide','snug')
 ZONES=('head','neck','chest','waist','pelvis','shoulderR','shoulderL','elbowR',
        'elbowL','wristR','wristL','palmR','palmL','other')
 SOURCES=('profile','front','front_independent','two_wrists')

@@ -137,6 +137,47 @@ class Solo(unittest.TestCase):
         self.assertEqual(check.call_count,1)
         self.assertEqual(check.call_args.kwargs['solo'],'wide')
 
+    def test_slender_hand_reuses_observed_swing(self):
+        self.assertEqual(tuple(hammer_solo.HOLDS),review.HOLDS[1:])
+        for grip in (single(palm_contact=1.08),dict(single(),quantized_failure='slip')):
+            history=[]
+            wide=dict(single(palm_contact=1.06),one_hand='wide')
+            tight=dict(single(palm_contact=.07),one_hand='snug',recorded_one_hand=False)
+            with patch('hammer_clear.measure',side_effect=[grip,wide,tight]) as measure:
+                fixed=review.try_single('fixture','swing_v4',trial(maxSlip=1.3),history=history)
+            self.assertIs(fixed,tight)
+            self.assertTrue(review.quality(fixed))
+            self.assertEqual([x.kwargs['solo'] for x in measure.call_args_list],['right','wide','snug'])
+            self.assertTrue(all(x.args==('fixture','swing_v4',180000) for x in measure.call_args_list))
+            self.assertEqual([x['hold'] for x in history],['right','wide'])
+            self.assertFalse(review.quality(dict(tight,one_hand='unknown')))
+            self.assertFalse(review.quality(dict(tight,quantized_failure='slip')))
+
+    def test_only_seek_a_tighter_hold_for_a_measured_slip(self):
+        narrow=single(handle=[-.15,'elbowR',25])
+        wide=dict(narrow,one_hand='wide')
+        with patch('hammer_clear.measure',side_effect=[narrow,wide]) as measure:
+            result=review.try_single('fixture','swing',trial(badGrip=1))
+        self.assertIs(result,wide)
+        self.assertEqual(measure.call_count,2)
+        self.assertFalse(review.quality(result))
+        too_short=dict(single(travel=100.),one_hand='wide')
+        with patch('hammer_clear.measure',side_effect=[too_short]) as measure:
+            result=review.try_single('fixture','swing',single(palm_contact=1.3))
+        self.assertEqual(measure.call_count,1)
+        self.assertEqual(review.obstruction(result),'travel')
+
+    def test_snug_grip_needs_wrapped_contact_and_limited_penetration(self):
+        audit=dict(minimum_cm=-1.09,worst_cm=.07,sectors=3,mean_sectors=6.85,
+                   peak_overlap_fraction=.0175)
+        self.assertTrue(review.snug_contact(audit))
+        for update in [dict(minimum_cm=-1.46),dict(worst_cm=.26),dict(sectors=1),dict(sectors=8),
+                       dict(mean_sectors=3.9),dict(peak_overlap_fraction=.041)]:
+            self.assertFalse(review.snug_contact(dict(audit,**update)))
+        for k in audit:
+            for bad in (None,float('nan'),True,float('inf')):
+                self.assertFalse(review.snug_contact(dict(audit,**{k:bad})))
+
     def test_free_hand_and_full_coverage(self):
         self.assertTrue(review.quality(single()))
         for test in [single(palm_contact=.49),single(free_gap=1.),single(free_gap=float('nan')),

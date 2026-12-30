@@ -25,7 +25,7 @@ CHECKS=('samples','wraps','finite','head_clearance','shaft_clearance','floor',
 # parts (including generated bone names) collapse to a single bucket.
 ZONES=('head','neck','chest','waist','pelvis','shoulderR','shoulderL','elbowR',
        'elbowL','wristR','wristL','palmR','palmL','other')
-HOLDS=('two','right','wide')
+HOLDS=('two','right','wide','snug')
 FAULTS=('shaft_clearance','head_clearance','slip')
 
 
@@ -84,12 +84,27 @@ def diagnostics(result):
     return notes
 
 
+def snug_contact(audit):
+    """A closer grip must wrap the shaft without burying it in the palm.
+
+    Measure the actual hand after rounding the game joints and weights.
+    Twelve angular bins cover the haft. Require at least two at all times
+    and four on average. Limit very deep contacts as well as separation.
+    """
+    keys=('minimum_cm','worst_cm','sectors','mean_sectors','peak_overlap_fraction')
+    if not all(type(audit.get(k)) in (int,float) and math.isfinite(audit[k]) for k in keys):
+        return False
+    return (-1.45<=audit['minimum_cm']<=audit['worst_cm']<=.25 and
+            2<=audit['sectors']<=audit['mean_sectors']<=12 and audit['mean_sectors']>=4 and
+            0<=audit['peak_overlap_fraction']<=.04)
+
+
 def obstruction(info):
     """Return the first failed quality check. None means every strike passed."""
     rows=info['strikes']
     if len(rows) not in (1,2) or info['samples']!=61:return 'samples'
     if 'recorded_one_hand' in info and 'one_hand' not in info:return 'measurement'
-    if 'one_hand' in info and (info.get('rig')!='biped' or info['one_hand'] not in ('right','wide')
+    if 'one_hand' in info and (info.get('rig')!='biped' or info['one_hand'] not in HOLDS[1:]
             or info.get('windup_pitch_rad')!=.7 or type(info.get('recorded_one_hand'))!=bool
             or any(k in info for k in ('compact_grip','adjusted_cuffs','shoulder_reach','support_roll_rad','opposed_grip'))):
         return 'measurement'
@@ -265,6 +280,8 @@ def packed(role,folder):
                         or audit['empty']!=len(base['strikes'])*base['samples']):
                     raise ValueError("Obstructed free hand")
                 continue
+            if solo=='snug' and not snug_contact(audit):
+                raise ValueError("Incomplete wrap around the mallet shaft")
             if audit['empty'] or audit['contact']!=len(base['strikes'])*base['samples']:
                 raise ValueError("Incomplete mallet grip coverage")
         compact=original.get('compact_grip')
@@ -336,8 +353,14 @@ def try_single(role,take,info,contact=None,history=None):
     """Retarget an observed strike before asking either camera to refilm."""
     import hammer_clear
     if info.get('rig')!='biped':return info
-    for hold in ('right','wide'):
-        if obstruction(info) not in FAULTS:break
+    # Only a measured loss of contact warrants closing the hand around
+    # the tool. Never substitute a grip for missing swing evidence.
+    missed=False
+    for hold in HOLDS[1:]:
+        reason=obstruction(info)
+        if reason not in FAULTS:break
+        if reason=='slip' and info.get('one_hand'):missed=True
+        if hold=='snug' and not missed:break
         if info.get('one_hand')==hold:continue
         if contact is not None:contact.clear()
         info=hammer_clear.measure(role,take,180000,save=True,conflicts=contact,solo=hold)

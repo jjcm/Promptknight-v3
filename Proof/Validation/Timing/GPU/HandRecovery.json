@@ -1,0 +1,47 @@
+{
+  "revision": 99,
+  "scope": "An anonymous replay of one recorded swing on a retained bind. Evaluated geometry and decoded game transforms. A separate rebuild of shoulder landmarks on the same surface checked the bind only.",
+  "input": "One observed lift and strike from the two wrists. No additional film.",
+  "measurements": {
+    "frames": 61,
+    "before_max_hand_gap_cm": 1.08,
+    "closer_grip_max_hand_gap_cm": 0.0708,
+    "packed_max_hand_gap_cm": 0.0699,
+    "packed_min_sectors_of_12": 3,
+    "packed_mean_sectors": 6.85,
+    "packed_peak_deep_overlap_fraction": 0.0175,
+    "travel_cm": 144.04,
+    "peak_joint_step_deg": 12.19,
+    "grip_check_passed": true
+  },
+  "delivery": {
+    "checked_with": "Original bind and repaired hammer",
+    "passed": false,
+    "blockers": 58,
+    "counts": {
+      "rear_grip_cm": 27,
+      "palm_gap_cm": 24,
+      "gun_accel_cm_per_60hz_step2": 3,
+      "joint_step_deg": 2,
+      "joint_speed_deg_s": 2
+    },
+    "aim_pistol_rear_grip_cm": 18.6337,
+    "swap_max_palm_gap_cm": 22.6183
+  },
+  "shoulder_check": {
+    "metric": "Shoulder span divided by combined shoulder-to-palm reach",
+    "before": 1.67,
+    "after": 0.483,
+    "saved_fits": 8,
+    "changed": 1,
+    "fit_accepted": true,
+    "worst_test_edge_ratio": 4.3752,
+    "weapon_retest_on_rebuilt_bind": false
+  },
+  "tests": [
+    "Tools/Forge/test_hammer_solo.py",
+    "Tools/Forge/test_drape.py",
+    "Tools/Forge/test_review.py"
+  ],
+  "outcome": "The grip repair passed, the release failed a separate firearm check. The adjusted sleeve pivots passed the pre-filming fit check only. No player deliveries are counted here."
+}

@@ -32,17 +32,26 @@ def plan(description):
     return spec, dict(width=w, height=h, prompt=prompt)
 
 
-def plate(path):
+def plate(path, *, guide=False):
     from PIL import Image, ImageOps
     if path.stat().st_size > 32 << 20:
         raise ValueError('Use a single still of at most 32 MiB')
     with Image.open(path, formats=['PNG', 'JPEG', 'WEBP']) as image:
-        if min(image.size) < 256 or max(image.size) > 4096 or getattr(image, 'n_frames', 1) != 1:
-            raise ValueError('Use one image between 256 and 4096 pixels per edge')
+        if max(image.size) > 4096 or getattr(image, 'n_frames', 1) != 1:
+            raise ValueError('Use one image up to 4096 pixels per edge')
+        if not guide and min(image.size) < 256:
+            raise ValueError('Use a cutout with at least 256 pixels per edge')
         view = ImageOps.exif_transpose(image)
         clean = Image.new('RGBA', view.size)
         clean.paste(view.convert('RGBA'))
         return clean
+
+
+def reference(path):
+    import artist
+    image = white(plate(path, guide=True))
+    image.thumbnail((1024, 1024))
+    return artist.prepare_reference(image)
 
 
 def generate(options, art):
@@ -52,6 +61,7 @@ def generate(options, art):
     import torch
     from ideogram4 import (PRESETS_4_6, Ideogram4_6Pipeline, Ideogram4_6PipelineConfig,
                            Qwen3VlLoraMagicPrompt, aspect_ratio_from_size, resolve_lora_dir)
+    refs = [reference(options.reference)] if options.reference else []
     weights = str(options.weights.resolve(strict=True))
     config = Ideogram4_6PipelineConfig()
     config.weights_repo = weights
@@ -59,11 +69,6 @@ def generate(options, art):
     agent = Qwen3VlLoraMagicPrompt.from_pipeline(pipe, resolve_lora_dir(weights), seed=0)
     preset = PRESETS_4_6['V4_6_TURBO_12']
     w, h = art['width'], art['height']
-    refs = []
-    if options.reference:
-        bg = white(plate(options.reference))
-        bg.thumbnail((1024,1024))
-        refs.append(bg)
     caption = agent.expand(art['prompt'], aspect_ratio=aspect_ratio_from_size(w,h), reference_images=refs or None)
     for index in range(options.attempts):
         with torch.inference_mode():

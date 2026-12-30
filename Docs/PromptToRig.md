@@ -54,6 +54,12 @@ You can catch this before filming. Check for a closed strip of fabric at several
 
 These [36 extra poses per sculpt](../Proof/Validation/Timing/GPU/HemRecovery.json) include running, aiming, crouching and jumping. Both are sculpts of **one design**. Six other meshes failed the clothing test and stayed untouched. We used no new drawing, sculpture or camera time. We still check the finished recordings for folds that pinch when the character crouches.
 
+### Check the pivot, too
+
+On another sculpt the shoulders were 93.5 cm apart, while each arm could reach only 28 cm. The cloth had a real opening, but it was down at the cuffs. A stretch test alone missed that. The resulting hand could hang more than 20 cm off a weapon during a swap.
+
+The [second check](../Tools/Forge/drape.py) traces the ridge of each sleeve back toward the neck. It only overrides an unusually wide, low pair of pivots when both sides agree and the hem is continuous. That brought the ratio of shoulder span to combined arm reach down from **1.67 to 0.48** on the same sculpt. The rule left the other seven fits in this replay alone. Fantasy bodies have wildly different proportions. The ratio on its own would make a poor rule.
+
 ## 3. Film two views on one clock
 
 [Watch the sky manta source](../Skills/prompt-to-rig/assets/fin-stroke.mp4) · [Watch the reconstructed rig](../Proof/FromPrompt/manta.mp4)
@@ -104,6 +110,12 @@ If a good recording fails clearance, we can reuse the timing and test a differen
 - Those three rigs had simple hands. A separate [articulated hand test](../Tools/Forge/test_hammer_solo.py) checks 30 finger joints and four sleeve joints across 122 samples. It also moves the shaft out of reach and verifies rejection.
 
 That is a replay study and a synthetic export test. They do not give us a success rate for new prompts.
+
+### A good swing can still belong to a broken skin
+
+In [one replay](../Proof/Validation/Timing/GPU/HandRecovery.json), the hand missed the handle by about 11 mm. We kept the timing from the recording and moved the grip a little higher and closer. After packing, the worst gap was under **1 mm** across all 61 frames. We also measured how much of the shaft the hand wrapped around. A hand buried in wood would score very well on distance alone.
+
+The hammer passed. The pistol still failed, so the skin stayed out of the game. That independent check sent us back to the shoulders. Keep separate receipts for the individual repair and the final delivery, or a perfectly good fix can hide a broken character.
 
 ## 5. Recover the earliest broken step
 

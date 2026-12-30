@@ -23,6 +23,8 @@ The optional local artist uses an installed Ideogram 4.6 Turbo 12 environment. T
   --seed 8191 --attempts 2 --out results/concepts
 ```
 
+A reference guides the drawing. For example, the encoder can turn a 159 × 181 photo into a 128 × 160 image and then reject it for being too small. The adapter enlarges it proportionally, then adds a neutral border to reach 256 × 320. It keeps all four edges, ignores EXIF after correcting orientation, and leaves the file untouched. This fixes an input error. A tiny image still contains very little detail.
+
 For an existing cutout or drawings from another model, use the first command with `--input`. The same checks apply. Inspect `sketch.json` and the selected `concept.png`. Preserve important internal whites like teeth and eyes. If a good drawing failed the background estimate, supply corrected alpha. Reusing the same geometry needs no additional video.
 
 ## Reconstruction
@@ -48,7 +50,9 @@ The fitter places anatomical landmarks, builds a hierarchy and estimates up to f
 
 The workshop expects a single body. It has templates for two-legged and four-footed subjects, eight-armed radial animals, crawlers with three to five pairs of walking legs, rays and broad flying wings, floating forms and serpents. A five-legged animal or a character made of independently floating objects requires a different solver. The fitted asset still needs a visual pass for proportions and contact with the ground.
 
-## Low tails
+## Sleeves, hems and tails
+
+Check where the upper arm pivots. A bell sleeve can create a false opening that moves the pivot out to the cuff. For a long garment, the fitter checks how the top of each sleeve slopes toward the hand. It can move implausibly wide, low joints in toward the body if it finds a continuous hem and both sleeves agree. A bag or hair on one side is weak evidence. Watch the shoulders rise and both hands reach before trusting the result.
 
 A continuous skirt needs different weights from a pair of trousers. The pre-film repair checks both feet, each extended hand and four bands of the lower garment. If these checks pass, a point on the hem can follow two adjacent bones on each side. The blend gets narrower near the shoes. This keeps the cloth connected while the feet move apart. Check for a compressed fold behind each knee in the crouch.
 

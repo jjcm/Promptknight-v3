@@ -36,6 +36,32 @@ def measure(spec,y,z,crotch,hand,socket):
                 sleeve_error=float(residual))
 
 
+def long_sleeves(spec,y,z,crotch,hand,socket,outline,height):
+    """Distinguish the ends of bell sleeves from the sides of a broad chest.
+
+    A continuous opening between the sleeve and its fringe can look like
+    an arm opening. It puts both pivots out near the cuffs. Require a full
+    hem, two matching sleeve ridges and a much lower, wider proposed joint
+    before preferring the garment fit. All measurements are scale-free.
+    """
+    if not outline or not height>0:return
+    broad=outline['socket']/height
+    if not (broad>.19 and broad>1.6*socket and broad>.56*np.max(np.abs(y))):return
+    cloth=measure(spec,y,z,crotch,hand,socket)
+    if not cloth or cloth['shoulder']-outline['shoulder']/height<.035:return
+    # Ridges that climb at different slopes can be a bag or loose hair
+    # rather than sleeves. Require independent support on both sides.
+    lateral=np.abs(y)
+    stations=np.linspace(.49,.83,11)*lateral.max()
+    for sign in (-1.,1.):
+        heights=[np.quantile(z[abs(sign*y-s)<.011],.92) for s in stations]
+        ridge=np.polyfit(stations,heights,1)
+        if not -1.9<ridge[0]<-.19:return
+        if np.max(np.abs(heights-np.polyval(ridge,stations)))>.055:return
+        if abs(np.polyval(ridge,socket)-.048-cloth['shoulder'])>.043:return
+    return cloth
+
+
 def weights(rig,pos,w):
     """Spread opposing leg pulls across the whole hem and protect the collar."""
     _,y,z=pos.T/rig.size[2]
