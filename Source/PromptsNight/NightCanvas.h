@@ -78,6 +78,7 @@ namespace Ink
         void Lobby();
         void MatchCount(double X,double Y,bool Solo);
         void Collection();
+        void Profile();
         void Studio();
         void Skeleton();
         void StrikePlane();

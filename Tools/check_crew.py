@@ -320,7 +320,7 @@ out = dict(topology="Independent Unreal Engine processes with isolated lockers a
            method="Each process starts with its own original Sabin delivery. All commands use scripted input.",
            executable='Mac Development' if opts.app else 'Unreal Editor -game',
            renders_host=opts.render_host,renders_guests=opts.render_guests,
-           processes=opts.size, opponents=32-opts.size+int(opts.departure=="board"), seats=[], checks=[])
+           processes=opts.size, opponents=100-opts.size+int(opts.departure=="board"), seats=[], checks=[])
 expected = set(keys)
 
 
@@ -354,17 +354,17 @@ def crew_changes():
     actual=people-int(opts.departure=='board')
     check("crew begins empty and reaches its expected size",changes[0][0]==0 and max(n for _,n,_ in changes)==people)
     check("crew transitions are continuous",all(a[1]==b[0] for a,b in zip(changes,changes[1:])))
-    check("all seat counts add up",all(0<n<=people and n+bots==32 for _,n,bots in changes))
+    check("all seat counts add up",all(0<n<=people and n+bots==100 for _,n,bots in changes))
     check("crew at deployment",changes[-1][1]==actual)
     if actual<people:
-        check("departed player replaced before drop",(people,actual,32-actual) in changes)
+        check("departed player replaced before drop",(people,actual,100-actual) in changes)
     drops=re.findall(r"Night drop\. (\d+) contestants, (\d+) sealed chests, (\d+) loose pickups\.",host)
     check("full field with sealed chests only",len(drops)==1+int(opts.encore) and
-          all(int(n)==32 and int(chests)>=259 and loose=='0' for n,chests,loose in drops))
+          all(int(n)==100 and int(chests)>=259 and loose=='0' for n,chests,loose in drops))
     fields=[tuple(map(int,m)) for m in re.findall(r"Night field has (\d+) players and (\d+) bots",host)]
     if fields:
         check("spawned people and bots match the last displayed counts",
-              fields==[(actual,32-actual)]*len(drops))
+              fields==[(actual,100-actual)]*len(drops))
         out["spawned"]=[dict(players=n,bots=b) for n,b in fields]
     out["roster"]=[dict(prior=prior,humans=n,bots=bots) for prior,n,bots in changes]
     out["drops"]=[dict(humans=actual,bots=int(n)-actual,sealed=int(chests),loose=int(loose))
@@ -401,9 +401,9 @@ if opts.departure:
     if early:
         check("no early charge", "Night deployed with" not in reports[-1] and all(
             "Night boarding restored, retrying" in log for log in reports[:-1]))
-        check("no contest", "Night finish #32 "+person+" " not in host)
+        check("no contest", "Night finish #100 "+person+" " not in host)
     else:
-        check("departure loss", "Night finish #32 "+person+" by Departure (9)" in host
+        check("departure loss", "Night finish #100 "+person+" by Departure (9)" in host
               and departed["results"][0]["left"] and not departed["results"][0]["kept"])
     check("left trial state", next(x["state"] for x in departed["skins"] if x["skin"]==keys[-1])==(0 if early else 2))
     for i in people:
@@ -416,7 +416,7 @@ if opts.departure:
         check(tag+"deployed once", log.count("Night deployed with ")==1 and profile['games']==1
               and len(profile["results"])==1 and not profile['ticket'] and not profile['atStake'])
         match=profile['results'][0]
-        check(tag+"other players unaffected", not match["left"] and match["skin"]==keys[i] and match["players"]==32)
+        check(tag+"other players unaffected", not match["left"] and match["skin"]==keys[i] and match["players"]==100)
         returned = 3 if profile["assigned"] == keys[-1] else 2
         check(tag+"departure circulation", [s["state"] for s in profile["skins"] if s["skin"]==keys[-1]]
               == ([] if early else [returned]))
@@ -467,7 +467,7 @@ for i in people:
     check(proxy + "correct endpoint", "Role 3" in log if i else "Night launch " in log)
     check(proxy + "no packet history overflows", "Warning: FNetPacketNotify" not in log)
     check(proxy + "no movement overruns", "GetSimulationTimeStep() - Max iterations" not in log)
-    check(proxy + "ready before deployment", 0 < log.index("Night cast ready 32") < log.index("Night deployed with "))
+    check(proxy + "ready before deployment", 0 < log.index("Night cast ready 100") < log.index("Night deployed with "))
     check(proxy + "no late model load", "Dressed " not in log.split("Night deployed with ")[1].split("phase 5")[0])
     profile = re.findall(r"Shot profile (p[a-f0-9]{32}) body ([0-9.]+) critical ([0-9.]+) cm2. x([0-9.]+) x([0-9.]+)", log)
     if not i:
@@ -479,7 +479,7 @@ for i in people:
         check(proxy + "all three travel takes for every player before deployment",seen_travel==expected)
     check(proxy + "independent hit profiles", {p[0]:p[1:] for p in profile} == reference and set(reference)==expected)
     check(proxy+"correct number of deployments", log.count("Night deployed with ") == rounds
-          and log.count("Night cast ready 32") == rounds)
+          and log.count("Night cast ready 100") == rounds)
     check(proxy + "no early deployment", log.count("Night received verified skin") == opts.size-1 and
           log.rindex("Night received verified skin") < log.index("Night deployed with " if i else "Night launch "))
     check(proxy + "closed", "phase 5" in log and "alive 1 " in log and f"Night exercise settled {role}" in log)
@@ -490,8 +490,8 @@ for i in people:
     check(proxy+"all public titles", all(items[k]["name"]==titles[keys.index(k)].replace("_"," ") for k in items))
     check(proxy+"prompts private", all(s["prompt"]=="From the Blender" for k,s in items.items() if k!=own))
     history = list(reversed(summary["results"]))
-    deployed = re.findall(r"Night deployed with (\w+) \(32 in match\)",log)
-    results = re.findall(r"Night result #(\d+) of 32, (\d+) tags",log)
+    deployed = re.findall(r"Night deployed with (\w+) \(100 in match\)",log)
+    results = re.findall(r"Night result #(\d+) of 100, (\d+) tags",log)
     check(proxy+"one result per deployment", len(deployed)==len(results)==rounds)
     rights = set()
     replay = []
@@ -502,7 +502,7 @@ for i in people:
         ranks[j].add(place)
         current = game["skin"]
         check(slot+"deployed requested skin", current==deployed[j] and current in (expected if not j else expected|stock))
-        check(slot+"rank", 1 <= place <= 32 and not game["left"] and game["players"] == 32
+        check(slot+"rank", 1 <= place <= 100 and not game["left"] and game["players"] == 100
               and results[j]==(str(place), str(game["tags"])))
         if place==1:
             check(slot+"announced champion", ALIASES[i]==champions[j])
@@ -548,7 +548,7 @@ for i in people:
     out["seats"].append(dict(alias=ALIASES[i], role=role, model=CAST[i], placement=rank,
                         eliminations=match["tags"], kept=match["kept"], sha256=records[i]["bundle"],
                         seen=len(keys),
-                        warmup_seconds=float(extract(r"Night cast ready 32 in ([0-9.-]+) s",log)[0]),
+                        warmup_seconds=float(extract(r"Night cast ready 100 in ([0-9.-]+) s",log)[0]),
                         game_thread_attach_max_ms=max([float(t) for t in re.findall(r"Night prepared skin .*? in ([.0-9]+) ms", log)],default=0),
                         bytes_sent=sum(int(b) for b, _ in sent),
                         upload_seconds=[float(t) for _, t in sent]))

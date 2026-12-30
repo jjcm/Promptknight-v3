@@ -4,7 +4,7 @@
 
 **The 600-second target starts when the player submits a prompt and ends when Unreal can equip the verified trial.** The game currently runs the models on Sabin. A warm B300 pool is a capacity estimate. No rental, deployment or B300 performance test has taken place.
 
-The timing reports below describe past experiments. The December regression folders and research archives on Sabin have been retired. Exact source replays of those runs are no longer available. For a repeat study, use new [synthetic fixtures](SkinQA.md) and save the measurements before releasing the working directory. [Queue retention](Online.md) keeps three successful source sets across both lanes.
+The timing reports below describe past experiments. The December regression folders and research archives on Sabin have been retired. Exact source replays of those runs are no longer available. For a repeat study, use new [synthetic fixtures](SkinQA.md) and save the measurements before releasing the working directory. [Queue retention](Online.md) keeps separate histories of three successes and three failures across both lanes.
 
 ## What 480p changes
 

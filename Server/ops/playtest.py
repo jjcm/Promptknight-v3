@@ -15,8 +15,16 @@ def files(root,tag):
     p.mkdir(parents=True,exist_ok=True,mode=0o700)
     return p/(tag+'.session'),p/(tag+'.code')
 
+def fixture_names(count):
+    # Keep the existing eight profiles and give each extra seat its own
+    # stable test identity. Slicing a short list silently launched too few.
+    if not 1 <= count <= 100:
+        raise ValueError('Expected between 1 and 100 clients')
+    names=['indigo','juniper','rust','cobalt','pea','alder','honey','squall']
+    return names[:count]+[f'field_{i:03}' for i in range(len(names)+1,count+1)]
+
 def configure(n,size,accounts):
-    names=['indigo','juniper','rust','cobalt','pea','alder','honey','squall'][:n]
+    names=fixture_names(n)
     # Leave a hashing slot free on the small VPS for real players.
     for name in names:
         accounts.append(login(name,True))
@@ -44,6 +52,10 @@ def configure(n,size,accounts):
         request(ls,'party?game=1',dict(action='invite',username=profile['username']))
         request(s,'party?game=1',dict(action='accept',username=target['username']))
 
+def launch_gap(clients, lead):
+    return min(1.25, max(1., 6. - lead) / max(1, clients - 1 - bool(lead)))
+
+
 def build_for(opts, index):
     return opts.peer_app if index == 1 and opts.peer_app else opts.app
 
@@ -60,7 +72,7 @@ def version_of(app):
 def cli(argv=None):
     parser=argparse.ArgumentParser()
     parser.add_argument('tag')
-    parser.add_argument('--clients',type=int,default=2,choices=range(1,9))
+    parser.add_argument('--clients',type=int,default=2,choices=range(1,101))
     parser.add_argument('--party',type=int,default=2,choices=range(1,5))
     parser.add_argument('--render',type=int,default=1)
     parser.add_argument('--app',type=Path)
@@ -247,6 +259,16 @@ def main(opts):
     finally:
         sign_out(dest,opts.tag,accounts)
 
+def fixture_skin(slot, primary, page):
+    pool=['sol','guest_fiddle','sumi','kite','guest_fox','dash','kiko']
+    prefer=primary if slot==0 else pool[(slot-1)%len(pool)]
+    earned={r['id'] for r in page['locker'] if r['wins']>0}
+    if prefer in earned:return prefer
+    choice=page['assigned']['id']
+    if choice:return choice
+    if not earned:raise ValueError('Test player has no trial or earned skin')
+    return min(earned)
+
 def run_game(opts,dest,accounts):
     print('Ready',opts.clients,'private test accounts, party size',opts.party,flush=True)
     stats=[request(s,"stats")['matches']for _,s in accounts]
@@ -254,23 +276,17 @@ def run_game(opts,dest,accounts):
         # No unowned custom skin may be selected for a test.
         assert any(s['id']==opts.skin and s['state']=='ready' for s in request(accounts[0][1],"skins")['skins'])
     # A requested skin is selectable only if the account has won with it.
-    requested=[opts.skin,'sol','guest_fiddle','sumi','kite','guest_fox','dash','kiko']
-    selected=[]
-    for i,(_,s) in enumerate(accounts):
-        page=request(s,'locker?draw=1')
-        earned={r['id'] for r in page['locker'] if r['wins']>0}
-        choice=requested[i] if requested[i] in earned else page['assigned']['id']
-        if not choice:choice=sorted(earned)[0]
-        selected.append(choice)
+    selected=[fixture_skin(i, opts.skin, request(s,'locker?draw=1')) for i, (_,s) in enumerate(accounts)]
     entries=[]
     room=secrets.token_hex(16)
     try:
         for i,(profile,s) in enumerate(accounts):
             if i==opts.party and opts.first_party_lead:time.sleep(opts.first_party_lead)
             elif i and opts.app:
-                # Give AppKit time to register each packaged instance before
-                # another one starts. Keep the two-party launch order intact.
-                time.sleep(1.25)
+                # AppKit needs a gap between instances. Bound total startup
+                # skew so the first squad cannot spend the whole 12 s
+                # matchmaking window in queue before the last squad spawns.
+                time.sleep(launch_gap(opts.clients, opts.first_party_lead))
             tag=opts.tag+str(i)
             home=dest/str(i)
             token,code=files(home,tag)
@@ -451,7 +467,7 @@ def run_game(opts,dest,accounts):
                     row['leftFirst']=row['slot']==first
             else:
                 verify_parties(summary,opts.party,opts.medic)
-            result=dict(fighters=32,humans=opts.clients,groupSize=opts.party,seed=opts.seed,clients=summary,fastReturn=opts.fast_return,
+            result=dict(fighters=100,humans=opts.clients,groupSize=opts.party,seed=opts.seed,clients=summary,fastReturn=opts.fast_return,
               scope="Scripted endgame with isolated QA accounts on the deployed HTTPS and WSS service. Each client used a separate Unreal instance on the same Mac.")
             if opts.remotes:
                 scope=["Scripted game on the deployed HTTPS and WSS service with private QA accounts."]

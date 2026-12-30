@@ -1,5 +1,7 @@
 #pragma once
 #include "ReefGeometry.h"
+#include "Containers/ArrayView.h"
+#include "Templates/Function.h"
 
 /** The Brasswing Limited, the island's elevated express, modelled for M_Enamel.
  *  Pure geometry in local centimetres: +X runs forward, +Y is right, +Z is up and
@@ -36,4 +38,53 @@ namespace NightExpressArt
      *  Hang two under every car at X +-560. Wheels are part of the mesh and do
      *  not turn, so their faces are kept round and even. */
     void RunningGear(Reef::FReefMesh& M);
+
+    /** The weather at one pier. Nothing here looks it up, so whoever knows the
+     *  island has to say. Bearings are in radians in the frame of the pier, from
+     *  +X towards +Y. */
+    struct FWinter
+    {
+        double Cold=1.;     // from 0 at the edge of the snow country to 1 well inside it
+        double Gale=0.;     // where the wind blows to
+        double Noon=0.;     // where the sun stands
+        double Reach=300.;  // how far from the axis snow may lie on the ground, at least 265
+        FVector Place=FVector::ZeroVector;  // the foot of the pier on the island
+        double Yaw=0.;      // and the bearing of its +X there
+        FLinearColor Soil=FLinearColor::White;  // what the ground about it is painted with
+        int Pier=0;         // counted along the line. It picks one of six forms
+    };
+
+    /** Bedrock, snow and ice about the foot of a pier, and what drips from its
+     *  head. Same frame and Height as Pylon, which has to be there as well.
+     *
+     *  Ground gives the level of the land at X, Y in that frame. The rock stands
+     *  in the box X +-84, Y +-102 that stops a fighter. It is about 150 to 600
+     *  high and takes up little more than a third of the pier, and there is none
+     *  at all under one too short for it. Beds, snow and ice reach at most 30
+     *  past that box. Beyond them there are only drifts and slabs, up to knee
+     *  height against the rock and up to a step elsewhere. About 4500 triangles. */
+    void Footing(Reef::FReefMesh& M,double Height,const FWinter& Winter,TFunctionRef<double(double,double)> Ground);
+
+    /** Where two lengths of the girder meet. */
+    struct FJoint
+    {
+        FVector At=FVector::ZeroVector;     // between the rails and level with their tops
+        FVector Side=FVector::RightVector;  // across to the right, long enough to reach the mitre
+        FVector Up=FVector::UpVector;
+        double Mile=0.;     // cm along the line
+        double Cold=0.;     // as in FWinter, and 0 wherever people sweep
+        double Lee=0.;      // how squarely the wind blows to the right, from -1 to 1
+        double Sun=0.;      // how squarely the right side faces the sun
+        int Node=0;         // which joint it is. Chance goes by this and by Mile
+        bool Pier=false;    // a pier may stand under it
+    };
+
+    /** Snow on the deck and ice on the girder, from the second joint to the last
+     *  but one. The two lengths outside those are only there to light the seams,
+     *  so that sectors which are drawn apart meet without one.
+     *
+     *  It fills in what a fighter already stands on beside the rails. Nothing is
+     *  higher than Z 5 there or Z -6 between the rails, so every train passes
+     *  over it. About 450 triangles to a length. */
+    void Snowline(Reef::FReefMesh& M,TConstArrayView<FJoint> Line);
 }

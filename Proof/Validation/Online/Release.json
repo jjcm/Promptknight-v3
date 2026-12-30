@@ -6,8 +6,8 @@
     "range",
     "checksum"
   ],
-  "version": "0.7.9",
-  "sha256": "16295821d49a05bbd524654651f7f68a92c88fecb716a4cf67506cc35be5a292",
-  "bytes": 1212353324,
+  "version": "0.8.0",
+  "sha256": "bb24cd0debfc4db7b0cd5ac897a8056f957b721b094b9011b2438ea096efaa9d",
+  "bytes": 1212587206,
   "notarized": true
 }

@@ -20,7 +20,7 @@ def require(valid, message):
         raise ValueError(message)
 
 
-def player(row, size, players, data):
+def player(row, size, players, data, field=100):
     require(hashlib.sha256(data).hexdigest() == row["signature"], "Client log changed")
     log = data.decode(errors="replace")
     slot = row["slot"]
@@ -30,9 +30,11 @@ def player(row, size, players, data):
             "Night online rehearsal completed" in log, "Incomplete match")
     require(all(type(row[k]) is int and 0 < row[k] < 10**7 for k in ("sent", "received", "rank")),
             "Invalid transfer or placement")
-    require(row["rank"] <= 32 and min(row["sent"], row["received"]) > 35, "No relay exchange")
+    require(row["rank"] <= field and min(row["sent"], row["received"]) > 35, "No relay exchange")
     rank = re.search(r"Night (?:online verified )?result #(\d+)\b", log)
     require(rank and int(rank[1]) == row["rank"], "Placement differs")
+    require(f"Night online verified result #{row['rank']}, field {field}" in log or
+            f"Night result #{row['rank']} of {field}," in log, "Field size differs")
     require(f"Night closed relay slot {slot}, datagrams out {row['sent']} in {row['received']}" in log,
             "Transfer did not match the client log")
     require(row["partyPins"] == row["gamePins"] == size and
@@ -62,10 +64,10 @@ def match(folder):
     size = data["groupSize"]
     seed = data["seed"]
     require(type(seed) is int and type(n) is int and type(size) is int and
-            data["fighters"] == 32 and 1 <= size <= 4 and 2 <= n <= 8 and n % size == 0,
-            "Expected full squads in a 32-fighter relay match")
+            data["fighters"] == 100 and 1 <= size <= 4 and 2 <= n <= 100 and n % size == 0,
+            "Expected full squads in a 100-fighter relay match")
     require(sorted(c["slot"] for c in rows) == list(range(n)), "Incomplete seats")
-    by_slot = {row["slot"]: player(row, size, n, (folder / str(i) / "game.log").read_bytes())
+    by_slot = {row["slot"]: player(row, size, n, (folder / str(i) / "game.log").read_bytes(), data["fighters"])
                for i, row in enumerate(rows)}
     host = next(c for c in rows if not c["slot"])
     info, log = by_slot[0]

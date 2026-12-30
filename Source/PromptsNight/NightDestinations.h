@@ -28,7 +28,7 @@ namespace NightDestinations
     const TArray<FNightPlace>& Districts();
     const TCHAR* Name(int Kind,int Edition);
     FString At(FVector Here,int* Label=nullptr);
-    TArray<int> Flights(int32 Seed,bool Solo=false);
+    TArray<int> Flights(int32 Seed);
 #if !UE_BUILD_SHIPPING
     bool Survey();
 #endif

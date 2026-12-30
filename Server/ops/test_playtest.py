@@ -18,7 +18,7 @@ import relay_windows
 class ReportChecks(unittest.TestCase):
     sample = (b"Night relay authorized slot 1 of 2\nNight drop clock 7.969 ready\n"
               b"Night online verified 2 private drop pins\nNight online verified 2 field markers\n"
-              b"Night online verified result #1, field 32\nNight online rehearsal completed\n"
+              b"Night online verified result #1, field 100\nNight online rehearsal completed\n"
               b"Night closed relay slot 1, datagrams out 62 in 98\nprivate_fixture")
 
     def row(self):
@@ -28,6 +28,8 @@ class ReportChecks(unittest.TestCase):
     def test_summary_only_includes_checked_counters(self):
         result, _ = relay_report.player(self.row(), 2, 2, self.sample)
         self.assertNotIn("private_fixture", json.dumps(result))
+        with self.assertRaisesRegex(ValueError, "Field size"):
+            relay_report.player(self.row(), 2, 2, self.sample, 32)
         self.assertEqual(result["dropSeconds"], 7.969)
         with self.assertRaisesRegex(ValueError, "changed"):
             relay_report.player(self.row(), 2, 2, self.sample + b"exit")
@@ -138,12 +140,38 @@ class MixedPlatformChecks(unittest.TestCase):
 
 
 class PartyChecks(unittest.TestCase):
+    def test_match_slots_start_together_inside_the_queue_window(self):
+        self.assertEqual(playtest.launch_gap(4, 0), 1.25)
+        for count in (9, 12, 32, 100):
+            for lead in (0, 3, 6, 9):
+                gap = playtest.launch_gap(count, lead)
+                self.assertGreater(gap, 0.)
+                self.assertLessEqual(gap * (count - 1 - bool(lead)) + lead, 10.01)
+
+    def test_full_field_uses_a_distinct_identity_per_client(self):
+        names = playtest.fixture_names(100)
+        self.assertEqual(len(names),100)
+        self.assertEqual(len(set(names)),100)
+        self.assertEqual(names[:2],['indigo','juniper'])
+        self.assertEqual(playtest.fixture_names(9),names[:9])
+        self.assertEqual(100,playtest.cli(['full','--clients','100','--party','4']).clients)
+        for count in (0,101):
+            with self.assertRaises(ValueError):
+                playtest.fixture_names(count)
+
     def setUp(self):
         self.rows = [
             dict(slot=slot, partyPins=2, gamePins=2, rank=rank, dropSeconds=7.9,
                  rescue=True, team=dict(players=2, revives=1, returns=1))
             for slot, rank in ((2, 3), (3, 3), (0, 1), (1, 1))
         ]
+
+    def test_full_field_has_an_eligible_skin_for_every_slot(self):
+        fresh = dict(locker=[dict(id='sol',wins=0)],assigned=dict(id='my_trial'))
+        kept = dict(locker=[dict(id='sol',wins=2)],assigned=dict(id=''))
+        for slot in range(100):
+            self.assertEqual(playtest.fixture_skin(slot,'sol',fresh),'my_trial')
+            self.assertEqual(playtest.fixture_skin(slot,'trial',kept),'sol')
 
     def test_peer_uses_selected_release(self):
         with TemporaryDirectory() as tmp:

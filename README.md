@@ -12,7 +12,7 @@ Win the match and the character is yours. Lose a one-match trial and the skin go
 - **Windows x86-64.** Extract the whole ZIP to a writable folder. Open `PromptKnight.exe` next to the `Game` folder to get updates. The [Windows build](Docs/Windows.md) is unsigned.
 - **Linux x86-64.** [Verify and extract the archive](Docs/Linux.md#play), then run `./PromptKnight/PromptKnight.sh` with a Vulkan driver.
 
-Check the installed version at the bottom right of the lobby. On 0.7.0 and later, choose **Restart for** when an [update](Docs/Updates.md) is ready. Earlier versions need one full download from the site. Everyone in your party should install the [same multiplayer version](Docs/Online.md#multiplayer-compatibility). Version 0.7.9 changes terrain collision and weapon upgrades. The island, sounds, weapons and **35 playable skins** are included for offline play. Local development builds also include five Meshy comparison rigs in the Motion Lab.
+Check the installed version at the bottom right of the lobby. On 0.7.0 and later, choose **Restart for** when an [update](Docs/Updates.md) is ready. Earlier versions need one full download from the site. Everyone in your party should install the [same multiplayer version](Docs/Online.md#multiplayer-compatibility). Version 0.8.0 brings 100-fighter multiplayer, a profile with your owned skins and [changes to gun handling](Docs/Combat.md). The island, sounds, weapons and **35 playable skins** are included for offline play. Local development builds also include five Meshy comparison rigs in the Motion Lab.
 
 1. Your first skin is assigned at random. A new custom creation gets a one-match trial automatically. Practice on the island without spending the trial.
 2. Select **Play Solo** or press **Enter**. You have eight seconds to click your landing spot on the map. Steer the glider with **WASD**. Listen for the choir near a chest. Every building starts with at least one chest. Press **E** to open it, then **E** again near the weapon and its companion item. Keep moving toward the safe circle. You face 99 bots in Solo. Multiplayer supports up to eight people with bots filling the field to 32.
@@ -39,7 +39,7 @@ To try a full car by yourself, choose **Island practice**. Press **M**, then **B
 
 ## Play together
 
-Choose **Multiplayer → Sign in or create account**. Match the game code in your browser. Add friends by username and invite up to three to [your party](Proof/Validation/Online/Party.png). Everyone picks a skin and readies up, then the leader starts the search. Up to eight people share a 32-fighter match. [Choose a landing site](Proof/Validation/Online/SquadDrop.png) together. Middle-click a location to put a numbered pin on the map and compass. Only your party sees it. [Online play and local rooms](Docs/Play.md#play-with-friends) · [Hosting and release checks](Docs/Online.md)
+Choose **Multiplayer → Sign in or create account**. Match the game code in your browser. Add friends by username and invite up to three to [your party](Proof/Validation/Online/Party.png). Everyone picks a skin and readies up, then the leader starts the search. On 0.8.0, each match has 100 seats. Bots fill any seats left after matchmaking. [Choose a landing site](Proof/Validation/Online/SquadDrop.png) together. Middle-click a location to put a numbered pin on the map and compass. Only your party sees it. [Online play and local rooms](Docs/Play.md#play-with-friends) · [Hosting and release checks](Docs/Online.md)
 
 ## Create a skin
 

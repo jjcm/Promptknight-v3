@@ -87,6 +87,11 @@ public:
     {
         return Gear.IsValidIndex(Gun)?NightRules::RankedGun(Gun,Gear[Gun].Tier,Gear[Gun].Variant):NightRules::Gun(Gun);
     }
+    double OpticGain() const
+    {
+        if(!Gear.IsValidIndex(Gun) || LocalZoom<=0.f || UsingTool())return 1.;
+        return NightHandling::OpticGain(NightRules::Gun(Gun,Gear[Gun].Variant),WeaponStats(),CameraFov);
+    }
     float Speed() const;
     UNightMovement* Travel() const {return CastChecked<UNightMovement>(GetCharacterMovement());}
     uint16 Pace() const {return GetLocalRole()==ROLE_SimulatedProxy?TravelHint:Travel()->Hint();}
@@ -268,6 +273,8 @@ private:
     FVector ToolSpot=FVector::ZeroVector,ToolAxis=FVector::ZeroVector;
     int32 ToolStroke=-1;
     bool PendingBlow=false;
+    bool BufferedPress=false;
+    bool ReadyBy(float Deadline) const;
     uint16 LastStroke=0;
     float NextShot=0,FootClock=0,TurnPrev=0,AirClock=0,RetryDress=0,DriftYaw=0;
     friend class UWardrobe;

@@ -28,7 +28,8 @@ FString FNightReply::Error() const
 void UNightOnline::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    // Wire 6 starts at 0.7.9 with tier-specific weapon stats and upgrade RPCs.
+    // Wire 7 starts at 0.8.0 with a 100-seat roster. Older clients
+    // understand at most eight humans and join a separate queue.
     // Keep Unreal's full engine and serializer compatibility checks.
     Collection.InitializeDependency<UNightBook>();
     Book=GetGameInstance()->GetSubsystem<UNightBook>();
@@ -234,7 +235,8 @@ void UNightOnline::ChangeIdentity(ANightPilot& Local)
     LastError.Reset();
     StagedId.Reset();StagedName.Reset();
     Local.AliasEdit=Book->Alias;
-    Local.LockerPage=Local.LockerTab=0;
+    Local.LockerPage=Local.LockerTab=Local.ProfilePage=0;
+    StatsReady=false;
     Local.StudioKey=Book->Selected;
     if(!Local.Forge->Busy())Local.Forge->Error.Reset();
     Local.RosterChanged();
@@ -259,6 +261,7 @@ void UNightOnline::Reset(bool Erase)
     Auth.Reset();LinkSecret.Reset();LinkCode.Reset();Leader.Reset();Status.Reset();
     FriendName.Reset();Party.Reset();Invites.Reset();Friends.Reset();Seats.Reset();
     Games=Wins=Tags=QueueCount=FreeSeconds=Panel=FriendPage=0;
+    StatsReady=false;
     WaitingTrials.Reset();Legacy.Reset();ReturningSkin.Reset();IsRematch=false;
     Sketch=nullptr;SketchKey.Reset();SketchPending.Reset();
     LabCatalog.Reset();PendingCatalog.Reset();LoadingLab=false;NextLab=0.;
@@ -269,13 +272,13 @@ void UNightOnline::Reset(bool Erase)
     LabAllowed=StagedLab=false;
     Account.Reset();Username.Reset();StagedId.Reset();StagedName.Reset();
     ReturnToParty=AuthExpired=Queued=Online=Waiting=Requesting=WorkerReady=CanPay=Submitting=Probe=Opening=false;
-    Polling=Fetching=Publishing=AssetBusy=SocialLoaded=false;
+    Polling=Fetching=Publishing=SocialLoaded=false;
     IdentityPending=true;
     ClearMatch();
 }
 void UNightOnline::SignOut()
 {
-    if(!SignedIn() || !LocalGame() || Locked() || Requesting || Publishing || AssetBusy || !PendingScores.IsEmpty())
+    if(!SignedIn() || !LocalGame() || Locked() || Requesting || Publishing || !Downloading.IsEmpty() || !PendingScores.IsEmpty())
     {
         Error(TEXT("Finish syncing and leave matchmaking before signing out."));
         return;
@@ -320,9 +323,10 @@ void UNightOnline::Refresh()
 void UNightOnline::Stats()
 {
     NextStats=FPlatformTime::Seconds()+45.;
-    Call(TEXT("/v1/stats"),nullptr,[this](const FNightReply& R)
+    Call(TEXT("/v1/stats"),nullptr,[this,Owner=Account](const FNightReply& R)
     {
-        if(!R.Good())return;
+        if(!R.Good() || Owner!=Account)return;
+        StatsReady=true;
         Games=int(Num(R.Data,TEXT("matches")));Wins=int(Num(R.Data,TEXT("wins")));Tags=int(Num(R.Data,TEXT("eliminations")));
     });
 }
@@ -466,7 +470,7 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
     if(System)Body->SetStringField(TEXT("match"),MatchId);
     const FString Expected=MatchId;
     // Older clients use distinct Unreal replication layouts.
-    Call(TEXT("/v1/party?game=1&wire=6&launch=")+LaunchId,Body,[this,Action,Expected](const FNightReply& R)
+    Call(TEXT("/v1/party?game=1&wire=7&launch=")+LaunchId,Body,[this,Action,Expected](const FNightReply& R)
     {
         Requesting=false;
         NextSocial=0.;

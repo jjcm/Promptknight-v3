@@ -15,6 +15,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Engine/Texture2D.h"
+#include "SceneView.h"
 
 namespace Ink
 {
@@ -232,8 +233,13 @@ void FUI::Reticle(ANightFighter* Who)
     const Point O(800,450);
     const double Zoom=Who->LocalZoom;
     const auto Class=Who->WeaponStats();
-    const double ShotAge=FMath::Max(0.f,P.Time()-P.ShotTime);
-    const double Pulse=exp(-15*ShotAge)*Class.Kick;
+    const float Hit=P.Time()-P.HitTime;
+    const bool SameGun=P.Hearing.Get()==Who && Who->Gear.IsValidIndex(Who->Gun) &&
+        P.ShotModel==Who->Gun*NightRules::Variants+Who->Gear[Who->Gun].Variant;
+    const double ShotAge=SameGun?FMath::Max(0.f,P.Time()-P.ShotTime):10.;
+    const double Pulse=ShotAge<.23?exp(-24.*ShotAge)*FMath::Min(1.6,double(Class.Kick)):0.;
+    const bool Cycling=SameGun && !Class.Repeating && ShotAge<Class.Interval && Who->Gear[Who->Gun].Loaded>0 &&
+        Who->ReloadAt<0 && Who->SwapAt<0;
     const bool Tool=Who->UsingTool();
     const int Target=Who->ToolTarget();
     if(State.Island && State.Island->Architecture.IsLive(Target))
@@ -278,6 +284,13 @@ void FUI::Reticle(ANightFighter* Who)
             Line(O+D1*D*.67,O+D1*D,6,Night);
         }
         Disk(O.X,O.Y,3,Red);
+        if(Cycling)
+        {
+            // A short sweep below the sight records the bolt cycle, clear
+            // of the vertical hash marks and the rangefinder.
+            Arc(O.X,O.Y,22.,Tint(Night,.82),.395,.605,4.);
+            Arc(O.X,O.Y,22.,Paper,.395,.395+.21*ShotAge/Class.Interval,2.);
+        }
         if(Class.Rangefinder)
         {
             // Only the object under the crosshair. Stop at solid cover,
@@ -318,68 +331,113 @@ void FUI::Reticle(ANightFighter* Who)
     }
     else
     {
-        // Project the cone used by ballistics through the current lens.
-        // Compress only the outer tail to keep jump shots legible.
+        // The inner ends show the cone. Send the firing impulse out through
+        // the ends of the ticks, so it never pretends to be extra spread.
+        // Read the actual view projection, including on ultrawide displays.
         const double Lens=Who->CameraFov>1.f?Who->CameraFov:83.f;
-        const double Radius=800.*tan(FMath::DegreesToRadians(double(Who->FiringCone())))/tan(Lens*PI/360.);
-        const double Step=4.+42.*(1.-exp(-Radius/63.))+FMath::Min(12.,Pulse*3.8);
-        if(Who->Gun==NightRules::Shotgun)
+        const double Focal=Canvas.SceneView?(Y1-Y0)*.5*Canvas.SceneView->ViewMatrices.GetViewToClip().M[1][1]:
+            800./tan(Lens*PI/360.);
+        const double Radius=Focal*tan(FMath::DegreesToRadians(double(Who->FiringCone())));
+        const bool Scatter=Who->Gun==NightRules::Shotgun;
+        const double Step=FMath::Clamp(Radius,5.5,Scatter?96.:67.);
+        const double Length=8.+Pulse*5.;
+        if(Scatter)
         {
-            Arc(800,450,Step+6,Tint(Night,.76),0,1,4);
-            Arc(800,450,Step+6,Paper,0,1,1.8);
+            for(double A:{.055,.305,.555,.805})
+            {
+                Arc(O.X,O.Y,Step,Tint(Night,.67),A,A+.14,3.6);
+                Arc(O.X,O.Y,Step,Tint(Paper,.87),A,A+.14,1.55);
+            }
         }
         const bool Lit=Class.Optic && Zoom>.75;
         const C Dot=Who->Gun==NightRules::Pistol?Hue(0xff593c):Sea;
-        if(Lit)
+        if(Lit && Hit>.075f)
         {
             const double RadiusAim=FMath::Max(15.,Step+6.);
+            const double SightAlpha=FMath::SmoothStep(.075,.23,double(Hit));
             for(double A:{.045,.295,.545,.795})
             {
-                Arc(O.X,O.Y,RadiusAim,Tint(Night,.7),A,A+.16,3.8);
-                Arc(O.X,O.Y,RadiusAim,Tint(Dot,.95),A,A+.16,1.75);
+                Arc(O.X,O.Y,RadiusAim,Tint(Night,.7*SightAlpha),A,A+.16,3.8);
+                Arc(O.X,O.Y,RadiusAim,Tint(Dot,.95*SightAlpha),A,A+.16,1.75);
             }
         }
         for(double A:{0.,.25,.5,.75})
         {
             Point V(cos(A*2*PI),sin(A*2*PI));
-            Line(O+V*(Step-1),O+V*(Step+10),4,Tint(Night,.77));
-            Line(O+V*Step,O+V*(Step+9),2.3,Paper);
+            Line(O+V*(Step-1.),O+V*(Step+Length+1.),4,Tint(Night,.77));
+            Line(O+V*Step,O+V*(Step+Length),2.3,Cycling?Tint(Paper,.42):Paper);
+            if(Cycling)
+                Line(O+V*Step,O+V*(Step+Length*ShotAge/Class.Interval),2.3,Paper);
         }
         Disk(O.X,O.Y,Lit?4.:3.3,Tint(Night,.72));
         Disk(O.X,O.Y,Lit?2.65:1.9,Lit?Dot:Paper);
     }
-    float Hit=P.Time()-P.HitTime;
-    if(Hit<.64f)
+    if(Hit>=0.f && Hit<.64f)
     {
         double Rise=FMath::SmoothStep(.0,.64,double(Hit));
         const double Opacity=1.-Rise*Rise;
-        const C Tone=Tint(P.KillFlag?Red:P.CriticalFlag?Sun:!P.DamageNumber?Sea:Paper,Opacity);
-        const double Size=43-10*Rise,Y=393-23*Rise;
-        double X=835;
+        const C HueHit=P.KillFlag?Red:P.KnockFlag || P.CriticalFlag?Sun:!P.DamageNumber?Sea:Paper;
+        const C Tone=Tint(HueHit,Opacity);
+        const double Snap=1.-FMath::SmoothStep(0.,.083,double(Hit));
+        const double Size=39+6*Snap-6*Rise,Y=393-23*Rise;
+        double X=Target>=0?893.:841.;
         if(P.ShieldNumber)
         {
             const FString Number=FString::FromInt(P.ShieldNumber);
-            Text(Number,X,Y,Size,Tint(Sea,Opacity),Tall,Left,106,2);
-            X+=FMath::Min(106.,Measure(Number,Size,Tall).X)+5.;
+            X+=Text(Number,X,Y,Size,Tint(Sea,Opacity),Tall,Left,106,2)+5.;
         }
         if(P.DamageNumber)
         {
             const FString Number=FString::FromInt(P.DamageNumber);
-            Text(P.ShieldNumber?TEXT("+")+Number:Number,X,Y,Size,Tone,Tall,Left,106,2);
+            X+=Text(P.ShieldNumber?TEXT("+")+Number:Number,X,Y,Size,Tone,Tall,Left,106,2)+5.;
         }
-        if(Hit<.26f)for(double A:{.125,.375,.625,.875})
+        // A fresh hit snaps inward faster than a rifle cycles. The dark
+        // edge survives both snow and the shield flash. A gap at the end
+        // of each arm distinguishes a shield-only hit without relying on blue.
+        if(Hit<.245f)for(double A:{.125,.375,.625,.875})
         {
             Point V(cos(A*2*PI),sin(A*2*PI));
-            Line(O+V*9.,O+V*(18+14*Hit),3.3,Tone);
+            const double Alpha=1.-FMath::SmoothStep(.07,.245,double(Hit));
+            const double Inner=9.+4.*Snap;
+            const double Outer=Inner+9.+7.*Snap+(P.KillFlag?5.:0.);
+            const double Width=2.6+.9*Snap+(P.KillFlag?1.:0.);
+            const C Edge=Tint(Night,.91*Alpha),InkHit=Tint(HueHit,Alpha);
+            Line(O+V*(Inner-1.),O+V*(Outer+1.),Width+2.,Edge);
+            Line(O+V*Inner,O+V*Outer,Width,InkHit);
+            if(!P.DamageNumber && P.ShieldNumber)
+            {
+                Line(O+V*(Outer+2.),O+V*(Outer+7.),Width+2.,Edge);
+                Line(O+V*(Outer+3.),O+V*(Outer+6.),Width,InkHit);
+            }
         }
-        if(P.KillFlag)Text(TEXT("ELIMINATED"),800,572,32,Red,Tall,Center,0,2);
-        else if(P.KnockFlag)Text(TEXT("DOWNED"),800,572,32,Sun,Tall,Center,0,2);
+        if(P.CriticalFlag && Hit<.36f)
+        {
+            // A small four-point glint beside the number also identifies
+            // critical damage absorbed entirely by the shield.
+            const Point CenterMark(X+9.,Y-6.);
+            const double A=1.-FMath::SmoothStep(.21,.36,double(Hit));
+            for(double XDir:{-1.,1.})for(double YDir:{-1.,1.})
+            {
+                const Point U(0.,YDir*(10.+3.*Snap)),V(XDir*(8.+2.*Snap),0.);
+                const C Edge=Tint(Night,A),Core=Tint(Sun,A);
+                Tri(CenterMark+U*1.28,CenterMark+V*1.28,CenterMark,Edge,Edge,Edge);
+                Tri(CenterMark+U,CenterMark+V*.36,CenterMark,Core,Core,Core);
+                Tri(CenterMark+U*.36,CenterMark+V,CenterMark,Core,Core,Core);
+            }
+        }
+        if(P.KillFlag || P.KnockFlag)
+        {
+            const double Half=P.KillFlag?83.:66.;
+            Cut(800.-Half,553,2.*Half,38,Tint(Night,.79*Opacity),6,6);
+            Text(P.KillFlag?TEXT("ELIMINATED"):TEXT("DOWNED"),800,572,29,
+                Tint(P.KillFlag?Red:Sun,Opacity),Tall,Center,2.*Half-20.);
+        }
     }
     const double Broken=P.Time()-P.BreakTime;
     if(!P.KillFlag && Broken<.82)
     {
         const double Alpha=1.-FMath::SmoothStep(.45,.82,Broken);
-        const double Y=576.-FMath::SmoothStep(0.,.46,Broken)*10.;
+        const double Y=(P.KnockFlag?618.:576.)-FMath::SmoothStep(0.,.46,Broken)*10.;
         Cut(719.5,Y-15,161,30,Tint(Night,.77*Alpha),5,5);
         Sign(Shield,737,Y,17,Tint(Sea,Alpha));
         Line(Point(740,Y-8),Point(734,Y+7),2,Tint(Night,Alpha));

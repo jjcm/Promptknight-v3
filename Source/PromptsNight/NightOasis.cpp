@@ -1,4 +1,5 @@
 #include "NightOasis.h"
+#include "NightAtlas.h"
 #include "NightLandscape.h"
 #include "Misc/App.h"
 #include <initializer_list>
@@ -8,6 +9,10 @@
 //             +Y  weavers' loft over an open loggia, under a blue vault
 //   -X  domed hall          court, noria, two sails          gatehouse  +X
 //             -Y  striped arcade under a terrace, wind tower at its far end
+//
+// It is a market as well. Awnings hang on the arcades, wool and copper on the walls,
+// and a pool lies outside to the left of the gate as you come in. Sand has drifted up
+// to every wall. None of that has a collider or a panel of its own.
 //
 // Walking levels are 0, 340 and 680. At 340 the terrace, the hall gallery, the
 // loft and the gate chamber join in one loop. A stair inside the south range
@@ -42,6 +47,8 @@ const Tone Indigo(0x2e359f,.26f,.08f,.05f),Violet(0x4644ba,.26f,.08f,.05f),Lagoo
 const Tone Brass(0xffb653,.36f,.51f,.14f),Pane(0xffb148,.31f,.22f,.62f),Water(0x35c4c0,.08f,.1f,.25f);
 const Tone Saffron(0xffb02e,.9f,0.f,.1f),Coral(0xee5540,.88f,0.f,.1f),Linen(0xfff0cf,.92f,0.f,.1f);
 const Tone Frond(0x3f9160,.8f),Shoot(0x8fbf5a,.8f);
+// Rope and yarn are so dull that the mason leaves them alone. Copper is for pans only.
+const Tone Hemp(0xc79c62,.95f),Copper(0xcd7440,.3f,.5f,.06f);
 
 static V Lift(double Z){return V(0.,0.,Z);}
 static V Compass(double A){return V(cos(A),sin(A),0.);}
@@ -2404,10 +2411,323 @@ struct FKhan
         }
     }
 
+    // ---- What the market hangs on the house. All of it is art on a panel that is there
+    // already. It belongs to the one wall that carries it, and goes when that wall does.
+
+    // A cord from knot to knot. Sag is how far its middle hangs below the straight line.
+    void Strand(Reef::FReefMesh& Mesh,V From,V To,double Sag,double R,const Tone& Paint,int Steps=1,int Sides=3) const
+    {
+        const V Along=To-From,Level=Along^V::UpVector;
+        const V Side=Level.SizeSquared()<1.e-4?V::ForwardVector:Level.GetSafeNormal();
+        TArray<FGirth,TInlineAllocator<16>> Line;
+        for(int K=0;K<=Steps;++K)
+        {
+            const double T=double(K)/Steps;
+            Line.Add({From+Along*T-Lift(4.*Sag*T*(1.-T)),R,R,Paint});
+        }
+        Grown(Mesh,Line,Side,Sides);
+    }
+    // A tassel of wool with a bound head, whose skirt opens toward a hem that was cut by eye.
+    // Long runs from the knot to the hem. On cloth it sways with its knot, by Loose, and more
+    // toward its end. Below zero it hangs on stone and keeps still. A great one is turned finer.
+    void Tassel(Reef::FReefMesh& Mesh,V Knot,double Long,const Tone& Wool,const Tone& Tie,double Loose,bool Great=false) const
+    {
+        // From the knot to the hem, and up again within: how far down and how far out by shares
+        // of the length, and the light.
+        static constexpr double Small[][3]={{0.,.03,.7},{.2,.17,1.08},{.34,.11,.58},{1.,.25,.9},{.84,0.,.4}};
+        static constexpr double Large[][3]={{0.,.02,.7},{.1,.12,.94},{.2,.155,1.1},{.3,.1,.58},{.4,.15,.9},{.76,.225,1.04},{1.,.235,.8},{.86,0.,.4}};
+        const double (*Rows)[3]=Great?Large:Small;
+        const int Last=Great?7:4,Neck=Great?3:2,Cols=Great?8:5;
+        Weave(Mesh,Last,Cols,[&](int J,int K)
+            {
+                const double Cut=J==Last-1?(K%2?.04:-.05):0.;
+                return Knot+Compass(K*Tau/Cols+Knot.X)*(Long*Rows[J][1])-Lift(Long*(Rows[J][0]+Cut));
+            },
+            [&](int J,int K)
+            {
+                const double Down=Rows[J][0];
+                const Tone Yarn=Lit(J==Neck?Tie:Wool,Rows[J][2]*(K%2?1.:.86));
+                return Loose<0.?Yarn:Sway(Yarn,Loose+.22*Down*Down);
+            });
+    }
+    // A ball of wool on the tip of a hem.
+    void Bead(Reef::FReefMesh& Mesh,V Center,double R,const Tone& Wool,double Loose) const
+    {
+        static constexpr double Rows[][3]={{1.,0.,.7},{.42,.9,1.08},{-.42,.9,.9},{-1.,0.,.6}};
+        Weave(Mesh,3,5,[&](int J,int K){return Center+Compass(K*Tau/5.+Center.Y)*(R*Rows[J][1])+Lift(R*Rows[J][0]);},
+            [&](int J,int){return Sway(Lit(Wool,Rows[J][2]),Loose);});
+    }
+    // A running stitch in heavy thread. It lies over the cloth for one step and under it for
+    // the next, so either side shows every other one. On is the seam from end to end, and
+    // Loose how much of each gust the cloth takes there.
+    template<class TOn,class TLoose> void Sewn(Reef::FReefMesh& Mesh,int Count,V Across,double Wide,const Tone& Thread,TOn On,TLoose Loose) const
+    {
+        for(int K=0;K<Count;++K)
+        {
+            const double T0=(K+.08)/Count,T1=(K+.92)/Count,Face=K%2?1.:-1.;
+            const V From=On(T0),To=On(T1),Side=Across*(Wide*Face),Proud=((To-From)^Across).GetSafeNormal()*(.8*Face);
+            const int First=Mesh.P.Num();
+            Mesh.Quad(Kit.At(From-Side+Proud),Kit.At(To-Side+Proud),Kit.At(To+Side+Proud),Kit.At(From+Side+Proud),Thread);
+            for(int I=0;I<4;++I)Mesh.UV[First+I].X=Loose(I==0 || I==3?T0:T1);
+        }
+    }
+
+    // What an awning is cut to. It runs from S0 to S1 along its wall, and from a rail at High
+    // out over a pole at Low that stands Reach from the wall. Two struts carry the pole. They
+    // stand at Foot on the imposts of an arch, or in a stone Shoe where there are none.
+    struct FShade
+    {
+        double S0,S1,High,Low,Reach,Foot;
+        bool Shoe;
+        // The breadths that are sewn together, an odd number, and the tongues of a second and
+        // shorter cloth that lies over them. Without tongues there is only the one.
+        int Strips,Tongues,Seed;
+        Tone Dye,Pale,Over;
+    };
+    void Awning(int Id,const FSide& F,const FShade& Cut)
+    {
+        if(!Ornate)return;
+        auto& Rig=Kit.Art(Id);
+        auto& Cloth=Kit.Ribbon(Id);
+        const V Ahead=F.Turn.GetAxisX(),Along=F.Turn.GetAxisY();
+        const FQuat Lie=FQuat::FindBetweenNormals(V::UpVector,Along);
+        // How far the rail stands off the wall, and how deep the slope hangs in the middle.
+        constexpr double Stand=8.4,Belly=5.;
+        // The loom is narrow. Broad breadths took the dye, slim ones stayed pale, and no two of
+        // them are alike in width, in light or in the tongue that they end in.
+        struct FWeb{double S0,S1,Light,Drop;};
+        TArray<FWeb,TInlineAllocator<16>> Webs;
+        FRandomStream Shuttle(Cut.Seed);
+        double Total=0.;
+        for(int K=0;K<Cut.Strips;++K)
+        {
+            const double Broad=(K%2?.54:1.)*Shuttle.FRandRange(.84f,1.16f),Light=Shuttle.FRandRange(.92f,1.05f);
+            const double Drop=(K%2?10.5:15.)+Shuttle.FRandRange(-1.4f,2.2f);
+            Webs.Add({Total,Total+Broad,Light,Drop});
+            Total+=Broad;
+        }
+        for(FWeb& Web:Webs)
+        {
+            Web.S0/=Total;
+            Web.S1/=Total;
+        }
+        auto Sideways=[&](double S){return FMath::Lerp(Cut.S0,Cut.S1,S);};
+        // The pole in front bends a little between its struts.
+        auto Bow=[](double S){return 2.2*(1.-FMath::Square(2.*S-1.));};
+        // The slope as if it were one plain cloth. T runs from the rail to the pole.
+        auto Slope=[&](double S,double T)
+        {
+            return F(FMath::Lerp(Stand+1.,Cut.Reach+.6,T),Sideways(S),FMath::Lerp(Cut.High+3.,Cut.Low+2.4-Bow(S),T)-4.*Belly*T*(1.-T));
+        };
+        // A place on breadth K, from seam to seam by U. The cloth is tied up at every seam and
+        // hangs from tie to tie, so soft hollows run down between the seams. Below zero T is
+        // tucked in behind the rail. Past one it goes over the pole and down to a tongue at two.
+        auto On=[&](int K,double U,double T)
+        {
+            const FWeb& Web=Webs[K];
+            const double S=FMath::Lerp(Web.S0,Web.S1,U),Swell=FMath::Max(0.,sin(UE_DOUBLE_PI*U));
+            if(T<0.)return F(Stand-2.9,Sideways(S),Cut.High+1.9);
+            if(T<=1.)
+            {
+                const double Room=(Web.S1-Web.S0)*(Cut.S1-Cut.S0)/42.;
+                return Slope(S,T)-Lift(Room*Swell*(2.6*FMath::Exp(-7.*T)+5.*T*(1.-T)));
+            }
+            const double Down=T-1.,Full=FMath::Lerp(6.5,Web.Drop,FMath::Pow(Swell,.8));
+            return F(Cut.Reach+2.7+1.5*Down*sin(9.*S+Cut.Seed),Sideways(S),Cut.Low-Bow(S)+.6-Full*Down);
+        };
+        auto Give=[](double T){return T<=0.?0.:T<=1.?.26*T*(1.-T):.3*FMath::Square(T-1.);};
+        struct FLine{int K;double U;};
+        TArray<FLine,TInlineAllocator<64>> Lines;
+        for(int K=0;K<Cut.Strips;++K)
+        {
+            const int Parts=K%2?3:4;
+            for(int I=0;I<=Parts;++I)Lines.Add({K,double(I)/Parts});
+        }
+        static constexpr double Steps[]={-1.,0.,.1,.28,.5,.72,.9,1.,1.06,1.5,2.};
+        Weave(Cloth,Lines.Num()-1,int(UE_ARRAY_COUNT(Steps))-1,[&](int J,int I){return On(Lines[J].K,Lines[J].U,Steps[I]);},
+            [&](int J,int I)
+            {
+                // The sun has bleached the middle of every breadth. It stays deeper along the
+                // seams, behind the rail and toward the hem.
+                const FLine& Line=Lines[J];
+                const double T=Steps[I],Shaded=T<0.?.6:T<.05?.86:T<=1.?1.:1.02-.12*(T-1.);
+                return Sway(Lit(Line.K%2?Cut.Pale:Cut.Dye,Webs[Line.K].Light*(.93+.09*sin(UE_DOUBLE_PI*Line.U))*Shaded),Give(T));
+            },Ahead+Lift(1.));
+        const Tone Thread=Blend(Linen,Umber,.5);
+        for(int K=1;K<Cut.Strips;++K)
+            Sewn(Cloth,9,Along,.5,Thread,[&](double T){return On(K,0.,FMath::Lerp(.06,.96,T));},[&](double T){return Give(FMath::Lerp(.06,.96,T));});
+        for(int K=0;K<Cut.Strips;K+=2)
+            Tassel(Cloth,On(K,.5,2.)+Lift(.4),10.5+1.6*sin(2.3*K+Cut.Seed),K%4?Cut.Dye:Cut.Over,Cut.Pale,Give(2.));
+
+        if(Cut.Tongues>0)
+        {
+            // The second cloth: how far down each row lies, whether it is in the pale border,
+            // and its light. It floats a hand above the first, so the two never touch.
+            static constexpr double Fall[][3]={{0.,0.,.78},{.1,0.,.92},{.38,0.,1.},{.68,0.,1.02},{.68,1.,.98},{.8,1.,1.},{.8,0.,1.02},{1.,0.,.9}};
+            const int Spans=4*Cut.Tongues;
+            auto Cape=[&](double Share,int I)
+            {
+                const double S=double(I)/Spans,Swell=FMath::Abs(sin(UE_DOUBLE_PI*.25*I));
+                const double Hem=.52*FMath::Lerp(.78,1.,FMath::Pow(Swell,.7))*(.94+.06*sin(5.*S+Cut.Seed));
+                return Slope(S,Hem*Share)+Ahead*(.5*Share)+Lift(1.3+3.4*Share+.8*Share*sin(8.*S+1.)-.9*Swell*FMath::Exp(-5.*Share));
+            };
+            Weave(Cloth,7,Spans,[&](int J,int I){return Cape(Fall[J][0],I);},
+                [&](int J,int I){return Sway(Lit(Fall[J][1]>0.?Cut.Pale:Cut.Over,Fall[J][2]*(I%4?1.:.9)),.12*FMath::Square(Fall[J][0]));},Ahead+Lift(1.));
+            for(int K=0;K<Cut.Tongues;++K)Bead(Cloth,Cape(1.,4*K+2),1.9,K%2?Cut.Pale:Cut.Dye,.12);
+        }
+
+        // The rail is turned cedar between two brass heads. A turn of cord holds the cloth up at
+        // every seam, and two forged hooks take the rail from below.
+        const double Half=(Cut.S1-Cut.S0)*.5,Mid=(Cut.S0+Cut.S1)*.5;
+        const Tone Dull=Lit(Brass,.6),Bright=Gleam(Brass,.3),Bound=Lit(Hemp,.6),Aged=Lit(Cedar,.7);
+        Spun(Id,F(Stand,Mid,Cut.High),{{-Half-7.,0.,Bright},{-Half-5.6,2.4,Brass},{-Half-3.2,3.1,Brass},{-Half-1.,2.,Dull},{-Half-1.,2.3,Aged},
+            {0.,2.5,Cedar},{Half+1.,2.3,Aged},{Half+1.,2.,Dull},{Half+3.2,3.1,Brass},{Half+5.6,2.4,Brass},{Half+7.,0.,Bright}},7,1.,Lie);
+        for(int K=0;K<=Cut.Strips;++K)
+        {
+            const double S=K<Cut.Strips?Webs[K].S0:1.;
+            Spun(Id,F(Stand,FMath::Lerp(Cut.S0+1.4,Cut.S1-1.4,S),Cut.High),{{-1.3,2.7,Bound},{0.,4.,Hemp},{1.3,2.7,Bound}},6,1.,Lie);
+        }
+        for(const double Y:{Cut.S0+13.,Cut.S1-13.})
+        {
+            TArray<FGirth,TInlineAllocator<16>> Hook;
+            Hook.Add({F(-.5,Y,Cut.High-7.),1.5,1.5,Dull});
+            Hook.Add({F(Stand-.5,Y,Cut.High-3.7),1.2,1.2,Brass});
+            Hook.Add({F(Stand+2.8,Y,Cut.High-3.),1.1,1.1,Brass});
+            Hook.Add({F(Stand+3.8,Y,Cut.High-1.8),0.,0.,Bright});
+            Grown(Rig,Hook,Along,4);
+            Spun(Id,F(-.3,Y,Cut.High-7.),{{0.,3.7,Dull},{1.4,3.2,Brass},{2.,0.,Brass}},7,1.,F.Turn*Outward());
+        }
+        // The pole in front, and a strut under either end of it.
+        TArray<FGirth,TInlineAllocator<16>> Boom;
+        auto Spar=[&](double Y,double R,const Tone& Paint)
+        {
+            const double S=FMath::Clamp((Y-Cut.S0)/(Cut.S1-Cut.S0),0.,1.);
+            Boom.Add({F(Cut.Reach,Y,Cut.Low-Bow(S)),R,R,Paint});
+        };
+        Spar(Cut.S0-8.,0.,Bright);
+        Spar(Cut.S0-8.,1.5,Brass);
+        Spar(Cut.S0-3.,1.8,Aged);
+        Spar(Mid-.5*Half,1.85,Cedar);
+        Spar(Mid,1.9,Cedar);
+        Spar(Mid+.5*Half,1.85,Cedar);
+        Spar(Cut.S1+3.,1.8,Aged);
+        Spar(Cut.S1+8.,1.5,Brass);
+        Spar(Cut.S1+8.,0.,Bright);
+        Grown(Rig,Boom,Ahead,6);
+        for(const double End:{Cut.S0-4.5,Cut.S1+4.5})
+        {
+            const V Heel=F(Cut.Shoe?5.:3.6,End,Cut.Foot),Head=F(Cut.Reach,End,Cut.Low-1.2);
+            TArray<FGirth,TInlineAllocator<16>> Strut;
+            Strut.Add({Heel,2.5,2.5,Aged});
+            Strut.Add({(Heel+Head)*.5-Lift(1.6),2.,2.,Cedar});
+            Strut.Add({Head,1.7,1.7,Cedar});
+            Grown(Rig,Strut,Along,5);
+            Spun(Id,F(Cut.Reach,End,Cut.Low),{{-2.4,1.9,Bound},{-1.1,3.2,Hemp},{1.1,3.2,Hemp},{2.4,1.9,Bound}},6,1.,Lie);
+            if(Cut.Shoe)Hewn(Id,F,V(-.5,End-5.,Cut.Foot-13.),V(8.6,End+5.,Cut.Foot+1.6),1.8,3,59,Lit(Cream,.8),Cream);
+            Tassel(Cloth,F(Cut.Reach,End+(End<Mid?-2.4:2.4),Cut.Low-1.4),18.,Cut.Over,Cut.Pale,0.,true);
+        }
+    }
+
+    // A rope of tassels between two pegs of one wall. Their dyes follow no beat.
+    void Swag(int Id,const FSide& F,double S0,double S1,double Z,double Sag,int Count,int Seed)
+    {
+        if(!Ornate)return;
+        auto& Rig=Kit.Art(Id);
+        constexpr double Out=8.;
+        const Tone Wools[]={Blend(Hemp,Saffron,1.),Blend(Hemp,Coral,1.),Blend(Hemp,Violet,1.),Blend(Hemp,Linen,1.)};
+        static constexpr int Order[]={0,1,0,2,1,3,0,1,2,0,3,1};
+        const V From=F(Out,S0,Z),To=F(Out,S1,Z);
+        Strand(Rig,From,To,Sag,.9,Hemp,8,4);
+        for(const double S:{S0,S1})
+            Spun(Id,F(-.3,S,Z),{{0.,3.2,Lit(Brass,.55)},{1.4,2.6,Brass},{2.,1.3,Lit(Brass,.7)},{8.8,1.3,Brass},{9.4,2.2,Gleam(Brass)},{10.4,0.,Gleam(Brass,.3)}},7,1.,F.Turn*Outward());
+        FRandomStream Hand(Seed);
+        for(int K=0;K<Count;++K)
+        {
+            const double T=(K+.5+Hand.FRandRange(-.16f,.16f))/Count,Long=Hand.FRandRange(10.5f,15.f);
+            const int Pick=Order[(K+Seed)%int(UE_ARRAY_COUNT(Order))];
+            Tassel(Rig,FMath::Lerp(From,To,T)-Lift(4.*Sag*T*(1.-T)+.5),Long,Wools[Pick],Wools[Pick==3?1:3],-1.);
+        }
+    }
+
+    // The threads that are left over at the end of a weave. They hang or lie along Way, and
+    // the side that shows is Way crossed with Along.
+    void Fringe(int Id,V Middle,V Way,V Along,double Half,int Count,double Long,const Tone& Thread)
+    {
+        for(int K=0;Ornate && K<Count;++K)
+        {
+            const double S=Half*((2.*K+1.)/Count-1.),Far=Long*(.84+.16*sin(3.1*K+1.)),Slim=.62*Half/Count;
+            const V Root=Middle+Along*S,Tip=Root+Way*Far+Along*(.16*Far*sin(5.3*K+Middle.X));
+            Leaf(Id,Tip-Along*(.5*Slim),Tip+Along*(.5*Slim),Root+Along*Slim,Root-Along*Slim,Lit(Thread,.84),Thread);
+        }
+    }
+    // One stripe of a runner: the share of its length where it begins, and its dye.
+    struct FStripe
+    {
+        double From;
+        Tone Dye;
+    };
+    // A woven length that somebody has hung out over a pole at Head. It runs down to Foot and
+    // Half to either side, lies on the wall, and loosens toward its margins and its end. Over
+    // is the height of a moulding that it has to clear. Its field stays flat for a pattern.
+    void Runner(int Id,const FSide& F,double Head,double Foot,double Half,double Over,std::initializer_list<FStripe> Stripes)
+    {
+        if(!Ornate)return;
+        struct FRow{double Z,Out;Tone Dye;};
+        const FStripe* Stripe=Stripes.begin();
+        const int Count=int(Stripes.size());
+        TArray<FRow,TInlineAllocator<40>> Rows;
+        // Up behind the pole, over it and down in front.
+        Rows.Add({Head-1.,3.4,Lit(Stripe[0].Dye,.6)});
+        Rows.Add({Head+2.3,5.6,Stripe[0].Dye});
+        Rows.Add({Head-.2,8.1,Stripe[0].Dye});
+        for(int K=0;K<Count;++K)
+        {
+            const double Z0=K?FMath::Lerp(Head,Foot,Stripe[K].From):Head-4.,Z1=FMath::Lerp(Head,Foot,K+1<Count?Stripe[K+1].From:1.);
+            const int Parts=FMath::Max(1,FMath::CeilToInt32((Z0-Z1)/30.));
+            for(int J=0;J<=Parts;++J)
+            {
+                const double Z=FMath::Lerp(Z0,Z1,double(J)/Parts);
+                Rows.Add({Z,3.7+2.6*FMath::Exp((Z-Head+4.)/7.)+4.2*FMath::Exp(-FMath::Square((Z-Over)/20.)),Stripe[K].Dye});
+            }
+        }
+        static constexpr double Folds[][2]={{-1.,2.},{-.86,-.4},{-.55,0.},{0.,0.},{.55,0.},{.86,-.4},{1.,2.}};
+        auto Loose=[&](int J){return FMath::Clamp((Head-Rows[J].Z)/(Head-Foot),0.,1.);};
+        Weave(Kit.Art(Id),Rows.Num()-1,6,[&](int J,int K){return F(Rows[J].Out+Loose(J)*Folds[K][1],Half*Folds[K][0],Rows[J].Z);},
+            [&](int J,int K){return Lit(Rows[J].Dye,(K%6?1.:.84)*(1.02-.1*Loose(J)));},F.Turn.GetAxisX());
+        Fringe(Id,F(Rows.Last().Out+.2,0,Foot+.4),-V::UpVector,F.Turn.GetAxisY(),Half,11,8.,Linen);
+        const Tone Dull=Lit(Brass,.6),Bright=Gleam(Brass,.3);
+        Spun(Id,F(5.6,0,Head),{{-Half-7.,0.,Bright},{-Half-5.,2.8,Brass},{-Half-2.6,1.6,Dull},{-Half-2.6,1.8,Cedar},{Half+2.6,1.8,Cedar},{Half+2.6,1.6,Dull},
+            {Half+5.,2.8,Brass},{Half+7.,0.,Bright}},7,1.,FQuat::FindBetweenNormals(V::UpVector,F.Turn.GetAxisY()));
+        for(const double S:{-Half-1.4,Half+1.4})
+        {
+            TArray<FGirth,TInlineAllocator<16>> Hook;
+            Hook.Add({F(-.5,S,Head-5.),1.4,1.4,Dull});
+            Hook.Add({F(5.6,S,Head-2.9),1.1,1.1,Brass});
+            Hook.Add({F(9.,S,Head-1.4),0.,0.,Bright});
+            Grown(Kit.Art(Id),Hook,F.Turn.GetAxisY(),4);
+        }
+    }
+    // A hank of dyed wool, looped over a peg to dry. Four strands show, and they wind round
+    // each other on the way down.
+    void Hank(int Id,V Peg,double Long,double Girth,const Tone& Dye)
+    {
+        if(!Ornate)return;
+        static constexpr double Rows[][3]={{0.,0.,.6},{.02,.42,.9},{.1,.5,1.},{.15,.34,.6},{.22,.66,.86},{.46,1.,1.},{.72,.94,1.02},{.9,.66,.9},{.98,.4,.7},{1.,0.,.5}};
+        const Tone Wool=Blend(Hemp,Dye,1.);
+        Weave(Kit.Art(Id),9,8,[&](int J,int K)
+            {
+                return Peg+Compass(K*Tau/8.+3.4*Rows[J][0])*(Girth*Rows[J][1]*(K%2?1.1:.82))-Lift(Long*Rows[J][0]);
+            },
+            [&](int J,int K){return Lit(Wool,Rows[J][2]*(K%2?1.06:.7));});
+    }
+
     // A three-cornered sail drawn tight across the court. Its ropes are made
     // fast to a wall at each end and it falls with either one. Thin blocks
     // follow the cloth, so it takes a landing and stops a shot from above.
-    void Sail(int First,int Second,V Hook,V Peak,V Left,V Right,Tone Stripe)
+    // Everything after them is art. Breadths of cloth are sewn side by side and
+    // laced to the ropes, and a shorter cloth hangs under the wide end, from
+    // the share of the length that Under gives as far as the beam.
+    void Sail(int First,int Second,V Hook,V Peak,V Left,V Right,Tone Stripe,Tone Lining,double Under,int Seed)
     {
         const int Id=Kit.Tether(First,Second);
         const V Long=(Left+Right)*.5-Peak,Wide=(Right-Left)*.5;
@@ -2422,26 +2742,230 @@ struct FKhan
             Kit.Block(Id,Peak+Long*T-Lift(2.6*Belly*T*(1.-T)),V(Long.Size()*(Bands[K+1]-Bands[K])*.5,Girth*T,2),Lie);
         }
         if(!Ornate)return;
-        Pole(Id,Hook,Peak,2.4,Wood,4);
-        Pole(Id,Peak,Left,1.8,Linen);
-        Pole(Id,Peak,Right,1.8,Linen);
-        Trim(Id,V(Left.X-9.,Left.Y-3.,Left.Z-4.),V(Right.X+9.,450,Left.Z+5.),Cedar);
-        constexpr int Stripes=6,Folds=8;
-        // A seam between two stripes is laid twice, once in either dye, so that they meet in
-        // a clean line and the belly is still lit as one cloth. Row J is an edge of stripe J/2.
-        auto Along=[](int K){return FMath::Lerp(.03,1.,double(K)/Folds);};
-        auto Across=[](int J){return 2.*((J+1)/2)/Stripes-1.;};
-        Weave(Kit.Ribbon(Id),2*Stripes-1,Folds,[&](int J,int K)
+        auto& Rig=Kit.Art(Id);
+        auto& Cloth=Kit.Ribbon(Id);
+        const double Length=Long.Size(),Reach=Wide.Size();
+        const V Span=Wide/Reach;
+        // Both margins are laced to their ropes at eleven places, from a nose of leather down to
+        // the foot. The hem draws in between two of them, and a pleat runs in from each.
+        constexpr int Ties=11,Spans=4*Ties;
+        constexpr double Nose=.028,Tail=.985;
+        auto Phase=[&](double T){return Ties*(T-Nose)/(Tail-Nose);};
+        auto Brim=[&](double T)
+        {
+            const double Full=Reach*T;
+            return Full-FMath::Min(3.2+6.5*FMath::Abs(sin(UE_DOUBLE_PI*Phase(T))),.36*Full);
+        };
+        // The cloth itself. T runs from the point to the beam, and X is the way out from the
+        // middle. Its belly hangs where the blocks are, and never quite evenly.
+        auto On=[&](double T,double X)
+        {
+            const double Full=FMath::Max(1.,Reach*T),Q=FMath::Clamp(X/Full,-1.,1.),Slack=4.*T*(1.-T)*(1.-Q*Q);
+            const double Pleat=1.5*FMath::Min(1.,3.*T)*cos(Tau*Phase(T))*FMath::Exp((FMath::Abs(X)-Full)/22.);
+            return Peak+Long*T+Span*X+Lift(Pleat+1.8*Slack*sin(4.6*T+2.1*Q+Seed)-Belly*Slack);
+        };
+        // Still along the ropes, and a few centimetres of life between them.
+        auto Give=[&](double T,double X)
+        {
+            return .9*T*(1.-T)*(1.-FMath::Square(FMath::Min(1.,FMath::Abs(X)/FMath::Max(1.,Brim(T)))));
+        };
+        // How far out a thread runs. One is the seam of the hem, and what lies past it the edge.
+        // Only the threads near the margin follow it in and out.
+        auto Across=[&](double Q,double T)
+        {
+            const double Full=Reach*T,Outer=Brim(T),Hem=FMath::Min(5.5,.3*Outer),Calm=Full-FMath::Min(7.4,.36*Full)-Hem;
+            return FMath::Abs(Q)>1.?Outer*FMath::Sign(Q):Q*FMath::Lerp(Calm,Outer-Hem,FMath::Pow(FMath::Abs(Q),6.));
+        };
+        // Cords hold the foot at every seam. Between two of them it draws in, by Bulge.
+        auto Place=[&](double Q,double T,double Bulge)
+        {
+            return On(T-.0075*Bulge*FMath::Square(FMath::Clamp((T-.9)/(Tail-.9),0.,1.)),Across(Q,T));
+        };
+
+        // Broad breadths took the dye and slim ones stayed pale, but for one in the colour of the
+        // lining. A seam is laid twice, once in either dye, so that they meet in a clean line
+        // and the belly is still lit as one cloth. No two breadths are alike in width or light.
+        struct FThread{double Q;int Coat;double Light,Bulge;};
+        struct FStep{double T;int Zone;};
+        const Tone Coats[]={Stripe,Linen,Lining,Lit(Lining,.82)};
+        static constexpr double Loomed[]={1.,.46,1.12,.3,1.2,.5,.94};
+        static constexpr int Dyes[]={0,1,0,2,0,1,0};
+        constexpr int Looms=UE_ARRAY_COUNT(Loomed);
+        FRandomStream Shuttle(Seed);
+        double Widths[Looms]={},Total=0.;
+        for(int K=0;K<Looms;++K)
+        {
+            Widths[K]=Loomed[K]*Shuttle.FRandRange(.88f,1.12f);
+            Total+=Widths[K];
+        }
+        TArray<FThread,TInlineAllocator<32>> Threads;
+        TArray<double,TInlineAllocator<12>> Seams;
+        Threads.Add({-2.,3,.9,0.});
+        Threads.Add({-1.,3,.94,0.});
+        Seams.Add(-1.);
+        double Edge=-1.;
+        for(int K=0;K<Looms;++K)
+        {
+            const int Parts=K%2?1:2;
+            const double Next=K+1<Looms?Edge+2.*Widths[K]/Total:1.,Light=Shuttle.FRandRange(.93f,1.06f);
+            for(int I=0;I<=Parts;++I)
             {
-                const double T=Along(K),Q=Across(J);
-                return Peak+Long*T+Wide*(Q*T)-Lift(4.*Belly*T*(1.-T)*(1.-Q*Q));
-            },
+                const double U=double(I)/Parts,Heart=I%Parts?1.:0.;
+                Threads.Add({FMath::Lerp(Edge,Next,U),Dyes[K],Light*(.95+.05*Heart),Heart});
+            }
+            Seams.Add(Next);
+            Edge=Next;
+        }
+        Threads.Add({1.,3,.94,0.});
+        Threads.Add({2.,3,.9,0.});
+        // Zone 1 is the leather, and zone 2 a border sewn across above the foot.
+        TArray<FStep,TInlineAllocator<56>> Lengths;
+        for(int I=0;I<=Spans;++I)
+        {
+            const int Before=I<=2?1:I<=Spans-6?0:I<=Spans-4?2:0,After=I<2?1:I<Spans-6?0:I<Spans-4?2:0;
+            const double T=FMath::Lerp(Nose,Tail,double(I)/Spans);
+            Lengths.Add({T,Before});
+            if(After!=Before)Lengths.Add({T,After});
+        }
+        Weave(Cloth,Threads.Num()-1,Lengths.Num()-1,[&](int J,int K){return Place(Threads[J].Q,Lengths[K].T,Threads[J].Bulge);},
             [&](int J,int K)
             {
-                // Still along the ropes, and a few centimetres of life between them.
-                const double T=Along(K),Q=Across(J),Slack=T*(1.-T)*(1.-Q*Q);
-                return Sway(Lit(J/2%2?Linen:Stripe,.78+.9*Slack),.9*Slack);
+                const FThread& Thread=Threads[J];
+                const FStep& Step=Lengths[K];
+                const double Q=FMath::Clamp(Thread.Q,-1.,1.),Slack=Step.T*(1.-Step.T)*(1.-Q*Q);
+                const Tone Raw=Step.Zone==1?Cedar:Step.Zone==2 && Thread.Coat<3?Lining:Coats[Thread.Coat];
+                return Sway(Lit(Raw,Thread.Light*(.82+.85*Slack)),Give(Step.T,Across(Thread.Q,Step.T)));
             },Lift(1.));
+        const Tone Yarn=Blend(Linen,Umber,.5);
+        auto Onward=[](double S){return FMath::Lerp(.26,.975,S);};
+        for(const double Q:Seams)
+            Sewn(Cloth,40,Span,.5,Yarn,[&](double S){return Place(Q,Onward(S),0.);},[&](double S){return Give(Onward(S),Across(Q,Onward(S)));});
+
+        // The shorter cloth hangs a hand lower and takes four fifths of the width. Its front hem
+        // ends in five tongues, and it loosens toward them. Share is how far a place lies back
+        // from that hem on the way to the beam.
+        constexpr int Tongues=5;
+        auto Share=[&](double T){return FMath::Clamp((T-Under)/(.972-Under),0.,1.);};
+        auto Beneath=[&](double T,double X)
+        {
+            const double U=Share(T),Swell=FMath::Abs(sin(UE_DOUBLE_PI*.5*Tongues*(X/(.8*Reach*T)+1.)));
+            return On(T,X)-Sky*(FMath::Lerp(18.,7.,U)+2.2*(1.-U)*Swell);
+        };
+        auto Idle=[&](double T,double X)
+        {
+            const double Q=FMath::Min(1.,FMath::Abs(X)/(.8*Reach*T));
+            return (1.-Q*Q)*(.5*T*(1.-T)+.1*FMath::Square(1.-Share(T)));
+        };
+        // Column I of it, four to a tongue. Each row of Fall has its share, its coat and its light.
+        auto Lower=[&](int I,double U)
+        {
+            const double T=FMath::Lerp(Under-.02*FMath::Pow(FMath::Abs(sin(UE_DOUBLE_PI*.25*I)),.7),.972,U);
+            return FVector2D(T,.8*(.5*I/Tongues-1.)*Reach*T);
+        };
+        auto Below=[&](int I,double U)
+        {
+            const FVector2D Spot=Lower(I,U);
+            return Beneath(Spot.X,Spot.Y);
+        };
+        static constexpr double Fall[][3]={{0.,1.,.9},{.07,1.,1.},{.07,0.,.94},{.32,0.,1.},{.64,0.,1.},{1.,0.,.84}};
+        Weave(Cloth,5,4*Tongues,[&](int J,int I){return Below(I,Fall[J][0]);},
+            [&](int J,int I)
+            {
+                const FVector2D Spot=Lower(I,Fall[J][0]);
+                return Sway(Lit(Fall[J][1]>0.?Linen:Lining,Fall[J][2]*(I%4?1.:.92)),Idle(Spot.X,Spot.Y));
+            },Lift(1.));
+        for(int K=0;K<Tongues;++K)
+        {
+            const FVector2D Tip=Lower(4*K+2,0.);
+            Tassel(Cloth,Beneath(Tip.X,Tip.Y)+Lift(.3),12.6+1.8*sin(2.1*K+Seed),K%2?Linen:Stripe,K%2?Stripe:Linen,Idle(Tip.X,Tip.Y));
+        }
+
+        // What is sewn on. The mark of the house lies on top of the sail for those who come in by
+        // air, and under its lining for those who walk below. Every piece bends with the cloth
+        // that carries it, and moves with it. Below, it is drawn flat from one tongue to the
+        // next, as deep as they hang.
+        const double Skew=Span|Fore,Belt=FMath::Lerp(Nose,Tail,double(Spans-5)/Spans);
+        for(const bool High:{false,true})
+        {
+            auto Felt=[&](double T,double X,double Proud){return On(T,X)+Sky*(High?Proud:-Proud-FMath::Lerp(20.2,7.,Share(T)));};
+            auto Loose=[&](double T,double X){return High?Give(T,X):Idle(T,X);};
+            for(int K=0;K<4;++K)
+            {
+                const int Cells=K<2?3:2;
+                const double Half=(K<2?50.:27.)*.7071,Spin=K%2*Eighth;
+                auto Corner=[&](int J,int I)
+                {
+                    const double A=Half*(2.*J/Cells-1.),B=Half*(2.*I/Cells-1.),X=(A*sin(Spin)+B*cos(Spin))*Reach/Girth;
+                    return FVector2D((High?.69:.755)+(A*cos(Spin)-B*sin(Spin)-X*Skew)/Length,X);
+                };
+                const Tone Dye=Lit(K<2?Linen:High?Lining:Stripe,.97+.03*(K%2));
+                Weave(Cloth,Cells,Cells,[&](int J,int I){const FVector2D Spot=Corner(J,I);return Felt(Spot.X,Spot.Y,1.5+.6*K);},
+                    [&](int J,int I){const FVector2D Spot=Corner(J,I);return Sway(Dye,Loose(Spot.X,Spot.Y));},High?Sky:-Sky);
+            }
+            // Five lozenges lie along the border on top, and below there is one to every tongue.
+            for(int K=0;K<5;++K)
+            {
+                const double T0=High?Belt:Under-.003,X0=High?Across(.35*(K-2),Belt):.8*(.4*K-.8)*Reach*T0;
+                const double Tall=High?15.:9.6,Broad=High?10.:6.2;
+                const double Spots[4][2]={{T0-Tall/Length,X0},{T0,X0+Broad},{T0+Tall/Length,X0},{T0,X0-Broad}};
+                auto Point=[&](int I){return Felt(Spots[I][0],Spots[I][1],1.3);};
+                const V Facing=(Point(1)-Point(0))^(Point(2)-Point(0));
+                const bool Turned=(Facing|Sky)*(High?1.:-1.)<0.;
+                const int Start=Cloth.P.Num();
+                Cloth.Quad(Kit.At(Point(0)),Kit.At(Point(Turned?3:1)),Kit.At(Point(2)),Kit.At(Point(Turned?1:3)),High?Linen:K%2?Stripe:Lining);
+                for(int I=0;I<4;++I)
+                {
+                    const int From=Turned?(4-I)%4:I;
+                    Cloth.UV[Start+I]=FVector2D(Loose(Spots[From][0],Spots[From][1]),0.);
+                }
+            }
+        }
+
+        // Ropes, laces and the tassels between them. The corners of the lining hang from them too.
+        // A lace is only a flat strip of the cloth, which is seen from either side.
+        for(const double Side:{-1.,1.})
+        {
+            const V Cable=(Side<0.?Left:Right)-Peak;
+            Strand(Rig,Peak+Cable*.004,Peak+Cable,0.,1.5,Hemp,1,5);
+            for(int K=1;K<=Ties;++K)
+            {
+                const double T=FMath::Lerp(Nose,Tail,double(K)/Ties);
+                const V Eye=On(T,Side*(Brim(T)-1.));
+                for(const double Off:{-.0045,.0045})
+                {
+                    const V Knot=Peak+Cable*(T+Off),Broad=((Knot-Eye)^Sky).GetSafeNormal()*.6;
+                    Cloth.Quad(Kit.At(Eye-Broad),Kit.At(Eye+Broad),Kit.At(Knot+Broad),Kit.At(Knot-Broad),Sway(Linen,0.));
+                }
+                if(K%2==1 && K<Ties)
+                    Tassel(Cloth,Peak+Cable*T-Lift(1.2),14.+3.*sin(2.7*K+Side+Seed),K%4==1?Lining:Stripe,Linen,0.);
+            }
+            Strand(Rig,Below(Side<0.?0:4*Tongues,0.),Peak+Cable*(Under-.012),0.,.7,Hemp);
+        }
+        // The foot is made fast to a planed beam on the wall, with a strap for every seam.
+        Planed(Id,V(Left.X-9.,Left.Y-3.,Left.Z-4.),V(Right.X+9.,450,Left.Z+5.),0,2.,Lit(Cedar,.86),Cedar,true);
+        for(const double Q:Seams)
+        {
+            const V Eye=Place(Q,Tail,0.),End=Eye+Long*((Left.Y-2.6-Eye.Y)/Long.Y);
+            Strand(Rig,Eye-Long*.002,End,0.,.6,Linen);
+            Trim(Id,V(End.X-1.1,Left.Y-3.5,Left.Z-4.5),V(End.X+1.1,450,Left.Z+5.5),Hemp);
+        }
+        for(const int I:{0,7,13,20})
+        {
+            const V Eye=Below(I,1.);
+            Strand(Rig,Eye,V(Eye.X+.025*Long.X,Left.Y-1.4,Left.Z-3.8),0.,.6,Linen);
+        }
+        for(const double X:{Left.X-7.,Right.X+7.})Tassel(Cloth,V(X,Left.Y+1.,Left.Z-3.7),26.,Stripe,Linen,0.,true);
+
+        // The point is lashed from ring to ring, and the first of them hangs in the wall.
+        const FSide Wall(Hook,Peak.X>Hook.X?0.:UE_DOUBLE_PI);
+        const Tone Dull=Lit(Brass,.6);
+        Spun(Id,Wall(-.3,0,0),{{0.,5.6,Dull},{1.4,5.2,Brass},{2.2,3.,Brass},{3.4,1.7,Dull},{6.,1.6,Brass},{6.7,0.,Gleam(Brass,.3)}},9,1.,Wall.Turn*Outward());
+        Rig.Hoop(Kit.At(Wall(7.6,0,0)),4.4,1.1,Brass,10,4,Kit.Turn(FQuat(V::ForwardVector,Quarter)));
+        Rig.Hoop(Kit.At(Peak),4.2,1.1,Brass,10,4,Kit.Turn(FQuat::FindBetweenNormals(V::UpVector,Sky)));
+        const V Ring=Wall(11.6,0,0),Haul=Peak-Ring,Tow=Haul.GetSafeNormal(),Beside=(Tow^V::UpVector).GetSafeNormal();
+        for(const double S:{-1.,0.,1.})Strand(Rig,Ring+Beside*S,Peak-Tow*4.+Beside*(1.4*S),0.,.85,S==0.?Lit(Hemp,.8):Hemp,1,4);
+        Strand(Rig,Ring+Haul*.26,Ring+Haul*.42,0.,2.2,Lit(Hemp,.7),1,6);
+        Strand(Rig,Peak+Fore*4.,On(Nose+.004,0.),0.,1.1,Hemp,1,4);
     }
 
     // Blades that rise from one root. Each is a channel with a deep rib, and as ever one
@@ -2486,6 +3010,75 @@ struct FKhan
         }
     }
 
+    // Somebody has stopped at the well on the side of the gate. A striped cloth lies over the
+    // rim with a ewer on it, and a cup and a bowl of pomegranates stand beside. All of it is on
+    // the coping, out of everybody's way.
+    void Still(int Id,V Well)
+    {
+        if(!Ornate)return;
+        // Along the cloth: how far out it lies, how high, and its light. It clears the worn edge
+        // of the stone and hangs free of the wall under it.
+        static constexpr double Path[][3]={{109.6,52.6,.84},{118.,52.9,1.},{127.,52.9,1.},{133.,52.7,1.04},{136.5,50.2,1.06},{137.3,46.,.98},{137.4,39.,.95},
+            {137.7,31.,.93},{138.4,23.4,.88}};
+        // Across it, line by line, with the dye that each stripe has between two of them.
+        static constexpr double Lines[][2]={{-48.,0.},{-44.,0.},{-44.,1.},{-40.8,1.},{-40.8,0.},{-34.6,0.},{-34.6,2.},{-28.4,2.},{-28.4,0.},{-22.2,0.},{-22.2,1.},{-19.,1.},
+            {-19.,0.},{-15.,0.}};
+        constexpr int Rows=int(UE_ARRAY_COUNT(Lines))-1,Cols=int(UE_ARRAY_COUNT(Path))-1;
+        const Tone Dyes[]={Blend(Hemp,Coral,1.),Blend(Hemp,Linen,1.),Blend(Hemp,Saffron,1.)};
+        Weave(Kit.Art(Id),Rows,Cols,[&](int J,int K)
+            {
+                // Its two hems lie down on the stone.
+                const double Y=Lines[J][0],Free=FMath::Clamp((50.-Path[K][1])/27.,0.,1.),Hem=J%Rows?0.:.6*(1.-Free);
+                return Well+V(Path[K][0]+1.1*Free*sin(.33*Y+1.),Y+.8*Free*sin(.2*Y),Path[K][1]+.7*Free*sin(.4*Y)-Hem);
+            },
+            [&](int J,int K){return Lit(Dyes[int(Lines[J][1])],Path[K][2]);},V(1,0,1));
+        Fringe(Id,Well+V(138.7,-31.5,23.8),-V::UpVector,V::RightVector,16.6,11,6.,Linen);
+
+        const Tone Deep=Lit(Brass,.55),Shade=Lit(Brass,.78),Bright=Gleam(Brass,.3);
+        const V Ewer=Well+V(121,-31,52.8),Lip=Compass(-.9),Flank=Compass(-.9+Quarter);
+        Spun(Id,Ewer,{{0.,4.5,Deep},{.7,5.2,Brass},{1.8,4.5,Shade},{3.2,3.,Deep},{4.6,3.7,Shade},{7.8,7.,Brass},{11.6,8.6,Brass},{14.8,8.3,Gleam(Brass,.1)},{17.8,6.4,Bright},
+            {19.8,4.,Shade},{21.4,2.9,Deep},{25.4,3.1,Brass},{28.,4.4,Gleam(Brass)},{28.9,4.2,Bright},{28.2,3.3,Shade},{26.,2.5,Dusk},{26.,0.,Dusk}},11);
+        TArray<FGirth,TInlineAllocator<16>> Beak,Grip;
+        Beak.Add({Ewer+Lip*6.4+Lift(8.6),2.5,2.5,Shade});
+        Beak.Add({Ewer+Lip*10.8+Lift(11.4),1.7,1.7,Brass});
+        Beak.Add({Ewer+Lip*13.2+Lift(16.8),1.25,1.25,Brass});
+        Beak.Add({Ewer+Lip*15.+Lift(21.8),1.1,1.1,Brass});
+        Beak.Add({Ewer+Lip*17.4+Lift(23.8),1.3,1.1,Bright});
+        Beak.Add({Ewer+Lip*17.8+Lift(23.6),0.,0.,Dusk});
+        Grown(Kit.Art(Id),Beak,Flank,6);
+        Grip.Add({Ewer-Lip*3.+Lift(26.2),.9,.9,Shade});
+        Grip.Add({Ewer-Lip*8.4+Lift(27.4),1.,1.1,Brass});
+        Grip.Add({Ewer-Lip*12.+Lift(22.6),1.,1.1,Brass});
+        Grip.Add({Ewer-Lip*11.+Lift(16.4),.9,1.,Brass});
+        Grip.Add({Ewer-Lip*7.8+Lift(12.4),.8,.8,Shade});
+        Grown(Kit.Art(Id),Grip,Flank,5);
+
+        Spun(Id,Well+V(122,-6.4,52),{{0.,3.6,Lit(Cream,.5)},{.9,4.2,Lit(Cream,.7)},{4.2,6.2,Cream},{7.6,6.6,Gleam(Rose,.3)},{7.2,5.8,Cream},{5.4,5.4,Lit(Cream,.7)},
+            {5.4,5.4,Lit(Umber,.6)},{5.4,0.,Lit(Umber,.4)}},12);
+
+        const V Bowl=Well+V(120.4,25,52);
+        Spun(Id,Bowl,{{0.,4.3,Lit(Lagoon,.45)},{1.,4.8,Lit(Lagoon,.7)},{2.,4.3,Lit(Lagoon,.55)},{3.6,7.,Lit(Lagoon,.8)},{6.4,9.8,Lagoon},{8.6,11.,Gleam(Lagoon,.16)},{9.2,10.6,Cream},
+            {8.4,9.8,Lit(Cream,.9)},{5.6,7.8,Lit(Cream,.72)},{4.,5.,Lit(Cream,.55)},{4.,0.,Lit(Cream,.45)}},14);
+        // Three of them lie in the bowl and one on top. Each still has its little crown.
+        static constexpr double Fruit[][5]={{4.6,.3,9.,4.3,.9},{4.7,2.35,8.8,4.1,-.7},{4.5,4.4,9.1,4.4,.5},{.6,1.2,14.8,4.,.25}};
+        for(int K=0;K<4;++K)
+        {
+            const double (&At)[5]=Fruit[K];
+            const V Heart=Bowl+Compass(At[1])*At[0]+Lift(At[2]),Up=(Compass(At[1]+1.1*K)*At[4]+Lift(1.)).GetSafeNormal();
+            const Tone Skin(K%2?0xb8322eu:0xd2523cu,.46f);
+            Ball(Id,Heart,At[3],Skin,8);
+            Spun(Id,Heart+Up*(At[3]-.5),{{0.,.9,Lit(Skin,.7)},{1.7,1.6,Lit(Skin,1.1)},{1.3,.9,Lit(Skin,.6)},{.8,0.,Lit(Skin,.4)}},5,1.,FQuat::FindBetweenNormals(V::UpVector,Up));
+        }
+        // On the next side somebody sells spice, heaped to a point in two clay bowls.
+        const FSide Beside(Well+Compass(Eighth)*120.2+Lift(52),Eighth);
+        for(const int K:{0,1})
+        {
+            const Tone Spice=Lit(Blend(Hemp,K?Coral:Saffron,1.),K?.84:1.);
+            Spun(Id,K?Beside(-1.2,15,0):Beside(.8,-13,0),{{0.,4.6,Lit(Rose,.45)},{1.,5.,Lit(Rose,.7)},{3.6,8.2,Lit(Rose,.86)},{6.6,10.2,Rose},{7.4,10.3,Gleam(Rose)},
+                {7.6,9.4,Lit(Rose,.8)},{7.2,8.9,Lit(Rose,.6)},{7.2,8.9,Lit(Spice,.8)},{11.6,5.,Spice},{15.2,1.6,Lit(Spice,1.06)},{16.,0.,Lit(Spice,1.1)}},12);
+        }
+    }
+
     void Courtyard()
     {
         // The rim is waist high to a crouching player. Four crossed blocks make
@@ -2515,6 +3108,7 @@ struct FKhan
                 const double Pale=Ripple[J][2];
                 return Pale<0.?Lit(Water,1.+Pale):Gleam(Water,Pale);
             });
+        Still(Basin,Well);
 
         // The noria lifts water in clay jars. It faces the gate, where it also
         // breaks the long view through to the hall.
@@ -2552,8 +3146,8 @@ struct FKhan
             Jar(Noria,Mill(0,cos(A)*96.,sin(A)*96.-13.),27,13,Rose,Umber);
         }
 
-        Sail(HallUpper[0],LoftCourt[0],V(-420,-436,644),V(-398,-428,636),V(-26,436,615),V(262,436,615),Saffron);
-        Sail(View[0],LoftCourt[1],V(600,-436,644),V(578,-428,636),V(296,436,615),V(584,436,615),Coral);
+        Sail(HallUpper[0],LoftCourt[0],V(-420,-436,644),V(-398,-428,636),V(-26,436,615),V(262,436,615),Saffron,Coral,.5,8101);
+        Sail(View[0],LoftCourt[1],V(600,-436,644),V(578,-428,636),V(296,436,615),V(584,436,615),Coral,Violet,.6,8102);
 
         for(const int K:{0,1})
         {
@@ -2839,6 +3433,615 @@ struct FKhan
         }
     }
 
+    // ---- Where the house meets the desert. All of it is art on the buried footing, which
+    // nobody can break. It follows the terrain and has no collider, so it stays low. Only
+    // against a wall does it come over the ankle, and nowhere on a way that people walk.
+
+    // The ground at a place in the plan, over the level of the court.
+    double Ground(double X,double Y) const
+    {
+        const V World=Kit.At(V(X,Y,0.));
+        return FNightLandscape::Height(World.X,World.Y)-Kit.Origin.Z;
+    }
+    // The sand there in the paint of the terrain, in more light or in less.
+    Tone Dune(V Spot,double Light) const
+    {
+        Tone Earth(NightReach::Climate(FVector2D(Kit.At(Spot))).Paint,.95f);
+        Earth.Color.A=0.f;
+        return Lit(Earth,Light);
+    }
+    // What feet and shade have made of it, by Trodden from none to all.
+    Tone Dune(V Spot,double Light,double Trodden) const
+    {
+        Tone Earth=Blend(Dune(Spot,Light),Lit(Umber,.6*Light),Trodden);
+        Earth.Color.A=0.f;
+        return Earth;
+    }
+    // The way that the wind blows on this island, turned into the plan of the house.
+    V Gale() const {return Kit.Heading.UnrotateVector(V(.912,.41,0.));}
+
+    // Sand that the wind has laid against a wall, from S0 to S1 along it. It climbs to High and
+    // runs out to Reach, more where the wind falls straight on the wall and less in its lee. A
+    // scour lies behind the brow, the brow is sharp, and the long face runs out hollow into
+    // the ground. Its back stands within the wall, so that it is closed on the day the wall
+    // is shot away. Step is how far the foot of the wall stands out.
+    void Drift(const FSide& F,double S0,double S1,double High,double Reach,int Seed,double Step=6.)
+    {
+        if(!Ornate)return;
+        // Line by line from the back to the toe: its place, where one is the brow and two the
+        // toe, its height by shares of the brow, its light and how trodden it is.
+        struct FLine{double Way,Rise,Light,Trodden;};
+        static constexpr FLine Lines[]={{0.,0.,.5,.5},{0.,.84,.54,.5},{0.,.84,.6,.44},{.5,.79,.82,.16},{1.,1.,.98,0.},{1.,1.,1.06,0.},{1.2,.7,1.03,0.},
+            {1.45,.38,1.,0.},{1.72,.13,.98,0.},{2.,0.,.97,0.}};
+        constexpr int Last=int(UE_ARRAY_COUNT(Lines))-1;
+        const V Wind=Gale();
+        const double Into=-(F.Turn.GetAxisX()|Wind),Past=F.Turn.GetAxisY()|Wind;
+        const double Tall=High*(1.+.22*Into),Deep=Reach*(1.+.2*Into),Skew=Past>0.?1.+.5*Past:1./(1.-.5*Past);
+        const int Rows=FMath::Max(5,FMath::RoundToInt32((S1-S0)/23.));
+        auto On=[&](int J,int K)
+        {
+            const double T=double(J)/Rows,S=FMath::Lerp(S0,S1,T);
+            const double End=FMath::Pow(FMath::Max(0.,sin(UE_DOUBLE_PI*FMath::Pow(T,Skew))),.75);
+            const double Brow=Tall*End*(.72+.19*sin(S/43.+Seed)+.09*sin(S/19.+2.*Seed));
+            const double Near=Step+.3,Lip=Near+End*(8.+5.*sin(S/51.+3.*Seed));
+            const double Toe=Lip+4.+Deep*End*(.74+.19*sin(S/57.+1.7*Seed)+.07*sin(S/25.+Seed)),Place=Lines[K].Way;
+            V Spot=F(K==0?-13.:K==1?-2.:Place<=1.?FMath::Lerp(Near,Lip,Place):FMath::Lerp(Lip,Toe,Place-1.),S,0.);
+            // It runs out under the ground at either end and all along its toe.
+            Spot.Z+=Ground(Spot.X,Spot.Y)+(K==0?-5.:K==Last?-1.7:Brow*Lines[K].Rise-1.7*FMath::Max(0.,1.-Brow/3.));
+            return Spot;
+        };
+        Weave(Kit.Art(Court),Rows,Last,On,[&](int J,int K){return Dune(On(J,K),Lines[K].Light,Lines[K].Trodden);},Lift(1.));
+    }
+    // In a corner between two walls the wind turns and leaves more behind. Sx and Sy point out
+    // of the corner along either wall. The heap is longest there and hollow between them,
+    // and its back goes no farther than the stone.
+    void Nook(V Corner,double Sx,double Sy,double High,double Reach,int Seed)
+    {
+        if(!Ornate)return;
+        // Bearings off the middle of the corner, in degrees, and the reach by shares.
+        static constexpr double Arms[][2]={{50.,.9},{42.,1.},{31.,.78},{18.,.58},{6.,.5},{-6.,.5},{-18.,.58},{-31.,.78},{-42.,1.},{-50.,.9},
+            {-70.,0.},{-110.,0.},{-150.,0.},{-190.,0.},{-230.,0.},{-270.,0.},{-290.,0.}};
+        // From the toe up to the corner: how far out a ring lies, how high, its light and how
+        // trodden it is.
+        static constexpr double Rings[][4]={{1.,0.,.97,0.},{.8,.07,.98,0.},{.56,.24,1.03,0.},{.32,.5,1.,.04},{.12,.82,.82,.2},{0.,1.,.6,.4}};
+        const V Wind=Gale();
+        const double Middle=FMath::Atan2(Sy,Sx);
+        auto On=[&](int J,int K)
+        {
+            const V Way=Compass(Middle+FMath::DegreesToRadians(Arms[K][0]));
+            const double Long=Arms[K][1]>0.?Reach*Arms[K][1]*(1.+.16*(Way|Wind)+.08*sin(2.3*K+Seed)):14.;
+            V Spot=Corner+Way*(Long*Rings[J][0]);
+            Spot.Z=Ground(Spot.X,Spot.Y)+(J?High*Rings[J][1]:-1.7);
+            return Spot;
+        };
+        Weave(Kit.Art(Court),int(UE_ARRAY_COUNT(Rings))-1,int(UE_ARRAY_COUNT(Arms)),On,[&](int J,int K)
+            {
+                // It darkens along either wall.
+                const bool Close=FMath::Abs(Arms[K][0])>40.;
+                return Dune(On(J,K),Rings[J][2]*(Close?.84:1.),FMath::Min(.5,Rings[J][3]+(Close?.14:0.)));
+            });
+    }
+    // Sand that creeps in over the edge of a path. F looks away from the paving. The ridge
+    // wanders over the border and back, sinks away in places and is steep where the wind
+    // drops it. Shift moves all of it, and Thick keeps it from sinking.
+    void Verge(const FSide& F,double S0,double S1,double High,double Reach,int Seed,double Shift=0.,double Thick=0.)
+    {
+        if(!Ornate)return;
+        // By shares of the slope on either hand: the place of a line, its height and its light.
+        static constexpr double Lines[][3]={{-1.,0.,.97},{-.5,.4,.98},{0.,1.,1.03},{0.,1.,1.03},{.5,.4,.98},{1.,0.,.97}};
+        constexpr int Last=int(UE_ARRAY_COUNT(Lines))-1;
+        const bool Inward=(F.Turn.GetAxisX()|Gale())<0.;
+        const int Rows=FMath::Max(4,FMath::RoundToInt32((S1-S0)/25.));
+        auto On=[&](int J,int K)
+        {
+            const double T=double(J)/Rows,S=FMath::Lerp(S0,S1,T),End=FMath::Sqrt(FMath::Max(0.,sin(UE_DOUBLE_PI*T)));
+            const double Full=.56+.3*sin(S/53.+Seed)+.14*sin(S/22.+2.*Seed),Brow=High*End*FMath::Lerp(Full,1.,Thick)-1.;
+            const double Body=FMath::Max(0.,Brow),Short=5.+1.7*Body,Long=14.+5.5*Body;
+            double Ridge=Shift+Reach*(.1+.58*sin(S/78.+1.7*Seed)+.32*sin(S/33.+Seed));
+            // The kind that never sinks closes a path. It has to run out past the last stone, and
+            // by no even measure.
+            if(Thick>0.)Ridge=FMath::Max(Ridge,9.+6.*(1.+sin(S/29.+2.*Seed))-(Inward?Long:Short));
+            V Spot=F(Ridge+Lines[K][0]*((K<3)==Inward?Short:Long),S,0.);
+            Spot.Z+=Ground(Spot.X,Spot.Y)+(K%Last?Brow*Lines[K][1]:-1.7);
+            return Spot;
+        };
+        Weave(Kit.Art(Court),Rows,Last,On,[&](int J,int K){return Dune(On(J,K),Lines[K][2]*((K<3)==Inward?.9:1.));},Lift(1.));
+    }
+    // A little dune on open ground. Its horns run ahead with the wind, one of them farther than
+    // the other, and a sharp brow curves from tip to tip.
+    void Crescent(V Middle,double Size,double High,int Seed)
+    {
+        if(!Ornate)return;
+        constexpr int Rows=12;
+        // From the toe up the long back to the brow, and then down the short face: the share of
+        // the way, the height and the light.
+        static constexpr double Lines[][3]={{0.,0.,.97},{.36,.32,1.},{.7,.76,1.02},{1.,1.,1.06},{1.,1.,.86},{1.,0.,.84}};
+        const V Wind=Gale(),Flank(-Wind.Y,Wind.X,0.);
+        const double Lean=.2*sin(1.7*Seed);
+        auto On=[&](int J,int K)
+        {
+            const double U=2.*J/Rows-1.,Arch=1.-U*U,Tall=High*FMath::Pow(Arch,.8);
+            const double Brow=Size*(.62+Lean*U)*FMath::Pow(FMath::Abs(U),2.2),Toe=Brow-Size*(.12+.9*Arch);
+            V Spot=Middle+Wind*(K<5?FMath::Lerp(Toe,Brow,Lines[K][0]):Brow+1.5*Tall+1.)+Flank*(.82*Size*U*(1.+.5*Lean*U));
+            Spot.Z=Ground(Spot.X,Spot.Y)+(K%5?Tall*Lines[K][1]-1.7*FMath::Max(0.,1.-Tall/2.):-1.7);
+            return Spot;
+        };
+        Weave(Kit.Art(Court),Rows,5,On,[&](int J,int K){return Dune(On(J,K),Lines[K][2]);},Lift(1.));
+    }
+    // Sand heaped round the foot of something. The wind draws it out on the far side.
+    void Mound(V Middle,double Reach,double High,int Seed)
+    {
+        if(!Ornate)return;
+        static constexpr double Rings[][4]={{1.,0.,.97,0.},{.76,.18,1.,0.},{.5,.56,1.03,0.},{.28,.9,.86,.16},{0.,1.,.6,.4}};
+        constexpr int Cols=14;
+        const V Wind=Gale();
+        auto On=[&](int J,int K)
+        {
+            const double A=-K*Tau/Cols;
+            const V Way=Compass(A);
+            const double Long=Reach*(1.+.12*sin(2.*A+Seed)+.07*sin(3.*A+2.*Seed)+.34*FMath::Max(0.,Way|Wind));
+            V Spot=Middle+Way*(Long*Rings[J][0]);
+            Spot.Z=Ground(Spot.X,Spot.Y)+(J?High*Rings[J][1]:-1.7);
+            return Spot;
+        };
+        Weave(Kit.Art(Court),int(UE_ARRAY_COUNT(Rings))-1,Cols,On,[&](int J,int K){return Dune(On(J,K),Rings[J][2],Rings[J][3]);});
+    }
+    // Trodden earth in the angle where a wall comes out of the ground. It is darkest at the
+    // stone, runs out into the sand by an uneven line and sinks away at both ends.
+    void Dirt(const FSide& F,double S0,double S1,double Step,int Seed)
+    {
+        if(!Ornate)return;
+        static constexpr double Lines[][4]={{0.,4.2,.5,.7},{.2,2.2,.66,.5},{.55,.8,.86,.22},{1.,-1.2,.97,0.}};
+        // The first and the last row are only as long as it takes to sink.
+        constexpr double Lap=7.;
+        const int Rows=2+FMath::Max(1,FMath::RoundToInt32((S1-S0)/34.));
+        auto On=[&](int J,int K)
+        {
+            const double S=J==0?S0:J==Rows?S1:FMath::Lerp(S0+Lap,S1-Lap,(J-1.)/(Rows-2.));
+            const double Wide=13.5+4.6*sin(S/47.+Seed)+2.6*sin(S/17.+2.*Seed);
+            V Spot=F(K?Step+Wide*Lines[K][0]:Step-2.5,S,0.);
+            Spot.Z+=Ground(Spot.X,Spot.Y)+(J%Rows?Lines[K][1]:-1.2);
+            return Spot;
+        };
+        Weave(Kit.Art(Court),Rows,3,On,[&](int J,int K){return Dune(On(J,K),Lines[K][2],Lines[K][3]);},Lift(1.));
+    }
+    // A flagstone that has come loose. Sand holds one edge of it down.
+    void Slab(double X,double Y,double Long,double Wide,double Turn,double Tilt,const Tone& Paint)
+    {
+        if(Ornate)Kit.Box(Court,V(X,Y,Ground(X,Y)-.8),V(Long,Wide,2.4),Paint,FQuat(V::UpVector,Turn)*FQuat(V::RightVector,Tilt));
+    }
+
+    // Grass and rushes in one stand, highest in the middle. A blade leans out from there, bows
+    // over by its own weight and ends in a point. Root and Tip are its two paints.
+    void Rushes(V Foot,double Spread,int Count,double Tall,const Tone& Root,const Tone& Tip,int Seed)
+    {
+        if(!Ornate)return;
+        auto& Plume=Kit.Ribbon(Court);
+        FRandomStream Sap(Seed);
+        for(int K=0;K<Count;++K)
+        {
+            const double A=K*2.399+Seed,Share=FMath::Sqrt((K+.5)/Count);
+            const V Ray=Compass(A+Sap.FRandRange(-.7f,.7f)),Flank(-Ray.Y,Ray.X,0.);
+            const double High=Tall*(1.-.4*Share)*Sap.FRandRange(.74f,1.06f),Bow=High*Sap.FRandRange(.1f,.4f),Half=.7+.011*High;
+            const double Light=Sap.FRandRange(.86f,1.1f);
+            V Base=Foot+Compass(A)*(Spread*Share);
+            Base.Z=Ground(Base.X,Base.Y)-2.;
+            const int First=Plume.P.Num();
+            auto Put=[&](double T,double Side)
+            {
+                const V Where=Base+Lift(High*T*(1.-.1*T))+Ray*(Bow*T*T)+Flank*(Half*Side);
+                const V Facing=(Lift(1.)+Ray*.5+Flank*(.4*FMath::Sign(Side))).GetSafeNormal();
+                Plume.Vertex(Kit.At(Where),Kit.Heading.RotateVector(Facing),Sway(Lit(Blend(Root,Tip,1.15*T),Light),.42*T*T));
+            };
+            // The breadth of it at three heights, and then the point.
+            static constexpr double Blade[][2]={{0.,.7},{.42,1.},{.76,.62}};
+            for(const auto& Row:Blade)for(const double S:{-1.,1.})Put(Row[0],S*Row[1]);
+            Put(1.,0.);
+            for(const int J:{First,First+2})
+            {
+                Stitch(Plume,J,J+1,J+3);
+                Stitch(Plume,J,J+3,J+2);
+            }
+            Stitch(Plume,First+4,First+5,First+6);
+        }
+    }
+    // Papyrus. A bare stem carries a mop of fine rays, which rise a little and hang over.
+    void Papyrus(V Foot,double Tall,double Bearing)
+    {
+        if(!Ornate)return;
+        auto& Plume=Kit.Ribbon(Court);
+        const V Ray=Compass(Bearing),Flank(-Ray.Y,Ray.X,0.);
+        Foot.Z=Ground(Foot.X,Foot.Y)-2.;
+        auto Stem=[&](double T){return Foot+Lift(Tall*T)+Ray*(.17*Tall*T*T);};
+        auto Loose=[](double T){return .4*T*T;};
+        TArray<FGirth,TInlineAllocator<16>> Line;
+        Line.Add({Stem(0.),1.5,1.5,Sway(Lit(Frond,.5),0.)});
+        Line.Add({Stem(.5),1.15,1.15,Sway(Frond,Loose(.5))});
+        Line.Add({Stem(1.),.75,.75,Sway(Shoot,Loose(1.))});
+        Grown(Plume,Line,Flank,3);
+        const V Head=Stem(1.);
+        constexpr int Rays=13;
+        for(int K=0;K<Rays;++K)
+        {
+            const double A=K*Tau/Rays+Bearing,Long=Tall*(.21+.035*sin(4.1*K+Tall)),Rise=.3+.24*sin(2.3*K+Bearing);
+            const V Out=Compass(A),Side(-Out.Y,Out.X,0.);
+            const int First=Plume.P.Num();
+            auto Put=[&](V Where,const Tone& Dye,double Slack)
+            {
+                Plume.Vertex(Kit.At(Where),Kit.Heading.RotateVector((Lift(1.)+Out*.5).GetSafeNormal()),Sway(Dye,Slack));
+            };
+            const V Elbow=Head+Out*(.55*Long)+Lift(Long*Rise);
+            Put(Head,Lit(Frond,.8),Loose(1.));
+            Put(Elbow-Side*.85,Shoot,Loose(1.)+.05);
+            Put(Elbow+Side*.85,Shoot,Loose(1.)+.05);
+            Put(Head+Out*Long+Lift(Long*(Rise-.34)),Blend(Shoot,Saffron,.45),Loose(1.)+.11);
+            Stitch(Plume,First,First+1,First+2);
+            Stitch(Plume,First+1,First+3,First+2);
+        }
+    }
+
+    // Ground water stands in a hollow beside the way in, and the palms live on it. It is an
+    // opaque film just over the sand, smooth enough that sky and wall are mirrored in it, and
+    // like the paving it has no collider. What the screen does not show cannot be mirrored,
+    // and a crown is nearly always out of the picture. So this one is painted in: its trunk
+    // goes under at the bank where Palm stands, and its fronds lie dark over the deep.
+    void Pool(V Palm)
+    {
+        if(!Ornate)return;
+        const V Eye(1335,452,0);
+        const double Level=Ground(Eye.X,Eye.Y)+1.1;
+        // How far out the water line lies. It puts out a finger toward the palm.
+        auto Shore=[](double A)
+        {
+            const double Oval=1./FMath::Sqrt(FMath::Square(cos(A)/208.)+FMath::Square(sin(A)/170.));
+            return Oval*(1.+.075*sin(2.*A+.7)+.06*sin(3.*A+2.1)+.035*sin(5.*A+.4))+30.*FMath::Exp(8.*(cos(A-1.9)-1.));
+        };
+        // The bank, from the dry sand in to the bed: how far outside the water line a ring lies,
+        // how high, its light and how wet it is. What is wet to the brim takes a shine.
+        static constexpr double Bank[][4]={{64.,-1.7,.97,0.},{41.,2.1,1.,0.},{21.,5.2,1.05,0.},{7.,3.2,.74,.3},{-1.,1.6,.5,1.},{-15.,-2.,.4,1.}};
+        constexpr int Around=44;
+        auto Brim=[&](int J,int K)
+        {
+            const double A=-K*Tau/Around,Steep=.86+.3*sin(2.*A+2.4)+.14*sin(5.*A+1.),Stray=1.+.2*sin(3.*A+1.)+.1*sin(7.*A);
+            V Spot=Eye+Compass(A)*(Shore(A)+Bank[J][0]*(J<3?Stray:1.));
+            Spot.Z=Ground(Spot.X,Spot.Y)+Bank[J][1]*(J>0 && J<4?Steep:1.);
+            return Spot;
+        };
+        Weave(Kit.Art(Court),int(UE_ARRAY_COUNT(Bank))-1,Around,Brim,[&](int J,int K)
+            {
+                const double Wet=Bank[J][3];
+                Tone Earth=Blend(Dune(Brim(J,K),Bank[J][2]),Lit(Frond,.55),.24*Wet);
+                Earth.Color.A=0.f;
+                Earth.Rough=float(.95-.55*Wet);
+                return Earth;
+            });
+
+        // The film is laid out round the heart of that crown. Every frond has six lines: its
+        // edges twice, once in the water and once in the shade, its rib, and the open water
+        // before the next. Where a ripple crosses, it is a little wider or narrower.
+        const Tone Shoal(0x5fae95,.07f,.16f),Middle(0x1f7c80,.06f,.24f),Depth(0x104a5c,.05f,.3f),Shade(0x082a30,.05f,.3f);
+        const V Heart(1368,446,0);
+        constexpr int Fronds=12,Lines=6;
+        static constexpr double Rings[]={1.,.88,.74,.58,.42,.26,.12,0.};
+        constexpr int Inmost=int(UE_ARRAY_COUNT(Rings))-1;
+        struct FArm{double Bearing,Long;};
+        TArray<FArm,TInlineAllocator<Fronds>> Arms;
+        FRandomStream Glass(9281);
+        for(int K=0;K<Fronds;++K)
+        {
+            // The first of them is the trunk. It goes on to the bank.
+            const double Stray=Glass.FRandRange(-.07f,.07f),Long=Glass.FRandRange(92.f,140.f);
+            Arms.Add({FMath::Atan2(Palm.Y-Heart.Y,Palm.X-Heart.X)-K*Tau/Fronds+(K?Stray:0.),K?Long:1000.});
+        }
+        auto Beyond=[&](V Spot){return FVector2D(Spot-Eye).Size()/(Shore(FMath::Atan2(Spot.Y-Eye.Y,Spot.X-Eye.X))+14.);};
+        // How far the water goes from the heart by a bearing. Its rim lies under the bank.
+        auto Far=[&](double A)
+        {
+            double Lo=0.,Hi=420.;
+            for(int I=0;I<13;++I)
+            {
+                const double R=(Lo+Hi)*.5;
+                if(Beyond(Heart+Compass(A)*R)<1.)Lo=R;
+                else Hi=R;
+            }
+            return Lo;
+        };
+        TArray<V> Places;
+        TArray<Tone> Paints;
+        Places.Reserve((Inmost+1)*Fronds*Lines);
+        Paints.Reserve((Inmost+1)*Fronds*Lines);
+        for(int J=0;J<=Inmost;++J)for(int K=0;K<Fronds;++K)
+        {
+            const FArm& Arm=Arms[K];
+            const double Next=K+1<Fronds?Arms[K+1].Bearing:Arms[0].Bearing-Tau;
+            const double R=FMath::Max(1.,Rings[J]*Far(Arm.Bearing)),Full=K?FMath::Max(0.,1.-FMath::Cube(R/Arm.Long)):1.;
+            const double Half=FMath::Min(.16,(K?12.:8.5)*(K?FMath::Max(0.,1.-FMath::Square(R/Arm.Long)):1.)*(J%2?.8:1.16)/R);
+            for(int L=0;L<Lines;++L)
+            {
+                const double A=L<2?Arm.Bearing+Half:L==2?Arm.Bearing:L<5?Arm.Bearing-Half:(Arm.Bearing+Next)*.5;
+                // It is dark all over in the heart.
+                const double Dark=J>=Inmost-1?.84:L==2?.84*Full:L==1 || L==3?.66*Full:0.;
+                V Spot=Heart+Compass(A)*(Rings[J]*Far(A));
+                Spot.Z=Level+(J%Inmost?(J%2?.2:-.2):0.);
+                const double Deep=FMath::Clamp(1.-Beyond(Spot),0.,1.);
+                Places.Add(Spot);
+                Paints.Add(Blend(Deep<.22?Blend(Shoal,Middle,Deep/.22):Blend(Middle,Depth,(Deep-.22)/.6),Shade,Dark));
+            }
+        }
+        Weave(Kit.Art(Court),Inmost,Fronds*Lines,[&](int J,int K){return Places[J*Fronds*Lines+K];},[&](int J,int K){return Paints[J*Fronds*Lines+K];});
+
+        // Lily pads, each cut in to the stalk, and one flower.
+        const Tone Leafy(0x4f9a55,.94f),Bloom(0xf6b3bd,.94f);
+        auto& Mesh=Kit.Art(Court);
+        static constexpr double Pads[][4]={{1462.,520.,17.,.4},{1491.,484.,13.,2.7},{1438.,553.,12.,4.4},{1234.,350.,14.,1.3}};
+        for(const auto& Pad:Pads)
+        {
+            constexpr int Sides=9;
+            const V Stalk(Pad[0],Pad[1],Level+.7);
+            const int First=Mesh.P.Num();
+            Mesh.Vertex(Kit.At(Stalk),V::UpVector,Lit(Leafy,1.2));
+            for(int K=0;K<=Sides;++K)
+            {
+                const V Out=Compass(Pad[3]+.24+K*(Tau-.48)/Sides);
+                Mesh.Vertex(Kit.At(Stalk+Out*(Pad[2]*(K%2?1.:.95))+Lift(.5+.3*sin(2.1*K+Pad[2]))),Kit.Heading.RotateVector((Lift(1.)-Out*.22).GetSafeNormal()),Lit(Leafy,K%2?.98:.86));
+            }
+            for(int K=0;K<Sides;++K)Stitch(Mesh,First,First+1+K,First+2+K);
+        }
+        // Petals are seen from both sides, so they are cut from the cloth that the rushes take.
+        const V Lotus(1473,499,Level+.6);
+        for(int K=0;K<12;++K)
+        {
+            // Seven of them lie back and five still stand.
+            const bool Lies=K<7;
+            const double A=Lies?K*Tau/7.:K*Tau/5.+.4;
+            const V Out=Compass(A),Side(-Out.Y,Out.X,0.);
+            const V Belly=Lotus+Out*(Lies?4.8:2.5)+Lift(Lies?1.4:3.6),Tip=Lotus+Out*(Lies?9.:3.8)+Lift(Lies?4.2:8.4);
+            Prick(Kit.Ribbon(Court),Lotus+Lift(Lies?.2:1.),Belly-Side*2.1,Belly+Side*2.1,Sway(Lit(Bloom,.8),0.));
+            Prick(Kit.Ribbon(Court),Belly-Side*2.1,Tip,Belly+Side*2.1,Sway(Lies?Bloom:Gleam(Bloom,.35),0.));
+        }
+        Spun(Court,Lotus,{{.6,2.2,Lit(Saffron,.8)},{3.4,2.4,Saffron},{4.,0.,Gleam(Saffron)}},6);
+
+        // Rushes grow on the far banks, away from the path, and papyrus stands over them.
+        static constexpr double Stands[][4]={{2.42,32.,19.,94.},{2.8,24.,12.,76.},{1.34,27.,14.,84.},{.34,17.,9.,56.}};
+        int Seed=9291;
+        for(const auto& Stand:Stands)
+            Rushes(Eye+Compass(Stand[0])*(Shore(Stand[0])+5.),Stand[1],int(Stand[2]),Stand[3],Lit(Frond,.55),Shoot,Seed++);
+        static constexpr double Stems[][4]={{2.3,2.,104.,1.1},{2.36,14.,88.,2.6},{2.52,-3.,96.,4.},{1.24,4.,98.,5.4},{1.3,13.,80.,.5}};
+        for(const auto& Stalk:Stems)Papyrus(Eye+Compass(Stalk[0])*(Shore(Stalk[0])+Stalk[1]),Stalk[2],Stalk[3]);
+
+        // A jar for oil that was left here long before the last caravan. It is half full of sand.
+        const V Low(1116,366,Ground(1116.,366.)+.6),Way=(Compass(-.72)+Lift(.27)).GetSafeNormal(),Flank=Compass(-.72+Quarter);
+        const Tone Inside=Lit(Dusk,.8);
+        Spun(Court,Low,{{0.,0.,Lit(Rose,.5)},{.6,4.,Lit(Rose,.6)},{3.,6.,Lit(Rose,.72)},{10.,11.4,Lit(Rose,.88)},{20.,16.,Rose},{30.,17.6,Rose},{30.,17.6,Lit(Umber,.8)},{35.,17.4,Lit(Umber,.8)},
+            {35.,17.4,Rose},{42.,15.2,Gleam(Rose,.08)},{48.,10.8,Rose},{52.,7.6,Lit(Rose,.8)},{57.,7.,Lit(Umber,.9)},{61.4,8.8,Umber},{63.6,9.4,Gleam(Umber)},{64.,8.4,Umber},{61.,6.4,Inside},
+            {50.,5.8,Inside},{50.,0.,Inside}},14,.72,FQuat::FindBetweenNormals(V::UpVector,Way));
+        for(const double S:{-1.,1.})
+        {
+            TArray<FGirth,TInlineAllocator<16>> Ear;
+            Ear.Add({Low+Way*43.+Flank*(S*13.),1.7,1.5,Lit(Rose,.7)});
+            Ear.Add({Low+Way*46.5+Flank*(S*17.4),1.6,1.4,Rose});
+            Ear.Add({Low+Way*53.+Flank*(S*16.6),1.5,1.3,Rose});
+            Ear.Add({Low+Way*58.+Flank*(S*6.4),1.6,1.4,Lit(Rose,.7)});
+            Grown(Mesh,Ear,Way^Flank,5);
+        }
+        Mound(V(1118,363,0),44,8,9299);
+    }
+
+    // The desert comes up to the house on every side. What faces the wind has the most of it,
+    // the doors are kept swept, and the edges of the paths are lost in places.
+    void Sands()
+    {
+        if(!Ornate)return;
+        // The walls by the way they look, each measured along the plan.
+        const FSide Porch(V(1090,0,0),0.),Wing(V(1010,0,0),0.),Road(V(0,-940,0),-Quarter),Rear(V(0,940,0),Quarter);
+        const FSide Cistern(V(-620,-1040,0),-Quarter),Alley(V(-820,-850,0),UE_DOUBLE_PI),Flank(V(-980,-450,0),-Quarter),Back(V(-1180,0,0),UE_DOUBLE_PI);
+        const FSide Climber(V(-900,635,0),Quarter),Yard(V(600,0,0),UE_DOUBLE_PI),Hall(V(-420,0,0),0.);
+
+        Drift(Porch,166,344,13,62,9201);
+        Drift(Porch,-340,-168,12,55,9202);
+        Nook(V(1013,330,0),1.,1.,22,88,9203);
+        Nook(V(1013,-330,0),1.,-1.,18,76,9204);
+        Drift(Wing,405,640,17,70,9205);
+        Drift(Wing,610,930,21,84,9206);
+        Drift(Wing,-640,-400,14,58,9207);
+        Drift(Wing,-936,-690,19,76,9208);
+        // The street, on both sides of its door, and the corner where the cistern stands out.
+        Nook(V(-420,-940,0),1.,-1.,28,112,9211);
+        Drift(Road,-408,-214,17,64,9212);
+        Drift(Road,96,430,15,60,9213);
+        Drift(Road,400,742,20,78,9214);
+        Drift(Road,720,1004,16,66,9215);
+        Drift(Cistern,-204,-112,14,52,9221);
+        Drift(Cistern,114,206,15,58,9222);
+        Drift(Alley,-186,150,18,74,9223);
+        Drift(Flank,-206,120,15,58,9231);
+        Drift(Back,-420,-40,19,80,9232);
+        Drift(Back,10,452,22,86,9233);
+        Drift(Climber,-228,190,16,60,9234,0.);
+        Drift(Rear,-1010,-794,20,82,9241);
+        Drift(Rear,-826,-592,15,60,9242);
+        // Less of it gets over the roofs. It gathers in the corners of the court and at the planters.
+        Nook(V(597,446,0),-1.,-1.,9,58,9251);
+        Nook(V(597,-446,0),-1.,1.,7.5,48,9252);
+        Nook(V(-417,-446,0),1.,1.,10,64,9253);
+        Nook(V(-417,446,0),1.,-1.,8,52,9254);
+        Drift(FSide(V(260,-371,0),Quarter),-35,33,5,17,9255,0.);
+        Drift(FSide(V(-80,371,0),-Quarter),-33,35,4.6,16,9256,0.);
+
+        // Both edges of every path, and then its end.
+        Verge(FSide(V(0,118,0),Quarter),-1696,-1104,6.5,13,9261);
+        Verge(FSide(V(0,-118,0),-Quarter),1104,1696,6.,13,9262);
+        Verge(FSide(V(1690,0,0),0.),-152,152,8.5,16,9263,-26.,.55);
+        Verge(FSide(V(6,0,0),0.),-1614,-962,6.,12,9264);
+        Verge(FSide(V(-126,0,0),UE_DOUBLE_PI),962,1614,6.5,12,9265);
+        Verge(FSide(V(-60,-1610,0),-Quarter),-96,96,8.,14,9266,-24.,.55);
+        Verge(FSide(V(0,635,0),Quarter),1156,1564,6.,12,9267);
+        Verge(FSide(V(0,455,0),-Quarter),-1564,-1196,6.5,12,9268);
+        Verge(FSide(V(-1560,545,0),UE_DOUBLE_PI),-118,118,8.,14,9269,-24.,.55);
+
+        // Out in the open it lies in small dunes. A few of them have started over the paving.
+        static constexpr double Barchans[][4]={{1426,-322,104,6.4},{1566,-508,78,5.2},{1232,-446,68,4.6},{1486,-72,46,5.2},{1606,82,40,5.},
+            {334,-1168,108,6.6},{612,-1300,84,5.4},{-322,-1346,92,6.},{-22,-1430,42,5.},{-906,-1236,98,6.2},{-1404,-176,116,6.8},{-1486,232,78,5.2},
+            {-1352,-628,96,6.},{-1398,574,44,5.},{-186,1196,108,6.6},{412,1284,92,5.8},{884,1176,76,5.2}};
+        int Seed=9301;
+        for(const auto& Row:Barchans)Crescent(V(Row[0],Row[1],0),Row[2],Row[3],Seed++);
+        Mound(V(1250,700,0),76,8,9331);
+        Mound(V(1290,-710,0),84,9,9332);
+        // Stones that have worked loose from the ends of the paths.
+        const Tone Sand(0xe9c394,.92f),Terra(0xcc8060,.92f);
+        Slab(1652,157,19,14,.5,.13,Sand);
+        Slab(1598,-161,16,16,1.2,-.15,Sand);
+        Slab(1716,-47,14,11,.2,.17,Terra);
+        Slab(34,-1552,17,13,.9,.14,Sand);
+        Slab(-163,-1488,14,14,.3,-.16,Terra);
+        Slab(-1521,668,18,13,1.4,.15,Sand);
+
+        // Trodden earth along the foot of every wall outside.
+        Dirt(Porch,136,346,6,1);
+        Dirt(Porch,-346,-136,6,2);
+        for(const double S:{-1.,1.})
+        {
+            Dirt(FSide(V(1050,330.*S,0),S*Quarter),-44,44,0,3);
+            Dirt(FSide(V(1050,150.*S,0),-S*Quarter),-44,44,0,4);
+        }
+        Dirt(Wing,326,946,6,5);
+        Dirt(Wing,-946,-326,6,6);
+        Dirt(Road,-426,-172,6,7);
+        Dirt(Road,52,1016,6,8);
+        Dirt(Cistern,-208,208,6,9);
+        Dirt(Alley,-196,196,6,10);
+        Dirt(FSide(V(-420,-990,0),0.),-56,54,0,11);
+        Dirt(FSide(V(-620,-660,0),Quarter),-202,200,0,12);
+        Dirt(Flank,-208,274,6,13);
+        Dirt(Flank,482,562,4.5,14);
+        Dirt(Back,-458,458,6,15);
+        Dirt(Climber,-236,246,0,16);
+        Dirt(Rear,-1016,-552,6,17);
+        Dirt(Rear,-312,-208,4.5,18);
+        Dirt(Rear,28,132,4.5,19);
+        Dirt(Rear,368,428,4.5,20);
+        Dirt(FSide(V(-620,-1126,0),-Quarter),-114,114,0,21);
+        // The same for the piers and walls of the court, and for the well.
+        Dirt(Yard,174,452,6,22);
+        Dirt(Yard,-452,-174,6,23);
+        static constexpr double Piers[][2]={{-452,-382},{-202,-134},{134,202},{382,452}},Bays[][2]={{-424,-382},{-116,-44},{224,296},{564,602}};
+        for(const auto& Ends:Piers)Dirt(Hall,Ends[0],Ends[1],4.5,24);
+        for(const auto& Ends:Bays)
+        {
+            Dirt(FSide(V(0,450,0),-Quarter),Ends[0],Ends[1],4.5,25);
+            Dirt(FSide(V(0,-450,0),Quarter),-Ends[1],-Ends[0],4.5,26);
+        }
+        for(int K=0;K<8;++K)Dirt(FSide(V(90,0,2.6)+Compass(K*Eighth)*130.,K*Eighth),-55,55,0,27+K);
+
+        // Whatever can live on this ground keeps to the wall, to the trough and to the water.
+        const Tone Stalk(0x94763f,.9f),Straw(0xe0bd68,.9f);
+        static constexpr double Blades[][3]={{1140,-568,46},{1588,634,40},{-872,-1092,38}};
+        for(const auto& Root:Blades)
+        {
+            Agave(Court,V(Root[0],Root[1],Ground(Root[0],Root[1])+1.),Root[2]);
+            Mound(V(Root[0],Root[1],0),.95*Root[2],5,Seed++);
+        }
+        static constexpr double Tufts[][4]={{1106,-368,9,27},{1162,-622,7,20},{-748,-1108,8,24},{1046,-962,10,28},{-1236,-232,9,25},{-1214,404,8,29},{1196,742,8,22}};
+        for(const auto& Tuft:Tufts)Rushes(V(Tuft[0],Tuft[1],0),Tuft[2],8,Tuft[3],Stalk,Straw,Seed++);
+        // The trough runs over a little, and there it is green.
+        Rushes(V(-488,-1096,0),13,10,34,Lit(Frond,.55),Shoot,Seed++);
+    }
+
+    // The market itself. Wherever a wall carries something, that wall owns it. It all hangs
+    // flat or over the heads of people, so every lane and every sight line stays as wide as
+    // it was.
+    void Bazaar()
+    {
+        if(!Ornate)return;
+        const FSide South(V(90,-450,0),Quarter),North(V(-250,450,0),-Quarter);
+        // Three awnings on the arcades of the court stand on the imposts of their arches. The
+        // middle of the north side is left open to the light. Two more hang outside on brackets
+        // of stone.
+        Awning(Arcade[0][1],South,{-158,158,309,262,94,197,false,9,6,9101,Saffron,Linen,Coral});
+        Awning(Arcade[1][0],North,{-150,158,309,260,96,197,false,9,5,9102,Lagoon,Linen,Saffron});
+        Awning(Arcade[1][2],FSide(V(430,450,0),-Quarter),{-158,150,308,266,80,197,false,11,0,9103,Violet,Linen,Saffron});
+        Awning(Stable[1],FSide(V(1010,705,0),0.),{-156,148,301,256,98,196,true,9,6,9104,Coral,Linen,Saffron});
+        Awning(Street[2],FSide(V(387.5,-940,0),-Quarter),{-160,160,300,258,86,196,true,7,0,9105,Saffron,Linen,Violet});
+
+        // Tassels are strung over the three arches of the hall, which close the view from the gate.
+        const FSide Hall(V(-420,0,0),0.);
+        Swag(HallFront[0],Hall,-150,150,332,13,9,9111);
+        Swag(HallFront[1],Hall.Slide(-292.),-104,104,328,15,6,9112);
+        Swag(HallFront[2],Hall.Slide(292.),-104,104,328,15,6,9113);
+
+        // Wool, whatever glaze lends it a hue.
+        auto Wool=[](const Tone& Hue){return Blend(Linen,Hue,1.);};
+        const Tone Red=Wool(Coral),Gold=Wool(Saffron),Blue=Wool(Violet),Pale=Wool(Linen);
+        // A long runner hangs over the parapet between the windows beside the gate.
+        const FSide Outside(V(1010,-705,0),0.);
+        Runner(Souk[1],Outside,405,150,35,328,{{0.,Red},{.1,Pale},{.13,Blue},{.2,Pale},{.23,Red},{.44,Gold},{.465,Red},{.86,Pale},{.885,Blue},{.955,Red}});
+        Star(Souk[1],Outside,4.5,0,254,18,Pale);
+        Star(Souk[1],Outside,5.2,0,254,9.5,Blue);
+        for(const double Z:{278.,230.})Gem(Souk[1],Outside,4.5,0,Z,7,4.4,Gold);
+        Star(Souk[1],Outside,4.5,0,206,18,Pale);
+        Star(Souk[1],Outside,5.2,0,206,9.5,Gold);
+
+        // Within the gate a carpet is for sale on one hand, and copper on the other.
+        const FSide Carpet=FSide(V(600,-315,0),UE_DOUBLE_PI).Slide(-95.);
+        Runner(Inner[0],Carpet,246,92,30,-1000,{{0.,Blue},{.07,Gold},{.11,Blue},{.2,Pale},{.225,Red},{.78,Pale},{.805,Blue},{.9,Gold},{.94,Blue}});
+        Star(Inner[0],Carpet,4.5,0,169,22,Pale);
+        Star(Inner[0],Carpet,5.2,0,169,12.5,Blue);
+        for(const double S:{-1.,1.})for(const double Z:{203.,135.})Gem(Inner[0],Carpet,4.5,16.*S,Z,6,8,Gold);
+        Coppers(Inner[1],FSide(V(600,315,0),UE_DOUBLE_PI));
+
+        // The dyer dries wool on both piers of the open arch.
+        const FSide Pier(V(90,450,0),-Quarter);
+        static constexpr double Hanks[][4]={{146.,46.,4.7,0},{156.,41.,4.4,1},{165.4,48.,4.6,2},{-161.,47.,4.7,1},{-149.,42.,4.5,3}};
+        const Tone Dyes[]={Saffron,Coral,Violet,Lagoon};
+        for(const double S:{-1.,1.})
+        {
+            const double S0=S>0.?140.5:-168.,S1=S>0.?169.:-142.;
+            for(const double Y:{S0+1.6,S1-1.6})
+                Spun(Arcade[1][1],Pier(-.3,Y,254),{{0.,2.6,Lit(Brass,.55)},{1.3,2.,Brass},{1.8,1.,Brass},{8.,1.,Brass},{8.6,1.8,Gleam(Brass)},{10.4,1.6,Brass},{11.,0.,Gleam(Brass,.3)}},7,1.,Pier.Turn*Outward());
+            TArray<FGirth,TInlineAllocator<16>> Rod;
+            Rod.Add({Pier(9.4,S0,254.),0.,0.,Lit(Cedar,.7)});
+            for(const double Y:{S0,S1})Rod.Add({Pier(9.4,Y,254.),1.2,1.2,Cedar});
+            Rod.Add({Pier(9.4,S1,254.),0.,0.,Lit(Cedar,.7)});
+            Grown(Kit.Art(Arcade[1][1]),Rod,V::UpVector,5);
+        }
+        for(const auto& At:Hanks)Hank(Arcade[1][1],Pier(9.4,At[0],255.6),At[1],At[2],Dyes[int(At[3])]);
+
+        // The weavers sit on a rug of their own at the way into the loggia.
+        const V Seat(-215,392,1.);
+        Rug(Court,Seat,62,34,Violet,Saffron);
+        for(const double S:{-1.,1.})Fringe(Court,Seat+V(S*63.4,0,.35),V(S,0,0),V(0,S,0),32.,14,7.,Pale);
+    }
+    // Three pans on a rail beside a window. They hang face to the wall, and the light finds the
+    // rings that the hammer left in them.
+    void Coppers(int Id,const FSide& F)
+    {
+        if(!Ornate)return;
+        auto& Rig=Kit.Art(Id);
+        const Tone Dull=Lit(Copper,.5),Shine=Gleam(Copper,.26),Iron=Lit(Brass,.5);
+        const V Along=F.Turn.GetAxisY();
+        const FQuat Lie=F.Turn*Outward();
+        for(const double Y:{59.,131.})
+            Spun(Id,F(-.3,Y,238),{{0.,3.,Iron},{1.4,2.4,Brass},{2.,1.1,Iron},{6.,1.1,Brass},{6.8,1.9,Gleam(Brass)},{8.6,1.5,Brass},{9.2,0.,Gleam(Brass,.3)}},7,1.,Lie);
+        Strand(Rig,F(7.4,57,238),F(7.4,134,238),0.,1.1,Brass,1,6);
+        for(const double Y:{57.,134.})Ball(Id,F(7.4,Y,238),1.8,Brass,6);
+        static constexpr double Pans[][2]={{67.6,8.5},{90.,11.},{118.4,14.5}};
+        for(const auto& Pan:Pans)
+        {
+            const double S=Pan[0],R=Pan[1],Z=214.-R;
+            Spun(Id,F(1.2,S,Z),{{0.,.94*R,Dusk},{.2,R,Dull},{1.,1.03*R,Shine},{1.9,R,Copper},{2.4,.955*R,Dull},{4.6,.9*R,Copper},{6.2,.78*R,Copper},{6.9,.66*R,Shine},{7.1,.6*R,Dull},{7.5,.4*R,Copper},{7.4,.36*R,Dull},{7.8,0.,Shine}},16,1.,Lie);
+            // The handle is one strap that is riveted on and bent over the rail.
+            TArray<FGirth,TInlineAllocator<16>> Grip;
+            Grip.Add({F(3.4,S,Z+.78*R),1.7,.5,Iron});
+            Grip.Add({F(3.6,S,Z+R+2.),1.5,.55,Brass});
+            Grip.Add({F(5.4,S,232.),1.1,.6,Brass});
+            Grip.Add({F(5.3,S,238.4),1.,.6,Brass});
+            Grip.Add({F(7.4,S,240.2),1.,.6,Gleam(Brass)});
+            Grip.Add({F(9.6,S,237.8),.9,.5,Brass});
+            Grip.Add({F(9.8,S,237.1),0.,0.,Brass});
+            Grown(Rig,Grip,Along,4);
+        }
+    }
+
     // Five rooms, one walk each, in the same order. Where walks share a way
     // they share its points, so that a bot can change from one to another.
     void Sockets()
@@ -2882,6 +4085,9 @@ struct FKhan
         Courtyard();
         DatePalm(V(1290,-710,0),540,Quarter,7411);
         DatePalm(V(1250,700,0),610,-1.2,7412);
+        Sands();
+        Pool(V(1250,700,0));
+        Bazaar();
         Sockets();
     }
 };

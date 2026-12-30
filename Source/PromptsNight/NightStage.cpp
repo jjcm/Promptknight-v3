@@ -583,7 +583,7 @@ void ANightStage::Exhibit(ANightPilot* P,float Dt)
     double RadiusScale=FMath::Max(1.,Distance/1240.);
     Cyclorama->SetRelativeScale3D(FVector(RadiusScale));
     Cyclorama->SetRelativeLocation(FVector(0,0,16.*(RadiusScale-1.)));
-    const double X=Wide?800.+P->FramingBias.X:Lab?(Compare?922.:928.):P->Screen==ENightScreen::Locker?1137.:1075.;
+    const double X=Wide?800.+P->FramingBias.X:Lab?(Compare?922.:928.):(P->Screen==ENightScreen::Locker || P->Screen==ENightScreen::Profile)?1137.:1075.;
     const double Y=Wide?425.+P->FramingBias.Y:Lab?(Compare?422.:444.):FMath::Clamp(649.-Height*.5*900./Space,379.,445.);
     FVector Target(0,0,(Lens?0.:Height*.5)+(Y-450.-(Inspect?44.:0.))*Space/900.);
     FVector Right=FRotationMatrix(FRotator(0,CameraYaw+180,0)).GetUnitAxis(EAxis::Y);

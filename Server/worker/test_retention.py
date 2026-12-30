@@ -91,10 +91,10 @@ class Retention(unittest.TestCase):
         pending = self.add(6, "ready", False)
         failed = self.add(7, "failed")
         canceled = self.add(8, "canceled")
-        self.assertEqual(self.run_trim(), dict(retained=3, trimmed=3, sculpts=1, deferred=0))
-        for d in (self.old, failed, canceled):
+        self.assertEqual(self.run_trim(), dict(retained=4, trimmed=2, sculpts=1, deferred=0))
+        for d in (self.old, canceled):
             self.removed(d)
-        for d in (*self.last, working, pending):
+        for d in (*self.last, working, pending, failed):
             self.intact(d)
         self.assertFalse(scratch.exists())
         self.assertTrue((recent / "source.png").is_file())
@@ -107,6 +107,55 @@ class Retention(unittest.TestCase):
         self.assertEqual(self.run_trim()["trimmed"], 1)
         self.removed(self.last[1])
         self.intact(pending)
+
+    def test_three_failures_survive_successes_restarts_and_delayed_settlement(self):
+        failures = {i: self.add(i, "failed", delivered=i != 6) for i in (8, 5, 7, 6)}
+        oldest = self.scratch(failures[5])
+        latest = self.scratch(failures[8])
+        self.assertEqual(self.run_trim(), dict(retained=6, trimmed=1, sculpts=0, deferred=0))
+        for d in failures.values():
+            self.intact(d)
+        newer = self.add(9)
+        self.assertEqual(self.run_trim()["trimmed"], 1)
+        self.removed(self.last[1])
+        self.assertTrue(oldest.exists())
+        r.acknowledged(failures[6])
+        self.assertEqual(self.run_trim(), dict(retained=6, trimmed=1, sculpts=1, deferred=0))
+        self.removed(failures[5])
+        self.assertFalse(oldest.exists())
+        self.assertTrue(latest.exists())
+        for d in (newer, self.last[0], self.last[2], failures[6], failures[7], failures[8]):
+            self.intact(d)
+        self.assertEqual(self.run_trim()["trimmed"], 0)
+
+    def test_failed_settlement_removes_input_photo_and_keeps_generated_files(self):
+        failure = self.add(5, "failed", delivered=False)
+        (failure / "reference.jpg").write_bytes(b"private")
+        with patch.multiple(poller, ROOT=self.root, SETTINGS=self.settings):
+            w = poller.Worker("free", dict(key="unused", release="unused"))
+            poller.safe_json(w.journal, dict(id=failure.name, lease="unused"))
+            w.settle(failure.name)
+        self.assertFalse((failure / "reference.jpg").exists())
+        self.intact(failure)
+        kept, pending = r.plan(self.jobs)
+        self.assertEqual(kept, {*self.last, failure})
+        self.assertFalse(pending)
+        # Simulate an old worker which had already trimmed this failure.
+        r.clean_one(failure, r.describe(failure), self.settings, self.cache)
+        self.assertEqual(r.plan(self.jobs), (set(self.last), {}))
+
+    def test_active_failure_is_not_retired_while_either_lane_has_a_claim(self):
+        failed = self.add(5, "failed")
+        held = [self.add(i, "failed") for i in (6, 7, 8)]
+        journal = self.settings / "rapid-claim.json"
+        r.write(journal, {"id": failed.name})
+        self.assertEqual(self.run_trim()["deferred"], 1)
+        self.intact(failed)
+        journal.unlink()
+        self.assertEqual(self.run_trim()["trimmed"], 1)
+        self.removed(failed)
+        for d in held:
+            self.intact(d)
 
     def test_new_delivery_triggers_cleanup_without_another_claim(self):
         newer = self.add(5, delivered=False)

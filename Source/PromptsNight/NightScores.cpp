@@ -46,7 +46,7 @@ void UNightOnline::ReportForfeit()
 {
     if(!SignedIn() || !Book || Book->Account!=Account || Book->Results.IsEmpty())return;
     const FNightResult& Last=Book->Results[0];
-    if(Last.Abandoned && Last.Field==NightRules::SoloSize)
+    if(Last.Abandoned && !Last.Multiplayer && Last.Field==NightRules::SoloSize)
         Report(Last.Match,Account,Last.Skin,Last.Place,Last.Eliminations,false);
 }
 void UNightOnline::Report(const FString& Match,const FString& User,const FString& Skin,

@@ -8,6 +8,8 @@
 #include "ReefGeometry.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 namespace NightRail
 {
@@ -67,6 +69,57 @@ static const FTrack& Map()
     static const FTrack Value;
     return Value;
 }
+
+// How far into the snow country a node lies, from 0 to 1. The painted climate decides, as it
+// does for the ground, and only where Snowcap Ridge outweighs all its neighbours together. The
+// weights never add up to more than 1, so no other land can have any winter at all.
+static double Cold(int I)
+{
+    constexpr int Snowcap=1;
+    return FMath::SmoothStep(.5,.8,double(NightReach::Climate(FVector2D(Node(I))).Weight[Snowcap]));
+}
+// People keep the deck clear for a few lengths on either side of a platform.
+static double Unswept(int I)
+{
+    int Least=N;
+    for(const int Stop:Stops)
+    {
+        const int Off=FMath::Abs((I+N)%N-Stop);
+        Least=FMath::Min3(Least,Off,N-Off);
+    }
+    return FMath::SmoothStep(2.6,4.4,double(Least));
+}
+// The bearing that the gusts comb the grass along, see Comb in NightGarden.cpp, and the bearing
+// that the sun stands on, see ANightIsland::Atmosphere. Its light goes the opposite way, 141.
+static double Gale(V P){return .43+.52*sin(P.X*.00031+1.6*sin(P.Y*.00021));}
+constexpr double Noon=-39.*UE_DOUBLE_PI/180.;
+
+// Lays the winter along one sector of deck. It takes one more length at either end, which are
+// not drawn, so that the light carries on across the seams.
+static void Snow(FReefMesh& M,int First,int Last,V Offset)
+{
+    TArray<NightExpressArt::FJoint> Line;
+    double Most=0.;
+    for(int I=First-1;I<=Last+1;++I)
+    {
+        const V Here=Node(I),Behind=(Here-Node(I-1)).GetSafeNormal(),Ahead=(Node(I+1)-Here).GetSafeNormal();
+        const V Before=V(-Behind.Y,Behind.X,0.).GetSafeNormal(),After=V(-Ahead.Y,Ahead.X,0.).GetSafeNormal();
+        const V Side=(Before+After).GetSafeNormal();
+        const double Wind=Gale(Here);
+        auto& Joint=Line.AddDefaulted_GetRef();
+        Joint.At=Here-Offset;
+        Joint.Side=Side/FMath::Max(.5,Side|After);
+        Joint.Up=((Behind^Before)+(Ahead^After)).GetSafeNormal();
+        Joint.Mile=I<0?Map().CM[I+N]-Map().CM[N]:I>N?Map().CM[I-N]+Map().CM[N]:Map().CM[I];
+        Joint.Cold=Cold(I)*Unswept(I);
+        Joint.Lee=Side|V(cos(Wind),sin(Wind),0.);
+        Joint.Sun=Side|V(cos(Noon),sin(Noon),0.);
+        Joint.Node=(I+N)%N;
+        Joint.Pier=Joint.Node%6==0;
+        Most=FMath::Max(Most,Joint.Cold);
+    }
+    if(Most>0.)NightExpressArt::Snowline(M,Line);
+}
 }
 
 FTransform NightEvents::TrainPose(int32 Seed,double T,int Index,float* Speed)
@@ -92,6 +145,7 @@ bool NightEvents::Rails(ANightIsland& Island,int& Next)
     const int First=Next;
     {
         FReefMesh M;
+        [[maybe_unused]] int Dressed=0,Icy=0;
         const V Offset=Node(First);
         for(int J=First;J<FMath::Min(First+24,N);++J)
         {
@@ -132,6 +186,32 @@ bool NightEvents::Rails(ANightIsland& Island,int& Next)
             {
                 FReefMesh Stone;
                 NightExpressArt::Pylon(Stone,Height);
+                // In the snow country the box below is filled with the rock that the pier
+                // stands on. Art only: the box is the same one everywhere.
+                const double Frozen=Cold(J);
+                if(Frozen>.3)
+                {
+                    const int Plain=Stone.I.Num();
+                    const double Bearing=FMath::DegreesToRadians(Yaw.Yaw);
+                    NightExpressArt::FWinter Weather;
+                    Weather.Cold=Frozen;
+                    Weather.Gale=Gale(A)-Bearing;
+                    Weather.Noon=Noon-Bearing;
+                    // Drifts end where the worn edge of a road or a path begins.
+                    Weather.Reach=FMath::Clamp(double(NightReach::Trail(FVector2D(A)))-530.,265.,560.);
+                    Weather.Place=Foot;
+                    Weather.Yaw=Bearing;
+                    Weather.Soil=NightReach::Climate(FVector2D(A)).Paint;
+                    Weather.Pier=J/6;
+                    const FQuat Turn=Yaw.Quaternion();
+                    NightExpressArt::Footing(Stone,Height,Weather,[&](double X,double Y)
+                    {
+                        const V Spot=Foot+Turn.RotateVector(V(X,Y,0.));
+                        return ANightIsland::Height(Spot.X,Spot.Y)-Bottom;
+                    });
+                    Icy+=Stone.I.Num()-Plain;
+                    ++Dressed;
+                }
                 const int Base=M.P.Num();
                 for(int K=0;K<Stone.P.Num();++K)
                 {
@@ -152,6 +232,19 @@ bool NightEvents::Rails(ANightIsland& Island,int& Next)
         }
         if(Painted)
         {
+            const int Plain=M.I.Num();
+            Snow(M,First,FMath::Min(First+24,N),Offset);
+            Icy+=M.I.Num()-Plain;
+#if !UE_BUILD_SHIPPING
+            // The climate is only known at run time, so say where winter came to.
+            if(Icy>0 && FParse::Param(FCommandLine::Get(),TEXT("NightGeometry")))
+            {
+                FString Where;
+                for(int J=First;J<FMath::Min(First+24,N);++J)if(Cold(J)>0.)Where.Appendf(TEXT(" %d"),J);
+                UE_LOG(LogTemp,Display,TEXT("Night viaduct sector %d: snow at nodes%s. %d piers on rock, %d of %d triangles are winter"),
+                    First,*Where,Dressed,Icy/3,M.I.Num()/3);
+            }
+#endif
             auto* Visible=M.Render(Island.Landscape);
             Visible->SetRelativeLocation(Offset);
             Visible->SetCullDistance(143000.f);

@@ -47,6 +47,10 @@ const Glaze Tendril(0xc93f78,.5f),Petal(0xff8fb8,.5f),Pearl(0xffd0dc,.5f),Throat
 const Glaze Soil(Umber.Color,.93f);
 // Bare fired clay. Glaze would stick to the kiln, so it stops short of the foot of a pot.
 const Glaze Biscuit(Cedar.Color,.86f);
+// For the garden: irises, the red clay of its gutters and pots, moss that is as dull as soil,
+// and water on the move.
+const Glaze Violet(0x8f78d8,.5f),Terracotta(0xc4714a,.86f),Moss(0x357048,.95f),Lichen(0x8fb45a,.95f);
+const Glaze Brook(0x6fc3c4,.1f,.05f,.18f),Foam(0xe8fff3,.2f,.04f,.24f),Bamboo(0xbcae5a,.52f);
 
 static Glaze Blend(const Glaze& A,const Glaze& B,double T)
 {
@@ -199,6 +203,58 @@ static TArray<V> Drawn(const TArray<V>& Knots,int Steps)
     Line.Add(Knots[Last]);
     return Line;
 }
+// The same line again in even paces of about Step.
+static TArray<V> Paced(const TArray<V>& Line,double Step)
+{
+    double Long=0.;
+    for(int K=1;K<Line.Num();++K)Long+=(Line[K]-Line[K-1]).Size();
+    const int Count=FMath::Max(1,FMath::RoundToInt32(Long/Step));
+    TArray<V> Even;
+    Even.Reserve(Count+1);
+    int Leg=1;
+    double Past=0.;
+    for(int J=0;J<=Count;++J)
+    {
+        const double Goal=Long*J/Count;
+        double Reach=(Line[Leg]-Line[Leg-1]).Size();
+        while(Leg+1<Line.Num() && Past+Reach<Goal)
+        {
+            Past+=Reach;
+            ++Leg;
+            Reach=(Line[Leg]-Line[Leg-1]).Size();
+        }
+        Even.Add(FMath::Lerp(Line[Leg-1],Line[Leg],FMath::Clamp((Goal-Past)/FMath::Max(Reach,.001),0.,1.)));
+    }
+    return Even;
+}
+// Chance for the garden, from 0 to 1. Which names the thing and Key what is asked about it.
+// The answer never changes and nothing is rolled in the kiln, so the glazes of the house
+// come out as they always did.
+static double Toss(int Which,int Key)
+{
+    return FMath::Frac(sin(Which*12.9898+Key*78.233+1.7)*43758.5453);
+}
+static double Toss(int Which,int Key,double Least,double Most)
+{
+    return FMath::Lerp(Least,Most,Toss(Which,Key));
+}
+
+/** A garden bed with the outline of the petals that are inlaid in the hall. U runs from its
+    root, at the house, to its tip, and S from hem to hem as -1 to 1. */
+struct FPetalBed
+{
+    Point Root,Tip;
+    double Half,Sway;
+    static double Full(double U)
+    {
+        return pow(FMath::Max(0.,sin(UE_DOUBLE_PI*pow(FMath::Clamp(U,0.,1.),1.22))),.72);
+    }
+    Point At(double U,double S) const
+    {
+        const Point Run=Tip-Root,Aside=Point(-Run.Y,Run.X).GetSafeNormal();
+        return Root+Run*U+Aside*(Sway*sin(UE_DOUBLE_PI*U)+S*Half*Full(U));
+    }
+};
 // How far a leaf swells between its side veins, from 0 to 1. It lies flat along
 // the midrib, the veins and the hem, where gilt or a neighbour meets it.
 static double Quilt(double U,double S,double Veins)
@@ -250,6 +306,9 @@ struct FGardener
     int Ribs[8]={},Walls[8]={},Lights[8]={},Lofts[2]={},Balconies[2]={};
     int RearRoom=0,RearWell=0,RearDeck=0,SouthWall=0,PondWall=0,DoorWall=0,GardenWall=0,Column=0;
     int RoomFloors[2]={},Decks[2]={},Gables[2]={},Fronts[2]={},RoomRear=0;
+    // The paving of the footpath. All of the garden on the ground is drawn on it as well, so
+    // that no panel is added and nothing there can stop a foot or a shot.
+    int Forecourt=0;
 
     FGardener(FNightLandscape& Site,V Origin,double Yaw)
         :Kit(Site,Origin,Yaw),Ornate(FApp::CanEverRender()),Kiln(72019){}
@@ -339,6 +398,25 @@ struct FGardener
     void Pond();
     void Garden();
     void Routes();
+
+    // The nursery and the planting round the house. All of it is art.
+    double Earth(Point P) const;
+    V Sown(Point P,double Up) const;
+    void Strap(int Id,V Foot,V Way,double Long,double Wide,double Stand,const Glaze& Low,const Glaze& High);
+    void Floret(int Id,V Where,V Look,double Size,const Glaze& Paint,double Spin);
+    void Orchis(int Id,V Foot,double Grown,int Which,const Glaze& Flower);
+    void Iris(int Id,V Foot,double Size,int Which,bool Flower);
+    void Hosta(int Id,V Foot,double Size,int Which,const Glaze& Low,const Glaze& High);
+    void Hummock(int Id,Point Middle,V Size,double Turn,int Which,const Glaze& Low,const Glaze& High,int Sides=12);
+    void Culm(int Id,V From,V To,double Girth,int Joints,const Glaze& Paint);
+    void Dipper(int Id,V Foot,V Way,double Rest);
+    void Eddies(int Id,V Where,double First,double Gap,int Count);
+    void Ripples(int Id,const TArray<V>& Line,double Side,double Tall,int Which);
+    void Rill(int Id,const TArray<V>& Marks,V Lip,int Which);
+    void Border(const FSide& F,FSpan Y,bool Herbs,int Which);
+    void Nursery();
+    void Washing();
+    void Verges();
 };
 
 int FGardener::Make(Part Kind,std::initializer_list<int> Under,int Strength)
@@ -1707,6 +1785,20 @@ void FGardener::UpperStorey()
         // does with half as many sides.
         Spun(Jar,Foot,Q::Identity,{{38.9,88.6,Glaze(Blend(Pool,Celadon,.12).Color,Pool.Rough)},{0.,88.6,Pool}},14);
         Blossom(Jar,Foot+V(12.,-10.,89.4),V::UpVector,16.,Pearl,.4);
+        if(!Ornate)continue;
+        // What the chain brings down runs out again by a gilt spout under the shoulder. The jet
+        // falls 76.5 cm from the middle of the jar, into the dish at the head of a rill. It
+        // belongs to the jar and stops when that breaks.
+        Bent(Jar,{{F.At(203.,0.,57.),4.8,4.6,Shade(Gilt,.7)},{F.At(213.,0.,60.),3.3,3.3,Shade(Gilt,.9)},{F.At(220.6,0.,63.2),2.4,2.4,Gilt},
+            {F.At(227.,0.,66.),2.3,2.3,Gilt}},F.Along(),9,2);
+        Mouth(Jar,F.At(227.6,0.,66.2),F.Out()*.93+V(0.,0.,.36),2.4,Gilt,9);
+        TArray<V> Jet;
+        for(int J=0;J<=9;++J)
+        {
+            const double Fall=J/9.;
+            Jet.Add(F.At(228.+12.5*Fall,0.,66.6+4.9*Fall-62.5*Fall*Fall));
+        }
+        Stem(Jar,Jet,1.8,1.3,Blend(Brook,Shallows,.3),Blend(Brook,Foam,.55),7);
     }
 }
 
@@ -3169,6 +3261,7 @@ void FGardener::Paths()
         }
     }
     const int Approach=Kit.Paving();
+    Forecourt=Approach;
     if(Ornate)
     {
         // The footpath arrives in courses of two and three broad flags.
@@ -3332,6 +3425,797 @@ void FGardener::Garden()
     }
 }
 
+// The ground at a place, in the frame of the house. The lot is level, but nothing that is set
+// by this can float or drown where the lawn begins to roll.
+double FGardener::Earth(Point P) const
+{
+    const V Here=Kit.At(V(P,0.));
+    return FNightLandscape::Height(Here.X,Here.Y)-Kit.Origin.Z;
+}
+V FGardener::Sown(Point P,double Up) const
+{
+    return V(P,Earth(P)+Up);
+}
+
+// A strap leaf with a groove down its middle. Way is where it leans. Stand bends it: at 0 it
+// arches over until its tip lies down again, at 1 it is a blade.
+void FGardener::Strap(int Id,V Foot,V Way,double Long,double Wide,double Stand,const Glaze& Low,const Glaze& High)
+{
+    if(!Ornate)return;
+    // How far along it a row lies, its share of the breadth, and its tone.
+    static constexpr double Rows[][3]={{0.,.34,.66},{.3,.86,.9},{.6,1.,1.02},{.84,.58,1.1},{1.,0.,1.16}};
+    constexpr int Last=UE_ARRAY_COUNT(Rows)-1;
+    const V Aside=V::UpVector^Way;
+    const double Reach=FMath::Lerp(.62,.1,Stand),More=FMath::Lerp(.3,.14,Stand),Climb=FMath::Lerp(.7,1.02,Stand);
+    auto On=[&](double T)
+    {
+        return Foot+Way*(Long*T*(Reach+More*T))+V(0.,0.,Long*T*(Climb-Reach*T*T));
+    };
+    Weave(Kit.Art(Id),Last,2,false,[&](int Row,int Col)
+    {
+        const double T=Rows[Row][0],S=Row==Last?0.:Col-1.,Half=Wide*Rows[Row][1];
+        const V Run=(On(FMath::Min(1.,T+.02))-On(FMath::Max(0.,T-.02))).GetSafeNormal(),Sky=Run^Aside;
+        return FKnot{On(T)+Aside*(S*Half)+Sky*(.34*Half*FMath::Abs(S)),Sky-Aside*(.5*S),
+            Shade(Blend(Low,High,T),Rows[Row][2]*(S==0.?.84:S>0.?.95:1.08))};
+    },ShutTip);
+}
+// A flower no bigger than a coin: one star of five petals round a gold eye.
+void FGardener::Floret(int Id,V Where,V Look,double Size,const Glaze& Paint,double Spin)
+{
+    if(!Ornate)return;
+    auto& Mesh=Kit.Art(Id);
+    const Q Pose=Q::FindBetweenNormals(V::UpVector,Look)*Q(V::UpVector,Spin);
+    const Glaze Notch=Shade(Blend(Paint,Tendril,.5),.8);
+    const int Eye=Mesh.P.Num();
+    Pin(Mesh,FKnot{Where+Look*(.1*Size),Look,Throat});
+    for(int K=0;K<10;++K)
+    {
+        const double Angle=K*Round/10.;
+        const V Spoke=Pose.RotateVector(V(cos(Angle),sin(Angle),0.));
+        const bool Tip=K%2>0;
+        Pin(Mesh,FKnot{Where+Spoke*((Tip?1.:.42)*Size)+Look*((Tip?.3:.06)*Size),Look+Spoke*(Tip?-.3:.5),Tip?Paint:Notch});
+    }
+    for(int K=0;K<10;++K)Mesh.Tri(Eye,Eye+1+(K+1)%10,Eye+1+K);
+}
+// An orchid in the open ground. Grown runs from a seedling at 0 through a plant in bud at .6 to
+// one in flower at 1. Which picks the habit, so no two stand alike.
+void FGardener::Orchis(int Id,V Foot,double Grown,int Which,const Glaze& Flower)
+{
+    if(!Ornate)return;
+    const double Turn=Round*Toss(Which,1);
+    const int Leaves=Grown<.4?3:Grown<.7?4:5;
+    for(int K=0;K<Leaves;++K)
+    {
+        const double Angle=Turn+2.4*K+Toss(Which,10+K,-.25,.25);
+        Strap(Id,Foot,V(cos(Angle),sin(Angle),0.),(11.+17.*Grown)*Toss(Which,20+K,.8,1.08),2.+2.3*Grown,Toss(Which,30+K,.16,.6),
+            Shade(Frond,.66),Blend(Frond,Sprout,Toss(Which,40+K,.25,.85)));
+    }
+    if(Grown<.5)return;
+    // The spray bends over at its tip. Two flowers hang on either side of it, each on a stalk
+    // long enough that no petal is run through, and a bud closes the end.
+    const double Lean=Turn+1.2+Toss(Which,50,-.5,.5),Tall=(27.+11.*Grown)*Toss(Which,51,.9,1.04);
+    const V Way(cos(Lean),sin(Lean),0.),Aside(-Way.Y,Way.X,0.);
+    const Glaze Stalk=Blend(Frond,Tendril,.4);
+    const TArray<V> Spray=Drawn({Foot-V(0.,0.,1.),Foot+Way*(.05*Tall)+V(0.,0.,.6*Tall),Foot+Way*(.3*Tall)+V(0.,0.,.95*Tall)},2);
+    Stem(Id,Spray,.95,.5,Shade(Frond,.78),Stalk,4);
+    auto Tight=[&](V Seat,V Look,double Size)
+    {
+        Spun(Id,Seat,Q::FindBetweenNormals(V::UpVector,Look),{{.11*Size,-.06*Size,Sprout},{.32*Size,.3*Size,Blend(Sprout,Flower,.6)},
+            {.27*Size,.62*Size,Flower},{0.,Size,Blend(Flower,Pearl,.4)}},6);
+    };
+    const bool Open=Grown>.8;
+    for(int K=0;K<2;++K)
+    {
+        const double S=K?-1.:1.;
+        const V Node=Spray[3-K],Seat=Node+Aside*(S*(Open?7.4-.6*K:3.2))+Way+V(0.,0.,Open?3.4:2.4);
+        const V Look=(Way*.42+Aside*(S*.52)+V(0.,0.,.74)).GetSafeNormal();
+        Stem(Id,{Node,Seat},.42,.42,Stalk,3);
+        if(Open)Blossom(Id,Seat,Look,K?7.8:9.,Flower,Round*Toss(Which,60+K));
+        else Tight(Seat,Look,5.4);
+    }
+    Tight(Spray.Last(),(Way*.86+V(0.,0.,.5)).GetSafeNormal(),6.4);
+}
+// Irises stand in fans, two ranks of blades that lean away from each other. A flower has three
+// falls with a gold signal on each and three standards.
+void FGardener::Iris(int Id,V Foot,double Size,int Which,bool Flower)
+{
+    if(!Ornate)return;
+    const double Turn=Round*Toss(Which,1);
+    for(int K=0;K<7;++K)
+    {
+        const double Rank=K/2,Angle=Turn+(K%2?UE_DOUBLE_PI:0.)+Toss(Which,10+K,-.5,.5);
+        const V Way(cos(Angle),sin(Angle),0.);
+        Strap(Id,Foot+Way*(.024*Size*(1.+Rank)),Way,Size*Toss(Which,20+K,.7,1.05),.058*Size,1.-.09*Rank-Toss(Which,30+K,0.,.08),
+            Shade(Frond,.56),Blend(Frond,Celadon,Toss(Which,40+K,.1,.55)));
+    }
+    if(!Flower)return;
+    const V Way(cos(Turn+1.5),sin(Turn+1.5),0.),Head=Foot+Way*(.08*Size)+V(0.,0.,.9*Size);
+    Stem(Id,{Foot,Foot+Way*(.02*Size)+V(0.,0.,.5*Size),Head},1.,.7,Shade(Frond,.74),Frond,4);
+    for(int K=0;K<6;++K)
+    {
+        const double Angle=Turn+K*Round/6.;
+        const V Look(cos(Angle),sin(Angle),0.);
+        if(K%2)Strap(Id,Head,Look,.17*Size,.048*Size,.86,Shade(Violet,.86),Blend(Violet,Pearl,.5));
+        else Strap(Id,Head,Look,.21*Size,.07*Size,.02,Throat,Violet);
+    }
+}
+// A plantain lily. Broad leaves arch out of one crown, the old ones low and the young ones
+// upright in the middle. Each has a pale hem, so that from the gate a clump is still made of
+// leaves and not of green.
+void FGardener::Hosta(int Id,V Foot,double Size,int Which,const Glaze& Low,const Glaze& High)
+{
+    if(!Ornate)return;
+    // How far along it a row lies, its share of the breadth, and its tone. It is a stalk at first.
+    static constexpr double Rows[][3]={{0.,.07,.5},{.24,.12,.7},{.4,.8,.88},{.58,1.,1.},{.78,.74,1.06},{.92,.34,1.1},{1.,0.,1.1}};
+    constexpr int Last=UE_ARRAY_COUNT(Rows)-1;
+    const Glaze Pale=Blend(High,Cream,.6);
+    const double Turn=Round*Toss(Which,1);
+    for(int K=0;K<7;++K)
+    {
+        const double Angle=Turn+2.4*K+Toss(Which,10+K,-.2,.2),Stand=FMath::Clamp(.05+.11*K+Toss(Which,20+K,-.05,.08),0.,.85);
+        const double Long=Size*(1.06-.075*K)*Toss(Which,30+K,.9,1.06),Wide=.3*Size*(1.-.07*K);
+        const double Reach=FMath::Lerp(.62,.2,Stand),Climb=FMath::Lerp(.62,1.,Stand);
+        const V Way(cos(Angle),sin(Angle),0.),Aside=V::UpVector^Way;
+        auto On=[&](double T)
+        {
+            return Foot+Way*(Long*T*(Reach+.3*T))+V(0.,0.,Long*T*(Climb-Reach*T*T));
+        };
+        Weave(Kit.Art(Id),Last,4,false,[&](int Row,int Col)
+        {
+            const double T=Rows[Row][0],S=Row==Last?0.:.5*Col-1.,Half=Wide*Rows[Row][1];
+            const V Run=(On(FMath::Min(1.,T+.02))-On(FMath::Max(0.,T-.02))).GetSafeNormal(),Sky=Run^Aside;
+            const Glaze Coat=T>.3 && FMath::Abs(S)>.9?Pale:Blend(Low,High,.15+.9*T);
+            return FKnot{On(T)+Aside*(S*Half)+Sky*(.34*Half*S*S),Sky-Aside*(.66*S),Shade(Coat,Rows[Row][2]*(S==0.?.86:S>0.?.95:1.06))};
+        },ShutTip);
+    }
+}
+// A low mound that goes into the ground all round: a stone, or a cushion of moss. Size is half
+// its length, half its breadth and its height.
+void FGardener::Hummock(int Id,Point Middle,V Size,double Turn,int Which,const Glaze& Low,const Glaze& High,int Sides)
+{
+    if(!Ornate)return;
+    static constexpr double Reach[]={1.,.86,.52,0.},Rise[]={-.34,.46,.9,1.},Tilt[]={.4,1.,2.6,1.},Light[]={.6,.86,1.02,1.1};
+    const Q Pose(V::UpVector,Turn);
+    const V Foot=Sown(Middle,0.);
+    Weave(Kit.Art(Id),3,Sides,true,[&](int Row,int Col)
+    {
+        const double Angle=Col*Round/Sides,Lump=1.+.13*sin(2.*Angle+Which)+.08*sin(3.*Angle-1.7*Which);
+        const double Swell=Row==1 || Row==2?1.+.14*sin(2.*Angle+2.3*Row+Which):1.;
+        const V Spoke=Pose.RotateVector(V(cos(Angle),sin(Angle),0.));
+        const V Flat=Pose.RotateVector(V(cos(Angle)*Size.X,sin(Angle)*Size.Y,0.))*(Reach[Row]*Lump);
+        return FKnot{Foot+Flat+V(0.,0.,Size.Z*Rise[Row]*Swell),(Row==3?V::ZeroVector:Spoke)+V(0.,0.,Tilt[Row]),
+            Shade(Blend(Low,High,Rise[Row]),Light[Row])};
+    },ShutTip);
+}
+// A cane of bamboo with a ridge at every joint, sawn off square at its far end. The near one is
+// open and belongs in the ground or inside whatever it grows from.
+void FGardener::Culm(int Id,V From,V To,double Girth,int Joints,const Glaze& Paint)
+{
+    if(!Ornate)return;
+    const V Run=To-From,Way=Run.GetSafeNormal(),Side=(Way^(FMath::Abs(Way.Z)<.9?V::UpVector:V::ForwardVector)).GetSafeNormal();
+    const double Long=Run.Size();
+    TArray<FGirth> Marks;
+    auto Mark=[&](double Along,double Share,double Light)
+    {
+        Marks.Add(FGirth{From+Way*Along,Girth*Share,Girth*Share,Shade(Paint,Light)});
+    };
+    Mark(0.,1.,.86);
+    for(int J=1;J<=Joints;++J)
+    {
+        const double Seat=Long*(J-.4)/(Joints+.2);
+        Mark(Seat-.5*Girth,.97,.84);
+        Mark(Seat,1.16,1.14);
+        Mark(Seat+.5*Girth,.95,.72);
+    }
+    Mark(Long,.98,1.);
+    Bent(Id,Marks,Side,8);
+    Spun(Id,To,Q::FindBetweenNormals(V::UpVector,Way),{{.98*Girth,0.,Shade(Paint,1.2)},{.7*Girth,.04*Girth,Shade(Paint,1.1)},
+        {.64*Girth,-1.3*Girth,Shade(Paint,.22)},{0.,-1.4*Girth,Shade(Paint,.18)}},8);
+}
+// A bamboo dipper. Foot is under its cup. The handle runs out along Way, and Rest is how high
+// above Foot its end lies.
+void FGardener::Dipper(int Id,V Foot,V Way,double Rest)
+{
+    if(!Ornate)return;
+    Spun(Id,Foot,Q::Identity,{{3.8,0.,Shade(Bamboo,.6)},{4.2,.8,Shade(Bamboo,.86)},{4.2,5.4,Bamboo},{4.4,6.2,Shade(Bamboo,1.2)},
+        {3.7,6.2,Shade(Bamboo,1.06)},{3.5,3.8,Shade(Bamboo,.4)},{0.,3.8,Pool}},12);
+    Culm(Id,Foot+Way*3.8+V(0.,0.,4.6),Foot+Way*47.+V(0.,0.,Rest),.95,3,Bamboo);
+}
+// Rings that run out from where water lands. Every crest has a pale back and they die down
+// with the distance. Where lies on the surface.
+void FGardener::Eddies(int Id,V Where,double First,double Gap,int Count)
+{
+    if(!Ornate)return;
+    for(int N=0;N<Count;++N)
+        Weave(Kit.Art(Id),2,18,false,[&](int Row,int Col)
+        {
+            const double Angle=Col*Round/18.,Side=Row-1.;
+            const double Far=First+Gap*(N+.2*Side)+.06*First*sin(3.*Angle+2.*N);
+            const V Spoke(cos(Angle),sin(Angle),0.);
+            return FKnot{Where+Spoke*Far+V(0.,0.,Row==1?.55-.12*N:-.15),V::UpVector+Spoke*(.5*Side),
+                Row==1?Blend(Brook,Foam,.7-.25*N):Blend(Shallows,Brook,.5)};
+        });
+}
+// Scalloped tiles set on edge round a bed. Line runs along the hem, and Side is 1 when the
+// outside lies to its left. Each was pressed by hand and has sunk a little as it liked. The
+// glaze has worn off the crests.
+void FGardener::Ripples(int Id,const TArray<V>& Line,double Side,double Tall,int Which)
+{
+    if(!Ornate)return;
+    // From the foot outside, over the crest, to the foot inside.
+    static constexpr double Scallop[]={.5,.86,1.,.86,.5},Deep[]={2.5,1.9,-1.9,-2.5},Lean[]={1.,.75,-.75,-1.},Light[]={.58,1.,.96,.58};
+    for(int K=1;K<Line.Num();++K)
+    {
+        const V Leg=Line[K]-Line[K-1],Out=(V::UpVector^Leg.GetSafeNormal2D())*Side,Along=Out^V::UpVector;
+        const V Foot=Sown(Point((Line[K].X+Line[K-1].X)*.5,(Line[K].Y+Line[K-1].Y)*.5),0.);
+        const double Half=.5*Leg.Size()-.3,High=Tall*Toss(Which,K,.88,1.12),Tip=Toss(Which,K+300,-.9,1.5),Pick=Toss(Which,K+600);
+        const Glaze Coat=Shade(Pick<.16?Celadon:Pick<.72?Jade:Lagoon,Toss(Which,K+900,.86,1.1)),Edge=Worn(Coat,.5);
+        Weave(Kit.Art(Id),3,4,false,[&](int Row,int Col)
+        {
+            // It is thickest in the middle, like a cushion.
+            const double S=.5*Col-1.,Thick=1.-.62*S*S*S*S;
+            const bool Low=Row==0 || Row==3;
+            const double Rise=Low?-3.:High*Scallop[Col];
+            return FKnot{Foot+Out*(Deep[Row]*Thick+Tip*Rise/High)+Along*(S*Half)+V(0.,0.,Rise),
+                Out*Lean[Row]+Along*(.7*S)+V(0.,0.,Low?0.:.7),Shade(Low?Coat:Edge,Light[Row])};
+        });
+    }
+}
+// A gutter of clay tiles, let into the ground between two banks of earth. Every tile lies on the
+// next one down, so the joints read from a distance and nothing leaks. Marks run downstream from
+// where the jet lands, with the water's height above the ground for Z. Lip is where it falls out.
+void FGardener::Rill(int Id,const TArray<V>& Marks,V Lip,int Which)
+{
+    if(!Ornate)return;
+    auto& Mesh=Kit.Art(Id);
+    const TArray<V> Line=Paced(Drawn(Marks,6),29.);
+    const int Last=Line.Num()-1;
+    auto Ahead=[&](int K)
+    {
+        return (Line[FMath::Min(K+1,Last)]-Line[FMath::Max(K-1,0)]).GetSafeNormal2D();
+    };
+    // By the joint K: so far on, so far to the left, and so far above the water.
+    auto On=[&](int K,double Fore,double Off,double Rise)
+    {
+        const V Run=Ahead(K);
+        return Sown(Point(Line[K].X+Run.X*Fore-Run.Y*Off,Line[K].Y+Run.Y*Fore+Run.X*Off),Line[K].Z+Rise);
+    };
+    for(int S:{-1,1})
+    {
+        // Moss creeps up the bank and stops where the tiles begin.
+        Weave(Mesh,Last-1,2,S>0,[&](int Row,int Col)
+        {
+            const int K=Row+1,Dice=2*Which+S;
+            const V Run=Ahead(K),Out=V(-Run.Y,Run.X,0.)*S;
+            const double Up=Line[K].Z,Fore=K==1?-9.:K==Last?-12.:0.;
+            const double Off=Col==0?26.5+5.*Toss(Dice,K):Col==1?21.5:16.8,Rise=Col==0?-Up-1.6:Col==1?1.-.25*Up:1.5;
+            const Glaze Coat=Col==2?Soil:Blend(Soil,Col?Lichen:Moss,Toss(Dice,K+40,.25,.95));
+            return FKnot{On(K,Fore,S*Off,Rise),Out*(Col==0?.9:Col==1?.55:.1)+V::UpVector,Shade(Coat,Col==0?.8:Col==1?1.:.9)};
+        });
+        // Over the edge of a tile, from the bank to the water.
+        static constexpr double Off[]={17.6,16.2,13.4,11.4},Up[]={.3,3.,2.8,-.9},Lean[]={1.,.5,-.5,-1.},Sky[]={.25,1.,1.,.55},Light[]={.7,1.04,1.,.5};
+        for(int K=1;K<Last;++K)
+        {
+            const double Age=Toss(2*Which+S,K+80),Skew=Toss(2*Which+S,K+120,-.5,.5);
+            const Glaze Clay=Shade(Blend(Terracotta,Age<.3?Moss:Biscuit,Age<.3?.42:Age),Toss(2*Which+S,K+160,.88,1.12));
+            Weave(Mesh,1,3,S>0,[&](int Row,int Col)
+            {
+                const V Run=Ahead(K+Row),Out=V(-Run.Y,Run.X,0.)*S;
+                return FKnot{On(K+Row,Row?1.8:K==1?-9.:0.,S*(Off[Col]+(Row?.4+Skew:0.)),Up[Col]+(Row?.8:0.)),
+                    Out*Lean[Col]+V(0.,0.,Sky[Col]),Shade(Clay,Light[Col]*(Row?1.06:.94))};
+            });
+        }
+    }
+    // The water. It keeps its level from bank to bank and only its light is troubled. At the end it
+    // draws together and slides over the lip.
+    const Point End(Line[Last].X,Line[Last].Y),Landing(Lip.X,Lip.Y);
+    Weave(Mesh,Last+2,3,false,[&](int Row,int Col)
+    {
+        static constexpr double Across[]={-12.2,-4.2,4.6,12.2};
+        const int K=FMath::Min(Row,Last),Slide=Row-K;
+        const V Run=Ahead(K),Cross(-Run.Y,Run.X,0.);
+        if(!Slide)
+        {
+            const bool Bank=Col==0 || Col==3;
+            return FKnot{On(K,0.,Across[Col],0.),V::UpVector+Run*Toss(Which+Col,K+200,-.07,.07)+Cross*Toss(Which+Col,K+240,-.05,.05),
+                Bank?Shallows:Shade(Blend(Shallows,Pool,.5),Toss(Which+Col,K+280,.86,1.2))};
+        }
+        const Point Spot=FMath::Lerp(End,Landing,Slide==1?.55:1.);
+        const double Rise=Slide==1?FMath::Lerp(Line[Last].Z,Lip.Z,.25):Lip.Z;
+        return FKnot{Sown(Spot,Rise)+Cross*(Across[Col]*(Slide==1?.84:.7)),V::UpVector+Run*(Slide==1?.7:.35),
+            Blend(Brook,Foam,Slide==1?.25:.6)};
+    });
+    for(int K=2;K<Last;++K)
+    {
+        // Here and there it wrinkles below a joint, in a crescent that bows downstream.
+        if(Toss(Which,K+320)>.55)continue;
+        const V Run=Ahead(K),Cross(-Run.Y,Run.X,0.);
+        const double Fore=Toss(Which,K+360,5.,17.),Bend=Toss(Which,K+400,2.6,4.6);
+        Weave(Mesh,1,4,false,[&](int Row,int Col)
+        {
+            const double T=.5*Col-1.,Arch=1.06-T*T;
+            return FKnot{On(K,Fore+Bend*Arch+(Row?1.5*Arch:0.),9.6*T,.28),V::UpVector+Run*(Row?.35:-.35)+Cross*(.1*T),Blend(Brook,Foam,.55*Arch)};
+        });
+    }
+
+    // The dish that takes the jet. Its rim is open towards the first tile.
+    const V Way=Ahead(0);
+    const double Turn=FMath::Atan2(Way.Y,Way.X),Level=Line[0].Z;
+    const Point Eye(Line[0].X,Line[0].Y);
+    const Glaze Dish[]={Shade(Lagoon,.62),Lagoon,Worn(Celadon,.5),Shade(Celadon,.56)};
+    Weave(Mesh,3,18,true,[&](int Row,int Col)
+    {
+        static constexpr double Reach[]={31.,27.4,22.8,20.4},Lean[]={1.,.5,-.45,-1.},Sky[]={.4,1.,1.,.5};
+        const double Angle=Turn+FMath::Lerp(.68,Round-.68,Col/18.);
+        const V Spoke(cos(Angle),sin(Angle),0.);
+        return FKnot{Sown(Eye,Row==0?-2.:Level+(Row==1?2.4:Row==2?2.7:-1.2))+Spoke*Reach[Row],Spoke*Lean[Row]+V(0.,0.,Sky[Row]),Dish[Row]};
+    });
+    Weave(Mesh,2,18,true,[&](int Row,int Col)
+    {
+        const double Angle=Col*Round/18.,Far=Row==0?21.4:Row==1?6.6:0.;
+        const V Spoke(cos(Angle),sin(Angle),0.);
+        return FKnot{Sown(Eye,Level+.24)+Spoke*Far,V::UpVector,Row==0?Shallows:Row==1?Brook:Foam};
+    },ShutTip);
+    Eddies(Id,Sown(Eye,Level+.24),6.4,6.2,2);
+}
+
+// Planting along the foot of a wall that F faces: a bank of dark earth behind a broken row of
+// cobbles. Broad leaves overhang the stones and blades stand behind them against the glass. By
+// the bath it is irises throughout.
+void FGardener::Border(const FSide& F,FSpan Y,bool Herbs,int Which)
+{
+    if(!Ornate)return;
+    const int Id=Forecourt;
+    const double Long=2.*Y.Half();
+    // How far it comes out from the wall. It wanders, and rounds off at both ends.
+    auto Front=[&](double W)
+    {
+        return (53.+6.*sin(5.2*W+Which)+4.*sin(13.*W-2.*Which))*pow(FMath::Max(.02,1.-pow(FMath::Abs(2.*W-1.),6.)),.35);
+    };
+    auto Set=[&](double U,double W,double Up)
+    {
+        const V Spot=F.At(FMath::Lerp(11.,Front(W),U),FMath::Lerp(Y.Lo,Y.Hi,W),0.);
+        return Sown(Point(Spot.X,Spot.Y),Up-2.6+11.*(1.-U*U*U)*FMath::Min(1.,9.*FMath::Min(W,1.-W)));
+    };
+    Sheet(Kit.Art(Id),4,FMath::Max(6,FMath::RoundToInt32(Long/18.)),[&](double U,double W){return Set(U,W,0.);},[&](double U,double W)
+    {
+        return Shade(Blend(Soil,Moss,.7*U*U*U*(.5+.5*sin(17.*W+Which))),.86+.13*sin(23.*W+6.*U+Which));
+    });
+
+    const double Yaw=FMath::Atan2(F.Along().Y,F.Along().X);
+    int K=0;
+    for(double S=10.+Toss(Which,70,0.,9.);S<Long-10.;++K)
+    {
+        const double Size=Toss(Which,200+K,6.5,13.);
+        S+=Size;
+        if(S<Long-8. && Toss(Which,260+K)<.84)
+        {
+            const V Spot=F.At(Front(S/Long)+Toss(Which,320+K,-3.,3.5),Y.Lo+S,0.);
+            const bool Green=Toss(Which,380+K)<.34;
+            Hummock(Id,Point(Spot.X,Spot.Y),V(Size,Size*Toss(Which,440+K,.62,.86),Size*Toss(Which,500+K,.5,.8)),Yaw+Toss(Which,560+K,-.3,.3),
+                50*Which+K,Green?Moss:Shade(Flag,.66),Green?Lichen:K%3?Quoin:Flag,8);
+        }
+        S+=.9*Size+Toss(Which,620+K,0.,6.);
+    }
+    K=0;
+    for(double S=22.+Toss(Which,71,0.,12.);S<Long-18.;++K)
+    {
+        const int Seed=90*Which+K;
+        if(Herbs)
+        {
+            Iris(Id,Set(K%2?.34:.68,S/Long,-1.),Toss(Which,700+K,29.,40.),Seed,K%3==1);
+            S+=Toss(Which,760+K,16.,31.);
+            continue;
+        }
+        const double Step=Toss(Which,760+K,40.,62.);
+        if(K%3==2)Orchis(Id,Set(.64,S/Long,-1.),.95,Seed,(K+Which)%2?Pearl:Petal);
+        else Hosta(Id,Set(.7,S/Long,-1.),Toss(Which,820+K,20.,26.),Seed,Shade(Frond,.6),K%2?Blend(Frond,Jade,.4):Blend(Frond,Sprout,.6));
+        if(S+.5*Step<Long-24. && Toss(Which,880+K)<.7)
+            Iris(Id,Set(.3,(S+.5*Step)/Long,-1.),Toss(Which,940+K,29.,39.),Seed+45,K%4==1);
+        S+=Step;
+    }
+}
+
+// The working garden between the main door and the seedling stand. Four beds in the outline of
+// the petals in the hall lie in raked gravel, and each holds orchids of another age: in flower by
+// the path, in bud, under glass, and half planted where the gardener was kneeling a moment ago.
+// A rill from the rain jar runs between them to the bowl where the cans are filled.
+void FGardener::Nursery()
+{
+    if(!Ornate)return;
+    const int Id=Forecourt;
+    auto& Mesh=Kit.Art(Id);
+    const Point Eye(Heart.X,Heart.Y);
+    const Glaze Grit(Blend(Quoin,Cedar,.36).Color,.94f),Dust(Blend(Quoin,Cedar,.7).Color,.94f);
+    // A place by its bearing from the middle of the glasshouse, in degrees, and its distance.
+    auto Set=[&](double Degrees,double Far)
+    {
+        const double Angle=FMath::DegreesToRadians(Degrees);
+        return Eye+Point(cos(Angle),sin(Angle))*Far;
+    };
+    // Where the gravel gives way to grass.
+    auto Shore=[](double Angle){return 1376.+33.*sin(8.3*Angle+.6)+22.*sin(14.*Angle);};
+    // It comes out from under the planting along the glass, and sinks into the ground on its
+    // other three sides.
+    Sheet(Mesh,6,38,[&](double U,double W)
+    {
+        const double Angle=FMath::DegreesToRadians(FMath::Lerp(14.,93.,W)+(2.*W-1.)*1.3*sin(9.*U));
+        const double Near=(Apothem+46.)/cos(Angle-Eighth*FMath::RoundToDouble(Angle/Eighth));
+        const double Hem=FMath::Min(1.,pow(U,14.)+pow(FMath::Abs(2.*W-1.),60.)),Heel=pow(1.-U,14.);
+        const double Far=FMath::Lerp(Near,Shore(Angle),U*U*(3.-2.*U));
+        return Sown(Eye+Point(cos(Angle),sin(Angle))*Far,1.2-2.6*Hem-(Angle>.5*Eighth?.7:2.6)*Heel);
+    },[&](double U,double W)
+    {
+        const double Patch=.5+.3*sin(7.*W+5.*U)+.2*sin(23.*W-9.*U);
+        return Shade(Blend(Grit,Dust,.5*Patch+.4*pow(FMath::Abs(2.*U-1.),3.)),.95+.09*Patch);
+    });
+
+    const FPetalBed Beds[]={{Set(25.,915.),Set(25.4,1496.),92.,-10.},{Set(38.6,882.),Set(39.,1516.),88.,12.},
+        {Set(60.4,905.),Set(60.,1490.),90.,-14.},{Set(73.2,1078.),Set(72.,1548.),80.,12.}};
+    // So far outside the hem of a bed, square to it.
+    auto Outside=[](const FPetalBed& Plot,double U,double S,double Off)
+    {
+        const Point Run=(Plot.At(FMath::Min(1.,U+.01),S)-Plot.At(FMath::Max(0.,U-.01),S)).GetSafeNormal();
+        return Plot.At(U,S)+Point(-Run.Y,Run.X)*(S*Off);
+    };
+    // Soil is heaped along the middle of a bed and ends under its tiles.
+    auto Heap=[](double T,double S)
+    {
+        return 2.2+6.2*FMath::Min(1.,6.*FMath::Min(T,1.-T))*(1.-S*S*S*S);
+    };
+    auto Seat=[&](const FPetalBed& Plot,double T,double S){return Sown(Plot.At(T,S),Heap(T,S)-1.);};
+    const Glaze Marks[]={Rose,Violet,Celadon,Champagne};
+    for(int N=0;N<4;++N)
+    {
+        const FPetalBed& Plot=Beds[N];
+        const Point Run=Plot.Tip-Plot.Root;
+        for(int S:{-1,1})
+        {
+            // Marks lie closest together at both points, where the outline turns.
+            TArray<V> Hem;
+            for(int K=0;K<=40;++K)Hem.Add(V(Plot.At(.0015+.997*(.5-.5*cos(UE_DOUBLE_PI*K/40.)),S),0.));
+            Ripples(Id,Paced(Hem,25.),S,10.5,11*N+S+30);
+            // Two furrows of the rake follow the bed for as long as it lies in the gravel. They
+            // rise out of that and sink back into it.
+            const double End=FMath::Min(.9,(1290.-(Plot.Root-Eye).Size())/Run.Size());
+            for(int J=0;J<2;++J)Weave(Mesh,18,2,S<0,[&](int Row,int Col)
+            {
+                const double T=Row/18.,U=FMath::Lerp(.03,End,T),Crest=FMath::Min(1.,5.*FMath::Min(T,1.-T));
+                const Point Foot=Plot.At(U,S),Spot=Outside(Plot,U,S,20.+18.*J+5.2*(Col-1.)+1.2*sin(9.*U+N));
+                return FKnot{Sown(Spot,Col==1?.7+1.7*Crest:.7),V::UpVector+V((Spot-Foot).GetSafeNormal(),0.)*(.55*(Col-1.)),
+                    Col==1?Shade(Grit,1.12):Shade(Dust,.88)};
+            });
+        }
+        const bool Drilled=N>1;
+        Sheet(Mesh,18,8,[&](double U,double W)
+        {
+            const double T=.5-.5*cos(UE_DOUBLE_PI*U),S=2.*W-1.;
+            return Sown(Plot.At(T,S),Heap(T,S)+(Drilled?.8*cos(4.*Round*W)*FMath::Min(1.,6.*FMath::Min(T,1.-T)):0.));
+        },[&](double U,double W)
+        {
+            const double Damp=.5+.3*sin(11.*U+N)+.2*sin(9.*W-5.*U+2.*N);
+            return Shade(Soil,.74+.24*Damp+(Drilled?.12*cos(4.*Round*W):0.));
+        },ShutFoot|ShutTip);
+        // A post where the two rows of tiles set out, a bud where they meet again, and a glazed
+        // tag on a gilt pin.
+        Spun(Id,Sown(Plot.Root,0.),Q::Identity,{{3.6,-2.,Shade(Jade,.6)},{3.6,8.8,Jade},{4.7,10.2,Worn(Jade,.5)},{3.4,12.4,Jade},{0.,13.2,Shade(Jade,1.1)}},10);
+        Lotus(Id,Sown(Plot.Tip,-1.),7.6,16.,Rose,Blush);
+        const V Look=V(-Run.GetSafeNormal(),0.).RotateAngleAxis(18.*(N%2?1.:-1.),V::UpVector);
+        const V Peg=Sown(Plot.Root,0.)+Look*(20.+3.*N),Head=Peg+V(0.,0.,16.5);
+        Stem(Id,{Peg-V(0.,0.,3.),Head},.7,.55,Shade(Gilt,.76),Gilt,5);
+        for(int S:{-1,1})Roundel(Id,Head+Look*(S*.7),Look*S,5.,2.3,Marks[N],Pearl,12);
+    }
+
+    // The first bed is in flower. Its colour runs from deep rose at the house to pearl at the tip.
+    static constexpr double Stations[][2]={{.15,0.},{.26,-.46},{.28,.42},{.39,-.62},{.41,.04},{.4,.64},{.52,-.66},{.54,-.04},
+        {.53,.62},{.65,-.58},{.67,.08},{.66,.62},{.77,-.4},{.79,.42},{.89,0.}};
+    for(int K=0;K<UE_ARRAY_COUNT(Stations);++K)
+    {
+        const double T=Stations[K][0],S=Stations[K][1];
+        Orchis(Id,Seat(Beds[0],T,S),Toss(K,201,.86,1.),100+K,Blend(Blend(Tendril,Petal,2.4*T-.2),Pearl,1.8*T-.8));
+        // The second is in bud. Every spray there is tied to a cane.
+        if(K%4==3)continue;
+        const V Foot=Seat(Beds[1],T,-S);
+        Orchis(Id,Foot,Toss(K,202,.6,.76),140+K,K%3?Petal:Tendril);
+        const double Angle=Round*Toss(K,203);
+        const V Peg=Foot+V(3.4*cos(Angle),3.4*sin(Angle),0.),Head=Peg+V(Toss(K,204,-2.,2.),Toss(K,205,-2.,2.),Toss(K,206,32.,40.));
+        Stem(Id,{Peg,Head},.62,.5,Shade(Bamboo,.7),Bamboo,4,ShutTip);
+        Spun(Id,FMath::Lerp(Peg,Head,.6),Q::Identity,{{.6,-.9,Shade(Tendril,.7)},{1.5,0.,Tendril},{.6,.9,Shade(Tendril,1.1)}},6);
+    }
+
+    // In the third, seedlings stand along the drills. Glass bells keep the weakest warm, and the
+    // leaves inside colour the glass. Canes are bent over the far end for a cloth at night.
+    static constexpr double Bells[][2]={{.33,-.5},{.46,.5},{.61,-.5}};
+    for(int K=0;K<39;++K)
+    {
+        const double T=.17+.056*(K/3)+Toss(K,210,-.012,.012),S=.5*(K%3-1)+Toss(K,211,-.05,.05);
+        bool Taken=Toss(K,212)<.14;
+        for(const auto& Bell:Bells)Taken=Taken || (FMath::Abs(T-Bell[0])<.035 && FMath::Abs(S-Bell[1])<.3);
+        if(!Taken)Orchis(Id,Seat(Beds[2],T,S),Toss(K,213,.02,.34),180+K,Pearl);
+    }
+    for(const auto& Bell:Bells)
+    {
+        const V Foot=Seat(Beds[2],Bell[0],Bell[1])+V(0.,0.,.4);
+        Spun(Id,Foot,Q::Identity,{{12.4,-.6,Shade(Aqua,.6)},{13.2,.9,Shade(Aqua,.95)},{12.2,2.2,Blend(Aqua,Frond,.6)},{11.6,8.6,Blend(Aqua,Sprout,.42)},
+            {9.8,14.2,Aqua},{6.2,18.2,Shade(Aqua,1.1)},{2.2,20.,Shade(Aqua,.9)},{1.3,21.,Shade(Aqua,.74)},{2.5,23.2,Aqua},
+            {1.9,25.,Shade(Aqua,1.12)},{0.,25.6,Shade(Aqua,1.16)}},16);
+    }
+    TArray<V> Ridge;
+    for(int K=0;K<3;++K)
+    {
+        TArray<V> Hoop;
+        for(int J=0;J<=8;++J)
+            Hoop.Add(Seat(Beds[2],.7+.075*K,-.86*cos(UE_DOUBLE_PI*J/8.))+V(0.,0.,(25.-2.5*K)*pow(FMath::Max(0.,sin(UE_DOUBLE_PI*J/8.)),.7)));
+        Ridge.Add(Hoop[4]+V(0.,0.,1.1));
+        Stem(Id,Hoop,.75,.75,Shade(Bamboo,.72),Bamboo,5);
+    }
+    Stem(Id,Ridge,.7,.6,Shade(Bamboo,.9),Bamboo,5,ShutFoot|ShutTip);
+
+    // The fourth is being planted drill by drill. The first is done, a line is stretched along
+    // the second and the trowel stands where the work stopped.
+    for(int K=0;K<18;++K)
+    {
+        const bool Done=K<12;
+        const double T=.16+.058*(Done?K:K-12)+Toss(K,220,-.01,.01);
+        Orchis(Id,Seat(Beds[3],T,(Done?-.5:0.)+Toss(K,221,-.04,.04)),Toss(K,222,.12,.4),230+K,Pearl);
+    }
+    TArray<V> Cord;
+    for(double T:{.5,.94})
+    {
+        const V Peg=Seat(Beds[3],T,.03);
+        Spun(Id,Peg,Q::Identity,{{.8,-3.,Shade(Larch,.7)},{1.,8.,Larch},{1.7,9.2,Tendril},{1.4,11.2,Shade(Tendril,1.1)},{0.,11.8,Shade(Tendril,1.16)}},7);
+        Cord.Add(Peg+V(0.,0.,7.));
+    }
+    Cord.Insert((Cord[0]+Cord[1])*.5-V(0.,0.,1.2),1);
+    Stem(Id,Cord,.34,.34,Cream,4);
+    const V Slant=V(-.3,.24,.92).GetSafeNormal(),Dig=Seat(Beds[3],.55,-.12);
+    const V Flank=(Slant^V::ForwardVector).GetSafeNormal(),Hollow=Slant^Flank;
+    Spun(Id,Dig+Slant*9.,Q::FindBetweenNormals(V::UpVector,Slant),{{.8,-4.,Shade(Gilt,.8)},{.9,1.,Gilt},{1.6,1.4,Gilt},{1.6,3.,Shade(Gilt,1.1)},
+        {1.3,3.2,Plum},{1.8,8.,Shade(Plum,1.3)},{1.4,12.4,Plum},{0.,13.6,Shade(Plum,1.4)}},8);
+    Weave(Mesh,3,2,false,[&](int Row,int Col)
+    {
+        static constexpr double Along[]={7.,4.6,0.,-4.},Wide[]={.8,2.9,3.1,1.2};
+        const double S=Col-1.;
+        return FKnot{Dig+Slant*Along[Row]+Flank*(S*Wide[Row])+Hollow*(.7*S*S),Flank^Slant,Shade(Gilt,Col==1?.86:1.08)};
+    });
+
+    // What is needed for that lies along its outer side: a tray of seedlings, a rush mat bound in
+    // silk to kneel on, and three pots with the next ones.
+    const FSide Tray(Sown(Outside(Beds[3],.12,1.,40.),0.),1.08);
+    for(int S:{-1,1})
+    {
+        Trim(Id,Tray,{-24.,24.},Flip(S,13.,15.),{-.5,7.4},Cedar);
+        Trim(Id,Tray,Flip(S,22.,24.),{-13.,13.},{-.5,6.6},Umber);
+    }
+    Trim(Id,Tray,{-22.,22.},{-13.,13.},{-.5,5.4},Soil);
+    for(int K=0;K<10;++K)
+        Orchis(Id,Tray.At(-17.+8.5*(K%5)+Toss(K,230,-1.,1.),K<5?-5.8:5.8,5.),Toss(K,231,.0,.14),260+K,Pearl);
+    const FSide Mat(Sown(Outside(Beds[3],.34,1.,40.),0.),1.24);
+    Weave(Mesh,3,14,true,[&](int Row,int Col)
+    {
+        const double X=Col==0?-30.4:Col==14?30.4:-30.+60.*(Col-1.)/12.,Y=Row==0?-16.:Row==1?-15.4:Row==2?15.4:16.;
+        const bool Low=Row==0 || Row==3 || Col==0 || Col==14;
+        const Glaze Rush=Col<2 || Col>12?Tendril:Shade(Glaze(Bamboo.Color,.94f),Col%2?.8:1.);
+        return FKnot{Mat.At(X,Y,Low?.2:2.9),V::UpVector+Mat.Along()*(Row==0?-1.:Row==3?1.:0.)+Mat.Out()*(Col==0?-1.:Col==14?1.:.24*(Col%2?1.:-1.)),Rush};
+    });
+    const double Waiting[][2]={{.5,30.},{.548,46.},{.47,53.}};
+    for(int K=0;K<3;++K)
+    {
+        const V Foot=Sown(Outside(Beds[3],Waiting[K][0],1.,Waiting[K][1]),.7);
+        const double Size=1.-.08*K;
+        Crock(Id,Foot,7.6*Size,11.4*Size,14.*Size,K==0?Rose:K==1?Celadon:Lagoon);
+        Orchis(Id,Foot+V(0.,0.,12.*Size),.3+.1*K,280+K,Pearl);
+    }
+
+    // The rill, and the bowl it fills. That is let into the gravel, so that a can is filled by
+    // dipping it.
+    const Point Dip=Set(49.8,1212.),Can(936.,881.);
+    Rill(Id,{V(Set(45.,840.5),9.),V(Set(45.8,905.),8.2),V(Set(47.8,985.),7.3),V(Set(49.8,1070.),6.4),V(Set(50.,1172.),5.7)},
+        V(Set(49.95,1186.),2.9),3);
+    Spun(Id,Sown(Dip,0.),Q::Identity,{{51.,-2.5,Shade(Lagoon,.6)},{49.4,2.2,Lagoon},{46.6,4.8,Worn(Lagoon,.4)},{43.6,5.2,Worn(Celadon,.5)},
+        {41.4,4.2,Celadon},{40.,1.,Shade(Celadon,.5)}},28);
+    Weave(Mesh,3,24,true,[&](int Row,int Col)
+    {
+        static constexpr double Reach[]={40.9,30.,15.,0.};
+        const double Angle=Col*Round/24.;
+        const V Spoke(cos(Angle),sin(Angle),0.);
+        // It is still. The sky lies in it a little askew towards the inlet.
+        return FKnot{Sown(Dip,2.7)+Spoke*Reach[Row],V::UpVector+Spoke*(Row==1?.035*sin(3.*Angle+1.):Row==2?-.03*cos(2.*Angle):0.),
+            Row==0?Blend(Shallows,Jade,.45):Row==1?Shallows:Row==2?Blend(Shallows,Pool,.6):Pool};
+    },ShutTip);
+    Eddies(Id,Sown(Set(49.95,1186.),2.7),5.6,6.2,2);
+    // Two flowers have drifted to the side where neither the inlet nor the dipper troubles them.
+    Blossom(Id,Sown(Dip+Point(17.,-10.),3.),V::UpVector,12.,Pearl,.8);
+    Blossom(Id,Sown(Dip+Point(26.,9.5),3.),V::UpVector,8.,Petal,2.1);
+    const V Handle(cos(1.05),sin(1.05),0.);
+    Dipper(Id,Sown(Dip,1.2)+Handle*24.,Handle,6.4);
+    static constexpr double Rocks[][2]={{.14,11.},{.6,8.5},{1.54,12.},{2.02,8.},{2.52,10.5},{3.06,13.}};
+    for(int K=0;K<UE_ARRAY_COUNT(Rocks);++K)
+    {
+        const double Angle=Rocks[K][0],Size=Rocks[K][1];
+        Hummock(Id,Dip+Point(cos(Angle),sin(Angle))*(50.+.62*Size),V(Size,.72*Size,.66*Size),Angle+Quarter+Toss(K,240,-.2,.2),300+K,
+            K%3==2?Moss:Shade(Flag,.64),K%3==2?Lichen:K%2?Flag:Quoin,9);
+    }
+    Flagstone(Id,Sown(Can,2.2),23.,0.,.7,Quoin,Flag);
+    WateringCan(Id,Sown(Can,2.2),V((Dip-Can).GetSafeNormal(),0.));
+    // The other jar feeds the pond. Its rill ends on the curb.
+    Rill(Id,{V(694.3,-594.3,9.),V(652.,-606.,8.6),V(598.,-628.,8.2),V(548.,-664.,7.9),V(532.,-682.,7.8)},V(520.,-696.,2.4),8);
+
+    // Clay pots wait beside the stand. They stand in one another, so all but the lowest show
+    // only a rolled rim.
+    auto Nest=[&](Point Place,double Wide,int Count,double Tilt)
+    {
+        const Q Pose(V(.8,.6,0.),Tilt);
+        const V Foot=Sown(Place,-.4),Up=Pose.GetAxisZ()*Wide;
+        Spun(Id,Foot,Pose,{{.6*Wide,0.,Shade(Terracotta,.6)},{.64*Wide,.1*Wide,Shade(Terracotta,.84)},{.92*Wide,1.06*Wide,Terracotta}},14);
+        for(int K=0;K<Count;++K)
+        {
+            const Glaze Clay=Shade(Blend(Terracotta,Biscuit,.35*(K%3)),K%2?.92:1.04);
+            Spun(Id,Foot+Up*(1.02+.46*K),Pose,{{.88*Wide,-.06*Wide,Shade(Clay,.6)},{1.02*Wide,0.,Shade(Clay,.86)},{1.04*Wide,.32*Wide,Clay},
+                {.98*Wide,.39*Wide,Shade(Clay,1.16)},{.86*Wide,.36*Wide,Shade(Clay,.7)}},14);
+        }
+        Spun(Id,Foot+Up*(.56+.46*Count),Pose,{{.87*Wide,.36*Wide,Shade(Terracotta,.6)},{.72*Wide,-.3*Wide,Shade(Terracotta,.3)},
+            {0.,-.32*Wide,Shade(Terracotta,.22)}},14);
+    };
+    Nest(Point(64.,916.),11.5,4,.03);
+    Nest(Point(33.,944.),9.,3,-.05);
+    Nest(Point(44.,900.),7.6,2,.02);
+
+    // Three flags lead over from the footpath, inside the clipped beds.
+    static constexpr double Flags[][3]={{838.,182.,30.},{858.,262.,27.},{846.,344.,31.}};
+    for(int K=0;K<UE_ARRAY_COUNT(Flags);++K)
+        Flagstone(Id,Sown(Point(Flags[K][0],Flags[K][1]),2.1),Flags[K][2],0.,1.7*K+.4,K%2?Flag:Quoin,Flag);
+    // Stones have rolled together along the hem of the gravel. Between them plants come in from
+    // the lawn.
+    static constexpr double Strays[][2]={{16.4,9.},{18.,13.},{31.8,12.},{33.3,8.},{45.2,10.},{46.9,14.},{48.9,8.},{54.8,9.},
+        {66.2,13.},{67.8,9.},{79.6,10.},{85.4,14.},{87.5,8.}};
+    for(int K=0;K<UE_ARRAY_COUNT(Strays);++K)
+    {
+        const double Bearing=Strays[K][0],Angle=FMath::DegreesToRadians(Bearing),Size=Strays[K][1];
+        Hummock(Id,Set(Bearing,Shore(Angle)-14.+Toss(K,250,-12.,12.)),V(Size,.74*Size,.6*Size),Angle+Quarter+Toss(K,251,-.5,.5),320+K,
+            K%3==1?Moss:Shade(Flag,.64),K%3==1?Lichen:Quoin,9);
+    }
+    struct FGuest{const TCHAR* Species;double Bearing,Far,Scale;};
+    static constexpr FGuest Guests[]={{TEXT("Cyclamen"),15.4,1398.,.84},{TEXT("Fern"),32.4,1412.,.8},{TEXT("Cyclamen"),45.8,1424.,.72},{TEXT("Willowherb"),53.2,1436.,.8},
+        {TEXT("Cyclamen"),55.8,1398.,.9},{TEXT("Fern"),67.,1440.,.92},{TEXT("Cyclamen"),82.4,1392.,.8},{TEXT("Fern"),88.4,1330.,.7}};
+    for(int K=0;K<UE_ARRAY_COUNT(Guests);++K)
+        Kit.Site.Canopy.Add(Guests[K].Species,Kit.At(Sown(Set(Guests[K].Bearing,Guests[K].Far),-3.)),2.4*K,Guests[K].Scale);
+
+    // Petals from the wood have blown in and lie together in the lee of the beds.
+    static constexpr double Drifts[][3]={{30.6,1326.,8.},{44.4,1118.,7.},{55.4,1034.,6.},{66.4,1218.,8.},{18.4,1236.,5.}};
+    int Fallen=0;
+    for(const auto& Drift:Drifts)for(int K=0;K<int(Drift[2]);++K,++Fallen)
+    {
+        const double Angle=Round*Toss(Fallen,260),Far=52.*Toss(Fallen,261),Size=Toss(Fallen,262,3.2,4.8),Turn=Round*Toss(Fallen,263);
+        const V Heel=Sown(Set(Drift[0],Drift[1])+Point(cos(Angle),sin(Angle))*Far,1.7);
+        const Glaze Coat=Shade(Fallen%3?Petal:Pearl,Toss(Fallen,264,.9,1.08));
+        const int First=Mesh.P.Num();
+        Pin(Mesh,FKnot{Heel,V::UpVector,Shade(Blend(Coat,Tendril,.5),.9)});
+        for(int J=0;J<5;++J)
+        {
+            // A petal with a notch in its tip, curled up a little at the rim.
+            static constexpr double Reach[]={.74,1.02,.88,1.02,.74};
+            const double Way=Turn+.36*(J-2);
+            Pin(Mesh,FKnot{Heel+V(cos(Way),sin(Way),0.)*(Size*Reach[J])+V(0.,0.,J==2?.2:.7),V::UpVector-V(cos(Way),sin(Way),0.)*.25,Coat});
+        }
+        for(int J=0;J<4;++J)Mesh.Tri(First,First+J+2,First+J+1);
+    }
+}
+
+// The bath begins outside its door. A boulder has been hollowed out to wash hands in, bamboo
+// brings the water to it, and there is a stone to leave clogs on.
+void FGardener::Washing()
+{
+    if(!Ornate)return;
+    const int Id=Forecourt;
+    auto& Mesh=Kit.Art(Id);
+    const Point Bowl(-952.,508.),Post(-1004.,528.);
+    Weave(Mesh,6,18,true,[&](int Row,int Col)
+    {
+        // From the ground over the shoulder and down into the hollow, which is truly round.
+        static constexpr double Reach[]={31.,34.,32.5,27.6,21.,18.8,17.6},Rise[]={-3.,9.,20.,28.,29.6,28.2,23.},Give[]={1.,1.,1.,.7,.15,0.,0.};
+        static constexpr double Lean[]={1.,1.,.86,.5,-.1,-.8,-1.},Sky[]={-.1,.1,.5,1.,1.,.6,.2},Light[]={.66,.84,.98,1.1,1.14,.8,.5};
+        const double Angle=Col*Round/18.,Lump=.09*sin(2.*Angle+1.1)+.06*sin(3.*Angle-.4)+.03*sin(7.*Angle);
+        // Moss has taken the side that the spout keeps wet.
+        const double Green=Row<4?FMath::Clamp(.15+.8*sin(Angle-1.2)+.25*sin(5.*Angle),0.,1.)*(Row==3?.45:.8):0.;
+        const V Spoke(cos(Angle),sin(Angle),0.);
+        return FKnot{Sown(Bowl,Rise[Row]*(Row==2 || Row==3?1.+.05*sin(3.*Angle):1.))+Spoke*(Reach[Row]*(1.+Give[Row]*Lump)),
+            Spoke*Lean[Row]+V(0.,0.,Sky[Row]),Shade(Blend(Blend(Flag,Quoin,Row/4.),Moss,Green),Light[Row])};
+    });
+    const V Surface=Sown(Bowl,26.2);
+    Weave(Mesh,2,18,true,[&](int Row,int Col)
+    {
+        const double Angle=Col*Round/18.;
+        const V Spoke(cos(Angle),sin(Angle),0.);
+        return FKnot{Surface+Spoke*(Row==0?18.7:Row==1?9.5:0.),V::UpVector+Spoke*(Row==1?.04*sin(2.*Angle):0.),
+            Row==0?Shallows:Row==1?Blend(Shallows,Pool,.6):Pool};
+    },ShutTip);
+    const V Way((Bowl-Post).GetSafeNormal(),0.),Neck=Sown(Post,41.),End=Neck+Way*37.-V(0.,0.,3.2);
+    Culm(Id,Sown(Post,-8.),Sown(Post,50.),3.4,3,Bamboo);
+    Culm(Id,Neck,End,2.5,2,Shade(Bamboo,1.06));
+    Spun(Id,Neck,Q::Identity,{{3.5,-3.8,Shade(Plum,.7)},{4.3,-2.8,Plum},{4.3,2.8,Plum},{3.5,3.8,Shade(Plum,1.3)}},10);
+    const V Landing=V(End.X,End.Y,Surface.Z)+Way*3.8;
+    Stem(Id,Drawn({End-V(0.,0.,.8),(End+Landing)*.5+Way*.9+V(0.,0.,1.4),Landing},3),1.1,.7,Brook,Blend(Brook,Foam,.6),6);
+    Eddies(Id,Landing,3.4,3.6,2);
+    // The dipper lies right across, with its handle to the path.
+    const V Across=V(.9,.43,0.).GetSafeNormal();
+    Dipper(Id,Sown(Bowl,29.4)-Across*24.,Across,1.6);
+
+    Flagstone(Id,Sown(Point(-893.,503.),2.4),29.,0.,1.2,Quoin,Flag);
+    static constexpr double Pebbles[][3]={{.62,46.,7.},{1.05,43.,9.5},{1.5,45.,6.5},{2.,42.,8.},{-.72,45.,8.5},{-1.15,43.,6.},{-1.6,45.,10.},{-2.1,44.,7.}};
+    for(int K=0;K<UE_ARRAY_COUNT(Pebbles);++K)
+    {
+        const double Angle=Pebbles[K][0],Size=Pebbles[K][2];
+        Hummock(Id,Bowl+Point(cos(Angle),sin(Angle))*Pebbles[K][1],V(Size,.76*Size,.6*Size),Angle+Quarter+Toss(K,280,-.4,.4),400+K,
+            Shade(Flag,.62),K%3?Quoin:Flag,8);
+    }
+    // Cushions of moss fill the bends of the stepping stones.
+    static constexpr double Cushions[][3]={{-880.,420.,20.},{-716.,430.,30.},{-886.,640.,28.},{-720.,640.,23.},{-870.,772.,18.},{-560.,392.,26.},{-664.,560.,21.}};
+    for(int K=0;K<UE_ARRAY_COUNT(Cushions);++K)
+    {
+        const double Size=Cushions[K][2];
+        Hummock(Id,Point(Cushions[K][0],Cushions[K][1]),V(Size,.74*Size,3.+.14*Size),Round*Toss(K,290),420+K,Shade(Moss,.8),Blend(Moss,Lichen,.5+.4*(K%2)));
+    }
+    Kit.Site.Canopy.Add("Fern",Kit.At(Sown(Point(-990.,476.),-3.)),1.9,.62);
+    Kit.Site.Canopy.Add("Fern",Kit.At(Sown(Point(-934.,572.),-3.)),4.3,.54);
+
+    const V Ledge=Sown(Point(-924.,308.),0.);
+    Flagstone(Id,Ledge,25.,8.,.5,Quoin,Flag);
+    for(int S:{-1,1})Clog(Id,Ledge+V(1.6*S,6.4*S,8.));
+}
+
+// What grows along the walls, beside the footpath and at the edge of the pond.
+void FGardener::Verges()
+{
+    if(!Ornate)return;
+    const int Id=Forecourt;
+    // The three glass walls that have no door, and the bath on both sides of its own.
+    Border(Facet(1),{-196.,196.},false,5);
+    Border(Facet(2),{-196.,196.},false,9);
+    Border(Facet(7),{-196.,196.},false,14);
+    const FSide Yard(V(-790.,260.,0.),Quarter);
+    Border(Yard,{150.,284.},true,21);
+    Border(Yard,{-236.,-122.},true,26);
+
+    // Thyme has crept up to the flags, one colour to a mat.
+    static constexpr double Mats[][3]={{1196.,178.,22.},{1266.,194.,28.},{1398.,176.,20.},{1474.,202.,30.},{1604.,172.,24.},
+        {1188.,-184.,24.},{1316.,-172.,20.},{1384.,-200.,29.},{1532.,-178.,25.}};
+    for(int K=0;K<UE_ARRAY_COUNT(Mats);++K)
+    {
+        const int Seed=440+K;
+        const Point Middle(Mats[K][0],Mats[K][1]);
+        const double Size=Mats[K][2],Turn=Toss(K,300,-.5,.5);
+        Hummock(Id,Middle,V(Size,.7*Size,4.4),Turn,Seed,Shade(Moss,.86),Blend(Moss,Lichen,.6));
+        const Glaze& Bloom=K%3==0?Violet:K%3==1?Pearl:Blush;
+        for(int J=0;J<7;++J)
+        {
+            // They thin out from the middle and sit on the slope of the mat. Lump is the
+            // outline that Hummock gave it, so none of them hangs over a hollow in that.
+            const double Angle=Round*Toss(K,301)+2.4*J,Share=.14+.66*FMath::Sqrt(J/7.);
+            const double Lump=1.+.13*sin(2.*Angle+Seed)+.08*sin(3.*Angle-1.7*Seed);
+            const double X=Size*Share*Lump*cos(Angle),Y=.7*Size*Share*Lump*sin(Angle);
+            const double Rise=Share<.52?1.-.19*Share:.9-1.3*(Share-.52);
+            const Point Spot=Middle+Point(X*cos(Turn)-Y*sin(Turn),X*sin(Turn)+Y*cos(Turn));
+            Floret(Id,Sown(Spot,4.4*Rise+.6),V(.24*cos(Angle+Turn),.24*sin(Angle+Turn),.97).GetSafeNormal(),
+                Toss(10*K+J,302,2.6,4.),Bloom,Round*Toss(10*K+J,303));
+        }
+    }
+
+    // Boulders lean on the curb of the pond where it bends, with irises between them.
+    static constexpr double Boulders[][3]={{448.,-1288.,18.},{476.,-1264.,11.},{276.,-1376.,16.},{62.,-1426.,21.},{31.,-1412.,12.},
+        {-196.,-1402.,17.},{-226.,-1388.,10.},{612.,-742.,15.}};
+    for(int K=0;K<UE_ARRAY_COUNT(Boulders);++K)
+    {
+        const double Size=Boulders[K][2];
+        const bool Green=K%3==1;
+        Hummock(Id,Point(Boulders[K][0],Boulders[K][1]),V(Size,.78*Size,.72*Size),Round*Toss(K,310),460+K,Green?Shade(Moss,.8):Shade(Flag,.6),
+            Green?Lichen:K%2?Flag:Quoin,11);
+    }
+    static constexpr double Fans[][3]={{410.,-1324.,43.},{122.,-1414.,38.},{-256.,-1384.,41.},{-390.,-1306.,45.},{606.,-1166.,42.},{582.,-1184.,34.}};
+    for(int K=0;K<UE_ARRAY_COUNT(Fans);++K)
+        Iris(Id,Sown(Point(Fans[K][0],Fans[K][1]),-1.),Fans[K][2],480+K,K!=1 && K!=5);
+}
+
 // Five rooms, five sockets. The first five walks run in the same order. The
 // other three prove the back stair, the terrace door and the pond lane.
 void FGardener::Routes()
@@ -3393,6 +4277,9 @@ void Orchid(FNightLandscape& Site,FVector Origin,double Yaw)
     House.Bridge();
     House.Pond();
     House.Garden();
+    House.Nursery();
+    House.Washing();
+    House.Verges();
     House.Routes();
 }
 }

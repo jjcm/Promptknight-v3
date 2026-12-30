@@ -239,7 +239,7 @@ const FNightJob* UNightOnline::CurrentJob() const
 FString UNightOnline::QueueLabel() const
 {
     if(Submitting)return TEXT("Sending your request…");
-    if(AssetBusy)return TEXT("Downloading and checking game art…");
+    if(!Downloading.IsEmpty())return TEXT("Downloading and checking game art…");
     if(const auto* J=CurrentJob())
     {
         if(J->Stage==TEXT("checkout"))return TEXT("Finish checkout on the website");
@@ -446,11 +446,15 @@ UTexture2D* UNightOnline::LabPortrait(const FString& Key)
 }
 void UNightOnline::Download()
 {
-    if(AssetBusy || !SignedIn() || Book->Committed())return;
+    // The lobby downloads one selection at a time. A large match may need
+    // many distinct packages. Bound parallel decompression and HTTP work.
+    const int Limit=Matched()?4:1;
+    if(Downloading.Num()>=Limit || !SignedIn() || Book->Committed())return;
     const double Now=FPlatformTime::Seconds();
     auto Needed=[this,Now](const FString& Key)
     {
-        if(Key.IsEmpty() || UWardrobe::IsHouse(Key) || Verified.Contains(Key) || RetryAssets.FindRef(Key)>Now)return false;
+        if(Key.IsEmpty() || UWardrobe::IsHouse(Key) || Downloading.Contains(Key) ||
+           Verified.Contains(Key) || RetryAssets.FindRef(Key)>Now)return false;
         if(const auto* Item=Inventory.Find(Key);Item && NightCloud::Valid(*Item))
         {
             Install(*Item);
@@ -458,8 +462,13 @@ void UNightOnline::Download()
         }
         return false;
     };
-    for(const auto& Seat:Seats)if(Needed(Seat.Skin) || Needed(Seat.Opponent))return;
-    if(Matched())return;
+    if(Matched())
+    {
+        // Verify actual competitors before any optional returning rivals.
+        for(const auto& Seat:Seats)if(Needed(Seat.Skin) && Downloading.Num()>=Limit)return;
+        for(const auto& Seat:Seats)if(Needed(Seat.Opponent) && Downloading.Num()>=Limit)return;
+        return;
+    }
     if(auto* Local=Pilot.Get();Local && Local->Screen==ENightScreen::Studio && MayUseLab())
     {
         const FString& Key=Local->StudioKey;
@@ -477,9 +486,8 @@ void UNightOnline::Download()
 }
 void UNightOnline::Install(const FNightJob& Item)
 {
-    if(AssetBusy || !NightCloud::Valid(Item))return;
-    AssetBusy=true;
-    Downloading=Item.Id;
+    if(Downloading.Contains(Item.Id) || !NightCloud::Valid(Item))return;
+    Downloading.Add(Item.Id);
     Retrieve(Item,false);
 }
 void UNightOnline::Retrieve(FNightJob Item,bool Photo,bool Network)
@@ -541,14 +549,12 @@ void UNightOnline::Received(FNightJob Item,bool Photo,bool Valid,bool Network)
     const auto* Current=Inventory.Find(Item.Id);
     if(!Current || Current->Digest!=Item.Digest || Current->Portrait!=Item.Portrait)
     {
-        AssetBusy=false;
-        Downloading.Reset();
+        Downloading.Remove(Item.Id);
         return;
     }
     if(!Valid && !Network){Retrieve(Item,Photo,true);return;}
     if(Valid && !Photo){Retrieve(Item,true);return;}
-    AssetBusy=false;
-    Downloading.Reset();
+    Downloading.Remove(Item.Id);
     if(Valid)
     {
         RetryAssets.Remove(Item.Id);

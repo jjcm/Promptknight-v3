@@ -2,7 +2,7 @@
 
 [Back to the game](../README.md) · [Character studio](Studio.md) · [Hit zones](Combat.md)
 
-**Play Solo** starts a 100-player round with 99 bots. You may see multiple rivals wearing the same skin. **Multiplayer** has up to eight human seats. Bots fill the remaining spots to reach 32 contestants. **Island practice** keeps the island to yourself.
+**Play Solo** starts a 100-player round with 99 bots. You may see multiple rivals wearing the same skin. **Multiplayer** also starts with 100 fighters. Parties can have up to four people. Any combination of people and bots can fill the field, including 100 people. **Island practice** keeps the island to yourself.
 
 Watch nearby gliders. Bots favor entrances with fewer rivals, but several can still meet in the same house. [See the results from four paired rounds](../Proof/Validation/Island/Bots.json).
 
@@ -14,7 +14,7 @@ Watch nearby gliders. Bots favor entrances with fewer rivals, but several can st
 
 [Frame times in Solo](../Proof/Validation/Island/Solo321.json) cover the first 20 seconds of fighting across six runs on an M2 Ultra. In 7,179 of 7,206 frames, Unreal stayed within 16.67 ms. The median was 10.41 ms, the 99th percentile was 14.45 ms and the slowest frame took 34.27 ms. These are offscreen development runs at 1600 × 900 with audio and VSync off. The measurements exclude startup, the drop and display presentation.
 
-In Solo, gliders start in groups of five or six over 18 towns and forts. Multiplayer uses 12 landing areas. Steer toward the other gliders for a quick fight or peel away to a quieter house. [Follow a 32-player opening](../Proof/Flights.html).
+Bots in Solo and Multiplayer split up over the island’s 18 towns and forts. Steer toward the other gliders for a quick fight or peel away to a quieter house. [Follow a 32-player opening](../Proof/Flights.html).
 
 ### What to try in 0.7
 
@@ -213,7 +213,7 @@ To make a shortcut, walk up to a wall, aim at a panel and press **V**. A typical
 1. Create a [PromptKnight account](https://promptknight.fun/signup) with a unique username, email and a password of at least six characters. You can start immediately. From **Multiplayer**, select **Sign in or create account**. Approve the code that matches your game in the browser. Use a separate account on each machine.
 2. In **Friends**, enter an exact username and press **Add friend**. The other player accepts the request, then accepts a party invitation. A party has one to four members. Solo players can queue for public games too.
 3. Pick a skin. Your party appears together on the lobby platform. Everyone except the leader selects **Ready up**. The leader selects **Find match**. To change a skin after joining the search, cancel or unready first.
-4. Wait for the game to fetch the other players’ skins. A player hosts the Unreal simulation and the service relays the packets. Everyone connects out to the service. The host must stay connected. Up to eight people can play at once and bots fill the remaining slots to 32.
+4. Wait for the game to fetch the other players’ skins. A player hosts the Unreal simulation and the service relays the packets. Everyone connects out to the service. The host must stay connected. In 0.8.0, matchmaking admits up to 100 people and fills remaining seats with bots. Parties stay together.
 5. [Pick a drop](#pick-a-drop) and watch your party’s bearings. Friendly fire is off. After elimination you can spectate surviving teammates. Stay through the result to share the party placement. A winning team keeps its trial skins. Check [your stats](https://promptknight.fun/stats) for recorded results.
 
 On Mac, PromptKnight saves a game session token in Keychain after you approve your browser code. Starting with 0.7.5 the game restores it only if macOS can return it silently. If you arrive as a guest, choose **Multiplayer → Sign in or create account** to reconnect. If the keychain stays locked you can still play, then sign in again next time.
@@ -227,7 +227,7 @@ Closing the application from the lobby also leaves your current party. Sign back
 1. Use the same build on each Mac on a trusted local network. Open **Multiplayer → Local network**. One player chooses **Host a Match** and shares the IPv4 address on the crew screen.
 2. The other players enter that address under **Join a Crew** and choose **Join**. The host uses Unreal's listen server on UDP port 7777. Allow local network access if macOS asks.
 3. Choose a skin. Let custom skins finish transferring. Each guest presses **Ready Up** and the host presses **Start Match**.
-4. Up to eight people can join, including the host. Bots fill the rest of the 32-player field. Return to the room to play another round or draw from the Blender.
+4. The host and guests share 100 seats. Bots fill the rest of the field. Return to the room to play another round or draw from the Blender.
 
 The host runs combat and resolves placements. A player's custom model, portrait and animation bundle travel to the other players in the room for rendering and hit detection. Only a machine creating a new skin needs the studio connection. Room play uses direct connections, with local profiles and no public account or matchmaking service. The host must stay connected.
 

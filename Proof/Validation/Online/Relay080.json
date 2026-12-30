@@ -1,0 +1,383 @@
+{
+  "release": "0.8.0",
+  "protocol": 7,
+  "build": "Packaged Development",
+  "scope": "Private scripted parties on the public service. Mac clients also render the HUD. Linux and Windows clients are headless. Windows runs under Wine.",
+  "runs": [
+    {
+      "seed": 1800,
+      "host": {
+        "platform": "Mac arm64",
+        "rank": 1,
+        "sent": 6259,
+        "received": 5410,
+        "screensChecked": true
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "rank": 1,
+          "sent": 1433,
+          "received": 2041,
+          "dropSeconds": 8.0,
+          "screensChecked": true
+        },
+        {
+          "platform": "Windows x86_64",
+          "rank": 1,
+          "sent": 1970,
+          "received": 2063,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Linux x86_64",
+          "rank": 1,
+          "sent": 2007,
+          "received": 2084,
+          "dropSeconds": 8.0
+        }
+      ],
+      "pinsPerSquad": 4,
+      "receiptSHA256": "033fa958c47b3a918601c61ecbad80f6a06b619b05679fa572595a2055fdba38",
+      "preparedHost": true,
+      "teamReportAgreed": true,
+      "mode": "squad"
+    },
+    {
+      "seed": 1801,
+      "host": {
+        "platform": "Windows x86_64",
+        "rank": 1,
+        "sent": 16605,
+        "received": 10827
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "rank": 1,
+          "sent": 1562,
+          "received": 3063,
+          "dropSeconds": 8.0,
+          "screensChecked": true
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 1,
+          "sent": 1630,
+          "received": 3090,
+          "dropSeconds": 8.0,
+          "screensChecked": true
+        },
+        {
+          "platform": "Linux x86_64",
+          "rank": 97,
+          "sent": 2643,
+          "received": 3519,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 97,
+          "sent": 2513,
+          "received": 3422,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 97,
+          "sent": 2479,
+          "received": 3379,
+          "dropSeconds": 8.0
+        }
+      ],
+      "pinsPerSquad": 3,
+      "receiptSHA256": "20826d99bfc223cba626948bcdf91c891b26e8d315da5f991ee15dcd43e8c526",
+      "preparedHost": true,
+      "teamReportAgreed": true,
+      "mode": "squad"
+    },
+    {
+      "seed": 1803,
+      "host": {
+        "platform": "Mac arm64",
+        "rank": 1,
+        "sent": 24859,
+        "received": 23097,
+        "screensChecked": true
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "rank": 1,
+          "sent": 1633,
+          "received": 2199,
+          "dropSeconds": 8.0,
+          "screensChecked": true
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 1,
+          "sent": 2151,
+          "received": 2245,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 1,
+          "sent": 2120,
+          "received": 2255,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 94,
+          "sent": 2121,
+          "received": 2228,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 94,
+          "sent": 2137,
+          "received": 2238,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 94,
+          "sent": 2157,
+          "received": 2244,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Windows x86_64",
+          "rank": 94,
+          "sent": 2219,
+          "received": 2248,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Linux x86_64",
+          "rank": 92,
+          "sent": 2206,
+          "received": 2226,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 92,
+          "sent": 2079,
+          "received": 2210,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 92,
+          "sent": 2117,
+          "received": 2217,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 92,
+          "sent": 2157,
+          "received": 2268,
+          "dropSeconds": 8.0
+        }
+      ],
+      "pinsPerSquad": 4,
+      "receiptSHA256": "7314793bbb08cb637413b3fc2286f82813cf79d89263a61b34346eb1c6835e40",
+      "preparedHost": true,
+      "teamReportAgreed": true,
+      "mode": "squad"
+    },
+    {
+      "seed": 1803,
+      "host": {
+        "platform": "Mac arm64",
+        "rank": 1,
+        "sent": 35886,
+        "received": 25188
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "rank": 1,
+          "sent": 2355,
+          "received": 3212,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 1,
+          "sent": 2379,
+          "received": 3236,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 1,
+          "sent": 2449,
+          "received": 3288,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 92,
+          "sent": 2435,
+          "received": 3272,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 92,
+          "sent": 2445,
+          "received": 3307,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 92,
+          "sent": 2411,
+          "received": 3262,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Windows x86_64",
+          "rank": 92,
+          "sent": 2535,
+          "received": 3312,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Linux x86_64",
+          "rank": 95,
+          "sent": 2554,
+          "received": 3326,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 95,
+          "sent": 1611,
+          "received": 3061,
+          "dropSeconds": 8.0,
+          "screensChecked": true
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 95,
+          "sent": 1582,
+          "received": 3054,
+          "dropSeconds": 8.0,
+          "screensChecked": true
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 95,
+          "sent": 2432,
+          "received": 3287,
+          "dropSeconds": 8.0
+        }
+      ],
+      "pinsPerSquad": 4,
+      "receiptSHA256": "b55fbb31ed1293f5685dc5460b6d1b6d8bf0289da9a96d6eb97981cbe5e1129f",
+      "preparedHost": true,
+      "teamReportAgreed": true,
+      "mode": "squad"
+    },
+    {
+      "seed": 1803,
+      "host": {
+        "platform": "Linux x86_64",
+        "rank": 1,
+        "sent": 35083,
+        "received": 22974
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "rank": 1,
+          "sent": 2054,
+          "received": 3148,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 1,
+          "sent": 2056,
+          "received": 3150,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 1,
+          "sent": 2100,
+          "received": 3188,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 93,
+          "sent": 2053,
+          "received": 3136,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 93,
+          "sent": 2083,
+          "received": 3173,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 93,
+          "sent": 2088,
+          "received": 3175,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 93,
+          "sent": 2057,
+          "received": 3131,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 92,
+          "sent": 2010,
+          "received": 3117,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 92,
+          "sent": 2030,
+          "received": 3129,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Mac arm64",
+          "rank": 92,
+          "sent": 2050,
+          "received": 3156,
+          "dropSeconds": 8.0
+        },
+        {
+          "platform": "Windows x86_64",
+          "rank": 92,
+          "sent": 2393,
+          "received": 3261,
+          "dropSeconds": 8.0
+        }
+      ],
+      "pinsPerSquad": 4,
+      "receiptSHA256": "08c0dba720395c1fa2f777fc54120c7eddcf874b9e4653d439165703885ae70d",
+      "preparedHost": true,
+      "teamReportAgreed": true,
+      "mode": "squad"
+    }
+  ]
+}

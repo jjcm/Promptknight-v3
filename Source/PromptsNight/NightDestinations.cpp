@@ -95,11 +95,6 @@ namespace NightDestinations
         return ANightIsland::NameAt(Here,Label);
     }
 
-    // Two or three contestants per district. With up to eight humans,
-    // each has a distinct starting area with two nearby bots.
-    constexpr int LaunchSites=12;
-    static_assert(NightRules::FieldSize-2*LaunchSites==NightRules::HumanSlots);
-
     static TArray<int> DrawSites(int32 Seed,int Fanout)
     {
         const int Towns=ANightIsland::Places().Num();
@@ -107,7 +102,7 @@ namespace NightDestinations
         check(Towns>=5 && Count>=Towns);
         FRandomStream Routes(Seed^0x5721799a);
         // The five leading districts retain their original order for a
-        // given seed, including two or three forts. The other seven are
+        // given seed, including two or three forts. The others are
         // sampled uniformly from the remaining districts.
         const float Expected=5.f*(Count-Towns)/Count;
         const int Forts=FMath::Min(Count-Towns,FMath::FloorToInt(Expected+Routes.FRand()));
@@ -124,24 +119,24 @@ namespace NightDestinations
         Choose(0,Towns,5-Forts);
         Choose(Towns,Count,Forts);
         for(int I=0;I<4;++I)Result.Swap(I,Routes.RandRange(I,4));
-        // An independent stream keeps the first five corridors stable.
+        // Continue the stream after the leading five are fixed. A second
+        // stream seeded by XOR with the same match ID biased seat 11.
         if(Fanout>5)
         {
-            FRandomStream More(Seed^0x3aad792c);
             Draw.RemoveAll([&](int Site){return Result.Contains(Site);});
             const int Extra=FMath::Min(Fanout-5,Draw.Num());
             for(int I=0;I<Extra;++I)
             {
-                Draw.Swap(I,More.RandRange(I,Draw.Num()-1));
+                Draw.Swap(I,Routes.RandRange(I,Draw.Num()-1));
                 Result.Add(Draw[I]);
             }
         }
         return Result;
     }
 
-    TArray<int> Flights(int32 Seed,bool Solo)
+    TArray<int> Flights(int32 Seed)
     {
-        int Fanout=Solo?Districts().Num():LaunchSites;
+        int Fanout=Districts().Num();
 #if !UE_BUILD_SHIPPING
         if(FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
             FParse::Value(FCommandLine::Get(),TEXT("NightFans="),Fanout);
@@ -176,11 +171,10 @@ namespace NightDestinations
         int Three=0;
         for(int K=0;K<Trials;++K)
         {
-            const auto Solo=Flights(K,true);
-            if(Solo.Num()!=All.Num() || Solo!=Flights(K,true))return false;
-            for(int Site=0;Site<All.Num();++Site)if(!Solo.Contains(Site))return false;
             const auto Picks=Flights(K);
-            if(Picks.Num()!=LaunchSites || Picks!=Flights(K))return false;
+            if(Picks.Num()!=All.Num() || Picks!=Flights(K))return false;
+            for(int Seat=0;Seat<NightRules::HumanSlots;++Seat)
+                ++Seats[Seat*All.Num()+Picks[Seat%Picks.Num()]];
             const auto Lead=DrawSites(K,5);
             int Count=0;
             for(int I=0;I<Picks.Num();++I)
@@ -188,7 +182,6 @@ namespace NightDestinations
                 if(!All.IsValidIndex(Picks[I]))return false;
                 ++Open[Picks[I]];
                 if(I==0)++First[Picks[I]];
-                if(I<NightRules::HumanSlots)++Seats[I*All.Num()+Picks[I]];
                 if(I<Lead.Num())
                 {
                     if(Lead[I]!=Picks[I])return false;
@@ -212,9 +205,13 @@ namespace NightDestinations
             for(int Seat=0;Seat<NightRules::HumanSlots;++Seat)
             {
                 const int Frequency=Seats[Seat*All.Num()+J];
-                if(Frequency<.75f*Target || Frequency>1.25f*Target)return false;
+                if(Frequency<.75f*Target || Frequency>1.25f*Target)
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Night flights seat %d reached %s %d times, expected about %.1f"),Seat+1,A.Name,Frequency,Target);
+                    return false;
+                }
             }
-            if(First[J]<.75f*Target || First[J]>1.25f*Target || FMath::Abs(Open[J]-float(LaunchSites)*Target)>.5f*Target)
+            if(First[J]<.75f*Target || First[J]>1.25f*Target || Open[J]!=Trials)
             {
                 UE_LOG(LogTemp,Error,TEXT("Night uneven takeoff %s, first %d, any %d"),A.Name,First[J],Open[J]);
                 return false;
@@ -223,7 +220,7 @@ namespace NightDestinations
         FString Tag=TEXT("Flights");
         FParse::Value(FCommandLine::Get(),TEXT("NightOut="),Tag);
         if(!FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/(Tag+TEXT("-flights.csv")))))return false;
-        UE_LOG(LogTemp,Display,TEXT("Night flights. %d seeds, %d districts, %d with three leading forts, %d place names, %.2f m minimum separation"),Trials,LaunchSites,Three,Names,.01*Nearest);
+        UE_LOG(LogTemp,Display,TEXT("Night flights. %d seeds, %d districts, %d with three leading forts, %d place names, %.2f m minimum separation"),Trials,All.Num(),Three,Names,.01*Nearest);
         return Nearest>=29000. && Three>=3000 && Three<=4250;
     }
 #endif

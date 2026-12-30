@@ -17,7 +17,7 @@ type peer struct {
 }
 
 func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
-	if l.server.limit(w, "relay/"+addr(r), 48, 60) {
+	if l.server.limit(w, "relay/"+addr(r), 2*fullField+16, 60) {
 		return
 	}
 	ws, e := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionDisabled})
@@ -45,7 +45,14 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 		l.Unlock()
 		return
 	}
-	self := &peer{send: make(chan []byte, 192), cancel: cancel}
+	// A host receives one stream from each guest through a single connection.
+	queueDepth, packetLimit, byteLimit := 192, 9000, 10<<20
+	if auth.Slot == 0 && len(m.seats) > 8 {
+		queueDepth = len(m.seats) * 24
+		packetLimit = max(packetLimit, 180*len(m.seats))
+		byteLimit = max(byteLimit, (192<<10)*len(m.seats))
+	}
+	self := &peer{send: make(chan []byte, queueDepth), cancel: cancel}
 	m.peers[auth.Slot] = self
 	m.seats[auth.Slot].lostAt = 0
 	l.Unlock()
@@ -99,7 +106,7 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 		}
 		count++
 		total += len(data)
-		if count > 9000 || total > 10<<20 {
+		if count > packetLimit || total > byteLimit {
 			return
 		}
 		dest := int(data[0])

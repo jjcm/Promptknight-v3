@@ -552,6 +552,8 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
     }
     if(!Check.Target.IsValid())return FTrial::Fail(TEXT("opponent gone"));
     auto& Enemy=*Check.Target.Get();
+    if(FParse::Param(Cmd,TEXT("NightHandling")))
+        return Handling(Pilot,Hero,Enemy,Frame,Scale,Capture);
     auto Hit=[&](ANightFighter& Victim,ANightFighter& Attacker,int Amount)
     {
         const FVector At=Attacker.Body->Muzzle();
@@ -668,7 +670,10 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
                 Hero.Pickup(Item.Get());
             }
             const auto& Bag=Hero.Gear[Rifle];
-            if(Bag.Tier!=3 || Bag.Loaded!=Check.StartRounds-1 || Bag.Spare!=32)return FTrial::Fail(TEXT("stacking a recovered weapon"));
+            // An Epic Sunstreak fills the six new magazine spaces from
+            // the recovered supply. The remaining six enter the reserve.
+            if(Bag.Tier!=3 || Bag.Loaded!=Check.StartRounds-1+6 || Bag.Spare!=26)
+                return FTrial::Fail(TEXT("stacking a recovered weapon"));
             Pilot.SetControlRotation(FRotator(-3.,180.,0.));
             break;
         }

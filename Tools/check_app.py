@@ -81,6 +81,13 @@ def returning_player(version):
                                 owners=3,crowns=4,first=1762736632,last=1764623112)
         fixture['results']=[dict(id=os.urandom(16).hex(),skin=skin,place=place,players=100,tags=tags,
                                  kept=place==1,left=False) for skin,place,tags in [('sumi',1,3),('dash',49,1)]]
+        # Through 0.7.9 multiplayer rounds had 32 fighters. Solo had 100.
+        # Later versions store an explicit flag even when both fields are 100.
+        if tuple(map(int,version.split('.'))) < (0,8,0):
+            fixture['results'][0]['players']=32
+        else:
+            for row in fixture['results']:
+                row['multiplayer']=row['place']==1
         return fixture
     raise ValueError(f'No fresh {version} test locker in {archive}')
 
@@ -148,8 +155,11 @@ def check(app,upgrade=None):
                     if seeded:
                         for key in ('identity','alias','selected','games','wins','tags','ticket','atStake',
                                     'sensitivity','audio','music','shake','invert','followSlope','help','host',
-                                    'joined','pending','request','results'):
+                                    'joined','pending','request'):
                             assert profile_data[key]==seeded[key],('Unexpected locker change',key)
+                        expected_results=[dict(row,multiplayer=row.get('multiplayer',row['players']!=100))
+                                          for row in seeded['results']]
+                        assert profile_data['results']==expected_results,'Unexpected locker history change'
                         prior={row['skin']:row for row in seeded['skins']}
                         assert len(prior)==len(seeded['skins']) and set(prior)<=set(expected)
                         unchanged=[row for row in profile_data['skins'] if row['skin'] in prior]

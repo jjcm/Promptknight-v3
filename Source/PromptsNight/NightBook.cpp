@@ -330,12 +330,13 @@ void UNightBook::Blend(const FString& Key,const FString& Name)
     Skins.Add({Key,Clean(Name,32),TEXT("From the Blender"),ENightRight::Blended,0});
     Write();
 }
-bool UNightBook::Reserve(const FString& Match,const FString& Key,int Players)
+bool UNightBook::Reserve(const FString& Match,const FString& Key,int Players,bool Multiplayer)
 {
     if(!UWardrobe::IsKey(Match) || Committed() || Key!=Selected)return false;
     const auto* S=Find(Key);
     if(!S || !CanWear(Key) || Results.ContainsByPredicate([&](const auto& R){return R.Match==Match;}))return false;
     Ticket=Match;
+    TicketMultiplayer=Multiplayer;
     AtStake=Key;
     Joined=FMath::Clamp(Players,2,100);
     return Write();
@@ -384,7 +385,7 @@ bool UNightBook::Finish(int Rank,int Players,int Kills,bool Abandoned)
     else if(!S->Kept())S->Right=ENightRight::Blended;
     ++Games;
     Tags+=Kills;
-    Results.Insert(FNightResult{Ticket,AtStake,Rank,Players,Kills,S->Kept(),Abandoned},0);
+    Results.Insert(FNightResult{Ticket,AtStake,Rank,Players,Kills,S->Kept(),Abandoned,TicketMultiplayer},0);
     if(Results.Num()>64)Results.SetNum(64);
     Ticket.Empty();AtStake.Empty();
     Joined=0;
@@ -408,6 +409,7 @@ bool UNightBook::Write()
     Root->SetStringField(TEXT("assigned"),Assignment);
     Root->SetStringField(TEXT("rematch"),Rematch);
     Root->SetStringField(TEXT("ticket"),Ticket);
+    Root->SetBoolField(TEXT("ticketMultiplayer"),Committed() && TicketMultiplayer);
     Root->SetStringField(TEXT("atStake"),AtStake);
     Root->SetStringField(TEXT("host"),LastHost);
     Root->SetStringField(TEXT("pending"),Pending);
@@ -450,6 +452,7 @@ bool UNightBook::Write()
         Row->SetNumberField(TEXT("tags"),R.Eliminations);
         Row->SetBoolField(TEXT("kept"),R.Kept);
         Row->SetBoolField(TEXT("left"),R.Abandoned);
+        Row->SetBoolField(TEXT("multiplayer"),R.Multiplayer);
         Previous.Add(MakeShared<FJsonValueObject>(Row));
     }
     Root->SetArrayField(TEXT("skins"),Items);
@@ -489,6 +492,8 @@ bool UNightBook::Read()
     Ticket=Field(Root,TEXT("ticket"));
     AtStake=Field(Root,TEXT("atStake"));
     Joined=Count(Root,TEXT("joined"),100);
+    // Legacy saves used 100 exclusively for solo. Never infer the mode of a new ticket by its size.
+    if(!Root->TryGetBoolField(TEXT("ticketMultiplayer"),TicketMultiplayer))TicketMultiplayer=Joined!=100;
     Pending=Field(Root,TEXT("pending"));
     if(!IsTrialKey(Pending) || UWardrobe::IsHouse(Pending))Pending.Empty();
     PendingText=Field(Root,TEXT("request"),240);
@@ -542,6 +547,7 @@ bool UNightBook::Read()
         R.Eliminations=Count(Row,TEXT("tags"),99);
         Row->TryGetBoolField(TEXT("kept"),R.Kept);
         Row->TryGetBoolField(TEXT("left"),R.Abandoned);
+        if(!Row->TryGetBoolField(TEXT("multiplayer"),R.Multiplayer))R.Multiplayer=R.Field!=100;
         Results.Add(R);
     }
     // Older local lockers have up to 64 result rows but no per-skin totals.
@@ -626,11 +632,11 @@ bool UNightBook::Test()
         const FString Parked=Assignment;
         if(Reserve(TEXT("match3"),Key,12) || !Reserve(TEXT("match4"),Key,12))return false;
         if(!Resolve(TEXT("match4"),5,12,1) || !Find(Key)->Kept() || Wins()!=2 || Assignment!=Parked)return false;
-        if(!Draw() || Selected!=Parked || !Reserve(TEXT("match5"),Parked,12))return false;
+        if(!Draw() || Selected!=Parked || !Reserve(TEXT("match5"),Parked,100,true))return false;
         StartFresh();
         if(!Read() || !Committed() || !Forfeit() || Forfeit() || Committed())return false;
         if(CanWear(Parked) || !Pool().Contains(Parked) || !Find(Initial)->Kept())return false;
-        if(Results.Num()!=5 || !Results[0].Abandoned || Results[1].Place!=5 || Tags!=11)return false;
+        if(Results.Num()!=5 || !Results[0].Abandoned || !Results[0].Multiplayer || Results[1].Multiplayer || Results[1].Place!=5 || Tags!=11)return false;
         for(int Index=0;Index<72;Index++)
         {
             const FString Pick=Assignment;

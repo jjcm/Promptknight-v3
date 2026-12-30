@@ -10,12 +10,28 @@ Each model has a distinct close report. The mix blends into an outdoor tail from
 
 ## Timing a fight
 
-* Follow the gap in the reticle. A volley opens the cone and the sight recovers when you stop firing. Aiming, movement and the selected model affect how far it opens.
+* Aim with the centre dot. The inner tips of the four marks follow the spread through the current lens. A small gap keeps the dot clear on precise shots. Very wide cones stop at the edge of the reticle. The outer tips kick on firing.
+* On a semi-auto, watch the marks refill between shots. In a sniper scope, look for the short sweep below the dot. Press up to 75 ms before the cycle ends and hold to fire once when ready. Release to cancel. A reload or a weapon change clears the early press.
+* The opening kick goes straight up. Learn the sideways movement of a longer burst, or release and let the sight settle. Pull back to catch a kick at any point. An upgraded optic keeps the same fine mouse movement on screen at full aim. **Camera kick** adds a little roll around the aiming dot. Turning it off keeps the weapon's recoil.
 * A scoped opponent can give away a sightline with a glint. Break contact behind a building or rock. At range you may hear a bullet pass before its muzzle report reaches you.
 * At short range, a fast slide can knock one standing opponent sideways once per slide. Line up the approach and close the distance. The shove costs no HP. A wall, a teammate or a slow scrape will stop it from triggering.
 * Watch the shield ripple toward the impact and break into shards on the last point. The impact shader follows the body. Gun mechanisms, magazine travel and ejected cases use the existing firing and reload cues. These effects require no additional character films.
 
 [Listen for distance, cover and surface changes](Sound.md).
+
+### Timing in the development build
+
+In 0.7.9 an idle gun could fire its second shot after 55% of its normal interval. The first pair now uses the same interval as the rest of the magazine. The host carries forward the fraction of a frame between a scheduled shot and the next tick. A long pause gives no credit. The damage, spread, ammunition, flight and upgrade tables are unchanged.
+
+| Common weapon | Earliest second shot in 0.7.9 | Now | Recoil 95% recovered in 0.7.9 | Now |
+| --- | ---: | ---: | ---: | ---: |
+| Saltpop | 112 ms | 203 ms | 306 ms | 240 ms |
+| Needle | 34 ms | 61 ms | 264 ms | 221 ms |
+| Sunstreak | 69 ms | 125 ms | 300 ms | 250 ms |
+| Breaker | 270 ms | 490 ms | 381 ms | 338 ms |
+| Nightglass | 658 ms | 1,197 ms | 420 ms | 338 ms |
+
+The first pair assumes a loaded, rested gun and ignores tick rounding. Recovery is the first millisecond after the peak when the [recoil spring](../Source/PromptsNight/NightHandling.h) has fallen to 5% of that peak, with no further shots or mouse input. A Breaker still gets its 16% shorter cycle at Epic. Monolith has to reload after every shot.
 
 ## Weapon finishes and upgrades
 
@@ -40,6 +56,8 @@ The extended magazines add 4 rounds to Saltpop, 2 to Gavel and 6 to Kestrel. Mak
 ## Reading hits and collecting gear
 
 When a shield absorbs damage, a blue honeycomb flashes over the character. A shield that reaches zero shatters. The attacker sees **Shield break** below the crosshair. A hit that crosses the shield boundary shows the blocked amount in blue and the health loss separately. Rapid hits add up per opponent. Red droplets mark lost health. One hit can cause both responses. Storm damage bypasses shields. A brief trail in each meter shows how much the hit took.
+
+Each confirmed hit draws four diagonal marks that snap inward. A separate cap on each arm means only the shield took damage. A gold star beside the number marks a critical hit, even through a shield. Listen for a higher tick on shield hits and a lower one on health hits. A knockdown and an elimination have distinct pitches.
 
 In a squad, the first lethal hit can [down a player](Play.md#rescue-and-results) while a teammate remains standing. A full elimination sends a gold line across the skin. The last pose breaks into spinning pieces and flashes out. The shape comes from the equipped model, including ears, wings, plates and tentacles. The player stops blocking shots immediately. [Step through five eliminations](../Proof/Combat.html#shatter) or open **Motion Lab → Acts → Elimination** to inspect a different skin.
 
@@ -98,6 +116,19 @@ For either row, let **m** be the reference damage. Let **r** be the distance fro
 The denominator of the area ratio is at least 1 cm². If a very small body and a large head would make a head hit worth less than 105% of a body hit, share the difference between the two. Set the body scale to the mean of the raw body scale and the raw critical scale divided by 1.05. Set the critical scale to 1.05 times the new body scale. This preserves a reward for precision without letting an extreme silhouette dictate unlimited damage.
 
 ## Verification
+
+The [handling check](../Source/PromptsNight/NightHandlingChecks.cpp) exercises the timing, lens and recoil calculations for 75 model and tier combinations at eight rates from 24 to 240 Hz. It then plays a fixed-step duel using the normal trigger and projectile paths. Sol fires Saltpop, holds a slightly early second press, cancels another press and switches to a Rare Sunstreak. The check verifies the view direction with camera kick enabled, magazine counts, three-shot burst, shield transition and 175 total damage. Use a fresh tag after building the editor. The frames go into `Saved/Shots/<tag>`.
+
+```sh
+tag=handling1
+bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightCombatVisit \
+    -NightHandling -NightScopeInput -NightFly -ShowHud -NightSkin=sol -NightRival=sumi -NightSeed=1324 \
+    -NightOut="$tag" -NightCache="$tag" -NightLimit=130 -NightHz=60 -NoVSync \
+    >"Saved/$tag.log" 2>&1
+grep -E 'Handling duel passed|Scope input passed' "Saved/$tag.log"
+```
+
+With `-NightScopeInput`, the test continues through two Nightglass shots. It compares projected mouse movement at Epic and Legendary at sensitivities 0.15, 1 and 4, reverses the pitch with inverted input and checks the sightline with camera kick on and off. Use `-NightHz=30` to repeat the same sequence at 30 Hz.
 
 The [solo audit](../Proof/Combat/Solo.json) compares equipped guns, rarity, loaded rounds, reserves and unused Nectar to the actors spawned by every elimination. It checks all 99 placements and detects double collection or an item taken in flight. This test accelerates the storm. The [multiplayer check](../Proof/Combat/Network.json) uses two local Unreal processes, a rendered guest, 55 ms of added lag per direction, 15 ms variation and 2% packet loss. It includes two damage events in the same replication frame. See the guest's [shield hit](../Proof/Combat/GuestShield.png), [elimination](../Proof/Combat/GuestBurst.png) and [pickup](../Proof/Combat/Recovered.png).
 

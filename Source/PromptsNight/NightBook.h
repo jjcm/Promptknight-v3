@@ -22,7 +22,7 @@ struct FNightResult
 {
     FString Match, Skin;
     int Place=0, Field=0, Eliminations=0;
-    bool Kept=false, Abandoned=false;
+    bool Kept=false, Abandoned=false, Multiplayer=false;
 };
 
 /** Saved on this device. An unfinished round is settled once, on reconnect
@@ -46,7 +46,7 @@ public:
     const FString& Assigned() const {return Assignment;}
     bool Publish(const FString& Key,const FString& Title,const FString& Prompt);
     void Blend(const FString& Key,const FString& Title);
-    bool Reserve(const FString& Match,const FString& Key,int Players);
+    bool Reserve(const FString& Match,const FString& Key,int Players,bool Multiplayer=false);
     bool Resolve(const FString& Match,int Rank,int Field,int Kills,const FString& Returned=FString());
     FString Opponent() const;
     FString Rematch,Counterpart;
@@ -84,5 +84,6 @@ private:
     void FreeDraw();
     FString TestPath;
     int Joined=0;
+    bool TicketMultiplayer=false;
     bool Finish(int Rank,int Players,int Kills,bool Abandoned);
 };

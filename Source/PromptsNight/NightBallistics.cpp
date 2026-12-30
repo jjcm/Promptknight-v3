@@ -263,6 +263,7 @@ void ANightFighter::Fire()
     if(!HasAuthority() || !ReadyToFire())return;
     auto* Server=GetWorld()->GetAuthGameMode<ANightMode>();
     if(!Server || !Server->Match)return;
+    BufferedPress=false;
     if(!Server->Rounds)Server->Rounds=MakeShared<FNightBallistics>();
     auto& Burst=Server->Rounds->Active.AddDefaulted_GetRef();
     Burst.Shooter=this;
@@ -276,9 +277,13 @@ void ANightFighter::Fire()
     const auto& G=Burst.Weapon;
     --Gear[Gun].Loaded;
     ++Performance.Shots;
-    float T=Now();
+    const float T=Now();
+    const float Dt=GetWorld()->GetDeltaSeconds();
+    // The deadline can also come from drawing a different gun or a swing.
+    // Only a recent firing cycle can contribute a fractional frame.
+    const float Due=T-LastShot<=G.Interval+Dt+.00015f?NextShot:0.f;
+    NextShot=NightHandling::NextDeadline(T,Due,G.Interval,Dt);
     LastShot=T;
-    NextShot=FMath::Max(T-G.Interval*.45f,NextShot)+G.Interval;
     const FRotator Look=Sight();
     const FVector Anchor=AimOrigin();
     const FVector Camera=Bot?Anchor:CameraPoint(Look,LocalZoom);
@@ -311,7 +316,7 @@ void ANightFighter::BroadcastLaunch_Implementation(int32 Kind,uint8 Tier,uint8 V
     if(GetNetMode()==NM_DedicatedServer)return;
     LastMuzzle=Start;
     GetWorld()->GetSubsystem<UNightSound>()->Shot(this,Kind,Variant,Start,Start,ENightStrike::Air,Entropy,LaunchAxis);
-    if(auto* Local=Cast<ANightPilot>(GetWorld()->GetFirstPlayerController()))Local->ReportShot(this);
+    if(auto* Local=Cast<ANightPilot>(GetWorld()->GetFirstPlayerController()))Local->ReportShot(this,Kind,Variant);
     if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())
         FX->Launch(Kind,Tier,Variant,Start,LaunchAxis,Entropy);
 }

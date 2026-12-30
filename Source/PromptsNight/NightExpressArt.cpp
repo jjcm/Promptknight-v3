@@ -1048,4 +1048,6 @@ void Pylon(Reef::FReefMesh& M,double Height)
     Block(M,V(-26,-235,Top-40.),V(26,235,Top-12.),3.,Cream);
     Block(M,V(-70,-235,Top-12.),V(70,235,Top),2.5,Ivory);
 }
+
+#include "NightExpressFrost.inl"
 }

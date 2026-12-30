@@ -12,7 +12,7 @@ namespace NightBots
     {
         // A solo drop (including an ungrouped online match) has no allied
         // bot pairs. In mixed lobbies, never exceed the largest human party.
-        if(!Host.Online || Host.Match->Practice || Host.Match->Field==NightRules::SoloSize)return 1;
+        if(!Host.Online || Host.Match->Practice)return 1;
         int Largest=1;
         for(const FNightSeat& Member:Host.Match->Roster)
         {

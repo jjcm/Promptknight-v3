@@ -98,7 +98,7 @@ ssh -o BatchMode=yes sabin 'cd demoBuild/prompts-night && readlink forge'
 
 The studio uses a versioned worker under `~/demoBuild/prompts-night`. The `forge` link selects the revision for new requests. Jobs live under `jobs/<id>/`. Follow `state.json` for progress, `work.log` for the stage history and `film.log` and `solve.log` for motion diagnostics. Recorded takes and fit results remain on Sabin. The player receives a compact preview during production and the playable files at completion.
 
-The [queue retention policy](Online.md) keeps three successful source sets on Sabin across free and rapid. A settled job marked `.trimmed.json` has already released its source files. Its final package, portrait and verification records remain available. Only rerun a fit while the original source files still exist.
+The [queue retention policy](Online.md) keeps the sources for three successes and three failures on Sabin across free and rapid. A new failure displaces only an older failure. Active jobs remain protected. A settled job marked `.trimmed.json` has already released its source files. Its final package, portrait and verification records remain available. Only rerun a fit while the original source files still exist.
 
 ### Rechecking a rejected fit
 

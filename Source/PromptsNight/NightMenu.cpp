@@ -139,7 +139,7 @@ void FUI::Draw()
             Rect(L,Y0,120-L,Y1-Y0,Hue(0x080d27,.79));
             Fade(120,Y0,726,Y1-Y0,Hue(0x080d27,.79),Hue(0x131535,0),true);
         }
-        if(P.Stage && P.Stage->Changing && (P.Screen==ENightScreen::Play || P.Screen==ENightScreen::Locker))
+        if(P.Stage && P.Stage->Changing && (P.Screen==ENightScreen::Play || P.Screen==ENightScreen::Locker || P.Screen==ENightScreen::Profile))
         {
             const double X=P.Screen==ENightScreen::Play?1075.:1137.;
             Fade(585,Y0,180,Y1-Y0,Tint(Night,0),Tint(Night,.67),true);
@@ -151,6 +151,7 @@ void FUI::Draw()
         {
         case ENightScreen::Play: Lobby();break;
         case ENightScreen::Locker: Collection();break;
+        case ENightScreen::Profile: Profile();break;
         case ENightScreen::Studio:
             if(!P.CanUseMotionLab())break;
             if(P.Stage && P.Stage->Changing)
@@ -231,10 +232,11 @@ void FUI::Top()
     const double W=FMath::Min(Guest?218.:245.,Measure(Book.SafeName(),22).X+70);
     const double TabEnd=X;
     X=1428-W;
-    Tap(TEXT("rename"),X,Y-23,W,46);
-    Box(X,Y-23,W,46,Hot(TEXT("rename"))?Tint(Paper,.19):Tint(Night,.63),14);
-    Sign(Player,X+26,Y,24,Lime);
-    Text(Book.SafeName(),X+51,Y,22,Paper,Bold,Left,W-64);
+    const bool Mine=P.Screen==ENightScreen::Profile;
+    Tap(TEXT("profile"),X,Y-23,W,46);
+    Box(X,Y-23,W,46,Mine?Paper:Hot(TEXT("profile"))?Tint(Paper,.19):Tint(Night,.63),14);
+    Sign(Player,X+26,Y,24,Mine?Night:Lime);
+    Text(Book.SafeName(),X+51,Y,22,Mine?Night:Paper,Bold,Left,W-64);
     if(Guest)
     {
         X-=130.;
@@ -351,12 +353,10 @@ void FUI::Lobby()
     MatchCount(86,Start,true);
     const bool Locked=P.Service && P.Service->Locked();
     Button(TEXT("ready"),Locked?TEXT("RETURN TO PARTY"):Synchronized?TEXT("PLAY SOLO"):TEXT("SYNCING LOCKER"),86,Start+31,480,86,true,Arrow,Locked || Synchronized);
-    Button(TEXT("lan"),TEXT("Multiplayer"),86,Start+138,230,56,false,Network);
-    Button(TEXT("locker"),TEXT("Locker"),338,Start+138,228,56,false,Crown,!Locked);
     if(Has && P.GetNetMode()==NM_Standalone)
     {
-        Button(TEXT("practice"),TEXT("Island practice"),86,Start+212,230,52,false,Pin,!Locked && Synchronized);
-        Text(TEXT("No stakes"),348,Start+238,20,Sea,Bold,Left,219,1);
+        Button(TEXT("practice"),TEXT("Island practice"),86,Start+138,230,52,false,Pin,!Locked && Synchronized);
+        Text(TEXT("No stakes"),348,Start+164,20,Sea,Bold,Left,219,1);
     }
     PartyNames();
     Tap(TEXT("rotate"),638,132,889,540);
@@ -368,11 +368,6 @@ void FUI::Lobby()
         Cut(CX-.5*Width,Y-32,Width,60,Hue(0x12183b,.95),12,8);
         Crests::Medal(*this,Current->Trim(),CX-Width*.5+30,Y-2,.95);
         Text(Title,CX+(Current->Kept()?11:0),Y-4,49,Paper,Tall,Center,Width-58);
-        if(Multiple && !Locked)
-        {
-            Small(TEXT("prev"),Prev,CX-.5*Width-46,Y,49);
-            Small(TEXT("next"),Next,CX+.5*Width+46,Y,49);
-        }
         FString StateName=P.Status().ToUpper();
         if(Earned)StateName+=FString::Printf(TEXT("   /   %d WIN%s"),Current->Victories,Current->Victories==1?TEXT(""):TEXT("S"));
         double StatusW=Measure(StateName,16,Bold).X+26;
@@ -396,7 +391,14 @@ void FUI::Lobby()
     const int Slots=Count+(Trial?1:0);
     const double Step=FMath::Min(94.,(2.*(R-CX-124.)-DrawWidth)/FMath::Max(1,Slots));
     const double Span=Slots?Slots*Step:Has?394.:0.;
-    const double StartX=CX-.5*(Span+DrawWidth);
+    // Reserve both targets even while related art loads. Neither the title
+    // width nor which part of a long collection is visible moves them.
+    const double StartX=FMath::Min(CX-.5*(Span+DrawWidth),R-188.-Span-DrawWidth);
+    if(Multiple && Editable)
+    {
+        Small(TEXT("prev"),Prev,StartX-43.,Y+36.5,52);
+        Small(TEXT("next"),Next,StartX+Span+DrawWidth+43.,Y+36.5,52);
+    }
     for(int I=0;I<Count;++I)
     {
         const auto& K=ListKeys[I+StartIndex];

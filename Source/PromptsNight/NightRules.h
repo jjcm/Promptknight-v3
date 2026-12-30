@@ -12,7 +12,7 @@ class ANightFighter;
 UENUM()
 enum class ENightPhase : uint8 { Lobby, Room, Countdown, Drop, Battle, Results };
 
-enum class ENightScreen : uint8 { Play, Locker, Studio, Network, Room, Field, Result };
+enum class ENightScreen : uint8 { Play, Locker, Studio, Network, Room, Field, Result, Profile };
 enum class ENightPopup : uint8 { None, Options, Video, Pause, Depart, Name, Help, Prompt, Choose, Production, Catalog };
 enum class ENightEdit : uint8 { None, Prompt, Address, Name, Friend };
 
@@ -138,7 +138,7 @@ struct FNightGun
 
 namespace NightRules
 {
-    constexpr int SoloSize=100, FieldSize=32, HumanSlots=8, Port=7777;
+    constexpr int FieldSize=100, SoloSize=FieldSize, HumanSlots=FieldSize, PartySize=4, Port=7777;
     constexpr float BoardingSeconds(bool Practice){return Practice?2.15f:8.f;}
     constexpr float Arena=167500.f, MapWidth=384000.f, DropHeight=18300.f;
     // Same world radius for the full chart, the initial tide and drowning.

@@ -300,6 +300,7 @@ void ANightPilot::Exercise(float Dt)
         }
         return;
     }
+    #include "NightProfileChecks.inl"
     if(Scenario==TEXT("legacy") && Book->Temporary && GetNetMode()==NM_Standalone && Service &&
        !FParse::Value(FCommandLine::Get(),TEXT("NightSession="),DepartAt))
     {
@@ -753,7 +754,7 @@ void ANightPilot::Exercise(float Dt)
                 }
             }
             Match->Alive=Position=1;
-            Match->Field=FieldSize=GetNetMode()==NM_Standalone?NightRules::SoloSize:NightRules::FieldSize;
+            Match->Field=FieldSize=NightRules::FieldSize;
             Match->Island->Show(true);
             Eliminations=3;
             Stage->Show(false);

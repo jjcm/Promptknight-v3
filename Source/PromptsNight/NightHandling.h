@@ -3,11 +3,35 @@
 #include "CoreMinimal.h"
 #include "NightRules.h"
 
+namespace NightHandling
+{
+    constexpr float PressWindow=.075f;
+
+    inline float NextDeadline(float Now,float Due,float Interval,float Dt)
+    {
+        // A shot due between ticks keeps the fractional frame. Never bank
+        // the time a gun spent idle, or catch up a volley after a hitch.
+        const float Late=Now-Due;
+        const float Limit=FMath::Min3(Dt+.00015f,.05f,Interval*.75f);
+        return (Due>0.f && Late>=0.f && Late<=Limit?Due:Now)+Interval;
+    }
+
+    inline double OpticGain(const FNightGun& Base,const FNightGun& Equipped,double Fov)
+    {
+        // Keep the same screen travel per mouse count when a part adds
+        // magnification. Follow the actual lens through the zoom transition.
+        if(!Equipped.Optic || Fov>=Base.Lens || Fov<=1.)return 1.;
+        return FMath::Tan(FMath::Max(double(Equipped.Lens),Fov)*PI/360.)/
+               FMath::Tan(Base.Lens*PI/360.);
+    }
+}
+
 // Capsule aim stays authoritative. This is the displacement of the local
 // controls from the player's intended aim, in degrees (yaw, pitch).
 struct FNightRecoil
 {
     FVector2D Offset=FVector2D::ZeroVector,Velocity=FVector2D::ZeroVector;
+    FVector2D Pending=FVector2D::ZeroVector;
     float Last=-10.f;
     int Cycle=0,Model=-1;
     double Frequency=19.;
@@ -15,34 +39,44 @@ struct FNightRecoil
     void Impulse(int Gun,int Variant,float Power,float Time)
     {
         const int Next=Gun*NightRules::Variants+Variant;
-        if(Model!=Next || Time<Last || Time-Last>.36f)Cycle=0;
+        if(Model!=Next || Time<Last || Time-Last>.36f || !NightRules::Gun(Gun,Variant).Repeating)Cycle=0;
         Model=Next;
         Last=Time;
-        static constexpr double Response[]={18.8,21.8,19.2,15.1,13.7};
-        Frequency=Response[FMath::Clamp(Gun,0,4)];
-        // Repeating drift can be learned and counter-steered. Keep the first
-        // shot almost vertical. An impulse of e*w peaks at one degree.
-        static constexpr double Walk[]={.037,.16,.24,.32,.09,-.14,-.31,-.25,-.11,.07};
+        // Frequency sets time to peak (1/w), independently of amplitude.
+        // Faster actions settle sooner, heavier loads keep their longer shove.
+        static constexpr double Response[NightRules::Ammo][NightRules::Variants]={
+            {24.,20.,23.},{25.,26.,23.},{23.,21.,22.},{18.,17.,20.},{17.,16.,19.}
+        };
+        Frequency=Response[FMath::Clamp(Gun,0,NightRules::Ammo-1)][FMath::Clamp(Variant,0,NightRules::Variants-1)];
+        // The opening shot is vertical. Sustained fire walks to one side
+        // and back on a repeatable path. An impulse of e*w peaks at one degree.
+        static constexpr double Walk[]={0.,.16,.24,.32,.09,-.14,-.31,-.25,-.11,.07};
         const double Side=Walk[Cycle%UE_ARRAY_COUNT(Walk)]*(Variant==1?-1.:1.);
         const double Arc=FMath::Min(Cycle,4)*.029+.51;
-        Velocity+=FVector2D(Side*.76,Arc)*Power*2.718281828*Frequency;
+        Pending+=FVector2D(Side*.76,Arc)*Power*2.718281828*Frequency;
         Cycle=(Cycle+1)%UE_ARRAY_COUNT(Walk);
+    }
+    void Absorb(int Axis,double Correction)
+    {
+        double& X=Offset[Axis];
+        if(X*Correction>=0.)return;
+        // Remove the same fraction of position and speed, even before the
+        // peak. Catching a rising kick must not make the sight spring back up.
+        const double Left=FMath::Max(0.,1.-FMath::Abs(Correction/X));
+        X*=Left;
+        Velocity[Axis]*=Left;
     }
     FVector2D Advance(double Dt,FVector2D Hand)
     {
         // Only return the uncorrected part of a kick. Don't fight a player
         // pulling down on the mouse. Integrate a critically damped spring
         // exactly, including frames longer than the time to peak.
-        for(int Axis=0;Axis<2;++Axis)
-        {
-            double& X=Offset[Axis];
-            if(X*Hand[Axis]<0.)
-            {
-                const double Catch=FMath::Min(1.,FMath::Abs(Hand[Axis]/X));
-                if(Velocity[Axis]*X<0.)Velocity[Axis]*=1.-Catch;
-                X*=1.-Catch;
-            }
-        }
+        Absorb(0,Hand.X);
+        Absorb(1,Hand.Y);
+        // Correct only motion already seen. A counter to the last shot
+        // cannot erase a fresh impulse delivered on this same frame.
+        Velocity+=Pending;
+        Pending=FVector2D::ZeroVector;
         const double Fade=FMath::Exp(-Frequency*Dt);
         const FVector2D Old=Offset;
         const FVector2D Slope=Velocity+Offset*Frequency;
@@ -51,6 +85,16 @@ struct FNightRecoil
         if(Offset.IsNearlyZero(.00002) && Velocity.IsNearlyZero(.0004))
             Offset=Velocity=FVector2D::ZeroVector;
         return Hand+Offset-Old;
+    }
+    void Turn(FRotator& Look,double Dt,FVector2D Hand,double Low,double High)
+    {
+        const FVector2D Motion=Advance(Dt,Hand);
+        Look.Yaw+=Motion.X;
+        const double Wanted=FRotator::NormalizeAxis(Look.Pitch)+Motion.Y;
+        Look.Pitch=FMath::Clamp(Wanted,Low,High);
+        // At a pitch limit only the part of a kick that actually moved the
+        // aim can return. Otherwise every shot ratchets the view down.
+        Absorb(1,Look.Pitch-Wanted);
     }
 };
 

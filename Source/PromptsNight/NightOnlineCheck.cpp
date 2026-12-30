@@ -54,7 +54,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         FParse::Value(Cmd,TEXT("NightSkin="),Skin);
         FParse::Value(Cmd,TEXT("NightCrew="),Count);
         FParse::Value(Cmd,TEXT("NightParty="),Members);
-        if(!UWardrobe::IsKey(Out) || (TestMatch && (!NightRemote::Hex(Pool,32) || Count<1 || Count>8 || Members<1 || Members>4)))
+        if(!UWardrobe::IsKey(Out) || (TestMatch && (!NightRemote::Hex(Pool,32) || Count<1 || Count>NightRules::HumanSlots || Members<1 || Members>NightRules::PartySize)))
         {Fail(TEXT("invalid rehearsal configuration"));return true;}
     }
     auto Shot=[&](const TCHAR* Tag)
@@ -242,7 +242,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         if(Step==7 && Time-Since>.6)
         {
             double Radius=(FVector2D(F->GetActorLocation())-P.Mark).Size();
-            if(!P.Book->Committed() || Radius>1300. || State->Field!=32)
+            if(!P.Book->Committed() || Radius>1300. || State->Field!=NightRules::FieldSize)
             {Fail(TEXT("departure from assigned position"));return true;}
             P.AimOffset.X=.1;
             P.SetControlRotation(FRotator(0.,Net.Slot==0?90.:-90.,0.));
@@ -282,7 +282,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         if(!Mode || Mode->Pilots.Num()!=Count){Fail(TEXT("incomplete authority roster"));return true;}
         if(!Verified)
         {
-            if(Step<12 || Mode->Fighters.Num()!=32){Fail(TEXT("skipped deployment"));return true;}
+            if(Step<12 || Mode->Fighters.Num()!=NightRules::FieldSize){Fail(TEXT("skipped deployment"));return true;}
             for(ANightFighter* Other:Mode->Fighters)if(Other!=F && Other->Alive() && State->Squad(F->User,Other->User))
             {
                 const int Before=Other->Shield+Other->Health;

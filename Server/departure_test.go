@@ -117,7 +117,7 @@ func TestRetiringHostKeepsGuests(t *testing.T) {
 			if room.closed == 0 || len(a.lobby.current) != 0 {
 				t.Fatal("empty match still running")
 			}
-			if len(a.lobby.scoring(host, room.id)) != 3 {
+			if roster, _ := a.lobby.scoring(host, room.id); len(roster) != 3 {
 				t.Fatal("lost outstanding results")
 			}
 			a.step.Add(241)

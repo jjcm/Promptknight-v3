@@ -18,6 +18,8 @@ When the service offers a former trial as an opponent, the match reserves its id
 
 ## Multiplayer compatibility
 
+Version 0.8.0 uses `wire=7` for **100 seats** in a match and up to **four people** per party. The matchmaker admits whole parties. Every unclaimed seat becomes a bot at launch. A closed party remains on the same team. A full human match therefore needs no bots. Existing versions retain their original field sizes in separate matchmaking pools. Load and network capacity still depend on the listen host, the relay and each client's connection.
+
 Version 0.7.9 uses `wire=6` for weapon upgrades and updated terrain collision. Versions 0.7.7 and 0.7.8 use `wire=5` for timed revives and recovery tokens. Versions 0.7.0 through 0.7.6 use `wire=4` for island events, new vehicles and skin history. The 0.6 client uses `wire=3` for the new car controls and projectile messages. Mac and Linux players on 0.5.0 and 0.5.1 share the earlier `wire=2` queue. All pools use the same accounts, friends and lockers. Matchmaking separates them in public and private queues. If your party has both versions, update everyone before queuing. An incompatible group gets an upgrade notice and keeps its draws.
 
 The Motion Lab tab and shortcut are available in local development builds. The production service grants access to a single configured account in the authenticated game profile. Set `PK_MOTION_LAB_ACCOUNT` to its stable ID in the private deployment settings. Omitting it disables public client access. This has no effect on Skin Studio, the free queue or rapid orders.
@@ -108,7 +110,7 @@ The server accepts a prompt and an optional JPEG, PNG or WebP reference. It norm
 
 The worker checks for 25 GiB free before it claims a new request. A studio below that limit leaves the queue in order and checks local space every 15 seconds. It still renews existing leases, honors cancellations and delivers finished files. A job waiting for storage resumes on its pinned release when the reserve is back.
 
-Free and rapid share one [local retention policy](../Server/worker/retention.py). Sabin keeps the full working files for the **last three successfully generated skins** in generation order. When the service confirms delivery, the worker keeps the playable package, portrait, preview and small records for every older skin. It removes the source films, drawings, meshes, tracked poses and per-skin training files. Failed and canceled jobs release their partial work after confirmation and never displace a successful skin. Uploaded references are removed on settlement even for the newest three.
+Free and rapid share one [local retention policy](../Server/worker/retention.py). Sabin keeps the **last three successful skins and last three failed attempts** in separate histories ordered by generation time. Each history spans both queues. A failure keeps whatever the generator produced, including any films, drawings, meshes, tracked poses and per-skin training files. A fourth failure retires the oldest failure. A successful delivery only displaces an older success. Active jobs stay protected. Canceled jobs release their partial work on confirmation. The worker removes uploaded references at settlement for every outcome and keeps playable packages, portraits, previews and small records when retiring sources.
 
 A restart retries unfinished cleanup. Both queues check their outstanding claims and take the same job locks as the renderer. Cleanup verifies each completed package and portrait before and after removal. It only removes a separate sculpt when both copies of its build record agree. Delivery to the locker, ownership, the shared model library and published downloads are unaffected. A retained playable file can be downloaded again, but rebuilding a trimmed skin from its original takes is no longer possible.
 
@@ -141,6 +143,7 @@ A successful sandbox checkout through the studio can still trigger paid fal work
 
 | Scenario | Verified behavior |
 | --- | --- |
+| [Five 0.8.0 matches](../Proof/Validation/Online/Relay080.json) | Four, six and twelve Unreal clients joined matches with 100 total fighters. The Mac, Linux and Windows builds each hosted. All 41 guests received eight seconds to choose a drop. |
 | [Twelve 0.7.9 parties](../Proof/Validation/Online/Relay079.json) | Mac, Linux and Windows each hosted a four-player squad and a recovery drill. Every guest saw eight seconds on the map. The tests also cover a host or guest leaving early, an immediate return to the lobby, a host reloading the world and both final-duo tracks. |
 | [Two people](../Proof/Validation/Online/Duo.json) | One teammate fell before the final fight. Both received first place. |
 | [Party against an opponent](../Proof/Validation/Online/Match.json) | Four teammates shared markers and placement. The opponent only saw their own pin. |
@@ -166,6 +169,10 @@ A successful sandbox checkout through the studio can still trigger paid fal work
 | [Solo exit](../Proof/Validation/Online/Solo.json) | A player left during the drop. The account and local locker recorded the same placement. |
 
 The relay tests use isolated QA matchmaking pools, separate Unreal clients and scripted outcomes. They exercise the public HTTPS and WebSocket services. Both machines in the mixed-platform test were on the same local network. The relay still carried the gameplay traffic. The tests cover client agreement and leave server capacity and geographic latency for separate measurements.
+
+In 0.8.0 the [100-seat service test](../Server/field_test.go) uses 25 four-person parties and real WebSocket connections. It checks admission and message routing. The largest game rehearsal used 12 scripted Unreal clients and 88 bots. Windows ran under Wine. The remaining capacity limit to measure is full game replication with 100 human clients.
+
+One Linux-hosted rehearsal admitted 12 players but missed the drop countdown. Unreal's polling WebSocket driver can send one message per writable callback. A 4 ms service interval could leave outgoing packets waiting behind new ones. The Linux build retains polling for safe shutdown and shortens the target interval to 0.15 ms. The repeat completed with all three squads confirming their drops, field markers and team reports.
 
 The 12 runs on 0.7.9 used protocol 6. All 22 guest clients received the full eight seconds to choose a landing spot. Eleven hosts kept their prepared island. The fourth recovery drill forced the Mac host to reload it. Linux and Windows clients ran headless. Windows used Wine. During the four recovery drills the ambulance doors stayed obstructed. Each returning player appeared on a glider, both clients recorded one revive and one return, and the measured cooldown was 59.98 seconds. The eight-second timers start when the guest sees the map. They measure selection time only.
 

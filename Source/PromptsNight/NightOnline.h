@@ -105,6 +105,7 @@ public:
     TArray<FNightReservation> Seats;
     TArray<FNightJob> Jobs;
     int FriendPage=0,Panel=0,Slot=INDEX_NONE;
+    bool StatsReady=false;
     int Games=0,Wins=0,Tags=0,QueueCount=0,FreeSeconds=0;
     bool Queued=false,Online=false,Waiting=false,Requesting=false,WorkerReady=false,CanPay=false,TestPayments=true;
     bool Submitting=false,RefreshPending=false,ReadyToHost=false,PromptAfterLink=false;
@@ -163,16 +164,17 @@ private:
     bool IsRematch=false;
     TSet<FString> Verified;
     TMap<FString,double> RetryAssets;
-    FString Auth,LinkSecret,StagedId,StagedName,Ticket,Failure,Downloading,NewJob,NewPrompt;
+    FString Auth,LinkSecret,StagedId,StagedName,Ticket,Failure,NewJob,NewPrompt;
+    TSet<FString> Downloading;
     FString ReservedSkin,PendingEquip,BlenderPick;
     bool Drawing=false,LockerSync=false,LockerReady=false,OwnTrial=false;
     bool Started=false,Sandbox=false,Probe=false,IdentityPending=false,Opening=false;
-    bool Polling=false,Fetching=false,Publishing=false,AssetBusy=false,LaunchIssued=false,Announcing=false,ReadySent=false;
+    bool Polling=false,Fetching=false,Publishing=false,LaunchIssued=false,Announcing=false,ReadySent=false;
     bool StartedRound=false,Departing=false,TravelIssued=false,InGame=false,SocialLoaded=false;
     bool LabAllowed=false,StagedLab=false;
     bool PendingExit=false,AuthExpired=false,ReturnToParty=false;
     double FlushUntil=0.;
-    int Serial=0,Snapshot=0;
+    int Serial=0,Snapshot=0,FormationSeconds=102;
     double LinkUntil=0.,NextAllow=0.,NextSocial=0.,NextStats=0.,NextAssets=0.,NextProbe=0.,NextSubmit=0.;
     double QueueStart=0.,MatchedAt=0.,TravelAt=0.,LastContact=0.,RetryAfter=0.;
 };

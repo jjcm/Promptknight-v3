@@ -817,6 +817,7 @@ struct FTroupe
     int LoftFloor[4]={},SideGallery[2]={},UpperRear[2]={},UpperSide[2]={};
     int Balcony[2][2]={},Roof[2][2]={},Counter=0;
     TArray<int> Street[2][2];   // ground floor walls below the outer wall of each bay
+    int Fields=0;               // the paving of the path, which the tea garden is drawn on as well
 
     FTroupe(FNightLandscape& Site,V Origin,double Yaw)
         :B(Site,Origin,Yaw),Ornate(FApp::CanEverRender()){}
@@ -858,6 +859,7 @@ struct FTroupe
     void Scenery();
     void Workshop();
     void Garlands();
+    void Terraces();
     void Routes();
 };
 
@@ -1675,6 +1677,7 @@ void FTroupe::Cutout(int Id,const FBreaker& Fine,double Scale,double W0,double W
 void FTroupe::Court()
 {
     const int Pool=B.Paving(),Path=B.Paving();
+    Fields=Path;
     if(!Ornate)return;
     auto& Mesh=B.Art(Pool);
     auto Ring=[&](double Outer,double Inner,const FPaint& Hue)
@@ -2993,6 +2996,978 @@ void FTroupe::Garlands()
     }
 }
 
+// ---- The tea garden ---------------------------------------------------------------------
+// The theatre stands among terraces of tea. The rows bend with the hill round both flanks of the
+// house, each on a bed of its own behind an edge of stone. A spring fills a stepped gully, and
+// boards in its wall let the water into narrow channels between the beds. All of it is drawn on
+// the paving of the path. It stops nobody and no shot, and it stays below the hip.
+
+// Soil, old wood and moss have no sheen at all. Leaves are waxed, the new ones most.
+const FPaint Loam(0x6f4030,.95f),Fallow(0xa5713f,.95f),Boughs(0x174d33,.95f),Leafage(0x3f9a4a,.54f),Newleaf(0xa9dc62,.5f);
+const FPaint Fieldstone(0xbfae97,.9f),Slate(0x6a5a70,.9f),Mossed(0x6f9c3f,.95f),Bamboo(0xc9b45c,.5f);
+const FPaint Brook(0x17505c,.09f,.2f,.08f),Shoal(0x2a98a0,.11f,.2f,.2f),Whitewater(0xe6fff2,.3f,0.f,.3f);
+
+// Chance, from 0 to 1. Which names the thing and Key what is asked about it, and the answer never
+// changes.
+static double Fate(int Which,int Key)
+{
+    return FMath::Frac(sin(Which*12.9898+Key*78.233+1.7)*43758.5453);
+}
+static double Fate(int Which,int Key,double Least,double Most)
+{
+    return FMath::Lerp(Least,Most,Fate(Which,Key));
+}
+
+/** A line along the hill in even strides, with the way downhill from every point of it. */
+struct FContour
+{
+    TArray<FVector2D> Spots,Down;
+    double Stride=1.,Sense=1.;
+
+    double Long() const {return Stride*(Spots.Num()-1);}
+    // The stride that a station lies in, and how much of it is behind that.
+    int Leg(double S,double& Share) const
+    {
+        const double Far=FMath::Clamp(S/Stride,0.,double(Spots.Num()-1));
+        const int K=FMath::Min(int(Far),Spots.Num()-2);
+        Share=Far-K;
+        return K;
+    }
+    FVector2D Fall(double S) const
+    {
+        double T=0.;
+        const int K=Leg(S,T);
+        return FMath::Lerp(Down[K],Down[K+1],T).GetSafeNormal();
+    }
+    FVector2D Ahead(double S) const
+    {
+        const FVector2D Out=Fall(S);
+        return FVector2D(Out.Y,-Out.X)*Sense;
+    }
+    // So far along it and so far downhill. It runs straight on beyond both of its ends.
+    FVector2D At(double S,double W=0.) const
+    {
+        double T=0.;
+        const int K=Leg(S,T);
+        return FMath::Lerp(Spots[K],Spots[K+1],T)+Ahead(S)*(S-FMath::Clamp(S,0.,Long()))+Fall(S)*W;
+    }
+};
+// The contour through a few marks. The hill falls away from the house, whichever way they run.
+template<int Count> FContour Survey(const double (&Marks)[Count][2],double Stride=24.)
+{
+    const TArray<FVector2D> Line=Trace(Marks,10);
+    double Total=0.;
+    for(int I=1;I<Line.Num();++I)Total+=(Line[I]-Line[I-1]).Size();
+    const int Legs=FMath::Max(2,FMath::RoundToInt32(Total/Stride));
+    FContour Contour;
+    Contour.Stride=Total/Legs;
+    int K=1;
+    double Past=0.;
+    for(int J=0;J<=Legs;++J)
+    {
+        double Span=(Line[K]-Line[K-1]).Size();
+        while(K+1<Line.Num() && Past+Span<Contour.Stride*J)
+        {
+            Past+=Span;
+            ++K;
+            Span=(Line[K]-Line[K-1]).Size();
+        }
+        Contour.Spots.Add(FMath::Lerp(Line[K-1],Line[K],FMath::Clamp((Contour.Stride*J-Past)/FMath::Max(Span,.001),0.,1.)));
+    }
+    for(int J=0;J<=Legs;++J)
+    {
+        const FVector2D Run=(Contour.Spots[FMath::Min(J+1,Legs)]-Contour.Spots[FMath::Max(J-1,0)]).GetSafeNormal();
+        Contour.Down.Add(FVector2D(-Run.Y,Run.X));
+    }
+    if((Contour.Down[Legs/2]|Contour.Spots[Legs/2])<0.)
+    {
+        Contour.Sense=-1.;
+        for(FVector2D& Each:Contour.Down)Each=-Each;
+    }
+    return Contour;
+}
+
+/** One row of tea: bushes that have grown together and are clipped to a low loaf. It still dips
+ *  where two of them meet, and no two are of one size. A runs over it from the foot uphill, at 0,
+ *  to the foot downhill at pi. Heights are above the ground. */
+struct FHedgerow
+{
+    const FContour& Line;
+    const int Which;
+    const double Size;
+    TArray<double> Seam,Grown;
+    FHedgerow(const FContour& InLine,int InWhich,double InSize):Line(InLine),Which(InWhich),Size(InSize)
+    {
+        const int Count=FMath::Max(1,FMath::RoundToInt32(Line.Long()/76.));
+        for(int K=0;K<=Count;++K)Seam.Add(Line.Long()*(K && K<Count?K+Fate(Which,K,-.24,.24):double(K))/Count);
+        for(int K=0;K<Count;++K)Grown.Add(Fate(Which,K+100,.86,1.1));
+    }
+    // The bush at a station, and where in it that is. Its seams are at -1 and 1.
+    int Bush(double S,double& T) const
+    {
+        int K=0;
+        while(K+1<Grown.Num() && S>Seam[K+1])++K;
+        T=FMath::Clamp(2.*(S-Seam[K])/(Seam[K+1]-Seam[K])-1.,-1.,1.);
+        return K;
+    }
+    double Crease(double S) const
+    {
+        double T=0.;
+        Bush(S,T);
+        return FMath::Pow(FMath::Abs(T),7.);
+    }
+    V At(double S,double A) const
+    {
+        double T=0.;
+        const int K=Bush(S,T),Next=FMath::Clamp(T<0.?K-1:K+1,0,Grown.Num()-1);
+        const double Full=Size*FMath::Lerp(Grown[K],.86*FMath::Min(Grown[K],Grown[Next]),FMath::Square(T*T));
+        // It rounds off over the last 34 cm at both ends.
+        const double End=1.-FMath::Clamp(FMath::Min(S,Line.Long()-S)/34.,0.,1.),Shut=FMath::Sqrt(1.-End*End);
+        const double Lump=Full*(1.+.034*sin(.19*S+2.3*A+Which)+.026*sin(.43*S-3.1*A+1.7*Which));
+        const double Aside=cos(A),Up=FMath::Max(0.,sin(A)),Under=1.-Up;
+        const double W=-FMath::Sign(Aside)*FMath::Pow(FMath::Abs(Aside),.62)*30.*Lump*Shut*(1.-.22*Under*Under*Under);
+        return V(Line.At(S,W),7.+.11*W+33.*Lump*FMath::Lerp(.35,1.,Shut)*FMath::Pow(Up,.72)-3.*FMath::Pow(Under,8.));
+    }
+    V Out(double S,double A) const
+    {
+        const double S0=FMath::Clamp(S,3.,Line.Long()-3.),A0=FMath::Clamp(A,.12,UE_DOUBLE_PI-.12);
+        const V Way=((At(S0+1.5,A0)-At(S0-1.5,A0))^(At(S0,A0+.06)-At(S0,A0-.06))).GetSafeNormal();
+        return (Way|(At(S0,A0)-V(Line.At(S0),12.)))<0.?-Way:Way;
+    }
+};
+
+/** A place on the edge of a bed and the way out from there. Fall is 1 on its downhill side and 0 on
+ *  the other. */
+struct FHem
+{
+    FVector2D Spot,Out;
+    double Fall;
+};
+
+/** Draws the garden on one panel. Places are on the plan, in local centimetres, and heights are
+ *  above the ground at that place. */
+struct FTeaGarden
+{
+    FNightBuild& B;
+    FMesh& Mesh;
+
+    // A bed rounds its ends about a point this far inside the row, and its stones stand so far out.
+    static constexpr double Cap=34.,Edge=45.;
+
+    double Earth(const FVector2D& P) const
+    {
+        const V Here=B.At(V(P,0.));
+        return FNightLandscape::Height(Here.X,Here.Y)-B.Origin.Z;
+    }
+    V On(const FVector2D& P,double Up) const {return V(P,Earth(P)+Up);}
+    int Put(const V& Spot,const V& Out,const FPaint& Hue) const
+    {
+        Mesh.Vertex(B.At(Spot),B.Heading.RotateVector(Out.GetSafeNormal()),Hue);
+        return Mesh.P.Num()-1;
+    }
+    // Joins all rows of corners from First on, Across to a row.
+    void Lace(int First,int Across) const
+    {
+        const int Rows=(Mesh.P.Num()-First)/Across;
+        for(int R=0;R+1<Rows;++R)for(int J=0;J+1<Across;++J)
+        {
+            const int K=First+R*Across+J;
+            PaintedFace(Mesh,K,K+Across+1,K+1);
+            PaintedFace(Mesh,K,K+Across,K+Across+1);
+        }
+    }
+    // Closes a ring over a single corner.
+    void Close(int Pole,int Ring,int Cells) const
+    {
+        for(int J=0;J<Cells;++J)PaintedFace(Mesh,Pole,Ring+J,Ring+J+1);
+    }
+
+    // A leaf of six facets round its midrib. Heel is where it grows, Way where it points and Sky
+    // roughly where its upper side looks. Wide is half its breadth.
+    void Leaf(const V& Heel,const V& Way,const V& Sky,double Long,double Wide,const FPaint& Low,const FPaint& Tip) const
+    {
+        // How far along it a corner lies, how far to the side and how high, which way the light
+        // leans there, and the tone.
+        static constexpr double Rim[][5]={{0.,0.,0.,0.,.72},{.3,-.92,.26,.42,.94},{.68,-.7,.22,.36,1.02},{1.,0.,-.4,0.,1.12},
+            {.68,.7,.22,-.36,.92},{.3,.92,.26,-.42,.82}};
+        const V Side=(Sky^Way).GetSafeNormal(),Up=Way^Side;
+        auto Lay=[&](double Along,double Off,double Lift,double Lean,double Light)
+        {
+            return Put(Heel+Way*(Long*Along)+Side*(Wide*Off)+Up*(Wide*Lift+.1*Long*sin(UE_DOUBLE_PI*Along)),
+                Up+Side*Lean-Way*(.3*cos(UE_DOUBLE_PI*Along)),Burnish(Tinted(Low,Tip,Along),Light));
+        };
+        const int Rib=Lay(.46,0.,0.,0.,1.1);
+        for(const auto& Each:Rim)Lay(Each[0],Each[1],Each[2],Each[3],Each[4]);
+        for(int K=0;K<6;++K)PaintedFace(Mesh,Rib,Rib+1+K,Rib+1+(K+1)%6);
+    }
+    // The flower of the tea bush: small, white, and mostly gold in the middle.
+    void Bloom(const V& Spot,const V& Look,double R,double Turn) const
+    {
+        const FQuat Lie=FQuat::FindBetweenNormals(V::UpVector,Look)*FQuat(V::UpVector,Turn);
+        auto Star=[&](int Points,double Far,double Near,double Rise,double Lift,const FPaint& Rim,const FPaint& Heart)
+        {
+            const int Hub=Put(Spot+Look*Rise,Look,Heart);
+            for(int K=0;K<=Points;++K)
+            {
+                const double A=(K%Points)*UE_DOUBLE_TWO_PI/Points;
+                const V Spoke=Lie.RotateVector(V(cos(A),sin(A),0));
+                Put(Spot+Spoke*(K%2?Near:Far)+Look*(Rise+(K%2?0.:Lift)),Look-Spoke*(K%2?-.3:.3),Burnish(Rim,K%2?.82:1.));
+            }
+            Close(Hub,Hub+1,Points);
+        };
+        Star(10,R,.55*R,0.,.3*R,Spume,Burnish(Spume,.8));
+        Star(6,.36*R,.32*R,.3*R,-.1*R,Gilt,Amber);
+    }
+
+    // One stone, rounded by hand and by weather. Out is where its face looks. Half is half its
+    // length, half its depth, and its height. A Backed one has earth behind it and no face down
+    // there. A Dressed one is true in front, for a carving. Returns the middle of that face.
+    V Stone(const FVector2D& Spot,const FVector2D& Out,const V& Half,int Which,bool Backed=true,bool Dressed=false) const
+    {
+        constexpr int Corners=8;
+        static constexpr double Reach[]={1.,1.03,.8},Tilt[]={-.1,.3,1.2},Light[]={.62,.92,1.1};
+        // A dressed one goes up straight for longer.
+        const double Rise[]={0.,Dressed?.8:.6,Dressed?.97:.94};
+        const double Turn=Dressed?0.:Fate(Which,1,-.12,.12),Slant=Dressed?0.:Fate(Which,2,-.1,.1);
+        const FVector2D Face(Out.X*cos(Turn)-Out.Y*sin(Turn),Out.X*sin(Turn)+Out.Y*cos(Turn)),Side(-Face.Y,Face.X);
+        const V Foot=On(Spot,0.);
+        const bool Dark=Fate(Which,3)<.3,Green=!Dressed && Fate(Which,4)<.3;
+        const FPaint Ore=Burnish(Tinted(Fieldstone,Slate,Dark?Fate(Which,5,.5,.95):Fate(Which,5,0.,.3)),Fate(Which,6,.86,1.1));
+        const int First=Mesh.P.Num();
+        for(int R=0;R<3;++R)for(int J=0;J<=Corners;++J)
+        {
+            const int K=J%Corners;
+            const double A=(K+.5)*UE_DOUBLE_TWO_PI/Corners,X=sin(A),Y=cos(A),Rough=Reach[R]*(Dressed?1.:Fate(Which,10+K,.93,1.07));
+            const double Far=FMath::Sign(X)*FMath::Pow(FMath::Abs(X),.6)*Half.X*Rough,Deep=FMath::Sign(Y)*FMath::Pow(FMath::Abs(Y),.6)*Half.Y*Rough;
+            // It is stained where it comes out of the soil, and moss starts from the top.
+            const FPaint Hue=R==0?Tinted(Ore,Loam,.35):Green?Tinted(Ore,Mossed,R==2?.75:.35+.3*X):Ore;
+            Put(Foot+V(Side*Far+Face*Deep,R?Half.Z*(Rise[R]+Slant*X):-5.),V((Side*(X*Half.Y)+Face*(Y*Half.X)).GetSafeNormal(),Tilt[R]),
+                Burnish(Hue,Light[R]));
+        }
+        const int Pole=Put(Foot+V(0,0,1.01*Half.Z),V(0,0,1),Burnish(Green?Tinted(Ore,Mossed,.85):Ore,1.14));
+        for(int R=0;R<2;++R)for(int J=0;J<Corners;++J)
+        {
+            if(!R && Backed && cos((J+1)*UE_DOUBLE_TWO_PI/Corners)<-.5)continue;
+            const int K=First+R*(Corners+1)+J,Next=K+Corners+1;
+            PaintedFace(Mesh,K,Next+1,K+1);
+            PaintedFace(Mesh,K,Next,Next+1);
+        }
+        Close(Pole,First+2*(Corners+1),Corners);
+        return Foot+V(Face*(.954*1.02*Half.Y),.42*Half.Z);
+    }
+    // A boulder that grows out of the ground. Its foot is dark with wet, and moss has settled on its
+    // head. Half is half its length, half its breadth, and its height.
+    void Boulder(const FVector2D& Spot,const V& Half,double Turn,int Which) const
+    {
+        constexpr int Corners=13,Rows=5;
+        static constexpr double Reach[]={1.02,1.05,.97,.76,.4},Rise[]={-.16,.26,.58,.84,.97},Tilt[]={-.15,.1,.5,1.3,3.},Light[]={.58,.84,.98,1.06,1.1};
+        const FVector2D Along(cos(Turn),sin(Turn)),Side(-Along.Y,Along.X);
+        const V Foot=On(Spot,0.);
+        const FPaint Ore=Burnish(Tinted(Fieldstone,Slate,Fate(Which,1,.25,.7)),Fate(Which,2,.92,1.06));
+        const int First=Mesh.P.Num();
+        for(int R=0;R<Rows;++R)for(int J=0;J<=Corners;++J)
+        {
+            const int K=J%Corners;
+            const double A=K*UE_DOUBLE_TWO_PI/Corners,X=cos(A),Y=sin(A),Chip=Fate(Which,10+20*R+K);
+            const double Far=Reach[R]*(1.+.1*sin(2.*A+Which)+.07*sin(3.*A-1.7*Which))*(.95+.1*Chip);
+            const double Up=Half.Z*(Rise[R]+(R && R+1<Rows?Fate(Which,120+20*R+K,-.06,.05):0.));
+            const double Green=FMath::Clamp(.42*R-.9+.5*sin(A+Which)+.4*Chip,0.,.85);
+            Put(Foot+V((Along*(X*Half.X)+Side*(Y*Half.Y))*Far,Up),V((Along*(X*Half.Y)+Side*(Y*Half.X)).GetSafeNormal(),Tilt[R]+.5*Chip-.25),
+                Burnish(Tinted(Ore,R?Mossed:Loam,R?Green:.3),Light[R]*(.9+.16*Chip)));
+        }
+        Lace(First,Corners+1);
+        Close(Put(Foot+V(0,0,Half.Z),V(0,0,1),Tinted(Ore,Mossed,.6)),First+(Rows-1)*(Corners+1),Corners);
+    }
+    // A stone that marks the head of a row, with the spiral of the house let into it.
+    void Marker(const FVector2D& Spot,const FVector2D& Out,const V& Half,double Sweep,int Which) const
+    {
+        const V Face=Stone(Spot,Out,Half,Which,false,true);
+        const double R=FMath::Min(.5*Half.X,.3*Half.Z);
+        Scroll(Mesh,B.At(Face+V(Out*.3,.05*Half.Z)),B.Turn(Facing(V(Out,0.))),R,.17*R,0.,Sweep,.17*R,.5,Mint,24);
+    }
+
+    static double Girdle(const FContour& Line) {return 2.*(Line.Long()-2.*Cap)+UE_DOUBLE_TWO_PI*Edge;}
+    // The way round a bed. U starts with its downhill side, and Far is measured from the row.
+    static FHem Skirt(const FContour& Line,double U,double Far)
+    {
+        const double Straight=Line.Long()-2.*Cap,Half=Straight+UE_DOUBLE_PI*Edge;
+        double Along=FMath::Fmod(U+2.*Half,2.*Half);
+        const double Sense=Along<Half?1.:-1.;
+        if(Along>=Half)Along-=Half;
+        // First along the row, then round its end.
+        const double S=Cap+(Sense>0.?FMath::Min(Along,Straight):Straight-FMath::Min(Along,Straight)),Turn=FMath::Max(0.,Along-Straight)/Edge;
+        const FVector2D Out=(Line.Fall(S)*cos(Turn)+Line.Ahead(S)*sin(Turn))*Sense;
+        return {Line.At(S)+Out*Far,Out,.5+.5*Sense*cos(Turn)};
+    }
+    // The soil of a terrace. It fills the edge downhill almost to the top, and runs out thin on the
+    // ground uphill. A grown hedge hides the middle, which is left out. Young bushes leave it Open to
+    // view.
+    void Bed(const FContour& Line,int Which,double Tall,bool Open=false) const
+    {
+        static constexpr double Far[]={0.,16.,37.,54.};
+        const double All=Girdle(Line);
+        const int Steps=FMath::RoundToInt32(All/31.),First=Mesh.P.Num(),Inner=Open?0:1;
+        for(int I=0;I<=Steps;++I)for(int R=Inner;R<4;++R)
+        {
+            const int K=I%Steps;
+            FHem Hem=Skirt(Line,All*K/Steps,Far[R]);
+            if(R==3)Hem.Spot+=Hem.Out*(Fate(Which,300+K,-2.,9.)*(1.-Hem.Fall));
+            const double Up=R==0?.33*Tall+4.2:R==1?FMath::Lerp(6.5,.66*Tall,Hem.Fall):R==2?FMath::Lerp(2.8,.76*Tall,Hem.Fall):-3.;
+            const FPaint Hue=R==0?Burnish(Loam,.94):R==1?Burnish(Loam,Open?.78:.66):
+                R==2?Burnish(Tinted(Loam,Fallow,Fate(Which,360+K,0.,.6)),Fate(Which,420+K,.84,1.08)):Tinted(Loam,Mossed,Fate(Which,480+K,.1,.6));
+            Put(On(Hem.Spot,Up),V(Hem.Out*(R<2?0.:R==2?.3*(1.-Hem.Fall):1.),R==3?.6:1.),Hue);
+        }
+        Lace(First,4-Inner);
+    }
+    // The stones that hold it. They stand along the downhill side and turn both corners, where they
+    // are short and get lower as they go up. Round a Free one they run on for a little way uphill.
+    // Any other has the wall of a channel or of the terrace above it there already.
+    void Kerb(const FContour& Line,int Which,double Tall,bool Free) const
+    {
+        const double Straight=Line.Long()-2.*Cap,Bend=UE_DOUBLE_PI*Edge,Last=Straight+(Free?Bend+FMath::Min(88.,.5*Straight):.6*Bend);
+        int K=0;
+        for(double U=Straight-Last;U<Last-8.;++K)
+        {
+            const bool Curved=U<-4. ? U>-Bend-20. : U>Straight-14. && U<Straight+Bend;
+            const double Span=FMath::Min(Curved?Fate(Which,540+K,21.,31.):Fate(Which,540+K,28.,57.),Last-U);
+            const FHem Hem=Skirt(Line,U+.5*Span,Edge);
+            const double High=Tall*FMath::Lerp(.5,1.,Hem.Fall)*Fate(Which,600+K,.84,1.2);
+            Stone(Hem.Spot,Hem.Out,V(.5*Span-.2,Fate(Which,660+K,7.5,10.5),High),100*Which+K,Hem.Fall>.8);
+            U+=Span;
+        }
+    }
+
+    // The leaves of a row: a dark heart, a flank of old leaves that hang outward, and shoots of two
+    // leaves and a bud along the crown. Fresh is the share of those that is still there. Between From
+    // and To the row has just been picked.
+    void Hedge(const FHedgerow& Row,double Fresh,double From,double To,bool Blooms) const
+    {
+        constexpr int Files=8;
+        const FContour& Line=Row.Line;
+        const double Long=Line.Long();
+        auto Picked=[&](double S){return S>From && S<To;};
+        TArray<double> Cuts={1.5,5.,12.,23.};
+        const int Spans=FMath::Max(1,FMath::RoundToInt32((Long-46.)/21.));
+        for(int K=1;K<=Spans;++K)Cuts.Add(23.+(Long-46.)*K/Spans);
+        for(const double Left:{12.,5.,1.5})Cuts.Add(Long-Left);
+        const int First=Mesh.P.Num();
+        for(int R=0;R<Cuts.Num();++R)
+        {
+            const double S=Cuts[R],Crease=Row.Crease(S),Sap=Picked(S)?.06:.36*Fresh,Floor=Earth(Line.At(S));
+            for(int J=0;J<=Files;++J)
+            {
+                const double A=UE_DOUBLE_PI*J/Files,Up=sin(A);
+                const int Seed=1000*Row.Which+16*R+J;
+                const FPaint Hue=Tinted(Tinted(Boughs,Leafage,.1+.6*Up),Newleaf,Sap*FMath::Pow(FMath::Max(0.,Up),5.));
+                Put(Row.At(S,A)+V(0,0,Floor),Row.Out(S,A)+V(Fate(Seed,1,-.28,.28),Fate(Seed,2,-.28,.28),Fate(Seed,3,-.1,.25)),
+                    Burnish(Hue,(.6+.42*Up)*(1.-.34*Crease)*Fate(Seed,4,.8,1.16)));
+            }
+        }
+        Lace(First,Files+1);
+        for(const bool Far:{false,true})
+        {
+            const double S=Far?Long:0.;
+            const int Ring=First+(Far?(Cuts.Num()-1)*(Files+1):0);
+            Close(Put(On(Line.At(S),13.),V(Line.Ahead(S)*(Far?1.:-1.),.2),Burnish(Boughs,.9)),Ring,Files);
+        }
+
+        const int Flank=FMath::RoundToInt32(.18*Long);
+        for(int K=0;K<Flank;++K)
+        {
+            // Places that follow the golden section never line up and never crowd.
+            const int Seed=1000*Row.Which+K;
+            const double S=Long*(K+.5)/Flank,Share=FMath::Frac(.61803399*K+Fate(Row.Which,8)),A=UE_DOUBLE_PI*(Share<.5?.06+.6*Share:.34+.6*Share);
+            const V Seat=Row.At(S,A)+V(0,0,Earth(Line.At(S))),Out=Row.Out(S,A);
+            const V Way=(Out*.6+V(Line.Ahead(S)*Fate(Seed,11,-.75,.75),-Fate(Seed,12,.05,.7))).GetSafeNormal();
+            const double Size=Fate(Seed,13,9.5,14.5);
+            Leaf(Seat-Out*1.4,Way,Out+V(0,0,.6),Size,.27*Size,Burnish(Leafage,Fate(Seed,14,.5,.74)),
+                Burnish(Tinted(Leafage,Newleaf,Fate(Seed,15,0.,.4)),Fate(Seed,16,.8,1.1)));
+        }
+        const int Tips=FMath::RoundToInt32(.055*Long);
+        for(int K=0;K<Tips;++K)
+        {
+            const int Seed=1000*Row.Which+500+K;
+            const double S=FMath::Lerp(14.,Long-14.,(K+Fate(Seed,21,.15,.85))/Tips),A=UE_DOUBLE_PI*Fate(Seed,22,.33,.67);
+            const double Turn=UE_DOUBLE_TWO_PI*Fate(Seed,23);
+            const V Seat=Row.At(S,A)+V(0,0,Earth(Line.At(S))),Out=Row.Out(S,A);
+            if(Picked(S) || Fate(Seed,24)>Fresh)
+            {
+                // An old leaf lies flat where the shoot was nipped off.
+                Leaf(Seat-Out*.4,V(cos(Turn),sin(Turn),.12).GetSafeNormal(),Out,Fate(Seed,25,8.,11.),2.7,Burnish(Leafage,.66),
+                    Burnish(Leafage,Fate(Seed,26,.86,1.06)));
+                continue;
+            }
+            for(int J=0;J<2;++J)
+            {
+                const double Angle=Turn+J*Fate(Seed,27,2.3,3.4);
+                const V Spread(cos(Angle),sin(Angle),0.);
+                Leaf(Seat-Out*1.2,(Spread*.74+V(0,0,Fate(Seed,28+J,.5,.85))).GetSafeNormal(),V(0,0,1)-Spread*.7,Fate(Seed,30+J,7.5,10.5),2.4,
+                    Burnish(Tinted(Newleaf,Leafage,.45),.9),Newleaf);
+            }
+            const V Aside(cos(Turn+1.4),sin(Turn+1.4),0.);
+            Leaf(Seat-Out,(V(0,0,1)+Aside*.22).GetSafeNormal(),Aside,6.4,.95,Newleaf,Burnish(Newleaf,1.16));
+        }
+        if(!Blooms)return;
+        int K=0;
+        for(double S=30.+Fate(Row.Which,40,0.,30.);S<Long-20.;++K)
+        {
+            const double A=UE_DOUBLE_PI*(K%2?.27:.73);
+            const V Out=Row.Out(S,A);
+            Bloom(Row.At(S,A)+V(0,0,Earth(Line.At(S)))+Out*.9,(Out+V(0,0,.35)).GetSafeNormal(),3.5,2.4*K);
+            S+=Fate(Row.Which,41+K,38.,104.);
+        }
+    }
+    // A bush in its second year, round and still open at the foot. Up is how high its bed is there.
+    void Sapling(const FVector2D& Spot,double Up,double Size,int Which) const
+    {
+        constexpr int Files=8;
+        static constexpr double Reach[]={9.,18.,17.,9.5},Rise[]={-1.,9.,17.5,23.5},Tilt[]={-.6,.05,.8,2.4},Light[]={.5,.7,.9,1.1};
+        const V Foot=On(Spot,Up);
+        const int First=Mesh.P.Num();
+        for(int R=0;R<4;++R)for(int J=0;J<=Files;++J)
+        {
+            const int K=J%Files;
+            const double A=K*UE_DOUBLE_TWO_PI/Files,Far=Size*Reach[R]*Fate(Which,10*R+K,.86,1.12);
+            const V Spoke(cos(A),sin(A),0.);
+            Put(Foot+Spoke*Far+V(0,0,Size*Rise[R]),Spoke+V(0,0,Tilt[R]),
+                Burnish(Tinted(Boughs,Leafage,.2+.2*R),Light[R]*Fate(Which,50+10*R+K,.84,1.12)));
+        }
+        Lace(First,Files+1);
+        Close(Put(Foot+V(0,0,25.*Size),V(0,0,1),Tinted(Boughs,Newleaf,.6)),First+3*(Files+1),Files);
+        for(int K=0;K<11;++K)
+        {
+            // They climb round it, and the last ones stand on top.
+            const double A=2.4*K+Fate(Which,90),Share=(K+.5)/11.,Far=Size*17.*FMath::Sqrt(1.-Share*Share);
+            const V Spoke(cos(A),sin(A),0.);
+            Leaf(Foot+Spoke*(.86*Far)+V(0,0,Size*(7.+17.*Share)),(Spoke*(1.05-Share)+V(0,0,-.3+1.2*Share)).GetSafeNormal(),V(0,0,1)-Spoke*(Share-.3),
+                Size*Fate(Which,91+K,9.,12.5),2.8*Size,Burnish(Leafage,.62+.3*Share),Tinted(Leafage,Newleaf,.15+.8*Share));
+        }
+    }
+
+    // Stones laid end to end beside a line, facing it. Tall gives their height at a station.
+    template<class FTall> void Course(const FContour& Line,double From,double To,double Off,FTall Tall,int Which) const
+    {
+        // There is no stone as short as that.
+        if(To-From<12.)return;
+        int K=0;
+        for(double S=From;S<To-1.;++K)
+        {
+            double Span=Fate(Which,20+K,25.,47.);
+            if(To-S-Span<16.)Span=To-S;
+            const double Mid=S+.5*Span;
+            Stone(Line.At(Mid,Off),Line.Fall(Mid)*(Off<0.?1.:-1.),V(.5*Span-.2,Fate(Which,60+K,6.4,8.2),Tall(Mid)*Fate(Which,100+K,.92,1.16)),
+                100*Which+K,false);
+            S+=Span;
+        }
+    }
+    // A run of water. X is the station of a row, Y its level and Z how white it is. It lies flat
+    // from side to side, and only its light is ruffled.
+    void Water(const FContour& Line,TConstArrayView<V> Rows,double Near,double Far,int Which) const
+    {
+        constexpr int Files=3;
+        const int First=Mesh.P.Num(),Last=Rows.Num()-1;
+        for(int R=0;R<=Last;++R)for(int J=0;J<=Files;++J)
+        {
+            const V& Row=Rows[R];
+            const V& Prior=Rows[FMath::Max(R-1,0)];
+            const V& Next=Rows[FMath::Min(R+1,Last)];
+            const double Slope=(Next.Y-Prior.Y)/(Next.X-Prior.X);
+            const bool Bank=J==0 || J==Files;
+            const FPaint Still=Burnish(Tinted(Brook,Shoal,Bank?.7:Fate(Which+J,400+R,.1,.5)),Fate(Which+J,440+R,.88,1.14));
+            Put(On(Line.At(Row.X,FMath::Lerp(Near,Far,double(J)/Files)),Row.Y),
+                V(Line.Ahead(Row.X)*(Fate(Which+J,480+R,-.07,.07)-Slope)+Line.Fall(Row.X)*Fate(Which+J,520+R,-.05,.05),1.),
+                Tinted(Still,Whitewater,Row.Z*(Bank?.7:1.)));
+        }
+        Lace(First,Files+1);
+    }
+    // A wrinkle where it runs over something. It bows downstream, which is where Down points.
+    void Riffle(const FContour& Line,double S,double Level,double Half,double Down) const
+    {
+        const int First=Mesh.P.Num();
+        for(const int Row:{0,1})for(int J=-2;J<=2;++J)
+        {
+            const double T=.5*J,Arch=1.07-T*T;
+            Put(On(Line.At(S+Down*Arch*(3.4+1.6*Row),Half*T),Level+.3),V(Line.Ahead(S)*(Down*(Row?.35:-.35)),1.),Tinted(Shoal,Whitewater,.6*Arch));
+        }
+        Lace(First,5);
+    }
+    // A channel that lies along the foot of a terrace, so its wall uphill is there already. Only the
+    // stretch that is Bare needs one of its own. Start and Finish are its levels.
+    void Channel(const FContour& Line,double Start,double Finish,double BareFrom,double BareTo,int Which) const
+    {
+        const double Long=Line.Long();
+        auto Level=[&](double S){return FMath::Lerp(Start,Finish,S/Long);};
+        auto Tall=[&](double S){return Level(S)+5.2;};
+        Course(Line,0.,Long,20.5,Tall,Which);
+        Course(Line,BareFrom,BareTo,-20.5,Tall,Which+1);
+        TArray<V> Rows;
+        const int Steps=FMath::RoundToInt32(Long/26.);
+        // At either end it dips into a pool, under a gate or behind a stone.
+        Rows.Add(V(-3.,Start-1.8,.45));
+        for(int K=0;K<=Steps;++K)Rows.Add(V(Long*K/Steps,Level(Long*K/Steps),0.));
+        Rows.Add(V(Long+3.,Finish-1.8,.45));
+        Water(Line,Rows,-21.,17.,Which);
+        int K=0;
+        for(double S=30.;S<Long-20.;++K)
+        {
+            Riffle(Line,S,Level(S),Fate(Which,200+K,7.,11.),Finish>Start?-1.:1.);
+            S+=Fate(Which,240+K,34.,120.);
+        }
+    }
+    // The gully, a stair of pools between two walls. Sills are where it drops, and Levels has one
+    // more than those. Gates take water out on the uphill side of its line, each through a gap.
+    void Cascade(const FContour& Line,TConstArrayView<double> Sills,TConstArrayView<double> Levels,TConstArrayView<FVector2D> Gaps,int Which) const
+    {
+        const double Long=Line.Long();
+        auto Level=[&](double S)
+        {
+            int K=0;
+            while(K<Sills.Num() && S>Sills[K])++K;
+            return Levels[K];
+        };
+        auto Tall=[&](double S){return Level(S)+5.4;};
+        // Earth is heaped against the back of the walls and rounds off at every opening. The first
+        // stretch comes out of the mound round the spring.
+        auto Bank=[&](double From,double To,double Side)
+        {
+            const int Steps=FMath::Max(2,FMath::RoundToInt32((To-From)/25.)),First=Mesh.P.Num();
+            for(int K=0;K<=Steps;++K)for(int R=0;R<3;++R)
+            {
+                const double S=FMath::Lerp(From,To,double(K)/Steps),Up=Level(S),Off=R==0?23.:R==1?37.:51.+Fate(Which+int(Side),700+K,-4.,6.);
+                const bool Near=K==0 && From>0.,Far=K==Steps;
+                Put(On(Line.At(S,Side*Off),Near || Far || R==2?-3.:R==0?Up+3.4:.6*Up+1.),
+                    V(Line.Fall(S)*(Side*(R==0?.15:.7))+Line.Ahead(S)*(Near?-.6:Far?.6:0.),1.),
+                    Burnish(Tinted(Loam,Mossed,Fate(Which+int(Side),740+3*K+R,.15,.8)),R==0?1.:.86));
+            }
+            Lace(First,3);
+        };
+        Course(Line,3.,Long,20.5,Tall,Which);
+        Bank(-6.,Long,1.);
+        double From=3.;
+        for(int K=0;K<=Gaps.Num();++K)
+        {
+            const double To=K<Gaps.Num()?Gaps[K].X:Long;
+            Course(Line,From,To,-20.5,Tall,Which+1+K);
+            if(To-From>40.)Bank(From+6.,To-(K<Gaps.Num()?6.:0.),-1.);
+            if(K<Gaps.Num())From=Gaps[K].Y;
+        }
+        TArray<V> Rows;
+        double Start=-9.;
+        for(int K=0;K<=Sills.Num();++K)
+        {
+            const bool Foot=K==Sills.Num();
+            const double End=Foot?Long+13.:Sills[K];
+            const int Steps=FMath::Max(1,FMath::RoundToInt32((End-Start-10.)/23.));
+            for(int J=0;J<=Steps;++J)
+            {
+                const double S=FMath::Lerp(Start+(K?7.:0.),End-3.,double(J)/Steps);
+                Rows.Add(V(S,Levels[K],K && !J?.55:0.));
+            }
+            // Far enough down each pool to clear the gates.
+            if(K && !Foot)Riffle(Line,FMath::Lerp(Start,End,Fate(Which,800+K,.68,.84)),Levels[K],Fate(Which,810+K,7.,11.),1.);
+            if(Foot)
+            {
+                Rows.Add(V(End+3.,Levels[K]-2.,.45));
+                break;
+            }
+            const double Drop=Levels[K]-Levels[K+1];
+            Rows.Add(V(End,Levels[K]-.1*Drop,.3));
+            Rows.Add(V(End+2.4,Levels[K]-.55*Drop,.7));
+            Rows.Add(V(End+4.2,Levels[K+1]+.4,1.));
+            Start=End;
+            // A rock in the lip parts the stream, now on one side and now on the other.
+            if(K)Stone(Line.At(End-5.,K%2?7.:-6.),Line.Ahead(End),V(5.6,4.4,Levels[K]+2.2),Which*100+90+K,false);
+        }
+        Water(Line,Rows,-16.,16.,Which+9);
+    }
+    // Rings where water lands. Spot lies on the surface.
+    void Rings(const V& Spot,double Start,double Gap,int Count) const
+    {
+        constexpr int Files=16;
+        for(int N=0;N<Count;++N)
+        {
+            const int First=Mesh.P.Num();
+            for(const int Row:{-1,0,1})for(int J=0;J<=Files;++J)
+            {
+                const double A=(J%Files)*UE_DOUBLE_TWO_PI/Files,Far=Start+Gap*(N+.2*Row)+.06*Start*sin(3.*A+2.*N);
+                const V Spoke(cos(A),sin(A),0.);
+                Put(Spot+Spoke*Far+V(0,0,Row?-.15:.55-.12*N),V(0,0,1)+Spoke*(.5*Row),Row?Tinted(Brook,Shoal,.7):Tinted(Shoal,Whitewater,.7-.25*N));
+            }
+            Lace(First,Files+1);
+        }
+    }
+    // A pool in a ring of stones. It is open towards Mouth, by Gap to either side of that.
+    void Basin(const FVector2D& Hub,double R,double Level,double Mouth,double Gap,int Which) const
+    {
+        const double Round=UE_DOUBLE_TWO_PI-2.*Gap;
+        const int Count=FMath::RoundToInt32(Round*(R+6.)/34.);
+        for(int K=0;K<Count;++K)
+        {
+            const double A=Mouth+Gap+Round*(K+.5)/Count;
+            const FVector2D Way(cos(A),sin(A));
+            Stone(Hub+Way*(R+5.),Way,V(.5*Round/Count*(R+5.)+.6,Fate(Which,10+K,7.,9.4),Level+Fate(Which,30+K,3.6,8.)),100*Which+K,false);
+        }
+        constexpr int Files=20;
+        static constexpr double Reach[]={1.,.64,.3};
+        const int First=Mesh.P.Num();
+        for(int I=0;I<3;++I)for(int J=0;J<=Files;++J)
+        {
+            const double A=(J%Files)*UE_DOUBLE_TWO_PI/Files;
+            const FVector2D Way(cos(A),sin(A));
+            Put(On(Hub+Way*(Reach[I]*(R+1.5)),Level),V(Way*(I==1?.05*sin(3.*A+Which):I==2?-.04*cos(2.*A):0.),1.),Tinted(Brook,Shoal,I==0?.75:I==1?.4:.12));
+        }
+        Lace(First,Files+1);
+        Close(Put(On(Hub,Level),V(0,0,1),Burnish(Brook,.8)),First+2*(Files+1),Files);
+    }
+    // The hill, banked up against a pool that stands higher than the ground. It starts inside the
+    // bank of the gully and rounds off at the other end.
+    void Mound(const FVector2D& Hub,double R,double Level,double From,double To,int Which) const
+    {
+        static constexpr double Out[]={8.,18.,30.,41.},Rise[]={.86,.62,.28,0.},Lean[]={.2,.6,.8,.7};
+        const int Steps=FMath::RoundToInt32((To-From)*(R+30.)/24.),First=Mesh.P.Num();
+        for(int K=0;K<=Steps;++K)for(int J=0;J<4;++J)
+        {
+            const double A=FMath::Lerp(From,To,double(K)/Steps);
+            const FVector2D Way(cos(A),sin(A));
+            const double Up=J==3 || K==Steps?-3.:Level*Rise[J]*Fate(Which,300+4*K+J,.9,1.1);
+            Put(On(Hub+Way*(R+Out[J]+(J==3?Fate(Which,420+K,-4.,6.):0.)),Up),V(Way*Lean[J],1.),
+                Burnish(Tinted(Loam,Mossed,Fate(Which,480+4*K+J,.3,.95)),J?Fate(Which,600+4*K+J,.84,1.08):.8));
+        }
+        Lace(First,4);
+    }
+    // A thread of water from the end of a cane down to a pool, and the rings where it lands.
+    void Spout(const FVector2D& Lip,const FVector2D& Way,double High,double Level) const
+    {
+        TArray<V> Line;
+        for(int K=0;K<=5;++K)
+        {
+            const double T=.2*K;
+            Line.Add(B.At(On(Lip+Way*(9.*T-1.),FMath::Lerp(High,Level-.6,T*T))));
+        }
+        Limb(Mesh,Line,[](double S){return 1.35-.6*S;},6,Tinted(Shoal,Whitewater,.55));
+        Rings(On(Lip+Way*8.,Level),3.4,3.8,2);
+    }
+
+    // A sluice. Its board hangs between two posts and has been drawn up by a hand, so water slides
+    // out of the gully at High and down to the channel at Low.
+    void Sluice(const FVector2D& From,double High,const FVector2D& To,double Low,int Which) const
+    {
+        static constexpr double Share[]={-.35,0.,.3,.6,.92,1.3},Drop[]={0.,0.,.1,.6,.97,1.},Half[]={11.,10.,8.6,8.,9.6,12.5},
+            White[]={0.,.1,.35,.6,.85,.15};
+        const FVector2D Way=(To-From).GetSafeNormal(),Side(-Way.Y,Way.X);
+        const double Long=(To-From).Size();
+        const int First=Mesh.P.Num();
+        for(int R=0;R<6;++R)for(const int J:{-1,0,1})
+        {
+            const int Prior=FMath::Max(R-1,0),Next=FMath::Min(R+1,5);
+            const double Lean=(High-Low)*(Drop[Next]-Drop[Prior])/(Long*(Share[Next]-Share[Prior]));
+            Put(On(FMath::Lerp(From,To,Share[R])+Side*(J*Half[R]),FMath::Lerp(High,Low,Drop[R])+.35),V(Way*Lean+Side*(.14*J),1.),
+                Tinted(Tinted(Brook,Shoal,.6),Whitewater,White[R]*(J?.65:1.)));
+        }
+        Lace(First,3);
+        const FQuat Pose=B.Turn(FQuat(V::UpVector,FMath::Atan2(Way.Y,Way.X)));
+        const FVector2D Frame=From+Way*7.;
+        for(const int S:{-1,1})
+        {
+            Stone(FMath::Lerp(From,To,.62)+Side*(S*16.4),Side*double(-S),V(.42*Long,5.8,FMath::Lerp(High,Low,.55)+4.6),Which*10+S,false);
+            Mesh.Box(B.At(On(Frame+Side*(S*13.8),.5*High+7.)),V(2.,2.,.5*High+13.),Oak,Pose);
+            const V Rod[]={B.At(On(Frame+Side*(S*6.),High+13.)),B.At(On(Frame+Side*(S*6.),High+21.))};
+            Limb(Mesh,Rod,[](double){return .8;},5,Gilt);
+        }
+        Mesh.Box(B.At(On(Frame,High+8.4)),V(1.1,11.7,6.),Honey,Pose);
+        Mesh.Box(B.At(On(Frame,High+21.4)),V(2.7,18.6,1.9),Cinnabar,Pose);
+        Boss(Mesh,B.At(On(Frame,High+23.1)),B.Heading,{{2.6,0.,Burnish(Gilt,.7)},{2.8,1.,Gilt},{1.7,2.,Gilt},{0.,2.4,Burnish(Gilt,1.1)}},10);
+    }
+    // A stone front with a low arch, where a channel goes under a path. Out is where it looks.
+    void Culvert(const FVector2D& Spot,const FVector2D& Out,double Level) const
+    {
+        const V Face(Out,0.);
+        const FQuat Lie=B.Turn(Facing(Face));
+        const V Mouth=On(Spot,Level-1.)+Face*7.5;
+        Mesh.Box(B.At(On(Spot,5.4)),V(27.,11.6,7.),Fieldstone,Lie);
+        Mesh.Box(B.At(On(Spot,18.8)+Face*.8),V(30.,1.9,9.6),Slate,Lie);
+        // The dark goes on behind the arch, whose stones stand a little proud. Every other one is dark
+        // as well.
+        Mesh.Lathe(B.At(Mouth),0,0,10.4,0,FPaint(Burnish(Brook,.3).Color,.6f),12,0,UE_DOUBLE_PI,Lie);
+        for(int K=0;K<7;++K)
+        {
+            const double From=K*UE_DOUBLE_PI/7.+.02,To=(K+1)*UE_DOUBLE_PI/7.-.02;
+            const FPaint Hue=K%2?Tinted(Fieldstone,Slate,.7):Burnish(Fieldstone,1.08);
+            Mesh.Lathe(B.At(Mouth+Face*1.4),0,0,12.4,8.,Hue,2,From,To,Lie);
+            Mesh.Lathe(B.At(Mouth),-.6,1.4,12.4,12.4,Burnish(Hue,.8),2,From,To,Lie);
+        }
+    }
+
+    // A cane of bamboo with its joints.
+    void Cane(const V& From,const V& To,double R,int Joints,const FPaint& Hue=Bamboo) const
+    {
+        TArray<V> Line;
+        for(int K=0;K<=4*Joints;++K)Line.Add(B.At(FMath::Lerp(From,To,K/(4.*Joints))));
+        // Halfway along every length there is a ridge.
+        Limb(Mesh,Line,[&](double S){return R*(FMath::Abs(FMath::Frac(S*Joints)-.5)<.06?1.22:.96);},7,Hue);
+    }
+    // A flag, let into the ground so that nobody trips.
+    void Step(const FVector2D& Spot,double R,int Which) const
+    {
+        constexpr int Corners=9;
+        const FPaint Hue=Burnish(Tinted(Fieldstone,Slate,Fate(Which,1,0.,.8)),Fate(Which,2,.92,1.08));
+        const double Turn=Fate(Which,3,0.,UE_DOUBLE_TWO_PI);
+        const V Foot=On(Spot,0.);
+        auto Rim=[&](int K,double Grown,double Up)
+        {
+            const double A=Turn+(K%Corners)*UE_DOUBLE_TWO_PI/Corners;
+            return Foot+V(cos(A),sin(A),0.)*(R*Fate(Which,10+K%Corners,.84,1.1)+Grown)+V(0,0,Up);
+        };
+        const int Hub=Put(Foot+V(0,0,2.4),V(0,0,1),Hue);
+        for(int K=0;K<=Corners;++K)Put(Rim(K,0.,2.4),V(0,0,1),Hue);
+        Close(Hub,Hub+1,Corners);
+        const int First=Mesh.P.Num();
+        for(const int Row:{0,1})for(int K=0;K<=Corners;++K)
+            Put(Rim(K,2.4*Row,Row?-2.5:2.4),Rim(K,0.,0.)-Foot+V(0,0,.6*R),Burnish(Tinted(Hue,Mossed,.5*Row),Row?.7:.9));
+        Lace(First,Corners+1);
+    }
+    // A mat of split rush, bound at both ends.
+    void Mat(const FVector2D& Spot,double Yaw,double HalfX,double HalfY) const
+    {
+        constexpr int Files=16;
+        const FVector2D Along(cos(Yaw),sin(Yaw)),Side(-Along.Y,Along.X);
+        const int First=Mesh.P.Num();
+        for(int R=0;R<4;++R)for(int J=0;J<=Files;++J)
+        {
+            const bool Low=R==0 || R==3 || J==0 || J==Files,Bound=J<2 || J>Files-2;
+            const double X=J==0?-HalfX-.6:J==Files?HalfX+.6:HalfX*(2.*(J-1)/(Files-2)-1.),Y=R==0?-HalfY-.6:R==1?-HalfY:R==2?HalfY:HalfY+.6;
+            Put(On(Spot+Along*X+Side*Y,Low?-.8:1.8),V(Side*(R==0?-1.:R==3?1.:0.)+Along*(J==0?-1.:J==Files?1.:J%2?-.24:.24),1.),
+                Bound?FPaint(Cinnabar.Color,.94f):FPaint(Burnish(Bamboo,J%2?.76:.98).Color,.94f));
+        }
+        Lace(First,Files+1);
+    }
+    // A round tray of split bamboo with the morning's leaves spread out to wither.
+    void Tray(const FVector2D& Spot,double R,int Which) const
+    {
+        constexpr int Files=16;
+        const V Foot=On(Spot,1.4);
+        Boss(Mesh,B.At(Foot),B.Heading,{{.94*R,0.,Burnish(Bamboo,.6)},{R,2.8,Burnish(Bamboo,.9)},{1.03*R,3.9,Burnish(Bamboo,1.16)},
+            {.96*R,3.8,Bamboo},{.9*R,1.8,Burnish(Bamboo,.7)}},22);
+        const int First=Mesh.P.Num();
+        for(int I=0;I<3;++I)for(int J=0;J<=Files;++J)
+        {
+            const int K=J%Files;
+            const double A=K*UE_DOUBLE_TWO_PI/Files,Far=R*(.92-.3*I)*(I?Fate(Which,10*I+K,.88,1.12):1.);
+            const V Spoke(cos(A),sin(A),0.);
+            Put(Foot+Spoke*Far+V(0,0,1.9+.95*I*Fate(Which,50+10*I+K,.6,1.4)),V(0,0,1)+Spoke*Fate(Which,90+10*I+K,-.3,.4),
+                Burnish(Tinted(Boughs,Leafage,.35+.2*I),Fate(Which,130+10*I+K,.78,1.16)));
+        }
+        Lace(First,Files+1);
+        Close(Put(Foot+V(0,0,4.),V(0,0,1),Tinted(Boughs,Leafage,.8)),First+2*(Files+1),Files);
+        for(int K=0;K<16;++K)
+        {
+            const double A=2.4*K+Fate(Which,170),Far=R*.8*FMath::Sqrt((K+.5)/16.),Turn=UE_DOUBLE_TWO_PI*Fate(Which,171+K);
+            Leaf(Foot+V(Far*cos(A),Far*sin(A),4.1-1.4*Far/R),V(cos(Turn),sin(Turn),.16).GetSafeNormal(),V(0,0,1),Fate(Which,190+K,5.5,8.),1.7,
+                Burnish(Leafage,.8),Tinted(Leafage,K%3?Newleaf:Fallow,.6));
+        }
+    }
+};
+
+// Where all of it goes. Every row is a line of marks on the plan, and so is every channel. The way
+// up to the side door, the flank stair and the foot of the grand stair stay open.
+void FTroupe::Terraces()
+{
+    if(!Ornate)return;
+    auto& Mesh=B.Art(Fields);
+    const FTeaGarden Tea{B,Mesh};
+    // A bed, its wall and its hedge. A Free one has open ground uphill. Between From and To its new
+    // leaves are in the basket already.
+    auto Plant=[&](const FContour& Line,int Which,double Vigour,double Fresh,double Tall,bool Free=false,bool Blooms=false,
+                   double From=0.,double To=0.)
+    {
+        Tea.Bed(Line,Which,Tall);
+        Tea.Kerb(Line,Which,Tall,Free);
+        Tea.Hedge(FHedgerow(Line,Which,Vigour),Fresh,From,To,Blooms);
+    };
+
+    // West of the lane that leads to the side door. The lower rows reach further round the corner of
+    // the house, and the lowest is only a remnant.
+    static constexpr double WestA[][2]={{-150,-993},{-340,-978},{-560,-990},{-800,-972},{-1010,-984},{-1148,-960}};
+    static constexpr double WestB[][2]={{-134,-1138},{-330,-1122},{-560,-1131},{-740,-1108},{-822,-1092}};
+    static constexpr double WestC[][2]={{-116,-1252},{-330,-1240},{-560,-1243},{-780,-1212},{-950,-1146},{-1088,-1074}};
+    static constexpr double WestD[][2]={{-128,-1398},{-330,-1384},{-560,-1380},{-740,-1336},{-862,-1282}};
+    static constexpr double WestE[][2]={{-118,-1518},{-330,-1500},{-540,-1484},{-740,-1442},{-920,-1354},{-1075,-1247},
+        {-1215,-1125},{-1330,-986},{-1404,-872}};
+    static constexpr double WestF[][2]={{-124,-1652},{-290,-1636},{-432,-1604}};
+    Plant(Survey(WestA),11,1.,.9,15.,true);
+    Plant(Survey(WestB),12,.94,.55,14.,false,true);
+    Plant(Survey(WestC),13,1.04,1.,16.);
+    Plant(Survey(WestD),14,.97,.9,15.,false,false,0.,1.e4);
+    Plant(Survey(WestE),15,1.06,.85,21.);
+    Plant(Survey(WestF),16,.95,.7,22.);
+
+    // East of it, as far as the gully.
+    static constexpr double EastA[][2]={{112,-994},{300,-984},{470,-996},{636,-985}};
+    static constexpr double EastB[][2]={{130,-1138},{330,-1126},{520,-1134},{676,-1116}};
+    static constexpr double EastC[][2]={{116,-1254},{330,-1243},{520,-1247},{672,-1223}};
+    static constexpr double EastD[][2]={{224,-1394},{370,-1386},{520,-1384},{692,-1352}};
+    static constexpr double EastE[][2]={{118,-1520},{330,-1502},{520,-1490},{682,-1452}};
+    static constexpr double EastF[][2]={{126,-1652},{310,-1633},{486,-1589}};
+    Plant(Survey(EastA),21,.98,.7,14.,true);
+    Plant(Survey(EastB),22,1.03,1.,15.);
+    Plant(Survey(EastC),23,1.,.95,16.,false,false,-1.,215.);
+    Plant(Survey(EastD),24,.95,.6,15.,false,true);
+    Plant(Survey(EastE),25,1.05,.9,17.);
+    Plant(Survey(EastF),26,.96,.8,22.);
+
+    // Beyond the gully they swing round towards the grand stair.
+    static constexpr double BendA[][2]={{850,-1092},{950,-1064},{1055,-990},{1126,-908}};
+    static constexpr double BendB[][2]={{842,-1214},{985,-1174},{1110,-1090},{1220,-964},{1288,-866}};
+    static constexpr double BendC[][2]={{848,-1354},{960,-1340},{1080,-1264},{1200,-1153},{1310,-1027},{1390,-914}};
+    Plant(Survey(BendA),27,.96,.8,15.,true);
+    Plant(Survey(BendB),28,1.02,1.,16.);
+    Plant(Survey(BendC),29,1.04,.85,22.);
+
+    // On the other side of the path, where they are the first thing that visitors see.
+    static constexpr double FrontA[][2]={{1252,294},{1290,480},{1268,680},{1190,870},{1082,1038}};
+    static constexpr double FrontB[][2]={{1404,290},{1437,470},{1416,700},{1324,924},{1196,1112}};
+    static constexpr double FrontC[][2]={{1530,288},{1558,470},{1522,676},{1494,738}};
+    Plant(Survey(FrontA),31,1.,1.,16.,true);
+    Plant(Survey(FrontB),32,1.05,.8,17.);
+    Plant(Survey(FrontC),33,.95,.95,22.,false,true);
+
+    // Behind the flank stair lie the young ones, each by itself in the open soil. Some of them still
+    // need a stake.
+    auto Nurse=[&](const FContour& Line,int Which,double Tall)
+    {
+        Tea.Bed(Line,Which,Tall,true);
+        if(Tall>10.)Tea.Kerb(Line,Which,Tall,false);
+        const double Up=.33*Tall+3.6;
+        int K=0;
+        for(double S=20.;S<Line.Long()-14.;++K)
+        {
+            const FVector2D Spot=Line.At(S,Fate(Which,700+K,-5.,5.));
+            Tea.Sapling(Spot,Up,Fate(Which,720+K,.72,1.06),100*Which+K);
+            if(Fate(Which,740+K)<.42)
+            {
+                const FVector2D Beside=Spot+Line.Ahead(S)*(K%2?8.:-8.);
+                Tea.Cane(Tea.On(Beside,Up-8.),Tea.On(Beside+Line.Fall(S)*Fate(Which,780+K,-3.,3.),Up+Fate(Which,800+K,29.,36.)),.8,1);
+            }
+            S+=Fate(Which,760+K,54.,74.);
+        }
+    };
+    static constexpr double YoungA[][2]={{-470,986},{-640,972},{-820,990},{-1010,968},{-1130,984}};
+    static constexpr double YoungB[][2]={{-462,1108},{-640,1094},{-840,1106},{-1024,1082}};
+    static constexpr double YoungC[][2]={{-560,1228},{-720,1216},{-904,1196}};
+    Nurse(Survey(YoungA),35,7.);
+    Nurse(Survey(YoungB),36,7.);
+    Nurse(Survey(YoungC),37,17.);
+
+    // The water. A spring comes out between the rocks under the wall and fills the gully, which steps
+    // down to a soak. Each of the first two channels leaves it by a sluice and runs west. The upper one
+    // dips under the lane and waters the far side too, and the lower ends in a pool to fill a can from.
+    static constexpr double Stair[][2]={{745,-1042},{768,-1120},{748,-1235},{776,-1350},{754,-1440}};
+    static constexpr double Upper[][2]={{101,-1064},{300,-1054},{470,-1066},{640,-1056},{712,-1061}};
+    static constexpr double Under[][2]={{-101,-1064},{-340,-1048},{-560,-1060},{-668,-1052}};
+    static constexpr double Lower[][2]={{184,-1338},{330,-1313},{520,-1317},{664,-1293},{724,-1291}};
+    const FContour Gully=Survey(Stair),First=Survey(Upper),Beyond=Survey(Under),Second=Survey(Lower);
+    const FVector2D Spring(745.,-1000.);
+    const double Sills[]={4.,92.,205.,318.,Gully.Long()-9.},Levels[]={21.7,19.,14.,9.,4.6,3.1};
+    const FVector2D Gaps[]={FVector2D(6.,34.),FVector2D(241.,269.)};
+    Tea.Basin(Spring,43.,21.5,-UE_DOUBLE_HALF_PI,.44,41);
+    Tea.Mound(Spring,43.,21.5,.44-UE_DOUBLE_HALF_PI,3.29,41);
+    Tea.Boulder(FVector2D(706.,-949.),V(25.,18.,31.),.65,71);
+    Tea.Boulder(FVector2D(783.,-946.),V(28.,19.,37.),2.53,72);
+    Tea.Boulder(FVector2D(745.,-936.),V(23.,16.5,44.),.1,73);
+    Tea.Cane(Tea.On(FVector2D(746.,-938.),34.),Tea.On(FVector2D(746.,-969.),31.8),2.6,1);
+    Tea.Spout(FVector2D(746.,-969.),FVector2D(0.,-1.),31.2,21.5);
+    Tea.Cascade(Gully,Sills,Levels,Gaps,42);
+    Tea.Basin(FVector2D(752.,-1478.),38.,2.8,UE_DOUBLE_HALF_PI,.44,45);
+
+    Tea.Channel(First,4.7,5.6,First.Long()-104.,First.Long()-6.,51);
+    Tea.Course(First,10.,44.,-20.5,[](double){return 10.;},53);
+    Tea.Sluice(Gully.At(20.,-10.),19.,First.At(First.Long()-8.),5.6,66);
+    Tea.Culvert(FVector2D(104.,-1063.),FVector2D(1.,0.),4.7);
+    Tea.Culvert(FVector2D(-104.,-1063.),FVector2D(-1.,0.),4.5);
+    Tea.Channel(Beyond,4.5,3.6,11.,79.,55);
+    Tea.Stone(Beyond.At(Beyond.Long()+7.),Beyond.Ahead(Beyond.Long())*-1.,V(19.,6.5,10.),57,false);
+
+    Tea.Channel(Second,3.8,5.4,Second.Long()-86.,Second.Long()-6.,58);
+    Tea.Course(Second,2.,104.,-20.5,[](double){return 9.5;},60);
+    Tea.Sluice(Gully.At(255.,-8.),9.,Second.At(Second.Long()-8.),5.4,67);
+    Tea.Basin(FVector2D(161.6,-1354.8),28.,3.5,.6435,.55,46);
+
+    // The third has a source of its own. Bamboo on crossed sticks brings it down to a trough, and it
+    // comes out by the path.
+    static constexpr double Along[][2]={{1324,292},{1360,482},{1337,697},{1254,903},{1131,1090}};
+    const FContour Third=Survey(Along);
+    const FVector2D Trough(1122.,1112.),Source(1030.,1242.),Lip(1114.,1124.),Way=(Lip-Source).GetSafeNormal(),Side(-Way.Y,Way.X);
+    Tea.Channel(Third,4.,8.2,Third.Long()-66.,Third.Long()-4.,62);
+    Tea.Course(Third,2.,36.,-20.5,[](double){return 9.4;},64);
+    Tea.Basin(FVector2D(1327.6,264.),28.,3.7,1.7,.55,47);
+    Tea.Basin(Trough,24.,8.5,-1.18,.5,48);
+    Tea.Boulder(Source-Way*21.,V(24.,19.,43.),.6,74);
+    Tea.Boulder(Source-Way*3.-Side*24.,V(19.,15.,27.),2.1,75);
+    Tea.Cane(Tea.On(Source-Way*9.,35.6),Tea.On(Lip,30.6),2.6,4);
+    Tea.Spout(Lip,Way,29.9,8.5);
+    for(const double Share:{.36,.78})
+    {
+        // The pipe lies in the fork, clear of both sticks, and they are lashed where they cross.
+        const FVector2D Fork=FMath::Lerp(Source,Lip,Share);
+        const double High=FMath::Lerp(35.,30.6,Share);
+        for(const int S:{-1,1})
+            Tea.Cane(Tea.On(Fork-Side*(S*12.5)+Way*(S*1.3),-5.),Tea.On(Fork+Side*(S*7.3)+Way*(S*1.3),High+7.),1.3,2);
+        Tea.Cane(Tea.On(Fork,High-11.4),Tea.On(Fork,High-8.),2.5,1,Cinnabar);
+    }
+
+    // The lane, for feet that know the way.
+    double Next=-906.;
+    for(int K=0;Next>-1720.;++K)
+    {
+        Tea.Step(FVector2D(Fate(801,K,-15.,15.),Next),Fate(801,30+K,25.,32.),810+K);
+        Next-=Fate(801,60+K,62.,78.);
+    }
+    Tea.Marker(FVector2D(-92.,-1322.),FVector2D(.971,-.24),V(15.,9.,33.),8.6,76);
+    Tea.Marker(FVector2D(104.,-1440.),FVector2D(-.971,-.24),V(14.,9.,30.),-8.6,77);
+    Tea.Marker(FVector2D(1466.,240.),FVector2D(.451,-.892),V(16.,9.5,35.),8.6,78);
+
+    // Masks that came out wrong in the shop keep the birds off the new leaves, with clappers for a
+    // windy day.
+    auto Scarer=[&](const FVector2D& Spot,const FVector2D& Look,const FPaint& Face,const FPaint& Brow,const FPaint& Cheek,const FMood& Mood)
+    {
+        const FVector2D Out=Look.GetSafeNormal(),Arm(-Out.Y,Out.X),Post=Spot-Out*1.5,Bar=Post-Out*2.3;
+        Tea.Cane(Tea.On(Post,-8.),Tea.On(Post,48.),1.4,3);
+        Tea.Cane(Tea.On(Bar-Arm*19.,44.4),Tea.On(Bar+Arm*19.,45.6),.95,2);
+        Tea.Cane(Tea.On(Post-Out*1.1,43.),Tea.On(Post-Out*1.1,47.),2.8,1,Cinnabar);
+        for(const int S:{-1,1})
+        {
+            const FVector2D Knot=Bar+Arm*(S*15.5);
+            Pole(Fields,Tea.On(Knot,45.),Tea.On(Knot,40.5),.35,Plum,4);
+            Tea.Cane(Tea.On(Knot,41.),Tea.On(Knot,S<0?27.:30.5),1.5,1);
+        }
+        Visage(Mesh,Tea.On(Spot,37.),Facing(V(Out,0.)),10.5,13.5,2.,Face,Brow,Cheek,Mood);
+    };
+    Scarer(FVector2D(1412.,232.),FVector2D(.94,-.34),Vermilion,Plum,Gilt,{-.7,1.,0.});
+    Scarer(FVector2D(-122.,-1190.),FVector2D(.35,-.94),Spume,Soot,Vermilion,{.9,.2,.6});
+    Scarer(FVector2D(1330.,-868.),FVector2D(.96,-.28),Mint,Malachite,Gilt,{-.5,-.7,.4});
+
+    // The morning's leaves wither on a mat beside the gate, and the baskets wait where picking stopped.
+    Tea.Mat(FVector2D(1120.,368.),1.35,62.,46.);
+    Tea.Tray(FVector2D(1112.,331.),22.,81);
+    Tea.Tray(FVector2D(1095.,390.),19.,82);
+    Tea.Tray(FVector2D(1149.,386.),20.,83);
+
+    // Whatever likes wet feet has found the water by itself. Up is how high the ground is there.
+    struct FGuest
+    {
+        const TCHAR* Species;
+        double X,Y,Up,Size;
+    };
+    static constexpr FGuest Guests[]={{TEXT("Creel"),98.,-1194.,0.,.9},{TEXT("Creel"),-90.,-1122.,0.,.82},{TEXT("Creel"),1060.,286.,0.,.94},
+        {TEXT("Creel"),-394.,1040.,0.,.86},{TEXT("Fern"),688.,-928.,-3.,.8},{TEXT("Fern"),828.,-944.,-3.,.9},{TEXT("Caltha"),812.,-1006.,6.,.76},
+        {TEXT("Caltha"),716.,-1520.,-3.,.88},{TEXT("Butterbur"),824.,-1458.,-3.,.82},{TEXT("Caltha"),126.,-1402.,-3.,.8},
+        {TEXT("Fern"),-700.,-1046.,-3.,.7},{TEXT("Fern"),-896.,-1258.,-3.,.86},{TEXT("Willowherb"),530.,-1574.,-3.,.84},
+        {TEXT("Willowherb"),-480.,-1588.,-3.,.9},{TEXT("Caltha"),1372.,244.,-3.,.72},{TEXT("Butterbur"),1284.,230.,-3.,.74},
+        {TEXT("Caltha"),1162.,1130.,-3.,.8},{TEXT("Fern"),980.,1214.,-3.,.84},{TEXT("Willowherb"),1050.,1276.,-3.,.78}};
+    for(const FGuest& Each:Guests)
+        B.Site.Canopy.Add(Each.Species,B.At(Tea.On(FVector2D(Each.X,Each.Y),Each.Up)),.37*Each.X+.11*Each.Y,Each.Size);
+}
+
 // Five rooms. A chest needs a clear 110 by 120 and is opened from 136 in front of it. Every
 // walk leaves at least 25 cm on each side of the capsule that will be sent along it. The
 // closest is 27, on the ground beside the backstage stair.
@@ -3044,6 +4019,7 @@ void Playhouse(FNightLandscape& Site,FVector Origin,double Yaw)
     Troupe.Scenery();
     Troupe.Workshop();
     Troupe.Garlands();
+    Troupe.Terraces();
     Troupe.Routes();
 }
 }

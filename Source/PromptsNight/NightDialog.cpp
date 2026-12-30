@@ -67,7 +67,7 @@ void FUI::Dialog()
             Sign(Clock,466,546,28,Lilac);
             Text(Net.QueueLabel(),497,546,21,Paper,Bold,Left,648);
             Text(TEXT("Win a match to keep your skin. You can play while it’s being made."),449,587,20,Soft,Normal,Left,699);
-            Button(TEXT("net.studio"),Net.CanPay?TEXT("Image or $2 fast skin"):TEXT("Use a reference image"),448,627,333,64,false,Wand);
+            Button(TEXT("net.studio"),Net.CanPay?TEXT("Image or $5 fast skin"):TEXT("Use a reference image"),448,627,333,64,false,Wand);
             const FString Label=Net.CurrentJob()?TEXT("CHECK PROGRESS"):!Net.SignedIn()?TEXT("SIGN IN TO CREATE"):
                 Net.LocalGame()?TEXT("JOIN FREE QUEUE"):TEXT("OPEN STUDIO");
             Button(TEXT("make"),Label,801,622,351,73,true,Arrow,!Net.Submitting &&
@@ -322,9 +322,7 @@ void FUI::Dialog()
     }
     else if(P.Modal==ENightPopup::Help)
     {
-        Panel(TEXT("HOW TO PLAY"),List,978,81,819);
-        Text(TEXT("Choose a drop in eight seconds. Open chests and outrun the storm."),368,209,23,Paper,Normal,Left,856);
-        Text(TEXT("Win solo or with your party to keep a trial skin. Lose it to the Blender."),368,242,23,Sea,Bold,Left,866);
+        Panel(TEXT("CONTROLS"),List,978,117,783);
         struct FHelp {const TCHAR* Key;const TCHAR* Label;};
         const FHelp Rows[]={
             {TEXT("W A S D"),TEXT("Move or steer")},{TEXT("Mouse 1"),TEXT("Fire or swing")},
@@ -338,12 +336,11 @@ void FUI::Dialog()
             {TEXT("Esc"),TEXT("Match menu")},{TEXT("Click map"),TEXT("Pick a drop or mark a spot")}};
         for(int J=0;J<UE_ARRAY_COUNT(Rows);++J)
         {
-            double X=368+J%2*447,Y=298+J/2*45;
+            const double X=368+J%2*447,Y=251+J/2*46;
             Key(Rows[J].Key,X+62.5,Y,125,36);
             Text(Rows[J].Label,X+146,Y,21,Paper,Normal,Left,275);
         }
-        Text(TEXT("Hold E to swap or revive. Collect a fallen teammate’s token before using an ambulance."),800,680,19,Sea,Bold,Center,860);
-        Button(TEXT("back"),TEXT("GOT IT"),646,708,308,66,true,Check);
+        Button(TEXT("back"),TEXT("GOT IT"),646,674,308,66,true,Check);
     }
 }
 }

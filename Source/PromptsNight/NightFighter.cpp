@@ -261,8 +261,12 @@ bool ANightFighter::Passenger() const
 }
 bool ANightFighter::ReadyToFire() const
 {
+    return ReadyBy(Now());
+}
+bool ANightFighter::ReadyBy(float Deadline) const
+{
     return Armed() && CanUseGun() && !UsingTool() && !PendingBlow && Gear.IsValidIndex(Gun) && Gear[Gun].Equipped && SwapAt<0 && ReloadAt<0 && HealAt<0 &&
-           NextShot<=Now() && Gear[Gun].Loaded>0;
+           NextShot<=Deadline && Gear[Gun].Loaded>0;
 }
 float ANightFighter::ReloadPhase() const {return ReloadAt<0?-1:FMath::Clamp((Now()-ReloadAt)/WeaponStats().Reload,0.f,1.f);}
 float ANightFighter::SwapPhase() const {return SwapAt<0?-1:FMath::Clamp((Now()-SwapAt)/SwapSeconds,0.f,1.f);}
@@ -325,7 +329,7 @@ void ANightFighter::SetControls(bool Aim,bool Sprint,bool Walk,bool CrouchKey)
 }
 void ANightFighter::Release()
 {
-    Holding=false;
+    Holding=BufferedPress=false;
     Sprinting=IsAiming=Walking=false;
     Travel()->Reach=false;
     StopJumping();
@@ -333,12 +337,16 @@ void ANightFighter::Release()
 void ANightFighter::Trigger(bool Down)
 {
     if(!HasAuthority())return;
+    BufferedPress=false;
     Holding=Down && Armed() && CanUseGun() && !(Ride && UsingTool());
     if(!Holding || !Gear.IsValidIndex(Gun))return;
     HealAt=-20.f;
     if(Mallet){Swing();return;}
     if(ReadyToFire())Fire();
     else if(Gear[Gun].Loaded==0)Reload();
+    // A slightly early semi-auto press may finish the current cycle while
+    // held. Never queue across a reload, draw or other use of the hands.
+    else if(!WeaponStats().Repeating && ReadyBy(Now()+NightHandling::PressWindow))BufferedPress=true;
 }
 void ANightFighter::Cycle(int Slot)
 {
@@ -924,7 +932,7 @@ void ANightFighter::BroadcastShot_Implementation(int32 Kind,uint8 Tier,uint8 Var
     LastMuzzle=Start;
     GetWorld()->GetSubsystem<UNightSound>()->Shot(this,Kind,Variant,Start,End,Contact,Entropy);
     if(auto* PilotLocal=Cast<ANightPilot>(GetWorld()->GetFirstPlayerController()))
-        PilotLocal->ReportShot(this);
+        PilotLocal->ReportShot(this,Kind,Variant);
     if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())
     {
         FX->Launch(Kind,Tier,Variant,Start,(End-Start).GetSafeNormal(),Entropy);
@@ -963,9 +971,10 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
     }
     if(auto* Book=GetGameInstance()->GetSubsystem<UNightBook>();Book && Book->Shake)
     {
-        float Jolt=Age<.23f?FMath::Sin(Age*27.f)*FMath::Exp(-Age*17.f)*W.Kick:0.f;
-        Face.Pitch+=Jolt*.67f;
-        Face.Roll+=Jolt*.42f;
+        // Control recoil already moves the sight. Roll about the optical
+        // axis keeps the drawn dot on the same ray used to aim the muzzle.
+        if(Age>=0.f && Age<.23f)
+            Face.Roll+=FMath::Sin(Age*27.f)*FMath::Exp(-Age*17.f)*FMath::Min(1.4f,W.Kick*.42f)*(1.f-.55f*LocalZoom);
         View.Location.Z-=8.*FMath::Sin(LandAge*15.f)*FMath::Exp(-LandAge*8.);
     }
 #if !UE_BUILD_SHIPPING
@@ -1345,6 +1354,7 @@ namespace NightRelay { void ObservePose(ANightFighter& Fighter,float Dt); }
 #endif
 void ANightFighter::WeaponClock()
 {
+    if(BufferedPress && (!Holding || !ReadyBy(Now()+NightHandling::PressWindow)))BufferedPress=false;
     if(SwapPhase()>=1.f)SwapAt=-20;
     if(ReloadPhase()>=1.f)
     {
@@ -1357,7 +1367,7 @@ void ANightFighter::WeaponClock()
     }
     if(PendingBlow)ImpactTool();
     if(Holding && Mallet)Swing();
-    else if(Holding && WeaponStats().Repeating && ReadyToFire())Fire();
+    else if(Holding && (BufferedPress || WeaponStats().Repeating) && ReadyToFire())Fire();
     if(!UsingTool() && Gear[Gun].Loaded==0 && Now()>LastShot+.22f && ReloadAt<0 && HealAt<0)Reload();
 }
 

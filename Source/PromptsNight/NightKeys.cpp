@@ -257,11 +257,9 @@ void ANightPilot::FieldControls(float Dt)
         if(!AimOffset.IsNearlyZero())LookTime=1.27f;
         LookTime-=Dt;
         const bool Scope=!Driving && !InputMap && Down(EKeys::RightMouseButton);
-        const float Gain=Book->Sensitivity*.136f*(1.f-F->LocalZoom*.52f);
+        const double Gain=Book->Sensitivity*.136f*(1.f-F->LocalZoom*.52f)*(Driving?1.:F->OpticGain());
         if(Driving)Recoil={};
-        const FVector2D Motion=Recoil.Advance(Dt,{AimOffset.X*Gain,AimOffset.Y*Gain*(Book->Invert?-1.:1.)});
-        R.Yaw+=Motion.X;
-        R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+Motion.Y,Driving?-49.:-62.,Driving?16.:52.);
+        Recoil.Turn(R,Dt,{AimOffset.X*Gain,AimOffset.Y*Gain*(Book->Invert?-1.:1.)},Driving?-49.:-62.,Driving?16.:52.);
         R.Roll=0;
         if(Driving && LookTime<=0 && (FMath::Abs(F->Ride->Speed())>88.f || LastPedals==0))
         {
@@ -325,10 +323,8 @@ void ANightPilot::FieldControls(float Dt)
         }
     }
     float Lens=1.f-F->LocalZoom*(F->Gun==NightRules::Sniper?.72f:.36f);
-    float Gain=Lens*Book->Sensitivity*.125f;
-    const FVector2D Motion=Recoil.Advance(Dt,{AimOffset.X*Gain,AimOffset.Y*Gain*(Book->Invert?-1.:1.)});
-    R.Yaw+=Motion.X;
-    R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch)+Motion.Y,-82.,72.);
+    const double Gain=Lens*Book->Sensitivity*.125f*F->OpticGain();
+    Recoil.Turn(R,Dt,{AimOffset.X*Gain,AimOffset.Y*Gain*(Book->Invert?-1.:1.)},-82.,72.);
     R.Pitch=F->FollowSlide(R,Dt,!Book->FollowSlope || Aim || HeldKeys.Contains(EKeys::LeftMouseButton) ||
         FMath::Abs(AimOffset.Y)>.01 || FMath::Abs(Recoil.Offset.Y)>.003);
     R.Roll=0;
@@ -1064,6 +1060,15 @@ void ANightPilot::Invoke(FString Tag)
             if(Service->Panel!=0){Service->Panel=0;Edit(ENightEdit::None);return;}
             if(Service->Matched())return;
         }
+        if(Screen==ENightScreen::Profile)
+        {
+            auto Dest=BeforeProfile;
+            if(State->InRoom() && (Dest==ENightScreen::Play || Dest==ENightScreen::Network))Dest=ENightScreen::Room;
+            if((Dest==ENightScreen::Studio && !CanUseMotionLab()) || (Dest==ENightScreen::Room && !State->InRoom()))
+                Dest=State->InRoom()?ENightScreen::Room:ENightScreen::Play;
+            Menu(Dest);
+            return;
+        }
         if(Screen==ENightScreen::Play){Popup(ENightPopup::Options);return;}
         if(Screen==ENightScreen::Room){Popup(ENightPopup::Depart);return;}
         Menu(State->InRoom()?ENightScreen::Room:ENightScreen::Play);
@@ -1074,12 +1079,12 @@ void ANightPilot::Invoke(FString Tag)
     else if(Tag==TEXT("help"))Popup(ENightPopup::Help);
     else if(Tag==TEXT("rename"))
     {
-        if(Service && Service->SignedIn()){if(!State->InRoom()){Service->Panel=0;Menu(ENightScreen::Network);}}
-        else Popup(ENightPopup::Name);
+        if(!Service || !Service->SignedIn())Popup(ENightPopup::Name);
     }
     else if(Tag==TEXT("namebox"))Edit(ENightEdit::Name);
     else if(Tag==TEXT("savename"))
     {
+        if(Service && Service->SignedIn())return;
         Book->Alias=UNightBook::Clean(AliasEdit,18);
         Book->Alias=Book->SafeName();
         Book->Write();
@@ -1145,6 +1150,24 @@ void ANightPilot::Invoke(FString Tag)
     else if(InBattle())return;
     else if(Tag==TEXT("play"))Menu(State->InRoom()?ENightScreen::Room:ENightScreen::Play);
     else if(Tag==TEXT("trialfirst"))Toast(TEXT("Play your waiting trial before drawing a random skin."));
+    else if(Tag==TEXT("profile"))
+    {
+        if(Screen==ENightScreen::Profile || HostingOnly || (Service && Service->Matched()))return;
+        BeforeProfile=Screen;
+        ProfilePage=0;
+        Menu(ENightScreen::Profile);
+        if(Service && Service->SignedIn())Service->Refresh();
+    }
+    else if(Tag==TEXT("room_prev") && Screen==ENightScreen::Room)RoomPage=FMath::Max(0,RoomPage-1);
+    else if(Tag==TEXT("room_next") && Screen==ENightScreen::Room)++RoomPage;
+    else if(Tag==TEXT("profile_prev") && Screen==ENightScreen::Profile)ProfilePage=FMath::Max(0,ProfilePage-1);
+    else if(Tag==TEXT("profile_next") && Screen==ENightScreen::Profile)++ProfilePage;
+    else if(Tag==TEXT("profile_history") && Screen==ENightScreen::Profile)
+    {
+        LockerTab=2;
+        LockerPage=0;
+        Menu(ENightScreen::Locker);
+    }
     else if(Tag==TEXT("locker")){LockerTab=LockerPage=0;Menu(ENightScreen::Locker);}
     else if(Tag==TEXT("owned")){LockerTab=1;LockerPage=0;}
     else if(Tag==TEXT("available")){LockerTab=0;LockerPage=0;}

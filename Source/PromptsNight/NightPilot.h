@@ -167,7 +167,7 @@ public:
     void FilmStage();
     bool FilmRound();
     void UpdateStage(float Dt);
-    void ReportShot(ANightFighter* Source);
+    void ReportShot(ANightFighter* Source,int Kind,int Variant);
     void SetGun(int Slot);
     void Navigation(const FKey& K);
     bool IsReview() const;
@@ -276,6 +276,8 @@ public:
     bool SquadWatching=false,LeavingEarly=false,HostingOnly=false;
     TWeakObjectPtr<ANightFighter> Spectating;
     ENightScreen Screen=ENightScreen::Play;
+    ENightScreen BeforeProfile=ENightScreen::Play;
+    int ProfilePage=0,RoomPage=0;
     ENightPopup Modal=ENightPopup::None;
     ENightEdit Editing=ENightEdit::None;
     FString Draft,JoinIP,AliasEdit,Message,Reason,MatchTicket,ReviewKey;
@@ -304,6 +306,7 @@ public:
     FNightGunfire Gunfire;
     TWeakObjectPtr<ANightFighter> Hearing;
     float ToastEnd=-10,Flash=-10,HurtTime=-10,HitTime=-10,DamageAngle=0,ShotTime=-10;
+    int ShotModel=INDEX_NONE;
     float LastSpawn=-10,JoinAge=0,GripTime=0,LastBookmark=0;
     FVector2D LastMouse=FVector2D::ZeroVector;
     FString Drag,Hovered;
@@ -328,6 +331,7 @@ private:
     TWeakObjectPtr<ANightFighter> Arrival;
     int WarmFrames=0;
     FNightRecoil Recoil;
+    float LastTagSound=-10.f;
     bool NeedLobby=false;
     float ReturnAge=0;
     double LastClick=0;

@@ -24,7 +24,7 @@ for log,s in [(host,'host'),(guest,'guest')]:
     check(s+' clean teardown','Fatal error' not in log and 'Ensure condition failed' not in log and 'Error:' not in log)
     rank,field,tags,wins,pool=map(int,fields(r'Night result #(\d+) of (\d+), (\d+) tags. Wins (\d+) Blender (\d+)',log))
     report[s]=dict(placement=rank,players=field,eliminations=tags,wins=wins,blender_at_settlement=pool)
-    check(s+' award or release',field==32 and ((rank==1 and wins==1) or (rank>1 and wins==0 and pool>=1)))
+    check(s+' award or release',field==100 and ((rank==1 and wins==1) or (rank>1 and wins==0 and pool>=1)))
 check('assets arrived before host countdown',host.index('Night received verified skin')<host.index('Night launch 2 humans'))
 for s in 'hc':
     path=Path(f'Saved/QA/{label}{s}/Skins')

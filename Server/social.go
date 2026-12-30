@@ -139,28 +139,9 @@ func (s *server) socialState(w http.ResponseWriter, r *http.Request, p player) {
 		}
 	}
 	if m, present := result["match"].(obj); present {
-		seats := m["seats"].([]seat)
-		for i, x := range seats {
-			row := &seats[i]
-			if r.URL.Query().Get("history") == "1" {
-				offer, _, err := returning(s.db, x.ID)
-				if err != nil {
-					internal(w, err)
-					return
-				}
-				row.Return = offer
-				if err = s.db.QueryRow("SELECT count(*) FROM rounds WHERE uid=? AND skin=? AND rank=1", x.ID, x.Skin).Scan(&row.Crowns); err != nil {
-					internal(w, err)
-					return
-				}
-			}
-			if stock[x.Skin] {
-				continue
-			}
-			if err := s.db.QueryRow("SELECT title,bundle,portrait FROM skins WHERE id=? AND state='ready'", x.Skin).Scan(&row.Title, &row.Digest, &row.Portrait); err != nil {
-				internal(w, err)
-				return
-			}
+		if err := s.describeSeats(m["id"].(string), m["seats"].([]seat), r.URL.Query().Get("history") == "1"); err != nil {
+			internal(w, err)
+			return
 		}
 	}
 	ok(w, result)
@@ -203,12 +184,12 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 		bad(w, "Unknown skin.")
 		return
 	}
-	// Wire 6 adds upgrade events and tier-specific magazines, optics and fire rates.
+	// Wire 7 expands both the field and the human slots to 100.
 	// The lobby groups matching versions before reserving any seats.
 	// A user can still manage a party or leave a lobby on an older build.
 	joining := q.Action == "queue" || (q.Action == "ready" && q.Ready)
 	wire := r.URL.Query().Get("wire")
-	if joining && wire != "2" && wire != "3" && wire != "4" && wire != "5" && wire != "6" {
+	if joining && wire != "2" && wire != "3" && wire != "4" && wire != "5" && wire != "6" && wire != fullWire {
 		problem(w, http.StatusConflict, "Update PromptKnight at promptknight.fun before joining a match.")
 		return
 	}
@@ -235,14 +216,24 @@ func (s *server) results(w http.ResponseWriter, r *http.Request, p player) {
 			Rank, Eliminations  int
 		}
 	}
-	if !parse(w, r, &q, 8192) || s.limit(w, "result/"+p.ID, 35, 300) {
+	if !parse(w, r, &q, 48<<10) {
 		return
 	}
-	if !validID(q.Match, 32) || len(q.Scores) < 1 || len(q.Scores) > 8 {
+	// Eliminations can reach the host one at a time. Allow one report
+	// per human plus retries, independently of the ordinary solo bucket.
+	bucket, limit := "result/"+p.ID, 35
+	if q.Mode == "party" {
+		bucket, limit = "party-result/"+p.ID, 2*fullField+16
+	}
+	if s.limit(w, bucket, limit, 300) {
+		return
+	}
+	if !validID(q.Match, 32) || len(q.Scores) < 1 || len(q.Scores) > fullField {
 		bad(w, "Invalid match.")
 		return
 	}
 	roster := map[string]string{}
+	field := fullField
 	switch q.Mode {
 	case "solo":
 		if len(q.Scores) != 1 || q.Scores[0].ID != p.ID {
@@ -251,7 +242,7 @@ func (s *server) results(w http.ResponseWriter, r *http.Request, p player) {
 		}
 		roster[p.ID] = q.Scores[0].Skin
 	case "party":
-		roster = s.lobby.scoring(p.ID, q.Match)
+		roster, field = s.lobby.scoring(p.ID, q.Match)
 		if len(roster) == 0 {
 			problem(w, 403, "Only the host of this match can submit results.")
 			return
@@ -263,16 +254,9 @@ func (s *server) results(w http.ResponseWriter, r *http.Request, p player) {
 	seen := map[string]bool{}
 	for _, entry := range q.Scores {
 		skin, ok := roster[entry.ID]
-		field := 100
-		if q.Mode == "party" {
-			field = 32
-		}
 		// A player returned by an ambulance can be eliminated again.
 		// Keep placement bound to the original roster and solo rules unchanged.
-		maxEliminations := field - 1
-		if q.Mode == "party" {
-			maxEliminations = 99
-		}
+		maxEliminations := fullField - 1
 		if !ok || seen[entry.ID] || entry.Rank < 1 || entry.Rank > field || entry.Eliminations < 0 || entry.Eliminations > maxEliminations || !skinKey.MatchString(entry.Skin) || (skin != "" && skin != entry.Skin) {
 			bad(w, "Invalid score.")
 			return

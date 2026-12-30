@@ -181,7 +181,7 @@ void FUI::Social()
             !Net.SkinReady()?TEXT("Syncing your draw and earned skins…"):
             !Net.Captain()?TEXT("Your leader starts matchmaking"):
             !Net.CanPlay()?TEXT("Waiting for every party member to ready up."):
-            TEXT("32 fighters   •   Up to 8 people   •   Bots fill open places");
+            TEXT("100 fighters   •   Parties of 1–4   •   Bots fill open spots");
         Text(Tip,X,656,20,Net.LastError.IsEmpty()?Sea:Sun,Bold,Left,W);
         Button(TEXT("net.queue"),Entry,X,690,W,75,true,Net.Queued?Close:Arrow,!Net.Requesting && (Net.Queued || Ready || Net.CanPlay()));
         Button(TEXT("net.lan"),TEXT("Local network"),X,804,271,50,false,Network,!Net.Locked());

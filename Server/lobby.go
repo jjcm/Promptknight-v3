@@ -4,8 +4,25 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 )
+
+// Only wire 7 understands a full 100-human manifest. The field size is
+// fixed at reservation time so older binaries can still finish their rounds.
+const (
+	fullWire    = "7"
+	fullField   = 100
+	legacyField = 32
+	maxParty    = 4
+)
+
+func capacity(pool string) (humans, field int) {
+	if strings.HasPrefix(pool, fullWire+"/") {
+		return fullField, fullField
+	}
+	return 8, legacyField
+}
 
 var skinKey = regexp.MustCompile(`^[a-z0-9_]{1,72}$`)
 
@@ -56,6 +73,9 @@ type seat struct {
 	lostAt   int64 // Only set after a previously connected relay has gone away.
 }
 type reservation struct {
+	field         int
+	setupExtra    int64
+	art           *manifestArt
 	id            string
 	start, closed int64
 	seats         []seat
@@ -150,7 +170,7 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 		if !lead {
 			return "Only the party leader can invite."
 		}
-		if len(group.Members) >= 4 {
+		if len(group.Members) >= maxParty {
 			return "Your party is full."
 		}
 		if l.groups[target.ID] == group {
@@ -170,7 +190,7 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 		if len(group.Members) > 1 {
 			return "Leave your current party first."
 		}
-		if len(v.group.Members) >= 4 {
+		if len(v.group.Members) >= maxParty {
 			return "That party is full."
 		}
 		l.remove(p.ID)
@@ -254,7 +274,7 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch strin
 	invitations := []player{}
 	for _, k := range orderedKeys(l.invites[p.ID]) {
 		v := l.invites[p.ID][k]
-		if v.expires > now && l.groups[k] == v.group && v.group.Since == 0 && l.current[k] == nil && len(v.group.Members) < 4 {
+		if v.expires > now && l.groups[k] == v.group && v.group.Since == 0 && l.current[k] == nil && len(v.group.Members) < maxParty {
 			invitations = append(invitations, v.player)
 		}
 	}
@@ -270,22 +290,26 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch strin
 				seats[j].Proof = ""
 			}
 		}
-		result["match"] = obj{"id": m.id, "seats": seats, "slot": i, "ticket": seats[i].ticket, "proof": seats[i].Proof, "hosting": m.ready}
+		result["match"] = obj{"id": m.id, "field": m.field, "setupSeconds": 102 + m.setupExtra, "seats": seats, "slot": i, "ticket": seats[i].ticket, "proof": seats[i].Proof, "hosting": m.ready}
 	}
 	return result
 }
-func (l *lobby) scoring(host, match string) map[string]string {
+func (l *lobby) scoring(host, match string) (map[string]string, int) {
 	l.Lock()
 	defer l.Unlock()
 	m := l.matches[match]
-	if m == nil || m.seats[0].ID != host || !m.ready {
-		return nil
+	if m == nil || len(m.seats) == 0 || m.seats[0].ID != host || !m.ready {
+		return nil, 0
 	}
 	a := map[string]string{}
 	for _, v := range m.seats {
 		a[v.ID] = v.Skin
 	}
-	return a
+	field := m.field
+	if field == 0 {
+		field = legacyField
+	}
+	return a, field
 }
 
 // Snapshot the presenters under the mutex. Never hold a lobby lock
@@ -384,7 +408,7 @@ func (l *lobby) tick() {
 		if m.closed != 0 {
 			continue
 		}
-		if m.start+3600 < now || (!m.ready && m.start+110 < now) || (m.start+90 < now && m.peers[0] == nil && l.game[m.seats[0].ID]+60 < now) {
+		if m.start+3600 < now || (!m.ready && m.start+110+m.setupExtra < now) || (m.start+90 < now && m.peers[0] == nil && l.game[m.seats[0].ID]+60 < now) {
 			l.depart(m, m.seats[0].ID)
 		}
 	}
@@ -442,11 +466,12 @@ func (l *lobby) tick() {
 		return queue[i].Since < queue[j].Since
 	})
 	for len(queue) > 0 {
+		seats, field := capacity(queue[0].Pool)
 		chosen := []*party{}
 		tail := []*party{}
 		count := 0
 		for _, a := range queue {
-			if a.Pool == queue[0].Pool && count+len(a.Members) <= 8 {
+			if a.Pool == queue[0].Pool && count+len(a.Members) <= seats {
 				chosen = append(chosen, a)
 				count += len(a.Members)
 			} else {
@@ -454,19 +479,34 @@ func (l *lobby) tick() {
 			}
 		}
 		// Avoid splitting a party. Give a second team 12s to arrive, then fill with bots.
-		if count < 8 && queue[0].Since+12 > now {
+		if count < seats && queue[0].Since+12 > now {
 			// Skip this group for this tick, but let a full room in another group launch.
 			pool := queue[0].Pool
 			queue = slices.DeleteFunc(tail, func(a *party) bool { return a.Pool == pool })
 			continue
 		}
-		m := &reservation{id: id(16), start: now, peers: map[int]*peer{}}
+		m := &reservation{id: id(16), field: field, start: now, peers: map[int]*peer{}}
+		if field == fullField {
+			m.art = &manifestArt{}
+		}
 		for team, a := range chosen {
 			for _, v := range a.Members {
 				m.seats = append(m.seats, seat{player: v.player, Slot: len(m.seats), Team: team + 1, Skin: v.Skin, Proof: id(16), ticket: id(32)})
 				l.current[v.ID] = m
 			}
 			a.reset()
+		}
+		// Cold clients must fetch and verify their whole cast before travel.
+		// Only increase the join budget for distinct custom art. A missing
+		// host still expires on the normal heartbeat and reconnect paths.
+		if field == fullField {
+			art := make(map[string]bool, count)
+			for _, v := range m.seats {
+				if !stock[v.Skin] {
+					art[v.Skin] = true
+				}
+			}
+			m.setupExtra = int64(4 * max(0, len(art)-4))
 		}
 		l.matches[m.id] = m
 		queue = tail

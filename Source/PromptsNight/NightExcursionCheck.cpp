@@ -293,7 +293,7 @@ bool Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(co
         Contact.ImpactPoint=Hero.GetActorLocation()-V(0,0,87);
         Movement->Velocity=V(0.,0.,-FMath::Sqrt(2400.*FMath::Abs(Movement->GetGravityZ())));
         Hero.Landed(Contact);
-        QA.Check(Hero.Shield==SavedShield && Hero.Health==50,TEXT("12 metre fall bypasses shields"));
+        QA.Check(Hero.Shield==SavedShield && Hero.Health==75,TEXT("12 metre fall costs 25 HP and bypasses shields"));
         Movement->Velocity=V::ZeroVector;
     }
     if(Frame==772 && FParse::Param(FCommandLine::Get(),TEXT("NightReclaim")))

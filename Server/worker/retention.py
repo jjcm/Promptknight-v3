@@ -1,7 +1,7 @@
 """Local generation history, independent of gameplay ownership and CDN storage.
 
-Only a server acknowledgement can enrol an online job. Keep the three most
-recently generated successes across the two queues, plus any active work.
+Only a server acknowledgement can enrol an online job. Keep three successes
+and three failures across both queues, plus any active work.
 All paths are derived locally. Never follow links out of a skin directory.
 """
 from contextlib import contextmanager, ExitStack
@@ -215,9 +215,14 @@ def plan(jobs):
         receipts[job] = tag
         if os.path.lexists(job / CLEAN) and read(job / CLEAN) == tag:
             trimmed.add(job)
-    ready = sorted((p for p,t in receipts.items() if t["stage"] == "ready"),
-                   key=lambda p: (receipts[p]["generated_ns"],p.name), reverse=True)
-    kept = set(ready[:KEEP])
+    # A failed fit must survive the poll which reported it. Keep the
+    # two histories independent across both lanes. Already retired sources
+    # (including pre-upgrade failures) cannot fill a slot on restart.
+    kept = set()
+    for stage in ("ready", "failed"):
+        newest = sorted((p for p,t in receipts.items() if t["stage"] == stage and p not in trimmed),
+                        key=lambda p: (receipts[p]["generated_ns"],p.name), reverse=True)
+        kept.update(newest[:KEEP])
     return kept, {p:t for p,t in receipts.items() if p not in kept and p not in trimmed}
 
 
@@ -244,7 +249,7 @@ def clean_one(job, tag, settings, cache):
 
 
 def sweep(root, settings):
-    """One global order, one writer. Both lanes retry missed work at idle."""
+    """One order per outcome, one writer. Both lanes retry missed work at idle."""
     jobs = root / "jobs"
     cache = root.parent / "sabin-assets"
     folder(jobs)

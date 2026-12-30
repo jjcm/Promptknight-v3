@@ -317,7 +317,7 @@ void ANightMode::Start(ANightPilot* Host,bool Training)
     // countdown is running, and the drop reuses the very same list.
     Heading=Random.FRandRange(-PI,PI);
     const bool Solo=GetNetMode()==NM_Standalone;
-    const int Capacity=Solo?NightRules::SoloSize:NightRules::FieldSize;
+    constexpr int Capacity=NightRules::FieldSize;
     RivalOffset=Random.RandHelper(Capacity);
     const auto& Stock=UWardrobe::Starters();
     const int SkinStart=Random.RandHelper(Stock.Num());
@@ -503,25 +503,24 @@ void ANightMode::PlanStarts(FNightFormation& Plan,ANightIsland& Land)
     const double Theta=Heading;
     const auto& Districts=NightDestinations::Districts();
     auto& Airfields=Plan.Airfields;
-    Airfields=NightDestinations::Flights(Match->Seed,Match->Field==NightRules::SoloSize);
+    Airfields=NightDestinations::Flights(Match->Seed);
     auto& Spots=Plan.Spots;
     Spots.Reserve(Match->Field);
     // Alternate launch corridors so every human has a choice of unoccupied
     // ground or the nearest landmark, with a nearby source of supplies.
     for(int I=0;I<Match->Field;++I)
     {
-        const double A=Theta+2.*PI*((I*7)%Match->Field)/Match->Field;
         // Spread players evenly across drop sites. A flight has enough
         // reach to peel off toward a satellite house or a quieter farm.
         const int Sector=Airfields[I%Airfields.Num()];
         const FVector2D Center=Districts[Sector].At;
         const double R=Random.FRandRange(5730,11500);
-        // A full solo field has five or six gliders around each district.
+        // A full field has five or six gliders around each district.
         // Evenly space each group around its own centre. Simple slot
         // multiplication would put the fourth and fifth arrivals together.
         const int InGroup=1+(Match->Field-1-I%Airfields.Num())/Airfields.Num();
         const double Wing=2.*PI*(I/Airfields.Num())/InGroup;
-        const double Dir=(Match->Field==NightRules::SoloSize?Theta+Wing:A)+Sector*1.914;
+        const double Dir=Theta+Wing+Sector*1.914;
         FVector Spot=Land.SafeAt(Center+FVector2D(cos(Dir),sin(Dir))*R,155,Random);
         Spots.Add(Spot);
     }
@@ -621,7 +620,7 @@ void ANightMode::Drop()
         return;
     }
     Match->Phase=ENightPhase::Drop;
-    const auto Airfields=NightDestinations::Flights(Match->Seed,Match->Field==NightRules::SoloSize);
+    const auto Airfields=NightDestinations::Flights(Match->Seed);
     const auto& Districts=NightDestinations::Districts();
     for(int I=0;I<Fighters.Num();++I)
     {

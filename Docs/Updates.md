@@ -25,6 +25,25 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.8.0 update
+
+**Update everyone in your party before queuing.** [Multiplayer protocol 7](Online.md#multiplayer-compatibility) supports matches with 100 fighters and parties of up to four. Open your profile by clicking your name to see your stats and owned skins. Try the [new firing rhythm and reticles](Combat.md) on the island. Look for the new nursery at Orchid, the snow shelves under the rail viaduct and the shaded market in Saffron Dunes.
+
+| Installed version | Mac patch | Linux patch | Windows patch |
+| --- | ---: | ---: | ---: |
+| 0.7.2 | 70.90 MB | 53.63 MB | — |
+| 0.7.3 | 71.45 MB | 53.67 MB | — |
+| 0.7.4 | 70.75 MB | 53.68 MB | — |
+| 0.7.5 | 69.73 MB | 53.85 MB | — |
+| 0.7.6 | 70.53 MB | 53.43 MB | 52.35 MB |
+| 0.7.7 | 52.26 MB | 40.99 MB | 40.90 MB |
+| 0.7.8 | 52.18 MB | 40.72 MB | 40.10 MB |
+| 0.7.9 | 24.71 MB | 18.99 MB | 19.94 MB |
+
+On 0.7.0 or 0.7.1, accept the intermediate version in Play, then restart once more for 0.8.0. Check the version in the bottom right corner of the lobby.
+
+[All 20 patches](../Proof/Validation/Online/Updates080.json) passed public HTTPS verification. Each updater restored its previous installation after a simulated launch failure. With the download complete, the archived 0.7.9 updaters installed 0.8.0 and reached the lobby in 15.68 seconds on Mac and 10.49 seconds on Linux. Apple notarized the Mac build. [Windows testing](../Proof/Validation/Online/Windows080.json) covered a fresh installation and four archived updaters using Wine with DXVK. Native Windows remains untested.
+
 ## Public 0.7.9 update
 
 **Update everyone in your party before queuing.** This release uses [multiplayer protocol 6](Online.md#multiplayer-compatibility). It changes [weapon upgrades](Combat.md#weapon-finishes-and-upgrades) and the shape of the ground under [snowdrifts](../Proof/TeaTerraces.mp4). It also fixes a legacy rig that could miss [downed motion](SkinQA.md#checking-downed-motion-on-shipped-skins) in play.

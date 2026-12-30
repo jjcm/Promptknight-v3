@@ -53,6 +53,9 @@ void UNightOnline::NewReservation(const Json& Match)
     auto Key=Str(Match,TEXT("ticket"));
     int Index=int(Num(Match,TEXT("slot"),-1.));
     if(!Hex(Id,32) || !Hex(Key,64) || Index<0 || Index>=NightRules::HumanSlots)return;
+    if(Num(Match,TEXT("field"))!=NightRules::FieldSize)return;
+    TSet<FString> Ids;
+    TMap<int,int> TeamSizes;
     TArray<FNightReservation> Roster;
     for(const auto& V:Rows(Match,TEXT("seats")))
     {
@@ -66,6 +69,8 @@ void UNightOnline::NewReservation(const Json& Match)
         if(Entry.Slot!=Roster.Num() || Entry.Slot>=NightRules::HumanSlots || Entry.Team<1 ||
             Entry.Team>NightRules::HumanSlots || !Hex(Entry.Id,32) || Entry.Name.IsEmpty() ||
             !UNightBook::IsTrialKey(Entry.Skin) || ((!Index || Index==Entry.Slot) && !Hex(Entry.Proof,32)))return;
+        if(Ids.Contains(Entry.Id) || ++TeamSizes.FindOrAdd(Entry.Team)>NightRules::PartySize)return;
+        Ids.Add(Entry.Id);
         if(!UWardrobe::IsHouse(Entry.Skin))
         {
             FNightJob Costume=Inventory.FindRef(Entry.Skin);
@@ -84,7 +89,7 @@ void UNightOnline::NewReservation(const Json& Match)
     // A singleton playing against other parties is its own side.
     for(auto& Member:Roster)
     {
-        if(!Roster.ContainsByPredicate([&](auto& Other){return Other.Id!=Member.Id && Member.Team==Other.Team;}))Member.Team=0;
+        if(TeamSizes.FindRef(Member.Team)==1)Member.Team=0;
     }
     MatchId=Id;
     Slot=Index;
@@ -103,6 +108,8 @@ void UNightOnline::NewReservation(const Json& Match)
         Pilot->RosterChanged();
     }
     ReadyToHost=Flag(Match,TEXT("hosting"));
+    // The reservation grants extra setup time to large, uncached casts.
+    FormationSeconds=FMath::Clamp(int(Num(Match,TEXT("setupSeconds"),102.)),102,502);
     MatchedAt=FPlatformTime::Seconds();
     Progress=TEXT("Checking player skins");
     Queued=false;
@@ -178,16 +185,24 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
         return;
     }
     if(Tunnel && !Tunnel->Error.IsEmpty()){Failed(Tunnel->Error);return;}
-    if(!StartedRound && Now-MatchedAt>102.)
+    if(!StartedRound && Now-MatchedAt>FormationSeconds)
     {
         Failed(TEXT("Match timed out while forming the crew. Please queue again."));
         return;
     }
     if(!Tunnel)
     {
+        int Ready=0;
         for(const auto& Member:Seats)
-            if(!HasSyncedSkin(Member.Skin) ||
-               (!Member.Opponent.IsEmpty() && !HasSyncedSkin(Member.Opponent)))return;
+        {
+            if(HasSyncedSkin(Member.Skin) &&
+               (Member.Opponent.IsEmpty() || HasSyncedSkin(Member.Opponent)))++Ready;
+        }
+        if(Ready<Seats.Num())
+        {
+            Progress=FString::Printf(TEXT("Checking player skins    %d / %d"),Ready,Seats.Num());
+            return;
+        }
         Tunnel=MakeShared<FNightTunnel>();
         if(!Tunnel->Open(Slot,Seats.Num(),MatchId,Ticket))
         {

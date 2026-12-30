@@ -257,7 +257,7 @@ void ANightPilot::PlayerTick(float Dt)
         }
     }
     else if(Match->Phase==ENightPhase::Countdown && !Match->Match.IsEmpty() && LastWarm!=Match->Match &&
-            Match->Field==(Match->Practice?1:(GetNetMode()==NM_Standalone?NightRules::SoloSize:NightRules::FieldSize)) && Match->Lineup.Num()==Match->Field)
+            Match->Field==(Match->Practice?1:NightRules::FieldSize) && Match->Lineup.Num()==Match->Field)
     {
         if(WarmingFor!=Match->Match)
         {
@@ -465,7 +465,7 @@ void ANightPilot::ClientDeploy_Implementation(const FString& Ticket,const FStrin
 {
     const auto* State=StateOfPlay();
     const bool Tour=State && State->Practice && GetNetMode()==NM_Standalone && Field==1;
-    if(!Book || (!Tour && !Book->Reserve(Ticket,Key,Field)))
+    if(!Book || (!Tour && !Book->Reserve(Ticket,Key,Field,GetNetMode()!=NM_Standalone)))
     {
         Toast(TEXT("The selected skin could not be entered."),5);
         ServerLeave();
@@ -628,18 +628,28 @@ void ANightPilot::ClientHit_Implementation(ANightFighter* Target,uint8 Blocked,u
     // Rapid fire may cross the shield boundary or jump to the next
     // opponent. Never merge one player's shield with another's health.
     const bool Same=Target && HitTarget.Get()==Target;
+    const float Stamp=Time();
+    const bool Together=Same && Stamp==HitTime;
     if(!Same)BreakTime=-20.f;
-    if(!Same || Time()-HitTime>=.39f)DamageNumber=ShieldNumber=0;
+    if(!Same || Stamp-HitTime>=.39f)DamageNumber=ShieldNumber=0;
     HitTarget=Target;
     DamageNumber+=Lost;
     ShieldNumber+=Blocked;
-    if(Confirmed || Time()-HitTime>.052f)
-        GetWorld()->GetSubsystem<UNightSound>()->Play(Confirmed?"Down":Crit?"Crit":"Tag",Confirmed?.342f:Crit?.279f:.216f);
-    HitTime=Time();
+    // Limit ordinary ticks against the last sound, not the last pellet.
+    // Keep the decisive cue even when packets arrive on the same frame.
+    if(Confirmed || Knock || Broken || (Crit && !(Together && CriticalFlag)) ||
+       HitTime<0.f || Stamp-LastTagSound>.045f)
+    {
+        const float Pitch=Confirmed?1.f:Knock?.82f:Crit?1.f:Broken?1.25f:Blocked?1.11f:.95f;
+        GetWorld()->GetSubsystem<UNightSound>()->Play(Confirmed || Knock?"Down":Crit?"Crit":"Tag",
+            Confirmed?.342f:Knock?.30f:Crit || Broken?.279f:.216f,Pitch);
+        LastTagSound=Stamp;
+    }
+    HitTime=Stamp;
     if(Broken)BreakTime=HitTime;
     KillFlag=Confirmed;
     KnockFlag=Knock;
-    CriticalFlag=Crit;
+    CriticalFlag=Crit || (Together && CriticalFlag);
 }
 void ANightPilot::Hurt(FVector From,float Damage)
 {
@@ -650,7 +660,7 @@ void ANightPilot::Hurt(FVector From,float Damage)
     HurtTime=Time();
     DamageAngle=Offset.SizeSquared()<10?1000:Offset.Rotation().Yaw;
 }
-void ANightPilot::ReportShot(ANightFighter* Source)
+void ANightPilot::ReportShot(ANightFighter* Source,int Kind,int Variant)
 {
     auto* Listen=Viewing();
     if(!InBattle() || !Listen || !Source)return;
@@ -665,11 +675,13 @@ void ANightPilot::ReportShot(ANightFighter* Source)
         return;
     }
     ShotTime=Time();
+    ShotModel=Kind*NightRules::Variants+Variant;
     if(Source!=Fighter())return;
-    float Kick=Source->WeaponStats().Kick*(Source->IsAiming?.53f:1.f);
+    // The multicast describes the gun that fired. A gear update can arrive
+    // on another frame, especially when a guest swaps straight after a shot.
+    float Kick=NightRules::Gun(Kind,Variant).Kick*(Source->IsAiming?.53f:1.f);
     if(Source->bIsCrouched && Source->SlideProgress()<0)Kick*=.8f;
-    if(Source->Gear.IsValidIndex(Source->Gun))
-        Recoil.Impulse(Source->Gun,Source->Gear[Source->Gun].Variant,Kick,ShotTime);
+    Recoil.Impulse(Kind,Variant,Kick,ShotTime);
 }
 
 void ANightPilot::UpdateHiddenComponents(const FVector& Location,TSet<FPrimitiveComponentId>& Hidden)
