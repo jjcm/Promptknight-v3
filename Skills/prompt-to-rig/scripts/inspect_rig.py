@@ -106,7 +106,7 @@ class Player:
         return positions
 
 
-def measure(player):
+def test_edges(player):
     # Distances in the GLB are metres. Mirror the physical edge and seam
     # definitions of the pre-camera check, across every exported key.
     v, f = player.v, player.f
@@ -114,7 +114,12 @@ def measure(player):
     length = np.linalg.norm(v[a] - v[b], axis=1)
     ok = length > max(.002, np.ptp(v, axis=0).max() * .00165)
     require(ok.sum() >= 36, 'No usable edges')
-    a, b, length = a[ok], b[ok], length[ok]
+    return a[ok], b[ok], length[ok]
+
+
+def measure(player):
+    v, f = player.v, player.f
+    a, b, length = test_edges(player)
     _, first, group = np.unique(np.round(v*50000.), axis=0, return_index=True, return_inverse=True)
     pair = first[group.flatten()]
     duplicate = np.flatnonzero(pair != np.arange(len(pair)))

@@ -44,6 +44,37 @@ class WorkshopChecks(unittest.TestCase):
         self.root = Path(tmp.name)
         self.mesh, self.points, self.video = rig.example()
 
+    def test_stationmaster_surface(self):
+        model, = rig.example(rig.REPAIR_MODEL)
+        self.assertEqual(workshop.route(rig.REPAIR_PROMPT)['rig'], 'biped')
+        verts, faces, *_ = GLB(model).surface(static=True)
+        self.assertEqual((len(verts), len(faces)), (74028, 69232))
+
+    def test_stretch_overlay_marks_both_ends_and_repeated_vertices(self):
+        import recovery_demo as demo
+        xyz = np.array([[0., 0., 0.], [1., 0., 0.], [5., 0., 0.], [6., 0., 0.]])
+        edges = np.arange(3), np.arange(1, 4), np.ones(3)
+        p99, colors = demo.strain(xyz, edges)
+        self.assertAlmostEqual(p99, 3.94)
+        np.testing.assert_array_equal(colors[:, 3], [0., 1., 1., 0.])
+        np.testing.assert_array_equal(colors[1], [255., 47., 83., 1.])
+
+    def test_reject_a_different_performance(self):
+        import recovery_demo as demo
+        from types import SimpleNamespace
+        def player(extra):
+            n = 2 + int(extra)
+            return SimpleNamespace(v=[], f=[], texture=b'paint', normal=[], uv=[],
+                n=n, names=['root', 'hip']+['brush']*extra, rest=np.zeros((n, 3)),
+                parent=np.arange(n)-1, clips={'mobility': (np.arange(37), np.zeros((37, n, 4, 4)))})
+        a, b = player(False), player(True)
+        demo.correspondence(a, b)
+        b.clips['mobility'][1][-1, 1, 0, 0] = .01
+        with self.assertRaisesRegex(ValueError, 'identically'):
+            demo.correspondence(a, b)
+        with self.assertRaisesRegex(ValueError, 'surface'):
+            demo.correspondence(a, SimpleNamespace(v=[1.]))
+
     def test_small_guides_fit_encoder_without_loosening_cutouts(self):
         from PIL import Image
         file = self.root/'guide.png'

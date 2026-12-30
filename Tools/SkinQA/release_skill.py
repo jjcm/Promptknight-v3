@@ -20,6 +20,7 @@ TEXT = (
     'SKILL.md', 'requirements.txt', 'agents/openai.yaml',
     'references/pipeline.md', 'references/observations.md', 'references/recovery.md',
     'scripts/compare_pair.py', 'scripts/design.py', 'scripts/engine.py', 'scripts/glb_io.py',
+    'scripts/recovery_demo.py', 'scripts/recovery.html',
     'scripts/inspect_rig.py', 'scripts/read_pair.py', 'scripts/rehearsal.py', 'scripts/rig.py',
     'scripts/sculpt.py', 'scripts/showcase.py', 'scripts/workshop.py', 'scripts/test_workshop.py',
 )
@@ -53,7 +54,7 @@ def bundle():
         if key.endswith('.py'):
             compile(raw, key, 'exec')
     # Never select a user's latest drawing, registration or model by wildcard.
-    for path in rig.example():
+    for path in rig.example() + rig.example(rig.REPAIR_MODEL):
         data['assets/'+path.name] = checked(path)
     data['SHA256SUMS'] = ''.join(f'{hashlib.sha256(v).hexdigest()}  {k}\n'
                                   for k,v in sorted(data.items())).encode()

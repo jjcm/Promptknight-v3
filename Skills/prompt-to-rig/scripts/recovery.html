@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Repair the tail · PromptKnight</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#091126;--ink:#fffef5;--muted:#acc0db;--rule:#314667;--aqua:#76e4f7;--warm:#ff8c86;--lime:#dcfb4f}
+body{margin:0;background:radial-gradient(ellipse at 76% 7%,#1a3254,transparent 64%),var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:1110px;width:93%;margin:auto;padding:clamp(20px,3vh,42px) 0 36px}
+header,section,nav,.labels,.top,.mode,.group,.tag,button,.ruler,.plot{display:flex;align-items:center;gap:.65rem}
+header,.labels,.top,nav,.ruler{justify-content:space-between}
+header{letter-spacing:.12em;font-size:.76rem;font-weight:850;color:var(--aqua);padding-bottom:1rem;border-bottom:1px solid var(--rule)}
+.logo{display:flex;align-items:center;gap:10px;font-style:italic;color:var(--ink);font-size:1.04rem;letter-spacing:-.04em}
+.logo em{color:var(--lime)}
+.logo svg{width:1.6rem;height:1.8rem}
+.top{margin:1.25rem 0 1.1rem;flex-wrap:wrap;gap:1rem}
+h1{margin:0;font:italic 1000 clamp(2rem,4.5vw,3.4rem)/1 system-ui,sans-serif;letter-spacing:-.06em;text-transform:uppercase}
+p{margin:0;color:var(--muted)}
+.top p{margin-top:.56rem}
+button{border:1px solid var(--rule);background:#182f51;color:var(--ink);cursor:pointer;border-radius:10px;padding:.6rem .95rem;font:inherit;font-weight:750;font-size:.9rem;justify-content:center;white-space:nowrap}
+button:hover{background:#29466d}
+button:focus-visible,input:focus-visible{outline:3px solid var(--aqua);outline-offset:3px}
+.mode{padding:.25rem;background:#071326;border-radius:12px;gap:0}
+.mode button{background:transparent;border:0;color:#bdcce4}
+.mode button[aria-pressed=true]{background:#294870;color:white;box-shadow:0 2px 3px #081023}
+section{align-items:stretch;gap:14px}
+article{width:50%;min-width:0;background:linear-gradient(#172e50,#233c5a);border:1px solid #3d5a79;border-radius:17px;overflow:hidden;--key:var(--warm)}
+article+article{--key:var(--lime)}
+.labels{background:#10213c;padding:.8rem 1.25rem;gap:.2rem}
+h2{margin:0;font:850 1.07rem/1.35 system-ui,sans-serif;letter-spacing:-.024em}
+.tag{gap:.5em;color:var(--key);letter-spacing:.05em;font-weight:750;text-transform:uppercase;font-size:.78rem}
+.tag:before{content:'';width:.62em;height:.62em;border-radius:50%;background:currentColor}
+output{text-align:right;color:var(--key);font-size:1.85rem;font-weight:820;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+sub{font-weight:600;color:var(--muted);font-size:.74rem;display:block;margin-top:6px;letter-spacing:0}
+.stage{position:relative;isolation:isolate;background:radial-gradient(ellipse at 45% 46%,#4c6f90 0%,#294663 52%,#192d47 100%)}
+.stage:after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 34% 6% at 56% 90%,#0912229c,transparent),linear-gradient(transparent 83%,#07152c45 83.2%,transparent);z-index:-1}
+img{display:block;width:100%;aspect-ratio:640/484;object-fit:contain}
+.ruler{margin:9px 2px 15px;font-size:.86rem;color:var(--muted);flex-wrap:wrap;gap:.32em 2em}
+.key{display:inline-flex;align-items:center;gap:.5rem}
+.key:before{content:'';width:58px;background:linear-gradient(90deg,#ffbe30,#ff2f53);height:.48rem;border-radius:10px}
+.controls{border:1px solid var(--rule);border-radius:16px;background:#0e1c34;padding:1rem 1.28rem}
+nav svg{width:1.1em;height:1.1em;fill:currentColor}
+#play{color:#111930;background:var(--lime);min-width:6.1rem;border-color:transparent}
+#play:hover{background:#f0ff94}
+#read{font-size:.89rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+#read b{color:var(--ink)}
+.group{gap:.4rem}
+.group button{padding:.62rem}
+.plot{position:relative;height:80px;margin:14px 6px 2px;background:linear-gradient(90deg,#ffffff0d 1px,transparent 1px);background-size:8.333% 100%;cursor:ew-resize}
+.plot svg{width:100%;height:100%;overflow:visible}
+#cursor{position:absolute;inset-block:0;width:2px;transform:translateX(-1px);background:var(--ink);box-shadow:0 0 8px #fff8;pointer-events:none}
+#timeline{position:absolute;-webkit-appearance:none;appearance:none;left:-8px;top:0;width:calc(100% + 16px);height:100%;cursor:ew-resize;margin:0;background:transparent}
+#timeline::-webkit-slider-thumb{width:16px;height:16px;border-radius:10px;-webkit-appearance:none;background:#fff;transform:translateY(40px);box-shadow:0 0 0 3px #20395e}
+#timeline::-moz-range-thumb{width:16px;height:16px;border-radius:10px;background:#fff;transform:translateY(40px)}
+.legend{display:flex;gap:.8em 1.8em;flex-wrap:wrap;margin-top:18px;color:var(--muted);font-size:.85rem}
+.legend span{display:flex;align-items:center;gap:.45em}
+.legend span:before{content:'';width:1.3em;border-top:3px solid var(--warm)}
+.legend span:nth-child(2):before{border-color:var(--lime)}
+.legend span:last-child:before{border-top:1px dashed var(--muted)}
+details{margin-top:1.25rem;padding-inline:.25em}
+summary{color:var(--aqua);font-weight:700;cursor:pointer}
+details p{max-width:84ch;margin-top:.75em;font-size:.95rem}
+@media(max-width:720px){
+main{width:94%}.top{margin:15px 0}.top p{font-size:.93rem}
+header{letter-spacing:.03em;font-size:.63rem}.logo{font-size:.88rem}
+section{gap:8px}article{border-radius:12px}.labels{display:block;padding:.68rem .72rem}
+h2{font-size:1rem}.tag{font-size:.7rem}
+output{display:flex;text-align:left;align-items:baseline;font-size:1.46rem;gap:.4rem;margin-top:.47rem}
+sub{font-size:.66rem}.ruler{font-size:.78rem}.controls{padding:.85rem}
+nav{flex-wrap:wrap;gap:.55rem}#read{order:-1;width:100%}
+.group{gap:.25rem}button{font-size:.84rem;padding:.55rem .63rem}
+#play{min-width:5rem}.group button{padding:.63rem .52rem}.plot{height:68px}
+#timeline::-webkit-slider-thumb{transform:translateY(34px)}
+#timeline::-moz-range-thumb{transform:translateY(34px)}
+.legend{gap:.4em 1em;font-size:.77rem}}
+@media(max-width:380px){#play{min-width:3.5rem}#play svg{display:none}button{padding-inline:.52rem}.group button{padding:.63rem .42rem}.labels{padding:.66rem .45rem}output{font-size:1.26rem}sub{font-size:.62rem}}
+</style>
+</head>
+<body><main>
+<header>
+<div class="logo"><svg viewBox="0 0 30 34" aria-hidden="true"><path d="M4 11 15 1l11 10v12L15 33 4 23Z" fill="#78ddff"/><path d="m4 14 11 3 12-4-1 7-11 4-11-4Z" fill="#101c36"/><path d="M5 10 15 1l9 8-9-2-5 5ZM7 22l3 1v4Zm6 2h3v8Z" fill="#fff"/></svg><span>PROMPT<em>KNIGHT</em></span></div>
+<span>PROMPT TO RIG &nbsp; / &nbsp; FIT TEST</span></header>
+<div class="top"><div><h1>Repair the tail</h1>
+<p>The first fit pulled the panda’s tail along with its ankle. Scrub to see the difference.</p></div>
+<div class="mode" role="group" aria-label="Surface color"><button id="skin" aria-pressed="false">Texture</button><button id="heat" aria-pressed="true">Show stretch</button></div></div>
+<section aria-label="Synchronized views">
+<article><div class="labels"><div><div class="tag">Rejected</div><h2>First fit</h2></div><output><span id="left"></span><sub>99th percentile</sub></output></div>
+<div class="stage"><img id="before" alt="First rig with an overstretched tail"></div></article>
+<article><div class="labels"><div><div class="tag">Passed</div><h2>Reweighted</h2></div><output><span id="right"></span><sub>99th percentile</sub></output></div>
+<div class="stage"><img id="after" alt="Repaired rig with a separate tail joint"></div></article>
+</section>
+<div class="ruler"><span class="key" id="hint">Orange to red marks stretched edges</span><span>Same mesh &nbsp;·&nbsp; <span id="joints"></span> shared joints &nbsp;·&nbsp; 24 fps</span></div>
+<div class="controls">
+<nav aria-label="Playback"><div class="group">
+<button id="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2 22 12 5 22Z"/></svg><span>Play</span></button>
+<button id="prev" aria-label="Previous frame"><svg viewBox="0 0 24 24"><path d="M4 3h3v18H4zm16 0L8 12l12 9Z"/></svg></button>
+<button id="next" aria-label="Next frame"><svg viewBox="0 0 24 24"><path d="M17 3h3v18h-3zM4 3l12 9L4 21Z"/></svg></button></div>
+<span id="read"></span><button id="peak">Peak stretch</button>
+</nav>
+<div class="plot"><svg id="chart" role="img" aria-label="99th percentile of edge stretch at each frame" viewBox="0 0 900 80" preserveAspectRatio="none"></svg>
+<div id="cursor"></div><input type="range" id="timeline" min="0" step="1" aria-label="Test frame"></div>
+<div class="legend"><span id="max0"></span><span id="max1"></span><span>3.25× limit</span></div>
+</div>
+<details><summary>What changed in the rig?</summary>
+<p>The original weights let the ankle tug on nearby tail vertices. The solver followed connections on the surface to keep those vertices attached to the panda’s body. An extra joint lifts the brush just above the ground. Both rigs run the same procedural motion test. This comparison uses no video tracking.</p>
+<p>Each frame measures <span id="edges"></span> triangle edges, counting shared edges for each face. A value of 1.40× means 99% of them are at most 40% longer than at rest. The overlay starts at 1.4× and reaches red at 3.25×, using the most stretched edge at each vertex. A few red spots can remain on a passing fit.</p>
+<p>The chart shows one of several checks. The inspector also checks the 99.9th percentile, gaps between coincident vertices and the exported skeleton. See recovery.json for the complete measurements. Use the arrow keys to step through individual frames.</p>
+</details>
+</main>
+<script>
+'use strict'
+const data=__RIG_FRAMES__
+const $=id=>document.getElementById(id)
+const frames=data.frames,n=frames.length,max=[0,1].map(k=>Math.max(...frames.map(c=>c.p99[k])))
+const peak=frames.findIndex(c=>c.p99[0]===max[0])
+const fmt=n=>n.toFixed(2)+'×'
+let layer='stress',index=peak,playing=false,start=0,animation
+$('timeline').max=n-1
+$('joints').textContent=data.shared
+$('edges').textContent=data.edges.toLocaleString()
+$('max0').textContent='First fit · '+fmt(max[0])+' peak'
+$('max1').textContent='Reweighted · '+fmt(max[1])+' peak'
+const x=i=>900*i/(n-1), y=r=>76-70*(r-1)/(Math.max(...max,3.25)-1)
+function line(points,color,dash=''){
+ const p=document.createElementNS('http://www.w3.org/2000/svg','polyline')
+ for(const [key,value] of Object.entries({points,fill:'none',stroke:color,'stroke-width':dash?1.1:2.5,'stroke-dasharray':dash,'vector-effect':'non-scaling-stroke'}))p.setAttribute(key,value)
+ $('chart').append(p)
+}
+line('0,'+y(3.25)+' 900,'+y(3.25),'#a3bddd','5 5')
+for(const k of [0,1])line(frames.map((f,i)=>x(i)+','+y(f.p99[k])).join(' '),k?'#dcfb4f':'#ff8c86')
+function draw(i){
+ index=(i+n)%n
+ const f=frames[index]
+ for(const [k,id] of ['before','after'].entries()){
+  $(id).src='data:image/webp;base64,'+f[layer][k]
+  $(k?'right':'left').textContent=fmt(f.p99[k])
+ }
+ $('cursor').style.left=(100*index/(n-1))+'%'
+ $('timeline').value=index
+ $('timeline').setAttribute('aria-valuetext','Frame '+(index+1)+' of '+n)
+ $('read').textContent='Frame '+String(index+1).padStart(2,'0')+' / '+n+'　'+(index/24).toFixed(2)+' s'
+}
+function stop(){
+ playing=false
+ cancelAnimationFrame(animation)
+ $('play').setAttribute('aria-label','Play')
+ $('play').querySelector('span').textContent='Play'
+ $('play').querySelector('path').setAttribute('d','M5 2 22 12 5 22Z')
+}
+function tick(now){
+ if(!playing)return
+ const i=Math.floor((now-start)*24/1000)%n
+ if(i!==index)draw(i)
+ animation=requestAnimationFrame(tick)
+}
+$('play').onclick=()=>{
+ if(playing)return stop()
+ playing=true
+ $('play').setAttribute('aria-label','Pause')
+ $('play').querySelector('span').textContent='Pause'
+ $('play').querySelector('path').setAttribute('d','M4 3h6v18H4zM14 3h6v18h-6z')
+ start=performance.now()-index*1000/24
+ animation=requestAnimationFrame(tick)
+}
+function seek(i){stop();draw(i)}
+$('timeline').oninput=e=>seek(+e.target.value)
+$('timeline').onpointerdown=stop
+$('prev').onclick=()=>seek(index-1)
+$('next').onclick=()=>seek(index+1)
+$('peak').onclick=()=>seek(peak)
+for(const id of ['heat','skin'])$(id).onclick=()=>{
+ layer=id==='heat'?'stress':'photo'
+ for(const name of ['heat','skin'])$(name).setAttribute('aria-pressed',String(name===id))
+ $('hint').style.visibility=id==='heat'?'visible':'hidden'
+ draw(index)
+}
+document.addEventListener('keydown',e=>{
+ if(e.target===$('timeline')||e.ctrlKey||e.altKey||e.metaKey)return
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){
+  e.preventDefault()
+  seek(index+(e.key==='ArrowLeft'?-1:1))
+ }
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+draw(peak)
+</script></body>
+</html>

@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse
 import io
+import hashlib
 import tarfile
 import zipfile
 
@@ -29,6 +30,21 @@ def public_parts(root=ROOT):
     yield 'assets/rigging/layout.css', style.encode()
     for name in FILES:
         yield 'assets/rigging/'+name, read('Proof/FromPrompt/'+name)
+    # The skill's offline report is one portable file. On the site, serve
+    # the same assets separately under the site's strict same-origin policy.
+    report = read('Proof/FromPrompt/recovery.html')
+    if hashlib.sha256(report).hexdigest() != '124c436398db5495f80090b6f6ca374d62a4be59b5b7ebaedd97c71ee9f7d622':
+        raise ValueError('Check the public stationmaster replay before publishing')
+    start, rest = report.decode().split('<style>')
+    css, rest = rest.split('</style>')
+    body, rest = rest.split('<script>')
+    js, end = rest.split('</script>')
+    standalone = (start.replace("'unsafe-inline'", "'self'") +
+        '<link rel="stylesheet" href="recovery.css">' + body +
+        '<script src="recovery.js"></script>' + end)
+    yield 'assets/rigging/recovery.html', standalone.encode()
+    yield 'assets/rigging/recovery.css', css.encode()
+    yield 'assets/rigging/recovery.js', js.encode()
     film = read('Skills/prompt-to-rig/assets/fin-stroke.mp4')
     archive = read('Skills/prompt-to-rig.zip')
     with zipfile.ZipFile(io.BytesIO(archive)) as kit:

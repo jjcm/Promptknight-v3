@@ -186,7 +186,7 @@ def peaks(row):
             for k in ('p99', 'p999', 'crack_cm', 'max') if row.get('tests')}
 
 
-def build_surface(model, spec, target, attempt, out):
+def build_surface(model, spec, target, attempt, out, *, capture_initial=False):
     import anatomy
     import fitcheck
     import pose
@@ -220,6 +220,12 @@ def build_surface(model, spec, target, attempt, out):
     original = load(report)
     dump(folder/'before.json', original)
     attempt.update(before=peaks(original), failed=problems(original['checks']))
+    if capture_initial:
+        # The checked-in panda exercises the real first attempt. Keep its
+        # rejected export inside the short-lived work directory only.
+        import pack
+        baseline = pose.Actor(target)
+        pack.editable(baseline, model, Path('first.glb'), {'mobility': motion_test(baseline)})
     passed = first or fitcheck.initial(key, target)
     tested = load(report)
     dump(folder/'after.json', tested)
@@ -237,7 +243,7 @@ def build_surface(model, spec, target, attempt, out):
     return pose.Actor(target)
 
 
-def bind(model, spec, out, receipt):
+def bind(model, spec, out, receipt, *, capture_initial=False):
     import camera
     import pose
     key, kind = spec['id'], spec['rig']
@@ -251,7 +257,7 @@ def bind(model, spec, out, receipt):
         if step != 'standard':
             options[step] = True
         try:
-            actor = build_surface(model, options, folder, attempt, out)
+            actor = build_surface(model, options, folder, attempt, out, capture_initial=capture_initial)
         except (ValueError, AssertionError, np.linalg.LinAlgError) as e:
             attempt['error'] = str(e) or 'Anatomy assertion failed'
             if step == steps[-1]:

@@ -173,7 +173,20 @@ def session(browser,full=True,no_msaa=False):
         assert p.locator('#manta').get_attribute('data-state')=='ready'
     assert not errors,errors
     assert p.evaluate('window.policy')==[], 'Content policy violation'
-    print('Passed two comparisons, GPU heat, joint overlay, synchronized scrubbing and film playback.')
+    p.get_by_role('link',name='Compare both fits frame by frame').click()
+    p.locator('#before').wait_for(state='visible')
+    p.evaluate('Promise.all([...document.images].map(i=>i.decode()))')
+    assert p.locator('#left').inner_text() == '3.63×'
+    p.locator('#skin').click()
+    p.locator('#prev').click()
+    assert p.locator('#timeline').input_value() == '36'
+    p.locator('#heat').click()
+    p.locator('#peak').click()
+    p.evaluate('Promise.all([...document.images].map(i=>i.decode()))')
+    assert p.locator('#timeline').input_value() == '0'
+    assert not errors, errors
+    assert p.evaluate('window.policy')==[], 'Content policy violation on recovery report'
+    print('Passed comparisons, recovery report, GPU heat, joint overlay, synchronized scrubbing and film playback.')
 
 
 with sync_playwright() as pw:

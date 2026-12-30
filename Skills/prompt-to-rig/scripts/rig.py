@@ -29,9 +29,13 @@ DEMO = {
 DEMO_PROMPT = 'A chubby sky manta with two great quilted emerald wings, a cream underside and a single long tail.'
 
 
-def example():
+REPAIR_MODEL = {'switchyard.glb': '19751649997c8eaca35819d12eca59427e50e55e6319274c8579baa058bb9c50'}
+REPAIR_PROMPT = 'A red panda stationmaster standing upright on two short legs with a striped tail.'
+
+
+def example(assets=DEMO):
     paths = []
-    for name, expected in DEMO.items():
+    for name, expected in assets.items():
         path = ROOT/'assets'/name
         if path.is_symlink() or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError('Missing or altered example '+name)
@@ -42,6 +46,7 @@ def example():
 def doctor():
     import importlib
     example()
+    example(REPAIR_MODEL)
     if not shutil.which('c++'):
         raise ValueError('Install a C++17 compiler in PATH for CPU rasterization')
     for name in ('numpy', 'scipy', 'PIL', 'cv2', 'trimesh', 'networkx', 'xatlas', 'pymeshlab',
@@ -83,6 +88,9 @@ def run(args):
     if args.action == 'demo':
         args.mesh, args.points, args.film = example()
         args.description, args.movement = DEMO_PROMPT, 'run'
+    if args.action == 'repair-demo':
+        args.mesh, = example(REPAIR_MODEL)
+        args.description, args.film, args.points = REPAIR_PROMPT, None, None
     if args.action == 'build' and args.film and not args.points:
         if not all(shutil.which(name) for name in ('ffmpeg', 'ffprobe')):
             raise ValueError('Raw take reading requires ffmpeg and ffprobe in PATH')
@@ -121,7 +129,8 @@ def run(args):
                 src = Path('source.glb')
                 receipt['input'] = workshop.canonical(args.mesh, src)
                 stage('bind and stress test')
-                actor, cfg = workshop.bind(src, spec, out, receipt)
+                compare = args.action == 'repair-demo'
+                actor, cfg = workshop.bind(src, spec, out, receipt, capture_initial=compare)
                 if args.film and not args.points:
                     import compare_pair
                     stage('learn landmarks and compare silhouettes')
@@ -150,6 +159,10 @@ def run(args):
                 pack.editable(actor, src, workfile, clips)
                 stage('check playback')
                 review(workfile, out, args.movie, receipt)
+                if compare:
+                    stage('compare recovered poses')
+                    import recovery_demo
+                    recovery_demo.compare(Path('first.glb'), workfile, out, receipt)
                 workfile.replace(out/'character.glb')
         receipt.update(passed=True, stage='complete')
     except Exception as exc:
@@ -167,7 +180,7 @@ def main():
     p.add_argument('--debug', action='store_true')
     commands = p.add_subparsers(dest='action', required=True)
     commands.add_parser('doctor', help='Check native dependencies and the demo checksums')
-    for name in ('plan', 'demo', 'build', 'inspect'):
+    for name in ('plan', 'demo', 'repair-demo', 'build', 'inspect'):
         sub = commands.add_parser(name)
         if name in ('plan', 'build'):
             sub.add_argument('--description', required=True, help='Short description of a character and stance')

@@ -30,7 +30,7 @@ The panda still swept its tail through the floor on a deep step. [One additional
 
 ### One panda, two fits
 
-We checked 237,145 edges in each of 37 procedural poses. Both files have the same vertices, triangles, UVs and motion on their 23 shared joints. The repair changes weights and adds a tail joint. The clip is a mobility test. We did not use it as evidence of video tracking.
+The Mac run checked 237,145 edges in each of 37 procedural poses. A separate Linux rebuild checked 237,147. Both measured the same peak values to two decimal places. Both files have the same vertices, triangles, UVs and motion on their 23 shared joints. The repair changes weights and adds a tail joint. The clip is a mobility test. We did not use it as evidence of video tracking.
 
 | Measured on the exported GLB | First fit | Repaired |
 | --- | ---: | ---: |
@@ -171,6 +171,16 @@ Open `character.glb`, `playback-0.mp4` and `inspection.json` in the output folde
 ```
 
 For another character, start with [the drawing and reconstruction guide](../Skills/prompt-to-rig/references/pipeline.md). The optional local artist and TRELLIS.2 adapters need their own model installations. Bring an original paired video to the [motion step](../Skills/prompt-to-rig/references/observations.md). The workshop cannot create a new source performance on its own.
+
+### Reproduce the red panda repair
+
+The second example starts with the textured static sculpt. It runs the original fit, the weight repair and an extra check at different points in the stride. It then adds the tail joint. You can run the whole comparison without network access.
+
+```sh
+.venv/bin/python -IB scripts/rig.py repair-demo --movie --out results/panda
+```
+
+Open `results/panda/recovery.html` or [the recorded comparison](https://promptknight.fun/assets/rigging/recovery.html). Switch between the texture and the stretch overlay. Scrub to frame 19 for a clear view of the snag. The chart uses the 99th percentile of edge stretch at each pose. Orange and red show where the largest local changes occurred. The experiment checks that all 23 shared joints move identically and that geometry and colors match, then saves both sets of measurements in `recovery.json`.
 
 ### What passes
 

@@ -29,6 +29,16 @@ The demo binds a static mesh from scratch. It replays **measured** landmark trac
 
 No account, GPU, game engine, network or paid render is involved in either run after installation. The archive includes source for the native helpers, which compile in a private temporary directory. The source tree reads the same code from `Tools/Forge`. Copying only the skill folder from the repository omits those dependencies. Use the packaged ZIP when sharing.
 
+## Replay a failed bind
+
+Run this second CPU example to see automatic recovery on a red panda. It starts with the static sculpt and repeats the actual failed fit and repair.
+
+```sh
+.venv/bin/python -IB scripts/rig.py repair-demo --out results/panda --movie
+```
+
+Open `results/panda/recovery.html` offline. Step between frames, switch the stretch overlay on and off, and compare the ankle with the tip of the tail. The workshop verifies that the two exported meshes, textures and 23 shared joints match through all 37 frames. Only the repaired output becomes `character.glb`. Both sets of measurements are in `recovery.json`. This example uses a procedural mobility test. Use the manta demo above for video motion.
+
 ## Make an original character
 
 1. Inspect the prompt and any supplied artwork. Describe how the subject stands or moves. Run `scripts/rig.py plan --description '…'` and verify the inferred anatomy and leg count. The description controls the subject. Do not expose an editable body-family switch to the player. Stop on ambiguity before paying for video.

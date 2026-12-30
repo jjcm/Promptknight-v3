@@ -87,6 +87,7 @@
       <div class="stat"><label>Minimum clearance at the tail tip</label><b><del>−7.8 cm</del><svg><use href="#arrow"/></svg>2.1 cm</b></div>
       <p>For each frame, we sort the mesh edges by how far they stretch. At 1.41×, 99% of measured edges are at most 41% longer than they were at rest.</p>
       <div class="replays"><button data-replay="1">Inspect first fit</button><button data-replay="0">Inspect repair</button></div>
+      <a href="FromPrompt/recovery.html" class="textlink">Compare both fits frame by frame <svg><use href="#arrow"/></svg></a>
     </div>
   </div>
 </section>
@@ -167,14 +168,17 @@
     <div>
       <p class="eyebrow"><svg><use href="#spark"/></svg> Try it locally</p>
       <h2>Prompt to Rig</h2>
-      <p>Start with the manta, its film and its tracked points. The included demo runs on a CPU. Bring your own textured character, or connect the optional local image and TRELLIS.2 models.</p>
+      <p>Replay the manta’s filmed motion or rebuild the panda’s broken tail. Both examples run on a CPU. Try your own mesh or connect the optional local image and TRELLIS.2 models.</p>
       <a class="cta" href="../Skills/prompt-to-rig.zip" download>Download the skill <svg><use href="#dl"/></svg></a>
       <a class="textlink" href="https://github.com/jjcm/Promptknight-v3/blob/main/Docs/PromptToRig.md">Read the field guide <svg><use href="#arrow"/></svg></a>
     </div>
     <div class="console">
       <div class="heading"><span>After setup</span><button id="copy">Copy</button></div>
       <pre><code id="command">python -IB scripts/rig.py demo \
-  --out first-flight --movie</code></pre>
+  --out first-flight --movie
+
+python -IB scripts/rig.py repair-demo \
+  --out first-repair</code></pre>
       <ul><li>Editable, animated 3D model</li><li>Three-angle motion preview</li><li>Independent playback checks</li></ul>
       <p class="caption">The workshop exports one clip. PromptKnight’s full production pipeline adds weapon tests and builds the 51-track game package.</p>
     </div>
