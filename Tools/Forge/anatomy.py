@@ -259,6 +259,8 @@ class Rig:
             # A stray piece behind a cheek is not part of the face centre.
             midface=face[np.abs(face[:,0])<.35*h]
             headX=float(np.clip(centre(midface,.06)[0]/h,-.037,.037)) if len(midface)>64 else 0.
+        central=bool(shape and 'rear_center' in shape)
+        if central:xArm=0.
         if shape and 'hinges' in shape:xArm=shape['hinges']['front']/h
         if shape and 'wing_mount' in shape:xArm=.305*shape['wing_mount']/h
         spineX=np.clip(spineX,-.019,.018)
@@ -285,7 +287,8 @@ class Rig:
                 c[1]=t*s*h
                 return c
             scap=self.add('clavicle'+side,[xArm*h,s*.038*h,(shoulderZ+.004)*h],'chest',link=False)
-            sh=self.add('shoulder'+side,[xArm*h,s*sy*h,shoulderZ*h],'clavicle'+side,zone,'F'+side)
+            armX=shape['sleeve_front']-.052*h if central else xArm*h
+            sh=self.add('shoulder'+side,[armX,s*sy*h,shoulderZ*h],'clavicle'+side,zone,'F'+side)
             palm=arm(at-.026)
             wrist=arm(at-.056)
             elbow=arm((at-.056+sy)*.5)
@@ -299,11 +302,15 @@ class Rig:
             self.aux['grip'].append(float(np.linalg.norm(wrist-palm)))
             zone='leg'+side
             def leg(zz):
+                if central and zz<hipZ*.63:
+                    boot=(x>-.098)&(yy>.038)&(yy<.22)&band(zz-.014,zz+.014)
+                    if boot.sum()<24:raise ValueError('Missing boot section')
+                    return centre(v[boot],.075)
                 return centre(v[(yy>.006)&(yy<.195)&band(zz-.014,zz+.014)],.065)
             thigh=leg(crotch-.042)
             hip=self.add('hip'+side,[spineX*h,thigh[1]*.93,hipZ*h],'pelvis',zone,'H'+side,False)
             knee=leg(hipZ*.545)
-            knee[0]=max(knee[0],(spineX+.008)*h)
+            knee[0]=max(knee[0],(.011 if central else spineX+.008)*h)
             self.add('knee'+side,knee,'hip'+side,zone,'H'+side)
             ankle=leg(.083)
             ankle[2]=.059*h
@@ -791,6 +798,9 @@ class Rig:
                 if 'sleeve_front' in self.aux['torso']:
                     import sleeve_fit
                     smooth=sleeve_fit.separate(self,pos,smooth)
+                    if 'rear_center' in self.aux['torso']:
+                        import rear_contact
+                        smooth=rear_contact.seat(self,pos,smooth)
                 if 'breast' in self.aux['torso']:
                     import shortwing
                     smooth=shortwing.belly(self,pos,smooth)

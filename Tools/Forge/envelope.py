@@ -23,9 +23,11 @@ def extents():
     return f
 
 def measure(clip):
-    a=clip.actor
+    return sweep(clip.actor,*clip.matrices())
+
+
+def sweep(a,p,r):
     m=a.surface()
-    p,r=clip.matrices()
     n,j=len(p),len(a.p)
     assert m['joints'].shape==m['weights'].shape==(len(m['v']),4) and m['joints'].min()>=0 and m['joints'].max()<j<=128
     off=p-np.einsum('tbij,bj->tbi',r,a.p)
@@ -44,13 +46,21 @@ def record(key,stage='cut',actions=None):
     output={}
     for name in actions or sorted(f.stem for f in folder.glob('*.npz')):
         clip=load_clip(a,folder,name)
+        rest=None
+        if 'rear_center' in (a.aux.get('torso') or {}):
+            # The tracker has no trailing joint. Measure every vertex both
+            # before and after the same articulation the exporter applies.
+            import rear_contact
+            rest=float(measure(clip)[:,2].min())
+            clip=rear_contact.articulated(clip)
         bounds=measure(clip)
         low=bounds[:,2]
         i=int(np.argmin(low))
         values=dict(low=float(low[i]),high=float(bounds[:,5].max()),radius=float(bounds[:,6].max()),
                     first=float(low[0]),last=float(low[-1]),lift=float(low.max()))
         item={k:round(v,3) for k,v in values.items()}
-        item.update(deepest=i,bone=a.names[int(bounds[i,9])])
+        item.update(deepest=i,bone=clip.actor.names[int(bounds[i,9])])
+        if rest is not None:item.update(before_brush_cm=round(rest,3))
         if clip.gun>=0:
             pos=np.stack([p.weapon for p in clip.poses])
             sample=np.vstack((pos[-1:],pos,pos[:1])) if clip.loop else pos

@@ -20,6 +20,13 @@ def room(names,rest,aux,h,m):
     """Safe fraction of standing height to lower the root at rest and in stride."""
     hip=aux.get('hipZ',h)/h
     if not .135<hip<.41:return
+    if 'rear_center' in (aux.get('torso') or {}):
+        # This lobe nearly touches the ground at rest and gets its own lift
+        # after solving. Budget from the boots, reserving room for the turn.
+        shoe=max(rest[names.index('ankle'+s),2]/h for s in 'RL')
+        fixed=.30*(hip-shoe)-.012
+        if not .03<fixed<.124:return
+        return dict(still=round(float(fixed),6),walking=round(float(max(.022,fixed-.025)),6))
     torso=[names.index(k) for k in ('pelvis','waist','chest')]
     mass=(np.isin(m['joints'],torso)*m['weights']).sum(1)
     ids=(mass>.94)&(m['v'][:,2]<.302*h)

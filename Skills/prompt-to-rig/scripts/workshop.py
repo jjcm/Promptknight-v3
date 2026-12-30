@@ -216,21 +216,26 @@ def build_surface(model, spec, target, attempt, out, *, capture_initial=False):
             shutil.copyfile(target/file, folder/file)
     report = target/'fitcheck.json'
     # Preserve a before record even if the production solver succeeds on retry.
-    first = fitcheck.probe(key, target)
-    original = load(report)
-    dump(folder/'before.json', original)
-    attempt.update(before=peaks(original), failed=problems(original['checks']))
-    if capture_initial:
-        # The checked-in panda exercises the real first attempt. Keep its
-        # rejected export inside the short-lived work directory only.
-        import pack
-        baseline = pose.Actor(target)
-        pack.editable(baseline, model, Path('first.glb'), {'mobility': motion_test(baseline)})
-    passed = first or fitcheck.initial(key, target)
+    def capture():
+        original = load(report)
+        dump(folder/'before.json', original)
+        attempt.update(before=peaks(original), failed=problems(original['checks']))
+        if capture_initial:
+            # Keep the initial panda export inside the short-lived work directory.
+            import pack
+            baseline = pose.Actor(target)
+            pack.editable(baseline, model, Path('first.glb'), {'mobility': motion_test(baseline)})
+
+    passed = fitcheck.initial(key, target, capture=capture)
     tested = load(report)
     dump(folder/'after.json', tested)
     repair = tested.get('recovery', {})
-    if passed and 'sleeves' in repair.get('methods', []):
+    if 'offset_before' in repair:
+        # The normal poses passed but the original feet failed between them.
+        shifted = dict(checks=repair['original'], tests=repair['offset_before'], phase=.109)
+        dump(folder/'offset-before.json', shifted)
+        attempt.update(failed=problems(shifted['checks']), offset_before=peaks(shifted))
+    if passed and {'sleeves', 'footprints'}.intersection(repair.get('methods', [])):
         # The accepted pass changed both the joints and their weights.
         original_view = folder/'landmarks.jpg'
         if original_view.exists():

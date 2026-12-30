@@ -12,6 +12,10 @@ from compact_fit import ramp
 
 
 def locate(a):
+    if (a.kind=='biped' and 'rear_center' in (a.aux.get('torso') or {})
+            and 'brush' not in a.index and len(a.names)<224):
+        import rear_contact
+        return rear_contact.brush(a)
     if (a.kind!='biped' or not a.aux.get('low_tail') or 'brush' in a.index
             or len(a.names)>=224):return
     root=a.index['pelvis']

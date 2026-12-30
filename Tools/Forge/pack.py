@@ -396,6 +396,12 @@ def bundle(folder,out,clips,keep_glb=False,cache=False,identifier=None,swing=b''
                 from production_checkpoint import write
                 write(out/(key+'.wing.json'),layer)
                 cache=False
+    if len(clips)==51 and 'rear_center' in (a.aux.get('torso') or {}):
+        import rear_contact
+        from production_checkpoint import write
+        review=rear_contact.verify_packet(a,clips,quantize_quats)
+        write(out/(key+'.ground.json'),review)
+        if review['blockers']:raise ValueError('Rear contact failed packed motion review')
     # A size retry must actually resize the texture. Leave the original
     # full-size cache untouched for subsequent exports.
     repack=os.environ.get('NIGHT_REPACK')=='1'

@@ -111,7 +111,8 @@ def bend(actor,clips,link,index,ids):
     return dict(names=newnames,track=summary,length=link['length'])
 
 def resolve(a,clips):
-    if getattr(a,'aux',{}).get('low_tail') and not (a.folder/'trim.npy').exists():
+    aux=getattr(a,'aux',{})
+    if (aux.get('low_tail') or 'rear_center' in (aux.get('torso') or {})) and not (a.folder/'trim.npy').exists():
         import low_tail
         a,clips,brush=low_tail.install(a,clips)
         if brush:return a,clips,[brush]

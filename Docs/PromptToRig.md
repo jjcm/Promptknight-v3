@@ -68,6 +68,16 @@ On another sculpt the shoulders were 93.5 cm apart, while each arm could reach o
 
 The [second check](../Tools/Forge/drape.py) traces the ridge of each sleeve back toward the neck. It only overrides an unusually wide, low pair of pivots when both sides agree and the hem is continuous. That brought the ratio of shoulder span to combined arm reach down from **1.67 to 0.48** on the same sculpt. The rule left the other seven fits in this replay alone. Fantasy bodies have wildly different proportions. The ratio on its own would make a poor rule.
 
+### Which two footprints belong to the feet?
+
+A short character passed the usual eight poses. A low appendage rested on the floor behind both boots. The fitter included it when placing each ankle. It also mistook the sides of the head for shoulders. The hands were too short to hold a weapon and the appendage sank through the ground on a stride.
+
+We now [slice the floor twice](../Tools/Forge/rear_contact.py), once across the soles and again a little higher up. We look for two similar front prints with a third centred behind them. Both slices must agree. The fitter only tries this if both forearms look too short, an ankle sits well behind a knee, and an unusually stretched edge draws attention to a pose that otherwise passed. We shift the timing of the test first. If that also passes, the character keeps its original rig.
+
+When the shifted poses fail, we can centre the body between the two boots, trace both sleeves again and seat the soles while keeping the toes free to roll. A small pivot follows the hips to lift the rear tip on contact. We add it after tracking, so it needs no additional film. We check every frame of idle and locomotion again on the rounded export.
+
+In a rehearsal on that sculpt, the worst edge across **228 extra poses** with byte weights went from 41.49 to 8.61 times its original length. The worst of eight synthetic crouches went from 13.6 cm below ground to within a millimetre of the surface. No alternate fit was proposed for 109 other biped meshes. Those tests check this failure mode. They cannot tell us the success rate of new requests.
+
 ### Where does a short wing start?
 
 ![The original shoulder fit drops sharply from the neck into the wing.](../Proof/Validation/Timing/GPU/LevelWingBefore.jpg)

@@ -113,12 +113,21 @@ def probe(key,where=None,*,phase=0.):
     return report['accepted']
 
 
-def initial(key,where=None,*,transfer=False):
+def initial(key,where=None,*,transfer=False,capture=None):
     """The only point where a failed assignment may be changed."""
     where=where or Path('Binds/Local')/key
     path=where/'fitcheck.json'
     path.unlink(missing_ok=True)
-    if probe(key,where):return True
+    accepted=probe(key,where)
+    if capture is not None:capture()
+    if accepted:
+        if not transfer and path.is_file():
+            from rear_contact import challenge
+            guarded=challenge(key,where,json.loads(path.read_bytes()),probe)
+            if guarded:
+                path.write_text(json.dumps(guarded,indent=2))
+                return guarded['accepted']
+        return True
     from fit_recovery import correct
     result=correct(key,where,json.loads(path.read_bytes()),probe,TRIALS,transfer=transfer)
     if not transfer and not result['accepted'] and result.get('kind')=='biped':

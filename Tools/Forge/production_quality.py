@@ -15,6 +15,7 @@ GAITS={'walk','run','sprint','left','right','reverse','crouch_walk'}|{'carry_'+g
 TRACKS=set(ACTIONS)|{phase+'_'+g for g in GUNS for phase in ('ready','aim','fire')}
 ARMED={n for n in TRACKS if n.split('_')[-1] in GUNS or n in ('swap','reload')}
 HANDS={'biped','radial'}
+FLOOR=(-1.5,-5.)
 EDGE_MIN=(.45,.27)
 EDGE_MAX=(2.35,3.25)
 
@@ -75,7 +76,7 @@ def assess(kind,motion,bounds,*,grips=None,socket=None,feet=None,forearms=False)
         if row['loop']:
             check('loop_join_deg',row['seam_degrees']['max'],19.,33.)
         if name in GAITS|{'idle'}:
-            check('lowest_cm',env['low'],-1.5,-5.,env['bone'],minimum=True)
+            check('lowest_cm',env['low'],*FLOOR,env['bone'],minimum=True)
         if name in GAITS:
             if not row['loop'] or len(row['footing'])!=count:
                 raise ValueError('Missing gait evidence for '+name)

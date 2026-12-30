@@ -7,7 +7,7 @@ Dimensions below are fractions of total height in the oriented neutral pose.
 import numpy as np
 
 
-def trace(points,hip,d):
+def trace(points,hip,d,*,inside=False):
     x,y,z=points.T
     seam,pit,old=(d[k] for k in ('seam','pit','shoulder'))
     if not (.10<seam<.27 and hip+.055<pit<hip+.19 and .15<old-pit<.31):return
@@ -29,7 +29,10 @@ def trace(points,hip,d):
         # gap to continue across several cuts instead of trusting one hole.
         cuts=[]
         slab=(np.abs(x-tip)<.106)&(z>=pit-.027)
-        for offset in np.arange(.022,.066,.004):
+        # On a wider, three-contact body the cheek ends early. Probe
+        # nearer the torso where its gap above the sleeve is still visible.
+        origin=.002 if inside else .022
+        for offset in np.arange(origin,origin+.044,.004):
             line=np.sort(z[slab&(np.abs(u-seam-offset)<.011)])
             for i in np.flatnonzero(np.diff(line)>.038):
                 lo,hi=line[i:i+2]
@@ -43,13 +46,13 @@ def trace(points,hip,d):
         _,cap,ceiling=pairs[0]
         edges.append([tip,reach,cap,ceiling])
         arm=[]
-        below=(np.abs(x-tip)<.084)&(z>hip-.12)&(z<min(pit+.11,cap+.01))
+        below=(np.abs(x-tip)<.084)&(z>hip-.12)&(z<min(pit+(.16 if inside else .11),cap+.01))
         for fraction in (.26,.54,.73):
             across=seam+fraction*span
             part=below&(np.abs(u-across)<.012)
             if np.count_nonzero(part)<45:return
             lo,hi=np.quantile(np.c_[x[part],z[part]],[.065,.935],axis=0)
-            if np.min(hi-lo)<.022 or np.max(hi-lo)>.178:return
+            if np.min(hi-lo)<.022 or np.max(hi-lo)>(.198 if inside else .178):return
             fore,level=.5*(hi+lo)
             arm.append([fore,sign*across,level])
         elbow,wrist,palm=arm
@@ -76,8 +79,12 @@ def propose(a):
     scaled={k:d[k]/a.h for k in ('seam','pit','shoulder')}
     fit=trace(points,a.aux['hipZ']/a.h,scaled)
     if not fit:return
-    arms={s:(chain*a.h).tolist() for s,chain in fit.pop('hanging').items()}
-    return dict(d,hanging=arms,**{k:float(v*a.h) for k,v in fit.items()})
+    return shape(d,fit,a.h)
+
+
+def shape(d,fit,h,**extras):
+    arms={s:(chain*h).tolist() for s,chain in fit['hanging'].items()}
+    return dict(d,hanging=arms,**extras,**{k:float(v*h) for k,v in fit.items() if k!='hanging'})
 
 def separate(rig,points,w):
     """Keep a broad cheek on the head and a rear overhang on the torso."""
@@ -114,6 +121,13 @@ def rebuild(a,shape,target):
     rig=anatomy.Rig.__new__(anatomy.Rig)
     rig.spec=deepcopy(a.spec)
     rig.conversion=deepcopy(a.meta['conversion'])
+    if 'rear_center' in shape:
+        # Express the exact same mesh in its new reference frame. The
+        # conversion offset keeps correspondence with the source GLB.
+        shift=shape['rear_center']
+        m['v'][:,0]-=shift
+        surface['v']=m['v'].astype(surface['v'].dtype)
+        rig.conversion['offset_xy'][0]+=shift
     rig.layout(m,sleeves=shape)
     if rig.names!=a.names or not np.array_equal(rig.parent,a.parent):return False
     if rig.aux.get('torso') is not shape:return False
@@ -124,8 +138,8 @@ def rebuild(a,shape,target):
                            for p,q in (('shoulder','elbow'),('elbow','wrist'),('wrist','palm'))]
         if not (.043<upper<.24 and .047<lower<.245 and .022<hand<.117 and
                 .52<lower/upper<1.84):return False
-    # These are the only mesh fields we are allowed to change. In particular,
-    # preserve seam repairs, undercoat, tangents, UVs and material maps exactly.
+    # Apart from the optional constant origin shift only the weights and
+    # joint indices change. Keep repairs, UVs, normals and maps intact.
     surface.update(joints=m['joints'],weights=m['weights'])
     anatomy.save(surface,rig,target)
     return True
