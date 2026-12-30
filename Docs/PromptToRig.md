@@ -1,0 +1,132 @@
+# How we put a skeleton in a drawing
+
+[Open the interactive comparison](../Proof/FromPrompt.html) · [Download the skill](https://raw.githubusercontent.com/jjcm/Promptknight-v3/main/Skills/prompt-to-rig.zip) · [Watch the hammer test](../Proof/FromPrompt/grip.mp4)
+
+Our red panda looked fine until it took a step. A patch of tail followed its foot. On the worst frame, one edge of the model stretched to 38 times its original length.
+
+We could have spent another round of generation trying to get a panda with a shorter tail. Instead, we kept the drawing, sculpture, colors, cameras and movement. We changed how the skeleton carried the fur. That experiment gave us a useful rule for making a playable character from a prompt. **Keep the last good result. Make the next attempt answer a specific question.**
+
+The [viewer](../Proof/FromPrompt.html) runs offline from a checkout. Open `Proof/FromPrompt.html` in a browser. Choose **Inspect first fit**, then **Repaired**. Scrub or turn the panda without changing frames. **Stretch** colors each patch by its worst stretch over the clip. The number beside the character follows the current frame. The two are deliberately different so you can find a trouble spot and watch what happens there.
+
+## 1. Let the character tell you where its feet are
+
+PromptKnight takes a description, an image or both. A player can ask for a knight, a corgi, an octopus or a flying quilt. The generator has to make different decisions about the ground in each case. Is a curved limb a tail, a foot or the hand that will carry a tool?
+
+We choose a family of skeletons from the description and visible anatomy. We can then ask the artist for something that will survive reconstruction. A two-legged figure needs daylight between its feet and a gap under each arm. A crab needs to show the walking feet separately from its raised pincers. An octopus needs eight visible tips. A ray needs a clear outline from wingtip to wingtip.
+
+The free worker makes concept images locally. We score the actual cutout before sending it to TRELLIS.2. One white bird had a perfectly good face in the original drawing. The white background mask erased most of its head. Looking only at the original image sent us hunting for an error in the joint fitter.
+
+[The cutout repair](../Tools/Forge/pale_surface.py) measures how much the studio background varies at the border. On a clean sheet it tries a lower color threshold, follows the connected region containing the original subject and checks how much material that would add. It leaves the pixels near the soles alone so a cast shadow cannot join two feet. An implausibly large disagreement rejects that candidate. We show the next vision check the cutout on a contrasting background.
+
+The same principle applies to 3D. A thin web of geometry between a crawler's feet can come from a painted shadow. [The floor test](../Tools/Forge/pad_sheet.py) looks for distinct supports before trimming a sheet. If the evidence could describe a real base, we leave it alone.
+
+## 2. Test a cheap pose before buying a film
+
+[Anatomy](../Tools/Forge/anatomy.py) orients the sculpture, locates joints and builds a hierarchy. We give each vertex up to four joint influences. A leg joint should move the trouser leg, a wrist should move the glove, and two vertices split for a texture seam still need to travel together.
+
+A point on a tail can sit a millimeter from the ankle while being a long walk away along the skin. Our first weighting method was fooled by that proximity. [The retry](../Tools/Forge/compact_fit.py) connects matching seam vertices and measures paths along the surface. It uses the result to decide which bone should move the patch. We replay the troublesome poses and then a second set with a different phase. That second pass can catch a fix that only works at one instant.
+
+The panda still swept its tail through the floor on a deep step. [One additional joint](../Tools/Forge/low_tail.py) follows the pelvis with a short lag and lifts the brush when its lowest points approach the ground. We add it after tracking so the cameras can keep the original landmark order. This adds no video request.
+
+### One panda, two fits
+
+We checked 237,145 edges in each of 37 procedural poses. Both files have the same vertices, triangles, UVs and motion on their 23 shared joints. The repair changes weights and adds a tail joint. The clip is a mobility test. We did not use it as evidence of video tracking.
+
+| Measured on the exported GLB | First fit | Repaired |
+| --- | ---: | ---: |
+| Worst frame, 99th percentile of edge stretch | 3.63× | 1.41× |
+| Worst frame, 99.9th percentile | 9.74× | 2.95× |
+| Single worst edge | 38.32× | 5.99× |
+| Maximum gap at a coincident seam | 0 cm | 0 cm |
+
+To isolate the extra joint, we also measured the repaired bind immediately before and after applying the lift. The lowest tail point went from **7.83 cm below** the floor to **2.15 cm above**. The worst remaining edge still stretched nearly sixfold. That's a reason to look at the tail in motion, even after the overall distribution passes.
+
+## 3. Film two views on one clock
+
+[Watch the sky manta source](../Skills/prompt-to-rig/assets/fin-stroke.mp4) · [Watch the reconstructed rig](../Proof/FromPrompt/manta.mp4)
+
+A ray turns by flexing its wings. A human pose detector has no reliable name for those joints. Once we have the bind, however, we can pose that exact ray thousands of ways and know where its joints are in every rendered picture. That gives us training examples for a tracker tailored to a single character.
+
+We render the front and profile side by side, with different colors on neighboring limbs. We ask the video model to animate the sheet in place. Generating both views in one film gives them a shared clock. The model can still invent an extra limb, drift away from the divider or put the same hand at two different heights. We keep both observations and their confidence. A solver fits a skeleton with fixed bone lengths, then projects it back into each panel. Low disagreement is useful evidence of consistency. It cannot tell us the true pose of an invisible joint.
+
+The live worker trains a reader for the character and shares it across the action set. The [portable CPU reader](../Skills/prompt-to-rig/scripts/read_pair.py) has a smaller job. It rehearses 768 paired poses, fits on 624, calibrates on 72 and holds out 72. It uses optical flow and tests up to three refinements against the actual movie. Every candidate gets an overlap image. White pixels match, cyan pixels belong only to the projection, and orange pixels belong only to the film.
+
+The bundled manta take has **124 frames at 24 fps**. We exported a 26-joint GLB and read the file back. Its worst frame had 1.54× stretch at the 99th percentile, 2.61× at the 99.9th and zero measured seam separation. On a warm Linux machine the supplied observations took about 11 seconds to turn into a checked rig and movie. A second run read the film from scratch in about 45 seconds, including the bind, solve and export. Both start with a finished sculpture and movie. [Full production timings](Production.md) include concept generation, sculpting, model startup and many more actions.
+
+## 4. Check the object in the hand
+
+[Watch the same swing with two different grips](../Proof/FromPrompt/grip.mp4)
+
+A good motion track can still put a hammer through a character's arm. Pulling both hands to a narrow shaft is especially hard on a broad body with short arms.
+
+[The grip selector](../Tools/Forge/hammer_solo.py) measures the front of the dressed torso relative to the midpoint between the shoulders. It takes the 99.5th percentile of forward depth in a central, torso-weighted band, then divides by the reach from the right shoulder to the palm. At 0.60 or higher, we ask for a right-handed swing with the other arm balancing the body. A cape or a tail behind the character should not affect that decision. This is a starting heuristic that we can test on more bodies.
+
+If a good recording fails clearance, we can reuse the timing and test a different arm path. The [review](../Tools/Forge/hammer_review.py) distinguishes tool contact from bad timing, a broken loop or a bad track. A wider grip cannot repair a missed impact. For a geometry retry, the right hand must stay on the shaft, the left must stay clear, and the head of the tool must clear the body. We check again [after quantizing rotations and weights](../Tools/Forge/hammer_seat.py), including sleeve rolls and any finger bones added during export.
+
+- On the chicken's first swing, the original shaft reached 1.24 cm into the wing. The wider one-handed hold cleared it by 0.34 cm before packing.
+- We replayed nine recordings across a chicken, a wizard and a refrigerator. Two strikes per recording at 61 samples each gave us **1,098 packed samples**. The striking hand stayed on the handle and the other hand stayed clear.
+- Those three rigs had simple hands. A separate [articulated hand test](../Tools/Forge/test_hammer_solo.py) checks 30 finger joints and four sleeve joints across 122 samples. It also moves the shaft out of reach and verifies rejection.
+
+That is a replay study and a synthetic export test. They do not give us a success rate for new prompts.
+
+## 5. Recover the earliest broken step
+
+| What we see | What to keep | What to try next | What still blocks release |
+| --- | --- | --- | --- |
+| Drawing meets the frame | Original RGB pixels | Pad only a verified blank rim. Otherwise redraw from farther back or open gaps around the limbs | A missing tip, a fused stance or multiple subjects |
+| Pale face vanished | RGB drawing | Compare the masked sheet with a conservative connected cutout | No trustworthy face or silhouette |
+| Legs end at pedals or hands end at handlebars | Character design | Try a second design with a folded bike or miniature motorbike on the rider’s back so feet and hands are free | A reference would have to change, or the anatomy is still fused |
+| Tail reads as a third foot | Sculpture | Separate the low rear mass and find a matching pair of soles | No evidence for two feet |
+| Bad stretching or a seam opens | Geometry and rest pose | Reweight along the surface, replay the probe and check another phase | Either test still fails |
+| Panel drifts or points jump | Bind, camera layout and other films | Recalibrate, compare both projections, then retake the affected action if necessary | Wrong limb count, unreliable observation or joint discontinuity |
+| Barrel touches a large helmet | Arm lengths, timing and gun geometry | Test a forward mount on qualifying wide torsos, then check the second hand across aim angles | Head contact or a floating hand |
+| Hammer crosses a sleeve | Source take and timing | Check grip and cuff alternatives, then measure the packed result | Missing contact, body intersection or a failed motion check |
+| GPU runs out of space simplifying a very dense surface | Master mesh and the live material field | Cluster nearby vertices on the CPU before handing the smaller surface back to the GPU | A missing extremity, excessive loss or any failed final fit |
+| Worker interrupted | Verified stage receipts, films and checkpoints | Reopen the same job, validate identity and resume at the first missing output | Incompatible inputs, stale calibration or a corrupt artifact |
+
+The production worker checks the complete action set before making a trial available. The small public workshop exports one clip at a time. It handles a known set of body families, including upright figures, quadrupeds, crawlers, radial arms, rays, serpents and floating bodies. A novel arrangement of limbs may need a new family. A malformed face can pass every mathematical motion check.
+
+We keep the latest three successful jobs and the latest three failed jobs separately across the free and rapid lanes. Active work does not consume those slots. Raw uploaded references have a separate, shorter lifetime. We keep bounded failure codes such as the grip, strike, affected region, frame and signed clearance when available. That lets us track recurring problems after the raw files expire. See [operator checks](SkinQA.md) and [queue retention](Online.md).
+
+## 6. Know when a retry is worth it
+
+A tool can fail for two different reasons that look identical in a progress bar. When two or more checks consistently report a collision, the worker asks for a wider swing. When they consistently report missed impact, arc or travel, it requests a new strike path. Both corrections use the existing allowance for replacement recordings. If those measurements disagree, the worker passes the evidence on for review.
+
+Our [repair loop](../Tools/Forge/repair_loop.py) saves the diagnosis and selected operation before running it. This matters when a worker loses power halfway through a paid recording. The next worker can look up the original request and pick up the same repair. The [Azure agent](../Tools/Forge/astra_repair.py) only gets a small set of measurements, failure codes and permissible next steps. It gets no player prompt, image, video or shell access. A decision to take a new angle still has to pass the normal geometry, motion and export checks. A timeout leaves a request eligible for another attempt. A terminal failure needs an explicit decision that the available repairs are exhausted.
+
+One failure taught us to look outside the skeleton. A sculpt had roughly 169 million triangles. GPU simplification ran out of memory. A helper then printed the end of its diagnostic log into the very file it was reading, so the error itself could keep the job alive. We separated the two logs and added a [preflight check](../Tools/Forge/sculpt_budget.py) for surfaces above 24 million triangles. Replaying the geometry alone on the CPU reduced that example to about 6.6 million triangles in 21 seconds. That tells us the smaller mesh fits the geometry budget. Color, motion and the finished character still need their own checks.
+
+We count each completed request once. How many requests need the agent? Of those, how many still fail? Multiplying those two fractions gives the final failure rate when every failure gets reviewed. A decline for content policy, a canceled request and an incomplete history are reported separately. A successful replay is useful evidence for a repair, but it earns no credit as a new player delivery.
+
+## Run the experiment
+
+Download the [self-contained skill archive](https://raw.githubusercontent.com/jjcm/Promptknight-v3/main/Skills/prompt-to-rig.zip) or use the [source directory](../Skills/prompt-to-rig/) inside this checkout. The archive includes the required rigging modules and an original example. No account, API token or GPU is required for the demo. Use Python 3.11 or 3.12, a C++17 compiler named `c++`, FFmpeg and ffprobe. On Linux, PyMeshLab may also need OpenGL libraries.
+
+```sh
+cd prompt-to-rig
+python3.12 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: -r requirements.txt
+.venv/bin/python -IB scripts/rig.py doctor
+.venv/bin/python -IB scripts/test_workshop.py
+.venv/bin/python -IB scripts/rig.py demo --movie --out results/manta
+```
+
+Open `character.glb`, `playback-0.mp4` and `inspection.json` in the output folder. The demo uses measured landmarks shipped with the take. To start from the actual movie and infer new landmarks, use a fresh output folder.
+
+```sh
+.venv/bin/python -IB scripts/rig.py build \
+  --description 'A quilted sky manta' --mesh assets/sky-quilt.glb \
+  --film assets/fin-stroke.mp4 --movement run --movie --out results/retracked
+```
+
+For another character, start with [the drawing and reconstruction guide](../Skills/prompt-to-rig/references/pipeline.md). The optional local artist and TRELLIS.2 adapters need their own model installations. Bring an original paired video to the [motion step](../Skills/prompt-to-rig/references/observations.md). The workshop cannot create a new source performance on its own.
+
+### What passes
+
+[The independent inspector](../Skills/prompt-to-rig/scripts/inspect_rig.py) reads the exported hierarchy, inverse bind matrices, weights, animation keys and vertices. For each frame it divides each measured edge's current length by its length at rest. It excludes edges at or below the larger of 2 mm and 0.165% of the character's longest dimension. Vertices that coincide at rest are also checked for separation.
+
+Every frame must have a 99th percentile under 3.25×, a 99.9th percentile under 7.4× and a seam gap under 1 cm. The clip must move. These are workshop rejection limits. The game has additional checks for hands, props, contacts, loop closure and the final packed animation. Watch the clip from behind and from the side before deciding it looks good.
+
+### What to measure next
+
+For each **new** character, record whether the first bind passed, whether a targeted retry helped, which check stopped the job, how many films it needed and total elapsed time. Track first-pass results separately from recovered results. Count every rejected job once. Watch a sample of accepted characters for defects that metrics missed. Replays answer whether a fix can repair the exact old defect. Fresh characters tell us whether it generalizes.

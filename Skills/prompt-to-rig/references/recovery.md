@@ -1,0 +1,36 @@
+# Recover the earliest failed step
+
+Keep a clean starting point and a new folder per attempt. Use the lowest-cost reversible correction supported by evidence. Never delete the bad result before recording the reason and the before and after numbers.
+
+| First symptom | Inspect | Next attempt |
+| --- | --- | --- |
+| Wrong stance | Plan and source artwork | Describe the visible feet, wing posture or tentacles. Correct the drawing before reconstruction. |
+| Missing foot, cut tail, detached face | Input edges, alpha, sketch scores | Restore the source silhouette. A rig cannot recreate missing anatomy. |
+| An arm touches the frame | Original unmasked edge pixels | Pad a complete drawing only if there is visible background all around it. Ask for a more distant view when any body part leaves the frame. |
+| Motorbike and legs fuse | Side view, boot gaps and wrist clearance | If a dismounted version fits the brief, keep a miniature of the vehicle on the back. Preserve the requested riding pose when it is essential and flag it for a separate vehicle rig. |
+| GPU memory runs out during simplification | Triangle counts before and after preflight | Above 24 million faces, the sculpt command first merges nearby vertices on the CPU. Check the extremities and inspect the color bake. Geometry alone cannot restore lost material data. |
+| Web between feet | Side and underside of the mesh | Check for a flat cast-shadow sheet. The crawler retry tests evidence near the floor before trimming. Preserve real connected feet. |
+| One set of walking legs fails | Landmark image and contact count | Mirrored walking supports are a bounded retry. Check that the raised claws are still separate from walking feet. |
+| Wrong sleeve follows torso | Stretch in normal and shifted stress poses | Refit weights before buying film. The compact biped pass handles stocky clothing only after earlier repairs fail. |
+| Octopus rear arm missing | Visible tips, front and back | Inspect the radial retry. Reject merged, duplicated or visibly artificial limbs. |
+| Low confidence on only one view | Divider, array axes, panel width, color and first frame | Recalibrate and retrack the same film. For a frames by height by width array, split the width dimension. Verify that neither view has lost rows. |
+| Detections appear correct but move out of phase | Height disagreement, retime and residuals | Verify the views really share an action. Check left and right labels. Reuse the calibrated tracks when possible. |
+| One extreme pose tears | First bad frame in inspection, highest edge ratios, coincident vertex separation | Refit the surface. Keep the take if the landmark and camera contract still holds. Avoid freezing the limb or relaxing limits. |
+| Multiple bad frames, moving divider, wrong anatomy or missing view | Actual film at full frame size | Correct the prompt and request a new take only after confirming that the evidence cannot be read back. Respect the user's budget. |
+| Broken fingers, eyes, shoulder or prop clearance despite a pass | Three viewing angles and a close frame at speed | Hold the asset for visual review. The workshop's locomotion check cannot validate weapons or facial detail. |
+
+## What counts as passing here
+
+* A successful build ends with `passed` true in its receipt and a final `character.glb`. The presence of a partial folder is insufficient.
+* The reader rejects missing views, unbounded arrays, wrong digests, invalid confidences and mismatched names. The CPU fit measures two silhouettes. Both must reach a median intersection over union of at least 0.53 and a tenth percentile of at least 0.34. A retry also has to improve a combined score without sacrificing either camera or allowing a large jump in joint acceleration.
+* The motion screen requires a worst weighted projection axis below 15 layout pixels and mean raw view-height disagreement below 45 pixels. It is specific to the workshop's locomotion takes.
+* The independent glTF reader tests weights, joint ancestry, inverse binds, key alignment, quaternion signs, displacement and deformation. For sufficiently long mesh edges, the per-frame 99th and 99.9th percentiles of stretched length over rest length must stay below 3.25 and 7.4. Coincident seam separation must stay under one centimetre. A repeated rest pose fails.
+* Keep a separate human decision on silhouette, pose, contact, motion rhythm and likeness. Counts in the workshop concern a single clip. They are not a fleet-wide success rate.
+
+For each incident, retain the stage, failing check, body family, attempted method, holdout result and final outcome. Use aggregate counts for public reporting. Keep account identifiers, private prompts, media, model weights and operator paths out of the report.
+
+## Count outcomes per request
+
+Save a receipt for the last valid stage, then choose one correction. Rerunning a saved action should consume an existing recording when it still matches the current source and camera. Send ambiguous evidence for review. Use a bounded list of approved repairs and run the usual checks again. A disconnected service means the attempt is pending.
+
+For a batch, count accepted requests that have a final outcome. Give each request one row even if it needed several takes. Report the fraction sent for review, the fraction still failing among the reviewed requests, and total failures divided by all completed requests. Record missing evidence and cancellations separately. Never count a replay of the same request as another delivery.

@@ -1,0 +1,264 @@
+"""Exercise the real tool boundary with an offline Azure transport and tiny jobs."""
+from contextlib import chdir,redirect_stderr
+import io,json,os,tempfile,unittest
+from pathlib import Path
+from unittest.mock import patch,Mock
+
+import astra_repair as ai
+import produce
+import production_checkpoint as checkpoint
+import repair_loop as loop
+import repair_tools
+import footage
+
+
+class RepairTest(unittest.TestCase):
+    def setUp(self):
+        td=tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.enterContext(chdir(td.name))
+        self.enterContext(redirect_stderr(io.StringIO()))
+        self.enterContext(patch('builtins.print'))
+        self.env={}
+        self.events=[]
+        self.menus=[]
+        self.interrupt=False
+        self.steps=[]
+        case=self
+        class Render(produce.Production):
+            def run(self):
+                self.kind='biped'
+                self.summary.update(rig='biped')
+                op=getattr(self,'intervention','initial')
+                case.events.append((op,dict(case.env)))
+                step=case.steps.pop(0)
+                if step=='interrupt':raise InterruptedError()
+                if step=='ready':
+                    self.update('ready','ok',1.)
+                    return
+                if step=='motion':
+                    self.update('finish','review',.967)
+                    Path('motion-complete.json').touch()
+                    Path('Export').mkdir(exist_ok=True)
+                    checkpoint.write(Path('Export')/(self.key+'.quality.json'),
+                        dict(blockers=[dict(track='aim_rifle',metric='gun_face_cm',value=-4.98,limit=-3),
+                                       dict(track='fire_rifle',metric='joint_step_deg',value=176,limit=45)]))
+                if step=='rig':
+                    self.update('rig','review',.16,fit_checks=['fitcheck']*4,
+                                fit_diagnostics=[dict(issues=['endpoint','stretch'])])
+                    Path('choices.json').touch()
+                if step=='swing':
+                    Path('tracking.json').touch()
+                    self.update('track','review',.91,swing_checks=['shaft_clearance']*3)
+                if step=='concept':Path('declined.json').touch()
+                raise produce.Problem('player-private',code=step)
+        self.factory=lambda:Render(dict(id='p'+'1'*32,prompt='player-private',rig='auto'))
+
+    def agent(self,reports,options):
+        self.menus.append(options)
+        if self.interrupt:raise ai.Unavailable()
+        return dict(operation=options[0],tokens=88)
+
+    def start(self,steps):
+        self.steps=steps
+        return loop.run(self.factory,problem=produce.Problem,env=self.env,agent=self.agent)
+
+    def status(self):
+        return json.loads(Path('state.json').read_bytes())
+
+    def test_normal_never_contacts_agent(self):
+        self.assertEqual(self.start(['ready']),0)
+        self.assertFalse(self.menus)
+        self.assertFalse(loop.JOURNAL.exists())
+
+    def test_motion_local_then_model_and_no_other_tracks(self):
+        self.assertEqual(self.start(['motion','motion','ready']),0)
+        self.assertEqual([x[0] for x in self.events],['initial','forward_hold','low_hold'])
+        self.assertEqual(self.events[1][1]['NIGHT_RECUT_TRACKS'],'aim_rifle,fire_rifle,ready_rifle')
+        self.assertNotIn('forward_hold',self.menus[0])
+        self.assertEqual(self.status()['intervention']['phase'],'recovered')
+        self.assertNotIn('player-private',loop.JOURNAL.read_text())
+
+    def test_repeated_limb_failures_try_new_view_before_model(self):
+        self.assertEqual(self.start(['rig','ready']),0)
+        self.assertEqual(self.events[-1][0],'open_pose')
+        self.assertFalse(self.menus)
+
+    def test_interruption_resumes_selected_action(self):
+        self.assertEqual(self.start(['swing','interrupt']),75)
+        self.assertEqual(self.status()['stage'],'queue')
+        self.assertEqual(self.start(['ready']),0)
+        self.assertEqual([x[0] for x in self.events],['initial','swing_side','swing_side'])
+        self.assertFalse(self.menus)
+        self.assertEqual(self.status()['intervention']['local'],['swing_side'])
+
+    def test_consistent_strikes_have_one_local_remedy(self):
+        for issues,op in ((['arc','impact','arc'],'swing_arc'),
+                          (['shaft_clearance','head_clearance'],'swing_side'),
+                          (['arc','shaft_clearance'],None),(['samples'],None)):
+            self.assertEqual(loop.local_action(dict(category='swing',checks=issues)),op)
+        self.assertEqual(self.start(['swing','ready']),0)
+        self.assertEqual(self.status()['intervention']['local'],['swing_side'])
+        self.assertEqual(self.status()['intervention']['operations'],[])
+        self.assertFalse(self.menus)
+
+    def test_outage_is_not_an_attempt_or_a_failure(self):
+        self.interrupt=True
+        self.assertEqual(self.start(['swing','swing']),75)
+        now=self.status()['retry_at']
+        self.assertEqual(self.status()['stage'],'repair')
+        self.assertEqual(self.start([]),75)
+        self.assertEqual(len(self.menus),1)
+        self.interrupt=False
+        with patch.object(loop.time,'time',return_value=now+1):self.assertEqual(self.start(['ready']),0)
+        self.assertEqual(self.status()['intervention']['operations'],['swing_arc'])
+
+    def test_empty_slate_routes_to_fresh_drawings_instead_of_replaying_dead_end(self):
+        job=Mock(summary={'stage':'concept'},runfolder=Path('runs/x'),bind=Path('bind'))
+        Path("Plates").mkdir()
+        Path("spec.json").write_text('{}')
+        Path("Plates/rejected.json").write_text(json.dumps(dict(rig='biped',reasons=['frame_cut']*5)))
+        item=loop.diagnosis(job,ValueError(),'initial',problem=produce.Problem)
+        self.assertEqual(item['category'],'concept')
+        self.assertEqual(loop.local_action(item),'wider_view')
+        book={'reports':[item],'calls':[dict(operation='wider_view',actor='local')]}
+        self.assertEqual(loop.choices(job,book),['spaced_view'])
+        book['calls'].append(dict(operation='spaced_view',actor='astra'))
+        self.assertEqual(loop.choices(job,book),[])
+        Path('declined.json').touch()
+        self.assertEqual(loop.choices(job,dict(reports=[item],calls=[])),[])
+        with self.assertRaises(ValueError):repair_tools.redraw(produce,job,'wider_view')
+
+    def test_replacement_reuses_original_cast_and_publishes_receipt_last(self):
+        job=Mock(runfolder=Path('runs/x'))
+        for f in ('spec.json','request.json','reference.jpg'):Path(f).write_text('{}')
+        Path('Plates').mkdir()
+        Path('Plates/rejected.json').write_text('{}')
+        def draw(work,profile):
+            self.assertEqual(profile,'spaced_view')
+            self.assertEqual((work/'reference.jpg').read_text(),'{}')
+            (work/'Concepts').mkdir()
+            for ext in ('.png','.txt','.json'):
+                (work/'Concepts'/('1'+ext)).write_text('replacement')
+            checkpoint.write(work/'choices.json',dict(order=[1],plates={'1':{'seed':19}}))
+        job.draw.side_effect=draw
+        repair_tools.redraw(produce,job,'spaced_view')
+        self.assertEqual(json.loads(Path('choices.json').read_text())['redraw'],'spaced_view')
+        self.assertEqual(Path('Concepts/1.png').read_text(),'replacement')
+        Path('choices.json').unlink()
+        repair_tools.redraw(produce,job,'spaced_view')
+        job.draw.assert_called_once()
+        Path('choices.json').unlink()
+        Path('reference.jpg').write_text('changed')
+        with self.assertRaises(ValueError):repair_tools.redraw(produce,job,'spaced_view')
+
+    def test_different_operation_after_review_and_explicit_terminal_call(self):
+        self.assertEqual(self.start(['swing']*3),1)
+        self.assertEqual(self.menus,[['swing_arc'],['cannot_repair']])
+        self.assertEqual(self.status()['stage'],'failed')
+        self.assertEqual(self.status()['intervention']['tokens'],176)
+        self.assertEqual(self.status()['intervention']['phase'],'exhausted')
+        self.assertEqual(self.start([]),1)
+        self.assertEqual(len(self.menus),2)
+
+    def test_approved_specs_only(self):
+        self.assertEqual(self.start(['concept']),1)
+        self.assertEqual(self.menus,[['cannot_repair']])
+        self.assertTrue(self.status()['policy_declined'])
+
+    def test_wire_excludes_user_values_and_unbounded_fields(self):
+        secret='player-private'
+        packet=ai.payload([dict(stage=secret,rig=secret,title=secret,reference=secret,tool=secret,
+                         category=secret,after=secret,checks=[secret],height_cm=float('inf'),
+                         blockers=[dict(metric='gun_face_cm',track=secret,value=5.,limit=-3,point=secret)])],
+                          ['forward_hold'])
+        self.assertNotIn(secret,json.dumps(packet,allow_nan=False))
+        self.assertFalse(packet['store'])
+        self.assertTrue(packet['tools'][0]['strict'])
+
+    def test_no_model_result_can_bypass_gate(self):
+        call=dict(type='function_call',name=ai.FUNCTION,arguments='{"operation":"low_hold"}')
+        body=dict(status='completed',model=ai.DEPLOYMENT,output=[call])
+        self.assertEqual(ai.parse(body,['low_hold'])['operation'],'low_hold')
+        for value in ({'operation':'ready'},{'operation':'cannot_repair'},{'operation':'low_hold','cmd':'shell'}):
+            call['arguments']=json.dumps(value)
+            with self.assertRaises(ai.Unavailable):ai.parse(body,['low_hold'])
+        with self.assertRaises(ai.Unavailable):ai.parse(dict(body,status='incomplete'),['low_hold'])
+        with self.assertRaises(ai.Unavailable):ai.parse(dict(body,output=[call,call]),['low_hold'])
+
+    def test_azure_settings_must_be_private_and_no_url_redirect(self):
+        file=Path('api.json')
+        for host in ('http://service.services.ai.azure.com','https://service.services.ai.azure.com.evil.net',
+                     'https://evil.net@service.openai.azure.com','https://service.openai.azure.com/url'):
+            checkpoint.write(file,dict(endpoint=host,key='k'*44))
+            with self.assertRaises(ai.Unavailable):ai.credentials(file)
+        checkpoint.write(file,dict(endpoint='https://service.services.ai.azure.com',key='k'*44))
+        self.assertEqual(ai.credentials(file)[0],'service.services.ai.azure.com')
+        file.chmod(0o644)
+        with self.assertRaises(ai.Unavailable):ai.credentials(file)
+
+    def test_no_resculpt_after_footage(self):
+        job=self.factory()
+        (job.runfolder/'films').mkdir(parents=True)
+        with self.assertRaises(ValueError):repair_tools.alternatives(produce,job,'open_pose')
+
+    def test_paid_swing_uses_existing_rapid_controller(self):
+        from types import SimpleNamespace
+        job=self.factory()
+        job.camera_pool=job
+        job.corrections=Mock()
+        job.note_swing=Mock()
+        job.runfolder.mkdir(parents=True)
+        checkpoint.write(job.runfolder/'hammer.json',dict(count=1))
+        Path('hammer.list').write_text(str(job.runfolder/'cues/swing_v3.json')+'\n')
+        api=SimpleNamespace(PY='python',HERE=Path('.'),run=Mock(),Production=Mock(),os=os)
+        with patch.dict(os.environ,NIGHT_RAPID='1'):
+            repair_tools.extra_swing(api,job,'swing_side')
+            api.Production.assert_not_called()
+            job.corrections.assert_called_once_with(Path('hammer.list'),3)
+            job.camera_pool=None
+            with self.assertRaisesRegex(RuntimeError,'dedicated camera'):
+                repair_tools.extra_swing(api,job,'swing_side')
+            api.Production.assert_not_called()
+
+    def test_fal_strike_pins_its_cue_plate_and_movie(self):
+        cue=Path('runs/actor/cues/swing_v4.json')
+        film=Path('runs/actor/films/swing_v4.mp4')
+        plate=Path('runs/actor/ref/mallet_arc.png')
+        for p in (cue,film,plate):p.parent.mkdir(parents=True,exist_ok=True)
+        data=dict(role='actor',name=cue.stem,action='swing',ref=plate.name)
+        checkpoint.write(cue,data)
+        film.write_bytes(b'x'*8192)
+        plate.write_bytes(b'plate')
+        record=dict(cue=footage.digest(cue),reference=footage.digest(plate),movie=footage.digest(film),
+                    provider="minimax/h3-max-turbo/image-to-video")
+        checkpoint.write(Path('manifest'),{str(cue):record})
+        checkpoint.write(film.with_suffix('.json'),dict(data,imported=record))
+        with patch.dict(os.environ,NIGHT_RAPID='1',NIGHT_IMPORTED_PLATES='manifest'):
+            self.assertTrue(footage.delivered(cue))
+            plate.write_bytes(b'changed')
+            with self.assertRaises(ValueError):footage.delivered(cue)
+            plate.write_bytes(b'plate')
+            checkpoint.write(film.with_suffix('.json'),dict(data,steps=footage.filmwire.steps()))
+            with self.assertRaises(ValueError):footage.delivered(cue)
+            checkpoint.write(Path('manifest'),{})
+            with self.assertRaises(ValueError):footage.delivered(cue)
+
+    def test_dedicated_local_strike_does_not_weaken_paid_receipts(self):
+        cue=Path('runs/actor/cues/swing_v3.json')
+        movie=Path('runs/actor/films/swing_v3.mp4')
+        for p in (cue,movie):p.parent.mkdir(parents=True,exist_ok=True)
+        movie.write_bytes(b'x'*8192)
+        data=dict(role='actor',name=cue.stem,action='swing',ref='mallet_side.png')
+        checkpoint.write(cue,data)
+        checkpoint.write(movie.with_suffix('.json'),dict(data,steps=footage.filmwire.steps()))
+        checkpoint.write(Path('manifest'),{})
+        with patch.dict(os.environ,{'NIGHT_IMPORTED_PLATES':'manifest'}):
+            self.assertTrue(footage.delivered(cue))
+            checkpoint.write(Path('manifest'),{str(cue):{}})
+            with self.assertRaises(ValueError):footage.delivered(cue)
+            checkpoint.write(Path('manifest'),{})
+            checkpoint.write(movie.with_suffix('.json'),dict(data,steps=footage.filmwire.steps(),imported={}))
+            with self.assertRaises(ValueError):footage.delivered(cue)
+
+if __name__=='__main__':unittest.main()

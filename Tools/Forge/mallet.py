@@ -14,6 +14,8 @@ import arsenal
 import camera
 import direct
 import pose
+import hammer_solo
+import footage
 from pose import rx,ry,rz
 
 
@@ -38,7 +40,21 @@ def prop():
     return hull.data()
 
 
-def setup(a):
+def setup(a,*,solo=False):
+    if solo:
+        if a.kind!='biped':raise ValueError('A one-handed hold requires a biped')
+        # Start with an empty off hand. The pistol pose would put it near
+        # the shaft in the reference, telling the camera to add a second grip.
+        p=pose.sample(a,.03,g=-1)
+        for side,sign in pose.SIDES:
+            p.point('clavicle'+side,p.rot('chest')@rz(-.34*sign))
+        p.fk()
+        reach=sum(a.length(k+'R') for k in ('elbow','wrist','palm'))
+        target=.5*(p.at('shoulderR')+p.at('shoulderL'))+reach*np.array([.65,.1,-.12])
+        turn=rz(-.065)@ry(.28)@rx(-.18)
+        hammer_solo.solve(p,target,turn,pose.reach_scale(a),'right')
+        p.fk()
+        return p
     p=pose.sample(a,.03,g=0,aim=.38)
     if a.kind=='biped':
         # Keep the main hand at the same wrap as the short prop.
@@ -77,6 +93,13 @@ def direction(number,reason):
     ordinary=('Two big energetic forward swings of the teal and brass mallet in place. '
               'Lift it up, pause for a moment, then swing the heavy mallet hard forward and down '
               'in a clear fast arc, as if ringing a carnival bell, bounce back, recover. Repeat once. ')
+    if number==3:
+        return ('Two strikes. Swing the teal and brass mallet to the outside, with a full mallet width '
+                'of visible space between its shaft and the body. Lift, swing forward and down, rebound, repeat. ')
+    if number==4:
+        return ('Make two very distinct swings with the teal and brass mallet. First lift the head nearly '
+                'straight up, pause high, strike sharply forward and down in a visible arc to waist level, '
+                'then rebound. Repeat with a full backswing and a clean stop. ')
     if number not in (1,2) or not reason:return ordinary
     if reason in ('arc','impact','travel','step','loop'):
         if number==1:
@@ -98,7 +121,7 @@ def direction(number,reason):
     return ordinary
 
 
-def action(actor,role,number=0,*,reason=None):
+def action(actor,role,number=0,*,reason=None,solo=False):
     kind=actor.kind
     who,paint,_,_=direct.BODY[kind]
     if kind=='ray' and actor.spec.get('winged'):
@@ -122,6 +145,12 @@ def action(actor,role,number=0,*,reason=None):
             grip+=(' Keep the elbows outside the bun. Both hands and the whole mallet stay in front of the suit.',
                    ' Angle the shaft forward at the top. Pause with the brass head in clear view above the forehead. Keep both elbows wide.',
                    ' Hold the hands forward at shoulder height. Leave daylight between the shaft and the chest. Finish each swing well out in front.')[min(2,max(0,number))]
+    if solo:
+        if kind!='biped':raise ValueError('A one-handed swing requires an arm')
+        grip=('The right hand alone grips the handle throughout. Swing down beside the right shoulder, '
+              'well outside the belly and clear of the head. The free left arm extends out to the left '
+              'for balance and never touches the mallet. Feet stay planted. Load the hips and knees, '
+              'turn the chest and follow through with the right arm.')
     if kind=='crawler' and 'sockets' in actor.aux.get('claws',{}):
         grip=('Both colorful pincers hold the same horizontal brass bar. The mallet swings on the middle of this bar '
               'in front of the eyes. Lift both pincers together and punch them forward and down with the swing. '
@@ -131,7 +160,7 @@ def action(actor,role,number=0,*,reason=None):
     prompt=('Two synchronized views of the SAME '+who+'. Both cameras stay fixed. Left front view, right profile facing right. '
             +direction(number,reason)+grip+' '
             +paint+' Keep the same single teal and gold mallet at all times, no other props. Full body centered in each view. Uniform gray background, no camera changes, zoom, text, objects, effects or cuts. End at the original pose.')
-    return dict(role=role,name=label,action="swing",ref="mallet.png",
+    return dict(role=role,name=label,action="swing",ref=footage.calibration(label)+".png",
                 seed=int(hashlib.sha256(title.encode()).hexdigest()[:7],16),prompt=prompt,
                 loop_pose=True,frames=124,width=1024,height=576)
 
@@ -140,31 +169,41 @@ def prepare(role,number=0):
     cfg=json.loads((Path('assets')/role/'creature.json').read_bytes())
     a=pose.Actor(Path(cfg['bind']))
     path=Path('runs')/role
-    p=setup(a)
-    gear=equipment(p)
-    cue=action(a,role,number,reason=retake(path,number))
     ref=path/'ref'
+    # All alternates share a calibrated rest pose. Preserve that decision
+    # through checkpoints, including old two-hand takes without this field.
+    if number not in range(5):raise ValueError('Unexpected swing slot')
+    name=footage.calibration('swing_v'+str(number))
+    calibration=ref/(name+'.npz')
+    if calibration.is_file():
+        with np.load(calibration,allow_pickle=False) as data:
+            solo=bool(data.get('right_only',False))
+    else:
+        solo=(number==3 and a.kind=='biped') or hammer_solo.preferred(a)
+    cue=action(a,role,number,reason=retake(path,number),solo=solo)
     ref.mkdir(exist_ok=True,parents=True)
     out=path/'cues'/(cue['name']+'.json')
     out.parent.mkdir(exist_ok=True,parents=True)
     # All alternates use the same calibrated pose and color card. Never
     # replace this reference under a previously exposed camera negative.
-    has_ref=all((ref/('mallet.'+ext)).is_file() for ext in ('png','npz'))
+    has_ref=all((ref/(name+'.'+ext)).is_file() for ext in ('png','npz'))
     if out.is_file() and has_ref:
         saved=json.loads(out.read_bytes())
         if saved==cue:return out
         # Releases before targeted retakes used the ordinary direction.
         # Preserve a completed or in-flight historical cue byte for byte.
-        if number in (1,2) and saved==action(a,role,number):return out
+        if number in (1,2) and saved==action(a,role,number,solo=solo):return out
     if (path/'films'/(cue['name']+'.mp4')).exists():raise FileExistsError('Preserve the original take')
     if has_ref and (path/'cues'/'swing.json').is_file():
         out.write_text(json.dumps(cue,indent=2))
         return out
-    if any((path/'films').glob('swing*.mp4')):raise ValueError('Missing original calibration')
+    if number<=2 and any((path/'films').glob('swing*.mp4')):raise ValueError('Missing original calibration')
+    p=setup(a,solo=solo)
+    gear=equipment(p)
     im=camera.studio_ref(a,p,cfg,.68 if a.kind!='radial' else .78,gear=gear)
-    if not cv2.imwrite(str(ref/'mallet.png'),im[:,:,::-1]):raise RuntimeError('Failed to render reference')
-    np.savez_compressed(ref/'mallet.npz',positions=p.p[None],rotations=p.r[None],
-                prop=p.weapon[None],q=p.weaponR[None],scale=np.array([p.weaponS]),gun=0)
+    if not cv2.imwrite(str(ref/(name+'.png')),im[:,:,::-1]):raise RuntimeError('Failed to render reference')
+    np.savez_compressed(calibration,positions=p.p[None],rotations=p.r[None],
+                prop=p.weapon[None],q=p.weaponR[None],scale=np.array([p.weaponS]),gun=0,**({'right_only':True} if solo else {}))
     out.write_text(json.dumps(cue,indent=2))
     return out
 

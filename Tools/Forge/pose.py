@@ -191,8 +191,9 @@ WEAPONS=('pistol','smg','rifle','shotgun','sniper')
 SUPPORT=np.array([[6,-2,1],[17,0,1],[27,0,3.5],[31,0,3.5],[32,0,3.5]])
 MUZZLES=np.array([[22,0,8],[37,0,9],[59,0,9],[64,0,9],[82,0,9]])
 def forward_mount(a):
+    if hasattr(a,'_stock_repair'):return a._stock_repair[0]
     body=a.aux.get('torso',{})
-    return body.get('case') or body.get('wing_mount')
+    return body.get('case') or body.get('wing_mount') or body.get('close_hold')
 
 def reach_scale(a):
     arm=a.length('elbowR')+a.length('wristR')+a.length('palmR')
@@ -212,8 +213,9 @@ def case_hinge(p,side):
     return p.pos('shoulder'+side).copy()
 
 def case_origin(p,aim=1.):
+    drop=getattr(p.a,'_stock_repair',(0.,0.))[1]
     return p.at('chest')+p.rot('chest')@np.array(
-        [forward_mount(p.a),.008*p.a.h,(.034-.061*(1.-aim))*p.a.h])
+        [forward_mount(p.a),.008*p.a.h,(.034-.061*(1.-aim))*p.a.h+drop])
 
 def human_hold(p,g,aim=1.,pitch=0.,kick=0.,reload=0.,jitter=None):
     a=p.a
@@ -283,10 +285,15 @@ def biped(p,t,idle=0,speed=0,crouch=0.,air=0.,direction=0.,g=-1,aim=1.,pitch=0.,
         # The belly hangs much lower than the knee. Limit the drop in
         # rehearsal images while retaining the bend and crouch silhouette.
         bh+=.121*crouch
+    elif a.aux.get('torso',{}).get('close_hold'):
+        # Keep a compact character's boots below the jacket hem.
+        fraction=.255 if a.aux.get('low_tail') else .41
+        bh+=max(0.,.194-fraction*a.aux['hipZ']/h)*crouch
     # Lean follows the direction of travel, chest rotation opposes the hips.
     pelvisYaw=(-.119*sin(ph+.15)*move+.12*(g>=0))
     pelvis=rz(pelvisYaw)@rx(-.035*cos(ph)*move)@ry(.03+.15*run+.12*crouch)
-    offset=np.array([-.011-.099*crouch,.024*cos(ph)*move+.011*idle,bh])*h
+    sit=.081 if a.aux.get('low_tail') else .099
+    offset=np.array([-.011-sit*crouch,.024*cos(ph)*move+.011*idle,bh])*h
     p.root(offset,pelvis)
     chestYaw=(.18*sin(ph+.13)*move+.036*idle) if g<0 else (.28+.06*cos(ph)+.05*idle)
     lean=.035+.171*run+.246*crouch+.117*air+.017*idle+.045*kick

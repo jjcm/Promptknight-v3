@@ -204,7 +204,7 @@ def resume_archive(job):
     entry=read(path)
     n=entry['attempt']
     home=Path('Expressions')/job.key
-    if (job.kind not in RETRY_KINDS or entry['id']!=job.key or type(n) is not int or not 0<=n<4 or
+    if (job.kind not in RETRY_KINDS or entry['id']!=job.key or type(n) is not int or not 0<=n<12 or
             not editable(job,home)):
         raise ValueError('Invalid portrait retry')
     folder=path.parent/str(n)
@@ -243,7 +243,7 @@ def retire(job):
 def rejected(job):
     if job.kind not in RETRY_KINDS:return set()
     out=set()
-    for n in range(4):
+    for n in range(12):
         p=Path('PortraitRetries')/str(n)/'rejected.json'
         if not p.is_file():continue
         info=read(p)

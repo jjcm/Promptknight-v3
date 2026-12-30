@@ -419,8 +419,30 @@ def recover(m,pairs,conversion,raised=False):
         options.append((score,side,fixed))
     if not options:
         import pare
-        fixed,repair=pare.prune(m,pairs)
-        test(fixed)
+        try:
+            fixed,repair=pare.prune(m,pairs)
+            test(fixed)
+        except ValueError:
+            if not raised or pairs not in (4,5):raise
+            # A walking fan with ONE extra grounded pair plus TWO separate
+            # upper claws. Do not count the elevated pair as feet or move
+            # the face and grip sockets when respacing the surviving legs.
+            origin,dx,body=shell(m['v']/np.ptp(m['v'][:,2]),m['f'])
+            tips,_=upright(body,origin,dx,pairs+1)
+            if tips[-1,:,2].min()<=.485:raise
+            fixed,repair=pare.prune(m,pairs-1,raised=True)
+            after,_=test(fixed)
+            if after[-1,:,2].min()<=.485:raise
+            # A revoxelized grid can choose a different cross section of
+            # the same pincer. Check the actual geometry and UVs above the
+            # walking fan, independent of voxel origin and triangle indexing.
+            limit=.48*np.ptp(m['v'][:,2])
+            def upper(shape):
+                high=shape['v'][:,2]>=limit
+                return np.column_stack([shape['v'][high],shape['uv'][high]])
+            a,b=upper(m),upper(fixed)
+            if a.shape!=b.shape or not np.allclose(a,b,atol=.00001,rtol=0):raise
+            repair['separate_upper_pair']=True
         conversion['symmetry']=repair
         m.update(fixed)
         return

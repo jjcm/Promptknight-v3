@@ -191,7 +191,7 @@ def attenuate(actor,cfg,names,uv,cf,px):
 def reference_prop(name):
     """Identity of the object in the filming reference, independent of the set."""
     if name in ('ref.png','ruled.png'):return -1
-    if name=='mallet.png':return 0
+    if name in ('mallet.png','mallet_side.png','mallet_arc.png'):return 0
     if not name.endswith('.png'):raise ValueError("Expected a PNG reference")
     return pose.WEAPONS.index(name[:-4])
 

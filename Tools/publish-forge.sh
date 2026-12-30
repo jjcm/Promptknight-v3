@@ -76,12 +76,19 @@ python3 -B Tools/Forge/test_restage.py
 # The packed sleeve tests use the same OpenCV and geometry stack as the exporter.
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_mallet.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_hammer_recovery.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_hammer_solo.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_compact_fit.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_wide_grip.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_pad_sheet.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_silhouette_cue.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_pale_surface.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_fit_recovery.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_fit_islands.py
 python3 -B Tools/Forge/test_duration.py
 python3 -B Tools/Forge/test_reader_plan.py
 CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/models/ideogram4.6/venv/bin/python" -B -I Tools/Forge/test_artist_loader.py
 CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/models/ideogram4.6/venv/bin/python" -B -I Tools/Forge/test_artist_flow.py
+CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/models/ideogram4.6/venv/bin/python" -B -I Tools/Forge/test_fal_sketch.py
 CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/code/TRELLIS.2/.venv/bin/python" -B -I Tools/Forge/test_sculpt_loader.py
 CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/code/anymove_local/anymove/.venv/bin/python" -B -I Tools/Forge/test_reader_resume.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_sample.py
@@ -103,6 +110,7 @@ CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=1 "$HOME/code/anymove_local/anymove/.ven
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_grip_guard.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_production_checkpoint.py
 python3 -B Tools/Forge/test_production_storage.py
+python3 -B Tools/Forge/test_repair_loop.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_production_quality.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_production_overlap.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_wide_pads.py
@@ -115,6 +123,8 @@ python3 -B Tools/Forge/test_production_storage.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_shortwing.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_wing_cover.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_short_reach.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_rear_grip.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_small_body.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_lining.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_contact_fields.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_facing.py

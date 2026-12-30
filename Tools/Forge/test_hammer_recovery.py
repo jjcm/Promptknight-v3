@@ -68,6 +68,15 @@ class Recovery(unittest.TestCase):
         self.assertIsNone(source)
         self.assertEqual(hits,hammer_motion.timings(self.side,self.front,1.))
 
+    def test_one_handed_film_cannot_borrow_a_two_wrist_arc(self):
+        with self.assertRaises(hammer_recovery.NoArc):
+            hammer_recovery.resolve(self.hidden,self.hidden,1.,self.head,self.fit,'biped',
+                                    hammer_motion.timings,right_only=True)
+        _,_,hits,source=hammer_recovery.resolve(self.side,self.front,1.,self.head,self.fit,'biped',
+                                                hammer_motion.timings,right_only=True)
+        self.assertEqual(len(hits),2)
+        self.assertIsNone(source)
+
     def test_occluded(self):
         base=self.resolve(self.side,self.front)[2]
         for front,other,want in ((self.front,None,'front'),(self.hidden,lambda:(self.hidden,self.front),'front_independent'),

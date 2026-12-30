@@ -5,6 +5,8 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from contextlib import nullcontext
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import numpy as np
@@ -48,8 +50,15 @@ class Study(unittest.TestCase):
             self.image = image
             return self.spec
 
-        self.loader = self.enterContext(patch.object(artist.artist_loader, 'load', return_value=self.pipe))
-        self.enterContext(patch.object(artist.Qwen3VlLoraMagicPrompt, 'from_pipeline', return_value=self.agent))
+        # The synthetic pipe consumes no real tensors or GPU preset. Keep
+        # this suite runnable in the same CPU environment as the cutouts.
+        preset = SimpleNamespace(num_steps=12, mu=0., std=1., alpha=1.)
+        self.enterContext(patch.dict(sys.modules, {
+            'ideogram4': SimpleNamespace(PRESETS_4_6={'V4_6_TURBO_12': preset}),
+            'torch': SimpleNamespace(inference_mode=nullcontext),
+        }))
+        self.loader = self.enterContext(patch.object(artist,'local_artist',
+            return_value=(self.pipe,self.agent,lambda w,h:(w,h))))
         self.enterContext(patch.object(artist.brief, 'choose', side_effect=cast))
         self.rank = self.enterContext(patch.object(artist.brief, 'ask', return_value={'order': [1,2,3]}))
 
@@ -68,6 +77,41 @@ class Study(unittest.TestCase):
         self.assertEqual(self.agent.expand.call_count, 1)
         self.assertEqual(read('choices.json')['order'], [2])
 
+    def test_minimum_white_margin_rescues_complete_plate_only(self):
+        art=subject()
+        ImageDraw.Draw(art).rectangle((80,1,112,55),fill='#d77633')
+        self.pipe.side_effect=[[art]]*3
+        artist.main()
+        choices=read("choices.json")
+        self.assertEqual(len(choices['order']),3)
+        pad=choices['plates']['1']['studio_padding']
+        self.assertGreaterEqual(pad,8)
+        with Image.open('Concepts/1.png') as im:
+            # No resampling or synthetic anatomy.
+            self.assertEqual(im.size,(240+pad*2,240+pad*2))
+            self.assertEqual(im.getpixel((pad+91,pad+1))[:3],art.getpixel((91,1)))
+
+    def test_actual_crop_widens_next_view_but_never_adds_missing_parts(self):
+        cut=subject()
+        ImageDraw.Draw(cut).rectangle((80,0,112,55),fill='#d77633')
+        self.pipe.side_effect=[[cut]]*5
+        with self.assertRaisesRegex(ValueError,'complete silhouette'):
+            artist.main()
+        self.assertFalse(Path("choices.json").exists())
+        self.assertEqual(read("Plates/rejected.json")['reasons'],['frame_cut']*5)
+        self.assertNotIn('Pull the camera',read('Plates/1.json')['caption'])
+        self.assertIn('Pull the camera',read('Plates/3.json')['caption'])
+
+    def test_new_view_uses_different_seeds_and_retains_resume_receipts(self):
+        self.pipe.side_effect=[[subject()]]*2
+        with patch.dict(os.environ,{'NIGHT_FIT_VIEW':'wider_view'}):
+            artist.main()
+            self.assertNotEqual(read('Plates/1.json')['seed'],142)
+            self.assertIn('Pull the camera',read('Plates/1.json')['caption'])
+            Path('choices.json').unlink()
+            artist.main()
+        self.assertEqual(self.pipe.call_count,2)
+
     def test_reference_and_missing_receipt(self):
         subject().save('reference.jpg', format='JPEG')
         artist.main()
@@ -84,6 +128,23 @@ class Study(unittest.TestCase):
         self.assertEqual(self.pipe.call_args.kwargs['seed'], 142)
         self.assertEqual(set(read('choices.json')['order']), {1,2})
         self.assertEqual(self.rank.call_count, 1)
+
+    def test_rank_the_cutout_and_keep_the_first_ride(self):
+        # Matching white regions merge with a studio background on the
+        # original plate. Show the judge what reached the sculpture.
+        self.spec.update(rig='biped',prompt='A yellow duck. A blue bike.',original='A yellow duck on a blue bike')
+        art=subject()
+        pen=ImageDraw.Draw(art)
+        pen.rectangle((34,175,211,215), fill='white')
+        for x in (60,135):pen.rectangle((x,150,x+38,224), fill='#dec193')
+        self.pipe.side_effect=[[art] for _ in range(3)]
+        artist.main()
+        self.assertNotIn('compact folded',read('Plates/1.json')['prompt'])
+        for i in (2,3):self.assertIn('folded blue bike',read(f'Plates/{i}.json')['prompt'])
+        actual=artist.visible_plate(2,256)
+        self.assertEqual(actual.getpixel((1,1)),(230,230,226))
+        self.assertEqual(actual.getpixel((120,138)),art.getpixel((120,138)))
+        self.assertEqual(self.pipe.call_count,3)
 
     def test_unfinished_png_has_no_receipt(self):
         with patch.object(Image.Image, 'save', side_effect=OSError('interrupted')):

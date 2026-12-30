@@ -1,0 +1,201 @@
+"""Fast checks for the installed workshop. See SKILL.md for full playback tests."""
+import io
+import json
+from pathlib import Path
+import shutil
+import struct
+import sys
+import tempfile
+import unittest
+import zipfile
+
+import numpy as np
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import compare_pair
+import design
+import engine
+from glb_io import GLB
+import read_pair
+import rig
+import sculpt
+import workshop
+
+
+def setUpModule():
+    # Both direct execution and test discovery need the isolated rig engine.
+    unittest.enterModuleContext(engine.private_imports())
+
+
+def save_glb(file, doc, blob):
+    payload = json.dumps(doc).encode()
+    payload += b' ' * (-len(payload) % 4)
+    blob = bytes(blob) + b'\0' * (-len(blob) % 4)
+    file.write_bytes(struct.pack('<4sIIII', b'glTF', 2, 28+len(payload)+len(blob), len(payload), 0x4E4F534A)
+                     + payload + struct.pack('<II', len(blob), 0x004E4942) + blob)
+
+
+class WorkshopChecks(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.mesh, self.points, self.video = rig.example()
+
+    def test_examples(self):
+        for desc, expected in [
+            ('A knight in gleaming armour', 'biped'), ('A corgi in a knight costume', 'quadruped'),
+            ('A crab with six walking legs and two raised claws', 'crawler'), ('An octopus', 'radial'),
+            ('An amber paper lantern', 'hover'), ('A long sea serpent', 'serpent'),
+            ('A grey moth with lettering on its wings', 'ray'), ('A school kid', 'biped'),
+            ('A dog carrying a paper lantern', 'quadruped'), ('A man in a hot dog suit', 'biped'),
+            ('A red panda standing upright on two feet', 'biped'), ('A crab with ten legs', 'crawler'),
+        ]:
+            with self.subTest(desc=desc):
+                spec, art = design.plan(desc)
+                self.assertEqual(expected, spec['rig'])
+                self.assertIn(desc, art['prompt'])
+                self.assertGreater(art['height'], 256)
+        self.assertEqual(5, workshop.route('A crab with ten legs')['pairs'])
+        self.assertEqual(4, workshop.route('A blue spider')['pairs'])
+        self.assertEqual(3, workshop.route('A green cricket')['pairs'])
+        for desc in ['something interesting', 'three-legged dog', 'a centipede', 'an octopus with two tentacles']:
+            with self.assertRaises(ValueError):
+                workshop.route(desc)
+
+    def test_missing_limbs_are_visible_in_description(self):
+        spec, art = design.plan('An octopus')
+        self.assertIn('eight', art['prompt'].lower())
+
+    def test_input_keeps_the_original(self):
+        out = self.root/'normalized.glb'
+        receipt = workshop.canonical(self.mesh, out)
+        self.assertGreater(receipt['vertices'], 10000)
+        self.assertFalse(receipt['changes'])
+        self.assertEqual(workshop.digest(out), rig.DEMO[self.mesh.name])
+
+    def test_material_and_geometry(self):
+        original = GLB(self.mesh)
+        doc = original.doc
+        source = self.root/'model.glb'
+        dest = self.root/'normalized.glb'
+        mat = doc['materials'][0]['pbrMetallicRoughness']
+        mat['baseColorFactor'] = [.3, .9, .8, 1]
+        mat['metallicFactor'] = .35
+        save_glb(source,doc,original.binary)
+        self.assertEqual(2, len(workshop.canonical(source,dest)['changes']))
+        result = GLB(dest)
+        a, b = original.surface(static=True), result.surface(static=True)
+        for before, after in zip(a[:3], b[:3]):
+            self.assertTrue(np.array_equal(before, after))
+        self.assertNotEqual(bytes(a[3]), bytes(b[3]))
+        del mat['metallicRoughnessTexture']
+        save_glb(source,doc,original.binary)
+        self.assertIn('constant roughness and metal', workshop.canonical(source,dest)['changes'])
+
+    def test_sculpt_preflight(self):
+        with engine.private_imports():
+            import sculpt_budget
+            self.assertFalse(hasattr(sculpt_budget, 'stage'))
+            self.assertEqual(sculpt_budget.MAX_FACES, 24_000_000)
+            v = np.array([[0,0,0],[0,.0001,0],[1,0,0],[0,1,0]], np.float32)
+            f = np.array([[0,2,3],[1,2,3],[0,1,2],[2,3,1]], np.int32)
+            reduced, kept = sculpt_budget.prepare(v, f, aim=2)
+            self.assertEqual((len(reduced), len(kept)), (3, 1))
+            p, q, r = reduced[kept[0]]
+            self.assertGreater(np.cross(q-p,r-q)[2], 0)
+            self.assertTrue(np.allclose(np.ptp(reduced,axis=0), [1,1,0], atol=.001))
+            self.assertEqual(f.max(), 3)
+
+    def test_reject_unrepresentable_mesh(self):
+        for target, change in [
+            (lambda d:d['materials'][0], {'extensions':{}}),
+            (lambda d:d['images'][0], {'uri':'outside.png'}),
+            (lambda d:d['nodes'][0], {'scale':[1, 1, -1]}),
+            (lambda d:d['meshes'][0]['primitives'][0]['attributes'], {'COLOR_0':1}),
+            (lambda d:d['accessors'][0], {'count':1000000000}),
+            (lambda d:d['bufferViews'][0], {'byteOffset':99000000}),
+            (lambda d:d['materials'][0]['pbrMetallicRoughness'], {'metallicFactor':-1}),
+        ]:
+            with self.subTest(change=change):
+                g = GLB(self.mesh)
+                target(g.doc).update(change)
+                path = self.root/'invalid.glb'
+                save_glb(path,g.doc,g.binary)
+                with self.assertRaises(ValueError):
+                    workshop.canonical(path,self.root/'normalized.glb')
+
+    def test_cutout_must_fit(self):
+        src = self.root/'cut.png'
+        im = Image.new('RGBA', (512,512))
+        im.paste('skyblue', (0,100,300,430))
+        im.save(src)
+        with self.assertRaises(ValueError):
+            sculpt.cutout(src)
+        im.paste((0,0,0,0), (0,0,15,512))
+        im.save(src)
+        self.assertEqual('RGBA', sculpt.cutout(src).mode)
+
+    def test_bad_take(self):
+        with np.load(self.points,allow_pickle=False) as z:
+            data = dict(z)
+        cfg = dict(keypoints=[{'name': n} for n in data['names']])
+        self.assertEqual(len(workshop.tracks(self.points,cfg,self.video)['side_uv']),124)
+        with self.assertRaisesRegex(ValueError, 'different movie'):
+            workshop.tracks(self.points, cfg, self.mesh)
+        for key, bad in [
+            ('side_conf', np.zeros_like(data['side_conf'])), ('fps', 29.97),
+            ('front_uv', data['front_uv'][:117]), ('side_uv', np.full_like(data['side_uv'],np.nan)),
+            ('names', data['names'][::-1]), ('calib', np.zeros((2,2))),
+            ('reader', np.array(['unsafe'],dtype=object)), ('film', np.array('not a digest'))
+        ]:
+            with self.subTest(field=key):
+                np.savez(self.root/'bad.npz',**{**data, key:bad})
+                with self.assertRaises(ValueError):
+                    workshop.tracks(self.root/'bad.npz', cfg)
+
+    def test_bounded_arrays(self):
+        with zipfile.ZipFile(self.root/'bad.npz','w') as zipout:
+            f = io.BytesIO()
+            np.lib.format.write_array_header_1_0(f, dict(shape=(900000000,), descr='<f4', fortran_order=False))
+            zipout.writestr('side_uv.npy', f.getvalue())
+        with self.assertRaisesRegex(ValueError,'shape'):
+            workshop.tracks(self.root/'bad.npz', {})
+
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'requires ffmpeg')
+    def test_divider_and_panel_axis(self):
+        frames, size = read_pair.decode(self.video)
+        self.assertEqual(size, [1024,576])
+        layout = {'layout': {'W_FRONT':704,'W_SIDE':576}}
+        first = frames[:3]
+        ref = np.repeat(np.repeat(first[0], 2, axis=0), 2, axis=1)
+        matrix,_ = read_pair.calibrate(first,ref,704)
+        panels = read_pair.views(first,layout,matrix)
+        self.assertEqual((3,144,140,4), panels['front'].shape)
+        self.assertEqual((3,144,115,4), panels['side'].shape)
+        bad = first.copy()
+        bad[-1,:,325:380] = 150
+        with self.assertRaisesRegex(ValueError, 'divider'):
+            read_pair.calibrate(bad,ref,704)
+
+    def test_better_average_cannot_hide_camera_loss_or_jitter(self):
+        good = dict(iou_median=.72, iou_p10=.63)
+        ref = dict(front=good, side=good, p99_step_change_cm=1.)
+        clear = dict(iou_median=.86,iou_p10=.75)
+        win = dict(ref,front=clear)
+        self.assertTrue(compare_pair.improves(win,ref,ref))
+        self.assertFalse(compare_pair.improves(dict(win,p99_step_change_cm=2.),ref,ref))
+        self.assertFalse(compare_pair.improves(dict(win,side=dict(good,iou_p10=.57)),ref,ref))
+
+    def test_existing_output_is_never_overwritten(self):
+        file = self.root/'old'
+        file.write_text('keep')
+        with self.assertRaisesRegex(ValueError,'new output'):
+            rig.run(type('Opts',(),dict(action='demo',out=self.root,movie=False))())
+        self.assertEqual('keep',file.read_text())
+
+
+if __name__ == '__main__':
+    unittest.main()

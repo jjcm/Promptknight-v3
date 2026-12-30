@@ -169,7 +169,7 @@ def clip(m,h,mask,y):
     q=q[used]
     return dict(m,v=q[:,:3].copy()*h,n=unit(q[:,3:6]),uv=q[:,6:].copy(),f=remap.reshape(-1,3).astype('i4'))
 
-def spread(m,h,feet,index):
+def spread(m,h,feet,index,*,raised=False):
     """Redistribute the freed negative space smoothly across both fans."""
     v=m['v']/h
     q=np.delete(feet,index,axis=0)
@@ -185,13 +185,24 @@ def spread(m,h,feet,index):
         dist=np.hypot(X,Y)
         slope=np.clip((dist-.62)/(.939*np.median(np.hypot(x,y))-.62),0.,1.)
         delta=s*interp(np.arctan2(Y*s,X))*slope*slope*(3.-2.*slope)
+        if raised:
+            low=np.clip((.48-v[sel,2])/.26,0.,1.)
+            delta*=low*low*(3.-2.*low)
         for a in (m['v'],m['n']):
             u,w=a[sel,0],a[sel,1]
             a[sel,0]=np.cos(delta)*u-np.sin(delta)*w
             a[sel,1]=np.sin(delta)*u+np.cos(delta)*w
+        if raised:
+            # Removing a wide centre pair narrows the remaining stance.
+            # Restore the original median width at the pads (6% limit),
+            # tapering to zero where the legs meet the shell.
+            old_span=np.median(abs(feet[:,k,1]))
+            target=np.median(abs(q[:,k,1]))
+            factor=float(np.clip(old_span/target-1,0.,.06))
+            m['v'][sel,1]*=1.+factor*low*slope
     m['v'][:,2]-=m['v'][:,2].min()
 
-def prune(m,pairs):
+def prune(m,pairs,*,raised=False):
     from carapace import shell,find_feet
     height=np.ptp(m['v'][:,2])
     v=m['v']/height
@@ -207,7 +218,7 @@ def prune(m,pairs):
     else:
         mask,cut=sockets(v,m['f'],feet,ix)
         fixed=clip(m,height,mask,cut)
-    spread(fixed,height,feet,ix)
+    spread(fixed,height,feet,ix,raised=raised)
     if np.ptp(fixed['v'],axis=0)[1]<.818*np.ptp(m['v'],axis=0)[1]:raise ValueError('Very narrow fan')
     return fixed,dict(pairs=pairs,original_pairs=pairs+1,removed_pair=int(ix),socket_cm=float(cut*height),
                       method='whole_links' if loose is not None else 'capped_socket',

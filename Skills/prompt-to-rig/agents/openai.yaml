@@ -1,0 +1,4 @@
+interface:
+  display_name: "Prompt to Rig"
+  short_description: "Fit creature rigs and recover failed animation takes"
+  default_prompt: "Use $prompt-to-rig to build and test a playable character from my description."

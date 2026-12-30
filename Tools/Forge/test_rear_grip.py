@@ -1,0 +1,93 @@
+"""Recorded two-link reach, including the short side of its workspace."""
+import unittest
+from unittest.mock import patch
+import numpy as np
+
+import pose
+from timing import Motion
+from test_short_reach import clip_for
+import rear_grip
+
+
+def sample(amount=6.,folded=True,name='reload_smg'):
+    a=clip_for([],half=34,arm=23).actor
+    a.p[a.index['elbowR']]=[0,70,111]
+    a.p[a.index['wristR']]=[0,87,111]
+    a.p[a.index['palmR']]=[0,93,111]
+    a.rel=a.p-a.p[a.parent]
+    poses=[]
+    for t in np.linspace(0,2*np.pi,64,endpoint=False):
+        q=pose.Pose(a)
+        q.point('shoulderR',pose.rz(-1.19))
+        q.point('elbowR',pose.rz((1.20 if name.startswith('carry_') else 1.72) if folded else .04))
+        q.fk()
+        f=q.at('wristR')-q.at('shoulderR')
+        q.weapon=q.at('palmR')-f/np.linalg.norm(f)*amount*(.55+.45*np.cos(t))
+        poses.append(q)
+    return Motion(a,name,poses,1.15,True,{'grips_cm':[[0,0,0],[1,0,0]]},gun=1)
+
+
+class RearGrip(unittest.TestCase):
+    def test_folded_reach(self):
+        src=sample()
+        before=rear_grip.error(src)
+        self.assertAlmostEqual(np.linalg.norm(before[0]),6.)
+        with patch.object(rear_grip,'safe',return_value=True):
+            dst=rear_grip.fit(src,'reload')
+        self.assertIsNot(src,dst)
+        self.assertLess(np.abs(rear_grip.error(dst)).max(),1.e-6)
+        np.testing.assert_array_equal(before,rear_grip.error(src))
+        self.assertNotIn('trigger_refit',src.meta)
+        self.assertIs(rear_grip.fit(dst,'reload'),dst)
+        for p,q in zip(src.poses,dst.poses):
+            for name in ('clavicleR','palmL','elbowL','neck','pelvis'):
+                np.testing.assert_array_equal(q.at(name),p.at(name))
+            np.testing.assert_array_equal(q.weapon,p.weapon)
+            np.testing.assert_array_equal(q.weaponR,p.weaponR)
+            np.testing.assert_array_equal(q.rot('palmR'),p.rot('palmR'))
+            old=q.p.copy()
+            q.fk()
+            np.testing.assert_allclose(q.p,old,atol=1.e-6)
+        a,b=dst.poses[0],dst.poses[-1]
+        self.assertLess(np.linalg.norm(a.at('elbowR')-b.at('elbowR')),.18)
+
+    def test_motion_or_sleeve_rejection_is_atomic(self):
+        src=sample()
+        before=src.matrices()
+        with patch.object(rear_grip,'safe',return_value=False) as validate:
+            self.assertIs(src,rear_grip.fit(src,'reload'))
+            validate.assert_called_once()
+        for old,new in zip(before,src.matrices()):np.testing.assert_array_equal(old,new)
+
+    def test_reserve_a_bend_only_for_unequal_carry(self):
+        src=sample(0.,name='carry_smg')
+        with patch.object(rear_grip,'safe',return_value=True):
+            self.assertIs(src,rear_grip.fit(src,'study'))
+            edited=rear_grip.fit(src,'carry')
+            self.assertIsNot(src,edited)
+            self.assertLess(np.abs(rear_grip.error(edited)).max(),1.e-6)
+            self.assertGreater(edited.meta['trigger_refit']['reserve_cm'],9.)
+
+    def test_reject_huge_or_uncalibrated(self):
+        for src in [sample(32.),sample(.5,False),sample()]:
+            if np.isclose(np.linalg.norm(rear_grip.error(src)[0]),6.):src.meta={}
+            self.assertIs(src,rear_grip.fit(src,'reload'))
+            self.assertIs(src,rear_grip.fit(src,'aim'))
+        raw=sample(0.)
+        raw.actor.kind='radial'
+        self.assertIs(raw,rear_grip.fit(raw,'carry'))
+
+    def test_project_outer_after_shoulder_reposition(self):
+        n=32
+        cp=np.zeros((n,3))
+        sp=cp+[0,22,0]
+        ep=sp+[10,9,-8]
+        wrist=sp+[45,4,1]
+        S,E=rear_grip.project(cp,sp,ep,wrist,(22.,21.,20.),1.5,48,False)
+        for arr,goal in ((S,22.),(E-S,21.),(wrist-E,20.)):
+            np.testing.assert_allclose(rear_grip.length(arr),goal,atol=1.e-6)
+        with self.assertRaises(ValueError):
+            rear_grip.project(cp,sp,ep,wrist*3,(22.,21.,20.),1.5,48,False)
+
+
+if __name__=='__main__':unittest.main()

@@ -19,6 +19,13 @@ def render(path,m,cam,center,width,size,rows=None,layers=(),lighting=None):
     assert cv2.imwrite(str(path),rgba[:,:,[2,1,0,3]])
     return path
 
+def inset_claws(a):
+    """A shell with low eyes needs a different view from a pair of tall eye stalks."""
+    claws=getattr(a,'aux',{}).get('claws',{})
+    return (a.kind=='crawler' and claws.get('raised') and not claws.get('stalks')
+            and all('claw'+side in a.index for side in 'RL'))
+
+
 def portrait(key,folder):
     a=pose.Actor(json.loads((Path('assets')/key/'creature.json').read_text())['bind'])
     p=pose.Pose(a)
@@ -27,7 +34,7 @@ def portrait(key,folder):
     cam=studio.camera(*{'biped':(20,2),'ray':(26,9),'radial':(12,3),'crawler':(16,8),'serpent':(25,5),
                        'quadruped':(28,4),'hover':(21,6)}[a.kind])
     if a.kind=='crawler' and a.aux.get('claws',{}).get('raised'):
-        cam=studio.camera(0.,28.)
+        cam=studio.camera(0.,13. if inset_claws(a) else 28.)
     import finish
     if a.kind=="crawler":
         import feelers
@@ -93,6 +100,13 @@ def compose(a,p,m,cam,layers):
         look=np.mean((np.array(tips)-a.at('head'))@p.r[a.index['head']].T@cam,axis=0)
         v=min(v,max(top+.315*width,look[1]+.155*width))
         u=.5*(u+look[0])
+    if not layers and inset_claws(a):
+        # The shell may extend far above the eyes. Frame the head and
+        # paired pincers together instead of hanging the crop from the dome.
+        tips=(np.array([p.at('claw'+side) for side in 'RL'])-head)@cam
+        width=max(width,1.32*np.ptp(tips[:,0]),1.18*a.h)
+        u,v=tips[:,:2].mean(axis=0)*.5
+        v-=.013*width
     center=head+cam[:,0]*u+cam[:,1]*v
     # Meter the diffuse texture at visible head samples. This keeps
     # different pigments legible without lighting the calibration films.

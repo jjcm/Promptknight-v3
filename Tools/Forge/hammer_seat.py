@@ -12,6 +12,13 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 
+class ClearanceError(ValueError):
+    """A geometric fault that another measured grip may be able to resolve."""
+    def __init__(self,check,message):
+        super().__init__(message)
+        self.check=check
+
+
 def unit(x):
     return x/np.maximum(np.linalg.norm(x,axis=-1,keepdims=True),1.e-10)
 
@@ -363,7 +370,7 @@ def fit(a,packet,grips):
     return m.write(),report
 
 
-def compact_clearance(m):
+def compact_clearance(m,*,solo=False):
     """Check the recorded narrow hold on the actual exported skin.
 
     The barrel may never touch a hand. The palms may only wrap the shaft.
@@ -372,7 +379,8 @@ def compact_clearance(m):
     import sleeve_roll
     a=m.a
     part=a.bones[np.arange(len(a.pos)),a.weights.argmax(1)]
-    hand=np.array([k.startswith(('palm','wrist','digit','finger')) for k in a.names])[part]
+    allowed=('palmR','wristR','digitR','fingerR') if solo else ('palm','wrist','digit','finger')
+    hand=np.array([k.startswith(allowed) for k in a.names])[part]
     def distances(ids):
         p,r,c,g=m.pose()
         skin=a.subset(ids)
@@ -403,11 +411,56 @@ def compact_clearance(m):
         shaft=min(shaft,moving)
         bell=min(bell,cap)
     if not shaft>=-.3 or not bell>0:
-        raise ValueError('Compact grip intersects the final sleeve')
+        raise ClearanceError('head_clearance' if bell<=0 else 'shaft_clearance',
+                             'Compact grip intersects the final sleeve')
     return dict(handle_cm=shaft,bell_cm=bell,links=int(touched.sum()),frames=m.frames)
 
 
-def finished(a,packet,clips,*,compact=False,windup=False):
+def striking_hand(skin,packet,clips):
+    """Attach the free hand's idle fingers and the best measured power grip.
+
+    Avoid applying a second hand's pistol support pose during a one-handed
+    swing. Measure every candidate on quantized joints, at a fixed grasp
+    across both strikes. Fall back to the uncurled reference if necessary.
+    """
+    import hammer_digits
+    right,left=[Palm(skin,s) for s in 'RL']
+    if not (right.digits or left.digits):return packet
+    def middle(name):
+        poses=clips.get(name,{}).get('poses')
+        if poses:return poses[len(poses)//2].local()
+        return np.broadcast_to(np.eye(3),(len(skin.names),3,3))
+    idle=middle('idle')
+    plain=np.broadcast_to(np.eye(3),idle.shape)
+    def angles(hand,style):
+        if not hand.digits:return {}
+        q=pack(style[hand.digits])
+        return {skin.names[j]:x.tobytes() for j,x in zip(hand.digits,q)}
+    candidates=[]
+    for free in (idle,plain):
+        support=angles(left,free)
+        for name in ('aim_pistol','aim_smg','idle',None):
+            grip=angles(right,middle(name) if name else plain)
+            shot=hammer_digits.append(packet,{**grip,**support})
+            m=Motion(skin,shot)
+            active=right.measure(m)
+            if active['empty'] or not np.isfinite(active['minimum_cm']):continue
+            passive=left.measure(m)
+            if passive['contact'] or not passive['minimum_cm']>1.:continue
+            # Prefer material on several sides of the handle. Deeply
+            # embedded fingertips are a less convincing way to gain wrap.
+            score=active['mean_sectors']-22.*active['peak_overlap_fraction']
+            candidates.append((score,shot))
+            if not right.digits:break
+        if candidates:break
+    if not candidates:raise ClearanceError('slip','Missing quantized finger grip')
+    chosen=max(candidates,key=lambda pair:pair[0])[1]
+    if not hammer_digits.unchanged(packet,chosen,len(right.digits),len(left.digits)):
+        raise ValueError('Finger bake changed the filmed motion')
+    return chosen
+
+
+def finished(a,packet,clips,*,compact=False,windup=False,solo=None):
     """Use the same int16 angles, rest positions and skin weights as a client."""
     import influences
     import pack as wardrobe
@@ -415,12 +468,15 @@ def finished(a,packet,clips,*,compact=False,windup=False):
     weights=influences.quantize(a).astype(float)/255.
     skin=Surface(a.names,a.parent,a.p.astype('<f4'),mesh['v'].astype('<f4'),
                  mesh['joints'],weights)
+    if solo is not None and (compact or not windup or solo not in ('right','wide')):
+        raise ValueError('Invalid free-hand calibration')
     if compact or windup:
         # Re-centering these hands on the default pistol grip can pull
         # the sleeve through the handle or the hammer back into the cap.
-        data=packet
+        data=striking_hand(skin,packet,clips) if solo else packet
         details=dict(center_cm=0.,R=dict(limit_cm=0.),L=dict(limit_cm=0.))
-        details['compact' if compact else 'windup']=compact_clearance(Motion(skin,data))
+        details['compact' if compact else 'windup']=compact_clearance(Motion(skin,data),solo=bool(solo))
+        if solo:details['one_hand']=solo
         if compact:
             details['R']['ring']=-8.5
             details['L']['ring']=5.5
@@ -443,8 +499,12 @@ def finished(a,packet,clips,*,compact=False,windup=False):
         audit=hand.measure(check)
         audit['digits']=len(hand.digits)
         details[side]['surface']=audit
+        if solo and side=='L':
+            if audit['contact'] or not audit['minimum_cm']>1. or not np.isfinite(audit['minimum_cm']):
+                raise ClearanceError('shaft_clearance','Free hand brushes the hammer during the swing')
+            continue
         if audit['empty'] or not np.isfinite(audit['minimum_cm']):
-            raise ValueError("Hand no longer meets the haft during the swing")
+            raise ClearanceError("slip","Hand no longer meets the haft during the swing")
     details['source']=hashlib.sha256(packet).hexdigest()
     details['performance']=hashlib.sha256(data).hexdigest()
     return data,details

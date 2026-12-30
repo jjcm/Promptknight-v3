@@ -144,9 +144,16 @@ class ReserveTest(unittest.TestCase):
                     with self.assertRaises(InterruptedError):
                         self.job.run()
                     self.assertTrue(self.available("production.lock"))
-                    self.assertTrue(self.available("rapid.lock"))
+                    self.assertFalse(Path("rapid.lock").exists())
+                    self.job.update.assert_called_with("queue","Preparing the rapid studio" if lane=="rapid" else "Waiting for Sabin",.001)
                     self.job.design.assert_not_called()
                     self.job.finish.assert_not_called()
+
+    def test_roles_are_exclusive(self):
+        with patch.dict(os.environ,NIGHT_RAPID="1",NIGHT_FREE_WORKER="1"):
+            with self.assertRaisesRegex(RuntimeError,"Incompatible studio roles"):
+                self.job.run()
+        self.job.design.assert_not_called()
 
     def test_operator_keeps_disk_warning(self):
         self.space.return_value.free = 21 << 30
@@ -154,16 +161,31 @@ class ReserveTest(unittest.TestCase):
             with self.assertRaises(produce.Problem):
                 self.job.run()
 
+    def test_shared_host_draws_before_interrupting_gpu(self):
+        self.resume.return_value=False
+        def draw():
+            self.assertTrue(self.available("production.lock"))
+            self.assertFalse(Path("rapid.lock").exists())
+        def film(*args):
+            self.assertFalse(self.available("production.lock"))
+            self.assertFalse(self.available("rapid.lock"))
+        self.job.design.side_effect=draw
+        self.job.film.side_effect=film
+        with patch.dict(os.environ,NIGHT_RAPID='1',NIGHT_FREE_WORKER='0',NIGHT_SHARED_GPU='1'):
+            self.job.run()
+        self.job.design.assert_called_once()
+        self.assertTrue(self.available("rapid.lock"))
+
     def test_locks_on_fresh_export(self):
         self.resume.return_value = False
         def recording(*args):
             self.assertFalse(self.available("production.lock"))
-            self.assertFalse(self.available("rapid.lock"))
+            self.assertFalse(Path("rapid.lock").exists())
             self.assertEqual(produce.ENV['CUDA_VISIBLE_DEVICES'], 'test')
         def finish():
             self.mark.assert_called_once_with(self.job)
             self.assertTrue(self.available("production.lock"))
-            self.assertTrue(self.available("rapid.lock"))
+            self.assertFalse(Path("rapid.lock").exists())
             self.assertFalse(self.available("run.lock"))
             self.assertEqual(os.environ["CUDA_VISIBLE_DEVICES"], "-1")
             self.assertEqual(produce.ENV["CUDA_VISIBLE_DEVICES"], "-1")

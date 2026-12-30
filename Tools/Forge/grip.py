@@ -541,7 +541,9 @@ def attach(clip,take,props,style='study'):
                 # Preserve measured travel, recoil and pitch near a forward
                 # mount. A conventional shoulder pocket lies inside the body.
                 anchor=pose.case_origin(p,float(aiming))
-                band=np.array([.023,.031,.065])*a.h
+                if getattr(a,'_stock_repair',(0,0))[1]<0:
+                    band=np.array([.018,.026,.036])*a.h
+                else:band=np.array([.023,.031,.065])*a.h
                 xyz=anchor+band*np.tanh((xyz-anchor)/band)
                 human(p,g,xyz,R,scale,reload,aiming,cell=cell)
                 continue

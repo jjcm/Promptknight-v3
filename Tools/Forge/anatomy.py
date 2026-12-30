@@ -26,7 +26,11 @@ def orient(m,spec):
     # Turn the long axis of the feet toward the camera, or align the wings.
     ang=np.radians(spec.get('yaw',0))
     centerline=0.
-    if 'yaw' not in spec:
+    tail_center=None
+    if kind=='biped' and 'yaw' not in spec:
+        import compact_fit
+        tail_center=compact_fit.low_tail(v,spec)
+    if 'yaw' not in spec and tail_center is None:
         if kind=='serpent':
             import serpent
             ang=serpent.heading(v)
@@ -68,7 +72,9 @@ def orient(m,spec):
     v*=scale
     h=v[:,2].max()
     mid=(v.max(0)+v.min(0))*.5
-    if kind=='biped':
+    if tail_center is not None:
+        mid[:2]=tail_center*scale
+    elif kind=='biped':
         ankles=v[(v[:,2]>.09*h)&(v[:,2]<.14*h)]
         mid=centre(ankles,.08)
         mid[1]=np.mean([v[:,1].min(),v[:,1].max()])*.22+mid[1]*.78
@@ -84,12 +90,20 @@ def orient(m,spec):
     v[:,:2]-=mid[:2]
     m['v']=v
     m['n']=m['n']@transform.T
-    return dict(scale=float(scale),rotation=transform.tolist(),offset_xy=mid[:2].tolist())
+    result=dict(scale=float(scale),rotation=transform.tolist(),offset_xy=mid[:2].tolist())
+    if tail_center is not None:result['low_tail']=True
+    return result
 
 class Rig:
     def __init__(self,spec,m,concept=None):
         self.spec=spec
         import standing
+        # On a second crawler fit use the original double surface, before
+        # stripping just one side of a projected contact patch.
+        sheet=None
+        if spec['rig']=='crawler' and spec.get('mirror_legs') and not Path('reference.jpg').exists():
+            import pad_sheet
+            sheet=pad_sheet.recover(m,spec)
         removed=standing.strip_stage(m)
         import facing
         direction=facing.choose(spec,m,concept)
@@ -97,8 +111,11 @@ class Rig:
         self.conversion=orient(m,spec)
         if direction:self.conversion['facing']=direction
         if removed:self.conversion['detached_stage']=removed
+        if sheet:self.conversion['footprint']=sheet
         if spec['rig']=='biped':
-            import groundprint
+            import groundprint,small_body
+            curl=small_body.curl(m,np.ptp(m['v'][:,2]),spec)
+            if curl:self.conversion['curl']=curl
             printout=groundprint.separate(m)
             if printout:self.conversion['shared_floor']=printout
         if spec['rig']=='quadruped' and spec.get('seat_pads',False):
@@ -160,6 +177,11 @@ class Rig:
     def biped(self):
         v=self.v
         h=self.size[2]
+        faces=self.surface['f']
+        if self.conversion.get('low_tail'):
+            import compact_fit
+            v,faces=compact_fit.landmark_view(self.surface,h)
+            self.aux['low_tail']=True
         x,y,z=v.T/h
         # Detect the inner seam, the arm opening and shoulder height independently
         # of total height. Mantles, helmets and hair make a fixed proportion unreliable.
@@ -187,7 +209,7 @@ class Rig:
             shape=shortwing.raised(self.spec,v,h,hipZ)
         collar=None if shape else torso.collar(v,h,hipZ,shoulderZ)
         if shape is None and collar is None:
-            collar=torso.oversized(v,self.surface['f'],h,hipZ,shoulderZ,self.spec)
+            collar=torso.oversized(v,faces,h,hipZ,shoulderZ,self.spec)
             if collar and 'stalk' in collar:
                 crotch=collar['stalk']['opening']/h
                 hipZ=collar['stalk']['hip']/h
@@ -212,6 +234,9 @@ class Rig:
                 armour.hinges(self.surface,self.spec,shape,h)
                 torso.cabinet(self.spec,v,h,shape)
                 shortwing.outline(self.spec,v,h,hipZ,shape)
+                if not self.manual:
+                    import small_body
+                    shape=small_body.hanging(v,h,hipZ,shape) or shape
             self.aux['torso']=shape
             shoulderZ=shape['shoulder']/h
             sy=shape['socket']/h
@@ -221,6 +246,10 @@ class Rig:
         face=v[(z>headline)&(z<min(.946,headline+.125))]
         headX=centre(face,.06)[0]/h
         xArm=np.median(x[outerArm]) if outerArm.any() else 0
+        if shape and 'hanging' in shape:
+            # A stray piece behind a cheek is not part of the face centre.
+            midface=face[np.abs(face[:,0])<.35*h]
+            headX=float(np.clip(centre(midface,.06)[0]/h,-.037,.037)) if len(midface)>64 else 0.
         if shape and 'hinges' in shape:xArm=shape['hinges']['front']/h
         if shape and 'wing_mount' in shape:xArm=.305*shape['wing_mount']/h
         spineX=np.clip(spineX,-.019,.018)
@@ -252,6 +281,8 @@ class Rig:
             wrist=arm(at-.056)
             elbow=arm((at-.056+sy)*.5)
             elbow[0]-=.011*h
+            if shape and 'hanging' in shape:
+                elbow,wrist,palm=np.array(shape['hanging'][side])
             self.add('elbow'+side,elbow,'shoulder'+side,zone,'F'+side)
             self.add('wrist'+side,wrist,'elbow'+side,zone,'F'+side)
             self.add('palm'+side,palm,'wrist'+side,zone,'F'+side)
@@ -274,6 +305,9 @@ class Rig:
             self.add('toe'+side,mix(ankle,toe,.84)-[0,0,.007*h],'ankle'+side,zone,'H'+side)
             self.tip('toe'+side,toe+[.02*h,0,0])
         self.aux['stature']=h
+        if shape:
+            import compact_fit
+            compact_fit.shoulder_reach(self)
 
     def quadruped(self):
         v=self.v
@@ -868,6 +902,10 @@ def prepare(spec,source,dest,screen=None,concept=None):
         if handtree.fit(record,m):
             rig.bind=np.asarray(record['rest'])
             rig.p.update(zip(rig.names,rig.bind))
+            if rig.aux.get('low_tail'):
+                # Palm fitting can shorten the usable span substantially.
+                import compact_fit
+                compact_fit.shoulder_reach(rig)
     save(m,rig,dest)
 
 if __name__=='__main__':

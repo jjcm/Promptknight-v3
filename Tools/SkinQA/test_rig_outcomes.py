@@ -50,6 +50,17 @@ class Settled(unittest.TestCase):
         self.assertEqual(data['counts']['resolved_swing_obstacle'],2)
         self.assertEqual(data['shoulder_reach_ready'],{1:1,2:1})
 
+    def test_retargeted_swing_counts_once_per_player_request(self):
+        contact=dict(zone='elbowR',quantized=True)
+        self.job(swing_hold='wide',swing_strategy='retargeted',swing_conflicts=[contact]*4)
+        self.job(swing_hold='right',swing_strategy='filmed')
+        data=rig_outcomes.report(self.root)['groups'][0]
+        self.assertEqual(data['counts']['resolved_swing_obstacle'],1)
+        self.assertEqual(data['counts']['quantized_contact_ready'],1)
+        self.assertEqual(data['contact_ready'],dict(elbowR=1))
+        self.assertEqual(data['single_ready'],dict(retargeted=1,filmed=1))
+        self.assertEqual(data['grip_ready'],dict(wide=1,right=1))
+
     def test_filters_and_invalid_receipts(self):
         self.job(status='canceled')
         self.job(status='failed',failure='concept')
@@ -67,6 +78,34 @@ class Settled(unittest.TestCase):
         self.assertEqual(data['ignored'],dict(canceled_or_policy=3,invalid=2,unsettled=1))
         self.assertEqual(data['groups'][0]['failures'],dict(rig=1,swing=1,concept=1))
         self.assertEqual(rig_outcomes.report(self.root,minimum=78)['groups'],[])
+
+    def test_two_distinct_denominators_and_legacy_counts(self):
+        self.job()
+        self.job(revision=91)
+        def note(*ops,phase='recovered'):
+            return dict(version=1,phase=phase,local=['open_pose'],operations=list(ops),
+                        model='gpt-6.3-astra' if ops else '')
+        self.job(revision=91,intervention=note())
+        self.job(revision=91,intervention=note('swing_side','swing_arc'))
+        self.job(revision=91,status='failed',failure='concept',
+                 intervention=note('spaced_view','cannot_repair',phase='exhausted'))
+        self.job(revision=91,status='failed',failure='concept',policy_declined=True)
+        self.job(revision=91,status='failed',failure='rig',intervention={'version':1})
+        report=rig_outcomes.report(self.root)
+        r=report['repairs']
+        self.assertEqual(r['outcomes'],dict(direct=1,local=1,assisted=1,unresolved=1,missing=1,legacy=1))
+        self.assertEqual(r['eligible'],4)
+        self.assertEqual(r['sent_to_astra'],dict(count=2,total=4,rate=.5))
+        self.assertEqual(r['failed_after_astra'],dict(count=1,total=2,rate=.5))
+        self.assertEqual(r['failed_overall'],dict(count=1,total=4,rate=.25))
+        self.assertIsNone(report['revisions'][0]['failed_overall']['rate'])
+        self.assertEqual(report['ignored']['canceled_or_policy'],1)
+
+    def test_no_agent_samples_never_imply_perfect_agent_success(self):
+        self.job(revision=91)
+        data=rig_outcomes.report(self.root)['repairs']
+        self.assertIsNone(data['failed_after_astra']['rate'])
+        self.assertEqual(data['failed_overall']['rate'],0)
 
     def test_no_user_identifiers(self):
         folder=self.job(status='failed',rig='private',failure='private',swing_checks=['private'],

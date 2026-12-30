@@ -241,13 +241,15 @@ def compose(take,clip,held=False):
 
 def arms(clip,take,props,style):
     if take.a.kind=='biped':
-        import short_reach,steady
+        import short_reach,steady,rear_grip
         def hold(shot):
             grip.attach(shot,take,props,style)
             steady.finish(shot)
-        raw=short_reach.rehearsal(clip,style)
-        hold(clip)
-        return short_reach.regrip(clip,raw,style,hold)
+        from hold_profile import stance
+        with stance(take.a,clip.name) as reserve:
+            raw=short_reach.rehearsal(clip,style)
+            hold(clip)
+            return rear_grip.fit(short_reach.regrip(clip,raw,style,hold),style,reserve=reserve)
     grip.attach(clip,take,props,style)
     if take.a.kind=='radial':
         import approach

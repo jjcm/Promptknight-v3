@@ -1,6 +1,6 @@
 """One prompt, one finite production. Run from courier with an inherited lock.
-The standard path uses Sabin offline. Only a dedicated authenticated rapid
-worker may dispatch the camera phase to the metered provider.
+Free jobs use the local artist and cameras. Only an authenticated Rapid
+worker can dispatch sketches and motion references to the metered provider.
 """
 from pathlib import Path
 from functools import partial
@@ -22,7 +22,7 @@ TRAINENV=dict(PYTHONPATH=str(process.CAP))
 from readers import FAMILIES,family
 ROOT=courier.ROOT
 FOLDER=Path.cwd()
-REVISION=87
+REVISION=91
 GENERATOR='TRELLIS.2'
 FACIAL_ACTIONS='idle win hit heal jump landing down turn glide crouch swap'.split()
 SURFACE=ROOT.parent/".surface/bin/python"
@@ -64,11 +64,11 @@ def validate_sculpt(folder,key):
     names=[f"Bake/{key}.glb",f"Bake/{key}.json",f"Dense/{key}_Relief.png",f"Dense/{key}_Irradiance.png",f"Dense/{key}.json"]
     for name in names:
         path=dest/name
-        if sha(path)!=manifest[name]:raise Problem("Sabin could not verify the mesh. Try a different drawing.")
+        if sha(path)!=manifest[name]:raise Problem("Could not verify the mesh. Try a different drawing.")
     receipt=read(dest/"Bake"/(key+".json"))
     options=receipt.get('options',{})
     if options.get('mode')!='1536_cascade' or options.get('names')!=[key]:
-        raise Problem("Sabin returned an unexpected reconstruction.")
+        raise Problem("The sculpt returned an unexpected reconstruction.")
     return names
 
 def pretrained(group):
@@ -116,8 +116,9 @@ class Production:
         if ready(self.state):
             prior=read(self.state)
             if prior.get("revision")==REVISION and prior.get("generator")==GENERATOR:
-                for k in ("fraction","films","art","attempt","repair","walking_legs","title","rig",
-                          "fit_checks","fit_diagnostics","surface_repair","swing_checks","swing_source","swing_attempts","swing_reach"):
+                for k in ("fraction","films","planned","tracked","art","attempt","repair","walking_legs","title","rig",
+                          "fit_checks","fit_diagnostics","surface_repair","swing_checks","swing_source","swing_attempts",
+                          "swing_reach","swing_hold","swing_strategy","swing_conflicts"):
                     if k in prior:self.summary[k]=prior[k]
         self.camera=None
 
@@ -139,6 +140,8 @@ class Production:
         # A second sculpt is progress through the same job. The numeric
         # meter should not jump back to the first drawing during retries.
         fraction=max(fraction,self.summary.get('fraction',0.))
+        if stage=='ready' and self.summary.get('intervention'):
+            self.summary['intervention']=dict(self.summary['intervention'],phase='recovered')
         self.summary.update(stage=stage,message=text,fraction=fraction,**extra)
         print(round(time.time()-self.start),text,flush=True)
         self.times.append({**self.summary,"at":time.time()})
@@ -150,7 +153,9 @@ class Production:
         # workers share one GPU. Use a process-owned lock, never a marker
         # left behind by a worker which crashed or lost its lease.
         if not getattr(self,'free_worker',False):return
-        with (courier.WORK/"rapid.lock").open("a") as gate:
+        path=courier.WORK/"rapid.lock"
+        if not path.exists():return
+        with path.open("a") as gate:
             try:fcntl.flock(gate,fcntl.LOCK_SH|fcntl.LOCK_NB)
             except BlockingIOError:
                 if self.camera and self.camera.live():self.camera.release()
@@ -165,21 +170,29 @@ class Production:
 
     def gpu(self,required):
         self.yield_priority()
-        # Serialize heavy work across players and coexist with other Sabin
+        # Serialize heavy work on this host and coexist with other GPU
         # workloads. Never unload a service or assume that a busy card is free.
         if (self.camera and not getattr(self.camera,'distributed',False)
                 and self.camera.live() and process.free_vram()<required+4096):
             self.camera.release()
         while process.free_vram()<required:
             if self.summary.get("stage")!="queue":
-                self.update("queue","Waiting for space on Sabin",self.summary.get("fraction",0))
+                self.update("queue","Waiting for GPU memory",self.summary.get("fraction",0))
             time.sleep(30)
+
+    def draw(self,folder,profile):
+        self.gpu(76000)
+        self.update("concept","Trying a clearer pose" if profile else "Sketching the character",.012)
+        run(IDEA,"-u",HERE/"artist.py",cwd=folder,env={'NIGHT_FIT_VIEW':profile})
 
     def design(self):
         if not Path("choices.json").is_file():
-            self.gpu(76000)
-            self.update("concept","Sketching the character",.012)
-            run(IDEA,"-u",HERE/"artist.py")
+            import repair_tools,studio_frame
+            profile=getattr(self,'intervention','')
+            if profile in studio_frame.PROFILES:
+                repair_tools.redraw(sys.modules[__name__],self,profile)
+            else:
+                self.draw(Path('.'),'')
             if Path("declined.json").exists():raise Problem(read(Path("declined.json"))["reason"],code="concept")
         self.spec=read(Path("spec.json"))
         self.name=self.spec["name"]
@@ -238,7 +251,9 @@ class Production:
         # their original launcher and input manifest until the next attempt.
         import sculpt_loader
         inp.update(sculpt_loader.stage(folder,sculpt,inp))
-        job=dict(action="prop",id=jobid,name=self.key,host="sabin",inputs=inp,
+        import sculpt_budget
+        inp.update(sculpt_budget.stage(folder))
+        job=dict(action="prop",id=jobid,name=self.key,host="dedicated-rapid" if os.environ.get('NIGHT_RAPID')=='1' and os.environ.get('NIGHT_SHARED_GPU')!='1' else "sabin",inputs=inp,
               installed_worker=sha(ROOT/"Skill/worker.py"),sculpt_source=sha(sculpt),
               seed=seed,tokens=104000,triangles=72000,size=2048,rays=128,facade=0,
               worker_sha256=sha(folder/"worker.py"),concept=dict(choice=index))
@@ -252,15 +267,26 @@ class Production:
         return folder,validate_sculpt(folder,self.key)
 
     def run_sculpt(self,folder):
-        run(sys.executable,"worker.py","run",cwd=folder,log=folder/"job.log")
+        # The sculpt helper owns job.log and prints its last lines if a
+        # subprocess fails. Redirecting the helper back there makes tail
+        # read its own output indefinitely. Keep the two streams separate.
+        child=folder/'job.log'
+        log=folder/'launcher.log'
+        if log.is_symlink() or (log.exists() and child.exists() and log.samefile(child)):
+            raise OSError("Sculpt helper needs a distinct diagnostic stream")
+        run(sys.executable,"worker.py","run",cwd=folder,log=log)
 
     def model(self, *, order=fitting_order):
         path=Path("binding.json")
         if path.exists() and (self.bind/"surface.npz").is_file():return
         choices=self.choices["order"]
         plan=order(self.kind)
+        extra_plates=getattr(self,'supplemental',{})
+        if extra_plates:
+            plan=[(attempt,graft) for graft in ((False,True) if self.kind in ('crawler','radial') else (False,))
+                  for attempt in extra_plates]
         reviewed=Path("studio-choice.json")
-        if reviewed.exists():
+        if reviewed.exists() and not extra_plates:
             entry=read(reviewed)
             pick=(int(entry['attempt']),bool(entry.get('graft_rear',False) or entry.get('mirror_legs',False)))
             if pick not in plan:raise ValueError('Unknown study selection')
@@ -274,8 +300,10 @@ class Production:
             if attempt in skipped:continue
             if self.kind=="radial":self.spec['graft_rear']=graft
             if self.kind=="crawler":self.spec['mirror_legs']=graft
-            idx=choices[attempt%len(choices)]
-            seed=self.choices["plates"][str(idx)]["seed"]+7963*(attempt//len(choices))
+            if attempt in extra_plates:idx,seed=extra_plates[attempt]
+            else:
+                idx=choices[attempt%len(choices)]
+                seed=self.choices["plates"][str(idx)]["seed"]+7963*(attempt//len(choices))
             report=Path("Inspections")/f"mesh-{attempt}.json"
             try:
                 # The player sees the actual selected concept, even if
@@ -376,7 +404,7 @@ class Production:
         run(PY,"-u",HERE/"camera.py","samples",self.bind,"--name",self.family,
             "--count",count,"--workers",8)
         self.gpu(41400)
-        self.update("reader","Teaching Sabin to track "+self.name,.205)
+        self.update("reader","Training the motion tracker for "+self.name,.205)
         base=pretrained(self.family)
         env=dict(TRAINENV,MOCAP_CREATURE="assets/"+self.key)
         if base:
@@ -467,7 +495,7 @@ class Production:
         if getattr(self,'free_worker',False):
             # Capture finishes before tracking. The camera can stay parked for
             # a retry when the card has room. It never films concurrently with
-            # the free worker's reader and yields in full to a waiting player.
+            # the free worker’s reader.
             with self.camera_stage():
                 self.acquire(files,expressions)
                 self.yield_priority()
@@ -506,7 +534,7 @@ class Production:
         if not self.camera or not start():
             self.gpu(71000)
             if self.camera_pool and self.camera and not start():
-                raise Problem("No space on Sabin for the camera.")
+                raise Problem("The camera needs more space.")
 
     def expose(self,jobs,poll=None):
         if self.camera and getattr(self,'free_worker',False):
@@ -568,7 +596,7 @@ class Production:
         elif train:
             # A resumed production may still need to finish its local reader.
             train()
-        if self.pending(files):raise Problem("A motion take was interrupted. Reconnect to Sabin.")
+        if self.pending(files):raise Problem("A motion take was interrupted. Reconnect to the studio.")
         self.summary["films"]=len(files)
         if not defer_faces:self.portrait_motion(expressions,len(files))
 
@@ -628,6 +656,7 @@ class Production:
             run(PY,"-u",HERE/"stream_solve.py",allcues,"--report","solve.json",poll=track,log="solve.log")
         if not all(process.done(f) for f in files):raise Problem("Some camera views did not track. This skin needs a new take.")
 
+        self.summary["tracked"]=len(files)
         self.review()
         self.check_tool()
 
@@ -657,18 +686,27 @@ class Production:
             self.summary['swing_source']=source
         # Recompute on final review. Weight correction can change the
         # chosen take, so never count a superseded shoulder adjustment.
-        self.summary.pop('swing_reach',None)
+        for key in ('swing_reach','swing_hold','swing_strategy','swing_conflicts'):
+            self.summary.pop(key,None)
+        notes=hammer_review.diagnostics(result)
+        if notes:self.summary['swing_conflicts']=notes
+        if selected.get('rig')=='biped':
+            hold=selected.get('one_hand','two')
+            if hold in hammer_review.HOLDS:
+                self.summary['swing_hold']=hold
+                if hold!='two' and type(selected.get('recorded_one_hand'))==bool:
+                    self.summary['swing_strategy']='filmed' if selected['recorded_one_hand'] else 'retargeted'
         reach=selected.get('shoulder_reach')
         if type(reach)==int and reach in (1,2) and selected.get('rig')=='biped':
             self.summary['swing_reach']=reach
-        self.summary['swing_attempts']=min(3,len(result.get('attempts',[])))
-        self.summary['swing_checks']=[a['check'] for a in result.get('attempts',[])[:3]
+        self.summary['swing_attempts']=len(hammer_review.measured(result))
+        self.summary['swing_checks']=[a['check'] for a in hammer_review.measured(result)
                                       if a.get('check') in hammer_review.CHECKS]
 
     def swing_failure(self,result):
         self.note_swing(result)
-        if self.summary['swing_checks']==['arc']*3:
-            raise Problem("No confirmed hammer lift and strike after three takes.",code="swing_arc")
+        if len(self.summary['swing_checks'])>=3 and set(self.summary['swing_checks'])=={'arc'}:
+            raise Problem("No confirmed hammer lift and strike.",code="swing_arc")
         raise Problem("No clear hammer swing. Try a less crowded silhouette.",code="swing")
 
     def align_face(self,expressions):
@@ -776,7 +814,7 @@ class Production:
                     tool=jobs.name=="hammer.list"
                     if (self.summary.get("retakes")!=count or self.summary.get("pass_number")!=attempt or
                         tool!=bool(self.summary.get("tool_pass"))):
-                        label=("Repeating camera takes","Locking the wide angles","Matching the last views")[attempt-1]
+                        label=("Repeating camera takes","Locking the wide angles","Matching the last views")[min(attempt,3)-1]
                         if tool:
                             report=read(self.runfolder/"hammer.json") if (self.runfolder/"hammer.json").exists() else {}
                             previous=report.get('attempts',[])[:attempt]
@@ -788,7 +826,7 @@ class Production:
                 self.expose(todo,tick)
             self.update("track","Checking the new camera takes",.913 if attempt==1 else .9145,
                         seconds=51+duration.finish(self.kind,.916)+3*len(files))
-            if not all(process.ready(f) for f in files):raise Problem("Interrupted camera take. Reconnect to Sabin.")
+            if not all(process.ready(f) for f in files):raise Problem("Interrupted camera take. Reconnect to the studio.")
             self.gpu(18000)
             # A later swing or wide-angle retry must not overwrite the
             # original gun and movement review with the same pass number.
@@ -916,11 +954,20 @@ class Production:
                 else:target[name]=value
 
     def run(self):
-        self.update("queue","Waiting for Sabin",.001)
         self.free_worker=os.environ.get('NIGHT_FREE_WORKER')=='1' and not self.camera_pool
         rapid_worker=os.environ.get("NIGHT_RAPID")=="1"
+        if rapid_worker and os.environ.get("NIGHT_FREE_WORKER")=="1":
+            raise RuntimeError("Incompatible studio roles")
+        self.update("queue","Preparing the rapid studio" if rapid_worker else "Waiting for Sabin",.001)
+        # The paid artist is hosted. Start it as soon as the lease is
+        # claimed, before requesting the GPU or interrupting the free job.
+        if rapid_worker:
+            if shutil.disk_usage(FOLDER).free<22*(1<<30):raise InterruptedError("Studio space")
+            self.design()
+            if not Path("binding.json").is_file():
+                self.update('mesh','Sketch ready · Preparing the 3D model',.08)
         with contextlib.ExitStack() as work:
-            if rapid_worker:
+            if rapid_worker and os.environ.get('NIGHT_SHARED_GPU')=='1':
                 gate=work.enter_context((courier.WORK/"rapid.lock").open("a"))
                 fcntl.flock(gate,fcntl.LOCK_EX)
             guard=work.enter_context((courier.WORK/"production.lock").open("a"))
@@ -931,9 +978,14 @@ class Production:
                 # Capacity can change while waiting on the shared GPU. Let the
                 # outbound poller hold the lease and resume when space returns.
                 if self.free_worker or rapid_worker:raise InterruptedError("Studio space")
-                raise Problem("Sabin needs more space for this character.")
-            self.design()
+                raise Problem("The studio needs more space for this character.")
+            if not rapid_worker:self.design()
             self.yield_priority()
+            intervention=getattr(self,'intervention','')
+            if intervention:
+                import repair_tools
+                repair_tools.alternatives(sys.modules[__name__],self,intervention)
+                repair_tools.extra_swing(sys.modules[__name__],self,intervention)
             if checkpoint.complete(self):
                 # Re-run the full quality gate on re-entry. No new cameras
                 # or model calls are needed to finish a verified rehearsal.
@@ -946,11 +998,12 @@ class Production:
                 except subprocess.CalledProcessError:
                     print("3D preview unavailable, keeping the fitted portrait",flush=True)
             self.shot_count=len(direct.ACTIONS)+1+len(stunts.TAKES)+len(closeups)
+            self.summary["planned"]=self.shot_count
             if self.camera_pool is None and os.environ.get('NIGHT_CAMERA_LOCAL_STUDY')=='1':
                 from film_pool import private_study
                 self.camera_pool=private_study(self.key,guard)
             if getattr(self.camera_pool,'distributed',False):
-                # Only off-host H3 cameras can safely start before Sabin's
+                # Only off-host H3 cameras can safely start before the
                 # reader finishes training on the newly bound actor.
                 self.film(closeups,train=self.teach)
             else:
@@ -976,9 +1029,14 @@ def main():
         # nor the rig file can opt into metered submissions.
         sys.modules.setdefault("produce",sys.modules[__name__])
         from rapid import Rapid
-        job=Rapid(request)
-    else:
-        job=Production(request)
+    else:Rapid=None
+    if rapid or os.environ.get('NIGHT_FREE_WORKER')=='1':
+        # A failure from either hosted lane must survive the repair loop.
+        # A stopped or malformed planner can never fall through to the
+        # standalone development path below.
+        import repair_loop
+        sys.exit(repair_loop.run(lambda:(Rapid or Production)(request),problem=Problem,env=ENV))
+    job=Production(request)
     try:
         if not rapid and os.environ.get('NIGHT_CAMERA_STATIONS'):
             # Only a trusted operator can opt into off-host filming. Count

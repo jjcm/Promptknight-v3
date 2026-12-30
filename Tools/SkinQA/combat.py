@@ -27,6 +27,17 @@ MODES=dict(drive=['-NightSweepHz','-NightMatrix'],
 HZ=(24,30,45,60,90,120)
 
 
+def solo_grip(package):
+    """Use the selection verified with this private package, never the subject's name."""
+    rec=report.read(package.with_suffix('.json'),{})
+    if not rec:return False
+    if rec.get('sha256')!=digest(package):
+        raise ValueError('Mismatched package summary')
+    grip=(rec.get('mallet') or {}).get('one_hand')
+    if grip not in (None,'right','wide'):raise ValueError('Unknown hammer grip')
+    return bool(grip)
+
+
 def execute(root,item,suffix,modes,diagnose=False,verify_hull=False):
     run=study.slot(item,suffix)
     checked=report.measure(root,item,suffix,include_travel=False)
@@ -61,7 +72,9 @@ def execute(root,item,suffix,modes,diagnose=False,verify_hull=False):
                 check_all=verify_hull and mode=='hammer'
                 if mode=='hammer':cmd.append('-NightPoseTiming')
                 if check_all:cmd.append('-NightCheckSites')
-                write(target/'job.json',dict(mode=mode,run=run,sha256=state['result'],verify_hull=check_all))
+                solo=mode=='hammer' and solo_grip(package)
+                if solo:cmd.append('-NightSoloGrip')
+                write(target/'job.json',dict(mode=mode,run=run,sha256=state['result'],verify_hull=check_all,solo=solo))
                 try:
                     with (target/'process.log').open('wb') as log:
                         subprocess.run(cmd,cwd=PROJECT,env=cache_env(cache),stdin=subprocess.DEVNULL,
@@ -122,7 +135,23 @@ def drive(src,actor,log):
                 hz=list(HZ),failures=failures,peaks=peaks)
 
 
-def hammer(src,actor,log,*,expected_swings=72):
+def hands(tools):
+    # Compare the same palm-weighted surface and capped grip segment
+    # as the final export. A one-handed hold has two independent gates.
+    def gaps(side):
+        field=side+'_hand_cm'
+        if not tools or any(field not in v for v in tools):
+            raise ValueError('Missing hand surface')
+        numbers=[float(v[field]) for v in tools]
+        if not all(abs(v)<1.e4 for v in numbers):
+            raise ValueError('Invalid hand surface')
+        return numbers
+    right,left=gaps('right'),gaps('left')
+    return dict(frames=len(right),right_max_cm=max(right),left_min_cm=min(left),
+                slips=sum(v>.48 for v in right),brushes=sum(v<=1. for v in left))
+
+
+def hammer(src,actor,log,*,expected_swings=72,solo=False):
     import tool_clearance as tc
     main,seen=table(src,actor,('station','stroke'),('link',))
     if seen!={(s,i) for s in range(1,7) for i in range(12)}:
@@ -167,6 +196,10 @@ def hammer(src,actor,log,*,expected_swings=72):
     # or exposed shaft crossing the body is an independent review hold.
     failures+=int(surface['core']>0)
     if f'Night practice checks {expected_swings}/{expected_swings} contacts' not in log:failures=max(failures,1)
+    if solo:
+        stats=hands(tools)
+        summary['solo']=stats
+        failures+=int(stats['slips']>0)+int(stats['brushes']>0)
     return dict(contacts=summary,surface=surface,closest=closest,impact=impact,ankle_cm=residual,failures=failures)
 
 
@@ -195,7 +228,9 @@ def analyze(target,actor):
     if job.get('verify_hull') and ('-NightCheckSites' not in tokens or '-NightAllSites' in tokens):
         raise ValueError('Missing collision broad phase review')
     folder=target/(tag+'.csv')
-    result=(drive if mode=='drive' else hammer)(folder,actor,log)
+    if bool(job.get('solo'))!=('-NightSoloGrip' in tokens):
+        raise ValueError('Missing or unexpected single-hand surface check')
+    result=drive(folder,actor,log) if mode=='drive' else hammer(folder,actor,log,solo=job.get('solo',False))
     if mode=='hammer' and '-NightPoseTiming' in cmd:
         result['timing']=timing(target/(tag+'-times.csv'),actor)
         result['timing']['verify_hull']=bool(job.get('verify_hull'))
@@ -209,6 +244,8 @@ def verify(root,item,suffix,target):
     bundle=root/'cases'/run/'Export'/(actor+'.pns')
     if job['run']!=run or job['mode'] not in MODES or digest(bundle)!=job['sha256']:
         raise ValueError('Saved measurements refer to another package')
+    if job['mode']=='hammer' and bool(job.get('solo'))!=solo_grip(bundle):
+        raise ValueError('Hand check differs from the supplied performance')
     result=analyze(target,actor)
     data={**job,'data':result}
     write(target/'checks.json',data)

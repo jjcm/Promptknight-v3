@@ -131,6 +131,31 @@ class Mallet(unittest.TestCase):
             save(original,entry)
             with self.assertRaises(ValueError):review.packed(self.name,folder)
 
+    def test_single_hold_cannot_mask_a_missing_or_touching_hand(self):
+        import zlib
+        self.row.update(palm_contact=.08,free_gap=23.,grasp_frames=61)
+        self.info.update(rig='biped',one_hand='wide',recorded_one_hand=False,windup_pitch_rad=.7)
+        source=dict(final=True,selected=self.info)
+        self.receipt.write_text(json.dumps(source))
+        packet=self.pkt.read_bytes()
+        folder=Path('Export')
+        folder.mkdir()
+        (folder/(self.name+'.pns')).write_bytes(b'PNS5'+struct.pack('<I',len(packet))+zlib.compress(packet))
+        empty=dict(empty=61,contact=0,minimum_cm=12.,digits=0)
+        grasp=dict(empty=0,contact=61,minimum_cm=-.1,digits=0)
+        proof=dict(frames=61,handle_cm=.41,bell_cm=2.1)
+        grip=dict(one_hand='wide',source=self.info['performance'],performance=self.info['performance'],
+                  R=dict(surface=grasp),L=dict(surface=empty),windup=proof)
+        def verify(**update):
+            record=dict(self.info,grip=dict(grip,**update),channel=dict(offset=0,bytes=len(packet)))
+            (folder/(self.name+'.mallet.json')).write_text(json.dumps(dict(source,selected=record)))
+            self.assertEqual(review.packed(self.name,folder),record)
+        verify()
+        for change in [dict(L=dict(surface=grasp)),dict(L=dict(surface=dict(empty,minimum_cm=.9))),
+                       dict(R=dict(surface=empty)),dict(one_hand='right'),
+                       dict(L=dict(surface=dict(empty,digits=1))),dict(windup=dict(proof,bell_cm=0.))]:
+            with self.assertRaises(ValueError):verify(**change)
+
     def test_mutations(self):
         for item in (self.movie,self.pkt,self.folder/'fit.npz',self.folder/'det.npz',
                      self.src/'ref'/'mallet.npz',Path('Bind/surface.npz')):

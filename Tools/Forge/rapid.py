@@ -40,6 +40,15 @@ class Rapid(produce.Production):
         self.root=Path("Fal")
         self.root.mkdir(mode=0o700,exist_ok=True)
         self.summary["camera"]="fal H3 Max Turbo 480p"
+        self.summary["artist"]="fal Ideogram 4.6"
+
+    def draw(self,folder,profile):
+        # No GPU admission and no local artist fallback, including retakes.
+        if os.environ.get("NIGHT_FAL_OPERATOR")!="worker" or os.environ.get('NIGHT_RAPID')!='1':
+            raise Problem('Hosted sketch is unavailable')
+        self.update("concept","Refining the sketch on fal" if profile else "Creating the sketch on fal",.012)
+        run(produce.IDEA,"-u",HERE/"artist.py",cwd=folder,env={'NIGHT_FIT_VIEW':profile,'CUDA_VISIBLE_DEVICES':'-1',
+                                                              'NIGHT_RAPID':'1','NIGHT_FAL_OPERATOR':'worker'})
 
     def camera_ready(self,count=None):
         pass

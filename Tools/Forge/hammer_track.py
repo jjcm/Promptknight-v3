@@ -6,7 +6,7 @@ on the motion workstation. Positions and tolerances below are in cm.
 from pathlib import Path
 import json
 import hashlib
-from footage import digest
+from footage import digest,calibration
 import argparse
 import cv2
 import numpy as np
@@ -203,11 +203,11 @@ def run(role,take='swing',replace=False,*,cache=True):
     layout=meta['layout']
     root=folder/'clips'/take
     saved=root/'mallet.npz'
-    with np.load(folder/'ref'/'mallet.npz') as f:
+    with np.load(folder/'ref'/(calibration(take)+'.npz')) as f:
         scale=float(f['scale'][0])
         head=f['prop'][0]+65*scale*f['q'][0,:,2]
     movie=folder/'films'/(take+'.mp4')
-    basis=[digest(movie),digest(folder/'ref'/'mallet.npz'),digest(Path(__file__)),layout]
+    basis=[digest(movie),digest(folder/'ref'/(calibration(take)+'.npz')),digest(Path(__file__)),layout]
     signature=hashlib.sha256(json.dumps(basis,sort_keys=True).encode()).hexdigest()
     if saved.exists() and not replace:
         with np.load(saved,allow_pickle=False) as f:

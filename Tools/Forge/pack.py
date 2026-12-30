@@ -1,7 +1,7 @@
 """Create a streamable, versioned Unreal wardrobe package and an editable skinned GLB.
 No executable files or provider credentials are included. The client only needs the bundle.
 """
-import argparse,hashlib,io,json,struct,zlib
+import argparse,hashlib,io,json,struct,zlib,os
 from pathlib import Path
 import numpy as np
 import cv2
@@ -158,6 +158,13 @@ def mesh_body(a,source,key):
     data(f,interleaved,'u1')
     data(f,m['f'],'<u4')
     rgb,maps=textures(a,source)
+    if os.environ.get('NIGHT_REPACK')=='1' and max(rgb.shape[:2])>1536:
+        # Keep the UV coordinates, colors and material channels in register.
+        h,w=rgb.shape[:2]
+        ratio=1536/max(w,h)
+        size=(max(1,round(w*ratio)),max(1,round(h*ratio)))
+        rgb=cv2.resize(rgb,size,interpolation=cv2.INTER_AREA)
+        maps=cv2.resize(maps,size,interpolation=cv2.INTER_AREA)
     piece(f,encoded(rgb,'jpg'))
     piece(f,encoded(maps,'png'))
     return f.getvalue()
@@ -400,7 +407,8 @@ def bundle(folder,out,clips,keep_glb=False,cache=False,identifier=None,swing=b''
     if swing and a.kind=='biped':
         import hammer_seat
         swing,seat=hammer_seat.finished(a,swing,clips,compact=bool((swing_record or {}).get('compact_grip')),
-                                       windup='windup_pitch_rad' in (swing_record or {}))
+                                       windup='windup_pitch_rad' in (swing_record or {}),
+                                       solo=(swing_record or {}).get('one_hand'))
         if swing_record is not None:
             swing_record['grip']=seat
             swing_record['performance']=seat['performance']
@@ -433,7 +441,7 @@ def bundle(folder,out,clips,keep_glb=False,cache=False,identifier=None,swing=b''
         if case['package']['blockers']:
             raise ValueError('Repaired shell failed its final stretch check')
     raw+=eyes
-    payload=magic(a)+struct.pack('<I',len(raw))+zlib.compress(raw,3)
+    payload=magic(a)+struct.pack('<I',len(raw))+zlib.compress(raw,9 if os.environ.get('NIGHT_REPACK')=='1' else 3)
     temp=out/(key+'.partial')
     temp.write_bytes(payload)
     temp.replace(out/(key+'.pns'))

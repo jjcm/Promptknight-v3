@@ -5,6 +5,7 @@ Only the upper-body mask and the prop transform RELATIVE to its support
 bone are written. Lower-body planting, gliding and expression stay live.
 """
 from pathlib import Path
+from footage import calibration
 import io
 import json
 import argparse
@@ -19,6 +20,7 @@ from scipy.signal import find_peaks
 import pose
 import grip
 import hammer_track
+import hammer_solo
 import hammer_recovery
 from hammer_curl import wrap_slot
 from pose import rx,ry,rz,unit,mix,ease,blendrot
@@ -316,7 +318,7 @@ def shoulder_reach(p,center,frame,level):
     return center+shift*(p.a.h*blend)
 
 
-def montage(a,ref,side,front,fit,beat,mask,cuffs=(),compact=False,support_roll=.45,windup=False,reach_level=0):
+def montage(a,ref,side,front,fit,beat,mask,cuffs=(),compact=False,support_roll=.45,windup=False,reach_level=0,solo=None):
     frames=sample_times(beat,len(side))
     q=sample(cleaned(fit['rotations']),frames)
     r=Rotation.from_quat(q.reshape(-1,4)).as_matrix().reshape(SAMPLES,len(a.names),3,3)
@@ -410,7 +412,8 @@ def montage(a,ref,side,front,fit,beat,mask,cuffs=(),compact=False,support_roll=.
             vertical=-.22+.54*charge[i]-.32*extend[i]+.41*(lift[i]-.46)
             # Hand evidence enters relative to the filmed torso. The target
             # already includes the live parent, so no video root translation.
-            filmHands=np.mean(pos[i,[a.index['palmR'],a.index['palmL']]],axis=0)
+            filmHands=(pos[i,a.index['palmR']] if solo and ref.get('right_only',False)
+                       else np.mean(pos[i,[a.index['palmR'],a.index['palmL']]],axis=0))
             raw=(filmHands-pos[i,a.index[chest]])/reach0
             d=np.array([forward,lateral,vertical])
             d+=np.tanh((raw-d)/.42)*np.array([.11,.094,.13])
@@ -489,7 +492,8 @@ def montage(a,ref,side,front,fit,beat,mask,cuffs=(),compact=False,support_roll=.
                 rot=Rotation.from_rotvec(axis*soft).as_matrix()@rot
         error=0.
         if reach_level:center0=shoulder_reach(p,center0,i,reach_level)
-        if a.kind=='biped':error=two_hands(p,center0,rot,scale,cuffs,compact,support_roll)
+        if solo:error=hammer_solo.solve(p,center0,rot,scale,solo)
+        elif a.kind=='biped':error=two_hands(p,center0,rot,scale,cuffs,compact,support_roll)
         elif a.kind=='radial':error=tentacles(p,center0,rot,scale)
         else:p.mount(0,center0,rot,scale)
         p.fk()
@@ -531,7 +535,7 @@ def packet(a,anchor,mask,takes):
     return handle.getvalue()
 
 
-def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,windup=False,reach=0):
+def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,windup=False,reach=0,solo=None):
     src=Path('runs')/role
     root=src/'clips'/take
     cfg=json.loads((Path('assets')/role/'creature.json').read_bytes())
@@ -544,17 +548,23 @@ def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,
     if support_roll!=.45 and (not compact or cuffs!=('L',) or support_roll!=.10):
         raise ValueError('Unknown support grip')
     anchor,mask=components(a)
-    ref=dict(np.load(src/'ref'/'mallet.npz'))
+    with np.load(src/'ref'/(calibration(take)+'.npz'),allow_pickle=False) as data:ref=dict(data)
+    recorded_solo=bool(ref.get('right_only',False))
+    if recorded_solo and solo is None:solo='right'
+    if solo is not None:
+        if solo not in hammer_solo.HOLDS or a.kind!='biped' or cuffs or reach or compact:
+            raise ValueError('Invalid one-handed correction')
+        windup=True
     side,front,head,scale=hammer_track.run(role,take,cache=save)
     fit=dict(np.load(root/'fit.npz'))
     if fit['positions'].shape!=(len(side),len(a.names),3):raise ValueError('Incompatible recording')
     def alternate():
         return hammer_track.front_first(src/'films'/(take+'.mp4'),scale,head,cfg['layout'])
-    side,front,beats,restored=hammer_recovery.resolve(side,front,scale,head,fit,a.kind,timings,alternate)
+    side,front,beats,restored=hammer_recovery.resolve(side,front,scale,head,fit,a.kind,timings,alternate,right_only=recorded_solo)
     tracks=[]
     summaries=[]
     for beat in beats:
-        poses,frames,miss=montage(a,ref,side,front,fit,beat,mask,cuffs,compact,support_roll,windup,reach)
+        poses,frames,miss=montage(a,ref,side,front,fit,beat,mask,cuffs,compact,support_roll,windup,reach,solo)
         tracks.append(poses)
         centers=np.array([p.transfer+p.weapon+p.weaponR[:,2]*(65*scale) for p in poses])
         v=np.diff(centers,axis=0)
@@ -577,6 +587,7 @@ def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,
         film=hashlib.sha256((src/'films'/(take+'.mp4')).read_bytes()).hexdigest(),
         profileObservations=int((side[:,2]>.18).sum()),frontObservations=int((front[:,2]>.18).sum()),
         strikes=summaries)
+    if solo:model.update(one_hand=solo,recorded_one_hand=recorded_solo)
     if restored:model['arc_source']=restored
     if cuffs:model['adjusted_cuffs']=list(cuffs)
     if windup:model['windup_pitch_rad']=.7

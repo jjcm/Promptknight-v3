@@ -128,7 +128,6 @@ class Standby(unittest.TestCase):
         self.job.acquire=Mock()
         self.job.update=Mock()
         self.job.align_face=Mock()
-        self.job.yield_priority=Mock()
         self.camera=self.enterContext(patch.object(produce,'Camera')).return_value
         self.camera.live.return_value=True
         self.camera.release.side_effect=lambda:setattr(self.camera.live,'return_value',False)
@@ -141,21 +140,18 @@ class Standby(unittest.TestCase):
         self.job.film([])
         self.job.track_shots.assert_called_once()
 
-    def test_warm_camera_yields_before_fit_and_closes_before_stunts(self):
+    def test_warm_camera_stays_before_fit_and_closes_before_stunts(self):
         self.run.side_effect=lambda *args:self.assertFalse(self.camera.live())
         self.tracking()
-        self.job.yield_priority.assert_called_once()
         self.job.align_face.assert_called_once()
         self.assertIsNone(self.job.camera)
 
-    def test_cold_on_pressure_or_player_priority(self):
-        for priority in (False,True):
-            self.camera.live.return_value=True
-            self.free.return_value=31000 if priority else 26499
-            if priority:self.job.yield_priority.side_effect=self.camera.release
-            self.job.track_shots=Mock(side_effect=lambda *args:self.assertFalse(self.camera.live()))
-            self.job.film([])
-            self.job.track_shots.assert_called_once()
+    def test_cold_on_pressure(self):
+        self.camera.live.return_value=True
+        self.free.return_value=26499
+        self.job.track_shots=Mock(side_effect=lambda *args:self.assertFalse(self.camera.live()))
+        self.job.film([])
+        self.job.track_shots.assert_called_once()
 
     def test_reader_failure_releases_reservation(self):
         self.job.track_shots=Mock(side_effect=InterruptedError('halt'))
@@ -175,7 +171,6 @@ class Standby(unittest.TestCase):
             self.free.return_value=16383
             poll()
             self.assertFalse(self.camera.live())
-            self.job.yield_priority.assert_not_called()
         self.run.side_effect=solve
         with patch.object(produce.process,'done',return_value=True):
             self.job.track_shots(self.job.body_cues(),Path('session.list'))

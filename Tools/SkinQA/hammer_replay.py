@@ -39,11 +39,14 @@ def challenge(job):
         cfg['bind']=str(bind)
         asset.write_text(json.dumps(cfg))
         # Recompute camera tracks from the verified movie and reference.
-        # Preserve the actor's exact original cuff options.
+        # Preserve cuff, shoulder, and gripping-hand choices. A wide grip
+        # can be necessary even on a take that was filmed with both hands.
         side,front,head,scale=hammer_track.run(role,take,replace=True,cache=False)
         options=dict(cuffs=tuple(meta.get('adjusted_cuffs',())),compact=bool(meta.get('compact_grip')),
                      support_roll=meta.get('support_roll_rad',.45),windup='windup_pitch_rad' in meta,
-                     reach=meta.get('shoulder_reach',0))
+                     reach=meta.get('shoulder_reach',0),solo=meta.get('one_hand'))
+        if options['solo']:
+            report.update(grip=options['solo'],filmed_one_hand=meta['recorded_one_hand'])
         for case in ('control','profile_hidden','both_hidden','both_fixed'):
             a,b=side.copy(),front.copy()
             if case!='control':
@@ -62,6 +65,9 @@ def challenge(job):
                     report['trials'].append(dict(case=case,status='no_arc'))
                     continue
                 if case=='both_fixed':raise ValueError('Clear static views passed')
+                if meta.get('recorded_one_hand') and (case=='both_hidden' or
+                        result.get('arc_source')=='two_wrists'):
+                    raise ValueError('A free hand cannot reconstruct a missing tool')
                 hits=[s['beat']['contact'] for s in result['strikes']]
                 status=hammer_review.obstruction(result) or 'accepted'
                 if case=='control' and (result['performance']!=meta['performance'] or status!='accepted'):

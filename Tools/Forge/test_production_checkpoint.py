@@ -15,6 +15,28 @@ import production_checkpoint as checkpoint
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_failed_sculpt_cannot_echo_into_its_own_log(self):
+        # Refuse same-inode redirection inside this toy child, so even a
+        # regression cannot cause unbounded growth during a test.
+        case=Path('sculpt')
+        case.mkdir()
+        (case/'worker.py').write_text("""import os,sys
+from pathlib import Path
+p=Path('job.log')
+p.write_bytes(b'partial mesh\\n')
+if os.path.samestat(os.fstat(1),p.stat()):sys.exit(17)
+print(p.read_text(),end='')
+sys.exit(2)
+""")
+        with self.assertRaises(subprocess.CalledProcessError) as caught:
+            self.job.run_sculpt(case)
+        self.assertEqual(caught.exception.returncode,2)
+        self.assertEqual((case/'job.log').read_bytes(),b'partial mesh\n')
+        self.assertEqual((case/'launcher.log').read_bytes(),b'partial mesh\n')
+        (case/'launcher.log').unlink()
+        (case/'launcher.log').hardlink_to(case/'job.log')
+        with self.assertRaises(OSError):self.job.run_sculpt(case)
+
     def setUp(self):
         self.enterContext(chdir(self.enterContext(tempfile.TemporaryDirectory())))
         self.enterContext(redirect_stdout(io.StringIO()))

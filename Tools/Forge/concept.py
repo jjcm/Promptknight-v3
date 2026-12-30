@@ -2,9 +2,6 @@
 from pathlib import Path
 import sys, time, json, os
 os.environ.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1")
-import torch
-from ideogram4 import (PRESETS_4_6,Ideogram4_6Pipeline,Ideogram4_6PipelineConfig,
-    Qwen3VlLoraMagicPrompt,aspect_ratio_from_size,resolve_lora_dir)
 
 VIEWS = {
  "hover": (1152,1152,"Front view, lens slightly elevated above the eyes, centered looking straight towards the viewer. A single unified floating body. Keep its unusual natural shape. No anthropomorphic limbs. Full silhouette in frame. No ground shadow."),
@@ -16,6 +13,9 @@ VIEWS = {
  "ray": (1344,1024,"Seen from the front and 35 degrees above, hovering horizontally, symmetric fins stretched out straight to the sides. Entire body from wingtips to tail.")
 }
 def main():
+    import torch
+    from ideogram4 import (PRESETS_4_6,Ideogram4_6Pipeline,Ideogram4_6PipelineConfig,
+        Qwen3VlLoraMagicPrompt,aspect_ratio_from_size,resolve_lora_dir)
     jobs=json.loads(Path(sys.argv[1]).read_text())
     out=Path("Plates")
     out.mkdir(exist_ok=True)

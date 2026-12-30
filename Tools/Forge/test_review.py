@@ -110,6 +110,19 @@ class Review(unittest.TestCase):
         self.assertEqual(self.job.summary['swing_source'],'two_wrists')
         self.assertEqual(self.job.summary['swing_attempts'],2)
 
+    def test_grip_follows_final_review(self):
+        selected=dict(rig='biped',one_hand='wide',recorded_one_hand=False)
+        hit=dict(check='shaft_clearance',hold='right',frame=14,strike=1,zone='waist',gap_cm=-1.06)
+        self.job.note_swing(dict(selected=selected,attempts=[dict(conflicts=[hit])]))
+        self.assertEqual(self.job.summary['swing_hold'],'wide')
+        self.assertEqual(self.job.summary['swing_strategy'],'retargeted')
+        self.assertEqual(self.job.summary['swing_conflicts'],[dict(hit,take=1)])
+        self.job.note_swing(dict(selected=dict(selected,recorded_one_hand=True)))
+        self.assertEqual(self.job.summary['swing_strategy'],'filmed')
+        self.job.note_swing(dict(selected=None))
+        for key in ('swing_strategy','swing_hold','swing_conflicts'):
+            self.assertNotIn(key,self.job.summary)
+
     def test_reach_follows_only_the_approved_take(self):
         for value in (2,1,True,3,None):
             self.job.note_swing(dict(selected=dict(shoulder_reach=value,rig='biped')))

@@ -1,0 +1,263 @@
+"""Per-skin fault history, bounded local fixes, then an Azure tool loop.
+
+Only a complete production may publish ready. The worker never treats an
+exception, a disconnect or a timeout talking to the planner as its verdict.
+"""
+from pathlib import Path
+import json
+import math
+import os
+import subprocess
+import time
+import traceback
+
+import astra_repair as model
+import production_checkpoint as checkpoint
+import repair_tools as tools
+import studio_frame
+
+JOURNAL=Path('interventions.json')
+ATTEMPTS=4
+LOCAL=1
+ENV_KEYS=('NIGHT_RECUT_PROFILE','NIGHT_RECUT_TRACKS','NIGHT_REPACK','NIGHT_FIT_VIEW')
+
+
+class Pending(InterruptedError):
+    """The planner could not run. The lease can safely move to another job."""
+
+
+def optional(path):
+    try:
+        data=json.loads(path.read_bytes())
+        if isinstance(data,dict):return data
+    except (OSError,ValueError,RecursionError):pass
+    return {}
+
+
+def diagnosis(job,exc,after,*,problem):
+    summary=job.summary
+    step=summary.get('stage','setup')
+    code=exc.code if isinstance(exc,problem) and exc.code else 'tool'
+    script=summary.get('failed_tool')
+    if isinstance(exc,subprocess.CalledProcessError) and isinstance(exc.cmd,(list,tuple)):
+        for part in exc.cmd[1:4]:
+            if isinstance(part,(str,Path)) and Path(part).stem in model.SCRIPTS:
+                script=Path(part).stem
+                break
+    if script=='hammer_review' and summary.get('swing_checks'):code='swing'
+    checks=[]
+    if step=='concept' and not Path('choices.json').exists() and not Path('declined.json').exists():
+        folder=Path('Repair')/after if after in studio_frame.PROFILES else Path('.')
+        rejected=optional(folder/'Plates/rejected.json')
+        reasons=rejected.get('reasons',[])
+        if isinstance(reasons,list) and 1<=len(reasons)<=5 and all(x in studio_frame.REASONS for x in reasons):
+            code='concept'
+            checks=reasons
+            summary['rig']=model.fixed(rejected.get('rig'),model.KINDS)
+    if code in ('swing','swing_arc'):checks=summary.get('swing_checks',[])
+    elif code in ('rig','eyes'):
+        for item in summary.get('fit_diagnostics',[]):
+            if isinstance(item,dict):checks.extend(item.get('remaining') or item.get('issues',[]))
+    item=dict(after=after,stage=model.fixed(step,model.STAGES),category=model.fixed(code,model.CODES),
+              rig=model.fixed(summary.get('rig'),model.KINDS),tool=model.fixed(script,model.SCRIPTS),
+              checks=[model.fixed(c,model.CHECKS) for c in checks[:48]],
+              scripts=[model.fixed(c,model.SCRIPTS) for c in summary.get('fit_checks',[])[:16]])
+    if code=='motion':
+        report=optional(Path('Export')/(job.key+'.quality.json'))
+        rows=report.get('blockers',[])
+        if isinstance(rows,list):
+            item['blockers']=[dict(metric=row['metric'],track=model.fixed(row.get('track'),model.TRACKS),
+                             value=model.number(row.get('value')),limit=model.number(row.get('limit')))
+                for row in rows[:1200] if isinstance(row,dict) and row.get('metric') in model.METRICS]
+    rig=optional(job.bind/'rig.json')
+    try:
+        pos=dict(zip(rig['names'],rig['rest']))
+        dims={'height_cm':rig['size'][2], 'stock_offset_cm':rig['aux'].get('torso',{}).get('close_hold')}
+        for key,a,b in [('upper_arm_cm','shoulderR','elbowR'),('forearm_cm','elbowR','wristR'),
+                        ('shoulder_width_cm','shoulderR','shoulderL')]:
+            if a in pos and b in pos:dims[key]=math.dist(pos[a],pos[b])
+        item.update({k:model.number(v) for k,v in dims.items() if model.number(v) is not None})
+    except (KeyError,IndexError,TypeError,ValueError,AttributeError,OverflowError):pass
+    return item
+
+
+def tracks(item):
+    # Treat an aim/fire pair together, so switching modes keeps the stock
+    # on the same shoulder. Unaffected weapons keep their original edit.
+    result=set()
+    for row in item.get('blockers',[]):
+        name=row['track']
+        if name in ('swap','reload'):result.add(name)
+        gun=name.split('_')[-1]
+        if gun in model.GUNS:
+            if name.startswith('carry_'):result.add(name)
+            else:result.update(prefix+'_'+gun for prefix in ('ready','aim','fire'))
+    return sorted(result)
+
+
+def local_action(item):
+    category=item['category']
+    if category in ('swing','swing_arc'):
+        # A consistent measurement already tells us which of the existing
+        # two correction shots to try first. Mixed evidence goes to Astra.
+        # Both use the normal ledger, without increasing the video budget.
+        checks=item.get('checks') or []
+        if len(checks)>=2:
+            if set(checks)<={'shaft_clearance','head_clearance','torso'}:return 'swing_side'
+            if set(checks)<={'arc','impact','travel'}:return 'swing_arc'
+    if category=='motion' and item['rig']=='biped' and tracks(item):
+        metrics={b['metric'] for b in item['blockers']}
+        if metrics&{'skin_clearance_cm','gun_face_cm'}:return 'forward_hold'
+        if 'rear_grip_cm' in metrics:return 'fold_margin'
+        if metrics&{'joint_step_deg','joint_speed_deg_s','gun_accel_cm_per_60hz_step2'}:return 'low_hold'
+    if category=='rig' and item['scripts'].count('fitcheck')>=3:
+        if set(item['checks'])&{'endpoint','stretch','seams','socket'}:return 'open_pose'
+    if category=='concept' and item.get('checks'):return studio_frame.placement(item['checks'])
+    if category=='eyes':return 'clear_face'
+    if category=='size':return 'texture_budget'
+    if category=='tool' and item['stage'] not in ('concept','rig'):return 'retry_saved'
+
+
+def choices(job,book):
+    if Path('declined.json').exists():return []
+    item=book['reports'][-1]
+    used={r['operation'] for r in book['calls']}
+    if len(used)>=ATTEMPTS+LOCAL or sum(c['actor']=='astra' for c in book['calls'])>=ATTEMPTS:return []
+    category=item['category']
+    menu=[]
+    if (category=='concept' and item['stage']=='concept' and item['checks'] and tools.not_filmed(job)
+        and not Path('choices.json').exists() and Path('spec.json').is_file() and Path('Plates/rejected.json').is_file()):
+        return [op for op in studio_frame.PROFILES if op not in used]
+    if tools.not_filmed(job) and Path('choices.json').is_file():
+        if category in ('rig','eyes') or item['stage'] in ('rig','mesh','concept'):
+            menu.extend(['new_sculpt','open_pose'])
+            if category=='eyes' or 'head' in item['checks']:menu.append('clear_face')
+    if category in ('swing','swing_arc') and Path('tracking.json').exists():
+        menu.extend(tools.SWINGS)
+    if category=='motion' and item['rig']=='biped' and tracks(item) and Path('motion-complete.json').is_file():
+        menu.extend(tools.HOLDS)
+    if category=='size':menu.append('texture_budget')
+    # No reconstruction with guessed values. One resume can resolve a
+    # service/tool interruption via the real, signature-checked checkpoint.
+    if category in ('unknown','tool') or not menu:menu.append('retry_saved')
+    return [action for action in menu if action not in used]
+
+
+def public(book):
+    done=[x for x in book['calls'] if x['actor']=='astra']
+    return dict(version=1,phase=book['phase'],local=[x['operation'] for x in book['calls'] if x['actor']=='local'],
+                model=model.MODEL if done else '',operations=[x['operation'] for x in done],
+                tokens=sum(x['tokens'] for x in done),initial=book['reports'][0]['category'])
+
+
+def store(book):
+    checkpoint.write(JOURNAL,book)
+
+
+def new_book(job):
+    return dict(version=1,revision=job.summary['revision'],id=job.key,started=int(time.time()),
+                phase='initial',calls=[],reports=[],outages=0)
+
+
+def read_book(job):
+    if not JOURNAL.exists():return new_book(job)
+    book=json.loads(JOURNAL.read_bytes())
+    if (book['version']!=1 or book['id']!=job.key or book['revision']!=job.summary['revision']
+        or book['phase'] not in ('assess','running','exhausted','recovered')
+        or not 1<=len(book['reports'])<=ATTEMPTS+LOCAL+1 or len(book['calls'])>ATTEMPTS+LOCAL+1
+        or any(c['operation'] not in model.TOOLS or c['actor'] not in ('astra','local') for c in book['calls'])):
+        raise ValueError('Invalid intervention history')
+    return book
+
+
+def decide(job,book,agent):
+    menu=choices(job,book)
+    first=local_action(book['reports'][0]) if not book['calls'] else None
+    if first and first in menu:
+        call=dict(actor='local',operation=first,tokens=0)
+    else:
+        job.update('repair','Reviewing the character for repairs',intervention=public(book))
+        options=menu or ['cannot_repair']
+        try:
+            if book.get('retry_at',0)>int(time.time()):raise Pending()
+            result=agent(book['reports'],options)
+            if result['operation'] not in options:raise model.Unavailable('No valid operation')
+        except model.Unavailable:
+            book['outages']+=1
+            book['retry_at']=int(time.time())+min(600,15*2**min(book['outages'],6))
+            store(book)
+            raise Pending() from None
+        book.pop('retry_at',None)
+        call=dict(actor='astra',**result)
+    book['calls'].append(dict(call,at=int(time.time())))
+    book['phase']='exhausted' if call['operation']=='cannot_repair' else 'running'
+    store(book) # durable instruction before any work, including paid-lane resumes
+
+
+def configure(job,book,env):
+    for key in ENV_KEYS:env.pop(key,None)
+    if not book['calls']:return 'initial'
+    action=book['calls'][-1]['operation']
+    job.summary['intervention']=public(book)
+    job.intervention=action
+    # A later interrupted export must not undo an already accepted repair.
+    # Reapply the exact previously selected edits on checkpoint replay.
+    for call,item in zip(book['calls'],book['reports']):
+        op=call['operation']
+        if op in tools.HOLDS:
+            env.update(NIGHT_RECUT_PROFILE=op,NIGHT_RECUT_TRACKS=','.join(tracks(item)))
+        if op=='texture_budget':env['NIGHT_REPACK']='1'
+    return action
+
+
+def terminal(job,book):
+    if (not book['calls'] or book['calls'][-1].get('actor')!='astra' or
+        book['calls'][-1].get('operation')!='cannot_repair'):raise Pending()
+    item=book['reports'][-1]
+    category=item['category']
+    if category in ('tool','unknown'):category=book['reports'][0]['category']
+    job.update('failed','Automatic repairs could not complete this skin.',failed_step=item['stage'],
+               failed_tool=item['tool'],failure=category,intervention=public(book),
+               policy_declined=Path('declined.json').is_file())
+    return 1
+
+
+def run(factory,*,problem,env,agent=model.decide):
+    job=factory()
+    book=read_book(job)
+    while True:
+        try:
+            if book['phase']=='assess':decide(job,book,agent)
+            if book['phase']=='exhausted':return terminal(job,book)
+            if book['phase']=='recovered':
+                # The authoritative ready file is written first.
+                if optional(job.state).get('stage')!='ready':raise Pending()
+                return 0
+            action=configure(job,book,env)
+            if action!='initial':
+                job.update('repair','Checking the adjusted character',intervention=public(book))
+            try:
+                job.run()
+            except (InterruptedError,KeyboardInterrupt):raise
+            except Exception as exc:
+                traceback.print_exc()
+                # A ready publication wins a race with any teardown error.
+                if optional(job.state).get('stage')=='ready':return 0
+                record=diagnosis(job,exc,action,problem=problem)
+                book['reports'].append(record)
+                book['phase']='assess'
+                store(book)
+                job=factory()
+                continue
+            if job.summary.get('stage')!='ready':raise Pending()
+            if book['calls']:
+                book.update(phase='recovered',completed=int(time.time()))
+                store(book)
+            return 0
+        except Pending:
+            job.update('repair','Waiting for the repair service',retry_at=book.get('retry_at',int(time.time())+60),
+                       intervention=public(book))
+            return 75
+        except (InterruptedError,KeyboardInterrupt):
+            job.update('queue','Resuming from the last saved step')
+            return 75

@@ -24,6 +24,7 @@ If the user explicitly asks for a copyrighted named character, an actual identif
 SIZES=dict(biped=(150,178,195),quadruped=(96,112,133),radial=(126,137,148),ray=(66,75,81),crawler=(92,108,125),hover=(79,108,137),serpent=(103,128,144))
 
 def ask(agent,system,content,n=232):
+    if getattr(type(agent),"hosted",False) is True:return agent.ask(system,content,n)
     import torch
     processor=agent.processor
     messages=[dict(role="system",content=system),dict(role="user",content=content)]

@@ -12,7 +12,7 @@ import courier
 import footage
 from footage import digest
 
-TAKES=('swing','swing_v1','swing_v2')
+TAKES=('swing','swing_v1','swing_v2',*footage.LOCAL_SWINGS)
 
 
 # Stored on a failed job after the raw clips expire. Keep a bounded code
@@ -21,11 +21,88 @@ CHECKS=('samples','wraps','finite','head_clearance','shaft_clearance','floor',
         'slip','step','loop','travel','impact','arc','measurement')
 
 
+# Only these bounded fields enter the long-lived summary. Unrecognized
+# parts (including generated bone names) collapse to a single bucket.
+ZONES=('head','neck','chest','waist','pelvis','shoulderR','shoulderL','elbowR',
+       'elbowL','wristR','wristL','palmR','palmL','other')
+HOLDS=('two','right','wide')
+FAULTS=('shaft_clearance','head_clearance','slip')
+
+
+def snapshot(info,history):
+    """Retain the first obstruction, even when a subsequent hold fixes it."""
+    if history is None or info.get('rig')!='biped':return
+    reason=obstruction(info)
+    if reason not in FAULTS:return
+    label='bell' if reason=='head_clearance' else 'handle'
+    hold=info.get('one_hand','two')
+    if hold not in HOLDS:return
+    note=dict(check=reason,hold=hold)
+    if reason!='slip':
+        # Store one worst surface point across both strikes, in centimetres.
+        points=[]
+        for strike,row in enumerate(info['strikes']):
+            detail=row.get(label,[])
+            if len(detail)!=3:continue
+            gap,part,frame=detail
+            if (type(frame) is int and 0<=frame<=60 and type(gap) in (int,float)
+                    and math.isfinite(gap) and -100<=gap<=100):
+                points.append((gap,strike,frame,part if part in ZONES else 'other'))
+        if points:
+            gap,at,frame,zone=min(points)
+            note.update(gap_cm=round(gap,3),strike=at+1,frame=frame,zone=zone)
+    if info.get('quantized_failure')==reason:note['quantized']=True
+    if len(history)<8 and (not history or history[-1]!=note):history.append(note)
+
+
+def measured(result):
+    # Preserve the three original slots. Additional rows must correspond
+    # to one of the two dedicated, explicitly numbered local retakes.
+    return [a for i,a in enumerate(result.get('attempts',[])[:len(TAKES)])
+            if i<3 or a.get('take') in footage.LOCAL_SWINGS]
+
+
+def diagnostics(result):
+    """Small public-safe facts only, even when resuming an older worker."""
+    notes=[]
+    for number,attempt in enumerate(measured(result),1):
+        if not isinstance(attempt,dict):continue
+        history=attempt.get('conflicts')
+        if not isinstance(history,list):continue
+        # Keep both the initial finding and the last attempted correction.
+        for raw in history[:1]+(history[-1:] if len(history)>1 else []):
+            if (not isinstance(raw,dict) or raw.get('check') not in FAULTS
+                    or raw.get('hold') not in HOLDS):continue
+            note=dict(take=number,check=raw['check'],hold=raw['hold'])
+            frame,at,gap=raw.get('frame'),raw.get('strike'),raw.get('gap_cm')
+            if (raw.get('zone') in ZONES and type(frame) is int and 0<=frame<=60
+                    and type(at) is int and at in (1,2) and type(gap) in (float,int)
+                    and math.isfinite(gap) and -100<=gap<=100):
+                note.update(zone=raw['zone'],strike=at,frame=frame,gap_cm=round(gap,3))
+            if raw.get('quantized') is True:note['quantized']=True
+            if not notes or note!=notes[-1]:notes.append(note)
+    return notes
+
+
 def obstruction(info):
     """Return the first failed quality check. None means every strike passed."""
     rows=info['strikes']
     if len(rows) not in (1,2) or info['samples']!=61:return 'samples'
+    if 'recorded_one_hand' in info and 'one_hand' not in info:return 'measurement'
+    if 'one_hand' in info and (info.get('rig')!='biped' or info['one_hand'] not in ('right','wide')
+            or info.get('windup_pitch_rad')!=.7 or type(info.get('recorded_one_hand'))!=bool
+            or any(k in info for k in ('compact_grip','adjusted_cuffs','shoulder_reach','support_roll_rad','opposed_grip'))):
+        return 'measurement'
+    if 'quantized_failure' in info:
+        return info['quantized_failure'] if info['quantized_failure'] in FAULTS else 'measurement'
     for row in rows:
+        if 'one_hand' in info:
+            if row.get('grasp_frames')!=61:return 'samples'
+            gap,contact=row.get('free_gap'),row.get('palm_contact')
+            if not all(type(x) in (float,int) and math.isfinite(x) for x in (gap,contact)):return 'finite'
+            # Leave a small positive margin for the final quantized forearm.
+            if gap<=1. or row['handle'][0]<.08:return 'shaft_clearance'
+            if contact>.48:return 'slip'
         if info.get('rig')=='radial':
             wraps=row.get('wraps',[])
             if len(wraps)!=2 or len({contact['arm'] for contact in wraps})!=2:return 'wraps'
@@ -128,7 +205,8 @@ def evidence(role,take):
         raise ValueError('Mismatched mallet actor, reader, or take')
     return dict(role=role,take=take,film=film,motion=digest(root/'fit.npz'),
                 reader=fit['reader'],detections=digest(root/'det.npz'),cue=digest(cue),
-                reference=digest(src/'ref'/'mallet.npz'),photo=digest(src/'ref'/'mallet.png'),
+                reference=digest(src/'ref'/(footage.calibration(take)+'.npz')),
+                photo=digest(src/'ref'/(footage.calibration(take)+'.png')),
                 surface=digest(Path(cfg['bind'])/'surface.npz'))
 
 
@@ -177,8 +255,16 @@ def packed(role,folder):
             raise ValueError("Mallet refit has no matching recording")
         if performance[:4]!=packet[:4] or performance[8:20]!=packet[8:20]:
             raise ValueError("Mallet refit changed the take count, scale or samples")
+        solo=original.get('one_hand')
+        if fit.get('one_hand')!=solo:raise ValueError('Changed striking hand')
         for side in 'RL':
             audit=fit[side]['surface']
+            if solo and side=='L':
+                gap=audit.get('minimum_cm')
+                if (type(gap) not in (float,int) or not math.isfinite(gap) or gap<=1. or audit['contact']
+                        or audit['empty']!=len(base['strikes'])*base['samples']):
+                    raise ValueError("Obstructed free hand")
+                continue
             if audit['empty'] or audit['contact']!=len(base['strikes'])*base['samples']:
                 raise ValueError("Incomplete mallet grip coverage")
         compact=original.get('compact_grip')
@@ -189,7 +275,12 @@ def packed(role,folder):
         if compact or 'windup_pitch_rad' in original:
             proof=fit.get('compact' if compact else 'windup',{})
             limits=(proof.get('handle_cm'),proof.get('bell_cm'))
-            if (performance!=packet or original.get('windup_pitch_rad',.70)!=.70
+            same=performance==packet
+            if solo:
+                import hammer_digits
+                same=hammer_digits.unchanged(packet,performance,fit['R']['surface'].get('digits'),
+                                             fit['L']['surface'].get('digits'))
+            if (not same or original.get('windup_pitch_rad',.70)!=.70
                     or proof.get('frames')!=len(base['strikes'])*base['samples']
                     or not all(type(v) in (int,float) and math.isfinite(v) for v in limits)
                     or limits[0]<-.3 or limits[1]<=0):
@@ -199,13 +290,16 @@ def packed(role,folder):
     return record
 
 
-def measure_grip(role,take,contact=None):
+def measure_grip(role,take,contact=None,history=None):
     """Keep all source frames. Retry a measured backswing or sleeve collision."""
     import hammer_clear
     def check(**options):
         if contact is not None:contact.clear()
-        return hammer_clear.measure(role,take,180000,save=True,conflicts=contact,**options)
+        info=hammer_clear.measure(role,take,180000,save=True,conflicts=contact,**options)
+        snapshot(info,history)
+        return info
     info=check()
+    if 'one_hand' in info:return info
     if chest_obstruction(info):
         # A broader suit can trap the end cap between the hands and the
         # collar. Prefer the smallest correction that passes a full sweep.
@@ -238,6 +332,19 @@ def measure_grip(role,take,contact=None):
     return info
 
 
+def try_single(role,take,info,contact=None,history=None):
+    """Retarget an observed strike before asking either camera to refilm."""
+    import hammer_clear
+    if info.get('rig')!='biped':return info
+    for hold in ('right','wide'):
+        if obstruction(info) not in FAULTS:break
+        if info.get('one_hand')==hold:continue
+        if contact is not None:contact.clear()
+        info=hammer_clear.measure(role,take,180000,save=True,conflicts=contact,solo=hold)
+        snapshot(info,history)
+    return info
+
+
 def review(role,final=False,*,allow_guard=True):
     import numpy as np
     src=Path('runs')/role
@@ -251,20 +358,25 @@ def review(role,final=False,*,allow_guard=True):
         with np.load(folder/'det.npz',allow_pickle=False) as data:
             if any(str(data[k])!=record[k] for k in ('film','reader')):
                 raise ValueError('Mismatched source detections')
+        history=[]
         try:
             contact=set() if final and allow_guard else None
-            info=measure_grip(role,take,contact)
+            info=measure_grip(role,take,contact,history)
+            info=try_single(role,take,info,contact,history)
             if contact:collisions[take]=contact
         except ValueError as error:
             check='arc' if str(error)=='Refilm. No confirmed hammer lift and strike' else 'measurement'
-            attempts.append(dict(take=take,reason=str(error),check=check))
+            attempts.append(dict(take=take,reason=str(error),check=check,conflicts=history))
             continue
         if any(info[k]!=record[k] for k in ('role','take','motion','film')):
             raise ValueError('Sources changed while solving mallet')
         info.update(record)
         check=obstruction(info)
-        attempts.append(dict(take=take,clean=check is None,count=len(info['strikes']),check=check,
-                             source=info.get('arc_source','profile')))
+        attempt=dict(take=take,clean=check is None,count=len(info['strikes']),check=check,
+                     source=info.get('arc_source','profile'))
+        if history:attempt['conflicts']=history
+        if info.get('one_hand'):attempt['one_hand']=info['one_hand']
+        attempts.append(attempt)
         if check is None:good.append(info)
     best=max(good,default=None,key=lambda m:(len(m['strikes']),min(t['beat']['coverage'] for t in m['strikes'])))
     result=dict(selected=best,count=len(best['strikes']) if best else 0,attempts=attempts,final=final)

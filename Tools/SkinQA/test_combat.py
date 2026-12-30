@@ -49,6 +49,25 @@ class Samples(unittest.TestCase):
         rows.pop()
         with self.assertRaises(ValueError):run()
 
+    def test_choice_belongs_to_this_exact_export(self):
+        package=self.root/'actor.pns'
+        package.write_bytes(b'first version')
+        self.assertFalse(combat.solo_grip(package))
+        data=dict(sha256=combat.digest(package),mallet={'one_hand':'wide'})
+        package.with_suffix('.json').write_text(json.dumps(data))
+        self.assertTrue(combat.solo_grip(package))
+        package.write_bytes(b'changed')
+        with self.assertRaises(ValueError):combat.solo_grip(package)
+
+    def test_playback_separates_the_right_grip_from_the_free_hand(self):
+        good=dict(right_hand_cm=.48,left_hand_cm=1.001)
+        self.assertEqual(combat.hands([good])['slips'],0)
+        bad=combat.hands([good,dict(right_hand_cm=.481,left_hand_cm=1.)])
+        self.assertEqual((bad['slips'],bad['brushes']),(1,1))
+        for data in [[],[dict(left_hand_cm=2)],[dict(good,left_hand_cm=1.e30)],
+                     [good,dict(good,right_hand_cm=float('nan'))]]:
+            with self.assertRaises(ValueError):combat.hands(data)
+
     def test_melee_rejects_partial_samples(self):
         rolls=[dict(skin='test',station=i,stroke=j,at=.23+.928*j+.79*26/60,
                     plane_gap_cm=.01,frame_gap_cm=.02,closest_cm=.1,sole_cm=1.,grip_cm=.003,

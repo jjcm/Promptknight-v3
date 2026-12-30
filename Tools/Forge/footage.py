@@ -44,6 +44,13 @@ def unique(cues):
     return sorted(cues,key=lambda c:priority(c.stem))
 
 
+LOCAL_SWINGS={'swing_v3':'mallet_side','swing_v4':'mallet_arc'}
+
+
+def calibration(name):
+    return LOCAL_SWINGS.get(name,'mallet')
+
+
 def delivered(cue):
     """Allow the instant between the movie rename and the receipt closing.
     Never accept a mismatching receipt, a temporary file or a previous seed.
@@ -59,6 +66,18 @@ def delivered(cue):
     # plates, prompts and transcoded movies reviewed on this host. Never mix
     # these receipts into a local camera job or mislabel its diffusion recipe.
     manifest = os.environ.get("NIGHT_IMPORTED_PLATES")
+    if cue.stem in LOCAL_SWINGS:
+        if spec.get('action')!='swing' or spec['ref']!=calibration(cue.stem)+'.png':
+            raise ValueError('Mismatched repair calibration')
+        # Older pinned releases filmed the two named strikes locally.
+        # Their development replays still verify, but a rapid worker must
+        # always produce a provider receipt, including on a repair.
+        if not os.environ.get("NIGHT_RAPID")=="1":
+            if 'imported' in out or (manifest and str(cue) in json.loads(Path(manifest).read_bytes())):
+                raise ValueError("Mismatched repair camera")
+            manifest=None
+        elif not manifest:
+            raise ValueError("Missing rapid manifest")
     if manifest:
         record = json.loads(Path(manifest).read_bytes()).get(str(cue))
         if (not record or "steps" in spec or "steps" in out or out != {**spec, "imported":record}

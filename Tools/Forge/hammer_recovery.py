@@ -136,7 +136,7 @@ def bow(fit,beat,scale):
     return falls[0]>5*scale and any(d>10*scale for d in falls[1:])
 
 
-def resolve(side,front,scale,head,fit,kind,detect,alternate=None):
+def resolve(side,front,scale,head,fit,kind,detect,alternate=None,*,right_only=False):
     """Preserve approved performances exactly. Return the source of a rescue."""
     try:
         return side,front,detect(side,front,scale),None
@@ -164,20 +164,20 @@ def resolve(side,front,scale,head,fit,kind,detect,alternate=None):
         candidate=profile.copy()
         candidate[:,1:]=observed[:,1:]
         if hands is not None:
-            forward=hands[0][:,:2,0].mean(axis=1)
+            forward=hands[0][:,0,0] if right_only else hands[0][:,:2,0].mean(axis=1)
             candidate[:,0]=head[0]+forward-forward[0]
         try:
             hits=detect(candidate,observed,scale)
         except NoArc:
             continue
         hits=[b for b in hits if confirmed(observed,b,scale) and
-              (effort(hands,b,scale) or corroborates(side,b,scale)
+              ((not right_only and effort(hands,b,scale)) or corroborates(side,b,scale)
                or (kind!='biped' and not fixed(side,scale) and bow(fit,b,scale)))]
         if hits:return candidate,frontal,hits,source
     # If the tool disappears behind a human suit, use a measured two-hand
     # grip. The original rest pose supplies the fixed prop offset. The
     # recording supplies all subsequent displacement, time and confidence.
-    if hands is not None:
+    if hands is not None and not right_only:
         pts,weight=hands
         mid=pts[:,:2].mean(axis=1)
         trace=mid-mid[0]+head

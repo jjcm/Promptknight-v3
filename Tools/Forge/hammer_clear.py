@@ -49,8 +49,8 @@ def sampler(joints,weight,verts,bind):
     return sample
 
 
-def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=(),*,compact=False,support_roll=.45,windup=False,reach=0):
-    tracks,meta,_=bake.solve(role,take,save=save,cuffs=cuffs,compact=compact,support_roll=support_roll,windup=windup,reach=reach)
+def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=(),*,compact=False,support_roll=.45,windup=False,reach=0,solo=None):
+    tracks,meta,packet=bake.solve(role,take,save=save,cuffs=cuffs,compact=compact,support_roll=support_roll,windup=windup,reach=reach,solo=solo)
     a=tracks[0][0].a
     m=a.surface()
     ids=np.unique(np.round(np.linspace(0,len(m['v'])-1,min(len(m['v']),count))).astype(int))
@@ -65,6 +65,14 @@ def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=(),*,c
         if name.startswith(('wrist','palm')) or (a.kind=='radial' and name.startswith(
                 tuple(f't{i}_' for i in a.aux['gripArms'])) and int(name.split('_')[-1])>=6):
             hand|=part==j
+    if 'one_hand' in meta:
+        # The counterbalancing hand is part of the body for this take.
+        # It must stay clear of the shaft and the striking head.
+        hand=np.isin(part,[j for j,n in enumerate(a.names)
+                           if n.startswith(('wristR','palmR','fingerR','digitR'))])
+        dominant=(np.isin(joints,[a.index['palmR'],a.index['wristR']])*weight).sum(1)>.55
+        free=(np.isin(joints,[a.index['palmL'],a.index['wristL']])*weight).sum(1)>.55
+        if not dominant.any() or not free.any():raise ValueError('Missing palm surface')
     curled={}
     if a.kind=='radial':
         for arm in a.aux['gripArms']:
@@ -73,6 +81,7 @@ def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=(),*,c
     collisions=set()
     for track,summary in zip(tracks,meta['strikes']):
         head,shaft,floor,arm=[],[],[],[]
+        touch,away=[],[]
         contacts={k:[] for k in curled}
         for j,p in enumerate(track):
             transformed=transform(p)
@@ -84,6 +93,11 @@ def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=(),*,c
                 if m.any():
                     d=rod[m]
                     contacts[limb].append((float(d.min()),float((d< -1.).mean())))
+            if 'one_hand' in meta:
+                palm=w[dominant]
+                gap=np.hypot(np.hypot(palm[:,0],palm[:,1]),np.maximum(0.,np.abs(palm[:,2]-6.)-18.))-2.55
+                touch.append(float(gap.min()*p.weaponS))
+                away.append(float(rod[free].min()))
             rod[hand]=np.inf
             if a.kind=='biped':
                 collisions.update(part[rod<-.3].tolist())
@@ -101,10 +115,22 @@ def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=(),*,c
             summary['wraps']=[dict(arm=int(k),nearest=min(r[0] for r in values),
                                farthest=max(r[0] for r in values),deep=max(r[1] for r in values))
                               for k,values in contacts.items() if values]
+        if touch:
+            summary.update(palm_contact=max(touch),free_gap=min(away),grasp_frames=len(touch))
         summary.update(bell=min(head),handle=min(shaft),minFloor=min(floor),badGrip=max(arm))
     # The worst point alone can hide the other sleeve. Only a pair of
     # forearms, with no third body part involved, gets the opposed retry.
     if {a.names[j] for j in collisions}=={'elbowL','elbowR'}:meta['both_cuffs']=True
+    if 'one_hand' in meta:
+        # A millimetre of separation can disappear after the client rounds
+        # skin weights. Try another hold now, while the take is recoverable.
+        # The exporter repeats this on the final fingers and sleeve links.
+        import hammer_seat,hammer_review
+        if hammer_review.quality(meta):
+            try:
+                hammer_seat.finished(a,packet,{},windup=True,solo=meta['one_hand'])
+            except hammer_seat.ClearanceError as error:
+                meta['quantized_failure']=error.check
     if save:
         root=Path('runs')/role/'clips'/take
         (root/'clearance.json').write_text(json.dumps(meta,indent=2)+'\n')

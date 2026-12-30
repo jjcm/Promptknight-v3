@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c132a">
+<title>From prompt to player · PromptKnight</title>
+<meta name="description" content="Turn a red panda, inspect a broken rig and compare a filmed manta with the motion recovered in 3D. Includes the Prompt to Rig skill.">
+<link rel="icon" href="../Server/site/assets/Brand.png">
+<link rel="stylesheet" href="FromPrompt/layout.css">
+<script defer src="FromPrompt/scene.js"></script>
+<script defer src="FromPrompt/porter.js" onerror="rigMissing('porter')"></script>
+<script defer src="FromPrompt/manta.js" onerror="rigMissing('manta')"></script>
+<script defer src="FromPrompt/page.js"></script>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+<symbol id="dl" viewBox="0 0 24 24"><path d="M12 3v12l-5-5m5 5 5-5M4 16v5h16v-5"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9Z" stroke-width="1" fill="currentColor"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M7.5 5v14m9-14v14"/></symbol>
+<symbol id="turn" viewBox="0 0 24 24"><path d="M16 8l4 3 3-4M20 11a8 8 0 1 0-2 7"/></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0Q13 10 24 12Q13 13 12 24Q10 14 0 12Q10 10 12 0"/></symbol>
+<symbol id="grab" viewBox="0 0 24 24"><path d="M5 9l-3 3 3 3m14-6 3 3-3 3M2 12h20M8 5a5 5 0 018 0M8 19a5 5 0 008 0"/></symbol>
+</svg>
+<header class="shell">
+  <a href="https://promptknight.fun/" class="brand"><img src="../Server/site/assets/Brand.png" width="54" height="54" alt=""><strong>PROMPT<span>KNIGHT</span></strong></a>
+  <nav aria-label="In this story"><a href="#repair">The fix</a><a href="#capture">Motion</a><a href="#grip">Weapons</a></nav>
+  <a class="download" href="#skill">Get the skill <svg><use href="#dl"/></svg></a>
+</header>
+<main>
+<section id="porter" class="hero" aria-label="A red panda rig you can test">
+  <div class="shell grid">
+    <div class="intro">
+      <p class="eyebrow"><svg><use href="#spark"/></svg> Inside PromptKnight</p>
+      <h1>From prompt<br>to <em>player.</em></h1>
+      <p class="lead">How do you put a skeleton in a character you’ve never seen before? We start with a sentence and make the character move until something breaks.</p>
+      <blockquote><svg><use href="#spark"/></svg><span>A red panda standing upright with a striped bushy tail, navy post office jacket, white belly and gold buttons.</span></blockquote>
+      <a class="jump" href="#repair">See what broke <svg><use href="#arrow"/></svg></a>
+    </div>
+    <div class="viewer">
+      <div class="heading"><span>01 &nbsp; / &nbsp; Red panda</span><span class="count">24 joints</span></div>
+      <div class="stage">
+        <div class="floor"></div>
+        <div class="loading">Loading the rig…</div>
+        <canvas class="figure" tabindex="0" aria-label="Interactive 3D red panda"></canvas>
+        <canvas class="bones" aria-hidden="true"></canvas>
+        <video class="alternate" playsinline muted loop preload="none" src="FromPrompt/porter.mp4" aria-label="Recorded playback of the repaired red panda from three angles"></video>
+        <button class="reset" aria-label="Reset red panda camera" title="Reset camera"><svg><use href="#turn"/></svg></button>
+        <span class="drag"><svg><use href="#grab"/></svg>Drag to turn</span>
+        <span class="meter"><strong class="strain">1.41×</strong> p99 stretch</span>
+      </div>
+      <div class="buttons">
+        <div class="choice" aria-label="Compare skin weights" role="group">
+          <button data-fit="1" aria-pressed="false">First fit</button><button data-fit="0" aria-pressed="true">Repaired</button>
+        </div>
+        <div class="choice" aria-label="Display layer" role="group">
+          <button data-layer="0" aria-pressed="true">Skin</button><button data-layer="1" aria-pressed="false">Bones</button><button data-layer="2" aria-pressed="false">Stretch</button>
+        </div>
+      </div>
+      <div class="timeline">
+        <button class="transport" aria-label="Play animation"><svg class="play"><use href="#play"/></svg><svg class="pause"><use href="#pause"/></svg></button>
+        <input type="range" min="0" max="36" value="0" aria-label="Red panda frame">
+        <span class="frame">001 / 037</span>
+      </div>
+      <p class="layer-note">Red marks the most stretched edges across the entire clip. The number shows this frame’s 99th percentile.</p>
+    </div>
+  </div>
+  <div id="repair" class="shell section story grid">
+    <div>
+      <p class="eyebrow">The first failure</p>
+      <h2>The tail moved<br>with the <em>foot.</em></h2>
+      <p>We drew several designs, sculpted the chosen image with TRELLIS.2 and estimated the joints. Then we gave each vertex up to four bones to follow. Where the tail passed close to a leg, the first fit pulled the fur along with the foot.</p>
+      <p>We tried again using distance <strong>along the surface</strong>. The leg could swing past the tail without dragging it. One extra joint lets the tail follow the hips and lift before it hits the ground.</p>
+    </div>
+    <div class="analysis">
+      <p class="micro">Same mesh &nbsp; / &nbsp; 37 test poses</p>
+      <div class="stat"><label>Worst frame at the 99th percentile</label><b><del>3.63×</del><svg><use href="#arrow"/></svg>1.41×</b></div>
+      <div class="stat"><label>Minimum clearance at the tail tip</label><b><del>−7.8 cm</del><svg><use href="#arrow"/></svg>2.1 cm</b></div>
+      <p>For each frame, we sort the mesh edges by how far they stretch. At 1.41×, 99% of measured edges are at most 41% longer than they were at rest.</p>
+      <div class="replays"><button data-replay="1">Inspect first fit</button><button data-replay="0">Inspect repair</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="capture" class="section shell story">
+  <p class="eyebrow">02 &nbsp; / &nbsp; Sky manta</p>
+  <h2>Two views. <em>One performance.</em></h2>
+  <div class="textpair">
+    <p>Human motion libraries don’t have a place for every fin or tentacle. We give a video model a front view and a side view of the same rig. Painting the limbs different colors helps the tracker tell them apart.</p>
+    <p>Both views share a clock. The tracker follows the same points in each, then the solver finds a 3D pose that explains both pictures. Turn the manta to see the depth recovered from a single 124-frame movie.</p>
+  </div>
+  <div id="manta">
+    <div class="pair">
+      <div><p class="micro">Reference video &nbsp; / &nbsp; Sabin</p><div class="film"><video poster="FromPrompt/reference.jpg" id="pair" src="../Skills/prompt-to-rig/assets/fin-stroke.mp4" preload="metadata" muted loop playsinline aria-label="Front and side references for the manta in one video"></video></div></div>
+      <div>
+        <div class="heading"><span>3D playback</span><span class="count">26 joints</span></div>
+        <div class="stage">
+          <div class="loading">Loading the rig…</div>
+          <canvas class="figure" tabindex="0" aria-label="Interactive 3D manta"></canvas>
+          <canvas class="bones" aria-hidden="true"></canvas>
+          <video class="alternate" playsinline muted loop preload="none" src="FromPrompt/manta.mp4" aria-label="Recorded 3D playback of the manta"></video>
+          <button class="reset" aria-label="Reset manta camera"><svg><use href="#turn"/></svg></button>
+          <div class="choice" role="group" aria-label="Manta display"><button data-layer="0">Skin</button><button data-layer="1">Bones</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="timeline">
+      <button class="transport" aria-label="Play animation"><svg class="play"><use href="#play"/></svg><svg class="pause"><use href="#pause"/></svg></button>
+      <input type="range" min="0" max="123" value="0" aria-label="Manta frame">
+      <span class="frame">001 / 124</span>
+    </div>
+  </div>
+  <p class="caption">The red panda above uses a procedural movement test. The manta uses tracked video. Both viewers read the same bones, weights and motion keys as their exported GLBs.</p>
+</section>
+
+<section id="grip" class="section shell story">
+  <p class="eyebrow">03 &nbsp; / &nbsp; Corny Cluck</p>
+  <h2>How does a chicken<br>hold a <em>hammer?</em></h2>
+  <div class="textpair">
+    <p>Both hands have to reach the same handle. On a round body, that can put the shaft straight through an elbow. We measure the space in front of the torso against the length of the arm.</p>
+    <p>Here we kept the timing from one recording, moved the grip wider and let the other wing balance the swing. The skin generator checks for contact with the striking hand and clearance everywhere else before a skin can ship.</p>
+  </div>
+  <div class="swings">
+    <video poster="FromPrompt/grip.jpg" src="FromPrompt/grip.mp4" controls playsinline preload="metadata" muted loop aria-label="Two synchronized swings. Original two-handed grip on the left and repaired one-handed grip on the right."></video>
+    <div class="readings">
+      <div><small>Two hands</small><strong>1.24 cm inside</strong></div>
+      <div><small>One hand</small><strong>0.34 cm clear</strong></div>
+    </div>
+  </div>
+  <p class="caption">Closest shaft distance on the first swing, before final export. Nine recordings across a chicken, a wizard and a refrigerator gave us 1,098 samples to check again after packing.</p>
+</section>
+
+<section id="skill" class="section shell story">
+  <div class="kit">
+    <div>
+      <p class="eyebrow"><svg><use href="#spark"/></svg> Try it locally</p>
+      <h2>Prompt to Rig</h2>
+      <p>Start with the manta, its film and its tracked points. The included demo runs on a CPU. Bring your own textured character, or connect the optional local image and TRELLIS.2 models.</p>
+      <a class="cta" href="../Skills/prompt-to-rig.zip" download>Download the skill <svg><use href="#dl"/></svg></a>
+      <a class="textlink" href="https://github.com/jjcm/Promptknight-v3/blob/main/Docs/PromptToRig.md">Read the field guide <svg><use href="#arrow"/></svg></a>
+    </div>
+    <div class="console">
+      <div class="heading"><span>After setup</span><button id="copy">Copy</button></div>
+      <pre><code id="command">python -IB scripts/rig.py demo \
+  --out first-flight --movie</code></pre>
+      <ul><li>Editable, animated 3D model</li><li>Three-angle motion preview</li><li>Independent playback checks</li></ul>
+      <p class="caption">The workshop exports one clip. PromptKnight’s full production pipeline adds weapon tests and builds the 51-track game package.</p>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="shell"><a class="brand" href="https://promptknight.fun/"><img src="../Server/site/assets/Brand.png" alt="" height="32" width="32">PromptKnight</a><a href="https://github.com/jjcm/Promptknight-v3">Source on GitHub <svg><use href="#arrow"/></svg></a></footer>
+</body>
+</html>

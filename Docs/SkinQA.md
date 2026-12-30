@@ -2,7 +2,7 @@
 
 Use the [15 synthetic prompts](../Tools/SkinQA/cases.json) to exercise a candidate Forge build. Their requested anatomy stays in the evaluator. A player's request supplies a prompt and an optional image. The caster chooses the body. This study has no account, payment, queue submission or publishing step.
 
-The original December study directories, regression fixtures and experimental source movies have been retired. The reports below preserve the measurements. Replay commands require equivalent inputs from a new private study. Use synthetic fixtures for these checks. The game workers [keep source files for three delivered skins](Online.md) and preserve finished downloads separately.
+The original December study directories, regression fixtures and experimental source movies have been retired. The reports below preserve the measurements. Replay commands require equivalent inputs from a new private study. Use synthetic fixtures for these checks. The game workers [keep source files for the three most recent deliveries and three most recent failures](Online.md) and preserve finished downloads separately.
 
 ## Results of the first study
 
@@ -306,6 +306,10 @@ Run `python3 -IB - jobs --since 76 < Tools/SkinQA/rig_outcomes.py` from a checko
 1. Identify the first failed check and the last verified artifact. A repeated failure on different sculpts needs a local test before another expensive attempt. Preserve a small fixed code in the receipt. Keep footage and reference art under the existing three-skin policy.
 2. Reproduce the fault on a private copy and keep an unchanged control and an intentionally unsupported case. Isolate the correction, recheck motion, and compare the final game model at playing distance and close up.
 3. Count a delivery only after the normal game export, network upload and server acknowledgement. Check `with_refit_ready`, `refit_failed`, `swing_ready`, `swing_failed` and `after_rejected_sculpt_ready` separately. Track unresolved blockers and keep the existing acceptance limits. Compare like skeletons and versions as the sample grows.
+
+Run the same report with `--since 89` to measure the repair loop. `repairs.sent_to_astra` divides reviewed requests by eligible requests. `repairs.failed_after_astra` uses only reviewed requests as its denominator. `repairs.failed_overall` divides unresolved requests by all eligible requests. Each entry includes the raw count and denominator. A missing rate means that no eligible observations exist for that fraction. Group by worker revision before comparing two policies. Historical jobs with no review receipt cannot demonstrate the reliability of the new worker.
+
+When the helper fails, compare `job.log` with `launcher.log` before blaming a fit. They must be distinct files. For a memory failure, check the master face count, the reported vertex count after CPU clustering and the axis extents before paying for new source art. A geometry-only checkpoint does not carry the voxel material field. If that field was lost, reuse the verified drawing and seed to rerun the sculpt, then check the texture bake and normal fit probes.
 
 ### Repairing a binding before cameras
 

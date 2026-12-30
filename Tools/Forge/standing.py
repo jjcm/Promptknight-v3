@@ -102,6 +102,30 @@ def strip_stage(mesh):
                lo[main]<.007*h and hi[main]>.97*h and
                np.all(np.ptp(v[group==main,:2],0)>.73*width))
         if not sheet:raise ValueError('The reference includes a large base')
+    # A reconstructed shadow sometimes leaves a few white triangles
+    # beside the plate. Only retire actually detached slivers sharing
+    # its plane and tone. A foot, a coloured detail or a real accessory
+    # may be small, or low, or pale in isolation.
+    if remove.sum()==1 and 'tex' in mesh:
+        slab=int(np.argmax(remove))
+        face_group=group[f[:,0]]
+        candidates=np.flatnonzero((np.bincount(face_group,minlength=count)<=4)&
+                                   (hi<.012*h)&(hi-lo<.0006*h)&
+                                   (lo>=lo[slab]-.0006*h)&(hi<=hi[slab]+.0006*h))
+        tex=mesh['tex']
+        def pigment(i):
+            uv=mesh['uv'][f[face_group==i]].mean(axis=1)
+            if not len(uv) or not np.all(np.isfinite(uv)&(uv>=0)&(uv<=1)):return
+            x,y=np.rint(uv*(np.array(tex.shape[1::-1])-1)).astype(int).T
+            colors=tex[y,x,:3]
+            grey=(colors.min(1)>138)&(np.ptp(colors,axis=1)<22)
+            if grey.mean()>.96:return np.median(colors,axis=0)
+        if 0<len(candidates)<=48 and (tone:=pigment(slab)) is not None:
+            for i in candidates:
+                if np.ptp(v[group==i,:2],axis=0).max()>.078*h:continue
+                other=pigment(i)
+                if other is not None and np.max(np.abs(other-tone))<=22:remove[i]=True
+            keep=~remove[group]
     retain=keep[f].all(1)
     retain&=keep_faces
     keep[:]=False

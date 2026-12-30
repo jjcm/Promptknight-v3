@@ -18,6 +18,9 @@ FITS=('surface','finite','skeleton','weights','head','seams','length','stretch',
       'floor','endpoint','socket','pose','other')
 STEPS=('sculpt','anatomy','mesh_cleanup','fitcheck','portraits','stitch','membrane',
        'tufts','sucker','camera','undercoat','visor')
+GRIPS=('two','right','wide')
+ZONES=('head','neck','chest','waist','pelvis','shoulderR','shoulderL','elbowR',
+       'elbowL','wristR','wristL','palmR','palmL','other')
 SOURCES=('profile','front','front_independent','two_wrists')
 SWING=('samples','wraps','finite','head_clearance','shaft_clearance','floor','slip',
        'step','loop','travel','impact','arc','measurement')
@@ -26,7 +29,7 @@ SCRIPTS=('artist','anatomy','fitcheck','facemarks','undercoat','stitch','tufts',
          'stream_solve','hammer_review','mallet','stuntfit','stretch','inspect_motion',
          'envelope','test_touch','portraits','export','actionface','blinkjudge','liveface')
 FAILURES=('rig','eyes','swing','swing_arc','motion','size')
-METHODS=('seam','tip','pad','tension','islands')
+METHODS=('seam','tip','pad','tension','islands','compact')
 MOTION=('fk_error_cm','compressed_edge_p01','stretched_edge_p99','joint_step_deg','joint_speed_deg_s',
         'loop_join_deg','lowest_cm','foot_slide_cm','foot_step_cm','foot_gap_cm','gun_face_cm',
         'gun_floor_cm','gun_accel_cm_per_60hz_step2','rear_grip_cm','front_grip_cm',
@@ -85,7 +88,13 @@ def rows(root,ignored):
                 ignored['unversioned']+=1
                 continue
             legacy(row)
-            if row['stage']=='canceled' or row.get('failure') in ('policy','safety','moderation','concept'):
+            # Before revision 89, "concept" was reserved for refusals. A
+            # newer sketch can also fail *technical* framing checks, which
+            # belong in the denominator. Never hide those as policy.
+            refused=row.get('failure') in ('policy','safety','moderation') or row.get('policy_declined') is True
+            if row.get('failure')=='concept' and (row['revision']<89 or (folder/'declined.json').is_file()):
+                refused=True
+            if row['stage']=='canceled' or refused:
                 ignored['canceled_or_policy']+=1
                 continue
             yield row
@@ -146,16 +155,66 @@ def account(data,row):
     reach=row.get('swing_reach')
     adjusted=row.get('rig')=='biped' and type(reach)==int and reach in (1,2)
     if adjusted:data['shoulder_reach_'+status][reach]+=1
-    if status=='ready' and (checks or adjusted):counts['resolved_swing_obstacle']+=1
+    conflicts=sequence(row,'swing_conflicts')
+    if row.get('rig')=='biped':
+        grip=bounded(row.get('swing_hold'),GRIPS)
+        if grip!='unknown':
+            data['grip_'+status][grip]+=1
+            strategy=bounded(row.get('swing_strategy'),('filmed','retargeted'))
+            if grip!='two' and strategy!='unknown':data['single_'+status][strategy]+=1
+        zones={bounded(d.get('zone'),ZONES) for d in conflicts if isinstance(d,dict) and 'zone' in d}
+        if zones:data['contact_'+status].update(zones)
+        if any(isinstance(d,dict) and d.get('quantized') is True for d in conflicts):
+            counts['quantized_contact_'+status]+=1
+    if status=='ready' and (checks or adjusted or conflicts):counts['resolved_swing_obstacle']+=1
+
+
+def recovery(row):
+    """Count one outcome per accepted request, independent of the number of corrective takes."""
+    if row['revision']<89:return 'legacy'
+    stopped=row['stage']=='failed'
+    result=row.get('intervention')
+    if result is None:return 'missing' if stopped else 'direct'
+    if not isinstance(result,dict):return 'missing'
+    operations=result.get('operations')
+    local=result.get('local')
+    if (result.get('version')!=1 or not isinstance(operations,list) or not isinstance(local,list)
+        or len(operations)>5 or any(not isinstance(op,str) for op in operations+local)):return 'missing'
+    if operations and result.get('model')!='gpt-6.3-astra':return 'missing'
+    if stopped:
+        if operations and operations[-1]=='cannot_repair' and result.get('phase')=='exhausted':return 'unresolved'
+        return 'missing'
+    if result.get('phase')!='recovered' or 'cannot_repair' in operations:return 'missing'
+    if operations:return 'assisted'
+    return 'local' if local else 'missing'
+
+
+def rates(outcomes):
+    sample=sum(outcomes.values())
+    terminal=sample-outcomes['missing']-outcomes['legacy']
+    assisted=outcomes['assisted']+outcomes['unresolved']
+    def fraction(n,d):
+        return dict(count=n,total=d,rate=round(n/d,6) if d else None)
+    return dict(outcomes=outcomes,local_saved=outcomes['local'],eligible=terminal,
+                sent_to_astra=fraction(assisted,terminal),
+                failed_after_astra=fraction(outcomes['unresolved'],assisted),
+                failed_overall=fraction(outcomes['unresolved'],terminal))
 
 
 def report(root,minimum=1):
     ignored=Counter()
     groups=defaultdict(lambda:defaultdict(Counter))
+    outcomes=Counter()
+    by_revision=defaultdict(Counter)
     for row in rows(root,ignored):
         if row['revision']<minimum:continue
+        status=recovery(row)
+        outcomes[status]+=1
+        by_revision[row['revision']][status]+=1
         account(groups[(row['revision'],bounded(row.get('rig'),RIGS))],row)
-    return dict(ignored=ignored,groups=[dict(revision=r,rig=kind,**data)
+    return dict(ignored=ignored,repairs=rates(outcomes),
+                revisions=[dict(revision=rev,**rates(values)) for rev,values in sorted(by_revision.items())],
+                groups=[dict(revision=r,rig=kind,**data)
                  for (r,kind),data in sorted(groups.items())])
 
 
