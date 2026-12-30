@@ -78,6 +78,14 @@ The front view hid the most useful clue. Look at the top view on the right. The 
 
 We also found a seam where two vertices a few millimetres apart disagreed about which joint should get the fourth and final influence. We taper that weight as a fifth joint catches up. Across [228 extra poses on this mesh](../Proof/Validation/Timing/GPU/LevelWing.json), the worst frame's 99th percentile edge stretch fell from **8.74× to 3.04×**. Rounding the weights to bytes gave 3.04× too. All 30 hand contacts across five weapons stayed within the surface limits. The [replay](../Tools/SkinQA/shelf_replay.py) uses static poses. A separate test below checks how visible the feathers are in motion.
 
+### Why was the bike floating?
+
+A rider can have two planted feet, two free hands and the right number of wheels, yet the bike on their back can still hover in midair. Worse, a wheel has so many vertices that averaging the points near the shoulders can put the neck joint inside the spokes.
+
+For a [rider carrying a folded bike](../Tools/Forge/rider_mount.py), we start at the soles and walk the mesh. Both feet must lead to one body. Below the armpits, the hands must stay separate. That gives us a surface for locating the head and a place to seat the load. We move all of the detached parts together and bind them to the chest. The arm can now swing without pulling on a wheel. If we can't find contact on both sides of the back, we leave the sculpt alone.
+
+The [synthetic test](../Tools/Forge/test_rider_mount.py) puts a two-piece load behind a 180 cm carrier. The nearest points start **15.71 cm apart**. After the move the two contact pairs each measure **0.15 cm**. Run `python Tools/Forge/test_rider_mount.py` to repeat the check at three sizes. The pose test measures both pairs again while the character moves. A shifted load can fail even when every edge has kept its length.
+
 ## 3. Film two views on one clock
 
 [Watch the sky manta source](../Skills/prompt-to-rig/assets/fin-stroke.mp4) · [Watch the reconstructed rig](../Proof/FromPrompt/manta.mp4)
@@ -176,6 +184,7 @@ We [measure the lowest surface points throughout the swing](../Tools/Forge/low_s
 | Drawing meets the frame | Original RGB pixels | Pad only a verified blank rim. Otherwise redraw from farther back or open gaps around the limbs | A missing tip, a fused stance or multiple subjects |
 | Pale face vanished | RGB drawing | Compare the masked sheet with a conservative connected cutout | No trustworthy face or silhouette |
 | Legs end at pedals or hands end at handlebars | Character design | Try a second design with a folded bike or miniature motorbike on the rider’s back so feet and hands are free | A reference would have to change, or the anatomy is still fused |
+| A folded bike hangs in midair | Body, UVs and rigid equipment | Measure the back using the connected torso, move the assembly as a unit and test two contacts | A part shares the body mesh, the feet touch the wheels or the load comes loose |
 | A dense floating character loses its tips | Sculpt and verified material samples | Rebuild one opaque shell, transfer color and test the bind at two phases | Intentional transparency, uncertain color transfer or either pose test fails |
 | Tail reads as a third foot | Sculpture | Separate the low rear mass and find a matching pair of soles | No evidence for two feet |
 | Bad stretching or a seam opens | Geometry and rest pose | Reweight along the surface, replay the probe and check another phase | Either test still fails |

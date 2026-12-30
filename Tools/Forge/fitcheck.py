@@ -83,10 +83,19 @@ def probe(key,where=None,*,phase=0.):
     _,anchor,index=np.unique(np.round(v*500.),axis=0,return_index=True,return_inverse=True)
     tie=anchor[index.flatten()]
     measures=[]
-    for i,kwargs in enumerate(TRIALS):
-        pose=sample(a,.11+i*.23+phase,**kwargs)
+    mounted='rear_mount' in a.aux
+    if mounted:
+        import rider_mount
+        secured=rider_mount.check(a,v)
+    # A repositioned, separately surfaced load must stay seated on the
+    # second set of timings too, even if the first assignment passes.
+    phases=(0.,.109) if mounted and phase==0. else (phase,)
+    for i,kwargs in enumerate(TRIALS*len(phases)):
+        cycle,frame=divmod(i,len(TRIALS))
+        pose=sample(a,.11+frame*.23+phases[cycle],**kwargs)
         r=a.deform(pose)['v']
         expect(np.isfinite(r).all(),"pose "+str(i))
+        if mounted:secured=secured and rider_mount.check(a,r)
         strain=np.linalg.norm(r[u]-r[h],axis=-1)/d
         crack=float(np.max(np.linalg.norm(r-r[tie],axis=-1)))
         q99,q999=np.quantile(strain,[.99,.999])
@@ -94,6 +103,9 @@ def probe(key,where=None,*,phase=0.):
     values=[max(x[k] for x in measures) for k in ('p99','p999','crack_cm','max')]
     expect(values[0]<3.25 and values[1]<7.4,'no widespread stretching')
     expect(values[2]<1.,'seams')
+    if mounted:
+        expect(secured,'rear mount contact')
+        expect(values[3]<12.,'peak stretch')
     report=dict(key=key,kind=a.kind,checks=checks,surface_mass=digest,tests=measures,accepted=all(checks.values()))
     if 'claws' in a.aux:report['sockets_cm']=pin
     (where/'fitcheck.json').write_text(json.dumps(report,indent=2))

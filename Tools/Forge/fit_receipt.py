@@ -17,7 +17,8 @@ KINDS=('surface','finite','skeleton','weights','head','seams','length','stretch'
 def category(check):
     if check in ('surface','finite','skeleton','weights','head','seams'):return check
     if check=='bone lengths':return 'length'
-    if check=='no widespread stretching':return 'stretch'
+    if check in ('no widespread stretching','peak stretch'):return 'stretch'
+    if check=='rear mount contact':return 'socket'
     if check.startswith('rest floor '):return 'floor'
     if check.startswith('weighted '):return 'endpoint'
     if check.startswith('pose '):return 'pose'

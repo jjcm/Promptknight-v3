@@ -910,6 +910,9 @@ def prepare(spec,source,dest,screen=None,concept=None):
                 # Palm fitting can shorten the usable span substantially.
                 import compact_fit
                 compact_fit.shoulder_reach(rig)
+        if not Path('reference.jpg').exists():
+            import rider_mount
+            rider_mount.attach(rig)
     save(m,rig,dest)
 
 if __name__=='__main__':
