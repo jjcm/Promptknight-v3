@@ -788,7 +788,12 @@ bool NightChecks::Construction(UWorld* World)
         if(!World->LineTraceSingleByObjectType(Hit,Spot+V(0,0,15),Spot-V(0,0,32),Fixed)
           || FMath::Abs(Hit.ImpactPoint.Z-Spot.Z)>5. || Hit.ImpactNormal.Z<.97
           || Land->Breakable(Hit)!=Room.Floor)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Chest %d building %d wayside %d hit %s at %s, normal %s, intended Z %.1f, terrain %.1f"),
+                I,Room.Building,int(Room.Wayside),*GetNameSafe(Hit.GetComponent()),*Hit.ImpactPoint.ToCompactString(),
+                *Hit.ImpactNormal.ToCompactString(),Spot.Z,ANightIsland::At(Spot.X,Spot.Y).Z);
             Note(TEXT("floor"),I,Spot,Room.Floor,Land->Breakable(Hit));
+        }
 
         if(Room.Floor!=-1)++Upper;
         if(World->OverlapBlockingTestByChannel(Spot+V(0,0,44),Room.Facing,ECC_Pawn,FCollisionShape::MakeBox(V(44,52,39))))

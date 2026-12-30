@@ -359,6 +359,7 @@ void FNightLandscape::Populate()
     // The off-line ground painter works in plot coordinates and metres.
     // Export the actual footprints so it can pool scree, soil and snow
     // against a cliff without crossing a doorway or flattening a path.
+    const bool MeasureLots=FParse::Param(FCommandLine::Get(),TEXT("NightMeasureLots"));
     const bool TraceRock=FParse::Param(FCommandLine::Get(),TEXT("NightFoundations"));
     FString RockCSV=TEXT("kind,edition,base,top,x1,y1,x2,y2,x3,y3,x4,y4\n");
 #endif
@@ -366,6 +367,8 @@ void FNightLandscape::Populate()
     {
 #if !UE_BUILD_SHIPPING
         const int FirstBody=Obstacles.Num();
+        const int FirstPanel=Architecture.Panels.Num();
+        const int FirstPath=Architecture.Walks.Num();
         // Free just this grade for the standardised obstacle in TestOuting.
         if(Lot.Kind==40 && FParse::Param(FCommandLine::Get(),TEXT("NightTrialRun")))continue;
 #endif
@@ -422,6 +425,53 @@ void FNightLandscape::Populate()
             default:continue;
         }
 #if !UE_BUILD_SHIPPING
+        if(MeasureLots)
+        {
+            // Geometry can change without changing gameplay. Record the cost
+            // and a stable reference for each lot's shared collision and loot.
+            int Verts=0,Faces=0,Largest=0,Invalid=0;
+            uint32 Layout=0;
+            auto Add=[&Layout](auto Value){Layout=HashCombineFast(Layout,GetTypeHash(Value));};
+            auto Vector=[&Add](FVector P){Add(P.X);Add(P.Y);Add(P.Z);};
+            auto Rotation=[&Add](FQuat Q){Add(Q.X);Add(Q.Y);Add(Q.Z);Add(Q.W);};
+            for(int Id=FirstPanel;Id<Architecture.Panels.Num();++Id)
+            {
+                const auto& Part=Architecture.Panels[Id];
+                Add(int(Part.Type));Add(Part.Strength);Add(int(Part.NeedsBoth));Add(Part.Supports.Num());
+                for(int S:Part.Supports)Add(S-FirstPanel);
+                for(const auto* Mesh:{Part.Paint.Get(),Part.Cloth.Get(),Part.Flames.Get()})
+                {
+                    if(!Mesh)continue;
+                    const int Count=Mesh->P.Num();
+                    Verts+=Count;
+                    Largest=FMath::Max(Largest,Count);
+                    Faces+=Mesh->I.Num()/3;
+                    if(Mesh->I.Num()%3 || Mesh->N.Num()!=Count || Mesh->UV.Num()!=Count || Mesh->Colors.Num()!=Count)++Invalid;
+                    for(const auto& P:Mesh->P)if(P.ContainsNaN())++Invalid;
+                    for(const auto& Normal:Mesh->N)if(Normal.ContainsNaN())++Invalid;
+                    for(const auto& UV:Mesh->UV)if(UV.ContainsNaN())++Invalid;
+                    for(const int Index:Mesh->I)if(!Mesh->P.IsValidIndex(Index))++Invalid;
+                }
+            }
+            for(int B=FirstBody;B<Obstacles.Num();++B)
+            {
+                const auto& Body=Obstacles[B];
+                Vector(Body.Center);Vector(Body.Extent);Rotation(Body.Rotation);Add(Body.Panel-FirstPanel);
+            }
+            for(int J=FirstRoom;J<Architecture.Rooms.Num();++J)
+            {
+                const auto& Socket=Architecture.Rooms[J];
+                Vector(Socket.Foot);Rotation(Socket.Facing);Add(Socket.Floor-FirstPanel);
+            }
+            for(int J=FirstPath;J<Architecture.Walks.Num();++J)
+            {
+                Add(Architecture.Walks[J].Num());
+                for(const auto& P:Architecture.Walks[J])Vector(P);
+            }
+            UE_LOG(LogTemp,Display,TEXT("Night lot %d %d panels %d bodies %d chests %d walks %d layout %08x vertices %d triangles %d largest %d invalid %d"),
+                Lot.Kind,Lot.Edition,Architecture.Panels.Num()-FirstPanel,Obstacles.Num()-FirstBody,Architecture.Rooms.Num()-FirstRoom,
+                Architecture.Walks.Num()-FirstPath,Layout,Verts,Faces,Largest,Invalid);
+        }
         if(TraceRock && Lot.Kind>=50 && Lot.Kind<58)
         {
             const FQuat Turn(V::UpVector,Lot.Yaw);

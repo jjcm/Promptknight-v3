@@ -49,6 +49,8 @@ const Paint Navy(0x234f7a,.74f),Cedar(0xbb6f3b,.72f),Plum(0x4b3a4e,.78f),Lime(0x
 const Paint PlankA(0xc58a5a,.76f),PlankB(0xb67a4c,.76f),PlankC(0xd09a68,.76f),Stone(0xd9c6a4,.9f);
 const Paint Gilt(0xf4bb50,.36f,.5f,.14f),Rope(0xe9d2a2,.9f),Wicker(0xd29c58,.86f),Rush(0x99643a,.88f);
 const Paint Paper(0xfff8e8,.9f),Parcel(0xcf9a62,.88f),Lit(0xffb552,.34f,.08f,.8f);
+// Blued iron for whatever takes a load, and the waxed thread that every sail here is sewn with.
+const Paint Iron(0x4a5a74,.42f,.4f),Thread(0xffecc4,.92f);
 
 static double Way(int K){return K?1.:-1.;}
 static V Lift(double Z){return V(0.,0.,Z);}
@@ -260,8 +262,8 @@ struct FHangar
         }
     }
     // A rope or a bar along any path, lit all round in one piece. Both ends are closed, unless
-    // they are Sunk in whatever they are tied to.
-    void Strand(int Id,TConstArrayView<V> Path,double R,const Paint& Tone,int Sides,bool Sunk=false)
+    // they are Sunk in whatever they are tied to. Lay winds three shades around it, as in Pour.
+    void Strand(int Id,TConstArrayView<V> Path,double R,const Paint& Tone,int Sides,bool Sunk=false,double Lay=0.)
     {
         if(!Ornate)return;
         auto& Mesh=Kit.Art(Id);
@@ -276,7 +278,7 @@ struct FHangar
             for(int K=0;K<Sides;++K)
             {
                 const V Out=Side*cos(K*2.*Pi/Sides)+Over*sin(K*2.*Pi/Sides);
-                Mesh.Vertex(Kit.At(Path[J]+Out*R),Pose.RotateVector(Out),Tone);
+                Mesh.Vertex(Kit.At(Path[J]+Out*R),Pose.RotateVector(Out),Shade(Tone,1.+Lay*(1-(K+J)%3)));
                 if(!J)continue;
                 const int A=Base+(J-1)*Sides+K,B=Base+(J-1)*Sides+(K+1)%Sides;
                 Mesh.Tri(A,B+Sides,B);
@@ -603,11 +605,76 @@ struct FHangar
     void Boarding(int Id,double X0,double X1,double S,double Z)
     {
         if(!Ornate)return;
-        for(int J=0;J<5;++J)Flag(Id,X0+1.,X1-(X1>0.?1.:0.),S*103.4*J,S*103.4*(J+1),Z+.8,Plank(J+(S>0.?1:2)));
+        Planking(Id,X0+1.,X1-(X1>0.?1.:0.),S>0.?0.:-517.,S>0.?517.:0.,Z+.8,10,(S>0.?1:4)+(X1>0.?2:0)+(Z>LoftZ?3:0));
         for(double T:{.22,.62})
         {
             const double X=FMath::Lerp(X0,X1,T);
             Trim(Id,V(X-7,S*44,Z-SlabZ-17.),V(X+7,S*489,Z-SlabZ+1.),Plum);
+        }
+    }
+
+    // A boarded floor. The butts are staggered, and every board is nailed down on both sides of one.
+    // Years of handcarts have scuffed the boards pale down the aisle.
+    void Planking(int Id,double X0,double X1,double Left,double Right,double Z,int Courses,int Seed)
+    {
+        const double Wide=(Right-Left)/Courses;
+        const Paint Gap=Shade(Plum,.6),Nail=Shade(Iron,.62);
+        for(int J=0;J<Courses;++J)
+        {
+            const double Y0=Left+Wide*J,Y1=Y0+Wide,Worn=1.-FMath::SmoothStep(60.,330.,FMath::Abs(Y0+.5*Wide));
+            const int Butts=FMath::Max(1,int((X1-X0)/260.))+(J+Seed)%2;
+            double From=X0;
+            for(int K=0;K<=Butts;++K)
+            {
+                const double To=K==Butts?X1:FMath::Lerp(X0,X1,(K+.42+.07*((J*4+K*3+Seed)%7))/(Butts+.5));
+                Flag(Id,From,To,Y0,Y1,Z,Shade(Plank(J+2*K+Seed),.88+.02*((J*7+K*5+Seed)%9)+.07*Worn));
+                if(K>0)
+                {
+                    Flag(Id,From-.7,From+.7,Y0,Y1,Z+.5,Gap);
+                    for(double E:{-1.,1.})for(double Across:{.2,.8})
+                    {
+                        const double X=From+7.*E,Y=Y0+Across*Wide;
+                        Flag(Id,X-1.3,X+1.3,Y-1.3,Y+1.3,Z+.6,Nail);
+                    }
+                }
+                From=To;
+            }
+            if(J>0)Flag(Id,X0,X1,Y0-.6,Y0+.6,Z+.5,Gap);
+        }
+    }
+    // Flags on the footpath, three to a course. Each one is dressed to a soft edge that sinks into
+    // the joint, and all of it stays under the paint of the landing mark.
+    void Flagstones(int Id,double X0,double X1,double Half)
+    {
+        static constexpr double Deep[]={62.,75.,58.,69.};
+        static constexpr double Joints[][2]={{.36,.71},{.27,.6},{.43,.68},{.32,.77}};
+        Flag(Id,X0,X1,-Half,Half,1.,Shade(Stone,.56));
+        double From=X0;
+        for(int J=0;From<X1-1.;++J)
+        {
+            const double To=X1-From<1.5*Deep[J%4]?X1:From+Deep[J%4];
+            const double Cuts[]={0.,Joints[J%4][0],Joints[J%4][1],1.};
+            for(int K=0;K<3;++K)
+            {
+                const double Left=Half*(1.-2.*Cuts[K]),Right=Half*(1.-2.*Cuts[K+1]),Tone=.92+.034*((J*3+K*5)%5);
+                Drape(Kit.Art(Id),{0.,.075,.925,1.},{0.,.06,.94,1.},[&](double U,double W)
+                {
+                    const double Rim=FMath::Min(1.,14.*FMath::Min(FMath::Min(U,1.-U),FMath::Min(W,1.-W)));
+                    return V(FMath::Lerp(From+.9,To-.9,U),FMath::Lerp(Left-.9,Right+.9,W),1.2+.45*Rim);
+                },[&](int Rank,int File){return Shade(Stone,Rank%3 && File%3?Tone:Tone*.8);});
+            }
+            From=To;
+        }
+    }
+    // Four painted corners round a place where things are put down.
+    void LoadingBay(int Id,double X0,double X1,double Y0,double Y1)
+    {
+        constexpr double Long=32.,Wide=5.;
+        for(double X:{X0,X1})for(double Y:{Y0,Y1})
+        {
+            const double Ahead=X>X0?-1.:1.,Aside=Y>Y0?-1.:1.;
+            Flag(Id,FMath::Min(X,X+Ahead*Long),FMath::Max(X,X+Ahead*Long),Y,Y+Aside*Wide,2.,Saffron);
+            Flag(Id,FMath::Min(X,X+Ahead*Wide),FMath::Max(X,X+Ahead*Wide),Y+Aside*Wide,Y+Aside*Long,2.,Saffron);
         }
     }
 
@@ -617,9 +684,14 @@ struct FHangar
     {
         const int Id=Kit.Paving();
         if(!Ornate)return;
-        for(int J=0;J<12;++J)Flag(Id,BrowX,Bays[3]+20.,104.*(J-6),104.*(J-5),1.,Plank(J));
-        for(int J=0;J<10;++J)Flag(Id,BackX+Thick,BrowX,98.*(J-5),98.*(J-4),1.,Plank(J+1));
-        Flag(Id,Bays[3]+20.,1630,-118,118,1.,Stone);
+        Planking(Id,BrowX,Bays[3]+20.,-624.,624.,1.,24,0);
+        Planking(Id,BackX+Thick,BrowX,-490.,490.,1.,20,4);
+        // A brass sill covers the ends of the boards where one floor meets the other.
+        Flag(Id,BrowX-3.,BrowX+3.,-466,466,1.8,Shade(Gilt,.72));
+        Flagstones(Id,Bays[3]+20.,1630.,118.);
+        // Two bays are marked out for whatever stands in them, and clear of the aisle.
+        LoadingBay(Id,622,870,322,450);
+        LoadingBay(Id,698,848,-450,-310);
         for(double S:{-1.,1.})
         {
             Flag(Id,DoorFar,DoorNear,S*(WallY-Thick),S*700,1.6,Stone);
@@ -639,6 +711,13 @@ struct FHangar
         Mesh.Lathe(Mark,2.,2.,184.,120.,Linen,48);
         Mesh.Lathe(Mark,2.,2.,120.,96.,Azure,48);
         Mesh.Lathe(Mark,2.,2.,96.,0.,Saffron,48);
+        // It is a compass as well. Pilots line up on the long strokes as they come down.
+        for(int J=0;J<16;++J)
+        {
+            const V Ray=Compass(J*Pi*.125),Wide=V(-Ray.Y,Ray.X,0.)*(J%4?J%2?1.4:2.4:3.8);
+            const V In=V(1250,0,2.6)+Ray*(J%4?J%2?168.:160.:138.),Out=V(1250,0,2.6)+Ray*179.;
+            Mesh.Quad(Kit.At(In-Wide),Kit.At(Out-Wide),Kit.At(Out+Wide),Kit.At(In+Wide),J%4?Navy:Azure);
+        }
         // The letter in the middle is the right way up for someone walking in, so its
         // flap opens from the edge nearer the hangar.
         Flag(Id,1216,1284,-52,52,3.,Paper);
@@ -658,15 +737,62 @@ struct FHangar
         for(int J=0;J<5;++J)Trim(Rear[K],V(-806,S*(62.*J-1.),16),V(-795,S*(62.*J+5.),236),Cedar);
         for(int J=0;J<6;++J)Trim(Rear[K],V(-806,0,16.+43.*J),V(-794,S*252,21.+43.*J),Cedar);
         const Paint* Letters[]={&Paper,&Linen,&Paper,&Saffron,&Coral,&Azure};
+        const Paint* const Roads[]={&Azure,&Coral,&Saffron,&Linen};
         for(int Row=0;Row<5;++Row)for(int J=0;J<4;++J)
         {
             if(Clerk.FRand()<.16f)continue;
             const double Wide=Clerk.FRandRange(13.f,22.f),Tall=Clerk.FRandRange(9.f,15.f),Lean=Clerk.FRandRange(-.12f,.12f);
-            const Paint& Tone=*Letters[Clerk.RandRange(0,int(UE_ARRAY_COUNT(Letters))-1)];
+            // Coloured post goes by road, and every road has a column of its own.
+            const int Pick=Clerk.RandRange(0,int(UE_ARRAY_COUNT(Letters))-1);
+            const Paint& Tone=Pick<3?*Letters[Pick]:*Roads[(J+2*K)%4];
             const FFace Slot(V(-804,S*(62.*J+34.),21.+43.*Row),0.);
             Trim(Rear[K],Slot,V(-1,-Wide,0),V(4,Wide,2.*Tall),Tone,FQuat(V::ForwardVector,Lean));
+            if(Pick<3)Card(Rear[K],Slot,V(4.5,-.62*Wide,1.52*Tall),2.7,3.2,*Roads[(J+Row)%3],Lean);
+            else Trim(Rear[K],Slot,V(3,-Wide-.3,.8*Tall),V(4.7,Wide+.3,.8*Tall+2.2),Rope,FQuat(V::ForwardVector,Lean));
         }
         Trim(Rear[K],V(-832,0,236),V(-792,S*258,246),Cedar);
+        SortingWall(K,Roads);
+    }
+    // What turns the pigeonholes into a sorting wall: an enamel mark for the road over every column,
+    // a card on every shelf, and a rolled lip on the cornice, with whatever would not fit on top.
+    void SortingWall(int K,const Paint* const (&Roads)[4])
+    {
+        const double S=Way(K);
+        const FFace Front(V(-794,0,0),0.),Top(V(-814,0,246),0.);
+        Eased(Rear[K],V(-792,S*129.,241),V(3.,129.,6.6),Shade(Cedar,1.1),FQuat::Identity,2.4);
+        for(int J=0;J<4;++J)
+        {
+            const double Y=S*(62.*J+34.);
+            const V Seat(-789.,Y,241.);
+            Spun(Rear[K],Seat,Outward(),{{7.8,-.6,Shade(Gilt,.7)},{7.4,1.,Gilt},{6.,1.2,Shade(Gilt,1.1)},{6.,1.2,*Roads[(J+2*K)%4]},{0.,2.,*Roads[(J+2*K)%4]}},12);
+            for(int Row=0;Row<5;++Row)
+            {
+                Card(Rear[K],Front,V(.5,Y,18.5+43.*Row),9.4,2.1,Gilt);
+                Card(Rear[K],Front,V(.8,Y,18.5+43.*Row),8.4,1.4,Paper);
+            }
+        }
+        const bool Far=K>0;
+        Packet(Rear[K],FFace(Top.At(V(0,S*(Far?222.:206.),0)),Far?.16:-.1),V(13.,19.,Far?10.:14.),Far?Azure:Parcel,Far?Rope:Coral,Far?2:0);
+        Packet(Rear[K],FFace(Top.At(V(1.,S*(Far?170.:152.),0)),Far?-.2:.14),V(12.,Far?22.:15.,Far?8.:9.),Far?Parcel:Saffron,Far?Coral:Navy,Far?0:5);
+        // Charts lie along the front of the cornice, one of them on the other two.
+        const V Rolls[]={V(6.,0,4.4),V(-3.,3.,4.4),V(1.6,-2.,11.8)};
+        for(const V& Roll:Rolls)
+            Spun(Rear[K],Top.At(V(Roll.X,S*92.+Roll.Y-24.,Roll.Z)),FQuat(V::ForwardVector,-.5*Pi),{{0.,1.6,Shade(Parcel,.3)},{3.6,0.,Shade(Paper,.84)},{4.3,1.,Paper},
+                {4.3,22.,Paper},{4.7,22.,Coral},{4.7,26.,Coral},{4.3,26.,Paper},{4.3,47.,Paper},{3.6,48.,Shade(Paper,.84)},{0.,46.4,Shade(Parcel,.3)}},9);
+        if(!Far)return;
+        // The ladder for the top row hooks over the cornice, and stands as close as it can.
+        const V Lean(26.,0.,-249.);
+        for(double E:{-1.,1.})
+        {
+            const V Head(-786.,155.+17.*E,250.);
+            const V Rail[]={Head+V(-9.,0,-1.),Head+V(-6.,0,4.),Head+V(0,0,3.),Head+Lean*.05,Head+Lean};
+            Strand(Rear[K],Rail,2.3,Cedar,6);
+        }
+        for(int J=1;J<8;++J)
+        {
+            const V Mid=V(-786.,155.,250.)+Lean*(J*.123);
+            Strand(Rear[K],Mid-V(0,17.,0),Mid+V(0,17.,0),1.6,J%3?Wicker:Shade(Wicker,.86),6,true);
+        }
     }
 
     // Whitewashed stone at ground level. The front is three open arches.
@@ -716,6 +842,10 @@ struct FHangar
             for(double Y:{-125.,125.})Porthole(Rear[K],Back,Y,186,40);
             Framing(Rear[K],Wall,118,0,Plate);
             Porthole(Rear[K],Wall,S*22.,196,36);
+            // The bills for the festival are still up, and the ground crew keeps its spare lines behind.
+            Poster(Rear[K],Wall,V(0,-S*68.,170),31.,K?Coral:Saffron);
+            if(!K)Poster(Rear[K],Back,V(0,0,190),40.,Coral);
+            else for(double E:{-1.,1.})Belay(Rear[K],Back,25.*E,222.,E>0.?Rope:Shade(Coral,.94));
             // A post on the back corner, where the two outside faces meet.
             Trim(Rear[K],V(BackX-7.,S*(WallY-24.),-6),V(BackX+Thick,S*(WallY+7.),Plate),Plum);
 
@@ -723,11 +853,60 @@ struct FHangar
             Knees(Post[K],S*190.,0.);
             Trim(FlankFront[K],V(-16,S*460,-2),V(46,S*(WallY+6.),24),Navy);
             Trim(FlankFront[K],V(-15,S*461,222),V(45,S*(WallY+5.),231),Gilt);
+            // Letters for the island go in on one side of the aisle, and for abroad on the other.
+            PostingBox(Post[K],V(BrowX,S*190.,0),0.,K?Coral:Azure);
+            Fender(Post[K],V(18,S*190.,24),V(22,22,0),4);
+            Fender(FlankFront[K],V(15,S*493.,24),V(25,27,0),3);
+            DoorGear(FlankRear[K],Lane,Leaf,S);
+            if(K)PegRail(FlankFront[K],Bench,-S*Pi*.5);
+            else for(double E:{-1.,1.})Cubby(FlankFront[K],Bench,V(0,E*91.,138),34,31,3,2,E>0.?1:4);
         }
         Turned(Mast,V(HubX,0,0),-20,Plate,37,34,Cedar,MastRound);
         Boot(Mast,0,46,26,36.6);
         Whipping(Mast,131);
         Collar(Mast,258,41,12,Gilt);
+        FingerBoard(Mast,234,1.,Azure);
+        FingerBoard(Mast,209,-1.,Coral);
+    }
+    // A sliding door hangs from two wheels on its rail, and has a pull on the edge that opens.
+    void DoorGear(int Id,const FFace& F,double Leaf,double S)
+    {
+        for(double E:{-1.,1.})
+        {
+            const V Wheel(10.,Leaf+62.*E,308.6);
+            Spun(Id,F.At(Wheel),F.Turn*Outward(),{{0.,-3.4,Shade(Iron,.7)},{8.2,-3.4,Iron},{6.6,0.,Shade(Iron,.7)},{8.2,3.4,Iron},{0.,3.4,Shade(Iron,1.1)}},12);
+            Eased(Id,F.At(V(16.4,Leaf+62.*E,280.)),V(1.4,4.2,33.),Iron,F.Turn,1.);
+            for(double Z:{256.,268.})Stud(Id,F.At(V(17.8,Leaf+62.*E,Z)),F.Turn*Outward(),2.3,Gilt,8);
+        }
+        const double Y=Leaf-87.*S;
+        const V Pull[]={F.At(V(14.,Y,104.)),F.At(V(19.,Y,108.)),F.At(V(20.4,Y,122.)),F.At(V(19.,Y,136.)),F.At(V(14.,Y,140.))};
+        Strand(Id,Pull,1.7,Iron,6,true);
+    }
+    // Pegs on the wall across from the table, for what comes off the next cart. Angle is that of F.
+    void PegRail(int Id,const FFace& F,double Angle)
+    {
+        const FQuat Peg=F.Turn*FQuat(V::RightVector,-.16)*Outward();
+        for(double Y:{-112.,-74.,74.,112.})
+            Spun(Id,F.At(V(3.6,Y,205.)),Peg,{{1.9,0.,Shade(Wicker,.8)},{1.7,11.,Wicker},{2.9,12.6,Wicker},{2.6,15.4,Shade(Wicker,1.1)},{0.,16.6,Wicker}},8);
+        for(double E:{-1.,1.})Eased(Id,F.At(V(2.,93.*E,205.)),V(2.4,37.,5.),Cedar,F.Turn,1.4);
+        HungBag(Id,F.At(V(13.8,-112.,206.)),9.,V(29.,15.,12.5),Linen,Coral,Angle);
+        HungBag(Id,F.At(V(13.8,-74.,206.)),13.,V(25.,14.,12.),Parcel,Azure,Angle);
+        Hank(Id,F,V(11.,74.,206.),14.,58.,Rope);
+    }
+    // A board on the mast with its end cut to a point, for people who have only just landed. Toward
+    // is the side it points to. It hangs over their heads from a strap round the wood.
+    void FingerBoard(int Id,double Z,double Toward,const Paint& Tone)
+    {
+        if(!Ornate)return;
+        const FFace F(V(HubX+38.4,Toward*17.,Z),0.);
+        Collar(Id,Z,36.8,5.,Iron);
+        Eased(Id,F.Base,V(1.9,35.,10.),Tone,FQuat::Identity,1.4);
+        Eased(Id,F.At(V(0,Toward*35.,0)),V(1.6,7.07,7.07),Tone,FQuat(V::ForwardVector,.25*Pi),1.);
+        for(double E:{-1.,1.})Card(Id,F,V(2.2,-Toward*1.5,7.4*E),31.,.8,Linen);
+        Card(Id,F,V(2.2,-Toward*8.,0),7.6,4.8,Paper);
+        for(double E:{-1.,1.})Card(Id,F,V(2.5,3.8*E-Toward*8.,2.),4.5,.55,Navy,.63*E);
+        for(double Y:{8.,15.,22.})Card(Id,F,V(2.2,Toward*Y,0),2.,3.6,Linen);
+        Stud(Id,F.At(V(1.9,-Toward*28.,0)),Outward(),2.4,Gilt,8);
     }
     // All that goes round the mast has as many corners as the mast, and each of them stands on one
     // of the wood. So everything meets it in a level line. What ends inside the wood is a coarse
@@ -874,6 +1053,9 @@ struct FHangar
             Trim(LoftRear[K],V(BackX-5.,0,LoftZ-SlabZ-4.),V(BackX,Skin,LoftZ+.4),Navy);
             Trim(LoftFront[K],V(-295,S*WallY,LoftZ-SlabZ-4.),V(BrowX+4.,Skin,LoftZ+.4),Navy);
             Trim(LoftFront[K],V(BrowX,0,LoftZ-SlabZ-4.),V(BrowX+4.,Skin,LoftZ+.4),Navy);
+            // It is bolted through in front, except where the chute covers it.
+            for(int J=0;J<9;++J)
+                if(!K || J<4 || J>6)Stud(LoftFront[K],V(BrowX+4.,S*(29.+58.*J),LoftZ-13.),Outward(),3.8,Gilt,9);
 
             const FFace Lane(V(-670,S*WallY,0),S*Pi*.5),Yard(V(-155,S*WallY,0),S*Pi*.5);
             Casement(UpFlankRear[K],Lane,0,100);
@@ -957,7 +1139,21 @@ struct FHangar
             Strand(Chute,Axle-V(0,60,0),Axle+V(0,60,0),4.2,Gilt,10);
         }
         for(double Far:{70.,104.})Kit.Box(Chute,Foot-Along*Far,V(9,61.5,.9),Linen,Slide);
-        for(double E:{-1.,1.})Kit.Box(Chute,Heart+V(0,67.*E,0)+Rise*29.,V(Half+2.,7,2.5),Linen,Slide);
+        for(double E:{-1.,1.})
+        {
+            Kit.Box(Chute,Heart+V(0,67.*E,0)+Rise*29.,V(Half+2.,7,2.5),Linen,Slide);
+            // Bolts through the sides, into the bearers below.
+            for(int J=0;J<6;++J)
+                Stud(Chute,Heart+V(0,72.*E,0)+Along*(Half*(J-2.5)*.36)+Rise*8.,FQuat(V::ForwardVector,-.5*Pi*E),4.,Gilt,9);
+        }
+        Trim(Chute,V(166,Lane-50.,52),V(175,Lane+50.,64),Cedar);
+        Strand(Chute,V(171,Lane-49.,66),V(171,Lane+49.,150),1.6,Iron,6,true);
+        // Nobody can stand below the low end of the slide, so parcels wait there for the cart.
+        Packet(Chute,FFace(V(236,318,1),-.6),V(20,24,17),Saffron,Navy,1);
+        Packet(Chute,FFace(V(196,362,1),-.35),V(22,26,26),Parcel,Coral,2);
+        Packet(Chute,FFace(V(194,356,53),-.62),V(14,18,10),Linen,Azure,3);
+        // The dial in the middle of the gallery reads the same wind as the socks outside.
+        WindDial(Middle,FFace(V(30,0,LoftZ+50.),0.),40.);
     }
 
     // Mail comes up a one in two ramp on either side. The boards along the front of each
@@ -1231,6 +1427,65 @@ struct FHangar
             return Shade(Tone,.89+.092*sin(Pi*T)+.06*Full+.02*Crease-FMath::Square(1.-Full)*(.19-.09*cos(32.*Pi*T)));
         },true);
     }
+    // Where the cloth really is, which is flat between two of the cuts along it. Whatever is sewn on
+    // follows this, so it neither sinks in nor stands off. Proud is positive on top.
+    static V Taut(int Bay,double T,double W,double Proud)
+    {
+        const double Low=FMath::FloorToDouble(96.*T+1.e-6)/96.;
+        auto On=[&](double Cut){return Arch(FMath::Lerp(Bays[Bay],Bays[Bay+1],W),Cut,CanvasRise(Bay,Cut,W)+Proud);};
+        return FMath::Lerp(On(Low),On(Low+1./96.),96.*(T-Low));
+    }
+    // One long stitch of waxed thread between two places on the cloth. X is along the arch, Y across
+    // the bay, and Z how proud it is. It faces up on top of the cloth, and down underneath.
+    void Stitch(Reef::FReefMesh& Mesh,int Bay,V From,V To,double Half,const Paint& Tone)
+    {
+        const V A=Taut(Bay,From.X,From.Y,From.Z),B=Taut(Bay,To.X,To.Y,To.Z);
+        const double Mid=.5*Pi*(From.X+To.X);
+        const V Out(0.,-cos(Mid),sin(Mid)),Aside=((B-A)^Out).GetSafeNormal()*(From.Z>0.?-Half:Half);
+        Mesh.Quad(Kit.At(A-Aside),Kit.At(B-Aside),Kit.At(B+Aside),Kit.At(A+Aside),Tone);
+    }
+    // Every stripe is a separate length of cloth. The thread of a seam shows on both faces, and brass
+    // eyelets underneath take the lashings on either side of a rib.
+    void SeamRigging(int Id,int Bay,double T0,double T1)
+    {
+        auto& Mesh=Kit.Art(Id);
+        for(int K=FMath::CeilToInt32(96.*T0-.01);K+1<96.*T1+.01;++K)for(double W:{.2,.8})
+        {
+            Stitch(Mesh,Bay,V((K+.2)/96.,W,-1.1),V((K+.8)/96.,W,-1.1),1.2,Thread);
+            // The boards at the foot cover the outside there.
+            if(K>3 && K<92)Stitch(Mesh,Bay,V((K+.2)/96.,W,1.1),V((K+.8)/96.,W,1.1),1.2,Thread);
+        }
+        for(int K=1;K<15;++K)for(double E:{-1.,1.})
+        {
+            // They sit where Hall brings the lashings through, a little further along on one side.
+            const double T=(K+.5)/16.+E*(K%2?.0055:-.0055);
+            if(T<T0+.004 || T>T1-.004)continue;
+            const V In(0.,cos(Pi*T),-sin(Pi*T));
+            Spun(Id,Taut(Bay,T,E>0.?.07:.93,-.5),FQuat::FindBetweenNormals(V::UpVector,In),{{4.2,-.6,Shade(Gilt,.66)},{3.7,1.1,Gilt},
+                {2.,1.1,Shade(Gilt,1.1)},{2.,1.1,Shade(Plum,.4)},{0.,.8,Shade(Plum,.4)}},7);
+        }
+    }
+    // A mend in the roof. It has the cuts of the cloth that it lies on, and is whipped down all round.
+    void Mend(int Id,int Bay,double T0,double T1,double W0,double W1,const Paint& Tone)
+    {
+        auto& Mesh=Kit.Art(Id);
+        const FCuts Us=Laced(T0,T1);
+        Drape(Mesh,Us,Even(5),[&](double U,double W)
+        {
+            return Taut(Bay,FMath::Lerp(T0,T1,U),FMath::Lerp(W0,W1,W),1.5);
+        },[&](int J,int K){return Shade(Tone,(K==0 || K==5?.84:1.02)*(J==0 || J==Us.Num()-1?.86:1.));},true);
+        for(int K=0;K<6;++K)
+        {
+            const double T=FMath::Lerp(T0,T1,(K+.5)/6.),W=FMath::Lerp(W0,W1,(K+.5)/6.);
+            for(double E:{0.,1.})
+            {
+                // Each goes down into the cloth outside the edge, and comes up through the patch.
+                const double Edge=FMath::Lerp(W0,W1,E),Brink=FMath::Lerp(T0,T1,E),Near=E>0.?2.3:.7,Off=E>0.?.7:2.3;
+                Stitch(Mesh,Bay,V(T,Edge-.014,Near),V(T+.0011,Edge+.014,Off),.8,Thread);
+                Stitch(Mesh,Bay,V(Brink-.0019,W,Near),V(Brink+.0019,W+.005,Off),.8,Thread);
+            }
+        }
+    }
     // Four bent ribs and the canvas between them. The middle bay is rolled up on both
     // sides, which leaves a way in 250 cm wide halfway along each flank.
     void Hall()
@@ -1255,6 +1510,7 @@ struct FHangar
             for(int J=0;J<3;++J)
                 Mass(Screen,V(16,S*(WallY+36.*J),-30),V(34,S*(WallY+36.*(J+1)),Tops[J]),J%2?Linen:Azure);
             Trim(Screen,V(13,S*WallY,-2),V(37,S*(WallY+109.),14),Plum);
+            ScreenGear(Screen,S);
         }
         for(int J=0;J<3;++J)for(int I=0;I<4;++I)
         {
@@ -1273,9 +1529,18 @@ struct FHangar
             if(!Ornate)continue;
 
             Canvas(Id,J,T0,T1);
+            SeamRigging(Id,J,T0,T1);
             if(Open)
             {
                 Furl(Id,Hem-V(Half-15.,0,0),Hem+V(Half-15.,0,0),17,Linen,20);
+                // A cord hangs from either tie to let the blind down with. Their ends stay well over
+                // the head of anyone who comes in below.
+                for(double E:{-1.,1.})
+                {
+                    const V Low=Hem+V(E*72.,0,E>0.?-126.:-102.);
+                    Strand(Id,Hem+V(E*72.,0,-14.),Low,1.2,Rope,5,true);
+                    Spun(Id,Low,FQuat::Identity,{{0.,-10.,Shade(Coral,.8)},{2.9,-7.6,Coral},{3.7,-1.,Shade(Coral,1.1)},{2.,5.6,Coral},{0.,7.6,Coral}},8);
+                }
                 continue;
             }
             // Boards keep feet and weather off the bottom of the cloth. They turn in to it at
@@ -1302,6 +1567,7 @@ struct FHangar
                 const double Set=Inner?15.:14.;
                 Kit.Rod(Id,Arch(Bays[J]+Set,I==1?T:1.-T,9.),Arch(Bays[J+1]-Set,I==1?T:1.-T,9.),Inner?3.5:5.,Cedar,10);
             }
+            Stowage(Id,J,I);
         }
 
         // The mark over the mouth is carved, and stands on the front rib.
@@ -1342,7 +1608,16 @@ struct FHangar
                 const V Tie[]={Arch(X-13.,T-D,15.),Arch(X-6.,T-D*.5,26.),Arch(X,T,31.),
                     Arch(X+6.,T+D*.5,26.),Arch(X+13.,T+D,15.)};
                 Strand(Bow[J],Tie,1.8,Rush,6,true);
+                // Underneath, it comes in through an eyelet on one side of the rib, goes round that,
+                // and out through one on the other. This is the half that people see from the floor.
+                // Beside a blind that is rolled up there is no cloth, and it closes on the rib itself.
+                const bool Bare=FMath::Min(T,1.-T)<.2;
+                const V Enter=J==2 && Bare?Arch(X-13.,T-D,16.4):Arch(X-19.,T-D,20.6),Leave=J==1 && Bare?Arch(X+13.,T+D,16.4):Arch(X+19.,T+D,20.6);
+                const V Lash[]={Enter,Arch(X-16.,T-D,8.),Arch(X-16.,T-D*.9,-14.6),Arch(X-11.6,T-D*.7,-19.4),
+                    Arch(X+11.6,T+D*.7,-19.4),Arch(X+16.,T+D*.9,-14.6),Arch(X+16.,T+D,8.),Leave};
+                Strand(Bow[J],Lash,1.9,Rope,5,true,.08);
             }
+            RibIron(J);
             for(double S:{-1.,1.})
             {
                 const V At(X,S*SpanY,0);
@@ -1351,6 +1626,9 @@ struct FHangar
                 Eased(Bow[J],At+Lift(40.),V(16.,19.,7.5),Plum,FQuat::Identity);
                 Stud(Bow[J],At+V(20.,0,14.),Outward(),5.8,Gilt,10);
                 Stud(Bow[J],At+V(0.,-S*28.,14.),FQuat(V::ForwardVector,S*Pi*.5),5.8,Gilt,10);
+                // The three ribs that stand in the wind are stayed to the turf. Either way in between
+                // two of them keeps its whole width.
+                if(J>0)Guy(Bow[J],Arch(X,S<0.?.105:.895,27.),V(X+(J==1?-14.:J==2?12.:28.),S*(806.+5.*J),0));
             }
             // Brass straps round the join between the knee and the crown.
             for(double T:{.145,.855})
@@ -1364,6 +1642,69 @@ struct FHangar
         }
         for(int J:{1,2})Lamp(Bow[J],Arch(Bays[J],.5,-16.),54,29,20);
         MouthTrim();
+    }
+    // What hangs from the rails under the roof, and the mends on top of it. Bay counts from the house,
+    // and Length up from the -Y foot. A rail belongs to the same cloth, so nothing is left hanging.
+    // It is drawn up close to the rails, clear of the aisle and of the view out from the gallery.
+    void Stowage(int Id,int Bay,int Length)
+    {
+        auto Strop=[&](double X)
+        {
+            const V Rail=Arch(X,.25*(Length==1?1.:3.),9.);
+            Kit.Art(Id).Hoop(Kit.At(Rail),6.7,1.8,Rope,10,5,Kit.Turn(FQuat(V::RightVector,.5*Pi)));
+            return Rail-Lift(7.);
+        };
+        if(Length==1)
+        {
+            if(Bay==0)
+            {
+                Mend(Id,0,27.5/96.,30.5/96.,.46,.67,Parcel);
+                Hank(Id,FFace(Strop(136.),0.),V(-2.,0,1.),17.,74.,Rope);
+                Hank(Id,FFace(Strop(188.),.12),V(-2.,0,1.),14.,58.,Shade(Coral,.94));
+            }
+            if(Bay==2)
+            {
+                Mend(Id,2,33.5/96.,36.5/96.,.4,.6,Saffron);
+                HungBag(Id,Strop(734.),20.,V(38.,18.,16.),Linen,Coral,.18);
+                HungBag(Id,Strop(662.),36.,V(31.,15.,14.),Parcel,Azure,-.16);
+            }
+        }
+        else if(Length==2)
+        {
+            if(Bay==0)HungBag(Id,Strop(146.),24.,V(35.,17.,15.),Linen,Azure,.1);
+            if(Bay==1)Mend(Id,1,62.5/96.,64.5/96.,.33,.49,Mix(Coral,Linen,.3));
+            if(Bay==2)Hoist(Id,Arch(772.,.75,9.));
+        }
+    }
+    // Bolts go right through the laminations of a rib, and brass sockets take the ends of the rails.
+    // The mouth has studs of its own, and nobody sees the side that is against the house.
+    void RibIron(int Rib)
+    {
+        for(double E:{-1.,1.})
+        {
+            if(E<0.?Rib==0:Rib==3)continue;
+            const double X=Bays[Rib]+14.*E;
+            const FQuat Look(V::RightVector,.5*Pi*E);
+            for(int K=1;K<12;++K)
+            {
+                if(K%3)Stud(Bow[Rib],Arch(X,K/12.),Look,5.4,Gilt,8);
+                else Spun(Bow[Rib],Arch(X,K/12.,9.),Look,{{10.6,-.5,Shade(Gilt,.62)},{10.2,1.8,Gilt},{7.2,2.8,Shade(Gilt,1.1)},{6.6,8.,Gilt},{4.4,8.6,Shade(Gilt,.7)}},9);
+            }
+        }
+    }
+    // The boards in the corners beside the house. Today's route is up on one of them, and spare rope
+    // hangs on the other by the slide.
+    void ScreenGear(int Id,double S)
+    {
+        if(!Ornate)return;
+        if(S<0.)
+        {
+            RouteBoard(Id,FFace(V(34,-560,142),0.),33.,40.);
+            return;
+        }
+        const FFace F(V(34,0,0),0.);
+        Belay(Id,F,539.,298.,Rope);
+        Belay(Id,F,574.,262.,Shade(Coral,.94));
     }
     // A rope that follows the arch at X. It ends in a shoe or on the ground.
     void Hawser(int Id,double X,double T0,double T1,double Proud,double R)
@@ -1398,6 +1739,17 @@ struct FHangar
         const FFace Front(V(Bays[3]+14.,0,0),0.);
         for(int J=1;J<12;++J)Stud(Id,Front.At(Arch(0.,J/12.)),Outward(),8.5,Gilt,16);
         for(double T:{.24,.76})Lamp(Id,Arch(Bays[3],T,-15.),42,20,20);
+        // Festival pennons climb the rib on either side of the mark, and leave the walk along the
+        // crest free. They stand more upright than the rib does. Those on the +Y side, where the wind
+        // comes from, keep nearer the top, so that their cloth clears the shoulder of the roof.
+        static constexpr double Staffs[]={.18,.265,.35,.65,.71,.77};
+        const Paint* Colours[][2]={{&Coral,&Linen},{&Linen,&Azure},{&Saffron,&Coral},{&Saffron,&Azure},{&Coral,&Saffron},{&Linen,&Coral}};
+        for(int J=0;J<6;++J)
+        {
+            const double T=Staffs[J];
+            const V Rise=(V(0.,-cos(Pi*T),sin(Pi*T))+Lift(1.1)).GetSafeNormal();
+            Pennon(Id,Arch(907.,T,23.),Rise,J==2 || J==3?131.:124.,*Colours[J][0],*Colours[J][1]);
+        }
 
         // A rolled hem caught up in points, with a little gold braid sewn
         // along it. The loose scallops cup forward and ripple at the edge.
@@ -1446,13 +1798,50 @@ struct FHangar
         for(int K:{0,1})
         {
             const double S=Way(K);
-            Board(V(BackX+2.,S*Edge,DeckZ),V(HubX-1.,S*Edge,DeckZ),V::RightVector,DeckRear[K]);
-            Board(V(HubX+1.,S*Edge,DeckZ),V(BrowX-2.,S*Edge,DeckZ),V::RightVector,DeckFront[K]);
+            const int Aft=Board(V(BackX+2.,S*Edge,DeckZ),V(HubX-1.,S*Edge,DeckZ),V::RightVector,DeckRear[K]);
+            const int Fore=Board(V(HubX+1.,S*Edge,DeckZ),V(BrowX-2.,S*Edge,DeckZ),V::RightVector,DeckFront[K]);
             Board(V(Prow,S*104,DeckZ),V(Prow,S*(Edge-9.),DeckZ),V::ForwardVector,DeckFront[K]);
+            // Spare lines are belayed along the inside, between one lozenge and the next. The face
+            // starts level with the mast, and runs forward on one side and aft on the other.
+            const FFace Inside(V(HubX,S*(Edge-7.),DeckZ),-S*Pi*.5);
+            Belay(Aft,Inside,S*-336.,80.,K?Rope:Shade(Coral,.94));
+            if(!K)Belay(Aft,Inside,S*-113.,80.,Rope);
+            Belay(Fore,Inside,S*113.,80.,Rope);
+            if(K)Belay(Fore,Inside,S*224.5,80.,Shade(Coral,.94));
         }
         Board(V(Stern,-(Edge-9.),DeckZ),V(Stern,-1,DeckZ),V::ForwardVector,DeckRear[0]);
         const int Id=Board(V(Stern,1,DeckZ),V(Stern,150,DeckZ),V::ForwardVector,DeckRear[1]);
         Fence(Id,V(Stern,370,DeckZ),V(Stern,Edge-9.,DeckZ),V::ForwardVector,100,Azure,true);
+    }
+    // A cleat on a wall or under the cap of a bulwark, and the hank that hangs from it.
+    void Belay(int Id,const FFace& F,double Y,double Z,const Paint& Tone)
+    {
+        Cleat(Id,F,V(0,Y,Z),9.,0.);
+        Hank(Id,F,V(5.,Y,Z+3.),12.,52.,Tone);
+    }
+    // What holds a rib of the frame while there is any wind: a stay to a ring in the corner of the
+    // deck, set up hard with a bottle screw, and the uphaul of the crown belayed on its inside. A is
+    // the bearing of the rib. All of it stands on the quarter of the deck that carries the rib.
+    void Mooring(int Id,double A)
+    {
+        const V Bolt(HubX+(cos(A)>0.?412.:-412.),sin(A)>0.?482.:-482.,DeckZ),Ray=Compass(A);
+        // The stay starts under the brass boss on the outside of the clamp.
+        const V Eye=Cage(A,.13)+Ray*22.,Shackle=Bolt+Lift(7.),Taper=(Eye-Shackle).GetSafeNormal();
+        const FQuat Lie=FQuat::FindBetweenNormals(V::UpVector,Taper);
+        Eased(Id,Bolt+Lift(1.8),V(10.,10.,2.),Navy,FQuat::Identity,1.4);
+        for(double E:{-1.,1.})Stud(Id,Bolt+V(6.6*E,-6.6*E,3.7),FQuat::Identity,2.,Gilt,8);
+        Kit.Art(Id).Hoop(Kit.At(Shackle),4.6,1.5,Gilt,10,5,Kit.Turn(FQuat(V::UpVector,A)*FQuat(V::ForwardVector,.5*Pi)));
+        const V Screw=Shackle+Taper*38.;
+        Strand(Id,Shackle+Taper*3.,Screw,1.4,Iron,6,true);
+        Spun(Id,Screw,Lie,{{1.6,-13.,Shade(Gilt,.7)},{3.8,-10.,Gilt},{3.8,-10.,Shade(Gilt,.9)},{3.2,0.,Gilt},{3.8,10.,Shade(Gilt,.9)},{3.8,10.,Gilt},{1.6,13.,Shade(Gilt,1.1)}},8);
+        Strand(Id,Screw+Taper*12.,Eye,1.9,Rope,6,true);
+
+        const FFace Inner(Cage(A,.055)-Ray*18.4,A+Pi);
+        Cleat(Id,Inner,V::ZeroVector,10.,0.);
+        Hank(Id,Inner,V(5.,0,3.),13.,56.,Rope);
+        V Uphaul[12];
+        for(int J=0;J<12;++J)Uphaul[J]=Cage(A,FMath::Lerp(.057,.61,J/11.))-Ray*19.6;
+        Strand(Id,Uphaul,1.4,Rope,5,true);
     }
 
     // Radius of the envelope at a height. A teardrop below its waist, half an egg above.
@@ -1556,6 +1945,7 @@ struct FHangar
             Kit.Art(Id).Hoop(Kit.At(V(HubX,0,1812)),591,9,Cedar,24,8,Kit.Turn(),A-Pi*.25,A+Pi*.25);
             for(double E:{-1.,1.})
                 Kit.Art(Id).Hoop(Kit.At(V(HubX,0,1812)),591,11.,Rope,3,8,Kit.Turn(),A+.042*E-.015,A+.042*E+.015);
+            Mooring(Id,A);
         }
 
         const int Crown=Kit.Panel(Part::Timber,240);
@@ -2039,6 +2429,23 @@ struct FHangar
             const double Wide=.46*Half.Y;
             Letter(Id,FFace(F.At(V(E*(Half.X+.4),0,Half.Z)),E>0.?Turn:Turn+Pi),Wide,.64*Wide);
         }
+        // It has been about: brass on every corner, and a rope handle on either side.
+        const double Cap=FMath::Min(5.2,.2*Half.Z),Lid=1.62*Half.Z;
+        for(double A:{-1.,1.})for(double B:{-1.,1.})for(double D:{-1.,1.})
+            Eased(Id,F.At(V(A*(Half.X-Cap+.9),B*(Half.Y-Cap+.9),Half.Z+D*(Half.Z-Cap+.9))),V(Cap),Gilt,F.Turn,1.6);
+        for(double B:{-1.,1.})
+        {
+            const double Grip=.28*Half.X,Side=B*Half.Y;
+            const V Loop[]={F.At(V(-Grip,Side,1.36*Half.Z)),F.At(V(-.86*Grip,Side+3.4*B,1.28*Half.Z)),F.At(V(0,Side+4.4*B,1.28*Half.Z-4.4)),
+                F.At(V(.86*Grip,Side+3.4*B,1.28*Half.Z)),F.At(V(Grip,Side,1.36*Half.Z))};
+            Strand(Id,Loop,1.4,Rope,6,true,.1);
+            for(double E:{-1.,1.})Stud(Id,F.At(V(Grip*E,Side,1.36*Half.Z)),F.Turn*FQuat(V::ForwardVector,-.5*Pi*B),2.7,Gilt,7);
+        }
+        // The lid is sealed in front. The rest was added at one counter or another on the way.
+        Trim(Id,F,V(-Half.X-.4,-Half.Y-.4,Lid),V(Half.X+.4,Half.Y+.4,Lid+1.2),Shade(Tone,.46));
+        SealingWax(Id,F.At(V(Half.X+.6,0,Lid+.6)),F.Turn*Outward(),FMath::Min(4.4,.12*Half.Y));
+        Stamp(Id,F,V(Half.X+.4,-.74*Half.Y,1.24*Half.Z),1.2+.085*Half.Y,Azure);
+        Label(Id,F,V(Half.X+1.2,.72*Half.Y,1.56*Half.Z),FMath::Min(17.,.58*Half.Z),.16,Coral);
     }
     // A counter is boarded down to the floor, so what looks like cover is cover.
     void Counter(int Id,V Foot,V Half)
@@ -2079,6 +2486,561 @@ struct FHangar
     void Sack(int Id,V Heart,V Size,double Turn,const Paint& Tone)
     {
         Bag(Id,Heart,FQuat(V::UpVector,Turn),Size,Tone,5,true);
+    }
+
+    // Fittings of the courier station, from here down to the goggles. All of it is trimming. Every
+    // piece is drawn on the panel that carries it, so it goes when that does.
+
+    // A slip of paper or a patch of paint that lies on a face. At is its middle, and Lean turns it
+    // in the plane. It has one side and four corners, so there can be plenty of them.
+    void Card(int Id,const FFace& F,V At,double Half,double Tall,const Paint& Tone,double Lean=0.)
+    {
+        if(!Ornate)return;
+        const V Along=F.Turn.RotateVector(V(0.,cos(Lean),sin(Lean)))*Half,Up=F.Turn.RotateVector(V(0.,-sin(Lean),cos(Lean)))*Tall;
+        const V Mid=F.At(At);
+        Kit.Art(Id).Quad(Kit.At(Mid-Along-Up),Kit.At(Mid+Along-Up),Kit.At(Mid+Along+Up),Kit.At(Mid-Along+Up),Tone);
+    }
+    // A postage stamp: a cream margin, its colour, and a dark hill in front of the sky.
+    void Stamp(int Id,const FFace& F,V At,double Size,const Paint& Tone)
+    {
+        Card(Id,F,At,Size,1.2*Size,Paper);
+        Card(Id,F,At+V(.4,0,0),.78*Size,.96*Size,Tone);
+        Card(Id,F,At+V(.8,0,-.5*Size),.78*Size,.46*Size,Shade(Tone,.5));
+    }
+    // Sealing wax with the print of a ring in it.
+    void SealingWax(int Id,V Seat,FQuat Lie,double R)
+    {
+        Spun(Id,Seat,Lie,{{R,-.1*R,Shade(Coral,.62)},{.95*R,.24*R,Coral},{.66*R,.36*R,Shade(Coral,1.14)},
+            {.54*R,.2*R,Shade(Coral,.76)},{0.,.26*R,Shade(Coral,1.04)}},10);
+    }
+    // A luggage label on a loop of twine. Hook is where the twine is tied, just proud of the face,
+    // and Lean is how far the label has swung from there. Its band tells which road it takes.
+    void Label(int Id,const FFace& F,V Hook,double Long,double Lean,const Paint& Road)
+    {
+        if(!Ornate)return;
+        const V Down(0.,sin(Lean),-cos(Lean)),Over(0.,-cos(Lean),-sin(Lean));
+        const V Eye=Hook+Down*(.35*Long);
+        Strand(Id,F.At(Hook),F.At(Eye),.4,Rope,3,true);
+        Drape(Kit.Art(Id),{0.,.16,.62,.62,.78,.78,1.},{0.,1.},[&](double U,double W)
+        {
+            return F.At(Eye+Down*(Long*(U-.09))+Over*((2.*W-1.)*.27*Long*FMath::Min(1.,.5+3.2*U)));
+        },[&](int J,int){return J==3 || J==4?Road:Shade(Paper,J?1.:.88);});
+        Stud(Id,F.At(Eye+V(.1,0,0)),F.Turn*Outward(),.085*Long,Gilt,6);
+    }
+    // A parcel done up in paper and string, with its label, a stamp, and a bow that somebody took
+    // care over. The base of the face is the middle of its foot. Nothing stops anyone from walking
+    // through it, so it only goes where a wall, a slope or a solid already keeps them off.
+    void Packet(int Id,const FFace& F,V Half,const Paint& Tone,const Paint& Cord,int Mark)
+    {
+        if(!Ornate)return;
+        const Paint* Roads[]={&Azure,&Coral,&Saffron};
+        const double Top=2.*Half.Z,Off=(Mark%3-1)*.2*Half.X;
+        Eased(Id,F.At(Lift(Half.Z)),Half,Tone,F.Turn,1.8);
+        // String both ways, and one turn of it is never quite in the middle.
+        Trim(Id,F,V(Off-1.,-Half.Y-.7,-.4),V(Off+1.,Half.Y+.7,Top+.7),Cord);
+        Trim(Id,F,V(-Half.X-.9,-1.,-.4),V(Half.X+.9,1.,Top+.9),Cord);
+        const V Knot(Off,0.,Top+1.2);
+        for(double E:{-1.,1.})
+        {
+            const V Loop[]={F.At(Knot),F.At(Knot+V(1.6,4.4*E,2.8)),F.At(Knot+V(.4,8.4*E,1.8)),F.At(Knot+V(-2.,5.2*E,.4)),F.At(Knot)};
+            Strand(Id,Loop,.75,Cord,4,true);
+        }
+        Stud(Id,F.At(Knot),F.Turn,1.9,Cord,6);
+        FFace Front=F;
+        Front.Base=F.At(V(Half.X+.3,0,0));
+        const double Size=FMath::Min(3.8,.17*Half.Y+.8);
+        Label(Id,Front,V(1.3,0,.92*Top),FMath::Min(15.,.64*Top),Mark%2?.42:-.34,*Roads[(Mark+1)%3]);
+        Stamp(Id,Front,V(.2,-.66*Half.Y,Top-1.9*Size),Size,*Roads[Mark%3]);
+    }
+    // A rope made up in a hank. Its loops hang down a face from Hook, and the last turns are taken
+    // round the neck to hold them together.
+    void Hank(int Id,const FFace& F,V Hook,double Wide,double Long,const Paint& Tone)
+    {
+        if(!Ornate)return;
+        constexpr int Steps=13;
+        for(int K=0;K<3;++K)
+        {
+            V Path[Steps+1];
+            for(int J=0;J<=Steps;++J)
+            {
+                const double A=2.*Pi*J/Steps,Drop=.5*(1.-cos(A)),Full=.3+.7*FMath::SmoothStep(.12,.62,Drop);
+                Path[J]=F.At(Hook+V(1.7+1.2*K,sin(A)*Full*Wide*(1.-.16*K)+(K-1)*.08*Long*Drop,-Long*(1.-.1*K)*Drop));
+            }
+            Strand(Id,Path,1.55,Shade(Tone,1.04-.07*K),5,true,.12);
+        }
+        Eased(Id,F.At(Hook+V(2.9,0,-.25*Long)),V(3.4,.36*Wide+1.6,2.9),Shade(Tone,.9),F.Turn,1.8);
+    }
+    // A horn cleat on a face, its two arms along Lean. Seat is on the face itself.
+    void Cleat(int Id,const FFace& F,V Seat,double Long,double Lean)
+    {
+        if(!Ornate)return;
+        const FQuat Roll(V::ForwardVector,Lean);
+        const V Arm=(F.Turn*Roll).GetAxisY();
+        Eased(Id,F.At(Seat+V(.8,0,0)),V(1.3,.44*Long,2.8),Navy,F.Turn*Roll,.9);
+        Strand(Id,F.At(Seat),F.At(Seat+V(5.4,0,0)),2.1,Shade(Gilt,.8),6,true);
+        Spun(Id,F.At(Seat+V(5.6,0,0)),FQuat::FindBetweenNormals(V::UpVector,Arm),{{0.,-Long,Gilt},{1.1,-.93*Long,Gilt},{1.7,-.5*Long,Shade(Gilt,.9)},
+            {2.6,-.14*Long,Gilt},{2.6,.14*Long,Gilt},{1.7,.5*Long,Shade(Gilt,.9)},{1.1,.93*Long,Gilt},{0.,Long,Gilt}},7);
+    }
+    // A pulley block, seen along its axle. The cheeks are turned from one wood, and the wheel that
+    // runs between them is brass. An iron strop goes over both, up to whatever carries the block.
+    void Pulley(int Id,const FFace& F,V Axle,double R)
+    {
+        if(!Ornate)return;
+        const FQuat Lie=F.Turn*Outward();
+        for(double E:{-1.,1.})
+        {
+            Spun(Id,F.At(Axle+V(.46*R*E,0,0)),Lie,{{0.,-.15*R,Shade(Cedar,.8)},{.9*R,-.15*R,Cedar},{1.04*R,0.,Shade(Cedar,.88)},
+                {.9*R,.15*R,Cedar},{0.,.15*R,Shade(Cedar,1.1)}},14);
+            Eased(Id,F.At(Axle+V(.65*R*E,0,.32*R)),V(.07*R,.17*R,.98*R),Iron,F.Turn,.6);
+            Stud(Id,F.At(Axle+V(.7*R*E,0,0)),F.Turn*FQuat(V::RightVector,.5*Pi*E),.24*R,Gilt,8);
+        }
+        Spun(Id,F.At(Axle),Lie,{{.97*R,-.28*R,Shade(Gilt,.8)},{.76*R,0.,Shade(Gilt,.66)},{.97*R,.28*R,Gilt}},14);
+        Eased(Id,F.At(Axle+V(0,0,1.3*R)),V(.74*R,.21*R,.13*R),Iron,F.Turn,.8);
+    }
+    // Rope wound on a square post where the carts come past, so that a hub only scuffs the rope. Foot
+    // is on the axis of the post, and Half is half its width either way.
+    void Fender(int Id,V Foot,V Half,int Turns)
+    {
+        if(!Ornate)return;
+        constexpr double Round=3.1,Cut=5.;
+        const double A=Half.X+2.5,B=Half.Y+2.5;
+        TArray<V,TInlineAllocator<49>> Path;
+        for(int J=0;J<=8*Turns;++J)
+        {
+            // It turns every corner in two steps, and climbs by its own width on each round.
+            const int K=J%8;
+            const double X=K==0 || K==7?-A:K==1 || K==6?Cut-A:K==2 || K==5?A-Cut:A;
+            const double Y=K==1 || K==2?-B:K==0 || K==3?Cut-B:K==4 || K==7?B-Cut:B;
+            Path.Add(Foot+V(X,Y,Round*(1.+.25*J)));
+        }
+        Strand(Id,Path,Round,Rope,6,true,.1);
+    }
+    // A guy from the rope over a rib to a stake in the turf. The line comes back up through a wooden
+    // slide, which takes in its slack. A rag is tied to it, so that nobody trips in the dark.
+    void Guy(int Id,V High,V Foot)
+    {
+        if(!Ornate)return;
+        const V Away=V(Foot.X-High.X,Foot.Y-High.Y,0.).GetSafeNormal(),Side(-Away.Y,Away.X,0.);
+        const V Lean=(V::UpVector+Away*.4).GetSafeNormal(),Eye=Foot+Lean*14.;
+        auto Line=[&](double T){return FMath::Lerp(High,Eye,T)-Lift(8.*sin(Pi*T));};
+        V Path[7];
+        for(int J=0;J<7;++J)Path[J]=Line(J/6.);
+        Strand(Id,Path,1.8,Rope,6,true,.1);
+        const V Slide=Line(.62),Pull=(High-Eye).GetSafeNormal();
+        const V Back[]={Slide+Side*3.4,Line(.8)+Side*4.6,Eye+Side*4.8};
+        Strand(Id,Back,1.3,Shade(Rope,.9),5,true);
+        Eased(Id,Slide+Side*1.7,V(2.2,4.8,8.),Cedar,FRotationMatrix::MakeFromZY(Pull,Side).ToQuat(),1.6);
+        // The stake leans away from the pull. Its head has been painted, and hit often.
+        const FQuat Lie=FQuat::FindBetweenNormals(V::UpVector,Lean);
+        Spun(Id,Foot,Lie,{{3.,-8.,Shade(Cedar,.6)},{4.2,6.,Cedar},{4.2,20.,Shade(Cedar,1.06)},{6.2,21.,Shade(Coral,.7)},{6.6,26.,Coral},
+            {4.6,29.,Shade(Coral,1.1)},{0.,29.8,Shade(Wicker,1.1)}},9);
+        Kit.Art(Id).Hoop(Kit.At(Eye),5.4,1.8,Rope,9,5,Kit.Turn(Lie));
+        const V Knot=Line(.36);
+        Drape(Kit.Art(Id),{0.,.5,1.},{0.,.5,1.},[&](double U,double W)
+        {
+            return Knot+Breeze*(21.*U*(1.-.3*W))-Lift(7.*W+5.*U*U+2.*sin(5.*U+2.*W));
+        },[](int J,int K){return Shade(Coral,.8+.12*J+.08*K);});
+    }
+    // A festival pennon on a staff, its foot in a brass socket. Rise is the way the staff points. The
+    // cloth is in the same batch as the scallops of the mouth, and moves the way they do.
+    void Pennon(int Id,V Foot,V Rise,double Tall,const Paint& Field,const Paint& Fly)
+    {
+        if(!Ornate)return;
+        const FQuat Lie=FQuat::FindBetweenNormals(V::UpVector,Rise);
+        const V Drift(-Breeze.Y,Breeze.X,0.),Head=Foot+Rise*(Tall-5.);
+        Strand(Id,Foot,Foot+Rise*Tall,2.3,Cedar,7,true);
+        Spun(Id,Foot,Lie,{{6.6,-4.,Shade(Gilt,.66)},{6.8,3.,Gilt},{4.4,6.5,Shade(Gilt,1.1)},{4.6,13.,Gilt},{2.2,15.,Shade(Gilt,.8)}},9);
+        Spun(Id,Foot+Rise*Tall,Lie,{{2.2,-2.,Shade(Gilt,.7)},{4.9,2.,Gilt},{4.6,6.,Shade(Gilt,1.1)},{0.,11.,Gilt}},8);
+        const double Hoist=.34*Tall,Long=.6*Tall,Beat=.02*Foot.Y;
+        const FCuts Us={0.,.17,.36,.58,.58,.8,1.},Ws={0.,.25,.5,.75,1.};
+        auto& Cloth=Kit.Ribbon(Id);
+        const int First=Cloth.P.Num();
+        Drape(Cloth,Us,Ws,[&](double U,double W)
+        {
+            // It is cut in a swallowtail, and it narrows and sinks a little on the way there.
+            const double Far=Long*U*(1.-.26*U*(1.-FMath::Abs(2.*W-1.)));
+            return Head-Rise*(Hoist*(W+.4*U*(.5-W)))+Breeze*Far-Lift(.14*Long*U*U)+Drift*(4.6*U*sin(5.2*U+1.5*W+Beat));
+        },[&](int J,int K){return Shade(J>3?Fly:Field,.9+.05*(J%3)+.08*sin(Pi*Ws[K]));});
+        Loosen(Cloth,First,Us,Ws.Num(),0.,.4);
+    }
+    // A mail bag hung up by its neck, with a band sewn round it and its label on. Hook is where the
+    // line is made fast. Size is that of a Bag, so X is half its height.
+    void HungBag(int Id,V Hook,double Drop,V Size,const Paint& Tone,const Paint& Band,double Turn)
+    {
+        if(!Ornate)return;
+        const V Neck=Hook-Lift(Drop),Heart=Neck-Lift(.9*Size.X);
+        const FFace F(Heart,Turn);
+        const FQuat Lie=F.Turn*FQuat(V::RightVector,-.5*Pi);
+        constexpr int Folds=6;
+        Strand(Id,Hook,Neck,1.5,Rope,5,true);
+        Bag(Id,Heart,Lie,Size,Tone,Folds,false);
+        // It has the corners of the bag, a finger's breadth further out.
+        Drape(Kit.Art(Id),{0.,.12,.5,.88,1.},Even(3*Folds),[&](double U,double W)
+        {
+            const double Up=-.34+.36*U,Belly=1.-(Up<-.08?.24:.2)*FMath::Abs(Up+.08);
+            const double Wide=Belly+.01+.022*FMath::Min(1.,8.*FMath::Min(U,1.-U));
+            return Heart+Lie.RotateVector(V(Up,Wide*cos(2.*Pi*W),Wide*sin(2.*Pi*W))*Size);
+        },[&](int J,int){return Shade(Band,J==2?1.08:.86);});
+        const V Tie(1.03*Size.Z,1.5,.74*Size.X);
+        Strand(Id,Neck,F.At(Tie),.5,Rope,3,true);
+        Label(Id,F,Tie,.46*Size.X,.16,Band);
+    }
+    // The packers' hoist. A block hangs from the rail that carries the canvas, high over the counter.
+    // One part of the fall has a sealed parcel in the sling. The other is made up in a hank.
+    void Hoist(int Id,V Rail)
+    {
+        if(!Ornate)return;
+        constexpr double Wheel=12.5;
+        const FFace F(Rail-Lift(33.),0.);
+        for(double E:{-1.,1.})Kit.Art(Id).Hoop(Kit.At(Rail+V(4.2*E,0,0)),6.8,1.9,Rope,10,5,Kit.Turn(FQuat(V::RightVector,.5*Pi)));
+        Strand(Id,Rail-Lift(6.),F.At(Lift(1.36*Wheel)),2.6,Iron,6,true);
+        Pulley(Id,F,V::ZeroVector,Wheel);
+        constexpr double Groove=.84*Wheel;
+        const V Hook=F.At(V(0,-Groove,-46.)),Tail=F.At(V(0,Groove,-22.));
+        const V Fall[]={Hook,F.At(V(0,-Groove,0)),F.At(V(0,-.6*Groove,.62*Wheel)),F.At(V(0,0,.86*Wheel)),
+            F.At(V(0,.6*Groove,.62*Wheel)),F.At(V(0,Groove,0)),Tail};
+        Strand(Id,Fall,1.7,Rope,6,true);
+        Hank(Id,FFace(Tail,0.),V(-3.,0,4.),12.,40.,Rope);
+        // An iron hook, and four legs down to the string round the parcel.
+        const V Crook[]={Hook+Lift(4.),Hook+V(0,2.4,-2.),Hook+V(0,3.8,-6.4),Hook+V(0,.6,-9.6),Hook+V(0,-3.4,-7.)};
+        Strand(Id,Crook,1.3,Iron,6);
+        const V Half(23.,18.,15.);
+        const FFace Load(Hook-Lift(27.+2.*Half.Z),.3);
+        Packet(Id,Load,Half,Saffron,Coral,1);
+        for(double E:{-1.,1.})
+        {
+            Strand(Id,Hook-Lift(9.),Load.At(V(E*Half.X,0,2.*Half.Z)),.9,Rope,4,true);
+            Strand(Id,Hook-Lift(9.),Load.At(V(0,E*Half.Y,2.*Half.Z)),.9,Rope,4,true);
+        }
+    }
+    // A wind dial. It reads like a chart that somebody stood on end, with the way ahead at the top.
+    // The pointer is a vane, so its tail lies the way that the windsocks stream.
+    void WindDial(int Id,const FFace& F,double R)
+    {
+        if(!Ornate)return;
+        const bool Grand=R>30.;
+        const double G=R/44.,Glass=8.4*G;
+        const FQuat Lie=F.Turn*Outward();
+        Spun(Id,F.Base,Lie,{{R+6.*G,-1.,Shade(Cedar,.6)},{R+6.6*G,4.*G,Cedar},{R+4.6*G,8.*G,Shade(Cedar,1.16)},{R+1.4*G,8.6*G,Shade(Cedar,.84)},
+            {R+1.4*G,8.6*G,Shade(Gilt,.66)},{R+1.2*G,11.*G,Gilt},{R-.8*G,12.4*G,Shade(Gilt,1.14)},{R-2.8*G,11.*G,Gilt},{R-3.6*G,Glass,Shade(Gilt,.56)},
+            {R-3.6*G,Glass,Shade(Navy,.66)},{R-6.*G,Glass,Navy},{.66*R,Glass,Navy},{.66*R,Glass,Paper},{.61*R,Glass,Paper},
+            {.61*R,Glass,Shade(Azure,.76)},{0.,Glass,Azure}},Grand?40:22);
+        const int Marks=Grand?32:16;
+        for(int J=0;J<Marks;++J)
+        {
+            const int Rank=J%(Marks/4)==0?0:J%2?2:1;
+            const double Turn=2.*Pi*J/Marks,Long=Rank==0?.085:Rank==1?.06:.034,Wide=Rank==0?.024:Rank==1?.015:.01;
+            Card(Id,F,V(Glass+.6*G,.765*R*cos(Turn),.765*R*sin(Turn)),Long*R,Wide*R,Rank?Linen:Saffron,Turn);
+        }
+        Rose(Id,F,V(Glass+.2*G,0,0),.56*R);
+        const V Drift=F.Turn.UnrotateVector(Breeze),Blow(0.,Drift.Y,-Drift.X),Pin(Glass+.17*R,0.,0.);
+        Strand(Id,F.At(Pin-Blow*(.66*R)),F.At(Pin+Blow*(.62*R)),.028*R,Coral,6);
+        Spun(Id,F.At(Pin-Blow*(.62*R)),F.Turn*FQuat::FindBetweenNormals(V::UpVector,-Blow),{{.115*R,0.,Shade(Coral,.7)},{.1*R,.02*R,Coral},{0.,.27*R,Shade(Coral,1.12)}},8);
+        const double Swing=atan2(Blow.Z,Blow.Y);
+        Card(Id,F,Pin+Blow*(.52*R)+V(.05*R,0,0),.13*R,.09*R,Coral,Swing);
+        for(double Far:{.45,.52,.59})Card(Id,F,Pin+Blow*(Far*R)+V(.06*R,0,0),.012*R,.09*R,Paper,Swing);
+        Stud(Id,F.At(Pin-V(.03*R,0,0)),Lie,.11*R,Gilt,12);
+    }
+    // A posting box under a little barrel roof, for the front of a post. Base is on the floor below
+    // it, and Angle is the way it looks. It stands out no further than the shoe and a hand.
+    void PostingBox(int Id,V Base,double Angle,const Paint& Tone)
+    {
+        if(!Ornate)return;
+        const FFace F(Base,Angle);
+        Eased(Id,F.At(V(1.4,0,127.)),V(1.8,18.8,33.),Cedar,F.Turn,1.2);
+        Eased(Id,F.At(V(9.,0,125.)),V(8.4,15.6,22.),Tone,F.Turn,3.);
+        Eased(Id,F.At(V(8.,0,101.)),V(6.6,12.,3.),Shade(Tone,.66),F.Turn,1.6);
+        auto Vault=[&F](double X,double W,double Grow){return F.At(V(X,-(15.6+Grow)*cos(Pi*W),144.+(11.5+Grow)*sin(Pi*W)));};
+        auto& Mesh=Kit.Art(Id);
+        Drape(Mesh,{0.,1.},Even(8),[&](double U,double W){return FMath::Lerp(F.At(V(17.3,0,144.)),Vault(17.3,W,0.),U);},
+            [&](int J,int){return Shade(Tone,J?1.12:.94);});
+        Drape(Mesh,{0.,1.},Even(8),[&](double U,double W){return Vault(20.4*(1.-U),W,1.8);},
+            [](int J,int){return Shade(Navy,J?.8:1.2);});
+        V Rim[9];
+        for(int J=0;J<9;++J)Rim[J]=Vault(20.4,J/8.,1.4);
+        Strand(Id,Rim,1.2,Gilt,6);
+        // A dark slot below a lip that keeps the rain out, the mark of the post, and a keyhole.
+        Eased(Id,F.At(V(17.2,0,138.)),V(.9,10.6,2.1),Shade(Plum,.35),F.Turn,.6);
+        Eased(Id,F.At(V(18.6,0,141.6)),V(2.6,12.4,1.1),Gilt,F.Turn*FQuat(V::RightVector,.5),.8);
+        Letter(Id,FFace(F.At(V(17.4,0,121.)),Angle),10.5,7.4);
+        Stud(Id,F.At(V(17.3,0,107.6)),F.Turn*Outward(),1.9,Gilt,8);
+    }
+    // A bank of drawers let into the end of a counter. Each has a card in a brass holder and a knob.
+    // One of them was not pushed quite home.
+    void Drawers(int Id,const FFace& F,double Half,double Lo,double Hi,int Files,int Ranks)
+    {
+        if(!Ornate)return;
+        const double Wide=2.*Half/Files,Tall=(Hi-Lo)/Ranks;
+        for(int J=0;J<Files;++J)for(int K=0;K<Ranks;++K)
+        {
+            const double Out=J==0 && K==Ranks-1?6.:0.;
+            const V Mid(0.,Wide*(J+.5)-Half,Lo+Tall*(K+.5));
+            Eased(Id,F.At(Mid+V(.8+.5*Out,0,0)),V(1.8+.5*Out,.5*Wide-1.5,.5*Tall-1.3),Mix(Cedar,PlankC,.22*((J+2*K)%3)),F.Turn,1.3);
+            Card(Id,F,Mid+V(2.8+Out,0,.2*Tall),6.6,2.9,Shade(Gilt,.9));
+            Card(Id,F,Mid+V(3.1+Out,0,.2*Tall),5.6,2.,Paper);
+            Stud(Id,F.At(Mid+V(2.6+Out,0,-.19*Tall)),F.Turn*Outward(),2.7,Gilt,9);
+        }
+    }
+    // A small rack of cubbies that hangs on a wall, with post for the next flights sorted into it. At
+    // is its middle. It is no deeper than a hand is long.
+    void Cubby(int Id,const FFace& F,V At,double Half,double Tall,int Files,int Ranks,int Seed)
+    {
+        if(!Ornate)return;
+        constexpr double Deep=16.;
+        const Paint* Roads[]={&Azure,&Saffron,&Coral,&Linen};
+        const double Wide=2.*Half/Files,High=2.*Tall/Ranks;
+        Trim(Id,F,At+V(-.5,-Half,-Tall),At+V(1.6,Half,Tall),Shade(Plum,.8));
+        for(int J=0;J<=Files;++J)
+        {
+            const double Y=Wide*J-Half,Edge=J==0 || J==Files?1.6:1.1;
+            Trim(Id,F,At+V(0,Y-Edge,-Tall),At+V(Deep-(Edge>1.5?0.:.8),Y+Edge,Tall),Cedar);
+        }
+        for(int K=0;K<=Ranks;++K)Trim(Id,F,At+V(0,-Half,High*K-Tall-1.1),At+V(Deep-.4,Half,High*K-Tall+1.1),Shade(Cedar,1.08));
+        Eased(Id,F.At(At+V(.5*Deep,0,Tall+2.4)),V(.5*Deep+2.,Half+4.,1.9),Navy,F.Turn,1.2);
+        for(int J=0;J<Files;++J)for(int K=0;K<Ranks;++K)
+        {
+            const Paint& Road=*Roads[(J+Seed)%4];
+            const V Foot=At+V(0,Wide*(J+.5)-Half,High*K-Tall+1.1);
+            Card(Id,F,Foot+V(Deep-.1,0,-1.1),.24*Wide,.95,Paper);
+            const int Pick=(J*5+K*3+Seed)%6;
+            if(Pick==4)continue;
+            if(Pick==1)
+            {
+                // Two charts, rolled up and pushed in on top of each other.
+                for(double E:{-1.,1.})
+                    Spun(Id,F.At(Foot+V(2.,3.6*E,3.7)),F.Turn*Outward(),{{3.6,0.,Paper},{3.6,15.4,Paper},{2.8,16.,Shade(Paper,.8)},{0.,14.6,Shade(Parcel,.36)}},9);
+                continue;
+            }
+            const double Lean=.05*((J*3+K*7+Seed)%5-2),Stack=.3*High+.05*High*((J+K*2+Seed)%4);
+            Trim(Id,F,Foot+V(2.,-.36*Wide,0),Foot+V(Deep-4.4,.3*Wide,1.5*Stack),Pick%2?Paper:Linen,FQuat(V::ForwardVector,Lean));
+            Trim(Id,F,Foot+V(4.,-.28*Wide,0),Foot+V(Deep-2.6,.37*Wide,1.1*Stack),Road,FQuat(V::ForwardVector,-.6*Lean));
+        }
+    }
+    // The route board. The island is on it as the pilots see it, with a thread from pin to pin for
+    // today's round. The other slips are for whoever is on the packing floor.
+    void RouteBoard(int Id,const FFace& F,double Half,double Tall)
+    {
+        if(!Ornate)return;
+        const FQuat Lie=F.Turn*Outward();
+        Eased(Id,F.At(V(1.2,0,0)),V(2.,Half+4.,Tall+4.),Cedar,F.Turn,1.4);
+        Eased(Id,F.At(V(4.4,0,Tall+6.4)),V(6.,Half+7.,1.8),Navy,F.Turn*FQuat(V::RightVector,.16),1.2);
+        Card(Id,F,V(3.5,0,0),Half,Tall,Shade(Parcel,.74));
+        const V Chart(4.,.25*Half,.1*Tall);
+        Card(Id,F,Chart,.68*Half,.78*Tall,Paper,.025);
+        Card(Id,F,Chart+V(.4,0,0),.61*Half,.7*Tall,Mix(Azure,Linen,.5),.025);
+        const FCuts Us={0.,.62,.62,1.};
+        const double Coast=.41*Half,Long=.46*Tall;
+        Drape(Kit.Art(Id),Us,Even(20),[&](double U,double W)
+        {
+            // Bays and capes. The high ground follows the coast at a distance.
+            const double A=-2.*Pi*W,R=U*(1.+.2*cos(2.*A+.7)+.13*sin(3.*A)+.06*cos(5.*A+1.));
+            return F.At(Chart+V(.9+.5*(1.-U),R*Coast*cos(A),R*Long*sin(A)));
+        },[](int J,int){return J<2?Shade(PlankA,1.04-.1*J):Mix(PlankC,Paper,.2*J-.2);});
+        static constexpr double Pins[][2]={{.38,-.42},{.12,-.16},{.24,.2},{-.1,.4},{-.36,.12}};
+        for(int J=0;J<UE_ARRAY_COUNT(Pins);++J)
+        {
+            const V Pin=Chart+V(1.8,Pins[J][0]*Half*1.1,Pins[J][1]*Tall);
+            Stud(Id,F.At(Pin),Lie,1.8,J?Coral:Navy,7);
+            if(!J)continue;
+            const V Prior=Chart+V(1.8,Pins[J-1][0]*Half*1.1,Pins[J-1][1]*Tall);
+            Strand(Id,F.At(Prior+V(.5,0,0)),F.At(Pin+V(.5,0,0)),.4,Coral,3,true);
+        }
+        // Slips of paper down the other side, a line or two on each.
+        const Paint* Slips[]={&Saffron,&Paper,&Linen};
+        for(int J=0;J<3;++J)
+        {
+            const double Lean=.07*(J%2?1.:-1.2);
+            const V Slip(4.+.2*J,-(.7+.02*J)*Half,(.56-.56*J)*Tall);
+            Card(Id,F,Slip,.23*Half,.23*Tall,*Slips[J],Lean);
+            for(int K=0;K<3;++K)Card(Id,F,Slip+V(.4,.02*Half*(K-1),(.08-.08*K)*Tall),(K==2?.1:.16)*Half,.014*Tall,Navy,Lean);
+            Stud(Id,F.At(Slip+V(.2,0,.17*Tall)),Lie,1.5,J==1?Azure:Coral,6);
+        }
+    }
+    // A bill for the festival in a painted frame, with the balloon on it as it was when it flew. At is
+    // its middle, Tall is half its height, and Main is the colour of the envelope.
+    void Poster(int Id,const FFace& F,V At,double Tall,const Paint& Main)
+    {
+        if(!Ornate)return;
+        const double Half=.72*Tall;
+        Eased(Id,F.At(At+V(1.,0,0)),V(1.8,Half+2.8,Tall+2.8),Navy,F.Turn,1.2);
+        Card(Id,F,At+V(3.1,0,0),Half,Tall,Paper);
+        Card(Id,F,At+V(3.5,0,.16*Tall),.88*Half,.76*Tall,Mix(Azure,Linen,.3));
+        const V Mouth=At+V(3.9,0,-.26*Tall);
+        const FCuts Ws={-1.,-.36,-.36,.36,.36,1.};
+        Drape(Kit.Art(Id),Even(9),Ws,[&](double U,double W)
+        {
+            // Narrow at the mouth and full above the middle, and closed at the top.
+            const double Wide=.05*(1.-U)+.42*FMath::Pow(FMath::Max(0.,sin(Pi*FMath::Pow(FMath::Clamp(U,0.,1.),.82))),.8);
+            return F.At(Mouth+V(0,W*Wide*Tall,1.04*Tall*U));
+        },[&](int J,int K){return Shade(K==2 || K==3?Paper:Main,.86+.022*J);});
+        Card(Id,F,Mouth+V(0,0,-.15*Tall),.085*Tall,.065*Tall,Cedar);
+        for(double E:{-1.,1.})Card(Id,F,Mouth+V(.1,.055*Tall*E,-.045*Tall),.008*Tall,.05*Tall,Navy);
+        Card(Id,F,At+V(3.5,0,-.74*Tall),.76*Half,.085*Tall,Coral);
+        Card(Id,F,At+V(3.5,0,-.9*Tall),.5*Half,.03*Tall,Navy);
+    }
+    // What the ground crew reads before anything is let go: cups that count the wind, a vane that
+    // looks into it, and a dial at the height of the eye. Heel is the foot of the pole.
+    void WindStation(int Id,V Heel)
+    {
+        if(!Ornate)return;
+        constexpr double Yard=446.,Half=72.;
+        const FQuat Plumb=FQuat::Identity;
+        Eased(Id,Heel+Lift(Yard),V(3.4,Half,4.2),Cedar,Plumb,1.6);
+        Spun(Id,Heel+Lift(Yard-7.),Plumb,{{8.4,0.,Shade(Gilt,.7)},{12.4,2.2,Gilt},{12.4,11.8,Shade(Gilt,1.04)},{8.4,14.,Shade(Gilt,1.1)}},12);
+        for(double E:{-1.,1.})
+        {
+            Eased(Id,Heel+V(0,E*Half,Yard),V(4.4,3.,5.2),Gilt,Plumb,1.4);
+            Strand(Id,Heel+V(0,E*7.,Yard-42.),Heel+V(0,E*44.,Yard-2.),1.8,Iron,6,true);
+        }
+        const V Hub=Heel+V(0,Half-7.,Yard+38.);
+        Strand(Id,Hub-Lift(36.),Hub,1.6,Iron,6,true);
+        Spun(Id,Hub,Plumb,{{1.6,-7.,Shade(Gilt,.7)},{4.,-4.,Gilt},{4.,3.,Gilt},{0.,7.,Shade(Gilt,1.1)}},10);
+        for(int K=0;K<4;++K)
+        {
+            const double A=.5*Pi*K+.5;
+            const V Ray=Compass(A);
+            Strand(Id,Hub,Hub+Ray*18.,1.,Iron,5,true);
+            Spun(Id,Hub+Ray*25.,FQuat::FindBetweenNormals(V::UpVector,Compass(A+.5*Pi)),{{0.,-8.2,Shade(Coral,.8)},{5.,-6.6,Coral},{7.9,-2.6,Coral},
+                {8.6,0.,Shade(Coral,1.14)},{7.5,.2,Paper},{6.6,-2.8,Shade(Paper,.86)},{0.,-6.4,Shade(Paper,.68)}},10);
+        }
+        const V Pivot=Heel+V(0,7.-Half,Yard+34.);
+        Strand(Id,Pivot-Lift(32.),Pivot,1.6,Iron,6,true);
+        Spun(Id,Pivot,Plumb,{{1.6,-6.,Shade(Gilt,.7)},{3.6,-3.,Gilt},{3.6,2.6,Gilt},{0.,6.,Shade(Gilt,1.1)}},10);
+        Strand(Id,Pivot-Breeze*30.,Pivot+Breeze*24.,1.4,Gilt,6);
+        Spun(Id,Pivot-Breeze*28.,FQuat::FindBetweenNormals(V::UpVector,-Breeze),{{5.6,0.,Shade(Gilt,.7)},{4.8,1.,Gilt},{0.,15.,Shade(Gilt,1.12)}},8);
+        Drape(Kit.Art(Id),{0.,.3,.3,1.},{0.,.5,1.},[&](double U,double W)
+        {
+            return Pivot+Breeze*(15.+22.*U-9.*U*(1.-FMath::Abs(2.*W-1.)))+Lift((2.*W-1.)*(4.4+7.6*U));
+        },[](int J,int K){return Shade(J<2?Saffron:Azure,K==1?1.14:.94);});
+
+        // The halyard of the sock comes down to a cleat, and the dial hangs where the path goes by.
+        const FFace Lee(Heel+V(0,8.8,0),.5*Pi),Path(Heel+V(8.6,0,0),0.);
+        for(double E:{-1.,1.})Strand(Id,Lee.At(V(1.,2.2*E,578.)),Lee.At(V(2.4,1.4*E,122.)),1.,Rope,5,true);
+        Cleat(Id,Lee,V(0,0,118.),10.,.5*Pi);
+        Hank(Id,Lee,V(3.6,0,121.),11.,42.,Rope);
+        Eased(Id,Path.At(V(2.4,0,154.)),V(2.4,19.,30.),Cedar,Plumb,1.8);
+        WindDial(Id,FFace(Path.At(V(4.8,0,163.)),0.),12.8);
+        Card(Id,Path,V(5.1,0,136.),13.,7.2,Paper);
+        for(int K=0;K<3;++K)Card(Id,Path,V(5.4,K==2?3.:0.,140.-4.*K),K==2?7.:10.,.6,Navy);
+    }
+
+    // Labels wait on a cord below the edge of a counter, on the side that people pass. F is that side,
+    // from the floor up.
+    void LabelLine(int Id,const FFace& F,double Half)
+    {
+        if(!Ornate)return;
+        constexpr int Last=12;
+        // It sags between four studs. Far runs from -1 to 1 along it.
+        auto Cord=[Half](double Far){return V(2.4,Half*Far,77.-5.*FMath::Abs(sin(1.5*Pi*(Far+1.))));};
+        V Path[Last+1];
+        for(int J=0;J<=Last;++J)Path[J]=F.At(Cord(J/6.-1.));
+        Strand(Id,Path,.9,Rope,5,true);
+        for(int J=0;J<=Last;J+=4)Stud(Id,F.At(V(.4,Half*(J/6.-1.),77.)),F.Turn*Outward(),3.1,Gilt,8);
+        Label(Id,F,Cord(-.62)+V(1.1,0,0),15.,.14,Azure);
+        Label(Id,F,Cord(-.46)+V(1.1,0,0),13.,-.2,Coral);
+        Label(Id,F,Cord(.44)+V(1.1,0,0),15.,-.1,Saffron);
+    }
+    // An ink pad with two hand stamps beside it. At is on the top of whatever they stand on.
+    void DeskSet(int Id,V At,double Turn)
+    {
+        if(!Ornate)return;
+        const FFace F(At,Turn);
+        Eased(Id,F.At(V(0,0,1.1)),V(5.,7.5,1.3),Plum,F.Turn,.8);
+        Eased(Id,F.At(V(0,0,2.4)),V(3.8,6.2,.6),Shade(Coral,.7),F.Turn,.4);
+        for(double E:{0.,1.})
+            Spun(Id,F.At(V(1.5-3.*E,13.+9.5*E,0)),FQuat::Identity,{{3.8,-.2,Shade(Plum,.7)},{3.9,2.4,Plum},{3.2,3.2,Shade(Cedar,.8)},{1.6,5.,Cedar},
+                {1.4,8.4,Shade(Cedar,.9)},{2.9,10.8,E>0.?Azure:Coral},{2.7,13.2,E>0.?Azure:Coral},{0.,14.6,Linen}},9);
+    }
+    // The packers' counter. The drawers face the mouth. What is in use lies on top, between the case
+    // that has just been weighed and the scales.
+    void PackingCounter(int Id)
+    {
+        if(!Ornate)return;
+        const FQuat Plumb=FQuat::Identity;
+        Drawers(Id,FFace(V(850,385,0),0.),39.,10.,78.,2,3);
+        LabelLine(Id,FFace(V(745,343,0),-.5*Pi),98.);
+        DeskSet(Id,V(782,349.5,88),-.5*Pi);
+        // The day book is open at today, with a ribbon in it and a pen across the page.
+        const FFace Book(V(754,361,88),.22);
+        Eased(Id,Book.At(Lift(.9)),V(10.4,16.,1.1),Navy,Book.Turn,.7);
+        Drape(Kit.Art(Id),{0.,1.},{0.,.1,.24,.38,.47,.5,.53,.62,.76,.9,1.},[&](double U,double W)
+        {
+            const double Leaf=FMath::Abs(2.*W-1.);
+            return Book.At(V(19.*U-9.5,15.*(1.-2.*W),2.15+3.*FMath::Sqrt(FMath::Max(0.,Leaf))*(1.12-Leaf)));
+        },[](int,int K){return Shade(Paper,K==5?.62:K==4 || K==6?.9:1.03);});
+        const V Marker[]={Book.At(V(-9.,.6,3.2)),Book.At(V(4.,.8,3.2)),Book.At(V(10.4,.4,3.)),Book.At(V(13.,-.6,.8))};
+        Strand(Id,Marker,.7,Coral,4);
+        Strand(Id,Book.At(V(-3.,-11.,3.9)),Book.At(V(4.5,-2.,3.9)),.6,Cedar,5);
+        // Brass weights, largest first, and the bell for service.
+        for(int J=0;J<3;++J)
+        {
+            const double R=5.4-.95*J;
+            Spun(Id,V(778.+13.*J-J*J,414.,88.),Plumb,{{R,-.2,Shade(Gilt,.7)},{R,1.5*R,Gilt},{.9*R,1.7*R,Shade(Gilt,1.1)},{.36*R,1.8*R,Shade(Gilt,.8)},
+                {.36*R,2.1*R,Gilt},{.62*R,2.4*R,Gilt},{0.,2.8*R,Shade(Gilt,1.1)}},10);
+        }
+        Spun(Id,V(744,411,88),Plumb,{{7.,-.2,Shade(Plum,.8)},{7.,1.6,Plum},{6.4,1.8,Shade(Gilt,.7)},{6.,4.2,Gilt},{4.,6.8,Shade(Gilt,1.1)},{1.2,7.7,Gilt},
+            {1.,9.,Shade(Gilt,.8)},{1.9,9.8,Gilt},{0.,11.2,Shade(Gilt,1.1)}},12);
+        // A ball of string has rolled up against the wrapping paper.
+        Kit.Art(Id).Globe(Kit.At(V(817,411,94.2)),V(6.4),Rope,10);
+    }
+    // The handcart, loaded and lashed. It has shafts to push it by and a chock at the wheel, because
+    // somebody means to come back for it. F is the ground below the middle of the tray.
+    void CartGear(int Id,const FFace& F)
+    {
+        if(!Ornate)return;
+        for(double E:{-1.,1.})
+        {
+            const V Shaft[]={F.At(V(-58.,33.*E,42.)),F.At(V(-92.,33.*E,44.)),F.At(V(-112.,32.*E,53.)),F.At(V(-136.,31.*E,69.))};
+            Strand(Id,Shaft,2.6,Cedar,7);
+            Strand(Id,F.At(V(-121.,31.7*E,59.)),F.At(V(-138.,31.*E,70.3)),3.5,Coral,8);
+            Airmail(Id,F.At(V(-84.,47.*E,55.)),F.At(V(84.,47.*E,55.)),F.Turn.RotateVector(V(0,E,0)),10.);
+            // An iron tyre has been shrunk on to either wheel.
+            const FQuat Abeam=F.Turn*FQuat(V::ForwardVector,-.5*Pi*E);
+            Spun(Id,F.At(V(0,52.*E,44.)),Abeam,{{43.4,-3.2,Shade(Iron,.7)},{45.6,-2.7,Iron},{45.6,2.7,Iron},{43.4,3.2,Shade(Iron,1.1)}},24);
+            Eased(Id,F.At(V(-34.,52.*E,3.2)),V(8.,5.,4.2),Wicker,F.Turn*FQuat(V::RightVector,-.34),1.4);
+            for(double X:{-42.,58.})Stud(Id,F.At(V(X,47.*E,81.)),Abeam,3.6,Gilt,8);
+        }
+        Strand(Id,F.At(V(-107.,-32.,50.6)),F.At(V(-107.,32.,50.6)),1.9,Cedar,6,true);
+        // Two lines go over the load from hook to hook.
+        const V Aft[]={F.At(V(-42.,-49.6,82.)),F.At(V(-42.,-49.9,92.6)),F.At(V(-42.,-37.6,101.5)),F.At(V(-42.,-3.,102.)),F.At(V(-42.,31.6,101.5)),
+            F.At(V(-42.,49.9,92.6)),F.At(V(-42.,49.6,82.))};
+        const V Fore[]={F.At(V(58.,-49.6,82.)),F.At(V(58.,-49.9,92.6)),F.At(V(58.,-31.6,108.5)),F.At(V(58.,2.,109.)),F.At(V(58.,35.6,108.5)),
+            F.At(V(58.,49.9,92.6)),F.At(V(58.,49.6,82.))};
+        Strand(Id,Aft,1.5,Rope,6,true,.1);
+        Strand(Id,Fore,1.5,Rope,6,true,.1);
+        FFace Head=F,Flank=F;
+        Head.Base=F.At(V(74.3,0,0));
+        Flank.Base=F.At(V(0,-49.4,0));
+        Flank.Turn=F.Turn*FQuat(V::UpVector,-.5*Pi);
+        Stamp(Id,Head,V(0,-21.,98.),4.4,Coral);
+        Stamp(Id,Head,V(0,-11.,98.),4.4,Azure);
+        Label(Id,Flank,V(2.2,58.4,84.),16.,-.16,Coral);
+        SealingWax(Id,F.At(V(15.,-13.,84.2)),F.Turn,5.);
+    }
+    // The pillar box has a door for the collector, a letter that was not pushed right in, and a
+    // signal at its side that is up while there is something to fetch.
+    void PillarGear(int Id,V Foot)
+    {
+        if(!Ornate)return;
+        const FQuat Plumb=FQuat::Identity;
+        for(double Z:{26.,73.4})
+            Spun(Id,Foot+Lift(Z),Plumb,{{28.4,0.,Shade(Gilt,.7)},{30.5,1.,Gilt},{30.5,3.4,Shade(Gilt,1.06)},{28.4,4.4,Shade(Gilt,1.1)}},24);
+        Drape(Kit.Art(Id),{0.,.05,.95,1.},{0.,.04,.2,.35,.5,.65,.8,.96,1.},[&](double U,double W)
+        {
+            const double Rim=FMath::Min(1.,25.*FMath::Min(FMath::Min(U,1.-U),FMath::Min(W,1.-W)));
+            return Foot+Compass(1.7*(W-.5))*(28.5+1.7*Rim)+Lift(FMath::Lerp(32.6,71.4,U));
+        },[](int J,int K){return Shade(Coral,J%3 && K%8?1.1:.62);});
+        for(double Z:{38.,60.})
+            Spun(Id,Foot+Compass(-.89)*29.6+Lift(Z),Plumb,{{0.,-.4,Gilt},{1.7,0.,Shade(Gilt,.8)},{1.7,6.4,Gilt},{0.,6.8,Shade(Gilt,1.1)}},8);
+        const V Lock=Foot+Compass(.69)*30.+Lift(53.);
+        Stud(Id,Lock,FQuat(V::UpVector,.69)*Outward(),2.8,Gilt,10);
+        Eased(Id,Foot+V(35.,2.,89.2),V(7.4,9.4,.6),Paper,FQuat(V::UpVector,.1)*FQuat(V::RightVector,.12),.4);
+        Spun(Id,Foot,Plumb,{{6.,126.2,Shade(Gilt,.7)},{6.6,128.4,Gilt},{3.2,130.6,Shade(Gilt,.8)},{4.8,134.4,Gilt},{0.,139.,Shade(Gilt,1.1)}},10);
+        const V Pin=Foot+V(0,-30.5,74.);
+        Stud(Id,Pin,FQuat(V::ForwardVector,.5*Pi),3.6,Gilt,9);
+        Strand(Id,Pin-V(0,1.6,0),Pin+V(0,-3.,45.),1.4,Iron,6);
+        Eased(Id,Pin+V(0,-12.,38.),V(.9,8.6,6.4),Saffron,Plumb,.6);
+        Card(Id,FFace(Pin+V(1.,-12.,38.),0.),V(.2,0,0),5.,3.2,Paper);
     }
 
     // A courier has put down a pair of flight goggles on the yellow parcel.
@@ -2187,6 +3149,15 @@ struct FHangar
         if(!Ornate)return;
 
         Goggles(Cases,FFace(V(766,-374,145),.45));
+
+        // The working end of the post. Each of these only adds trimming to a piece from the list above.
+        PackingCounter(Bench);
+        Drawers(Table,FFace(V(-50,-442,0),0.),39.,10.,78.,2,3);
+        LabelLine(Table,FFace(V(-160,-400,0),.5*Pi),102.);
+        DeskSet(Table,V(-118,-410,88),-.5*Pi);
+        CartGear(Cart,Tray);
+        PillarGear(Pillar,Box);
+        WindStation(Pole,Heel);
 
         // Scales with one sealed letter against a weight. A turned foot carries a brass pillar,
         // which swells a little below the middle and ends in a finial over the beam.

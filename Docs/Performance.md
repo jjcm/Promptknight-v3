@@ -275,6 +275,27 @@ In a separate control, moving X11 keyboard focus to a Linux window alone left th
 
 The [visual check](../Proof/Validation/Timing/GPU/FacadeViews.json) compared 152 pairs of 1600 × 900 frames at the same simulation steps. Each test started with all 13,247 wall sections enabled, then hid 5,224, then 10,600, then restored them all. The section counts include cloth. Across all four sets, the largest mean absolute RGB difference was under 0.003 per channel on a 0–255 scale. At most 11 pixels in any image differed by over 36 in a channel. These comparisons match the same state across render paths so that animated fires and fabric move in sync.
 
+### Three landmarks at 1440p
+
+Open the comparisons for the [Moon Steps jazz pavilion](../Proof/Validation/Island/082/Nocturne.webp), [Maple bell foundry](../Proof/Validation/Island/082/Foundry.webp) and [Windward airpost](../Proof/Validation/Island/082/Hangar.webp). Both sides use the same camera. The new stage follows the curve of the piano, the tuning bench has a rack of forks, and you can see a letter sticking out of the postbox.
+
+| Site | Old triangles | New triangles | GPU median before → after | GPU p95 before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Moon Steps | 161,297 | 213,797 | 7.90 → 7.89 ms | 8.42 → 8.41 ms |
+| Maple | 104,437 | 165,070 | 7.86 → 7.82 ms | 8.75 → 8.72 ms |
+| Windward | 145,750 | 203,024 | 7.93 → 7.86 ms | 8.45 → 8.53 ms |
+
+The [building survey](../Proof/Validation/Island/082/Survey.json) found new geometry in exactly three buildings. All 329 layout signatures still matched, including damage panels, collision, chest sites and paths. We checked 942 paths and 9,388 journeys across the island. Two demolition runs removed the same 2,445 panels.
+
+For [the timing comparison](../Proof/Validation/Island/082/Costs.json) we ran the same 0.8.2 Mac Development build with each set of artwork. Only the three building sources changed. On an M2 Ultra at 2560 × 1440, all-view median GPU time changed from 7.90 to 7.85 ms. This difference is within the spread between launches. Frame time at the 95th percentile rose from 9.03 to 9.17 ms. These are stationary views with a warm cache. They tell us little about first visits, busy fights or lower-end GPUs.
+
+To repeat, prepare two Development packages with the same settings and cooked content. Use the preceding artwork for `NightNocturne.cpp`, `NightFoundry.cpp` and `NightHangar.cpp` in the first executable. Pass the executable paths to the [capture script](../Tools/Art/landmark_cost.py). It warms both versions, alternates which runs first across six pairs and changes the starting point on the [18-camera route](../Tools/Art/landmark_views.csv). From each 90-frame view it keeps the middle 60 after dropping the first 25 and last five. Each side contributes 6,480 frames. Each table entry is the median of six per-run measurements.
+
+```sh
+python3 -IB Tools/Art/landmark_cost.py Saved/Landmarks --capture "$OLD" "$NEW"
+python3 -IB Tools/Art/landmark_cost.py Saved/Landmarks
+```
+
 ### GPU work
 
 The seven translucent materials in the 49-material audit were all unlit. Disabling the translucent lighting volume removed about 0.63 ms of GPU work in the matched passes. Four paired 1,440-frame drives at 2560 × 1440 went from **99.11 to 105.94 FPS** at the median, with the 95th percentile frame going from 11.145 to 10.420 ms. [Driving results](../Proof/Validation/Timing/GPU/UnlitDrives.json) and [pass timings](../Proof/Validation/Timing/GPU/UnlitViews.json) use separate captures. GPU timer nesting means parent and child times overlap. The trace export had a few interleaved events. The report counts the collapsed events and excludes the final 16 frames from the pass comparison.

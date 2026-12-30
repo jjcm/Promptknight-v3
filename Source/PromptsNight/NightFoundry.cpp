@@ -37,6 +37,11 @@ const Paint Vermilion(0xe4472c,.56f),Lagoon(0x1d7478,.7f),LagoonPale(0x7fd0bd,.7
 const Paint NightGlass(0x352c6b,.28f,.1f,.24f),Amber(0xffc654,.35f,.08f,.85f),Coral(0xff7350,.35f,.08f,.7f),Jade(0x86f2cc,.35f,.08f,.6f);
 const Paint PaperRed(0xf0502f,.7f,0.f,.12f),PaperCream(0xffecc4,.7f,0.f,.12f),PaperJade(0x55c7a4,.7f,0.f,.1f);
 const Paint ChimeGold(0xffb743,.5f,0.f,.24f),BellMouth(0x3b1f2c,.8f);
+// The colours that copper takes from a fire, from its cool edge to where the flame licks it.
+// They are less metallic than the copper itself, so that they still read in the dusk of the hall.
+const Paint HeatTeal(0x24908a,.46f,.26f),HeatBlue(0x4263ad,.42f,.28f,.04f),HeatPlum(0xa64c7e,.42f,.3f,.05f),HeatRose(0xe4703f,.4f,.4f,.08f),HeatStraw(0xffc764,.36f,.4f,.28f);
+// What a founder works with: loam for the moulds, forged iron and hide.
+const Paint Loam(0xc08e5e,.94f),LoamShade(0x7d5542,.95f),Iron(0x57506a,.5f,.42f),IronPale(0x9b97ab,.4f,.5f),Hide(0xa05c36,.84f);
 
 // A line round the bell: centre to face, and height.
 struct FRing
@@ -88,8 +93,8 @@ struct FSkin
     // Beaten metal. Its outer side stands off the board by up to Swell cm, in the middle of the
     // whole face that it is cut from. That face is Long high and Half0 and Half1 wide to either
     // side of its middle, and Curl0 and Curl1 are its own turns at the foot and the head. Soot
-    // darkens it, and Bay tells one face from the next.
-    double Swell=0.,Long=0.,Half0=0.,Half1=0.,Curl0=0.,Curl1=0.,Soot=0.;
+    // darkens it, Heat has coloured it towards its head, and Bay tells one face from the next.
+    double Swell=0.,Long=0.,Half0=0.,Half1=0.,Curl0=0.,Curl1=0.,Soot=0.,Heat=0.;
     int Bay=0;
 };
 struct FGap
@@ -236,6 +241,26 @@ static void Orb(Reef::FReefMesh& M,V Heart,V Size,FQuat Q,int Sides,const Paint&
     }
 }
 
+// The paint of copper at a heat between 0, where it has stayed cool, and 1 at the edge of the fire.
+static Paint Temper(double Heat)
+{
+    const Paint* const Stops[]={&HeatTeal,&HeatBlue,&HeatPlum,&HeatRose,&HeatStraw};
+    const double T=FMath::Clamp(Heat,0.,1.)*4.;
+    const int K=FMath::Min(int(T),3);
+    return Mix(*Stops[K],*Stops[K+1],float(T-K));
+}
+// The flank of a bell from its lip to its crown, close to what PourBell turns, for the moulds and
+// the boards that are cut to it. Both are parts of its radius: out from the axis, and up.
+constexpr double BellLine[][2]={{1.,0.},{1.012,.08},{.9,.2},{.81,.38},{.735,.64},{.69,.88},{.655,1.05},{.58,1.25},{.42,1.42},{.2,1.52},{0.,1.56}};
+constexpr int BellRows=int(UE_ARRAY_COUNT(BellLine));
+static double BellReach(double Rise)
+{
+    for(int J=1;J<BellRows;++J)
+        if(Rise<=BellLine[J][1])
+            return FMath::Lerp(BellLine[J-1][0],BellLine[J][0],FMath::Clamp((Rise-BellLine[J-1][1])/(BellLine[J][1]-BellLine[J-1][1]),0.,1.));
+    return 0.;
+}
+
 struct FFoundry
 {
     FNightBuild Kit;
@@ -346,7 +371,8 @@ struct FFoundry
                     const double Run=sin(Level.Y*.043+Skin.Bay*2.4+1.7*sin(Level.Z*.013+Skin.Bay*.9));
                     const double Fringe=FMath::Max(U*U*U*U,FMath::Pow(FMath::Abs(2.*S-1.),6.));
                     const double Smoke=Skin.Soot*(.6+.4*sin(Level.Y*.021+Level.Z*.017+Skin.Bay));
-                    const Paint Tone=Mix(Mix(Skin.Low,Skin.High,float(T)),VerdigrisDeep,float(.6*Smoke));
+                    Paint Tone=Mix(Mix(Skin.Low,Skin.High,float(T)),VerdigrisDeep,float(.6*Smoke));
+                    if(Skin.Heat>0.)Tone=Mix(Tone,Temper(Skin.Heat*S+.05*sin(Level.Y*.05+Skin.Bay)),float(FMath::Min(1.,1.6*S)));
                     M.Vertex(Kit.At(E.At(Proud(J,K))),Out,Shade(Tone,(1.+.07*Run-.1*Fringe)*(1.-.36*Smoke)));
                 }
                 if(J && K)Patch(M,First+(J-1)*Next+K-1,First+(J-1)*Next+K,First+J*Next+K,First+J*Next+K-1);
@@ -438,6 +464,16 @@ struct FFoundry
         Mass(Id,E,V(Long*From,-105,-14),V(Long*To,-95,72),Lagoon);
         Eased(Id,E,V(Long*From,-108,66),V(Long*To,-92,73),Gilt,2.6);
         if(Wall>95.)Dress(Id,E,V(0,94,-16),V(Long,Wall,5),Vermilion);
+        if(!Ornate)return;
+        // It has the flames of the level rails, upright on the slope, over a foot of copper.
+        Eased(Id,E,V(Long*From-1.,-107,-15),V(Long*To+1.,-93,-8.6),Copper,1.6);
+        const int Count=FMath::Max(1,FMath::RoundToInt32(Long*(To-From)/66.));
+        for(int J=0;J<Count;++J)
+        {
+            const double X=Long*FMath::Lerp(From,To,(J+.5)/Count);
+            Flame(Id,FEasel{E.At(V(X,-105.8,9)),Spin(Pi*.5)},30,56,LagoonPale);
+            Flame(Id,FEasel{E.At(V(X,-94.2,9)),Spin(-Pi*.5)},30,56,LagoonPale);
+        }
     }
 
     // Ornament -------------------------------------------------------------
@@ -1115,6 +1151,380 @@ struct FFoundry
         Tail(Id,Clapper,Across*(R*.42),Up(-R*2.3),2,Paper,PaperCream,Give,Give*R*3.);
     }
 
+    // Founders' work -------------------------------------------------------
+
+    // All of this is drawn only. Whatever stands lower than a head is within a hand or two of a wall,
+    // or over something that is solid already. It always belongs to the panel that carries it.
+    V WorldAt(const FEasel& E,V P) const {return Kit.At(E.At(P));}
+    V WorldDir(const FEasel& E,V N) const {return Kit.Turn(E.Turn).RotateVector(N.GetSafeNormal());}
+
+    // A cast plate with an opening. Both outlines lie across its easel, have as many marks and run
+    // the same way round. A rolled lip stands along the opening and goes down to Sunk in it, and
+    // the outer edge is eased and goes back to the wall. Tone is asked for the paint at a part of
+    // the way from the opening to the edge, and at a mark.
+    void Casting(int Id,const FEasel& E,TConstArrayView<FVector2D> Inner,TConstArrayView<FVector2D> Outer,double Sunk,double Back,double Proud,double Bead,
+        TFunctionRef<Paint(double,int)> Tone)
+    {
+        if(!Ornate)return;
+        // Part of the way and cm beyond it, rise from the wall to the plate, lift of the lip, how
+        // the light leans outward and how strong it is.
+        static constexpr double Lines[][6]={{0.,0.,0.,0.,-1.8,.5},{0.,.5,1.,.5,-1.5,.74},{0.,2.4,1.,1.,0.,1.14},{0.,4.8,1.,.42,1.3,1.},{0.,6.4,1.,0.,.3,.82},
+            {.3,4.4,1.,0.,0.,1.},{.54,2.6,1.,0.,0.,1.},{.78,1.,1.,0.,0.,1.},{1.,-1.9,1.,0.,.15,1.04},{1.,-.4,.6,0.,1.3,1.12},{1.,0.,0.,0.,2.6,.66}};
+        constexpr int Across=int(UE_ARRAY_COUNT(Lines));
+        const int Marks=FMath::Min(Inner.Num(),Outer.Num());
+        auto& M=Kit.Art(Id);
+        const int First=M.P.Num();
+        for(int K=0;K<Marks;++K)
+        {
+            const FVector2D Way=Outer[K]-Inner[K],Along=Inner[(K+1)%Marks]-Inner[(K+Marks-1)%Marks];
+            const double Far=FMath::Max(1.,Way.Size());
+            // The lip has the same width all round, so it is laid square to the opening.
+            FVector2D Square=FVector2D(Along.Y,-Along.X).GetSafeNormal();
+            if((Square|Way)<0.)Square=-Square;
+            for(const auto& Line:Lines)
+            {
+                const bool Lip0=Line[0]<=0.;
+                const FVector2D Aside=Lip0?Square:Way/Far,Place=Inner[K]+Way*Line[0]+Aside*Line[1];
+                const double Rise=FMath::Lerp(Lip0?Sunk:Back,Proud,Line[2])+Bead*Line[3];
+                M.Vertex(WorldAt(E,V(Rise,Place.X,Place.Y)),WorldDir(E,V(1.,Aside.X*Line[4],Aside.Y*Line[4])),
+                    Shade(Tone((Far*Line[0]+Line[1])/Far,K),Line[5]));
+            }
+        }
+        for(int K=0;K<Marks;++K)
+        {
+            const int Here=First+K*Across,Next=First+(K+1)%Marks*Across;
+            for(int J=1;J<Across;++J)Patch(M,Here+J-1,Here+J,Next+J,Next+J-1);
+        }
+    }
+    // A thin sheet on a face, with enough points for the colours that a fire has left in it. Tone
+    // is asked at a part of its width and of its height.
+    void Stain(int Id,const FEasel& E,FVector2D Low,FVector2D High,int Cols,int Rows,TFunctionRef<Paint(double,double)> Tone)
+    {
+        if(!Ornate)return;
+        auto& M=Kit.Art(Id);
+        const int First=M.P.Num();
+        const V Out=WorldDir(E,V::ForwardVector);
+        for(int J=0;J<=Rows;++J)for(int K=0;K<=Cols;++K)
+        {
+            const double U=double(K)/Cols,T=double(J)/Rows;
+            M.Vertex(WorldAt(E,V(0,FMath::Lerp(Low.X,High.X,U),FMath::Lerp(Low.Y,High.Y,T))),Out,Tone(U,T));
+            const int Here=First+J*(Cols+1)+K;
+            if(J && K)Patch(M,Here-Cols-2,Here-Cols-1,Here,Here-1);
+        }
+    }
+    // Half of a bell with its axis up Z, as it lies in its mould. It stands Deep out of the place
+    // that it is on, or is hollowed as far into it if that is less than nothing.
+    void HalfBell(int Id,const FEasel& E,double R,double Deep,const Paint& Body,const Paint& Trim)
+    {
+        if(!Ornate)return;
+        constexpr int Cols=8;
+        auto& M=Kit.Art(Id);
+        const double Swell=Deep/R;
+        auto Place=[&](int J,double A)
+        {
+            const double Wide=BellLine[J][0]*R;
+            return WorldAt(E,V(Swell*Wide*cos(A),Wide*sin(A),BellLine[J][1]*R));
+        };
+        const int First=M.P.Num();
+        for(int J=0;J<BellRows;++J)
+        {
+            const int Under=FMath::Max(J-1,0),Over=FMath::Min(J+1,BellRows-1);
+            const double Slope=(BellLine[Over][0]-BellLine[Under][0])/(BellLine[Over][1]-BellLine[Under][1]);
+            const Paint& Coat=J<3 || J==6 || J==7?Trim:Body;
+            for(int K=0;K<=Cols;++K)
+            {
+                const double A=(double(K)/Cols-.5)*Pi,Light=Swell<0.?1.05-.6*cos(A):.7+.38*cos(A);
+                M.Vertex(Place(J,A),WorldDir(E,V(cos(A)+.02,Swell*sin(A),-Swell*Slope)),Shade(Coat,Light));
+                const int Here=First+J*(Cols+1)+K;
+                if(J && K)Patch(M,Here-Cols-2,Here-Cols-1,Here,Here-1);
+            }
+        }
+        // The floor of a hollow, or the dark mouth under a bell.
+        const int Foot=M.P.Num();
+        for(int K=0;K<=Cols;++K)
+        {
+            M.Vertex(Place(0,(double(K)/Cols-.5)*Pi),WorldDir(E,V(0,0,Swell<0.?1.:-1.)),Swell<0.?Shade(Trim,.7):BellMouth);
+            if(K>1)Facet(M,Foot,Foot+K-1,Foot+K);
+        }
+    }
+    // A chain of forged links, each of them across the one before. It runs from mark to mark, and
+    // every link is an oval of three-sided wire.
+    void Chain(int Id,TConstArrayView<V> Marks,double Link,const Paint& Tone)
+    {
+        if(!Ornate || Marks.Num()<2)return;
+        constexpr int Around=8,Wire3=3;
+        double Long=0.;
+        for(int J=1;J<Marks.Num();++J)Long+=(Marks[J]-Marks[J-1]).Size();
+        const int Count=FMath::Max(1,FMath::RoundToInt32(Long/(.76*Link)));
+        auto& M=Kit.Art(Id);
+        int Leg=1;
+        double Passed=0.,Reach=(Marks[1]-Marks[0]).Size();
+        for(int J=0;J<Count;++J)
+        {
+            const double Here=(J+.5)*Long/Count;
+            while(Here>Passed+Reach && Leg+1<Marks.Num())
+            {
+                Passed+=Reach;
+                ++Leg;
+                Reach=(Marks[Leg]-Marks[Leg-1]).Size();
+            }
+            const V Way=(Marks[Leg]-Marks[Leg-1]).GetSafeNormal(),Middle=Marks[Leg-1]+Way*(Here-Passed);
+            V Side=(Way^(FMath::Abs(Way.Z)<.9?V::UpVector:V::ForwardVector)).GetSafeNormal();
+            if(J%2)Side=Way^Side;
+            const V Over=Way^Side;
+            const int First=M.P.Num();
+            for(int K=0;K<Around;++K)
+            {
+                const double A=K*2.*Pi/Around;
+                const V Out=(Way*(.6*cos(A))+Side*sin(A)).GetSafeNormal(),Heart=Middle+Way*(.5*Link*cos(A))+Side*(.3*Link*sin(A));
+                for(int L=0;L<Wire3;++L)
+                {
+                    const V Look=Out*cos(L*2.*Pi/Wire3)+Over*sin(L*2.*Pi/Wire3);
+                    M.Vertex(Kit.At(Heart+Look*(.1*Link)),Kit.Heading.RotateVector(Look),Shade(Tone,.86+.24*FMath::Max(0.,Look.Z)));
+                }
+            }
+            for(int K=0;K<Around;++K)for(int L=0;L<Wire3;++L)
+            {
+                const int A=First+K*Wire3,B=First+(K+1)%Around*Wire3,Next=(L+1)%Wire3;
+                Patch(M,A+L,B+L,B+Next,A+Next);
+            }
+        }
+    }
+    // A grooved wheel for a rope or a chain. X of its easel runs along the axle.
+    void Sheave(int Id,const FEasel& E,double R,double Half,const Paint& Tone)
+    {
+        Spun(Id,E.On(V(0.),Axle()),{{0.,-1.5*Half,Gilt},{.34*R,-1.36*Half,Shade(Gilt,.8)},{.9*R,-Half,Shade(Tone,.86)},{R,-.6*Half,Shade(Tone,1.14)},{.78*R,0.,Shade(Tone,.5)},
+            {R,.6*Half,Shade(Tone,1.14)},{.9*R,Half,Tone},{.34*R,1.36*Half,Shade(Gilt,.9)},{0.,1.5*Half,Gilt}},R<11.?12:16);
+    }
+    // A cast cog, seen from its front. X of its easel is the axle, and it stands Thick out from there.
+    void Cog(int Id,const FEasel& E,double R,double Thick,int Teeth,const Paint& Tone)
+    {
+        if(!Ornate)return;
+        // From the root of one tooth to that of the next: part of the way round, and reach.
+        static constexpr double Tooth[][2]={{0.,.83},{.34,.83},{.47,1.},{.87,1.}};
+        const int Steps=Teeth*4;
+        auto Rim=[&](int K,double X,double Far)
+        {
+            const double A=(K/4+Tooth[K%4][0])*2.*Pi/Teeth;
+            return V(X,Far*cos(A),Far*sin(A));
+        };
+        auto& M=Kit.Art(Id);
+        const int First=M.P.Num();
+        const V Out=WorldDir(E,V::ForwardVector);
+        for(int K=0;K<Steps;++K)
+        {
+            M.Vertex(WorldAt(E,Rim(K,Thick,R*Tooth[K%4][1])),Out,Shade(Tone,1.08));
+            M.Vertex(WorldAt(E,Rim(K,Thick,.62*R)),Out,Shade(Tone,.94));
+        }
+        for(int K=0;K<Steps;++K)
+        {
+            const int Next=(K+1)%Steps;
+            Patch(M,First+K*2,First+Next*2,First+Next*2+1,First+K*2+1);
+            const V A=Rim(K,0.,R*Tooth[K%4][1]),B=Rim(K+1,0.,R*Tooth[Next%4][1]),Rise(Thick,0,0);
+            Pane(M,WorldAt(E,A),WorldAt(E,B),WorldAt(E,B+Rise),WorldAt(E,A+Rise),WorldDir(E,A+B),Shade(Tone,.8));
+        }
+        const FEasel Face=E.On(V(0.),Axle());
+        Spun(Id,Face,{{.62*R,Thick,Shade(Tone,.6)},{.6*R,.4*Thick,Shade(Tone,.6)},{.6*R,.4*Thick,Shade(Tone,.78)},{.26*R,.4*Thick,Shade(Tone,.9)},
+            {.21*R,1.6*Thick,Tone},{0.,1.8*Thick,Shade(Tone,1.12)}},18);
+        // Light shows through five round holes in the web, or would if it hung in the open.
+        for(int K=0;K<5;++K)
+            Spun(Id,Face.On(Compass(K*.4*Pi)*(.43*R)+Up(.4*Thick+.35)),{{.115*R,0.,BellMouth},{0.,0.,BellMouth}},8);
+    }
+    // A round glass in a bolted ring. Founders read the heat from its colour.
+    void Telltale(int Id,const FEasel& E,double R,int Bolts)
+    {
+        if(!Ornate)return;
+        const FEasel Face=E.On(V(0.),Axle());
+        const int Sides=R<10.?14:20;
+        Spun(Id,Face,{{1.6*R,-1.,Shade(Copper,.55)},{1.56*R,2.6,Shade(Copper,.92)},{1.2*R,3.4,Copper},{1.12*R,5.4,Shade(Gilt,.9)},{1.02*R,6.2,Shade(Gilt,1.1)},
+            {.94*R,5.2,Gilt},{.92*R,2.2,Shade(Gilt,.55)}},Sides);
+        Spun(Id,Face,{{.94*R,2.4,Mix(Ember,KilnShade,.35f)},{.62*R,3.7,Ember},{0.,4.6,Blaze}},Sides);
+        for(int K=0;K<Bolts;++K)Stud(Id,E.At(V(3.,1.38*R*cos((K+.5)*2.*Pi/Bolts),1.38*R*sin((K+.5)*2.*Pi/Bolts))),E.Turn.GetAxisX(),.13*R+.6,Gilt);
+    }
+    // A flue of sheet copper from one place to another. It is hot where it starts and has cooled
+    // by its end, and a rolled collar closes every joint.
+    void Flue(int Id,V From,V To,double R,int Joints,double Hot,double Cool,int Sides=12)
+    {
+        if(!Ornate)return;
+        const double Long=(To-From).Size();
+        const FEasel E{From,FQuat::FindBetweenNormals(V::UpVector,(To-From).GetSafeNormal())};
+        TArray<FRim,TInlineAllocator<32>> Rims;
+        for(int J=0;J<=Joints;++J)
+        {
+            const double S=double(J)/Joints,Z=FMath::Clamp(S*Long,4.,Long-4.);
+            const Paint Tone=Temper(FMath::Lerp(Hot,Cool,S));
+            Rims.Add({R,Z-3.6,Shade(Tone,.8)});
+            Rims.Add({R+.24*R,Z-1.9,Shade(Copper,.86)});
+            Rims.Add({R+.24*R,Z+1.9,Shade(Copper,1.14)});
+            Rims.Add({R,Z+3.6,Shade(Tone,.9)});
+        }
+        Pour(Kit.Art(Id),Kit.At(E.Base),Kit.Turn(E.Turn),Rims.GetData(),Rims.Num(),Sides);
+    }
+    // The plate of a furnace door, open in the shape of a drop of fire round a flame that is there
+    // already. The copper has kept the colours of its heat: straw by the fire, then rose, plum
+    // and blue, and teal where it has stayed cool. Eight bolts hold it.
+    void Firedoor(int Id,const FEasel& E,int Mark)
+    {
+        if(!Ornate)return;
+        // The far edge of one side, from under the opening round to over it.
+        static constexpr double Edge[][2]={{0.,25.},{24.,25.},{50.,25.},{74.,25.},{86.,37.},{86.,50.},{86.,64.},{86.,79.},{86.,95.},{86.,113.},{86.,134.},
+            {86.,164.},{86.,200.},{74.,212.},{0.,212.}};
+        constexpr int Half=int(UE_ARRAY_COUNT(Edge))-1;
+        TArray<FVector2D,TInlineAllocator<2*Half>> Inner,Outer;
+        for(int J=0;J<2*Half;++J)
+        {
+            const int K=J>Half?2*Half-J:J;
+            const double Way=J>Half?-1.:1.,S=double(K)/Half,T=S*S;
+            Inner.Emplace(Way*124.*S*FMath::Pow(FMath::Max(0.,1.-T),.85),40.+159.*T);
+            Outer.Emplace(Way*Edge[K][0],Edge[K][1]);
+        }
+        Casting(Id,E,Inner,Outer,.2,-.5,4.2,4.4,[&](double Far,int K)
+        {
+            // The flame has licked higher in some places than in others.
+            const double Lick=.1*sin(K*1.7+Mark*2.3)+.07*sin(K*.63+Mark);
+            return Temper(1.02-1.12*Far+Lick*(1.-Far));
+        });
+        for(double Way:{-1.,1.})for(double Z:{39.,96.,146.,198.})Stud(Id,E.At(V(4.2,Way*78.,Z)),E.Turn.GetAxisX(),3.2,GiltPale);
+    }
+
+    // A tuning fork, flat to the wall, on its stem. The longer it is, the lower it sounds.
+    void Fork(int Id,const FEasel& E,double Tall,const Paint& Tone)
+    {
+        if(!Ornate)return;
+        const double Wide=.1*Tall+1.,R=.02*Tall+.9;
+        V Prongs[]={V(0,-Wide,Tall),V(0,-Wide,.5*Tall),V(0,-.8*Wide,.42*Tall),V(0,-.36*Wide,.37*Tall),V(0,.36*Wide,.37*Tall),V(0,.8*Wide,.42*Tall),
+            V(0,Wide,.5*Tall),V(0,Wide,Tall)};
+        for(V& Mark:Prongs)Mark=E.At(Mark);
+        Tube(Id,Prongs,R,R,6,Tone);
+        const V Stem[]={E.At(V(0,0,.38*Tall)),E.At(V(0,0,2.*R))};
+        Tube(Id,Stem,R,.8*R,6,Shade(Tone,.9));
+        Orb(Kit.Art(Id),Kit.At(E.At(V(0,0,1.6*R))),V(1.7*R),Kit.Turn(E.Turn),8,Shade(Tone,.7),Tone,Shade(Tone,1.12));
+    }
+    // A mallet with a turned head, for bells that must not be marked, or a square one of iron.
+    void Hammer(int Id,const FEasel& E,double Tall,double Half,const Paint& Tone,bool Turning)
+    {
+        if(!Ornate)return;
+        Spar(Id,E.At(V(0.)),E.At(V(0,0,Tall-1.)),1.6,OakPale,6);
+        if(!Turning)
+        {
+            Eased(Id,E,V(-3.2,-Half,Tall-4.),V(3.2,Half,Tall+3.),Tone,1.6);
+            return;
+        }
+        Spun(Id,E.On(V(0,0,Tall),FQuat(V::ForwardVector,-Pi*.5)),{{0.,-Half,OakPale},{4.4,-Half,OakPale},{4.8,-.78*Half,Shade(Tone,1.1)},{4.2,-.5*Half,Shade(Gilt,.9)},
+            {4.2,.5*Half,Shade(Gilt,.9)},{4.8,.78*Half,Shade(Tone,1.1)},{4.4,Half,OakPale},{0.,Half,OakPale}},10);
+    }
+    // Tongs hang from their rivet with the jaws down. Callipers are the same with their legs
+    // bowed out, to take the thickness of a rim.
+    void Tongs(int Id,const FEasel& E,double Tall,bool Bowed,const Paint& Tone)
+    {
+        if(!Ornate)return;
+        for(double Way:{-1.,1.})
+        {
+            const double X=.9*Way;
+            const V Legs[]={E.At(V(X,-Way*(Bowed?.02:.13)*Tall,Tall)),E.At(V(X,-Way*(Bowed?.05:.1)*Tall,.72*Tall)),E.At(V(X,Way*(Bowed?.2:.02)*Tall,.5*Tall)),
+                E.At(V(X,Way*(Bowed?.24:.1)*Tall,.26*Tall)),E.At(V(X,Way*(Bowed?.12:.07)*Tall,.08*Tall)),E.At(V(X,Way*.02*Tall,0))};
+            Tube(Id,Legs,1.5,.9,6,Tone);
+        }
+        Stud(Id,E.At(V(2.2,0,Bowed?.68*Tall:.54*Tall)),E.Turn.GetAxisX(),2.4,Gilt);
+    }
+    // The board that sweeps a mould true. It is cut to the flank of a bell and shod with
+    // copper, and it turns on the iron spindle at its side.
+    void Strickle(int Id,const FEasel& E,double R,double Way)
+    {
+        if(!Ornate)return;
+        constexpr double Thick=3.4;
+        auto& M=Kit.Art(Id);
+        const int First=M.P.Num();
+        const V Out=WorldDir(E,V::ForwardVector),Aside=WorldDir(E,V(0,Way,0)),Rise=WorldDir(E,V::UpVector);
+        for(int J=0;J<BellRows;++J)
+        {
+            const double Near=BellLine[J][0]*R,Z=BellLine[J][1]*R;
+            const double Marks[]={Near,Near+.09*R,Near+.09*R,1.44*R};
+            for(int K=0;K<4;++K)M.Vertex(WorldAt(E,V(Thick,Way*Marks[K],Z)),Out,K<2?Copper:OakPale);
+            for(double X:{0.,Thick})M.Vertex(WorldAt(E,V(X,Way*Near,Z)),WorldDir(E,V(0,-Way,.4)),Shade(Copper,.8));
+            if(!J)continue;
+            const int Here=First+J*6,Under=Here-6;
+            for(int K:{0,2,4})Patch(M,Under+K,Under+K+1,Here+K+1,Here+K);
+        }
+        const double High=BellLine[BellRows-1][1]*R,Foot=-.16*R,Far=Way*1.44*R;
+        Pane(M,WorldAt(E,V(0,Far,Foot)),WorldAt(E,V(Thick,Far,Foot)),WorldAt(E,V(Thick,Far,High)),WorldAt(E,V(0,Far,High)),Aside,OakPale);
+        Pane(M,WorldAt(E,V(0,0,High)),WorldAt(E,V(Thick,0,High)),WorldAt(E,V(Thick,Far,High)),WorldAt(E,V(0,Far,High)),Rise,OakPale);
+        // The foot of the board runs right across to the spindle.
+        Dress(Id,E,V(0,FMath::Min(0.,Far),Foot),V(Thick,FMath::Max(0.,Far),0.),Oak);
+        Spar(Id,E.At(V(.6*Thick,0,-.3*R)),E.At(V(.6*Thick,0,1.78*R)),.035*R+.7,IronPale);
+    }
+
+    // One half of a loam mould, hung with its hollow to the room. The block is wrapped in iron
+    // clamps. Warm is how much heat is left in it, and a Full one still holds its casting.
+    void Flask(int Id,const FEasel& E,double R,double Thick,double Warm,bool Full)
+    {
+        if(!Ornate)return;
+        // Up one side, from the middle of the foot to the crown: the hollow, and the edge of the block.
+        static constexpr double Side[][4]={{0.,0.,0.,-.42},{.5,0.,.6,-.42},{1.,0.,1.26,-.42},{1.012,.08,1.42,-.26},{.9,.2,1.42,.04},{.81,.38,1.42,.36},
+            {.735,.64,1.42,.7},{.69,.88,1.42,1.},{.655,1.05,1.39,1.28},{.58,1.25,1.24,1.58},{.42,1.42,.92,1.84},{.2,1.52,.46,1.98},{0.,1.56,0.,2.04}};
+        constexpr int Half=int(UE_ARRAY_COUNT(Side))-1;
+        TArray<FVector2D,TInlineAllocator<2*Half>> Hollow,Block;
+        for(int J=0;J<2*Half;++J)
+        {
+            const int K=J>Half?2*Half-J:J;
+            const double Way=J>Half?-R:R;
+            Hollow.Emplace(Way*Side[K][0],R*Side[K][1]);
+            Block.Emplace(Way*Side[K][2],R*Side[K][3]);
+        }
+        Casting(Id,E,Hollow,Block,Thick-1.4,0.,Thick,1.5,[&](double Far,int K)
+        {
+            const Paint Clay=Mix(Loam,LoamShade,float(FMath::Clamp(.12+.62*Far+.1*sin(K*2.3),0.,1.)));
+            return Mix(Clay,Ember,float(FMath::Clamp(Warm*(.8-2.4*Far),0.,1.)));
+        });
+        const FEasel Bed=E.On(V(Thick-1.4,0,0));
+        if(Full)HalfBell(Id,Bed,.97*R,FMath::Min(.46*R,12.),Gilt,GiltPale);
+        else HalfBell(Id,Bed,R,-.94*(Thick-1.6),Mix(CopperShade,Ember,float(Warm)),Mix(Copper,Blaze,float(Warm)));
+        for(double Way:{-1.,1.})for(double Z:{.12,1.02})
+        {
+            Dress(Id,E,V(-.5,Way*1.22*R,R*Z),V(Thick+1.8,Way*1.52*R,R*Z+.14*R+1.),Iron);
+            Stud(Id,E.At(V(Thick+1.8,Way*1.36*R,R*Z+.07*R+.5)),E.Turn.GetAxisX(),.05*R+.5,IronPale);
+        }
+        // It hangs by an iron strap over a hook.
+        Dress(Id,E,V(-.5,-2.2,1.94*R),V(Thick*.5,2.2,2.04*R+9.),Iron);
+        Stud(Id,E.At(V(Thick*.5,0,2.04*R+5.)),E.Turn.GetAxisX(),2.6,Gilt);
+    }
+
+    // A winch on a wall, for one pair of hands. The small cog drives the great one, and the chain
+    // goes up from its drum, over two wheels on a rail and down to a bell on its hook. High
+    // is the height of that rail over the axle, and Way is the side that the load hangs on.
+    void Winch(int Id,const FEasel& E,double High,double Way,double Load,const Paint& Body,const Paint& Trim)
+    {
+        if(!Ornate)return;
+        Eased(Id,E,V(-.5,-29,-34),V(2.6,29,36),HeatTeal,1.4);
+        for(double S:{-1.,1.})for(double Z:{-28.,30.})Stud(Id,E.At(V(2.6,S*23.,Z)),E.Turn.GetAxisX(),2.6,Gilt);
+        Sheave(Id,E.On(V(8.,0,0)),12.,3.2,Iron);
+        Cog(Id,E.On(V(13.4,0,0)),22.,3.6,14,Copper);
+        // The crank sits on the small one, with a grip that has been worn pale.
+        const V Drive(0,-Way*21.6,18.6);
+        Spar(Id,E.At(V(2.,0,0)+Drive),E.At(V(22.,0,0)+Drive),2.2,IronPale);
+        Cog(Id,E.On(V(13.8,0,0)+Drive),8.6,3.6,8,Gilt);
+        const V Grip=Drive+V(0,-Way*13.,-15.);
+        Spar(Id,E.At(V(21.,0,0)+Drive),E.At(V(21.,0,0)+Grip),1.7,Iron);
+        Spar(Id,E.At(V(19.6,0,0)+Grip),E.At(V(27.,0,0)+Grip),2.3,OakPale,8);
+        // The rail stands off the wall on two brackets, clear over the chain, and a strap comes
+        // down from it to the axle of either wheel.
+        const double Side=Way*12.,Far=Way*56.;
+        Eased(Id,E,V(4.6,FMath::Min(-Side,Far),High+14.),V(11.,FMath::Max(-Side,Far),High+20.),Iron,1.4);
+        for(double Y:{-Side+Way*9.,Far-Way*9.})
+        {
+            Eased(Id,E,V(-.5,Y-4.4,High+13.),V(12.,Y+4.4,High+21.4),Copper,1.4);
+            Eased(Id,E,V(11.,Y-2.1,High-3.4),V(12.8,Y+2.1,High+16.),Iron,.8);
+            Sheave(Id,E.On(V(8.,Y,High)),9.,2.,Copper);
+        }
+        const V Lead[]={E.At(V(8.,-Side,2.)),E.At(V(8.,-Side,High+1.)),E.At(V(8.,-Side+Way*3.4,High+6.6)),E.At(V(8.,-Side+Way*9.,High+8.6)),
+            E.At(V(8.,Far-Way*9.,High+8.6)),E.At(V(8.,Far-Way*2.6,High+6.)),E.At(V(9.,Far,High)),E.At(V(13.8,Far,High-Load))};
+        Chain(Id,Lead,10.6,IronPale);
+        // What is on the hook has just been fettled.
+        const FEasel Hook=E.On(V(13.8,Far,High-Load));
+        Kit.Art(Id).Hoop(Kit.At(Hook.At(V(0,0,-3.))),3.8,1.1,Gilt,12,5,Kit.Turn(E.Turn*Axle()));
+        PourBell(Kit.Art(Id),Kit.At(Hook.At(V(0,0,-31.))),13.,Body,Trim,16,Kit.Turn(E.Turn));
+    }
+
     // Wares ----------------------------------------------------------------
 
     // Points along Z of its easel. There are some twenty, so each has the sides that its
@@ -1197,9 +1607,47 @@ struct FFoundry
         Mass(Id,E,V(-Half.X,-Half.Y,0),V(Half.X,Half.Y,Half.Z*2.),Tone);
         for(double S:{-1.,1.})Dress(Id,E,V(-Half.X-2.,S*Half.Y*.62-5.,0),V(Half.X+2.,S*Half.Y*.62+5.,Half.Z*2.+1.5),Gilt);
         for(double S:{0.,Pi})Flame(Id,E.On(V(0.),Spin(S)).On(V(Half.X+1.,0,Half.Z*.4)),Half.Y*.7,Half.Z*1.2,Cream);
+        if(!Ornate)return;
+        // A lid that laps over, boards on the two long sides, and a loop of rope to lift it by.
+        const double Tall=Half.Z*2.;
+        Dress(Id,E,V(-Half.X-1.2,-Half.Y-2.4,Tall-.12*Half.Z),V(Half.X+1.2,Half.Y+2.4,Tall+.8),Shade(Tone,.72));
+        for(double S:{-1.,1.})
+        {
+            for(int J=0;J<3;++J)
+                Dress(Id,E,V(-Half.X+.6,S*(Half.Y-1.),Tall*(.02+J*.3)),V(Half.X-.6,S*(Half.Y+1.3),Tall*(.29+J*.3)),Shade(Tone,1.08-J%2*.16));
+            const V Rope[]={E.At(V(-.34*Half.X,S*(Half.Y+1.),Tall*.72)),E.At(V(-.26*Half.X,S*(Half.Y+4.),Tall*.56)),E.At(V(0,S*(Half.Y+4.6),Tall*.5)),
+                E.At(V(.26*Half.X,S*(Half.Y+4.),Tall*.56)),E.At(V(.34*Half.X,S*(Half.Y+1.),Tall*.72))};
+            Tube(Id,Rope,1.3,1.3,5,OakPale);
+        }
     }
 
     // Ground ---------------------------------------------------------------
+
+    // Big bells are cast in the earth. All that shows is a kerb of brick, a bed of loam under two
+    // iron weights, and the copper cup and vents that the bronze has risen to. It is flat to
+    // within a hand, so nobody walks into it.
+    void CastingBed(int Id,V Middle,double Turn)
+    {
+        if(!Ornate)return;
+        auto& M=Kit.Art(Id);
+        const FEasel E=Plan().On(Middle,Spin(Turn));
+        Spun(Id,E,{{86.,.6,Shade(Brick,.62)},{84.6,3.8,Shade(Brick,1.04)},{73.,4.4,Shade(Brick,1.14)},{72.,3.,Shade(Brick,.5)},{72.,3.,Shade(LoamShade,.62)},
+            {52.,3.3,LoamShade},{30.,3.9,Mix(LoamShade,CopperShade,.4f)},{20.,4.2,Mix(CopperShade,Ember,.35f)}},28);
+        Spun(Id,E,{{20.,3.4,Shade(Copper,.6)},{18.8,8.4,Copper},{15.4,9.6,Shade(Copper,1.16)},{12.8,6.6,Shade(Copper,.56)},{12.8,6.6,Ember},{0.,7.4,Blaze}},18);
+        for(int K=0;K<3;++K)
+        {
+            const FEasel Vent=E.On(Compass(K*2.*Pi/3.+.5)*46.);
+            Spun(Id,Vent,{{7.,3.,Shade(Copper,.6)},{6.2,7.,Copper},{4.6,7.6,Shade(Copper,1.12)},{3.8,5.4,Ember},{0.,5.8,Blaze}},10);
+        }
+        for(double S:{-1.,1.})Eased(Id,E,V(-68.,S*34.-3.4,3.),V(68.,S*34.+3.4,8.4),Iron,1.4);
+        // Joints between the bricks of the kerb.
+        for(int K=0;K<18;++K)
+        {
+            const V Out=Compass(K*Pi/9.),Aside=Compass(K*Pi/9.+Pi*.5)*.9;
+            Pane(M,WorldAt(E,Out*74.-Aside+Up(4.8)),WorldAt(E,Out*84.2-Aside+Up(4.3)),WorldAt(E,Out*84.2+Aside+Up(4.3)),WorldAt(E,Out*74.+Aside+Up(4.8)),
+                V::UpVector,Shade(LoamShade,.5));
+        }
+    }
 
     // The plaza is a firework too, and the first thing seen from a glider. It
     // is flat paint on the terrain, so it can't trip or stop anyone.
@@ -1235,14 +1683,47 @@ struct FFoundry
         for(double X:{650.,-698.})Flag(X,X+48.,118.,3.4,Timber);
         for(int K=0;K<8;++K)
         {
+            // Under the hall it is laid in five courses round the kiln. The joints are what
+            // shows between them of the bed that they lie on.
             const FRing In{262.,1.7},Out{652.,1.7};
-            Leaf(Id,Corner(K-1,In),Corner(K-1,Out),Corner(K,Out),Corner(K,In),K%2?TileB:TileA,K%2?TileB:TileA);
+            const Paint Bed=Shade(K%2?TileB:TileA,.56);
+            Leaf(Id,Corner(K-1,In),Corner(K-1,Out),Corner(K,Out),Corner(K,In),Bed,Bed);
+            const FEasel Lay=Bay(K,0.,2.2);
+            for(int Course=0;Course<5;++Course)
+            {
+                static constexpr int Counts[]={3,4,5,5,6};
+                const double Near=262.+78.*Course,Far=Near+78.,Shift=Course%2?.5:0.;
+                const int Count=Counts[Course];
+                for(int J=0;J<Count+Course%2;++J)
+                {
+                    // Every other course is shifted by half a tile, and ends in two halves.
+                    const double From=FMath::Max(-1.,2.*(J-Shift)/Count-1.)*HalfSide,To=FMath::Min(1.,2.*(J+1.-Shift)/Count-1.)*HalfSide;
+                    auto Spot=[&](double X,double Slope,double Aside){return Kit.At(Lay.At(V(X,X*Slope+Aside,0)));};
+                    Pane(M,Spot(Near+1.1,From,1.1),Spot(Far-1.1,From,1.1),Spot(Far-1.1,To,-1.1),Spot(Near+1.1,To,-1.1),V::UpVector,
+                        Shade(K%2?TileB:TileA,.99+.085*sin(K*5.1+Course*2.7+J*8.3)));
+                }
+            }
             Kite(Heart,K*Eighth,292.,392.,630.,.07,2.6,Pale);
             Kite(Heart,(K+.5)*Eighth,16.,96.,206.,.22,2.6,Blaze);
             // Where the mortars are tested.
             Kite(V(90,-1296,0),K*Eighth+.2,12.,46.,K%2?88.:140.,.24,3.4,Soot);
         }
         Lid(Id,Up(1.7),262.,Hot);
+        // A grate lies before the mouth, and the ash pit under it still glows.
+        auto Slab=[&](const FEasel& E,FVector2D Low,FVector2D High,const Paint& Tone)
+        {
+            Pane(M,WorldAt(E,V(Low.X,Low.Y,0)),WorldAt(E,V(High.X,Low.Y,0)),WorldAt(E,V(High.X,High.Y,0)),WorldAt(E,V(Low.X,High.Y,0)),V::UpVector,Tone);
+        };
+        Slab(Plan(3.3),FVector2D(263.,-92.),FVector2D(291.,92.),Shade(CopperShade,.62));
+        for(int J=-6;J<=6;++J)Slab(Plan(3.9),FVector2D(268.,J*13.6-3.6),FVector2D(286.,J*13.6+3.6),Mix(Ember,CopperShade,.12f+.05f*FMath::Abs(J)));
+        // The runner that led the bronze from the kiln to the pit in bay 5.
+        const FEasel Runner=Bay(5,0.);
+        Slab(Runner.On(V(0,0,3.3)),FVector2D(276.,-8.),FVector2D(478.,8.),Shade(CopperShade,.62));
+        Slab(Runner.On(V(0,0,3.9)),FVector2D(276.,-2.6),FVector2D(478.,2.6),Mix(Ember,CopperShade,.3f));
+        // Three bells lie buried behind the hall, clear of the carts and of every way in.
+        CastingBed(Id,V(-800,640,0),.6);
+        CastingBed(Id,V(-575,782,0),1.9);
+        CastingBed(Id,V(-736,-677,0),.2);
     }
 
     // Hall -----------------------------------------------------------------
@@ -1304,6 +1785,7 @@ struct FFoundry
         Cladding(Id,E,-End,-Open);
         Cladding(Id,E,Open,End);
         Cladding(Id,E.On(V(40,0,0)),-Open,Open,false);
+        Cladding(Id,E.On(V(-40,0,0),Spin(Pi)),-Open,Open,false);
         Dress(Id,E,V(-2,-Open,282),V(9,Open,306),Timber);
         Dress(Id,E,V(-44,-Open-4.,87),V(49,Open+4.,97),OakPale);
         for(double S:{-1.,1.})Dress(Id,E,V(-43,S*(Open-1.),97),V(6,S*(Open+11.),244),Timber);
@@ -1416,6 +1898,84 @@ struct FFoundry
 
     // Kiln -----------------------------------------------------------------
 
+    // The hot side of the kiln. Each face wears the plate of a furnace door under a bolted glass
+    // and its dampers, a copper flue climbs every corner, and the mouth stands between two
+    // columns that carry a crested hood. Nothing reaches into the mouth, which is 186 by 262.
+    void KilnSurround(const int (&Walls)[3],int Mantel,int Vessel)
+    {
+        if(!Ornate)return;
+        constexpr double Wall=265.,Mouth=93.;
+        auto Owner=[&Walls](int K){return Walls[K<3?0:K>5?1:2];};
+        for(int K=1;K<8;++K)
+        {
+            const int Id=Owner(K);
+            const FEasel E=Bay(K,Wall);
+            // A copper bead closes the head of the skirting.
+            Wire(Id,K,{{Wall+6.,19.8,Shade(Copper,.7)},{Wall+10.,21.,Copper},{Wall+9.6,23.8,Shade(Copper,1.14)},{Wall-1.,25.,Shade(Copper,.9)}},
+                K==1?-Mouth:-1.e4,K==7?Mouth:1.e4);
+            Firedoor(Id,E,K);
+            Telltale(Id,E.On(V(1.,0,257)),15.,8);
+            for(double Way:{-1.,1.})
+            {
+                // Three slots to a damper. There is fire behind them, and a lip over each.
+                Eased(Id,E,V(-.5,Way*33.,235.),V(2.8,Way*81.,279.),Temper(.3+.1*Way*sin(K*2.1)),1.4);
+                for(int J=0;J<3;++J)
+                {
+                    const double Z=239.4+J*12.6;
+                    Stain(Id,E.On(V(3.2,Way*57.,Z)),FVector2D(-20.,0.),FVector2D(20.,6.4),4,1,[&](double U,double T)
+                    {
+                        return Mix(Ember,Blaze,float((1.-FMath::Abs(2.*U-1.))*(.4+.5*T)));
+                    });
+                    Tile(Id,E,V(2.8,Way*57.-22.,Z+6.2),V(6.4,Way*57.+22.,Z+10.),Copper);
+                }
+            }
+            // The corner between this face and the next one.
+            if(K<7)Flue(Id,Corner(K,{Wall,19.}),Corner(K,{Wall,291.}),7.5,3,.8,.06);
+        }
+
+        const FEasel Front=Bay(0,Wall);
+        for(int S:{0,1})
+        {
+            const double Way=S?-1.:1.;
+            const int Id=Walls[S];
+            // The fire has coloured these from the ground up.
+            Spun(Id,Front.On(V(1.,Way*113.5,0)),{{13.,-1.,Shade(Copper,.6)},{13.,5.4,Shade(Copper,.92)},{11.4,8.6,Shade(Gilt,1.1)},{8.8,12.4,Shade(Gilt,.76)},
+                {8.2,17.,Temper(.98)},{8.,58.,Temper(.76)},{8.,120.,Temper(.6)},{10.6,122.4,Shade(Gilt,.86)},{11.,127.,Gilt},{10.6,131.6,Shade(Gilt,1.1)},
+                {8.,134.,Temper(.5)},{7.8,186.,Temper(.26)},{7.6,234.,Temper(.02)},{9.,238.4,Shade(Gilt,.8)},{9.4,243.,Gilt},{8.4,246.,Shade(Gilt,.8)},
+                {12.4,255.,Gilt},{13.,262.6,Shade(Gilt,1.1)}},14);
+            Eased(Id,Front,V(-5.,Way*103.,262.),V(16.,Way*126.,325.),Copper,3.);
+            Eased(Id,Front,V(-5.,Way*101.,321.),V(18.4,Way*128.,328.),Gilt,2.);
+            Spark(Id,Front.At(V(17.,Way*114.5,292.)),FQuat::Identity,10.,GiltPale,Blaze);
+            // Its light lies on both reveals, strongest at the fire.
+            const FEasel Reveal{Front.At(V(-21.,Way*(Mouth-.5),0)),Spin(-Way*Pi*.5)};
+            Stain(Id,Reveal,FVector2D(-17.,0.),FVector2D(17.,261.),3,3,[Way](double U,double T)
+            {
+                const double Near=Way>0.?1.-U:U;
+                return Mix(KilnShade,Ember,float(Near*(.85-.35*T)));
+            });
+            for(int J=0;J<7;++J)Stud(Id,Front.At(V(6.,Way*(Mouth+5.),20.+J*37.)),V::ForwardVector,2.6,Copper);
+        }
+        // Hot metal over the mouth, behind the five flames that are painted on it.
+        Stain(Mantel,Front.On(V(.8,0,0)),FVector2D(-Mouth+1.,268.),FVector2D(Mouth-1.,305.5),12,4,[](double U,double T)
+        {
+            return Temper(1.08-1.02*T+.12*sin(U*23.)*(1.-T));
+        });
+        for(int J=-3;J<=3;++J)Stud(Mantel,Front.At(V(6.,J*27.,265.)),V::ForwardVector,2.4,Copper);
+        Wire(Mantel,0,{{Wall-.5,304.6,Shade(Gilt,.6)},{Wall+6.,306.4,Shade(Gilt,.78)},{Wall+11.4,311.,Shade(Gilt,.94)},{Wall+14.,316.4,Gilt},
+            {Wall+16.,317.4,Shade(Copper,.9)},{Wall+16.,321.6,Shade(Copper,1.12)},{Wall+13.,323.4,Copper},{Wall-6.,325.,Shade(Copper,.8)}},-104.,104.);
+        // The crest: the guild's bell between six flames that sink towards the columns.
+        PourBell(Kit.Art(Mantel),Kit.At(Front.At(V(4.,0,324.6))),15.6,GiltPale,Gilt,18,Kit.Turn(),false);
+        for(double Way:{-1.,1.})for(int J=0;J<3;++J)
+            Tongue(Mantel,Front.On(V(8.,Way*(31.+J*25.),322.),Spin(Way>0.?Pi:0.)),25.-J*3.,40.-J*8.,J%2?Copper:Gilt);
+
+        // The flues run on past the gallery, over the shoulder of the vessel and into its neck.
+        for(int K=0;K<8;++K)
+        {
+            const V Climb[]={Corner(K,{262.8,307.}),Corner(K,{255.,430.}),Corner(K,{247.6,550.}),Corner(K,{243.8,571.}),Corner(K,{231.6,595.}),Corner(K,{207.8,640.}),Corner(K,{168.,713.})};
+            Tube(Vessel,Climb,6.6,4.8,8,Copper);
+        }
+    }
+
     void Kiln()
     {
         // The chamber is 450 across. Its mouth is 186 wide and faces the door.
@@ -1475,6 +2035,7 @@ struct FFoundry
         Core(Neck,V(0.),154.,716.,788.);
         Core(Neck,V(0.),131.,788.,860.);
         Core(Neck,V(0.),113.,860.,1236.);
+        KilnSurround(Hearth,Mantel,Vessel);
 
         const int Lower=Kit.Panel(Part::Roof,190),Upper=Kit.Panel(Part::Roof),Crest=Kit.Panel(Part::Roof,110);
         Kit.RestOn(Lower,Neck);
@@ -1966,6 +2527,8 @@ struct FFoundry
                     Own.Soot=Lee*Sooty[S];
                     // One can stand on the two upper tiers, which swell by half as much.
                     if(S)Own.Swell=1.2;
+                    // The last tier meets the chimney, and has turned every colour from its heat.
+                    if(S==2)Own.Heat=.94;
                     if(!S)Petal=Own;
                     const FEasel Lie=Stave(K,Low,High);
                     Board(Id,Lie,{-Foot,Foot},{-Head,Head},0.,Slant(Low,High),18.,Own,S?2:1);
@@ -2096,6 +2659,8 @@ struct FFoundry
         // Both ropes are made fast to a ring on its crown.
         Kit.Art(Jib).Hoop(Kit.At(Load+Up(66)),6.5,2.4,Copper,14,6,Kit.Turn(FQuat(V::ForwardVector,Pi*.5)));
         Eased(Jib,Rear,V(1004,-14,611),V(1017,14,645),Gilt,2.6);
+        // Copper bands keep the beam from splitting.
+        for(double X:{716.,816.,916.})Eased(Jib,Rear,V(X-6.,-12,613.6),V(X+6.,12,642.4),Copper,1.6);
 
         // The outer mould is clay in iron hoops. The sprue still glows.
         Vase(Mould,Pit,{{73.,0.,Shade(CopperShade,.8)},{70.,28.,CopperShade},{61.4,106.,Mix(CopperShade,Brick,.9f)},{58.,117.,Mix(CopperShade,Brick,1.f)},
@@ -2115,6 +2680,303 @@ struct FFoundry
         for(double S:{-1.,1.})Spar(Ladle,Pit+V(S*39,0,254),Pit+V(S*5,0,292),2.6,Timber,6);
         Spun(Ladle,FEasel{Pit+Up(294),FQuat(V::ForwardVector,Pi*.5)},{{0.,-4.4,Gilt},{11.,-4.,Shade(Gilt,.8)},{13.4,-2.6,Gilt},{9.6,0.,Shade(Gilt,.6)},
             {13.4,2.6,Gilt},{11.,4.,Shade(Gilt,.8)},{0.,4.4,Gilt}},14);
+    }
+
+    // Workshop -------------------------------------------------------------
+
+    // The hall is where the bells are made. One follows them round the kiln: poured in the corner
+    // by the loading door, cooled on the blind wall and tuned at the bench between the two.
+
+    // Lighter joists lie between the old ones, and six flues lead the heat of the kiln away under
+    // them to the corner posts. They are red hot at one end and cold at the other. All of it
+    // is higher than 282, so the lanterns still hang lowest.
+    void Overhead()
+    {
+        if(!Ornate)return;
+        for(int K=0;K<8;++K)
+        {
+            const int Id=Deck[K/2];
+            const FEasel E=Bay(K,0.,GalleryZ);
+            if(K==6)
+            {
+                // There is no more than a landing over the foot of the stair.
+                for(double Y:{-90.,0.,90.})Dress(Id,E,V(282,Y-5.,-36),V(446,Y+5.,-23.6),Timber);
+                continue;
+            }
+            for(double Way:{-1.,1.})
+            {
+                Dress(Id,E,V(K?300:440,Way*90.-5.,-36),V(654,Way*90.+5.,-23.6),Timber);
+                // Beside the stair well, in bays 5 and 7, the floor starts further out.
+                const bool Well=(K==5 && Way>0.) || (K==7 && Way<0.);
+                Dress(Id,E,V(Well?540:480,Way*180.-5.,-36),V(654,Way*180.+5.,-23.6),Timber);
+            }
+        }
+        for(int K:{0,1,2,3,4,7})
+            Flue(Deck[(K+1)/2%4],Corner(K,{266.,294.}),Corner(K,{680.,294.}),9.4,3,.96,.0);
+        for(int J=0;J<3;++J)
+        {
+            // A shoe of copper keeps the barrows off each column.
+            const int Id=Column[J];
+            const FEasel Foot=Bay(J==2?7:J*2+1,404.);
+            Eased(Id,Foot,V(-14.8,-14.8,16),V(14.8,14.8,52),J==1?HeatTeal:HeatPlum,2.);
+            Eased(Id,Foot,V(-16,-16,50),V(16,16,55),Gilt,1.6);
+            for(int K=0;K<4;++K)for(double Y:{-9.,9.})
+            {
+                const FEasel Flat=Foot.On(V(0.),Spin(K*Pi*.5));
+                Stud(Id,Flat.At(V(14.8,Y,42.)),Flat.Turn.GetAxisX(),2.2,Gilt);
+            }
+            if(J==1)continue;
+            // One small bell is kept from every melt. They hang on a strap, towards the door.
+            const double Way=J?1.:-1.;
+            const FEasel Near=Foot.On(V(0,Way*13.,0),Spin(Way*Pi*.5));
+            Dress(Id,Near,V(-1,-3,126),V(1.2,3,238),Hide);
+            Eased(Id,Near,V(-1,-5,226),V(2.8,5,233),Gilt,1.);
+            static const Paint* const Melts[]={&Gilt,&Copper,&Verdigris};
+            for(int K=0;K<3;++K)
+            {
+                const double R=8.2-K*1.1;
+                PourBell(Kit.Art(Id),Kit.At(Near.At(V(R+1.8,0,196.-K*33.))),R,*Melts[K],K==1?Gilt:GiltPale,12,Kit.Turn(Near.Turn));
+            }
+        }
+    }
+
+    // Under the shelves of the blind wall, on either side of the chest, new bells give off their heat
+    // over a bed of loam. The one that was poured last hangs nearest to the pit. Every
+    // colour that they go through is there, down to the polished one.
+    void CoolingRack()
+    {
+        if(!Ornate)return;
+        const int Id=Hall[2][0];
+        const FEasel Wall=Room(2,650.);
+        for(double Way:{-1.,1.})
+        {
+            const FEasel Tray=Wall.On(V(0,Way*140.,96));
+            Dress(Id,Tray,V(-2,-74,0),V(24,74,4),OakPale);
+            Dress(Id,Tray,V(0,-71,4),V(22.6,71,6.4),Loam);
+            Eased(Id,Tray,V(22.4,-75,-1),V(26,75,8.4),Copper,1.4);
+            for(double Y:{-52.,52.})Dress(Id,Tray,V(-2,Y-3.4,-20),V(17,Y+3.4,0),Timber);
+            for(double Y:{-60.,-20.,20.,60.})Stud(Id,Tray.At(V(26,Y,3.6)),Wall.Turn.GetAxisX(),2.2,Gilt);
+        }
+        static constexpr double Hooks[]={-196.,-117.,-84.,84.,117.,196.};
+        for(int J=0;J<6;++J)
+        {
+            const double Heat=1.-J*.2;
+            const Paint Body=J==5?Gilt:J==0?Mix(Ember,HeatStraw,.35f):Temper(Heat),Trim=J==5?GiltPale:J<2?Mix(Blaze,Ember,J*.6f):Temper(Heat+.2);
+            PourBell(Kit.Art(Id),Kit.At(Wall.At(V(13,Hooks[J],123))),12.6,Body,Trim,16,Kit.Turn());
+            Spar(Id,Wall.At(V(13,Hooks[J],145)),Wall.At(V(13,Hooks[J],159)),1.3,Iron);
+            Stud(Id,Wall.At(V(13,Hooks[J],158)),-V::UpVector,4.,Iron);
+        }
+    }
+
+    // The tuning wall, over the bench. A scale of forks is on one side of the window and what takes
+    // metal off a bell on the other. A chain block brings the bells to the end of the bench.
+    void TuningWall()
+    {
+        if(!Ornate)return;
+        const int Id=Hall[3][0];
+        const FEasel Wall=Room(3,650.);
+        for(double Way:{-1.,1.})
+        {
+            // Two painted boards on oak rails, with a gilded one over them.
+            const FEasel Board0=Wall.On(V(0,Way*187.,0));
+            for(int J=0;J<4;++J)Dress(Id,Board0,V(-2,-74.+J*37.,105.4),V(2.4-J%2*.7,-74.+J*37.+36.4,268),Lagoon);
+            for(double Z:{104.,186.})Dress(Id,Board0,V(-2,-76,Z),V(4.4,76,Z+6.),OakPale);
+            Eased(Id,Board0,V(-2,-78,266),V(6,78,274),Gilt,2.);
+            for(double S:{-1.,1.})Dress(Id,Board0,V(-2,S*76.-3.,102),V(4.8,S*76.+3.,267),Oak);
+        }
+        // The forks stand in the lower rail and lean on the upper one.
+        static constexpr double Scale[][2]={{132.4,120.},{166.,100.},{195.4,84.},{221.,70.},{243.8,58.}};
+        for(int J=0;J<5;++J)Fork(Id,Wall.On(V(7.8,Scale[J][0],111)),Scale[J][1],J%2?Copper:Gilt);
+        const FEasel Hand=Wall.On(V(7.4,-187.,0));
+        // Each tool has a peg of its own.
+        static constexpr double Pegs[][2]={{53.,242.},{63.,242.},{24.,240.},{32.,240.},{-8.,212.},{-48.,228.}};
+        for(const auto& Peg:Pegs)Spar(Id,Hand.At(V(-6,Peg[0],Peg[1])),Hand.At(V(3.6,Peg[0],Peg[1]+.8)),1.2,OakPale,5);
+        Hammer(Id,Hand.On(V(0,58,174)),74.,13.,CopperShade,true);
+        Hammer(Id,Hand.On(V(0,28,186)),60.,9.6,Iron,false);
+        Tongs(Id,Hand.On(V(0,-8,160)),96.,false,IronPale);
+        Tongs(Id,Hand.On(V(0,-48,168)),88.,true,Gilt);
+        // Chisels and scrapers stand in the lower rail by size.
+        for(int J=0;J<6;++J)
+        {
+            const double Y=-60.+J*24.,Long=20.+J*3.;
+            Spun(Id,Hand.On(V(0,Y,111)),{{0.,0.,Hide},{2.,.6,Hide},{2.7,6.,OakPale},{2.2,14.,OakPale},{2.6,16.,Gilt},{2.2,18.,Shade(Gilt,.8)},{0.,18.4,Gilt}},8);
+            Eased(Id,Hand,V(-1.1,Y-2.2-J%2,128),V(1.1,Y+2.2+J%2,130.+Long),IronPale,.8);
+        }
+
+        // It hangs from a joist of the gallery, over the bench and clear of the lane.
+        const int Beam=Deck[1];
+        const FEasel Block=Bay(3,618.,294.).On(V(0,-90,0));
+        Eased(Beam,Block,V(-6,-6.6,-1.6),V(6,6.6,12.6),Iron,1.4);
+        for(double X:{-4.8,4.8})
+        {
+            Eased(Beam,Block,V(X-.9,-2.8,-20),V(X+.9,2.8,0),Iron,.7);
+            Eased(Beam,Block,V(X-.9,-2.8,-116),V(X+.9,2.8,-94),Iron,.7);
+        }
+        Sheave(Beam,Block.On(V(0,0,-15)),10.,2.2,Copper);
+        Sheave(Beam,Block.On(V(0,0,-100)),8.4,2.2,Copper);
+        TArray<V,TInlineAllocator<24>> Loop;
+        for(int J=0;J<=5;++J)Loop.Add(Block.At(V(0,9.6*cos(J*Pi*.2),-15.+9.6*sin(J*Pi*.2))));
+        for(int J=0;J<=5;++J)Loop.Add(Block.At(V(0,-8.*cos(J*Pi*.2),-100.-8.*sin(J*Pi*.2))));
+        // Loop has to close, so it ends where it began.
+        const V Start=Loop[0];
+        Loop.Add(Start);
+        Chain(Beam,Loop,8.6,IronPale);
+        Kit.Art(Beam).Hoop(Kit.At(Block.At(V(0,0,-120))),4.6,1.3,Gilt,14,6,Kit.Turn(Block.Turn*Axle()));
+        PourBell(Kit.Art(Beam),Kit.At(Block.At(V(0,0,-157))),21.,Mix(Copper,HeatPlum,.3f),Gilt,22,Kit.Turn(Block.Turn));
+    }
+
+    // The corner behind the pit. A sheet of copper guards the plaster from the crucible and has
+    // taken every colour from it. The winch that lifts the ladle is on one side, and on the
+    // other a mould that is still warm hangs next to the board that shaped it.
+    void CastingCorner()
+    {
+        if(!Ornate)return;
+        const int Id=Hall[5][0];
+        const FEasel Wall=Room(5,650.);
+        constexpr int Marks=32;
+        TArray<FVector2D,TInlineAllocator<Marks>> Inner,Outer;
+        for(int J=0;J<Marks;++J)
+        {
+            // Round the window that is there, and a square with soft corners.
+            const double A=J*2.*Pi/Marks,Y=cos(A),Z=sin(A);
+            const double Far=FMath::Pow(FMath::Pow(FMath::Abs(Y)/104.,7.)+FMath::Pow(FMath::Abs(Z)/106.,7.),-1./7.);
+            Inner.Emplace(63.*Y,176.+63.*Z);
+            Outer.Emplace(Far*Y,178.+Far*Z);
+        }
+        Casting(Id,Wall,Inner,Outer,.2,-.5,2.8,2.6,[&](double Far,int K)
+        {
+            // It is hottest right behind the crucible.
+            const FVector2D Place=FMath::Lerp(Inner[K],Outer[K],Far)-FVector2D(0.,236.);
+            return Temper(1.12-Place.Size()/118.+.08*sin(K*1.9+Far*3.));
+        });
+        for(int J=0;J<Marks;J+=4)
+        {
+            const FVector2D Place=FMath::Lerp(Inner[J],Outer[J],.84);
+            Stud(Id,Wall.At(V(2.8,Place.X,Place.Y)),Wall.Turn.GetAxisX(),2.8,Gilt);
+        }
+        Winch(Id,Wall.On(V(0,-140,130)),120.,-1.,58.,Copper,Gilt);
+        Flask(Id,Wall.On(V(0,152,126)),27.,13.,.55,false);
+        Strickle(Id,Wall.On(V(4.,206,128)),33.,1.);
+        // Over them is a smaller pair, and this half has not let go of its bell yet.
+        Flask(Id,Wall.On(V(0,152,216)),24.,12.,0.,true);
+        Strickle(Id,Wall.On(V(4.,206,212)),28.,1.);
+        for(double Z:{108.,198.})Dress(Id,Wall,V(-2,108,Z),V(4.4,258,Z+5.),Oak);
+        // Both spindles hang from a peg by their upper end.
+        for(double Z:{128.+1.7*33.,212.+1.7*28.})Spar(Id,Wall.At(V(-1,206,Z+2.)),Wall.At(V(9.4,206,Z)),1.7,Gilt);
+    }
+    // The rear wall, under the brim. Moulds lean on a ledge beside the loading door, where the
+    // carts come in, and further along are the boards that they are swept with. Two of those on
+    // one spindle leave the shape of a whole bell between them.
+    void RearWall()
+    {
+        if(!Ornate)return;
+        for(int K:{3,5,6})
+        {
+            const int Id=Hall[K][0];
+            const FEasel Wall=Bay(K,690.);
+            // Towards the door in bay 4. Bay 6 has no door, and follows bay 5.
+            const double Way=K==3?1.:-1.;
+            const FEasel Ledge=Wall.On(V(0,Way*164.,0));
+            Dress(Id,Ledge,V(-2,-78,96),V(21,78,102.4),OakPale);
+            Eased(Id,Ledge,V(20,-79,95),V(23,79,103.6),Copper,1.2);
+            for(double Y:{-52.,52.})Dress(Id,Ledge,V(-2,Y-4.,76),V(15,Y+4.,96),Timber);
+            Flask(Id,Ledge.On(V(0,0,120.7)),44.,16.,K==5?.6:.16,K!=5);
+            Dress(Id,Ledge,V(-2,-70,219),V(5,70,227),Timber);
+
+            const FEasel Pair=Wall.On(V(0,-Way*164.,0));
+            for(double S:{-1.,1.})Strickle(Id,Pair.On(V(4.4,0,120)),46.,S);
+            for(double Z:{100.,210.})Dress(Id,Pair,V(-2,-76,Z),V(5,76,Z+8.),Timber);
+            Spar(Id,Pair.At(V(-1,0,203.4)),Pair.At(V(11,0,201.4)),2.,Gilt);
+            for(double S:{-1.,1.})for(double Z:{104.,214.})Stud(Id,Pair.At(V(5,S*70.,Z)),Wall.Turn.GetAxisX(),2.8,Gilt);
+        }
+        // The tools of the pour are on one pier of the door, and a winch for the carts on the other.
+        const FEasel Pier=Bay(4,690.);
+        LongTools(Hall[4][0],Pier.On(V(0,-205,262)),154.);
+        Winch(Hall[4][1],Pier.On(V(0,217,128)),126.,-1.,64.,Verdigris,Gilt);
+    }
+    // Both halves of the first mould that the guild ever opened hang by its front door. One is
+    // empty and the other one still has its bell.
+    void FrontPiers()
+    {
+        if(!Ornate)return;
+        const FEasel Wall=Bay(0,690.);
+        for(int S:{0,1})
+        {
+            const FEasel Pier=Wall.On(V(0,S?204.:-204.,0));
+            Flask(Hall[0][S],Pier.On(V(0,0,143)),33.,11.,S?0.:.3,S==1);
+            Dress(Hall[0][S],Pier,V(-2,-56,218),V(5,56,226),Timber);
+            for(double Y:{-48.,48.})Stud(Hall[0][S],Pier.At(V(5,Y,222)),V::ForwardVector,2.8,Gilt);
+        }
+    }
+    // One more stands inside the hatch, for what comes up on the jib.
+    void HatchWinch()
+    {
+        if(!Ornate)return;
+        const FEasel Wall=Stave(4,Hem,Waist);
+        Winch(Skirt[4][0],Wall.On(V(-36,182,129),Spin(Pi)),116.,-1.,60.,Gilt,GiltPale);
+    }
+    // What hangs on the inner side of the piers of the loading door.
+    void LoadingDoor()
+    {
+        if(!Ornate)return;
+        const FEasel Wall=Room(4,650.);
+        LongTools(Hall[4][1],Wall.On(V(0,-201,262)),150.);
+        Apron(Hall[4][0],Wall.On(V(0,166,206)),58.,96.,Hide);
+        Apron(Hall[4][0],Wall.On(V(0,228,206)),54.,90.,Vermilion);
+        Dress(Hall[4][0],Wall,V(-2,140,214),V(3,262,223),Timber);
+    }
+
+    // The long tools of the pour, on either side of the loading door: a ladle, a skimmer and a
+    // plunger, hung by the eye with their heads down, and the aprons of those who use them.
+    void LongTools(int Id,const FEasel& E,double Long)
+    {
+        if(!Ornate)return;
+        Dress(Id,E,V(-2,-61,-5),V(4,61,5),Timber);
+        for(double Y:{-46.,0.,46.})
+        {
+            Spar(Id,E.At(V(3,Y,0)),E.At(V(11,Y,2)),1.4,Gilt);
+            Kit.Art(Id).Hoop(Kit.At(E.At(V(8.4,Y,-3.6))),4.4,1.2,Iron,12,5,Kit.Turn(E.Turn*Axle()));
+            Spar(Id,E.At(V(8.4,Y,-8)),E.At(V(8.4,Y,-Long)),1.9,Iron);
+            // The grip is bound in hide.
+            Spun(Id,E.On(V(8.4,Y,-44)),{{1.8,0.,Shade(Hide,.7)},{3.1,1.4,Hide},{3.,14.,Shade(Hide,1.1)},{3.1,28.6,Hide},{1.8,30.,Shade(Hide,.8)}},8);
+        }
+        const FEasel Face=E.On(V(8.4,0,-Long),Axle());
+        // In the frame of a lathe that lies on its side, the wall runs along X and up along Y.
+        Spun(Id,Face.On(V(-46,-12,0)),{{0.,-5.6,CopperShade},{15.6,-5.6,Shade(CopperShade,1.2)},{17.4,-3.,Shade(Copper,1.1)},{15.8,2.4,Copper},{10.,7.4,Temper(.62)},{0.,9.4,Temper(.9)}},18);
+        Spun(Id,Face.On(V(0,-11,0)),{{17.6,-1.4,Shade(IronPale,.7)},{18.4,.6,IronPale},{16.4,2.,Shade(IronPale,1.1)},{14.8,.8,Shade(IronPale,.8)},{0.,.2,Shade(IronPale,.7)}},18);
+        for(int K=0;K<6;++K)Spun(Id,Face.On(Compass(K*Pi/3.)*8.6+V(0,-11,.9)),{{2.5,0.,BellMouth},{0.,0.,BellMouth}},7);
+        Spun(Id,E.On(V(8.4,46,-Long-13.)),{{0.,0.,CopperShade},{9.4,0.,CopperShade},{10.4,3.,Temper(.8)},{9.6,16.,Temper(.44)},{3.4,21.,Temper(.16)},{0.,22.,HeatTeal}},14);
+    }
+    // An apron of cloth or hide on a peg. It falls in folds that are deepest at its hem, and years
+    // of sparks have browned the lower half.
+    void Apron(int Id,const FEasel& E,double Wide,double Tall,const Paint& Tone)
+    {
+        if(!Ornate)return;
+        constexpr int Cols=10,Rows=7;
+        auto& M=Kit.Art(Id);
+        auto Fold=[&](double U,double T)
+        {
+            // It is gathered at the bib and opens below the waist.
+            const double Half=Wide*(T<.34?.27+.05*T:FMath::Lerp(.29,.5,FMath::Min(1.,(T-.34)*5.)));
+            return V(3.4+(1.+4.2*T)*(.55+.45*sin(U*9.4+T*1.6)),U*Half,-Tall*T-1.6*cos(U*3.)*T);
+        };
+        const int First=M.P.Num();
+        for(int J=0;J<=Rows;++J)for(int K=0;K<=Cols;++K)
+        {
+            const double T=double(J)/Rows,U=2.*K/Cols-1.;
+            const V Across=Fold(U+.03,T)-Fold(U-.03,T),Down=Fold(U,FMath::Min(1.,T+.03))-Fold(U,FMath::Max(0.,T-.03));
+            V Out=Across^Down;
+            if(Out.X<0.)Out=-Out;
+            const double Scorch=FMath::Max(0.,T-.45)*(.55+.45*sin(U*7.+T*11.));
+            M.Vertex(WorldAt(E,Fold(U,T)),WorldDir(E,Out),Mix(Shade(Tone,.86+.2*sin(U*9.4+T*1.6)),LoamShade,float(FMath::Clamp(Scorch,0.,.8))));
+            const int Here=First+J*(Cols+1)+K;
+            if(J && K)Patch(M,Here-Cols-2,Here-Cols-1,Here,Here-1);
+        }
+        // Its band and the peg that it hangs on.
+        Dress(Id,E,V(1.6,-.29*Wide,-2.),V(7.4,.29*Wide,2.),Hide);
+        const V Neck[]={E.At(V(4,-.25*Wide,0)),E.At(V(4,-.1*Wide,13)),E.At(V(4,.1*Wide,13)),E.At(V(4,.25*Wide,0))};
+        Tube(Id,Neck,1.,1.,5,Hide);
+        Spar(Id,E.At(V(-1,0,12)),E.At(V(9,0,15)),1.7,OakPale,6);
     }
 
     // Furniture ------------------------------------------------------------
@@ -2217,6 +3079,26 @@ struct FFoundry
         Dress(Id,E,V(-26,-142,-8),V(26,142,16),CopperShade);
         Burst(Id,E.On(V(23,-44,62)),36,CopperShade,Gilt,Copper);
         Flame(Id,E.On(V(-24.2,-44,24),Spin(Pi)),56,76,Gilt);
+        if(!Ornate)return;
+        // The glazed check of the hall goes on round its foot, and stops short of either mark.
+        // Bells in relief stand over it where the wall is high enough.
+        auto Check=[&](const FEasel& Side,double From,double To)
+        {
+            Dress(Id,Side,V(-1,From,15.6),V(1.8,To,47),Lagoon);
+            Eased(Id,Side,V(-1,From-1.,46.4),V(4.4,To+1.,51.6),Gilt,1.4);
+            const int Count=FMath::Max(2,FMath::RoundToInt32((To-From)/19.));
+            const double Step=(To-From)/Count;
+            for(int J=0;J<Count;++J)Tile(Id,Side,V(1.4,From+J*Step,J%2?31.6:17.),V(3.6,From+(J+1)*Step,J%2?46.2:31.6),LagoonPale);
+        };
+        const FEasel Street=E.On(V(23,0,0)),Inside=E.On(V(-23,0,0),Spin(Pi));
+        Check(Street,-139.,-93.);
+        Check(Street,5.,139.);
+        Check(Inside,-139.,10.);
+        Check(Inside,78.,139.);
+        HalfBell(Id,Street.On(V(0,29,66)),16.,6.,Copper,Gilt);
+        HalfBell(Id,Street.On(V(0,-114,66)),16.,6.,Copper,Gilt);
+        HalfBell(Id,Inside.On(V(0,-22,66)),16.,6.,Copper,Gilt);
+        HalfBell(Id,Inside.On(V(0,110,66)),16.,6.,Copper,Gilt);
     }
 
     void Yard()
@@ -2332,7 +3214,47 @@ struct FFoundry
         // The mark leans back with the wall that it is cast on.
         Burst(Giant,Plan().On(Crib+V(0,-67,68),Spin(-Pi*.5)*FQuat(V::RightVector,-.28)),24,CopperShade,Gilt,GiltPale,13.);
         PourBell(Kit.Art(Sister),Kit.At(Earth+Up(-2)),54,Verdigris,Gilt,32,Kit.Turn(),false);
+        // It was lifted out of the ground today. The sound bow, where it is thickest, still has the
+        // colours of its heat, and flames are cast round the shoulder but for the place of the mark.
+        const V Lip0=Crib+Up(28);
+        Spun(Giant,Plan().On(Lip0),{{74.3,20.4,Temper(1.)},{71.9,25.4,Temper(.78)},{68.8,32.,Temper(.54)},{65.9,42.,Temper(.3)},{63.4,50.6,Temper(.06)}},40);
+        for(int K=0;K<12;++K)
+        {
+            const double A=(K+.5)*Pi/6.;
+            if(sin(A)<-.8)continue;
+            Flame(Giant,Plan().On(Lip0+Compass(A)*62.2+Up(57.),Spin(A)*FQuat(V::RightVector,-.185)),20,24,Gilt,62.);
+        }
+        // Two chains hold it to the crib. They go through its crown and down over the flank.
+        for(double Turn:{0.,Pi})
+        {
+            const double A=Turn+.505;
+            static constexpr double Rises[]={1.5,1.36,1.22,1.05,.85,.62,.4,.2,.06};
+            TArray<V,TInlineAllocator<16>> Lash;
+            Lash.Add(Crib+Compass(A)*3.+Up(164));
+            for(double Rise:Rises)Lash.Add(Lip0+Compass(A)*(BellReach(Rise)*84.+4.)+Up(Rise*84.+(Rise>1.2?3.6:1.)));
+            const V Ring0=Crib+Spin(Turn).RotateVector(V(95,52,30));
+            Lash.Add(Ring0+Up(4));
+            Chain(Giant,Lash,11.,Iron);
+            Kit.Art(Giant).Hoop(Kit.At(Ring0+Up(3)),5.,1.4,IronPale,12,5,Kit.Turn(Spin(A)*FQuat(V::ForwardVector,Pi*.5)));
+        }
+        for(double X:{-1.,1.})for(double S:{-1.,1.})Eased(Giant,Plan().On(Crib),V(X*88.,S*52.-14.4,-7),V(X*101.6,S*52.+14.4,29.4),Iron,1.4);
+        // The small one has settled into its loam. A pair of copper wires is let into the wall.
+        Spun(Sister,Plan().On(Earth),{{68.,.8,Shade(LoamShade,.8)},{62.,4.,LoamShade},{54.,5.6,Loam},{50.,5.,Shade(LoamShade,.7)}},26);
+        for(double Rise:{.42,.92})
+        {
+            const double R=54.*(Rise<.5?.797:.683),Z=54.*Rise-2.;
+            Spun(Sister,Plan(Z).On(Earth),{{R-.6,-2.,Shade(Copper,.7)},{R+2.,0.,Copper},{R-1.4,2.4,Shade(Copper,1.1)}},32);
+        }
 
+        // Two iron straps keep the birch for the kiln in its pile.
+        static constexpr double Hull[][2]={{-72.,3.},{-72.4,23.},{-69.,35.4},{-46.,76.4},{-36.2,86.},{-24.,89.4},{24.,89.4},{36.2,86.},{46.,76.4},{69.,35.4},{72.4,23.},{72.,3.}};
+        for(double X:{-60.,60.})
+        {
+            TArray<V,TInlineAllocator<16>> Strap;
+            for(const auto& Mark:Hull)Strap.Add(Pile.At(V(X,Mark[0],Mark[1])));
+            Tube(Logs,Strap,1.9,1.9,6,Iron);
+            Eased(Logs,Pile,V(X-4.,-5,87.6),V(X+4.,5,93.4),Copper,1.2);
+        }
         for(int J=0;J<5;++J)
         {
             const bool Upper=J>2;
@@ -2342,6 +3264,8 @@ struct FFoundry
             {
                 const FEasel Sawn=Pile.On(V(X,From.Y,From.Z),FQuat(V::RightVector,X>0.?Pi*.5:-Pi*.5));
                 Spun(Logs,Sawn,{{20.4,0.,OakPale},{0.,0.,OakPale}},18);
+                // Rings of its years, a little off the middle.
+                for(double R:{15.4,9.8,4.6})Spun(Logs,Sawn.On(V(1.4-.08*R,.6,.4)),{{R,0.,Shade(Oak,.86)},{R-1.5,0.,Shade(Oak,.86)}},12);
             }
         }
     }
@@ -2390,6 +3314,15 @@ struct FFoundry
         Castings();
         Furnishings();
         Yard();
+        // Art only, on panels that stand already.
+        Overhead();
+        CoolingRack();
+        TuningWall();
+        CastingCorner();
+        LoadingDoor();
+        HatchWinch();
+        RearWall();
+        FrontPiers();
         Sockets();
     }
 };

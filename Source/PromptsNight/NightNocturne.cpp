@@ -109,6 +109,34 @@ static FBay WingBay(int K,double Z=0.){return Radial(180.-60.*Way(K),Z);}
 static FBay SeamOf(int K,double Z=0.){return Radial(180.-45.*Way(K),Z);}
 static FBay TipOf(int K,double Z=0.){return Radial(180.-75.*Way(K),Z);}
 
+// The stage is laid flush in the court, between the dance floor and the cafe, with the piano and
+// the drums on it. It is only paving: it stops nobody, and the aisle and every walk pass it by.
+// Its plan is a crescent, what is left of a circle once a smaller one round Focus is taken out.
+// Angles on it are in radians from its own axis, and its two horns end at StageHorn.
+constexpr double StageAxis=80.,StageFront=236.,StageShift=387.7,StageRound=330.3,StageHorn=1.0039;
+// How far from Focus the back edge lies in a direction, once it has been drawn in by Inset.
+static double StageBack(double Angle,double Inset=0.)
+{
+    const double Off=StageShift*sin(Angle),R=StageRound-Inset;
+    return StageShift*cos(Angle)+FMath::Sqrt(FMath::Max(0.,R*R-Off*Off));
+}
+// Whether the boards cover a place in the court, whose angles count from the path.
+static bool OnStage(double R,double Angle)
+{
+    const double Off=Angle-FMath::DegreesToRadians(StageAxis);
+    return R>StageFront && FMath::Abs(Off)<StageHorn && R<StageBack(Off,4.);
+}
+// How wet a stone of the court is. The marsh comes up along the foot of the walls, most of all
+// behind the house, and a few hollows never quite dry.
+static double Damp(double R,double Angle)
+{
+    const double Off=FMath::RadiansToDegrees(FMath::Abs(Angle-Circle*.5));
+    const double Rear=R>1190. && Off<84.?.8+.2*sin(Angle*9.):0.;
+    const double Wall=R<620. && Off<74.?.7*FMath::SmoothStep(470.,590.,R):0.;
+    const double Pool=.85*FMath::SmoothStep(.42,.86,sin(.0093*R+2.1*sin(Angle*2.))*sin(Angle*3.+.0031*R+.6));
+    return FMath::Clamp(FMath::Max3(Rear,Wall,Pool),0.,1.);
+}
+
 // The crescent horn. U runs from the mouthpiece round the crescent and out of
 // the bell, which leaves the plane of the crescent along local X. It is drawn
 // 345 cm in radius and used at several sizes.
@@ -672,6 +700,88 @@ struct FNocturne
             Girth.Add(FMath::Lerp(R0,R1,T));
         }
         Sweep(Id,Line,Girth,Sides,[&](int){return Tone;});
+    }
+
+    // A carved band that follows a line on a face: a flat crest between two worn shoulders. Line
+    // maps 0 to 1 onto a place along the face and up it, and Half is half the width of the band
+    // there. It stands Proud of X and slopes down to the face at both ends. Its back is open, so
+    // it has to lie on something, and two bands that cross need a different Proud.
+    void Fretwork(int Id,const FBay& F,double X,double Proud,int Count,Paint Tone,TFunctionRef<FVector2D(double)> Line,TFunctionRef<double(double)> Half)
+    {
+        if(!Ornate)return;
+        auto& Mesh=Kit.Art(Id);
+        const FQuat World=Kit.Turn(F.Turn);
+        const Paint Shade=Tinted(Tone,.6f);
+        const int First=Mesh.P.Num();
+        for(int J=0;J<=Count;++J)
+        {
+            const double T=double(J)/Count,Wide=Half(T);
+            const FVector2D Spot=Line(T),Ahead=(Line(FMath::Min(1.,T+.01))-Line(FMath::Max(0.,T-.01))).GetSafeNormal();
+            const FVector2D Aside(-Ahead.Y,Ahead.X);
+            for(int K=0;K<4;++K)
+            {
+                const bool Crest=K%3!=0;
+                const double S=K<2?-1.:1.,Out=S*(Crest?FMath::Max(.3*Wide,Wide-.5*Proud):Wide),Lean=S*(Crest?.34:1.3);
+                const double High=Crest && J>0 && J<Count?Proud:-.2;
+                Mesh.Vertex(Kit.At(F.At(V(X+High,Spot.X+Aside.X*Out,Spot.Y+Aside.Y*Out))),
+                    World.RotateVector(V(1.,Aside.X*Lean,Aside.Y*Lean).GetSafeNormal()),Crest?Tone:Shade);
+                if(!J || !K)continue;
+                const int Here=First+4*J+K,Back=Here-4;
+                Mesh.Tri(Back-1,Back,Here-1);
+                Mesh.Tri(Back,Here,Here-1);
+            }
+        }
+    }
+    // A velvet curtain gathered against a face, from Top down to Hem. A gilt cord at Tie draws
+    // it in towards T1, and under that it falls open again. Without one it hangs straight. Every
+    // second pleat lies back on X, both edges too, and the crests stand Deep out from there.
+    void Drape(int Id,const FBay& F,double X,double T0,double T1,double Hem,double Top,double Deep,int Pleats,double Tie=0.)
+    {
+        if(!Ornate)return;
+        // From the heading down: how high, how far the free edge is drawn in, and how full.
+        struct FDrop
+        {
+            double Z,In,Full;
+        };
+        const bool Tied=Tie>0.;
+        const double Waist=Tied?Tie:FMath::Lerp(Hem,Top,.4);
+        const FDrop Drops[]={{Top,0.,.5},{Top-4.,0.,.86},{FMath::Lerp(Top,Waist,.4),.06,1.},{FMath::Lerp(Top,Waist,.72),.26,.92},
+            {FMath::Lerp(Top,Waist,.92),.54,.66},{Waist,.64,.5},{FMath::Lerp(Waist,Hem,.14),.58,.64},{FMath::Lerp(Waist,Hem,.5),.46,.92},
+            {Hem+4.6,.4,1.},{Hem+4.6,.4,1.},{Hem,.4,1.05}};
+        constexpr int Rows=UE_ARRAY_COUNT(Drops)-1;
+        const int Cols=4*Pleats;
+        const Paint Gilt(0xf2c063,.58f);
+        auto Crest=[](int I){return .5-.5*cos(I*Circle*.25);};
+        Sheet(Id,Rows,Cols,F.Turn.GetAxisX(),[&](int J,int I)
+        {
+            const FDrop& Drop=Drops[J];
+            const double Full=Tied?Drop.Full:FMath::Max(.8,Drop.Full);
+            const double Out=Deep*Full*Crest(I)*(.88+.12*sin(I*1.9+J*.5));
+            return F.At(V(X+.3+Out,FMath::Lerp(FMath::Lerp(T0,T1,Tied?Drop.In:0.),T1,double(I)/Cols),Drop.Z));
+        },[&](int J,int I){return Tinted(J>Rows-2?Gilt:Velvet,float(.46+.72*Crest(I)));});
+        if(!Tied)return;
+        // The cord goes round the front of the gathers to a rosette on the wall, and its end hangs
+        // from there in a tassel.
+        const double Free=FMath::Lerp(T0,T1,.6),Reach=.5*Deep+2.4;
+        Bough(Id,8,1.5,1.5,Gilt,6,[&](double T){return F.At(V(X+Reach*sin(T*Circle*.5),FMath::Lerp(Free,T1,T),Waist+4.*T*T));});
+        Spun(Id,F.At(V(X-.3,T1,Waist+4.)),F.Turn*Outward(),10,{{0.,4.2,BrassDeep},{2.4,4.8,Brass},{4.6,3.2,BrassPale},{5.6,0.,BrightGold}});
+        Spun(Id,F.At(V(X+4.2,T1,Waist+2.)),7,{{-19.,0.,Gilt},{-18.4,2.7,Gilt},{-8.,2.,Gilt},{-7.,3.,BrightGold},{-4.,2.5,BrightGold},{0.,.7,Gilt}});
+    }
+    // A brass rod with a ball at each end, for a curtain to hang from. Three studs hold it X off
+    // the face. T0 is the lower end.
+    void CurtainRod(int Id,const FBay& F,double X,double T0,double T1,double Z)
+    {
+        const double Long=T1-T0;
+        Turnery(Id,F.At(V(X,T0,Z)),F.At(V(X,T1,Z)),8,{{-5.4,0.,BrassPale},{-3.8,2.7,BrassPale},{-1.,3.8,BrassPale},{1.8,2.8,Brass},{3.4,1.7,BrassDeep},{3.4,1.7,Brass},
+            {Long-3.4,1.7,Brass},{Long-3.4,1.7,BrassDeep},{Long-1.8,2.8,Brass},{Long+1.,3.8,BrassPale},{Long+3.8,2.7,BrassPale},{Long+5.4,0.,BrassPale}});
+        for(double T:{T0+8.,.5*(T0+T1),T1-8.})Tube(Id,F.At(V(-1,T,Z)),F.At(V(X,T,Z)),1.2,BrassDeep,6);
+    }
+    // A bulb in a spun dish that looks along X. Its light falls off across the dish in the paint
+    // alone, so it costs no lamp. R is the rim.
+    void Dish(int Id,const FBay& F,V At,double R,int Sides)
+    {
+        Spun(Id,F.At(At),F.Turn*Outward(),Sides,{{-.3,.94*R,BrassDeep},{.2*R,R+.3,Brass},{.3*R,R,BrassPale},{.24*R,.88*R,Mixed(Brass,AmberPane,.35)},
+            {.14*R,.62*R,Mixed(AmberPane,Candle,.25)},{.1*R,.34*R,Candle},{.1*R,.3*R,AmberPane},{.34*R,.4*R,Candle},{.62*R,.3*R,Candle},{.74*R,0.,Pearl}});
     }
 
     // Hook is inside timber of the same panel, so no cord starts in mid-air.
@@ -1355,6 +1465,7 @@ struct FNocturne
                 Spun(Posts,Cleat,12,{{-25.,7.8,BrassDeep},{-23.,9.7,Brass},{-20.,9.7,BrassPale},{-18.,8.9,BrassDeep},{-8.,.76*Knob,BrassDeep}});
                 Finial(Posts,Cleat-Lift(8.),Knob,12);
                 Spun(Posts,Cleat,12,{{-5.,7.4,Shade},{-3.8,10.2,PlumWood},{-1.8,10.4,PlumWood},{-.8,9.,Shade},{.2,11.2,PlumWood},{2.2,11.2,PlumWood},{3.2,9.6,Shade}},true);
+                RingBed(Posts,Base,20,47,1.75,30+2*K+(Cleat.X>100.?1:0));
             }
         }
     }
@@ -1494,8 +1605,43 @@ struct FNocturne
         Spun(Id,Foot,Sides,{{Tall-10.,R-2.2,BrassDeep},{Tall-7.2,R+.3,Brass},{Tall-2.6,R+.2,BrassPale},{Tall-1.,R-2.4,Brass},
             {Tall-1.,R-2.4,Tinted(Ivory,.78f)},{Tall,R-5.,Ivory},{Tall,R-5.,Ivory},{Tall,0.,Ivory}},true);
     }
-    // A marching drum serves as a table between two low ones.
-    void DrumTable(V Foot,double Angle,int Floor,Paint Shell)
+    // A cymbal is one thin skin, from under its cup out to the edge and back, with two dark lines
+    // left on it by the lathe. R is its edge.
+    void Splash(int Id,V At,FQuat Pose,double R,int Sides)
+    {
+        const double S=R/28.2;
+        Spun(Id,At,Pose,Sides,{{-1.6*S,0.,BrassDeep},{-4.6*S,27.8*S,BrassDeep},{-4.1*S,28.2*S,BrassPale},{-2.9*S,23.4*S,BrassPale},{-2.7*S,22.4*S,BrassDeep},
+            {-1.2*S,17.*S,BrassPale},{-.4*S,13.6*S,BrassDeep},{1.*S,8.*S,BrassPale},{4.2*S,5.4*S,Brass},{5.4*S,0.,BrassPale}});
+    }
+    // What makes a lounge kit of the drum table on the stage. The middle drum is played, the coral
+    // one is the drummer's seat, and the brushes lie where they were put down. X is away from the
+    // seats in the court. The stands are thin, and stay within a hand of the drums.
+    void Cocktail(int Id,const FBay& F)
+    {
+        if(!Ornate)return;
+        // The ride is clamped to the side of the middle drum and leans towards whoever plays it.
+        const V Rod(34,-17,0);
+        Turnery(Id,F.At(Rod+Lift(18)),F.At(Rod+Lift(118)),8,{{0.,0.,BrassPale},{.8,1.6,Brass},{93.,1.3,BrassPale},{94.,2.5,BrassDeep},{96.,2.5,Brass},
+            {97.4,1.,BrassPale},{106.,.9,BrassPale},{106.8,0.,BrassPale}});
+        for(double Z:{31.,59.})Turnery(Id,F.At(V(29,-14.5,Z)),F.At(V(39,-19.5,Z)),7,{{0.,2.4,BrassDeep},{7.4,2.6,Brass},{8.8,1.5,BrassPale},{9.3,0.,BrassPale}});
+        Splash(Id,F.At(Rod+Lift(117.4)),F.Turn*FQuat(V::ForwardVector,-.2)*FQuat(V::RightVector,-.12),26,24);
+        // The hi-hat stands between that drum and the one beside it.
+        const V Hat(-16,-48,0);
+        Spun(Id,F.At(Hat),10,{{3.4,8.4,PlumWood},{4.8,8.8,BrassDeep},{6.,6.4,Brass},{8.,1.6,BrassPale},{8.,1.2,Brass},{103.,1.,BrassPale},{104.,0.,BrassPale}});
+        Splash(Id,F.At(Hat+Lift(87)),F.Turn*FQuat(V::ForwardVector,Circle*.5),15.5,18);
+        Splash(Id,F.At(Hat+Lift(93)),F.Turn,15.5,18);
+        for(double S:{-1.,1.})
+        {
+            // A wire brush: a turned grip, and a fan of wires that rests on the skin.
+            const FBay Brush(F.At(V(-3,7.*S+6.,74.9)),F.Turn*FQuat(V::UpVector,Circle*.25+.42*S));
+            Turnery(Id,Brush.Base,Brush.At(V(1,0,.05)),7,{{-1.,.5,Brass},{.6,1.1,BrassPale},{2.,.9,CoralDeep},{14.,1.1,CoralDeep},{15.6,.8,BrassPale},{16.4,0.,Brass}});
+            Sheet(Id,1,6,V::UpVector,[&](int J,int I){return Brush.At(V(J?-13.:-.6,(I-3)*(J?2.2:.25),J?-.5:.1));},
+                [](int,int I){return I%2?BrassDeep:BrassPale;});
+        }
+        Spun(Id,F.At(V(0,78,0)),18,{{45.6,18.,Tinted(Velvet,.6f)},{48.4,19.6,Velvet},{51.6,17.,Velvet},{53.,8.,Velvet},{52.6,0.,Tinted(Velvet,.7f)}});
+    }
+    // A marching drum serves as a table between two low ones. Played is the set on the stage.
+    void DrumTable(V Foot,double Angle,int Floor,Paint Shell,bool Played=false)
     {
         const int Id=Kit.Panel(Part::Prop);
         const FBay F(Foot,Angle);
@@ -1506,6 +1652,11 @@ struct FNocturne
         Lacing(Id,Foot,11,64,35,7);
         for(double End:{-1.,1.})Drum(Id,F.At(V(0,End*78,0)),19,46,End>0.?CoralDeep:Indigo,16);
         if(!Ornate)return;
+        if(Played)
+        {
+            Cocktail(Id,F);
+            return;
+        }
         // A lit glass and a cup that has an inside.
         Spun(Id,Foot+V(9,-7,0),12,{{73.8,5.4,AmberPane},{77.5,6.2,Candle},{86.,4.8,Candle},{88.,3.2,AmberPane},{87.,0.,Candle}});
         Spun(Id,Foot+V(-11,9,0),12,{{73.8,3.,BrassDeep},{77.,4.4,Brass},{83.,5.5,BrassPale},{83.,4.7,BrassPale},{79.,3.6,DarkWood},{79.,0.,DarkWood}});
@@ -1590,12 +1741,141 @@ struct FNocturne
         for(int J:{0,1})Fade(Id,Lip(J,Cols),Lip(J,0),Lip(J+1,0),Lip(J+1,Cols),Gilt(J,0),Gilt(J+1,0));
         for(int J=0;J<9;++J)Tube(Id,F.At(V(-70,-60+13*J,97)),F.At(V(76-J*J*1.6,-60+9*J,97)),.8,Brass,3);
         Tube(Id,F.At(V(20,40,98)),F.At(Hinge+Open.RotateVector(V(20,100,-2))),1.8,Brass,6);
-        // Keys, cheeks and fallboard at the player's end.
+        // Keybed and cheeks at the player's end. Every key has a round lip, and the fallboard
+        // behind them bears the house crescent.
         Trim(Id,F,V(-114,-68,60),V(-93,68,72),Indigo);
-        Trim(Id,F,V(-112,-62,72),V(-94,62,76),Ivory);
-        for(int J=0;J<14;++J)if(J%7!=2 && J%7!=6)Trim(Id,F,V(-106,-55.4+8.86*J,75),V(-94,-51.4+8.86*J,78.4),PlumWood);
         for(double End:{-1.,1.})Trim(Id,F,V(-114,End*62,60),V(-93,End*71,84),Indigo);
+        for(int J=0;J<14;++J)
+        {
+            constexpr double Key=124./14.;
+            const double Y=Key*(J+.5)-62.;
+            const Paint Coat=Mixed(Ivory,HoneyPale,.06+.06*sin(J*2.2));
+            Sheet(Id,3,2,V::UpVector,[&](int K,int I)
+            {
+                static constexpr double Out[]={-113.4,-113.6,-112.4,-93.},Up[]={71.6,75.4,76.3,76.5};
+                return F.At(V(Out[K],Y+(I-1)*(.5*Key-.28),Up[K]-(I==1?0.:.24)));
+            },[&](int K,int){return K?Coat:Tinted(Coat,.66f);});
+            if(J%7==2 || J%7==6)continue;
+            const Paint Crest=Tinted(PlumWood,1.4f);
+            Moulding(Id,F.Beside(V(0,Y+.5*Key,0),-Circle*.25),Sawn(-107.4),Sawn(-93.4),{{74.6,2.4,PlumWood},{78.4,2.2,PlumWood},{79.6,1.4,Crest},
+                {79.6,-1.4,Crest},{78.4,-2.2,PlumWood},{74.6,-2.4,PlumWood}});
+        }
+        const FBay Fall=F.Beside(V(-94,0,0),Circle*.5);
+        Purfling(Id,Fall,0,-58,58,82,98.4);
+        Crescent(Id,Fall,V(.3,0,90.2),6.4,.8,12);
+        for(double S:{-1.,1.})Glint(Id,Fall,V(.4,S*13.,90.2),2.6,3.8,.9,BrightGold);
+        for(double Y:{-9.,0.,9.})Batten(Id,F.Beside(V(0,Y,0),Circle*.25),77,97,-1.7,1.7,7,8.6,BrassPale);
         Drum(Id,F.At(V(-151,0,0)),19,46,Velvet,16);
+
+        // Tonight's tune stands on a desk that leans back under the lid.
+        Trim(Id,F,V(-87.4,-66,97.6),V(-61,66,101.2),Indigo);
+        const FBay Desk(F.At(V(-72,12,101.2)),F.Turn*FQuat(V::UpVector,Circle*.5)*FQuat(V::RightVector,-.3));
+        Batten(Id,Desk,-42,42,-2,0,-.4,25,RoseWood);
+        Batten(Id,Desk,-42.6,42.6,-.4,4.4,-1,1,Brass);
+        const Paint Paper(0xfff0d6,.94f);
+        for(double S:{-1.,1.})
+        {
+            // A page curls at its outer edge and dips into the fold.
+            Sheet(Id,2,3,Desk.Turn.GetAxisX(),[&](int J,int I)
+            {
+                const double Curl=I==3?1.5:I==0?.9:.25;
+                return Desk.At(V(.3+Curl*(J==2?1.25:.8),S*(.6+7.8*I),1.2+10.8*J));
+            },[&](int J,int I){return Tinted(Paper,I==0?.8f:J==2?1.f:.94f);});
+            // Three staves of swing: one long note and two short.
+            for(int K=0;K<3;++K)
+            {
+                const double Z=5.+6.2*K,Middle=S*12.;
+                Inlay(Id,Desk,1.05,Middle-6.6,Middle+6.6,Z,Z+.4,PlumWood);
+                for(double Beat:{-4.8,.6,3.4})Inlay(Id,Desk,1.15,Middle+Beat-.8,Middle+Beat+.8,Z+.9+.7*((K+int(Beat+5.))%3),Z+2.1+.7*((K+int(Beat+5.))%3),PlumWood);
+            }
+        }
+        // A brass lamp bends over the page. Its shade is brightest next to the bulb.
+        Spun(Id,F.At(V(-79,60,101)),10,{{0.,5.2,BrassDeep},{1.6,5.4,Brass},{2.6,3.4,BrassPale},{4.,1.1,Brass}});
+        Bough(Id,9,1.,.8,Brass,6,[&](double T)
+        {
+            const double W=1.-T;
+            return F.At(V(-79,60,103)*(W*W*W)+V(-78,63,136)*(3.*W*W*T)+V(-82,53,152)*(3.*W*T*T)+V(-86,36,142)*(T*T*T));
+        });
+        const FQuat Tip=FQuat::FindBetweenNormals(V::UpVector,F.Turn.RotateVector(V(-.3,.2,.93)).GetSafeNormal());
+        Spun(Id,F.At(V(-86,36,141)),Tip,12,{{-1.6,0.,Candle},{-2.2,3.4,Candle},{-6.6,7.,AmberPane},{-7.4,7.8,BrassPale},{-6.4,8.,Brass},
+            {-2.2,5.4,BrassPale},{.6,2.4,Brass},{2.4,1.6,BrassDeep},{3.,0.,BrassPale}});
+        Spun(Id,F.At(V(-86,36,141)),Tip,8,{{-7.4,0.,Pearl},{-6.4,1.9,Candle},{-4.2,2.4,Candle},{-2.,1.2,AmberPane}});
+
+        // The singer and the tenor share the crook of the case, which already keeps feet out.
+        Microphone(Id,F.Beside(V(48,58,3.4),Circle*.25));
+        Saxophone(Id,F.Beside(V(78,27,3.4),Circle*.25+.25));
+    }
+    // A spring microphone. The capsule hangs in its ring like a moon in a halo, on a stand with a
+    // clutch halfway up. X is the way it looks.
+    void Microphone(int Id,const FBay& F)
+    {
+        if(!Ornate)return;
+        constexpr double Tall=146.;
+        Spun(Id,F.Base,14,{{0.,12.,Bronze},{1.2,12.6,BrassDeep},{2.8,11.6,BrassPale},{4.2,6.8,Brass},{6.,2.8,BrassDeep},{8.4,2.2,BrassPale},
+            {8.4,1.5,Brass},{82.,1.5,BrassPale}});
+        Spun(Id,F.Base,10,{{80.,1.4,BrassDeep},{81.6,2.9,Brass},{88.4,2.9,BrassPale},{90.,1.,BrassDeep},{90.,1.,Brass},{Tall-16.,1.,BrassPale},
+            {Tall-16.,1.,BrassDeep},{Tall-14.6,2.6,BrassPale},{Tall-11.8,1.5,Brass}});
+        const V Heart=F.At(V(0,0,Tall));
+        const FQuat Look=F.Turn*Outward();
+        Spun(Id,Heart,Look,26,{{-1.7,10.9,BrassDeep},{-1.2,12.1,Brass},{0.,12.6,BrassPale},{1.2,12.1,BrightGold},{1.7,10.9,BrassPale},{1.2,9.7,Brass},
+            {0.,9.2,BrassDeep},{-1.2,9.7,BrassDeep},{-1.7,10.9,BrassDeep}});
+        // The grille is turned in rings over a dark cloth.
+        Spun(Id,Heart,Look,18,{{-3.6,0.,BrassDeep},{-3.2,4.4,Bronze},{-1.6,6.2,Brass},{1.4,6.2,BrassPale},{2.4,5.4,BrightGold},{2.4,5.4,Hollow},{2.,4.6,Hollow},
+            {2.9,3.9,Pearl},{2.3,3.1,Hollow},{3.1,2.3,Pearl},{2.6,1.5,Hollow},{3.2,0.,Pearl}});
+        for(int J=0;J<8;++J)
+        {
+            const double A=Circle*(J+.5)/8.;
+            const V Out(0,cos(A),sin(A));
+            Tube(Id,F.At(Lift(Tall)+Out*5.8),F.At(Lift(Tall)+Out*9.8),.5,J%2?BrassPale:BrassDeep,4);
+        }
+    }
+    // A tenor saxophone on its stand. X is the way the bell looks.
+    void Saxophone(int Id,const FBay& F)
+    {
+        if(!Ornate)return;
+        // Each place is how far along X, the girth, and how high. The first line runs from the
+        // mouthpiece down the body and round the bow, and the second opens into the bell.
+        static const V Body[]={V(-20,1.1,82.5),V(-15.5,1.3,85.6),V(-9.6,1.35,86.4),V(-5.6,1.5,82),V(-4.8,1.75,74),V(-4.4,2.45,50),
+            V(-4,3.25,24),V(-2.2,3.55,14.2),V(2.6,3.75,10.6),V(7.2,3.95,15),V(8.7,4.1,24)};
+        static const V Bell[]={V(8.7,4.1,24),V(9.2,4.8,33),V(10.2,6,42),V(12.2,8.4,49),V(15.6,12.4,54)};
+        constexpr int Bends=30,Flare=8;
+        TArray<V> Line;
+        TArray<double> Girth,Inner;
+        auto Row=[&](const V& Place)
+        {
+            Line.Add(F.At(V(Place.X,0,Place.Z)));
+            Girth.Add(Place.Y);
+        };
+        for(int J=0;J<=Bends;++J)Row(Fair(Body,UE_ARRAY_COUNT(Body),double(J)/Bends));
+        Sweep(Id,Line,Girth,10,[](int J){return J<4?Tinted(PlumWood,.42f):Mixed(Brass,BrassPale,.5+.5*cos(J*.42));});
+        Line.Reset();
+        Girth.Reset();
+        for(int J=0;J<=Flare;++J)
+        {
+            Row(Fair(Bell,UE_ARRAY_COUNT(Bell),double(J)/Flare));
+            Inner.Add(Girth.Last()-.6);
+        }
+        Sweep(Id,Line,Girth,18,[](int J){return Mixed(Brass,BrassPale,double(J)/Flare);});
+        Sweep(Id,Line,Inner,18,[](int J){return Mixed(Bronze,BrassPale,FMath::Square(double(J)/Flare));},true);
+        const FQuat Mouth=FQuat::FindBetweenNormals(V::UpVector,(Line[Flare]-Line[Flare-1]).GetSafeNormal());
+        Kit.Art(Id).Hoop(Kit.At(Line[Flare]),12.1,.9,BrightGold,18,5,Kit.Turn(Mouth));
+        // Ferrules where the neck and the bell join on, and a brace between the two tubes.
+        Spun(Id,F.At(V(-5.2,0,78)),10,{{-1.6,1.5,BrassDeep},{-.7,2.5,BrassPale},{.8,2.5,BrightGold},{1.6,1.5,BrassDeep}});
+        Spun(Id,F.At(V(8.7,0,24)),12,{{-1.8,3.9,BrassDeep},{-.9,4.9,BrassPale},{.9,4.9,BrightGold},{1.8,4.,BrassDeep}});
+        Tube(Id,F.At(V(-2.4,0,36)),F.At(V(5.4,0,36)),.7,BrassPale,5);
+        // Pearl keys down the side that the path sees, between their rods.
+        const FQuat Aside=F.Turn*FQuat(V::ForwardVector,-Circle*.25);
+        for(int J=0;J<6;++J)
+            Spun(Id,F.At(V(-4.7+.1*J,1.8+.25*J,66.-8.2*J)),Aside,8,{{0.,1.9,BrassDeep},{.9,2.1,BrassPale},{1.5,1.6,Brass},{1.5,1.3,Pearl},{1.9,0.,Pearl}});
+        Spun(Id,F.At(V(9,4.4,31)),Aside,9,{{0.,2.7,BrassDeep},{1.2,3.,BrassPale},{2.,2.2,Brass},{2.2,0.,BrightGold}});
+        for(double S:{-1.,1.})Tube(Id,F.At(V(-4.8+2.6*S,1.3,70)),F.At(V(-4.+3.7*S,2.2,22)),.4,BrassPale,5);
+        // The stand holds it by the body and under the bow, from the side away from the keys.
+        const Paint Iron=Tinted(PlumWood,.8f);
+        const V Knee(0,-5.6,6.4);
+        Tube(Id,F.At(Knee-Lift(2.)),F.At(V(0,-5.6,47)),.9,Iron,6);
+        for(const V& Toe:{V(11,8,.6),V(-11,8,.6),V(0,-9.4,.6)})Tube(Id,F.At(Knee),F.At(Toe),.9,Iron,6);
+        Tube(Id,F.At(V(0,-5.6,46)),F.At(V(-4.4,-2.4,46)),.8,Iron,5);
+        Bough(Id,6,.9,.9,Iron,6,[&](double T){return F.At(V(1.8,-6.+12.*T,10.6-4.8*sin(T*Circle*.5)));});
     }
 
     // Two smaller horns on drum plinths mark the way in. They differ in size and
@@ -1613,6 +1893,7 @@ struct FNocturne
             Drum(Id,Foot,58,Tall,K?CoralDeep:Indigo,28);
             Lacing(Id,Foot,11,Tall-10.,57,9);
             HornArt(Id,B,16,32);
+            RingBed(Id,Foot,59,94,1.5,40+K);
         }
     }
 
@@ -1766,6 +2047,26 @@ struct FNocturne
         }
         // A round foot rail, which turns back into the bar at both ends.
         Returned(Id,F.Beside(V(692.6,0,0),0.),-139,139,{{13.6,1.,BrassDeep},{15.,5.,BrassDeep},{19.,6.8,BrassPale},{23.,5.,Brass},{24.4,1.,BrassDeep}});
+        // At the other end from the coffee a cake stands on a brass foot under a wire cover. It
+        // is iced, with a cherry for every bar.
+        const V Stand=F.At(V(664,92,113.6));
+        Spun(Id,Stand,16,{{0.,7.4,BrassDeep},{1.4,7.6,Brass},{2.6,3.,BrassPale},{8.,2.,Brass},{10.,4.,BrassDeep},{11.4,16.6,BrassDeep},{12.6,17.2,BrassPale},
+            {13.2,16.,Brass},{13.2,12.6,Brass},{13.2,12.6,RoseWood},{19.6,12.4,HoneyPale},{19.6,12.4,Ivory},{22.4,12.,Ivory},{23.8,8.,Ivory},{24.,0.,CoralPale}});
+        for(int J=0;J<8;++J)
+        {
+            const double A=Circle*J/8.;
+            Spun(Id,Stand+V(8.6*cos(A),8.6*sin(A),23.2),6,{{0.,1.2,Velvet},{1.2,1.7,CoralDeep},{2.4,1.,CoralPale},{2.8,0.,CoralPale}});
+        }
+        for(int J=0;J<3;++J)
+        {
+            const double A=Circle*J/6.;
+            Bough(Id,8,.5,.5,BrassPale,4,[&](double T)
+            {
+                const double Over=T*Circle*.5;
+                return Stand+V(cos(A),sin(A),0)*(15.6*cos(Over))+Lift(13.+19.*sin(Over));
+            });
+        }
+        Spun(Id,Stand+Lift(31.4),8,{{0.,1.,Brass},{1.6,2.2,BrassPale},{3.6,1.6,BrightGold},{4.2,0.,BrightGold}});
         // The coffee engine is all bells and pipes.
         const V Urn=F.At(V(664,-96,113));
         Spun(Id,Urn,20,{{0.,24.4,PlumWood},{5.6,24.4,PlumWood},{8.,21.6,PlumWood},{8.,21.6,BrassDeep},{10.4,22.8,BrassPale},{13.,21.,BrassDeep},
@@ -1879,7 +2180,7 @@ struct FNocturne
     void Tables()
     {
         DrumTable(V(330,1060,0),0.,INDEX_NONE,CoralDeep);
-        DrumTable(V(240,655,0),Circle*.25,INDEX_NONE,Indigo);
+        DrumTable(V(240,655,0),Circle*.25,INDEX_NONE,Indigo,true);
         DrumTable(WingBay(1).At(V(960,-140,0)),Circle/3.,INDEX_NONE,RoseWood);
         DrumTable(HallBay(1).At(V(1000,90,0)),Circle*5./12.,INDEX_NONE,Indigo);
         DrumTable(WingBay(1,LoftZ).At(V(745,-135,0)),Circle*7./12.,Arm[1],CoralDeep);
@@ -2026,9 +2327,9 @@ struct FNocturne
             Bough(SalonRear,10,8,6,BrassDeep,12,[&](double T)
             {
                 const double A=T*Circle*.25;
-                return V(-966.-64.*(1.-cos(A)),Y,204.+110.*sin(A));
+                return V(-970.-60.*(1.-cos(A)),Y,204.+110.*sin(A));
             });
-            Spun(SalonRear,V(-966,Y,204),12,{{-11.,0.,BrassPale},{-9.,4.2,BrassPale},{-4.4,8.4,BrassPale},{0.,9.8,Brass},{4.,9.2,Brass},{6.4,7.2,BrassDeep}},true);
+            Spun(SalonRear,V(-970,Y,204),12,{{-11.,0.,BrassPale},{-9.,4.2,BrassPale},{-4.4,8.4,BrassPale},{0.,9.8,Brass},{4.,9.2,Brass},{6.4,7.2,BrassDeep}},true);
         }
     }
 
@@ -2455,27 +2756,201 @@ struct FNocturne
         Glint(Id,F,V(2.5,0,180.),3.,9.5,2.2,MintGlow);
     }
 
+    // The belly of an archtop, carved out of a wall inside its purfling. It climbs from the edge
+    // in a short hollow to a level field that stands Rise off the wall, where sound holes can be
+    // let in. The lacquer is a sunburst, amber in the middle and nearly black round the edge.
+    void Soundboard(int Id,const FBay& F,double X,double T0,double T1,double Rise)
+    {
+        if(!Ornate)return;
+        constexpr double Z0=64.6,Z1=295.4,Tall=Z1-Z0;
+        constexpr int Rows=11;
+        const double Long=T1-T0;
+        const int Cols=Long>300.?16:10;
+        // Even the amber is no lighter than plain rosewood, or the lit holes would be lost on it.
+        const Paint Amber(0xb8622f,.34f),Cherry(0x8c3d35,.37f),Umber(0x3f1c34,.42f);
+        // Where the lines of the carving lie. They are close together in the hollow.
+        auto Mark=[](int K,int Count,double Reach)
+        {
+            static constexpr double Edge[]={0.,3.,9.,20.};
+            const int Far=Count-K;
+            return K<4?Edge[K]:Far<4?Reach-Edge[Far]:FMath::Lerp(20.,Reach-20.,(K-3.)/(Count-6.));
+        };
+        auto Climb=[](double In,double Reach){return FMath::SmoothStep(0.,20.,FMath::Min(In,Reach-In));};
+        auto& Mesh=Kit.Art(Id);
+        const int First=Mesh.P.Num();
+        Sheet(Id,Rows,Cols,F.Turn.GetAxisX(),[&](int J,int I)
+        {
+            const double T=Mark(I,Cols,Long),Z=Mark(J,Rows,Tall);
+            return F.At(V(X-.1+Rise*Climb(T,Long)*Climb(Z,Tall),T0+T,Z0+Z));
+        },[&](int J,int I)
+        {
+            const double A=FMath::Abs(2.*Mark(I,Cols,Long)/Long-1.),B=FMath::Abs(2.*Mark(J,Rows,Tall)/Tall-1.);
+            const double Out=FMath::Pow(A*A*A+B*B*B,1./3.);
+            return Mixed(Mixed(Amber,Cherry,FMath::SmoothStep(.12,.74,Out)),Umber,FMath::SmoothStep(.62,1.04,Out));
+        });
+        // It is too shallow to show its arch, so the light is turned on it as if it had more.
+        const FQuat World=Kit.Turn(F.Turn);
+        for(int J=0;J<=Rows;++J)for(int I=0;I<=Cols;++I)
+        {
+            V& Normal=Mesh.N[First+J*(Cols+1)+I];
+            const V Arch(0,.3*(2.*Mark(I,Cols,Long)/Long-1.),.2*(2.*Mark(J,Rows,Tall)/Tall-1.));
+            Normal=(Normal+World.RotateVector(Arch)).GetSafeNormal();
+        }
+    }
+    // What the strings of a double bass need, at the size of a wall: a tailpiece hung from a
+    // button, a carved bridge between the sound holes, and a nut under the cornice. X is the field
+    // of the belly, and the wall lies 4 cm behind that.
+    void Bridgework(int Id,const FBay& F,double X)
+    {
+        if(!Ornate)return;
+        Spun(Id,F.At(V(X-5.,0,69)),F.Turn*Outward(),12,{{0.,5.4,BrassDeep},{6.6,5.8,Brass},{8.6,4.4,BrassPale},{9.,2.6,BrassDeep},{9.6,0.,BrightGold}});
+        for(double S:{-1.,1.})Tube(Id,F.At(V(X+2.6,S*1.8,70)),F.At(V(X+2.6,S*5.,90)),1.1,PlumWood,5);
+        Fretwork(Id,F,X,5.6,8,PlumWood,[](double T){return FVector2D(0.,FMath::Lerp(82.,142.,T));},[](double T){return 10.5+12.*FMath::Pow(T,1.6);});
+        Glint(Id,F,V(X+5.5,0,116),6.4,13,1.6,Pearl);
+        // Two legs that draw in to a waist, a heart between them and a crown over both.
+        for(double S:{-1.,1.})
+            Fretwork(Id,F,X,8,14,Ivory,[&](double T)
+            {
+                static const V Leg[]={V(55,153,0),V(45,154.4,0),V(34,162,0),V(28,174,0),V(31.5,185,0),V(43,192,0),V(55,195,0)};
+                const V Spot=Fair(Leg,UE_ARRAY_COUNT(Leg),T);
+                return FVector2D(S*Spot.X,Spot.Y);
+            },[](double T){return 4.6+2.4*sin(T*Circle*.5);});
+        Fretwork(Id,F,X,6.6,6,Tinted(Ivory,.92f),[](double T){return FVector2D(0.,FMath::Lerp(168.,206.,T));},[](double){return 17.;});
+        Fretwork(Id,F,X,7.3,6,Ivory,[](double T){return FVector2D(60.*T-30.,172.);},[](double){return 4.6;});
+        Fretwork(Id,F,X,9.2,16,Ivory,[](double T)
+        {
+            const double A=2.*T-1.;
+            return FVector2D(60.*A,206.-12.*A*A);
+        },[](double T){return 5.4-1.6*FMath::Square(2.*T-1.);});
+        for(double S:{-1.,1.})Disc(Id,F,V(X+6.9,S*3.7,191.4),0,0,4.8,0,Hollow,12);
+        Shard(Id,F.At(V(X+6.9,8,189.4)),F.At(V(X+6.9,-8,189.4)),F.At(V(X+6.9,0,179)),Hollow);
+        Slab(Id,F.Beside(V(X+10,0,0),0.),-34,34,16,297.6,306.6,Ivory);
+        for(int J=0;J<4;++J)
+        {
+            const double Side=(J-1.5)/1.5;
+            const V Crown0=F.At(V(X+10.6,38.*Side,207.-4.8*Side*Side));
+            Tube(Id,F.At(V(X+4.6,13.*Side,130)),Crown0,1.5,BrassPale,5);
+            Tube(Id,Crown0,F.At(V(X+7.4,25.*Side,302)),1.5,BrassPale,5);
+        }
+    }
+    // The cover of a resonator guitar, spun out of brass. The cafe's lamps show through its holes.
+    void Resonator(int Id,const FBay& F,V Heart,double R)
+    {
+        if(!Ornate)return;
+        const FQuat Look=F.Turn*Outward();
+        Spun(Id,F.At(Heart),Look,40,{{-.4,R+1.4,BrassDeep},{2.6,R+1.,Brass},{4.4,R-1.6,BrassPale},{4.2,R-5.,Brass},{2.6,R-7.4,BrassDeep},{3.6,.8*R,Brass},
+            {5.4,.74*R,BrassPale},{5.4,.42*R,Brass},{4.6,.38*R,BrassDeep},{6.8,.32*R,BrassPale},{8.4,.2*R,BrightGold},{8.8,0.,BrassPale}});
+        for(int J=0;J<8;++J)
+        {
+            const double A=Circle*(J+.5)/8.;
+            Spun(Id,F.At(Heart+V(5.2,.58*R*cos(A),.58*R*sin(A))),Look,10,{{.3,.13*R,BrassDeep},{1.1,.122*R,BrassPale},{.8,.104*R,BrassDeep},{.8,.104*R,AmberPane},{1.,0.,Candle}});
+        }
+    }
+    // A phrase of swing in upright battens, as long and as short as a needle would cut it. A thin
+    // brass groove runs through them, and lamps with their light on a dish stand over every sixth.
+    void Phrase(int Id,const FBay& F,double T0,int Count)
+    {
+        if(!Ornate)return;
+        static constexpr double Beats[]={15,34,58,42,22,50,66,46,20,13,38,62,48,26,44,60,30,16};
+        constexpr int Bars=UE_ARRAY_COUNT(Beats);
+        constexpr double Step=17.,Groove=190.;
+        for(int J=0;J<Count;++J)
+        {
+            const double Half=Beats[J%Bars];
+            const Paint Tone=Mixed(RoseWood,HoneyPale,.12+.8*Half/66.),Edge=Tinted(Tone,.6f);
+            Moulding(Id,Upright(F,T0+Step*J),Sawn(Groove-Half),Sawn(Groove+Half),{{-4.2,-.2,Edge},{-4.,2.2,Edge},{-2.8,3.4,Tone},{2.8,3.4,Tone},{4.,2.2,Edge},{4.2,-.2,Edge}});
+            if(J%6==2)Dish(Id,F,V(0,T0+Step*(J+.5),277),9.4,14);
+        }
+        Batten(Id,F,T0-11.,T0+Step*(Count-1)+11.,-.6,1.8,Groove-1.2,Groove+1.2,Brass);
+    }
+    // The wall behind the cafe's shelves is a glowing panel in a brass arch. Small bulbs hang from
+    // both shelves, and what they throw on the panel is painted there.
+    void BackBar(int Id,const FBay& F)
+    {
+        if(!Ornate)return;
+        constexpr double Half=206.,Spring=212.,Apart=76.;
+        const Paint Dark=Tinted(RoseWood,.42f);
+        auto Lit=[](double T,double Z)
+        {
+            double Sum=0.;
+            for(double Row:{133.,191.})for(int K=-2;K<=2;++K)
+                Sum+=1./(1.+(FMath::Square(T-Apart*K)+1.7*FMath::Square(Z-Row))/620.);
+            return FMath::Min(1.,.8*Sum);
+        };
+        auto Spot=[](int J,int I)
+        {
+            const double T=Half*(I/15.-1.),Top=Spring+40.*FMath::Sqrt(FMath::Max(0.,1.-FMath::Square(T/Half)));
+            return V(.8,T,FMath::Lerp(95.,Top,.1*J));
+        };
+        Sheet(Id,10,30,F.Turn.GetAxisX(),[&](int J,int I){return F.At(Spot(J,I));},[&](int J,int I)
+        {
+            const V Here=Spot(J,I);
+            const double Glow=Lit(Here.Y,Here.Z);
+            return Mixed(Mixed(Dark,AmberPane,.86*Glow),Candle,.5*Glow*Glow);
+        });
+        Fretwork(Id,F,.6,3.2,30,Brass,[&](double T)
+        {
+            if(T<.2)return FVector2D(-Half,FMath::Lerp(94.,Spring,5.*T));
+            if(T>.8)return FVector2D(Half,FMath::Lerp(94.,Spring,5.-5.*T));
+            const double A=(T-.2)/.6*Circle*.5;
+            return FVector2D(-Half*cos(A),Spring+40.*sin(A));
+        },[](double){return 3.;});
+        for(double Under:{138.,196.})for(int K=-2;K<=2;++K)
+            Spun(Id,F.At(V(9,Apart*K,Under)),8,{{-8.4,0.,Pearl},{-6.8,2.3,Candle},{-4.,3.1,Candle},{-1.8,2.,AmberPane},{-1.8,2.4,BrassDeep},{.4,2.1,Brass}});
+    }
+
     void HallArt()
     {
         if(!Ornate)return;
         const FBay Axis=Radial(180.);
         auto Strung=[&](int Id,const FBay& F,double X,double Spread,double Tall)
         {
-            // Two sound holes, and strings from a bridge up to the terrace.
-            for(double S:{-1.,1.})SoundHole(Id,F,V(X,S*Spread,176),Tall,-S);
-            Slab(Id,F.Beside(V(X+9.6,0,0),0.),-30,30,11,92,100,Ivory);
-            for(double S:{-1.,1.})Trim(Id,F,V(X-1,S*18,78),V(X+7,S*28,92),Ivory);
-            for(int J=0;J<4;++J)Tube(Id,F.At(V(X+7,-21+14*J,72)),F.At(V(X+7,-15+10*J,BeamZ)),1.1,BrassPale,3);
+            // Every bay of the back is the belly of a bass, strung up to the terrace.
+            constexpr double Rise=4.;
+            Soundboard(Id,F,X,-299.5,299.5,Rise);
+            for(double S:{-1.,1.})SoundHole(Id,F,V(X+Rise+.1,S*Spread,176),Tall,-S);
+            Bridgework(Id,F,X+Rise);
         };
         Skin(RearWall,Axis,1200,-322,322);
         Strung(RearWall,Axis,1200,104,160);
         Dado(RearWall,Axis,1170,-312,312);
+        // The beds behind the house leave the middle of each bay to its strings.
+        for(double S:{-1.,1.})WallBed(RearWall,Axis,1209,S*205.,92,46,int(3.+S));
         for(int K:{0,1})
         {
             const FBay Hall=HallBay(K),Court=Hall.Beside(V(600,0,0),Circle*.5),Seam=SeamOf(K);
             Skin(HallWall[K],Hall,1200,-322,322);
             Strung(HallWall[K],Hall,1200,112,190);
             Dado(HallWall[K],Hall,1170,-312,312);
+            for(double S:{-1.,1.})WallBed(HallWall[K],Hall,1209,S*212.,84,46,int(7.+5.*K+S));
+
+            // What the court sees through the windows: velvet behind the band, and a phrase of
+            // their tune along the wall on both sides of the stair. All of it is over the dado.
+            const FBay Inside=Hall.Beside(V(1170,0,0),Circle*.5);
+            if(K)Phrase(HallWall[K],Inside,-258,18);
+            else
+            {
+                CurtainRod(HallWall[K],Inside,4.6,-254,66,297);
+                Drape(HallWall[K],Inside,0,-250,62,97,296,6,13);
+                Phrase(HallWall[K],Inside,84,12);
+            }
+            // The two ways into the wings are hung with it too, tied back to the posts so that
+            // the opening stays clear, and under a frill that ends above its head.
+            for(double S:{-1.,1.})
+            {
+                const FBay Face=Seam.Beside(V(0,S*15.,0),S*Circle*.25);
+                const bool Front=S*Way(K)>0.;
+                // The bandstand comes up to the outer post of one of them. In the wings there is
+                // a single curtain on a rod of its own.
+                Drape(Divider[K],Face,0,-S*930.,-S*992.,Front && !K?25.:5.,Front?271.:262.,9,4,118);
+                if(!Front)
+                {
+                    CurtainRod(Divider[K],Face,5,S>0.?-998.:932.,S>0.?-932.:998.,263);
+                    continue;
+                }
+                Drape(Divider[K],Face,0,-S*692.,-S*657.,5,271,8,3,118);
+                Drape(Divider[K],Face,0,-S*694.,-S*994.,270,306,5.4,10);
+            }
             for(double Bay:{180.-15.*Way(K),180.-45.*Way(K)})CornerPost(HallWall[K],Radial(Bay));
             Batten(Divider[K],Seam.Beside(V(811,0,0),Circle*.25),-115,115,-17,17,HeadZ-.6,HeadZ+7.,Brass);
 
@@ -2515,12 +2990,19 @@ struct FNocturne
         // Its foot runs on behind the lower one of the hall windows, and so does the cafe's.
         Skin(InnerWall[0],Back,0,-159,159,FVector2D(0,16));
         Moon(InnerWall[0],Back,V(0,0,180),98);
+        // A curtain has been drawn back from it. On one side the mast stands close.
+        CurtainRod(InnerWall[0],Back,5.4,-137,149,291);
+        for(double S:{-1.,1.})Drape(InnerWall[0],Back,.8,S*109.,S>0.?146.:-135.,54,290,9,S>0.?4:3,136);
         // The stage door has a crescent lamp over it. The foot of the wall dies into its
         // brass, which stands 1 cm further out.
         for(double S:{-1.,1.})
         {
             Skin(WingWall[0],Stage,1080,S>0.?118.:-289.,S>0.?289.:-118.,S>0.?FVector2D(8,0):FVector2D(0,8));
-            SoundHole(WingWall[0],Stage,V(1080,S*203,180),164,-S);
+            Soundboard(WingWall[0],Stage,1080,S>0.?140.5:-266.5,S>0.?266.5:-140.5,4);
+            SoundHole(WingWall[0],Stage,V(1084.1,S*203,180),164,-S);
+            WallBed(WingWall[0],Stage,1089,S*212.,60,42,int(20.+S));
+            // The green room hears the same tune, over the heads of the cases.
+            Phrase(WingWall[0],Stage.Beside(V(1050,0,0),Circle*.5),S>0.?126.:-245.,8);
             Trim(WingWall[0],Stage,V(1048,S*103,-4),V(1089,S*119,HeadZ),Brass);
         }
         Trim(WingWall[0],Stage,V(1048,-119,HeadZ-2.),V(1089,119,HeadZ+14.),Brass);
@@ -2535,8 +3017,12 @@ struct FNocturne
         Architrave(InnerWall[1],Hatch,.4,-106.4,106.4,95.6,HeadZ+10.4,false);
         Awning(InnerWall[1],Hatch);
         Skin(WingWall[1],Cafe,1080,-289,289);
-        for(double S:{-1.,1.})SoundHole(WingWall[1],Cafe,V(1080,S*96,176),190,-S);
+        Soundboard(WingWall[1],Cafe,1080,-266.5,266.5,4);
+        for(double S:{-1.,1.})SoundHole(WingWall[1],Cafe,V(1084.1,S*96,176),190,-S);
+        Resonator(WingWall[1],Cafe,V(1084,0,180),64);
+        for(double S:{-1.,1.})WallBed(WingWall[1],Cafe,1089,S*176.,86,46,int(24.+S));
         Dado(WingWall[1],Cafe,1050,-278,278);
+        BackBar(WingWall[1],Cafe.Beside(V(1050,0,0),Circle*.5));
         for(double Edge:{698.,924.})Trim(TipWall[1],Garden,V(Edge-6,-18,-4),V(Edge+6,18,HeadZ),Brass);
         Trim(TipWall[1],Garden,V(692,-18,HeadZ-2.),V(930,18,HeadZ+10.),Brass);
         Architrave(TipWall[1],Garden.Beside(V(811,-18,0),-Circle*.25),0,-118.8,118.8,-12,HeadZ+9.8,true);
@@ -2915,6 +3401,273 @@ struct FNocturne
         }
     }
 
+    // ---- The jazz garden ------------------------------------------------
+    // It grows along the foot of the back walls and round the posts and plinths, where the marsh
+    // keeps the stone wet. Nothing in it blocks anybody, and it all ends below the keyboards'
+    // height, so a standing aim clears it. Each bed belongs to whatever it leans on.
+    //
+    // One round stone, sunk a little. Size is half its length, half its width and its height.
+    void Cobble(int Id,V At,V Size,double Yaw,Paint Tone)
+    {
+        if(!Ornate)return;
+        constexpr int Sides=8;
+        static constexpr double Out[]={.9,1.,.7},Up[]={-.3,.36,.86};
+        auto& Mesh=Kit.Art(Id);
+        const FBay F(At,Yaw);
+        const FQuat World=Kit.Turn(F.Turn);
+        const int First=Mesh.P.Num();
+        for(int J=0;J<3;++J)for(int K=0;K<Sides;++K)
+        {
+            const double A=K*Circle/Sides,X=Out[J]*cos(A),Y=Out[J]*sin(A);
+            const V Normal=V(X/Size.X,Y/Size.Y,FMath::Max(0.,Up[J])/Size.Z).GetSafeNormal();
+            Mesh.Vertex(Kit.At(F.At(V(X*Size.X,Y*Size.Y,Up[J]*Size.Z))),World.RotateVector(Normal),J?Tone:Tinted(Tone,.6f));
+            const int Row=First+J*Sides,Next=(K+1)%Sides;
+            if(J==2)Mesh.Tri(Row+K,First+3*Sides,Row+Next);
+            else
+            {
+                Mesh.Tri(Row+K,Row+Sides+Next,Row+Next);
+                Mesh.Tri(Row+K,Row+Sides+K,Row+Sides+Next);
+            }
+        }
+        Mesh.Vertex(Kit.At(F.At(Lift(Size.Z))),V::UpVector,Tone);
+    }
+    // A broad leaf with a fold down its middle, which arches over from Root to Tip. It has two
+    // skins, so that it can be seen from below.
+    void Frond(int Id,V Root,V Tip,double Wide,double Arch,Paint Low,Paint High)
+    {
+        const V Reach=Tip-Root,Aside=(Reach^V::UpVector).GetSafeNormal();
+        for(double Side:{1.,-1.})
+            Sheet(Id,4,2,V::UpVector*Side,[&](int J,int I)
+            {
+                static constexpr double Full[]={.14,.78,1.,.62,.03};
+                const double T=.25*J,Span=Wide*Full[J];
+                return Root+Reach*T+Aside*((I-1)*Span)+Lift(4.*Arch*T*(1.-T)-(I==1?.22*Span:0.)+.15*Side);
+            },[&](int J,int I){return Tinted(Mixed(Low,High,.25*J),I==1?.8f:1.f);});
+    }
+    // A marsh lily with a trumpet for a flower and a little light down its throat. Look is the way
+    // the bell opens, and the stem swings round into that from below.
+    void Trumpet(int Id,V Root,V Bell,V Look,Paint Petal)
+    {
+        const Paint Green(0x2f7a68,.58f),Throat=Mixed(Petal,AmberPane,.72),Edge=Mixed(Petal,Ivory,.6);
+        const V Ahead=Look.GetSafeNormal(),Seat=Bell-Ahead*3.;
+        const double Rise=(Bell.Z-Root.Z)*.6;
+        Bough(Id,7,1.1,.8,Green,5,[&](double T)
+        {
+            const double W=1.-T;
+            return Root*(W*W*W)+(Root+Lift(Rise))*(3.*W*W*T)+(Seat-Ahead*(.45*Rise))*(3.*W*T*T)+Seat*(T*T*T);
+        });
+        Spun(Id,Bell,FQuat::FindBetweenNormals(V::UpVector,Ahead),9,{{-3.6,.9,Green},{0.,2.2,Green},{3.,2.5,Mixed(Green,Petal,.5)},{9.,3.3,Petal},
+            {13.6,6.,Petal},{16.,10.2,Edge},{16.6,11.4,Edge},{15.4,9.6,Petal},{11.6,4.6,Throat},{6.,1.6,Throat},{5.,0.,Candle}});
+    }
+    // A bulrush, whose head is the felt of a drumstick.
+    void Rush(int Id,V Root,V Tip)
+    {
+        const Paint Stalk(0x5a9a80,.6f),Felt(0x9a5a44,.95f);
+        Tube(Id,Root,Tip,.9,Stalk,5);
+        Turnery(Id,Tip,Tip*2.-Root,7,{{-1.,.9,Stalk},{.6,2.7,Tinted(Felt,.7f)},{2.6,3.2,Felt},{10.6,3.2,Felt},{12.8,2.2,Tinted(Felt,1.2f)},{13.6,.7,Stalk},{19.,0.,Stalk}});
+    }
+    // A bed of all that. Place maps a share of the way along the bed, and a share of the way out
+    // from what it leans on, onto the ground. Seed only varies it, and draws nothing at random.
+    void MarshBed(int Id,int Stones,int Seed,TFunctionRef<V(double,double)> Place)
+    {
+        if(!Ornate)return;
+        const Paint Soil(0x2b2350,.32f),Deep(0x236058,.55f),Fresh(0x62b79a,.5f);
+        auto Wave=[&](int K,double Rate){return sin(K*Rate+1.9*Seed);};
+        auto Away=[&](double A){return (Place(A,1.)-Place(A,0.)).GetSafeNormal();};
+        Sheet(Id,1,2*Stones,V::UpVector,[&](int J,int I){return Place(.5*I/Stones,double(J))+Lift(2.3);},
+            [&](int J,int){return J?Soil:Tinted(Soil,.6f);});
+        for(int K=0;K<=Stones;++K)
+        {
+            const double A=double(K)/Stones,Grow=.5+.5*Wave(K,2.7);
+            const V Out=Away(A);
+            Paint Wet=Mixed(StoneInk,StoneDusk,.6+.25*Wave(K,1.3));
+            Wet.Rough=.22f;
+            Cobble(Id,Place(A,1.)+Lift(1.),V(9.+4.4*Grow,7.+2.4*Grow,6.4+4.4*Grow),atan2(Out.Y,Out.X)+Circle*.25+.5*Wave(K,1.7),Wet);
+        }
+        const int Leaves=Stones+3;
+        for(int K=0;K<Leaves;++K)
+        {
+            const double A=(K+.5)/Leaves;
+            const V Root=Place(A,.4)+Lift(1.6),Lean=FQuat(V::UpVector,.95*Wave(K,2.3)).RotateVector(Away(A));
+            Frond(Id,Root,Root+Lean*(24.+8.*Wave(K,1.3))+Lift(12.+4.5*Wave(K,3.1)),5.6+1.6*Wave(K,.9),13.+4.*Wave(K,2.1),Deep,Fresh);
+        }
+        for(int K=0;K<2;++K)
+        {
+            const double A=.27+.46*K+.04*Wave(K,2.2);
+            const V Root=Place(A,.25)+Lift(1.),Lean=FQuat(V::UpVector,.5-K).RotateVector(Away(A));
+            Trumpet(Id,Root,Root+Lean*15.+Lift(50.+11.*Wave(K,1.6)),Lean+Lift(.5),(K+Seed)%2?CoralPale:Ivory);
+        }
+        for(int K=0;K<3;++K)
+        {
+            const double A=.12+.38*K+.03*Wave(K,1.4);
+            const V Root=Place(A,.16);
+            Rush(Id,Root,Root+Away(A)*(3.+3.*Wave(K,2.6))+Lift(62.+10.*Wave(K,1.1)));
+        }
+    }
+    // Such a bed against a wall. T is its middle and Long half its length.
+    void WallBed(int Id,const FBay& F,double X,double T,double Long,double Deep,int Seed)
+    {
+        MarshBed(Id,FMath::RoundToInt32(Long/11.),Seed,[&](double A,double D)
+        {
+            return F.At(V(X+D*Deep*(.3+.7*sin(A*Circle*.5)),T+Long*(2.*A-1.),0));
+        });
+    }
+    // And round the foot of something, on the side that looks away from the dance floor.
+    void RingBed(int Id,V Foot,double R0,double R1,double Half,int Seed)
+    {
+        const double Middle=atan2(Foot.Y-Focus.Y,Foot.X-Focus.X);
+        MarshBed(Id,FMath::RoundToInt32(2.*Half*R1/24.),Seed,[&](double A,double D)
+        {
+            const double Bearing=Middle+Half*(2.*A-1.),R=FMath::Lerp(R0,R1,D);
+            return Foot+V(R*cos(Bearing),R*sin(Bearing),0);
+        });
+    }
+
+    // ---- The stage ------------------------------------------------------
+    // Seven footlights stand along its front, one to every third key, and all of their light is
+    // paint. This is how much of it reaches a place: it fans out behind each hood and fades with
+    // the distance.
+    static constexpr int Footlights=7;
+    static double FootlightAt(int K){return (K-.5*(Footlights-1))*.27377;}
+    static double Footglow(double R,double Angle)
+    {
+        const double Behind=FMath::Max(0.,R-StageFront);
+        double Sum=0.;
+        for(int K=0;K<Footlights;++K)
+        {
+            const double Aside=(Angle-FootlightAt(K))*R/(8.+.3*Behind);
+            Sum+=exp(-Aside*Aside);
+        }
+        return FMath::Min(1.,Sum)*exp(-FMath::Square(Behind/92.));
+    }
+    // A foot sinks 4 cm into the boards at most and 5 into a sharp. Only the bosses at the horns
+    // and the hoods of the lamps stand higher, and the hoods end under 12.
+    void StageArt(int Id)
+    {
+        if(!Ornate)return;
+        const FBay Deck=Radial(StageAxis);
+        auto Polar=[&](double R,double A,double Z){return Deck.At(V(R*cos(A),R*sin(A),Z));};
+        // Dark bearers show in the gaps between the boards and at both ends of the keys.
+        Sheet(Id,1,44,V::UpVector,[&](int J,int I)
+        {
+            const double A=StageHorn*(I/22.-1.);
+            return Polar(J?FMath::Max(240.,StageBack(A,3.)):239.,A,2.7);
+        },[](int,int){return Tinted(PlumWood,.55f);});
+
+        // The boards run across the stage, so they lie lengthwise for whoever comes up the path and
+        // never crowd into hairlines there. Five courses end at the keys on either side of them,
+        // and the rest go right through in two or three lengths. Their edges are worn round, they
+        // are palest by the microphone, and they catch the lamps in front.
+        constexpr double Lip=286.5,Round=StageRound-3.5;
+        const V Mark(290,-118,0);
+        auto Chorus=[](double R,double Off){return FMath::Sqrt(FMath::Max(0.,R*R-Off*Off));};
+        auto Board=[&](double Near,double Wide,double From,double To,int Side,int Grain)
+        {
+            const double Middle=Near+.5*Wide,Half=Chorus(Round,Middle-StageShift);
+            const double Long=(To-From)*(Side?Half-Chorus(Lip,Middle):2.*Half);
+            const int Rows=FMath::Max(1,FMath::CeilToInt32(Long/(Middle<390.?20.:72.)));
+            const Paint Coat=Mixed(Tinted(HoneyDeck,float(.84+.05*((3*Grain)%5))),RoseWood,.11*(Grain%4));
+            auto Spot=[&](int J,int I)
+            {
+                const double Out=Middle+(I-1)*(.5*Wide-.45),Far=Chorus(Round,Out-StageShift);
+                const double A=Side?Side*Chorus(Lip,Out):-Far,B=Side?Side*Far:Far;
+                return V(Out,FMath::Lerp(A,B,FMath::Lerp(From,To,double(J)/Rows)),I==1?3.6:3.3);
+            };
+            Sheet(Id,Rows,2,V::UpVector,[&](int J,int I){return Deck.At(Spot(J,I));},[&](int J,int I)
+            {
+                const V Here=Spot(J,I);
+                const double Worn=exp(-(Here-Mark).SizeSquared2D()/4900.),Lit=Footglow(Here.Size2D(),atan2(Here.Y,Here.X));
+                return Mixed(Mixed(I==1?Coat:Tinted(Coat,.82f),HoneyPale,.6*Worn),Candle,.4*Lit);
+            });
+        };
+        constexpr int Short=5,Through=18;
+        constexpr double Start=162.,Cut=(Lip-Start)/Short,Course=(StageShift+Round-Lip)/Through;
+        for(int K=0;K<Short;++K)for(int Side:{-1,1})Board(Start+K*Cut,Cut,0.,1.,Side,2*K+Side+1);
+        for(int K=0;K<Through;++K)
+        {
+            // The last few courses are short enough for two lengths.
+            const int Lengths=K<14?3:2;
+            for(int J=0;J<Lengths;++J)
+            {
+                auto Joint=[&](int End){return End==0?0.:End==Lengths?1.:(End+.16*sin(K*2.4+End))/Lengths;};
+                Board(Lip+K*Course,Course,Joint(J)+(J?.0012:0.),Joint(J+1)-(J+1<Lengths?.0012:0.),0,5*K+2*J+3);
+            }
+        }
+
+        // The front is a keyboard, laid for whoever dances up to it: three octaves of keys with a
+        // round lip, and the sharps on their far ends in twos and threes.
+        constexpr int Keys=21;
+        constexpr double Reach=.9582,Pitch=2.*Reach/Keys;
+        for(int K=0;K<Keys;++K)
+        {
+            static constexpr double Along[]={242.2,245.,262.,283.4},Dip[]={.5,0.,0.,.1};
+            static constexpr double Share[]={-.5,-.41,0.,.41,.5},Roll[]={.5,.05,0.,.05,.5};
+            const double Middle=(K+.5)*Pitch-Reach;
+            const Paint Coat=Mixed(Ivory,HoneyPale,.08+.07*sin(K*1.36));
+            auto Bearing=[&](int J,int I){return Middle+Share[I]*(Pitch-1.3/Along[J]);};
+            Sheet(Id,3,4,V::UpVector,[&](int J,int I){return Polar(Along[J],Bearing(J,I),3.9-Dip[J]-Roll[I]);},
+                [&](int J,int I){return Mixed(Tinted(Coat,I%4?1.f:.7f),Candle,.42*Footglow(Along[J],Bearing(J,I)));});
+            const int Degree=K%7;
+            if(K+1==Keys || Degree==2 || Degree==6)continue;
+            Ebony(Id,Deck.Beside(V::ZeroVector,Middle+.5*Pitch),V(260,-7.2,2.2),V(283.6,7.2,5.));
+        }
+
+        // Brass keeps the edges: a nosing in front, a fillet behind the keys and a band round the
+        // back. The first and the last meet at each horn, under a boss that hides the joint.
+        constexpr double Arc=2.4841;
+        Spun(Id,Focus,Deck.Turn,48,{{3.1,StageFront+5.6,BrassDeep},{4.5,StageFront+4.6,BrassPale},{4.6,StageFront+1.8,BrightGold},
+            {3.,StageFront-.6,Brass},{.9,StageFront-1.6,BrassDeep}},-StageHorn,StageHorn);
+        Spun(Id,Focus,Deck.Turn,40,{{3.,288.7,BrassDeep},{4.4,287.6,BrassPale},{4.4,285.2,BrassPale},{3.,284.1,BrassDeep}},-.962,.962);
+        Spun(Id,Deck.At(V(StageShift,0,0)),Deck.Turn,60,{{.9,StageRound+1.6,BrassDeep},{3.,StageRound+.6,Brass},{4.6,StageRound-1.8,BrassPale},
+            {4.5,StageRound-4.6,BrassPale},{3.1,StageRound-5.6,BrassDeep}},-Arc,Arc);
+        for(double S:{-1.,1.})
+        {
+            const V Seat=Polar(237.9,S*StageHorn,0.);
+            Spun(Id,Seat,14,{{.8,11.6,BrassDeep},{3.8,11.8,Brass},{5.4,9.8,BrassPale},{5.6,6.8,BrightGold},{5.1,6.2,NightBlue},{5.1,0.,Iris}});
+            Glint(Id,FBay(Seat,Outward().Inverse()),V(5.2,0,0),4.4,5.6,1.1,Pearl);
+        }
+        // The ring of light in the paving runs on across the boards.
+        Kit.Art(Id).Lathe(Kit.At(Focus),4.05,4.05,455.,449.,MintGlow,28,-.7732,.7732,Kit.Turn(Deck.Turn));
+
+        for(int K=0;K<Footlights;++K)
+        {
+            // Each hood is half a scallop shell with its back to the dance floor. The lamp's own
+            // seat is brightest at the glass.
+            const double A=FootlightAt(K);
+            const FBay Hood(Polar(240.4,A,4.8),Deck.Turn*FQuat(V::UpVector,A));
+            for(bool Inside:{false,true})
+                Sheet(Id,3,10,Hood.Turn.GetAxisX()*(Inside?1.:-1.),[&](int J,int I)
+                {
+                    const double Bend=(I-5)*.36,Rise=.5*J,Size=(Inside?.92:1.)*(I%2?7.2:7.9);
+                    return Hood.At(V(-Size*cos(Bend)*cos(Rise),Size*sin(Bend)*cos(Rise),.84*Size*sin(Rise)));
+                },[&](int J,int I){return Inside?Mixed(Candle,Brass,.3*J):J?I%2?Brass:BrassPale:BrassDeep;});
+            Spun(Id,Polar(240.4,A,0.),10,{{1.,9.8,BrassDeep},{3.6,9.6,Brass},{4.9,9.,BrassPale},{4.9,9.,BrassDeep},{5.,2.8,Mixed(BrassDeep,Candle,.6)},
+                {5.,2.2,AmberPane},{7.2,3.2,Candle},{9.2,2.4,Candle},{10.2,0.,Pearl}});
+        }
+
+        // An oval rug lies under the drums.
+        const V Rug(240,640,0);
+        Sheet(Id,7,36,V::UpVector,[&](int J,int I)
+        {
+            static constexpr double Share[]={1.,.94,.94,.8,.8,.75,.75,.02},Up[]={3.8,4.3,4.3,4.5,4.5,4.5,4.5,4.6};
+            const double A=I*Circle/36.;
+            return Rug+V(128.*Share[J]*cos(A),52.*Share[J]*sin(A),Up[J]);
+        },[](int J,int I){return J<2?Tinted(HoneyPale,I%2?.98f:.66f):J<4?Tinted(Velvet,.6f):J<6?HoneyPale:Velvet;});
+    }
+    // Rain that has stood in a hollow of the paving. It is dark and quite smooth, so it holds the
+    // sky, and the stone round it is wet.
+    void Puddle(int Id,V At,double Long,double Wide,double Yaw,int Seed)
+    {
+        const FBay F(At,Yaw);
+        const Paint Water(0x3c3d7c,.05f,.04f),Brim(0x5a5088,.26f);
+        Sheet(Id,3,18,V::UpVector,[&](int J,int I)
+        {
+            static constexpr double Share[]={1.,.9,.84,.03};
+            const double A=I*Circle/18.,R=Share[J]*(1.+.16*sin(2.*A+Seed)+.1*sin(3.*A+1.7*Seed));
+            return F.At(V(Long*R*cos(A),Wide*R*sin(A),2.1));
+        },[&](int J,int){return J<2?Brim:Water;});
+    }
+
     // ---- Paving and planting --------------------------------------------
     void Court()
     {
@@ -2931,7 +3684,7 @@ struct FNocturne
             const double Bay=Off<15.?0.:Off<45.?30.:60.;
             return R>600. && Off<75. && R*cos(FMath::DegreesToRadians(Off-Bay))<(Bay>45.?1040.:1160.);
         };
-        // Courses widen as they leave the stage, like rings of sound. The last
+        // Courses widen as they leave the dance floor, like rings of sound. The last
         // one is broken up so that the paving has no hard edge.
         static constexpr double Rings[]={172,236,304,376,452,532,616,704,796,892,992,1096,1204,1316,1400};
         constexpr int Courses=UE_ARRAY_COUNT(Rings)-1;
@@ -2946,10 +3699,15 @@ struct FNocturne
                 const float Shade=Grain.FRandRange(.93f,1.05f);
                 const bool Missing=Grain.FRand()<.36f && J==Courses-1;
                 if(Missing || Indoors(R,Mid))continue;
-                // Paler stones lead from the path to the stage and the door.
+                // Nobody sees a stone that lies wholly under the stage.
+                if(OnStage(R0,A) && OnStage(R1,A) && OnStage(R1,Mid) && OnStage(R1,A+Wide))continue;
+                // Paler stones lead from the path to the dance floor and the door. Wet ones are
+                // darker, and they shine.
                 const bool Aisle=FMath::Abs(R*sin(Mid))<84.;
-                const Paint Tone=Tinted(Aisle?CourtCream:J%2?CourtRose:CourtMauve,Shade);
-                // Near the stage the rings are tight, so a stone there is bent once in the
+                const double Wet=Damp(R,Mid)*(Aisle?.3:1.);
+                Paint Tone=Tinted(Aisle?CourtCream:J%2?CourtRose:CourtMauve,Shade*float(1.-.3*Wet));
+                Tone.Rough=float(FMath::Lerp(.88,.24,Wet));
+                // Near the middle the rings are tight, so a stone there is bent once in the
                 // middle to keep its joints even.
                 const int Halves=J<8?2:1,First=Mesh.P.Num();
                 for(int P=0;P<=Halves;++P)
@@ -3003,6 +3761,16 @@ struct FNocturne
         Turned(Id,Rug,3.,3.,128,112,CoralPale,44);
         Turned(Id,Rug,3.,3.,112,0,Velvet,44);
         Turned(Id,Rug,3.5,3.5,70,62,HoneyPale,40);
+
+        StageArt(Id);
+        // How far from Focus and at how many degrees, and half the length and width. They keep off
+        // the rings of light and the aisle.
+        static constexpr double Hollows[][4]={{1000,64,58,30},{985,-38,50,27},{700,-14,44,20},{1262,150,48,20},{1262,210,42,22}};
+        for(int J=0;J<int(UE_ARRAY_COUNT(Hollows));++J)
+        {
+            const double* Pool=Hollows[J];
+            Puddle(Id,Radial(Pool[1]).At(V(Pool[0],0,0)),Pool[2],Pool[3],FMath::DegreesToRadians(Pool[1]+90.),J);
+        }
     }
 
     // The island's own instanced flowers, on open ground beside the walls. They

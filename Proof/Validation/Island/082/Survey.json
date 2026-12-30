@@ -1,0 +1,76 @@
+{
+  "views": {
+    "Foundry": {
+      "id": 33,
+      "edition": 239292,
+      "panels": 103,
+      "bodies": 281,
+      "chest_sites": 4,
+      "walks": 5,
+      "layout": "621c7289",
+      "before": {
+        "vertices": 96296,
+        "triangles": 104437,
+        "largest": 3562
+      },
+      "after": {
+        "vertices": 138950,
+        "triangles": 165070,
+        "largest": 6332
+      }
+    },
+    "Hangar": {
+      "id": 35,
+      "edition": 273468,
+      "panels": 101,
+      "bodies": 256,
+      "chest_sites": 4,
+      "walks": 7,
+      "layout": "c1d9a80a",
+      "before": {
+        "vertices": 103438,
+        "triangles": 145750,
+        "largest": 7788
+      },
+      "after": {
+        "vertices": 149042,
+        "triangles": 203024,
+        "largest": 8742
+      }
+    },
+    "Nocturne": {
+      "id": 37,
+      "edition": 644751,
+      "panels": 83,
+      "bodies": 242,
+      "chest_sites": 5,
+      "walks": 8,
+      "layout": "6bd422e7",
+      "before": {
+        "vertices": 121655,
+        "triangles": 161297,
+        "largest": 12610
+      },
+      "after": {
+        "vertices": 157073,
+        "triangles": 213797,
+        "largest": 12610
+      }
+    }
+  },
+  "lot_count": 329,
+  "lots_with_changed_layout": 0,
+  "invalid_render_channels_or_indices": 0,
+  "commands": [
+    "-NightMeasureLots -NightSeed=17",
+    "-NightCheck -NightConstruction -NightHouseSuite -nullrhi",
+    "-NightCheck -NightConstruction -NightEdges -nullrhi"
+  ],
+  "checks": [
+    "Construction tests. 33199 panels. 942 paths to 836 rooms. 290 raised. 201374 capsule samples. 0 edits. 0 issues.",
+    "House routes. 836 rooms, 9388 journeys, 0 faults. At most 26.2 cm off a walk and 50 s long. 916810 steps in 1742 ms",
+    "House routes. 942 walks hold 961 ways in, and there are 878 ways out. The chart held up 0 journeys",
+    "Demolition tests. 290 raised rooms in 35 kinds of building. 2445 and 2445 panels down in two rounds, 0 supports out of reach. 0 issues in 1251 ms.",
+    "Night edges. 288 roof corners, 15 piers, 87 strikes, 999 probes, 0 issues"
+  ]
+}

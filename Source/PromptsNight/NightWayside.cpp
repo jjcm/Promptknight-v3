@@ -599,6 +599,13 @@ struct FScene
         for(int K=FirstBlock;K<Kit.Site.Obstacles.Num();++K)if(!Apart(Room,Kit.Site.Obstacles[K]))return false;
         return true;
     }
+    // Keep the paving and supports planted in soil. A chest, its mat and
+    // the path to its lid sit on the walkable surface, including snow.
+    double WalkingHeight(double X,double Y) const
+    {
+        const V P=Kit.At(V(X,Y,0.));
+        return ANightIsland::Height(P.X,P.Y)-Kit.Origin.Z;
+    }
     // Try one place. It has to be flat enough to stand a case on, with nothing in
     // the case's own space or before its lid, and a straight way in from beyond
     // the scene. A socket is only laid once all of that holds.
@@ -607,12 +614,12 @@ struct FScene
         const Q Face(V::UpVector,At.Yaw+Turn);
         const V Front=Face.GetAxisX(),Beside=Face.GetAxisY();
         V Foot=At.P+Front*Along+Beside*Aside;
-        Foot.Z=Ground(Foot.X,Foot.Y);
+        Foot.Z=WalkingHeight(Foot.X,Foot.Y);
         double Low=Foot.Z,High=Foot.Z;
         for(int K=0;K<25;++K)
         {
             const V P=Foot+Front*((K%5-2)*25.)+Beside*((K/5-2)*29.);
-            const double Z=Ground(P.X,P.Y);
+            const double Z=WalkingHeight(P.X,P.Y);
             Low=FMath::Min(Low,Z);
             High=FMath::Max(High,Z);
         }
@@ -620,7 +627,7 @@ struct FScene
         // The case may be as much as 5 cm off the ground, or 5 cm into it.
         Foot.Z+=FMath::Max(0.,High-Foot.Z-3.2);
         V Stand=Foot+Front*136.;
-        Stand.Z=Ground(Stand.X,Stand.Y);
+        Stand.Z=WalkingHeight(Stand.X,Stand.Y);
         if(FMath::Abs(Stand.Z-Foot.Z)>16. || Stand.Size2D()>Reach-40. || Barred(Stand,100.))return false;
         const FNightBlock Case{Kit.At(Foot+V(0,0,46)),V(48,56,44),Kit.Turn(Face)};
         const FNightBlock Lane{Kit.At(Foot+Front*96.+V(0,0,96)),V(50,44,86),Kit.Turn(Face)};
@@ -636,7 +643,7 @@ struct FScene
             V P=Stand;
             for(int N=0;Open;++N)
             {
-                P.Z=Ground(P.X,P.Y);
+                P.Z=WalkingHeight(P.X,P.Y);
                 const bool Beyond=P.Size2D()>Reach+66.;
                 if(N%4==0 || Beyond)Feet.Add(P);
                 if(Beyond)break;
@@ -675,7 +682,7 @@ struct FScene
             const bool Hem=I==0 || J==0 || I==Wide || J==Tall;
             const double U=2.*I/Wide-1.,W=2.*J/Tall-1.;
             const V P=Foot+Turned.RotateVector(V(58.*U+1.5*sin(5.*W),68.*W+1.5*sin(4.*U),0.));
-            const double Z=Ground(P.X,P.Y);
+            const double Z=WalkingHeight(P.X,P.Y);
             return V(P.X,P.Y,Hem?Z-3.:FMath::Max(Z+1.8,Foot.Z-.4));
         },[&](int,int,int Col,int Row)
         {
