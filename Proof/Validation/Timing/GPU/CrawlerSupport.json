@@ -1,0 +1,446 @@
+{
+  "study": "Planted crawler clearance",
+  "unit": "distinct rest skeleton",
+  "skeletons": 9,
+  "by_feet": {
+    "4": 1,
+    "6": 6,
+    "8": 2
+  },
+  "recorded_video": false,
+  "actions": [
+    "walk",
+    "run",
+    "sprint",
+    "left",
+    "right",
+    "reverse",
+    "crouch_walk",
+    "idle",
+    "heal"
+  ],
+  "signals": {
+    "level": {
+      "count": 64,
+      "phase": 0.015,
+      "roll": 0.035,
+      "depth": 0.0,
+      "noise": 0.02
+    },
+    "dip": {
+      "count": 57,
+      "phase": 0.123,
+      "roll": 0.114,
+      "depth": 0.072,
+      "noise": 0.047
+    }
+  },
+  "limits": {
+    "low": -5.0,
+    "step": 45.0,
+    "speed": 3000.0,
+    "seam": 33.0,
+    "gap": 2.0,
+    "slip": 2.0,
+    "shift": 1.0
+  },
+  "all": {
+    "cuts": 162,
+    "frames": 9801,
+    "reworked": 55,
+    "regressions": 0,
+    "original": {
+      "outside": 20,
+      "by_check": {
+        "step": 11,
+        "low": 17,
+        "speed": 4
+      },
+      "worst": {
+        "low": -42.7832,
+        "step": 178.56,
+        "speed": 5375.9994,
+        "seam": 4.9917,
+        "gap": 0.0,
+        "slip": 0.0,
+        "shift": 0.0
+      }
+    },
+    "refined": {
+      "outside": 0,
+      "by_check": {},
+      "worst": {
+        "low": -0.5218,
+        "step": 24.0794,
+        "speed": 815.5926,
+        "seam": 4.9917,
+        "gap": 0.0,
+        "slip": 0.0,
+        "shift": 0.0
+      }
+    }
+  },
+  "conditions": {
+    "level": {
+      "cuts": 81,
+      "frames": 5184,
+      "reworked": 21,
+      "regressions": 0,
+      "original": {
+        "outside": 4,
+        "by_check": {
+          "step": 2,
+          "low": 2
+        },
+        "worst": {
+          "low": -11.1422,
+          "step": 57.1058,
+          "speed": 1934.2289,
+          "seam": 4.9917,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      },
+      "refined": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -0.271,
+          "step": 24.0794,
+          "speed": 815.5926,
+          "seam": 4.9917,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      }
+    },
+    "dip": {
+      "cuts": 81,
+      "frames": 4617,
+      "reworked": 34,
+      "regressions": 0,
+      "original": {
+        "outside": 16,
+        "by_check": {
+          "step": 9,
+          "low": 15,
+          "speed": 4
+        },
+        "worst": {
+          "low": -42.7832,
+          "step": 178.56,
+          "speed": 5375.9994,
+          "seam": 3.9347,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      },
+      "refined": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -0.5218,
+          "step": 9.1865,
+          "speed": 512.4906,
+          "seam": 3.7384,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      }
+    }
+  },
+  "movements": {
+    "walk": {
+      "cuts": 18,
+      "frames": 1089,
+      "reworked": 4,
+      "regressions": 0,
+      "original": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -4.2141,
+          "step": 5.9217,
+          "speed": 362.9415,
+          "seam": 3.1566,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      },
+      "refined": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -0.0,
+          "step": 5.9217,
+          "speed": 362.9415,
+          "seam": 3.1566,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      }
+    },
+    "run": {
+      "cuts": 18,
+      "frames": 1089,
+      "reworked": 6,
+      "regressions": 0,
+      "original": {
+        "outside": 2,
+        "by_check": {
+          "low": 2
+        },
+        "worst": {
+          "low": -6.8361,
+          "step": 4.9612,
+          "speed": 534.0434,
+          "seam": 4.2659,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      },
+      "refined": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -0.3177,
+          "step": 4.9612,
+          "speed": 518.2104,
+          "seam": 4.2659,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      }
+    },
+    "sprint": {
+      "cuts": 18,
+      "frames": 1089,
+      "reworked": 7,
+      "regressions": 0,
+      "original": {
+        "outside": 2,
+        "by_check": {
+          "low": 2
+        },
+        "worst": {
+          "low": -6.8696,
+          "step": 5.561,
+          "speed": 568.4549,
+          "seam": 4.9917,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      },
+      "refined": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -0.5218,
+          "step": 5.053,
+          "speed": 568.4549,
+          "seam": 4.9917,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      }
+    },
+    "left": {
+      "cuts": 18,
+      "frames": 1089,
+      "reworked": 4,
+      "regressions": 0,
+      "original": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -4.6446,
+          "step": 3.5646,
+          "speed": 235.9644,
+          "seam": 2.5341,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      },
+      "refined": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -0.0,
+          "step": 3.5646,
+          "speed": 235.9644,
+          "seam": 2.5341,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      }
+    },
+    "right": {
+      "cuts": 18,
+      "frames": 1089,
+      "reworked": 4,
+      "regressions": 0,
+      "original": {
+        "outside": 1,
+        "by_check": {
+          "low": 1
+        },
+        "worst": {
+          "low": -5.0825,
+          "step": 4.6869,
+          "speed": 297.1424,
+          "seam": 2.5753,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      },
+      "refined": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -0.0,
+          "step": 4.6869,
+          "speed": 297.1424,
+          "seam": 2.5753,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      }
+    },
+    "reverse": {
+      "cuts": 18,
+      "frames": 1089,
+      "reworked": 4,
+      "regressions": 0,
+      "original": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -4.2742,
+          "step": 4.2869,
+          "speed": 295.0093,
+          "seam": 2.5929,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      },
+      "refined": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -0.0,
+          "step": 4.2869,
+          "speed": 295.0093,
+          "seam": 2.5929,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      }
+    },
+    "crouch_walk": {
+      "cuts": 18,
+      "frames": 1089,
+      "reworked": 12,
+      "regressions": 0,
+      "original": {
+        "outside": 4,
+        "by_check": {
+          "low": 4
+        },
+        "worst": {
+          "low": -14.6841,
+          "step": 5.2768,
+          "speed": 323.4146,
+          "seam": 3.5415,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      },
+      "refined": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -0.271,
+          "step": 5.0379,
+          "speed": 308.7735,
+          "seam": 3.2798,
+          "gap": 0.0,
+          "slip": 0.0,
+          "shift": 0.0
+        }
+      }
+    },
+    "idle": {
+      "cuts": 18,
+      "frames": 1089,
+      "reworked": 2,
+      "regressions": 0,
+      "original": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -4.8074,
+          "step": 2.2278,
+          "speed": 68.2711,
+          "seam": 1.4614
+        }
+      },
+      "refined": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -0.0,
+          "step": 2.2278,
+          "speed": 68.2711,
+          "seam": 1.4614
+        }
+      }
+    },
+    "heal": {
+      "cuts": 18,
+      "frames": 1089,
+      "reworked": 12,
+      "regressions": 0,
+      "original": {
+        "outside": 11,
+        "by_check": {
+          "step": 11,
+          "low": 8,
+          "speed": 4
+        },
+        "worst": {
+          "low": -42.7832,
+          "step": 178.56,
+          "speed": 5375.9994,
+          "seam": 0.0
+        }
+      },
+      "refined": {
+        "outside": 0,
+        "by_check": {},
+        "worst": {
+          "low": -0.0,
+          "step": 24.0794,
+          "speed": 815.5926,
+          "seam": 0.0
+        }
+      }
+    }
+  }
+}

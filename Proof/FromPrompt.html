@@ -33,7 +33,7 @@
 </svg>
 <header class="shell">
   <a href="https://promptknight.fun/" class="brand"><img src="../Server/site/assets/Brand.png" width="54" height="54" alt=""><strong>PROMPT<span>KNIGHT</span></strong></a>
-  <nav aria-label="In this story"><a href="#repair">The fix</a><a href="#capture">Motion</a><a href="#grip">Weapons</a></nav>
+  <nav aria-label="In this story"><a href="#repair">The fix</a><a href="#capture">Motion</a><a href="#grip">Tests</a></nav>
   <a class="download" href="#skill">Get the skill <svg><use href="#dl"/></svg></a>
 </header>
 <main>
@@ -125,18 +125,19 @@
 
 <section id="grip" class="section shell story">
   <div class="tests">
-    <p class="eyebrow">03 &nbsp; / &nbsp; Corny Cluck</p>
-    <div class="choice" hidden role="tablist" aria-label="Chicken tests">
+    <p class="eyebrow">03 &nbsp; / &nbsp; Motion checks</p>
+    <div class="choice" hidden role="tablist" aria-label="Motion checks">
       <button type="button" role="tab" id="tab-hammer" aria-controls="hammer">Hammer</button>
       <button type="button" role="tab" id="tab-swap" aria-controls="swap">Weapon swap</button>
       <button type="button" role="tab" id="tab-wings" aria-controls="wings">Wings</button>
       <button type="button" role="tab" id="tab-crouch" aria-controls="crouch">Crouch</button>
+      <button type="button" role="tab" id="tab-knees" aria-controls="knees">Knees</button>
     </div>
   </div>
   <article id="hammer">
     <h2>How does a chicken<br>hold a <em>hammer?</em></h2>
     <div class="textpair">
-      <p>Both hands have to reach the same handle. On a round body, that can put the shaft straight through an elbow. We measure the space in front of the torso against the length of the arm.</p>
+      <p>Corny Cluck needs both hands on the same handle. On a round body, that can put the shaft straight through an elbow. We measure the space in front of the torso against the length of the arm.</p>
       <p>Here we kept the timing from one recording, moved the grip wider and let the other wing balance the swing. The skin generator checks for contact with the striking hand and clearance everywhere else before a skin can ship.</p>
     </div>
     <div class="swings">
@@ -213,6 +214,27 @@
       </div>
     </div>
     <p class="caption">The counters in the video follow each frame. The figures underneath show the deepest dip below ground over one stride. In <a href="https://github.com/jjcm/Promptknight-v3/blob/main/Proof/Validation/Timing/GPU/Crouch.json">180 synthetic crouches</a> on 45 versions of a chicken and a mushroom, only one needed a second pass after we started measuring.</p>
+  </article>
+  <article id="knees">
+    <h2>Which way should<br>a knee <em>bend?</em></h2>
+    <div class="textpair">
+      <p>We gave both mantises the same bad tracking data. For a moment, the tracker loses a leg. Watch the orange knee turn almost 180° in a single frame, even though the foot stays planted.</p>
+      <p>On the right, we use the bend of the resting leg as a guide. We keep the twist we can still see, then check whether any part of the body went through the floor. If it did, we lift the body and plant the feet again.</p>
+    </div>
+    <div class="swings">
+      <video poster="FromPrompt/hinge.jpg" src="FromPrompt/hinge.mp4" controls playsinline preload="none" muted loop aria-label="Two slow replays of a synthetic tracking error on a mantis. The orange knee flips under the floor. The blue knee stays above the planted foot."></video>
+      <div class="timeline" data-fps="10" data-mark="49" hidden>
+        <button class="transport" aria-label="Play knee comparison"><svg class="play"><use href="#play"/></svg><svg class="pause"><use href="#pause"/></svg></button>
+        <input type="range" min="0" max="56" value="0" step="1" aria-label="Knee comparison frame">
+        <span class="frame">01 / 57</span>
+        <button class="jump">Knee flip</button>
+      </div>
+      <div class="readings">
+        <div><small>Original peak</small><strong>178.6°</strong></div>
+        <div><small>Repaired peak</small><strong>3.8°</strong></div>
+      </div>
+    </div>
+    <p class="caption">Jump to frame 50 and step forward once. The graph shows how far the marked joint turns in 3D by the next frame. Across <a href="https://github.com/jjcm/Promptknight-v3/blob/main/Proof/Validation/Timing/GPU/CrawlerSupport.json">162 synthetic rehearsals</a> on nine skeletons, 20 missed at least one motion check before the fix. All 162 passed afterward.</p>
   </article>
 </section>
 

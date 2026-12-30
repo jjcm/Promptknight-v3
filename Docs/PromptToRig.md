@@ -153,6 +153,26 @@ python -IB Tools/SkinQA/paired_truth.py --out Saved/paired-truth
 python -IB Tools/SkinQA/paw_swing_replay.py --out Saved/stride
 ```
 
+### What if all eight feet are planted and the body still clips?
+
+We had a failed take with perfect foot contact. The underside between the legs went **9.2 cm through the floor**. On two other motions the angle at a joint changed by as much as 88° between consecutive samples. When we planted the foot, the solver sometimes bent the knee the other way.
+
+[![A mantis with the same foot position and two very different knee directions](../Proof/FromPrompt/hinge.jpg)](https://promptknight.fun/rigging#knees)
+
+[Step through the knee flip](https://promptknight.fun/rigging#knees) · [Watch the replay](../Proof/FromPrompt/hinge.mp4) · [Render the test](../Tools/Art/hinge_film.py)
+
+The mantis is a **synthetic stress test**. We deliberately feed the solver a bad observation of one walking leg. In frame 50 the original knee is below the floor. One frame later it turns 178.6°. With the fix the same joint turns 0.2° at that instant. Its biggest change over the whole test is 3.8°.
+
+1. **Recover the bend.** The hip and foot give us the axis of a leg. We rotate the resting leg onto that axis, then add the twist we can still measure in the recording. We trust less of that twist as the observed knee straightens and its bend direction becomes uncertain.
+2. **Check the shell.** We measure the lowest point on the weighted skin in every frame. If the shell dips, we start lifting it about 45 milliseconds ahead of the dip. We find a place for each foot that it can reach for the whole time it’s planted.
+3. **Keep the beat.** The [support solver](../Tools/Forge/crawler_support.py) gets at most two more attempts. It preserves the stride length and contact times. It checks planted feet, joint speed and the join between the last frame and the first. The original solve stays available for rollback.
+
+In [162 rehearsals on nine skeletons](../Proof/Validation/Timing/GPU/CrawlerSupport.json) with four, six or eight walking feet, the count outside the motion limits fell from **20 to zero**. These are nine actions under two conditions per skeleton. They measure this repair on known geometry. New prompts can still fail at other stages.
+
+On the eight-legged failure that led us here, the [same 40 recordings](../Tools/Forge/production_checkpoint.py) produced all 51 gameplay tracks. The worst floor crossing fell to 1.6 mm. The offline replay passed all 96 foot-contact checks. We used the existing sketch, mesh, weights, video and tracker.
+
+Run `python Tools/Forge/test_crawler_support.py` with the workshop dependencies for a small local test with generated geometry. With the original synthetic archives, [the larger replay](../Tools/SkinQA/crawler_replay.py) accepts the fixture directories as arguments.
+
 ## 4. Check the object in the hand
 
 [Watch the same swing with two different grips](../Proof/FromPrompt/grip.mp4)

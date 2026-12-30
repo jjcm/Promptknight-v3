@@ -146,7 +146,7 @@ def session(browser,full=True,no_msaa=False):
     wings=p.get_by_role('tab',name='Wings')
     swap=p.get_by_role('tab',name='Weapon swap')
     assert hammer.get_attribute('aria-selected')=='true'
-    assert p.locator('#wings video,#swap video,#crouch video').evaluate_all('vs=>vs.every(v=>v.readyState===0)')
+    assert p.locator('#wings video,#swap video,#crouch video,#knees video').evaluate_all('vs=>vs.every(v=>v.readyState===0)')
     p.locator('#hammer video').scroll_into_view_if_needed()
     p.locator('#hammer video').evaluate('v=>v.currentTime=.78')
     until(p,"document.querySelector('#hammer video').videoWidth>0&&!document.querySelector('#hammer video').seeking")
@@ -196,8 +196,24 @@ def session(browser,full=True,no_msaa=False):
         assert p.locator('#grip .choice,#crouch .timeline,#crouch .readings div').evaluate_all(
             'items=>items.every(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=innerWidth+1)'),w
         if w in (320,390,1440):p.locator('#grip').screenshot(path=out/f'crouch{w}.png')
+    p.get_by_role('tab',name='Crouch').press('ArrowRight')
+    knees=p.locator('#knees')
+    assert p.evaluate("document.activeElement.id==='tab-knees' && location.hash==='#knees'")
+    knees.locator('.jump').click()
+    until(p,"document.querySelector('#knees video').readyState>=2&&!document.querySelector('#knees video').seeking")
+    assert abs(knees.locator('video').evaluate('v=>v.currentTime')-4.935)<.001
+    assert knees.locator('.frame').inner_text()=='50 / 57'
+    for w in (320,350,390,420,432,500,540,768,1440):
+        p.set_viewport_size(dict(width=w,height=930))
+        assert p.locator('#grip .choice,#knees .timeline,#knees .readings div').evaluate_all(
+            'items=>items.every(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=innerWidth+1)'),w
+        if w in (320,390,1440):p.locator('#grip').screenshot(path=out/f'knees{w}.png')
+    before=knees.locator('video').screenshot()
+    knees.locator('input').press('ArrowRight')
+    until(p,"document.querySelector('#knees .frame').textContent==='51 / 57'&&!document.querySelector('#knees video').seeking")
+    compare_frames(before,knees.locator('video').screenshot())
     p.set_viewport_size(dict(width=320,height=850))
-    p.get_by_role('tab',name='Crouch').press('Home')
+    p.get_by_role('tab',name='Knees').press('Home')
     assert hammer.get_attribute('aria-selected')=='true'
     p.evaluate("location.hash='swap'")
     until(p,"document.querySelector('#tab-swap').getAttribute('aria-selected')==='true'")
@@ -269,7 +285,7 @@ def session(browser,full=True,no_msaa=False):
         still.screenshot(path=out/'stills350.png',full_page=True)
         still.goto(url+'#wings',wait_until='load')
         assert still.locator('#grip [role=tablist]').is_hidden()
-        assert still.locator('#grip article:visible video[controls]:visible').count()==4
+        assert still.locator('#grip article:visible video[controls]:visible').count()==5
         assert still.evaluate('document.documentElement.scrollWidth<=innerWidth')
         still.close()
         # Deep links should arrive at the right study, with other recordings

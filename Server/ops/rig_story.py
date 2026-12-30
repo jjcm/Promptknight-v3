@@ -10,7 +10,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 FILES = ('page.js', 'scene.js', 'manta.js', 'porter.js', 'manta.mp4',
          'porter.mp4', 'grip.mp4', 'swap.mp4', 'swap.jpg', 'feathers.mp4', 'feathers.jpg',
-         'dip.mp4', 'dip.jpg', 'stride.mp4', 'stride.jpg', 'reference.jpg', 'grip.jpg', 'share.png')
+         'dip.mp4', 'dip.jpg', 'hinge.mp4', 'hinge.jpg', 'stride.mp4', 'stride.jpg', 'reference.jpg', 'grip.jpg', 'share.png')
 
 
 def still_frames(body, css, js, stats):

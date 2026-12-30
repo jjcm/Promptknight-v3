@@ -227,12 +227,14 @@ def beats(clip,raw,forward):
     span=.68*np.clip(np.median(velocities),*bounds)+.32*np.mean(bounds)
     return phase%1,float(span)
 
-def reachable(hips,center,axis,advance,lock,reach,z):
+def reachable(hips,center,axis,advance,lock,reach,z,*,reserve=False):
     """Nearest plant center in the intersection of the stance reach discs.
     The whole interval must be possible, including the two end positions."""
-    mask=lock>.87
+    # When the underside needs room, fit a slightly earlier contact
+    # and don't spend the same vertical margin twice.
+    mask=lock>(.5 if reserve else .87)
     tracks=hips[mask]+advance[mask,None]*axis
-    depth=np.maximum(0.,tracks[:,2]-z-reach*.038)
+    depth=np.maximum(0.,tracks[:,2]-z-reach*(0. if reserve else .038))
     radius=np.sqrt(np.maximum(.05*reach**2,(.966*reach)**2-depth**2))
     goal=center.copy()
     for _ in range(8):
@@ -251,6 +253,17 @@ def contact_sigma(sample_rate):
 
 
 def constrain(clip,forward,moving):
+    import crawler_support
+    raw=filtered(clip)
+    original=clip.matrices()
+    def adjust(reserve):
+        solve(clip,forward,moving,raw,guide=crawler_support.guide,reserve=reserve)
+    solve(clip,forward,moving,raw)
+    crawler_support.refine(clip,original,adjust)
+    return clip
+
+
+def solve(clip,forward,moving,raw,*,guide=None,reserve=False):
     import feet
     from timing import gaussian,periodic_delta
     from pose import mix,ease
@@ -258,8 +271,7 @@ def constrain(clip,forward,moving):
     a=clip.actor
     legs=fan(a.aux['pairs'])
     frames=clip.poses
-    raw=filtered(clip)
-    p,r=clip.matrices()
+    p,_=clip.matrices()
     t=np.arange(len(raw))/len(raw)
     fast=clip.name in ('run','sprint')
     if moving:
@@ -289,7 +301,7 @@ def constrain(clip,forward,moving):
             advance=np.zeros(len(t))
             hard=np.ones(len(t),bool)
             weight=contact=np.ones(len(t))
-        center=reachable(hips,center,forward,advance,contact,length,z)
+        center=reachable(hips,center,forward,advance,contact,length,z,reserve=reserve)
         dest=center-advance[:,None]*forward
         if moving:
             measured-=np.median(measured,axis=0)
@@ -312,7 +324,8 @@ def constrain(clip,forward,moving):
         chain=g['chain']
         base,knee,pad=chain
         for i,f in enumerate(frames):
-            pole=feet.knee_dir(f,g['sign'],base,knee,pad,g['pole'],.275)
+            if guide is None:pole=feet.knee_dir(f,g['sign'],base,knee,pad,g['pole'],.275)
+            else:pole=guide(f,base,knee,pad,g['pole'],g['goal'][i])
             feet.two_links(f,base,knee,pad,g['goal'][i],pole,f.r[0],.036-.033*g['contact'][i])
             f.point(pad,blendrot(I,f.rot(knee),.41*(1.-g['weight'][i])))
         if moving:
