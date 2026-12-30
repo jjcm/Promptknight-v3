@@ -1,0 +1,402 @@
+{
+  "method": "Local CPU, 16 synthetic descriptions, seven skeleton classes. One run per form. Count only exact colour and proportion words after casting. The two split calls count as one result. No art or motion inference.",
+  "totals": {
+    "standard": {
+      "cases": 16,
+      "valid": 16,
+      "anatomy_matches": 16,
+      "details_total": 50,
+      "details_kept": 49
+    },
+    "compact": {
+      "cases": 16,
+      "valid": 16,
+      "anatomy_matches": 16,
+      "details_total": 50,
+      "details_kept": 49
+    },
+    "split": {
+      "cases": 16,
+      "valid": 16,
+      "anatomy_matches": 16,
+      "details_total": 50,
+      "details_kept": 50
+    }
+  },
+  "cases": [
+    {
+      "case": "helmet",
+      "expected": "biped",
+      "terms": [
+        "cobalt",
+        "red",
+        "short",
+        "silver"
+      ],
+      "results": {
+        "standard": {
+          "rig": "biped",
+          "missing": []
+        },
+        "compact": {
+          "rig": "biped",
+          "missing": []
+        },
+        "split": {
+          "rig": "biped",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "mantle",
+      "expected": "radial",
+      "terms": [
+        "black",
+        "coral",
+        "small",
+        "violet"
+      ],
+      "results": {
+        "standard": {
+          "rig": "radial",
+          "missing": [
+            "small"
+          ]
+        },
+        "compact": {
+          "rig": "radial",
+          "missing": [
+            "small"
+          ]
+        },
+        "split": {
+          "rig": "radial",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "corgi",
+      "expected": "quadruped",
+      "terms": [
+        "brown",
+        "green",
+        "short",
+        "white"
+      ],
+      "results": {
+        "standard": {
+          "rig": "quadruped",
+          "missing": []
+        },
+        "compact": {
+          "rig": "quadruped",
+          "missing": []
+        },
+        "split": {
+          "rig": "quadruped",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "courier",
+      "expected": "biped",
+      "terms": [
+        "black",
+        "silver",
+        "teal"
+      ],
+      "results": {
+        "standard": {
+          "rig": "biped",
+          "missing": []
+        },
+        "compact": {
+          "rig": "biped",
+          "missing": []
+        },
+        "split": {
+          "rig": "biped",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "spider",
+      "expected": "crawler",
+      "terms": [
+        "purple"
+      ],
+      "results": {
+        "standard": {
+          "rig": "crawler",
+          "missing": []
+        },
+        "compact": {
+          "rig": "crawler",
+          "missing": []
+        },
+        "split": {
+          "rig": "crawler",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "kite",
+      "expected": "ray",
+      "terms": [
+        "black",
+        "orange",
+        "yellow"
+      ],
+      "results": {
+        "standard": {
+          "rig": "ray",
+          "missing": []
+        },
+        "compact": {
+          "rig": "ray",
+          "missing": []
+        },
+        "split": {
+          "rig": "ray",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "eel",
+      "expected": "serpent",
+      "terms": [
+        "blue",
+        "long",
+        "narrow",
+        "red"
+      ],
+      "results": {
+        "standard": {
+          "rig": "serpent",
+          "missing": []
+        },
+        "compact": {
+          "rig": "serpent",
+          "missing": []
+        },
+        "split": {
+          "rig": "serpent",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "buoy",
+      "expected": "hover",
+      "terms": [
+        "blue",
+        "gold",
+        "orange"
+      ],
+      "results": {
+        "standard": {
+          "rig": "hover",
+          "missing": []
+        },
+        "compact": {
+          "rig": "hover",
+          "missing": []
+        },
+        "split": {
+          "rig": "hover",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "cricket",
+      "expected": "crawler",
+      "terms": [
+        "gold",
+        "green",
+        "small"
+      ],
+      "results": {
+        "standard": {
+          "rig": "crawler",
+          "missing": []
+        },
+        "compact": {
+          "rig": "crawler",
+          "missing": []
+        },
+        "split": {
+          "rig": "crawler",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "puffer",
+      "expected": "hover",
+      "terms": [
+        "black",
+        "round",
+        "white",
+        "yellow"
+      ],
+      "results": {
+        "standard": {
+          "rig": "hover",
+          "missing": []
+        },
+        "compact": {
+          "rig": "hover",
+          "missing": []
+        },
+        "split": {
+          "rig": "hover",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "manta",
+      "expected": "ray",
+      "terms": [
+        "blue",
+        "long",
+        "silver"
+      ],
+      "results": {
+        "standard": {
+          "rig": "ray",
+          "missing": []
+        },
+        "compact": {
+          "rig": "ray",
+          "missing": []
+        },
+        "split": {
+          "rig": "ray",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "chef",
+      "expected": "biped",
+      "terms": [
+        "giant",
+        "orange"
+      ],
+      "results": {
+        "standard": {
+          "rig": "biped",
+          "missing": []
+        },
+        "compact": {
+          "rig": "biped",
+          "missing": []
+        },
+        "split": {
+          "rig": "biped",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "clock",
+      "expected": "hover",
+      "terms": [
+        "brass",
+        "red",
+        "white"
+      ],
+      "results": {
+        "standard": {
+          "rig": "hover",
+          "missing": []
+        },
+        "compact": {
+          "rig": "hover",
+          "missing": []
+        },
+        "split": {
+          "rig": "hover",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "pencil",
+      "expected": "hover",
+      "terms": [
+        "pink",
+        "red",
+        "silver",
+        "tiny"
+      ],
+      "results": {
+        "standard": {
+          "rig": "hover",
+          "missing": []
+        },
+        "compact": {
+          "rig": "hover",
+          "missing": []
+        },
+        "split": {
+          "rig": "hover",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "case",
+      "expected": "biped",
+      "terms": [
+        "green",
+        "short"
+      ],
+      "results": {
+        "standard": {
+          "rig": "biped",
+          "missing": []
+        },
+        "compact": {
+          "rig": "biped",
+          "missing": []
+        },
+        "split": {
+          "rig": "biped",
+          "missing": []
+        }
+      }
+    },
+    {
+      "case": "school",
+      "expected": "biped",
+      "terms": [
+        "green",
+        "navy",
+        "yellow"
+      ],
+      "results": {
+        "standard": {
+          "rig": "biped",
+          "missing": []
+        },
+        "compact": {
+          "rig": "biped",
+          "missing": []
+        },
+        "split": {
+          "rig": "biped",
+          "missing": []
+        }
+      }
+    }
+  ]
+}

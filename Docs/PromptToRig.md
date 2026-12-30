@@ -28,6 +28,16 @@ Giving it more space and asking for one sentence got us a complete answer. The s
 
 The [artist](../Tools/Forge/artist.py) reuses the loaded model for one shorter answer. If that fails too, a reviewed retry can [separate anatomy from visual detail](../Tools/Forge/brief.py). The worker saves which form failed so it can resume at the right step. [Tests](../Tools/Forge/test_casting.py) cover interruptions, conflicting body choices and explicit refusals. A refusal ends the request. A network outage keeps its original request receipt.
 
+We also ran the same [16 invented prompts](../Tools/SkinQA/casting_matrix.py) through all three forms on the local CPU. The cases include a courier, an octopus, an eel, a cricket and a levitating pencil. All three forms chose the intended skeleton for every prompt across seven body types.
+
+| Form | Complete answers | Colour and proportion words kept |
+| --- | ---: | ---: |
+| Standard | 16 of 16 | 49 of 50 |
+| Short with reminders | 16 of 16 | 49 of 50 |
+| Separate anatomy and description | 16 of 16 | 50 of 50 |
+
+In the first two forms, the octopus description lost the word “small.” [The counts](../Proof/Validation/Timing/GPU/Casting.json) only check whether the words survived. They can’t tell whether the eyes came out the right colour or whether a synonym conveyed the same size. We kept the two-call version for recovery. It would cost every player an extra model call to use it first.
+
 ## 2. Test a cheap pose before buying a film
 
 [Anatomy](../Tools/Forge/anatomy.py) orients the sculpture, locates joints and builds a hierarchy. We give each vertex up to four joint influences. A leg joint should move the trouser leg, a wrist should move the glove, and two vertices split for a texture seam still need to travel together.
