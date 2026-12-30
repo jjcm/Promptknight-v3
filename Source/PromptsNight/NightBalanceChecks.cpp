@@ -1,6 +1,7 @@
 #include "NightChecks.h"
 #include "Wardrobe.h"
 #include "NightBalance.h"
+#include "NightFootfall.h"
 #include "Engine/World.h"
 #include "Misc/FileHelper.h"
 
@@ -65,6 +66,31 @@ static bool Calibration()
            Measure(V(68,84,132),V(18,19,21),.019f);
 }
 
+static bool FootstepPitch()
+{
+    auto Pitch=[](float Torso,float Head)
+    {
+        Profile P;
+        P.BodyArea=Torso;
+        P.HeadArea=Head;
+        return NightFootfall::SizePitch(P);
+    };
+    const float B=Profile::StandardTorso,H=Profile::StandardHead;
+    if(Pitch(B,H)!=1.f || Pitch(0,0)!=1.f || Pitch(B,H)!=Pitch(H,B))return false;
+    float Last=1.261f;
+    for(int I=-96;I<=96;++I)
+    {
+        const float Size=FMath::Exp2(I/12.f);
+        const float Current=Pitch(B*Size,H*Size);
+        if(!(Current>=.7936f && Current<Last))return false;
+        Last=Current;
+    }
+    // Even opposite variations within a stride should preserve these cues.
+    const float Small=Pitch(3778,711),Large=Pitch(14030,296);
+    UE_LOG(LogTemp,Display,TEXT("Footstep pitch small %.3f, standard 1, large %.3f."),Small,Large);
+    return Small*.977f>1.023f && Large*1.023f<.977f;
+}
+
 static bool Curves()
 {
     const double B=Profile::StandardTorso,H=Profile::StandardHead;
@@ -91,7 +117,7 @@ bool Balance(UWorld* World,const TArray<FString>& Keys,const FString& Report)
     using namespace ExposureTests;
     const bool Calibrated=Calibration(),Monotone=Curves();
     UE_LOG(LogTemp,Display,TEXT("Damage checks. Physical units %d, 9409 combinations %d."),int(Calibrated),int(Monotone));
-    bool OK=Calibrated && Monotone;
+    bool OK=Calibrated && Monotone && FootstepPitch();
     FString Roster;
     FString CSV=TEXT("skin,body_cm2,head_cm2,body_mult,crit_mult,dense_body_cm2,dense_head_cm2\n");
     auto Line=[&](const FString& Key,Profile P,Profile Dense)

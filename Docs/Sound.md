@@ -6,6 +6,20 @@ The runtime loads the original 48 kHz SoundWaves from `Content/Sound`. This audi
 
 The local field guide has 19 short samples. Play a waveform to hear it. Switching views stops playback. The six isolated engine previews run the same input sequence at a common gain. The other clips come from the offscreen game mixer, including separate tests of the sounds in each scene. Each stereo clip has its own listening gain, shared between channels. Use headphones to compare the direction and timing of each shot.
 
+## Footsteps and body size
+
+[Hear three sizes on one course](../Proof/Validation/Island/082/Footsteps.mp4) · [Check all 42 contacts](../Proof/Validation/Island/082/Footsteps.json)
+
+Pea Pilot's steps sound higher than Sol's. The much larger Anchor Ace lands with a lower thump. Both the sole and the ground layers change pitch together. Size comes from the average visible area of the head and body before the match, so crouching or turning never changes pitch. The reference area is 6,290 cm². Very large or small shapes approach a pitch shift of four semitones. Each contact adds up to 2.3% variation.
+
+The three clips use the same gain and the same scripted sprint. Their median playback rates were 1.1604×, 0.9868× and 0.8305×. After accounting for the mixer delay in each take, the largest timing difference between a logged contact and its recording was 14 ms.
+
+To repeat the check, use a packaged Development client with separate user directories for `guest_pea`, `sol` and `guest_bulk`. Save each log as `unreal.log` within its directory. Use `-NightSandbox -NightExercise=survey -NightFly -NightTrialRun -NightPaint=1 -NightListen=20 -NightHz=30 -NightLimit=90 -UseFixedTimeStep -FPS=30 -NoVSync -DeterministicAudio -windowed -ResX=1280 -ResY=720`. Set `-NightSkin` to the skin ID and use the same take name in `-NightOut`, `-NightCache` and `-NightBounce`. The checker matches both layers against the original WAVs from `Tools/Sound/tread.py`. Pass the directories in size order.
+
+```sh
+.venv/bin/python Tools/Sound/step_sizes.py "$PEA" "$SOL" "$ACE" --movie Saved/footsteps.mp4
+```
+
 ## What to listen for
 
 - The lobby plays *House Lights* without the breaking waves. During the drop and the match, surf follows the distance to the coast. Returning to the lobby fades it out quickly.

@@ -13,6 +13,7 @@ struct FNightSkin
     ENightRight Right=ENightRight::Trial;
     int Victories=0;
     FNightLegacy Record{};
+    FString ResultCaption(bool JustWon) const;
     int Trim() const {return FNightLegacy::Trim(Victories);}
     bool Available() const { return Right!=ENightRight::Blended; }
     bool Kept() const { return Victories>0 && Right==ENightRight::Won; }

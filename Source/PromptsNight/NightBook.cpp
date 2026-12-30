@@ -355,6 +355,19 @@ FString UNightBook::Opponent() const
     }
     return {};
 }
+FString FNightSkin::ResultCaption(bool JustWon) const
+{
+    // The round has been settled by ClientResult. Only Plays and Victories
+    // belong to this player. Games and Crowns also include other wearers.
+    if(!Kept() || (JustWon && Victories==1))
+        return JustWon?TEXT("YOURS TO KEEP"):TEXT("IN THE BLENDER");
+    if(Record.Plays<Victories)
+        return FString::Printf(TEXT("%d WIN%s"),Victories,Victories==1?TEXT(""):TEXT("S"));
+    const int Losses=Record.Plays-Victories;
+    if(!Losses)return FString::Printf(TEXT("%dW / 0L   ·   UNDEFEATED"),Victories);
+    return FString::Printf(TEXT("%dW / %dL   ·   %.2f W/L"),Victories,Losses,double(Victories)/Losses);
+}
+
 bool UNightBook::Resolve(const FString& Match,int Rank,int Field,int Kills,const FString& Returned)
 {
     if(!Committed() || Match!=Ticket || Rank<1 || Rank>Field || Field<2 || Field>100)return false;
@@ -617,11 +630,23 @@ bool UNightBook::Test()
         if(!Reserve(TEXT("match1"),Initial,12) || Draw() || Resolve(TEXT("wrong"),1,12,5))return false;
         if(!Resolve(TEXT("match1"),1,12,3) || !Find(Initial)->Kept() || Selected!=Initial)return false;
         if(Resolve(TEXT("match1"),1,12,3) || GallerySize()!=1 || Available().Num()!=2)return false;
+        if(Find(Initial)->ResultCaption(true)!=TEXT("YOURS TO KEEP"))return false;
+        auto Sample=*Find(Initial);
+        Sample.Record.Games=73;
+        Sample.Record.Crowns=50;
+        Sample.Record.Plays=5;
+        Sample.Victories=2;
+        if(Sample.ResultCaption(false)!=TEXT("2W / 3L   ·   0.67 W/L"))return false;
+        Sample.Record.Plays=2;
+        if(Sample.ResultCaption(true)!=TEXT("2W / 0L   ·   UNDEFEATED"))return false;
+        Sample.Record.Plays=0;
+        if(Sample.ResultCaption(false)!=TEXT("2 WINS"))return false;
         const FString Other=Assignment;
         if(!Draw() || Selected!=Other || Other==Initial)return false;
         Select(Initial);
         if(Selected!=Initial || !Draw() || Selected!=Other || !Draw() || Selected!=Other)return false;
         if(!Reserve(TEXT("match2"),Other,12) || !Resolve(TEXT("match2"),3,12,1))return false;
+        if(Find(Other)->ResultCaption(false)!=TEXT("IN THE BLENDER"))return false;
         if(CanWear(Other) || Assignment==Other || !Pool().Contains(Other))return false;
         if(!Publish(Key,TEXT("Moss"),TEXT("A forest sprite wearing a moss coat.")))return false;
         if(Selected!=Key || Assignment!=Key || !Reserve(TEXT("match3"),Key,12))return false;
@@ -632,6 +657,7 @@ bool UNightBook::Test()
         const FString Parked=Assignment;
         if(Reserve(TEXT("match3"),Key,12) || !Reserve(TEXT("match4"),Key,12))return false;
         if(!Resolve(TEXT("match4"),5,12,1) || !Find(Key)->Kept() || Wins()!=2 || Assignment!=Parked)return false;
+        if(Find(Key)->ResultCaption(false)!=TEXT("1W / 1L   ·   1.00 W/L"))return false;
         if(!Draw() || Selected!=Parked || !Reserve(TEXT("match5"),Parked,100,true))return false;
         StartFresh();
         if(!Read() || !Committed() || !Forfeit() || Forfeit() || Committed())return false;

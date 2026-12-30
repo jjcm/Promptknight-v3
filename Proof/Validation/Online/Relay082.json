@@ -1,0 +1,273 @@
+{
+  "release": "0.8.2",
+  "protocol": 8,
+  "build": "Packaged Development",
+  "scope": "Private scripted parties on the public service. Mac clients render the HUD. Linux and Windows clients are headless. Windows runs under Wine. Bots fill the remaining seats.",
+  "runs": [
+    {
+      "seed": 1822,
+      "fighters": 100,
+      "players": 4,
+      "bots": 96,
+      "host": {
+        "platform": "Mac arm64",
+        "version": "0.8.2",
+        "rank": 1,
+        "sent": 6658,
+        "received": 5477,
+        "screensChecked": 2
+      },
+      "guests": [
+        {
+          "platform": "Windows x86_64",
+          "version": "0.8.2",
+          "rank": 1,
+          "sent": 2029,
+          "received": 2203,
+          "screensChecked": 0
+        },
+        {
+          "platform": "Linux x86_64",
+          "version": "0.8.2",
+          "rank": 1,
+          "sent": 2103,
+          "received": 2233,
+          "screensChecked": 0
+        },
+        {
+          "platform": "Mac arm64",
+          "version": "0.8.2",
+          "rank": 1,
+          "sent": 1345,
+          "received": 2157,
+          "screensChecked": 2
+        }
+      ],
+      "dropPins": 1,
+      "pinsPerSquad": 4,
+      "receiptSHA256": "7e51a725f7a1c2929b1014b1a63339463dcf8873bd3ff397e193c81fb2189aee",
+      "teamReportAgreed": true,
+      "revives": 0,
+      "ambulanceReturns": 0,
+      "mode": "squad"
+    },
+    {
+      "seed": 1826,
+      "fighters": 100,
+      "players": 4,
+      "bots": 96,
+      "host": {
+        "platform": "Linux x86_64",
+        "version": "0.8.2",
+        "rank": 1,
+        "sent": 8871,
+        "received": 5730,
+        "screensChecked": 0
+      },
+      "guests": [
+        {
+          "platform": "Windows x86_64",
+          "version": "0.8.2",
+          "rank": 1,
+          "sent": 2204,
+          "received": 3082,
+          "screensChecked": 0
+        },
+        {
+          "platform": "Mac arm64",
+          "version": "0.8.2",
+          "rank": 1,
+          "sent": 1728,
+          "received": 2863,
+          "screensChecked": 2
+        },
+        {
+          "platform": "Mac arm64",
+          "version": "0.8.2",
+          "rank": 1,
+          "sent": 1798,
+          "received": 2851,
+          "screensChecked": 2
+        }
+      ],
+      "dropPins": 1,
+      "pinsPerSquad": 4,
+      "receiptSHA256": "3fcef18fba48e30503060c029ac807e0edcdd280feecd9c9ea34f21824ce10b9",
+      "teamReportAgreed": true,
+      "revives": 0,
+      "ambulanceReturns": 0,
+      "mode": "squad"
+    },
+    {
+      "seed": 1827,
+      "fighters": 100,
+      "players": 4,
+      "bots": 96,
+      "host": {
+        "platform": "Windows x86_64",
+        "version": "0.8.2",
+        "rank": 1,
+        "sent": 8429,
+        "received": 5369,
+        "screensChecked": 0
+      },
+      "guests": [
+        {
+          "platform": "Linux x86_64",
+          "version": "0.8.2",
+          "rank": 1,
+          "sent": 2141,
+          "received": 2922,
+          "screensChecked": 0
+        },
+        {
+          "platform": "Mac arm64",
+          "version": "0.8.2",
+          "rank": 1,
+          "sent": 1569,
+          "received": 2753,
+          "screensChecked": 2
+        },
+        {
+          "platform": "Mac arm64",
+          "version": "0.8.2",
+          "rank": 1,
+          "sent": 1659,
+          "received": 2689,
+          "screensChecked": 2
+        }
+      ],
+      "dropPins": 1,
+      "pinsPerSquad": 4,
+      "receiptSHA256": "65b729ca76ecdc789b212b0197a075507c80c0ffb05c1c96d059808c7627e442",
+      "teamReportAgreed": true,
+      "revives": 0,
+      "ambulanceReturns": 0,
+      "mode": "squad"
+    },
+    {
+      "seed": 4236,
+      "fighters": 100,
+      "players": 2,
+      "bots": 98,
+      "host": {
+        "platform": "Linux x86_64",
+        "version": "0.8.2",
+        "rank": 1,
+        "sent": 5148,
+        "received": 4091,
+        "screensChecked": 0
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "version": "0.8.2",
+          "rank": 1,
+          "sent": 4091,
+          "received": 5123,
+          "screensChecked": 2
+        }
+      ],
+      "dropPins": 1,
+      "pinsPerSquad": 2,
+      "receiptSHA256": "accc59b44a405f95ed2b8afaff90f5758988c91142b16a762497f5c3cddf17b3",
+      "teamReportAgreed": true,
+      "revives": 1,
+      "ambulanceReturns": 1,
+      "mode": "rescue"
+    },
+    {
+      "seed": 4237,
+      "fighters": 100,
+      "players": 2,
+      "bots": 98,
+      "host": {
+        "platform": "Windows x86_64",
+        "version": "0.8.2",
+        "rank": 1,
+        "sent": 4570,
+        "received": 3589,
+        "screensChecked": 0
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "version": "0.8.2",
+          "rank": 1,
+          "sent": 3589,
+          "received": 4548,
+          "screensChecked": 2
+        }
+      ],
+      "dropPins": 1,
+      "pinsPerSquad": 2,
+      "receiptSHA256": "e81ebd6ed63ac66c380c7889f312e0f9364bedcedb46bf89447858a3a0382ae5",
+      "teamReportAgreed": true,
+      "revives": 1,
+      "ambulanceReturns": 1,
+      "mode": "rescue"
+    },
+    {
+      "seed": 1823,
+      "fighters": 100,
+      "players": 2,
+      "bots": 98,
+      "host": {
+        "platform": "Mac arm64",
+        "version": "0.8.2",
+        "rank": 1,
+        "sent": 2084,
+        "received": 1668,
+        "screensChecked": 2
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "version": "0.8.1",
+          "rank": 1,
+          "sent": 1668,
+          "received": 2065,
+          "screensChecked": 2
+        }
+      ],
+      "dropPins": 1,
+      "pinsPerSquad": 2,
+      "receiptSHA256": "c572c3bb035f48701f8cfaac39b50b909ff8e79faae3d3bc0b50edcb4572b02b",
+      "teamReportAgreed": true,
+      "revives": 0,
+      "ambulanceReturns": 0,
+      "mode": "mixed"
+    },
+    {
+      "seed": 1825,
+      "fighters": 100,
+      "players": 2,
+      "bots": 98,
+      "host": {
+        "platform": "Mac arm64",
+        "version": "0.8.1",
+        "rank": 1,
+        "sent": 2100,
+        "received": 1644,
+        "screensChecked": 2
+      },
+      "guests": [
+        {
+          "platform": "Mac arm64",
+          "version": "0.8.2",
+          "rank": 1,
+          "sent": 1644,
+          "received": 2083,
+          "screensChecked": 2
+        }
+      ],
+      "dropPins": 1,
+      "pinsPerSquad": 2,
+      "receiptSHA256": "46f0c41907f8dac236b019d06c2b2688e0bd4aec106949d6037e26752ee9237f",
+      "teamReportAgreed": true,
+      "revives": 0,
+      "ambulanceReturns": 0,
+      "mode": "mixed"
+    }
+  ]
+}

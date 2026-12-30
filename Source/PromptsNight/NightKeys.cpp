@@ -567,10 +567,10 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         if(Fighter()->Zipline())return true;
         const bool Passenger=Fighter()->Passenger();
         if((IsValid(Fighter()->Ride) && !Passenger) || Fighter()->Downed)return true;
-        if(Passenger && (K==EKeys::SpaceBar || K==EKeys::X || K==EKeys::Z || K==EKeys::Zero || K==EKeys::V ||
+        if(Passenger && (K==EKeys::SpaceBar || K==EKeys::X || K==EKeys::Z || K==EKeys::G || K==EKeys::V ||
                          K==EKeys::F || K==EKeys::H))return true;
         if(Digit>=0)SetGun(Digit);
-        if(K==EKeys::Zero && !Repeated)ServerAction(NightKeys::Mallet,!Fighter()->Mallet);
+        if(K==EKeys::F && !Repeated)ServerAction(NightKeys::Mallet,!Fighter()->Mallet);
         if((K==EKeys::Z || K==EKeys::X) && !Repeated)
         {
             auto* F=Fighter();
@@ -590,7 +590,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         }
         if(K==EKeys::SpaceBar && !Fighter()->Gliding){Fighter()->Travel()->Reach=true; Fighter()->Jump();}
         if(K==EKeys::R)ServerAction(NightKeys::Reload,0);
-        if(K==EKeys::F || K==EKeys::H)ServerAction(NightKeys::Restore,0);
+        if((K==EKeys::G || K==EKeys::H) && !Repeated)ServerAction(NightKeys::Restore,0);
         return true;
     }
     if(Screen==ENightScreen::Studio && Digit>=0){SetGun(Digit);return true;}

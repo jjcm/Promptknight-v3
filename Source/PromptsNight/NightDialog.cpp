@@ -334,9 +334,9 @@ void FUI::Dialog()
             {TEXT("Alt"),TEXT("Walk")},{TEXT("Q  /  Scroll"),TEXT("Cycle weapons")},
             {TEXT("C  /  Ctrl"),TEXT("Crouch · Slide on a run")},{TEXT("R"),TEXT("Reload")},
             {TEXT("E"),TEXT("Loot · Revive · Enter or exit")},{TEXT("M  /  Tab"),TEXT("Map and waypoint")},
-            {TEXT("0"),TEXT("Equip hammer")},{TEXT("V"),TEXT("Quick strike")},
+            {TEXT("F"),TEXT("Equip hammer")},{TEXT("V"),TEXT("Quick strike")},
             {TEXT("Z"),TEXT("Drop weapon")},{TEXT("X"),TEXT("Drop spare ammo")},
-            {TEXT("F"),TEXT("Use nectar")},{TEXT("Mouse 3"),TEXT("Ping a point for your squad")},
+            {TEXT("G / H"),TEXT("Use nectar")},{TEXT("Mouse 3"),TEXT("Ping a point for your squad")},
             {TEXT("Esc"),TEXT("Match menu")},{TEXT("Click map"),TEXT("Pick a drop or mark a spot")}};
         for(int J=0;J<UE_ARRAY_COUNT(Rows);++J)
         {

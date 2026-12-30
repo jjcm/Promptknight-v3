@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "UObject/WeakObjectPtrTemplates.h"
 
+struct FNightBalance;
 class ANightFighter;
 class ANightIsland;
 struct FHitResult;
@@ -24,6 +25,8 @@ namespace NightFootfall
         Grass,Trail,Surf,Wade,Stone,Pave,Stair,Steps,Steel,Glass,Cloth,Thatch,
         Count
     };
+    // Shared by the sole and every terrain layer of a contact.
+    float SizePitch(const FNightBalance& Shape);
     const TCHAR* Name(int Ground);
     // The closest of the first eight, for a checkout without the newer waves.
     int Older(int Ground);

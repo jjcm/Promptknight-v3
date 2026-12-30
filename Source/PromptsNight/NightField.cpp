@@ -84,7 +84,7 @@ void FUI::Vitals(ANightFighter* Who)
     Text(FString::FromInt(Who->Tonics),X+60,Y-74,26,Paper,Tall,Center);
     if(Book.ShowHints && !P.Watching)
     {
-        Key(TEXT("F"),X+113,Y-74,28,25);
+        Key(TEXT("G"),X+113,Y-74,28,25);
         Text(TEXT("Nectar"),X+137,Y-74,18,Paper,Bold,Left,0,1.5);
     }
 }
@@ -172,7 +172,7 @@ void FUI::GunRack(ANightFighter* Who)
         Cut(U0,V0,84,81,Hue(0x152343,.94),7,7);
         Cut(U0,V0+73,80,7,Sea,1,3);
         HammerGlyph(*this,U0+42,V0+40,44.);
-        Text(TEXT("0"),U0+13,V0+14,15,Paper,Bold,Center);
+        Text(TEXT("F"),U0+13,V0+14,15,Paper,Bold,Center);
     }
     for(int J=0;J<5;++J)
     {
@@ -1306,8 +1306,10 @@ void FUI::Result()
     const bool Milestone=Won && Look && (Look->Victories==1 || Look->Victories==3 || Look->Victories==10);
     const auto Tone=Kept && Look?Crests::Tone(Look->Trim()):Sea;
     Sign(Kept?Crown:Shuffle,X+162,499,29,Tone);
-    const FString Caption=Milestone?Crests::Name(Look->Trim()).ToUpper()+TEXT(" CREST EARNED"):
-        Kept?TEXT("YOURS TO KEEP"):TEXT("IN THE BLENDER");
+    if(Milestone)
+        Text(Crests::Name(Look->Trim()).ToUpper()+TEXT(" CREST EARNED"),
+             X+286,Y+227,21,Tone,Tall,Left,251,1.5);
+    const FString Caption=Look?Look->ResultCaption(Won):Won?TEXT("YOURS TO KEEP"):TEXT("IN THE BLENDER");
     Text(Caption,X+187,499,25,Tone,Tall,Left,285);
     Text(Book.Title(P.ReviewKey),X+149,549,38,Paper,Bold,Left,303);
     if(End&&!Won)

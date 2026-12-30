@@ -15,6 +15,7 @@
 #include "NightBook.h"
 #include "NightFX.h"
 #include "NightSound.h"
+#include "NightFootfall.h"
 #include "NightChest.h"
 #include "Performer.h"
 #include "ReefGeometry.h"
@@ -1428,8 +1429,9 @@ void ANightFighter::PoseEffects(const FNightDrive& D,float Dt)
         const TCHAR* Kind=Rig.IsCrawler()?TEXT("Claw"):Rig.IsHound()?TEXT("Paw"):Ripple?TEXT("Splash"):TEXT("Boot");
         FRandomStream Vary(int32(++ContactSerial*1097+RoamSeed));
         float Weight=FMath::Clamp(Pace/520.f,.46f,1.f)*(D.Crouching?.49f:1.f);
+        const float StepPitch=NightFootfall::SizePitch(Rig.Balance)*Vary.FRandRange(.977f,1.023f);
         Audio->Footstep(this,FName(*FString::Printf(TEXT("%s%d"),Kind,ContactSerial%3)),Contact,
-                  Weight*(Ripple?.18f:.237f),Vary.FRandRange(.914f,1.134f),ContactSerial);
+                  Weight*(Ripple?.18f:.237f),StepPitch,ContactSerial);
     }
 }
 // Only the owning player's visible body, hands and camera are eased.

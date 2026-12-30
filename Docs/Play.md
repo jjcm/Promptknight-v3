@@ -78,14 +78,14 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | C or Left Control | Crouch. Tap while running to slide. A steep descent sustains the slide until the slope flattens. Steer with A and D or hold back to brake. |
 | E | Open a chest or shutter, take a zipline or launch pad, pick up an item, or enter or leave a vehicle |
 | Hold E | Revive a downed teammate, bring back a teammate at an ambulance or swap for a different model in the same weapon class. Walk over an exact match to upgrade. |
-| 0 | Equip or put away Tidebreaker |
+| F | Equip or put away Tidebreaker |
 | Z | Drop your current gun with its upgrades, loaded rounds and reserve |
 | X | Drop up to one magazine of spare rounds for your current weapon class |
 | V | Take one quick swing, even with a gun equipped |
 | 1–5 | Select an acquired pistol, SMG, rifle, shotgun or sniper, in that order |
 | Q or mouse wheel | Cycle weapons |
 | R | Reload |
-| F or H | Use a healing tonic |
+| G or H | Use nectar to heal |
 | Middle mouse button | Place a party marker in the world or on the map |
 | M / hold Tab | Toggle the map / check the map briefly. Tap Tab on the results screen for squad stats. |
 | F1 / Esc | Open help / go back or open the match menu |
@@ -116,6 +116,8 @@ Listen for *Last Ferry* when two opponents remain. With one left, the music swit
 
 Once fully eliminated, press **Esc** while watching your squad to leave early. Confirming gives up revival and your share of any later team win. If you host the match, you can leave the fight and see your round summary. Keep the application running for your teammates. The server closes the match once everyone leaves.
 
+Your first victory in a trial shows **Yours to keep**. After that, the match report shows your wins and losses in that skin, including the round you just played. At two wins and one loss, for example, the card reads **2W / 1L · 2.00 W/L**. If you have never lost with that skin, it reads **Undefeated**.
+
 When the round ends, press **Tab** for the full breakdown. The first row is yours. The squad total combines damage dealt and taken, eliminations, knockdowns, accuracy, revives, ambulance returns and chests opened. Accuracy uses the total shots and hits across the squad.
 
 ## Getting around
@@ -137,7 +139,7 @@ Look around freely while on a zipline. Press **Space** anywhere along the ride t
 * Press **E** to take a free seat in a [Dune Buggy](../Proof/Motors/Buggy.png) (one), [Tide Runner](../Proof/Motors/Runner.png) (two) or [Reef Rover](../Proof/Motors/Rover.png) (four). [Look inside a full Rover](../Proof/Motors/Cabin.png) or [compare the lighting before and after boarding](../Proof/Boarding.html#0/2). The first person drives. If the driver gets out, passengers keep their seats. Board from outside to take the open driver’s seat. Use **W** and **S** for forward and reverse, **A** and **D** to steer, **Space** to brake and **E** to get out. Passengers can aim, fire, change guns and reload. Check the vehicle's health beside the speedometer. After you stop on open ground, you can get right back in with **E**. Look for paired tire marks on soft ground. They fade after a few seconds. [Ride along from the chalet](../Proof/Hills.html#chalet) or [see how the driving camera handles low branches](../Proof/Canopy.mp4).
 * In [tight stairways and doorways](../Proof/Lookouts/Stairways.mp4), the view tucks around the hammer and under low ceilings. Watch for the balcony chest behind Paw Bell or the short headroom above Pixel Jet at 15 seconds.
 * [Amber pulses around the reticle](../Proof/Motors/Bearing.png) point to gunfire between roughly 26 and 600 metres away. The gun report loses high frequencies with distance. A burst from one direction produces one marker. Up to four directions can show at once.
-* If the magazine runs dry, press **R** to reload. [Out of ammo](../Proof/Combat/Ammo.png) means the magazine and reserve are both empty. Switch weapons or press **0** to draw Tidebreaker.
+* If the magazine runs dry, press **R** to reload. [Out of ammo](../Proof/Combat/Ammo.png) means the magazine and reserve are both empty. Switch weapons or press **F** to draw Tidebreaker.
 * Watch for a cyan flash on a shield hit and flying glass on a shield break. Red droplets mean a loss of health. When a bullet breaks through, the blue damage number shows what the shield absorbed and the second number shows health lost. On elimination a player drops their guns with their remaining ammunition and any unused Nectar. Press **E** on a landed drop to collect it.
 * Run over a second copy of the same [weapon model](../Proof/Arsenal.png) to gain [one tier above the better copy](Combat.md), even with a full ammo reserve. Each upgrade adds 8% of base damage and a new part. The pickup card explains what changed. Hold aim to use a new sight or check the distance with a sniper’s rangefinder. [Count the lit bars](../Proof/Combat/Ammo.png) below its icon or check the name above the ammo count. Legendary guns accept extra rounds when you have room. [Compare all five tiers on Sumi](../Proof/Balance.html#sumi/rifle/legendary).
 * Footsteps change with the surface. Listen for a transition from turf to timber or tile to hear someone coming indoors.

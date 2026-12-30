@@ -102,6 +102,75 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
     auto Map=[&](){if(!InputMap)Tap(EKeys::M);};
     const float Wait=FApp::CanEverRender()?.67f:.25f;
     NextPhoto=TestClock+Wait;
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightGearKeys")))
+    {
+        // Exercise real input down/up, the authoritative heal and the result
+        // card together, without touching an account or a saved locker.
+        switch(TestStep)
+        {
+            case 2:
+                Hero->EquipRangePistol();
+                Hero->Health=21;
+                Hero->Tonics=2;
+                Tap(EKeys::F);
+                if(!Hero->Mallet || Hero->HealAt>0)return Fail(TEXT("F must equip the hammer"));
+                break;
+            case 3:
+                Capture(TEXT("HammerKey"));
+                break;
+            case 4:
+                Tap(EKeys::F);
+                if(Hero->Mallet || Hero->Tonics!=2)return Fail(TEXT("F must return to the pistol"));
+                Tap(EKeys::G);
+                if(Hero->HealAt<=0 || Hero->Mallet)return Fail(TEXT("G must use nectar"));
+                break;
+            case 5:
+                if(Hero->HealAt>0)return;
+                if(Hero->Health!=76 || Hero->Tonics!=1)return Fail(TEXT("One dose on G"));
+                Tap(EKeys::H);
+                if(Hero->HealAt<=0)return Fail(TEXT("H remains a healing shortcut"));
+                break;
+            case 6:
+                if(Hero->HealAt>0)return;
+                if(Hero->Health!=100 || Hero->Tonics!=0)return Fail(TEXT("One dose on H"));
+                Tap(EKeys::F1);
+                break;
+            case 7:
+                Capture(TEXT("Bindings"));
+                break;
+            case 8:
+                Tap(EKeys::Escape);
+                if(Modal==ENightPopup::Pause)Tap(EKeys::Escape);
+                if(Modal!=ENightPopup::None)return Fail(TEXT("Close Controls"));
+                TestStep=40;
+                return;
+            case 40:case 42:case 44:case 46:
+            {
+                Position=TestStep==44?35:1;
+                FieldSize=100;
+                Eliminations=5;
+                const FString TicketId=FString::Printf(TEXT("score%d"),TestStep);
+                if(!Book->Reserve(TicketId,ReviewKey,FieldSize) ||
+                   !Book->Resolve(TicketId,Position,FieldSize,Eliminations))return Fail(TEXT("Result tally"));
+                ReportRows.SetNum(1);
+                ReportRows[0].Damage=663;
+                Reason=TEXT("Fizz");
+                ResultTime=Time()-1.f;
+                Menu(ENightScreen::Result);
+                break;
+            }
+            case 41:Capture(TEXT("FirstWin"));break;
+            case 43:Capture(TEXT("CleanRecord"));break;
+            case 45:Capture(TEXT("SkinRecord"));break;
+            case 47:Capture(TEXT("CrestAndRecord"));break;
+            default:
+                UE_LOG(LogTemp,Display,TEXT("Night gear keys F G H and four skin records passed"));
+                FPlatformMisc::RequestExit(false);
+                return;
+        }
+        ++TestStep;
+        return;
+    }
     if(TestStep==2)
     {
         Capture(TEXT("Start"));

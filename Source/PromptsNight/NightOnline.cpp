@@ -9,12 +9,21 @@
 #include "Wardrobe.h"
 #include "HttpModule.h"
 #include "Misc/CoreDelegates.h"
+#include "Misc/NetworkVersion.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Misc/FileHelper.h"
 #include "Engine/World.h"
 
 using namespace NightRemote;
+
+namespace NightNetProtocol
+{
+    // Keep the pool and the first compatible build together. Bump both
+    // when the replicated layout, simulation or world becomes incompatible.
+    constexpr int32 Wire = 8;
+    constexpr const TCHAR* FirstBuild = TEXT("0.8.1");
+}
 
 FString FNightReply::Error() const
 {
@@ -28,9 +37,11 @@ FString FNightReply::Error() const
 void UNightOnline::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    // Wire 8 adds fruit, ammo parcels and shared party drops. Wire 7
-    // also admits 100 players, but has its own matchmaking pool.
-    // Keep Unreal's full engine and serializer compatibility checks.
+    // The lobby groups clients by Wire. By default Unreal also hashes the
+    // marketing version into the connection handshake, so even an art patch
+    // can strand an already matched party. Use this wire's first release for
+    // that field only. Engine and serializer versions still have to match.
+    FNetworkVersion::SetProjectVersion(NightNetProtocol::FirstBuild);
     Collection.InitializeDependency<UNightBook>();
     Book=GetGameInstance()->GetSubsystem<UNightBook>();
     LaunchId=FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
@@ -477,7 +488,8 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
     if(System)Body->SetStringField(TEXT("match"),MatchId);
     const FString Expected=MatchId;
     // Older clients use distinct Unreal replication layouts.
-    Call(TEXT("/v1/party?game=1&wire=8&launch=")+LaunchId,Body,[this,Action,Expected,Sequence](const FNightReply& R)
+    const FString Route=FString::Printf(TEXT("/v1/party?game=1&wire=%d&launch="),NightNetProtocol::Wire);
+    Call(Route+LaunchId,Body,[this,Action,Expected,Sequence](const FNightReply& R)
     {
         // Leaving can send finish while hosting or retire is still in flight.
         // Only the latest action may unlock the UI or apply a reservation.

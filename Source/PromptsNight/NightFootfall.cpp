@@ -1,5 +1,6 @@
 #include "NightFootfall.h"
 #include "NightAtlas.h"
+#include "NightBalance.h"
 #include "NightCourt.h"
 #include "NightChest.h"
 #include "NightFighter.h"
@@ -27,6 +28,19 @@ static const FKind Grounds[]={
     {TEXT("Steel"),Tile,true},{TEXT("Glass"),Tile,true},{TEXT("Cloth"),Soil,false},{TEXT("Thatch"),Leaf,false}};
 static_assert(UE_ARRAY_COUNT(Grounds)==Count);
 static_assert(int(Tile)+1==int(ShoalArt::FFooting::Count) && int(Bog)==int(ShoalArt::FFooting::Bog));
+
+float SizePitch(const FNightBalance& Shape)
+{
+    // The average silhouette includes the head. It stays constant as the
+    // character crouches and works for broad, low creatures as well as bipeds.
+    constexpr float Standard=FNightBalance::StandardTorso+FNightBalance::StandardHead;
+    const float Area=Shape.BodyArea+Shape.HeadArea;
+    if(!FMath::IsFinite(Area) || Area<=0.f)return 1.f;
+    const float Difference=FMath::Log2(Standard)-FMath::Log2(Area);
+    // Ease towards four semitones either way for exceptional custom shapes.
+    const float Semitones=4.f*Difference/FMath::Sqrt(.81f+Difference*Difference);
+    return FMath::Exp2(Semitones/12.f);
+}
 
 const TCHAR* Name(int Ground)
 {
