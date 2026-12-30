@@ -2,6 +2,8 @@
 
 Extract the complete ZIP to a writable folder, then open `PromptKnight.exe`. Keep `Game` next to it. The outer launcher starts Unreal, waits for game exit and manages signed updates to the inner folder. Launching the inner executable directly skips this step. The signed update manifest and the Windows publisher identity are separate checks. The initial ZIP has no Authenticode signature.
 
+The [0.8.2 launch and update checks](../Proof/Validation/Online/Windows082.json) cover a fresh install and six previous launchers on Wine with DXVK. A fresh copy reached the lobby in 4.68 seconds in that environment. We still need a native Windows hardware check.
+
 ## Check a stutter on a Windows PC
 
 1. Play the route that stutters, finish the match and open **Settings → Show logs**. Keep the raw log on that PC.

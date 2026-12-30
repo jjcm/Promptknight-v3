@@ -1,0 +1,98 @@
+{
+  "platform": "Windows x86_64 Shipping",
+  "version": "0.8.2",
+  "sha256": "ecc8364aa82955be0016e979ae29939348cb09bbfb351b65f3414dcdede83325",
+  "runtime": "Wine with DXVK",
+  "renderer": "Direct3D 11",
+  "nativeWindows": false,
+  "cache": "Local signed patch in an isolated Wine prefix",
+  "fresh": {
+    "trial_count": 35,
+    "ran_seconds": 14.9,
+    "lobby_seconds": 4.68,
+    "locker_seconds": 2.04,
+    "update_receipt": true,
+    "display_mode": true,
+    "live_after_ten_seconds": true
+  },
+  "updates": [
+    {
+      "previous": "0.8.1",
+      "bytes": 16883854,
+      "timingSeconds": 11.9,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.0",
+      "bytes": 19182850,
+      "timingSeconds": 10.42,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.7.9",
+      "bytes": 20829438,
+      "timingSeconds": 10.78,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.7.8",
+      "bytes": 41084336,
+      "timingSeconds": 11.26,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.7.7",
+      "bytes": 41698493,
+      "timingSeconds": 10.62,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.7.6",
+      "bytes": 53320108,
+      "timingSeconds": 12.22,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    }
+  ]
+}

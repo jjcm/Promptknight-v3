@@ -25,6 +25,25 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.8.2 update
+
+On the Play screen choose **Restart for 0.8.2**. This release [can play with 0.8.1](../Proof/Validation/Online/Relay082.json). Check your version in the lower right of the lobby. Use **F** for the hammer and **G** or **H** for nectar on 0.8.2. **V** is still quick strike. Listen for deeper footsteps from larger characters. If you already kept the skin, the match report shows your wins and losses with it.
+
+| Installed version | Mac patch | Linux patch | Windows patch |
+| --- | ---: | ---: | ---: |
+| 0.7.4 | 71.18 MB | 54.49 MB | — |
+| 0.7.5 | 71.86 MB | 54.91 MB | — |
+| 0.7.6 | 71.96 MB | 54.43 MB | 53.32 MB |
+| 0.7.7 | 52.99 MB | 42.00 MB | 41.70 MB |
+| 0.7.8 | 53.83 MB | 42.44 MB | 41.08 MB |
+| 0.7.9 | 26.88 MB | 20.80 MB | 20.83 MB |
+| 0.8.0 | 25.88 MB | 18.97 MB | 19.18 MB |
+| 0.8.1 | 24.88 MB | 18.82 MB | 16.88 MB |
+
+If your version is older than the table, take the intermediate patch offered by Play and check again after restarting.
+
+[All 22 patches](../Proof/Validation/Online/Updates082.json) passed public download and rollback checks. We verified the archives and byte-range downloads for each platform. The archived 0.8.1 launchers reached the lobby in 14.4 seconds on Mac, 10.7 on Linux and 11.9 under Wine, timed from patch application. [The Windows test](../Proof/Validation/Online/Windows082.json) used a local signed patch and Direct3D 11 with DXVK. A native Windows PC still needs testing.
+
 ## Public 0.8.1 update
 
 Update the whole party in **Play**. This release moves matchmaking to [protocol 8](Online.md#multiplayer-compatibility). Fast cars launch an opponent and keep most of their momentum. Use **Z** to hand off your current weapon or **X** to share up to a magazine of spare ammo. **0** selects the hammer. See [controls and combat](Play.md).
