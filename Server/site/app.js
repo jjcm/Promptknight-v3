@@ -380,7 +380,7 @@ function friends(){
  const kind=f.relation, joined=s.party.some(x=>x.id===f.id)
  if(kind==='received')return row(f,'Friend request',act('friends','accept',f.username,'Accept')+act('friends','decline',f.username,'Decline'))
  if(kind==='sent')return row(f,'Request sent',act('friends','remove',f.username,'Cancel'))
- return row(f,f.online?'Online':'Offline',(captain&&!joined&&s.party.length<4?act('party','invite',f.username,'Invite'):'')+act('friends','remove',f.username,'Remove'))
+ return row(f,f.online?'Online':'Offline',(!joined&&!s.queued&&!s.match&&s.party.length<4?(f.invited?'<span class="subtle">Sent</span>':act('party','invite',f.username,'Invite')):'')+act('friends','remove',f.username,'Remove'))
  }).join(''):'<p class="subtle">Add friends by username to invite them to your party.</p>'}`
 }
 async function loadPlayer(page){

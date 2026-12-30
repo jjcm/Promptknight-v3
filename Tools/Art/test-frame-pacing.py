@@ -62,6 +62,40 @@ def check_log(page, width):
     assert '1 / 3' in page.locator('#stats').inner_text()
     page.locator("#clearLog").click()
     assert not page.locator("#session").count() and not page.locator("#field").is_visible()
+    # 0.8.2 can fail before it has a single frame summary. Keep multiple
+    # attempts separate even when two processes write to the same file.
+    def evt(second,body,pid=2):
+        return f"2026-12-30T21:04:{second:02d}.000Z +{second}.00s pid={pid} {body}\n"
+    old=(evt(1,"relay connecting (slot, seats) 1 2")+
+         evt(2,"relay connecting (slot, seats) 0 2",3)+evt(3,"relay ready",3)+
+         evt(16,"relay handshake timed out")+evt(16,"relay closed (sent, received) 0 0")+
+         evt(17,"relay closed (sent, received) 0 0",3))
+    load(old)
+    expect(page.locator('#join option')).to_have_count(2)
+    expect(page.locator('#joins h3')).to_have_text('No gameplay packets')
+    page.locator('#join').select_option(index=1)
+    expect(page.locator('#joins h3')).to_have_text('Handshake timed out')
+    assert '+15.00 s' in page.locator('#joins').inner_text()
+    verify(page,'old-relay')
+    newer_join=(evt(20,'match trace 315672544')+evt(20,'match reserved (slot, seats) 1 2')+
+        evt(21,'player skins verified (ready, seats) 2 2')+evt(21,'relay connecting (slot, seats) 1 2')+
+        evt(22,'Linux relay elapsed ms (DNS, TCP) 7 38')+evt(22,'Linux relay elapsed ms (TLS, upgrade) 0 154')+
+        evt(22,'Linux relay HTTP status 0')+evt(22,'Linux relay failed (stage, curl) 2 60')+
+        evt(22,'match failed (slot, ms after reservation) 1 2000')+
+        evt(22,'relay closed (sent, received) 0 0')+evt(23,'relay ready <b>FAKE</b>'))
+    load(sample+old+newer_join)
+    expect(page.locator('#join option')).to_have_count(3)
+    expect(page.locator('#joins')).to_contain_text('315672544')
+    expect(page.locator('#joins h3')).to_have_text('WebSocket upgrade failed')
+    assert 'FAKE' not in page.locator('body').inner_text()
+    assert 'TLS verification failed' in page.locator('#joins').inner_text()
+    if width in (390,1440):
+        page.screenshot(path=dest/f"{width}-join.png",full_page=True)
+    verify(page,'relay')
+    page.locator('#logtab').select_option(index=0)
+    assert not page.locator('#joins').is_visible() and page.locator('#field').is_visible()
+    page.locator("#clearLog").click()
+    assert not page.locator('#join').count() and '315672544' not in page.content()
     load(newer.replace("over25=1","over25=0"))
     expect(page.locator('#logmessage')).to_contain_text('No complete')
     assert not page.locator("#field").is_visible()

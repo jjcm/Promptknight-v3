@@ -8,6 +8,21 @@
 #include "Engine/Texture2D.h"
 #include "Wardrobe.h"
 
+int UNightOnline::FriendNotices() const
+{
+    int N=Invites.Num();
+    for(const auto& V:Friends)if(V.Relation==TEXT("received"))++N;
+    return N;
+}
+bool UNightOnline::CanInvite() const
+{
+    return SignedIn() && !Requesting && !Matched() && !Queued && !Party.IsEmpty() && Party.Num()<NightRules::PartySize;
+}
+bool UNightOnline::CanJoinInvite() const
+{
+    return SignedIn() && !Requesting && !Matched() && !Queued && !InParty();
+}
+
 bool UNightOnline::Handle(const FString& Tag)
 {
     auto* P=Pilot.Get();
@@ -24,7 +39,7 @@ bool UNightOnline::Handle(const FString& Tag)
     };
     if(Tag==TEXT("net.signin") && !SignedIn()){PanelOf(0);Link();}
     else if(Tag==TEXT("net.party")){PanelOf(0);Refresh();}
-    else if(Tag==TEXT("net.friends")){PanelOf(1);FriendOffset=0;FriendSearch.Reset();LastSearch.Reset();}
+    else if(Tag==TEXT("net.friends") || Tag==TEXT("net.openfriends") || Tag==TEXT("net.moreinvites")){PanelOf(1);FriendOffset=0;FriendSearch.Reset();LastSearch.Reset();NextSocial=0.;}
     else if(Tag==TEXT("net.lan") && !Locked())PanelOf(2);
     else if(Tag==TEXT("net.jobs")){PanelOf(3);Refresh();}
     else if(Tag==TEXT("net.link"))Link();
@@ -66,6 +81,14 @@ bool UNightOnline::Handle(const FString& Tag)
         if(Parts.Num()==3)
         {
             const FString& Id=Parts[2];
+            if(Parts[1]==TEXT("joininvite") || Parts[1]==TEXT("later"))
+            {
+                auto* Invite=Invites.FindByPredicate([&](const auto& V){return V.Id==Id;});
+                if(!Invite)return true;
+                if(Parts[1]==TEXT("later"))Invite->ToastUntil=-1.;
+                else if(CanJoinInvite())PartyAction(TEXT("accept"),Invite->Name);
+                return true;
+            }
             const auto* Member=Party.FindByPredicate([&](const auto& V){return V.Id==Id && V.Id!=Account;});
             const auto* Friend=Friends.FindByPredicate([&](const auto& V){return V.Id==Id;});
             if((Parts[1]==TEXT("person") || Parts[1]==TEXT("row")) && Member)
@@ -94,7 +117,12 @@ bool UNightOnline::Handle(const FString& Tag)
         {
             // Bind buttons to names rather than list indices. A refresh
             // between hover and click cannot address a different person.
-            if(Parts[1]==TEXT("party"))PartyAction(Parts[2],Parts[3]);
+            if(Parts[1]==TEXT("party"))
+            {
+                if(Parts[2]==TEXT("invite") && !CanInvite())return true;
+                if(Parts[2]==TEXT("accept") && !CanJoinInvite())return true;
+                PartyAction(Parts[2],Parts[3]);
+            }
             if(Parts[1]==TEXT("contact") && Parts[2]!=TEXT("remove"))FriendAction(Parts[2],Parts[3]);
         }
     }
@@ -174,7 +202,7 @@ void FUI::Social()
             Box(X,Y-34,W,68,Own?Hue(0x2a3e69,.98):Tint(Night,Member?.82:.47),10);
             if(!Member)
             {
-                if(I==Net.Party.Num() && Net.Captain() && !Net.Queued)
+                if(I==Net.Party.Num() && !Net.Queued)
                 {
                     Sign(Plus,X+35,Y,24,Lime);
                     Text(TEXT("Invite a friend"),X+75,Y,20,Hot(TEXT("net.friends"))?Lime:Paper,Bold);
@@ -261,11 +289,59 @@ void FUI::PartyContext()
            !Sent && !Here && !Net.Requesting);
 }
 
+void FUI::InviteToast()
+{
+    auto& Net=*P.Service;
+    if(!Net.SignedIn() || Net.Invites.IsEmpty() || !Net.LocalGame() || Net.Matched() || Net.Queued ||
+        Net.InParty() || P.Screen==ENightScreen::Studio ||
+        (P.Screen==ENightScreen::Network && Net.Panel==1))return;
+    const double Now=FPlatformTime::Seconds();
+    auto* Invite=Net.Invites.FindByPredicate([&](const auto& V)
+        {return V.ToastUntil==0. || V.ToastUntil>Now || V.Name==Net.JoiningInvite;});
+    if(!Invite)return;
+    const bool Joining=Net.JoiningInvite==Invite->Name;
+    // Keep the card above the carousel, clear of both outfit arrows.
+    const double W=314.,Height=143.,X=FMath::Min(R-30.,1654.)-W;
+    const double Y=P.Screen==ENightScreen::Play?Y1-273.:Y1-Height-54.;
+    constexpr double Lifetime=25.;
+    if(Invite->ToastUntil==0.)Invite->ToastUntil=Now+Lifetime;
+    const bool Over=M.X>=X && M.X<=X+W && M.Y>=Y && M.Y<=Y+Height;
+    if(Over || Joining)Invite->ToastUntil=FMath::Max(Invite->ToastUntil,Now+3.);
+    const double LeftToAct=FMath::Clamp((Invite->ToastUntil-Now)/Lifetime,0.,1.);
+    const double Flash=FMath::Clamp((LeftToAct-.96)*25.,0.,1.);
+    const FString Join=TEXT("net.joininvite.")+Invite->Id;
+    const FString Later=TEXT("net.later.")+Invite->Id;
+    Tap(TEXT("net.invitecard"),X,Y,W,Height);
+    Box(X-3,Y+4,W+6,Height+5,Tint(Night,.50),19);
+    Box(X-2,Y-2,W+4,Height+4,Tint(Sea,.66+.34*Flash),17);
+    Box(X,Y,W,Height,Hue(0x101a38),15);
+    Box(X+14,Y+14,49,49,Hue(0x243e65),14);
+    Sign(People,X+38.5,Y+38,31,Sea);
+    Text(TEXT("PARTY INVITE"),X+78,Y+23,21,Sea,Tall,Left,172);
+    Text(Invite->Name,X+78,Y+48,23,Paper,Bold,Left,W-94);
+    if(Net.Invites.Num()>1)
+    {
+        const auto More=FString::Printf(TEXT("+%d"),Net.Invites.Num()-1);
+        Box(X+W-62,Y+9,47,25,Hot(TEXT("net.moreinvites"))?Paper:Hue(0x25486a),12);
+        Text(More,X+W-38,Y+21,16,Hot(TEXT("net.moreinvites"))?Night:Sea,Bold,Center,40);
+        Tap(TEXT("net.moreinvites"),X+W-68,Y+4,58,34);
+    }
+    Button(Join,Joining?TEXT("JOINING…"):TEXT("JOIN PARTY"),X+16,Y+76,180,46,true,Arrow,Net.CanJoinInvite());
+    Button(Later,TEXT("Later"),X+207,Y+76,91,46,false,-1,!Joining);
+    Box(X+17,Y+Height-6,W-34,3,Tint(Sea,.14),1.5);
+    if(LeftToAct>.002)Box(X+17,Y+Height-6,(W-34)*LeftToAct,3,Sea,1.5);
+}
+
 void FUI::Contacts()
 {
     auto& Net=*P.Service;
     const double X=78.,W=647.,End=X+W;
     Text(TEXT("FRIENDS"),X,154,62,Paper,Tall);
+    int Available=0,Total=0;
+    for(const auto& Friend:Net.Friends)
+        if(Friend.Relation==TEXT("friend")){++Total;if(Friend.Online)++Available;}
+    Disk(X+224,157,5.5,Available?Lime:Soft);
+    Text(FString::Printf(TEXT("%d / %d online"),Available,Total),X+241,157,19,Available?Lime:Soft,Bold,Left,192);
     Button(TEXT("net.party"),TEXT("My party"),End-183,125,183,52,false,Back);
     Field(TEXT("net.friend"),Net.FriendName,TEXT("Enter a username"),X,211,443,55,P.Editing==ENightEdit::Friend);
     Button(TEXT("net.add"),TEXT("ADD FRIEND"),X+460,211,187,55,true,Plus,!Net.Requesting && Net.FriendName.Len()>=3);
@@ -289,8 +365,8 @@ void FUI::Contacts()
     auto Rank=[](const auto& V)
     {
         if(V.Relation.IsEmpty())return 0;
-        if(V.Relation==TEXT("friend"))return V.Online?1:3;
-        return V.Relation==TEXT("received")?2:4;
+        if(V.Relation==TEXT("friend"))return V.Online?2:3;
+        return V.Relation==TEXT("received")?1:4;
     };
     List.Sort([&](const auto& A,const auto& B)
     {
@@ -334,7 +410,7 @@ void FUI::Contacts()
         else if(Invite || From)
         {
             Button(Prefix+TEXT("accept.")+V.Name,Invite?TEXT("Join party"):TEXT("Accept"),End-301,Y-22,149,43,false,
-                   Check,!Net.Requesting && (!Invite || !Net.InParty()));
+                   Check,Invite?Net.CanJoinInvite():!Net.Requesting);
             Button(Prefix+TEXT("decline.")+V.Name,TEXT("Decline"),End-140,Y-22,122,43,false,-1,!Net.Requesting);
         }
         else if(Sent)
@@ -352,7 +428,7 @@ void FUI::Contacts()
                 Arc(End-113,Y,8,Sea,A,A+.61,2.5);
             }
             else Button(TEXT("net.party.invite.")+V.Name,TEXT("Invite"),End-225,Y-22,149,43,false,Plus,
-                        !Net.Requesting && Net.Captain() && !Net.Queued && Net.Party.Num()<4);
+                        Net.CanInvite());
             const FString More=TEXT("net.options.")+V.Id;
             Tap(More,End-62,Y-22,46,44);
             Box(End-62,Y-22,46,44,Hot(More)?Hue(0x3e538f):Tint(Night,.75),10);

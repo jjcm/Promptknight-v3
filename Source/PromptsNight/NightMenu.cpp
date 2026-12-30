@@ -168,7 +168,11 @@ void FUI::Draw()
         case ENightScreen::Room: Room();break;
         default:break;
         }
-        if(!P.FullStage)Top();
+        if(!P.FullStage)
+        {
+            Top();
+            if(!ReadOnly && P.Service && P.Service->PartyContact.IsEmpty())InviteToast();
+        }
         if(!ReadOnly && P.Service && !P.Service->PartyContact.IsEmpty())PartyContext();
         if(P.Screen==ENightScreen::Play || P.Screen==ENightScreen::Network || P.Screen==ENightScreen::Room)
         {
@@ -209,6 +213,8 @@ void FUI::Top()
     }
     Tap(TEXT("play"),34,Y-33,80,66);
     const bool LAN=State.InRoom();
+    const bool SocialAccess=P.Service && !LAN && P.GetNetMode()==NM_Standalone;
+    const bool Browsing=SocialAccess && P.Service->SignedIn() && P.Screen==ENightScreen::Network && P.Service->Panel==1;
     struct FTab {const TCHAR* Name;const TCHAR* Label;ENightScreen Page;};
     const FTab Tabs[]={{TEXT("play"),LAN?TEXT("CREW"):TEXT("PLAY"),LAN?ENightScreen::Room:ENightScreen::Play},
                        {TEXT("locker"),TEXT("LOCKER"),ENightScreen::Locker},
@@ -220,7 +226,7 @@ void FUI::Top()
         if(Tab.Page==ENightScreen::Studio && !P.CanUseMotionLab())continue;
         if(LAN && Tab.Page==ENightScreen::Network)continue;
         double Width=Measure(Tab.Label,26,Tall).X+43;
-        bool Here=P.Screen==Tab.Page;
+        bool Here=P.Screen==Tab.Page && !Browsing;
         bool Hover=Hot(Tab.Name);
         if(Here || Hover)Cut(X,Y-23,Width,46,Here?Paper:Tint(Paper,.18),9,7);
         Text(Tab.Label,X+Width*.5,Y,26,Here?Night:Paper,Tall,Center,0,Here?0:2);
@@ -232,7 +238,28 @@ void FUI::Top()
     const bool Guest=P.Service && !P.Service->SignedIn() && !LAN && P.GetNetMode()==NM_Standalone;
     const double W=FMath::Min(Guest?218.:245.,Measure(Book.SafeName(),22).X+70);
     const double TabEnd=X;
-    X=1428-W;
+    if(SocialAccess)
+    {
+        Small(TEXT("net.openfriends"),People,1408,Y,46,Browsing);
+        const int Notices=P.Service->FriendNotices();
+        if(Notices>0)
+        {
+            const FString Badge=Notices>99?TEXT("99+"):FString::FromInt(Notices);
+            const double BW=FMath::Max(23.,Measure(Badge,16,Bold).X+11.);
+            Box(1426-BW*.5-2,Y-32,BW+4,27,Night,13);
+            Box(1426-BW*.5,Y-30,BW,23,Hue(0xff456b),11);
+            Text(Badge,1426,Y-19,16,Paper,Bold,Center,BW-3);
+            Tap(TEXT("net.openfriends"),1426-BW*.5,Y-30,BW,23);
+        }
+        if(Hot(TEXT("net.openfriends")) && !Browsing)
+        {
+            const FString Hint=Notices?FString::Printf(TEXT("Friends  ·  %d new"),Notices):FString(TEXT("Friends"));
+            const double Width=Measure(Hint,17,Bold).X+26;
+            Box(1408-Width*.5,Y+31,Width,34,Tint(Night,.97),9);
+            Text(Hint,1408,Y+48,17,Paper,Bold,Center,Width-12);
+        }
+    }
+    X=(SocialAccess?1368.:1428.)-W;
     const bool Mine=P.Screen==ENightScreen::Profile;
     Tap(TEXT("profile"),X,Y-23,W,46);
     Box(X,Y-23,W,46,Mine?Paper:Hot(TEXT("profile"))?Tint(Paper,.19):Tint(Night,.63),14);

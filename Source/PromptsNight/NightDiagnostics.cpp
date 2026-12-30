@@ -255,6 +255,7 @@ void Event(const char* Label,int A,int B)
 {
     if(!Active())return;
     if(A<0 && B<0)Line(FString(ANSI_TO_TCHAR(Label)));
+    else if(B<0)Line(FString::Printf(TEXT("%s %d"),ANSI_TO_TCHAR(Label),A));
     else Line(FString::Printf(TEXT("%s %d %d"),ANSI_TO_TCHAR(Label),A,B));
 }
 
@@ -277,7 +278,7 @@ void Observe(const ANightPilot& Pilot,const ANightState& Match)
     if(Current==Previous && Now<Next)return;
     Previous=Current;
     Next=Now+15.;
-    static const TCHAR* Screens[]={TEXT("play"),TEXT("locker"),TEXT("lab"),TEXT("multiplayer"),TEXT("room"),TEXT("field"),TEXT("result")};
+    static const TCHAR* Screens[]={TEXT("play"),TEXT("locker"),TEXT("lab"),TEXT("multiplayer"),TEXT("room"),TEXT("field"),TEXT("result"),TEXT("profile")};
     static const TCHAR* States[]={TEXT("none"),TEXT("finished"),TEXT("downed"),TEXT("riding"),TEXT("gliding"),TEXT("on-foot")};
     const TCHAR* Net=Role==NM_Client?TEXT("guest"):Role==NM_ListenServer?TEXT("host"):Role==NM_DedicatedServer?TEXT("server"):TEXT("solo");
     Line(FString::Printf(TEXT("phase=%s screen=%s panel=%d net=%s player=%s alive=%d/%d crew=%d"),

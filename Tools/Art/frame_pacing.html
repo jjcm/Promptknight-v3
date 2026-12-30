@@ -24,6 +24,25 @@ h1 span,.lime{color:var(--lime)}
 small{color:var(--fog);font-size:14px}
 .name small{color:var(--ice)}
 #logbox{border:1px dashed #6387af;background:var(--deep);border-radius:12px;padding:16px;margin:0 0 18px}
+#joins{padding:clamp(15px,2.1vw,26px);border-radius:12px;background:var(--deep);border:1px solid var(--edge)}
+#joins h3{font:clamp(27px,3vw,38px)/1 Barlow,sans-serif;text-transform:uppercase}
+#joins .ok{color:var(--lime)}
+#joins .bad,#joins .warn{color:var(--old)}
+#joins .join-meta{margin-bottom:10px;color:var(--ice);font-size:14px}
+#joins .join-hint{color:var(--fog);margin-top:10px;max-width:62em}
+#joins .join-path{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:24px 0}
+#joins .join-path span{border-top:4px solid currentColor;padding-top:6px;font-size:14px}
+#joins .pending{color:var(--dim)}
+#joins .join-stage{display:grid;grid-template-columns:94px 1fr 1.4fr;align-items:baseline;gap:8px;border-top:1px solid #243553;padding:10px 0}
+#joins .join-stage time{color:var(--ice);font-size:14px}
+#joins .join-stage:last-child{padding-bottom:0}
+@media (max-width:690px){
+ #joins .join-stage{grid-template-columns:71px 1fr;gap:2px 6px;font-size:14px}
+ #joins .join-stage small{grid-column:2}
+ #joins .join-stage time,#joins .join-stage small{font-size:13px}
+ #joins .join-path{gap:5px;margin:16px 0}
+ #joins .join-path span{font-size:12px}
+}
 #logbox.drop{border-color:var(--lime);background:#243d44}
 #logbox .row{justify-content:flex-start;gap:14px}
 #loadLog{background:var(--lime);color:#102142;font-weight:bold}
@@ -120,6 +139,7 @@ footer{color:var(--dim);font-size:13px;text-align:center;margin-top:19px;line-he
     </div>
     <p id="logmessage" role="status"></p>
   </div>
+  <div id="joins" hidden aria-live="polite"></div>
   <div id="stats"></div>
   <div id="field">
     <div class="row"><div id="key" class="legend"></div><small id="units"></small></div>
@@ -580,6 +600,7 @@ function render(){
  $('pickers').replaceChildren()
  $('stats').hidden=$('field').hidden=false
  $('hardware').textContent='Apple M2 Ultra · Metal'
+ $('joins').hidden=true
  $('logbox').hidden=mode!==6
  document.querySelector('footer').hidden=mode===6
  $('quality').textContent='Quality at 100% scale'

@@ -29,7 +29,7 @@ PK_TEST_BROWSER=1 PK_TEST_PYTHON="$PWD/../.venv/bin/python" go test -count=1 -ru
 
 ## Multiplayer compatibility
 
-Versions 0.8.1 and 0.8.2 share `wire=8` for shared pickups, vehicle impacts and party controls. Their Unreal handshake uses the first compatible project version, 0.8.1. Engine and serializer checks still apply. Keep the wire number and first compatible build together in `NightNetProtocol` and bump both for incompatible changes. The displayed version and updater continue to use the release number. Both pools (`wire=8` and 0.8.0 on `wire=7`) support **100 seats** in a match and up to **four people** per party. The matchmaker admits whole parties. Every unclaimed seat becomes a bot at launch. A closed party remains on the same team. A full human match therefore needs no bots. Existing versions retain their original field sizes in separate matchmaking pools. Load and network capacity still depend on the listen host, the relay and each client's connection.
+Versions 0.8.1 through 0.8.3 share `wire=8` for shared pickups, vehicle impacts and party controls. Their Unreal handshake uses the first compatible project version, 0.8.1. Engine and serializer checks still apply. Keep the wire number and first compatible build together in `NightNetProtocol` and bump both for incompatible changes. The displayed version and updater continue to use the release number. Both pools (`wire=8` and 0.8.0 on `wire=7`) support **100 seats** in a match and up to **four people** per party. The matchmaker admits whole parties. Every unclaimed seat becomes a bot at launch. A closed party remains on the same team. A full human match therefore needs no bots. Existing versions retain their original field sizes in separate matchmaking pools. Load and network capacity still depend on the listen host, the relay and each client's connection.
 
 Version 0.7.9 uses `wire=6` for weapon upgrades and updated terrain collision. Versions 0.7.7 and 0.7.8 use `wire=5` for timed revives and recovery tokens. Versions 0.7.0 through 0.7.6 use `wire=4` for island events, new vehicles and skin history. The 0.6 client uses `wire=3` for the new car controls and projectile messages. Mac and Linux players on 0.5.0 and 0.5.1 share the earlier `wire=2` queue. All pools use the same accounts, friends and lockers. Matchmaking separates them in public and private queues. If your party has both versions, update everyone before queuing. An incompatible group gets an upgrade notice and keeps its draws.
 
@@ -112,6 +112,14 @@ Follow the [update checklist](Updates.md) for desktop releases. Keep each tested
 5. Check the live web experience with `.venv/bin/python Server/ops/preview.py --production --download --output releaseweb`. The test reads the actual release version, signature warning and checksum.
 
 After the first notarized release, both the publisher and clients require a notarized successor. The publisher checks the ticket again after extracting the ZIP.
+
+## Diagnosing joins
+
+The [offline viewer](../Proof/FramePacing.html#my-log) groups attempts by launch and seat. Match the nine-digit `match trace` line to `relay trace=<number>` in the service journal at the same UTC time. Use the time as well as the number. The number is random and carries no authority. Seat 0 hosts. A guest waiting on host registration can be connected before it has exchanged a single gameplay packet.
+
+The service logs the initial reservation, each accepted seat, its first incoming and outgoing packets, then totals at close. `no_peer` counts packets addressed to an absent seat. `saturated` counts drops at a full destination queue. Rejections before authentication have no trace number. No user identifiers, payloads, travel credentials or addresses belong in these events.
+
+Linux uses Unreal’s bundled curl and certificate manager for the relay. The transport runs on a dedicated thread and gives the game complete packets. The HTTPS upgrade must pass certificate and host checks before the client sends the reservation. In the game log, transport stages 1 through 7 mean setup, upgrade, write, read, authorization, queue pressure and close. HTTP 101 confirms the WebSocket upgrade. `relay ready` confirms authorization. Only the first inbound and outbound datagrams and periodic one-way stalls are recorded during normal traffic.
 
 ## Publishing a Linux client
 

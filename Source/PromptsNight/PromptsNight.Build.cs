@@ -9,11 +9,17 @@ public class PromptsNight : ModuleRules
         if (Target.bBuildEditor)
             PrivateDependencyModuleNames.AddRange(new[] {"TextureUtilitiesCommon","TargetPlatform","StaticMeshDescription","MeshDescription","AssetRegistry"});
         if (Target.Platform == UnrealTargetPlatform.Mac) PublicFrameworks.Add("Security");
+        if (Target.Platform == UnrealTargetPlatform.Linux)
+        {
+            AddEngineThirdPartyPrivateStaticDependencies(Target, "libcurl");
+            PrivateDependencyModuleNames.Add("SSL");
+        }
+        else PrivateDependencyModuleNames.Add("WebSockets");
         if (Target.Platform == UnrealTargetPlatform.Linux && !Target.bBuildEditor)
             AddEngineThirdPartyPrivateStaticDependencies(Target, "SDL3");
         AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL");
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] {"Core","CoreUObject","Engine","InputCore","ProceduralMeshComponent","NetCore"});
-        PrivateDependencyModuleNames.AddRange(new[] {"Slate","SlateCore","EngineSettings","RenderCore","RHI","ApplicationCore","ImageWrapper","ImageCore","Json","JsonUtilities","HTTP","WebSockets","Sockets","Networking","AudioMixer"});
+        PrivateDependencyModuleNames.AddRange(new[] {"Slate","SlateCore","EngineSettings","RenderCore","RHI","ApplicationCore","ImageWrapper","ImageCore","Json","JsonUtilities","HTTP","Sockets","Networking","AudioMixer"});
     }
 }

@@ -90,6 +90,7 @@ namespace Ink
         void PartyNames();
         void PartyContext();
         void Contacts();
+        void InviteToast();
         void JobPanel();
         void Room();
         void Dialog();

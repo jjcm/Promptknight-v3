@@ -12,6 +12,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -547,6 +548,13 @@ func TestParallelClientVersions(t *testing.T) {
 }
 
 func TestPartyMatchAndRelay(t *testing.T) {
+	journal, err := os.CreateTemp(t.TempDir(), "relay")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer journal.Close()
+	defer log.SetOutput(log.Writer())
+	log.SetOutput(journal)
 	a := testServer(t)
 	var p [8]player
 	var auth [8]string
@@ -600,10 +608,14 @@ func TestPartyMatchAndRelay(t *testing.T) {
 		return v
 	}
 	host := match(0)
+	trace, ok := host["trace"].(float64)
+	if !ok || trace < 100000000 || trace > 999999999 {
+		t.Fatal("expected a short, unrelated trace number")
+	}
 	m := host["id"].(string)
 	for i := range p {
 		x := match(i)
-		if x["id"] != m || x["slot"] != float64(i) {
+		if x["id"] != m || x["slot"] != float64(i) || x["trace"] != trace {
 			t.Fatal("split party")
 		}
 		for j, row := range x["seats"].([]any) {
@@ -680,6 +692,20 @@ func TestPartyMatchAndRelay(t *testing.T) {
 	}
 	if a.call(200, auth[2], "social?game=1", nil)["match"] != nil {
 		t.Fatal("stale match")
+	}
+	data, err := os.ReadFile(journal.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"reserved seats=8", "seat=0 ready_ms=", "seat=6 first_rx_ms=", "ended elapsed_s="} {
+		if !strings.Contains(string(data), fmt.Sprintf("relay trace=%d %s", int(trace), want)) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	for _, private := range []string{host["ticket"].(string), m, auth[0], auth[6], p[0].ID, p[0].Name, p[6].Name, "127.0.0.1"} {
+		if bytes.Contains(data, []byte(private)) {
+			t.Fatal("private value in the relay journal")
+		}
 	}
 }
 

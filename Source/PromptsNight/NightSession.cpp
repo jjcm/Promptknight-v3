@@ -1,5 +1,6 @@
 #include "NightOnline.h"
 #include "NightRemote.h"
+#include "NightDiagnostics.h"
 #include "NightTunnel.h"
 #include "NightPilot.h"
 #include "NightMode.h"
@@ -111,6 +112,11 @@ void UNightOnline::NewReservation(const Json& Match)
     // The reservation grants extra setup time to large, uncached casts.
     FormationSeconds=FMath::Clamp(int(Num(Match,TEXT("setupSeconds"),102.)),102,502);
     MatchedAt=FPlatformTime::Seconds();
+    LastSkinCount=LastCrewCount=-1;
+    // Random, per-room log reference. Never log a match id or its credentials.
+    const int Trace=int(FMath::Clamp(Num(Match,TEXT("trace")),0.,999999999.));
+    if(Trace)NightDiagnostics::Event("match trace",Trace);
+    NightDiagnostics::Event("match reserved (slot, seats)",Slot,Seats.Num());
     Progress=TEXT("Checking player skins");
     Queued=false;
     NextSocial=0.;
@@ -187,6 +193,7 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
     if(Tunnel && !Tunnel->Error.IsEmpty()){Failed(Tunnel->Error);return;}
     if(!StartedRound && Now-MatchedAt>FormationSeconds)
     {
+        NightDiagnostics::Event("match formation timed out (seconds, crew)",FormationSeconds,State.Roster.Num());
         Failed(TEXT("Match timed out while forming the crew. Please queue again."));
         return;
     }
@@ -198,6 +205,11 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
             if(HasSyncedSkin(Member.Skin) &&
                (Member.Opponent.IsEmpty() || HasSyncedSkin(Member.Opponent)))++Ready;
         }
+        if(LastSkinCount!=Ready)
+        {
+            LastSkinCount=Ready;
+            NightDiagnostics::Event("player skins verified (ready, seats)",Ready,Seats.Num());
+        }
         if(Ready<Seats.Num())
         {
             Progress=FString::Printf(TEXT("Checking player skins    %d / %d"),Ready,Seats.Num());
@@ -206,6 +218,7 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
         Tunnel=MakeShared<FNightTunnel>();
         if(!Tunnel->Open(Slot,Seats.Num(),MatchId,Ticket))
         {
+            NightDiagnostics::Event("local relay initialization failed");
             Failed(Tunnel->Error.IsEmpty()?FString(TEXT("Could not open the local game connection.")):Tunnel->Error);
             return;
         }
@@ -222,6 +235,7 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
         }
         TravelIssued=true;
         TravelAt=Now;
+        NightDiagnostics::Event("island travel (slot, ms after reservation)",Slot,FMath::RoundToInt((Now-MatchedAt)*1000.));
         Progress=TEXT("Opening Lantern Shoals");
         if(Slot==0)
         {
@@ -237,6 +251,7 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
         if(InGame || Now-TravelAt>41.)Failed(TEXT("Could not join the island. Rejoin from Multiplayer."));
         return;
     }
+    if(!InGame)NightDiagnostics::Event("net driver ready (slot, travel ms)",Slot,FMath::RoundToInt((Now-TravelAt)*1000.));
     InGame=true;
     if(Slot==0 && !Announcing)
     {
@@ -246,10 +261,16 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
         if(!Address || Address->GetPort()<=0)return;
         if(!Tunnel->SetHost(Address->GetPort())){Failed(TEXT("The host couldn't open the island."));return;}
         Announcing=true;
+        NightDiagnostics::Event("host announcing island");
         PartyAction(TEXT("hosting"));
     }
     if(State.Phase==ENightPhase::Room)
     {
+        if(LastCrewCount!=State.Roster.Num())
+        {
+            LastCrewCount=State.Roster.Num();
+            NightDiagnostics::Event("island joined (crew, seats)",LastCrewCount,Seats.Num());
+        }
         Progress=FString::Printf(TEXT("Joining island    %d / %d"),State.Roster.Num(),Seats.Num());
         if(StartedRound){Failed(TEXT("A player left before launch. Your trial is safe."));return;}
         const auto* Seat=State.FindSeat(Account);
@@ -267,6 +288,7 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
     }
     else if(State.Phase==ENightPhase::Countdown || State.OnIsland())
     {
+        if(!StartedRound)NightDiagnostics::Event("match launched (seats, setup ms)",Seats.Num(),FMath::RoundToInt((Now-MatchedAt)*1000.));
         StartedRound=true;
         Progress=TEXT("Match in progress");
     }
@@ -274,7 +296,11 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
 
 void UNightOnline::Failed(const FString& Why)
 {
-    if(Failure.IsEmpty())Failure=Why;
+    if(Failure.IsEmpty())
+    {
+        if(Matched())NightDiagnostics::Event("match failed (slot, ms after reservation)",Slot,FMath::RoundToInt((FPlatformTime::Seconds()-MatchedAt)*1000.));
+        Failure=Why;
+    }
 }
 void UNightOnline::ClearMatch()
 {

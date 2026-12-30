@@ -25,6 +25,12 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.8.3 update
+
+[Mac](../Proof/Validation/Online/Release.json), [Linux](../Proof/Validation/Online/ReleaseLinux.json) and [Windows](../Proof/Validation/Online/ReleaseWindows.json) use the same multiplayer protocol as 0.8.2. The signed updates from 0.8.2 are 22.5 MB, 18.4 MB and 19.0 MB respectively. All three were applied to the old game trees and verified against the new ones. We checked full HTTPS downloads, resume requests and the signed steps.
+
+Two isolated Linux Shipping clients reached the same private 100-fighter countdown. One sent 233 packets and received 271, and the other received 233 and sent 271. Both restored login after restart. The test ended at countdown and used CPU rendering on the same Linux machine. Separate cross-platform development tests played matches with Linux as both guest and host. Windows launch verification used Wine and DXVK.
+
 ## Public 0.8.2 update
 
 On the Play screen choose **Restart for 0.8.2**. This release [can play with 0.8.1](../Proof/Validation/Online/Relay082.json). Check your version in the lower right of the lobby. Use **F** for the hammer and **G** or **H** for nectar on 0.8.2. **V** is still quick strike. Listen for deeper footsteps from larger characters. If you already kept the skin, the match report shows your wins and losses with it.

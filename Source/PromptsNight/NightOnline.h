@@ -16,6 +16,8 @@ struct FNightAccountMember
     FString Id,Name,Relation,Skin;
     bool Online=false,Ready=false,Invited=false;
     int Crowns=0;
+    int64 InviteExpiry=0;
+    double ToastUntil=0.;
 };
 
 struct FNightReservation
@@ -82,6 +84,9 @@ public:
     bool MayUseLab() const {return LabAllowed && SignedIn() && !Auth.IsEmpty() && !AuthExpired && !IdentityPending;}
     bool SignedIn() const {return !Account.IsEmpty();}
     bool Linked() const {return !LinkCode.IsEmpty();}
+    int FriendNotices() const;
+    bool CanJoinInvite() const;
+    bool CanInvite() const;
     bool InParty() const {return Party.Num()>1;}
     bool Captain() const {return SignedIn() && Account==Leader;}
     bool Matched() const {return !MatchId.IsEmpty();}
@@ -100,7 +105,7 @@ public:
     bool HasSyncedSkin(const FString& Key) const;
     bool HasReservation(const FString& User) const;
     FString Account,Username,Leader,Status,LinkCode,MatchId,Progress,LastError;
-    FString FriendName,FriendSearch,LastSearch,FriendOptions,PartyContact,SendingInvite;
+    FString FriendName,FriendSearch,LastSearch,FriendOptions,PartyContact,SendingInvite,JoiningInvite;
     bool ContactInList=false;
     TArray<FNightAccountMember> Friends,Party,Invites;
     TArray<FNightReservation> Seats;
@@ -117,6 +122,10 @@ private:
     using Json=TSharedPtr<FJsonObject>;
     using Done=TFunction<void(const FNightReply&)>;
     void ExitLobby();
+#if PLATFORM_LINUX
+    TSharedPtr<class FNightLinuxPass> Keyring;
+#endif
+    void ForgetSignIn();
     FString LaunchId;
     bool LobbyExitSent=false;
     void Call(const FString& Path,const Json& Body,Done Callback);
@@ -175,6 +184,7 @@ private:
     bool LabAllowed=false,StagedLab=false;
     bool PendingExit=false,AuthExpired=false,ReturnToParty=false;
     double FlushUntil=0.;
+    int LastSkinCount=-1,LastCrewCount=-1;
     int Serial=0,Snapshot=0,FormationSeconds=102;
     double LinkUntil=0.,NextAllow=0.,NextSocial=0.,NextStats=0.,NextAssets=0.,NextProbe=0.,NextSubmit=0.;
     double QueueStart=0.,MatchedAt=0.,TravelAt=0.,LastContact=0.,RetryAfter=0.;

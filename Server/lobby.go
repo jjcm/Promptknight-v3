@@ -1,6 +1,8 @@
 package main
 
 import (
+	"log"
+	"math/rand/v2"
 	"regexp"
 	"slices"
 	"sort"
@@ -75,6 +77,7 @@ type seat struct {
 	lostAt   int64 // Only set after a previously connected relay has gone away.
 }
 type reservation struct {
+	trace         int // Short-lived diagnostic label only. Never a lookup key or credential.
 	field         int
 	setupExtra    int64
 	art           *manifestArt
@@ -169,9 +172,6 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 	}
 	switch op {
 	case "invite":
-		if !lead {
-			return "Only the party leader can invite."
-		}
 		if len(group.Members) >= maxParty {
 			return "Your party is full."
 		}
@@ -186,7 +186,7 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 		delete(l.invites[p.ID], target.ID)
 	case "accept":
 		v, ok := l.invites[p.ID][target.ID]
-		if !ok || v.expires <= now || l.groups[target.ID] != v.group || v.group.Since > 0 || l.current[target.ID] != nil || v.group.leader() != target.ID {
+		if !ok || v.expires <= now || l.groups[target.ID] != v.group || v.group.Since > 0 || l.current[target.ID] != nil {
 			return "That invitation has expired."
 		}
 		if len(group.Members) > 1 {
@@ -272,14 +272,20 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch, know
 		if contacts[i].Relation == "friend" {
 			contacts[i].Online = l.seen[contacts[i].ID]+25 >= now
 			v, ok := l.invites[contacts[i].ID][p.ID]
-			contacts[i].Invited = ok && v.expires > now && v.group == a && a.leader() == p.ID && l.groups[contacts[i].ID] != a
+			contacts[i].Invited = ok && v.expires > now && v.group == a && l.groups[contacts[i].ID] != a
 		}
 	}
-	invitations := []player{}
+	// Membership and friendship are checked again at acceptance. A timestamp
+	// distinguishes a fresh invitation from the same sender after dismissal.
+	type invitation struct {
+		player
+		Expires int64 `json:"expires"`
+	}
+	invitations := []invitation{}
 	for _, k := range orderedKeys(l.invites[p.ID]) {
 		v := l.invites[p.ID][k]
 		if v.expires > now && l.groups[k] == v.group && v.group.Since == 0 && l.current[k] == nil && len(v.group.Members) < maxParty {
-			invitations = append(invitations, v.player)
+			invitations = append(invitations, invitation{v.player, v.expires})
 		}
 	}
 	result := obj{"user": p, "friends": contacts, "party": slices.Clone(a.Members), "leader": a.leader(), "invites": invitations, "queued": a.Since > 0, "queueSeconds": int64(0)}
@@ -300,7 +306,7 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch, know
 				seats[j].Proof = ""
 			}
 		}
-		result["match"] = obj{"id": m.id, "field": m.field, "setupSeconds": 102 + m.setupExtra, "seats": seats, "slot": i, "ticket": seats[i].ticket, "proof": seats[i].Proof, "hosting": m.ready}
+		result["match"] = obj{"id": m.id, "trace": m.trace, "field": m.field, "setupSeconds": 102 + m.setupExtra, "seats": seats, "slot": i, "ticket": seats[i].ticket, "proof": seats[i].Proof, "hosting": m.ready}
 	}
 	return result
 }
@@ -378,6 +384,7 @@ func (l *lobby) depart(m *reservation, uid string) {
 	}
 	if slot == 0 {
 		m.closed = l.server.sec()
+		log.Printf("relay trace=%d ended elapsed_s=%d connected=%d hosting=%t", m.trace, m.closed-m.start, len(m.peers), m.ready)
 	}
 	for i, v := range m.seats {
 		if slot != 0 && i != slot {
@@ -495,7 +502,7 @@ func (l *lobby) tick() {
 			queue = slices.DeleteFunc(tail, func(a *party) bool { return a.Pool == pool })
 			continue
 		}
-		m := &reservation{id: id(16), field: field, start: now, peers: map[int]*peer{}}
+		m := &reservation{id: id(16), trace: 100000000 + rand.IntN(900000000), field: field, start: now, peers: map[int]*peer{}}
 		if field == fullField {
 			m.art = &manifestArt{}
 		}
@@ -519,6 +526,7 @@ func (l *lobby) tick() {
 			m.setupExtra = int64(4 * max(0, len(art)-4))
 		}
 		l.matches[m.id] = m
+		log.Printf("relay trace=%d reserved seats=%d field=%d", m.trace, len(m.seats), m.field)
 		queue = tail
 	}
 }

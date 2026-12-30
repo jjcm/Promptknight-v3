@@ -4,7 +4,11 @@
 
 class FInternetAddr;
 class FSocket;
+#if PLATFORM_LINUX
+class FNightLinuxRelay;
+#else
 class IWebSocket;
+#endif
 
 // UE's normal net driver speaks datagrams only to the loopback sockets.
 // On the wire a reservation slot replaces the network address.
@@ -33,10 +37,17 @@ private:
     void Closed(int Code,const FString& Reason,bool Clean);
     void Data(const void* Bytes,SIZE_T Size,bool Last);
     bool Tick(float Dt);
+#if PLATFORM_LINUX
+    TSharedPtr<FNightLinuxRelay> Socket;
+    bool Notified=false;
+#else
     TSharedPtr<IWebSocket> Socket;
+#endif
     FTSTicker::FDelegateHandle Ticker;
     FString Introduction;
-    double ConnectUntil=0.;
+    double ConnectUntil=0.,NextReport=0.;
+    uint64 CheckSent=0,CheckReceived=0;
+    bool Stalled=false;
     bool Ended=false;
     int Slot=0;
     TArray<FRoute> Routes;

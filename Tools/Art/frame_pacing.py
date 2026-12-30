@@ -312,6 +312,7 @@ def build(base, reports, drives, lighting, lobbies, runs, destination, summary, 
             .replace("REEF_BOLD_FILE", embed(ROOT / "Content/Type/Reef-Bold.ttf", "font/ttf"))
             .replace("BADGE_FILE", embed(ROOT / "Server/site/assets/Brand.png", "image/png"))
             .replace("PLAY_LOG_SOURCE", Path(__file__).with_name("read_pacing.js").read_text()
+                     + Path(__file__).with_name("read_joins.js").read_text()
                      + Path(__file__).with_name("play_log.js").read_text())
             .replace("TIMING_DATA", content))
     destination.write_text(html)

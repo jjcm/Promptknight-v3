@@ -151,6 +151,95 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     if(TestLogin || LoginOnly)
     {
         if(Time<ShotAt)return true;
+        if(TestLogin && FParse::Param(Cmd,TEXT("NightInboxCheck")) && NightRemote::LocalPort())
+        {
+            auto* HUD=Cast<ANightHUD>(P.GetHUD());
+            if(!HUD || Net.Requesting || !Net.Self())return true;
+            auto Button=[&](const FString& Tag)
+            {
+                return HUD->Buttons.FindByPredicate([&](const auto& B){return B.Name==Tag;});
+            };
+            auto Click=[&](const FString& Key)
+            {
+                if(const auto* Hit=Button(Key))
+                {
+                    P.LastMouse=(Hit->Lo+Hit->Hi)*.5;
+                    if(HUD->Target(P.LastMouse)==Key && P.PointerPress())
+                    {
+                        P.Pointer(false);
+                        return;
+                    }
+                }
+                Fail(TEXT("inbox hitbox"));
+            };
+            static FString FirstId,NextId,Recipient;
+            auto ActiveCard=[&]()
+            {
+                for(const auto& V:Net.Invites)if(Button(TEXT("net.joininvite.")+V.Id))return V.Id;
+                return FString();
+            };
+            if(Step==0)
+            {
+                if(Net.FriendNotices()!=3 || Net.Invites.Num()!=2 || ActiveCard().IsEmpty())return true;
+                FirstId=ActiveCard();
+                Shot(TEXT("PartyToast"));
+            }
+            if(Step==1)Click(TEXT("net.later.")+FirstId);
+            if(Step==2)
+            {
+                NextId=ActiveCard();
+                if(NextId.IsEmpty() || NextId==FirstId || Net.Invites.Num()!=2){Fail(TEXT("later dismissed wrong invite"));return true;}
+                Click(TEXT("net.openfriends"));
+            }
+            if(Step==3)
+            {
+                if(P.Screen!=ENightScreen::Network || Net.Panel!=1){Fail(TEXT("friends button"));return true;}
+                Shot(TEXT("Inbox"));
+            }
+            if(Step==4)
+            {
+                const auto* Request=Net.Friends.FindByPredicate([](const auto& V){return V.Relation==TEXT("received");});
+                if(!Request){Fail(TEXT("missing request"));return true;}
+                Click(TEXT("net.contact.accept.")+Request->Name);
+            }
+            if(Step==5)
+            {
+                if(Net.FriendNotices()!=2){Fail(TEXT("request count after accepting"));return true;}
+                Click(TEXT("play"));
+            }
+            if(Step==6)
+            {
+                if(ActiveCard()!=NextId){Fail(TEXT("dismissed card returned on refresh"));return true;}
+                Shot(TEXT("SecondInvite"));
+            }
+            if(Step==7)Click(TEXT("net.joininvite.")+NextId);
+            if(Step==8)
+            {
+                if(Net.Captain() || Net.Leader!=NextId || Net.Party.Num()!=2 || Net.FriendNotices()!=0 ||
+                   P.Screen!=ENightScreen::Network || Net.Panel!=0 || !Button(TEXT("net.friends")))
+                    {Fail(TEXT("instant join wrong party or stale badge"));return true;}
+                Shot(TEXT("Joined"));
+            }
+            if(Step==9)Click(TEXT("net.openfriends"));
+            if(Step==10)
+            {
+                const auto* Choice=Net.Friends.FindByPredicate([&](const auto& V){return V.Id!=NextId && V.Relation==TEXT("friend");});
+                if(!Choice){Fail(TEXT("member missing friend"));return true;}
+                Recipient=Choice->Name;
+                Click(TEXT("net.party.invite.")+Recipient);
+            }
+            if(Step==11)
+            {
+                if(!Net.Friends.ContainsByPredicate([&](const auto& V){return V.Name==Recipient && V.Invited;}))
+                    {Fail(TEXT("invitation from a nonleader"));return true;}
+                Shot(TEXT("MemberInvited"));
+                UE_LOG(LogTemp,Display,TEXT("Night inbox verified. Night online profile verified."));
+            }
+            if(Step>=12)FPlatformMisc::RequestExit(false);
+            ++Step;
+            ShotAt=Time+(Step==1?1.1:.58);
+            return true;
+        }
         const bool Friends=TestLogin && FParse::Param(Cmd,TEXT("NightFriendCheck")) && FString(Cmd).Contains(TEXT("-NightLocalRelay="));
         if(Friends && Step>=30)
         {

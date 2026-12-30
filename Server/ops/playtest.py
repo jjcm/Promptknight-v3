@@ -89,6 +89,7 @@ def cli(argv=None):
     parser.add_argument('--first-party-lead',type=int,default=0,choices=range(0,10),help='Start the opposing team this many seconds later')
     parser.add_argument('--port',type=int,default=17961)
     parser.add_argument('--seed',type=int,default=8179,help='Development match seed. Even seeds play LanternA, odd seeds play LanternB.')
+    parser.add_argument('--inbox',action='store_true',help='Exercise friend requests and one-click invitations on a disposable local service')
     parser.add_argument('--friends',action='store_true',help='Test the party context menu and long friend lists against a disposable local service')
     parser.add_argument('--quit-party',action='store_true',help='Close the application in a two-person lobby and verify immediate departure')
     parser.add_argument('--retire',choices=('host','guest'),help='Confirm a dead player can leave without ending play for the other client')
@@ -109,6 +110,7 @@ def cli(argv=None):
     parser.add_argument('--closing',action='store_true',help='Knockdown, team wipe and recorded final duel on a host with two private duos')
     parser.add_argument('--wide',action='store_true',help='Use an ultrawide display for the first client')
     args=parser.parse_args(argv)
+    if args.inbox:args.friends=True
     if not 1<=args.seed<=2147483647:parser.error('--seed must be between 1 and 2147483647')
     args.remotes={}
     for os_name in ('linux','windows'):
@@ -267,8 +269,24 @@ def main(opts):
     dest.mkdir(mode=0o700,exist_ok=False,parents=True)
     accounts=[]
     try:
-        configure(2 if opts.quit_party or opts.friends else opts.clients,opts.party,accounts)
-        if opts.friends:
+        configure(1 if opts.inbox else 2 if opts.quit_party or opts.friends else opts.clients,opts.party,accounts)
+        if opts.inbox:
+            assert opts.loopback and getattr(opts,'local_port',0)
+            own,s=accounts[0]
+            for i,name in enumerate(fixture_names(5)[1:],start=1):
+                cfg,user=login(name,True)
+                accounts.append((cfg,user))
+                request(user,'friends',dict(action='add',username=own['username']))
+                if i==4:continue
+                request(s,'friends',dict(action='accept',username=cfg['username']))
+                if i<=2:request(user,'party?game=1',dict(action='invite',username=own['username']))
+            assert len(request(s,'social?game=1')['invites'])==2
+            run_game(opts,dest,accounts[:1])
+            assert 'Night inbox verified' in (dest/'0'/'game.log').read_text(errors='replace')
+            fourth=request(accounts[4][1],'social')['friends']
+            assert any(f['id']==own['id'] and f['relation']=='friend' for f in fourth)
+            print('Inbox, friend request, direct join and member invite passed',flush=True)
+        elif opts.friends:
             if not opts.loopback or not getattr(opts, 'local_port',0):raise ValueError('Temporary local service only')
             own,s=accounts[0]
             peer,other=accounts[1]
@@ -359,7 +377,8 @@ def run_game(opts,dest,accounts):
                 if opts.keep_lobby_bodies:command.append('-NightKeepLobbyBodies')
             if opts.insights and i<opts.render and i not in opts.remotes:
                 command.extend(['-trace=cpu,frame,bookmark,gpu',f'-tracefile={home}/profile.utrace'])
-            if opts.friends:command.append('-NightFriendCheck')
+            if opts.inbox:command.append('-NightInboxCheck')
+            elif opts.friends:command.append('-NightFriendCheck')
             if opts.report:command.append('-NightReport')
             if opts.wide and i==0:
                 env.update(NIGHT_WIDTH='2100',NIGHT_HEIGHT='900')

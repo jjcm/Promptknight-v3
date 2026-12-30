@@ -2,6 +2,10 @@
 #include "Engine/Texture2D.h"
 #include "NightRemote.h"
 #include "NightPass.h"
+#if PLATFORM_LINUX
+#include "Linux/NightLinuxPass.h"
+#endif
+#include "NightDiagnostics.h"
 #include "NightBook.h"
 #include "NightForge.h"
 #include "NightPilot.h"
@@ -108,7 +112,7 @@ void UNightOnline::Call(const FString& Path,const Json& Body,Done Callback)
         }
         if(Reply.Status==401 && !Auth.IsEmpty())
         {
-            if(!Sandbox)NightPass::Erase();
+            ForgetSignIn();
             Auth.Reset();
             // Keep the signed-in locker intact until the active round is settled.
             AuthExpired=true;
@@ -154,9 +158,27 @@ void UNightOnline::Pump(ANightPilot& Local)
             Auth.TrimStartAndEndInline();
         }
 #endif
-        if(!Sandbox)Auth=NightPass::Read();
+        if(!Sandbox)
+        {
+#if PLATFORM_LINUX
+            Keyring=MakeShared<FNightLinuxPass>();
+            Keyring->Restore();
+#else
+            Auth=NightPass::Read();
+#endif
+        }
         if(!Hex(Auth,64))Auth.Reset();
     }
+#if PLATFORM_LINUX
+    if(Keyring)
+    {
+        FString Token;
+        bool SaveFailed=false;
+        if(Keyring->Poll(Token,SaveFailed) && Auth.IsEmpty() && !SignedIn() && !Opening && !Linked() && !IdentityPending)
+            Auth=MoveTemp(Token);
+        if(SaveFailed && SignedIn())Error(TEXT("Signed in for this session only. Check your desktop keyring."));
+    }
+#endif
     if(AuthExpired && !Matched() && LocalGame())
     {
         Reset(false);
@@ -210,7 +232,11 @@ void UNightOnline::Pump(ANightPilot& Local)
             LinkSecret.Reset();
             Accepted(Object(R.Data,TEXT("user")));
             if(!Sandbox && !IdentityPending)Auth.Reset();
+#if PLATFORM_LINUX
+            if(Keyring && !Auth.IsEmpty())Keyring->Remember(Auth);
+#else
             if(!Sandbox && !Auth.IsEmpty() && !NightPass::Store(Auth))Error(TEXT("Signed in for this session only."));
+#endif
         });
     }
     if(SignedIn() && !Auth.IsEmpty())
@@ -269,12 +295,22 @@ void UNightOnline::ChangeIdentity(ANightPilot& Local)
 #endif
 }
 
+void UNightOnline::ForgetSignIn()
+{
+    if(Sandbox)return;
+#if PLATFORM_LINUX
+    if(Keyring)Keyring->Forget();
+#else
+    NightPass::Erase();
+#endif
+}
+
 void UNightOnline::Reset(bool Erase)
 {
     ++Serial;
-    if(Erase && !Sandbox)NightPass::Erase();
+    if(Erase)ForgetSignIn();
     Auth.Reset();LinkSecret.Reset();LinkCode.Reset();Leader.Reset();Status.Reset();
-    FriendSearch.Reset();LastSearch.Reset();FriendOptions.Reset();PartyContact.Reset();SendingInvite.Reset();
+    FriendSearch.Reset();LastSearch.Reset();FriendOptions.Reset();PartyContact.Reset();SendingInvite.Reset();JoiningInvite.Reset();
     FriendName.Reset();Party.Reset();Invites.Reset();Friends.Reset();Seats.Reset();
     Games=Wins=Tags=QueueCount=FreeSeconds=Panel=FriendOffset=0;
     StatsReady=false;
@@ -316,6 +352,9 @@ void UNightOnline::Link(bool Browser)
 {
     if(!LocalGame() || Opening || SignedIn() || IdentityPending)return;
     if(Linked()){if(Browser)LogInBrowser();return;}
+#if PLATFORM_LINUX
+    if(Keyring)Keyring->StopReading();
+#endif
     Opening=true;
     LastError.Reset();
     Call(TEXT("/v1/link/start"),New(),[this,Browser](const FNightReply& R)
@@ -371,7 +410,8 @@ void UNightOnline::Social()
     const int Sequence=++Snapshot;
     Polling=true;
     const double Now=FPlatformTime::Seconds();
-    const bool Fast=Queued || Matched() || (InParty() && LocalGame()) || (Self() && Self()->Ready);
+    const bool Fast=Queued || Matched() || (InParty() && LocalGame()) || (Self() && Self()->Ready) ||
+        (LocalGame() && Pilot.IsValid() && Pilot->Screen==ENightScreen::Network && Panel==1);
     NextSocial=Now+(Fast?1.:LocalGame()?3.8:12.);
     FString Path=TEXT("/v1/social?game=1&history=1&launch=")+LaunchId;
     if(auto* Local=Pilot.Get())
@@ -395,6 +435,7 @@ void UNightOnline::Social()
         if(R.Good())ReceiveSocial(R.Data);
         else
         {
+            if(Online || Matched())NightDiagnostics::Event("social poll failed (HTTP, matched)",R.Status,int(Matched()));
             Online=false;
             Error(R.Error(),false);
             NextSocial=FPlatformTime::Seconds()+5.;
@@ -419,6 +460,7 @@ void UNightOnline::ReceiveSocial(const Json& Data)
             Entry.Crowns=int(FMath::Clamp(Num(V,TEXT("crowns")),0.,1.e9));
             Entry.Online=Flag(V,TEXT("online"));
             Entry.Invited=Flag(V,TEXT("invited"));
+            Entry.InviteExpiry=int64(Num(V,TEXT("expires")));
             Entry.Skin=Str(V,TEXT("skin"));
             if(FCString::Strcmp(Key,TEXT("party"))==0 && Entry.Id!=Account && !Entry.Skin.IsEmpty())
             {
@@ -438,10 +480,21 @@ void UNightOnline::ReceiveSocial(const Json& Data)
         return Out;
     };
     Online=true;
-    const auto OldInvites=Invites.Num();
-    Friends=List(TEXT("friends"));Party=List(TEXT("party"));Invites=List(TEXT("invites"));
-    if(Pilot.IsValid() && LocalGame() && Invites.Num()>OldInvites && !Invites.IsEmpty())
-        Pilot->Toast(Invites.Last().Name+TEXT(" invited you. Open Multiplayer to join."));
+    Friends=List(TEXT("friends"));Party=List(TEXT("party"));
+    auto Incoming=List(TEXT("invites"));
+    // Match by sender + invitation, not array length or server sort order.
+    // Repeated polls must not replay a dismissed card. Keep the current
+    // one under the mouse if another invitation arrives.
+    for(int I=0;I<Invites.Num();++I)
+    {
+        const auto& Old=Invites[I];
+        int J=Incoming.IndexOfByPredicate([&](const auto& V)
+            {return V.Id==Old.Id && V.InviteExpiry==Old.InviteExpiry;});
+        if(J==INDEX_NONE)continue;
+        Incoming[J].ToastUntil=Old.ToastUntil;
+        if(Old.ToastUntil>FPlatformTime::Seconds())Incoming.Swap(0,J);
+    }
+    Invites=MoveTemp(Incoming);
     Leader=Str(Data,TEXT("leader"));
     Queued=Flag(Data,TEXT("queued"));
     LastContact=FPlatformTime::Seconds();
@@ -470,6 +523,7 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
     if((Action==TEXT("queue") || (Action==TEXT("ready") && Ready)) && !CanPlay())return;
     const int Sequence=++Snapshot;
     SendingInvite=Action==TEXT("invite")?Name:FString();
+    JoiningInvite=Action==TEXT("accept")?Name:FString();
     Requesting=true;
     LastError.Reset();
     auto Body=New();
@@ -496,7 +550,10 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
         if(Sequence!=Snapshot)return;
         Requesting=false;
         SendingInvite.Reset();
+        JoiningInvite.Reset();
         NextSocial=0.;
+        if(Action==TEXT("hosting"))NightDiagnostics::Event("host registration (HTTP, accepted)",R.Status,int(R.Good()));
+        if(Action==TEXT("queue"))NightDiagnostics::Event("matchmaking request (HTTP, accepted)",R.Status,int(R.Good()));
         if(Action==TEXT("finish") || (Action==TEXT("retire") && Expected!=MatchId))return;
         if(!R.Good())
         {
@@ -507,6 +564,11 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready)
         if(Action==TEXT("hosting"))ReadyToHost=true;
         ReceiveSocial(R.Data);
         if(Action==TEXT("invite") && Pilot.IsValid())Pilot->Toast(TEXT("Party invitation sent."));
+        if(Action==TEXT("accept") && InParty() && LocalGame() && !Matched())
+        {
+            Panel=0;
+            Pilot->Menu(ENightScreen::Network);
+        }
     });
 }
 void UNightOnline::FriendAction(FString Action,FString Name)

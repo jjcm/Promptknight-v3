@@ -24,6 +24,25 @@ h1 span,.lime{color:var(--lime)}
 small{color:var(--fog);font-size:14px}
 .name small{color:var(--ice)}
 #logbox{border:1px dashed #6387af;background:var(--deep);border-radius:12px;padding:16px;margin:0 0 18px}
+#joins{padding:clamp(15px,2.1vw,26px);border-radius:12px;background:var(--deep);border:1px solid var(--edge)}
+#joins h3{font:clamp(27px,3vw,38px)/1 Barlow,sans-serif;text-transform:uppercase}
+#joins .ok{color:var(--lime)}
+#joins .bad,#joins .warn{color:var(--old)}
+#joins .join-meta{margin-bottom:10px;color:var(--ice);font-size:14px}
+#joins .join-hint{color:var(--fog);margin-top:10px;max-width:62em}
+#joins .join-path{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:24px 0}
+#joins .join-path span{border-top:4px solid currentColor;padding-top:6px;font-size:14px}
+#joins .pending{color:var(--dim)}
+#joins .join-stage{display:grid;grid-template-columns:94px 1fr 1.4fr;align-items:baseline;gap:8px;border-top:1px solid #243553;padding:10px 0}
+#joins .join-stage time{color:var(--ice);font-size:14px}
+#joins .join-stage:last-child{padding-bottom:0}
+@media (max-width:690px){
+ #joins .join-stage{grid-template-columns:71px 1fr;gap:2px 6px;font-size:14px}
+ #joins .join-stage small{grid-column:2}
+ #joins .join-stage time,#joins .join-stage small{font-size:13px}
+ #joins .join-path{gap:5px;margin:16px 0}
+ #joins .join-path span{font-size:12px}
+}
 #logbox.drop{border-color:var(--lime);background:#243d44}
 #logbox .row{justify-content:flex-start;gap:14px}
 #loadLog{background:var(--lime);color:#102142;font-weight:bold}
@@ -120,6 +139,7 @@ footer{color:var(--dim);font-size:13px;text-align:center;margin-top:19px;line-he
     </div>
     <p id="logmessage" role="status"></p>
   </div>
+  <div id="joins" hidden aria-live="polite"></div>
   <div id="stats"></div>
   <div id="field">
     <div class="row"><div id="key" class="legend"></div><small id="units"></small></div>
@@ -563,7 +583,98 @@ function readPacing(raw){
  return sessions.filter(s=>s.rows.length).reverse()
 }
 if(typeof module!=='undefined')module.exports=readPacing
-let localSessions=[],activeLog=0,revision=0
+// Accept only the game's timestamp and named events with bounded numeric
+// arguments. Never retain raw lines, credentials or user-provided strings.
+function readJoins(raw){
+ const processes=new Map(),joins=[]
+ const prefix=/^(20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z) \+(\d{1,10}\.\d{2})s pid=(\d{1,10}) (.*)$/
+ const header=/^=== PromptKnight (\d{1,4}\.\d{1,4}\.\d{1,4}) (Mac|Windows|Linux|Win64) (Development|Shipping) image=0x[0-9a-fA-F]+ ===$/
+ const pair=/^([a-zA-Z (),]+) (\d{1,10}) (\d{1,10})$/
+ for(const line of raw.split(/\r?\n/)){
+  if(line.length>512 || !line.startsWith('20'))continue
+  const parsed=prefix.exec(line)
+  if(!parsed)continue
+  const [,stamp,age,pid,body]=parsed,t=Date.parse(stamp),boot=t-Number(age)*1000
+  if(!Number.isFinite(t)||pid==='0')continue
+  const h=header.exec(body)
+  let s=processes.get(pid)
+  if(h||!s||Math.abs(s.boot-boot)>1000){
+   s={boot,build:h?h[2]+' '+h[1]:'Partial session'}
+   processes.set(pid,s)
+  }
+  if(body==='=== clean exit ==='){processes.delete(pid);continue}
+  if(/^match trace [1-9]\d{8}$/.test(body)){s.trace=body.slice(-9);continue}
+  const p=pair.exec(body),name=p?p[1]:body,a=p?Number(p[2]):null,b=p?Number(p[3]):null
+  let j=s.current
+  const reserve=name==='match reserved (slot, seats)',dial=name==='relay connecting (slot, seats)'
+  if(reserve||dial){
+   if(!p||a>=b||b>100)continue
+   if(reserve||!j||j.dial||j.closed||j.failed||j.slot!==a||j.seats!==b){
+    j=s.current={start:t,label:s.build,slot:a,seats:b,trace:s.trace,events:[]}
+    delete s.trace
+    joins.push(j)
+   }
+  }
+  if(!j || j.closed || t<j.start)continue
+  const add=(label,value='',kind='')=>{
+   if(j.events.length<128)j.events.push({ms:t-j.start,label,value,kind})
+  }
+  const fail=(title,reason)=>{
+   if(!j.failed){j.failure=title;j.reason=reason;j.failed=true;add(title,reason,'bad')}
+  }
+  if(reserve){j.reserved=true;add('Seats reserved',b+' players')}
+  else if(dial){j.dial=true;add('Connecting',a===0?'Host':'Guest '+a)}
+  else if(p && name==='player skins verified (ready, seats)'){
+   j.skins=a
+   if(a===b || !a)add('Skins checked',a+' of '+b)
+  }
+  else if(body==='relay connected'){j.connected=true;add('WebSocket open')}
+  else if(body==='relay ready'){j.ready=true;add('Relay accepted','', 'ok')}
+  else if(p && name==='Linux relay elapsed ms (DNS, TCP)'){j.dns=a;j.tcp=b}
+  else if(p && name==='Linux relay elapsed ms (TLS, upgrade)'){j.tls=a;j.upgrade=b}
+  else if(/^Linux relay HTTP status \d{1,3}(?: 0)?$/.test(body)){
+   j.http=Number(body.split(' ')[4])
+   add('WebSocket upgrade',j.http?'HTTP '+j.http:'No HTTP response')
+  }
+  else if(p && name==='Linux relay failed (stage, curl)'){
+   const step=['','Setup','WebSocket upgrade','Send','Receive','Authorization','Traffic delivery','Socket connection'][a]||'Transport'
+   const detail=({5:'Proxy lookup failed',6:'Host lookup failed',7:'TCP connection failed',28:'Timeout',35:'TLS handshake failed',60:'TLS verification failed',77:'Certificate store unavailable'})[b]
+   fail(step+' failed',detail?detail+' · curl '+b:'Stage '+a+' · curl '+b)
+  }
+  else if(body==='relay handshake timed out'||(p&&name==='relay handshake timed out (connected, seat)'))
+   fail('Handshake timed out',j.connected||a===1?'Socket open. The ready message was missing.':'No open socket recorded. Check whether the server received a connection.')
+  else if(body==='relay connection error'||body==='local relay initialization failed'||body==='relay send queue full')
+   fail('Connection failed',body==='relay send queue full'?'Send queue full':body==='relay connection error'?'WebSocket error':'Local initialization failed')
+  else if(p&&name==='relay first inbound (seat, bytes)'){j.rx=true;add('First packet in',b+' bytes')}
+  else if(p&&name==='relay first outbound (seat, bytes)'){j.tx=true;add('First packet out',b+' bytes')}
+  else if(p&&name==='island travel (slot, ms after reservation)'){j.travel=true;add('Opening island')}
+  else if(p&&name==='net driver ready (slot, travel ms)'){j.driver=true;add('Game network ready',b+' ms')}
+  else if(p&&name==='island joined (crew, seats)'){j.crew=a;if(a===1||a===b)add('Island roster',a+' of '+b)}
+  else if(p&&name==='host registration (HTTP, accepted)')add('Host registration','HTTP '+a,b?'ok':'bad')
+  else if(p&&name==='social poll failed (HTTP, matched)'&&b===1)add('Party refresh failed',a?'HTTP '+a:'No response','bad')
+  else if(p&&name==='relay quiet (sent, received)'){
+   if(!j.quiet)add('Traffic slowed',a+' out · '+b+' in','warn')
+   j.quiet=true
+  }
+  else if(p&&name==='relay flowing (sent, received)'){
+   if(j.quiet)add('Traffic resumed',a+' out · '+b+' in','ok')
+   j.quiet=false
+  }
+  else if(p&&name==='match formation timed out (seconds, crew)')fail('Island setup timed out',b+' players after '+a+' s')
+  else if((p&&name==='match launched (seats, setup ms)')||/^phase=(countdown|drop|battle) screen=\w+ panel=\d+ net=(host|guest) /.test(body)){
+   if(!j.launched){j.launched=true;add('Match started','','ok')}
+  }
+  else if(p&&name==='match failed (slot, ms after reservation)')fail('Match failed','After '+b+' ms')
+  else if(p&&name==='relay disconnected (code, clean)')add('Relay disconnected','Code '+a+(b?' · clean':''))
+  else if(p&&name==='relay closed (sent, received)'){
+   j.closed=true;j.sent=a;j.received=b
+   add('Relay closed',a+' out · '+b+' in')
+  }
+ }
+ return joins.sort((a,b)=>b.start-a.start)
+}
+if(typeof module!=='undefined')module.exports=readJoins
+let localSessions=[],activeLog=0,revision=0,localJoins=[],activeJoin=0,logTab=0
 const timeUTC=t=>new Date(t).toISOString().slice(11,19)
 const logLabel=s=>new Date(s.start).toISOString().slice(5,19).replace('T',' ')+' UTC · '+s.label
 const chooseLog=$('chooseLog'),logbox=$('logbox')
@@ -578,16 +689,20 @@ for(const type of ['dragover','drop','dragleave'])logbox.addEventListener(type,e
 async function useLog(file){
  const ticket=++revision
  localSessions=[]
- activeLog=0
+ localJoins=[]
+ activeJoin=logTab=activeLog=0
  const announce=$('logmessage')
  announce.textContent=''
  if(file!==null){
   if(!file || file.size>4*1024*1024)announce.textContent='Choose one game log up to 4 MB.'
   else try{
-   const result=readPacing(await file.text())
+   const text=await file.text()
    if(ticket!==revision)return
+   const result=readPacing(text),attempts=readJoins(text)
    localSessions=result
-   if(!result.length)announce.textContent='No complete frame summaries found. Choose a log from a game played on version 0.7.9 or later.'
+   localJoins=attempts
+   if(attempts.length && (!result.length || !attempts[0].launched || attempts[0].failed))logTab=1
+   if(!result.length && !attempts.length)announce.textContent='No complete frame summaries or multiplayer joins found. Choose a PromptKnight game log.'
   }catch{
    if(ticket!==revision)return
    announce.textContent='Couldn’t read this file. Please try a different game log.'
@@ -599,9 +714,13 @@ function myLog(){
  const s=localSessions[activeLog]
  $('heading').textContent='Your playtest'
  $('lead').textContent='Use Settings → Show logs in the game, then open PromptKnight-Crash.log here. The report reads the file locally. Nothing is uploaded.'
- $('clearLog').hidden=!s
- $('field').hidden=$('stats').hidden=!s
- $('loadLog').textContent=s?'Choose another log':'Choose game log'
+ const loaded=!!s||localJoins.length>0
+ $('clearLog').hidden=!loaded
+ $('field').hidden=$('stats').hidden=!s||!!logTab
+ $('loadLog').textContent=loaded?'Choose another log':'Choose game log'
+ $('joins').replaceChildren()
+ if(s&&localJoins.length)selector('logtab','Log view',['Frame timing','Connections'],logTab,i=>logTab=i)
+ if(logTab){showJoin();return}
  if(!s){
   for(const id of ['key','units','chart','cursor','stats','readout'])$(id).replaceChildren()
   $('seek').removeAttribute('aria-valuetext')
@@ -629,6 +748,42 @@ function myLog(){
    return [periods[i]+' · '+clock(r.a)+' – '+clock(r.b),timeUTC(r.utc)+' UTC',
     'Peak '+fmt(r.peak,2)+' ms','p95 '+desc(r.p95)+' ms','p99 '+desc(r.p99)+' ms',
     r.slow+' over 25 ms',r.late+' over 50 ms',r.stall+' over 100 ms',r.overlap?'Second copy active':'']}})
+}
+
+function showJoin(){
+ const j=localJoins[activeJoin],panel=$('joins')
+ const role=x=>x.slot?'Guest '+x.slot:'Host'
+ const reached=!!(j.rx||j.received),sent=!!(j.tx||j.sent)
+ const waiting=j.ready&&j.closed&&!sent&&!reached
+ const step=(title,good)=>[title,good?'ok':'pending']
+ panel.hidden=false
+ selector('join','Connection attempt',localJoins.map(x=>timeUTC(x.start)+' UTC · '+role(x)),activeJoin,i=>activeJoin=i)
+ const node=(tag,label,kind='',parent=panel)=>{
+  const n=document.createElement(tag)
+  n.textContent=label
+  n.className=kind
+  parent.append(n)
+  return n
+ }
+ node('div',logLabel(j)+' · '+role(j)+(j.trace?' · Trace '+j.trace:''),'join-meta')
+ const title=j.failure||(j.launched?'Match started':waiting?'No gameplay packets':j.closed?'Connection closed':j.ready?'Relay accepted':j.dial?'Connecting to relay':'Waiting for player skins')
+ node('h3',title,j.failed?'bad':j.launched?'ok':'warn')
+ const hint=j.reason||(j.launched?'This player reached the match.':waiting?'The relay accepted the connection. Compare the other player’s log at the same time to see if they reached this step.':j.closed?'The log does not confirm a match start.':'The log ends before the next step was recorded.')
+ node('p',hint,'join-hint')
+ const path=node('div','','join-path')
+ const steps=[step('Seats',j.reserved||j.dial),step('Relay',j.ready),step('Packets',reached&&sent),step('Island',j.launched)]
+ if(j.failed&&!j.launched){const next=steps.find(x=>x[1]==='pending');if(next)next[1]='bad'}
+ for(const [label,kind] of steps)node('span',label,kind,path)
+ for(const e of j.events){
+  const row=node('div','','join-stage')
+  node('time','+'+(e.ms/1000).toFixed(2)+' s','',row)
+  node('span',e.label,e.kind,row)
+  if(e.value)node('small',e.value,'',row)
+ }
+ const times=[['DNS',j.dns],['TCP',j.tcp],['TLS',j.tls],['Upgrade',j.upgrade]].filter(x=>x[1]!==undefined)
+ const measured=times.map(([k,v])=>k+' '+(v?v+' ms':'—')).join(' · ')
+ notes(['Compare attempts','The times on the left start at the first recorded step. Use the UTC time and trace number to match players in the same room. Older builds only show the time.'],
+       times.length?['Linux connection timing',measured+'. These are cumulative times. A dash means no measurable duration was recorded.']:['Reading the steps','A green line means the step was recorded. The packet step requires traffic in both directions. A missing step alone cannot explain a disconnect.'])
 }
 
 function plot(p){
@@ -695,6 +850,7 @@ function render(){
  $('pickers').replaceChildren()
  $('stats').hidden=$('field').hidden=false
  $('hardware').textContent='Apple M2 Ultra · Metal'
+ $('joins').hidden=true
  $('logbox').hidden=mode!==6
  document.querySelector('footer').hidden=mode===6
  $('quality').textContent='Quality at 100% scale'

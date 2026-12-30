@@ -1,11 +1,14 @@
 #include "NightTunnel.h"
 #include "NightRemote.h"
-#include "NightDiagnostics.h"
-#include "Misc/ConfigCacheIni.h"
-#include "Modules/ModuleManager.h"
 #include "NightRules.h"
+#include "NightDiagnostics.h"
+#if PLATFORM_LINUX
+#include "Linux/NightLinuxRelay.h"
+#else
+#include "Modules/ModuleManager.h"
 #include "WebSocketsModule.h"
 #include "IWebSocket.h"
+#endif
 #include "SocketSubsystem.h"
 #include "Sockets.h"
 #include "IPAddress.h"
@@ -18,20 +21,11 @@ bool FNightTunnel::Open(int MySlot,int Count,const FString& Match,const FString&
     ISocketSubsystem* S=ISocketSubsystem::Get();
     if(!S || Socket || MySlot<0 || MySlot>=Count || Count>NightRules::HumanSlots ||
        !Hex(Match,32) || !Hex(Ticket,64))return false;
-#if PLATFORM_LINUX
-    // StartProcessingWebSocket, Send and Close all call WakeService. In
-    // UE 5.9 polling mode that function returns without touching the context.
-    bool Poll=false;
-    if(!GConfig || !GConfig->GetBool(TEXT("WebSockets.LibWebSockets"),TEXT("bPollService"),Poll,GEngineIni) || !Poll)
-    {
-        NightDiagnostics::Event("relay missing Linux polling config");
-        Error=TEXT("The relay requires Linux polling mode. Check your installation.");
-        return false;
-    }
-#endif
     if(IsEngineExitRequested())return false;
     Slot=MySlot;
-    Ended=false;
+    Ended=Stalled=false;
+    Sent=Received=CheckSent=CheckReceived=0;
+    NextReport=0.;
     Error.Reset();
     Routes.SetNum(Count);
     for(int I=0;I<Count;++I)
@@ -59,16 +53,25 @@ bool FNightTunnel::Open(int MySlot,int Count,const FString& Match,const FString&
     const int LocalPortNumber=NightRemote::LocalPort();
     const FString Target=LocalPortNumber?
         FString::Printf(TEXT("ws://127.0.0.1:%d/v1/relay"),LocalPortNumber):TEXT("wss://promptknight.fun/v1/relay");
+#if PLATFORM_LINUX
+    Socket=MakeShared<FNightLinuxRelay>();
+    Notified=false;
+    if(!Socket->Connect(Target,Introduction)){Error=TEXT("Couldn’t start the Linux relay.");return false;}
+    Introduction.Reset();
+#else
     Socket=FWebSocketsModule::Get().CreateWebSocket(Target);
     Socket->OnConnected().AddSP(this,&FNightTunnel::Connected);
     Socket->OnConnectionError().AddSP(this,&FNightTunnel::ConnectionError);
     Socket->OnClosed().AddSP(this,&FNightTunnel::Closed);
     Socket->OnMessage().AddSP(this,&FNightTunnel::Greeting);
     Socket->OnBinaryMessage().AddSP(this,&FNightTunnel::Data);
+#endif
     Ticker=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateSP(this,&FNightTunnel::Tick));
     ConnectUntil=FPlatformTime::Seconds()+15.;
     NightDiagnostics::Event("relay connecting (slot, seats)",Slot,Count);
+#if !PLATFORM_LINUX
     Socket->Connect();
+#endif
     return true;
 }
 
@@ -80,6 +83,9 @@ void FNightTunnel::Close()
     if(Socket)
     {
         NightDiagnostics::Event("relay closed (sent, received)",int32(Sent),int32(Received));
+#if PLATFORM_LINUX
+        Socket->Close();
+#else
         Socket->OnConnected().RemoveAll(this);
         Socket->OnConnectionError().RemoveAll(this);
         Socket->OnClosed().RemoveAll(this);
@@ -89,6 +95,7 @@ void FNightTunnel::Close()
         // enqueue another close or revive the module during shutdown.
         if(!Ended && FModuleManager::Get().IsModuleLoaded(TEXT("WebSockets")) && !IsEngineExitRequested())
             Socket->Close();
+#endif
         Ended=true;
         Socket.Reset();
     }
@@ -133,7 +140,9 @@ void FNightTunnel::Connected()
 {
     if(!Socket || Ended || !Error.IsEmpty())return;
     NightDiagnostics::Event("relay connected");
+#if !PLATFORM_LINUX
     if(!Introduction.IsEmpty())Socket->Send(Introduction);
+#endif
     Introduction.Reset();
 }
 void FNightTunnel::Greeting(const FString& Text)
@@ -143,6 +152,7 @@ void FNightTunnel::Greeting(const FString& Text)
     {
         Ready=true;
         ConnectUntil=0.;
+        NextReport=FPlatformTime::Seconds()+5.;
         NightDiagnostics::Event("relay ready");
         UE_LOG(LogTemp,Display,TEXT("Night relay authorized slot %d of %d"),Slot,Routes.Num());
     }
@@ -174,7 +184,11 @@ void FNightTunnel::Data(const void* Bytes,SIZE_T Size,bool Last)
         if(Route.Socket && Route.Peer)
         {
             int Wrote=0;
-            if(Route.Socket->SendTo(Frame.GetData()+1,Frame.Num()-1,Wrote,*Route.Peer))++Received;
+            if(Route.Socket->SendTo(Frame.GetData()+1,Frame.Num()-1,Wrote,*Route.Peer))
+            {
+                if(!Received)NightDiagnostics::Event("relay first inbound (seat, bytes)",Frame[0],Wrote);
+                ++Received;
+            }
         }
     }
     Frame.Reset();
@@ -183,11 +197,22 @@ void FNightTunnel::Data(const void* Bytes,SIZE_T Size,bool Last)
 bool FNightTunnel::Tick(float Dt)
 {
     if(Ended || !Socket || !Error.IsEmpty())return true;
+#if PLATFORM_LINUX
+    if(!Notified && Socket->IsConnected()){Notified=true;Connected();}
+    if(!Ready && Socket->IsReady())Greeting(TEXT("ready"));
+    if(Ready)
+    {
+        TArray<uint8> Packet;
+        while(Socket->Receive(Packet))Data(Packet.GetData(),Packet.Num(),true);
+    }
+    const FString Problem=Socket->CheckError();
+    if(!Problem.IsEmpty()){Error=Problem;return true;}
+#endif
     if(!Ready)
     {
         if(ConnectUntil>0. && FPlatformTime::Seconds()>=ConnectUntil)
         {
-            NightDiagnostics::Event("relay handshake timed out");
+            NightDiagnostics::Event("relay handshake timed out (connected, seat)",int(Socket->IsConnected()),Slot);
             Error=TEXT("The relay didn’t respond. Please try joining again.");
         }
         return true;
@@ -199,6 +224,19 @@ bool FNightTunnel::Tick(float Dt)
     }
     auto* S=ISocketSubsystem::Get();
     if(!S)return true;
+    // The first five seconds separate an idle host from a guest that never
+    // sent a UE handshake. Afterwards only record stalls and recovery.
+    const double Now=FPlatformTime::Seconds();
+    if(Now>=NextReport)
+    {
+        const int32 Tx=int32(Sent-CheckSent),Rx=int32(Received-CheckReceived);
+        const bool Idle=!Tx || !Rx;
+        if(Idle || Stalled || (!CheckSent && !CheckReceived))
+            NightDiagnostics::Event(Idle?"relay quiet (sent, received)":"relay flowing (sent, received)",Tx,Rx);
+        Stalled=Idle;
+        CheckSent=Sent;CheckReceived=Received;
+        NextReport=Now+15.;
+    }
     auto From=S->CreateInternetAddr();
     uint8 Buffer[2050];
     for(int I=0;I<Routes.Num();++I)
@@ -224,7 +262,17 @@ bool FNightTunnel::Tick(float Dt)
                 Route.Peer=Peer;
             }
             if(!Route.Peer || Route.Peer->GetPort()!=From->GetPort())continue;
+#if PLATFORM_LINUX
+            if(!Socket->Send(Buffer,Read+1))
+            {
+                NightDiagnostics::Event("relay send queue full");
+                Error=TEXT("Relay traffic backed up. Please rejoin.");
+                return true;
+            }
+#else
             Socket->Send(Buffer,Read+1,true);
+#endif
+            if(!Sent)NightDiagnostics::Event("relay first outbound (seat, bytes)",I,Read);
             ++Sent;
         }
     }

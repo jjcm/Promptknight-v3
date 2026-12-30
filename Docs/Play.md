@@ -229,12 +229,14 @@ To make a shortcut, walk up to a wall, aim at a panel and press **V**. A typical
 ### Online
 
 1. Create a [PromptKnight account](https://promptknight.fun/signup) with a unique username, email and a password of at least six characters. You can start immediately. From **Multiplayer**, select **Sign in or create account**. Approve the code that matches your game in the browser. Use a separate account on each machine.
-2. In **Friends**, enter an exact username and press **Add friend**. You can also right-click a teammate’s name on the lobby platform or in the party list to send a request. Scroll or search the friends list to invite players. Online friends appear first. **Sent** means the invitation is pending. To remove a friend, open the **…** menu and confirm. A party has one to four members. Solo players can queue for public games too.
+2. Open the people icon at the top right to see online friends and pending requests. Any party member can invite a friend. Choose **Join Party** on an incoming invitation or **Later** to leave it in Friends until it expires. To add someone new, enter an exact username and press **Add friend**. You can also right-click a teammate’s name on the lobby platform or in the party list to send a request. Scroll or search the friends list to invite players. Online friends appear first. **Sent** means the invitation is pending. To remove a friend, open the **…** menu and confirm. A party has one to four members. Solo players can queue for public games too.
 3. Pick a skin. Your party appears together on the lobby platform. Everyone except the leader selects **Ready up**. The leader selects **Find match**. To change a skin after joining the search, cancel or unready first.
 4. Wait for the game to fetch the other players’ skins. A player hosts the Unreal simulation and the service relays the packets. Everyone connects out to the service. The host must stay connected. Matchmaking admits up to 100 people and fills remaining seats with bots. Parties stay together.
 5. [Pick a drop](#pick-a-drop) and watch your party’s bearings. Friendly fire is off. After elimination you can spectate surviving teammates. Stay through the result to share the party placement. A winning team keeps its trial skins. Check [your stats](https://promptknight.fun/stats) for recorded results.
 
 On Mac, PromptKnight saves a game session token in Keychain after you approve your browser code. Starting with 0.7.5 the game restores it only if macOS can return it silently. If you arrive as a guest, choose **Multiplayer → Sign in or create account** to reconnect. If the keychain stays locked you can still play, then sign in again next time.
+
+Linux 0.8.3 can remember sign-in in the desktop keyring. If Secret Service is unavailable, the kernel session keyring can keep your session until you log out of Linux. If neither service works, you’ll need to sign in next launch. **Sign out** clears the local link.
 
 The guest locker and each account have separate saves. Use **Multiplayer → My skins** to check generation progress. Sign out after leaving the party and finishing any pending saves. Internet play is for casual matches. The relay authenticates the participants and passes messages between them. A host still runs the simulation and reports results.
 
@@ -328,6 +330,12 @@ Pick Sumi, choose the SMG and pause during a reload. Inspect the two working ten
 Reopen the game and choose **Settings → Show logs**. Send the playtest organizer `PromptKnight-Crash.log` and the approximate time of the crash. The game appends new sessions, so the previous run should still be there. If it rotated, check `PromptKnight-Crash.previous.log` in the same folder.
 
 This local file records the build, time in UTC, match phase, network role, player state and available crash addresses. It leaves out account names, prompts, chat, command lines and login credentials. A power loss, forced quit or severe fault can interrupt logging. In that case, include the last recorded state and any operating system crash report.
+
+## Diagnosing a multiplayer join
+
+Open [My log](../Proof/FramePacing.html#my-log) locally. Select `PromptKnight-Crash.log` from **Settings → Show logs**. Choose **Connections** if the file has both frame and connection data. Select an attempt by its UTC time. Compare the same attempt on both computers. A trace number connects these events with the service journal on updated clients.
+
+The timeline shows when the game got a seat, reached the relay, exchanged gameplay packets and started a match. A missing event means that step wasn’t recorded. Linux 0.8.3 adds DNS, TCP, TLS and WebSocket upgrade timings. The viewer works offline and ignores raw error text.
 
 ## Reporting a slowdown
 
