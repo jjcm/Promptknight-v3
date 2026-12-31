@@ -901,6 +901,10 @@ void ANightMode::End()
     Match->Phase=ENightPhase::Results;
     Match->Started=NightRules::Now(GetWorld());
 #if !UE_BUILD_SHIPPING
+    for(const auto& NPC:Fighters)
+        if(IsValid(NPC) && NPC->Guardian>0)
+            UE_LOG(LogTemp,Display,TEXT("Hunt field %d shots=%d damage=%d taken=%d tags=%d hp=%d"),
+                NPC->Guardian,NPC->Performance.Shots,NPC->Performance.Damage,NPC->Performance.Taken,NPC->Takedowns,NPC->Health);
     int Trips=0,Openings=0,Drops=0,Hits=0,Clears=0,Looters=0;
     for(const ANightFighter* Guest:Fighters)
         if(IsValid(Guest) && Guest->Bot)
@@ -918,6 +922,7 @@ void ANightMode::End()
     for(ANightFighter* F:Fighters)
     {
         if(!IsValid(F) || !F->Alive())continue;
+        if(F->Guardian)continue;
         if(Match->Champion.IsEmpty())
         {
             Match->Champion=F->User;
@@ -1136,7 +1141,7 @@ void ANightMode::Tick(float Dt)
         for(int I=0;I<Fighters.Num();++I)
         {
             ANightFighter* F=Fighters[I];
-            if(!IsValid(F) || !F->Alive())continue;
+            if(!IsValid(F) || !F->Alive() || F->Guardian)continue;
             const FVector P=F->GetActorLocation();
             const double Feet=P.Z-F->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
             const bool Drowned=Feet<-NightRules::WadeLimit || !NightRules::CanMark(FVector2D(P));

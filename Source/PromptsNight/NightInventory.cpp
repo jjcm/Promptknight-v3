@@ -1,4 +1,6 @@
 #include "NightCanvas.h"
+#include "NightFruitArt.h"
+#include "Engine/Texture2D.h"
 #include "NightHunt.h"
 #include "NightFighter.h"
 #include "NightPilot.h"
@@ -108,9 +110,85 @@ static void SpecialSlots(FUI& UI,const ANightFighter& Who,double X,double Y)
     UI.Box(X+421,Y+12,42,42,Tint(Lilac,.16),21);
     UI.Sign(Star,X+442,Y+33,28,Lilac);
     UI.Text(TEXT("MEDALLION"),X+477,Y+20,16,Lilac,Bold);
-    UI.Text(Who.Relic && Who.Hunt?Who.Hunt->Charm:FString(TEXT("Empty")),X+477,Y+44,17,Soft);
+    UI.Text(Who.Hunt && Who.Hunt->Carrier?Who.Hunt->Carrier->Charm:FString(TEXT("Empty")),X+477,Y+44,17,Soft);
 }
 #endif
+
+// Draw the same mesh as a dropped fruit. Bake once per variety and HUD so the
+// inventory does not need a live scene capture or a parallel catalogue of art.
+static UTexture2D* FruitPortrait(ANightHUD& Hud,const FNightFruit& Fruit)
+{
+    const FString Key=FString::Printf(TEXT("Harvest/%d"),Fruit.Kind());
+    if(auto* Cached=Hud.Textures.Find(Key))return Cached->Get();
+    Reef::FReefMesh Mesh;
+    NightFruitArt::Build(Mesh,Fruit.Region,Fruit.Blue?2:1);
+    if(Mesh.P.IsEmpty())return nullptr;
+    constexpr int Size=80;
+    const FVector View=FVector(1.,.24,.3).GetSafeNormal();
+    const FVector Side=FVector::CrossProduct(FVector::UpVector,View).GetSafeNormal();
+    const FVector Up=FVector::CrossProduct(View,Side);
+    FBox Bounds(ForceInit);
+    for(auto& V:Mesh.P)
+    {
+        V=FVector(V|Side,-(V|Up),V|View);
+        Bounds+=V;
+    }
+    const auto Span=Bounds.GetSize();
+    const double Scale=(Size-5.)/FMath::Max(1.,FMath::Max(Span.X,Span.Y));
+    for(auto& V:Mesh.P)V=(V-Bounds.GetCenter())*Scale+FVector(Size*.5,Size*.5,0);
+    TArray<float> Depth;
+    TArray<FColor> Pixels;
+    Depth.Init(-FLT_MAX,Size*Size);
+    Pixels.SetNumZeroed(Size*Size);
+    for(int J=0;J<Mesh.I.Num();J+=3)
+    {
+        const int I=Mesh.I[J],K=Mesh.I[J+1],L=Mesh.I[J+2];
+        const auto A=Mesh.P[I],B=Mesh.P[K],D=Mesh.P[L];
+        const FVector N=((B-A)^(D-A)).GetSafeNormal();
+        if(FMath::Abs(N.Z)<.0001)continue;
+        const double Light=.56+.68*FMath::Max(0.,(N|FVector(-.4,-.6,.69))*FMath::Sign(N.Z));
+        const FVector2D U(B-A),V(D-A);
+        const double Area=U^V;
+        const int X1=FMath::CeilToInt(FMath::Max3(A.X,B.X,D.X)),Y1=FMath::CeilToInt(FMath::Max3(A.Y,B.Y,D.Y));
+        for(int Y=int(FMath::Min3(A.Y,B.Y,D.Y));Y<Y1;++Y)
+            for(int X=int(FMath::Min3(A.X,B.X,D.X));X<X1;++X)
+            {
+                const FVector2D P(X+.5-A.X,Y+.5-A.Y);
+                const float S=(P^V)/Area,T=(U^P)/Area,R=1-S-T;
+                if(S<0 || T<0 || R<0)continue;
+                const int Index=Y*Size+X;
+                const float Z=R*A.Z+S*B.Z+T*D.Z;
+                if(Z<=Depth[Index])continue;
+                Depth[Index]=Z;
+                auto Tone=(Mesh.Colors[I]*R+Mesh.Colors[K]*S+Mesh.Colors[L]*T)*float(Light);
+                Tone.A=1;
+                Pixels[Index]=Tone.ToFColor(true);
+            }
+    }
+    // A dark contour separates green skins from the health heart at small sizes.
+    for(int Y=1;Y<Size-1;++Y)for(int X=1;X<Size-1;++X)
+    {
+        const int At=Y*Size+X;
+        if(Depth[At]!=-FLT_MAX)continue;
+        for(int Offset:{1,-1,Size,-Size,Size+1,Size-1,1-Size,-Size-1,2,-2,2*Size,-2*Size})
+            if(Depth.IsValidIndex(At+Offset) && Depth[At+Offset]!=-FLT_MAX)
+            {
+                Pixels[At]=FColor(18,28,48);
+                break;
+            }
+    }
+    auto* Image=UTexture2D::CreateTransient(Size,Size,PF_B8G8R8A8);
+    if(!Image)return nullptr;
+    auto& Data=Image->GetPlatformData()->Mips[0].BulkData;
+    FMemory::Memcpy(Data.Lock(LOCK_READ_WRITE),Pixels.GetData(),Size*Size*sizeof(FColor));
+    Data.Unlock();
+    Image->SRGB=true;
+    Image->AddressX=Image->AddressY=TA_Clamp;
+    Image->Filter=TF_Bilinear;
+    Image->UpdateResource();
+    Hud.Textures.Add(Key,Image);
+    return Image;
+}
 
 void FUI::Inventory(const ANightFighter& Who)
 {
@@ -153,10 +231,10 @@ void FUI::Inventory(const ANightFighter& Who)
     {
         const FString Id=FString::Printf(TEXT("bag.%d.%d"),Command,Value);
         const bool Active=Ready && Enabled;
-        if(Active && !Dragging)Tap(Id,U,V,Width,33);
-        const bool Over=Active && M.X>=U && M.X<U+Width && M.Y>=V && M.Y<V+33;
-        Box(U,V,Width,33,Over?Color:Tint(Color,Active?.15:.05),6);
-        Text(Caption,U+Width*.5,V+16,17,Over?Night:Active?Color:Tint(Soft,.65),Bold,Center,Width-9);
+        if(Active && !Dragging)Tap(Id,U,V,Width,35);
+        const bool Over=Active && M.X>=U && M.X<U+Width && M.Y>=V && M.Y<V+35;
+        Box(U,V,Width,35,Over?Color:Tint(Night,Active?.66:.24),6);
+        Text(Caption,U+Width*.5,V+17,18,Over?Night:Active?Paper:Tint(Soft,.75),Bold,Center,Width-9);
     };
     const int Quick=Who.QuickToken();
     const bool OnAmmo=M.X>=X && M.X<Edge && M.Y>=AmmoY && M.Y<AmmoY+70;
@@ -191,25 +269,32 @@ void FUI::Inventory(const ANightFighter& Who)
             const int Family=Who.StackAt(I);
             const bool Bottle=Stack>0,ForShield=Family>=Who.ShieldStack;
             const C Accent=ForShield?Sea:Lime;
-            Sign(Bottle?Heal:ForShield?Shield:Heart,X+96,V+44,38,Accent);
+            if(Bottle)Sign(Heal,X+96,V+44,38,Accent);
+            else
+            {
+                Sign(ForShield?Shield:Heart,X+96,V+44,83,Tint(C::White,.58));
+                const double Size=Stack==-2?43.:52.;
+                for(int J=0;J<-Stack;++J)
+                {
+                    const auto Fruit=FNightFruit::FromToken(Who.FruitToken(Family,J));
+                    const double Mid=X+96+(Stack==-2?(J?18.:-18.):0.);
+                    Pic(FruitPortrait(H,Fruit),Mid-Size*.5,V+40-Size*.5,Size,Size);
+                }
+            }
             Text(Bottle?TEXT("NECTAR"):ForShield?TEXT("SHIELD FRUIT"):TEXT("HEALTH FRUIT"),
                 X+164,V+30,25,Accent,Tall);
             Text(Bottle?FString::Printf(TEXT("+%d HP after %.2f s"),Who.NectarGain,NightRules::HealSeconds):
                 FString::Printf(TEXT("+%d %s instantly"),FNightFruit::Gain,ForShield?TEXT("shield"):TEXT("HP")),
                 X+164,V+60,18,Paper);
-            Text(FString::Printf(TEXT("×%d"),FMath::Abs(Stack)),Edge-(Actions?207:Target?162:19),V+31,20,Paper,Bold,Right);
+            // The stack is homogeneous. Match Enter and quick-use by taking
+            // the first fruit, retaining its exact token for stale-click checks.
+            Text(FString::Printf(TEXT("×%d"),FMath::Abs(Stack)),Edge-(Actions?207:Target?162:19),V+43,20,Paper,Bold,Right);
             if(Actions)
             {
-                for(int J=0;J<(Bottle?1:-Stack);++J)
-                {
-                    const int Token=Bottle?0:Who.FruitToken(Family,J);
-                    const double Top=V+(Stack==-2?7+J*40:27);
-                    const FString Use=Bottle?FString(TEXT("Drink")):Stack==-2?
-                        FString::Printf(TEXT("Eat %d"),J+1):FString(TEXT("Eat"));
-                    Action(Bottle?NightKeys::UseRow:NightKeys::EatFruit,Bottle?I:Token,Use,
-                        Edge-191,Top,84,Accent,(ForShield?Who.Shield:Who.Health)<100);
-                    Action(NightKeys::DropSupply,Bottle?-I-1:Token,TEXT("Drop"),Edge-98,Top,81,Sun);
-                }
+                const int Token=Bottle?0:Who.FruitToken(Family,0);
+                Action(Bottle?NightKeys::UseRow:NightKeys::EatFruit,Bottle?I:Token,Bottle?TEXT("Drink"):TEXT("Eat"),
+                    Edge-191,V+27,84,Accent,(ForShield?Who.Shield:Who.Health)<100);
+                Action(NightKeys::DropSupply,Bottle?-I-1:Token,TEXT("Drop"),Edge-98,V+27,81,Sun);
             }
         }
         else Text(TEXT("Empty slot"),X+164,V+44,21,Soft);
@@ -288,8 +373,12 @@ void FUI::Inventory(const ANightFighter& Who)
             if(Before)Box(X+24,SummaryY+116,(W-48)*Before/100.,9,Tint(Night,.58),3);
         }
         else for(int J=0;J<Who.StackSize(Family);++J)
-            Text(FString::Printf(TEXT("%d   %s"),J+1,FNightFruit::FromToken(Who.FruitToken(Family,J)).Name()),
-                X+24+J*285,SummaryY+122,18,Soft,Bold,Left,275);
+        {
+            const auto Fruit=FNightFruit::FromToken(Who.FruitToken(Family,J));
+            const double From=X+22+J*285;
+            Pic(FruitPortrait(H,Fruit),From,SummaryY+104,32,32);
+            Text(Fruit.Name(),From+40,SummaryY+120,17,Paper,Bold,Left,239);
+        }
     }
     const double ButtonX=X+(Special?210:22),ButtonY=Special?40:SummaryY+156;
     if(!Dragging)Tap(TEXT("details"),ButtonX,ButtonY,206,39);

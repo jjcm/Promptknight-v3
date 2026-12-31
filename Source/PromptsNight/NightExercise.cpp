@@ -219,6 +219,7 @@ bool ANightIsland::CheckGuestReturn()
 bool NightTestSession(ANightPilot& Pilot,const FString& Name,float Dt);
 #include "ReefGeometry.h"
 #include "Components/BoxComponent.h"
+#include "ProceduralMeshComponent.h"
 #include "NightHunt.inl"
 
 void ANightPilot::Exercise(float Dt)
@@ -1810,6 +1811,13 @@ void ANightPilot::Exercise(float Dt)
     }
     if(Skipper && Match->OnIsland() && F && TestStep<110)
     {
+        static const bool BossRound=FParse::Param(FCommandLine::Get(),TEXT("NightBossRound")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("NightSandbox"));
+        if(BossRound && Book->Temporary && GetNetMode()==NM_Standalone && Match->Phase==ENightPhase::Battle)
+        {
+            if(auto* GM=GetWorld()->GetAuthGameMode<ANightMode>();GM && !GM->Fighters.IsEmpty())
+                HuntStep(*this,*GM->Fighters[0],*GM,0,Dt,Capture,true);
+        }
         if(F->Alive())SailTrial(Dt);
         const float T=Match->Elapsed();
         if(TestStep==3 && T>1.7f){Capture(TEXT("Sky"));TestStep++;}
@@ -1919,7 +1927,7 @@ void ANightPilot::Exercise(float Dt)
             return;
         }
         int HuntId=0;
-        if(FParse::Value(FCommandLine::Get(),TEXT("NightBoss="),HuntId) && HuntId>=1 && HuntId<=7 &&
+        if(FParse::Value(FCommandLine::Get(),TEXT("NightBoss="),HuntId) && HuntId>=0 && HuntId<=7 &&
             FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
         {
             HuntStep(*this,*F,*GetWorld()->GetAuthGameMode<ANightMode>(),HuntId,Dt,Capture);
@@ -2152,6 +2160,7 @@ void ANightPilot::Exercise(float Dt)
                     ServerAction(NightKeys::DropSupply,163);
                     if(F->FruitBag.Num()!=2 || !Click(NightKeys::DropSupply,180) || F->FruitBag.Num()!=1)
                         return Fail(TEXT("drop fruit"));
+                    Capture(TEXT("SingleFruit"));
                 }
                 if(Frame==38)
                 {

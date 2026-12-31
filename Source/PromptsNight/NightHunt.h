@@ -4,7 +4,12 @@
 class ANightFighter;
 struct FNightHunt
 {
-    TSharedPtr<FNightHunt> OtherPost;
+    TArray<TSharedPtr<FNightHunt>> Sites;
+    TSharedPtr<FNightHunt> Focus,Carrier;
+    TWeakObjectPtr<class UProceduralMeshComponent> Exhaust;
+    int Kind=0;
+    bool Activated=false;
+    float Flight=-1;
     bool Stealth() const {return Id==6 || Id==7;}
     TWeakObjectPtr<ANightFighter> Boss,Partner,Seeker;
     bool Squad=false,Audit=false;

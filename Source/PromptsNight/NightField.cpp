@@ -508,11 +508,12 @@ void FUI::Compass(ANightFighter* Who)
         Pixel=(Pixel-Base)/S;
         return true;
     };
-    if(Who->Hunt)
+    if(Who->Hunt && Who->Hunt->Focus)
     {
-        const auto& Hunt=*Who->Hunt;
+        const auto& Hunt=*Who->Hunt->Focus;
         const auto* B=Hunt.Boss.Get();
-        if(B && B->Alive())
+        const bool Nearby=B && FVector::Dist2D(Who->GetActorLocation(),Hunt.Home)<6500;
+        if(Nearby && B->Alive())
         {
             Cut(537,77,526,79,Tint(Night,.9),9,9);
             Text(Hunt.Name.ToUpper(),553,103,30,Sun,Tall);
@@ -521,7 +522,7 @@ void FUI::Compass(ANightFighter* Who)
             Rect(554,130,492.*B->Health/Hunt.Power,10,Sun);
             if(!Hunt.Action.IsEmpty())Text(Hunt.Action,800,177,20,Paper,Bold,Center,0,2);
         }
-        else if(Hunt.Claim<0)
+        else if(Nearby && Hunt.Claim<0)
         {
             Point Q;
             if(!Project(Hunt.Drop,Q))Q=Point(800,400);
@@ -532,14 +533,15 @@ void FUI::Compass(ANightFighter* Who)
             Text(FString::Printf(TEXT("E   Collect both    /    %.0f m"),FVector::Dist(Hunt.Drop,Who->GetActorLocation())*.01),Q.X,Q.Y-59,18,Paper,Bold,Center);
             Sign(Star,Q.X,Q.Y,32,Sun);
         }
-        else
+        else if(Who->Hunt->Carrier)
         {
+            const auto& HeldPost=*Who->Hunt->Carrier;
             Cut(540,78,520,82,Tint(Night,.93),9,9);
-            Text(Hunt.Charm.ToUpper()+TEXT("    /    ")+Hunt.Prize,800,104,27,Sun,Tall,Center);
-            Text(Hunt.Stealth()?FString(TEXT("Silent   /   Map shows one extra circle")):
-                FString::Printf(TEXT("Position broadcast in %.0f s"),Hunt.Reveal-Hunt.Age),800,138,19,Paper,Bold,Center);
-            if(Hunt.Id==1)Text(FString::Printf(TEXT("Still   %.0f / 15 s"),Hunt.Still),800,183,20,Sea,Bold,Center,0,2);
-            if(Hunt.Age<Hunt.Pulse)for(auto V:Hunt.Echoes){Point Q;if(Project(V,Q))Sign(Star,Q.X,Q.Y,32,Red);}
+            Text(HeldPost.Charm.ToUpper()+TEXT("    /    ")+HeldPost.Prize,800,104,27,Sun,Tall,Center);
+            Text(HeldPost.Stealth()?FString(TEXT("Silent   /   Map shows one extra circle")):
+                FString::Printf(TEXT("Position broadcast in %.0f s"),HeldPost.Reveal-Who->Hunt->Age),800,138,19,Paper,Bold,Center);
+            if(HeldPost.Id==1)Text(FString::Printf(TEXT("Still   %.0f / 15 s"),HeldPost.Still),800,183,20,Sea,Bold,Center,0,2);
+            if(Who->Hunt->Age<HeldPost.Pulse)for(auto V:HeldPost.Echoes){Point Q;if(Project(V,Q))Sign(Star,Q.X,Q.Y,32,Red);}
         }
     }
     auto Bearing=[&](Point Location,const FString& Id)
