@@ -1,6 +1,8 @@
 # Healing capacity and positional quick use
 
-**Trial one Nectar bottle per slot and two mixed fruit per slot.** This keeps one slot worth up to 55 health in bottles or 50 points in fruit. With three guns and the other two slots split between those families, the change reduced simulated recovery by 18% at 12 chests while preserving one-second fruit recovery. A second bottle would cost another slot. Leave the three-bottle and three-fruit inventory ceilings intact. This study changes no game rules.
+**Follow-up** — The [split-stack trial](Recovery.md) now uses two bottles per slot and separate pairs of health and shield fruit. The mixed-stack results below are the original baseline. In the CSV, split-2b-1f means two bottles per stack and room for one fruit effect. Split-2b-2f allows both effects in separate slots.
+
+**Original proposal** — Trial one Nectar bottle per slot and two mixed fruit per slot. This keeps one slot worth up to 55 health in bottles or 50 points in fruit. With three guns and the other two slots split between those families, the change reduced simulated recovery by 18% at 12 chests while preserving one-second fruit recovery. A second bottle would cost another slot. Leave the three-bottle and three-fruit inventory ceilings intact. This study changes no game rules.
 
 ## What fits in one slot?
 

@@ -21,6 +21,21 @@ function pack(bottles,fruit,[nectarCap,greenCap,blueCap]){
     return [Math.min(bottles,nectarCap),green,blue];
 }
 
+// Reserve one bottle stack, then take fruit in encounter order. A second
+// effect needs a second fruit slot. Keep the live three-fruit hard cap.
+function separate(bottles,fruit,cap,fruitSlots){
+    const count=[Math.min(cap,bottles),0,0];
+    for(const blue of fruit){
+        const i=blue?2:1;
+        if(count[1]+count[2]>=3)break;
+        if(count[i]<2 && (fruitSlots===2 || !count[3-i]))count[i]++;
+    }
+    return count;
+}
+assert.deepEqual(separate(3,[false,true,false],2,1),[2,2,0]);
+assert.deepEqual(separate(3,[true,false,true],1,1),[1,0,2]);
+assert.deepEqual(separate(3,[true,false,true,false],2,2),[2,1,2]);
+
 // Greedy presses in slot order. Check the intended meter before looking at
 // positions. No knowledge of future fights or time to rearrange mid-break.
 function recover([n,g,b],windows,fruitFirst,fallback){
@@ -65,6 +80,8 @@ assert.deepEqual(recover([0,0,1],[[1,25,100]],true,false),[0,0,0]);
 assert.deepEqual(recover([0,0,1],[[1,25,100]],true,true),[0,25,0]);
 
 const caps=[[2,2,2],[1,2,2],[1,3,2],[1,2,3],[1,3,3],[2,3,2],[2,2,3],[2,3,3]];
+for(const bottleCap of [1,2])
+    for(const fruitSlots of [1,2])caps.push([bottleCap,2,2,fruitSlots]);
 const average=(sum,count)=> (sum/count).toFixed(2);
 console.log('chests,caps,first,shieldRule,meanSlots,stock,hp,shield,total,pairedDelta,paired95HalfWidth,blockedBreakPct,oneSecondFirstBreak');
 for(const chests of [6,12,24]){
@@ -87,9 +104,9 @@ for(const chests of [6,12,24]){
         const controls=[];
         for(const row of rows){
             const {limits,fruitFirst,fallback}=row;
-            const bag=pack(bottles,fruit,limits);
+            const bag=limits[3]?separate(bottles,fruit,limits[0],limits[3]):pack(bottles,fruit,limits);
             const [n,g,b]=bag;
-            row.slots+=Number(n>0)+Number(g+b>0);
+            row.slots+=Number(n>0)+(limits[3]?Number(g>0)+Number(b>0):Number(g+b>0));
             row.stock+=55*n+25*(g+b);
             const [hp,sp,blocked]=recover(bag,windows,fruitFirst,fallback);
             row.hp+=hp;
@@ -109,7 +126,7 @@ for(const chests of [6,12,24]){
     }
     for(const r of rows){
         const width=1.96*Math.sqrt(Math.max(0,r.sq-r.delta*r.delta/trials)/(trials*(trials-1)));
-        console.log([chests,r.limits.join('/'),r.fruitFirst?'fruit':'nectar',r.fallback?'fallback':'fullHP',
+        console.log([chests,r.limits[3]?'split-'+r.limits[0]+'b-'+r.limits[3]+'f':r.limits.join('/'),r.fruitFirst?'fruit':'nectar',r.fallback?'fallback':'fullHP',
             ...[r.slots,r.stock,r.hp,r.sp,r.hp+r.sp,r.delta].map(x=>average(x,trials)),
             width.toFixed(2),average(100*r.blocked,3*trials),average(r.fast,shortCount)].join(','));
     }
