@@ -117,7 +117,7 @@ func (s *server) adminStudio(w http.ResponseWriter, r *http.Request) {
 		problem(w, 404, "No such request.")
 		return
 	}
-	var name, title, prompt, lane, state, label, owned, raw, phase, art, clip string
+	var name, title, prompt, lane, state, label, owned, raw, phase, art, clip, grade, animations string
 	var created, queued, started, finished, touched int64
 	var progress float64
 	var remaining, attempts int
@@ -125,10 +125,10 @@ func (s *server) adminStudio(w http.ResponseWriter, r *http.Request) {
 	e := s.db.QueryRowContext(r.Context(), `SELECT u.username,k.title,k.prompt,k.lane,k.state,k.label,k.ownership,
         k.created,k.queued,k.began,k.finished,k.touched,k.progress,k.remaining,k.attempts,length(k.portrait)=64,
         coalesce(d.report,'{}'),coalesce(p.step,d.step,''),coalesce(p.art,d.art,''),
-        coalesce(length(p.thumb),length(d.thumb),0)>0, coalesce(length(d.reel),0)>0,coalesce(d.clip,'')
-        FROM admin_skins k JOIN users u ON u.id=k.uid LEFT JOIN studio_reports d ON d.skin=k.id
-        LEFT JOIN previews p ON p.skin=k.id WHERE k.seq=?`, seq).Scan(&name, &title, &prompt, &lane, &state, &label, &owned,
-		&created, &queued, &started, &finished, &touched, &progress, &remaining, &attempts, &portrait, &raw, &phase, &art, &thumb, &reel, &clip)
+        coalesce(length(p.thumb),length(d.thumb),0)>0, coalesce(length(d.reel),0)>0,coalesce(d.clip,''),coalesce(g.grade,''),coalesce(g.animations,'')
+        FROM admin_skins k LEFT JOIN skin_grades g ON g.skin=k.id JOIN users u ON u.id=k.uid LEFT JOIN studio_reports d ON d.skin=k.id
+        LEFT JOIN previews p ON p.skin=k.id WHERE k.ownership!='discarded' AND k.seq=?`, seq).Scan(&name, &title, &prompt, &lane, &state, &label, &owned,
+		&created, &queued, &started, &finished, &touched, &progress, &remaining, &attempts, &portrait, &raw, &phase, &art, &thumb, &reel, &clip, &grade, &animations)
 	if e != nil {
 		problem(w, 404, "No such request.")
 		return
@@ -154,6 +154,7 @@ func (s *server) adminStudio(w http.ResponseWriter, r *http.Request) {
 	}
 	if state == "ready" {
 		data["ownership"] = owned
+		showGrade(data, grade, animations)
 		if portrait {
 			data["image"] = "/v1/admin/portrait/" + id
 		}

@@ -284,8 +284,8 @@ func (s *server) forecast(uid string) obj {
 	return obj{"free": s.estimate("free", 0), "rapid": s.estimate("rapid", 0), "canPay": s.onSale(uid), "price": s.cfg.Price, "test": s.testMode(), "offer": s.offer()}
 }
 func (s *server) gallery(w http.ResponseWriter, r *http.Request, p player) {
-	rows, e := s.db.Query(`SELECT seq,id,prompt,rig,lane,state,label,progress,title,bundle,portrait,created,ownership,reference IS NOT NULL
- FROM skins WHERE uid=? AND state!='canceled' ORDER BY seq DESC LIMIT 80`, p.ID)
+	rows, e := s.db.Query(`SELECT seq,id,prompt,rig,lane,state,label,progress,title,bundle,portrait,created,ownership,reference IS NOT NULL,coalesce(g.grade,''),coalesce(g.animations,'')
+ FROM skins s LEFT JOIN skin_grades g ON g.skin=s.id WHERE uid=? AND state!='canceled' AND ownership!='discarded' ORDER BY seq DESC LIMIT 80`, p.ID)
 	if e != nil {
 		internal(w, e)
 		return
@@ -294,14 +294,17 @@ func (s *server) gallery(w http.ResponseWriter, r *http.Request, p player) {
 	var active int64
 	var job obj
 	for rows.Next() {
-		var key, prompt, rig, lane, state, label, title, bundle, portrait, owned string
+		var key, prompt, rig, lane, state, label, title, bundle, portrait, owned, grade, animations string
 		var seq, created int64
 		var progress float64
 		var hasRef bool
-		if e = rows.Scan(&seq, &key, &prompt, &rig, &lane, &state, &label, &progress, &title, &bundle, &portrait, &created, &owned, &hasRef); e != nil {
+		if e = rows.Scan(&seq, &key, &prompt, &rig, &lane, &state, &label, &progress, &title, &bundle, &portrait, &created, &owned, &hasRef, &grade, &animations); e != nil {
 			break
 		}
 		v := obj{"id": key, "prompt": prompt, "rig": rig, "lane": lane, "state": state, "message": label, "progress": progress, "title": title, "digest": bundle, "portrait": portrait, "created": created, "ownership": owned, "hasReference": hasRef}
+		if state == "ready" {
+			showGrade(v, grade, animations)
+		}
 		if state == "checkout" && label == awaitingPayment {
 			v["processing"] = true
 		}

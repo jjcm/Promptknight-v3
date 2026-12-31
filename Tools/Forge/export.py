@@ -13,7 +13,7 @@ def load_clip(a,folder,key):
     poses=[review.get(a,data,i) for i in range(frames)]
     return Motion(a,d.pop('name'),poses,d.pop('length'),d.pop('loop'),d,d.pop('stride'),d.pop('weapon'))
 
-def convert(role,folder,out,debug=False,glb=False,cache=False,keys=None):
+def convert(role,folder,out,debug=False,glb=False,cache=False,keys=None,*,private=False):
     cfg=json.loads((Path('assets')/role/'creature.json').read_text())
     a=pose.Actor(cfg['bind'])
     base=Path('runs')/role/folder
@@ -35,7 +35,7 @@ def convert(role,folder,out,debug=False,glb=False,cache=False,keys=None):
     performance=None
     if not debug and (Path('runs')/role/'hammer.json').is_file():
         import hammer_review
-        swing,performance=hammer_review.selected(role)
+        swing,performance=hammer_review.selected(role,private=private)
         capture['mallet']=performance
     travel=b''
     extra=None
@@ -59,7 +59,7 @@ def convert(role,folder,out,debug=False,glb=False,cache=False,keys=None):
         review_record=json.loads((Path('runs')/role/'hammer.json').read_bytes())
         review_record['selected']=performance
         (out/(role+'.mallet.json')).write_text(json.dumps(review_record,indent=2,allow_nan=False)+'\n')
-        hammer_review.packed(role,out)
+        hammer_review.packed(role,out,private=private)
     sources={key:dict(take=c.meta['source'],digest=c.meta['film'],frames=len(c.poses),length=round(c.duration,4),stride=round(c.stride,3))
              for key,c in movie.items()}
     path=out/(role+'.pns')
@@ -74,9 +74,10 @@ if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('roles',nargs='+')
     p.add_argument('--debug',action='store_true')
+    p.add_argument('--private-trial',action='store_true')
     p.add_argument('--glb',action='store_true')
     p.add_argument('--cache',action='store_true')
     p.add_argument('--folder',default='cut')
     p.add_argument('--out',type=Path,default=Path('Export'))
     args=p.parse_args()
-    for key in args.roles:convert(key,args.folder,args.out,args.debug,args.glb,args.cache)
+    for key in args.roles:convert(key,args.folder,args.out,args.debug,args.glb,args.cache,private=args.private_trial)

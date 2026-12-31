@@ -372,6 +372,22 @@ The production worker checks the complete action set before making a trial avail
 
 We keep the latest three successful jobs and the latest three failed jobs separately across the free and rapid lanes. Active work does not consume those slots. Raw uploaded references have a separate, shorter lifetime. We keep bounded failure codes such as the grip, strike, affected region, frame and signed clearance when available. That lets us track recurring problems after the raw files expire. See [operator checks](SkinQA.md) and [queue retention](Online.md).
 
+### One imperfect swing should not throw away a whole character
+
+We count problems by the animation a player will see. Five failed takes of the same hammer swing count as **one** affected action. A pistol that floats away from the palm during aim, carry and fire affects **three** actions. If a later take fixes the only problem, the character gets a normal grade.
+
+We apply the [strict measurements](../Tools/Forge/production_quality.py) first. After local repairs and the repair agent have both run out of options, the worker can make one more pass over the same recordings. It cannot buy another video on this pass. We keep the strict result alongside the final grade so we can tell a successful repair from a playable exception.
+
+| Final result | What the player gets |
+| --- | --- |
+| All required mappings pass | A normal trial. Win to keep it. A loss sends it to the Blender. |
+| One or two actions have bounded faults | An imperfect trial. Win to keep it permanently. A loss deletes the unwon skin. |
+| Three or more faulty actions, missing evidence or a broken rig | No playable package. |
+
+For a test we shortened the measured travel of the hammer in both camera views of a synthetic eight-armed character. A 17.2 cm descent fell short of the normal strike threshold. There was enough evidence for a short strike. The worker checked the grip, collisions, timing and the bytes of the final animation, then exported all 51 tracks with no substitute clips. Only the swing carried an exception. A stationary tool or a missing hand still fails. Measuring how often real players encounter this issue requires a separate sample of live jobs.
+
+See [the swing checks](../Tools/Forge/hammer_review.py), [the retry decision](../Tools/Forge/repair_loop.py) and [the win and loss tests](../Server/grades_test.go).
+
 ## 6. Know when a retry is worth it
 
 A tool can fail for two different reasons that look identical in a progress bar. When two or more checks consistently report a collision, the worker asks for a wider swing. When they consistently report missed impact, arc or travel, it requests a new strike path. Both corrections use the existing allowance for replacement recordings. If those measurements disagree, the worker passes the evidence on for review.

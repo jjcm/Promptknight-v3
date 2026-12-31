@@ -41,3 +41,22 @@ for (const [extension,mime] of [['zip','application/zip'],['tar.gz','application
     assert.equal((await call('GATEWAY','GET',object,'bytes=12-')).status,416);
   });
 }
+
+test('only the gateway can retire exact generated media, never builds', async()=>{
+  const deleted=[];
+  const env={GATEWAY:secret(),PUBLISH:secret(),ASSETS:{async delete(key){deleted.push(key)}}};
+  const drop=async (key,role='GATEWAY')=>origin.fetch(new Request('https://assets.invalid/'+key,
+    {method:'DELETE',headers:{Authorization:'Bearer '+(env[role]||'')}}),env);
+  const skin='skin/'+secret()+'.pns',photo='portrait/'+secret()+'.png';
+  for(const key of [skin,photo]){
+    for (const role of ['PUBLISH','none'])assert.equal((await drop(key,role)).status,404);
+    for (const suffix of ['?op=abort','.tmp','/','?id=123'])assert.notEqual((await drop(key+suffix)).status,204);
+  }
+  for(const ext of ['zip','pkd','tar.gz']){
+    const key='release/'+secret()+'.'+ext;
+    for (const role of ['PUBLISH','GATEWAY'])assert.notEqual((await drop(key,role)).status,204);
+  }
+  assert.deepEqual(deleted,[]);
+  for(const key of [skin,photo,skin])assert.equal((await drop(key)).status,204);
+  assert.deepEqual(deleted,[skin,photo,skin]);
+});

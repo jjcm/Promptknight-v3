@@ -195,6 +195,8 @@ func failureLabel(lane, step string) string {
 func (s *server) heartbeat(w http.ResponseWriter, r *http.Request, lane string) {
 	var q struct {
 		ID, Lease, State, Title, Message, Step string
+		Grade                                  string
+		AffectedAnimations                     []string
 		Progress                               float64
 		Seconds                                int
 		Studio                                 *studioReport
@@ -204,6 +206,10 @@ func (s *server) heartbeat(w http.ResponseWriter, r *http.Request, lane string) 
 	}
 	if !validID(q.Lease, 64) || q.Seconds < 0 || q.Seconds > 86400 || math.IsNaN(q.Progress) || q.Progress < 0 || q.Progress > 1 {
 		bad(w, "Invalid progress.")
+		return
+	}
+	if !validGrade(q.Grade, q.AffectedAnimations) || (q.State != "ready" && (q.Grade != "" || len(q.AffectedAnimations) != 0)) {
+		bad(w, "Invalid skin grade.")
 		return
 	}
 	now := s.sec()
@@ -237,8 +243,7 @@ func (s *server) heartbeat(w http.ResponseWriter, r *http.Request, lane string) 
 			bad(w, "Invalid skin title.")
 			return
 		}
-		result, e = s.db.Exec(`UPDATE skins SET state='ready',title=?,progress=1,reference=NULL,label='Ready to play',finished=?
-   WHERE id=? AND lane=? AND lease=? AND state='working' AND expires>? AND length(bundle)=64 AND length(portrait)=64`, title, now, q.ID, lane, secret, now)
+		result, e = s.completeSkin(q.ID, lane, secret, title, q.Grade, q.AffectedAnimations, now)
 	case "failed":
 		reason := failureLabel(lane, q.Step)
 		result, e = s.db.Exec(`UPDATE skins SET state='failed',label=?,reference=NULL,finished=?
@@ -353,6 +358,9 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, lane string) {
 		}
 	}
 	sha := digest(raw)
+	// Do not retire a shared portrait between its PUT and the reference write.
+	s.media.Lock()
+	defer s.media.Unlock()
 	resp, e := s.store(r.Context(), "PUT", kind+"/"+sha+suffix, raw, "")
 	if e != nil {
 		problem(w, 502, "Storage unavailable.")

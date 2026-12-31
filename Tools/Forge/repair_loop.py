@@ -317,6 +317,46 @@ def configure(job,book,env):
     return action
 
 
+def can_review(job,book):
+    """A private trial is a final grading pass, never an alternative to a repair."""
+    if (book['phase']!='exhausted' or not book['calls'] or
+            book['calls'][-1].get('actor')!='astra' or
+            book['calls'][-1].get('operation')!='cannot_repair' or
+            Path('declined.json').exists() or not Path('choices.json').is_file() or
+            not Path('tracking.json').is_file() or not Path('session.list').is_file() or
+            not (job.runfolder/'hammer.json').is_file()):
+        return False
+    item=book['reports'][-1]
+    if item['category']=='motion':
+        import production_quality as quality
+        report=optional(Path('Export')/(job.key+'.quality.json'))
+        return bool(report.get('blockers') and quality.grade(report,exhausted=True)
+                    and Path('motion-complete.json').is_file())
+    return item['category'] in ('swing','swing_arc')
+
+
+def last_review(job,book,env):
+    # The ready snapshot is durable before the journal transitions. A restart
+    # in that window must not fail the skin, spend tokens or run a second grade.
+    if optional(job.state).get('stage')!='ready':
+        if not can_review(job,book):return terminal(job,book)
+        configure(job,book,env)
+        job.intervention=''
+        job.grade_review=True
+        job.update('repair','Checking whether the remaining motion is playable',intervention=public(book))
+        try:
+            job.run()
+        except (InterruptedError,KeyboardInterrupt):raise
+        except Exception:
+            traceback.print_exc()
+            if optional(job.state).get('stage')!='ready':
+                return terminal(job,book)
+        if optional(job.state).get('stage')!='ready':raise Pending()
+    book.update(phase='recovered',completed=int(time.time()))
+    store(book)
+    return 0
+
+
 def terminal(job,book):
     if (not book['calls'] or book['calls'][-1].get('actor')!='astra' or
         book['calls'][-1].get('operation')!='cannot_repair'):raise Pending()
@@ -335,7 +375,7 @@ def run(factory,*,problem,env,agent=model.decide):
     while True:
         try:
             if book['phase']=='assess':decide(job,book,agent)
-            if book['phase']=='exhausted':return terminal(job,book)
+            if book['phase']=='exhausted':return last_review(job,book,env)
             if book['phase']=='recovered':
                 # The authoritative ready file is written first.
                 if optional(job.state).get('stage')!='ready':raise Pending()

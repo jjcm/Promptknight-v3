@@ -134,6 +134,49 @@ MOTION=('fk_error_cm','compressed_edge_p01','stretched_edge_p99','joint_step_deg
 WEAPON_EDITS=('fire_pistol','fire_smg','fire_rifle','fire_shotgun','fire_sniper','swap')
 
 
+# Keep the ordinary, strict acceptance thresholds above. After local and
+# remote repairs are spent, a complete library with at most two localized
+# animation faults is still playable as a private trial. Missing evidence,
+# broken geometry, FK, face and unknown faults have no exception.
+# A finite outer bound distinguishes a visible hitch from a flipped limb,
+# or a misplaced hand from a detached weapon. Units match assess().
+PLAYABLE_LIMITS={
+    'joint_step_deg':(0.,90.),'joint_speed_deg_s':(0.,5400.),'loop_join_deg':(0.,70.),
+    'lowest_cm':(-12.,None),'foot_slide_cm':(0.,10.),'foot_step_cm':(0.,6.),
+    'foot_gap_cm':(0.,10.),'gun_face_cm':(-9.,None),'gun_floor_cm':(-10.,None),
+    'gun_accel_cm_per_60hz_step2':(0.,24.),'rear_grip_cm':(0.,8.),'front_grip_cm':(0.,12.),
+    'skin_clearance_cm':(-10.,None),'gaze_offset_deg':(0.,85.),
+    'palm_gap_cm':(0.,9.),'palm_depth_cm':(-9.,None)}
+
+
+def affected(blockers,*,hammer=False):
+    """Return distinct exported tracks, or None for an unplayable review."""
+    if not isinstance(blockers,list) or type(hammer) is not bool:return None
+    names={'swing'} if hammer else set()
+    for issue in blockers:
+        if not isinstance(issue,dict):return None
+        track,metric,value=map(issue.get,('track','metric','value'))
+        if (not isinstance(track,str) or track not in TRACKS or
+            not isinstance(metric,str) or metric not in PLAYABLE_LIMITS or
+            type(value) not in (float,int) or not math.isfinite(value)):return None
+        lo,hi=PLAYABLE_LIMITS[metric]
+        if value<lo or (hi is not None and value>hi):return None
+        names.add(track)
+        if len(names)>2:return None
+    return sorted(names)
+
+
+def grade(report,*,exhausted=False,hammer=False):
+    # Do not erase the strict result or any of its evidence on a concession.
+    # Warnings are artist diagnostics, not failed mappings.
+    if (report.get('tracks')!=len(TRACKS) or report.get('frames',0)<12*len(TRACKS)
+            or report.get('passed') is not (not report.get('blockers'))):
+        return None
+    names=affected(report.get('blockers'),hammer=hammer)
+    if names is None or (names and exhausted is not True):return None
+    return dict(grade='imperfect' if names else 'normal',affected_animations=names)
+
+
 def record(job,report):
     """Retain selected adjustments and failure classes without user content."""
     if not hasattr(job,'summary'):return
@@ -164,9 +207,13 @@ def verify(job):
     except (OSError,ValueError,KeyError,IndexError,TypeError,AttributeError) as exc:
         write(target,dict(version=1,passed=False,error=str(exc)))
         raise ValueError('Missing or invalid skin review') from exc
+    decision=grade(report,exhausted=getattr(job,'grade_review',False),
+                   hammer=getattr(job,'imperfect_swing',False))
+    if decision:report.update(decision)
     write(target,report)
     record(job,report)
-    if not report['passed']:
+    if not decision:
+        if not report['blockers']:raise ValueError('Unapproved hammer or incomplete measurements')
         first=report['blockers'][0]
         raise ValueError(first['track']+' failed '+first['metric'])
     return report

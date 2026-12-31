@@ -49,8 +49,42 @@ def sampler(joints,weight,verts,bind):
     return sample
 
 
-def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=(),*,compact=False,support_roll=.45,windup=False,reach=0,solo=None):
-    tracks,meta,packet=bake.solve(role,take,save=save,cuffs=cuffs,compact=compact,support_roll=support_roll,windup=windup,reach=reach,solo=solo)
+def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=(),*,compact=False,support_roll=.45,windup=False,reach=0,solo=None,partial=False):
+    tracks,meta,packet=bake.solve(role,take,save=save,cuffs=cuffs,compact=compact,support_roll=support_roll,windup=windup,reach=reach,solo=solo,partial=partial)
+    original=_audit(tracks,meta,packet,count,conflicts)
+    if original.get('rig')=='radial':
+        import hammer_review
+        if hammer_review.obstruction(original)=='wraps':
+            repaired=_reseat(role,take,tracks,original,save)
+            if repaired is not None:meta=repaired
+    if save:
+        root=Path('runs')/role/'clips'/take
+        (root/'clearance.json').write_text(json.dumps(meta,indent=2)+'\n')
+    return meta
+
+
+def _reseat(role,take,tracks,original,save):
+    import hammer_curl,hammer_review
+    arms={r['arm'] for strike in original['strikes'] for r in strike.get('wraps',())
+          if not hammer_review.wrap_ok(r)}
+    if not arms:return None
+    seats=hammer_curl.propose(tracks,arms,sampler)
+    if not seats:return None
+    candidate,meta,packet=bake.solve(role,take,save=False,seats=seats,
+                                     partial=original.get('arc_source')=='partial')
+    if any(meta.get(k)!=original.get(k) for k in ('motion','film','take','role','arc_source')):return None
+    # The linear displacement estimate does not see the chain's change of
+    # approach. Repeat every existing check, then test encoded joints.
+    _audit(candidate,meta,packet,len(candidate[0][0].a.surface()['v']),None)
+    if not hammer_review.quality(meta):return None
+    meta['wrap_shift_cm']={str(i):v[3].tolist() for i,v in seats.items()}
+    meta['packed_wraps']=hammer_curl.packed_contacts(candidate[0][0].a,packet,sampler)
+    if not hammer_review.quality(meta):return None
+    if save:bake.save_packet(Path('runs')/role/'clips'/take,packet,meta)
+    return meta
+
+
+def _audit(tracks,meta,packet,count,conflicts):
     a=tracks[0][0].a
     m=a.surface()
     ids=np.unique(np.round(np.linspace(0,len(m['v'])-1,min(len(m['v']),count))).astype(int))
@@ -131,9 +165,6 @@ def measure(role,take='swing',count=24000,save=False,conflicts=None,cuffs=(),*,c
                 hammer_seat.finished(a,packet,{},windup=True,solo=meta['one_hand'])
             except hammer_seat.ClearanceError as error:
                 meta['quantized_failure']=error.check
-    if save:
-        root=Path('runs')/role/'clips'/take
-        (root/'clearance.json').write_text(json.dumps(meta,indent=2)+'\n')
     return meta
 
 

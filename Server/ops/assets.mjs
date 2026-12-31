@@ -40,6 +40,12 @@ export default {
       if(!object || !object.body) return reply(404);
       return new Response(object.body,{headers,status});
     }
+    // Only the authenticated game gateway may retire a generated skin or
+    // portrait. Releases and update patches have no delete operation.
+    if ((skin || photo) && method==='DELETE' && !url.search) {
+      await store.delete(key);
+      return reply(204);
+    }
     const op=url.searchParams.get('op');
     const size=Number(request.headers.get('content-length'));
     if(!build && method==='PUT' && size>0 && size<=(photo?2:44)*1024**2) {

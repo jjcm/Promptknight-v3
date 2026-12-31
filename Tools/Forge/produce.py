@@ -22,7 +22,7 @@ TRAINENV=dict(PYTHONPATH=str(process.CAP))
 from readers import FAMILIES,family
 ROOT=courier.ROOT
 FOLDER=Path.cwd()
-REVISION=122
+REVISION=123
 GENERATOR='TRELLIS.2'
 FACIAL_ACTIONS='idle win hit heal jump landing down turn glide crouch swap'.split()
 SURFACE=ROOT.parent/".surface/bin/python"
@@ -868,6 +868,46 @@ class Production:
             if not all(process.done(f) for f in files):raise Problem("An alternate take did not track successfully.")
         return len(files)
 
+    def review_recordings(self):
+        """Finish a stopped hammer review on the same actor and cameras only."""
+        import footage
+        # A motion-complete mismatch is a damaged checkpoint, never a license
+        # to mint a replacement from unknown poses.
+        if any(Path(p).exists() for p in ('motion-complete.json','surface-complete.json')):
+            raise ValueError('Incomplete motion receipt')
+        if self.kind=='crawler':
+            self.family=family(read(self.bind/'rig.json')['spec'])
+        record=read(Path('binding.json'))
+        reader=read(Path('tracking.json'))
+        if (record.get('verified') is not True or record['id']!=self.key or
+            record['mesh_sha256']!=sha(Path('Art/Local')/(self.key+'.glb')) or
+            record['bind_sha256']!=sha(self.bind/'surface.npz') or
+            reader['binding']!=sha(Path('binding.json')) or
+            not checkpoint.reader_ready(self,Path('Readers')/(self.family+'.pt'),GENERATOR)):
+            raise ValueError('Unverified motion review inputs')
+        slate=footage.unique([Path(v) for v in Path('session.list').read_text().splitlines() if v])
+        if set(slate)!={self.runfolder/'cues'/(n+'.json') for n in (*direct.ACTIONS,'swing',*stunts.TAKES)}:
+            raise ValueError('Cannot grade incomplete motion')
+        for cue in slate:
+            fit=read(self.runfolder/'clips'/cue.stem/'fit.json')
+            if (not process.done(cue) or not footage.delivered(cue) or fit['role']!=self.key
+                    or fit['take']!=cue.stem or fit['reader']!=reader['model']
+                    or fit['film']!=sha(self.runfolder/'films'/(cue.stem+'.mp4'))):
+                raise ValueError('Motion review source mismatch')
+        if not (self.runfolder/'decision.json').is_file():
+            raise ValueError('Missing camera decision')
+        self.commit_cameras()
+        self.update('track','Reviewing the recorded hammer swing',.9145,seconds=92)
+        run(PY,HERE/'hammer_review.py',self.key,'--private-trial')
+        result=read(self.runfolder/'hammer.json')
+        if not result.get('selected'):self.swing_failure(result)
+        self.note_swing(result)
+        run(PY,HERE/'stuntfit.py',self.key)
+        expressions=self.face()
+        if not all(map(footage.delivered,expressions)):raise ValueError('Missing face recordings')
+        self.align_face(expressions)
+        checkpoint.remember(self)
+
     def finish(self):
         import hammer_review
         self.update("finish","Checking surface deformation",.916)
@@ -881,8 +921,10 @@ class Production:
         # its original weights. Until it succeeds, stretching again from
         # anchors is safe because no derived clip has been overwritten.
         if saving:before=checkpoint.surface_signature(self)
+        private=getattr(self,'grade_review',False)
+        options=['--private-trial'] if private else []
         try:
-            run(PY,HERE/"hammer_review.py",self.key,"--final")
+            run(PY,HERE/"hammer_review.py",self.key,"--final",*options)
         finally:
             # Final weights can change which take has clean clearance.
             # Record that decision even if no take survives the last check.
@@ -890,8 +932,9 @@ class Production:
             if receipt.is_file():
                 review=read(receipt)
                 if review.get('final'):self.note_swing(review)
+        _,approved=hammer_review.selected(self.key,private=private)
+        self.imperfect_swing=bool(approved.get('imperfection'))
         if saving:
-            _,approved=hammer_review.selected(self.key)
             if resumed:
                 if not checkpoint.surface_ready(self):
                     raise ValueError("Lost the validated surface receipt")
@@ -910,11 +953,11 @@ class Production:
         if self.kind in production_quality.HANDS:audits.insert(1,'test_touch')
         production_clock.parallel('review',
             {name:partial(run,PY,HERE/(name+'.py'),self.key) for name in audits})
-        try:production_quality.verify(self)
+        try:report=production_quality.verify(self)
         except ValueError as exc:
             raise Problem("A movement missed the quality check.",code="motion") from exc
         self.update("export","Packing the character",.985)
-        run(PY,HERE/"export.py",self.key,"--glb")
+        run(PY,HERE/"export.py",self.key,"--glb",*options)
         folder=Path("Export")
         if self.kind in {'radial','biped'}:
             copy(self.runfolder/"cut_grips.json",folder/(self.key+".grips.json"))
@@ -929,7 +972,7 @@ class Production:
         manifest=read(folder/(self.key+".json"))
         result=folder/(self.key+".pns")
         portrait=Path("Portraits")/(self.key+".png")
-        performance=hammer_review.packed(self.key,folder)
+        performance=hammer_review.packed(self.key,folder,private=private)
         if (manifest.get('mallet')!=performance or
             read(folder/(self.key+'.sources.json')).get('mallet')!=performance):
             raise Problem('The exported hammer motion failed verification.')
@@ -946,7 +989,10 @@ class Production:
         for f in manifest["tracks"].values():
             film=self.runfolder/"films"/(f["take"]+".mp4")
             if sha(film)!=f["digest"]:raise Problem("Motion film receipt mismatch.")
-        self.update("ready",self.name+" is ready",1.,result=manifest["sha256"],portrait=sha(portrait))
+        if bool(performance.get('imperfection'))!=('swing' in report['affected_animations']):
+            raise Problem('Hammer grade changed during export.')
+        self.update("ready",self.name+" is ready",1.,result=manifest["sha256"],portrait=sha(portrait),
+                    grade=report['grade'],affected_animations=report['affected_animations'])
 
     def fit_before_cameras(self):
         import recovery
@@ -1026,6 +1072,10 @@ class Production:
                 return
             if Path('motion-reuse.json').exists():
                 raise ValueError("Retry does not match the preserved motion")
+            if getattr(self,'grade_review',False):
+                self.review_recordings()
+                self.final_stage(work)
+                return
             closeups=self.fit_before_cameras()
             self.yield_priority()
             if not Path("fitting.pnf").exists():

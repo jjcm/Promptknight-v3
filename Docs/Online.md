@@ -10,6 +10,16 @@ An operator can feature a finished Blender skin for one player via `featured_tri
 
 The local practice arena never reserves a trial. An offline guest has a separate draw saved in the local locker. Solo results still depend on the client reporting a legitimate finish, and party results depend on the match host.
 
+### Animation grades
+
+The studio, admin detail and locker expose `grade` and, when present, `affectedAnimations` on generated skins. A **normal** grade means every required mapping passed. Older completed jobs went through the strict checks and keep that designation. A single camera can inform several actions, so grade by distinct final animations, never by the number of cameras, strikes, warnings or repair attempts.
+
+An **imperfect** trial has one or two localized animation faults after repair. Only the assigned player can enter a match with it. A win keeps it permanently. A loss before that first win removes it from play, including rematches, previews, the lab and future assignments. It cannot enter the Blender. An ordinary lost trial still enters the Blender.
+
+The result transaction retains match and payment history and clears the delivery references. A background task removes each unshared asset from the private origin. It retries failed deletes across restarts. A shared portrait remains available to its other owners. The origin accepts deletion only from the game service for an exact generated skin or portrait key. The worker's separate three-success and three-failure source retention policy is unchanged.
+
+For deployment, update the private asset worker and game service first. Then install the matching poller and generator on both lanes. A job that is still rendering keeps its original generator. The poller checks the finished package against its grade report and requires the matching final repair decision for an exception.
+
 ### Skin history and previews
 
 The game opts into skin history with `GET /v1/locker?draw=1&history=1`. The response combines the player's own results for each design with aggregate counts. The service keeps prompts, image references, sketches and fitted previews private. A player can see their in-progress preview only while they own that job. A preview never enters the public asset cache.
@@ -174,6 +184,8 @@ A fresh, reviewed free retry can carry the first generated sketch into the new d
 To preserve a particular drawing and mesh, choose one of `--sculpt 0`, `--sculpt 1`, `--sculpt 2`, `--sculpt 3`, or `--open-pose` (candidate 8). Use the candidate ID from the original sealed receipt. The dry run checks eligibility. With `--apply`, the worker copies that candidate into a private staging directory, checks the hashes and recomputes the bind on CPU before admitting the job. An unverified fit stops the retry. It never falls back to a new draw or sculpt. The previous working set expires under the same three-success and three-failure limits.
 
 For a **motion** failure with preserved footage, use `--motion` instead of a sculpt selection. The dry run checks the type of failure, recording inventory and receipt identities. On `--apply`, the staging copy must validate the old request, binding, mesh, reader, surface, camera cues, videos, detections and fits. Only the worker revision and its receipt link change. An incomplete copy stops before admission. The worker starts with the verified observations and repeats the motion edit, contact and deformation checks, portrait and package export. It skips sketching, sculpting and filming. A partial render, planner verdict or old package cannot authorize publication.
+
+For a failed **hammer** check with a sound original bind, `--recordings` tests that actor's retained rehearsal again. It requires the original motion reader, camera cues, film and measurements. This path does not change the rig. If shoulder, elbow or palm placement caused the failure, use a verified sculpt and a fresh bind instead. Check the remaining weapon poses as well as the hammer.
 
 ## Rapid checkout
 

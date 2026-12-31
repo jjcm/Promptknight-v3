@@ -429,7 +429,8 @@ def bundle(folder,out,clips,keep_glb=False,cache=False,identifier=None,swing=b''
         import hammer_seat
         swing,seat=hammer_seat.finished(a,swing,clips,compact=bool((swing_record or {}).get('compact_grip')),
                                        windup='windup_pitch_rad' in (swing_record or {}),
-                                       solo=(swing_record or {}).get('one_hand'))
+                                       solo=(swing_record or {}).get('one_hand'),
+                                       imperfect=bool((swing_record or {}).get('imperfection')))
         if swing_record is not None:
             swing_record['grip']=seat
             swing_record['performance']=seat['performance']

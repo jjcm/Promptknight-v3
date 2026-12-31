@@ -56,7 +56,7 @@ func (s *server) describeSeats(id string, seats []seat, history bool) error {
 				}
 			}
 			if !stock[entry.Skin] {
-				if err := s.db.QueryRow("SELECT title,bundle,portrait FROM skins WHERE id=? AND state='ready'", entry.Skin).Scan(&info.title, &info.digest, &info.portrait); err != nil {
+				if err := s.db.QueryRow("SELECT title,bundle,portrait FROM skins WHERE id=? AND state='ready' AND ownership!='discarded'", entry.Skin).Scan(&info.title, &info.digest, &info.portrait); err != nil {
 					return err
 				}
 			}

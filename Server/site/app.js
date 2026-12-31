@@ -77,7 +77,7 @@ function home(){
  <div class="heroCopy">
  <h1>${wordmark}</h1>
  <h2>Win the match. Keep the skin.</h2>
- <p>Describe your character. Drop into battle.<br>Lose and it goes into the Blender.</p>
+ <p>Describe your character. Drop into battle.<br>One match decides who keeps it.</p>
  <div class="actions">
  <button class="btn lime primary" data-action="download">${icon('save')}Download game ${icon('arrow')}</button>
  <a href="/studio" class="btn glass primary">${icon('wand')}Create a skin ${icon('arrow')}</a>
@@ -99,7 +99,7 @@ function home(){
  <article><div class="shot"><video src="/assets/cricket.mp4" poster="/assets/cricket.jpg" muted playsinline loop controls preload="none" aria-label="Flicker Fiddle, a six-legged cricket, in the Unreal motion lab"></video></div>
  <div><span class="tag">${icon('wand')} From prompt to player</span><h2>Six legs. One <em>battle cry.</em></h2><p>Meet Flicker Fiddle, a cricket in a red neckerchief. Its back-mounted hammer pivots around its antennae, leaving all six feet free to sprint.</p><button class="textlink" data-action="cricket">Try the cricket prompt ${icon('arrow')}</button></div></article>
  <article><div class="shot"><img src="/assets/island.webp" loading="lazy" alt="In-game view of the island and combat HUD"></div>
- <div><span class="tag">${icon('globe')} Battle royale</span><h2>One island. <em>One winner.</em></h2><p>Play solo or bring up to three friends. Mark a landing spot, find a chest and outrun the storm. Get a random skin or try your own creation. Win to unlock it in the lobby. Lose and it returns to the Blender.</p><button class="textlink" data-action="download">Get the game ${icon('arrow')}</button></div></article>
+ <div><span class="tag">${icon('globe')} Battle royale</span><h2>One island. <em>One winner.</em></h2><p>Play solo or bring up to three friends. Mark a landing spot, find a chest and outrun the storm. Get a random skin or try your own creation. Win to unlock it in the lobby. Lose a trial and the Blender can deal that skin to another player. Trials with imperfect animations are deleted on a loss.</p><button class="textlink" data-action="download">Get the game ${icon('arrow')}</button></div></article>
  </section>`
 }
 function portraits(){
@@ -255,7 +255,7 @@ function creator(){
  </form>`
 }
 function terms(){
- const trial='Win a match to keep your trial skin. A loss sends it to the Blender.'
+ const trial='Win to keep your skin. Lose and it goes to the Blender, unless it has an imperfect animation. Those skins are deleted on a loss.'
  if(draft.lane!=='rapid')return trial
  const payment=userState.queue?.test?'Stripe test checkout. No real charge.':
    'One '+rapidPrice()+' USD payment, tax included. Stripe shows your local total at checkout. If generation fails, you get a full refund.'
@@ -305,6 +305,18 @@ function showcase(){
  <div class="portraits">${portraits()}</div>
  </div>`
 }
+function skinVerdict(j){
+ if(j.state!=='ready')return esc(j.message)
+ if(j.ownership==='blended')return 'Returned to the Blender'
+ if(j.ownership==='kept')return 'Unlocked in your locker'
+ return j.grade==='imperfect'?'Win to keep it. Lose and this skin is deleted.':'Assigned automatically for a trial. Win to keep it.'
+}
+function skinGrade(j){
+ if(j.state!=='ready'||!j.grade)return ''
+ if(j.grade==='normal')return '<small class="motionGrade">Normal</small>'
+ const names=(j.affectedAnimations||[]).map(x=>x==='swing'?'hammer swing':x.replaceAll('_',' '))
+ return `<small class="motionGrade imperfect">Imperfect · ${esc(names.join(', '))}</small>`
+}
 function archive(){
  if(!userState.user)return ''
  const jobs=userState.skins?.filter(s=>!busyStates.has(s.state))||[]
@@ -314,8 +326,9 @@ function archive(){
  ${j.state==='ready'?`<img loading="lazy" alt="${esc(j.title)}" src="/v1/skins/${j.id}/portrait">`:''}
  <small class="flag ${j.ownership}">${visibleStates[j.state==='ready'?j.ownership:j.state]}</small>
  <h3>${esc(j.title||'Skin request')}</h3>
+ ${skinGrade(j)}
  <p>${esc(j.prompt)}</p>
- <small>${j.state==='ready'?(j.ownership==='blended'?'Returned to the Blender':j.ownership==='kept'?'Unlocked in your locker':'Assigned automatically for a trial. Win to keep it.'):esc(j.message)}</small>
+ <small>${skinVerdict(j)}</small>
  <button class="textlink" data-action="reuse" data-key="${j.id}">Use prompt ${icon('arrow')}</button>
  </div>`).join('')}</div>`:`<p class="subtle">Your completed characters will appear here. Link the game to use them in a match.</p>`}
  </section>`

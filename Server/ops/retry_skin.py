@@ -211,6 +211,86 @@ MOTION_FILES=('spec.json','choices.json','binding.json','tracking.json','session
               'motion-complete.json','surface-complete.json','Readers','assets','Art','Binds','runs')
 
 
+RECORDING_FILES=tuple(f for f in MOTION_FILES if not f.endswith('-complete.json'))
+
+
+def recording_source(work,original,r):
+    require(original.get('failure') in ('swing','swing_arc') and original.get('generator')=='TRELLIS.2'
+            and not (work/r.CLEAN).exists(),'A preserved hammer failure is required')
+    require(not any(os.path.lexists(work/f) for f in ('motion-complete.json','surface-complete.json')),
+            'Use the completed motion procedure')
+    for name in RECORDING_FILES:
+        require((work/name).exists() and not (work/name).is_symlink(),'Incomplete recordings')
+    binding=r.read(work/'binding.json')
+    require(binding.get('verified') is True and binding.get('id')==work.name and
+            binding.get('generator')==original['generator'],'Invalid recorded binding')
+
+
+def recover_recordings(work,dest,forge,r,original):
+    """Replay a stopped hammer check without accepting an unreviewed motion slate.
+
+    The free worker will still run the live final review, expression alignment,
+    travel fit, surface checks and export. No motion completion receipt is issued.
+    """
+    recording_source(work,original,r)
+    for name in RECORDING_FILES+('Expressions','Concepts','fitting.pnf','Restoration'):
+        if name in RECORDING_FILES or os.path.lexists(work/name):copy_source(work,name,dest,r)
+    program="""from pathlib import Path
+import sys
+sys.path.insert(0,sys.argv[1])
+import produce as P,production_checkpoint as pc,footage,hammer_review as hammer
+job=P.Production(P.read(Path('request.json')))
+def offline(*a,**kw):raise RuntimeError('Need an existing shot')
+job.gpu=job.draw=job.sculpt=offline
+job.design()
+record=P.read(Path('binding.json'))
+reader=P.read(Path('tracking.json'))
+if (record['bind_sha256']!=P.sha(job.bind/'surface.npz') or
+        record['mesh_sha256']!=P.sha(Path('Art/Local')/(job.key+'.glb')) or
+        reader['binding']!=P.sha(Path('binding.json'))):
+    raise ValueError('Original bind or surface changed')
+if job.kind=='crawler':job.family=P.family(P.read(job.bind/'rig.json')['spec'])
+if not pc.reader_ready(job,Path('Readers')/(job.family+'.pt'),P.GENERATOR):
+    raise ValueError('Missing tracker')
+slate=footage.unique([Path(line) for line in Path('session.list').read_text().splitlines() if line])
+if set(slate)!={job.runfolder/'cues'/(n+'.json') for n in (*P.direct.ACTIONS,'swing',*P.stunts.TAKES)}:
+    raise ValueError('Unexpected body slate')
+other=[job.runfolder/'cues'/(n+'.json') for n in hammer.TAKES if n!='swing' and
+       (job.runfolder/'clips'/n/'fit.json').exists()]
+for cue in slate+other:
+    fit=P.read(job.runfolder/'clips'/cue.stem/'fit.json')
+    if (not P.process.done(cue) or not footage.delivered(cue) or fit['take']!=cue.stem
+            or fit['role']!=job.key or fit['reader']!=reader['model']
+            or fit['film']!=P.sha(job.runfolder/'films'/(cue.stem+'.mp4'))):
+        raise ValueError('Incomplete or changed source')
+signature=pc.signature(job)
+# Regenerate cue descriptions only in the private staging copy. If they have
+# changed, do not silently replace an existing recording or pay for a new one.
+faces=job.fit_before_cameras()
+if (set(job.body_cues())!=set(slate) or not all(map(footage.delivered,slate+faces)) or
+    signature!=pc.signature(job) or P.read(Path('binding.json'))!=record):
+    raise ValueError('Current camera or rig does not match recordings')
+approval=hammer.review(job.key)
+if not approval['count']:raise ValueError('New solver still needs a camera')
+pc.write(Path('recording-reuse.json'),dict(**signature,takes=len(slate),faces=len(faces),
+         previous=int(sys.argv[2]),alternates=len(other)))
+"""
+    env=dict(os.environ,CUDA_VISIBLE_DEVICES='-1',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1')
+    for name in ('NIGHT_RAPID','NIGHT_IMPORTED_PLATES','NIGHT_CAMERA_STATIONS','FAL_KEY'):env.pop(name,None)
+    with (dest/'work.log').open('ab') as log:
+        subprocess.run([sys.executable,'-IBu','-c',program,str(forge),str(original['revision'])],
+                       check=True,cwd=dest,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=log)
+    proof=r.read(dest/'recording-reuse.json')
+    count=proof['takes']+proof['faces']
+    require(proof['id']==work.name and proof['rig']==original['rig'] and
+            proof['previous']==original['revision'] and proof['revision']==revision(forge/'produce.py')
+            and 0<count<=256,'Recording preflight mismatch')
+    fields=('rig','attempt','repair','walking_legs','fit_checks','fit_diagnostics','surface_repair')
+    r.write(dest/'state.json',dict(stage='queue',message='Reviewing preserved recordings',fraction=.90,
+        revision=proof['revision'],generator=original['generator'],films=count,tracked=proof['takes'],planned=count,
+        **{f:original[f] for f in fields if f in original}))
+
+
 def motion_source(work,original,r):
     require(original.get('failure')=='motion' and original.get('generator')=='TRELLIS.2'
             and not (work/r.CLEAN).exists(),'A preserved motion failure is required')
@@ -282,6 +362,9 @@ def prepare(root,settings,data,r):
     motion=data.get('motion',False)
     require(type(motion) is bool and not (motion and rebinding),'Select motion or a sculpt')
     if motion:stamp['motion']=True
+    recordings=data.get('recordings',False)
+    require(type(recordings) is bool and not (recordings and (rebinding or motion)),'Select only one retry source')
+    if recordings:stamp['recordings']=True
     ready='.retry-prepared.json'
     apply=data['op']=='prepare'
     base=dict(revision=new)
@@ -299,7 +382,8 @@ def prepare(root,settings,data,r):
             stage.rename(work)
             r.sync(jobs)
         if (work/ready).exists() and not (work/r.RECEIPT).exists():
-            require(r.read(work/ready)==stamp and (work/'binding.json').exists()==(rebinding or motion)
+            require(r.read(work/ready)==stamp and (work/'binding.json').exists()==(rebinding or motion or recordings)
+                    and (work/'recording-reuse.json').exists()==recordings
                     and (work/'motion-reuse.json').exists()==motion,
                     'Prepared request changed')
             require((work/'distribution').read_text()==release,'Wrong prepared release')
@@ -318,6 +402,9 @@ def prepare(root,settings,data,r):
         if motion:
             motion_source(work,original,r)
             base['motion']=True
+        if recordings:
+            recording_source(work,original,r)
+            base['recordings']=True
         if not apply:return base
         require(not stage.exists(),'Staging area already occupied')
         with r.exclusive(work/'entry.lock'),r.exclusive(work/'run.lock'):
@@ -338,6 +425,8 @@ def prepare(root,settings,data,r):
                 previous.mkdir(parents=True)
                 if motion:
                     recover_motion(work,stage,forge,r,original)
+                elif recordings:
+                    recover_recordings(work,stage,forge,r,original)
                 elif rebinding:
                     recover_plate(work,stage,forge,r,sculpt=sculpt)
                 r.write(stage/ready,stamp)
@@ -381,6 +470,7 @@ def main():
     poses.add_argument('--open-pose',action='store_true',help='First verify and rebind preserved open-pose sculpt 8 on CPU')
     poses.add_argument('--sculpt',type=int,choices=range(4),help='Rebind a particular retained standard sculpt on CPU')
     poses.add_argument('--motion',action='store_true',help='Re-cut a retained motion failure without new cameras')
+    poses.add_argument('--recordings',action='store_true',help='Recheck a retained hammer failure on the original actor and films')
     args=parser.parse_args()
     host=operator('PK_DEPLOY_HOST')
     view=remote(host,'server',dict(op='inspect',seq=args.seq))
@@ -389,7 +479,8 @@ def main():
         return
     ticket=view['ticket']
     outcome=remote(target('free'),'worker',dict(op='prepare' if args.apply else 'inspect',
-                                                  ticket=ticket,plate=args.open_pose,sculpt=args.sculpt,motion=args.motion))
+                                                  ticket=ticket,plate=args.open_pose,sculpt=args.sculpt,motion=args.motion,
+                                                  recordings=args.recordings))
     print('Studio idle',view['idle'],'revision checks',outcome)
     if args.apply and outcome.get('prepared'):
         reply=remote(host,'server',dict(op='admit',ticket=ticket))

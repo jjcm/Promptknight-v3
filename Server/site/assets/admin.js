@@ -22,7 +22,7 @@ const workbook={
 }
 const statusName={match:'In match',game:'Game open',website:'On site',offline:'Offline',drop:'Dropping',battle:'In battle',
  results:'Results',forming:'Forming',connecting:'Connecting',live:'Live',working:'Creating',queued:'Waiting',checkout:'Checkout',ready:'Ready',connected:'Connected',
- original:'Original',study:'Art study',trial:'Trial',blended:'Blender',kept:'Kept',canceled:'Canceled',failed:'Failed',refunded:'Refunded',joining:'Joining',reconnecting:'Reconnecting'}
+ normal:'Normal',imperfect:'Imperfect',original:'Original',study:'Art study',trial:'Trial',blended:'Blender',kept:'Kept',canceled:'Canceled',failed:'Failed',refunded:'Refunded',joining:'Joining',reconnecting:'Reconnecting'}
 const badge=s=>`<span class="state" data-state="${html(s)}">${html(statusName[s]||s)}</span>`
 const picture=s=>s.image?`<img loading="lazy" alt="" src="${html(s.image)}">`:'<svg class="ico" aria-hidden="true"><use href="#skins"/></svg>'
 const blank=(title,desc)=>`<div class="blank"><h3>${html(title)}</h3><p>${html(desc)}</p></div>`
@@ -82,7 +82,7 @@ function failedSkins(data){
 function skins(data){
  if(!data.rows.length)return blank('No matching skins','Try a different creator, description or filter.')
  return `<div class="catalog">${data.rows.map((s,i)=>`<button type="button" class="creation" data-item="${i}">
-  <div class="art">${picture(s)}${badge(s.ownership||s.state)}</div>
+  <div class="art">${picture(s)}${badge(s.ownership||s.state)}${s.grade==='imperfect'?'<b class="gradeTag">Imperfect</b>':''}</div>
   <div class="caption"><h3>${html(s.title||s.description||'Image request')}</h3><span>${html(s.name)}</span></div>
  </button>`).join('')}</div>`
 }
@@ -244,6 +244,7 @@ function renderStudio(s){
   <div class="studioTitle">Skin studio <i aria-hidden="true">✦</i></div>
   <h2 id="detail-title">${html(heading)}</h2>
   <div class="studioBy">${badge(s.ownership||s.state)} <strong>${html(s.name)}</strong> · ${source}</div>
+  ${s.grade?`<div class="motionVerdict">${badge(s.grade)}${s.affectedAnimations?.length?' '+html(s.affectedAnimations.map(x=>x==='swing'?'Hammer swing':explain(x).replace(/^./,c=>c.toUpperCase())).join(' · ')):''}</div>`:''}
   ${studioInputs(s)}
   <div class="studioStage"><strong>${html(status)}</strong>${showProgress?`<b>${Math.min(99,Math.floor(s.progress*100))}%</b>`:''}</div>
   ${showProgress?`<progress value="${Math.max(0,Math.min(s.progress,1))}" max="1" aria-label="Skin progress"></progress>`:''}

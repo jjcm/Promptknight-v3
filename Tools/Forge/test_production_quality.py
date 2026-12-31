@@ -157,6 +157,57 @@ class Quality(unittest.TestCase):
             q.record(job,dict(blockers=[]))
             self.assertEqual(job.summary,dict(weapon_refits=[],motion_checks=[]))
 
+    def test_grade_counts_unique_published_actions_only(self):
+        source=fixture()
+        source['motion']['idle']['angular_step_degrees']['max']=32.
+        clean=q.assess(**source)
+        self.assertTrue(clean['warnings'])
+        self.assertEqual(q.grade(clean),dict(grade='normal',affected_animations=[]))
+        self.assertIsNone(q.grade(clean,hammer=True))
+        self.assertEqual(q.grade(clean,hammer=True,exhausted=True)['affected_animations'],['swing'])
+        source['motion']['aim_pistol']['rear_grip_error_cm']['max']=2.
+        source['grips']['aim_pistol']['primary']['min_distance_cm']['max']=2.4
+        report=q.assess(**source)
+        self.assertEqual(len(report['blockers']),2)
+        self.assertIsNone(q.grade(report))
+        self.assertEqual(q.grade(report,exhausted=True),dict(grade='imperfect',affected_animations=['aim_pistol']))
+        self.assertEqual(q.grade(report,hammer=True,exhausted=True)['affected_animations'],['aim_pistol','swing'])
+        source['motion']['left']['footing']['0']['integrated_slide_cm']=3.5
+        pair=q.assess(**source)
+        self.assertEqual(q.grade(pair,exhausted=True)['affected_animations'],['aim_pistol','left'])
+        self.assertIsNone(q.grade(pair,hammer=True,exhausted=True))
+        source['bounds']['idle']['low']=-6.
+        self.assertIsNone(q.grade(q.assess(**source),exhausted=True))
+
+    def test_no_concession_for_missing_evidence_geometry_or_severe_motion(self):
+        for metric,value in [('fk_error_cm',.002),('compressed_edge_p01',.20),
+                ('stretched_edge_p99',4.),('eye_coverage',.75),('not_a_gate',1),
+                ('joint_step_deg',159.),('palm_gap_cm',43.),('palm_gap_cm',float('nan'))]:
+            self.assertIsNone(q.affected([dict(track='carry_smg',metric=metric,value=value)]),metric)
+        for invalid in [None,[],{},dict(blockers=[],passed=False),dict(blockers=[],passed=True,tracks=51,frames=0)]:
+            if isinstance(invalid,dict):self.assertIsNone(q.grade(invalid,exhausted=True))
+        self.assertIsNone(q.affected([dict(track='swing_v3',metric='gun_floor_cm',value=-3.)]))
+
+    def test_private_verdict_retains_strict_blockers_in_receipt(self):
+        with tempfile.TemporaryDirectory() as folder,chdir(folder):
+            job=SimpleNamespace(key='study',kind='quadruped',bind=Path('bind'),runfolder=Path('runs'),summary={})
+            for path in (job.bind,job.runfolder,Path('Export')):path.mkdir()
+            data=fixture(job.kind,4)
+            data['bounds']['walk']['low']=-6.1
+            save(job.bind/'rig.json',dict(aux={}))
+            save(job.runfolder/'cut_audit.json',data['motion'])
+            save(Path('Export/study.bounds.json'),data['bounds'])
+            with self.assertRaises(ValueError):q.verify(job)
+            job.grade_review=True
+            job.imperfect_swing=True
+            report=q.verify(job)
+            self.assertEqual(report['affected_animations'],['swing','walk'])
+            self.assertFalse(report['passed'])
+            self.assertEqual(report['grade'],'imperfect')
+            self.assertEqual(read(Path('Export/study.quality.json'))['blockers'][0]['metric'],'lowest_cm')
+            job.grade_review=False
+            with self.assertRaises(ValueError):q.verify(job)
+
     def test_stale_success_is_replaced_on_failure(self):
         with tempfile.TemporaryDirectory() as folder,chdir(folder):
             job=SimpleNamespace(key='study',kind='quadruped',bind=Path('bind'),runfolder=Path('runs'))

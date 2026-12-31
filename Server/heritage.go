@@ -33,6 +33,7 @@ func (s *server) skinRecords(uid string) ([]record, error) {
             coalesce(min(CASE WHEN r.uid=?1 AND r.rank=1 THEN r.played END),0),
             coalesce(max(CASE WHEN r.uid=?1 THEN r.played END),0)
         FROM mine m LEFT JOIN rounds r ON r.skin=m.id LEFT JOIN skins s ON s.id=m.id
+        WHERE s.id IS NULL OR s.ownership!='discarded'
         GROUP BY m.id ORDER BY m.id`, uid)
 	if err != nil {
 		return nil, err

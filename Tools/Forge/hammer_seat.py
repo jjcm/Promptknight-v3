@@ -370,7 +370,7 @@ def fit(a,packet,grips):
     return m.write(),report
 
 
-def compact_clearance(m,*,solo=False):
+def compact_clearance(m,*,solo=False,imperfect=False):
     """Check the recorded narrow hold on the actual exported skin.
 
     The barrel may never touch a hand. The palms may only wrap the shaft.
@@ -410,7 +410,7 @@ def compact_clearance(m,*,solo=False):
         moving,cap=distances(np.flatnonzero(touched))
         shaft=min(shaft,moving)
         bell=min(bell,cap)
-    if not shaft>=-.3 or not bell>0:
+    if not shaft>=(-1.5 if imperfect else -.3) or not bell>(-1. if imperfect else 0.):
         raise ClearanceError('head_clearance' if bell<=0 else 'shaft_clearance',
                              'Compact grip intersects the final sleeve')
     return dict(handle_cm=shaft,bell_cm=bell,links=int(touched.sum()),frames=m.frames)
@@ -463,7 +463,7 @@ def striking_hand(skin,packet,clips,*,snug=False):
     return chosen
 
 
-def finished(a,packet,clips,*,compact=False,windup=False,solo=None):
+def finished(a,packet,clips,*,compact=False,windup=False,solo=None,imperfect=False):
     """Use the same int16 angles, rest positions and skin weights as a client."""
     import influences
     import pack as wardrobe
@@ -479,7 +479,7 @@ def finished(a,packet,clips,*,compact=False,windup=False,solo=None):
         # the sleeve through the handle or the hammer back into the cap.
         data=striking_hand(skin,packet,clips,snug=solo=='snug') if solo else packet
         details=dict(center_cm=0.,R=dict(limit_cm=0.),L=dict(limit_cm=0.))
-        details['compact' if compact else 'windup']=compact_clearance(Motion(skin,data),solo=bool(solo))
+        details['compact' if compact else 'windup']=compact_clearance(Motion(skin,data),solo=bool(solo),imperfect=imperfect)
         if solo:details['one_hand']=solo
         if compact:
             details['R']['ring']=-8.5
@@ -506,6 +506,10 @@ def finished(a,packet,clips,*,compact=False,windup=False,solo=None):
         if solo and side=='L':
             if audit['contact'] or not audit['minimum_cm']>1. or not np.isfinite(audit['minimum_cm']):
                 raise ClearanceError('shaft_clearance','Free hand brushes the hammer during the swing')
+            continue
+        if imperfect:
+            if not hammer_review.playable_grip(audit,check.frames):
+                raise ClearanceError('slip','Private hammer is detached from the hand')
             continue
         if solo=='snug' and not hammer_review.snug_contact(audit):
             raise ClearanceError("slip","Insufficient wrap or excessive overlap on the narrow grip")

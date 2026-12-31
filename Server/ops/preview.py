@@ -200,6 +200,29 @@ def test_accounts(ctx,page,folder,options,sizes):
     # lease and deadline calculations are exercised in restart_test.go.
     snapshot=api.get('/v1/skins').json()
     capture_url="**/v1/skins"
+    # Exercise both outcomes and a two-animation notice without inventing a live match.
+    sample=dict(snapshot,skins=[dict(snapshot['skins'][0],id='p'+str(i)*32,state='ready',ownership=own,
+        title='Lantern',grade=grade,affectedAnimations=['swing','carry_shotgun'] if grade=='imperfect' else [])
+        for i,(own,grade) in enumerate([('trial','imperfect'),('kept','imperfect'),('trial','normal')])])
+    page.route(capture_url,lambda route:route.fulfill(json=sample))
+    page.route('**/v1/skins/*/portrait',lambda route:route.fulfill(path=ROOT/'Content/Ink/sumi.png'))
+    try:
+        page.reload()
+        tiles=page.locator('.skinTile')
+        tiles.first.wait_for()
+        assert 'hammer swing, carry shotgun' in tiles.first.text_content()
+        assert 'deleted' in tiles.first.text_content()
+        assert 'deleted' not in tiles.nth(1).text_content()
+        assert 'Unlocked in your locker' in tiles.nth(1).text_content()
+        assert 'Normal' in tiles.nth(2).text_content()
+        for w,h in [(1440,900),(390,844)]:
+            page.set_viewport_size(dict(width=w,height=h))
+            assert tiles.evaluate_all('nodes=>nodes.every(d=>d.scrollWidth<=d.clientWidth+1)')
+            page.locator('.gallery').screenshot(path=folder/('grade'+str(w)+'.png'))
+        page.set_viewport_size(dict(width=1440,height=900))
+    finally:
+        page.unroute('**/v1/skins/*/portrait')
+        page.unroute(capture_url)
     for ui_state,notice in [('queued','A skin ahead of you'),('working','Your skin is taking longer')]:
         snapshot['skins'][0].update(delayed=True,online=True,state=ui_state,position=2 if ui_state=='queued' else 1)
         page.route(capture_url,lambda route:route.fulfill(json=snapshot))

@@ -214,6 +214,43 @@ class TestWorker(unittest.TestCase):
         (self.work/'Concepts/art.png').symlink_to(outside)
         with self.assertRaises(ValueError):retry.copy_source(self.work,'Concepts',self.root,keep)
 
+    def test_hammer_retry_replays_recordings_without_authorizing_export(self):
+        work=self.work
+        data=dict(op='prepare',ticket=self.ticket,recordings=True)
+        def replay(**kw):
+            return retry.prepare(self.root,self.settings,dict(data,**kw),keep)
+        for opts in (dict(motion=True),dict(plate=True),dict(sculpt=0),dict(recordings='yes')):
+            with self.assertRaisesRegex(ValueError,'Select only one'):replay(**opts)
+        with self.assertRaisesRegex(ValueError,'preserved hammer'):replay()
+        keep.write(work/'state.json',dict(stage='failed',revision=91,generator='TRELLIS.2',
+                                          failure='swing',rig='biped'))
+        keep.acknowledged(work)
+        with self.assertRaisesRegex(ValueError,'Incomplete recordings'):replay()
+        for f in retry.RECORDING_FILES:(work/f).touch()
+        for key in (OTHER,KEY):
+            keep.write(work/'binding.json',dict(id=key,generator='TRELLIS.2',verified=True))
+            if key==OTHER:
+                with self.assertRaisesRegex(ValueError,'Invalid recorded binding'):replay()
+        (work/'motion-complete.json').touch()
+        with self.assertRaisesRegex(ValueError,'completed motion'):replay()
+        (work/'motion-complete.json').unlink()
+        self.assertTrue(replay(op='inspect')['recordings'])
+        with mock.patch.object(retry,'recover_recordings',side_effect=ValueError('bad take')):
+            with self.assertRaisesRegex(ValueError,'bad take'):replay()
+        self.assertFalse(self.stage.exists())
+        self.assertEqual(keep.read(work/keep.RECEIPT),keep.describe(work))
+        def transfer(src,dest,forge,r,original):
+            r.write(dest/'recording-reuse.json',dict(previous=91,revision=94))
+            r.write(dest/'binding.json',dict(id=KEY))
+        with mock.patch.object(retry,'recover_recordings',side_effect=transfer) as called:
+            self.assertTrue(replay()['prepared'])
+            self.assertTrue(replay()['prepared'])
+            called.assert_called_once()
+            for f in ('motion-complete.json','motion-reuse.json','surface-complete.json','interventions.json'):
+                self.assertFalse((work/f).exists())
+            self.assertEqual(keep.read(work/'Repair/Previous'/KEY/'state.json')['failure'],'swing')
+            with self.assertRaisesRegex(ValueError,'Prepared request changed'):replay(recordings=False)
+
     def test_only_a_preserved_motion_failure_can_transfer(self):
         work=self.work
         data=dict(op='prepare',ticket=self.ticket,motion=True)

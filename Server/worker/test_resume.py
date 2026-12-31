@@ -174,21 +174,48 @@ class RestartTest(unittest.TestCase):
         self.assertEqual((self.work/"distribution").read_text(),self.cfg["release"])
         self.assertEqual(poller.read(next_worker.journal),self.ticket)
 
+    def test_grade_contract_survives_older_worker_restarts(self):
+        self.assertEqual(poller.publication(dict(revision=122)),{})
+        for args in ({},dict(grade='imperfect',affected_animations=[]),
+                 dict(grade='imperfect',affected_animations=['swing']*2),
+                 dict(grade='normal',affected_animations=['idle']),
+                 dict(grade='imperfect',affected_animations=['arm 1']),
+                 dict(grade='imperfect',affected_animations=['run','aim_smg','swing'])):
+            with self.assertRaises(poller.Paused):
+                poller.publication(dict(revision=123,**args))
+        self.assertEqual(poller.publication(dict(revision=123,grade='normal',affected_animations=[])),
+                         dict(grade='normal',affectedAnimations=[]))
+
     def test_lost_completion_receipt(self):
         with patch.object(self.w,"start"):self.w.submit(self.request)
         key=self.request["id"]
-        final=dict(stage="ready",title="Sandpiper")
+        final=dict(stage="ready",title="Sandpiper",grade="imperfect",affected_animations=["swing"],revision=123)
         for folder,ext,prop in (("Export",".pns","result"),("Portraits",".png","portrait")):
             f=self.work/folder/(key+ext)
             f.parent.mkdir()
             f.write_bytes(prop.encode())
             final[prop]=hashlib.sha256(f.read_bytes()).hexdigest()
+        final["intervention"]=dict(phase="recovered",model="gpt-6.3-astra",operations=["cannot_repair"])
+        decision=dict(phase="exhausted",id=key,revision=123,calls=[dict(actor="astra",operation="cannot_repair")])
+        with self.assertRaises(poller.Paused):poller.publication(final,self.work)
+        evidence=self.work/"Export"/(key+".quality.json")
+        poller.safe_json(evidence,dict(grade="imperfect",affected_animations=["swing"],passed=True))
+        with self.assertRaises(poller.Paused):poller.publication(final,self.work)
+        journal=self.work/"interventions.json"
+        poller.safe_json(journal,dict(decision,id="wrong"))
+        with self.assertRaises(poller.Paused):poller.publication(final,self.work)
+        poller.safe_json(journal,decision)
+        self.assertEqual(poller.publication(final,self.work)["grade"],"imperfect")
+        poller.safe_json(journal,dict(decision,phase="recovered"))
+        with self.assertRaises(poller.Paused):poller.publication(dict(final,affected_animations=["run"]),self.work)
         poller.safe_json(self.work/"state.json",final)
         events=[]
         def response(action,**kw):
             events.append(action)
             if action=="tick":
                 self.assertEqual(kw["json"]["state"],"ready")
+                self.assertEqual(kw["json"]["grade"],"imperfect")
+                self.assertEqual(kw["json"]["affectedAnimations"],["swing"])
                 raise poller.requests.ConnectionError()
             return {"digest":hashlib.sha256(kw["data"]).hexdigest()}
         self.w.call=response

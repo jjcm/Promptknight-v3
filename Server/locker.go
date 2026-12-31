@@ -10,11 +10,13 @@ import (
 // The Blender can offer a trial to another account. Its original text, image
 // and creator are private. Only finished game art is visible to other players.
 type outfit struct {
-	ID       string `json:"id"`
-	Title    string `json:"title"`
-	Digest   string `json:"digest"`
-	Portrait string `json:"portrait"`
-	Wins     int    `json:"wins"`
+	ID       string   `json:"id"`
+	Title    string   `json:"title"`
+	Digest   string   `json:"digest"`
+	Portrait string   `json:"portrait"`
+	Wins     int      `json:"wins"`
+	Grade    string   `json:"grade,omitempty"`
+	Affected []string `json:"affectedAnimations,omitempty"`
 }
 
 // An unearned stock skin is no more selectable than a stranger's custom
@@ -28,7 +30,9 @@ func admitted(q queryOne, uid, key string) (bool, error) {
 		return false, nil
 	}
 	var allowed bool
-	err := q.QueryRow("SELECT EXISTS(SELECT 1 FROM rounds WHERE uid=? AND skin=? AND rank=1) OR EXISTS(SELECT 1 FROM draws WHERE uid=? AND skin=? AND skin<>'')", uid, key, uid, key).Scan(&allowed)
+	err := q.QueryRow(`SELECT (EXISTS(SELECT 1 FROM rounds WHERE uid=?1 AND skin=?2 AND rank=1)
+         OR EXISTS(SELECT 1 FROM draws WHERE uid=?1 AND skin=?2 AND skin<>''))
+         AND NOT EXISTS(SELECT 1 FROM skins WHERE id=?2 AND ownership='discarded')`, uid, key).Scan(&allowed)
 	return allowed, err
 }
 func (s *server) canEnter(uid, key string) bool {
@@ -94,7 +98,7 @@ func (s *server) draw(uid string) (outfit, error) {
 		err = tx.QueryRow(`SELECT skin FROM rematches g WHERE uid=? AND spent=0
             AND NOT EXISTS(SELECT 1 FROM rounds r WHERE r.uid=g.uid AND r.skin=g.skin AND r.rank=1)
             AND (length(g.skin)<>33 OR EXISTS (SELECT 1 FROM skins s WHERE s.id=g.skin AND s.state='ready'
-              AND (s.ownership='blended' OR s.uid=g.uid))) ORDER BY g.rowid LIMIT 1`, uid).Scan(&key)
+              AND (s.ownership='blended' OR (s.uid=g.uid AND s.ownership!='discarded')))) ORDER BY g.rowid LIMIT 1`, uid).Scan(&key)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return item, err
 		}
@@ -133,9 +137,13 @@ func (s *server) draw(uid string) (outfit, error) {
 	}
 	item.ID = key
 	if !stock[key] {
-		err = tx.QueryRow(`SELECT title,bundle,portrait,CASE WHEN (uid=?1 AND ownership='trial') OR
+		var issues string
+		err = tx.QueryRow(`SELECT title,bundle,portrait,coalesce(g.grade,'normal'),coalesce(g.animations,''),CASE WHEN (uid=?1 AND ownership='trial') OR
              EXISTS (SELECT 1 FROM featured_trials WHERE uid=?1 AND skin=?2) THEN -1 ELSE 0 END
-             FROM skins WHERE id=?2 AND state='ready'`, uid, key).Scan(&item.Title, &item.Digest, &item.Portrait, &item.Wins)
+             FROM skins s LEFT JOIN skin_grades g ON g.skin=s.id WHERE id=?2 AND state='ready' AND ownership!='discarded'`, uid, key).Scan(&item.Title, &item.Digest, &item.Portrait, &item.Grade, &issues, &item.Wins)
+		if issues != "" {
+			item.Affected = strings.Split(issues, ",")
+		}
 		if err != nil {
 			return item, err
 		}
@@ -155,13 +163,13 @@ func (s *server) locker(w http.ResponseWriter, r *http.Request, p player) {
 	}
 	// Include the whole inventory, even when the personal studio history is paged.
 	rows, err := s.db.Query(`WITH plays AS (SELECT skin,sum(rank=1) AS wins FROM rounds WHERE uid=? GROUP BY skin)
-        SELECT skin,title,bundle,portrait,wins FROM (
+        SELECT i.skin,title,bundle,portrait,wins,CASE WHEN bundle='' THEN '' ELSE coalesce(g.grade,'normal') END,coalesce(g.animations,'') FROM (
         SELECT v.skin,coalesce(s.title,'') AS title,coalesce(s.bundle,'') AS bundle,coalesce(s.portrait,'') AS portrait,v.wins,0 AS position
         FROM plays v LEFT JOIN skins s ON s.id=v.skin AND s.state='ready'
-        WHERE s.id IS NULL OR s.uid=? OR v.wins>0 OR s.ownership='blended'
+        WHERE s.id IS NULL OR (s.ownership!='discarded' AND (s.uid=? OR v.wins>0 OR s.ownership='blended'))
         UNION ALL
         SELECT id,title,bundle,portrait,-1,seq FROM skins s WHERE s.uid=? AND state='ready' AND ownership='trial'
-        AND NOT EXISTS (SELECT 1 FROM plays v WHERE v.skin=s.id)) ORDER BY position,skin`, p.ID, p.ID, p.ID)
+        AND NOT EXISTS (SELECT 1 FROM plays v WHERE v.skin=s.id)) i LEFT JOIN skin_grades g ON g.skin=i.skin ORDER BY position,i.skin`, p.ID, p.ID, p.ID)
 	if err != nil {
 		internal(w, err)
 		return
@@ -170,9 +178,13 @@ func (s *server) locker(w http.ResponseWriter, r *http.Request, p player) {
 	inventory := []outfit{}
 	for rows.Next() {
 		var item outfit
-		if err = rows.Scan(&item.ID, &item.Title, &item.Digest, &item.Portrait, &item.Wins); err != nil {
+		var issues string
+		if err = rows.Scan(&item.ID, &item.Title, &item.Digest, &item.Portrait, &item.Wins, &item.Grade, &issues); err != nil {
 			internal(w, err)
 			return
+		}
+		if issues != "" {
+			item.Affected = strings.Split(issues, ",")
 		}
 		inventory = append(inventory, item)
 	}

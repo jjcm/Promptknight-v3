@@ -99,6 +99,13 @@ def snug_contact(audit):
             0<=audit['peak_overlap_fraction']<=.04)
 
 
+def wrap_ok(contact):
+    # A raised sucker may compress against the metal. Keep a continuous
+    # grasp without burying a tentacle in the shaft.
+    return (-1.55<=contact['nearest']<=contact['farthest']<=.50 and
+            0<=contact['deep']<.005)
+
+
 def obstruction(info):
     """Return the first failed quality check. None means every strike passed."""
     rows=info['strikes']
@@ -121,11 +128,11 @@ def obstruction(info):
         if info.get('rig')=='radial':
             wraps=row.get('wraps',[])
             if len(wraps)!=2 or len({contact['arm'] for contact in wraps})!=2:return 'wraps'
-            for contact in wraps:
-                # A raised sucker may compress against the metal. Keep a
-                # continuous grasp without burying a tentacle in the shaft.
-                if not (-1.55<=contact['nearest']<=contact['farthest']<=.50 and
-                        0<=contact['deep']<.005):return 'wraps'
+            if not all(map(wrap_ok,wraps)):return 'wraps'
+            if 'wrap_shift_cm' in info:
+                encoded=info.get('packed_wraps',[])
+                if (len(encoded)!=2 or {r['arm'] for r in encoded}!={r['arm'] for r in wraps}
+                        or not all(map(wrap_ok,encoded))):return 'wraps'
         measured=(row['bell'][0],row['handle'][0],row['minFloor'],row['maxSlip'],
                   row['maxJointStep'],row['loopDelta'],row['travel'],row['impact'])
         if not all(math.isfinite(x) for x in measured):return 'finite'
@@ -225,12 +232,94 @@ def evidence(role,take):
                 surface=digest(Path(cfg['bind'])/'surface.npz'))
 
 
-def selected(role):
+def playable_grip(audit,frames):
+    """Reject a missing hand or detached tool even on a private trial."""
+    if not all(type(audit.get(k)) in (int,float) and math.isfinite(audit[k])
+               for k in ('minimum_cm','worst_cm','peak_overlap_fraction')):return False
+    if any(type(audit.get(k)) is not int or audit[k]<0 for k in ('contact','empty','vertices')):return False
+    return (audit['vertices']>0 and audit['contact']+audit['empty']==frames and
+            -3.2<=audit['minimum_cm']<=audit['worst_cm']<=3.0 and 0<=audit['peak_overlap_fraction']<=.28)
+
+
+def private_issue(info):
+    """Name a measured cosmetic fault. An empty result grants no exception.
+
+    Revisit *every* hit and every limit. The first objection in obstruction()
+    can be a small slip followed by a structural fault on a different frame.
+    """
+    reason=obstruction(info)
+    if reason is None and info.get('arc_source')=='partial':reason='arc'
+    if reason not in ('arc','wraps','slip','shaft_clearance','head_clearance','floor','travel','impact'):
+        return ''
+    if info.get('quantized_failure') not in (None,'slip','shaft_clearance','head_clearance'):return ''
+    for row in info['strikes']:
+        if 'one_hand' in info:
+            if (row.get('grasp_frames')!=61 or not (row.get('free_gap',-1)>1.
+                    and row.get('palm_contact',math.inf)<=3.) or
+                    not math.isfinite(row['free_gap']) or not math.isfinite(row['palm_contact'])):return ''
+        if info.get('rig')=='radial':
+            wraps=row.get('wraps',[])
+            if len(wraps)!=2 or len({c['arm'] for c in wraps})!=2:return ''
+            if any(not (-2.2<=c['nearest']<=c['farthest']<=2.5 and 0<=c['deep']<.03) for c in wraps):return ''
+            if 'wrap_shift_cm' in info and (len(info.get('packed_wraps',[]))!=2 or
+                    not all(map(wrap_ok,info['packed_wraps']))):return ''
+        values=(row['bell'][0],row['handle'][0],row['minFloor'],row['maxSlip'],row['badGrip'],
+                row['maxJointStep'],row['loopDelta'],row['travel'],row['impact'])
+        if not all(type(x) in (int,float) and math.isfinite(x) for x in values):return ''
+        if not (row['bell'][0]>-1. and row['handle'][0]>=-1.5 and row['minFloor']>-.5
+                and 0<=row['maxSlip']<6. and 0<=row['badGrip']<=180 and
+                0<=row['maxJointStep']<42. and 0<=row['loopDelta']<.01
+                and row['travel']>85. and row['impact']>1.5):return ''
+        beat=row.get('beat',{})
+        if not (0<=beat.get('lift',-1)<beat.get('contact',-1)<beat.get('low',-1)<124
+                and .135<=beat.get('coverage',0)<=1. and 0<beat.get('span',0)<math.inf):return ''
+    return reason
+
+
+def private_take(role,attempts):
+    """One more CPU selection on verified takes. Never call either camera."""
+    import hammer_clear
+    choices=[]
+    for item in attempts:
+        take=item['take']
+        if item.get('check') in ('samples','finite','loop','step','measurement'):continue
+        # review() verified this film, detection and fitted reader before
+        # recording an attempt. Re-evaluate from source without saving yet.
+        for hold in (None,*HOLDS[1:]):
+            try:
+                info=hammer_clear.measure(role,take,180000,save=False,solo=hold,partial=True)
+            except ValueError:continue
+            issue=private_issue(info)
+            if issue:
+                rows=info['strikes']
+                # Prefer a confirmed arc, then contact and clearance across
+                # all samples, then the strongest observed movement.
+                cost=max(max(r['maxSlip'],r.get('palm_contact',0),-r['handle'][0],-r['bell'][0]) for r in rows)
+                score=(info.get('arc_source')!='partial',-cost,min(r['beat']['coverage'] for r in rows))
+                choices.append((score,hold,info,issue))
+            if info['rig']!='biped':break
+    if not choices:return
+    _,hold,original,issue=max(choices,key=lambda row:row[0])
+    take=original['take']
+    info=hammer_clear.measure(role,take,180000,save=True,solo=hold,partial=True)
+    record=evidence(role,take)
+    if (any(info[k]!=record[k] for k in ('role','take','motion','film')) or
+            info['performance']!=original['performance'] or private_issue(info)!=issue):
+        raise ValueError('Private hammer selection changed')
+    info.update(record,imperfection=issue)
+    return info
+
+
+def selected(role,*,private=False):
     """Revalidate the chosen take without any numerical imports."""
     src=Path('runs')/role
     result=courier.read(src/'hammer.json')
     info=result.get('selected')
-    if not info or not result.get('final') or not quality(info):raise ValueError('No approved mallet motion')
+    if not info or not result.get('final'):raise ValueError('No approved mallet motion')
+    if 'imperfection' in info:
+        if not private or not info['imperfection'] or private_issue(info)!=info['imperfection']:
+            raise ValueError('Invalid private mallet motion')
+    elif info.get('arc_source')=='partial' or not quality(info):raise ValueError('No approved mallet motion')
     take=info['take']
     for key,value in evidence(role,take).items():
         if info.get(key)!=value:raise ValueError('Changed hammer source '+key)
@@ -245,10 +334,11 @@ def selected(role):
     return data,info
 
 
-def packed(role,folder):
+def packed(role,folder,*,private=False):
     """Check the fitted channel against the original footage and the exact export."""
     import hashlib,json,zlib
-    packet,original=selected(role)
+    packet,original=selected(role,private=private)
+    imperfect=bool(original.get('imperfection'))
     source=json.loads((Path('runs')/role/'hammer.json').read_bytes())
     shipped=courier.read(folder/(role+'.mallet.json'))
     record=shipped['selected']
@@ -280,6 +370,10 @@ def packed(role,folder):
                         or audit['empty']!=len(base['strikes'])*base['samples']):
                     raise ValueError("Obstructed free hand")
                 continue
+            if imperfect:
+                if not playable_grip(audit,len(base['strikes'])*base['samples']):
+                    raise ValueError('Unplayable private hammer contact')
+                continue
             if solo=='snug' and not snug_contact(audit):
                 raise ValueError("Incomplete wrap around the mallet shaft")
             if audit['empty'] or audit['contact']!=len(base['strikes'])*base['samples']:
@@ -300,7 +394,7 @@ def packed(role,folder):
             if (not same or original.get('windup_pitch_rad',.70)!=.70
                     or proof.get('frames')!=len(base['strikes'])*base['samples']
                     or not all(type(v) in (int,float) and math.isfinite(v) for v in limits)
-                    or limits[0]<-.3 or limits[1]<=0):
+                    or limits[0]<(-1.5 if imperfect else -.3) or limits[1]<=(-1. if imperfect else 0)):
                 raise ValueError("Missing or invalid corrected grip clearance")
         base['performance']=fit['source']
     if base!=original:raise ValueError("Mallet refit no longer matches the selected take")
@@ -368,7 +462,7 @@ def try_single(role,take,info,contact=None,history=None):
     return info
 
 
-def review(role,final=False,*,allow_guard=True):
+def review(role,final=False,*,allow_guard=True,private=False):
     import numpy as np
     src=Path('runs')/role
     good=[]
@@ -411,7 +505,12 @@ def review(role,final=False,*,allow_guard=True):
             selected(role)
             return repaired
         courier.save(src/'hammer.json',result)
-    if final and allow_guard:selected(role)
+    if private and not best and allow_guard:
+        fallback=private_take(role,attempts)
+        if fallback:
+            result.update(selected=fallback,count=len(fallback['strikes']))
+            courier.save(src/'hammer.json',result)
+    if final and allow_guard:selected(role,private=private)
     return result
 
 
@@ -419,6 +518,7 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser()
     cli.add_argument('role')
     cli.add_argument('--final',action='store_true')
+    cli.add_argument('--private-trial',action='store_true')
     args=cli.parse_args()
-    result=review(args.role,args.final)
+    result=review(args.role,args.final,private=args.private_trial)
     print('Tidebreaker',result['count'],result['attempts'],flush=True)

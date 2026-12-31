@@ -386,6 +386,43 @@ class RepairTest(unittest.TestCase):
         self.assertEqual(self.start([]),1)
         self.assertEqual(len(self.menus),2)
 
+    def preserved_swing(self):
+        job=self.factory()
+        job.runfolder.mkdir(parents=True)
+        for path in (Path('choices.json'),Path('session.list'),job.runfolder/'hammer.json'):
+            checkpoint.write(path,{})
+        return job
+
+    def test_only_terminal_astra_decision_opens_private_grade_pass(self):
+        self.preserved_swing()
+        self.assertEqual(self.start(['swing']*3+['ready']),0)
+        self.assertEqual(self.menus,[['swing_arc'],['cannot_repair']])
+        self.assertEqual(self.events[-1][0],'')
+        self.assertEqual(self.status()['intervention']['phase'],'recovered')
+        self.assertEqual(self.start([]),0)
+        self.assertEqual(len(self.events),4)
+
+    def test_private_review_resume_never_reasks_agent(self):
+        self.preserved_swing()
+        self.assertEqual(self.start(['swing']*3+['interrupt']),75)
+        self.assertEqual(self.start(['ready']),0)
+        self.assertEqual(len(self.menus),2)
+        # Even a crash between saving ready and committing the journal must
+        # not re-run the final solver or convert a success into a failure.
+        book=json.loads(loop.JOURNAL.read_bytes())
+        book['phase']='exhausted'
+        loop.store(book)
+        self.assertEqual(self.start([]),0)
+        self.assertEqual(self.status()['stage'],'ready')
+        self.assertEqual(len(self.events),5)
+
+    def test_private_review_never_turns_a_second_failure_into_success(self):
+        self.preserved_swing()
+        self.assertEqual(self.start(['swing']*3+['size']),1)
+        self.assertEqual(len(self.events),4)
+        self.assertEqual(self.status()['stage'],'failed')
+        self.assertEqual(len(self.menus),2)
+
     def test_approved_specs_only(self):
         self.assertEqual(self.start(['concept']),1)
         self.assertEqual(self.menus,[['cannot_repair']])

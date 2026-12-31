@@ -177,7 +177,7 @@ func (s *server) adminView(w http.ResponseWriter, r *http.Request) {
 	}
 	live := s.lobby.adminLive(now, tests)
 	var players, ready, requests, failed int
-	if err = s.db.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM admin_players), (SELECT count(*) FROM admin_skins WHERE state='ready'), (SELECT count(*) FROM admin_skins), (SELECT count(*) FROM admin_skins WHERE state IN ('failed','refunded'))").Scan(&players, &ready, &requests, &failed); err != nil {
+	if err = s.db.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM admin_players), (SELECT count(*) FROM admin_skins WHERE state='ready' AND ownership!='discarded'), (SELECT count(*) FROM admin_skins WHERE ownership!='discarded'), (SELECT count(*) FROM admin_skins WHERE state IN ('failed','refunded'))").Scan(&players, &ready, &requests, &failed); err != nil {
 		internal(w, err)
 		return
 	}
@@ -301,7 +301,7 @@ func (s *server) adminRosters(ctx context.Context, games []obj) error {
 			if _, ok := seen[key]; !ok {
 				var title string
 				var n int64
-				err := s.db.QueryRowContext(ctx, "SELECT seq,title FROM admin_skins WHERE id=? AND state='ready'", key).Scan(&n, &title)
+				err := s.db.QueryRowContext(ctx, "SELECT seq,title FROM admin_skins WHERE id=? AND state='ready' AND ownership!='discarded'", key).Scan(&n, &title)
 				if err != nil && err != sql.ErrNoRows {
 					return err
 				}
@@ -339,7 +339,7 @@ func (s *server) adminPlayers(ctx context.Context, live matchView, q, filter str
         (SELECT count(*) FROM rounds h WHERE h.uid=u.id AND rank=1),
         (SELECT coalesce(sum(eliminations),0) FROM rounds h WHERE h.uid=u.id),
         (SELECT coalesce(max(played),0) FROM rounds h WHERE h.uid=u.id),
-        (SELECT count(*) FROM admin_skins k WHERE k.uid=u.id AND k.state='ready')` +
+        (SELECT count(*) FROM admin_skins k WHERE k.uid=u.id AND k.state='ready' AND k.ownership!='discarded')` +
 		from + ` ORDER BY CASE r.value WHEN 'match' THEN 0 WHEN 'game' THEN 1 WHEN 'website' THEN 2 ELSE 3 END,
         u.created DESC, u.username LIMIT ? OFFSET ?`
 	rows, err := s.db.QueryContext(ctx, qry, append(params, adminSize, (page-1)*adminSize)...)
@@ -382,7 +382,7 @@ func (s *server) adminSkins(ctx context.Context, q, filter string, page int, byC
 	if filter != "" && filter != "generated" && filter != "original" {
 		state = filter
 	}
-	from := ` FROM admin_skins k JOIN users u ON u.id=k.uid WHERE (?='requests' OR k.state=? OR (?='failures' AND k.state IN ('failed','refunded'))
+	from := ` FROM admin_skins k JOIN users u ON u.id=k.uid LEFT JOIN skin_grades g ON g.skin=k.id WHERE k.ownership!='discarded' AND (?='requests' OR k.state=? OR (?='failures' AND k.state IN ('failed','refunded'))
         OR (? IN ('trial','blended','kept') AND k.state='ready' AND k.ownership=?))
         AND (?='' OR instr(lower(u.username),?) OR instr(lower(k.title),?) OR instr(lower(k.prompt),?))`
 	params := []any{state, state, state, state, state, q, q, q, q}
@@ -398,22 +398,23 @@ func (s *server) adminSkins(ctx context.Context, q, filter string, page int, byC
 		}
 		qry := `SELECT k.seq,u.username,k.title,k.prompt,k.state,k.lane,k.created,k.finished,k.ownership,k.label,
             length(k.portrait)=64, EXISTS(SELECT 1 FROM studio_reports d WHERE d.skin=k.id AND length(d.thumb)>0)
-            OR EXISTS (SELECT 1 FROM previews p WHERE p.skin=k.id AND length(p.thumb)>0)` + from + " ORDER BY k.seq DESC LIMIT ? OFFSET ?"
+            OR EXISTS (SELECT 1 FROM previews p WHERE p.skin=k.id AND length(p.thumb)>0),coalesce(g.grade,''),coalesce(g.animations,'')` + from + " ORDER BY k.seq DESC LIMIT ? OFFSET ?"
 		rows, err := s.db.QueryContext(ctx, qry, append(params, adminSize, start)...)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var name, title, prompt, status, lane, owned, label string
+			var name, title, prompt, status, lane, owned, label, grade, animations string
 			var seq, created, finished int64
 			var hasArt, draft bool
-			if err = rows.Scan(&seq, &name, &title, &prompt, &status, &lane, &created, &finished, &owned, &label, &hasArt, &draft); err != nil {
+			if err = rows.Scan(&seq, &name, &title, &prompt, &status, &lane, &created, &finished, &owned, &label, &hasArt, &draft, &grade, &animations); err != nil {
 				return err
 			}
 			entry := obj{"seq": seq, "name": name, "title": title, "description": prompt, "state": status, "lane": lane, "created": created, "finished": finished}
 			if status == "ready" {
 				entry["ownership"] = owned
+				showGrade(entry, grade, animations)
 				if hasArt {
 					entry["image"] = "/v1/admin/portrait/" + strconv.FormatInt(seq, 10)
 				}

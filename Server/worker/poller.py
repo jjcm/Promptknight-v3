@@ -22,20 +22,45 @@ def delay(info):
     return min(600,max(0,until-int(time.time())))
 
 
-def reviewed(work,info):
+def reviewed(work,info,*,recovered=False):
     # Older active jobs stay pinned to their version during upgrades.
     # A current worker may publish failure only with the corresponding
     # terminal agent decision, bound to this job and generation revision.
     rev=info.get('revision')
-    if type(rev) is int and rev<89:return True
+    if type(rev) is int and rev<89:return not recovered
+    phase='recovered' if recovered else 'exhausted'
     proof=info.get('intervention')
-    if not isinstance(proof,dict) or proof.get('phase')!='exhausted' or proof.get('model')!='gpt-6.3-astra':
+    if not isinstance(proof,dict) or proof.get('phase')!=phase or proof.get('model')!='gpt-6.3-astra':
         return False
     log=read(work/'interventions.json')
     calls=log.get('calls',[])
-    return (log.get('phase')=='exhausted' and log.get('revision')==rev and log.get('id')==work.name
+    # Ready is written atomically just before the final journal transition.
+    # Accept either side of that one crash-recovery window.
+    return (log.get('phase') in ('exhausted',phase) and log.get('revision')==rev and log.get('id')==work.name
             and bool(calls) and calls[-1].get('operation')=='cannot_repair' and calls[-1].get('actor')=='astra'
             and proof.get('operations')==[x['operation'] for x in calls if x['actor']=='astra'])
+
+
+def publication(info,work=None):
+    # Upgrades can drain an older, strict-only render after a service restart.
+    # An ungraded modern job must never silently enter the public Blender.
+    if 'grade' not in info and 'affected_animations' not in info and info.get('revision',0)<123:return {}
+    grade=info.get('grade')
+    clips=info.get('affected_animations')
+    if (not isinstance(clips,list) or len(clips)>2 or
+        not all(isinstance(name,str) and re.fullmatch('[a-z_]{1,28}',name) for name in clips)
+        or len(set(clips))!=len(clips) or grade!=('imperfect' if clips else 'normal')):
+        raise Paused('Invalid animation grade')
+    if work is not None:
+        try:
+            evidence=read(work/'Export'/(work.name+'.quality.json'))
+            if (evidence.get('grade')!=grade or evidence.get('affected_animations')!=clips or
+                (not clips and evidence.get('passed') is not True) or
+                (clips and not reviewed(work,info,recovered=True))):
+                raise Paused('Animation grade does not match the review')
+        except (OSError,ValueError,TypeError,AttributeError,KeyError) as exc:
+            raise Paused('Missing animation review') from exc
+    return dict(grade=grade,affectedAnimations=clips)
 
 
 def fitted_take(work,script):
@@ -329,10 +354,11 @@ class Worker:
                     except (OSError,ValueError,RuntimeError,requests.RequestException):
                         print("Optional studio sketch unavailable",flush=True)
             if stage=="ready":
+                grade=publication(info,work)
                 for kind,prop in (("portrait","portrait"),("skin","result")):
                     if self.stopping.is_set():return
                     self.upload(job,work,kind,info[prop])
-                self.call("tick",json=dict(**lease,state="ready",title=info["title"],progress=1))
+                self.call("tick",json=dict(**lease,state="ready",title=info["title"],progress=1,**grade))
                 break
             if stage=="failed":
                 if not reviewed(work,info):raise Paused("Waiting for repair receipt")

@@ -81,7 +81,7 @@ class ReserveTest(unittest.TestCase):
             if script.name=="stream_solve.py":
                 raise InterruptedError("Stopped during recut")
         with patch.object(produce, "run", side_effect=interrupt), patch(
-                "hammer_review.selected",side_effect=lambda key:(
+                "hammer_review.selected",side_effect=lambda key,private=False:(
                     b"",dict(surface=produce.sha(job.bind/"surface.npz")))):
             for _ in range(2):
                 with self.assertRaises(InterruptedError):
@@ -120,7 +120,7 @@ class ReserveTest(unittest.TestCase):
                 self.assertEqual(surface.read_bytes(),b"protected")
                 raise InterruptedError("Stopped during recut")
         with patch.object(produce,"run",side_effect=process),patch(
-                "hammer_review.selected",side_effect=lambda key:(
+                "hammer_review.selected",side_effect=lambda key,private=False:(
                     b"",dict(surface=produce.sha(surface)))):
             for error in (InterruptedError,ValueError,ValueError):
                 with self.assertRaises(error):

@@ -119,6 +119,8 @@ func TestAdminBrowser(t *testing.T) {
        values(?,?,?,'auto','free','ready',?,?,?,?)`, "p"+id(16), p.ID, "A silver owl. <script>test</script> Firefly", a.sec()-int64(1000*i), castNames[k], []string{"kept", "trial", "blended"}[i%3], sha)
 		}
 	}
+	execSQL(`INSERT INTO skin_grades(skin,grade,animations)
+        SELECT id,'imperfect','fire_pistol,swing' FROM skins WHERE state='ready' AND ownership='trial' ORDER BY seq DESC LIMIT 1`)
 	// One prior failure now has a successful retry. Its latest status
 	// should stay out of the gallery of failures.
 	execSQL(`insert into studio_retries(skin,initial) select id,?

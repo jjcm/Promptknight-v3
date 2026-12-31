@@ -44,6 +44,7 @@ type server struct {
 	authSlots chan struct{}
 	imgSlots  chan struct{}
 	gate      sync.Mutex
+	media     sync.Mutex
 	limits    map[string]counter
 	lobby     *lobby
 	now       func() time.Time
@@ -260,6 +261,7 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 	go s.reconcileLoop(ctx)
+	go s.mediaLoop(ctx)
 	go func() {
 		t := time.NewTicker(time.Second)
 		defer t.Stop()

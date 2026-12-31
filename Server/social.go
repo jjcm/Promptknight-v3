@@ -141,7 +141,7 @@ func (s *server) socialState(w http.ResponseWriter, r *http.Request, p player) {
 			if stock[row.Skin] {
 				continue
 			}
-			if e := s.db.QueryRow("SELECT title,bundle,portrait FROM skins WHERE id=? AND state='ready'", row.Skin).Scan(&row.Title, &row.Digest, &row.Portrait); e != nil {
+			if e := s.db.QueryRow("SELECT title,bundle,portrait FROM skins WHERE id=? AND state='ready' AND ownership!='discarded'", row.Skin).Scan(&row.Title, &row.Digest, &row.Portrait); e != nil {
 				row.Skin = ""
 				row.Title, row.Digest, row.Portrait = "", "", ""
 			}
@@ -342,11 +342,7 @@ func (s *server) results(w http.ResponseWriter, r *http.Request, p player) {
 				internal(w, e)
 				return
 			}
-			state := "blended"
-			if v.Rank == 1 {
-				state = "kept"
-			}
-			if _, e := tx.Exec("UPDATE skins SET ownership=? WHERE uid=? AND id=? AND state='ready' AND (ownership='trial' OR (ownership='blended' AND ?='kept'))", state, v.ID, v.Skin, state); e != nil {
+			if e = settleSkin(tx, v.ID, v.Skin, v.Rank == 1); e != nil {
 				internal(w, e)
 				return
 			}

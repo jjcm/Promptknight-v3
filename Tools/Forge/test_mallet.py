@@ -5,6 +5,7 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+import numpy as np
 
 import footage
 import hammer_review as review
@@ -48,6 +49,33 @@ class Mallet(unittest.TestCase):
         self.info=dict(info,samples=61,strikes=[self.row],performance=footage.digest(self.pkt))
         self.receipt=self.src/'hammer.json'
         self.receipt.write_text(json.dumps(dict(final=True,selected=self.info)))
+
+    def test_one_rough_strike_needs_explicit_private_review_and_a_verified_take(self):
+        self.row.update(maxSlip=1.6,beat=dict(lift=10,contact=16,low=22,coverage=.5,span=44.))
+        self.info.update(imperfection='slip')
+        self.receipt.write_text(json.dumps(dict(final=True,selected=self.info)))
+        with self.assertRaises(ValueError):review.selected(self.name)
+        self.assertEqual(review.selected(self.name,private=True)[1]['imperfection'],'slip')
+        for k,v in [('maxSlip',38.),('handle',[-8]),('loopDelta',.12),('travel',float('nan')),
+                    ('badGrip',700),('beat',{}),('maxJointStep',79.)]:
+            trial=dict(self.info,strikes=[self.row,dict(self.row,**{k:v})])
+            self.assertFalse(review.private_issue(trial),k)
+        self.movie.write_bytes(b'altered'+self.movie.read_bytes())
+        with self.assertRaises(ValueError):review.selected(self.name,private=True)
+
+    def test_partial_arc_cannot_silently_get_a_normal_grade(self):
+        self.row.update(beat=dict(lift=12,contact=16,low=25,coverage=.4,span=16.))
+        self.info.update(arc_source='partial')
+        self.receipt.write_text(json.dumps(dict(final=True,selected=self.info)))
+        with self.assertRaises(ValueError):review.selected(self.name,private=True)
+        self.info.update(imperfection='arc')
+        self.receipt.write_text(json.dumps(dict(final=True,selected=self.info)))
+        with self.assertRaises(ValueError):review.selected(self.name)
+        self.assertEqual(review.selected(self.name,private=True)[1]['imperfection'],'arc')
+        measured=dict(minimum_cm=-.33,worst_cm=1.02,contact=50,empty=11,vertices=100,peak_overlap_fraction=.02)
+        self.assertTrue(review.playable_grip(measured,61))
+        for k,v in [('vertices',0),('worst_cm',8.),('minimum_cm',-5.),('contact',0),('empty',10)]:
+            self.assertFalse(review.playable_grip(dict(measured,**{k:v}),61))
 
     def test_costume_retries_keep_camera_and_change_direction(self):
         import mallet
@@ -174,6 +202,80 @@ class Mallet(unittest.TestCase):
         for patches in ([],[pad],[pad,pad]):self.assertFalse(accepted(patches))
         for delta in [dict(nearest=-2.),dict(farthest=.8),dict(deep=.005),dict(farthest=float('nan'))]:
             self.assertFalse(accepted([pad,dict(pad,arm=7,**delta)]))
+
+
+    def test_single_offset_works_for_entire_swing_at_several_scales(self):
+        import hammer_curl
+        cloud=np.tile(np.array([[.2,0.,0.],[.25,.18,.1],[.3,-.24,.1],[.4,-.10,.05]]),(122,1,1))
+        cloud[:,0,0]+=.15*np.sin(np.arange(122)*.12)
+        before=cloud.copy()
+        for scale in [.35,1.,2.5]:
+            delta=hammer_curl.offset(cloud,scale,5.5)
+            self.assertIsNotNone(delta)
+            self.assertEqual(delta[2],0.)
+            self.assertLessEqual(np.linalg.norm(delta),scale*5.5)
+            diff=cloud+delta/scale
+            low=(np.linalg.norm(diff[:,:,:2],axis=2)-2.62).min(1)*scale
+            self.assertGreater(low.min(),-.85)
+            self.assertLess(low.max(),.15)
+        np.testing.assert_array_equal(cloud,before)
+
+    def test_translation_cannot_invent_a_surface(self):
+        import hammer_curl
+        for q in [np.zeros((2,1,3)),np.full((2,3,3),np.nan),np.empty((2,0,3)),
+                  np.tile([0.,1.,60.],(2,5,1)),np.tile([0.,1.,-17.],(2,5,1)),
+                  np.tile([11.,13.,0.],(2,5,1))]:
+            self.assertIsNone(hammer_curl.offset(q,1.,5.5))
+        # Independent per-frame corrections could fit each endpoint but
+        # would introduce a visible jump in the hand at the transition.
+        split=np.zeros((2,6,3))
+        split[:, :, 0]=np.array([[-3.5],[3.5]])
+        self.assertIsNone(hammer_curl.offset(split,1.,5.5))
+
+    def test_new_wrap_keeps_both_encoded_contacts(self):
+        pad=dict(arm=0,nearest=-.45,farthest=-.12,deep=0.)
+        patches=[pad,dict(pad,arm=7)]
+        info=dict(self.info,rig='radial',strikes=[dict(self.row,wraps=patches)],
+                  wrap_shift_cm={'0':[1.,1.,0.]})
+        self.assertFalse(review.quality(info))
+        self.assertTrue(review.quality(dict(info,packed_wraps=patches)))
+        for changed in (dict(arm=6),dict(arm=7),dict(deep=.2),dict(nearest=-1.56),
+                        dict(farthest=.51),dict(farthest=float('nan'))):
+            self.assertFalse(review.quality(dict(info,packed_wraps=[dict(pad,**changed),patches[1]])))
+
+    def test_failed_candidate_cannot_overwrite_initial_packet(self):
+        import hammer_clear,hammer_curl,hammer_motion
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        pad=dict(arm=0,nearest=-.35,farthest=-.09,deep=.001)
+        other=dict(pad,arm=7)
+        original=dict(self.info,rig='radial',strikes=[dict(self.row,wraps=[dict(pad,nearest=-2.),other])])
+        clean=dict(original,strikes=[dict(self.row,wraps=[pad,other])])
+        rejected=dict(clean,strikes=[dict(self.row,wraps=[pad,other],badGrip=1)])
+        poses=[[SimpleNamespace(a=SimpleNamespace(surface=lambda:dict(v=[1,2,3])))]]
+        pin={0:(None,None,None,np.array([1.,1.,0.]))}
+        for trial,decoded in ((rejected,[pad,other]),(clean,[dict(pad,deep=.2),other]),
+                              (dict(clean,film='other'),[pad,other])):
+            with patch.object(hammer_curl,'propose',return_value=pin), \
+                    patch.object(hammer_motion,'solve',return_value=(poses,dict(trial),b'new')), \
+                    patch.object(hammer_clear,'_audit'), \
+                    patch.object(hammer_curl,'packed_contacts',return_value=decoded), \
+                    patch.object(hammer_motion,'save_packet') as save:
+                result=hammer_clear._reseat(self.name,self.take,poses,original,True)
+                self.assertIsNone(result)
+                save.assert_not_called()
+        # A measurable but short descent is always restricted. Re-solving
+        # the tentacle contact must retain the same camera interpretation.
+        recovered=dict(clean,arc_source='partial')
+        with patch.object(hammer_curl,'propose',return_value=pin), \
+                patch.object(hammer_motion,'solve',return_value=(poses,recovered,b'new')) as solve, \
+                patch.object(hammer_clear,'_audit'), \
+                patch.object(hammer_curl,'packed_contacts',return_value=[pad,other]):
+            worn=dict(original,arc_source='partial')
+            result=hammer_clear._reseat(self.name,self.take,poses,worn,False)
+            self.assertEqual(result['arc_source'],'partial')
+            self.assertIs(solve.call_args.kwargs['partial'],True)
+            self.assertIsNone(hammer_clear._reseat(self.name,self.take,poses,original,False))
 
     def test_clearance_retry_only_for_cuffs(self):
         def retry(bone='elbowR',depth=-.75,rig='biped',**kwargs):

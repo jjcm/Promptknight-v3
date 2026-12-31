@@ -53,6 +53,18 @@ CREATE TABLE IF NOT EXISTS skins(
  payment TEXT NOT NULL DEFAULT '', checkout TEXT NOT NULL DEFAULT '', amount INTEGER NOT NULL DEFAULT 0,
  price TEXT NOT NULL DEFAULT '',refund TEXT NOT NULL DEFAULT '',
  ownership TEXT NOT NULL DEFAULT 'trial');
+-- Legacy publications were strict passes. The worker commits a grade once,
+-- along with its ready transition. Old installs need no table rewrite.
+CREATE TABLE IF NOT EXISTS skin_grades(
+ skin TEXT PRIMARY KEY REFERENCES skins(id) ON DELETE CASCADE,
+ grade TEXT NOT NULL CHECK(grade IN ('normal','imperfect')), animations TEXT NOT NULL,
+ CHECK((grade='normal' AND animations='') OR (grade='imperfect' AND length(animations) BETWEEN 1 AND 63)));
+CREATE TRIGGER IF NOT EXISTS private_imperfect BEFORE UPDATE OF ownership ON skins
+ WHEN NEW.ownership='blended' AND EXISTS(SELECT 1 FROM skin_grades WHERE skin=NEW.id AND grade='imperfect')
+ BEGIN SELECT RAISE(ABORT,'Imperfect trial cannot enter the Blender'); END;
+CREATE TABLE IF NOT EXISTS retired_media(
+ kind TEXT NOT NULL CHECK(kind IN ('skin','portrait')), digest TEXT NOT NULL CHECK(length(digest)=64),
+ attempts INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(kind,digest));
 -- Reporting only. Neither a purchase nor an administrator's gameplay or
 -- billing privileges can change an account's classification. Explicit
 -- player overrides survive future fixture imports.

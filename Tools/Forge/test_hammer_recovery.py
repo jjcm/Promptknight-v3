@@ -35,6 +35,23 @@ class Recovery(unittest.TestCase):
     def resolve(self,x,y,other=None,kind='biped'):
         return hammer_recovery.resolve(x,y,1.,self.head,self.fit,kind,hammer_motion.timings,other)
 
+    def test_private_arc_still_needs_an_observed_descent(self):
+        short=self.side.copy()
+        short[:,1]=151.-16.*self.fall
+        with self.assertRaises(hammer_recovery.NoArc):
+            hammer_motion.timings(short,short,1.)
+        x,y,beats,kind=hammer_recovery.partial(short,short,1.,self.fit,hammer_motion.timings)
+        self.assertEqual((kind,len(beats)),('partial',1))
+        self.assertIn(beats[0]['low'],(35,89))
+        self.assertLess(beats[0]['span'],23)
+        blank=short.copy()
+        blank[:,2]=0.
+        static=self.side.copy()
+        static[:,1]=123.
+        for array in (blank,self.hidden,static):
+            with self.assertRaises(hammer_recovery.NoArc):
+                hammer_recovery.partial(array,array,1.,self.fit,hammer_motion.timings)
+
     def test_shoulder_reach_is_symmetric_bounded_and_eased(self):
         origin=np.array([2.,1.,16.])
         for level,limit in ((1,.12),(2,.16)):

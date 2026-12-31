@@ -136,6 +136,38 @@ def bow(fit,beat,scale):
     return falls[0]>5*scale and any(d>10*scale for d in falls[1:])
 
 
+def partial(side,front,scale,fit,detect):
+    """Permit a smaller measured descent on the last private pass only.
+
+    Missing, stationary and discontinuous traces cannot support a swing.
+    The selected time range and all poses still come from this actor's film.
+    """
+    if (not np.isfinite(scale) or scale<=0 or side.ndim!=2 or side.shape!=front.shape
+            or side.shape[1]!=3 or len(side)<40 or not np.isfinite(side).all()
+            or not np.isfinite(front).all() or (fixed(side,scale) and fixed(front,scale))):
+        raise NoArc()
+    view=aligned(front,fit)
+    if view is None:raise NoArc()
+    options=[]
+    for source in (side,view):
+        track=side.copy()
+        track[:,1:]=source[:,1:]
+        try:beats=detect(track,view,scale,partial=True)
+        except NoArc:continue
+        for beat in beats:
+            a,b=beat['high'],beat['low']
+            if not 5<=b-a<=40:continue
+            down=source[a:b+1]
+            fall=-np.diff(down[:,1])
+            if ((down[:,2]>.18).mean()<.35 or np.count_nonzero(fall>.45*scale)<3
+                    or np.abs(fall).max()>.72*beat['span']):continue
+            if any((window(source,k)[:,2]>.15).sum()<2 for k in (a,b)):continue
+            options.append((beat['score'],track,beat))
+    if not options:raise NoArc()
+    _,track,beat=max(options,key=lambda item:item[0])
+    return track,front,[beat],'partial'
+
+
 def resolve(side,front,scale,head,fit,kind,detect,alternate=None,*,right_only=False):
     """Preserve approved performances exactly. Return the source of a rescue."""
     try:

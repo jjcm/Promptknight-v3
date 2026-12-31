@@ -52,6 +52,11 @@ func testServer(t *testing.T) *testAPI {
 			w.WriteHeader(201)
 			return
 		}
+		if r.Method == http.MethodDelete {
+			api.files.Delete(r.URL.Path)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		blob, found := api.files.Load(r.URL.Path)
 		if !found {
 			w.WriteHeader(404)

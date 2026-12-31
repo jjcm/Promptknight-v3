@@ -52,7 +52,7 @@ def sample(y,f):
     return y[i]+(y[i+1]-y[i])*t.reshape((len(i),)+(1,)*(y.ndim-1))
 
 
-def timings(side,front,scale):
+def timings(side,front,scale,*,partial=False):
     # The side camera records the complete arc. Find a high-energy descent
     # and rebound, then use the front camera for independent wrist drift.
     x=filtered(side[:,0],1.35)
@@ -62,7 +62,7 @@ def timings(side,front,scale):
     trust=filtered(confidence,2.3)
     agreement=1./(1.+((depth-z)/(22*scale))**2)
     z+=(depth-z)*agreement*(.29+.42*(1.-trust))
-    hits,info=find_peaks(-z,distance=15,prominence=17*scale)
+    hits,info=find_peaks(-z,distance=15,prominence=(7 if partial else 17)*scale)
     out=[]
     for hit,prom in zip(hits,info['prominences']):
         # Sometimes the raised hammer is higher in the original reference
@@ -78,7 +78,7 @@ def timings(side,front,scale):
         high=int(approach[np.argmax(z[approach])])
         span=float(z[high]-z[hit])
         covered=float(np.mean(trust[lift:hit+1]))
-        if span<23*scale or covered<.135:continue
+        if span<(10. if partial else 23.)*scale or covered<.135:continue
         score=(.45*prom+.55*span)*(.49+.51*covered)*(.82+.18*np.mean(agreement[lift:hit+1]))
         if min(hit,len(x)-1-hit)<9:score*=.65
         out.append(dict(lift=int(lift),contact=int(center),low=int(hit),high=high,span=span,
@@ -212,7 +212,7 @@ def two_hands(p,center,turn,scale,cuffs=(),compact=False,support_roll=.45):
     return worst
 
 
-def tentacles(p,center,turn,scale):
+def tentacles(p,center,turn,scale,seats=None):
     """Seat both measured curls on brass rings at different handle depths."""
     a=p.a
     pins=[]
@@ -223,7 +223,8 @@ def tentacles(p,center,turn,scale):
         upper=sum(a.length(k)for k in names[2:8])
         depart=unit(.75*unit(a.bone(names[1]))+.25*unit(np.array([.63,sign*.69,.35])))
         pivot=root+depart*a.length(names[1])
-        shift=turn@wrap_slot(a,i,sign,scale)[0]
+        seat=seats.get(i) if seats else None
+        shift=turn@(seat[0] if seat else wrap_slot(a,i,sign,scale)[0])
         pins.append((i,sign,names,pivot,recorded,upper*.96,shift))
     center=center.copy()
     for _ in range(7):
@@ -234,7 +235,9 @@ def tentacles(p,center,turn,scale):
     worst=0.
     for i,sign,names,pivot,recorded,upper,shift in pins:
         grip.grip_curve(p,names[:8],recorded,center+shift,sign)
-        _,primary,tip=wrap_slot(a,i,sign,scale,turn.T@p.rot(names[6]))
+        seat=seats.get(i) if seats else None
+        if seat:primary,tip=seat[1:3]
+        else:_,primary,tip=wrap_slot(a,i,sign,scale,turn.T@p.rot(names[6]))
         p.point(names[7],turn@primary)
         p.point(names[8],turn@tip)
         p.point(names[9])
@@ -318,7 +321,7 @@ def shoulder_reach(p,center,frame,level):
     return center+shift*(p.a.h*blend)
 
 
-def montage(a,ref,side,front,fit,beat,mask,cuffs=(),compact=False,support_roll=.45,windup=False,reach_level=0,solo=None):
+def montage(a,ref,side,front,fit,beat,mask,cuffs=(),compact=False,support_roll=.45,windup=False,reach_level=0,solo=None,seats=None):
     frames=sample_times(beat,len(side))
     q=sample(cleaned(fit['rotations']),frames)
     r=Rotation.from_quat(q.reshape(-1,4)).as_matrix().reshape(SAMPLES,len(a.names),3,3)
@@ -494,7 +497,7 @@ def montage(a,ref,side,front,fit,beat,mask,cuffs=(),compact=False,support_roll=.
         if reach_level:center0=shoulder_reach(p,center0,i,reach_level)
         if solo:error=hammer_solo.solve(p,center0,rot,scale,solo)
         elif a.kind=='biped':error=two_hands(p,center0,rot,scale,cuffs,compact,support_roll)
-        elif a.kind=='radial':error=tentacles(p,center0,rot,scale)
+        elif a.kind=='radial':error=tentacles(p,center0,rot,scale,seats)
         else:p.mount(0,center0,rot,scale)
         p.fk()
         p.transfer=pressure[i]
@@ -535,11 +538,13 @@ def packet(a,anchor,mask,takes):
     return handle.getvalue()
 
 
-def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,windup=False,reach=0,solo=None):
+def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,windup=False,reach=0,solo=None,seats=None,partial=False):
     src=Path('runs')/role
     root=src/'clips'/take
     cfg=json.loads((Path('assets')/role/'creature.json').read_bytes())
     a=pose.Actor(cfg['bind'])
+    if seats and (a.kind!='radial' or not set(seats).issubset(a.aux['gripArms'])):
+        raise ValueError('Unexpected tentacle grip')
     if type(reach)!=int or (reach and (not windup or compact or cuffs or reach not in (1,2))):
         raise ValueError('Shoulder reach requires the two-handed windup')
     if windup and a.kind!='biped':raise ValueError('Only a biped can angle the hammer over its head')
@@ -560,11 +565,15 @@ def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,
     if fit['positions'].shape!=(len(side),len(a.names),3):raise ValueError('Incompatible recording')
     def alternate():
         return hammer_track.front_first(src/'films'/(take+'.mp4'),scale,head,cfg['layout'])
-    side,front,beats,restored=hammer_recovery.resolve(side,front,scale,head,fit,a.kind,timings,alternate,right_only=recorded_solo)
+    try:
+        side,front,beats,restored=hammer_recovery.resolve(side,front,scale,head,fit,a.kind,timings,alternate,right_only=recorded_solo)
+    except hammer_recovery.NoArc:
+        if not partial:raise
+        side,front,beats,restored=hammer_recovery.partial(side,front,scale,fit,timings)
     tracks=[]
     summaries=[]
     for beat in beats:
-        poses,frames,miss=montage(a,ref,side,front,fit,beat,mask,cuffs,compact,support_roll,windup,reach,solo)
+        poses,frames,miss=montage(a,ref,side,front,fit,beat,mask,cuffs,compact,support_roll,windup,reach,solo,seats)
         tracks.append(poses)
         centers=np.array([p.transfer+p.weapon+p.weaponR[:,2]*(65*scale) for p in poses])
         v=np.diff(centers,axis=0)
@@ -594,10 +603,13 @@ def solve(role,take='swing',save=True,cuffs=(),*,compact=False,support_roll=.45,
     if reach:model['shoulder_reach']=reach
     if compact and cuffs==('L','R'):model.update(compact_grip=True,opposed_grip=True)
     elif compact:model.update(compact_grip=True,support_roll_rad=support_roll)
-    if save:
-        (root/'swing.pnm').write_bytes(payload)
-        (root/'swing.json').write_text(json.dumps(model,indent=2,allow_nan=False)+'\n')
+    if save:save_packet(root,payload,model)
     return tracks,model,payload
+
+
+def save_packet(root,payload,model):
+    (root/'swing.pnm').write_bytes(payload)
+    (root/'swing.json').write_text(json.dumps(model,indent=2,allow_nan=False)+'\n')
 
 
 if __name__=='__main__':
