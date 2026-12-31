@@ -245,6 +245,8 @@ Inspect `Saved/Shots/<name>/f*.png` alongside `travel.csv`. With the stick still
 
 During sniper zoom, Sumi should move toward the dark rim before the crosshair takes over. Check both directions, including the ground shadow. When the zoom would crop the wearer, the body and weapon use a wider projection based on the current pose and camera position. This applies to any rig. The world, reticle and muzzle keep the original sight line. `Sight/travel.csv` reports how many sampled body points project into the frame. A zero while `hidden` is zero can indicate early cropping. These samples do not measure occlusion by scenery or the scope mask.
 
+To run the wardrobe regression, build the Mac editor and run `python3 Tools/Art/scope_coverage.py scope01` with a fresh lowercase tag. It discovers every installed `.pns` model, runs two stopped and six moving courses per sniper lens at 60 Hz, and ranks the results in `Saved/scope01.csv`. Each stopped course includes two presses. It fails on an incomplete route or scope cycle, or if the entire projected silhouette leaves the frame during a transition. Check the worst views in the renderer as well, especially when cover shortens the camera arm.
+
 For the network check, use a fresh tag and an available loopback port. This starts a local host and guest with 160 ms of added delay each way, 15 ms of variation and 2% loss.
 
 ```sh

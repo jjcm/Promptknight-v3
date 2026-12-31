@@ -151,12 +151,12 @@ namespace
             if(FMath::Abs(View.FOV-NightHandling::AimFov(83.f,Stats.Lens,Hero.LocalZoom))>.01f)
                 return Fail(TEXT("scene magnification changed"));
             if(View.bUseFirstPersonParameters && (!Transition || View.FirstPersonScale!=1.f ||
-               View.FirstPersonFOV<View.FOV || View.FirstPersonFOV>83.f))
+               View.FirstPersonFOV<View.FOV || View.FirstPersonFOV>135.f))
                 return Fail(TEXT("wearer lens outside scope transition"));
             if(Transition && !Hero.HidesWearer(Eye,Hero.Sight()))
             {
-                // Independently sample 1024 sites. Only require coverage
-                // where the ordinary wide view can actually show the body.
+                // Sample the silhouette independently of the runtime sites.
+                // Compare with what this pose can show at the hip lens.
                 Projection.Measure(*Hero.Body,View.Rotation);
                 const FVector3f Start(Projection.Facing.RotateVector(Eye-Projection.Reference));
                 const double Lens=View.bUseFirstPersonParameters?View.FirstPersonFOV:View.FOV;
@@ -170,7 +170,7 @@ namespace
                     Possible+=Edge<=Wide;
                     Visible+=Edge<=Width;
                 }
-                if(Projection.Points.IsEmpty() || (Possible && !Visible))return Fail(TEXT("wearer cropped before scope"));
+                if(Projection.Points.IsEmpty() || Visible<FMath::Min(Possible,8))return Fail(TEXT("wearer cropped before scope"));
             }
             if(Hero.Scoped() && tan(Stats.Lens*PI/360.)/tan(View.FOV*PI/360.)<.95)
                 return Fail(TEXT("scope before magnification"));

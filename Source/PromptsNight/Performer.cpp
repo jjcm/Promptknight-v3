@@ -571,9 +571,13 @@ float UPerformer::ScopeFov(FVector Eye,FRotator RotationOfView,float Scene,float
     if(Widths.IsEmpty())return Scene;
     Widths.Sort();
     const double Fill=FMath::Lerp(1./7.,1./16.,FMath::SmoothStep(0.,1.,double(Progress)));
-    const int Need=FMath::Clamp(FMath::CeilToInt(Mesh.CameraSites.Num()*Fill),1,Widths.Num());
-    const float Required=FMath::RadiansToDegrees(2.*FMath::Atan(Widths[Need-1]));
-    return FMath::Clamp(Required,Scene,Wide);
+    const double Rank=FMath::Clamp(Mesh.CameraSites.Num()*Fill-1.,0.,double(Widths.Num()-1));
+    const int Lower=FMath::FloorToInt(Rank);
+    const double Width=FMath::Lerp(Widths[Lower],Widths[FMath::Min(Lower+1,Widths.Num()-1)],Rank-Lower);
+    // A very short boom can lose a low body even at hip FOV. Permit up
+    // to 2.5 times the hip span, easing back to unity at the end of release.
+    const double Limit=FMath::Tan(Wide*PI/360.)*(1.+1.5*FMath::SmoothStep(0.,.7,double(Progress)));
+    return FMath::Max(Scene,float(FMath::RadiansToDegrees(2.*FMath::Atan(FMath::Min(Width,Limit)))));
 }
 
 bool UPerformer::BelowLens(FVector Eye,FRotator RotationOfView)
