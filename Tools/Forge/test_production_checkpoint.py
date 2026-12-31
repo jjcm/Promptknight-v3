@@ -127,6 +127,68 @@ sys.exit(2)
         with self.assertRaises(ValueError):
             checkpoint.reuse_motion(self.job,old,generator=produce.GENERATOR)
 
+    def test_restore_rehearsal_only_reproduces_sealed_original_bind(self):
+        import numpy as np
+        import hashlib
+        old,parts=self.recorded()
+        job=self.job
+        job.summary['revision']=old
+        layout=np.eye(3)
+        skin=dict(v=layout,joints=np.zeros((3,4),'u1'),weights=np.eye(3,4,dtype='f'))
+        buf=io.BytesIO()
+        np.savez(buf,**skin)
+        bind=job.bind
+        record=json.loads(Path('binding.json').read_bytes())
+        checkpoint.write(Path('binding.json'),dict(record,bind_sha256=hashlib.sha256(buf.getvalue()).hexdigest()))
+        np.savez(parts[0],layout=layout,weights=skin['weights'],joints=skin['joints'])
+        checkpoint.remember(job)
+        checkpoint.remember_surface(job,checkpoint.surface_signature(job))
+        job.summary['revision']=old+1
+        with patch('pose.Actor') as actor:
+            actor.return_value.p=layout
+            actor.return_value.surface.side_effect=lambda:dict(skin,weights=skin['weights']*0)
+            Path('state.json').touch()
+            with self.assertRaises(ValueError):checkpoint.restore_rehearsal_bind(job,old)
+            Path('state.json').unlink()
+            anchors=parts[0].read_bytes()
+            parts[0].write_bytes(b'corrupt')
+            with self.assertRaises(ValueError):checkpoint.restore_rehearsal_bind(job,old)
+            parts[0].write_bytes(anchors)
+            skin['v']=layout+1
+            before=parts[1].read_bytes()
+            with self.assertRaisesRegex(ValueError,'reproduce'):checkpoint.restore_rehearsal_bind(job,old)
+            self.assertEqual(parts[1].read_bytes(),before)
+            self.assertTrue(Path('surface-complete.json').is_file())
+            skin['v']=layout
+            (bind/'body.bin').touch()
+            checkpoint.restore_rehearsal_bind(job,old)
+        self.assertFalse(checkpoint.complete(job))
+        self.assertFalse(checkpoint.surface_ready(job))
+        self.assertFalse((bind/'body.bin').exists())
+        self.assertEqual(parts[1].read_bytes(),buf.getvalue())
+        self.assertEqual(parts[0].read_bytes(),anchors)
+
+    def test_offline_blinks_require_votes_from_the_actual_movie_and_frame(self):
+        self.recorded()
+        base=Path('Expressions')/self.job.key/'evidence'
+        base.mkdir(parents=True)
+        panel=base/'idle_2.jpg'
+        panel.write_bytes(b'panel')
+        movie=self.job.runfolder/'films/idle.mp4'
+        sha=checkpoint.digest(movie)
+        checkpoint.write(base/'idle.json',dict(source=sha,events=[dict(view=panel.name)]))
+        def verify():checkpoint.verify_blinks(self.job,['idle'])
+        for answers in ({},{panel.name:dict(digest=checkpoint.digest(panel),source='other')}):
+            checkpoint.write(base/'answers.json',answers)
+            with self.assertRaises(ValueError):verify()
+        checkpoint.write(base/'answers.json',{panel.name:dict(source=sha,digest=checkpoint.digest(panel),shut=[1,1,1])})
+        verify()
+        panel.write_bytes(b'substitute')
+        with self.assertRaises(ValueError):verify()
+        panel.write_bytes(b'panel')
+        movie.write_bytes(b'other')
+        with self.assertRaises(ValueError):verify()
+
     def test_changed_movie_reader_mesh_weights_or_take_are_rejected(self):
         old,parts=self.recorded()
         records=[Path('motion-complete.json'),Path('surface-complete.json')]

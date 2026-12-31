@@ -110,6 +110,16 @@ Our [smaller retry](../Tools/Forge/fit_recovery.py) starts with the original wei
 
 We [replayed 71 research rigs](../Proof/Validation/Timing/GPU/BoundedWeights.json) from six designs, including broken early experiments. We left 53 alone. The usual fit saved one. The smaller retry saved a mushroom and a wizard. Fifteen still needed a different approach. In 228 extra poses each, the wizard's worst edge fell from 21.57 times its original length to 11.60 after rounding the weights for the game. Its worst frame at the 99th percentile fell from 4.07 to 3.17. We still inspect that isolated outlier. These are tests of the rig before filming. One player request can produce several rigs.
 
+### Why did a simple humanoid fail after tracking?
+
+A vertex can carry four bone entries even if only two matter. Our fitter sometimes stored joints `[4, 15, 4, 4]` with weights `[0.925, 0.075, 0, 0]`. The player blends those contributions correctly. One cleanup step unpacked the slots by assigning to each joint in turn. The final zero erased the first joint's 92.5% influence. The next step tried to fix the stretch using the wrong starting pose.
+
+In one replay, **8,802 of 67,117 vertices** lost weight this way. We changed [the unpacker](../Tools/Forge/stretch.py) to add contributions with `np.add.at` and reject invalid indices, non-finite values and incorrect totals before looking for nearby influences. [The regression test](../Tools/Forge/test_stretch.py) also shuffles the slots. Reordering the same influences must leave the pose unchanged.
+
+Run `.venv/bin/python -B Tools/SkinQA/bind_slots.py` against the bundled cast. The check compares direct four-slot blending with the expanded weights, repeats the primary joint in all empty slots, then splits one weight across slots and shuffles the order. Across 40 shipped skins and 2,579,372 vertices the maximum absolute difference was below 10⁻¹⁵. This checks the arithmetic. It cannot tell whether the fitted elbow follows the mesh.
+
+We restored the original binding on a copy and replayed the same recordings. The worst frame's 99.9th percentile edge stretch went from **7.61× to 2.82×**. A local stock adjustment on one firing clip completed the repair. All 51 animations passed the final review. This is one recovered request. To measure the impact on the overall success rate, count fresh requests separately from replays.
+
 ### Check the pivot, too
 
 On another sculpt the shoulders were 93.5 cm apart, while each arm could reach only 28 cm. The cloth had a real opening, but it was down at the cuffs. A stretch test alone missed that. The resulting hand could hang more than 20 cm off a weapon during a swap.

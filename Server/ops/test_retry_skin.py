@@ -284,6 +284,40 @@ class TestWorker(unittest.TestCase):
             self.assertEqual(keep.read(work/'Repair/Previous'/KEY/'state.json')['failure'],'motion')
             with self.assertRaisesRegex(ValueError,'Prepared request changed'):retrying(motion=False)
 
+    def test_restore_loads_pose_with_the_rigging_interpreter(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(Path,'home',return_value=Path(tmp)):
+            self.assertEqual(retry.motion_python(False),sys.executable)
+            with self.assertRaisesRegex(ValueError,'rigging environment'):retry.motion_python(True)
+            target=Path(tmp)/'code/TRELLIS.2/.venv/bin/python'
+            target.parent.mkdir(parents=True)
+            target.symlink_to(sys.executable)
+            self.assertEqual(retry.motion_python(True),str(target))
+
+    def test_repolish_requires_only_late_strain_and_intact_anchors(self):
+        work=self.work
+        source=dict(stage='failed',revision=91,generator='TRELLIS.2',failure='tool',
+                    failed_tool='fitcheck',failed_step='finish',rig='biped')
+        for f in retry.MOTION_FILES:
+            if f!='Binds':(work/f).touch()
+        keep.write(work/'motion-complete.json',dict(id=KEY,rig='biped',revision=91))
+        keep.write(work/'surface-complete.json',dict(actor=KEY,revision=91))
+        bind=work/'Binds'/'Local'/KEY
+        bind.mkdir(parents=True)
+        (bind/'anchors.npz').touch()
+        checks={k:True for k in ('surface','skeleton','weights','finite','seams')}
+        fit=dict(key=KEY,kind='biped',accepted=False,checks=dict(checks,**{'no widespread stretching':False}))
+        for change in (dict(key=OTHER),dict(kind='hover'),dict(accepted=True),dict(checks=checks),
+                       dict(checks=dict(fit['checks'],seams=False))):
+            keep.write(bind/'fitcheck.json',dict(fit,**change))
+            with self.assertRaises(ValueError):retry.motion_source(work,source,keep)
+        keep.write(bind/'fitcheck.json',fit)
+        for change in (dict(failed_step='bind'),dict(failed_tool='export'),dict(failure='safety')):
+            with self.assertRaises(ValueError):retry.motion_source(work,dict(source,**change),keep)
+        self.assertTrue(retry.motion_source(work,source,keep))
+        self.assertFalse(retry.motion_source(work,dict(source,failure='motion'),keep))
+        (bind/'anchors.npz').unlink()
+        with self.assertRaises(ValueError):retry.motion_source(work,source,keep)
+
     def test_standard_sculpt_zero_is_a_real_selection(self):
         data=dict(op='prepare',ticket=self.ticket,sculpt=0)
         keep.write(self.work/'build-0.json',dict(id='3'*16,name=KEY,action='prop',host='sabin'))

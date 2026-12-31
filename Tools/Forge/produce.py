@@ -22,7 +22,7 @@ TRAINENV=dict(PYTHONPATH=str(process.CAP))
 from readers import FAMILIES,family
 ROOT=courier.ROOT
 FOLDER=Path.cwd()
-REVISION=126
+REVISION=127
 GENERATOR='TRELLIS.2'
 FACIAL_ACTIONS='idle win hit heal jump landing down turn glide crouch swap'.split()
 SURFACE=ROOT.parent/".surface/bin/python"
@@ -868,8 +868,8 @@ class Production:
             if not all(process.done(f) for f in files):raise Problem("An alternate take did not track successfully.")
         return len(files)
 
-    def review_recordings(self):
-        """Finish a stopped hammer review on the same actor and cameras only."""
+    def review_recordings(self,*,repolish=False):
+        """Verify a complete rehearsal on the same actor and cameras only."""
         import footage
         # A motion-complete mismatch is a damaged checkpoint, never a license
         # to mint a replacement from unknown poses.
@@ -898,14 +898,18 @@ class Production:
             raise ValueError('Missing camera decision')
         self.commit_cameras()
         self.update('track','Reviewing the recorded hammer swing',.9145,seconds=92)
-        run(PY,HERE/'hammer_review.py',self.key,'--private-trial')
+        run(PY,HERE/"hammer_review.py",self.key,*([] if repolish else ["--private-trial"]))
         result=read(self.runfolder/'hammer.json')
         if not result.get('selected'):self.swing_failure(result)
         self.note_swing(result)
         run(PY,HERE/'stuntfit.py',self.key)
         expressions=self.face()
         if not all(map(footage.delivered,expressions)):raise ValueError('Missing face recordings')
-        self.align_face(expressions)
+        if repolish and expressions:
+            # These takes already went through the blink judge. Recheck the
+            # saved evidence and merge against the new clocks in finish().
+            checkpoint.verify_blinks(self,FACIAL_ACTIONS)
+        else:self.align_face(expressions)
         checkpoint.remember(self)
 
     def finish(self):

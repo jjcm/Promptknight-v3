@@ -165,6 +165,7 @@ python3 -B Tools/Forge/test_repair_loop.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B -c 'import sys;sys.path.insert(0,"Tools/Forge");from mantle import avoid'
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_tails.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_ponytail.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_stretch.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_cradle.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_flight.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_wing_frame.py

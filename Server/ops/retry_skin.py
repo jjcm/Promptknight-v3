@@ -292,7 +292,9 @@ pc.write(Path('recording-reuse.json'),dict(**signature,takes=len(slate),faces=le
 
 
 def motion_source(work,original,r):
-    require(original.get('failure')=='motion' and original.get('generator')=='TRELLIS.2'
+    repolish=(original.get('failure')=='tool' and original.get('failed_tool')=='fitcheck'
+              and original.get('failed_step')=='finish')
+    require((original.get('failure')=='motion' or repolish) and original.get('generator')=='TRELLIS.2'
             and not (work/r.CLEAN).exists(),'A preserved motion failure is required')
     for name in MOTION_FILES:
         src=work/name
@@ -301,11 +303,35 @@ def motion_source(work,original,r):
     weights=r.read(work/'surface-complete.json')
     require(motion['id']==weights['actor']==work.name and motion['rig']==original['rig']
             and motion['revision']==weights['revision']==original['revision'],'Mismatched motion receipts')
+    if repolish:
+        # Only reopen the late strain gate. Missing geometry, a bad skeleton
+        # and arbitrary failed tools must never enter this path.
+        bind=work/'Binds'/'Local'/work.name
+        report=bind/'fitcheck.json'
+        require(report.is_file() and report.resolve()==report and (bind/'anchors.npz').is_file()
+                and not (bind/'anchors.npz').is_symlink(),'Missing surface diagnostics')
+        fit=r.read(report)
+        checks=fit.get('checks',{})
+        require(fit.get('key')==work.name and fit.get('kind')==original['rig']
+                and fit.get('accepted') is False and checks.get('no widespread stretching') is False
+                and all(checks.get(k) is True for k in ('surface','skeleton','weights','finite','seams'))
+                and all(v is True for k,v in checks.items() if k!='no widespread stretching'),
+                'Expected an isolated surface strain failure')
+    return repolish
+
+
+def motion_python(repolish):
+    # The operator uses the system interpreter. Restoring a bind imports
+    # pose -> anatomy -> cv2 directly, before any of the usual child tools.
+    if not repolish:return sys.executable
+    python=Path.home()/'code/TRELLIS.2/.venv/bin/python'
+    require(python.is_file() and os.access(python,os.X_OK),'The rigging environment is unavailable')
+    return str(python)
 
 
 def recover_motion(work,dest,forge,r,original):
     """Reuse only verified camera and pose evidence. Rebuild final motion on CPU."""
-    motion_source(work,original,r)
+    repolish=motion_source(work,original,r)
     for name in MOTION_FILES+('Expressions','Stunts','Concepts','fitting.pnf'):
         if name in MOTION_FILES or os.path.lexists(work/name):copy_source(work,name,dest,r)
     program="""from pathlib import Path
@@ -316,14 +342,35 @@ job=P.Production(P.read(Path('request.json')))
 def offline(*a,**kw):raise RuntimeError('Need an existing recording')
 job.gpu=job.draw=job.sculpt=offline
 job.design()
-pc.reuse_motion(job,int(sys.argv[2]),generator=P.GENERATOR)
+previous=int(sys.argv[2])
+if sys.argv[3]=='repolish':
+    # A reference is deliberately deleted on settlement. Rebuild from the
+    # original binding and recordings instead of transferring an old verdict.
+    pc.restore_rehearsal_bind(job,previous)
+    P.run(P.PY,P.HERE/'fitcheck.py',job.key)
+    P.run(P.PY,P.HERE/'stream_solve.py','session.list','--recut','--report','rehearsal.json')
+    report=P.read(Path('rehearsal.json'))
+    slate=[Path(v).stem for v in Path('session.list').read_text().splitlines() if v]
+    if (not report['recut'] or report['takes']!=len(slate)
+        or sorted(row['take'] for row in report['rows'])!=sorted(slate)):
+        raise ValueError('Incomplete rehearsal cut')
+    job.review_recordings(repolish=True)
+    if not pc.complete(job) or pc.surface_ready(job):
+        raise ValueError('Missing rehearsal or stale surface')
+    pc.write(Path('motion-reuse.json'),dict(**pc.signature(job),previous=previous,
+             takes=len(slate),repolish=True))
+else:
+    pc.reuse_motion(job,previous,generator=P.GENERATOR)
 """
     env=dict(os.environ,CUDA_VISIBLE_DEVICES='-1',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1')
     for name in ('NIGHT_RAPID','NIGHT_IMPORTED_PLATES','NIGHT_CAMERA_STATIONS','FAL_KEY'):env.pop(name,None)
     with (dest/'work.log').open('ab') as log:
-        subprocess.run([sys.executable,'-IBu','-c',program,str(forge),str(original['revision'])],
+        subprocess.run([motion_python(repolish),'-IBu','-c',program,str(forge),str(original['revision']),
+                        'repolish' if repolish else 'recut'],
                        check=True,cwd=dest,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=log)
     proof=r.read(dest/'motion-reuse.json')
+    require((proof.get('repolish') is True)==repolish
+            and (dest/'surface-complete.json').exists()!=repolish,'Unexpected surface checkpoint')
     count=proof['takes']
     new=revision(forge/'produce.py')
     require(proof['previous']==original['revision'] and proof['revision']==new and
@@ -331,8 +378,10 @@ pc.reuse_motion(job,int(sys.argv[2]),generator=P.GENERATOR)
     # Report actual reused recordings to the admin view. Do not carry over a
     # terminal state, previous timers, retry instructions or failed verdict.
     fields=('rig','attempt','repair','walking_legs','fit_checks','fit_diagnostics','surface_repair')
+    films=original.get('films',count)
+    if type(films) is not int or not count<=films<=256:films=count
     r.write(dest/'state.json',dict(stage='queue',message='Reviewing preserved motion',fraction=.915,
-        revision=new,generator=original['generator'],films=count,tracked=count,planned=count,
+        revision=new,generator=original['generator'],films=films,tracked=count,planned=films,
         **{f:original[f] for f in fields if f in original}))
 
 

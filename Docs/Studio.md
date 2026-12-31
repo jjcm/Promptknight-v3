@@ -100,6 +100,12 @@ The studio uses a versioned worker under `~/demoBuild/prompts-night`. The `forge
 
 The [queue retention policy](Online.md) keeps the sources for three successes and three failures on Sabin across free and rapid. A new failure displaces only an older failure. Active jobs remain protected. A settled job marked `.trimmed.json` has already released its source files. Its final package, portrait and verification records remain available. Only rerun a fit while the original source files still exist.
 
+### Replay a motion failure from saved work
+
+Run `.venv/bin/python -B Server/ops/retry_skin.py SEQUENCE --motion` first. When the inspection succeeds and both queues are idle, add `--apply`. The operator tool prepares a separate copy and asks the service to requeue the same failed free request. A newly arriving player takes priority. The motion path requires complete matching pose evidence and never asks for replacement videos.
+
+A surface stretch failure can appear after an earlier repair changed the weights. In that case the worker reconstructs the original bind from the saved anchors, verifies it, cuts every recorded take again and reruns the checks before delivery. Missing evidence, unexpected skeleton changes or an inconsistent capture list stop the replay. No previous grade is copied forward.
+
 ### Rechecking a rejected fit
 
 The operator can run `python3 -B Tools/Forge/restage.py JOB_ID --reuse-sculpts` inside a newer Sabin studio release to retry a character that failed during rigging. This command is limited to an unfilmed shape rejection from an earlier revision. It takes both job locks, checks the prompt identity, seed and plate order, verifies the original images and worker receipts, then verifies the mesh, textures and metadata. If any check fails the job stays in place. The old state, designs, logs and timeline remain under `studies/earlyREVISION/JOB_ID`. Keep that original timeline when reporting end-to-end time. A retry can skip the drawing and sculpting work.

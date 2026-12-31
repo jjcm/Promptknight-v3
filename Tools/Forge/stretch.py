@@ -9,6 +9,22 @@ from export import load_clip
 from motion_kernel import kernel
 from production_checkpoint import pending
 
+def prior_weights(joints, weights, count):
+    """Expand four influences, including repeated slots from a repaired bind."""
+    if (joints.shape!=weights.shape or joints.shape!=(len(joints),4)
+        or not np.issubdtype(joints.dtype,np.integer) or np.any(joints<0)
+        or np.any(joints>=count) or np.any(weights<0)):
+        raise ValueError('Invalid anchor slots before stretch')
+    prior=np.zeros((len(joints),count),dtype=np.float64)
+    # The rig fitter pads with the first joint at zero weight. Fancy indexed
+    # assignment would let a padding slot erase the real influence. Add each
+    # slot exactly as linear blend skinning does, before choosing neighbours.
+    np.add.at(prior,(np.arange(len(prior))[:,None],joints),weights)
+    if not np.isfinite(prior).all() or np.any(prior<0) or np.any(abs(prior.sum(1)-1.)>.00015):
+        raise ValueError('Invalid anchor weights before stretch')
+    return prior
+
+
 def refine(a,clips,strength=.038,write=False):
     start=time.monotonic()
     m=a.surface()
@@ -31,8 +47,7 @@ def refine(a,clips,strength=.038,write=False):
     edges=edges[edges[:,0]!=edges[:,1]]
     edges=np.ascontiguousarray(edges,'i4')
     n=len(v)
-    prior=np.zeros((n,len(a.names)))
-    prior[np.arange(n)[:,None],m['joints'][ids]]=m['weights'][ids]
+    prior=prior_weights(m['joints'][ids],m['weights'][ids],len(a.names))
     if a.kind in ['biped','quadruped','crawler']:
         # Pin the sole *before* minimizing strain, so the transition to the
         # ankle is smooth even when a very short metacarpal lies inside a boot.

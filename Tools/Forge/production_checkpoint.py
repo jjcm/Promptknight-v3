@@ -177,3 +177,62 @@ def reuse_motion(job,previous,*,generator):
     write(Path('motion-reuse.json'),dict(previous=previous,revision=revision,
         evidence=motion['evidence'],surface=weights['surface'],takes=len(slate)))
     return len(slate)
+
+
+def restore_rehearsal_bind(job,previous):
+    """Recover the exact pre-stretch bind for an offline recording replay.
+
+    A settled upload may have been erased. Never transfer an unverifiable
+    motion receipt. Verify the sealed surface for anchor provenance, reproduce
+    the original byte-identical bind, then review the raw recordings afresh.
+    """
+    from copy import copy
+    import numpy as np
+    import pose
+    if (type(previous) is not int or not 0<previous<job.summary['revision'] or
+        any(Path(name).exists() for name in ('state.json','motion-reuse.json',
+            'interventions.json','Export','Portraits','.settled.json','declined.json'))):
+        raise ValueError('Need an unstarted staging copy and a newer worker')
+    source=copy(job)
+    source.summary=dict(job.summary,revision=previous)
+    motion=json.loads(Path('motion-complete.json').read_bytes())
+    binding=json.loads(Path('binding.json').read_bytes())
+    if (motion['id']!=job.key or motion['revision']!=previous or motion['rig']!=job.kind
+        or binding['id']!=job.key or binding.get('verified') is not True
+        or not surface_ready(source)):
+        raise ValueError('Unexpected rehearsal inputs')
+    actor=pose.Actor(job.bind)
+    skin=actor.surface()
+    with np.load(job.bind/'anchors.npz',allow_pickle=False) as anchor:
+        if not np.array_equal(anchor['layout'],actor.p):
+            raise ValueError('Rehearsal skeleton changed')
+        for field in ('weights','joints'):
+            if anchor[field].shape!=skin[field].shape:
+                raise ValueError('Rehearsal slot count changed')
+            skin[field]=anchor[field]
+    with pending(job.bind/'surface.npz') as handle:
+        np.savez(handle,**skin)
+        handle.flush()
+        if digest(Path(handle.name))!=binding['bind_sha256']:
+            raise ValueError('Cannot reproduce the original rehearsal bind')
+    (job.bind/'body.bin').unlink(missing_ok=True)
+    # These files exist only on this staging copy. No prior motion or final
+    # weight approval can authorize a new cut, grade or export.
+    Path('surface-complete.json').unlink()
+    Path('motion-complete.json').unlink()
+
+
+def verify_blinks(job,actions):
+    """Permit offline alignment only with the original films and camera votes."""
+    folder=Path('Expressions')/job.key/'evidence'
+    answers=json.loads((folder/'answers.json').read_bytes())
+    for shot in actions:
+        data=json.loads((folder/(shot+'.json')).read_bytes())
+        if data['source']!=digest(job.runfolder/'films'/(shot+'.mp4')):
+            raise ValueError('Blink evidence belongs to a different shot')
+        for event in data['events']:
+            name=event['view']
+            if (Path(name).name!=name or not name.endswith('.jpg') or
+                name not in answers or answers[name]['source']!=data['source'] or
+                answers[name]['digest']!=digest(folder/name)):
+                raise ValueError('Missing or changed blink vote')
