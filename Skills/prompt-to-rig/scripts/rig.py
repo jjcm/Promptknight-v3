@@ -181,6 +181,7 @@ def run(args):
 
 
 def main():
+    from workshop import MOVEMENTS
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--debug', action='store_true')
@@ -200,7 +201,7 @@ def main():
                              help='Original transparent PNG for comparing front and back markings')
             sub.add_argument('--points', type=Path, help='24 fps front/side observations as a numeric NPZ')
             sub.add_argument('--film', type=Path, help='Read a paired take, or verify the film digest with --points')
-            sub.add_argument('--movement', choices=['run', 'idle', 'walk'], default='run')
+            sub.add_argument('--movement', choices=MOVEMENTS, default='run')
     args = p.parse_args()
     try:
         with engine.private_imports():

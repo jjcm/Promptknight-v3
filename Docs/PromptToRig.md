@@ -256,6 +256,14 @@ The live worker trains a reader for the character and shares it across the actio
 
 The bundled manta take has **124 frames at 24 fps**. Start with the supplied observations and you get a 26-joint GLB in about 10 seconds on either of our test machines. Reading the film back from scratch took 23 seconds on the Mac. In the second run the 99th percentile of edge stretch peaked at 1.66×, the 99.9th at 3.13×, and no seam opened. These times start with a finished sculpture and movie. [Full production timings](Production.md) include concept generation, sculpting, model startup and many more actions.
 
+### Can we keep the runner on camera?
+
+[Watch the beetle and spider run side by side with their earlier takes](../Proof/Validation/Timing/GPU/CrawlerSprint.mp4)
+
+A sprint can fail before we fit a single joint. In profile, our beetle charged toward the edge and lost its feet. The spider stayed closer to its mark but changed its gait between strides. Asking the actor to plant and sweep its feet while keeping its body centered helped both. We also specified a fixed size and extra space around the body in both cameras.
+
+We kept the viewpoint, starting pose, reader and random seed paired across 24 comparisons. The revised takes had zero frames touching the edge strip, down from 418. All 24 passed our framing and gait checks. These were two synthetic bodies, so we limited the change to sprints with six or eight walking feet and no pincers. The [experiment](SkinQA.md#keep-the-runner-inside-both-cameras) explains how to repeat the comparison. The offline workshop includes the new direction in `directions.json`.
+
 ### Can we measure an invisible knee?
 
 A good silhouette can hide a bad joint. We made one take where we knew the answer. We rendered an accelerating run from two angles, squeezed both views into one 832 × 480 movie, then gave the reader just the mesh, body description and movie. After the reader exported its animation, a separate player recovered every joint position from the GLB and compared it with the source.

@@ -1,6 +1,6 @@
 # Two views, one clock
 
-Give the video model the PNG exported by the bind and one of its three directions. Keep fixed orthographic views, front on the left and profile facing screen right on the right. Keep the floor, scale and solid divider unchanged across the shot. Film the action in place. Do not overlay captions, cuts or scenery. Match the initial pose. A long tail or two wing tips must stay visible in both panels.
+Give the video model the PNG exported by the bind and one of the four directions in `directions.json`. Keep fixed orthographic views, front on the left and profile facing screen right on the right. Keep the floor, scale and solid divider unchanged across the shot. Film the action in place. Do not overlay captions, cuts or scenery. Match the initial pose. A long tail or two wing tips must stay visible in both panels.
 
 The example motion film is 124 frames of 24 fps video. The standalone reader accepts self-contained MP4 at constant 24 fps with 12–360 frames, 360–1080 pixels in height and an aspect ratio from 1.68 to 1.86. It ignores audio. Do not silently clip, duplicate or reorder frames to fit a particular result. The production worker has a separate, fixed delivery contract.
 
@@ -9,6 +9,14 @@ The example motion film is 124 frames of 24 fps video. The standalone reader acc
   --mesh assets/sky-quilt.glb --description 'A quilted sky manta' \
   --film assets/fin-stroke.mp4 --movement run --out results/observed --movie
 ```
+
+## A sprint that stays on camera
+
+If a fast character reaches the divider or runs out of the profile frame, inspect both panels before changing its skeleton. Scrub from one foot plant to the next. Look for toes touching a border, a divider that moves, an actor that grows larger or a pace change at the end of the stride. Cropping or recentering can hide that evidence.
+
+The `sprint` direction for six or eight walking feet without pincers asks the actor to keep its body over the original mark. Each foot lifts, reaches, plants and sweeps back. Both cameras hold the same angle and distance. Keep the starting pose, seed and reader fixed when comparing directions. Capture both views in a single take. Pass the chosen film to the same build command with `--movement sprint`. The workshop exports the observed motion once. Inspect the seam before using it as a game loop.
+
+In a paired production test on one beetle and one spider, the original direction produced 418 frames with a colored marker near a border in 2,976 frames. The revised direction produced zero. The spider also repeated its stride more cleanly. The new direction changed both the camera and the action cues. These observations only cover two rigs on the four-step local video model. [See the paired study and its scoring rules](https://github.com/jjcm/Promptknight-v3/blob/main/Docs/SkinQA.md#keep-the-runner-inside-both-cameras).
 
 ## Local reader
 
