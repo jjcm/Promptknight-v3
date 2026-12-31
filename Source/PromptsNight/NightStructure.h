@@ -54,7 +54,7 @@ struct FNightChestSocket
     int Floor=INDEX_NONE;
     bool Wayside=false; // Outside a lot, with a walk-in path from the open country.
     FName Wing=NAME_None; // Named house within a compound. Scoped to this lot.
-    int Building=INDEX_NONE; // First socket of an authored building. Outdoor caches have none.
+    int Building=INDEX_NONE; // Reserve group anchor. Guaranteed standalone landmarks use their own index.
 };
 
 // Optional local spill on the owning panel. Render instances live in a

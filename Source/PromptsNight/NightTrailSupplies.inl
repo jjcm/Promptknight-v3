@@ -47,19 +47,31 @@ static void Provisions(FNightLandscape& Site,FScout& Scout)
     // Finish the original survey first so every existing socket keeps its
     // index and seed. On a second pass, a chest across a ridge only counts
     // as nearby if the direct approach doesn't involve a substantial climb.
-    for(bool Infill:{false,true})
+    const int Surveyed=Offers.Num();
+    // Reuse dry clearings from the wayside scout on low coastal ground.
+    // Run these last, with the same bedding and six-metre approach checks.
+    for(const auto& Seat:Scout.Seats)
+    {
+        if(Seat.P.SizeSquared()<FMath::Square(130000.))continue;
+        const V Foot=Site.At(Seat.P.X,Seat.P.Y);
+        if(Foot.Z>550. || Scout.Gap(Seat.P,220.,false)<212.)continue;
+        const int Facing=FMath::RoundToInt(atan2(-Foot.Y,-Foot.X)*16./Lap);
+        Offers.Add({Foot,Facing,false,false});
+    }
+    for(int Pass=0;Pass<3;++Pass)
     for(bool Shelter:{true,false})for(const FOffer& Place:Offers)
     {
-        if(Shelter!=Place.Backed)continue;
+        const bool Beach=Pass==2;
+        if(Beach!=(&Place>=Offers.GetData()+Surveyed) || Shelter!=Place.Backed)continue;
         const V Foot=Place.Foot;
         bool Crowded=false;
         for(int J=0;J<Works.Rooms.Num();++J)
         {
-            const double Limit=J<Old?5800.:10700.;
+            const double Limit=Beach?7500.:J<Old?5800.:10700.;
             const V Other=Works.Rooms[J].Foot;
             const double Range=V::DistSquared2D(Other,Foot);
             if(Range>=Limit*Limit)continue;
-            if(Infill && J>=Old && Range>=FMath::Square(6800.))
+            if(Pass==1 && J>=Old && Range>=FMath::Square(6800.))
             {
                 double Low=Foot.Z,High=Foot.Z;
                 for(int Sample=1;Sample<=10;++Sample)

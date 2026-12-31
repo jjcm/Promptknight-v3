@@ -379,7 +379,7 @@ static bool Run(UWorld* World,ANightMode& Mode,ANightIsland& Land)
         Join(I,TEXT("building"),Unit,Area);
         const int Kind=Room.Wayside?INDEX_NONE:Lots[Lot].Kind;
         const bool Built=Kind>=0 && (Kind<20 || (Kind>=30 && Kind<50) || Kind>=60);
-        if(Built!=(Room.Building!=INDEX_NONE))Fault(Building,TEXT("has the wrong chest rule"));
+        if(Room.Wayside?(Room.Building!=INDEX_NONE && Room.Building!=I):Built!=(Room.Building!=INDEX_NONE))Fault(Building,TEXT("has the wrong chest rule"));
         Locations+=FString::Printf(TEXT("%d,%d,%d,%s,%d,%s,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%s\n"),
             I,Room.Wayside?INDEX_NONE:Lot,Room.Wayside?INDEX_NONE:Lots[Lot].Kind,*Building,Storey,*Area,Room.Foot.X,Room.Foot.Y,Room.Foot.Z,Room.Facing.Rotator().Yaw,
             Room.Floor,int(Frail[I]),Ways[I].Num(),int(Room.Building!=INDEX_NONE),*Wing);
@@ -463,7 +463,7 @@ static bool Run(UWorld* World,ANightMode& Mode,ANightIsland& Land)
         }
     }
     Play*=Seeds-1;
-    UE_LOG(LogTemp,Display,TEXT("Chest guarantees. %d buildings, %d single rooms, %d optional outdoor locations."),Houses,Pinned,Optional);
+    UE_LOG(LogTemp,Display,TEXT("Chest guarantees. %d reserve groups, %d single rooms, %d optional outdoor locations."),Houses,Pinned,Optional);
     TArray<uint8> Stock,Before;
     Stock.Init(0,N);
     TSet<uint64> Seen;
@@ -609,7 +609,7 @@ static bool Run(UWorld* World,ANightMode& Mode,ANightIsland& Land)
         Seeds,Digest,NightReach::IslandStamp(),100.*double(Changed)/(double(N)*(Seeds-1)));
     UE_LOG(LogTemp,Display,TEXT("Chest audit chance. Skew %.2f at most, for %s %s. Spread %.3f, for %s %s. All rooms %.3f, echo %.2f"),
         Steepest->Skew,*Steepest->Scope,*Steepest->Name,Widest->Spread,*Widest->Scope,*Widest->Name,Uneven,Echo);
-    UE_LOG(LogTemp,Display,TEXT("Chest audit. %d rooms in %d buildings, %.1f of them bare in a match. %d upstairs, %d cut off by one panel. %d chests placed in %d rounds. %d faults in %.0f ms"),
+    UE_LOG(LogTemp,Display,TEXT("Chest audit. %d rooms in %d reserve groups, %.1f of them bare in a match. %d upstairs, %d cut off by one panel. %d chests placed in %d rounds. %d faults in %.0f ms"),
         N,Buildings,Bare,Upstairs,Cut,Placed,Rounds,Faults,1000.*(FPlatformTime::Seconds()-Began));
     return Wrote && !Faults;
 }
