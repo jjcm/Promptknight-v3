@@ -893,6 +893,73 @@ static bool Sunset(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
     return true;
 }
 
+static bool Reception(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& A=Land.Architecture;
+    for(double Sign:{-1.,1.})
+    {
+        auto P=[&](V Point)
+        {
+            Point.X*=Sign;
+            return Hotel.TransformPosition(Point);
+        };
+        auto Trace=[&](V From,V To)
+        {
+            FHitResult Hit;
+            return World.LineTraceSingleByChannel(Hit,P(From),P(To),ECC_Visibility)?Land.Breakable(Hit):INDEX_NONE;
+        };
+        auto Cross=[&](V From,V To)
+        {
+            FHitResult Hit;
+            if(!World.SweepSingleByChannel(Hit,P(From),P(To),FQuat::Identity,
+                ECC_Pawn,FCollisionShape::MakeCapsule(40,88)))return true;
+            UE_LOG(LogTemp,Error,TEXT("Sunspire portico blocked at %s by %d"),
+                *Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString(),Land.Breakable(Hit));
+            return false;
+        };
+        for(double E:{-1.,1.})
+        {
+            if(!Cross(V(2950,780.+E*76.,94),V(1430,780.+E*76.,94)) ||
+               !Cross(V(1510.+E*68.,780,94),V(1510.+E*68.,220,94)))return false;
+        }
+        const V Ends[]={V(1510,1065,0),V(1510,1249,0),V(1844,970,0),V(1746,466,0),V(1826,1167,0),
+            V(1832,511,0),V(1885,1079,0),V(2260,510,0),V(2260,1050,0),
+            V(1357,1159,0),V(1905,465,0),V(1937,1166,0),V(2523,468,0),V(2530,1099,0)};
+        auto Above=[&](V Base){return Trace(Base+V(0,0,340.),Base+V(0,0,5.));};
+        auto Sight=[&](double H){return Trace(V(1510,925,H),V(1510,1257,H));};
+        TArray<int> Pieces;
+        const int Floor=Trace(V(1510,900,50),V(1510,900,-8));
+        if(!A.IsLive(Floor) || A.Panels[Floor].Type!=ENightPart::Floor)return false;
+        for(V Spot:Ends)
+        {
+            const int Id=Above(Spot);
+            if(!A.IsLive(Id) || Pieces.Contains(Id) || !A.Panels[Id].Supports.Contains(Floor))return false;
+            Pieces.Add(Id);
+        }
+        const int Desk=Pieces[0],Back=Pieces[1];
+        if(Sight(90.)!=Desk || Sight(155.)!=Back || Sight(245.)!=Back ||
+           !Cross(V(1430,1155,94),V(1734,1155,94)) || !Cross(V(1734,1155,94),V(1734,790,94)))
+            return false;
+        for(int Target:{Desk,Back,Pieces[2],Pieces[4],Floor})
+        {
+            if(!Land.Strike(Target,A.Panels[Target].Strength,P(V(1510,1065,85)),V::UpVector))return false;
+            for(int I=0;I<Pieces.Num();++I)
+            {
+                const bool Live=Target!=Floor && Target!=Pieces[I];
+                if(A.IsLive(Pieces[I])!=Live || Above(Ends[I])!=(Live?Pieces[I]:INDEX_NONE))return false;
+            }
+            if(Target==Desk && (Sight(90.)!=Back || !Cross(V(1500,840,94),V(1500,1155,94))))return false;
+            if(Target==Back && (Sight(155.)!=INDEX_NONE || Sight(90.)!=Desk))return false;
+            State.Damage.Clear();
+            Land.Restore();
+            if(!A.IsLive(Floor) || Sight(90.)!=Desk || Sight(155.)!=Back)return false;
+            for(int I=0;I<Pieces.Num();++I)if(Above(Ends[I])!=Pieces[I])return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire reception. 28 separate props, 12 clear lanes and 10 break and restore cases passed"));
+    return true;
+}
+
 static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
 {
     const auto& A=Land.Architecture;
@@ -1502,6 +1569,7 @@ bool NightChecks::Construction(UWorld* World)
             if(Shades.Num()!=8)return false;
             UE_LOG(LogTemp,Display,TEXT("Sunspire terraces. Eight running lanes, landings and 16 support and reset cases passed"));
             if(!Demolition::Rooms(*World,*Land,*State,FTransform(Heading,Ground)))return false;
+            if(!Demolition::Reception(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Sunset(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Courts(*World,*Land,*State,FTransform(Heading,Hotel->Origin)))return false;
             // Both entrance aprons have real collision. A single lamp

@@ -79,6 +79,7 @@ namespace SkyhotelArt
 #include "NightSkyBar.inl"
 #include "NightSkyLounger.inl"
 #include "NightSkyPool.inl"
+#include "NightSkyWelcome.inl"
 
     struct FHotel
     {
@@ -1530,7 +1531,7 @@ namespace SkyhotelArt
         {
             auto Mk=[&](auto P){const int Id=K.Panel(P);K.RestOn(Id,Deck);return Id;};
             const double S=Side;
-            const Ink Nickel(0xc9ccd0,.3f,.9f), Gold(0xe8c25a,.3f,.9f), Ruby(0xc0244a,.4f,.3f),
+            const Ink Nickel(0xc9ccd0,.3f,.9f), Ruby(0xc0244a,.4f,.3f),
                 Sapphire(0x2a5fd0,.35f,.3f), Amber(0xffb340,.4f,.2f,.6f);
             const Ink Jewel[5]={Ruby,Sapphire,Jade,Amber,Velvet};
             // B: box, D: blocking solid, R: rod. Local U is mirrored by Side; Y and Z are world offsets from the deck.
@@ -1633,82 +1634,11 @@ namespace SkyhotelArt
             }
             for(int i=0;i<2;++i) B(Cmp,1500.,460.+i*180.,3.,104.,3.,.5,Brass);
 
-            // - foyer: brass check-in desk, lettering, giant sun sign on a teak screen, queue posts
-            const int Dsk=Mk(ENightPart::Prop);
-            D(Dsk,1510.,1065.,55.,165.,35.,55.,JadeDark);
-            for(int i=0;i<6;++i) B(Dsk,1355.+i*62.,1028.,52.,3.,2.,48.,Brass);
-            B(Dsk,1510.,1028.,104.,168.,3.,6.,Saffron);
-            B(Dsk,1510.,1065.,114.,172.,40.,4.,Marble);
-            B(Dsk,1510.,1026.,118.,172.,2.,1.5,Brass);
-            R(Dsk,V(1600.,1060.,118.),V(1600.,1060.,132.),8.,Brass,10);
-            for(int g=-1;g<=1;g+=2)
-            {
-                R(Dsk,V(1510.+g*120.,1080.,118.),V(1510.+g*120.,1080.,160.),2.5,Brass,4);
-                R(Dsk,V(1510.+g*120.,1080.,158.),V(1510.+g*120.,1080.,176.),14.,GlassLit,8);
-            }
-            B(Dsk,1510.,1250.,160.,180.,6.,160.,Teak);
-            B(Dsk,1510.,1246.,320.,186.,4.,4.,Brass);
-            for(int g=-1;g<=1;g+=2) B(Dsk,1510.+g*180.,1246.,160.,6.,4.,160.,Brass);
-            for(int i=0;i<12;++i) B(Dsk,1335.+i*32.,1240.,140.,7.,2.,8.+(i%3)*4,Brass);
-            Sun(Dsk,V(1510.,1240.,232.),V(0,-1,0),V(1,0,0),34.,88.,10.);
-            B(Dsk,1510.,1236.,78.,180.,8.,2.,Brass);
-            for(int i=0;i<5;++i) B(Dsk,1440.+i*35.,1232.,86.,7.,5.,6.,Jewel[i]);
-            for(int g=-1;g<=1;g+=2)
-            {
-                R(Dsk,V(1510.+g*150.,985.,0.),V(1510.+g*150.,985.,96.),5.,Brass,6);
-                R(Dsk,V(1510.+g*150.,985.,96.),V(1510.+g*150.,985.,104.),8.,Brass,8);
-            }
-            R(Dsk,V(1360.,985.,90.),V(1510.,985.,72.),3.,Velvet,4);
-            R(Dsk,V(1510.,985.,72.),V(1660.,985.,90.),3.,Velvet,4);
-
-            // --- luggage: stacked cases and a brass bell cart
-            const int Lug=Mk(ENightPart::Prop);
-            for(int g=-1;g<=1;g+=2)
-            {
-                const double y=g>0?1150.:450.;
-                D(Lug,1750.,y,22.,40.,26.,22.,Teak); B(Lug,1750.,y,46.,3.,27.,23.,Brass);
-                B(Lug,1756.,y,74.,34.,22.,24.,Velvet); B(Lug,1756.,y,74.,35.,3.,25.,Brass);
-                B(Lug,1744.,y+2.,120.,28.,20.,20.,Cream);
-                R(Lug,V(1750.,y-26.,30.),V(1750.,y-26.,44.),3.,Brass,4);
-            }
-            B(Lug,1600.,1185.,30.,55.,30.,3.,Teak);
-            for(int a=-1;a<=1;a+=2)for(int b=-1;b<=1;b+=2) R(Lug,V(1600.+a*40.,1185.+b*32.,12.),V(1600.+a*40.,1185.+b*27.,12.),10.,Dark,8);
-            for(int b=-1;b<=1;b+=2) R(Lug,V(1550.,1185.+b*28.,32.),V(1550.,1185.+b*28.,124.),3.,Brass,4);
-            R(Lug,V(1550.,1157.,124.),V(1550.,1213.,124.),3.,Brass,4);
-            B(Lug,1600.,1185.,48.,45.,24.,15.,Slate); B(Lug,1600.,1185.,48.,46.,3.,16.,Brass);
-            B(Lug,1610.,1185.,78.,32.,20.,14.,Ruby);
-
-            // --- gold drums in jewel bands, flanking the drive
-            const int Drm=Mk(ENightPart::Prop);
-            const double DG[4][2]={{1790.,480.},{1790.,1080.},{2260.,510.},{2260.,1050.}};
-            for(int i=0;i<4;++i)
-            {
-                const double u=DG[i][0],y=DG[i][1];
-                K.Block(Drm,V(u*S,y,50),V(32,32,50));
-                R(Drm,V(u,y,0.),V(u,y,92.),42.,Gold,8);
-                R(Drm,V(u,y,22.),V(u,y,28.),44.,Jewel[i%5],8);
-                R(Drm,V(u,y,64.),V(u,y,70.),44.,Jewel[(i+2)%5],8);
-                R(Drm,V(u,y,92.),V(u,y,100.),44.,Brass,8);
-            }
-
-            // --- potted palms with spreading fronds
-            const int Plm=Mk(ENightPart::Prop);
-            const double PG[5][2]={{1400.,1180.},{1880.,455.},{1880.,1105.},{2600.,500.},{2600.,1060.}};
-            for(int i=0;i<5;++i)
-            {
-                const double u=PG[i][0],y=PG[i][1];
-                K.Block(Plm,V(u*S,y,25),V(21,21,25));
-                R(Plm,V(u,y,0.),V(u,y,44.),30.,Jade,8);
-                R(Plm,V(u,y,44.),V(u,y,50.),33.,Brass,8);
-                R(Plm,V(u,y,50.),V(u,y,52.),27.,Soil,8);
-                R(Plm,V(u,y,50.),V(u,y,200.),7.,Teak,4);
-                for(int a=0;a<6;++a)
-                {
-                    const double c=cos(a*UE_DOUBLE_PI/3.+.4),s=sin(a*UE_DOUBLE_PI/3.+.4);
-                    R(Plm,V(u,y,200.),V(u+c*38.,y+s*38.,258.),5.,Leaf,4);
-                    R(Plm,V(u+c*38.,y+s*38.,258.),V(u+c*80.,y+s*80.,222.),4.,Leaf,4);
-                }
-            }
+            // Clear a continuous route through the portico to the gallery.
+            const FWelcome Reception{{K,Ceilings,Deck,0.,0.,1.,S,Jade,Cream}};
+            Reception.Assemble();
+            for(const V& P:{V(1357,1159,0),V(1905,465,0),V(1937,1166,0),V(2523,468,0),V(2530,1099,0)})
+                Jardiniere(Mk(ENightPart::Prop),V(P.X*S,P.Y,0),33.,55.,Jade,CoralLight,P.X>1360.);
             Forecourt(Side,Deck);
         }
 

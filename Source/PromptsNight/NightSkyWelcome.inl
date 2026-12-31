@@ -1,0 +1,236 @@
+// Both porticos have a full reception, mirrored about the stair hall.
+// Use the same luggage, book and bell as the concierge's suite upstairs.
+struct FWelcome : Furnishings
+{
+    void Lamp(int Id,V Base)const
+    {
+        const Ink Enamel(0x18605a,.25f,.12f),Light(0xffe9a5,.24f,.0f,1.3f);
+        Turn(Id,Base,0.,3.,14.,12.,Teak);
+        Turn(Id,Base,3.,5.,12.,8.,Brass);
+        Turn(Id,Base,5.,5.,8.,0.,Brass);
+        Rod(Id,Base+V(0,0,5),Base+V(0,0,43),2.3,Brass,8);
+        Turn(Id,Base,4.,16.,7.,3.4,Enamel);
+        Turn(Id,Base,15.,18.,4.,4.,Saffron);
+        Turn(Id,Base,18.,18.,4.,0.,Saffron);
+        for(double A:{-1.,1.})
+        {
+            const V Joint=Base+V(A*22.,0,43.);
+            Rod(Id,Base+V(0,0,34),Joint,1.8,Brass);
+            Rod(Id,Joint,Joint+V(0,-14,0),1.8,Brass);
+            Ball(Id,Joint+V(0,-14,0),V(3.,3.,3.),Saffron,8);
+        }
+        // Glass barrel shade. The bright strip underneath faces the ledger.
+        Rod(Id,Base+V(-20,-14,43),Base+V(20,-14,43),11.,Enamel,14);
+        Box(Id,Base+V(0,-14,35),V(20.,11.,1.5),Brass);
+        Box(Id,Base+V(0,-14,33),V(18.,10.,1.3),Light);
+        Rod(Id,Base+V(-14,-20,33),Base+V(-14,-20,17),.52,Brass,4);
+        Ball(Id,Base+V(-14,-20,17),V(1.7,1.7,2.7),Saffron,8);
+    }
+
+    // Mirror the cabinet but keep the lettering and the ten past ten
+    // clock face readable on both wings.
+    void Timepiece(int Id)const
+    {
+        const V C(1510,1235,242);
+        auto Point=[&](double U,double D,double Z){return C+V(-M*U,-D,Z);};
+        const Ink Ivory(0xffe9bf,.58f,.0f,.22f),Wine(0x642030,.62f);
+        for(int I=0;I<24;++I)
+        {
+            const double A=I*UE_DOUBLE_PI/12.;
+            auto Mark=[&](double L,double D){return Point(sin(A)*L,D,cos(A)*L);};
+            const bool Major=I%2==0;
+            const double Length=Major?69.:61.;
+            Rod(Id,Mark(43.,1.),Mark(Length,1.),Major?3.8:2.4,Major?Brass:Saffron);
+            if(Major)Ball(Id,Mark(Length-2.,4.),V(3.,3.,3.),GlassLit,6);
+        }
+        Rod(Id,Point(0,-6,0),Point(0,5,0),49.,JadeDark,32);
+        Rod(Id,Point(0,5,0),Point(0,9,0),46.,Brass,32);
+        Rod(Id,Point(0,9,0),Point(0,10,0),42.,Ivory,40);
+        for(int I=0;I<12;++I)
+        {
+            const double A=I*UE_DOUBLE_PI/6.;
+            const double L=I%3?32.:28.;
+            Rod(Id,Point(L*sin(A),10.6,L*cos(A)),Point(38.*sin(A),10.6,38.*cos(A)),
+                I%3?1.55:2.5,Wine,5);
+        }
+        Rod(Id,Point(0,12,0),Point(-19.,12.,15.),2.4,Dark);
+        Rod(Id,Point(0,13,0),Point(26.,13.,16.),1.65,Dark);
+        Rod(Id,Point(0,13,0),Point(0,16,0),4.,Coral,10);
+    }
+
+    void Clerk(int Id)const
+    {
+        const Ink Oak(0x984429,.56f),InkWell(0x112b34,.49f),Wood(0x612b24,.69f);
+        Box(Id,V(1510,1250,160),V(180,6,160),Teak);
+        Block(Id,V(1510,1249,161),V(180,7,161));
+        for(double Z:{9.,103.,319.})Box(Id,V(1510,1240,Z),V(182,8,4),Brass);
+        for(double A:{-1.,1.})
+        {
+            Box(Id,V(1510+A*178,1238,162),V(4,8,158),Brass);
+            Box(Id,V(1510+A*88,1239,239),V(2,5,78),Saffron);
+            // Two wall-mounted racks per lobby, twelve hooks apiece.
+            const V Start(1510.+A*132.,1243.,150.);
+            Box(Id,Start+V(0,0,82),V(40.,2.,82.),Wood);
+            Block(Id,Start+V(0,-9,82),V(40.,11.,82.));
+            for(int I=0;I<=4;++I)Box(Id,Start+V(0,-10,40*I),V(40.,12.,1.6),Oak);
+            for(int J=0;J<=3;++J)Box(Id,Start+V(26.*J-39.,-10,80),V(1.25,12.,81.),Oak);
+            for(int I=0;I<4;++I)
+                for(int J=0;J<3;++J)
+                {
+                    const V Hook=Start+V(26.*J-26.,-13,40.*I+28.);
+                    Rod(Id,Hook+V(0,11,2),Hook+V(0,-4,5),1.18,Brass);
+                    if((I*3+J+int(A*M))%4==0)continue;
+                    Rod(Id,Hook+V(0,0,5),Hook-V(0,0,7),.91,Brass,4);
+                    Box(Id,Hook-V(0,0,11),V(6.5,1.,7.),I%2?Jade:Velvet);
+                    Box(Id,Hook-V(0,1.,11),V(4.7,.38,2.3),Brass);
+                    Rod(Id,Hook+V(0,-2.,4.),Hook+V(1.,-2.,-12.),.77,Saffron,4);
+                }
+            Box(Id,Start+V(0,-10,164),V(41.,13.,2.),Brass);
+        }
+        Timepiece(Id);
+        Box(Id,V(1510,1236,145),V(91,9,23),Brass);
+        Box(Id,V(1510,1227,145),V(88,1,20),InkWell);
+        const FSignPaint Pen{K.Art(Id),K.At(Place(V(1510,1225.4,145))),
+            K.Turn().RotateVector(V(-1,0,0)),K.Turn().RotateVector(V(0,-1,0))};
+        Pen.Label("CHECK IN",-74.25,-11.,22.,GlassLit);
+        for(double A:{-1.,1.})Pen.Disc(A*82.,0.,2.,Saffron);
+    }
+
+    void Desk()const
+    {
+        const int Counter=Group();
+        const Ink Pine(0x24544c,.5f),Jewel(0xb43639,.42f);
+        Box(Counter,V(1510,1065,55),V(165,35,55),Pine);
+        Block(Counter,V(1510,1065,55),V(165,35,55));
+        Block(Counter,V(1510,1065,114),V(172,40,4));
+        for(double Side:{-1.,1.})
+        {
+            for(double Z:{10.,99.})Box(Counter,V(1510,1065+Side*36.,Z),V(165,2.5,2.5),Brass);
+            // Brass grooves frame the front and reverse of the counter.
+            for(int I=-4;I<=4;++I)
+            {
+                const V C(1510.+I*36.,1065.+Side*36.,54.);
+                Box(Counter,C,V(15.,2.,37.),JadeDark);
+                Box(Counter,C+V(0,Side*2.,0),V(1.5,1.5,32.),Saffron);
+                for(double D:{-1.,1.})
+                    Box(Counter,C+V(D*9.,Side*2.,0),V(1.,1.,16.),Brass);
+            }
+        }
+        Box(Counter,V(1510,1065,4),V(167,37,4),Teak);
+        Box(Counter,V(1510,1065,107),V(169,39,3),Brass);
+        Box(Counter,V(1510,1065,114),V(172,40,4),Marble);
+        Box(Counter,V(1510,1065,113),V(173,41,1.4),Brass);
+        SignIn(Counter,V(1484,1064,118),V(1586,1050,118));
+        for(double A:{-1.,1.})
+        {
+            Lamp(Counter,V(1510.+134.*A,1080,118));
+            const V Post(1510.+A*150.,978.,0.);
+            Block(Counter,Post+V(0,0,49),V(5.,5.,49.));
+            Turn(Counter,Post,0.,4.,16.,16.,Dark);
+            Turn(Counter,Post,4.,10.,15.,7.,Brass);
+            Turn(Counter,Post,10.,10.,7.,0.,Brass);
+            Turn(Counter,Post,10.,94.,5.,3.8,Brass);
+            Turn(Counter,Post,82.,91.,6.8,6.8,Saffron);
+            Turn(Counter,Post,91.,94.,8.,8.,Brass);
+            Turn(Counter,Post,94.,94.,8.,0.,Brass);
+            Ball(Counter,Post+V(0,0,100),V(8.,8.,8.),Brass,10);
+        }
+        // The rope sags in front of the fluting. It never adds an
+        // invisible blocking wall in the space between the stanchions.
+        auto Rope=[](double T){return V(1510.+150.*T,978.,58.+29.*T*T);};
+        for(int I=-10;I<10;++I)
+            Rod(Counter,Rope(I*.1),Rope((I+1)*.1),3.7,I==-10 || I==9?Brass:Jewel,8);
+        // The clock, key cabinet and sign survive loss of the counter.
+        Clerk(Group());
+    }
+
+    void BellCart()const
+    {
+        const int Id=Group();
+        const V Foot(1844,970,0);
+        for(double XEnd:{-1.,1.})for(double YEnd:{-1.,1.})
+        {
+            const V Hub=Foot+V(43.*XEnd,26.*YEnd,10.);
+            const V Axle(0,YEnd,0);
+            Rod(Id,Hub-Axle*4.,Hub+Axle*4.,10.,Dark,12);
+            Rod(Id,Hub+Axle*4.,Hub+Axle*5.,7.,Brass,12);
+            Rod(Id,Hub+Axle*5.,Hub+Axle*6.,3.,Jade,8);
+            Box(Id,Hub+V(0,-5.*YEnd,6),V(4.,1.5,8.),Saffron);
+        }
+        Box(Id,Foot+V(0,0,24),V(56.,33.,4.),Brass);
+        Block(Id,Foot+V(0,0,25),V(56.,33.,5.));
+        Box(Id,Foot+V(0,0,29),V(54.,31.,1.),Velvet);
+        for(double A:{-1.,1.})
+        {
+            Block(Id,Foot+V(A*51.,0,83),V(3.,3.,53.));
+            Rod(Id,Foot+V(A*51.,0,28),Foot+V(A*51.,0,136),3.,Brass,10);
+            for(double B:{-1.,1.})
+                Rod(Id,Foot+V(A*51.,0,77),Foot+V(A*51.,24.*B,28),2.3,Brass);
+            Ball(Id,Foot+V(A*51.,0,80),V(5.,5.,5.),Saffron,8);
+        }
+        auto Hoop=[&](int J)
+        {
+            const double A=J*UE_DOUBLE_PI/16.;
+            return Foot+V(cos(A)*51.,0.,136.+42.*sin(A));
+        };
+        for(int I=0;I<16;++I)Rod(Id,Hoop(I),Hoop(I+1),3.2,Brass,8);
+        Turn(Id,Foot,178.,186.,7.,3.,Saffron);
+        Ball(Id,Foot+V(0,0,191),V(7.,7.,7.),Brass);
+        Suitcase(Id,Foot+V(-2.,0,46),V(43.,26.,16.),Slate,true);
+        Suitcase(Id,Foot+V(6.,2.,78.8),V(35.,20.,16.),Coral,true);
+        Suitcase(Id,Foot+V(1.,1.,107.6),V(23.,16.,12.),Cream,false);
+    }
+
+    // Painted drums at the carpet corners. Lacing and studs follow
+    // the curvature of each drum to sit proud of the wood.
+    void Drum(V Foot,Ink Enamel)const
+    {
+        const int Id=Group();
+        Turn(Id,Foot,0.,6.,38.,38.,Teak,16);
+        Turn(Id,Foot,6.,10.,39.,44.,Brass,16);
+        Turn(Id,Foot,10.,10.,44.,41.,Brass,16);
+        Turn(Id,Foot,10.,90.,41.,41.,Enamel,16);
+        Turn(Id,Foot,89.,96.,43.,44.,Brass,16);
+        Turn(Id,Foot,96.,96.,44.,42.,Brass,16);
+        Turn(Id,Foot,96.,99.,42.,42.,Teak,16);
+        Turn(Id,Foot,99.,99.,42.,38.,Teak,16);
+        Turn(Id,Foot,99.,100.,38.,37.,Cream,16);
+        Turn(Id,Foot,100.,100.,37.,0.,Cream,16);
+        Block(Id,Foot+V(0,0,50),V(32,32,50));
+        K.Small(Id,[&](auto& Mesh)
+        {
+            auto P=[&](int I,double R,double Z)
+            {
+                const double A=I*UE_DOUBLE_PI/8.;
+                return K.At(Place(Foot+V(R*cos(A),R*sin(A),Z)));
+            };
+            for(int I=0;I<16;++I)
+            {
+                const double Z=I%2?81.:19.;
+                Mesh.Rod(P(I,43.,Z),P(I+1,43.,100.-Z),1.5,Saffron,5);
+                Mesh.Rod(P(I,40.,Z),P(I,46.,Z),4.,Brass,7);
+            }
+        });
+    }
+
+    void Assemble()const
+    {
+        Desk();
+        BellCart();
+        for(double A:{-1.,1.})
+        {
+            // Turn the label and handle towards the red carpet.
+            Furnishings Stack=*this;
+            Stack.S=A;
+            const V Base(A>0?1826.:1746.,A>0?1167.:-466.,0.);
+            const int Id=Group();
+            Stack.Suitcase(Id,Base+V(0,0,22),V(40,26,22),Teak,true);
+            Stack.Suitcase(Id,Base+V(4,0,62.8),V(34,23,18),M*A>0?JadeDark:Velvet,true);
+            Stack.Suitcase(Id,Base+V(1,1,97.6),V(26,19,16),Cream,true);
+        }
+        Drum(V(1832,511,0),JadeDark);
+        Drum(V(1885,1079,0),Glass);
+        Drum(V(2260,510,0),Velvet);
+        Drum(V(2260,1050,0),JadeDark);
+    }
+};

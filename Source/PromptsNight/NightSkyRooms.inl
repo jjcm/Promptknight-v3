@@ -961,6 +961,37 @@
             }
         }
 
+        // Counter bell, blotter, guest book and fountain pen.
+        void SignIn(int Desk,V Table,V Bell)const
+        {
+            const Ink Hide(0xad492c,.44f),Paper(0xfff3cb,.88f),Indigo(0x32214b,.84f);
+            Turn(Desk,Bell,0.,4.,16.,15.,Dark,16);
+            Turn(Desk,Bell,4.,6.,15.,0.,Brass,16);
+            Ball(Desk,Bell+V(0,0,6.),V(13.,13.,10.),Brass,16);
+            Turn(Desk,Bell,6.,7.,13.8,13.5,Saffron,16);
+            Rod(Desk,Bell+V(0,0,14.),Bell+V(0,0,20.),1.7,Slate);
+            Ball(Desk,Bell+V(0,0,20.),V(4.5,4.5,2.),Saffron,8);
+            Box(Desk,Table+V(18,0,1),V(43.,27.,1.),Hide);
+            Box(Desk,Table+V(12,0,3),V(30.,17.,1.),JadeDark);
+            for(double End:{-1.,1.})
+            {
+                const V LeafTop=Table+V(12.+14.*End,0,6.);
+                Box(Desk,LeafTop-V(0,0,1.),V(13.5,16.,1.),Paper);
+                for(int I=0;I<5;++I)
+                {
+                    const V A=LeafTop+V(0,10.-4.8*I,0.);
+                    Box(Desk,A,V(10.,.16,.12),Teak);
+                    if(End>0. && I>=3)continue;
+                    const double W=3.+2.*(I%3);
+                    Box(Desk,A+V(W-9.,1.5,0),V(W,.32,.15),Indigo);
+                    Rod(Desk,A+V(2.*W-9.,1.4,.18),A+V(2.*W-7.,3.,.18),.34,Indigo,4);
+                }
+            }
+            Box(Desk,Table+V(12.,-11.,4.6),V(1.,11.,.25),Velvet);
+            Rod(Desk,Table+V(49.,-13.,3.),Table+V(54.,5.,3.),1.1,Dark);
+            Rod(Desk,Table+V(54.,5.,3.),Table+V(55.,9.,3.),1.1,Brass);
+        }
+
         void Concierge(int Desk)const
         {
             const Ink Hide(0xad492c,.44f),Pine(0x12433c,.5f),Oak(0x9f502c,.63f);
@@ -980,22 +1011,7 @@
             Box(Desk,D+V(0,0,12.),V(110.,35.,3.),Saffron);
             Box(Desk,D+V(0,0,110.),V(113.,38.,3.),Brass);
             Box(Desk,D+V(0,0,116.),V(116.,42.,3.),Marble);
-            // Counter bell, blotter, reservations book and a fountain pen.
-            const V Bell=D+V(-71,-12,119);
-            Turn(Desk,Bell,0.,4.,16.,15.,Dark);
-            Turn(Desk,Bell,4.,6.,15.,0.,Brass);
-            Ball(Desk,Bell+V(0,0,6.),V(13.,13.,10.),Brass,14);
-            Rod(Desk,Bell+V(0,0,14.),Bell+V(0,0,20.),1.7,Slate);
-            Ball(Desk,Bell+V(0,0,20.),V(4.5,4.5,2.),Saffron,8);
-            Box(Desk,D+V(18,0,120),V(43.,27.,1.),Hide);
-            Box(Desk,D+V(12,0,122),V(30.,17.,1.),JadeDark);
-            for(double End:{-1.,1.})
-            {
-                Box(Desk,D+V(12.+14.*End,0,124.),V(13.5,16.,1.),Cream);
-                for(int I=0;I<5;++I)Box(Desk,D+V(12.+14.*End,10.-4.8*I,125.),V(10.-(I%2)*3.,.39,.22),Teak);
-            }
-            Rod(Desk,D+V(49.,-13.,122.),D+V(54.,5.,122.),1.1,Dark);
-            Rod(Desk,D+V(54.,5.,122.),D+V(55.,9.,122.),1.1,Brass);
+            SignIn(Desk,D+V(0,0,119.),D+V(-71,-12,119.));
 
             // A wall of cubbyholes stands on the desk. Each key
             // hangs from a peg, with a tag visible on the aisle side.
