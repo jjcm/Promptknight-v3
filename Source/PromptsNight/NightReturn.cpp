@@ -8,12 +8,26 @@
 #include "NightSound.h"
 #include "Engine/World.h"
 
+namespace
+{
+bool AidReady(AActor* Subject,float Elapsed)
+{
+    if(auto* Patient=Cast<ANightFighter>(Subject))
+    {
+        // Multiple helpers may finish before our personal five seconds.
+        // Retain the solo fallback for a slow first replication. Only the
+        // host can award a revive, at the current shared deadline.
+        return Patient->ReviveProgress()>=1.f || Elapsed>=ANightFighter::ReviveSeconds;
+    }
+    return Elapsed>=ANightAmbulance::HoldTime;
+}
+}
+
 void ANightPilot::ReleaseAid(bool LetGo)
 {
     AActor* Subject=AidSubject.Get();
     if(!Subject)return;
-    const float Needed=Subject->IsA<ANightAmbulance>()?ANightAmbulance::HoldTime:ANightFighter::ReviveSeconds;
-    if(LetGo && Playing() && Time()-AidPressed>=Needed)
+    if(LetGo && Playing() && AidReady(Subject,Time()-AidPressed))
     {
         if(!AidCommitted)
         {
@@ -40,7 +54,7 @@ void ANightPilot::UpdateAid()
         ReleaseAid();
         return;
     }
-    if(!AidCommitted && Elapsed>=Needed){ReleaseAid(true);return;}
+    if(!AidCommitted && AidReady(Subject,Elapsed)){ReleaseAid(true);return;}
     if(Time()-AidPulse>.23f)
     {
         AidPulse=Time();

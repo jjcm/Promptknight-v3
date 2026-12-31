@@ -999,11 +999,29 @@ struct FFort
             Lo=Hi;
         }
     }
+    // Each slice is a ring of tilted plates. The long axis climbs the
+    // roof and the short one points out of the sheet. Cover the wider
+    // edge of each trapezoid so even the corner folds stop a capsule.
+    // The first 2 cm cover raised seams. The rest lies behind the paint.
+    void RoofCourse(int Id,V C,V Low,V High,int Faces)
+    {
+        const V Rise=High-Low;
+        const double Arc=Pi/Faces;
+        const double Breadth=FMath::Max(Low.X,High.X)*tan(Arc)+.8;
+        const FQuat Climb(V::RightVector,atan2(Rise.X,Rise.Z));
+        const V Size(9.,Breadth,Rise.Size()*.5+1.4);
+        const V Inside=(Low+High)*.5-Climb.GetAxisX()*7.;
+        for(int K=0;K<Faces;++K)
+        {
+            const FQuat Face(V::UpVector,K*Arc*2.);
+            Kit.Block(Id,C+Face.RotateVector(Inside),Size,Face*Climb);
+        }
+    }
+
     // An eight-sided copper hat with a curve in it. Rows are distance to a face and height.
     template<int Count>
     void Helm(int Id,V C,const double (&Rows)[Count][2])
     {
-        if(!Ornate)return;
         const double Corner=1./cos(Eighth*.5);
         // One curve through all of the rows. X is the distance to a face, and U goes from row J
         // to the next one.
@@ -1018,12 +1036,19 @@ struct FFort
             const double M=Taper(J)*Rise,N=Taper(J+1)*Rise;
             return V(Rows[J][0]+U*(M+U*(3.*Gain-2.*M-N+U*(M+N-2.*Gain))),0.,Rows[J][1]+U*Rise);
         };
+        // Collision and rendering share the exact three chords per sheet,
+        // including headless worlds. These all belong to the same roof HP.
+        constexpr int Cuts=3;
+        for(int J=0;J+1<Count;++J)for(int I=0;I<Cuts;++I)
+            RoofCourse(Id,C,Curve(J,double(I)/Cuts),Curve(J,double(I+1)/Cuts),8);
+        Kit.Block(Id,C+Lift(Rows[Count-1][1]),V(9.,9.,12.));
+        if(!Ornate)return;
         for(int J=0;J+1<Count;++J)for(int K=0;K<8;++K)
         {
             // Every sheet bends with the curve, and is darker where the next one laps over it.
             const V D=Compass((K-.5)*Eighth)*Corner,E=Compass((K+.5)*Eighth)*Corner;
             const Tone Coat=(J*3+K)%4==0?Patina:(J+K)%3==0?Deep:Verdigris;
-            Sheet(Id,3,1,[&](double U,double W)
+            Sheet(Id,Cuts,1,[&](double U,double W)
             {
                 const V P=Curve(J,U);
                 return C+FMath::Lerp(D,E,W)*P.X+Lift(P.Z);
@@ -1031,14 +1056,14 @@ struct FFort
         }
         // A single roll covers each corner, all the way from the eave to the top. Three rows go to
         // each sheet, and the first of all rounds off its lower end, which hangs over the eave.
-        const int Laps=(Count-1)*3+1;
+        const int Laps=(Count-1)*Cuts+1;
         for(int K=0;K<8;++K)
         {
             const V D=Compass((K+.5)*Eighth),Out=(D+Lift(.45)).GetSafeNormal(),Flank=Compass((K+.5)*Eighth+Quarter);
             const V Fall=(D*(-Taper(0)*Corner)-Lift(1.)).GetSafeNormal();
             Sheet(Id,Laps,4,[&](double U,double W)
             {
-                const double Row=U*Laps-1.,Nose=FMath::Max(0.,-Row),Place=FMath::Max(0.,Row)/3.,A=(W-.5)*Pi*1.1;
+                const double Row=U*Laps-1.,Nose=FMath::Max(0.,-Row),Place=FMath::Max(0.,Row)/Cuts,A=(W-.5)*Pi*1.1;
                 const int J=FMath::Min(int(Place),Count-2);
                 const V P=Curve(J,Place-J);
                 const double R=FMath::Lerp(6.,4.4,Place/(Count-1))*FMath::Sqrt(FMath::Max(0.,1.-Nose*Nose));
@@ -2311,10 +2336,6 @@ struct FFort
             Gargoyle(Cap,C+Compass(Bearing)*(274./cos(Eighth*.5))+Lift(702.5),Bearing,44.);
         }
         Lantern(Cap,C+Lift(640),13);
-        // The copper hat, in three boxes well inside it.
-        Kit.Block(Cap,C+Lift(800),V(145,145,80));
-        Kit.Block(Cap,C+Lift(970),V(92,92,90));
-        Kit.Block(Cap,C+Lift(1200),V(38,38,140));
 
         // One leaf of the gate, folded back against the splay.
         const int Gate=Panel(Part::Timber,{Front});
@@ -2990,7 +3011,12 @@ struct FFort
     {
         const int Id=Panel(Part::Masonry,Under);
         Kit.Block(Id,Axle+Lift(826),V(63,63,136));
-        Kit.Block(Id,Axle+Lift(1035),V(38,38,73));
+        // The two smaller sentry roofs are round with three folded courses.
+        // Use their actual eave, collar and tip heights.
+        RoofCourse(Id,Axle,V(104,0,954),V(72,0,1009),12);
+        RoofCourse(Id,Axle,V(72,0,1009),V(41,0,1082),12);
+        RoofCourse(Id,Axle,V(41,0,1082),V(6,0,1186),12);
+        Kit.Block(Id,Axle+Lift(1184),V(7.,7.,12.));
         if(!Ornate)return;
         constexpr int Sides=28;
         for(int K=0;K<4;++K)
@@ -3636,8 +3662,6 @@ struct FFort
         }
         static constexpr double Rows[][2]={{198,1440},{160,1510},{102,1612},{52,1712},{9,1804}};
         Helm(Lid,Axle,Rows);
-        Kit.Block(Lid,Axle+Lift(1484),V(122,122,50));
-        Kit.Block(Lid,Axle+Lift(1610),V(66,66,76));
         for(const double A:{0.,Quarter,Pi,-Quarter})Lucarne(Lid,FBay(Axle+Compass(A)*168.,A),1506);
         Finial(Lid,Axle+Lift(1800),54,0);
     }

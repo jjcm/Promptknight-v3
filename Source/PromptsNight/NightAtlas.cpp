@@ -1,4 +1,5 @@
 #include "NightAtlas.h"
+#include "NightSkyDrive.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/MemoryReader.h"
@@ -52,6 +53,67 @@ struct FIslandBook
         }
         Land.SetNumUninitialized(Expected);
         Reader.Serialize(Land.GetData(),Land.Num()*sizeof(FSample));
+
+        // Apply the authored ridges once, before terrain rendering, cooking
+        // collision or placing objects. The original biome paint and ecology
+        // continue to identify the unmodified atlas by its stamp.
+        TArray<uint8> Overlay;
+        const FString Relief=FPaths::ProjectContentDir()/TEXT("Archipelago/LanternRelief.pni");
+        if(!FFileHelper::LoadFileToArray(Overlay,*Relief))
+        {
+            UE_LOG(LogTemp,Fatal,TEXT("Missing island relief at %s"),*Relief);
+            return;
+        }
+        FMemoryReader ReliefData(Overlay);
+        uint32 Magic=0,Source=0,Changes=0,Digest=0;
+        ReliefData<<Magic<<Source<<Changes<<Digest;
+        if(ReliefData.IsError() || Magic!=0x31524e50u || Source!=Stamp || Changes>uint32(Expected) ||
+            Overlay.Num()!=int(16+6*Changes) || FCrc::MemCrc32(Overlay.GetData()+16,Overlay.Num()-16)!=Digest)
+        {
+            UE_LOG(LogTemp,Fatal,TEXT("Invalid Lantern relief or mismatched base island (%08x vs %08x)"),Stamp,Source);
+            return;
+        }
+        uint32 Last=0;
+        for(uint32 I=0;I<Changes;++I)
+        {
+            uint32 Index=0;
+            int16 Level=0;
+            ReliefData<<Index<<Level;
+            if((I && Index<=Last) || Index>=uint32(Expected) || Level<=Land[Index].Z)
+            {
+                UE_LOG(LogTemp,Fatal,TEXT("Invalid elevation entry %u"),I);
+                return;
+            }
+            Land[Index].Z=Level;
+            Last=Index;
+        }
+
+        // The terrace and the foundation share exactly one surveyed plot.
+        const FSite& Summit=NightSkyDrive::Hotel();
+        Sites.Add(Summit);
+        const FVector2D Base(Summit.Origin);
+        const FIntPoint CellAt(FMath::RoundToInt((Base.X+Half)/Pitch),FMath::RoundToInt((Base.Y+Half)/Pitch));
+        const int Range=FMath::CeilToInt((Summit.Radius+32768.)/Pitch);
+        for(int J=FMath::Max(0,CellAt.Y-Range);J<=FMath::Min(Grid,CellAt.Y+Range);++J)
+        for(int I=FMath::Max(0,CellAt.X-Range);I<=FMath::Min(Grid,CellAt.X+Range);++I)
+        {
+            const FVector2D Offset=FVector2D(I*Pitch-Half,J*Pitch-Half)-Base;
+            if(Offset.SizeSquared()>FMath::Square(Summit.Radius+32768.))continue;
+            auto& Cell=Land[I+J*(Grid+1)];
+            const int Clear=FMath::RoundToInt(Offset.Size()-Summit.Radius);
+            if(Clear<Cell.Space)Cell.Space=int16(Clear);
+            if(Offset.X>1000. && Offset.X<12600. && FMath::Abs(Offset.Y)<3300.)
+            {
+                double Nearest=MAX_dbl;
+                for(const auto& Dot:NightSkyDrive::Way)
+                    Nearest=FMath::Min(Nearest,FVector2D::DistSquared(Offset,FVector2D(Dot.X,Dot.Y)));
+                if(Nearest<=FMath::Square(1800.))
+                {
+                    const int Gap=FMath::Max(0,FMath::RoundToInt(FMath::Sqrt(Nearest))-50);
+                    if(Gap<Cell.Road)Cell.Road=uint16(Gap);
+                }
+            }
+        }
     }
 };
 const FIslandBook& Atlas()

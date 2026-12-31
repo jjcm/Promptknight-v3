@@ -65,6 +65,7 @@ namespace Ink
         FSlateFontInfo Face(EType Family,double Pixels);
         Point Measure(const FString& Value,double Size,EType Family=Bold);
         double Text(const FString& Value,double X,double MidY,double Size,C Color=Paper,EType Family=Bold,EAlign Align=Left,double Limit=0,double Shadow=0);
+        FString ClipLine(FString Value,double Size,EType Family,double Width);
         TArray<FString> Wrap(const FString& Value,double Size,EType Family,double W,int MaxRows);
         void Key(const FString& Label,double X,double Y,double Width=30,double Height=29);
         void Button(const FString& Name,const FString& Label,double X,double Y,double W,double Height,bool Primary=false,int Symbol=-1,bool Enabled=true);
@@ -87,7 +88,7 @@ namespace Ink
         void WatchTake();
         void Group();
         void Social();
-        void PartyNames();
+        bool PartyNames();
         void PartyContext();
         void Contacts();
         void InviteToast();
@@ -110,6 +111,7 @@ namespace Ink
         int SignalIndex(const FString& Sender) const;
         C SignalColor(const FString& Sender) const;
         void MapPanel(ANightFighter* Who,bool Big);
+        void PingLights();
         void Compass(ANightFighter* Who);
         void Reticle(ANightFighter* Who);
         double UpgradeCard();

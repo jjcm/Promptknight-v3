@@ -87,6 +87,20 @@ struct FNightSlot
     int AfterPickup(int Incoming,int Model=0) const;
 };
 
+// One sealed trajectory on the results state. The cosmetic replay never
+// rewinds a fighter or advances another projectile on the server.
+USTRUCT()
+struct FNightFinalShot
+{
+    GENERATED_BODY()
+    UPROPERTY() FVector_NetQuantize10 Origin=FVector::ZeroVector;
+    UPROPERTY() FVector_NetQuantize10 Hit=FVector::ZeroVector;
+    UPROPERTY() float Flight=-1.f;
+    UPROPERTY() int32 Seed=0;
+    float SlowSeconds()const;
+    FVector At(double Fraction)const;
+};
+
 USTRUCT()
 struct FNightMessage
 {
@@ -138,7 +152,11 @@ struct FNightGun
     bool Optic=false,Rangefinder=false;
     float Impact(float Zone,float Distance=0.f,bool IsBot=false) const
     {
-        const float Loss=FMath::Clamp((Distance/Falloff-1.f)*.36f,0.f,.68f);
+        // A shell delivers full energy in a room. The choke sets the start
+        // of a smooth decline to 8% at three times that distance. Apply it
+        // per pellet at contact, including any range upgrade on this gun.
+        const float Loss=Pellets>1?.92f*FMath::SmoothStep(Falloff,3.f*Falloff,Distance)
+                                  :FMath::Clamp((Distance/Falloff-1.f)*.36f,0.f,.68f);
         return Damage*Zone*(1.f-Loss)*(IsBot?.79f:1.f);
     }
 };
@@ -251,6 +269,16 @@ struct FNightHarvest
     UPROPERTY() uint32 Round=0;
 };
 
+// Only state changes travel over the network. Negative IDs mark a
+// startled flock for six seconds. Individual kills last for the round.
+USTRUCT()
+struct FNightBirdEvent
+{
+    GENERATED_BODY()
+    UPROPERTY() int32 Id=0;
+    UPROPERTY() float At=0.f;
+};
+
 UCLASS()
 class ANightState : public AGameStateBase
 {
@@ -265,10 +293,13 @@ public:
     UPROPERTY(Replicated) TArray<FNightSeat> Roster;
     UPROPERTY(Replicated) TArray<FString> Lineup;
     UPROPERTY(Replicated) TArray<FNightMessage> Feed;
+    UPROPERTY(Replicated) FNightFinalShot FinalShot;
+    float ReplayAge() const;
     UPROPERTY(Replicated) TArray<FString> PublicPool;
     UPROPERTY(Replicated) FString Match;
     UPROPERTY(Replicated) FNightWearLog Damage;
     UPROPERTY(Replicated) TArray<FNightHarvest> Harvest;
+    UPROPERTY(Replicated) TArray<FNightBirdEvent> BirdEvents;
     UFUNCTION(NetMulticast,Unreliable)
     void Harvested(uint32 Round,int32 Bed);
     UFUNCTION(NetMulticast,Unreliable)

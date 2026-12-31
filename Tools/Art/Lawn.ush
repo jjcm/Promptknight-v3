@@ -92,7 +92,45 @@ float2 reach=wind*(240.*tuft.g+90.*blade.g)+side*(160.*tuft.r+120.*tuft.b+70.*bl
 reach*=smoothstep(.04,.23,Trail)*(1.+2.4*Trail*(1.-Trail));
 reach*=rsqrt(1.+dot(reach,reach)/8800.);
 float4 paint=Texture2DSampleGrad(Palette,PaletteSampler,(ground+reach)/384000.+.5,px.xy/384000.,py.xy/384000.);
+// A new drive can join the locked island painting without rebaking it.
+// Wheel marks share the rutted shoulder's curve. Feather in the brushes
+// already sampled above, then merge the existing road once at the fork.
+[branch]
+if(Spur.y>.001)
+{
+    float s=Spur.x;
+    float spread=abs(s+tuft.g*70.+blade.b*26.+tuft.r*30.);
+    float dust=(1.-smoothstep(205.,383.,spread))*smoothstep(.17,.91,Spur.y);
+    float ruts=1.-smoothstep(9.,31.+min(stretch,75.),abs(abs(s+11.*tuft.b)-85.));
+    float bed=1.-smoothstep(28.,68.,abs(s+23.*tuft.r));
+    float tint=.97+.24*tuft.r+.13*tuft.g+.16*blade.g-.17*ruts*show.x-.09*bed;
+    float3 gravel=lerp(float3(.55,.308,.130),float3(.695,.420,.201),saturate(.47+1.3*tuft.b))*tint;
+    paint.rgb=lerp(paint.rgb,gravel,dust*(1.-.83*paint.a));
+    paint.a=max(paint.a,dust);
+}
 float3 hue=paint.rgb;
+
+// Each slope carries the local mix of the eight bedrock colours. Use the
+// continuous vertex gradient for grass caps so tile boundaries never show.
+float steep=Ore.y;
+float3 stoneTone=hue;
+float mineralMix=0.;
+[branch]
+if(steep>.001)
+{
+    //@ beds
+    float loadStone=smoothstep(.025,.91,steep+.78*wash.r+.52*rift.g);
+    float3 ledge=float3(Mineral.xy,Ore.x)*geology;
+    float moss=(1.-smoothstep(.26,.83,steep))*.12;
+    ledge=lerp(ledge,hue,moss);
+    stoneTone=ledge;
+    mineralMix=loadStone;
+    hue=lerp(hue,ledge,loadStone);
+    // Past the turf cap, retire the plan-projected brushes which would
+    // stretch into vertical streaks on a sheer wall.
+    if(loadStone>.995 && Bank.x<.02)return saturate(ledge*.89);
+}
+
 
 [branch]
 if(show.x<=0.)return saturate(hue*Tint.g);
@@ -202,4 +240,4 @@ if(show.y*(turf+path)>.02)
     tone*=1.-.28*path*cover.y;
     tone=lerp(tone,lerp(petal,stone,path),.78*cover.x);
 }
-return saturate(tone*Tint.g);
+return saturate(lerp(tone*Tint.g,stoneTone*.89,mineralMix*mineralMix*(1.-drift)));

@@ -73,7 +73,11 @@ public:
     float ReviveProgress() const;
     UPROPERTY(Replicated) TObjectPtr<ANightFighter> Raising;
     UPROPERTY(Replicated) TObjectPtr<ANightFighter> Rescuer;
-    UPROPERTY(Replicated) float RescueStart=-20.f;
+    UPROPERTY(Replicated) float RescueDue=-20.f;
+    UPROPERTY(Replicated) uint8 RescueCount=0;
+    TArray<TWeakObjectPtr<ANightFighter>,TInlineAllocator<3>> RescueTeam;
+    void RefreshRescuers();
+    void StopRescuers();
     float RescueContact=-20.f;
     uint16 RescueTicket=0;
     bool RescueConfirmed=false;
@@ -130,6 +134,7 @@ public:
     float HealPhase() const;
     float DownTime() const;
     FVector AimOrigin() const;
+    ANightFighter* SightTarget(FVector Eye,FVector Axis,int& RangeMetres) const;
     FRotator Sight() const;
     double FollowSlide(FRotator Look,float Dt,bool Manual);
     FVector CameraPoint(FRotator R,float Ads) const;
@@ -233,9 +238,12 @@ public:
     UPROPERTY(Replicated) float HitAt=-20;
     UPROPERTY(ReplicatedUsing=OnRep_Wound) FNightWound Wound;
     UFUNCTION() void OnRep_Wound(const FNightWound& Previous);
+    void ShowWound(const FNightWound& Previous);
+    TOptional<FNightWound> PendingImpact;
     float WardFlash=-20,ShatterFlash=-20,HealthFlash=-20;
     int WardEcho=0,HealthEcho=0;
     UPROPERTY(Replicated) float EndAt=-20;
+    UPROPERTY(Replicated) float FinalHold=0.f;
     UPROPERTY(Replicated) TArray<FNightSlot> Gear;
     UPROPERTY(Transient) TObjectPtr<ANightPilot> Pilot;
     TWeakObjectPtr<ANightFighter> Quarry,Threat;
@@ -276,6 +284,8 @@ private:
     bool PlaceDrop(int Kind,const FNightSlot* Payload);
     void SweepPickups();
     bool TryDown(ANightFighter* Source,int Reason);
+    void CheckBleedOut();
+    float LastBleedAt=0.f;
     void UpdateTrade();
     bool CanReachSupply(const ANightSupply& Item,float Range) const;
     FNightRecharge Recharge;

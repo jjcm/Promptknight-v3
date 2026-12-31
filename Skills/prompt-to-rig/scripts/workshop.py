@@ -15,6 +15,8 @@ from PIL import Image
 
 from glb_io import GLB, at, require
 
+MOVEMENTS = ('idle', 'walk', 'run', 'sprint')
+
 
 def dump(path, value):
     path = Path(path)
@@ -258,6 +260,13 @@ def build_surface(model, spec, target, attempt, out, *, capture_initial=False, c
     return pose.Actor(target)
 
 
+def directions(key, actor):
+    """Export camera prompts without starting a film worker or reading its environment."""
+    import direct
+    return {action: direct.cue(key, actor, action, 0, local_steps=4)['prompt']
+            for action in MOVEMENTS}
+
+
 def bind(model, spec, out, receipt, *, capture_initial=False, concept=None):
     import camera
     import pose
@@ -279,10 +288,7 @@ def bind(model, spec, out, receipt, *, capture_initial=False, concept=None):
                 raise ValueError(attempt['error']) from e
             continue
         attempt.update(passed=True, joints=len(actor.names))
-        import direct
-        cue = {action: direct.cue(key, actor.meta, action, 0)['prompt']
-               for action in ('idle', 'walk', 'run')}
-        dump(out/'directions.json', cue)
+        dump(out/'directions.json', directions(key, actor.meta))
         cfg = camera.design(actor)
         dump(out/'camera.json', cfg)
         p = pose.sample(actor, .03, g=-1, aim=.73)

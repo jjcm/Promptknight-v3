@@ -79,7 +79,7 @@ static const FBody& Body(int Region,bool Hare)
     return Profile;
 }
 }
-void FBrushLife::FAnimal::Settle(USceneComponent* Parent,FVector Ground,int Cell,int Biome,FRandomStream& R)
+void FBrushLife::FAnimal::Settle(FVector Ground,int Cell,int Biome,FRandomStream& R)
 {
     Patch=Cell;
     Region=Biome;
@@ -88,20 +88,13 @@ void FBrushLife::FAnimal::Settle(USceneComponent* Parent,FVector Ground,int Cell
     Life=Anim=Footfall=Stride=Fright=0;
     Clock=R.FRandRange(0.f,31.f);
     Heading=FRotator(0,R.FRand()*360,0).Vector();
-    const auto& M=Burrow::Body(Region,Hare).Fur;
-    if(!Skin.IsValid())Skin=M.Render(Parent);
-    else M.Section(Skin.Get(),0,TEXT("Enamel"));
-    Skin->SetWorldLocation(Position-FVector(0,0,110.));
-    Skin->SetVisibility(true);
-    Skin->SetCullDistance(5700.f);
 }
-void FBrushLife::FAnimal::Present(ANightIsland& Land,FVector Camera,FVector Approach,float Dt)
+void FBrushLife::FAnimal::Advance(ANightIsland& Land,FVector Approach,float Dt)
 {
     using V=FVector;
     Life+=Dt;
     Clock+=Dt;
     Fright=FMath::Max(0.f,Fright-Dt);
-    auto* Model=Skin.Get();
     const double Proximity=V::DistSquared(Approach,Position);
     if(Proximity<FMath::Square(821.))
     {
@@ -131,14 +124,46 @@ void FBrushLife::FAnimal::Present(ANightIsland& Land,FVector Camera,FVector Appr
         }
     }
     else Stride=FMath::FInterpTo(Stride,0.f,Dt,10.f);
-    const double Run=FMath::Clamp(Stride*.0035,0.,1.);
-    const double Swing=sin(Footfall)*Run;
+}
+FTransform FBrushLife::FAnimal::Transform() const
+{
+    const double Swing=sin(Footfall)*FMath::Clamp(Stride*.0035,0.,1.);
     const double Bounce=Hare?FMath::Max(0.,Swing)*29.:FMath::Abs(Swing)*6.;
+    const FVector Up=ANightIsland::Normal(Position.X,Position.Y);
+    return FTransform(FRotationMatrix::MakeFromZX(Up,Heading).ToQuat(),Position+FVector(0,0,Bounce+1.));
+}
+FQuat FBrushLife::FAnimal::HeadTurn() const
+{
+    const double Run=FMath::Clamp(Stride*.0035,0.,1.);
+    return FRotator(7.*cos(Clock*5)-8.*sin(Footfall)*Run,16.*sin(.93*Clock)*(1.-Run),4.*sin(Clock*1.7)).Quaternion();
+}
+void FBrushLife::FAnimal::Draw(USceneComponent* Parent,FVector Camera,float Dt,float Fall)
+{
+    using V=FVector;
     const double Distance=V::Dist(Camera,Position);
-    const double Hide=FMath::Max(FMath::SmoothStep(4110.,5280.,Distance),1.-FMath::SmoothStep(0.,.37,double(Life)));
-    const auto Up=Land.Normal(Position.X,Position.Y);
-    Model->SetWorldLocationAndRotation(Position+V(0,0,Bounce+1.-Hide*95.),FRotationMatrix::MakeFromZX(Up,Heading).ToQuat());
-    if((Anim-=Dt)>0.f || Hide>.99 || !Model->WasRecentlyRendered(.35f))return;
+    if(Distance>=6700.)
+    {
+        if(Skin.IsValid())Skin->SetVisibility(false);
+        return;
+    }
+    if(!Skin.IsValid())
+    {
+        Skin=Burrow::Body(Region,Hare).Fur.Render(Parent);
+        Skin->SetCullDistance(6900.f);
+    }
+    auto* Model=Skin.Get();
+    Model->SetVisibility(true);
+    const double Swing=sin(Footfall)*FMath::Clamp(Stride*.0035,0.,1.);
+    // Fold into the ground after a short sideways tumble. Never use a
+    // cosmetic pose to drive server collision or leave a blocking corpse.
+    const double Flip=FMath::SmoothStep(0.,.38,double(Fall));
+    const double Hide=FMath::Max(FMath::SmoothStep(5650.,6700.,Distance),
+        FMath::Max(1.-FMath::SmoothStep(0.,.24,double(Life)),FMath::SmoothStep(.46,.88,double(Fall))));
+    FTransform Frame=Transform();
+    Frame.ConcatenateRotation(FQuat(Heading,(Patch&1?1.:-1.)*1.63*Flip));
+    Frame.AddToTranslation(V(0.,0.,15.*Flip+62.*Flip*(1.-Flip)-Hide*108.));
+    Model->SetWorldTransform(Frame);
+    if(Fall>0 || (Anim-=Dt)>0.f || Hide>.99 || !Model->WasRecentlyRendered(.35f))return;
     Anim=Distance<2100.?1.f/45:1.f/20;
     const auto& Body=Burrow::Body(Region,Hare);
     TArray<V> Points=Body.Fur.P,Normals=Body.Fur.N;
@@ -152,79 +177,12 @@ void FBrushLife::FAnimal::Present(ANightIsland& Land,FVector Camera,FVector Appr
     };
     const double H=Hare?18:29;
     Bend(0,V(-20,0,H),FRotator(11.*Swing,24*sin(Clock*4),0.).Quaternion());
-    Bend(1,V(15,0,H+7),FRotator(7.*cos(Clock*5)-8.*Swing,16.*sin(.93*Clock)*(1.-Run),4.*sin(Clock*1.7)).Quaternion());
+    Bend(1,V(15,0,H+7),HeadTurn());
     for(int I=0;I<4;++I)
     {
         const double Step=Hare?(I>1?1.:-1.):I==1 || I==2?1.:-1.;
         Bend(I+2,Burrow::FBody::Hip(I,Hare),FQuat(V::RightVector,.63*Swing*Step));
     }
     Model->UpdateMeshSection_LinearColor(0,Points,Normals,{},{},{},false);
-}
-
-bool FBrushLife::Wander(ANightIsland& Land,FVector Eye,FVector Sound,FVector Threat,float Dt,bool Cut)
-{
-    using V=FVector;
-    const bool InAir=Eye.Z-Land.Height(Eye.X,Eye.Y)>2610.;
-    if(Cut || InAir)
-    {
-        for(auto& Animal:Animals)
-        {
-            Animal.Patch=INDEX_NONE;
-            if(Animal.Skin.IsValid())Animal.Skin->SetVisibility(false);
-        }
-        Search=0.;
-        if(InAir)return false;
-    }
-    bool Scattered=false;
-    if((Search-=Dt)<=0.)
-    {
-        Search=.39;
-        // Fixed patches, shared land survey, local visual reactions. Keep this
-        // separate from loot, match RNG, net relevance and bullet queries.
-        const FIntPoint Cell(FMath::FloorToInt(Eye.X/3130.),FMath::FloorToInt(Eye.Y/3130.));
-        for(int I=-1;I<=1;++I)for(int J=-1;J<=1;++J)
-        {
-            const FIntPoint Key=Cell+FIntPoint(I,J);
-            const int Code=(((Key.X+192)*512+Key.Y+192)*71)^31793;
-            FAnimal* Free=nullptr;
-            bool Occupied=false;
-            for(auto& Animal:Animals)
-            {
-                if(Animal.Patch==Code)Occupied=true;
-                if(Animal.Patch==INDEX_NONE && !Free)Free=&Animal;
-            }
-            if(!Free || Occupied)continue;
-            FRandomStream R(Code);
-            if(R.FRand()<.35f)continue;
-            const auto XY=FVector2D(Key)+FVector2D(R.FRandRange(.11,.89),R.FRandRange(.11,.89));
-            const auto P=Land.At(XY.X*3130.,XY.Y*3130.);
-            if(V::DistSquared(Eye,P)>FMath::Square(5050.) || NightReach::Trail(FVector2D(P))<400 ||
-               NightReach::Clearance(FVector2D(P))<175 || !Land.Room(P,62))continue;
-            Free->Settle(Land.Landscape,P,Code,NightReach::Climate(FVector2D(P)).Region(),R);
-            break;
-        }
-    }
-    for(auto& Animal:Animals)
-    {
-        if(Animal.Patch==INDEX_NONE || !Animal.Skin.IsValid())continue;
-        if(V::DistSquared(Eye,Animal.Position)>FMath::Square(5320.))
-        {
-            Animal.Skin->SetVisibility(false);
-            Animal.Patch=INDEX_NONE;
-            continue;
-        }
-        if(V::DistSquared(Sound,Animal.Position)<FMath::Square(3150.))
-        {
-            Scattered|=Animal.Fright<=0.;
-            Animal.Fright=2.8f;
-            Animal.Away=(Animal.Position-Sound).GetSafeNormal2D().RotateAngleAxis(12*sin(Animal.Patch),V::UpVector);
-        }
-        Animal.Present(Land,Eye,Threat,Dt);
-    }
-    return Scattered;
-}
-void FBrushLife::Clear()
-{
-    for(auto& Animal:Animals)if(Animal.Skin.IsValid())Animal.Skin->DestroyComponent();
 }
 }

@@ -103,6 +103,42 @@ class Mixer:
         gains = ref @ y[i:i+len(ref)] / (ref @ ref)
         return Match((i + start) / RATE, score[i], *gains)
 
+    def contact(self, shoe, floor, t, speed):
+        """Test both simultaneous layers after removing the other's contribution.
+
+        A strong surface impact can mask a quieter heel. Both layers start
+        in one mixer frame. Find their joint onset, then project the competing
+        sample out of the observation and the reference for each check.
+        """
+        keys = (shoe, floor)
+        refs = [template(k, speed, .108, 4000, 0.) for k in keys]
+        size = min(map(len, refs))
+        aligned = np.array([r[:size] for r in refs])
+        center = round(t * RATE)
+        start = max(0, center - round(.072 * RATE))
+        chunk = self.bands[4000][start:center + round(.072 * RATE) + size].mean(axis=1)
+        if len(chunk) < size:
+            self.require(False, f"Short recording at {t:.3f}s")
+            return
+        # Fit one gain per sample, enforcing positive polarity for both.
+        dots = np.array([correlate(chunk, r, mode="valid", method="fft") for r in aligned])
+        gains = np.linalg.solve(aligned @ aligned.T, dots)
+        power = np.r_[0., np.cumsum(chunk**2)]
+        energy = np.maximum(power[size:] - power[:-size], 1e-16)
+        explained = np.sum(dots * gains, axis=0) / energy
+        index = np.argmax(np.where((gains > 0).all(axis=0), explained, 0.))
+        data = chunk[index:index+size]
+        for i, key in enumerate(keys):
+            other = aligned[1-i]
+            basis = other / max(np.linalg.norm(other), 1e-10)
+            ref = aligned[i] - basis * (basis @ aligned[i])
+            signal = data - basis * (basis @ data)
+            dot = ref @ signal
+            gain = dot / max(ref @ ref, 1e-16)
+            score = dot / max(np.linalg.norm(ref) * np.linalg.norm(signal), 1e-16)
+            self.require(score > .38 and gain > .005,
+                         f"Missing {key} at {t:.3f}s (r={score:.3f}, gain={gain:.4f})")
+
     def color(self, match):
         # Isolate the probe shot before measuring the EQ. Rain carries a lot
         # of treble of its own. Allow 1 ms of group delay in each passband.
@@ -275,9 +311,7 @@ class Mixer:
         steps = re.findall(r"Night footstep ([0-9.]+) (\w+) ([0-9.]+) (\w+)", self.log)
         self.require(len(steps) >= 6, "Too few footfalls")
         for time, shoe, rate, floor in steps:
-            for key in (shoe, floor):
-                match = self.find(key, float(time)-.04, float(rate), seconds=.108)
-                self.require(match.score > .38, f"Missing step {key} at {time}s")
+            self.contact(shoe, floor, float(time)-.04, float(rate))
         print(f"  {len(steps)} steps, checked both shoe and ground")
 
         def check(key, row, pitch=1., floor=.35):
@@ -286,7 +320,12 @@ class Mixer:
             self.require(match.score > floor, f"Missing {key} at frame {int(row['frame'])}")
 
         skid = next(r for r in rows if r["skid"] >= 0.)
-        check("PowerSlide", skid, np.clip(.82+skid["speed"]*.00027, .89, 1.12))
+        slides = re.findall(r"Night slide ([0-9.]+) (Slide\w+) ([0-9.]+) ([0-9.]+)", self.log)
+        self.require(bool(slides), "Missing slide surface")
+        when, key, pitch, share = slides[0]
+        self.require(float(share) >= .70 and abs(float(pitch)-np.clip(.82+skid["speed"]*.00027, .89, 1.12)) < .04,
+                     f"Unexpected slide surface or pitch at {when}s")
+        check(key, skid, float(pitch))
         check("Handhold", next(r for r in rows if r["pull"] >= 0.))
         check("VaultTop", next(r for r in rows if r["pull"] >= .78))
         car = [r for r in rows if r["drive"]]

@@ -365,7 +365,8 @@ void FUI::Lobby()
         }
         else Sign(Wand,121,520,34,Sea);
         Text(P.Service->QueueLabel(),155,506,21,Paper,Bold,Left,399);
-        Text(Item->Message.IsEmpty()?Item->Prompt:Item->Message,155,532,18,Soft,Normal,Left,388);
+        const FString Detail=Item->Message.IsEmpty()?Item->Prompt:Item->Message;
+        Text(ClipLine(Detail.IsEmpty()?TEXT("From your reference image"):Detail,18,Normal,382),155,532,18,Soft,Normal);
         Box(155,549,382,4,Tint(Paper,.19),2);
         Box(155,549,382*FMath::Max(.015,Item->Progress),4,Lime,2);
     }
@@ -378,8 +379,7 @@ void FUI::Lobby()
         Box(84,484,486,76,Hue(0x0c1535,.95),16);
         Sign(Wand,125,522,31,Sea);
         FString Prompt=P.Draft.IsEmpty()?TEXT("Describe a new skin…"):P.Draft;
-        if(Prompt.Len()>28)Prompt=Prompt.Left(27)+TEXT("…");
-        Text(Prompt,157,522,21,P.Draft.IsEmpty()?Hue(0xdce3ee):Paper,Normal,Left,331);
+        Text(ClipLine(Prompt,21,Normal,331),157,522,21,P.Draft.IsEmpty()?Hue(0xdce3ee):Paper,Normal);
         Box(506,496,50,51,HotText?Lime:Hue(0x304570),12);
         Sign(Arrow,531,521,26,HotText?Night:Paper);
     }
@@ -392,8 +392,7 @@ void FUI::Lobby()
         Button(TEXT("practice"),TEXT("Island practice"),86,Start+138,230,52,false,Pin,!Locked && Synchronized);
         Text(TEXT("No stakes"),348,Start+164,20,Sea,Bold,Left,219,1);
     }
-    Tap(TEXT("rotate"),638,132,889,540);
-    PartyNames();
+    if(!PartyNames())Tap(TEXT("rotate"),638,132,889,540);
     if(Has)
     {
         double Y=717+Shift;

@@ -37,8 +37,7 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
     static int Step=0;
     static float Epoch=-1.f;
     static bool Shield=false,Spill=false,Waited=false,Settled=false,Ask=false,Done=false;
-    static bool Scattered=false,AskedAmmo=false,SawAmmo=false;
-    static float AskedAt=-1.f;
+    static bool Scattered=false,SawAmmo=false;
     static float Success=-1.f;
     static float PulseAt=-1.f;
     static const TCHAR* PulseName=nullptr;
@@ -140,16 +139,28 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
             Pilot.InputKey(Input);
         };
         static int Edge=0,Wrong=0,Dips=0;
-        static bool Aim=false;
+        static bool Aim=false,AimForZoom=false;
         static float Previous=0;
         if(Winner.IsAiming!=Aim)++Wrong;
-        if(Aim && Previous>.85f && Winner.LocalZoom<=.85f)++Dips;
+        // The exercise injects button edges AFTER FieldControls. The
+        // fighter integrates this frame's zoom after this sample, so a
+        // release and immediate re-press can still show the last release.
+        // Count a dropped scope only across two held samples. Still
+        // validate every single predicted aim flag, including all edges.
+        if(AimForZoom && Aim && Previous>.85f && Winner.LocalZoom<=.85f)
+        {
+            ++Dips;
+            UE_LOG(LogTemp,Warning,TEXT("Aim crew dip at %.3f edge %d, zoom %.3f -> %.3f, input %d, aim %d armed %d swap %.3f heal %.3f"),
+                Elapsed,Edge,Previous,Winner.LocalZoom,int(Aim),int(Winner.IsAiming),int(Winner.Armed()),Winner.SwapAt,Winner.HealAt);
+        }
         Previous=Winner.LocalZoom;
+        AimForZoom=Aim;
         static constexpr float Edges[]={.6f,.75f,.9f,1.05f,1.2f,1.35f,1.5f};
         if(Edge<UE_ARRAY_COUNT(Edges) && Elapsed>=Edges[Edge])
         {
             ++Edge;
             Aim=!Aim;
+            UE_LOG(LogTemp,Display,TEXT("Aim edge at %.3f button %d zoom %.3f"),Elapsed,int(Aim),Winner.LocalZoom);
             Key(EKeys::RightMouseButton,Aim);
         }
         static int Action=0;
@@ -298,27 +309,23 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
                 Capture(TEXT("Ground"));
                 Settled=true;
             }
-            if(!Server && Age>7.4 && FNightUse(Winner).Item==Drop)
+            if(!Server && Age>7.4 && !Pile && !Ask && FNightUse(Winner).Item==Drop)
             {
-                if(!Pile && !Ask)
-                {
-                    Pilot.Interact();
-                    Ask=true;
-                    AskedAt=Age;
-                }
-                else if(Pile && Ask && !AskedAmmo && Slot.Equipped && Age-AskedAt>.5f)
-                {
-                    if(Slot.Loaded!=7 || Slot.Spare!=0)return Fail(TEXT("reserve bundled into rifle"));
-                    Pilot.Interact();
-                    AskedAmmo=true;
-                }
+                Pilot.Interact();
+                Ask=true;
+            }
+            if(Server && Pile && Slot.Equipped && Age>8.f)
+            {
+                if(Slot.Loaded!=7 || Slot.Spare!=0)return Fail(TEXT("reserve bundled into rifle"));
+                // Step onto the pile. No second E or client pickup RPC.
+                Winner.SetActorLocation(Drop->GetActorLocation()+FVector(0,0,94),false,nullptr,ETeleportType::TeleportPhysics);
             }
         }
         if(Slot.Equipped && Slot.Tier==MaxTier && Slot.Loaded==7 && Slot.Spare==19 &&
            !Victim.Gear[Rifle].Equipped && Winner.Takedowns==1)
         {
             if(!VerifiedFruit || Winner.Shield!=75 || !Winner.FruitBag.IsEmpty())return Fail(TEXT("remote fruit use"));
-            if(!Shield || !Spill || !Settled || !SawAmmo || (!Server && (!Ask || !AskedAmmo)))return Fail(TEXT("missed milestone"));
+            if(!Shield || !Spill || !Settled || !SawAmmo || (!Server && !Ask))return Fail(TEXT("missed milestone"));
             if(!Server && FApp::CanEverRender() && !Scattered)return Fail(TEXT("guest missed fracture"));
             const bool Finish=Match.Feed.ContainsByPredicate([&](const FNightMessage& Message)
             {

@@ -14,15 +14,16 @@ import (
 // harvests. Wire 9 changes jump corrections and the squad result payload.
 // Wire 10 adds shared wildlife and changes the collision landscape.
 // Wire 11 isolates inventory actions and carried fruit replication.
+// Wire 12 combines the two protocols with the new terrain, weapons and final shot.
 const (
-	fullWire    = "11"
+	fullWire    = "12"
 	fullField   = 100
 	legacyField = 32
 	maxParty    = 4
 )
 
 func fullRoster(wire string) bool {
-	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == fullWire
+	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == fullWire
 }
 
 func capacity(pool string) (humans, field int) {

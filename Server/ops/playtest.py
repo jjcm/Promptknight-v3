@@ -97,6 +97,7 @@ def cli(argv=None):
     parser.add_argument('--quit-party',action='store_true',help='Close the application in a two-person lobby and verify immediate departure')
     parser.add_argument('--retire',choices=('host','guest'),help='Confirm a dead player can leave without ending play for the other client')
     parser.add_argument('--road-test',action='store_true',help='Two local opponents exchange a weapon and verify a vehicle impact')
+    parser.add_argument('--group-aid',action='store_true',help='Revive a downed host with two remote E holds in a local trio')
     parser.add_argument('--medic',action='store_true',help='Exercise a knockdown and an ambulance return as a duo')
     parser.add_argument('--travel',choices=('auto','reload','cold'),default='auto',
                         help='Mac timing runs can reload the host map or additionally discard shared art')
@@ -171,6 +172,9 @@ def cli(argv=None):
     if args.road_test and not (args.loopback and args.mode=='online' and args.clients==args.render==2
                                and args.party==1 and not args.fast_return):
         parser.error('--road-test requires --loopback --clients 2 --render 2 --party 1')
+    if args.group_aid and not (args.loopback and args.mode=='online' and args.clients==args.party==3 and
+                               not any((args.medic,args.closing,args.retire,args.fast_return,args.timing,args.road_test))):
+        parser.error('--group-aid requires --loopback --clients 3 --party 3')
     if args.medic or args.retire:assert args.mode=='online' and args.clients==args.party==2
     if args.retire:assert not any((args.medic,args.closing,args.fast_return,args.report))
     assert re.fullmatch('[a-z0-9_]{1,22}',args.tag) and re.fullmatch('[a-z0-9_]{1,40}',args.skin)
@@ -323,7 +327,7 @@ def main(opts):
             assert len(request(peer,'social?game=1')['party'])==2
             if opts.update_party=='queued':
                 pick=fixture_skin(1,opts.skin,request(peer,'locker?draw=1'))
-                request(peer,'party?game=1&wire=9',dict(action='ready',ready=True,skin=pick))
+                request(peer,'party?game=1&wire=12',dict(action='ready',ready=True,skin=pick))
             run_game(opts,dest,[accounts[which]])
             assert 'Restart after party departure '+opts.update_party in (dest/'0'/'game.log').read_text(errors='replace')
             for account,s in accounts:
@@ -425,6 +429,7 @@ def run_game(opts,dest,accounts):
                 command.append('-NightRetire')
                 if opts.retire=='guest':command.append('-NightRetireGuest')
             if opts.road_test:command.append('-NightRoadTest')
+            if opts.group_aid:command.append('-NightGroupAid')
             if opts.medic:command.append('-NightMedic')
             if opts.fast_return:command.append('-NightFastReturn')
             if i>=opts.render:command.append('-nullrhi')
@@ -546,7 +551,13 @@ def run_game(opts,dest,accounts):
             if opts.road_test:
                 side='host' if row['slot']==0 else 'guest'
                 assert 'Night transfer verified '+side in raw and 'Night road verified '+side in raw, 'Missing '+side+' proof'
-                row['road']=True
+                assert 'Night horn verified '+side in raw, 'Missing horn '+side
+                row['road']=row['horn']=True
+            if opts.group_aid:
+                side='guest '+str(row['slot']) if row['slot'] else 'host'
+                assert 'Night shared rescue verified '+side in raw
+                if opts.report:assert row['team']['revives']==1
+                row['sharedRescue']=True
             if opts.medic:
                 if row['slot']==0:assert 'Night rescue verified' in raw
                 else:assert 'Night rescue step 9 at' in raw

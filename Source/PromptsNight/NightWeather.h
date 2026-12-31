@@ -28,7 +28,7 @@ struct FNightLightRig
     TWeakObjectPtr<UDirectionalLightComponent> Sun,Fill;
     TWeakObjectPtr<USkyLightComponent> Skylight;
     TWeakObjectPtr<UExponentialHeightFogComponent> Mist;
-    TWeakObjectPtr<UMaterialInstanceDynamic> Sky,Water;
+    TWeakObjectPtr<UMaterialInstanceDynamic> Sky,Water,Basins;
     float Next=0;
     void Tick(const ANightState& State,float Dt);
 };

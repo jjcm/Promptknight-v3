@@ -110,6 +110,8 @@ A surface stretch failure can appear after an earlier repair changed the weights
 
 Forge 128 adds [a final surface path repair](PromptToRig.md#why-does-aiming-pull-a-sleeve-out-of-the-torso) before requesting another sculpt. It handles an open biped that failed the stretch check in isolation. It leaves accepted binds, trained readers, socket positions and every pass threshold alone. Run `python -B Tools/Forge/test_surface_paths.py` in the rig environment to reproduce the fault and check the rollback paths. The receipt method is `surface_paths`.
 
+Forge 129 also checks a matching pair of forward reaches. A single wrist caught on a prop cannot authorize the wider reach. The repair narrows the shared strip between short legs to preserve the four largest influences through packing. The same ordinary, held-out and packed poses must pass before recording starts.
+
 ### Rechecking a rejected fit
 
 The operator can run `python3 -B Tools/Forge/restage.py JOB_ID --reuse-sculpts` inside a newer Sabin studio release to retry a character that failed during rigging. This command is limited to an unfilmed shape rejection from an earlier revision. It takes both job locks, checks the prompt identity, seed and plate order, verifies the original images and worker receipts, then verifies the mesh, textures and metadata. If any check fails the job stays in place. The old state, designs, logs and timeline remain under `studies/earlyREVISION/JOB_ID`. Keep that original timeline when reporting end-to-end time. A retry can skip the drawing and sculpting work.

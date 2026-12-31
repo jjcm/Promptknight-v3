@@ -1,4 +1,5 @@
 #include "NightFighter.h"
+#include "NightFinale.h"
 #include "NightOrchard.h"
 #include "NightProfiling.h"
 #include "NightEvents.h"
@@ -91,7 +92,8 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,TokenRecovered);
     DOREPLIFETIME(ANightFighter,Raising);
     DOREPLIFETIME(ANightFighter,Rescuer);
-    DOREPLIFETIME(ANightFighter,RescueStart);
+    DOREPLIFETIME(ANightFighter,RescueDue);
+    DOREPLIFETIME(ANightFighter,RescueCount);
     DOREPLIFETIME(ANightFighter,Downed);
     DOREPLIFETIME(ANightFighter,CableTime);
     DOREPLIFETIME(ANightFighter,FromHigh);
@@ -124,6 +126,7 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,HitAt);
     DOREPLIFETIME(ANightFighter,Wound);
     DOREPLIFETIME(ANightFighter,EndAt);
+    DOREPLIFETIME(ANightFighter,FinalHold);
     DOREPLIFETIME(ANightFighter,EndDrop);
     DOREPLIFETIME(ANightFighter,EndVelocity);
     DOREPLIFETIME(ANightFighter,Gear);
@@ -499,29 +502,43 @@ bool ANightFighter::CanReachSupply(const ANightSupply& Item,float Range) const
 void ANightFighter::SweepPickups()
 {
     // Only the server scans. Use the small list of loose drops (never all
-    // actors), one pass per human every 60 ms, nearest matching item first.
+    // actors), one pass per human every 60 ms. Gather compatible refills
+    // together so a sprint through overlapping piles doesn't miss one.
     const float T=Now();
     if(T<NextSweep || !Alive() || HandsBusy() || Gliding || Staged || Bot)return;
     NextSweep=T+.06f;
     const auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();
     if(!Host || !Host->Match || !Host->Match->OnIsland() || Host->Match->Phase==ENightPhase::Results)return;
     ANightSupply* Best=nullptr;
-    double Distance=FMath::Square(double(AutoRadius));
+    TArray<ANightSupply*,TInlineAllocator<8>> Refills;
+    const double RadiusSq=FMath::Square(double(AutoRadius));
+    double Distance=RadiusSq;
     for(ANightSupply* Loot : Host->Items)
     {
         if(!IsValid(Loot))continue;
-        const bool Duplicate=Gear.IsValidIndex(Loot->Kind) && Gear[Loot->Kind].Matches(Loot->Cargo.Variant);
-        if(Loot->Kind!=Tonic && (!Duplicate || T<NextAction))continue;
         const double D=FVector::DistSquared(GetActorLocation(),Loot->GetActorLocation()+FVector(0,0,50));
         if(Loot->SharedBy.Get()==this)
         {
-            if(D<FMath::Square(double(CollectRadius)))continue;
+            const double Clear=FMath::Max(double(CollectRadius),double(AutoRadius)+25.);
+            if(T<Loot->SharedUntil || D<FMath::Square(Clear))continue;
             Loot->SharedBy.Reset();
         }
-        if(D>=Distance || !CanTake(*Loot) || !CanReachSupply(*Loot,AutoRadius))continue;
+        if(Loot->Kind==Ammo)
+        {
+            if(D<RadiusSq && CanTake(*Loot) && CanReachSupply(*Loot,AutoRadius))Refills.Add(Loot);
+            continue;
+        }
+        if(D>=Distance)continue;
+        const bool Duplicate=Gear.IsValidIndex(Loot->Kind) && Gear[Loot->Kind].Matches(Loot->Cargo.Variant);
+        if(Loot->Kind!=Tonic && (!Duplicate || T<NextAction))continue;
+        if(!CanTake(*Loot) || !CanReachSupply(*Loot,AutoRadius))continue;
         Best=Loot;
         Distance=D;
     }
+    // Pickup can remove an item. Finish scanning first, then recheck
+    // capacity for each stack. Use the chest refill before partial piles.
+    for(auto* Loot:Refills)if(Loot->Cargo.AmmoFor<0)Pickup(Loot);
+    for(auto* Loot:Refills)if(IsValid(Loot) && Loot->Cargo.AmmoFor>=0)Pickup(Loot);
     if(Best)Pickup(Best);
 }
 
@@ -631,6 +648,7 @@ bool ANightFighter::PlaceDrop(int Kind,const FNightSlot* Payload)
     TradeItem.Reset();
     TradeConfirmed=false;
     Loot->SharedBy=this;
+    Loot->SharedUntil=Now()+.85f;
     Loot->TossFrom(Here-Up*12.,100.f);
     Loot->ForceNetUpdate();
     return true;
@@ -701,9 +719,9 @@ void ANightFighter::Pickup(ANightSupply* Item)
 void ANightFighter::Collect(ANightSupply* Item,bool Trade)
 {
     if(!HasAuthority() || !IsValid(Item) || !CanTake(*Item))return;
-    // A walkover must not steal the use key from a gun or ammo in
-    // the same pile. Nectar still observes the server scan and carry cap.
-    if(Item->Kind!=Tonic && Now()<NextAction)return;
+    // Walking through a refill never delays a gun pickup or a held swap.
+    const bool Passive=Item->Kind==Tonic || Item->Kind==Ammo;
+    if(!Passive && Now()<NextAction)return;
     if(Trade!=DifferentModel(*Item) || !CanReachSupply(*Item,CollectRadius+15.f))return;
     if(Trade)
     {
@@ -720,7 +738,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
         Holding=false;
         ReloadAt=HealAt=-20.f;
     }
-    if(Item->Kind!=Tonic)NextAction=Now()+.17f;
+    if(!Passive)NextAction=Now()+.17f;
 #if !UE_BUILD_SHIPPING
     if(Bot && Now()<TakeUntil)++RoomItems;
 #endif
@@ -883,7 +901,7 @@ void ANightFighter::Finish(int Rank,const FString& Who)
 {
     if(Place>0)return;
     if(RescueTicket)StopRevive();
-    if(IsValid(Rescuer))Rescuer->StopRevive();
+    StopRescuers();
     // Leaving a seat and disabling movement both clear velocity. Preserve
     // the last impulse for the particles, including on remote clients.
     if(Rank>1)
@@ -1128,6 +1146,11 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
     FX.ColorContrast=FVector4(1,1,1,1.045);
     FX.ColorSaturation=FVector4(1.03,1,1.02,1.1);
     FX.VignetteIntensity=.28f+(IsValid(Ride)?0.f:LocalZoom*.21f);
+    if(const auto* State=GetWorld()->GetGameState<ANightState>();State && State->ReplayAge()>=0.f)
+    {
+        NightFinale::Camera(GetWorld(),State->FinalShot,State->ReplayAge(),View);
+        return;
+    }
     if(IsValid(Ride) && (!Passenger() || UsingTool())){Ride->DriveView(Face,View);return;}
     float Fov=FMath::Lerp(83.f,W.Lens,LocalZoom);
     if(Gliding)Fov=91;
@@ -1398,7 +1421,7 @@ void ANightFighter::PoseEffects(const FNightDrive& D,float Dt)
     };
     if(!Alive())return;
     const float Skid=SlideProgress(),Pull=PullPose();
-    if(Skid>=0 && LastSkid<0)Cue("PowerSlide",.436f,FMath::Clamp(.82f+float(GetVelocity().Size2D())*.00027f,.89f,1.12f));
+    if(Skid>=0 && LastSkid<0)Audio->SlideStart(*this);
     if(Pull>=0 && LastPull<0)Cue("Handhold",.384f);
     if(Pull>=.78f && LastPull<.78f)Cue("VaultTop",.337f);
     if(WasWinded && !Winded() && IsLocallyControlled() && !Bot)Cue("WindBack",.257f);
@@ -1502,7 +1525,7 @@ void ANightFighter::PoseEffects(const FNightDrive& D,float Dt)
         float Weight=FMath::Clamp(Pace/520.f,.46f,1.f)*(D.Crouching?.49f:1.f);
         const float StepPitch=NightFootfall::SizePitch(Rig.Balance)*Vary.FRandRange(.977f,1.023f);
         Audio->Footstep(this,FName(*FString::Printf(TEXT("%s%d"),Kind,ContactSerial%3)),Contact,
-                  Weight*(Ripple?.18f:.237f),StepPitch,ContactSerial);
+                  Weight*(Ripple?.18f:.237f),StepPitch,ContactSerial,D.Crouching || Pace<=NightRules::AimSpeed+37.f);
     }
 }
 // Only the owning player's visible body, hands and camera are eased.
@@ -1585,8 +1608,18 @@ void ANightFighter::Tick(float Dt)
 {
     NIGHT_TIMED_SCOPE(Fighter);
     Super::Tick(Dt);
-    if(HasAuthority() && RescueTicket)CheckRevive();
+    if(HasAuthority() && Downed)
+    {
+        CheckBleedOut();
+        if(Alive() && RescueCount)CheckRevive();
+    }
+    if(HasAuthority() && RescueTicket && (!IsValid(Raising) || !Raising->Downed))StopRevive();
     if(Zipline())SlideCable(Dt);
+    if(PendingImpact.IsSet() && (FinalHold<=0.f || DownTime()>=FinalHold))
+    {
+        ShowWound(*PendingImpact);
+        PendingImpact.Reset();
+    }
     if(Glowing)UpdateWard();
     if(GetLocalRole()==ROLE_AutonomousProxy || Catch.Phase>=0.f)StabilizeCatch(Dt);
 #if !UE_BUILD_SHIPPING
@@ -1657,6 +1690,9 @@ void ANightFighter::Tick(float Dt)
         }
         if(Place>1)
         {
+            // Keep the last posed skin still at the contact point. Its
+            // elimination and collision already settled on the authority.
+            if(FinalHold>0.f && DownTime()<FinalHold)return;
             if(!Departed)
             {
                 Departed=true;
@@ -1672,7 +1708,7 @@ void ANightFighter::Tick(float Dt)
             }
             return;
         }
-        if(!Departed && Winner && DownTime()>=FallSeconds())
+        if(!Departed && Winner && DownTime()>=FallSeconds() && CelebrationTime()>=-1.15f)
         {
             Departed=true;
             if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())FX->Celebrate(GetActorLocation()-FVector(0,0,EndDrop));

@@ -9,6 +9,10 @@ struct FNightLandscape;
 // Raw Reef geometry must always go through Art(Id) in world space.
 enum class ENightPart : uint8 { Timber, Masonry, Glass, Roof, Floor, Stair, Prop };
 
+// A panel may own one extra animated surface. It shares the primary
+// section's supports, health, visibility and break/restore handling.
+enum class ENightOverlay : uint8 { Breeze, Basin, Spray };
+
 // Dense landmarks keep their original render and damage sections. Footsteps
 // and imprints need only triangles whose XY bounds reach the sample.
 struct FNightFloorIndex;
@@ -22,6 +26,7 @@ struct FNightFaces
 struct FNightPanel
 {
     ENightPart Type=ENightPart::Timber;
+    ENightOverlay Overlay=ENightOverlay::Breeze;
     int Strength=0;
     bool Paving=false;
     bool Bedrock=false; // uncut crags and scree never carry courses of bricks
@@ -73,6 +78,9 @@ struct FNightArchitecture
         return FIntPoint(FMath::FloorToInt(At.X/1024.),FMath::FloorToInt(At.Y/1024.));
     }
     TArray<FNightPanel> Panels;
+    // Optional disjoint [first, end) vertex ranges of fine paint by
+    // panel. Dress transfers only these hints to the drawing components.
+    TMap<int,TArray<FIntPoint>> FineDetail;
     TArray<FNightChestSocket> Rooms;
     TArray<TArray<FVector>> Walks;
     // Immutable after Seal. A single chest can be reached by multiple
@@ -109,7 +117,10 @@ struct FNightBuild
     Reef::FReefMesh& Art(int Id);
     // Optional world-space detail for a dynamic banner or a paper lantern.
     // The additional draw belongs to the same breakable group.
-    Reef::FReefMesh& Ribbon(int Id);
+    Reef::FReefMesh& Ribbon(int Id,ENightOverlay Surface=ENightOverlay::Breeze);
+    // One water surface per basin, in place of a ribbon. Half widths
+    // follow the local axes. Round pools use a 48-sided rim.
+    void PoolSurface(int Id,V Center,FVector2D Half,bool Round=false);
     void Kindle(int Id,V WorldCenter,double Radius,uint32 Hue=0xff8629);
     void Coals(int Id,V Bed,double Radius,bool Compact=false);
     // A world-space hearth volume. Spill is zero for a satellite tongue.

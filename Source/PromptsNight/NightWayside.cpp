@@ -1,6 +1,10 @@
 #include "NightLandscape.h"
 #include "NightAtlas.h"
 #include "Misc/App.h"
+#include "Misc/Crc.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/MemoryReader.h"
 
 // Between the towns the island belongs to whoever is passing through. These
 // are the places they stop at: camps that are still warm or long asleep, a
@@ -6240,6 +6244,8 @@ static void Weed(FNightLandscape& Site,const TArray<FClearing>& Told)
     }
 }
 
+#include "NightTrailSupplies.inl"
+
 static void TellAll(FNightLandscape& Site)
 {
     const double Began=FPlatformTime::Seconds();
@@ -6307,6 +6313,7 @@ static void TellAll(FNightLandscape& Site)
     UE_LOG(LogTemp,Display,TEXT("Wayside. %d scenes, %d sockets, %d panels, %d boxes, %d silks, %d lamps, %lld triangles. %d not placed. %d seats scouted in %.0f ms, laid in %.0f ms."),
         Told.Num(),Works.Rooms.Num()-OldRooms,Works.Panels.Num()-OldPanels,Site.Obstacles.Num()-OldBlocks,Silks,Works.Lamps.Num()-OldLamps,Triangles,
         Unplaced,Scout.Seats.Num(),1000.*(Scouted-Began),1000.*(Done-Scouted));
+    Provisions(Site,Scout);
 }
 }
 

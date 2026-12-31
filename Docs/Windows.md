@@ -2,7 +2,19 @@
 
 Extract the complete ZIP to a writable folder, then open `PromptKnight.exe`. Keep `Game` next to it. The outer launcher starts Unreal, waits for game exit and manages signed updates to the inner folder. Launching the inner executable directly skips this step. The signed update manifest and the Windows publisher identity are separate checks. Starting in 0.8.6, the ZIP contains three programs signed by Diffui, Inc. You can check each program in Properties → Digital Signatures. The launchers and Shipping executable have separate signatures and timestamps. [Microsoft SmartScreen](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) can still show “Windows protected your PC” while an unfamiliar file builds reputation. If the signature fails verification or the publisher differs, stop and check your download.
 
-The [0.8.6 launch and update checks](../Proof/Validation/Online/Windows086.json) cover a fresh install and all eight previous launchers back to 0.7.8 on Wine with DXVK. The fresh install reached the lobby in 4.61 seconds. The Windows guest joined a Linux 0.8.5 host, landed in a 100-fighter match and saw the same first elimination. These checks still need a native Windows hardware run.
+The [0.8.7 launch and update checks](../Proof/Validation/Online/Windows087.json) cover a fresh install and eight archived launchers from 0.7.9 through 0.8.6. The fresh ZIP reached the lobby in 4.10 seconds under Wine with DXVK. The Windows guest joined a Linux 0.8.7 host and both clients agreed on the storm timer and player count after twelve eliminations. Native Windows hardware and SmartScreen behavior still need a Windows playtest.
+
+## Keeping a game login from 0.8.8 onward
+
+After a successful link, the client saves the game session in Windows Credential Manager for the current Windows user on this PC. Replacing the launcher or moving the game leaves the login intact. Pre-0.8.8 clients saved no Windows login, so the first launch after upgrading needs a fresh sign-in. Sign out on shared computers. A rejected session is removed. A network outage leaves it available for another attempt. If Windows refuses storage the login lasts for that run and the local crash log records the Windows error number.
+
+The [test program](../Tools/Windows/session_smoke.cpp) uses the same storage implementation as the game with a separate synthetic name. Run this on the private Linux builder from the repository root. It launches fresh processes from read-only directories in a disposable Wine profile and checks persistence, replacement, sign-out, capacity validation and malformed data. A native Windows check should also include a reboot, switching Windows users and an update through the launcher.
+
+```sh
+tar -cf - Tools/Windows/session_smoke.cpp Source/PromptsNight/Windows/NightWindowsSession.h |
+  docker run -i --rm --init --network none --cap-drop=ALL --security-opt=no-new-privileges \
+    --cpus=2 --memory=3g promptknight/ue-autosdk:5.9-72777b0 xvfb-run -a bash -ec "$(cat Tools/Windows/session_check.sh)"
+```
 
 ## Sign a Windows build
 

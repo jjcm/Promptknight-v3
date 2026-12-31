@@ -85,7 +85,9 @@ void ShoalArt::Horizon(USceneComponent* Parent,bool Bay,float Turn,float Level,f
     };
     FReefMesh Dome,Local;
     FReefMesh& Sea=Surveyed?*Surveyed:Local;
-    constexpr double Limit=2470000.;
+    // The stage sits directly above the island. Separate the two cylindrical
+    // horizons in depth even on the frame the camera changes worlds.
+    const double Limit=Bay?2240000.:2470000.;
     Dome.Lathe(V::ZeroVector,-190000.,Limit,Limit,Limit,FPaint(0xFFFFFF),36);
     Dome.Lathe(V::ZeroVector,Limit,Limit,Limit,0,FPaint(0xFFFFFF),36);
     Apply(Dome,TEXT("Sunset"),1.04f,Bay?1.47f:0.f);

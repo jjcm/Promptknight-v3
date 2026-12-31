@@ -840,6 +840,17 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     {
         const C Tone=SignalColor(Owner);
         if(!Glass.Holds(Dot,7.)){Chevron(Dot,Tone);return;}
+        if(const auto* B=P.Signals.Find(Owner);B && B->Chosen)
+        {
+            const double Beat=P.Time()-B->RaisedAt;
+            if(Beat>=0. && Beat<1.15)for(double Farther:{0.,.28})
+            {
+                const double Phase=(Beat-Farther)/.87;
+                const double Ring=9.+(Big?51.:26.)*Phase;
+                if(Phase>=0. && Phase<1. && Glass.Holds(Dot,Ring+3.))
+                    Arc(Dot.X,Dot.Y,Ring,Tint(Tone,.96*(1.-Phase)),0.,1.,3.);
+            }
+        }
         if(Big && Group)
         {
             Pins.Add({Dot,Dot,SignalIndex(Owner),Tone});

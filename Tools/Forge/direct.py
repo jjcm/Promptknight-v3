@@ -1,5 +1,5 @@
 """Make an explicit H3 shot list per rig. Films are entirely local, including the props."""
-import argparse,hashlib,json
+import argparse,hashlib,json,os
 import stage_lines
 from pathlib import Path
 
@@ -120,7 +120,17 @@ def action(kind,name):
     if name=='win':return 'Celebrate a win with one big joyful hop and a triumphant flourish of the limbs. Look up, give two exuberant bounces and then a proud pose for the camera. Finish at rest.'
     raise ValueError(name)
 
-def cue(role,cfg,name,take):
+def free_steps():
+    # Called by the worker's shot-list entry point. Offline research can
+    # still request the historic baseline, and fal has a different recipe.
+    if (os.environ.get('NIGHT_FREE_WORKER')=='1' and os.environ.get('NIGHT_RAPID')!='1'
+            and not os.environ.get('NIGHT_FAL_OPERATOR')):
+        import filmwire
+        return filmwire.steps()
+    return None
+
+
+def cue(role,cfg,name,take,*,local_steps=None):
     kind=cfg['spec']['rig']
     prompt=cfg['spec']['prompt'].split('.')[0][:120]
     who,color,kin,hold=BODY[kind]
@@ -207,6 +217,8 @@ def cue(role,cfg,name,take):
         # stage. Interleave the floor rulers on alternate recovery takes.
         caption=stage_lines.direction(cfg,name)
         if take in (22,24):reference='ruled.png'
+    elif local_steps==4 and not take and name=='sprint' and kind=='crawler':
+        caption=stage_lines.sprint(cfg) or caption
     label=name+('_v'+str(take) if take else '')
     seed=int(hashlib.sha256((role+label+'NightReef').encode()).hexdigest()[:7],16)
     return dict(role=role,name=label,action=name,ref=reference,seed=seed,prompt=caption,loop_pose=loop,frames=124,width=1024,height=576)
@@ -222,7 +234,7 @@ def main():
         for role in args.roles:
             cfg=json.loads((Path('assets')/role/'creature.json').read_text())
             bind=json.loads((Path(cfg['bind'])/'rig.json').read_text())
-            c=cue(role,bind,key,args.take)
+            c=cue(role,bind,key,args.take,local_steps=free_steps())
             root=Path('runs')/role
             if c['ref']=='ruled.png':stage_lines.ensure_plate(root/'ref',cfg)
             assert (root/'ref'/c['ref']).exists()

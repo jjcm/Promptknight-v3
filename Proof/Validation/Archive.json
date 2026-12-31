@@ -1,6 +1,6 @@
 {
-  "version": "0.8.5",
-  "build": "61469031.0.162",
+  "version": "0.8.7",
+  "build": "61469031.0.164",
   "mascot": "sol",
   "icon_sha256": "c04eb32079135e1dad861c311f96ececb3d61c6a1c66a079ee184ee6861c7bae",
   "pointer_states": [
@@ -49,15 +49,15 @@
   ],
   "locker_after_seconds": 4.28,
   "update_receipt": true,
-  "lobby_after_seconds": 5.35,
+  "lobby_after_seconds": 4.99,
   "loaded": [
     "PromptsNight-Mac.pak",
     "PromptsNight-Mac.ucas"
   ],
-  "ran_seconds": 13.57,
+  "ran_seconds": 13.56,
   "exe": "PromptsNight-Mac-Shipping",
-  "executable_sha256": "104f1ce822fd772427f4a04aff8fb5a9a6aabed1c9b38f70a3e2b38fe16e4990",
-  "helper_sha256": "ee994933ec053cdae3c7c1023969a646f29aebdf304fbb993676aa24e2624dc2",
+  "executable_sha256": "423f6a91060d392135e3db64c33a5a5442a7295e2ce4d0cad34d1af21ebded7b",
+  "helper_sha256": "7943507f509da28e0361dc61f269bab508e3daa03917105a6e165deb867eb55b",
   "title": "PromptKnight",
   "platform": "Mac arm64",
   "signed_locally": false,
@@ -89,7 +89,7 @@
     "wins"
   ],
   "upgrade": {
-    "source": "0.8.4",
+    "source": "0.8.5",
     "fixture": "Synthetic progress in a temporary test locker",
     "selected": "sumi",
     "owned": "sumi",
@@ -741,7 +741,7 @@
       "PromptsNight/Content/Sound/ZipStop.uasset"
     ]
   },
-  "PromptsNight-Mac.pak": "c59beb4da9428b9c1cdb013ea425cc5ee4302d8a733d32a48e7ebb67fb8f0070",
+  "PromptsNight-Mac.pak": "5ef2b15dd765d2a22002089e386fa9dae59207f2f500b2340107ff54a544bb83",
   "PromptsNight-Mac.ucas": "f5ba8d0b7a2d73234ead3217518dadc2abf070c586daebb6580603f60e209f56",
   "PromptsNight-Mac.utoc": "a75233f68129984541a49da0aea3d86a00801d23c33edf2739d1bff129a1a090"
 }

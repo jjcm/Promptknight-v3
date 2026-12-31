@@ -33,13 +33,16 @@ public:
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     void DropTo(FVector Destination);
     void TossFrom(FVector From,float Lift);
+    void DelayTossUntil(float Time);
     FVector VisualBase() const {return Load->GetComponentLocation();}
     bool InFlight() const {return Falling;}
-    // Server-only. A drop at the giver's feet must survive their next walkover scan.
-    TWeakObjectPtr<ANightFighter> SharedBy;
 #if !UE_BUILD_SHIPPING
     bool CheckDescent();
 #endif
+    // Host-only. Sharing items while sprinting or facing a wall must
+    // leave it for a teammate. Explicit E can still take it back.
+    TWeakObjectPtr<ANightFighter> SharedBy;
+    float SharedUntil=0.f;
     UFUNCTION() void Assemble();
     UPROPERTY(ReplicatedUsing=Assemble) int32 Kind=0;
     UPROPERTY(ReplicatedUsing=Assemble) FNightSalvage Cargo;

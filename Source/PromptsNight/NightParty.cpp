@@ -256,8 +256,7 @@ void FUI::Social()
              Kills,Kills==1?TEXT("ELIMINATION"):TEXT("ELIMINATIONS")),
              1075,789,23,Sea,Tall,Center,618,2);
     }
-    Tap(TEXT("rotate"),707,129,821,548);
-    PartyNames();
+    if(!PartyNames())Tap(TEXT("rotate"),707,129,821,548);
     Text(P.SkinName().ToUpper(),1075,722,54,Paper,Tall,Center,531,2.5);
     if(!Net.Locked())
     {
@@ -481,7 +480,7 @@ void FUI::JobPanel()
         Text(Title,X+188,312,30,Sea,Tall,Left,W-211);
         const auto Lines=Wrap(Job->Prompt.IsEmpty()?TEXT("From your reference image"):Job->Prompt,18,Normal,W-214,3);
         for(int J=0;J<Lines.Num();++J)Text(Lines[J],X+188,351+22.*J,18,Paper,Normal,Left,W-216);
-        Text(Job->Message.IsEmpty()?TEXT("Waiting for the studio"):Job->Message,X+20,466,18,Paper,Bold,Left,W-112);
+        Text(ClipLine(Job->Message.IsEmpty()?TEXT("Waiting for the studio"):Job->Message,18,Bold,W-112),X+20,466,18,Paper,Bold);
         Text(FString::Printf(TEXT("%d%%"),int(Job->Progress*100)),X+W-21,466,19,Lime,Bold,Right,70);
         for(int I=0;I<6;++I)
         {
@@ -500,7 +499,7 @@ void FUI::JobPanel()
         const FString Summary=Display?Display->Prompt:TEXT("Describe a skin here or upload a reference image on the website.");
         auto Lines=Wrap(Summary,20,Normal,W-70,3);
         for(int J=0;J<Lines.Num();++J)Text(Lines[J],X+32,376+J*27,20,Soft,Normal,Left,W-62);
-        if(Display)Text(Display->Message.IsEmpty()?Display->Stage:Display->Message,X+32,477,20,Paper,Bold,Left,W-68);
+        if(Display)Text(ClipLine(Display->Message.IsEmpty()?Display->Stage:Display->Message,20,Bold,W-68),X+32,477,20,Paper,Bold);
     }
     Button(Job?TEXT("net.studio"):TEXT("net.make"),Job?TEXT("OPEN SKIN STUDIO"):TEXT("CREATE A SKIN"),X,588,W,72,true,Wand);
     Button(TEXT("locker"),TEXT("Open locker"),X,697,264,56,false,Locker);

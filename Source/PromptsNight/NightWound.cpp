@@ -9,6 +9,18 @@
 void ANightFighter::OnRep_Wound(const FNightWound& Previous)
 {
     if(GetNetMode()==NM_DedicatedServer || !FApp::CanEverRender())return;
+    // On the host, a lethal hit is notified just before Death decides
+    // if it was the winning shot. Let that call finish. A guest already
+    // has the final hold from the same replication update.
+    if((HasAuthority() && Health<=0 && Wound.Direct) || (FinalHold>0.f && DownTime()<FinalHold))
+    {
+        if(!PendingImpact.IsSet())PendingImpact=Previous;
+        return;
+    }
+    ShowWound(Previous);
+}
+void ANightFighter::ShowWound(const FNightWound& Previous)
+{
     // Wrap on purpose. A long match with a lot of healing shouldn't
     // change a small shield hit into a bonfire at the rollover.
     const int Blocked=uint16(Wound.Blocked-Previous.Blocked);

@@ -17,7 +17,7 @@ struct FHitResult;
 // machine does not have, so nothing in the game may depend on the answer.
 namespace NightFootfall
 {
-    // The first eight are in the order of ShoalArt::FFooting. tread.py renders a
+    // The first eight are in the order of ShoalArt::FFooting. recorded.py renders a
     // family of waves for each name.
     enum EGround : uint8
     {
@@ -28,8 +28,6 @@ namespace NightFootfall
     // Shared by the sole and every terrain layer of a contact.
     float SizePitch(const FNightBalance& Shape);
     const TCHAR* Name(int Ground);
-    // The closest of the first eight, for a checkout without the newer waves.
-    int Older(int Ground);
 
     // What touches it. A pair for each kind of foot, the hard floor first, and
     // one for an arm, which has no edge to click.

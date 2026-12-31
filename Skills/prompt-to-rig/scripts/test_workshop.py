@@ -44,6 +44,25 @@ class WorkshopChecks(unittest.TestCase):
         self.root = Path(tmp.name)
         self.mesh, self.points, self.video = rig.example()
 
+    def test_repeatable_sprint_without_a_worker(self):
+        import direct
+        for pairs in (3, 4):
+            actor = dict(spec=dict(prompt='Spotted shell', rig='crawler'),
+                         aux=dict(pairs=pairs, feet=list(range(2*pairs))))
+            prompts = workshop.directions('shell', actor)
+            self.assertEqual(tuple(prompts), workshop.MOVEMENTS)
+            self.assertIn('Sprint in place', prompts['sprint'])
+            self.assertIn(f'{pairs*2} distinct color-marked feet', prompts['sprint'])
+            self.assertIn('original mark', prompts['sprint'])
+            for action in ('idle', 'walk', 'run'):
+                self.assertEqual(prompts[action], direct.cue('shell', actor, action, 0)['prompt'])
+            actor['aux']['claws'] = dict(sockets=['left', 'right'])
+            self.assertEqual(workshop.directions('shell', actor)['sprint'],
+                             direct.cue('shell', actor, 'sprint', 0)['prompt'])
+        human = dict(spec=dict(prompt='Insect costume', rig='biped'))
+        self.assertEqual(workshop.directions('hero', human)['sprint'],
+                         direct.cue('hero', human, 'sprint', 0)['prompt'])
+
     def test_vertical_insect_recovers_without_a_different_mesh(self):
         import anatomy, wing_frame
         spec = workshop.route('An amber moth with white dots')

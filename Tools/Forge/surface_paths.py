@@ -14,6 +14,24 @@ from scipy.sparse.csgraph import dijkstra
 from compact_fit import ramp, chain
 
 
+def forward_pair(a):
+    """Both hands can be well in front of the chest in a bent-arm pose.
+
+    A single distant point can instead be a prop. Require both chains to
+    advance together. Compare relative to each shoulder to allow an offset
+    torso, and keep the ordinary eligibility checks on each individual arm.
+    """
+    pair=[]
+    for side,sign in (('L',-1),('R',1)):
+        sh,el,wr,pa=[a.at(k+side)/a.h for k in ('shoulder','elbow','wrist','palm')]
+        reach=(pa-sh)*[1,sign,1]
+        if not (.09<reach[0]<.24 and reach[1]>.165 and -.32<reach[2]<.04
+                and sh[0]-.075<el[0]<wr[0]+.02 and abs(wr[0]-pa[0])<.058):
+            return False
+        pair.append(np.vstack((reach,(el-sh)*[1,sign,1],(wr-sh)*[1,sign,1])))
+    return np.max(np.abs(pair[0]-pair[1]))<.074
+
+
 def eligible(a):
     if (a.kind!='biped' or len(a.names)!=23 or not np.isfinite(a.h) or a.h<=0
             or set(a.aux)&{'rear_mount','separate_arms','low_tail'} or 'case' in (a.aux.get('torso') or {})):
@@ -24,8 +42,8 @@ def eligible(a):
     for side,s in [('L',-1),('R',1)]:
         sh,el,wr,pa=[a.at(k+side)/a.h for k in ('shoulder','elbow','wrist','palm')]
         if not (.07<s*sh[1]<s*el[1]<s*wr[1]<s*pa[1]<.72 and
-                hip+.06<sh[2]<neck+.025 and pa[2]>.21 and abs(pa[0]-sh[0])<.14):
-            return False
+                hip+.06<sh[2]<neck+.025 and pa[2]>.21):return False
+        if abs(pa[0]-sh[0])>=.14 and not forward_pair(a):return False
         # The sleeve must admit a single ordered coordinate from shoulder
         # to palm. A crossed arm or a folded elbow needs a different solve.
         length=np.linalg.norm(pa-sh)
@@ -62,6 +80,11 @@ def solve(a):
         return np.minimum(.66,dijkstra(g,indices=np.flatnonzero(mask),min_only=True))
     w=np.zeros((n,len(a.names)),dtype=float)
     hip=a.at('pelvis')[2]/h
+    # A centre seam on a short, wide stance may otherwise take five
+    # influences (pelvis, two hips and two knees). Taper the opposite leg
+    # sooner on this extra solve. Keep the four-weight mass test unchanged.
+    extended=any(abs(a.at('palm'+s)[0]-a.at('shoulder'+s)[0])>=.14*h for s in 'LR')
+    overlap=.013 if extended else .03
     for side,s in [('L',-1),('R',1)]:
         shoulder,elbow,wrist,palm=[a.at(k+side)/h for k in ('shoulder','elbow','wrist','palm')]
         root,knee,ankle,toe=[a.at(k+side)/h for k in ('hip','knee','ankle','toe')]
@@ -86,7 +109,7 @@ def solve(a):
         foot=dist(boot)
         pelvis=dist(((z>hip+.05)|(x<root[0]-.172)|(u<-.02))&~boot)
         leg=ramp(.5+(pelvis-foot+.038)/.315)
-        leg*=ramp((u+.03)/.076)*ramp((x-root[0]+.226)/.167)*ramp((hip+.08-z)/.17)
+        leg*=ramp((u+overlap)/.076)*ramp((x-root[0]+.226)/.167)*ramp((hip+.08-z)/.17)
         leg[foot>=.66]=0.
         flex=ramp((knee[2]-z)/.146+.5)
         low=ramp((ankle[2]-z)/.093+.56)

@@ -1,23 +1,37 @@
 # PromptKnight sound
 
-The runtime loads the original 48 kHz SoundWaves from `Content/Sound`. This audio pass adds 84 cues including 21 loops and about 10.5 MiB of editor assets. It requires no synthesis during play, new animation states or extra work when rendering a skin.
+The runtime loads 48 kHz SoundWaves from `Content/Sound`. This audio pass adds 84 cues including 21 loops and about 10.5 MiB of editor assets. It requires no synthesis during play, new animation states or extra work when rendering a skin.
 
 [Hear the train depart](../Proof/Excursion.html#express) · [Compare all six engines](../Proof/Excursion.html#dune) · [Listen to incoming rounds](../Proof/Excursion.html#shot) · [Lose a trial](../Proof/Excursion.html#blender)
 
 The local field guide has 19 short samples. Play a waveform to hear it. Switching views stops playback. The six isolated engine previews run the same input sequence at a common gain. The other clips come from the offscreen game mixer, including separate tests of the sounds in each scene. Each stereo clip has its own listening gain, shared between channels. Use headphones to compare the direction and timing of each shot.
 
-## Footsteps and body size
+## Field recordings and body size
 
-[Hear three sizes on one course](../Proof/Validation/Island/082/Footsteps.mp4) · [Check all 42 contacts](../Proof/Validation/Island/082/Footsteps.json)
+[Hear three sizes on one course](../Proof/Validation/Island/088/Footsteps.mp4) · [Check all 42 contacts](../Proof/Validation/Island/088/Footsteps.json)
 
 Pea Pilot's steps sound higher than Sol's. The much larger Anchor Ace lands with a lower thump. Both the sole and the ground layers change pitch together. Size comes from the average visible area of the head and body before the match, so crouching or turning never changes pitch. The reference area is 6,290 cm². Very large or small shapes approach a pitch shift of four semitones. Each contact adds up to 2.3% variation.
 
-The three clips use the same gain and the same scripted sprint. Their median playback rates were 1.1604×, 0.9868× and 0.8305×. After accounting for the mixer delay in each take, the largest timing difference between a logged contact and its recording was 14 ms.
+The field recording mix uses 338 cues cut from 228 CC0 recordings. Each of the twenty surfaces has five walking and five running variations, three two-foot landings, an initial slide and a continuous scrape. A separate layer supplies the shoe, paw or shell. Both layers follow the same size pitch. The slide follows changes of surface and can sustain through a long descent.
 
-To repeat the check, use a packaged Development client with separate user directories for `guest_pea`, `sol` and `guest_bulk`. Save each log as `unreal.log` within its directory. Use `-NightSandbox -NightExercise=survey -NightFly -NightTrialRun -NightPaint=1 -NightListen=20 -NightHz=30 -NightLimit=90 -UseFixedTimeStep -FPS=30 -NoVSync -DeterministicAudio -windowed -ResX=1280 -ResY=720`. Set `-NightSkin` to the skin ID and use the same take name in `-NightOut`, `-NightCache` and `-NightBounce`. The checker matches both layers against the original WAVs from `Tools/Sound/tread.py`. Pass the directories in size order.
+The three clips use the same gain and the same scripted sprint. Their median playback rates were 1.1604×, 0.9868× and 0.8305×. After accounting for the mixer delay in each take, the largest timing difference between a logged contact and its recording was 10 ms.
+
+To repeat the check, use a packaged Development client with separate user directories for `guest_pea`, `sol` and `guest_bulk`. Save each log as `unreal.log` within its directory. Use `-NightSandbox -NightExercise=survey -NightFly -NightTrialRun -NightPaint=1 -NightListen=20 -NightHz=30 -NightLimit=90 -UseFixedTimeStep -FPS=30 -NoVSync -DeterministicAudio -windowed -ResX=1280 -ResY=720`. Set `-NightSkin` to the skin ID and use the same take name in `-NightOut`, `-NightCache` and `-NightBounce`. The checker matches both layers against the original WAVs from `Tools/Sound/recorded.py`. Pass the directories in size order.
 
 ```sh
 .venv/bin/python Tools/Sound/step_sizes.py "$PEA" "$SOL" "$ACE" --movie Saved/footsteps.mp4
+```
+
+### Rebuild the recordings
+
+Sources include [Nox Sound's Essentials](https://nox-sound-design.itch.io/essentials-series-sfx-nox-sound), Kenney's [Impact Sounds](https://kenney.nl/assets/impact-sounds) and [RPG Audio](https://kenney.nl/assets/rpg-audio), and [Water Splash & Slime](https://cc0-sounds.exi.software/collection/40-cc0-water-splash-slime-sfx/). The [manifest](../Tools/Sound/field_sources.tsv) pins the paths and SHA-256 digests of the takes in the [CC0 collection](https://github.com/rowink/CC0-Sounds-Web). The editor import uses local PCM. No source recordings or network access are needed to play the game.
+
+Install FFmpeg and the Python dependencies first. Render the recorded bank last if reproducing any of the older generated banks. For offline work, reuse the verified files in `Saved/FieldSources` and omit `--fetch`.
+
+```sh
+.venv/bin/python Tools/Sound/recorded.py --fetch
+NIGHT_ART=sounds.py bash Tools/ue.sh assets -NightRecordedAudio
+.venv/bin/python Tools/Sound/recorded.py --packages
 ```
 
 ## What to listen for
@@ -118,7 +132,7 @@ record_night_mix earsrain -NightAudioProof -NightFront=4
 .venv/bin/python Tools/Sound/check_mix.py --proof earsrain
 ```
 
-For a live traversal check, run Sol through the slide, vault, drive and exit route. This test needs the original footstep and travel WAVs from `Tools/Sound/tread.py` and `Tools/Sound/accents.py`. The checker pairs shoe and floor waveforms with each logged contact and compares the sound of the transmission to the wheel speed saved in `travel.csv`.
+For a live traversal check, run Sol through the slide, vault, drive and exit route. This test needs the original footstep and travel WAVs from `Tools/Sound/recorded.py` and `Tools/Sound/accents.py`. The checker pairs shoe and floor waveforms with each logged contact and compares the sound of the transmission to the wheel speed saved in `travel.csv`.
 
 ```sh
 NIGHT_MIXDOWN=1 NIGHT_WIDTH=1280 NIGHT_HEIGHT=720 bash Tools/ue.sh exercise \

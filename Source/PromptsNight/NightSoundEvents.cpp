@@ -34,6 +34,7 @@ void UNightSound::Event(ENightSoundEvent Kind,FVector Point)
     {
         auto* Voice=UGameplayStatics::SpawnSoundAtLocation(this,Sound,Point,FRotator::ZeroRotator,
             EffectsGain*Gain,Pitch,0.f,Cue.Range>9600.f?Far.Get():Street.Get());
+        Remember(Voice);
         if(Voice && Covered)
         {
             Voice->SetLowPassFilterFrequency(1290.f);

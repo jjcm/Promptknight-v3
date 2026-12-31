@@ -46,7 +46,7 @@ namespace NightCourt
             const bool Fort=Kind>=40 && Kind<48;
             const bool Town=(Kind>=8 && Kind<18) || (Kind>=30 && Kind<38) || Fort;
             const bool Shop=Kind>=60 && Kind<68;
-            const double Size=Town?.86*Lot.Radius:Camp?490.:Shop?1150.:840.;
+            const double Size=Kind==68?3080.:Town?.86*Lot.Radius:Camp?490.:Shop?1150.:840.;
             const FVector2D Arm=At-FVector2D(Lot.Origin);
             if(Arm.SizeSquared()>FMath::Square(1.45*Size))continue;
             const double Cos=FMath::Cos(Lot.Yaw),Sin=FMath::Sin(Lot.Yaw);

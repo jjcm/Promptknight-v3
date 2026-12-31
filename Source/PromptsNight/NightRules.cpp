@@ -105,11 +105,11 @@ const FNightGun& Gun(int Index,int Variant)
             {TEXT("Tempest"),TEXT("Rifle"),0xffb340,40,80,1,.108f,17.f,2.46f,1.91f,6210,.84f,58.f,true,TEXT("Extended mag"),
                 TEXT("Support rifle"),TEXT("A large magazine sustains fire. Find cover for the long reload.")}
         },{
-            {TEXT("Conch"),TEXT("Shotgun"),0xff72ac,6,18,8,.803f,13.9f,1.94f,4.95f,1920,3.1f,65.f,false,TEXT("Tight choke"),
+            {TEXT("Conch"),TEXT("Shotgun"),0xff72ac,6,18,12,.803f,11.5f,1.94f,4.95f,1050,3.1f,65.f,false,TEXT("Tight choke"),
                 TEXT("Tight-choke shotgun"),TEXT("A tight pattern carries farther. Aim for the centre of the target.")},
-            {TEXT("Breaker"),TEXT("Shotgun"),0xff72ac,2,14,11,.49f,12.8f,2.34f,5.86f,1520,4.1f,68.f,false,TEXT("Double barrel"),
+            {TEXT("Breaker"),TEXT("Shotgun"),0xff72ac,2,14,16,.49f,10.5f,2.34f,5.86f,850,4.1f,68.f,false,TEXT("Double barrel"),
                 TEXT("Double-barrel shotgun"),TEXT("Two heavy blasts. Switch guns if you can’t wait for a reload.")},
-            {TEXT("Riptide"),TEXT("Shotgun"),0xff72ac,10,20,6,.395f,11.f,2.82f,6.1f,1450,2.f,69.f,true,TEXT("Full auto"),
+            {TEXT("Riptide"),TEXT("Shotgun"),0xff72ac,10,20,10,.395f,8.5f,2.82f,6.1f,800,2.f,69.f,true,TEXT("Full auto"),
                 TEXT("Automatic shotgun"),TEXT("Hold to fire up close. Aim to tighten the pellet pattern.")}
         },{
             {TEXT("Nightglass"),TEXT("Sniper"),0xb398ff,4,13,1,1.197f,96.f,2.03f,1.45f,14300,3.7f,22.f,false,TEXT("Quick reload"),
@@ -352,10 +352,12 @@ void ANightState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     DOREPLIFETIME(ANightState,Roster);
     DOREPLIFETIME(ANightState,Lineup);
     DOREPLIFETIME(ANightState,Feed);
+    DOREPLIFETIME(ANightState,FinalShot);
     DOREPLIFETIME(ANightState,PublicPool);
     DOREPLIFETIME(ANightState,Match);
     DOREPLIFETIME(ANightState,Damage);
     DOREPLIFETIME(ANightState,Harvest);
+    DOREPLIFETIME(ANightState,BirdEvents);
     DOREPLIFETIME(ANightState,Champion);
     DOREPLIFETIME(ANightState,ChampionName);
     DOREPLIFETIME(ANightState,ChampionSkin);
@@ -436,7 +438,7 @@ void ANightState::BeginPlay()
             Warm(TEXT("Woodland"),FString(TEXT("SM_"))+Species);
         for(auto Key:{TEXT("Add"),TEXT("Breeze"),TEXT("Cast"),TEXT("Color"),TEXT("Contact"),TEXT("Cornea"),TEXT("Display"),
                      TEXT("Enamel"),TEXT("Exchange"),TEXT("Field"),TEXT("Fire"),TEXT("Fracture"),TEXT("Glass"),TEXT("Glow"),TEXT("Lacquer"),TEXT("Masonry"),
-                     TEXT("Lagoon"),TEXT("Lawn"),TEXT("Lid"),TEXT("Mist"),TEXT("Paving"),TEXT("Sky"),TEXT("Sunset"),TEXT("Tide"),
+                     TEXT("Lagoon"),TEXT("Lawn"),TEXT("Scarp"),TEXT("Lid"),TEXT("Mist"),TEXT("Paving"),TEXT("Sky"),TEXT("Sunset"),TEXT("Tide"),
                      TEXT("Regalia"),TEXT("Ward"),TEXT("Wind"),TEXT("Zones")})
             Warm(TEXT("Reef"),FString(TEXT("M_"))+Key);
         for(int R=0;R<8;++R)

@@ -109,7 +109,7 @@ After 12 seconds without damage, your shield gains one point per second up to 25
 
 Hold **Tab** to share from any gun slot. Hover the gun and click **Drop gun** or the button showing the number of spare rounds to drop. Dropping a holstered gun leaves your current weapon in hand. Tidebreaker stays with you. **Drink** uses one bottle of Nectar after the normal healing delay. **Drop** puts one piece of fruit or one bottle on the ground. Your own dropped bottle stays there until you pick it up or leave and walk back.
 
-Give a teammate spare rounds with **X**. A drop contains at most one magazine from your reserves. Your loaded rounds stay in the gun. Any gun of the same class can use the parcel. Take what fits and leave the rest. **Z** drops the entire gun with its rarity, ammo and upgrades. You switch to the next gun you own or to Tidebreaker when your rack is empty.
+Give a teammate spare rounds with **X**. A drop contains at most one magazine from your reserves. Your loaded rounds stay in the gun. Walk over a parcel to reload your reserves for any gun of the same class. Extra rounds stay on the ground. You can retrieve your own drop with **E** or walk away and come back. **Z** drops the entire gun with its rarity, ammo and upgrades. You switch to the next gun you own or to Tidebreaker when your rack is empty.
 
 ## Rescue and results
 
@@ -182,6 +182,8 @@ Giving each seat [its own animation clock](../Proof/Validation/Island/Passengers
 [Climb Barley Abbey](../Proof/Details.html#barley_waist) for a close look at the bell, or follow its rope down to the ground floor. Look up from the balcony at [Emberhall](../Proof/Details.html#fire_skirt) to see its corner lanterns. On the coast, the faceted beacon above [Opalguard](../Proof/Details.html#opal_approach) catches the light over the bridge.
 
 [Visit the orchid baths](../Proof/Details.html#spa_crown), [air mail hangar](../Proof/Details.html#flight_parcel) and [Nocturne hall](../Proof/Details.html#moonhall_gallery). Use **2** and **3** to zoom in on the metalwork, then drag the divider. Each panel still breaks away with its attached ornaments.
+
+At [Grand Sunspire](Sunspire.md) in Goldwind, look for the stacked HOTEL sign. Pass the taxi shelter or the winged sun sculpture to reach the two stairwells. Search 60 rooms on 11 floors, cut across a gallery or climb to the pool for a view over the ridge.
 
 [Explore 16 landmarks up close](../Proof/Landmarks.html#rain_brow). Drag to compare the two builds. Start with [the feathers at Rainspire](../Proof/Landmarks.html#rain_rays), [the Petal Warden](../Proof/Landmarks.html#petal_face) or [the telescope](../Proof/Landmarks.html#optic_scale).
 

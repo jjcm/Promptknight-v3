@@ -19,17 +19,18 @@ struct FSpan
 {
     UMaterialInterface* Surface=nullptr;
     uint32 Slot=0,Begin=0,End=0;
+    bool Fine=false;
 };
 
 // Collect consecutive, visible spans. No geometry is changed on impact.
 // Removing a panel in the middle of a wall costs at most one extra draw.
 // Restoring it joins the adjacent ranges again without rebuilding the mesh.
-static void Collect(TConstArrayView<FSpan> Spans,uint32 Mask,TArray<FSpan>& Runs)
+static void Collect(TConstArrayView<FSpan> Spans,uint32 Mask,TArray<FSpan>& Runs,bool SkipFine=false)
 {
     Runs.Reset();
     for(const auto& Part:Spans)
     {
-        if(!(Mask&Part.Slot))continue;
+        if(!(Mask&Part.Slot) || (SkipFine && Part.Fine))continue;
         if(!Runs.IsEmpty() && Runs.Last().Surface==Part.Surface && Runs.Last().End==Part.Begin)
             Runs.Last().End=Part.End;
         else Runs.Add(Part);
@@ -42,7 +43,8 @@ class FFacadeProxy final : public FPrimitiveSceneProxy
     FStaticMeshVertexBuffers Points;
     FDynamicMeshIndexBuffer32 Elements;
     FLocalVertexFactory Factory;
-    TArray<FSpan> Segments,Visible;
+    TArray<FSpan> Segments,Visible,Skyline;
+    uint32 DetailIndices=0;
     bool SharedPrimitive=false;
 public:
     explicit FFacadeProxy(UNightFacade* Owner)
@@ -81,6 +83,8 @@ public:
         Segments.Reserve(Slots);
         for(UMaterialInterface* Material:Materials)
         {
+            TArray<uint32> Trim;
+            TArray<FSpan,TInlineAllocator<8>> Strips;
             for(int J=0;J<Slots;++J)
             {
                 if(Owner->GetMaterial(J)!=Material)continue;
@@ -96,12 +100,60 @@ public:
                     V.TextureCoordinate[1]=FVector2f(Vertex.UV1);
                     V.TextureCoordinate[2]=FVector2f(Vertex.UV2);
                 }
-                for(uint32 I:Slice->ProcIndexBuffer)Elements.Indices.Add(Offset+I);
-                Segments.Add({Material?Material:UMaterial::GetDefaultMaterial(MD_Surface),1u<<J,First,uint32(Elements.Indices.Num())});
+                const auto* Fine=Owner->FineDetail.FindByPredicate([J](const auto& Entry){return Entry.Key==J;});
+                const uint32 FineFirst=Trim.Num();
+                const auto& Faces=Slice->ProcIndexBuffer;
+                if(!Fine)
+                {
+                    for(uint32 I:Faces)Elements.Indices.Add(Offset+I);
+                }
+                else
+                {
+                    // Keep each triangle exactly once. Ranges are sorted
+                    // by vertex, but custom surfaces can reuse vertices
+                    // from an earlier part. A boundary face always stays.
+                    const auto& Parts=Fine->Value;
+                    int Cursor=0;
+                    for(int I=0;I<Faces.Num();I+=3)
+                    {
+                        const int Lo=FMath::Min3(Faces[I],Faces[I+1],Faces[I+2]);
+                        const int Hi=FMath::Max3(Faces[I],Faces[I+1],Faces[I+2]);
+                        while(Cursor<Parts.Num() && Parts[Cursor].Y<=Lo)++Cursor;
+                        const bool Small=Cursor<Parts.Num() && Parts[Cursor].X<=Lo && Hi<Parts[Cursor].Y;
+                        auto& Out=Small?Trim:Elements.Indices;
+                        Out.Add(Offset+Faces[I]);
+                        Out.Add(Offset+Faces[I+1]);
+                        Out.Add(Offset+Faces[I+2]);
+                    }
+                }
+                auto* Finish=Material?Material:UMaterial::GetDefaultMaterial(MD_Surface);
+                if(uint32(Elements.Indices.Num())>First)
+                    Segments.Add({Finish,1u<<J,First,uint32(Elements.Indices.Num())});
+                if(uint32(Trim.Num())>FineFirst)
+                    Strips.Add({Finish,1u<<J,FineFirst,uint32(Trim.Num()),true});
+            }
+            // All the ordinary faces of a material, followed by its fine
+            // faces. Intact walls use a single range at either distance.
+            if(!Strips.IsEmpty())
+            {
+                const uint32 Offset=Elements.Indices.Num();
+                DetailIndices+=Trim.Num();
+                Elements.Indices.Append(Trim);
+                for(auto Strip:Strips)
+                {
+                    Strip.Begin+=Offset;
+                    Strip.End+=Offset;
+                    Segments.Add(Strip);
+                }
             }
         }
         check(Source.Num()==Vertices && Elements.Indices.Num()==Indices && Indices%3==0);
         SetMask(Owner->VisibleSections());
+#if !UE_BUILD_SHIPPING
+        if(DetailIndices && FParse::Param(FCommandLine::Get(),TEXT("NightTrimSurvey")))
+            UE_LOG(LogTemp,Display,TEXT("Night trim. %d faces, %u fine, %d full ranges, %d far ranges"),
+                Indices/3,DetailIndices/3,Visible.Num(),Skyline.Num());
+#endif
         // UV0 is the finish, or the flutter weight of cloth. UV1 and UV2 say what a polygon
         // is made of. All three keep half precision, the same as in the engine's proxy.
         Points.InitFromDynamicVertex(&Factory,Source,3);
@@ -122,11 +174,19 @@ public:
     void SetMask(uint32 Mask)
     {
         Collect(Segments,Mask,Visible);
+        if(DetailIndices)Collect(Segments,Mask,Skyline,true);
 #if DO_CHECK
         uint32 Kept=0,Submitted=0;
         for(const auto& Part:Segments)if(Part.Slot&Mask)Kept+=Part.End-Part.Begin;
         for(const auto& Run:Visible)Submitted+=Run.End-Run.Begin;
         check(Kept==Submitted);
+        if(DetailIndices)
+        {
+            uint32 Far=0;
+            for(const auto& Part:Segments)if(Part.Fine && (Part.Slot&Mask))Kept-=Part.End-Part.Begin;
+            for(const auto& Run:Skyline)Far+=Run.End-Run.Begin;
+            check(Kept==Far);
+        }
 #endif
     }
     SIZE_T GetTypeHash() const override
@@ -137,7 +197,7 @@ public:
     uint32 GetMemoryFootprint() const override
     {
         return sizeof(*this)+FPrimitiveSceneProxy::GetAllocatedSize()+Segments.GetAllocatedSize()+
-            Visible.GetAllocatedSize()+Elements.Indices.GetAllocatedSize();
+            Visible.GetAllocatedSize()+Skyline.GetAllocatedSize()+Elements.Indices.GetAllocatedSize();
     }
     bool CanBeOccluded() const override {return !Relevance.bDisableDepthTest;}
     FPrimitiveViewRelevance GetViewRelevance(const FSceneView* View) const override
@@ -168,7 +228,39 @@ public:
         for(int J=0;J<Views.Num();++J)
         {
             if(!(ViewMask&(1u<<J)))continue;
-            for(const auto& Part:Visible)
+            bool Distant=false;
+            if(DetailIndices>0 && Views[J]->IsPerspectiveProjection())
+            {
+                // At most one pixel across a 16 cm fitting at this lens
+                // and display resolution. Use the closest point of the
+                // bounding sphere, so a scope brings the trim back.
+                const FSceneView& Eye=*Views[J];
+                const FMatrix& Lens=Eye.ViewMatrices.GetViewToClip();
+                const double Pixels=.5*FMath::Max(
+                    Eye.UnscaledViewRect.Width()*FMath::Abs(Lens.M[0][0]),
+                    Eye.UnscaledViewRect.Height()*FMath::Abs(Lens.M[1][1]));
+                const double Distance=GetBounds().SphereRadius+FMath::Max(16500.,16.*Pixels);
+                Distant=FVector::DistSquared(Eye.ViewMatrices.GetViewOrigin(),GetBounds().Origin)>FMath::Square(Distance);
+#if !UE_BUILD_SHIPPING
+                static const bool Full=FParse::Param(FCommandLine::Get(),TEXT("NightFullTrim"));
+                if(Full)Distant=false;
+                static const bool Survey=FParse::Param(FCommandLine::Get(),TEXT("NightTrimSurvey"));
+                if(Survey && Family.FrameNumber%12==0)
+                {
+                    // Several passes may collect the same primitive for a
+                    // single view. Identify each by component and frame.
+                    // Count only triangles still present in the damage mask.
+                    uint32 Whole=0,Coarse=0;
+                    for(const auto& Part:Visible)Whole+=Part.End-Part.Begin;
+                    for(const auto& Part:Skyline)Coarse+=Part.End-Part.Begin;
+                    const FIntVector Spot(Eye.ViewMatrices.GetViewOrigin());
+                    UE_LOG(LogTemp,Display,TEXT("Night trim view %u at %d %d %d lens %.0f, %u / %u omitted, component %u, visible %u"),
+                        Family.FrameNumber,Spot.X,Spot.Y,Spot.Z,Pixels,Distant?(Whole-Coarse)/3:0u,
+                        (Whole-Coarse)/3,GetPrimitiveComponentId().PrimIDValue,Whole/3);
+                }
+#endif
+            }
+            for(const auto& Part:(Distant?Skyline:Visible))
             {
                 FMeshBatch& Batch=Collector.AllocateMesh();
                 Batch.VertexFactory=&Factory;

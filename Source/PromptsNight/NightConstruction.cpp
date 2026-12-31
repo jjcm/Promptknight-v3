@@ -3,7 +3,9 @@
 #include "Wardrobe.h"
 #if !UE_BUILD_SHIPPING
 #include "NightAtlas.h"
+#include "NightSkyDrive.h"
 #include "NightCartography.h"
+#include "NightScarps.h"
 #include "NightTile.h"
 #include "NightChest.h"
 #include "NightFighter.h"
@@ -17,6 +19,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/FileHelper.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 // Bring down every upper floor on the production map and put it back, twice.
 // Each raised room is stocked and looted, then loses its supports one at a time
@@ -566,6 +569,821 @@ static bool Run(UWorld& World,ANightMode& Mode,ANightState& State,ANightIsland& 
         Trial.Lofts.Num(),Trial.Kinds.Num(),Trial.Story[0].Num(),Trial.Story[1].Num(),Trial.Remote,Trial.Errors,1000.*(FPlatformTime::Seconds()-Began));
     return Played && Wrote && !Trial.Errors;
 }
+
+// Shoot the primary furnishings, then their neighbours. Keep every
+// preceding room in the test so stale collision also fails the check.
+static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& A=Land.Architecture;
+    struct FFixture { V Foot; int Owner,Ceiling; bool Low; };
+    TArray<FFixture> Pieces;
+    TSet<int> Owners;
+    auto HitPart=[&](V From,V To)
+    {
+        FHitResult Hit;
+        return World.LineTraceSingleByChannel(Hit,Hotel.TransformPosition(From),Hotel.TransformPosition(To),ECC_Visibility)?
+            Land.Breakable(Hit):INDEX_NONE;
+    };
+    auto Probe=[&](V Foot,bool Low=false){return HitPart(Foot+V(0,0,Low?192.:322.),Foot+V(0,0,7.));};
+    auto Overhead=[&](V Foot){return HitPart(Foot+V(0,0,194.),Foot+V(0,0,341.));};
+    const auto Shape=FCollisionShape::MakeCapsule(40.,88.);
+    TMap<int,V> Caps;
+    int Lanes=0,Pianos=0;
+    for(int Level=0;Level<11;++Level)for(int Side:{-1,1})for(int I=0;I<(Level<8?3:2);++I)
+    {
+        const double X=(I-(Level<8?1.:.5))*860.,Mirror=(I&1)?1.:-1.;
+        auto Local=[&](double U,double Y,double Z=0.){return V(X+U*Mirror,Y*Side,Z+380.*Level);};
+        int OtherHalf=INDEX_NONE;
+        for(double U:{-215.,215.})
+        {
+            const V Anchor=Local(U,897.,360.);
+            const int SlabId=HitPart(Anchor-V(0,0,12.),Anchor+V(0,0,10.));
+            if(!A.IsLive(SlabId))return false;
+            const auto& Panel=A.Panels[SlabId];
+            if(Panel.Type!=ENightPart::Floor && Panel.Type!=ENightPart::Roof)return false;
+            if(OtherHalf!=INDEX_NONE && (OtherHalf!=SlabId)!=(Level==7))return false;
+            OtherHalf=SlabId;
+            Caps.Add(SlabId,Anchor);
+            if(auto* Surface=Panel.Model.Get())
+            {
+                const auto* Face=Surface->GetProcMeshSection(Panel.Section);
+                if(!Face || !Surface->IsMeshSectionVisible(Panel.Section))return false;
+                // Find the actual trim on this half of this panel. The
+                // structural deck has no vertices below its lower face.
+                int Detail=0;
+                for(const auto& Vertex:Face->ProcVertexBuffer)
+                {
+                    const V Here=Hotel.InverseTransformPosition(Surface->GetComponentTransform().TransformPosition(Vertex.Position));
+                    const V Delta=Here-Anchor;
+                    if(Delta.Z<-2. && Delta.Z>-26. && FMath::Abs(Delta.X)<215. && FMath::Abs(Delta.Y)<260.)++Detail;
+                }
+                if(Detail<16)
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Missing ceiling at %s. Slab %d had %d trim vertices"),*Anchor.ToString(),SlabId,Detail);
+                    return false;
+                }
+            }
+            else if(FApp::CanEverRender())return false;
+        }
+        for(double U:{-90.,90.})
+        {
+            FHitResult Hit;
+            if(World.SweepSingleByChannel(Hit,Hotel.TransformPosition(Local(U,392.,95.)),
+                Hotel.TransformPosition(Local(U,1103.,95.)),FQuat::Identity,ECC_Pawn,Shape))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire aisle blocked at %s"),*Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString());
+                return false;
+            }
+            ++Lanes;
+        }
+        bool Valid=true;
+        auto Add=[&](double U,double Y,bool Low=false)
+        {
+            const V P=Local(U,Y);
+            const int Id=Probe(P,Low);
+            if(!A.IsLive(Id) || A.Panels[Id].Type!=ENightPart::Prop || Owners.Contains(Id))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire fixture at %s returned %d"),*P.ToString(),Id);
+                Valid=false;
+            }
+            Owners.Add(Id);
+            Pieces.Add({P,Id,INDEX_NONE,Low});
+            return Id;
+        };
+        auto Hang=[&](double U,double Y)
+        {
+            const V P=Local(U,Y);
+            const int Id=Overhead(P),Root=HitPart(P+V(0,0,345.),P+V(0,0,371.));
+            if(!A.IsLive(Id) || !A.IsLive(Root) || A.Panels[Id].Type!=ENightPart::Prop ||
+               Owners.Contains(Id) || !A.Panels[Id].Supports.Contains(Root) ||
+               (A.Panels[Root].Type!=ENightPart::Floor && A.Panels[Root].Type!=ENightPart::Roof))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire overhead at %s returned %d, ceiling %d"),*P.ToString(),Id,Root);
+                Valid=false;
+            }
+            Pieces.Add({P,Id,Root,false});
+            Owners.Add(Id);
+        };
+        const int Layout=(Level*5+I*2+(Side>0?1:0))%8;
+        if(Layout==6 || (Level%3==1 && Layout!=3 && Layout!=4))Add(305.,406.);
+        switch(Layout)
+        {
+            case 0:Add(277.,978.);Add(-277.,1140.);Add(-277.,640.);break;
+            case 1:Add(277.,920.);Add(-305.,800.);break;
+            case 2:Add(277.,700.);Add(-238.,690.);Add(-277.,1090.);Add(319.,1065.);break;
+            case 3:
+                Add(-270.,800.);Add(316.,805.);
+                Hang(-259.,1000.);Hang(277.,850.);
+                break;
+            case 4:
+                Add(-373.,800.);Add(-288.,650.);Add(-288.,950.);Add(321.,1080.,true);
+                Hang(277.,1100.);
+                break;
+            case 5:
+            {
+                const int Keys=Add(275.,891.);
+                Add(-274.,1094.);
+                Add(-281.,646.);
+                // Across the open side, a low shot passes under the lid.
+                // The same shot ten centimetres higher strikes the lid.
+                if(HitPart(Local(178.,942.,151.),Local(264.,942.,151.))!=INDEX_NONE ||
+                   HitPart(Local(178.,942.,161.),Local(264.,942.,161.))!=Keys ||
+                   Probe(Local(275.,794.))!=Keys)return false;
+                ++Pianos;
+                break;
+            }
+            case 6:Add(277.,1055.);Add(355.,628.);Add(-383.,830.);Add(-258.,780.);Hang(-256.,972.);break;
+            case 7:Add(277.,1000.);Add(314.,793.);Add(-278.,607.);Add(-277.,1100.);break;
+        }
+        if(!Valid)return false;
+    }
+    auto Check=[&](int Through)
+    {
+        for(int I=0;I<Pieces.Num();++I)
+        {
+            const auto& Item=Pieces[I];
+            const int Hit=Item.Ceiling==INDEX_NONE?Probe(Item.Foot,Item.Low):Overhead(Item.Foot);
+            if(A.IsLive(Item.Owner)!=(I>Through) || Hit!=(I>Through?Item.Owner:INDEX_NONE))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire fixture %d after %d at %s"),I,Through,*Item.Foot.ToString());
+                return false;
+            }
+        }
+        return true;
+    };
+    for(int I=0;I<Pieces.Num();++I)
+    {
+        const auto& Item=Pieces[I];
+        if(!Land.Strike(Item.Owner,A.Panels[Item.Owner].Strength,Hotel.TransformPosition(Item.Foot+V(0,0,37.)),V::UpVector) ||
+           !Check(I))return false;
+    }
+    State.Damage.Clear();
+    Land.Restore();
+    if(!Check(-1) || !Pianos || Lanes!=120)return false;
+    TSet<int> Ceilings;
+    int Fittings=0;
+    for(const auto& Item:Pieces)if(Item.Ceiling!=INDEX_NONE)
+    {
+        ++Fittings;
+        if(Ceilings.Contains(Item.Ceiling))continue;
+        const int Root=Item.Ceiling;
+        Ceilings.Add(Root);
+        if(!Land.Strike(Root,A.Panels[Root].Strength,Hotel.TransformPosition(Item.Foot+V(0,0,360.)),V::UpVector))return false;
+        // Includes the shorter caps where the top of the tower steps in.
+        for(const auto& Other:Pieces)if(Other.Ceiling==Root &&
+            (A.IsLive(Other.Owner) || Overhead(Other.Foot)!=INDEX_NONE))return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!Check(-1))return false;
+    }
+    if(Caps.Num()!=62)return false;
+    for(const auto& Entry:Caps)
+    {
+        const int Id=Entry.Key;
+        const auto& Panel=A.Panels[Id];
+        auto Visible=[&](bool Expected)
+        {
+            if(auto* Model=Panel.Model.Get())return Model->IsMeshSectionVisible(Panel.Section)==Expected;
+            return !FApp::CanEverRender();
+        };
+        if(!Land.Strike(Id,Panel.Strength,Hotel.TransformPosition(Entry.Value),V::UpVector) ||
+           A.IsLive(Id) || !Visible(false))return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!A.IsLive(Id) || !Visible(true))return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire ceiling. 120 halves and %d supports restored"),Caps.Num());
+    UE_LOG(LogTemp,Display,TEXT("Sunspire overhead. %d fixtures on %d ceiling panels broke and reset"),Fittings,Ceilings.Num());
+    UE_LOG(LogTemp,Display,TEXT("Sunspire furniture. %d aisles, %d raised piano lids and %d independent props restored"),Lanes,Pianos,Pieces.Num());
+    return true;
+}
+
+static bool PoolVisible(const ANightIsland& Land,int Basin,bool Live)
+{
+    if(!Land.Architecture.Panels.IsValidIndex(Basin))return false;
+    const auto& Piece=Land.Architecture.Panels[Basin];
+    if(Piece.Overlay!=ENightOverlay::Basin)return false;
+    const auto* Model=Piece.Model.Get();
+    if(!Model)return !FApp::CanEverRender();
+    const int Id=Piece.ClothSection;
+    return Id!=INDEX_NONE && Land.LightRig.Basins.IsValid() &&
+           Model->GetMaterial(Id)==Land.LightRig.Basins.Get() &&
+           Model->IsMeshSectionVisible(Id)==Live && Model->IsMeshSectionVisible(Piece.Section)==Live;
+}
+
+static bool JetVisible(const ANightIsland& Land,int Id,bool Live)
+{
+    if(!Land.Architecture.Panels.IsValidIndex(Id))return false;
+    const auto& Piece=Land.Architecture.Panels[Id];
+    if(Piece.Overlay!=ENightOverlay::Spray)return false;
+    const auto* Model=Piece.Model.Get();
+    if(!Model)return !FApp::CanEverRender();
+    const int Slot=Piece.ClothSection;
+    return Slot!=INDEX_NONE && Model->GetMaterial(Slot) &&
+           Model->GetMaterial(Slot)==Reef::Material(TEXT("Spray")) &&
+           Model->IsMeshSectionVisible(Slot)==Live && Model->IsMeshSectionVisible(Piece.Section)==Live;
+}
+
+static bool Herons(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& A=Land.Architecture;
+    for(int Side:{-1,1})
+    {
+        auto At=[&](double X,double Y,double H)
+        {
+            return Hotel.TransformPosition(V(1990.*Side+X,-1090.+Y,H));
+        };
+        auto Shot=[&](double X,double H)
+        {
+            FHitResult Hit;
+            return World.LineTraceSingleByChannel(Hit,At(X,400.,H),At(X,-95.,H),ECC_Visibility)?
+                Land.Breakable(Hit):INDEX_NONE;
+        };
+        const int Left=Shot(-222.,143.),Right=Shot(222.,143.),Bowl=Shot(0.,42.);
+        if(Left==Right || !JetVisible(Land,Left,true) || !JetVisible(Land,Right,true) ||
+           !PoolVisible(Land,Bowl,true))return false;
+
+        auto Verify=[&](int Cut)
+        {
+            const bool Pool=Cut!=Bowl;
+            if(!PoolVisible(Land,Bowl,Pool) || A.IsLive(Bowl)!=Pool ||
+                Shot(0.,42.)!=(Pool?Bowl:INDEX_NONE) || Shot(0.,150.)!=INDEX_NONE)return false;
+            for(int D:{-1,1})
+            {
+                const int Id=D<0?Left:Right;
+                const bool Live=Pool && Id!=Cut;
+                const int Target=Live?Id:INDEX_NONE;
+                if(!JetVisible(Land,Id,Live) || A.IsLive(Id)!=Live || Shot(D*222.,143.)!=Target ||
+                   Shot(D*174.,209.)!=Target || Shot(D*222.,77.)!=Target || Shot(D*222.,109.)!=INDEX_NONE)
+                    return false;
+            }
+            return true;
+        };
+        FHitResult Hit;
+        if(!Verify(INDEX_NONE) || World.SweepSingleByChannel(Hit,At(-538.,210.,97.),At(538.,210.,97.),
+            FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(40.,88.)))return false;
+        for(int Cut:{Left,Right,Bowl})
+        {
+            if(!Land.Strike(Cut,A.Panels[Cut].Strength,At(0.,0.,109.),V::UpVector) || !Verify(Cut))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire lobby pool %d failed after cutting %d"),Side,Cut);
+                return false;
+            }
+            State.Damage.Clear();
+            Land.Restore();
+            if(!Verify(INDEX_NONE))return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire herons. Four independent jets, two pools and six restores passed"));
+    return true;
+}
+
+static bool Sunset(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& Parts=Land.Architecture;
+    const auto Player=FCollisionShape::MakeCapsule(40.,88.);
+    auto Point=[&](V P){return Hotel.TransformPosition(P+V(0,0,4180.));};
+    auto Probe=[&](V P,double A=390.,double B=2.)
+    {
+        FHitResult Hit;
+        return World.LineTraceSingleByChannel(Hit,Point(P+V(0,0,A)),Point(P+V(0,0,B)),ECC_Visibility)?
+            Land.Breakable(Hit):INDEX_NONE;
+    };
+    auto Lane=[&](V A,V B)
+    {
+        FHitResult Hit;
+        if(!World.SweepSingleByChannel(Hit,Point(A),Point(B),FQuat::Identity,ECC_Pawn,Player))return true;
+        UE_LOG(LogTemp,Error,TEXT("Sunset aisle hit panel %d at %s"),Land.Breakable(Hit),
+               *Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString());
+        return false;
+    };
+    for(double Y:{540.,950.,1170.})if(!Lane(V(-320.,Y,94.),V(320.,Y,94.)))return false;
+    TArray<V> Places{V(20.,854.,0.),V(55.,1045.,0.)};
+    for(double D:{-1.,1.})
+    {
+        if(!Lane(V(320.*D,540.,94.),V(320.*D,1170.,94.)))return false;
+        Places.Add(V(D*410.,950.,0.));
+        Places.Add(V(D*55.,742.,0.));
+        Places.Add(V(D*166.,742.,0.));
+    }
+    TArray<int> Ids;
+    auto Whole=[&]()
+    {
+        for(int I=0;I<Ids.Num();++I)
+            if(!Parts.IsLive(Ids[I]) || Probe(Places[I])!=Ids[I])return false;
+        return true;
+    };
+    for(V Spot:Places)
+    {
+        const int Id=Probe(Spot);
+        if(!Parts.IsLive(Id) || Ids.Contains(Id))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Sunset overlapping prop at %s, panel %d"),*Spot.ToString(),Id);
+            return false;
+        }
+        Ids.Add(Id);
+    }
+    auto Break=[&](int Id,V Spot)
+    {
+        return Parts.IsLive(Id) && Land.Strike(Id,Parts.Panels[Id].Strength,Point(Spot),V::UpVector) && !Parts.IsLive(Id);
+    };
+    for(int I=0;I<Ids.Num();++I)
+    {
+        if(!Break(Ids[I],Places[I]) || Probe(Places[I])!=INDEX_NONE)return false;
+        for(int J=0;J<Ids.Num();++J)if(I!=J && Probe(Places[J])!=Ids[J])return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!Whole())return false;
+    }
+    for(int Start:{2,5})
+    {
+        const V Foot=Places[Start];
+        for(int K=0;K<12;++K)
+        {
+            const double A=(K+.5)*UE_DOUBLE_PI/6.;
+            const V P=Foot+V(cos(A),sin(A),0.)*122.;
+            FHitResult Hit;
+            // Probe the cloth from above and underneath. The capsule
+            // contact occurs a little uphill of the vertical ray.
+            if(Probe(P,379.,206.)!=Ids[Start] || Probe(P,206.,379.)!=Ids[Start] ||
+               !World.SweepSingleByChannel(Hit,Point(P+V(0,0,505.)),Point(P+V(0,0,201.)),
+                                          FQuat::Identity,ECC_Pawn,Player) ||
+               Land.Breakable(Hit)!=Ids[Start] || Hit.ImpactNormal.Z<.78 ||
+               FMath::Abs(Hotel.InverseTransformPosition(Hit.ImpactPoint).Z-4487.)>14.)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunset canopy %d sector %d failed a landing at %s"),
+                       Start,K,*Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString());
+                return false;
+            }
+        }
+        const V Spot(Foot.X,520.,0.);
+        const int Slab=Probe(Spot,30.,-30.);
+        if(!Parts.IsLive(Slab) || Parts.Panels[Slab].Type!=ENightPart::Roof || !Break(Slab,Spot))return false;
+        for(int I=0;I<Ids.Num();++I)
+        {
+            const bool Lost=I>=Start && I<Start+3;
+            if(Parts.IsLive(Ids[I])==Lost || Probe(Places[I])!=(Lost?INDEX_NONE:Ids[I]))return false;
+        }
+        State.Damage.Clear();
+        Land.Restore();
+        if(!Whole())return false;
+    }
+    TSet<int> Seats;
+    for(double Side:{-1.,1.})for(double D:{-1.,1.})
+    {
+        auto At=[&](double X,double Y){return V(D*X,Side*Y,0.);};
+        const V Seat=At(622.,805.),Head=At(622.,994.),Other=At(-622.,805.),Root=At(622.,530.);
+        const int Pad=Probe(Seat),Far=Probe(Other),Support=Probe(Root,30.,-30.);
+        if(!Parts.IsLive(Pad) || !Parts.IsLive(Far) || Seats.Contains(Pad) || Pad==Far ||
+           !Parts.IsLive(Support) || Parts.Panels[Support].Type!=ENightPart::Roof ||
+           !Lane(At(744.,520.)+V(0,0,94.),At(744.,1170.)+V(0,0,94.)))return false;
+        auto Upright=[&]()
+        {
+            return Probe(Seat,78.,6.)==Pad && Probe(Seat,186.,76.)==INDEX_NONE &&
+                   Probe(Head,186.,77.)==Pad && Probe(Other)==Far;
+        };
+        if(!Upright())return false;
+        Seats.Add(Pad);
+        for(int Id:{Pad,Support})
+        {
+            if(!Break(Id,Id==Pad?Head:Root) || Parts.IsLive(Pad) || Probe(Seat)!=INDEX_NONE ||
+               Probe(Head)!=INDEX_NONE || Probe(Other)!=Far || Parts.IsLive(Support)!=(Id!=Support))return false;
+            State.Damage.Clear();
+            Land.Restore();
+            if(!Upright())return false;
+        }
+    }
+    // The basin bridges both roof halves. The west and east loungers
+    // belong to their own slabs. Destruction must follow those lines.
+    {
+        const V Rim(0,-835.,0.),Waterline(0.,-972.,0.),Tip(525.,-804.,0.),West(-622.,-805.,0.),East(622.,-805.,0.);
+        const int Pad=Probe(Tip),Basin=Probe(Rim),SeatL=Probe(West),SeatR=Probe(East);
+        const int HalfL=Probe(V(-333.,-609.,0.),30.,-30.),HalfR=Probe(V(333.,-609.,0.),30.,-30.);
+        const V Handle(320.,-982.,0.),Gap(320.,-960.,0.),Tread(280.,-960.,0.),Towel(-400.,-1020.,0.);
+        auto Intact=[&](bool Live){return PoolVisible(Land,Basin,Live);};
+        auto Pristine=[&]()
+        {
+            return Intact(true) && Probe(Handle,139.,102.)==Basin && Probe(Tread,73.,58.)==Basin &&
+                   Probe(Gap,139.,50.)==INDEX_NONE && Probe(Towel,45.,13.)==Pad &&
+                   Probe(Tip)==Pad && Probe(Rim)==Basin && Probe(Waterline)==Basin &&
+                   Probe(West)==SeatL && Probe(East)==SeatR && Probe(Tip,64.,13.)==INDEX_NONE;
+        };
+        TSet<int> PoolPieces;
+        for(int Id:{Pad,Basin,SeatL,SeatR,HalfL,HalfR})
+        {
+            if(!Parts.IsLive(Id) || PoolPieces.Contains(Id))return false;
+            PoolPieces.Add(Id);
+        }
+        if(!Pristine() || !Lane(V(-399.,-623.,95.),V(399.,-623.,95.)) ||
+           !Lane(V(-215.,-960.,128.),V(207.,-960.,128.)))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Pool %d, deck %d, ladder %d, gap %d, water %d, towel %d, material %d"),Basin,Pad,
+                   Probe(Handle,139.,102.),Probe(Gap,139.,50.),Probe(Waterline),Probe(Towel,45.,13.),Intact(true));
+            return false;
+        }
+        if(!Break(Basin,Rim) || Probe(Waterline)!=Pad || Probe(Tip)!=Pad || Probe(Rim)!=Pad ||
+           Probe(Handle,139.,102.)!=INDEX_NONE || Probe(Towel)!=Pad || !Intact(false))return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!Pristine() || !Break(Pad,Tip) || Probe(Rim)!=INDEX_NONE ||
+           Probe(Waterline)!=INDEX_NONE || !Intact(false) || Probe(West)!=SeatL || Probe(East)!=SeatR)return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!Pristine())return false;
+        for(int Start:{HalfL,HalfR})
+        {
+            const bool First=Start==HalfL;
+            if(!Break(Start,First?West:East) || Probe(Tip)!=Pad || Probe(Rim)!=Basin ||
+               Probe(Waterline)!=Basin || Probe(First?West:East)!=INDEX_NONE ||
+               Probe(First?East:West)!=(First?SeatR:SeatL))return false;
+            if(!Break(First?HalfR:HalfL,First?East:West) || Probe(Tip)!=INDEX_NONE ||
+               Probe(Rim)!=INDEX_NONE || Probe(Waterline)!=INDEX_NONE || Probe(West)!=INDEX_NONE ||
+               Probe(East)!=INDEX_NONE || Parts.IsLive(Basin) || Parts.IsLive(Pad) || !Intact(false))return false;
+            State.Damage.Clear();
+            Land.Restore();
+            if(!Pristine())return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire pool. Ladder, towels, pool lane, deck, water and both roof halves restored"));
+    UE_LOG(LogTemp,Display,TEXT("Sunspire seats. 4 roof aisles and 8 recliner and support cases passed"));
+    UE_LOG(LogTemp,Display,TEXT("Sunspire sunset. 5 aisles, 24 fabric landings and 10 break and restore cases passed"));
+    return true;
+}
+
+// Shots from the stairwell and the street must hit the same blade. It
+// is attached to piers on three storeys. Removing the upper attachments
+// mustn't drop it until the last mounting on its own side is destroyed.
+static bool HotelBlades(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& A=Land.Architecture;
+    auto Cast=[&](V Local,V End)
+    {
+        FHitResult Hit;
+        return World.LineTraceSingleByChannel(Hit,Hotel.TransformPosition(Local),
+            Hotel.TransformPosition(End),ECC_Visibility)?Land.Breakable(Hit):INDEX_NONE;
+    };
+    auto Sign=[&](int S){return Cast(V(2670*S,0,1730),V(2552*S,0,1730));};
+    auto Back=[&](int S,int Level)
+    {
+        const double Z=Level*380.+409.;
+        return Cast(V(2500*S,S*92.,Z),V(2605*S,S*92.,Z));
+    };
+    for(int S:{-1,1})
+    {
+        const int Blade=Sign(S),Far=Sign(-S);
+        const int Wall=Cast(V(2500*S,0,1730),V(2545*S,0,1730));
+        if(!A.IsLive(Blade) || !A.IsLive(Far) || Blade==Far || A.Panels[Blade].Supports.Num()!=3 ||
+           !A.IsLive(Wall) || Blade==Wall)return false;
+        auto InPlace=[&](bool Present)
+        {
+            const int Expected=Present?Blade:INDEX_NONE;
+            if(A.IsLive(Blade)!=Present || Sign(S)!=Expected || Sign(-S)!=Far)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire front %d, expected %d and %d, found %d and %d"),
+                    S,Expected,Far,Sign(S),Sign(-S));
+                return false;
+            }
+            for(int Level=1;Level<=8;++Level)
+                if(Back(S,Level)!=Expected || Back(-S,Level)!=Far)
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Sunspire print %d side %d, expected %d and %d, found %d and %d"),
+                        Level,S,Expected,Far,Back(S,Level),Back(-S,Level));
+                    return false;
+                }
+            return true;
+        };
+        auto Break=[&](int Id,V Spot)
+        {
+            return A.IsLive(Id) && Land.Strike(Id,A.Panels[Id].Strength,Hotel.TransformPosition(Spot),V::UpVector);
+        };
+        // Through the missing sign, the next shot hits the landing rail.
+        if(!InPlace(true) || !Break(Blade,V(S*2600,0,1730)) || !InPlace(false) ||
+           Cast(V(2670*S,0,1730),V(2520*S,0,1730))!=Wall)return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!InPlace(true))return false;
+        for(int Level:{8,5,2})
+        {
+            const double Z=Level*380.+224.;
+            const int Id=Cast(V(2470*S,169,Z),V(2545*S,169,Z));
+            if(!A.Panels[Blade].Supports.Contains(Id) || !Break(Id,V(S*2524.,169,Z)) ||
+               !InPlace(Level!=2))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire marquee on side %d failed when pier %d broke"),S,Level);
+                return false;
+            }
+        }
+        State.Damage.Clear();
+        Land.Restore();
+        if(!InPlace(true))return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire signs. Two fronts, 16 gallery backs and six pier cuts passed"));
+    return true;
+}
+
+// Test both climb directions and the side rails at each half-storey.
+// The stairs and landing support one another in order. The outer wall
+// and floor plates are on a separate chain up the tower.
+static bool StairWells(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& A=Land.Architecture;
+    const auto Body=FCollisionShape::MakeCapsule(40.,88.);
+    TSet<int> Parts;
+    int Sweeps=0;
+    for(int S:{-1,1})
+    for(int Level=10;Level>=0;--Level)
+    {
+        auto Point=[&](V Local)
+        {
+            Local.X*=S;
+            Local.Z+=Level*380.;
+            return Hotel.TransformPosition(Local);
+        };
+        auto Trace=[&](V From,V To)
+        {
+            FHitResult Hit;
+            return World.LineTraceSingleByChannel(Hit,Point(From),Point(To),ECC_Visibility)?
+                Land.Breakable(Hit):INDEX_NONE;
+        };
+        auto Walk=[&](V From,V To)
+        {
+            FHitResult Hit;
+            ++Sweeps;
+            if(!World.SweepSingleByChannel(Hit,Point(From),Point(To),FQuat::Identity,ECC_Pawn,Body))return true;
+            UE_LOG(LogTemp,Error,TEXT("Sunspire stair lane blocked at %s by %d"),
+                *Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString(),Land.Breakable(Hit));
+            return false;
+        };
+        for(double Offset:{-76.,0.,76.})
+        {
+            // The waist of the return and the two outside edges are all
+            // playable, including a wide turn around the end newels.
+            if(!Walk(V(1710,-185.+Offset,97),V(2190,-185.+Offset,287)) ||
+               !Walk(V(2190,185.+Offset,287),V(1710,185.+Offset,477)) ||
+               !Walk(V(2355.+Offset,-261.,284),V(2355.+Offset,261.,284)))return false;
+        }
+        auto Casting=[&](int Target)
+        {
+            switch(Target)
+            {
+            case 0:return Trace(V(1950,-185,170),V(1950,-185,50));
+            case 1:return Trace(V(2360,23,240),V(2360,23,140));
+            case 2:return Trace(V(1950,185,355),V(1950,185,240));
+            default:return Trace(V(2440,169,235),V(2546,169,235));
+            }
+        };
+        int Id[4];
+        for(int K=0;K<4;++K)
+        {
+            Id[K]=Casting(K);
+            const ENightPart Kind=K==3?ENightPart::Masonry:(K==1?ENightPart::Floor:ENightPart::Stair);
+            if(!A.IsLive(Id[K]) || Parts.Contains(Id[K]) || A.Panels[Id[K]].Type!=Kind)return false;
+            Parts.Add(Id[K]);
+        }
+        auto Intact=[&](int Cut)
+        {
+            auto Expected=[&](int I)
+            {
+                // A hit low on the flight also takes down the return.
+                const bool Present=I==3?Cut!=3:(Cut==3 || I<Cut);
+                return Present?Id[I]:INDEX_NONE;
+            };
+            for(int K=0;K<4;++K)
+                if(A.IsLive(Id[K])!=(Expected(K)==Id[K]) || Casting(K)!=Expected(K))return false;
+            for(int E:{-1,1})
+            {
+                for(int Leg:{0,2})
+                {
+                    const double Y=Leg?185.:-185.,H=Leg?285.:95.;
+                    if(Trace(V(1950,Y,H+40.),V(1950,Y+E*164.,H+40.))!=Expected(Leg) ||
+                       Trace(V(1950,Y,H+136.),V(1950,Y+E*164.,H+136.))!=INDEX_NONE)return false;
+                }
+            }
+            return true;
+        };
+        if(!Intact(4))return false;
+        for(int Cut:{2,1,0,3})
+        {
+            const int Target=Id[Cut];
+            if(!Land.Strike(Target,A.Panels[Target].Strength,Point(V(2360,0,190)),V::UpVector) ||
+               !Intact(Cut))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire stair cut %d at floor %d, side %d failed"),Cut,Level+1,S);
+                return false;
+            }
+            State.Damage.Clear();
+            Land.Restore();
+            if(!Intact(4))return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire stairs. %d lanes, %d flights, turns and signed walls broken and restored"),
+        Sweeps,Parts.Num());
+    return Sweeps==198 && Parts.Num()==88;
+}
+
+static bool Reception(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& A=Land.Architecture;
+    for(double Sign:{-1.,1.})
+    {
+        auto P=[&](V Point)
+        {
+            Point.X*=Sign;
+            return Hotel.TransformPosition(Point);
+        };
+        auto Trace=[&](V From,V To)
+        {
+            FHitResult Hit;
+            return World.LineTraceSingleByChannel(Hit,P(From),P(To),ECC_Visibility)?Land.Breakable(Hit):INDEX_NONE;
+        };
+        auto Cross=[&](V From,V To)
+        {
+            FHitResult Hit;
+            if(!World.SweepSingleByChannel(Hit,P(From),P(To),FQuat::Identity,
+                ECC_Pawn,FCollisionShape::MakeCapsule(40,88)))return true;
+            UE_LOG(LogTemp,Error,TEXT("Sunspire portico blocked at %s by %d"),
+                *Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString(),Land.Breakable(Hit));
+            return false;
+        };
+        for(double E:{-1.,1.})
+        {
+            if(!Cross(V(2950,780.+E*76.,94),V(1430,780.+E*76.,94)) ||
+               !Cross(V(1510.+E*68.,780,94),V(1510.+E*68.,220,94)))return false;
+        }
+        const V Ends[]={V(1510,1065,0),V(1510,1249,0),V(1844,970,0),V(1746,466,0),V(1826,1167,0),
+            V(1832,511,0),V(1885,1079,0),V(2260,510,0),V(2260,1050,0),
+            V(1357,1159,0),V(1905,465,0),V(1937,1166,0),V(2523,468,0),V(2530,1099,0)};
+        auto Above=[&](V Base){return Trace(Base+V(0,0,340.),Base+V(0,0,5.));};
+        auto Sight=[&](double H){return Trace(V(1510,925,H),V(1510,1257,H));};
+        TArray<int> Pieces;
+        const int Floor=Trace(V(1510,900,50),V(1510,900,-8));
+        if(!A.IsLive(Floor) || A.Panels[Floor].Type!=ENightPart::Floor)return false;
+        for(V Spot:Ends)
+        {
+            const int Id=Above(Spot);
+            if(!A.IsLive(Id) || Pieces.Contains(Id) || !A.Panels[Id].Supports.Contains(Floor))return false;
+            Pieces.Add(Id);
+        }
+        const int Desk=Pieces[0],Back=Pieces[1];
+        if(Sight(90.)!=Desk || Sight(155.)!=Back || Sight(245.)!=Back ||
+           !Cross(V(1430,1155,94),V(1734,1155,94)) || !Cross(V(1734,1155,94),V(1734,790,94)))
+            return false;
+        // Shoot through the fascia and into the portal from the road.
+        // Taking the canopy down first must leave the arch standing.
+        auto High=[&](){return Trace(V(2810,780,287),V(1910,780,287));};
+        const int Arch=Above(V(1960,555,0)),Can=Above(V(2310,780,0));
+        if(!A.IsLive(Arch) || !A.IsLive(Can) || !A.Panels[Arch].Supports.Contains(Floor) ||
+           !A.Panels[Can].Supports.Contains(Arch) || High()!=Can ||
+           Trace(V(1850,780,280),V(2100,780,280))!=Arch ||
+           Trace(V(2810,780,250),V(1910,780,250))!=INDEX_NONE)return false;
+        for(int Target:{Desk,Back,Pieces[2],Pieces[4],Can,Arch,Floor})
+        {
+            if(!Land.Strike(Target,A.Panels[Target].Strength,P(V(1510,1065,85)),V::UpVector))return false;
+            for(int I=0;I<Pieces.Num();++I)
+            {
+                const bool Live=Target!=Floor && Target!=Pieces[I];
+                if(A.IsLive(Pieces[I])!=Live || Above(Ends[I])!=(Live?Pieces[I]:INDEX_NONE))return false;
+            }
+            const bool ArchUp=Target!=Arch && Target!=Floor;
+            const bool CanUp=ArchUp && Target!=Can;
+            if(A.IsLive(Arch)!=ArchUp || A.IsLive(Can)!=CanUp ||
+               High()!=(CanUp?Can:ArchUp?Arch:INDEX_NONE) ||
+               Above(V(2310,780,0))!=(CanUp?Can:INDEX_NONE))return false;
+            if(Target==Desk && (Sight(90.)!=Back || !Cross(V(1500,840,94),V(1500,1155,94))))return false;
+            if(Target==Back && (Sight(155.)!=INDEX_NONE || Sight(90.)!=Desk))return false;
+            State.Damage.Clear();
+            Land.Restore();
+            if(!A.IsLive(Floor) || High()!=Can || Sight(90.)!=Desk || Sight(155.)!=Back)return false;
+            for(int I=0;I<Pieces.Num();++I)if(Above(Ends[I])!=Pieces[I])return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire reception. 28 separate props, 12 clear lanes and 14 break and restore cases passed"));
+    return true;
+}
+
+static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& A=Land.Architecture;
+    auto P=[&](V Local){return Hotel.TransformPosition(Local);};
+    auto Ray=[&](V At)
+    {
+        FHitResult Hit;
+        return World.LineTraceSingleByChannel(Hit,P(At+V(0,0,423.)),P(At+V(0,0,12.)),ECC_Visibility)?
+            Land.Breakable(Hit):INDEX_NONE;
+    };
+    const auto Shape=FCollisionShape::MakeCapsule(40.,88.);
+    auto Walk=[&](V From,V To)
+    {
+        FHitResult Hit;
+        if(!World.SweepSingleByChannel(Hit,P(From),P(To),FQuat::Identity,ECC_Pawn,Shape))return true;
+        UE_LOG(LogTemp,Error,TEXT("Sunspire garden blocked at %s, panel %d"),
+            *Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString(),Land.Breakable(Hit));
+        return false;
+    };
+    // The promenade beneath each set of balconies, each side of the pool,
+    // and two crossings in the narrow gaps between the board's ranks.
+    for(double D:{-1.,1.})
+    {
+        if(!Walk(V(-2780.,D*1520.,105.),V(2780.,D*1520.,105.)) ||
+           !Walk(V(D*2780.,-1520.,105.),V(D*2780.,1520.,105.)) ||
+           !Walk(V(D*524.,1560.,102.),V(D*524.,3200.,102.)) ||
+           !Walk(V(D*540.,-1560.,102.),V(D*540.,-3312.,102.)))return false;
+    }
+    auto LandAt=[&](V At,int Panel,double Z)
+    {
+        FHitResult Hit;
+        if(World.SweepSingleByChannel(Hit,P(At+V(0,0,508.)),P(At+V(0,0,48.)),
+            FQuat::Identity,ECC_Pawn,Shape) && Land.Breakable(Hit)==Panel &&
+            Hit.ImpactNormal.Z>.85 && FMath::Abs(Hotel.InverseTransformPosition(Hit.ImpactPoint).Z-Z)<2.)return true;
+        UE_LOG(LogTemp,Error,TEXT("Sunspire garden landing %s, expected panel %d top %.1f, got panel %d at %s"),
+            *At.ToString(),Panel,Z,Land.Breakable(Hit),*Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString());
+        return false;
+    };
+    // Test a landing on the beams separately from running underneath.
+    // The slatted bench is freestanding and should survive a lost post.
+    for(double S:{-1.,1.})
+    {
+        const V Rest(S*1510.,-S*2420.,0);
+        const V Seat=Rest+V(S*107.,0,0);
+        auto Sit=[&]()
+        {
+            FHitResult Hit;
+            return World.LineTraceSingleByChannel(Hit,P(Seat+V(0.,0.,166.)),P(Seat+V(0,0,8.)),ECC_Visibility)?
+                Land.Breakable(Hit):INDEX_NONE;
+        };
+        const int Gate=Ray(Rest),Bench=Sit();
+        if(!A.IsLive(Gate) || !A.IsLive(Bench) || Bench==Gate || !LandAt(Rest,Gate,303.) ||
+           !Walk(Rest+V(0,-352.,100.),Rest+V(0,352.,100.)))return false;
+        const V Post=P(Rest+V(176.*S,268.,165.));
+        if(!Land.Strike(Gate,A.Panels[Gate].Strength,Post,V::UpVector) || Ray(Rest)!=INDEX_NONE ||
+            Ray(Seat)!=Bench || Sit()!=Bench)return false;
+        if(!Land.Strike(Bench,A.Panels[Bench].Strength,P(Seat+V(0,0,48.)),V::UpVector) || Sit()!=INDEX_NONE)return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(Ray(Rest)!=Gate || Sit()!=Bench)return false;
+    }
+    const V Awning(1507.,2437.,0),Clock(-1580.,-2420.,0);
+    const int Cloth=Ray(Awning),Dial=Ray(Clock);
+    if(!A.IsLive(Cloth) || !A.IsLive(Dial) || !LandAt(Awning,Cloth,338.) || !LandAt(Clock,Dial,238.))return false;
+    for(double D:{-1.,1.})
+        if(!Walk(V(1320.*D,1870.*D,100.),V(1320.*D,2890.*D,100.)))return false;
+    if(!Land.Strike(Cloth,A.Panels[Cloth].Strength,P(Awning+V(0,0,173)),V::UpVector))return false;
+    const int Cart=Ray(Awning);
+    if(!A.IsLive(Cart) || Cart==Cloth || !LandAt(Awning,Cart,126.))return false;
+    State.Damage.Clear();
+    Land.Restore();
+    if(Ray(Awning)!=Cloth || !Land.Strike(Cart,A.Panels[Cart].Strength,P(Awning+V(0,0,94)),V::UpVector) ||
+       A.IsLive(Cloth) || Ray(Awning)!=INDEX_NONE || Ray(Clock)!=Dial)return false;
+    State.Damage.Clear();
+    Land.Restore();
+    if(Ray(Awning)!=Cloth || !A.IsLive(Cart))return false;
+    TMap<int,V> Men;
+    for(int J=0;J<8;++J)
+        for(int I=0;I<8;++I)
+        {
+            const V Spot(-630.+180.*I,-1850.-180.*J,0);
+            const int Id=Ray(Spot);
+            if(!A.IsLive(Id))continue;
+            if(Men.Contains(Id) || A.Panels[Id].Type!=ENightPart::Prop)return false;
+            Men.Add(Id,Spot);
+        }
+    if(Men.Num()!=21)return false;
+    for(const auto& Man:Men)
+    {
+        const int Id=Man.Key;
+        if(!Land.Strike(Id,A.Panels[Id].Strength,P(Man.Value+V(0,0,23)),V::UpVector))return false;
+        for(const auto& Other:Men)
+            if(Ray(Other.Value)!=(Other.Key==Id?INDEX_NONE:Other.Key))return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(Ray(Man.Value)!=Id)return false;
+    }
+    for(V At:{V(450,-1850,0),V(630,-3110,0)})
+        if(!LandAt(At,Ray(At),221.))return false;
+
+    const V Spots[]={V(376,2440,0),V(0,2535,0),V(-34,2440,0)};
+    const int Groups[]={Ray(Spots[0]),Ray(Spots[1]),Ray(Spots[2])};
+    if(!LandAt(Spots[0],Groups[0],69.) || !LandAt(Spots[1],Groups[1],191.5))return false;
+    for(int K=2;K>=0;--K)
+    {
+        const int Id=Groups[K];
+        if(!A.IsLive(Id) || !Land.Strike(Id,A.Panels[Id].Strength,P(Spots[K]+V(0,0,66)),V::UpVector))return false;
+        if(!PoolVisible(Land,Groups[0],K!=0) || !JetVisible(Land,Groups[1],K>1) || !JetVisible(Land,Groups[2],false))return false;
+        for(int I=0;I<3;++I)
+        {
+            // When the fish or tier falls, a shot continues into the next
+            // surviving course. Removing the basin exposes bare ground.
+            const int Want=K==0?INDEX_NONE:Groups[FMath::Min(I,K-1)];
+            if(Ray(Spots[I])!=Want || A.IsLive(Groups[I])!=(I<K))return false;
+        }
+        State.Damage.Clear();
+        Land.Restore();
+        if(!PoolVisible(Land,Groups[0],true) || !JetVisible(Land,Groups[1],true) || !JetVisible(Land,Groups[2],true))return false;
+        for(int I=0;I<3;++I)if(Ray(Spots[I])!=Groups[I])return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire gardens. Twelve crossings, nine landings, cart and two arbours, 21 pieces and three fountain supports passed"));
+    return true;
+}
 }
 
 bool NightChecks::Construction(UWorld* World)
@@ -585,6 +1403,73 @@ bool NightChecks::Construction(UWorld* World)
     const int N=A.Rooms.Num();
     const bool Reference=FParse::Param(FCommandLine::Get(),TEXT("NightLoft"));
     if(!N || !A.Panels.Num())return false;
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightRockChecks")))return NightCheckScarps();
+    if(!Reference && FParse::Param(FCommandLine::Get(),TEXT("NightCopperRoofs")))
+    {
+        // Real visibility traces through the folds, plus upright fighter
+        // sweeps from the side and from a drop. Use the independent panel
+        // landmarks in the art rather than asking the collider for its shape.
+        const auto Pawn=FCollisionShape::MakeCapsule(38.f,88.f);
+        int Samples=0,Faults=0;
+        TSet<int> Roofs;
+        for(const auto& Site:NightReach::Lots())if(Site.Kind==43)
+        {
+            const FQuat Q(V::UpVector,Site.Yaw);
+            auto Check=[&](V C,bool Clock,bool Turret=false)
+            {
+                const V Hub=Site.Origin+Q.RotateVector(C);
+                const V Ring=Turret?V(41,0,1082):Clock?V(102,0,1612):V(94,0,1150);
+                const auto Part=Turret?ENightPart::Masonry:ENightPart::Roof;
+                const int Strength=Turret?260:165;
+                int Roof=INDEX_NONE;
+                auto Probe=[&](bool Removed,bool Restoring)
+                {
+                    for(int I=0;I<32;++I)
+                    {
+                        const double Az=I*UE_DOUBLE_PI/16.;
+                        const V D=Q.RotateVector(V(cos(Az),sin(Az),0));
+                        const double Expected=Turret?Ring.X:Ring.X/cos(FMath::Min(I%4,4-(I%4))*UE_DOUBLE_PI/16.);
+                        const V Point=Hub+D*Expected+V(0,0,Ring.Z);
+                        FHitResult Sight,Side,Drop;
+                        const auto Up=V::UpVector;
+                        const bool Found=World->LineTraceSingleByChannel(Sight,Point+D*30.,Point-D*38.,ECC_Visibility);
+                        const bool Wall=World->SweepSingleByChannel(Side,Point+D*154.,Point,FQuat::Identity,ECC_Pawn,Pawn);
+                        const bool Top=World->SweepSingleByChannel(Drop,Point+Up*430.,Point+Up*46.,FQuat::Identity,ECC_Pawn,Pawn);
+                        const int Id=Found?Land->Breakable(Sight):INDEX_NONE;
+                        if(Roof==INDEX_NONE && !Removed && !Restoring && A.IsLive(Id))Roof=Id;
+                        const double Gap=Found?D|(Sight.ImpactPoint-Point):-1000.;
+                        const bool Good=Removed?(!Found && !Wall && !Top):
+                            (Found && Wall && Top && A.IsLive(Roof) && Id==Roof &&
+                            Land->Breakable(Side)==Roof && Land->Breakable(Drop)==Roof &&
+                            A.Panels[Roof].Type==Part && A.Panels[Roof].Strength==Strength &&
+                            Gap>=-2. && Gap<=18. && !Side.bStartPenetrating && !Drop.bStartPenetrating);
+                        if(!Good && ++Faults<9)
+                            UE_LOG(LogTemp,Warning,TEXT("Coppergate roof %d side %d removed %d trace %d side %d top %d offset %.1f"),
+                                Roof,I,int(Removed),Id,Wall?Land->Breakable(Side):-1,Top?Land->Breakable(Drop):-1,Gap);
+                        ++Samples;
+                    }
+                };
+                Probe(false,false);
+                if(!A.IsLive(Roof)){++Faults;return;}
+                Roofs.Add(Roof);
+                if(!Land->Strike(Roof,Strength-1,Hub+Ring,V::UpVector) || A.Panels[Roof].Remaining!=1)++Faults;
+                Probe(false,false);
+                if(!Land->Strike(Roof,1,Hub+Ring,V::UpVector) || A.IsLive(Roof))++Faults;
+                Probe(true,false);
+                State->Damage.Clear();
+                Land->Restore();
+                Probe(false,true);
+            };
+            Check(V(1560,-405,0),false);
+            Check(V(1560,405,0),false);
+            Check(V(-1545,1660,0),true);
+            Check(V(1692,1892,0),false,true);
+            Check(V(-1592,-1892,-360),false,true);
+        }
+        UE_LOG(LogTemp,Display,TEXT("Coppergate tested %d roofs, %d sweeps and traces, %d errors"),Roofs.Num(),Samples*3,Faults);
+        return !Faults && Roofs.Num()==5;
+    }
+
     if(FParse::Param(FCommandLine::Get(),TEXT("NightRehearse")))return FNightHouseRoute::Rehearse(*Land)==0;
     auto Demolish=[&]()
     {
@@ -767,6 +1652,307 @@ bool NightChecks::Construction(UWorld* World)
         if(Layout!=ANightChest::Choose(A.Rooms,17399+J) || Set.Num()!=Layout.Num() || Set.Num()<1 || (N>1 && Set.Num()>=N))
             Note(TEXT("shuffle"),J,V::ZeroVector,-1);
         for(int K:Layout)++Frequency[K];
+    }
+
+    if(!Reference)
+    {
+        // A chest on a balcony or an open platform cannot count as a
+        // guest room. Probe both partitions, the two door jambs, the
+        // ceiling, the outside wall and usable door clearance. The full
+        // walk below must reach every room from both ends of the hotel.
+        const auto* Hotel=NightReach::Lots().FindByPredicate([](const auto& Lot){return Lot.Kind==68;});
+        if(!Hotel)return false;
+        const FQuat Heading(V::UpVector,Hotel->Yaw);
+        const V Ground=Hotel->Origin+V(0,0,9);
+        int Suites=0,Terraces=0,Doors=0,Failures=0;
+        TSet<int> Floors;
+        TSet<int> Facade,Landings;
+        struct FBay
+        {
+            int Floor,Window,Landing;
+            V Centre;
+        };
+        TArray<FBay> Bays;
+        for(int Level=0;Level<11;++Level)
+        for(int Side:{-1,1})
+        for(int I=0;I<(Level<8?3:2);++I)
+        {
+            const double X=(I-(Level<8?1.:.5))*860.,Z=380.*Level;
+            auto At=[&](double DX,double Y,double H){return Ground+Heading.RotateVector(V(X+DX,Side*Y,Z+H));};
+            const auto* Room=A.Rooms.FindByPredicate([&](const auto& R){return R.Foot.Equals(At(0,1020,0),.75);});
+            const bool Balcony=Level%2==1;
+            bool Good=Room && A.IsLive(Room->Floor);
+            auto Find=[&](V From,V To)
+            {
+                FHitResult Hit;
+                return World->LineTraceSingleByChannel(Hit,From,To,ECC_Visibility)?Land->Breakable(Hit):INDEX_NONE;
+            };
+            for(int Sign:{-1,1})
+            {
+                Good&=A.IsLive(Find(At(Sign*396,523,176),At(Sign*450,523,176)));
+                Good&=A.IsLive(Find(At(Sign*166,240,171),At(Sign*166,365,171)));
+            }
+            Good&=A.IsLive(Find(At(0,678,328),At(0,678,386)));
+            const int Window=Find(At(238,1220,127),At(238,1300,127));
+            Good&=A.IsLive(Window);
+            if(A.IsLive(Window))Facade.Add(Window);
+            const auto Body=FCollisionShape::MakeCapsule(40,88);
+            auto Clear=[&](double Start,double End)
+            {
+                return !World->SweepTestByChannel(At(0,Start,94),At(0,End,94),FQuat::Identity,ECC_Pawn,Body);
+            };
+            Good&=Clear(195,425);
+            int Landing=INDEX_NONE;
+            if(Balcony)
+            {
+                Landing=Find(At(0,1390,40),At(0,1390,-32));
+                Good&=Clear(1130,1390) && A.IsLive(Landing) && Landing!=Window &&
+                    Find(At(0,1461,54),At(0,1550,54))==Landing;
+                // Cross the full lane, land against either side and fire
+                // from the opening. A protruding solid here would block the
+                // lane, even with an unobstructed centre doorway.
+                const double Margin=Level<8?265.:235.;
+                Good&=!World->SweepTestByChannel(At(-Margin,1382.,94.),At(Margin,1382.,94.),
+                    FQuat::Identity,ECC_Pawn,Body);
+                for(double DX:{-Margin,-114.,0.,114.,Margin})
+                {
+                    Good&=Find(At(DX,1382.,285.),At(DX,1382.,-16.))==Landing;
+                    Good&=Find(At(DX,1382.,76.),At(DX,1575.,76.))==Landing;
+                    Good&=Find(At(DX,1382.,138.),At(DX,1575.,138.))==INDEX_NONE;
+                    if(FMath::Abs(DX)<150.)
+                        Good&=Find(At(DX,1144.,135.),At(DX,1575.,135.))==INDEX_NONE;
+                }
+                Landings.Add(Landing);
+                ++Terraces;
+            }
+            else Good&=A.IsLive(Find(At(0,1210,50),At(0,1290,50)));
+            int Paths=0;
+            if(Room)
+            {
+                Floors.Add(Room->Floor);
+                Bays.Add({Room->Floor,Window,Landing,V(X,Side*1270.,Z)});
+                for(const auto& Path:A.Walks)
+                    if(Path.Num()>1 && Path.Last().Equals(At(0,884,0),.75))
+                    {
+                        const V Start=Heading.UnrotateVector(Path[0]-Ground);
+                        const V First=Path[0];
+                        if(FMath::Abs(Start.X)>3320 && FMath::Abs(First.Z-ANightIsland::Height(First.X,First.Y))<1. &&
+                            FVector2D::DistSquared(Land->Footpaths.Destination(FVector2D(First)),FVector2D(First))<FMath::Square(65.))
+                            Paths|=Start.X>0?1:2;
+                    }
+            }
+            Good&=Paths==3;
+            if(!Good && ++Failures<=5)
+                UE_LOG(LogTemp,Display,TEXT("Sunspire issue level %d side %d bay %d paths %d"),Level,Side,I,Paths);
+            if(Paths==3)Doors+=2;
+            ++Suites;
+        }
+        UE_LOG(LogTemp,Display,TEXT("Sunspire %d suites, %d floors, %d exterior panels, %d balconies, %d paths, %d issues"),
+            Suites,Floors.Num(),Facade.Num(),Terraces,Doors,Failures);
+        if(Failures || Suites!=60 || Floors.Num()!=60 || Facade.Num()!=60 || Terraces!=28 ||
+            Landings.Num()!=Terraces || Doors!=120)return false;
+
+        // Break through windows, remove the balcony decks, then cut
+        // their floors. Use the authority's real damage log and probe
+        // the collision left after each edit, including the reset.
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightSunspire")))
+        {
+            int Checks=0;
+            auto Inspect=[&](int Pass,int Thru)
+            {
+                for(int I=0;I<Bays.Num();++I)
+                {
+                    const FBay& B=Bays[I];
+                    const bool Whole=I>Thru;
+                    const bool Front=Whole || Pass==1;
+                    const bool Balcony=Whole || Pass==0;
+                    const double S=FMath::Sign(B.Centre.Y);
+                    auto Cast=[&](V From,V To)->int
+                    {
+                        FHitResult H;
+                        if(!World->LineTraceSingleByChannel(H,Ground+Heading.RotateVector(B.Centre+From),
+                                                              Ground+Heading.RotateVector(B.Centre+To),ECC_Visibility))return INDEX_NONE;
+                        return Land->Breakable(H);
+                    };
+                    // Empty window piers and missing slabs must actually
+                    // be traversable, not merely lose their damage IDs.
+                    const int Pier=Cast(V(238.,-S*50.,127.),V(238.,S*36.,127.));
+                    const int Expected=Front?B.Window:INDEX_NONE;
+                    bool Good=A.IsLive(B.Window)==Front && Pier==Expected &&
+                        A.IsLive(B.Floor)==(Whole || Pass!=2);
+                    if(B.Landing!=INDEX_NONE)
+                    {
+                        Good&=A.IsLive(B.Landing)==Balcony &&
+                            // Just inside the doorway the room owns the floor.
+                            // Outside, only the balcony should catch your feet.
+                            Cast(V(0.,4.*S,16.),V(0.,4.*S,-16.))==((Whole || Pass!=2)?B.Floor:INDEX_NONE) &&
+                            Cast(V(0.,34.*S,16.),V(0.,34.*S,-16.))==(Balcony?B.Landing:INDEX_NONE) &&
+                            Cast(V(0.,120.*S,42.),V(0.,120.*S,-30.))==(Balcony?B.Landing:INDEX_NONE) &&
+                            Cast(V(0.,191.*S,54.),V(0.,280.*S,54.))==(Balcony?B.Landing:INDEX_NONE);
+                        for(int E:{-1,1})
+                        {
+                            // A broken side must lose its low
+                            // cover. The sight line above is always open.
+                            Good&=Cast(V(E*192.,110.*S,50.),V(E*358.,110.*S,50.))==(Balcony?B.Landing:INDEX_NONE);
+                            Good&=Cast(V(E*192.,110.*S,136.),V(E*358.,110.*S,136.))==INDEX_NONE;
+                        }
+                    }
+                    ++Checks;
+                    if(!Good && ++Failures<=5)
+                        UE_LOG(LogTemp,Display,TEXT("Sunspire break check pass %d after %d, bay %d, pier %d expected %d, floor %d balcony %d"),
+                            Pass,Thru,I,Pier,Expected,int(A.IsLive(B.Floor)),int(A.IsLive(B.Landing)));
+                }
+            };
+            for(int Pass=0;Pass<3;++Pass)
+            {
+                for(int I=0;I<Bays.Num();++I)
+                {
+                    const auto& B=Bays[I];
+                    const int Panel=Pass==0?B.Window:Pass==1?B.Landing:B.Floor;
+                    if(Panel==INDEX_NONE)continue;
+                    const V At=Ground+Heading.RotateVector(B.Centre);
+                    if(!A.IsLive(Panel) || !Land->Strike(Panel,A.Panels[Panel].Strength-1,At,V::UpVector) ||
+                       A.Panels[Panel].Remaining!=1)return false;
+                    Inspect(Pass,I-1);
+                    if(!Land->Strike(Panel,1,At,V::UpVector))return false;
+                    Inspect(Pass,I);
+                }
+                State->Damage.Clear();
+                Land->Restore();
+                Inspect(Pass,-1);
+            }
+            // Land on each cabana and shoot its corner support. Test the
+            // canopy lip, stepped centre, running lane and base separately.
+            TSet<int> Shades;
+            for(int S:{-1,1})for(int D:{-1,1})for(int Level:{3,6})
+            {
+                const double Z=Level*380.,Open=Level==3?2130.:1710.,End=Level==3?2690.:2130.;
+                auto Place=[&](double U,double W,double H)
+                {
+                    return Ground+Heading.RotateVector(V(S*U,D*W,Z+H));
+                };
+                auto PanelAt=[&](double U,double W,double Hi,double Lo,double Top)->int
+                {
+                    FHitResult Hit;
+                    if(!World->LineTraceSingleByChannel(Hit,Place(U,W,Hi),Place(U,W,Lo),ECC_Visibility))return INDEX_NONE;
+                    return FMath::Abs(Hit.ImpactPoint.Z-Ground.Z-Z-Top)<1.?Land->Breakable(Hit):INDEX_NONE;
+                };
+                const int Floor=PanelAt(Open+210.,554.,72.,-15.,0.);
+                const int Roof=PanelAt(Open+210.,970.,350.,204.,296.);
+                auto Clear=[&](double U,double W,double Hi,double Lo)
+                {
+                    return !World->LineTraceTestByChannel(Place(U,W,Hi),Place(U,W,Lo),ECC_Visibility);
+                };
+                auto Corner=[&]()->int
+                {
+                    FHitResult Hit;
+                    if(!World->LineTraceSingleByChannel(Hit,Place(Open+95.,680.,125.),
+                         Place(Open+95.,783.,125.),ECC_Visibility))return INDEX_NONE;
+                    return Land->Breakable(Hit);
+                };
+                auto Whole=[&]()
+                {
+                    return PanelAt(Open+70.,970.,350.,204.,268.)==Roof &&
+                        PanelAt(Open+210.,970.,350.,204.,296.)==Roof &&
+                        Corner()==Roof &&
+                        PanelAt(Open+210.,554.,72.,-15.,0.)==Floor;
+                };
+                FHitResult Lane;
+                const bool Blocked=World->SweepSingleByChannel(Lane,Place(1360.,554.,96.),Place(End-152.,554.,96.),
+                    FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(40.,88.));
+                if(!A.IsLive(Floor) || !A.IsLive(Roof) || A.Panels[Floor].Type!=ENightPart::Floor ||
+                   A.Panels[Roof].Type!=ENightPart::Masonry || !Whole() || Blocked)
+                {
+                    const V Spot=Heading.Inverse().RotateVector(Lane.ImpactPoint-Ground);
+                    UE_LOG(LogTemp,Display,TEXT("Sunspire terrace issue level %d corner %d %d, slab %d shade %d lip %d post %d lane %d at %s"),Level,S,D,
+                        Floor,Roof,PanelAt(Open+70.,970.,350.,204.,268.),Corner(),Blocked?Land->Breakable(Lane):INDEX_NONE,*Spot.ToString());
+                    return false;
+                }
+                Shades.Add(Roof);
+                for(int Target:{Roof,Floor})
+                {
+                    if(!Land->Strike(Target,A.Panels[Target].Strength,Place(Open+95.,740.,Target==Roof?125.:0.),V::UpVector) ||
+                        A.IsLive(Roof) || A.IsLive(Floor)!=(Target!=Floor) || !Clear(Open+70.,970.,350.,204.) ||
+                        !Clear(Open+210.,970.,350.,204.) || Corner()!=INDEX_NONE)return false;
+                    State->Damage.Clear();
+                    Land->Restore();
+                    if(!Whole())return false;
+                }
+            }
+            if(Shades.Num()!=8)return false;
+            UE_LOG(LogTemp,Display,TEXT("Sunspire terraces. Eight running lanes, landings and 16 support and reset cases passed"));
+            if(!Demolition::Rooms(*World,*Land,*State,FTransform(Heading,Ground)))return false;
+            if(!Demolition::Reception(*World,*Land,*State,FTransform(Heading,Ground)))return false;
+            if(!Demolition::Herons(*World,*Land,*State,FTransform(Heading,Ground)))return false;
+            if(!Demolition::HotelBlades(*World,*Land,*State,FTransform(Heading,Ground)))return false;
+            if(!Demolition::StairWells(*World,*Land,*State,FTransform(Heading,Ground)))return false;
+            if(!Demolition::Sunset(*World,*Land,*State,FTransform(Heading,Ground)))return false;
+            if(!Demolition::Courts(*World,*Land,*State,FTransform(Heading,Hotel->Origin)))return false;
+            // Both entrance aprons have real collision. A single lamp
+            // breaks independently. Cutting its pavement also removes
+            // the things anchored to the slab, including the taxi roof.
+            for(int Side:{-1,1})
+            {
+                auto Place=[&](double X,double Y,double Z)
+                {
+                    return Ground+Heading.RotateVector(V(Side*X,Y,Z));
+                };
+                auto Above=[&](double X,double Y,double Start,double End)
+                {
+                    FHitResult Hit;
+                    return World->LineTraceSingleByChannel(Hit,Place(X,Y,Start),Place(X,Y,End),
+                        ECC_Visibility)?Land->Breakable(Hit):INDEX_NONE;
+                };
+                const int Slab=Above(3010,780,86,-5);
+                const auto Body=FCollisionShape::MakeCapsule(40,88);
+                if(!A.IsLive(Slab) || A.Panels[Slab].Type!=ENightPart::Floor ||
+                    World->SweepTestByChannel(Place(3510,780,94),Place(2300,780,94),FQuat::Identity,ECC_Pawn,Body))
+                    return false;
+                TSet<int> Lamps;
+                for(double X:{3110.,3250.})for(double Y:{535.,1025.})Lamps.Add(Above(X,Y,274,95));
+                if(Lamps.Num()!=4 || Lamps.Contains(INDEX_NONE))return false;
+                const int First=Above(3110,535,274,95);
+                const int Feature=Side>0?Above(2980,303,370,274):Above(2960,300,254,127);
+                if(!A.IsLive(Feature) || !Land->Strike(First,A.Panels[First].Strength,Place(3110,535,140),V::UpVector) ||
+                    Above(3110,535,274,95)!=INDEX_NONE || !A.IsLive(Slab) || !A.IsLive(Feature))return false;
+                for(int Lamp:Lamps)if(A.IsLive(Lamp)!=(Lamp!=First))return false;
+                if(!Land->Strike(Slab,A.Panels[Slab].Strength,Place(3010,780,0),V::UpVector) ||
+                    A.IsLive(Feature) || Above(3010,780,86,-5)!=INDEX_NONE)return false;
+                for(int Lamp:Lamps)if(A.IsLive(Lamp))return false;
+                State->Damage.Clear();
+                Land->Restore();
+                for(int Lamp:Lamps)if(!A.IsLive(Lamp))return false;
+                if(Above(3010,780,86,-5)!=Slab || !A.IsLive(Feature))return false;
+            }
+            // Shoot the nameboard, then shoot just one pier each time.
+            // The other side must stay standing and keep its collision.
+            const FTransform Gate=NightSkyDrive::Gateway();
+            auto GatePanel=[&](double Across,double Up)
+            {
+                FHitResult Hit;
+                const V From=Gate.TransformPosition(V(140.,Across,Up));
+                const V To=Gate.TransformPosition(V(-140.,Across,Up));
+                return World->LineTraceSingleByChannel(Hit,From,To,ECC_Visibility)?Land->Breakable(Hit):INDEX_NONE;
+            };
+            const int Beam=GatePanel(0,526),L=GatePanel(-523,282),R=GatePanel(523,282);
+            if(!A.IsLive(Beam) || !A.IsLive(L) || !A.IsLive(R) || L==R ||
+                GatePanel(0,686)!=Beam || GatePanel(-523,695)!=L || GatePanel(523,695)!=R)return false;
+            for(int Target:{Beam,L,R})
+            {
+                const V Hit=Gate.TransformPosition(Target==Beam?V(0,0,526):V(0,Target==L?-523.:523.,282));
+                if(!Land->Strike(Target,A.Panels[Target].Strength,Hit,V::UpVector) ||
+                    GatePanel(0,526)!=INDEX_NONE || GatePanel(0,686)!=INDEX_NONE || A.IsLive(Beam) ||
+                    GatePanel(-523,282)!=(Target==L?INDEX_NONE:L) || GatePanel(523,282)!=(Target==R?INDEX_NONE:R))return false;
+                State->Damage.Clear();
+                Land->Restore();
+                if(GatePanel(0,526)!=Beam || GatePanel(-523,282)!=L || GatePanel(523,282)!=R)return false;
+            }
+            UE_LOG(LogTemp,Display,TEXT("Sunspire gate. Three support and reset cases passed"));
+            UE_LOG(LogTemp,Display,TEXT("Sunspire entrances. Two clear approaches, eight independent lamps, both aprons restored"));
+            UE_LOG(LogTemp,Display,TEXT("Sunspire teardown. %d suites, %d balconies, %d checks, %d issues"),
+                   Suites,Terraces,Checks,Failures);
+            return Failures==0;
+        }
     }
 
     // Place *every* possible chest before walking. This tests the worst

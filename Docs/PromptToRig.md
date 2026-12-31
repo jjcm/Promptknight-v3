@@ -134,6 +134,10 @@ Our [surface path repair](../Tools/Forge/surface_paths.py) starts from the palms
 
 We try this only on an initial biped bind that fails stretch alone, after narrower repairs. Bent-back arms, absent hands, a rider mount or an already trained actor are reasons to stop. We keep the original mesh and skeleton. The saved result must pass the regular eight poses, eight at a different time and another eight after byte packing. In every set the worst edge must improve and stay below 12 times its original length. The original file stays in place on failure.
 
+A hand in front of the chest can be deliberate. A misplaced wrist on a backpack can look similar on one side. We compare both arm chains in shoulder coordinates, mirror the lateral axis, and check that the elbows, wrists and palms agree. If both arms reach forward and the limbs still separate, the fitter can try the same surface repair. At the inseam it narrows the region shared between legs. Otherwise some vertices need a fifth weight that disappears in the four-weight game format.
+
+In one replay the rejected model had a worst-pose 99th percentile stretch of 6.49 and an extreme edge at 32.76 times its original length. After the correction those values were 2.12 and 4.21. The largest packed edge reached 4.26 and the seams stayed closed. The other seven candidates still failed. This is a skeleton-fit result. We check the animated skin separately.
+
 [Reproduce this with a synthetic loose strip](../Tools/Forge/test_surface_paths.py) by running `python -B Tools/Forge/test_surface_paths.py` in the geometry environment. In this deliberately difficult fixture the worst pose's 99th percentile stretch drops from 12.51 to 1.30 after packing. This measures deformation on one controlled example. It doesn't tell us how often the studio can finish arbitrary characters.
 
 ### Which two footprints belong to the feet?
@@ -251,6 +255,14 @@ We render the front and profile side by side, with different colors on neighbori
 The live worker trains a reader for the character and shares it across the action set. The [portable CPU reader](../Skills/prompt-to-rig/scripts/read_pair.py) rehearses 768 paired poses. It uses 624 for training, 72 for calibration and 72 to check its work. Up to four CPU threads can compare the film with the rehearsals. The first fit can stand on its own. If the silhouettes disagree, the reader uses optical flow to refine the landmarks up to five times. The last two passes only run if recent changes helped. We keep the strongest acceptable fit and an overlap image for every pass. White pixels match, cyan pixels belong only to the projection, and orange pixels belong only to the film.
 
 The bundled manta take has **124 frames at 24 fps**. Start with the supplied observations and you get a 26-joint GLB in about 10 seconds on either of our test machines. Reading the film back from scratch took 23 seconds on the Mac. In the second run the 99th percentile of edge stretch peaked at 1.66×, the 99.9th at 3.13×, and no seam opened. These times start with a finished sculpture and movie. [Full production timings](Production.md) include concept generation, sculpting, model startup and many more actions.
+
+### Can we keep the runner on camera?
+
+[Watch the beetle and spider run side by side with their earlier takes](../Proof/Validation/Timing/GPU/CrawlerSprint.mp4)
+
+A sprint can fail before we fit a single joint. In profile, our beetle charged toward the edge and lost its feet. The spider stayed closer to its mark but changed its gait between strides. Asking the actor to plant and sweep its feet while keeping its body centered helped both. We also specified a fixed size and extra space around the body in both cameras.
+
+We kept the viewpoint, starting pose, reader and random seed paired across 24 comparisons. The revised takes had zero frames touching the edge strip, down from 418. All 24 passed our framing and gait checks. These were two synthetic bodies, so we limited the change to sprints with six or eight walking feet and no pincers. The [experiment](SkinQA.md#keep-the-runner-inside-both-cameras) explains how to repeat the comparison. The offline workshop includes the new direction in `directions.json`.
 
 ### Can we measure an invisible knee?
 

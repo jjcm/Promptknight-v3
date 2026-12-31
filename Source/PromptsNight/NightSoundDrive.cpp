@@ -29,6 +29,7 @@ void UNightSound::Drive(ANightBuggy& Car,FNightDriveSound& DriveMix,TArray<TObje
     DriveMix.Step({Dt,Car.Speed(),Car.Traction(),Slip,Car.Turn(),Pressure,Doppler,Running,
         (Pedals&(ANightBuggy::Gas|ANightBuggy::Back))!=0,(Pedals&ANightBuggy::Brake)!=0,
         Car.Airborne(),Car.Boosting()});
+    DriveMix.SoundHorn(Dt,Running && (Pedals&ANightBuggy::Horn),Doppler);
     if(DriveMix.Shifting && Dist<2300.)At(Car.Driver,"GearShift",Point,.226f,.81f+DriveMix.Gear*.061f);
     if(DriveMix.Vent && Dist<2300.)At(Car.Driver,"BoostVent",Point,.193f,.85f);
     DriveMix.KnockIn-=Dt;
@@ -44,13 +45,14 @@ void UNightSound::Drive(ANightBuggy& Car,FNightDriveSound& DriveMix,TArray<TObje
         {"Motor40Idle","Motor40Drive"},{"Motor41Idle","Motor41Drive"}};
     static const FName Treads[]={"TyreRush","RoadRush","TyreSkid","BoostWind"};
     static_assert(UE_ARRAY_COUNT(Treads)+2==FDrive::Count);
-    if(Voices.IsEmpty())Voices.SetNum(FDrive::Count);
+    if(Voices.IsEmpty())Voices.SetNum(FDrive::Count+1);
     const float Trim=EffectsGain*(Riding?1.f:.83f);
     bool Playing=false;
-    for(int I=0;I<FDrive::Count;++I)
+    for(int I=0;I<=FDrive::Count;++I)
     {
+        const bool Horn=I==FDrive::Count;
         auto* Voice=Voices[I].Get();
-        const float Level=Trim*DriveMix.Level[I];
+        const float Level=Trim*(Horn?DriveMix.HornLevel:DriveMix.Level[I]);
         if(Level<.001f)
         {
             if(IsValid(Voice) && Voice->IsPlaying())Voice->Stop();
@@ -58,7 +60,7 @@ void UNightSound::Drive(ANightBuggy& Car,FNightDriveSound& DriveMix,TArray<TObje
         }
         if(!IsValid(Voice))
         {
-            auto* Sample=Load(I<2?Profiles[Body][I]:Treads[I-2]);
+            auto* Sample=Load(Horn?FName("CarHorn"):I<2?Profiles[Body][I]:Treads[I-2]);
             if(!Sample)continue;
             Voice=NewObject<UAudioComponent>(&Car,NAME_None,RF_Transient);
             Voice->SetupAttachment(Car.GetRootComponent());
@@ -81,7 +83,7 @@ void UNightSound::Drive(ANightBuggy& Car,FNightDriveSound& DriveMix,TArray<TObje
             Voices[I]=Voice;
         }
         Voice->SetVolumeMultiplier(Level);
-        Voice->SetPitchMultiplier(DriveMix.Pitch[I]);
+        Voice->SetPitchMultiplier(Horn?DriveMix.HornPitch:DriveMix.Pitch[I]);
         if(!Voice->IsPlaying())Voice->Play();
         Playing=true;
     }

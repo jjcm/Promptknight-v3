@@ -10,7 +10,7 @@ from pose import Actor
 import fitcheck,fit_recovery,fit_receipt,surface_paths as pathfit
 
 
-def body(path,h=178.,arms=.14):
+def body(path,h=178.,arms=.14,reach=0.):
     names=[]
     points=[]
     parents=[]
@@ -40,7 +40,7 @@ def body(path,h=178.,arms=.14):
         bone('clavicle'+side,0.,s*.056,.734,'chest')
         for name,u,z in [('shoulder',arms,.739),('elbow',arms+.11,.645),('wrist',arms+.205,.568),
                          ('palm',arms+.239,.532)]:
-            bone(name+side,0.,s*u,z,names[-1])
+            bone(name+side,reach*(u-arms)/.239,s*u,z,names[-1])
         tube(points[-4],points[-1],.032)
         bone('hip'+side,0.,s*.061,.45,'pelvis')
         for name,x,z in [('knee',0.,.25),('ankle',0.,.06),('toe',.092,.02)]:
@@ -110,6 +110,25 @@ class SurfacePaths(unittest.TestCase):
                     baseline=now
                     np.testing.assert_allclose(now.sum(1),1.,atol=2.e-6)
                     self.assertLessEqual(int(np.max((now>0).sum(1))),4)
+
+    def test_two_forward_hands(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            for h in (90.,178.,238.):
+                a=body(p,h,reach=.158)
+                self.assertTrue(pathfit.forward_pair(a))
+                self.assertTrue(pathfit.rebind(a))
+                weights=fit_recovery.dense(a)
+                np.testing.assert_allclose(weights.sum(1),1.,atol=2.e-6)
+                # One side can be a prop on the back. A one-sided reach
+                # must not open the extended-arm path.
+                for key in ('elbow','wrist','palm'):
+                    a.p[a.index[key+'L'],0]*=-1
+                self.assertFalse(pathfit.eligible(a))
+            a=body(p,reach=.158)
+            a.p[a.index['elbowL'],0]-=.09*a.h
+            self.assertFalse(pathfit.eligible(a))
+            self.assertFalse(pathfit.eligible(body(p,reach=.25)))
 
     def test_unreachable_or_folded_arm(self):
         with tempfile.TemporaryDirectory() as tmp:

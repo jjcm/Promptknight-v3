@@ -48,8 +48,8 @@ void UNightSound::Landscape(const ANightState& Match,float Dt,bool Roaming,float
         const float Gain=BedGain*StormPower*(1.f-.65f*Shelter)*.71f/(1.f+Reach/24400.f);
         const uint32 Stamp=uint32(FMath::RoundToInt(Bolt.X+Bolt.Y*1.57));
         if(Gain>.001f)if(auto* Thunder=Load((Stamp&1u)?"Thunder1":"Thunder0"))
-            UGameplayStatics::SpawnSoundAtLocation(this,Thunder,Bolt,FRotator::ZeroRotator,
-                Gain,.892f+.012f*float(Stamp%15u),0.f,Horizon.Get());
+            Remember(UGameplayStatics::SpawnSoundAtLocation(this,Thunder,Bolt,FRotator::ZeroRotator,
+                Gain,.892f+.012f*float(Stamp%15u),0.f,Horizon.Get()));
     }
 
     const auto* Hero=Focus.Get();
@@ -115,8 +115,8 @@ void UNightSound::Train(const ANightState& Match,float Dt,bool Roaming)
         {
             HornAt=Now+8.;
             if(auto* Horn=Load("RailHorn"))
-                UGameplayStatics::SpawnSoundAtLocation(this,Horn,Front,FRotator::ZeroRotator,
-                    EffectsGain*.51f*(1.f-.55f*Shelter),Doppler*(Leaving?1.03f:.96f),0.f,Far.Get());
+                Remember(UGameplayStatics::SpawnSoundAtLocation(this,Horn,Front,FRotator::ZeroRotator,
+                    EffectsGain*.51f*(1.f-.55f*Shelter),Doppler*(Leaving?1.03f:.96f),0.f,Far.Get()));
         }
         EngineAt=Closest;
         RailSpeed=Speed;

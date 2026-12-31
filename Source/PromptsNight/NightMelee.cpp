@@ -1,5 +1,6 @@
 #include "NightFighter.h"
 #include "NightMode.h"
+#include "NightWildlife.h"
 #include "NightBuggy.h"
 #include "NightEvents.h"
 #include "NightIsland.h"
@@ -19,7 +20,7 @@ namespace
         ANightFighter* Other=nullptr;
         ANightBuggy* Car=nullptr;
         ANightEvent* Fixture=nullptr;
-        int Panel=INDEX_NONE;
+        int Panel=INDEX_NONE,Animal=INDEX_NONE;
         bool Critical=false;
         bool Solid=false;
     };
@@ -59,7 +60,16 @@ namespace
                        FVector::DistSquared(Rival->GetActorLocation(),Origin)>FMath::Square(630.))continue;
                     if(Rival->Body->TraceBody(Start,Axis,Skin))Contact.Other=Rival;
                 }
-                if(Contact.Other)
+                if(Host->Wildlife)
+                {
+                    const int Animal=Host->Wildlife->Trace(Start,Axis,Skin);
+                    if(Animal!=INDEX_NONE)
+                    {
+                        Contact=FToolContact{};
+                        Contact.Animal=Animal;
+                    }
+                }
+                if(Contact.Other || Contact.Animal!=INDEX_NONE)
                 {
                     Contact.Point=Start+Axis*Skin.Distance;
                     Contact.Normal=Skin.Normal;
@@ -171,7 +181,8 @@ void ANightFighter::ImpactTool()
     auto* Island=Host->Match->Island.Get();
     auto Hit=Probe(*this,*Island,Host);
     if(!Hit.Solid)return;
-    if(Hit.Other)
+    if(Hit.Animal!=INDEX_NONE)Host->Wildlife->Hit(Hit.Animal);
+    else if(Hit.Other)
     {
         const float Loss=31.f*Hit.Other->Body->Rig->Balance.Damage(Hit.Critical);
         Hit.Other->Hurt(Loss,this,NightRules::HammerElimination,Hit.Point,Hit.Normal,Hit.Critical);

@@ -54,6 +54,7 @@ namespace NightDestinations
         if(Kind>=40 && Kind<48)return Forts[Kind-40];
         if(Kind>=50 && Kind<58)return Edition?Outliers[Kind-50]:Heights[Kind-50];
         if(Kind>=60 && Kind<68)return Shops[Kind-60];
+        if(Kind==68)return TEXT("Grand Sunspire");
         return nullptr;
     }
 
@@ -66,6 +67,8 @@ namespace NightDestinations
             for(int Kind=40;Kind<48;++Kind)
                 for(const auto& Lot:NightReach::Lots())
                     if(Lot.Kind==Kind)Destinations.Add({FVector2D(Lot.Origin),Lot.Radius,float(Lot.Origin.Z),Name(Kind,0)});
+            for(const auto& Lot:NightReach::Lots())
+                if(Lot.Kind==68)Destinations.Add({FVector2D(Lot.Origin),Lot.Radius,float(Lot.Origin.Z),Name(68,0)});
             return Destinations;
         }();
         return Places;
@@ -78,7 +81,8 @@ namespace NightDestinations
         int Label=INDEX_NONE;
         FString Area=At(Here,&Label);
         // Three branches share each shop sign. Allow separate rows by lot.
-        if(Label>=LotBase && NightReach::Lots()[Label-LotBase].Kind>=60)
+        if(Label>=LotBase && NightReach::Lots()[Label-LotBase].Kind>=60 &&
+           NightReach::Lots()[Label-LotBase].Kind<68)
             Area+=FString::Printf(TEXT(" %d"),Label-LotBase);
         return Area;
     }
@@ -93,7 +97,7 @@ namespace NightDestinations
         {
             const auto& Lot=Lots[I];
             const int Kind=Lot.Kind;
-            if(Kind<40 || Kind>=68)continue;
+            if(Kind<40 || Kind>68)continue;
             const double Fringe=Kind<48?4400.:Kind<58?2000.:890.;
             const double Reach=Lot.Radius+Fringe+(Previous==I+LotBase?400.:0.);
             if(FVector::DistSquared2D(Here,Lot.Origin)>=Reach*Reach)continue;
@@ -112,9 +116,8 @@ namespace NightDestinations
         const int Count=Districts().Num();
         check(Towns>=5 && Count>=Towns);
         FRandomStream Routes(Seed^0x5721799a);
-        // The five leading districts retain their original order for a
-        // given seed, including two or three forts. The others are
-        // sampled uniformly from the remaining districts.
+        // The first five include two or three landmark districts (the
+        // eight citadels and the Sunspire) at their share of the total.
         const float Expected=5.f*(Count-Towns)/Count;
         const int Forts=FMath::Min(Count-Towns,FMath::FloorToInt(Expected+Routes.FRand()));
         TArray<int> Draw,Result;
@@ -211,7 +214,7 @@ namespace NightDestinations
     {
         const auto& All=Districts();
         const int Towns=ANightIsland::Places().Num();
-        if(All.Num()!=18 || Towns!=10)return false;
+        if(All.Num()!=19 || Towns!=10)return false;
         int Names=0;
         for(const auto& Lot:NightReach::Lots())
             if(const TCHAR* Expect=Name(Lot.Kind,Lot.Edition))
@@ -221,7 +224,7 @@ namespace NightDestinations
                    At(Lot.Origin,&Stamp)!=Expect || Stamp<1024)return false;
                 ++Names;
             }
-        if(Names!=48)return false;
+        if(Names!=49)return false;
         for(const auto& Town:All)
             if(At(FVector(Town.At,0.))!=Town.Name)return false;
         constexpr int Trials=16384;
@@ -283,7 +286,8 @@ namespace NightDestinations
         FParse::Value(FCommandLine::Get(),TEXT("NightOut="),Tag);
         if(!FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/(Tag+TEXT("-flights.csv")))))return false;
         UE_LOG(LogTemp,Display,TEXT("Night flights. %d seeds, %d districts, %d with three leading forts, %d place names, %.2f m minimum separation"),Trials,All.Num(),Three,Names,.01*Nearest);
-        return Nearest>=29000. && Three>=3000 && Three<=4250;
+        const double TargetThree=Trials*(5.*(All.Num()-Towns)/All.Num()-2.);
+        return Nearest>=29000. && FMath::Abs(Three-TargetThree)<.04*Trials;
     }
 #endif
 }

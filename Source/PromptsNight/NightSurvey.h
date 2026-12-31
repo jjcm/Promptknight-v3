@@ -49,6 +49,45 @@ struct FNightLook
         UE_LOG(LogTemp,Display,TEXT("Night wall sample %s. %d hidden of %d including %d cloth"),*Name,Hidden,Count,Cloth);
     }
 
+    // Inspect the built hotel a storey at a time. Keep the original
+    // batched sections and floor positions. Reconstruct visibility for
+    // every view so the operator can request the floors in any order.
+    // Roof and interior photographs restore the entire skyline.
+    static void FloorPlate(ANightIsland& Land,const FString& Name)
+    {
+        const auto* Hotel=NightReach::Lots().FindByPredicate([](const auto& Lot){return Lot.Kind==68;});
+        if(!Hotel)return;
+        const FVector Base=Hotel->Origin+FVector(0.,0.,9.);
+        const FString Digits=Name.Mid(4,2);
+        const int Level=(Name.StartsWith(TEXT("Deck")) && Digits.Len()==2 &&
+            FChar::IsDigit(Digits[0]) && FChar::IsDigit(Digits[1]))?FCString::Atoi(*Digits):0;
+        const bool Whole=(Level<1 || Level>=12);
+        const double Bottom=Base.Z+(Level-1)*380.;
+        const FBox Range(Base-FVector(3350.,1820.,100.),Base+FVector(3350.,1820.,6500.));
+        int Kept=0,Hidden=0;
+        for(const auto& Piece:Land.Architecture.Panels)
+        {
+            auto* Model=Cast<UNightFacade>(Piece.Model.Get());
+            if(!Model || Piece.Section<0)continue;
+            const auto* Mesh=Model->GetProcMeshSection(Piece.Section);
+            if(!Mesh || !Mesh->SectionLocalBox.IsValid)continue;
+            const FBox Box=Mesh->SectionLocalBox.TransformBy(Model->GetComponentTransform());
+            if(!Range.IsInside(Box.GetCenter()))continue;
+            // The gallery slab includes a lamp that hangs 48 cm below
+            // the next floor. Cut below it or the next runner covers ours.
+            const bool Hide=!Whole && (Box.Min.Z>Bottom+312. || Box.Max.Z>Bottom+492. ||
+                (Piece.Type==ENightPart::Prop && Box.Min.Z>Bottom+190.));
+            for(int Section:{Piece.Section,Piece.ClothSection,Piece.FireSection})
+                if(Section>=0)
+                {
+                    Model->RevealSection(Section,!Hide);
+                    check(Model->IsMeshSectionVisible(Section)!=Hide);
+                    if(Hide)++Hidden;else ++Kept;
+                }
+        }
+        UE_LOG(LogTemp,Display,TEXT("Sunspire section %s. %d visible, %d hidden"),*Name,Kept,Hidden);
+    }
+
     static void InspectFires(ANightIsland& Land)
     {
         int Count=0,Volumes=0,Lamps=0;

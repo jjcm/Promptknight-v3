@@ -107,7 +107,7 @@ Each tier adds 8% of the Common model’s damage. A Legendary weapon deals 132% 
 | Shotgun | 20% less reload time | 20% less spread | 16% less time between shots | 40% more full-damage range |
 | Sniper | 18% less reload time | Rangefinder | 25% more full-damage range | 30% more zoom |
 
-Riptide keeps its wide hip-fire pattern. Aiming brings the spread floor down to 60% of the gun’s current spread, compared with 71% for Conch and Breaker. For players standing still, that gives Riptide a cone half-angle of 3.66° at Common and Uncommon, then 2.93° from Rare with the choke. The reticle follows the actual cone. Movement can still widen it. Bot shotguns keep their 5.5° minimum.
+Riptide keeps its wide hip-fire pattern. Aiming tightens its spread to a minimum of 65% of the current tier’s spread. Conch and Breaker keep their 71% minimum. For a stationary player aiming Riptide, the cone half-angle is 3.965° at Common and Uncommon and 3.172° from Rare with the choke. The reticle follows the actual cone. Movement can still widen it. Bot shotguns keep their 5.5° minimum.
 
 The extended magazines add 4 rounds to Saltpop, 2 to Gavel and 6 to Kestrel. Mako, Needle and Reefcat gain 8, 10 and 6 respectively. Sunstreak, Horizon and Tempest gain 6, 3 and 10. Existing rounds stay in the magazine. The extra space fills from the incoming supply, and any remainder goes into reserve up to its limit. A recovered empty weapon adds no ammunition.
 
@@ -155,7 +155,7 @@ The movement capsule keeps characters from falling through scenery. For gunfire,
 
 Each vertex carries its summed head and facial joint weights. A biped’s skull mask uses the width near the face to move high helmet ornaments and stray neck weights into the body zone. Nonhuman rigs supply their own head region. For instance, the octopus has an exposed mantle. The hit test interpolates the mask at the exact intersection. A weight over one half counts as critical. The area measurement uses this same threshold.
 
-The server resolves every pellet separately. Distance starts at the firing point, and full damage extends to the weapon's falloff distance. The loss fraction beyond that is 0.36 times the fractional excess distance, capped at 0.68. Bot shots get a 0.79 multiplier. The game adds damage by target, rounds once, then consumes shields before health. The storm bypasses both the shape adjustment and the shield.
+The server resolves every pellet separately. Distance starts at the firing point, and full damage extends to the weapon's falloff distance. Shotgun pellet damage then tapers smoothly to 54% at twice that distance and 8% at three times that distance, where it levels off. For other guns the loss fraction is 0.36 times the fractional excess distance, capped at 0.68. Bot shots get a 0.79 multiplier. The game adds damage by target, rounds once, then consumes shields before health. The storm bypasses both the shape adjustment and the shield.
 
 ## How area is measured
 

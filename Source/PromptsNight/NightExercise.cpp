@@ -1,5 +1,7 @@
 #include "NightPilot.h"
 #include "NightProfiling.h"
+#include "NightSound.h"
+#include "InputKeyEventArgs.h"
 #include "NightOnline.h"
 #include "NightDestinations.h"
 #include "NightHUD.h"
@@ -29,6 +31,8 @@
 #include "Misc/App.h"
 #include "HAL/IConsoleManager.h"
 #include "NightSurvey.h"
+#include "NightFrames.h"
+#include "NightLineup.h"
 #include "NightCombatCheck.h"
 #include "NightExcursionCheck.h"
 #include "NightFracture.h"
@@ -39,6 +43,61 @@
 
 namespace
 {
+    // Drag across another disc and compare the real transforms. The four
+    // identical models exercise account identity independently of skin ID.
+    bool CheckPartyTurns(ANightPilot& P,int Step)
+    {
+        auto* HUD=Cast<ANightHUD>(P.GetHUD());
+        auto* Stage=P.Stage.Get();
+        const FNightLineup Group(P);
+        if(!HUD || !Stage || !Stage->Grouped || Group.Count!=FMath::Min(4,Step+1) || Group.Finished())return false;
+        const double Scale=FMath::Min(HUD->Size.X/1600.,HUD->Size.Y/900.);
+        auto At=[&](int I,double Y){return HUD->Size*.5+FVector2D(Group.X(I)-800.,Y-450.)*Scale;};
+        const auto Own=At(0,400.);
+        if(HUD->Target(Own)!=TEXT("rotate") || HUD->Target(At(0,588.))!=TEXT("rotate"))return false;
+        const float Start=P.Orbit;
+        const double LocalYaw=Stage->Hero->GetRelativeRotation().Yaw;
+        auto Same=[](double A,double B){return FMath::Abs(FMath::FindDeltaAngleDegrees(A,B))<.02;};
+        double Before[NightRules::PartySize]={};
+        for(int I=1;I<Group.Count;++I)
+        {
+            if(HUD->Target(At(I,390.))==TEXT("rotate") || HUD->Target(At(I,567.))==TEXT("rotate") ||
+               HUD->Target(At(I,624.))!=TEXT("net.person.")+Group.Members[I]->Id)return false;
+            const auto* Model=Stage->Guests[I-1].Get();
+            if(!Model || Model->bHiddenInGame)return false;
+            Before[I]=Model->GetRelativeRotation().Yaw;
+            P.MovePointer(At(I,390.));
+            P.PointerPress();
+            P.MovePointer(Own);
+            P.Pointer(false);
+            if(P.Orbit!=Start)return false;
+        }
+        P.MovePointer(Own);
+        if(!P.PointerPress() || P.Drag!=TEXT("rotate"))return false;
+        const auto End=At(1,400.);
+        P.MovePointer(End);
+        P.Pointer(false);
+        if(!Stage->LineUp(&P) || !Same(P.Orbit,Start+(End.X-Own.X)*.35) ||
+           !Same(Stage->Hero->GetRelativeRotation().Yaw,LocalYaw+Start-P.Orbit))return false;
+        for(int I=1;I<Group.Count;++I)
+            if(!Same(Before[I],Stage->Guests[I-1]->GetRelativeRotation().Yaw))return false;
+        P.Orbit=Start;
+        auto& Guest=P.Service->Party[1];
+        const auto Prior=Guest.Turn;
+        const double Clock=FPlatformTime::Seconds()-1.;
+        Guest.Turn.Receive(496.,Clock);
+        if(Guest.Turn.View(Clock+.1)<=21. || Guest.Turn.View(Clock+.1)>=496. || !Stage->LineUp(&P) ||
+           !Same(Before[1]-475.,Stage->Guests[0]->GetRelativeRotation().Yaw))return false;
+        if(Step==5)
+        {
+            P.Service->Party.Swap(1,3);
+            if(!Stage->LineUp(&P) || !Same(Before[3]-475.,Stage->Guests[2]->GetRelativeRotation().Yaw))return false;
+            P.Service->Party.Swap(1,3);
+        }
+        Guest.Turn=Prior;
+        return Stage->LineUp(&P);
+    }
+
     // Sample all living contestants through the end of a local QA round,
     // including the time our test pilot spends watching after elimination.
     // No user IDs, names, AI inputs or network changes are needed.
@@ -71,18 +130,18 @@ namespace
     // Offscreen QA only. Do not take screenshots during a timing run.
     // The timestamps are consecutive wall clock samples. UE thread counters
     // refer to the most recently *completed* frames on each thread.
-    void NightFrameTimes(const ANightState& Match,bool Last=false)
+    int32 NightFrameTimes(const ANightState& Match,bool Last=false)
     {
         static FString Tag;
         static FString Trace=TEXT("wall_ms,phase,active,alive,elapsed,game,render,rhi,gpu,wait\n");
         static double First=0;
         static const bool LongCapture=FParse::Param(FCommandLine::Get(),TEXT("NightLongTiming"));
         static bool Done=false;
-        if(Done)return;
+        if(Done)return 0;
         const double Now=FPlatformTime::Seconds();
         if(!First)
         {
-            if(!FParse::Value(FCommandLine::Get(),TEXT("NightOut="),Tag) || !UWardrobe::IsKey(Tag)){Done=true;return;}
+            if(!FParse::Value(FCommandLine::Get(),TEXT("NightOut="),Tag) || !UWardrobe::IsKey(Tag)){Done=true;return 0;}
             First=Now;
             Trace.Reserve(LongCapture?16<<20:1<<20);
             auto& Vars=IConsoleManager::Get();
@@ -111,6 +170,7 @@ namespace
             }
             else { UE_LOG(LogTemp,Error,TEXT("Night timing failed")); }
         }
+        return Sequence;
     }
 }
 
@@ -219,7 +279,7 @@ void ANightPilot::Exercise(float Dt)
     static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("NightTiming"));
     static const bool Filming=FParse::Param(FCommandLine::Get(),TEXT("NightRoundFilm"));
     if(Filming && FilmRound())return;
-    if(Timing)NightFrameTimes(*Match);
+    const int32 TimingRow=Timing?NightFrameTimes(*Match):0;
     int StageNo=int(Match->Phase);
     if(TestClock>TestFrame)
     {
@@ -432,6 +492,25 @@ void ANightPilot::Exercise(float Dt)
                 }
                 break;
             case 12:Capture(TEXT("Fitting"));break;
+            case 13:
+            {
+                auto& Job=Service->Jobs[0];
+                Job.Stage=TEXT("queued");Job.Position=2;Job.Seconds=3600;
+                Job.Message.Empty();
+                Job.Prompt=TEXT("A bright blue fox in an embroidered coat carrying a little golden lantern on a very long road across the mountains in a snowstorm. ");
+                Job.Prompt+=FString::ChrN(100,TEXT('W'));
+                Job.Progress=0.;
+                Service->Sketch=nullptr;
+                Menu(ENightScreen::Play);
+                break;
+            }
+            case 14:Capture(TEXT("LongQueue"));break;
+            case 15:
+                Service->Jobs[0].Message=FString::ChrN(167,TEXT('W'));
+                Menu(ENightScreen::Network);
+                Service->Panel=3;
+                break;
+            case 16:Capture(TEXT("LongStatus"));break;
             default:
                 UE_LOG(LogTemp,Display,TEXT("Skin legacy completed"));
                 FPlatformMisc::RequestExit(false);
@@ -495,6 +574,12 @@ void ANightPilot::Exercise(float Dt)
         {
             if(!SquadResults() || (Stage && Stage->Camera && GetViewTarget()!=Stage->Camera))
             {Fail(TEXT("missing result stage"));return;}
+            if(Case==4 && !ShowReport && FParse::Param(FCommandLine::Get(),TEXT("NightPodiumSky")) && ScorePhoto<12)
+            {
+                Capture(*FString::Printf(TEXT("Sky%02d"),ScorePhoto++));
+                PauseUntil=TestClock+.096;
+                return;
+            }
             Capture(*FString::Printf(TEXT("%s%d%s"),Win?TEXT("Win"):TEXT("Loss"),N,ShowReport?TEXT("Stats"):TEXT("Team")));
         }
         PauseUntil=TestClock+(TestStep%4==0?.85:.32);
@@ -517,6 +602,16 @@ void ANightPilot::Exercise(float Dt)
         if(TestStep>0 && TestStep<=6 && FocusIndex!=TestStep)
         {
             FocusIndex=TestStep;
+            if(FParse::Param(FCommandLine::Get(),TEXT("NightTurnParty")))
+            {
+                if(TestStep==6?Stage->Grouped:!CheckPartyTurns(*this,TestStep))
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Party rotation failed on lineup %d"),TestStep);
+                    FPlatformMisc::RequestExitWithStatus(false,7);
+                    return;
+                }
+                UE_LOG(LogTemp,Display,TEXT("Night party rotation passed lineup %d"),TestStep);
+            }
             Capture(*FString::Printf(TEXT("Party%d"),TestStep));
             PauseUntil=TestClock+.30;
             return;
@@ -625,27 +720,46 @@ void ANightPilot::Exercise(float Dt)
                 const double Radius=(Mark-FVector2D(F->GetActorLocation())).Size();
                 if(!Require(!PointerFree && HasMark && FMath::Abs(Radius-980.)<45.,TEXT("deploy beside confirmed pin")))return;
                 Capture(TEXT("Launch"));
+                // Camera manager caches a frame. Let the new view settle before a sight ping.
+                SetControlRotation(FRotator(-30.,44.,0.f));
                 ++ScorePhoto;
             }
             if(ScorePhoto==7 && Match->Elapsed()>1.f)
             {
                 const auto Before=Mark;
-                SetControlRotation(FRotator(-14.,44.,0.f));
                 PingSight();
                 if(!Require(HasMark && (Before-Mark).Size()>200.,TEXT("sight marker")))return;
                 ++ScorePhoto;
             }
-            if(ScorePhoto==8 && Match->Elapsed()>1.6f)
+            if(ScorePhoto==8 && Match->Elapsed()>1.28f)
+            {
+                if(!Require(Signals.Contains(Book->PlayerId) && Time()-LastPingCue<1.f,TEXT("sight ping cue")))return;
+                Capture(TEXT("PingFirst"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==9 && Match->Elapsed()>1.81f)
             {
                 Capture(TEXT("Ping"));
                 ++ScorePhoto;
             }
-            if(ScorePhoto==9 && Match->Elapsed()>2.1f)
+            if(ScorePhoto==10 && Match->Elapsed()>2.1f)
             {
                 InputMap=true;Focus();Capture(TEXT("Map"));
                 ++ScorePhoto;
             }
-            if(ScorePhoto==10 && Match->Elapsed()>2.6f)
+            if(ScorePhoto==11 && Match->Elapsed()>2.57f)
+            {
+                InputMap=false;Focus();
+                Signal(Mark,false,843.);
+                if(!Require(Signals.Contains(Book->PlayerId) && Signals[Book->PlayerId].Above==843.,TEXT("roof marker height")))return;
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==12 && Match->Elapsed()>4.98f)
+            {
+                Capture(TEXT("PingQuiet"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==13 && Match->Elapsed()>5.38f)
             {
                 Invoke(TEXT("remove_mark"));
                 if(!Require(!HasMark && Signals.IsEmpty(),TEXT("clear marker")))return;
@@ -654,8 +768,49 @@ void ANightPilot::Exercise(float Dt)
                     !NightRules::GroundMarker(Start,Start+FVector2D(-3000.,4001.)) &&
                     NightRules::GroundMarker(Start,Start),TEXT("50 m ground badge boundary")))return;
                 UE_LOG(LogTemp,Display,TEXT("Night signal verified eight-second map, placement, reset, water, deploy, sight ping, clear"));
-                FPlatformMisc::RequestExit(false);
+                if(!FParse::Param(FCommandLine::Get(),TEXT("NightReportMute")))FPlatformMisc::RequestExit(false);
+                else
+                {
+                    Position=98;
+                    ResultTime=Time()-1.f;
+                    Watch(1);
+                    Menu(ENightScreen::Result);
+                }
                 ++ScorePhoto;
+            }
+            auto* Audio=GetWorld()->GetSubsystem<UNightSound>();
+            if(ScorePhoto==14 && Match->Elapsed()>6.21f)
+            {
+                if(!Require(Audio->ReportSilent(),TEXT("match report mutes field mix")))return;
+                Invoke(TEXT("spectate"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==15 && Match->Elapsed()>7.f)
+            {
+                if(!Require(Audio->ListeningToField(),TEXT("Watch restores field mix")))return;
+                auto Press=[&](FKey Ch)
+                {
+                    FInputKeyEventArgs Args{};
+                    Args.Key=Ch;
+                    Args.Event=IE_Pressed;
+                    InputKey(Args);
+                    Args.Event=IE_Released;
+                    InputKey(Args);
+                    return Viewing();
+                };
+                auto* First=Viewing();
+                auto* Next=Press(EKeys::D);
+                if(!Require(Next && Next!=First && Press(EKeys::A)==First && Press(EKeys::Right)==Next &&
+                    Press(EKeys::Left)==First,TEXT("spectator A/D and arrows agree")))return;
+                Invoke(TEXT("back"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==16 && Match->Elapsed()>7.5f)
+            {
+                if(!Require(Audio->ReportSilent(),TEXT("back restores quiet report")))return;
+                UE_LOG(LogTemp,Display,TEXT("Night report mix and spectator keys passed"));
+                ++ScorePhoto;
+                FPlatformMisc::RequestExit(false);
             }
         }
         return;
@@ -976,6 +1131,24 @@ void ANightPilot::Exercise(float Dt)
         }
         static const bool Flying=FParse::Param(FCommandLine::Get(),TEXT("NightFly"));
         static const bool PanelStudy=FParse::Param(FCommandLine::Get(),TEXT("NightMaskProof"));
+        // Drive a real camera rail from a Views sheet. This reuses the
+        // motion lab's private frame pipe and never records a live player.
+        static const bool Rail=FParse::Param(FCommandLine::Get(),TEXT("NightSurveyFilm"));
+        if(Rail && TestStep==0)
+        {
+            const auto* Cmd=FCommandLine::Get();
+            FString Tag;
+            if(!Flying || !Book || !Book->Temporary || !FApp::CanEverRender() ||
+               Filming || Timing || !FParse::Param(Cmd,TEXT("NightSandbox")) ||
+               !FParse::Param(Cmd,TEXT("RenderOffscreen")) || GetNetMode()!=NM_Standalone ||
+               !FParse::Param(Cmd,TEXT("NightPipe")) || !FParse::Value(Cmd,TEXT("NightOut="),Tag) ||
+               !UWardrobe::IsKey(Tag) ||
+               !NightFrames::Start(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Plates")/Tag)))
+            {
+                FPlatformMisc::RequestExitWithStatus(false,11);
+                return;
+            }
+        }
         static const int PerView=[]()
         {
             int Frames=30;
@@ -986,7 +1159,16 @@ void ANightPilot::Exercise(float Dt)
         const int I=FMath::Max(0,TestStep-22)/Settle;
         if(I>=List.Num())
         {
-            if(++TestStep>List.Num()*Settle+33)FPlatformMisc::RequestExit(false);
+            if(Rail && TestStep==List.Num()*Settle+24)
+            {
+                NightFrames::Finish();
+                if(FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio")))GetWorld()->GetSubsystem<UNightSound>()->FinishBounce();
+            }
+            if(++TestStep>List.Num()*Settle+33)
+            {
+                if(Timing)NightFrameTimes(*Match,true);
+                FPlatformMisc::RequestExit(false);
+            }
             return;
         }
         const FNightLook& L=List[I];
@@ -995,6 +1177,11 @@ void ANightPilot::Exercise(float Dt)
             FNightLook::InspectFires(*SurveyGround.Get());
         if(PanelStudy && TestStep>=22 && (TestStep-22)%Settle==0 && SurveyGround.IsValid())
             FNightLook::CompareSections(*SurveyGround.Get(),L.Label);
+        static const bool FloorPlan=FParse::Param(FCommandLine::Get(),TEXT("NightFloorPlan")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")) && FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen"));
+        if(FloorPlan && !PanelStudy && !Flying && GetNetMode()==NM_Standalone &&
+            TestStep>=22 && (TestStep-22)%Settle==0 && SurveyGround.IsValid())
+            FNightLook::FloorPlate(*SurveyGround.Get(),L.Label);
         if(L.Label==TEXT("Foyer"))
         {
             const FRotator Face(0,180.+.48*180./PI,0.);
@@ -1010,7 +1197,15 @@ void ANightPilot::Exercise(float Dt)
         if(TestStep>=22 && (TestStep-22)%Settle==Settle-1)
         {
             if(Objects)StillLife.Study(L.Label);
-            Capture(*L.Label);
+            if(TimingRow>0)
+            {
+                const auto* Cap=IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
+                UE_LOG(LogTemp,Display,TEXT("Night survey timing %s rows %d-%d cap %.2f"),
+                    *L.Label,TimingRow-Settle+1,TimingRow,Cap?Cap->GetFloat():-1.f);
+            }
+            // Keep readbacks off the (timed) render thread. The film pipe
+            // still requires its frames and refuses timing mode above.
+            if(!Timing || !FParse::Param(FCommandLine::Get(),TEXT("NightNoFrames")))Capture(*L.Label);
         }
         ++TestStep;
         return;

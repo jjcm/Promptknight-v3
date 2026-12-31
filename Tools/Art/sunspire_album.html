@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grand Sunspire — before and after</title>
+<style>
+@font-face{font-family:Barlow;src:url(__HEAD__)}
+@font-face{font-family:Reef;src:url(__COPY__)}
+:root{color-scheme:dark;--sky:#93e7e1;--gold:#ffd071;--paper:#fff3d9;--ink:#081c28;--edge:#41606a}
+*{box-sizing:border-box}
+body{font:16px/1.4 Reef,system-ui;background:#081c28;color:var(--paper);margin:0;padding:15px 2vw 32px}
+main{margin:0 auto;width:min(100%,max(780px,calc((100vh - 365px)*1.7778)),1610px)}
+h1,h2,button,.tag{font:normal 24px/1 Barlow,sans-serif;letter-spacing:.018em;text-transform:uppercase}
+h1{margin:0;font-size:clamp(29px,3.4vw,48px)}
+h1 b{color:var(--gold);font-weight:400}
+.head,.brand,nav,.controls,footer,.legend,.pages,.tabs{display:flex;align-items:center;gap:12px}
+.head,nav,footer{justify-content:space-between}
+.head{margin-bottom:13px}
+.brand svg{width:54px;height:54px;flex:none;color:var(--gold)}
+.meta{color:var(--sky);text-transform:uppercase;font-size:12px;letter-spacing:.15em}
+.meta small{display:block;color:#acc1c9;font-size:11px;text-align:right}
+.show-set{display:none;background:#0c2a37;color:var(--gold);font:18px/1.2 Barlow;text-transform:uppercase;border:1px solid var(--edge);border-radius:4px;padding:4px 8px;max-width:48vw}
+button:focus-visible,select:focus-visible{outline:2px solid var(--sky);outline-offset:-2px}
+#slider:focus-visible{outline:none}
+.compare:focus-within{box-shadow:0 0 0 2px var(--sky)}
+nav{border-top:1px solid var(--edge);min-height:43px;gap:24px}
+.tabs{overflow-x:auto;height:47px;gap:18px;scrollbar-width:thin;white-space:nowrap}
+button{font-size:20px;color:#b8c9ce;border:0;background:none;cursor:pointer;padding:0}
+button:hover,button:focus-visible{color:white}
+button:focus-visible,.compare:focus-within{outline:2px solid var(--sky);outline-offset:3px}
+.tabs button{height:100%;border-bottom:3px solid transparent}
+.tabs button.active{color:var(--gold);border-color:var(--gold)}
+.compare{position:relative;aspect-ratio:16/9;isolation:isolate;background:#102d3c;overflow:hidden;--v:26%}
+.compare img{position:absolute;inset:0;display:block;height:100%;width:100%;user-select:none;pointer-events:none}
+#before{clip-path:inset(0 calc(100% - var(--v)) 0 0)}
+.rule{position:absolute;top:0;bottom:0;left:var(--v);width:2px;transform:translateX(-50%);background:var(--paper);box-shadow:0 1px 6px #0005}
+.knob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--ink);display:grid;place-items:center;background:var(--paper);width:39px;height:39px;border-radius:50%;box-shadow:0 2px 8px #0006}
+.tag{position:absolute;top:16px;background:#081c28eb;padding:7px 13px;font-size:18px;border-radius:4px}
+.tag.l{left:15px}.tag.r{right:15px;color:var(--gold)}
+#slider{display:block;position:absolute;inset:0;cursor:ew-resize;opacity:0;margin:0;width:100%;height:100%;touch-action:pan-y}
+.controls{justify-content:space-between;padding:14px 0 6px}
+#caption{font:15px/1.46 Reef,system-ui;color:#cce2e3;margin:0 0 14px;min-height:2.92em;max-width:80ch}
+.controls h2{font-size:clamp(22px,2.5vw,31px);color:var(--gold)}
+#count{min-width:62px;text-align:right}
+.credits{font:12px/1.45 Reef,system-ui;color:#a8bcc5;margin:10px 0 0}
+summary{cursor:pointer}
+.credits pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#prev svg,#next svg{display:block;margin:auto}
+#prev svg{transform:scaleX(-1)}
+h2{margin:0;line-height:1.1;font-size:26px}
+#count{font:16px/1 Reef;letter-spacing:0;color:#aac6ce;font-variant-numeric:tabular-nums}
+.pages button{width:43px;height:32px;border:1px solid var(--edge);color:var(--paper);border-radius:5px}
+.pages button:hover{background:#16414a}
+.legend{flex:none}
+.legend button{font:14px Reef;border-bottom:1px dotted #8ba5ae}
+aside{display:flex;gap:9px;overflow-x:auto;margin:0 -2px;padding:3px 2px 10px;scrollbar-width:thin;scrollbar-color:#41616b transparent;scroll-snap-type:x proximity}
+aside button{position:relative;overflow:hidden;border-radius:4px;flex:1 0 107px;scroll-snap-align:start;aspect-ratio:16/9;max-width:235px;max-height:98px}
+aside img{object-fit:cover;width:100%;height:100%;display:block;opacity:.6}
+aside button:hover img,aside button.active img{opacity:1}
+aside button.active:after{content:"";position:absolute;inset:0;border:2px solid var(--gold);border-radius:4px}
+aside span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;position:absolute;bottom:0;left:0;right:0;text-align:left;color:white;font-size:15px;line-height:1.25;padding:19px 8px 6px;background:linear-gradient(transparent,#00121aef)}
+footer{color:#a7c2cb;font:13px/1.5 Reef;margin-top:7px;padding-top:8px;border-top:1px solid var(--edge)}
+@media(max-width:850px){.tabs{display:none}.show-set{display:block}nav{gap:6px}.legend{gap:10px}.pages{flex:none;gap:8px}.pages button{width:36px}.controls{gap:9px}}
+@media(max-width:700px){.meta,footer span:last-child,nav>span,.brand svg{display:none}.controls{padding-top:11px}.legend button{min-height:36px}.tag{font-size:14px;top:9px;padding:5px 9px}button{font-size:17px}h2{font-size:22px}.pages{gap:7px}.pages button{width:36px}aside button{flex:0 0 121px}#caption{min-height:4.36em;font-size:13.5px}.legend button{font-size:13px}.tabs{gap:16px}.head{margin-bottom:7px}nav{flex-wrap:wrap;gap:0}.legend button{padding-bottom:7px;border:0}body{padding-left:12px;padding-right:12px}.knob{width:30px;height:30px}}
+</style></head><body>
+<main>
+<div class="head">
+<div class="brand">
+<svg aria-hidden="true" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+<path d="M15 33a13 13 0 1 1 26 0M28 3v11M16 8l4.2 7.3M5 18l7 4M3 30h7M40 8l-4.2 7.3M51 18l-7 4M53 30h-7M5 37h46M13 43h30M21 49h14"/>
+</svg><h1>Grand <b>Sunspire</b></h1></div>
+<div class="meta">PromptKnight <small>Goldwind · Lantern Shoals</small></div>
+</div>
+<nav aria-label="Hotel areas"><div class="tabs"></div><select class="show-set" aria-label="Hotel area"></select>
+<div class="legend"><button data-x="100">Before</button><button data-x="50">Split</button><button data-x="0">After</button></div>
+</nav>
+<div class="compare">
+<img id="after" alt="Revised hotel"><img id="before" alt="Earlier hotel">
+<div class="rule" aria-hidden="true"><div class="knob"><svg width="25" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.2"><path d="m9 5-5 5 5 5 M17 5l5 5-5 5"/></svg></div></div>
+<div class="tag l">Before</div><div class="tag r">After</div>
+<input aria-label="Amount of earlier version visible" type="range" min="0" max="100" value="26" id="slider">
+</div>
+<div class="controls"><h2 id="location" aria-live="polite"></h2><div class="pages"><span id="count"></span><button id="prev" aria-label="Previous view"><svg width="20" height="14" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 7h17M12 1l6 6-6 6"/></svg></button><button id="next" aria-label="Next view"><svg width="20" height="14" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 7h17M12 1l6 6-6 6"/></svg></button></div></div>
+<p id="caption"></p>
+<aside aria-label="Camera views"></aside>
+<footer><span>Drag the divider to compare the same view in Unreal.</span><span>Use the arrow keys to change views.</span></footer>
+<details class="credits"><summary>Capture details and credits</summary>
+<p>Both views come from the same camera in Unreal Engine 5.9. Grand Sunspire has 60 guest rooms across 11 floors. These images compare the original layout (__FROM__) with the detailed hotel (__TO__). Time and weather can affect the light from one frame to the next.</p>
+<p>Environment by the PromptKnight team with Z.ai GLM 5.4 through OpenCode. All images were rendered in the game.</p>
+<pre>__OFL__</pre></details>
+</main>
+<script>
+const pairs = __PAIRS__;
+const q = selector => document.querySelector(selector);
+const sections = [...new Set(pairs.map(p => p.section))];
+const slider = q('#slider');
+let position = -1, area = '';
+
+function compare(n) {
+    slider.value = n;
+    slider.setAttribute('aria-valuetext', n+'% before, '+(100-n)+'% after');
+    q('.compare').style.setProperty('--v', n+'%');
+    q('.tag.l').hidden = n < 16;
+    q('.tag.r').hidden = n > 84;
+    q('.rule').hidden = n === 0 || n === 100;
+}
+slider.oninput = () => compare(+slider.value);
+document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => compare(+b.dataset.x));
+
+function highlight(button, active) {
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+    if (!active) return;
+    const row = button.parentElement;
+    const margin = button.offsetLeft - row.offsetLeft - row.scrollLeft;
+    if (margin < 0 || margin + button.offsetWidth > row.clientWidth) {
+        row.scrollLeft += margin - (row.clientWidth-button.offsetWidth)/2;
+    }
+}
+
+function choose(section) {
+    area = section;
+    q('.show-set').value = section;
+    document.querySelectorAll('.tabs button').forEach(b => highlight(b, b.textContent === area));
+    q('aside').replaceChildren();
+    pairs.forEach((p, i) => {
+        if (p.section !== area) return;
+        const button = document.createElement('button');
+        const thumb = document.createElement('img');
+        const label = document.createElement('span');
+        thumb.alt = '';
+        thumb.src = p.right;
+        label.textContent = p.title;
+        button.dataset.index = i;
+        button.append(thumb, label);
+        button.onclick = () => render(i);
+        q('aside').append(button);
+    });
+}
+
+function render(i) {
+    position = (i+pairs.length)%pairs.length;
+    const p = pairs[position];
+    if (p.section !== area) choose(p.section);
+    if (location.hash !== '#'+p.name) location.replace('#'+p.name);
+    q('#location').textContent = p.title;
+    q('#count').textContent = (position+1)+' / '+pairs.length;
+    q('#caption').textContent = p.note;
+    for (const [id, file, label] of [['#before',p.left,'Before'],['#after',p.right,'After']]) {
+        q(id).src = file;
+        q(id).alt = label+' · '+p.title;
+    }
+    document.querySelectorAll('aside button').forEach(b => highlight(b, +b.dataset.index === position));
+}
+
+function first(section) {
+    render(pairs.findIndex(p => p.section === section));
+}
+
+for (const section of sections) {
+    const button = document.createElement('button');
+    q('.show-set').append(new Option(section,section));
+    button.textContent = section;
+    button.onclick = () => first(section);
+    q('.tabs').append(button);
+}
+q('.show-set').onchange = e => first(e.target.value);
+q('#prev').onclick = () => render(position - 1);
+q('#next').onclick = () => render(position + 1);
+document.addEventListener('keydown', e => {
+    if (e.target === slider || e.target.tagName === 'SELECT' || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (['ArrowRight','ArrowLeft'].includes(e.key)) {
+        e.preventDefault();
+        render(position + (e.key === 'ArrowRight' ? 1 : -1));
+    }
+});
+function route() {
+    const i = Math.max(0, pairs.findIndex(p => p.name === location.hash.slice(1)));
+    if (i !== position) render(i);
+}
+window.addEventListener('hashchange',route);
+compare(+slider.value);
+route();
+</script></body></html>

@@ -17,15 +17,14 @@ using XY=FVector2D;
 struct FKind
 {
     const TCHAR* Stem;
-    int Stand;                         // the older family that stands in for it
     bool Hard;
 };
 static const FKind Grounds[]={
-    {TEXT("Soil"),Soil,false},{TEXT("Frost"),Frost,false},{TEXT("Leaf"),Leaf,false},{TEXT("Sand"),Sand,false},
-    {TEXT("Salt"),Salt,true},{TEXT("Bog"),Bog,false},{TEXT("Deck"),Deck,true},{TEXT("Tile"),Tile,true},
-    {TEXT("Grass"),Soil,false},{TEXT("Trail"),Soil,true},{TEXT("Surf"),Bog,false},{TEXT("Wade"),Bog,false},
-    {TEXT("Stone"),Tile,true},{TEXT("Pave"),Tile,true},{TEXT("Stair"),Deck,true},{TEXT("Steps"),Tile,true},
-    {TEXT("Steel"),Tile,true},{TEXT("Glass"),Tile,true},{TEXT("Cloth"),Soil,false},{TEXT("Thatch"),Leaf,false}};
+    {TEXT("Soil"),false},{TEXT("Frost"),false},{TEXT("Leaf"),false},{TEXT("Sand"),false},
+    {TEXT("Salt"),true},{TEXT("Bog"),false},{TEXT("Deck"),true},{TEXT("Tile"),true},
+    {TEXT("Grass"),false},{TEXT("Trail"),true},{TEXT("Surf"),false},{TEXT("Wade"),false},
+    {TEXT("Stone"),true},{TEXT("Pave"),true},{TEXT("Stair"),true},{TEXT("Steps"),true},
+    {TEXT("Steel"),true},{TEXT("Glass"),true},{TEXT("Cloth"),false},{TEXT("Thatch"),false}};
 static_assert(UE_ARRAY_COUNT(Grounds)==Count);
 static_assert(int(Tile)+1==int(ShoalArt::FFooting::Count) && int(Bog)==int(ShoalArt::FFooting::Bog));
 
@@ -45,11 +44,6 @@ float SizePitch(const FNightBalance& Shape)
 const TCHAR* Name(int Ground)
 {
     return Grounds[Ground].Stem;
-}
-
-int Older(int Ground)
-{
-    return Grounds[Ground].Stand;
 }
 
 const TCHAR* Shoe(FName Voice,bool Hard)

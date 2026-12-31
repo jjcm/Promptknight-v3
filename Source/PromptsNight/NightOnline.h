@@ -12,6 +12,25 @@ class UTexture2D;
 class FNightTunnel;
 struct FNightWeaponLog;
 
+// Angles remain unwrapped during a drag so even a full revolution between
+// packets moves in the right direction. Use the local clock for smoothing.
+struct FNightPartyTurn
+{
+    double From=21.,To=21.,Start=0.,Duration=.2;
+    double View(double Now) const
+    {
+        return FMath::Lerp(From,To,FMath::Clamp((Now-Start)/Duration,0.,1.));
+    }
+    void Receive(double Angle,double Now)
+    {
+        if(Angle==To)return;
+        From=View(Now);
+        Duration=FMath::Clamp(Now-Start,.115,.245);
+        To=Angle;
+        Start=Now;
+    }
+};
+
 struct FNightAccountMember
 {
     FString Id,Name,Relation,Skin;
@@ -19,6 +38,7 @@ struct FNightAccountMember
     int Crowns=0;
     int64 InviteExpiry=0;
     double ToastUntil=0.;
+    FNightPartyTurn Turn{};
 };
 
 struct FNightReservation
@@ -134,6 +154,11 @@ private:
     bool LobbyExitSent=false;
     void Call(const FString& Path,const Json& Body,Done Callback);
     void Social();
+    void TurnPreviews(ANightPilot& Local,double Now);
+    bool SendingTurn=false;
+    double NextTurn=0.,LastMotion=0.,LastTurnSent=0.;
+    int32 SentTurn=0;
+    uint32 TurnSequence=0;
     void ContinueUpdate(ANightPilot& Local,double Now);
     double UpdateDeadline=0.;
     void ReceiveSocial(const Json& Data);

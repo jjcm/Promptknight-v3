@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Grand Sunspire · Hotel guide | PromptKnight</title>
+<style>
+@font-face{font-family:Reef;src:url(__COPY__)}
+@font-face{font-family:Display;src:url(__HEAD__)}
+:root{color-scheme:dark;--cream:#fff4dd;--brass:#ffc96f;--water:#64ede1;--muted:#a8bbb9;
+  --glaze:#14363f;--hair:#36505a;--navy:#081923}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:15px Reef,system-ui,sans-serif;color:var(--cream);
+  background:radial-gradient(ellipse at 15% -20%,#17494d55,transparent 73%),var(--navy)}
+main{margin:auto;width:min(96%,1664px);padding:clamp(12px,2.4vw,46px) clamp(4px,1.2vw,21px)}
+header,.modes,.modes>div,.capture,.directory,.paging,.brand,footer,.pager{display:flex;align-items:center}
+header,.modes,.directory,footer,.paging{justify-content:space-between}
+.brand{gap:clamp(8px,1.3vw,21px)}
+.crest{color:var(--brass);width:clamp(52px,6.4vw,108px)}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3,.block{font:normal 1em/1 Display,Impact,sans-serif;text-transform:uppercase}
+h1{font-size:clamp(31px,4.2vw,72px);letter-spacing:.01em}
+h2{font-size:clamp(25px,2.3vw,39px)}
+h3{color:var(--brass);font-size:21px;letter-spacing:.04em}
+small,.eyebrow,footer{font-size:12px;color:var(--muted)}
+.eyebrow{color:var(--brass);text-transform:uppercase;letter-spacing:.17em;font-size:clamp(9px,.87vw,14px)}
+.capture{text-align:right;gap:17px;line-height:1.6}
+.capture b{font-size:clamp(16px,1.4vw,25px);font-weight:normal}
+.capture i{color:var(--brass);font-style:normal}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;touch-action:manipulation;line-height:1.2;border-radius:4px}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--water);outline-offset:2px;z-index:4}
+button:hover{background:#204955}
+button[aria-pressed=true]{color:var(--navy);background:var(--brass)}
+#floors{display:grid;grid-template-columns:1.5fr repeat(10,1fr) 1.5fr;margin:clamp(13px,1.75vw,32px) 0;
+  border:1px solid var(--hair);padding:5px;background:#0c2632;border-radius:7px;gap:5px}
+#floors button{padding:.6em .12em;font:normal clamp(17px,1.32vw,24px)/1 Display,Impact,sans-serif;text-transform:uppercase}
+#floors button:not([aria-pressed=true]){box-shadow:1px 0 #25424b}
+.spread{display:grid;grid-template-columns:minmax(0,1fr) clamp(257px,22vw,342px);gap:clamp(16px,2.2vw,38px)}
+.modes,.directory{min-height:48px;margin:0 0 11px}
+.modes>div{gap:4px;padding:4px;background:#051219;border-radius:7px}
+.modes button{padding:8px 15px;min-height:36px}
+.modes button[aria-pressed=true]{background:var(--glaze);color:var(--water)}
+#wide{display:flex;align-items:center;justify-content:center;width:41px;height:41px;border:1px solid var(--hair);color:var(--water)}
+#wide svg{width:18px}
+.directory small{font-size:13px;color:var(--brass)}
+#stops{display:grid;gap:4px}
+#stops button{text-align:left;display:flex;gap:14px;align-items:center;min-width:0;min-height:clamp(37px,3.23vw,53px);
+  background:#102d38;padding:4px 14px;font-size:clamp(14px,1.13vw,18px)}
+#stops button:hover,.pin.hover{background:#225361}
+#stops button[aria-pressed=true]{background:var(--brass)}
+#stops button small{margin-left:auto;color:inherit;opacity:.65}
+.badge{font:normal 19px/1 Display,Impact,sans-serif;width:42px;color:var(--water);text-align:center}
+.badge.icon{color:var(--brass);font-size:17px}
+#stops button[aria-pressed=true] span{color:var(--navy)}
+#canvas{aspect-ratio:16/9;position:relative;isolation:isolate;background:var(--glaze);overflow:hidden;outline:1px solid #6684827a;border-radius:7px}
+#scene{width:100%;height:100%;display:block;object-fit:contain}
+#pins{position:absolute;inset:0}
+.pin{position:absolute;transform:translate(-50%,-50%);background:#07202efa;color:var(--cream);border:2px solid var(--water);
+  min-height:35px;min-width:48px;box-shadow:0 2px 8px #0311249c;padding:3px 8px 4px;font:normal 19px/1 Display,Impact,sans-serif}
+.pin.shared{border-color:var(--brass);color:var(--brass);font:normal 13px/1 Reef,system-ui,sans-serif}
+.pin:hover,.pin.hover{background:var(--brass);color:var(--navy);border-color:var(--navy)}
+#pins[hidden]{display:none}
+.paging{gap:14px;padding:14px 0;min-height:80px}
+.pager{gap:8px}
+.pager button{font-size:25px;line-height:1;width:44px;min-height:40px;border:1px solid var(--hair);display:grid;place-items:center}
+#context{display:block;line-height:1.4;margin-top:6px;font-size:14px;color:var(--muted)}
+#orientation{display:flex;gap:13px;margin:13px 0;color:#b8ceca;font-size:13px;line-height:1.5;align-items:center}
+#orientation svg{width:25px;flex-shrink:0;color:var(--brass)}
+footer{margin-top:10px;border-top:1px solid var(--hair);padding-top:15px;gap:8px;flex-wrap:wrap}
+summary{cursor:pointer}
+pre{white-space:pre-wrap;line-height:1.5;overflow-wrap:anywhere}
+main.big{max-width:2180px;width:100%;padding:12px}
+.big header,.big aside,.big footer,.big #floors{display:none}
+.big .spread{display:block;width:min(100%,calc((100vh - 174px)*16/9));margin:auto}
+@media(max-width:960px){
+  .spread{grid-template-columns:1fr;gap:3px}
+  #stops{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #stops button{gap:7px;padding:8px 6px;min-height:44px}
+  .directory{min-height:auto}.modes{min-height:38px}.capture{gap:9px}
+  #context{font-size:13px}.paging{padding:12px 0}
+}
+@media(max-width:690px){
+  #floors{grid-template-columns:repeat(6,1fr);gap:2px;padding:3px}
+  #floors button{min-height:36px}
+  #stops{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #stops button{gap:4px;font-size:13px}
+  .capture{display:none}small,.eyebrow{line-height:1.5}
+  .modes button{padding:6px 10px;font-size:13px}
+  .pin{min-height:31px;min-width:33px;font-size:15px;border-width:1.5px;padding:4px 3px}
+  .pin.shared{font-size:11px;max-width:58px;padding:4px 6px}
+  .badge{width:35px;font-size:17px}.pager{gap:5px}.pager button{width:36px}
+  #context{font-size:12px}#stops button small{display:none}
+  #canvas{border-radius:4px}footer .hints{display:none}
+}
+@media(max-width:375px){#stops button{font-size:12px}#stops .badge{width:30px}.pin{min-width:29px}}
+</style>
+</head>
+<body>
+<main id="guide">
+<header>
+  <div class="brand">
+    <svg class="crest" viewBox="0 0 96 80" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+      <path d="M14 50a34 34 0 0 1 68 0M8 56h80M17 62h62M25 68h46M38 74h20"/>
+      <path d="M48 11v-9m19 14 6-10M80 26l10-6m-61-4L23 6m-7 20L6 20M7 38l-6-1m88 1 6-1"/>
+      <path fill="currentColor" stroke="none" d="M48 23 62 50H34zM29 32l8 9-6 9h-9zM67 32l-8 9 6 9h9z"/>
+    </svg>
+    <div><p class="eyebrow">Goldwind &nbsp; / &nbsp; Lantern Shoals</p><h1>Grand Sunspire</h1></div>
+  </div>
+  <div class="capture"><span><b>60 rooms</b><br><small>11 floors</small></span><i>✦</i><span><b>28 balconies</b><br><small>2 stair towers</small></span></div>
+</header>
+<nav id="floors" aria-label="Floors"></nav>
+<div class="spread">
+  <section aria-label="Room viewer">
+    <div class="modes">
+      <div role="group" aria-label="Camera">
+        <button id="plan">Floor plan</button>
+        <button id="west">Cutaway</button>
+        <button id="visit">Walk in</button>
+      </div>
+      <button id="wide" aria-label="Expand view" title="Expand view">
+        <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+          <path id="arrows" d="M1 8V1h7m6 0h7v7m0 6v7h-7m-6 0H1v-7"/>
+        </svg>
+      </button>
+    </div>
+    <figure>
+      <div id="canvas">
+        <img id="scene" alt="">
+        <div id="pins" aria-label="Visit any room"></div>
+      </div>
+      <figcaption class="paging">
+        <div aria-live="polite"><h2 id="title"></h2><span id="context"></span></div>
+        <div class="pager">
+          <button id="prev" aria-label="Previous view" title="Previous view">←</button>
+          <button id="next" aria-label="Next view" title="Next view">→</button>
+        </div>
+      </figcaption>
+    </figure>
+  </section>
+  <aside>
+    <div class="directory"><h3 id="story"></h3><small id="height"></small></div>
+    <nav id="stops" aria-label="Rooms and landmarks"></nav>
+    <div id="orientation">
+      <svg viewBox="0 0 32 50" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path d="M12 10V1l8 9V1M16 16 28 45 16 36 4 45Z"/><path d="M16 16V36L4 45Z" fill="currentColor"/>
+      </svg>
+      <span id="view"></span>
+    </div>
+  </aside>
+</div>
+<footer>
+  <div>PromptKnight &nbsp; · &nbsp; Unreal Engine &nbsp; · &nbsp; __REV__</div>
+  <div class="hints">← → &nbsp; Browse &nbsp; &nbsp; ↑ ↓ &nbsp; Change floor &nbsp; &nbsp; Esc &nbsp; Back</div>
+  <details><summary>Font credits</summary><pre>__OFL__</pre></details>
+</footer>
+</main>
+<script>
+'use strict';
+const floors = __FLOORS__;
+const photos = __VIEWS__;
+const el = id => document.getElementById(id);
+const guide = el('guide'), scene = el('scene'), pins = el('pins'), list = el('stops');
+const modes = [el('plan'), el('west'), el('visit')];
+const remembered = new Map();
+let level = -1, mode = 0, index = 0;
+function button(parent, label, title, run) {
+  const node = document.createElement('button');
+  node.type = 'button';
+  node.textContent = label;
+  node.title = title;
+  node.setAttribute('aria-label', title);
+  node.onclick = run;
+  parent.append(node);
+  return node;
+}
+const pressed = (button, state) => button.setAttribute('aria-pressed', String(state));
+const tabs = floors.map((floor, i) => button(el('floors'), i && i < 11 ? String(i+1) : floor.title,
+                                              floor.title, () => show(i, mode === 1 ? 1 : 0)));
+function links(floor) {
+  list.replaceChildren();
+  pins.replaceChildren();
+  floor.stops.forEach(({label, room, point}, i) => {
+    const name = room ? room + ' · ' + label : label;
+    const open = () => show(level, 2, i);
+    const pin = button(pins, room || label, name, open);
+    pin.className = room ? 'pin' : 'pin shared';
+    pin.style.left = point[0]+'%';
+    pin.style.top = point[1]+'%';
+    const stop = button(list, label, name, open);
+    const door = document.createElement('span');
+    door.className = room ? 'badge' : 'badge icon';
+    door.textContent = room || '✦';
+    stop.prepend(door);
+    if (room) {
+      const direction = document.createElement('small');
+      direction.textContent = room % 2 ? 'N' : 'S';
+      stop.append(direction);
+    }
+    stop.onmouseenter = stop.onfocus = () => pin.classList.add('hover');
+    stop.onmouseleave = stop.onblur = () => pin.classList.remove('hover');
+    pin.onmouseenter = pin.onfocus = () => pressed(stop, true);
+    pin.onmouseleave = pin.onblur = () => pressed(stop, mode === 2 && index === i);
+  });
+}
+function show(which, nextMode, number = remembered.get(which) || 0) {
+  const floor = floors[which];
+  if (level !== which) links(floor);
+  level = which;
+  mode = nextMode;
+  index = number;
+  remembered.set(level, index);
+  const {deck, title, stops} = floor;
+  const {room, label, key} = stops[index];
+  const shot = mode === 2 ? key : deck + (mode ? 'West' : 'Plan');
+  const place = room ? room+' · '+label : label;
+  const height = Math.round(level*38)/10;
+  const heading = mode === 2 ? place : title+' · '+(mode ? 'Cutaway' : 'Floor plan');
+  let note;
+  if (mode === 0) note = 'Select a number or a name on the plan to step inside.';
+  else if (mode === 1) note = level === 11 ? 'The clock stands between the pool and the bar.' :
+    'Looking northeast from above the fountain court.';
+  else if (room) note = title+' · '+(room%2 ? 'North · Chess court' : 'South · Fountain court')+
+    (level%2 ? ' · Balcony' : ' · Window');
+  else note = title+' · '+(level ? height+' m above the lobby' : 'Ground floor');
+  if (pins.contains(document.activeElement) && mode !== 0) modes[mode].focus({preventScroll:true});
+  pins.hidden = mode !== 0;
+  scene.alt = 'Grand Sunspire, '+heading;
+  scene.src = photos[shot];
+  tabs.forEach((button, i) => pressed(button, i === level));
+  modes.forEach((button, i) => pressed(button, i === mode));
+  Array.from(list.children).forEach((button, i) => pressed(button, mode === 2 && index === i));
+  el('title').textContent = heading;
+  el('context').textContent = note;
+  el('height').textContent = level ? '+'+height+' m' : 'Ground floor';
+  el('story').textContent = title;
+  el('view').textContent = level === 11 ? 'Pool to the north. Bar to the south.' :
+    'Odd numbers face the chess court. Even numbers face the fountain.';
+  if (location.hash !== '#'+shot) location.replace('#'+shot);
+}
+function fromLink() {
+  const key = location.hash.slice(1);
+  for (let i = 0; i < floors.length; i++) {
+    const floor = floors[i];
+    if (floor.deck+'Plan' === key) return show(i, 0);
+    if (floor.deck+'West' === key) return show(i, 1);
+    const j = floor.stops.findIndex(stop => stop.key === key);
+    if (j !== -1) return show(i, 2, j);
+  }
+  show(0, 0);
+}
+const wrap = (step, n) => (step+n)%n;
+function advance(by) {
+  if (mode !== 2) return show(wrap(level+by, floors.length), mode);
+  const j = index+by;
+  if (j >= 0 && j < floors[level].stops.length) return show(level, 2, j);
+  const up = wrap(level+by, floors.length);
+  show(up, 2, by>0 ? 0 : floors[up].stops.length-1);
+}
+function expand() {
+  const big = guide.classList.toggle('big');
+  const name = big ? 'Exit expanded view' : 'Expand view';
+  el('wide').setAttribute('aria-label', name);
+  el('wide').title = name;
+  el('arrows').setAttribute('d', big ? 'M8 1v7H1m13-7v7h7m0 6h-7v7M1 14h7v7' :
+                                          'M1 8V1h7m6 0h7v7m0 6v7h-7m-6 0H1v-7');
+}
+modes.forEach((button, i) => button.onclick = () => show(level, i));
+el('wide').onclick = expand;
+el('next').onclick = () => advance(1);
+el('prev').onclick = () => advance(-1);
+window.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  switch (event.key) {
+    case 'ArrowRight': advance(1); break;
+    case 'ArrowLeft': advance(-1); break;
+    case 'ArrowUp': show(wrap(level+1, floors.length), mode === 1 ? 1 : 0); break;
+    case 'ArrowDown': show(wrap(level-1, floors.length), mode === 1 ? 1 : 0); break;
+    case 'Escape': if (guide.classList.contains('big')) expand(); else show(level, 0); break;
+    default: return;
+  }
+  event.preventDefault();
+});
+window.addEventListener('hashchange', fromLink);
+fromLink();
+</script>
+</body>
+</html>

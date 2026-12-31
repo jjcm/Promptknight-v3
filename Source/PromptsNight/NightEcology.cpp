@@ -1,4 +1,5 @@
 #include "NightEcology.h"
+#include "NightScarps.h"
 #include "NightProfiling.h"
 #include "NightFighter.h"
 #include "NightBuggy.h"
@@ -8,6 +9,7 @@
 #include "Components/CapsuleComponent.h"
 #include "NightLandscape.h"
 #include "NightAtlas.h"
+#include "NightSkyDrive.h"
 #include "NightDrifts.h"
 #include "NightFelling.h"
 #include "NightUnderstory.h"
@@ -23,6 +25,19 @@
 namespace NightNature
 {
 using V=FVector;
+// Copse and Briar predate the new survey. Leave the original draws in
+// place and clear only the courtyard, roof edges and the two driveways.
+// Consume all variation choices before culling so other trees keep theirs.
+static bool InSunspireCourt(FVector2D Foot)
+{
+    const auto Local=Foot-FVector2D(NightSkyDrive::Hotel().Origin);
+    if(Local.X>3100. && Local.X<11400. && FMath::Abs(Local.Y)<2050. && NightReach::Trail(Foot)<656.)return true;
+    const double X=FMath::Abs(Local.X);
+    if((X<1110. && FMath::Abs(Local.Y)<3480.) || (X<2080. && FMath::Abs(Local.Y)<2990.))return true;
+    if(X<3280. && Local.Y>-1840. && Local.Y<0.)return true;
+    return (X<3080. && FMath::Abs(Local.Y)<1960.) || (X<3540. && FMath::Abs(Local.Y-780.)<610.);
+}
+
 static UStaticMesh* Read(const FString& Label)
 {
     const FString Path=Package(Label);
@@ -126,6 +141,7 @@ static void Hedgerows(FNightLandscape& Land,TArray<FNightEcology::FGroup>& Group
         }
         const FVector2D Foot(X,Y);
         Region=uint8(Stand(NightReach::Climate(Foot),Foot,Whim.FRand()));
+        if(InSunspireCourt(Foot))continue;
         const double Bearing=Region==5?Leeward(Foot,Yaw):double(Yaw);
         int& Bed=Beds[Region][Form];
         if(!Bed)
@@ -206,6 +222,9 @@ void FNightEcology::Plant(FNightLandscape& Land)
         }
         const V Up=V::UpVector;
         const V Base=Land.At(X,Y);
+        // A trunk needs a level root plate. Bare, nearly vertical faces have
+        // their own stone details instead of sideways trees or floating cover.
+        if(InSunspireCourt(Foot) || Land.Normal(X,Y).Z<(Rock?.68:.795))continue;
         FQuat Turn(Up,double(Yaw));
         V Half,Center;
         FTransform Pose;
@@ -322,6 +341,7 @@ struct FNightMeadow
         TArray<TWeakObjectPtr<Instance>> Sprigs;
     };
     FBed Beds[Side*Side];
+    TSharedPtr<FNightScarps> Faces;
     TWeakObjectPtr<UMaterialInstanceDynamic> Breeze;
     FVector Apart=FVector::ZeroVector;
     // All streamed species share one wind instance. No per-tuft collision or replication.
@@ -635,6 +655,7 @@ void ANightIsland::PlantNear(FVector Camera,FVector Look,float Dt,bool Stream)
     AirborneLeaves.Step(GetRootComponent(),Camera,Look,GetWorld()->GetTimeSeconds(),Dt,true);
     if(!Meadow)Meadow=MakeShared<FNightMeadow>();
     Meadow->Tick(*this,Stream && PracticeGrass.IsSet()?PracticeGrass.GetValue():Camera,Stream);
+    NightUpdateScarps(Meadow->Faces,*this,Camera,Stream);
     Meadow->Brush(GetWorld()->GetFirstPlayerController(),Dt);
     Meadow->Rehearse(*this,Camera+Look*300.);
 }

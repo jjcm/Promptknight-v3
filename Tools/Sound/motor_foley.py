@@ -118,10 +118,26 @@ def knock(r):
     r.lay(-9., r.haze(1760., 5210.)*r.press(.018, .024, .145))
 
 
+def twin_horn(r):
+    # Two brass snails at a slightly wide major third. The shared pressure
+    # drift and beating between overtones cycle without retriggering the reed.
+    theta = D*r.t/r.seconds
+    for index, hz in enumerate((390., 491.)):
+        phase = hz*r.seconds*theta + .12*np.sin(theta*6) + .044*np.sin(theta*(13+index))
+        phase += .016*np.sin(theta*47+index)
+        buzz = np.zeros_like(phase)
+        for j, partial in enumerate((.68, 1., .46, .51, .28, .155, .18, .094, .064, .048, .031), 1):
+            buzz += partial*np.sin(j*phase + .17*j*j + index*.48)
+        flared = np.tanh(buzz*.79)
+        r.lay(-1.5*index, flared*(1+.045*np.sin(theta*(19+index))))
+    r.lay(-24., r.haze(1100., 4100., -2.))
+
+
 def motors(Take):
     for key in PROFILES:
         for high, rev in enumerate(('Idle', 'Drive')):
             yield Take(f'Motor{key}{rev}', 2.5, partial(engine, key=key, high=high), -18., loop=True)
+    yield Take('CarHorn', 2., twin_horn, -17., loop=True)
     yield Take('RoadRush', 4., road, -21., loop=True)
     yield Take('TyreSkid', 2.47, squeal, -21., loop=True)
     yield Take('BoostWind', 3.66, turbo, -20., loop=True)

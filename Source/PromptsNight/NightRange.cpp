@@ -304,7 +304,9 @@ static bool Test(UWorld* World,ANightFighter* Target,int Kind,V Focus,bool High,
         if(Contact.Critical)++Crit;else ++Body;
         const auto& M=Target->Body->Rig->Balance;
         const float Zone=Contact.Critical?M.Critical:M.Body;
-        const float Drop=FMath::Clamp((float(Contact.Distance)/W.Falloff-1.f)*.36f,0.f,.68f);
+        const float Beyond=float(Contact.Distance)/W.Falloff-1.f;
+        const float T=FMath::Clamp(.5f*Beyond,0.f,1.f);
+        const float Drop=Kind==Shotgun?.92f*T*T*(3.f-2.f*T):FMath::Clamp(Beyond*.36f,0.f,.68f);
         Sum+=W.Damage*Zone*(1.f-Drop)*(Bot?.79f:1.f);
     }
     Shooter->Fire();

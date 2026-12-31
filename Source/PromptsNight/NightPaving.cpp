@@ -337,10 +337,12 @@ TArray<FMouth> Doorsteps(const FNetwork& Net)
         const int Kind=Lot.Kind;
         if(Kind>=8 && Kind<18)continue;
         const bool Camp=Kind>=20 && Kind<28;
-        const double Front=Kind>=40 && Kind<48?3100.:Kind>=50 && Kind<58?.84*Lot.Radius:Kind>=60 && Kind<68?1300.:
+        const double Front=Kind==68?3200.:Kind>=40 && Kind<48?3100.:Kind>=50 && Kind<58?.84*Lot.Radius:Kind>=60 && Kind<68?1300.:
             Camp?650.:Kind>=30 && Kind<38?1680.:1010.;
         const V2 Face(FMath::Cos(Lot.Yaw),FMath::Sin(Lot.Yaw));
-        const V2 Door=V2(Lot.Origin)+Face*Front,Elbow=Door+Face*(Camp?500.:730.);
+        // The hotel entrance is offset from the centreline stairs.
+        const V2 Door=V2(Lot.Origin)+Face*Front+V2(-Face.Y,Face.X)*(Kind==68?780.:0.);
+        const V2 Elbow=Door+Face*(Camp?500.:730.);
         int Road=INDEX_NONE,Spot=INDEX_NONE;
         double Least=MAX_dbl;
         for(int K=0;K<Net.Tracks.Num();++K)

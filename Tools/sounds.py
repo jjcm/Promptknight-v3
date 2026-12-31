@@ -1,4 +1,4 @@
-"""Import original 48 kHz waves without prompting in the Unreal commandlet."""
+"""Import 48 kHz waves without prompting in the Unreal commandlet."""
 from pathlib import Path
 import re,wave
 import unreal as u
@@ -16,6 +16,8 @@ tread={f'{key}{i}' for key in ground+shoes for i in range(5)}|\
       {f'{key}Drop{i}' for key in ground for i in range(3)}|{f'Weight{i}' for i in range(3)}
 motor_loops={'MotorLow','MotorHigh','TyreRush'}
 slides={'PowderGlide','TrailGlide'}
+glides={f'Glide{k}' for k in ground}
+recorded=tread|glides|{f'Slide{k}' for k in ground}|{f'Walk{k}{i}' for k in ground for i in range(5)}
 landscape={'CofferNear','Squall'}|slides|motor_loops|set('MotorBreak MotorBump MotorOff MotorOn Handhold VaultTop WindBack PowerSlide'.split())
 impacts=set('WoodTick GlassTick MasonTick SoftTick FellWood FellReed FellSalt FellCap'.split())
 catalog=(home/'Source/PromptsNight/NightSoundBank.inl').read_text()
@@ -27,6 +29,7 @@ selected=set()
 if '-NightWorkshopAudio' in cmd:selected.update(workshop)
 if '-NightHabitatAudio' in cmd:selected.update(habitats)
 if '-NightTreadAudio' in cmd:selected.update(tread)
+if '-NightRecordedAudio' in cmd:selected.update(recorded)
 if '-NightTravelAudio' in cmd:selected.update(landscape)
 if '-NightSlideAudio' in cmd:selected.update(slides)
 if '-NightLobbyAudio' in cmd:selected.update(lobby)
@@ -41,6 +44,7 @@ if '-NightMixOnly' in cmd:
     keys=set(subset[1].split(','))
     if not keys<=mix_names:raise ValueError(f'Unknown sound cues {sorted(keys-mix_names)}')
     selected.update(keys)
+if '-NightPingAudio' in cmd:selected.add('Signal')
 if '-NightChestAudio' in cmd:selected.add('CofferNear')
 if '-NightStreamAudio' in cmd:selected.update({'Vale2','Brook'})
 if '-NightImpactAudio' in cmd:selected.update(impacts)
@@ -55,7 +59,7 @@ if selected:
     if absent:raise FileNotFoundError(f'Missing source WAVs {sorted(absent)}')
 dest='/Game/Sound'
 stereo={'HouseLights','LastFerry','LanternA','LanternB','Shoreline','Aloft','Squall'}|habitats
-loop=stereo|motor_loops|slides|{'CofferNear'}
+loop=stereo|motor_loops|slides|glides|{'CofferNear'}
 stereo.update(lobby)  # Single-play tracks. The game overlaps consecutive cues.
 stereo.update(name for name,channels,play in mix if channels=='Stereo')
 loop.update(name for name,channels,play in mix if play=='Loop')
@@ -85,5 +89,5 @@ for task,file in zip(tasks,files):
     assert lib.save_loaded_asset(sound,False)
     names.append(file.stem)
 if selected:assert selected==set(names)
-else:assert (workshop|loop|tread|landscape|impacts|mix_names|lobby).issubset(names) and len(names)>=104
-u.log('Sounds verified '+str(len(names))+' original cues')
+else:assert (workshop|loop|recorded|landscape|impacts|mix_names|lobby).issubset(names) and len(names)>=104
+u.log('Sounds verified '+str(len(names))+' cues')

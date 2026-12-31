@@ -35,6 +35,7 @@ USoundWave* UNightSound::Load(FName Key)
 void UNightSound::Bed(FName Key,float& Amount,float Desired,float Rate,float Dt)
 {
     auto& Voice=Loops.FindOrAdd(Key);
+    if(ReportMuted){Desired=0.f;Rate=64.f;}
     Amount=FMath::Lerp(Amount,Desired,1.f-FMath::Exp(-Rate*Dt));
     if(Amount<.00035f && Desired<=0.f)
     {
@@ -183,11 +184,11 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
         for(const TCHAR* Key:{TEXT("Rush"),TEXT("Anvil"),TEXT("Rubble"),TEXT("Shard"),TEXT("Splinter"),TEXT("Coffer"),
               TEXT("Aloft"),TEXT("Back"),TEXT("Click"),TEXT("Crit"),TEXT("Down"),TEXT("Drink"),
               TEXT("Dust"),TEXT("Focus"),TEXT("Heal"),TEXT("IntoTheMix"),TEXT("Land"),TEXT("LastFerry"),TEXT("LanternA"),TEXT("LanternB"),TEXT("Latch"),
-              TEXT("Launch"),TEXT("Metal"),TEXT("Open"),TEXT("Pick"),TEXT("Pulse"),TEXT("Ready"),TEXT("Slide"),
+              TEXT("Launch"),TEXT("Metal"),TEXT("Open"),TEXT("Pick"),TEXT("Signal"),TEXT("Pulse"),TEXT("Ready"),TEXT("Slide"),
               TEXT("Swap"),TEXT("Tag"),TEXT("Tap"),TEXT("Trophy"),TEXT("UnderFire"),TEXT("Warning"),
               TEXT("CofferNear"),TEXT("Squall"),TEXT("MotorLow"),TEXT("MotorHigh"),TEXT("TyreRush"),TEXT("MotorBreak"),
               TEXT("MotorBump"),TEXT("MotorOn"),TEXT("MotorOff"),TEXT("Handhold"),TEXT("VaultTop"),TEXT("WindBack"),
-              TEXT("PowerSlide"),TEXT("PowderGlide"),TEXT("TrailGlide"),TEXT("WoodTick"),TEXT("GlassTick"),TEXT("MasonTick"),TEXT("SoftTick"),
+              TEXT("WoodTick"),TEXT("GlassTick"),TEXT("MasonTick"),TEXT("SoftTick"),
               TEXT("WardTap"),TEXT("WardCrack"),TEXT("HealthHit"),TEXT("NovaOut"),TEXT("GoldRise"),
               TEXT("FellWood"),TEXT("FellReed"),TEXT("FellSalt"),TEXT("FellCap")})Add(Key);
         for(int Slot=0;Slot<5;++Slot)
@@ -198,7 +199,13 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
             for(int I=0;I<NightFootfall::Count;++I)
             {
                 Add(FString::Printf(TEXT("%s%d"),NightFootfall::Name(I),Slot));
+                Add(FString::Printf(TEXT("Walk%s%d"),NightFootfall::Name(I),Slot));
                 if(Slot<3)Add(FString::Printf(TEXT("%sDrop%d"),NightFootfall::Name(I),Slot));
+                if(!Slot)
+                {
+                    Add(FString::Printf(TEXT("Slide%s"),NightFootfall::Name(I)));
+                    Add(FString::Printf(TEXT("Glide%s"),NightFootfall::Name(I)));
+                }
             }
             if(Slot<3)Add(FString::Printf(TEXT("Weight%d"),Slot));
         }
@@ -231,7 +238,33 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
 #endif
     }
     MusicGain=FMath::Clamp(Pilot.Book->Music,0.f,1.f);
-    EffectsGain=FMath::Clamp(Pilot.Book->Volume,0.f,1.f);
+    MenuGain=FMath::Clamp(Pilot.Book->Volume,0.f,1.f);
+    const bool Report=Pilot.ReportOpen();
+    if(Report && !ReportMuted)
+    {
+        // Silence even the running tails of offscreen guns, steps and weather.
+        // Leave the results sting and navigation on separate controls.
+        for(const auto& Weak:FieldVoices)if(auto* Voice=Weak.Get())Voice->FadeOut(.065f,0.f);
+        FieldVoices.Reset();
+        RailLevel=Pressure=0.f;
+        RollAt=-1.;
+    }
+    ReportMuted=Report;
+    EffectsGain=Report?0.f:MenuGain;
+    if(Match.Phase!=ENightPhase::Results)HeardFinalShot=false;
+    if(!HeardFinalShot && Match.ReplayAge()>=0.f && Pilot.ShowingBurst() && !Pilot.HostingOnly)
+    {
+        HeardFinalShot=true;
+        const float Seek=1.08f-Match.FinalShot.SlowSeconds()+Match.ReplayAge();
+        if(EffectsGain>.0005f && Seek<1.16f)if(auto* Cue=Load("LastRound"))
+        {
+            if(auto* Voice=UGameplayStatics::CreateSound2D(this,Cue,.76f*EffectsGain))
+            {
+                Remember(Voice);
+                Voice->FadeIn(.014f,1.f,FMath::Max(0.f,Seek));
+            }
+        }
+    }
     if(IsValid(Blender) && Blender->IsPlaying())
     {
         if(GetWorld()->GetTimeSeconds()-LastBlend>FMath::Max(.12f,2.5f*Dt))
@@ -241,13 +274,13 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
         }
         else Blender->SetVolumeMultiplier(.56f*EffectsGain);
     }
-    auto* Watching=Pilot.HostingOnly?nullptr:Pilot.Viewing();
+    auto* Watching=Pilot.HostingOnly || Report?nullptr:Pilot.Viewing();
     const bool Switched=Focus.Get()!=Watching;
     Focus=Watching;
     // A free spectator camera still has a position in the world. Keep
     // nearby breaks spatial, including a collapse with no instigator.
     const auto* Target=IsValid(Watching)?nullptr:Cast<ACameraActor>(Pilot.GetViewTarget());
-    CameraEar=!Pilot.HostingOnly && Target && Match.Phase==ENightPhase::Battle;
+    CameraEar=!Report && !Pilot.HostingOnly && Target && Match.Phase==ENightPhase::Battle;
     if(Watching)Ear=Watching->GetActorLocation();
     else if(CameraEar)Ear=Target->GetActorLocation();
     // A spectator has a live ear before the field HUD opens. This includes
@@ -312,39 +345,41 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
     }
 #endif
     Bed("Aloft",Wind,Flying?.296f*EffectsGain:0.f,4.3f,Dt);
-    // Carry the contact underneath the attack on the long downhill
-    // hold. A short slide has already left this part of the take.
+    // One attack on contact, then crossfade the two materials under the
+    // player. A long descent can cross a trail, a meadow and a snow shelf.
+    // Release departed materials even if the slide or spectator view ended.
     const float Phase=InPlay && IsValid(Watching) && Watching->Alive()?Watching->SlideProgress():-1.f;
     if(GlideSource.Get()!=Watching || Phase<0.f)
     {
         GlideSource=Watching;
-        GlideAge=0.f;
-        ToSample=0.f;
+        GlideAge=ToSample=0.f;
     }
     if(Phase>=0.f)GlideAge+=Dt;
-    if((Phase>=0.f && GlideAge>.48f) || SnowDrag>0.f || EarthDrag>0.f)
+    if((Phase>=0.f && GlideAge>.48f) || Dragging)
     {
-        const float Speed=Phase<0.f?0.f:float(Watching->GetVelocity().Size2D());
+        const bool Rubbing=Phase>=0.f && GlideAge>.48f;
+        const float Speed=Rubbing?float(Watching->GetVelocity().Size2D()):0.f;
         const float ContactLevel=EffectsGain*FMath::SmoothStep(.48f,.78f,GlideAge)*
             (1.f-FMath::SmoothStep(.675f,.98f,Phase))*FMath::Clamp(Speed/920.f,.31f,1.f);
-        if(Phase>=0.f && (ToSample-=Dt)<=0.f)
+        if(Rubbing && (ToSample-=Dt)<=0.f)
         {
-            const auto* FeetMove=Watching->GetCharacterMovement();
-            const auto ContactPatch=Feet.Read(*Watching,FeetMove->GetActorFeetLocation(),FeetMove->CurrentFloor.HitResult);
-            Frozen=ContactPatch.First==NightFootfall::Frost?ContactPatch.Primary:ContactPatch.Second==NightFootfall::Frost?ContactPatch.Secondary:0.f;
-            ToSample=.121f;
+            const auto* Move=Watching->GetCharacterMovement();
+            SlideFloor=Feet.Read(*Watching,Move->GetActorFeetLocation(),Move->CurrentFloor.HitResult);
+            ToSample=.105f;
         }
-        const float Powder=Phase<0.f?0.f:ContactLevel*Frozen*.285f;
-        const float Earth=Phase<0.f?0.f:ContactLevel*FMath::Sqrt(FMath::Max(0.f,1.f-Frozen*Frozen))*.281f;
-        auto Scrape=[&](FName Id,float& Level,float Amount)
+        Dragging=false;
+        for(int I=0;I<NightFootfall::Count;++I)
         {
-            if(Level<=0.f && Amount<=.0003f)return;
-            Bed(Id,Level,Amount>.0003f?Amount:0.f,Phase>=0.f?13.f:27.f,Dt);
-            if(auto* Handle=Loops.Find(Id); Handle && IsValid(Handle->Get()))
+            float& Level=SlideLayers[I];
+            const float Share=I==SlideFloor.First?SlideFloor.Primary:I==SlideFloor.Second?SlideFloor.Secondary:0.f;
+            const float Amount=Rubbing?ContactLevel*Share*.31f:0.f;
+            if(Level<=0.f && Amount<=.0003f)continue;
+            const FName Id(*FString::Printf(TEXT("Glide%s"),NightFootfall::Name(I)));
+            Bed(Id,Level,Amount>.0003f?Amount:0.f,Rubbing?13.f:27.f,Dt);
+            Dragging|=Level>0.f;
+            if(auto* Handle=Loops.Find(Id);Handle && IsValid(Handle->Get()))
                 Handle->Get()->SetPitchMultiplier(.746f+.32f*FMath::Clamp(Speed/925.f,0.f,1.f));
-        };
-        Scrape("PowderGlide",SnowDrag,Powder);
-        Scrape("TrailGlide",EarthDrag,Earth);
+        }
     }
     const bool Roaming=InPlay && (CameraEar || IsValid(Watching)) && Match.Island && Match.Island->Ready();
     if(!Roaming)
@@ -463,6 +498,14 @@ void UNightSound::FinishBounce()
 }
 #endif
 
+void UNightSound::Remember(UAudioComponent* Voice)
+{
+    if(!Voice)return;
+    if(FieldVoices.Num()>=80)
+        FieldVoices.RemoveAllSwap([](const TWeakObjectPtr<UAudioComponent>& V){return !V.IsValid() || !V->IsPlaying();});
+    FieldVoices.Add(Voice);
+}
+
 void UNightSound::Play(FName Key,float Gain,float Pitch,bool Music)
 {
     if(!Music && !Focus.IsValid() && !CameraEar)
@@ -470,9 +513,14 @@ void UNightSound::Play(FName Key,float Gain,float Pitch,bool Music)
         if(Key=="Click")Key="PanelIn";
         else if(Key=="Back")Key="PanelOut";
     }
-    const float Level=Gain*(Music?MusicGain:EffectsGain);
-    if(Active && Level>.0005f)
-        if(auto* Sound=Load(Key))UGameplayStatics::PlaySound2D(this,Sound,Level,Pitch);
+    const bool Navigation=Key=="PanelIn" || Key=="PanelOut" || Key=="Click" || Key=="Tap" || Key=="Back";
+    const float Level=Gain*(Music?MusicGain:Navigation?MenuGain:EffectsGain);
+    if(Active && Level>.0005f)if(auto* Sound=Load(Key))
+    {
+        if(Music || Navigation || (!CameraEar && !Focus.IsValid()))
+            UGameplayStatics::PlaySound2D(this,Sound,Level,Pitch);
+        else Remember(UGameplayStatics::SpawnSound2D(this,Sound,Level,Pitch));
+    }
 }
 
 void UNightSound::Range(FVector Point,FName Key,float Gain,float Pitch,bool LongRange,bool Covered)
@@ -493,6 +541,7 @@ void UNightSound::Range(FVector Point,FName Key,float Gain,float Pitch,bool Long
         const float Trim=(1.f-.37f*Block)*(LongRange?1.f:1.f/(1.f+D/1754.f));
         auto* Voice=UGameplayStatics::SpawnSoundAtLocation(this,Sound,Point,FRotator::ZeroRotator,
             Gain*Trim*EffectsGain,Pitch,0.f,LongRange?Far.Get():Close.Get());
+        Remember(Voice);
         if(Voice && Block>.001f)
         {
             Voice->SetLowPassFilterFrequency(1290.f*FMath::Pow(17500.f/1290.f,1.f-Block));
@@ -532,7 +581,28 @@ void UNightSound::At(const ANightFighter* Source,FName Key,FVector Point,float G
         Range(Point,Key,Gain*.965f,Pitch,false,Muffled(Ear,Point));
 }
 
-void UNightSound::Footstep(const ANightFighter* Source,FName Voice,FVector Point,float Gain,float Pitch,uint32 Step)
+void UNightSound::SlideStart(const ANightFighter& Source)
+{
+    if(!Active || EffectsGain<=.0005f || (!CameraEar && !Focus.IsValid()))return;
+    const auto* Move=Source.GetCharacterMovement();
+    const FVector Point=Move->GetActorFeetLocation();
+    if(&Source!=Focus.Get() && FVector::DistSquared(Point,Ear)>2380.*2380.)return;
+    const auto Floor=Feet.Read(Source,Point,Move->CurrentFloor.HitResult);
+    const float Pitch=FMath::Clamp(.82f+float(Source.GetVelocity().Size2D())*.00027f,.89f,1.12f);
+    auto Sound=[&](int Index,float Share)
+    {
+        const FName Key(*FString::Printf(TEXT("Slide%s"),NightFootfall::Name(Index)));
+        At(&Source,Key,Source.GetActorLocation(),.47f*Share,Pitch);
+#if !UE_BUILD_SHIPPING
+        if(RecordingSeconds>0.f && &Source==Focus.Get())
+            UE_LOG(LogTemp,Display,TEXT("Night slide %.6f %s %.6f %.4f"),Clock,*Key.ToString(),Pitch,Share);
+#endif
+    };
+    Sound(Floor.First,Floor.Primary);
+    if(Floor.Secondary>=.02f)Sound(Floor.Second,Floor.Secondary);
+}
+
+void UNightSound::Footstep(const ANightFighter* Source,FName Voice,FVector Point,float Gain,float Pitch,uint32 Step,bool Walking)
 {
     if(!Active || (!CameraEar && !Focus.IsValid()) || EffectsGain<=.0005f || !Source)return;
     const bool Own=Source==Focus.Get();
@@ -543,22 +613,16 @@ void UNightSound::Footstep(const ANightFighter* Source,FName Voice,FVector Point
     // on mixed ground. That timing is in the waves and owes nothing to the frame.
     const int Take=(Step*3u+Step/5u)%5u;
     FString Sole=FString::Printf(TEXT("%s%d"),NightFootfall::Shoe(Voice,Ground.Hard),Take);
-    // Until the waves of tread.py are imported a step sounds as it used to.
-    const bool Current=Load(FName(*Sole))!=nullptr;
-    if(!Current)Sole=Voice.ToString();
-    auto Floor=[&](int Id)
+    // The same roll selects a shoe, a surface and a gait. Do not change
+    // the size pitch or add a second contact when the surface changes.
+    const auto Floor=[&](int Id)
     {
-        const FString Wave=FString::Printf(TEXT("%s%d"),NightFootfall::Name(Id),Take);
-        if(Current && Load(FName(*Wave)))return Wave;
-        return FString::Printf(TEXT("%s%d"),NightFootfall::Name(NightFootfall::Older(Id)),Take);
+        return FString::Printf(TEXT("%s%s%d"),Walking?TEXT("Walk"):TEXT(""),NightFootfall::Name(Id),Take);
     };
     const FString First=Floor(Ground.First),Second=Floor(Ground.Second);
-    // The place leads the shoe, and that balance is in the waves. Here an own
-    // step has to stay at .883 to .62, which is how route_film.py weighs it. The
-    // new soles are far quieter than Boot, so the whole step comes up. Left and
-    // right never weigh quite the same.
-    const float Level=Gain*(Current?2.1f:1.f)*((Step&1u)?1.f:.93f);
-    const float ByShoe=Level*(Own?.883f:Current?.7f:.934f),ByFloor=Level*(Own?.62f:Current?.8f:.47f);
+    // The recorded takes are about 2 dB quieter over an equal time window.
+    const float Level=Gain*2.68f*((Step&1u)?1.f:.93f);
+    const float ByShoe=Level*(Own?.883f:.70f),ByFloor=Level*(Own?.62f:.80f);
     Contact(Source,Sole,Point,ByShoe,Pitch);
     Contact(Source,First,Point,ByFloor*Ground.Primary,Pitch);
     if(Ground.Secondary>=.02f)Contact(Source,Second,Point,ByFloor*Ground.Secondary,Pitch);
@@ -620,6 +684,7 @@ void UNightSound::Contact(const ANightFighter* Source,const FString& Wave,FVecto
         const float Trim=(Covered?.62f:.965f)/(1.f+float((Point-Ear).Size())/1754.f);
         auto* Voice=UGameplayStatics::SpawnSoundAtLocation(this,Sound,Point,FRotator::ZeroRotator,
             Gain*Trim*EffectsGain,Pitch,0.f,Stride.Get());
+        Remember(Voice);
         if(Voice && Covered)
         {
             Voice->SetLowPassFilterFrequency(1940.f);
