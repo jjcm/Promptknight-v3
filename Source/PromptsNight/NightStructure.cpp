@@ -38,19 +38,21 @@ Reef::FReefMesh& FNightBuild::Art(int Id)
 {
     return *Site.Architecture.Panels[Id].Paint;
 }
-Reef::FReefMesh& FNightBuild::Ribbon(int Id)
+Reef::FReefMesh& FNightBuild::Ribbon(int Id,ENightOverlay Surface)
 {
-    check(!Site.Architecture.Pools.Contains(Id));
-    auto& Cloth=Site.Architecture.Panels[Id].Cloth;
-    if(!Cloth)Cloth=MakeUnique<Reef::FReefMesh>();
-    return *Cloth;
+    auto& Panel=Site.Architecture.Panels[Id];
+    check(!Panel.Cloth || Panel.Overlay==Surface);
+    if(!Panel.Cloth)
+    {
+        Panel.Overlay=Surface;
+        Panel.Cloth=MakeUnique<Reef::FReefMesh>();
+    }
+    return *Panel.Cloth;
 }
 void FNightBuild::PoolSurface(int Id,V Center,FVector2D Half,bool Round)
 {
-    auto& A=Site.Architecture;
-    check(!A.Panels[Id].Cloth && Half.GetMin()>0. && Half.GetMax()<=510.);
-    auto& Sheet=Ribbon(Id);
-    A.Pools.Add(Id);
+    check(!Site.Architecture.Panels[Id].Cloth && Half.GetMin()>0. && Half.GetMax()<=510.);
+    auto& Sheet=Ribbon(Id,ENightOverlay::Basin);
     // One uniform layout per panel, shared material and sky on the island.
     // Basin.ush interprets UV0 as a signed coordinate relative to the rim.
     const V Axis=Heading.GetAxisX();

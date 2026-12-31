@@ -488,8 +488,9 @@ bool FNightArchitecture::Dress(USceneComponent* Root,int& Start,bool Blocking)
                 if(auto* Cuts=FineDetail.Find(Wall.Index))
                     Batch->FineDetail.Emplace(P.Section,MoveTemp(*Cuts));
             }
-            const bool Pool=!Wall.Fabric.ProcVertexBuffer.IsEmpty() && Pools.Contains(Wall.Index);
-            P.ClothSection=NightWalls::Place(*Batch,Wall.Fabric,Pool?TEXT("Basin"):TEXT("Breeze"));
+            const bool Pool=P.Overlay==ENightOverlay::Basin;
+            const TCHAR* Finish=Pool?TEXT("Basin"):P.Overlay==ENightOverlay::Spray?TEXT("Spray"):TEXT("Breeze");
+            P.ClothSection=NightWalls::Place(*Batch,Wall.Fabric,Finish);
             // One shared material, bound before the component is registered.
             // The weather rig updates it together with the ocean.
             if(Pool)if(auto* Island=Cast<ANightIsland>(Root->GetOwner()))

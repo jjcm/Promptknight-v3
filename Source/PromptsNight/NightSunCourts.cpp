@@ -546,32 +546,36 @@ struct FCourts
 
     static V Ray(double A){return V(cos(A),sin(A),0.);}
 
-    // A run of water uses the same world phases as the wind in the
-    // banners. Weight it down at the nozzle, let it break up at the end.
+    // The centreline is a parabola. Arc lift = g * flight time squared / 8.
+    // Pass the flight time through to Spray.ush so highlights drift with the
+    // water, including the lower, shorter flights from the tier.
     void Pour(int Id,V Start,V End,double Arch,double Gauge)
     {
-        auto& Spray=K.Ribbon(Id);
+        auto& Spray=K.Ribbon(Id,ENightOverlay::Spray);
         const V Up=V::UpVector,Axis=(End-Start).GetSafeNormal2D();
         const V Across=Up^Axis;
-        const Ink Glass(0x54d6e5,.12f,.03f,.38f),White(0xc8f9ff,.22f,.04f,.45f);
-        auto Mid=[&](double T)
+        const double Phase=.5+.5*sin(Start.X*.025+Start.Y*.032);
+        const double Flight=sqrt(8.*Arch/980.);
+        auto Dye=[&](V Way,double Strength,double Delay,double U,int Kind)
         {
-            return FMath::Lerp(Start,End,T)+Up*(T*(1.-T)*Arch*4.);
+            const V D=K.Heading.RotateVector(Way);
+            const FLinearColor Flow(.5+.5*D.X,.5+.5*D.Y,Strength,Delay-floor(Delay));
+            return Ink(Flow,U,Kind);
         };
-        constexpr int Chains=14,Sides=7;
+        constexpr int Chains=28,Sides=9;
         const int First=Spray.P.Num();
         for(int J=0;J<=Chains;++J)
         {
             const double T=double(J)/Chains;
-            const V C=Mid(T),Along=(Mid(T+.01)-Mid(T-.01)).GetSafeNormal(),In=(Along^Across);
+            const V C=FMath::Lerp(Start,End,T)+Up*(T*(1.-T)*Arch*4.);
+            const V Velocity=End-Start+Up*((1.-2.*T)*Arch*4.);
+            const V Along=Velocity.GetSafeNormal(),In=(Along^Across);
+            const double W=Gauge*sqrt((End-Start+Up*(4.*Arch)).Size()/Velocity.Size());
             for(int I=0;I<Sides;++I)
             {
                 const double A=I*(2.*UE_DOUBLE_PI/Sides);
                 const V N=Across*cos(A)+In*sin(A);
-                Ink Dye=(I==1||I==4)?White:Glass;
-                Dye.Rough=float(.025+.16*T);
-                const double W=Gauge*(1.-.41*T+.08*sin(11.*T));
-                Spray.Vertex(K.At(C+N*W),K.Heading.RotateVector(N),Dye);
+                Spray.Vertex(K.At(C+N*W),K.Heading.RotateVector(N),Dye(Axis,Flight,Phase,T,0));
                 if(J)
                 {
                     const int A0=First+(J-1)*Sides+I,B0=First+(J-1)*Sides+(I+1)%Sides;
@@ -580,14 +584,36 @@ struct FCourts
                 }
             }
         }
-        for(int I=0;I<6;++I)
+
+        // The jets end four centimetres beneath the surface. Keep the
+        // bursts on the same panel so smashing the fish stops its jet.
+        const V Centre=End+Up*4.;
+        for(int I=0;I<10;++I)
         {
-            const V Pad=End+V(0,0,5.)+Ray(2.4*I)*(8.+I*1.3);
-            Spray.Globe(K.At(Pad),V(9.,9.,5.+(I%3)*2.),White,6);
-            Spray.Globe(K.At(End+V(0,0,12.+I*3.)+Ray(2.4*I)*(17.+I*1.4)),V(2.,2.,3.),White,6);
+            const double A=2.4*I+Phase;
+            const double Power=.5+.5*cos(33.*A),Delay=Phase+I*.618;
+            const V D=Ray(A);
+            if(I<7)
+            {
+                const V Pad=Centre+D*(6.+I*1.2);
+                Spray.Globe(K.At(Pad),V(7.,6.,3.5+2.1*Power),Dye(D,Power,Delay,0.,1),8);
+            }
+            const double R=1.05+.73*Power;
+            Spray.Globe(K.At(Centre+D*4.),V(R,R,1.32*R),Dye(D,Power,Delay,.5+.5*sin(17.*A),2),6);
         }
         for(int I=0;I<2;++I)
-            Spray.Hoop(K.At(End+Up*(4.5-I)),29.+I*13.,1.4-I*.4,Glass,18,4,K.Heading,.32+I*2.,4.8+I*2.);
+        {
+            for(int J=0;J<=25;++J)
+            {
+                const double T=J/25.,A=(I?2.3:.31)+4.93*T+Phase;
+                const V D=Ray(A);
+                const double W=.08+1.02*sin(T*UE_DOUBLE_PI);
+                const int N=Spray.P.Num();
+                for(double R:{14.-W,14.+W})
+                    Spray.Vertex(K.At(Centre+D*R),Up,Dye(D,Phase,Phase+.5*I,0.,3));
+                if(J){Spray.Tri(N-2,N+1,N-1);Spray.Tri(N-2,N,N+1);}
+            }
+        }
     }
 
     // A gilded fish leaps out of a piece of carved sea glass. Nine

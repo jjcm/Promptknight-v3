@@ -710,8 +710,9 @@ static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTra
 
 static bool PoolVisible(const ANightIsland& Land,int Basin,bool Live)
 {
-    if(!Land.Architecture.Pools.Contains(Basin))return false;
+    if(!Land.Architecture.Panels.IsValidIndex(Basin))return false;
     const auto& Piece=Land.Architecture.Panels[Basin];
+    if(Piece.Overlay!=ENightOverlay::Basin)return false;
     const auto* Model=Piece.Model.Get();
     if(!Model)return !FApp::CanEverRender();
     const int Id=Piece.ClothSection;
@@ -995,11 +996,20 @@ static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
     const V Spots[]={V(376,2440,0),V(0,2535,0),V(-34,2440,0)};
     const int Groups[]={Ray(Spots[0]),Ray(Spots[1]),Ray(Spots[2])};
     if(!LandAt(Spots[0],Groups[0],69.) || !LandAt(Spots[1],Groups[1],191.5))return false;
+    auto InFlow=[&](int Id,bool On)
+    {
+        if(!A.Panels.IsValidIndex(Id) || A.Panels[Id].Overlay!=ENightOverlay::Spray)return false;
+        const auto& Panel=A.Panels[Id];
+        const auto* Mesh=Panel.Model.Get();
+        if(!Mesh)return !FApp::CanEverRender();
+        return Panel.ClothSection!=INDEX_NONE && Mesh->IsMeshSectionVisible(Panel.ClothSection)==On &&
+               Mesh->IsMeshSectionVisible(Panel.Section)==On;
+    };
     for(int K=2;K>=0;--K)
     {
         const int Id=Groups[K];
         if(!A.IsLive(Id) || !Land.Strike(Id,A.Panels[Id].Strength,P(Spots[K]+V(0,0,66)),V::UpVector))return false;
-        if(!PoolVisible(Land,Groups[0],K!=0))return false;
+        if(!PoolVisible(Land,Groups[0],K!=0) || !InFlow(Groups[1],K>1) || !InFlow(Groups[2],false))return false;
         for(int I=0;I<3;++I)
         {
             // When the fish or tier falls, a shot continues into the next
@@ -1009,7 +1019,7 @@ static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
         }
         State.Damage.Clear();
         Land.Restore();
-        if(!PoolVisible(Land,Groups[0],true))return false;
+        if(!PoolVisible(Land,Groups[0],true) || !InFlow(Groups[1],true) || !InFlow(Groups[2],true))return false;
         for(int I=0;I<3;++I)if(Ray(Spots[I])!=Groups[I])return false;
     }
     UE_LOG(LogTemp,Display,TEXT("Sunspire gardens. Twelve crossings, nine landings, cart and two arbours, 21 pieces and three fountain supports passed"));
