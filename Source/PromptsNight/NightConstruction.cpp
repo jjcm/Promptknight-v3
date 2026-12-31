@@ -574,7 +574,7 @@ static bool Run(UWorld& World,ANightMode& Mode,ANightState& State,ANightIsland& 
 static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
 {
     const auto& A=Land.Architecture;
-    struct FFixture { V Foot; int Owner; };
+    struct FFixture { V Foot; int Owner,Ceiling; bool Low; };
     TArray<FFixture> Pieces;
     TSet<int> Owners;
     auto HitPart=[&](V From,V To)
@@ -583,7 +583,8 @@ static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTra
         return World.LineTraceSingleByChannel(Hit,Hotel.TransformPosition(From),Hotel.TransformPosition(To),ECC_Visibility)?
             Land.Breakable(Hit):INDEX_NONE;
     };
-    auto Probe=[&](V Foot){return HitPart(Foot+V(0,0,322.),Foot+V(0,0,7.));};
+    auto Probe=[&](V Foot,bool Low=false){return HitPart(Foot+V(0,0,Low?192.:322.),Foot+V(0,0,7.));};
+    auto Overhead=[&](V Foot){return HitPart(Foot+V(0,0,194.),Foot+V(0,0,341.));};
     const auto Shape=FCollisionShape::MakeCapsule(40.,88.);
     int Lanes=0,Pianos=0;
     for(int Level=0;Level<11;++Level)for(int Side:{-1,1})for(int I=0;I<(Level<8?3:2);++I)
@@ -602,18 +603,32 @@ static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTra
             ++Lanes;
         }
         bool Valid=true;
-        auto Add=[&](double U,double Y)
+        auto Add=[&](double U,double Y,bool Low=false)
         {
             const V P=Local(U,Y);
-            const int Id=Probe(P);
+            const int Id=Probe(P,Low);
             if(!A.IsLive(Id) || A.Panels[Id].Type!=ENightPart::Prop || Owners.Contains(Id))
             {
                 UE_LOG(LogTemp,Error,TEXT("Sunspire fixture at %s returned %d"),*P.ToString(),Id);
                 Valid=false;
             }
             Owners.Add(Id);
-            Pieces.Add({P,Id});
+            Pieces.Add({P,Id,INDEX_NONE,Low});
             return Id;
+        };
+        auto Hang=[&](double U,double Y)
+        {
+            const V P=Local(U,Y);
+            const int Id=Overhead(P),Root=HitPart(P+V(0,0,345.),P+V(0,0,371.));
+            if(!A.IsLive(Id) || !A.IsLive(Root) || A.Panels[Id].Type!=ENightPart::Prop ||
+               Owners.Contains(Id) || !A.Panels[Id].Supports.Contains(Root) ||
+               (A.Panels[Root].Type!=ENightPart::Floor && A.Panels[Root].Type!=ENightPart::Roof))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire overhead at %s returned %d, ceiling %d"),*P.ToString(),Id,Root);
+                Valid=false;
+            }
+            Pieces.Add({P,Id,Root,false});
+            Owners.Add(Id);
         };
         const int Layout=(Level*5+I*2+(Side>0?1:0))%8;
         if(Layout==6 || (Level%3==1 && Layout!=3 && Layout!=4))Add(305.,406.);
@@ -622,6 +637,14 @@ static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTra
             case 0:Add(277.,978.);Add(-277.,1140.);Add(-277.,640.);break;
             case 1:Add(277.,920.);Add(-305.,800.);break;
             case 2:Add(277.,700.);Add(-238.,690.);Add(-277.,1090.);Add(319.,1065.);break;
+            case 3:
+                Add(-270.,800.);Add(316.,805.);
+                Hang(-259.,1000.);Hang(277.,850.);
+                break;
+            case 4:
+                Add(-373.,800.);Add(-288.,650.);Add(-288.,950.);Add(321.,1080.,true);
+                Hang(277.,1100.);
+                break;
             case 5:
             {
                 const int Keys=Add(275.,891.);
@@ -635,7 +658,7 @@ static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTra
                 ++Pianos;
                 break;
             }
-            case 6:Add(277.,1055.);Add(355.,628.);Add(-383.,830.);Add(-258.,780.);break;
+            case 6:Add(277.,1055.);Add(355.,628.);Add(-383.,830.);Add(-258.,780.);Hang(-256.,972.);break;
             case 7:Add(277.,1000.);Add(314.,793.);Add(-278.,607.);Add(-277.,1100.);break;
         }
         if(!Valid)return false;
@@ -645,7 +668,8 @@ static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTra
         for(int I=0;I<Pieces.Num();++I)
         {
             const auto& Item=Pieces[I];
-            if(A.IsLive(Item.Owner)!=(I>Through) || Probe(Item.Foot)!=(I>Through?Item.Owner:INDEX_NONE))
+            const int Hit=Item.Ceiling==INDEX_NONE?Probe(Item.Foot,Item.Low):Overhead(Item.Foot);
+            if(A.IsLive(Item.Owner)!=(I>Through) || Hit!=(I>Through?Item.Owner:INDEX_NONE))
             {
                 UE_LOG(LogTemp,Error,TEXT("Sunspire fixture %d after %d at %s"),I,Through,*Item.Foot.ToString());
                 return false;
@@ -662,6 +686,23 @@ static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTra
     State.Damage.Clear();
     Land.Restore();
     if(!Check(-1) || !Pianos || Lanes!=120)return false;
+    TSet<int> Ceilings;
+    int Fittings=0;
+    for(const auto& Item:Pieces)if(Item.Ceiling!=INDEX_NONE)
+    {
+        ++Fittings;
+        if(Ceilings.Contains(Item.Ceiling))continue;
+        const int Root=Item.Ceiling;
+        Ceilings.Add(Root);
+        if(!Land.Strike(Root,A.Panels[Root].Strength,Hotel.TransformPosition(Item.Foot+V(0,0,360.)),V::UpVector))return false;
+        // Includes the shorter caps where the top of the tower steps in.
+        for(const auto& Other:Pieces)if(Other.Ceiling==Root &&
+            (A.IsLive(Other.Owner) || Overhead(Other.Foot)!=INDEX_NONE))return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!Check(-1))return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire overhead. %d fixtures on %d ceiling panels broke and reset"),Fittings,Ceilings.Num());
     UE_LOG(LogTemp,Display,TEXT("Sunspire furniture. %d aisles, %d raised piano lids and %d independent props restored"),Lanes,Pianos,Pieces.Num());
     return true;
 }

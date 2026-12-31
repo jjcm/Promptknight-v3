@@ -20,12 +20,17 @@ Across the gallery, look for the brass desk bell, key cabinet and porter's troll
 
 Turn into room 202 just up the stairs. Follow the lantern past the massage table towards the blue tiled bath. Each of the seven spas has a folding screen with a brass sun, a working spout and a floating lily. Above the baths the [mountain triptych](../Source/PromptsNight/NightSkyPrint.inl) shows sunrise on the lower floors and dusk higher up. Both scenes are drawn directly onto the wall.
 
+### Sun Café
+
+In the [kitchen](../Source/PromptsNight/NightSkyDining.inl) across from the porter’s room you can see breakfast in progress. Follow the copper pans past the herb pots to the range. The counter faces the centre aisle on both sides of the gallery, even where the plan is mirrored. Across from the salon the espresso machine faces the tables. The [menu](../Source/PromptsNight/NightSkyLetters.inl) hangs over the bar. Both it and the kitchen cabinets break with the walls supporting them.
+
 ### Garden courts
 
 Look out from the north balconies for a chess problem. White can end the game in a single move. The [board and fountain](../Source/PromptsNight/NightSunCourts.cpp) sit on opposite sides of the ground floor. There is a running lane along both windows. Follow the blue and green borders of the promenade for a complete circuit past the taxi stand and the winged sunrise sculpture. The ranks of chess pieces leave narrower paths. The stone rim around the fish makes a low step up to the fountain tier.
 
 ### What breaks with what
 
+* Break the kitchen island and the plates and cutting board go with it. The rack of pans is suspended independently. Breaking the slab upstairs drops the rack, including where the tower narrows.
 * The piano, lid, pedals, score and bench share a health pool. In a study you can take out the drinks cart, lamp or desk independently of the sofa. Destroying the floor removes the room's remaining furnishings.
 * Each tub, folding screen, towel rack and massage bench breaks separately. The paper lantern hangs from the ceiling, clear of the furniture. The planter blocks low shots and its leaves let bullets through.
 * Shoot a window pier and the matching trim, curtain rail, folds and tiebacks leave with that bay. The balcony, floor and adjoining rooms stay usable. A shared partition carries both faces of the panelling and the travel prints on either side.
@@ -47,7 +52,7 @@ bash Tools/ue.sh exercise -NightSandbox -NightCache=spirecheck -nullrhi -NoSound
   -NightCheck -NightConstruction -NightSunspire
 ```
 
-The furniture test clears two capsule lanes in each room. It fires across the piano at two heights, breaks every instrument group separately and retests the rooms after restoring the damage log.
+The furniture test clears two capsule lanes in each room. It fires across the piano at two heights, breaks every instrument group separately and retests the rooms after restoring the damage log. A second test removes the slab above each hanging fixture in turn. It checks the matching lamps, range hoods, pan racks and cup shelves, then verifies their collision on reset.
 
 Look for `Night check completed OK` and the counts in the log. The editor can exit successfully even if a check reports a failure. Replace the last flag with one of the following to run each test separately.
 
