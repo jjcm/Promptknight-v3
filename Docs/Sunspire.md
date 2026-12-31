@@ -108,7 +108,7 @@ bash Tools/ue.sh exercise -NightSandbox -NightCache=spirecheck -nullrhi -NoSound
 
 The destruction test probes both sides of every balcony doorway. It verifies the supporting floor before a hit, after the balcony breaks and after the building resets. The furniture test clears two capsule lanes in each room. It fires across the piano at two heights, breaks every instrument group separately and retests the rooms after restoring the damage log. The rooftop test lands a player on each of 24 canvas panels, tests all five aisles and checks which parts survive a broken slab. A second test removes the slab above each hanging fixture in turn. It checks the matching lamps, range hoods, pan racks and cup shelves, then verifies their collision on reset.
 
-The sign test checks visibility from the street and all 16 picture frames, destroys the mounts on one tower at a time and checks that shots reach the wall after the sign falls.
+The [sign test](../Source/PromptsNight/NightConstruction.cpp) fires through the centre and near both edges of each HOTEL letter panel. It checks that bullets can pass beside the rails, above the crown and below the tip. Then it takes out one support at a time. Watch for shots that stop in empty air after the sign falls, or hit the landing through the intact sign. The 16 picture frames on the back get their own checks from the stairs.
 
 The stairs test follows three lines up each flight and across every turn. All 198 paths must clear the 80 cm wide capsule. It breaks and restores all 44 flights, 22 turns and 22 signed walls. On either side of each flight a low shot must hit the railing and a high shot must clear it. Removing the flight opens the lower shot too.
 
@@ -127,7 +127,7 @@ Look for `Night check completed OK` and the counts in the log. The editor can ex
 
 To drive the bend, replace `-NightConstruction -NightSunspire` with `-NightGarage -NightSunDrive`. From a standing start the driver uses only throttle and steering. It stops measuring just before the taxi canopy. Each direction gets a one, two and four seater at three speeds and three frame rates. Check `Saved/SunDrive.csv` for the nearest survey marker distance, wheel contact, health and traction. All 54 passes must reach the end with full health and no collisions.
 
-To review framing, install FFmpeg and run `.venv/bin/python Tools/Art/sunspire_tour.py --name spire01 --rushes`. The contact sheet is under `Saved/Tests/Sunspire/spire01`. Pick another name and remove `--rushes` for a continuous camera tour. The 47 shots begin at the turning off the main road and finish with the clock, the four planets and the approach from Goldwind.
+To review framing, install FFmpeg and run `.venv/bin/python Tools/Art/sunspire_tour.py --name spire01 --rushes`. The contact sheet is under `Saved/Tests/Sunspire/spire01`. Pick another name and remove `--rushes` for a continuous camera tour. The 50 shots take you from the turnoff to the hotel, up past the HOTEL sign and through the rooms to the clock and its four planets.
 
 ### Open all 60 rooms
 

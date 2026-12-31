@@ -1153,9 +1153,35 @@ static bool HotelBlades(UWorld& World,ANightIsland& Land,ANightState& State,cons
         const int Wall=Cast(V(2500*S,0,1730),V(2545*S,0,1730));
         if(!A.IsLive(Blade) || !A.IsLive(Far) || Blade==Far || A.Panels[Blade].Supports.Num()!=3 ||
            !A.IsLive(Wall) || Blade==Wall)return false;
+        // Front-to-back rays stop just shy of the landing. A round fired
+        // past a broken edge must not be caught by a hidden piece of trim.
+        auto Faces=[&](int Side,int Wanted)
+        {
+            auto Probe=[&](double Y,double Z,bool Metal)
+            {
+                const int Found=Cast(V(2670.*Side,Y,Z),V(2550.*Side,Y,Z));
+                const int Target=Metal?Wanted:INDEX_NONE;
+                if(Found==Target)return true;
+                UE_LOG(LogTemp,Error,TEXT("Sunspire blade %d at %.1f %.1f expected %d got %d"),Side,Y,Z,Target,Found);
+                return false;
+            };
+            for(int Row=0;Row<5;++Row)
+            {
+                const double Z=3024.-Row*512.;
+                if(!Probe(0,Z,true))return false;
+                for(double D:{-1.,1.})
+                    if(!Probe(D*134.,Z-180.,true) || !Probe(D*251.,Z+172.,true) ||
+                       !Probe(D*279.,Z,false))return false;
+            }
+            for(double D:{-1.,1.})
+                if(!Probe(D*151.,3410.,true) || !Probe(D*285.,3460.,false) ||
+                   !Probe(D*245.,591.,false))return false;
+            return Probe(0,3552.,true) && Probe(0,526.,false) && Probe(0,3850.,false);
+        };
         auto InPlace=[&](bool Present)
         {
             const int Expected=Present?Blade:INDEX_NONE;
+            if(!Faces(S,Expected) || !Faces(-S,Far))return false;
             if(A.IsLive(Blade)!=Present || Sign(S)!=Expected || Sign(-S)!=Far)
             {
                 UE_LOG(LogTemp,Error,TEXT("Sunspire front %d, expected %d and %d, found %d and %d"),
@@ -1196,7 +1222,7 @@ static bool HotelBlades(UWorld& World,ANightIsland& Land,ANightState& State,cons
         Land.Restore();
         if(!InPlace(true))return false;
     }
-    UE_LOG(LogTemp,Display,TEXT("Sunspire signs. Two fronts, 16 gallery backs and six pier cuts passed"));
+    UE_LOG(LogTemp,Display,TEXT("Sunspire signs. Ten letter bays, both perimeters, 16 gallery backs and six pier cuts passed"));
     return true;
 }
 
