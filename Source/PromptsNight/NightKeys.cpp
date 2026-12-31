@@ -381,13 +381,15 @@ void ANightPilot::FieldControls(float Dt)
     R.Roll=0;
     AimOffset=FVector2D::ZeroVector;
     SetControlRotation(R);
-    if(ScopeSway.Active)
+    if(ScopeSway.Active && ScopeSway.Steady<1.f)
     {
         // AController ignores changes under .001 degrees. Keep only the
         // unapplied fraction so high frame rates don't erase breathing.
         const auto Left=(R-GetControlRotation()).GetNormalized();
         ScopeSway.Remainder=FVector2D(Left.Yaw,Left.Pitch);
     }
+    // A settled scope must never add residual sway to the next mouse input.
+    else ScopeSway.Remainder=FVector2D::ZeroVector;
     R.Pitch=0;
     F->FaceRotation(R,Dt);
     const float X=int(HeldKeys.Contains(EKeys::W))-int(HeldKeys.Contains(EKeys::S));
