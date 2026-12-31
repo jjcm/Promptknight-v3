@@ -76,6 +76,7 @@ namespace SkyhotelArt
 
 #include "NightSkyPrint.inl"
 #include "NightSkyLetters.inl"
+#include "NightSkyStairs.inl"
 #include "NightSkyPostcards.inl"
 #include "NightSkyRelief.inl"
 #include "NightSkyRooms.inl"
@@ -146,27 +147,131 @@ namespace SkyhotelArt
             K.Box(Turn,V(S*2365.,0,Mid-24.),V(171,356,4),Saffron);
             const int Return=K.Stairs(V(S*2190.,185.,Mid),Out+UE_DOUBLE_PI,480.,Rise,290.,Cream,JadeDark);
             K.RestOn(Return,Turn);
+            // Flat quads for inlay and openwork: corners are wound clockwise from
+            // the side the face is seen from, so the X mirror stays solid.
+            auto Face=[&](int Id,V A,V B,V C,V D,const Ink&Dye,const V&Facing)
+            {
+                if(((B-A)^(C-A)).Dot(Facing)<0.){const V T=B;B=D;D=T;}
+                K.Small(Id,[&](Reef::FReefMesh& Mesh)
+                {
+                    Mesh.Quad(K.At(A),K.At(B),K.At(C),K.At(D),Dye);
+                });
+            };
             // The open balusters belong to the steps, so they come down
             // with the flight. A single tilted box catches the player.
-            auto Rails=[&](int Id,V Foot,V End)
+            auto Rails=[&](int Id,V Foot,V End,const Ink&Enamel)
             {
                 const V Rail=End-Foot;
                 const FQuat Frame=Rail.Rotation().Quaternion();
+                const V Up=Frame.GetAxisZ();
+                const double Dir=Rail.X>0.?1.:-1.;
+                const FQuat Twist=FQuat(V::UpVector,UE_DOUBLE_PI*.25);
                 for(int Edge:{-1,1})
                 {
                     const V A=Foot+V(0,Edge*141,0),B=End+V(0,Edge*141,0);
                     K.Block(Id,(A+B)*.5+V(0,0,42),V(Rail.Size()*.5-13.,4.,37.),Frame);
                     K.Rod(Id,A+V(0,0,88),B+V(0,0,88),5.,Brass,6);
                     K.Rod(Id,A+V(0,0,30),B+V(0,0,30),3.,Jade,4);
-                    for(int I=0;I<=6;++I)
+                    for(int I=1;I<6;++I)
                     {
                         const V P=A+Rail*(I/6.);
-                        K.Rod(Id,P,P+V(0,0,90),I==0||I==6?6.:3.,JadeDark,5);
+                        K.Rod(Id,P,P+V(0,0,90),3.,JadeDark,5);
+                    }
+                    // The existing stringer is ten centimetres wide and
+                    // runs from +6 to -24 in the flight's tilted frame.
+                    const V Span=(A+B)*.5;
+                    const double Len=Rail.Size()*.5-7.;
+                    K.Box(Id,Span+Up*5.3,V(Len,5.8,1.45),Brass,Frame);
+                    K.Box(Id,Span-Up*8.,V(Len,5.3,6.),Enamel,Frame);
+                    K.Box(Id,Span-Up*23.,V(Len,5.7,1.6),Brass,Frame);
+                    // Carved brass newel wrapping each end baluster: diamond plinth,
+                    // twisted shaft, enamel collar and diamond cap.
+                    auto Newel=[&](V P)
+                    {
+                        K.Box(Id,P+V(0,0,5.),V(11.,11.,5.),Brass,Twist);
+                        K.Box(Id,P+V(0,0,50.),V(6.4,6.4,40.),Brass,Twist);
+                        K.Box(Id,P+V(0,0,58.),V(9.5,9.5,4.),Enamel);
+                        K.Box(Id,P+V(0,0,93.),V(9.2,9.2,5.),Brass,Twist);
+                    };
+                    Newel(A);
+                    Newel(B);
+                    // Wrought openwork in the railing plane between balusters:
+                    // brass diamonds with an enamel heart alternate with fans.
+                    const V Skin=V(0,Edge*.8,0);
+                    auto Bar=[&](V P,V Q,double W,const Ink&Dye)
+                    {
+                        const V Lg=Q-P,Wd=V(-Lg.Z,0.,Lg.X).GetSafeNormal()*(W*.5);
+                        Face(Id,P+Wd+Skin,Q+Wd+Skin,Q-Wd+Skin,P-Wd+Skin,Dye,V(0,Edge,0));
+                        Face(Id,P+Wd-Skin,Q+Wd-Skin,Q-Wd-Skin,P-Wd-Skin,Dye,V(0,-Edge,0));
+                    };
+                    auto Plate=[&](V P,V Q,V R,V T,const Ink&Dye)
+                    {
+                        Face(Id,P+Skin,Q+Skin,R+Skin,T+Skin,Dye,V(0,Edge,0));
+                        Face(Id,P-Skin,Q-Skin,R-Skin,T-Skin,Dye,V(0,-Edge,0));
+                    };
+                    for(int Bay=0;Bay<6;++Bay)
+                    {
+                        const V P0=A+Rail*(Bay/6.),P1=A+Rail*((Bay+1)/6.),M=(P0+P1)*.5;
+                        if(Bay%2==0)
+                        {
+                            const V Top=M+V(0,0,80.),Right=M+V(Dir*26.,0,58.),Bottom=M+V(0,0,36.),Left=M+V(-Dir*26.,0,58.);
+                            // Thread the enamel lozenge onto a pin through both rails.
+                            Bar(M+V(0.,0.,30.),M+V(0.,0.,46.),2.7,Brass);
+                            Bar(M+V(0.,0.,70.),M+V(0.,0.,88.),2.7,Brass);
+                            Bar(Top,Right,2.4,Brass);
+                            Bar(Right,Bottom,2.4,Brass);
+                            Bar(Bottom,Left,2.4,Brass);
+                            Bar(Left,Top,2.4,Brass);
+                            Plate(M+V(0,0,70.),M+V(Dir*11.,0,58.),M+V(0,0,46.),M+V(-Dir*11.,0,58.),Enamel);
+                        }
+                        else
+                        {
+                            const V Hub=M+V(0,0,32.);
+                            V Prev=Hub;
+                            for(int J=0;J<4;++J)
+                            {
+                                const double Fx=(J<2?-1.:1.)*(J==0||J==3?.6:.28),Fz=J==0||J==3?.8:.96;
+                                const V Tip=Hub+V(Dir*Fx,0.,Fz)*46.;
+                                Bar(Hub,Tip,2.2,Brass);
+                                if(J)Bar(Prev,Tip,2.4,Brass);
+                                Prev=Tip;
+                            }
+                        }
                     }
                 }
+                StairRunner(K,Id,Foot,End,Enamel);
             };
-            Rails(Lift,V(S*1710.,-185.,Base),V(S*2190.,-185.,Mid));
-            Rails(Return,V(S*2190.,185.,Mid),V(S*1710.,185.,Base+Step));
+            Rails(Lift,V(S*1710.,-185.,Base),V(S*2190.,-185.,Mid),Livery(Level));
+            Rails(Return,V(S*2190.,185.,Mid),V(S*1710.,185.,Base+Step),Livery(Level+1));
+            // A compass sun set into the stone at the turn, with a
+            // sunburst on the underside panel seen from the floor below.
+            const double Q=.70710678118654752;
+            const double Cx[8]={1.,Q,0.,-Q,-1.,-Q,0.,Q},Cy[8]={0.,Q,1.,Q,0.,-Q,-1.,-Q};
+            const Ink Here=Livery(Level),Next=Livery(Level+1);
+            const V UpFace=V(0.,0.,1.),DownFace=V(0.,0.,-1.);
+            auto Ring=[&](double X,double R1,double R2,double Z,const Ink&Dye,int Parity,const V&Facing)
+            {
+                for(int k=0;k<8;++k)
+                {
+                    if(k%2!=Parity)continue;
+                    const int n=(k+1)%8;
+                    Face(Turn,V(S*(X+R1*Cx[k]),R1*Cy[k],Z),V(S*(X+R1*Cx[n]),R1*Cy[n],Z),
+                        V(S*(X+R2*Cx[n]),R2*Cy[n],Z),V(S*(X+R2*Cx[k]),R2*Cy[k],Z),Dye,Facing);
+                }
+            };
+            auto Ray=[&](double X,int k,double R1,double R2,double W1,double W2,double Z,const Ink&Dye,const V&Facing)
+            {
+                const V d=V(S*Cx[k],Cy[k],0.),p=V(-S*Cy[k],Cx[k],0.),c=V(S*X,0.,Z);
+                Face(Turn,c+d*R1+p*W1,c+d*R1-p*W1,c+d*R2-p*W2,c+d*R2+p*W2,Dye,Facing);
+            };
+            Face(Turn,V(S*2411.,0.,Mid+.4),V(S*2425.,14.,Mid+.4),V(S*2439.,0.,Mid+.4),V(S*2425.,-14.,Mid+.4),Brass,UpFace);
+            Ring(2425.,14.,24.,Mid+.4,Here,0,UpFace);
+            Ring(2425.,14.,24.,Mid+.4,Next,1,UpFace);
+            for(int k=0;k<8;++k)
+                Ray(2425.,k,27.,k%2?62.:80.,k%2?4.:5.,1.,Mid+.4,k%2?Next:Brass,UpFace);
+            Face(Turn,V(S*2351.,0.,Mid-28.4),V(S*2365.,14.,Mid-28.4),V(S*2379.,0.,Mid-28.4),V(S*2365.,-14.,Mid-28.4),Brass,DownFace);
+            for(int k=0;k<8;++k)
+                Ray(2365.,k,18.,k%2?46.:66.,k%2?3.5:5.,1.,Mid-28.4,JadeDark,DownFace);
             // Walk on the inside of the turns, keeping over two capsule
             // radii between a turning point and the end of each railing.
             for(const V& P:TArray<V>{{1605.,-151.,Base},{1710.,-151.,Base},{2190.,-151.,Mid},
@@ -182,6 +287,10 @@ namespace SkyhotelArt
         {
             const double S=Side,H=Level*Step;
             const int Frame=K.Panel(ENightPart::Masonry);
+            const double Mid=H+190.;
+            const Ink Here=Livery(Level);
+            const FQuat DiamondX=FQuat(V::ForwardVector,UE_DOUBLE_PI*.25),DiamondY=FQuat(V::RightVector,UE_DOUBLE_PI*.25),
+                DiamondZ=FQuat(V::UpVector,UE_DOUBLE_PI*.25);
             if(Level)K.RestOn(Frame,LandingSupport);
             for(int E:{-1,1})
             {
@@ -194,6 +303,27 @@ namespace SkyhotelArt
                 K.Box(Frame,V(S*2516,E*350,H+365),V(40,40,15),Cream);
                 K.Solid(Frame,V(S*2340,E*355,H+226),V(150,8,46),JadeDark);
                 K.Box(Frame,V(S*2340,E*355,H+276),V(151,11,5),Brass);
+                // Landing-level treatment: livery enamel on the stair-facing and
+                // landing-facing faces, JadeDark outside, brass diamonds, stepped
+                // brass shoulders and skirting where the pier meets the landing.
+                K.Box(Frame,V(S*2483.,E*350.,Mid+5.),V(2.,19.,150.),Here);
+                K.Box(Frame,V(S*2481.,E*350.,Mid+150.),V(2.,12.,12.),Brass,DiamondX);
+                K.Box(Frame,V(S*2504.,E*318.5,Mid+5.),V(15.,1.5,150.),Here);
+                K.Box(Frame,V(S*2504.,E*316.5,Mid+150.),V(12.,2.,12.),Brass,DiamondY);
+                K.Box(Frame,V(S*2516.,E*382.,Mid+5.),V(19.,2.,150.),JadeDark);
+                K.Box(Frame,V(S*2483.,E*350.,Mid+86.),V(8.,30.,5.),Brass);
+                K.Box(Frame,V(S*2483.,E*350.,Mid+94.),V(4.,30.,2.),Brass);
+                K.Box(Frame,V(S*2504.,E*319.,Mid+86.),V(18.,5.,5.),Brass);
+                K.Box(Frame,V(S*2483.,E*350.,Mid+4.),V(8.,30.,4.),Brass);
+                // Bracket lantern on the landing-facing face, sconce outside.
+                K.Box(Frame,V(S*2516.,E*318.5,Mid+149.),V(6.,1.5,12.),Brass);
+                K.Box(Frame,V(S*2516.,E*304.,Mid+155.),V(2.,14.,2.),Brass);
+                K.Box(Frame,V(S*2516.,E*288.,Mid+150.5),V(10.,10.,2.5),Brass);
+                K.Rod(Frame,V(S*2516.,E*288.,Mid+127.),V(S*2516.,E*288.,Mid+148.),7.5,GlassLit,6);
+                K.Box(Frame,V(S*2516.,E*288.,Mid+125.),V(11.,11.,2.),Brass,DiamondZ);
+                K.Rod(Frame,V(S*2516.,E*288.,Mid+116.),V(S*2516.,E*288.,Mid+123.),2.5,Brass,4);
+                K.Box(Frame,V(S*2516.,E*383.,Mid+150.),V(8.,2.,14.),Brass);
+                K.Box(Frame,V(S*2516.,E*387.,Mid+150.),V(5.,2.,9.),GlassLit);
             }
             K.Solid(Frame,V(S*2533,0,H+224),V(9,322,54),Jade);
             K.Box(Frame,V(S*2533,0,H+281),V(16,322,5),Brass);

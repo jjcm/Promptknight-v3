@@ -12,7 +12,7 @@ Follow the illuminated SUNSPIRE sign uphill. The spur on the east side climbs 25
 
 From the taxi shelter follow the woven stars under the SUNSPIRE marquee. Turn at the large compass on the carpet for the stairs. Both [front desks](../Source/PromptsNight/NightSkyWelcome.inl) have a short passage between the marble worktop and the key cabinet. Enter through the gap beside the brass bell cart. Look for the EXIT lettering on the back of the marquee to find your way out again.
 
-Follow the brass floor numbers on the way up. Each arrow sits on a square that matches the carpet on the next floor. Look for LOBBY at the bottom and ROOF at the top.
+Follow the brass floor numbers on the way up. Each arrow sits on a square that matches the [runner](../Source/PromptsNight/NightSkyStairs.inl) on that flight. The compass rose on the landing picks up both carpet colours. Look through the brass fans in the railing to see the frosted glass lights under the stairs. Look for LOBBY at the bottom and ROOF at the top.
 
 ### The postcard stairs
 
