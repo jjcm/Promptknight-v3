@@ -6,6 +6,115 @@
 
 namespace Ink
 {
+// Side profiles of SupplyArt::Cartridges. Keep bands and silhouette
+// distinct even where the metal highlights merge at hotbar scale.
+void FUI::AmmoGlyph(int Family,double X,double Y,double Size)
+{
+    const double Unit=Size/36.;
+    const C Brass=Hue(0xefaa43),Bright=Hue(0xffdf81),Copper=Hue(0xef7845),Nickel=Hue(0xd6ebff);
+    auto Block=[&](double U,double V,double Width,double Height,C Tone)
+    {
+        Rect(X+U*Unit,Y+V*Unit,Width*Unit,Height*Unit,Tone);
+    };
+    auto Tip=[&](double U,double V,double Width,double Height,C Tone)
+    {
+        Tri({X+U*Unit,Y+V*Unit},{X+(U-Width*.5)*Unit,Y+(V+Height)*Unit},
+            {X+(U+Width*.5)*Unit,Y+(V+Height)*Unit},Tone,Tone,Tone);
+    };
+    switch(Family)
+    {
+    case NightRules::Pistol:
+        for(int J=0;J<4;++J)
+        {
+            const double U=(J%2)*13-15+(J<2?5:0),V=J<2?-15:-8;
+            Box(X+U*Unit,Y+V*Unit,10*Unit,16*Unit,Copper,5*Unit);
+            Block(U,V+7,10,14,Brass);
+            Block(U,V+7,3,14,Bright);
+            Block(U,V+20,10,2,Bright);
+        }
+        Block(-16,3,26,6,Hue(0x627dff));
+        break;
+    case NightRules::SMG:
+        Block(-17,0,34,14,Hue(0x1dcfca));
+        for(int J=0;J<4;++J)
+        {
+            const double U=J*8-15,V=J%2?-11:-14;
+            Block(U,V+5,6,-V-4,Nickel);
+            Tip(U+3,V-2,6,7,Bright);
+            Block(U+1,4,4,7,Night);
+        }
+        break;
+    case NightRules::Rifle:case NightRules::Sniper:
+    {
+        const bool Long=Family==NightRules::Sniper;
+        for(int J=0;J<(Long?2:3);++J)
+        {
+            const double U=Long?J*13-6.5:J*10-10,V=Long?-18:J==1?-17:-13;
+            Tip(U,V,7,11,Copper);
+            if(Long)
+            {
+                Tip(U,V,6,8,Nickel);
+                Tip(U,V+1,4,6,Hue(0x202941));
+            }
+            Block(U-3,V+10,6,4,Bright);
+            Block(U-4,V+14,8,16,Brass);
+            Block(U-4,V+14,2,16,Bright);
+            Block(U-4,V+30,8,2,Long?Nickel:Bright);
+        }
+        Block(Long?-12:-16,3,Long?24:32,6,Long?Lilac:Hue(0x88bf3e));
+        break;
+    }
+    case NightRules::Shotgun:
+        for(int J=0;J<3;++J)
+        {
+            const double U=J*11-16,V=J==1?-15:-12;
+            Block(U,V,10,21,Hue(0xef2843));
+            Block(U,V+3,10,3,Paper);
+            Block(U,V+21,10,7,Brass);
+            Block(U,V+26,10,2,Bright);
+        }
+        break;
+    }
+}
+
+// Read-only design preview. Do not imply that held duplicate upgrades
+// generate currency or grant a passive effect in a real match.
+#if !UE_BUILD_SHIPPING
+static void SpecialSlots(FUI& UI,const ANightFighter& Who,double X,double Y)
+{
+    struct FPin { int Kind,Variant,Tokens; };
+    const FPin Pins[]={{NightRules::SMG,2,1},{NightRules::Rifle,0,2}};
+    int Stored=0;
+    for(const auto& PinItem:Pins)if(Who.FindWeapon(PinItem.Kind,PinItem.Variant))Stored+=PinItem.Tokens;
+    UI.Cut(X,Y,616,65,Tint(Night,.96),9,9);
+    UI.Text(TEXT("TOKENS"),X+17,Y+19,17,Sun,Bold);
+    UI.Text(FString::Printf(TEXT("%d / 5"),Stored),X+17,Y+44,22,Paper,Tall);
+    for(int J=0;J<2;++J)
+    {
+        const auto& PinItem=Pins[J];
+        const double U=X+112+J*150;
+        UI.Rect(U-11,Y+12,1,41,Tint(Soft,.32));
+        const auto* Item=Who.FindWeapon(PinItem.Kind,PinItem.Variant);
+        if(!Item)
+        {
+            UI.Text(TEXT("Unpinned"),U,Y+32,17,Soft);
+            continue;
+        }
+        UI.Text(NightRules::Gun(Item->Type,Item->Variant).Name,U,Y+19,18,Paper,Bold,Left,128);
+        for(int K=0;K<=Item->Tier && K<NightRules::MaxTier;++K)
+        {
+            const double D=U+8+K*21;
+            UI.Quad({D-8,Y+44},{D,Y+36},{D+8,Y+44},{D,Y+52},K<PinItem.Tokens?Sun:Tint(Soft,.32));
+        }
+    }
+    UI.Rect(X+403,Y+12,1,41,Tint(Soft,.32));
+    UI.Box(X+421,Y+12,42,42,Tint(Lilac,.16),21);
+    UI.Sign(Star,X+442,Y+33,28,Lilac);
+    UI.Text(TEXT("MEDALLION"),X+477,Y+20,16,Lilac,Bold);
+    UI.Text(TEXT("Empty"),X+477,Y+44,17,Soft);
+}
+#endif
+
 void FUI::Inventory(const ANightFighter& Who)
 {
     constexpr double Y=104.,Pitch=98.,Panel=58.,X=926.,W=616.,Edge=X+W;
@@ -60,10 +169,12 @@ void FUI::Inventory(const ANightFighter& Who)
             const auto& GunInfo=NightRules::Gun(Slot->Type,Slot->Variant);
             const C Accent=Hue(NightRules::TierColor(Slot->Tier));
             Pic(NightRules::WeaponIcon(Slot->Type,Slot->Tier,Slot->Variant),X+41,V+20,110,48);
-            Text(FString(GunInfo.Name).ToUpper(),X+164,V+30,26,Accent,Tall,Left,212);
+            Text(FString(GunInfo.Name).ToUpper(),X+164,V+30,26,Accent,Tall,Left,Target?156:Actions?178:212);
             Text(GunInfo.Role,X+164,V+60,18,Paper,Normal,Left,212);
+            const double CountX=Edge-(Target?176:Actions?155:19);
+            AmmoGlyph(Slot->Type,CountX-98,V+38,27);
             Text(FString::Printf(TEXT("%d / %d"),Slot->Loaded,Who.Gear[Slot->Type].Spare),
-                Edge-(Target?176:Actions?155:19),V+38,20,Paper,Bold,Right,82);
+                CountX,V+38,20,Paper,Bold,Right,78);
             if(Actions)Action(NightKeys::BagGun,Who.ModelAt(I),TEXT("Drop gun"),Edge-135,V+26,116,Sun);
             if(I==Current)Rect(X+11,V+81,W-22,4,Sea);
         }
@@ -113,7 +224,14 @@ void FUI::Inventory(const ANightFighter& Who)
             TEXT("SHIELD"):TEXT("HEALTH"),U+69,M.Y-43,25,Sea,Tall,Center);
     }
 
-    Cut(X,596,W,213,Tint(Night,.96),10,11);
+    bool Special=false;
+#if !UE_BUILD_SHIPPING
+    static const bool Study=FParse::Param(FCommandLine::Get(),TEXT("NightSpecialPreview")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("NightInventoryVisit"));
+    Special=Study;
+    if(Special)SpecialSlots(*this,Who,X,744);
+#endif
+    Cut(X,596,W,Special?140:213,Tint(Night,.96),10,11);
     if(const auto* Selected=Who.AtKey(Preview))
     {
         const auto Stats=NightRules::RankedGun(Selected->Type,Selected->Tier,Selected->Variant);
@@ -122,7 +240,7 @@ void FUI::Inventory(const ANightFighter& Who)
         const auto Advice=Wrap(Stats.Tip,18,Normal,W-48,2);
         for(int J=0;J<Advice.Num();++J)Text(Advice[J],X+24,671+22*J,18,Paper);
         Text(FString::Printf(TEXT("%.1f damage    /    Full to %.0f m    /    %.2f s reload"),
-            Stats.Damage*Stats.Pellets,Stats.Falloff*.01f,Stats.Reload),X+24,724,19,Sea,Bold,Left,W-48);
+            Stats.Damage*Stats.Pellets,Stats.Falloff*.01f,Stats.Reload),X+24,Special?716:724,19,Sea,Bold,Left,W-48);
     }
     else if(Preview==Hammer)
     {
@@ -153,10 +271,11 @@ void FUI::Inventory(const ANightFighter& Who)
             Text(FString::Printf(TEXT("%d   %s"),J+1,FNightFruit::FromToken(Who.FruitToken(Family,J)).Name()),
                 X+24+J*285,718,18,Soft,Bold,Left,275);
     }
-    if(!Dragging)Tap(TEXT("details"),X+22,752,206,39);
-    Box(X+22,752,206,39,Tint(Sea,.16),6);
-    Text(P.BagDetails?TEXT("I   Hide details"):TEXT("I   Details"),X+125,771,19,Sea,Bold,Center);
-    Text(TEXT("↑ ↓   Browse     ← →   Move     Enter   Use"),Edge-23,772,16,Paper,Bold,Right,344);
+    const double ButtonX=X+(Special?210:22),ButtonY=Special?40:752;
+    if(!Dragging)Tap(TEXT("details"),ButtonX,ButtonY,206,39);
+    Box(ButtonX,ButtonY,206,39,Tint(Sea,.16),6);
+    Text(P.BagDetails?TEXT("I   Hide details"):TEXT("I   Details"),ButtonX+103,ButtonY+19,19,Sea,Bold,Center);
+    if(!Special)Text(TEXT("↑ ↓   Browse     ← →   Move     Enter   Use"),Edge-23,772,16,Paper,Bold,Right,344);
     Cut(X,818,W,70,Tint(Night,.94),8,9);
     for(int K=0;K<Who.Gear.Num();++K)
     {
@@ -170,7 +289,11 @@ void FUI::Inventory(const ANightFighter& Who)
             Action(NightKeys::BagAmmo,K+Pool.Variant*Hammer,FString::Printf(TEXT("Drop %d"),Amount),
                 Mid-54,850,108,Sea);
         }
-        else Text(FString::FromInt(Pool.Spare),Mid,864,21,Paper,Bold,Center);
+        else
+        {
+            AmmoGlyph(K,Mid-23,864,34);
+            Text(FString::FromInt(Pool.Spare),Mid+17,864,21,Paper,Bold,Center,45);
+        }
     }
     Text(TEXT("F   Tidebreaker"),Panel,806,21,Current==Hammer?Sea:Paper,Bold,Left,0,2);
     Text(Who.HealAt>=0?TEXT("Drinking Nectar…"):Quick<0?TEXT("G   Quick use"):

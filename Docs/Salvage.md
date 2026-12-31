@@ -2,6 +2,12 @@
 
 **Decision for a prototype.** Let each player mark two carried models and store five tokens total. Keep better finds and prize chests valuable. Test this without changing weapon damage, drop weights or ammo. This is an offline proposal. The inventory branch still uses held duplicate upgrades.
 
+## Special slots preview
+
+Add `-NightSpecialPreview` to the [inventory exercise](Combat.md#inspect-your-weapons) in a development build. The strip above ammo shows two exact-model pins, total storage out of five and one illustrative medallion socket. Filled diamonds are banked tokens. The whole row of diamonds is the cost of the next rank. The sample follows Reefcat and Sunstreak as they move, and shows an unpinned space when either is absent. Use a fresh output tag.
+
+The preview is read-only. It creates no token balance, passive bonus or extra cargo capacity. Leave the strip out of normal matches until real special items exist. The medallion count remains a design choice.
+
 ## Why change it?
 
 The current merge grants one rank above the better copy, capped at Legendary. A Common duplicate can turn a newly found Epic into a Legendary immediately. Even two Uncommons jump to Rare. The model below reproduces strong late-game convergence among players who recover weapons from fights. It does not establish that every player gets gold or that the game clears loot faster than another game.

@@ -238,7 +238,8 @@ void FUI::GunRack(ANightFighter* Who)
     Text(FString(Class.Name).ToUpper(),X+249,Y-47,28,Paper,Tall,Right,192,2);
     Text(FString::FromInt(Held.Loaded),X+328,Y-55,58,Held.Loaded?Paper:Red,Tall,Right,68,3);
     Line({X+340,Y-32},{X+351,Y-72},2.7,Paper);
-    Text(FString::FromInt(Held.Spare),X+365,Y-45,27,Paper,Bold,Left,76,2);
+    AmmoGlyph(Current,X+379,Y-50,34);
+    Text(FString::FromInt(Held.Spare),X+403,Y-47,27,Paper,Bold,Left,62,2);
 }
 void FUI::Reticle(ANightFighter* Who)
 {

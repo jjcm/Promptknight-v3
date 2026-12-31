@@ -1978,7 +1978,8 @@ void ANightPilot::Exercise(float Dt)
                     Key(K,IE_Repeat);
                     Key(K,IE_Released);
                 };
-                if(!InventoryOpen())return Fail(TEXT("closed during keyboard inspection"));
+                if(Frame<=165 && !InventoryOpen())return Fail(TEXT("closed during keyboard inspection"));
+                if(Frame>165 && (!Playing() || InventoryOpen()))return Fail(TEXT("field capture state"));
                 if(Frame==1)
                 {
                     F->Gear[NightRules::SMG].Equipped=false;
@@ -2057,6 +2058,12 @@ void ANightPilot::Exercise(float Dt)
                     Press(EKeys::Two);
                     if(F->Shield!=100 || F->FruitBag.Num()!=1 || F->QuickToken()!=INDEX_NONE)
                         return Fail(TEXT("field numbered supply"));
+                }
+                if(Frame==177)Press(EKeys::Five);
+                if(Frame==197)Capture(TEXT("FieldAmmo"));
+                if(Frame==200)
+                {
+                    if(F->Mallet || F->Gun!=NightRules::Sniper)return Fail(TEXT("field ammo display"));
                     UE_LOG(LogTemp,Display,TEXT("Keyboard bag passed. Browse, swap, equip, positional quick use, field fruit and release."));
                     FPlatformMisc::RequestExit(false);
                 }

@@ -10,6 +10,18 @@ Within 1.15 m, walkover pickup stops at two refills for a carried class and a qu
 
 Each model has a distinct close report. The mix blends into an outdoor tail from 45 to 110 m. High frequencies roll off with distance. The HUD merges repeated fire within 18 degrees and listens out to 600 m.
 
+### Recognize ammo
+
+The same glyph appears beside a gun’s loaded and spare rounds, in the inventory’s reserve strip and beside the field reserve. Match it to the pickup shape.
+
+| Class | Pickup silhouette |
+|---|---|
+| Pistol | Short brass rounds in a blue square loader |
+| SMG | Wide teal magazine with silver cases |
+| Rifle | Three pointed rounds with a green band |
+| Shotgun | Three red shells with bright bases |
+| Sniper | Two tall rounds in a purple clip |
+
 ### Inspect your weapons
 
 Hold **Tab** in a match or in practice. The inventory opens with all five ammo pools. Hover an item or browse with **Up / Down** to see its summary. Press **I** or click a row to show or hide the comparison panel on the left. **Enter** draws the highlighted gun. The numbers beside each gun show loaded rounds and spare ammo. **F** is your hammer slot. Drop the whole weapon from its row or share up to one magazine of spare rounds from the ammo panel. Weapons and supply stacks share five reorderable rows above the ammo strip. [Pack, use or share supplies](Play.md#field-supplies) without changing weapons. Release **Tab** or press **Esc** to return. The match keeps running, so find cover first. **M** opens the map.
