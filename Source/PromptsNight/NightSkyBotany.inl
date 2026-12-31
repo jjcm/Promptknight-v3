@@ -186,3 +186,109 @@ static void CoverLeaves(Kit& K,int Bed,V Root,double Seed)
         }
     });
 }
+
+// The forecourt standards are grafted camellias. White petals mark the
+// taxi entrance. Pink marks the sculpture side. The scalloped profiles
+// and the trunk remain visible after the individual leaves disappear.
+static void Camellia(Kit& K,int Bed,V Root,double Seed,bool White)
+{
+    const Ink Pine(0x10483a,.74f),Moss(0x338149,.61f),NewLeaf(0x94c547,.50f),
+              Bud(White?0xffb86e:0xcd2944,.59f,0.f,.13f),
+              Lip(White?0xfff7cc:0xff9b99,.47f,0.f,.28f),Gold(0xffc441,.46f,0.f,.22f);
+    K.Rod(Bed,Root+V(0,0,78.),Root+V(0,0,167.),6.,Teak,8);
+    const V Centre=K.At(Root);
+    auto Base=[&](bool High){return Centre+(High?V(1.8*cos(Seed),2.*sin(Seed),232.):V(0,0,178.));};
+    auto Point=[&](bool High,double A,double Z)
+    {
+        const V Radial(cos(A),sin(A),0.);
+        const double C=sqrt(FMath::Max(0.,1.-Z*Z));
+        const double Crest=.072*cos(A*7.+Seed+Z*1.3)+.042*sin(A*5.-Seed-Z*5.);
+        const double Scale=C*(1.+Crest*C)*(1.-Z*.068);
+        return Base(High)+Radial*(Scale*(High?28.:42.))+V(0,0,(High?27.:33.)*(Z+.038*C*sin(6.*A+Z+Seed)));
+    };
+    auto& Shell=K.Art(Bed);
+    for(int Layer=0;Layer<2;++Layer)
+    {
+        const bool High=Layer!=0;
+        const int Around=High?14:18,Stacks=8;
+        const int Start=Shell.P.Num();
+        for(int Row=0;Row<=Stacks;++Row)
+        {
+            const double Z=sin((double(Row)/Stacks-.5)*UE_DOUBLE_PI);
+            for(int J=0;J<Around;++J)
+            {
+                const double A=J*(2.*UE_DOUBLE_PI/Around);
+                const V P=Point(High,A,Z);
+                const V N=((P-Base(High))*V(1.,1.,High?1.03:1.49)).GetSafeNormal();
+                const double Value=.18*(High?1.:0.)+.09*cos(3.*A+Seed)*sqrt(FMath::Max(0.,1.-Z*Z));
+                Ink Dye=Moss;
+                Dye.Color=FMath::Lerp(Pine.Color,Moss.Color,float(FMath::Clamp(.67+.78*Z+Value,0.,1.)));
+                Dye.Color=FMath::Lerp(Dye.Color,NewLeaf.Color,float(FMath::Clamp(.52*Z+.8*Value,0.,1.)));
+                Shell.Vertex(P,N,Dye);
+                if(!Row)continue;
+                const int L=Start+(Row-1)*Around+J,R=Start+(Row-1)*Around+(J+1)%Around;
+                if(Row>1)Shell.Tri(L,R+Around,R);
+                if(Row<Stacks)Shell.Tri(L,L+Around,R+Around);
+            }
+        }
+    }
+
+    // Place the sprays on the actual scalloped surface so a blossom
+    // follows the cut of its own crown even on the far side of the tree.
+    K.Small(Bed,[&](Reef::FReefMesh& M)
+    {
+        for(int I=0;I<65;++I)
+        {
+            const bool High=I>=42;
+            const double Z=High?-.75+1.66*(I-42)/22.:-.83+1.68*I/41.;
+            const double A=Seed+2.3999632*I;
+            const V P=Point(High,A,Z);
+            const V N=(P-Base(High)).GetSafeNormal();
+            const V Right=V(-sin(A),cos(A),0.),Up=N^Right;
+            const V Axis=(Up*cos(A*4.)+Right*sin(A*4.)),Across=N^Axis;
+            const double W=High?3.75:4.5;
+            const double Sign=I%2?-1.:1.;
+            const V Stalk=P-N*3.,Vein=P+N*3.6+Axis*W;
+            const V End=P+N*3.5+Axis*(2.83*W)+Across*(Sign*1.4);
+            for(int D:{-1,1})
+            {
+                const V Edge=Vein+Across*(D*W)-N*1.4;
+                const V Shoulder=Edge+Axis*(.95*W)+N*.63-Across*(D*W*.23);
+                const V Normal=(N+.35*D*Across).GetSafeNormal();
+                const int T=M.P.Num();
+                M.Vertex(Stalk,Normal,Pine);
+                M.Vertex(Vein,Normal,I%3?Moss:NewLeaf);
+                M.Vertex(Edge,Normal,Moss);
+                M.Vertex(End,Normal,NewLeaf);
+                M.Vertex(Shoulder,Normal,I%2?Moss:NewLeaf);
+                if(D>0){M.Tri(T,T+2,T+1);M.Tri(T+1,T+2,T+4);M.Tri(T+1,T+4,T+3);}
+                else {M.Tri(T,T+1,T+2);M.Tri(T+1,T+4,T+2);M.Tri(T+1,T+3,T+4);}
+            }
+            if(I%3!=1 || Z<-.59 || (!High && Z>.68))continue;
+            const V CentreBud=P+N*3.3-Axis*1.8;
+            const double Size=(High?5.5:6.9)+.68*cos(I*1.2);
+            for(int J=0;J<5;++J)
+            {
+                const double Angle=A+J*(2.*UE_DOUBLE_PI/5.);
+                const V Along=Right*cos(Angle)+Up*sin(Angle),Side=N^Along;
+                const V Mid=CentreBud+(Along*.6+N*.19)*Size;
+                const V L=Mid-Side*(Size*.38),R=Mid+Side*(Size*.38);
+                const int T=M.P.Num();
+                M.Vertex(CentreBud,N,Bud);
+                M.Vertex(L,N,Lip);
+                M.Vertex(Mid+(Along*.36-Side*.23+N*.16)*Size,N,Lip);
+                M.Vertex(Mid+(Along*.36+Side*.23+N*.16)*Size,N,Lip);
+                M.Vertex(R,N,Lip);
+                M.Tri(T,T+2,T+1);M.Tri(T,T+3,T+2);M.Tri(T,T+4,T+3);
+                M.Vertex(CentreBud+N*2.2,N,Gold);
+                M.Vertex(CentreBud+(Along-.74*Side)*1.7+N*.45,N,Gold);
+                M.Vertex(CentreBud+(Along+.74*Side)*1.7+N*.45,N,Gold);
+                M.Tri(T+5,T+7,T+6);
+                M.Vertex(P-N*4.,Along,Pine);
+                M.Vertex(L,Along,Bud);
+                M.Vertex(R,Along,Bud);
+                M.Tri(T+8,T+10,T+9);
+            }
+        }
+    });
+}

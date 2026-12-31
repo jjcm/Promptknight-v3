@@ -2020,18 +2020,34 @@ bool NightChecks::Construction(UWorld* World)
                 TSet<int> Lamps;
                 for(double X:{3110.,3250.})for(double Y:{535.,1025.})Lamps.Add(Above(X,Y,274,95));
                 if(Lamps.Num()!=4 || Lamps.Contains(INDEX_NONE))return false;
+                TSet<int> Planters;
+                for(double Y:{160.,1470.})
+                {
+                    const int Pair=Above(2945,Y,130,24);
+                    if(!A.IsLive(Pair) || Pair!=Above(3210,Y,130,24))return false;
+                    Planters.Add(Pair);
+                }
+                for(double Y:{255.,1315.})Planters.Add(Above(3235,Y,130,24));
+                if(Planters.Num()!=4 || Planters.Contains(INDEX_NONE))return false;
+                for(int Plant:Planters)if(!A.IsLive(Plant) || A.Panels[Plant].Type!=ENightPart::Prop)return false;
                 const int First=Above(3110,535,274,95);
                 const int Feature=Side>0?Above(2980,303,370,274):Above(2960,300,254,127);
                 if(!A.IsLive(Feature) || !Land->Strike(First,A.Panels[First].Strength,Place(3110,535,140),V::UpVector) ||
                     Above(3110,535,274,95)!=INDEX_NONE || !A.IsLive(Slab) || !A.IsLive(Feature))return false;
                 for(int Lamp:Lamps)if(A.IsLive(Lamp)!=(Lamp!=First))return false;
+                const int Pair=Above(3210,1470,130,24);
+                if(!A.IsLive(Pair) || !Land->Strike(Pair,A.Panels[Pair].Strength,Place(3210,1470,55),V::UpVector) ||
+                   Above(2945,1470,130,24)!=INDEX_NONE || Above(3210,1470,130,24)!=INDEX_NONE)return false;
+                for(int Plant:Planters)if(A.IsLive(Plant)!=(Plant!=Pair))return false;
                 if(!Land->Strike(Slab,A.Panels[Slab].Strength,Place(3010,780,0),V::UpVector) ||
                     A.IsLive(Feature) || Above(3010,780,86,-5)!=INDEX_NONE)return false;
                 for(int Lamp:Lamps)if(A.IsLive(Lamp))return false;
+                for(int Plant:Planters)if(A.IsLive(Plant))return false;
                 State->Damage.Clear();
                 Land->Restore();
                 for(int Lamp:Lamps)if(!A.IsLive(Lamp))return false;
-                if(Above(3010,780,86,-5)!=Slab || !A.IsLive(Feature))return false;
+                for(int Plant:Planters)if(!A.IsLive(Plant))return false;
+                if(Above(3010,780,86,-5)!=Slab || !A.IsLive(Feature) || Above(3210,1470,130,24)!=Pair)return false;
             }
             // Shoot the nameboard, then shoot just one pier each time.
             // The other side must stay standing and keep its collision.
@@ -2057,7 +2073,7 @@ bool NightChecks::Construction(UWorld* World)
                 if(GatePanel(0,526)!=Beam || GatePanel(-523,282)!=L || GatePanel(523,282)!=R)return false;
             }
             UE_LOG(LogTemp,Display,TEXT("Sunspire gate. Three support and reset cases passed"));
-            UE_LOG(LogTemp,Display,TEXT("Sunspire entrances. Two clear approaches, eight independent lamps, both aprons restored"));
+            UE_LOG(LogTemp,Display,TEXT("Sunspire entrances. Two clear approaches, eight independent lamps, eight planters and both aprons restored"));
             UE_LOG(LogTemp,Display,TEXT("Sunspire teardown. %d suites, %d balconies, %d checks, %d issues"),
                    Suites,Terraces,Checks,Failures);
             return Failures==0;

@@ -1897,35 +1897,60 @@ namespace SkyhotelArt
                 R(Lmp,V(u,y,360.),V(u,y,382.),4.,Brass,6);
             }
 
-            // --- manicured greenery: raised coral beds too tall to step, brass lips, boxwood in two tiers and
-            // cone topiary; a long bed along the back of each wing and a square bed at each outer corner
+            // Camellias on the two sides of the forecourt. The whole
+            // planting breaks with its own enamel box.
             auto Bed=[&](double u,double y,double hx,double hy)
             {
                 const int Plt=Mk(ENightPart::Prop);
                 D(Plt,u,y,23.,hx,hy,23.,Coral);
                 B(Plt,u,y,47.,hx+3.,hy+3.,3.,Brass);
                 B(Plt,u,y,49.,hx-8.,hy-8.,2.,Soil);
-                D(Plt,u,y,69.,hx-12.,hy-12.,19.,Leaf);
-                B(Plt,u,y,96.,hx-26.,hy-26.,8.,Jade);
+
+                // Copper skirting with enamel coffers facing the drive.
+                B(Plt,u,y,5.,hx+1.,hy+1.,3.,JadeDark);
+                B(Plt,u,y,9.,hx+1.4,hy+1.4,1.4,Brass);
+                B(Plt,u,y,40.,hx+1.4,hy+1.4,1.4,Brass);
+                const int Slots=hx>100.?5:1;
+                for(int J=0;J<Slots;++J)for(int Flank:{-1,1})
+                {
+                    const double Half=hx/Slots;
+                    const double PanelX=u-hx+Half+J*2.*Half;
+                    B(Plt,PanelX,y+Flank*hy,25.,Half-3.,1.3,11.6,Brass);
+                    B(Plt,PanelX,y+Flank*(hy+1.4),25.,Half-4.7,.8,10.,JadeDark);
+                    FQuat Q(V(0,1,0),UE_DOUBLE_PI*.25);
+                    K.Box(Plt,V(PanelX*S,y+Flank*(hy+2.),25.),V(5.8,.9,5.8),Saffron,Q);
+                }
+                for(int End:{-1,1})
+                {
+                    B(Plt,u+hx*End,y,25.,1.3,hy-5.,11.6,Brass);
+                    B(Plt,u+(hx+1.4)*End,y,25.,.8,hy-6.7,10.,JadeDark);
+                    K.Box(Plt,V(S*(u+(hx+2.)*End),y,25.),V(.9,5.8,5.8),Saffron,FQuat(V(1,0,0),UE_DOUBLE_PI*.25));
+                }
+                const Ink Bay(0x246947,.72f),BudGreen(0x699f34,.69f);
+                D(Plt,u,y,69.,hx-12.,hy-12.,19.,Bay);
+                // Nested mounds overlap the collision band below. Keep
+                // the rounded boxwood silhouette at distant LODs.
+                for(int J=0;J<2*Slots+1;++J)
+                {
+                    const double T=double(J)/(2.*Slots);
+                    const double X=u+(2.*T-1.)*(hx-(Slots==1?29.:36.));
+                    K.Art(Plt).Globe(K.At(V(X*S,y+sin(6.*T)*2.,85.)),
+                        V(Slots==1?20.:26.,hy-11.,15.+2.*sin(J*2.)),J%2?Leaf:Bay,10,K.Heading);
+                }
+                K.Small(Plt,[&](Reef::FReefMesh& M)
+                {
+                    for(int J=0;J<Slots*10;++J)
+                    {
+                        const double X=u+((J+.5)/(10.*Slots)*2.-1.)*(hx-13.);
+                        const V C=K.At(V(X*S,y+sin(J*2.4)*(hy-17.),90.));
+                        M.Globe(C,V(9.,9.,8.+6.*cos(J*3.8)),J%4?Leaf:BudGreen,6);
+                    }
+                });
                 return Plt;
             };
             auto Tree=[&](int Plt,double u,double y)
             {
-                // Clipped bay trees. Each tuft rolls over a dark
-                // undercut, with a sunlit tip above the second skirt.
-                R(Plt,V(u,y,46.),V(u,y,171.),6.,Teak,7);
-                const V Root=K.At(V(u*S,y,0.));
-                auto& Crown=K.Art(Plt);
-                const Ink Mid(0x5d9434,.83f),Tip(0x80b33c,.81f);
-                Crown.Lathe(Root,148.,155.,0.,31.,JadeDark,12);
-                Crown.Lathe(Root,155.,172.,31.,43.,Leaf,12);
-                Crown.Lathe(Root,172.,185.,43.,42.,Leaf,12);
-                Crown.Lathe(Root,185.,204.,42.,28.,Mid,12);
-                Crown.Lathe(Root,204.,211.,28.,14.,Mid,12);
-                Crown.Lathe(Root,211.,216.,14.,25.,Leaf,12);
-                Crown.Lathe(Root,216.,225.,25.,29.,Mid,12);
-                Crown.Lathe(Root,225.,244.,29.,22.,Mid,12);
-                Crown.Lathe(Root,244.,260.,22.,0.,Tip,12);
+                Camellia(K,Plt,V(u*S,y,0.),u*.083+y*.058+S,Side>0);
             };
             for(int i=0;i<2;++i)
             {

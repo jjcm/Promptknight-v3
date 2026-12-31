@@ -8,6 +8,8 @@ The [floor plan](../Source/PromptsNight/NightSkyhotel.cpp) uses centimetres rela
 
 Follow the illuminated SUNSPIRE sign uphill. The spur on the north side climbs 25 m from the dirt road to the taxi shelter. The [twelve control points](../Tools/Art/relief.py) set the turns and the grade. The height bake checks both collision triangles at half-metre intervals across the shoulders. The [curve](../Source/PromptsNight/NightSkyDrive.inl) also clears space for the cars, sets tyre grip and tells the map and footsteps where to put dirt. The terrain shader uses the signed distance from the bend to paint wheel marks.
 
+Look for the clipped [camellias](../Source/PromptsNight/NightSkyBotany.inl) on the two entrance aprons. The white flowers mark the taxi stand and the pink ones mark the sculpture. Aim at the enamel planter to take out both trees in a long bed. The corner trees each have their own planter.
+
 ### Check-in
 
 From the taxi shelter follow the woven stars under the SUNSPIRE marquee. Turn at the large compass on the carpet for the stairs. Both [front desks](../Source/PromptsNight/NightSkyWelcome.inl) have a short passage between the marble worktop and the key cabinet. Enter through the gap beside the brass bell cart. Look for the EXIT lettering on the back of the marquee to find your way out again.
