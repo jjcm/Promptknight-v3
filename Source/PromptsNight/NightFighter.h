@@ -156,9 +156,13 @@ public:
     UFUNCTION(NetMulticast,Unreliable)
     void ToolContact(FVector_NetQuantize Spot,FVector_NetQuantizeNormal Face,bool Player,bool Breakable);
     void Reload();
-    void Heal(int Row=INDEX_NONE);
-    static constexpr int NectarLimit=3, NectarGain=55, FruitPerSlot=2;
-    static constexpr int FruitStart(int Stack){return (Stack-NectarLimit)*FruitPerSlot;}
+    void Heal();
+    static constexpr int NectarLimit=3, NectarGain=55, PerStack=2;
+    // Each family can have one full stack and one overflow stack.
+    static constexpr int NectarStack=0, HealthStack=2, ShieldStack=4, StackCount=6;
+    int FruitToken(int Stack,int Offset) const;
+    int FruitCount(bool Blue) const;
+    int StackSize(int Stack) const;
     void Cycle(int Slot);
     void CycleKey(int Key);
     void MoveWeapon(int Request);
@@ -167,14 +171,14 @@ public:
     const FNightSlot* AtKey(int Key) const;
     const FNightSlot* FindWeapon(int Kind,int Model) const;
     int FreeKey() const;
-    // Nonzero for a supply row. Positive counts are Nectar, negative are mixed fruit.
+    // Nonzero for a supply row. Positive counts are Nectar, negative are fruit of a single effect.
     int SupplyAt(int Row) const;
     int StackAt(int Row) const;
     void SyncStacks();
     int QuickToken(int Row=INDEX_NONE) const;
     void UseSupply(int Row=INDEX_NONE);
     UPROPERTY(Replicated) TArray<int32> StackRows;
-    bool CanPack(int Count) const;
+    bool CanPack(bool Blue) const;
     bool NeedsHold(const ANightSupply& Item) const;
     int AmmoRoom(int Kind,bool Automatic) const;
     int BoxRounds(const ANightSupply& Item,int Kind,bool Automatic) const;
@@ -309,8 +313,6 @@ private:
     friend struct FNightMotorCourse;
 #endif
     friend struct FNightFruit;
-    int DrinkingRow=INDEX_NONE;
-    void RemoveBottle(int Row);
     int32 FruitSerial=0;
     void PackFruit(int Kind);
     bool CanHandleInventory() const;

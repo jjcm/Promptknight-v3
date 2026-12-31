@@ -277,6 +277,7 @@ bool ANightPilot::BagKey(FKey Key)
         ServerAction(NightKeys::QuickUse,0);
         return true;
     }
+    if(Key==EKeys::I){BagDetails=!BagDetails;return true;}
     const bool Browse=Key==EKeys::Up || Key==EKeys::Down;
     const bool Move=Key==EKeys::Left || Key==EKeys::Right;
     if(!Browse && !Move && Digit<0 && Key!=EKeys::Q && Key!=EKeys::Enter && Key!=EKeys::F)return false;
@@ -533,6 +534,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
             {
                 const int To=FCString::Atoi(*Row);
                 if(From!=To)ServerSwapRows(From,To,DragWeapon,FCString::Atoi(*Model));
+                else if(FCString::Atoi(*Model)==DragWeapon)BagDetails=!BagDetails;
             }
             return true;
         }
@@ -584,7 +586,8 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
                 return true;
             }
             FString Kind,Value;
-            if(Tag.RemoveFromStart(TEXT("bag.")) && Tag.Split(TEXT("."),&Kind,&Value))
+            if(Tag==TEXT("details"))BagDetails=!BagDetails;
+            else if(Tag.RemoveFromStart(TEXT("bag.")) && Tag.Split(TEXT("."),&Kind,&Value))
                 ServerAction(FCString::Atoi(*Kind),FCString::Atoi(*Value));
         }
         return true;
@@ -762,6 +765,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
                 if(Before.Contains(EKeys::SpaceBar) && NightKeys::Driving(Fighter()))HeldKeys.Add(EKeys::SpaceBar);
             }
             DragRow=INDEX_NONE;
+            BagDetails=false;
             BagFocus=BagHover=INDEX_NONE;
             InventoryHeld=Tab && !Watching;
             TabMap=Tab && Watching;
@@ -949,7 +953,11 @@ void ANightPilot::Focus()
 }
 void ANightPilot::MovePointer(FVector2D At)
 {
-    if(InventoryHeld && !At.Equals(LastMouse,.5))BagFocus=BagHover=INDEX_NONE;
+    if(InventoryHeld && !At.Equals(LastMouse,.5) && BagFocus!=INDEX_NONE)
+    {
+        BagHover=BagFocus;
+        BagFocus=INDEX_NONE;
+    }
     FVector2D UV;
     auto* H=Cast<ANightHUD>(GetHUD());
     Hovered=H?H->Target(At,&UV):FString();

@@ -1934,14 +1934,14 @@ void ANightPilot::Exercise(float Dt)
                 if(Manage)
                 {
                     F->Health=43;
-                    if(F->FreeKey()!=INDEX_NONE || F->CanPack(0))return Fail(TEXT("five weapons"));
+                    if(F->FreeKey()!=INDEX_NONE || F->CanPack(false))return Fail(TEXT("five weapons"));
                     if(!Keyboard)
                     {
                         for(auto& Slot:F->Gear)Slot.Equipped=Slot.Type==NightRules::Rifle;
-                        F->Tonics=2;
+                        F->Tonics=3;
                         F->FruitBag={163,180,204};
                         F->SyncStacks();
-                        if(F->FreeKey()!=INDEX_NONE || F->SupplyAt(4)!=1 || F->SupplyAt(3)!=1 ||
+                        if(F->FreeKey()!=INDEX_NONE || F->SupplyAt(4)!=2 || F->SupplyAt(3)!=1 ||
                            F->SupplyAt(1)!=-2 || F->SupplyAt(0)!=-1)return Fail(TEXT("four stacks"));
                     }
                 }
@@ -1959,7 +1959,7 @@ void ANightPilot::Exercise(float Dt)
                 Recoil.Impulse(NightRules::Rifle,0,.94f,Time());
                 Key(EKeys::Tab);
                 if(Recoil.Pending.Y<=0)return Fail(TEXT("cleared recoil"));
-                if(!InventoryOpen() || !PointerFree || Playing() || InputMap)return Fail(TEXT("press"));
+                if(BagDetails || !InventoryOpen() || !PointerFree || Playing() || InputMap)return Fail(TEXT("press"));
                 Key(EKeys::Tab,IE_Repeat);
                 for(const FKey& K:{EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::E,EKeys::Z,EKeys::X})
                 {
@@ -1984,15 +1984,20 @@ void ANightPilot::Exercise(float Dt)
                     F->Gear[NightRules::SMG].Equipped=false;
                     Press(EKeys::Three);
                     Press(EKeys::Up);
-                    if(BagPreview(*F)!=0 || F->Gun!=NightRules::Rifle)return Fail(TEXT("skip empty"));
+                    if(BagDetails || BagPreview(*F)!=0 || F->Gun!=NightRules::Rifle)return Fail(TEXT("skip empty"));
+                    Press(EKeys::I);
+                    if(!BagDetails)return Fail(TEXT("inspect shortcut"));
                     Press(EKeys::Up);
                     if(BagPreview(*F)!=5)return Fail(TEXT("wrap to hammer"));
                     Press(EKeys::Down);
                 }
+                if(Frame==4)Capture(TEXT("WeaponDetails"));
                 if(Frame==6)
                 {
                     if(BagPreview(*F)!=0 || F->Gun!=NightRules::Rifle)return Fail(TEXT("sticky preview"));
                     Capture(TEXT("Browse"));
+                    Press(EKeys::I);
+                    if(BagDetails)return Fail(TEXT("close comparison"));
                     Press(EKeys::Right);
                     if(BagPreview(*F)!=1 || F->AtKey(0) || F->Gun!=NightRules::Rifle)return Fail(TEXT("move to empty"));
                     Press(EKeys::Right);
@@ -2014,10 +2019,10 @@ void ANightPilot::Exercise(float Dt)
                 if(Frame==66)
                 {
                     for(auto& Slot:F->Gear)Slot.Equipped=Slot.Type==NightRules::Sniper;
-                    F->Tonics=2;
+                    F->Tonics=3;
                     F->FruitBag={163,180,204};
                     F->SyncStacks();
-                    if(F->QuickToken()!=204)return Fail(TEXT("health priority"));
+                    if(F->QuickToken()!=180 || F->StackAt(0)!=F->ShieldStack || F->StackAt(1)!=F->HealthStack)return Fail(TEXT("health priority"));
                     F->Health=100;
                     if(F->QuickToken()!=163)return Fail(TEXT("shield priority"));
                     Press(EKeys::G);
@@ -2041,15 +2046,15 @@ void ANightPilot::Exercise(float Dt)
                 if(Frame==104)Capture(TEXT("Keys"));
                 if(Frame==165)
                 {
-                    if(F->Health!=100 || F->Tonics!=1 || F->SupplyAt(1) || F->SupplyAt(3)!=1 || F->Gun!=NightRules::Sniper)return Fail(TEXT("drink"));
+                    if(F->Health!=100 || F->Tonics!=2 || F->SupplyAt(1) || F->SupplyAt(3)!=2 || F->Gun!=NightRules::Sniper)return Fail(TEXT("drink"));
                     Press(EKeys::F);
                     if(!F->Mallet || BagPreview(*F)!=5)return Fail(TEXT("hammer"));
                     Key(EKeys::Tab,IE_Released);
                     if(!Playing() || InventoryOpen())return Fail(TEXT("return to field"));
                     F->FruitBag.Add(163);
                     F->SyncStacks();
-                    if(F->QuickToken()!=163 || F->StackAt(2)!=F->NectarLimit)return Fail(TEXT("field shield priority"));
-                    Press(EKeys::Three);
+                    if(F->QuickToken()!=163 || F->StackAt(1)!=F->ShieldStack)return Fail(TEXT("field shield priority"));
+                    Press(EKeys::Two);
                     if(F->Shield!=100 || F->FruitBag.Num()!=1 || F->QuickToken()!=INDEX_NONE)
                         return Fail(TEXT("field numbered supply"));
                     UE_LOG(LogTemp,Display,TEXT("Keyboard bag passed. Browse, swap, equip, positional quick use, field fruit and release."));
@@ -2063,17 +2068,28 @@ void ANightPilot::Exercise(float Dt)
                 // Hover the actual row or ammo card before testing its contextual controls.
                 int Row=Frame<12?2:Frame<24?4:Frame<36?3:Frame<44?0:Frame>=46?2:5;
                 if(Manage && Frame<26)Row=1;
-                if(Manage && Frame>=34 && Frame<=37)Row=1;
+                if(Manage && Frame>=34 && Frame<=36)Row=0;
+                if(Frame==37)Row=1;
                 if(Manage && Frame>=26 && Frame<34)Row=4;
-                if(Frame==39)Row=4;
-                if(Frame==40)Row=3;
+                if(Frame==39)Row=3;
+                if(Frame==40)Row=4;
                 const bool AmmoHover=Manage && (Frame==42 || Frame==45);
-                LastMouse=H->Size*.5+(AmmoHover?FVector2D(-565.,311.):FVector2D(120.,139.+Row*92.-450.))*Scale;
+                LastMouse=H->Size*.5+(AmmoHover?FVector2D(188.,414.):FVector2D(237.,147.+Row*98.-450.))*Scale;
             }
             if(Frame==8)Capture(TEXT("Inventory"));
-            if(Manage && Frame==14)F->Health=98;
+            if(Manage && Frame==14)
+            {
+                F->Health=98;
+                Key(EKeys::I);
+                Key(EKeys::I,IE_Released);
+            }
             if(Frame==20)Capture(Manage?TEXT("NearFull"):TEXT("Sniper"));
-            if(Manage && Frame==26)F->Health=43;
+            if(Manage && Frame==26)
+            {
+                F->Health=43;
+                Key(EKeys::I);
+                Key(EKeys::I,IE_Released);
+            }
             if(Frame==32)Capture(Manage?TEXT("Bottle"):TEXT("Shotgun"));
             if(Manage && Frame>=36)
             {
@@ -2109,7 +2125,7 @@ void ANightPilot::Exercise(float Dt)
                 {
                     if(F->FreeKey()!=0)return Fail(TEXT("fruit did not release a slot"));
                     Sidearm.Equipped=true;
-                    if(F->FreeKey()!=INDEX_NONE || F->CanPack(2))return Fail(TEXT("third fruit needs a slot"));
+                    if(F->FreeKey()!=INDEX_NONE || F->CanPack(false))return Fail(TEXT("third fruit needs a slot"));
                     ServerAction(NightKeys::DropSupply,163);
                     if(F->FruitBag.Num()!=2 || !Click(NightKeys::DropSupply,180) || F->FruitBag.Num()!=1)
                         return Fail(TEXT("drop fruit"));
@@ -2118,34 +2134,34 @@ void ANightPilot::Exercise(float Dt)
                 {
                     if(!IsValid(Last) || Last->Kind!=FNightFruit::FirstKind+4 || Last->InFlight())
                         return Fail(TEXT("landed fruit"));
-                    if(F->FreeKey()!=INDEX_NONE || !F->CanTake(*Last))return Fail(TEXT("partial fruit stack"));
+                    if(F->FreeKey()!=INDEX_NONE || F->CanPack(true) || !F->CanPack(false) || !F->CanTake(*Last))
+                        return Fail(TEXT("partial stack must match effect"));
                     F->Pickup(Last);
                     if(F->FruitBag.Num()!=2 || F->FruitBag.Contains(180) ||
                         FNightFruit::FromToken(F->FruitBag.Last()).Kind()!=FNightFruit::FirstKind+4)
                         return Fail(TEXT("recover fruit"));
                 }
-                if(Frame==39 && (!Click(NightKeys::DropSupply,-5) || F->Tonics!=1))
+                if(Frame==39 && (!Click(NightKeys::DropSupply,-4) || F->Tonics!=2))
                     return Fail(TEXT("drop Nectar"));
                 if(Frame==40)
                 {
-                    if(F->FreeKey()!=4 || F->SupplyAt(3)!=1)return Fail(TEXT("wrong bottle dropped"));
-                    ServerSwapRows(1,4,F->ModelAt(1),INDEX_NONE);
-                    if(F->SupplyAt(4)!=-2 || F->FreeKey()!=1)return Fail(TEXT("move stack to empty slot"));
+                    if(F->FreeKey()!=3 || F->SupplyAt(4)!=2)return Fail(TEXT("overflow bottle"));
+                    ServerSwapRows(1,3,F->ModelAt(1),INDEX_NONE);
+                    if(F->SupplyAt(3)!=-2 || F->FreeKey()!=1)return Fail(TEXT("move stack to empty slot"));
                     F->Gear[NightRules::SMG].Equipped=true;
-                    if(!IsValid(Last) || F->CanTake(*Last) || Last->Kind!=NightRules::Tonic || Last->InFlight() || F->Tonics!=1 ||
-                       !Click(NightKeys::UseRow,3) || F->HealAt<0)return Fail(TEXT("drink"));
+                    if(!IsValid(Last) || F->CanTake(*Last) || Last->Kind!=NightRules::Tonic || Last->InFlight() ||
+                       !Click(NightKeys::UseRow,4) || F->HealAt<0)return Fail(TEXT("drink"));
                     PauseUntil=TestClock+NightRules::HealSeconds+.3f;
                 }
                 if(Frame==41)
                 {
-                    if(F->Health!=98 || F->Tonics || F->FreeKey()!=3 || !IsValid(Last) || !F->CanTake(*Last))
-                        return Fail(TEXT("drink releases bottle slot"));
+                    if(F->Health!=98 || F->Tonics!=1 || F->SupplyAt(4)!=1 || F->FreeKey()!=INDEX_NONE ||
+                       !IsValid(Last) || !F->CanTake(*Last))return Fail(TEXT("single bottle refill"));
                     F->Pickup(Last);
-                    ServerSwapRows(3,4,F->ModelAt(3),F->ModelAt(4));
-                    if(F->SupplyAt(4)!=1 || F->Tonics!=1 || F->FreeKey()!=INDEX_NONE ||
-                       !F->CanPack(1) || F->CanPack(2))return Fail(TEXT("one dose"));
+                    if(F->SupplyAt(4)!=2 || F->Tonics!=2 || F->CanPack(true) || F->CanPack(false))
+                        return Fail(TEXT("full pack"));
                     Capture(TEXT("SharedSlots"));
-                    UE_LOG(LogTemp,Display,TEXT("Shared slots passed single bottles, fruit pairs, targeted drop, drink, refill and overflow"));
+                    UE_LOG(LogTemp,Display,TEXT("Shared slots passed Nectar pairs, separate effects, drink, refill and overflow"));
                 }
                 if(Frame==42)
                 {
@@ -2234,6 +2250,10 @@ void ANightPilot::Exercise(float Dt)
                 {
                     if(!PointRow(2))return Fail(TEXT("cancel source"));
                     Key(Left);
+                    Key(Left,IE_Released);
+                    if(!BagDetails)return Fail(TEXT("click to inspect"));
+                    Capture(TEXT("RifleDetails"));
+                    Key(Left);
                     LastMouse=FVector2D(1,1);
                     Key(Left,IE_Released);
                     PointRow(2);
@@ -2261,6 +2281,7 @@ void ANightPilot::Exercise(float Dt)
                 }
                 if(Frame==54)
                 {
+                    if(!BagDetails || BagPreview(*F)!=2)return Fail(TEXT("inspect moved supply"));
                     Capture(TEXT("RowDetails"));
                 }
                 if(Frame==55)
@@ -2270,7 +2291,15 @@ void ANightPilot::Exercise(float Dt)
                     if(!PointRow(2))return Fail(TEXT("back target"));
                     Key(Left,IE_Released);
                     if(F->AtKey(2)!=Active || F->SupplyAt(3)!=-2)return Fail(TEXT("gun fruit swap"));
-                    UE_LOG(LogTemp,Display,TEXT("Supply drag passed empty, weapon and reverse"));
+                    for(const auto& Hit:Hud->Buttons)if(Hit.Name==TEXT("details"))
+                    {
+                        LastMouse=(Hit.Lo+Hit.Hi)*.5;
+                        Key(Left);
+                        Key(Left,IE_Released);
+                        break;
+                    }
+                    if(BagDetails)return Fail(TEXT("close details button"));
+                    UE_LOG(LogTemp,Display,TEXT("Supply drag and requested details passed empty, weapon and reverse"));
                 }
                 if(Frame==56)
                 {

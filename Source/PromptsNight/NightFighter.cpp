@@ -371,17 +371,38 @@ const FNightSlot* ANightFighter::AtKey(int Key) const
     return nullptr;
 }
 
-// One identity per bottle and one per fruit pair. Keep every occupied
-// position stable when a different supply is consumed or dropped.
+// Keep collection order for 7-9 and select the nth fruit of a single
+// effect for numbered stacks. A new variety never changes an existing key.
+int ANightFighter::FruitCount(bool Blue) const
+{
+    int Count=0;
+    for(int Token:FruitBag)if(FNightFruit::FromToken(Token).Blue==Blue)++Count;
+    return Count;
+}
+
+int ANightFighter::FruitToken(int Stack,int Offset) const
+{
+    if(Stack<HealthStack || Stack>=StackCount || Offset<0 || Offset>=PerStack)return INDEX_NONE;
+    int Skip=(Stack%2)*PerStack+Offset;
+    for(int Token:FruitBag)
+        if(FNightFruit::FromToken(Token).Blue==(Stack>=ShieldStack) && Skip--==0)return Token;
+    return INDEX_NONE;
+}
+
+int ANightFighter::StackSize(int Stack) const
+{
+    if(Stack<0 || Stack>=StackCount)return 0;
+    const int Total=Stack<HealthStack?Tonics:FruitCount(Stack>=ShieldStack);
+    return FMath::Clamp(Total-(Stack%2)*PerStack,0,PerStack);
+}
+
 void ANightFighter::SyncStacks()
 {
-    constexpr int Slots=NectarLimit+(FNightFruit::Capacity+FruitPerSlot-1)/FruitPerSlot;
-    if(StackRows.Num()!=Slots)StackRows.Init(INDEX_NONE,Slots);
-    auto Present=[&](int I){return I<NectarLimit?I<Tonics:FruitStart(I)<FruitBag.Num();};
-    for(int I=0;I<Slots;++I)if(!Present(I))StackRows[I]=INDEX_NONE;
-    for(int I=0;I<Slots;++I)
+    if(StackRows.Num()!=StackCount)StackRows.Init(INDEX_NONE,StackCount);
+    for(int I=0;I<StackCount;++I)if(!StackSize(I))StackRows[I]=INDEX_NONE;
+    for(int I=0;I<StackCount;++I)
     {
-        if(StackRows[I]!=INDEX_NONE || !Present(I))continue;
+        if(StackRows[I]!=INDEX_NONE || !StackSize(I))continue;
         for(int J=Ammo-1;J>=0;--J)
             if(!AtKey(J) && !StackRows.Contains(J)){StackRows[I]=J;break;}
     }
@@ -391,33 +412,28 @@ int ANightFighter::StackAt(int Row) const
 {
     if(!Gear.IsValidIndex(Row) || AtKey(Row))return INDEX_NONE;
     const int I=StackRows.Find(Row);
-    return I>=0 && (I<NectarLimit?I<Tonics:FruitStart(I)<FruitBag.Num())?I:INDEX_NONE;
+    return StackSize(I)?I:INDEX_NONE;
 }
 
 int ANightFighter::SupplyAt(int Row) const
 {
     const int I=StackAt(Row);
-    if(I==INDEX_NONE)return 0;
-    return I<NectarLimit?1:-FMath::Min(FruitPerSlot,FruitBag.Num()-FruitStart(I));
+    return I<HealthStack?StackSize(I):-StackSize(I);
 }
 
-// G/H strictly follow the missing meter. A numbered slot can also use
-// shield fruit while wounded, preferring health within a mixed stack.
+// Quick use follows the missing meter. A direct key explicitly selects
+// the effect, so a wounded player can still choose to restore shield.
 int ANightFighter::QuickToken(int Row) const
 {
-    for(int Pass=0;Pass<(Row==INDEX_NONE?1:2);++Pass)
+    for(int J=0;J<Ammo;++J)
     {
-        const bool WantShield=Health>=100 || Pass==1;
-        if(WantShield && Shield>=100)continue;
-        for(int J=0;J<Ammo;++J)
-        {
-            if(Row!=INDEX_NONE && J!=Row)continue;
-            const int I=StackAt(J);
-            if(I==INDEX_NONE)continue;
-            if(I<NectarLimit){if(!WantShield)return 0;continue;}
-            for(int K=FruitStart(I);K<FruitStart(I)+FruitPerSlot && FruitBag.IsValidIndex(K);++K)
-                if(FNightFruit::FromToken(FruitBag[K]).Blue==WantShield)return FruitBag[K];
-        }
+        if(Row!=INDEX_NONE && J!=Row)continue;
+        const int I=StackAt(J);
+        if(I==INDEX_NONE)continue;
+        const bool Blue=I>=ShieldStack;
+        if(Row==INDEX_NONE && Blue!=(Health>=100))continue;
+        if((Blue?Shield:Health)>=100)continue;
+        return I<HealthStack?0:FruitToken(I,0);
     }
     return INDEX_NONE;
 }
@@ -426,13 +442,13 @@ void ANightFighter::UseSupply(int Row)
 {
     if(!HasAuthority())return;
     const int Token=QuickToken(Row);
-    if(Token==0)Heal(Row);
+    if(Token==0)Heal();
     else if(Token>0)EatFruit(Token);
 }
 
-bool ANightFighter::CanPack(int Count) const
+bool ANightFighter::CanPack(bool Blue) const
 {
-    return Count%FruitPerSlot!=0 || FreeKey()!=INDEX_NONE;
+    return FruitBag.Num()<FNightFruit::Capacity && (FruitCount(Blue)%PerStack || FreeKey()!=INDEX_NONE);
 }
 
 int ANightFighter::FreeKey() const
@@ -533,21 +549,9 @@ void ANightFighter::Reload()
     ReloadAt=Now();
     ForceNetUpdate();
 }
-void ANightFighter::RemoveBottle(int Row)
-{
-    const int Id=StackAt(Row);
-    if(Id>=0 && Id<Tonics)Swap(StackRows[Id],StackRows[Tonics-1]);
-    --Tonics;
-    SyncStacks();
-}
-
-void ANightFighter::Heal(int Row)
+void ANightFighter::Heal()
 {
     if(!HasAuthority() || Downed || Helping || !Armed() || SwingPhase()>=0 || PendingBlow || Tonics<=0 || Health>=100 || SwapAt>0 || HealAt>0)return;
-    if(Row==INDEX_NONE)
-        for(int J=0;J<Ammo;++J)if(SupplyAt(J)>0){Row=J;break;}
-    if(Row!=INDEX_NONE && SupplyAt(Row)<=0)return;
-    DrinkingRow=Row;
     HealAt=Now();
     Holding=false;
     ReloadAt=-20;
@@ -628,8 +632,8 @@ bool ANightFighter::Usable(int Kind) const
 {
     if(!Alive() || Gliding || HandsBusy())return false;
     if(Kind==Armor)return Shield<100;
-    if(Kind==Tonic)return Tonics<NectarLimit && FreeKey()!=INDEX_NONE;
-    if(FNightFruit::IsFruit(Kind))return !Bot && Armed() && !Staged && FruitBag.Num()<FNightFruit::Capacity && CanPack(FruitBag.Num());
+    if(Kind==Tonic)return Tonics<NectarLimit && (Tonics%PerStack || FreeKey()!=INDEX_NONE);
+    if(FNightFruit::IsFruit(Kind))return !Bot && Armed() && !Staged && CanPack(FNightFruit::FromKind(Kind).Blue);
     if(Kind==Ammo)
     {
         for(auto& Slot:Gear)
@@ -715,7 +719,9 @@ void ANightFighter::SweepPickups()
     const auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();
     if(!Host || !Host->Match || !Host->Match->OnIsland() || Host->Match->Phase==ENightPhase::Results)return;
     TArray<ANightSupply*,TInlineAllocator<8>> Refills;
+    ANightSupply* Bottle=nullptr;
     const double RadiusSq=FMath::Square(double(AutoRadius));
+    double Nearest=RadiusSq;
 
     for(ANightSupply* Loot : Host->Items)
     {
@@ -729,9 +735,16 @@ void ANightFighter::SweepPickups()
         }
         if(Loot->Kind==Ammo && D<RadiusSq && CanTake(*Loot) && CanReachSupply(*Loot,AutoRadius))
             Refills.Add(Loot);
+        // A walkover may top up a half stack but cannot spend another slot.
+        if(Loot->Kind==Tonic && Tonics%PerStack && D<Nearest && CanTake(*Loot) && CanReachSupply(*Loot,AutoRadius))
+        {
+            Bottle=Loot;
+            Nearest=D;
+        }
     }
     // Recompute the soft limit after each overlapping pile.
     for(auto* Loot:Refills)Collect(Loot,false,true);
+    if(Bottle)Pickup(Bottle);
 }
 
 void ANightFighter::RequestTrade(ANightSupply* Item,bool Confirm)
@@ -809,8 +822,9 @@ void ANightFighter::DropSupply(int32 Token)
     if(!CanHandleInventory() || (Token<0?SupplyAt(Row)<=0:!FruitBag.Contains(Token)))return;
     const int Kind=Token<0?Tonic:FNightFruit::FromToken(Token).Kind();
     if(!PlaceDrop(Kind,nullptr))return;
-    if(Token<0)RemoveBottle(Row);
-    else {FruitBag.RemoveSingle(Token);SyncStacks();}
+    if(Token<0)--Tonics;
+    else FruitBag.RemoveSingle(Token);
+    SyncStacks();
     if(Pilot)Pilot->ClientPickup(TEXT("Dropped ")+ItemName(Kind),false);
     ForceNetUpdate();
 }
@@ -1047,7 +1061,8 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade,bool Automatic)
 #if !UE_BUILD_SHIPPING
     if(FParse::Param(FCommandLine::Get(),TEXT("NightAuditLoot")))
     {
-        int Expected=Tonics+OtherModels.Num()+(FruitBag.Num()+FruitPerSlot-1)/FruitPerSlot;
+        int Expected=OtherModels.Num();
+        for(int I=0;I<StackCount;++I)if(StackSize(I))++Expected;
         for(const auto& Weapon:Gear)if(Weapon.Equipped)++Expected;
         int Occupied=0;
         for(int Row=0;Row<Ammo;++Row)if(AtKey(Row) || SupplyAt(Row))++Occupied;
@@ -2000,7 +2015,8 @@ void ANightFighter::Tick(float Dt)
         Pitch=Sight().Pitch;
         if(HealPhase()>=1.f)
         {
-            RemoveBottle(DrinkingRow);
+            --Tonics;
+            SyncStacks();
             Health=FMath::Min(100,Health+NectarGain);
             HealAt=-20;
             ForceNetUpdate();

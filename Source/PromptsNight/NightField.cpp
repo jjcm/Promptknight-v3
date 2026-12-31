@@ -217,8 +217,8 @@ void FUI::GunRack(ANightFighter* Who)
         Text(FString::FromInt(J+1),U+13,V+14,15,Got?Paper:Soft,Bold,Center);
         if(const int Stack=Who->SupplyAt(J))
         {
-            Text(Stack>0?TEXT("Nectar"):TEXT("Fruit"),U+42,V+41,19,Stack>0?Lime:Sea,Bold,Center);
-            Text(Stack>0?FString(TEXT("1")):FString::Printf(TEXT("%d/%d"),-Stack,Who->FruitPerSlot),U+42,V+63,16,Paper,Bold,Center);
+            Text(Stack>0?TEXT("Nectar"):Who->StackAt(J)>=Who->ShieldStack?TEXT("Shield"):TEXT("Health"),U+42,V+41,19,Stack>0?Lime:Sea,Bold,Center);
+            Text(FString::Printf(TEXT("%d/%d"),FMath::Abs(Stack),Who->PerStack),U+42,V+63,16,Paper,Bold,Center);
         }
         if(Got)Text(FString::FromInt(W->Loaded),U+75,V+14,16,Label,Bold,Right);
     }
@@ -1143,7 +1143,7 @@ void FUI::InGame()
         Text(Fruit.Full?FString::Printf(TEXT("Full %s"),Stat):FString::Printf(TEXT("Eat for +%d %s"),Amount,Stat),
             950,527,17,Paper,Normal,Left,236);
         const int Packed=Who->FruitBag.Num();
-        if(Packed<FNightFruit::Capacity && Who->CanPack(Packed))
+        if(Who->CanPack(Fruit.Blue))
         {
             Key(TEXT("B"),914,566,33,29);
             Text(FString::Printf(TEXT("Pack for later    %d / %d"),Packed,FNightFruit::Capacity),950,566,18,TintFruit);
@@ -1182,7 +1182,7 @@ void FUI::InGame()
         Key(TEXT("E"),914,514,40,40);
         Text(Title,950,498,25,Color,Tall,Left,Weapon?200.:Width-92.);
         FString Effect=Kind==NightRules::Armor?TEXT("+50 shield"):Kind==NightRules::Tonic?
-            TEXT("1 bottle · 1 slot"):TEXT("Take available ammo");
+            (Who->Tonics%Who->PerStack?TEXT("+1 bottle"):TEXT("Start stack · 1 slot")):TEXT("Take available ammo");
         if(FNightFruit::IsFruit(Kind))
             Effect=FNightFruit::FromKind(Kind).Blue?TEXT("Pack for +25 shield"):TEXT("Pack for +25 health");
         if(Kind==NightRules::Ammo && Who->Gear.IsValidIndex(Item->Cargo.AmmoFor))

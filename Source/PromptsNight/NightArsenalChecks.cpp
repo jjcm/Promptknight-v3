@@ -533,11 +533,8 @@ struct FArsenalCourse
             break;
         case 51:
             if(Age<.45f)return;
-            if(!Loot || Hero.Tonics!=1)return Fail(TEXT("automatic bottle refill"));
-            Key(true);
-            Key(false);
-            if(Hero.Tonics!=2 || Hero.SupplyAt(4)!=1 || Hero.SupplyAt(3)!=1)
-                return Fail(TEXT("one slot per bottle"));
+            if(Loot || Hero.Tonics!=2 || Hero.SupplyAt(4)!=2 || Hero.SupplyAt(3)!=0)
+                return Fail(TEXT("second bottle must top up"));
             Spawn(Tonic,0,25.);
             To(58);
             break;
@@ -546,7 +543,7 @@ struct FArsenalCourse
             if(!Loot || Hero.Tonics!=2)return Fail(TEXT("automatic pickup spent a slot"));
             Key(true);
             Key(false);
-            if(Hero.Tonics!=3 || Hero.SupplyAt(2)!=1)return Fail(TEXT("explicit third bottle"));
+            if(Hero.Tonics!=3 || Hero.SupplyAt(3)!=1)return Fail(TEXT("explicit third bottle"));
             Spawn(Tonic,0,20.);
             To(52);
             break;

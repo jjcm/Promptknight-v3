@@ -201,7 +201,7 @@ bool FNightFruit::Pick(ANightFighter& Fighter,int32 Expected,bool Save)
     if(Choice.Id!=Expected)return false;
     if(Save)
     {
-        if(Fighter.FruitBag.Num()>=Capacity || !Fighter.CanPack(Fighter.FruitBag.Num()))return false;
+        if(!Fighter.CanPack(Choice.Blue))return false;
         Fighter.PackFruit(Choice.Kind());
         if(Fighter.Pilot)Fighter.Pilot->ClientPickup(FString::Printf(TEXT("Stowed %s"),Choice.Name()),false);
     }
