@@ -592,7 +592,8 @@ static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
     // and two crossings in the narrow gaps between the board's ranks.
     for(double D:{-1.,1.})
     {
-        if(!Walk(V(-1210.,D*1520.,102.),V(1210.,D*1520.,102.)) ||
+        if(!Walk(V(-2780.,D*1520.,105.),V(2780.,D*1520.,105.)) ||
+           !Walk(V(D*2780.,-1520.,105.),V(D*2780.,1520.,105.)) ||
            !Walk(V(D*524.,1560.,102.),V(D*524.,3200.,102.)) ||
            !Walk(V(D*540.,-1560.,102.),V(D*540.,-3312.,102.)))return false;
     }
@@ -606,6 +607,44 @@ static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
             *At.ToString(),Panel,Z,Land.Breakable(Hit),*Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString());
         return false;
     };
+    // Test a landing on the beams separately from running underneath.
+    // The slatted bench is freestanding and should survive a lost post.
+    for(double S:{-1.,1.})
+    {
+        const V Rest(S*1510.,-S*2420.,0);
+        const V Seat=Rest+V(S*107.,0,0);
+        auto Sit=[&]()
+        {
+            FHitResult Hit;
+            return World.LineTraceSingleByChannel(Hit,P(Seat+V(0.,0.,166.)),P(Seat+V(0,0,8.)),ECC_Visibility)?
+                Land.Breakable(Hit):INDEX_NONE;
+        };
+        const int Gate=Ray(Rest),Bench=Sit();
+        if(!A.IsLive(Gate) || !A.IsLive(Bench) || Bench==Gate || !LandAt(Rest,Gate,303.) ||
+           !Walk(Rest+V(0,-352.,100.),Rest+V(0,352.,100.)))return false;
+        const V Post=P(Rest+V(176.*S,268.,165.));
+        if(!Land.Strike(Gate,A.Panels[Gate].Strength,Post,V::UpVector) || Ray(Rest)!=INDEX_NONE ||
+            Ray(Seat)!=Bench || Sit()!=Bench)return false;
+        if(!Land.Strike(Bench,A.Panels[Bench].Strength,P(Seat+V(0,0,48.)),V::UpVector) || Sit()!=INDEX_NONE)return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(Ray(Rest)!=Gate || Sit()!=Bench)return false;
+    }
+    const V Awning(1507.,2437.,0),Clock(-1580.,-2420.,0);
+    const int Cloth=Ray(Awning),Dial=Ray(Clock);
+    if(!A.IsLive(Cloth) || !A.IsLive(Dial) || !LandAt(Awning,Cloth,338.) || !LandAt(Clock,Dial,238.))return false;
+    for(double D:{-1.,1.})
+        if(!Walk(V(1320.*D,1870.*D,100.),V(1320.*D,2890.*D,100.)))return false;
+    if(!Land.Strike(Cloth,A.Panels[Cloth].Strength,P(Awning+V(0,0,173)),V::UpVector))return false;
+    const int Cart=Ray(Awning);
+    if(!A.IsLive(Cart) || Cart==Cloth || !LandAt(Awning,Cart,126.))return false;
+    State.Damage.Clear();
+    Land.Restore();
+    if(Ray(Awning)!=Cloth || !Land.Strike(Cart,A.Panels[Cart].Strength,P(Awning+V(0,0,94)),V::UpVector) ||
+       A.IsLive(Cloth) || Ray(Awning)!=INDEX_NONE || Ray(Clock)!=Dial)return false;
+    State.Damage.Clear();
+    Land.Restore();
+    if(Ray(Awning)!=Cloth || !A.IsLive(Cart))return false;
     TMap<int,V> Men;
     for(int J=0;J<8;++J)
         for(int I=0;I<8;++I)
@@ -648,7 +687,7 @@ static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
         Land.Restore();
         for(int I=0;I<3;++I)if(Ray(Spots[I])!=Groups[I])return false;
     }
-    UE_LOG(LogTemp,Display,TEXT("Sunspire gardens. Six crossings, four landings, 21 pieces and three fountain supports passed"));
+    UE_LOG(LogTemp,Display,TEXT("Sunspire gardens. Twelve crossings, nine landings, cart and two arbours, 21 pieces and three fountain supports passed"));
     return true;
 }
 }

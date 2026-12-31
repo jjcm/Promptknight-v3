@@ -1993,8 +1993,10 @@ namespace SkyhotelArt
             for(int i=0;i<2;++i)
             {
                 const double y=i?1470.:160.,cornerY=i?1315.:255.;
-                const int Hedge=Bed(3010.,y,250.,34.);
-                Tree(Hedge,2810.,y); Tree(Hedge,3210.,y);
+                // A lane on the hotel side of the beds connects the
+                // garden promenades past the taxi bench and bell cart.
+                const int Hedge=Bed(3080.,y,180.,34.);
+                Tree(Hedge,2945.,y); Tree(Hedge,3210.,y);
                 Tree(Bed(3235.,cornerY,45.,45.),3235.,cornerY);
             }
 

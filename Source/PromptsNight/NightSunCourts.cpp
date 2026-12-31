@@ -148,6 +148,405 @@ struct FCourts
         }
     }
 
+
+    // Limestone promenade. The saw cuts are staggered, with a narrow
+    // border of glazed lozenges in the colour of the matching garden.
+    // Like the court mosaics these have no raised collision lip.
+    void Walks()
+    {
+        const Ink Sills[]={Ink(0xd4a16f,.71f),Ink(0xdfad7d,.69f),Ink(0xe0b381,.68f),
+            Ink(0xc59872,.7f),Ink(0xeec591,.67f),Ink(0xdbab7d,.65f)};
+        auto Walk=[&](V From,double Distance,double Bear,int Steps,Ink Accent)
+        {
+            const int Id=K.Paving();
+            const FQuat R(V::UpVector,Bear);
+            const double Long=Distance/Steps;
+            auto Tile=[&](double Start,double End,double Near,double Far,double H,Ink Paint)
+            {
+                const V C=From+R.RotateVector(V((Start+End)*.5,(Far+Near)*.5,0.));
+                const V U=R.RotateVector(V((End-Start)*.5,0,0)),W=R.RotateVector(V(0,(Far-Near)*.5,0));
+                const V Here=C+V(0,0,H);
+                K.Art(Id).Quad(K.At(Here-U-W),K.At(Here+U-W),K.At(Here+U+W),K.At(Here-U+W),Paint);
+            };
+            K.Box(Id,From+R.RotateVector(V(Distance*.5,0.,-18.)),V(Distance*.5,140.,20.),Grout,R);
+            for(int Stripe=0;Stripe<4;++Stripe)
+            {
+                const double Y=-114.+57.*Stripe;
+                for(int J=0;J<Steps+(Stripe%2);++J)
+                {
+                    const double Start=(J-.5*(Stripe%2))*Long,End=Start+Long;
+                    Tile(FMath::Max(0.,Start)+.9,FMath::Min(End,Distance)-.9,Y+.9,Y+56.1,3.25,
+                        Sills[(J*5+Stripe*3+J/3+2*(Stripe%3))%6]);
+                }
+            }
+            for(double D:{-1.,1.})
+            {
+                const double Y=D*127.;
+                Tile(0.,Distance,Y-12.,Y+12.,3.,Accent);
+                for(int J=0;J<Steps;++J)
+                {
+                    const V C=From+R.RotateVector(V((J+.5)*Long,Y,3.35));
+                    const V U=R.RotateVector(V(17.,0,0)),W=R.RotateVector(V(0,7.,0));
+                    K.Art(Id).Quad(K.At(C-U),K.At(C-W),K.At(C+U),K.At(C+W),Shell);
+                }
+            }
+        };
+        Walk(V(-2680.,-1480.,0.),5360.,0.,41,Dark);
+        Walk(V(-2680.,1480.,0.),5360.,0.,41,Jade);
+        for(double S:{-1.,1.})
+        {
+            // Both side walks land at the outer ends of the valet
+            // beds, preserving the straight route along the gallery.
+            Walk(V(S*2830.,-1620.,0.),1709.,UE_DOUBLE_PI*.5,13,Dark);
+            for(double D:{-1.,1.})
+            {
+                const Ink Accent=D<0?Dark:Jade;
+                const int Id=K.Paving();
+                auto Brick=[&](double U,double W,double X,double Y,Ink Paint)
+                {
+                    K.Box(Id,V(S*U,D*W,-6.),V(X,Y,9.4),Paint);
+                };
+                for(int J=0;J<3;++J)
+                    Brick(2685.,1390.+90.*J,4.5,44.,Sills[2*J]);
+                // Each arch has its own approach. Pull paving into the
+                // grass in shorter slabs where the planting starts.
+                for(int J=0;J<4;++J)
+                {
+                    Brick(1390.,1671.+100.*J,101.,48.,J%2?Shell:Sills[1]);
+                    Brick(1537.,1671.+100.*J,41.,48.,J%2?Sills[1]:Shell);
+                    Brick(1274.,1671.+100.*J,9.,47.,Accent);
+                    Brick(1592.,1671.+100.*J,9.,47.,Accent);
+                }
+                Brick(1510.,2420.,323.,347.,Grout);
+                auto& M=K.Art(Id);
+                for(int I=-3;I<=3;++I)
+                    for(int J=-3;J<=3;++J)
+                    {
+                        const V C=V(1510.*S+91.*I,D*2420.+98.*J,4.5);
+                        const V X(44.,0.,0.),Y(0.,47.5,0.);
+                        M.Quad(K.At(C-X-Y),K.At(C+X-Y),K.At(C+X+Y),K.At(C-X+Y),
+                            FMath::Max(FMath::Abs(J),FMath::Abs(I))==3?Accent:Sills[(37+I*3+J*4+I*J)%6]);
+                    }
+                for(int J=-1;J<=1;++J)
+                {
+                    double U=1187.;
+                    for(int I=0;I<4;++I)
+                    {
+                        const double Size=I==3?(D<0.?44.:103.):48.;
+                        Brick(U-Size-2.,2420.+J*88.,Size,42.,I%2?Sills[3]:Shell);
+                        U-=104.;
+                    }
+                }
+            }
+        }
+        const int Curb=K.Paving();
+        // A few worn steps meet the exact edges of the two mosaics.
+        for(int I=-3;I<=3;++I)
+        {
+            K.Box(Curb,V(106.*I,-1662.,-6.),V(51.,40.,9.),Sills[3+I%3]);
+            const double X=93.*I;
+            const double Dist=2440.-sqrt(668.*668.-X*X)-11.;
+            K.Box(Curb,V(X,(1620.+Dist)*.5,-6.),V(45.,(Dist-1625.)*.5,9.),Sills[3+I%3]);
+        }
+    }
+
+    // The bench has its own iron frame and can stay standing after the
+    // pergola above it has gone. The gaps below its seat are open.
+    void Seat(V Root,double S,double Span,Ink Coat)
+    {
+        const int Bench=K.Panel(ENightPart::Prop,115);
+        const Ink Walnut(0x6b3521,.7f),Honey(0xb96634,.61f);
+        auto Slat=[&](V Offset,V Half,Ink Dye,double Tilt=0.)
+        {
+            K.Box(Bench,Root+Offset,Half,Dye,FQuat(V::RightVector,Tilt));
+        };
+        K.Block(Bench,Root+V(0,0,46),V(33.,Span,5.));
+        K.Block(Bench,Root+V(33.*S,0,77.),V(4.,Span,31.),FQuat(V::RightVector,S*.13));
+        for(int I=-2;I<=2;++I)
+            Slat(V(I*13.,0,48.),V(5.7,Span,2.5),I%2?Honey:Walnut);
+        for(int I=0;I<5;++I)
+            Slat(V((30.+I*1.42)*S,0,55.+I*11.),V(2.6,Span,4.9),I==4?Gold:I%2?Honey:Walnut,.13*S);
+        for(double End:{-1.,1.})
+        {
+            const double Y=(Span-14.)*End;
+            K.Block(Bench,Root+V(0,Y,24.),V(28.,5.,21.));
+            for(double D:{-1.,1.})
+            {
+                const V F=Root+V(D*24.,Y,4.);
+                K.Rod(Bench,F,Root+V(D*16.,Y,46.),4.2,Coat);
+                Slat(V(D*24.,Y,6.),V(7.,7.,2.),Gold);
+                Slat(V(D*16.,Y,53.),V(3.2,3.2,18.),Coat);
+            }
+            Slat(V(0,Y,41.),V(32.,5.,3.),Coat);
+            Slat(V(0,Y,72.),V(29.,5.1,2.7),Gold);
+            Slat(V(35.*S,Y,75.),V(2.5,4.,29.),Coat,.13*S);
+        }
+    }
+
+    void Bough(int Id,V At,int Serial,bool Peach)
+    {
+        auto& Flora=K.Ribbon(Id);
+        const Ink Pine(0x235b34,.08f),Fern(0x529839,.16f),Bud(0x8cb73e,.18f),
+            Wine(Peach?0xc83725:0x972875,.115f),Blush(Peach?0xff8956:0xe786bc,.15f,.04f,.06f);
+        const double Phase=1.83*Serial;
+        for(int J=0;J<7;++J)
+        {
+            const double A=Phase+J*2.4;
+            const V Start=At+Ray(A)*(J+1.)+V(0,0,4.);
+            const V Side=Ray(A+UE_DOUBLE_PI*.5)*12.;
+            const V Ridge=Start+Ray(A)*21.+V(0,0,13.);
+            const V Tip=Start+Ray(A)*(37.+3.*(J%4))+V(0,0,-6.+15.*cos(Phase+J));
+            Flora.Quad(K.At(Start),K.At(Ridge-Side-V(0,0,5.)),K.At(Tip),K.At(Ridge),J%2?Fern:Pine);
+            Flora.Quad(K.At(Tip),K.At(Ridge+Side-V(0,0,5.)),K.At(Start),K.At(Ridge),J%3?Bud:Fern);
+        }
+        if(Serial%4==2)return;
+        const double A=7.+Serial*.62;
+        const V Tip=At+Ray(A)*13.-V(0,0,43.+23.*sin(Phase));
+        Flora.Rod(K.At(At),K.At(Tip),1.6,Pine,4);
+        for(int J=0;J<6;++J)
+        {
+            const double T=J*.2,Size=11.-T*7.;
+            const V P=FMath::Lerp(At,Tip,T)+Ray(Phase+J*2.4)*(Size*.43);
+            Flora.Globe(K.At(P),V(Size,Size,Size*1.6),J<2?Wine:Blush,6);
+        }
+    }
+
+    void Arbour(double S)
+    {
+        const int Id=K.Panel(ENightPart::Timber,230);
+        const Ink Wood(0xad5029,.65f),Pale(0xd87b41,.66f),Vine(0x45552b,.82f);
+        const Ink Lacquer=S<0.?Jade:Dark;
+        const V Rest(1510.*S,-2420.*S,0);
+        auto At=[&](double U,double W,double Z){return Rest+V(S*U,W,Z);};
+        for(double D:{-1.,1.})
+        {
+            for(double Side:{-1.,1.})
+            {
+                const double U=176.*D,W=Side*268.;
+                K.Block(Id,At(U,W,134.),V(13.,13.,134.));
+                K.Box(Id,At(U,W,25.),V(21.,21.,23.),Frame);
+                K.Box(Id,At(U,W,51.),V(22.,22.,4.),Shell);
+                K.Box(Id,At(U,W,60.),V(17.,17.,5.),Gold);
+                K.Box(Id,At(U,W,152.),V(11.,11.,89.),Lacquer);
+                K.Box(Id,At(U,W,242.),V(14.,14.,6.),Gold);
+                K.Box(Id,At(U,W,253.),V(18.,18.,5.),Shell);
+                K.Box(Id,At(U,W,265.),V(22.,22.,7.),Wood);
+                K.Rod(Id,At(U,W,197.),At(U,W-Side*89.,273.),9.,Pale,6);
+                if(D==Side)
+                {
+                    V Previous=At(U+14.,W,16.);
+                    for(int I=1;I<=22;++I)
+                    {
+                        const double A=.76*I;
+                        const V Spot=At(U+15.*cos(A),W+15.*sin(A),16.+I*12.);
+                        K.Rod(Id,Previous,Spot,2.4,Vine,5);
+                        Previous=Spot;
+                        if(I%6==0 || I==21)Bough(Id,Spot,I,S>0.);
+                    }
+                }
+            }
+            K.Box(Id,At(D*176.,0,279.),V(11.,326.,8.),Wood);
+            K.Box(Id,At(D*176.,0,287.),V(12.,325.,2.),Pale);
+            K.Block(Id,At(D*176.,0,280.),V(11.,326.,9.));
+            for(int I=0;I<=10;++I)
+            {
+                const V Spot=At(184.*D,-291.+58.*I,293.+4.*sin(I*5.));
+                if(I%5!=3 || D<0.)
+                {
+                    K.Rod(Id,At(176.*D,-291.+58.*I,284.),Spot+V(0,0,4.),3.1,Vine,5);
+                    Bough(Id,Spot,I+(D>0.?5:0),S>0.);
+                }
+            }
+        }
+        for(int J=-6;J<=6;++J)
+        {
+            const double W=48.*J;
+            K.Solid(Id,At(0,W,296.),V(220.,7.,7.),Wood);
+            for(double D:{-1.,1.})
+            {
+                K.Box(Id,At(210.*D,W,295.),V(10.,7.6,7.6),Gold);
+                K.Box(Id,At(222.*D,W,296.),V(3.,7.6,8.),Lacquer);
+            }
+        }
+        Seat(At(107.,0.,0.),S,164.,Lacquer);
+    }
+
+
+    // An oversized match clock faces the board. The White plunger is
+    // up. These hands are set pieces, so clients see the same position.
+    void MatchClock()
+    {
+        const int Id=K.Panel(ENightPart::Prop,165);
+        const V Base(-1580.,-2420.,0.);
+        const Ink Walnut(0x742c20,.42f),Mahogany(0x441920,.37f),Red(0xe74336,.31f,.32f);
+        auto& M=K.Art(Id);
+        const FQuat Face=K.Turn(FQuat(V::RightVector,UE_DOUBLE_PI*.5));
+        for(double S:{-1.,1.})
+        {
+            const V C=Base+V(0.,S*87.,0.);
+            K.Block(Id,C+V(0,0,39.),V(42.,49.,35.));
+            K.Box(Id,C+V(0.,0.,9.),V(53.,60.,6.),Dark);
+            K.Box(Id,C+V(0.,0.,18.),V(48.,55.,3.),Gold);
+            K.Box(Id,C+V(0.,0.,42.),V(41.,49.,21.),Jade);
+            K.Box(Id,C+V(0.,0.,65.),V(45.,53.,4.),Gold);
+            for(int J=-1;J<=1;++J)
+            {
+                const V B=C+V(41.,J*28.,41.);
+                K.Box(Id,B,V(1.8,7.,7.),Sea,FQuat(V::ForwardVector,UE_DOUBLE_PI*.25));
+            }
+        }
+        K.Box(Id,Base+V(0.,0.,74.),V(61.,172.,6.),Mahogany);
+        K.Box(Id,Base+V(0.,0.,83.),V(58.,169.,3.),Gold);
+        K.Box(Id,Base+V(0,0,154),V(47.,159.,68.),Walnut);
+        K.Box(Id,Base+V(0,0,225),V(50.,162.,3.),Gold);
+        K.Box(Id,Base+V(0,0,233),V(54.,167.,5.),Mahogany);
+        K.Block(Id,Base+V(0.,0.,153.),V(49.,163.,85.));
+        for(double S:{-1.,1.})
+        {
+            const V C=Base+V(0.,S*78.,154.);
+            const V T=Base+V(0.,S*78.,238.);
+            const double H=S>0?31.:15.;
+            M.Drum(K.At(T+V(0,0,3)),24.,6.,Dark,18);
+            M.Drum(K.At(T+V(0,0,H*.5)),10.,H,Gold,12);
+            M.Drum(K.At(T+V(0,0,H)),28.,8.,Gold,20);
+            M.Drum(K.At(T+V(0,0,H+6.)),24.,5.,S>0?Pearl:Ebony,20);
+            K.Block(Id,T+V(0,0,H*.5+4.),V(18.,18.,H*.5+4.));
+            auto Disc=[&](double X,double R,double Depth,Ink Paint)
+            {
+                M.Drum(K.At(C+V(X,0.,0.)),R,Depth,Paint,36,Face);
+            };
+            Disc(49.,65.,6.,Mahogany);
+            Disc(54.,62.,6.,Gold);
+            Disc(57.,55.,3.,S>0?Pearl:Dark);
+            const Ink Inked=S>0?Dark:Shell;
+            auto Line=[&](double A,double Length,double Start,double W,double X,Ink Dye)
+            {
+                const FQuat Q(V::ForwardVector,A);
+                K.Box(Id,C+V(X,0.,0.)+Q.RotateVector(V(0.,0.,Start+Length*.5)),V(.64,W,Length*.5),Dye,Q);
+            };
+            for(int I=0;I<60;++I)
+            {
+                const double A=I*UE_DOUBLE_PI/30.;
+                Line(A,I%5?3.:9.,I%5?49.:43.,I%5?.6:1.85,59.,I%15?Inked:Red);
+            }
+            Line(S>0?5.77:3.98,48.,-7.,1.75,60.4,Inked);
+            Line(S>0?5.17:5.04,35.,-6.,2.75,61.7,Inked);
+            Line(S>0?.64:4.68,56.,-11.,.82,63.1,Red);
+            Disc(63.,5.5,4.,Gold);
+            // Winding keys and brass inspection covers on the back.
+            Disc(-49.,44.,4.,Mahogany);
+            Disc(-51.,36.,4.,Gold);
+            Disc(-54.,32.,4.,Dark);
+            Disc(-57.,9.,7.,Gold);
+            const FQuat Turn(V::ForwardVector,.4*S);
+            K.Box(Id,C+V(-62.,0.,0.),V(3.5,7.,20.),Gold,Turn);
+            for(double End:{-1.,1.})
+                M.Drum(K.At(C+V(-66.,0.,0.)+Turn.RotateVector(V(0.,0.,End*15.))),3.,2.,Mahogany,8,Face);
+        }
+    }
+
+    // An ice cart with turned wheels, stainless tubs and a
+    // separate striped parasol. The hub supports the ribs.
+    void Gelato()
+    {
+        const V Base(1550.,2420.,0);
+        const int Cart=K.Panel(ENightPart::Prop,145),Shade=K.Panel(ENightPart::Prop,70);
+        K.RestOn(Shade,Cart);
+        const Ink Ice(0xffefce,.48f),Mint(0x87dbb0,.58f),Cherry(0xec4e57,.51f),
+            Silver(0xb6d6dc,.2f,.66f),Tyre(0x241e25,.71f),Blue(0x32748d,.32f);
+        auto& M=K.Art(Cart);
+        const FQuat Axis=K.Turn(FQuat(V::RightVector,.5*UE_DOUBLE_PI));
+        K.Solid(Cart,Base+V(0,0,84.),V(54.,128.,42.),Cherry);
+        K.Box(Cart,Base+V(0,0,49.),V(56.,130.,5.),Ruby);
+        K.Box(Cart,Base+V(0,0,114.),V(55.,129.,3.),Gold);
+        K.Box(Cart,Base+V(0,0,129.),V(62.,134.,5.),Ice);
+        for(double D:{-1.,1.})
+        {
+            K.Box(Cart,Base+V(54.*D,0,86.),V(1.,113.,22.),Ice);
+            K.Box(Cart,Base+V(55.*D,0,86.),V(1.,108.,18.),Jade);
+            for(int J=-4;J<=4;++J)
+                K.Box(Cart,Base+V(56.*D,24.*J,86.),V(1.,6.,6.),J%2?Gold:Pearl,FQuat(V::ForwardVector,.25*UE_DOUBLE_PI));
+            const V Wheel=Base+V(66.*D,-67.,48.);
+            M.Hoop(K.At(Wheel),39.,5.,Tyre,26,6,Axis);
+            M.Hoop(K.At(Wheel),34.,2.5,Gold,24,5,Axis);
+            for(int J=0;J<7;++J)
+            {
+                const double A=J*UE_DOUBLE_PI/7.;
+                const V Spoke(0,34.*cos(A),34.*sin(A));
+                K.Rod(Cart,Wheel-Spoke,Wheel+Spoke,1.15,Silver,5);
+            }
+            M.Drum(K.At(Wheel),9.,16.,Gold,12,Axis);
+            K.Block(Cart,Wheel,V(5.,35.,38.));
+            const V Leg=Base+V(D*42.,104.,7.);
+            K.Rod(Cart,Leg,Leg+V(0,0,39.),4.,Dark);
+            M.Drum(K.At(Leg),8.,6.,Tyre,10);
+            K.Rod(Cart,Base+V(46.*D,123.,85.),Base+V(46.*D,185.,106.),4.,Silver);
+        }
+        K.Rod(Cart,Base+V(-65.,-67.,48.),Base+V(65.,-67.,48.),5.5,Dark);
+        K.Rod(Cart,Base+V(-46.,185.,106.),Base+V(46.,185.,106.),5.,Tyre);
+        K.Block(Cart,Base+V(0.,181.,105.),V(46.,6.,6.));
+        for(int I=-1;I<=1;++I)
+        {
+            const V Lid=Base+V(7.,I*73.,134.);
+            M.Drum(K.At(Lid),28.,4.,Silver,18);
+            M.Globe(K.At(Lid+V(0,0,2.)),V(24.,24.,11.),Silver,16);
+            M.Drum(K.At(Lid+V(0,0,14.)),5.,6.,Dark,10);
+            M.Drum(K.At(Lid+V(0,0,18.)),7.,3.,Gold,10);
+        }
+
+        // A small enamel cone on the wheel side advertises three
+        // flavours. The scalloped skirt follows each rib into its tip.
+        const V Sign=Base+V(0.,-129.,79.);
+        K.Box(Cart,Sign+V(0.,0.,5.),V(33.,3.,30.),Dark);
+        K.Box(Cart,Sign+V(0.,-4.,5.),V(30.,2.,27.),Blue);
+        M.Lathe(K.At(Sign+V(0,-8,0)),-17.,9.,1.5,10.,Shell,10);
+        for(int I=-1;I<=1;++I)
+            M.Globe(K.At(Sign+V(I*7.,-9.,I?12.:19.)),V(7.8),I<0?Mint:I?Cherry:Ice,10);
+        const V Stem=Base+V(-43.,17.,0.);
+        K.Rod(Shade,Stem+V(0,0,133.),Stem+V(0,0,341.),5.,Gold);
+        K.Block(Shade,Stem+V(0,0,235.),V(5.,5.,102.));
+        K.Art(Shade).Globe(K.At(Stem+V(0,0,345.)),V(11.),Gold,12);
+        auto& Sail=K.Ribbon(Shade);
+        const Ink Stripe(0xed4248,.05f),Cream(0xfff4db,.05f);
+        constexpr int Count=12;
+        auto Point=[&](double I,double R,double Height)
+        {
+            return Stem+Ray(I*2.*UE_DOUBLE_PI/Count)*R+V(0,0,Height);
+        };
+        for(int I=0;I<Count;++I)
+        {
+            const V End=Point(I,158.,269.);
+            K.Rod(Shade,Stem+V(0,0,335.),Point(I,87.,315.),2.6,Gold,6);
+            K.Rod(Shade,Point(I,87.,315.),End,2.35,Gold,6);
+            K.Rod(Shade,Stem+V(0,0,278.),Point(I,87.,315.),1.54,Silver,5);
+            K.Art(Shade).Globe(K.At(End),V(4.7),Gold,8);
+            const Ink Dye=I%2?Stripe:Cream;
+            for(int J=0;J<4;++J)
+            {
+                const double A=J*.25,B=A+.25;
+                auto Q=[&](double T,double Radius,double H,double Sag)
+                {
+                    return K.At(Point(I+T,Radius,H-Sag*sin(UE_DOUBLE_PI*T)));
+                };
+                Sail.Quad(Q(A,3.,338.,0.),Q(A,88.,318.,3.),Q(B,88.,318.,3.),Q(B,3.,338.,0.),Dye);
+                Sail.Quad(Q(A,88.,318.,3.),Q(A,158.,271.,5.),Q(B,158.,271.,5.),Q(B,88.,318.,3.),Dye);
+                Sail.Quad(Q(A,158.,271.,5.),Q(A,158.,262.,19.),Q(B,158.,262.,19.),Q(B,158.,271.,5.),Dye);
+            }
+        }
+        // A ring of strips follows each pitch. The outer tier is
+        // walkable and offers the same cover from every compass point.
+        for(int I=0;I<12;++I)
+        {
+            const double A=UE_DOUBLE_PI*(I+.5)/6.;
+            const V D=Ray(A);
+            const FQuat R(V::UpVector,A);
+            K.Block(Shade,Stem+D*120.+V(0,0,290.),V(44.,38.,4.),R*FQuat(V::RightVector,.561));
+            K.Block(Shade,Stem+D*64.+V(0,0,319.),V(24.,20.,4.),R*FQuat(V::RightVector,.23));
+        }
+        K.Block(Shade,Stem+V(0,0,328.),V(43.,43.,5.));
+        K.Block(Shade,Stem+V(0,0,333.),V(21.,21.,5.));
+    }
+
     void Chess()
     {
         const int Path=K.Paving();
@@ -455,5 +854,9 @@ void SunCourts(FNightLandscape& Site,FVector Origin,double Yaw)
     SunCourtsArt::FCourts Court{K};
     Court.Chess();
     Court.Fountain();
+    Court.Walks();
+    Court.MatchClock();
+    Court.Gelato();
+    for(double S:{-1.,1.})Court.Arbour(S);
 }
 }
