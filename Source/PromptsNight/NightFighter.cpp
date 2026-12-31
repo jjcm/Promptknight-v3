@@ -1130,6 +1130,26 @@ void ANightFighter::BroadcastShot_Implementation(int32 Kind,uint8 Tier,uint8 Var
     }
 }
 
+float ANightFighter::WearerFov(FVector Eye,float Wide,float Scene) const
+{
+    const float Zoom=ScopeProgress();
+    if(Zoom<=0.f || Scoped() || Gliding || Winner || OnPodium || IsValid(Ride) || !Alive() ||
+       !Body || !Body->Rig || !Body->Rig->IsOctopus())return Scene;
+    // The low mantle can leave the frame before the rim has darkened.
+    // Give it more room when cover has shortened the shoulder. Use the
+    // horizontal boom, independent of tentacle motion and landing bob.
+    const double Arm=FVector::Dist2D(Eye,GetActorLocation());
+    const float Edge=FMath::Lerp(73.,43.,FMath::SmoothStep(90.,285.,Arm));
+    const float Blend=FMath::SmoothStep(.08f,NightHandling::ScopeThreshold,Zoom);
+    return FMath::Max(Scene,FMath::Lerp(Wide,Edge,Blend));
+}
+
+void ANightFighter::EndViewTarget(APlayerController* PC)
+{
+    if(Body && PC && PC->IsLocalController())Body->FrameForScope(false);
+    Super::EndViewTarget(PC);
+}
+
 void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
 {
     const auto W=WeaponStats();
@@ -1147,12 +1167,19 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
     FX.ColorContrast=FVector4(1,1,1,1.045);
     FX.ColorSaturation=FVector4(1.03,1,1.02,1.1);
     FX.VignetteIntensity=.28f+(IsValid(Ride)?0.f:LocalZoom*.21f);
+    View.bUseFirstPersonParameters=false;
     if(const auto* State=GetWorld()->GetGameState<ANightState>();State && State->ReplayAge()>=0.f)
     {
+        if(Body)Body->FrameForScope(false);
         NightFinale::Camera(GetWorld(),State->FinalShot,State->ReplayAge(),View);
         return;
     }
-    if(IsValid(Ride) && (!Passenger() || UsingTool())){Ride->DriveView(Face,View);return;}
+    if(IsValid(Ride) && (!Passenger() || UsingTool()))
+    {
+        if(Body)Body->FrameForScope(false);
+        Ride->DriveView(Face,View);
+        return;
+    }
     // Smooth locomotion separately. A new gun can be in hand while the
     // old zoom is winding down. Never apply that zoom to the incoming lens.
     float Wide=83.f;
@@ -1198,6 +1225,12 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
 #endif
     View.Rotation=Face;
     View.FOV=CameraFov;
+    View.FirstPersonFOV=WearerFov(View.Location,TravelFov,CameraFov);
+    View.FirstPersonScale=1.f;
+    View.bUseFirstPersonParameters=View.FirstPersonFOV>CameraFov;
+    const auto* PC=GetWorld()->GetFirstPlayerController();
+    if(Body && PC && PC->IsLocalController() && PC->GetViewTarget()==this)
+        Body->FrameForScope(View.bUseFirstPersonParameters);
     View.bConstrainAspectRatio=false;
     View.AspectRatioAxisConstraint=EAspectRatioAxisConstraint::AspectRatio_MaintainYFOV;
 }

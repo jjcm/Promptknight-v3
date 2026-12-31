@@ -243,6 +243,8 @@ done
 
 Inspect `Saved/Shots/<name>/f*.png` alongside `travel.csv`. With the stick still, the rail should remain below the dot through both zooms. When `pull` is nonnegative during the climb, the scope ring should stay in place and the targeting marks should disappear. Review the images for the ring. The CSV's `hidden` flag only records shooter visibility.
 
+During sniper zoom, Sumi should move toward the dark rim before the crosshair takes over. Check both directions, including the ground shadow. The octopus rig uses a wider projection for its own body and weapon during this transition. The world, reticle and muzzle keep the original sight line. `Sight/travel.csv` reports how many sampled body points project into the frame. A zero while `hidden` is zero can indicate early cropping. These samples do not measure occlusion by scenery or the scope mask.
+
 For the network check, use a fresh tag and an available loopback port. This starts a local host and guest with 160 ms of added delay each way, 15 ms of variation and 2% loss.
 
 ```sh

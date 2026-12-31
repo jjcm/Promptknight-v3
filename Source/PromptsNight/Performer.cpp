@@ -10,6 +10,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/PoseableMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "ProceduralMeshComponent.h"
 #include "Engine/World.h"
@@ -69,6 +70,8 @@ bool UPerformer::Dress(const FString& Id)
     if(Rig && Rig==Next)return true;
     const bool Visible=FApp::CanEverRender() && GetWorld()->GetNetMode()!=NM_DedicatedServer;
     if(!Next || (Visible && !Next->Skin.IsValid()))return false;
+    FrameForScope(false);
+    if(ScopeShadow)ScopeShadow->SetSkinnedAssetAndUpdate(nullptr);
     SurfacePose.Reset();
     Rig=Next;
     RehearsalGun=-1;
@@ -113,6 +116,37 @@ bool UPerformer::Dress(const FString& Id)
     if(Visible)
         if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())FX->Combat.Prime(*this);
     return true;
+}
+
+void UPerformer::FrameForScope(bool Active)
+{
+    const auto Type=Active?EFirstPersonPrimitiveType::FirstPerson:EFirstPersonPrimitiveType::None;
+    if(!Skin || Skin->FirstPersonPrimitiveType==Type)return;
+    // The body, eyes and held gun must share a projection. Never move a
+    // bone or the physical muzzle, even for one frame.
+    UPrimitiveComponent* Parts[]={Skin,Cornea,Lids,Prop,Cell,Slide,Connector,Assist,Thruster};
+    for(auto* PartMesh:Parts)
+        if(PartMesh)PartMesh->SetFirstPersonPrimitiveType(Type);
+
+    // First-person primitives lose their world shadows. Share the existing
+    // posed bones with a hidden caster only on the local camera subject.
+    if(Active)
+    {
+        if(!ScopeShadow)
+        {
+            ScopeShadow=Part<USkeletalMeshComponent>(Skin);
+            ScopeShadow->SetComponentTickEnabled(false);
+            ScopeShadow->SetHiddenInGame(true);
+            ScopeShadow->SetCastHiddenShadow(true);
+        }
+        if(ScopeShadow->GetSkinnedAsset()!=Rig->Skin.Get())
+            ScopeShadow->SetSkinnedAssetAndUpdate(Rig->Skin.Get());
+    }
+    if(ScopeShadow)
+    {
+        ScopeShadow->SetLeaderPoseComponent(Active?Skin.Get():nullptr);
+        ScopeShadow->SetCastShadow(Active);
+    }
 }
 
 void UPerformer::ShowZones(bool Enabled)

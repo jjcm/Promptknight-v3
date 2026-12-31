@@ -144,6 +144,16 @@ namespace
             LargestStep=FMath::Max(LargestStep,(Point-PreviousAim).Size());
             PreviousAim=Point;
             if(Hero.ScopeProgress()!=(Hero.Gun==Sniper?Hero.LocalZoom:0.f))return Fail(TEXT("wrong optic"));
+            const bool Radial=Hero.Body && Hero.Body->Rig && Hero.Body->Rig->IsOctopus();
+            if(Hero.Skin==TEXT("sumi") && !Radial)return Fail(TEXT("missing Sumi rig"));
+            const bool Transition=Hero.Gun==Sniper && Hero.LocalZoom>0.f && !Hero.Scoped() && Radial;
+            if(FMath::Abs(View.FOV-NightHandling::AimFov(83.f,Stats.Lens,Hero.LocalZoom))>.01f)
+                return Fail(TEXT("scene magnification changed"));
+            if(View.bUseFirstPersonParameters && (!Transition || View.FirstPersonScale!=1.f ||
+               View.FirstPersonFOV<View.FOV || View.FirstPersonFOV>83.f))
+                return Fail(TEXT("wearer lens outside scope transition"));
+            if(Transition && Hero.LocalZoom>=.5f && (!View.bUseFirstPersonParameters || View.FirstPersonFOV<43.f))
+                return Fail(TEXT("wearer cropped before scope"));
             if(Hero.Scoped() && tan(Stats.Lens*PI/360.)/tan(View.FOV*PI/360.)<.95)
                 return Fail(TEXT("scope before magnification"));
             if(T==Touch || T==3*Hz-1)
