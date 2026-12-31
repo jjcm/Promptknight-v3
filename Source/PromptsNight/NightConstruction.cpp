@@ -1333,6 +1333,10 @@ bool NightChecks::Construction(UWorld* World)
                     if(B.Landing!=INDEX_NONE)
                     {
                         Good&=A.IsLive(B.Landing)==Balcony &&
+                            // Just inside the doorway the room owns the floor.
+                            // Outside, only the balcony should catch your feet.
+                            Cast(V(0.,4.*S,16.),V(0.,4.*S,-16.))==((Whole || Pass!=2)?B.Floor:INDEX_NONE) &&
+                            Cast(V(0.,34.*S,16.),V(0.,34.*S,-16.))==(Balcony?B.Landing:INDEX_NONE) &&
                             Cast(V(0.,120.*S,42.),V(0.,120.*S,-30.))==(Balcony?B.Landing:INDEX_NONE) &&
                             Cast(V(0.,191.*S,54.),V(0.,280.*S,54.))==(Balcony?B.Landing:INDEX_NONE);
                     }

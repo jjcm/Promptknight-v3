@@ -69,10 +69,12 @@ namespace SkyhotelArt
     constexpr double WallH=360.;       // wall height under slab
     constexpr double Slab=20.;         // slab thickness
     constexpr int Storeys=11;
+    constexpr double BalconyRadius(int Level){return Level<=7?330.:300.;}
     constexpr double DoorH=260., DoorW=220.;
 
 #include "NightSkyPrint.inl"
 #include "NightSkyLetters.inl"
+#include "NightSkyRelief.inl"
 #include "NightSkyRooms.inl"
 #include "NightSkyBar.inl"
 #include "NightSkyLounger.inl"
@@ -118,18 +120,9 @@ namespace SkyhotelArt
             K.Box(Id,V(X,Y+N*(T*.5+4.),Base+Top+24.),V(HW+22.,8.,5.),Saffron);
             K.Box(Id,V(X,Y+N*(T*.5+2.),Z1-6.),V(Half,6.,5.),Saffron);
             K.Box(Id,V(X,Y+N*(T*.5+4.),Z1-16.),V(Half-12.,8.,5.),Brass);
-            // art deco sunburst relief above window
-            const V C(X,Y+N*(T+3.),Base+Top+28.);
-            K.Rod(Id,C,C+V(0,N*4.,0),5.,Brass,6);
-            for(int i=0;i<7;++i)
-            {
-                const double A=(-.5+i/6.)*2.6,r=34.+12.*(i%2);
-                const double dx=FMath::Sin(A)*r,dz=FMath::Cos(A)*r;
-                K.Rod(Id,C+V(0,N*2.,0),C+V(dx,N*2.,dz),2.5,i%2?Saffron:Brass,4);
-            }
-            // vertical jade ribs on piers
-            K.Box(Id,V(X0+PierW*.5,Y+N*(T+2.),Base+H*.5),V(4.,3.,(H-40.)*.5),Jade);
-            K.Box(Id,V(X1-PierW*.5,Y+N*(T+2.),Base+H*.5),V(4.,3.,(H-40.)*.5),Jade);
+            Fanlight(K,Id,V(X,Y,Base),N,Balcony);
+            for(double Xc:{X0+PierW*.5,X1-PierW*.5})
+                GuestReeds(K,Id,V(Xc,Y,Base),N,Balcony);
             return Id;
         }
 
@@ -1230,7 +1223,6 @@ namespace SkyhotelArt
             const double Base=Level*Step,S=Side;
             const bool Low=Level<=7,Up=(Level==7 || Level==10);
             const int Last=Low?2:1;
-            const Ink Jewel[5]={Velvet,Saffron,Jade,Water,CoralLight};
             int Id=Front;
             auto B=[&](double x,double y,double z,double hx,double hy,double hz,Ink c){K.Box(Id,V(x,S*y,Base+z),V(hx,hy,hz),c);};
             auto D=[&](double x,double y,double z,double hx,double hy,double hz,Ink c){K.Solid(Id,V(x,S*y,Base+z),V(hx,hy,hz),c);};
@@ -1240,8 +1232,22 @@ namespace SkyhotelArt
             {
                 const double Start=Centre-430.+(Bay==0?Inset:0.);
                 const double End=Centre+430.-(Bay==Last?Inset:0.);
-                if(Solid)D((Start+End)*.5,Y,Z,(End-Start)*.5,Depth,Height,Coat);
-                else B((Start+End)*.5,Y,Z,(End-Start)*.5,Depth,Height,Coat);
+                auto Segment=[&](double From,double To)
+                {
+                    const double CentreX=(From+To)*.5,HalfX=(To-From)*.5;
+                    if(Solid)D(CentreX,Y,Z,HalfX,Depth,Height,Coat);
+                    else B(CentreX,Y,Z,HalfX,Depth,Height,Coat);
+                };
+                // The projecting floor above replaces these courses.
+                // A continuous cap lay flush in the balcony, causing a
+                // flashing gold stripe and a ledge after demolition.
+                if(Level%2==0 && Level+1<Storeys && Z-Height>=WallH)
+                {
+                    const double Next=BalconyRadius(Level+1);
+                    Segment(Start,Centre-Next);
+                    Segment(Centre+Next,End);
+                }
+                else Segment(Start,End);
             };
             Band(-20.,1300.,364.,20.,4.,CoralLight);
             Band(-20.,1308.,371.,28.,3.,Cream,true);
@@ -1271,20 +1277,13 @@ namespace SkyhotelArt
                     R(V(x,1300.,470.),V(x,1300.,520.),7.,GlassLit,6);
                 }
                 R(V(x,1314.,30.),V(x,1330.,30.),6.,GlassLit,6);
-                // stained jewel fan motif, drawn from a brass hub
-                for(int Sg=-1;Sg<=1;Sg+=2)
-                    for(int r=0;r<9;++r)
-                    {
-                        const double A=(-1.+r/4.)*1.1,Len=r%2?62.:46.;
-                        R(V(x,1307.,200.),V(x+FMath::Sin(A)*Len,1312.,200.+Sg*FMath::Cos(A)*Len),3.,Jewel[(r+Level+i)%5],4);
-                    }
-                R(V(x,1305.,200.),V(x,1314.,200.),9.,Brass,8);
+                PierMedal(K,Id,x,S,Base,Level);
             }
             if(Level%2==0)return;
             Id=K.Panel(ENightPart::Masonry);
             K.RestOn(Id,Floor);
-            const double HX=Low?330.:300.,x=Centre;
-            D(x,1390.,-10.,HX,120.,10.,Marble);
+            const double HX=BalconyRadius(Level),x=Centre;
+            D(x,1395.,-10.,HX,115.,10.,Marble);
             B(x,1380.,-24.,HX-40.,100.,4.,Jade);
             B(x,1390.,-31.,HX-90.,110.,3.,Saffron);
             // low shootable balustrade for cover

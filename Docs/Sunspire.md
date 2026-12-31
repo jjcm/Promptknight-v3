@@ -12,6 +12,12 @@ Follow the illuminated SUNSPIRE sign uphill. The spur on the east side climbs 25
 
 Take either stair to the landings 11.4 or 22.8 m above reception. Each level opens onto a sun lounge, a tea terrace, a palm court and a card room. Look for the scalloped awnings. The brass compass in each niche marks the turn back to the gallery. The stepped roofs can take a glider landing, with cover below and a clear lane along the stairs.
 
+### The guest windows
+
+From the chessboard look for the [sunrise medallions](../Source/PromptsNight/NightSkyRelief.inl) between pairs of amber lamps. Their enamel changes colour at the setbacks. On balcony floors the lamps sit higher on the wall. A row of nine diamonds below a window marks a raised sill.
+
+The brass lintel and fan stop below the next floor. Where a balcony projects over a window, the cornice ends on either side of its slab. The room and balcony meet exactly 12.8 m from the centre line. Breaking the balcony removes the whole platform, including the strip just outside the door.
+
 ### Suites and salons
 
 Try the garden side of the ground floor for the music salon. You can see the soundboard through the raised piano lid. Try a shot under the open edge, then raise your aim to hit the lid. The keyboard spans A0 to C8, with 52 white and 36 black keys. The cello and gramophone each provide separate cover.
@@ -57,7 +63,7 @@ bash Tools/ue.sh exercise -NightSandbox -NightCache=spirecheck -nullrhi -NoSound
   -NightCheck -NightConstruction -NightSunspire
 ```
 
-The furniture test clears two capsule lanes in each room. It fires across the piano at two heights, breaks every instrument group separately and retests the rooms after restoring the damage log. The rooftop test lands a player on each of 24 canvas panels, tests all five aisles and checks which parts survive a broken slab. A second test removes the slab above each hanging fixture in turn. It checks the matching lamps, range hoods, pan racks and cup shelves, then verifies their collision on reset.
+The destruction test probes both sides of every balcony doorway. It verifies the supporting floor before a hit, after the balcony breaks and after the building resets. The furniture test clears two capsule lanes in each room. It fires across the piano at two heights, breaks every instrument group separately and retests the rooms after restoring the damage log. The rooftop test lands a player on each of 24 canvas panels, tests all five aisles and checks which parts survive a broken slab. A second test removes the slab above each hanging fixture in turn. It checks the matching lamps, range hoods, pan racks and cup shelves, then verifies their collision on reset.
 
 Look for `Night check completed OK` and the counts in the log. The editor can exit successfully even if a check reports a failure. Replace the last flag with one of the following to run each test separately.
 
