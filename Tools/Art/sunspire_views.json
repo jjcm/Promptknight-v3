@@ -26,5 +26,10 @@
     ["Courts","Two hands","ClockFace,90240,37636,7961,7.427,167.005,72,water","The white and black dials show different times. Circle the clock to find the winding keys."],
     ["Courts","The sunfish","SouthGallery,92024,41576,8397,-23.506,113.237,83,water","Water arcs from the gilded sunfish into a compass of shell and terracotta."],
     ["Courts","Vines","Pergola,92546,37806,8005,0.469,-18.250,76,water","Vines curl around the beams beside the boardwalk. There is room to run under the canopy."],
-    ["Courts","Ice cart","SouthYard,93975,42798,8024,-0.907,-159.100,73,water","An ice cart brings the colours of the rooftop terrace down to street level."]
+    ["Courts","Ice cart","SouthYard,93975,42798,8024,-0.907,-159.100,73,water","An ice cart brings the colours of the rooftop terrace down to street level."],
+    ["Reception","Portico","FrontArch,94765,40915,8003,3.921,-179.462,67,water","The brass arch now carries the marquee. Destroy the arch to cut the lights, drop the sign and bring down the canopy."],
+    ["Reception","Into the gallery","TurnRose,93128,41130,8118,-47.683,-112.150,71,water","Sunbursts on the wool carpet lead from the drive to the stairs. Smaller turquoise stars mark the way between them."],
+    ["Reception","Check in","Desk,92960,40774,8008,-0.253,83.674,68,water","At ten past ten, six guests in each wing still have their keys out. Break the desk and the clock and keys stay on the wall."],
+    ["Reception","Guest book","Book,92918,41046,8064,-27.796,60.255,62,water","Names trail off halfway down the last page. The little bell also appears in an upstairs suite."],
+    ["Reception","The bell cart","Bags,93180,40923,8034,-17.366,46.975,70,water","Two stacks of luggage and a loaded cart make three pieces of cover. Follow the passage next to the cart to slip behind the desk."]
 ]

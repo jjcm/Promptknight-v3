@@ -8,6 +8,10 @@ The [floor plan](../Source/PromptsNight/NightSkyhotel.cpp) uses centimetres rela
 
 Follow the illuminated SUNSPIRE sign uphill. The spur on the east side climbs 25 m from the dirt road to the taxi shelter. The [twelve control points](../Tools/Art/relief.py) set the turns and the grade. The height bake checks both collision triangles at half-metre intervals across the shoulders. The [curve](../Source/PromptsNight/NightSkyDrive.inl) also clears space for the cars, sets tyre grip and tells the map and footsteps where to put dirt. The terrain shader uses the signed distance from the bend to paint wheel marks.
 
+### Check-in
+
+From the taxi shelter follow the woven stars under the SUNSPIRE marquee. Turn at the large compass on the carpet for the stairs. Both [front desks](../Source/PromptsNight/NightSkyWelcome.inl) have a short passage between the marble worktop and the key cabinet. Enter through the gap beside the brass bell cart. Look for the EXIT lettering on the back of the marquee to find your way out again.
+
 ### Cabana decks
 
 Take either stair to the landings 11.4 or 22.8 m above reception. Each level opens onto a sun lounge, a tea terrace, a palm court and a card room. Look for the scalloped awnings. The brass compass in each niche marks the turn back to the gallery. The stepped roofs can take a glider landing, with cover below and a clear lane along the stairs.
@@ -34,12 +38,20 @@ In the [kitchen](../Source/PromptsNight/NightSkyDining.inl) across from the port
 
 At the top of either staircase turn south towards the [sunburst](../Source/PromptsNight/NightSkyBar.inl). You can run behind the sign, between the shelves and the counter, or along both ends of the bar. The [cloth parasols](../Source/PromptsNight/NightSunshade.h) share their shape and sloped collision with the ice cart below. Both are high enough to run beneath. The bar stools are separate pieces of cover. Follow the red and ivory chairs past Sunset and the blue chairs past the pool. A shot just above a cushion passes through to a raised backrest. Each [recliner](../Source/PromptsNight/NightSkyLounger.inl) shares its support with the roof directly underneath. Try opening an escape route by breaking the bottle shelves and leaving the counter intact.
 
+### Roof pool
+
+Take the north deck past the blue chairs. The [pool](../Source/PromptsNight/NightSkyPool.inl) and the courtyard fountain share a [water material](../Tools/Art/Basin.ush). The two basins use the same time of day as the ocean. A signed coordinate in the surface mesh locates the rim and selects a circle or rectangle. The water can show moving sky and tile patterns without rendering the scene a second time.
+
+The [jets](../Tools/Art/Spray.ush) carry a different material. Each nozzle has a direction and a flight time. The stream thickens near the crest of its arc, then narrows as it falls. At the surface the drops follow short gravity arcs and the broken rings spread and sink. Removing the source panel also removes these effects.
+
 ### Garden courts
 
 Look out from the north balconies for a chess problem. White can end the game in a single move. The [board and fountain](../Source/PromptsNight/NightSunCourts.cpp) sit on opposite sides of the ground floor. There is a running lane along both windows. Follow the blue and green borders of the promenade for a complete circuit past the taxi stand and the winged sunrise sculpture. The ranks of chess pieces leave narrower paths. The stone rim around the fish makes a low step up to the fountain tier.
 
 ### What breaks with what
 
+* The arch carries the canopy, its lamps and both sides of the sign. Break the canopy first and the arch and pier lights stay up.
+* The cart and the two luggage stacks break separately. A low shot through the rope hits the desk. Take out the desk and the same shot hits the rear cabinet.
 * Break the kitchen island and the plates and cutting board go with it. The rack of pans is suspended independently. Breaking the slab upstairs drops the rack, including where the tower narrows.
 * The piano, lid, pedals, score and bench share a health pool. In a study you can take out the drinks cart, lamp or desk independently of the sofa. Destroying the floor removes the room's remaining furnishings.
 * Each tub, folding screen, towel rack and massage bench breaks separately. The paper lantern hangs from the ceiling, clear of the furniture. The planter blocks low shots and its leaves let bullets through.
@@ -65,6 +77,8 @@ bash Tools/ue.sh exercise -NightSandbox -NightCache=spirecheck -nullrhi -NoSound
 
 The destruction test probes both sides of every balcony doorway. It verifies the supporting floor before a hit, after the balcony breaks and after the building resets. The furniture test clears two capsule lanes in each room. It fires across the piano at two heights, breaks every instrument group separately and retests the rooms after restoring the damage log. The rooftop test lands a player on each of 24 canvas panels, tests all five aisles and checks which parts survive a broken slab. A second test removes the slab above each hanging fixture in turn. It checks the matching lamps, range hoods, pan racks and cup shelves, then verifies their collision on reset.
 
+The reception checks sweep six lanes per entrance, including both turns behind the counter. They break the desk, cabinet, cart, luggage, marquee, arch and floor in separate trials. To check the animated materials as well, repeat the command without `-nullrhi`. This checks that the rendered pool and fountain sections actually hide and return with their supports.
+
 Look for `Night check completed OK` and the counts in the log. The editor can exit successfully even if a check reports a failure. Replace the last flag with one of the following to run each test separately.
 
 | Option | What to look for |
@@ -77,6 +91,18 @@ Look for `Night check completed OK` and the counts in the log. The editor can ex
 To drive the bend, replace `-NightConstruction -NightSunspire` with `-NightGarage -NightSunDrive`. From a standing start the driver uses only throttle and steering. It stops measuring just before the taxi canopy. Each direction gets a one, two and four seater at three speeds and three frame rates. Check `Saved/SunDrive.csv` for the nearest survey marker distance, wheel contact, health and traction. All 54 passes must reach the end with full health and no collisions.
 
 To review framing, install FFmpeg and run `.venv/bin/python Tools/Art/sunspire_tour.py --name spire01 --rushes`. The contact sheet is under `Saved/Tests/Sunspire/spire01`. Pick another name and remove `--rushes` for a continuous camera tour.
+
+### Matching camera positions
+
+To compare two versions, build both editor targets first. Keep the current [camera list](../Tools/Art/sunspire_views.json) unchanged for both passes. The older project needs the same survey reader and camera coordinates as the new one. Choose fresh output names for each comparison. The last step requires `cwebp` in your path.
+
+```sh
+.venv/bin/python Tools/Art/sunspire_album.py shoot early --project /path/to/earlier/checkout --label earlier
+.venv/bin/python Tools/Art/sunspire_album.py shoot latest --label current
+.venv/bin/python Tools/Art/sunspire_album.py bind early latest
+```
+
+Open `Saved/Tests/Sunspire/Album/latest/Sunspire.html` offline. Drag the divider, use the arrow keys to change views or select Before and After for a full frame. The page includes both sets of images and their camera names. Copy the link after choosing a view to return to it on this device.
 
 ### Distant detail
 
