@@ -12,6 +12,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Performer.h"
 #include "NightAtlas.h"
+#include "NightSkyDrive.h"
 #include "NightDestinations.h"
 #include "NightMode.h"
 #include "NightRules.h"
@@ -112,6 +113,86 @@ struct FNightMotorCourse
         };
         return Count>=8 && Write(TEXT("uphills"),Climb) && Write(TEXT("downhills"),Coast) && Write(TEXT("hills"),Details);
     }
+    // Play the new taxi spur with driver inputs. No lateral correction,
+    // steering override, disabled collision or per-seat lane exemptions.
+    static bool SunDrive(UWorld* World)
+    {
+        using V=FVector;
+        using Motor=ANightBuggy;
+        auto* Match=World->GetGameState<ANightState>();
+        if(!Match)return false;
+        Match->Phase=ENightPhase::Battle;
+        auto* Land=Match->Prepare();
+        if(!Land || !Land->Ready())return false;
+        FActorSpawnParameters Spawn;
+        Spawn.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        const auto Base=NightSkyDrive::Hotel().Origin;
+        constexpr int First=6,Last=UE_ARRAY_COUNT(NightSkyDrive::Way)-1;
+        FString Report=TEXT("seats,direction,hz,target,seconds,slowest,peak_offset,lowest_grip,flying,health,x,y,ok\n");
+        int Good=0,Runs=0;
+        for(int Count:{1,2,4})for(int Sign:{1,-1})for(int Hz:{24,60,120})for(int Target:{940,1360,1640})
+        {
+            const int From=Sign>0?First:Last,End=Sign>0?Last:First;
+            auto Point=[&](int I){return Base+V(NightSkyDrive::Point(I),0.);};
+            const V A=Point(From);
+            const auto Aim=(Point(From+Sign*3)-A).Rotation();
+            auto* Car=World->SpawnActor<Motor>(ANightIsland::At(A.X,A.Y)+V(0,0,2),Aim,Spawn);
+            if(!Car)return false;
+            Car->SetLayout(Count);
+            double Level;
+            FRotator Slope;
+            float Springs[4];int Contact;
+            if(!Car->SampleWheels(Car->Hub,Aim.Yaw,Level,Slope,Springs,Contact))return false;
+            Car->Hub.Z=Level;
+            Car->Angle=Slope;
+            Car->SetActorLocationAndRotation(Car->Hub,Slope);
+            const V By=Car->Hub+Slope.RotateVector(V(0,-190,88));
+            auto* Hero=World->SpawnActor<ANightFighter>(By,Aim,Spawn);
+            if(!Hero)return false;
+            Hero->Enter(TEXT("driver"),TEXT("Taxi"),TEXT("sol"),true,752);
+            Hero->Gliding=false;
+            Hero->Travel()->StopMovementImmediately();
+            Hero->Travel()->SetMovementMode(MOVE_Walking);
+            const bool Boarded=Car->Board(*Hero);
+            int At=From,Steps=0,Air=0;
+            double Offset=0.,Low=MAX_dbl,Grip=1.;
+            const double Look=Target*.41;
+            while(Boarded && At!=End && Steps<Hz*15 && Car->HP>0)
+            {
+                int Lead=At;
+                while(Lead!=End && V::DistSquared2D(Car->Hub,Point(Lead))<Look*Look)Lead+=Sign;
+                const V Goal=Point(Lead)-Car->Hub;
+                const double Delta=FRotator::NormalizeAxis(Goal.Rotation().Yaw-Car->Angle.Yaw)
+                    -Car->Steering*5.;
+                uint8 Controls=Car->Pace<Target?Motor::Gas:0;
+                if(FMath::Abs(Delta)>2.)Controls|=(Delta>0?Motor::Right:Motor::Left);
+                Car->SetPedals(Controls);
+                Car->Tick(1.f/Hz);
+                ++Steps;
+                if(Steps>=Hz)Low=FMath::Min(Low,double(Car->Pace));
+                if(Car->Air)++Air;
+                Grip=FMath::Min(Grip,double(Car->Grip));
+                while(At!=End && V::DistSquared2D(Car->Hub,Point(At+Sign))<
+                    V::DistSquared2D(Car->Hub,Point(At)))At+=Sign;
+                Offset=FMath::Max(Offset,V::Dist2D(Car->Hub,Point(At)));
+            }
+            const bool Passed=Boarded && Car->Seats()==Count && Contact==4 && At==End &&
+                Offset<230. && Low>400. && Car->HP==Motor::MaxHP && !Car->FirstBlock.IsSet() &&
+                Grip>.08 && Air==0;
+            Report+=FString::Printf(TEXT("%d,%d,%d,%d,%.3f,%.1f,%.1f,%.3f,%d,%d,%.1f,%.1f,%d\n"),
+                Count,Sign,Hz,Target,double(Steps)/Hz,Low,Offset,Grip,Air,Car->HP,Car->Hub.X-Base.X,Car->Hub.Y-Base.Y,int(Passed));
+            ++Runs;
+            if(Passed)++Good;
+            if(Boarded)Car->Leave(true);
+            Hero->Destroy();
+            Car->Destroy();
+            if(!Match->Damage.Indices.IsEmpty()){Match->Damage.Clear();Land->Restore();}
+        }
+        UE_LOG(LogTemp,Display,TEXT("Sunspire drive %d/%d passes in both directions from a standing start"),Good,Runs);
+        return FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/TEXT("SunDrive.csv")),
+            FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) && Good==Runs;
+    }
+
     static bool Roads(UWorld* World)
     {
         using V=FVector;
@@ -1019,6 +1100,7 @@ struct FNightMotorCourse
         if(FParse::Param(FCommandLine::Get(),TEXT("NightCrash")))return Impacts(World);
         if(FParse::Param(FCommandLine::Get(),TEXT("NightDoorLens")))return DoorView(World);
         if(FParse::Param(FCommandLine::Get(),TEXT("NightPickHills")))return Courses(World);
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightSunDrive")))return SunDrive(World);
         if(FParse::Param(FCommandLine::Get(),TEXT("NightGradeTour")))return Roads(World);
         if(FParse::Param(FCommandLine::Get(),TEXT("NightSwitchbacks")))return Switchbacks(World);
         if(FParse::Param(FCommandLine::Get(),TEXT("NightBankDoors")))return BankDoors(World);

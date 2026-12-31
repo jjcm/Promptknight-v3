@@ -4,6 +4,10 @@ The hotel is in Goldwind, 915 m east and 401.25 m south of map centre. Follow th
 
 The [floor plan](../Source/PromptsNight/NightSkyhotel.cpp) uses centimetres relative to the front steps. The entrance faces east. The first eight storeys have six rooms apiece and the top three have four. Twenty-eight of the 60 rooms have balconies. Each room has one possible chest location. The two roof locations bring the total to 62. Loot rolls independently each match with a minimum of one chest in the building.
 
+### Taxi approach
+
+The spur on the east side climbs 25 m from the dirt road to the taxi shelter. The [twelve control points](../Tools/Art/relief.py) set the turns and the grade. The height bake checks both collision triangles at half-metre intervals across the shoulders. The [curve](../Source/PromptsNight/NightSkyDrive.inl) also clears space for the cars, sets tyre grip and tells the map and footsteps where to put dirt. The terrain shader uses the signed distance from the bend to paint wheel marks.
+
 ### What breaks with what
 
 * Shoot a window pier and the matching trim leaves with that bay. The balcony, floor and adjoining rooms stay usable.
@@ -30,6 +34,8 @@ Look for `Night check completed OK` and the counts in the log. The editor can ex
 | `-NightDemolish` | Runs two demolition rounds. Requires identical damage counts and verifies falling loot and the surviving neighbours. |
 | `-NightCopperRoofs` | Checks roof collision at Coppergate before destruction, after destruction and after a reset. |
 
+To drive the bend, replace `-NightConstruction -NightSunspire` with `-NightGarage -NightSunDrive`. From a standing start the driver uses only throttle and steering. It stops measuring just before the taxi canopy. Each direction gets a one, two and four seater at three speeds and three frame rates. Check `Saved/SunDrive.csv` for the nearest survey marker distance, wheel contact, health and traction. All 54 passes must reach the end with full health and no collisions.
+
 To review framing, install FFmpeg and run `.venv/bin/python Tools/Art/sunspire_tour.py --name spire01 --rushes`. The contact sheet is under `Saved/Tests/Sunspire/spire01`. Pick another name and remove `--rushes` for a continuous camera tour.
 
 ### Ridge survey
@@ -39,6 +45,6 @@ To review framing, install FFmpeg and run `.venv/bin/python Tools/Art/sunspire_t
 For these targeted crossings the median walk grew by **40.8%**. Of 54 routes, 38 grew by more than a quarter. The largest walkable region still contains **98.825%** of walkable terrain cells. These figures describe the selected ridges. They cannot predict average travel time in a match.
 
 1. Edit [the ridge coordinates](../Tools/Art/relief.json) in metres. The [generator](../Tools/Art/relief.py) protects the rail bed, existing buildings, through roads and shoreline. It levels a hotel shelf and tests the grade along the eastern approach.
-2. Run `.venv/bin/python Tools/Art/relief.py --survey` to preview the height and supply changes in `Saved/QA/Relief088`. Keep protected strips intact. Use `--publish` to write both binary overlays and the shared plot definition into the project.
+2. Run `.venv/bin/python Tools/Art/relief.py --survey` to preview the height and supply changes in `Saved/QA/Relief088`. Keep protected strips intact. Use `--publish` to write both binary overlays, the shared plot definition and drive markers into the project.
 3. Run `.venv/bin/python Tools/Art/relief_reel.py` to check the overlays in Content and build the route comparison and survey cameras. The earlier preview uses smoothed point gradients. This route comparison checks both collision triangles.
 4. Run the construction and bot tests again. The supply planner considers more locations than it places. The editor log reports the number of eligible sites after clearance and spacing checks.

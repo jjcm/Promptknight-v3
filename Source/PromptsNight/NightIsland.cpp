@@ -11,6 +11,7 @@
 #include "NightTile.h"
 #include "Hash/Blake3.h"
 #include "NightAtlas.h"
+#include "NightSkyDrive.h"
 #include "Async/ParallelFor.h"
 #include "Async/Async.h"
 #include "ProceduralMeshComponent.h"
@@ -480,6 +481,18 @@ void FNightLandscape::Surface()
             M.Vertex(Spot,Norm,FPaint(C(Plants,Shade,Rock,Road)));
         }
         NightDrifts::Surface(M,FirstX,FirstY,Side);
+        if(FApp::CanEverRender())
+        {
+            const FVector2D Base(NightSkyDrive::Hotel().Origin);
+            const FVector2D Corner=FVector2D(M.P[0])-Base;
+            // Only the two tiles touched by the approach need a brush.
+            if(Corner.X<=11600. && Corner.X+Side*Cell>=2400. && Corner.Y<=3100. && Corner.Y+Side*Cell>=-3100.)
+            {
+                auto& Stroke=StoneBeds[Tile].Drive;
+                Stroke.Reserve(M.P.Num());
+                for(const auto& P:M.P)Stroke.Add(NightSkyDrive::Brush(FVector2D(P)-Base));
+            }
+        }
         // Sample once on the same continuous mesh as the snow cap. Near the
         // seams the blend weights are the atlas' painted climate mix. No
         // change to walkable triangles, collision hashes or footstep tests.
@@ -526,7 +539,7 @@ void ANightIsland::Surface(const FReefMesh& M,bool Immediate)
     }
     Ground->RegisterComponent();
     auto& Beds=Draft->StoneBeds[TileID];
-    Ground->CreateMeshSection_LinearColor(0,M.P,M.I,M.N,M.UV,Beds.RedGreen,Beds.BlueSlope,{},M.Colors,{},true,false);
+    Ground->CreateMeshSection_LinearColor(0,M.P,M.I,M.N,M.UV,Beds.RedGreen,Beds.BlueSlope,Beds.Drive,M.Colors,{},true,false);
     Beds={};
     if(FApp::CanEverRender())Ground->SetMaterial(0,Material(TEXT("Lawn")));
 }

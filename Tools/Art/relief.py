@@ -203,6 +203,77 @@ HOTEL_EAST, HOTEL_SOUTH, HOTEL_Z = 915., 401.25, 78.5
 HOTEL_RADIUS = 38.
 
 
+# East apron to the dirt route between the hill town and the coast road.
+# Local east and south offsets, absolute height. Bend north as the hill
+# falls away, then ease back to meet the through road nearly square.
+DRIVE = np.array([
+    [32.50,  7.80, 78.50],
+    [37.50,  7.35, 78.18],
+    [43.75,  4.65, 76.15],
+    [49.30,  -.15, 73.55],
+    [54.20, -5.40, 71.00],
+    [60.70, -9.60, 68.15],
+    [68.80,-10.70, 65.43],
+    [77.05, -9.15, 62.82],
+    [85.40, -5.60, 59.90],
+    [93.25, -1.10, 57.00],
+    [100.5,  5.05, 54.85],
+    [106.2, 11.00, 53.10],
+])
+
+
+def drive_line(detail=16):
+    pieces = []
+    span = np.vstack((2*DRIVE[0]-DRIVE[1], DRIVE, 2*DRIVE[-1]-DRIVE[-2]))
+    t = np.arange(detail)[:, None] / detail
+    for i in range(len(DRIVE)-1):
+        a, b, c, d = span[i:i+4]
+        pieces.append(b+.5*((c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t))
+    return np.vstack([*pieces, DRIVE[-1]])
+
+
+def driveway(heights, ground, free):
+    area = np.s_[np.searchsorted(AXIS,HOTEL_SOUTH-39.):np.searchsorted(AXIS,HOTEL_SOUTH+39.),
+                 np.searchsorted(AXIS,HOTEL_EAST+33.76):np.searchsorted(AXIS,HOTEL_EAST+120.)]
+    knots = drive_line(128)
+    xy = np.stack((X[area]-HOTEL_EAST, Y[area]-HOTEL_SOUTH),axis=-1)
+    delta, at = cKDTree(knots[:,:2]).query(xy)
+    join = (1.-ease(7.5,23.,delta))*ease(0.,12.,free[area])
+    centre = 100.*knots[at,2]
+    centre = nd.gaussian_filter(centre, .57)
+    sheet = heights[area].astype(float)
+    blend = sheet+(centre-sheet)*join
+    heights[area] = np.maximum(ground[area],np.rint(blend)).astype('<i2')
+    return heights
+
+def apron_road(road):
+    # Use exactly the same rounded markers for every worker and client.
+    markers = np.rint(drive_line(6)[:,:2]*100.).astype(int)
+    area = (X>HOTEL_EAST+10) & (X<HOTEL_EAST+126) & (abs(Y-HOTEL_SOUTH)<33)
+    xy = np.stack((X[area]-HOTEL_EAST, Y[area]-HOTEL_SOUTH), axis=-1)
+    dist = cKDTree(markers*.01).query(xy)[0]
+    # The same half metre allowance as the runtime dirt material.
+    painted = road.copy()
+    lane = np.where(dist<=18.,np.maximum(0.,np.rint(dist*100.)-50.)*.01,np.inf)
+    painted[area] = np.minimum(painted[area],lane)
+    return painted, markers
+
+
+def survey_drive(out):
+    # Check the true triangles on the road and its shoulders. The raster
+    # gradient alone can miss a very steep diagonal on the inside bend.
+    z = out*.01
+    a,b,c,d = z[:-1,:-1],z[:-1,1:],z[1:,1:],z[1:,:-1]
+    slope = np.maximum(np.hypot(b-a,c-b),np.hypot(c-d,d-a))/STEP
+    line = drive_line(48)[:,:2]
+    dx, dy = np.gradient(line,axis=0).T
+    normals = np.array([-dy,dx]).T / np.hypot(dx,dy)[:,None]
+    for side in np.arange(-3.5,4.,.5):
+        xy = line + side*normals + (HOTEL_EAST,HOTEL_SOUTH)
+        j,i = ((xy-AXIS[0])/STEP).astype(int).T
+        assert np.max(slope[i,j]) < .55, side
+
+
 def hotel_shelf(heights, buffers):
     rail, lots, road = buffers
     u, v = abs(X-HOTEL_EAST), abs(Y-HOTEL_SOUTH)
@@ -215,11 +286,9 @@ def hotel_shelf(heights, buffers):
     blend = np.minimum(blend, ease(0., 12., free))
     lift = np.maximum(0., HOTEL_Z*100.-heights)
     out = heights + np.rint(lift*blend).astype('<i2')
+    out = driveway(out, heights, free)
     assert np.all(out[flat] == int(HOTEL_Z*100))
-    # Preserve a traversable uphill route from the east, with no steps.
-    dy, dx = np.gradient(out*.01, STEP)
-    approach = (X >= HOTEL_EAST) & (X <= HOTEL_EAST+78) & (v <= 6.)
-    assert np.max(np.hypot(dx,dy)[approach]) < .78
+    survey_drive(out)
     return out
 
 
@@ -348,11 +417,15 @@ def main():
     export(land,z,source,path)
     rail, lots, road = buffers
     lots = np.minimum(lots, np.hypot(X-HOTEL_EAST, Y-HOTEL_SOUTH)-HOTEL_RADIUS)
+    road, markers = apron_road(road)
     candidates = provisions(land,z,(rail,lots,road))
     plot = (ROOT/'Source/PromptsNight' if args.publish else OUT)/'NightSkyPlot.inl'
     plot.write_text('// From Tools/Art/relief.py. Centre, clear radius, yaw, type, edition.\n'
                     f'{{FVector({HOTEL_EAST*100:.0f}.,{HOTEL_SOUTH*100:.0f}.,{HOTEL_Z*100:.0f}.),'
                     f'{HOTEL_RADIUS*100:.0f}.f,0.,68,0}}\n')
+    plot.with_name('NightSkyDrive.inl').write_text(
+        '// Tools/Art/relief.py. Local centimetres from the east forecourt to the dirt road.\n'
+        + ''.join(f'{{{x},{y}}},\n' for x,y in markers))
     stats["candidates"] = [len(candidates),int(candidates["cliff"].sum())]
     points = candidates.tobytes()
     path.with_name("LanternSupplies.pni").write_bytes(

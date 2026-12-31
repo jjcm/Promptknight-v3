@@ -1,4 +1,5 @@
 #include "NightAtlas.h"
+#include "NightSkyDrive.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/MemoryReader.h"
@@ -88,9 +89,7 @@ struct FIslandBook
         }
 
         // The terrace and the foundation share exactly one surveyed plot.
-        const FSite Summit=
-#include "NightSkyPlot.inl"
-        ;
+        const FSite& Summit=NightSkyDrive::Hotel();
         Sites.Add(Summit);
         const FVector2D Base(Summit.Origin);
         const FIntPoint CellAt(FMath::RoundToInt((Base.X+Half)/Pitch),FMath::RoundToInt((Base.Y+Half)/Pitch));
@@ -103,6 +102,17 @@ struct FIslandBook
             auto& Cell=Land[I+J*(Grid+1)];
             const int Clear=FMath::RoundToInt(Offset.Size()-Summit.Radius);
             if(Clear<Cell.Space)Cell.Space=int16(Clear);
+            if(Offset.X>1000. && Offset.X<12600. && FMath::Abs(Offset.Y)<3300.)
+            {
+                double Nearest=MAX_dbl;
+                for(const auto& Dot:NightSkyDrive::Way)
+                    Nearest=FMath::Min(Nearest,FVector2D::DistSquared(Offset,FVector2D(Dot.X,Dot.Y)));
+                if(Nearest<=FMath::Square(1800.))
+                {
+                    const int Gap=FMath::Max(0,FMath::RoundToInt(FMath::Sqrt(Nearest))-50);
+                    if(Gap<Cell.Road)Cell.Road=uint16(Gap);
+                }
+            }
         }
     }
 };

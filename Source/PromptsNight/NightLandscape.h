@@ -15,7 +15,7 @@ struct FNightLandscape
 {
     TArray<Reef::FReefMesh> Land;
     // Biome tint and steepness are separate from the snow depth and wind data.
-    struct FStoneBed { TArray<FVector2D> RedGreen,BlueSlope; };
+    struct FStoneBed { TArray<FVector2D> RedGreen,BlueSlope,Drive; };
     TArray<FStoneBed> StoneBeds;
     TArray<FString> TerrainKeys;
     bool SynchronousTerrain=false;

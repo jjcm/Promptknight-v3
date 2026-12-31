@@ -18,7 +18,8 @@ material('M_Lawn',two_sided=False)
 col=node('VertexColor')
 lawn=dict(Pattern=paint_texture('Meadow'),Palette=paint_texture('Palette'),Pos=node('WorldPosition'),Tint=col,
           Trail=(col,'A'),Bank=node('TextureCoordinate',coordinate_index=0),
-          Mineral=node('TextureCoordinate',coordinate_index=1),Ore=node('TextureCoordinate',coordinate_index=2))
+          Mineral=node('TextureCoordinate',coordinate_index=1),Ore=node('TextureCoordinate',coordinate_index=2),
+          Spur=node('TextureCoordinate',coordinate_index=3))
 v=calc(stone_source('Lawn'),lawn)
 prop(v,'BASE_COLOR')
 prop(times(v,scalar('Scatter',.059)),'EMISSIVE_COLOR')

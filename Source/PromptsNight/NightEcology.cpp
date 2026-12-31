@@ -9,6 +9,7 @@
 #include "Components/CapsuleComponent.h"
 #include "NightLandscape.h"
 #include "NightAtlas.h"
+#include "NightSkyDrive.h"
 #include "NightDrifts.h"
 #include "NightFelling.h"
 #include "NightUnderstory.h"
@@ -29,10 +30,8 @@ using V=FVector;
 // Consume all variation choices before culling so other trees keep theirs.
 static bool InSunspireCourt(FVector2D Foot)
 {
-    static const NightReach::FSite* Plot=NightReach::Lots().FindByPredicate(
-        [](const NightReach::FSite& Lot){return Lot.Kind==68;});
-    if(!Plot)return false;
-    const auto Local=Foot-FVector2D(Plot->Origin);
+    const auto Local=Foot-FVector2D(NightSkyDrive::Hotel().Origin);
+    if(Local.X>3100. && Local.X<11400. && FMath::Abs(Local.Y)<2050. && NightReach::Trail(Foot)<656.)return true;
     const double X=FMath::Abs(Local.X);
     return (X<3080. && FMath::Abs(Local.Y)<1960.) || (X<3540. && FMath::Abs(Local.Y-780.)<610.);
 }
