@@ -772,11 +772,8 @@ struct FCourts
                 FQuat(V::UpVector,A)*FQuat(V::ForwardVector,.25*UE_DOUBLE_PI));
             K.Rod(Basin,C+Ray(A)*353.+V(0,0,69.),C+Ray(A)*398.+V(0,0,69.),1.,Grout,5);
         }
-        const Ink Bright(0x55c6cf,.18f,.05f,.15f),Deep(0x1589a4,.23f,.06f,.12f);
-        Ring(Basin,52.,50.,349.,307.,Bright);
-        Ring(Basin,50.,51.,307.,278.,Deep);
-        Ring(Basin,51.,51.,278.,137.,Bright);
-        Ring(Basin,51.,51.,137.,0.,Deep);
+        const Ink Bright(0x55c6cf,.18f,.05f,.15f);
+        K.PoolSurface(Basin,C+V(0,0,51.),FVector2D(348.,348.),true);
         Ring(Works,49.,63.,93.,93.,Dark);
         Ring(Works,63.,72.,93.,75.,Gold);
         Ring(Works,72.,82.,75.,75.,Jade);

@@ -40,9 +40,41 @@ Reef::FReefMesh& FNightBuild::Art(int Id)
 }
 Reef::FReefMesh& FNightBuild::Ribbon(int Id)
 {
+    check(!Site.Architecture.Pools.Contains(Id));
     auto& Cloth=Site.Architecture.Panels[Id].Cloth;
     if(!Cloth)Cloth=MakeUnique<Reef::FReefMesh>();
     return *Cloth;
+}
+void FNightBuild::PoolSurface(int Id,V Center,FVector2D Half,bool Round)
+{
+    auto& A=Site.Architecture;
+    check(!A.Panels[Id].Cloth && Half.GetMin()>0. && Half.GetMax()<=510.);
+    auto& Sheet=Ribbon(Id);
+    A.Pools.Add(Id);
+    // One uniform layout per panel, shared material and sky on the island.
+    // Basin.ush interprets UV0 as a signed coordinate relative to the rim.
+    const V Axis=Heading.GetAxisX();
+    const double TurnAngle=atan2(Axis.Y,Axis.X)/UE_DOUBLE_TWO_PI;
+    const FLinearColor Layout(Half.X/510.,Half.Y/510.,Round?1.f:0.f,TurnAngle<0.?1.+TurnAngle:TurnAngle);
+    auto Point=[&](double X,double Y)
+    {
+        Sheet.Vertex(At(Center+V(Half.X*X,Half.Y*Y,0.)),V::UpVector,Ink(Layout,X,Y));
+    };
+    if(Round)
+    {
+        Point(0.,0.);
+        for(int I=0;I<48;++I)
+        {
+            const double Angle=UE_DOUBLE_TWO_PI*I/48.;
+            Point(cos(Angle),sin(Angle));
+            Sheet.Tri(0,1+(I+1)%48,1+I);
+        }
+    }
+    else
+    {
+        Point(-1.,-1.);Point(1.,-1.);Point(1.,1.);Point(-1.,1.);
+        Sheet.Tri(0,2,1);Sheet.Tri(0,3,2);
+    }
 }
 void FNightBuild::Kindle(int Id,V WorldCenter,double Radius,uint32 Hue)
 {

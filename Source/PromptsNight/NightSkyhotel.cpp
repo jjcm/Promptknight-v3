@@ -78,6 +78,7 @@ namespace SkyhotelArt
 #include "NightSkyRooms.inl"
 #include "NightSkyBar.inl"
 #include "NightSkyLounger.inl"
+#include "NightSkyPool.inl"
 
     struct FHotel
     {
@@ -1419,50 +1420,9 @@ namespace SkyhotelArt
         void SkyClub(int Left,int Right,double Base,int Side)
         {
             const double S=Side;
-            const Ink Aqua(0x2fd0d8,.35f,.08f), AquaDeep(0x0f8fa8,.4f,.05f), Cobalt(0x1f4fa0,.6f),
-                Vermilion(0xd9432a,.7f), Ivory(0xf6eedc,.7f), Gold(0xd8b24a,.35f,.85f),
-                Ripple(0xbff6f8,.15f,.0f,.6f), Steel(0xc8ccd0,.3f,.8f);
-            auto Mk=[&](ENightPart P){const int Id=K.Panel(P);K.RestOn(Id,Left);K.RestOn(Id,Right);return Id;};
-            auto Y=[&](double y){return y*S;};
-
             DeckChair(K,Left,-622.,S,Base);
             DeckChair(K,Right,622.,S,Base);
-
-            if(Side<0)
-            {
-                // NORTH: turquoise tiled spa pool on striped blue-gold sun deck
-                const int Deck=Mk(ENightPart::Floor), Pool=K.Panel(ENightPart::Masonry), Kit2=Pool;
-                K.RestOn(Pool,Deck);
-                // striped sun deck (blocking edge slabs)
-                for(int k=0;k<8;++k)
-                {
-                    const double y=760.+k*52.;
-                    K.Box(Deck,V(0,Y(y),Base+5.),V(560.,26.,5.),k%2?Cobalt:Gold);
-                }
-                K.Block(Deck,V(0,Y(942.),Base+5.),V(560.,208.,5.));
-                // pool basin with tiled lip (lip blocking)
-                K.Box(Pool,V(0,Y(960.),Base+14.),V(300.,120.,10.),AquaDeep);
-                K.Solid(Pool,V(0,Y(835.),Base+22.),V(330.,20.,18.),Aqua);
-                K.Solid(Pool,V(0,Y(1085.),Base+22.),V(330.,20.,18.),Aqua);
-                K.Solid(Pool,V(-310.,Y(960.),Base+22.),V(20.,125.,18.),Aqua);
-                K.Solid(Pool,V(310.,Y(960.),Base+22.),V(20.,125.,18.),Aqua);
-                K.Box(Pool,V(0,Y(960.),Base+22.),V(290.,106.,4.),Aqua);
-                K.Block(Pool,V(0,Y(960.),Base+18.),V(290.,105.,8.));
-                // specular ripple inlays
-                for(int i=0;i<7;++i)
-                {
-                    const double x=-220.+i*72.,y=900.+(i%3)*60.;
-                    K.Box(Pool,V(x,Y(y),Base+27.),V(26.,4.,1.),Ripple);
-                    K.Box(Pool,V(x+10.,Y(y+18.),Base+27.),V(18.,3.,1.),Ripple);
-                }
-                // ladder at +X end
-                for(int e=-1;e<=1;e+=2) K.Rod(Kit2,V(300.,Y(960.+e*22.),Base+30.),V(300.,Y(960.+e*22.),Base+120.),3.,Steel,6);
-                for(int k=0;k<3;++k) K.Rod(Kit2,V(300.,Y(938.),Base+50.+k*25.),V(300.,Y(982.),Base+50.+k*25.),3.,Steel,6);
-                // diving float and rolled towels
-                K.Rod(Kit2,V(-180.,Y(1020.),Base+36.),V(-140.,Y(1020.),Base+36.),22.,Vermilion,10);
-                K.Rod(Kit2,V(-140.,Y(1020.),Base+36.),V(-100.,Y(1020.),Base+36.),22.,Ivory,10);
-                for(int i=0;i<3;++i) K.Rod(Kit2,V(-260.+i*40.,Y(800.),Base+14.),V(-260.+i*40.,Y(840.),Base+14.),9.,Linen,8);
-            }
+            if(Side<0)FSkyPool(K,Left,Right,Base).Assemble();
             else FSunset{K,Left,Right,Base}.Assemble();
         }
 

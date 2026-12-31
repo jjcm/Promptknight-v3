@@ -73,6 +73,8 @@ struct FNightArchitecture
         return FIntPoint(FMath::FloorToInt(At.X/1024.),FMath::FloorToInt(At.Y/1024.));
     }
     TArray<FNightPanel> Panels;
+    // These panels use their secondary section for tiled pools.
+    TArray<int> Pools;
     // Optional disjoint [first, end) vertex ranges of fine paint by
     // panel. Dress transfers only these hints to the drawing components.
     TMap<int,TArray<FIntPoint>> FineDetail;
@@ -113,6 +115,9 @@ struct FNightBuild
     // Optional world-space detail for a dynamic banner or a paper lantern.
     // The additional draw belongs to the same breakable group.
     Reef::FReefMesh& Ribbon(int Id);
+    // One water surface per basin, in place of a ribbon. Half widths
+    // follow the local axes. Round pools use a 48-sided rim.
+    void PoolSurface(int Id,V Center,FVector2D Half,bool Round=false);
     void Kindle(int Id,V WorldCenter,double Radius,uint32 Hue=0xff8629);
     void Coals(int Id,V Bed,double Radius,bool Compact=false);
     // A world-space hearth volume. Spill is zero for a satellite tongue.

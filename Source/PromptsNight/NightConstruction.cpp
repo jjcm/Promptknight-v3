@@ -19,6 +19,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/FileHelper.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 // Bring down every upper floor on the production map and put it back, twice.
 // Each raised room is stocked and looted, then loses its supports one at a time
@@ -707,6 +708,18 @@ static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTra
     return true;
 }
 
+static bool PoolVisible(const ANightIsland& Land,int Basin,bool Live)
+{
+    if(!Land.Architecture.Pools.Contains(Basin))return false;
+    const auto& Piece=Land.Architecture.Panels[Basin];
+    const auto* Model=Piece.Model.Get();
+    if(!Model)return !FApp::CanEverRender();
+    const int Id=Piece.ClothSection;
+    return Id!=INDEX_NONE && Land.LightRig.Basins.IsValid() &&
+           Model->GetMaterial(Id)==Land.LightRig.Basins.Get() &&
+           Model->IsMeshSectionVisible(Id)==Live && Model->IsMeshSectionVisible(Piece.Section)==Live;
+}
+
 static bool Sunset(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
 {
     const auto& Parts=Land.Architecture;
@@ -822,6 +835,58 @@ static bool Sunset(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
             if(!Upright())return false;
         }
     }
+    // The basin bridges both roof halves. The west and east loungers
+    // belong to their own slabs. Destruction must follow those lines.
+    {
+        const V Rim(0,-835.,0.),Waterline(0.,-972.,0.),Tip(525.,-804.,0.),West(-622.,-805.,0.),East(622.,-805.,0.);
+        const int Pad=Probe(Tip),Basin=Probe(Rim),SeatL=Probe(West),SeatR=Probe(East);
+        const int HalfL=Probe(V(-333.,-609.,0.),30.,-30.),HalfR=Probe(V(333.,-609.,0.),30.,-30.);
+        const V Handle(320.,-982.,0.),Gap(320.,-960.,0.),Tread(280.,-960.,0.),Towel(-400.,-1020.,0.);
+        auto Intact=[&](bool Live){return PoolVisible(Land,Basin,Live);};
+        auto Pristine=[&]()
+        {
+            return Intact(true) && Probe(Handle,139.,102.)==Basin && Probe(Tread,73.,58.)==Basin &&
+                   Probe(Gap,139.,50.)==INDEX_NONE && Probe(Towel,45.,13.)==Pad &&
+                   Probe(Tip)==Pad && Probe(Rim)==Basin && Probe(Waterline)==Basin &&
+                   Probe(West)==SeatL && Probe(East)==SeatR && Probe(Tip,64.,13.)==INDEX_NONE;
+        };
+        TSet<int> PoolPieces;
+        for(int Id:{Pad,Basin,SeatL,SeatR,HalfL,HalfR})
+        {
+            if(!Parts.IsLive(Id) || PoolPieces.Contains(Id))return false;
+            PoolPieces.Add(Id);
+        }
+        if(!Pristine() || !Lane(V(-399.,-623.,95.),V(399.,-623.,95.)) ||
+           !Lane(V(-215.,-960.,128.),V(207.,-960.,128.)))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Pool %d, deck %d, ladder %d, gap %d, water %d, towel %d, material %d"),Basin,Pad,
+                   Probe(Handle,139.,102.),Probe(Gap,139.,50.),Probe(Waterline),Probe(Towel,45.,13.),Intact(true));
+            return false;
+        }
+        if(!Break(Basin,Rim) || Probe(Waterline)!=Pad || Probe(Tip)!=Pad || Probe(Rim)!=Pad ||
+           Probe(Handle,139.,102.)!=INDEX_NONE || Probe(Towel)!=Pad || !Intact(false))return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!Pristine() || !Break(Pad,Tip) || Probe(Rim)!=INDEX_NONE ||
+           Probe(Waterline)!=INDEX_NONE || !Intact(false) || Probe(West)!=SeatL || Probe(East)!=SeatR)return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!Pristine())return false;
+        for(int Start:{HalfL,HalfR})
+        {
+            const bool First=Start==HalfL;
+            if(!Break(Start,First?West:East) || Probe(Tip)!=Pad || Probe(Rim)!=Basin ||
+               Probe(Waterline)!=Basin || Probe(First?West:East)!=INDEX_NONE ||
+               Probe(First?East:West)!=(First?SeatR:SeatL))return false;
+            if(!Break(First?HalfR:HalfL,First?East:West) || Probe(Tip)!=INDEX_NONE ||
+               Probe(Rim)!=INDEX_NONE || Probe(Waterline)!=INDEX_NONE || Probe(West)!=INDEX_NONE ||
+               Probe(East)!=INDEX_NONE || Parts.IsLive(Basin) || Parts.IsLive(Pad) || !Intact(false))return false;
+            State.Damage.Clear();
+            Land.Restore();
+            if(!Pristine())return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire pool. Ladder, towels, pool lane, deck, water and both roof halves restored"));
     UE_LOG(LogTemp,Display,TEXT("Sunspire seats. 4 roof aisles and 8 recliner and support cases passed"));
     UE_LOG(LogTemp,Display,TEXT("Sunspire sunset. 5 aisles, 24 fabric landings and 10 break and restore cases passed"));
     return true;
@@ -934,6 +999,7 @@ static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
     {
         const int Id=Groups[K];
         if(!A.IsLive(Id) || !Land.Strike(Id,A.Panels[Id].Strength,P(Spots[K]+V(0,0,66)),V::UpVector))return false;
+        if(!PoolVisible(Land,Groups[0],K!=0))return false;
         for(int I=0;I<3;++I)
         {
             // When the fish or tier falls, a shot continues into the next
@@ -943,6 +1009,7 @@ static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
         }
         State.Damage.Clear();
         Land.Restore();
+        if(!PoolVisible(Land,Groups[0],true))return false;
         for(int I=0;I<3;++I)if(Ray(Spots[I])!=Groups[I])return false;
     }
     UE_LOG(LogTemp,Display,TEXT("Sunspire gardens. Twelve crossings, nine landings, cart and two arbours, 21 pieces and three fountain supports passed"));

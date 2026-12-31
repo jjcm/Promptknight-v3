@@ -14,6 +14,7 @@
 #include "Components/BoxComponent.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 
@@ -487,7 +488,16 @@ bool FNightArchitecture::Dress(USceneComponent* Root,int& Start,bool Blocking)
                 if(auto* Cuts=FineDetail.Find(Wall.Index))
                     Batch->FineDetail.Emplace(P.Section,MoveTemp(*Cuts));
             }
-            P.ClothSection=NightWalls::Place(*Batch,Wall.Fabric,TEXT("Breeze"));
+            const bool Pool=!Wall.Fabric.ProcVertexBuffer.IsEmpty() && Pools.Contains(Wall.Index);
+            P.ClothSection=NightWalls::Place(*Batch,Wall.Fabric,Pool?TEXT("Basin"):TEXT("Breeze"));
+            // One shared material, bound before the component is registered.
+            // The weather rig updates it together with the ocean.
+            if(Pool)if(auto* Island=Cast<ANightIsland>(Root->GetOwner()))
+            {
+                auto& Basins=Island->LightRig.Basins;
+                if(!Basins.IsValid())Basins=Batch->CreateDynamicMaterialInstance(P.ClothSection);
+                else Batch->SetMaterial(P.ClothSection,Basins.Get());
+            }
             P.FireSection=NightWalls::Place(*Batch,Wall.Fire,TEXT("Fire"));
         }
         NIGHT_TIMED_SCOPE(WallRegister);

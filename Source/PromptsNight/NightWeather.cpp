@@ -140,10 +140,10 @@ void FNightLightRig::Tick(const ANightState& State,float Dt)
         Sky->SetScalarParameterValue(TEXT("Orbit"),R.Elevation);
         Sky->SetVectorParameterValue(TEXT("Aerosol"),C(R.Dust,R.Snow,R.Fog,0.));
     }
-    if(Water.IsValid())
+    for(auto* Surface:{Water.Get(),Basins.Get()})if(Surface)
     {
-        Water->SetScalarParameterValue(TEXT("Gain"),1.025f-.57f*Dark-.20f*Veil+.3f*R.Lightning);
-        Water->SetVectorParameterValue(TEXT("SunPath"),C(R.Daylight,R.Gold,Veil,R.Lightning));
-        Water->SetScalarParameterValue(TEXT("Orbit"),R.Elevation);
+        Surface->SetScalarParameterValue(TEXT("Gain"),1.025f-.57f*Dark-.20f*Veil+.3f*R.Lightning);
+        Surface->SetVectorParameterValue(TEXT("SunPath"),C(R.Daylight,R.Gold,Veil,R.Lightning));
+        Surface->SetScalarParameterValue(TEXT("Orbit"),R.Elevation);
     }
 }

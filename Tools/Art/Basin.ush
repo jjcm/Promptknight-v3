@@ -1,0 +1,61 @@
+// The tiled hotel pools share the sky and wind maps with the sea. Use
+// shorter waves here. The near rim catches their reflections on calm days.
+// UV is centred and extends to +/-1 at the rim. Vertex paint packs the
+// two half widths in 2 cm steps, round/rectangular and world heading.
+float2 halfSize = max(1., 510.*Size.rg);
+float2 p = Local*halfSize;
+float2 gap = halfSize-abs(p);
+float edge = lerp(min(gap.x, gap.y), halfSize.x-length(p), Size.b);
+float nearEdge = 1.-smoothstep(0.,22.,edge);
+float ca = cos(Heading*6.2831853), sa = sin(Heading*6.2831853);
+float2x2 localAxes = float2x2(ca,sa,-sa,ca);
+float2x2 twist = float2x2(.5403,-.84147,.84147,.5403);
+float4 a = Texture2DSample(Waves,WavesSampler,Pos.xy*.0021+Sec*float2(.028,.019));
+float4 b = Texture2DSample(Waves,WavesSampler,mul(twist,Pos.xy)*.0049+Sec*float2(-.035,.057));
+float2 slope = (a.xy-.5)*.24 + mul(b.xy-.5,twist)*.14;
+slope *= 1.-.66*nearEdge;
+
+// Refract the ceramic floor and its double border. Reduce contrast as
+// soon as the grout gets narrower than a pixel, including at grazing angles.
+float2 ray = Eye.xy*(.75*rsqrt(max(.43,1.-.5625*dot(Eye.xy,Eye.xy))));
+float depth = lerp(31.,47.,Size.b);
+float2 q = p + mul(localAxes,slope*.78-ray)*depth*smoothstep(0.,54.,edge);
+float2 uv = q/15.;
+float2 span = max(.001,fwidth(uv));
+float2 grid = abs(frac(uv+.5)-.5);
+float2 seams = 1.-smoothstep(.014-.55*span,.014+.55*span,grid);
+float fine = 1.-smoothstep(.065,.38,max(span.x,span.y));
+float grout = max(seams.x,seams.y)*fine;
+float2 tile = floor(uv);
+float hue = .5+.5*sin(dot(tile,float2(52.948,15.782))+.52*tile.x*tile.y);
+float2 margins = halfSize-abs(q);
+float rim = lerp(min(margins.x,margins.y),halfSize.x-length(q),Size.b);
+float ribbon = smoothstep(3.,7.,rim)*(1.-smoothstep(12.,15.,rim));
+float3 clay = lerp(float3(.012,.352,.485),float3(.027,.518,.605),.22+.49*hue*fine);
+clay = lerp(clay,float3(.022,.223,.405),ribbon);
+clay = lerp(clay,float3(.43,.832,.85),.42*grout);
+
+// Crossing sun patches on the tiles. Two rates keep the bright lines
+// gliding across one another without the swell of the open ocean.
+float4 c = Texture2DSample(Waves,WavesSampler,q*.0034+Sec*float2(.022,-.011));
+float net = 1.-smoothstep(.015,.16,c.w+.15*b.w);
+float sparkle = 1.-smoothstep(.012,.13,b.w+.13*c.w);
+float3 beneath = clay*(.82+.33*a.z+.29*net*net+.19*sparkle*sparkle);
+beneath *= 1.-.4*nearEdge;
+beneath += float3(.04,.24,.24)*exp(-.2*max(0.,edge));
+
+// Panoramic reflection and a tight glint in the current sun direction.
+float3 n = normalize(float3(slope,1.));
+float3 rd = reflect(-Eye,n);
+float2 panorama = float2(atan2(rd.y,rd.x)*.15915494+.5,
+                          min(.99968,(1.5707963-asin(saturate(rd.z)))*.61889));
+float3 sky = Texture2DSampleLevel(Cloud,CloudSampler,panorama,1.8).rgb;
+sky *= sky*4.;
+float angle = Orbit*.017453293;
+float3 sun = float3(float2(.777146,-.62932)*cos(angle),sin(angle));
+float grazing = 1.-saturate(dot(n,Eye));
+float fresnel = .075+.66*grazing*grazing*grazing*grazing;
+float3 light = lerp(beneath,sky,fresnel);
+light += float3(1.,.83,.52)*pow(saturate(dot(rd,sun)),230.)*.82;
+light *= lerp(float3(.36,.57,.84),float3(1.,1.,1.),SunPath.r);
+return lerp(light,float3(.15,.23,.37),SunPath.b*.3)*Gain;
