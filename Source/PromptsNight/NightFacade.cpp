@@ -245,11 +245,18 @@ public:
                 static const bool Full=FParse::Param(FCommandLine::Get(),TEXT("NightFullTrim"));
                 if(Full)Distant=false;
                 static const bool Survey=FParse::Param(FCommandLine::Get(),TEXT("NightTrimSurvey"));
-                if(Survey && Family.FrameNumber%30==0)
+                if(Survey && Family.FrameNumber%12==0)
                 {
+                    // Several passes may collect the same primitive for a
+                    // single view. Identify each by component and frame.
+                    // Count only triangles still present in the damage mask.
+                    uint32 Whole=0,Coarse=0;
+                    for(const auto& Part:Visible)Whole+=Part.End-Part.Begin;
+                    for(const auto& Part:Skyline)Coarse+=Part.End-Part.Begin;
                     const FIntVector Spot(Eye.ViewMatrices.GetViewOrigin());
-                    UE_LOG(LogTemp,Display,TEXT("Night trim view %u at %d %d %d lens %.0f, %u / %u omitted"),
-                        Family.FrameNumber,Spot.X,Spot.Y,Spot.Z,Pixels,Distant?DetailIndices/3:0u,DetailIndices/3);
+                    UE_LOG(LogTemp,Display,TEXT("Night trim view %u at %d %d %d lens %.0f, %u / %u omitted, component %u, visible %u"),
+                        Family.FrameNumber,Spot.X,Spot.Y,Spot.Z,Pixels,Distant?(Whole-Coarse)/3:0u,
+                        (Whole-Coarse)/3,GetPrimitiveComponentId().PrimIDValue,Whole/3);
                 }
 #endif
             }

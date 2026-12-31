@@ -39,6 +39,12 @@ To drive the bend, replace `-NightConstruction -NightSunspire` with `-NightGarag
 
 To review framing, install FFmpeg and run `.venv/bin/python Tools/Art/sunspire_tour.py --name spire01 --rushes`. The contact sheet is under `Saved/Tests/Sunspire/spire01`. Pick another name and remove `--rushes` for a continuous camera tour.
 
+### Distant detail
+
+Run `.venv/bin/python Tools/Art/sunspire_detail.py --name distance01` to compare 11 camera positions, each with intact panels, two damage patterns and restored panels. The Mac editor renders everything once with the original unfiltered mesh and once with normal distance filtering. Both runs use a fixed seed and 1600 × 900 frames. Use `--compare` to repeat the analysis on saved frames.
+
+The report in `Saved/Tests/Sunspire/distance01/Detail.json` counts each visible component with removable details once per sampled frame. It checks that close and scoped cameras retain their detail. It measures image differences across the whole view and in a central crop. These triangle counts exclude other buildings and other passes. They do not measure frame time.
+
 ### Ridge survey
 
 [The 54 crossings](../Proof/Validation/Island/088/Routes.json) compare the base atlas with the relief overlay. Each route starts and ends on opposite sides of a hand-drawn ridge, near its highest point. The two endpoints are reachable in **both** maps. The search measures 3D walk distance, rejects squares if either ground triangle is steeper than 46°, and never cuts across a blocked diagonal. It ignores buildings, jumping, vehicles and gliders.
