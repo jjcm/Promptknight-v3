@@ -208,7 +208,7 @@ grep -E 'Handling duel passed|Scope input passed' "Saved/$tag.log"
 
 With `-NightScopeInput`, the test continues through two Nightglass shots. It checks free sway and steady aim with each Shift key and compares a half second of controller motion at 30, 60, 120 and 240 Hz. It compares projected mouse movement at Epic and Legendary at sensitivities 0.15, 1 and 4, reverses the pitch with inverted input and checks the sightline with camera kick on and off. Use `-NightHz=30` to repeat the same sequence at 30 Hz.
 
-To check the camera, run the following with a fresh tag. Repeat with Sol and Kiko and at 30 and 120 Hz. The exercise holds the view level and tracks a point 20 m ahead through Riptide, Sunstreak and all three sniper lenses. It checks the scope at entry, simulates a landing, interrupts a second aim and checks the return to hip fire. On Sumi, a sudden shoulder correction during zoom used to move the target several pixels in a single frame. The test bounds that movement in both directions. Pixel distances use a 1600 × 900 projection.
+To check the camera, run the following with a fresh tag. Repeat with Sol and Kiko and at 30 and 120 Hz. The exercise holds the view level and tracks a point 20 m ahead through Riptide, Sunstreak and all three sniper lenses. It checks the scope at entry, simulates a landing, interrupts a second aim and checks the return to hip fire. The test bounds the largest sniper step in both directions for every rig. During zoom it independently projects the posed mesh and checks for a lost silhouette whenever the wide view can still show the wearer. Pixel distances use a 1600 × 900 projection.
 
 ```sh
 tag=aimsumi60
@@ -243,7 +243,7 @@ done
 
 Inspect `Saved/Shots/<name>/f*.png` alongside `travel.csv`. With the stick still, the rail should remain below the dot through both zooms. When `pull` is nonnegative during the climb, the scope ring should stay in place and the targeting marks should disappear. Review the images for the ring. The CSV's `hidden` flag only records shooter visibility.
 
-During sniper zoom, Sumi should move toward the dark rim before the crosshair takes over. Check both directions, including the ground shadow. The octopus rig uses a wider projection for its own body and weapon during this transition. The world, reticle and muzzle keep the original sight line. `Sight/travel.csv` reports how many sampled body points project into the frame. A zero while `hidden` is zero can indicate early cropping. These samples do not measure occlusion by scenery or the scope mask.
+During sniper zoom, Sumi should move toward the dark rim before the crosshair takes over. Check both directions, including the ground shadow. When the zoom would crop the wearer, the body and weapon use a wider projection based on the current pose and camera position. This applies to any rig. The world, reticle and muzzle keep the original sight line. `Sight/travel.csv` reports how many sampled body points project into the frame. A zero while `hidden` is zero can indicate early cropping. These samples do not measure occlusion by scenery or the scope mask.
 
 For the network check, use a fresh tag and an available loopback port. This starts a local host and guest with 160 ms of added delay each way, 15 ms of variation and 2% loss.
 

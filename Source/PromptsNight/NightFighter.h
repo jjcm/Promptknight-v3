@@ -141,7 +141,7 @@ public:
     FRotator Sight() const;
     double FollowSlide(FRotator Look,float Dt,bool Manual);
     FVector CameraPoint(FRotator R,float Ads) const;
-    float WearerFov(FVector Eye,float Wide,float Scene) const;
+    float WearerFov(FVector Eye,FRotator Look,float Wide,float Scene) const;
     bool HidesWearer(FVector Eye,FRotator Look) const;
     bool ClipsWearer(FVector Eye,FRotator Look) const;
     void SetControls(bool Aim,bool Sprint,bool Walk,bool CrouchKey);

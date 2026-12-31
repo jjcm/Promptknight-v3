@@ -34,6 +34,7 @@ public:
     // Returns the center in actor space and vertical field size in cm.
     FVector Study(int Lens,double& Span) const;
     double FrameFill(FVector Eye,FRotator Look,double HalfWidth);
+    float ScopeFov(FVector Eye,FRotator RotationOfView,float Scene,float Wide,float Progress);
     bool BelowLens(FVector Eye,FRotator RotationOfView);
     bool TraceBody(FVector Origin,FVector Direction,FNightContact& Hit);
     FVector CenterMass() const;

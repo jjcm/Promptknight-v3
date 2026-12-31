@@ -1130,18 +1130,12 @@ void ANightFighter::BroadcastShot_Implementation(int32 Kind,uint8 Tier,uint8 Var
     }
 }
 
-float ANightFighter::WearerFov(FVector Eye,float Wide,float Scene) const
+float ANightFighter::WearerFov(FVector Eye,FRotator Look,float Wide,float Scene) const
 {
     const float Zoom=ScopeProgress();
     if(Zoom<=0.f || Scoped() || Gliding || Winner || OnPodium || IsValid(Ride) || !Alive() ||
-       !Body || !Body->Rig || !Body->Rig->IsOctopus())return Scene;
-    // The low mantle can leave the frame before the rim has darkened.
-    // Give it more room when cover has shortened the shoulder. Use the
-    // horizontal boom, independent of tentacle motion and landing bob.
-    const double Arm=FVector::Dist2D(Eye,GetActorLocation());
-    const float Edge=FMath::Lerp(73.,43.,FMath::SmoothStep(90.,285.,Arm));
-    const float Blend=FMath::SmoothStep(.08f,NightHandling::ScopeThreshold,Zoom);
-    return FMath::Max(Scene,FMath::Lerp(Wide,Edge,Blend));
+       !Body)return Scene;
+    return Body->ScopeFov(Eye,Look,Scene,Wide,Zoom/NightHandling::ScopeThreshold);
 }
 
 void ANightFighter::EndViewTarget(APlayerController* PC)
@@ -1225,7 +1219,7 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
 #endif
     View.Rotation=Face;
     View.FOV=CameraFov;
-    View.FirstPersonFOV=WearerFov(View.Location,TravelFov,CameraFov);
+    View.FirstPersonFOV=WearerFov(View.Location,Face,TravelFov,CameraFov);
     View.FirstPersonScale=1.f;
     View.bUseFirstPersonParameters=View.FirstPersonFOV>CameraFov;
     const auto* PC=GetWorld()->GetFirstPlayerController();
