@@ -130,18 +130,18 @@ namespace
     // Offscreen QA only. Do not take screenshots during a timing run.
     // The timestamps are consecutive wall clock samples. UE thread counters
     // refer to the most recently *completed* frames on each thread.
-    void NightFrameTimes(const ANightState& Match,bool Last=false)
+    int32 NightFrameTimes(const ANightState& Match,bool Last=false)
     {
         static FString Tag;
         static FString Trace=TEXT("wall_ms,phase,active,alive,elapsed,game,render,rhi,gpu,wait\n");
         static double First=0;
         static const bool LongCapture=FParse::Param(FCommandLine::Get(),TEXT("NightLongTiming"));
         static bool Done=false;
-        if(Done)return;
+        if(Done)return 0;
         const double Now=FPlatformTime::Seconds();
         if(!First)
         {
-            if(!FParse::Value(FCommandLine::Get(),TEXT("NightOut="),Tag) || !UWardrobe::IsKey(Tag)){Done=true;return;}
+            if(!FParse::Value(FCommandLine::Get(),TEXT("NightOut="),Tag) || !UWardrobe::IsKey(Tag)){Done=true;return 0;}
             First=Now;
             Trace.Reserve(LongCapture?16<<20:1<<20);
             auto& Vars=IConsoleManager::Get();
@@ -170,6 +170,7 @@ namespace
             }
             else { UE_LOG(LogTemp,Error,TEXT("Night timing failed")); }
         }
+        return Sequence;
     }
 }
 
@@ -278,7 +279,7 @@ void ANightPilot::Exercise(float Dt)
     static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("NightTiming"));
     static const bool Filming=FParse::Param(FCommandLine::Get(),TEXT("NightRoundFilm"));
     if(Filming && FilmRound())return;
-    if(Timing)NightFrameTimes(*Match);
+    const int32 TimingRow=Timing?NightFrameTimes(*Match):0;
     int StageNo=int(Match->Phase);
     if(TestClock>TestFrame)
     {
@@ -1163,7 +1164,11 @@ void ANightPilot::Exercise(float Dt)
                 NightFrames::Finish();
                 if(FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio")))GetWorld()->GetSubsystem<UNightSound>()->FinishBounce();
             }
-            if(++TestStep>List.Num()*Settle+33)FPlatformMisc::RequestExit(false);
+            if(++TestStep>List.Num()*Settle+33)
+            {
+                if(Timing)NightFrameTimes(*Match,true);
+                FPlatformMisc::RequestExit(false);
+            }
             return;
         }
         const FNightLook& L=List[I];
@@ -1187,7 +1192,15 @@ void ANightPilot::Exercise(float Dt)
         if(TestStep>=22 && (TestStep-22)%Settle==Settle-1)
         {
             if(Objects)StillLife.Study(L.Label);
-            Capture(*L.Label);
+            if(TimingRow>0)
+            {
+                const auto* Cap=IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
+                UE_LOG(LogTemp,Display,TEXT("Night survey timing %s rows %d-%d cap %.2f"),
+                    *L.Label,TimingRow-Settle+1,TimingRow,Cap?Cap->GetFloat():-1.f);
+            }
+            // Keep readbacks off the (timed) render thread. The film pipe
+            // still requires its frames and refuses timing mode above.
+            if(!Timing || !FParse::Param(FCommandLine::Get(),TEXT("NightNoFrames")))Capture(*L.Label);
         }
         ++TestStep;
         return;

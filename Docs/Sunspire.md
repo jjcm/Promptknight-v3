@@ -60,3 +60,11 @@ For these targeted crossings the median walk grew by **40.8%**. Of 54 routes, 38
 2. Run `.venv/bin/python Tools/Art/relief.py --survey` to preview the height and supply changes in `Saved/QA/Relief088`. Keep protected strips intact. Use `--publish` to write both binary overlays, the shared plot definition and drive markers into the project.
 3. Run `.venv/bin/python Tools/Art/relief_reel.py` to check the overlays in Content and build the route comparison and survey cameras. The earlier preview uses smoothed point gradients. This route comparison checks both collision triangles.
 4. Run the construction and bot tests again. The supply planner considers more locations than it places. The editor log reports the number of eligible sites after clearance and spacing checks.
+
+### Measuring frame time
+
+Run `.venv/bin/python -IB Tools/Art/sunspire_pacing.py --name pace01` on a quiet Mac with the editor built. Choose a fresh name for each capture. Add `--replay` to verify a saved report from the raw traces. For a quick check of the measurement setup, use `--trial` with another name. The independent parser tests run with `.venv/bin/python -IB Tools/Art/test_sunspire_pacing.py`.
+
+The [test](../Tools/Art/sunspire_pacing.py) loads the same map four times, first at full detail, then twice with adaptive trim, then full again. It turns off the game's frame cap in the sandbox, verifies the resolution scale and records engine timings without screenshots. Each run visits six viewpoints three times at 1600 × 900. For each 90-frame view it drops the first 30 frames and the last five to keep camera cuts out of the measurements. The timing report covers 3,960 frames.
+
+In `Saved/Tests/Sunspire/pace01/Pacing.json`, each timing pair is the median and 95th percentile in milliseconds. The GPU number comes from Unreal's RHI frame timer. Compare the change in the wide views against the same change at the door, in a bedroom and through a scope, where all details stay visible. The final table compares runs two against one and three against four. Negative values mean the adaptive version took less time. If pairs disagree or noise in the controls is similar, report an inconclusive result.
