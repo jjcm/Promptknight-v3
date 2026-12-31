@@ -44,15 +44,47 @@ static void Provisions(FNightLandscape& Site,FScout& Scout)
         if(Gap<212.)continue;
         Offers.Add({Foot,int(Direction),Backed!=0 || Gap<955.,Backed!=0});
     }
+    // Finish the original survey first so every existing socket keeps its
+    // index and seed. On a second pass, a chest across a ridge only counts
+    // as nearby if the direct approach doesn't involve a substantial climb.
+    const int Surveyed=Offers.Num();
+    // Reuse dry clearings from the wayside scout on low coastal ground.
+    // Run these last, with the same bedding and six-metre approach checks.
+    for(const auto& Seat:Scout.Seats)
+    {
+        if(Seat.P.SizeSquared()<FMath::Square(130000.))continue;
+        const V Foot=Site.At(Seat.P.X,Seat.P.Y);
+        if(Foot.Z>550. || Scout.Gap(Seat.P,220.,false)<212.)continue;
+        const int Facing=FMath::RoundToInt(atan2(-Foot.Y,-Foot.X)*16./Lap);
+        Offers.Add({Foot,Facing,false,false});
+    }
+    for(int Pass=0;Pass<3;++Pass)
     for(bool Shelter:{true,false})for(const FOffer& Place:Offers)
     {
-        if(Shelter!=Place.Backed)continue;
+        const bool Beach=Pass==2;
+        if(Beach!=(&Place>=Offers.GetData()+Surveyed) || Shelter!=Place.Backed)continue;
         const V Foot=Place.Foot;
         bool Crowded=false;
         for(int J=0;J<Works.Rooms.Num();++J)
         {
-            const double Limit=J<Old?5800.:10700.;
-            if(V::DistSquared2D(Works.Rooms[J].Foot,Foot)<Limit*Limit){Crowded=true;break;}
+            const double Limit=Beach?7500.:J<Old?5800.:10700.;
+            const V Other=Works.Rooms[J].Foot;
+            const double Range=V::DistSquared2D(Other,Foot);
+            if(Range>=Limit*Limit)continue;
+            if(Pass==1 && J>=Old && Range>=FMath::Square(6800.))
+            {
+                double Low=Foot.Z,High=Foot.Z;
+                for(int Sample=1;Sample<=10;++Sample)
+                {
+                    const V P=FMath::Lerp(Foot,Other,Sample*.1);
+                    const double Z=Site.Height(P.X,P.Y);
+                    Low=FMath::Min(Low,Z);
+                    High=FMath::Max(High,Z);
+                }
+                if(High-Low>=1800.)continue;
+            }
+            Crowded=true;
+            break;
         }
         if(Crowded || Site.Normal(Foot.X,Foot.Y).Z<.982)continue;
         const V2 Here(Foot);
