@@ -363,5 +363,5 @@ private:
 namespace NightKeys
 {
     enum { Take, Reload, Cycle, Restore, Mallet, Swing, ExitRide, LeaveCable, Forage, DropGun, DropAmmo,
-           PackFruit, EatFruit, DropSupply, BagGun, BagAmmo };
+           PackFruit, EatFruit, DropSupply, BagGun, BagAmmo, MoveGun };
 }

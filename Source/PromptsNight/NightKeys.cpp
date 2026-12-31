@@ -134,7 +134,7 @@ void ANightPilot::Interact()
         if(++AidTicket==0)++AidTicket;
         ServerAid(Subject,AidTicket,1);
     }
-    else if(Use.Item && F->DifferentModel(*Use.Item))
+    else if(Use.Item && F->NeedsHold(*Use.Item))
     {
         Trading=Use.Item;
         TradePressed=Time();
@@ -175,7 +175,7 @@ void ANightPilot::UpdateTradeInput()
     if(TradePressed<0.f)return;
     auto* Item=Trading.Get();
     const auto* F=Fighter();
-    if(!Item || !Playing() || !HeldKeys.Contains(EKeys::E) || !F || !F->DifferentModel(*Item) || FNightUse(*F).Item!=Item)
+    if(!Item || !Playing() || !HeldKeys.Contains(EKeys::E) || !F || !F->NeedsHold(*Item) || FNightUse(*F).Item!=Item)
         StopTrade();
     else if(TradeProgress(Item)>=1.f)StopTrade(true);
 }
@@ -199,7 +199,7 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
     }
     if(F->Passenger())
     {
-        if(Action==NightKeys::Cycle)F->Cycle(Value);
+        if(Action==NightKeys::Cycle)F->CycleKey(Value);
         if(Action==NightKeys::Reload)F->Reload();
         return;
     }
@@ -222,7 +222,8 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
         case NightKeys::DropSupply:F->DropSupply(Value);break;
         case NightKeys::BagGun:
         case NightKeys::BagAmmo:F->DropHeld(Value,Action==NightKeys::BagAmmo,true);break;
-        case NightKeys::Cycle:F->Cycle(Value);break;
+        case NightKeys::MoveGun:F->MoveWeapon(Value);break;
+        case NightKeys::Cycle:F->CycleKey(Value);break;
         case NightKeys::DropGun:
         case NightKeys::DropAmmo:F->DropHeld(Value,Action==NightKeys::DropAmmo);break;
         case NightKeys::Mallet:F->SelectTool(Value!=0);break;
@@ -692,11 +693,12 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         if(Wheel || K==EKeys::Q)
         {
             auto* F=Fighter();
-            if(F->Mallet){SetGun(F->Gun);return true;}
+            if(F->Mallet && F->Gear.IsValidIndex(F->Gun) && F->Gear[F->Gun].Equipped){SetGun(F->Gear[F->Gun].Key());return true;}
             for(int J=1;J<=4;++J)
             {
-                int Index=(F->Gun+(Wheel>0?-J:J)+5)%5;
-                if(F->Gear.IsValidIndex(Index) && F->Gear[Index].Equipped){SetGun(Index);break;}
+                const int Start=F->Gear.IsValidIndex(F->Gun)?F->Gear[F->Gun].Key():0;
+                int Index=(Start+(Wheel>0?-J:J)+5)%5;
+                if(F->AtKey(Index)){SetGun(Index);break;}
             }
         }
         if(K==EKeys::SpaceBar && !Fighter()->Gliding){Fighter()->Travel()->Reach=true; Fighter()->Jump();}

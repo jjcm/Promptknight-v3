@@ -20,6 +20,7 @@ struct FArsenalCourse
     float Since=-1,Started=-1;
     TWeakObjectPtr<ANightSupply> Target;
     TWeakObjectPtr<UBoxComponent> Cover;
+    TWeakObjectPtr<ANightFighter> Receiver;
     FNightSlot Old;
     FVector Floor;
 
@@ -70,6 +71,14 @@ struct FArsenalCourse
         auto* Loot=Target.Get();
         auto& Slot=Hero.Gear[Kind];
         const auto& Stats=NightRules::Gun(Kind,Model);
+        // The one-shot rifle can complete an automatic reload during the
+        // second hold. Validate that transfer and snapshot the last pre-swap frame.
+        if(Step>=6 && Step<=12 && Slot.Matches(Old.Variant) && Slot.Loaded!=Old.Loaded)
+        {
+            const int Fill=FMath::Min(Old.Spare,RankedGun(Kind,Old.Tier,Old.Variant).Magazine-Old.Loaded);
+            if(Slot.Loaded!=Old.Loaded+Fill || Slot.Spare!=Old.Spare-Fill)return Fail(TEXT("reload during hold"));
+            Old=Slot;
+        }
         if(Step && Age>6.)return Fail(TEXT("timeout"));
         switch(Step)
         {
@@ -155,6 +164,7 @@ struct FArsenalCourse
             break;
         }
         case 1:
+            Slot.Equipped=false;
             Spawn(Kind,Model,64.);
             To(2);
             break;
@@ -209,11 +219,26 @@ struct FArsenalCourse
             break;
         case 5:
             if(Age<.35)return;
+            if(!Loot || Slot.Tier!=0 || !Hero.NeedsHold(*Loot))return Fail(TEXT("walkover upgrade"));
+            Hero.Pickup(Loot);
+            Key(true);
+            Key(false);
+            To(60);
+            break;
+        case 60:
+            if(Age<.27)return;
+            if(!Loot || Slot.Tier!=0)return Fail(TEXT("tap upgrade"));
+            Key(true);
+            To(61);
+            break;
+        case 61:
+            if(Age<TradeSeconds+.2f)return;
+            Key(false);
             if(Loot || Slot.Tier!=1 || Slot.Loaded!=RankedGun(Kind,1,Model).Magazine-1 ||
                Slot.Spare+Slot.Loaded!=Stats.Supply*2+Stats.Magazine-1 ||
                Pilot.Upgrades.Num()!=1 || Pilot.Upgrades[0].From!=0 || Pilot.Upgrades[0].Tier!=1 ||
                Pilot.Upgrades[0].Kind!=Kind || Pilot.Upgrades[0].Model!=Model || Pilot.Upgrades[0].Found)
-                return Fail(TEXT("automatic rarity"));
+                return Fail(TEXT("held rarity"));
             if(Pilot.ToastEnd>Pilot.Time() && Pilot.Message==TEXT("+  ")+ItemName(Kind,Model))
                 return Fail(TEXT("duplicate pickup notification"));
             if(!Model)Capture(*(FString(TEXT("Part"))+Stats.Class));
@@ -228,6 +253,12 @@ struct FArsenalCourse
                 Model=0;
                 To(1);
                 return;
+            }
+            // A distinct model only replaces the gun in hand on a full rack.
+            for(auto& Other:Hero.Gear)if(!Other.Equipped)
+            {
+                Other.Equipped=true;
+                Other.Position=Other.Type;
             }
             Old=Slot;
             ++Model;
@@ -334,12 +365,18 @@ struct FArsenalCourse
             Slot.Spare=7;
             Slot.Tier=0;
             Hero.Cycle(Kind);
+            To(63);
+            break;
+        case 63:
+            if(Age<.6f)return;
             Spawn(Kind,Model,66.,2);
             Target->Cargo.Loaded=Target->Cargo.Reserve=0;
+            Key(true);
             To(21);
             break;
         case 21:
-            if(Age<.73f)return;
+            if(Age<TradeSeconds+.2f)return;
+            Key(false);
             if(Loot || Slot.Tier!=3 || Slot.Loaded!=5 || Slot.Spare!=7 || Hero.WeaponStats().Magazine!=30 ||
                Pilot.Upgrades.Num()!=1 || Pilot.Upgrades[0].From!=0 || Pilot.Upgrades[0].Tier!=3 ||
                Pilot.Upgrades[0].Found)return Fail(TEXT("empty salvage or missed tier skip"));
@@ -357,10 +394,12 @@ struct FArsenalCourse
             if(Age<.20f)return;
             Hero.SetControls(false,false,false,false);
             Spawn(Kind,Model,66.);
+            Key(true);
             To(23);
             break;
         case 23:
-            if(Age<.63f)return;
+            if(Age<TradeSeconds+.2f)return;
+            Key(false);
             if(Loot || Slot.Tier!=MaxTier || Pilot.Upgrades.Num()!=1 ||
                Pilot.Upgrades[0].From!=0 || Pilot.Upgrades[0].Tier!=4 ||
                Slot.Loaded!=5 || Slot.Spare!=7+Stats.Supply)return Fail(TEXT("merged upgrade"));
@@ -436,7 +475,7 @@ struct FArsenalCourse
             if(Age<.75f)return;
             if(!Loot || Slot.Spare)return Fail(TEXT("shared ammo snapped back into own inventory"));
             Slot.Equipped=false;
-            if(Hero.CanTake(*Loot))return Fail(TEXT("unmatched ammo family"));
+            if(!Hero.CanTake(*Loot))return Fail(TEXT("unequipped ammo family"));
             Slot.Equipped=true;
             Slot.Spare=Stats.Supply*4-3;
             Hero.Pickup(Loot);
@@ -474,7 +513,7 @@ struct FArsenalCourse
             break;
         case 45:
             if(Age<.8f)return;
-            for(auto& Other:Hero.Gear)if(Other.Type!=Kind)Other.Equipped=false;
+            for(auto& Other:Hero.Gear)if(Other.Type!=Kind){Other.Equipped=false;Other.Spare=0;}
             PressDrop(EKeys::Z);
             PressDrop(EKeys::Z);
             PressDrop(EKeys::X);
@@ -507,7 +546,8 @@ struct FArsenalCourse
             break;
         case 53:
             if(Age<.3f)return;
-            if(!Loot)return Fail(TEXT("auto refill without a gun"));
+            if(!Loot || Slot.Spare!=Stats.Supply/4 || Loot->Cargo.Remaining.Num()!=Ammo ||
+                Loot->Cargo.Remaining[Kind]!=Stats.Supply-Slot.Spare)return Fail(TEXT("unowned ammo soft cap"));
             Slot=Old;
             Slot.Spare=1;
             Loot->SetActorLocation(Floor+FVector(157,0,3));
@@ -524,9 +564,10 @@ struct FArsenalCourse
             break;
         case 55:
             if(Age<.34f)return;
-            if(Mode.Items.Num() || Slot.Spare!=Stats.Supply+15 || Slot.Loaded!=Old.Loaded)
+            if(Mode.Items.Num()!=1 || Slot.Spare!=Stats.Supply-Stats.Supply/4+15 || Slot.Loaded!=Old.Loaded)
                 return Fail(TEXT("mixed ammo walkover"));
-            Slot.Spare=4*Stats.Supply-3;
+            Clear();
+            Slot.Spare=2*Stats.Supply-3;
             Spawn(Ammo,0,22.);
             Target->Cargo.AmmoFor=Kind;
             Target->Cargo.Reserve=14;
@@ -534,9 +575,14 @@ struct FArsenalCourse
             break;
         case 56:
             if(Age<.42f)return;
-            if(!Loot || Slot.Spare!=4*Stats.Supply || Loot->Cargo.Reserve!=11 || Slot.Loaded!=Old.Loaded)
+            if(!Loot || Slot.Spare!=2*Stats.Supply || Loot->Cargo.Reserve!=11 || Slot.Loaded!=Old.Loaded)
                 return Fail(TEXT("walkover reserve cap or remainder"));
-            Loot->Cargo.AmmoFor=Shotgun;
+            Key(true);
+            Key(false);
+            if(Target.IsValid() || Slot.Spare!=2*Stats.Supply+11)return Fail(TEXT("force ammo with E"));
+            Spawn(Ammo,0,22.);
+            Target->Cargo.AmmoFor=Shotgun;
+            Target->Cargo.Reserve=11;
             Slot.Spare=0;
             To(57);
             break;
@@ -546,9 +592,74 @@ struct FArsenalCourse
                 return Fail(TEXT("walkover wrong family"));
             Clear();
             UE_LOG(LogTemp,Display,TEXT("Ammo walkover passed: distance, chest, dropped stacks, family, capacity, handoff and magazine."));
-            UE_LOG(LogTemp,Display,TEXT("Arsenal passed %d models, 75 ranks, 60 perks, merged notifications, optics, empty salvage, extended reload, 15 auto upgrades, 10 held swaps, taps, release, wall, loaded and spare conservation. %.2fs"),Shots,Clock-Started);
+            UE_LOG(LogTemp,Display,TEXT("Arsenal passed %d models, 75 ranks, 60 perks, merged notifications, optics, empty salvage, extended reload, 15 held upgrades, 10 held swaps, taps, release, wall, loaded and spare conservation. %.2fs"),Shots,Clock-Started);
+            Slot.Position=0;
+            Spawn(Kind,1,62.);
+            To(70);
+            break;
+        case 70:
+            if(Age<.32)return;
+            if(!Loot || Hero.NeedsHold(*Loot))return Fail(TEXT("open slot"));
+            Key(true);
+            Key(false);
+            To(71);
+            break;
+        case 71:
+            if(Age<.75)return;
+            if(Loot || !Hero.AtKey(0) || !Hero.AtKey(1) || !Slot.Matches(1) || !Hero.AtKey(0)->Matches(0) ||
+                Slot.Spare!=NightRules::Gun(Kind,1).Supply)return Fail(TEXT("two rifles"));
+            Pilot.ServerAction(NightKeys::MoveGun,2*(Kind+Ammo));
+            if(Slot.Key()!=0 || !Hero.AtKey(1) || !Hero.AtKey(1)->Matches(0))return Fail(TEXT("reorder"));
+            PressDrop(EKeys::Two);
+            To(72);
+            break;
+        case 72:
+            if(Age<.75)return;
+            if(!Slot.Matches(0) || Slot.Key()!=1 || Slot.Spare!=NightRules::Gun(Kind,1).Supply)
+                return Fail(TEXT("shared pool after draw"));
+            Hero.DropHeld(Kind+Ammo,false,true);
+            if(!Hero.OtherModels.IsEmpty() || !Slot.Equipped || Slot.Spare!=NightRules::Gun(Kind,1).Supply ||
+                Mode.Items.Num()!=1 || Mode.Items[0]->Cargo.Reserve)return Fail(TEXT("duplicate class drop"));
+            UE_LOG(LogTemp,Display,TEXT("Flexible slots passed. Two rifles, reorder, draw and drop with one reserve."));
+            Clear();
+            Slot.Spare=2*Stats.Supply-3;
+            Hero.Gear[Sniper].Spare=0;
+            Spawn(Ammo,0,35.);
+            To(73);
+            break;
+        case 73:
+        {
+            if(Age<.4f)return;
+            const int Small=NightRules::Gun(Sniper).Supply/4;
+            if(!Loot || Slot.Spare!=2*Stats.Supply || Hero.Gear[Sniper].Spare!=Small ||
+               Loot->Cargo.Remaining.Num()!=Ammo || Loot->Cargo.Remaining[Rifle]!=Stats.Supply-3)
+                return Fail(TEXT("first player soft limits"));
+            FActorSpawnParameters Params;
+            Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+            auto* Second=Hero.GetWorld()->SpawnActor<ANightFighter>(Floor+FVector(110,0,91),FRotator::ZeroRotator,Params);
+            if(!Second)return Fail(TEXT("second receiver"));
+            Second->Enter(TEXT("receiver"),TEXT("Receiver"),TEXT("sol"),false,1337,true);
+            Second->Staged=Second->Gliding=false;
+            Second->Gear[Rifle].Equipped=Second->Gear[Sniper].Equipped=true;
+            Second->Gear[Rifle].Loaded=Second->Gear[Sniper].Loaded=1;
+            Receiver=Second;
+            To(74);
+            break;
+        }
+        case 74:
+        {
+            if(Age<.55f)return;
+            auto* Second=Receiver.Get();
+            if(!Second || !Loot || Second->Gear[Rifle].Spare!=Stats.Supply-3 ||
+               Second->Gear[Sniper].Spare+Hero.Gear[Sniper].Spare!=NightRules::Gun(Sniper).Supply ||
+               Loot->Cargo.Remaining[Rifle] || Loot->Cargo.Remaining[Sniper])
+                return Fail(TEXT("second player did not recover the remainder"));
+            UE_LOG(LogTemp,Display,TEXT("Shared box passed. First and second rifle 3 + %d, sniper %d + %d"),
+                Second->Gear[Rifle].Spare,Hero.Gear[Sniper].Spare,Second->Gear[Sniper].Spare);
+            Second->Destroy();
             To(30);
             break;
+        }
         case 30:
             if(Age<.44f)return;
             To(-1);

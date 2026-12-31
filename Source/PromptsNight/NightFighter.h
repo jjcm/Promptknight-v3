@@ -158,6 +158,14 @@ public:
     void Reload();
     void Heal();
     void Cycle(int Slot);
+    void CycleKey(int Key);
+    void MoveWeapon(int Request);
+    const FNightSlot* AtKey(int Key) const;
+    const FNightSlot* FindWeapon(int Kind,int Model) const;
+    int FreeKey() const;
+    bool NeedsHold(const ANightSupply& Item) const;
+    int AmmoRoom(int Kind,bool Automatic) const;
+    int BoxRounds(const ANightSupply& Item,int Kind,bool Automatic) const;
     void Pickup(ANightSupply* Item);
     void DropHeld(int Selection,bool AmmoOnly,bool Inventory=false);
     void EatFruit(int32 Token);
@@ -250,7 +258,10 @@ public:
     int WardEcho=0,HealthEcho=0;
     UPROPERTY(Replicated) float EndAt=-20;
     UPROPERTY(Replicated) float FinalHold=0.f;
+    // Gear holds the selected model and the single reserve of each class.
+    // Other models keep their magazine, hotkey and tier but no second pool.
     UPROPERTY(Replicated) TArray<FNightSlot> Gear;
+    UPROPERTY(Replicated) TArray<FNightSlot> OtherModels;
     UPROPERTY(Transient) TObjectPtr<ANightPilot> Pilot;
     TWeakObjectPtr<ANightFighter> Quarry,Threat;
     float LastShot=-20;
@@ -298,7 +309,9 @@ private:
     bool CanReachSupply(const ANightSupply& Item,float Range) const;
     FNightRecharge Recharge;
     float NextForage=0;
-    void Collect(ANightSupply* Item,bool Trade);
+    void Collect(ANightSupply* Item,bool Trade,bool Automatic=false);
+    void RemoveWeapon(int Kind,int Model);
+    int TradeTarget=INDEX_NONE;
     TWeakObjectPtr<ANightSupply> TradeItem;
     float TradeStart=-10,NextSweep=0;
     bool TradeConfirmed=false;

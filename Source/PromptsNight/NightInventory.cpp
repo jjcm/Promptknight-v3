@@ -12,8 +12,9 @@ void FUI::Inventory(const ANightFighter& Who)
     // changes the preview. Only a labelled action can send a request.
     constexpr double X=110.,Y=97.,W=680.,Pitch=92.,RightX=808.,End=1490.;
     constexpr int Hammer=NightRules::Ammo;
-    const auto Has=[&](int I){return Who.Gear.IsValidIndex(I) && Who.Gear[I].Equipped;};
-    const int Current=Who.UsingTool() || !Has(Who.Gun)?Hammer:Who.Gun;
+    const auto Has=[&](int I){return Who.AtKey(I)!=nullptr;};
+    const int Current=Who.UsingTool() || !Who.Gear.IsValidIndex(Who.Gun) || !Who.Gear[Who.Gun].Equipped?
+        Hammer:Who.Gear[Who.Gun].Key();
     int Preview=Current;
     for(int I=0;I<=Hammer;++I)
     {
@@ -23,7 +24,7 @@ void FUI::Inventory(const ANightFighter& Who)
 
     Rect(L,Y0,R-L,Y1-Y0,Tint(Night,.43));
     Text(TEXT("INVENTORY"),X+2,46,58,Paper,Tall,Left,0,3);
-    Text(TEXT("Hover to compare or drop"),RightX+2,53,21,Paper,Bold,Left,368,2);
+    Text(TEXT("Hover to move, compare or drop"),RightX+2,53,21,Paper,Bold,Left,368,2);
     Text(TEXT("Release"),End-151,53,19,Paper,Bold,Right,0,2);
     Key(TEXT("Tab"),End-113,52,52,32);
     Text(TEXT("to close"),End-75,53,19,Paper,Bold,Left,0,2);
@@ -47,40 +48,61 @@ void FUI::Inventory(const ANightFighter& Who)
     {
         const bool Tool=I==Hammer,Have=Tool || Has(I),Focus=I==Preview;
         const double V=Y+Pitch*I;
-        const auto* Slot=!Tool && Have?&Who.Gear[I]:nullptr;
+        const auto* Slot=Who.AtKey(I);
+        const int Kind=Slot?Slot->Type:0;
+        const int Spare=Slot?Who.Gear[Kind].Spare:0;
         const int Tier=Slot?Slot->Tier:0,Model=Slot?Slot->Variant:0;
         const C Rank=Tool?Sea:Hue(NightRules::TierColor(Tier));
         if(Focus)Cut(X-3,V-3,W+6,90,Lime,9,11);
         Cut(X,V,W,84,Focus?Hue(0x283565):Tint(Night,Have?.94:.68),9,9);
         if(I==Current)Key(Tool?FString(TEXT("F")):FString::FromInt(I+1),X+33,V+42,31,31);
         else Text(Tool?FString(TEXT("F")):FString::FromInt(I+1),X+33,V+42,20,Have?Paper:Soft,Bold,Center);
+        if(Tool && Focus)
+        {
+            Text(TEXT("DROP TEAM AMMO"),X+68,V+20,17,Sea,Bold);
+            for(int K=0;K<Who.Gear.Num();++K)
+            {
+                const auto& Pool=Who.Gear[K];
+                const auto& Weapon=NightRules::Gun(K,Pool.Variant);
+                const int Amount=FMath::Min(Pool.Spare,Weapon.Magazine);
+                Action(NightKeys::BagAmmo,K+Pool.Variant*Hammer,
+                    FString::Printf(TEXT("%s  %d"),Weapon.Class,Amount),X+64+K*121,V+38,114,Sea,Amount>0);
+            }
+            continue;
+        }
         if(Tool)HammerGlyph(*this,X+124,V+41,54.);
-        else Pic(NightRules::WeaponIcon(I,Tier,Model),X+62,V+11,124,55,Have?C::White:Tint(Soft,.27));
+        else if(Slot && Focus)
+        {
+            const int Move=2*(Kind+Model*Hammer);
+            Action(NightKeys::MoveGun,Move,TEXT("Move up"),X+60,V+7,125,Sea,I>0);
+            Action(NightKeys::MoveGun,Move+1,TEXT("Move down"),X+60,V+44,125,Sea,I+1<Hammer);
+        }
+        else if(Slot)Pic(NightRules::WeaponIcon(Kind,Tier,Model),X+62,V+11,124,55,Have?C::White:Tint(Soft,.27));
         if(!Have)
         {
-            Text(NightRules::Gun(I).Class,X+206,V+42,22,Soft);
+            Text(TEXT("Any weapon"),X+206,V+42,22,Soft);
             Text(TEXT("Empty"),X+W-28,V+42,18,Soft,Normal,Right);
             continue;
         }
         if(Slot)
         {
-            for(int K=0;K<=NightRules::MaxTier;++K)
+            if(!Focus)for(int K=0;K<=NightRules::MaxTier;++K)
                 Cut(X+73+K*21,V+69,18,4,K<=Tier?Rank:Tint(Rank,.23),1,1);
-            Text(FString::Printf(TEXT("%d / %d"),Slot->Loaded,Slot->Spare),X+510,V+(I==Current?54:42),
+            Text(FString::Printf(TEXT("%d / %d"),Slot->Loaded,Spare),X+510,V+(I==Current?54:42),
                 19,Slot->Loaded?Paper:Red,Bold,Right,96);
             if(Focus)
             {
-                const int Selection=I+Model*NightRules::Ammo;
-                const int Rounds=FMath::Min<int>(Slot->Spare,NightRules::RankedGun(I,Tier,Model).Magazine);
+                const int Selection=Kind+Model*NightRules::Ammo;
+                const int Rounds=FMath::Min<int>(Spare,NightRules::RankedGun(Kind,Tier,Model).Magazine);
                 Action(NightKeys::BagGun,Selection,TEXT("Drop gun"),X+529,V+7,134,Sun);
                 Action(NightKeys::BagAmmo,Selection,Rounds?(Rounds==1?FString(TEXT("Drop 1 round")):FString::Printf(TEXT("Drop %d rounds"),Rounds)):
                     FString(TEXT("No spare")),X+529,V+44,134,Sea,Rounds>0);
             }
         }
         if(I==Current)Text(TEXT("EQUIPPED"),X+510,V+25,16,Lime,Bold,Right);
-        Text(Tool?FString(TEXT("TIDEBREAKER")):FString(NightRules::Gun(I,Model).Name).ToUpper(),
+        Text(Tool?FString(TEXT("TIDEBREAKER")):FString(NightRules::Gun(Kind,Model).Name).ToUpper(),
             X+206,V+28,29,Rank,Tall,Left,183);
-        Text(Tool?TEXT("Melee hammer"):NightRules::Gun(I,Model).Role,X+206,V+57,18,Paper,Normal,Left,207);
+        Text(Tool?TEXT("Hammer · Team ammo"):NightRules::Gun(Kind,Model).Role,X+206,V+57,18,Paper,Normal,Left,207);
     }
 
     const double A=RightX+30,B=End-30;
@@ -135,23 +157,28 @@ void FUI::Inventory(const ANightFighter& Who)
         Text(TEXT("Melee hammer"),RightX+261,258,23,Soft);
         Text(TEXT("Break through walls or strike an opponent at close range."),A,351,21,Paper,Normal,Left,B-A);
         Rect(A,392,B-A,1,Tint(Paper,.18));
-        Key(TEXT("F"),A+39,432,74,35);
-        Text(TEXT("Equip or put away the hammer"),A+99,432,21,Paper);
-        Key(TEXT("V"),A+39,489,74,35);
-        Text(TEXT("Quick strike with your gun out"),A+99,489,21,Paper);
-        Key(TEXT("LMB"),A+39,546,74,35);
-        Text(TEXT("Hold to keep swinging"),A+99,546,21,Paper);
-        Text(FString::Printf(TEXT("%.2f s per swing    ·    %d damage to walls"),FNightSwing::Seconds,
-            NightRules::HammerWallDamage),A,604,19,Sea);
+        Text(TEXT("TEAM AMMO   /   Reserves shared by class"),A,416,18,Sea,Bold);
+        for(int K=0;K<Who.Gear.Num();++K)
+        {
+            const auto& Pool=Who.Gear[K];
+            const double Top=440+38*K;
+            const auto& Weapon=NightRules::Gun(K,Pool.Variant);
+            Text(Weapon.Class,A,Top+16,18,Paper,Bold);
+            Text(FString::FromInt(Pool.Spare),A+276,Top+16,19,Paper,Bold,Right);
+            const int Limit=Pool.Spare+Who.AmmoRoom(K,true);
+            const FString Status=Who.AmmoRoom(K,true)>0?
+                FString::Printf(TEXT("Auto pickup to %d"),Limit):FString(TEXT("Auto pickup paused"));
+            Text(Status,B,Top+16,18,Soft,Normal,Right);
+        }
         return;
     }
 
-    const auto& Bag=Who.Gear[Preview];
+    const auto& Bag=*Who.AtKey(Preview);
     const int Model=Bag.Variant;
-    const auto& Arm=NightRules::Gun(Preview,Model);
+    const auto& Arm=NightRules::Gun(Bag.Type,Model);
     const C Rank=Hue(NightRules::TierColor(Bag.Tier));
     Fade(A,119,261,117,Tint(Rank,.13),Tint(Rank,0.),true);
-    Pic(NightRules::WeaponIcon(Preview,Bag.Tier,Model),A+5,123,250,109);
+    Pic(NightRules::WeaponIcon(Bag.Type,Bag.Tier,Model),A+5,123,250,109);
     const double Title=A+283;
     Text(FString(NightRules::Rarity(Bag.Tier)).ToUpper()+(Arm.Repeating?TEXT("   /   AUTO"):
          Arm.Magazine==1?TEXT("   /   SINGLE SHOT"):TEXT("   /   SEMI-AUTO")),Title,135,17,Rank,Bold,Left,B-Title);
@@ -169,7 +196,7 @@ void FUI::Inventory(const ANightFighter& Who)
         A,331,17,Soft,Bold,Left,180);
     for(int J=0;J<Count;++J)
     {
-        Guns[J]=NightRules::RankedGun(Preview,Bag.Tier,J);
+        Guns[J]=NightRules::RankedGun(Bag.Type,Bag.Tier,J);
         const double At=A+190.+Col*J;
         if(J==Model)Box(At+3.,309.,Col-6.,311.,Tint(Lime,.086),8);
         Text(Guns[J].Name,At+Col*.5,331,20,J==Model?Lime:Paper,Bold,Center,Col-12.);

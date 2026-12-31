@@ -1965,7 +1965,7 @@ void ANightPilot::Exercise(float Dt)
             {
                 const double Scale=FMath::Min(H->Size.X/1600.,H->Size.Y/900.);
                 // Move from the equipped rifle to two other weapons and the hammer.
-                const int Row=Frame<12?2:Frame<24?4:Frame<36?3:Manage?0:5;
+                const int Row=Frame<12?2:Frame<24?4:Frame<36?3:Manage && Frame<44?0:Frame>=46?2:5;
                 LastMouse=H->Size*.5+FVector2D(-380,139.+Row*92.-450.)*Scale;
             }
             if(Frame==8)Capture(TEXT("Inventory"));
@@ -2043,12 +2043,46 @@ void ANightPilot::Exercise(float Dt)
                 {
                     if(!IsValid(Last) || Last->Kind!=NightRules::Pistol || Last->Cargo.Loaded!=7 ||
                        Last->Cargo.Reserve!=21 || Last->Cargo.Variant!=1)return Fail(TEXT("gun payload"));
+                    Sidearm.Spare=10; // loose rounds without the matching gun
+                }
+                if(Frame==45)
+                {
+                    Capture(TEXT("TeamAmmo"));
+                    if(!Click(NightKeys::BagAmmo,NightRules::Pistol) || Sidearm.Spare)
+                        return Fail(TEXT("unowned ammo"));
+                }
+                if(Frame==46)
+                {
+                    if(!IsValid(Last) || Last->Cargo.Reserve!=10 || Last->Cargo.AmmoFor!=NightRules::Pistol)
+                        return Fail(TEXT("unowned parcel"));
+                    auto& Extra=F->OtherModels.AddDefaulted_GetRef();
+                    Extra.Type=NightRules::Rifle;
+                    Extra.Equipped=true;
+                    Extra.Variant=1;
+                    Extra.Position=0;
+                    Extra.Loaded=9;
+                }
+                if(Frame==47)
+                {
+                    Capture(TEXT("TwoRifles"));
+                    if(!Click(NightKeys::MoveGun,2*NightRules::Rifle) || F->AtKey(1)!=&F->Gear[NightRules::Rifle] ||
+                        F->Gun!=NightRules::Rifle)return Fail(TEXT("move active gun"));
+                }
+                if(Frame==48)
+                {
                     Key(EKeys::Tab,IE_Released);
                     const int Start=GM->Items.Num();
                     GM->Death(F,nullptr,10);
                     int Fruits=0;
                     for(int I=Start;I<GM->Items.Num();++I)if(FNightFruit::IsFruit(GM->Items[I]->Kind))++Fruits;
                     if(Fruits!=2 || !F->FruitBag.IsEmpty() || F->Tonics)return Fail(TEXT("death loot"));
+                    int Rifles=0,Reserves=0;
+                    for(int I=Start;I<GM->Items.Num();++I)
+                    {
+                        Rifles+=GM->Items[I]->Kind==NightRules::Rifle;
+                        Reserves+=GM->Items[I]->Cargo.AmmoFor==NightRules::Rifle;
+                    }
+                    if(Rifles!=2 || Reserves!=1 || !F->OtherModels.IsEmpty())return Fail(TEXT("shared reserve on death"));
                     UE_LOG(LogTemp,Display,TEXT("Bag test passed fruit, Nectar, spare rounds, off-hand gun, recovery and elimination"));
                     FPlatformMisc::RequestExit(false);
                 }
@@ -2127,7 +2161,7 @@ void ANightPilot::Exercise(float Dt)
             // with an empty rack and fill the reserve before the final one.
             constexpr int Kind=NightRules::Rifle;
             const int Frame=TestStep++-4;
-            constexpr int Interval=52;
+            constexpr int Interval=100;
             const int Level=Frame/Interval;
             if(!Frame)
             {
@@ -2149,9 +2183,18 @@ void ANightPilot::Exercise(float Dt)
                 const FVector Here=F->GetActorLocation()+FVector(-65.,0.,-86.);
                 auto* Item=GetWorld()->SpawnActor<ANightSupply>(Here,FRotator::ZeroRotator);
                 if(Item)Item->Kind=Kind;
-                F->Pickup(Item);
+                if(!Level)F->Pickup(Item);
+                else
+                {
+                    F->RequestTrade(Item,false);
+                    F->RequestTrade(Item,true);
+                }
+            }
+            if(Frame%Interval==55)
+            {
+                auto* Item=F->ClosestSupply();
                 const auto& Bag=F->Gear[Kind];
-                if(!Item || IsValid(Item) || !Bag.Equipped || Bag.Tier!=Level || F->Gun!=Kind)
+                if(IsValid(Item) || !Bag.Equipped || Bag.Tier!=Level || F->Gun!=Kind)
                 {
                     UE_LOG(LogTemp,Error,TEXT("Rarity pickup failed at tier %d"),Level);
                     FPlatformMisc::RequestExitWithStatus(false,1);
@@ -2160,11 +2203,11 @@ void ANightPilot::Exercise(float Dt)
                 const auto Stats=F->WeaponStats();
                 UE_LOG(LogTemp,Display,TEXT("Rarity pickup %s %.3f %.3f %.3f reserve %d"),NightRules::Rarity(Level),Stats.Damage,Stats.Reload,Stats.Spread,Bag.Spare);
             }
-            if(Frame%Interval==29)Capture(NightRules::Rarity(Level));
+            if(Frame%Interval==70)Capture(NightRules::Rarity(Level));
             if(Level==NightRules::MaxTier)
             {
-                if(Frame%Interval==35)F->Gear[Kind].Loaded=F->Gear[Kind].Spare=0;
-                if(Frame%Interval==46)Capture(TEXT("Empty"));
+                if(Frame%Interval==76)F->Gear[Kind].Loaded=F->Gear[Kind].Spare=0;
+                if(Frame%Interval==91)Capture(TEXT("Empty"));
             }
             return;
         }

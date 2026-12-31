@@ -2,9 +2,11 @@
 
 ## Finding and trading guns
 
-[Compare all 15 models](../Proof/Arsenal.png). Each chest rolls a weapon class and one of three models. A basic jade chest contains a Common (70%) or Uncommon (30%) weapon. Each spawned chest has a 5% chance to be a gold legendary chest with an Epic (75%) or Legendary (25%) weapon. Either chest also has supplies. Combining matching weapons can make Rare weapons and higher tiers. The five classes have dedicated slots. The same model can combine across tiers. A Monolith and a Stargazer share the sniper slot, so they cannot combine.
+[Compare all 15 models](../Proof/Arsenal.png). Each chest rolls a weapon class and one of three models. A basic jade chest contains a Common (70%) or Uncommon (30%) weapon. Each spawned chest has a 5% chance to be a gold legendary chest with an Epic (75%) or Legendary (25%) weapon. Either chest also has supplies. Combining matching weapons can make Rare weapons and higher tiers. The five slots accept any class. Monolith and Stargazer can occupy different slots and share a sniper reserve. Only exact models combine across tiers.
 
-Tap **E** for an empty slot. Walk within 1.15 m of an exact match for an automatic upgrade. **Hold E** for 0.58 seconds to trade a different model into an occupied slot. Releasing, leaving range, losing sight of the item or changing targets interrupts the trade. The outgoing gun lands in place of the new one with its previous tier, loaded rounds and reserve.
+Tap **E** to take a new model into the first free slot. Hold **E** for 0.58 seconds to upgrade a matching model anywhere in your rack or, if the rack is full, replace the selected gun with a new model. Releasing early, leaving range or losing sight interrupts the hold. Hold **Tab** and use **Move up** and **Move down** to swap neighbouring slots.
+
+Within 1.15 m, walkover pickup stops at two refills for a carried class and a quarter refill for an unowned class, rounded down to whole rounds. Press **E** to fill up to four refills. A class uses the largest supply size among its carried models, or the base model when unowned. Changing models never discards an existing reserve. Mixed boxes start with one base refill per class. Whatever you leave stays for teammates. Hover Tidebreaker in the inventory to drop reserves even without a matching gun.
 
 Each model has a distinct close report. The mix blends into an outdoor tail from 45 to 110 m. High frequencies roll off with distance. The HUD merges repeated fire within 18 degrees and listens out to 600 m.
 
@@ -18,7 +20,7 @@ The highlighted column shows your gun. Its two neighbours show the other models 
 * Shot interval is the delay between shots within a magazine. The single-shot Monolith needs a reload after every shot.
 * Spread and kick are the base values. Aim, movement and stance affect what you feel in play.
 
-Look for the same roles on ground weapons. **Sunstreak** is a light assault rifle for short bursts. **Horizon** is a marksman rifle for deliberate taps. Both fit the rifle slot. Hold **E** to trade one for the other.
+Look for the same roles on ground weapons. **Sunstreak** is a light assault rifle for short bursts. **Horizon** is a marksman rifle for deliberate taps. Carry both in two slots and share the same rifle reserve.
 
 To exercise the controls and capture the inventory, hover states, empty slots and a pickup in a temporary local game, run
 

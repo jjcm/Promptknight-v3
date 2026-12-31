@@ -130,6 +130,7 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,EndDrop);
     DOREPLIFETIME(ANightFighter,EndVelocity);
     DOREPLIFETIME(ANightFighter,Gear);
+    DOREPLIFETIME(ANightFighter,OtherModels);
 }
 void ANightFighter::BeginPlay()
 {
@@ -149,10 +150,12 @@ void ANightFighter::Enter(const FString& Id,const FString& Name,const FString& C
     RoamSeed=Seed;
     Strategy.Initialize(Seed);
     BotLook=GetActorRotation();
+    OtherModels.Reset();
     Gear.SetNum(5);
     for(int I=0;I<5;++I)
     {
         auto& Slot=Gear[I];
+        Slot.Position=INDEX_NONE;
         Slot.Type=I;
         Slot.Equipped=false;
         Slot.Tier=Slot.Variant=0;
@@ -358,6 +361,71 @@ void ANightFighter::Trigger(bool Down)
     // held. Never queue across a reload, draw or other use of the hands.
     else if(!WeaponStats().Repeating && ReadyBy(Now()+NightHandling::PressWindow))BufferedPress=true;
 }
+const FNightSlot* ANightFighter::AtKey(int Key) const
+{
+    if(!Gear.IsValidIndex(Key))return nullptr;
+    for(const auto& S:Gear)if(S.Equipped && S.Key()==Key)return &S;
+    for(const auto& S:OtherModels)if(S.Key()==Key)return &S;
+    return nullptr;
+}
+
+int ANightFighter::FreeKey() const
+{
+    for(int I=0;I<Ammo;++I)if(!AtKey(I))return I;
+    return INDEX_NONE;
+}
+
+const FNightSlot* ANightFighter::FindWeapon(int Kind,int Model) const
+{
+    if(!Gear.IsValidIndex(Kind))return nullptr;
+    if(Gear[Kind].Matches(Model))return &Gear[Kind];
+    for(const auto& S:OtherModels)if(S.Type==Kind && S.Matches(Model))return &S;
+    return nullptr;
+}
+
+void ANightFighter::MoveWeapon(int Request)
+{
+    if(!CanHandleInventory() || Request<0 || Request>=Ammo*Variants*2)return;
+    const int Id=Request/2;
+    auto* A=const_cast<FNightSlot*>(FindWeapon(Id%Ammo,Id/Ammo));
+    if(!A)return;
+    const int From=A->Key(),To=From+(Request%2?1:-1);
+    if(!Gear.IsValidIndex(To))return;
+    if(auto* B=const_cast<FNightSlot*>(AtKey(To)))B->Position=From;
+    A->Position=To;
+    ForceNetUpdate();
+}
+
+void ANightFighter::CycleKey(int Key)
+{
+    auto* S=const_cast<FNightSlot*>(AtKey(Key));
+    if(!S || !HasAuthority() || !Standing() || !CanUseGun() || Gliding || SwapAt>=0 || PendingBlow || SwingPhase()>=0)return;
+    const int Kind=S->Type;
+    auto& Primary=Gear[Kind];
+    if(S!=&Primary)
+    {
+        Swap(*S,Primary);
+        Swap(S->Spare,Primary.Spare);
+        if(Gun==Kind)Mallet=true; // force the normal draw delay even within a class
+    }
+    Cycle(Kind);
+}
+
+void ANightFighter::RemoveWeapon(int Kind,int Model)
+{
+    auto& S=Gear[Kind];
+    const bool Primary=S.Matches(Model);
+    const int Index=OtherModels.IndexOfByPredicate([&](const FNightSlot& W){return W.Type==Kind && (Primary || W.Matches(Model));});
+    if(Primary)
+    {
+        const int Reserve=S.Spare;
+        S=Index==INDEX_NONE?FNightSlot{}:OtherModels[Index];
+        S.Type=Kind;
+        if(S.Equipped)S.Spare=Reserve;
+    }
+    if(Index!=INDEX_NONE)OtherModels.RemoveAtSwap(Index);
+}
+
 void ANightFighter::Cycle(int Slot)
 {
     if(!HasAuthority() || !Standing() || !CanUseGun() || Gliding || !Gear.IsValidIndex(Slot) || !Gear[Slot].Equipped || (Gun==Slot && !Mallet) || SwapAt>=0 || PendingBlow || SwingPhase()>=0)return;
@@ -440,6 +508,23 @@ void ANightFighter::Landed(const FHitResult& Hit)
     if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())FX->Land(Hit.ImpactPoint);
 }
 
+int ANightFighter::AmmoRoom(int Kind,bool Automatic) const
+{
+    if(!Gear.IsValidIndex(Kind))return 0;
+    const auto& Bag=Gear[Kind];
+    int Unit=NightRules::Gun(Kind,Bag.Equipped?Bag.Variant:0).Supply;
+    for(const auto& W:OtherModels)if(W.Type==Kind)Unit=FMath::Max(Unit,NightRules::Gun(Kind,W.Variant).Supply);
+    const int Limit=!Automatic?4*Unit:Bag.Equipped?2*Unit:FMath::Max(1,Unit/4);
+    return FMath::Max(0,Limit-Bag.Spare);
+}
+
+int ANightFighter::BoxRounds(const ANightSupply& Item,int Kind,bool Automatic) const
+{
+    const auto& Left=Item.Cargo.Remaining;
+    const int Count=Left.IsValidIndex(Kind)?Left[Kind]:NightRules::Gun(Kind).Supply;
+    return FMath::Min(Count,AmmoRoom(Kind,Automatic));
+}
+
 bool ANightFighter::Usable(int Kind) const
 {
     if(!Alive() || Gliding || HandsBusy())return false;
@@ -449,7 +534,7 @@ bool ANightFighter::Usable(int Kind) const
     if(Kind==Ammo)
     {
         for(auto& Slot:Gear)
-            if(Slot.Equipped && Slot.Spare<NightRules::Gun(Slot.Type,Slot.Variant).Supply*4)return true;
+            if((!Bot || Slot.Equipped) && AmmoRoom(Slot.Type,false)>0)return true;
         return false;
     }
     return Gear.IsValidIndex(Kind) && (!Gear[Kind].Equipped || Gear[Kind].Tier<MaxTier || Gear[Kind].Spare<NightRules::Gun(Kind,Gear[Kind].Variant).Supply*4);
@@ -460,14 +545,32 @@ bool ANightFighter::DifferentModel(const ANightSupply& Item) const
     return Gear.IsValidIndex(Item.Kind) && Gear[Item.Kind].Equipped && Gear[Item.Kind].Variant!=Item.Cargo.Variant;
 }
 
+bool ANightFighter::NeedsHold(const ANightSupply& Item) const
+{
+    if(Bot || !Gear.IsValidIndex(Item.Kind))return false;
+    if(const auto* S=FindWeapon(Item.Kind,Item.Cargo.Variant))return S->Tier<MaxTier;
+    return FreeKey()==INDEX_NONE;
+}
+
 bool ANightFighter::CanTake(const ANightSupply& Item) const
 {
     if(Downed || Item.InFlight() || Item.Cargo.Variant>=NightRules::Variants)return false;
-    // A full legendary inventory can still be exchanged deliberately. AI
-    // keeps its current model, avoiding two bots trading the same loot forever.
-    if(DifferentModel(Item))return !Bot && Alive() && !Gliding && !HandsBusy() && !PendingBlow && SwingPhase()<0;
+    if(!Bot && Gear.IsValidIndex(Item.Kind))
+    {
+        if(!Alive() || Gliding || HandsBusy() || PendingBlow || SwingPhase()>=0 || SwapAt>=0)return false;
+        if(const auto* S=FindWeapon(Item.Kind,Item.Cargo.Variant))
+            return S->Tier<MaxTier || (AmmoRoom(Item.Kind,false)>0 && (!Item.Cargo.Recovered() || Item.Cargo.Rounds()>0));
+        return FreeKey()!=INDEX_NONE || (Gear.IsValidIndex(Gun) && Gear[Gun].Equipped);
+    }
+    // AI keeps its current model to avoid trading the same loot forever.
+    if(Bot && DifferentModel(Item))return false;
     if(!Usable(Item.Kind))return false;
-    if(Item.Kind==Ammo && Item.Cargo.AmmoFor>=0)return SharedRounds(Item)>0;
+    if(Item.Kind==Ammo)
+    {
+        if(Item.Cargo.AmmoFor>=0)return SharedRounds(Item)>0;
+        for(const auto& S:Gear)if((!Bot || S.Equipped) && BoxRounds(Item,S.Type,false)>0)return true;
+        return false;
+    }
     if(!Item.Cargo.Recovered() || !Gear.IsValidIndex(Item.Kind))return true;
     const auto& Bag=Gear[Item.Kind];
     // An empty gun still grants a weapon or a rarity upgrade, but it
@@ -531,16 +634,13 @@ void ANightFighter::SweepPickups()
             continue;
         }
         if(D>=Distance)continue;
-        const bool Duplicate=Gear.IsValidIndex(Loot->Kind) && Gear[Loot->Kind].Matches(Loot->Cargo.Variant);
-        if(Loot->Kind!=Tonic && (!Duplicate || T<NextAction))continue;
+        if(Loot->Kind!=Tonic)continue;
         if(!CanTake(*Loot) || !CanReachSupply(*Loot,AutoRadius))continue;
         Best=Loot;
         Distance=D;
     }
-    // Pickup can remove an item. Finish scanning first, then recheck
-    // capacity for each stack. Use the chest refill before partial piles.
-    for(auto* Loot:Refills)if(Loot->Cargo.AmmoFor<0)Pickup(Loot);
-    for(auto* Loot:Refills)if(IsValid(Loot) && Loot->Cargo.AmmoFor>=0)Pickup(Loot);
+    // Recompute the soft limit after each overlapping pile.
+    for(auto* Loot:Refills)Collect(Loot,false,true);
     if(Best)Pickup(Best);
 }
 
@@ -560,7 +660,8 @@ void ANightFighter::RequestTrade(ANightSupply* Item,bool Confirm)
     }
     TradeItem.Reset();
     TradeConfirmed=false;
-    if(!DifferentModel(*Item) || !CanTake(*Item) || ClosestSupply()!=Item)return;
+    if(!NeedsHold(*Item) || !CanTake(*Item) || ClosestSupply()!=Item)return;
+    TradeTarget=FindWeapon(Item->Kind,Item->Cargo.Variant)?INDEX_NONE:Gun+Gear[Gun].Variant*Ammo;
     TradeItem=Item;
     TradeStart=Now();
 }
@@ -572,7 +673,9 @@ void ANightFighter::UpdateTrade()
         // Bind a hold to the visible actor. A different item sliding under the
         // player, an intervening wall, leaving range or a lost client cancels it.
         const float Age=Now()-TradeStart;
-        if(Age>3.f || !CanTake(*Item) || !DifferentModel(*Item) || !CanReachSupply(*Item,CollectRadius+6.f))
+        if(Age>3.f || !CanTake(*Item) || !NeedsHold(*Item) ||
+           (TradeTarget!=INDEX_NONE && (Gun+Gear[Gun].Variant*Ammo!=TradeTarget || FindWeapon(Item->Kind,Item->Cargo.Variant))) ||
+           (TradeTarget==INDEX_NONE && !FindWeapon(Item->Kind,Item->Cargo.Variant)) || !CanReachSupply(*Item,CollectRadius+6.f))
         {
             TradeItem.Reset();
             return;
@@ -664,15 +767,19 @@ void ANightFighter::DropHeld(int Selection,bool AmmoOnly,bool Inventory)
     const int Kind=Selection%Ammo;
     if(!Gear.IsValidIndex(Kind) || (!Inventory && (Mallet || Kind!=Gun)))return;
     auto& Slot=Gear[Kind];
-    if(!Slot.Equipped || Slot.Variant!=Selection/Ammo)return;
-    const auto Stats=RankedGun(Kind,Slot.Tier,Slot.Variant);
+    const auto* Chosen=FindWeapon(Kind,Selection/Ammo);
+    if(!Chosen && !(Inventory && AmmoOnly && !Slot.Equipped && Selection==Kind))return;
+    if(!Inventory && Chosen!=&Slot)return;
+    const bool Active=Chosen==&Slot && Gun==Kind;
+    FNightSlot Drop=Chosen?*Chosen:Slot;
+    const auto Stats=RankedGun(Kind,Drop.Tier,Drop.Variant);
     const int Count=FMath::Min<int>(Stats.Magazine,Slot.Spare);
     if(AmmoOnly && Count<=0)
     {
         if(Pilot)Pilot->ClientPickup(TEXT("No spare ammo"),false);
         return;
     }
-    FNightSlot Drop=Slot;
+    if(OtherModels.ContainsByPredicate([&](const FNightSlot& S){return S.Type==Kind;}))Drop.Spare=0;
     if(AmmoOnly)Drop.Spare=Count;
     if(!PlaceDrop(AmmoOnly?Ammo:Kind,&Drop))return;
     if(AmmoOnly)
@@ -682,20 +789,20 @@ void ANightFighter::DropHeld(int Selection,bool AmmoOnly,bool Inventory)
     }
     else
     {
-        Slot=FNightSlot{};
-        Slot.Type=Kind;
-        if(Kind==Gun)
+        RemoveWeapon(Kind,Selection/Ammo);
+        if(Active)
         {
             const bool KeepHammer=Mallet;
             Holding=BufferedPress=IsAiming=false;
             ReloadAt=-20.f;
             Mallet=true;
-            for(int I=1;I<Gear.Num();++I)
+            for(int I=1;I<=Ammo;++I)
             {
-                const int Next=(Kind+I)%Gear.Num();
-                if(!Gear[Next].Equipped)continue;
-                if(KeepHammer)Gun=Next;
-                else Cycle(Next);
+                const int Next=(Drop.Key()+I)%Ammo;
+                const auto* W=AtKey(Next);
+                if(!W)continue;
+                if(KeepHammer)Gun=W->Type;
+                else CycleKey(Next);
                 break;
             }
         }
@@ -707,10 +814,8 @@ void ANightFighter::DropHeld(int Selection,bool AmmoOnly,bool Inventory)
 int ANightFighter::SharedRounds(const ANightSupply& Item) const
 {
     const int Kind=Item.Cargo.AmmoFor;
-    if(Item.Kind!=NightRules::Ammo || !Gear.IsValidIndex(Kind) || !Gear[Kind].Equipped)return 0;
-    const auto& Slot=Gear[Kind];
-    const int Space=NightRules::Gun(Kind,Slot.Variant).Supply*4-Slot.Spare;
-    return FMath::Clamp<int>(Item.Cargo.Reserve,0,FMath::Max(0,Space));
+    if(Item.Kind!=NightRules::Ammo || !Gear.IsValidIndex(Kind) || (Bot && !Gear[Kind].Equipped))return 0;
+    return FMath::Clamp<int>(Item.Cargo.Reserve,0,AmmoRoom(Kind,false));
 }
 
 void ANightFighter::Pickup(ANightSupply* Item)
@@ -718,27 +823,29 @@ void ANightFighter::Pickup(ANightSupply* Item)
     Collect(Item,false);
 }
 
-void ANightFighter::Collect(ANightSupply* Item,bool Trade)
+void ANightFighter::Collect(ANightSupply* Item,bool Trade,bool Automatic)
 {
     if(!HasAuthority() || !IsValid(Item) || !CanTake(*Item))return;
     // Walking through a refill never delays a gun pickup or a held swap.
     const bool Passive=Item->Kind==Tonic || Item->Kind==Ammo;
     if(!Passive && Now()<NextAction)return;
-    if(Trade!=DifferentModel(*Item) || !CanReachSupply(*Item,CollectRadius+15.f))return;
-    if(Trade)
+    if(Trade!=NeedsHold(*Item) || !CanReachSupply(*Item,CollectRadius+15.f))return;
+    int Key=Bot?Item->Kind:FreeKey();
+    const bool Replace=Trade && !FindWeapon(Item->Kind,Item->Cargo.Variant);
+    if(Replace)
     {
-        // Atomically put the previous gun on the same clear patch of ground.
-        // Its exact magazine, reserve, tier and model leave the inventory.
         auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();
         if(!Host || !Host->Match || Host->Match->Phase==ENightPhase::Results)return;
-        auto& Previous=Gear[Item->Kind];
-        auto* Out=Host->Supply(Item->GetActorLocation()-FVector(0,0,3),Item->Kind,&Previous);
+        FNightSlot Previous=Gear[Gun];
+        Key=Previous.Key();
+        if(OtherModels.ContainsByPredicate([&](const FNightSlot& S){return S.Type==Gun;}))Previous.Spare=0;
+        auto* Out=Host->Supply(Item->GetActorLocation()-FVector(0,0,3),Gun,&Previous);
         if(!Out)return;
         Out->TossFrom(GetActorLocation()-FVector(0,0,33),92.f);
-        Previous=FNightSlot{};
-        Previous.Type=Item->Kind;
-        Holding=false;
+        RemoveWeapon(Gun,Previous.Variant);
+        Holding=BufferedPress=IsAiming=false;
         ReloadAt=HealAt=-20.f;
+        Mallet=true;
     }
     if(!Passive)NextAction=Now()+.17f;
 #if !UE_BUILD_SHIPPING
@@ -752,7 +859,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
     else if(K==Armor)Shield=FMath::Min(100,Shield+50);
     else if(K==Ammo && Item->Cargo.AmmoFor>=0)
     {
-        const int Count=SharedRounds(*Item);
+        const int Count=FMath::Min(SharedRounds(*Item),AmmoRoom(Item->Cargo.AmmoFor,Automatic));
         if(Count<=0)return;
         auto& Bag=Gear[Item->Cargo.AmmoFor];
         Bag.Spare+=Count;
@@ -773,19 +880,34 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
     }
     else if(K==Ammo)
     {
-        for(auto& Slot:Gear)
+        auto& Left=Item->Cargo.Remaining;
+        if(Left.IsEmpty())for(int I=0;I<Ammo;++I)Left.Add(NightRules::Gun(I).Supply);
+        int Taken=0;
+        for(auto& S:Gear)
         {
-            if(!Slot.Equipped)continue;
-            const int Supply=NightRules::Gun(Slot.Type,Slot.Variant).Supply;
-            Slot.Spare=FMath::Min(Supply*4,Slot.Spare+Supply);
+            if(Bot && !S.Equipped)continue;
+            const int Count=BoxRounds(*Item,S.Type,Automatic);
+            S.Spare+=Count;
+            Left[S.Type]-=Count;
+            Taken+=Count;
+        }
+        if(!Taken)return;
+        if(Left.ContainsByPredicate([](int N){return N>0;}))
+        {
+            if(Pilot)Pilot->ClientPickup(Notice,false);
+            ForceNetUpdate();
+            Item->ForceNetUpdate();
+            return;
         }
     }
     else
     {
-        auto& Slot=Gear[K];
+        auto& Bag=Gear[K];
+        auto* Existing=const_cast<FNightSlot*>(FindWeapon(K,Item->Cargo.Variant));
+        const bool New=!Existing;
+        auto& Slot=Existing?*Existing:Bag.Equipped?OtherModels.AddDefaulted_GetRef():Bag;
         const int Tier=Slot.AfterPickup(Item->Cargo.Tier,Item->Cargo.Variant);
         const auto Stats=RankedGun(K,Tier,Item->Cargo.Variant);
-        const bool New=!Slot.Equipped;
         const int PreviousTier=New?0:Slot.Tier;
         const bool Salvaged=Item->Cargo.Recovered();
         int Rounds=Salvaged?(New?Item->Cargo.Reserve:Item->Cargo.Rounds()):Stats.Supply;
@@ -796,22 +918,13 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
             if(Bot && FirstWeapon && FParse::Param(FCommandLine::Get(),TEXT("NightLandingTrace")))
                 UE_LOG(LogTemp,Display,TEXT("Night first weapon %s %.3f %d %d"),*User,Now(),K,RoomOpens);
 #endif
+            Slot.Type=K;
+            Slot.Position=Key;
             Slot.Equipped=true;
             Slot.Variant=Item->Cargo.Variant;
             Slot.Loaded=Salvaged?Item->Cargo.Loaded:Stats.Magazine;
-            if(Trade)
-            {
-                Gun=K;
-                Mallet=false;
-                SwapAt=Now();
-                NextShot=FMath::Max(NextShot,SwapAt+SwapSeconds);
-                Notice=TEXT("Swapped to ")+ItemName(K,Slot.Variant);
-            }
-            else
-            {
-                if(FirstWeapon)Gun=K;
-                if(FirstWeapon || Gun==Pistol || !Bot || Gun==Sniper)Cycle(K);
-            }
+            if(FirstWeapon)Gun=K;
+            if(Replace)Notice=TEXT("Swapped to ")+ItemName(K,Slot.Variant);
         }
         else if(Slot.Tier<MaxTier)
         {
@@ -824,10 +937,15 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
         }
         else Notice=FString::Printf(TEXT("+  %s ammo · %s"),Stats.Name,Stats.Role);
         Slot.Tier=uint8(Tier);
-        Slot.Spare=FMath::Min(Stats.Supply*4,Slot.Spare+Rounds);
+        Bag.Spare+=FMath::Min(Rounds,AmmoRoom(K,false));
+        if(New)
+        {
+            if(!Bot)CycleKey(Key);
+            else if(Mallet || Gun==Pistol || Gun==Sniper)Cycle(K);
+        }
         if(Pilot && Tier>PreviousTier)
         {
-            Pilot->ClientUpgrade(uint8(K),Slot.Variant,uint8(PreviousTier),Slot.Tier,New);
+            Pilot->ClientUpgrade(uint8(K),Item->Cargo.Variant,uint8(PreviousTier),uint8(Tier),New);
             Announced=true;
         }
     }
