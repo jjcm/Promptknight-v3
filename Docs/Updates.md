@@ -27,24 +27,25 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 
 ## Public 0.8.5 update
 
-[Linux](../Proof/Validation/Online/ReleaseLinux.json) and [Windows](../Proof/Validation/Online/ReleaseWindows.json) can play with Mac 0.8.4 on protocol 8. The lobby warns you before you play an imperfect trial. A win keeps it permanently. On a first loss the locker removes the trial from play and clears the local download once the server confirms the deletion. It never enters the Blender.
+[Mac](../Proof/Validation/Online/Release.json), [Linux](../Proof/Validation/Online/ReleaseLinux.json) and [Windows](../Proof/Validation/Online/ReleaseWindows.json) use protocol 8 and remain compatible with 0.8.4. The lobby warns you before you play an imperfect trial. A win keeps it permanently. On a first loss the locker removes the trial from play and clears the local download once the server confirms the deletion. It never enters the Blender.
 
 | Installed version | Mac patch | Linux patch | Windows patch |
 | --- | ---: | ---: | ---: |
-| 0.7.7 | — | 42.76 MB | 41.87 MB |
-| 0.7.8 | — | 42.40 MB | 41.22 MB |
-| 0.7.9 | — | 21.24 MB | 21.37 MB |
-| 0.8.0 | — | 20.12 MB | 20.52 MB |
-| 0.8.1 | — | 20.24 MB | 20.16 MB |
-| 0.8.2 | — | 18.45 MB | 19.65 MB |
-| 0.8.3 | — | 16.30 MB | 18.16 MB |
-| 0.8.4 | — | 15.98 MB | 18.75 MB |
+| 0.7.7 | 54.04 MB | 42.76 MB | 41.87 MB |
+| 0.7.8 | 53.89 MB | 42.40 MB | 41.22 MB |
+| 0.7.9 | 26.28 MB | 21.24 MB | 21.37 MB |
+| 0.8.0 | 26.00 MB | 20.12 MB | 20.52 MB |
+| 0.8.1 | 25.32 MB | 20.24 MB | 20.16 MB |
+| 0.8.2 | 24.24 MB | 18.45 MB | 19.65 MB |
+| 0.8.3 | 23.10 MB | 16.30 MB | 18.16 MB |
+| 0.8.4 | 16.67 MB | 15.98 MB | 18.75 MB |
+[19.22, 22.822, 10.58]
 
-[Download and rollback tests](../Proof/Validation/Online/Updates085.json) cover both public archives and all 16 signed patches. The original Linux launchers completed real upgrades from 0.8.4 and 0.7.7 over HTTPS. [Windows tests](../Proof/Validation/Online/Windows085.json) applied all eight patches offline under Wine with DXVK and compared every file with the published game. The Windows app still lacks a publisher certificate.
+[Download and rollback tests](../Proof/Validation/Online/Updates085.json) cover all three public archives and 24 signed patches. The original Mac and Linux launchers completed real upgrades from 0.8.4 and 0.7.7 over HTTPS. [Windows tests](../Proof/Validation/Online/Windows085.json) applied all eight patches offline under Wine with DXVK and compared every file with the published game. Apple notarized the Mac app. The Windows 0.8.5 binaries shipped without an Authenticode signature.
 
 ## Public 0.8.4 update
 
-[Mac](../Proof/Validation/Online/Release.json), [Linux](../Proof/Validation/Online/ReleaseLinux.json) and [Windows](../Proof/Validation/Online/ReleaseWindows.json) use multiplayer protocol 8. This release records [weapon statistics](Online.md#weapon-balance) and leaves the party when you confirm a restart. Your currently installed game manages the restart, so leave the party manually when installing 0.8.4 for the first time.
+[Mac, Linux and Windows 0.8.4](../Proof/Validation/Online/Updates084.json) use multiplayer protocol 8. This release records [weapon statistics](Online.md#weapon-balance) and leaves the party when you confirm a restart. Your currently installed game manages the restart, so leave the party manually when installing 0.8.4 for the first time.
 
 | Installed version | Mac patch | Linux patch | Windows patch |
 | --- | ---: | ---: | ---: |
@@ -57,7 +58,7 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 | 0.8.2 | 24.11 MB | 18.43 MB | 18.71 MB |
 | 0.8.3 | 23.90 MB | 15.68 MB | 20.89 MB |
 
-The release checks verified all three downloads, byte-range resume and all 24 signed patches over HTTPS. The Mac and Linux launchers restored all eight prior versions after a simulated launch failure. Windows testing uses Wine and DXVK on Linux.
+The release checks verified all three downloads, byte-range resume and all 24 signed patches over HTTPS. Each launcher restored all eight prior versions after a simulated launch failure. [Windows tests](../Proof/Validation/Online/Windows084.json) ran under Wine with DXVK on Linux.
 
 ## Public 0.8.3 update
 

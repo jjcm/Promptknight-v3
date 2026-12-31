@@ -1,0 +1,309 @@
+{
+  "version": "0.8.4",
+  "builds": [
+    {
+      "archive": {
+        "url": "https://promptknight.fun/download/mac",
+        "verified": [
+          "origin",
+          "https",
+          "range",
+          "checksum"
+        ],
+        "version": "0.8.4",
+        "sha256": "73b404af3f1b02cac8b4b920d9edfa9382e9b95404e84d0bceb56812cf0026dd",
+        "bytes": 1212977693,
+        "notarized": true
+      },
+      "patches": [
+        {
+          "from": "0.7.6",
+          "bytes": 72619234,
+          "sha256": "956ea9af2f634e7b8512ab6bfc76d377bd11dea51f68090bb0b592bca55fbeed",
+          "percentOfArchive": 5.987,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "3d3dc7edaed08b09ace753f72486fcf5d21fcf2253c34b56ae14414880ad5e93"
+        },
+        {
+          "from": "0.7.7",
+          "bytes": 54042083,
+          "sha256": "8d6c42fb4df7d83537c5b8dd60f888007d8e8a6e7813f1a23e243f389d5dc09b",
+          "percentOfArchive": 4.455,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "3d3dc7edaed08b09ace753f72486fcf5d21fcf2253c34b56ae14414880ad5e93"
+        },
+        {
+          "from": "0.7.8",
+          "bytes": 53895127,
+          "sha256": "84009d5d7a023201ce8a3b9c57c5f0eb0e583f42a4998216d12a08c2db36222b",
+          "percentOfArchive": 4.443,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "3d3dc7edaed08b09ace753f72486fcf5d21fcf2253c34b56ae14414880ad5e93"
+        },
+        {
+          "from": "0.7.9",
+          "bytes": 27095997,
+          "sha256": "87a0128a66226f33f76b8c2b659374eb34e07c17faa07628124c03c103593b7e",
+          "percentOfArchive": 2.234,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "3d3dc7edaed08b09ace753f72486fcf5d21fcf2253c34b56ae14414880ad5e93"
+        },
+        {
+          "from": "0.8.0",
+          "bytes": 25937257,
+          "sha256": "d1fadc76c4b8691e04e9620fe1be6a97527fe43a56b55abf4f13d7ef00274110",
+          "percentOfArchive": 2.138,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "3d3dc7edaed08b09ace753f72486fcf5d21fcf2253c34b56ae14414880ad5e93"
+        },
+        {
+          "from": "0.8.1",
+          "bytes": 25273975,
+          "sha256": "969782b7042682b764ce53e625d6ee220bdd2e88298853483e192738385b929f",
+          "percentOfArchive": 2.084,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "3d3dc7edaed08b09ace753f72486fcf5d21fcf2253c34b56ae14414880ad5e93"
+        },
+        {
+          "from": "0.8.2",
+          "bytes": 24108423,
+          "sha256": "5deb07ac592c4398732d4d50d7c82fb8c2dc20001c41a95482cd2b66696e7b53",
+          "percentOfArchive": 1.988,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "3d3dc7edaed08b09ace753f72486fcf5d21fcf2253c34b56ae14414880ad5e93"
+        },
+        {
+          "from": "0.8.3",
+          "bytes": 23900429,
+          "sha256": "113a833eba078850ef97a5c65b2d5578b8e532d4cec6878786b79f6cf4ebf01c",
+          "percentOfArchive": 1.97,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "3d3dc7edaed08b09ace753f72486fcf5d21fcf2253c34b56ae14414880ad5e93",
+          "applyToLobbySeconds": 14.22,
+          "archivedLauncherReachedLobby": true,
+          "source": "public HTTPS patch",
+          "nativeLogSHA256": "3d3dc7edaed08b09ace753f72486fcf5d21fcf2253c34b56ae14414880ad5e93"
+        }
+      ],
+      "platform": "mac"
+    },
+    {
+      "archive": {
+        "url": "https://promptknight.fun/download/linux",
+        "verified": [
+          "origin",
+          "https",
+          "range",
+          "checksum"
+        ],
+        "version": "0.8.4",
+        "bytes": 1161731727,
+        "sha256": "de4cb7e4269cfae6080b780a9d9a209529d1106d5189e14182099da6308b59d0"
+      },
+      "patches": [
+        {
+          "from": "0.7.6",
+          "bytes": 55450245,
+          "sha256": "6a86767ae77ed689f135ab048140f58a901ea2118b70e20b36d66d764fa16978",
+          "percentOfArchive": 4.773,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "b5554b5f079e59c76332804dfbddbae90e816bebb0d776d89f35deb54bbe9c38",
+          "applyToLobbySeconds": 21.765,
+          "archivedLauncherReachedLobby": true,
+          "source": "public HTTPS patch",
+          "nativeLogSHA256": "b5554b5f079e59c76332804dfbddbae90e816bebb0d776d89f35deb54bbe9c38"
+        },
+        {
+          "from": "0.7.7",
+          "bytes": 42796148,
+          "sha256": "0cc205ccf5acf2dba411493375f0a73aa2b2465b7d68b8f3e4848f144c8ed5ee",
+          "percentOfArchive": 3.684,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "b5554b5f079e59c76332804dfbddbae90e816bebb0d776d89f35deb54bbe9c38"
+        },
+        {
+          "from": "0.7.8",
+          "bytes": 42375339,
+          "sha256": "4232a844cd3dbb686e1a5c842253ab9760a8ce8095d049df4ecbafcd54341c6a",
+          "percentOfArchive": 3.648,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "b5554b5f079e59c76332804dfbddbae90e816bebb0d776d89f35deb54bbe9c38"
+        },
+        {
+          "from": "0.7.9",
+          "bytes": 22542392,
+          "sha256": "07271839bc453aa47cdde44d2c57b7936a569f33d498e2f45894f444cd3e3d2e",
+          "percentOfArchive": 1.94,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "b5554b5f079e59c76332804dfbddbae90e816bebb0d776d89f35deb54bbe9c38"
+        },
+        {
+          "from": "0.8.0",
+          "bytes": 20190138,
+          "sha256": "75b693adc99c74d48e398cad6bc939a6ed2e5c44ea712cf148f4b238fd68fe91",
+          "percentOfArchive": 1.738,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "b5554b5f079e59c76332804dfbddbae90e816bebb0d776d89f35deb54bbe9c38"
+        },
+        {
+          "from": "0.8.1",
+          "bytes": 20480570,
+          "sha256": "f8c1022ac1d9a51d29b3740e3f84257b324802a7a545b90ae3be4d283999a562",
+          "percentOfArchive": 1.763,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "b5554b5f079e59c76332804dfbddbae90e816bebb0d776d89f35deb54bbe9c38"
+        },
+        {
+          "from": "0.8.2",
+          "bytes": 18427621,
+          "sha256": "c4a68c5e7c34259a170f0145d4a5d7598b53bbadd2fd4eb5dba86ceb32d10438",
+          "percentOfArchive": 1.586,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "b5554b5f079e59c76332804dfbddbae90e816bebb0d776d89f35deb54bbe9c38"
+        },
+        {
+          "from": "0.8.3",
+          "bytes": 15677313,
+          "sha256": "53238f0472d5752ca143e02b3c92cf51008f62a12e6f3e24d1e1dcc0fd051cca",
+          "percentOfArchive": 1.349,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "b5554b5f079e59c76332804dfbddbae90e816bebb0d776d89f35deb54bbe9c38",
+          "applyToLobbySeconds": 20.078,
+          "archivedLauncherReachedLobby": true,
+          "source": "public HTTPS patch",
+          "nativeLogSHA256": "b5554b5f079e59c76332804dfbddbae90e816bebb0d776d89f35deb54bbe9c38"
+        }
+      ],
+      "platform": "linux"
+    },
+    {
+      "archive": {
+        "url": "https://promptknight.fun/download/windows",
+        "verified": [
+          "origin",
+          "https",
+          "range",
+          "checksum"
+        ],
+        "version": "0.8.4",
+        "bytes": 1082171383,
+        "sha256": "ac41331c9cdaad373f6a2dbb84f7c3f0e868d37af34346446454a6f0696fd156"
+      },
+      "patches": [
+        {
+          "from": "0.7.6",
+          "bytes": 53456099,
+          "sha256": "3ad8ecd1613df8664b2545c0e9588429d21102510ace5b6356a895e5148865d2",
+          "percentOfArchive": 4.94,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "bc618c8233b0222f02bce4619a667a50118b8e34c20da5af352402fc08c1870e",
+          "applyToLobbySeconds": 12.94,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.7.7",
+          "bytes": 41568083,
+          "sha256": "11225508eada1b730b8312b4e1a4d4c98e33d1127e4b5d6108e7351d292effd0",
+          "percentOfArchive": 3.841,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "bc618c8233b0222f02bce4619a667a50118b8e34c20da5af352402fc08c1870e",
+          "applyToLobbySeconds": 13.19,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.7.8",
+          "bytes": 41017410,
+          "sha256": "38f01006cc7ba6598698be53b154532c207dfaebd4227912158abe6c5f82dc04",
+          "percentOfArchive": 3.79,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "bc618c8233b0222f02bce4619a667a50118b8e34c20da5af352402fc08c1870e",
+          "applyToLobbySeconds": 12.31,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.7.9",
+          "bytes": 21220134,
+          "sha256": "8a37744092f7c4a646fa2632fb0a4d83c4fa49a995125e12ad266f4c626ff976",
+          "percentOfArchive": 1.961,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "bc618c8233b0222f02bce4619a667a50118b8e34c20da5af352402fc08c1870e",
+          "applyToLobbySeconds": 12.02,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.8.0",
+          "bytes": 19344640,
+          "sha256": "226d7bc4394eee449fc18b8ae47c17588ccfab09af65c362aba58a21f28515e0",
+          "percentOfArchive": 1.788,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "bc618c8233b0222f02bce4619a667a50118b8e34c20da5af352402fc08c1870e",
+          "applyToLobbySeconds": 13.0,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.8.1",
+          "bytes": 17643063,
+          "sha256": "fde233c4cc479d8a6e12b0f71c4eea213cff85a7980d19556d70558cbfe74b1d",
+          "percentOfArchive": 1.63,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "bc618c8233b0222f02bce4619a667a50118b8e34c20da5af352402fc08c1870e",
+          "applyToLobbySeconds": 10.85,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.8.2",
+          "bytes": 18707680,
+          "sha256": "09ba2446530488b5493a799c975bf7017fc0ecac8f058de75f8085e200f70096",
+          "percentOfArchive": 1.729,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "bc618c8233b0222f02bce4619a667a50118b8e34c20da5af352402fc08c1870e",
+          "applyToLobbySeconds": 10.92,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.8.3",
+          "bytes": 20886308,
+          "sha256": "0c4375854905368265f46c7a4d06d46bcf5ec24340eb24a9543aa9813c790211",
+          "percentOfArchive": 1.93,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "bc618c8233b0222f02bce4619a667a50118b8e34c20da5af352402fc08c1870e",
+          "applyToLobbySeconds": 10.83,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        }
+      ],
+      "platform": "windows"
+    }
+  ]
+}

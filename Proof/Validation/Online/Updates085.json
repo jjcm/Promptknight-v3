@@ -3,6 +3,104 @@
   "builds": [
     {
       "archive": {
+        "url": "https://promptknight.fun/download/mac",
+        "verified": [
+          "origin",
+          "https",
+          "range",
+          "checksum"
+        ],
+        "version": "0.8.5",
+        "sha256": "ad8b1fe3a428145d1e589718d5d13640d5923c72eb40ab00873fbd92123d3b1d",
+        "bytes": 1212981815,
+        "notarized": true
+      },
+      "patches": [
+        {
+          "from": "0.7.7",
+          "bytes": 54037921,
+          "sha256": "64bdaa2e135625b764d1589cb75f48b6ea32c3cf22e63f6e03f3223655a4e202",
+          "percentOfArchive": 4.455,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "cd12d2ec19e938269467d42f4777ae9c2ae15c18ad8c1de10d97fd4585968d8f",
+          "applyToLobbySeconds": 14.906,
+          "archivedLauncherReachedLobby": true,
+          "source": "public HTTPS patch",
+          "nativeLogSHA256": "cd12d2ec19e938269467d42f4777ae9c2ae15c18ad8c1de10d97fd4585968d8f"
+        },
+        {
+          "from": "0.7.8",
+          "bytes": 53889383,
+          "sha256": "158c7823ffed44a303dadf021f155d4a45c69a6b83ccb9c3ede026d176bedc07",
+          "percentOfArchive": 4.443,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "cd12d2ec19e938269467d42f4777ae9c2ae15c18ad8c1de10d97fd4585968d8f"
+        },
+        {
+          "from": "0.7.9",
+          "bytes": 26281616,
+          "sha256": "c797d506701b925b395f537a42be09dcf74d77a14f5f99ceb77d01cb07d1866b",
+          "percentOfArchive": 2.167,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "cd12d2ec19e938269467d42f4777ae9c2ae15c18ad8c1de10d97fd4585968d8f"
+        },
+        {
+          "from": "0.8.0",
+          "bytes": 25996156,
+          "sha256": "b15c0e72da6b71eeac17e360383133fca37bc66019ec0682dae91c420b0648e7",
+          "percentOfArchive": 2.143,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "cd12d2ec19e938269467d42f4777ae9c2ae15c18ad8c1de10d97fd4585968d8f"
+        },
+        {
+          "from": "0.8.1",
+          "bytes": 25320488,
+          "sha256": "37eadccf6f38dfd3f500eb463eaa4dc0df8fa10f039eaebf04b7052c200484ea",
+          "percentOfArchive": 2.087,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "cd12d2ec19e938269467d42f4777ae9c2ae15c18ad8c1de10d97fd4585968d8f"
+        },
+        {
+          "from": "0.8.2",
+          "bytes": 24241425,
+          "sha256": "6561cd9e7f3377ff80f184b3710e44705ad8fd264d142cda458216a5c94b3f49",
+          "percentOfArchive": 1.998,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "cd12d2ec19e938269467d42f4777ae9c2ae15c18ad8c1de10d97fd4585968d8f"
+        },
+        {
+          "from": "0.8.3",
+          "bytes": 23100021,
+          "sha256": "9f755a7e82d894fd25d0cf8c1174557eca8781ae37a127c12d2379eb3e2e40a4",
+          "percentOfArchive": 1.904,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "cd12d2ec19e938269467d42f4777ae9c2ae15c18ad8c1de10d97fd4585968d8f"
+        },
+        {
+          "from": "0.8.4",
+          "bytes": 16671218,
+          "sha256": "d99f413fe5b8e99843719a993577e7ff030c9a1d79493c7503d234b1cbd5ba26",
+          "percentOfArchive": 1.374,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "cd12d2ec19e938269467d42f4777ae9c2ae15c18ad8c1de10d97fd4585968d8f",
+          "applyToLobbySeconds": 19.22,
+          "archivedLauncherReachedLobby": true,
+          "source": "public HTTPS patch",
+          "nativeLogSHA256": "cd12d2ec19e938269467d42f4777ae9c2ae15c18ad8c1de10d97fd4585968d8f"
+        }
+      ],
+      "platform": "mac"
+    },
+    {
+      "archive": {
         "url": "https://promptknight.fun/download/linux",
         "verified": [
           "origin",
