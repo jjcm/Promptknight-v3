@@ -64,7 +64,7 @@ def verify(directory, shots):
             raise ValueError(f'Expected a 1600 by 900 frame at {filename}')
 
 
-def shoot(args, shots):
+def shoot(args, shots, *, floors=False):
     if not LABEL.fullmatch(args.label):
         raise ValueError('Use a short revision name.')
     directory = folder(args.name)
@@ -81,6 +81,11 @@ def shoot(args, shots):
         '-NightExercise=survey', '-NightViews=sunspire', '-NightStillFrames=40', '-NightHz=30',
         '-NightLimit=300', '-NightSeed=8179', '-NightStocked=8179', '-NightQuality=0'
     ]
+    if floors:
+        # The survey hides panels belonging to higher levels. Loose pickups
+        # would remain suspended above the room in some views.
+        command.remove('-NightStocked=8179')
+        command.extend(['-NightFullTrim', '-NightFloorPlan'])
     subprocess.run(command, cwd=args.project.resolve(), env=env, check=True)
     verify(directory, shots)
     (directory/'revision.txt').write_text(args.label)

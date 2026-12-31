@@ -100,6 +100,19 @@ To drive the bend, replace `-NightConstruction -NightSunspire` with `-NightGarag
 
 To review framing, install FFmpeg and run `.venv/bin/python Tools/Art/sunspire_tour.py --name spire01 --rushes`. The contact sheet is under `Saved/Tests/Sunspire/spire01`. Pick another name and remove `--rushes` for a continuous camera tour.
 
+### Open all 60 rooms
+
+The [floor guide](../Tools/Art/sunspire_guide.py) records the working Unreal model, then packages the images into one offline page. Choose a fresh name and build the editor target first. The bind step needs `cwebp`.
+
+```sh
+.venv/bin/python Tools/Art/sunspire_guide.py shoot rooms01 --label "$(git rev-parse --short HEAD)"
+.venv/bin/python Tools/Art/sunspire_guide.py bind rooms01
+```
+
+Open `Saved/Tests/Sunspire/Album/rooms01/GrandSunspire.html`. Choose a floor, then click a room number. The left and right arrows move between views. The up and down arrows change floors. Escape returns to the floor plan. Camera names are linkable, for example `#Suite106` and `#Deck09West`.
+
+The offscreen developer survey temporarily hides the upper panels for plans and cutaways. It leaves structural supports, collision and damage untouched. The guide checks the log for each cut and requires every panel to return before recording the room views. The numbering follows `GuestFloor`, `RoomType` and `SuiteDoor` in [NightSkyhotel.cpp](../Source/PromptsNight/NightSkyhotel.cpp). Update the camera list with the model if you change the footprint.
+
 ### Matching camera positions
 
 To compare two versions, build both editor targets first. Keep the current [camera list](../Tools/Art/sunspire_views.json) unchanged for both passes. The older project needs the same survey reader and camera coordinates as the new one. Choose fresh output names for each comparison. The last step requires `cwebp` in your path.

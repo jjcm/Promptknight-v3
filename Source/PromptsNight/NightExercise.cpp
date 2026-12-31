@@ -1177,6 +1177,11 @@ void ANightPilot::Exercise(float Dt)
             FNightLook::InspectFires(*SurveyGround.Get());
         if(PanelStudy && TestStep>=22 && (TestStep-22)%Settle==0 && SurveyGround.IsValid())
             FNightLook::CompareSections(*SurveyGround.Get(),L.Label);
+        static const bool FloorPlan=FParse::Param(FCommandLine::Get(),TEXT("NightFloorPlan")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")) && FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen"));
+        if(FloorPlan && !PanelStudy && !Flying && GetNetMode()==NM_Standalone &&
+            TestStep>=22 && (TestStep-22)%Settle==0 && SurveyGround.IsValid())
+            FNightLook::FloorPlate(*SurveyGround.Get(),L.Label);
         if(L.Label==TEXT("Foyer"))
         {
             const FRotator Face(0,180.+.48*180./PI,0.);
