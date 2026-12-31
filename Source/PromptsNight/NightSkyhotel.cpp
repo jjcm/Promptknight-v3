@@ -82,6 +82,7 @@ namespace SkyhotelArt
 #include "NightSkyLounger.inl"
 #include "NightSkyPool.inl"
 #include "NightSkyWelcome.inl"
+#include "NightSkyBotany.inl"
 
     struct FHotel
     {
@@ -677,6 +678,8 @@ namespace SkyhotelArt
                         K.Box(Pillar,V(S*Left,D*1276,H+328),V(Half,10,4),Saffron);
                     }
                 }
+                if(Dir<0 && !Level)HeronWalk(K,Floor,V(S*Left,-730.,H));
+                if(Dir<0 && Level==1)PoolCeiling(K,Floor,V(S*Left,-746.,H-20.));
                 if(!Level && Dir>0)Portico(Side,Floor);
                 else if(Level==3 || Level==6)
                     Setback(Side,Dir,Level,H,Level==3?2130.:1710.,End,Floor);
@@ -691,19 +694,36 @@ namespace SkyhotelArt
                         SunspireHerons(K,Bed,P,Half*.52);
                         continue;
                     }
-                    K.Solid(Bed,P+V(0,0,32),V(Half*.52,76,32),Level%2?Coral:Teak);
-                    K.Box(Bed,P+V(0,0,65),V(Half*.52+7,83,5),Cream);
-                    K.Box(Bed,P+V(0,0,72),V(Half*.52-10,66,3),Level?Soil:Water);
-                    for(int I=-2;I<=2;++I)
-                    {
-                        V Spot=P+V(I*.20*Half,0,72);
-                        K.Rod(Bed,Spot,Spot+V(0,0,39),Level?9.:4.,Level?Jade:Brass,5);
-                        for(int T=0;T<5;++T)
+                    const double Span=Half*.52;
+                    const int Tone=(Level+int(Side>0)+int(Dir>0))%3;
+                    const Ink Hue[]={Ink(0xff6928,.47f,.05f,.2f),Ink(0xee3a62,.5f,.04f,.2f),Ink(0xffc144,.52f,.03f,.18f)};
+                    K.Solid(Bed,P+V(0,0,32),V(Span,76,32),Level%2?Coral:Teak);
+                    K.Box(Bed,P+V(0,0,7.),V(Span+4.,79.,7.),JadeDark);
+                    K.Box(Bed,P+V(0,0,16.),V(Span+2.,77.,2.),Brass);
+                    K.Box(Bed,P+V(0,0,56.),V(Span+2.,77.,2.),Brass);
+                    K.Box(Bed,P+V(0,0,65.),V(Span+7.,83.,5.),Cream);
+                    K.Box(Bed,P+V(0,0,72.),V(Span-10.,66.,3.),Soil);
+                    for(double EndCap:{-1.,1.})
+                        for(int I=-2;I<=2;++I)
                         {
-                            const double Az=1.25664*T+I;
-                            const V A=Spot+V(0,0,33);
-                            K.Rod(Bed,A,A+V(41*cos(Az),41*sin(Az),T*9+14),Level?9.:3.,Level?(T%2?Leaf:Jade):Water,5);
+                            const V Tile=P+V(Span*I*.38,EndCap*77.,36.);
+                            const FQuat Rot(V::RightVector,.25*UE_DOUBLE_PI);
+                            K.Box(Bed,Tile,V(12.,2.,12.),Saffron,Rot);
+                            K.Box(Bed,Tile+V(0,EndCap*2.,0),V(9.8,1.,9.8),I%2?JadeDark:Jade,Rot);
                         }
+                    // Alternate clusters on the two stair towers. At the
+                    // upper setbacks a shorter planter holds three clumps.
+                    const int N=Span>260.?2:1;
+                    for(int I=-N;I<=N;++I)
+                    {
+                        const double Seed=I*5.2+Level*.73+Side*1.7+Dir*.83;
+                        const V Root=P+V((Span-64.)*I/N,sin(Seed)*12.,74.);
+                        const double Height=80.+25.*cos(Seed)+12.*(I==0);
+                        Fronds(Bed,Root,64.+10.*sin(Seed*5.),Height,10.,8,Seed);
+                        const double Angle=.72*cos(Seed)+Dir*.33+(I==N || (!I && Side<0)?UE_DOUBLE_PI:0.);
+                        CraneFlower(K,Bed,Root,Angle,Height+15.,Hue[I==1?(Tone+1)%3:Tone]);
+                        if(I<N)
+                            CoverLeaves(K,Bed,P+V((Span-64.)*(I+.5)/N,-Dir*12.,72.),Seed*1.7);
                     }
                 }
             }
