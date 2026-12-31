@@ -44,8 +44,8 @@ SHAPE = re.compile(
 )
 
 
-def samples():
-    for camera, (x, y, z, a, b, c, lens) in VIEWS.items():
+def samples(cameras=VIEWS):
+    for camera, (x, y, z, a, b, c, lens) in cameras.items():
         pitch = math.degrees(math.atan2(c - z, math.hypot(a - x, b - y)))
         yaw = math.degrees(math.atan2(b - y, a - x))
         eye = x + BASE[0], y + BASE[1], z + BASE[2]

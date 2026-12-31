@@ -168,3 +168,20 @@ Run `.venv/bin/python -IB Tools/Art/sunspire_pacing.py --name pace01` on a quiet
 The [test](../Tools/Art/sunspire_pacing.py) loads the same map four times, first at full detail, then twice with adaptive trim, then full again. It turns off the game's frame cap in the sandbox, verifies the resolution scale and records engine timings without screenshots. Each run visits six viewpoints three times at 1600 × 900. For each 90-frame view it drops the first 30 frames and the last five to keep camera cuts out of the measurements. The timing report covers 3,960 frames.
 
 In `Saved/Tests/Sunspire/pace01/Pacing.json`, each timing pair is the median and 95th percentile in milliseconds. The GPU number comes from Unreal's RHI frame timer. Compare the change in the wide views against the same change at the door, in a bedroom and through a scope, where all details stay visible. The final table compares runs two against one and three against four. Negative values mean the adaptive version took less time. If pairs disagree or noise in the controls is similar, report an inconclusive result.
+
+### Compare two builds
+
+To measure the cost of the hotel remodel, use a second checkout with its own built editor and game content. The first hotel in `757948e` needs the timer from `9c79ded`. The following commands create a fresh comparison copy, bring over just that instrumented file, then run both builds from the current checkout. Run the commands on a Mac with the same engine and project dependencies in both directories.
+
+```sh
+git worktree add --detach ../Sunspire-before 757948e
+git show 9c79ded:Source/PromptsNight/NightExercise.cpp > ../Sunspire-before/Source/PromptsNight/NightExercise.cpp
+(cd ../Sunspire-before && bash Tools/ue.sh editor)
+bash Tools/ue.sh editor
+.venv/bin/python -IB Tools/Art/sunspire_pacing.py --name remodel01 --versus ../Sunspire-before
+.venv/bin/python -IB Tools/Art/sunspire_pacing.py --name remodel01 --versus ../Sunspire-before --replay
+```
+
+The benchmark uses each build’s default drawing settings. It runs the earlier version, the new one twice, then the earlier one once more. Ten views face the hotel. The two controls look away from it, from the same positions and with the same lenses as the two wide views. This yields 7,920 measured frames. The replay checks the project paths, camera coordinates, render scale, frame ranges and GPU readings before comparing the recalculated report to the saved copy.
+
+The two entries in `paired_median_ms_after_minus_before` show the change in median frame time in the first and second pair. The `above_control_ms` field subtracts the change in the two views facing away from the hotel. Look for agreement between pairs, and check the 95th percentiles per camera for isolated stutters. These are measurements of a stationary editor view. Player movement, combat and GPU hardware can all change the result.
