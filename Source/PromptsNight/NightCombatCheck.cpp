@@ -24,6 +24,7 @@
 #include "NightSupply.h"
 #include "NightUse.h"
 #include "Performer.h"
+#include "NightProjection.h"
 
 namespace
 {
@@ -65,6 +66,7 @@ namespace
         // The full forward dolly is intentional. A sideways detour is not.
         FVector Hip;
         FVector2D PreviousAim;
+        FNightProjection Projection;
         double LargestStep=0.;
         bool AimTransition(ANightPilot& Pilot,ANightFighter& Hero,int Frame,int Hz)
         {
@@ -144,6 +146,32 @@ namespace
             LargestStep=FMath::Max(LargestStep,(Point-PreviousAim).Size());
             PreviousAim=Point;
             if(Hero.ScopeProgress()!=(Hero.Gun==Sniper?Hero.LocalZoom:0.f))return Fail(TEXT("wrong optic"));
+            if(!Hero.Body || !Hero.Body->Rig || Hero.Body->Skeleton().IsEmpty())return Fail(TEXT("missing aim rig"));
+            const bool Transition=Hero.Gun==Sniper && Hero.LocalZoom>0.f && !Hero.Scoped();
+            if(FMath::Abs(View.FOV-NightHandling::AimFov(83.f,Stats.Lens,Hero.LocalZoom))>.01f)
+                return Fail(TEXT("scene magnification changed"));
+            if(View.bUseFirstPersonParameters && (!Transition || View.FirstPersonScale!=1.f ||
+               View.FirstPersonFOV<View.FOV || View.FirstPersonFOV>135.f))
+                return Fail(TEXT("wearer lens outside scope transition"));
+            if(Transition && !Hero.HidesWearer(Eye,Hero.Sight()))
+            {
+                // Sample the silhouette independently of the runtime sites.
+                // Compare with what this pose can show at the hip lens.
+                Projection.Measure(*Hero.Body,View.Rotation);
+                const FVector3f Start(Projection.Facing.RotateVector(Eye-Projection.Reference));
+                const double Lens=View.bUseFirstPersonParameters?View.FirstPersonFOV:View.FOV;
+                const double Width=tan(Lens*PI/360.),Wide=tan(83.*PI/360.);
+                int Possible=0,Visible=0;
+                for(auto P:Projection.Points)
+                {
+                    P-=Start;
+                    if(P.X<10.f)continue;
+                    const double Edge=FMath::Max(double(FMath::Abs(P.Y)),FMath::Abs(P.Z)*16./9.)/P.X;
+                    Possible+=Edge<=Wide;
+                    Visible+=Edge<=Width;
+                }
+                if(Projection.Points.IsEmpty() || Visible<FMath::Min(Possible,8))return Fail(TEXT("wearer cropped before scope"));
+            }
             if(Hero.Scoped() && tan(Stats.Lens*PI/360.)/tan(View.FOV*PI/360.)<.95)
                 return Fail(TEXT("scope before magnification"));
             if(T==Touch || T==3*Hz-1)
@@ -156,12 +184,11 @@ namespace
             if(T!=4*Hz-1)return false;
             if(Hero.Scoped() || Hero.LocalZoom>.001f || !Eye.Equals(Hip,.2) || FMath::Abs(View.FOV-83.f)>.01)
                 return Fail(TEXT("aim did not release"));
-            // Bound both directions on the rig that made a diagonal
-            // framing correction (>5 px in one 60 Hz frame).
+            // Bound the largest single-frame correction on every rig.
             const bool Balcony=FParse::Param(FCommandLine::Get(),TEXT("NightAimBalcony"));
             if(Balcony)UE_LOG(LogTemp,Display,TEXT("Balcony %s %s at %d Hz, largest step in either direction %.2f px"),
                 *Hero.Skin,Stats.Name,Hz,LargestStep);
-            if(Hero.Gun==Sniper && (Balcony || Hero.Skin==TEXT("sumi")) && LargestStep*Hz>180.)
+            if(Hero.Gun==Sniper && LargestStep*Hz>180.)
                 return Fail(TEXT("scope shoulder jump"));
             if(I+1<int(UE_ARRAY_COUNT(Guns)))return false;
             UE_LOG(LogTemp,Display,TEXT("Aim transition passed %s at %d Hz, 5 lenses, landing, release and re-aim"),*Hero.Skin,Hz);

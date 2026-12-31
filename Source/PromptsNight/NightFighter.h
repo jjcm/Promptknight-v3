@@ -56,6 +56,7 @@ public:
     virtual void SetBase(FMovementBaseInterfaceData* Surface,const FName BoneName=NAME_None,bool Notify=true) override;
     virtual void CheckJumpInput(float DeltaTime) override;
     virtual void CalcCamera(float Delta,FMinimalViewInfo& View) override;
+    virtual void EndViewTarget(APlayerController* PC) override;
     void Enter(const FString& PlayerKey,const FString& Name,const FString& Costume,bool IsBot,int Seed,bool Preview=false);
     void LaunchFromSky();
     bool InFormation() const {return Staged && Drawn;}
@@ -140,6 +141,7 @@ public:
     FRotator Sight() const;
     double FollowSlide(FRotator Look,float Dt,bool Manual);
     FVector CameraPoint(FRotator R,float Ads) const;
+    float WearerFov(FVector Eye,FRotator Look,float Wide,float Scene) const;
     bool HidesWearer(FVector Eye,FRotator Look) const;
     bool ClipsWearer(FVector Eye,FRotator Look) const;
     void SetControls(bool Aim,bool Sprint,bool Walk,bool CrouchKey);

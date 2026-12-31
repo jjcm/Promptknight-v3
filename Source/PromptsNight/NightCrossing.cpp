@@ -289,7 +289,9 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
     {
         if(!Hero.Body || !Hero.Body->Rig || Hero.Body->Skeleton().IsEmpty())return Fail(TEXT("camera subject"));
         Trip.Coverage->Measure(*Hero.Body,Look);
-        Trip.Coverage->Append(Trip.Sight,Trip.Frame,2,Eye,Hidden,Hero.PullPose()>=0.f,MotorFov);
+        // Coverage projects only the wearer's mesh, never the scene.
+        const double BodyFov=Drive?MotorFov:Hero.WearerFov(Eye,Look,83.f,MotorFov);
+        Trip.Coverage->Append(Trip.Sight,Trip.Frame,2,Eye,Hidden,Hero.PullPose()>=0.f,BodyFov);
     }
     const FVector2D P(Feet);
     const auto Climate=NightReach::Climate(P);

@@ -10,6 +10,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/PoseableMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "ProceduralMeshComponent.h"
 #include "Engine/World.h"
@@ -69,6 +70,8 @@ bool UPerformer::Dress(const FString& Id)
     if(Rig && Rig==Next)return true;
     const bool Visible=FApp::CanEverRender() && GetWorld()->GetNetMode()!=NM_DedicatedServer;
     if(!Next || (Visible && !Next->Skin.IsValid()))return false;
+    FrameForScope(false);
+    if(ScopeShadow)ScopeShadow->SetSkinnedAssetAndUpdate(nullptr);
     SurfacePose.Reset();
     Rig=Next;
     RehearsalGun=-1;
@@ -113,6 +116,37 @@ bool UPerformer::Dress(const FString& Id)
     if(Visible)
         if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())FX->Combat.Prime(*this);
     return true;
+}
+
+void UPerformer::FrameForScope(bool Active)
+{
+    const auto Type=Active?EFirstPersonPrimitiveType::FirstPerson:EFirstPersonPrimitiveType::None;
+    if(!Skin || Skin->FirstPersonPrimitiveType==Type)return;
+    // The body, eyes and held gun must share a projection. Never move a
+    // bone or the physical muzzle, even for one frame.
+    UPrimitiveComponent* Parts[]={Skin,Cornea,Lids,Prop,Cell,Slide,Connector,Assist,Thruster};
+    for(auto* PartMesh:Parts)
+        if(PartMesh)PartMesh->SetFirstPersonPrimitiveType(Type);
+
+    // First-person primitives lose their world shadows. Share the existing
+    // posed bones with a hidden caster only on the local camera subject.
+    if(Active)
+    {
+        if(!ScopeShadow)
+        {
+            ScopeShadow=Part<USkeletalMeshComponent>(Skin);
+            ScopeShadow->SetComponentTickEnabled(false);
+            ScopeShadow->SetHiddenInGame(true);
+            ScopeShadow->SetCastHiddenShadow(true);
+        }
+        if(ScopeShadow->GetSkinnedAsset()!=Rig->Skin.Get())
+            ScopeShadow->SetSkinnedAssetAndUpdate(Rig->Skin.Get());
+    }
+    if(ScopeShadow)
+    {
+        ScopeShadow->SetLeaderPoseComponent(Active?Skin.Get():nullptr);
+        ScopeShadow->SetCastShadow(Active);
+    }
 }
 
 void UPerformer::ShowZones(bool Enabled)
@@ -514,6 +548,36 @@ double UPerformer::FrameFill(FVector Eye,FRotator RotationOfView,double HalfWidt
         if(P.X>13. && FMath::Abs(P.Y)<Extent && FMath::Abs(P.Z)<Extent*.5625 && ++Visible>=Need)return 1.;
     }
     return double(Visible)/Need;
+}
+
+// Solve in view space after collision. Each probe gives the horizontal
+// half-angle tangent needed to contain it at the reference 16:9 framing.
+// As the rim darkens, reduce the normal FrameFill budget to a sliver.
+// Sorting the same area-weighted sites once avoids repeated mesh queries.
+float UPerformer::ScopeFov(FVector Eye,FRotator RotationOfView,float Scene,float Wide,float Progress)
+{
+    if(Scene>=Wide || !PrepareSurface())return Scene;
+    const auto& Mesh=Rig->Surface;
+    if(Mesh.CameraSites.IsEmpty())return Scene;
+    const auto& T=GetComponentTransform();
+    const FQuat Basis=RotationOfView.Quaternion().Inverse()*T.GetRotation();
+    const FVector Start=T.InverseTransformPositionNoScale(Eye);
+    TArray<double,TInlineAllocator<144>> Widths;
+    for(int V:Mesh.CameraSites)
+    {
+        const FVector P=Basis.RotateVector(SurfacePose.Vertex(V,Mesh,Rig->Rest)-Start);
+        if(P.X>13.)Widths.Add(FMath::Max(FMath::Abs(P.Y),FMath::Abs(P.Z)*16./9.)/P.X);
+    }
+    if(Widths.IsEmpty())return Scene;
+    Widths.Sort();
+    const double Fill=FMath::Lerp(1./7.,1./16.,FMath::SmoothStep(0.,1.,double(Progress)));
+    const double Rank=FMath::Clamp(Mesh.CameraSites.Num()*Fill-1.,0.,double(Widths.Num()-1));
+    const int Lower=FMath::FloorToInt(Rank);
+    const double Width=FMath::Lerp(Widths[Lower],Widths[FMath::Min(Lower+1,Widths.Num()-1)],Rank-Lower);
+    // A very short boom can lose a low body even at hip FOV. Permit up
+    // to 2.5 times the hip span, easing back to unity at the end of release.
+    const double Limit=FMath::Tan(Wide*PI/360.)*(1.+1.5*FMath::SmoothStep(0.,.7,double(Progress)));
+    return FMath::Max(Scene,float(FMath::RadiansToDegrees(2.*FMath::Atan(FMath::Min(Width,Limit)))));
 }
 
 bool UPerformer::BelowLens(FVector Eye,FRotator RotationOfView)

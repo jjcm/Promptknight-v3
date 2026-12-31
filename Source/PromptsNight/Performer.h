@@ -19,6 +19,7 @@ class UPerformer final : public USceneComponent
 public:
     TSharedPtr<FNightRig> Rig;
     bool Dress(const FString& Id);
+    void FrameForScope(bool Active);
     void ShowZones(bool Enabled);
     void Ward(FVector Point,float Progress,bool Broken,FVector Axis=FVector::UpVector,float Heat=0);
     void Shade(const FNightGround* Ground,float Altitude=0.f);
@@ -33,6 +34,7 @@ public:
     // Returns the center in actor space and vertical field size in cm.
     FVector Study(int Lens,double& Span) const;
     double FrameFill(FVector Eye,FRotator Look,double HalfWidth);
+    float ScopeFov(FVector Eye,FRotator RotationOfView,float Scene,float Wide,float Progress);
     bool BelowLens(FVector Eye,FRotator RotationOfView);
     bool TraceBody(FVector Origin,FVector Direction,FNightContact& Hit);
     FVector CenterMass() const;
@@ -51,6 +53,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Barrier;
     void ApplyDrive(const FNightDrive& Driver,float Delta,int Weapon);
     UPROPERTY(Transient) TObjectPtr<UPoseableMeshComponent> Skin;
+    UPROPERTY(Transient) TObjectPtr<class USkeletalMeshComponent> ScopeShadow;
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Prop;
     UPROPERTY(Transient) TObjectPtr<UMaterialInterface> Enamel;
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Sweep;
