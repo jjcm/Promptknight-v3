@@ -207,14 +207,15 @@ grep 'Aim transition passed' "Saved/$tag.log"
 
 Add `-NightAimBalcony` and use a new tag to run the same sequence beside the Grand Sunspire railing and the HOTEL sign. On the balcony a low rail can touch the camera cushion during zoom. The camera keeps the current line of sight when stationary, then eases back towards the normal shoulder as the player moves. It checks the route from the head to the shoulder, the full camera arm and the diagonal back to the head. It also checks the character's own mesh. In the [60 Hz Nightglass replay](../Proof/Validation/Island/088/Shoulder.mp4) with Sumi, the largest jump on entry fell from 16.03 to 0.11 pixels. The balcony test limits the largest step across the full zoom cycle to 3 pixels at 60 Hz, 6 at 30 and 1.5 at 120 for every sniper lens.
 
-For a rendered check of Sumi with Common Monolith, run the following from the project root with a fresh tag. The crossing survey normally hides the HUD and selects model zero (Nightglass for snipers). Here `-ShowHud` exercises the live field HUD and `-NightRailModel=1` selects Monolith. The first route stops about 1.6 m from the rail and repeats aim twice. The second crosses a high obstacle with aim held.
+For a rendered check of Sumi with Common Monolith, run the following from the project root with a fresh tag. The crossing survey normally hides the HUD and selects model zero (Nightglass for snipers). Here `-ShowHud` exercises the live field HUD and `-NightRailModel=1` selects Monolith. The first route stops about 1.6 m from the rail and repeats aim twice. The second crosses a high obstacle with aim held. The third runs under a balcony where a higher lip has no safe landing. The fighter should clear the low rail and finish the 12.7 m route. Before the fix Sumi stopped at 8.17 m.
 
 ```sh
 tag=scope$(date +%s)
 mkdir -p Saved/Views
 printf '%s\n' 'near,-96721.416958,123093.543447,1.574418,1270,sumi' \
-    'over,-79304.9739,110373.8786,66.814426,1270,sumi' >"Saved/Views/$tag.csv"
-for route in near over; do
+    'over,-79304.9739,110373.8786,66.814426,1270,sumi' \
+    'porch,87955,39296,0,1270,sumi' >"Saved/Views/$tag.csv"
+for route in near over porch; do
     hold=
     if [ "$route" = near ]; then hold=-NightRailHold; fi
     name=$tag$route

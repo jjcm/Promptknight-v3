@@ -442,67 +442,77 @@ void UNightMovement::TryLedge(const ANightFighter& Hero)
             return ReachHeight>=47. && ReachHeight<=Maximum+Guard &&
                    Clear(Here,Here+Up*(ReachHeight+7.));
         };
-        // A high ray under a balcony can pick up the roof instead of
-        // the fence immediately ahead. Only retry below the lintel if
-        // the same full capsule can actually rise to the lower ledge.
-        if(!FindRim(Maximum+Guard+2.) && !FindRim(216.))continue;
-        const double Rise=Lip.ImpactPoint.Z-Feet.Z;
-        if(Rise<119. && Velocity.Z>190.)continue;
-        const FVector Peak=Here+Up*(Rise+7.);
-        for(double Depth:{54.,88.,126.,169.,198.})
+        // An upper guard may be reachable in isolation yet have no
+        // valid landing. If so, also try the rail below it. Run the
+        // same full capsule sweeps for both, including the ceiling.
+        auto TryLanding=[&]()
         {
-            // Low double rails can be too narrow to land between.
-            if(Depth>126. && Rise>122.)break;
-            const FVector Above=Rim+Toward*Depth+Up*(Rise+9.);
-            FHitResult Deck;
-            if(!Wall(Deck,Above,Above-Up*252.) || !IsWalkable(Deck))continue;
-            const double Step=Deck.ImpactPoint.Z-Feet.Z;
-            const double Drop=Rise-Step;
-            // For a thin freestanding wall we can see the ground on
-            // the far side but there is no platform to put a foot on.
-            // Keep the full landing sweep, then release into a real
-            // ballistic fall at the crest instead of yanking the rig
-            // straight down to ground level in the last few frames.
-            const bool Release=Drop>Guard;
-            if(Step>Maximum+.01 || (Release && (Drop>240. || Rise>242.)))continue;
-            const FVector Target=Deck.ImpactPoint+Up*(Half+2.3);
-            if(!Release && Target.Z<Here.Z-80.)continue;
-            const FVector Cross(Target.X,Target.Y,Peak.Z);
-            if(!Clear(Peak,Cross) || !Clear(Cross,Target) ||
-               World->OverlapBlockingTestByChannel(Target,FQuat::Identity,ECC_Pawn,Shape,Params))continue;
-            // An open porch has no wall below it to arrest forward
-            // motion. Brake at its edge while the jump is still rising.
-            // This only happens after verifying both sweeps and the floor.
-            if(Approach)
+            const double Rise=Lip.ImpactPoint.Z-Feet.Z;
+            if(Rise<119. && Velocity.Z>190.)return false;
+            const FVector Peak=Here+Up*(Rise+7.);
+            for(double Depth:{54.,88.,126.,169.,198.})
             {
-                Velocity.Z=FMath::Sqrt(Gravity*133.);
-                SetMovementMode(MOVE_Falling);
-                return;
+                // Low double rails can be too narrow to land between.
+                if(Depth>126. && Rise>122.)break;
+                const FVector Above=Rim+Toward*Depth+Up*(Rise+9.);
+                FHitResult Deck;
+                if(!Wall(Deck,Above,Above-Up*252.) || !IsWalkable(Deck))continue;
+                const double Step=Deck.ImpactPoint.Z-Feet.Z;
+                const double Drop=Rise-Step;
+                // For a thin freestanding wall we can see the ground on
+                // the far side but there is no platform to put a foot on.
+                // Keep the full landing sweep, then release into a real
+                // ballistic fall at the crest instead of yanking the rig
+                // straight down to ground level in the last few frames.
+                const bool Release=Drop>Guard;
+                if(Step>Maximum+.01 || (Release && (Drop>240. || Rise>242.)))continue;
+                const FVector Target=Deck.ImpactPoint+Up*(Half+2.3);
+                if(!Release && Target.Z<Here.Z-80.)continue;
+                const FVector Cross(Target.X,Target.Y,Peak.Z);
+                if(!Clear(Peak,Cross) || !Clear(Cross,Target) ||
+                   World->OverlapBlockingTestByChannel(Target,FQuat::Identity,ECC_Pawn,Shape,Params))continue;
+                // An open porch has no wall below it to arrest forward
+                // motion. Brake at its edge while the jump is still rising.
+                // This only happens after verifying both sweeps and the floor.
+                if(Approach)
+                {
+                    Velocity.Z=FMath::Sqrt(Gravity*133.);
+                    SetMovementMode(MOVE_Falling);
+                    return true;
+                }
+                if(Distance>Radius+8. && (Rise<=242. || Distance>Radius+36.))continue;
+                if(Rise>242.)
+                {
+                    if(Velocity.Z< -72.)continue;
+                    // Brace for the rail only once the actual floor is
+                    // within reach. The required speed decreases with height.
+                    if(Step<=242. && Rise-Step>=24.)
+                        Velocity.Z=FMath::Max(Velocity.Z,FMath::Sqrt(Gravity*(Rise-219.)));
+                    Acceleration-=Toward*(Acceleration|Toward);
+                    const double Closing=FMath::Max(0.,(Distance-Radius-3.)*18.);
+                    Velocity-=Toward*FMath::Max(0.,(Velocity|Toward)-Closing);
+                    return true;
+                }
+                Motion.Start=Here;
+                Motion.Lip=Lip.ImpactPoint;
+                Motion.Landing=Release?Cross:Target;
+                Motion.Pull=0;
+                Motion.Duration=FMath::Clamp(.37f+.00147f*float(Rise)+.00062f*float((Cross-Here).Size2D()),.47f,.82f);
+                Motion.Recovery=Motion.Duration+.16f;
+                Motion.Running=false;
+                Velocity=FVector::ZeroVector;
+                SetMovementMode(MOVE_Custom,ClimbMode);
+                return true;
             }
-            if(Distance>Radius+8. && (Rise<=242. || Distance>Radius+36.))continue;
-            if(Rise>242.)
-            {
-                if(Velocity.Z< -72.)continue;
-                // Brace for the rail only once the actual floor is
-                // within reach. The required speed decreases with height.
-                if(Step<=242. && Rise-Step>=24.)
-                    Velocity.Z=FMath::Max(Velocity.Z,FMath::Sqrt(Gravity*(Rise-219.)));
-                Acceleration-=Toward*(Acceleration|Toward);
-                const double Closing=FMath::Max(0.,(Distance-Radius-3.)*18.);
-                Velocity-=Toward*FMath::Max(0.,(Velocity|Toward)-Closing);
-                return;
-            }
-            Motion.Start=Here;
-            Motion.Lip=Lip.ImpactPoint;
-            Motion.Landing=Release?Cross:Target;
-            Motion.Pull=0;
-            Motion.Duration=FMath::Clamp(.37f+.00147f*float(Rise)+.00062f*float((Cross-Here).Size2D()),.47f,.82f);
-            Motion.Recovery=Motion.Duration+.16f;
-            Motion.Running=false;
-            Velocity=FVector::ZeroVector;
-            SetMovementMode(MOVE_Custom,ClimbMode);
-            return;
+            return false;
+        };
+        constexpr double Lower=216.;
+        if(FindRim(Maximum+Guard+2.))
+        {
+            if(TryLanding())return;
+            if(Lip.ImpactPoint.Z-Feet.Z<=Lower)continue;
         }
+        if(FindRim(Lower) && TryLanding())return;
     }
 }
 
