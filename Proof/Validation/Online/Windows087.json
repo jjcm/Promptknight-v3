@@ -1,0 +1,224 @@
+{
+  "platform": "Windows x86_64 Shipping",
+  "version": "0.8.7",
+  "sha256": "1998b4754d775d2b0e791a03f41f488482b0e61b4320813fa2fde6bd8eafcb35",
+  "runtime": "Wine with DXVK",
+  "renderer": "Direct3D 11",
+  "nativeWindows": false,
+  "cache": "Local signed patch in an isolated Wine prefix",
+  "fresh": {
+    "trial_count": 35,
+    "ran_seconds": 14.32,
+    "lobby_seconds": 4.1,
+    "locker_seconds": 2.04,
+    "update_receipt": true,
+    "display_mode": true,
+    "live_after_ten_seconds": true
+  },
+  "updates": [
+    {
+      "previous": "0.8.6",
+      "bytes": 19746032,
+      "timingSeconds": 11.51,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.5",
+      "bytes": 18455415,
+      "timingSeconds": 11.0,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.4",
+      "bytes": 18805060,
+      "timingSeconds": 10.81,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.3",
+      "bytes": 18953942,
+      "timingSeconds": 11.84,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.2",
+      "bytes": 18978618,
+      "timingSeconds": 12.47,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.1",
+      "bytes": 19549864,
+      "timingSeconds": 11.0,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.0",
+      "bytes": 19858608,
+      "timingSeconds": 10.77,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.7.9",
+      "bytes": 20670413,
+      "timingSeconds": 10.87,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    }
+  ],
+  "authenticode": {
+    "PromptKnight.exe": {
+      "publisher": "Diffui, Inc.",
+      "timestamp": "Dec 31 01:38:16 2026 GMT",
+      "digest": "SHA256",
+      "sha256": "b21cd04b77bde90eb83cbda14e94f8f4d1a9cb3c1c4f1ccae5034993f7ed2b12"
+    },
+    "PromptsNight.exe": {
+      "publisher": "Diffui, Inc.",
+      "timestamp": "Dec 31 01:42:49 2026 GMT",
+      "digest": "SHA256",
+      "sha256": "e881a0d6d7c446c84232d7a946aa4bd196764a9c4b066a9ff800017418c2bad9"
+    },
+    "PromptsNight-Win64-Shipping.exe": {
+      "publisher": "Diffui, Inc.",
+      "timestamp": "Dec 31 04:12:18 2026 GMT",
+      "digest": "SHA256",
+      "sha256": "c68ae668e309875f0bea84c04c6fc4fb52af312e6bb98254c75f2bcc8e7e5edc"
+    }
+  },
+  "multiplayer": {
+    "host": "Linux 0.8.7 Shipping, NVIDIA Vulkan",
+    "guest": "Windows 0.8.7 Shipping, Wine with DXVK",
+    "wire": 9,
+    "privatePool": true,
+    "humans": 2,
+    "bots": 98,
+    "bothReachedBattle": true,
+    "confirmedAlive": [
+      100,
+      99,
+      97,
+      95,
+      94,
+      89
+    ],
+    "location": "Mirror Flats",
+    "sampledHUD": [
+      {
+        "stormClock": "1:24",
+        "alive": 100,
+        "matchedHUD": true,
+        "minimapSHA256": [
+          "069aaa028f1cbbb15d3e7b57d8cf8c91c2e5c0faeba5677bbb191a20e97a6248",
+          "a9e6123f2a8557cf4486c0a58c9b1ded20552dd0ed48899d5c62b2b3b64ce0b9"
+        ]
+      },
+      {
+        "stormClock": "0:58",
+        "alive": 99,
+        "matchedHUD": true,
+        "minimapSHA256": [
+          "de08a6c9d32ad7b96eb39ed68d9d6eabe93f044a8b8e677e52275c11ee87bb68",
+          "b76e0299b6d752558f0c9aee0f114f808d5a8d2a6e762e5611d9a4f25da3f8b3"
+        ]
+      },
+      {
+        "stormClock": "0:36",
+        "alive": 96,
+        "matchedHUD": true,
+        "minimapSHA256": [
+          "99f598318f8c2329405a6509d11e52741c49593f8860bb37c22c634a33d643f5",
+          "4b65b21ddddb6d7d3814560ea79479cd3fb457c9c762611e3cfe9d721a9b8170"
+        ]
+      },
+      {
+        "stormClock": "2:48",
+        "alive": 88,
+        "matchedHUD": true,
+        "minimapSHA256": [
+          "ba3741f4c946b927fd2a5946c8f184156c4c72d4786ba206bbf4423e910226d1",
+          "263ec3b5a383ecc437121aa700c8461295f47dfbb6569ee9249ff7760188e144"
+        ]
+      }
+    ],
+    "guestPhaseAfterHostMilliseconds": {
+      "board": 68,
+      "drop": 31,
+      "land": 22,
+      "combat": 33
+    },
+    "phaseReceiptSHA256": "842ea8f6e0659780f6cbc2d1931359a73735c04339f06aac7541207154a4f598",
+    "exitedNormally": true,
+    "returnedToParty": true,
+    "partyEmptyAfterExit": true,
+    "limits": [
+      "Both test seats shared one Linux machine and GPU, using separate displays and the live relay.",
+      "This measures state agreement. It is not an FPS or latency benchmark or a native Windows test.",
+      "With a separate sub-1 FPS software Vulkan host the clients reached battle but their timers diverged by 11 seconds.",
+      "Destroying the software renderer window externally caused a Vulkan swap-chain error. Both accelerated clients used Quit game and returned success."
+    ]
+  }
+}

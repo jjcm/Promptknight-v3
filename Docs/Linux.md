@@ -22,8 +22,9 @@ Start with `PromptKnight.sh` so the graphics driver can reuse shader pipelines o
 Starting with 0.7.9, switching away from a loaded, offline lobby lowers its frame limit to 15 FPS. Returning with **Alt+Tab** restores your chosen cap. The limit stays off during matches. See the [window focus tests](Performance.md#switching-windows-on-linux).
 
 Choose **Island practice** to explore without opponents. For an online game,
-choose **Multiplayer** and match the code in your browser. Linux keeps your
-sign-in for the current session. See [Play](Play.md) for controls and party setup.
+choose **Multiplayer** and match the code in your browser. When your desktop provides an unlocked Secret Service keyring, the game can restore your sign-in across logins. Without it, the Linux session keyring can keep you signed in while you stay logged in to Linux. On systems that block both, the sign-in lasts until you quit.
+
+**Settings → Show logs** opens the folder containing `PromptKnight-Crash.log`. Look for `keyring saved on desktop`, `keyring saved for Linux login` and `keyring restored`. A fresh OS login can report `keyring unavailable` after using the session fallback. See the [packaged client checks](../Proof/Validation/Online/Linux087.json) and [party controls](Play.md).
 
 ## Build a native client
 

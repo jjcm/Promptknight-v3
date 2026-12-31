@@ -25,6 +25,28 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.8.7 update
+
+**Update everyone in the party.** The three desktop clients use [protocol 9](Online.md#multiplayer-compatibility). Mac and Linux advance from 0.8.5. Windows advances from 0.8.6. Friends on the previous protocol can still play with one another while they update.
+
+Rounds travel 20% faster. Jumps reach their peak and land sooner. Your squad gets a shared results screen with an MVP. Eliminated players leave separate ammo piles. Each ammo type has a distinct shape. Run over nectar to pick it up when you have room.
+
+[The release receipts](../Proof/Validation/Online/Updates087.json) include verified archive and patch sizes, SHA-256 checks, resumed downloads and a simulated failed first launch on every path. Sizes use decimal MB. A dash means that platform skipped that release or starts its direct update window later.
+
+| Running version | Mac | Linux | Windows |
+|---|---:|---:|---:|
+| 0.7.8 | 52.91 MB | 41.09 MB | — |
+| 0.7.9 | 26.39 MB | 20.11 MB | 20.67 MB |
+| 0.8.0 | 25.75 MB | 19.12 MB | 19.86 MB |
+| 0.8.1 | 25.78 MB | 19.22 MB | 19.55 MB |
+| 0.8.2 | 24.38 MB | 17.75 MB | 18.98 MB |
+| 0.8.3 | 24.07 MB | 16.81 MB | 18.95 MB |
+| 0.8.4 | 22.61 MB | 16.97 MB | 18.81 MB |
+| 0.8.5 | 24.59 MB | 17.67 MB | 18.46 MB |
+| 0.8.6 | — | — | 19.75 MB |
+
+A [Linux host](../Proof/Validation/Online/Linux087.json) and a [Windows guest under Wine](../Proof/Validation/Online/Windows087.json) dropped at Mirror Flats with 98 bots. Both minimaps showed 99 fighters with 58 seconds left and 88 fighters with 2 minutes 48 seconds after the first storm change. The clients used separate displays and the live relay on one GPU machine. A separate software-rendered host below one frame per second accumulated 11 seconds of timer drift. Both accelerated clients quit normally.
+
 ## Windows 0.8.6
 
 [Windows 0.8.6](../Proof/Validation/Online/Windows086.json) adds timestamped publisher signatures on all three game programs. The [download tests](../Proof/Validation/Online/Updates086.json) verified the full archive, range resume and eight signed patches over HTTPS. An install on 0.8.5 downloads 15,212 bytes. All eight previous launchers rolled back after simulated failure and started the new lobby under Wine with DXVK.
@@ -33,7 +55,7 @@ Windows 0.8.6 and Mac and Linux 0.8.5 share protocol 8. A private Linux host and
 
 ## Public 0.8.5 update
 
-[Mac](../Proof/Validation/Online/Release.json), [Linux](../Proof/Validation/Online/ReleaseLinux.json) and [Windows](../Proof/Validation/Online/ReleaseWindows.json) use protocol 8 and remain compatible with 0.8.4. The lobby warns you before you play an imperfect trial. A win keeps it permanently. On a first loss the locker removes the trial from play and clears the local download once the server confirms the deletion. It never enters the Blender.
+[Mac, Linux and Windows 0.8.5](../Proof/Validation/Online/Updates085.json) use protocol 8 and remain compatible with 0.8.4. The lobby warns you before you play an imperfect trial. A win keeps it permanently. On a first loss the locker removes the trial from play and clears the local download once the server confirms the deletion. It never enters the Blender.
 
 | Installed version | Mac patch | Linux patch | Windows patch |
 | --- | ---: | ---: | ---: |

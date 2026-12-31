@@ -8,6 +8,7 @@ public class PromptsNight : ModuleRules
         bUseUnity = false;
         if (Target.bBuildEditor)
             PrivateDependencyModuleNames.AddRange(new[] {"TextureUtilitiesCommon","TargetPlatform","StaticMeshDescription","MeshDescription","AssetRegistry"});
+        if (Target.Platform == UnrealTargetPlatform.Win64) PublicSystemLibraries.Add("Advapi32.lib");
         if (Target.Platform == UnrealTargetPlatform.Mac) PublicFrameworks.Add("Security");
         if (Target.Platform == UnrealTargetPlatform.Linux)
         {
