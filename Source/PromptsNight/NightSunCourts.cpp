@@ -737,6 +737,127 @@ struct FCourts
 
     // The rim is a seat. Keep the shallow water level low enough for
     // a player to step down from the coping or use the tier as a perch.
+    // A pair of bronze water birds, facing into each other over the
+    // lobby pool. +X follows the beak. Rotate the complete bird so the
+    // feather ridges, the feet and the collision stay in the same frame.
+    void Heron(int Basin,V Foot,double Facing)
+    {
+        const int Id=K.Panel(ENightPart::Prop,125);
+        K.RestOn(Id,Basin);
+        auto& M=K.Art(Id);
+        const Ink Iris(0xffbd36,.21f,.12f,.5f),Ivory(0xffe9b9,.28f,.22f),
+            Coat(0x137782,.23f,.29f),InkBlue(0x103754,.29f,.32f),
+            Verdigris(0x46cbba,.22f,.22f),Wire(0xffc059,.26f,.46f,.18f);
+        const FQuat Q(V::UpVector,Facing<0?UE_DOUBLE_PI:0.);
+        const auto At=[&](V U){return Foot+Q.RotateVector(U);};
+        auto Round=[&](V C,V Half,Ink Dye,double Tilt=0.,int N=12)
+        {
+            M.Globe(K.At(At(C)),Half,Dye,N,K.Turn(Q*FQuat(V::RightVector,Tilt)));
+        };
+        auto Taper=[&](V Src,V Dst,double A,double B,Ink Tone)
+        {
+            const V T=Dst-Src;
+            const FQuat Aim=FQuat::FindBetweenNormals(V::UpVector,T.GetSafeNormal());
+            M.Lathe(K.At(At(Src)),0.,T.Size(),A,B,Tone,12,0.,2.*UE_DOUBLE_PI,K.Turn(Q*Aim));
+        };
+        for(auto Size:{V(37,62,72),V(35,72,77),V(31,77,84),V(29,84,87)})
+        {
+            const Ink Metal=Size.X==37.||Size.X==31.?InkBlue:Wire;
+            M.Drum(K.At(Foot+V(0,0,.5*(Size.Y+Size.Z))),Size.X,Size.Z-Size.Y,Metal,20);
+        }
+        K.Block(Id,At(V(0,0,77)),V(29,29,10));
+        for(double S:{-1.,1.})
+        {
+            const V Ankle(S*8.,S*8.,86.),Heel(-10.+S*11.,S*8.,108.),Hip(-7.+S*12.,S*9.,135.);
+            Taper(Ankle,Heel,2.3,2.9,Gold);
+            Taper(Heel,Hip,2.9,3.7,Wire);
+            Round(Heel,V(3.5),Gold,0.,8);
+            for(double Toe:{-1.,0.,1.})Taper(Ankle,Ankle+V(13.,Toe*5.,1.8),2.4,.45,Wire);
+        }
+
+        Round(V(0,0,143),V(47,22,22),Ivory,-.17,18);
+        K.Block(Id,At(V(0,0,143)),V(39,19,17),Q*FQuat(V::RightVector,-.17));
+        // Sections perpendicular to the curved throat, running from the
+        // breast through the S of the neck to the crown, without ball joints.
+        const V Path[]={{19,145,17},{31,150,16},{40,158,13},{43,165,10},
+            {42,170,8.7},{37,176,8.1},{30,182,7.5},{27,187,7.1},{26,192,6.9},
+            {27,197,6.9},{30,202,7.2},{35,206,8.1},{43,208,9.2},{50,207,9.2}};
+        constexpr int Count=UE_ARRAY_COUNT(Path),Sides=16;
+        const int First=M.P.Num();
+        for(int J=0;J<Count;++J)
+        {
+            const V P=Path[J],D=Path[FMath::Min(J+1,Count-1)]-Path[FMath::Max(J-1,0)];
+            const V N=V(-D.Y,0,D.X).GetSafeNormal();
+            for(int I=0;I<Sides;++I)
+            {
+                const double A=2.*UE_DOUBLE_PI*I/Sides;
+                const V Out=V::RightVector*cos(A)+N*sin(A);
+                const Ink Stripe=(I>=3 && I<=5)?Coat:((I==2 || I==6)?Wire:Ivory);
+                M.Vertex(K.At(At(V(P.X,0,P.Y)+Out*P.Z)),K.Turn(Q).RotateVector(Out),Stripe);
+                if(J)
+                {
+                    const int A0=First+(J-1)*Sides+I,B0=First+(J-1)*Sides+(I+1)%Sides;
+                    M.Tri(A0,A0+Sides,B0);
+                    M.Tri(B0,A0+Sides,B0+Sides);
+                }
+            }
+        }
+        K.Block(Id,At(V(34,0,163)),V(10,8,14),Q);
+        K.Block(Id,At(V(31,0,189)),V(7,6,16),Q);
+        Round(V(49,0,209),V(17.,11.,11.),Ivory,.1,16);
+        Round(V(46,0,215),V(15.,10.,6.6),InkBlue,.06,14);
+        K.Block(Id,At(V(48,0,209)),V(14,10,10),Q);
+        Taper(V(60,0,208),V(104,0,193),6.,1.95,Wire);
+        Taper(V(60,0,205),V(103,0,192),4.,1.2,Gold);
+        for(double S:{-1.,1.})
+        {
+            Round(V(51,9.2*S,211),V(8.,2.,3.8),InkBlue,.18);
+            Round(V(53,10.7*S,211),V(2.9,1.1,2.9),Iris);
+            Round(V(53.6,11.6*S,211),V(1.5,.7,1.7),Dark);
+            Taper(V(44,S*5.,218),V(4,S*12.,225),3.2,.25,Wire);
+            Taper(V(41,S*6.,216),V(6,S*9.,211),3.,.35,Coat);
+            Round(V(-9,S*14.,149),V(43.,11.,17.),Coat,-.27,16);
+            for(int I=0;I<6;++I)
+            {
+                const V Tail(-30.+3.5*I,S*(19.+(5-I)*.74),159.-6.5*I);
+                Round(Tail,V(37.-I*2.,3.9,6.),Gold,-.19-.057*I);
+                Round(Tail+V(1.,S*1.5,1.),V(34.-I*2.,3.2,4.7),I%2?Coat:InkBlue,-.19-.057*I);
+            }
+            for(int I=0;I<4;++I)
+                Round(V(1.+I*6.,S*(24.-I*.75),150.-I*2.),V(6.,2.,10.),I%2?Wire:Verdigris,.61);
+        }
+        Pour(Id,At(V(103.,0.,193.)),At(V(153.,0.,62.)),25.,2.05);
+    }
+
+    void WaterGarden(int Basin,V Base,double Extent)
+    {
+        const Ink JadeTile(0x11606a,.26f,.22f),Turquoise(0x29beb0,.24f,.09f);
+        auto Trim=[&](V At,V Half,Ink Tone){K.Box(Basin,Base+At,Half,Tone);};
+        Trim(V(0,0,5),V(Extent+1.,77.,5.),Dark);
+        Trim(V(0,0,11),V(Extent+2.,78.,1.5),Gold);
+        Trim(V(0,0,35),V(Extent+1.,77.,22.),JadeTile);
+        for(double Side:{-1.,1.})
+        {
+            for(int I=-9;I<=9;++I)
+            {
+                const double X=I*(Extent-4.)/9.5;
+                Trim(V(X,Side*77.7,36),V(17.9,1.,18.),I%2?Sea:Dark);
+                K.Box(Basin,Base+V(X,Side*79.,36.),V(10.6,1.1,10.6),I%2?Pearl:Gold,FQuat(V::RightVector,.25*UE_DOUBLE_PI));
+                K.Box(Basin,Base+V(X,Side*80.,36.),V(7.,1.,7.),I%2?JadeTile:Turquoise,FQuat(V::RightVector,.25*UE_DOUBLE_PI));
+            }
+            Trim(V(0,Side*73.,63.),V(Extent+5.,9.,7.),Shell);
+            Trim(V(0,Side*73.,71.),V(Extent+6.,10.,2.),Pearl);
+            Trim(V(Side*(Extent-5.),0,63.),V(10.,64.,7.),Shell);
+            Trim(V(Side*(Extent-4.),0,71.),V(10.,63.,2.),Pearl);
+            Trim(V(0,Side*82.,58.),V(Extent+5.,1.5,1.5),Gold);
+            Trim(V(0,Side*81.,73.),V(Extent+5.,1.2,.65),Gold);
+        }
+        K.PoolSurface(Basin,Base+V(0,0,66.),FVector2D(Extent-13.7,64.6));
+        for(double Side:{-1.,1.})
+            Heron(Basin,Base+V(Side*222.,0,0),-Side);
+        Lotus(Basin,Base+V(0,0,66.55),-1.68);
+    }
+
     void Fountain()
     {
         const int Apron=K.Paving();
@@ -829,6 +950,11 @@ struct FCourts
         Sunfish(Works);
     }
 };
+}
+
+void SunspireHerons(FNightBuild& K,int Basin,FVector Base,double Extent)
+{
+    SunCourtsArt::FCourts{K}.WaterGarden(Basin,Base,Extent);
 }
 
 void SunCourts(FNightLandscape& Site,FVector Origin,double Yaw)

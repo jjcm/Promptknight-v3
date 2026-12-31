@@ -54,6 +54,7 @@ Look out from the north balconies for a chess problem. White can end the game in
 
 ### What breaks with what
 
+* Across from each desk, the two bronze herons share one pool. A shot through the spray passes between them. Break a bird to stop its jet or take out the bowl to lose the whole fountain.
 * The arch carries the canopy, its lamps and both sides of the sign. Break the canopy first and the arch and pier lights stay up.
 * The stair rises in two flights around a landing. Lose the lower flight and the landing takes the return flight down with it. The floor number stays up until its own wall goes.
 * The cart and the two luggage stacks break separately. A low shot through the rope hits the desk. Take out the desk and the same shot hits the rear cabinet.
@@ -84,7 +85,7 @@ The destruction test probes both sides of every balcony doorway. It verifies the
 
 The stairs test follows three lines up each flight and across every turn. All 198 paths must clear the 80 cm wide capsule. It breaks and restores all 44 flights, 22 turns and 22 signed walls. On either side of each flight a low shot must hit the railing and a high shot must clear it. Removing the flight opens the lower shot too.
 
-The reception checks sweep six lanes per entrance, including both turns behind the counter. They break the desk, cabinet, cart, luggage, marquee, arch and floor in separate trials. To check the animated materials as well, repeat the command without `-nullrhi`. This checks that the rendered pool and fountain sections actually hide and return with their supports.
+The reception checks sweep six lanes per entrance, including both turns behind the counter. The lobby pool checks fire at four heights on each bird, including a shot between the legs. They check the animated surface and both jets through six separate breaks and resets. They break the desk, cabinet, cart, luggage, marquee, arch and floor in separate trials. To check the animated materials as well, repeat the command without `-nullrhi`. This checks that the rendered pool and fountain sections actually hide and return with their supports.
 
 Look for `Night check completed OK` and the counts in the log. The editor can exit successfully even if a check reports a failure. Replace the last flag with one of the following to run each test separately.
 

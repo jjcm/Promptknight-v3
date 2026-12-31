@@ -5,6 +5,8 @@
 // Grand Sunspire, Goldwind. The east approach faces local +X.
 namespace ShoalArt
 {
+void SunspireHerons(FNightBuild& K,int Basin,FVector Base,double Extent);
+
 namespace SkyhotelArt
 {
     using V=FVector;
@@ -683,6 +685,12 @@ namespace SkyhotelArt
                     const int Bed=K.Panel(ENightPart::Prop);
                     K.RestOn(Bed,Floor);
                     const V P(S*Left,D*1090,H);
+                    if(!Level)
+                    {
+                        K.Block(Bed,P+V(0,0,34.),V(Half*.52,78,34.));
+                        SunspireHerons(K,Bed,P,Half*.52);
+                        continue;
+                    }
                     K.Solid(Bed,P+V(0,0,32),V(Half*.52,76,32),Level%2?Coral:Teak);
                     K.Box(Bed,P+V(0,0,65),V(Half*.52+7,83,5),Cream);
                     K.Box(Bed,P+V(0,0,72),V(Half*.52-10,66,3),Level?Soil:Water);

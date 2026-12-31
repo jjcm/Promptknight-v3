@@ -721,6 +721,73 @@ static bool PoolVisible(const ANightIsland& Land,int Basin,bool Live)
            Model->IsMeshSectionVisible(Id)==Live && Model->IsMeshSectionVisible(Piece.Section)==Live;
 }
 
+static bool JetVisible(const ANightIsland& Land,int Id,bool Live)
+{
+    if(!Land.Architecture.Panels.IsValidIndex(Id))return false;
+    const auto& Piece=Land.Architecture.Panels[Id];
+    if(Piece.Overlay!=ENightOverlay::Spray)return false;
+    const auto* Model=Piece.Model.Get();
+    if(!Model)return !FApp::CanEverRender();
+    const int Slot=Piece.ClothSection;
+    return Slot!=INDEX_NONE && Model->GetMaterial(Slot) &&
+           Model->GetMaterial(Slot)==Reef::Material(TEXT("Spray")) &&
+           Model->IsMeshSectionVisible(Slot)==Live && Model->IsMeshSectionVisible(Piece.Section)==Live;
+}
+
+static bool Herons(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& A=Land.Architecture;
+    for(int Side:{-1,1})
+    {
+        auto At=[&](double X,double Y,double H)
+        {
+            return Hotel.TransformPosition(V(1990.*Side+X,-1090.+Y,H));
+        };
+        auto Shot=[&](double X,double H)
+        {
+            FHitResult Hit;
+            return World.LineTraceSingleByChannel(Hit,At(X,400.,H),At(X,-95.,H),ECC_Visibility)?
+                Land.Breakable(Hit):INDEX_NONE;
+        };
+        const int Left=Shot(-222.,143.),Right=Shot(222.,143.),Bowl=Shot(0.,42.);
+        if(Left==Right || !JetVisible(Land,Left,true) || !JetVisible(Land,Right,true) ||
+           !PoolVisible(Land,Bowl,true))return false;
+
+        auto Verify=[&](int Cut)
+        {
+            const bool Pool=Cut!=Bowl;
+            if(!PoolVisible(Land,Bowl,Pool) || A.IsLive(Bowl)!=Pool ||
+                Shot(0.,42.)!=(Pool?Bowl:INDEX_NONE) || Shot(0.,150.)!=INDEX_NONE)return false;
+            for(int D:{-1,1})
+            {
+                const int Id=D<0?Left:Right;
+                const bool Live=Pool && Id!=Cut;
+                const int Target=Live?Id:INDEX_NONE;
+                if(!JetVisible(Land,Id,Live) || A.IsLive(Id)!=Live || Shot(D*222.,143.)!=Target ||
+                   Shot(D*174.,209.)!=Target || Shot(D*222.,77.)!=Target || Shot(D*222.,109.)!=INDEX_NONE)
+                    return false;
+            }
+            return true;
+        };
+        FHitResult Hit;
+        if(!Verify(INDEX_NONE) || World.SweepSingleByChannel(Hit,At(-538.,210.,97.),At(538.,210.,97.),
+            FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(40.,88.)))return false;
+        for(int Cut:{Left,Right,Bowl})
+        {
+            if(!Land.Strike(Cut,A.Panels[Cut].Strength,At(0.,0.,109.),V::UpVector) || !Verify(Cut))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire lobby pool %d failed after cutting %d"),Side,Cut);
+                return false;
+            }
+            State.Damage.Clear();
+            Land.Restore();
+            if(!Verify(INDEX_NONE))return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire herons. Four independent jets, two pools and six restores passed"));
+    return true;
+}
+
 static bool Sunset(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
 {
     const auto& Parts=Land.Architecture;
@@ -1176,20 +1243,11 @@ static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
     const V Spots[]={V(376,2440,0),V(0,2535,0),V(-34,2440,0)};
     const int Groups[]={Ray(Spots[0]),Ray(Spots[1]),Ray(Spots[2])};
     if(!LandAt(Spots[0],Groups[0],69.) || !LandAt(Spots[1],Groups[1],191.5))return false;
-    auto InFlow=[&](int Id,bool On)
-    {
-        if(!A.Panels.IsValidIndex(Id) || A.Panels[Id].Overlay!=ENightOverlay::Spray)return false;
-        const auto& Panel=A.Panels[Id];
-        const auto* Mesh=Panel.Model.Get();
-        if(!Mesh)return !FApp::CanEverRender();
-        return Panel.ClothSection!=INDEX_NONE && Mesh->IsMeshSectionVisible(Panel.ClothSection)==On &&
-               Mesh->IsMeshSectionVisible(Panel.Section)==On;
-    };
     for(int K=2;K>=0;--K)
     {
         const int Id=Groups[K];
         if(!A.IsLive(Id) || !Land.Strike(Id,A.Panels[Id].Strength,P(Spots[K]+V(0,0,66)),V::UpVector))return false;
-        if(!PoolVisible(Land,Groups[0],K!=0) || !InFlow(Groups[1],K>1) || !InFlow(Groups[2],false))return false;
+        if(!PoolVisible(Land,Groups[0],K!=0) || !JetVisible(Land,Groups[1],K>1) || !JetVisible(Land,Groups[2],false))return false;
         for(int I=0;I<3;++I)
         {
             // When the fish or tier falls, a shot continues into the next
@@ -1199,7 +1257,7 @@ static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
         }
         State.Damage.Clear();
         Land.Restore();
-        if(!PoolVisible(Land,Groups[0],true) || !InFlow(Groups[1],true) || !InFlow(Groups[2],true))return false;
+        if(!PoolVisible(Land,Groups[0],true) || !JetVisible(Land,Groups[1],true) || !JetVisible(Land,Groups[2],true))return false;
         for(int I=0;I<3;++I)if(Ray(Spots[I])!=Groups[I])return false;
     }
     UE_LOG(LogTemp,Display,TEXT("Sunspire gardens. Twelve crossings, nine landings, cart and two arbours, 21 pieces and three fountain supports passed"));
@@ -1704,6 +1762,7 @@ bool NightChecks::Construction(UWorld* World)
             UE_LOG(LogTemp,Display,TEXT("Sunspire terraces. Eight running lanes, landings and 16 support and reset cases passed"));
             if(!Demolition::Rooms(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Reception(*World,*Land,*State,FTransform(Heading,Ground)))return false;
+            if(!Demolition::Herons(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::StairWells(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Sunset(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Courts(*World,*Land,*State,FTransform(Heading,Hotel->Origin)))return false;
