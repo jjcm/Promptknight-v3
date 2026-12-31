@@ -707,6 +707,100 @@ static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTra
     return true;
 }
 
+static bool Sunset(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& Parts=Land.Architecture;
+    const auto Player=FCollisionShape::MakeCapsule(40.,88.);
+    auto Point=[&](V P){return Hotel.TransformPosition(P+V(0,0,4180.));};
+    auto Probe=[&](V P,double A=390.,double B=2.)
+    {
+        FHitResult Hit;
+        return World.LineTraceSingleByChannel(Hit,Point(P+V(0,0,A)),Point(P+V(0,0,B)),ECC_Visibility)?
+            Land.Breakable(Hit):INDEX_NONE;
+    };
+    auto Lane=[&](V A,V B)
+    {
+        FHitResult Hit;
+        if(!World.SweepSingleByChannel(Hit,Point(A),Point(B),FQuat::Identity,ECC_Pawn,Player))return true;
+        UE_LOG(LogTemp,Error,TEXT("Sunset aisle hit panel %d at %s"),Land.Breakable(Hit),
+               *Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString());
+        return false;
+    };
+    for(double Y:{540.,950.,1170.})if(!Lane(V(-320.,Y,94.),V(320.,Y,94.)))return false;
+    TArray<V> Places{V(20.,854.,0.),V(55.,1045.,0.)};
+    for(double D:{-1.,1.})
+    {
+        if(!Lane(V(320.*D,540.,94.),V(320.*D,1170.,94.)))return false;
+        Places.Add(V(D*410.,950.,0.));
+        Places.Add(V(D*55.,742.,0.));
+        Places.Add(V(D*166.,742.,0.));
+    }
+    TArray<int> Ids;
+    auto Whole=[&]()
+    {
+        for(int I=0;I<Ids.Num();++I)
+            if(!Parts.IsLive(Ids[I]) || Probe(Places[I])!=Ids[I])return false;
+        return true;
+    };
+    for(V Spot:Places)
+    {
+        const int Id=Probe(Spot);
+        if(!Parts.IsLive(Id) || Ids.Contains(Id))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Sunset overlapping prop at %s, panel %d"),*Spot.ToString(),Id);
+            return false;
+        }
+        Ids.Add(Id);
+    }
+    auto Break=[&](int Id,V Spot)
+    {
+        return Parts.IsLive(Id) && Land.Strike(Id,Parts.Panels[Id].Strength,Point(Spot),V::UpVector) && !Parts.IsLive(Id);
+    };
+    for(int I=0;I<Ids.Num();++I)
+    {
+        if(!Break(Ids[I],Places[I]) || Probe(Places[I])!=INDEX_NONE)return false;
+        for(int J=0;J<Ids.Num();++J)if(I!=J && Probe(Places[J])!=Ids[J])return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!Whole())return false;
+    }
+    for(int Start:{2,5})
+    {
+        const V Foot=Places[Start];
+        for(int K=0;K<12;++K)
+        {
+            const double A=(K+.5)*UE_DOUBLE_PI/6.;
+            const V P=Foot+V(cos(A),sin(A),0.)*122.;
+            FHitResult Hit;
+            // Probe the cloth from above and underneath. The capsule
+            // contact occurs a little uphill of the vertical ray.
+            if(Probe(P,379.,206.)!=Ids[Start] || Probe(P,206.,379.)!=Ids[Start] ||
+               !World.SweepSingleByChannel(Hit,Point(P+V(0,0,505.)),Point(P+V(0,0,201.)),
+                                          FQuat::Identity,ECC_Pawn,Player) ||
+               Land.Breakable(Hit)!=Ids[Start] || Hit.ImpactNormal.Z<.78 ||
+               FMath::Abs(Hotel.InverseTransformPosition(Hit.ImpactPoint).Z-4487.)>14.)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunset canopy %d sector %d failed a landing at %s"),
+                       Start,K,*Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString());
+                return false;
+            }
+        }
+        const V Spot(Foot.X,520.,0.);
+        const int Slab=Probe(Spot,30.,-30.);
+        if(!Parts.IsLive(Slab) || Parts.Panels[Slab].Type!=ENightPart::Roof || !Break(Slab,Spot))return false;
+        for(int I=0;I<Ids.Num();++I)
+        {
+            const bool Lost=I>=Start && I<Start+3;
+            if(Parts.IsLive(Ids[I])==Lost || Probe(Places[I])!=(Lost?INDEX_NONE:Ids[I]))return false;
+        }
+        State.Damage.Clear();
+        Land.Restore();
+        if(!Whole())return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire sunset. 5 aisles, 24 fabric landings and 10 break and restore cases passed"));
+    return true;
+}
+
 static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
 {
     const auto& A=Land.Architecture;
@@ -1301,6 +1395,7 @@ bool NightChecks::Construction(UWorld* World)
             if(Shades.Num()!=8)return false;
             UE_LOG(LogTemp,Display,TEXT("Sunspire terraces. Eight running lanes, landings and 16 support and reset cases passed"));
             if(!Demolition::Rooms(*World,*Land,*State,FTransform(Heading,Ground)))return false;
+            if(!Demolition::Sunset(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Courts(*World,*Land,*State,FTransform(Heading,Hotel->Origin)))return false;
             // Both entrance aprons have real collision. A single lamp
             // breaks independently. Cutting its pavement also removes

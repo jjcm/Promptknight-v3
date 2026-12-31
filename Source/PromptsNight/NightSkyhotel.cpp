@@ -1,5 +1,6 @@
 #include "NightStructure.h"
 #include "NightLandscape.h"
+#include "NightSunshade.h"
 
 // Grand Sunspire, Goldwind. The east approach faces local +X.
 namespace ShoalArt
@@ -73,6 +74,7 @@ namespace SkyhotelArt
 #include "NightSkyPrint.inl"
 #include "NightSkyLetters.inl"
 #include "NightSkyRooms.inl"
+#include "NightSkyBar.inl"
 
     struct FHotel
     {
@@ -1419,7 +1421,7 @@ namespace SkyhotelArt
             const double S=Side;
             const Ink Aqua(0x2fd0d8,.35f,.08f), AquaDeep(0x0f8fa8,.4f,.05f), Cobalt(0x1f4fa0,.6f),
                 Vermilion(0xd9432a,.7f), Ivory(0xf6eedc,.7f), Gold(0xd8b24a,.35f,.85f), White(0xf4f1ea,.85f),
-                Ripple(0xbff6f8,.15f,.0f,.6f), Bottle(0x2e7d3a,.3f,.1f), Banana(0x4fa832,.75f), Steel(0xc8ccd0,.3f,.8f);
+                Ripple(0xbff6f8,.15f,.0f,.6f), Steel(0xc8ccd0,.3f,.8f);
             auto Mk=[&](ENightPart P){const int Id=K.Panel(P);K.RestOn(Id,Left);K.RestOn(Id,Right);return Id;};
             auto Y=[&](double y){return y*S;};
 
@@ -1483,52 +1485,7 @@ namespace SkyhotelArt
                 K.Rod(Kit2,V(-140.,Y(1020.),Base+36.),V(-100.,Y(1020.),Base+36.),22.,Ivory,10);
                 for(int i=0;i<3;++i) K.Rod(Kit2,V(-260.+i*40.,Y(800.),Base+14.),V(-260.+i*40.,Y(840.),Base+14.),9.,Linen,8);
             }
-            else
-            {
-                // SOUTH: flamboyant parasol bar, segmented ivory/vermilion parasols, gold poles, teak counter
-                const int Bar=Mk(ENightPart::Timber), Umb=Mk(ENightPart::Prop), Glass2=Bar;
-                K.Solid(Bar,V(0,Y(960.),Base+50.),V(260.,40.,50.),Teak);                       // teak counter (blocking)
-                K.Box(Bar,V(0,Y(960.),Base+104.),V(272.,48.,4.),Gold);                        // gold bartop
-                K.Box(Bar,V(0,Y(1004.),Base+150.),V(240.,8.,60.),Teak);                       // back shelf
-                K.Box(Bar,V(0,Y(1004.),Base+215.),V(250.,12.,6.),Gold);
-                for(int i=0;i<9;++i) K.Rod(Bar,V(-200.+i*50.,Y(979.),Base+106.),V(-200.+i*50.,Y(979.),Base+150.),6.,i%2?Bottle:Vermilion,6);
-                // banana-leaf motif fan over the bar
-                for(int i=0;i<7;++i)
-                {
-                    const double a=(i-3)*.22;
-                    K.Rod(Bar,V(0,Y(1004.),Base+215.),V(FMath::Sin(a)*200.,Y(1004.),Base+215.+FMath::Cos(a)*75.),7.,Banana,4);
-                }
-                // stools
-                for(int i=0;i<4;++i)
-                {
-                    const double x=-150.+i*100.;
-                    K.Rod(Bar,V(x,Y(900.),Base+0.),V(x,Y(900.),Base+62.),4.,Gold,6);
-                    K.Rod(Bar,V(x,Y(900.),Base+62.),V(x,Y(900.),Base+70.),18.,Vermilion,10);
-                }
-                // two segmented parasols, striped ivory/vermilion by segment
-                for(int p=-1;p<=1;p+=2)
-                {
-                    const double X=p*380.;
-                    K.Rod(Umb,V(X,Y(960.),Base+0.),V(X,Y(960.),Base+250.),5.,Gold,8);
-                    K.Rod(Umb,V(X,Y(960.),Base+300.),V(X,Y(960.),Base+318.),8.,Gold,6);
-                    K.Block(Umb,V(X,Y(960.),Base+124.),V(5,5,124));
-                    K.Block(Umb,V(X,Y(960.),Base+266.),V(112,112,6));
-                    const V Center=K.At(V(X,Y(960.),Base));
-                    for(int s=0;s<12;++s)
-                    {
-                        const double A=s*UE_DOUBLE_PI/6.,End=A+UE_DOUBLE_PI/6.;
-                        auto& Mesh=K.Art(Umb);
-                        const Ink T=s%2?Ivory:Vermilion;
-                        Mesh.Lathe(Center,252,301,155,4,T,3,A,End);
-                        Mesh.Lathe(Center,244,252,155,155,T,3,A,End);
-                        Mesh.Lathe(Center,299,250,4,154,T,3,A,End);
-                        K.Rod(Umb,V(X,Y(960.),Base+294),V(X+155*cos(A),Y(960.)+155*sin(A),Base+251),1.5,Brass,4);
-                    }
-                    K.Rod(Umb,V(X,Y(960.),Base+250.),V(X,Y(960.),Base+300.),4.,Gold,6);
-                }
-                // ice buckets
-                for(int i=0;i<2;++i) K.Rod(Glass2,V(-80.+i*160.,Y(930.),Base+106.),V(-80.+i*160.,Y(930.),Base+140.),14.,Steel,10);
-            }
+            else FSunset{K,Left,Right,Base}.Assemble();
         }
 
         void Marquee(int Side,const TArray<int>& Mounts)
