@@ -56,6 +56,12 @@ At the top of either staircase turn east towards the [sunburst](../Source/Prompt
 
 Climb to the roof from the taxi side and the red N will be at your feet. Walk towards the blue S on the far side of the clock and the pool will be on your right. The [inlay](../Source/PromptsNight/NightSkyMeridian.inl) has 60 minute marks, including 12 gold diamonds. Its two outer arcs split at the seams of the four roof panels over the guest rooms. The approach paths meet in the centre slab.
 
+### Ten past ten
+
+The [clock tower](../Source/PromptsNight/NightSkyhotel.cpp) rises 16.8 m above the roof. Stand at any of the four faces. The long hand reaches the second hour mark and the short one sits just above the ten. The hands are fixed. Look above the illuminated lantern for four planets on a tilted jade ring. From the ridge the sun at their centre makes the hotel easy to spot at dusk.
+
+The masonry, lantern, mast and the centre of the sun stop shots. You can fire through the open rings. The [clock test](../Source/PromptsNight/NightConstruction.cpp) checks 104 shot paths from four sides with the tower intact, after breaking the tower or its support, and after rebuilding.
+
 ### Roof pool
 
 Take the west deck past the blue chairs. The [pool](../Source/PromptsNight/NightSkyPool.inl) and the courtyard fountain share a [water material](../Tools/Art/Basin.ush). The two basins use the same time of day as the ocean. A signed coordinate in the surface mesh locates the rim and selects a circle or rectangle. The water can show moving sky and tile patterns without rendering the scene a second time.
@@ -83,7 +89,7 @@ Look out from the west balconies for a chess problem. White can end the game in 
 * The pergola beams and the striped parasol can support a landing. The benches survive a lost pergola. Break the parasol to leave the ice cart behind, or destroy the cart and take both out at once.
 * Each of the 21 chess pieces breaks separately. The gilded fish has its own health, including the stream from its mouth. Break the fountain tier to drop the statue and stop the jets. The basin and floating lilies stay until their own base breaks.
 * The two gateway piers have separate health. Take out either pier and the sign comes down with it. Shoot the nameboard directly to leave both lanterns standing. The two planted urns break separately.
-* Shoot the clock from any side. The pedestal, four dials, thin horizontal bands and cap all share one health pool. Break the clock and the roof stays intact. Break the centre slab under it and the clock falls too. The roof test fires 56 rays before and after each removal and restore.
+* Shoot the clock from any side. The pedestal, four dials, thin horizontal bands and cap all share one health pool. Break the clock and the roof stays intact. Break the centre slab under it and the clock falls too. The roof test checks cover and the clear space between the rings after each change.
 * Each HOTEL sign hangs from three piers. Take them out from the top down and the sign stays up until the lowest mounting breaks. Its twin across the hotel stays in place.
 * The eight forecourt lamps have independent health. A shot through a broken lamp can reach the pavement. Destroy the pavement to take out its fixtures, including the taxi shelter on the north side.
 * Damage and room paths use the same coordinates on all clients. Draw details never add gameplay objects on just one platform.

@@ -1104,6 +1104,17 @@ static bool ClockTower(UWorld& World,ANightIsland& Land,ANightState& State,const
                         Id,Expected,N.X,N.Y,Z);
                 }
             }
+        // A glider can land on the steel centre above the tower. The
+        // armillary is open between its ribs, including at sun height.
+        for(const V& N:{V::ForwardVector,V::BackwardVector,V::LeftVector,V::RightVector})
+            for(double Z:{884.,946.,1000.,1210.,1340.,1650.})
+            {
+                const V P(0.,0.,Z);
+                const V Lane=(N^V::UpVector)*74.;
+                Count+=2;
+                if(Trace(P+N*220.,P)!=Expected)++Gaps;
+                if(Trace(P+Lane+N*220.,P+Lane-N*220.)!=INDEX_NONE)++Gaps;
+            }
         if(Gaps)UE_LOG(LogTemp,Error,TEXT("Sunspire clock has %d of %d mismatched probes"),Gaps,Count);
         return !Gaps;
     };
@@ -1117,7 +1128,7 @@ static bool ClockTower(UWorld& World,ANightIsland& Land,ANightState& State,const
         Land.Restore();
         if(!Check(true,true))return false;
     }
-    UE_LOG(LogTemp,Display,TEXT("Sunspire clock. Four dials, 56 probes, clock and deck damage and restore passed"));
+    UE_LOG(LogTemp,Display,TEXT("Sunspire clock. Four dials, 104 probes, clock and deck damage and restore passed"));
     return true;
 }
 

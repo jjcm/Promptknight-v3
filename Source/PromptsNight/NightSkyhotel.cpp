@@ -1501,6 +1501,9 @@ namespace SkyhotelArt
             auto B=[&](double x,double y,double z,double hx,double hy,double hz,Ink c){K.Box(Id,V(x,y,z),V(hx,hy,hz),c);};
             auto S=[&](double x,double y,double z,double hx,double hy,double hz,Ink c){K.Solid(Id,V(x,y,z),V(hx,hy,hz),c);};
             auto R=[&](V a,V b,double r,Ink c,int n=6){K.Rod(Id,a,b,r,c,n);};
+            // Dial enamels: warm ivory field, oxblood chapter ring, amber hand glow.
+            const Ink Enamel(0xf4ecd8,.32f,.04f),Chapter(0x7a1b38,.5f,.08f),HandGlow(0xffb648,.3f,.0f,.9f);
+            auto& Craft=K.Art(Id);
 
             // stepped coral plinth (blocking), 740 footprint max
             S(0,0,Base+30.,370.,370.,30.,Coral);
@@ -1518,52 +1521,98 @@ namespace SkyhotelArt
             for(int Sx=-1;Sx<=1;Sx+=2)for(int Sy=-1;Sy<=1;Sy+=2)
                 B(Sx*222.,Sy*222.,SZ,10.,10.,SH*.5,JadeDark);
 
-            // four-faced radiant sun + clock at Zc
-            const double Zc=S0+300.,F=230.;   // face plane offset, face half-width
-            const double Rr[4]={62.,100.,142.,178.};  // ray ring radii
+            // Four enamel dials at Zc, each reading ten past ten. T is the
+            // viewer's right on every face, so no dial is mirrored.
+            const double Zc=S0+300.,F=230.;   // shaft skin offset
+            const double Ma=UE_DOUBLE_PI/3.,Ha=55.*UE_DOUBLE_PI/180.;   // hand angles from twelve
             for(int f=0;f<4;++f)
             {
                 const V N(f==0?V(1,0,0):f==1?V(-1,0,0):f==2?V(0,1,0):V(0,-1,0));
-                const V T(f<2?V(0,1,0):V(1,0,0));
+                const V T(N.Y,-N.X,0);
                 const V U(0,0,1);
-                const V C=N*(F+11.)+U*Zc;
-                // proud face plate
+                // P: box at (a) along T, (b) along U, (d) out from the shaft skin. Q: point there.
+                auto P=[&](double a,double b,double d,double ha,double hb,double hd,Ink c){
+                    B(N.X*(F+d)+T.X*a,N.Y*(F+d)+T.Y*a,Zc+b,FMath::Abs(N.X*hd)+FMath::Abs(T.X*ha),FMath::Abs(N.Y*hd)+FMath::Abs(T.Y*ha),hb,c);};
+                auto Q=[&](double a,double b,double d){return N*(F+d)+T*a+U*(Zc+b);};
+                const V C=Q(0.,0.,15.);
+                const auto Dial=K.Turn(FQuat(T,UE_DOUBLE_PI*.5));
+                // slate backing meets the shaft skin, brass frame around it
                 B(N.X*(F+4.),N.Y*(F+4.),Zc,f<2?4.:F-10.,f<2?F-10.:4.,F-25.,Slate);
-                // inset concentric rings: brass, jade enamel, brass
-                const double Ring[3]={56.,120.,168.};
-                for(int i=0;i<3;++i)
+                P(0.,F-25.,10.5,F-6.,4.,2.5,Brass);P(0.,25.-F,10.5,F-6.,4.,2.5,Brass);
+                P(F-10.,0.,10.5,4.,F-29.,2.5,Brass);P(10.-F,0.,10.5,4.,F-29.,2.5,Brass);
+                // ivory enamel dial, turned brass bezel and oxblood chapter ring
+                K.Rod(Id,Q(0.,0.,8.),C,150.,Enamel,24);
+                Craft.Hoop(K.At(C),156.,8.,Brass,36,5,Dial);
+                Craft.Hoop(K.At(C),135.,5.,Chapter,36,4,Dial);
+                // Face the lettering towards the viewer on all four sides.
+                // The dial sits 15 cm proud of the masonry, behind the hands.
+                const V Ra=K.Heading.RotateVector(T),Out=K.Heading.RotateVector(N);
+                const FSignPaint Digits{Craft,K.At(Q(0.,0.,15.84)),Ra,Out};
+                const Ink Midnight(0x311e32,.4f),Blue(0x0c4d64,.38f,.16f);
+                Digits.Label("12",-18.,80.,24.,Midnight);
+                Digits.Label("3",83.5,-12.,24.,Midnight);
+                Digits.Label("6",-7.5,-104.,24.,Midnight);
+                Digits.Label("9",-98.5,-12.,24.,Midnight);
+                // In each corner, wings fold around a turquoise cabochon.
+                // Four shorter lines carry the pattern towards the sun and moon.
+                const FSignPaint Frame{Craft,K.At(Q(0.,0.,8.8)),Ra,Out};
+                for(double X:{-1.,1.})for(double Y:{-1.,1.})
                 {
-                    const int Seg=20+(i*6);
-                    for(int s=0;s<Seg;++s)
+                    auto Line=[&](double X0,double Y0,double X1,double Y1,double W)
                     {
-                        const double A0=s*2.*UE_DOUBLE_PI/Seg,A1=(s+1)*2.*UE_DOUBLE_PI/Seg;
-                        const V P0=C+T*(cos(A0)*Ring[i])+U*(sin(A0)*Ring[i]),P1=C+T*(cos(A1)*Ring[i])+U*(sin(A1)*Ring[i]);
-                        R(P0,P1,3.5,i==1?Jade:Brass,4);
+                        Frame.Stroke({X*X0,Y*Y0},{X*X1,Y*Y1},W,Brass);
+                    };
+                    Line(38.,187.,167.,187.,2.6);
+                    Line(167.,187.,201.,153.,2.6);
+                    Line(201.,153.,201.,18.,2.6);
+                    for(int J=0;J<3;++J)
+                    {
+                        const double H=175.-J*10.;
+                        const double Span=66.+29.*J;
+                        Line(Span,H,148.-J*7.,H,3.6);
+                        Line(H+14.,Span-36.,H+14.,117.-J*7.,3.6);
+                    }
+                    Frame.Disc(171.*X,144.*Y,21.,Brass,.5,12);
+                    Frame.Disc(171.*X,144.*Y,17.,Blue,1.1,12);
+                    const FSignPaint Star{Craft,K.At(Q(X*171.,Y*144.,10.8)),Ra,Out};
+                    Star.Stroke({0.,-11.},{0.,11.},3.6,GlassLit);
+                    Star.Stroke({-9.,0.},{9.,0.},3.6,GlassLit);
+                    Frame.Disc(X*198.,Y*181.,6.,Saffron,.7,8);
+                }
+                // hour marks, minute ticks and jade beads on the chapter ring
+                for(int k=0;k<60;++k)
+                {
+                    const double A=k*UE_DOUBLE_PI/30.;
+                    const V D=T*sin(A)+U*cos(A);
+                    if(k%5)R(Q(0.,0.,16.)+D*123.,Q(0.,0.,16.)+D*130.,1.5,Brass,4);
+                    else
+                    {
+                        R(Q(0.,0.,16.)+D*112.,Q(0.,0.,16.)+D*130.,3.5,Brass,4);
+                        K.Rod(Id,Q(0.,0.,16.)+D*135.,Q(0.,0.,22.)+D*135.,3.,Jade,4);
                     }
                 }
-                // polished convex disk (hub)
-                K.Rod(Id,C-N*2.,C+N*14.,30.,Brass,12);
-                K.Rod(Id,C+N*14.,C+N*22.,16.,Saffron,8);
-                // bold clock hands: 10:08
-                R(C+N*11.,C+N*11.-T*74.+U*53.,7.,GlassLit,6);
-                R(C+N*11.,C+N*11.+T*104.+U*91.,5.,GlassLit,6);
-                // stylized radiant cheeks: saffron wedges flanking the disk
-                for(int Sgn=-1;Sgn<=1;Sgn+=2)
+                // hands: minute 60 degrees clockwise, hour 55 degrees counter-clockwise from twelve
+                const V Minute=T*sin(Ma)+U*cos(Ma),Hour=T*(-sin(Ha))+U*cos(Ha);
+                const V Hub=Q(0.,0.,19.);
+                R(Hub,Hub+Minute*108.,4.,Dark,6);R(Hub,Hub-Minute*26.,4.,Dark,4);
+                R(Hub,Hub+Hour*90.,6.,Dark,6);R(Hub,Hub-Hour*24.,6.,Dark,4);
+                R(Hub+Minute*20.+N*3.5,Hub+Minute*102.+N*3.5,1.5,HandGlow,4);
+                R(Hub+Hour*20.+N*5.5,Hub+Hour*86.+N*5.5,1.5,HandGlow,4);
+                // brass hub and saffron boss
+                K.Rod(Id,C,Q(0.,0.,28.),16.,Brass,10);
+                K.Rod(Id,Q(0.,0.,28.),Q(0.,0.,36.),8.,Saffron,6);
+                // sun above, crescent moon below: brass medallions in the spandrels
+                K.Rod(Id,Q(0.,182.,8.),Q(0.,182.,15.),8.,Saffron,8);
+                for(int k=0;k<6;++k)
                 {
-                    const V Cheek=C+T*(Sgn*86.)-U*8.;
-                    R(Cheek-T*(Sgn*26.),Cheek+T*(Sgn*26.)+U*20.,7.,Saffron,4);
-                    R(Cheek+T*(Sgn*8.)+U*22.,Cheek-T*(Sgn*18.)-U*4.,5.,CoralLight,4);
-                }
-                // cut brass rays, two concentric tiers, alternating long/short
-                for(int i=0;i<16;++i)
-                {
-                    const double A=(i/16.)*2.*UE_DOUBLE_PI+.1;
+                    const double A=k*UE_DOUBLE_PI/3.;
                     const V D=T*cos(A)+U*sin(A);
-                    const bool Long=i%2==0;
-                    R(C+D*Rr[0],C+D*(Long?Rr[3]:Rr[1]),5.,Brass,4);
-                    R(C+D*Rr[1],C+D*(Long?Rr[3]+8.:Rr[2]),3.,Long?Saffron:Brass,4);
-                    // jade enamel inlay studs between rays
-                    R(C+D*(Rr[0]-18.),C+D*(Rr[0]-8.),3.,Jade,4);
+                    R(Q(0.,182.,10.)+D*7.,Q(0.,182.,10.)+D*17.,2.,Brass,4);
+                }
+                for(int k=0;k<5;++k)
+                {
+                    const double A0=(60.+k*48.)*UE_DOUBLE_PI/180.,A1=(108.+k*48.)*UE_DOUBLE_PI/180.;
+                    R(Q(0.,-182.,10.5)+T*(cos(A0)*11.)+U*(sin(A0)*11.),Q(0.,-182.,10.5)+T*(cos(A1)*11.)+U*(sin(A1)*11.),2.5,Brass,4);
                 }
                 // proud fins at the four corners of the face
                 for(int Sgn=-1;Sgn<=1;Sgn+=2)
@@ -1578,28 +1627,123 @@ namespace SkyhotelArt
             S(0,0,S0+586.,222.,222.,6.,Brass);
             S(0,0,S0+620.,190.,190.,30.,CoralLight);
             S(0,0,S0+654.,165.,165.,5.,Jade);
-            // clocktower corner pinnacles
-            for(int Sx=-1;Sx<=1;Sx+=2)for(int Sy=-1;Sy<=1;Sy+=2)
-            {
-                R(V(Sx*205.,Sy*205.,S0+580.),V(Sx*205.,Sy*205.,S0+700.),8.,Brass,6);
-                R(V(Sx*205.,Sy*205.,S0+700.),V(Sx*205.,Sy*205.,S0+740.),4.,Saffron,4);
-            }
-            // lantern crown
-            S(0,0,S0+690.,120.,120.,35.,Brass);
-            B(0,0,S0+712.,100.,100.,6.,GlassLit);
-            // spire: tapering brass rod with jade collars and beacons
-            const double Sp=S0+725.,Top=Base+1650.;
-            R(V(0,0,Sp),V(0,0,Sp+120.),16.,Brass,8);
-            R(V(0,0,Sp+120.),V(0,0,Sp+260.),9.,Brass,6);
-            R(V(0,0,Sp+260.),V(0,0,Top),4.,Brass,4);
-            for(int i=1;i<=3;++i)
-                R(V(0,0,Sp+60.*i),V(0,0,Sp+60.*i+10.),18.-i*3.,Jade,6);
-            // beacons: hub lights and tip
+            const V Axis=K.At(V(0.,0.,S0));
+            auto At=[&](double z){return K.At(V(0.,0.,S0+z));};
+            // dentil frieze under the cornice, brass fillets framing the coral stage,
+            // lit lantern windows with mullions, sill and lintel on the brass stage
             for(int f=0;f<4;++f)
             {
                 const V N(f==0?V(1,0,0):f==1?V(-1,0,0):f==2?V(0,1,0):V(0,-1,0));
-                R(N*150.+V(0,0,S0+690.),N*172.+V(0,0,S0+690.),7.,GlassLit,6);
+                const V T(N.Y,-N.X,0);
+                auto PB=[&](double a,double d,double z,double ha,double hd,double hz,Ink c){
+                    B(N.X*d+T.X*a,N.Y*d+T.Y*a,z,FMath::Abs(N.X*hd)+FMath::Abs(T.X*ha),FMath::Abs(N.Y*hd)+FMath::Abs(T.Y*ha),hz,c);};
+                for(int k=-5;k<=5;++k)PB(k*36.,225.,S0+530.,6.,4.,6.,Brass);
+                PB(0.,193.,S0+598.,190.,3.,3.,Brass);
+                PB(0.,193.,S0+642.,190.,3.,3.,Brass);
+                PB(0.,122.,S0+692.,62.,3.,20.,GlassLit);
+                PB(21.,124.,S0+692.,2.,2.,20.,Brass);PB(-21.,124.,S0+692.,2.,2.,20.,Brass);
+                PB(0.,125.,S0+669.,70.,5.,3.,Saffron);PB(0.,125.,S0+715.,70.,5.,3.,Saffron);
             }
+            // sculpted corner pinnacles: square base, coral drum, brass bead, jade ring,
+            // collar, tapered spire, lit orb and saffron tip
+            for(int Sx=-1;Sx<=1;Sx+=2)for(int Sy=-1;Sy<=1;Sy+=2)
+            {
+                const V Foot=K.At(V(Sx*205.,Sy*205.,S0));
+                B(Sx*205.,Sy*205.,S0+600.,14.,14.,14.,Brass);
+                Craft.Lathe(Foot,614.,640.,13.,12.,CoralLight,8);
+                Craft.Lathe(Foot,640.,643.,12.,15.,Brass,8);
+                Craft.Lathe(Foot,643.,646.,15.,12.,Brass,8);
+                Craft.Lathe(Foot,646.,652.,12.,12.,JadeDark,8);
+                Craft.Lathe(Foot,652.,656.,12.,9.,Brass,8);
+                Craft.Lathe(Foot,656.,716.,9.,3.,Brass,8);
+                Craft.Lathe(Foot,716.,726.,3.,8.,GlassLit,8);
+                Craft.Lathe(Foot,726.,736.,8.,3.,GlassLit,8);
+                Craft.Lathe(Foot,736.,762.,3.,0.,Saffron,6);
+            }
+            // lantern crown: blocking brass core, lit windows and seated corner orbs
+            S(0,0,S0+690.,120.,120.,35.,Brass);
+            for(int Sx=-1;Sx<=1;Sx+=2)for(int Sy=-1;Sy<=1;Sy+=2)
+                R(V(Sx*100.,Sy*100.,S0+715.),V(Sx*100.,Sy*100.,S0+737.),9.,GlassLit,8);
+            // glass lantern: brass base ring and ledge, lit octagonal body with brass ribs,
+            // flared shoulder, cap ring, stepped roof and jade collar
+            Craft.Lathe(Axis,724.,731.,50.,50.,Brass,8);
+            Craft.Lathe(Axis,731.,735.,50.,44.,Brass,8);
+            Craft.Lathe(Axis,735.,771.,44.,44.,GlassLit,8);
+            Craft.Lathe(Axis,771.,783.,44.,50.,GlassLit,8);
+            Craft.Lathe(Axis,783.,791.,50.,50.,Brass,8);
+            Craft.Lathe(Axis,791.,806.,50.,22.,Brass,8);
+            Craft.Lathe(Axis,806.,812.,22.,22.,Jade,8);
+            for(int k=0;k<8;++k)
+            {
+                const double A=k*UE_DOUBLE_PI/4.;
+                R(V(cos(A)*44.,sin(A)*44.,S0+728.),V(cos(A)*44.,sin(A)*44.,S0+786.),3.,Brass,4);
+            }
+            // coronet: eight open petal ribs springing from the cap, glass beads at the
+            // outward bend threaded on a brass hoop, tips socketed into the lower collar
+            const double Rib[5][2]={{42.,787.},{95.,825.},{120.,880.},{90.,925.},{12.,950.}};
+            for(int k=0;k<8;++k)
+            {
+                const double A=k*UE_DOUBLE_PI/4.,Ca=cos(A),Sa=sin(A);
+                V Prev(Ca*Rib[0][0],Sa*Rib[0][0],S0+Rib[0][1]);
+                for(int i=1;i<5;++i)
+                {
+                    const V Next(Ca*Rib[i][0],Sa*Rib[i][0],S0+Rib[i][1]);
+                    R(Prev,Next,i<3?5.:4.,i==4?Saffron:Brass,4);
+                    Prev=Next;
+                }
+                R(V(Ca*120.-Sa*9.,Sa*120.+Ca*9.,S0+880.),V(Ca*120.+Sa*9.,Sa*120.-Ca*9.,S0+880.),8.,GlassLit,6);
+            }
+            Craft.Hoop(At(880.),120.,4.,Brass,32,4,K.Turn(FQuat::Identity));
+            // sculpted needle with bead collars where the meridians cross it
+            Craft.Lathe(Axis,810.,832.,22.,14.,Brass,8);
+            Craft.Lathe(Axis,832.,945.,14.,12.,Brass,8);
+            Craft.Lathe(Axis,945.,950.,12.,18.,Jade,8);
+            Craft.Lathe(Axis,950.,955.,18.,12.,Jade,8);
+            Craft.Lathe(Axis,955.,1205.,12.,9.,Brass,8);
+            Craft.Lathe(Axis,1205.,1210.,9.,16.,Jade,8);
+            Craft.Lathe(Axis,1210.,1215.,16.,9.,Jade,8);
+            Craft.Lathe(Axis,1215.,1470.,9.,3.,Brass,8);
+            Craft.Lathe(Axis,1470.,1475.,3.,9.,Saffron,8);
+            Craft.Lathe(Axis,1475.,1480.,9.,3.,Saffron,8);
+            Craft.Lathe(Axis,1480.,1500.,3.,3.,Brass,8);
+            // armillary: equator, two meridians and a tilted ecliptic ring, on four struts
+            Craft.Hoop(At(1080.),130.,4.,Brass,36,4,K.Turn(FQuat::Identity));
+            Craft.Hoop(At(1080.),130.,4.,Brass,36,4,K.Turn(FQuat(V::XAxisVector,UE_DOUBLE_PI*.5)));
+            Craft.Hoop(At(1080.),130.,4.,Saffron,36,4,K.Turn(FQuat(V::YAxisVector,UE_DOUBLE_PI*.5)));
+            Craft.Hoop(At(1080.),130.,3.,Jade,36,4,K.Turn(FQuat(V::XAxisVector,UE_DOUBLE_PI*.25)));
+            for(int k=0;k<4;++k)
+            {
+                const double A=k*UE_DOUBLE_PI/2.+UE_DOUBLE_PI*.25;
+                R(V(cos(A)*6.,sin(A)*6.,S0+1058.),V(cos(A)*130.,sin(A)*130.,S0+1080.),3.,Brass,4);
+            }
+            // A warm centre and four coloured planets make the equator
+            // and the inclined orbital plane distinct against bright clouds.
+            const Ink StarGold(0xffb438,.26f,.2f,1.6f);
+            const V Sun=At(1080.);
+            Craft.Globe(Sun,V(39.,39.,39.),StarGold,18);
+            Craft.Hoop(Sun,38.,2.8,Brass,30,5,K.Turn(FQuat::Identity));
+            for(int J=0;J<4;++J)
+            {
+                const double Phi=UE_DOUBLE_PI*(.125+J*.5);
+                const V Centre=Sun+K.Heading.RotateVector(V(cos(Phi),sin(Phi)*.70710678,sin(Phi)*.70710678))*130.;
+                const double Radius=J==0?16.:J==1?11.:J==2?17.:9.;
+                const Ink Planet=J==0?CoralLight:J==1?GlassLit:J==2?Jade:Enamel;
+                Craft.Globe(Centre,V(Radius),Planet,12);
+                if(J%2==0)Craft.Hoop(Centre,Radius+3.,3.5,Brass,16,4,K.Turn(FQuat(V::YAxisVector,.4)));
+            }
+            // Only the solid centre of the lantern, the mast, the sun and
+            // the tip block players and shots. Leave the open cage clear.
+            auto Shaft=[&](double Bottom,double Upper,double Radius)
+            {
+                K.Block(Id,V(0,0,S0+(Bottom+Upper)*.5),V(Radius,Radius,(Upper-Bottom)*.5));
+            };
+            Shaft(725.,806.,39.);
+            Shaft(806.,1046.,10.);
+            Shaft(1046.,1114.,28.);
+            Shaft(1114.,1500.,6.);
+            Shaft(1500.,1550.,7.);
+            // tip beacon
+            const double Top=Base+1650.;
             R(V(0,0,Top-20.),V(0,0,Top+30.),7.,GlassLit,6);
         }
 
