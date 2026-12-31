@@ -8,6 +8,43 @@ Tap **E** for an empty slot. Walk within 1.15 m of an exact match for an automat
 
 Each model has a distinct close report. The mix blends into an outdoor tail from 45 to 110 m. High frequencies roll off with distance. The HUD merges repeated fire within 18 degrees and listens out to 600 m.
 
+### Room chest odds
+
+The host chooses a weapon when the chest opens. Jade chests have a 5% chance of a sniper and a 20% chance of a rifle. In **Blossom Wood** and **Goldwind Downs**, look for shotguns near groups of buildings. A lone cache is more likely to give you a pistol or SMG. Gold chests and event prizes keep an equal chance of each class. Each class still has three equally likely models.
+
+| Jade chest | Pistol | SMG | Rifle | Shotgun | Sniper |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Island default | 25% | 25% | 20% | 25% | 5% |
+| Cluster in either pilot area | 22.5% | 22.5% | 20% | 30% | 5% |
+| At risk in either pilot area | 27.5% | 27.5% | 20% | 20% | 5% |
+| Alone in either pilot area | 30% | 30% | 20% | 15% | 5% |
+
+#### Tuning an area
+
+Edit `[PromptKnight.Chests]` in [DefaultGame.ini](../Config/DefaultGame.ini) and restart the host. Each `+Jade` row names an area, a group and five integer weights in the order shown above. The weights must total 80. One ticket is 1.25 percentage points. For example, these two rows give all of Mirror Flats the island mix except for the most isolated caches.
+
+```ini
++Jade=Mirror Flats,Any,20,20,16,20,4
++Jade=Mirror Flats,Alone,24,24,16,12,4
+```
+
+Use the exact name shown on the map at the first authored chest position in each building. Outdoor sockets use their own position. Towns, forts, landmarks and shops have their own names and do not inherit the surrounding countryside's overrides. For shops append a space and the lot number from the room audit, as in `Firefly Inn 329`. The host tries the exact group first, then the area's `Any` row, then the required `Default,Any`. Removing just the six pilot rows gives the uniform 5% sniper control. An invalid table logs an error and the host falls back to the original equal class probabilities for every room.
+
+The group measures the chance a stocked socket has no **other** stocked socket within 75 m horizontally. The calculation uses the authored positions and the [building guarantee](Play.md), including every floor and neighbours across area boundaries. It averages the chances in each building. Groups are fixed before a match rolls its layout. Falling chests keep their original group.
+
+| Group key | Chance of having no alternative |
+| --- | --- |
+| `Cluster` | Zero |
+| `Standard` | Above zero and below 50% |
+| `At risk` | At least 50% and below 100% |
+| `Alone` | 100% |
+
+To check a change, run the editor exercise below. Look for the loaded row count, the 100,000-roll rarity check and successful openings with supplies. With `-NightAuditLoot`, each `Night jade tickets` line lists the socket ID followed by the 80 possible weapon IDs in draw order. IDs 0 to 4 follow the table columns. Compare two runs to see exactly which sockets and rolls moved.
+
+```sh
+bash Tools/ue.sh exercise -nullrhi -NightSandbox -NightExercise=sights -NightChestRolls -NightAuditLoot -NightSeed=27109 -NightSkin=sol -NightHz=30 -NightFly -NightLimit=10000
+```
+
 ## Timing a fight
 
 * Aim with the centre dot. The inner tips of the four marks follow the spread through the current lens. A small gap keeps the dot clear on precise shots. Very wide cones stop at the edge of the reticle. The outer tips kick on firing.

@@ -65,6 +65,7 @@ public:
     void PreparePractice(int Fort);
     FNightChart Footpaths;
     FNightArchitecture Architecture;
+    TSharedPtr<const struct FNightRoomLoot> RoomLoot;
     FNightOrchard Orchard;
     TArray<FNightBlock> Obstacles;
     int Breakable(const FHitResult& Hit) const;

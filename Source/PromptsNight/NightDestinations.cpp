@@ -71,11 +71,22 @@ namespace NightDestinations
         return Places;
     }
 
+    constexpr int LotBase=1024;
+
+    FString LootArea(FVector Here)
+    {
+        int Label=INDEX_NONE;
+        FString Area=At(Here,&Label);
+        // Three branches share each shop sign. Allow separate rows by lot.
+        if(Label>=LotBase && NightReach::Lots()[Label-LotBase].Kind>=60)
+            Area+=FString::Printf(TEXT(" %d"),Label-LotBase);
+        return Area;
+    }
+
     // Use the same local names in the magnifying glass and under the
     // compass. The wider biome titles still describe the space between.
     FString At(FVector Here,int* Label)
     {
-        constexpr int Base=1024;
         const int Previous=Label?*Label:INDEX_NONE;
         const auto& Lots=NightReach::Lots();
         for(int I=0;I<Lots.Num();++I)
@@ -84,11 +95,11 @@ namespace NightDestinations
             const int Kind=Lot.Kind;
             if(Kind<40 || Kind>=68)continue;
             const double Fringe=Kind<48?4400.:Kind<58?2000.:890.;
-            const double Reach=Lot.Radius+Fringe+(Previous==I+Base?400.:0.);
+            const double Reach=Lot.Radius+Fringe+(Previous==I+LotBase?400.:0.);
             if(FVector::DistSquared2D(Here,Lot.Origin)>=Reach*Reach)continue;
             if(const TCHAR* Title=Name(Kind,Lot.Edition))
             {
-                if(Label)*Label=Base+I;
+                if(Label)*Label=LotBase+I;
                 return Title;
             }
         }
