@@ -594,7 +594,14 @@ namespace SkyhotelArt
             for(int S:{-1,1})
             {
                 auto& Path=S>0?East:West;
-                Path.Add(V(S*3180,780,0));
+                // The world path grid excludes both paved aprons. Start
+                // outside their 3320 cm edge before handing off to the
+                // indoor paths, including when leaving a damaged roof.
+                V Street(S*3570,780,0);
+                const V Ground=K.At(Street);
+                Street.Z=K.Site.Height(Ground.X,Ground.Y)-Ground.Z;
+                Path.Add(Street);
+                Path.Add(V(S*3320,780,0));
                 Path.Add(V(S*1605,780,0));
                 Path.Add(V(S*1605,0,0));
             }

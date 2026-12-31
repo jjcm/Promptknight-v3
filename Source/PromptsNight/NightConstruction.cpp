@@ -904,7 +904,10 @@ bool NightChecks::Construction(UWorld* World)
                     if(Path.Num()>1 && Path.Last().Equals(At(0,884,0),.75))
                     {
                         const V Start=Heading.UnrotateVector(Path[0]-Ground);
-                        if(FMath::Abs(Start.X)>2900 && FMath::Abs(Start.Z)<10.)Paths|=Start.X>0?1:2;
+                        const V First=Path[0];
+                        if(FMath::Abs(Start.X)>3320 && FMath::Abs(First.Z-ANightIsland::Height(First.X,First.Y))<1. &&
+                            FVector2D::DistSquared(Land->Footpaths.Destination(FVector2D(First)),FVector2D(First))<FMath::Square(65.))
+                            Paths|=Start.X>0?1:2;
                     }
             }
             Good&=Paths==3;
