@@ -14,7 +14,7 @@ Take either stair to the landings 11.4 or 22.8 m above reception. Each level ope
 
 ### What breaks with what
 
-* Shoot a window pier and the matching trim leaves with that bay. The balcony, floor and adjoining rooms stay usable.
+* Shoot a window pier and the matching trim, curtain rail, folds and tiebacks leave with that bay. The balcony, floor and adjoining rooms stay usable. A shared partition carries both faces of the panelling and the travel prints on either side.
 * Break the balcony and its railing goes too. A lost bedroom floor also drops its unsupported bay, the balcony and any chest resting there.
 * Shoot the cabana posts to remove that roof. Its benches and the seating inside break separately. Each potted palm and flower bowl has its own health. If the slab goes, all its fixtures come down too.
 * The two gateway piers have separate health. Take out either pier and the sign comes down with it. Shoot the nameboard directly to leave both lanterns standing. The two planted urns break separately.

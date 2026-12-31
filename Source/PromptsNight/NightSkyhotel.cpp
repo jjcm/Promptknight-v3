@@ -207,11 +207,6 @@ namespace SkyhotelArt
             auto B=[&](double x,double y,double z,double hx,double hy,double hz,Ink c){K.Box(P,V(X+x,S*y,F+z),V(hx,hy,hz),c);};
             auto D=[&](double x,double y,double z,double hx,double hy,double hz,Ink c){K.Solid(P,V(X+x,S*y,F+z),V(hx,hy,hz),c);};
             auto R=[&](double ax,double ay,double az,double bx,double by,double bz,double r,Ink c,int n=8){K.Rod(P,V(X+ax,S*ay,F+az),V(X+bx,S*by,F+bz),r,c,n);};
-            auto Art=[&](double x,double y,double z,double w,double h,Ink c)  // framed hanging art on a partition
-            {
-                B(x,y,z,3.,w+6.,h+6.,Brass); B(x-3.*FMath::Sign(x),y,z,1.,w,h,c);
-                B(x-5.*FMath::Sign(x),y,z+h*.35,1.,w*.7,h*.18,Saffron);
-            };
             auto Lamp=[&](double x,double y)                           // lit table lamp
             {
                 R(x,y,0.,x,y,26.,3.,Brass); B(x,y,38.,13.,13.,11.,GlassLit);
@@ -221,7 +216,7 @@ namespace SkyhotelArt
             const int Ci=(Level+Index*2+(Side>0?1:0))%6;
             const Ink A=Accent[Ci],C=Cloth[Ci];
             const double bx=277.*M,lx=-277.*M;                      // main / secondary bay centres
-            const int Type=(Level*5+Index*2+(Side>0?1:0))%8;
+            const int Type=RoomType(Level,Side,Index);
             B(bx,820.,1.,120.,300.,1.,A);                           // rug under the main bay
             switch(Type)
             {
@@ -240,7 +235,6 @@ namespace SkyhotelArt
                 R(lx-85.,620.,0.,lx-85.,620.,70.,4.,Brass); R(lx+85.,620.,0.,lx+85.,620.,70.,4.,Brass);
                 R(lx-85.,665.,0.,lx-85.,665.,70.,4.,Brass); R(lx+85.,665.,0.,lx+85.,665.,70.,4.,Brass);
                 B(lx,580.,45.,18.,18.,3.,A); R(lx,565.,0.,lx,565.,44.,5.,Brass);
-                Art(-399.*M,800.,200.,60.,45.,Level%2?Jade:Saffron);
                 break;
             case 1:  // library
                 D(-305.*M,800.,120.,95.,380.,120.,Teak);
@@ -252,7 +246,6 @@ namespace SkyhotelArt
                 B(bx-80.,800.,50.,22.,22.,4.,Teak); R(bx-80.,800.,0.,bx-80.,800.,46.,4.,Brass);
                 B(bx-80.,800.,57.,16.,12.,3.,Saffron); B(bx-72.,804.,63.,14.,10.,3.,Jade);
                 R(-200.*M,1130.,0.,-200.*M,1130.,90.,4.,Brass); R(-200.*M,1130.,100.,-200.*M,1130.,150.,28.,Jade);
-                Art(399.*M,560.,200.,50.,60.,Velvet);
                 break;
             case 2:  // luggage and concierge
                 D(bx,700.,55.,110.,35.,55.,Teak); B(bx,700.,112.,116.,42.,4.,Marble);
@@ -268,7 +261,6 @@ namespace SkyhotelArt
                 R(-180.*M,620.,112.,-250.*M,620.,112.,3.,Brass); R(-180.*M,760.,112.,-250.*M,760.,112.,3.,Brass);
                 for(int i=0;i<4;++i) R((i%2?-180.:-250.)*M,(i<2?620.:760.),0.,(i%2?-180.:-250.)*M,(i<2?620.:760.),14.,8.,Dark,6);
                 B(-215.*M,690.,40.,30.,25.,15.,Velvet);
-                Art(-399.*M,450.,200.,45.,60.,Coral);
                 break;
             case 3:  // chef kitchen
                 D(-305.*M,800.,45.,95.,390.,45.,Cream); B(-305.*M,800.,92.,100.,395.,4.,Marble); B(-305.*M,800.,84.,98.,395.,2.,Brass);
@@ -282,7 +274,6 @@ namespace SkyhotelArt
                 R(bx-30.,800.,270.,bx-30.,800.,296.,12.,Slate,10); R(bx+30.,900.,275.,bx+30.,900.,296.,10.,Slate,10);
                 B(bx-45.,690.,66.,16.,16.,4.,Velvet); R(bx-45.,690.,0.,bx-45.,690.,62.,5.,Brass);
                 B(bx+45.,690.,66.,16.,16.,4.,Velvet); R(bx+45.,690.,0.,bx+45.,690.,62.,5.,Brass);
-                Art(399.*M,480.,200.,40.,50.,Saffron);
                 break;
             case 4:  // cafe corner
                 D(-385.*M,800.,25.,15.,300.,25.,Teak); B(-395.*M,800.,72.,5.,300.,45.,Velvet);
@@ -298,7 +289,6 @@ namespace SkyhotelArt
                 R(bx+60.,1100.,106.,bx+60.,1100.,112.,18.,Brass,12); R(bx+60.,1100.,112.,bx+60.,1100.,124.,8.,Cream,8);
                 for(int i=0;i<3;++i) B(bx-70.+i*45.,1100.,240.,21.,42.,4.,i%2?C:A);
                 R(bx-70.,1100.,244.,bx-70.,1100.,360.,2.,Brass); R(bx+20.,1100.,244.,bx+20.,1100.,360.,2.,Brass);
-                Art(399.*M,520.,200.,45.,55.,Dark);
                 break;
             case 5:  // music salon
                 D(bx,1010.,75.,90.,110.,14.,Dark); B(bx,1030.,94.,88.,105.,4.,A);
@@ -310,8 +300,6 @@ namespace SkyhotelArt
                 for(int i=0;i<3;++i) R(-222.*M,1122.+i*8.,145.,-258.*M,1122.+i*8.,78.,1.,Brass,4);
                 D(lx,650.,35.,35.,35.,35.,Teak); R(lx,650.,70.,lx,650.,108.,6.,Brass); R(lx,650.,108.,lx+30.*M,620.,150.,22.,Brass,10);
                 R(lx,650.,70.,lx,650.,73.,14.,Dark,10);
-                Art(-399.*M,900.,210.,55.,65.,Velvet);
-                R(399.*M,700.,200.,385.*M,700.,200.,3.,Brass); B(382.*M,700.,212.,10.,10.,12.,GlassLit);
                 break;
             case 6:  // tropical spa
                 D(bx,1060.,35.,85.,110.,35.,Marble); B(bx,1060.,74.,72.,97.,2.,Water); B(bx,1060.,71.,85.,110.,2.,Brass);
@@ -332,9 +320,6 @@ namespace SkyhotelArt
                 R(lx-30.,1100.,107.,lx-30.,1100.,140.,6.,Jade); R(lx-10.,1100.,107.,lx-10.,1100.,132.,6.,Saffron); R(lx+10.,1100.,107.,lx+10.,1100.,145.,6.,Velvet); R(lx+30.,1100.,107.,lx+30.,1100.,128.,6.,Glass);
                 R(lx-45.,1075.,0.,lx-45.,1075.,14.,8.,Dark,6); R(lx+45.,1075.,0.,lx+45.,1075.,14.,8.,Dark,6);
                 B(lx,600.,74.,90.,30.,4.,Teak); R(lx-80.,585.,0.,lx-80.,585.,70.,4.,Brass); R(lx+80.,585.,0.,lx+80.,585.,70.,4.,Brass); R(lx-80.,620.,0.,lx-80.,620.,70.,4.,Brass); R(lx+80.,620.,0.,lx+80.,620.,70.,4.,Brass);
-                R(-401.*M,600.,190.,-396.*M,600.,190.,32.,Glass,12);
-                for(int i=0;i<4;++i) R(-399.*M,600.,190.,-399.*M,600.+(-1.+i*.66)*55.,190.+45.,2.,Brass,4);
-                Art(-399.*M,850.,215.,50.,60.,Jade); Art(-399.*M,850.,130.,50.,25.,Coral);
                 Lamp(lx,660.);
                 break;
             }
@@ -457,6 +442,143 @@ namespace SkyhotelArt
         }
 
         // One repeatable guest storey: slab, corridor walls with doors, partitions, exterior walls.
+        static int RoomType(int Level,int Side,int Index)
+        {
+            return (Level*5+Index*2+(Side>0?1:0))%8;
+        }
+
+        // Finish each face of the partition for the room that sees it.
+        // Even on a shared wall the picture, trim and wall have one owner.
+        void SuiteWall(int Id,int Level,int Side,int Index,double X,int Facing)
+        {
+            const int Type=RoomType(Level,Side,Index);
+            const double Base=Level*Step;
+            const Ink Glaze=(Type==2 || Type==3 || Type==6)?JadeDark:(Type==5?Velvet:Teak);
+            auto Band=[&](double Width,double Z,double Half,Ink Color)
+            {
+                K.Box(Id,V(X+Facing*(10.+Width*.45),Side*785.,Base+Z),V(Width*.55,474.,Half),Color);
+            };
+            Band(2.,37.,37.,Glaze);
+            Band(5.,74.,2.5,Brass);
+            Band(6.,351.,8.,Teak);
+            auto& M=K.Art(Id);
+            K.Small(Id,[&](auto& Mesh)
+            {
+                // Flat beading stops at the skirting. Keep these details
+                // out of the room's collision and long distance silhouette.
+                auto Seat=[&](double U,double H)
+                {
+                    return K.At(V(X+Facing*12.7,Side*785.+Facing*U,Base+H));
+                };
+                for(int I=-3;I<=3;++I)
+                {
+                    const double U=119.*I;
+                    Mesh.Quad(Seat(U-1.25,6.),Seat(U+1.25,6.),Seat(U+1.25,70.),Seat(U-1.25,70.),Saffron);
+                }
+                Mesh.Quad(Seat(-474.,6.),Seat(474.,6.),Seat(474.,8.),Seat(-474.,8.),Brass);
+            });
+
+            const int Mirror=Index%2?1:-1;
+            const int ArtWall=(Type==1 || Type==3 || Type==4 || Type==6)?Mirror:-Mirror;
+            if(Facing!=-ArtWall)return;
+            static constexpr double Hangs[]={800.,560.,480.,525.,540.,900.,605.,850.};
+            const double Y=Side*Hangs[Type],H=Base+(Type==1?236.:213.);
+            const double HW=(Type==0 || Type==7)?81.:65.,HH=Type==0?51.:64.;
+            const Ink Paper(0xffebba,.97f);
+            auto Frame=[&](double Offset,double Half,double W,double Height,Ink Color)
+            {
+                K.Box(Id,V(X+Facing*(10.+Offset),Y,H),V(Half,W,Height),Color);
+            };
+            Frame(2.,2.6,HW+9.,HH+9.,Teak);
+            Frame(4.5,1.2,HW+7.,HH+7.,Brass);
+            Frame(5.65,.5,HW+4.,HH+4.,Paper);
+
+            // Small travel prints. Vary the mountain silhouette, the
+            // palette and the sun's position together for each suite.
+            auto Inlay=[&](double U,double Z,double Layer)
+            {
+                return K.At(V(X+Facing*(17.+Layer*.43),Y+Facing*U*HW,H+Z*HH));
+            };
+            const Ink Sky[]={Ink(0xe95d47,.98f),Ink(0x4586a0,.98f),Ink(0x463264,.98f),Ink(0xea9c41,.98f)};
+            const Ink Dusk[]={Ink(0x7e3445,.98f),Ink(0x20596b,.98f),Ink(0x763e70,.98f),Ink(0xaa5834,.98f)};
+            const int Tune=(Level+Index+(Side>0?1:2))%4;
+            M.Quad(Inlay(-1.,-1.,0.),Inlay(1.,-1.,0.),Inlay(1.,1.,0.),Inlay(-1.,1.,0.),Sky[Tune]);
+            const FQuat Disc=K.Turn(FQuat(V::RightVector,Facing*UE_DOUBLE_PI*.5));
+            M.Lathe(Inlay(Type%2?.37:-.33,.34,1.),0.,0.,HH*.39,0.,Paper,16,0.,2.*UE_DOUBLE_PI,Disc);
+            for(int J=0;J<2;++J)
+            {
+                auto Ridge=[&](int I)
+                {
+                    return -.05-.35*J+.27*sin(I*1.84+Tune*1.66+J*2.)+.13*cos(I*3.1);
+                };
+                for(int I=0;I<8;++I)
+                {
+                    const double U=-1.+.25*I;
+                    M.Quad(Inlay(U,-1.,2.+J),Inlay(U+.25,-1.,2.+J),
+                        Inlay(U+.25,Ridge(I+1),2.+J),Inlay(U,Ridge(I),2.+J),J==0?Dusk[Tune]:JadeDark);
+                }
+            }
+            for(int I=0;I<3;++I)
+            {
+                const double U=.68-.16*I,Z=-.71-.1*I;
+                M.Quad(Inlay(-U,Z,4.),Inlay(U,Z,4.),Inlay(U,Z+.035,4.),Inlay(-U,Z+.035,4.),Saffron);
+            }
+        }
+
+        // Gathered curtains mount to the window bay. The innermost
+        // fold stops at 191 cm, outside the 175 cm opening and its trim.
+        void HangDrapes(int Window,int Level,int Side,int Index,double X)
+        {
+            const double S=Side,Z=Level*Step;
+            const Ink Brocade[]={Ink(0xa22d48,.96f),Ink(0x227064,.96f),Ink(0x26466c,.96f),
+                Ink(0xbc4835,.96f),Ink(0x177276,.96f),Ink(0x742755,.96f)};
+            const Ink Cloth=Brocade[(Level+Index*2+(Side>0?1:0))%6];
+            // The backing covers a small air gap behind the rail.
+            K.Box(Window,V(X,S*1246.,Z+339.),V(307.,17.,10.),Teak);
+            K.Box(Window,V(X,S*1226.,Z+334.),V(312.,6.,6.),Brass);
+            K.Box(Window,V(X,S*1225.,Z+344.),V(287.,7.,5.),Cloth);
+            K.Box(Window,V(X,S*1217.,Z+339.),V(35.,3.,5.),JadeDark);
+            K.Box(Window,V(X,S*1213.,Z+339.),V(8.,2.,8.),Brass,FQuat(V::RightVector,UE_DOUBLE_PI*.25));
+            auto& M=K.Art(Window);
+            for(int E:{-1,1})
+            {
+                constexpr int N=12;
+                constexpr double Rise[]={13.,131.,205.,332.};
+                constexpr double Width[]={104.,41.,82.,114.};
+                constexpr double Start[]={204.,238.,216.,191.};
+                for(int Face:{-1,1})for(int J=0;J<4;++J)
+                {
+                    for(int I=0;I<=N;++I)
+                    {
+                        const double T=I/double(N),Phase=T*6.*UE_DOUBLE_PI;
+                        const double Fold=cos(Phase),D=J==1?4.:11.;
+                        const V P=V(X+E*(Start[J]+T*Width[J]),S*(1233.-D*Fold),Z+Rise[J]+(J==0?3.*Fold:0.));
+                        const V Normal=V(E*D*6.*UE_DOUBLE_PI*sin(Phase),-S*Width[J],0.).GetSafeNormal()*Face;
+                        Ink Swatch=Cloth;
+                        Swatch.Color*=float((.9+.21*Fold)*(J==1?.82:1.));
+                        if(!I)Swatch.Color=FMath::Lerp(Swatch.Color,Cream.Color,.36f);
+                        const int Here=M.P.Num();
+                        M.Vertex(K.At(P),K.Heading.RotateVector(Normal),Swatch);
+                        if(!I || !J)continue;
+                        const int A=Here-N-2;
+                        if(Face*S*E>0)
+                        {
+                            M.Tri(A,Here,A+1);
+                            M.Tri(A,Here-1,Here);
+                        }
+                        else
+                        {
+                            M.Tri(A,A+1,Here);
+                            M.Tri(A,Here,Here-1);
+                        }
+                    }
+                }
+                K.Box(Window,V(X+E*258.,S*1233.,Z+131.),V(24.,10.,5.),Brass);
+                K.Rod(Window,V(X+E*244.,S*1221.,Z+133.),V(X+E*236.,S*1221.,Z+112.),2.,Saffron,5);
+                K.Rod(Window,V(X+E*236.,S*1221.,Z+112.),V(X+E*236.,S*1221.,Z+99.),4.,Brass,6);
+            }
+        }
+
         void GuestFloor(int Level,int Deck,const TArray<V>& East,const TArray<V>& West,TArray<int>& Lintels)
         {
             const double Base=Level*Step,T=20.,W=860.;
@@ -527,10 +649,14 @@ namespace SkyhotelArt
                         const int Part=K.Panel(ENightPart::Masonry);
                         K.RestOn(Part,Fl[Si][i]);
                         if(e==1 || i==0)Sunset(Part,Level,e?1:-1,Side,X+(e?1:-1)*W*.5);
-                        K.Solid(Part,V(X+(e?1:-1)*W*.5,Side*Yc,Base+WallH*.5),V(T*.5,Yh,WallH*.5),Cream);
+                        const double WallX=X+(e?1:-1)*W*.5;
+                        K.Solid(Part,V(WallX,Side*Yc,Base+WallH*.5),V(T*.5,Yh,WallH*.5),Cream);
+                        SuiteWall(Part,Level,Side,i,WallX,e?-1:1);
+                        if(!e && i>0)SuiteWall(Part,Level,Side,i-1,WallX,-1);
                     }
                     // exterior window wall
                     const int Window=GuestWall(X,YOut,Base,W*.5,Fl[Si][i],N,Level%2==1);
+                    HangDrapes(Window,Level,Side,i,X);
                     Colonnade(Level,Side,i,X,Window,Fl[Si][i]);
                     K.Chest(V(X,Side*1020.,Base),-Side*UE_DOUBLE_PI*.5,Fl[Si][i]);
                     Furnish(Level,Side,i,Fl[Si][i],X,Base);
