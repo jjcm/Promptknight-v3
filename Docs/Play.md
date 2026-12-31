@@ -20,7 +20,7 @@ Bots in Solo and Multiplayer split up over the island’s 18 towns and forts. St
 
 [Browse the island field guide](../Proof/Excursion.html) with the arrow keys or swipe on a phone.
 
-* **Climb the ridges.** Look for gold cables and lanterns on cliff ledges. Ride up, explore the shelf on foot and look for the next landing. Some shelves have a chest. You can use the same line in either direction.
+* **Climb the ridges.** [Find a cliff zipline](../Proof/Validation/Island/089/Lifts.html) or look for gold cables and lanterns on cliff ledges. Ride up, explore the shelf on foot and look for the next landing. Some shelves have a chest. You can use the same line in either direction.
 * **Ride the express.** Watch for the cyan train on the map. Glide onto a roof or ride a zipline to a platform. The train pauses for 12 seconds at each of eight stations. The three cars behind the locomotive carry chests. You can walk, fight and loot while the train moves.
 * **Chase the caravan.** Follow the red marker and look for guards wearing a crest. Fight them or pull them away. After the opening grace period, the chest unlocks when there are no standing guards within 40 m. In practice you can board the wagon without fighting the escort.
 * **Race a supply drop.** Gold on the map marks a parachute descending for 23 seconds. The smoke also tells nearby squads where to look. Find cover before it touches down.
