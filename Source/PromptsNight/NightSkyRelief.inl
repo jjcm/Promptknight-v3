@@ -26,7 +26,7 @@ static void GuestReeds(Kit& K,int Id,V Centre,double Side,bool Tall)
     Plate(-96.,9.,-51.,36.);
     Plate(-51.,36.,48.,39.);
     Plate(48.,39.,86.,9.);
-    K.Small(Id,[&](auto& Inlay)
+    K.Small(Id,[&](Reef::FReefMesh& Inlay)
     {
         auto Strip=[&](double A,double B,double Width,double Taper,double Depth,
                        double Lo,double Hi,Ink Paint)
@@ -82,7 +82,7 @@ static void Fanlight(Kit& K,int Id,V At,double Side,bool Balcony)
     // sits entirely in the 36 cm between the frame and the next floor.
     K.Box(Id,P(0,20.,340.),V(122.,7.,15.),JadeDark);
     K.Box(Id,P(0,27.,327.),V(127.,2.,2.),Brass);
-    K.Small(Id,[&](auto& Mesh)
+    K.Small(Id,[&](Reef::FReefMesh& Mesh)
     {
         FSignPaint Sign{Mesh,K.At(P(0,27.4,329.)),Across,Out};
         for(double D:{-1.,1.})for(int I=0;I<3;++I)
@@ -98,7 +98,7 @@ static void Fanlight(Kit& K,int Id,V At,double Side,bool Balcony)
     });
     if(Balcony)return;
     K.Box(Id,P(0.,14.,35.),V(160.,4.8,19.),SlateBlue);
-    K.Small(Id,[&](auto& Mesh)
+    K.Small(Id,[&](Reef::FReefMesh& Mesh)
     {
         FSignPaint Sign{Mesh,K.At(P(0,19.3,35.)),Across,Out};
         for(double Z:{-17.,17.})Sign.Bar(0,Z,317.,2.,Brass);
@@ -126,7 +126,7 @@ static void PierMedal(Kit& K,int Id,double X,double Side,double Base,int Level)
     M.Lathe(Face,-9.,0.,39.,34.,Brass,18,0.,2.*UE_DOUBLE_PI,Turn);
     M.Lathe(Face,0.,0.,34.,0.,Enamel,18,0.,2.*UE_DOUBLE_PI,Turn);
 
-    K.Small(Id,[&](auto& Mesh)
+    K.Small(Id,[&](Reef::FReefMesh& Mesh)
     {
         FSignPaint Crest{Mesh,Face,Across,Out};
         for(double D:{-1.,1.})
