@@ -520,7 +520,8 @@ void FUI::Compass(ANightFighter* Who)
             Text(Hunt.Region,1047,103,19,Paper,Bold,Right);
             Rect(554,130,492,10,Tint(Soft,.4));
             Rect(554,130,492.*B->Health/Hunt.Power,10,Sun);
-            if(!Hunt.Action.IsEmpty())Text(Hunt.Action,800,177,20,Paper,Bold,Center,0,2);
+            if(B->Arriving)Text(TEXT("IMMUNE   /   CLEAR 10 m"),800,177,20,Paper,Bold,Center,0,2);
+            else if(!Hunt.Action.IsEmpty())Text(Hunt.Action,800,177,20,Paper,Bold,Center,0,2);
         }
         else if(Nearby && Hunt.Claim<0)
         {

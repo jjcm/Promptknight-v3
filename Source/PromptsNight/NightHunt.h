@@ -6,7 +6,11 @@ struct FNightHunt
 {
     TArray<TSharedPtr<FNightHunt>> Sites;
     TSharedPtr<FNightHunt> Focus,Carrier;
-    TWeakObjectPtr<class UProceduralMeshComponent> Exhaust;
+    TWeakObjectPtr<class UProceduralMeshComponent> Exhaust,Wave;
+    float Impact=-1;
+    bool Paced=false,Mobile=false,Probe=false,Ordered=false;
+    int Reached=0;
+    TArray<TWeakObjectPtr<ANightFighter>> Crew;
     int Kind=0;
     bool Activated=false;
     float Flight=-1;

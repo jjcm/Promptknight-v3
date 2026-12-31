@@ -109,7 +109,7 @@ Press **E** near ripe green fruit for up to 25 health or blue fruit for up to 25
 
 After 12 seconds without damage, your shield gains one point per second up to 25. Fruit and armour can take you to 100.
 
-Press **G** or **H** to use the first health item in slots 1–5. At full health this looks for shield fruit instead. Move fruit ahead of Nectar for an instant heal. If you are wounded and only have shield fruit, select its slot directly. The heart and shield show the fruit in the stack. **Eat** and **Drop** each take one fruit, starting with the first portrait in the summary. Every variety in that stack restores the same amount to the same meter.
+Press **G** or **H** to use the first health item in slots 1–5. At full health this looks for shield fruit instead. Move fruit ahead of Nectar for an instant heal. If you are wounded and only have shield fruit, select its slot directly. The portraits show the fruit in the stack. **Eat** and **Drop** each take one fruit, starting with the first portrait in the summary. Every variety in that stack restores the same amount to the same meter.
 
 Hold **Tab** and use **Up / Down** to browse. **Enter** draws the highlighted gun or uses the highlighted stack. **Left / Right** moves the selection one slot, swapping with any occupant. **1–5** select a slot directly in or out of inventory. **Q** cycles guns and **F** selects Tidebreaker. While holding **Tab**, **6** still drinks Nectar and **7–9** use fruit in collection order.
 

@@ -92,6 +92,10 @@ public:
     FNightBloom Bloom;
     // Only the standalone encounter exercise grants these.
     int Guardian=0,Relic=0;
+    bool Arriving=false;
+#if !UE_BUILD_SHIPPING
+    TWeakPtr<struct FNightHunt> RelayOrder;
+#endif
     TSharedPtr<struct FNightHunt> Hunt;
     FNightGun Profile(const FNightSlot& Slot) const;
     FNightGun WeaponStats() const

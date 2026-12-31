@@ -272,12 +272,11 @@ void FUI::Inventory(const ANightFighter& Who)
             if(Bottle)Sign(Heal,X+96,V+44,38,Accent);
             else
             {
-                Sign(ForShield?Shield:Heart,X+96,V+44,83,Tint(C::White,.58));
-                const double Size=Stack==-2?43.:52.;
+                const double Size=Stack==-2?49.:61.;
                 for(int J=0;J<-Stack;++J)
                 {
                     const auto Fruit=FNightFruit::FromToken(Who.FruitToken(Family,J));
-                    const double Mid=X+96+(Stack==-2?(J?18.:-18.):0.);
+                    const double Mid=X+96+(Stack==-2?(J?24.:-24.):0.);
                     Pic(FruitPortrait(H,Fruit),Mid-Size*.5,V+40-Size*.5,Size,Size);
                 }
             }

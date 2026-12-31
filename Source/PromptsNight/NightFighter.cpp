@@ -1079,7 +1079,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade,bool Automatic)
 }
 void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector Point,FVector Normal,bool Critical,int ShotModel)
 {
-    if(!HasAuthority() || !Alive() || !Armed() || Source==this || Amount<=0)return;
+    if(!HasAuthority() || !Alive() || !Armed() || Source==this || Arriving || Amount<=0)return;
     if(const auto* State=GetWorld()->GetGameState<ANightState>();State &&
         (State->Practice || (Source && SameSide(*Source,*State))))return;
     if(Guardian==3 && Source && !Critical &&
@@ -1090,6 +1090,10 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
     const int Loss=FMath::Min(Health,Gone-Buff);
     Shield-=Buff;
     Health-=Loss;
+#if !UE_BUILD_SHIPPING
+    if(Guardian>=6 && Source && Source->RelayOrder.IsValid())
+        UE_LOG(LogTemp,Display,TEXT("Relay hit %d unit=%d damage=%d"),Guardian,int(Source->BotSquad),Loss+Buff);
+#endif
     Performance.Taken+=Loss+Buff;
     if(Source)Source->Performance.Damage+=Loss+Buff;
     HitAt=Now();

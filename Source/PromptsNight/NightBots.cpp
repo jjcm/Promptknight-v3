@@ -1,4 +1,5 @@
 #include "NightFighter.h"
+#include "NightHunt.h"
 #include "NightProfiling.h"
 #include "Performer.h"
 #include "NightMode.h"
@@ -1378,6 +1379,17 @@ void ANightFighter::PilotBot(float Dt)
             }
         }
         else if(Notes.Trip.Approaching())Notes.Trip.Cancel(T);
+#if !UE_BUILD_SHIPPING
+        if(auto Order=RelayOrder.Pin();Order && !Best && !Rescue && !Danger && !Retreat &&
+            !Gliding && !Boarding && !NeedGun && HealAt<0 && Order->Claim<0)
+        {
+            Goal=Order->Defeat>=0?Order->Drop:Order->Home;
+            Wish=MoveTo(Here,Goal);
+            Effort=1.f;
+            Hold=false;
+            if(Notes.Trip.Approaching())Notes.Trip.Cancel(T);
+        }
+#endif
         if(Hold){Wish=FVector::ZeroVector;Effort=0;Stuck=0.f;}
         bool FocusTarget=Best!=nullptr && !OutOfRounds && !Danger && ReloadAt<0 && BestValue>1200;
         const bool Cautious=(Hold && !IsGuard()) || (Best && !Danger && T<Notes.CrouchUntil);

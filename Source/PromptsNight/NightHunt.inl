@@ -125,7 +125,7 @@ static bool SpawnGuardian(ANightMode& Mode,FNightHunt& H)
     Mode.Fighters.Add(Enemy);
     if(H.Stealth())
     {
-        H.Flight=0;
+        H.Flight=0;Enemy->Arriving=true;
         Enemy->GetCharacterMovement()->DisableMovement();
         if(FApp::CanEverRender())
         {
@@ -136,27 +136,78 @@ static bool SpawnGuardian(ANightMode& Mode,FNightHunt& H)
                 Jets.Lathe(Nozzle,-240,0,2,21,Reef::FPaint(0x42ceff,.3f,0,3),12);
                 Jets.Lathe(Nozzle,-133,0,13,24,Reef::FPaint(0xe9ffff,.3f,0,4),12);
             }
+            // Tapered streaks behind the falling suit, separate from the boot jets.
+            for(int I=0;I<7;++I)
+            {
+                const double A=I*2.*PI/7.;
+                Jets.Lathe(FVector(48*cos(A),48*sin(A),42),0,540+130*(I%4),7,0,
+                    Reef::FPaint(I%2?0x45dbff:0xc4ffff,.25f,0,3),8);
+            }
             H.Exhaust=Jets.Render(Enemy->GetRootComponent(),TEXT("Enamel"),false);
         }
     }
     return true;
 }
 
-static void Descend(FNightHunt& H,float Dt)
+static void Descend(FNightHunt& H,ANightMode& Mode,float Dt)
 {
     auto* Boss=H.Boss.Get();
+    if(auto* Wave=H.Wave.Get())
+    {
+        H.Impact+=Dt;
+        const double U=FMath::Min(1.,H.Impact/.38);
+        Wave->SetWorldScale3D(FVector(.08+.92*U,.08+.92*U,1.-U));
+        if(U>=1.){Wave->DestroyComponent();H.Wave.Reset();}
+    }
     if(!Boss || H.Flight<0)return;
+    if(H.Probe && H.Flight==0)
+    {
+        Boss->Hurt(10,nullptr,NightRules::Rifle);
+        UE_LOG(LogTemp,Display,TEXT("Arrival air hp=%d max=%d"),Boss->Health,H.Power);
+    }
     H.Flight+=Dt;
     const double U=FMath::Min(1.,H.Flight/2.65);
-    // Dive, then flare to zero vertical speed over the last third of the descent.
-    const double Height=5800.*(U<.65?1.-U/.825:FMath::Square(1.-U)/(.35*1.65));
+    // Accelerate all the way to impact, keeping the original warning window.
+    const double Height=5800.*(1.-U*U);
     Boss->SetActorLocation(H.Home+FVector(0,0,Height),false,nullptr,ETeleportType::TeleportPhysics);
-    if(auto* Flame=H.Exhaust.Get())Flame->SetRelativeScale3D(FVector(1,1,FMath::Min(1.,Height/240.)));
+    if(auto* Flame=H.Exhaust.Get())Flame->SetRelativeScale3D(FVector(1,1,.25+.75*U));
     if(U<1.)return;
     if(auto* Flame=H.Exhaust.Get())Flame->DestroyComponent();
     Boss->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     Boss->Crouch();
     H.Flight=-1;
+    Boss->Arriving=false;
+    if(H.Probe)
+    {
+        Boss->Hurt(10,nullptr,NightRules::Rifle);
+        UE_LOG(LogTemp,Display,TEXT("Arrival active hp=%d shots=%d"),Boss->Health,H.Shots);
+    }
+    if(FApp::CanEverRender())
+    {
+        Reef::FReefMesh Ring;
+        Ring.Hoop(FVector::ZeroVector,980,17,Reef::FPaint(0x62eaff,.3f,0,3));
+        Ring.Hoop(FVector::ZeroVector,895,6,Reef::FPaint(0xeaffff,.3f,0,2));
+        H.Wave=Ring.Render(Boss->GetRootComponent(),TEXT("Enamel"),false);
+        if(auto* Wave=H.Wave.Get())
+        {
+            Wave->SetAbsolute(true,true,true);
+            Wave->SetWorldLocation(H.Home-FVector(0,0,58));
+            Wave->SetWorldScale3D(FVector(.08,.08,1));
+            H.Impact=0;
+        }
+    }
+    for(ANightFighter* Other:Mode.Fighters)
+    {
+        if(!IsValid(Other) || Other->Guardian>0 || !Other->Standing() || Other->Ride.Get() || Other->Gliding)continue;
+        const FVector Offset=Other->GetActorLocation()-H.Home;
+        const double Distance=Offset.Size();
+        if(Distance>=1000. || Mode.GetWorld()->LineTraceTestByChannel(H.Home,Other->GetActorLocation(),
+            ECC_Visibility,FCollisionQueryParams(NAME_None,false,Boss)))continue;
+        const double Force=1.-Distance/1000.;
+        const FVector Away=Offset.SizeSquared2D()>1.?Offset.GetSafeNormal2D():FVector::ForwardVector;
+        Other->LaunchCharacter((Away*950.+FVector(0,0,430))*Force,false,false);
+        UE_LOG(LogTemp,Display,TEXT("Arrival push id=%d cm=%.0f force=%.2f"),H.Id,Distance,Force);
+    }
     H.Action.Empty();
     UE_LOG(LogTemp,Display,TEXT("Hunt landed %d"),H.Id);
 }
@@ -225,14 +276,71 @@ static void FightGuardian(FNightHunt& H,ANightFighter& Player)
         if(B->ReadyToFire())
         {
             B->Fire();++H.Shots;
-            H.Attack=T+(Id==2 && H.Shots%6?.075f:Id==5 && H.Shots%3?.17f:Id==4?3.5f:2.6f);
+            H.Attack=T+(Id==2 && H.Shots%6?.075f:Id==5 && H.Shots%3?.17f:Id==4?(H.Paced?4.5f:3.5f):Id==5 && H.Paced?3.9f:2.6f);
             if(!B->Gear[B->Gun].Loaded)B->Reload();
         }
     }
 }
 
-// Organic traffic trial. The same boss logic gets the nearest real contestant.
-// No teleports, extra shooters, altered contestant gear or assigned destinations.
+// Optional solo QA trial. Form two temporary parties only once both stars
+// become public. They retain their current inventory and normal combat AI.
+static void OrderRelay(const TSharedPtr<FNightHunt>& Site,ANightMode& Mode)
+{
+    auto& H=*Site;
+    if(!H.Ordered)
+    {
+        H.Ordered=true;
+        for(int Seat=0;Seat<3 && Mode.Match->Alive>8;++Seat)
+        {
+            ANightFighter* Pick=nullptr;
+            double Range=1.e9;
+            for(ANightFighter* F:Mode.Fighters)
+            {
+                if(!IsValid(F) || !F->Bot || F->Guardian || F->BotSquad || !F->Standing() ||
+                    F->Gliding || F->Ride.Get() || F->IsGuard() || !F->Gear.IsValidIndex(F->Gun) ||
+                    !F->Gear[F->Gun].Equipped)continue;
+                const double D=FVector::Dist2D(H.Home,F->GetActorLocation());
+                if(D<Range){Pick=F;Range=D;}
+            }
+            if(!Pick)break;
+            Pick->BotSquad=200+H.Id;
+            Pick->RelayOrder=Site;
+            H.Crew.Add(Pick);
+            UE_LOG(LogTemp,Display,TEXT("Relay order %d seat=%d distance=%.1f"),H.Id,Seat,Range*.01);
+        }
+    }
+    auto* Boss=H.Boss.Get();
+    if(!Boss)return;
+    if(!Boss->Alive() && H.Defeat<0)
+    {
+        H.Defeat=H.Age;H.Drop=Boss->GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("Relay down %d"),H.Id);
+    }
+    for(int I=0;I<H.Crew.Num();++I)
+    {
+        auto* F=H.Crew[I].Get();
+        if(!F)continue;
+        if(Mode.Match->Alive<=8 || H.Claim>=0)
+        {
+            if(F->BotSquad==200+H.Id)F->BotSquad=0;
+            F->RelayOrder.Reset();
+            continue;
+        }
+        if(!F->Standing())continue;
+        if(!(H.Reached&(1<<I)) && FVector::Dist2D(F->GetActorLocation(),H.Home)<6500)
+        {
+            H.Reached|=1<<I;
+            UE_LOG(LogTemp,Display,TEXT("Relay approach %d seat=%d"),H.Id,I);
+        }
+        if(H.Defeat>=0 && FVector::Dist(H.Drop,F->GetActorLocation())<230)
+        {
+            H.Claim=H.Age;
+            F->Relic=H.Id;
+            UE_LOG(LogTemp,Display,TEXT("Relay emblem %d seat=%d"),H.Id,I);
+        }
+    }
+}
+
 static void FieldTrial(FNightHunt& H,ANightMode& Mode,float Dt)
 {
     auto* B=H.Boss.Get();
@@ -315,6 +423,9 @@ static void HuntStep(ANightPilot& Pilot,ANightFighter& Player,ANightMode& Mode,i
             H.Id=Id;H.Name=Post.Name;H.Charm=Post.Charm;H.Region=NightReach::Region(Region);H.Kind=Post.Kind;
             H.Manual=Round.Manual;H.Film=Round.Film;
             H.Squad=!Field && Site==Entry && FParse::Param(FCommandLine::Get(),TEXT("NightFlank"));
+            H.Paced=FParse::Param(FCommandLine::Get(),TEXT("NightPaced"));
+            H.Mobile=!Field && H.Squad && FParse::Param(FCommandLine::Get(),TEXT("NightMobile"));
+            H.Probe=!Field && Site==Entry && FParse::Param(FCommandLine::Get(),TEXT("NightImpactProbe"));
             H.Audit=FParse::Param(FCommandLine::Get(),TEXT("NightRelicAudit"));
             H.Power=Field || H.Manual || FParse::Param(FCommandLine::Get(),TEXT("NightFullBoss"))?Post.Life:Post.Life/3;
             H.Home=End+FVector(0,0,100);
@@ -337,7 +448,7 @@ static void HuntStep(ANightPilot& Pilot,ANightFighter& Player,ANightMode& Mode,i
             Round.Focus=PostState;
             if(Field)continue;
             Mode.Match->Practice=false;
-            const auto Start=ANightIsland::At(End.X-1450,End.Y);
+            const auto Start=ANightIsland::At(End.X-(H.Probe?450:1450),End.Y);
             if(!H.Manual || FParse::Param(FCommandLine::Get(),TEXT("NightAtBoss")))
             {
                 Player.SetActorLocation(Start+FVector(0,0,100),false,nullptr,ETeleportType::TeleportPhysics);
@@ -371,8 +482,14 @@ static void HuntStep(ANightPilot& Pilot,ANightFighter& Player,ANightMode& Mode,i
             UE_LOG(LogTemp,Display,TEXT("Hunt online %d %s stage %d"),Site->Id,*Site->Region,Mode.Match->Circle().Stage);
         }
         if(Site->Activated)++Signals;
-        Descend(*Site,Dt);
-        if(Field){FieldTrial(*Site,Mode,Dt);continue;}
+        Descend(*Site,Mode,Dt);
+        if(Field)
+        {
+            static const bool Orders=FParse::Param(FCommandLine::Get(),TEXT("NightRelayTeams"));
+            if(Orders && Site->Activated && Site->Stealth())OrderRelay(Site,Mode);
+            FieldTrial(*Site,Mode,Dt);
+            continue;
+        }
         const double Range=FVector::Dist2D(Here,Site->Home);
         if(Session.Manual && Site->Boss.IsValid() && Range<Nearest)
         {
@@ -435,6 +552,19 @@ static void HuntStep(ANightPilot& Pilot,ANightFighter& Player,ANightMode& Mode,i
             UE_LOG(LogTemp,Display,TEXT("Hunt surface scale=%.2f cells=%d throughCover=%d"),
                 B->Body->GetComponentScale().X,Hits,Blocked);
             if(!Hits || Blocked){FPlatformMisc::RequestExitWithStatus(false,10);return;}
+        }
+        if(H.Mobile)
+        {
+            const auto Away=(Here-There).GetSafeNormal2D();
+            const double Gap=FVector::Dist2D(Here,There);
+            const FVector Side(-Away.Y,Away.X,0);
+            Player.AddMovementInput((Side*(FMath::Sin(T*1.8)>0?1.:-1.)+
+                Away*(Gap<1600?2.:Gap>2300?-1.:0.)).GetSafeNormal2D(),1,true);
+            if(auto* Rear=H.Partner.Get())
+            {
+                const auto To=(There-Rear->GetActorLocation()).GetSafeNormal2D();
+                Rear->AddMovementInput(To,FVector::Dist2D(There,Rear->GetActorLocation())>1250?1.f:-.35f,true);
+            }
         }
         FightGuardian(H,Player);
         if(auto* Mate=H.Partner.Get();Mate && T>2.2f && B->Body->Rig)

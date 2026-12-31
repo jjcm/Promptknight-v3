@@ -99,3 +99,29 @@ Fukuoka ran one headless fight per guardian at 30 Hz with the default enlarged b
 The temporary build changed only the combat intervals for these three fights. Captain waited 5.25 seconds instead of 3.5 between rockets. Warden and Ascendant waited 3.9 instead of 2.6 between shotgun shots or rifle bursts. Within-burst timing stayed fixed. No candidate was adopted.
 
 Prioritize a moving-duo test of Ascendant at 3.9 seconds. Try Captain at an intermediate 4.5 seconds too, since the pair needed only two incoming rockets to finish the slower fight. For Warden, test backing away during the charge and swapping the lead before weakening the shotgun. Stationary players ignore the cover cue and the rear shooter never takes focus. These single trials cannot establish win rates or predict human team difficulty.
+
+## Coordinated trials on Fukuoka before the cliff ride merge
+
+Add -NightMobile to the focused full-health flank trial for a strafing, retreating lead and a rear shooter that adjusts range. Add -NightPaced for a 4.5 s Captain interval and 3.9 s Ascendant recovery. The flags affect only the sandbox. At fixed 30 Hz allow -NightLimit=2400 for island setup. Three startup timeouts were rerun before scoring.
+
+| Boss | Seeds | Moving pair, original | Moving pair, candidate |
+|---|---|---|---|
+| Warden | 324, 889 | 22.43 and 22.30 s, 35 and 19 HP | Both stationary controls lost |
+| Captain | 495, 27109 | Both 9.50 s, 42 and 199 combined HP and shield | Both 9.50 s, 168 and 200 combined |
+| Ascendant | 324, 27109 | 11.97 s with 2 HP and one defeat | Both 11.87 s with 68 and 2 HP |
+
+Keep Warden and Captain unchanged. Moving avoided enough rocket damage to make a longer pause look unnecessary. Prefer the longer Ascendant recovery for a larger test. One run per seed and condition is directional only.
+
+For a solo traffic test add -NightRelayTeams -NightFly to the skipper command, with -NightLimit=6000. After the markers appear each supervisor receives the three closest eligible armed bots, starting with the first site. They share a team and destination while retaining normal combat, rescue and storm priorities. A bot reaching the defeated boss within 2.3 m claims the emblem only. The test grants no signature weapon and does not teach bots forecast strategy. Teams dissolve after pickup or at eight survivors.
+
+| Storm | Seed | Signal Chief within 65 m / damage by team | Watch Officer within 65 m / damage by team |
+|---|---|---|---|
+| 5× | 495 | 1 / 290 | 2 / 202 |
+| 5× | 889 | 1 / 1172 | 0 / 0 |
+| 1× | 495 | 2 / 2125, claimed | 3 / 1318 |
+| 1× | 889 | 2 / 2106, claimed | 2 / 555 |
+| 1× | 27109 | 1 / 427 | 3 / 319 |
+
+All five rounds passed the loot and ranking audit (495 eliminations). At normal speed 13 of 18 approached. All six supervisors fired. The first supervisor fell twice and the second never fell, so compare their weapons at swapped sites before attributing this to HP. Damage can exceed starting HP because of free shield recovery. These are automated tests, without human teammates.
+
+The accelerating descent takes 2.65 s. Both -NightImpactProbe tests on seed 1324 ignored a 10-point hit in flight and accepted it on activation with zero shots fired. Push strengths at 4.5 and 9.1 m were 55% and 9%. The normal 14.5 m lead was outside the wave.
