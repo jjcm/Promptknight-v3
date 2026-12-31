@@ -4,7 +4,7 @@
 
 ## From prompt to one-match trial
 
-Use the [web studio](https://promptknight.fun/studio) or choose **Describe a new skin** on the Play screen. Sign in to sync your trial to the account locker. **Use a reference image** opens the web studio with your draft. You can attach a PNG, JPEG or WebP under 6 MB and 16 megapixels. The source image stays private. The finished skin can be seen in matches and drawn from the Blender after a loss.
+Use the [web studio](https://promptknight.fun/studio) or choose **Describe a new skin** on the Play screen. Sign in to sync your trial to the account locker. **Use a reference image** opens the web studio with your draft. You can attach a PNG, JPEG or WebP under 6 MB and 16 megapixels. Other players can see the finished skin in matches. They don’t see your uploaded image.
 
 Enter 3–240 characters. Name a subject, its proportions, colours, one or two costume details and the number of limbs if it matters. The studio detects anatomy from the description and any attached image. To distinguish a four-legged animal from an upright mascot, describe how it stands. Older clients’ body selections are ignored.
 
@@ -31,7 +31,20 @@ A crab can also arrive with both claws above its eyes. The fitter looks for the 
 
 On a raised-claw sculpt, the fitter also checks for two small, separate protrusions above the shell. Their tips follow the head bone. A higher portrait camera can see over the claws without framing the stomach as a face. Eye tracking still needs a confirmed pair of eyes and a reliable surface around each lid. Exposed round beads can keep their original texture without adding lids. When both stalks end in the same pair of dark lobes, the finishing pass can round the split surfaces and shade a single pupil on each. It leaves deliberately split eyes, eyewear and asymmetrical marks alone.
 
-The studio processes one active request per account. To stop a queued or running free skin, open the [studio](https://promptknight.fun/studio), choose **Cancel request** and confirm. A canceled request loses its place and cannot be resumed. A completed trial stays in your locker. The free queue estimates delivery using its current job, completed work and each player ahead of you. You can play with a different trial or close the game. Check your job on the website or in **Multiplayer → My skins**. When the completed skin passes verification, the game downloads it to your locker. Rapid jobs use fal for the video stage. Rapid costs $5 USD including tax. Select the info button next to the queues for a breakdown. A failed paid generation triggers a full refund.
+The studio processes one active request per account. To stop a queued or running free skin, open the [studio](https://promptknight.fun/studio), choose **Cancel request** and confirm. A canceled request loses its place and cannot be resumed. A completed trial stays in your locker. The free queue estimates delivery using its current job, completed work and each player ahead of you. You can play with a different trial or close the game. Check your job on the website or in **Multiplayer → My skins**. When the completed skin passes verification, the game downloads it to your locker.
+
+**Rapid** costs $5 USD including tax. It sends your prompt and any resized reference to fal for the sketch. The video requests use generated views of your character. Sabin still builds the 3D model, rigs the body and fits the motion. The free queue runs those stages, the sketch and the video work on Sabin. Select the info button next to the queues for a breakdown. A failed paid generation triggers a full refund.
+
+### What happens after a trial
+
+**Win once and the skin stays yours**, even if you lose with it later. Check the lobby before committing a trial. You can try the skin in **Island practice** without spending it.
+
+| Trial | What passed | What a first loss does |
+| --- | --- | --- |
+| Normal | All required animations passed the motion checks. | The skin enters the Blender. Another player can draw it. |
+| Imperfect | One or two animations still have a small fault after repair. The skin is playable. | The skin is deleted. It never enters the Blender. |
+
+A shaky hammer swing counts once, even when several camera takes needed repair. [See how the studio grades the final animations](PromptToRig.md#one-imperfect-swing-should-not-throw-away-a-whole-character).
 
 ### Local editor inspection
 
@@ -43,12 +56,12 @@ The fitter supports variations within these body plans. Additional heads, unusua
 
 ## Where the work happens
 
-The public Mac app connects to [the service](Online.md) over HTTPS. Neither Python nor SSH is required on a player’s device. A worker on Sabin claims jobs from the server and delivers finished models and portraits to private Cloudflare storage through the service. The direct editor workflow below uses Python and SSH. Its default GPU host is `sabin`, configurable via `SABIN_HOST`.
+The Mac, Windows and Linux clients connect to [the service](Online.md) over HTTPS. Neither Python nor SSH is required on a player’s device. A worker on Sabin claims jobs from the server and delivers finished models and portraits to private Cloudflare storage through the service. The direct editor workflow below uses Python and SSH. Its default GPU host is `sabin`, configurable via `SABIN_HOST`.
 
 | Stage | Implementation |
 | --- | --- |
 | Request | [NightForge.cpp](../Source/PromptsNight/NightForge.cpp) stores an ID and prompt. [client.py](../Content/Forge/client.py) transports JSON to [courier.py](../Tools/Forge/courier.py) and retrieves progress and files. |
-| Design | [brief.py](../Tools/Forge/brief.py) and [artist.py](../Tools/Forge/artist.py) select proportions, draw original candidate views with Ideogram 4.6 on Sabin and rank visible separation and prompt fidelity. |
+| Design | [brief.py](../Tools/Forge/brief.py) and [artist.py](../Tools/Forge/artist.py) select proportions and rank candidate views by limb separation and prompt fidelity. Ideogram 4.6 runs on Sabin for free jobs and [through fal](../Tools/Forge/fal_sketch.py) for Rapid. |
 | Surface | [produce.py](../Tools/Forge/produce.py) invokes the Sabin worker for TRELLIS.2. The GLB and texture receipts are verified before rigging. Meshy is confined to the separate [comparison experiment](../Proof/Comparison.html). |
 | Skeleton | [anatomy.py](../Tools/Forge/anatomy.py) fits landmarks and builds weights from the actual mesh. The surface is checked across poses for missing influences, bad lengths, deformation and splits. |
 | Tracking | Each body generates labelled front and side views of itself. Sabin adapts a local landmark model or trains it from the local backbone, using held-out views to test the fit. These calibration poses are separate from the gameplay takes. |

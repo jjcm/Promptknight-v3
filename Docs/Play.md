@@ -99,7 +99,7 @@ Everyone lands with **Tidebreaker**. Every building has at least one chest at th
 
 Armour adds 50 shield. Outside the circle the air turns violet and rain starts falling. Roofs shelter you from the rain, but the storm still damages health directly. It bypasses shields and ignores the character-size adjustment. Check **M** for the next safe area.
 
-After elimination, use **Space** to spectate. Switch players with **A** and **D**, the arrow keys or the mouse wheel. A committed trial goes back into the Blender if you quit or leave an unfinished match. Returning from the pre-match room leaves the trial available. Once a skin is won, future defeats never remove that ownership.
+After elimination, use **Space** to spectate. Switch players with **A** and **D**, the arrow keys or the mouse wheel. Leaving a match early counts as a loss for a committed trial. A normal trial goes to the Blender. An [imperfect trial](Studio.md#what-happens-after-a-trial) is deleted. Backing out of the pre-match room leaves either trial available. Once you win a skin, you keep it.
 
 ## Field supplies
 
@@ -149,7 +149,7 @@ Look around freely while on a zipline. Press **Space** anywhere along the ride t
 * In [tight stairways and doorways](../Proof/Lookouts/Stairways.mp4), the view tucks around the hammer and under low ceilings. Watch for the balcony chest behind Paw Bell or the short headroom above Pixel Jet at 15 seconds.
 * [Amber pulses around the reticle](../Proof/Motors/Bearing.png) point to gunfire between roughly 26 and 600 metres away. The gun report loses high frequencies with distance. A burst from one direction produces one marker. Up to four directions can show at once.
 * If the magazine runs dry, press **R** to reload. [Out of ammo](../Proof/Combat/Ammo.png) means the magazine and reserve are both empty. Switch weapons or press **F** to draw Tidebreaker.
-* Watch for a cyan flash on a shield hit and flying glass on a shield break. Red droplets mean a loss of health. When a bullet breaks through, the blue damage number shows what the shield absorbed and the second number shows health lost. An eliminated player drops each gun with its loaded magazine. Spare ammunition lands in separate piles by weapon class. Press **E** to take just the ammo. Walk over loose Nectar to collect it automatically if you have fewer than three.
+* Watch for a cyan flash on a shield hit and flying glass on a shield break. Red droplets mean a loss of health. When a bullet breaks through, the blue damage number shows what the shield absorbed and the second number shows health lost. An eliminated player drops each gun with its loaded magazine. Spare ammunition lands in separate piles by weapon class. Walk over a pile to pick up the rounds that fit your weapons. Walk over loose Nectar to collect it automatically if you have fewer than three.
 * Run over a second copy of the same [weapon model](../Proof/Arsenal.png) to gain [one tier above the better copy](Combat.md), even with a full ammo reserve. Each upgrade adds 8% of base damage and a new part. The pickup card explains what changed. Hold aim to use a new sight or check the distance with a sniper’s rangefinder. [Count the lit bars](../Proof/Combat/Ammo.png) below its icon or check the name above the ammo count. Legendary guns accept extra rounds when you have room. [Compare all five tiers on Sumi](../Proof/Balance.html#sumi/rifle/legendary).
 * Footsteps change with the surface. Listen for a transition from turf to timber or tile to hear someone coming indoors.
 

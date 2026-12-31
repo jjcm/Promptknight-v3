@@ -1,6 +1,6 @@
 # PromptKnight
 
-Win the match and the character is yours. Lose a one-match trial and the skin goes into the Blender, where another player can draw it.
+Win the match and the character is yours. Lose a normal trial and the skin goes into the Blender, where another player can draw it. [Imperfect trials](Docs/Studio.md#what-happens-after-a-trial) disappear on a loss.
 
 [Website](https://promptknight.fun) · [Mac download](https://promptknight.fun/download/mac) · [Windows download](https://promptknight.fun/download/windows) · [Linux download](https://promptknight.fun/download/linux) · [Skin studio](https://promptknight.fun/studio) · [Build from source](#build-from-source) · [Cricket study](Proof/Cricket.html)
 

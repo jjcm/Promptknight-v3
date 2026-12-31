@@ -106,9 +106,9 @@ After a full elimination, a player can leave early and lock in their individual 
 | Unreal on Mac, Linux and Windows | Draw the island, simulate bots and combat on the host, relay game traffic, verify downloaded models | Separate guest and account lockers, pending results and downloaded skins. macOS uses Keychain, Windows uses a local per-user Credential Manager entry and Linux uses the desktop keyring or the Linux session keyring. Each stores only a game session token. |
 | [Go service](../Server) on the game host | Accounts, browser sign-in, parties, matchmaking, WebSocket relay, game results, queue, Stripe callbacks and asset delivery | `/var/lib/promptknight/game.sqlite` and `release.json` |
 | Caddy | Serve HTTPS for promptknight.fun and redirect www | Managed TLS configuration and the isolated PromptKnight site block |
-| Cloudflare | Private R2 bucket behind a scoped [Worker](../Server/ops/assets.mjs) | Portraits, animation bundles and versioned Mac and Linux builds |
-| Sabin | Two outbound queue workers. Local concept, TRELLIS.2, rig, landmark training, fitting, quality checks and export | Private job directories, model weights and verified camera receipts |
-| fal | Parallel 480p H3 Max Turbo camera jobs only on the rapid path | Receives the generated reference views. The original uploaded player image is excluded from video requests. |
+| Cloudflare | Private R2 bucket behind a scoped [Worker](../Server/ops/assets.mjs) | Portraits, animation bundles, versioned Mac, Linux and Windows builds and their binary patches |
+| Sabin | Two outbound queue workers. Both use Sabin for TRELLIS.2, rigging, landmark training, fitting, quality checks and export. The free worker also draws sketches and renders video locally. | Private job directories, model weights and verified camera receipts |
+| fal | Rapid only. [Sketch and visual review](../Tools/Forge/fal_sketch.py), then [parallel 480p H3 Max Turbo video](../Tools/Forge/rapid.py). | Sketch requests include the prompt and any resized reference with metadata removed. Video requests use generated views of the character. |
 
 Players install the app without an editor, SSH account or cloud credential. They can play offline in the guest locker. A signed-in player opens the browser to approve a short-lived game code. The service issues a separate token for the game. No password is typed into Unreal. The download dialog displays the SHA-256 and warns when the Mac ZIP lacks an Apple notarization ticket.
 
