@@ -41,6 +41,27 @@ bool CheckHandling()
                     if(Error<-.00005 || Error>Dt+.00005)return false;
                     Due=NightHandling::NextDeadline(T,Due,Stats.Interval,Dt);
                 }
+                // Keep Riptide's vertical kick across the Epic trigger upgrade.
+                // Sample the actual rounded deadlines, including short frames.
+                if(Kind==Shotgun && Model==2)
+                {
+                    FNightRecoil Pattern;
+                    Due=0.f;
+                    for(int I=0;I<Stats.Magazine;++I)
+                    {
+                        const float T=FMath::CeilToInt(Due*Hz)*Dt;
+                        Pattern.Impulse(Kind,Model,Stats.Kick,T);
+                        FNightRecoil Single;
+                        Single.Impulse(Kind,Model,Stats.Kick,T);
+                        if(!Pattern.Pending.Equals(Single.Pending,.00001))
+                        {
+                            UE_LOG(LogTemp,Error,TEXT("Riptide changed kick at tier %d, shot %d, %d Hz."),Rank,I+1,Hz);
+                            return false;
+                        }
+                        Pattern.Advance(Dt,FVector2D::ZeroVector);
+                        Due=NightHandling::NextDeadline(T,Due,Stats.Interval,Dt);
+                    }
+                }
                 // Counter the first visible kick before peak or after peak.
                 // Then hold still. Neither the hand nor the pitch stop can
                 // leave a hidden spring which pulls the view off target.
@@ -83,6 +104,7 @@ bool CheckHandling()
 struct FScopeProbe
 {
     double Travel[3]{},Roll=0.,LargestChange=0.;
+    FRotator FreeAim;
     FRotator Start;
     bool Invert=false,Shake=false;
     float Sensitivity=1.f;
@@ -116,6 +138,49 @@ struct FScopeProbe
         }
         // Allow the .49 s swap and both zoom interpolations to complete
         // before comparing fully seated scopes at the different tick rates.
+        auto ShiftKey=[&](bool Down)
+        {
+            FInputKeyEventArgs Input{};
+            Input.Key=Long?EKeys::RightShift:EKeys::LeftShift;
+            Input.Event=Down?IE_Pressed:IE_Released;
+            Input.AmountDepressed=Down?1.f:0.f;
+            Pilot.InputKey(Input);
+        };
+        if(Step==3*Hz/4)
+        {
+            FreeAim=Hero.Sight();
+            if(Long)Capture(TEXT("FreeScope"));
+        }
+        if(Step==9*Hz/10)
+        {
+            if(!Pilot.ScopeSway.Active || Hero.Sight().Equals(FreeAim,.001))return Fail(TEXT("missing sway"));
+            // Compare against a half-second of breathing through the real
+            // controller. At high refresh many individual steps are <.001°.
+            if(!Long)
+            {
+                const auto Original=Hero.Sight();
+                const auto Breath=Pilot.ScopeSway;
+                double Worst=0.;
+                for(int Rate:{30,60,120,240})
+                {
+                    Pilot.SetControlRotation(Original);
+                    Pilot.ScopeSway={};
+                    for(int I=0;I<Rate/2;++I)Pilot.FieldControls(1.f/Rate);
+                    const auto Observed=(Hero.Sight()-Original).GetNormalized();
+                    const double Error=FMath::Max(FMath::Abs(Observed.Pitch-.08*FMath::Sqrt(.5)),FMath::Abs(Observed.Yaw-.035));
+                    Worst=FMath::Max(Worst,Error);
+                    if(Error>.0011)
+                    {
+                        UE_LOG(LogTemp,Error,TEXT("Scope sway drift %.6f degrees at %d Hz"),Error,Rate);
+                        return Fail(TEXT("sway lost between frames"));
+                    }
+                }
+                Pilot.SetControlRotation(Original);
+                Pilot.ScopeSway=Breath;
+                UE_LOG(LogTemp,Display,TEXT("Scope sway passed 30–240 Hz. Largest error %.6f degrees."),Worst);
+            }
+            ShiftKey(true);
+        }
         const int RestFrames=Hz+Hz/4;
         if(Step<RestFrames)return false;
         if(Hero.Gun!=Sniper || Hero.LocalZoom<.999f || FMath::Abs(Hero.CameraFov-Hero.WeaponStats().Lens)>.01f)
@@ -124,7 +189,9 @@ struct FScopeProbe
                 Hero.Gun,Hero.LocalZoom,Hero.CameraFov,Hero.WeaponStats().Lens);
             return Fail(TEXT("scope did not settle"));
         }
+        if(Pilot.ScopeSway.Steady<1.f || Hero.Sprinting)return Fail(TEXT("Shift did not steady sight"));
         const int Sample=Step-RestFrames;
+        if(!Sample && Long)Capture(TEXT("FocusedScope"));
         if(Sample<=6)
         {
             const auto Look=Hero.Sight();
@@ -171,6 +238,7 @@ struct FScopeProbe
             Roll=FMath::Max(Roll,FMath::Abs(View.Rotation.Roll));
             if(Sample==9)Capture(Long?TEXT("LongScope"):TEXT("ScopeKick"));
         }
+        if(Step==2*Hz-1)ShiftKey(false);
         if(!Long || Step<2*Hz-1)return false;
         Book.Shake=Shake;
         if(Roll<.01 || LargestChange>.002)return Fail(TEXT("shake or magnification response"));

@@ -153,6 +153,7 @@ public:
     bool HasDrop=false;
     double PreviousSignal=-10.;
     uint8 SquadId=0;
+    FNightScopeSway ScopeSway;
     void FieldControls(float Dt);
     void Focus();
     void MovePointer(FVector2D At);

@@ -39,7 +39,10 @@ struct FNightRecoil
     void Impulse(int Gun,int Variant,float Power,float Time)
     {
         const int Next=Gun*NightRules::Variants+Variant;
-        if(Model!=Next || Time<Last || Time-Last>.36f || !NightRules::Gun(Gun,Variant).Repeating)Cycle=0;
+        // Riptide's Epic trigger crosses the burst timeout. Keep each blast
+        // vertical at every tier without clearing the spring's recovery.
+        const bool Riptide=Gun==NightRules::Shotgun && Variant==2;
+        if(Riptide || Model!=Next || Time<Last || Time-Last>.36f || !NightRules::Gun(Gun,Variant).Repeating)Cycle=0;
         Model=Next;
         Last=Time;
         // Frequency sets time to peak (1/w), independently of amplitude.
@@ -95,6 +98,37 @@ struct FNightRecoil
         // At a pitch limit only the part of a kick that actually moved the
         // aim can return. Otherwise every shot ratchets the view down.
         Absorb(1,Look.Pitch-Wanted);
+    }
+};
+
+// Move the actual aim, so the camera, reticle and outgoing movement samples
+// agree. Slow the phase to a stop under Shift, keeping the current sightline.
+struct FNightScopeSway
+{
+    double Phase=0.;
+    FVector2D Remainder=FVector2D::ZeroVector;
+    float Steady=0.f;
+    bool Active=false,Held=false,Planted=false;
+
+    void Stop()
+    {
+        // Keep the phase across quick re-scopes to avoid stacking the same
+        // opening motion every time the player presses the aim button.
+        Remainder=FVector2D::ZeroVector;
+        Steady=0.f;
+        Active=Held=Planted=false;
+    }
+    FVector2D Advance(float Dt,bool Shift,bool Still)
+    {
+        Active=true;
+        Held=Shift;
+        Planted=Still;
+        const float Previous=Steady;
+        Steady=FMath::FInterpConstantTo(Steady,Held && Still?1.f:0.f,Dt,4.f);
+        auto Offset=[](double T){return FVector2D(.035*FMath::Sin(2.*T),.08*FMath::Sin(T));};
+        const auto Before=Offset(Phase);
+        Phase=FMath::Fmod(Phase+Dt*(1.-.5*(Previous+Steady))*UE_DOUBLE_PI*.5,2.*UE_DOUBLE_PI);
+        return Offset(Phase)-Before+Remainder;
     }
 };
 

@@ -27,7 +27,7 @@ def publish(tag,app):
     (target/'Network.json').write_text(json.dumps(receipt,indent=2)+'\n')
     print('Rendered guest, blue pixels over the target',pixels,flush=True)
 
-def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False):
+def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False):
     dest=ROOT/'Saved/Tests/Salvage'/tag
     dest.mkdir(parents=True)
     deadline=time.monotonic()+480.
@@ -52,6 +52,7 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False):
                    '-MULTIHOME=127.0.0.1',f'-port={port}',f'-NightCache={name}',f'-NightOut={name}',f'-NightExercise={side}',
                    '-ExecCmds=t.MaxFPS 45',f'-abslog={paths}/ue.log']
             if host or not visible:args.append('-nullrhi')
+            if aim:args.append('-NightCrewAim')
             if transit and hitch:args.append('-NightRailHitch')
             if lag:args+=[f'-PktLag={delay}','-PktLagVariance=15','-PktLoss=2']
             with log.open('xb') as output:
@@ -71,6 +72,12 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False):
               'lag_variance_ms':15 if lag else 0,'loss_percent':2 if lag else 0}
         for side,path in zip(('host','guest'),logs):
             raw=path.read_text(errors='replace')
+            if aim:
+                markers=[line.split('Aim crew ',1)[1] for line in raw.splitlines() if 'Aim crew ' in line]
+                print(side,*markers,sep='\n')
+                assert 'Aim crew passed '+side in raw and not re.search('Fatal error:|Ensure condition failed|Salvage crew failed',raw)
+                info[side]=markers
+                continue
             if transit:
                 rows = [line.split('Island crew ', 1)[1] for line in raw.splitlines() if 'Island crew ' in line]
                 print(side, *(v for v in rows if not v.startswith('tick ')), sep='\n')
@@ -134,10 +141,12 @@ if __name__=='__main__':
     cli.add_argument('--transit',action='store_true',help='Test a workshop, zipline and a moving train instead of elimination loot')
     cli.add_argument('--delay',type=int,default=55,help='One-way delay for --lag, from 1 to 200 milliseconds')
     cli.add_argument('--hitch',action='store_true',help='Simulate two guest rendering stalls on the moving train')
+    cli.add_argument('--aim',action='store_true',help='Rapid guest ADS and crouched firing with both crouch bindings')
     options=cli.parse_args()
+    if options.aim and (options.transit or options.publish):cli.error('Aim is a separate test without salvage images')
     if options.transit and options.publish:cli.error('Transit has no salvage images to publish')
     if not 1<=options.delay<=200:cli.error('Delay must be 1 to 200 ms')
     if options.publish and not options.render:cli.error('--publish requires --render')
     if not re.fullmatch('[a-z][a-z0-9]{0,14}',options.tag) or not 1024<=options.port<=65535:cli.error('Bad tag or port')
-    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch)
+    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim)
     if options.publish:publish(options.tag,options.app)

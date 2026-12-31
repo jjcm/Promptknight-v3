@@ -30,6 +30,9 @@
 #include "InputKeyEventArgs.h"
 #include "InputCoreTypes.h"
 #include "Framework/Application/SlateApplication.h"
+#if PLATFORM_MAC
+#include "Mac/MacApplication.h"
+#endif
 
 namespace NightKeys
 {
@@ -287,7 +290,8 @@ void ANightPilot::FieldControls(float Dt)
         LookTime-=Dt;
         const bool Scope=!Driving && !InputMap && !InventoryHeld && Down(EKeys::RightMouseButton);
         const double Gain=Book->Sensitivity*.136f*(1.f-F->LocalZoom*.52f)*(Driving?1.:F->OpticGain());
-        if(Driving)Recoil={};
+        ScopeSway.Stop();
+        if(Driving){Recoil={};F->IsAiming=false;}
         Recoil.Turn(R,Dt,{AimOffset.X*Gain,AimOffset.Y*Gain*(Book->Invert?-1.:1.)},Driving?-49.:-62.,Driving?16.:52.);
         R.Roll=0;
         if(Driving && LookTime<=0 && (FMath::Abs(F->Ride->Speed())>88.f || LastPedals==0))
@@ -313,6 +317,8 @@ void ANightPilot::FieldControls(float Dt)
         // Look independently of the cable tangent. Consume mouse deltas
         // here so the rider cannot inherit a queued spin on dismount.
         Recoil={};
+        ScopeSway.Stop();
+        F->IsAiming=false;
         PreviousControls=-1;
         F->Travel()->Reach=false;
         const float Gain=Book->Sensitivity*.125f;
@@ -324,17 +330,30 @@ void ANightPilot::FieldControls(float Dt)
         AimOffset=FVector2D::ZeroVector;
         return;
     }
-    bool Aim=!InputMap && !InventoryHeld && HeldKeys.Contains(EKeys::RightMouseButton);
+    const bool CanControl=F->Standing() && !F->Helping && !F->Gliding;
+    const bool Aim=CanControl && !InputMap && !InventoryHeld && !F->UsingTool() && HeldKeys.Contains(EKeys::RightMouseButton);
     F->Travel()->Reach=HeldKeys.Contains(EKeys::SpaceBar) && !F->Gliding && !F->Downed;
     bool Walk=HeldKeys.Contains(EKeys::LeftAlt);
     bool Sprint=HeldKeys.Contains(EKeys::LeftShift);
     bool Crouching=HeldKeys.Contains(EKeys::C) || HeldKeys.Contains(EKeys::LeftControl);
     int Bits=int(Aim)+2*int(Sprint)+4*int(Walk)+8*int(Crouching);
-    if(Bits!=PreviousControls)
+    // A key held through a landing or revive must take effect when control
+    // returns. Only send reliable transitions, including that first sample.
+    if(!CanControl)
     {
-        PreviousControls=Bits;
-        F->SetControls(Aim,Sprint,Walk,Crouching);
-        ServerControls(Aim,Sprint,Walk,Crouching);
+        F->IsAiming=false;
+        PreviousControls=-1;
+    }
+    else
+    {
+        const bool Stale=!HasAuthority() && (F->IsAiming!=Aim || F->Sprinting!=(Sprint && !Aim) ||
+            F->Walking!=Walk || F->Travel()->bWantsToCrouch!=Crouching);
+        if(Bits!=PreviousControls || Stale)F->SetControls(Aim,Sprint,Walk,Crouching);
+        if(Bits!=PreviousControls)
+        {
+            PreviousControls=Bits;
+            ServerControls(Aim,Sprint,Walk,Crouching);
+        }
     }
     FRotator R=GetControlRotation();
     // Only ease an untouched view toward the horizon. Looking around
@@ -354,11 +373,28 @@ void ANightPilot::FieldControls(float Dt)
     float Lens=1.f-F->LocalZoom*(F->Gun==NightRules::Sniper?.72f:.36f);
     const double Gain=Lens*Book->Sensitivity*.125f*F->OpticGain();
     Recoil.Turn(R,Dt,{AimOffset.X*Gain,AimOffset.Y*Gain*(Book->Invert?-1.:1.)},-82.,72.);
+    if(Aim && F->Gun==NightRules::Sniper && F->LocalZoom>.85f && F->CanUseGun() && F->SwapAt<0 && F->HealAt<0)
+    {
+        const bool Still=F->Travel()->IsMovingOnGround() && F->SlideProgress()<0 && F->GetVelocity().Size2D()<10.;
+        const auto Drift=ScopeSway.Advance(Dt,Sprint || HeldKeys.Contains(EKeys::RightShift),Still);
+        R.Yaw+=Drift.X;
+        R.Pitch=FMath::Clamp(R.Pitch+Drift.Y,-82.,72.);
+    }
+    else ScopeSway.Stop();
     R.Pitch=F->FollowSlide(R,Dt,!Book->FollowSlope || Aim || HeldKeys.Contains(EKeys::LeftMouseButton) ||
         FMath::Abs(AimOffset.Y)>.01 || FMath::Abs(Recoil.Offset.Y)>.003);
     R.Roll=0;
     AimOffset=FVector2D::ZeroVector;
     SetControlRotation(R);
+    if(ScopeSway.Active && ScopeSway.Steady<1.f)
+    {
+        // AController ignores changes under .001 degrees. Keep only the
+        // unapplied fraction so high frame rates don't erase breathing.
+        const auto Left=(R-GetControlRotation()).GetNormalized();
+        ScopeSway.Remainder=FVector2D(Left.Yaw,Left.Pitch);
+    }
+    // A settled scope must never add residual sway to the next mouse input.
+    else ScopeSway.Remainder=FVector2D::ZeroVector;
     R.Pitch=0;
     F->FaceRotation(R,Dt);
     const float X=int(HeldKeys.Contains(EKeys::W))-int(HeldKeys.Contains(EKeys::S));
@@ -689,6 +725,7 @@ void ANightPilot::Blur()
     HornTap=0.f;
     AimOffset=FVector2D::ZeroVector;
     Recoil={};
+    ScopeSway.Stop();
     PreviousControls=-1;
     MouseHold=false;
     Drag.Reset();
@@ -745,6 +782,11 @@ void ANightPilot::SetCursorMode(bool Free)
         bShowMouseCursor=false;
         return;
     }
+#if PLATFORM_MAC
+    // Unreal normally translates Control + left click to right click. Keep
+    // that convention in the menus, and let crouched players shoot in game.
+    if(MacApplication)MacApplication->SetIsRightClickEmulationEnabled(Free);
+#endif
     bShowMouseCursor=Free;
     if(Free)
     {
