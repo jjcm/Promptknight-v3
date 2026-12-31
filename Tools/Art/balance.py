@@ -26,33 +26,54 @@ def rows(name):
         return list(csv.DictReader(f))
 
 def weapons():
+    """Read models in inventory order. Fail closed if a row or curve changes shape."""
     code=(ROOT/'Source/PromptsNight/NightRules.cpp').read_text()
-    # The hit-zone comparison has one representative per class. Match the
-    # default models in the film and the tier order in NightRules::Part.
     header=(ROOT/'Source/PromptsNight/NightRules.h').read_text()
-    data=[]
-    for name,typ,line in re.findall(r'{TEXT\("(\w+)"\),TEXT\("(\w+)"\),([^}]+)}',code):
-        if not line.startswith('0x') or any(g['kind']==typ for g in data):continue
-        specs=line.split(',')
-        data.append(dict(name=name,kind=typ,count=int(specs[3]),base=float(specs[5].strip('f')),
-                         reload=float(specs[6].strip('f')),spread=float(specs[7].strip('f')),
-                         reach=float(specs[8].strip('f'))/100,mag=int(specs[1])))
-    assert len(data)==5
+    source=code.split('static const FNightGun Arms[][Variants]=')[1].split('static_assert')[0]
+    rows=re.findall(r'{TEXT\("(\w+)"\),TEXT\("(\w+)"\),([^}]+)}',source)
     kit=code.split('static constexpr FUpgrade Kit')[1].split('if(Kind<0')[0]
     parts=re.findall(r'\{P::(\w+),(\d+),TEXT\("(.+?)"\)\}',kit)
+    def values(tag,convert):
+        return [convert(n) for n in re.findall(r'[\d.]+',code.split(tag+'=')[1].split(';')[0])]
+    mags=values('Bonus[3][Variants]',int)
+    limits=values('Limits[Ammo]',float)
+    speeds=values('Speeds[Ammo][Variants]',float)
+    assert len(mags)==9 and len(limits)==5 and len(speeds)==len(rows)==15
     assert len(parts)==20 and re.search(r'MaxTier\s*=\s*4\b',header)
-    for i,gun in enumerate(data):
-        stats=dict(reload=gun['reload'],spread=gun['spread'],reach=gun['reach'],mag=gun['mag'],part='')
-        gun['ranked']=[stats.copy()]
-        for kind,value,part in parts[4*i:4*i+4]:
-            amount=int(value)
-            if kind=='Magazine':stats['mag']+=amount
-            if kind=='Spread':stats['spread']*=1-amount/100
-            if kind=='Reload':stats['reload']*=1-amount/100
-            if kind=='Range':stats['reach']*=1+amount/100
-            stats['part']=part
-            gun['ranked'].append(stats.copy())
-    return data
+    result=[]
+    for index,(name,kind,values_) in enumerate(rows):
+        family,variant=divmod(index,3)
+        if not variant:
+            result.append(dict(kind=kind,limit=limits[family],models=[]))
+        assert result[family]['kind']==kind
+        spec=values_.split(',')
+        stat=dict(reload=float(spec[6].strip('f')),spread=float(spec[7].strip('f')),
+                  reach=float(spec[8].strip('f'))/100,mag=int(spec[1]),part='')
+        ranked=[stat.copy()]
+        for item,amount,part in parts[4*family:4*family+4]:
+            percent=int(amount)/100
+            if item=='Magazine':stat['mag']+=mags[index]
+            elif item=='Spread':stat['spread']*=1-percent
+            elif item=='Reload':stat['reload']*=1-percent
+            elif item=='Range':stat['reach']*=1+percent
+            elif item not in ('Optic','Cycle','Finder'):raise ValueError(item)
+            stat['part']=part
+            ranked.append(stat.copy())
+        icon=f'gear{family}'+('','b','c')[variant]
+        assert all((ROOT/'Content/Ink'/(icon+suffix+'.png')).is_file() for suffix in ('','_1','_2','_3','_4'))
+        result[family]['models'].append(dict(name=name,icon=icon,count=int(spec[3]),
+            base=float(spec[5].strip('f')),speed=speeds[index],ranked=ranked))
+    assert [x['kind'] for x in result]==['Pistol','SMG','Rifle','Shotgun','Sniper']
+    return result
+
+def falloff():
+    header=(ROOT/'Source/PromptsNight/NightRules.h').read_text()
+    rule=''.join(header.split('const float Loss=Pellets>1?')[1].split(';')[0].split())
+    pattern=(r'([\d.]+)f\*FMath::SmoothStep\(Falloff,([\d.]+)f\*Falloff,Distance\)'
+             r':FMath::Clamp\(\(Distance/Falloff-1\.f\)\*([\d.]+)f,0\.f,([\d.]+)f\)')
+    match=re.fullmatch(pattern,rule)
+    if not match:raise ValueError('Check FNightGun::Impact before exporting the range curve')
+    return dict(zip(('shellLoss','shellEnd','rate','cap'),map(float,match.groups())))
 
 def rarities():
     code=(ROOT/'Source/PromptsNight/NightRules.cpp').read_text()
@@ -100,7 +121,7 @@ def build():
     assert int(count)==frames
     for v,label in zip(facts[-5:],PRESETS):v['label']=label
     assert facts[-5]['id']=='standard'
-    data=dict(people=people,guests=guests,readings=facts,arms=weapons(),tiers=rarities(),file=path,test=test,labels=labels,rays=probes,errors=errors)
+    data=dict(people=people,guests=guests,readings=facts,reel='Studio/HitAreas.mp4',file=path,test=test,labels=labels,rays=probes,errors=errors)
     aim='Spread' if path=='Balance' else 'LeadSpread'
     if (REPORTS/(aim+'.json')).exists():
         data['spread']=read(REPORTS/(aim+'.json'))
@@ -109,11 +130,48 @@ def build():
     if trials.is_file():
         audit=read(trials)
         if audit["skins"]==len(facts)-5:data['trials']=audit
+    write(data,'Balance')
+
+def portable():
+    """Build from the public game, five measured fighters and the short mask reel."""
+    facts=[]
+    for row in rows('Balance'):
+        if row['skin'] not in CAST and row['skin'] not in ('standard','large','small','broad_tiny_head','little_big_head'):
+            continue
+        facts.append(dict(id=row['skin'],b=float(row['body_cm2']),h=float(row['head_cm2']),
+                          body=float(row['body_mult']),critical=float(row['crit_mult'])))
+    assert [r['id'] for r in facts]==CAST+['standard','large','small','broad_tiny_head','little_big_head']
+    for v,label in zip(facts[-5:],PRESETS):v['label']=label
+    cuts=read(HERE/'Areas.json')
+    people=[]
+    start=0
+    for i,key in enumerate(CAST):
+        pair=cuts[i*2:i*2+2]
+        assert len(pair)==2 and all(cut['actor']==key for cut in pair)
+        length=sum(row['count'] for row in pair)
+        people.append(dict(**facts[i],key=key,start=start,count=length,split=pair[0]['count'],
+                           name=key.capitalize(),kind=NOTES[key][0]))
+        start+=length
+    reel='Validation/Island/088/Zones.mp4'
+    info=json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries',
+        'stream=nb_frames,r_frame_rate','-of','json',PROOF/reel]))['streams'][0]
+    assert info['r_frame_rate']=='60/1' and int(info['nb_frames'])==start
+    write(dict(people=people,readings=facts,guests={},file='Balance',reel=reel,portable=True),'Damage')
+
+def write(data,name):
+    data.update(arms=weapons(),tiers=rarities(),falloff=falloff())
     menu=(HERE/'comparison.html').read_text()
     shared=menu.split('<style>')[1].split('</style>')[0]
     page=(HERE/'balance.html').read_text().replace('%%STYLE%%',shared)
     page=page.replace('%%DATA%%',json.dumps(data,ensure_ascii=False).replace('</','<\\/'))
-    page=page.replace('%%COUNT%%',str(min(9,len(people))))
-    (PROOF/'Balance.html').write_text(page)
-    print('Verified',len(facts)-5,'characters,',len(data['arms']),'weapons,',len(data['tiers']),'tiers,',probes,'rays')
-if __name__=='__main__':build()
+    page=page.replace('%%COUNT%%',str(min(9,len(data['people'])))).replace('%%REEL%%',data['reel'])
+    (PROOF/(name+'.html')).write_text(page)
+    print('Verified',len(data['people']),'characters,',sum(len(a['models']) for a in data['arms']),
+          'weapons,',len(data['tiers']),'tiers')
+
+if __name__=='__main__':
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--portable',action='store_true',help='Build Proof/Damage.html using only files in the repository')
+    if parser.parse_args().portable:portable()
+    else:build()

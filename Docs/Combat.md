@@ -113,7 +113,21 @@ Riptide keeps its wide hip-fire pattern. Aiming tightens its spread to a minimum
 
 The extended magazines add 4 rounds to Saltpop, 2 to Gavel and 6 to Kestrel. Mako, Needle and Reefcat gain 8, 10 and 6 respectively. Sunstreak, Horizon and Tempest gain 6, 3 and 10. Existing rounds stay in the magazine. The extra space fills from the incoming supply, and any remainder goes into reserve up to its limit. A recovered empty weapon adds no ammunition.
 
-[Try a Legendary rifle on Sumi](../Proof/Balance.html#sumi/rifle/legendary) or [a Common rifle on the same target](../Proof/Balance.html#sumi/rifle/common). Change the gun, tier or either target area to see the result. Damage includes all connecting pellets before rounding. [Try a shot](../Proof/Impact.html) to place the crosshair yourself. **Blue** is body, **yellow** is critical. Use the two sliders to test proportions beyond the current cast. The Motion Lab in the game also shows the masks. Press **H** and point at the model to inspect a hit.
+[Try a Legendary rifle on Sumi](../Proof/Damage.html#sumi/rifle/legendary) or [a Common rifle on the same target](../Proof/Damage.html#sumi/rifle/common). Choose any of the 15 guns. Move the marker along the curve to see how much damage reaches the target before rounding or shields. A link to a measured skin or preset remembers the model, tier and distance. The [full film room](FilmRoom.md) also has a [crosshair test](../Proof/Impact.html). **Blue** is body, **yellow** is critical. Use the two sliders to test proportions beyond the current cast. The Motion Lab in the game also shows the masks. Press **H** and point at the model to inspect a hit.
+
+### Shotgun damage at distance
+
+The [Unreal shell checks](../Source/PromptsNight/NightArsenalChecks.cpp) use a Common gun and assume every pellet connects with the standard body. Spread, cover and a moving target can reduce the total. Click a model to start at 15 m.
+
+| Model | Pellets | Full damage through | 5 m | 15 m | 30 m |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Conch](../Proof/Damage.html#standard/shotgun/common/conch/15) | 12 | 10.5 m | 138 | 123.01 | 12.89 |
+| [Breaker](../Proof/Damage.html#standard/shotgun/common/breaker/15) | 16 | 8.5 m | 168 | 117.49 | 13.44 |
+| [Riptide](../Proof/Damage.html#standard/shotgun/common/riptide/15) | 10 | 8 m | 85 | 53.19 | 6.80 |
+
+Breaker hits hardest across a small room. Conch overtakes it by 15 m. Riptide trades damage per shell for sustained fire. Try [Heavy buckshot](../Proof/Damage.html#standard/shotgun/legendary/riptide/15) to see the effect of its extra range.
+
+The offline calculator reads its weapon tables, upgrade values and distance curves from `NightRules.cpp` and `NightRules.h` when built. After a balance change, run `python3 Tools/Art/balance.py --portable` with FFprobe available. Run `python3 Tools/Art/test-balance.py --portable` with Playwright and Chrome to check the data, links and controls. The development archive also supports both commands without `--portable` for all 40 recorded characters.
 
 ## Reading hits and collecting gear
 
@@ -125,7 +139,7 @@ In a squad, the first lethal hit can [down a player](Play.md#rescue-and-results)
 
 [Browse all 39 models](../Proof/Combat.html#lab/sumi) at half speed. **Loop skin** keeps the same character on screen. Choose **Intact**, **Cracks**, **Split** or **Scatter** to pause at that point. For Sol, Sumi, Dash, Kite and Kiko, **See Meshy** and **See TRELLIS.2** switch models at the same frame. The lab recording is silent. The duel and field shots include sound.
 
-Each gun keeps its loaded magazine. Spare rounds land beside it in a separate pile with a distinct model for pistol, SMG, rifle, shotgun or sniper ammunition. Press **E** on the pile to take compatible rounds without swapping your gun. If the server cannot place a pile, the reserve stays with that gun. A duplicate empty gun can still give a rarity upgrade.
+Each gun keeps its loaded magazine. Spare rounds land beside it in a separate pile with a distinct model for pistol, SMG, rifle, shotgun or sniper ammunition. Walk over the pile or press **E** to take compatible rounds without swapping your gun. If the server cannot place a pile, the reserve stays with that gun. A duplicate empty gun can still give a rarity upgrade.
 
 Each piece of carried fruit lands separately and keeps its variety and effect. Walk over landed Nectar to pick it up while you have room for more. The server checks reach, line of sight and the three-bottle limit. Spent armour and Tidebreaker stay out of the loot pool.
 

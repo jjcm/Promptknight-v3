@@ -39,6 +39,7 @@ __pycache__/
 /Proof/*
 !/Proof/Arsenal.png
 !/Proof/Drifts.html
+!/Proof/Damage.html
 !/Proof/FramePacing.html
 !/Proof/DownAndRevive.mp4
 !/Proof/TeaTerraces.mp4
@@ -125,6 +126,7 @@ __pycache__/
 !/Proof/Validation/Island/088/GrandSunspire.html
 !/Proof/Validation/Island/088/Sunspire.html
 !/Proof/Validation/Island/088/Sunspire.mp4
+!/Proof/Validation/Island/088/Zones.mp4
 !/Proof/Validation/Island/088/Sunspire.json
 !/Proof/Validation/Island/Botwatch.json
 !/Proof/Validation/Island/Paths071.json

@@ -71,7 +71,7 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | --- | --- |
 | WASD | Steer during the drop, then move on foot |
 | Mouse | Look around |
-| Left mouse button | Fire or swing Tidebreaker. Hold for an automatic weapon or repeated swings. |
+| Left mouse button | Honk while driving. Fire or swing Tidebreaker on foot. Hold for an automatic weapon or repeated swings. |
 | Right mouse button | Aim. The sniper has a tighter zoom. |
 | Hold either Shift while scoped on foot | Steady a sniper after a quarter second standing still or crouched. Moving brings the sway back. |
 | Left Shift / Left Option | Sprint or boost while driving / walk |
@@ -93,13 +93,13 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | M | Toggle the map. While spectating, you can also hold Tab to check the map briefly. |
 | F1 / Esc | Open help / go back or open the match menu |
 
-Everyone lands with **Tidebreaker**. Every building has at least one chest at the start of a match. Look for gold light and listen for the [sustained choir](../Proof/Choir.mp4). [See the lock open up close](../Proof/Coffer.mp4) in a preview mixed with the two game cues. Press **E** to open one. Most chests roll Common or Uncommon guns. About one chest in twenty is gold and guarantees an Epic or Legendary gun. Each contains a gun and one of three supplies — ammunition, a tonic or armour. Stand near each item and press **E** to pick it up. In Blossom Wood and Goldwind Downs, [lone jade chests](Combat.md#room-chest-odds) favour pistols and SMGs. Even the Saltpop pistol comes from a chest. Mako fires fast at short range. Sunstreak is an automatic rifle. Conch fires eight pellets. Nightglass hits hard at long range. Each pellet travels independently and drops under gravity. Lead moving targets and aim a little high at long range.
+Everyone lands with **Tidebreaker**. Every building has at least one chest at the start of a match. Look for gold light and listen for the [sustained choir](../Proof/Choir.mp4). [See the lock open up close](../Proof/Coffer.mp4) in a preview mixed with the two game cues. Press **E** to open one. Most chests roll Common or Uncommon guns. About one chest in twenty is gold and guarantees an Epic or Legendary gun. Each contains a gun and one of three supplies — ammunition, a tonic or armour. Press **E** for a weapon or armour. Walk over compatible ammo or Nectar to pick it up while you have room. In Blossom Wood and Goldwind Downs, [lone jade chests](Combat.md#room-chest-odds) favour pistols and SMGs. Even the Saltpop pistol comes from a chest. Mako fires fast at short range. Sunstreak is an automatic rifle. [Conch](../Proof/Damage.html#standard/shotgun/common/conch/15) fires twelve pellets per shell. Nightglass hits hard at long range. Each pellet travels independently and drops under gravity. Lead moving targets and aim a little high at long range.
 
 [Watch six shots in slow motion](../Proof/Combat/Flight076.mp4). Follow the bright streak to see where a round went. Dust kicks up from the ground, walls shed chips and a strike on a vehicle throws blue-white sparks. The brief mark left on a wall or the ground helps you correct your aim.
 
 Armour adds 50 shield. Outside the circle the air turns violet and rain starts falling. Roofs shelter you from the rain, but the storm still damages health directly. It bypasses shields and ignores the character-size adjustment. Check **M** for the next safe area.
 
-After elimination, use **Space** to spectate and the arrows or wheel to change players. A committed trial goes back into the Blender if you quit or leave an unfinished match. Returning from the pre-match room leaves the trial available. Once a skin is won, future defeats never remove that ownership.
+After elimination, use **Space** to spectate. Switch players with **A** and **D**, the arrow keys or the mouse wheel. A committed trial goes back into the Blender if you quit or leave an unfinished match. Returning from the pre-match room leaves the trial available. Once a skin is won, future defeats never remove that ownership.
 
 ## Field supplies
 
@@ -113,7 +113,9 @@ Give a teammate spare rounds with **X**. A drop contains at most one magazine fr
 
 ## Rescue and results
 
-In a party, look at the upper left for your squad’s health, shields and status. When you go down, your skin collapses, puts its weapon away and stays low while you move. You have a separate **100 HP** pool. A standing teammate can approach within **2.25 m** with a clear line of sight and hold **E** for **5 seconds** to restore them at **35 HP**. Stay close until the bar fills. Releasing the key, losing sight of the player or taking enemy damage interrupts the revive. Enemies can finish a downed player. When the last member goes down, the entire team is out.
+In a party, look at the upper left for your squad’s health, shields and status. When you go down, your skin collapses, puts its weapon away and stays low while you move. You have a separate **100 HP** pool that loses one point every two seconds. A standing teammate within **2.25 m** and in clear sight can hold **E** to get you back up with **35 HP**.
+
+One rescuer needs **5 seconds**. Two who start together need **2.5 seconds**. A third teammate can also help. Releasing the key, losing sight of the patient or taking enemy damage stops that rescuer’s contribution. Progress holds as long as one teammate keeps working. Enemies can finish a downed player. When the last member goes down, the entire team is out.
 
 An eliminated teammate drops a recovery token. Only a surviving teammate can collect it. Approach the token after it lands to recover it for your whole squad. Find an ambulance on the map and hold **E** beside it for **10 seconds**. Stay there until the bar fills. A column of light reveals the rescue to other players and can attract nearby bots. Breaking off cancels the attempt. Your teammate glides down from above the ambulance with **100 HP**, a hammer and no shield. The doors can be blocked. That ambulance needs **60 seconds** to recharge.
 
@@ -239,7 +241,7 @@ To make a shortcut, walk up to a wall, aim at a panel and press **V**. A typical
 
 1. Create a [PromptKnight account](https://promptknight.fun/signup) with a unique username, email and a password of at least six characters. You can start immediately. From **Multiplayer**, select **Sign in or create account**. Approve the code that matches your game in the browser. Use a separate account on each machine.
 2. Open the people icon at the top right to see online friends and pending requests. Any party member can invite a friend. Choose **Join Party** on an incoming invitation or **Later** to leave it in Friends until it expires. To add someone new, enter an exact username and press **Add friend**. You can also right-click a teammate’s name on the lobby platform or in the party list to send a request. Scroll or search the friends list to invite players. Online friends appear first. **Sent** means the invitation is pending. To remove a friend, open the **…** menu and confirm. A party has one to four members. Solo players can queue for public games too.
-3. Pick a skin. Your party appears together on the lobby platform. Everyone except the leader selects **Ready up**. The leader selects **Find match**. To change a skin after joining the search, cancel or unready first.
+3. Pick a skin. Drag your own character on the lobby platform to turn it. Your party sees the rotation. Everyone except the leader selects **Ready up**. The leader selects **Find match**. Canceling a search or adding a teammate preserves existing ready checks. To change a skin after joining the search, cancel or unready first.
 4. Wait for the game to fetch the other players’ skins. A player hosts the Unreal simulation and the service relays the packets. Everyone connects out to the service. The host must stay connected. Matchmaking admits up to 100 people and fills remaining seats with bots. Parties stay together.
 5. [Pick a drop](#pick-a-drop) and watch your party’s bearings. Friendly fire is off. After elimination you can spectate surviving teammates. Stay through the result to share the party placement. A winning team keeps its trial skins. Check [your stats](https://promptknight.fun/stats) for recorded results.
 

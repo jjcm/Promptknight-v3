@@ -121,6 +121,47 @@ body{background:radial-gradient(ellipse 87% 40% at 43% 5%,#233768,transparent),v
 #accuracy strong{color:var(--paper)}
 @media(max-width:810px){#accuracy .target{grid-template-columns:96px 76px 1fr 1fr;gap:10px}#accuracy .target b small{display:block;margin-left:0}#accuracy .meter{grid-template-columns:1fr 48px}#accuracy .target.headings{font-size:13px}}
 @media(max-width:540px){#accuracy .target{grid-template-columns:24% 16% 1fr 1fr;gap:6px}#accuracy .meter{display:flex;flex-direction:column-reverse;align-items:end;gap:3px}#accuracy .meter div{width:100%;height:7px}#accuracy .meter span,#accuracy .target b,#accuracy .target,#accuracy p{font-size:13px}#accuracy .target.headings{font-size:12px}#accuracy .target.headings span:nth-child(n+3){text-align:right}#accuracy .metric{font-size:14px}#accuracy .read{margin-left:0}#accuracy .aim-heading{display:none}#accuracy .controls{gap:8px}}
+#models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#models button{border:1px solid #c0d2ff38;color:var(--sub);border-radius:8px;font-size:clamp(12px,4.6cqi,15px);min-height:38px}
+#models button[aria-pressed=true]{border-color:#58e8f3;background:#0d344c;color:#85f8ff}
+#models button:hover{border-color:white}
+#shot{background:#131a36;border:1px solid #c2d0ff1f;border-radius:18px;margin:10px 0 0;padding:16px 22px;color:var(--aqua);font-variant-numeric:tabular-nums}
+#shot .pod{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:5px 14px}
+#shot label{display:inline}
+#shot output{margin-left:8px;font-weight:700}
+#shot strong{color:var(--lime);font-size:16px}
+#shot small{font-size:13px}
+#range-line{height:62px;position:relative;margin:9px 0 0;cursor:crosshair;touch-action:pan-y}
+#range-line svg{width:100%;height:100%;display:block;overflow:visible}
+#range-line path,#range-line line{vector-effect:non-scaling-stroke}
+#distances{display:flex;gap:5px;flex-wrap:wrap}
+#range-line b{background:var(--lime);border-radius:50%;box-shadow:0 0 0 3px #0f1632;position:absolute;width:10px;height:10px;translate:-50% -50%}
+#shot input{margin:3px 0 5px;height:18px;accent-color:var(--lime)}
+#track{padding:0 8px}
+#shot .loss{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px;color:var(--sub);margin-top:9px;font-size:13px}
+#shot .loss button{border-radius:6px;padding:6px 10px;color:var(--paper);background:#ffffff0c}
+#shot .loss button[aria-pressed=true]{color:var(--lime);background:#d5ff381d}
+#shot #velocity{margin-left:auto}
+#shot .mini b{font-weight:700}
+#shot [hidden],.shelves[hidden],#other[hidden]{display:none}
+#field{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#limit{text-align:right}
+#threshold{text-align:center}
+#shot .mini{display:none}
+@media(max-width:815px){
+ #shot{padding:15px;margin-top:15px}
+ #shot .mini{display:flex;align-items:baseline;gap:5px 19px;flex-wrap:wrap;color:var(--sub);font-size:14px;margin-top:10px}
+ #shot #mini-gun{flex-basis:100%}
+ #shot #near-body{color:var(--aqua)}
+ #shot .loss{gap:6px}
+ #shot .loss button{padding:7px 9px}
+}
+@media(max-width:460px){
+ #range-line{height:44px}
+ #shot #velocity{margin-left:0}
+ #shot .loss button{font-size:12px;padding:6px 7px}
+ #shot small{font-size:12px}
+}
 </style>
 </head>
 <body>
@@ -128,13 +169,13 @@ body{background:radial-gradient(ellipse 87% 40% at 43% 5%,#233768,transparent),v
 <header><a class="heading" href="index.html" title="Film room" style="color:var(--paper)"><img alt="" src="../Content/Ink/Brand.png"><b>PromptKnight</b><span>Motion Lab</span></a>
 <div class="links"><a href="#method">See measurements</a><a id="other" class="boxed" href="Comparison.html">Compare rigs ↗</a></div></header>
 <div class="intro"><h1>How much does a hit cost?</h1>
-<p>Choose a skin, gun and rarity to compare body and critical hits. Drag either slider to try a different shape.</p></div>
+<p>Choose a weapon and drag the distance slider to see how hard it hits. Change the target’s proportions to compare body and critical hits.</p></div>
 <div class="shelves" id="shelves" role="group" aria-label="Select a collection"></div>
 <nav class="rail" id="cast" aria-label="Choose a character"></nav>
 <section id="panel">
  <div id="left">
   <div class="player">
-   <div class="screen" id="stage"><video id="clip" aria-label="Hit zones on a moving Unreal character" playsinline muted preload="auto" src="Studio/HitAreas.mp4"></video></div>
+   <div class="screen" id="stage"><video id="clip" aria-label="Hit zones on a moving Unreal character" playsinline muted preload="auto" src="%%REEL%%"></video></div>
    <div id="transport" class="controls">
     <button id="play" class="btn">Play</button>
     <input type="range" id="seek" aria-label="Frame" min="0" max="355" step="1" value="0">
@@ -148,6 +189,28 @@ body{background:radial-gradient(ellipse 87% 40% at 43% 5%,#233768,transparent),v
     <p>Follow each line from a small target to a large one. The circles mark your values. Each curve holds the other zone at its selected area.</p>
    </div>
   </div>
+  <section id="shot" class="line" aria-label="Damage at distance">
+   <div class="pod">
+    <div><label for="metres">Distance</label><output id="distance" for="metres"></output></div>
+    <strong id="retained"></strong>
+   </div>
+   <div id="track">
+    <div id="range-line" aria-hidden="true">
+     <svg viewBox="0 0 600 80" preserveAspectRatio="none">
+      <defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#58e8f3" stop-opacity=".28"/><stop offset="1" stop-color="#58e8f3" stop-opacity=".02"/></linearGradient></defs>
+      <path d="M0 40H600 M0 80H600" fill="none" stroke="#bddefa33" stroke-dasharray="3 5"/>
+      <path id="area" fill="url(#fade)"/>
+      <path id="curve" stroke="#58e8f3" fill="none" stroke-width="2.5"/>
+      <line id="bar" stroke="#e5ffa1" stroke-dasharray="3 2" y1="0" y2="80"/>
+     </svg>
+     <b id="spot"></b>
+    </div>
+   </div>
+   <input type="range" id="metres" min="0" max="250" step="0.1" value="0">
+   <div id="field"><small>0 m</small><small id="threshold"></small><small id="limit"></small></div>
+   <div class="loss"><div id="distances" role="group" aria-label="Set distance"></div><span id="velocity"></span></div>
+   <div class="mini"><span id="mini-gun"></span><b id="near-body"></b><b id="near-head" class="head"></b></div>
+  </section>
   <div class="options"><span class="eyebrow">Try a shape</span><div class="actions" id="presets"></div></div>
  </div>
  <aside class="sizes">
@@ -161,9 +224,10 @@ body{background:radial-gradient(ellipse 87% 40% at 43% 5%,#233768,transparent),v
    <div id="arms">
     <div class="pod"><h3 id="gun"></h3><span id="fire"></span></div>
     <nav id="weapons" aria-label="Weapon"></nav>
+    <div id="models" role="group" aria-label="Gun model"></div>
     <div id="tiers" role="group" aria-label="Weapon rarity"></div>
     <div id="metrics" aria-live="polite">
-      <span>Damage<b id="power"></b></span>
+      <span>Base damage<b id="power"></b></span>
       <span>Reload<b id="reload"></b></span>
       <span>Hip spread<b id="cone"></b></span>
     </div>
@@ -177,19 +241,19 @@ body{background:radial-gradient(ellipse 87% 40% at 43% 5%,#233768,transparent),v
   <h3>Measured hit zones</h3>
   <p>Average exposed area in square metres and damage relative to the weapon’s base value. Choose a row to inspect it.</p>
   <table class="specs"><thead><tr><th scope="col">Target</th><th scope="col">Body m²</th><th scope="col">Head m²</th><th scope="col">Body hit</th><th scope="col">Critical</th></tr></thead><tbody id="rows"></tbody></table>
-  <p>Five hypothetical shapes follow the measurements. The standard target defines the reference values. The Meshy rows are alternate rigs for comparison in the Motion Lab.</p>
+  <p>Five hypothetical shapes follow the measurements. The standard target defines the reference values.<span id="alternates"> The Meshy rows are alternate rigs for comparison in the Motion Lab.</span></p>
  </div>
  <aside class="how">
   <h3>Behind the numbers</h3>
   <p>The server checks the nearest visible triangle. A raised arm can shield a face. Shots can pass between limbs. Weapons do not count toward either zone.</p>
   <p>Every skin is sampled in 24 combat poses from 12 directions. The two average areas stay fixed during the match. Smaller targets take more damage. A critical hit always deals at least 5% more than a body hit.</p>
-  <p>An exact duplicate raises the higher tier by one, up to Legendary. Each upgrade adds a part and 8% of the Common model’s damage. The calculator uses the first model in each class. Hip spread is the half-angle of the shot cone while standing still.</p>
-  <p>Hit values assume full damage range, before rounding or shields. The shotgun total assumes all eight pellets hit the same zone. Storm damage stays the same.</p>
+  <p>An exact duplicate raises the higher tier by one, up to Legendary. Each upgrade adds a part and 8% of the Common model’s damage. Hip spread is the half-angle of the shot cone while standing still.</p>
+  <p>Hit values include distance and target size, before rounding or shields. Shotgun totals assume every pellet hits the same zone. Base damage shows the selected tier at close range.</p>
   <details><summary>Check the results</summary>
    <p id="probes"></p>
    <p><a id="tests">See the depth checks ↗</a></p>
    <div id="range" hidden><p id="shots"></p><p><a href="Validation/Range.csv">Download the shot log ↗</a></p></div>
-   <p><a id="impact" href="Impact.html">Try aiming at this skin ↗</a> &nbsp; <a id="readings">Download measurements ↓</a></p>
+   <p><a id="impact" href="Impact.html">Try aiming at this skin ↗</a> <a id="readings">Download measurements ↓</a></p>
   </details>
  </aside>
 </section>
@@ -214,7 +278,7 @@ const data=%%DATA%%
 const $=id=>document.getElementById(id)
 const player=$('clip'),seek=$('seek'),fps=60
 const readings=data.readings
-let B=5500,H=790,arm=0,tier=0,who=data.people[0],target=who,paused=matchMedia('(prefers-reduced-motion:reduce)').matches
+let B=5500,H=790,arm=0,model=0,tier=0,distance=0,who=data.people[0],target=who,paused=matchMedia('(prefers-reduced-motion:reduce)').matches
 function scale(b,h){
  const curve=(s,x,m,l,u,p)=>{
   const lim=x>s?m-l:u-m
@@ -265,8 +329,46 @@ function graph(){
  }
  $('plot').innerHTML=lines.join('')
 }
+function retain(model,rank,d){
+ const loss=data.falloff, x=Math.max(0,d/rank.reach-1)
+ if(model.count===1)return 1-Math.min(x*loss.rate,loss.cap)
+ const f=Math.min(x/(loss.shellEnd-1),1)
+ return 1-loss.shellLoss*f*f*(3-2*f)
+}
+let plotted=''
+function rangeView(g,w,rank,remaining){
+ const k=arm+'/'+model+'/'+tier
+ if(k!==plotted){
+  plotted=k
+  const path=Array.from({length:301},(_,i)=>(i?'L':'M')+i*2+' '+(80*(1-retain(w,rank,g.limit*i/300))).toFixed(3)).join('')
+  $('curve').setAttribute('d',path)
+  $('area').setAttribute('d',path+'L600 80H0Z')
+  $('limit').textContent=g.limit+' m'
+  $('metres').max=g.limit
+  $('velocity').textContent=w.speed+' m/s at the muzzle'
+  $('threshold').textContent='Full damage to '+Number(rank.reach.toFixed(2))+' m'
+  for(const [i,b] of [...$('models').children].entries())b.textContent=g.models[i].name
+  for(const [i,b] of [...$('weapons').children].entries()){
+    const icon=data.arms[i].models[i===arm?model:0].icon+(tier?'_'+tier:'')
+    const url='../Content/Ink/'+icon+'.png'
+    if(b.firstChild.getAttribute('src')!==url)b.firstChild.src=url
+  }
+ }
+ $('metres').value=distance
+ $('distance').textContent=distance+' m'
+ $('metres').setAttribute('aria-valuetext',distance+' metres')
+ $('retained').textContent=Number((100*remaining).toFixed(1))+'% damage'
+ $('spot').style.left=(100*distance/g.limit)+'%'
+ $('spot').style.top=(100*(1-remaining))+'%'
+ for(const a of ['x1','x2'])$('bar').setAttribute(a,600*distance/g.limit)
+ select($('distances'),stops.indexOf(distance))
+ $('near-body').textContent='Body '+$('bd').textContent
+ $('near-head').textContent='Critical '+$('hd').textContent
+}
 function damage(){
- const [b,c]=scale(B,H),w=data.arms[arm],t=data.tiers[tier],rank=w.ranked[tier],base=w.count*w.base*t.damage
+ const [b,c]=scale(B,H),g=data.arms[arm],w=g.models[model],t=data.tiers[tier],rank=w.ranked[tier]
+ const remaining=retain(w,rank,distance),base=w.count*w.base*t.damage*remaining
+ select($('models'),model)
  select($('weapons'),arm)
  select($('tiers'),tier)
  $('power').textContent=(w.count>1?w.count+' × ':'')+Number((w.base*t.damage).toFixed(3))
@@ -274,15 +376,17 @@ function damage(){
  $('cone').textContent=Number(rank.spread.toFixed(3))+'°'
  $('bd').textContent=(b*base).toFixed(1)
  $('hd').textContent=(c*base).toFixed(1)
- $('bm').textContent=b.toFixed(2)+'× base damage'
- $('hm').textContent=c.toFixed(2)+'× base damage'
+ $('bm').textContent='Size factor '+b.toFixed(2)+'×'
+ $('hm').textContent='Size factor '+c.toFixed(2)+'×'
  $('bo').textContent=(B/1e4).toFixed(3)+' m²'
  $('ho').textContent=(H/1e4).toFixed(3)+' m²'
  $('body').setAttribute('aria-valuetext',$('bo').textContent)
  $('head').setAttribute('aria-valuetext',$('ho').textContent)
  $('gun').textContent=w.name
- $('fire').textContent=w.count===1?'One shot':'All 8 pellets'
- $('arm-info').textContent=Number(rank.reach.toFixed(2))+' m full damage · '+rank.mag+' rounds'+(tier?' · '+rank.part+' · +'+Math.round((t.damage-1)*100)+'% damage':'')
+ $('mini-gun').textContent=w.name+' · '+t.name
+ $('fire').textContent=w.count===1?'One shot':'All '+w.count+' pellets'
+ rangeView(g,w,rank,remaining)
+ $('arm-info').textContent=rank.mag+(rank.mag===1?' round':' rounds')+' per magazine'+(tier?' · '+rank.part+' · +'+Math.round((t.damage-1)*100)+'% damage':'')
  function effect(value,ref){
   const pc=Math.round((value/ref-1)*100)
   return !pc?'match the standard':'deal '+Math.abs(pc)+'% '+(pc>0?'more':'less')+' damage'
@@ -347,7 +451,7 @@ function choose(row=null){
  select($('cast'),data.people.indexOf(live))
  select($('presets'),readings.slice(-5).findIndex(r=>r.id===row?.id))
  Array.from($('rows').children).forEach(tr=>tr.classList.toggle('active',tr.dataset.skin===row?.id))
- $('impact').hidden=!live
+ $('impact').hidden=!live||!!data.portable
  if(live){
    $('impact').href='Impact.html#'+who.id
    $('other').href=who.studio?('Capture.html#'+who.id+'/run'):who.path||('Comparison.html#'+who.key)
@@ -363,10 +467,20 @@ function choose(row=null){
 function permalink(){
  if(!target)return
  const path=[target.id]
- if(arm||tier)path.push(data.arms[arm].kind.toLowerCase(),data.tiers[tier].name.toLowerCase())
+ if(arm||tier||model||distance)path.push(data.arms[arm].kind.toLowerCase(),data.tiers[tier].name.toLowerCase())
+ if(model||distance)path.push(data.arms[arm].models[model].name.toLowerCase())
+ if(distance)path.push(distance)
  history.replaceState(null,'','#'+path.join('/'))
 }
-function changeGun(i){arm=i;damage();permalink()}
+function changeGun(i){
+ if(arm!==i)model=0
+ arm=i
+ changeDistance(distance)
+}
+function changeDistance(n){
+ distance=Math.round(10*Math.max(0,Math.min(data.arms[arm].limit,Number.isFinite(n)?n:0)))/10
+ damage();permalink()
+}
 function changeTier(i){tier=i;damage();permalink()}
 function update(){
  if(target===who && player.readyState>=2 && !player.paused && !player.seeking){
@@ -387,6 +501,22 @@ for(const c of data.people){
  b.className='tab'
 }
 data.arms.forEach((w,i)=>button($('weapons'),'<img alt="" src="../Content/Ink/gear'+i+'.png">'+w.kind,()=>changeGun(i)))
+const stops=[0,5,15,30,100]
+for(let i=0;i<3;i++)button($('models'),'',()=>{model=i;damage();permalink()})
+for(const d of stops)button($('distances'),d+' m',()=>changeDistance(d))
+$('metres').oninput=()=>changeDistance(+$('metres').value)
+const line=$('range-line')
+function setOnPlot(e){
+ const r=line.getBoundingClientRect()
+ changeDistance((e.clientX-r.left)/r.width*data.arms[arm].limit)
+}
+line.onpointerdown=e=>{
+ if(e.button===0){
+   line.setPointerCapture(e.pointerId)
+   setOnPlot(e)
+ }
+}
+line.onpointermove=e=>{if(line.hasPointerCapture(e.pointerId))setOnPlot(e)}
 data.tiers.forEach((t,i)=>{
  const b=button($('tiers'),t.name,()=>changeTier(i))
  b.style.setProperty('--grade',t.color)
@@ -405,13 +535,18 @@ for(const row of readings){
  }else row.title=title+' · '+provider
  for(let s of [(row.b/1e4).toFixed(3),(row.h/1e4).toFixed(3),row.body.toFixed(2)+'×',row.critical.toFixed(2)+'×'])tr.insertCell().textContent=s
 }
-$('probes').textContent='A separate depth renderer checked '+data.rays.toLocaleString('en-US')+' rays for visibility, distance'+(data.labels?' and zone':'')+'. The comparison found '+data.errors+' discrepancies.'
+if(!data.portable)$('probes').textContent='A separate depth renderer checked '+data.rays.toLocaleString('en-US')+' rays for visibility, distance'+(data.labels?' and zone':'')+'. The comparison found '+data.errors+' discrepancies.'
 if(data.trials){
  const v=data.trials
  $('range').hidden=false
  $('shots').textContent='A separate test fired '+v.spent+' shots in Unreal. Cover stopped '+v.interrupted+'. On '+v.mixed_pellet_shots+' shotgun blasts, pellets struck both zones. Health and shield loss matched predictions on every shot.'
 }
-$('tests').href='Validation/'+data.test+'.png'
+if(data.portable){
+ $('tests').hidden=$('alternates').hidden=$('other').hidden=$('shelves').hidden=true
+ $('probes').textContent='The five moving targets use the same measured areas as the game. The five example shapes let you vary body and head area independently.'
+ document.querySelector('.heading').href='../README.md'
+ document.querySelector('.heading').title='PromptKnight project'
+}else $('tests').href='Validation/'+data.test+'.png'
 $('readings').href='Validation/'+data.file+'.csv'
 $('readings').download=data.file+'.csv'
 $('reset').onclick=()=>choose(who)
@@ -428,9 +563,11 @@ $('speed').onclick=()=>{
 $('full').onclick=()=>{if(player.requestFullscreen)player.requestFullscreen();else player.webkitEnterFullscreen?.()}
 seek.oninput=()=>step(0)
 function route(){
- const [id,weapon,rank]=location.hash.slice(1).split('/')
+ const [id,weapon,rank,gun,range]=location.hash.slice(1).split('/')
  arm=Math.max(0,data.arms.findIndex(v=>v.kind.toLowerCase()===weapon))
  tier=Math.max(0,data.tiers.findIndex(v=>v.name.toLowerCase()===rank))
+ model=Math.max(0,data.arms[arm].models.findIndex(v=>v.name.toLowerCase()===gun))
+ distance=Math.max(0,Math.min(data.arms[arm].limit,Math.round(Number(range)*10)/10||0))
  choose(readings.find(v=>v.id===id)||who)
 }
 window.onhashchange=()=>{if(location.hash!=='#method')route()}

@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PromptKnight · Hit zones</title>
+<style>
+
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Medium.ttf);font-weight:400}
+@font-face{font-family:Reef;src:url(../Content/Type/Reef-Bold.ttf);font-weight:700}
+@font-face{font-family:Display;src:url(../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800}
+:root{color-scheme:dark;--night:#0b0f23;--mid:#171e3e;--paper:#fffff4;--sub:#b0bbdb;--wash:#202746;--lime:#d5ff38;--ice:#70eaff;--cloud:#c0adff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse 84% 50% at 37% 5%,#253970,transparent),var(--night);color:var(--paper);font:400 16px/1.45 Reef,system-ui,sans-serif}
+a,button,input{color:inherit;touch-action:manipulation;accent-color:var(--ice)}
+a,button{transition:background .16s,color .16s,transform .16s}
+button{font:inherit;font-weight:700;cursor:pointer;border:none;padding:0;background:none;transition:transform .16s}
+button:not(:disabled):hover{transform:translateY(-2px)}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+a{text-decoration:none;color:var(--ice)}
+a:hover{text-decoration:underline}
+header,footer,.rail,.title,.inline,.intro,.station,.controls,.times,.tag,.pod,.heading,.ease,.links{display:flex;align-items:center}
+header{height:83px;justify-content:space-between;margin-bottom:14px}
+main{width:min(94%,1512px);margin:0 auto}
+.heading{gap:14px}
+.heading img{width:46px}
+.heading b,.eyebrow,.section-title,.tab b,.badge,.big,.tag strong,h1,h2,h3,.specs th,.caps{font:800 1em/1 Display,Impact,sans-serif;letter-spacing:.012em;text-transform:uppercase}
+.heading b{font-size:26px}
+.heading span{color:#c9d6ff;margin:1px 0 0 2px;font-size:16px;padding-left:18px;border-left:1px solid #fff4}
+.links{gap:24px;font-size:15px}
+.links a{font-weight:700;color:var(--paper)}
+.links a.boxed{background:var(--lime);color:var(--night);border-radius:10px;padding:12px 18px;text-decoration:none}
+.links a.boxed:hover{background:#fff}
+.intro{justify-content:space-between;gap:24px;margin:14px 0 18px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(42px,4.8vw,74px);letter-spacing:-.02em}
+.intro p{max-width:490px;color:#ccd8f6;font-size:16px}
+.rail{gap:9px;list-style:none;padding:0;margin:0 0 17px}
+.tab{display:flex;flex:1;align-items:center;gap:13px;padding:0 12px;height:75px;background:#111835d4;border:1px solid #b2c7ff2b;border-radius:16px;overflow:hidden;text-align:left}
+.tab img{width:75px;align-self:flex-end;margin-bottom:-6px;object-fit:contain;filter:drop-shadow(0 1px 8px #0004)}
+.tab b{font-size:25px}
+.tab small{display:block;font-size:14px;font-weight:400;color:var(--sub);margin-top:1px}
+.tab[aria-pressed=true]{background:var(--paper);color:var(--night);border-color:transparent}
+.tab[aria-pressed=true] small{color:#33405b}
+.tab[aria-pressed=false]:hover,.btn:hover{background:#344476}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(302px,26%);gap:17px}
+.player,.notes,.numbers,.how{background:#131a36;border-radius:21px;overflow:hidden;border:1px solid #c2d0ff1f}
+.player{align-self:start;background:#121830}
+.screen{position:relative;aspect-ratio:16/9;background:#0b1023}
+video{display:block;width:100%;height:100%;cursor:pointer}
+video:focus-visible{outline:3px solid var(--lime);outline-offset:-4px}
+.controls{padding:14px 18px;gap:12px}
+.btn{border-radius:11px;font-weight:700;background:#232f56;height:40px;min-width:41px;font-size:16px;padding:0 13px;line-height:1}
+#play{color:var(--night);background:var(--lime);font-size:22px;min-width:52px;height:44px;display:grid;place-items:center}
+#play svg,.btn svg{width:23px;height:23px;vertical-align:middle;fill:currentColor}
+#seek{width:100%;min-width:65px;cursor:pointer}
+.time{font-size:15px;font-variant-numeric:tabular-nums;color:var(--sub);white-space:nowrap}
+#speed{min-width:67px}
+#full{padding:0 8px}
+.actions,.weapon{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.groups:not([hidden]){display:flex;align-items:center;gap:4px 17px;margin:0 19px 13px;border-bottom:1px solid #ffffff26;flex-wrap:wrap}
+.groups button{font:800 19px/1.15 Display,sans-serif;text-transform:uppercase;letter-spacing:.01em;color:#b2bfe1;border-bottom:3px solid transparent;padding:4px 1px 8px}
+.groups button[aria-pressed=true]{color:var(--lime);border-color:currentColor}
+.groups button:hover{color:#fff}
+.actions{padding:0 19px 17px}
+@media(max-width:570px){.groups:not([hidden]){gap:3px 12px;margin-left:11px;margin-right:11px}.groups button{font-size:17px;padding-bottom:5px}}
+.actions button,.weapon button{font-size:14px;border-radius:8px;padding:6px 12px;background:#222e53;color:#c7d4ff}
+.actions button:hover,.weapon button:hover{background:#41527e}
+.actions button[aria-pressed=true],.weapon button[aria-pressed=true]{color:#0c1938;background:var(--ice)}
+.notes{padding:22px 24px;display:flex;flex-direction:column;gap:18px}
+.notes h2{font-size:40px}
+.notes p,.how p{color:#c7d2ef;line-height:1.53}
+.eyebrow{color:var(--sub);font-size:18px}
+.pod{gap:12px;justify-content:space-between}
+#concept{display:flex;align-items:center;justify-content:center;position:relative;background:linear-gradient(142deg,#304177,#25325b);height:clamp(152px,13vw,207px);border-radius:13px}
+#concept img{max-height:91%;max-width:94%;object-fit:contain;filter:drop-shadow(3px 10px 13px #0c16395c)}
+#concept span{position:absolute;bottom:9px;left:11px;font-size:12px;font-weight:700;color:#fff9df;background:#121833be;padding:4px 9px;border-radius:6px}
+.tag{gap:9px;margin-bottom:9px}
+.tag strong{font-size:24px}
+.tag .local,.tag .meshy{background:var(--ice);color:var(--night);font-size:20px;border-radius:5px;transform:skew(-5deg);padding:5px 9px}
+.tag .meshy{background:var(--cloud)}
+.notes .download{display:grid;gap:8px;border-top:1px solid #fff2;padding-top:15px;margin-top:auto}
+.download a{display:flex;justify-content:space-between;font-weight:700;font-size:15px}
+.download a:nth-child(2){color:var(--cloud)}
+.download small{font-weight:400;font-size:14px}
+.numbers{padding:23px 28px}
+section.grid+section{margin-top:17px}
+section.bottom{align-items:start;margin-top:17px}
+h3{font-size:32px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:15px;line-height:1.3}
+td,th{padding:11px 9px;border-bottom:1px solid #c0d3ff1f}
+td:first-child,th:first-child{padding-left:0}
+td:last-child,th:last-child{padding-right:0}
+td:not(:first-child),th:not(:first-child){text-align:right;width:24%;font-variant-numeric:tabular-nums}
+th{color:var(--sub)}
+.specs th{font-size:19px}
+.specs th:nth-child(2){color:var(--ice)}
+.specs th:nth-child(3){color:var(--cloud)}
+tr:last-child td{border-bottom:none}
+.how{padding:24px}
+.how h3{margin-bottom:14px}
+.how p{font-size:15px;margin-bottom:12px}
+.how p:last-child{margin-bottom:0}
+.how a{font-size:15px}
+.notes .caption,.caption{color:var(--sub);font-size:14px}
+summary{cursor:pointer;color:var(--ice);font-weight:700;margin:14px 0 5px}
+details p{margin-top:10px}
+footer{gap:10px;color:var(--sub);padding:22px 0 35px;font-size:14px;justify-content:space-between}
+footer a{color:var(--sub)}
+kbd{padding:2px 6px;border:1px solid #fff3;border-radius:5px;font-size:13px;font-family:Reef,sans-serif}
+@media(max-width:1100px){.tab{padding:0 9px;gap:6px}.tab img{width:59px}.tab small{font-size:12px}.tab b{font-size:21px}.intro p{font-size:15px;max-width:385px}.grid{grid-template-columns:minmax(0,1fr) 286px}.controls{gap:7px;padding:12px}.btn{min-width:34px;padding:0 9px}.notes{padding:17px}.notes p{font-size:15px}.notes{gap:11px}.notes h2{font-size:33px}.time{font-size:13px}#speed{min-width:50px}.numbers{padding:20px}.tag strong{font-size:22px}}
+@media(max-width:900px){.intro{align-items:start;flex-direction:column;gap:8px}.intro p{max-width:660px}.grid{grid-template-columns:1fr}.tab{display:grid;gap:0;justify-items:center;text-align:center;height:96px;align-content:end;padding-bottom:10px}.tab img{margin:0 0 6px}.tab small,.heading span,.links a:first-child{display:none}.notes{display:grid;grid-template-columns:minmax(160px,.7fr) 1fr;grid-template-rows:auto 1fr auto;gap:9px 19px}.notes #concept{height:100%;min-height:170px;grid-area:1/1/4/2}.notes #concept img{position:absolute}.notes .download{padding-top:9px}.how{padding:21px}footer{flex-wrap:wrap}}
+@media(max-width:570px){header{height:64px;margin-bottom:5px}.heading b{font-size:21px}.heading img{width:33px}.heading{gap:8px}.links a.boxed{padding:10px 12px;font-size:13px}.tab{height:79px;padding:0 0 7px;border-radius:11px}.tab img{width:49px}.tab b{font-size:17px}.rail{gap:5px;margin-bottom:10px}.notes{grid-template-columns:1fr;gap:12px}.notes #concept{grid-area:auto;height:178px}.controls{padding:8px 9px;gap:5px}.controls .prev,.controls .next{display:none}#speed{font-size:13px}#play{min-width:36px;padding:0 5px;height:38px}.btn{height:36px}.time{font-size:12px}.actions{padding:3px 10px 11px;gap:4px}.actions button{font-size:13px;padding:5px 8px}.specs td,.how p,.caption{font-size:13px}.specs th{font-size:17px}.numbers{padding:18px 15px}.intro p{font-size:14px}.intro h1{font-size:40px}td,th{padding:9px 4px}footer{font-size:12px}}
+
+:root{--aqua:#58e8f3;--chart:#aebff0}
+body{background:radial-gradient(ellipse 87% 40% at 43% 5%,#233768,transparent),var(--night)}
+.intro p{max-width:482px}#cast{scroll-margin-top:15px}
+.shelves{display:flex;align-items:center;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+.shelves button{background:transparent;color:var(--sub);border:1px solid #c0d2ff38;border-radius:99px;font-weight:600;padding:7px 14px;font-size:14px}
+.shelves button[aria-pressed=true]{background:#b7edf5;color:#142038;border-color:#b7edf5}
+.shelves button[aria-pressed=false]:hover{border-color:var(--paper);color:white}
+#cast button[hidden]{display:none}
+@media (max-width:550px){.shelves{gap:4px}.shelves button{padding:6px 8px;font-size:12px}#cast:not(.many) button small{display:none}}
+#cast.many{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr))}
+#cast.many .tab{padding:0 9px;gap:8px}
+#cast.many img{width:62px}
+#cast.many b{font-size:21px;line-height:1}
+#cast.many small{font-size:12px}
+@media (max-width:1400px){#cast.many{grid-template-columns:repeat(4,minmax(0,1fr))}#cast.many .tab{height:59px}}
+@media (max-width:900px){#cast.many img{width:50px}#cast.many .tab{height:72px;gap:2px;padding:0 0 6px;line-height:1}#cast.many .tab b{font-size:17px}}
+@media (max-width:520px){#cast.many .tab b{font-size:clamp(13px,3.5vw,17px)}}
+#panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(356px,34%);gap:16px;align-items:start}
+#left{min-width:0}
+#panel .player{display:block}
+.screen[hidden],.controls[hidden],#chart[hidden]{display:none}
+#chart{background:#0e1430;border-radius:18px;padding:24px}
+#chart h3{font-size:38px;margin-top:5px}
+#chart svg{width:100%;display:block;margin:5px 0}
+#chart p{color:var(--sub);font-size:15px}
+.sizes{background:#161e3f;display:flex;flex-direction:column;gap:21px;border:1px solid #cdd9ff21;border-radius:21px;padding:22px 23px;font-variant-numeric:tabular-nums}
+.sizes .pod b{font-size:20px}
+.sizes h2{font-size:38px;letter-spacing:0}
+#reset{color:var(--sub);font-size:14px}
+#reset:hover{color:white}
+#status{font-size:13px;color:var(--sub);margin-bottom:3px}
+#status:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--aqua)}
+#status.what:before{background:#fbb358}
+.values{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.value{background:#0c1734;padding:14px 17px 18px;border-radius:14px}
+.body,.head{color:var(--aqua)}
+.head{color:var(--lime)}
+.value strong{font-size:clamp(41px,3.65vw,64px);display:block;text-transform:none;letter-spacing:-.01em;white-space:nowrap}
+.value b,.line label{font-weight:700;display:block}
+.value span{font-weight:400;opacity:.94;font-size:14px}
+.line input{display:block;width:100%;margin:10px 0 4px;cursor:pointer;accent-color:currentColor}
+.line .pod{gap:0}
+.line output{color:var(--paper);font-size:16px}
+.line small{font-size:12px;color:var(--sub)}
+#weapons{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0 9px}
+#weapons button{background:#222e55;border-radius:11px;padding:6px 4px 8px;font-size:13px;color:#ccd5f5;line-height:1}
+#weapons button[aria-pressed=true]{background:var(--paper);color:#172042}
+#weapons img{width:100%;max-width:80px;height:39px;object-fit:contain;display:block;filter:drop-shadow(0 3px 2px #060c2244);margin:0 auto 3px}
+#weapons button:hover{outline:1px solid #acbffa80}
+#arms h3{font-size:26px}
+#fire{color:var(--sub);font-size:14px}
+#summary{font-size:15px;color:#d1dcff;min-height:2.9em}
+#tiers{display:grid;grid-template-columns:1.06fr 1.36fr .78fr .75fr 1.36fr;gap:4px;margin:7px 0 12px}
+#tiers button{font:800 clamp(13px,1.1vw,17px)/1 Display,sans-serif;text-transform:uppercase;background:#222e55;color:var(--grade);border-radius:7px;border-bottom:3px solid var(--grade);padding:10px 0 7px}
+#tiers button[aria-pressed=true]{background:var(--grade);color:#101936}
+#arm-info{font-size:13px;color:var(--sub);margin:6px 0 0}
+#metrics{display:flex;align-items:center;justify-content:space-between;color:var(--sub);font-size:12px;line-height:1.35}
+#metrics b{display:block;font-size:17px;color:var(--paper);font-weight:700}
+#metrics span:last-child{text-align:right}
+#metrics span:nth-child(2){text-align:center}
+#arms{container-type:inline-size}
+@container(max-width:309px){#tiers{gap:3px}#tiers button{font-size:12px}#metrics b{font-size:15px}#metrics{font-size:11px}}
+@container(max-width:255px){#tiers button{font-size:10px}}
+#presets{padding:0;gap:7px}
+.options{padding:17px 4px 5px;display:flex;align-items:baseline;gap:8px 13px;flex-wrap:wrap}
+.options .eyebrow{font-size:19px;color:var(--paper);white-space:nowrap}
+.options button{padding:7px 10px;font-size:14px}
+#speed{min-width:60px}
+#panel+.grid{margin-top:18px;grid-template-columns:minmax(0,1fr) minmax(285px,29%)}
+.specs th:not(:first-child),.specs td:not(:first-child){width:18%}
+.specs th:nth-child(2),.specs th:nth-child(4){color:var(--aqua)}
+.specs th:nth-child(3),.specs th:nth-child(5){color:var(--lime)}
+.specs td:nth-child(4){font-weight:700;color:var(--aqua)}
+.specs td:nth-child(5){font-weight:700;color:var(--lime)}
+.specs tr.active td{background:#324074}
+.specs td:first-child,.specs th:first-child{padding-left:9px}
+.specs td:last-child,.specs th:last-child{padding-right:9px}
+.specs td button{color:#eeeefa;text-align:left}
+.specs td button:hover{color:var(--lime)}
+.specs td small{color:var(--sub);margin-left:9px}
+#rows tr:first-child td{border-top:1px solid #c0d3ff1f}
+#rows tr.preset td{background:#0b122b88}
+#rows tr.preset.active td{background:#333765}
+#rows tr.preset:first-of-type td{border-top:2px solid var(--chart)}
+#meters{max-width:100%}
+.grid .numbers p{font-size:14px;color:var(--sub);margin:8px 0}
+#full{font-size:17px;min-width:40px}
+@media(min-width:1600px){.sizes{gap:25px}}
+@media(max-width:1210px){.sizes{padding:19px;gap:14px}.value{padding:12px 14px}.value strong{font-size:45px}#weapons button{font-size:11px}.sizes h2{font-size:32px}}
+@media(max-width:1010px){#panel{grid-template-columns:minmax(0,1fr) 315px}.sizes{padding:15px;gap:10px}.value{padding:9px 12px}.value strong{font-size:36px}.value span{font-size:11px}#weapons{gap:4px}#weapons button{padding:4px 1px 7px}#summary{font-size:14px}#panel+.grid{grid-template-columns:1fr}.intro{gap:12px}.intro p{max-width:399px}.specs td small{display:block;margin:2px 0 0}#chart{padding:17px}#chart svg{min-height:177px}}
+@media(max-width:815px){#panel{grid-template-columns:1fr;gap:12px}.intro p{max-width:583px}#panel .sizes{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:13px 21px;padding:21px}.sizes .pod:first-child,.values,#arms,#summary{grid-column:1/-1}#summary{min-height:0}#weapons button{font-size:14px}.value strong{font-size:48px}.value{padding:11px 17px}#reset{display:inline-block}.specs td small{margin:0}.options{padding-top:13px}#chart svg{min-height:0}.specs td{font-size:14px}.specs th{font-size:17px}}
+@media(max-width:550px){#panel .sizes{display:flex;align-items:stretch;gap:14px;padding:16px}#panel .controls{gap:5px}#play{font-size:14px;min-width:53px}#speed{min-width:47px}.value{padding:12px}.value strong{font-size:42px}.value span{font-size:12px}#weapons button{font-size:12px}#chart h3{font-size:27px}#chart{padding:14px}#chart p{font-size:13px}#presets{gap:5px}.options button{font-size:12px;padding:7px 9px}.options .eyebrow{font-size:17px}.specs td{font-size:13px;padding:9px 3px}.specs th{font-size:15px}.specs td:first-child,.specs th:first-child{padding-left:4px}.specs td:last-child,.specs th:last-child{padding-right:4px}.specs td small{font-size:11px}.specs button{font-size:12px}#panel+.grid{margin-top:12px}.intro{gap:7px}}
+#accuracy{margin-top:17px}
+#accuracy p{color:#c5d0eb;font-size:15px;max-width:930px;margin:10px 0}
+#accuracy .pod{flex-wrap:wrap}
+#accuracy .actions{padding:0;gap:7px}
+#accuracy .controls{padding:9px 0;gap:14px 24px;flex-wrap:wrap}
+#accuracy .aim-heading{font-weight:700;color:#e4eeff;font-size:15px;margin-right:6px;padding-left:0}
+#accuracy .sub{color:var(--sub);font-size:14px;max-width:none}
+#accuracy .read{color:var(--sub);font-size:14px;margin-left:auto}
+#accuracy .target{display:grid;grid-template-columns:minmax(130px,17%) 105px 1fr 1fr;gap:22px;align-items:center;border-bottom:1px solid #c0d3ff1f;padding:10px 0;font-variant-numeric:tabular-nums}
+#accuracy .target.headings{font-weight:700;font-size:14px;color:var(--sub)}
+#accuracy .target:last-child{border:none}
+#accuracy .target b{font-size:15px}
+#accuracy .target b small{font-weight:400;color:var(--sub);margin-left:8px}
+#accuracy .meter{display:grid;grid-template-columns:1fr 62px;gap:8px;align-items:center}
+#accuracy .meter span{font-size:15px;text-align:right}
+#accuracy .meter div{height:11px;border-radius:4px;background:#253258;overflow:hidden}
+#accuracy .meter i{height:100%;display:block;background:var(--cloud)}
+#accuracy .meter.after i{background:var(--ice)}
+#accuracy .meter.after{color:var(--ice)}
+#accuracy .metric{border-radius:12px;background:#0e1430;padding:14px 18px;font-size:15px;color:#cad5f0;margin:12px 0}
+#accuracy strong{color:var(--paper)}
+@media(max-width:810px){#accuracy .target{grid-template-columns:96px 76px 1fr 1fr;gap:10px}#accuracy .target b small{display:block;margin-left:0}#accuracy .meter{grid-template-columns:1fr 48px}#accuracy .target.headings{font-size:13px}}
+@media(max-width:540px){#accuracy .target{grid-template-columns:24% 16% 1fr 1fr;gap:6px}#accuracy .meter{display:flex;flex-direction:column-reverse;align-items:end;gap:3px}#accuracy .meter div{width:100%;height:7px}#accuracy .meter span,#accuracy .target b,#accuracy .target,#accuracy p{font-size:13px}#accuracy .target.headings{font-size:12px}#accuracy .target.headings span:nth-child(n+3){text-align:right}#accuracy .metric{font-size:14px}#accuracy .read{margin-left:0}#accuracy .aim-heading{display:none}#accuracy .controls{gap:8px}}
+#models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#models button{border:1px solid #c0d2ff38;color:var(--sub);border-radius:8px;font-size:clamp(12px,4.6cqi,15px);min-height:38px}
+#models button[aria-pressed=true]{border-color:#58e8f3;background:#0d344c;color:#85f8ff}
+#models button:hover{border-color:white}
+#shot{background:#131a36;border:1px solid #c2d0ff1f;border-radius:18px;margin:10px 0 0;padding:16px 22px;color:var(--aqua);font-variant-numeric:tabular-nums}
+#shot .pod{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:5px 14px}
+#shot label{display:inline}
+#shot output{margin-left:8px;font-weight:700}
+#shot strong{color:var(--lime);font-size:16px}
+#shot small{font-size:13px}
+#range-line{height:62px;position:relative;margin:9px 0 0;cursor:crosshair;touch-action:pan-y}
+#range-line svg{width:100%;height:100%;display:block;overflow:visible}
+#range-line path,#range-line line{vector-effect:non-scaling-stroke}
+#distances{display:flex;gap:5px;flex-wrap:wrap}
+#range-line b{background:var(--lime);border-radius:50%;box-shadow:0 0 0 3px #0f1632;position:absolute;width:10px;height:10px;translate:-50% -50%}
+#shot input{margin:3px 0 5px;height:18px;accent-color:var(--lime)}
+#track{padding:0 8px}
+#shot .loss{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px;color:var(--sub);margin-top:9px;font-size:13px}
+#shot .loss button{border-radius:6px;padding:6px 10px;color:var(--paper);background:#ffffff0c}
+#shot .loss button[aria-pressed=true]{color:var(--lime);background:#d5ff381d}
+#shot #velocity{margin-left:auto}
+#shot .mini b{font-weight:700}
+#shot [hidden],.shelves[hidden],#other[hidden]{display:none}
+#field{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#limit{text-align:right}
+#threshold{text-align:center}
+#shot .mini{display:none}
+@media(max-width:815px){
+ #shot{padding:15px;margin-top:15px}
+ #shot .mini{display:flex;align-items:baseline;gap:5px 19px;flex-wrap:wrap;color:var(--sub);font-size:14px;margin-top:10px}
+ #shot #mini-gun{flex-basis:100%}
+ #shot #near-body{color:var(--aqua)}
+ #shot .loss{gap:6px}
+ #shot .loss button{padding:7px 9px}
+}
+@media(max-width:460px){
+ #range-line{height:44px}
+ #shot #velocity{margin-left:0}
+ #shot .loss button{font-size:12px;padding:6px 7px}
+ #shot small{font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><a class="heading" href="index.html" title="Film room" style="color:var(--paper)"><img alt="" src="../Content/Ink/Brand.png"><b>PromptKnight</b><span>Motion Lab</span></a>
+<div class="links"><a href="#method">See measurements</a><a id="other" class="boxed" href="Comparison.html">Compare rigs ↗</a></div></header>
+<div class="intro"><h1>How much does a hit cost?</h1>
+<p>Choose a weapon and drag the distance slider to see how hard it hits. Change the target’s proportions to compare body and critical hits.</p></div>
+<div class="shelves" id="shelves" role="group" aria-label="Select a collection"></div>
+<nav class="rail" id="cast" aria-label="Choose a character"></nav>
+<section id="panel">
+ <div id="left">
+  <div class="player">
+   <div class="screen" id="stage"><video id="clip" aria-label="Hit zones on a moving Unreal character" playsinline muted preload="auto" src="Validation/Island/088/Zones.mp4"></video></div>
+   <div id="transport" class="controls">
+    <button id="play" class="btn">Play</button>
+    <input type="range" id="seek" aria-label="Frame" min="0" max="355" step="1" value="0">
+    <span class="time" id="clock"></span>
+    <button id="speed" class="btn" title="Change playback speed">1×</button>
+    <button id="full" class="btn" title="Full screen" aria-label="Full screen">⛶</button>
+   </div>
+   <div id="chart" hidden>
+    <div class="eyebrow">Size experiment</div><h3 id="plot-title"></h3>
+    <svg id="plot" viewBox="0 0 760 390" role="img" aria-label="Body and critical damage as a function of zone size"></svg>
+    <p>Follow each line from a small target to a large one. The circles mark your values. Each curve holds the other zone at its selected area.</p>
+   </div>
+  </div>
+  <section id="shot" class="line" aria-label="Damage at distance">
+   <div class="pod">
+    <div><label for="metres">Distance</label><output id="distance" for="metres"></output></div>
+    <strong id="retained"></strong>
+   </div>
+   <div id="track">
+    <div id="range-line" aria-hidden="true">
+     <svg viewBox="0 0 600 80" preserveAspectRatio="none">
+      <defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#58e8f3" stop-opacity=".28"/><stop offset="1" stop-color="#58e8f3" stop-opacity=".02"/></linearGradient></defs>
+      <path d="M0 40H600 M0 80H600" fill="none" stroke="#bddefa33" stroke-dasharray="3 5"/>
+      <path id="area" fill="url(#fade)"/>
+      <path id="curve" stroke="#58e8f3" fill="none" stroke-width="2.5"/>
+      <line id="bar" stroke="#e5ffa1" stroke-dasharray="3 2" y1="0" y2="80"/>
+     </svg>
+     <b id="spot"></b>
+    </div>
+   </div>
+   <input type="range" id="metres" min="0" max="250" step="0.1" value="0">
+   <div id="field"><small>0 m</small><small id="threshold"></small><small id="limit"></small></div>
+   <div class="loss"><div id="distances" role="group" aria-label="Set distance"></div><span id="velocity"></span></div>
+   <div class="mini"><span id="mini-gun"></span><b id="near-body"></b><b id="near-head" class="head"></b></div>
+  </section>
+  <div class="options"><span class="eyebrow">Try a shape</span><div class="actions" id="presets"></div></div>
+ </div>
+ <aside class="sizes">
+   <div class="pod"><div><div id="status"></div><h2 id="who"></h2></div><button id="reset" title="Restore measured areas">Reset</button></div>
+   <div class="values" aria-live="polite">
+    <div class="value body"><b>Body hit</b><strong class="big" id="bd"></strong><span id="bm"></span></div>
+    <div class="value head"><b>Critical hit</b><strong class="big" id="hd"></strong><span id="hm"></span></div>
+   </div>
+   <div class="line body"><div class="pod"><label for="body">Body area</label><output id="bo" for="body"></output></div><input id="body" type="range" min="300" max="22000" step="1"><div class="pod"><small>0.03 m²</small><small>2.20 m²</small></div></div>
+   <div class="line head"><div class="pod"><label for="head">Head area</label><output id="ho" for="head"></output></div><input id="head" type="range" min="60" max="8000" step="1"><div class="pod"><small>0.006 m²</small><small>0.80 m²</small></div></div>
+   <div id="arms">
+    <div class="pod"><h3 id="gun"></h3><span id="fire"></span></div>
+    <nav id="weapons" aria-label="Weapon"></nav>
+    <div id="models" role="group" aria-label="Gun model"></div>
+    <div id="tiers" role="group" aria-label="Weapon rarity"></div>
+    <div id="metrics" aria-live="polite">
+      <span>Base damage<b id="power"></b></span>
+      <span>Reload<b id="reload"></b></span>
+      <span>Hip spread<b id="cone"></b></span>
+    </div>
+    <div id="arm-info"></div>
+   </div>
+   <p id="summary" aria-live="polite"></p>
+ </aside>
+</section>
+<section class="grid bottom" id="method">
+ <div class="numbers">
+  <h3>Measured hit zones</h3>
+  <p>Average exposed area in square metres and damage relative to the weapon’s base value. Choose a row to inspect it.</p>
+  <table class="specs"><thead><tr><th scope="col">Target</th><th scope="col">Body m²</th><th scope="col">Head m²</th><th scope="col">Body hit</th><th scope="col">Critical</th></tr></thead><tbody id="rows"></tbody></table>
+  <p>Five hypothetical shapes follow the measurements. The standard target defines the reference values.<span id="alternates"> The Meshy rows are alternate rigs for comparison in the Motion Lab.</span></p>
+ </div>
+ <aside class="how">
+  <h3>Behind the numbers</h3>
+  <p>The server checks the nearest visible triangle. A raised arm can shield a face. Shots can pass between limbs. Weapons do not count toward either zone.</p>
+  <p>Every skin is sampled in 24 combat poses from 12 directions. The two average areas stay fixed during the match. Smaller targets take more damage. A critical hit always deals at least 5% more than a body hit.</p>
+  <p>An exact duplicate raises the higher tier by one, up to Legendary. Each upgrade adds a part and 8% of the Common model’s damage. Hip spread is the half-angle of the shot cone while standing still.</p>
+  <p>Hit values include distance and target size, before rounding or shields. Shotgun totals assume every pellet hits the same zone. Base damage shows the selected tier at close range.</p>
+  <details><summary>Check the results</summary>
+   <p id="probes"></p>
+   <p><a id="tests">See the depth checks ↗</a></p>
+   <div id="range" hidden><p id="shots"></p><p><a href="Validation/Range.csv">Download the shot log ↗</a></p></div>
+   <p><a id="impact" href="Impact.html">Try aiming at this skin ↗</a> <a id="readings">Download measurements ↓</a></p>
+  </details>
+ </aside>
+</section>
+<section class="numbers" id="accuracy" hidden>
+ <div class="pod"><h3>What if the shot drifts?</h3><a class="read" id="study">Download aim trials ↓</a></div>
+ <p>This separate simulation includes misses. It applies the same aim error to every skin, independently of gun and rarity. Each bar compares average damage to the base value of a shot.</p>
+ <div class="controls">
+  <div class="actions" id="aim"><span class="aim-heading">Aim point</span></div>
+  <div class="actions" id="spread"><span class="aim-heading">Error</span></div>
+ </div>
+ <div id="acc"></div>
+ <div id="cv" class="metric"></div>
+ <p class="sub">Each result averages the same 288 views. The aim point is the centre of the visible silhouette or its exposed head. When the head is hidden, aim falls back to the silhouette centre. Error follows a bell curve on each axis, with the selected standard deviation. The baseline uses 1.00× for body hits and 1.57× for critical hits. A miss deals zero. The bars show damage relative to one base hit. This simulation measures expected damage for a given aim error. Movement, cover and human aim can change the outcome of a match.</p>
+ <a href="Validation/Calibration/Comparison.json" class="caption" style="color:var(--paper)">Compare the two curves and the TRELLIS.2 group ↗</a>
+</section>
+<footer><span>Unreal Engine 5.9 · 60 fps</span><span><kbd>Space</kbd> Play &nbsp; <kbd>←</kbd> <kbd>→</kbd> Step &nbsp; <kbd>1</kbd> – <kbd>5</kbd> Character</span><a href="../Content/Credits/Type.txt">Typeface credits</a></footer>
+</main>
+<script>
+'use strict'
+const data={"people": [{"id": "sol", "b": 6007.024, "h": 483.783, "body": 0.98237, "critical": 2.133, "key": "sol", "start": 0, "count": 356, "split": 162, "name": "Sol", "kind": "Armored knight"}, {"id": "sumi", "b": 8715.798, "h": 5245.19, "body": 0.908804, "critical": 1.07876, "key": "sumi", "start": 356, "count": 356, "split": 162, "name": "Sumi", "kind": "Octopus"}, {"id": "dash", "b": 4864.088, "h": 1022.009, "body": 1.036778, "critical": 1.420204, "key": "dash", "start": 712, "count": 356, "split": 162, "name": "Dash", "kind": "Corgi"}, {"id": "kiko", "b": 4604.778, "h": 1148.834, "body": 1.053048, "critical": 1.359209, "key": "kiko", "start": 1068, "count": 356, "split": 162, "name": "Kiko", "kind": "School kid"}, {"id": "kite", "b": 6590.735, "h": 717.439, "body": 0.963871, "critical": 1.685411, "key": "kite", "start": 1424, "count": 356, "split": 162, "name": "Kite", "kind": "Flying manta"}], "readings": [{"id": "sol", "b": 6007.024, "h": 483.783, "body": 0.98237, "critical": 2.133}, {"id": "sumi", "b": 8715.798, "h": 5245.19, "body": 0.908804, "critical": 1.07876}, {"id": "dash", "b": 4864.088, "h": 1022.009, "body": 1.036778, "critical": 1.420204}, {"id": "kiko", "b": 4604.778, "h": 1148.834, "body": 1.053048, "critical": 1.359209}, {"id": "kite", "b": 6590.735, "h": 717.439, "body": 0.963871, "critical": 1.685411}, {"id": "standard", "b": 5500.0, "h": 790.0, "body": 1.0, "critical": 1.57, "label": "Standard"}, {"id": "large", "b": 11000.0, "h": 1580.0, "body": 0.864338, "critical": 1.228816, "label": "Large"}, {"id": "small", "b": 2750.0, "h": 395.0, "body": 1.194307, "critical": 2.333378, "label": "Small"}, {"id": "broad_tiny_head", "b": 13750.0, "h": 260.7, "body": 0.823467, "critical": 2.657673, "label": "Broad body · tiny head"}, {"id": "little_big_head", "b": 1925.0, "h": 2370.0, "body": 1.176796, "critical": 1.235636, "label": "Tiny body · large head"}], "guests": {}, "file": "Balance", "reel": "Validation/Island/088/Zones.mp4", "portable": true, "arms": [{"kind": "Pistol", "limit": 250.0, "models": [{"name": "Saltpop", "icon": "gear0", "count": 1, "base": 22.0, "speed": 342.0, "ranked": [{"reload": 1.19, "spread": 1.24, "reach": 53.0, "mag": 14, "part": ""}, {"reload": 0.9758, "spread": 1.24, "reach": 53.0, "mag": 14, "part": "Speed loader"}, {"reload": 0.9758, "spread": 1.24, "reach": 53.0, "mag": 14, "part": "Red dot"}, {"reload": 0.9758, "spread": 1.24, "reach": 53.0, "mag": 18, "part": "Extended mag"}, {"reload": 0.9758, "spread": 0.868, "reach": 53.0, "mag": 18, "part": "Match barrel"}]}, {"name": "Gavel", "icon": "gear0b", "count": 1, "base": 38.0, "speed": 432.0, "ranked": [{"reload": 1.78, "spread": 0.93, "reach": 71.0, "mag": 7, "part": ""}, {"reload": 1.4596000000000002, "spread": 0.93, "reach": 71.0, "mag": 7, "part": "Speed loader"}, {"reload": 1.4596000000000002, "spread": 0.93, "reach": 71.0, "mag": 7, "part": "Red dot"}, {"reload": 1.4596000000000002, "spread": 0.93, "reach": 71.0, "mag": 9, "part": "Extended mag"}, {"reload": 1.4596000000000002, "spread": 0.651, "reach": 71.0, "mag": 9, "part": "Match barrel"}]}, {"name": "Kestrel", "icon": "gear0c", "count": 1, "base": 15.0, "speed": 306.0, "ranked": [{"reload": 1.49, "spread": 1.89, "reach": 36.0, "mag": 21, "part": ""}, {"reload": 1.2218, "spread": 1.89, "reach": 36.0, "mag": 21, "part": "Speed loader"}, {"reload": 1.2218, "spread": 1.89, "reach": 36.0, "mag": 21, "part": "Red dot"}, {"reload": 1.2218, "spread": 1.89, "reach": 36.0, "mag": 27, "part": "Extended mag"}, {"reload": 1.2218, "spread": 1.323, "reach": 36.0, "mag": 27, "part": "Match barrel"}]}]}, {"kind": "SMG", "limit": 225.0, "models": [{"name": "Mako", "icon": "gear1", "count": 1, "base": 13.4, "speed": 438.0, "ranked": [{"reload": 1.54, "spread": 2.34, "reach": 33.7, "mag": 28, "part": ""}, {"reload": 1.54, "spread": 2.34, "reach": 33.7, "mag": 36, "part": "Drum mag"}, {"reload": 1.54, "spread": 1.8252, "reach": 33.7, "mag": 36, "part": "Ported barrel"}, {"reload": 1.54, "spread": 1.8252, "reach": 33.7, "mag": 36, "part": "Reflex sight"}, {"reload": 1.1088, "spread": 1.8252, "reach": 33.7, "mag": 36, "part": "Quick loader"}]}, {"name": "Needle", "icon": "gear1b", "count": 1, "base": 10.8, "speed": 384.0, "ranked": [{"reload": 1.96, "spread": 3.18, "reach": 26.1, "mag": 36, "part": ""}, {"reload": 1.96, "spread": 3.18, "reach": 26.1, "mag": 46, "part": "Drum mag"}, {"reload": 1.96, "spread": 2.4804000000000004, "reach": 26.1, "mag": 46, "part": "Ported barrel"}, {"reload": 1.96, "spread": 2.4804000000000004, "reach": 26.1, "mag": 46, "part": "Reflex sight"}, {"reload": 1.4112, "spread": 2.4804000000000004, "reach": 26.1, "mag": 46, "part": "Quick loader"}]}, {"name": "Reefcat", "icon": "gear1c", "count": 1, "base": 16.2, "speed": 504.0, "ranked": [{"reload": 1.64, "spread": 1.55, "reach": 48.4, "mag": 20, "part": ""}, {"reload": 1.64, "spread": 1.55, "reach": 48.4, "mag": 26, "part": "Drum mag"}, {"reload": 1.64, "spread": 1.209, "reach": 48.4, "mag": 26, "part": "Ported barrel"}, {"reload": 1.64, "spread": 1.209, "reach": 48.4, "mag": 26, "part": "Reflex sight"}, {"reload": 1.1807999999999998, "spread": 1.209, "reach": 48.4, "mag": 26, "part": "Quick loader"}]}]}, {"kind": "Rifle", "limit": 420.0, "models": [{"name": "Sunstreak", "icon": "gear2", "count": 1, "base": 21.5, "speed": 780.0, "ranked": [{"reload": 1.61, "spread": 1.35, "reach": 75.1, "mag": 24, "part": ""}, {"reload": 1.61, "spread": 1.1070000000000002, "reach": 75.1, "mag": 24, "part": "Barrel stabilizer"}, {"reload": 1.61, "spread": 1.1070000000000002, "reach": 75.1, "mag": 24, "part": "Prism scope"}, {"reload": 1.61, "spread": 1.1070000000000002, "reach": 75.1, "mag": 30, "part": "Extended mag"}, {"reload": 1.61, "spread": 1.1070000000000002, "reach": 101.385, "mag": 30, "part": "Long barrel"}]}, {"name": "Horizon", "icon": "gear2b", "count": 1, "base": 35.0, "speed": 912.0, "ranked": [{"reload": 1.76, "spread": 0.72, "reach": 105.0, "mag": 12, "part": ""}, {"reload": 1.76, "spread": 0.5904, "reach": 105.0, "mag": 12, "part": "Barrel stabilizer"}, {"reload": 1.76, "spread": 0.5904, "reach": 105.0, "mag": 12, "part": "Prism scope"}, {"reload": 1.76, "spread": 0.5904, "reach": 105.0, "mag": 15, "part": "Extended mag"}, {"reload": 1.76, "spread": 0.5904, "reach": 141.75, "mag": 15, "part": "Long barrel"}]}, {"name": "Tempest", "icon": "gear2c", "count": 1, "base": 17.0, "speed": 702.0, "ranked": [{"reload": 2.46, "spread": 1.91, "reach": 62.1, "mag": 40, "part": ""}, {"reload": 2.46, "spread": 1.5662, "reach": 62.1, "mag": 40, "part": "Barrel stabilizer"}, {"reload": 2.46, "spread": 1.5662, "reach": 62.1, "mag": 40, "part": "Prism scope"}, {"reload": 2.46, "spread": 1.5662, "reach": 62.1, "mag": 50, "part": "Extended mag"}, {"reload": 2.46, "spread": 1.5662, "reach": 83.83500000000001, "mag": 50, "part": "Long barrel"}]}]}, {"kind": "Shotgun", "limit": 115.0, "models": [{"name": "Conch", "icon": "gear3", "count": 12, "base": 11.5, "speed": 390.0, "ranked": [{"reload": 1.94, "spread": 4.95, "reach": 10.5, "mag": 6, "part": ""}, {"reload": 1.552, "spread": 4.95, "reach": 10.5, "mag": 6, "part": "Speed gate"}, {"reload": 1.552, "spread": 3.9600000000000004, "reach": 10.5, "mag": 6, "part": "Tight choke"}, {"reload": 1.552, "spread": 3.9600000000000004, "reach": 10.5, "mag": 6, "part": "Fast action"}, {"reload": 1.552, "spread": 3.9600000000000004, "reach": 14.7, "mag": 6, "part": "Heavy buckshot"}]}, {"name": "Breaker", "icon": "gear3b", "count": 16, "base": 10.5, "speed": 450.0, "ranked": [{"reload": 2.34, "spread": 5.86, "reach": 8.5, "mag": 2, "part": ""}, {"reload": 1.8719999999999999, "spread": 5.86, "reach": 8.5, "mag": 2, "part": "Speed gate"}, {"reload": 1.8719999999999999, "spread": 4.688000000000001, "reach": 8.5, "mag": 2, "part": "Tight choke"}, {"reload": 1.8719999999999999, "spread": 4.688000000000001, "reach": 8.5, "mag": 2, "part": "Fast action"}, {"reload": 1.8719999999999999, "spread": 4.688000000000001, "reach": 11.899999999999999, "mag": 2, "part": "Heavy buckshot"}]}, {"name": "Riptide", "icon": "gear3c", "count": 10, "base": 8.5, "speed": 360.0, "ranked": [{"reload": 2.82, "spread": 6.1, "reach": 8.0, "mag": 10, "part": ""}, {"reload": 2.256, "spread": 6.1, "reach": 8.0, "mag": 10, "part": "Speed gate"}, {"reload": 2.256, "spread": 4.88, "reach": 8.0, "mag": 10, "part": "Tight choke"}, {"reload": 2.256, "spread": 4.88, "reach": 8.0, "mag": 10, "part": "Fast action"}, {"reload": 2.256, "spread": 4.88, "reach": 11.2, "mag": 10, "part": "Heavy buckshot"}]}]}, {"kind": "Sniper", "limit": 560.0, "models": [{"name": "Nightglass", "icon": "gear4", "count": 1, "base": 96.0, "speed": 984.0, "ranked": [{"reload": 2.03, "spread": 1.45, "reach": 143.0, "mag": 4, "part": ""}, {"reload": 1.6645999999999999, "spread": 1.45, "reach": 143.0, "mag": 4, "part": "Quick breech"}, {"reload": 1.6645999999999999, "spread": 1.45, "reach": 143.0, "mag": 4, "part": "Rangefinder"}, {"reload": 1.6645999999999999, "spread": 1.45, "reach": 178.75, "mag": 4, "part": "Match rounds"}, {"reload": 1.6645999999999999, "spread": 1.45, "reach": 178.75, "mag": 4, "part": "Long scope"}]}, {"name": "Monolith", "icon": "gear4b", "count": 1, "base": 138.0, "speed": 1110.0, "ranked": [{"reload": 3.42, "spread": 0.85, "reach": 185.0, "mag": 1, "part": ""}, {"reload": 2.8044000000000002, "spread": 0.85, "reach": 185.0, "mag": 1, "part": "Quick breech"}, {"reload": 2.8044000000000002, "spread": 0.85, "reach": 185.0, "mag": 1, "part": "Rangefinder"}, {"reload": 2.8044000000000002, "spread": 0.85, "reach": 231.25, "mag": 1, "part": "Match rounds"}, {"reload": 2.8044000000000002, "spread": 0.85, "reach": 231.25, "mag": 1, "part": "Long scope"}]}, {"name": "Stargazer", "icon": "gear4c", "count": 1, "base": 71.0, "speed": 930.0, "ranked": [{"reload": 2.6, "spread": 2.65, "reach": 112.0, "mag": 5, "part": ""}, {"reload": 2.132, "spread": 2.65, "reach": 112.0, "mag": 5, "part": "Quick breech"}, {"reload": 2.132, "spread": 2.65, "reach": 112.0, "mag": 5, "part": "Rangefinder"}, {"reload": 2.132, "spread": 2.65, "reach": 140.0, "mag": 5, "part": "Match rounds"}, {"reload": 2.132, "spread": 2.65, "reach": 140.0, "mag": 5, "part": "Long scope"}]}]}], "tiers": [{"name": "Common", "color": "#d7e3ef", "damage": 1.0}, {"name": "Uncommon", "color": "#77ed96", "damage": 1.08}, {"name": "Rare", "color": "#67c6ff", "damage": 1.16}, {"name": "Epic", "color": "#cf96ff", "damage": 1.24}, {"name": "Legendary", "color": "#ffbd48", "damage": 1.32}], "falloff": {"shellLoss": 0.92, "shellEnd": 3.0, "rate": 0.36, "cap": 0.68}}
+
+const $=id=>document.getElementById(id)
+const player=$('clip'),seek=$('seek'),fps=60
+const readings=data.readings
+let B=5500,H=790,arm=0,model=0,tier=0,distance=0,who=data.people[0],target=who,paused=matchMedia('(prefers-reduced-motion:reduce)').matches
+function scale(b,h){
+ const curve=(s,x,m,l,u,p)=>{
+  const lim=x>s?m-l:u-m
+  return m+lim*Math.tanh(p*Math.log(s/Math.max(1,x))/lim)
+ }
+ const body=curve(5500,b,1,.46,1.45,b>5500 ? .20 : .30)
+ const critical=curve(790,h,1.57,1.068,3.16,h>790 ? .60 : 1.20)
+ const excess=Math.max(0,body*1.05-critical)
+ return [body-.5*excess/1.05,critical+.5*excess]
+}
+function button(host,html,fn){
+ const b=document.createElement('button')
+ b.innerHTML=html
+ b.onclick=fn
+ host.append(b)
+ return b
+}
+function select(host,i){[...host.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i))}
+function graph(){
+ const lo=72,hi=724,top=35,end=312,min=Math.log2(.048),max=Math.log2(10.2)
+ const x=r=>lo+(hi-lo)*(Math.log2(r)-min)/(max-min)
+ const y=d=>end-(end-top)*(d-.25)/3
+ const lines=[]
+ const label=(px,py,t,c='#bbcaf6',a='middle',font=18)=>lines.push('<text x="'+px+'" y="'+py+'" text-anchor="'+a+'" fill="'+c+'" font-family="Reef,sans-serif" font-size="'+font+'">'+t+'</text>')
+ const line=(a,b,c,d,e)=>lines.push('<path d="M'+a+' '+b+' L'+c+' '+d+'" stroke="'+e+'" stroke-width="1.3" />')
+ for(const g of [.5,1,1.5,2,2.5,3]){
+  line(lo,y(g),hi,y(g),g===1?'#8c9ecc':'#2a3655')
+  label(lo-12,y(g)+6,g+'×','#bbcaf6','end')
+ }
+ for(const r of [.0625,.125,.25,.5,1,2,4,8]){
+  line(x(r),top,x(r),end,r===1?'#8c9ecc':'#253454')
+  label(x(r),end+25,r===1?'Base':(r<.1?'¹⁄₁₆':r===.125?'⅛':r===.25?'¼':r===.5?'½':r)+'×',r===1?'#fff':'#bbcaf6')
+ }
+ label(lo,19,'Damage multiplier','#e3ecff','start')
+ label((lo+hi)/2,380,'Area relative to the standard for each zone','#e3ecff')
+ for(const [i,c,val] of [[0,'#58e8f3',B/5500],[1,'#d5ff38',H/790]]){
+  const path=[]
+  for(let j=0;j<=252;j++){
+   const r=2**(min+(max-min)*j/252)
+   const d=i===0?scale(r*5500,H)[0]:scale(B,r*790)[1]
+   path.push((j===0?'M':'L')+x(r).toFixed(2)+' '+y(d).toFixed(2))
+  }
+  lines.push('<path d="'+path.join(' ')+'" fill="none" stroke="'+c+'" stroke-width="5" stroke-linecap="round" />')
+  const px=x(val),py=y(scale(B,H)[i])
+  lines.push('<path d="M'+px+' '+py+' V'+end+'" stroke="'+c+'" stroke-dasharray="6 7" stroke-width="1.75" />')
+  lines.push('<circle cx="'+px+'" cy="'+py+'" r="8" fill="#0d1536" stroke="'+c+'" stroke-width="5"/>')
+  label(hi-(i?0:123),19,i?'● Critical':'● Body',c,'end')
+ }
+ $('plot').innerHTML=lines.join('')
+}
+function retain(model,rank,d){
+ const loss=data.falloff, x=Math.max(0,d/rank.reach-1)
+ if(model.count===1)return 1-Math.min(x*loss.rate,loss.cap)
+ const f=Math.min(x/(loss.shellEnd-1),1)
+ return 1-loss.shellLoss*f*f*(3-2*f)
+}
+let plotted=''
+function rangeView(g,w,rank,remaining){
+ const k=arm+'/'+model+'/'+tier
+ if(k!==plotted){
+  plotted=k
+  const path=Array.from({length:301},(_,i)=>(i?'L':'M')+i*2+' '+(80*(1-retain(w,rank,g.limit*i/300))).toFixed(3)).join('')
+  $('curve').setAttribute('d',path)
+  $('area').setAttribute('d',path+'L600 80H0Z')
+  $('limit').textContent=g.limit+' m'
+  $('metres').max=g.limit
+  $('velocity').textContent=w.speed+' m/s at the muzzle'
+  $('threshold').textContent='Full damage to '+Number(rank.reach.toFixed(2))+' m'
+  for(const [i,b] of [...$('models').children].entries())b.textContent=g.models[i].name
+  for(const [i,b] of [...$('weapons').children].entries()){
+    const icon=data.arms[i].models[i===arm?model:0].icon+(tier?'_'+tier:'')
+    const url='../Content/Ink/'+icon+'.png'
+    if(b.firstChild.getAttribute('src')!==url)b.firstChild.src=url
+  }
+ }
+ $('metres').value=distance
+ $('distance').textContent=distance+' m'
+ $('metres').setAttribute('aria-valuetext',distance+' metres')
+ $('retained').textContent=Number((100*remaining).toFixed(1))+'% damage'
+ $('spot').style.left=(100*distance/g.limit)+'%'
+ $('spot').style.top=(100*(1-remaining))+'%'
+ for(const a of ['x1','x2'])$('bar').setAttribute(a,600*distance/g.limit)
+ select($('distances'),stops.indexOf(distance))
+ $('near-body').textContent='Body '+$('bd').textContent
+ $('near-head').textContent='Critical '+$('hd').textContent
+}
+function damage(){
+ const [b,c]=scale(B,H),g=data.arms[arm],w=g.models[model],t=data.tiers[tier],rank=w.ranked[tier]
+ const remaining=retain(w,rank,distance),base=w.count*w.base*t.damage*remaining
+ select($('models'),model)
+ select($('weapons'),arm)
+ select($('tiers'),tier)
+ $('power').textContent=(w.count>1?w.count+' × ':'')+Number((w.base*t.damage).toFixed(3))
+ $('reload').textContent=Number(rank.reload.toFixed(3))+' s'
+ $('cone').textContent=Number(rank.spread.toFixed(3))+'°'
+ $('bd').textContent=(b*base).toFixed(1)
+ $('hd').textContent=(c*base).toFixed(1)
+ $('bm').textContent='Size factor '+b.toFixed(2)+'×'
+ $('hm').textContent='Size factor '+c.toFixed(2)+'×'
+ $('bo').textContent=(B/1e4).toFixed(3)+' m²'
+ $('ho').textContent=(H/1e4).toFixed(3)+' m²'
+ $('body').setAttribute('aria-valuetext',$('bo').textContent)
+ $('head').setAttribute('aria-valuetext',$('ho').textContent)
+ $('gun').textContent=w.name
+ $('mini-gun').textContent=w.name+' · '+t.name
+ $('fire').textContent=w.count===1?'One shot':'All '+w.count+' pellets'
+ rangeView(g,w,rank,remaining)
+ $('arm-info').textContent=rank.mag+(rank.mag===1?' round':' rounds')+' per magazine'+(tier?' · '+rank.part+' · +'+Math.round((t.damage-1)*100)+'% damage':'')
+ function effect(value,ref){
+  const pc=Math.round((value/ref-1)*100)
+  return !pc?'match the standard':'deal '+Math.abs(pc)+'% '+(pc>0?'more':'less')+' damage'
+ }
+ $('summary').textContent='Compared with the standard target, body hits '+effect(b,1)+' and critical hits '+effect(c,1.57)+'.'
+}
+function seekTo(n){
+ if(!player.readyState)return
+ const f=Math.max(0,Math.min(who.count-1,n))
+ player.currentTime=(who.start+f+.01)/fps
+ seek.value=f
+ clock()
+}
+function clock(){
+ const at=Math.max(0,Math.min(who.count-1,Math.floor(player.currentTime*fps+.001)-who.start))
+ $('clock').textContent=(at/fps).toFixed(2)+' / '+(who.count/fps).toFixed(2)
+ seek.value=at
+}
+function playback(){
+ if(paused||target!==who)player.pause()
+ else player.play().catch(()=>{})
+ stamp()
+}
+function stamp(){
+ $('play').innerHTML='<svg viewBox="0 0 24 24"><path d="'+(player.paused?'M6 3l15 9L6 21z':'M5 4h5v16H5zm9 0h5v16h-5z')+'"/></svg>'
+ $('play').setAttribute('aria-label',player.paused?'Play':'Pause')
+}
+function shelf(id){
+ return id.endsWith('_meshy')?2:id.startsWith('guest_')?1:0
+}
+const groups=['First cast','Guest skins','Meshy comparison']
+function setShelf(which){
+ select($('shelves'),which)
+ let n=0
+ for(const [i,b] of [...$('cast').children].entries()){
+  b.hidden=shelf(data.people[i].id)!==which
+  if(!b.hidden)n++
+ }
+ $('cast').classList.toggle('many',n>5)
+}
+function choose(row=null){
+ const live=data.people.find(v=>v.id===row?.id)
+ if(live){who=live;setShelf(shelf(who.id))}
+ target=live||row
+ const what=!live
+ const name=live?.name||row?.label||row?.title||'Custom areas'
+ if(row){
+   B=row.b;H=row.h
+   $('body').value=Math.round(B)
+   $('head').value=Math.round(H)
+ }else{
+   B=+$('body').value
+   H=+$('head').value
+ }
+ $('stage').hidden=$('transport').hidden=what
+ $('chart').hidden=!what
+ $('plot-title').textContent=name
+ $('who').textContent=live?.name||row?.label?.split(' · ')[0]||row?.title||'What if?'
+ $('status').textContent=live||row&&!row.label?(row.id.endsWith('_meshy')?'Meshy · Motion Lab':'TRELLIS.2 · Playable'):'Hypothetical target'
+ $('status').className=what?'what':''
+ $('reset').textContent=what?'↶  Restore '+who.name:'Reset'
+ select($('cast'),data.people.indexOf(live))
+ select($('presets'),readings.slice(-5).findIndex(r=>r.id===row?.id))
+ Array.from($('rows').children).forEach(tr=>tr.classList.toggle('active',tr.dataset.skin===row?.id))
+ $('impact').hidden=!live||!!data.portable
+ if(live){
+   $('impact').href='Impact.html#'+who.id
+   $('other').href=who.studio?('Capture.html#'+who.id+'/run'):who.path||('Comparison.html#'+who.key)
+   $('other').textContent=who.studio?'See motion ↗':who.path?'Open rig ↗':'Compare rigs ↗'
+   seek.max=live.count-1
+   seekTo(0)
+ }else graph()
+ if(row)permalink()
+ else if(location.hash)history.replaceState(null,'',location.pathname)
+ damage()
+ playback()
+}
+function permalink(){
+ if(!target)return
+ const path=[target.id]
+ if(arm||tier||model||distance)path.push(data.arms[arm].kind.toLowerCase(),data.tiers[tier].name.toLowerCase())
+ if(model||distance)path.push(data.arms[arm].models[model].name.toLowerCase())
+ if(distance)path.push(distance)
+ history.replaceState(null,'','#'+path.join('/'))
+}
+function changeGun(i){
+ if(arm!==i)model=0
+ arm=i
+ changeDistance(distance)
+}
+function changeDistance(n){
+ distance=Math.round(10*Math.max(0,Math.min(data.arms[arm].limit,Number.isFinite(n)?n:0)))/10
+ damage();permalink()
+}
+function changeTier(i){tier=i;damage();permalink()}
+function update(){
+ if(target===who && player.readyState>=2 && !player.paused && !player.seeking){
+  if(player.currentTime*fps>=who.start+who.count-1.12||player.currentTime*fps<who.start-.5)seekTo(0)
+  clock()
+ }
+ requestAnimationFrame(update)
+}
+function toggle(){paused=!paused;playback()}
+function step(delta){paused=true;playback();seekTo(Number(seek.value)+delta)}
+groups.forEach((title,index)=>{
+ const group=data.people.filter(c=>shelf(c.id)===index)
+ if(group.length)button($('shelves'),title,()=>choose(group[0]))
+})
+const skinName=id=>data.guests[id]?.name||id[0].toUpperCase()+id.split('_')[0].slice(1)
+for(const c of data.people){
+ const b=button($('cast'),'<img alt="" src="../Content/Ink/'+c.id+'.png"><span><b>'+c.name+'</b><small>'+c.kind+'</small></span>',()=>choose(c))
+ b.className='tab'
+}
+data.arms.forEach((w,i)=>button($('weapons'),'<img alt="" src="../Content/Ink/gear'+i+'.png">'+w.kind,()=>changeGun(i)))
+const stops=[0,5,15,30,100]
+for(let i=0;i<3;i++)button($('models'),'',()=>{model=i;damage();permalink()})
+for(const d of stops)button($('distances'),d+' m',()=>changeDistance(d))
+$('metres').oninput=()=>changeDistance(+$('metres').value)
+const line=$('range-line')
+function setOnPlot(e){
+ const r=line.getBoundingClientRect()
+ changeDistance((e.clientX-r.left)/r.width*data.arms[arm].limit)
+}
+line.onpointerdown=e=>{
+ if(e.button===0){
+   line.setPointerCapture(e.pointerId)
+   setOnPlot(e)
+ }
+}
+line.onpointermove=e=>{if(line.hasPointerCapture(e.pointerId))setOnPlot(e)}
+data.tiers.forEach((t,i)=>{
+ const b=button($('tiers'),t.name,()=>changeTier(i))
+ b.style.setProperty('--grade',t.color)
+ b.title=i===0?'First copy':i+' duplicate'+(i===1?'':'')
+})
+for(const row of readings){
+ const title=skinName(row.id)
+ const provider=row.id.endsWith('_meshy')?'Meshy':'Local'
+ const label=row.label||title+' <small>'+provider+'</small>'
+ const tr=$('rows').insertRow()
+ button(tr.insertCell(),label,()=>{choose(row);$('cast').scrollIntoView({block:'start'})})
+ tr.dataset.skin=row.id
+ if(row.label){
+  tr.className='preset'
+  button($('presets'),row.label,()=>choose(row))
+ }else row.title=title+' · '+provider
+ for(let s of [(row.b/1e4).toFixed(3),(row.h/1e4).toFixed(3),row.body.toFixed(2)+'×',row.critical.toFixed(2)+'×'])tr.insertCell().textContent=s
+}
+if(!data.portable)$('probes').textContent='A separate depth renderer checked '+data.rays.toLocaleString('en-US')+' rays for visibility, distance'+(data.labels?' and zone':'')+'. The comparison found '+data.errors+' discrepancies.'
+if(data.trials){
+ const v=data.trials
+ $('range').hidden=false
+ $('shots').textContent='A separate test fired '+v.spent+' shots in Unreal. Cover stopped '+v.interrupted+'. On '+v.mixed_pellet_shots+' shotgun blasts, pellets struck both zones. Health and shield loss matched predictions on every shot.'
+}
+if(data.portable){
+ $('tests').hidden=$('alternates').hidden=$('other').hidden=$('shelves').hidden=true
+ $('probes').textContent='The five moving targets use the same measured areas as the game. The five example shapes let you vary body and head area independently.'
+ document.querySelector('.heading').href='../README.md'
+ document.querySelector('.heading').title='PromptKnight project'
+}else $('tests').href='Validation/'+data.test+'.png'
+$('readings').href='Validation/'+data.file+'.csv'
+$('readings').download=data.file+'.csv'
+$('reset').onclick=()=>choose(who)
+$('body').oninput=$('head').oninput=()=>choose()
+player.onloadedmetadata=()=>{seekTo(0);playback()}
+player.onplay=player.onpause=stamp
+player.onended=()=>{seekTo(0);playback()}
+player.onclick=$('play').onclick=toggle
+$('speed').onclick=()=>{
+ const r=player.playbackRate
+ player.playbackRate=r===1?.5:r===.5?.25:1
+ $('speed').textContent=player.playbackRate+'×'
+}
+$('full').onclick=()=>{if(player.requestFullscreen)player.requestFullscreen();else player.webkitEnterFullscreen?.()}
+seek.oninput=()=>step(0)
+function route(){
+ const [id,weapon,rank,gun,range]=location.hash.slice(1).split('/')
+ arm=Math.max(0,data.arms.findIndex(v=>v.kind.toLowerCase()===weapon))
+ tier=Math.max(0,data.tiers.findIndex(v=>v.name.toLowerCase()===rank))
+ model=Math.max(0,data.arms[arm].models.findIndex(v=>v.name.toLowerCase()===gun))
+ distance=Math.max(0,Math.min(data.arms[arm].limit,Math.round(Number(range)*10)/10||0))
+ choose(readings.find(v=>v.id===id)||who)
+}
+window.onhashchange=()=>{if(location.hash!=='#method')route()}
+window.onkeydown=e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey)return
+ if(/^[1-9]$/.test(e.key)&&Number(e.key)<=data.people.length)choose(data.people[Number(e.key)-1])
+ if(target!==who||e.target.tagName==='INPUT'&&e.target!==seek)return
+ if(e.key===' '&&(e.target.tagName!=='BUTTON'||e.target.closest('#cast'))){e.preventDefault();toggle()}
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}
+}
+if(data.spread){
+ $('accuracy').hidden=false
+ $('study').href=data.spread.source
+ $('study').download='AimTrials.csv'
+ let view='center',sigma=31
+ const targetLabel=skinName
+ function bar(x,role=''){
+   return '<div class="meter '+role+'"><div><i style="width:'+Math.min(100,100*x/2).toFixed(2)+'%"></i></div><span>'+x.toFixed(2)+'×</span></div>'
+ }
+ function table(){
+   const pick=r=>r.aim===view&&r.sigma_cm===sigma
+   const dataRows=data.spread.trials.filter(pick)
+   const result=data.spread.dispersion.find(pick)
+   select($('aim'),view==='center'?1:2)
+   select($('spread'),[0,12,31,62].indexOf(sigma))
+   const summary='<div class="target headings"><span>Target</span><span>Hit rate</span><span>Fixed damage</span><span>Scaled damage</span></div>'
+   $('acc').innerHTML=summary+dataRows.map(q=>{
+    const label=targetLabel(q.skin)+'<small>'+(q.skin.endsWith('_meshy')?'Meshy':'Local')+'</small>'
+    return '<div class="target"><b>'+label+'</b><span>'+((q.body_p+q.head_p)*100).toFixed(1)+'%</span>'+bar(q.baseline_x)+bar(q.adjusted_x,'after')+'</div>'
+   }).join('')
+   const percent=x=>'<strong>'+(x*100).toFixed(1)+'%</strong>'
+   $('cv').innerHTML='Variation across these skins '+(result.adjusted_cv<result.baseline_cv?'fell':'rose')+' from '+percent(result.baseline_cv)+' to '+percent(result.adjusted_cv)+'. This is the standard deviation divided by the mean, using simulated shots.'
+ }
+ for(const [v,n] of [['center','Centre'],['head','Head']])button($('aim'),n,()=>{view=v;table()})
+ for(let n of [12,31,62])button($('spread'),n+' cm',()=>{sigma=n;table()})
+ table()
+}
+route();update()
+</script>
+</body>
+</html>
