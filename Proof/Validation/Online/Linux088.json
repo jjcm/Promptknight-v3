@@ -1,0 +1,149 @@
+{
+  "version": "0.8.8",
+  "platform": "Linux x86_64 Shipping",
+  "sha256": "9055abe4fcd26f68c1eaf4bdabb8d1d48bab294ce7a216658dc53cddb34dd1df",
+  "fresh": {
+    "trial_count": 35,
+    "loaded": [
+      "PromptsNight-Linux.pak",
+      "PromptsNight-Linux.ucas"
+    ],
+    "update_receipt": true,
+    "lobby_seconds": 14.82,
+    "locker_seconds": 1.2,
+    "ran_seconds": 14.82,
+    "version": "0.8.8",
+    "platform": "Linux x86_64",
+    "build": "Shipping",
+    "renderer": "Software Vulkan SM5",
+    "archive": "PromptKnight-0.8.8-Linux-x86_64.tar.gz",
+    "bytes": 1166086119,
+    "sha256": "9055abe4fcd26f68c1eaf4bdabb8d1d48bab294ce7a216658dc53cddb34dd1df",
+    "assets": {
+      "pak": 281,
+      "utoc": 858
+    }
+  },
+  "multiplayer": {
+    "host": "Linux 0.8.8 Shipping, NVIDIA Vulkan",
+    "guest": "Windows 0.8.8 Shipping, Wine with DXVK",
+    "revision": "21656049ce6d281568a3e44aa6af77d4d5f956c3",
+    "wire": 12,
+    "privatePool": true,
+    "humans": 2,
+    "bots": 98,
+    "location": "Beacon Hill",
+    "bothReachedBattle": true,
+    "guestPhaseAfterHostMilliseconds": {
+      "board": 13,
+      "drop": 25,
+      "land": 26,
+      "combat": 36,
+      "report": 23
+    },
+    "relayCounters": {
+      "Linux": {
+        "sent": 18436,
+        "received": 10149
+      },
+      "Windows": {
+        "sent": 10150,
+        "received": 18359
+      }
+    },
+    "aliveAtIndependentLogSamples": {
+      "Linux": [
+        100,
+        100,
+        100,
+        100,
+        98,
+        95,
+        93,
+        91,
+        87,
+        86,
+        83,
+        80
+      ],
+      "Windows": [
+        100,
+        100,
+        100,
+        100,
+        98,
+        95,
+        92,
+        87,
+        86,
+        83,
+        80
+      ]
+    },
+    "phaseReceiptSHA256": {
+      "Linux": "2cfc6e26de0532e93ac7c991ad8240181a313609254442e8bc4a435ca4c760e1",
+      "Windows": "e478dfb474d6eb4a52434d93ec5ddb37863250c2671bce8f97382c35288cc3e5"
+    },
+    "visualReceiptSHA256": {
+      "fall": "042e00d79621240cf1c24060268b54f21568cb8498840ae5ca1e94986e0de5a0",
+      "landed": "2fed07cae78fcaafce3cdc7047bb1e212c2f0206a992b20a50abba2a1065f6be",
+      "ping": "855a049dd125e463ac10ab6df21c7737c0304b0b9aa6c1cb24f661b0bf14b09a",
+      "results": "df346fea87c9eb05adf08e2571bece5428424f8800e26b8a253f76568858b645",
+      "squad": "1370f820096b32fc3a786a8f521762658f458aa23436611ba67b852cf5441106",
+      "back": "81c7b20e4203282833ef2a6f2a1762860f796db2fb8aff9272c1e4ff143565d1"
+    },
+    "observations": {
+      "bothShowedPing": true,
+      "bothPlaced": 87,
+      "teamDamageTaken": 398,
+      "bothShowedMVP": true,
+      "returnedToParty": true,
+      "partyEmptyAfterExit": true
+    },
+    "limits": [
+      "The two clients ran on one Linux machine with separate profiles and shared the production relay.",
+      "These are independent state samples. They measure neither ping nor frame rate.",
+      "The Windows client ran under Wine. This test preceded the last hotel art, collision and packaging changes."
+    ]
+  },
+  "sunspire": {
+    "version": "0.8.8",
+    "wire": 12,
+    "host": "Linux",
+    "guest": "Windows under Wine with DXVK",
+    "nativeWindows": false,
+    "setup": "Two isolated shipping clients on one Linux computer in a private game over the public relay. Phase gaps are differences between client logs and do not measure network latency.",
+    "players": 2,
+    "bots": 98,
+    "relayCounters": {
+      "Linux": {
+        "sent": 59298,
+        "received": 39856,
+        "handshakeMilliseconds": 33
+      },
+      "Windows": {
+        "sent": 39870,
+        "received": 59298,
+        "handshakeMilliseconds": 33
+      }
+    },
+    "guestMinusHostMilliseconds": {
+      "countdown": 52,
+      "drop": 49,
+      "landing": -154,
+      "battle": 23,
+      "results": 24
+    },
+    "observations": [
+      "Both landed at the roof selected by the host and saw the same squad marker.",
+      "Both saw a shotgun take out the clock. The guest broke through the floors to reception.",
+      "The host dropped shells and a shotgun. The guest picked up both.",
+      "Both finished 23rd and rejoined the same two-person party."
+    ],
+    "gameSource": "ded0e4876e33aad8d5305d701de1a302717655e4",
+    "phaseReceiptSHA256": {
+      "Linux": "9473b0b11206b694beb3014e166d1791685087cdbb3b913a703493535b85789b",
+      "Windows": "d31e19fa5633b1990bbe44b8b3e28b63033a22ae79e445a0e001c5cc0be6e514"
+    }
+  }
+}

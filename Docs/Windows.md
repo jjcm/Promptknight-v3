@@ -2,7 +2,7 @@
 
 Extract the complete ZIP to a writable folder, then open `PromptKnight.exe`. Keep `Game` next to it. The outer launcher starts Unreal, waits for game exit and manages signed updates to the inner folder. Launching the inner executable directly skips this step. The signed update manifest and the Windows publisher identity are separate checks. Starting in 0.8.6, the ZIP contains three programs signed by Diffui, Inc. You can check each program in Properties → Digital Signatures. The launchers and Shipping executable have separate signatures and timestamps. [Microsoft SmartScreen](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) can still show “Windows protected your PC” while an unfamiliar file builds reputation. If the signature fails verification or the publisher differs, stop and check your download.
 
-The [0.8.7 launch and update checks](../Proof/Validation/Online/Windows087.json) cover a fresh install and eight archived launchers from 0.7.9 through 0.8.6. The fresh ZIP reached the lobby in 4.10 seconds under Wine with DXVK. The Windows guest joined a Linux 0.8.7 host and both clients agreed on the storm timer and player count after twelve eliminations. Native Windows hardware and SmartScreen behavior still need a Windows playtest.
+The [0.8.8 launch and update checks](../Proof/Validation/Online/Windows088.json) cover a fresh installation and all eight launchers from 0.8.0 through 0.8.7. The signed ZIP reached the lobby in 4.6 seconds under Wine with DXVK. The guest joined a Linux player at Grand Sunspire and both clients saw the rooftop clock collapse. We still need a native Windows playtest to check SmartScreen and sign-in across reboots.
 
 ## Keeping a game login from 0.8.8 onward
 

@@ -25,6 +25,30 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.8.8 update
+
+**Update the whole party before you queue.** [Protocol 12](Online.md#multiplayer-compatibility) keeps the new inventory, terrain, wildlife and rescue rules in sync. Players still on 0.8.7 can play together separately.
+
+Try a rooftop drop at [Grand Sunspire](Sunspire.md) in Goldwind. Search 60 rooms, cross the gallery to the other tower or break through floors to reception. Listen for [footsteps](../Proof/Validation/Island/088/Footsteps.mp4) above you. Use **Tab** to share supplies, walk over compatible ammunition to collect it and hold **E** together to revive a teammate in 2.5 seconds. Compare the [new shotgun spreads and falloff](Combat.md#shotgun-damage-at-distance) before you jump.
+
+On Windows, [sign in once more](Windows.md#keeping-a-game-login-from-088-onward). The game now uses Windows Credential Manager to remember that session.
+
+[Download and recovery checks](../Proof/Validation/Online/Updates088.json) cover all three full downloads, resuming over HTTPS and 24 signed patches. Each update restored the original installation after a simulated startup failure. Sizes below are decimal MB. A dash means that platform skipped a release or starts its direct update window later.
+
+| Running version | Mac | Linux | Windows |
+|---|---:|---:|---:|
+| 0.7.9 | 42.66 MB | 27.71 MB | — |
+| 0.8.0 | 42.73 MB | 27.59 MB | 26.04 MB |
+| 0.8.1 | 42.85 MB | 28.09 MB | 26.49 MB |
+| 0.8.2 | 42.49 MB | 26.74 MB | 25.66 MB |
+| 0.8.3 | 42.42 MB | 26.11 MB | 26.01 MB |
+| 0.8.4 | 41.50 MB | 26.56 MB | 24.92 MB |
+| 0.8.5 | 42.24 MB | 24.92 MB | 25.32 MB |
+| 0.8.6 | — | — | 25.30 MB |
+| 0.8.7 | 42.61 MB | 27.02 MB | 24.81 MB |
+
+We tested the final game in a private match with a [Linux host](../Proof/Validation/Online/Linux088.json), a [Windows guest running under Wine with DXVK](../Proof/Validation/Online/Windows088.json) and 98 bots. Both clients saw the clock break, descended to reception, traded shells and a shotgun, finished 23rd and returned to the same party. They used separate profiles on one Linux machine and connected through the public relay. A native Windows playtest is still outstanding.
+
 ## Public 0.8.7 update
 
 **Update everyone in the party.** The three desktop clients use [protocol 9](Online.md#multiplayer-compatibility). Mac and Linux advance from 0.8.5. Windows advances from 0.8.6. Friends on the previous protocol can still play with one another while they update.
