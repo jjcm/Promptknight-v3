@@ -167,6 +167,11 @@ public:
     int FreeKey() const;
     // Nonzero for a supply row. Positive counts are Nectar, negative are mixed fruit.
     int SupplyAt(int Row) const;
+    int StackAt(int Row) const;
+    void SyncStacks();
+    int QuickToken(int Row=INDEX_NONE) const;
+    void UseSupply(int Row=INDEX_NONE);
+    UPROPERTY(Replicated) TArray<int32> StackRows;
     bool CanPack(int Count) const;
     bool NeedsHold(const ANightSupply& Item) const;
     int AmmoRoom(int Kind,bool Automatic) const;

@@ -84,10 +84,10 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | Z | Drop your current gun with its upgrades and loaded rounds |
 | X | Drop up to one magazine of spare rounds for your current weapon class |
 | V | Take one quick swing, even with a gun equipped |
-| 1–5 | Select any weapon in that numbered slot |
+| 1–5 | Draw the gun or use the supply in that slot |
 | Q or mouse wheel | Cycle weapons |
 | R | Reload |
-| G or H | Use nectar to heal |
+| G or H | Use the first health item in slot order, or the first shield fruit at full health |
 | Middle mouse button | Place a party marker in the world or on the map |
 | Hold Tab | Hover to compare guns. Click to drop a gun or spare rounds, eat or drop fruit, or drink or drop Nectar. Release Tab to return to play. |
 | M | Toggle the map. While spectating, you can also hold Tab to check the map briefly. |
@@ -103,17 +103,17 @@ After elimination, use **Space** to spectate. Switch players with **A** and **D*
 
 ## Field supplies
 
-Five numbered slots are shared between guns and supplies. Each slot holds one weapon, two bottles of Nectar or two fruit of any variety. Carry up to three bottles and three fruit in total. Ammo and Tidebreaker use no slots. Supplies fill the highest available numbers automatically. Drag a gun onto supplies to move the gun there and repack the stacks. Use or drop the last item in a stack to free a slot.
+Five numbered slots are shared between guns and supplies. Each slot holds one weapon, two bottles of Nectar or two fruit of any variety. Carry up to three bottles and three fruit in total. Ammo and Tidebreaker use no slots. New stacks start at the highest free number. Move either a stack or a gun to set your preferred order. Identical bottles and mixed fruit each consolidate as you use them. Use or drop the last item in a stack to free a slot.
 
 Press **E** near ripe green fruit for up to 25 health or blue fruit for up to 25 shield. Press **B** to pack the fruit instead, even at full health or shield. Hold **Tab** to use it later or drop it for another player. **E** on dropped fruit puts it in your bag. Each plant grows another fruit after 75 seconds. Break a glazed nectar jar to restore up to 35 health to standing players within 4.75 metres. Anyone nearby can benefit, including opponents.
 
 After 12 seconds without damage, your shield gains one point per second up to 25. Fruit and armour can take you to 100.
 
-Hold **Tab** and use **Up / Down** to compare weapons without drawing them. **Enter** equips the highlighted weapon. **Left / Right** moves it to the previous or next slot, swapping with the occupant. **1–5** draw a weapon directly, **Q** cycles and **F** selects Tidebreaker. Move the mouse to resume hover controls.
+Press **G** or **H** to use the first health item in slots 1–5. At full health this looks for shield fruit instead. Move fruit ahead of Nectar for an instant heal. If you are wounded and only have shield fruit, select its slot directly. A mixed stack prioritizes health when wounded. Click **Eat** beside a specific fruit to choose it yourself.
 
-While holding **Tab**, press **6** to drink Nectar or **7–9** to eat a fruit from the displayed slots, left to right. The remaining fruit shifts left after use.
+Hold **Tab** and use **Up / Down** to browse. **Enter** draws the highlighted gun or uses the highlighted stack. **Left / Right** moves the selection one slot, swapping with any occupant. **1–5** select a slot directly in or out of inventory. **Q** cycles guns and **F** selects Tidebreaker. While holding **Tab**, **6** still drinks Nectar and **7–9** use fruit in collection order.
 
-Drag a weapon onto any numbered row to move it or swap places. Release outside the rack, right-click or press **Escape** to cancel. Different models of the same class can occupy separate slots. The ammo panel shows all five reserves and lets you drop rounds for teammates. Click **Details** on a gun or press **I** to inspect it. Press **I** again for ammo. Click **Drop gun** to share a weapon. Dropping a holstered gun leaves your current weapon in hand. Tidebreaker stays with you. **Drink** uses one bottle of Nectar after the normal healing delay. **Drop** puts one piece of fruit or one bottle on the ground. You can pick your dropped bottle back up with **E** if you have space.
+Drag any gun or stack onto a numbered row to move it or swap places. Release outside the rack, right-click or press **Escape** to cancel. Different models of the same class can occupy separate slots. The ammo panel shows all five reserves and lets you drop rounds for teammates. Click **Details** on a gun or press **I** to inspect it. Press **I** again to close details. The ammo strip stays visible. Click **Drop gun** to share a weapon. Dropping a holstered gun leaves your current weapon in hand. Tidebreaker stays with you. **Drink** uses one bottle of Nectar after the normal healing delay. **Drop** puts one piece of fruit or one bottle on the ground. You can pick your dropped bottle back up with **E** if you have space.
 
 Give a teammate spare rounds with **X**. A drop contains at most one magazine from your reserves. Your loaded rounds stay in the gun. Walk over a parcel to reload your reserves for any gun of the same class. Extra rounds stay on the ground. You can retrieve your own drop with **E** or walk away and come back. **Z** drops the gun with its loaded magazine and upgrades. The shared reserve goes with the last gun of that class. You switch to the next gun you own or to Tidebreaker when your rack is empty.
 

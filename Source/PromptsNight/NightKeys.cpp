@@ -240,6 +240,8 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
         case NightKeys::Mallet:F->SelectTool(Value!=0);break;
         case NightKeys::Swing:F->Swing();break;
         case NightKeys::Reload:F->Reload();break;
+        case NightKeys::QuickUse:F->UseSupply();break;
+        case NightKeys::UseRow:if(F->Gear.IsValidIndex(Value))F->UseSupply(Value);break;
         case NightKeys::Restore:F->Heal();break;
     }
 }
@@ -248,6 +250,8 @@ int ANightPilot::BagPreview(const ANightFighter& Who) const
     constexpr int N=NightRules::Ammo;
     const int Id=BagFocus!=INDEX_NONE?BagFocus:BagHover;
     if(Id==HammerFocus)return N;
+    if(Id>HammerFocus)
+        for(int J=0;J<N;++J)if(Who.ModelAt(J)==Id)return J;
     if(Id>=0)if(const auto* S=Who.FindWeapon(Id%N,Id/N))return S->Key();
     return Who.UsingTool() || !Who.Gear.IsValidIndex(Who.Gun) || !Who.Gear[Who.Gun].Equipped?
         N:Who.Gear[Who.Gun].Key();
@@ -268,6 +272,11 @@ bool ANightPilot::BagKey(FKey Key)
         return true;
     }
 
+    if(Key==EKeys::G || Key==EKeys::H)
+    {
+        ServerAction(NightKeys::QuickUse,0);
+        return true;
+    }
     if(Key==EKeys::I)
     {
         BagDetails=!BagDetails;
@@ -289,13 +298,24 @@ bool ANightPilot::BagKey(FKey Key)
         for(int I=0;I<Count;++I)
         {
             Row=(Row+(Key==EKeys::Up?Count-1:1))%Count;
-            if(Row==N || F->AtKey(Row))break;
+            if(Row==N || F->AtKey(Row) || (Browse && F->SupplyAt(Row)))break;
         }
     }
     if(Row==N)
     {
         if(!Move)BagFocus=HammerFocus;
         if(!Browse && !Move)ServerAction(NightKeys::Mallet,1);
+        return true;
+    }
+    if(F->SupplyAt(Row))
+    {
+        BagFocus=F->ModelAt(Row);
+        if(Move)
+        {
+            const int To=Row+(Key==EKeys::Right?1:-1);
+            if(F->Gear.IsValidIndex(To))ServerSwapRows(Row,To,BagFocus,F->ModelAt(To));
+        }
+        else if(!Browse)ServerAction(NightKeys::UseRow,Row);
         return true;
     }
     const auto* Weapon=F->AtKey(Row);
@@ -570,7 +590,17 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
                 return true;
             }
             FString Kind,Value;
-            if(Tag==TEXT("bagdetails"))BagDetails=!BagDetails;
+            if(Tag.RemoveFromStart(TEXT("inspect.")))
+            {
+                const int Id=FCString::Atoi(*Tag);
+                if(auto* F=Fighter();F && Id>=0 && Id<HammerFocus)
+                    if(const auto* Selected=F->FindWeapon(Id%NightRules::Ammo,Id/NightRules::Ammo))
+                    {
+                        BagDetails=!BagDetails || BagPreview(*F)!=Selected->Key();
+                        BagFocus=Id;
+                    }
+            }
+            else if(Tag==TEXT("bagdetails"))BagDetails=!BagDetails;
             else if(Tag.RemoveFromStart(TEXT("bag.")) && Tag.Split(TEXT("."),&Kind,&Value))
                 ServerAction(FCString::Atoi(*Kind),FCString::Atoi(*Value));
         }
@@ -795,6 +825,11 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         if((IsValid(Fighter()->Ride) && !Passenger) || Fighter()->Downed)return true;
         if(Passenger && (K==EKeys::SpaceBar || K==EKeys::X || K==EKeys::Z || K==EKeys::G || K==EKeys::V ||
                          K==EKeys::F || K==EKeys::H))return true;
+        if(Digit>=0 && Fighter()->SupplyAt(Digit))
+        {
+            if(!Repeated && !Passenger)ServerAction(NightKeys::UseRow,Digit);
+            return true;
+        }
         if(Digit>=0)SetGun(Digit);
         if(K==EKeys::F && !Repeated)ServerAction(NightKeys::Mallet,!Fighter()->Mallet);
         if((K==EKeys::Z || K==EKeys::X) && !Repeated)
@@ -817,7 +852,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         }
         if(K==EKeys::SpaceBar && !Fighter()->Gliding){Fighter()->Travel()->Reach=true; Fighter()->Jump();}
         if(K==EKeys::R)ServerAction(NightKeys::Reload,0);
-        if((K==EKeys::G || K==EKeys::H) && !Repeated)ServerAction(NightKeys::Restore,0);
+        if((K==EKeys::G || K==EKeys::H) && !Repeated)ServerAction(NightKeys::QuickUse,0);
         return true;
     }
     if(Screen==ENightScreen::Studio && Digit>=0){SetGun(Digit);return true;}

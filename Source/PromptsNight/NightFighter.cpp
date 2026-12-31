@@ -106,6 +106,7 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,Stroke);
     DOREPLIFETIME(ANightFighter,Place);
     DOREPLIFETIME(ANightFighter,Tonics);
+    DOREPLIFETIME_CONDITION(ANightFighter,StackRows,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(ANightFighter,FruitBag,COND_OwnerOnly);
     // The owner already predicts this from the held button. An older echo
     // would also be sampled as the next move's aim flag and sent back.
@@ -167,6 +168,7 @@ void ANightFighter::Enter(const FString& Id,const FString& Name,const FString& C
     TradeItem.Reset();
     TradeConfirmed=false;
     NextSweep=NextAction=0;
+    StackRows.Reset();
     Tonics=0;
     FruitBag.Reset();
     if(IsBot)bUseControllerRotationYaw=false;
@@ -369,16 +371,63 @@ const FNightSlot* ANightFighter::AtKey(int Key) const
     return nullptr;
 }
 
-// Pack supplies into the highest vacant keys. Derive their rows from
-// replicated contents so eating, dropping and death cannot leak slots.
+// Two stack identities per family. Preserve occupied keys when a neighbouring
+// item leaves, and assign only newly opened stacks to the highest empty keys.
+void ANightFighter::SyncStacks()
+{
+    if(StackRows.Num()!=4)StackRows.Init(INDEX_NONE,4);
+    for(int I=0;I<4;++I)
+        if((I<2?Tonics:FruitBag.Num())<=2*(I%2))StackRows[I]=INDEX_NONE;
+    for(int I=0;I<4;++I)
+    {
+        if(StackRows[I]!=INDEX_NONE || (I<2?Tonics:FruitBag.Num())<=2*(I%2))continue;
+        for(int J=Ammo-1;J>=0;--J)
+            if(!AtKey(J) && !StackRows.Contains(J)){StackRows[I]=J;break;}
+    }
+}
+
+int ANightFighter::StackAt(int Row) const
+{
+    if(!Gear.IsValidIndex(Row) || AtKey(Row))return INDEX_NONE;
+    const int I=StackRows.Find(Row);
+    return I>=0 && (I<2?Tonics:FruitBag.Num())>2*(I%2)?I:INDEX_NONE;
+}
+
 int ANightFighter::SupplyAt(int Row) const
 {
-    if(!Gear.IsValidIndex(Row) || AtKey(Row))return 0;
-    int Offset=0;
-    for(int I=Ammo-1;I>Row;--I)if(!AtKey(I))Offset+=2;
-    if(Offset<Tonics)return FMath::Min(2,Tonics-Offset);
-    Offset-=Tonics+Tonics%2;
-    return -FMath::Clamp(FruitBag.Num()-Offset,0,2);
+    const int I=StackAt(Row);
+    if(I==INDEX_NONE)return 0;
+    const int Count=FMath::Min(2,(I<2?Tonics:FruitBag.Num())-2*(I%2));
+    return I<2?Count:-Count;
+}
+
+// G/H strictly follow the missing meter. A numbered slot can also use
+// shield fruit while wounded, preferring health within a mixed stack.
+int ANightFighter::QuickToken(int Row) const
+{
+    for(int Pass=0;Pass<(Row==INDEX_NONE?1:2);++Pass)
+    {
+        const bool WantShield=Health>=100 || Pass==1;
+        if(WantShield && Shield>=100)continue;
+        for(int J=0;J<Ammo;++J)
+        {
+            if(Row!=INDEX_NONE && J!=Row)continue;
+            const int I=StackAt(J);
+            if(I==INDEX_NONE)continue;
+            if(I<2){if(!WantShield)return 0;continue;}
+            for(int K=2*(I%2);K<2*(I%2)+2 && FruitBag.IsValidIndex(K);++K)
+                if(FNightFruit::FromToken(FruitBag[K]).Blue==WantShield)return FruitBag[K];
+        }
+    }
+    return INDEX_NONE;
+}
+
+void ANightFighter::UseSupply(int Row)
+{
+    if(!HasAuthority())return;
+    const int Token=QuickToken(Row);
+    if(Token==0)Heal();
+    else if(Token>0)EatFruit(Token);
 }
 
 bool ANightFighter::CanPack(int Count) const
@@ -413,7 +462,9 @@ void ANightFighter::MoveWeapon(int Request)
 int ANightFighter::ModelAt(int Row) const
 {
     const auto* Weapon=AtKey(Row);
-    return Weapon?Weapon->Type+Ammo*Weapon->Variant:INDEX_NONE;
+    if(Weapon)return Weapon->Type+Ammo*Weapon->Variant;
+    const int Stack=StackAt(Row);
+    return Stack==INDEX_NONE?INDEX_NONE:Ammo*Variants+1+Stack;
 }
 
 // One atomic exchange. Never replay intermediate moves through occupied
@@ -423,8 +474,12 @@ void ANightFighter::SwapRows(int From,int To,int ExpectedFrom,int ExpectedTo)
     if(!CanHandleInventory() || From==To || !Gear.IsValidIndex(From) || !Gear.IsValidIndex(To) ||
        ExpectedFrom<0 || ModelAt(From)!=ExpectedFrom || ModelAt(To)!=ExpectedTo)return;
     auto* A=const_cast<FNightSlot*>(AtKey(From));
-    if(auto* B=const_cast<FNightSlot*>(AtKey(To)))B->Position=From;
-    A->Position=To;
+    auto* B=const_cast<FNightSlot*>(AtKey(To));
+    const int First=StackAt(From),Second=StackAt(To);
+    if(A)A->Position=To;
+    else StackRows[First]=To;
+    if(B)B->Position=From;
+    else if(Second!=INDEX_NONE)StackRows[Second]=From;
     ForceNetUpdate();
 }
 
@@ -727,6 +782,7 @@ void ANightFighter::PackFruit(int Kind)
 {
     if(++FruitSerial>MAX_int32/FNightFruit::Varieties)FruitSerial=1;
     FruitBag.Add(FruitSerial*FNightFruit::Varieties+(Kind-FNightFruit::FirstKind));
+    SyncStacks();
 }
 
 bool ANightFighter::CanHandleInventory() const
@@ -740,6 +796,7 @@ void ANightFighter::EatFruit(int32 Token)
     if(!CanHandleInventory() || !FruitBag.Contains(Token))return;
     if(!FNightFruit::FromToken(Token).Restore(*this))return;
     FruitBag.RemoveSingle(Token);
+    SyncStacks();
     NextAction=Now()+.28f;
     ForceNetUpdate();
 }
@@ -751,6 +808,7 @@ void ANightFighter::DropSupply(int32 Token)
     if(!PlaceDrop(Kind,nullptr))return;
     if(Token==0)--Tonics;
     else FruitBag.RemoveSingle(Token);
+    SyncStacks();
     if(Pilot)Pilot->ClientPickup(TEXT("Dropped ")+ItemName(Kind),false);
     ForceNetUpdate();
 }
@@ -888,7 +946,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade,bool Automatic)
     const int K=Item->Kind;
     bool Announced=false;
     FString Notice=TEXT("+  ")+ItemName(K,Item->Cargo.Variant);
-    if(K==Tonic)Tonics++;
+    if(K==Tonic){Tonics++;SyncStacks();}
     else if(FNightFruit::IsFruit(K))PackFruit(K);
     else if(K==Armor)Shield=FMath::Min(100,Shield+50);
     else if(K==Ammo && Item->Cargo.AmmoFor>=0)
@@ -1932,6 +1990,7 @@ void ANightFighter::Tick(float Dt)
         if(HealPhase()>=1.f)
         {
             --Tonics;
+            SyncStacks();
             Health=FMath::Min(100,Health+55);
             HealAt=-20;
             ForceNetUpdate();

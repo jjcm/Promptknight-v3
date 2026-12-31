@@ -207,8 +207,8 @@ void ANightMode::Scatter(ANightFighter& Player)
                 Slot.Loaded=Slot.Spare=Slot.Tier=Slot.Variant=0;
             }
             else if(Kind==NightRules::Ammo)Player.Gear[Cargo->Type].Spare=0;
-            else if(Kind==NightRules::Tonic)--Player.Tonics;
-            else if(FNightFruit::IsFruit(Kind))Player.FruitBag.RemoveSingle(Drop[J].Token);
+            else if(Kind==NightRules::Tonic){--Player.Tonics;Player.SyncStacks();}
+            else if(FNightFruit::IsFruit(Kind)){Player.FruitBag.RemoveSingle(Drop[J].Token);Player.SyncStacks();}
         }
         else if(Kind==NightRules::Ammo && Cargo->Equipped && PairedGun)
         {

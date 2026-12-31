@@ -521,6 +521,7 @@ struct FArsenalCourse
             UE_LOG(LogTemp,Display,TEXT("Weapon sharing passed: rifle, matching reserve, partial transfer, stale input, last gun."));
             Clear();
             Hero.Tonics=1;
+            Hero.SyncStacks();
             Spawn(Tonic,0,162.);
             To(50);
             break;

@@ -80,12 +80,16 @@ void FUI::Vitals(ANightFighter* Who)
         if(Who->Stamina()>0)Cut(LeftEdge+10,Y-69,1.42*Who->Stamina(),7,Energy,2,2);
         if(Who->Winded())Rect(LeftEdge+80,Y-70,2,9,Paper);
     }
-    Sign(Heal,X+25,Y-74,28,Lime);
-    Text(FString::FromInt(Who->Tonics),X+60,Y-74,26,Paper,Tall,Center);
+    const int Quick=Who->QuickToken();
+    const bool BlueFruit=Quick>0 && FNightFruit::FromToken(Quick).Blue;
+    Sign(Quick<=0?Heal:BlueFruit?Shield:Heart,X+25,Y-74,28,Quick<0?Soft:BlueFruit?Sea:Lime);
+    int Available=Who->Health<100?Who->Tonics:0;
+    for(int Token:Who->FruitBag)if(FNightFruit::FromToken(Token).Blue==(Who->Health>=100))++Available;
+    Text(FString::FromInt(Quick<0?0:Available),X+60,Y-74,26,Paper,Tall,Center);
     if(Book.ShowHints && !P.Watching)
     {
         Key(TEXT("G"),X+113,Y-74,28,25);
-        Text(TEXT("Nectar"),X+137,Y-74,18,Paper,Bold,Left,0,1.5);
+        Text(Quick<0?TEXT("Quick use"):Quick==0?TEXT("Nectar"):BlueFruit?TEXT("Shield fruit"):TEXT("Fruit"),X+137,Y-74,18,Paper,Bold,Left,0,1.5);
     }
 }
 void FUI::HammerGlyph(FUI& UI,double X,double Y,double Size)
