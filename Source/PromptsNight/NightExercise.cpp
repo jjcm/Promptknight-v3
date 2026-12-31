@@ -2081,7 +2081,9 @@ void ANightPilot::Exercise(float Dt)
                 if(Frame==39)Row=3;
                 if(Frame==40)Row=4;
                 const bool AmmoHover=Manage && (Frame==42 || Frame==45);
-                LastMouse=H->Size*.5+(AmmoHover?FVector2D(188.,414.):FVector2D(237.,147.+Row*98.-450.))*Scale;
+                const double First=FParse::Param(FCommandLine::Get(),TEXT("NightSpecialPreview"))?178.:104.;
+                const FVector2D Point=AmmoHover?FVector2D(988.,First+538.):FVector2D(1037.,First+43.+Row*98.);
+                LastMouse=H->Size*.5+(Point-FVector2D(800.,450.))*Scale;
             }
             if(Frame==8)Capture(TEXT("Inventory"));
             if(Manage && Frame==14)

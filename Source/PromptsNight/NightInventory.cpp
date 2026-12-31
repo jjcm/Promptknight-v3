@@ -117,7 +117,15 @@ static void SpecialSlots(FUI& UI,const ANightFighter& Who,double X,double Y)
 
 void FUI::Inventory(const ANightFighter& Who)
 {
-    constexpr double Y=104.,Pitch=98.,Panel=58.,X=926.,W=616.,Edge=X+W;
+    bool Special=false;
+#if !UE_BUILD_SHIPPING
+    static const bool Study=FParse::Param(FCommandLine::Get(),TEXT("NightSpecialPreview")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("NightInventoryVisit"));
+    Special=Study;
+#endif
+    const double Y=Special?178.:104.;
+    const double AmmoY=Y+492.,SummaryY=AmmoY+79.;
+    constexpr double Pitch=98.,Panel=58.,X=926.,W=616.,Edge=X+W;
     constexpr int Hammer=NightRules::Ammo;
     const auto Has=[&](int I){return Who.AtKey(I)!=nullptr;};
     const int Current=Who.UsingTool() || !Who.Gear.IsValidIndex(Who.Gun) || !Who.Gear[Who.Gun].Equipped?
@@ -140,6 +148,9 @@ void FUI::Inventory(const ANightFighter& Who)
     Text(FString::FromInt(Who.Health),Edge-146,60,22,Paper,Bold);
     Sign(Shield,Edge-80,60,22,Sea);
     Text(FString::FromInt(Who.Shield),Edge-62,60,22,Paper,Bold);
+#if !UE_BUILD_SHIPPING
+    if(Special)SpecialSlots(*this,Who,X,104);
+#endif
     const bool Ready=Who.Armed() && !Who.HandsBusy() && !Who.Staged && Who.SwapAt<0 && Who.HealAt<0;
     auto Action=[&](int Command,int Value,const FString& Caption,double U,double V,double Width,C Color,bool Enabled=true)
     {
@@ -151,7 +162,7 @@ void FUI::Inventory(const ANightFighter& Who)
         Text(Caption,U+Width*.5,V+16,17,Over?Night:Active?Color:Tint(Soft,.65),Bold,Center,Width-9);
     };
     const int Quick=Who.QuickToken();
-    const bool OnAmmo=M.X>=X && M.X<Edge && M.Y>=818 && M.Y<888;
+    const bool OnAmmo=M.X>=X && M.X<Edge && M.Y>=AmmoY && M.Y<AmmoY+70;
     for(int I=0;I<Hammer;++I)
     {
         const double V=Y+Pitch*I;
@@ -224,77 +235,70 @@ void FUI::Inventory(const ANightFighter& Who)
             TEXT("SHIELD"):TEXT("HEALTH"),U+69,M.Y-43,25,Sea,Tall,Center);
     }
 
-    bool Special=false;
-#if !UE_BUILD_SHIPPING
-    static const bool Study=FParse::Param(FCommandLine::Get(),TEXT("NightSpecialPreview")) &&
-        FParse::Param(FCommandLine::Get(),TEXT("NightInventoryVisit"));
-    Special=Study;
-    if(Special)SpecialSlots(*this,Who,X,744);
-#endif
-    Cut(X,596,W,Special?140:213,Tint(Night,.96),10,11);
+    Cut(X,AmmoY,W,70,Tint(Night,.94),8,9);
+    for(int K=0;K<Who.Gear.Num();++K)
+    {
+        const auto& Pool=Who.Gear[K];
+        const auto& Weapon=NightRules::Gun(K,Pool.Variant);
+        const double Mid=X+W*(K+.5)/Hammer;
+        Text(Weapon.Class,Mid,AmmoY+19,16,Soft,Bold,Center,110);
+        if(OnAmmo && !Dragging && FMath::Abs(M.X-Mid)<W/(2*Hammer) && Pool.Spare>0)
+        {
+            const int Amount=FMath::Min(Pool.Spare,Weapon.Magazine);
+            Action(NightKeys::BagAmmo,K+Pool.Variant*Hammer,FString::Printf(TEXT("Drop %d"),Amount),
+                Mid-54,AmmoY+32,108,Sea);
+        }
+        else
+        {
+            AmmoGlyph(K,Mid-23,AmmoY+46,34);
+            Text(FString::FromInt(Pool.Spare),Mid+17,AmmoY+46,21,Paper,Bold,Center,45);
+        }
+    }
+    Cut(X,SummaryY,W,Special?140:213,Tint(Night,.96),10,11);
     if(const auto* Selected=Who.AtKey(Preview))
     {
         const auto Stats=NightRules::RankedGun(Selected->Type,Selected->Tier,Selected->Variant);
-        Text(FString(Stats.Name).ToUpper(),X+24,634,37,Hue(NightRules::TierColor(Selected->Tier)),Tall,Left,305);
-        Text(Stats.Role,Edge-24,635,19,Paper,Bold,Right,254);
+        Text(FString(Stats.Name).ToUpper(),X+24,SummaryY+38,37,Hue(NightRules::TierColor(Selected->Tier)),Tall,Left,305);
+        Text(Stats.Role,Edge-24,SummaryY+39,19,Paper,Bold,Right,254);
         const auto Advice=Wrap(Stats.Tip,18,Normal,W-48,2);
-        for(int J=0;J<Advice.Num();++J)Text(Advice[J],X+24,671+22*J,18,Paper);
+        for(int J=0;J<Advice.Num();++J)Text(Advice[J],X+24,SummaryY+75+22*J,18,Paper);
         Text(FString::Printf(TEXT("%.1f damage    /    Full to %.0f m    /    %.2f s reload"),
-            Stats.Damage*Stats.Pellets,Stats.Falloff*.01f,Stats.Reload),X+24,Special?716:724,19,Sea,Bold,Left,W-48);
+            Stats.Damage*Stats.Pellets,Stats.Falloff*.01f,Stats.Reload),X+24,Special?SummaryY+120:SummaryY+128,19,Sea,Bold,Left,W-48);
     }
     else if(Preview==Hammer)
     {
-        HammerGlyph(*this,X+92,675,82.);
-        Text(TEXT("TIDEBREAKER"),X+176,650,33,Sea,Tall);
-        Text(TEXT("Always carried   /   Melee hammer"),X+176,695,19,Paper);
+        HammerGlyph(*this,X+92,SummaryY+79,82.);
+        Text(TEXT("TIDEBREAKER"),X+176,SummaryY+54,33,Sea,Tall);
+        Text(TEXT("Always carried   /   Melee hammer"),X+176,SummaryY+99,19,Paper);
     }
     else
     {
         const int Family=Who.StackAt(Preview);
         const bool Bottle=Who.SupplyAt(Preview)>0,ForShield=Family>=Who.ShieldStack;
         const C Accent=ForShield?Sea:Lime;
-        Text(Bottle?TEXT("NECTAR"):ForShield?TEXT("SHIELD FRUIT"):TEXT("HEALTH FRUIT"),X+24,634,34,Accent,Tall);
-        Text(FString::Printf(TEXT("%d / %d"),Who.StackSize(Family),Who.PerStack),Edge-24,634,20,Paper,Bold,Right);
+        Text(Bottle?TEXT("NECTAR"):ForShield?TEXT("SHIELD FRUIT"):TEXT("HEALTH FRUIT"),X+24,SummaryY+38,34,Accent,Tall);
+        Text(FString::Printf(TEXT("%d / %d"),Who.StackSize(Family),Who.PerStack),Edge-24,SummaryY+38,20,Paper,Bold,Right);
         const int Before=ForShield?Who.Shield:Who.Health;
         const int After=FMath::Min(100,Before+(Bottle?Who.NectarGain:FNightFruit::Gain));
         Text(Bottle?FString::Printf(TEXT("+%d HP after %.2f seconds"),Who.NectarGain,NightRules::HealSeconds):
-            FString::Printf(TEXT("+%d %s instantly"),FNightFruit::Gain,ForShield?TEXT("shield"):TEXT("HP")),X+24,677,21,Paper,Bold);
+            FString::Printf(TEXT("+%d %s instantly"),FNightFruit::Gain,ForShield?TEXT("shield"):TEXT("HP")),X+24,SummaryY+81,21,Paper,Bold);
         Text(FString::Printf(TEXT("%d → %d   (+%d %s)"),Before,After,After-Before,ForShield?TEXT("shield"):TEXT("HP")),
-            Edge-24,677,20,Accent,Bold,Right,235);
+            Edge-24,SummaryY+81,20,Accent,Bold,Right,235);
         if(Bottle)
         {
-            Box(X+24,712,W-48,9,Tint(Soft,.22),3);
-            if(After)Box(X+24,712,(W-48)*After/100.,9,Accent,3);
-            if(Before)Box(X+24,712,(W-48)*Before/100.,9,Tint(Night,.58),3);
+            Box(X+24,SummaryY+116,W-48,9,Tint(Soft,.22),3);
+            if(After)Box(X+24,SummaryY+116,(W-48)*After/100.,9,Accent,3);
+            if(Before)Box(X+24,SummaryY+116,(W-48)*Before/100.,9,Tint(Night,.58),3);
         }
         else for(int J=0;J<Who.StackSize(Family);++J)
             Text(FString::Printf(TEXT("%d   %s"),J+1,FNightFruit::FromToken(Who.FruitToken(Family,J)).Name()),
-                X+24+J*285,718,18,Soft,Bold,Left,275);
+                X+24+J*285,SummaryY+122,18,Soft,Bold,Left,275);
     }
-    const double ButtonX=X+(Special?210:22),ButtonY=Special?40:752;
+    const double ButtonX=X+(Special?210:22),ButtonY=Special?40:SummaryY+156;
     if(!Dragging)Tap(TEXT("details"),ButtonX,ButtonY,206,39);
     Box(ButtonX,ButtonY,206,39,Tint(Sea,.16),6);
     Text(P.BagDetails?TEXT("I   Hide details"):TEXT("I   Details"),ButtonX+103,ButtonY+19,19,Sea,Bold,Center);
-    if(!Special)Text(TEXT("↑ ↓   Browse     ← →   Move     Enter   Use"),Edge-23,772,16,Paper,Bold,Right,344);
-    Cut(X,818,W,70,Tint(Night,.94),8,9);
-    for(int K=0;K<Who.Gear.Num();++K)
-    {
-        const auto& Pool=Who.Gear[K];
-        const auto& Weapon=NightRules::Gun(K,Pool.Variant);
-        const double Mid=X+W*(K+.5)/Hammer;
-        Text(Weapon.Class,Mid,837,16,Soft,Bold,Center,110);
-        if(OnAmmo && !Dragging && FMath::Abs(M.X-Mid)<W/(2*Hammer) && Pool.Spare>0)
-        {
-            const int Amount=FMath::Min(Pool.Spare,Weapon.Magazine);
-            Action(NightKeys::BagAmmo,K+Pool.Variant*Hammer,FString::Printf(TEXT("Drop %d"),Amount),
-                Mid-54,850,108,Sea);
-        }
-        else
-        {
-            AmmoGlyph(K,Mid-23,864,34);
-            Text(FString::FromInt(Pool.Spare),Mid+17,864,21,Paper,Bold,Center,45);
-        }
-    }
+    if(!Special)Text(TEXT("↑ ↓   Browse     ← →   Move     Enter   Use"),Edge-23,SummaryY+176,16,Paper,Bold,Right,344);
     Text(TEXT("F   Tidebreaker"),Panel,806,21,Current==Hammer?Sea:Paper,Bold,Left,0,2);
     Text(Who.HealAt>=0?TEXT("Drinking Nectar…"):Quick<0?TEXT("G   Quick use"):
         Quick==0?TEXT("G   Nectar"):FString::Printf(TEXT("G   %s"),FNightFruit::FromToken(Quick).Name()),
