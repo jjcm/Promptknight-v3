@@ -1,5 +1,7 @@
 #include "NightFlightArt.h"
-#include "NightBrushLife.h"
+#include "NightWildlife.h"
+#include "NightMode.h"
+#include "NightSurface.h"
 #include "NightFighter.h"
 #include "NightSound.h"
 #include "NightRules.h"
@@ -1110,6 +1112,7 @@ static FPose Beat(double Phase,const FBreed& Breed)
 /** What the local player sees, in the island's space. Until there is a camera every bird is in range. */
 struct FWatch
 {
+    const ANightState* Game=nullptr;
     V Eye=V(0.,0.,-1.e7),Look=V::ForwardVector;
     double Cone=UE_DOUBLE_PI; // half angle, with a margin so a pose is fresh before it enters
     double Zoom=1.e6;         // a scope brings birds nearer, so they keep their size for longer
@@ -1146,13 +1149,42 @@ struct FFlock
     double Age=0.,Show=0.;     // seconds since it came to this haunt, and the scale of its last pose
     double Since=0.,Unseen=0.; // seconds since that pose, and since it was last on screen
     double Flushed=8.;
+    void Plan(const FHaunt& Place,bool Render);
     bool Asleep=false,Fresh=false;
 
     const FBreed& Kind() const {return Breeds[Haunt.Species];}
 };
 
-/** Poses one bird in the space of its flock and writes its vertices. */
-static void Fly(const FFlock& Flock,const FBird& Bird,double Time,const FWatch& Watch,const FTransform& Anchor,V* P,V* N)
+static double SinceEvent(const ANightState* State,int Id)
+{
+    if(State)
+        for(const auto& Pulse:State->BirdEvents)
+            if(Pulse.Id==Id)return FMath::Max(0.,double(NightRules::Now(State->GetWorld())-Pulse.At));
+    return -1.;
+}
+
+struct FWingContact
+{
+    FTransform Frame;
+    V Chest,Head,Arm[2],Spread[2];
+    double Skull=0.;
+    bool Trace(V From,V Axis,FNightContact& Hit) const
+    {
+        bool Found=NightFauna::Ellipsoid(From,Axis,Frame,V::ZeroVector,Chest,Hit);
+        Found|=NightFauna::Ellipsoid(From,Axis,Frame,Head,V(Skull),Hit);
+        for(int K=0;K<2;K++)
+        {
+            const V Across=Frame.TransformVectorNoScale(Spread[K]);
+            const FTransform Shape(FRotationMatrix::MakeFromXY(Frame.GetRotation().GetAxisX(),Across).ToQuat(),
+                Frame.TransformPositionNoScale(Arm[K]+.5*Spread[K]));
+            Found|=NightFauna::Ellipsoid(From,Axis,Shape,V::ZeroVector,{Chest.Y*1.32,Across.Size()*.56,Chest.Y*.42},Hit);
+        }
+        return Found;
+    }
+};
+
+/** Render and hit tests sample the same articulated flight in server time. */
+static void Fly(const FFlock& Flock,const FBird& Bird,double Time,const FWatch& Watch,const FTransform& Anchor,V* P,V* N,FWingContact* Contact=nullptr)
 {
     const FBreed& Breed=Flock.Kind();
     const FBeat& Gait=Breed.Beat;
@@ -1201,7 +1233,7 @@ static void Fly(const FFlock& Flock,const FBird& Bird,double Time,const FWatch& 
     Stance.Tail=FRotator(2.-5.*Work*sin(Turn-1.2),0.,Breed.Tail.Twist*(Stance.Lean+.3*sin(1.7*Calm+Bird.Seed)));
 
     const double Rock=Bird.Young?7.*sin(1.9*Calm+Bird.Seed):2.5*sin(.9*Calm+Bird.Seed);
-    const FQuat Body=FRotationMatrix::MakeFromXZ(Nose,Load).ToQuat()
+    FQuat Body=FRotationMatrix::MakeFromXZ(Nose,Load).ToQuat()
         *FRotator(3.5+1.5*Flow.Soar+2.*Work*sin(Turn+.6),0.,Rock*(1.-.6*Hard)).Quaternion();
 
     // The head stays closer to level than the body, and now and then it looks about.
@@ -1242,17 +1274,40 @@ static void Fly(const FFlock& Flock,const FBird& Bird,double Time,const FWatch& 
         const double Lift=FMath::Square(sin(Fraction*PI));
         At+=(V(0,0,426.+72.*sin(Bird.Seed))+Beam*(284.*sin(1.3*Bird.Seed)))*Lift;
     }
-    // Make way for a camera gliding through the flock: aside, or over the top if it is dead ahead. Never down.
-    const V Gap=At-Watch.Eye;
-    const double Distance=Gap.Size(),Close=FMath::Max(0.,1.-Distance/1400.);
-    const double Aside=(Gap|Beam)/(FMath::Abs(Gap|Beam)+200.);
-    At+=(Beam*Aside+V(0.,0.,1.-FMath::Abs(Aside)))*(700.*Close*Close);
-
+    // A passing spectator must never displace a target. The fall belongs
+    // to the same individual across camera cuts and streamed-out flocks.
+    const double Fallen=SinceEvent(Watch.Game,Bird.Index);
+    if(Fallen>=1.12)
+    {
+        if(P)for(int K=0;K<Flock.Model.Knots.Num();++K){P[K]=V::ZeroVector;N[K]=V::UpVector;}
+        return;
+    }
+    if(Fallen>=0.)
+    {
+        At.Z-=490.*Fallen*Fallen;
+        Body=Body*FRotator(-63.*Fallen,0.,(Bird.Index&1?1.:-1.)*203.*Fallen).Quaternion();
+        Stance.Wings.Stroke=V(-57.,18.,24.);
+    }
     FBone Bones[BoneCount];
     Articulate(Breed,Stance,Bones);
+    if(Contact)
+    {
+        Contact->Frame=FTransform(Body,At);
+        Contact->Chest=V(20.*Breed.Body.Long,7.5*Breed.Body.Stout,7.*Breed.Body.Stout)*Bird.Size;
+        Contact->Head=Bones[Skull].Point(V(3.,0.,0.))*Bird.Size;
+        Contact->Skull=5.4*Breed.Body.Head*Bird.Size;
+        for(int K=0;K<2;++K)
+        {
+            auto* Arm=Bones+Wing+K*WingBones;
+            Contact->Arm[K]=Arm[0].At*Bird.Size;
+            Contact->Spread[K]=(Arm[Stations-1].At-Arm[0].At)*(Bird.Size*1.36);
+        }
+        return;
+    }
+    const double Distance=V::Dist(At,Watch.Eye);
     const FBone Frame=Joint(Anchor.InverseTransformPositionNoScale(At),Anchor.InverseTransformRotation(Body));
     // Distant birds dwindle to nothing before the cull distance takes the flock away.
-    const double Far=Range(Breed,Watch),Size=Bird.Size*Flock.Show*(1.-FMath::SmoothStep(.86*Far,Far,Distance));
+    const double Far=Range(Breed,Watch),Size=Bird.Size*Flock.Show*(1.-FMath::SmoothStep(.77,1.12,Fallen))*(1.-FMath::SmoothStep(.86*Far,Far,Distance));
     for(FBone& Bone:Bones)
         Bone={Frame.Point(Bone.At*Size),Frame.Rotate(Bone.X),Frame.Rotate(Bone.Y),Frame.Rotate(Bone.Z)};
     for(int K=0;K<Flock.Model.Knots.Num();++K)
@@ -1262,6 +1317,30 @@ static void Fly(const FFlock& Flock,const FBird& Bird,double Time,const FWatch& 
         P[K]=Bone.At+Bone.Rotate(Knot.At)*Size;
         N[K]=Bone.Rotate(Knot.Normal);
     }
+}
+
+void FFlock::Plan(const FHaunt& Place,bool Render)
+{
+    Haunt=Place;
+    const auto& Breed=Kind();
+    Course=Chart(Haunt,Breed);
+    // Width is fixed by the breed's resting skeleton. Build at most one
+    // temporary model per species in headless play, never a scene component.
+    static double Width[UE_ARRAY_COUNT(Breeds)]{};
+    auto& Span=Width[Haunt.Species];
+    if(Render)
+    {
+        Model=FSculptor(Breed,Bounce(Course)).Build();
+        Span=Model.Width;
+    }
+    else if(!Span)Span=FSculptor(Breed,Bounce(Course)).Build().Width;
+    Birds=Gather(Haunt,Breed,Span);
+    Middle=Spread=0.;
+    for(const FBird& Bird:Birds)Middle+=Bird.Lag/Birds.Num();
+    for(const FBird& Bird:Birds)
+        Spread=FMath::Max(Spread,1.2*Breed.Habit.Pace*FMath::Abs(Bird.Lag-Middle)
+            +FMath::Abs(Bird.Side)+(1.5+Breed.Habit.Weave)*Breed.Span);
+    Start=Course.Lap()*(1.+Haunt.Phase)+Course.Leave+Middle;
 }
 
 /** Every haunt always has its birds, whose place depends only on the clock. The few flocks nearest the camera are
@@ -1275,7 +1354,6 @@ struct FSky
     TArray<V> P,N; // shared by whichever flock is being posed
     V Eye=V::ZeroVector;
     double Clock=0.,Notice=0.,Chirp=-30.;
-    FBrushLife Woodland;
     bool Met=false; // whether there has been a camera yet
 
     /** The component carries the flock along its route, so temporal antialiasing sees the true motion. */
@@ -1298,17 +1376,8 @@ struct FSky
     void Settle(FFlock& Flock,const FHaunt& Haunt,const FWatch& Watch,bool Grown)
     {
         Flock.Flushed=8.;
-        Flock.Haunt=Haunt;
+        Flock.Plan(Haunt,true);
         const FBreed& Breed=Flock.Kind();
-        Flock.Course=Chart(Haunt,Breed);
-        Flock.Model=FSculptor(Breed,Bounce(Flock.Course)).Build();
-        Flock.Birds=Gather(Haunt,Breed,Flock.Model.Width);
-        Flock.Middle=Flock.Spread=0.;
-        for(const FBird& Bird:Flock.Birds)Flock.Middle+=Bird.Lag/Flock.Birds.Num();
-        for(const FBird& Bird:Flock.Birds)
-            Flock.Spread=FMath::Max(Flock.Spread,1.2*Breed.Habit.Pace*FMath::Abs(Bird.Lag-Flock.Middle)
-                +FMath::Abs(Bird.Side)+(1.5+Breed.Habit.Weave)*Breed.Span);
-        Flock.Start=Flock.Course.Lap()*(1.+Haunt.Phase)+Flock.Course.Leave+Flock.Middle;
         Flock.Age=Grown?10.:0.;
         Flock.Show=Grown?1.:0.;
         Flock.Since=Flock.Unseen=0.;
@@ -1376,7 +1445,8 @@ struct FSky
     {
         UProceduralMeshComponent* Skin=Flock.Skin.Get();
         if(!Skin)return;
-        Flock.Flushed+=Dt;
+        const double Alarm=SinceEvent(Watch.Game,-1-Flock.Haunt.Number);
+        Flock.Flushed=Watch.Game?(Alarm>=0.?Alarm:8.):Flock.Flushed+Dt;
         Flock.Age+=Dt;
         if(Flock.Fresh)
         {
@@ -1428,15 +1498,17 @@ struct FSky
         FWatch Watch;
         const USceneComponent* Root=Perch.Get();
         if(!Root || !Observe(*Root,Watch))return;
+        if(const auto* State=Root->GetWorld()->GetGameState<ANightState>();State && State->OnIsland())
+        {
+            Watch.Game=State;
+            Clock=NightRules::Now(Root->GetWorld());
+        }
         const bool Cut=!Met || V::DistSquared(Watch.Eye,Eye)>FMath::Square(15000.);
         Met=true;
         Eye=Watch.Eye;
         Migrate(Watch,Cut);
         if(auto* Land=Cast<ANightIsland>(Root->GetOwner()))
         {
-            const auto* PC=Land->GetWorld()->GetFirstPlayerController();
-            const APawn* Pawn=PC?PC->GetPawn():nullptr;
-            const V Threat=Pawn?Pawn->GetActorLocation():Watch.Eye;
             const V Far(0,0,-1.e6);
             V Report=Far;
             if((Notice-=Dt)<=0.)
@@ -1450,10 +1522,9 @@ struct FSky
                     if(To<FMath::Square(4870.) && To<V::DistSquared(Watch.Eye,Report))Report=It->LastMuzzle;
                 }
             }
-            const bool Rustle=Woodland.Wander(*Land,Watch.Eye,Report,Threat,Dt,Cut);
             if(Report!=Far)
             {
-                bool Startled=Rustle;
+                bool Startled=false;
                 for(auto& Flock:Flocks)if(!Flock.Kind().Lantern && Flock.Flushed>6. &&
                     V::DistSquared2D(Report,Stage(Flock).GetLocation())<FMath::Square(6870.))
                 {
@@ -1472,7 +1543,6 @@ struct FSky
 
     void Release()
     {
-        Woodland.Clear();
         for(FFlock& Flock:Flocks)
             if(UProceduralMeshComponent* Skin=Flock.Skin.Get())Skin->DestroyComponent();
     }
@@ -1496,3 +1566,170 @@ void FFlightArt::Tick(float SecondsDelta)
     if(Aviary && SecondsDelta>0.f)Aviary->Advance(FMath::Min(double(SecondsDelta),.1));
 }
 }
+
+namespace ShoalArt::HighRoost
+{
+struct FRange
+{
+    struct FMark
+    {
+        int Id;
+        V Center;
+        double Padding;
+        int Index;
+    };
+    struct FPass
+    {
+        FFlock Flock;
+        TArray<FMark,TInlineAllocator<8>> Marks;
+    };
+    TWeakObjectPtr<ANightState> State;
+    TArray<FHaunt> Surveyed;
+    TMap<int,FPass> Nearby;
+    double Clock=0.;
+
+    void Locate(const ANightMode& Host)
+    {
+        if(Surveyed.IsEmpty())
+        {
+            Surveyed=Survey();
+            Surveyed.Add({FVector2D::ZeroVector,0.,.0433,Lamplighter,1000});
+        }
+        TSet<int> Wanted;
+        Wanted.Add(1000);
+        // Use the same four closest haunts as the client. A remote teammate
+        // on another coast still gets hit tests in their own location.
+        for(const ANightFighter* Player:Host.Fighters)
+        {
+            if(!IsValid(Player) || Player->Bot || !Player->Alive())continue;
+            const FVector2D Here(Player->GetActorLocation());
+            TArray<TPair<double,int>,TInlineAllocator<128>> Ranked;
+            for(const auto& Haunt:Surveyed)if(Haunt.Number!=1000)
+                Ranked.Emplace(FVector2D::DistSquared(Haunt.At,Here),Haunt.Number);
+            Ranked.Sort([](const auto& A,const auto& B){return A.Key==B.Key?A.Value<B.Value:A.Key<B.Key;});
+            for(int I=0;I<FMath::Min(FSky::Regulars,Ranked.Num());++I)Wanted.Add(Ranked[I].Value);
+        }
+        for(auto It=Nearby.CreateIterator();It;++It)if(!Wanted.Contains(It.Key()))It.RemoveCurrent();
+        for(int Id:Wanted)if(!Nearby.Contains(Id))
+        {
+            auto& Entry=Nearby.Add(Id);
+            Entry.Flock.Plan(Id==1000?Surveyed.Last():Surveyed[Id],false);
+        }
+    }
+
+    void Pulse(int Id)
+    {
+        auto* Game=State.Get();
+        if(!Game || SinceEvent(Game,Id)>=0.)return;
+        auto& Event=Game->BirdEvents.AddDefaulted_GetRef();
+        Event.Id=Id;
+        Event.At=NightRules::Now(Game->GetWorld());
+        Game->ForceNetUpdate();
+    }
+
+    void Advance(ANightMode& Host,bool Scan,bool Listen)
+    {
+        State=Host.Match.Get();
+        Clock=NightRules::Now(Host.GetWorld());
+        if(Scan)
+        {
+            Host.Match->BirdEvents.RemoveAllSwap([this](const auto& Event)
+                {return Event.Id<0 && Clock-Event.At>6.;},EAllowShrinking::No);
+            Locate(Host);
+        }
+        for(auto& Entry:Nearby)
+        {
+            auto& Flock=Entry.Value.Flock;
+            const int Alert=-1-Flock.Haunt.Number;
+            if(Listen && !Flock.Kind().Lantern && SinceEvent(State.Get(),Alert)<0.)
+            {
+                const V Heart=Flock.Course.Read(Clock+Flock.Start-Flock.Middle).At;
+                for(const ANightFighter* Fighter:Host.Fighters)
+                {
+                    if(!IsValid(Fighter) || Clock-Fighter->LastShot>.19 || Fighter->LastMuzzle.IsNearlyZero())continue;
+                    if(V::DistSquared2D(Fighter->LastMuzzle,Heart)<FMath::Square(6870.)){Pulse(Alert);break;}
+                }
+            }
+            const double Scare=SinceEvent(State.Get(),Alert);
+            Flock.Flushed=Scare<0.?8.:Scare;
+            auto& Marks=Entry.Value.Marks;
+            Marks.Reset();
+            for(int J=0;J<Flock.Birds.Num();++J)
+            {
+                const FBird& Bird=Flock.Birds[J];
+                if(SinceEvent(State.Get(),Bird.Index)>=0.)continue;
+                const double Pad=FMath::Abs(Bird.Side)+FMath::Abs(Bird.Lift)+
+                    Flock.Kind().Span*(1.55+Flock.Kind().Habit.Weave)+(Scare<0.?0.:850.);
+                Marks.Add({Bird.Index,Flock.Course.Read(Clock+Flock.Start-Bird.Lag).At,Pad,J});
+            }
+        }
+    }
+
+    FWingContact Body(const FFlock& Flock,const FMark& Mark) const
+    {
+        FWingContact Out;
+        Fly(Flock,Flock.Birds[Mark.Index],Clock+Flock.Start,FWatch{},FTransform::Identity,nullptr,nullptr,&Out);
+        return Out;
+    }
+
+    int Trace(V From,V Axis,FNightContact& Hit) const
+    {
+        int Best=INDEX_NONE;
+        for(const auto& Entry:Nearby)
+        {
+            const auto& Flock=Entry.Value.Flock;
+            for(const FMark& Mark:Entry.Value.Marks)
+            {
+                const V Gap=Mark.Center-From;
+                const double Along=FMath::Clamp(Gap|Axis,0.,Hit.Distance);
+                if((Gap-Axis*Along).SizeSquared()>Mark.Padding*Mark.Padding)continue;
+                if(SinceEvent(State.Get(),Mark.Id)>=0.)continue;
+                if(Body(Flock,Mark).Trace(From,Axis,Hit))Best=-Mark.Id-2;
+            }
+        }
+        return Best;
+    }
+};
+}
+
+void FNightWildlife::AdvanceSky(ANightMode& Host,bool Survey,bool ListenForShots)
+{
+    if(!Sky)Sky=MakeShared<ShoalArt::HighRoost::FRange>();
+    Sky->Advance(Host,Survey,ListenForShots);
+}
+int FNightWildlife::TraceSky(FVector From,FVector Axis,FNightContact& Contact) const
+{
+    return Sky?Sky->Trace(From,Axis,Contact):INDEX_NONE;
+}
+void FNightWildlife::HitBird(int Id)
+{
+    if(Sky)Sky->Pulse(Id);
+}
+
+#if !UE_BUILD_SHIPPING
+bool FNightWildlife::CheckSky()
+{
+    if(!Sky || !Sky->State.IsValid())return false;
+    int Count=0;
+    for(const auto& Pair:Sky->Nearby)
+    {
+        const auto& Flock=Pair.Value.Flock;
+        for(const auto& Mark:Pair.Value.Marks)
+        {
+            const auto Body=Sky->Body(Flock,Mark);
+            const FVector Axis=Body.Frame.GetUnitAxis(EAxis::X);
+            const FVector From=Body.Frame.GetLocation()-Axis*(Body.Chest.X+15.);
+            FNightContact Hit;
+            Hit.Distance=Body.Chest.X+15.;
+            const int Id=TraceSky(From,Axis,Hit);
+            if(Id!=-Mark.Id-2 || Hit.Distance<=0.)return false;
+            this->Hit(Id);
+            Hit.Distance=Body.Chest.X+15.;
+            if(TraceSky(From,Axis,Hit)==Id)return false;
+            ++Count;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Flight contacts verified %d birds in %d flocks"),Count,Sky->Nearby.Num());
+    return Count>1;
+}
+#endif

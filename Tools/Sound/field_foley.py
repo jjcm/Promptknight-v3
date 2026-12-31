@@ -224,7 +224,31 @@ def urgent(r):
         r.lay(db-12., r.thud(at+.005, 354., 226., .021))
 
 
+def last_round(r):
+    # One seekable cue. Start further in for shorter flights so the hit
+    # and the shape burst stay together, even on a short shotgun finish.
+    hit = 1.08
+    t = r.t
+    slide = np.minimum(t / hit, 1.)
+    wake = ease(t/.058)*(.4+.6*slide)*ease((hit-t)/.023)
+    drift = 1.-.67*np.sin(slide*3.46)
+    r.lay(-9., r.wash(wake, 490.*drift, .50, .75))
+    r.lay(-13., r.wash(wake, 2220.*drift, .27, .87))
+    r.lay(-20., np.sin(D/RATE*np.cumsum(1130.*drift))*wake)
+    r.lay(-10., r.haze(94., 960., -3.)*r.hump(hit-.115, .49, .07))
+    r.lay(-9., r.haze(1610., 6700.)*r.hump(hit-.031, .052, .011))
+    r.lay(0., r.thud(hit, 240., 59., .104))
+    r.lay(-4., r.haze(91., 2300., -2.)*r.press(hit, .001, .093))
+    r.lay(-3., r.haze(2350., 9200.)*r.press(hit+.005, .0005, .019))
+    # Small ringing fragments decelerate into the victory chord.
+    for i, pitch in enumerate((1174.66, 1760., 2349.32, 2936.65, 3520.)):
+        at = hit+.01+i*i*.009
+        r.lay(-13.-i, r.drop(at, struck(pitch, ((1.,1.,.13), (1.994,.3,.062)),.00085,.53)))
+    r.lay(-7., r.haze(126., 790., -3.)*r.press(hit+.085, .025, .19))
+
+
 def actions(Take):
+    yield Take('LastRound', 1.99, last_round, -19.5)
     yield Take('BlenderSpin', 2.44, blender, -13.8, wide=True)
     yield Take('PanelIn', .27, partial(interface, back=False), -14.)
     yield Take('PanelOut', .27, partial(interface, back=True), -15.)

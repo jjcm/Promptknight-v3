@@ -16,7 +16,7 @@ void UNightTreasure::Mix(ANightPilot& Pilot,const ANightState& Match,float Dt)
     UWorld* World=GetWorld();
     if(!World || World->GetNetMode()==NM_DedicatedServer)return;
     const auto* Viewer=Pilot.GetViewTarget();
-    const bool Active=Viewer && Match.OnIsland() && Match.Phase!=ENightPhase::Results;
+    const bool Active=!Pilot.HostingOnly && !Pilot.ReportOpen() && Viewer && Match.OnIsland() && Match.Phase!=ENightPhase::Results;
     const FVector Body=Viewer?Viewer->GetActorLocation():FVector::ZeroVector;
     const double Time=World->GetTimeSeconds();
     const float Delta=FMath::Min(Dt,.09f);
@@ -180,7 +180,7 @@ void UNightTreasure::Mix(ANightPilot& Pilot,const ANightState& Match,float Dt)
             Choir->SetLowPassFilterFrequency(Occluded?1450.f:19200.f);
         }
     }
-    Level=FMath::FInterpTo(Level,Goal,Delta,Goal>Level?3.9f:9.5f);
+    Level=Pilot.ReportOpen() || Pilot.HostingOnly?0.f:FMath::FInterpTo(Level,Goal,Delta,Goal>Level?3.9f:9.5f);
     if(Choir)
     {
         Choir->SetVolumeMultiplier(Level);

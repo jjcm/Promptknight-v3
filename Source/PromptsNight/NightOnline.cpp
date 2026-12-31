@@ -26,8 +26,8 @@ namespace NightNetProtocol
 {
     // Keep the pool and the first compatible build together. Bump both
     // when the replicated layout, simulation or world becomes incompatible.
-    constexpr int32 Wire = 9;
-    constexpr const TCHAR* FirstBuild = TEXT("0.8.7");
+    constexpr int32 Wire = 10;
+    constexpr const TCHAR* FirstBuild = TEXT("0.8.8");
 }
 
 FString FNightReply::Error() const
@@ -280,13 +280,23 @@ void UNightOnline::Pump(ANightPilot& Local)
 #if PLATFORM_LINUX
             if(Keyring && !Auth.IsEmpty())Keyring->Remember(Auth);
 #else
-            if(!Sandbox && !Auth.IsEmpty() && !NightPass::Store(Auth))Error(TEXT("Signed in for this session only."));
+            if(!Sandbox && !Auth.IsEmpty() && !NightPass::Store(Auth))
+            {
+#if PLATFORM_WINDOWS
+                Error(TEXT("Signed in for this session only. Windows Credential Manager couldn't save this login."));
+#else
+                Error(TEXT("Signed in for this session only."));
+#endif
+            }
 #endif
         });
     }
     if(SignedIn() && !Auth.IsEmpty())
     {
         if(!Updating() && Now>=NextSocial && !Polling && !Requesting && !Departing)Social();
+        if(InParty() && LocalGame() && !Updating() && !Matched() && !Departing && Online &&
+           (Local.Screen==ENightScreen::Play || (Local.Screen==ENightScreen::Network && Panel==0)))
+            TurnPreviews(Local,Now);
         if(Now>=NextStats && LocalGame() && !Publishing){Stats();Locker();}
         if(Now>=NextSubmit && !Publishing && !PendingScores.IsEmpty())SubmitScores();
         if(Now>=NextAssets && !Fetching && !Matched() && State->Phase!=ENightPhase::Countdown)Profiles();
@@ -358,6 +368,7 @@ void UNightOnline::Reset(bool Erase)
     if(Erase)ForgetSignIn();
     Auth.Reset();LinkSecret.Reset();LinkCode.Reset();Leader.Reset();Status.Reset();
     FriendSearch.Reset();LastSearch.Reset();FriendOptions.Reset();PartyContact.Reset();SendingInvite.Reset();JoiningInvite.Reset();
+    SendingTurn=false;NextTurn=LastMotion=LastTurnSent=0.;SentTurn=0;
     FriendName.Reset();Party.Reset();Invites.Reset();Friends.Reset();Seats.Reset();
     Games=Wins=Tags=QueueCount=FreeSeconds=Panel=FriendOffset=0;
     StatsReady=false;
@@ -453,6 +464,48 @@ bool UNightOnline::CanPlay() const
     if(Captain())for(const auto& Member:Party)if(Member.Id!=Account && !Member.Ready)return false;
     return true;
 }
+void UNightOnline::TurnPreviews(ANightPilot& Local,double Now)
+{
+    // Keep this separate from ready/queue actions. Coalesce all mouse events
+    // into one small sample and never wait for this request to start a match.
+    if(SendingTurn || Now<LastTurnSent+.21 || !Book || !Self() || Self()->Skin.IsEmpty() ||
+       Self()->Skin!=Book->Selected || Leader.IsEmpty())return;
+    const int32 Angle=FMath::RoundToInt((Local.Orbit-21.f)*10.f);
+    if(Angle!=SentTurn)LastMotion=Now;
+    else if(Now<NextTurn)return;
+    SentTurn=Angle;
+    SendingTurn=true;
+    LastTurnSent=Now;
+    NextTurn=Now+(Now-LastMotion<1.1?.21:.39);
+    Json Body=New();
+    Body->SetStringField(TEXT("launch"),LaunchId);
+    Body->SetStringField(TEXT("leader"),Leader);
+    Body->SetStringField(TEXT("skin"),Self()->Skin);
+    Body->SetNumberField(TEXT("turn"),Angle);
+    Body->SetNumberField(TEXT("sequence"),++TurnSequence);
+    Call(TEXT("/v1/party/turn"),Body,[this,AtTable=Leader](const FNightReply& R)
+    {
+        SendingTurn=false;
+        const double Stamp=FPlatformTime::Seconds();
+        if(!R.Good())
+        {
+            LastTurnSent=Stamp+(R.Status==429?5.:1.);
+            return;
+        }
+        if(!InParty() || Matched() || Leader!=AtTable)return;
+        for(const auto& View:Rows(R.Data,TEXT("angles")))
+        {
+            const FString Id=Str(View,TEXT("id"));
+            if(Id==Account)continue;
+            auto* Member=Party.FindByPredicate([&](const auto& M){return M.Id==Id;});
+            if(!Member)continue;
+            const double Goal=21.+.1*FMath::Clamp(Num(View,TEXT("turn")),-3600000.,3600000.);
+            if(!FMath::IsNearlyEqual(Goal,Member->Turn.To))LastMotion=Stamp;
+            Member->Turn.Receive(Goal,Stamp);
+        }
+    });
+}
+
 void UNightOnline::Social()
 {
     const int Sequence=++Snapshot;
@@ -513,6 +566,8 @@ void UNightOnline::ReceiveSocial(const Json& Data)
             if(FCString::Strcmp(Key,TEXT("party"))==0 && Entry.Id!=Account && !Entry.Skin.IsEmpty())
             {
                 if(!UNightBook::IsTrialKey(Entry.Skin)){Entry.Skin.Reset();continue;}
+                if(const auto* Old=Party.FindByPredicate([&](const auto& M){return M.Id==Id && M.Skin==Entry.Skin;}))
+                    Entry.Turn=Old->Turn;
                 if(UWardrobe::IsHouse(Entry.Skin))continue;
                 FNightJob Costume=Inventory.FindRef(Entry.Skin);
                 Costume.Id=Entry.Skin;

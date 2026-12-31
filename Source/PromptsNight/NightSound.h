@@ -30,7 +30,8 @@ public:
     void Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt);
     void Play(FName Key,float Gain=.48f,float Pitch=1.f,bool Music=false);
     void At(const ANightFighter* Source,FName Key,FVector Point,float Gain,float Pitch=1.f);
-    void Footstep(const ANightFighter* Source,FName Voice,FVector Point,float Gain,float Pitch,uint32 Step);
+    void SlideStart(const ANightFighter& Source);
+    void Footstep(const ANightFighter* Source,FName Voice,FVector Point,float Gain,float Pitch,uint32 Step,bool Walking);
     // Both feet at once, on whatever Hit is made of. Call it from Landed, while
     // the movement component still has the speed of the fall.
     void Landing(const ANightFighter* Source,const FHitResult& Hit);
@@ -44,6 +45,12 @@ public:
     virtual void Deinitialize() override;
 
 #if !UE_BUILD_SHIPPING
+    bool ReportSilent() const
+    {
+        return Active && ReportMuted && !Focus.IsValid() && !CameraEar && EffectsGain==0.f &&
+            FieldVoices.IsEmpty() && Reports.IsEmpty() && Trails.IsEmpty() && Delayed.IsEmpty();
+    }
+    bool ListeningToField() const {return Active && !ReportMuted && Focus.IsValid() && EffectsGain>0.f;}
     void FinishBounce();
     void AudioProof(ANightFighter& Hero);
 #endif
@@ -112,17 +119,25 @@ private:
     void Train(const ANightState& Match,float Dt,bool Roaming);
     float Countryside[8]{};
     TWeakObjectPtr<ANightFighter> GlideSource;
-    float GlideAge=0.f,ToSample=0.f,Frozen=0.f,SnowDrag=0.f,EarthDrag=0.f;
+    float GlideAge=0.f,ToSample=0.f;
+    NightFootfall::FContact SlideFloor;
+    float SlideLayers[NightFootfall::Count]={};
+    bool Dragging=false;
     float NextSample=0.f;
     float Pressure=0.f;
     float MusicGain=.54f,EffectsGain=.78f,Ocean=0,Stream=0,RainMix=0,Wind=0,Hook=0,Heat=0,Lantern[2]={};
     int32 LastStage=-1,LastCount=-1,LastPlace=0;
+    bool HeardFinalShot=false;
     bool Active=false,Out=false,CameraEar=false;
     void Lobby(UNightBook& Book,float Desired,float Dt);
     int Overture=INDEX_NONE,Outgoing=INDEX_NONE;
     float Remaining=0.f,Transition=0.f;
     void Bed(FName Key,float& Amount,float Desired,float Rate,float Dt);
     USoundWave* Load(FName Key);
+    void Remember(UAudioComponent* Voice);
+    TArray<TWeakObjectPtr<UAudioComponent>> FieldVoices;
+    float MenuGain=.78f;
+    bool ReportMuted=false;
     void Range(FVector Point,FName Key,float Gain,float Pitch,bool LongRange,bool Covered=false);
     void Contact(const ANightFighter* Source,const FString& Wave,FVector Point,float Gain,float Pitch);
 #if !UE_BUILD_SHIPPING

@@ -1,4 +1,5 @@
 #include "NightFX.h"
+#include "NightFinale.h"
 #include "NightProfiling.h"
 #include "NightTile.h"
 #include "NightRules.h"
@@ -28,6 +29,9 @@ void UNightFX::Clear()
     if(Light)Light->ClearAllMeshSections();
     Sprites.Reset();
     if(Glass)Glass->ClearAllMeshSections();
+    if(HeroRound)HeroRound->ClearAllMeshSections();
+    if(HeroLight)HeroLight->ClearAllMeshSections();
+    ReelVisible=false;
 }
 void UNightFX::Deinitialize()
 {
@@ -132,11 +136,14 @@ void UNightFX::Tick(float Dt)
     auto* W=GetWorld();
     Imprints.Tick(W,Dt);
     if(!Salvage.IsEmpty() && !W->bIsTearingDown)Debris(Dt);
-    if((Sprites.IsEmpty() && !Combat.Live() && FlashTime<=0.f && (!MuzzleLamp || !MuzzleLamp->IsVisible())) || W->bIsTearingDown)return;
+    const auto* Replay=W->GetGameState<ANightState>();
+    const float Clip=Replay?Replay->ReplayAge():-1.f;
+    if((Clip<0.f && !ReelVisible && Sprites.IsEmpty() && !Combat.Live() && FlashTime<=0.f &&
+        (!MuzzleLamp || !MuzzleLamp->IsVisible())) || W->bIsTearingDown)return;
     // Slow only local effects. Preserve network clocks, gameplay and input.
     if(const auto* State=W->GetGameState<ANightState>();State && State->Phase==ENightPhase::Results)
     {
-        const float Age=NightRules::Now(W)-State->Started;
+        const float Age=NightRules::Now(W)-State->Started-State->FinalShot.SlowSeconds();
         if(Age>=0.f && Age<.83f)Dt*=.21f+.79f*FMath::SmoothStep(.34f,.83f,Age);
     }
     auto* PC=W->GetFirstPlayerController();
@@ -160,6 +167,30 @@ void UNightFX::Tick(float Dt)
             Layer->SetGenerateOverlapEvents(false);
         }
         Light->SetTranslucentSortPriority(2);
+    }
+    if(Clip>=0.f)
+    {
+        if(!IsValid(HeroRound))
+        {
+            HeroRound=Make<UProceduralMeshComponent>(Stage->GetRootComponent());
+            HeroLight=Make<UProceduralMeshComponent>(Stage->GetRootComponent());
+            for(auto* Layer:{HeroRound.Get(),HeroLight.Get()})
+            {
+                Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Layer->SetCastShadow(false);
+                Layer->SetReceivesDecals(false);
+                Layer->SetGenerateOverlapEvents(false);
+            }
+            HeroLight->SetTranslucentSortPriority(4);
+        }
+        NightFinale::Draw(Replay->FinalShot,Clip,HeroRound,HeroLight);
+        ReelVisible=true;
+    }
+    else if(ReelVisible)
+    {
+        if(HeroRound)HeroRound->ClearAllMeshSections();
+        if(HeroLight)HeroLight->ClearAllMeshSections();
+        ReelVisible=false;
     }
     if(FlashTime>0.f)
     {

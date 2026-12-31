@@ -36,8 +36,7 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
     static int Step=0;
     static float Epoch=-1.f;
     static bool Shield=false,Spill=false,Waited=false,Settled=false,Ask=false,Done=false;
-    static bool Scattered=false,AskedAmmo=false,SawAmmo=false;
-    static float AskedAt=-1.f;
+    static bool Scattered=false,SawAmmo=false;
     static float Success=-1.f;
     static float PulseAt=-1.f;
     static const TCHAR* PulseName=nullptr;
@@ -186,26 +185,22 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
                 Capture(TEXT("Ground"));
                 Settled=true;
             }
-            if(!Server && Age>7.4 && FNightUse(Winner).Item==Drop)
+            if(!Server && Age>7.4 && !Pile && !Ask && FNightUse(Winner).Item==Drop)
             {
-                if(!Pile && !Ask)
-                {
-                    Pilot.Interact();
-                    Ask=true;
-                    AskedAt=Age;
-                }
-                else if(Pile && Ask && !AskedAmmo && Slot.Equipped && Age-AskedAt>.5f)
-                {
-                    if(Slot.Loaded!=7 || Slot.Spare!=0)return Fail(TEXT("reserve bundled into rifle"));
-                    Pilot.Interact();
-                    AskedAmmo=true;
-                }
+                Pilot.Interact();
+                Ask=true;
+            }
+            if(Server && Pile && Slot.Equipped && Age>8.f)
+            {
+                if(Slot.Loaded!=7 || Slot.Spare!=0)return Fail(TEXT("reserve bundled into rifle"));
+                // Step onto the pile. No second E or client pickup RPC.
+                Winner.SetActorLocation(Drop->GetActorLocation()+FVector(0,0,94),false,nullptr,ETeleportType::TeleportPhysics);
             }
         }
         if(Slot.Equipped && Slot.Tier==MaxTier && Slot.Loaded==7 && Slot.Spare==19 &&
            !Victim.Gear[Rifle].Equipped && Winner.Takedowns==1)
         {
-            if(!Shield || !Spill || !Settled || !SawAmmo || (!Server && (!Ask || !AskedAmmo)))return Fail(TEXT("missed milestone"));
+            if(!Shield || !Spill || !Settled || !SawAmmo || (!Server && !Ask))return Fail(TEXT("missed milestone"));
             if(!Server && FApp::CanEverRender() && !Scattered)return Fail(TEXT("guest missed fracture"));
             const bool Finish=Match.Feed.ContainsByPredicate([&](const FNightMessage& Message)
             {

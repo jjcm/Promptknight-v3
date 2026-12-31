@@ -4,6 +4,7 @@
 #include "NightDescent.h"
 #include "NightSupply.generated.h"
 class UProceduralMeshComponent;
+class ANightFighter;
 
 // A chest uses the class defaults. A carried gun can be genuinely empty.
 USTRUCT()
@@ -37,6 +38,10 @@ public:
 #if !UE_BUILD_SHIPPING
     bool CheckDescent();
 #endif
+    // Host-only. Sharing ammo while sprinting or facing a wall must
+    // leave it for a teammate. Explicit E can still take it back.
+    TWeakObjectPtr<ANightFighter> SharedBy;
+    float SharedUntil=0.f;
     UFUNCTION() void Assemble();
     UPROPERTY(ReplicatedUsing=Assemble) int32 Kind=0;
     UPROPERTY(ReplicatedUsing=Assemble) FNightSalvage Cargo;

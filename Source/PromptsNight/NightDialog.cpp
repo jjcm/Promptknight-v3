@@ -329,7 +329,7 @@ void FUI::Dialog()
         Panel(TEXT("CONTROLS"),List,978,117,783);
         struct FHelp {const TCHAR* Key;const TCHAR* Label;};
         const FHelp Rows[]={
-            {TEXT("W A S D"),TEXT("Move or steer")},{TEXT("Mouse 1"),TEXT("Fire or swing")},
+            {TEXT("W A S D"),TEXT("Move or steer")},{TEXT("Mouse 1"),TEXT("Fire · Swing · Honk in car")},
             {TEXT("Space"),TEXT("Jump · Climb · Brake in car")},{TEXT("Mouse 2"),TEXT("Aim")},
             {TEXT("Shift"),TEXT("Sprint · Boost while driving")},{TEXT("1 – 5"),TEXT("Choose weapon")},
             {TEXT("Alt"),TEXT("Walk")},{TEXT("Q  /  Scroll"),TEXT("Cycle weapons")},

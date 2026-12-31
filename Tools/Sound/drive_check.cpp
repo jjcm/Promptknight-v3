@@ -54,6 +54,17 @@ static void Check(int Hz,bool Write,int Profile)
         Peak=std::max(Desk.Motor,Peak);
     }
     assert(Vents==1 && Shifts>=5 && Shifts<=9 && Peak>2.63f);
+    // Short taps are audibly distinct even at low frame rates. Held horns
+    // do not accumulate new voices or continue after releasing the wheel.
+    Desk.SoundHorn(1.f/Hz,true,1.f);
+    assert(Desk.HornLevel>.26f && Desk.HornLevel<=.55f);
+    for(int I=0;I<Hz;++I)Desk.SoundHorn(1.f/Hz,true,1.f);
+    assert(Desk.HornLevel>.54f && Desk.HornLevel<=.55f);
+    const float Note=Desk.HornPitch;
+    if(Profile<2)assert(Note>1.1f);
+    if(Profile>=4)assert(Note<.9f);
+    for(int I=0;I<Hz/4;++I)Desk.SoundHorn(1.f/Hz,false,.94f);
+    assert(Desk.HornLevel==0.f && Desk.HornPitch<Note);
     // Check that the transmission sticks above and below a changeover.
     for(int I=0;I<2*Hz;++I)
     {

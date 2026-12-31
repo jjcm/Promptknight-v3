@@ -17,9 +17,10 @@ void ANightPilot::ClearSignals()
     HasMark=HasDrop=false;
     Mark=SelectedDrop=FVector2D::ZeroVector;
     PreviousSignal=-10.;
+    LastPingCue=-10.f;
 }
 
-void ANightPilot::Signal(FVector2D Spot,bool Remove)
+void ANightPilot::Signal(FVector2D Spot,bool Remove,double Above)
 {
     auto* State=StateOfPlay();
     if(!State || !Book || !IsLocalController())return;
@@ -28,7 +29,7 @@ void ANightPilot::Signal(FVector2D Spot,bool Remove)
                    State->LaunchAt<=0 || State->UntilLaunch()<=0))return;
     if(!MapOpen && (!Fighter() || Position>0 || Watching))return;
     if(Spot.ContainsNaN() || !NightRules::CanMark(Spot))return;
-    ServerSignal(State->RoundStamp(),FVector(Spot,0.),MapOpen,Remove);
+    ServerSignal(State->RoundStamp(),FVector(Spot,MapOpen?0.:FMath::Clamp(Above,0.,10000.)),MapOpen,Remove);
 }
 
 void ANightPilot::PingSight()
@@ -46,8 +47,10 @@ void ANightPilot::PingSight()
                                                          ECC_Visibility,Params);
     FVector2D At=Found?FVector2D(Contact.ImpactPoint):
         FVector2D(Start)+FVector2D(Ray).GetSafeNormal()*42500.;
+    double Above=0.;
     if(!NightRules::CanMark(At))At=At.GetSafeNormal()*(NightRules::ChartLimit-2.);
-    Signal(At);
+    else if(Found)Above=Contact.ImpactPoint.Z-FMath::Max(0.,ANightIsland::Height(At.X,At.Y));
+    Signal(At,false,Above);
 }
 
 void ANightPilot::ServerSignal_Implementation(uint32 Stamp,FVector_NetQuantize Spot,bool MapOpen,bool Remove)
@@ -55,7 +58,7 @@ void ANightPilot::ServerSignal_Implementation(uint32 Stamp,FVector_NetQuantize S
     auto* State=StateOfPlay();
     auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>();
     if(!HasSeat || !State || !Mode || State->RoundStamp()!=Stamp || !State->FindSeat(User) ||
-       Spot.ContainsNaN() || FMath::Abs(Spot.Z)>1. || !NightRules::CanMark(FVector2D(Spot)))return;
+       Spot.ContainsNaN() || Spot.Z<0. || Spot.Z>(MapOpen?0.:10000.) || !NightRules::CanMark(FVector2D(Spot)))return;
     const double Now=GetWorld()->GetTimeSeconds();
     if(Now-PreviousSignal<.09)return;
     if(MapOpen)
@@ -69,7 +72,7 @@ void ANightPilot::ServerSignal_Implementation(uint32 Stamp,FVector_NetQuantize S
         ActiveRound && Fighter() && Fighter()->Alive())
     {
         PreviousSignal=Now;
-        Mode->BroadcastSignal(*this,FVector2D(Spot),Remove,true);
+        Mode->BroadcastSignal(*this,FVector2D(Spot),Remove,true,Spot.Z);
     }
 }
 
@@ -118,12 +121,12 @@ void ANightMode::SetDrop(ANightPilot& Source,FVector2D Point,bool Reset)
     BroadcastSignal(Source,Point,false,!Reset);
 }
 
-void ANightMode::BroadcastSignal(ANightPilot& Source,FVector2D Point,bool Remove,bool Chosen)
+void ANightMode::BroadcastSignal(ANightPilot& Source,FVector2D Point,bool Remove,bool Chosen,double Above)
 {
     if(!Match)return;
     for(ANightPilot* Peer:Pilots)
         if(Peer && Match->Squad(Source.User,Peer->User))
-            Peer->ClientSignal(Match->RoundStamp(),Source.User,FVector(Point,0.),Remove,Chosen);
+            Peer->ClientSignal(Match->RoundStamp(),Source.User,FVector(Point,Above),Remove,Chosen);
 }
 
 void ANightPilot::ClientSignal_Implementation(uint32 Stamp,const FString& Sender,FVector_NetQuantize Spot,bool Remove,bool Chosen)
@@ -132,15 +135,19 @@ void ANightPilot::ClientSignal_Implementation(uint32 Stamp,const FString& Sender
     if(!Book || !State || State->RoundStamp()!=Stamp || !State->Squad(Book->PlayerId,Sender) ||
        Spot.ContainsNaN() || !NightRules::CanMark(FVector2D(Spot)))return;
     if(Remove)Signals.Remove(Sender);
-    else Signals.Add(Sender,FNightBeacon{FVector2D(Spot),Chosen});
+    else Signals.Add(Sender,FNightBeacon{FVector2D(Spot),Chosen,Time(),FMath::Clamp(Spot.Z,0.,10000.)});
     const bool Own=Sender==Book->PlayerId;
     if(Own)
     {
         Mark=FVector2D(Spot);
         HasMark=!Remove;
     }
-    if(Chosen && !Remove)
-        if(auto* Sound=GetWorld()->GetSubsystem<UNightSound>())Sound->Play(Own?"Pick":"Tap",Own?.22f:.18f);
+    if(Chosen && !Remove && Time()-LastPingCue>=.26f)
+    {
+        LastPingCue=Time();
+        if(auto* Sound=GetWorld()->GetSubsystem<UNightSound>())
+            Sound->Play("Signal",Own?.55f:.64f,Own?1.f:1.07f);
+    }
 #if !UE_BUILD_SHIPPING
     UE_LOG(LogTemp,Display,TEXT("Night signal %s %s %s %.0f %.0f"),
         Own?TEXT("own"):TEXT("squad"),Chosen?TEXT("set"):TEXT("default"),Remove?TEXT("clear"):TEXT("pin"),Spot.X,Spot.Y);

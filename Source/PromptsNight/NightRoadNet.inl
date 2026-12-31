@@ -64,9 +64,19 @@
                 Next();
             }
         }
-        if(Phase<5)return true;
+        else if(Phase==5 && F->Ride && F->Ride->Driver==F && F->DriveTicket)
+        {
+            Press(EKeys::LeftMouseButton);
+            Next();
+        }
+        else if(Phase==6 && Age>.9)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Night horn verified guest tap"));
+            Next();
+        }
+        if(Phase<7)return true;
     }
-    else if(Phase<6)
+    else if(Phase<9)
     {
         auto* Host=P.GetWorld()->GetAuthGameMode<ANightMode>();
         if(!Host){Fail(TEXT("road authority missing"));return true;}
@@ -181,8 +191,31 @@
                 if(Moved<200. || Loss!=200-Walker->Health-Walker->Shield)
                 {Fail(TEXT("missing launch or repeated hit"));return true;}
                 UE_LOG(LogTemp,Display,TEXT("Night road verified host %.0f cm, damage %d"),Moved,Loss);
+                Place(*Walker,ANightIsland::At(Mark.X-1600.,Mark.Y+163.));
                 Next();
             }
+        }
+        else if(Phase==6 && Age>.75 && !Walker->GetCharacterMovement()->IsFalling())
+        {
+            // Put the remote player at the wheel of a second car. A click
+            // must reach the host over the real drive ticket and then stop.
+            const FVector Origin=ANightIsland::At(Mark.X-1600.,Mark.Y);
+            Van=P.GetWorld()->SpawnActor<ANightBuggy>(Origin,FRotator::ZeroRotator);
+            if(!Van.IsValid()){Fail(TEXT("missing guest car"));return true;}
+            Van->SetLayout(2);
+            if(!Van->Board(*Walker)){Fail(TEXT("guest driver seat"));return true;}
+            Next();
+        }
+        else if(Phase==7 && Van.IsValid() && (Van->Motor.Keys&ANightBuggy::Horn))
+        {
+            if(Van->Driver!=Walker){Fail(TEXT("wrong horn origin"));return true;}
+            Next();
+        }
+        else if(Phase==8 && Van.IsValid() && Age>1.)
+        {
+            if(Van->Motor.Keys&ANightBuggy::Horn){Fail(TEXT("horn stuck after tap"));return true;}
+            UE_LOG(LogTemp,Display,TEXT("Night horn verified host press and release"));
+            Next();
         }
         return true;
     }

@@ -16,6 +16,7 @@ class ANightBuggy;
 class ANightAmbulance;
 class ANightEvent;
 struct FNightBallistics;
+struct FNightWildlife;
 struct FNightFormation;
 
 UCLASS()
@@ -41,13 +42,14 @@ public:
     bool ReturnPlayer(ANightFighter& Patient,ANightFighter& Medic,FVector At,FRotator Face);
     void Death(ANightFighter* Victim,ANightFighter* Attacker,int Cause,int ShotModel=INDEX_NONE);
     void AdvanceRounds(double Time);
+    TSharedPtr<FNightWildlife> Wildlife;
     int InFlight()const;
 #if !UE_BUILD_SHIPPING
     ANightSupply* TestParcel(FVector At,int Kind){return Supply(At,Kind);}
 #endif
     void ClearIsland();
     void Drop();
-    void BroadcastSignal(ANightPilot& Source,FVector2D Point,bool Remove,bool Chosen);
+    void BroadcastSignal(ANightPilot& Source,FVector2D Point,bool Remove,bool Chosen,double Above=0.);
     void SetDrop(ANightPilot& Source,FVector2D Point,bool Reset);
     void End();
     void ResetField();

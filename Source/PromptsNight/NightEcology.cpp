@@ -1,4 +1,5 @@
 #include "NightEcology.h"
+#include "NightScarps.h"
 #include "NightProfiling.h"
 #include "NightFighter.h"
 #include "NightBuggy.h"
@@ -206,6 +207,9 @@ void FNightEcology::Plant(FNightLandscape& Land)
         }
         const V Up=V::UpVector;
         const V Base=Land.At(X,Y);
+        // A trunk needs a level root plate. Bare, nearly vertical faces have
+        // their own stone details instead of sideways trees or floating cover.
+        if(Land.Normal(X,Y).Z<(Rock?.68:.795))continue;
         FQuat Turn(Up,double(Yaw));
         V Half,Center;
         FTransform Pose;
@@ -322,6 +326,7 @@ struct FNightMeadow
         TArray<TWeakObjectPtr<Instance>> Sprigs;
     };
     FBed Beds[Side*Side];
+    TSharedPtr<FNightScarps> Faces;
     TWeakObjectPtr<UMaterialInstanceDynamic> Breeze;
     FVector Apart=FVector::ZeroVector;
     // All streamed species share one wind instance. No per-tuft collision or replication.
@@ -635,6 +640,7 @@ void ANightIsland::PlantNear(FVector Camera,FVector Look,float Dt,bool Stream)
     AirborneLeaves.Step(GetRootComponent(),Camera,Look,GetWorld()->GetTimeSeconds(),Dt,true);
     if(!Meadow)Meadow=MakeShared<FNightMeadow>();
     Meadow->Tick(*this,Stream && PracticeGrass.IsSet()?PracticeGrass.GetValue():Camera,Stream);
+    NightUpdateScarps(Meadow->Faces,*this,Camera,Stream);
     Meadow->Brush(GetWorld()->GetFirstPlayerController(),Dt);
     Meadow->Rehearse(*this,Camera+Look*300.);
 }

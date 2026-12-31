@@ -1,4 +1,5 @@
 #include "NightCanvas.h"
+#include "Internationalization/BreakIterator.h"
 #include "NightProfiling.h"
 #include "NightPilot.h"
 #include "NightBook.h"
@@ -218,6 +219,31 @@ double FUI::Text(const FString& Value,double X,double Y,double Size,C Color,ETyp
     Flush();
     Canvas.DrawItem(Item);
     return Bounds.X*Fit;
+}
+// Queue cards are previews. Keep a fixed font size even for the full
+// prompt limit, pasted line breaks, emoji and a single unbroken word.
+FString FUI::ClipLine(FString Value,double Size,EType Family,double Width)
+{
+    for(TCHAR& Ch:Value)if(FChar::IsWhitespace(Ch))Ch=TEXT(' ');
+    Value.TrimStartAndEndInline();
+    if(Measure(Value,Size,Family).X<=Width)return Value;
+    const FString Tail(TEXT("…"));
+    auto Breaks=FBreakIterator::CreateCharacterBoundaryIterator();
+    Breaks->SetStringRef(Value);
+    int Low=0,High=Value.Len();
+    while(High-Low>1)
+    {
+        const int Mid=(Low+High)/2;
+        const int End=Breaks->MoveToCandidateBefore(Mid+1);
+        if(End<=Low){High=Mid;continue;}
+        if(Measure(Value.Left(End)+Tail,Size,Family).X<=Width)Low=End;
+        else High=End;
+    }
+    FString Prefix=Value.Left(Low).TrimEnd();
+    int Space=0;
+    if(Prefix.FindLastChar(TEXT(' '),Space) && Space>=Low-7 && !FChar::IsWhitespace(Value[Low]))
+        Prefix=Prefix.Left(Space).TrimEnd();
+    return Prefix+Tail;
 }
 TArray<FString> FUI::Wrap(const FString& Value,double Size,EType Family,double W,int MaxRows)
 {

@@ -542,6 +542,8 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     #include "NightRoadNet.inl"
     if(State->Phase==ENightPhase::Battle && Time-Since>.45 && Retiring)
     #include "NightRetireChecks.inl"
+    if(State->Phase==ENightPhase::Battle && Time-Since>.45 && NightRemote::LocalPort() && FParse::Param(Cmd,TEXT("NightGroupAid")))
+    #include "NightGroupAid.inl"
     if(State->Phase==ENightPhase::Battle && Time-Since>.45 && FParse::Param(Cmd,TEXT("NightMedic")))
     #include "NightMedicChecks.inl"
     if(State->Phase==ENightPhase::Battle && Time-Since>.45 && FParse::Param(Cmd,TEXT("NightClosing")))

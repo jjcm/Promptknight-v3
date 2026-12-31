@@ -1,4 +1,5 @@
 #include "NightMode.h"
+#include "NightWildlife.h"
 #include "NightDiagnostics.h"
 #include "NightFormation.h"
 #include "NightToken.h"
@@ -371,6 +372,7 @@ void ANightMode::Start(ANightPilot* Host,bool Training)
     }
     Match->Damage.Clear();
     Match->Harvest.Reset();
+    Match->BirdEvents.Reset();
     if(Match->Island)Match->Island->Restore();
     Match->Match=Reserved?Net->MatchId:FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
     Match->Field=Count;
@@ -959,6 +961,7 @@ void ANightMode::Leave(ANightPilot* P)
 }
 void ANightMode::ClearIsland()
 {
+    if(Wildlife){Wildlife->Clear();Wildlife.Reset();}
     DepartedRows.Reset();
     Formation.Reset();
     Match->EventSurfaces.Reset();
@@ -983,6 +986,7 @@ void ANightMode::ClearIsland()
     Match->Practice=Match->PracticeRain=false;
     Match->Damage.Clear();
     Match->Harvest.Reset();
+    Match->BirdEvents.Reset();
     Match->Match.Reset();
     if(Match->Island)Match->Island->Restore();
     if(Match->Island)Match->Island->Show(false);
@@ -1003,6 +1007,7 @@ void ANightMode::ResetField()
     Match->ChampionName.Reset();
     Match->ChampionSkin.Reset();
     Match->Feed.Reset();
+    Match->FinalShot={};
     Roster();
 }
 void ANightMode::Tick(float Dt)
@@ -1077,6 +1082,11 @@ void ANightMode::Tick(float Dt)
             Roster();
         }
         return;
+    }
+    if(Match->Phase==ENightPhase::Drop || Match->Phase==ENightPhase::Battle)
+    {
+        if(!Wildlife)Wildlife=MakeShared<FNightWildlife>();
+        Wildlife->Advance(*this,Dt);
     }
     if(Match->Phase==ENightPhase::Drop)
     {

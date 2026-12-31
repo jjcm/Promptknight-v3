@@ -95,9 +95,9 @@ const FNightGun& Gun(int Index,int Variant)
             {TEXT("Horizon"),TEXT("Rifle"),0xffb340,12,36,1,.28f,35.f,1.76f,.72f,10500,1.32f,39.f,false,TEXT("Semi-auto")},
             {TEXT("Tempest"),TEXT("Rifle"),0xffb340,40,80,1,.108f,17.f,2.46f,1.91f,6210,.84f,58.f,true,TEXT("Extended mag")}
         },{
-            {TEXT("Conch"),TEXT("Shotgun"),0xff72ac,6,18,8,.803f,13.9f,1.94f,4.95f,1920,3.1f,65.f,false,TEXT("Tight choke")},
-            {TEXT("Breaker"),TEXT("Shotgun"),0xff72ac,2,14,11,.49f,12.8f,2.34f,5.86f,1520,4.1f,68.f,false,TEXT("Double barrel")},
-            {TEXT("Riptide"),TEXT("Shotgun"),0xff72ac,10,20,6,.395f,11.f,2.82f,6.1f,1450,2.f,69.f,true,TEXT("Full auto")}
+            {TEXT("Conch"),TEXT("Shotgun"),0xff72ac,6,18,12,.803f,11.5f,1.94f,4.95f,1050,3.1f,65.f,false,TEXT("Tight choke")},
+            {TEXT("Breaker"),TEXT("Shotgun"),0xff72ac,2,14,16,.49f,10.5f,2.34f,5.86f,850,4.1f,68.f,false,TEXT("Double barrel")},
+            {TEXT("Riptide"),TEXT("Shotgun"),0xff72ac,10,20,10,.395f,8.5f,2.82f,6.1f,800,2.f,69.f,true,TEXT("Full auto")}
         },{
             {TEXT("Nightglass"),TEXT("Sniper"),0xb398ff,4,13,1,1.197f,96.f,2.03f,1.45f,14300,3.7f,22.f,false,TEXT("Quick reload")},
             {TEXT("Monolith"),TEXT("Sniper"),0xb398ff,1,8,1,1.45f,138.f,3.42f,.85f,18500,5.5f,17.f,false,TEXT("Single shot")},
@@ -333,10 +333,12 @@ void ANightState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     DOREPLIFETIME(ANightState,Roster);
     DOREPLIFETIME(ANightState,Lineup);
     DOREPLIFETIME(ANightState,Feed);
+    DOREPLIFETIME(ANightState,FinalShot);
     DOREPLIFETIME(ANightState,PublicPool);
     DOREPLIFETIME(ANightState,Match);
     DOREPLIFETIME(ANightState,Damage);
     DOREPLIFETIME(ANightState,Harvest);
+    DOREPLIFETIME(ANightState,BirdEvents);
     DOREPLIFETIME(ANightState,Champion);
     DOREPLIFETIME(ANightState,ChampionName);
     DOREPLIFETIME(ANightState,ChampionSkin);

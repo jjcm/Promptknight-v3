@@ -50,6 +50,9 @@ private:
     TArray<FNightSpark> Sprites;
     UPROPERTY(Transient) TObjectPtr<AActor> Stage;
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Glass;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> HeroRound;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> HeroLight;
+    bool ReelVisible=false;
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Shards;
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Light;
     UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> MuzzleLamp;

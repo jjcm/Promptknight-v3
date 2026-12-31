@@ -1,4 +1,5 @@
 #include "NightIsland.h"
+#include "NightPilot.h"
 #include "NightRoomLoot.h"
 #include "Engine/Engine.h"
 #include "NightProfiling.h"
@@ -980,7 +981,12 @@ void ANightIsland::Update(const ANightState& State,float Dt)
     }
     ApplyEdits(State);
     if(!Breaches.IsEmpty())Rechart();
-    const bool Visible=State.OnIsland() || State.Phase==ENightPhase::Countdown;
+    // The squad podium uses the harbour camera while the match (and even
+    // surviving players on the host) can still be running. Only change this
+    // viewer's presentation. Keep actors, simulation and collision intact.
+    const auto* Viewer=Cast<ANightPilot>(GetWorld()->GetFirstPlayerController());
+    const bool Podium=Viewer && Viewer->IsLocalController() && Viewer->SquadResults();
+    const bool Visible=(State.OnIsland() && !Podium) || State.Phase==ENightPhase::Countdown;
     if(Open!=Visible)Show(Visible);
     if(Open)LightRig.Tick(State,Dt);
     if(State.Phase!=ENightPhase::Countdown)PracticeGrass.Reset();

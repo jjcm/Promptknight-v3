@@ -52,6 +52,40 @@ struct FIslandBook
         }
         Land.SetNumUninitialized(Expected);
         Reader.Serialize(Land.GetData(),Land.Num()*sizeof(FSample));
+
+        // Apply the authored ridges once, before terrain rendering, cooking
+        // collision or placing objects. The original biome paint and ecology
+        // continue to identify the unmodified atlas by its stamp.
+        TArray<uint8> Overlay;
+        const FString Relief=FPaths::ProjectContentDir()/TEXT("Archipelago/LanternRelief.pni");
+        if(!FFileHelper::LoadFileToArray(Overlay,*Relief))
+        {
+            UE_LOG(LogTemp,Fatal,TEXT("Missing island relief at %s"),*Relief);
+            return;
+        }
+        FMemoryReader ReliefData(Overlay);
+        uint32 Magic=0,Source=0,Changes=0,Digest=0;
+        ReliefData<<Magic<<Source<<Changes<<Digest;
+        if(ReliefData.IsError() || Magic!=0x31524e50u || Source!=Stamp || Changes>uint32(Expected) ||
+            Overlay.Num()!=int(16+6*Changes) || FCrc::MemCrc32(Overlay.GetData()+16,Overlay.Num()-16)!=Digest)
+        {
+            UE_LOG(LogTemp,Fatal,TEXT("Invalid Lantern relief or mismatched base island (%08x vs %08x)"),Stamp,Source);
+            return;
+        }
+        uint32 Last=0;
+        for(uint32 I=0;I<Changes;++I)
+        {
+            uint32 Index=0;
+            int16 Level=0;
+            ReliefData<<Index<<Level;
+            if((I && Index<=Last) || Index>=uint32(Expected) || Level<=Land[Index].Z)
+            {
+                UE_LOG(LogTemp,Fatal,TEXT("Invalid elevation entry %u"),I);
+                return;
+            }
+            Land[Index].Z=Level;
+            Last=Index;
+        }
     }
 };
 const FIslandBook& Atlas()

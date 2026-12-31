@@ -20,6 +20,18 @@ struct FNightDriveSound
     int Gear=0,Profile=-1;
     bool Shifting=false,Vent=false,Spooling=false;
 
+    // Separate from the gearbox, so a stationary car can still signal.
+    // A single looping voice per car also bounds the mix during rapid taps.
+    float HornLevel=0.f,HornPitch=1.f;
+    void SoundHorn(float Dt,bool Pressed,float Doppler)
+    {
+        static constexpr float Tubes[]={1.19f,1.13f,1.f,1.05f,.86f,.79f};
+        HornPitch=Tubes[std::clamp(Profile,0,5)]*Doppler;
+        const float Target=Pressed?.55f:0.f;
+        HornLevel=Target+(HornLevel-Target)*std::exp(-Dt*(Pressed?105.f:34.f));
+        if(HornLevel<.001f)HornLevel=0.f;
+    }
+
     void Step(const FFrame& Frame)
     {
         using std::clamp;

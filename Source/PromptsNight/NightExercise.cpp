@@ -1,5 +1,7 @@
 #include "NightPilot.h"
 #include "NightProfiling.h"
+#include "NightSound.h"
+#include "InputKeyEventArgs.h"
 #include "NightOnline.h"
 #include "NightDestinations.h"
 #include "NightHUD.h"
@@ -27,6 +29,7 @@
 #include "Misc/App.h"
 #include "HAL/IConsoleManager.h"
 #include "NightSurvey.h"
+#include "NightLineup.h"
 #include "NightCombatCheck.h"
 #include "NightExcursionCheck.h"
 #include "NightFracture.h"
@@ -37,6 +40,61 @@
 
 namespace
 {
+    // Drag across another disc and compare the real transforms. The four
+    // identical models exercise account identity independently of skin ID.
+    bool CheckPartyTurns(ANightPilot& P,int Step)
+    {
+        auto* HUD=Cast<ANightHUD>(P.GetHUD());
+        auto* Stage=P.Stage.Get();
+        const FNightLineup Group(P);
+        if(!HUD || !Stage || !Stage->Grouped || Group.Count!=FMath::Min(4,Step+1) || Group.Finished())return false;
+        const double Scale=FMath::Min(HUD->Size.X/1600.,HUD->Size.Y/900.);
+        auto At=[&](int I,double Y){return HUD->Size*.5+FVector2D(Group.X(I)-800.,Y-450.)*Scale;};
+        const auto Own=At(0,400.);
+        if(HUD->Target(Own)!=TEXT("rotate") || HUD->Target(At(0,588.))!=TEXT("rotate"))return false;
+        const float Start=P.Orbit;
+        const double LocalYaw=Stage->Hero->GetRelativeRotation().Yaw;
+        auto Same=[](double A,double B){return FMath::Abs(FMath::FindDeltaAngleDegrees(A,B))<.02;};
+        double Before[NightRules::PartySize]={};
+        for(int I=1;I<Group.Count;++I)
+        {
+            if(HUD->Target(At(I,390.))==TEXT("rotate") || HUD->Target(At(I,567.))==TEXT("rotate") ||
+               HUD->Target(At(I,624.))!=TEXT("net.person.")+Group.Members[I]->Id)return false;
+            const auto* Model=Stage->Guests[I-1].Get();
+            if(!Model || Model->bHiddenInGame)return false;
+            Before[I]=Model->GetRelativeRotation().Yaw;
+            P.MovePointer(At(I,390.));
+            P.PointerPress();
+            P.MovePointer(Own);
+            P.Pointer(false);
+            if(P.Orbit!=Start)return false;
+        }
+        P.MovePointer(Own);
+        if(!P.PointerPress() || P.Drag!=TEXT("rotate"))return false;
+        const auto End=At(1,400.);
+        P.MovePointer(End);
+        P.Pointer(false);
+        if(!Stage->LineUp(&P) || !Same(P.Orbit,Start+(End.X-Own.X)*.35) ||
+           !Same(Stage->Hero->GetRelativeRotation().Yaw,LocalYaw+Start-P.Orbit))return false;
+        for(int I=1;I<Group.Count;++I)
+            if(!Same(Before[I],Stage->Guests[I-1]->GetRelativeRotation().Yaw))return false;
+        P.Orbit=Start;
+        auto& Guest=P.Service->Party[1];
+        const auto Prior=Guest.Turn;
+        const double Clock=FPlatformTime::Seconds()-1.;
+        Guest.Turn.Receive(496.,Clock);
+        if(Guest.Turn.View(Clock+.1)<=21. || Guest.Turn.View(Clock+.1)>=496. || !Stage->LineUp(&P) ||
+           !Same(Before[1]-475.,Stage->Guests[0]->GetRelativeRotation().Yaw))return false;
+        if(Step==5)
+        {
+            P.Service->Party.Swap(1,3);
+            if(!Stage->LineUp(&P) || !Same(Before[3]-475.,Stage->Guests[2]->GetRelativeRotation().Yaw))return false;
+            P.Service->Party.Swap(1,3);
+        }
+        Guest.Turn=Prior;
+        return Stage->LineUp(&P);
+    }
+
     // Sample all living contestants through the end of a local QA round,
     // including the time our test pilot spends watching after elimination.
     // No user IDs, names, AI inputs or network changes are needed.
@@ -430,6 +488,25 @@ void ANightPilot::Exercise(float Dt)
                 }
                 break;
             case 12:Capture(TEXT("Fitting"));break;
+            case 13:
+            {
+                auto& Job=Service->Jobs[0];
+                Job.Stage=TEXT("queued");Job.Position=2;Job.Seconds=3600;
+                Job.Message.Empty();
+                Job.Prompt=TEXT("A bright blue fox in an embroidered coat carrying a little golden lantern on a very long road across the mountains in a snowstorm. ");
+                Job.Prompt+=FString::ChrN(100,TEXT('W'));
+                Job.Progress=0.;
+                Service->Sketch=nullptr;
+                Menu(ENightScreen::Play);
+                break;
+            }
+            case 14:Capture(TEXT("LongQueue"));break;
+            case 15:
+                Service->Jobs[0].Message=FString::ChrN(167,TEXT('W'));
+                Menu(ENightScreen::Network);
+                Service->Panel=3;
+                break;
+            case 16:Capture(TEXT("LongStatus"));break;
             default:
                 UE_LOG(LogTemp,Display,TEXT("Skin legacy completed"));
                 FPlatformMisc::RequestExit(false);
@@ -493,6 +570,12 @@ void ANightPilot::Exercise(float Dt)
         {
             if(!SquadResults() || (Stage && Stage->Camera && GetViewTarget()!=Stage->Camera))
             {Fail(TEXT("missing result stage"));return;}
+            if(Case==4 && !ShowReport && FParse::Param(FCommandLine::Get(),TEXT("NightPodiumSky")) && ScorePhoto<12)
+            {
+                Capture(*FString::Printf(TEXT("Sky%02d"),ScorePhoto++));
+                PauseUntil=TestClock+.096;
+                return;
+            }
             Capture(*FString::Printf(TEXT("%s%d%s"),Win?TEXT("Win"):TEXT("Loss"),N,ShowReport?TEXT("Stats"):TEXT("Team")));
         }
         PauseUntil=TestClock+(TestStep%4==0?.85:.32);
@@ -515,6 +598,16 @@ void ANightPilot::Exercise(float Dt)
         if(TestStep>0 && TestStep<=6 && FocusIndex!=TestStep)
         {
             FocusIndex=TestStep;
+            if(FParse::Param(FCommandLine::Get(),TEXT("NightTurnParty")))
+            {
+                if(TestStep==6?Stage->Grouped:!CheckPartyTurns(*this,TestStep))
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Party rotation failed on lineup %d"),TestStep);
+                    FPlatformMisc::RequestExitWithStatus(false,7);
+                    return;
+                }
+                UE_LOG(LogTemp,Display,TEXT("Night party rotation passed lineup %d"),TestStep);
+            }
             Capture(*FString::Printf(TEXT("Party%d"),TestStep));
             PauseUntil=TestClock+.30;
             return;
@@ -623,27 +716,46 @@ void ANightPilot::Exercise(float Dt)
                 const double Radius=(Mark-FVector2D(F->GetActorLocation())).Size();
                 if(!Require(!PointerFree && HasMark && FMath::Abs(Radius-980.)<45.,TEXT("deploy beside confirmed pin")))return;
                 Capture(TEXT("Launch"));
+                // Camera manager caches a frame. Let the new view settle before a sight ping.
+                SetControlRotation(FRotator(-30.,44.,0.f));
                 ++ScorePhoto;
             }
             if(ScorePhoto==7 && Match->Elapsed()>1.f)
             {
                 const auto Before=Mark;
-                SetControlRotation(FRotator(-14.,44.,0.f));
                 PingSight();
                 if(!Require(HasMark && (Before-Mark).Size()>200.,TEXT("sight marker")))return;
                 ++ScorePhoto;
             }
-            if(ScorePhoto==8 && Match->Elapsed()>1.6f)
+            if(ScorePhoto==8 && Match->Elapsed()>1.28f)
+            {
+                if(!Require(Signals.Contains(Book->PlayerId) && Time()-LastPingCue<1.f,TEXT("sight ping cue")))return;
+                Capture(TEXT("PingFirst"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==9 && Match->Elapsed()>1.81f)
             {
                 Capture(TEXT("Ping"));
                 ++ScorePhoto;
             }
-            if(ScorePhoto==9 && Match->Elapsed()>2.1f)
+            if(ScorePhoto==10 && Match->Elapsed()>2.1f)
             {
                 InputMap=true;Focus();Capture(TEXT("Map"));
                 ++ScorePhoto;
             }
-            if(ScorePhoto==10 && Match->Elapsed()>2.6f)
+            if(ScorePhoto==11 && Match->Elapsed()>2.57f)
+            {
+                InputMap=false;Focus();
+                Signal(Mark,false,843.);
+                if(!Require(Signals.Contains(Book->PlayerId) && Signals[Book->PlayerId].Above==843.,TEXT("roof marker height")))return;
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==12 && Match->Elapsed()>4.98f)
+            {
+                Capture(TEXT("PingQuiet"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==13 && Match->Elapsed()>5.38f)
             {
                 Invoke(TEXT("remove_mark"));
                 if(!Require(!HasMark && Signals.IsEmpty(),TEXT("clear marker")))return;
@@ -652,8 +764,49 @@ void ANightPilot::Exercise(float Dt)
                     !NightRules::GroundMarker(Start,Start+FVector2D(-3000.,4001.)) &&
                     NightRules::GroundMarker(Start,Start),TEXT("50 m ground badge boundary")))return;
                 UE_LOG(LogTemp,Display,TEXT("Night signal verified eight-second map, placement, reset, water, deploy, sight ping, clear"));
-                FPlatformMisc::RequestExit(false);
+                if(!FParse::Param(FCommandLine::Get(),TEXT("NightReportMute")))FPlatformMisc::RequestExit(false);
+                else
+                {
+                    Position=98;
+                    ResultTime=Time()-1.f;
+                    Watch(1);
+                    Menu(ENightScreen::Result);
+                }
                 ++ScorePhoto;
+            }
+            auto* Audio=GetWorld()->GetSubsystem<UNightSound>();
+            if(ScorePhoto==14 && Match->Elapsed()>6.21f)
+            {
+                if(!Require(Audio->ReportSilent(),TEXT("match report mutes field mix")))return;
+                Invoke(TEXT("spectate"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==15 && Match->Elapsed()>7.f)
+            {
+                if(!Require(Audio->ListeningToField(),TEXT("Watch restores field mix")))return;
+                auto Press=[&](FKey Ch)
+                {
+                    FInputKeyEventArgs Args{};
+                    Args.Key=Ch;
+                    Args.Event=IE_Pressed;
+                    InputKey(Args);
+                    Args.Event=IE_Released;
+                    InputKey(Args);
+                    return Viewing();
+                };
+                auto* First=Viewing();
+                auto* Next=Press(EKeys::D);
+                if(!Require(Next && Next!=First && Press(EKeys::A)==First && Press(EKeys::Right)==Next &&
+                    Press(EKeys::Left)==First,TEXT("spectator A/D and arrows agree")))return;
+                Invoke(TEXT("back"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==16 && Match->Elapsed()>7.5f)
+            {
+                if(!Require(Audio->ReportSilent(),TEXT("back restores quiet report")))return;
+                UE_LOG(LogTemp,Display,TEXT("Night report mix and spectator keys passed"));
+                ++ScorePhoto;
+                FPlatformMisc::RequestExit(false);
             }
         }
         return;

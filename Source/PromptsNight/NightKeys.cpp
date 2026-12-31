@@ -247,11 +247,16 @@ void ANightPilot::FieldControls(float Dt)
 {
     auto* F=Fighter();
     if(!F || !CanTravel())return;
+    if(!IsValid(F->Ride) || F->Ride->Driver!=F || (HornSeat.IsSet() && *HornSeat!=F->DriveTicket))HornSeat.Reset();
     if(IsValid(F->Ride))
     {
         F->FollowSlide(GetControlRotation(),Dt,true);
         const auto Down=[&](FKey Key){return HeldKeys.Contains(Key);};
-        const uint8 Keys=(Down(EKeys::W)?ANightBuggy::Gas:0)|(Down(EKeys::S)?ANightBuggy::Back:0)|
+        // A short tap spans several motor snapshots. A held button releases
+        // with the other controls on a focus change or a new seat ticket.
+        if(HornTap<=0.f && !Down(EKeys::LeftMouseButton))HornSeat.Reset();
+        HornTap=FMath::Max(0.f,HornTap-Dt);
+        const uint8 Keys=(HornSeat.IsSet()?ANightBuggy::Horn:0)|(Down(EKeys::W)?ANightBuggy::Gas:0)|(Down(EKeys::S)?ANightBuggy::Back:0)|
             (Down(EKeys::A)?ANightBuggy::Left:0)|(Down(EKeys::D)?ANightBuggy::Right:0)|(Down(EKeys::SpaceBar)?ANightBuggy::Brake:0)|
             ((Down(EKeys::LeftShift)||Down(EKeys::RightShift))?ANightBuggy::Boost:0);
         PedalTimer-=Dt;
@@ -480,7 +485,12 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
     }
     if(K==EKeys::LeftMouseButton)
     {
-        if(Playing() && Fighter() && Fighter()->Passenger())
+        if(auto* F=Fighter();Playing() && F && IsValid(F->Ride) && F->Ride->Driver==F)
+        {
+            HornSeat=F->DriveTicket;
+            HornTap=.17f;
+        }
+        else if(Playing() && Fighter() && Fighter()->Passenger())
             SeatLook(GetControlRotation(),HeldKeys.Contains(EKeys::RightMouseButton),true);
         else if(Playing())ServerAttack(true);
         else Pointer(true);
@@ -559,7 +569,9 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         }
         if(Watching)
         {
-            if(Wheel || K==EKeys::Right || K==EKeys::Left || K==EKeys::SpaceBar)Watch(K==EKeys::Left || Wheel<0?-1:1);
+            const bool Previous=K==EKeys::Left || K==EKeys::A;
+            const bool Next=K==EKeys::Right || K==EKeys::D || K==EKeys::SpaceBar;
+            if(Wheel || (!Repeated && (Previous || Next)))Watch(Previous || Wheel<0?-1:1);
             return true;
         }
         if(!Playing())return true;
@@ -608,6 +620,8 @@ void ANightPilot::Blur()
     ReleaseAid();
     StopTrade();
     HeldKeys.Reset();
+    HornSeat.Reset();
+    HornTap=0.f;
     AimOffset=FVector2D::ZeroVector;
     Recoil={};
     PreviousControls=-1;
@@ -687,7 +701,11 @@ void ANightPilot::Focus()
     if(!PointerFree)return;
     float MX,MY;
     if(!GetMousePosition(MX,MY))return;
-    FVector2D At(MX,MY),UV;
+    MovePointer({MX,MY});
+}
+void ANightPilot::MovePointer(FVector2D At)
+{
+    FVector2D UV;
     auto* H=Cast<ANightHUD>(GetHUD());
     Hovered=H?H->Target(At,&UV):FString();
     // Slate may see the pointer before the new frame's HUD hit test.
@@ -698,7 +716,7 @@ void ANightPilot::Focus()
         RequestedCursor=Shape;
 #if !UE_BUILD_SHIPPING
         if(FParse::Param(FCommandLine::Get(),TEXT("NightPointerTrace")))
-            UE_LOG(LogTemp,Display,TEXT("Night pointer %.0f %.0f shape %d active %d"),MX,MY,int32(Shape),int32(FSlateApplication::Get().IsActive()));
+            UE_LOG(LogTemp,Display,TEXT("Night pointer %.0f %.0f shape %d active %d"),At.X,At.Y,int32(Shape),int32(FSlateApplication::Get().IsActive()));
 #endif
         FSlateApplication::Get().QueryCursor();
     }
@@ -827,12 +845,15 @@ void ANightPilot::Menu(ENightScreen Next)
     if(Next==ENightScreen::Studio && !CanUseMotionLab())return;
     if(Screen==ENightScreen::Field && Screen!=Next)Blur();
     if(Service){Service->PartyContact.Reset();Service->FriendOptions.Reset();}
+    const bool KeepTurn=Service && Service->InParty() &&
+        (Screen==ENightScreen::Play || Screen==ENightScreen::Network) &&
+        (Next==ENightScreen::Play || Next==ENightScreen::Network);
     Screen=Next;
     InputMap=TabMap=false;
     Popup(ENightPopup::None);
     PageAge=0;
     FocusIndex=0;
-    if(Screen!=ENightScreen::Studio){Dolly=1;Orbit=21;Tilt=6;FullStage=false;Zones=false;Joints=false;PinnedJoint=NAME_None;StudioLens=0;}
+    if(Screen!=ENightScreen::Studio){Dolly=1;if(!KeepTurn)Orbit=21;Tilt=6;FullStage=false;Zones=false;Joints=false;PinnedJoint=NAME_None;StudioLens=0;}
     Focus();
 }
 void ANightPilot::Popup(ENightPopup Type)

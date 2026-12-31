@@ -7,7 +7,7 @@
 // MVP up front, using the match skins even if the party has since changed.
 struct FNightLineup
 {
-    const FNightAccountMember* Members[4]={};
+    const FNightAccountMember* Members[NightRules::PartySize]={};
     const FNightRoundLine* Results[NightRules::PartySize]={};
     int Count=0;
     bool Finished() const {return Results[0]!=nullptr;}
@@ -36,7 +36,7 @@ struct FNightLineup
         if(Pilot.Screen!=ENightScreen::Play && !(Pilot.Screen==ENightScreen::Network && Net->Panel==0))return;
         Members[Count++]=Net->Self();
         for(const auto& Member:Net->Party)
-            if(Member.Id!=Net->Account && Count<4)Members[Count++]=&Member;
+            if(Member.Id!=Net->Account && Count<NightRules::PartySize)Members[Count++]=&Member;
         if(Count<2)Count=0;
     }
     double Width() const {return Count==2?375.:Count==3?285.:215.;}

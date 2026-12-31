@@ -4,6 +4,7 @@
 #if !UE_BUILD_SHIPPING
 #include "NightAtlas.h"
 #include "NightCartography.h"
+#include "NightScarps.h"
 #include "NightTile.h"
 #include "NightChest.h"
 #include "NightFighter.h"
@@ -585,6 +586,73 @@ bool NightChecks::Construction(UWorld* World)
     const int N=A.Rooms.Num();
     const bool Reference=FParse::Param(FCommandLine::Get(),TEXT("NightLoft"));
     if(!N || !A.Panels.Num())return false;
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightRockChecks")))return NightCheckScarps();
+    if(!Reference && FParse::Param(FCommandLine::Get(),TEXT("NightCopperRoofs")))
+    {
+        // Real visibility traces through the folds, plus upright fighter
+        // sweeps from the side and from a drop. Use the independent panel
+        // landmarks in the art rather than asking the collider for its shape.
+        const auto Pawn=FCollisionShape::MakeCapsule(38.f,88.f);
+        int Samples=0,Faults=0;
+        TSet<int> Roofs;
+        for(const auto& Site:NightReach::Lots())if(Site.Kind==43)
+        {
+            const FQuat Q(V::UpVector,Site.Yaw);
+            auto Check=[&](V C,bool Clock,bool Turret=false)
+            {
+                const V Hub=Site.Origin+Q.RotateVector(C);
+                const V Ring=Turret?V(41,0,1082):Clock?V(102,0,1612):V(94,0,1150);
+                const auto Part=Turret?ENightPart::Masonry:ENightPart::Roof;
+                const int Strength=Turret?260:165;
+                int Roof=INDEX_NONE;
+                auto Probe=[&](bool Removed,bool Restoring)
+                {
+                    for(int I=0;I<32;++I)
+                    {
+                        const double Az=I*UE_DOUBLE_PI/16.;
+                        const V D=Q.RotateVector(V(cos(Az),sin(Az),0));
+                        const double Expected=Turret?Ring.X:Ring.X/cos(FMath::Min(I%4,4-(I%4))*UE_DOUBLE_PI/16.);
+                        const V Point=Hub+D*Expected+V(0,0,Ring.Z);
+                        FHitResult Sight,Side,Drop;
+                        const auto Up=V::UpVector;
+                        const bool Found=World->LineTraceSingleByChannel(Sight,Point+D*30.,Point-D*38.,ECC_Visibility);
+                        const bool Wall=World->SweepSingleByChannel(Side,Point+D*154.,Point,FQuat::Identity,ECC_Pawn,Pawn);
+                        const bool Top=World->SweepSingleByChannel(Drop,Point+Up*430.,Point+Up*46.,FQuat::Identity,ECC_Pawn,Pawn);
+                        const int Id=Found?Land->Breakable(Sight):INDEX_NONE;
+                        if(Roof==INDEX_NONE && !Removed && !Restoring && A.IsLive(Id))Roof=Id;
+                        const double Gap=Found?D|(Sight.ImpactPoint-Point):-1000.;
+                        const bool Good=Removed?(!Found && !Wall && !Top):
+                            (Found && Wall && Top && A.IsLive(Roof) && Id==Roof &&
+                            Land->Breakable(Side)==Roof && Land->Breakable(Drop)==Roof &&
+                            A.Panels[Roof].Type==Part && A.Panels[Roof].Strength==Strength &&
+                            Gap>=-2. && Gap<=18. && !Side.bStartPenetrating && !Drop.bStartPenetrating);
+                        if(!Good && ++Faults<9)
+                            UE_LOG(LogTemp,Warning,TEXT("Coppergate roof %d side %d removed %d trace %d side %d top %d offset %.1f"),
+                                Roof,I,int(Removed),Id,Wall?Land->Breakable(Side):-1,Top?Land->Breakable(Drop):-1,Gap);
+                        ++Samples;
+                    }
+                };
+                Probe(false,false);
+                if(!A.IsLive(Roof)){++Faults;return;}
+                Roofs.Add(Roof);
+                if(!Land->Strike(Roof,Strength-1,Hub+Ring,V::UpVector) || A.Panels[Roof].Remaining!=1)++Faults;
+                Probe(false,false);
+                if(!Land->Strike(Roof,1,Hub+Ring,V::UpVector) || A.IsLive(Roof))++Faults;
+                Probe(true,false);
+                State->Damage.Clear();
+                Land->Restore();
+                Probe(false,true);
+            };
+            Check(V(1560,-405,0),false);
+            Check(V(1560,405,0),false);
+            Check(V(-1545,1660,0),true);
+            Check(V(1692,1892,0),false,true);
+            Check(V(-1592,-1892,-360),false,true);
+        }
+        UE_LOG(LogTemp,Display,TEXT("Coppergate tested %d roofs, %d sweeps and traces, %d errors"),Roofs.Num(),Samples*3,Faults);
+        return !Faults && Roofs.Num()==5;
+    }
+
     if(FParse::Param(FCommandLine::Get(),TEXT("NightRehearse")))return FNightHouseRoute::Rehearse(*Land)==0;
     auto Demolish=[&]()
     {

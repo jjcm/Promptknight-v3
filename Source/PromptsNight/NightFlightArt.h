@@ -8,8 +8,8 @@ namespace ShoalArt
 {
     /**
      * Birds for the whole island: a breed for each region, terns along the coast, and one old crane that carries a
-     * lantern high over all of it. Only the few flocks nearest the camera are drawn. They are scenery and nothing
-     * else: no collision, shadows, replication or shared randomness, and a machine that cannot render builds none.
+     * lantern high over all of it. Only the few flocks nearest the camera are drawn. On the host, their shared flight clock also
+     * drives combat contacts. Only flock scares and individual defeats need to replicate.
      */
     struct FFlightArt
     {

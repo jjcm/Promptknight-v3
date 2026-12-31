@@ -1,5 +1,6 @@
 #include "NightFighter.h"
 #include "NightFX.h"
+#include "NightRules.h"
 #include "Performer.h"
 #include "ReefGeometry.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -72,7 +73,9 @@ void Build(UPerformer* Hero)
 float ANightFighter::CelebrationTime() const
 {
     // Hold the last sightline for the slowed explosion before the iris.
-    return DownTime()-FMath::Max(FallSeconds(),.69f)-.46f;
+    const auto* State=GetWorld()->GetGameState<ANightState>();
+    const float Hold=State && State->Phase==ENightPhase::Results?State->FinalShot.SlowSeconds():0.f;
+    return DownTime()-FMath::Max(FallSeconds(),.69f+Hold)-.46f;
 }
 void ANightFighter::Celebrate()
 {

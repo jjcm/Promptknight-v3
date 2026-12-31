@@ -77,7 +77,8 @@ bool ANightStage::LineUp(ANightPilot* Pilot)
             Rig.IsOctopus()?278.:Rig.IsHound()?144.:Rig.IsRay()?246.:FMath::Max(108.,double(Rig.Dimensions.Y)*.83);
         const double Height=Rig.Dimensions.Z+Rig.NaturalLift();
         const double Fit=Unit*FMath::Min((I?354.:422.)/FMath::Max(1.,Height),Span/Width);
-        const double Turn=I?(Group.X(I)>1094.?17.:-17.):Result?0.:Pilot->Orbit;
+        const double Turn=Result?(I?(Group.X(I)>1094.?17.:-17.):0.):
+            I?Group.Members[I]->Turn.View(FPlatformTime::Seconds()):Pilot->Orbit;
         const double Facing=(Eye-Pos).Rotation().Yaw-Turn-2.8*FMath::Sin(Pilot->Decor*.64+I*2.4);
         Actor->SetRelativeScale3D(FVector(Fit));
         Actor->SetRelativeLocationAndRotation(Pos,FRotator(0,Facing,0));
@@ -88,10 +89,10 @@ bool ANightStage::LineUp(ANightPilot* Pilot)
     return true;
 }
 
-void Ink::FUI::PartyNames()
+bool Ink::FUI::PartyNames()
 {
     const FNightLineup Group(P);
-    if(Group.Finished())return;
+    if(!Group.Count || Group.Finished())return false;
     for(int I=0;I<Group.Count;++I)
     {
         const auto& Member=*Group.Members[I];
@@ -101,10 +102,14 @@ void Ink::FUI::PartyNames()
         const double X=Group.X(I),Y=I?624.:649.;
         const double Width=FMath::Min(Group.Width()-12.,FMath::Max(123.,Measure(Member.Name,20,Bold).X+61.));
         const FString Who=TEXT("net.person.")+Member.Id;
-        if(I)Tap(Who,X-.5*Width,Y-20,Width,40);
+        // Only the local pedestal starts a drag. Guest nameplates keep
+        // their existing friend actions, even while the preview is loading.
+        if(!I)Tap(TEXT("rotate"),X-.5*Group.Width(),129.,Group.Width(),Y-20.-129.);
+        else Tap(Who,X-.5*Width,Y-20,Width,40);
         Cut(X-.5*Width,Y-20,Width,40,I && Hot(Who)?Hue(0x364876):Tint(Night,.91),6,6);
         Sign(Lead?Crown:!Ready?Clock:Member.Ready?Check:Player,X-.5*Width+23,Y,21,Lead?Sun:Tone);
         Text(Member.Name,X+14,Y,20,Tone,Bold,Center,Width-49);
         if(!Ready)Text(Member.Skin.IsEmpty()?TEXT("Choosing…"):TEXT("Loading…"),X,Y-70,18,Paper,Bold,Center,Width,1);
     }
+    return true;
 }

@@ -244,6 +244,12 @@ void FUI::Reticle(ANightFighter* Who)
     const bool Cycling=SameGun && !Class.Repeating && ShotAge<Class.Interval && Who->Gear[Who->Gun].Loaded>0 &&
         Who->ReloadAt<0 && Who->SwapAt<0;
     const bool Tool=Who->UsingTool();
+    FVector Eye;
+    FRotator Look;
+    P.GetPlayerViewPoint(Eye,Look);
+    int RangeMetres=-1;
+    const ANightFighter* UnderAim=Who->SightTarget(Eye,Look.Vector(),RangeMetres);
+    const C SightInk=UnderAim?(Who->SameSide(*UnderAim,State)?Hue(0x3aff87):Hue(0xff394c)):Paper;
     const int Target=Who->ToolTarget();
     if(State.Island && State.Island->Architecture.IsLive(Target))
     {
@@ -267,8 +273,9 @@ void FUI::Reticle(ANightFighter* Who)
     if(Tool)
     {
         Arc(O.X,O.Y,10.,Tint(Night,.82),0.,1.,4.);
-        Arc(O.X,O.Y,10.,Target>=0?Sea:Paper,0.,1.,2.);
-        Disk(O.X,O.Y,2.6,Paper);
+        Arc(O.X,O.Y,10.,!UnderAim && Target>=0?Sea:SightInk,0.,1.,2.);
+        Disk(O.X,O.Y,3.8,Tint(Night,.78));
+        Disk(O.X,O.Y,2.6,SightInk);
     }
     else if(Scoped)
     {
@@ -286,6 +293,11 @@ void FUI::Reticle(ANightFighter* Who)
             Point D1(cos(J*2*PI),sin(J*2*PI));
             Point V(D1.Y,-D1.X);
             Line(O+D1*Step,O+D1*D,1.4,Night);
+            if(UnderAim)
+            {
+                Line(O+D1*Step,O+D1*(Step+12.),4.,Tint(Night,.9));
+                Line(O+D1*Step,O+D1*(Step+11.),2.4,SightInk);
+            }
             for(int K=1;K<=10;++K)
             {
                 const double HashDistance=K*32.;
@@ -295,7 +307,8 @@ void FUI::Reticle(ANightFighter* Who)
             }
             Line(O+D1*D*.67,O+D1*D,6,Night);
         }
-        Disk(O.X,O.Y,3,Red);
+        Disk(O.X,O.Y,4.6,Tint(Night,.83));
+        Disk(O.X,O.Y,3,SightInk);
         if(Cycling)
         {
             // A short sweep below the sight records the bolt cycle, clear
@@ -305,38 +318,7 @@ void FUI::Reticle(ANightFighter* Who)
         }
         if(Class.Rangefinder)
         {
-            // Only the object under the crosshair. Stop at solid cover,
-            // including breakable walls, even if an opponent is in line.
-            if(P.Time()>=H.NextReading || H.NextReading-P.Time()>.2f)
-            {
-                H.NextReading=P.Time()+.08f;
-                const int Model=Who->Gear.IsValidIndex(Who->Gun)?Who->Gear[Who->Gun].Variant:0;
-                const double Limit=NightRules::Flight(NightRules::Sniper,Model).Range;
-                FVector Eye;
-                FRotator Look;
-                P.GetPlayerViewPoint(Eye,Look);
-                const FVector Axis=Look.Vector();
-                FCollisionQueryParams Q(SCENE_QUERY_STAT(NightRanging),false,Who);
-                if(Who->Ride)Q.AddIgnoredActor(Who->Ride);
-                FHitResult Wall;
-                FNightContact Surface;
-                Surface.Distance=P.GetWorld()->LineTraceSingleByChannel(Wall,Eye,Eye+Axis*Limit,
-                    ECC_Visibility,Q)?Wall.Distance:Limit;
-                for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
-                {
-                    auto* TargetBody=*It;
-                    // Match the shot trace. Gliders cannot intercept a round.
-                    if(TargetBody==Who || !TargetBody->Armed() || !TargetBody->Body ||
-                       (Who->Ride && Who->Ride==TargetBody->Ride))continue;
-                    const FVector Delta=TargetBody->GetActorLocation()-Eye;
-                    const double Along=Delta|Axis;
-                    if(Along < -310. || Along>Surface.Distance+310. || (Delta-Axis*Along).SizeSquared()>310.*310.)continue;
-                    TargetBody->Body->TraceBody(Eye,Axis,Surface);
-                }
-                H.RangeMetres=Surface.Distance<Limit?
-                    FMath::RoundToInt(FVector::Dist(Who->AimOrigin(),Eye+Axis*Surface.Distance)*.01):-1;
-            }
-            const FString Value=H.RangeMetres<0?FString(TEXT("— m")):FString::Printf(TEXT("%d m"),H.RangeMetres);
+            const FString Value=RangeMetres<0?FString(TEXT("— m")):FString::Printf(TEXT("%d m"),RangeMetres);
             Cut(855.,488.,92.,33.,Tint(Night,.80),4.,6.);
             Rect(861.,495.,3.,19.,Sea);
             Text(Value,905.,504.,18.,Sea,Bold,Center,72.);
@@ -352,11 +334,11 @@ void FUI::Reticle(ANightFighter* Who)
             for(double A:{.055,.305,.555,.805})
             {
                 Arc(O.X,O.Y,Step,Tint(Night,.67),A,A+.14,3.6);
-                Arc(O.X,O.Y,Step,Tint(Paper,.87),A,A+.14,1.55);
+                Arc(O.X,O.Y,Step,Tint(SightInk,.95),A,A+.14,1.55);
             }
         }
         const bool Lit=Class.Optic && Zoom>.75;
-        const C Dot=Who->Gun==NightRules::Pistol?Hue(0xff593c):Sea;
+        const C Dot=UnderAim?SightInk:Sea;
         if(Lit && Hit>.075f)
         {
             const double RadiusAim=FMath::Max(15.,Step+6.);
@@ -371,12 +353,12 @@ void FUI::Reticle(ANightFighter* Who)
         {
             Point V(cos(A*2*PI),sin(A*2*PI));
             Line(O+V*(Step-1.),O+V*(Step+Length+1.),4,Tint(Night,.77));
-            Line(O+V*Step,O+V*(Step+Length),2.3,Cycling?Tint(Paper,.42):Paper);
+            Line(O+V*Step,O+V*(Step+Length),2.3,Cycling?Tint(SightInk,.56):SightInk);
             if(Cycling)
-                Line(O+V*Step,O+V*(Step+Length*ShotAge/Class.Interval),2.3,Paper);
+                Line(O+V*Step,O+V*(Step+Length*ShotAge/Class.Interval),2.3,SightInk);
         }
-        Disk(O.X,O.Y,Lit?4.:3.3,Tint(Night,.72));
-        Disk(O.X,O.Y,Lit?2.65:1.9,Lit?Dot:Paper);
+        Disk(O.X,O.Y,Lit || UnderAim?4.:3.3,Tint(Night,.80));
+        Disk(O.X,O.Y,Lit || UnderAim?2.65:1.9,Lit?Dot:SightInk);
     }
     if(Hit>=0.f && Hit<.64f)
     {
@@ -501,12 +483,14 @@ void FUI::Compass(ANightFighter* Who)
             // Drop selections and live pings share the same horizontal map
             // coordinates. Reconstruct the terrain (or water) under the tip.
             const double Height=ANightIsland::Height(Location.X,Location.Y);
-            const FVector CenterPoint(Location,FMath::Max(0.,Height)+4.);
+            const auto* Beacon=P.Signals.Find(Id);
+            const double Lift=Beacon?Beacon->Above:0.;
+            const FVector CenterPoint(Location,FMath::Max(0.,Height)+Lift+4.);
             Point Dot;
             if(!Project(CenterPoint,Dot) || Dot.X<L || Dot.X>R || Dot.Y<Y0 || Dot.Y>Y1)return;
             const int N=SignalIndex(Id);
             const C Hue=SignalColor(Id);
-            const FVector Up=Height>0.?ANightIsland::Normal(Location.X,Location.Y):FVector::UpVector;
+            const FVector Up=Height>0. && Lift<5.?ANightIsland::Normal(Location.X,Location.Y):FVector::UpVector;
             FVector U,W;
             Up.FindBestAxisVectors(U,W);
             Point A,B;
@@ -791,6 +775,7 @@ void FUI::InGame()
     auto* Who=P.Viewing();
     if(!Who)return;
     if(P.InputMap)MapPanel(Who,true);
+    else PingLights();
     const FNightCircle Tide=State.Circle();
     const bool Danger=!Who->Gliding && !Tide.Contains(Who->GetActorLocation());
     const float Since=P.Time()-P.HurtTime;
@@ -979,7 +964,7 @@ void FUI::InGame()
     {
         Box(511,Y1-132,578,93,Tint(Night,.84),16);
         Text(TEXT("WATCHING   /   ")+Who->Alias.ToUpper(),800,Y1-102,27,Sea,Tall,Center,519);
-        Text(P.SquadWatching?TEXT("←   →   Switch player        Esc   Leave match"):TEXT("←   →   Switch player        Esc   Results"),800,Y1-65,19,Paper,Bold,Center);
+        Text(P.SquadWatching?TEXT("A / D   or   ← / →   Switch player        Esc   Leave match"):TEXT("A / D   or   ← / →   Switch player        Esc   Results"),800,Y1-65,19,Paper,Bold,Center);
         return;
     }
     if(Who->Downed)
@@ -989,7 +974,8 @@ void FUI::InGame()
         Sign(Heal,575,Y1-80,39,Rescuer?Lime:Red);
         if(Rescuer)
         {
-            Text(Rescuer->Alias+TEXT(" is reviving you"),615,Y1-92,22,Paper,Bold,Left,420);
+            Text(Who->RescueCount>1?FString::Printf(TEXT("%d teammates reviving you"),Who->RescueCount):
+                 Rescuer->Alias+TEXT(" is reviving you"),615,Y1-92,22,Paper,Bold,Left,420);
             Cut(615,Y1-69,407,9,Tint(Paper,.19),3,3);
             if(Who->ReviveProgress()>0)Cut(615,Y1-69,407*Who->ReviveProgress(),9,Lime,3,3);
         }
@@ -1060,12 +1046,15 @@ void FUI::InGame()
     else if(const FNightUse Interact(*Who);Interact.Patient)
     {
         const auto* Mate=Interact.Patient;
-        const bool Holding=Mate->Rescuer==Who;
-        const double Portion=Holding?Mate->ReviveProgress():0.;
-        const int LeftSec=FMath::CeilToInt((1.-Portion)*ANightFighter::ReviveSeconds);
+        const bool Holding=Who->Raising==Mate;
+        const double Portion=Mate->ReviveProgress();
+        const int Hands=FMath::Max(1,int(Mate->RescueCount));
+        const int LeftSec=FMath::CeilToInt((1.-Portion)*ANightFighter::ReviveSeconds/Hands);
         Cut(865,477,336,94,Tint(Night,.92),10,11);
         Key(TEXT("E"),905,519,40,40);
-        Text(Holding?TEXT("REVIVING"):TEXT("HOLD TO REVIVE"),942,502,24,Lime,Tall,Left,227);
+        const FString Action=Holding?(Hands>1?FString::Printf(TEXT("REVIVING  ×%d"),Hands):TEXT("REVIVING")):
+            (Mate->RescueCount?TEXT("HOLD TO HELP"):TEXT("HOLD TO REVIVE"));
+        Text(Action,942,502,24,Lime,Tall,Left,227);
         Text(Mate->Alias+FString::Printf(TEXT("   ·   %d s"),LeftSec),942,532,18,Paper,Bold,Left,232);
         Cut(893,552,278,7,Tint(Paper,.2),2,2);
         if(Portion>0.)Cut(893,552,278*Portion,7,Lime,2,2);
@@ -1253,7 +1242,18 @@ static void Vortex(FUI& UI,const FString& Skin,double X,double Y,double Clock)
 }
 void FUI::Result()
 {
-    if(P.ShowingBurst())return;
+    if(P.ShowingBurst())
+    {
+        // Close over the impact camera before handing off to the podium,
+        // including the squad backdrop and a losing squad's match report.
+        const float Reel=State.ReplayAge();
+        if(Reel>=0.f)
+        {
+            const float Shade=FMath::SmoothStep(.76f,1.10f,Reel-State.FinalShot.SlowSeconds());
+            if(Shade>0.f)Rect(L,Y0,R-L,Y1-Y0,Tint(Night,Shade));
+        }
+        return;
+    }
     const bool Won=P.Position==1;
     const bool Squad=P.SquadResults();
     const bool End=State.Phase==ENightPhase::Results;

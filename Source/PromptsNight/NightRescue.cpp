@@ -24,6 +24,7 @@ bool ANightFighter::TryDown(ANightFighter* Source,int Reason)
     Shield=0;
     if(Zipline())EndCable();
     Downed=true;
+    LastBleedAt=Now();
     KnockSource=Source;
     KnockCause=Reason;
     if(IsValid(Ride))Ride->LeaveRider(*this,true);
@@ -40,6 +41,26 @@ bool ANightFighter::TryDown(ANightFighter* Source,int Reason)
             Other->Pilot->ClientNotice(Alias+TEXT(" is down. Get close and hold E for 5 seconds."));
     ForceNetUpdate();
     return true;
+}
+
+void ANightFighter::CheckBleedOut()
+{
+    if(!HasAuthority() || !Downed || !Armed())return;
+    // Advance whole intervals on the match clock. A hitch or an interrupted
+    // revive must never reset the partial interval. No fake hit FX or damage
+    // stats. The original knock gets credit through the normal death path.
+    constexpr float SecondsPerHP=2.f;
+    const int Loss=FMath::FloorToInt((Now()-LastBleedAt)/SecondsPerHP);
+    if(Loss<1)return;
+    LastBleedAt+=Loss*SecondsPerHP;
+    if(Loss>=Health)
+    {
+        if(auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>())
+            Mode->Death(this,KnockSource.Get(),KnockCause,KnockModel);
+        return;
+    }
+    Health-=Loss;
+    ForceNetUpdate();
 }
 
 void ANightFighter::OnRep_Downed()
@@ -70,7 +91,7 @@ void ANightFighter::OnRep_Downed()
 bool ANightFighter::CanRevive(const ANightFighter* Patient) const
 {
     if(!IsValid(Patient) || Patient==this || !Patient->Downed || !Patient->Alive() ||
-       (Patient->Rescuer && Patient->Rescuer!=this) || !Standing() || Ride || Zipline() ||
+       (Patient->RescueCount>=NightRules::PartySize-1 && Raising!=Patient) || !Standing() || Ride || Zipline() ||
        (Helping && Raising!=Patient) || PullProgress()>=0 || !Armed())return false;
     const FVector Here=GetActorLocation(),There=Patient->GetActorLocation();
     if(FVector::DistSquared(Here,There)>FMath::Square(225.))return false;
@@ -116,9 +137,9 @@ bool ANightFighter::Revive(ANightFighter* Patient,uint16 Ticket)
     Raising=Patient;
     RescueTicket=Bot?1:Ticket;
     RescueConfirmed=Bot;
-    Patient->Rescuer=this;
-    Patient->RescueStart=RescueContact=Now();
-    Patient->ForceNetUpdate();
+    RescueContact=Now();
+    Patient->RescueTeam.Add(this);
+    Patient->RefreshRescuers();
     ForceNetUpdate();
     return true;
 }
@@ -132,51 +153,96 @@ void ANightFighter::RevivePulse(ANightFighter* Patient,uint16 Ticket,bool Confir
 
 float ANightFighter::ReviveProgress() const
 {
-    return Rescuer && RescueStart>=0.f?FMath::Clamp((Now()-RescueStart)/ReviveSeconds,0.f,1.f):0.f;
+    if(!RescueCount)return 0.f;
+    return FMath::Clamp(1.f-(RescueDue-Now())*RescueCount/ReviveSeconds,0.f,1.f);
+}
+
+void ANightFighter::RefreshRescuers()
+{
+    // Settle the work earned at the old rate before changing the deadline.
+    // Only the patient owns this clock. A late join never counts backwards.
+    const float Left=ReviveSeconds*(1.f-ReviveProgress());
+    RescueTeam.RemoveAll([this](const auto& Weak)
+    {
+        auto* Helper=Weak.Get();
+        return !Helper || Helper->Raising!=this || !Helper->RescueTicket;
+    });
+    RescueCount=static_cast<uint8>(RescueTeam.Num());
+    Rescuer=RescueCount?RescueTeam[0].Get():nullptr;
+    RescueDue=RescueCount?Now()+Left/RescueCount:-20.f;
+    ForceNetUpdate();
 }
 
 void ANightFighter::StopRevive()
 {
     if(!HasAuthority() || !RescueTicket)return;
-    if(IsValid(Raising) && Raising->Rescuer==this)
-    {
-        Raising->Rescuer=nullptr;
-        Raising->RescueStart=-20.f;
-        Raising->ForceNetUpdate();
-    }
+    auto* Patient=Raising.Get();
     if(IsValid(Pilot))Pilot->ClientAidDone(RescueTicket);
     Helping=false;
     Raising=nullptr;
     RescueTicket=0;
+    RescueConfirmed=false;
+    if(IsValid(Patient))Patient->RefreshRescuers();
+    ForceNetUpdate();
+}
+
+void ANightFighter::StopRescuers()
+{
+    if(!HasAuthority() || !RescueCount)return;
+    const auto Helpers=MoveTemp(RescueTeam);
+    RescueCount=0;
+    RescueDue=-20.f;
+    Rescuer=nullptr;
+    for(const auto& Weak:Helpers)
+        if(auto* Helper=Weak.Get();Helper && Helper->Raising==this)Helper->StopRevive();
     ForceNetUpdate();
 }
 
 void ANightFighter::CheckRevive()
 {
-    // Only the authority can complete a rescue. A stale commit or a lost
-    // release cannot pay out after a disconnect or a change of target.
-    auto* Patient=Raising.Get();
-    if(!Helping || !CanRevive(Patient) || Patient->Rescuer!=this ||
-       (!Bot && (!IsValid(Pilot) || !Pilot->ActiveRound || Pilot->Fighter()!=this ||
-                  !IsValid(Patient->Pilot) || !Patient->Pilot->ActiveRound || Now()-RescueContact>1.45f)) ||
-       Now()-Patient->RescueStart>ReviveSeconds+3.f)
+    // Once per patient, including when the first helper leaves the world.
+    // A pulse only proves contact. E must still be held through the deadline.
+    if(!HasAuthority() || !Downed || !RescueCount)return;
+    bool Confirmed=false;
+    const auto Helpers=RescueTeam;
+    for(const auto& Member:Helpers)
     {
-        StopRevive();
-        return;
+        auto* Helper=Member.Get();
+        if(!Helper || Helper->Raising!=this || !Helper->RescueTicket)continue;
+        auto* OwnerPilot=Helper->Pilot.Get();
+        if(!Helper->Helping || !Helper->CanRevive(this) ||
+           (!Helper->Bot && (!IsValid(OwnerPilot) || !OwnerPilot->ActiveRound || OwnerPilot->Fighter()!=Helper ||
+                             !IsValid(Pilot) || !Pilot->ActiveRound || Now()-Helper->RescueContact>1.45f)) ||
+           Now()>RescueDue+3.f)
+        {
+            Helper->StopRevive();
+            continue;
+        }
+        Confirmed|=Helper->RescueConfirmed;
     }
-    if(!RescueConfirmed || Now()-Patient->RescueStart<ReviveSeconds)return;
-    StopRevive();
-    ++Performance.Revives;
-    Patient->Downed=false;
-    Patient->Health=ReviveHealth;
-    Patient->Shield=0;
-    Patient->KnockSource.Reset();
-    Patient->OnRep_Downed();
-    Patient->ForceNetUpdate();
+    if(RescueTeam.ContainsByPredicate([this](const auto& Weak)
+       {return !Weak.IsValid() || Weak->Raising!=this || !Weak->RescueTicket;}))RefreshRescuers();
+    if(!Confirmed || !RescueCount || Now()<RescueDue || !IsValid(Rescuer))return;
+    // Credit exactly one revive to the longest continuously active teammate.
+    // All participating clients leave the hold together and get feedback.
+    auto* First=Rescuer.Get();
+    ++First->Performance.Revives;
+    const int SavedCount=RescueCount;
+    for(const auto& Weak:RescueTeam)
+        if(auto* Helper=Weak.Get();Helper && Helper->Pilot)
+            Helper->Pilot->ClientPickup(TEXT("Revived ")+Alias,false);
+    StopRescuers();
+    Downed=false;
+    Health=ReviveHealth;
+    Shield=0;
+    KnockSource.Reset();
+    OnRep_Downed();
+    ForceNetUpdate();
     if(auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>())
         for(ANightFighter* Other:Mode->Fighters)
-            if(IsValid(Other) && Other!=this && Other!=Patient && Other->Pilot && Mode->Match->Squad(User,Other->User))
-                Other->Pilot->ClientNotice(Patient->Alias+TEXT(" is back on their feet."));
-    if(Pilot)Pilot->ClientPickup(TEXT("Revived ")+Patient->Alias,false);
-    if(Patient->Pilot)Patient->Pilot->ClientPickup(Alias+TEXT(" got you back up."),false);
+            if(IsValid(Other) && Other!=this && Other->Pilot && Mode->Match->Squad(User,Other->User)
+               && !Helpers.ContainsByPredicate([Other](const auto& Weak){return Weak.Get()==Other;}))
+                Other->Pilot->ClientNotice(Alias+TEXT(" is back on their feet."));
+    if(Pilot)Pilot->ClientPickup(SavedCount>1?FString(TEXT("Your squad got you back up.")):
+                                 First->Alias+TEXT(" got you back up."),false);
 }

@@ -60,7 +60,7 @@ public:
     static void Park(ANightMode& Match,const ANightIsland& Island);
     static void ParkCoast(ANightMode& Match,const ANightIsland& Island,int I,FRandomStream& Dice);
     static ANightBuggy* Nearby(const ANightFighter& Fighter);
-    enum : uint8 {Gas=1,Back=2,Left=4,Right=8,Brake=16,Boost=32,Controls=Gas|Back|Left|Right|Brake|Boost};
+    enum : uint8 {Gas=1,Back=2,Left=4,Right=8,Brake=16,Boost=32,Horn=64,Controls=Gas|Back|Left|Right|Brake|Boost|Horn};
     static constexpr int MaxHP=460;
     static constexpr float Limit=2260,Highway=3120,DirtGrip=.26f;
     static float TractionAt(FVector At);

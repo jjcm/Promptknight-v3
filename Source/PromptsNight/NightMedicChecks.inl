@@ -6,6 +6,7 @@
     static TWeakObjectPtr<ANightAmbulance> Bay;
     static TWeakObjectPtr<ANightFighter> FirstLife;
     static int AliveAtStart=0;
+    static float FirstKnock=0.f;
     const float T=NightRules::Now(P.GetWorld()),Age=T-AtDrill;
     auto NextDrill=[&]()
     {
@@ -148,27 +149,54 @@
         F->Hurt(500,Threat,NightRules::Pistol);
         if(!F->Downed || F->Health!=100 || F->Shield || F->ReadyToFire() || !F->HandsBusy() || State->Alive!=AliveAtStart)
         {Fail(TEXT("downed pool"));return true;}
+        FirstKnock=T;
         F->Hurt(26,Threat,NightRules::Pistol);
         if(F->Health!=74 || Partner->ReviveTarget()!=F){Fail(TEXT("finish damage or range"));return true;}
         NextDrill();
     }
     else if(Drill==2 && Age>.64){Shot(TEXT("Downed"));NextDrill();}
+    else if(Drill==3 && F->Downed)
+    {
+        // Host exercises a canceled E hold and a complete one. The first
+        // one-point tick is due two seconds after the knock, even on hold.
+        const float Elapsed=T-FirstKnock;
+        const int Expected=74-FMath::FloorToInt(Elapsed/2.f);
+        if(F->Health!=Expected && !(F->Health==Expected+1 && FMath::Fmod(Elapsed,2.f)<.25f))
+        {Fail(TEXT("downed bleed cadence"));return true;}
+    }
     else if(Drill==3 && F->Standing())
     {
         if(Age<7.4 || F->Rescuer || Partner->Raising || F->Health!=35 || Partner->Performance.Revives!=1){Fail(TEXT("direct revive"));return true;}
         NextDrill();
     }
-    else if(Drill==4 && Age>1.)
+    else if(Drill==4 && Age>2.2)
     {
+        if(F->Health!=35){Fail(TEXT("bleed after revive"));return true;}
         Shot(TEXT("Revived"));
         NextDrill();
     }
     else if(Drill==5 && Age>.7)
     {
-        const auto TokenPoint=Bay->GetActorTransform().TransformPosition(FVector(299,260,137));
-        F->SetActorLocation(TokenPoint,false,nullptr,ETeleportType::TeleportPhysics);
-        F->Hurt(500,Threat,NightRules::Pistol);
-        F->Hurt(100,Threat,NightRules::Pistol);
+        static float SecondKnock=-1.f;
+        static int PreviousKills=0,PreviousDamage=0;
+        if(SecondKnock<0)
+        {
+            SecondKnock=T;
+            PreviousKills=Threat->Takedowns;
+            const auto TokenPoint=Bay->GetActorTransform().TransformPosition(FVector(299,260,137));
+            F->SetActorLocation(TokenPoint,false,nullptr,ETeleportType::TeleportPhysics);
+            F->Hurt(500,Threat,NightRules::Pistol);
+            F->Hurt(99,Threat,NightRules::Pistol);
+            PreviousDamage=Threat->Performance.Damage;
+        }
+        if(T-SecondKnock<2.f)
+        {
+            if(!F->Downed || F->Health!=1){Fail(TEXT("premature bleed out"));return true;}
+            return true;
+        }
+        if(F->Alive() && T-SecondKnock<2.3f)return true;
+        if(Threat->Takedowns!=PreviousKills+1 || Threat->Performance.Damage!=PreviousDamage)
+        {Fail(TEXT("bleed out credit"));return true;}
         if(F->Alive() || State->Alive!=AliveAtStart-1 || ANightAmbulance::PatientFor(*Partner) ||
            Bay->Start(*Partner,830) || F->TokenRecovered)
         {Fail(TEXT("ambulance accepted missing token"));return true;}

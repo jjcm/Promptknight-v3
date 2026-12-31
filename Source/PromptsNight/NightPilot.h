@@ -70,6 +70,8 @@ struct FNightBeacon
 {
     FVector2D Spot=FVector2D::ZeroVector;
     bool Chosen=false;
+    float RaisedAt=-10.f;
+    double Above=0.;
 };
 
 struct FNightParcel
@@ -142,7 +144,7 @@ public:
     void Handshake();
     ANightFighter* BoardingPawn() const;
     void ClearSignals();
-    void Signal(FVector2D Spot,bool Remove=false);
+    void Signal(FVector2D Spot,bool Remove=false,double Above=0.);
     void PingSight();
     UFUNCTION(Server,Reliable) void ServerSignal(uint32 Stamp,FVector_NetQuantize Spot,bool MapOpen,bool Remove);
     UFUNCTION(Client,Reliable) void ClientSignal(uint32 Stamp,const FString& Sender,FVector_NetQuantize Spot,bool Remove,bool Chosen);
@@ -153,6 +155,7 @@ public:
     uint8 SquadId=0;
     void FieldControls(float Dt);
     void Focus();
+    void MovePointer(FVector2D At);
     void Exercise(float Dt);
     void TestWorkshop(float Dt);
     void TestGrove(float Dt,const FString& Cast);
@@ -172,6 +175,8 @@ public:
     void Navigation(const FKey& K);
     bool IsReview() const;
     bool InBattle() const;
+    // The follow camera can stay alive behind the report. Only Watch returns its sound.
+    bool ReportOpen() const {return Screen==ENightScreen::Result && !ShowingBurst();}
     bool CanTravel() const;
     bool Playing() const;
     bool ReadyToStart() const;
@@ -222,6 +227,8 @@ public:
     UFUNCTION(Server,Unreliable) void ServerWheel(uint8 Buttons,uint16 Ticket,uint16 Sequence,uint16 Clock,uint16 Held);
     uint16 DriveSequence=0,ReceivedSequence=0,ReceivedTicket=0;
     uint8 LastPedals=255;
+    TOptional<uint16> HornSeat;
+    float HornTap=0.f;
     float PedalTimer=0,LookTime=0;
     uint16 AimSerial=0,LastSeatSerial=0,LastSeatTicket=0;
     float AimSample=0;
@@ -298,7 +305,7 @@ public:
     FVector2D FramingBias=FVector2D::ZeroVector;
     bool Frozen=false,TwoUp=false,InputMap=false,Watching=false,ControlRMB=false,PointerFree=true;
     bool SquadResults() const;
-    bool ShowingBurst() const {return Position>1 && Time()-ResultTime<.82f;}
+    bool ShowingBurst() const;
     int ShieldNumber=0;
     TWeakObjectPtr<ANightFighter> HitTarget;
     float BreakTime=-20,ResultTime=-20,BlendStarted=-1;
@@ -316,6 +323,7 @@ public:
     FVector2D AimOffset=FVector2D::ZeroVector;
     FVector2D Mark=FVector2D::ZeroVector;
     bool HasMark=false,TravelTip=false;
+    float LastPingCue=-10.f;
 private:
 #if PLATFORM_MAC
     TSharedPtr<struct FNightCrewActivity> CrewActivity;

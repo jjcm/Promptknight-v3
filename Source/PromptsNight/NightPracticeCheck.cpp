@@ -13,9 +13,69 @@
 #include "NightTraversal.h"
 #include "Engine/World.h"
 
+bool NightCheckWildlife(ANightMode& Mode,ANightFighter& Shooter);
+bool NightFinaleTest(ANightMode& Mode,ANightFighter& Shooter);
 void NightFieldTrips(ANightPilot& Pilot,ANightFighter& Hero,TFunctionRef<void(const TCHAR*)> Capture);
 void NightOrchardChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,TFunctionRef<void(const TCHAR*)> Capture);
 void NightArsenalChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,TFunctionRef<void(const TCHAR*)> Capture);
+
+// Drive the authoritative path on real actors. Move the shared clock
+// between transitions to avoid testing frame-rate dependent timeouts.
+static bool CheckGroupAid(ANightFighter& Local)
+{
+    UWorld* World=Local.GetWorld();
+    FActorSpawnParameters Args;
+    Args.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    auto Spawn=[&](int Index,FVector Delta)
+    {
+        auto* Pawn=World->SpawnActor<ANightFighter>(Local.GetActorLocation()+FVector(0.,0.,3500.)+Delta,
+                                                   FRotator::ZeroRotator,Args);
+        const FString Label=FString::Printf(TEXT("Medic%d"),Index);
+        Pawn->Enter(Label,Label,TEXT("sol"),true,331+Index);
+        Pawn->Gliding=false;
+        Pawn->BotSquad=Index==4?9:8;
+        return Pawn;
+    };
+    auto* Patient=Spawn(0,FVector::ZeroVector);
+    auto* One=Spawn(1,FVector(155.,0.,0.));
+    auto* Two=Spawn(2,FVector(-155.,0.,0.));
+    auto* Three=Spawn(3,FVector(0.,155.,0.));
+    auto* Enemy=Spawn(4,FVector(0.,-155.,0.));
+    Patient->Downed=true;
+    auto Near=[](float X,float Y){return FMath::IsNearlyEqual(X,Y,.005f);};
+    auto Left=[&](){return Patient->RescueDue-Patient->Now();};
+    if(Enemy->Revive(Patient) || !One->Revive(Patient) || !Near(Left(),5.f) ||
+       One->Revive(Patient) || !Two->Revive(Patient) || !Near(Left(),2.5f))return false;
+    Patient->RescueDue-=.75f;
+    if(!Near(Patient->ReviveProgress(),.30f))return false;
+    const float Before=Patient->ReviveProgress();
+    if(!Three->Revive(Patient) || !Near(Left(),3.5f/3.f) || !Near(Patient->ReviveProgress(),Before))return false;
+    One->StopRevive();
+    if(Patient->Rescuer!=Two || !Near(Left(),1.75f) || !Near(Patient->ReviveProgress(),Before))return false;
+    Three->SetActorLocation(Three->GetActorLocation()+FVector(0.,900.,0.));
+    Patient->CheckRevive();
+    if(Three->Helping || !Two->Helping || !Near(Left(),3.5f))return false;
+    Two->StopRevive();
+    if(Patient->RescueCount || Patient->Rescuer || Patient->ReviveProgress()!=0.f)return false;
+    if(!One->Revive(Patient))return false;
+    Patient->RescueDue-=1.5f;
+    if(!Two->Revive(Patient) || !Near(Left(),1.75f) || !Near(Patient->ReviveProgress(),.3f))return false;
+    Patient->RescueDue-=1.7f;
+    Patient->CheckRevive();
+    if(!Patient->Downed)return false;
+    Patient->RescueDue-=.06f;
+    Patient->CheckRevive();
+    Patient->CheckRevive();
+    if(!Patient->Standing() || Patient->Health!=ANightFighter::ReviveHealth ||
+       Patient->Rescuer || Patient->RescueCount || One->Helping || Two->Helping ||
+       One->Performance.Revives!=1 || Two->Performance.Revives!=0)return false;
+    Patient->Downed=true;
+    if(!One->Revive(Patient) || !Two->Revive(Patient))return false;
+    Patient->Finish(10,TEXT("test"));
+    if(One->Helping || Two->Helping || Patient->RescueCount || One->Raising || Two->Raising)return false;
+    UE_LOG(LogTemp,Display,TEXT("Night shared aid passed. 5 / 2.5 / 1.667 seconds, handoff, cancellation, range, one credit, death"));
+    return true;
+}
 
 void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
 {
@@ -68,6 +128,54 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
         if(Hero && Hero->Armed() && State->Elapsed()>.76f)NightOrchardChecks(*this,*Mode,*Hero,Capture);
         return;
     }
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightLastShot")))
+    {
+        if(TestStep==2)
+        {
+            if(!Hero || !Hero->Armed() || State->Elapsed()<2.25f)return;
+            if(!NightFinaleTest(*Mode,*Hero))return Fail(TEXT("winning projectile"));
+            Position=1;
+            Menu(ENightScreen::Result);
+            ++TestStep;
+            return;
+        }
+        const float Since=NightRules::Now(GetWorld())-State->Started;
+        const float Slow=State->FinalShot.SlowSeconds();
+        if(Since<Slow+.61f && !ShowingBurst())return Fail(TEXT("result obscured replay"));
+        if(!Hero || Mode->Fighters.Num()!=2 || !IsValid(Mode->Fighters[1]))return Fail(TEXT("replay actors"));
+        auto* Lost=Mode->Fighters[1].Get();
+        if((Since<Slow-.1f && Lost->IsHidden()) || (Since>Slow+.23f && !Lost->IsHidden()))
+            return Fail(TEXT("replay target timing"));
+        if(TestStep==3 && Since>Slow*.25f){Capture(TEXT("Flight"));++TestStep;}
+        if(TestStep==4 && Since>Slow*.81f){Capture(TEXT("Approach"));++TestStep;}
+        if(TestStep==5 && Since>Slow+.075f){Capture(TEXT("Contact"));++TestStep;}
+        if(TestStep==6 && Since>Slow+.29f){Capture(TEXT("Shock"));++TestStep;}
+        if(TestStep==7 && Since>Slow+2.2f){Capture(TEXT("Medal"));++TestStep;}
+        if(TestStep==8 && Since>Slow+2.8f)
+        {
+            if(ShowingBurst() || Hero->CelebrationTime()<=0.f)return Fail(TEXT("podium handoff"));
+            UE_LOG(LogTemp,Display,TEXT("Night final shot passed. Flight %.5f s slow %.3f s"),State->FinalShot.Flight,Slow);
+            TestStep=-1;
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
+    if(TestStep==2 && FParse::Param(FCommandLine::Get(),TEXT("NightSharedAid")))
+    {
+        if(!Hero || !Hero->Armed() || State->Elapsed()<1.25f)return;
+        if(!CheckGroupAid(*Hero))return Fail(TEXT("shared squad revive"));
+        TestStep=-1;
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(TestStep==2 && FParse::Param(FCommandLine::Get(),TEXT("NightWildlife")))
+    {
+        if(State->Phase!=ENightPhase::Battle || !Hero || !Hero->Armed() || State->Elapsed()<1.25f)return;
+        if(!NightCheckWildlife(*Mode,*Hero))return Fail(TEXT("wildlife contact, death or score"));
+        TestStep=-1;
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
     if(TestStep==2 && FParse::Param(FCommandLine::Get(),TEXT("NightArsenal")))
     {
         if(State->Phase!=ENightPhase::Countdown && Hero && Hero->Armed() && !Hero->Gliding && State->Elapsed()>.76f)
@@ -102,6 +210,99 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
     auto Map=[&](){if(!InputMap)Tap(EKeys::M);};
     const float Wait=FApp::CanEverRender()?.67f:.25f;
     NextPhoto=TestClock+Wait;
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightHonk")))
+    {
+        auto Click=[&](bool Press)
+        {
+            FInputKeyEventArgs Args{};
+            Args.Key=EKeys::LeftMouseButton;
+            Args.Event=Press?IE_Pressed:IE_Released;
+            Args.AmountDepressed=Press?1.f:0.f;
+            InputKey(Args);
+        };
+        auto* Car=Hero?Hero->Ride.Get():nullptr;
+        if(TestStep==2)
+        {
+            Hero->EquipRangePistol();
+            Map();
+            Invoke(TEXT("visit_runner"));
+            if(InputMap)return Fail(TEXT("runner visit"));
+            NextPhoto=TestClock+.87f;
+        }
+        else if(TestStep==3)
+        {
+            Tap(EKeys::E);
+            if(!Hero->Ride || Hero->Ride->Driver!=Hero || Hero->Ride->Seats()!=2)return Fail(TEXT("driver seat"));
+            Car=Hero->Ride.Get();
+            Tap(EKeys::LeftMouseButton);
+            FieldControls(.016f);
+            Car->SendFrame();
+            if(Car->Motor.Keys!=ANightBuggy::Horn)return Fail(TEXT("driver tap missing from network frame"));
+            NextPhoto=TestClock+.55f;
+        }
+        else if(TestStep==4)
+        {
+            if(!Car || (Car->Motor.Keys&ANightBuggy::Horn) || Hero->Performance.Shots)
+                return Fail(TEXT("tap release or unintended driver attack"));
+            Click(true);
+            NextPhoto=TestClock+.72f;
+        }
+        else if(TestStep==5)
+        {
+            if(!Car || !(Car->Motor.Keys&ANightBuggy::Horn) || Hero->Performance.Shots)
+                return Fail(TEXT("sustained horn"));
+            if(FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio")) && Car->DriveMix.HornLevel<.5f)
+                return Fail(TEXT("engine mix missing horn"));
+            Blur();
+            FieldControls(.016f);
+            if(Car->Pedals&ANightBuggy::Horn)return Fail(TEXT("stuck horn on blur"));
+            Click(true);
+            FieldControls(.016f);
+            if(!Car->Leave())return Fail(TEXT("driver exit"));
+            if(Car->Pedals&ANightBuggy::Horn)return Fail(TEXT("stuck horn on exit"));
+            NextPhoto=TestClock+.61f;
+        }
+        else if(TestStep==6)
+        {
+            Car=ANightBuggy::Nearby(*Hero);
+            if(!Car || !Car->Board(*Hero))return Fail(TEXT("reboard"));
+            FieldControls(.016f);
+            if(Car->Pedals&ANightBuggy::Horn)return Fail(TEXT("held horn transferred to new seat"));
+            Click(false);
+            if(!Car->Leave())return Fail(TEXT("second exit"));
+            NextPhoto=TestClock+.62f;
+        }
+        else if(TestStep==7)
+        {
+            Car=ANightBuggy::Nearby(*Hero);
+            FActorSpawnParameters Params;
+            Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+            auto* Driver=GetWorld()->SpawnActor<ANightFighter>(Hero->GetActorLocation(),FRotator::ZeroRotator,Params);
+            if(!Car || !Driver)return Fail(TEXT("passenger setup"));
+            Driver->Enter(TEXT("driver"),TEXT("Pilot"),TEXT("sol"),true,52);
+            Driver->Gliding=false;
+            Driver->Travel()->SetMovementMode(MOVE_Walking);
+            if(!Car->Board(*Driver) || !Car->Board(*Hero) || !Hero->Passenger())return Fail(TEXT("passenger seat"));
+            NextPhoto=TestClock+.6f;
+        }
+        else if(TestStep==8)
+        {
+            Click(true);
+            NextPhoto=TestClock+.28f;
+        }
+        else if(TestStep==9)
+        {
+            Click(false);
+            if(!Car || !Hero->Passenger() || Hero->Performance.Shots<=0 || (Car->Pedals&ANightBuggy::Horn))
+                return Fail(TEXT("passenger must fire instead"));
+            UE_LOG(LogTemp,Display,TEXT("Night horn passed. Tap, hold, frame, blur, seat, passenger attack."));
+            TestStep=-1;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        ++TestStep;
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("NightGearKeys")))
     {
         // Exercise real input down/up, the authoritative heal and the result

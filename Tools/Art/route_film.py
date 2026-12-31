@@ -53,7 +53,13 @@ def step_time(signal,sounds,event):
             sounds[key]=pcm(SAVED/'AudioSource'/(key+'.wav')).mean(1)[:7200]
         x=sounds[key]
         return np.interp(np.arange(0,len(x),rate),np.arange(len(x)),x)
-    cue=resample(foot)
+    # Find the common trigger using the whole contact. A soft heel can be
+    # quieter than its ground layer. Estimate the three gains independently
+    # below, so a wrong surface balance still fails verification.
+    layers=[resample(key) for key in (foot,major,minor)]
+    n=min(map(len,layers))
+    model=np.column_stack([x[:n] for x in layers])
+    cue=model@np.array([.883,.62*a,.62*b])
     start=max(0,round((t-.083)*48000))
     segment=signal[start:start+len(cue)+7968]
     if len(segment)<len(cue):return
@@ -63,10 +69,6 @@ def step_time(signal,sounds,event):
     sample=segment[i:i+len(cue)]
     confidence=float(scores[i]/max(1.e-12,np.linalg.norm(cue)*np.linalg.norm(sample)))
     if confidence<.39 or abs(when-t)>.053:return
-    layers=[cue,resample(major),resample(minor)]
-    n=min(map(len,layers))
-    # Remove dry foot contact and measure each material independently.
-    model=np.column_stack([x[:n]for x in layers])
     gains=np.linalg.lstsq(model,sample[:n],rcond=None)[0]
     if gains[0]<.012:return
     error=float(np.linalg.norm([gains[1]/gains[0]-.62/.883*a,gains[2]/gains[0]-.62/.883*b]))

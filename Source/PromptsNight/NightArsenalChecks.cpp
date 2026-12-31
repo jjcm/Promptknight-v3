@@ -120,6 +120,30 @@ struct FArsenalCourse
                 }
             }
             if(Types.Num()!=Ammo*Variants)return Fail(TEXT("duplicate names"));
+            constexpr int CountPerShell[]={12,16,10};
+            constexpr float FullShell[]={138.f,168.f,85.f};
+            static_assert(UE_ARRAY_COUNT(CountPerShell)==Variants && UE_ARRAY_COUNT(FullShell)==Variants);
+            for(int J=0;J<Variants;++J)for(int Rank=0;Rank<=MaxTier;++Rank)
+            {
+                const auto& W=RankedGun(Shotgun,Rank,J);
+                const float First=W.Impact(1.f,500.f);
+                if(W.Pellets!=CountPerShell[J] ||
+                   !FMath::IsNearlyEqual(First*W.Pellets,FullShell[J]*(1.f+.08f*Rank),.001f) ||
+                   W.Impact(1.f,W.Falloff)!=First ||
+                   !FMath::IsNearlyEqual(W.Impact(1.f,W.Falloff*2.f),First*.54f,.0001f) ||
+                   !FMath::IsNearlyEqual(W.Impact(1.f,W.Falloff*3.f),First*.08f,.0001f) ||
+                   !FMath::IsNearlyEqual(W.Impact(1.f,8000.f,true),First*.08f*.79f,.0001f))
+                    return Fail(TEXT("shell energy"));
+                float Prior=First;
+                for(int Cm=500;Cm<=6000;Cm+=25)
+                {
+                    const float Value=W.Impact(1.f,float(Cm));
+                    if(Value>Prior || Value<0.f)return Fail(TEXT("pellet distance curve"));
+                    Prior=Value;
+                }
+                if(!Rank)UE_LOG(LogTemp,Display,TEXT("Shell %s x%d at 5/15/30m before spread %.2f %.2f %.2f"),
+                    W.Name,W.Pellets,First*W.Pellets,W.Impact(1.f,1500.f)*W.Pellets,W.Impact(1.f,3000.f)*W.Pellets);
+            }
             if(RankedGun(Sniper,MaxTier,1).Magazine!=1 || RankedGun(Sniper,MaxTier,2).Magazine!=5 ||
                RankedGun(Shotgun,MaxTier,1).Magazine!=2)
                 return Fail(TEXT("sniper capacity"));
@@ -381,11 +405,12 @@ struct FArsenalCourse
             if(!Loot || Loot->InFlight() || Loot->Kind!=NightRules::Ammo || Loot->Cargo.AmmoFor!=Kind ||
                 Loot->Cargo.Reserve!=11 || !Hero.CanTake(*Loot))return Fail(TEXT("no shared ammo"));
             Capture(TEXT("AmmoParcel"));
+            Loot->SetActorLocation(Floor+FVector(22,0,3));
             To(47);
             break;
         case 47:
-            if(Age<.2f)return;
-            if(!Loot)return Fail(TEXT("ammo parcel vanished before collection"));
+            if(Age<.75f)return;
+            if(!Loot || Slot.Spare)return Fail(TEXT("shared ammo snapped back into own inventory"));
             Slot.Equipped=false;
             if(Hero.CanTake(*Loot))return Fail(TEXT("unmatched ammo family"));
             Slot.Equipped=true;
@@ -453,6 +478,50 @@ struct FArsenalCourse
             if(!Loot || Hero.Tonics!=3)return Fail(TEXT("nectar consumed beyond capacity"));
             Clear();
             UE_LOG(LogTemp,Display,TEXT("Nectar walkover passed: distance, automatic pickup, full inventory."));
+            Spawn(Ammo,0,26.);
+            To(53);
+            break;
+        case 53:
+            if(Age<.3f)return;
+            if(!Loot)return Fail(TEXT("auto refill without a gun"));
+            Slot=Old;
+            Slot.Spare=1;
+            Loot->SetActorLocation(Floor+FVector(157,0,3));
+            To(54);
+            break;
+        case 54:
+            if(Age<.34f)return;
+            if(!Loot || Slot.Spare!=1)return Fail(TEXT("long-distance auto ammo"));
+            Loot->SetActorLocation(Floor+FVector(18,0,3));
+            Spawn(Ammo,0,31.);
+            Target->Cargo.AmmoFor=Kind;
+            Target->Cargo.Reserve=14;
+            To(55);
+            break;
+        case 55:
+            if(Age<.34f)return;
+            if(Mode.Items.Num() || Slot.Spare!=Stats.Supply+15 || Slot.Loaded!=Old.Loaded)
+                return Fail(TEXT("mixed ammo walkover"));
+            Slot.Spare=4*Stats.Supply-3;
+            Spawn(Ammo,0,22.);
+            Target->Cargo.AmmoFor=Kind;
+            Target->Cargo.Reserve=14;
+            To(56);
+            break;
+        case 56:
+            if(Age<.42f)return;
+            if(!Loot || Slot.Spare!=4*Stats.Supply || Loot->Cargo.Reserve!=11 || Slot.Loaded!=Old.Loaded)
+                return Fail(TEXT("walkover reserve cap or remainder"));
+            Loot->Cargo.AmmoFor=Shotgun;
+            Slot.Spare=0;
+            To(57);
+            break;
+        case 57:
+            if(Age<.33f)return;
+            if(!Loot || Loot->Cargo.Reserve!=11 || Slot.Spare)
+                return Fail(TEXT("walkover wrong family"));
+            Clear();
+            UE_LOG(LogTemp,Display,TEXT("Ammo walkover passed: distance, chest, dropped stacks, family, capacity, handoff and magazine."));
             UE_LOG(LogTemp,Display,TEXT("Arsenal passed %d models, 75 ranks, 60 perks, merged notifications, optics, empty salvage, extended reload, 15 auto upgrades, 10 held swaps, taps, release, wall, loaded and spare conservation. %.2fs"),Shots,Clock-Started);
             To(30);
             break;

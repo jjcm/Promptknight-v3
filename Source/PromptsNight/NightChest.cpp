@@ -196,6 +196,9 @@ bool ANightChest::Open(ANightFighter* Fighter)
     const int Gun=!Legendary && Island && Island->RoomLoot?Island->RoomLoot->Weapon(Dice,Socket):
         Dice.RandRange(NightRules::Pistol,NightRules::Sniper);
     int Prizes[]={Gun,Dice.RandRange(NightRules::Ammo,NightRules::Armor)};
+    if(Island && Island->Architecture.Rooms.IsValidIndex(Socket) &&
+       Island->Architecture.Rooms[Socket].Wing==TEXT("TrailSupply"))
+        Prizes[1]=NightRules::Ammo; // Restock carried weapons even if this gun is left behind.
 #if !UE_BUILD_SHIPPING
     if(FParse::Param(FCommandLine::Get(),TEXT("NightAuditLoot")))
         UE_LOG(LogTemp,Display,TEXT("Night chest loot %d %d %d %d"),Socket,Gun,Prizes[1],int(NightChestLoot::Tier(Salt,Legendary)));
@@ -289,7 +292,10 @@ bool ANightChest::CheckFortune(ANightFighter& Hero)
         FRandomStream Original(Box->Salt),Local(Box->Salt);
         const int Equal=Original.RandRange(NightRules::Pistol,NightRules::Sniper);
         const int Expected=Box->Legendary?Equal:Island->RoomLoot->Weapon(Local,Box->Socket);
-        if(Weapon->Kind!=Expected || Supply->Kind!=Original.RandRange(NightRules::Ammo,NightRules::Armor) ||
+        const int Rolled=Original.RandRange(NightRules::Ammo,NightRules::Armor);
+        const bool Trail=Island->Architecture.Rooms.IsValidIndex(Box->Socket) &&
+            Island->Architecture.Rooms[Box->Socket].Wing==TEXT("TrailSupply");
+        if(Weapon->Kind!=Expected || Supply->Kind!=(Trail?NightRules::Ammo:Rolled) ||
            Weapon->Cargo.Variant!=Original.RandRange(0,NightRules::Variants-1))return false;
         FNightSlot Slot;
         Slot.Variant=Weapon->Cargo.Variant;
