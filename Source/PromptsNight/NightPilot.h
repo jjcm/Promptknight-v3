@@ -353,5 +353,6 @@ private:
 // Wire values used by both local input and the offscreen match driver.
 namespace NightKeys
 {
-    enum { Take, Reload, Cycle, Restore, Mallet, Swing, ExitRide, LeaveCable, Forage, DropGun, DropAmmo };
+    enum { Take, Reload, Cycle, Restore, Mallet, Swing, ExitRide, LeaveCable, Forage, DropGun, DropAmmo,
+           PackFruit, EatFruit, DropSupply, BagGun, BagAmmo };
 }

@@ -77,6 +77,7 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | Space | Jump, including during a slide. Keep holding while running at a ledge to pull yourself over it. Brake while driving. Jump off a zipline. |
 | C or Left Control | Crouch. Tap while running to slide. A steep descent sustains the slide until the slope flattens. Steer with A and D or hold back to brake. |
 | E | Open a chest or shutter, take a zipline or launch pad, pick up an item, or enter or leave a vehicle |
+| B near ripe fruit | Pack one piece for later. You can carry three. |
 | Hold E | Revive a downed teammate, bring back a teammate at an ambulance or swap for a different model in the same weapon class. Walk over an exact match to upgrade. |
 | F | Equip or put away Tidebreaker |
 | Z | Drop your current gun with its upgrades, loaded rounds and reserve |
@@ -87,7 +88,7 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | R | Reload |
 | G or H | Use nectar to heal |
 | Middle mouse button | Place a party marker in the world or on the map |
-| Hold Tab | Inspect the weapons you carry. Hover a slot to compare it with the other models in its class. Release Tab to return to play. |
+| Hold Tab | Hover to compare guns. Click to drop a gun or spare rounds, eat or drop fruit, or drink or drop Nectar. Release Tab to return to play. |
 | M | Toggle the map. While spectating, you can also hold Tab to check the map briefly. |
 | F1 / Esc | Open help / go back or open the match menu |
 
@@ -101,9 +102,11 @@ After elimination, use **Space** to spectate and the arrows or wheel to change p
 
 ## Field supplies
 
-Press **E** near ripe green fruit for 25 health or blue fruit for 25 shield. Each plant grows another fruit after 75 seconds. Break a glazed nectar jar to restore up to 35 health to standing players within 4.75 metres. Anyone nearby can benefit, including opponents.
+Press **E** near ripe green fruit for up to 25 health or blue fruit for up to 25 shield. Press **B** to pack the fruit instead, even at full health or shield. Hold **Tab** to use it later or drop it for another player. **E** on dropped fruit puts it in your bag. Each plant grows another fruit after 75 seconds. Break a glazed nectar jar to restore up to 35 health to standing players within 4.75 metres. Anyone nearby can benefit, including opponents.
 
 After 12 seconds without damage, your shield gains one point per second up to 25. Fruit and armour can take you to 100.
+
+Hold **Tab** to share from any gun slot. Hover the gun and click **Drop gun** or the button showing the number of spare rounds to drop. Dropping a holstered gun leaves your current weapon in hand. Tidebreaker stays with you. **Drink** uses one bottle of Nectar after the normal healing delay. **Drop** puts one piece of fruit or one bottle on the ground. Your own dropped bottle stays there until you pick it up or leave and walk back.
 
 Give a teammate spare rounds with **X**. A drop contains at most one magazine from your reserves. Your loaded rounds stay in the gun. Any gun of the same class can use the parcel. Take what fits and leave the rest. **Z** drops the entire gun with its rarity, ammo and upgrades. You switch to the next gun you own or to Tidebreaker when your rack is empty.
 

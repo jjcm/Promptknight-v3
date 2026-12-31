@@ -1114,14 +1114,21 @@ void FUI::InGame()
     {
         const auto& Fruit=Interact.Fruit;
         const C TintFruit=Fruit.Blue?Sea:Lime;
-        Cut(876,473,292,78,Tint(Night,.92),9,11);
+        Cut(876,473,330,120,Tint(Night,.92),9,11);
         if(Fruit.Full)Sign(Fruit.Blue?Shield:Heart,914,512,30,TintFruit);
         else Key(TEXT("E"),914,512,40,40);
         Text(Fruit.Name(),950,497,24,TintFruit,Tall,Left,202);
         const TCHAR* Stat=Fruit.Blue?TEXT("shield"):TEXT("health");
         const int Amount=FMath::Min(FNightFruit::Gain,100-(Fruit.Blue?Who->Shield:Who->Health));
         Text(Fruit.Full?FString::Printf(TEXT("Full %s"),Stat):FString::Printf(TEXT("Eat for +%d %s"),Amount,Stat),
-            950,527,17,Paper,Normal,Left,202);
+            950,527,17,Paper,Normal,Left,236);
+        const int Packed=Who->FruitBag.Num();
+        if(Packed<FNightFruit::Capacity)
+        {
+            Key(TEXT("B"),914,566,33,29);
+            Text(FString::Printf(TEXT("Pack for later    %d / %d"),Packed,FNightFruit::Capacity),950,566,18,TintFruit);
+        }
+        else Text(TEXT("Fruit full    ·    Hold Tab to manage"),899,566,17,Sun,Bold,Left,279);
     }
     else if(const auto* Activity=Interact.Action)
     {
@@ -1156,6 +1163,8 @@ void FUI::InGame()
         Text(Title,950,498,25,Color,Tall,Left,Weapon?200.:Width-92.);
         FString Effect=Kind==NightRules::Armor?TEXT("+50 shield"):Kind==NightRules::Tonic?
             TEXT("+1 dose"):TEXT("Refill ammo");
+        if(FNightFruit::IsFruit(Kind))
+            Effect=FNightFruit::FromKind(Kind).Blue?TEXT("Pack for +25 shield"):TEXT("Pack for +25 health");
         if(Kind==NightRules::Ammo && Who->Gear.IsValidIndex(Item->Cargo.AmmoFor))
         {
             const auto& Bag=Who->Gear[Item->Cargo.AmmoFor];

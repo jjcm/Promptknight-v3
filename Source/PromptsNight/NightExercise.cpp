@@ -12,6 +12,7 @@
 #include "NightForge.h"
 #include "NightFighter.h"
 #include "NightSupply.h"
+#include "NightOrchard.h"
 #include "NightChest.h"
 #include "NightRules.h"
 #include "NightIsland.h"
@@ -1731,8 +1732,15 @@ void ANightPilot::Exercise(float Dt)
                 UE_LOG(LogTemp,Error,TEXT("Inventory failed at %d, %s"),Frame,What);
                 FPlatformMisc::RequestExitWithStatus(false,7);
             };
+            const bool Manage=FParse::Param(FCommandLine::Get(),TEXT("NightInventoryActions"));
             if(Frame==0)
             {
+                if(Manage)
+                {
+                    F->Health=43;
+                    F->Tonics=3;
+                    F->FruitBag={163,180,204}; // blue berry, green cherry and green pomegranate
+                }
                 constexpr int Models[]={1,2,0,1,1};
                 for(auto& Slot:F->Gear)
                 {
@@ -1744,7 +1752,9 @@ void ANightPilot::Exercise(float Dt)
                 }
                 SetControlRotation(FRotator(-7.,180.,0.));
                 F->Gun=NightRules::Rifle;
+                Recoil.Impulse(NightRules::Rifle,0,.94f,Time());
                 Key(EKeys::Tab);
+                if(Recoil.Pending.Y<=0)return Fail(TEXT("cleared recoil"));
                 if(!InventoryOpen() || !PointerFree || Playing() || InputMap)return Fail(TEXT("press"));
                 Key(EKeys::Tab,IE_Repeat);
                 for(const FKey& K:{EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::E,EKeys::Z,EKeys::One})
@@ -1760,12 +1770,95 @@ void ANightPilot::Exercise(float Dt)
             {
                 const double Scale=FMath::Min(H->Size.X/1600.,H->Size.Y/900.);
                 // Move from the equipped rifle to two other weapons and the hammer.
-                const int Row=Frame<12?2:Frame<24?4:Frame<36?3:5;
-                LastMouse=H->Size*.5+FVector2D(-380,211.+Row*92.-450.)*Scale;
+                const int Row=Frame<12?2:Frame<24?4:Frame<36?3:Manage?0:5;
+                LastMouse=H->Size*.5+FVector2D(-380,139.+Row*92.-450.)*Scale;
             }
             if(Frame==8)Capture(TEXT("Inventory"));
             if(Frame==20)Capture(TEXT("Sniper"));
             if(Frame==32)Capture(TEXT("Shotgun"));
+            if(Manage && Frame>=36)
+            {
+                // Exercise the hit boxes drawn by the real HUD, including a
+                // non-active slot. Give the parcels time to land between clicks.
+                if(Frame>36 && TestClock<PauseUntil){--TestStep;return;}
+                PauseUntil=TestClock+.85f;
+                auto* GM=GetWorld()->GetAuthGameMode<ANightMode>();
+                const auto* Hud=Cast<ANightHUD>(GetHUD());
+                if(!Hud || !GM || !InventoryOpen())return Fail(TEXT("live HUD required"));
+                auto Click=[&](int Action,int Value)
+                {
+                    const FString Id=FString::Printf(TEXT("bag.%d.%d"),Action,Value);
+                    for(const auto& Box:Hud->Buttons)
+                    {
+                        if(Box.Name!=Id)continue;
+                        LastMouse=(Box.Lo+Box.Hi)*.5;
+                        Key(EKeys::LeftMouseButton);
+                        Key(EKeys::LeftMouseButton,IE_Released);
+                        return true;
+                    }
+                    return false;
+                };
+                auto* Last=GM->Items.IsEmpty()?nullptr:GM->Items.Last().Get();
+                auto& Sidearm=F->Gear[NightRules::Pistol];
+                const int Choice=NightRules::Pistol+NightRules::Ammo;
+                if(Frame==36)
+                {
+                    if(!Click(NightKeys::EatFruit,163) || F->Shield!=75 || F->FruitBag.Num()!=2)
+                        return Fail(TEXT("eat blue"));
+                }
+                if(Frame==37)
+                {
+                    ServerAction(NightKeys::DropSupply,163);
+                    if(F->FruitBag.Num()!=2 || !Click(NightKeys::DropSupply,180) || F->FruitBag.Num()!=1)
+                        return Fail(TEXT("drop fruit"));
+                }
+                if(Frame==38)
+                {
+                    if(!IsValid(Last) || Last->Kind!=FNightFruit::FirstKind+4 || Last->InFlight())
+                        return Fail(TEXT("landed fruit"));
+                    F->Pickup(Last);
+                    if(F->FruitBag.Num()!=2 || F->FruitBag.Contains(180) ||
+                        FNightFruit::FromToken(F->FruitBag.Last()).Kind()!=FNightFruit::FirstKind+4)
+                        return Fail(TEXT("recover fruit"));
+                }
+                if(Frame==39 && (!Click(NightKeys::DropSupply,0) || F->Tonics!=2))
+                    return Fail(TEXT("drop Nectar"));
+                if(Frame==40)
+                {
+                    if(!IsValid(Last) || Last->Kind!=NightRules::Tonic || Last->InFlight() || F->Tonics!=2 ||
+                       !Click(NightKeys::Restore,0) || F->HealAt<0)return Fail(TEXT("drink"));
+                    PauseUntil=TestClock+NightRules::HealSeconds+.3f;
+                }
+                if(Frame==41)
+                {
+                    if(F->Health!=98 || F->Tonics!=1)return Fail(TEXT("one dose"));
+                }
+                if(Frame==42)
+                {
+                    if(!Click(NightKeys::BagAmmo,Choice) || Sidearm.Spare!=21 || Sidearm.Loaded!=7)
+                        return Fail(TEXT("spare ammo"));
+                }
+                if(Frame==43)
+                {
+                    if(!IsValid(Last) || Last->Kind!=NightRules::Ammo || Last->Cargo.Reserve!=7 ||
+                       Last->Cargo.AmmoFor!=NightRules::Pistol || !Click(NightKeys::BagGun,Choice) ||
+                       Sidearm.Equipped || F->Gun!=NightRules::Rifle)return Fail(TEXT("unequipped gun"));
+                }
+                if(Frame==44)
+                {
+                    if(!IsValid(Last) || Last->Kind!=NightRules::Pistol || Last->Cargo.Loaded!=7 ||
+                       Last->Cargo.Reserve!=21 || Last->Cargo.Variant!=1)return Fail(TEXT("gun payload"));
+                    Key(EKeys::Tab,IE_Released);
+                    const int Start=GM->Items.Num();
+                    GM->Death(F,nullptr,10);
+                    int Fruits=0;
+                    for(int I=Start;I<GM->Items.Num();++I)if(FNightFruit::IsFruit(GM->Items[I]->Kind))++Fruits;
+                    if(Fruits!=2 || !F->FruitBag.IsEmpty() || F->Tonics)return Fail(TEXT("death loot"));
+                    UE_LOG(LogTemp,Display,TEXT("Bag test passed fruit, Nectar, spare rounds, off-hand gun, recovery and elimination"));
+                    FPlatformMisc::RequestExit(false);
+                }
+                return;
+            }
             if(Frame==36)
             {
                 F->Mallet=true;

@@ -1,6 +1,7 @@
 #include "NightMode.h"
 #include "NightFighter.h"
 #include "NightSupply.h"
+#include "NightOrchard.h"
 #include "NightIsland.h"
 #include "NightBuggy.h"
 #include "Engine/World.h"
@@ -14,14 +15,19 @@ namespace
     {
         int First=0,Tonics=0;
         TArray<FNightSlot> Before;
+        TArray<int> Fruit;
 
         FDropAudit(const ANightMode& Host,const ANightFighter& Fighter)
-            : First(Host.Items.Num()),Tonics(Fighter.Tonics),Before(Fighter.Gear) {}
+            : First(Host.Items.Num()),Tonics(Fighter.Tonics),Before(Fighter.Gear)
+        {
+            for(int32 Token:Fighter.FruitBag)Fruit.Add(FNightFruit::FromToken(Token).Kind());
+        }
 
         void Inspect(const ANightMode& Host,const ANightFighter& Fighter) const
         {
             int Weapons=0,Piles=0,Rounds=0,Medicine=0;
-            bool Valid=!Fighter.Tonics;
+            bool Valid=!Fighter.Tonics && Fighter.FruitBag.IsEmpty();
+            auto Remaining=Fruit;
             for(const FNightSlot& Slot:Fighter.Gear)Valid&=!Slot.Equipped;
             for(int I=First;I<Host.Items.Num();++I)
             {
@@ -30,6 +36,11 @@ namespace
                 UE_LOG(LogTemp,Display,TEXT("Drop payload %d %s %d %d %d %d %d"),Fighter.Place,*Item->GetName(),
                        Item->Kind,int(Item->Cargo.Tier),int(Item->Cargo.Loaded),int(Item->Cargo.Reserve),int(Item->Cargo.AmmoFor));
                 if(Item->Kind==NightRules::Tonic){++Medicine;continue;}
+                if(FNightFruit::IsFruit(Item->Kind))
+                {
+                    Valid&=Remaining.RemoveSingle(Item->Kind)==1;
+                    continue;
+                }
                 if(Item->Kind==NightRules::Ammo)
                 {
                     const int Family=Item->Cargo.AmmoFor;
@@ -60,14 +71,14 @@ namespace
                 }
                 Valid&=Copies==1 && Stacks==int(Slot.Spare>0);
             }
-            if(!Valid || Medicine!=Tonics || Weapons!=Expected)
+            if(!Valid || !Remaining.IsEmpty() || Medicine!=Tonics || Weapons!=Expected)
             {
                 UE_LOG(LogTemp,Error,TEXT("Drop discrepancy at place %d, guns %d/%d, medicine %d/%d"),
                        Fighter.Place,Weapons,Expected,Medicine,Tonics);
                 FPlatformMisc::RequestExitWithStatus(false,29);
                 return;
             }
-            UE_LOG(LogTemp,Display,TEXT("Drop checked %d %d %d %d %d"),Fighter.Place,Weapons,Medicine,Rounds,Piles);
+            UE_LOG(LogTemp,Display,TEXT("Drop checked %d %d %d %d %d %d"),Fighter.Place,Weapons,Medicine,Rounds,Piles,Fruit.Num());
         }
     };
 }
@@ -83,7 +94,7 @@ void ANightMode::Scatter(ANightFighter& Player)
     if(!HasAuthority() || Player.Place<2 || !Match || Match->Practice || GetWorld()->bIsTearingDown)return;
     // Keep each magazine in its gun. Loose reserves sit beside it, so a
     // teammate can take ammo independently without swapping or upgrading.
-    struct FParcel { int Kind; FNightSlot Payload; };
+    struct FParcel { int Kind; FNightSlot Payload; int32 Token=0; };
     TArray<FParcel,TInlineAllocator<16>> Drop;
     for(const FNightSlot& Slot:Player.Gear)
     {
@@ -93,6 +104,7 @@ void ANightMode::Scatter(ANightFighter& Player)
         if(Slot.Spare>0)Drop.Add({NightRules::Ammo,Slot});
     }
     for(int I=0;I<Player.Tonics;++I)Drop.Add({NightRules::Tonic,{}});
+    for(int32 Token:Player.FruitBag)Drop.Add({FNightFruit::FromToken(Token).Kind(),{},Token});
 #if !UE_BUILD_SHIPPING
     TOptional<FDropAudit> Audit;
     if(FParse::Param(FCommandLine::Get(),TEXT("NightAuditLoot")))Audit.Emplace(*this,Player);
@@ -165,7 +177,7 @@ void ANightMode::Scatter(ANightFighter& Player)
             if(Score>Best){Best=Score;Spot=Anchor;}
             if(Score>=89.)break;
         }
-        const auto* Cargo=Kind==NightRules::Tonic?nullptr:&Drop[J].Payload;
+        const auto* Cargo=Gun || Kind==NightRules::Ammo?&Drop[J].Payload:nullptr;
         if(Gun)PairedGun=nullptr;
         if(ANightSupply* Loot=Supply(Spot,Kind,Cargo))
         {
@@ -179,6 +191,7 @@ void ANightMode::Scatter(ANightFighter& Player)
                 Slot.Loaded=Slot.Spare=Slot.Tier=Slot.Variant=0;
             }
             else if(Kind==NightRules::Tonic)--Player.Tonics;
+            else if(FNightFruit::IsFruit(Kind))Player.FruitBag.RemoveSingle(Drop[J].Token);
         }
         else if(Kind==NightRules::Ammo)
         {

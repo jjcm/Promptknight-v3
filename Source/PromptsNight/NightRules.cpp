@@ -1,4 +1,5 @@
 #include "NightRules.h"
+#include "NightOrchard.h"
 #include "NightTransit.h"
 #include "NightLandscape.h"
 #include "NightBoarding.h"
@@ -232,11 +233,13 @@ FString ItemName(int Type,int Variant)
     if(Type==Tonic)return TEXT("Nectar");
     if(Type==Armor)return TEXT("Shell shield");
     if(Type==Ammo)return TEXT("Ammo");
+    if(FNightFruit::IsFruit(Type))return FNightFruit::FromKind(Type).Name();
     const auto& Arm=Gun(Type,Variant);
     return FString::Printf(TEXT("%s  ·  %s"),Arm.Name,Arm.Role);
 }
 uint32 Color(int Type)
 {
+    if(FNightFruit::IsFruit(Type))return FNightFruit::FromKind(Type).Blue?0x55dfff:0x8dff63;
     switch(Type)
     {
     case Ammo:return 0xffd15a;

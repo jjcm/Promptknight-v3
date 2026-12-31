@@ -16,6 +16,8 @@
 void NightOrchardChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,TFunctionRef<void(const TCHAR*)> Capture)
 {
     static int Step=0,Bed=-1,Jar=-1;
+    static int Beds[2]={INDEX_NONE,INDEX_NONE};
+    static int32 Green=0,BlueToken=0,SecondGreen=0;
     static float Until=0;
     const float T=Hero.Now();
     if(T<Until || Step<0)return;
@@ -45,10 +47,10 @@ void NightOrchardChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,
         Step=-1;
         FPlatformMisc::RequestExitWithStatus(false,11);
     };
-    auto Touch=[&]()
+    auto Touch=[&](FKey Key=EKeys::E)
     {
         FInputKeyEventArgs Args{};
-        Args.Key=EKeys::E;
+        Args.Key=Key;
         Args.Event=IE_Pressed;
         Args.AmountDepressed=1.f;
         Pilot.InputKey(Args);
@@ -160,6 +162,7 @@ void NightOrchardChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,
                 Patch.Ripe(State,Bed) || FNightFruit::Eat(Hero,Bed))return Fail(TEXT("meter, availability or duplicate"));
             if(State.Harvest.IsEmpty() || State.Harvest.Last().Id!=Bed || !FMath::IsNearlyEqual(State.Harvest.Last().Until-T,75.f,.01f))
                 return Fail(TEXT("missing regrowth clock"));
+            Beds[int(Blue)]=Bed;
             State.Harvest.Last().Until=T+.05f;
             Hero.Health=55;Hero.Shield=50;
         }
@@ -191,8 +194,70 @@ void NightOrchardChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,
         Until=T+.17f;
     }
     if(Step==51)Capture(TEXT("Splash"));
-    if(Step==52)
+    // Revisit the last pair after the album. Two harvests of the same green
+    // plant must be distinguishable even after a delayed use request.
+    if(Step>=52)Until=T+.35f;
+    auto& Bag=Hero.FruitBag;
+    if(Step>=52 && Step<=55)
     {
+        const bool Blue=Step%2!=0;
+        Bed=Beds[int(Blue)];
+        if(!Patch.Ripe(State,Bed) || !Approach(Patch.Beds[Bed].At.GetLocation(),151.) ||
+           FNightUse(Hero).Fruit.Id!=Bed)return Fail(TEXT("no ripe fruit for packing"));
+        if(Step==52)
+        {
+            if(!Bag.IsEmpty())return Fail(TEXT("eating also packed fruit"));
+            Hero.Health=Hero.Shield=100;
+        }
+        if(Step==54)
+        {
+            Hero.EatFruit(BlueToken);
+            if(Bag.Num()!=2 || !Bag.Contains(BlueToken) || Hero.Shield!=100)return Fail(TEXT("wasted stored fruit"));
+            Hero.Health=65;
+        }
+        if(Step==55)Hero.Shield=50;
+        const int Health=Hero.Health,Shield=Hero.Shield;
+        if(FNightFruit::Stow(Hero,Bed+1))return Fail(TEXT("stale stow target"));
+        Touch(EKeys::B);
+        if(Hero.Health!=Health || Hero.Shield!=Shield)return Fail(TEXT("packing restored a meter"));
+        if(Step<55)
+        {
+            if(Bag.Num()!=Step-51 || Bag.Last()<=0 || State.Harvest.IsEmpty() || State.Harvest.Last().Id!=Bed ||
+               Patch.Ripe(State,Bed) || FNightFruit::Stow(Hero,Bed))return Fail(TEXT("missing or duplicate stow"));
+            const auto Stored=FNightFruit::FromToken(Bag.Last());
+            if(Stored.Region!=Patch.Beds[Bed].Region || Stored.Blue!=Blue)return Fail(TEXT("wrong stored fruit"));
+            if(Step==52)Green=Bag.Last();
+            if(Step==53)BlueToken=Bag.Last();
+            if(Step==54)SecondGreen=Bag.Last();
+            State.Harvest.Last().Until=T+.05f;
+        }
+        else
+        {
+            if(Bag.Num()!=3 || Green==SecondGreen || !Patch.Ripe(State,Bed) || FNightFruit::Stow(Hero,Bed))
+                return Fail(TEXT("fruit capacity or identity"));
+            Touch();
+            if(Hero.Shield!=75 || Hero.Health!=65 || Bag.Num()!=3 || Patch.Ripe(State,Bed))
+                return Fail(TEXT("eat from plant with full bag"));
+        }
+    }
+    if(Step==56)
+    {
+        Hero.EatFruit(SecondGreen);
+        if(Hero.Health!=90 || Hero.Shield!=75 || Bag.Num()!=2 || !Bag.Contains(Green) || !Bag.Contains(BlueToken))
+            return Fail(TEXT("use exact green fruit"));
+    }
+    if(Step==57)
+    {
+        Hero.EatFruit(SecondGreen);
+        if(Hero.Health!=90 || Hero.Shield!=75 || Bag.Num()!=2)return Fail(TEXT("stale fruit use"));
+        Hero.EatFruit(BlueToken);
+        if(Hero.Health!=90 || Hero.Shield!=100 || Bag.Num()!=1 || Bag[0]!=Green)return Fail(TEXT("use stored blue fruit"));
+    }
+    if(Step==58)
+    {
+        Hero.EatFruit(Green);
+        if(Hero.Health!=100 || Hero.Shield!=100 || !Bag.IsEmpty())return Fail(TEXT("last fruit or health cap"));
+        UE_LOG(LogTemp,Display,TEXT("Stored fruit passed. Pack, eat, capacity, full meters, duplicate requests and exact fruit."));
         UE_LOG(LogTemp,Display,TEXT("Harvest verified. 16 fruit, 8 regions, blocked double consumption, regrowth, range, jar damage and shield charge."));
         Step=-1;
         FPlatformMisc::RequestExit(false);

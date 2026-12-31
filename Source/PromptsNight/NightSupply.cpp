@@ -1,4 +1,6 @@
 #include "NightSupply.h"
+#include "NightOrchard.h"
+#include "NightFruitArt.h"
 #include "NightRules.h"
 #include "NightFX.h"
 #include "NightIsland.h"
@@ -640,6 +642,15 @@ void ANightSupply::Assemble()
         if(Kind==NightRules::Tonic)SupplyArt::Nectar(Body,Coat);
         if(Kind==NightRules::Armor)SupplyArt::Shell(Body,Coat);
         if(Kind==NightRules::Ammo)SupplyArt::Cartridges(Body,Coat,BuiltModel);
+        if(FNightFruit::IsFruit(Kind))
+        {
+            const auto Fruit=FNightFruit::FromKind(Kind);
+            NightFruitArt::Build(Body,Fruit.Region,Fruit.Blue?2:1);
+            // Plant meshes start at soil level. Centre the fruit on the floating plinth.
+            const FBox Bounds(Body.P);
+            const double Scale=24./FMath::Max(1.,Bounds.GetExtent().GetMax());
+            for(V& Point:Body.P)Point=(Point-Bounds.GetCenter())*Scale;
+        }
         Item=Body.Render(Load);
     }
     Beacon->SetCullDistance(SupplyArt::DrawRange);

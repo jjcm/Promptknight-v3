@@ -212,6 +212,13 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
         case NightKeys::Forage:
             if(Value>=0 && FNightUse(*F).Fruit.Id==Value)FNightFruit::Eat(*F,Value);
             break;
+        case NightKeys::PackFruit:
+            if(Value>=0 && FNightUse(*F).Fruit.Id==Value)FNightFruit::Stow(*F,Value);
+            break;
+        case NightKeys::EatFruit:F->EatFruit(Value);break;
+        case NightKeys::DropSupply:F->DropSupply(Value);break;
+        case NightKeys::BagGun:
+        case NightKeys::BagAmmo:F->DropHeld(Value,Action==NightKeys::BagAmmo,true);break;
         case NightKeys::Cycle:F->Cycle(Value);break;
         case NightKeys::DropGun:
         case NightKeys::DropAmmo:F->DropHeld(Value,Action==NightKeys::DropAmmo);break;
@@ -392,6 +399,30 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
     bool Repeated=Params.Event==IE_Repeat;
     // An ignored click or a held key must not become an action on release.
     if(Repeated && Screen==ENightScreen::Field && Modal==ENightPopup::None)return true;
+    if(InventoryHeld && K==EKeys::LeftMouseButton)
+    {
+        // Dispatch only the action on the actual card drawn last frame. A
+        // disappearing row must never turn a click into a shot or another item.
+        if(Params.Event==IE_Pressed && InventoryOpen())
+        {
+            const auto* HUD=Cast<ANightHUD>(GetHUD());
+            FVector2D At=LastMouse;
+#if !UE_BUILD_SHIPPING
+            // The unattended exercise injects coordinates into the drawn HUD.
+            if(!FParse::Param(FCommandLine::Get(),TEXT("NightInventoryVisit")))
+#endif
+            {
+                float MX,MY;
+                if(!GetMousePosition(MX,MY))return true;
+                At=FVector2D(MX,MY);
+            }
+            FString Tag=HUD?HUD->Target(At):FString();
+            FString Kind,Value;
+            if(Tag.RemoveFromStart(TEXT("bag.")) && Tag.Split(TEXT("."),&Kind,&Value))
+                ServerAction(FCString::Atoi(*Kind),FCString::Atoi(*Value));
+        }
+        return true;
+    }
     if(InventoryHeld && K!=EKeys::Escape && K!=EKeys::M && K!=EKeys::F1 &&
        !MakeArrayView(NightKeys::Movement).Contains(K) &&
        !(K==EKeys::SpaceBar && NightKeys::Driving(Fighter())))return true;
@@ -550,7 +581,11 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
                 // Keep moving, but release the trigger and cancel any hold
                 // to swap or revive before handing the cursor to the HUD.
                 const auto Before=HeldKeys;
+                // The view has already moved. Let the spring return it to the
+                // aiming point while the cursor is free, even during a burst.
+                const FNightRecoil Recover=Recoil;
                 Blur();
+                Recoil=Recover;
                 for(const FKey& Move:NightKeys::Movement)
                     if(Before.Contains(Move))HeldKeys.Add(Move);
                 if(Before.Contains(EKeys::SpaceBar) && NightKeys::Driving(Fighter()))HeldKeys.Add(EKeys::SpaceBar);
@@ -586,6 +621,12 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         }
         if(!Playing())return true;
         if(K==EKeys::E && !Repeated){Interact();return true;}
+        if(K==EKeys::B)
+        {
+            const FNightFruit Fruit=FNightUse(*Fighter()).Fruit;
+            if(Fruit.Id!=INDEX_NONE)ServerAction(NightKeys::PackFruit,Fruit.Id);
+            return true;
+        }
         if(Fighter()->Zipline())return true;
         const bool Passenger=Fighter()->Passenger();
         if((IsValid(Fighter()->Ride) && !Passenger) || Fighter()->Downed)return true;

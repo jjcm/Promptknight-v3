@@ -5,6 +5,8 @@ Example from the project root
         -NightSkin=sol -NightOut=solo1 -NightCache=solo1 -NightSeed=324 -NightTempo=5 \
         -NightLimit=405 -NightHz=30 -NoVSync -nullrhi >Saved/solo1.log 2>&1
     python3 Tools/check_loot.py Saved/solo1.log
+
+Use --require-fruit to reject a run that never dropped a carried fruit.
 """
 import argparse
 import collections
@@ -12,7 +14,7 @@ import json
 import re
 from pathlib import Path
 
-def inspect(source):
+def inspect(source,require_fruit=False):
     log=source.read_text(errors='replace')
     assert all(flag in log for flag in ('-NightSandbox','-NightExercise=skipper','-NightAuditLoot'))
     assert not any(key in log.lower() for key in (
@@ -30,6 +32,8 @@ def inspect(source):
     took=collections.Counter()
     recovered=collections.Counter()
     tiers=collections.Counter()
+    fruit=collections.Counter()
+    fruit_field=None
     counts=collections.defaultdict(collections.Counter)
     for row in log.splitlines():
         if 'Drop payload ' in row:
@@ -47,6 +51,10 @@ def inspect(source):
             elif k==6:
                 assert (grade,mag,spare,family)==(0,-1,0,-1)
                 target['nectar']+=1
+            elif 8<=k<24:  # FNightFruit::Kind encodes region and shield in the pickup kind.
+                assert (grade,mag,spare,family)==(0,-1,0,-1)
+                target['fruit']+=1
+                fruit['shield' if k%2 else 'health']+=1
             else:
                 assert 0<=k<=4 and 0<=grade<=4 and mag>=0 and spare==0 and family==-1
                 tiers[grade]+=1
@@ -66,33 +74,44 @@ def inspect(source):
             if token in drops:
                 assert cargo==drops[token],(token,cargo,drops[token])
                 if token in piles:assert cargo[3]=='0'
-                recovered[{'6':'nectar','5':'piles'}.get(cargo[0],'guns')]+=1
+                kind=int(cargo[0])
+                category='fruit' if 8<=kind<24 else {6:'nectar',5:'piles'}.get(kind,'guns')
+                recovered[category]+=1
             claims.add(token)
         elif 'Drop checked ' in row:
-            rank,guns,tonics,rounds,stacks=map(int,row.split('Drop checked ',1)[1].split())
-            assert rank not in checked
-            assert (guns,tonics,rounds,stacks)==tuple(counts[rank][key] for key in ('guns','nectar','rounds','piles'))
-            checked[rank]=guns+tonics+stacks
+            rank,guns,tonics,rounds,stacks,*extra=map(int,row.split('Drop checked ',1)[1].split())
+            # Older rounds had no fruit field. Never silently mix schemas within a match.
+            if fruit_field is None:fruit_field=bool(extra)
+            assert len(extra)==int(fruit_field) and rank not in checked
+            pieces=extra[0] if extra else 0
+            assert 0<=pieces<=3 and 0<=tonics<=3
+            keys=('guns','nectar','rounds','piles','fruit')
+            assert (guns,tonics,rounds,stacks,pieces)==tuple(counts[rank][key] for key in keys)
+            checked[rank]=guns+tonics+stacks+pieces
     assert list(checked)==list(range(100,1,-1))
     assert sum(checked.values())==len(drops)>0
+    if require_fruit:assert fruit,'No fruit in any elimination'
     return dict(seed=int(re.search(r'Night launch 1 humans on seed (\d+)',log)[1]),
         storm_speed=float(re.search(r'-NightTempo=([\d.]+)',log)[1]),
         rendered='-nullrhi' not in log,mode='Solo, automated player and 99 bots',skin=skin,place=int(place),
         eliminations=int(tags),destination='Locker' if wins=='1' else 'Blender',
         eliminations_checked=len(checked),players_carrying_loot=sum(bool(x) for x in checked.values()),
-        dropped_items=len(drops),dropped_guns=sum(tiers.values()),dropped_nectar=len(drops)-sum(tiers.values())-len(piles),
+        dropped_items=len(drops),dropped_guns=sum(tiers.values()),dropped_nectar=sum(x['nectar'] for x in counts.values()),
+        dropped_fruit=sum(fruit.values()),fruit_by_effect=dict(health=fruit['health'],shield=fruit['shield']),
         ammo_piles=len(piles),reserve_rounds_collected=sum(took.values()),
         dropped_rounds=sum(x['rounds'] for x in counts.values()),drops_by_gun_rarity={
             name:tiers[i] for i,name in enumerate(('common','uncommon','rare','epic','legendary'))},
-        collected_from_players=dict(guns=recovered['guns'],nectar=recovered['nectar'],ammo_piles=recovered['piles']),
+        collected_from_players=dict(guns=recovered['guns'],nectar=recovered['nectar'],fruit=recovered['fruit'],
+                                    ammo_piles=recovered['piles']),
         total_pickups=len(claims),inventory_mismatches=0,duplicate_pickups=0,in_flight_pickups=0)
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('sources',type=Path,nargs='+')
+    parser.add_argument('--require-fruit',action='store_true',help='Require at least one carried fruit in death loot')
     parser.add_argument('--publish',action='store_true')
     args=parser.parse_args()
-    results=[inspect(p) for p in args.sources]
+    results=[inspect(p,args.require_fruit) for p in args.sources]
     report=json.dumps(results,indent=2)
     print(report)
     if args.publish:

@@ -4,6 +4,7 @@
 #include "NightDescent.h"
 #include "NightSupply.generated.h"
 class UProceduralMeshComponent;
+class ANightFighter;
 
 // A chest uses the class defaults. A carried gun can be genuinely empty.
 USTRUCT()
@@ -34,6 +35,8 @@ public:
     void TossFrom(FVector From,float Lift);
     FVector VisualBase() const {return Load->GetComponentLocation();}
     bool InFlight() const {return Falling;}
+    // Server-only. A drop at the giver's feet must survive their next walkover scan.
+    TWeakObjectPtr<ANightFighter> SharedBy;
 #if !UE_BUILD_SHIPPING
     bool CheckDescent();
 #endif

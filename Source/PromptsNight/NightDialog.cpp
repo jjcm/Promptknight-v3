@@ -338,7 +338,7 @@ void FUI::Dialog()
             {TEXT("F"),TEXT("Equip hammer")},{TEXT("V"),TEXT("Quick strike")},
             {TEXT("Z"),TEXT("Drop weapon")},{TEXT("X"),TEXT("Drop spare ammo")},
             {TEXT("G / H"),TEXT("Use nectar")},{TEXT("Mouse 3"),TEXT("Ping a point for your squad")},
-            {TEXT("Esc"),TEXT("Match menu")},{TEXT("Hold Tab"),TEXT("Inspect weapons")}};
+            {TEXT("Esc"),TEXT("Match menu")},{TEXT("Hold Tab"),TEXT("Manage inventory")}};
         for(int J=0;J<UE_ARRAY_COUNT(Rows);++J)
         {
             const double X=368+J%2*447,Y=239+J/2*43;
