@@ -27,8 +27,10 @@ def check(log, folder, hz):
         if len(rows) < 2 or not math.isclose(float(rows[1]['seconds']), 1/hz, abs_tol=.000002):
             raise RuntimeError(f'{key} has missing frames or the wrong rate in {folder}')
         station = float(rows[-1]['station'])
-        if not math.isfinite(station) or station < DISTANCE or results.count((key, 'ran', actor)) != 1:
+        if not math.isfinite(station) or station < DISTANCE:
             raise RuntimeError(f'{actor} at {hz} Hz stopped at {station/100:.2f} m of {DISTANCE/100:.2f} m. See {log}')
+        if [(result, skin) for lane, result, skin in results if lane == key] != [('ran', actor)]:
+            raise RuntimeError(f'Expected one successful crossing for {actor} at {hz} Hz in {log}')
         # The low rail at 8.55 m can be jumped without entering the pull-up state.
         crossing = (r for r in rows if 810 <= float(r['station']) <= 900)
         if not any(int(r['fall']) or float(r['pull']) >= 0 for r in crossing):
