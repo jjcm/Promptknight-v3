@@ -8,6 +8,26 @@ Tap **E** for an empty slot. Walk within 1.15 m of an exact match for an automat
 
 Each model has a distinct close report. The mix blends into an outdoor tail from 45 to 110 m. High frequencies roll off with distance. The HUD merges repeated fire within 18 degrees and listens out to 600 m.
 
+### Inspect your weapons
+
+Hold **Tab** in a match or in practice. The inventory opens on the weapon in your hands. Hover another gun to inspect it without equipping it. The numbers beside each gun show loaded rounds and spare ammo. **F** is your hammer slot. The highlighted gun has separate buttons for dropping the whole weapon and giving up to one magazine of spare rounds. The supplies row shows Nectar and three individual fruit slots. [Pack, use or share supplies](Play.md#field-supplies) without changing weapons. Release **Tab** or press **Esc** to return. The match keeps running, so find cover first. **M** opens the map.
+
+The highlighted column shows your gun. Its two neighbours show the other models at the same rarity, including the parts they would have at that tier. Each bar shows a value relative to the largest in its row. A longer reload bar means more time spent reloading.
+
+* Damage is the base value before distance and hit-zone adjustments. For a shotgun the total assumes every pellet connects. Damage starts to fall beyond the distance shown.
+* Shot interval is the delay between shots within a magazine. The single-shot Monolith needs a reload after every shot.
+* Spread and kick are the base values. Aim, movement and stance affect what you feel in play.
+
+Look for the same roles on ground weapons. **Sunstreak** is a light assault rifle for short bursts. **Horizon** is a marksman rifle for deliberate taps. Both fit the rifle slot. Hold **E** to trade one for the other.
+
+To exercise the controls and capture the inventory, hover states, empty slots and a pickup in a temporary local game, run
+
+```sh
+bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightInventoryVisit -NightFly -ShowHud -NightSkin=sol -NightSeed=1324 -NightOut=inventory -NightHz=30 -NightLimit=220
+```
+
+For the rendered button checks add `-NightInventoryActions -NightAuditLoot` to that command. This separate run uses the drawn buttons to consume and drop supplies, checks the contents of dropped ammunition and a holstered pistol, and verifies that two stored fruit land on elimination. Use `-NightExercise=practice -NightHarvest` for picking, packing and regrowth. The loopback check in `Tools/check_salvage.py` also verifies that a guest can eat one stored fruit once and cannot see the other player's bag.
+
 ### Room chest odds
 
 The host chooses a weapon when the chest opens. Jade chests have a 5% chance of a sniper and a 20% chance of a rifle. In **Blossom Wood** and **Goldwind Downs**, look for shotguns near groups of buildings. A lone cache is more likely to give you a pistol or SMG. Gold chests and event prizes keep an equal chance of each class. Each class still has three equally likely models.
@@ -102,7 +122,7 @@ In a squad, the first lethal hit can [down a player](Play.md#rescue-and-results)
 
 Each gun keeps its loaded magazine. Spare rounds land beside it in a separate pile with a distinct model for pistol, SMG, rifle, shotgun or sniper ammunition. Press **E** on the pile to take compatible rounds without swapping your gun. If the server cannot place a pile, the reserve stays with that gun. A duplicate empty gun can still give a rarity upgrade.
 
-Walk over landed Nectar to pick it up while you have room for more. The server checks reach, line of sight and the three-bottle limit. Spent armour and Tidebreaker stay out of the loot pool.
+Each piece of carried fruit lands separately and keeps its variety and effect. Walk over landed Nectar to pick it up while you have room for more. The server checks reach, line of sight and the three-bottle limit. Spent armour and Tidebreaker stay out of the loot pool.
 
 [Compare Sunstreak finishes](../Proof/Combat/Sunstreak.png) · [Watch all five weapons](../Proof/Combat/Armory.mp4) · [View the in-game footage](../Proof/Combat/Finishes.mp4) · [Watch the duel and pickup](../Proof/Combat/Duel.mp4)
 

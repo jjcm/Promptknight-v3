@@ -13,15 +13,16 @@ import (
 // Wires 7+ reserve whole parties in separate 100-seat fields. Wire 8 adds
 // harvests. Wire 9 changes jump corrections and the squad result payload.
 // Wire 10 adds shared wildlife and changes the collision landscape.
+// Wire 11 isolates inventory actions and carried fruit replication.
 const (
-	fullWire    = "10"
+	fullWire    = "11"
 	fullField   = 100
 	legacyField = 32
 	maxParty    = 4
 )
 
 func fullRoster(wire string) bool {
-	return wire == "7" || wire == "8" || wire == "9" || wire == fullWire
+	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == fullWire
 }
 
 func capacity(pool string) (humans, field int) {

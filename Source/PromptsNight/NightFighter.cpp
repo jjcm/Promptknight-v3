@@ -104,6 +104,7 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,Stroke);
     DOREPLIFETIME(ANightFighter,Place);
     DOREPLIFETIME(ANightFighter,Tonics);
+    DOREPLIFETIME_CONDITION(ANightFighter,FruitBag,COND_OwnerOnly);
     DOREPLIFETIME(ANightFighter,IsAiming);
     DOREPLIFETIME(ANightFighter,Sprinting);
     DOREPLIFETIME_CONDITION(ANightFighter,TravelHint,COND_SimulatedOnly);
@@ -157,8 +158,9 @@ void ANightFighter::Enter(const FString& Id,const FString& Name,const FString& C
     Mallet=true;
     TradeItem.Reset();
     TradeConfirmed=false;
-    NextSweep=0;
+    NextSweep=NextAction=0;
     Tonics=0;
+    FruitBag.Reset();
     if(IsBot)bUseControllerRotationYaw=false;
     Staged=Preview;
     if(Staged)
@@ -436,6 +438,7 @@ bool ANightFighter::Usable(int Kind) const
     if(!Alive() || Gliding || HandsBusy())return false;
     if(Kind==Armor)return Shield<100;
     if(Kind==Tonic)return Tonics<3;
+    if(FNightFruit::IsFruit(Kind))return !Bot && Armed() && !Staged && FruitBag.Num()<FNightFruit::Capacity;
     if(Kind==Ammo)
     {
         for(auto& Slot:Gear)
@@ -508,6 +511,11 @@ void ANightFighter::SweepPickups()
         const bool Duplicate=Gear.IsValidIndex(Loot->Kind) && Gear[Loot->Kind].Matches(Loot->Cargo.Variant);
         if(Loot->Kind!=Tonic && (!Duplicate || T<NextAction))continue;
         const double D=FVector::DistSquared(GetActorLocation(),Loot->GetActorLocation()+FVector(0,0,50));
+        if(Loot->SharedBy.Get()==this)
+        {
+            if(D<FMath::Square(double(CollectRadius)))continue;
+            Loot->SharedBy.Reset();
+        }
         if(D>=Distance || !CanTake(*Loot) || !CanReachSupply(*Loot,AutoRadius))continue;
         Best=Loot;
         Distance=D;
@@ -555,23 +563,44 @@ void ANightFighter::UpdateTrade()
     }
 }
 
-// Identify the displayed slot and model in the request. Delayed/repeated
-// presses must never discard the gun selected automatically after a drop.
-void ANightFighter::DropHeld(int Selection,bool AmmoOnly)
+// A fruit keeps its species and an individual receipt even when two
+// identical fruits change places. A delayed use cannot consume a replacement.
+void ANightFighter::PackFruit(int Kind)
 {
-    if(!HasAuthority() || !Armed() || HandsBusy() || UsingTool() || PendingBlow ||
-       SwapAt>=0.f || HealAt>=0.f || Now()<NextAction || Staged || !Gear.IsValidIndex(Gun))return;
-    auto& Slot=Gear[Gun];
-    if(!Slot.Equipped || Selection!=Gun+Slot.Variant*NightRules::Ammo)return;
+    if(++FruitSerial>MAX_int32/FNightFruit::Varieties)FruitSerial=1;
+    FruitBag.Add(FruitSerial*FNightFruit::Varieties+(Kind-FNightFruit::FirstKind));
+}
+
+bool ANightFighter::CanHandleInventory() const
+{
+    return HasAuthority() && Armed() && !Staged && !HandsBusy() && !PendingBlow && SwingPhase()<0 &&
+        SwapAt<0.f && HealAt<0.f && Now()>=NextAction;
+}
+
+void ANightFighter::EatFruit(int32 Token)
+{
+    if(!CanHandleInventory() || !FruitBag.Contains(Token))return;
+    if(!FNightFruit::FromToken(Token).Restore(*this))return;
+    FruitBag.RemoveSingle(Token);
+    NextAction=Now()+.28f;
+    ForceNetUpdate();
+}
+
+void ANightFighter::DropSupply(int32 Token)
+{
+    if(!CanHandleInventory() || (Token==0?Tonics<=0:!FruitBag.Contains(Token)))return;
+    const int Kind=Token==0?Tonic:FNightFruit::FromToken(Token).Kind();
+    if(!PlaceDrop(Kind,nullptr))return;
+    if(Token==0)--Tonics;
+    else FruitBag.RemoveSingle(Token);
+    if(Pilot)Pilot->ClientPickup(TEXT("Dropped ")+ItemName(Kind),false);
+    ForceNetUpdate();
+}
+
+bool ANightFighter::PlaceDrop(int Kind,const FNightSlot* Payload)
+{
     auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();
-    if(!Host || !Host->Match || Host->Match->Phase!=ENightPhase::Battle)return;
-    const auto Stats=WeaponStats();
-    const int Count=FMath::Min<int>(Stats.Magazine,Slot.Spare);
-    if(AmmoOnly && Count<=0)
-    {
-        if(Pilot)Pilot->ClientPickup(TEXT("No spare ammo"),false);
-        return;
-    }
+    if(!Host || !Host->Match || Host->Match->Phase!=ENightPhase::Battle)return false;
 
     // Place a reachable parcel on this floor. Back up to the feet when
     // facing a wall. Never spend ammo or unequip on a failed placement.
@@ -588,19 +617,42 @@ void ANightFighter::DropHeld(int Selection,bool AmmoOnly)
             !Floor.IsValidBlockingHit() || Floor.ImpactNormal.Z<.55)continue;
         if(GetWorld()->SweepTestByChannel(Here,Floor.ImpactPoint+Up*44.,FQuat::Identity,
             ECC_Visibility,FCollisionShape::MakeSphere(18.f),Query))continue;
-        FNightSlot Drop=Slot;
-        if(AmmoOnly)Drop.Spare=Count;
-        Loot=Host->Supply(Floor.ImpactPoint,AmmoOnly?NightRules::Ammo:Gun,&Drop);
+        Loot=Host->Supply(Floor.ImpactPoint,Kind,Payload);
         break;
     }
     if(!Loot)
     {
         if(Pilot)Pilot->ClientPickup(TEXT("No room to drop here"),false);
-        return;
+        return false;
     }
     NextAction=Now()+.28f;
     TradeItem.Reset();
     TradeConfirmed=false;
+    Loot->SharedBy=this;
+    Loot->TossFrom(Here-Up*12.,100.f);
+    Loot->ForceNetUpdate();
+    return true;
+}
+
+// The hotkeys can only drop the gun in hand. An inventory request can
+// target another slot, but both requests still identify its exact model.
+void ANightFighter::DropHeld(int Selection,bool AmmoOnly,bool Inventory)
+{
+    if(!CanHandleInventory() || Selection<0 || Selection>=Ammo*Variants)return;
+    const int Kind=Selection%Ammo;
+    if(!Gear.IsValidIndex(Kind) || (!Inventory && (Mallet || Kind!=Gun)))return;
+    auto& Slot=Gear[Kind];
+    if(!Slot.Equipped || Slot.Variant!=Selection/Ammo)return;
+    const auto Stats=RankedGun(Kind,Slot.Tier,Slot.Variant);
+    const int Count=FMath::Min<int>(Stats.Magazine,Slot.Spare);
+    if(AmmoOnly && Count<=0)
+    {
+        if(Pilot)Pilot->ClientPickup(TEXT("No spare ammo"),false);
+        return;
+    }
+    FNightSlot Drop=Slot;
+    if(AmmoOnly)Drop.Spare=Count;
+    if(!PlaceDrop(AmmoOnly?Ammo:Kind,&Drop))return;
     if(AmmoOnly)
     {
         Slot.Spare-=Count;
@@ -608,21 +660,25 @@ void ANightFighter::DropHeld(int Selection,bool AmmoOnly)
     }
     else
     {
-        const int Previous=Gun;
-        Holding=BufferedPress=IsAiming=false;
-        ReloadAt=-20.f;
         Slot=FNightSlot{};
-        Slot.Type=Previous;
-        Mallet=true;
-        for(int I=1;I<Gear.Num();++I)
+        Slot.Type=Kind;
+        if(Kind==Gun)
         {
-            const int Next=(Previous+I)%Gear.Num();
-            if(Gear[Next].Equipped){Cycle(Next);break;}
+            const bool KeepHammer=Mallet;
+            Holding=BufferedPress=IsAiming=false;
+            ReloadAt=-20.f;
+            Mallet=true;
+            for(int I=1;I<Gear.Num();++I)
+            {
+                const int Next=(Kind+I)%Gear.Num();
+                if(!Gear[Next].Equipped)continue;
+                if(KeepHammer)Gun=Next;
+                else Cycle(Next);
+                break;
+            }
         }
-        if(Pilot)Pilot->ClientPickup(FString::Printf(TEXT("Dropped %s"),Stats.Name),false);
+        if(Pilot)Pilot->ClientPickup(FString::Printf(TEXT("Dropped %s · %s"),Stats.Name,Stats.Role),false);
     }
-    Loot->TossFrom(Here-Up*12.,100.f);
-    Loot->ForceNetUpdate();
     ForceNetUpdate();
 }
 
@@ -670,6 +726,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
     bool Announced=false;
     FString Notice=TEXT("+  ")+ItemName(K,Item->Cargo.Variant);
     if(K==Tonic)Tonics++;
+    else if(FNightFruit::IsFruit(K))PackFruit(K);
     else if(K==Armor)Shield=FMath::Min(100,Shield+50);
     else if(K==Ammo && Item->Cargo.AmmoFor>=0)
     {
@@ -726,7 +783,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
                 Mallet=false;
                 SwapAt=Now();
                 NextShot=FMath::Max(NextShot,SwapAt+SwapSeconds);
-                Notice=FString::Printf(TEXT("Swapped to %s"),Stats.Name);
+                Notice=TEXT("Swapped to ")+ItemName(K,Slot.Variant);
             }
             else
             {
@@ -743,7 +800,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
             Slot.Loaded+=Fill;
             Rounds-=Fill;
         }
-        else Notice=FString::Printf(TEXT("+  %s ammo"),Stats.Name);
+        else Notice=FString::Printf(TEXT("+  %s ammo · %s"),Stats.Name,Stats.Role);
         Slot.Tier=uint8(Tier);
         Slot.Spare=FMath::Min(Stats.Supply*4,Slot.Spare+Rounds);
         if(Pilot && Tier>PreviousTier)

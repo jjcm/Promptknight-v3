@@ -130,13 +130,20 @@ void FNightOrchard::Sow(FNightLandscape& Site)
     UE_LOG(LogTemp,Display,TEXT("Island harvest. %d plants, %d blue, %d green, %d breakable jars."),Total,Blue,Total-Blue,Pots.Num());
 }
 
+FNightFruit FNightFruit::FromKind(int Kind)
+{
+    if(!IsFruit(Kind))return {};
+    const int Species=Kind-FirstKind;
+    return {INDEX_NONE,uint8(Species/2),bool(Species%2),false};
+}
+
 const TCHAR* FNightFruit::Name() const
 {
-    static constexpr const TCHAR* Varieties[]={
+    static constexpr const TCHAR* Names[]={
         TEXT("KETTLE GOURD"),TEXT("RIMEBERRY"),TEXT("TWINHEART CHERRY"),TEXT("KEYWING PLUM"),
         TEXT("FLAREPEAR"),TEXT("PINWHEEL MELON"),TEXT("GEODE POMEGRANATE"),TEXT("MOONCRADLE")
     };
-    return Varieties[FMath::Clamp(int(Region),0,7)];
+    return Names[FMath::Clamp(int(Region),0,7)];
 }
 
 bool FNightOrchard::Ripe(const ANightState& State,int Id) const
@@ -167,23 +174,47 @@ FNightFruit FNightFruit::Near(const ANightFighter& Fighter)
 
 bool FNightFruit::Eat(ANightFighter& Fighter,int32 Expected)
 {
+    return Pick(Fighter,Expected,false);
+}
+
+bool FNightFruit::Stow(ANightFighter& Fighter,int32 Expected)
+{
+    return Pick(Fighter,Expected,true);
+}
+
+bool FNightFruit::Restore(ANightFighter& Fighter) const
+{
+    if(!Fighter.HasAuthority())return false;
+    int32& Meter=Blue?Fighter.Shield:Fighter.Health;
+    if(Meter>=100)return false;
+    const int More=FMath::Min(Gain,100-Meter);
+    Meter+=More;
+    if(Fighter.Pilot)Fighter.Pilot->ClientPickup(FString::Printf(TEXT("+%d %s"),More,
+        Blue?TEXT("shield"):TEXT("health")),false);
+    return true;
+}
+
+bool FNightFruit::Pick(ANightFighter& Fighter,int32 Expected,bool Save)
+{
     if(!Fighter.HasAuthority() || Expected<0)return false;
     const FNightFruit Choice=Near(Fighter);
-    if(Choice.Id!=Expected || Choice.Full)return false;
+    if(Choice.Id!=Expected)return false;
+    if(Save)
+    {
+        if(Fighter.FruitBag.Num()>=Capacity)return false;
+        Fighter.PackFruit(Choice.Kind());
+        if(Fighter.Pilot)Fighter.Pilot->ClientPickup(FString::Printf(TEXT("Stowed %s"),Choice.Name()),false);
+    }
+    else if(!Choice.Restore(Fighter))return false;
     auto* State=Fighter.GetWorld()->GetGameState<ANightState>();
     const uint32 Stamp=State->RoundStamp();
     auto& Taken=State->Harvest.AddDefaulted_GetRef();
     Taken.Id=Choice.Id;
     Taken.Until=Fighter.Now()+Regrow;
     Taken.Round=Stamp;
-    int32& Meter=Choice.Blue?Fighter.Shield:Fighter.Health;
-    const int More=FMath::Min(Gain,100-Meter);
-    Meter+=More;
     Fighter.ForceNetUpdate();
     State->ForceNetUpdate();
     State->Harvested(Stamp,Taken.Id);
-    if(Fighter.Pilot)Fighter.Pilot->ClientPickup(FString::Printf(TEXT("+%d %s"),More,
-        Choice.Blue?TEXT("shield"):TEXT("health")),false);
     return true;
 }
 

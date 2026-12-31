@@ -1,4 +1,5 @@
 #include "NightRules.h"
+#include "NightOrchard.h"
 #include "NightTransit.h"
 #include "NightLandscape.h"
 #include "NightBoarding.h"
@@ -83,25 +84,40 @@ const FNightGun& Gun(int Index,int Variant)
     // Each row has its own tradeoff before any rarity multipliers are applied.
     static const FNightGun Arms[][Variants]={
         {
-            {TEXT("Saltpop"),TEXT("Pistol"),0xff7768,14,42,1,.203f,22.f,1.19f,1.24f,5300,1.02f,61.f,false,TEXT("Quick reload")},
-            {TEXT("Gavel"),TEXT("Pistol"),0xff7768,7,28,1,.344f,38.f,1.78f,.93f,7100,2.1f,54.f,false,TEXT("Heavy rounds")},
-            {TEXT("Kestrel"),TEXT("Pistol"),0xff7768,21,63,1,.13f,15.f,1.49f,1.89f,3600,.74f,63.f,true,TEXT("Full auto")}
+            {TEXT("Saltpop"),TEXT("Pistol"),0xff7768,14,42,1,.203f,22.f,1.19f,1.24f,5300,1.02f,61.f,false,TEXT("Quick reload"),
+                TEXT("Service pistol"),TEXT("Quick to reload. Tap steadily at midrange.")},
+            {TEXT("Gavel"),TEXT("Pistol"),0xff7768,7,28,1,.344f,38.f,1.78f,.93f,7100,2.1f,54.f,false,TEXT("Heavy rounds"),
+                TEXT("Heavy pistol"),TEXT("Hits hard and kicks high. Let the sights settle between shots.")},
+            {TEXT("Kestrel"),TEXT("Pistol"),0xff7768,21,63,1,.13f,15.f,1.49f,1.89f,3600,.74f,63.f,true,TEXT("Full auto"),
+                TEXT("Machine pistol"),TEXT("Hold to fire. Use short bursts up close to control the spread.")}
         },{
-            {TEXT("Mako"),TEXT("SMG"),0x4ae2cb,28,64,1,.079f,13.4f,1.54f,2.34f,3370,.6f,59.f,true,TEXT("Quick reload")},
-            {TEXT("Needle"),TEXT("SMG"),0x4ae2cb,36,72,1,.061f,10.8f,1.96f,3.18f,2610,.51f,62.f,true,TEXT("Rapid fire")},
-            {TEXT("Reefcat"),TEXT("SMG"),0x4ae2cb,20,60,1,.101f,16.2f,1.64f,1.55f,4840,.79f,55.f,true,TEXT("Tight spread")}
+            {TEXT("Mako"),TEXT("SMG"),0x4ae2cb,28,64,1,.079f,13.4f,1.54f,2.34f,3370,.6f,59.f,true,TEXT("Quick reload"),
+                TEXT("Compact SMG"),TEXT("Quick reloads leave less time exposed between magazines.")},
+            {TEXT("Needle"),TEXT("SMG"),0x4ae2cb,36,72,1,.061f,10.8f,1.96f,3.18f,2610,.51f,62.f,true,TEXT("Rapid fire"),
+                TEXT("Rapid-fire SMG"),TEXT("Fastest fire in its class. Get close to keep the burst on target.")},
+            {TEXT("Reefcat"),TEXT("SMG"),0x4ae2cb,20,60,1,.101f,16.2f,1.64f,1.55f,4840,.79f,55.f,true,TEXT("Tight spread"),
+                TEXT("Precision SMG"),TEXT("Tighter spread and longer reach reward careful bursts.")}
         },{
-            {TEXT("Sunstreak"),TEXT("Rifle"),0xffb340,24,55,1,.125f,21.5f,1.61f,1.35f,7510,.94f,53.f,true,TEXT("Quick reload")},
-            {TEXT("Horizon"),TEXT("Rifle"),0xffb340,12,36,1,.28f,35.f,1.76f,.72f,10500,1.32f,39.f,false,TEXT("Semi-auto")},
-            {TEXT("Tempest"),TEXT("Rifle"),0xffb340,40,80,1,.108f,17.f,2.46f,1.91f,6210,.84f,58.f,true,TEXT("Extended mag")}
+            {TEXT("Sunstreak"),TEXT("Rifle"),0xffb340,24,55,1,.125f,21.5f,1.61f,1.35f,7510,.94f,53.f,true,TEXT("Quick reload"),
+                TEXT("Light assault rifle"),TEXT("Fire short bursts at midrange. Reloads faster than the other rifles.")},
+            {TEXT("Horizon"),TEXT("Rifle"),0xffb340,12,36,1,.28f,35.f,1.76f,.72f,10500,1.32f,39.f,false,TEXT("Semi-auto"),
+                TEXT("Marksman rifle"),TEXT("Tap for precise, hard hits. Aim down sights across open ground.")},
+            {TEXT("Tempest"),TEXT("Rifle"),0xffb340,40,80,1,.108f,17.f,2.46f,1.91f,6210,.84f,58.f,true,TEXT("Extended mag"),
+                TEXT("Support rifle"),TEXT("A large magazine sustains fire. Find cover for the long reload.")}
         },{
-            {TEXT("Conch"),TEXT("Shotgun"),0xff72ac,6,18,8,.803f,13.9f,1.94f,4.95f,1920,3.1f,65.f,false,TEXT("Tight choke")},
-            {TEXT("Breaker"),TEXT("Shotgun"),0xff72ac,2,14,11,.49f,12.8f,2.34f,5.86f,1520,4.1f,68.f,false,TEXT("Double barrel")},
-            {TEXT("Riptide"),TEXT("Shotgun"),0xff72ac,10,20,6,.395f,11.f,2.82f,6.1f,1450,2.f,69.f,true,TEXT("Full auto")}
+            {TEXT("Conch"),TEXT("Shotgun"),0xff72ac,6,18,8,.803f,13.9f,1.94f,4.95f,1920,3.1f,65.f,false,TEXT("Tight choke"),
+                TEXT("Tight-choke shotgun"),TEXT("A tight pattern carries farther. Aim for the centre of the target.")},
+            {TEXT("Breaker"),TEXT("Shotgun"),0xff72ac,2,14,11,.49f,12.8f,2.34f,5.86f,1520,4.1f,68.f,false,TEXT("Double barrel"),
+                TEXT("Double-barrel shotgun"),TEXT("Two heavy blasts. Switch guns if you can’t wait for a reload.")},
+            {TEXT("Riptide"),TEXT("Shotgun"),0xff72ac,10,20,6,.395f,11.f,2.82f,6.1f,1450,2.f,69.f,true,TEXT("Full auto"),
+                TEXT("Automatic shotgun"),TEXT("Hold to fire a wide pattern. Close the gap to land more pellets.")}
         },{
-            {TEXT("Nightglass"),TEXT("Sniper"),0xb398ff,4,13,1,1.197f,96.f,2.03f,1.45f,14300,3.7f,22.f,false,TEXT("Quick reload")},
-            {TEXT("Monolith"),TEXT("Sniper"),0xb398ff,1,8,1,1.45f,138.f,3.42f,.85f,18500,5.5f,17.f,false,TEXT("Single shot")},
-            {TEXT("Stargazer"),TEXT("Sniper"),0xb398ff,5,15,1,.65f,71.f,2.6f,2.65f,11200,2.4f,29.f,false,TEXT("Fast follow-up")}
+            {TEXT("Nightglass"),TEXT("Sniper"),0xb398ff,4,13,1,1.197f,96.f,2.03f,1.45f,14300,3.7f,22.f,false,TEXT("Quick reload"),
+                TEXT("Precision sniper"),TEXT("A tight scope and quick reload favour patient, accurate shots.")},
+            {TEXT("Monolith"),TEXT("Sniper"),0xb398ff,1,8,1,1.45f,138.f,3.42f,.85f,18500,5.5f,17.f,false,TEXT("Single shot"),
+                TEXT("Heavy sniper"),TEXT("One powerful shot per reload. Take cover after firing.")},
+            {TEXT("Stargazer"),TEXT("Sniper"),0xb398ff,5,15,1,.65f,71.f,2.6f,2.65f,11200,2.4f,29.f,false,TEXT("Fast follow-up"),
+                TEXT("Light sniper"),TEXT("Trade pinpoint accuracy for quick follow-up shots.")}
         }
     };
     static_assert(UE_ARRAY_COUNT(Arms)==Ammo);
@@ -217,10 +233,13 @@ FString ItemName(int Type,int Variant)
     if(Type==Tonic)return TEXT("Nectar");
     if(Type==Armor)return TEXT("Shell shield");
     if(Type==Ammo)return TEXT("Ammo");
-    return Gun(Type,Variant).Name;
+    if(FNightFruit::IsFruit(Type))return FNightFruit::FromKind(Type).Name();
+    const auto& Arm=Gun(Type,Variant);
+    return FString::Printf(TEXT("%s  ·  %s"),Arm.Name,Arm.Role);
 }
 uint32 Color(int Type)
 {
+    if(FNightFruit::IsFruit(Type))return FNightFruit::FromKind(Type).Blue?0x55dfff:0x8dff63;
     switch(Type)
     {
     case Ammo:return 0xffd15a;

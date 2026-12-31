@@ -134,7 +134,7 @@ struct FNightGun
     int Magazine,Supply,Pellets;
     float Interval, Damage, Reload, Spread, Falloff, Kick, Lens;
     bool Repeating;
-    const TCHAR* Trait;
+    const TCHAR *Trait,*Role,*Tip;
     bool Optic=false,Rangefinder=false;
     float Impact(float Zone,float Distance=0.f,bool IsBot=false) const
     {

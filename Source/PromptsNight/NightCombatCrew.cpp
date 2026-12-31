@@ -72,6 +72,8 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
                 FRotator(0.,Collect?180.:0.,0.),false,nullptr,ETeleportType::TeleportPhysics);
             Actor->GetCharacterMovement()->StopMovementImmediately();
             Actor->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+            // Different fruit on each player. Only the owner should receive the bag.
+            Actor->FruitBag={Collect?163:180};
             Actor->Shield=50;
             Actor->Health=100;
             Actor->ForceNetUpdate();
@@ -95,6 +97,23 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
         Match.ForceNetUpdate();
         ++Step;
     }
+    static bool SentFruit=false,VerifiedFruit=false;
+    if(!Server)
+    {
+        if(!Victim.FruitBag.IsEmpty())return Fail(TEXT("received another player's fruit"));
+        if(!SentFruit && Winner.FruitBag.Contains(163) && Winner.Shield==50 &&
+           Match.Phase==ENightPhase::Battle && !Winner.Gliding)
+        {
+            Pilot.ServerAction(NightKeys::EatFruit,163);
+            Pilot.ServerAction(NightKeys::EatFruit,163);
+            SentFruit=true;
+        }
+    }
+    if(!VerifiedFruit && Winner.FruitBag.IsEmpty() && Winner.Shield==75 && (Server || SentFruit))
+    {
+        VerifiedFruit=true;
+        UE_LOG(LogTemp,Display,TEXT("Salvage crew fruit verified one owner, one serving after repeated use"));
+    }
     if(Me->Alive())Pilot.SetControlRotation(FRotator(-9.,Server?0.:180.,0.));
     if(Server && Step==1 && Age>2.5)
     {
@@ -112,6 +131,8 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
     }
     if(Server && Step==3 && Age>5.9)
     {
+        if(!Victim.FruitBag.Contains(180))return Fail(TEXT("host bag changed"));
+        Victim.FruitBag.Reset(); // Keep the existing two-parcel salvage fixture.
         Victim.Hurt(150,&Winner,Pistol);
         ++Step;
     }
@@ -205,6 +226,7 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
         if(Slot.Equipped && Slot.Tier==MaxTier && Slot.Loaded==7 && Slot.Spare==19 &&
            !Victim.Gear[Rifle].Equipped && Winner.Takedowns==1)
         {
+            if(!VerifiedFruit || Winner.Shield!=75 || !Winner.FruitBag.IsEmpty())return Fail(TEXT("remote fruit use"));
             if(!Shield || !Spill || !Settled || !SawAmmo || (!Server && (!Ask || !AskedAmmo)))return Fail(TEXT("missed milestone"));
             if(!Server && FApp::CanEverRender() && !Scattered)return Fail(TEXT("guest missed fracture"));
             const bool Finish=Match.Feed.ContainsByPredicate([&](const FNightMessage& Message)
