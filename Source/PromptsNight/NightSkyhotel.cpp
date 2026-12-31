@@ -70,6 +70,8 @@ namespace SkyhotelArt
     constexpr int Storeys=11;
     constexpr double DoorH=260., DoorW=220.;
 
+#include "NightSkyPrint.inl"
+
     struct FHotel
     {
         Kit& K;
@@ -803,6 +805,299 @@ namespace SkyhotelArt
                 Block(Stereo,Mouth+V(48.,-22.,19.),V(21.,31.,30.));
             }
 
+            // A travelling palm for the entry. The planter is low cover.
+            // Shots pass through its leaves. Their two halves fold about
+            // the midrib and droop towards a split tip.
+            void Palm()const
+            {
+                const int Vase=Group();
+                const V Foot(305.,406.,0.);
+                Block(Vase,Foot+V(0.,0.,32.),V(26.,26.,32.));
+                Turn(Vase,Foot,0.,0.,0.,21.,JadeDark);
+                Turn(Vase,Foot,0.,7.,21.,23.,Brass);
+                Turn(Vase,Foot,7.,18.,21.,26.,Glass);
+                Turn(Vase,Foot,18.,50.,26.,30.,JadeDark);
+                Turn(Vase,Foot,50.,55.,30.,27.,Glass);
+                Turn(Vase,Foot,55.,63.,28.,32.,Brass);
+                Turn(Vase,Foot,63.,63.,32.,0.,Soil);
+                K.Art(Vase).Hoop(K.At(Place(Foot+V(0,0,47.))),29.6,1.6,Saffron,12,4);
+                auto& Tree=K.Art(Vase);
+                const V Pot=K.At(Place(Foot));
+                const V Z=V::UpVector;
+                for(int I=0;I<13;++I)
+                {
+                    const double Angle=I*2.39996+S*.34;
+                    const V Along=K.Turn().RotateVector(V(FMath::Cos(Angle),FMath::Sin(Angle),0.));
+                    const V Across=Z^Along;
+                    const double Rise=20.+6.5*I,Span=74.-I*2.8;
+                    const V Root=Pot+Along*(I%3*5.)+Z*61.;
+                    const V Knot=Pot+Along*13.+Z*(63.+Rise*.65);
+                    Tree.Rod(Root,Knot,1.46,Leaf,5);
+                    auto Rib=[&](double T)
+                    {
+                        return Knot+Along*(T*Span)+Z*(T*Rise*.44+(96.-I*4.)*T*(1.-T));
+                    };
+                    for(int J=0;J<5;++J)
+                    {
+                        const double T0=.2*J,T1=.2*(J+1);
+                        const V A=Rib(T0),B=Rib(T1);
+                        for(int E:{-1,1})
+                        {
+                            auto Edge=[&](double T)
+                            {
+                                const double Spread=4.*T*(1.-T);
+                                return Rib(T)+Across*(E*(1.+Spread*11.))+Z*(Spread*(4.+E*2.));
+                            };
+                            const Ink Dye=E<0?(I%2?Jade:Leaf):(I%2?Ink(0x85b144):Ink(0x27623f));
+                            const double Tip=T1-(I+J+E>6 && J!=4?.018:0.);
+                            V OuterA=Edge(T0),OuterB=Edge(Tip);
+                            if(E<0)Tree.Quad(A,OuterA,OuterB,B,Dye);
+                            else Tree.Quad(A,B,OuterB,OuterA,Dye);
+                        }
+                    }
+                }
+                for(int I=-1;I<2;++I)
+                {
+                    const V Lip=Foot+V(I*21.,I*18.,172.-14.*FMath::Abs(I));
+                    Rod(Vase,Foot+V(I*8.,I*7.,62.),Lip,1.55,Jade);
+                    Ball(Vase,Lip+V(0.,0.,7.),V(3.,4.,14.),I?Saffron:CoralLight,7,.5-I);
+                    Ball(Vase,Lip+V(-5.,0.,2.),V(9.,4.,4.),Coral,7,.35);
+                }
+            }
+
+            void Bath(int Id)const
+            {
+                const Ink Glaze(0x116779,.27f,.11f),Lagoon(0x28abaa,.26f),Porcelain(0xffefde,.32f),
+                    Foam(0x87e9da,.32f,.19f),Petal(0xef6282,.65f),Reed(0x455a31,.81f);
+                const V Tub(277.,1055.,0.);
+                Block(Id,Tub+V(0.,0.,39.),V(90.,111.,37.));
+                Box(Id,Tub+V(0.,0.,36.),V(85.,106.,33.),Glaze);
+                Box(Id,Tub+V(0.,0.,8.),V(88.,108.,5.),Teak);
+                Box(Id,Tub+V(0.,0.,16.),V(86.,107.,3.),Brass);
+                // A staggered glazed skirt, with a darker colour under
+                // the overhanging stone coping. Faces point into the room.
+                K.Small(Id,[&](auto& Mesh)
+                {
+                    for(int R=0;R<3;++R)
+                    {
+                        const double H=26.5+R*15.5;
+                        auto Tone=[&](int J)
+                        {
+                            const int I=(J+3*R)%7;
+                            return I==1?Porcelain:I==5?Saffron:I==4?Jade:Lagoon;
+                        };
+                        for(int J=0;J<11;++J)
+                            Mesh.Box(K.At(Place(Tub+V(-85.,(J-5)*19.,H))),V(1.4,8.7,7.),Tone(J),K.Turn());
+                        for(int J=0;J<9;++J)
+                            Mesh.Box(K.At(Place(Tub+V((J-4)*18.6,-106.,H))),V(8.6,1.5,7.),Tone(J+1),K.Turn());
+                    }
+                });
+                Box(Id,Tub+V(0,0,65.),V(89.,110.,2.),Brass);
+                for(double D:{-1.,1.})
+                {
+                    Box(Id,Tub+V(D*79.,0.,73.),V(11.,112.,6.),Marble);
+                    Box(Id,Tub+V(0.,D*101.,73.),V(68.,11.,6.),Marble);
+                    Box(Id,Tub+V(67.*D,0.,71.),V(1.,90.,4.),Glaze);
+                    Box(Id,Tub+V(0.,89.*D,71.),V(66.,1.,4.),Glaze);
+                }
+                Box(Id,Tub+V(0.,0.,70.),V(67.5,89.,1.5),Water);
+                const V StepPad=Tub-V(0.,133.,0.);
+                Box(Id,StepPad+V(0.,0.,11.),V(58.,21.,9.),Glaze);
+                Box(Id,StepPad+V(0.,0.,23.),V(60.,22.,3.),Marble);
+                Block(Id,StepPad+V(0.,0.,14.),V(60.,22.,12.));
+                for(int J=-3;J<=3;++J)Box(Id,StepPad+V(J*16.,-21.,11.),V(3.,1.,4.),Brass);
+                for(int J=0;J<2;++J)
+                {
+                    const V Knob=Tub+V(79.,40.+J*37.,79.);
+                    Rod(Id,Knob,Knob+V(0.,0.,12.),3.,Brass);
+                    Rod(Id,Knob+V(0.,0.,10.),Knob+V(0.,0.,14.),7.,J==0?Coral:Glaze,10);
+                }
+                // A curved spout folds back over the stone rim.
+                const V Foot=Tub+V(79.,58.,79.);
+                Rod(Id,Foot,Foot+V(0,0,22.),4.,Brass,10);
+                for(int J=0;J<10;++J)
+                {
+                    auto Arc=[&](int Segment)
+                    {
+                        const double A=UE_DOUBLE_PI*.1*Segment;
+                        return Foot+V(16.*(FMath::Cos(A)-1.),0.,22.+16.*FMath::Sin(A));
+                    };
+                    Rod(Id,Arc(J),Arc(J+1),4.,Brass,8);
+                }
+                const V Tip=Foot+V(-32.,0.,22.);
+                Rod(Id,Tip,Tip-V(0.,0.,6.),5.,Brass);
+                auto& Pool=K.Art(Id);
+                const V Ripple=Tub+V(47.,58.,72.);
+                Rod(Id,Tip-V(0.,0.,6.),Ripple-V(0,0,1.),1.8,Foam);
+                for(double Radius:{6.,11.,16.})
+                    Pool.Hoop(K.At(Place(Ripple)),Radius,.65,Foam,16,4);
+
+                // Broad lily pads around a cupped, two-tone blossom.
+                const V Flower=Tub+V(-23.,-18.,72.45);
+                K.Small(Id,[&](auto& Mesh)
+                {
+                    const V P=K.At(Place(Flower));
+                    const FQuat Q=K.Turn();
+                    for(int J=0;J<3;++J)
+                    {
+                        const double Rad=2.094395*J+.38;
+                        const FQuat Tilt=Q*FQuat(V::UpVector,Rad);
+                        const V Pad=P+Tilt.RotateVector(V(14.,0.,0.));
+                        Mesh.Lathe(Pad,0.,0.,12.5,0.,J?Jade:Reed,13,.28,6.,Tilt);
+                        Mesh.Rod(Pad,Pad+Tilt.RotateVector(V(-11.,0.,0.)),.42,Leaf,4);
+                    }
+                    for(int J=0;J<11;++J)
+                    {
+                        const double Rad=(J<6?1.04719755:1.256637)*J;
+                        const FQuat Tilt=Q*FQuat(V::UpVector,Rad)*FQuat(V::RightVector,J<6?-.34:-.96);
+                        Mesh.Globe(P+Tilt.RotateVector(V(7.,0.,.6)),V(7.2,3.55,1.78),J<6?Petal:Porcelain,6,Tilt);
+                    }
+                    Mesh.Globe(P+V(0.,0.,5.),V(4.,4.,3.),Saffron,6);
+                });
+
+                // This slatted cedar rack faces the aisle, so the towel
+                // rolls show their spirals even in the reflected room.
+                const int Towels=Group();
+                const V Shelf(355.,628.,0.);
+                Block(Towels,Shelf+V(0.,0.,79.),V(38.,88.,77.));
+                for(double U:{-32.,32.})for(double W:{-82.,82.})
+                {
+                    const V Post=Shelf+V(U,W,0.);
+                    Rod(Towels,Post,Post+V(0,0,160.),4.,Teak,8);
+                    Rod(Towels,Post+V(0,0,145.),Post+V(0,0,162.),4.5,Brass,8);
+                }
+                for(int J=-5;J<=5;++J)
+                    Box(Towels,Shelf+V(33.,J*14.,81.),V(2.,5.5,73.),Reed);
+                for(double H:{11.,60.,107.,153.})
+                {
+                    Box(Towels,Shelf+V(0.,0.,H),V(39.,89.,3.),Teak);
+                    Box(Towels,Shelf+V(-39.,0.,H),V(.8,87.,1.2),Brass);
+                }
+                for(int J=-3;J<=3;++J)
+                {
+                    const V Roll=Shelf+V(-26.,J*21.,73.);
+                    Rod(Towels,Roll,Roll+V(50.,0,0),10.1,Cloth,12);
+                    Rod(Towels,Roll-V(.9,0,0),Roll,7.,Lagoon,10);
+                    Rod(Towels,Roll-V(1.4,0,0),Roll-V(.8,0,0),5.,Linen,8);
+                }
+                for(double W:{-38.,38.})for(int J=0;J<4;++J)
+                {
+                    const V Fold=Shelf+V(-2.,W,18.+7.9*J);
+                    Box(Towels,Fold,V(28.,29.,3.85),J%2?Cloth:Lagoon);
+                    Box(Towels,Fold-V(28.,0,0),V(1.,6.,3.7),J%2?Brass:Glaze);
+                }
+                for(int J=-2;J<=2;++J)
+                {
+                    const V Base=Shelf+V(0.,J*27.,110.);
+                    const double H=J%2?14.:19.;
+                    const Ink Dye=J%2?Glaze:Porcelain;
+                    Turn(Towels,Base,0.,H,7.,10.,Dye,8);
+                    Turn(Towels,Base,H,H+4.,10.,4.,Dye,8);
+                    Rod(Towels,Base+V(0.,0.,H+4.),Base+V(0.,0.,H+9.),4.,Brass,8);
+                    Turn(Towels,Base,H*.38,H*.73,8.38,9.46,J%2?Porcelain:Petal,8);
+                    Box(Towels,Base+V(-8.9,0.,H*.56),V(.59,1.7,1.7),Brass);
+                }
+                V Sprig=Shelf+V(0.,53.,156.);
+                Turn(Towels,Sprig,0.,19.,9.,14.,Glaze);
+                Turn(Towels,Sprig,19.,19.,14.,0.,Soil);
+                for(int J=-2;J<=2;++J)
+                {
+                    const V Bud=Sprig+V(-8.+J*4.,J*13.,62.-J*J*5.);
+                    Rod(Towels,Sprig+V(0,0,18.),Bud,1.3,Reed);
+                    Ball(Towels,Bud,V(6.,5.,10.),J%2?Petal:CoralLight,7,.3*J);
+                    Ball(Towels,(Sprig+Bud)*.5+V(-5.,0.,6.),V(5.,4.,14.),J%2?Jade:Leaf,7,-.61);
+                }
+                for(int J=-2;J<=2;++J)
+                {
+                    const V Stack=Shelf+V(-4.,-47.,162.+10.*(J+2));
+                    Ball(Towels,Stack,V(20.-3.*J,17.-2.*J,6.),J%2?Slate:Glass,9,.04*J);
+                }
+
+                // The centre panel has two wings. Both are real folds,
+                // with hinges at the uprights and feet under the outer posts.
+                const int Screen=Group();
+                const V Endpoints[4]={{-337.,575.,0.},{-383.,732.,0.},{-383.,896.,0.},{-337.,1053.,0.}};
+                for(int J=0;J<4;++J)
+                {
+                    const V A=Endpoints[J];
+                    Rod(Screen,A,A+V(0.,0.,237.),5.,Teak,8);
+                    Rod(Screen,A,A+V(0.,0.,10.),8.,Brass,8);
+                    for(double H:{35.,176.,224.})
+                        Rod(Screen,A+V(0,0,H),A+V(0,0,H+10.),5.75,Brass);
+                    Ball(Screen,A+V(0.,0.,238.),V(6.,6.,7.),Saffron,8);
+                    if(J==3)break;
+                    const V B=Endpoints[J+1],Mid=(A+B)*.5;
+                    const V Axis=B-A;
+                    const double Width=Axis.Size()*.5;
+                    const FQuat Fold(V::UpVector,FMath::Atan2(-Axis.X*M,Axis.Y*S));
+                    // FNightBuild works in site space, including yaw.
+                    auto Slat=[&](double H,double T,double W,Ink Dye)
+                    {
+                        K.Box(Screen,Place(Mid+V(0,0,H)),V(T,Width,W),Dye,Fold);
+                    };
+                    K.Block(Screen,Place(Mid+V(0,0,119.)),V(5.,Width,113.),Fold);
+                    Slat(119.,2.,102.,J==1?Porcelain:Cloth);
+                    Slat(49.,2.5,34.,Glaze);
+                    for(double H:{15.,82.,205.,223.})Slat(H,4.,4.,Teak);
+                    for(double H:{24.,74.,197.,215.})Slat(H,4.3,1.,Brass);
+                    for(int I=1;I<8;++I)
+                    {
+                        const V Cane=A+(I*.125)*Axis;
+                        Rod(Screen,Cane+V(0,0,19.),Cane+V(0,0,221.),2.8,Reed);
+                    }
+                    // Brass sun in a small, circular cedar surround.
+                    auto& Mesh=K.Art(Screen);
+                    const FQuat Ring=K.Turn(Fold*FQuat(V::RightVector,UE_HALF_PI));
+                    const V Disc=K.At(Place(Mid+V(0.,0.,141.)));
+                    Mesh.Drum(Disc,35.,7.,Glaze,18,Ring);
+                    Mesh.Hoop(Disc,34.,4.4,Brass,20,5,Ring);
+                    Mesh.Drum(Disc,17.,8.,Saffron,14,Ring);
+                    Mesh.Hoop(Disc,23.,4.2,Teak,18,5,Ring);
+                }
+
+                const V Origin(-258.,780.,0.);
+                const int Table=Group();
+                Block(Table,Origin+V(0.,0.,42.),V(52.,119.,37.));
+                for(double U:{-40.,40.})
+                {
+                    for(double W:{-98.,98.})
+                    {
+                        const V Footpad=Origin+V(U,W,0.);
+                        Rod(Table,Footpad,Footpad+V(0.,0.,59.),5.,Teak);
+                        Rod(Table,Footpad,Footpad+V(0.,0.,12.),6.,Brass);
+                        Rod(Table,Footpad+V(0.,0.,6.),Origin+V(-U,W,50.),3.,Reed);
+                    }
+                    Box(Table,Origin+V(U,0.,20.),V(4.,99.,3.),Teak);
+                }
+                for(int J=-9;J<=9;++J)
+                    Box(Table,Origin+V(0.,J*10.,24.),V(42.,4.,1.75),Teak);
+                Box(Table,Origin+V(0.,0.,54.),V(52.,116.,5.),Teak);
+                Box(Table,Origin+V(0.,0.,58.),V(52.4,116.4,1.3),Brass);
+                Box(Table,Origin+V(0.,0.,67.),V(51.,114.,8.),Cloth);
+                Box(Table,Origin+V(0.,38.,76.),V(52.,32.,1.7),Lagoon);
+                for(double D:{-1.,1.})
+                {
+                    Box(Table,Origin+V(0.,38.+D*25.,77.9),V(52.,1.8,.5),Brass);
+                    Box(Table,Origin+V(D*52.,38.,62.),V(1.45,32.,16.),Lagoon);
+                }
+                const V Pillow=Origin+V(0.,-79.,84.);
+                Rod(Table,Pillow-V(42.,0.,0.),Pillow+V(42.,0.,0.),11.,Porcelain,12);
+                for(double D:{-1.,1.})
+                    Rod(Table,Pillow+V(D*33.,0.,0.),Pillow+V(D*36.,0.,0.),11.6,Glaze,12);
+                for(int J=-2;J<=2;++J)
+                    Ball(Table,Origin+V(0.,10.+J*19.,J<0?79.:81.),V(10.-J,7.,4.5),Slate,8);
+
+                // A hanging paper lamp with a bamboo cage and a tassel.
+                // Independent furniture can disappear below it.
+                const V Light(-256.,972.,0.);
+                Rod(Floor,Light+V(0.,0.,282.),Light+V(0.,0.,360.),2.,Teak);
+                Ball(Floor,Light+V(0,0,252.),V(36.,36.,38.),GlassLit,12);
+                for(int J=-2;J<=2;++J)
+                    K.Art(Floor).Hoop(K.At(Place(Light+V(0.,0.,252.+J*14.))),36.*FMath::Sqrt(1.-FMath::Square(J*14./38.)),1.7,Teak,16,4);
+                Rod(Floor,Light+V(0.,0.,209.),Light+V(0.,0.,218.),9.,Brass);
+                Rod(Floor,Light+V(0.,0.,186.),Light+V(0.,0.,209.),2.7,Petal);
+            }
+
             // Leather straps and brass catches wrap around the suitcase,
             // with a luggage label hanging from its little box handle.
             void Suitcase(int Id,V C,V Half,Ink Dye,bool Label,bool Solid=true)const
@@ -1075,7 +1370,7 @@ namespace SkyhotelArt
             const Ink Cloth[6]={Linen,Cream,Linen,Marble,Linen,Cream};
             const int Ci=(Level+Index*2+(Side>0?1:0))%6;
             const Ink A=Accent[Ci],C=Cloth[Ci];
-            const double bx=277.*M,lx=-277.*M;                      // main / secondary bay centres
+            const double bx=277.*M;
             const int Type=RoomType(Level,Side,Index);
             Furnishings{K,Floor,X,F,S,M,A,C}.Inlay(Type);
             switch(Type)
@@ -1121,22 +1416,13 @@ namespace SkyhotelArt
                 Furnishings{K,Floor,X,F,S,M,A,C}.Recital(P);
                 break;
             case 6:  // tropical spa
-                D(bx,1060.,35.,85.,110.,35.,Marble); B(bx,1060.,74.,72.,97.,2.,Water); B(bx,1060.,71.,85.,110.,2.,Brass);
-                R(bx-80.,1150.,71.,bx-80.,1150.,110.,3.,Brass); R(bx-80.,1150.,110.,bx-55.,1150.,110.,3.,Brass); B(bx,930.,8.,60.,15.,8.,Marble);
-                for(int i=0;i<7;++i) R(-395.*M,410.+i*125.,0.,-395.*M,410.+i*125.,300.,6.,Jade,6);
-                R(-395.*M,400.,90.,-395.*M,1170.,90.,4.,Teak); R(-395.*M,400.,220.,-395.*M,1170.,220.,4.,Teak);
-                B(lx,760.,32.,45.,85.,6.,Cream); B(lx,690.,62.,45.,8.,30.,Cream); R(lx-35.,820.,0.,lx-35.,820.,26.,4.,Brass); R(lx+35.,820.,0.,lx+35.,820.,26.,4.,Brass);
-                B(lx,800.,38.,30.,20.,3.,A);
-                R(-200.*M,480.,0.,-200.*M,480.,30.,18.,Soil,10);
-                R(-200.*M,480.,30.,-200.*M,480.,100.,4.,Leaf); R(-200.*M,480.,60.,-170.*M,450.,130.,4.,Leaf); R(-200.*M,480.,60.,-230.*M,510.,125.,4.,Leaf); R(-200.*M,480.,60.,-215.*M,445.,120.,4.,Leaf);
-                R(bx+120.,900.,0.,bx+120.,900.,24.,5.,GlassLit,6); R(bx-120.,900.,0.,bx-120.,900.,24.,5.,GlassLit,6); R(bx+120.,1180.,0.,bx+120.,1180.,24.,5.,GlassLit,6);
-                R(lx,1000.,360.,lx,1000.,300.,2.,Brass); B(lx,1000.,285.,16.,16.,15.,GlassLit);
+                Furnishings{K,Floor,X,F,S,M,A,C}.Bath(P);
                 break;
             default:  // art deco lounge and study
                 Furnishings{K,Floor,X,F,S,M,A,C}.Study(P);
                 break;
             }
-            if(Level%3==1) {R(bx+110.,480.,0.,bx+110.,480.,60.,10.,Teak,10); R(bx+110.,480.,60.,bx+110.,480.,95.,4.,Leaf);}  // floor vase, some rooms
+            if(Type==6 || (Level%3==1 && Type!=3 && Type!=4))Furnishings{K,Floor,X,F,S,M,A,C}.Palm();
         }
 
         // The lift carpet and jambs share the house paint, but each
@@ -1194,7 +1480,15 @@ namespace SkyhotelArt
                 B(166*E,281,192,12,8,36,JadeDark);
                 B(166*E,271,195,8,4,23,GlassLit);
                 B(166*E,268,195,1,2,24,Brass);
+                // Follow the jamb through to the room side.
+                B(270*E,311,37,159,3,37,Enamel);
+                B(270*E,312,74,159,4,2.5,Brass);
+                B(270*E,312,10,159,4,10,Teak);
+                B(119*E,310,130,10,7,130,Teak);
+                B(115*E,317,130,2,1.5,127,Brass);
             }
+            B(0,311,263,139,7,8,Teak);
+            B(0,311,351,430,6,8,Teak);
             B(0,284,337,430,8,18,Enamel);
             B(0,275,320,430,3,3,Saffron);
             B(0,282,263,139,7,8,Teak);
@@ -1315,6 +1609,11 @@ namespace SkyhotelArt
                             K.Box(Id,Light+V(0,0,H*End),V(5.,4.5,2.),Brass);
                     }
                 }
+                return;
+            }
+            if(Type==6)
+            {
+                BathPrint(K,Id,X,Side*996.,Base+205.,Facing,Level>=4);
                 return;
             }
             static constexpr double Hangs[]={800.,560.,480.,525.,540.,900.,605.,850.};

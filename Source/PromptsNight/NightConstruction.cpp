@@ -616,6 +616,7 @@ static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTra
             return Id;
         };
         const int Layout=(Level*5+I*2+(Side>0?1:0))%8;
+        if(Layout==6 || (Level%3==1 && Layout!=3 && Layout!=4))Add(305.,406.);
         switch(Layout)
         {
             case 0:Add(277.,978.);Add(-277.,1140.);Add(-277.,640.);break;
@@ -634,6 +635,7 @@ static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTra
                 ++Pianos;
                 break;
             }
+            case 6:Add(277.,1055.);Add(355.,628.);Add(-383.,830.);Add(-258.,780.);break;
             case 7:Add(277.,1000.);Add(314.,793.);Add(-278.,607.);Add(-277.,1100.);break;
         }
         if(!Valid)return false;

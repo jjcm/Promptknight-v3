@@ -18,6 +18,8 @@ Try the garden side of the ground floor for the music salon. You can see the sou
 
 Across the gallery, look for the brass desk bell, key cabinet and porter's trolley in reception. The next bedroom has bedside lamps, a writing desk and a wardrobe. The library shelves have real recesses with a solid backing. Look for a small armillary beside the books. Upstairs, an open typewriter faces the chaise. The coloured carpets and stone inlays stay behind after the furniture breaks.
 
+Turn into room 202 just up the stairs. Follow the lantern past the massage table towards the blue tiled bath. Each of the seven spas has a folding screen with a brass sun, a working spout and a floating lily. Above the baths the [mountain triptych](../Source/PromptsNight/NightSkyPrint.inl) shows sunrise on the lower floors and dusk higher up. Both scenes are drawn directly onto the wall.
+
 ### Garden courts
 
 Look out from the north balconies for a chess problem. White can end the game in a single move. The [board and fountain](../Source/PromptsNight/NightSunCourts.cpp) sit on opposite sides of the ground floor. There is a running lane along both windows. Follow the blue and green borders of the promenade for a complete circuit past the taxi stand and the winged sunrise sculpture. The ranks of chess pieces leave narrower paths. The stone rim around the fish makes a low step up to the fountain tier.
@@ -25,6 +27,7 @@ Look out from the north balconies for a chess problem. White can end the game in
 ### What breaks with what
 
 * The piano, lid, pedals, score and bench share a health pool. In a study you can take out the drinks cart, lamp or desk independently of the sofa. Destroying the floor removes the room's remaining furnishings.
+* Each tub, folding screen, towel rack and massage bench breaks separately. The paper lantern hangs from the ceiling, clear of the furniture. The planter blocks low shots and its leaves let bullets through.
 * Shoot a window pier and the matching trim, curtain rail, folds and tiebacks leave with that bay. The balcony, floor and adjoining rooms stay usable. A shared partition carries both faces of the panelling and the travel prints on either side.
 * Break the balcony and its railing goes too. A lost bedroom floor also drops its unsupported bay, the balcony and any chest resting there.
 * Shoot the cabana posts to remove that roof. Its benches and the seating inside break separately. Each potted palm and flower bowl has its own health. If the slab goes, all its fixtures come down too.
