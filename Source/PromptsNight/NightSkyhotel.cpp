@@ -76,6 +76,7 @@ namespace SkyhotelArt
 
 #include "NightSkyPrint.inl"
 #include "NightSkyLetters.inl"
+#include "NightSkyPostcards.inl"
 #include "NightSkyRelief.inl"
 #include "NightSkyRooms.inl"
 #include "NightSkyBar.inl"
@@ -1473,6 +1474,7 @@ namespace SkyhotelArt
         {
             const int Id=K.Panel(ENightPart::Masonry);
             for(int Support:Mounts)K.RestOn(Id,Support);
+            TravelPosters(K,Id,Side);
             const double S=Side;
             const Ink Enamel(0x122447,.4f,.2f), NeonCream(0xffefc0,.3f,.0f,.9f), NeonAmber(0xffb347,.3f,.0f,.8f);
             auto B=[&](double u,double y,double z,double hx,double hy,double hz,Ink c){K.Box(Id,V(u*S,y,z),V(hx,hy,hz),c);};

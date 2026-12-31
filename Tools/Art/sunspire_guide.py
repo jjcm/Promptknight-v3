@@ -64,8 +64,12 @@ def guide():
                      (x+55*mirror, side*945, base+120), 89, room)
         stop(f'Stairs{number}', 'West stairs', (-2100,0),
              (-1412,-190,base+159), (-2200,-180,base+246), 70)
-        stop(f'Landing{number}', 'East turn', (2100,0),
-             (2167,-170,base+337), (2520,-50,base+228), 86)
+        if 1 <= level <= 8:
+            stop(f'Landing{number}', 'East gallery', (2100,0),
+                 (2080,-61,base+346), (2520,0,base+337), 82)
+        else:
+            stop(f'Landing{number}', 'East turn', (2100,0),
+                 (2167,-170,base+337), (2520,-50,base+228), 86)
         if level == 0:
             stop('Herons', 'Herons', (1990,-1090), (1660,-485,123), (1955,-1048,113), 74)
             stop('Desk', 'Check-in', (1960,855), (1460,649,149), (1516,1153,147), 68)

@@ -1010,6 +1010,77 @@ static bool Sunset(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
     return true;
 }
 
+// Shots from the stairwell and the street must hit the same blade. It
+// is attached to piers on three storeys. Removing the upper attachments
+// mustn't drop it until the last mounting on its own side is destroyed.
+static bool HotelBlades(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& A=Land.Architecture;
+    auto Cast=[&](V Local,V End)
+    {
+        FHitResult Hit;
+        return World.LineTraceSingleByChannel(Hit,Hotel.TransformPosition(Local),
+            Hotel.TransformPosition(End),ECC_Visibility)?Land.Breakable(Hit):INDEX_NONE;
+    };
+    auto Sign=[&](int S){return Cast(V(2670*S,0,1730),V(2552*S,0,1730));};
+    auto Back=[&](int S,int Level)
+    {
+        const double Z=Level*380.+409.;
+        return Cast(V(2500*S,S*92.,Z),V(2605*S,S*92.,Z));
+    };
+    for(int S:{-1,1})
+    {
+        const int Blade=Sign(S),Far=Sign(-S);
+        const int Wall=Cast(V(2500*S,0,1730),V(2545*S,0,1730));
+        if(!A.IsLive(Blade) || !A.IsLive(Far) || Blade==Far || A.Panels[Blade].Supports.Num()!=3 ||
+           !A.IsLive(Wall) || Blade==Wall)return false;
+        auto InPlace=[&](bool Present)
+        {
+            const int Expected=Present?Blade:INDEX_NONE;
+            if(A.IsLive(Blade)!=Present || Sign(S)!=Expected || Sign(-S)!=Far)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire front %d, expected %d and %d, found %d and %d"),
+                    S,Expected,Far,Sign(S),Sign(-S));
+                return false;
+            }
+            for(int Level=1;Level<=8;++Level)
+                if(Back(S,Level)!=Expected || Back(-S,Level)!=Far)
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Sunspire print %d side %d, expected %d and %d, found %d and %d"),
+                        Level,S,Expected,Far,Back(S,Level),Back(-S,Level));
+                    return false;
+                }
+            return true;
+        };
+        auto Break=[&](int Id,V Spot)
+        {
+            return A.IsLive(Id) && Land.Strike(Id,A.Panels[Id].Strength,Hotel.TransformPosition(Spot),V::UpVector);
+        };
+        // Through the missing sign, the next shot hits the landing rail.
+        if(!InPlace(true) || !Break(Blade,V(S*2600,0,1730)) || !InPlace(false) ||
+           Cast(V(2670*S,0,1730),V(2520*S,0,1730))!=Wall)return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!InPlace(true))return false;
+        for(int Level:{8,5,2})
+        {
+            const double Z=Level*380.+224.;
+            const int Id=Cast(V(2470*S,169,Z),V(2545*S,169,Z));
+            if(!A.Panels[Blade].Supports.Contains(Id) || !Break(Id,V(S*2524.,169,Z)) ||
+               !InPlace(Level!=2))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire marquee on side %d failed when pier %d broke"),S,Level);
+                return false;
+            }
+        }
+        State.Damage.Clear();
+        Land.Restore();
+        if(!InPlace(true))return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire signs. Two fronts, 16 gallery backs and six pier cuts passed"));
+    return true;
+}
+
 // Test both climb directions and the side rails at each half-storey.
 // The stairs and landing support one another in order. The outer wall
 // and floor plates are on a separate chain up the tower.
@@ -1813,6 +1884,7 @@ bool NightChecks::Construction(UWorld* World)
             if(!Demolition::Rooms(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Reception(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Herons(*World,*Land,*State,FTransform(Heading,Ground)))return false;
+            if(!Demolition::HotelBlades(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::StairWells(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Sunset(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Courts(*World,*Land,*State,FTransform(Heading,Hotel->Origin)))return false;

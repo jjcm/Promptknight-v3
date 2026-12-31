@@ -14,6 +14,12 @@ From the taxi shelter follow the woven stars under the SUNSPIRE marquee. Turn at
 
 Follow the brass floor numbers on the way up. Each arrow sits on a square that matches the carpet on the next floor. Look for LOBBY at the bottom and ROOF at the top.
 
+### The postcard stairs
+
+Take the east stairs one floor up, then climb the next half flight. Look up from the brass arrows to find Tea Terraces in the morning light. A different [travel poster](../Source/PromptsNight/NightSkyPostcards.inl) hangs at each turn through floor nine. The paintings follow all eight regions, including the steam train on Snowcap Ridge and the hotel itself in Goldwind Downs. Cross to the west staircase to see each place at dusk.
+
+The gallery hangs on the inside of each vertical HOTEL sign. Try shooting a poster, then look back from the street. The whole sign goes with it. The numbered stair signs still work because they hang on the short walls.
+
 ### Cabana decks
 
 Take either stair to the landings 11.4 or 22.8 m above reception. Each level opens onto a sun lounge, a tea terrace, a palm court and a card room. Look for the scalloped awnings. The brass compass in each niche marks the turn back to the gallery. The stepped roofs can take a glider landing, with cover below and a clear lane along the stairs.
@@ -71,6 +77,7 @@ Look out from the north balconies for a chess problem. White can end the game in
 * The pergola beams and the striped parasol can support a landing. The benches survive a lost pergola. Break the parasol to leave the ice cart behind, or destroy the cart and take both out at once.
 * Each of the 21 chess pieces breaks separately. The gilded fish has its own health, including the stream from its mouth. Break the fountain tier to drop the statue and stop the jets. The basin and floating lilies stay until their own base breaks.
 * The two gateway piers have separate health. Take out either pier and the sign comes down with it. Shoot the nameboard directly to leave both lanterns standing. The two planted urns break separately.
+* Each HOTEL sign hangs from three piers. Take them out from the top down and the sign stays up until the lowest mounting breaks. Its twin across the hotel stays in place.
 * The eight forecourt lamps have independent health. A shot through a broken lamp can reach the pavement. Destroy the pavement to take out its fixtures, including the taxi shelter on the east side.
 * Damage and room paths use the same coordinates on all clients. Draw details never add gameplay objects on just one platform.
 
@@ -85,6 +92,8 @@ bash Tools/ue.sh exercise -NightSandbox -NightCache=spirecheck -nullrhi -NoSound
 ```
 
 The destruction test probes both sides of every balcony doorway. It verifies the supporting floor before a hit, after the balcony breaks and after the building resets. The furniture test clears two capsule lanes in each room. It fires across the piano at two heights, breaks every instrument group separately and retests the rooms after restoring the damage log. The rooftop test lands a player on each of 24 canvas panels, tests all five aisles and checks which parts survive a broken slab. A second test removes the slab above each hanging fixture in turn. It checks the matching lamps, range hoods, pan racks and cup shelves, then verifies their collision on reset.
+
+The sign test checks visibility from the street and all 16 picture frames, destroys the mounts on one tower at a time and checks that shots reach the wall after the sign falls.
 
 The stairs test follows three lines up each flight and across every turn. All 198 paths must clear the 80 cm wide capsule. It breaks and restores all 44 flights, 22 turns and 22 signed walls. On either side of each flight a low shot must hit the railing and a high shot must clear it. Removing the flight opens the lower shot too.
 
