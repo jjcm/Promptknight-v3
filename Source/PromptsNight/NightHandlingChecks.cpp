@@ -35,7 +35,11 @@ bool CheckHandling()
                 {
                     const bool Down=Step<Hz/12 || (Step>=Hz/8 && Step<Hz/2);
                     const float Before=NightHandling::AimFov(83.f,Stats.Lens,Zoom);
+                    const float Shade=NightHandling::ScopeShade(Zoom);
                     Zoom=NightHandling::AdvanceZoom(Zoom,Down,Dt);
+                    const float NextShade=NightHandling::ScopeShade(Zoom);
+                    if(Down?NextShade<Shade:NextShade>Shade)return false;
+                    if((Zoom==0.f && NextShade!=0.f) || (Zoom>=NightHandling::ScopeThreshold && NextShade!=1.f))return false;
                     const float Fov=NightHandling::AimFov(83.f,Stats.Lens,Zoom);
                     if(Down?Fov>Before+.0001f:Fov<Before-.0001f)return false;
                     if(Kind==Sniper && Zoom>NightHandling::ScopeThreshold &&

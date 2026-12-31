@@ -69,6 +69,7 @@ bash Tools/ue.sh exercise -nullrhi -NightSandbox -NightExercise=sights -NightChe
 
 * Aim with the centre dot. The inner tips of the four marks follow the spread through the current lens. A small gap keeps the dot clear on precise shots. Very wide cones stop at the edge of the reticle. The outer tips kick on firing.
 * Aiming brings the camera forward while keeping it close to the same shoulder height and offset. The lens zooms over 140 ms. Releasing aim partway reverses the transition. Landing does not dip the view while aiming. Walls can still push the camera in, and the barrel must still clear cover.
+* With a sniper, the scope edge fades in as the view narrows. Near cover the camera keeps the shoulder it chose before zooming. The scope stays visible while pulling over a rail. The crosshair returns when your hands are free. A clear view above the rail does not guarantee a clear shot from the muzzle.
 * On foot, a sniper sight moves gently with your breathing. Stand still or crouch in place and hold either **Shift** key for a quarter second. When the scope reads **Steady**, breathing stops moving your aim. You can still track with the mouse. Moving or releasing Shift brings the sway back. The shot keeps its normal spread and kick.
 * On a semi-auto, watch the marks refill between shots. In a sniper scope, look for the short sweep below the dot. Press up to 75 ms before the cycle ends and hold to fire once when ready. Release to cancel. A reload or a weapon change clears the early press.
 * The opening kick goes straight up. Riptide keeps kicking straight up when its Epic trigger speeds up. On automatic pistols, SMGs and rifles, learn the sideways movement of a longer burst, or release and let the sight settle. Pull back to catch a kick at any point. An upgraded optic keeps the same fine mouse movement on screen at full aim. **Camera kick** adds a little roll around the aiming dot. Turning it off keeps the weapon's recoil.
@@ -205,6 +206,27 @@ grep 'Aim transition passed' "Saved/$tag.log"
 ```
 
 Add `-NightAimBalcony` and use a new tag to run the same sequence beside the Grand Sunspire railing and the HOTEL sign. On the balcony a low rail can touch the camera cushion during zoom. The camera keeps the current line of sight when stationary, then eases back towards the normal shoulder as the player moves. It checks the route from the head to the shoulder, the full camera arm and the diagonal back to the head. It also checks the character's own mesh. In the [60 Hz Nightglass replay](../Proof/Validation/Island/088/Shoulder.mp4) with Sumi, the largest jump on entry fell from 16.03 to 0.11 pixels. The balcony test limits the largest step across the full zoom cycle to 3 pixels at 60 Hz, 6 at 30 and 1.5 at 120 for every sniper lens.
+
+For a rendered check of Sumi with Common Monolith, run the following from the project root with a fresh tag. The crossing survey normally hides the HUD and selects model zero (Nightglass for snipers). Here `-ShowHud` exercises the live field HUD and `-NightRailModel=1` selects Monolith. The first route stops about 1.6 m from the rail and repeats aim twice. The second crosses a high obstacle with aim held.
+
+```sh
+tag=scope$(date +%s)
+mkdir -p Saved/Views
+printf '%s\n' 'near,-96721.416958,123093.543447,1.574418,1270,sumi' \
+    'over,-79304.9739,110373.8786,66.814426,1270,sumi' >"Saved/Views/$tag.csv"
+for route in near over; do
+    hold=
+    if [ "$route" = near ]; then hold=-NightRailHold; fi
+    name=$tag$route
+    bash Tools/ue.sh exercise -NightSandbox -NightExercise=survey -NightSkin=sumi \
+        -NightSeed=1324 -NightFly -NoLoadingScreen -NightOut="$name" -NightCache="$name" \
+        -NightTravelPlan="$tag" -NightTravel="$route" -NightVault -NightAimOver \
+        -NightVaultGun=4 -NightRailModel=1 -NightFrameAudit -NightHz=60 -ShowHud \
+        -NightLimit=26000 -NoVSync $hold >"Saved/$name.log" 2>&1 || break
+done
+```
+
+Inspect `Saved/Shots/<name>/f*.png` alongside `travel.csv`. With the stick still, the rail should remain below the dot through both zooms. When `pull` is nonnegative during the climb, the scope ring should stay in place and the targeting marks should disappear. Review the images for the ring. The CSV's `hidden` flag only records shooter visibility.
 
 For the network check, use a fresh tag and an available loopback port. This starts a local host and guest with 160 ms of added delay each way, 15 ms of variation and 2% loss.
 

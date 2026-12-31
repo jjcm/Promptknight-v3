@@ -8,6 +8,11 @@ namespace NightHandling
     constexpr float PressWindow=.075f;
     constexpr float ScopeThreshold=.85f;
 
+    inline float ScopeShade(float Progress)
+    {
+        return FMath::SmoothStep(.10f,.70f,Progress);
+    }
+
     inline float AdvanceZoom(float Progress,bool Aiming,float Dt)
     {
         // Reversing aim retraces the same 140 ms path from the current frame.
@@ -19,7 +24,7 @@ namespace NightHandling
         if(Progress<=0.f)return Wide;
         if(Progress>=1.f)return Lens;
         // Ease optical magnification, not degrees. A second camera filter
-        // would leave a wide view behind an already visible scope mask.
+        // would leave a wide view behind the scope crosshair.
         const double T=Progress;
         const double Ease=T*T*T*(10.+T*(6.*T-15.));
         const double Scale=FMath::Lerp(1./FMath::Tan(Wide*PI/360.),1./FMath::Tan(Lens*PI/360.),Ease);

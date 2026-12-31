@@ -130,9 +130,16 @@ inline FVector Position(const ANightFighter& Hero,FRotator R,const FNightView& P
                 FMath::SmoothStep(0.,18.,-FRotator::NormalizeAxis(R.Pitch))*(1.-FMath::SmoothStep(0.,.34,Ads)):0.;
             const double Space=State->Island->CameraSpace(Top+FVector(0.,0.,29.),Right,Plan.Offset,Plan.Arm,Brush,Ledge,
                 FMath::Max3(Skid,Downslope,Limit.Adaptive?double(Hero.SlideView):0.));
+            // Unfolding a tucked shoulder as the scope closes can move the
+            // sight from above a rail to the opposite side of the wearer.
+            // Retain the cover correction through zoom in both directions.
+            // Blend back to the moving boom while reaching for or
+            // crossing the lip. Its landing path anticipates the drop.
+            const double Traverse=Hero.Gun==NightRules::Sniper && !Hero.UsingTool()?
+                FMath::Max(double(Hero.ReachView),Duck):1.;
             Tuck=(1.-FMath::SmoothStep(.46*Limit.Start,Limit.Start,Space))*
                 (1.-FMath::SmoothStep(27.,65.,FMath::Abs(FRotator::NormalizeAxis(R.Pitch))))*
-                (1.-FMath::SmoothStep(0.,.95,Ads));
+                (1.-Traverse*FMath::SmoothStep(0.,.95,Ads));
         }
     }
     // Keep the same shoulder as we cross the rail. The distance
