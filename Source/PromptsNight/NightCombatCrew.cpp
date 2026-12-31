@@ -139,16 +139,28 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
             Pilot.InputKey(Input);
         };
         static int Edge=0,Wrong=0,Dips=0;
-        static bool Aim=false;
+        static bool Aim=false,AimForZoom=false;
         static float Previous=0;
         if(Winner.IsAiming!=Aim)++Wrong;
-        if(Aim && Previous>.85f && Winner.LocalZoom<=.85f)++Dips;
+        // The exercise injects button edges AFTER FieldControls. The
+        // fighter integrates this frame's zoom after this sample, so a
+        // release and immediate re-press can still show the last release.
+        // Count a dropped scope only across two held samples. Still
+        // validate every single predicted aim flag, including all edges.
+        if(AimForZoom && Aim && Previous>.85f && Winner.LocalZoom<=.85f)
+        {
+            ++Dips;
+            UE_LOG(LogTemp,Warning,TEXT("Aim crew dip at %.3f edge %d, zoom %.3f -> %.3f, input %d, aim %d armed %d swap %.3f heal %.3f"),
+                Elapsed,Edge,Previous,Winner.LocalZoom,int(Aim),int(Winner.IsAiming),int(Winner.Armed()),Winner.SwapAt,Winner.HealAt);
+        }
         Previous=Winner.LocalZoom;
+        AimForZoom=Aim;
         static constexpr float Edges[]={.6f,.75f,.9f,1.05f,1.2f,1.35f,1.5f};
         if(Edge<UE_ARRAY_COUNT(Edges) && Elapsed>=Edges[Edge])
         {
             ++Edge;
             Aim=!Aim;
+            UE_LOG(LogTemp,Display,TEXT("Aim edge at %.3f button %d zoom %.3f"),Elapsed,int(Aim),Winner.LocalZoom);
             Key(EKeys::RightMouseButton,Aim);
         }
         static int Action=0;

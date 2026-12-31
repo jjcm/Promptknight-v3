@@ -1615,6 +1615,11 @@ void ANightFighter::Tick(float Dt)
     }
     if(HasAuthority() && RescueTicket && (!IsValid(Raising) || !Raising->Downed))StopRevive();
     if(Zipline())SlideCable(Dt);
+    if(PendingImpact.IsSet() && (FinalHold<=0.f || DownTime()>=FinalHold))
+    {
+        ShowWound(*PendingImpact);
+        PendingImpact.Reset();
+    }
     if(Glowing)UpdateWard();
     if(GetLocalRole()==ROLE_AutonomousProxy || Catch.Phase>=0.f)StabilizeCatch(Dt);
 #if !UE_BUILD_SHIPPING

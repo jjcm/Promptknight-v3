@@ -3,6 +3,7 @@
 #include "NightFighter.h"
 #include "NightIsland.h"
 #include "NightChest.h"
+#include "NightSupply.h"
 #include "NightBuggy.h"
 #include "NightEvents.h"
 #include "NightPilot.h"
@@ -235,6 +236,7 @@ struct FVolley
                     Counted=true;
                 }
                 const auto& Mark=Pair.Value;
+                const int PreviousLoot=Mode.Items.Num();
                 Target->Hurt(Mark.Total,Owner,Kind,Mark.Point,Mark.Normal,Mark.Critical,Model);
                 if(Mode.Match->Phase!=ENightPhase::Battle)
                 {
@@ -249,6 +251,10 @@ struct FVolley
                         Shot.Flight=Mark.TravelTime;
                         Shot.Seed=Seed;
                         Target->FinalHold=Shot.SlowSeconds();
+                        // These drops belong to the last elimination. Reveal
+                        // them on impact, including on late spectator frames.
+                        for(int I=PreviousLoot;I<Mode.Items.Num();++I)
+                            if(IsValid(Mode.Items[I]))Mode.Items[I]->DelayTossUntil(Mode.Match->Started+Target->FinalHold);
                         Target->ForceNetUpdate();
                         Mode.Match->ForceNetUpdate();
                     }

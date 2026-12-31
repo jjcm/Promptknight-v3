@@ -9,6 +9,8 @@
 #include "NightMode.h"
 #include "NightRules.h"
 #include "NightSound.h"
+#include "NightSupply.h"
+#include "ProceduralMeshComponent.h"
 #include "NightIsland.h"
 #include "NightTraversal.h"
 #include "Engine/World.h"
@@ -130,11 +132,15 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("NightLastShot")))
     {
+        static int FirstDrop=INDEX_NONE;
         if(TestStep==2)
         {
             if(!Hero || !Hero->Armed() || State->Elapsed()<2.25f)return;
+            FirstDrop=Mode->Items.Num();
             if(!NightFinaleTest(*Mode,*Hero))return Fail(TEXT("winning projectile"));
             Position=1;
+            FieldSize=State->Field;
+            Eliminations=Hero->Takedowns;
             Menu(ENightScreen::Result);
             ++TestStep;
             return;
@@ -146,6 +152,19 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
         auto* Lost=Mode->Fighters[1].Get();
         if((Since<Slow-.1f && Lost->IsHidden()) || (Since>Slow+.23f && !Lost->IsHidden()))
             return Fail(TEXT("replay target timing"));
+        if(FApp::CanEverRender() && ((Since<Slow-.05f && !Lost->PendingImpact.IsSet()) ||
+            (Since>Slow+.23f && Lost->PendingImpact.IsSet())))return Fail(TEXT("impact timing"));
+        if(!Mode->Items.IsValidIndex(FirstDrop))return Fail(TEXT("final rival left no loot"));
+        for(int I=FirstDrop;I<Mode->Items.Num();++I)
+        {
+            const ANightSupply* Drop=Mode->Items[I];
+            if(!IsValid(Drop))return Fail(TEXT("missing final drop"));
+            if(Since<Slow-.05f && (!Drop->InFlight() || (Drop->Item && Drop->Item->IsVisible()) ||
+                (Drop->Beacon && Drop->Beacon->IsVisible())))return Fail(TEXT("loot visible before impact"));
+            if(Since>Slow+1.5f && (Drop->InFlight() || (FApp::CanEverRender() &&
+                (!Drop->Item || !Drop->Item->IsVisible() || !Drop->Beacon || !Drop->Beacon->IsVisible()))))
+                return Fail(TEXT("loot missing after impact"));
+        }
         if(TestStep==3 && Since>Slow*.25f){Capture(TEXT("Flight"));++TestStep;}
         if(TestStep==4 && Since>Slow*.81f){Capture(TEXT("Approach"));++TestStep;}
         if(TestStep==5 && Since>Slow+.075f){Capture(TEXT("Contact"));++TestStep;}
@@ -154,7 +173,7 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
         if(TestStep==8 && Since>Slow+2.8f)
         {
             if(ShowingBurst() || Hero->CelebrationTime()<=0.f)return Fail(TEXT("podium handoff"));
-            UE_LOG(LogTemp,Display,TEXT("Night final shot passed. Flight %.5f s slow %.3f s"),State->FinalShot.Flight,Slow);
+            UE_LOG(LogTemp,Display,TEXT("Night final shot passed. Flight %.5f s slow %.3f s, %d timed drops"),State->FinalShot.Flight,Slow,Mode->Items.Num()-FirstDrop);
             TestStep=-1;
             FPlatformMisc::RequestExit(false);
         }

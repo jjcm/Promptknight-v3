@@ -42,7 +42,7 @@ using namespace Reef;
 struct FBeat
 {
     V Point,Axis,Right,Up;
-    double Slide,After,Span,Ratio;
+    double Slide,After,Span,Ratio,Close;
     FBeat(const FNightFinalShot& Shot,float Age)
     {
         After=Age-Shot.SlowSeconds();
@@ -51,7 +51,9 @@ struct FBeat
         // round in the middle, then a snap into the impact.
         const double A=Slide-.5;
         const double Arc=.5+.58*A+1.68*A*A*A;
-        Span=FMath::Min(1.,930./FMath::Max(1.,V::Distance(Shot.Origin,Shot.Hit)));
+        const double Distance=V::Distance(Shot.Origin,Shot.Hit);
+        Close=1.-FMath::SmoothStep(125.,330.,Distance);
+        Span=FMath::Min(1.,930./FMath::Max(1.,Distance));
         Ratio=1.-Span*(1.-Arc);
         Point=Shot.At(Ratio);
         Axis=(Shot.At(Ratio+.0001)-Shot.At(Ratio-.0001)).GetSafeNormal(1.e-12,V::ForwardVector);
@@ -66,14 +68,34 @@ void Camera(UWorld* World,const FNightFinalShot& Shot,float Age,FMinimalViewInfo
     const double Chase=FMath::SmoothStep(.08,.99,B.Slide);
     const double Splash=FMath::SmoothStep(.0,.56,B.After);
     const double Kick=B.After>0.?FMath::Sin(B.After*19.)*FMath::Exp(-B.After*8.):0.;
-    const double Lateral=(Shot.Seed&1)?1.:-1.;
-    const V Focus=B.Point+B.Axis*(24.-14.*Chase+9.*Splash);
-    const V Offset=B.Right*Lateral*(112.-59.*Chase+47.*Splash)+
-                   B.Up*(17.+22.*Chase+15.*Splash)-B.Axis*(39.+124.*Chase+63.*Splash+13.*Kick);
-    // Shorten the boom along the shot when there's a wall behind it.
+    // A chase cam behind a short shot can end up looking through the
+    // winner's back. Track these rounds in profile from the open side,
+    // easing back to the full chase as the flight gets longer.
+    const double Close=B.Close;
+    const V Focus=B.Point+B.Axis*FMath::Lerp(24.-14.*Chase+9.*Splash,11.-7.*Chase,Close);
+    const double Reach=FMath::Lerp(112.-59.*Chase+47.*Splash,138.+31.*Chase+57.*Splash,Close);
+    const double Trail=FMath::Lerp(39.+124.*Chase+63.*Splash,4.+19.*Chase+18.*Splash,Close);
     FHitResult Result;
     FCollisionQueryParams Q(SCENE_QUERY_STAT(NightFinalCamera),false);
     Q.AddIgnoredActor(World->GetFirstPlayerController());
+    double Lateral=(Shot.Seed&1)?1.:-1.;
+    if(Close>0.)
+    {
+        // Make the side choice against the same midpoint for the
+        // whole take, so a corner cannot reverse the camera mid-flight.
+        const V Mid=Shot.At(.5);
+        const V Across=(V::UpVector^(V(Shot.Hit)-V(Shot.Origin))).GetSafeNormal(1.e-8,V::RightVector);
+        auto Room=[&](double Side)
+        {
+            FHitResult Wall;
+            const V Edge=Mid+Across*Side*176.+V::UpVector*32.;
+            return World->SweepSingleByChannel(Wall,Mid,Edge,FQuat::Identity,ECC_Camera,
+                FCollisionShape::MakeSphere(10.f),Q)?Wall.Distance:180.f;
+        };
+        if(Room(Lateral)+25.<Room(-Lateral))Lateral=-Lateral;
+    }
+    const V Offset=B.Right*Lateral*Reach+B.Up*(17.+22.*Chase+15.*Splash)-B.Axis*(Trail+13.*Kick);
+    // Shorten the boom along the shot when there's a wall behind it.
     const V Mount=B.Point-B.Axis*FMath::Min(20.,V::Distance(Shot.Origin,B.Point));
     const V Desired=B.Point+Offset;
     View.Location=Desired;
@@ -153,6 +175,9 @@ void Draw(const FNightFinalShot& Shot,float Age,UProceduralMeshComponent* Metal,
         const double R=1.-FMath::Pow(1.-T,3.);
         const float Fade=float(FMath::Square(1.-T));
         const V Ctr=P-B.Axis*5.;
+        // Tip the blast toward a profile shot so both shock fronts
+        // remain readable instead of collapsing to a vertical line.
+        const FQuat Front=FRotationMatrix::MakeFromZX(B.Axis+B.Right*(1.36*B.Close),B.Right).ToQuat();
         FRandomStream Dice(Shot.Seed);
         if(T<.35)
             Halo.Globe(Ctr,V(14.+26.*R),FPaint(Dye(0xffdda1,float(.55*(1.-T/.35)))),24);
@@ -161,7 +186,7 @@ void Draw(const FNightFinalShot& Shot,float Age,UProceduralMeshComponent* Metal,
             {
                 const double A=I*2*PI/9.+K*.34+(K?1.:-1.)*T*.71;
                 Halo.Hoop(Ctr-B.Axis*K*9.,14.+R*(K?143.:105.),.38+Fade*(K?1.6:3.2),
-                          FPaint(Dye(K?0x6effff:0xffcc46,Fade)),15,5,Orient,A,A+(K?.39:.60));
+                          FPaint(Dye(K?0x6effff:0xffcc46,Fade)),15,5,Front,A,A+(K?.39:.60));
             }
         for(int I=0;I<30;++I)
         {

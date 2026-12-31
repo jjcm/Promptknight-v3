@@ -33,6 +33,7 @@ public:
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     void DropTo(FVector Destination);
     void TossFrom(FVector From,float Lift);
+    void DelayTossUntil(float Time);
     FVector VisualBase() const {return Load->GetComponentLocation();}
     bool InFlight() const {return Falling;}
 #if !UE_BUILD_SHIPPING

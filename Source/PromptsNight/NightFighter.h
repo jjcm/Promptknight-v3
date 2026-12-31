@@ -238,6 +238,8 @@ public:
     UPROPERTY(Replicated) float HitAt=-20;
     UPROPERTY(ReplicatedUsing=OnRep_Wound) FNightWound Wound;
     UFUNCTION() void OnRep_Wound(const FNightWound& Previous);
+    void ShowWound(const FNightWound& Previous);
+    TOptional<FNightWound> PendingImpact;
     float WardFlash=-20,ShatterFlash=-20,HealthFlash=-20;
     int WardEcho=0,HealthEcho=0;
     UPROPERTY(Replicated) float EndAt=-20;

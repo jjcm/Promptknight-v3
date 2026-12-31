@@ -568,6 +568,13 @@ void ANightSupply::TossFrom(FVector From,float Lift)
     BeginFall();
     ForceNetUpdate();
 }
+void ANightSupply::DelayTossUntil(float Time)
+{
+    if(!HasAuthority() || !Descent.Toss || Time<=Descent.Start)return;
+    Descent.Start=Time;
+    BeginFall();
+    ForceNetUpdate();
+}
 void ANightSupply::BeginFall()
 {
     UpdateFall(NightRules::Now(GetWorld()));
@@ -584,6 +591,7 @@ void ANightSupply::UpdateFall(float Clock)
     if(Item)
     {
         const double Size=Kind==NightRules::Pistol?1.4:1.;
+        Item->SetVisibility(!Descent.Toss || Clock>=Descent.Start);
         const double Rise=Descent.Toss?FMath::SmoothStep(.045,.56,T):1.;
         Item->SetRelativeScale3D(V(Size*FMath::Max(.005,Rise)));
     }
