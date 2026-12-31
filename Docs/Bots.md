@@ -20,6 +20,7 @@ The percentages are the draw probabilities. A field of 99 bots usually differs f
 
 - A bot chooses between two plausible directions with a bias toward the nearer real player. It keeps the chosen destination until it arrives, gets blocked, or the storm changes the route.
 - Vision checks range, view direction, posture and line of sight. Before shooting there is another visibility check. Aim delay, drifting error, projectile lead, bursts, reloads and occasional panic vary by encounter.
+- On foot, bots add 38–175 ms to the firing interval after a Gavel or Horizon shot. Other guns that fire once per trigger press add 76–350 ms. The same deadline also applies if the bot switches weapons or tries to swing. Passengers use a separate timing rule.
 - Hearing produces an uncertain location. Obstructions reduce the audible distance and increase angular error. A passing bullet gives a bearing. Squad callouts carry a recent sighting with a flank offset. None gives an invisible opponent a firing lock.
 - About once a second the bot checks its local weather. Darkness and mist shorten long-distance sight. Rain and thunder mask distant shots. Crossing into the storm lowers both ranges further.
 - An encounter at 40 HP or below gets one 50% retreat roll. Repeated damage cannot reroll it. A retreating fighter checks for physical cover and can spend its own Nectar. The next roll requires healing above the threshold.
@@ -54,7 +55,7 @@ Use one additional flag per sights check. Keep `-NightRivals` for all of them.
 
 | Additional flag | Exercise |
 | --- | --- |
-| None | Retreat probability, direction bias, physical cover and healing. |
+| None | Semi-auto follow-up timing and random draws, retreat probability, direction bias, physical cover and healing. |
 | `-NightBotCrew` | Role distribution, party sizes, escort dissolution, hearing, vision, friendly fire, revives and squad wipe credit. |
 | `-NightBotDrive` | Walk to a vehicle, driver and passenger boarding, passenger fire, boost, braking and both exits. |
 | `-NightBotRam` | Steer off the centreline toward a visible target and deal collision damage. |
