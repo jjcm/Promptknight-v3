@@ -980,6 +980,66 @@ bool NightChecks::Construction(UWorld* World)
                 Land->Restore();
                 Inspect(Pass,-1);
             }
+            // Land on each cabana and shoot its corner support. Test the
+            // canopy lip, stepped centre, running lane and base separately.
+            TSet<int> Shades;
+            for(int S:{-1,1})for(int D:{-1,1})for(int Level:{3,6})
+            {
+                const double Z=Level*380.,Open=Level==3?2130.:1710.,End=Level==3?2690.:2130.;
+                auto Place=[&](double U,double W,double H)
+                {
+                    return Ground+Heading.RotateVector(V(S*U,D*W,Z+H));
+                };
+                auto PanelAt=[&](double U,double W,double Hi,double Lo,double Top)->int
+                {
+                    FHitResult Hit;
+                    if(!World->LineTraceSingleByChannel(Hit,Place(U,W,Hi),Place(U,W,Lo),ECC_Visibility))return INDEX_NONE;
+                    return FMath::Abs(Hit.ImpactPoint.Z-Ground.Z-Z-Top)<1.?Land->Breakable(Hit):INDEX_NONE;
+                };
+                const int Floor=PanelAt(Open+210.,554.,72.,-15.,0.);
+                const int Roof=PanelAt(Open+210.,970.,350.,204.,296.);
+                auto Clear=[&](double U,double W,double Hi,double Lo)
+                {
+                    return !World->LineTraceTestByChannel(Place(U,W,Hi),Place(U,W,Lo),ECC_Visibility);
+                };
+                auto Corner=[&]()->int
+                {
+                    FHitResult Hit;
+                    if(!World->LineTraceSingleByChannel(Hit,Place(Open+95.,680.,125.),
+                         Place(Open+95.,783.,125.),ECC_Visibility))return INDEX_NONE;
+                    return Land->Breakable(Hit);
+                };
+                auto Whole=[&]()
+                {
+                    return PanelAt(Open+70.,970.,350.,204.,268.)==Roof &&
+                        PanelAt(Open+210.,970.,350.,204.,296.)==Roof &&
+                        Corner()==Roof &&
+                        PanelAt(Open+210.,554.,72.,-15.,0.)==Floor;
+                };
+                FHitResult Lane;
+                const bool Blocked=World->SweepSingleByChannel(Lane,Place(1360.,554.,96.),Place(End-152.,554.,96.),
+                    FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(40.,88.));
+                if(!A.IsLive(Floor) || !A.IsLive(Roof) || A.Panels[Floor].Type!=ENightPart::Floor ||
+                   A.Panels[Roof].Type!=ENightPart::Masonry || !Whole() || Blocked)
+                {
+                    const V Spot=Heading.Inverse().RotateVector(Lane.ImpactPoint-Ground);
+                    UE_LOG(LogTemp,Display,TEXT("Sunspire terrace issue level %d corner %d %d, slab %d shade %d lip %d post %d lane %d at %s"),Level,S,D,
+                        Floor,Roof,PanelAt(Open+70.,970.,350.,204.,268.),Corner(),Blocked?Land->Breakable(Lane):INDEX_NONE,*Spot.ToString());
+                    return false;
+                }
+                Shades.Add(Roof);
+                for(int Target:{Roof,Floor})
+                {
+                    if(!Land->Strike(Target,A.Panels[Target].Strength,Place(Open+95.,740.,Target==Roof?125.:0.),V::UpVector) ||
+                        A.IsLive(Roof) || A.IsLive(Floor)!=(Target!=Floor) || !Clear(Open+70.,970.,350.,204.) ||
+                        !Clear(Open+210.,970.,350.,204.) || Corner()!=INDEX_NONE)return false;
+                    State->Damage.Clear();
+                    Land->Restore();
+                    if(!Whole())return false;
+                }
+            }
+            if(Shades.Num()!=8)return false;
+            UE_LOG(LogTemp,Display,TEXT("Sunspire terraces. Eight running lanes, landings and 16 support and reset cases passed"));
             // Both entrance aprons have real collision. A single lamp
             // breaks independently. Cutting its pavement also removes
             // the things anchored to the slab, including the taxi roof.

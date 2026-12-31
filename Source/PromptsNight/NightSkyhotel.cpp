@@ -30,6 +30,17 @@ namespace SkyhotelArt
             if(Radius<=8. && V::DistSquared(Start,End)<=FMath::Square(312.) && Paint.Color.A<=0.f)Fine(Id,First);
         }
 
+        // Use for sub-pixel garnish made directly from the mesh API.
+        // Only raw mesh calls belong inside so the ranges stay disjoint.
+        template<class Draw>
+        void Small(int Id,Draw Emit)
+        {
+            auto& M=Art(Id);
+            const int Start=M.P.Num();
+            Emit(M);
+            Fine(Id,Start);
+        }
+
     private:
         void Fine(int Id,int Start)
         {
@@ -597,6 +608,8 @@ namespace SkyhotelArt
                     }
                 }
                 if(!Level && Dir>0)Portico(Side,Floor);
+                else if(Level==3 || Level==6)
+                    Setback(Side,Dir,Level,H,Level==3?2130.:1710.,End,Floor);
                 else if(End-Start>610.)
                 {
                     const int Bed=K.Panel(ENightPart::Prop);
@@ -617,6 +630,454 @@ namespace SkyhotelArt
                         }
                     }
                 }
+            }
+        }
+
+        // Fold the leaf along a bright vein. The edge and spine follow
+        // separate arcs so a frond catches light even seen from below.
+        void Fronds(int Id,V Centre,double Radius,double Rise,double Curl,int Count,double Seed)
+        {
+            auto& M=K.Art(Id);
+            const V C=K.At(Centre);
+            const Ink Fern(0x136342,.78f),Spring(0x94c63e,.62f),Lagoon(0x198260,.7f);
+            for(int J=0;J<Count;++J)
+            {
+                const double A=Seed+J*2.39996;
+                const double Age=(J+.5)/Count;
+                const V Out=K.Heading.RotateVector(V(cos(A),sin(A),0.));
+                const V Side(-Out.Y,Out.X,0.);
+                const double Extent=Radius*(.46+.56*Age+.06*cos(7.*A));
+                const double Tip=Rise*(1.-Age)-Curl*Age,Arch=.36*Radius;
+                const V Bend=Side*(.11*Radius*sin(A*2.));
+                const int N=Radius>60.?7:4;
+                for(int Lobe:{-1,1})for(int Face:{-1,1})
+                {
+                    for(int I=0;I<=N;++I)
+                    {
+                        const double T=I/double(N),Phase=UE_DOUBLE_PI*T;
+                        const double Width=(.045+sin(.13+Phase*.958))*(Radius*.172);
+                        const V Mid=C+Out*(T*Extent)+Bend*(T*T)+V(0,0,T*Tip+Arch*sin(Phase));
+                        const V Along=Out*Extent+Bend*(2.*T)+V(0,0,Tip+Arch*UE_DOUBLE_PI*cos(Phase));
+                        const V Cross=Side*Lobe+(.23+.15*T)*(Out*(1.-T)-V(0,0,T));
+                        const V Normal=(Along^Cross).GetSafeNormal()*(Lobe*Face);
+                        Ink Rim=J%3?Leaf:Lagoon,Spine=Rim;
+                        Rim.Color=FMath::Lerp(Fern.Color,Rim.Color,float(.2+.8*T));
+                        Spine.Color=FMath::Lerp(Rim.Color,Spring.Color,float(.18+.57*T-.1*Age));
+                        if(Face<0){Rim.Color*=.77f;Spine.Color*=.68f;}
+                        const int First=M.P.Num();
+                        M.Vertex(Mid,Normal,Spine);
+                        M.Vertex(Mid+Cross*Width,Normal,Rim);
+                        if(!I)continue;
+                        if(Lobe*Face>0)
+                        {
+                            M.Tri(First-2,First+1,First);
+                            M.Tri(First-2,First-1,First+1);
+                        }
+                        else
+                        {
+                            M.Tri(First-2,First,First+1);
+                            M.Tri(First-2,First+1,First-1);
+                        }
+                    }
+                }
+            }
+        }
+
+        void Jardiniere(int Id,V Centre,double Radius,double Pot,Ink Glaze,Ink Flower,bool Tall)
+        {
+            K.Block(Id,Centre+V(0,0,Pot*.5),V(Radius*.85,Radius*.85,Pot*.5));
+            const V Root=K.At(Centre);
+            auto& M=K.Art(Id);
+            M.Drum(Root+V(0,0,4.),Radius*.75,8.,JadeDark,12);
+            M.Lathe(Root,6.,Pot,Radius*.62,Radius,Glaze,12);
+            M.Drum(Root+V(0,0,Pot-3.),Radius+2.,6.,Brass,12);
+            M.Drum(Root+V(0,0,Pot+1.),Radius,5.,Glaze,12);
+            M.Drum(Root+V(0,0,Pot+4.),Radius-6.,2.,Soil,12);
+            const V Plant=Centre+V(0,0,Pot+3.);
+            const double Seed=Centre.X*.031+Centre.Y*.019;
+            if(Tall)
+            {
+                const V Tip=Plant+V(9.*sin(Seed),-6.,121.);
+                M.Rod(K.At(Plant),K.At(Tip),6.,Teak,8);
+                M.Lathe(K.At(Tip),-14.,2.,9.,16.,Leaf,9);
+                Fronds(Id,Tip,83.,59.,42.,12,Seed);
+                Fronds(Id,Plant,33.,29.,5.,7,-Seed);
+            }
+            else
+            {
+                Fronds(Id,Plant,Radius+14.,54.,9.,11,Seed);
+                K.Small(Id,[&](auto& Mesh)
+                {
+                    for(int I=0;I<5;++I)
+                    {
+                        const double A=Seed+I*2.39996;
+                        const V Tip=K.At(Plant+V(21.*cos(A),21.*sin(A),46.+12.*sin(3.*A)));
+                        Mesh.Rod(K.At(Plant),Tip,1.5,Leaf,4);
+                        Mesh.Lathe(Tip,-3.,6.,3.,10.,Flower,7);
+                        Mesh.Drum(Tip+V(0,0,6.),9.8,2.,Flower,7);
+                        Mesh.Globe(Tip+V(0,0,8.),V(5.,5.,4.),Saffron,6);
+                    }
+                });
+            }
+        }
+
+        // Levels 3 and 6: the two great setbacks become open-air lounges.
+        // A striped deco canopy on slim posts covers the outer corner, a
+        // deep runner marks the clear route past the stair, and each corner
+        // gets its own seating group. Open is the slab lip overhead, End the
+        // terrace edge. u runs outward, v toward the back rail.
+        void Setback(int Side,int Dir,int Level,double H,double Open,double End,int Floor)
+        {
+            const double S=Side,D=Dir;
+            const int Motif=((Side>0?0:1)+(Dir>0?0:2)+(Level==6?1:0))%4;
+            int Lounge=K.Panel(ENightPart::Prop);K.RestOn(Lounge,Floor);
+            const int Alcove=K.Panel(ENightPart::Prop);K.RestOn(Alcove,Floor);
+            const int Shade=K.Panel(ENightPart::Masonry);K.RestOn(Shade,Floor);
+            static constexpr double Cs[4]={1.,0.,-1.,0.},Sn[4]={0.,1.,0.,-1.};
+            const Ink Acc[4]={Coral,JadeDark,Saffron,Coral},Cloth[4]={Cream,Velvet,Saffron,Velvet};
+            const Ink Frame=Motif==1?JadeDark:Coral;
+            const Ink RugColor((Motif==1?Coral:JadeDark).Color,.97f),Felt(Velvet.Color,.97f);
+            // Quarter turns a piece about its foot after shifting it by
+            // Du,Dv. Heavy pieces block. Flat lays a 2 cm floor inlay.
+            auto Piece=[&](int Id,double u,double v,double Z,double Hu,double Hv,double Hz,Ink Coat,int Quarter,double Du,double Dv,bool Heavy)
+            {
+                const V At(S*(u+Du*Cs[Quarter]-Dv*Sn[Quarter]),D*(v+Du*Sn[Quarter]+Dv*Cs[Quarter]),H+Z);
+                const FQuat Turn(V::UpVector,(S*D>0?1.:-1.)*UE_DOUBLE_PI*.5*Quarter);
+                if(Heavy)K.Solid(Id,At,V(Hu,Hv,Hz),Coat,Turn);
+                else K.Box(Id,At,V(Hu,Hv,Hz),Coat,Turn);
+            };
+            auto Flat=[&](double u,double v,double Z,double Hu,double Hv,Ink Coat,int Bias=0)
+            {K.Box(Floor,V(S*u,D*v,H+Z+.5),V(Hu,Hv,1.),Coat,FQuat(V::UpVector,S*D*UE_DOUBLE_PI*.25*Bias));};
+            auto Settee=[&](double u,double v,double Length,int Quarter)
+            {
+                Piece(Lounge,u,v,20.,26.,Length*.5,20.,Teak,Quarter,0.,0.,true);
+                Piece(Lounge,u,v,23.,27.,Length*.5+1.,3.,Brass,Quarter,0.,0.,false);
+                Piece(Lounge,u,v,48.,5.,Length*.5,28.,Frame,Quarter,-26.,0.,true);
+                Piece(Lounge,u,v,77.,6.,Length*.5,2.,Brass,Quarter,-26.,0.,false);
+                for(int E:{-1,1})
+                {
+                    Piece(Lounge,u,v,31.,27.,4.,26.,Frame,Quarter,0.,E*(Length*.5-4.),false);
+                    Piece(Lounge,u,v,58.,28.,5.,2.,Brass,Quarter,0.,E*(Length*.5-4.),false);
+                }
+                const FQuat Turn(V::UpVector,(S*D>0?1.:-1.)*UE_DOUBLE_PI*.5*Quarter);
+                const int Seats=FMath::Clamp(int(Length/58.),1,4);
+                const double Space=(Length-16.)/Seats;
+                auto& M=K.Art(Lounge);
+                for(int J=0;J<Seats;++J)
+                {
+                    const double Offset=(J-(Seats-1)*.5)*Space;
+                    auto At=[&](double Du,double Z)
+                    {
+                        return K.At(V(S*(u+Du*Cs[Quarter]-Offset*Sn[Quarter]),
+                                  D*(v+Du*Sn[Quarter]+Offset*Cs[Quarter]),H+Z));
+                    };
+                    Piece(Lounge,u,v,43.,22.,Space*.5-.45,3.5,Cloth[Motif],Quarter,2.,Offset,false);
+                    M.Globe(At(2.,45.),V(24.,Space*.55,5.),Cloth[Motif],8,K.Turn(Turn));
+                    M.Globe(At(-19.,59.),V(9.,Space*.57,18.),Cloth[Motif],8,K.Turn(Turn));
+                    if(Seats>=3 && (J==0 || J==Seats-1))
+                    {
+                        M.Globe(At(-9.,57.),V(8.,15.,13.),J==0?Velvet:Jade,8,K.Turn(Turn));
+                        M.Drum(At(-1.,57.),2.,2.,Brass,6,K.Turn(Turn*FQuat(V::RightVector,UE_DOUBLE_PI*.5)));
+                    }
+                }
+            };
+            auto Chair=[&](double u,double v,int Quarter){Settee(u,v,61.,Quarter);};
+            auto Stool=[&](double u,double v)
+            {
+                K.Block(Lounge,V(S*u,D*v,H+26.),V(17.,17.,26.));
+                K.Rod(Lounge,V(S*u,D*v,H),V(S*u,D*v,H+46.),5.,Brass,5);
+                const V At=K.At(V(S*u,D*v,H));
+                auto& M=K.Art(Lounge);
+                M.Drum(At+V(0,0,3.),16.,6.,Teak,10);
+                M.Drum(At+V(0,0,45.),18.,4.,Brass,10);
+                M.Globe(At+V(0,0,49.),V(18.,18.,5.),Felt,14);
+            };
+            auto Pouf=[&](double u,double v)
+            {
+                K.Block(Lounge,V(S*u,D*v,H+21.),V(17.,17.,21.));
+                const V At=K.At(V(S*u,D*v,H));
+                auto& M=K.Art(Lounge);
+                const Ink Fabric=Motif%2?Saffron:Velvet;
+                M.Drum(At+V(0,0,18.),18.,36.,Fabric,10);
+                M.Drum(At+V(0,0,35.),19.,3.,Brass,10);
+                M.Globe(At+V(0,0,37.),V(19.,19.,7.),Fabric,10);
+            };
+            // Two cups, a pot with a spout, and a gilded tray. Surface
+            // coordinates start on top of the table rather than its pivot.
+            auto Tea=[&](double u,double v,double Top)
+            {
+                const V C=K.At(V(S*u,D*v,H+Top));
+                K.Small(Lounge,[&](auto& M)
+                {
+                    const V Up=V::UpVector;
+                    M.Drum(C+Up,27.,2.,Brass,10);
+                    M.Drum(C+Up*2.,25.,1.6,JadeDark,10);
+                    const V Pot=C+K.Heading.RotateVector(V(S*7.,0.,3.));
+                    M.Globe(Pot+Up*9.,V(10.,10.,9.),Linen,10);
+                    M.Drum(Pot+Up*16.,7.,3.,Jade,10);
+                    M.Globe(Pot+Up*19.,V(2.5,2.5,2.5),Brass,6);
+                    const V Across=K.Heading.RotateVector(V(0,D,0));
+                    M.Rod(Pot+Across*5.+Up*6.,Pot+Across*18.+Up*16.,3.,Linen,7);
+                    M.Hoop(Pot-Across*10.+Up*9.,5.5,1.6,Brass,8,4,
+                        K.Turn(FQuat(V::RightVector,UE_DOUBLE_PI*.5)));
+                    for(int E:{-1,1})
+                    {
+                        const V Cup=C+K.Heading.RotateVector(V(-S*10.,D*E*12.,3.));
+                        M.Drum(Cup,8.,1.7,Cream,9);
+                        M.Lathe(Cup,1.,9.,3.8,6.,Linen,9);
+                        M.Drum(Cup+Up*8.,5.85,1.,Teak,9);
+                        M.Lathe(Cup,8.5,9.,6.,5.,Brass,9);
+                    }
+                });
+            };
+            auto Table=[&](double u,double v,double Radius)
+            {
+                K.Block(Lounge,V(S*u,D*v,H+74.),V(Radius,Radius,5.));
+                K.Rod(Lounge,V(S*u,D*v,H),V(S*u,D*v,H+5.),16.,JadeDark,6);
+                K.Rod(Lounge,V(S*u,D*v,H),V(S*u,D*v,H+70.),5.,Brass,5);
+                K.Rod(Lounge,V(S*u,D*v,H+70.),V(S*u,D*v,H+78.),Radius,Teak,12);
+                Tea(u,v,78.);
+            };
+            auto LowTable=[&](double u,double v,double Half)
+            {
+                Piece(Lounge,u,v,16.,Half,Half,16.,JadeDark,0,0.,0.,true);
+                Piece(Lounge,u,v,35.,Half+3.,Half+3.,3.,Brass,0,0.,0.,false);
+            };
+            auto CardTable=[&](double u,double v)
+            {
+                K.Solid(Lounge,V(S*u,D*v,H+72.),V(36.,36.,4.),Teak);
+                Piece(Lounge,u,v,78.,33.,33.,2.,Felt,0,0.,0.,false);
+                K.Small(Lounge,[&](auto& M)
+                {
+                    // Four hands around a velvet games table. Offset
+                    // their edges and top cards to avoid co-planar faces.
+                    const V C=K.At(V(S*u,D*v,H+80.));
+                    for(int I=0;I<4;++I)
+                    {
+                        const FQuat R=K.Turn(FQuat(V::UpVector,UE_DOUBLE_PI*.5*I));
+                        for(int J=0;J<3;++J)
+                        {
+                            const V At=C+R.RotateVector(V((J-1)*6.,24.+(J%2),.4+.47*J));
+                            const FQuat Fan=R*FQuat(V::UpVector,(J-1)*.17);
+                            M.Box(At,V(4.,5.8,.22),Linen,Fan);
+                            M.Box(At+Fan.RotateVector(V(-2.2,3.,.27)),V(.85,1.,.12),
+                                (J+I)%2?JadeDark:Velvet,Fan*FQuat(V::UpVector,UE_DOUBLE_PI*.25));
+                        }
+                        for(int J=0;J<2;++J)
+                        {
+                            const double T=1.+(I+J*2)%3;
+                            const V At=C+R.RotateVector(V(12.,4.-J*7.,T));
+                            M.Drum(At,3.,2.*T,(I+J)%2?Coral:Jade,8);
+                            M.Drum(At+V(0,0,T),2.,.4,Cream,8);
+                        }
+                    }
+                    M.Box(C+V(0,0,1.5),V(4.,5.8,1.5),Cream,K.Heading);
+                    M.Box(C+V(0,0,3.1),V(3.5,5.,.24),Jade,K.Heading);
+                });
+
+                for(int E:{-1,1})for(int G:{-1,1})
+                    K.Rod(Lounge,V(S*(u+E*28.),D*(v+G*28.),H),V(S*(u+E*28.),D*(v+G*28.),H+68.),4.,Brass,4);
+            };
+            auto Console=[&](double v,double Length)
+            {
+                Piece(Lounge,1334.,v,40.,24.,Length*.5,40.,Teak,0,0.,0.,true);
+                Piece(Lounge,1334.,v,84.,28.,Length*.5+4.,4.,Cream,0,0.,0.,false);
+                Piece(Lounge,1359.,v,44.,2.,Length*.5-16.,28.,Coral,0,0.,0.,false);
+            };
+            auto Potted=[&](double u,double v,double Half,double Pot,Ink Coat,Ink Bloom,bool Tall)
+            {
+                const int Planter=K.Panel(ENightPart::Prop);
+                K.RestOn(Planter,Floor);
+                Jardiniere(Planter,V(S*u,D*v,H),Half,Pot,Coat,Bloom,Tall);
+            };
+            auto Hedge=[&](double u,double v,double Half,double Pot,Ink Coat,Ink Bloom)
+            {
+                Potted(u,v,Half,Pot,Coat,Bloom,false);
+            };
+            auto Palm=[&](double u,double v,double Half,double Pot,Ink Coat)
+            {
+                Potted(u,v,Half,Pot,Coat,Saffron,true);
+            };
+            // Canopy: five boards run outward, cream alternating with the
+            // corner colour, under a jade crown and brass crest.
+            const double X0=Open+50.,X1=End-45.,V0=700.,V1=1245.,Pitch=(V1-V0)*.2;
+            const double Mid=(X0+X1)*.5,Reach=(X1-X0)*.5,Vm=(V0+V1)*.5;
+            // Match each step of the roof. Gliders can land here and
+            // bullets stop on the same surfaces from either side.
+            K.Block(Shade,V(S*Mid,D*Vm,H+260.),V(Reach,(V1-V0)*.5,8.));
+            K.Block(Shade,V(S*Mid,D*Vm,H+276.),V(Reach-45.,(V1-V0)*.5-55.,8.));
+            K.Block(Shade,V(S*Mid,D*Vm,H+290.),V(Reach-95.,(V1-V0)*.5-105.,6.));
+            const bool Lead=Motif==3;
+            for(int I=0;I<5;++I)
+            {
+                const double v=V0+Pitch*(I+.5);
+                K.Box(Shade,V(S*Mid,D*v,H+260.),V(Reach,Pitch*.5,8.),(I%2==0)==Lead?Acc[Motif]:Cream);
+                if(!(I%2))
+                {
+                    const V Light=K.At(V(S*Mid,D*v,H+239.));
+                    auto& M=K.Art(Shade);
+                    M.Drum(Light+V(0,0,10.),19.,8.,JadeDark,10);
+                    M.Drum(Light+V(0,0,6.),21.,3.,Brass,10);
+                    M.Globe(Light+V(0,0,5.),V(16.,16.,12.),GlassLit,10);
+                    M.Drum(Light-V(0,0,6.),7.,3.,Brass,8);
+                }
+            }
+            K.Box(Shade,V(S*Mid,D*Vm,H+276.),V(Reach-45.,(V1-V0)*.5-55.,8.),JadeDark);
+            K.Box(Shade,V(S*Mid,D*Vm,H+290.),V(Reach-95.,(V1-V0)*.5-105.,6.),Brass);
+            for(int U:{0,1})
+            {
+                K.Box(Shade,V(S*(U?X1-2.:X0+2.),D*Vm,H+260.),V(3.,(V1-V0)*.5+2.,6.),Brass);
+                for(int E:{-1,1})
+                {
+                    const double u=U?X1-45.:X0+45.,v=915.+E*175.;
+                    K.Solid(Shade,V(S*u,D*v,H+126.),V(11.,11.,126.),Coral);
+                    K.Box(Shade,V(S*u,D*v,H+8.),V(17.,17.,8.),Jade);
+                    K.Box(Shade,V(S*u,D*v,H+247.),V(15.,15.,5.),Brass);
+                    for(int F:{-1,1})K.Box(Shade,V(S*(u+F*12.),D*v,H+126.),V(2.,2.,110.),Saffron);
+                    K.Rod(Shade,V(S*u,D*v,H+196.),V(S*(U?u-60.:u+60.),D*v,H+252.),4.,Brass,4);
+                }
+            }
+            // Folded striped valance on the two exposed sides. The hem
+            // dips to 2.21 m, clear of the player. The soft fabric never
+            // adds invisible bullet blockers below the hard roof edge.
+            auto Valance=[&](V Corner,V Along,V Out,double Span)
+            {
+                auto& M=K.Art(Shade);
+                auto Rib=[&](int Bay,int StepIndex,double Height)
+                {
+                    const double T=StepIndex/6.,Belly=sin(UE_DOUBLE_PI*T);
+                    return K.At(Corner+Along*(Span*(Bay+T)/5.)+
+                        Out*((3.+6.*Belly)*(1.-Height))+V(0.,0.,H+FMath::Lerp(236.-15.*Belly,258.,Height)));
+                };
+                auto Sew=[&](V A,V B,V C,V E,Ink Swatch)
+                {
+                    M.Quad(A,B,C,E,Swatch);
+                    M.Quad(A,E,C,B,Swatch);
+                };
+                for(int J=0;J<5;++J)for(int I=0;I<6;++I)
+                {
+                    const V A=Rib(J,I,0.),B=Rib(J,I+1,0.),Lip(0.,0.,3.);
+                    Sew(A+Lip,B+Lip,Rib(J,I+1,1.),Rib(J,I,1.),J%2?Cream:Acc[Motif]);
+                    Sew(A,B,B+Lip,A+Lip,Brass);
+                }
+                K.Box(Shade,Corner+Along*(Span*.5)+V(0.,0.,H+260.)+Out,
+                    Along.GetAbs()*(Span*.5+1.)+Out.GetAbs()*3.+V(0.,0.,4.),Brass);
+            };
+            const V Start(S*X1,D*V0,0.);
+            Valance(Start,V(-S,0.,0.),V(0.,-D,0.),Reach*2.);
+            Valance(Start,V(0.,D,0.),V(S,0.,0.),V1-V0);
+            // Runner along the clear route, brass threshold under the slab
+            // lip, a rug under the canopy and a motif on the open deck.
+            const double R0=1310.,R1=End-100.,Rc=(R0+R1)*.5,Rh=(R1-R0)*.5;
+            Flat(Rc,554.,1.,Rh,85.,RugColor);
+            for(int E:{-1,1})Flat(Rc,554.+E*87.,2.,Rh,2.,Brass);
+            Flat(Open-8.,824.,2.,4.,425.,Brass);
+            Flat(Mid,972.,1.,Reach-20.,240.,RugColor);
+            Flat(Mid,972.,2.,Reach-50.,190.,Cream);
+            const double Oc=(Open+End)*.5;
+            if(Motif==0)
+            {
+                // sunrise: brass hub and eight rays
+                Flat(Oc,554.,3.,28.,28.,Brass);
+                for(int I=0;I<4;++I)
+                {
+                    Flat(Oc+80.*Cs[I],554.+80.*Sn[I],2.,52.,8.,I%2?Jade:Acc[Motif]);
+                    const double dx=Cs[I]+Cs[(I+1)%4],dy=Sn[I]+Sn[(I+1)%4];
+                    Flat(Oc+57.*dx,554.+57.*dy,2.,52.,8.,I%2?Acc[Motif]:Jade,1);
+                }
+            }
+            else if(Motif==1)
+                // chevrons point outward
+                for(int C=0;C<2;++C)for(int E:{-1,1})
+                    Flat(Oc+30.-C*70.,554.+E*26.,2.,37.,7.,C?Jade:JadeDark,-E);
+            else if(Motif==2)
+            {
+                // nested rugs
+                Flat(Oc,554.,2.,150.,120.,Cream);
+                Flat(Oc,554.,3.,110.,80.,Saffron);
+                Flat(Oc,554.,4.,30.,24.,Brass);
+            }
+            else
+            {
+                // diamonds
+                Flat(Oc,554.,2.,100.,100.,Cream,1);
+                Flat(Oc,554.,3.,62.,62.,Coral,1);
+                Flat(Oc,554.,4.,22.,22.,Brass,1);
+            }
+            // Brass compass rose on the indoor marble, with alternating
+            // kites cut into the dark glaze. It belongs to the slab.
+            const double CentreU=Level==3?1615.:1500.;
+            const V Rose=K.At(V(S*CentreU,D*793.,H));
+            auto& Tile=K.Art(Floor);
+            Tile.Lathe(Rose,1.,1.,126.,119.,Brass,32);
+            Tile.Lathe(Rose,1.,1.,119.,0.,RugColor,32);
+            Tile.Lathe(Rose,1.8,1.8,106.,102.,Cream,32);
+            Tile.Lathe(Rose,1.8,1.8,29.,0.,Saffron,16);
+            for(int J=0;J<16;++J)
+            {
+                const double A=(J+Motif*.5)*UE_DOUBLE_PI/8.;
+                auto Petal=[&](double Offset,double Length)
+                {
+                    return Rose+K.Heading.RotateVector(V(Length*cos(A+Offset),Length*sin(A+Offset),2.2));
+                };
+                Tile.Quad(Petal(0.,32.),Petal(-.17,53.),Petal(0.,J%2?70.:96.),Petal(.17,53.),
+                    J%2?Jade:(Motif%2?Saffron:CoralLight));
+            }
+            // Seating. The lounge sits under the canopy, past the 290 cm
+            // route; the loggia pieces keep clear of the end wall mural.
+            const double Lx=X0+72.;
+            switch(Motif)
+            {
+            case 0: // sun parlor: settee to the view, cafe table, poufs
+                Settee(Lx,955.,Level==3?220.:160.,0);
+                Table(Lx+128.,955.,38.);
+                Pouf(Lx+128.,877.);Pouf(Lx+128.,1033.);
+                Lounge=Alcove;
+                Console(1150.,180.);
+                Tea(1334.,1150.,88.);
+                Palm(1440.,1170.,42.,46.,Coral);
+                break;
+            case 1: // tea corner: two chairs across a low table
+                Chair(Lx+30.,870.,1);Chair(Lx+30.,1040.,3);
+                LowTable(Lx+30.,955.,40.);
+                Hedge(X1-100.,1180.,36.,40.,Jade,Saffron);
+                Tea(Lx+30.,955.,38.);
+                Lounge=Alcove;
+                Table(1500.,980.,36.);
+                Stool(1500.,892.);Stool(1500.,1068.);Stool(1586.,980.);
+                Hedge(1400.,1180.,40.,40.,Coral,Velvet);
+                break;
+            case 2: // palm court: U banquette round a low table
+                Settee(Lx,955.,220.,0);
+                Settee(Lx+76.,875.,90.,1);Settee(Lx+76.,1035.,90.,3);
+                LowTable(Lx+86.,955.,33.);
+                Pouf(Lx+158.,914.);Pouf(Lx+158.,996.);
+                Lounge=Alcove;
+                Settee(Level==3?1600.:1500.,1200.,300.,3);
+                Palm(1450.,1050.,40.,46.,Teak);
+                break;
+            default: // card room: square table, four stools, bar nook
+                CardTable(Lx+60.,955.);
+                for(int E:{-1,1})
+                {
+                    Stool(Lx+60.+E*62.,955.);Stool(Lx+60.,955.+E*62.);
+                }
+                Lounge=Alcove;
+                Piece(Lounge,1340.,1150.,50.,30.,90.,50.,Teak,0,0.,0.,true);
+                Piece(Lounge,1340.,1150.,104.,36.,96.,4.,Brass,0,0.,0.,false);
+                Piece(Lounge,1371.,1150.,56.,2.,78.,26.,Coral,0,0.,0.,false);
+                Stool(1440.,1090.);Stool(1440.,1150.);Stool(1440.,1210.);
+                Tea(1340.,1150.,108.);
+                Hedge(1560.,1170.,42.,40.,Jade,Velvet);
+                break;
+            }
+            // The deeper third-level loggia also seats two beside a palm.
+            if(Level==3)
+            {
+                Chair(Open-260.,880.,1);Chair(Open-260.,1040.,3);
+                LowTable(Open-260.,960.,40.);
+                Tea(Open-260.,960.,38.);
+                Palm(Open-90.,1180.,42.,50.,Jade);
             }
         }
 

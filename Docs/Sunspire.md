@@ -8,17 +8,22 @@ The [floor plan](../Source/PromptsNight/NightSkyhotel.cpp) uses centimetres rela
 
 Follow the illuminated SUNSPIRE sign uphill. The spur on the east side climbs 25 m from the dirt road to the taxi shelter. The [twelve control points](../Tools/Art/relief.py) set the turns and the grade. The height bake checks both collision triangles at half-metre intervals across the shoulders. The [curve](../Source/PromptsNight/NightSkyDrive.inl) also clears space for the cars, sets tyre grip and tells the map and footsteps where to put dirt. The terrain shader uses the signed distance from the bend to paint wheel marks.
 
+### Cabana decks
+
+Take either stair to the landings 11.4 or 22.8 m above reception. Each level opens onto a sun lounge, a tea terrace, a palm court and a card room. Look for the scalloped awnings. The brass compass in each niche marks the turn back to the gallery. The stepped roofs can take a glider landing, with cover below and a clear lane along the stairs.
+
 ### What breaks with what
 
 * Shoot a window pier and the matching trim leaves with that bay. The balcony, floor and adjoining rooms stay usable.
 * Break the balcony and its railing goes too. A lost bedroom floor also drops its unsupported bay, the balcony and any chest resting there.
+* Shoot the cabana posts to remove that roof. Its benches and the seating inside break separately. Each potted palm and flower bowl has its own health. If the slab goes, all its fixtures come down too.
 * The two gateway piers have separate health. Take out either pier and the sign comes down with it. Shoot the nameboard directly to leave both lanterns standing. The two planted urns break separately.
 * The eight forecourt lamps have independent health. A shot through a broken lamp can reach the pavement. Destroy the pavement to take out its fixtures, including the taxi shelter on the east side.
 * Damage and room paths use the same coordinates on all clients. Draw details never add gameplay objects on just one platform.
 
 ### Checking an edit in Unreal
 
-Run from the project root after building the Mac editor target with `bash Tools/ue.sh editor`. This example runs the independent panel, gate and entrance checks. Set `-NightCache` to a distinct label for each run.
+Run from the project root after building the Mac editor target with `bash Tools/ue.sh editor`. This example runs the independent panel, terrace, gate and entrance checks. The terrace checks trace the lip, centre and post of every roof, move a full capsule down each running lane and break and restore the roof and its supporting floor independently. Set `-NightCache` to a distinct label for each run.
 
 ```sh
 bash Tools/ue.sh exercise -NightSandbox -NightCache=spirecheck -nullrhi -NoSound \
