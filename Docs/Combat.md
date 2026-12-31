@@ -107,6 +107,8 @@ Each tier adds 8% of the Common model’s damage. A Legendary weapon deals 132% 
 | Shotgun | 20% less reload time | 20% less spread | 16% less time between shots | 40% more full-damage range |
 | Sniper | 18% less reload time | Rangefinder | 25% more full-damage range | 30% more zoom |
 
+Riptide keeps its wide hip-fire pattern. Aiming brings the spread floor down to 60% of the gun’s current spread, compared with 71% for Conch and Breaker. For players standing still, that gives Riptide a cone half-angle of 3.66° at Common and Uncommon, then 2.93° from Rare with the choke. The reticle follows the actual cone. Movement can still widen it. Bot shotguns keep their 5.5° minimum.
+
 The extended magazines add 4 rounds to Saltpop, 2 to Gavel and 6 to Kestrel. Mako, Needle and Reefcat gain 8, 10 and 6 respectively. Sunstreak, Horizon and Tempest gain 6, 3 and 10. Existing rounds stay in the magazine. The extra space fills from the incoming supply, and any remainder goes into reserve up to its limit. A recovered empty weapon adds no ammunition.
 
 [Try a Legendary rifle on Sumi](../Proof/Balance.html#sumi/rifle/legendary) or [a Common rifle on the same target](../Proof/Balance.html#sumi/rifle/common). Change the gun, tier or either target area to see the result. Damage includes all connecting pellets before rounding. [Try a shot](../Proof/Impact.html) to place the crosshair yourself. **Blue** is body, **yellow** is critical. Use the two sliders to test proportions beyond the current cast. The Motion Lab in the game also shows the masks. Press **H** and point at the model to inspect a hit.
