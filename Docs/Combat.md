@@ -70,6 +70,7 @@ bash Tools/ue.sh exercise -nullrhi -NightSandbox -NightExercise=sights -NightChe
 * Aim with the centre dot. The inner tips of the four marks follow the spread through the current lens. A small gap keeps the dot clear on precise shots. Very wide cones stop at the edge of the reticle. The outer tips kick on firing.
 * On a semi-auto, watch the marks refill between shots. In a sniper scope, look for the short sweep below the dot. Press up to 75 ms before the cycle ends and hold to fire once when ready. Release to cancel. A reload or a weapon change clears the early press.
 * The opening kick goes straight up. Learn the sideways movement of a longer burst, or release and let the sight settle. Pull back to catch a kick at any point. An upgraded optic keeps the same fine mouse movement on screen at full aim. **Camera kick** adds a little roll around the aiming dot. Turning it off keeps the weapon's recoil.
+* On foot, a sniper sight moves gently with your breathing. Stand still or crouch in place and hold either **Shift** key for a quarter second. When the scope reads **Steady**, breathing stops moving your aim. You can still track with the mouse. Moving or releasing Shift brings the sway back. The shot keeps its normal spread and kick.
 * A scoped opponent can give away a sightline with a glint. Break contact behind a building or rock. At range you may hear a bullet pass before its muzzle report reaches you.
 * At short range, a fast slide can knock one standing opponent sideways once per slide. Line up the approach and close the distance. The shove costs no HP. A wall, a teammate or a slow scrape will stop it from triggering.
 * Watch the shield ripple toward the impact and break into shards on the last point. The impact shader follows the body. Gun mechanisms, magazine travel and ejected cases use the existing firing and reload cues. These effects require no additional character films.
@@ -187,7 +188,15 @@ bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightCombatVisit 
 grep -E 'Handling duel passed|Scope input passed' "Saved/$tag.log"
 ```
 
-With `-NightScopeInput`, the test continues through two Nightglass shots. It compares projected mouse movement at Epic and Legendary at sensitivities 0.15, 1 and 4, reverses the pitch with inverted input and checks the sightline with camera kick on and off. Use `-NightHz=30` to repeat the same sequence at 30 Hz.
+With `-NightScopeInput`, the test continues through two Nightglass shots. It checks free sway and steady aim with each Shift key and compares a half second of controller motion at 30, 60, 120 and 240 Hz. It compares projected mouse movement at Epic and Legendary at sensitivities 0.15, 1 and 4, reverses the pitch with inverted input and checks the sightline with camera kick on and off. Use `-NightHz=30` to repeat the same sequence at 30 Hz.
+
+For the network check, use a fresh tag and an available loopback port. This starts a local host and guest with 160 ms of added delay each way, 15 ms of variation and 2% loss.
+
+```sh
+python3 Tools/check_salvage.py aimcheck1 --aim --lag --delay 160 --port 17825
+```
+
+The guest toggles aim, holds Shift, fires once with **C** held and once with **Left Control** held, then releases aim and resumes sprint input. The test checks that a delayed update never cancels the held scope and that the host saw both shots while crouched and aiming. It injects controller events. To also check native Mac input, enter practice, hold Left Control and left-click with a loaded gun. Verify that a round fires and the character stays crouched. Repeat while holding the right mouse button to aim. Open the map and check that Control-click works as a secondary click again.
 
 The [solo audit](../Proof/Combat/Solo.json) compares equipped guns, rarity, loaded rounds, reserves and unused Nectar to the actors spawned by every elimination. Two accelerated matches checked 198 eliminations, 322 guns, 275 loose ammunition piles and 105 bottles of Nectar. The audit accounted for 19,295 rounds and found no duplicate or midair pickups. The [multiplayer check](../Proof/Combat/Network.json) uses two local Unreal processes, a rendered guest, 55 ms of added lag per direction, 15 ms variation and 2% packet loss. It includes two damage events in the same replication frame. See the guest's [shield hit](../Proof/Combat/GuestShield.png), [elimination](../Proof/Combat/GuestBurst.png) and [pickup](../Proof/Combat/Recovered.png).
 

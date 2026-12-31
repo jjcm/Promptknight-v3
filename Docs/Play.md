@@ -73,9 +73,10 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | Mouse | Look around |
 | Left mouse button | Fire or swing Tidebreaker. Hold for an automatic weapon or repeated swings. |
 | Right mouse button | Aim. The sniper has a tighter zoom. |
+| Hold either Shift while scoped on foot | Steady a sniper after a quarter second standing still or crouched. Moving brings the sway back. |
 | Left Shift / Left Option | Sprint or boost while driving / walk |
 | Space | Jump, including during a slide. Keep holding while running at a ledge to pull yourself over it. Brake while driving. Jump off a zipline. |
-| C or Left Control | Crouch. Tap while running to slide. A steep descent sustains the slide until the slope flattens. Steer with A and D or hold back to brake. |
+| C or Left Control | Crouch. You can still aim and fire, including with Control and left click on Mac. Tap while running to slide. A steep descent sustains the slide until the slope flattens. Steer with A and D or hold back to brake. |
 | E | Open a chest or shutter, take a zipline or launch pad, pick up an item, or enter or leave a vehicle |
 | B near ripe fruit | Pack one piece for later. You can carry three. |
 | Hold E | Revive a downed teammate, bring back a teammate at an ambulance or swap for a different model in the same weapon class. Walk over an exact match to upgrade. |

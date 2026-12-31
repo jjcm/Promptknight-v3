@@ -36,6 +36,7 @@
 #include "GenericPlatform/GenericPlatformApplicationMisc.h"
 
 #if PLATFORM_MAC
+#include "Mac/MacApplication.h"
 TSharedPtr<FNightCrewActivity> BeginNightCrewActivity();
 
 static bool NeedsCrewTiming(const ANightState* Match)
@@ -113,6 +114,7 @@ void ANightPilot::BeginPlay()
 void ANightPilot::EndPlay(const EEndPlayReason::Type ReasonForEnd)
 {
 #if PLATFORM_MAC
+    if(IsLocalController() && !MouseIsFree && MacApplication)MacApplication->SetIsRightClickEmulationEnabled(true);
     CrewActivity.Reset();
 #endif
     if(Book && !IsReview() && IsLocalController())
