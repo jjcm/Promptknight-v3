@@ -30,6 +30,8 @@ Look down for a water lily between the brass diamonds and a bowl of flowers on o
 
 Try the garden side of the ground floor for the music salon. You can see the soundboard through the raised piano lid. Try a shot under the open edge, then raise your aim to hit the lid. The keyboard spans A0 to C8, with 52 white and 36 black keys. The cello and gramophone each provide separate cover.
 
+Look up in the [suites](../Source/PromptsNight/NightSkyRooms.inl) to spot eight light designs. A stepped row of lamps marks the concierge. Brass latticework crosses the library lights. The kitchen has two rows of frosted glass over the worktops, and the café pairs two round lamps.
+
 Across the gallery, look for the brass desk bell, key cabinet and porter's trolley in reception. The next bedroom has bedside lamps, a writing desk and a wardrobe. The library shelves have real recesses with a solid backing. Look for a small armillary beside the books. Upstairs, an open typewriter faces the chaise. The coloured carpets and stone inlays stay behind after the furniture breaks.
 
 Turn into room 202 just up the stairs. Follow the lantern past the massage table towards the blue tiled bath. Each of the seven spas has a folding screen with a brass sun, a working spout and a floating lily. Above the baths the [mountain triptych](../Source/PromptsNight/NightSkyPrint.inl) shows sunrise on the lower floors and dusk higher up. Both scenes are drawn directly onto the wall.
@@ -58,6 +60,7 @@ Look out from the north balconies for a chess problem. White can end the game in
 * The arch carries the canopy, its lamps and both sides of the sign. Break the canopy first and the arch and pier lights stay up.
 * The stair rises in two flights around a landing. Lose the lower flight and the landing takes the return flight down with it. The floor number stays up until its own wall goes.
 * The cart and the two luggage stacks break separately. A low shot through the rope hits the desk. Take out the desk and the same shot hits the rear cabinet.
+* Shoot out a floor and the lamps underneath it go with it. On floor eight the upper storey steps inward by half a suite. Two slabs cover each room there. Break one and only its half of the ceiling goes.
 * Break the kitchen island and the plates and cutting board go with it. The rack of pans is suspended independently. Breaking the slab upstairs drops the rack, including where the tower narrows.
 * The piano, lid, pedals, score and bench share a health pool. In a study you can take out the drinks cart, lamp or desk independently of the sofa. Destroying the floor removes the room's remaining furnishings.
 * Each tub, folding screen, towel rack and massage bench breaks separately. The paper lantern hangs from the ceiling, clear of the furniture. The planter blocks low shots and its leaves let bullets through.
@@ -84,6 +87,8 @@ bash Tools/ue.sh exercise -NightSandbox -NightCache=spirecheck -nullrhi -NoSound
 The destruction test probes both sides of every balcony doorway. It verifies the supporting floor before a hit, after the balcony breaks and after the building resets. The furniture test clears two capsule lanes in each room. It fires across the piano at two heights, breaks every instrument group separately and retests the rooms after restoring the damage log. The rooftop test lands a player on each of 24 canvas panels, tests all five aisles and checks which parts survive a broken slab. A second test removes the slab above each hanging fixture in turn. It checks the matching lamps, range hoods, pan racks and cup shelves, then verifies their collision on reset.
 
 The stairs test follows three lines up each flight and across every turn. All 198 paths must clear the 80 cm wide capsule. It breaks and restores all 44 flights, 22 turns and 22 signed walls. On either side of each flight a low shot must hit the railing and a high shot must clear it. Removing the flight opens the lower shot too.
+
+The ceiling test checks each half against the support directly above it and inspects the actual trim vertices when rendering. It then breaks all 62 supporting slabs one at a time. Six rooms have a seam up the middle.
 
 The reception checks sweep six lanes per entrance, including both turns behind the counter. The lobby pool checks fire at four heights on each bird, including a shot between the legs. They check the animated surface and both jets through six separate breaks and resets. They break the desk, cabinet, cart, luggage, marquee, arch and floor in separate trials. To check the animated materials as well, repeat the command without `-nullrhi`. This checks that the rendered pool and fountain sections actually hide and return with their supports.
 

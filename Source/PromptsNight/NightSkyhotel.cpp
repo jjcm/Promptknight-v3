@@ -213,6 +213,7 @@ namespace SkyhotelArt
             const int Ci=(Level+Index*2+(Side>0?1:0))%6,Type=RoomType(Level,Side,Index);
             const Furnishings Room{K,Ceilings,Floor,X,Base,double(Side),Index%2?1.:-1.,Accent[Ci],Cloth[Ci]};
             const int P=Room.Group();
+            Ceilings.Finishes.Add({X,double(Side),Base,Type});
             Room.Inlay(Type);
             switch(Type)
             {

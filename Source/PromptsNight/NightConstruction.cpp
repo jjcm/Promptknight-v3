@@ -587,11 +587,44 @@ static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTra
     auto Probe=[&](V Foot,bool Low=false){return HitPart(Foot+V(0,0,Low?192.:322.),Foot+V(0,0,7.));};
     auto Overhead=[&](V Foot){return HitPart(Foot+V(0,0,194.),Foot+V(0,0,341.));};
     const auto Shape=FCollisionShape::MakeCapsule(40.,88.);
+    TMap<int,V> Caps;
     int Lanes=0,Pianos=0;
     for(int Level=0;Level<11;++Level)for(int Side:{-1,1})for(int I=0;I<(Level<8?3:2);++I)
     {
         const double X=(I-(Level<8?1.:.5))*860.,Mirror=(I&1)?1.:-1.;
         auto Local=[&](double U,double Y,double Z=0.){return V(X+U*Mirror,Y*Side,Z+380.*Level);};
+        int OtherHalf=INDEX_NONE;
+        for(double U:{-215.,215.})
+        {
+            const V Anchor=Local(U,897.,360.);
+            const int SlabId=HitPart(Anchor-V(0,0,12.),Anchor+V(0,0,10.));
+            if(!A.IsLive(SlabId))return false;
+            const auto& Panel=A.Panels[SlabId];
+            if(Panel.Type!=ENightPart::Floor && Panel.Type!=ENightPart::Roof)return false;
+            if(OtherHalf!=INDEX_NONE && (OtherHalf!=SlabId)!=(Level==7))return false;
+            OtherHalf=SlabId;
+            Caps.Add(SlabId,Anchor);
+            if(auto* Surface=Panel.Model.Get())
+            {
+                const auto* Face=Surface->GetProcMeshSection(Panel.Section);
+                if(!Face || !Surface->IsMeshSectionVisible(Panel.Section))return false;
+                // Find the actual trim on this half of this panel. The
+                // structural deck has no vertices below its lower face.
+                int Detail=0;
+                for(const auto& Vertex:Face->ProcVertexBuffer)
+                {
+                    const V Here=Hotel.InverseTransformPosition(Surface->GetComponentTransform().TransformPosition(Vertex.Position));
+                    const V Delta=Here-Anchor;
+                    if(Delta.Z<-2. && Delta.Z>-26. && FMath::Abs(Delta.X)<215. && FMath::Abs(Delta.Y)<260.)++Detail;
+                }
+                if(Detail<16)
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Missing ceiling at %s. Slab %d had %d trim vertices"),*Anchor.ToString(),SlabId,Detail);
+                    return false;
+                }
+            }
+            else if(FApp::CanEverRender())return false;
+        }
         for(double U:{-90.,90.})
         {
             FHitResult Hit;
@@ -703,6 +736,23 @@ static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTra
         Land.Restore();
         if(!Check(-1))return false;
     }
+    if(Caps.Num()!=62)return false;
+    for(const auto& Entry:Caps)
+    {
+        const int Id=Entry.Key;
+        const auto& Panel=A.Panels[Id];
+        auto Visible=[&](bool Expected)
+        {
+            if(auto* Model=Panel.Model.Get())return Model->IsMeshSectionVisible(Panel.Section)==Expected;
+            return !FApp::CanEverRender();
+        };
+        if(!Land.Strike(Id,Panel.Strength,Hotel.TransformPosition(Entry.Value),V::UpVector) ||
+           A.IsLive(Id) || !Visible(false))return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!A.IsLive(Id) || !Visible(true))return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire ceiling. 120 halves and %d supports restored"),Caps.Num());
     UE_LOG(LogTemp,Display,TEXT("Sunspire overhead. %d fixtures on %d ceiling panels broke and reset"),Fittings,Ceilings.Num());
     UE_LOG(LogTemp,Display,TEXT("Sunspire furniture. %d aisles, %d raised piano lids and %d independent props restored"),Lanes,Pianos,Pieces.Num());
     return true;

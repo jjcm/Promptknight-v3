@@ -1,3 +1,159 @@
+    // Room partitions stay directly below a seam between slabs except
+    // on floor eight. The next floor shifts by half a bay there. Build
+    // each ceiling in two halves and grout each into its actual support.
+    struct FSkyCeiling
+    {
+        double X,Side,Base;
+        int Style;
+
+        void Lay(Kit& K,int Panel,int Sign)const
+        {
+            const Ink Milk(0xffefcb,.4f,.09f,1.25f),Amber(0xffc164,.33f,.21f,.39f),
+                Bronze(0xac6838,.32f,.46f,.15f),Ivory(0xffedc2,.55f,.04f,.39f),
+                Shadow(0x36293a,.61f,.08f,.06f),Plaster(0xe3be9b,.83f,.03f,.135f);
+            const Ink Glazes[]={Ink(0x842941,.39f,.2f,.32f),Ink(0x1e554f,.37f,.25f,.28f),
+                Ink(0x244d67,.38f,.15f,.28f),Ink(0x275453,.41f,.12f,.29f),
+                Ink(0xa34b25,.44f,.12f,.25f),Ink(0x502f55,.44f,.18f,.39f),
+                Ink(0x237675,.43f,.14f,.33f),Ink(0x364277,.47f,.21f,.34f)};
+            check(Style>=0 && Style<8);
+            const Ink Enamel=Glazes[Style];
+            const V Hub=K.At(V(X,Side*897.,Base+WallH));
+            // Both sides use the same half-circle in the local frame.
+            // Turning it half a revolution preserves clockwise winding.
+            const FQuat Turn=K.Turn(FQuat(V::UpVector,Sign>0?0.:UE_DOUBLE_PI));
+            const V U=Turn.GetAxisX(),W=Turn.GetAxisY();
+            const double Back=Side*Sign;
+            K.Small(Panel,[&](Reef::FReefMesh& M)
+            {
+                auto Strip=[&](double A,double B,double Near,double Far,double Depth,Ink Paint)
+                {
+                    const V P=Hub-V(0,0,Depth),Y0=W*(Near*Back),Y1=W*(Far*Back);
+                    const V L=P+U*A+(Back>0.?Y0:Y1);
+                    const V H=P+U*B+(Back>0.?Y1:Y0);
+                    M.Quad(L,L+W*(Far-Near),H,L+U*(B-A),Paint);
+                };
+                Strip(0.,421.,-585.,365.,.56,Shadow);
+                Strip(0.,405.,-569.,349.,.86,Enamel);
+                Strip(0.,389.,-553.,333.,1.16,Bronze);
+                Strip(0.,386.,-550.,330.,1.46,Plaster);
+                for(double D:{-1.,1.})
+                {
+                    const double Y=D<0.?-524.:304.;
+                    Strip(0.,357.,Y-2.,Y+2.,1.86,Amber);
+                    Strip(332.,365.,Y-9.,Y+9.,2.22,Ink(0x653d2a,.55f));
+                    Strip(335.,362.,Y-6.,Y+6.,2.54,Milk);
+                }
+                Strip(355.,359.,-515.,295.,1.92,Amber);
+                Strip(367.,372.,-496.,276.,1.82,Bronze);
+                // Polished rails carry a shallow ceiling light. Keep
+                // their inner edges out of the hanging kitchen fittings.
+                for(int J=0;J<3;++J)
+                {
+                    const double R=216.+J*13.;
+                    Strip(R-3.,R+3.,-330.+J*22.,234.-J*22.,2.03,J==1?Amber:Enamel);
+                }
+                auto Brick=[&](double A,double B,double D,double Half,double Height,double Deep,Ink Paint)
+                {
+                    M.Box(Hub+U*((A+B)*.5)+W*(D*Back)-V(0,0,Height),
+                        V((B-A)*.5,Half,Deep),Paint,Turn);
+                };
+                if(Style==3)
+                {
+                    // A galley needs task lighting over the worktops.
+                    // Each trough has two frosted panes and black guards.
+                    for(double Row:{-144.,87.})
+                    {
+                        Brick(0,184,Row,44,5,4,Shadow);
+                        Brick(0,177,Row,39,10,1,Bronze);
+                        Brick(0,170,Row,36,12,1,Enamel);
+                        for(double Edge:{-15.,15.})Brick(0,159,Row+Edge,11,15,2,Milk);
+                        for(double R:{42.,91.,140.})Brick(R-1.2,R+1.2,Row,31,18,1.1,Shadow);
+                    }
+                    return;
+                }
+                if(Style==1 || Style==7)
+                {
+                    // Brass lattice on opal glass. A second border runs
+                    // past all four corners like a tooled book cover.
+                    const double Stretch=Style==1?1.:.71;
+                    const double L=181.*Stretch,Wing=108.*Stretch;
+                    Brick(0,Wing,0,L,4,3,Enamel);
+                    Brick(0,Wing-8.,0,L-8.,9,2,Bronze);
+                    Brick(0,Wing-17.,0,L-17.,14,3,Style==1?Ivory:Milk);
+                    for(double E:{-1.,1.})
+                    {
+                        Brick(0,Wing+18.,E*(L-39.),3,18,1.6,Shadow);
+                        Brick(0,Wing+18.,E*(L-34.),1,18,1.6,Amber);
+                        Brick(Wing-45.,Wing-25.,E*(L-30.),10,21,1.6,Enamel);
+                    }
+                    Brick(Wing-37.,Wing-32.,0,L+18.,18,1.6,Shadow);
+                    Brick(Wing-31.,Wing-29.,0,L+18.,18,1.6,Amber);
+                    for(int J=-2;J<=2;++J)
+                    {
+                        const double R=43.*Stretch*J;
+                        Brick(0,Wing-36.,R,1.6,18,1.,Bronze);
+                        Brick(Wing-45.,Wing-37.,R,6.,18,1.,Enamel);
+                    }
+                    Brick(0,2.,0,L-40.,18,1.3,Shadow);
+                    return;
+                }
+                if(Style==2)
+                {
+                    // The concierge lamps pick out the steps at each end.
+                    for(int J=0;J<4;++J)
+                    {
+                        const double U0=J*42.,U1=U0+42.,Length=182.-37.*J;
+                        Brick(U0,U1,0,Length,5,4,Shadow);
+                        Brick(U0,U1-3.,0,Length-6.,10,1,Amber);
+                        Brick(U0+4.,U1-7.,0,Length-12.,13,2,Enamel);
+                        Brick(U0+8.,U1-11.,0,Length-24.,17,2,J%2?Ivory:Milk);
+                        for(double D:{-1.,1.})
+                            Brick(U0+6.,U1-7.,D*(Length-47.),2.,19.7,1,Bronze);
+                    }
+                    return;
+                }
+                const int Flutes=Style==6?4:Style==5?9:Style==4?6:5;
+                const double Radius=Style==5?149.:Style==6?112.:Style==4?76.:117.;
+                auto Shade=[&](const V& Light)
+                {
+                    auto Band=[&](double Top,double Bottom,double R0,double R1,Ink Paint)
+                    {
+                        M.Lathe(Light,-Bottom,-Top,R1*Radius,R0*Radius,Paint,3*Flutes,
+                            -.5*UE_DOUBLE_PI,.5*UE_DOUBLE_PI,Turn);
+                    };
+                    Band(1.7,4.,1.37,1.27,Shadow);
+                    Band(4.,5.,1.27,1.21,Amber);
+                    Band(5.,7.,1.21,.90,Enamel);
+                    Band(7.,12.,.90,.86,Bronze);
+                    Band(12.,13.,.86,.78,Amber);
+                    Band(13.,19.,.78,.41,Milk);
+                    Band(19.,21.,.41,.37,Bronze);
+                    Band(21.,23.,.37,.23,Ivory);
+                    Band(23.,24.,.23,.0,Enamel);
+                    const double Arc=UE_DOUBLE_PI/Flutes;
+                    auto Spoke=[&](double I,double R,double Depth)
+                    {
+                        const double A=I*Arc-.5*UE_DOUBLE_PI;
+                        return Light+(U*cos(A)+W*sin(A))*(Radius*R)-V(0,0,Depth);
+                    };
+                    for(int J=0;J<Flutes;++J)
+                    {
+                        M.Quad(Spoke(J+.5,.94,7.5),Spoke(J+.81,1.04,7.5),
+                            Spoke(J+.5,1.17,7.5),Spoke(J+.19,1.04,7.5),J%2?Ivory:Amber);
+                        M.Quad(Spoke(J+.5,.4,19.66),Spoke(J+.53,.71,15.3),
+                            Spoke(J+.5,.8,13.82),Spoke(J+.47,.71,15.3),Bronze);
+                    }
+                };
+                if(Style==4)
+                {
+                    Shade(Hub-W*148.);
+                    Shade(Hub+W*148.);
+                }
+                else Shade(Hub);
+            });
+        }
+    };
+
     // Bedrooms are assembled before the next storey's structural slabs.
     // Resolve each pendant to the slab vertically above it once both are
     // known. At the setback there are two narrow roof strips as well.
@@ -6,6 +162,7 @@
         struct FDrop { V Foot; int Id; };
         struct FPanel { V Centre; V Half; int Id; };
         TArray<FDrop> Drops;
+        TArray<FSkyCeiling> Finishes;
         TArray<FPanel> Ceiling;
 
         void Add(int Id,V Centre,V Half)
@@ -22,14 +179,25 @@
 
         void Attach(Kit& K)const
         {
-            for(const FDrop& Drop:Drops)
+            auto SlabAt=[&](V Foot)
             {
-                const FPanel* SlabAbove=Ceiling.FindByPredicate([&](const FPanel& Part)
+                const FPanel* Above=Ceiling.FindByPredicate([&](const FPanel& Part)
                 {
-                    const V D=(Part.Centre-Drop.Foot).GetAbs();
+                    const V D=(Part.Centre-Foot).GetAbs();
                     return D.X<Part.Half.X && D.Y<Part.Half.Y && D.Z<=Part.Half.Z;
                 });
-                checkf(SlabAbove,TEXT("Unattached Sunspire fixture at %s"),*Drop.Foot.ToString());
+                checkf(Above,TEXT("Unattached Sunspire fixture at %s"),*Foot.ToString());
+                return Above;
+            };
+            for(const FSkyCeiling& Finish:Finishes)
+            for(int Sign:{-1,1})
+            {
+                const V Foot(Finish.X+Sign*215.,Finish.Side*897.,Finish.Base+WallH);
+                if(const auto* Above=SlabAt(Foot))Finish.Lay(K,Above->Id,Sign);
+            }
+            for(const FDrop& Drop:Drops)
+            {
+                const FPanel* SlabAbove=SlabAt(Drop.Foot);
                 if(SlabAbove)K.RestOn(Drop.Id,SlabAbove->Id);
             }
         }
