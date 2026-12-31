@@ -33,6 +33,7 @@ static bool InSunspireCourt(FVector2D Foot)
     const auto Local=Foot-FVector2D(NightSkyDrive::Hotel().Origin);
     if(Local.X>3100. && Local.X<11400. && FMath::Abs(Local.Y)<2050. && NightReach::Trail(Foot)<656.)return true;
     const double X=FMath::Abs(Local.X);
+    if(X<1110. && FMath::Abs(Local.Y)<3480.)return true;
     return (X<3080. && FMath::Abs(Local.Y)<1960.) || (X<3540. && FMath::Abs(Local.Y-780.)<610.);
 }
 

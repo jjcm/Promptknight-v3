@@ -568,6 +568,89 @@ static bool Run(UWorld& World,ANightMode& Mode,ANightState& State,ANightIsland& 
         Trial.Lofts.Num(),Trial.Kinds.Num(),Trial.Story[0].Num(),Trial.Story[1].Num(),Trial.Remote,Trial.Errors,1000.*(FPlatformTime::Seconds()-Began));
     return Played && Wrote && !Trial.Errors;
 }
+
+static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& A=Land.Architecture;
+    auto P=[&](V Local){return Hotel.TransformPosition(Local);};
+    auto Ray=[&](V At)
+    {
+        FHitResult Hit;
+        return World.LineTraceSingleByChannel(Hit,P(At+V(0,0,423.)),P(At+V(0,0,12.)),ECC_Visibility)?
+            Land.Breakable(Hit):INDEX_NONE;
+    };
+    const auto Shape=FCollisionShape::MakeCapsule(40.,88.);
+    auto Walk=[&](V From,V To)
+    {
+        FHitResult Hit;
+        if(!World.SweepSingleByChannel(Hit,P(From),P(To),FQuat::Identity,ECC_Pawn,Shape))return true;
+        UE_LOG(LogTemp,Error,TEXT("Sunspire garden blocked at %s, panel %d"),
+            *Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString(),Land.Breakable(Hit));
+        return false;
+    };
+    // The promenade beneath each set of balconies, each side of the pool,
+    // and two crossings in the narrow gaps between the board's ranks.
+    for(double D:{-1.,1.})
+    {
+        if(!Walk(V(-1210.,D*1520.,102.),V(1210.,D*1520.,102.)) ||
+           !Walk(V(D*524.,1560.,102.),V(D*524.,3200.,102.)) ||
+           !Walk(V(D*540.,-1560.,102.),V(D*540.,-3312.,102.)))return false;
+    }
+    auto LandAt=[&](V At,int Panel,double Z)
+    {
+        FHitResult Hit;
+        if(World.SweepSingleByChannel(Hit,P(At+V(0,0,508.)),P(At+V(0,0,48.)),
+            FQuat::Identity,ECC_Pawn,Shape) && Land.Breakable(Hit)==Panel &&
+            Hit.ImpactNormal.Z>.85 && FMath::Abs(Hotel.InverseTransformPosition(Hit.ImpactPoint).Z-Z)<2.)return true;
+        UE_LOG(LogTemp,Error,TEXT("Sunspire garden landing %s, expected panel %d top %.1f, got panel %d at %s"),
+            *At.ToString(),Panel,Z,Land.Breakable(Hit),*Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString());
+        return false;
+    };
+    TMap<int,V> Men;
+    for(int J=0;J<8;++J)
+        for(int I=0;I<8;++I)
+        {
+            const V Spot(-630.+180.*I,-1850.-180.*J,0);
+            const int Id=Ray(Spot);
+            if(!A.IsLive(Id))continue;
+            if(Men.Contains(Id) || A.Panels[Id].Type!=ENightPart::Prop)return false;
+            Men.Add(Id,Spot);
+        }
+    if(Men.Num()!=21)return false;
+    for(const auto& Man:Men)
+    {
+        const int Id=Man.Key;
+        if(!Land.Strike(Id,A.Panels[Id].Strength,P(Man.Value+V(0,0,23)),V::UpVector))return false;
+        for(const auto& Other:Men)
+            if(Ray(Other.Value)!=(Other.Key==Id?INDEX_NONE:Other.Key))return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(Ray(Man.Value)!=Id)return false;
+    }
+    for(V At:{V(450,-1850,0),V(630,-3110,0)})
+        if(!LandAt(At,Ray(At),221.))return false;
+
+    const V Spots[]={V(376,2440,0),V(0,2535,0),V(-34,2440,0)};
+    const int Groups[]={Ray(Spots[0]),Ray(Spots[1]),Ray(Spots[2])};
+    if(!LandAt(Spots[0],Groups[0],69.) || !LandAt(Spots[1],Groups[1],191.5))return false;
+    for(int K=2;K>=0;--K)
+    {
+        const int Id=Groups[K];
+        if(!A.IsLive(Id) || !Land.Strike(Id,A.Panels[Id].Strength,P(Spots[K]+V(0,0,66)),V::UpVector))return false;
+        for(int I=0;I<3;++I)
+        {
+            // When the fish or tier falls, a shot continues into the next
+            // surviving course. Removing the basin exposes bare ground.
+            const int Want=K==0?INDEX_NONE:Groups[FMath::Min(I,K-1)];
+            if(Ray(Spots[I])!=Want || A.IsLive(Groups[I])!=(I<K))return false;
+        }
+        State.Damage.Clear();
+        Land.Restore();
+        for(int I=0;I<3;++I)if(Ray(Spots[I])!=Groups[I])return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire gardens. Six crossings, four landings, 21 pieces and three fountain supports passed"));
+    return true;
+}
 }
 
 bool NightChecks::Construction(UWorld* World)
@@ -1040,6 +1123,7 @@ bool NightChecks::Construction(UWorld* World)
             }
             if(Shades.Num()!=8)return false;
             UE_LOG(LogTemp,Display,TEXT("Sunspire terraces. Eight running lanes, landings and 16 support and reset cases passed"));
+            if(!Demolition::Courts(*World,*Land,*State,FTransform(Heading,Hotel->Origin)))return false;
             // Both entrance aprons have real collision. A single lamp
             // breaks independently. Cutting its pavement also removes
             // the things anchored to the slab, including the taxi roof.

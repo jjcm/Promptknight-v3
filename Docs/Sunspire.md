@@ -12,18 +12,23 @@ Follow the illuminated SUNSPIRE sign uphill. The spur on the east side climbs 25
 
 Take either stair to the landings 11.4 or 22.8 m above reception. Each level opens onto a sun lounge, a tea terrace, a palm court and a card room. Look for the scalloped awnings. The brass compass in each niche marks the turn back to the gallery. The stepped roofs can take a glider landing, with cover below and a clear lane along the stairs.
 
+### Garden courts
+
+Look out from the north balconies for a chess problem. White can end the game in a single move. The [board and fountain](../Source/PromptsNight/NightSunCourts.cpp) sit on opposite sides of the ground floor. There is a running lane along both windows. The ranks of chess pieces leave narrower paths and the stone rim around the fish makes a low step up to the fountain tier.
+
 ### What breaks with what
 
 * Shoot a window pier and the matching trim, curtain rail, folds and tiebacks leave with that bay. The balcony, floor and adjoining rooms stay usable. A shared partition carries both faces of the panelling and the travel prints on either side.
 * Break the balcony and its railing goes too. A lost bedroom floor also drops its unsupported bay, the balcony and any chest resting there.
 * Shoot the cabana posts to remove that roof. Its benches and the seating inside break separately. Each potted palm and flower bowl has its own health. If the slab goes, all its fixtures come down too.
+* Each of the 21 chess pieces breaks separately. The gilded fish has its own health, including the stream from its mouth. Break the fountain tier to drop the statue and stop the jets. The basin and floating lilies stay until their own base breaks.
 * The two gateway piers have separate health. Take out either pier and the sign comes down with it. Shoot the nameboard directly to leave both lanterns standing. The two planted urns break separately.
 * The eight forecourt lamps have independent health. A shot through a broken lamp can reach the pavement. Destroy the pavement to take out its fixtures, including the taxi shelter on the east side.
 * Damage and room paths use the same coordinates on all clients. Draw details never add gameplay objects on just one platform.
 
 ### Checking an edit in Unreal
 
-Run from the project root after building the Mac editor target with `bash Tools/ue.sh editor`. This example runs the independent panel, terrace, gate and entrance checks. The terrace checks trace the lip, centre and post of every roof, move a full capsule down each running lane and break and restore the roof and its supporting floor independently. Set `-NightCache` to a distinct label for each run.
+Run from the project root after building the Mac editor target with `bash Tools/ue.sh editor`. This example runs the independent panel, terrace, garden, gate and entrance checks. The garden checks sweep a player capsule across both sides of the hotel, land it on both kings and both fountain levels, then verify collision before and after breaking and restoring each sculpture. The terrace checks trace the lip, centre and post of every roof, move a full capsule down each running lane and break and restore the roof and its supporting floor independently. Set `-NightCache` to a distinct label for each run.
 
 ```sh
 bash Tools/ue.sh exercise -NightSandbox -NightCache=spirecheck -nullrhi -NoSound \
