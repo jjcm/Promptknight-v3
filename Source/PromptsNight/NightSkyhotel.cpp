@@ -1549,6 +1549,64 @@ namespace SkyhotelArt
                 const V Ra=K.Heading.RotateVector(T),Out=K.Heading.RotateVector(N);
                 const FSignPaint Digits{Craft,K.At(Q(0.,0.,15.84)),Ra,Out};
                 const Ink Midnight(0x311e32,.4f),Blue(0x0c4d64,.38f,.16f);
+                // The sign is at eye level on the roof. Left and right
+                // reverse when you come up the opposite set of stairs.
+                const double Eye=Base+172.-Zc;
+                P(0.,Eye,1.5,205.,30.,1.5,Brass);
+                P(0.,Eye,4.0,200.,26.,1.,Blue);
+                const FSignPaint Guide{Craft,K.At(Q(0.,Eye,5.7)),Ra,Out};
+                const Ink Lettering(0xffedc7,.42f,.05f,.32f),StepGold(0xf8be52,.32f,.26f,.46f);
+                for(double Side:{-1.,1.})
+                {
+                    const bool ToStairs=f>=2,Pool=T.Y*Side<0.;
+                    const Ink Tint=ToStairs?StepGold:Pool?Ink(0x5af0ed,.26f,.11f,.56f):HandGlow;
+                    const double X=Side*(ToStairs?102.:93.);
+                    const char* Place=ToStairs?(T.X*Side>0.?"NORTH":"SOUTH"):Pool?"POOL":"SUNSET";
+                    const double Half=ToStairs?49.5:Pool?39.:60.;
+                    if(ToStairs)
+                    {
+                        for(int StepIndex=0;StepIndex<3;++StepIndex)
+                        {
+                            const double StartX=Side*(28.+StepIndex*6.4),Rise=-10.+StepIndex*6.4;
+                            Guide.Bar(StartX+Side*3.2,Rise,8.8,2.4,Tint);
+                            Guide.Bar(StartX+Side*6.4,Rise+4.4,2.4,6.4,Tint);
+                        }
+                    }
+                    Guide.Label(Place,X-Half,-12.,24.,Lettering);
+                    // Raised twin chevrons and warm screws in the four corners.
+                    for(double Y:{-1.,1.})
+                    {
+                        R(Q(Side*162.,Eye+Y*13.,6.),Q(Side*175.,Eye,6.),2.6,Tint);
+                        R(Q(Side*175.,Eye+Y*13.,6.),Q(Side*188.,Eye,6.),2.6,Tint);
+                        Guide.Disc(Side*194.,Y*21.,2.,Saffron,.22,8);
+                    }
+                    Guide.Bar(X,-19.,Half*2.,1.5,Tint);
+                }
+                Guide.Disc(0.,0.,23.,Brass);
+                Guide.Disc(0.,0.,20.,JadeDark,.6);
+                // A four-point star picks up the points of the floor compass.
+                for(int Ray=0;Ray<4;++Ray)
+                {
+                    const double A=Ray*UE_DOUBLE_PI*.5;
+                    const FVector2D Arrow(cos(A),sin(A)),Edge(-sin(A),cos(A));
+                    const auto Tip=Arrow*17.,Foot=(Arrow+Edge)*4.,Foot2=(Arrow-Edge)*4.;
+                    const V C0=Guide.At(0.,0.,1.1),A0=Guide.At(Tip.X,Tip.Y,1.1);
+                    Craft.Quad(C0,Guide.At(Foot.X,Foot.Y,1.1),A0,Guide.At(Foot2.X,Foot2.Y,1.1),GlassLit);
+                }
+                // Corner straps wrap both steps, leaving a wide quiet centre.
+                for(double Side:{-1.,1.})
+                {
+                    for(int Tier=0;Tier<2;++Tier)
+                    {
+                        const double Edge=Tier?300.:370.;
+                        const double H=(Tier?Base+95.:Base+30.)-Zc;
+                        P(Side*(Edge-13.),H,Edge-F+1.,13.,28.,1.,Brass);
+                        P(Side*(Edge-9.),H,Edge-F+2.4,8.,23.,.65,JadeDark);
+                        for(double Along:{-15.,15.})
+                            R(Q(Side*(Edge-9.),H+Along,Edge-F+3.),Q(Side*(Edge-9.),H+Along,Edge-F+4.5),2.8,Saffron,8);
+                    }
+                }
+
                 Digits.Label("12",-18.,80.,24.,Midnight);
                 Digits.Label("3",83.5,-12.,24.,Midnight);
                 Digits.Label("6",-7.5,-104.,24.,Midnight);

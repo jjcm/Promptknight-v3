@@ -60,5 +60,7 @@
     ["Clock tower","Ten past ten","CrownGate,92470,39124,12198,13.397,134.099,77,water","All four faces show the same time. The long hand reaches the second hour mark."],
     ["Clock tower","The minute track","Sweep,92008,40232,12498,8.365,176.186,69,water","Twelve gold hour marks stand proud of the sixty divisions. Look for the green beads."],
     ["Clock tower","Four little planets","Armillary,91912,39504,13464,-22.060,123.562,65,water","Over the lantern, a tilted ring carries four planets around the golden sun."],
-    ["Clock tower","From the ridge","Silhouette,94203,36387,12336,-3.053,125.871,65,water","The spire lines up with the centre of the roof. Follow it down to find cover next to the pool."]
+    ["Clock tower","From the ridge","Silhouette,94203,36387,12336,-3.053,125.871,65,water","The spire lines up with the centre of the roof. Follow it down to find cover next to the pool."],
+    ["Clock tower","Pool or Sunset","NorthFloor,92525,39847,12148,6.756,160.771,67,water","Follow the gold arrows left for the bar and the turquoise arrows right for the pool. Come up the other staircase and the directions reverse."],
+    ["Clock tower","Find your way down","WestPort,91500,39357,12198,-0.320,90.000,72,water","From the pool the left-hand staircase leads north to the taxi stand. The stairs to your right lead to the bronze sunrise."]
 ]

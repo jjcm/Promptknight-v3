@@ -58,7 +58,9 @@ Climb to the roof from the taxi side and the red N will be at your feet. Walk to
 
 ### Ten past ten
 
-The [clock tower](../Source/PromptsNight/NightSkyhotel.cpp) rises 16.8 m above the roof. Stand at any of the four faces. The long hand reaches the second hour mark and the short one sits just above the ten. The hands are fixed. Look above the illuminated lantern for four planets on a tilted jade ring. From the ridge the sun at their centre makes the hotel easy to spot at dusk.
+The [clock tower](../Source/PromptsNight/NightSkyhotel.cpp) rises 16.8 m above the roof. Stand at any of the four faces. The long hand reaches the second hour mark and the short one sits just above the ten. The hands are fixed. At eye level the two signs facing the stairs point to Sunset in amber and the pool in turquoise. From the bar or pool, look for a stair symbol on each side of the star. North takes you towards the taxi stand and south takes you towards the sculpture.
+
+Look above the illuminated lantern for four planets on a tilted jade ring. From the ridge the sun at their centre makes the hotel easy to spot at dusk.
 
 The masonry, lantern, mast and the centre of the sun stop shots. You can fire through the open rings. The [clock test](../Source/PromptsNight/NightConstruction.cpp) checks 104 shot paths from four sides with the tower intact, after breaking the tower or its support, and after rebuilding.
 
@@ -125,7 +127,7 @@ Look for `Night check completed OK` and the counts in the log. The editor can ex
 
 To drive the bend, replace `-NightConstruction -NightSunspire` with `-NightGarage -NightSunDrive`. From a standing start the driver uses only throttle and steering. It stops measuring just before the taxi canopy. Each direction gets a one, two and four seater at three speeds and three frame rates. Check `Saved/SunDrive.csv` for the nearest survey marker distance, wheel contact, health and traction. All 54 passes must reach the end with full health and no collisions.
 
-To review framing, install FFmpeg and run `.venv/bin/python Tools/Art/sunspire_tour.py --name spire01 --rushes`. The contact sheet is under `Saved/Tests/Sunspire/spire01`. Pick another name and remove `--rushes` for a continuous camera tour.
+To review framing, install FFmpeg and run `.venv/bin/python Tools/Art/sunspire_tour.py --name spire01 --rushes`. The contact sheet is under `Saved/Tests/Sunspire/spire01`. Pick another name and remove `--rushes` for a continuous camera tour. The 47 shots begin at the turning off the main road and finish with the clock, the four planets and the approach from Goldwind.
 
 ### Open all 60 rooms
 
