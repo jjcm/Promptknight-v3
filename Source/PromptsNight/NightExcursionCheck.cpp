@@ -132,7 +132,7 @@ struct FAscentCheck
     float HoldUntil=0.f;
     float Since=0.f;
     double ReleaseZ=0.,MinCarry=DBL_MAX,MaxCarry=0.;
-    bool Rail=false,Airborne=false;
+    bool Rail=false,Airborne=false,MastApproach=false;
     bool Run(FFieldTrip& QA,ANightPilot& Pilot,ANightFighter& Hero)
     {
         if(Shot!=INDEX_NONE && Leg!=Shot)return Hero.Now()>HoldUntil;
@@ -171,7 +171,15 @@ struct FAscentCheck
         };
         if(Step==EStep::Place)
         {
-            Place(A+V(0,0,118));
+            // A player may press E from the far side of the post. The
+            // deck is 163 cm wide on this side and the mast is at 93 cm.
+            V Start=A;
+            if(MastApproach)
+            {
+                Start+=Line->GetActorRightVector()*(Down?157.:180.);
+                if(!Down)Start=ANightIsland::At(Start.X,Start.Y);
+            }
+            Place(Start+V(0,0,118));
             Pilot.SetControlRotation(FRotator(-5.,(B-A).Rotation().Yaw,0.));
             To(EStep::Board);
             return false;
@@ -204,6 +212,9 @@ struct FAscentCheck
         }
         if(Step==EStep::Ride)
         {
+            if(MastApproach)
+                for(const auto* Ignored:Hero.GetCapsuleComponent()->GetMoveIgnoreComponents())
+                    if(Ignored && Ignored->ComponentHasTag(NightLines::MastTag))return Fail(TEXT("post collision not restored"));
             if(Jump && FVector::Dist2D(A,P)>=FVector::Dist2D(A,B)*.32)
             {
                 ReleaseZ=P.Z;
@@ -308,6 +319,7 @@ bool Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(co
         {
             Ascent=FAscentCheck{};
             Ascent.Rail=FParse::Param(FCommandLine::Get(),TEXT("NightStationRide"));
+            Ascent.MastApproach=FParse::Param(FCommandLine::Get(),TEXT("NightMastApproach"));
             Mode->Match->Tempo=.03f;
             int Shot=0;
             if(FParse::Value(FCommandLine::Get(),TEXT("NightRideShot="),Shot) && Shot>=0 && Shot<=NightLines::Count*2)

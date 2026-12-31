@@ -9,6 +9,7 @@ namespace NightLines
 {
     inline constexpr int Stations=8;
     inline constexpr double Jib=165.;
+    inline const FName MastTag(TEXT("NightCableMast"));
     struct FRoute { int32 AX,AY,BX,BY,Deck; };
     inline constexpr FRoute Routes[]={
 #include "NightMountainLines.inl"

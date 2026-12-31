@@ -446,11 +446,11 @@ void Cable(ANightEvent& Spot)
             const V Foot=Upper?Root:Q.TransformPosition(ANightIsland::At(At.X,At.Y));
             const V Hub=Trolley(T);
             const double Half=(Hub.Z+56.-Foot.Z)*.5;
-            Spot.Block(Foot+V(0,0,Half),V(17,17,Half));
+            Spot.Block(Foot+V(0,0,Half),V(17,17,Half))->ComponentTags.Add(NightLines::MastTag);
             if(Spot.LocalArt())LiftHead(M,Foot,Hub,Upper);
             continue;
         }
-        Spot.Block(Root+V(0,0,123),V(11,11,123));
+        Spot.Block(Root+V(0,0,123),V(11,11,123))->ComponentTags.Add(NightLines::MastTag);
         if(!Spot.LocalArt())continue;
         M.Box(Root+V(0,0,13),V(28,28,19),Blue);
         M.Rod(Root,Root+V(0,0,254),12,Blue,12);

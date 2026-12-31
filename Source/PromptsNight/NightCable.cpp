@@ -119,7 +119,8 @@ void ANightFighter::SlideCable(float Dt)
     SetActorRotation(FRotator(0.,Axis.Rotation().Yaw,0.));
     const float Duration=FMath::Max(1.25,float(FVector::Distance(A,B)/(FromHigh?2130.:1670.)));
     const float Phase=FMath::Max(0.f,Now()-CableTime);
-    if(CableT<0 || HasAuthority() || FMath::Abs(Phase-CableT)>.3f)CableT=Phase;
+    const bool Boarding=CableT<0.f;
+    if(Boarding || HasAuthority() || FMath::Abs(Phase-CableT)>.3f)CableT=Phase;
     else {CableT+=Dt;CableT+=FMath::Clamp(Phase-CableT,-.17f*Dt,.17f*Dt);}
     const double Frac=FMath::Clamp(CableT/Duration,0.f,1.f);
     const FVector Foot=Cable->CablePoint(FromHigh?1.-Frac:Frac);
@@ -130,6 +131,16 @@ void ANightFighter::SlideCable(float Dt)
     {
         FHitResult Surface;
         SetActorLocation(At,true,&Surface,ETeleportType::None);
+        // Players can reach the handle from either side of its post.
+        // Retry only the boarding step past that post. Keep sweeping
+        // against the deck, terrain, vehicles and any other obstacle.
+        UPrimitiveComponent* Post=Surface.GetComponent();
+        if(Boarding && Surface.bBlockingHit && Surface.GetActor()==Cable && Post && Post->ComponentHasTag(NightLines::MastTag))
+        {
+            GetCapsuleComponent()->IgnoreComponentWhenMoving(Post,true);
+            SetActorLocation(At,true,&Surface,ETeleportType::None);
+            GetCapsuleComponent()->IgnoreComponentWhenMoving(Post,false);
+        }
         if(Surface.IsValidBlockingHit() && !Cast<ANightFighter>(Surface.GetActor())){EndCable();return;}
     }
     else SetActorLocation(At,false,nullptr,ETeleportType::TeleportPhysics);
