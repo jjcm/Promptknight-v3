@@ -49,8 +49,10 @@ void FUI::Inventory(const ANightFighter& Who)
         Box(U,V,Width,33,Over?Color:Tint(Color,Active?.15:.05),6);
         Text(Caption,U+Width*.5,V+16,17,Over?Night:Active?Color:Tint(Soft,.65),Bold,Center,Width-9);
     };
+    int FruitLeft=Who.FruitBag.Num();
     for(int I=0;I<=Hammer;++I)
     {
+        const int Stack=I==Hammer?0:Who.SupplyAt(I);
         const bool Tool=I==Hammer,Have=Tool || Has(I),Focus=I==Preview;
         const double V=Y+Pitch*I;
         const auto* Slot=Who.AtKey(I);
@@ -67,14 +69,38 @@ void FUI::Inventory(const ANightFighter& Who)
             Cut(X-3,V-3,W+6,90,Sea,9,11);
         }
         if(Focus)Cut(X-3,V-3,W+6,90,Lime,9,11);
-        Cut(X,V,W,84,Focus?Hue(0x283565):Tint(Night,Have?.94:.68),9,9);
+        Cut(X,V,W,84,Focus?Hue(0x283565):Tint(Night,(Have || Stack)?.94:.68),9,9);
         if(I==Current)Key(Tool?FString(TEXT("F")):FString::FromInt(I+1),X+33,V+42,31,31);
-        else Text(Tool?FString(TEXT("F")):FString::FromInt(I+1),X+33,V+42,20,Have?Paper:Soft,Bold,Center);
+        else Text(Tool?FString(TEXT("F")):FString::FromInt(I+1),X+33,V+42,20,(Have || Stack)?Paper:Soft,Bold,Center);
         if(Tool)HammerGlyph(*this,X+124,V+41,54.);
         else if(Slot)Pic(NightRules::WeaponIcon(Kind,Tier,Model),X+62,V+11,124,55,Have?C::White:Tint(Soft,.27));
         if(!Have)
         {
-            Text(TEXT("Any weapon"),X+206,V+42,22,Soft);
+            if(Stack)
+            {
+                const C Accent=Stack>0?Lime:Sea;
+                Text(Stack>0?TEXT("NECTAR"):TEXT("FRUIT"),X+206,V+28,28,Accent,Tall);
+                if(Stack>0)
+                {
+                    Sign(Heal,X+124,V+42,36,Lime);
+                    Text(TEXT("6   Drink"),X+206,V+57,18,Paper);
+                }
+                else
+                {
+                    // Low rows contain the tail of the auto-packed fruit list.
+                    FruitLeft+=Stack;
+                    for(int J=0;J<-Stack;++J)
+                    {
+                        const bool ForShield=FNightFruit::FromToken(Who.FruitBag[FruitLeft+J]).Blue;
+                        Sign(ForShield?Shield:Heart,X+124+(2*J+Stack+1)*19,V+42,29,ForShield?Sea:Lime);
+                    }
+                    Text(Stack==-1?FString::Printf(TEXT("%d   Eat"),7+FruitLeft)
+                        :FString::Printf(TEXT("%d / %d   Eat"),7+FruitLeft,8+FruitLeft),X+206,V+57,18,Paper);
+                }
+                Text(FString::Printf(TEXT("%d / 2"),FMath::Abs(Stack)),X+W-28,V+42,22,Accent,Bold,Right);
+                continue;
+            }
+            Text(TEXT("Weapon or supplies"),X+206,V+42,22,Soft);
             Text(TEXT("Empty"),X+W-28,V+42,18,Soft,Normal,Right);
             continue;
         }
@@ -104,7 +130,7 @@ void FUI::Inventory(const ANightFighter& Who)
     {
         const auto& Held=*Who.AtKey(P.DragRow);
         const double At=Y+Pitch*Destination;
-        const bool Swap=Has(Destination);
+        const bool Swap=Has(Destination) || Who.SupplyAt(Destination)!=0;
         Box(X+524,At+19,143,46,Sea,8);
         Text(Swap?FString::Printf(TEXT("Swap %d / %d"),P.DragRow+1,Destination+1)
                  :FString::Printf(TEXT("Move %d to %d"),P.DragRow+1,Destination+1),
@@ -124,6 +150,8 @@ void FUI::Inventory(const ANightFighter& Who)
         Text(P.Message,X+310,676,18,Sun,Bold,Left,362,2);
     else if(!Ready)
         Text(Who.HealAt>=0?TEXT("Drinking Nectar…"):TEXT("Actions unavailable"),X+310,676,18,Sun,Bold,Left,362,2);
+    else if(Who.FreeKey()==INDEX_NONE)
+        Text(TEXT("All five slots in use"),X+310,676,18,Sun,Bold,Left,362,2);
     else if(Who.FruitBag.Num()<FNightFruit::Capacity)
         Text(TEXT("Press B near a plant to pack fruit"),X+310,676,18,Paper,Normal,Left,362,2);
     if(P.BagDetails && Preview!=Hammer)
@@ -140,7 +168,7 @@ void FUI::Inventory(const ANightFighter& Who)
         if(!Have && !Bottle)
         {
             Sign(Plus,U+Card*.5,752,25,Soft);
-            Text(TEXT("Empty fruit slot"),U+Card*.5,798,19,Soft,Bold,Center);
+            Text(TEXT("No fruit"),U+Card*.5,798,19,Soft,Bold,Center);
             continue;
         }
         const int Token=Bottle?0:Who.FruitBag[I-1];

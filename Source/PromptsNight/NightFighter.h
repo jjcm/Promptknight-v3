@@ -165,6 +165,9 @@ public:
     const FNightSlot* AtKey(int Key) const;
     const FNightSlot* FindWeapon(int Kind,int Model) const;
     int FreeKey() const;
+    // Nonzero for a supply row. Positive counts are Nectar, negative are mixed fruit.
+    int SupplyAt(int Row) const;
+    bool CanPack(int Count) const;
     bool NeedsHold(const ANightSupply& Item) const;
     int AmmoRoom(int Kind,bool Automatic) const;
     int BoxRounds(const ANightSupply& Item,int Kind,bool Automatic) const;

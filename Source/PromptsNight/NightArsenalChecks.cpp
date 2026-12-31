@@ -520,19 +520,28 @@ struct FArsenalCourse
             if(!Hero.Mallet || Mode.Items.Num()!=1 || Slot.Equipped)return Fail(TEXT("hammer fallback"));
             UE_LOG(LogTemp,Display,TEXT("Weapon sharing passed: rifle, matching reserve, partial transfer, stale input, last gun."));
             Clear();
-            Hero.Tonics=2;
+            Hero.Tonics=1;
             Spawn(Tonic,0,162.);
             To(50);
             break;
         case 50:
             if(Age<.45f)return;
-            if(!Loot || Hero.Tonics!=2)return Fail(TEXT("nectar pulled in from too far"));
+            if(!Loot || Hero.Tonics!=1)return Fail(TEXT("nectar pulled in from too far"));
             Loot->SetActorLocation(Floor+FVector(25,0,3));
             To(51);
             break;
         case 51:
             if(Age<.45f)return;
-            if(Loot || Hero.Tonics!=3)return Fail(TEXT("nectar was not picked up"));
+            if(Loot || Hero.Tonics!=2)return Fail(TEXT("automatic stack refill"));
+            Spawn(Tonic,0,25.);
+            To(58);
+            break;
+        case 58:
+            if(Age<.45f)return;
+            if(!Loot || Hero.Tonics!=2)return Fail(TEXT("automatic pickup spent a slot"));
+            Key(true);
+            Key(false);
+            if(Hero.Tonics!=3)return Fail(TEXT("explicit third bottle"));
             Spawn(Tonic,0,20.);
             To(52);
             break;
@@ -540,7 +549,7 @@ struct FArsenalCourse
             if(Age<.45f)return;
             if(!Loot || Hero.Tonics!=3)return Fail(TEXT("nectar consumed beyond capacity"));
             Clear();
-            UE_LOG(LogTemp,Display,TEXT("Nectar walkover passed: distance, automatic pickup, full inventory."));
+            UE_LOG(LogTemp,Display,TEXT("Nectar walkover passed: distance, explicit stack, full inventory."));
             Spawn(Ammo,0,26.);
             To(53);
             break;

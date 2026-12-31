@@ -369,9 +369,26 @@ const FNightSlot* ANightFighter::AtKey(int Key) const
     return nullptr;
 }
 
+// Pack supplies into the highest vacant keys. Derive their rows from
+// replicated contents so eating, dropping and death cannot leak slots.
+int ANightFighter::SupplyAt(int Row) const
+{
+    if(!Gear.IsValidIndex(Row) || AtKey(Row))return 0;
+    int Offset=0;
+    for(int I=Ammo-1;I>Row;--I)if(!AtKey(I))Offset+=2;
+    if(Offset<Tonics)return FMath::Min(2,Tonics-Offset);
+    Offset-=Tonics+Tonics%2;
+    return -FMath::Clamp(FruitBag.Num()-Offset,0,2);
+}
+
+bool ANightFighter::CanPack(int Count) const
+{
+    return Count%2!=0 || FreeKey()!=INDEX_NONE;
+}
+
 int ANightFighter::FreeKey() const
 {
-    for(int I=0;I<Ammo;++I)if(!AtKey(I))return I;
+    for(int I=0;I<Ammo;++I)if(!AtKey(I) && !SupplyAt(I))return I;
     return INDEX_NONE;
 }
 
@@ -544,8 +561,8 @@ bool ANightFighter::Usable(int Kind) const
 {
     if(!Alive() || Gliding || HandsBusy())return false;
     if(Kind==Armor)return Shield<100;
-    if(Kind==Tonic)return Tonics<3;
-    if(FNightFruit::IsFruit(Kind))return !Bot && Armed() && !Staged && FruitBag.Num()<FNightFruit::Capacity;
+    if(Kind==Tonic)return Tonics<3 && CanPack(Tonics);
+    if(FNightFruit::IsFruit(Kind))return !Bot && Armed() && !Staged && FruitBag.Num()<FNightFruit::Capacity && CanPack(FruitBag.Num());
     if(Kind==Ammo)
     {
         for(auto& Slot:Gear)
@@ -579,6 +596,7 @@ bool ANightFighter::CanTake(const ANightSupply& Item) const
     }
     // AI keeps its current model to avoid trading the same loot forever.
     if(Bot && DifferentModel(Item))return false;
+    if(Bot && Gear.IsValidIndex(Item.Kind) && !Gear[Item.Kind].Equipped && FreeKey()==INDEX_NONE)return false;
     if(!Usable(Item.Kind))return false;
     if(Item.Kind==Ammo)
     {
@@ -649,7 +667,8 @@ void ANightFighter::SweepPickups()
             continue;
         }
         if(D>=Distance)continue;
-        if(Loot->Kind!=Tonic)continue;
+        // Walking over Nectar can top up a stack, never spend a human player's free key.
+        if(Loot->Kind!=Tonic || (!Bot && Tonics%2==0))continue;
         if(!CanTake(*Loot) || !CanReachSupply(*Loot,AutoRadius))continue;
         Best=Loot;
         Distance=D;

@@ -1934,8 +1934,15 @@ void ANightPilot::Exercise(float Dt)
                 if(Manage)
                 {
                     F->Health=43;
-                    F->Tonics=3;
-                    F->FruitBag={163,180,204}; // blue berry, green cherry and green pomegranate
+                    if(F->FreeKey()!=INDEX_NONE || F->CanPack(0))return Fail(TEXT("five weapons"));
+                    if(!Keyboard)
+                    {
+                        for(auto& Slot:F->Gear)Slot.Equipped=Slot.Type==NightRules::Rifle;
+                        F->Tonics=3;
+                        F->FruitBag={163,180,204};
+                        if(F->FreeKey()!=INDEX_NONE || F->SupplyAt(4)!=2 || F->SupplyAt(3)!=1 ||
+                           F->SupplyAt(1)!=-2 || F->SupplyAt(0)!=-1)return Fail(TEXT("four stacks"));
+                    }
                 }
                 constexpr int Models[]={1,2,0,1,1};
                 for(auto& Slot:F->Gear)
@@ -2005,6 +2012,9 @@ void ANightPilot::Exercise(float Dt)
                 }
                 if(Frame==66)
                 {
+                    for(auto& Slot:F->Gear)Slot.Equipped=Slot.Type==NightRules::Sniper;
+                    F->Tonics=3;
+                    F->FruitBag={163,180,204};
                     Press(EKeys::Seven);
                     if(F->FruitBag.Num()!=2 || F->Shield!=75 || F->FruitBag[0]!=180)return Fail(TEXT("first fruit"));
                 }
@@ -2076,6 +2086,9 @@ void ANightPilot::Exercise(float Dt)
                 }
                 if(Frame==37)
                 {
+                    if(F->FreeKey()!=0)return Fail(TEXT("fruit did not release a slot"));
+                    Sidearm.Equipped=true;
+                    if(F->FreeKey()!=INDEX_NONE || F->CanPack(2))return Fail(TEXT("third fruit needs a slot"));
                     ServerAction(NightKeys::DropSupply,163);
                     if(F->FruitBag.Num()!=2 || !Click(NightKeys::DropSupply,180) || F->FruitBag.Num()!=1)
                         return Fail(TEXT("drop fruit"));
@@ -2084,6 +2097,7 @@ void ANightPilot::Exercise(float Dt)
                 {
                     if(!IsValid(Last) || Last->Kind!=FNightFruit::FirstKind+4 || Last->InFlight())
                         return Fail(TEXT("landed fruit"));
+                    if(F->FreeKey()!=INDEX_NONE || !F->CanTake(*Last))return Fail(TEXT("partial fruit stack"));
                     F->Pickup(Last);
                     if(F->FruitBag.Num()!=2 || F->FruitBag.Contains(180) ||
                         FNightFruit::FromToken(F->FruitBag.Last()).Kind()!=FNightFruit::FirstKind+4)
@@ -2093,13 +2107,18 @@ void ANightPilot::Exercise(float Dt)
                     return Fail(TEXT("drop Nectar"));
                 if(Frame==40)
                 {
-                    if(!IsValid(Last) || Last->Kind!=NightRules::Tonic || Last->InFlight() || F->Tonics!=2 ||
+                    if(F->FreeKey()!=1)return Fail(TEXT("Nectar did not release a slot"));
+                    F->Gear[NightRules::SMG].Equipped=true;
+                    if(!IsValid(Last) || F->CanTake(*Last) || Last->Kind!=NightRules::Tonic || Last->InFlight() || F->Tonics!=2 ||
                        !Click(NightKeys::Restore,0) || F->HealAt<0)return Fail(TEXT("drink"));
                     PauseUntil=TestClock+NightRules::HealSeconds+.3f;
                 }
                 if(Frame==41)
                 {
-                    if(F->Health!=98 || F->Tonics!=1)return Fail(TEXT("one dose"));
+                    if(F->Health!=98 || F->Tonics!=1 || F->FreeKey()!=INDEX_NONE ||
+                       !F->CanPack(1) || F->CanPack(2))return Fail(TEXT("one dose"));
+                    Capture(TEXT("SharedSlots"));
+                    UE_LOG(LogTemp,Display,TEXT("Shared slots passed five guns, four stacks, releases, refill and overflow"));
                 }
                 if(Frame==42)
                 {
