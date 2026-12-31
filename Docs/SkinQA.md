@@ -452,6 +452,49 @@ Use the two original private directories containing the bind and the `carry_smg`
   "$ROOT/cases/bulldog" "$CHECKS/cases/bulldog" "$ORIGINAL_RECORDING" "$REPLAY_BIND"
 ```
 
+### Do fixed cameras help a walking bug?
+
+A reader can fit two very different strides to two perfectly plausible camera views. Compare the same action with three directions. Keep the original, lock both cameras, then lock the cameras and ask for a return to the opening pose. Only the seven looping actions get a return frame. The [study](../Tools/SkinQA/crawler_lens.py) holds the sculpt, view, props, reader, actor, action and seed constant. It uses the original six-legged and eight-legged trial sculpts without pincers. A digest check rejects a substitute.
+
+On Sabin, point `PIN` at the installed revision 109 worker beside `trials/bugs01`. Set `TOOLS` to the absolute path of this checkout's `Tools/SkinQA`, `PY` to its tracking interpreter and `ROOT` to a private directory outside the worker and player jobs. Omit `--run` to prepare only the references and scripts. Captures run locally and yield to player requests.
+
+```sh
+set -eu
+umask 077
+for fixture in velvet scarab
+do
+    "$PY" -IBu "$TOOLS/crawler_lens.py" "$fixture" --forge "$PIN" --root "$ROOT" --run
+done
+for fixture in velvet scarab
+do
+    "$PY" -IBu "$TOOLS/crawler_lens.py" "$fixture" --forge "$PIN" --root "$ROOT" --confirm --run
+done
+"$PY" -IB "$TOOLS/lens_report.py" --root "$ROOT" --confirm
+```
+
+Each pass films 31 takes per animal. The first uses two sampling steps. The second uses the four steps of the free queue, checks every first-pass movie and reuses the exact reader. The [report](../Tools/SkinQA/lens_report.py) counts both fixes and regressions. It checks foot lift and sweep **before** foot planting, so a plausible edited stride cannot hide a stationary recording. Judge the four-step results per subject before changing any camera directions. These are matched takes on two test rigs. They cannot estimate the failure rate for new players.
+
+The [measurements](../Proof/Validation/Timing/GPU/CrawlerLens.json) show the trap. At four steps a camera lock reduced clipped frames from 120 to 30 out of 2,976. Three takes cleared the checks and three previously good takes failed. Adding the return frame cut frames with missing foot observations from 114 to 20 but increased clipping from 30 to 63. Keep the original when it works.
+
+We then tried [selective retakes](../Tools/SkinQA/lens_rescue.py) using fresh seeds on the same two bodies. Each of the three repeats per body starts with seven movements. Rank the weak original takes using only their initial measurements, retry at most two with locked cameras, and hold the seed constant for each pair. Accept a replacement only if it passes the same checks, has two or more footfalls and stays within the per-view and weighted error limits. Preserve the first take otherwise.
+
+```sh
+for fixture in velvet scarab
+do
+    "$PY" -IBu "$TOOLS/lens_rescue.py" "$fixture" --forge "$PIN" --root "$ROOT" --run
+done
+"$PY" -IB "$TOOLS/lens_rescue.py" --root "$ROOT" --report
+```
+
+| Four-step footage | Passed first | Retried | Passed after selection |
+|---|---:|---:|---:|
+| Eight walking feet | 14 of 21 | 6 | 17 of 21 |
+| Six walking feet | 11 of 21 | 6 | 16 of 21 |
+| Both | 25 of 42 | 12 | 33 of 42 |
+| Run and left strafe, held out from the first study | 9 of 12 | 3 | 11 of 12 |
+
+The last row is a subset of the total. Sprint accounted for five of the eight improvements. Three walks still missed the checks. No passing clip could regress under this rule because it never enters the retake list. The trial tests selection before publishing. A final skin still needs a usable rig, contacts, weapon alignment and gameplay checks.
+
 ## Timing
 
 The report separates elapsed stage time from time spent waiting for a player, a GPU lock or an operator between phases. `camera20_s` substitutes a hypothetical 20-second camera wave overlapping sample preparation and tracking model training, preserving the measured costs of the remaining stages on Sabin. It includes later retake work. It excludes queueing, delivery and game loading. Replays count separately. Joining them to original drawing and sculpt times requires matching receipts, seeds, and the selected asset. When a later sculpt succeeds every replayed mesh attempt counts.
