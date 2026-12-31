@@ -78,11 +78,14 @@ struct FArsenalCourse
             Started=Clock;
             Floor=Hero.GetActorLocation()-FVector(0,0,88);
             Pilot.SetControlRotation(FRotator(-16.,0.,0.));
-            TSet<FString> Types;
+            TSet<FString> Types,Roles;
             for(int I=0;I<Ammo;++I)for(int J=0;J<Variants;++J)
             {
                 const auto& Base=NightRules::Gun(I,J);
                 Types.Add(Base.Name);
+                if(!Base.Role || !*Base.Role || !Base.Tip || !*Base.Tip ||
+                   !ItemName(I,J).Contains(Base.Role))return Fail(TEXT("missing pickup description"));
+                Roles.Add(Base.Role);
                 if(!Base.Trait || Base.Magazine<1 || Base.Supply<Base.Magazine)return Fail(TEXT("invalid model"));
                 for(int Level=0;Level<=MaxTier;++Level)
                 {
@@ -119,6 +122,7 @@ struct FArsenalCourse
                     }
                 }
             }
+            if(Roles.Num()!=Ammo*Variants)return Fail(TEXT("duplicate weapon roles"));
             if(Types.Num()!=Ammo*Variants)return Fail(TEXT("duplicate names"));
             constexpr int CountPerShell[]={12,16,10};
             constexpr float FullShell[]={138.f,168.f,85.f};

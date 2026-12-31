@@ -178,6 +178,7 @@ public:
     // The follow camera can stay alive behind the report. Only Watch returns its sound.
     bool ReportOpen() const {return Screen==ENightScreen::Result && !ShowingBurst();}
     bool CanTravel() const;
+    bool InventoryOpen() const;
     bool Playing() const;
     bool ReadyToStart() const;
     bool IsHost() const;
@@ -329,6 +330,7 @@ private:
     TSharedPtr<struct FNightCrewActivity> CrewActivity;
 #endif
     bool Greeted=false,Returning=false,MouseIsFree=true,TabMap=false;
+    bool InventoryHeld=false;
     int PreviousControls=-1;
     double LaunchLook=0.;
     bool FollowDrop=false;
@@ -359,5 +361,6 @@ private:
 // Wire values used by both local input and the offscreen match driver.
 namespace NightKeys
 {
-    enum { Take, Reload, Cycle, Restore, Mallet, Swing, ExitRide, LeaveCable, Forage, DropGun, DropAmmo };
+    enum { Take, Reload, Cycle, Restore, Mallet, Swing, ExitRide, LeaveCable, Forage, DropGun, DropAmmo,
+           PackFruit, EatFruit, DropSupply, BagGun, BagAmmo };
 }

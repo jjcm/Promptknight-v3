@@ -26,7 +26,7 @@ namespace NightNetProtocol
 {
     // Keep the pool and the first compatible build together. Bump both
     // when the replicated layout, simulation or world becomes incompatible.
-    constexpr int32 Wire = 10;
+    constexpr int32 Wire = 12;
     constexpr const TCHAR* FirstBuild = TEXT("0.8.8");
 }
 
@@ -44,7 +44,7 @@ void UNightOnline::Initialize(FSubsystemCollectionBase& Collection)
     Super::Initialize(Collection);
     // The lobby groups clients by Wire. By default Unreal also hashes the
     // marketing version into the connection handshake, so even an art patch
-    // can strand an already matched party. Use this wire's first release for
+    // can strand an already matched party. Use this wire's first build for
     // that field only. Engine and serializer versions still have to match.
     FNetworkVersion::SetProjectVersion(NightNetProtocol::FirstBuild);
     Collection.InitializeDependency<UNightBook>();

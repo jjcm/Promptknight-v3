@@ -107,6 +107,7 @@ namespace Ink
         void Vitals(ANightFighter* Who);
         static void HammerGlyph(FUI& UI,double X,double Y,double Size);
         void GunRack(ANightFighter* Who);
+        void Inventory(const ANightFighter& Who);
         int SignalIndex(const FString& Sender) const;
         C SignalColor(const FString& Sender) const;
         void MapPanel(ANightFighter* Who,bool Big);

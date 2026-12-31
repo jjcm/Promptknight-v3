@@ -15,10 +15,21 @@ struct FNightFruit
     bool Blue=false;
     bool Full=false;
     const TCHAR* Name() const;
-    static constexpr int Gain=25;
+    static constexpr int Gain=25,Capacity=3;
+    // The sixteen kinds after armour identify the eight plants in both colours.
+    static constexpr int FirstKind=8,Varieties=16;
+    int Kind() const {return FirstKind+Region*2+int(Blue);}
+    static bool IsFruit(int Kind){return Kind>=FirstKind && Kind<FirstKind+Varieties;}
+    static FNightFruit FromKind(int Kind);
+    static FNightFruit FromToken(int32 Token){return FromKind(FirstKind+Token%Varieties);}
     static constexpr float Regrow=75.f;
     static FNightFruit Near(const ANightFighter& Fighter);
     static bool Eat(ANightFighter& Fighter,int32 Expected);
+    static bool Stow(ANightFighter& Fighter,int32 Expected);
+private:
+    friend class ANightFighter;
+    bool Restore(ANightFighter& Fighter) const;
+    static bool Pick(ANightFighter& Fighter,int32 Expected,bool Save);
 };
 
 // One entry per planted cell. The server and clients build the same grid,

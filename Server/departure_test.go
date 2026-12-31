@@ -181,6 +181,7 @@ func TestCancelKeepsReadyTeammates(t *testing.T) {
 		}
 	}
 	a.call(409, leader, "party?game=1&wire=8", queue)
+	a.call(409, leader, "party?game=1&wire=11", queue)
 	if group.Members[0].Ready || group.Since != 0 {
 		t.Fatal("failed requeue locked leader")
 	}

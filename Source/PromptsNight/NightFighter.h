@@ -153,7 +153,9 @@ public:
     void Heal();
     void Cycle(int Slot);
     void Pickup(ANightSupply* Item);
-    void DropHeld(int Selection,bool AmmoOnly);
+    void DropHeld(int Selection,bool AmmoOnly,bool Inventory=false);
+    void EatFruit(int32 Token);
+    void DropSupply(int32 Token);
     int SharedRounds(const ANightSupply& Item) const;
     bool DifferentModel(const ANightSupply& Item) const;
     void RequestTrade(ANightSupply* Item,bool Confirm);
@@ -219,6 +221,7 @@ public:
     UPROPERTY(Replicated) uint16 Stroke=0;
     UPROPERTY(Replicated) int32 Place=0;
     UPROPERTY(Replicated) int32 Tonics=0;
+    UPROPERTY(Replicated) TArray<int32> FruitBag;
     UPROPERTY(Replicated) bool IsAiming=false;
     UPROPERTY(Replicated) bool Sprinting=false;
     UPROPERTY(Replicated) uint16 TravelHint=100;
@@ -272,6 +275,11 @@ private:
     friend bool NightChecks::Construction(UWorld* World);
     friend struct FNightMotorCourse;
 #endif
+    friend struct FNightFruit;
+    int32 FruitSerial=0;
+    void PackFruit(int Kind);
+    bool CanHandleInventory() const;
+    bool PlaceDrop(int Kind,const FNightSlot* Payload);
     void SweepPickups();
     bool TryDown(ANightFighter* Source,int Reason);
     void CheckBleedOut();

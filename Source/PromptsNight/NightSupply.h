@@ -38,7 +38,7 @@ public:
 #if !UE_BUILD_SHIPPING
     bool CheckDescent();
 #endif
-    // Host-only. Sharing ammo while sprinting or facing a wall must
+    // Host-only. Sharing items while sprinting or facing a wall must
     // leave it for a teammate. Explicit E can still take it back.
     TWeakObjectPtr<ANightFighter> SharedBy;
     float SharedUntil=0.f;
