@@ -1820,17 +1820,24 @@ namespace SkyhotelArt
             for(int Support:Mounts)K.RestOn(Id,Support);
             TravelPosters(K,Id,Side);
             const double S=Side;
-            const Ink Enamel(0x122447,.4f,.2f), NeonCream(0xffefc0,.3f,.0f,.9f), NeonAmber(0xffb347,.3f,.0f,.8f);
+            const Ink Enamel(0x122447,.4f,.2f), NeonCream(0xffefc0,.3f,.0f,.9f), NeonAmber(0xffb347,.3f,.0f,.8f),
+                Copper(0xb86f42,.45f,.85f);
             auto B=[&](double u,double y,double z,double hx,double hy,double hz,Ink c){K.Box(Id,V(u*S,y,z),V(hx,hy,hz),c);};
             auto R=[&](V a,V b,double r,Ink c,int n=6){a.X*=S;b.X*=S;K.Rod(Id,a,b,r,c,n);};
+            // screen-space box: d is measured toward screen right (0,-Side,0), so lettering reads correctly on both blades
+            auto LB=[&](double u,double d,double z,double hx,double hd,double hz,Ink c){B(u,-S*d,z,hx,hd,hz,c);};
 
-            // enamel blade with brass edge rails and saffron pinstripes
+            // enamel blade with layered brass edge rails: base rail (starts inside the plate, never flush with the rear
+            // face), raised rib, amber pinstripe on the outer edge, stepped brackets at every letter bay, bulbs on the ribs
             K.Solid(Id,V(S*2580.,0.,2010.),V(20.,262.,1310.),Enamel);
-            K.Block(Id,V(S*2580.,0.,3450.),V(20.,200.,130.));
             for(int g=-1;g<=1;g+=2)
             {
-                B(2585.,g*256.,2010.,25.,6.,1310.,Brass);
-                B(2600.,g*250.,2010.,3.,3.,1300.,Saffron);
+                B(2604.,g*258.,2010.,10.,6.,1310.,Brass);
+                B(2618.,g*255.,2010.,6.,4.,1300.,Brass);
+                B(2616.,g*261.,2010.,3.,2.5,1300.,NeonAmber);
+                B(2606.,g*257.,706.,12.,7.5,10.,Brass);
+                for(int i=0;i<4;++i)B(2606.,g*257.,2763.-i*512.,12.,7.5,8.,Brass);
+                for(int i=0;i<20;++i)R(V(2618.,g*255.,784.+i*128.),V(2632.,g*255.,784.+i*128.),6.,GlassLit,6);
             }
             // mounting bars back to the landings at Z=380*n+225 (n=2,5,8), on a wall rail
             B(2552.,0.,1945.,4.,6.,960.,Brass);
@@ -1840,25 +1847,40 @@ namespace SkyhotelArt
                 R(V(2544.,0.,z),V(2582.,0.,z),6.,Brass,4);
             }
 
-            // inverted chevron tip, stepped wider toward the blade, with glowing chevron stripes
+            // inverted chevron tip: stepped slate/enamel courses with brass nosings, brass shoe with amber jewel,
+            // nested amber/copper chevrons bedded into the step faces, brass sill with a cream neon lip
             for(int k=0;k<7;++k)
-                B(2580.,0.,570.+k*20.,20.,36.+k*(226./6.),10.,k%2?Slate:Enamel);
-            B(2585.,0.,562.,22.,34.,3.,Brass);
-            for(int g=-1;g<=1;g+=2)
             {
-                R(V(2612.,g*200.,690.),V(2612.,0.,585.),4.,NeonAmber,4);
-                R(V(2610.,g*245.,700.),V(2610.,0.,562.),3.,Brass,4);
+                const double z=570.+k*20.,hw=36.+k*(226./6.);
+                K.Solid(Id,V(S*2580.,0.,z),V(20.,hw,10.),k%2?Slate:Enamel);
+                B(2603.,0.,z-8.,5.,hw,2.,Brass);
             }
-            B(2603.,0.,724.,5.,250.,4.,Saffron);
-            B(2608.,0.,736.,3.,236.,2.,NeonCream);
+            B(2586.,0.,560.,23.,30.,5.,Brass);
+            R(V(2600.,0.,560.),V(2614.,0.,560.),6.,NeonAmber,8);
+            const double ChevZ[3]={578.,600.,622.},ChevY[3]={100.,150.,195.},ChevR[3]={50.,66.,78.};
+            for(int i=0;i<3;++i)for(int g=-1;g<=1;g+=2)
+            {
+                // Brass stand-offs keep the lit arrows clear of the nosings.
+                const double End=ChevZ[i]+ChevR[i];
+                R(V(2598.,g*ChevY[i],End),V(2616.,g*ChevY[i],End),6.,Brass,8);
+                R(V(2616.,0.,ChevZ[i]),V(2616.,g*ChevY[i],End),i==0?6.:5.,i==1?Copper:NeonAmber,8);
+            }
+            B(2604.,0.,709.,5.,250.,7.,Brass);
+            B(2610.,0.,704.,3.,236.,2.,NeonCream);
 
-            // "HOTEL" top to bottom: 5x7 masks, inset in dark recesses with brass frames
-            static const char* M[5][7]={
-                {"10001","10001","10001","11111","10001","10001","10001"},
-                {"01110","10001","10001","10001","10001","10001","01110"},
-                {"11111","00100","00100","00100","00100","00100","00100"},
-                {"11111","10000","10000","11110","10000","10000","11111"},
-                {"10000","10000","10000","10000","10000","10000","11111"}};
+            // "HOTEL" top to bottom: hand-built dimensional lettering, one per bay. Each stroke is (d0,d1,z0,z1) in
+            // screen space, d toward screen right, z up from the bay centre. Every stroke is layered as amber halo,
+            // brass return, projecting brass lip and thick cream face, so the gold edge and 3D return read in profile.
+            // Keep open counters when the entire letter is only 17 px high.
+            static constexpr double Strokes[][4]={
+                {-108.,-62.,-208.,208.},{62.,108.,-208.,208.},{-62.,62.,-22.,22.},
+                {-62.,62.,164.,208.},{-62.,62.,-208.,-164.},{-108.,-62.,-164.,164.},{62.,108.,-164.,164.},
+                {-85.,-62.,164.,186.},{62.,85.,164.,186.},{-85.,-62.,-186.,-164.},{62.,85.,-186.,-164.},
+                {-112.,112.,164.,208.},{-23.,23.,-208.,164.},{-34.,34.,-208.,-180.},
+                {-102.,-56.,-208.,208.},{-56.,102.,164.,208.},{-56.,76.,-22.,22.},{-56.,102.,-208.,-164.},
+                {-102.,-56.,-208.,208.},{-56.,102.,-208.,-164.}};
+            static constexpr int First[]={0,3,11,14,18,20};
+            static_assert(First[5]==UE_ARRAY_COUNT(Strokes));
             const double LZ=3280.,P=512.;
             for(int L=0;L<5;++L)
             {
@@ -1866,51 +1888,71 @@ namespace SkyhotelArt
                 B(2601.,0.,zc,2.5,170.,250.,Dark);
                 for(int g=-1;g<=1;g+=2)
                 {
-                    B(2603.,0.,zc+g*250.,5.,176.,3.,Brass);
-                    B(2603.,g*172.,zc,5.,4.,246.,Brass);
-                }
-                for(int r=0;r<7;++r)for(int c=0;c<5;++c)
-                    if(M[L][r][c]=='1') B(2610.,S*(2-c)*60.,zc+192.-r*64.,5.,24.,28.,NeonCream);
-                // deco ornament inset between letters: saffron bar, brass diamond, amber stud
-                if(L<4)
-                {
-                    const double zb=zc-256.;
-                    B(2603.,0.,zb,4.,236.,3.,Saffron);
-                    for(int g=-1;g<=1;g+=2)
+                    B(2605.,0.,zc+g*250.,7.,180.,4.,Brass);
+                    B(2612.,0.,zc+g*250.,4.,176.,5.,Brass);
+                    B(2617.,0.,zc+g*250.,2.,150.,2.,NeonAmber);
+                    B(2605.,g*175.,zc,7.,5.,246.,Brass);
+                    R(V(2610.,0.,zc+g*250.),V(2624.,0.,zc+g*250.),6.,NeonCream,8);
+                    for(int i=0;i<4;++i)
                     {
-                        R(V(2612.,0.,zb+26.),V(2612.,g*26.,zb),3.,Brass,4);
-                        R(V(2612.,g*26.,zb),V(2612.,0.,zb-26.),3.,Brass,4);
+                        const double bz=zc-192.+i*128.;
+                        B(2602.,g*214.,bz,4.,9.,9.,Brass);
+                        R(V(2596.,g*214.,bz),V(2616.,g*214.,bz),6.,GlassLit,6);
                     }
-                    R(V(2608.,0.,zb),V(2620.,0.,zb),6.,NeonAmber,8);
+                }
+                for(int s=First[L];s<First[L+1];++s)
+                {
+                    const double ds=(Strokes[s][0]+Strokes[s][1])*.5,hd=(Strokes[s][1]-Strokes[s][0])*.5,
+                        zs=(Strokes[s][2]+Strokes[s][3])*.5,hzs=(Strokes[s][3]-Strokes[s][2])*.5;
+                    LB(2606.,ds,zc+zs,5.,hd+10.,hzs+10.,NeonAmber);
+                    LB(2614.,ds,zc+zs,10.,hd+3.,hzs+3.,Brass);
+                    LB(2626.,ds,zc+zs,3.,hd+5.,hzs+5.,Brass);
+                    LB(2633.,ds,zc+zs,6.,hd,hzs,NeonCream);
                 }
             }
-            B(2603.,0.,3296.,5.,250.,4.,Saffron);
+            B(2604.,0.,3300.,5.,250.,8.,Brass);
+            B(2610.,0.,3304.,3.,236.,2.,NeonCream);
 
-            // fan-shaped top: stepped half-disc, brass rim arc, cut rays
-            const double FZ=3568.;
-            for(int k=0;k<13;++k)
+            // ziggurat crown with sunburst: gilded cornice with amber line and a row of marquee bulbs, four stepped
+            // enamel setbacks with brass nosings and amber pinstripes (rear gallery backing untouched), then a slate
+            // half-disc above the setbacks carrying a brass rim, 17 rays running hub to rim, amber hub with cream core
+            // and copper wing bars: a winged sunrise
+            K.Solid(Id,V(S*2598.,0.,3350.),V(38.,265.,30.),Brass);
+            B(2634.,0.,3326.,3.,250.,2.,NeonAmber);
+            for(int i=0;i<13;++i)R(V(2630.,-240.+i*40.,3352.),V(2642.,-240.+i*40.,3352.),6.,GlassLit,6);
+            const double Setback[4]={244.,222.,202.,181.};
+            for(int k=0;k<4;++k)
             {
-                const double z=3330.+k*20.,d=z-FZ,hw=FMath::Sqrt(FMath::Max(1.,262.*262.-d*d));
-                B(2580.,0.,z,20.,hw,10.,k%2?Enamel:Slate);
+                const double z0=3380.+k*60.;
+                K.Solid(Id,V(S*2586.,0.,z0+30.),V(26.,Setback[k],30.),Enamel);
+                // Leave the horizon clear for the horizontal rays and wing bars.
+                if(k<3)B(2592.,0.,z0+56.,26.,Setback[k],4.,Brass);
+                B(2611.,0.,z0+(k<3?6.:4.),4.,Setback[k]-16.,1.5,NeonAmber);
+            }
+            const double FZ=3612.;
+            R(V(2564.,0.,FZ),V(2610.,0.,FZ),184.,Slate,24);
+            // Match the top of the half sun with narrow horizontal
+            // courses. A single box would stop shots through the sky.
+            for(int Row=0;Row<6;++Row)
+            {
+                const double Z=22.+28.*Row;
+                const double W=FMath::Sqrt(184.*184.-Z*Z);
+                K.Block(Id,V(S*2587.,0.,FZ+Z),V(23.,W,14.));
             }
             for(int a=0;a<12;++a)
-                R(V(2612.,cos(a*UE_DOUBLE_PI/12.)*250.,FZ+sin(a*UE_DOUBLE_PI/12.)*250.),V(2612.,cos((a+1)*UE_DOUBLE_PI/12.)*250.,FZ+sin((a+1)*UE_DOUBLE_PI/12.)*250.),4.,Brass,4);
-            for(int a=0;a<=8;++a)
+                R(V(2611.,cos(a*UE_DOUBLE_PI/12.)*188.,FZ+sin(a*UE_DOUBLE_PI/12.)*188.),V(2611.,cos((a+1)*UE_DOUBLE_PI/12.)*188.,FZ+sin((a+1)*UE_DOUBLE_PI/12.)*188.),5.,Brass,4);
+            for(int a=0;a<17;++a)
             {
-                const double A=a*UE_DOUBLE_PI/8.;
-                R(V(2606.,cos(A)*100.,FZ+sin(A)*100.),V(2606.,cos(A)*(a%2?196.:232.),FZ+sin(A)*(a%2?196.:232.)),5.,a%2?Saffron:Brass,4);
+                const double A=a*UE_DOUBLE_PI/16.,ca=cos(A),sa=sin(A);
+                if(a%2)R(V(2616.,ca*60.,FZ+sa*60.),V(2616.,ca*184.,FZ+sa*184.),4.,NeonAmber,4);
+                else R(V(2616.,ca*60.,FZ+sa*60.),V(2616.,ca*210.,FZ+sa*210.),6.,a%4?Saffron:Brass,4);
             }
-            // flaming sun jewel: amber hub, cream core, tongues of flame rising to the apex
-            R(V(2585.,0.,FZ),V(2640.,0.,FZ),72.,NeonAmber,12);
-            R(V(2640.,0.,FZ),V(2648.,0.,FZ),46.,NeonCream,10);
-            R(V(2648.,0.,FZ),V(2654.,0.,FZ),20.,GlassLit,8);
-            for(int i=-2;i<=2;++i)
-            {
-                const double T=(2-FMath::Abs(i))*30.;
-                R(V(2620.,i*22.,FZ+56.),V(2620.,i*40.,FZ+150.+T),7.,i%2?Saffron:NeonAmber,4);
-                R(V(2620.,i*40.,FZ+150.+T),V(2620.,i*52.,FZ+190.+T),4.,NeonCream,4);
-            }
-            R(V(2606.,0.,FZ),V(2628.,0.,FZ),30.,CoralLight,8);
+            R(V(2596.,0.,FZ),V(2636.,0.,FZ),64.,NeonAmber,12);
+            R(V(2636.,0.,FZ),V(2646.,0.,FZ),42.,NeonCream,10);
+            R(V(2646.,0.,FZ),V(2652.,0.,FZ),18.,GlassLit,8);
+            const double WingY[3]={172.,154.,136.},WingZ[3]={12.,26.,40.},WingH[3]={5.,4.,3.};
+            for(int j=0;j<3;++j)for(int g=-1;g<=1;g+=2)
+                B(2613.,g*(46.+WingY[j])*.5,FZ-WingZ[j],6.,(WingY[j]-46.)*.5,WingH[j],Copper);
         }
 
 

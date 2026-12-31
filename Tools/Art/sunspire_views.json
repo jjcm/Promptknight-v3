@@ -62,5 +62,11 @@
     ["Clock tower","Four little planets","Armillary,91912,39504,13464,-22.060,123.562,65,water","Over the lantern, a tilted ring carries four planets around the golden sun."],
     ["Clock tower","From the ridge","Silhouette,94203,36387,12336,-3.053,125.871,65,water","The spire lines up with the centre of the roof. Follow it down to find cover next to the pool."],
     ["Clock tower","Pool or Sunset","NorthFloor,92525,39847,12148,6.756,160.771,67,water","Follow the gold arrows left for the bar and the turquoise arrows right for the pool. Come up the other staircase and the directions reverse."],
-    ["Clock tower","Find your way down","WestPort,91500,39357,12198,-0.320,90.000,72,water","From the pool the left-hand staircase leads north to the taxi stand. The stairs to your right lead to the bronze sunrise."]
+    ["Clock tower","Find your way down","WestPort,91500,39357,12198,-0.320,90.000,72,water","From the pool the left-hand staircase leads north to the taxi stand. The stairs to your right lead to the bronze sunrise."],
+    ["Hotel signs","Quarter kilometre","NorthVista,118968,42830,14462,-10.156,-173.807,18,water","A narrow field of view from the north ridge. Look for clear gaps between the five letters."],
+    ["Hotel signs","On foot","Pedestrian,83287,38865,8047,17.430,12.674,69,water","From the other entrance, the letters face south. The last two make it easy to spot a backwards sign."],
+    ["Hotel signs","Along the edge","StepBack,94523,40737,9034,46.990,-127.049,87,water","Look up from beside the second landing, where the raised letters almost line up with their rails."],
+    ["Hotel signs","Around the O","GlowO,94700,40381,10504,-12.451,-156.544,75,water","Look across from the eighth floor. The stepped corners of the O echo the setbacks of the tower."],
+    ["Hotel signs","At the point","DownArrow,94732,40312,8554,-5.790,-163.808,68,water","The point hangs over the portico. Walk underneath it to reach the stairs."],
+    ["Hotel signs","Before sunrise","RoofFlame,95555,40545,11667,-10.768,-163.899,54,water","The sun above the H faces out over Goldwind. The last travel print hangs on the other side."]
 ]

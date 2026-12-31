@@ -1173,10 +1173,17 @@ static bool HotelBlades(UWorld& World,ANightIsland& Land,ANightState& State,cons
                     if(!Probe(D*134.,Z-180.,true) || !Probe(D*251.,Z+172.,true) ||
                        !Probe(D*279.,Z,false))return false;
             }
+            // Sweep the narrowing foot, stepped cornice and half sun,
+            // including empty space just outside their silhouettes.
             for(double D:{-1.,1.})
                 if(!Probe(D*151.,3410.,true) || !Probe(D*285.,3460.,false) ||
-                   !Probe(D*245.,591.,false))return false;
-            return Probe(0,3552.,true) && Probe(0,526.,false) && Probe(0,3850.,false);
+                   !Probe(D*245.,591.,false) || !Probe(D*158.,650.,true) ||
+                   !Probe(D*238.,650.,false) || !Probe(D*225.,690.,true) ||
+                   !Probe(D*219.,3402.,true) || !Probe(D*222.,3590.,false) ||
+                   !Probe(D*131.,3700.,true) || !Probe(D*201.,3700.,false) ||
+                   !Probe(D*131.,3774.,false))return false;
+            return Probe(0,3552.,true) && Probe(0,526.,false) && Probe(0,570.,true) &&
+                   Probe(0,3774.,true) && Probe(0,3850.,false);
         };
         auto InPlace=[&](bool Present)
         {
