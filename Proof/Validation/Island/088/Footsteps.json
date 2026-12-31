@@ -1,0 +1,37 @@
+{
+  "source": "Unreal deterministic stereo mixer, 48 kHz. One trial run per skin at 30 Hz.",
+  "measurement": "Shoe and floor matched to the stereo mix. Playback rates are relative to the original samples.",
+  "test": "Tools/Sound/step_sizes.py",
+  "results": [
+    {
+      "name": "Pea Pilot",
+      "area_cm2": 3684.2,
+      "target": 1.1623,
+      "observed_median": 1.1604,
+      "contacts": 14,
+      "correlation_min": 0.8758,
+      "median_mix_error": 0.0236,
+      "max_aligned_error_ms": 10.0
+    },
+    {
+      "name": "Sol",
+      "area_cm2": 6490.8,
+      "target": 0.9884,
+      "observed_median": 0.9868,
+      "contacts": 14,
+      "correlation_min": 0.7709,
+      "median_mix_error": 0.0274,
+      "max_aligned_error_ms": 10.0
+    },
+    {
+      "name": "Anchor Ace",
+      "area_cm2": 14326.3,
+      "target": 0.8318,
+      "observed_median": 0.8305,
+      "contacts": 14,
+      "correlation_min": 0.7737,
+      "median_mix_error": 0.0171,
+      "max_aligned_error_ms": 7.33
+    }
+  ]
+}
