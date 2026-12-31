@@ -86,6 +86,24 @@ struct FIslandBook
             Land[Index].Z=Level;
             Last=Index;
         }
+
+        // The terrace and the foundation share exactly one surveyed plot.
+        const FSite Summit=
+#include "NightSkyPlot.inl"
+        ;
+        Sites.Add(Summit);
+        const FVector2D Base(Summit.Origin);
+        const FIntPoint CellAt(FMath::RoundToInt((Base.X+Half)/Pitch),FMath::RoundToInt((Base.Y+Half)/Pitch));
+        const int Range=FMath::CeilToInt((Summit.Radius+32768.)/Pitch);
+        for(int J=FMath::Max(0,CellAt.Y-Range);J<=FMath::Min(Grid,CellAt.Y+Range);++J)
+        for(int I=FMath::Max(0,CellAt.X-Range);I<=FMath::Min(Grid,CellAt.X+Range);++I)
+        {
+            const FVector2D Offset=FVector2D(I*Pitch-Half,J*Pitch-Half)-Base;
+            if(Offset.SizeSquared()>FMath::Square(Summit.Radius+32768.))continue;
+            auto& Cell=Land[I+J*(Grid+1)];
+            const int Clear=FMath::RoundToInt(Offset.Size()-Summit.Radius);
+            if(Clear<Cell.Space)Cell.Space=int16(Clear);
+        }
     }
 };
 const FIslandBook& Atlas()

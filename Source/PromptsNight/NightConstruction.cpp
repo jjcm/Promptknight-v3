@@ -837,6 +837,188 @@ bool NightChecks::Construction(UWorld* World)
         for(int K:Layout)++Frequency[K];
     }
 
+    if(!Reference)
+    {
+        // A chest on a balcony or an open platform cannot count as a
+        // guest room. Probe both partitions, the two door jambs, the
+        // ceiling, the outside wall and usable door clearance. The full
+        // walk below must reach every room from both ends of the hotel.
+        const auto* Hotel=NightReach::Lots().FindByPredicate([](const auto& Lot){return Lot.Kind==68;});
+        if(!Hotel)return false;
+        const FQuat Heading(V::UpVector,Hotel->Yaw);
+        const V Ground=Hotel->Origin+V(0,0,9);
+        int Suites=0,Terraces=0,Doors=0,Failures=0;
+        TSet<int> Floors;
+        TSet<int> Facade,Landings;
+        struct FBay
+        {
+            int Floor,Window,Landing;
+            V Centre;
+        };
+        TArray<FBay> Bays;
+        for(int Level=0;Level<11;++Level)
+        for(int Side:{-1,1})
+        for(int I=0;I<(Level<8?3:2);++I)
+        {
+            const double X=(I-(Level<8?1.:.5))*860.,Z=380.*Level;
+            auto At=[&](double DX,double Y,double H){return Ground+Heading.RotateVector(V(X+DX,Side*Y,Z+H));};
+            const auto* Room=A.Rooms.FindByPredicate([&](const auto& R){return R.Foot.Equals(At(0,1020,0),.75);});
+            const bool Balcony=Level%2==1;
+            bool Good=Room && A.IsLive(Room->Floor);
+            auto Find=[&](V From,V To)
+            {
+                FHitResult Hit;
+                return World->LineTraceSingleByChannel(Hit,From,To,ECC_Visibility)?Land->Breakable(Hit):INDEX_NONE;
+            };
+            for(int Sign:{-1,1})
+            {
+                Good&=A.IsLive(Find(At(Sign*396,523,176),At(Sign*450,523,176)));
+                Good&=A.IsLive(Find(At(Sign*166,240,171),At(Sign*166,365,171)));
+            }
+            Good&=A.IsLive(Find(At(0,678,328),At(0,678,386)));
+            const int Window=Find(At(238,1220,127),At(238,1300,127));
+            Good&=A.IsLive(Window);
+            if(A.IsLive(Window))Facade.Add(Window);
+            const auto Body=FCollisionShape::MakeCapsule(40,88);
+            auto Clear=[&](double Start,double End)
+            {
+                return !World->SweepTestByChannel(At(0,Start,94),At(0,End,94),FQuat::Identity,ECC_Pawn,Body);
+            };
+            Good&=Clear(195,425);
+            int Landing=INDEX_NONE;
+            if(Balcony)
+            {
+                Landing=Find(At(0,1390,40),At(0,1390,-32));
+                Good&=Clear(1130,1390) && A.IsLive(Landing) && Landing!=Window &&
+                    Find(At(0,1461,54),At(0,1550,54))==Landing;
+                Landings.Add(Landing);
+                ++Terraces;
+            }
+            else Good&=A.IsLive(Find(At(0,1210,50),At(0,1290,50)));
+            int Paths=0;
+            if(Room)
+            {
+                Floors.Add(Room->Floor);
+                Bays.Add({Room->Floor,Window,Landing,V(X,Side*1270.,Z)});
+                for(const auto& Path:A.Walks)
+                    if(Path.Num()>1 && Path.Last().Equals(At(0,884,0),.75))
+                    {
+                        const V Start=Heading.UnrotateVector(Path[0]-Ground);
+                        if(FMath::Abs(Start.X)>2900 && FMath::Abs(Start.Z)<10.)Paths|=Start.X>0?1:2;
+                    }
+            }
+            Good&=Paths==3;
+            if(!Good && ++Failures<=5)
+                UE_LOG(LogTemp,Display,TEXT("Sunspire issue level %d side %d bay %d paths %d"),Level,Side,I,Paths);
+            if(Paths==3)Doors+=2;
+            ++Suites;
+        }
+        UE_LOG(LogTemp,Display,TEXT("Sunspire %d suites, %d floors, %d exterior panels, %d balconies, %d paths, %d issues"),
+            Suites,Floors.Num(),Facade.Num(),Terraces,Doors,Failures);
+        if(Failures || Suites!=60 || Floors.Num()!=60 || Facade.Num()!=60 || Terraces!=28 ||
+            Landings.Num()!=Terraces || Doors!=120)return false;
+
+        // Break through windows, remove the balcony decks, then cut
+        // their floors. Use the authority's real damage log and probe
+        // the collision left after each edit, including the reset.
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightSunspire")))
+        {
+            int Checks=0;
+            auto Inspect=[&](int Pass,int Thru)
+            {
+                for(int I=0;I<Bays.Num();++I)
+                {
+                    const FBay& B=Bays[I];
+                    const bool Whole=I>Thru;
+                    const bool Front=Whole || Pass==1;
+                    const bool Balcony=Whole || Pass==0;
+                    const double S=FMath::Sign(B.Centre.Y);
+                    auto Cast=[&](V From,V To)->int
+                    {
+                        FHitResult H;
+                        if(!World->LineTraceSingleByChannel(H,Ground+Heading.RotateVector(B.Centre+From),
+                                                              Ground+Heading.RotateVector(B.Centre+To),ECC_Visibility))return INDEX_NONE;
+                        return Land->Breakable(H);
+                    };
+                    // Empty window piers and missing slabs must actually
+                    // be traversable, not merely lose their damage IDs.
+                    const int Pier=Cast(V(238.,-S*50.,127.),V(238.,S*36.,127.));
+                    const int Expected=Front?B.Window:INDEX_NONE;
+                    bool Good=A.IsLive(B.Window)==Front && Pier==Expected &&
+                        A.IsLive(B.Floor)==(Whole || Pass!=2);
+                    if(B.Landing!=INDEX_NONE)
+                    {
+                        Good&=A.IsLive(B.Landing)==Balcony &&
+                            Cast(V(0.,120.*S,42.),V(0.,120.*S,-30.))==(Balcony?B.Landing:INDEX_NONE) &&
+                            Cast(V(0.,191.*S,54.),V(0.,280.*S,54.))==(Balcony?B.Landing:INDEX_NONE);
+                    }
+                    ++Checks;
+                    if(!Good && ++Failures<=5)
+                        UE_LOG(LogTemp,Display,TEXT("Sunspire break check pass %d after %d, bay %d, pier %d expected %d, floor %d balcony %d"),
+                            Pass,Thru,I,Pier,Expected,int(A.IsLive(B.Floor)),int(A.IsLive(B.Landing)));
+                }
+            };
+            for(int Pass=0;Pass<3;++Pass)
+            {
+                for(int I=0;I<Bays.Num();++I)
+                {
+                    const auto& B=Bays[I];
+                    const int Panel=Pass==0?B.Window:Pass==1?B.Landing:B.Floor;
+                    if(Panel==INDEX_NONE)continue;
+                    const V At=Ground+Heading.RotateVector(B.Centre);
+                    if(!A.IsLive(Panel) || !Land->Strike(Panel,A.Panels[Panel].Strength-1,At,V::UpVector) ||
+                       A.Panels[Panel].Remaining!=1)return false;
+                    Inspect(Pass,I-1);
+                    if(!Land->Strike(Panel,1,At,V::UpVector))return false;
+                    Inspect(Pass,I);
+                }
+                State->Damage.Clear();
+                Land->Restore();
+                Inspect(Pass,-1);
+            }
+            // Both entrance aprons have real collision. A single lamp
+            // breaks independently. Cutting its pavement also removes
+            // the things anchored to the slab, including the taxi roof.
+            for(int Side:{-1,1})
+            {
+                auto Place=[&](double X,double Y,double Z)
+                {
+                    return Ground+Heading.RotateVector(V(Side*X,Y,Z));
+                };
+                auto Above=[&](double X,double Y,double Start,double End)
+                {
+                    FHitResult Hit;
+                    return World->LineTraceSingleByChannel(Hit,Place(X,Y,Start),Place(X,Y,End),
+                        ECC_Visibility)?Land->Breakable(Hit):INDEX_NONE;
+                };
+                const int Slab=Above(3010,780,86,-5);
+                const auto Body=FCollisionShape::MakeCapsule(40,88);
+                if(!A.IsLive(Slab) || A.Panels[Slab].Type!=ENightPart::Floor ||
+                    World->SweepTestByChannel(Place(3510,780,94),Place(2300,780,94),FQuat::Identity,ECC_Pawn,Body))
+                    return false;
+                TSet<int> Lamps;
+                for(double X:{3110.,3250.})for(double Y:{535.,1025.})Lamps.Add(Above(X,Y,274,95));
+                if(Lamps.Num()!=4 || Lamps.Contains(INDEX_NONE))return false;
+                const int First=Above(3110,535,274,95);
+                const int Feature=Side>0?Above(2980,303,370,274):Above(2960,300,254,127);
+                if(!A.IsLive(Feature) || !Land->Strike(First,A.Panels[First].Strength,Place(3110,535,140),V::UpVector) ||
+                    Above(3110,535,274,95)!=INDEX_NONE || !A.IsLive(Slab) || !A.IsLive(Feature))return false;
+                for(int Lamp:Lamps)if(A.IsLive(Lamp)!=(Lamp!=First))return false;
+                if(!Land->Strike(Slab,A.Panels[Slab].Strength,Place(3010,780,0),V::UpVector) ||
+                    A.IsLive(Feature) || Above(3010,780,86,-5)!=INDEX_NONE)return false;
+                for(int Lamp:Lamps)if(A.IsLive(Lamp))return false;
+                State->Damage.Clear();
+                Land->Restore();
+                for(int Lamp:Lamps)if(!A.IsLive(Lamp))return false;
+                if(Above(3010,780,86,-5)!=Slab || !A.IsLive(Feature))return false;
+            }
+            UE_LOG(LogTemp,Display,TEXT("Sunspire entrances. Two clear approaches, eight independent lamps, both aprons restored"));
+            UE_LOG(LogTemp,Display,TEXT("Sunspire teardown. %d suites, %d balconies, %d checks, %d issues"),
+                   Suites,Terraces,Checks,Failures);
+            return Failures==0;
+        }
+    }
+
     // Place *every* possible chest before walking. This tests the worst
     // case, including paths to a second floor through a stocked room.
     FActorSpawnParameters Spawn;

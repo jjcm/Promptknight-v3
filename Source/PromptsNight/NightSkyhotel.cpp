@@ -1,0 +1,1509 @@
+#include "NightStructure.h"
+#include "NightLandscape.h"
+
+// Grand Sunspire, Goldwind. The east approach faces local +X.
+namespace ShoalArt
+{
+namespace SkyhotelArt
+{
+    using V=FVector;
+    using Ink=Reef::FPaint;
+    using Kit=FNightBuild;
+
+    // Palette: coral stone, saffron trim, jade ribs, brass.
+    const Ink Coral(0xc4553f,.72f), CoralLight(0xe08060,.7f), Saffron(0xe3a438,.5f,.55f),
+        Jade(0x2f8f6e,.45f,.1f), JadeDark(0x1d5c4b,.55f), Brass(0xd8b24a,.35f,.85f),
+        Cream(0xf1e2c4,.75f), Teak(0x6b3a22,.7f), Glass(0x2a4d55,.2f,.3f),
+        GlassLit(0xffd98a,.3f,.0f,.8f), Marble(0xd9d2c3,.5f), Velvet(0x8c1f3f,.85f),
+        Slate(0x3b3a46,.8f), Linen(0xefe9dc,.9f), Water(0x3fb6c9,.15f,.05f),
+        Leaf(0x3e8a3a,.85f), Soil(0x4a3324,.95f), Dark(0x241c26,.9f);
+
+    constexpr double Step=380.;        // storey height
+    constexpr double WallH=360.;       // wall height under slab
+    constexpr double Slab=20.;         // slab thickness
+    constexpr int Storeys=11;
+    constexpr double DoorH=260., DoorW=220.;
+
+    struct FHotel
+    {
+        Kit& K;
+        explicit FHotel(Kit& In):K(In){}
+
+        int GuestWall(double X,double Y,double Base,double Half,int Support,double N,bool Balcony)
+        {
+            const int Id=K.Panel(ENightPart::Masonry);
+            K.RestOn(Id,Support);
+            const double T=20.,H=WallH,Sill=91.,Top=318.,HW=175.;
+            const double X0=X-Half,X1=X+Half,Z1=Base+H;
+            const double PierW=Half-HW;
+            // side piers (blocking)
+            K.Solid(Id,V(X0+PierW*.5,Y,Base+H*.5),V(PierW*.5,T*.5,H*.5),Coral);
+            K.Solid(Id,V(X1-PierW*.5,Y,Base+H*.5),V(PierW*.5,T*.5,H*.5),Coral);
+            // under sill and above window (blocking)
+            if(!Balcony)K.Solid(Id,V(X,Y,Base+Sill*.5),V(HW,T*.5,Sill*.5),Coral);
+            K.Solid(Id,V(X,Y,(Base+Top+Z1)*.5),V(HW,T*.5,(Z1-Base-Top)*.5),Coral);
+            // coral light face blocks, stepped in three bands
+            const double Bands[4]={Base,Base+120.,Base+240.,Z1};
+            for(int i=0;i<3;++i)
+            {
+                const double D=T+4.+i*4.,zc=(Bands[i]+Bands[i+1])*.5,hz=(Bands[i+1]-Bands[i])*.5;
+                K.Box(Id,V(X0+PierW*.5,Y+N*D*.5,zc),V(PierW*.5-T*.25,D*.5,hz-6.),i%2?CoralLight:Coral);
+                K.Box(Id,V(X1-PierW*.5,Y+N*D*.5,zc),V(PierW*.5-T*.25,D*.5,hz-6.),i%2?CoralLight:Coral);
+            }
+            // brass frame around window
+            const double F=6.,Bottom=Balcony?0.:Sill;
+            K.Box(Id,V(X-HW,Y,Base+(Bottom+Top)*.5),V(F,T+F,(Top-Bottom)*.5+F),Brass);
+            K.Box(Id,V(X+HW,Y,Base+(Bottom+Top)*.5),V(F,T+F,(Top-Bottom)*.5+F),Brass);
+            K.Box(Id,V(X,Y,Base+Top),V(HW+F,T+F,F),Brass);
+            // stepped saffron sill + jade sill cap
+            if(!Balcony)K.Box(Id,V(X,Y+N*(T*.5+6.),Base+Sill),V(HW+F,10.,6.),JadeDark);
+            if(!Balcony)K.Box(Id,V(X,Y+N*(T*.5+3.),Base+Sill-8.),V(HW+14.,8.,6.),Saffron);
+            if(!Balcony)K.Box(Id,V(X,Y+N*(T*.5+1.),Base+Sill-18.),V(HW+26.,6.,5.),Saffron);
+            // stepped brass trim over window and at wall top
+            K.Box(Id,V(X,Y+N*(T*.5+2.),Base+Top+12.),V(HW+10.,6.,5.),Brass);
+            K.Box(Id,V(X,Y+N*(T*.5+4.),Base+Top+24.),V(HW+22.,8.,5.),Saffron);
+            K.Box(Id,V(X,Y+N*(T*.5+2.),Z1-6.),V(Half,6.,5.),Saffron);
+            K.Box(Id,V(X,Y+N*(T*.5+4.),Z1-16.),V(Half-12.,8.,5.),Brass);
+            // art deco sunburst relief above window
+            const V C(X,Y+N*(T+3.),Base+Top+28.);
+            K.Rod(Id,C,C+V(0,N*4.,0),5.,Brass,6);
+            for(int i=0;i<7;++i)
+            {
+                const double A=(-.5+i/6.)*2.6,r=34.+12.*(i%2);
+                const double dx=FMath::Sin(A)*r,dz=FMath::Cos(A)*r;
+                K.Rod(Id,C+V(0,N*2.,0),C+V(dx,N*2.,dz),2.5,i%2?Saffron:Brass,4);
+            }
+            // vertical jade ribs on piers
+            K.Box(Id,V(X0+PierW*.5,Y+N*(T+2.),Base+H*.5),V(4.,3.,(H-40.)*.5),Jade);
+            K.Box(Id,V(X1-PierW*.5,Y+N*(T+2.),Base+H*.5),V(4.,3.,(H-40.)*.5),Jade);
+            return Id;
+        }
+
+        // One landing per level on each side. Keep the return flight over
+        // the stair footprint, clear of the doors into the entrance halls.
+        int StairWing(int Side,int Level,int Below,TArray<V>& Route)
+        {
+            const double Base=Level*Step,S=Side,Rise=Step*.5,Mid=Base+Rise;
+            const double Out=S>0?0.:UE_DOUBLE_PI;
+            const int Lift=K.Stairs(V(S*1710.,-185.,Base),Out,480.,Rise,290.,Cream,JadeDark);
+            K.RestOn(Lift,Below);
+            const int Turn=K.Panel(ENightPart::Floor);
+            K.RestOn(Turn,Lift);
+            K.Solid(Turn,V(S*2365.,0,Mid-10.),V(175,360,10),Marble);
+            K.Box(Turn,V(S*2365.,0,Mid-24.),V(171,356,4),Saffron);
+            const int Return=K.Stairs(V(S*2190.,185.,Mid),Out+UE_DOUBLE_PI,480.,Rise,290.,Cream,JadeDark);
+            K.RestOn(Return,Turn);
+            // The open balusters belong to the steps, so they come down
+            // with the flight. A single tilted box catches the player.
+            auto Rails=[&](int Id,V Foot,V End)
+            {
+                const V Rail=End-Foot;
+                const FQuat Frame=Rail.Rotation().Quaternion();
+                for(int Edge:{-1,1})
+                {
+                    const V A=Foot+V(0,Edge*141,0),B=End+V(0,Edge*141,0);
+                    K.Block(Id,(A+B)*.5+V(0,0,42),V(Rail.Size()*.5-13.,4.,37.),Frame);
+                    K.Rod(Id,A+V(0,0,88),B+V(0,0,88),5.,Brass,6);
+                    K.Rod(Id,A+V(0,0,30),B+V(0,0,30),3.,Jade,4);
+                    for(int I=0;I<=6;++I)
+                    {
+                        const V P=A+Rail*(I/6.);
+                        K.Rod(Id,P,P+V(0,0,90),I==0||I==6?6.:3.,JadeDark,5);
+                    }
+                }
+            };
+            Rails(Lift,V(S*1710.,-185.,Base),V(S*2190.,-185.,Mid));
+            Rails(Return,V(S*2190.,185.,Mid),V(S*1710.,185.,Base+Step));
+            // Walk on the inside of the turns, keeping over two capsule
+            // radii between a turning point and the end of each railing.
+            for(const V& P:TArray<V>{{1605.,-151.,Base},{1710.,-151.,Base},{2190.,-151.,Mid},
+                {2295.,-151.,Mid},{2295.,151.,Mid},{2190.,151.,Mid},{1710.,151.,Base+Step},
+                {1605.,151.,Base+Step},{1605.,0.,Base+Step}})
+                Route.Add(V(S*P.X,P.Y,P.Z));
+            return Return;
+        }
+
+        // A pair of open-sided lantern towers carry the landings, with an
+        // overlook at every turn. Supports can be shot out independently.
+        int Lantern(int Side,int Level,int LandingSupport)
+        {
+            const double S=Side,H=Level*Step;
+            const int Frame=K.Panel(ENightPart::Masonry);
+            if(Level)K.RestOn(Frame,LandingSupport);
+            for(int E:{-1,1})
+            {
+                K.Solid(Frame,V(S*2516,E*350,H+190),V(31,30,190),Coral);
+                K.Box(Frame,V(S*2548,E*350,H+190),V(5,21,175),JadeDark);
+                for(int Flute:{-1,0,1})
+                    K.Box(Frame,V(S*2554,E*350+Flute*12,H+190),V(2,2,161),Brass);
+                K.Box(Frame,V(S*2516,E*350,H+17),V(39,39,17),Jade);
+                K.Box(Frame,V(S*2516,E*350,H+33),V(44,44,4),Saffron);
+                K.Box(Frame,V(S*2516,E*350,H+365),V(40,40,15),Cream);
+                K.Solid(Frame,V(S*2340,E*355,H+226),V(150,8,46),JadeDark);
+                K.Box(Frame,V(S*2340,E*355,H+276),V(151,11,5),Brass);
+            }
+            K.Solid(Frame,V(S*2533,0,H+224),V(9,322,54),Jade);
+            K.Box(Frame,V(S*2533,0,H+281),V(16,322,5),Brass);
+            K.Box(Frame,V(S*2539,0,H+171),V(16,322,5),Saffron);
+            for(int I=-3;I<=3;++I)
+            {
+                K.Box(Frame,V(S*2544,90*I,H+224),V(5,21,21),JadeDark,FQuat(V::ForwardVector,UE_DOUBLE_PI*.25));
+                K.Box(Frame,V(S*2549,90*I,H+224),V(3,13,13),I?Brass:GlassLit,FQuat(V::ForwardVector,UE_DOUBLE_PI*.25));
+            }
+            return Frame;
+        }
+
+        void Furnish(int Level,int Side,int Index,int Floor,double X,double Base)
+        {
+            const int P=K.Panel(ENightPart::Prop);
+            K.RestOn(P,Floor);
+            const double S=Side,F=Base,M=Index%2?1.:-1.;      // M mirrors the layout per room
+            auto B=[&](double x,double y,double z,double hx,double hy,double hz,Ink c){K.Box(P,V(X+x,S*y,F+z),V(hx,hy,hz),c);};
+            auto D=[&](double x,double y,double z,double hx,double hy,double hz,Ink c){K.Solid(P,V(X+x,S*y,F+z),V(hx,hy,hz),c);};
+            auto R=[&](double ax,double ay,double az,double bx,double by,double bz,double r,Ink c,int n=8){K.Rod(P,V(X+ax,S*ay,F+az),V(X+bx,S*by,F+bz),r,c,n);};
+            auto Art=[&](double x,double y,double z,double w,double h,Ink c)  // framed hanging art on a partition
+            {
+                B(x,y,z,3.,w+6.,h+6.,Brass); B(x-3.*FMath::Sign(x),y,z,1.,w,h,c);
+                B(x-5.*FMath::Sign(x),y,z+h*.35,1.,w*.7,h*.18,Saffron);
+            };
+            auto Lamp=[&](double x,double y)                           // lit table lamp
+            {
+                R(x,y,0.,x,y,26.,3.,Brass); B(x,y,38.,13.,13.,11.,GlassLit);
+            };
+            const Ink Accent[6]={Velvet,Jade,JadeDark,Slate,Saffron,Coral};
+            const Ink Cloth[6]={Linen,Cream,Linen,Marble,Linen,Cream};
+            const int Ci=(Level+Index*2+(Side>0?1:0))%6;
+            const Ink A=Accent[Ci],C=Cloth[Ci];
+            const double bx=277.*M,lx=-277.*M;                      // main / secondary bay centres
+            const int Type=(Level*5+Index*2+(Side>0?1:0))%8;
+            B(bx,820.,1.,120.,300.,1.,A);                           // rug under the main bay
+            switch(Type)
+            {
+            case 0:  // luxury bedroom suite
+                D(bx,1000.,28.,85.,165.,28.,Teak);
+                B(bx,1000.,60.,80.,160.,6.,C); B(bx,1000.,68.,80.,100.,3.,Linen);
+                B(bx,880.,70.,80.,45.,3.,A); B(bx,860.,73.,80.,8.,1.,Linen); B(bx,900.,73.,80.,8.,1.,Linen);
+                B(bx-40.,1120.,78.,32.,18.,8.,Cream); B(bx+40.,1120.,78.,32.,18.,8.,Cream);
+                B(bx,1175.,100.,90.,5.,90.,Velvet); B(bx,1170.,195.,90.,3.,3.,Brass);
+                for(int i=0;i<4;++i) R(bx,1168.,150.,bx-60.+i*40.,1168.,235.,2.,i%2?Saffron:Brass,4);
+                B(bx-108.,1150.,28.,14.,20.,28.,Teak); B(bx+108.,1150.,28.,14.,20.,28.,Teak);
+                Lamp(bx-108.,1150.); Lamp(bx+108.,1150.);
+                D(lx,1140.,100.,95.,35.,100.,Teak);
+                B(lx,1100.,100.,3.,3.,96.,Brass); B(lx-30.,1102.,60.,3.,2.,12.,Brass); B(lx+30.,1102.,60.,3.,2.,12.,Brass);
+                B(lx,640.,74.,95.,30.,4.,Teak);
+                R(lx-85.,620.,0.,lx-85.,620.,70.,4.,Brass); R(lx+85.,620.,0.,lx+85.,620.,70.,4.,Brass);
+                R(lx-85.,665.,0.,lx-85.,665.,70.,4.,Brass); R(lx+85.,665.,0.,lx+85.,665.,70.,4.,Brass);
+                B(lx,580.,45.,18.,18.,3.,A); R(lx,565.,0.,lx,565.,44.,5.,Brass);
+                Art(-399.*M,800.,200.,60.,45.,Level%2?Jade:Saffron);
+                break;
+            case 1:  // library
+                D(-305.*M,800.,120.,95.,380.,120.,Teak);
+                for(int i=0;i<4;++i) B(-305.*M,800.,45.+i*60.,90.,375.,3.,Teak);
+                for(int i=0;i<6;++i) R(-215.*M,460.+i*110.,60.+(i%3)*60.,-215.*M,520.+i*110.,60.+(i%3)*60.,9.,Accent[(Ci+i)%6],6);
+                D(bx,920.,35.,50.,50.,35.,Velvet);
+                B(bx,965.,85.,50.,10.,50.,Velvet); B(bx-50.,920.,65.,8.,45.,8.,Velvet); B(bx+50.,920.,65.,8.,45.,8.,Velvet);
+                R(bx+90.,1000.,0.,bx+90.,1000.,150.,3.,Brass); B(bx+90.,1000.,162.,14.,14.,12.,GlassLit);
+                B(bx-80.,800.,50.,22.,22.,4.,Teak); R(bx-80.,800.,0.,bx-80.,800.,46.,4.,Brass);
+                B(bx-80.,800.,57.,16.,12.,3.,Saffron); B(bx-72.,804.,63.,14.,10.,3.,Jade);
+                R(-200.*M,1130.,0.,-200.*M,1130.,90.,4.,Brass); R(-200.*M,1130.,100.,-200.*M,1130.,150.,28.,Jade);
+                Art(399.*M,560.,200.,50.,60.,Velvet);
+                break;
+            case 2:  // luggage and concierge
+                D(bx,700.,55.,110.,35.,55.,Teak); B(bx,700.,112.,116.,42.,4.,Marble);
+                R(bx-60.,700.,116.,bx-60.,700.,136.,9.,Brass,12); B(bx,740.,200.,90.,4.,50.,Teak);
+                for(int i=0;i<4;++i) {R(bx-60.+i*40.,735.,190.,bx-60.+i*40.,735.,175.,2.,Brass,4); B(bx-60.+i*40.,730.,168.,4.,2.,7.,Saffron);}
+                R(bx,700.,360.,bx,700.,300.,2.,Brass); B(bx,700.,290.,18.,18.,12.,GlassLit);
+                B(lx,1100.,25.,60.,40.,25.,Slate); B(lx,1100.,25.,8.,42.,26.,Brass); B(lx-20.,1100.,25.,62.,3.,26.,Brass);
+                B(lx+7.,1100.,68.,50.,35.,18.,Teak); B(lx+7.,1100.,68.,3.,37.,19.,Brass); B(lx-20.,1100.,68.,52.,3.,19.,Brass);
+                B(lx,950.,20.,45.,35.,20.,A); B(lx,950.,20.,47.,3.,21.,Brass);
+                B(-215.*M,690.,20.,38.,72.,3.,Teak);
+                for(int i=0;i<4;++i) R((i%2?-180.:-250.)*M,(i<2?620.:760.),16.,(i%2?-180.:-250.)*M,(i<2?620.:760.),112.,3.,Brass);
+                R(-180.*M,620.,112.,-180.*M,760.,112.,3.,Brass); R(-250.*M,620.,112.,-250.*M,760.,112.,3.,Brass);
+                R(-180.*M,620.,112.,-250.*M,620.,112.,3.,Brass); R(-180.*M,760.,112.,-250.*M,760.,112.,3.,Brass);
+                for(int i=0;i<4;++i) R((i%2?-180.:-250.)*M,(i<2?620.:760.),0.,(i%2?-180.:-250.)*M,(i<2?620.:760.),14.,8.,Dark,6);
+                B(-215.*M,690.,40.,30.,25.,15.,Velvet);
+                Art(-399.*M,450.,200.,45.,60.,Coral);
+                break;
+            case 3:  // chef kitchen
+                D(-305.*M,800.,45.,95.,390.,45.,Cream); B(-305.*M,800.,92.,100.,395.,4.,Marble); B(-305.*M,800.,84.,98.,395.,2.,Brass);
+                B(-305.*M,560.,96.,35.,25.,1.,Glass); R(-335.*M,560.,96.,-335.*M,560.,130.,3.,Brass); R(-335.*M,560.,130.,-315.*M,560.,130.,3.,Brass);
+                B(-305.*M,1000.,96.,45.,35.,2.,Slate); R(-330.*M,985.,98.,-330.*M,985.,102.,10.,Dark,8); R(-280.*M,1015.,98.,-280.*M,1015.,102.,10.,Dark,8);
+                B(-305.*M,1000.,250.,60.,45.,6.,Brass); B(-305.*M,1000.,310.,30.,30.,50.,Slate);
+                for(int i=0;i<3;++i) {R((-345.+i*40.)*M,1000.,244.,(-345.+i*40.)*M,1000.,230.,2.,Brass,4); R((-345.+i*40.)*M,1000.,230.,(-345.+i*40.)*M,1000.,216.,9.,Saffron,8);}
+                D(bx,850.,45.,85.,120.,45.,Teak); B(bx,850.,92.,90.,125.,4.,Marble);
+                B(bx-30.,830.,99.,30.,20.,3.,Teak); R(bx+40.,880.,97.,bx+40.,880.,112.,14.,Cream,10); R(bx+40.,880.,112.,bx+36.,884.,124.,6.,Leaf,6);
+                R(bx,740.,300.,bx,960.,300.,3.,Brass); R(bx,740.,300.,bx,740.,360.,2.,Brass); R(bx,960.,300.,bx,960.,360.,2.,Brass);
+                R(bx-30.,800.,270.,bx-30.,800.,296.,12.,Slate,10); R(bx+30.,900.,275.,bx+30.,900.,296.,10.,Slate,10);
+                B(bx-45.,690.,66.,16.,16.,4.,Velvet); R(bx-45.,690.,0.,bx-45.,690.,62.,5.,Brass);
+                B(bx+45.,690.,66.,16.,16.,4.,Velvet); R(bx+45.,690.,0.,bx+45.,690.,62.,5.,Brass);
+                Art(399.*M,480.,200.,40.,50.,Saffron);
+                break;
+            case 4:  // cafe corner
+                D(-385.*M,800.,25.,15.,300.,25.,Teak); B(-395.*M,800.,72.,5.,300.,45.,Velvet);
+                for(int t=0;t<2;++t)
+                {
+                    const double y=t?950.:650.;
+                    R(-300.*M,y,100.,-300.*M,y,106.,35.,Marble,12); R(-300.*M,y,0.,-300.*M,y,100.,4.,Brass); R(-300.*M,y,0.,-300.*M,y,4.,20.,Slate,10);
+                    R(-290.*M,y,106.,-290.*M,y,116.,5.,Cream,6); R(-290.*M,y,106.,-290.*M,y,108.,9.,Cream,8);
+                    R(-310.*M,y,106.,-310.*M,y,120.,3.,GlassLit,6);
+                    B(-215.*M,y,45.,18.,18.,3.,Teak); B(-200.*M,y,75.,3.,18.,28.,Teak); R(-215.*M,y-12.,0.,-215.*M,y-12.,42.,4.,Brass); R(-215.*M,y+12.,0.,-215.*M,y+12.,42.,4.,Brass);
+                }
+                D(bx,1100.,50.,110.,40.,50.,Teak); B(bx,1100.,102.,116.,44.,4.,Marble); R(bx-110.,1050.,22.,bx+110.,1050.,22.,4.,Brass);
+                R(bx+60.,1100.,106.,bx+60.,1100.,112.,18.,Brass,12); R(bx+60.,1100.,112.,bx+60.,1100.,124.,8.,Cream,8);
+                for(int i=0;i<3;++i) B(bx-70.+i*45.,1100.,240.,21.,42.,4.,i%2?C:A);
+                R(bx-70.,1100.,244.,bx-70.,1100.,360.,2.,Brass); R(bx+20.,1100.,244.,bx+20.,1100.,360.,2.,Brass);
+                Art(399.*M,520.,200.,45.,55.,Dark);
+                break;
+            case 5:  // music salon
+                D(bx,1010.,75.,90.,110.,14.,Dark); B(bx,1030.,94.,88.,105.,4.,A);
+                R(bx-70.,920.,0.,bx-70.,920.,61.,5.,Dark); R(bx+70.,920.,0.,bx+70.,920.,61.,5.,Dark); R(bx,1110.,0.,bx,1110.,61.,5.,Dark);
+                B(bx,885.,82.,70.,10.,3.,Cream); for(int i=0;i<3;++i) B(bx-35.+i*35.,883.,86.,4.,6.,1.,Slate);
+                B(bx,935.,110.,30.,2.,20.,Brass); B(bx,933.,110.,1.,24.,16.,Cream);
+                B(bx,810.,46.,50.,15.,4.,Velvet); R(bx-40.,810.,0.,bx-40.,810.,42.,4.,Brass); R(bx+40.,810.,0.,bx+40.,810.,42.,4.,Brass);
+                R(-220.*M,1130.,0.,-220.*M,1130.,150.,4.,Brass); R(-220.*M,1130.,20.,-265.*M,1130.,80.,14.,Teak,10);
+                for(int i=0;i<3;++i) R(-222.*M,1122.+i*8.,145.,-258.*M,1122.+i*8.,78.,1.,Brass,4);
+                D(lx,650.,35.,35.,35.,35.,Teak); R(lx,650.,70.,lx,650.,108.,6.,Brass); R(lx,650.,108.,lx+30.*M,620.,150.,22.,Brass,10);
+                R(lx,650.,70.,lx,650.,73.,14.,Dark,10);
+                Art(-399.*M,900.,210.,55.,65.,Velvet);
+                R(399.*M,700.,200.,385.*M,700.,200.,3.,Brass); B(382.*M,700.,212.,10.,10.,12.,GlassLit);
+                break;
+            case 6:  // tropical spa
+                D(bx,1060.,35.,85.,110.,35.,Marble); B(bx,1060.,74.,72.,97.,2.,Water); B(bx,1060.,71.,85.,110.,2.,Brass);
+                R(bx-80.,1150.,71.,bx-80.,1150.,110.,3.,Brass); R(bx-80.,1150.,110.,bx-55.,1150.,110.,3.,Brass); B(bx,930.,8.,60.,15.,8.,Marble);
+                for(int i=0;i<7;++i) R(-395.*M,410.+i*125.,0.,-395.*M,410.+i*125.,300.,6.,Jade,6);
+                R(-395.*M,400.,90.,-395.*M,1170.,90.,4.,Teak); R(-395.*M,400.,220.,-395.*M,1170.,220.,4.,Teak);
+                B(lx,760.,32.,45.,85.,6.,Cream); B(lx,690.,62.,45.,8.,30.,Cream); R(lx-35.,820.,0.,lx-35.,820.,26.,4.,Brass); R(lx+35.,820.,0.,lx+35.,820.,26.,4.,Brass);
+                B(lx,800.,38.,30.,20.,3.,A);
+                R(-200.*M,480.,0.,-200.*M,480.,30.,18.,Soil,10);
+                R(-200.*M,480.,30.,-200.*M,480.,100.,4.,Leaf); R(-200.*M,480.,60.,-170.*M,450.,130.,4.,Leaf); R(-200.*M,480.,60.,-230.*M,510.,125.,4.,Leaf); R(-200.*M,480.,60.,-215.*M,445.,120.,4.,Leaf);
+                R(bx+120.,900.,0.,bx+120.,900.,24.,5.,GlassLit,6); R(bx-120.,900.,0.,bx-120.,900.,24.,5.,GlassLit,6); R(bx+120.,1180.,0.,bx+120.,1180.,24.,5.,GlassLit,6);
+                R(lx,1000.,360.,lx,1000.,300.,2.,Brass); B(lx,1000.,285.,16.,16.,15.,GlassLit);
+                break;
+            default:  // art deco lounge and study
+                D(bx,1000.,30.,55.,110.,30.,A); B(bx+40.,1060.,72.,15.,60.,40.,A);
+                R(bx,900.,75.,bx,1100.,75.,10.,Cream); R(bx-35.,910.,0.,bx-35.,910.,20.,3.,Brass); R(bx+35.,910.,0.,bx+35.,910.,20.,3.,Brass); R(bx-35.,1090.,0.,bx-35.,1090.,20.,3.,Brass); R(bx+35.,1090.,0.,bx+35.,1090.,20.,3.,Brass);
+                D(lx,1100.,50.,55.,30.,50.,Brass); B(lx,1100.,104.,58.,33.,3.,Glass); B(lx,1100.,55.,58.,33.,3.,Glass);
+                R(lx-30.,1100.,107.,lx-30.,1100.,140.,6.,Jade); R(lx-10.,1100.,107.,lx-10.,1100.,132.,6.,Saffron); R(lx+10.,1100.,107.,lx+10.,1100.,145.,6.,Velvet); R(lx+30.,1100.,107.,lx+30.,1100.,128.,6.,Glass);
+                R(lx-45.,1075.,0.,lx-45.,1075.,14.,8.,Dark,6); R(lx+45.,1075.,0.,lx+45.,1075.,14.,8.,Dark,6);
+                B(lx,600.,74.,90.,30.,4.,Teak); R(lx-80.,585.,0.,lx-80.,585.,70.,4.,Brass); R(lx+80.,585.,0.,lx+80.,585.,70.,4.,Brass); R(lx-80.,620.,0.,lx-80.,620.,70.,4.,Brass); R(lx+80.,620.,0.,lx+80.,620.,70.,4.,Brass);
+                R(-401.*M,600.,190.,-396.*M,600.,190.,32.,Glass,12);
+                for(int i=0;i<4;++i) R(-399.*M,600.,190.,-399.*M,600.+(-1.+i*.66)*55.,190.+45.,2.,Brass,4);
+                Art(-399.*M,850.,215.,50.,60.,Jade); Art(-399.*M,850.,130.,50.,25.,Coral);
+                Lamp(lx,660.);
+                break;
+            }
+            if(Level%3==1) {R(bx+110.,480.,0.,bx+110.,480.,60.,10.,Teak,10); R(bx+110.,480.,60.,bx+110.,480.,95.,4.,Leaf);}  // floor vase, some rooms
+        }
+
+        // The lift carpet and jambs share the house paint, but each
+        // level has its own colour and every suite has a readable number.
+        Ink Livery(int Level) const
+        {
+            static const Ink Hues[]={{0x8d183e},{0x115369},{0x674080},{0x0d735d},{0x9b3e23},{0x0d456c}};
+            return Hues[Level%6];
+        }
+
+        void Runner(int Level,int Deck)
+        {
+            const double H=Level*Step;
+            const Ink Weave=Livery(Level);
+            K.Box(Deck,V(0,0,H+1.),V(1475,143,1.),Weave);
+            for(int Dir:{-1,1})
+            {
+                K.Box(Deck,V(0,Dir*129,H+2.3),V(1475,2,.3),Saffron);
+                K.Box(Deck,V(0,Dir*136,H+2.3),V(1475,1,.3),Cream);
+            }
+            for(int I=-3;I<=3;++I)
+            {
+                const V P(430*I,0,H);
+                const FQuat Q(V::UpVector,UE_DOUBLE_PI*.25);
+                K.Box(Deck,P+V(0,0,2.4),V(31,31,.35),Saffron,Q);
+                K.Box(Deck,P+V(0,0,3.1),V(27,27,.35),Weave,Q);
+                K.Box(Deck,P+V(0,0,3.7),V(9,9,.3),Cream,Q);
+                if(Level && I%2==0)
+                {
+                    // Low-profile radial light, attached to the ceiling.
+                    K.Rod(Deck,P-V(0,0,20),P-V(0,0,31),48,JadeDark,8);
+                    K.Rod(Deck,P-V(0,0,31),P-V(0,0,35),40,Brass,8);
+                    K.Rod(Deck,P-V(0,0,35),P-V(0,0,48),30,GlassLit,10);
+                }
+            }
+        }
+
+        void SuiteDoor(int Front,int Level,int Side,int Index,double X)
+        {
+            const double Base=Level*Step;
+            const Ink Enamel=Livery(Level);
+            auto B=[&](double U,double Y,double H,double W,double D,double R,Ink C)
+            {
+                K.Box(Front,V(X-U*Side,Y*Side,Base+H),V(W,D,R),C);
+            };
+            for(int E:{-1,1})
+            {
+                B(270*E,287,41,159,4,41,Enamel);
+                B(270*E,283,83,159,4,3,Brass);
+                B(270*E,282,10,159,3,10,Teak);
+                B(119*E,285,130,11,8,130,Teak);
+                B(115*E,276,130,2,2,127,Brass);
+                B(392*E,284,180,12,7,180,Teak);
+                B(392*E,275,180,4,3,156,Brass);
+                B(166*E,281,192,12,8,36,JadeDark);
+                B(166*E,271,195,8,4,23,GlassLit);
+                B(166*E,268,195,1,2,24,Brass);
+            }
+            B(0,284,337,430,8,18,Enamel);
+            B(0,275,320,430,3,3,Saffron);
+            B(0,282,263,139,7,8,Teak);
+            B(0,278,298,83,6,29,Brass);
+            B(0,270,298,79,4,25,JadeDark);
+            // Seven short raised strokes survive the distance at which
+            // the player has to choose a room. Local U faces the viewer.
+            const int Number=(Level+1)*100+1+2*Index+int(Side>0);
+            constexpr uint8 Strokes[]={63,6,91,79,102,109,125,7,127,111};
+            int Scale=Number>=1000?1000:100;
+            for(int D=0;Scale;++D,Scale/=10)
+            {
+                const int Mask=Strokes[(Number/Scale)%10];
+                const double U=36.*(D-(Number>=1000?1.5:1.));
+                if(Mask&1)B(U,265,314,9,1.8,2,GlassLit);
+                if(Mask&2)B(U+10,265,306,2,1.8,7,GlassLit);
+                if(Mask&4)B(U+10,265,290,2,1.8,7,GlassLit);
+                if(Mask&8)B(U,265,282,9,1.8,2,GlassLit);
+                if(Mask&16)B(U-10,265,290,2,1.8,7,GlassLit);
+                if(Mask&32)B(U-10,265,306,2,1.8,7,GlassLit);
+                if(Mask&64)B(U,265,298,9,1.8,2,GlassLit);
+            }
+        }
+
+        // End panels carry a sunset mural. Its horizontal bands line up
+        // with the porch, making both entrances easy to find on foot.
+        void Sunset(int Part,int Level,int Direction,int Side,double X)
+        {
+            const double H=Level*Step;
+            const Ink C=Livery(Level);
+            const int U=Direction;
+            const V Mid(X+U*14.,Side*814.,H+187.);
+            auto B=[&](double D,double Y,double Z,double HX,double HY,double HZ,Ink Paint)
+            {
+                K.Box(Part,Mid+V(U*D,Y,Z),V(HX,HY,HZ),Paint);
+            };
+            for(int Sign:{-1,1})
+            {
+                B(1,405*Sign,-7,7,16,179,JadeDark);
+                B(8,405*Sign,-6,3,6,161,Saffron);
+                B(4,316*Sign,-3,6,39,126,C);
+                B(12,316*Sign,-7,4,5,96,Brass);
+                B(13,316*Sign,15,4,12,36,GlassLit);
+            }
+            B(0,0,0,7,226,130,Teak);
+            B(8,0,0,4,218,122,Brass);
+            B(13,0,0,3,211,115,JadeDark);
+            const V Ctr=Mid+V(U*17.,0.,-27.);
+            K.Rod(Part,Ctr,Ctr+V(U*5.,0.,0.),92,Level%2?Saffron:CoralLight,20);
+            for(int I=-6;I<=6;++I)
+            {
+                const double A=.225*I;
+                const V Ray(0,sin(A),cos(A));
+                K.Rod(Part,Ctr+Ray*98.,Ctr+Ray*(I%2?117.:133.),3.,Brass,4);
+            }
+            B(21,0,-69,6,211,46,C);
+            for(int I=0;I<4;++I)B(28,0,-39-I*18,2,117-I*24,3,Level?Saffron:GlassLit);
+        }
+
+        // One repeatable guest storey: slab, corridor walls with doors, partitions, exterior walls.
+        void GuestFloor(int Level,int Deck,const TArray<V>& East,const TArray<V>& West,TArray<int>& Lintels)
+        {
+            const double Base=Level*Step,T=20.,W=860.;
+            const int PerSide=Level<=7?3:2;
+            // one floor slab per room on the deck (ground level is root)
+            const double Yc=(300.+1280.)*.5,Yh=(1280.-300.)*.5;
+            double Cs[3]{};
+            TArray<int> Fl[2];
+            for(int Side=-1;Side<=1;Side+=2)
+            {
+                const int Si=Side>0?0:1;
+                for(int i=0;i<PerSide;++i)
+                {
+                    Cs[i]=(i-(PerSide-1)*.5)*W;
+                    const int Rf=K.Panel(ENightPart::Floor);
+                    if(Level>0) K.RestOn(Rf,Deck);
+                    K.Solid(Rf,V(Cs[i],Side*Yc,Base-Slab*.5),V(W*.5,Yh,Slab*.5),Marble);
+                    Fl[Si].Add(Rf);
+                }
+            }
+            // At the first setback the untouched 4.3 m strips become
+            // terraces. The upper facade steps in by half a guest bay.
+            for(int Side:{-1,1})
+                if(Level==7 || Level==Storeys-1)
+                {
+                    int Left=INDEX_NONE;
+                    for(int e:{-1,1})
+                    {
+                        const int Si=Side>0?0:1;
+                        const int Top=K.Panel(ENightPart::Roof);
+                        if(e<0)Left=Top;
+                        K.RestOn(Top,Fl[Si][e>0?PerSide-1:0]);
+                        const double Radius=Level==7?215.:430.,X=Level==7?1075.:430.;
+                        K.Solid(Top,V(e*X,Side*Yc,Base+Step-10.),V(Radius,Yh,10.),Marble);
+                        K.Solid(Top,V(e*X,Side*1268,Base+Step+39.),V(Radius,12,39),JadeDark);
+                        K.Box(Top,V(e*X,Side*1268,Base+Step+80.),V(Radius,15,4),Brass);
+                        if(Level==Storeys-1)
+                        {
+                            K.Solid(Top,V(e*850,Side*Yc,Base+Step+39.),V(10,Yh-21,39),JadeDark);
+                            K.Box(Top,V(e*850,Side*Yc,Base+Step+80.),V(14,Yh-22,4),Brass);
+                            if(e>0)SkyClub(Left,Top,Base+Step,Side);
+                        }
+                    }
+                }
+            for(int Side=-1;Side<=1;Side+=2)
+            {
+                const int Si=Side>0?0:1;
+                const double N=Side,YIn=Side*300.,YOut=Side*1270.;
+                for(int i=0;i<PerSide;++i)
+                {
+                    const double X=Cs[i];
+                    // corridor wall, one panel per door
+                    const int Front=K.Panel(ENightPart::Masonry);
+                    K.RestOn(Front,Fl[Si][i]);
+                    Lintels.Add(Front);
+                    SuiteDoor(Front,Level,Side,i,X);
+                    {
+                    const double J=(W*.5-DoorW*.5)*.5,Jx=DoorW*.5+J;
+                    K.Solid(Front,V(X-Jx,YIn,Base+WallH*.5),V(J,T*.5,WallH*.5),Cream);
+                    K.Solid(Front,V(X+Jx,YIn,Base+WallH*.5),V(J,T*.5,WallH*.5),Cream);
+                    K.Solid(Front,V(X,YIn,Base+(DoorH+WallH)*.5),V(DoorW*.5,T*.5,(WallH-DoorH)*.5),Cream);
+                    K.Box(Front,V(X,YIn-Side*(T*.5+1.),Base+DoorH),V(DoorW*.5+10.,2.,5.),Brass);
+                    }
+                    // shared partition on the -X side of this room, plus the far end wall
+                    for(int e=0;e<=1;++e)
+                    {
+                        if(e==1&&i<PerSide-1) continue;
+                        const int Part=K.Panel(ENightPart::Masonry);
+                        K.RestOn(Part,Fl[Si][i]);
+                        if(e==1 || i==0)Sunset(Part,Level,e?1:-1,Side,X+(e?1:-1)*W*.5);
+                        K.Solid(Part,V(X+(e?1:-1)*W*.5,Side*Yc,Base+WallH*.5),V(T*.5,Yh,WallH*.5),Cream);
+                    }
+                    // exterior window wall
+                    const int Window=GuestWall(X,YOut,Base,W*.5,Fl[Si][i],N,Level%2==1);
+                    Colonnade(Level,Side,i,X,Window,Fl[Si][i]);
+                    K.Chest(V(X,Side*1020.,Base),-Side*UE_DOUBLE_PI*.5,Fl[Si][i]);
+                    Furnish(Level,Side,i,Fl[Si][i],X,Base);
+                    // Test each room from both entrances, independently.
+                    for(auto* Path:{&East,&West})
+                    {
+                        TArray<V> P=*Path;
+                        P.Add(V(X,0,Base));
+                        P.Add(V(X,Side*884.,Base));
+                        K.Walk(MoveTemp(P));
+                    }
+                }
+            }
+        }
+
+        // Projecting side wings fold back to roof terraces at the two
+        // setbacks. The pool court and reception are on opposite sides.
+        void Veranda(int Side,int Level,int Deck)
+        {
+            const double H=Level*Step,S=Side;
+            const double Start=Level<=8?1290.:860.;
+            const double End=Level<=3?2690.:Level<=6?2130.:1710.;
+            for(int Dir:{-1,1})
+            {
+                const double D=Dir;
+                const int Floor=K.Panel(ENightPart::Floor);
+                const double Left=(End+Start)*.5,Half=(End-Start)*.5;
+                if(Level>0)K.RestOn(Floor,Deck);
+                // Main strip meets the gallery. Behind the stairs a
+                // narrower strip clears the edge of the landing turn.
+                K.Solid(Floor,V(S*(Start+1710.)*.5,D*790,H-10),V((1710.-Start)*.5,490,10),Marble);
+                if(End>1710.)
+                    K.Solid(Floor,V(S*(End+1710.)*.5,D*835,H-10),V((End-1710.)*.5,445,10),Marble);
+                K.Box(Floor,V(S*Left,D*1280,H-10),V(Half,10,8),Brass);
+                K.Box(Floor,V(S*End,D*835,H-10),V(9,445,8),Jade);
+                const int Rail=K.Panel(ENightPart::Masonry);
+                K.RestOn(Rail,Floor);
+                const double R=Level?86.:111.;
+                K.Solid(Rail,V(S*Left,D*1269,H+R*.5),V(Half,11,R*.5),JadeDark);
+                K.Box(Rail,V(S*Left,D*1269,H+R),V(Half+5,15,4),Brass);
+                if(Level || Dir<0)
+                {
+                    K.Solid(Rail,V(S*(End-10),D*829,H+R*.5),V(10,430,R*.5),JadeDark);
+                    K.Box(Rail,V(S*(End-10),D*829,H+R),V(14,432,4),Brass);
+                }
+                if(End>1710.)
+                {
+                    K.Solid(Rail,V(S*(End+1710.)*.5,D*399,H+43),V((End-1710.)*.5,9,43),JadeDark);
+                    K.Box(Rail,V(S*(End+1710.)*.5,D*399,H+88),V((End-1710.)*.5,13,4),Brass);
+                }
+                // Paired fluted columns and a shade band follow each
+                // step of the silhouette. Keep the doorway unobstructed.
+                for(int I=0;I<2;++I)
+                {
+                    const double U=End-57.,Y=D*(I?1204.:453.);
+                    const int Pillar=K.Panel(ENightPart::Masonry);
+                    K.RestOn(Pillar,Floor);
+                    const double Top=Level==3||Level==6||Level==10?144.:360.;
+                    K.Solid(Pillar,V(S*U,Y,H+Top*.5),V(26,26,Top*.5),CoralLight);
+                    for(int E:{-1,1})
+                    {
+                        K.Box(Pillar,V(S*(U+27),Y+E*15,H+Top*.5),V(3,3,Top*.46),Saffron);
+                        K.Box(Pillar,V(S*(U+E*15),Y+D*27,H+Top*.5),V(3,3,Top*.46),Saffron);
+                    }
+                    K.Box(Pillar,V(S*U,Y,H+12),V(35,35,12),Jade);
+                    K.Box(Pillar,V(S*U,Y,H+Top-16),V(34,34,12),JadeDark);
+                    K.Box(Pillar,V(S*U,Y,H+Top-4),V(41,41,4),Brass);
+                    if(Top<180.)K.Rod(Pillar,V(S*U,Y,H+Top),V(S*U,Y,H+Top+54),18,GlassLit,8);
+                    else if(!I)
+                    {
+                        K.Box(Pillar,V(S*(U+23),D*832,H+345),V(32,420,15),Coral);
+                        K.Box(Pillar,V(S*(U+48),D*832,H+327),V(10,420,4),Saffron);
+                        K.Box(Pillar,V(S*Left,D*1248,H+345),V(Half,32,15),Coral);
+                        K.Box(Pillar,V(S*Left,D*1276,H+328),V(Half,10,4),Saffron);
+                    }
+                }
+                if(!Level && Dir>0)Portico(Side,Floor);
+                else if(End-Start>610.)
+                {
+                    const int Bed=K.Panel(ENightPart::Prop);
+                    K.RestOn(Bed,Floor);
+                    const V P(S*Left,D*1090,H);
+                    K.Solid(Bed,P+V(0,0,32),V(Half*.52,76,32),Level%2?Coral:Teak);
+                    K.Box(Bed,P+V(0,0,65),V(Half*.52+7,83,5),Cream);
+                    K.Box(Bed,P+V(0,0,72),V(Half*.52-10,66,3),Level?Soil:Water);
+                    for(int I=-2;I<=2;++I)
+                    {
+                        V Spot=P+V(I*.20*Half,0,72);
+                        K.Rod(Bed,Spot,Spot+V(0,0,39),Level?9.:4.,Level?Jade:Brass,5);
+                        for(int T=0;T<5;++T)
+                        {
+                            const double Az=1.25664*T+I;
+                            const V A=Spot+V(0,0,33);
+                            K.Rod(Bed,A,A+V(41*cos(Az),41*sin(Az),T*9+14),Level?9.:3.,Level?(T%2?Leaf:Jade):Water,5);
+                        }
+                    }
+                }
+            }
+        }
+
+        void Build()
+        {
+            TArray<V> East,West;
+            TArray<int> Posts;
+            TArray<int> Mounts[2];
+            int Tower[2]={INDEX_NONE,INDEX_NONE};
+            for(int S:{-1,1})
+            {
+                auto& Path=S>0?East:West;
+                Path.Add(V(S*3180,780,0));
+                Path.Add(V(S*1605,780,0));
+                Path.Add(V(S*1605,0,0));
+            }
+            for(int Level=0;Level<=Storeys;++Level)
+            {
+                const double H=Step*Level;
+                const int Deck=K.Panel(ENightPart::Floor,360);
+                K.Solid(Deck,V(0,0,H-Slab*.5),V(1710.,300.,Slab*.5),Marble);
+                for(int Id:Posts)K.RestOn(Deck,Id);
+                Posts.Reset();
+                if(Level==Storeys)
+                {
+                    SunCrown(Deck,H);
+                    Marquee(1,Mounts[0]);
+                    Marquee(-1,Mounts[1]);
+                    for(int S:{-1,1})
+                    {
+                        K.Chest(V(S*905.,0,H),S>0?0.:UE_DOUBLE_PI,Deck);
+                        auto& Path=S>0?East:West;
+                        Path.Add(V(S*1041.,0.,H));
+                        // Keep both exits reachable on the deck. Otherwise a
+                        // looter changing sides would descend eleven floors
+                        // before going back up the opposite stair.
+                        TArray<V> Across=Path;
+                        for(V P:TArray<V>{{1041.,210.,H},{627.,210.,H},{627.,540.,H},
+                            {-627.,540.,H},{-627.,210.,H},{-1041.,210.,H},{-1041.,0.,H}})
+                            Across.Add(V(S*P.X,P.Y,P.Z));
+                        K.Walk(MoveTemp(Path));
+                        K.Walk(MoveTemp(Across));
+                    }
+                    break;
+                }
+                Runner(Level,Deck);
+                GuestFloor(Level,Deck,East,West,Posts);
+                // Two independent towers and the lintels above the rooms
+                // carry each gallery. Opening one wall cannot drop a floor.
+                for(int S:{-1,1})
+                {
+                    int& Leg=Tower[S>0?0:1];
+                    Leg=Lantern(S,Level,Leg);
+                    if(Level==2 || Level==5 || Level==8)Mounts[S>0?0:1].Add(Leg);
+                    Posts.Add(Leg);
+                    const int Flight=StairWing(S,Level,Deck,S>0?East:West);
+                    Posts.Add(Flight);
+                    Veranda(S,Level,Deck);
+                }
+            }
+        }
+
+        // The window, flutes and moulding break together per suite. A
+        // balcony has its own slab, supported by this room alone.
+        void Colonnade(int Level,int Side,int Bay,double Centre,int Front,int Floor)
+        {
+            const double Base=Level*Step,S=Side;
+            const bool Low=Level<=7,Up=(Level==7 || Level==10);
+            const int Last=Low?2:1;
+            const Ink Jewel[5]={Velvet,Saffron,Jade,Water,CoralLight};
+            int Id=Front;
+            auto B=[&](double x,double y,double z,double hx,double hy,double hz,Ink c){K.Box(Id,V(x,S*y,Base+z),V(hx,hy,hz),c);};
+            auto D=[&](double x,double y,double z,double hx,double hy,double hz,Ink c){K.Solid(Id,V(x,S*y,Base+z),V(hx,hy,hz),c);};
+            auto R=[&](V a,V b,double r,Ink c,int n=6){a.Y*=S;b.Y*=S;a.Z+=Base;b.Z+=Base;K.Rod(Id,a,b,r,c,n);};
+
+            auto Band=[&](double Inset,double Y,double Z,double Depth,double Height,Ink Coat,bool Solid=false)
+            {
+                const double Start=Centre-430.+(Bay==0?Inset:0.);
+                const double End=Centre+430.-(Bay==Last?Inset:0.);
+                if(Solid)D((Start+End)*.5,Y,Z,(End-Start)*.5,Depth,Height,Coat);
+                else B((Start+End)*.5,Y,Z,(End-Start)*.5,Depth,Height,Coat);
+            };
+            Band(-20.,1300.,364.,20.,4.,CoralLight);
+            Band(-20.,1308.,371.,28.,3.,Cream,true);
+            Band(0.,1312.,376.,32.,2.,Saffron);
+            Band(20.,1315.,378.,35.,2.,Brass);
+            Band(-14.,1284.,352.,4.,4.,Brass);
+
+            for(int i=Bay;i<=Bay+(Bay==Last?1:0);++i)
+            {
+                const double x=Centre+(i==Bay?-430.:430.);
+                D(x,1292.,180.,22.,14.,180.,Jade);
+                B(x,1294.,14.,28.,18.,14.,JadeDark);
+                B(x,1308.,14.,30.,6.,2.,Brass);
+                for(int g=-1;g<=1;++g)
+                {
+                    B(x+g*12.,1307.,190.,2.5,1.,150.,JadeDark);
+                    B(x+g*12.,1308.,190.,0.8,0.8,150.,g?GlassLit:Saffron);
+                }
+                // flared cap, larger at each setback top
+                B(x,1293.,338.,26.,16.,8.,Saffron);
+                B(x,1294.,350.,Up?40.:30.,Up?20.:17.,6.,JadeDark);
+                B(x,1295.,357.,Up?46.:34.,Up?22.:19.,3.,Brass);
+                R(V(x,1306.,328.),V(x,1320.,328.),5.,GlassLit,6);
+                if(Up)
+                {
+                    R(V(x,1300.,358.),V(x,1300.,470.),5.,Brass,6);
+                    R(V(x,1300.,470.),V(x,1300.,520.),7.,GlassLit,6);
+                }
+                R(V(x,1314.,30.),V(x,1330.,30.),6.,GlassLit,6);
+                // stained jewel fan motif, drawn from a brass hub
+                for(int Sg=-1;Sg<=1;Sg+=2)
+                    for(int r=0;r<9;++r)
+                    {
+                        const double A=(-1.+r/4.)*1.1,Len=r%2?62.:46.;
+                        R(V(x,1307.,200.),V(x+FMath::Sin(A)*Len,1312.,200.+Sg*FMath::Cos(A)*Len),3.,Jewel[(r+Level+i)%5],4);
+                    }
+                R(V(x,1305.,200.),V(x,1314.,200.),9.,Brass,8);
+            }
+            if(Level%2==0)return;
+            Id=K.Panel(ENightPart::Masonry);
+            K.RestOn(Id,Floor);
+            const double HX=Low?330.:300.,x=Centre;
+            D(x,1390.,-10.,HX,120.,10.,Marble);
+            B(x,1380.,-24.,HX-40.,100.,4.,Jade);
+            B(x,1390.,-31.,HX-90.,110.,3.,Saffron);
+            // low shootable balustrade for cover
+            D(x,1502.,48.,HX,6.,48.,Cream);
+            B(x,1502.,100.,HX,8.,4.,Brass);
+            B(x,1508.5,50.,HX-10.,1.5,22.,JadeDark);
+            for(int Sg=-1;Sg<=1;Sg+=2)
+            {
+                D(x+Sg*(HX-5.),1395.,40.,5.,105.,40.,Cream);
+                B(x+Sg*(HX-5.),1395.,84.,7.,110.,4.,Brass);
+                B(x+Sg*(HX-5.),1502.,104.,9.,9.,14.,Saffron);
+            }
+            // occasional vase
+            if((Level+Bay+(Side>0?1:0))%2==0)
+            {
+                const double px=x+HX-70.;
+                B(px,1468.,22.,16.,16.,22.,Teak);
+                B(px,1468.,46.,18.,18.,3.,Brass);
+                R(V(px-14.,1468.,44.),V(px-26.,1462.,92.),5.,Leaf,5);
+                R(V(px+14.,1468.,44.),V(px+26.,1474.,92.),5.,Leaf,5);
+                R(V(px,1468.,44.),V(px,1468.,100.),5.,Leaf,5);
+                B(px-26.,1462.,96.,8.,8.,6.,Saffron);B(px+26.,1474.,96.,8.,8.,6.,Velvet);
+            }
+        }
+
+        // Roof crown: four-faced brass radiant sun, clocktower and spire rising ~16m above Base.
+        void SunCrown(int Deck,double Base)
+        {
+            const int Id=K.Panel(ENightPart::Masonry);
+            K.RestOn(Id,Deck);
+            auto B=[&](double x,double y,double z,double hx,double hy,double hz,Ink c){K.Box(Id,V(x,y,z),V(hx,hy,hz),c);};
+            auto S=[&](double x,double y,double z,double hx,double hy,double hz,Ink c){K.Solid(Id,V(x,y,z),V(hx,hy,hz),c);};
+            auto R=[&](V a,V b,double r,Ink c,int n=6){K.Rod(Id,a,b,r,c,n);};
+
+            // stepped coral plinth (blocking), 740 footprint max
+            S(0,0,Base+30.,370.,370.,30.,Coral);
+            B(0,0,Base+62.,330.,330.,4.,Brass);
+            S(0,0,Base+95.,300.,300.,30.,CoralLight);
+            B(0,0,Base+127.,265.,265.,4.,Jade);
+
+            // tower shaft (blocking) with saffron and brass banding
+            const double S0=Base+130.,SH=520.,SZ=S0+SH*.5;
+            S(0,0,SZ,230.,230.,SH*.5,Coral);
+            B(0,0,S0+90.,236.,236.,8.,Saffron);
+            B(0,0,S0+180.,236.,236.,8.,Brass);
+            B(0,0,S0+420.,236.,236.,8.,Saffron);
+            // jade corner fins on shaft
+            for(int Sx=-1;Sx<=1;Sx+=2)for(int Sy=-1;Sy<=1;Sy+=2)
+                B(Sx*222.,Sy*222.,SZ,10.,10.,SH*.5,JadeDark);
+
+            // four-faced radiant sun + clock at Zc
+            const double Zc=S0+300.,F=230.;   // face plane offset, face half-width
+            const double Rr[4]={62.,100.,142.,178.};  // ray ring radii
+            for(int f=0;f<4;++f)
+            {
+                const V N(f==0?V(1,0,0):f==1?V(-1,0,0):f==2?V(0,1,0):V(0,-1,0));
+                const V T(f<2?V(0,1,0):V(1,0,0));
+                const V U(0,0,1);
+                const V C=N*(F+11.)+U*Zc;
+                // proud face plate
+                B(N.X*(F+4.),N.Y*(F+4.),Zc,f<2?4.:F-10.,f<2?F-10.:4.,F-25.,Slate);
+                // inset concentric rings: brass, jade enamel, brass
+                const double Ring[3]={56.,120.,168.};
+                for(int i=0;i<3;++i)
+                {
+                    const int Seg=20+(i*6);
+                    for(int s=0;s<Seg;++s)
+                    {
+                        const double A0=s*2.*UE_DOUBLE_PI/Seg,A1=(s+1)*2.*UE_DOUBLE_PI/Seg;
+                        const V P0=C+T*(cos(A0)*Ring[i])+U*(sin(A0)*Ring[i]),P1=C+T*(cos(A1)*Ring[i])+U*(sin(A1)*Ring[i]);
+                        R(P0,P1,3.5,i==1?Jade:Brass,4);
+                    }
+                }
+                // polished convex disk (hub)
+                K.Rod(Id,C-N*2.,C+N*14.,30.,Brass,12);
+                K.Rod(Id,C+N*14.,C+N*22.,16.,Saffron,8);
+                // bold clock hands: 10:08
+                R(C+N*11.,C+N*11.-T*74.+U*53.,7.,GlassLit,6);
+                R(C+N*11.,C+N*11.+T*104.+U*91.,5.,GlassLit,6);
+                // stylized radiant cheeks: saffron wedges flanking the disk
+                for(int Sgn=-1;Sgn<=1;Sgn+=2)
+                {
+                    const V Cheek=C+T*(Sgn*86.)-U*8.;
+                    R(Cheek-T*(Sgn*26.),Cheek+T*(Sgn*26.)+U*20.,7.,Saffron,4);
+                    R(Cheek+T*(Sgn*8.)+U*22.,Cheek-T*(Sgn*18.)-U*4.,5.,CoralLight,4);
+                }
+                // cut brass rays, two concentric tiers, alternating long/short
+                for(int i=0;i<16;++i)
+                {
+                    const double A=(i/16.)*2.*UE_DOUBLE_PI+.1;
+                    const V D=T*cos(A)+U*sin(A);
+                    const bool Long=i%2==0;
+                    R(C+D*Rr[0],C+D*(Long?Rr[3]:Rr[1]),5.,Brass,4);
+                    R(C+D*Rr[1],C+D*(Long?Rr[3]+8.:Rr[2]),3.,Long?Saffron:Brass,4);
+                    // jade enamel inlay studs between rays
+                    R(C+D*(Rr[0]-18.),C+D*(Rr[0]-8.),3.,Jade,4);
+                }
+                // proud fins at the four corners of the face
+                for(int Sgn=-1;Sgn<=1;Sgn+=2)
+                    B(N.X*(F+5)+T.X*Sgn*(F-10),N.Y*(F+5)+T.Y*Sgn*(F-10),Zc,6.,6.,F-21.,Brass);
+            }
+
+            // ornate stepped clocktower cap (blocking)
+            S(0,0,S0+560.,250.,250.,20.,Saffron);
+            B(0,0,S0+586.,222.,222.,6.,Brass);
+            S(0,0,S0+620.,190.,190.,30.,CoralLight);
+            B(0,0,S0+654.,165.,165.,5.,Jade);
+            // clocktower corner pinnacles
+            for(int Sx=-1;Sx<=1;Sx+=2)for(int Sy=-1;Sy<=1;Sy+=2)
+            {
+                R(V(Sx*205.,Sy*205.,S0+580.),V(Sx*205.,Sy*205.,S0+700.),8.,Brass,6);
+                R(V(Sx*205.,Sy*205.,S0+700.),V(Sx*205.,Sy*205.,S0+740.),4.,Saffron,4);
+            }
+            // lantern crown
+            S(0,0,S0+690.,120.,120.,35.,Brass);
+            B(0,0,S0+712.,100.,100.,6.,GlassLit);
+            // spire: tapering brass rod with jade collars and beacons
+            const double Sp=S0+725.,Top=Base+1650.;
+            R(V(0,0,Sp),V(0,0,Sp+120.),16.,Brass,8);
+            R(V(0,0,Sp+120.),V(0,0,Sp+260.),9.,Brass,6);
+            R(V(0,0,Sp+260.),V(0,0,Top),4.,Brass,4);
+            for(int i=1;i<=3;++i)
+                R(V(0,0,Sp+60.*i),V(0,0,Sp+60.*i+10.),18.-i*3.,Jade,6);
+            // beacons: hub lights and tip
+            for(int f=0;f<4;++f)
+            {
+                const V N(f==0?V(1,0,0):f==1?V(-1,0,0):f==2?V(0,1,0):V(0,-1,0));
+                R(N*150.+V(0,0,S0+690.),N*172.+V(0,0,S0+690.),7.,GlassLit,6);
+            }
+            R(V(0,0,Top-20.),V(0,0,Top+30.),7.,GlassLit,6);
+        }
+
+        void SkyClub(int Left,int Right,double Base,int Side)
+        {
+            const double S=Side;
+            const Ink Aqua(0x2fd0d8,.35f,.08f), AquaDeep(0x0f8fa8,.4f,.05f), Cobalt(0x1f4fa0,.6f),
+                Vermilion(0xd9432a,.7f), Ivory(0xf6eedc,.7f), Gold(0xd8b24a,.35f,.85f), White(0xf4f1ea,.85f),
+                Ripple(0xbff6f8,.15f,.0f,.6f), Bottle(0x2e7d3a,.3f,.1f), Banana(0x4fa832,.75f), Steel(0xc8ccd0,.3f,.8f);
+            auto Mk=[&](ENightPart P){const int Id=K.Panel(P);K.RestOn(Id,Left);K.RestOn(Id,Right);return Id;};
+            auto Y=[&](double y){return y*S;};
+
+            // shared: striped sun loungers, brass frames, tilted back rests, on the outer side of the through-lane
+            {
+                const int Id=Mk(ENightPart::Prop);
+                auto B=[&](double x,double y,double z,double hx,double hy,double hz,Ink c,FQuat R=FQuat::Identity){K.Box(Id,V(x,Y(y),Base+z),V(hx,hy,hz),c,R);};
+                auto R=[&](double x,double y0,double z0,double x1,double y1,double z1,double r,Ink c){K.Rod(Id,V(x,Y(y0),Base+z0),V(x1,Y(y1),Base+z1),r,c,6);};
+                for(int g=-1;g<=1;g+=2)
+                {
+                    const double X=g*622.;
+                    for(int e=-1;e<=1;e+=2) R(X+e*34.,745.,0.,X+e*34.,745.,36.,3.,Brass);
+                    for(int e=-1;e<=1;e+=2) R(X+e*34.,930.,0.,X+e*34.,930.,36.,3.,Brass);
+                    R(X-34.,745.,36.,X+34.,745.,36.,3.,Brass); R(X-34.,930.,36.,X+34.,930.,36.,3.,Brass);
+                    R(X-34.,745.,36.,X-34.,930.,36.,3.,Brass); R(X+34.,745.,36.,X+34.,930.,36.,3.,Brass);
+                    R(X,745.,36.,X,930.,36.,3.,Brass);
+                    for(int k=0;k<7;++k)  // striped canvas seat (non-blocking)
+                        B(X,770.+k*22.,42.,38.,10.,3.,k%2?Vermilion:Ivory);
+                    B(X,862.,45.,36.,48.,6.,White);   // white cushion
+                    K.Block(Id,V(X,Y(840.),Base+25.),V(38.,92.,24.));
+                    K.Block(Id,V(X,Y(984.),Base+96.),V(38.,78.,5.),FQuat(V::ForwardVector,S*.72));  // blocking pad under cushion
+                    for(int k=0;k<5;++k)  // tilted back rest
+                        B(X,960.+k*16.,70.+k*14.,38.,8.,3.,k%2?Ivory:Vermilion,FQuat(V::ForwardVector,S*.72));
+                    B(X,1024.,140.,34.,6.,16.,White,FQuat(V::ForwardVector,S*.72));  // headrest pillow
+                    R(X-34.,930.,36.,X-34.,1030.,150.,3.,Brass); R(X+34.,930.,36.,X+34.,1030.,150.,3.,Brass);
+                }
+            }
+
+            if(Side<0)
+            {
+                // NORTH: turquoise tiled spa pool on striped blue-gold sun deck
+                const int Deck=Mk(ENightPart::Floor), Pool=K.Panel(ENightPart::Masonry), Kit2=Pool;
+                K.RestOn(Pool,Deck);
+                // striped sun deck (blocking edge slabs)
+                for(int k=0;k<8;++k)
+                {
+                    const double y=760.+k*52.;
+                    K.Box(Deck,V(0,Y(y),Base+5.),V(560.,26.,5.),k%2?Cobalt:Gold);
+                }
+                K.Block(Deck,V(0,Y(942.),Base+5.),V(560.,208.,5.));
+                // pool basin with tiled lip (lip blocking)
+                K.Box(Pool,V(0,Y(960.),Base+14.),V(300.,120.,10.),AquaDeep);
+                K.Solid(Pool,V(0,Y(835.),Base+22.),V(330.,20.,18.),Aqua);
+                K.Solid(Pool,V(0,Y(1085.),Base+22.),V(330.,20.,18.),Aqua);
+                K.Solid(Pool,V(-310.,Y(960.),Base+22.),V(20.,125.,18.),Aqua);
+                K.Solid(Pool,V(310.,Y(960.),Base+22.),V(20.,125.,18.),Aqua);
+                K.Box(Pool,V(0,Y(960.),Base+22.),V(290.,106.,4.),Aqua);
+                K.Block(Pool,V(0,Y(960.),Base+18.),V(290.,105.,8.));
+                // specular ripple inlays
+                for(int i=0;i<7;++i)
+                {
+                    const double x=-220.+i*72.,y=900.+(i%3)*60.;
+                    K.Box(Pool,V(x,Y(y),Base+27.),V(26.,4.,1.),Ripple);
+                    K.Box(Pool,V(x+10.,Y(y+18.),Base+27.),V(18.,3.,1.),Ripple);
+                }
+                // ladder at +X end
+                for(int e=-1;e<=1;e+=2) K.Rod(Kit2,V(300.,Y(960.+e*22.),Base+30.),V(300.,Y(960.+e*22.),Base+120.),3.,Steel,6);
+                for(int k=0;k<3;++k) K.Rod(Kit2,V(300.,Y(938.),Base+50.+k*25.),V(300.,Y(982.),Base+50.+k*25.),3.,Steel,6);
+                // diving float and rolled towels
+                K.Rod(Kit2,V(-180.,Y(1020.),Base+36.),V(-140.,Y(1020.),Base+36.),22.,Vermilion,10);
+                K.Rod(Kit2,V(-140.,Y(1020.),Base+36.),V(-100.,Y(1020.),Base+36.),22.,Ivory,10);
+                for(int i=0;i<3;++i) K.Rod(Kit2,V(-260.+i*40.,Y(800.),Base+14.),V(-260.+i*40.,Y(840.),Base+14.),9.,Linen,8);
+            }
+            else
+            {
+                // SOUTH: flamboyant parasol bar, segmented ivory/vermilion parasols, gold poles, teak counter
+                const int Bar=Mk(ENightPart::Timber), Umb=Mk(ENightPart::Prop), Glass2=Bar;
+                K.Solid(Bar,V(0,Y(960.),Base+50.),V(260.,40.,50.),Teak);                       // teak counter (blocking)
+                K.Box(Bar,V(0,Y(960.),Base+104.),V(272.,48.,4.),Gold);                        // gold bartop
+                K.Box(Bar,V(0,Y(1004.),Base+150.),V(240.,8.,60.),Teak);                       // back shelf
+                K.Box(Bar,V(0,Y(1004.),Base+215.),V(250.,12.,6.),Gold);
+                for(int i=0;i<9;++i) K.Rod(Bar,V(-200.+i*50.,Y(979.),Base+106.),V(-200.+i*50.,Y(979.),Base+150.),6.,i%2?Bottle:Vermilion,6);
+                // banana-leaf motif fan over the bar
+                for(int i=0;i<7;++i)
+                {
+                    const double a=(i-3)*.22;
+                    K.Rod(Bar,V(0,Y(1004.),Base+215.),V(FMath::Sin(a)*200.,Y(1004.),Base+215.+FMath::Cos(a)*75.),7.,Banana,4);
+                }
+                // stools
+                for(int i=0;i<4;++i)
+                {
+                    const double x=-150.+i*100.;
+                    K.Rod(Bar,V(x,Y(900.),Base+0.),V(x,Y(900.),Base+62.),4.,Gold,6);
+                    K.Rod(Bar,V(x,Y(900.),Base+62.),V(x,Y(900.),Base+70.),18.,Vermilion,10);
+                }
+                // two segmented parasols, striped ivory/vermilion by segment
+                for(int p=-1;p<=1;p+=2)
+                {
+                    const double X=p*380.;
+                    K.Rod(Umb,V(X,Y(960.),Base+0.),V(X,Y(960.),Base+250.),5.,Gold,8);
+                    K.Rod(Umb,V(X,Y(960.),Base+300.),V(X,Y(960.),Base+318.),8.,Gold,6);
+                    K.Block(Umb,V(X,Y(960.),Base+124.),V(5,5,124));
+                    K.Block(Umb,V(X,Y(960.),Base+266.),V(112,112,6));
+                    const V Center=K.At(V(X,Y(960.),Base));
+                    for(int s=0;s<12;++s)
+                    {
+                        const double A=s*UE_DOUBLE_PI/6.,End=A+UE_DOUBLE_PI/6.;
+                        auto& Mesh=K.Art(Umb);
+                        const Ink T=s%2?Ivory:Vermilion;
+                        Mesh.Lathe(Center,252,301,155,4,T,3,A,End);
+                        Mesh.Lathe(Center,244,252,155,155,T,3,A,End);
+                        Mesh.Lathe(Center,299,250,4,154,T,3,A,End);
+                        K.Rod(Umb,V(X,Y(960.),Base+294),V(X+155*cos(A),Y(960.)+155*sin(A),Base+251),1.5,Brass,4);
+                    }
+                    K.Rod(Umb,V(X,Y(960.),Base+250.),V(X,Y(960.),Base+300.),4.,Gold,6);
+                }
+                // ice buckets
+                for(int i=0;i<2;++i) K.Rod(Glass2,V(-80.+i*160.,Y(930.),Base+106.),V(-80.+i*160.,Y(930.),Base+140.),14.,Steel,10);
+            }
+        }
+
+        void Marquee(int Side,const TArray<int>& Mounts)
+        {
+            const int Id=K.Panel(ENightPart::Masonry);
+            for(int Support:Mounts)K.RestOn(Id,Support);
+            const double S=Side;
+            const Ink Enamel(0x122447,.4f,.2f), NeonCream(0xffefc0,.3f,.0f,.9f), NeonAmber(0xffb347,.3f,.0f,.8f);
+            auto B=[&](double u,double y,double z,double hx,double hy,double hz,Ink c){K.Box(Id,V(u*S,y,z),V(hx,hy,hz),c);};
+            auto R=[&](V a,V b,double r,Ink c,int n=6){a.X*=S;b.X*=S;K.Rod(Id,a,b,r,c,n);};
+
+            // enamel blade with brass edge rails and saffron pinstripes
+            K.Solid(Id,V(S*2580.,0.,2010.),V(20.,262.,1310.),Enamel);
+            K.Block(Id,V(S*2580.,0.,3450.),V(20.,200.,130.));
+            for(int g=-1;g<=1;g+=2)
+            {
+                B(2585.,g*256.,2010.,25.,6.,1310.,Brass);
+                B(2600.,g*250.,2010.,3.,3.,1300.,Saffron);
+            }
+            // mounting bars back to the landings at Z=380*n+225 (n=2,5,8), on a wall rail
+            B(2552.,0.,1945.,4.,6.,960.,Brass);
+            for(int i=0;i<3;++i)
+            {
+                const double z=380.*(2+i*3)+225.;
+                R(V(2544.,0.,z),V(2582.,0.,z),6.,Brass,4);
+            }
+
+            // inverted chevron tip, stepped wider toward the blade, with glowing chevron stripes
+            for(int k=0;k<7;++k)
+                B(2580.,0.,570.+k*20.,20.,36.+k*(226./6.),10.,k%2?Slate:Enamel);
+            B(2585.,0.,562.,22.,34.,3.,Brass);
+            for(int g=-1;g<=1;g+=2)
+            {
+                R(V(2612.,g*200.,690.),V(2612.,0.,585.),4.,NeonAmber,4);
+                R(V(2610.,g*245.,700.),V(2610.,0.,562.),3.,Brass,4);
+            }
+            B(2603.,0.,724.,5.,250.,4.,Saffron);
+            B(2608.,0.,736.,3.,236.,2.,NeonCream);
+
+            // "HOTEL" top to bottom: 5x7 masks, inset in dark recesses with brass frames
+            static const char* M[5][7]={
+                {"10001","10001","10001","11111","10001","10001","10001"},
+                {"01110","10001","10001","10001","10001","10001","01110"},
+                {"11111","00100","00100","00100","00100","00100","00100"},
+                {"11111","10000","10000","11110","10000","10000","11111"},
+                {"10000","10000","10000","10000","10000","10000","11111"}};
+            const double LZ=3280.,P=512.;
+            for(int L=0;L<5;++L)
+            {
+                const double zc=LZ-256.-L*P;
+                B(2601.,0.,zc,2.5,170.,250.,Dark);
+                for(int g=-1;g<=1;g+=2)
+                {
+                    B(2603.,0.,zc+g*250.,5.,176.,3.,Brass);
+                    B(2603.,g*172.,zc,5.,4.,246.,Brass);
+                }
+                for(int r=0;r<7;++r)for(int c=0;c<5;++c)
+                    if(M[L][r][c]=='1') B(2610.,S*(2-c)*60.,zc+192.-r*64.,5.,24.,28.,NeonCream);
+                // deco ornament inset between letters: saffron bar, brass diamond, amber stud
+                if(L<4)
+                {
+                    const double zb=zc-256.;
+                    B(2603.,0.,zb,4.,236.,3.,Saffron);
+                    for(int g=-1;g<=1;g+=2)
+                    {
+                        R(V(2612.,0.,zb+26.),V(2612.,g*26.,zb),3.,Brass,4);
+                        R(V(2612.,g*26.,zb),V(2612.,0.,zb-26.),3.,Brass,4);
+                    }
+                    R(V(2608.,0.,zb),V(2620.,0.,zb),6.,NeonAmber,8);
+                }
+            }
+            B(2603.,0.,3296.,5.,250.,4.,Saffron);
+
+            // fan-shaped top: stepped half-disc, brass rim arc, cut rays
+            const double FZ=3568.;
+            for(int k=0;k<13;++k)
+            {
+                const double z=3330.+k*20.,d=z-FZ,hw=FMath::Sqrt(FMath::Max(1.,262.*262.-d*d));
+                B(2580.,0.,z,20.,hw,10.,k%2?Enamel:Slate);
+            }
+            for(int a=0;a<12;++a)
+                R(V(2612.,cos(a*UE_DOUBLE_PI/12.)*250.,FZ+sin(a*UE_DOUBLE_PI/12.)*250.),V(2612.,cos((a+1)*UE_DOUBLE_PI/12.)*250.,FZ+sin((a+1)*UE_DOUBLE_PI/12.)*250.),4.,Brass,4);
+            for(int a=0;a<=8;++a)
+            {
+                const double A=a*UE_DOUBLE_PI/8.;
+                R(V(2606.,cos(A)*100.,FZ+sin(A)*100.),V(2606.,cos(A)*(a%2?196.:232.),FZ+sin(A)*(a%2?196.:232.)),5.,a%2?Saffron:Brass,4);
+            }
+            // flaming sun jewel: amber hub, cream core, tongues of flame rising to the apex
+            R(V(2585.,0.,FZ),V(2640.,0.,FZ),72.,NeonAmber,12);
+            R(V(2640.,0.,FZ),V(2648.,0.,FZ),46.,NeonCream,10);
+            R(V(2648.,0.,FZ),V(2654.,0.,FZ),20.,GlassLit,8);
+            for(int i=-2;i<=2;++i)
+            {
+                const double T=(2-FMath::Abs(i))*30.;
+                R(V(2620.,i*22.,FZ+56.),V(2620.,i*40.,FZ+150.+T),7.,i%2?Saffron:NeonAmber,4);
+                R(V(2620.,i*40.,FZ+150.+T),V(2620.,i*52.,FZ+190.+T),4.,NeonCream,4);
+            }
+            R(V(2606.,0.,FZ),V(2628.,0.,FZ),30.,CoralLight,8);
+        }
+
+
+        // Illuminated porte cochere and foyer for one ground entrance (Side=+1 east, -1 west). U runs outward, Y is always positive.
+        void Portico(int Side,int Deck)
+        {
+            auto Mk=[&](auto P){const int Id=K.Panel(P);K.RestOn(Id,Deck);return Id;};
+            const double S=Side;
+            const Ink Nickel(0xc9ccd0,.3f,.9f), Gold(0xe8c25a,.3f,.9f), Ruby(0xc0244a,.4f,.3f),
+                Sapphire(0x2a5fd0,.35f,.3f), Amber(0xffb340,.4f,.2f,.6f);
+            const Ink Jewel[5]={Ruby,Sapphire,Jade,Amber,Velvet};
+            // B: box, D: blocking solid, R: rod. Local U is mirrored by Side; Y and Z are world offsets from the deck.
+            auto B=[&](int Id,double u,double y,double z,double hx,double hy,double hz,Ink c){K.Box(Id,V(u*S,y,z),V(hx,hy,hz),c);};
+            auto D=[&](int Id,double u,double y,double z,double hx,double hy,double hz,Ink c){K.Solid(Id,V(u*S,y,z),V(hx,hy,hz),c);};
+            auto R=[&](int Id,V a,V b,double r,Ink c,int n=6){a.X*=S;b.X*=S;K.Rod(Id,a,b,r,c,n);};
+            // deco sun sign: brass hub, alternating cut rays, brass ring, jewel studs
+            auto Sun=[&](int Id,V C,V N,V T,double Hub,double Rout,double Depth)
+            {
+                R(Id,C-N*2.,C+N*Depth,Hub,Brass,12);
+                R(Id,C+N*Depth,C+N*(Depth+6.),Hub*.55,Saffron,8);
+                const V Uz(0,0,1);
+                for(int i=0;i<12;++i)
+                {
+                    const bool L=i%2==0;
+                    const V Dir=T*cos(i*UE_DOUBLE_PI/6.)+Uz*sin(i*UE_DOUBLE_PI/6.);
+                    R(Id,C+Dir*(Hub+4.),C+Dir*(L?Rout:Rout*.62),L?5.:3.,L?Brass:Saffron,4);
+                    R(Id,C+Dir*(Hub+1.),C+Dir*(Hub+3.),3.,Jewel[i%5],4);
+                }
+                for(int i=0;i<10;++i)
+                    R(Id,C+(T*cos(i*UE_DOUBLE_PI/5.)+Uz*sin(i*UE_DOUBLE_PI/5.))*Rout,C+(T*cos((i+1)*UE_DOUBLE_PI/5.)+Uz*sin((i+1)*UE_DOUBLE_PI/5.))*Rout,3.,Brass,4);
+            };
+
+            // --- monumental fluted portal arch straddling the drive at U=1960, piers clear of the path
+            const int Arch=Mk(ENightPart::Masonry);
+            const double PY[2]={555.,1005.};
+            for(int e=0;e<2;++e)
+            {
+                const double y=PY[e];
+                D(Arch,1960.,y,135.,22.,22.,135.,Coral);
+                B(Arch,1960.,y,8.,30.,30.,8.,Slate);
+                B(Arch,1960.,y,20.,27.,27.,4.,Brass);
+                for(int f=-1;f<=1;f+=2)for(int g=-2;g<=2;++g)
+                    R(Arch,V(1960.+f*24.,y+g*8.,26.),V(1960.+f*24.,y+g*8.,232.),3.,g?Nickel:Saffron,4);
+                for(int f=-1;f<=1;f+=2)for(int g=-1;g<=0;++g)
+                    R(Arch,V(1960.+g*9.,y+f*24.,26.),V(1960.+g*9.,y+f*24.,232.),3.,Nickel,4);
+                B(Arch,1960.,y,244.,26.,26.,8.,Jade);
+                B(Arch,1960.,y,256.,30.,30.,4.,Saffron);
+                B(Arch,1960.,y,264.,34.,34.,4.,Brass);
+            }
+            B(Arch,1960.,780.,282.,22.,247.,10.,Cream);
+            B(Arch,1960.,780.,274.,26.,250.,2.,Brass);
+            D(Arch,1960.,780.,325.,22.,195.,25.,Coral);
+            B(Arch,1960.,780.,304.,26.,200.,4.,Saffron);
+            B(Arch,1960.,780.,332.,22.,150.,20.,CoralLight);
+            B(Arch,1960.,780.,315.,26.,155.,3.,Jade);
+            B(Arch,1960.,780.,347.,22.,110.,8.,Saffron);
+            B(Arch,1960.,780.,353.,26.,60.,2.,Brass);
+            Sun(Arch,V(1985.,780.,325.),V(1,0,0),V(0,1,0),14.,27.,10.);
+
+            // --- cantilevered canopy over the drive, hung from the arch by brass rods
+            const int Can=Mk(ENightPart::Roof);
+            D(Can,2320.,780.,329.,320.,220.,7.,Slate);
+            B(Can,2320.,780.,318.,310.,205.,3.,Cream);
+            B(Can,2642.,780.,322.,4.,224.,14.,Saffron);
+            B(Can,2648.,780.,322.,2.,228.,10.,Brass);
+            for(int g=-1;g<=1;g+=2) {B(Can,2320.,780.+g*222.,322.,322.,4.,14.,Saffron);B(Can,2320.,780.+g*228.,322.,322.,2.,10.,Brass);}
+            for(int g=-1;g<=1;++g) R(Can,V(1988.,780.+g*214.,346.),V(2636.,780.+g*214.,334.),3.,Brass,4);
+
+            // --- breakable lights: jewel fanlight in the arch, globe lamps under the canopy, pier lanterns
+            const int Lit=K.Tether(Arch,Can);
+            for(int f=-1;f<=1;f+=2)
+            {
+                const V C(1960.+f*26.,780.,292.),Uz(0,0,1),T(0,1,0);
+                for(int a=0;a<=12;++a) R(Lit,C+T*cos(a*UE_DOUBLE_PI/12.)*32.+Uz*sin(a*UE_DOUBLE_PI/12.)*32.,C+T*cos(a*UE_DOUBLE_PI/12.)*58.+Uz*sin(a*UE_DOUBLE_PI/12.)*58.,3.5,Jewel[a%5],4);
+                for(int a=0;a<12;++a)
+                    R(Lit,C+T*cos(a*UE_DOUBLE_PI/12.)*58.+Uz*sin(a*UE_DOUBLE_PI/12.)*58.,C+T*cos((a+1)*UE_DOUBLE_PI/12.)*58.+Uz*sin((a+1)*UE_DOUBLE_PI/12.)*58.,3.,Brass,4);
+            }
+            for(int e=0;e<2;++e)for(int f=-1;f<=1;f+=2)
+            {
+                R(Lit,V(1960.+f*22.,PY[e],160.),V(1960.+f*30.,PY[e],160.),4.,Brass,4);
+                R(Lit,V(1960.+f*30.,PY[e],166.),V(1960.+f*30.,PY[e],190.),12.,GlassLit,8);
+            }
+            for(int g=-1;g<=1;g+=2)for(int i=0;i<6;++i)
+            {
+                const double u=2090.+i*90.,y=780.+g*200.;
+                R(Lit,V(u,y,322.),V(u,y,302.),2.,Brass,4);
+                R(Lit,V(u,y,278.),V(u,y,300.),11.,GlassLit,8);
+            }
+            for(int i=0;i<4;++i)
+            {
+                const double y=655.+i*83.;
+                R(Lit,V(2636.,y,322.),V(2636.,y,302.),2.,Brass,4);
+                R(Lit,V(2636.,y,278.),V(2636.,y,300.),11.,GlassLit,8);
+            }
+
+            // --- red carpet with brass inlays: along the drive, then turning toward the main corridor
+            const int Cmp=Deck;
+            B(Cmp,2000.,780.,1.5,680.,110.,1.5,Velvet);
+            B(Cmp,1500.,485.,1.5,110.,185.,1.5,Velvet);
+            for(int g=-1;g<=1;g+=2)
+            {
+                B(Cmp,2000.,780.+g*108.,3.,680.,3.,.5,Brass);
+                B(Cmp,1500.+g*108.,587.5,3.,3.,192.5,.5,Brass);
+            }
+            for(int i=0;i<7;++i)
+            {
+                B(Cmp,1400.+i*200.,780.,3.,3.,104.,.5,Brass);
+                B(Cmp,1400.+i*200.,780.,3.5,14.,14.,.5,Saffron);
+            }
+            for(int i=0;i<2;++i) B(Cmp,1500.,460.+i*180.,3.,104.,3.,.5,Brass);
+
+            // - foyer: brass check-in desk, lettering, giant sun sign on a teak screen, queue posts
+            const int Dsk=Mk(ENightPart::Prop);
+            D(Dsk,1510.,1065.,55.,165.,35.,55.,JadeDark);
+            for(int i=0;i<6;++i) B(Dsk,1355.+i*62.,1028.,52.,3.,2.,48.,Brass);
+            B(Dsk,1510.,1028.,104.,168.,3.,6.,Saffron);
+            B(Dsk,1510.,1065.,114.,172.,40.,4.,Marble);
+            B(Dsk,1510.,1026.,118.,172.,2.,1.5,Brass);
+            R(Dsk,V(1600.,1060.,118.),V(1600.,1060.,132.),8.,Brass,10);
+            for(int g=-1;g<=1;g+=2)
+            {
+                R(Dsk,V(1510.+g*120.,1080.,118.),V(1510.+g*120.,1080.,160.),2.5,Brass,4);
+                R(Dsk,V(1510.+g*120.,1080.,158.),V(1510.+g*120.,1080.,176.),14.,GlassLit,8);
+            }
+            B(Dsk,1510.,1250.,160.,180.,6.,160.,Teak);
+            B(Dsk,1510.,1246.,320.,186.,4.,4.,Brass);
+            for(int g=-1;g<=1;g+=2) B(Dsk,1510.+g*180.,1246.,160.,6.,4.,160.,Brass);
+            for(int i=0;i<12;++i) B(Dsk,1335.+i*32.,1240.,140.,7.,2.,8.+(i%3)*4,Brass);
+            Sun(Dsk,V(1510.,1240.,232.),V(0,-1,0),V(1,0,0),34.,88.,10.);
+            B(Dsk,1510.,1236.,78.,180.,8.,2.,Brass);
+            for(int i=0;i<5;++i) B(Dsk,1440.+i*35.,1232.,86.,7.,5.,6.,Jewel[i]);
+            for(int g=-1;g<=1;g+=2)
+            {
+                R(Dsk,V(1510.+g*150.,985.,0.),V(1510.+g*150.,985.,96.),5.,Brass,6);
+                R(Dsk,V(1510.+g*150.,985.,96.),V(1510.+g*150.,985.,104.),8.,Brass,8);
+            }
+            R(Dsk,V(1360.,985.,90.),V(1510.,985.,72.),3.,Velvet,4);
+            R(Dsk,V(1510.,985.,72.),V(1660.,985.,90.),3.,Velvet,4);
+
+            // --- luggage: stacked cases and a brass bell cart
+            const int Lug=Mk(ENightPart::Prop);
+            for(int g=-1;g<=1;g+=2)
+            {
+                const double y=g>0?1150.:450.;
+                D(Lug,1750.,y,22.,40.,26.,22.,Teak); B(Lug,1750.,y,46.,3.,27.,23.,Brass);
+                B(Lug,1756.,y,74.,34.,22.,24.,Velvet); B(Lug,1756.,y,74.,35.,3.,25.,Brass);
+                B(Lug,1744.,y+2.,120.,28.,20.,20.,Cream);
+                R(Lug,V(1750.,y-26.,30.),V(1750.,y-26.,44.),3.,Brass,4);
+            }
+            B(Lug,1600.,1185.,30.,55.,30.,3.,Teak);
+            for(int a=-1;a<=1;a+=2)for(int b=-1;b<=1;b+=2) R(Lug,V(1600.+a*40.,1185.+b*32.,12.),V(1600.+a*40.,1185.+b*27.,12.),10.,Dark,8);
+            for(int b=-1;b<=1;b+=2) R(Lug,V(1550.,1185.+b*28.,32.),V(1550.,1185.+b*28.,124.),3.,Brass,4);
+            R(Lug,V(1550.,1157.,124.),V(1550.,1213.,124.),3.,Brass,4);
+            B(Lug,1600.,1185.,48.,45.,24.,15.,Slate); B(Lug,1600.,1185.,48.,46.,3.,16.,Brass);
+            B(Lug,1610.,1185.,78.,32.,20.,14.,Ruby);
+
+            // --- gold drums in jewel bands, flanking the drive
+            const int Drm=Mk(ENightPart::Prop);
+            const double DG[4][2]={{1790.,480.},{1790.,1080.},{2260.,510.},{2260.,1050.}};
+            for(int i=0;i<4;++i)
+            {
+                const double u=DG[i][0],y=DG[i][1];
+                K.Block(Drm,V(u*S,y,50),V(32,32,50));
+                R(Drm,V(u,y,0.),V(u,y,92.),42.,Gold,8);
+                R(Drm,V(u,y,22.),V(u,y,28.),44.,Jewel[i%5],8);
+                R(Drm,V(u,y,64.),V(u,y,70.),44.,Jewel[(i+2)%5],8);
+                R(Drm,V(u,y,92.),V(u,y,100.),44.,Brass,8);
+            }
+
+            // --- potted palms with spreading fronds
+            const int Plm=Mk(ENightPart::Prop);
+            const double PG[5][2]={{1400.,1180.},{1880.,455.},{1880.,1105.},{2600.,500.},{2600.,1060.}};
+            for(int i=0;i<5;++i)
+            {
+                const double u=PG[i][0],y=PG[i][1];
+                K.Block(Plm,V(u*S,y,25),V(21,21,25));
+                R(Plm,V(u,y,0.),V(u,y,44.),30.,Jade,8);
+                R(Plm,V(u,y,44.),V(u,y,50.),33.,Brass,8);
+                R(Plm,V(u,y,50.),V(u,y,52.),27.,Soil,8);
+                R(Plm,V(u,y,50.),V(u,y,200.),7.,Teak,4);
+                for(int a=0;a<6;++a)
+                {
+                    const double c=cos(a*UE_DOUBLE_PI/3.+.4),s=sin(a*UE_DOUBLE_PI/3.+.4);
+                    R(Plm,V(u,y,200.),V(u+c*38.,y+s*38.,258.),5.,Leaf,4);
+                    R(Plm,V(u+c*38.,y+s*38.,258.),V(u+c*80.,y+s*80.,222.),4.,Leaf,4);
+                }
+            }
+            Forecourt(Side,Deck);
+        }
+
+        // Arrival forecourt beyond the canopy, U 2700..3320 and Y 90..1600, one per end. The slab sits on
+        // the foundation with its top flush with the marble floor, so the walk stays at Z=0.
+        void Forecourt(int Side,int Deck)
+        {
+            const double S=Side;
+            const Ink Onyx(0x1e1d24,.25f),Nickel(0xc9ccd0,.3f,.9f),Ruby(0xc0244a,.4f,.3f);
+            // B: box, D: blocking solid, R: rod, F: flat inlay turned about Z. Local U is mirrored by Side.
+            auto B=[&](int Id,double u,double y,double z,double hx,double hy,double hz,Ink c){K.Box(Id,V(u*S,y,z),V(hx,hy,hz),c);};
+            auto D=[&](int Id,double u,double y,double z,double hx,double hy,double hz,Ink c){K.Solid(Id,V(u*S,y,z),V(hx,hy,hz),c);};
+            auto R=[&](int Id,V a,V b,double r,Ink c,int n=6){a.X*=S;b.X*=S;K.Rod(Id,a,b,r,c,n);};
+            auto F=[&](int Id,double u,double y,double z,double hx,double hy,double hz,double A,Ink c){K.Box(Id,V(u*S,y,z),V(hx,hy,hz),c,FQuat(V::UpVector,A*S));};
+            const int Pav=K.Panel(ENightPart::Floor);
+            K.RestOn(Pav,Deck);
+            auto Mk=[&](auto P){const int Id=K.Panel(P);K.RestOn(Id,Pav);return Id;};
+
+            // --- paved base: polished dark slab, cream field inside a brass pinstripe, slate arrival band,
+            // marble walk carrying the carpet line out to the street, and a diamond stage in each wing
+            D(Pav,3005.,845.,-4.5,315.,755.,4.5,Onyx);
+            B(Pav,3010.,845.,.75,265.,710.,.75,Cream);
+            for(int g=-1;g<=1;g+=2)
+            {
+                B(Pav,3010.+g*265.,845.,1.25,3.,710.,1.25,Brass);
+                B(Pav,3010.,845.+g*710.,1.25,262.,3.,1.25,Brass);
+            }
+            B(Pav,2986.5,780.,1.,238.5,130.,1.,Marble);
+            B(Pav,3250.,845.,1.,25.,710.,1.,Slate);
+            B(Pav,2696.,780.,1.25,16.,110.,1.25,Brass);
+            for(int g=-1;g<=1;g+=2) B(Pav,3156.5,780.+g*131.,1.5,68.5,3.,1.5,Brass);
+            for(int i=0;i<2;++i)
+            {
+                const double y=i?1230.:300.;
+                F(Pav,2985.,y,1.,100.,100.,1.,UE_DOUBLE_PI*.25,Onyx);
+                F(Pav,2985.,y,1.5,90.,90.,1.5,UE_DOUBLE_PI*.25,Marble);
+            }
+
+            // Marble and rose inlay cut to the radius of the brass sun.
+            // Angles share vertices along the rings and the two short
+            // sides follow the threshold. Keep relief under four cm.
+            const Ink Rose(0xd9917e,.3f,.05f);
+            const V Centre=K.At(V(S*2760.,780.,0.));
+            auto& Stone=K.Art(Pav);
+            const double Horizon=S>0?-UE_DOUBLE_PI*.5:UE_DOUBLE_PI*.5;
+            const double Arc=UE_DOUBLE_PI/9.;
+            auto Ring=[&](double Inner,double Outer,double Height,Ink Hue)
+            {
+                Stone.Lathe(Centre,Height,Height,Outer,Inner,Hue,54,Horizon,Horizon+UE_DOUBLE_PI);
+            };
+            Ring(0.,330.,2.7,Brass);
+            Stone.Lathe(Centre,.65,2.7,330.,330.,Brass,54,Horizon,Horizon+UE_DOUBLE_PI);
+            Ring(47.,323.,2.95,Slate);
+            Ring(0.,40.,3.1,CoralLight);
+            Ring(55.,65.,3.15,Brass);
+            Ring(273.,278.,3.15,Brass);
+            Ring(305.,313.,3.15,Brass);
+            for(int i=0;i<9;++i)
+            {
+                const double A=Horizon+Arc*i;
+                Stone.Lathe(Centre,3.2,3.2,273.,65.,i%2?Rose:Marble,6,A+.029,A+Arc-.029);
+                Stone.Lathe(Centre,3.2,3.2,305.,278.,i%2?Marble:Rose,6,A+.029,A+Arc-.029);
+                // An inset brass spine between adjacent tiles.
+                if(i)Stone.Lathe(Centre,3.4,3.4,305.,45.,Brass,2,A-.009,A+.009);
+            }
+
+            // --- entry lamps: coral pedestals with boxwood tops and stepped brass standards, one pair at the
+            // fan rim and one on the arrival band, both clear of the walk
+            for(int i=0;i<4;++i)
+            {
+                const int Lmp=Mk(ENightPart::Prop);
+                const double u=i<2?3110.:3250.,y=i%2?1025.:535.;
+                D(Lmp,u,y,24.,36.,36.,24.,Coral);
+                B(Lmp,u,y,47.,39.,39.,3.,Brass);
+                B(Lmp,u,y,51.,31.,31.,2.,Leaf);
+                B(Lmp,u,y,59.,26.,26.,6.,Slate);
+                B(Lmp,u,y,69.,20.,20.,4.,Slate);
+                B(Lmp,u,y,76.,21.,21.,3.,Brass);
+                D(Lmp,u,y,174.5,11.,11.,95.5,CoralLight);
+                B(Lmp,u,y,274.,14.,14.,4.,Jade);
+                B(Lmp,u,y,282.,16.,16.,4.,Brass);
+                R(Lmp,V(u,y,286.),V(u,y,338.),13.,GlassLit,8);
+                K.Kindle(Lmp,K.At(V(u*S,y,312.)),436.,0xffcc83);
+                for(int a=-1;a<=1;a+=2)for(int b=-1;b<=1;b+=2)
+                    R(Lmp,V(u+a*11.,y+b*11.,284.),V(u+a*11.,y+b*11.,342.),2.5,Brass,4);
+                B(Lmp,u,y,346.,16.,16.,4.,Brass);
+                B(Lmp,u,y,355.,11.,11.,5.,Slate);
+                R(Lmp,V(u,y,360.),V(u,y,382.),4.,Brass,6);
+            }
+
+            // --- manicured greenery: raised coral beds too tall to step, brass lips, boxwood in two tiers and
+            // cone topiary; a long bed along the back of each wing and a square bed at each outer corner
+            auto Bed=[&](double u,double y,double hx,double hy)
+            {
+                const int Plt=Mk(ENightPart::Prop);
+                D(Plt,u,y,23.,hx,hy,23.,Coral);
+                B(Plt,u,y,47.,hx+3.,hy+3.,3.,Brass);
+                B(Plt,u,y,49.,hx-8.,hy-8.,2.,Soil);
+                D(Plt,u,y,69.,hx-12.,hy-12.,19.,Leaf);
+                B(Plt,u,y,96.,hx-26.,hy-26.,8.,Jade);
+                return Plt;
+            };
+            auto Tree=[&](int Plt,double u,double y)
+            {
+                // Clipped bay trees. Each tuft rolls over a dark
+                // undercut, with a sunlit tip above the second skirt.
+                R(Plt,V(u,y,46.),V(u,y,171.),6.,Teak,7);
+                const V Root=K.At(V(u*S,y,0.));
+                auto& Crown=K.Art(Plt);
+                const Ink Mid(0x5d9434,.83f),Tip(0x80b33c,.81f);
+                Crown.Lathe(Root,148.,155.,0.,31.,JadeDark,12);
+                Crown.Lathe(Root,155.,172.,31.,43.,Leaf,12);
+                Crown.Lathe(Root,172.,185.,43.,42.,Leaf,12);
+                Crown.Lathe(Root,185.,204.,42.,28.,Mid,12);
+                Crown.Lathe(Root,204.,211.,28.,14.,Mid,12);
+                Crown.Lathe(Root,211.,216.,14.,25.,Leaf,12);
+                Crown.Lathe(Root,216.,225.,25.,29.,Mid,12);
+                Crown.Lathe(Root,225.,244.,29.,22.,Mid,12);
+                Crown.Lathe(Root,244.,260.,22.,0.,Tip,12);
+            };
+            for(int i=0;i<2;++i)
+            {
+                const double y=i?1470.:160.,cornerY=i?1315.:255.;
+                const int Hedge=Bed(3010.,y,250.,34.);
+                Tree(Hedge,2810.,y); Tree(Hedge,3210.,y);
+                Tree(Bed(3235.,cornerY,45.,45.),3235.,cornerY);
+            }
+
+            if(Side>0)
+            {
+                // --- east story, upper wing: wheeled brass bell cart piled with a steamer trunk, suitcases,
+                // hat boxes and a vanity case, parked beside the walk
+                const int Lug=Mk(ENightPart::Prop);
+                const double u=2960.,y=1150.;
+                K.Block(Lug,V(u*S,y,91.),V(76.,36.,91.));
+                B(Lug,u,y,32.,65.,35.,3.,Teak);
+                B(Lug,u,y,36.,66.,36.,1.5,Brass);
+                for(int a=-1;a<=1;a+=2)for(int b=-1;b<=1;b+=2)
+                {
+                    R(Lug,V(u+a*50.,y+b*28.,15.),V(u+a*50.,y+b*21.,15.),12.,Dark,10);
+                    R(Lug,V(u+a*50.,y+b*28.,15.),V(u+a*50.,y+b*28.,30.),3.,Brass,4);
+                }
+                for(int b=-1;b<=1;b+=2)
+                {
+                    R(Lug,V(u-58.,y+b*30.,36.),V(u-58.,y+b*30.,182.),3.,Brass,6);
+                    R(Lug,V(u+58.,y+b*30.,36.),V(u+58.,y+b*30.,116.),3.,Brass,6);
+                    R(Lug,V(u-58.,y+b*30.,116.),V(u+58.,y+b*30.,116.),3.,Brass,6);
+                    R(Lug,V(u+58.,y+b*30.,116.),V(u+76.,y+b*26.,100.),3.,Brass,6);
+                }
+                R(Lug,V(u-58.,y-30.,182.),V(u-58.,y+30.,182.),3.,Brass,6);
+                R(Lug,V(u+76.,y-26.,100.),V(u+76.,y+26.,100.),3.,Brass,6);
+                B(Lug,u-24.,y,62.,40.,26.,26.,Teak);
+                for(int a=-1;a<=1;a+=2) B(Lug,u-24.+a*26.,y,62.,3.,27.,27.,Brass);
+                B(Lug,u-24.,y,80.,41.,27.,1.5,Brass);
+                B(Lug,u-22.,y+2.,100.,32.,22.,12.,Velvet); B(Lug,u-22.,y+2.,100.,4.,23.,13.,Brass);
+                B(Lug,u-17.,y-4.,120.,27.,18.,8.,Cream); B(Lug,u-17.,y-4.,120.,3.,19.,9.,Teak);
+                R(Lug,V(u+38.,y-16.,38.),V(u+38.,y-16.,80.),16.,CoralLight,10);
+                R(Lug,V(u+38.,y-16.,80.),V(u+38.,y-16.,84.),17.,Brass,10);
+                R(Lug,V(u+38.,y+16.,38.),V(u+38.,y+16.,96.),14.,Cream,8);
+                R(Lug,V(u+38.,y+16.,96.),V(u+38.,y+16.,99.),15.,Brass,8);
+                B(Lug,u+38.,y+16.,108.,16.,11.,9.,Ruby);
+
+                // --- east story, lower wing: taxi shelter on two nickel-fluted pylons, cantilevered canopy with
+                // saffron fascia and lit soffit, stacked TAXI blade facing the street, teak bench with velvet pads
+                const int Pyl=Mk(ENightPart::Masonry),Bn=Mk(ENightPart::Prop);
+                const int Shl=K.Panel(ENightPart::Roof);K.RestOn(Shl,Pyl);
+                const double SU=3100.,SY=315.,LZ[4]={430.,400.,370.,340.};
+                for(int g=-1;g<=1;g+=2)
+                {
+                    D(Pyl,2980.+g*100.,240.,150.,9.,9.,150.,CoralLight);
+                    B(Pyl,2980.+g*100.,240.,10.,14.,14.,10.,Saffron);
+                    B(Pyl,2980.+g*100.,240.,285.,12.,12.,5.,Brass);
+                    B(Pyl,2980.+g*100.,250.5,150.,3.,1.5,130.,Nickel);
+                    R(Shl,V(2980.+g*100.,246.,232.),V(2980.+g*100.,390.,300.),2.5,Brass,4);
+                    R(Shl,V(2980.+g*60.,330.,300.),V(2980.+g*60.,330.,290.),9.,GlassLit,8);
+                    B(Shl,2980.+g*133.,315.,306.,3.,80.,6.,Saffron);
+                    // TAXI lettering top to bottom on both faces of the blade: bars and crossed rods
+                    const double Fc=SU+g*7.;
+                    B(Shl,Fc,SY,LZ[0]+9.,1.5,9.,3.,Dark); B(Shl,Fc,SY,LZ[0]-1.5,1.5,3.,10.5,Dark);
+                    R(Shl,V(Fc,SY-9.,LZ[1]-12.),V(Fc,SY,LZ[1]+12.),2.5,Dark,4);
+                    R(Shl,V(Fc,SY+9.,LZ[1]-12.),V(Fc,SY,LZ[1]+12.),2.5,Dark,4);
+                    B(Shl,Fc,SY,LZ[1]-3.,1.5,6.,2.,Dark);
+                    R(Shl,V(Fc,SY-9.,LZ[2]-12.),V(Fc,SY+9.,LZ[2]+12.),2.5,Dark,4);
+                    R(Shl,V(Fc,SY+9.,LZ[2]-12.),V(Fc,SY-9.,LZ[2]+12.),2.5,Dark,4);
+                    B(Shl,Fc,SY,LZ[3],1.5,3.,12.,Dark);
+                }
+                D(Shl,2980.,315.,306.,130.,80.,6.,Slate);
+                B(Shl,2980.,315.,318.,134.,84.,6.,Cream);
+                B(Shl,2980.,397.,306.,130.,3.,6.,Saffron);
+                D(Shl,SU,SY,388.,6.,26.,64.,Cream);
+                B(Shl,SU,SY,388.,4.,30.,67.,Brass);
+                D(Bn,2980.,345.,24.,100.,22.,24.,Teak);
+                D(Bn,2980.,325.,78.,100.,3.,32.,Teak);
+                B(Bn,2980.,347.,50.,96.,18.,2.,Velvet);
+                B(Bn,2980.,329.,84.,96.,2.,22.,Velvet);
+                R(Bn,V(2880.,369.,8.),V(3080.,369.,8.),2.5,Brass,4);
+                for(int g=-1;g<=1;g+=2)
+                {
+                    R(Bn,V(2980.+g*100.,327.,48.),V(2980.+g*100.,327.,74.),3.,Brass,6);
+                    R(Bn,V(2980.+g*100.,327.,74.),V(2980.+g*100.,369.,74.),3.,Brass,6);
+                }
+            }
+            if(Side<0)
+            {
+                // --- west story, lower wing: "Winged Sunrise", an original statue. Brass disc with cut rays and
+                // ruby jewels on a nickel stem, six swept nickel wings, on a stepped slate plinth
+                const int Scp=Mk(ENightPart::Prop);
+                const double u=2960.,y=300.;
+                D(Scp,u,y,20.,45.,90.,20.,Slate);
+                B(Scp,u,y,44.,38.,80.,4.,Marble);
+                B(Scp,u,y,52.,30.,70.,4.,Brass);
+                K.Block(Scp,V(u*S,y,135.),V(10.,72.,95.));
+                const V C(u,y,190.);
+                R(Scp,V(u,y,54.),V(u,y,130.),10.,Nickel,6);
+                R(Scp,C-V(7.,0.,0.),C+V(7.,0.,0.),72.,Brass,12);
+                R(Scp,C-V(9.,0.,0.),C-V(7.,0.,0.),24.,Ruby,10);
+                R(Scp,C+V(7.,0.,0.),C+V(9.,0.,0.),24.,Ruby,10);
+                for(int i=0;i<9;++i)
+                {
+                    const double A=i*UE_DOUBLE_PI/8.;
+                    const V Dir(0.,cos(A),sin(A));
+                    R(Scp,C+Dir*66.,C+Dir*(i%2?104.:126.),i%2?3.:5.,i%2?Saffron:Brass,4);
+                }
+                for(int g=-1;g<=1;g+=2)for(int i=0;i<3;++i)
+                    R(Scp,C+V(0.,g*40.,-20.+i*20.),C+V(0.,g*(150.+i*15.),10.+i*35.),5.-1.*i,Nickel,4);
+
+                // --- west story, upper wing: wayfinding pylon with lit strip, cream directory faces and a
+                // saffron chevron toward the walk; open teak coach bench facing the walk
+                const int Way=Mk(ENightPart::Prop);
+                D(Way,3120.,1140.,120.,10.,30.,120.,Slate);
+                B(Way,3120.,1140.,6.,13.,34.,6.,Brass);
+                B(Way,3120.,1140.,124.,12.,32.,4.,Brass);
+                B(Way,3120.,1140.,230.,13.,32.,10.,Brass);
+                R(Way,V(3120.,1140.,240.),V(3120.,1140.,254.),18.,Saffron,8);
+                R(Way,V(3120.,1140.,254.),V(3120.,1140.,266.),9.,Brass,6);
+                for(int g=-1;g<=1;g+=2)
+                {
+                    B(Way,3120.+g*10.5,1140.,190.,1.,26.,28.,Cream);
+                    B(Way,3120.+g*10.5,1140.,80.,1.,24.,50.,Cream);
+                    B(Way,3120.+g*12.,1140.,146.,1.,24.,3.,GlassLit);
+                    R(Way,V(3120.+g*12.,1160.,172.),V(3120.+g*12.,1120.,192.),3.,Saffron,4);
+                    R(Way,V(3120.+g*12.,1160.,212.),V(3120.+g*12.,1120.,192.),3.,Saffron,4);
+                }
+                const int Bn=Mk(ENightPart::Prop);
+                D(Bn,2960.,1130.,24.,90.,22.,24.,Teak);
+                D(Bn,2960.,1141.,78.,90.,3.,32.,Teak);
+                B(Bn,2960.,1128.,50.,86.,18.,2.,Velvet);
+                B(Bn,2960.,1137.,84.,86.,2.,22.,Velvet);
+                R(Bn,V(2870.,1105.,8.),V(3050.,1105.,8.),2.5,Brass,4);
+                for(int g=-1;g<=1;g+=2)
+                {
+                    R(Bn,V(2960.+g*90.,1139.,48.),V(2960.+g*90.,1139.,74.),3.,Brass,6);
+                    R(Bn,V(2960.+g*90.,1139.,74.),V(2960.+g*90.,1097.,74.),3.,Brass,6);
+                }
+            }
+        }
+    };
+}
+
+void Skyhotel(FNightLandscape& Site,FVector Origin,double Yaw)
+{
+    using namespace SkyhotelArt;
+    // Leave the solid marble slightly proud of the foundation. The
+    // floor owns the chest traces, including at the outside entrances.
+    Kit K(Site,Origin+FVector(0,0,9.),Yaw);
+    FHotel H(K);
+    H.Build();
+}
+}

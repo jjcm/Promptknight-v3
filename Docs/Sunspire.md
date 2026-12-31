@@ -1,0 +1,44 @@
+# Grand Sunspire and the ridge paths
+
+The hotel is in Goldwind, 915 m east and 401.25 m south of map centre. Follow the tall HOTEL sign to the taxi shelter. The brass sunrise sculpture marks the west entrance. Each side has a reception desk, a stairwell and a route to every room. Cross the gallery to change towers. Both stairs reach the pool and the clock.
+
+The [floor plan](../Source/PromptsNight/NightSkyhotel.cpp) uses centimetres relative to the front steps. The entrance faces east. The first eight storeys have six rooms apiece and the top three have four. Twenty-eight of the 60 rooms have balconies. Each room has one possible chest location. The two roof locations bring the total to 62. Loot rolls independently each match with a minimum of one chest in the building.
+
+### What breaks with what
+
+* Shoot a window pier and the matching trim leaves with that bay. The balcony, floor and adjoining rooms stay usable.
+* Break the balcony and its railing goes too. A lost bedroom floor also drops its unsupported bay, the balcony and any chest resting there.
+* The eight forecourt lamps have independent health. A shot through a broken lamp can reach the pavement. Destroy the pavement to take out its fixtures, including the taxi shelter on the east side.
+* Damage and room paths use the same coordinates on all clients. Draw details never add gameplay objects on just one platform.
+
+### Checking an edit in Unreal
+
+Run from the project root after building the Mac editor target with `bash Tools/ue.sh editor`. This example runs the independent panel and entrance checks. Set `-NightCache` to a distinct label for each run.
+
+```sh
+bash Tools/ue.sh exercise -NightSandbox -NightCache=spirecheck -nullrhi -NoSound \
+  -NightSkin=sol -NightSeed=324 -NightLimit=200 -NightHz=60 \
+  -NightCheck -NightConstruction -NightSunspire
+```
+
+Look for `Night check completed OK` and the counts in the log. The editor can exit successfully even if a check reports a failure. Replace the last flag with one of the following to run each test separately.
+
+| Option | What to look for |
+| --- | --- |
+| `-NightMeasureLots` | Checks each side of all 60 rooms, capsule clearance through doors and 120 entrance paths. It then stocks every socket and tests the island paths. The log includes triangles, bodies and panels per landmark. The hotel is kind 68. |
+| `-NightRehearse -NightRouteTimes` | Moves bots into and out of rooms, including the crossovers to the roof. Long routes have their own timings. |
+| `-NightDemolish` | Runs two demolition rounds. Requires identical damage counts and verifies falling loot and the surviving neighbours. |
+| `-NightCopperRoofs` | Checks roof collision at Coppergate before destruction, after destruction and after a reset. |
+
+To review framing, install FFmpeg and run `.venv/bin/python Tools/Art/sunspire_tour.py --name spire01 --rushes`. The contact sheet is under `Saved/Tests/Sunspire/spire01`. Pick another name and remove `--rushes` for a continuous camera tour.
+
+### Ridge survey
+
+[The 54 crossings](../Proof/Validation/Island/088/Routes.json) compare the base atlas with the relief overlay. Each route starts and ends on opposite sides of a hand-drawn ridge, near its highest point. The two endpoints are reachable in **both** maps. The search measures 3D walk distance, rejects squares if either ground triangle is steeper than 46°, and never cuts across a blocked diagonal. It ignores buildings, jumping, vehicles and gliders.
+
+For these targeted crossings the median walk grew by **40.8%**. Of 54 routes, 38 grew by more than a quarter. The largest walkable region still contains **98.825%** of walkable terrain cells. These figures describe the selected ridges. They cannot predict average travel time in a match.
+
+1. Edit [the ridge coordinates](../Tools/Art/relief.json) in metres. The [generator](../Tools/Art/relief.py) protects the rail bed, existing buildings, through roads and shoreline. It levels a hotel shelf and tests the grade along the eastern approach.
+2. Run `.venv/bin/python Tools/Art/relief.py --survey` to preview the height and supply changes in `Saved/QA/Relief088`. Keep protected strips intact. Use `--publish` to write both binary overlays and the shared plot definition into the project.
+3. Run `.venv/bin/python Tools/Art/relief_reel.py` to check the overlays in Content and build the route comparison and survey cameras. The earlier preview uses smoothed point gradients. This route comparison checks both collision triangles.
+4. Run the construction and bot tests again. The supply planner considers more locations than it places. The editor log reports the number of eligible sites after clearance and spacing checks.

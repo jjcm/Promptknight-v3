@@ -1,0 +1,151 @@
+"""An in-engine Grand Sunspire location scout, using only sandbox camera cues.
+
+Run from the project root on a Mac with a built editor and FFmpeg.
+.venv/bin/python Tools/Art/sunspire_tour.py --name sun01 --rushes
+.venv/bin/python Tools/Art/sunspire_tour.py --name sun02
+All captures stay in the new session's own folder under Saved/Tests/Sunspire.
+"""
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'Tools'))
+import plates
+
+
+# Local cm. First a lens and the dolly rail, then a separate rail for what
+# the operator follows. No interpolation of rendered pixels.
+ORIGIN = (91500., 40125., 7859.)
+TAKES = [
+    ('Arrival', 3.8, 58,
+     [(3600, -12050, 6120), (6850, -10230, 4585), (9210, -7080, 3034), (9740, -1840, 1610)],
+     [(0, 0, 2540), (0, 0, 2620), (0, 0, 2370)]),
+    ('Valet', 2.9, 75,
+     [(4520, 1350, 165), (3960, 1190, 177), (3120, 792, 153), (2585, 780, 157)],
+     [(2780, 720, 151), (2100, 774, 181), (1350, 799, 169)]),
+    ('Reception', 2.1, 86,
+     [(2220, 677, 153), (1890, 716, 152), (1640, 783, 154)],
+     [(1410, 821, 135), (1490, 1086, 149)]),
+    ('The gallery', 1.9, 77,
+     [(1358, 78, 532), (932, 40, 535), (520, -37, 540)],
+     [(-400, -40, 526), (-657, 125, 535)]),
+    ('Lodgings', 2.7, 88,
+     [(-876, -391, 165), (-679, -434, 149), (-625, -635, 150)],
+     [(-886, -884, 128), (-1084, -926, 141), (-1095, -988, 81)]),
+    ('Veranda', 2.6, 76,
+     [(5, 458, 533), (0, 1024, 543), (3, 1460, 553)],
+     [(0, 1310, 523), (0, 1860, 536), (250, 3654, 196)]),
+    ('Climb', 2.4, 77,
+     [(4800, -3210, 1784), (4620, -1550, 2800), (5080, 854, 3808)],
+     [(1550, 57, 1749), (1750, 357, 2940)]),
+    ('High water', 2.3, 78,
+     [(-682, -685, 4395), (-465, -456, 4348), (-37, -507, 4334)],
+     [(40, -945, 4218), (426, -889, 4241)]),
+    ('Last orders', 2.2, 80,
+     [(782, 528, 4368), (583, 661, 4346), (343, 715, 4351)],
+     [(42, 843, 4260), (-169, 1042, 4320)]),
+    ('Sundial', 3.4, 63,
+     [(1574, 403, 4590), (1932, 1442, 4950), (883, 2881, 5512)],
+     [(0, 20, 4585), (12, 0, 4652)]),
+    ('Goldwind', 4.0, 59,
+     [(665, 3864, 5484), (-2680, 7586, 5711), (-8206, 9136, 4503)],
+     [(0, 0, 4470), (0, 0, 2210), (0, 0, 2374)]),
+]
+
+
+def rail(points, t):
+    while len(points) > 1:
+        points = [tuple(x + t * (y - x) for x, y in zip(a, b))
+                  for a, b in zip(points, points[1:])]
+    return points[0]
+
+
+def sheet(directory, rate, rushes):
+    lines, cuts = [], []
+    warm = 20 if rushes else 40
+    for title, duration, lens, path, target in TAKES:
+        length = 5 if rushes else round(duration * rate)
+        start = len(lines) + warm
+        cuts.append((title, start, start + length - 1))
+        for step in range(-warm, length):
+            t = max(0, step) / (length - 1)
+            # Keep some velocity at cuts. Ease the centre of each move.
+            t = .64*t + .36*t*t*(3 - 2*t)
+            eye = rail(path, t)
+            dx, dy, dz = (a - b for a, b in zip(rail(target, t), eye))
+            x, y, z = (a + b for a, b in zip(eye, ORIGIN))
+            yaw = math.degrees(math.atan2(dy, dx))
+            pitch = math.degrees(math.atan2(dz, math.hypot(dx, dy)))
+            lines.append(f'f{len(lines):05},{x:.4f},{y:.4f},{z:.4f},{pitch:.5f},{yaw:.5f},{lens},water')
+    directory.mkdir(parents=True)
+    (directory / 'sunspire.csv').write_text('\n'.join(lines) + '\n')
+    return len(lines), cuts
+
+
+def encode(base, cuts, rate):
+    wanted = sum(end - start + 1 for _, start, end in cuts)
+    selected = '+'.join(f'between(n,{start},{end})' for _, start, end in cuts)
+    command = ['ffmpeg', '-v', 'error', '-nostdin', '-n', '-i', str(base / 'raw.mp4'),
+               '-vf', f"select='{selected}',setpts=N/{rate}/TB", '-an',
+               '-c:v', 'libx264', '-threads', '6', '-preset', 'medium', '-crf', '17',
+               '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(base / 'Sunspire.mp4')]
+    subprocess.run(command, check=True)
+    probe = json.loads(subprocess.check_output([
+        'ffprobe', '-v', 'error', '-show_streams', '-of', 'json', base / 'Sunspire.mp4'
+    ]))['streams'][0]
+    assert int(probe['nb_frames']) == wanted
+    indexes = []
+    cursor = 0
+    for _, first, last in cuts:
+        indexes.extend(cursor + round((last - first) * u) for u in (0., .5, 1.))
+        cursor += last + 1 - first
+    pick = '+'.join(f'eq(n,{idx})' for idx in indexes)
+    subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-n', '-i', base / 'Sunspire.mp4',
+                    '-vf', f"select='{pick}',scale=352:198,tile=3x{len(cuts)}:padding=3:color=#10182b",
+                    '-frames:v', '1', '-q:v', '2', base / 'Scout.jpg'], check=True)
+    print('Verified', wanted, 'frames,', len(cuts), 'shots,', probe['width'], 'x', probe['height'])
+
+
+def main():
+    arg = argparse.ArgumentParser(description=__doc__)
+    arg.add_argument('--name', required=True)
+    arg.add_argument('--rushes', action='store_true', help='capture the beginning, middle and end of each move')
+    arg.add_argument('--width', type=int, default=1920)
+    arg.add_argument('--rate', type=int, choices=[24, 30, 48, 60], default=30)
+    arg.add_argument('--plan', action='store_true')
+    args = arg.parse_args()
+    if not re.fullmatch(r'[a-z][a-z0-9]{1,19}', args.name) or args.width % 32 or not 640 <= args.width <= 3840:
+        arg.error('Use a lowercase session name and a width in multiples of 32 between 640 and 3840.')
+    os.chdir(ROOT)
+    base = ROOT / 'Saved/Tests/Sunspire' / args.name
+    base.mkdir(parents=True, exist_ok=False)
+    count, cuts = sheet(base / 'Saved/Views', args.rate, args.rushes)
+    (base / 'cuts.json').write_text(json.dumps(cuts, indent=2) + '\n')
+    if args.plan:
+        print(count, 'camera cues,', len(cuts), 'shots')
+        return
+    width = 960 if args.rushes else args.width
+    os.environ.update(NIGHT_WIDTH=str(width), NIGHT_HEIGHT=str(width * 9 // 16), NIGHT_CRF='14')
+    os.environ.pop('NIGHT_MIXDOWN', None)
+    directory = base / 'Saved/Plates' / args.name
+    directory.mkdir(parents=True)
+    clip = SimpleNamespace(name=args.name, rate=args.rate, out=base / 'raw.mp4', switches=[
+        '-NightFly', '-NightSurveyFilm', '-NightViews=sunspire', '-NightStocked=4259',
+        '-NightLimit=450', '-NightCache=' + args.name, '-NoLoadingScreen', '-port=24926',
+        '-NightProfile=' + args.name, '-UserDir=' + str(base) + '/'
+    ])
+    taken = plates.stream(directory, count, clip, ['-NightExercise=survey'])
+    if taken != count:
+        raise ValueError(f'Incomplete capture of {taken} frames. Expected {count}.')
+    encode(base, cuts, args.rate)
+
+
+if __name__ == '__main__':
+    main()

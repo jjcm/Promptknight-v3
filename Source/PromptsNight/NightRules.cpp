@@ -438,7 +438,7 @@ void ANightState::BeginPlay()
             Warm(TEXT("Woodland"),FString(TEXT("SM_"))+Species);
         for(auto Key:{TEXT("Add"),TEXT("Breeze"),TEXT("Cast"),TEXT("Color"),TEXT("Contact"),TEXT("Cornea"),TEXT("Display"),
                      TEXT("Enamel"),TEXT("Exchange"),TEXT("Field"),TEXT("Fire"),TEXT("Fracture"),TEXT("Glass"),TEXT("Glow"),TEXT("Lacquer"),TEXT("Masonry"),
-                     TEXT("Lagoon"),TEXT("Lawn"),TEXT("Lid"),TEXT("Mist"),TEXT("Paving"),TEXT("Sky"),TEXT("Sunset"),TEXT("Tide"),
+                     TEXT("Lagoon"),TEXT("Lawn"),TEXT("Scarp"),TEXT("Lid"),TEXT("Mist"),TEXT("Paving"),TEXT("Sky"),TEXT("Sunset"),TEXT("Tide"),
                      TEXT("Regalia"),TEXT("Ward"),TEXT("Wind"),TEXT("Zones")})
             Warm(TEXT("Reef"),FString(TEXT("M_"))+Key);
         for(int R=0;R<8;++R)

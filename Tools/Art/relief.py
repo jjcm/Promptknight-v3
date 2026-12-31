@@ -142,6 +142,29 @@ def ridge(result, title, steep, *points):
     result[block] = np.maximum(current,best)+.15*np.minimum(current,best)
 
 
+def ravine(lift, base, points):
+    """Cut an authored footpath to a camp that was encircled by a new ridge."""
+    controls = np.asarray(points)
+    x0,y0 = np.searchsorted(AXIS, controls[:,:2].min(axis=0)-34.)
+    x1,y1 = np.searchsorted(AXIS, controls[:,:2].max(axis=0)+34.)
+    area = np.s_[y0:y1,x0:x1]
+    x,y = X[area],Y[area]
+    current = base[area]+lift[area]
+    target = current.copy()
+    for (ax,ay,az,aw),(bx,by,bz,bw) in zip(controls[:-1],controls[1:]):
+        vx,vy = bx-ax,by-ay
+        u = np.clip(((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy),0.,1.)
+        offset = np.hypot(x-ax-vx*u,y-ay-vy*u)
+        # The floor of each cut is crowned. Minimum across bends prevents
+        # a vertical step where two segments meet at different angles.
+        grade = az+(bz-az)*u
+        edge = aw+(bw-aw)*u
+        floor = grade+.017*offset**1.42
+        carved = floor+(current-floor)*ease(.55*edge,edge+12.,offset)
+        target = np.minimum(target,carved)
+    lift[area] = np.clip(nd.gaussian_filter(target,.96)-base[area],0.,lift[area])
+
+
 def sculpt(land, buffers):
     chains = json.loads(Path(__file__).with_suffix('.json').read_text())
     base = land["z"]*.01
@@ -162,9 +185,42 @@ def sculpt(land, buffers):
     lift *= ease(0.,1.,margin)
     lift = np.minimum(lift, 315.-base)
     lift = nd.gaussian_filter(lift,.59)
+    # Southwest gully from the sunken camp and a narrower pass pointing
+    # toward the dunes. Both were sealed off by a ring of unclimbable slopes.
+    ravine(lift,base,[(617,-1370,13,9),(601,-1353,15.7,12),(603,-1335,20,13),
+                      (582,-1314,28,13),(555,-1312,38,12),(533,-1306,39,11)])
+    ravine(lift,base,[(916,-555,11,8),(938,-541,11.5,11),(958,-546,18.,12),
+                      (971,-562,25.5,11),(995,-560,27.,9)])
     lift[space<2.] = 0.
     lift[lift<.08] = 0.
-    return np.rint((base+lift)*100.).astype('<i2')
+    return hotel_shelf(np.rint((base+lift)*100.).astype('<i2'), buffers)
+
+
+# The Sunspire sits on a shelf between the north ridge and the road.
+# Dimensions are surveyed on the 3.75 m lattice. Keep a clear 65 m square
+# including enough surrounding vertices for both triangles at its edges.
+HOTEL_EAST, HOTEL_SOUTH, HOTEL_Z = 915., 401.25, 78.5
+HOTEL_RADIUS = 38.
+
+
+def hotel_shelf(heights, buffers):
+    rail, lots, road = buffers
+    u, v = abs(X-HOTEL_EAST), abs(Y-HOTEL_SOUTH)
+    flat = np.maximum(u, v) <= 33.75
+    grade = np.hypot(np.maximum(0., u-33.75), np.maximum(0., v-33.75))
+    # Ease the foot of the bank into the existing town and road approaches.
+    free = np.minimum.reduce((rail-21., lots-10., road-14.))
+    assert np.min(free[flat]) > 10. and np.max(heights[flat]) <= HOTEL_Z*100.
+    blend = 1.-ease(0., 27., grade)
+    blend = np.minimum(blend, ease(0., 12., free))
+    lift = np.maximum(0., HOTEL_Z*100.-heights)
+    out = heights + np.rint(lift*blend).astype('<i2')
+    assert np.all(out[flat] == int(HOTEL_Z*100))
+    # Preserve a traversable uphill route from the east, with no steps.
+    dy, dx = np.gradient(out*.01, STEP)
+    approach = (X >= HOTEL_EAST) & (X <= HOTEL_EAST+78) & (v <= 6.)
+    assert np.max(np.hypot(dx,dy)[approach]) < .78
+    return out
 
 
 def export(land, z, stamp, path):
@@ -222,14 +278,18 @@ def provisions(land, heights, buffers):
     """
     z = heights*.01
     rail, lots, road = buffers
-    slope = np.hypot(*np.gradient(z, STEP))
-    footways, _ = nd.label((z>.9) & (slope<.83))
+    # The server's navigation chart rejects a rise above 0.76. A centred
+    # gradient can miss a knife edge or connect a ledge by one corner. Use
+    # the worse of both actual triangles and reserve margin for the approach.
+    nw,ne,sw,se = z[:-1,:-1],z[:-1,1:],z[1:,:-1],z[1:,1:]
+    worst = np.maximum(np.hypot(ne-nw,se-ne),np.hypot(sw-nw,se-sw))/STEP
+    footways,_ = nd.label((nw>.9) & (worst<.68))
     principal = np.bincount(footways[footways>0]).argmax()
     # Test the particular triangle occupied by the coffer, not a smoothed normal.
     a, b, c = z[:-1,:-1], z[:-1,1:], z[1:,1:]
     grade = np.hypot(b-a,c-b)/STEP
     fine = nd.minimum_filter((footways==principal).astype('uint8'),size=3)>0
-    solid = (z>1.7) & fine & (lots>13.) & (road>10.) & (rail>16.)
+    solid = (z>1.7) & np.pad(fine,((0,1),(0,1))) & (lots>13.) & (road>10.) & (rail>16.)
     row, col = np.where(solid[:-1,:-1] & (grade<.128))
     yy = row + 1./3.
     xx = col + 2./3.
@@ -286,7 +346,13 @@ def main():
         survey(land,z*.01,buffers,'ranges')
     path = (HOME if args.publish else OUT)/'LanternRelief.pni'
     export(land,z,source,path)
-    candidates = provisions(land,z,buffers)
+    rail, lots, road = buffers
+    lots = np.minimum(lots, np.hypot(X-HOTEL_EAST, Y-HOTEL_SOUTH)-HOTEL_RADIUS)
+    candidates = provisions(land,z,(rail,lots,road))
+    plot = (ROOT/'Source/PromptsNight' if args.publish else OUT)/'NightSkyPlot.inl'
+    plot.write_text('// From Tools/Art/relief.py. Centre, clear radius, yaw, type, edition.\n'
+                    f'{{FVector({HOTEL_EAST*100:.0f}.,{HOTEL_SOUTH*100:.0f}.,{HOTEL_Z*100:.0f}.),'
+                    f'{HOTEL_RADIUS*100:.0f}.f,0.,68,0}}\n')
     stats["candidates"] = [len(candidates),int(candidates["cliff"].sum())]
     points = candidates.tobytes()
     path.with_name("LanternSupplies.pni").write_bytes(

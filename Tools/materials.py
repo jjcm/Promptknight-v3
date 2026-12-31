@@ -113,16 +113,7 @@ prop(calc(program('Lagoon'),dict(sun_inputs(),Cloud=data(sky),Waves=data(sea),Ey
     ZoomSky=scalar('ZoomSky',0.),Turn=scalar('Turn',0.),Gain=scalar('Gain',1.0))),'EMISSIVE_COLOR')
 save()
 
-material('M_Lawn',two_sided=False)
-col=node('VertexColor')
-lawn=dict(Pattern=data(tile),Palette=data(palette),Pos=node('WorldPosition'),Tint=col,
-          Trail=(col,'A'),Bank=node('TextureCoordinate',coordinate_index=0))
-v=calc(program('Lawn'),lawn)
-prop(v,'BASE_COLOR')
-prop(times(v,scalar('Scatter',.059)),'EMISSIVE_COLOR')
-prop(const(.89),'ROUGHNESS')
-prop(const(.19),'SPECULAR')
-save()
+exec(compile((tool_dir/'bedrock.py').read_text(),'bedrock.py','exec'))
 
 material('M_Wind',two_sided=True,used_with_instanced_static_meshes=True)
 col=node('VertexColor')

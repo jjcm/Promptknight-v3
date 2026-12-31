@@ -51,6 +51,7 @@ namespace ShoalArt
     void Frond(FNightLandscape& Site,FVector Origin,double Yaw,int Edition);
     void Thresh(FNightLandscape& Site,FVector Origin,double Yaw,int Edition);
     void FireflyInn(FNightLandscape& Site,FVector Origin,double Yaw,int Edition);
+    void Skyhotel(FNightLandscape& Site,FVector Origin,double Yaw);
     void Bonbon(FNightLandscape& Site,FVector Origin,double Yaw,int Edition);
     void ChaletClub(FNightLandscape& Site,FVector Origin,double Yaw,int Edition);
     void Cutglass(FNightLandscape& Site,FVector Origin,double Yaw,int Edition);
@@ -422,6 +423,7 @@ void FNightLandscape::Populate()
             case 62:Frond(*this,Lot.Origin,Lot.Yaw,Lot.Edition);break;
             case 65:Thresh(*this,Lot.Origin,Lot.Yaw,Lot.Edition);break;
             case 67:FireflyInn(*this,Lot.Origin,Lot.Yaw,Lot.Edition);break;
+            case 68:Skyhotel(*this,Lot.Origin,Lot.Yaw);break;
             default:continue;
         }
 #if !UE_BUILD_SHIPPING

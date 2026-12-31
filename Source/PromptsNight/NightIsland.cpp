@@ -1,4 +1,5 @@
 #include "NightIsland.h"
+#include "NightBeds.h"
 #include "NightPilot.h"
 #include "NightRoomLoot.h"
 #include "Engine/Engine.h"
@@ -452,6 +453,7 @@ void FNightLandscape::Surface()
     NightReach::Preload();
     Land.SetNum(Across*Across);
     TerrainKeys.SetNum(Land.Num());
+    StoneBeds.SetNum(Land.Num());
     ParallelFor(Land.Num(),[&](int Tile)
     {
         FReefMesh& M=Land[Tile];
@@ -478,6 +480,24 @@ void FNightLandscape::Surface()
             M.Vertex(Spot,Norm,FPaint(C(Plants,Shade,Rock,Road)));
         }
         NightDrifts::Surface(M,FirstX,FirstY,Side);
+        // Sample once on the same continuous mesh as the snow cap. Near the
+        // seams the blend weights are the atlas' painted climate mix. No
+        // change to walkable triangles, collision hashes or footstep tests.
+        if(FApp::CanEverRender() && M.N.ContainsByPredicate([](const V& N){return N.Z<.82;}))
+        {
+            auto& Beds=StoneBeds[Tile];
+            Beds.RedGreen.SetNumZeroed(M.P.Num());
+            Beds.BlueSlope.SetNumZeroed(M.P.Num());
+            for(int K=0;K<M.P.Num();++K)
+            {
+                const double Vertical=M.N[K].Z;
+                if(Vertical>.97)continue;
+                const C Tint=NightBeds::Stone(FVector2D(M.P[K]));
+                const double Exposure=1.-FMath::SmoothStep(.627,.82,Vertical);
+                Beds.RedGreen[K]=FVector2D(Tint.R,Tint.G);
+                Beds.BlueSlope[K]=FVector2D(Tint.B,Exposure);
+            }
+        }
         FBlake3 Stamp;
         Stamp.Update(M.P.GetData(),sizeof(FVector)*M.P.Num());
         Stamp.Update(M.I.GetData(),sizeof(int32)*M.I.Num());
@@ -488,7 +508,8 @@ void FNightLandscape::Surface()
 void ANightIsland::Surface(const FReefMesh& M,bool Immediate)
 {
     auto* Ground=NewObject<UNightTile>(this,NAME_None,RF_Transient);
-    Ground->TerrainKey=Draft->TerrainKeys[int(&M-Draft->Land.GetData())];
+    const int TileID=int(&M-Draft->Land.GetData());
+    Ground->TerrainKey=Draft->TerrainKeys[TileID];
     Ground->SetupAttachment(Landscape);
     Ground->SetMobility(EComponentMobility::Static);
     Ground->SetCanEverAffectNavigation(false);
@@ -504,7 +525,9 @@ void ANightIsland::Surface(const FReefMesh& M,bool Immediate)
         CookingSince.Add(FPlatformTime::Seconds());
     }
     Ground->RegisterComponent();
-    Ground->CreateMeshSection_LinearColor(0,M.P,M.I,M.N,M.UV,M.Colors,{},true,false);
+    auto& Beds=Draft->StoneBeds[TileID];
+    Ground->CreateMeshSection_LinearColor(0,M.P,M.I,M.N,M.UV,Beds.RedGreen,Beds.BlueSlope,{},M.Colors,{},true,false);
+    Beds={};
     if(FApp::CanEverRender())Ground->SetMaterial(0,Material(TEXT("Lawn")));
 }
 

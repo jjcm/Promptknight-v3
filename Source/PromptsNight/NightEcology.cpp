@@ -24,6 +24,19 @@
 namespace NightNature
 {
 using V=FVector;
+// Copse and Briar predate the new survey. Leave the original draws in
+// place and clear only the courtyard, roof edges and the two driveways.
+// Consume all variation choices before culling so other trees keep theirs.
+static bool InSunspireCourt(FVector2D Foot)
+{
+    static const NightReach::FSite* Plot=NightReach::Lots().FindByPredicate(
+        [](const NightReach::FSite& Lot){return Lot.Kind==68;});
+    if(!Plot)return false;
+    const auto Local=Foot-FVector2D(Plot->Origin);
+    const double X=FMath::Abs(Local.X);
+    return (X<3080. && FMath::Abs(Local.Y)<1960.) || (X<3540. && FMath::Abs(Local.Y-780.)<610.);
+}
+
 static UStaticMesh* Read(const FString& Label)
 {
     const FString Path=Package(Label);
@@ -127,6 +140,7 @@ static void Hedgerows(FNightLandscape& Land,TArray<FNightEcology::FGroup>& Group
         }
         const FVector2D Foot(X,Y);
         Region=uint8(Stand(NightReach::Climate(Foot),Foot,Whim.FRand()));
+        if(InSunspireCourt(Foot))continue;
         const double Bearing=Region==5?Leeward(Foot,Yaw):double(Yaw);
         int& Bed=Beds[Region][Form];
         if(!Bed)
@@ -209,7 +223,7 @@ void FNightEcology::Plant(FNightLandscape& Land)
         const V Base=Land.At(X,Y);
         // A trunk needs a level root plate. Bare, nearly vertical faces have
         // their own stone details instead of sideways trees or floating cover.
-        if(Land.Normal(X,Y).Z<(Rock?.68:.795))continue;
+        if(InSunspireCourt(Foot) || Land.Normal(X,Y).Z<(Rock?.68:.795))continue;
         FQuat Turn(Up,double(Yaw));
         V Half,Center;
         FTransform Pose;

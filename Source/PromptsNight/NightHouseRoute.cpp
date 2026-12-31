@@ -738,6 +738,8 @@ int FNightHouseRoute::Rehearse(ANightIsland& Land)
     for(int I=0;I<Land.Obstacles.Num();++I)All.Add(I);
     int Faults=0,Journeys=0,Asked=0,Entries=0,Exits=0,Blocked=0;
     double Widest=0.,Longest=0.;
+    int LongRoom=INDEX_NONE,LongSide=0,LongAct=0;
+    const bool Timings=FParse::Param(FCommandLine::Get(),TEXT("NightRouteTimes"));
     int Room=0,Side=0,Act=0;
     FVector Start=FVector::ZeroVector,Feet=FVector::ZeroVector,Motion=FVector::ZeroVector;
     auto Fault=[&](const TCHAR* What)
@@ -814,7 +816,9 @@ int FNightHouseRoute::Rehearse(ANightIsland& Land)
         if(Route.Barred.Num()>Known)Fault(TEXT("stalled"));
         if(Act==2 && !Charted(Land,Feet,100.))Fault(TEXT("off the chart"));
         if(Route.Shy)++Blocked;
-        Longest=FMath::Max(Longest,Time);
+        if(Timings && Time>60.)UE_LOG(LogTemp,Display,TEXT("House timing. Room %d from %d, side %d, act %d, %.1f s, walk %d"),
+            Target,Room,Side,Act,Time,Route.Way.Walk);
+        if(Time>Longest){Longest=Time;LongRoom=Room;LongSide=Side;LongAct=Act;}
         return true;
     };
     for(Room=0;Room<A.Rooms.Num();++Room)
@@ -880,6 +884,7 @@ int FNightHouseRoute::Rehearse(ANightIsland& Land)
     const double Spent=FPlatformTime::Seconds()-Began;
     UE_LOG(LogTemp,Display,TEXT("House routes. %d rooms, %d journeys, %d faults. At most %.1f cm off a walk and %.0f s long. %d steps in %.0f ms"),
         A.Rooms.Num(),Journeys,Faults,Widest,Longest,Asked,Spent*1000.);
+    UE_LOG(LogTemp,Display,TEXT("House routes. Longest from room %d, side %d, act %d in %.1f s"),LongRoom,LongSide,LongAct,Longest);
     UE_LOG(LogTemp,Display,TEXT("House routes. %d walks hold %d ways in, and there are %d ways out. The chart held up %d journeys"),
         A.Walks.Num(),Entries,Exits,Blocked);
     return Faults;

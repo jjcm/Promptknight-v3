@@ -33,7 +33,7 @@ def required_files():
     cooked={'Reef/M_Enamel','Reef/M_Regalia','Reef/M_Ward','Reef/M_Fracture',
             'Sound/WardTap','Sound/WardCrack','Sound/NovaOut','Sound/HealthHit','Sound/GoldRise'}
     cooked.update({'Reef/M_Paving','Reef/M_Breeze','Reef/M_Lagoon','Reef/M_SquallLens',
-                   'Reef/M_SquallRain','Reef/M_Sunset','Reef/M_Lawn','Reef/M_Masonry','Reef/M_Fire'})
+                   'Reef/M_SquallRain','Reef/M_Sunset','Reef/M_Lawn','Reef/M_Scarp','Reef/M_Masonry','Reef/M_Fire'})
     cooked.update('Sound/'+asset.stem for asset in (ROOT/'Content/Sound').glob('*.uasset'))
     cooked.update(f'Sound/Shot{kind}{suffix}' for kind in range(5) for suffix in ('','B','C'))
     cooked.update(f'Sound/Distant{kind}' for kind in range(5))

@@ -31,6 +31,7 @@
 #include "Misc/App.h"
 #include "HAL/IConsoleManager.h"
 #include "NightSurvey.h"
+#include "NightFrames.h"
 #include "NightLineup.h"
 #include "NightCombatCheck.h"
 #include "NightExcursionCheck.h"
@@ -1129,6 +1130,24 @@ void ANightPilot::Exercise(float Dt)
         }
         static const bool Flying=FParse::Param(FCommandLine::Get(),TEXT("NightFly"));
         static const bool PanelStudy=FParse::Param(FCommandLine::Get(),TEXT("NightMaskProof"));
+        // Drive a real camera rail from a Views sheet. This reuses the
+        // motion lab's private frame pipe and never records a live player.
+        static const bool Rail=FParse::Param(FCommandLine::Get(),TEXT("NightSurveyFilm"));
+        if(Rail && TestStep==0)
+        {
+            const auto* Cmd=FCommandLine::Get();
+            FString Tag;
+            if(!Flying || !Book || !Book->Temporary || !FApp::CanEverRender() ||
+               Filming || Timing || !FParse::Param(Cmd,TEXT("NightSandbox")) ||
+               !FParse::Param(Cmd,TEXT("RenderOffscreen")) || GetNetMode()!=NM_Standalone ||
+               !FParse::Param(Cmd,TEXT("NightPipe")) || !FParse::Value(Cmd,TEXT("NightOut="),Tag) ||
+               !UWardrobe::IsKey(Tag) ||
+               !NightFrames::Start(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Plates")/Tag)))
+            {
+                FPlatformMisc::RequestExitWithStatus(false,11);
+                return;
+            }
+        }
         static const int PerView=[]()
         {
             int Frames=30;
@@ -1139,6 +1158,11 @@ void ANightPilot::Exercise(float Dt)
         const int I=FMath::Max(0,TestStep-22)/Settle;
         if(I>=List.Num())
         {
+            if(Rail && TestStep==List.Num()*Settle+24)
+            {
+                NightFrames::Finish();
+                if(FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio")))GetWorld()->GetSubsystem<UNightSound>()->FinishBounce();
+            }
             if(++TestStep>List.Num()*Settle+33)FPlatformMisc::RequestExit(false);
             return;
         }

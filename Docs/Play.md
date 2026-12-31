@@ -183,6 +183,8 @@ Giving each seat [its own animation clock](../Proof/Validation/Island/Passengers
 
 [Visit the orchid baths](../Proof/Details.html#spa_crown), [air mail hangar](../Proof/Details.html#flight_parcel) and [Nocturne hall](../Proof/Details.html#moonhall_gallery). Use **2** and **3** to zoom in on the metalwork, then drag the divider. Each panel still breaks away with its attached ornaments.
 
+At [Grand Sunspire](Sunspire.md) in Goldwind, look for the stacked HOTEL sign. Pass the taxi shelter or the winged sun sculpture to reach the two stairwells. Search 60 rooms on 11 floors, cut across a gallery or climb to the pool for a view over the ridge.
+
 [Explore 16 landmarks up close](../Proof/Landmarks.html#rain_brow). Drag to compare the two builds. Start with [the feathers at Rainspire](../Proof/Landmarks.html#rain_rays), [the Petal Warden](../Proof/Landmarks.html#petal_face) or [the telescope](../Proof/Landmarks.html#optic_scale).
 
 Choose **Island practice** in the solo lobby to explore with your selected skin. You start on foot with a melee tool. The island has real chests, breakable buildings and buggies. Practice has no rivals, wins or losses. Leaving keeps your trial intact.
