@@ -90,7 +90,10 @@ namespace
                 Slot.Variant=Models[I];
                 Slot.Loaded=Hero.WeaponStats().Magazine;
             }
-            const bool Press=T==Hz/2 || T==2*Hz || T==2*Hz+Hz/8;
+            // Let the initial hip-fire landing bob decay before measuring
+            // the reference. Exercise the actual landing again during ADS.
+            const int Touch=Hz+Hz/3;
+            const bool Press=T==Hz || T==2*Hz || T==2*Hz+Hz/8;
             if(Press || !T || T==3*Hz/2 || T==2*Hz+Hz/12 || T==3*Hz)
             {
                 FInputKeyEventArgs Key{};
@@ -99,8 +102,8 @@ namespace
                 Key.AmountDepressed=Press?1.f:0.f;
                 Pilot.InputKey(Key);
             }
-            if(T<Hz/2-1)return false;
-            if(T==Hz)
+            if(T<Hz-1)return false;
+            if(T==Touch)
             {
                 FHitResult Ground;
                 Ground.ImpactPoint=Hero.GetActorLocation();
@@ -112,8 +115,12 @@ namespace
             Hero.CalcCamera(0.f,View);
             const auto Eye=Hero.CameraPoint(Hero.Sight(),Hero.LocalZoom);
             if(!View.Location.Equals(Eye,.01) || !View.Rotation.Vector().Equals(FVector::ForwardVector,.00001))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Aim frame %d, progress %.3f, origin delta %.4f cm, axis %s"),
+                    Frame,Hero.LocalZoom,FVector::Dist(View.Location,Eye),*View.Rotation.Vector().ToString());
                 return Fail(TEXT("aim origin or direction"));
-            if(T==Hz/2-1)
+            }
+            if(T==Hz-1)
             {
                 Hip=Eye;
                 PreviousAim=FVector2D::ZeroVector;
@@ -126,16 +133,18 @@ namespace
             PreviousAim=Point;
             if(Hero.Scoped() && tan(Stats.Lens*PI/360.)/tan(View.FOV*PI/360.)<.95)
                 return Fail(TEXT("scope before magnification"));
-            if(T==Hz || T==3*Hz-1)
+            if(T==Touch || T==3*Hz-1)
             {
                 if(Hero.LocalZoom<.999f || Hero.Scoped()!=(Hero.Gun==Sniper) || FMath::Abs(View.FOV-Stats.Lens)>.01)
                     return Fail(TEXT("aim did not settle"));
-                if(T==Hz)UE_LOG(LogTemp,Display,TEXT("Aim transition %s %s at %d Hz, centred point shifted %.2f px, largest entry step %.2f px"),
+                if(T==Touch)UE_LOG(LogTemp,Display,TEXT("Aim transition %s %s at %d Hz, centred point shifted %.2f px, largest entry step %.2f px"),
                     *Hero.Skin,Stats.Name,Hz,Point.Size(),LargestStep);
             }
             if(T!=4*Hz-1)return false;
             if(Hero.Scoped() || Hero.LocalZoom>.001f || !Eye.Equals(Hip,.2) || FMath::Abs(View.FOV-83.f)>.01)
                 return Fail(TEXT("aim did not release"));
+            // Bound both directions on the rig that made a diagonal
+            // framing correction (>5 px in one 60 Hz frame).
             if(Hero.Skin==TEXT("sumi") && Hero.Gun==Sniper && LargestStep*Hz>180.)
                 return Fail(TEXT("scope shoulder jump"));
             if(I+1<int(UE_ARRAY_COUNT(Guns)))return false;
