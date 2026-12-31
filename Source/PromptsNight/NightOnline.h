@@ -35,7 +35,7 @@ struct FNightJob
     double Progress=0;
     int32 Position=0,Seconds=0;
     FString Preview,Art,Phase;
-    bool Reference=false;
+    bool Reference=false,Imperfect=false;
     bool Active() const {return Stage==TEXT("queued") || Stage==TEXT("running") || Stage==TEXT("working");}
 };
 

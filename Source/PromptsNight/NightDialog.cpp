@@ -210,12 +210,13 @@ void FUI::Dialog()
         FString Body=State.Practice?TEXT("Return to the lobby. Your trial stays available and your match record stays the same."):Quitting?TEXT("Your locker is saved on this device."):Room?
             (Host?TEXT("Everyone in your crew will return to their own lobby."):TEXT("You can rejoin until the match starts.")):
             Skin && Skin->Kept()?TEXT("Your skin is yours to keep. Leaving counts as a loss."):
+            Skin && Skin->Imperfect?TEXT("Leaving counts as a loss and deletes this imperfect trial."):
             TEXT("Leaving counts as a loss. Your trial will go into the Blender.");
         const bool Early=P.CanLeaveEarly();
         if(Early)
         {
             Body=TEXT("Leaving counts as a loss. Your squad won’t be able to revive you.");
-            if(Skin && !Skin->Kept())Body+=TEXT(" Your trial goes to the Blender.");
+            if(Skin && !Skin->Kept())Body+=Skin->Imperfect?TEXT(" This imperfect trial will be deleted."):TEXT(" Your trial goes to the Blender.");
             if(Host)Body+=TEXT(" Keep the game open to host until the match ends.");
         }
         else if(Host&&!Room)Body+=TEXT(" This also closes the room for everyone.");

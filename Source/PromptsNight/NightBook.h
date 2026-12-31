@@ -5,7 +5,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "NightBook.generated.h"
 
-enum class ENightRight : uint8 { Trial, Won, Blended, Draw };
+enum class ENightRight : uint8 { Trial, Won, Blended, Draw, Retired };
 
 struct FNightSkin
 {
@@ -13,9 +13,11 @@ struct FNightSkin
     ENightRight Right=ENightRight::Trial;
     int Victories=0;
     FNightLegacy Record{};
+    bool Imperfect=false;
+    bool Retired() const { return Right==ENightRight::Retired; }
     FString ResultCaption(bool JustWon) const;
     int Trim() const {return FNightLegacy::Trim(Victories);}
-    bool Available() const { return Right!=ENightRight::Blended; }
+    bool Available() const { return Right!=ENightRight::Blended && !Retired(); }
     bool Kept() const { return Victories>0 && Right==ENightRight::Won; }
 };
 

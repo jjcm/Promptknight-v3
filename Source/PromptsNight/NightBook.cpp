@@ -99,9 +99,11 @@ void UNightBook::Initialize(FSubsystemCollectionBase& Collection)
         }
         if(Committed())
         {
-            bool Kept=Find(AtStake)->Kept();
+            const bool Kept=Find(AtStake)->Kept();
+            const bool Imperfect=Find(AtStake)->Imperfect;
             Forfeit();
-            Notice=Kept?TEXT("Unfinished match recorded. You still own this skin."):TEXT("Your unfinished trial went back into the Blender.");
+            Notice=Kept?TEXT("Unfinished match recorded. You still own this skin."):
+                Imperfect?TEXT("Your unfinished trial was deleted."):TEXT("Your unfinished trial went back into the Blender.");
         }
         Write();
     }
@@ -213,7 +215,7 @@ TArray<FString> UNightBook::Pool() const
 {
     TArray<FString> Keys;
     for(const auto& S:Skins)
-        if(S.Right==ENightRight::Blended || S.Right==ENightRight::Draw)Keys.Add(S.Key);
+        if(!S.Imperfect && (S.Right==ENightRight::Blended || S.Right==ENightRight::Draw))Keys.Add(S.Key);
     return Keys;
 }
 FString UNightBook::Title(const FString& Key) const
@@ -248,7 +250,7 @@ void UNightBook::SetAssignment(const FString& Key,bool Equip)
 {
     if(Committed())return;
     FNightSkin* Next=Find(Key);
-    if(!Key.IsEmpty() && (!Next || Next->Kept()))return;
+    if(!Key.IsEmpty() && (!Next || Next->Kept() || Next->Retired()))return;
     if(Assignment!=Key)
     {
         FreeDraw();
@@ -270,7 +272,7 @@ void UNightBook::ChooseNext(const FString& Avoid)
     TArray<FString> Bag;
     for(const auto& S:Skins)
     {
-        if(S.Kept() || S.Key.EndsWith(TEXT("_meshy")))continue;
+        if(S.Kept() || S.Retired() || S.Key.EndsWith(TEXT("_meshy")))continue;
         if(!UWardrobe::IsHouse(S.Key))
         {
             if(!Temporary && TestPath.IsEmpty() && !IFileManager::Get().FileExists(*UWardrobe::PathFor(S.Key)))continue;
@@ -350,7 +352,7 @@ FString UNightBook::Opponent() const
     {
         const auto& Round=Results[I];
         const auto* Item=Find(Round.Skin);
-        if(!Round.Kept && Round.Place>1 && Item && !Item->Kept() && Item->Key!=Assignment &&
+        if(!Round.Kept && Round.Place>1 && Item && !Item->Kept() && !Item->Imperfect && Item->Key!=Assignment &&
            UWardrobe::IsHouse(Item->Key)==House)return Item->Key;
     }
     return {};
@@ -359,6 +361,7 @@ FString FNightSkin::ResultCaption(bool JustWon) const
 {
     // The round has been settled by ClientResult. Only Plays and Victories
     // belong to this player. Games and Crowns also include other wearers.
+    if(Retired())return TEXT("TRIAL DELETED");
     if(!Kept() || (JustWon && Victories==1))
         return JustWon?TEXT("YOURS TO KEEP"):TEXT("IN THE BLENDER");
     if(Record.Plays<Victories)
@@ -395,7 +398,7 @@ bool UNightBook::Finish(int Rank,int Players,int Kills,bool Abandoned)
         ++S->Victories;
         ++Crowns;
     }
-    else if(!S->Kept())S->Right=ENightRight::Blended;
+    else if(!S->Kept())S->Right=S->Imperfect?ENightRight::Retired:ENightRight::Blended;
     ++Games;
     Tags+=Kills;
     Results.Insert(FNightResult{Ticket,AtStake,Rank,Players,Kills,S->Kept(),Abandoned,TicketMultiplayer},0);
@@ -447,6 +450,7 @@ bool UNightBook::Write()
         Row->SetStringField(TEXT("prompt"),S.Prompt);
         Row->SetNumberField(TEXT("state"),int(S.Right));
         Row->SetNumberField(TEXT("wins"),S.Victories);
+        if(S.Imperfect)Row->SetBoolField(TEXT("imperfect"),true);
         const auto& D=S.Record;
         Row->SetNumberField(TEXT("plays"),D.Plays);Row->SetNumberField(TEXT("tags"),D.Tags);
         Row->SetNumberField(TEXT("best"),D.Best);Row->SetNumberField(TEXT("games"),D.Games);
@@ -535,14 +539,16 @@ bool UNightBook::Read()
         S->Title=Field(Row,TEXT("name"),32);
         S->Prompt=Field(Row,TEXT("prompt"),240);
         S->Victories=Count(Row,TEXT("wins"));
+        Row->TryGetBoolField(TEXT("imperfect"),S->Imperfect);
         auto& D=S->Record;
         D.Plays=Count(Row,TEXT("plays"));D.Tags=Count(Row,TEXT("tags"));
         D.Best=Count(Row,TEXT("best"),100);D.Games=Count(Row,TEXT("games"));
         D.Crowns=Count(Row,TEXT("crowns"));D.Eliminations=Count(Row,TEXT("eliminations"));
         D.Keepers=Count(Row,TEXT("owners"));Row->TryGetBoolField(TEXT("created"),D.Original);
         Row->TryGetNumberField(TEXT("first"),D.First);Row->TryGetNumberField(TEXT("last"),D.Last);
-        S->Right=ENightRight(Count(Row,TEXT("state"),int(ENightRight::Draw)));
+        S->Right=ENightRight(Count(Row,TEXT("state"),int(ENightRight::Retired)));
         if(S->Victories>0)S->Right=ENightRight::Won;
+        else if(S->Imperfect && S->Right!=ENightRight::Trial)S->Right=ENightRight::Retired;
         else if(S->Right==ENightRight::Won)S->Right=ENightRight::Trial;
         else if(S->Right==ENightRight::Draw && S->Key!=Assignment)S->Right=ENightRight::Blended;
     }
@@ -695,7 +701,23 @@ bool UNightBook::Test()
             if(!Reserve(Round,Returned,12) || !Resolve(Round,1,12,3) || Find(Returned)->Trim()!=(I>=10?3:I>=3?2:1))return false;
         }
         StartFresh();
-        return Read() && Find(Returned) && Find(Returned)->Record.Keepers==1 && Find(Returned)->Trim()==3;
+        if(!Read() || !Find(Returned) || Find(Returned)->Record.Keepers!=1 || Find(Returned)->Trim()!=3)return false;
+        const FString Miss=TEXT("p")+NightSave::NewId(),Win=TEXT("p")+NightSave::NewId();
+        if(!Publish(Miss,TEXT("Poppy"),TEXT("Wild flower")))return false;
+        Find(Miss)->Imperfect=true;
+        if(!Reserve(TEXT("miss"),Miss,12))return false;
+        StartFresh();
+        if(!Read() || !Find(Miss) || !Find(Miss)->Imperfect || !Forfeit())return false;
+        SetAssignment(Miss,true);
+        if(!Find(Miss)->Retired() || Find(Miss)->ResultCaption(false)!=TEXT("TRIAL DELETED") ||
+           Assignment==Miss || CanWear(Miss) || Pool().Contains(Miss) || Opponent()==Miss || Studio().Contains(Miss))return false;
+        if(!Publish(Win,TEXT("Salty"),TEXT("A seagull")))return false;
+        Find(Win)->Imperfect=true;
+        if(!Reserve(TEXT("privatewin"),Win,12) || !Resolve(TEXT("privatewin"),1,12,2) ||
+           !Reserve(TEXT("laterloss"),Win,12) || !Resolve(TEXT("laterloss"),4,12,1))return false;
+        StartFresh();
+        return Read() && Find(Miss) && Find(Miss)->Retired() && !Pool().Contains(Miss) &&
+            Find(Win) && Find(Win)->Imperfect && Find(Win)->Kept() && CanWear(Win);
     }();
     IFileManager::Get().Delete(*TestPath,false);
     Temporary=true;

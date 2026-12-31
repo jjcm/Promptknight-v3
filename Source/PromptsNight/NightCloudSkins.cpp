@@ -35,6 +35,7 @@ namespace NightCloud
         V.Digest=Str(Row,TEXT("digest"));V.Portrait=Str(Row,TEXT("portrait"));
         V.Prompt=UNightBook::Clean(Str(Row,TEXT("prompt")),240);
         V.Stage=Str(Row,TEXT("state"));V.Ownership=Str(Row,TEXT("ownership"));
+        V.Imperfect=Str(Row,TEXT("grade"))==TEXT("imperfect");
         V.Message=UNightBook::Clean(Str(Row,TEXT("message")),120);
         V.Position=FMath::Max(0,int(Num(Row,TEXT("position"))));
         V.Seconds=FMath::Max(0,int(Num(Row,TEXT("seconds"))));
@@ -164,6 +165,7 @@ FString UNightOnline::ReadOpponent(const Json& Row)
     if(const auto* Old=Inventory.Find(Item.Id))
     {
         Item.Ownership=Old->Ownership;
+        Item.Imperfect=Old->Imperfect;
         Item.Prompt=Old->Prompt;
         Item.Stage=Old->Stage;
     }
@@ -591,9 +593,15 @@ void UNightOnline::InstallResults(ANightPilot& Local)
             Skin.Victories=Won;
             Dirty=true;
         }
+        else if(Won<0 && Skin.Imperfect && Skin.Retired())
+        {
+            // An authoritative retry may have restored the original trial.
+            Skin.Right=ENightRight::Trial;
+            Dirty=true;
+        }
         else if(Won==0 && Skin.Right==ENightRight::Trial)
         {
-            Skin.Right=ENightRight::Blended;
+            Skin.Right=Skin.Imperfect?ENightRight::Retired:ENightRight::Blended;
             Dirty=true;
         }
     };
@@ -603,12 +611,20 @@ void UNightOnline::InstallResults(ANightPilot& Local)
     {
         const auto& Item=Pair.Value;
         if(!Verified.Contains(Item.Id) || Item.Stage==TEXT("rival"))continue;
+        // A completed download can outlive its trial. Only a current grant
+        // can put a private skin back into the locker after reconciliation.
+        if(Item.Imperfect && Item.Id!=BlenderPick && !Acquired.Contains(Item.Id))continue;
         auto* Skin=Book->Find(Item.Id);
         if(!Skin)
         {
             Skin=&Book->Skins.Add_GetRef(FNightSkin{Item.Id,Item.Title,Item.Prompt.IsEmpty()?TEXT("From the Blender"):Item.Prompt});
             Dirty=true;
             if(Item.Ownership==TEXT("trial") && Item.Id!=BlenderPick)Local.Toast(Item.Title+TEXT(" is waiting in your locker."),5.);
+        }
+        if(Item.Imperfect && !Skin->Imperfect)
+        {
+            Skin->Imperfect=true;
+            Dirty=true;
         }
         const int ByJob=Item.Ownership==TEXT("kept")?1:Item.Ownership==TEXT("blended")?0:-1;
         const int* Count=Acquired.Find(Item.Id);
@@ -624,9 +640,16 @@ void UNightOnline::InstallResults(ANightPilot& Local)
             S.Record=*D;
             Dirty=true;
         }
+        if(S.Imperfect && !S.Retired() && S.Key!=BlenderPick && !Acquired.Contains(S.Key))
+        {
+            // Another device may have settled the trial since our last visit.
+            S.Victories=0;
+            S.Right=ENightRight::Retired;
+            Dirty=true;
+        }
         if(!S.Kept() || Acquired.FindRef(S.Key)>0)continue;
         S.Victories=0;
-        S.Right=ENightRight::Blended;
+        S.Right=S.Imperfect?ENightRight::Retired:ENightRight::Blended;
         Dirty=true;
     }
     Book->Counterpart=ReturningSkin;

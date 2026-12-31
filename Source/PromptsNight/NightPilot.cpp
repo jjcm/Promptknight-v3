@@ -386,6 +386,7 @@ FString ANightPilot::Status() const
     const auto* S=Book?Book->Find(Book->Selected):nullptr;
     if(!S)return TEXT("Finding your draw");
     if(S->Kept())return TEXT("Yours to keep");
+    if(S->Imperfect)return TEXT("Imperfect trial");
     if(Book->Rematch==S->Key)return TEXT("Second chance");
     if(Service && Service->SignedIn() && Service->IsTrial(S->Key))return S->Record.Original?TEXT("Your custom trial"):TEXT("Featured trial");
     return S->Right==ENightRight::Trial && !UWardrobe::IsHouse(S->Key)?TEXT("Your custom trial"):TEXT("Random draw");

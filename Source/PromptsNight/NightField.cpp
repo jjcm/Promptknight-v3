@@ -1291,7 +1291,8 @@ void FUI::Result()
         Key(TEXT("Tab"),X+405,644,61,34);
     }
     Box(X-4,461,491,130,Tint(Night,.87),22);
-    if(!Won && !Kept)
+    const bool Retired=Look && Look->Retired();
+    if(!Won && !Kept && !Retired)
     {
         if(P.BlendStarted<0)P.BlendStarted=P.Time();
         const float Clock=FMath::Max(0.f,P.Time()-P.BlendStarted);
@@ -1305,7 +1306,7 @@ void FUI::Result()
     else Portrait(P.ReviewKey,X+14,473,105);
     const bool Milestone=Won && Look && (Look->Victories==1 || Look->Victories==3 || Look->Victories==10);
     const auto Tone=Kept && Look?Crests::Tone(Look->Trim()):Sea;
-    Sign(Kept?Crown:Shuffle,X+162,499,29,Tone);
+    Sign(Kept?Crown:Retired?Close:Shuffle,X+162,499,29,Tone);
     if(Milestone)
         Text(Crests::Name(Look->Trim()).ToUpper()+TEXT(" CREST EARNED"),
              X+286,Y+227,21,Tone,Tall,Left,251,1.5);

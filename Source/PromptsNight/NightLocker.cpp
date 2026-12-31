@@ -138,7 +138,8 @@ void FUI::Collection()
                 Round.Place==1&&!Round.Abandoned?Sun:Paper,Bold,Left,96);
             Sign(Target,X+357,Y,20,Soft);
             Text(FString::FromInt(Round.Eliminations),X+377,Y,20,Soft);
-            Pill(Round.Kept?TEXT("KEPT"):TEXT("BLENDER"),X+440,Y,Night,Round.Kept?Sun:Sea);
+            const auto* Played=Book.Find(Round.Skin);
+            Pill(Round.Kept?TEXT("KEPT"):Played && Played->Retired()?TEXT("DELETED"):TEXT("BLENDER"),X+440,Y,Night,Round.Kept?Sun:Sea);
         }
         else
         {
@@ -150,7 +151,7 @@ void FUI::Collection()
             {
                 Text(Book.Rematch==K?TEXT("A second chance"):TEXT("A single match"),X+161,391,28,Sea,Bold,Left,421);
                 Text(TEXT("Win to add this skin to your locker."),X+161,429,20,Paper,Normal,Left,419);
-                Text(TEXT("Lose and it goes to the Blender."),X+161,458,20,Soft,Normal,Left,419);
+                Text(Model.Imperfect?TEXT("A loss deletes this imperfect trial."):TEXT("Lose and it goes to the Blender."),X+161,458,20,Soft,Normal,Left,419);
                 Text(TEXT("Practice keeps this draw intact."),X+161,505,18,Soft,Normal,Left,419);
             }
             Crests::Medal(*this,Model.Trim(),PX+110,Y+17);

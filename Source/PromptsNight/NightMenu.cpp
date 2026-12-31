@@ -350,7 +350,8 @@ void FUI::Lobby()
     Pic(TEXT("Wordmark"),59,102-Shift,535,279);
     const bool Second=Has && Book.Rematch==Current->Key;
     Text(Second?TEXT("You earned another shot."):Earned?TEXT("You won this skin. It’s yours."):TEXT("Win the match. Keep your skin."),85,401-Shift,28,Paper,Bold,Left,555,2);
-    Text(Second?TEXT("Win with this skin to keep it."):Earned?TEXT("Play it again or try your next draw."):TEXT("Lose this trial and it goes into the Blender."),85,437-Shift,21,Hue(0xcfdbec),Normal,Left,546,2);
+    Text(Second?TEXT("Win with this skin to keep it."):Earned?TEXT("Play it again or try your next draw."):
+        Has && Current->Imperfect?TEXT("A loss deletes this imperfect trial."):TEXT("Lose this trial and it goes into the Blender."),85,437-Shift,21,Hue(0xcfdbec),Normal,Left,546,2);
     if(P.Service && P.Service->CurrentJob())
     {
         const auto* Item=P.Service->CurrentJob();

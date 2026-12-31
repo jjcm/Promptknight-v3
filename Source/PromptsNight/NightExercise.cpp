@@ -242,6 +242,46 @@ void ANightPilot::Exercise(float Dt)
         IFileManager::Get().MakeDirectory(*Directory,true);
         FScreenshotRequest::RequestScreenshot(Directory/(FString(Label)+TEXT(".png")),false,false);
     };
+    if(Scenario==TEXT("grades") && Book->Temporary && GetNetMode()==NM_Standalone &&
+       Service && !Service->SignedIn() && FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
+    {
+        if(!Greeted || TestClock<2.f || TestClock<PauseUntil)return;
+        PauseUntil=TestClock+.6f;
+        const bool Keep=FParse::Param(FCommandLine::Get(),TEXT("NightWin"));
+        auto Fail=[]()
+        {
+            UE_LOG(LogTemp,Error,TEXT("Trial grade exercise failed"));
+            FPlatformMisc::RequestExitWithStatus(false,7);
+        };
+        switch(TestStep++)
+        {
+            case 0:
+                Book->SetAssignment(TEXT("sumi"),true);
+                ReviewKey=Book->Selected;
+                if(ReviewKey!=TEXT("sumi") || !Book->Find(ReviewKey))return Fail();
+                Book->Find(ReviewKey)->Imperfect=true;
+                RosterChanged();
+                break;
+            case 1:Capture(TEXT("Play"));break;
+            case 2:Invoke(TEXT("locker"));break;
+            case 3:Capture(TEXT("Locker"));break;
+            case 4:
+                Position=Keep?1:4; FieldSize=100; Eliminations=8; Reason=TEXT("Jade");
+                if(!Book->Reserve(TEXT("grade"),ReviewKey,100) ||
+                   !Book->Resolve(TEXT("grade"),Position,100,Eliminations) ||
+                   Book->Find(ReviewKey)->Retired()==Keep || Book->Find(ReviewKey)->Kept()!=Keep ||
+                   Book->Pool().Contains(ReviewKey) || Book->Opponent()==ReviewKey)return Fail();
+                Menu(ENightScreen::Result);
+                BlendStarted=-1.f; ResultTime=Time()-2.f;
+                ReportRows.SetNum(1); ReportRows[0].Damage=943;
+                break;
+            case 5:Capture(Keep?TEXT("Kept"):TEXT("Deleted"));break;
+            default:
+                UE_LOG(LogTemp,Display,TEXT("Trial grade exercise passed"));
+                FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if(Scenario==TEXT("focus") && Book->Temporary && GetNetMode()==NM_Standalone)
     {
         if(!Greeted || TestClock<2.f || TestClock<PauseUntil)return;
