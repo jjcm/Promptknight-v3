@@ -51,6 +51,8 @@ PK_TEST_BROWSER=1 PK_TEST_PYTHON="$PWD/../.venv/bin/python" go test -count=1 -ru
 
 ## Multiplayer compatibility
 
+0.8.9 uses `wire=13` and the Unreal handshake `0.8.9`. The server must accept wire 13 before rollout. Each player in a match needs the same collision surface, chest sites and zipline paths. Both 12 and 13 still seat 100 fighters in separate pools.
+
 0.8.8 uses `wire=12` and the Unreal handshake `0.8.8`. Both halves of a match must agree on inventory, wildlife, new terrain and shared rescue progress. Earlier clients still match within their own version.
 
 The inventory development build uses `wire=11` and the Unreal handshake `0.8.7-inventory`. It adds replicated fruit and new inventory actions. The lobby must support wire 11 before these clients can queue. Use the same build throughout a party. Wire 10 remains reserved for shared wildlife.
