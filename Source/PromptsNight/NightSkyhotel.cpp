@@ -1287,6 +1287,8 @@ namespace SkyhotelArt
             K.RestOn(Id,Floor);
             const double HX=BalconyRadius(Level),x=Centre;
             D(x,1395.,-10.,HX,115.,10.,Marble);
+            DoorSaddle(K,Floor,x,S,Base);
+            BalconyMosaic(K,Id,x,S,Base,HX,Level,Bay);
             B(x,1380.,-24.,HX-40.,100.,4.,Jade);
             B(x,1390.,-31.,HX-90.,110.,3.,Saffron);
             // low shootable balustrade for cover

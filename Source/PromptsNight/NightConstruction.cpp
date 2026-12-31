@@ -1429,6 +1429,20 @@ bool NightChecks::Construction(UWorld* World)
                 Landing=Find(At(0,1390,40),At(0,1390,-32));
                 Good&=Clear(1130,1390) && A.IsLive(Landing) && Landing!=Window &&
                     Find(At(0,1461,54),At(0,1550,54))==Landing;
+                // Cross the full lane, land against either side and fire
+                // from the opening. A protruding solid here would block the
+                // lane, even with an unobstructed centre doorway.
+                const double Margin=Level<8?265.:235.;
+                Good&=!World->SweepTestByChannel(At(-Margin,1382.,94.),At(Margin,1382.,94.),
+                    FQuat::Identity,ECC_Pawn,Body);
+                for(double DX:{-Margin,-114.,0.,114.,Margin})
+                {
+                    Good&=Find(At(DX,1382.,285.),At(DX,1382.,-16.))==Landing;
+                    Good&=Find(At(DX,1382.,76.),At(DX,1575.,76.))==Landing;
+                    Good&=Find(At(DX,1382.,138.),At(DX,1575.,138.))==INDEX_NONE;
+                    if(FMath::Abs(DX)<150.)
+                        Good&=Find(At(DX,1144.,135.),At(DX,1575.,135.))==INDEX_NONE;
+                }
                 Landings.Add(Landing);
                 ++Terraces;
             }
@@ -1496,6 +1510,13 @@ bool NightChecks::Construction(UWorld* World)
                             Cast(V(0.,34.*S,16.),V(0.,34.*S,-16.))==(Balcony?B.Landing:INDEX_NONE) &&
                             Cast(V(0.,120.*S,42.),V(0.,120.*S,-30.))==(Balcony?B.Landing:INDEX_NONE) &&
                             Cast(V(0.,191.*S,54.),V(0.,280.*S,54.))==(Balcony?B.Landing:INDEX_NONE);
+                        for(int E:{-1,1})
+                        {
+                            // A broken side must lose its low
+                            // cover. The sight line above is always open.
+                            Good&=Cast(V(E*192.,110.*S,50.),V(E*358.,110.*S,50.))==(Balcony?B.Landing:INDEX_NONE);
+                            Good&=Cast(V(E*192.,110.*S,136.),V(E*358.,110.*S,136.))==INDEX_NONE;
+                        }
                     }
                     ++Checks;
                     if(!Good && ++Failures<=5)

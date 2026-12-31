@@ -152,3 +152,62 @@ static void PierMedal(Kit& K,int Id,double X,double Side,double Base,int Level)
         for(int I=0;I<4;++I)Crest.Bar(0.,-I*6.-.2,55.-I*6.,I==0?3.:2.,I==0?Brass:Teal,2.);
     });
 }
+
+// Two different panel owners meet on the exact line Y=1280. Leave the
+// inset on the room when the rail is shot away. Never bridge the gap.
+static void DoorSaddle(Kit& K,int Floor,double X,double Side,double Base)
+{
+    K.Box(Floor,V(X,1269.*Side,Base+.4),V(168.,11.,.4),Brass);
+    K.Box(Floor,V(X,1269.*Side,Base+.7),V(168.,7.,.3),Teak);
+    K.Small(Floor,[&](Reef::FReefMesh& Mesh)
+    {
+        for(int I=-6;I<=6;++I)
+            Mesh.Lathe(K.At(V(X+26.*I,1269.*Side,Base+1.23)),0.,0.,I%2?1.3:2.,0.,Brass,8);
+    });
+}
+
+// A porcelain runner with a water lily in three nested courses.
+// These are painted faces, sharing the breakable deck and its LOD.
+static void BalconyMosaic(Kit& K,int Id,double X,double S,double Base,double Half,int Level,int Bay)
+{
+    const Ink Tile(0xeee1c5,.52f,.24f),Edge(0x214458,.41f,.23f),Petal(0xf8cf62,.36f,.25f),
+              Poppy(0xd3563d,.37f,.21f),Mallard(0x1b857e,.36f,.22f),Ice(0x79c9b5,.44f,.25f);
+    const bool Warm=(Level/2+Bay+(S>0.?1:0))%2==0;
+    const Ink Accent=Warm?Poppy:Mallard;
+    K.Small(Id,[&](Reef::FReefMesh& Mesh)
+    {
+        auto P=[&](double U,double W,double Z){return K.At(V(X+U*S,(1388.+W)*S,Base+Z));};
+        auto TileAt=[&](double U,double W,double Z,double A,double B,Ink Dye)
+        {
+            Mesh.Quad(P(U-A,W-B,Z),P(U+A,W-B,Z),P(U+A,W+B,Z),P(U-A,W+B,Z),Dye);
+        };
+        // Porcelain squares, keyed with blue diamonds at the joints.
+        const double Outer=Half-11.,Rim=Outer-13.,Pitch=Rim/3.;
+        TileAt(0.,0.,.24,Outer,107.,Edge);
+        TileAt(0.,0.,.43,Outer-3.,104.,Petal);
+        TileAt(0.,0.,.6,Outer-5.,102.,Accent);
+        TileAt(0.,0.,.78,Rim+2.,94.,Edge);
+        for(int I=-3;I<3;++I)
+        for(double Sign:{-1.,1.})
+        {
+            const double U=Pitch*(I+.5),W=46.*Sign;
+            TileAt(U,W,.98,Pitch*.5-.62,45.42,Tile);
+            if(I==-1 || I==0)continue;
+            Mesh.Quad(P(U-29.,W,1.2),P(U,W-30.,1.2),P(U+29.,W,1.2),P(U,W+30.,1.2),Edge);
+            Mesh.Quad(P(U-25.,W,1.4),P(U,W-26.,1.4),P(U+25.,W,1.4),P(U,W+26.,1.4),Ice);
+            Mesh.Lathe(P(U,W,1.6),0.,0.,10.,0.,Accent,8);
+        }
+        Mesh.Lathe(P(0.,0.,1.2),0.,0.,85.,0.,Edge,32);
+        for(int I=0;I<16;++I)
+        {
+            // Keep the petal tips clear of the gold fillet.
+            const double Angle=I*UE_DOUBLE_PI/8.;
+            auto Polar=[&](double R,double D){return P(R*cos(Angle+D),R*sin(Angle+D),1.43);};
+            Mesh.Quad(Polar(14.,0.),Polar(45.,-.167),Polar(I%2?61.:75.,0.),Polar(45.,.167),
+                I%2?Ice:Petal);
+            Mesh.Quad(Polar(77.,0.),Polar(82.,0.),Polar(82.,.373),Polar(77.,.373),Petal);
+        }
+        Mesh.Lathe(P(0.,0.,1.66),0.,0.,21.,0.,Tile,16);
+        Mesh.Lathe(P(0.,0.,1.86),0.,0.,16.,0.,Accent,8);
+    });
+}
