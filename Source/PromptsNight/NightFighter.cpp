@@ -415,6 +415,7 @@ void ANightFighter::Landed(const FHitResult& Hit)
     SpringCredit=0.;
     Super::Landed(Hit);
     LandAge=0;
+    LandingDip=!IsAiming && LocalZoom<=0.f;
     if(Fall>0.f)Hurt(Fall,nullptr,FallElimination,Hit.ImpactPoint,Hit.ImpactNormal);
     if(Gliding)
     {
@@ -1028,7 +1029,7 @@ bool ANightFighter::HidesWearer(FVector Eye,FRotator Look) const
 {
     // The scope hides the fighter by design. Keep solving physical
     // clearance behind the overlay so zooming out has a valid starting point.
-    if(Gun==Sniper && LocalZoom>.85f && !Gliding && !Winner && !IsValid(Ride) && Alive())return true;
+    if(Scoped() && !Gliding && !Winner && !IsValid(Ride) && Alive())return true;
     return ClipsWearer(Eye,Look);
 }
 
@@ -1152,11 +1153,18 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
         return;
     }
     if(IsValid(Ride) && (!Passenger() || UsingTool())){Ride->DriveView(Face,View);return;}
-    float Fov=FMath::Lerp(83.f,W.Lens,LocalZoom);
-    if(Gliding)Fov=91;
-    else if(!IsAiming && SlideProgress()>=0)Fov=94-6*SlideProgress();
-    else if(Bursting() && GetVelocity().Size2D()>400 && !IsAiming)Fov=91;
-    CameraFov=CameraFov>1?FMath::FInterpTo(CameraFov,Fov,Dt,18.f):Fov;
+    // Smooth locomotion separately. A new gun can be in hand while the
+    // old zoom is winding down. Never apply that zoom to the incoming lens.
+    float Wide=83.f;
+    if(Gliding)Wide=91;
+    else if(!IsAiming && SlideProgress()>=0)Wide=94-6*SlideProgress();
+    else if(Bursting() && GetVelocity().Size2D()>400 && !IsAiming)Wide=91;
+    TravelFov=CameraFov>1.f?FMath::FInterpTo(TravelFov,Wide,Dt,18.f):Wide;
+    // Hold the outgoing lens during a swap. If a duplicate upgrades the
+    // optic mid-aim, ease just that change without delaying normal entry.
+    if(LocalZoom<=0.f || AimLens<=1.f)AimLens=W.Lens;
+    else if(SwapAt<0.f)AimLens=FMath::FInterpTo(AimLens,W.Lens,Dt,18.f);
+    CameraFov=NightHandling::AimFov(TravelFov,AimLens,LocalZoom);
     View.Location=CameraPoint(Face,LocalZoom);
     if(OnPodium)
     {
@@ -1169,7 +1177,8 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
         // axis keeps the drawn dot on the same ray used to aim the muzzle.
         if(Age>=0.f && Age<.23f)
             Face.Roll+=FMath::Sin(Age*27.f)*FMath::Exp(-Age*17.f)*FMath::Min(1.4f,W.Kick*.42f)*(1.f-.55f*LocalZoom);
-        View.Location.Z-=8.*FMath::Sin(LandAge*15.f)*FMath::Exp(-LandAge*8.);
+        if(LandingDip && !IsAiming && LocalZoom<=0.f)
+            View.Location.Z-=8.*FMath::Sin(LandAge*15.f)*FMath::Exp(-LandAge*8.);
     }
 #if !UE_BUILD_SHIPPING
     // A fixed lateral dolly for checking slide contacts in the recorded
@@ -1643,7 +1652,7 @@ void ANightFighter::Tick(float Dt)
         CrouchAlpha=ReachView=RailView=SlideView=0;
         if(Bot && HasAuthority())PilotBot(Dt);
         const bool Gunner=Passenger();
-        LocalZoom=Gunner?FMath::FInterpTo(LocalZoom,IsAiming && Armed() && SwapAt<0?1.f:0.f,Dt,19.f):0.f;
+        LocalZoom=Gunner?NightHandling::AdvanceZoom(LocalZoom,IsAiming && Armed() && SwapAt<0,Dt):0.f;
         if(Gunner && HasAuthority())
         {
             if(Bot || IsLocallyControlled())
@@ -1659,7 +1668,8 @@ void ANightFighter::Tick(float Dt)
     }
     LandAge+=Dt;
     GetCharacterMovement()->GravityScale=Gliding?.076f:1.31f;
-    LocalZoom=FMath::FInterpTo(LocalZoom,IsAiming && Armed() && HealAt<0 && SwapAt<0?1.f:0.f,Dt,19.f);
+    LocalZoom=NightHandling::AdvanceZoom(LocalZoom,IsAiming && Armed() && HealAt<0 && SwapAt<0,Dt);
+    if(LocalZoom>0.f)LandingDip=false;
     // Restore the normal ceiling margin before crossing a parapet.
     // Dropping down on the far side can otherwise put the rail between
     // a low character and the extended camera in just one tick.

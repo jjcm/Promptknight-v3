@@ -109,7 +109,10 @@ FNightView FNightView::Plan(const FNightRig* Rig,double Pitch,float Ads,float Cr
     const bool Biped=Rig && Rig->IsHuman();
     const double Thick=Biped?FMath::SmoothStep(49.,76.,Reach):0.;
     const double Below=FMath::SmoothStep(48.,81.,-Pitch);
-    const double Posture=FMath::Lerp(Pet?2.:4.,Ray?21.:Octo?13.:Pet?16.:15.+13.*Thick,double(Ads))+Up*11.;
+    // Close the full distance along the sight axis. Keep most of the
+    // hip shoulder and height so a centred target stays near the dot.
+    const double Across=.25*Ads;
+    const double Posture=FMath::Lerp(Pet?2.:4.,Ray?21.:Octo?13.:Pet?16.:15.+13.*Thick,Across)+Up*11.;
     // A bent wrist, the outer half of a forearm, and the raised magazine
     // of a side carrier have different sweeps as the gun pitches past us.
     const double Margin=Biped?10.+9.*Thick:Pet?19.:Ray?5.:Crab?9.:Octo?8.+8.*FMath::SmoothStep(30.,68.,Pitch):12.;
@@ -127,6 +130,5 @@ FNightView FNightView::Plan(const FNightRig* Rig,double Pitch,float Ads,float Cr
     double Shoulder=Ray?124.:LongBody?FMath::Clamp(49.+.55*Rig->Dimensions.Y,92.,154.):Crab?96.:Octo?98.:Pet?55.:66.;
     Shoulder+=Pet?(Up*9.+Down*8.):Biped?Up*5.+16.*Below:Up*5.;
     const FVector2D Focus=Distance(2.27,Ray?278.:LongBody?251.:Crab?229.:Octo?241.:Pet?149.:157.,Shoulder);
-    const FVector2D Boom=FMath::Lerp(Free,Focus,double(Ads));
-    return {Height,Posture,Boom.X,Boom.Y};
+    return {Height,Posture,FMath::Lerp(Free.X,Focus.X,double(Ads)),FMath::Lerp(Free.Y,Focus.Y,Across)};
 }

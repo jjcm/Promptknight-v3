@@ -147,7 +147,7 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
         // release and immediate re-press can still show the last release.
         // Count a dropped scope only across two held samples. Still
         // validate every single predicted aim flag, including all edges.
-        if(AimForZoom && Aim && Previous>.85f && Winner.LocalZoom<=.85f)
+        if(AimForZoom && Aim && Previous>NightHandling::ScopeThreshold && Winner.LocalZoom<=NightHandling::ScopeThreshold)
         {
             ++Dips;
             UE_LOG(LogTemp,Warning,TEXT("Aim crew dip at %.3f edge %d, zoom %.3f -> %.3f, input %d, aim %d armed %d swap %.3f heal %.3f"),

@@ -68,6 +68,7 @@ bash Tools/ue.sh exercise -nullrhi -NightSandbox -NightExercise=sights -NightChe
 ## Timing a fight
 
 * Aim with the centre dot. The inner tips of the four marks follow the spread through the current lens. A small gap keeps the dot clear on precise shots. Very wide cones stop at the edge of the reticle. The outer tips kick on firing.
+* Aiming brings the camera forward while keeping it close to the same shoulder height and offset. The lens zooms over 140 ms. Releasing aim partway reverses the transition. Landing does not dip the view while aiming. Walls can still push the camera in, and the barrel must still clear cover.
 * On foot, a sniper sight moves gently with your breathing. Stand still or crouch in place and hold either **Shift** key for a quarter second. When the scope reads **Steady**, breathing stops moving your aim. You can still track with the mouse. Moving or releasing Shift brings the sway back. The shot keeps its normal spread and kick.
 * On a semi-auto, watch the marks refill between shots. In a sniper scope, look for the short sweep below the dot. Press up to 75 ms before the cycle ends and hold to fire once when ready. Release to cancel. A reload or a weapon change clears the early press.
 * The opening kick goes straight up. Riptide keeps kicking straight up when its Epic trigger speeds up. On automatic pistols, SMGs and rifles, learn the sideways movement of a longer burst, or release and let the sight settle. Pull back to catch a kick at any point. An upgraded optic keeps the same fine mouse movement on screen at full aim. **Camera kick** adds a little roll around the aiming dot. Turning it off keeps the weapon's recoil.
@@ -191,6 +192,17 @@ grep -E 'Handling duel passed|Scope input passed' "Saved/$tag.log"
 ```
 
 With `-NightScopeInput`, the test continues through two Nightglass shots. It checks free sway and steady aim with each Shift key and compares a half second of controller motion at 30, 60, 120 and 240 Hz. It compares projected mouse movement at Epic and Legendary at sensitivities 0.15, 1 and 4, reverses the pitch with inverted input and checks the sightline with camera kick on and off. Use `-NightHz=30` to repeat the same sequence at 30 Hz.
+
+To check the camera, run the following with a fresh tag. Repeat with Sol and Kiko and at 30 and 120 Hz. The exercise holds the view level and tracks a point 20 m ahead through Riptide, Sunstreak and all three sniper lenses. It checks the scope at entry, simulates a landing, interrupts a second aim and checks the return to hip fire. On Sumi, a sudden shoulder correction during zoom used to move the target several pixels in a single frame. The test bounds that movement in both directions. Pixel distances use a 1600 × 900 projection.
+
+```sh
+tag=aimsumi60
+bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightCombatVisit \
+    -NightAimTransition -NightFly -nullrhi -NightSkin=sumi -NightSeed=1324 \
+    -NightOut="$tag" -NightCache="$tag" -NightLimit=26000 -NightHz=60 -NoVSync \
+    >"Saved/$tag.log" 2>&1
+grep 'Aim transition passed' "Saved/$tag.log"
+```
 
 For the network check, use a fresh tag and an available loopback port. This starts a local host and guest with 160 ms of added delay each way, 15 ms of variation and 2% loss.
 

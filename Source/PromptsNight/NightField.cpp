@@ -264,7 +264,7 @@ void FUI::Reticle(ANightFighter* Who)
         Text(FString::Printf(TEXT("%d / %d"),Group.Remaining,Group.Strength),738,386,16,Paper,Bold,Left,97);
         Text(Tool?TEXT("HP"):TEXT("V"),852,386,16,Condition,Bold,Center,31);
     }
-    const bool Scoped=Who->Gun==NightRules::Sniper && Zoom>.85;
+    const bool Scoped=Who->Scoped();
     const bool Scatter=Who->Gun==NightRules::Shotgun;
     const double Lens=Who->CameraFov>1.f?Who->CameraFov:83.f;
     const double ProjectionY=Canvas.SceneView?Canvas.SceneView->ViewMatrices.GetViewToClip().M[1][1]:

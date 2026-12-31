@@ -373,7 +373,7 @@ void ANightPilot::FieldControls(float Dt)
     float Lens=1.f-F->LocalZoom*(F->Gun==NightRules::Sniper?.72f:.36f);
     const double Gain=Lens*Book->Sensitivity*.125f*F->OpticGain();
     Recoil.Turn(R,Dt,{AimOffset.X*Gain,AimOffset.Y*Gain*(Book->Invert?-1.:1.)},-82.,72.);
-    if(Aim && F->Gun==NightRules::Sniper && F->LocalZoom>.85f && F->CanUseGun() && F->SwapAt<0 && F->HealAt<0)
+    if(Aim && F->Scoped() && F->CanUseGun() && F->HealAt<0)
     {
         const bool Still=F->Travel()->IsMovingOnGround() && F->SlideProgress()<0 && F->GetVelocity().Size2D()<10.;
         const auto Drift=ScopeSway.Advance(Dt,Sprint || HeldKeys.Contains(EKeys::RightShift),Still);

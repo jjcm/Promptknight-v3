@@ -89,7 +89,7 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
     const FVector Forward=Look.Vector();
     const auto* Movement=Hero.GetCharacterMovement();
     const bool Landing=Dt>0. && Hero.LocalZoom>.08f && Movement && Movement->IsFalling() && Movement->Velocity.Z<=0.;
-    const bool Scoped=Hero.Gun==NightRules::Sniper && Hero.LocalZoom>.85f;
+    const bool Scoped=Hero.Scoped();
     const double Step=Dt*749.;
     // Keep space for the silhouette as the lens opens back up. Trying
     // to squeeze the entire rig into the magnified optic can push the
@@ -131,7 +131,7 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
     // A tiny gain in silhouette should not cause a shoulder switch.
     FVector Best=Goal;
     double Quality=-1.;
-    bool Folding=false;
+    bool Folding=false,OpenOptic=false;
     const double SoftLimit=FMath::Max(6.,Step)+2.;
     auto Usable=[&](FVector At)
     {
@@ -139,7 +139,7 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
         // retracts. Holding out for a wider shot here delays the move
         // until the parapet forces an abrupt correction.
         const double Target=Folding?.75:1.;
-        const double Visible=((Top-At)|Forward)>SafeDepth?1.:
+        const double Visible=OpenOptic || ((Top-At)|Forward)>SafeDepth?1.:
             FMath::Min(1.,Hero.Body->FrameFill(At,Look,HalfWidth)/Target);
         // The overlay covers the wearer. Prefer to keep their shoulder
         // in the wider frame, but do not snap across a column to do so.
@@ -242,6 +242,12 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
             Goal=Clear(Goal-Right*(Edge-Room)*Catch);
         }
     }
+    // Searching for a shoulder in a narrow lens kicks the sight sideways
+    // even before the mask appears. Skip only that preference on an open
+    // sniper path. Keep all collision, landing and self-clipping guards.
+    const FVector Planned=Top+Right*Plan.Offset+FVector(0.,0.,Plan.Raise)-Forward*Plan.Arm;
+    OpenOptic=Hero.Gun==NightRules::Sniper && Hero.LocalZoom>0.f && !Folding &&
+        Hero.RailView<=0.f && Hero.PullPose()<0.f && Goal.Equals(Planned,.1);
     if(Dt<=0. && Usable(Goal))return Goal;
     const FVector Move=(Goal-Prior).GetClampedToMaxSize(Step);
     const FVector Lead=Prior+Move;
