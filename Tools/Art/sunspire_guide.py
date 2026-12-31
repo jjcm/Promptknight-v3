@@ -51,6 +51,7 @@ def guide():
             stop('Pool', 'Pool', (0,-888), (-66,-489,4346), (24,-912,4258), 77)
             stop('Bar', 'Sky bar', (0,951), (-316,577,4344), (65,963,4306), 71)
             stop('Clock', 'Clock tower', (0,0), (970,-1001,4339), (0,0,4671), 77)
+            stop('Meridian', 'Inlay', (1230,0), (1163,293,4439), (584,108,4180), 77)
             continue
         bays = 3 if level < 8 else 2
         for index in range(bays):
@@ -62,12 +63,16 @@ def guide():
                 stop(f'Suite{room}', types[kind], (x, side*790),
                      (x-20*mirror, side*331, base+164),
                      (x+55*mirror, side*945, base+120), 89, room)
-        stop(f'Stairs{number}', 'South stairs', (-2100,0),
-             (-1412,-190,base+159), (-2200,-180,base+246), 70)
         if 1 <= level <= 8:
-            stop(f'Landing{number}', 'North gallery', (2100,0),
+            # Mirrored approaches frame the two times of day. The
+            # picture on each backplate belongs to the outside sign.
+            stop(f'Stairs{number}', 'South · Dusk', (-2100,0),
+                 (-2080,61,base+346), (-2520,0,base+337), 82)
+            stop(f'Landing{number}', 'North · Dawn', (2100,0),
                  (2080,-61,base+346), (2520,0,base+337), 82)
         else:
+            stop(f'Stairs{number}', 'South stairs', (-2100,0),
+                 (-1412,-190,base+159), (-2200,-180,base+246), 70)
             stop(f'Landing{number}', 'North turn', (2100,0),
                  (2167,-170,base+337), (2520,-50,base+228), 86)
         if level == 0:

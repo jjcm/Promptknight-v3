@@ -128,7 +128,7 @@ The [floor guide](../Tools/Art/sunspire_guide.py) records the working Unreal mod
 .venv/bin/python Tools/Art/sunspire_guide.py bind rooms01
 ```
 
-Open `Saved/Tests/Sunspire/Album/rooms01/GrandSunspire.html`. The plan points north to the right to fit both staircases on screen. Choose a floor, then click a room number. The left and right arrows move between views. The up and down arrows change floors. Escape returns to the floor plan. Camera names are linkable, for example `#Suite106` and `#Deck09West`.
+Open `Saved/Tests/Sunspire/Album/rooms01/GrandSunspire.html`. The plan points north to the right to fit both staircases on screen. Floors 2–9 have paired dawn and dusk posters. Select Dusk, then tap the right arrow to compare both paintings of the same place. On the roof, choose Inlay to find the compass rose. Choose a floor, then click a room number. The left and right arrows move between views. The up and down arrows change floors. Escape returns to the floor plan. Camera names are linkable, for example `#Suite106` and `#Deck09West`.
 
 The offscreen developer survey temporarily hides the upper panels for plans and cutaways. It leaves structural supports, collision and damage untouched. The guide checks the log for each cut and requires every panel to return before recording the room views. The numbering follows `GuestFloor`, `RoomType` and `SuiteDoor` in [NightSkyhotel.cpp](../Source/PromptsNight/NightSkyhotel.cpp). Update the camera list with the model if you change the footprint.
 

@@ -183,7 +183,8 @@ function links(floor) {
   floor.stops.forEach(({label, room, point}, i) => {
     const name = room ? room + ' · ' + label : label;
     const open = () => show(level, 2, i);
-    const pin = button(pins, room || label, name, open);
+    const compact = label === 'Clock tower' ? 'Clock' : label.split(' · ').pop();
+    const pin = button(pins, room || compact, name, open);
     pin.className = room ? 'pin' : 'pin shared';
     pin.style.left = point[0]+'%';
     pin.style.top = point[1]+'%';
@@ -194,7 +195,7 @@ function links(floor) {
     stop.prepend(door);
     if (room) {
       const direction = document.createElement('small');
-      direction.textContent = room % 2 ? 'N' : 'S';
+      direction.textContent = room % 2 ? 'W' : 'E';
       stop.append(direction);
     }
     stop.onmouseenter = stop.onfocus = () => pin.classList.add('hover');
@@ -220,6 +221,11 @@ function show(which, nextMode, number = remembered.get(which) || 0) {
   if (mode === 0) note = 'North is to the right. Select a number or name to step inside.';
   else if (mode === 1) note = level === 11 ? 'The clock stands between the pool and the bar.' :
     'Looking northwest from above the fountain court.';
+  else if (key === 'Meridian') note = 'The red point faces the taxi stairs. The blue point faces the sunrise sculpture.';
+  else if (level >= 1 && level <= 8 && /^(Landing|Stairs)/.test(key)) {
+    const regions = ['Tea Terraces','Blossom Wood','Maple Vale','Saffron Dunes','Mirror Flats','Snowcap Ridge','Moonlit Marsh','Goldwind Downs'];
+    note = title+' · '+regions[level-1]+' · '+(key.startsWith('Landing') ? 'Left arrow for dusk' : 'Right arrow for dawn');
+  }
   else if (room) note = title+' · '+(room%2 ? 'West · Chess court' : 'East · Fountain court')+
     (level%2 ? ' · Balcony' : ' · Window');
   else note = title+' · '+(level ? height+' m above the lobby' : 'Ground floor');
