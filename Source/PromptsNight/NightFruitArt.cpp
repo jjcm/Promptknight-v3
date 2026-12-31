@@ -82,6 +82,7 @@ struct FFlavor
 };
 static FFlavor Flavor(int Part)
 {
+    if(Part==3)return {false,Ramp(0x410a84,0x8422dd,0xc35aff,0xf5ceff,.42f),Ink(0xfcdaff,.6f),Ink(0xf8ddff,.34f),Ink(0x4a0688)};
     if(Part==2)return {true,Ramp(0x0a3bb0,0x0c7af0,0x38b8ff,0xb4f4ff,.42f),Ink(0xd6fbff,.6f),Ink(0xf4fdff,.34f),Ink(0x0a2a86)};
     return {false,Ramp(0x04683a,0x10b045,0x6ee23a,0xdcff6a,.42f),Ink(0xf0ff9c,.6f),Ink(0xfff3b0,.34f),Ink(0x04482c)};
 }
@@ -1738,7 +1739,7 @@ static constexpr FSpecies Species[]={
 
 void Build(Reef::FReefMesh& Mesh,int Region,int Part)
 {
-    if(Region<0 || Region>=int(UE_ARRAY_COUNT(Orchard::Species)) || Part<0 || Part>2)return;
+    if(Region<0 || Region>=int(UE_ARRAY_COUNT(Orchard::Species)) || Part<0 || Part>3)return;
     Orchard::FClay Clay(Mesh);
     if(Part==0)Orchard::Species[Region].Plant(Clay);
     else Orchard::Species[Region].Fruit(Clay,Orchard::Flavor(Part));

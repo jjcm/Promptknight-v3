@@ -1,5 +1,6 @@
 #include "NightPilot.h"
 #include "NightHunt.h"
+#include "NightBounce.h"
 #include "NightSurface.h"
 #include "NightAtlas.h"
 #include "NightProfiling.h"
@@ -1935,6 +1936,117 @@ void ANightPilot::Exercise(float Dt)
             FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
         {
             HuntStep(*this,*F,*GetWorld()->GetAuthGameMode<ANightMode>(),HuntId,Dt,Capture);
+            return;
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightBounceCheck")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
+        {
+            const int Frame=TestStep++-4;
+            auto Fail=[](const TCHAR* Why)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Bounce failed %s"),Why);
+                FPlatformMisc::RequestExitWithStatus(false,13);
+            };
+            auto Key=[&](FKey K,EInputEvent Event=IE_Pressed)
+            {
+                FInputKeyEventArgs Args{};
+                Args.Key=K;
+                Args.Event=Event;
+                Args.AmountDepressed=Event==IE_Released?0.f:1.f;
+                InputKey(Args);
+            };
+            static FVector Start;
+            static int Receipt=0,NearHP=0,NearShield=0;
+            static TWeakObjectPtr<ANightFighter> Nearby,Outside;
+            auto* GM=GetWorld()->GetAuthGameMode<ANightMode>();
+            auto* Move=F->GetCharacterMovement();
+            if(Frame==0)
+            {
+                for(auto& S:F->Gear)S.Equipped=S.Type==NightRules::Rifle;
+                F->Gun=NightRules::Rifle;
+                F->Health=100;F->Shield=100;
+                // Harvest three distinct live plants, reject a fourth and a stale pick.
+                int Seen=0;
+                for(const auto& Root:Match->Island->Orchard.Beds)
+                {
+                    if(Root.Id<0 || !Root.Bounce)continue;
+                    F->SetActorLocation(Root.Reach()+FVector(80,0,10),false,nullptr,ETeleportType::TeleportPhysics);
+                    if(FNightFruit::Near(*F).Id!=Root.Id)continue;
+                    if(FNightFruit::Eat(*F,Root.Id)!=(Seen<3) || FNightFruit::Stow(*F,Root.Id))
+                        return Fail(TEXT("plant receipt"));
+                    if(++Seen==4)break;
+                }
+                if(Seen<4 || F->SupplyAt(4)!=-3 || F->FruitBag.Num()!=3 ||
+                    F->CanPack(false,true) || !F->CanPack(false))return Fail(TEXT("capacity"));
+                F->Health=68;
+                if(F->QuickToken()!=INDEX_NONE)return Fail(TEXT("quick use"));
+                F->Health=100;
+                Receipt=F->FruitToken(F->BounceStack,0);
+                Start=ANightIsland::At(7521,264,100);
+                F->SetActorLocation(Start,false,nullptr,ETeleportType::TeleportPhysics);
+                Move->StopMovementImmediately();
+                SetControlRotation(FRotator(-80.,0.,0.));
+                Key(EKeys::Tab);
+                BagFocus=F->ModelAt(4);
+                BagHover=INDEX_NONE;
+            }
+            if(Frame==13)Capture(TEXT("BerryInventory"));
+            if(Frame==15)
+            {
+                Key(EKeys::Tab,IE_Released);
+                for(int I=0;I<2;++I)
+                {
+                    const FVector P=Start+FVector(0,I?880.:265.,0);
+                    auto* Other=GetWorld()->SpawnActor<ANightFighter>(P,FRotator::ZeroRotator);
+                    if(!Other)return Fail(TEXT("target spawn"));
+                    Other->Enter(I?TEXT("distant"):TEXT("near"),TEXT("Witness"),TEXT("sol"),true,50+I);
+                    Other->Guardian=-1;Other->Gliding=false;Other->Health=100;
+                    // These actors start on foot. Cancel Enter's sky-drop velocity.
+                    Other->GetCharacterMovement()->StopMovementImmediately();
+                    Other->GetCharacterMovement()->GravityScale=1.31f;
+                    GM->Fighters.Add(Other);
+                    (I?Outside:Nearby)=Other;
+                }
+            }
+            if(Frame==31)
+            {
+                Start=F->GetActorLocation();
+                NearHP=Nearby->Health;
+                NearShield=Nearby->Shield;
+                UE_LOG(LogTemp,Display,TEXT("Bounce before near hp=%d shield=%d self=%d"),Nearby->Health,Nearby->Shield,F->Health);
+                Key(EKeys::Five);Key(EKeys::Five,IE_Released);
+                if(F->SupplyAt(4)!=-2 || F->FruitBag.Contains(Receipt))return Fail(TEXT("numbered throw"));
+            }
+            if(Frame==36)Capture(TEXT("BerryWave"));
+            if(Frame==38)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Bounce protection self=%d near=%d far=%d speed=%.1f"),
+                    int(F->CableJump),int(Nearby->CableJump),int(Outside->CableJump),Move->Velocity.Z);
+                UE_LOG(LogTemp,Display,TEXT("Bounce after near hp=%d shield=%d self=%d"),Nearby->Health,Nearby->Shield,F->Health);
+                if(!F->CableJump || !Nearby->CableJump || Outside->CableJump || Nearby->Health!=NearHP ||
+                    Nearby->Shield!=NearShield || F->Health!=100 || F->Shield!=100 ||
+                    Move->Velocity.Z<200.)return Fail(TEXT("radius or launch"));
+                // Continue over a simulated cliff to make the first landing damaging without credit.
+                F->SetActorLocation(Start+FVector(0,0,1500),false,nullptr,ETeleportType::TeleportPhysics);
+                Move->Velocity=FVector::ZeroVector;
+                Move->SetMovementMode(MOVE_Falling);
+            }
+            if(Frame==129)
+            {
+                F->EatFruit(Receipt);
+                UE_LOG(LogTemp,Display,TEXT("Bounce landing hp=%d protected=%d ground=%d"),F->Health,int(F->CableJump),int(Move->IsMovingOnGround()));
+                if(F->Health!=100 || F->CableJump || !Move->IsMovingOnGround() || F->SupplyAt(4)!=-2)
+                    return Fail(TEXT("protected landing or stale receipt"));
+                F->SetActorLocation(Start+FVector(0,0,1500),false,nullptr,ETeleportType::TeleportPhysics);
+                Move->Velocity=FVector::ZeroVector;
+                Move->SetMovementMode(MOVE_Falling);
+            }
+            if(Frame==220)
+            {
+                if(F->Health>=100 || !Move->IsMovingOnGround())return Fail(TEXT("second landing"));
+                UE_LOG(LogTemp,Display,TEXT("Bounce passed three berries, protected hp=100 next hp=%d"),F->Health);
+                FPlatformMisc::RequestExit(false);
+            }
             return;
         }
         if(FParse::Param(FCommandLine::Get(),TEXT("NightInventoryVisit")))

@@ -272,7 +272,12 @@ bool ANightPilot::BagKey(FKey Key)
         if(F->SwapAt>=0 || F->HealAt>=0)return true;
         const int Fruit=Digit-N-1;
         if(Fruit<0)ServerAction(NightKeys::Restore,0);
-        else if(F->FruitBag.IsValidIndex(Fruit))ServerAction(NightKeys::EatFruit,F->FruitBag[Fruit]);
+        else
+        {
+            int J=0;
+            for(int Token:F->FruitBag)
+                if(!FNightFruit::FromToken(Token).Bounce && J++==Fruit){ServerAction(NightKeys::EatFruit,Token);break;}
+        }
         return true;
     }
 

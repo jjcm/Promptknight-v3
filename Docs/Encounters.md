@@ -125,3 +125,19 @@ For a solo traffic test add -NightRelayTeams -NightFly to the skipper command, w
 All five rounds passed the loot and ranking audit (495 eliminations). At normal speed 13 of 18 approached. All six supervisors fired. The first supervisor fell twice and the second never fell, so compare their weapons at swapped sites before attributing this to HP. Damage can exceed starting HP because of free shield recovery. These are automated tests, without human teammates.
 
 The accelerating descent takes 2.65 s. Both -NightImpactProbe tests on seed 1324 ignored a 10-point hit in flight and accepted it on activation with zero shots fired. Push strengths at 4.5 and 9.1 m were 55% and 9%. The normal 14.5 m lead was outside the wave.
+
+## Current terrain and shared shockwaves
+
+After integrating the cliff rides through 790f607, seed 495 at normal speed settled with 99 eliminations, 606 dropped items, no duplicate pickups and no inventory mismatches. Two assigned bots approached Mirror Flats and three approached Goldwind Downs. Signal Chief fell and a bot recovered Stealth. Watch Officer finished with 486 HP and five eliminations. This is a repeat on changed terrain, not an independent seed.
+
+Supervisors are immune during descent. At touchdown they become targetable and launch exposed players within 10 m, with strength falling to zero at the edge. Both focused arrival probes on the merged map accepted damage before the first shot and cleared with the scripted pair (13.60 and 9.37 seconds).
+
+Run the fruit exercise on a fresh tag with
+
+```sh
+bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightBounceCheck -NightFly -ShowHud -NightSkin=sol -NightSeed=1324 -NightOut=berrytrial -NightHz=30 -NightLimit=1800
+```
+
+The island generated 275 purple plants among 2,203 total. The exercise harvested three real berries, rejected overflow and a stale receipt, skipped quick-heal and threw from the fifth slot. At impact the thrower and the nearby actor received protection. The distant actor did not. Neither affected actor lost health or shield. A simulated cliff drop from 15 m left 100 HP and cleared protection. Repeating the drop left 62 HP. The first fixture had lost health before the throw because it inherited sky-drop movement. The final fixture starts on foot and compares both meters before and after impact.
+
+Shared shockwaves use the zipline safe-fall effect. The 6.5 m berry radius and one-in-eight planting probability are initial tuning. The exercise covers standalone play. Network presentation, coordinated human play and late-game mobility balance still need live review.

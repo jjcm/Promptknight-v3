@@ -51,10 +51,10 @@ def inspect(source,require_fruit=False):
             elif k==6:
                 assert (grade,mag,spare,family)==(0,-1,0,-1)
                 target['nectar']+=1
-            elif 8<=k<24:  # FNightFruit::Kind encodes region and shield in the pickup kind.
+            elif 8<=k<=24:  # FNightFruit::Kind encodes region and shield in the pickup kind.
                 assert (grade,mag,spare,family)==(0,-1,0,-1)
                 target['fruit']+=1
-                fruit['shield' if k%2 else 'health']+=1
+                fruit['bounce' if k==24 else 'shield' if k%2 else 'health']+=1
             else:
                 assert 0<=k<=4 and 0<=grade<=4 and mag>=0 and spare==0 and family==-1
                 tiers[grade]+=1
@@ -75,7 +75,7 @@ def inspect(source,require_fruit=False):
                 assert cargo==drops[token],(token,cargo,drops[token])
                 if token in piles:assert cargo[3]=='0'
                 kind=int(cargo[0])
-                category='fruit' if 8<=kind<24 else {6:'nectar',5:'piles'}.get(kind,'guns')
+                category='fruit' if 8<=kind<=24 else {6:'nectar',5:'piles'}.get(kind,'guns')
                 recovered[category]+=1
             claims.add(token)
         elif 'Drop checked ' in row:
@@ -97,7 +97,7 @@ def inspect(source,require_fruit=False):
         eliminations=int(tags),destination='Locker' if wins=='1' else 'Blender',
         eliminations_checked=len(checked),players_carrying_loot=sum(bool(x) for x in checked.values()),
         dropped_items=len(drops),dropped_guns=sum(tiers.values()),dropped_nectar=sum(x['nectar'] for x in counts.values()),
-        dropped_fruit=sum(fruit.values()),fruit_by_effect=dict(health=fruit['health'],shield=fruit['shield']),
+        dropped_fruit=sum(fruit.values()),fruit_by_effect=dict(health=fruit['health'],shield=fruit['shield'],bounce=fruit['bounce']),
         ammo_piles=len(piles),reserve_rounds_collected=sum(took.values()),
         dropped_rounds=sum(x['rounds'] for x in counts.values()),drops_by_gun_rarity={
             name:tiers[i] for i,name in enumerate(('common','uncommon','rare','epic','legendary'))},

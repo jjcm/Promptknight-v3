@@ -13,15 +13,19 @@ struct FNightFruit
     int32 Id=INDEX_NONE;
     uint8 Region=0;
     bool Blue=false;
-    bool Full=false;
+    bool Full=false,Bounce=false;
     const TCHAR* Name() const;
     static constexpr int Gain=25,Capacity=3;
     // The sixteen kinds after armour identify the eight plants in both colours.
     static constexpr int FirstKind=8,Varieties=16;
-    int Kind() const {return FirstKind+Region*2+int(Blue);}
-    static bool IsFruit(int Kind){return Kind>=FirstKind && Kind<FirstKind+Varieties;}
+    static constexpr int BounceKind=FirstKind+Varieties;
+    // Keep existing four-bit receipts stable. The extra flag is outside the serial.
+    static constexpr int BounceFlag=1<<30;
+    int Part() const {return Bounce?3:Blue?2:1;}
+    int Kind() const {return Bounce?BounceKind:FirstKind+Region*2+int(Blue);}
+    static bool IsFruit(int Kind){return Kind>=FirstKind && Kind<=BounceKind;}
     static FNightFruit FromKind(int Kind);
-    static FNightFruit FromToken(int32 Token){return FromKind(FirstKind+Token%Varieties);}
+    static FNightFruit FromToken(int32 Token){return FromKind(Token&BounceFlag?BounceKind:FirstKind+Token%Varieties);}
     static constexpr float Regrow=75.f;
     static FNightFruit Near(const ANightFighter& Fighter);
     static bool Eat(ANightFighter& Fighter,int32 Expected);
@@ -43,7 +47,7 @@ struct FNightOrchard
         FTransform At=FTransform::Identity;
         int32 Id=INDEX_NONE;
         uint8 Region=0;
-        bool Blue=false;
+        bool Blue=false,Bounce=false;
         FVector Reach() const {return At.TransformPosition(FVector(0,0,84));}
     };
     TArray<FRoot> Beds;
@@ -51,7 +55,7 @@ struct FNightOrchard
     void Sow(FNightLandscape& Site);
     void Tend(ANightIsland& Island,const ANightState& State,FVector Camera,float Dt);
     void Splash(ANightIsland& Island,int Panel) const;
-    static void Shine(UWorld& World,FVector Point,bool Blue,bool Pot);
+    static void Shine(UWorld& World,FVector Point,bool Blue,bool Pot,bool Bounce=false);
     static int Index(int X,int Y){return X<0 || Y<0 || X>=Side || Y>=Side?INDEX_NONE:X+Side*Y;}
     static int Bin(double X){return FMath::FloorToInt(X/Spacing)+Side/2;}
     bool Ripe(const ANightState& State,int Index) const;
@@ -63,7 +67,7 @@ private:
         bool Visible=false;
     };
     TArray<FDisplay> Pool;
-    TSharedPtr<Reef::FReefMesh> Stock[8][3];
+    TSharedPtr<Reef::FReefMesh> Stock[8][4];
     FVector LastEye=FVector(0,0,-100000);
     float NextPass=0;
     int LastPicked=-1;

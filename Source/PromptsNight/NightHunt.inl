@@ -196,18 +196,7 @@ static void Descend(FNightHunt& H,ANightMode& Mode,float Dt)
             H.Impact=0;
         }
     }
-    for(ANightFighter* Other:Mode.Fighters)
-    {
-        if(!IsValid(Other) || Other->Guardian>0 || !Other->Standing() || Other->Ride.Get() || Other->Gliding)continue;
-        const FVector Offset=Other->GetActorLocation()-H.Home;
-        const double Distance=Offset.Size();
-        if(Distance>=1000. || Mode.GetWorld()->LineTraceTestByChannel(H.Home,Other->GetActorLocation(),
-            ECC_Visibility,FCollisionQueryParams(NAME_None,false,Boss)))continue;
-        const double Force=1.-Distance/1000.;
-        const FVector Away=Offset.SizeSquared2D()>1.?Offset.GetSafeNormal2D():FVector::ForwardVector;
-        Other->LaunchCharacter((Away*950.+FVector(0,0,430))*Force,false,false);
-        UE_LOG(LogTemp,Display,TEXT("Arrival push id=%d cm=%.0f force=%.2f"),H.Id,Distance,Force);
-    }
+    ANightBounce::Push(*Mode.GetWorld(),H.Home,Boss,true);
     H.Action.Empty();
     UE_LOG(LogTemp,Display,TEXT("Hunt landed %d"),H.Id);
 }

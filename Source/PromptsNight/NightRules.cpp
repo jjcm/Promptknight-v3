@@ -239,6 +239,7 @@ FString ItemName(int Type,int Variant)
 }
 uint32 Color(int Type)
 {
+    if(Type==FNightFruit::BounceKind)return 0xc179ff;
     if(FNightFruit::IsFruit(Type))return FNightFruit::FromKind(Type).Blue?0x55dfff:0x8dff63;
     switch(Type)
     {

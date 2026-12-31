@@ -1,6 +1,7 @@
 #include "NightFighter.h"
 #include "NightFinale.h"
 #include "NightOrchard.h"
+#include "NightBounce.h"
 #include "NightProfiling.h"
 #include "NightEvents.h"
 #include "NightSlide.h"
@@ -377,22 +378,32 @@ const FNightSlot* ANightFighter::AtKey(int Key) const
 int ANightFighter::FruitCount(bool Blue) const
 {
     int Count=0;
-    for(int Token:FruitBag)if(FNightFruit::FromToken(Token).Blue==Blue)++Count;
+    for(int Token:FruitBag)if(!(Token&FNightFruit::BounceFlag) && FNightFruit::FromToken(Token).Blue==Blue)++Count;
     return Count;
 }
 
 int ANightFighter::FruitToken(int Stack,int Offset) const
 {
-    if(Stack<HealthStack || Stack>=StackCount || Offset<0 || Offset>=PerStack)return INDEX_NONE;
+    const bool Bounce=Stack==BounceStack;
+    if(Stack<HealthStack || Stack>=StackCount || Offset<0 || Offset>=(Bounce?3:PerStack))return INDEX_NONE;
     int Skip=(Stack%2)*PerStack+Offset;
     for(int Token:FruitBag)
-        if(FNightFruit::FromToken(Token).Blue==(Stack>=ShieldStack) && Skip--==0)return Token;
+    {
+        const auto Fruit=FNightFruit::FromToken(Token);
+        if(Fruit.Bounce==Bounce && (Bounce || Fruit.Blue==(Stack>=ShieldStack)) && Skip--==0)return Token;
+    }
     return INDEX_NONE;
 }
 
 int ANightFighter::StackSize(int Stack) const
 {
     if(Stack<0 || Stack>=StackCount)return 0;
+    if(Stack==BounceStack)
+    {
+        int Count=0;
+        for(int Token:FruitBag)if(Token&FNightFruit::BounceFlag)++Count;
+        return Count;
+    }
     const int Total=Stack<HealthStack?Tonics:FruitCount(Stack>=ShieldStack);
     return FMath::Clamp(Total-(Stack%2)*PerStack,0,PerStack);
 }
@@ -431,6 +442,11 @@ int ANightFighter::QuickToken(int Row) const
         if(Row!=INDEX_NONE && J!=Row)continue;
         const int I=StackAt(J);
         if(I==INDEX_NONE)continue;
+        if(I==BounceStack)
+        {
+            if(Row!=INDEX_NONE)return FruitToken(I,0);
+            continue;
+        }
         const bool Blue=I>=ShieldStack;
         if(Row==INDEX_NONE && Blue!=(Health>=100))continue;
         if((Blue?Shield:Health)>=100)continue;
@@ -447,9 +463,11 @@ void ANightFighter::UseSupply(int Row)
     else if(Token>0)EatFruit(Token);
 }
 
-bool ANightFighter::CanPack(bool Blue) const
+bool ANightFighter::CanPack(bool Blue,bool Bounce) const
 {
-    return FruitBag.Num()<FNightFruit::Capacity && (FruitCount(Blue)%PerStack || FreeKey()!=INDEX_NONE);
+    const int Packed=StackSize(BounceStack);
+    if(Bounce)return Packed<3 && (Packed || FreeKey()!=INDEX_NONE);
+    return FruitBag.Num()-Packed<FNightFruit::Capacity && (FruitCount(Blue)%PerStack || FreeKey()!=INDEX_NONE);
 }
 
 int ANightFighter::FreeKey() const
@@ -634,7 +652,7 @@ bool ANightFighter::Usable(int Kind) const
     if(!Alive() || Gliding || HandsBusy())return false;
     if(Kind==Armor)return Shield<100;
     if(Kind==Tonic)return Tonics<NectarLimit && (Tonics%PerStack || FreeKey()!=INDEX_NONE);
-    if(FNightFruit::IsFruit(Kind))return !Bot && Armed() && !Staged && CanPack(FNightFruit::FromKind(Kind).Blue);
+    if(FNightFruit::IsFruit(Kind))return !Bot && Armed() && !Staged && CanPack(FNightFruit::FromKind(Kind).Blue,Kind==FNightFruit::BounceKind);
     if(Kind==Ammo)
     {
         for(auto& Slot:Gear)
@@ -795,8 +813,9 @@ void ANightFighter::UpdateTrade()
 // identical fruits change places. A delayed use cannot consume a replacement.
 void ANightFighter::PackFruit(int Kind)
 {
-    if(++FruitSerial>MAX_int32/FNightFruit::Varieties)FruitSerial=1;
-    FruitBag.Add(FruitSerial*FNightFruit::Varieties+(Kind-FNightFruit::FirstKind));
+    if(++FruitSerial>=FNightFruit::BounceFlag/FNightFruit::Varieties)FruitSerial=1;
+    FruitBag.Add(FruitSerial*FNightFruit::Varieties+
+        (Kind==FNightFruit::BounceKind?FNightFruit::BounceFlag:Kind-FNightFruit::FirstKind));
     SyncStacks();
 }
 
@@ -809,7 +828,12 @@ bool ANightFighter::CanHandleInventory() const
 void ANightFighter::EatFruit(int32 Token)
 {
     if(!CanHandleInventory() || !FruitBag.Contains(Token))return;
-    if(!FNightFruit::FromToken(Token).Restore(*this))return;
+    const auto Fruit=FNightFruit::FromToken(Token);
+    if(Fruit.Bounce)
+    {
+        if(!ANightBounce::Toss(*this))return;
+    }
+    else if(!Fruit.Restore(*this))return;
     FruitBag.RemoveSingle(Token);
     SyncStacks();
     NextAction=Now()+.28f;
@@ -2024,7 +2048,7 @@ void ANightFighter::Tick(float Dt)
             // strip the best cover before the ring gets there.
             NextForage=Clock+.47f;
             const FNightFruit Nearby=FNightFruit::Near(*this);
-            if(Nearby.Id!=INDEX_NONE && !Nearby.Full)FNightFruit::Eat(*this,Nearby.Id);
+            if(Nearby.Id!=INDEX_NONE && !Nearby.Bounce && !Nearby.Full)FNightFruit::Eat(*this,Nearby.Id);
         }
         if(Bot){if(!Guardian)PilotBot(Dt);}
         else

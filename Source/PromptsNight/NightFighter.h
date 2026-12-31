@@ -134,6 +134,7 @@ public:
     // The server scores the first landing. Other players can see the safe fall.
     UPROPERTY(ReplicatedUsing=OnRep_CableJump) bool CableJump=false;
     UFUNCTION() void OnRep_CableJump();
+    void ProtectLanding();
     bool CanUseGun() const {return !HandsBusy() || Passenger();}
     void WeaponClock();
     bool HandsBusy() const {return Downed || Helping || PullProgress()>=0 || Ride!=nullptr || Zipline();}
@@ -170,7 +171,7 @@ public:
     void Heal();
     static constexpr int NectarLimit=3, NectarGain=55, PerStack=2;
     // Each family can have one full stack and one overflow stack.
-    static constexpr int NectarStack=0, HealthStack=2, ShieldStack=4, StackCount=6;
+    static constexpr int NectarStack=0, HealthStack=2, ShieldStack=4, BounceStack=6, StackCount=7;
     int FruitToken(int Stack,int Offset) const;
     int FruitCount(bool Blue) const;
     int StackSize(int Stack) const;
@@ -189,7 +190,7 @@ public:
     int QuickToken(int Row=INDEX_NONE) const;
     void UseSupply(int Row=INDEX_NONE);
     UPROPERTY(Replicated) TArray<int32> StackRows;
-    bool CanPack(bool Blue) const;
+    bool CanPack(bool Blue,bool Bounce=false) const;
     bool NeedsHold(const ANightSupply& Item) const;
     int AmmoRoom(int Kind,bool Automatic) const;
     int BoxRounds(const ANightSupply& Item,int Kind,bool Automatic) const;
