@@ -34,7 +34,7 @@ namespace
             // during ordinary movement when no step has changed a timer.
             const auto& M=Travel->Motion;
             if(Wishes || Travel->bWantsToCrouch || M.Energy<100 || M.Lockout>0 ||
-               M.WasLow || M.Pulling() || M.Slide>0 || M.Running)bForceNoCombine=true;
+               M.SlideQueued || M.WasLow || M.Pulling() || M.Slide>0 || M.Running)bForceNoCombine=true;
         }
         virtual uint8 GetCompressedFlags() const override
         {
@@ -64,18 +64,27 @@ UNightMovement::UNightMovement(const FObjectInitializer& Init):Super(Init)
 bool UNightMovement::DoJump(bool Replaying,float Dt)
 {
     if(!Super::DoJump(Replaying,Dt))return false;
+    if(!Motion.JumpArc)
+    {
+        Motion.SprintJump=Motion.Running && Velocity.Size2D()>NightRules::RunSpeed;
+        Motion.SlideQueued=false;
+    }
     Motion.JumpArc=true;
     return true;
 }
 bool UNightMovement::HandlePendingLaunch()
 {
     if(!Super::HandlePendingLaunch())return false;
-    Motion.JumpArc=false;
+    Motion.JumpArc=Motion.SprintJump=Motion.SlideQueued=false;
     return true;
 }
 void UNightMovement::OnMovementModeChanged(EMovementMode Previous,uint8 Custom)
 {
-    if(!IsFalling())Motion.JumpArc=false;
+    if(!IsFalling())
+    {
+        if(!Motion.JumpArc || !IsMovingOnGround())Motion.SlideQueued=false;
+        Motion.JumpArc=false;
+    }
     // Mantling onto a shelf can enter walking without a normal Landed hit.
     if(IsMovingOnGround())
         if(auto* Rider=Cast<ANightFighter>(CharacterOwner))Rider->CableJump=false;
@@ -131,14 +140,17 @@ bool FNightMoveReply::Serialize(UCharacterMovementComponent& Move,FArchive& Ar,U
     if(IsCorrection())
     {
         Ar<<State.Energy<<State.Recovery<<State.Lockout<<State.Slide<<State.Duration;
-        uint8 Bits=uint8(State.Exhausted)|(uint8(State.Running)<<1)|(uint8(State.WasLow)<<2)|(uint8(State.JumpArc)<<3);
-        Ar.SerializeBits(&Bits,4);
+        uint8 Bits=uint8(State.Exhausted)|(uint8(State.Running)<<1)|(uint8(State.WasLow)<<2)|(uint8(State.JumpArc)<<3)|
+            (uint8(State.SprintJump)<<4)|(uint8(State.SlideQueued)<<5);
+        Ar.SerializeBits(&Bits,6);
         if(Ar.IsLoading())
         {
             State.Exhausted=Bits&1;
             State.Running=Bits&2;
             State.WasLow=Bits&4;
             State.JumpArc=Bits&8;
+            State.SprintJump=Bits&16;
+            State.SlideQueued=Bits&32;
         }
         if(State.Slide>0)Ar<<State.Heading;
         if(State.Pulling())Ar<<State.Pull<<State.Start<<State.Lip<<State.Landing;
@@ -236,6 +248,7 @@ void UNightMovement::UpdateCharacterStateBeforeMovement(float Dt)
         Reach=false;
         Motion.Slide=0.f;
         Motion.Running=false;
+        Motion.SlideQueued=false;
         Motion.WasLow=true;
         if(Motion.Pulling())EndPull(false);
         bWantsToCrouch=true;
@@ -248,7 +261,12 @@ void UNightMovement::UpdateCharacterStateBeforeMovement(float Dt)
     Motion.WasLow=Low;
     if(Motion.Slide>0 && !IsMovingOnGround())Motion.Slide=0;
     const double Speed=Velocity.Size2D();
-    if(Enter && Motion.Slide<=0 && IsMovingOnGround() && Speed>=285 && Motion.Lockout<=0 &&
+    // Buffer a fresh tap through an accepted jump only. Consume it once,
+    // even when cooldown or another action prevents the landing slide.
+    if(Enter && Motion.JumpArc && IsFalling())Motion.SlideQueued=true;
+    const bool Landing=Motion.SlideQueued && IsMovingOnGround();
+    if(!IsFalling())Motion.SlideQueued=false;
+    if((Enter || Landing) && Motion.Slide<=0 && IsMovingOnGround() && Speed>=285 && Motion.Lockout<=0 &&
        Hero->HealAt<0 && Hero->SwingPhase()<0 && !Hero->Walking)
     {
         Motion.Slide=SlideTime;
@@ -256,7 +274,16 @@ void UNightMovement::UpdateCharacterStateBeforeMovement(float Dt)
         Motion.Lockout=1.28f;
         // A slide from a jog is always available. Only convert actual
         // momentum above jogging speed into extra distance.
-        Velocity=Motion.Heading*FMath::Clamp(Speed+155.,477.,853.);
+        const double Entry=FMath::Clamp(Speed+155.,477.,853.);
+        double Bonus=0.;
+        if(Landing && CurrentFloor.IsWalkableFloor())
+        {
+            const FVector Normal=CurrentFloor.HitResult.ImpactNormal;
+            const double Grade=(Motion.Heading|Normal)/FMath::Max(.5,Normal.Z);
+            // Don't stack the two bonuses or reward traversing across a bank.
+            Bonus=Motion.SprintJump?55.:55.*FMath::SmoothStep(.065,.185,Grade);
+        }
+        Velocity=Motion.Heading*(Entry+Bonus);
         Motion.Recovery=.84f;
     }
     bWantsToCrouch=(Low && !IsFalling()) || Motion.Slide>0;
