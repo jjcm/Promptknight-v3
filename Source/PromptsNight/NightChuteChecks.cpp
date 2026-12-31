@@ -25,6 +25,7 @@ bool NightChecks::Chutes(UWorld* World,const FString& Report,TConstArrayView<flo
     for(auto* Section:Ground)Filter.AddIgnoredComponent(Section);
     if(Ground.IsEmpty())return false;
 
+    const bool Landings=FParse::Param(FCommandLine::Get(),TEXT("NightLandings"));
     struct FRun { V Start,Line; double Length,Peak; int Band; };
     TArray<FRun> Runs;
     constexpr int Groups=5,PerGroup=24;
@@ -39,6 +40,24 @@ bool NightChecks::Chutes(UWorld* World,const FString& Report,TConstArrayView<flo
                                    (Index/(2*Grid)+1.-A)*NightReach::Pitch-NightReach::Half);
         if(Mid.Z<1600.)continue;
         const V Normal=ANightIsland::Normal(Mid.X,Mid.Y);
+        if(Landings)
+        {
+            // Flat, downhill and uphill approaches with room for the whole arc.
+            const int Band=Runs.Num()%3;
+            const V Line=Band==0?V::ForwardVector:Normal.GetSafeNormal2D()*(Band==1?1.:-1.);
+            bool Clear=true;
+            for(int S=0;S<=1300;S+=75)
+            {
+                const V P=Mid+Line*S;
+                const V Floor=ANightIsland::Normal(P.X,P.Y);
+                const double Grade=(Floor|Line)/FMath::Max(.5,Floor.Z);
+                if(Floor.Z<.95 || (Band==0?FMath::Abs(Grade)>.03:Band==1?Grade<.19:Grade>-.12) ||
+                    World->OverlapBlockingTestByChannel(ANightIsland::At(P.X,P.Y,190),FQuat::Identity,ECC_Pawn,
+                        FCollisionShape::MakeCapsule(85.f,220.f),Filter)){Clear=false;break;}
+            }
+            if(Clear)Runs.Add({Mid,Line,1300.,0.,Band});
+            continue;
+        }
         if(Normal.Z>.91)continue;
         const double Degrees=FMath::RadiansToDegrees(FMath::Acos(Normal.Z));
         const int Band=Degrees<36.?0:Degrees<45.?1:Degrees<49.?2:Degrees<53.?3:4;
@@ -74,6 +93,7 @@ bool NightChecks::Chutes(UWorld* World,const FString& Report,TConstArrayView<flo
     FString Log=TEXT("lane,band,hz,x,y,z,yaw,course_cm,degrees,start_cm,finish_cm,drop_cm,peak_contact,seconds,slowest,entered,airborne,broken,restarted,passed\n");
     const bool Jump=FParse::Param(FCommandLine::Get(),TEXT("NightSlideJump"));
     if(Jump)Log=TEXT("lane,hz,held,entered,pre_cm_s,horizontal_cm_s,vertical_cm_s,apex_cm,passed\n");
+    if(Landings)Log=TEXT("lane,band,hz,sprint,held,before,entry,passed\n");
     int Bad=0,Probes=0,Assisted=0,Exceptions=0,LeadCount=0,LeadErrors=0,ExitErrors=0,Retained=0;
     for(int K=0;K<Runs.Num();++K)for(float Hz:Rates)
     {
@@ -91,6 +111,33 @@ bool NightChecks::Chutes(UWorld* World,const FString& Report,TConstArrayView<flo
         const float Dt=1.f/Hz;
         const auto Step=[&](){M->TickComponent(Dt,LEVELTICK_All,&M->PrimaryComponentTick);};
         const auto Distance=[&](){return (Hero->GetActorLocation()-Origin)|Route.Line;};
+        if(Landings)
+        {
+            const bool Sprint=K%2==0,Held=K%4<2;
+            auto Advance=[&](bool Low)
+            {
+                Hero->SetControls(false,Sprint,false,Low);
+                Hero->AddMovementInput(Route.Line,1,true);
+                Step();
+            };
+            for(int I=0;I<int(Hz*.55);++I)Advance(false);
+            Hero->Jump();
+            Advance(false);
+            Hero->StopJumping();
+            const bool Air=M->IsFalling();
+            for(int I=0;I<int(Hz*2) && M->IsFalling();++I)Advance(I==1 || (Held && I>1));
+            const double Before=M->Velocity.Size2D();
+            Advance(Held);
+            const double Speed=M->Velocity.Size2D();
+            const double Base=FMath::Clamp(Before+155.,477.,853.);
+            const bool Boost=Sprint || Route.Band==1;
+            const bool Good=Air && Hero->SlideProgress()>=0 && !M->Motion.SlideQueued &&
+                (Boost?Speed>Base+55.-950.*Dt:Speed<=Base+1.) && Speed<=925.;
+            Bad+=!Good;
+            Log.Appendf(TEXT("%d,%d,%.0f,%d,%d,%.1f,%.1f,%d\n"),K,Route.Band,Hz,int(Sprint),int(Held),Before,Speed,int(Good));
+            Hero->Destroy();
+            continue;
+        }
         Hero->SetControls(false,true,false,false);
         for(int I=0;I<FMath::RoundToInt(Hz*.55);++I){Hero->AddMovementInput(Route.Line,1,true); Step();}
         // A firearm must never pick up the unrequested sprint lead. A
@@ -223,6 +270,12 @@ bool NightChecks::Chutes(UWorld* World,const FString& Report,TConstArrayView<flo
             K,Route.Band,Hz,Route.Start.X,Route.Start.Y,Route.Start.Z,Route.Line.Rotation().Yaw,Route.Length,Route.Peak,Entry,Distance(),
             Top.Z-Hero->GetActorLocation().Z-28.,Peak,Frames*Dt,Speed,int(Entered),int(Air),int(Lost),int(Again),int(Good));
         Hero->Destroy();
+    }
+    if(Landings)
+    {
+        UE_LOG(LogTemp,Display,TEXT("Night landings %d jumps, %d failures"),Runs.Num()*Rates.Num(),Bad);
+        return FFileHelper::SaveStringToFile(Log,*(FPaths::ProjectSavedDir()/(Report+TEXT(".csv"))),
+            FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) && Runs.Num()==Groups*PerGroup && !Bad;
     }
     if(Jump)
     {
