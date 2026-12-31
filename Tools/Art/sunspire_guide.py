@@ -39,7 +39,7 @@ def guide():
 
         def stop(name, label, xy, eye, aim, lens, room=None):
             take(name, eye, aim, lens)
-            # Plan camera is directly overhead, with north at the top.
+            # Plan camera looks straight down with game north (+X) at right and east (+Y) below.
             span = 2*11680*math.tan(math.radians(16))
             fraction = (50+100*xy[0]/span, 50+100*xy[1]/(span*9/16))
             stops.append(dict(key=name, label=label, room=room,
@@ -62,13 +62,13 @@ def guide():
                 stop(f'Suite{room}', types[kind], (x, side*790),
                      (x-20*mirror, side*331, base+164),
                      (x+55*mirror, side*945, base+120), 89, room)
-        stop(f'Stairs{number}', 'West stairs', (-2100,0),
+        stop(f'Stairs{number}', 'South stairs', (-2100,0),
              (-1412,-190,base+159), (-2200,-180,base+246), 70)
         if 1 <= level <= 8:
-            stop(f'Landing{number}', 'East gallery', (2100,0),
+            stop(f'Landing{number}', 'North gallery', (2100,0),
                  (2080,-61,base+346), (2520,0,base+337), 82)
         else:
-            stop(f'Landing{number}', 'East turn', (2100,0),
+            stop(f'Landing{number}', 'North turn', (2100,0),
                  (2167,-170,base+337), (2520,-50,base+228), 86)
         if level == 0:
             stop('Herons', 'Herons', (1990,-1090), (1660,-485,123), (1955,-1048,113), 74)

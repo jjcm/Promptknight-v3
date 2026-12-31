@@ -1013,6 +1013,59 @@ static bool Sunset(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
 // Shots from the stairwell and the street must hit the same blade. It
 // is attached to piers on three storeys. Removing the upper attachments
 // mustn't drop it until the last mounting on its own side is destroyed.
+// Approach all four dials from the roof, then fire through the thin
+// courses between the large blocks. An artist's brass collar can hide
+// a gap wide enough for a bullet even when the player can't fit.
+static bool ClockTower(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& A=Land.Architecture;
+    auto Roof=[&](V P){return Hotel.TransformPosition(P+V(0,0,4180.));};
+    auto Trace=[&](V Start,V End)
+    {
+        FHitResult Hit;
+        return World.LineTraceSingleByChannel(Hit,Roof(Start),Roof(End),ECC_Visibility)?Land.Breakable(Hit):INDEX_NONE;
+    };
+    const int Tower=Trace(V(480,0,430),V(0,0,430));
+    auto Slab=[&](int S){return Trace(V(610*S,185,48),V(610*S,185,-35));};
+    const int Deck=Slab(1);
+    if(!A.IsLive(Deck) || !A.IsLive(Tower) || A.Panels[Tower].Supports.Num()!=1 ||
+       A.Panels[Tower].Supports[0]!=Deck)return false;
+    auto Check=[&](bool ClockLive,bool DeckLive)
+    {
+        if(A.IsLive(Tower)!=ClockLive || A.IsLive(Deck)!=DeckLive)return false;
+        for(int S:{-1,1})if(Slab(S)!=(DeckLive?Deck:INDEX_NONE))return false;
+        const int Expected=ClockLive?Tower:INDEX_NONE;
+        int Gaps=0,Count=0;
+        for(const V& N:{V::ForwardVector,V::BackwardVector,V::LeftVector,V::RightVector})
+            for(double Z:{26.,62.,98.,127.,180.,300.,430.,565.,660.,690.,715.,750.,782.,820.})
+            {
+                const V P=V(0,0,Z)+(N^V::UpVector)*78.;
+                const int Id=Trace(P+N*485.,P);
+                ++Count;
+                if(Id!=Expected)
+                {
+                    ++Gaps;
+                    if(Gaps<=6)UE_LOG(LogTemp,Error,TEXT("Sunspire clock hit %d instead of %d, face %.0f %.0f at %.0f cm"),
+                        Id,Expected,N.X,N.Y,Z);
+                }
+            }
+        if(Gaps)UE_LOG(LogTemp,Error,TEXT("Sunspire clock has %d of %d mismatched probes"),Gaps,Count);
+        return !Gaps;
+    };
+    if(!Check(true,true))return false;
+    for(int Id:{Tower,Deck})
+    {
+        const V P=Id==Tower?V(230.,0.,430.):V(610.,185.,0.);
+        const int Health=A.Panels[Id].Strength;
+        if(!Land.Strike(Id,Health,Roof(P),V::UpVector) || !Check(false,Id==Tower))return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!Check(true,true))return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire clock. Four dials, 56 probes, clock and deck damage and restore passed"));
+    return true;
+}
+
 static bool HotelBlades(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
 {
     const auto& A=Land.Architecture;
@@ -1884,6 +1937,7 @@ bool NightChecks::Construction(UWorld* World)
             if(!Demolition::Rooms(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Reception(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Herons(*World,*Land,*State,FTransform(Heading,Ground)))return false;
+            if(!Demolition::ClockTower(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::HotelBlades(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::StairWells(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Sunset(*World,*Land,*State,FTransform(Heading,Ground)))return false;

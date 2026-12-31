@@ -2,7 +2,7 @@
 #include "NightLandscape.h"
 #include "NightSunshade.h"
 
-// Grand Sunspire, Goldwind. The east approach faces local +X.
+// Grand Sunspire, Goldwind. Local +X is north on the HUD and the taxi approach.
 namespace ShoalArt
 {
 void SunspireHerons(FNightBuild& K,int Basin,FVector Base,double Extent);
@@ -654,7 +654,7 @@ namespace SkyhotelArt
             }
         }
 
-        void GuestFloor(int Level,int Deck,const TArray<V>& East,const TArray<V>& West,TArray<int>& Lintels)
+        void GuestFloor(int Level,int Deck,const TArray<V>& North,const TArray<V>& South,TArray<int>& Lintels)
         {
             const double Base=Level*Step,T=20.,W=860.;
             const int PerSide=Level<=7?3:2;
@@ -738,7 +738,7 @@ namespace SkyhotelArt
                     K.Chest(V(X,Side*1020.,Base),-Side*UE_DOUBLE_PI*.5,Fl[Si][i]);
                     Furnish(Level,Side,i,Fl[Si][i],X,Base);
                     // Test each room from both entrances, independently.
-                    for(auto* Path:{&East,&West})
+                    for(auto* Path:{&North,&South})
                     {
                         TArray<V> P=*Path;
                         P.Add(V(X,0,Base));
@@ -1311,13 +1311,13 @@ namespace SkyhotelArt
 
         void Build()
         {
-            TArray<V> East,West;
+            TArray<V> North,South;
             TArray<int> Posts;
             TArray<int> Mounts[2];
             int Tower[2]={INDEX_NONE,INDEX_NONE};
             for(int S:{-1,1})
             {
-                auto& Path=S>0?East:West;
+                auto& Path=S>0?North:South;
                 // The world path grid excludes both paved aprons. Start
                 // outside their 3320 cm edge before handing off to the
                 // indoor paths, including when leaving a damaged roof.
@@ -1347,7 +1347,7 @@ namespace SkyhotelArt
                     for(int S:{-1,1})
                     {
                         K.Chest(V(S*905.,0,H),S>0?0.:UE_DOUBLE_PI,Deck);
-                        auto& Path=S>0?East:West;
+                        auto& Path=S>0?North:South;
                         Path.Add(V(S*1041.,0.,H));
                         // Keep both exits reachable on the deck. Otherwise a
                         // looter changing sides would descend eleven floors
@@ -1362,7 +1362,7 @@ namespace SkyhotelArt
                     break;
                 }
                 Runner(Level,Deck);
-                GuestFloor(Level,Deck,East,West,Posts);
+                GuestFloor(Level,Deck,North,South,Posts);
                 // Two independent towers and the lintels above the rooms
                 // carry each gallery. Opening one wall cannot drop a floor.
                 for(int S:{-1,1})
@@ -1371,7 +1371,7 @@ namespace SkyhotelArt
                     Leg=Lantern(S,Level,Leg);
                     if(Level==2 || Level==5 || Level==8)Mounts[S>0?0:1].Add(Leg);
                     Posts.Add(Leg);
-                    const int Flight=StairWing(S,Level,Deck,S>0?East:West);
+                    const int Flight=StairWing(S,Level,Deck,S>0?North:South);
                     Posts.Add(Flight);
                     Veranda(S,Level,Deck);
                 }
@@ -1495,9 +1495,9 @@ namespace SkyhotelArt
 
             // stepped coral plinth (blocking), 740 footprint max
             S(0,0,Base+30.,370.,370.,30.,Coral);
-            B(0,0,Base+62.,330.,330.,4.,Brass);
+            S(0,0,Base+62.,330.,330.,4.,Brass);
             S(0,0,Base+95.,300.,300.,30.,CoralLight);
-            B(0,0,Base+127.,265.,265.,4.,Jade);
+            S(0,0,Base+127.,265.,265.,4.,Jade);
 
             // tower shaft (blocking) with saffron and brass banding
             const double S0=Base+130.,SH=520.,SZ=S0+SH*.5;
@@ -1562,10 +1562,13 @@ namespace SkyhotelArt
             }
 
             // ornate stepped clocktower cap (blocking)
+            // Carry the shaft all the way into the cornice. Every thin
+            // horizontal course here also has to stop a shot.
+            S(0,0,S0+530.,222.,222.,10.,JadeDark);
             S(0,0,S0+560.,250.,250.,20.,Saffron);
-            B(0,0,S0+586.,222.,222.,6.,Brass);
+            S(0,0,S0+586.,222.,222.,6.,Brass);
             S(0,0,S0+620.,190.,190.,30.,CoralLight);
-            B(0,0,S0+654.,165.,165.,5.,Jade);
+            S(0,0,S0+654.,165.,165.,5.,Jade);
             // clocktower corner pinnacles
             for(int Sx=-1;Sx<=1;Sx+=2)for(int Sy=-1;Sy<=1;Sy+=2)
             {
@@ -1700,7 +1703,7 @@ namespace SkyhotelArt
         }
 
 
-        // Illuminated porte cochere and foyer for one ground entrance (Side=+1 east, -1 west). U runs outward, Y is always positive.
+        // Illuminated porte cochere and foyer for one ground entrance (Side=+1 north, -1 south). U runs outward, Y is always positive.
         void Portico(int Side,int Deck)
         {
             auto Mk=[&](auto P){const int Id=K.Panel(P);K.RestOn(Id,Deck);return Id;};
@@ -1927,7 +1930,7 @@ namespace SkyhotelArt
 
             if(Side>0)
             {
-                // --- east story, upper wing: wheeled brass bell cart piled with a steamer trunk, suitcases,
+                // --- north side, upper wing: wheeled brass bell cart piled with a steamer trunk, suitcases,
                 // hat boxes and a vanity case, parked beside the walk
                 const int Lug=Mk(ENightPart::Prop);
                 const double u=2960.,y=1150.;
@@ -1959,7 +1962,7 @@ namespace SkyhotelArt
                 R(Lug,V(u+38.,y+16.,96.),V(u+38.,y+16.,99.),15.,Brass,8);
                 B(Lug,u+38.,y+16.,108.,16.,11.,9.,Ruby);
 
-                // --- east story, lower wing: taxi shelter on two nickel-fluted pylons, cantilevered canopy with
+                // --- north side, lower wing: taxi shelter on two nickel-fluted pylons, cantilevered canopy with
                 // saffron fascia and lit soffit, stacked TAXI blade facing the street, teak bench with velvet pads
                 const int Pyl=Mk(ENightPart::Masonry),Bn=Mk(ENightPart::Prop);
                 const int Shl=K.Panel(ENightPart::Roof);K.RestOn(Shl,Pyl);
@@ -2001,7 +2004,7 @@ namespace SkyhotelArt
             }
             if(Side<0)
             {
-                // --- west story, lower wing: "Winged Sunrise", an original statue. Brass disc with cut rays and
+                // --- south side, lower wing: "Winged Sunrise", an original statue. Brass disc with cut rays and
                 // ruby jewels on a nickel stem, six swept nickel wings, on a stepped slate plinth
                 const int Scp=Mk(ENightPart::Prop);
                 const double u=2960.,y=300.;
@@ -2023,7 +2026,7 @@ namespace SkyhotelArt
                 for(int g=-1;g<=1;g+=2)for(int i=0;i<3;++i)
                     R(Scp,C+V(0.,g*40.,-20.+i*20.),C+V(0.,g*(150.+i*15.),10.+i*35.),5.-1.*i,Nickel,4);
 
-                // --- west story, upper wing: wayfinding pylon with lit strip, cream directory faces and a
+                // --- south side, upper wing: wayfinding pylon with lit strip, cream directory faces and a
                 // saffron chevron toward the walk; open teak coach bench facing the walk
                 const int Way=Mk(ENightPart::Prop);
                 D(Way,3120.,1140.,120.,10.,30.,120.,Slate);

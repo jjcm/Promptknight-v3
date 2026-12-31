@@ -1,4 +1,4 @@
-// South roof. Leave enough space to vault the counter, take cover behind
+// East roof. Leave enough space to vault the counter, take cover behind
 // the bottles or run between them. The stairs meet the deck at Y=540.
 struct FSunset
 {

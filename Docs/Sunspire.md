@@ -1,12 +1,12 @@
 # Grand Sunspire and the ridge paths
 
-The hotel is in Goldwind, 915 m east and 401.25 m south of map centre. Follow the tall HOTEL sign to the taxi shelter. The brass sunrise sculpture marks the west entrance. Each side has a reception desk, a stairwell and a route to every room. Cross the gallery to change towers. Both stairs reach the pool and the clock.
+The hotel is in Goldwind, 915 m north and 401.25 m east of map centre. Follow the tall HOTEL sign to the taxi shelter. The brass sunrise sculpture marks the south entrance. Each side has a reception desk, a stairwell and a route to every room. Cross the gallery to change towers. Both stairs reach the pool and the clock.
 
-The [floor plan](../Source/PromptsNight/NightSkyhotel.cpp) uses centimetres relative to the front steps. The entrance faces east. The first eight storeys have six rooms apiece and the top three have four. Twenty-eight of the 60 rooms have balconies. Each room has one possible chest location. The two roof locations bring the total to 62. Loot rolls independently each match with a minimum of one chest in the building.
+The [floor plan](../Source/PromptsNight/NightSkyhotel.cpp) uses centimetres relative to the front steps. The main entrance faces north. The first eight storeys have six rooms apiece and the top three have four. Twenty-eight of the 60 rooms have balconies. Each room has one possible chest location. The two roof locations bring the total to 62. Loot rolls independently each match with a minimum of one chest in the building.
 
 ### Taxi approach
 
-Follow the illuminated SUNSPIRE sign uphill. The spur on the east side climbs 25 m from the dirt road to the taxi shelter. The [twelve control points](../Tools/Art/relief.py) set the turns and the grade. The height bake checks both collision triangles at half-metre intervals across the shoulders. The [curve](../Source/PromptsNight/NightSkyDrive.inl) also clears space for the cars, sets tyre grip and tells the map and footsteps where to put dirt. The terrain shader uses the signed distance from the bend to paint wheel marks.
+Follow the illuminated SUNSPIRE sign uphill. The spur on the north side climbs 25 m from the dirt road to the taxi shelter. The [twelve control points](../Tools/Art/relief.py) set the turns and the grade. The height bake checks both collision triangles at half-metre intervals across the shoulders. The [curve](../Source/PromptsNight/NightSkyDrive.inl) also clears space for the cars, sets tyre grip and tells the map and footsteps where to put dirt. The terrain shader uses the signed distance from the bend to paint wheel marks.
 
 ### Check-in
 
@@ -16,7 +16,7 @@ Follow the brass floor numbers on the way up. Each arrow sits on a square that m
 
 ### The postcard stairs
 
-Take the east stairs one floor up, then climb the next half flight. Look up from the brass arrows to find Tea Terraces in the morning light. A different [travel poster](../Source/PromptsNight/NightSkyPostcards.inl) hangs at each turn through floor nine. The paintings follow all eight regions, including the steam train on Snowcap Ridge and the hotel itself in Goldwind Downs. Cross to the west staircase to see each place at dusk.
+Take the north stairs one floor up, then climb the next half flight. Look up from the brass arrows to find Tea Terraces in the morning light. A different [travel poster](../Source/PromptsNight/NightSkyPostcards.inl) hangs at each turn through floor nine. The paintings follow all eight regions, including the steam train on Snowcap Ridge and the hotel itself in Goldwind Downs. Cross to the south staircase to see each place at dusk.
 
 The gallery hangs on the inside of each vertical HOTEL sign. Try shooting a poster, then look back from the street. The whole sign goes with it. The numbered stair signs still work because they hang on the short walls.
 
@@ -48,17 +48,17 @@ In the [kitchen](../Source/PromptsNight/NightSkyDining.inl) across from the port
 
 ### Sunset
 
-At the top of either staircase turn south towards the [sunburst](../Source/PromptsNight/NightSkyBar.inl). You can run behind the sign, between the shelves and the counter, or along both ends of the bar. The [cloth parasols](../Source/PromptsNight/NightSunshade.h) share their shape and sloped collision with the ice cart below. Both are high enough to run beneath. The bar stools are separate pieces of cover. Follow the red and ivory chairs past Sunset and the blue chairs past the pool. A shot just above a cushion passes through to a raised backrest. Each [recliner](../Source/PromptsNight/NightSkyLounger.inl) shares its support with the roof directly underneath. Try opening an escape route by breaking the bottle shelves and leaving the counter intact.
+At the top of either staircase turn east towards the [sunburst](../Source/PromptsNight/NightSkyBar.inl). You can run behind the sign, between the shelves and the counter, or along both ends of the bar. The [cloth parasols](../Source/PromptsNight/NightSunshade.h) share their shape and sloped collision with the ice cart below. Both are high enough to run beneath. The bar stools are separate pieces of cover. Follow the red and ivory chairs past Sunset and the blue chairs past the pool. A shot just above a cushion passes through to a raised backrest. Each [recliner](../Source/PromptsNight/NightSkyLounger.inl) shares its support with the roof directly underneath. Try opening an escape route by breaking the bottle shelves and leaving the counter intact.
 
 ### Roof pool
 
-Take the north deck past the blue chairs. The [pool](../Source/PromptsNight/NightSkyPool.inl) and the courtyard fountain share a [water material](../Tools/Art/Basin.ush). The two basins use the same time of day as the ocean. A signed coordinate in the surface mesh locates the rim and selects a circle or rectangle. The water can show moving sky and tile patterns without rendering the scene a second time.
+Take the west deck past the blue chairs. The [pool](../Source/PromptsNight/NightSkyPool.inl) and the courtyard fountain share a [water material](../Tools/Art/Basin.ush). The two basins use the same time of day as the ocean. A signed coordinate in the surface mesh locates the rim and selects a circle or rectangle. The water can show moving sky and tile patterns without rendering the scene a second time.
 
 The [jets](../Tools/Art/Spray.ush) carry a different material. Each nozzle has a direction and a flight time. The stream thickens near the crest of its arc, then narrows as it falls. At the surface the drops follow short gravity arcs and the broken rings spread and sink. Removing the source panel also removes these effects.
 
 ### Garden courts
 
-Look out from the north balconies for a chess problem. White can end the game in a single move. The [board and fountain](../Source/PromptsNight/NightSunCourts.cpp) sit on opposite sides of the ground floor. There is a running lane along both windows. Follow the blue and green borders of the promenade for a complete circuit past the taxi stand and the winged sunrise sculpture. The ranks of chess pieces leave narrower paths. The stone rim around the fish makes a low step up to the fountain tier.
+Look out from the west balconies for a chess problem. White can end the game in a single move. The [board and fountain](../Source/PromptsNight/NightSunCourts.cpp) sit on opposite sides of the ground floor. There is a running lane along both windows. Follow the blue and green borders of the promenade for a complete circuit past the taxi stand and the winged sunrise sculpture. The ranks of chess pieces leave narrower paths. The stone rim around the fish makes a low step up to the fountain tier.
 
 ### What breaks with what
 
@@ -77,8 +77,9 @@ Look out from the north balconies for a chess problem. White can end the game in
 * The pergola beams and the striped parasol can support a landing. The benches survive a lost pergola. Break the parasol to leave the ice cart behind, or destroy the cart and take both out at once.
 * Each of the 21 chess pieces breaks separately. The gilded fish has its own health, including the stream from its mouth. Break the fountain tier to drop the statue and stop the jets. The basin and floating lilies stay until their own base breaks.
 * The two gateway piers have separate health. Take out either pier and the sign comes down with it. Shoot the nameboard directly to leave both lanterns standing. The two planted urns break separately.
+* Shoot the clock from any side. The pedestal, four dials, thin horizontal bands and cap all share one health pool. Break the clock and the roof stays intact. Break the centre slab under it and the clock falls too. The roof test fires 56 rays before and after each removal and restore.
 * Each HOTEL sign hangs from three piers. Take them out from the top down and the sign stays up until the lowest mounting breaks. Its twin across the hotel stays in place.
-* The eight forecourt lamps have independent health. A shot through a broken lamp can reach the pavement. Destroy the pavement to take out its fixtures, including the taxi shelter on the east side.
+* The eight forecourt lamps have independent health. A shot through a broken lamp can reach the pavement. Destroy the pavement to take out its fixtures, including the taxi shelter on the north side.
 * Damage and room paths use the same coordinates on all clients. Draw details never add gameplay objects on just one platform.
 
 ### Checking an edit in Unreal
@@ -123,7 +124,7 @@ The [floor guide](../Tools/Art/sunspire_guide.py) records the working Unreal mod
 .venv/bin/python Tools/Art/sunspire_guide.py bind rooms01
 ```
 
-Open `Saved/Tests/Sunspire/Album/rooms01/GrandSunspire.html`. Choose a floor, then click a room number. The left and right arrows move between views. The up and down arrows change floors. Escape returns to the floor plan. Camera names are linkable, for example `#Suite106` and `#Deck09West`.
+Open `Saved/Tests/Sunspire/Album/rooms01/GrandSunspire.html`. The plan points north to the right to fit both staircases on screen. Choose a floor, then click a room number. The left and right arrows move between views. The up and down arrows change floors. Escape returns to the floor plan. Camera names are linkable, for example `#Suite106` and `#Deck09West`.
 
 The offscreen developer survey temporarily hides the upper panels for plans and cutaways. It leaves structural supports, collision and damage untouched. The guide checks the log for each cut and requires every panel to return before recording the room views. The numbering follows `GuestFloor`, `RoomType` and `SuiteDoor` in [NightSkyhotel.cpp](../Source/PromptsNight/NightSkyhotel.cpp). Update the camera list with the model if you change the footprint.
 
@@ -151,7 +152,7 @@ The report in `Saved/Tests/Sunspire/distance01/Detail.json` counts each visible 
 
 For these targeted crossings the median walk grew by **40.8%**. Of 54 routes, 38 grew by more than a quarter. The largest walkable region still contains **98.825%** of walkable terrain cells. These figures describe the selected ridges. They cannot predict average travel time in a match.
 
-1. Edit [the ridge coordinates](../Tools/Art/relief.json) in metres. The [generator](../Tools/Art/relief.py) protects the rail bed, existing buildings, through roads and shoreline. It levels a hotel shelf and tests the grade along the eastern approach.
+1. Edit [the ridge coordinates](../Tools/Art/relief.json) in metres. The [generator](../Tools/Art/relief.py) protects the rail bed, existing buildings, through roads and shoreline. It levels a hotel shelf and tests the grade along the northern approach.
 2. Run `.venv/bin/python Tools/Art/relief.py --survey` to preview the height and supply changes in `Saved/QA/Relief088`. Keep protected strips intact. Use `--publish` to write both binary overlays, the shared plot definition and drive markers into the project.
 3. Run `.venv/bin/python Tools/Art/relief_reel.py` to check the overlays in Content and build the route comparison and survey cameras. The earlier preview uses smoothed point gradients. This route comparison checks both collision triangles.
 4. Run the construction and bot tests again. The supply planner considers more locations than it places. The editor log reports the number of eligible sites after clearance and spacing checks.

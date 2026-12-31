@@ -217,10 +217,10 @@ function show(which, nextMode, number = remembered.get(which) || 0) {
   const height = Math.round(level*38)/10;
   const heading = mode === 2 ? place : title+' · '+(mode ? 'Cutaway' : 'Floor plan');
   let note;
-  if (mode === 0) note = 'Select a number or a name on the plan to step inside.';
+  if (mode === 0) note = 'North is to the right. Select a number or name to step inside.';
   else if (mode === 1) note = level === 11 ? 'The clock stands between the pool and the bar.' :
-    'Looking northeast from above the fountain court.';
-  else if (room) note = title+' · '+(room%2 ? 'North · Chess court' : 'South · Fountain court')+
+    'Looking northwest from above the fountain court.';
+  else if (room) note = title+' · '+(room%2 ? 'West · Chess court' : 'East · Fountain court')+
     (level%2 ? ' · Balcony' : ' · Window');
   else note = title+' · '+(level ? height+' m above the lobby' : 'Ground floor');
   if (pins.contains(document.activeElement) && mode !== 0) modes[mode].focus({preventScroll:true});
@@ -234,7 +234,7 @@ function show(which, nextMode, number = remembered.get(which) || 0) {
   el('context').textContent = note;
   el('height').textContent = level ? '+'+height+' m' : 'Ground floor';
   el('story').textContent = title;
-  el('view').textContent = level === 11 ? 'Pool to the north. Bar to the south.' :
+  el('view').textContent = level === 11 ? 'Pool to the west. Bar to the east.' :
     'Odd numbers face the chess court. Even numbers face the fountain.';
   if (location.hash !== '#'+shot) location.replace('#'+shot);
 }
