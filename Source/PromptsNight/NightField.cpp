@@ -235,6 +235,23 @@ void FUI::Reticle(ANightFighter* Who)
 {
     if(Who->Gliding)return;
     const Point O(800,450);
+    // Shade the edge as the lens crops the shoulder. The crosshair still
+    // waits for the optic to settle. A vault keeps the magnified view
+    // but occupies both hands, so leave the rim and omit all targeting.
+    constexpr double D=392.;
+    const float Shade=NightHandling::ScopeShade(Who->ScopeProgress());
+    if(Shade>0.f)
+    {
+        for(int I=0;I<128;++I)
+        {
+            double A=I*PI/64,B=(I+1)*PI/64;
+            Point V1(cos(A),sin(A)),V2(cos(B),sin(B));
+            Quad(O+V1*D,O+V2*D,O+V2*(R-L+Y1-Y0),O+V1*(R-L+Y1-Y0),Hue(0x05091c,.91*Shade));
+        }
+        Arc(800,450,D,Tint(Night,.93*Shade),0,1,19);
+        Arc(800,450,D-11,Tint(Soft,Shade),0,1,2);
+    }
+    if(Who->PullProgress()>=0.f)return;
     const double Zoom=Who->LocalZoom;
     const auto Class=Who->WeaponStats();
     const float Hit=P.Time()-P.HitTime;
@@ -280,15 +297,6 @@ void FUI::Reticle(ANightFighter* Who)
     }
     else if(Scoped)
     {
-        double D=392;
-        for(int I=0;I<128;++I)
-        {
-            double A=I*PI/64,B=(I+1)*PI/64;
-            Point V1(cos(A),sin(A)),V2(cos(B),sin(B));
-            Quad(O+V1*D,O+V2*D,O+V2*(R-L+Y1-Y0),O+V1*(R-L+Y1-Y0),Hue(0x05091c,.91));
-        }
-        Arc(800,450,D,Tint(Night,.93),0,1,19);
-        Arc(800,450,D-11,Soft,0,1,2);
         for(double J:{0.,.25,.5,.75})
         {
             Point D1(cos(J*2*PI),sin(J*2*PI));
@@ -835,7 +843,7 @@ void FUI::InGame()
     }
     if(P.InputMap)return;
     if(P.InventoryOpen()){Inventory(*Who);return;}
-    if(!Who->Downed && (!Who->Ride || (Who->Passenger() && !Who->UsingTool())) && Who->PullProgress()<0)Reticle(Who);
+    if(!Who->Downed && (!Who->Ride || (Who->Passenger() && !Who->UsingTool())))Reticle(Who);
     // An amber, notched wave for gunfire, outside the red damage arc.
     // The pulse decays in place relative to the compass as the viewer turns.
     if(P.Hearing.Get()==Who)

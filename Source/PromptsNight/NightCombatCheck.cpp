@@ -143,6 +143,7 @@ namespace
             const FVector2D Point=FVector2D(Hip.Y-Eye.Y,Eye.Z-Hip.Z)*Scale;
             LargestStep=FMath::Max(LargestStep,(Point-PreviousAim).Size());
             PreviousAim=Point;
+            if(Hero.ScopeProgress()!=(Hero.Gun==Sniper?Hero.LocalZoom:0.f))return Fail(TEXT("wrong optic"));
             if(Hero.Scoped() && tan(Stats.Lens*PI/360.)/tan(View.FOV*PI/360.)<.95)
                 return Fail(TEXT("scope before magnification"));
             if(T==Touch || T==3*Hz-1)

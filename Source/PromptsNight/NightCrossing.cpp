@@ -56,6 +56,7 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
     const bool Drive=FParse::Param(Cmd,TEXT("NightAscent"));
     const bool Trail=Drive && FParse::Param(Cmd,TEXT("NightTires"));
     const bool Vault=FParse::Param(Cmd,TEXT("NightVault"));
+    const bool Hold=Vault && FParse::Param(Cmd,TEXT("NightRailHold"));
     const bool Fell=FParse::Param(Cmd,TEXT("NightFell"));
     const bool Sound=FParse::Param(Cmd,TEXT("DeterministicAudio"));
     auto Fail=[](const TCHAR* What)
@@ -80,7 +81,9 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
         Trip.Folder=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/Key);
         IFileManager::Get().MakeDirectory(*Trip.Folder,true);
         if(Stage)Stage->Show(false);
-        if(auto* H=GetHUD())H->bShowHUD=false;
+        const bool Show=FParse::Param(Cmd,TEXT("ShowHud"));
+        if(auto* H=GetHUD())H->bShowHUD=Show;
+        if(Show)Screen=ENightScreen::Field;
         State.Phase=ENightPhase::Battle;
         State.Match=TEXT("Traverse");
         State.Seed=4259;
@@ -165,9 +168,15 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
                 if(FParse::Value(Cmd,TEXT("NightVaultGun="),Slot))
                 {
                     if(Slot<NightRules::Pistol || Slot>NightRules::Sniper)return Fail(TEXT("weapon"));
+                    int Model=0;
+                    FParse::Value(Cmd,TEXT("NightRailModel="),Model);
+                    if(Model<0 || Model>=NightRules::Variants)return Fail(TEXT("weapon model"));
                     Hero.Gun=Slot;
                     Hero.Gear[Slot].Equipped=true;
-                    Hero.Gear[Slot].Loaded=NightRules::Gun(Slot).Magazine;
+                    Hero.Gear[Slot].Variant=Model;
+                    const auto Weapon=Hero.WeaponStats();
+                    Hero.Gear[Slot].Loaded=Weapon.Magazine;
+                    UE_LOG(LogTemp,Display,TEXT("Night rail weapon %s, lens %.2f"),Weapon.Name,Weapon.Lens);
                 }
             }
             const FVector Ground=Foot+Lane.Forward*362.;
@@ -226,7 +235,16 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
             (Cruise>0.f && Trip.Vehicle->Speed()>=Cruise?0:ANightBuggy::Gas));
     }
     bool Rest=false;
-    if(Vault)
+    if(Hold)
+    {
+        // Stop short of the panel and repeat the same aim input with
+        // the stick at rest. Leave the normal rail traversal unchanged.
+        Rest=Station>=216.;
+        if(Rest)Trip.LastAdvance=Trip.T;
+        Hero.Pitch=-3.f;
+        Hero.IsAiming=(Trip.Frame>=46 && Trip.Frame<93) || (Trip.Frame>=128 && Trip.Frame<157);
+    }
+    else if(Vault)
     {
         if(Station>=320. && Trip.Pause<0.)Trip.Pause=Trip.T;
         const double Dwell=Trip.Pause>=0.?Trip.T-Trip.Pause:0.;
@@ -329,7 +347,8 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
     }
     // Include the last step out of the slide, even if the analytical
     // grade flattens a little earlier than the collision surface.
-    const bool Complete=Station>=Lane.Distance && (!Sled || Hero.SlideProgress()<0.f || Station>=Lane.Distance+900.);
+    const bool Complete=Hold?(Rest && Trip.Frame>=191):
+        Station>=Lane.Distance && (!Sled || Hero.SlideProgress()<0.f || Station>=Lane.Distance+900.);
     float Park=0.f;
     if(Drive && Trip.Pause>=0.)FParse::Value(Cmd,TEXT("NightPark="),Park);
     const bool Aimed=Vault && FParse::Param(Cmd,TEXT("NightAimOver"));

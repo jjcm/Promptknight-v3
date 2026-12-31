@@ -93,7 +93,8 @@ public:
     {
         return Gear.IsValidIndex(Gun)?NightRules::RankedGun(Gun,Gear[Gun].Tier,Gear[Gun].Variant):NightRules::Gun(Gun);
     }
-    bool Scoped() const {return Gun==NightRules::Sniper && SwapAt<0 && LocalZoom>NightHandling::ScopeThreshold && !UsingTool();}
+    float ScopeProgress() const {return Gun==NightRules::Sniper && SwapAt<0 && !UsingTool()?LocalZoom:0.f;}
+    bool Scoped() const {return ScopeProgress()>NightHandling::ScopeThreshold;}
     double OpticGain() const
     {
         if(!Gear.IsValidIndex(Gun) || LocalZoom<=0.f || UsingTool())return 1.;
