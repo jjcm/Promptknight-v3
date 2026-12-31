@@ -36,7 +36,8 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
     static int Step=0;
     static float Epoch=-1.f;
     static bool Shield=false,Spill=false,Waited=false,Settled=false,Ask=false,Done=false;
-    static bool Scattered=false;
+    static bool Scattered=false,AskedAmmo=false,SawAmmo=false;
+    static float AskedAt=-1.f;
     static float Success=-1.f;
     static float PulseAt=-1.f;
     static const TCHAR* PulseName=nullptr;
@@ -67,7 +68,7 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
         {
             const bool Collect=Actor==&Winner;
             Actor->Gliding=false;
-            Actor->SetActorLocationAndRotation(ANightIsland::At(Collect?7521.:7376.,Collect?264.:143.,99),
+            Actor->SetActorLocationAndRotation(ANightIsland::At(Collect?7472.:7376.,Collect?218.:143.,99),
                 FRotator(0.,Collect?180.:0.,0.),false,nullptr,ETeleportType::TeleportPhysics);
             Actor->GetCharacterMovement()->StopMovementImmediately();
             Actor->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
@@ -161,8 +162,15 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
         for(TActorIterator<ANightSupply> It(World);It;++It)
         {
             auto* Drop=*It;
-            if(!IsValid(Drop) || !Drop->Cargo.Recovered())continue;
-            if(Drop->Kind!=Rifle || Drop->Cargo.Tier!=MaxTier || Drop->Cargo.Reserve!=19 || Drop->Cargo.Loaded!=7)
+            if(!IsValid(Drop))continue;
+            const bool Pile=Drop->Kind==Ammo && Drop->Cargo.AmmoFor==Rifle;
+            if(!Pile && !Drop->Cargo.Recovered())continue;
+            if(Pile)
+            {
+                if(Drop->Cargo.Reserve!=19 || Drop->Cargo.Recovered())return Fail(TEXT("ammo payload"));
+                SawAmmo=true;
+            }
+            else if(Drop->Kind!=Rifle || Drop->Cargo.Tier!=MaxTier || Drop->Cargo.Reserve!=0 || Drop->Cargo.Loaded!=7)
                 return Fail(TEXT("changed payload"));
             if(Drop->InFlight())
             {
@@ -173,21 +181,31 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
             }
             if(!Settled)
             {
-                UE_LOG(LogTemp,Display,TEXT("Salvage crew landed gold 7/19, gap %.1f cm"),
+                UE_LOG(LogTemp,Display,TEXT("Salvage crew landed gold 7 + separate pile of 19, gap %.1f cm"),
                     FVector::Distance(Winner.GetActorLocation(),Drop->GetActorLocation()));
                 Capture(TEXT("Ground"));
                 Settled=true;
             }
-            if(!Server && !Ask && Age>7.4 && FNightUse(Winner).Item==Drop)
+            if(!Server && Age>7.4 && FNightUse(Winner).Item==Drop)
             {
-                Pilot.Interact();
-                Ask=true;
+                if(!Pile && !Ask)
+                {
+                    Pilot.Interact();
+                    Ask=true;
+                    AskedAt=Age;
+                }
+                else if(Pile && Ask && !AskedAmmo && Slot.Equipped && Age-AskedAt>.5f)
+                {
+                    if(Slot.Loaded!=7 || Slot.Spare!=0)return Fail(TEXT("reserve bundled into rifle"));
+                    Pilot.Interact();
+                    AskedAmmo=true;
+                }
             }
         }
         if(Slot.Equipped && Slot.Tier==MaxTier && Slot.Loaded==7 && Slot.Spare==19 &&
            !Victim.Gear[Rifle].Equipped && Winner.Takedowns==1)
         {
-            if(!Shield || !Spill || !Settled || (!Server && !Ask))return Fail(TEXT("missed milestone"));
+            if(!Shield || !Spill || !Settled || !SawAmmo || (!Server && (!Ask || !AskedAmmo)))return Fail(TEXT("missed milestone"));
             if(!Server && FApp::CanEverRender() && !Scattered)return Fail(TEXT("guest missed fracture"));
             const bool Finish=Match.Feed.ContainsByPredicate([&](const FNightMessage& Message)
             {
@@ -221,7 +239,7 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
     {
         for(TActorIterator<ANightSupply> It(World);It;++It)
             if(IsValid(*It) && It->Cargo.Recovered())return Fail(TEXT("duplicate drop"));
-        UE_LOG(LogTemp,Display,TEXT("Salvage crew passed %s, 50 shield, 100 HP, 1 drop, 1 pickup, 7/19 legendary, observed toss %d"),
+        UE_LOG(LogTemp,Display,TEXT("Salvage crew passed %s, 50 shield, 100 HP, 2 drops, 2 pickups, 7/19 legendary, observed toss %d"),
             Server?TEXT("host"):TEXT("guest"),int(Waited));
         VerifyUntil=Pilot.Time()+(Server?2.1f:.65f);
         return;

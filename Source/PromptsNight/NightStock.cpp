@@ -1,12 +1,89 @@
 #include "NightStock.h"
 #include "Wardrobe.h"
+#include <algorithm>
+
+namespace
+{
+void MeasureChest(const FNightRig& Rig,int Chest,TArray<FVector4f>& Planes)
+{
+    const int Shoulder=Rig.Bone("shoulderL"),Elbow=Rig.Bone("elbowL");
+    const int Neck=Rig.Bone("neck"),Waist=Rig.Bone("waist"),Hips=Rig.Bone("pelvis");
+    if(Shoulder<0 || Elbow<0 || Neck<0 || Hips<0)return;
+    const float Cell=FMath::Max(.30f,(Rig.Rest[Elbow]-Rig.Rest[Shoulder]).Size()*.025f);
+    // The arms in the reference pose must never become part of the volume
+    // they are trying to clear. Sample each patch once even at a UV seam.
+    TSet<FIntVector> Occupied;
+    TArray<FVector3f> Shell;
+    for(const auto& V:Rig.Surface.Vertices)
+    {
+        if(V.Bind.Z<Rig.Rest[Hips].Z-3.f || V.Bind.Z>Rig.Rest[Neck].Z+1.f)continue;
+        int Body=0;
+        for(int K=0;K<4;++K)
+        {
+            const int J=V.Joint[K];
+            if(J==Chest || J==Neck || J==Waist || J==Hips)Body+=V.Weight[K];
+        }
+        if(Body<207)continue;
+        const FVector3f Local=V.Bind-Rig.Rest[Chest];
+        const FVector3f P=Local/Cell;
+        bool Present=false;
+        Occupied.Add(FIntVector(FMath::RoundToInt(P.X),FMath::RoundToInt(P.Y),FMath::RoundToInt(P.Z)),&Present);
+        if(!Present)Shell.Add(Local);
+    }
+    if(Shell.Num()<100)return;
+    // Limit the influence of tassels, buckles and loose triangles. Select
+    // the outer percentile once at bind time, never on the animation tick.
+    TArray<float> D;
+    D.SetNumUninitialized(Shell.Num());
+    const int Rank=Shell.Num()-FMath::Max(3,Shell.Num()/250);
+    auto Add=[&](FVector3f Normal)
+    {
+        Normal.Normalize();
+        for(int I=0;I<D.Num();++I)D[I]=Normal|Shell[I];
+        std::nth_element(D.GetData(),D.GetData()+Rank,D.GetData()+D.Num());
+        Planes.Emplace(Normal.X,Normal.Y,Normal.Z,D[Rank]);
+    };
+    Add(FVector3f::ForwardVector);
+    for(float Rise:{0.f,.64f,-.64f,1.65f,-1.65f})
+    {
+        const bool Cap=FMath::Abs(Rise)>1.f;
+        for(int A=Cap?-75:-108;A<=(Cap?15:36);A+=Cap?45:24)
+        {
+            const float Angle=FMath::DegreesToRadians(float(A));
+            Add(FVector3f(FMath::Cos(Angle),FMath::Sin(Angle),Rise));
+        }
+    }
+    Add(FVector3f::UpVector);
+    Add(-FVector3f::UpVector);
+}
+}
+
+float FNightStock::SleeveGap(FVector3f Elbow,FVector3f Wrist) const
+{
+    // The fixed wrist is a grip constraint. Sample only the free part of
+    // the forearm. A front or side plane can separate the whole segment.
+    float Gaps[]={-BIG_NUMBER,-BIG_NUMBER,-BIG_NUMBER,-BIG_NUMBER,-BIG_NUMBER};
+    for(const auto& Plane:ChestPlanes)
+    {
+        const FVector3f N(Plane.X,Plane.Y,Plane.Z);
+        const float A=(Elbow|N)-Plane.W;
+        const float Step=((Wrist-Elbow)|N)*.2f;
+        if(A>8.f && A+4.f*Step>8.f)return 8.f;
+        for(int I=0;I<5;++I)Gaps[I]=FMath::Max(Gaps[I],A+I*Step);
+    }
+    float Near=Gaps[0];
+    for(int I=1;I<5;++I)Near=FMath::Min(Near,Gaps[I]);
+    return Near;
+}
 
 void FNightStock::Bind(const FNightRig& Rig)
 {
+    ChestPlanes.Reset();
     if(!Rig.IsHuman())return;
     const int32 Torso=Rig.Bone("chest");
     Forearm=Rig.Bone("elbowR");
     if(Torso<0 || Forearm<0 || Rig.Rest.IsEmpty())return;
+    MeasureChest(Rig,Torso,ChestPlanes);
     TArray<int32> Mask={Torso,Rig.Bone("neck"),Rig.Bone("waist"),Rig.Bone("pelvis"),
                          Rig.Bone("shoulderR"),Rig.Bone("clavicleR"),Rig.Bone("clavicleL"),Forearm};
     for(int I=0;I<2;++I)

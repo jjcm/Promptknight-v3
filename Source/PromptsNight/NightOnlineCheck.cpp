@@ -1,4 +1,5 @@
 #include "NightOnline.h"
+#include "Algo/Reverse.h"
 
 #if !UE_BUILD_SHIPPING
 #include "NightRemote.h"
@@ -614,7 +615,24 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             if(P.ReportRows.Num()!=Members || P.ReportRows[0].Name!=F->Alias || P.ReportRows[0].Eliminations!=P.Eliminations)
             {Fail(TEXT("incomplete local report"));return true;}
             FNightRoundLine Team;
-            for(const auto& Line:P.ReportRows)Team.Include(Line);
+            TSet<FString> SquadNames;
+            for(const auto& Line:P.ReportRows)
+            {
+                if(Line.Name.IsEmpty() || Line.Skin.IsEmpty() || SquadNames.Contains(Line.Name))
+                {Fail(TEXT("missing or duplicate result participant"));return true;}
+                SquadNames.Add(Line.Name);
+                Team.Include(Line);
+            }
+            const int Pick=FNightRoundLine::MVP(P.ReportRows);
+            if(P.SquadResults()!=(Members>1) || P.ReportRows.IsValidIndex(Pick)!=(Members>1))
+            {Fail(TEXT("squad stage or MVP missing"));return true;}
+            if(Members>1)
+            {
+                auto Reverse=P.ReportRows;
+                Algo::Reverse(Reverse);
+                if(Reverse[FNightRoundLine::MVP(Reverse)].Name!=P.ReportRows[Pick].Name)
+                {Fail(TEXT("local order determined MVP"));return true;}
+            }
             if(Team.Hits>Team.Shots || (FParse::Param(Cmd,TEXT("NightClosing")) &&
                 (P.Position==1?(Team.Eliminations!=2 || Team.Knockdowns!=1 || Team.Damage<=0):Team.Taken<=0)))
             {Fail(TEXT("inconsistent squad report"));return true;}

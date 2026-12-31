@@ -34,7 +34,7 @@ void ANightPilot::TestOuting(float Dt)
         V Base;
         FString Folder,Key,Skin,Trace;
         float T=0,OnTop=0,InCar=0,Exit=0,Skid=0,Climb=0,Peak=0;
-        int Frame=0,Tail=0,Every=1;
+        int Frame=0,Tail=0,Every=1,FootRegion=-1;
         bool Jumped=false,Driving=false,Stopped=false,Close=false;
     };
     static FTrial Run;
@@ -64,6 +64,7 @@ void ANightPilot::TestOuting(float Dt)
         if(!FParse::Value(Cmd,TEXT("NightOut="),Run.Key) || !UWardrobe::IsKey(Run.Key))return Fail(TEXT("output key"));
         if(!FParse::Value(Cmd,TEXT("NightSkin="),Run.Skin) || !UWardrobe::IsKey(Run.Skin))return Fail(TEXT("skin"));
         FParse::Value(Cmd,TEXT("NightStride="),Run.Every);
+        FParse::Value(Cmd,TEXT("NightFoleyBiome="),Run.FootRegion);
         Run.Every=FMath::Clamp(Run.Every,1,800);
         Run.Close=FParse::Param(Cmd,TEXT("NightClose"));
         Run.Folder=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/Run.Key);
@@ -110,7 +111,42 @@ void ANightPilot::TestOuting(float Dt)
         FActorSpawnParameters Spawn;
         Spawn.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
         Run.Buggy=World->SpawnActor<Car>(Run.Base+V(-2180,1470,4),FRotator::ZeroRotator,Spawn);
-        Run.Actor=World->SpawnActor<ANightFighter>(Run.Base+V(-2450,0,92),FRotator::ZeroRotator,Spawn);
+        V Start=Run.Base+V(-2450,0,92);
+        if(Run.FootRegion>=0)
+        {
+            // Find a level 40 m lane inside one biome for side-by-side
+            // footstep comparisons. Keep collision, foliage and floor probes.
+            int Lane=0;
+            FParse::Value(Cmd,TEXT("NightFoleyLane="),Lane);
+            FRandomStream Pattern(2781+Run.FootRegion);
+            bool Found=false;
+            for(int Try=0;Try<20000 && !Found;++Try)
+            {
+                const FVector2D A(Pattern.FRandRange(-153000,153000),Pattern.FRandRange(-153000,153000));
+                const V Origin=ANightIsland::At(A.X,A.Y,0);
+                if(Origin.Z<425 || NightReach::Climate(A).Region()!=Run.FootRegion)continue;
+                bool Clear=true;
+                V Prev=Origin;
+                for(int I=0;I<=20 && Clear;++I)
+                {
+                    const FVector2D Pt=A+FVector2D(200.*I,0.);
+                    const V Here=ANightIsland::At(Pt.X,Pt.Y,0);
+                    Clear=NightReach::Climate(Pt).Weight[Run.FootRegion]>.93f && NightReach::Clearance(Pt)>925.f &&
+                        NightReach::Trail(Pt)>800.f && FMath::Abs(Here.Z-Prev.Z)<16 && FMath::Abs(Here.Z-Origin.Z)<107;
+                    for(double Side:{-365.,0.,260.})
+                        if(Clear && World->OverlapBlockingTestByChannel(Here+V(0,Side,115),FQuat::Identity,
+                            ECC_Visibility,FCollisionShape::MakeSphere(75.f)))Clear=false;
+                    Prev=Here;
+                }
+                if(!Clear)continue;
+                if(Lane>0){--Lane;continue;}
+                Run.Base=Origin;
+                Start=Origin+V(0,0,96);
+                Found=true;
+            }
+            if(!Found)return Fail(TEXT("no clear foley lane"));
+        }
+        Run.Actor=World->SpawnActor<ANightFighter>(Start,FRotator::ZeroRotator,Spawn);
         if(!Run.Actor.IsValid() || !Run.Buggy.IsValid())return Fail(TEXT("spawn"));
         FParse::Value(Cmd,TEXT("NightPaint="),Run.Buggy->Livery);
         auto& Hero=*Run.Actor.Get();
@@ -154,6 +190,12 @@ void ANightPilot::TestOuting(float Dt)
             Offset.Z=6.;
             Look.X=Feet.X+10.;
         }
+        if(Run.FootRegion>=0)
+        {
+            const double Low=FMath::SmoothStep(3.48f,3.98f,Run.T)*(1.-FMath::SmoothStep(4.31f,4.69f,Run.T));
+            Look=Feet+V(44.,0,90.-Low*29.);
+            Offset=V(-162.+268.*Run.T/5.2,-386.,52.-Low*22.);
+        }
         Stage->Camera->SetActorLocationAndRotation(Look+Offset,(-Offset).Rotation());
         Stage->Camera->GetCameraComponent()->SetFieldOfView(59.f);
     }
@@ -162,7 +204,23 @@ void ANightPilot::TestOuting(float Dt)
         if(++TestStep>800)Fail(TEXT("wardrobe"));
         return;
     }
-    if(!Run.Driving)
+    if(Run.FootRegion>=0)
+    {
+        Hero.SetControls(false,Run.T>=2.04f,false,Run.T>=3.66f && Run.T<3.99f);
+        if(Run.T<4.51f)Hero.AddMovementInput(V::ForwardVector,1,true);
+        if(Hero.SlideProgress()>=0)Run.Skid+=Dt;
+        if(Run.T>=5.18f)
+        {
+            if(P.X<2160 || Run.Skid<.52f)return Fail(TEXT("interrupted foley run"));
+            if(Pipe)NightFrames::Finish();
+            if(!FFileHelper::SaveStringToFile(Run.Trace,*(Run.Folder/TEXT("travel.csv"))))return Fail(TEXT("write"));
+            UE_LOG(LogTemp,Display,TEXT("Foley route complete %s frames %d, slide %.3f"),NightReach::Region(Run.FootRegion),Run.Frame,Run.Skid);
+            if(Sound){World->GetSubsystem<UNightSound>()->FinishBounce();Run.Tail=1;}
+            else FPlatformMisc::RequestExit(false);
+            return;
+        }
+    }
+    else if(!Run.Driving)
     {
         Hero.SetControls(false,true,false,Run.T>=.78f && Run.T<1.09f);
         if(P.X<440)Hero.AddMovementInput(V::ForwardVector,1,true);

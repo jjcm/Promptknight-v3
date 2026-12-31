@@ -102,6 +102,7 @@ namespace Ink
         void InGame();
         void Result();
         void MatchReport();
+        void SquadLineup();
         void Vitals(ANightFighter* Who);
         static void HammerGlyph(FUI& UI,double X,double Y,double Size);
         void GunRack(ANightFighter* Who);

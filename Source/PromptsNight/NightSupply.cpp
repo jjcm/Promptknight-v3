@@ -391,6 +391,103 @@ static void Cells(FReefMesh& M,const FCoat& Coat)
     }
 }
 
+// Type, not quantity. Each bundle must read on silhouette from the side
+// and above. Model the exposed rounds and clips in a single mesh per pile.
+static void Cartridges(FReefMesh& M,const FCoat& Coat,int Family)
+{
+    const FPaint Brass(0xefaa43,.28,.58),Bright(0xffdf81,.22,.5),Copper(0xdb6136,.32,.44);
+    const FPaint Nickel(0xd6ebff,.25,.47),Steel(0x496285,.28,.4);
+    auto Band=[&](double X,double Y,double Z,double H,const FPaint& Stripe)
+    {
+        Slab(M,V(0,0,Z),V(X,Y,H),1.3,Coat.Lacquer);
+        Slab(M,V(0,0,Z+.33),V(X+.45,Y+.45,H*.47),.86,Stripe);
+    };
+    switch(Family)
+    {
+    case NightRules::Pistol:
+        // Four stubby round noses in a square speed loader.
+        Band(14.,14.,-5.,5.3,FPaint(0x576aff,.34,.18,.42));
+        for(int I:{-1,1})for(int J:{-1,1})
+        {
+            const int First=M.P.Num();
+            Turned(M,V(I*6.6,J*6.6,0.),14,false,{
+                {-15.,5.35,-1.,Bright},{-14.4,6.,0.,Brass},{-12.,6.,0.,Brass},{-11.4,5.,.68,Brass},
+                {-10.7,5.9,0.,Brass},{3.8,5.9,0.,Brass},{4.6,5.7,.9,Bright},{4.6,5.1,1.,Bright},
+                {4.6,5.1,0.,Copper},{8.,5.1,0.,Copper},{10.4,4.55,.36,Copper},
+                {12.4,3.25,.67,Copper},{13.5,1.7,.95,Copper},{13.7,1.,1.,Copper}});
+            Close(M,First,1,14);
+        }
+        break;
+    case NightRules::SMG:
+        // A wide double stack in a teal magazine with witness slots.
+        Band(19.,10.5,-6.,9.5,FPaint(0x1dcfca,.36,.22,.35));
+        for(int Side:{-1,1})
+            for(double X:{-12.,-4.,4.,12.})
+                Slab(M,V(X,Side*10.9,-6.),V(1.35,.6,3.2),.54,Coat.Ink);
+        for(int I=0;I<4;++I)for(int J:{-1,1})
+        {
+            const V At((I-1.5)*8.8,J*4.45,J*1.7);
+            Turned(M,At,12,false,{
+                {1.,4.,0.,Nickel},{9.,4.,0.,Nickel},{9.6,3.75,.75,Nickel},
+                {9.6,3.5,0.,Brass},{12.2,3.5,0.,Brass},{15.3,2.45,.52,Bright},{16.5,1.18,1.,Bright}});
+        }
+        break;
+    case NightRules::Rifle:
+        // Three shouldered rounds linked along the waist, centre one high.
+        Band(18.6,6.65,-5.,5.1,FPaint(0x88bf3e,.41,.13,.22));
+        for(int I:{-1,0,1})
+        {
+            const int First=M.P.Num();
+            Turned(M,V(12.*I,0.,I?-2.:2.),14,false,{
+                {-18.,4.8,-1.,Brass},{-17.6,5.54,0.,Bright},{-15.8,5.54,0.,Bright},{-15.,4.4,.5,Brass},
+                {-14.,5.4,0.,Brass},{4.7,5.25,0.,Brass},{7.9,3.52,.5,Bright},{10.,3.52,0.,Brass},
+                {10.5,2.98,.9,Bright},{10.5,2.98,0.,Copper},{14.,2.85,.1,Copper},
+                {18.,1.76,.34,Copper},{21.2,.34,1.,Copper}});
+            Close(M,First,1,14);
+        }
+        break;
+    case NightRules::Shotgun:
+        // Large scarlet hulls, bright bases and recessed folded crimps.
+        for(int I=0;I<3;++I)
+        {
+            const double A=I*UE_DOUBLE_TWO_PI/3.;
+            const V At(11.*cos(A),11.*sin(A),I?-.95:1.9);
+            const FPaint Red(0xef2843,.4,.13),Fold(0x9e1731,.4,.1);
+            const int First=M.P.Num();
+            Turned(M,At,16,false,{
+                {-16.,8.5,-1.,Brass},{-15.5,9.3,0.,Bright},{-13.6,9.3,0.,Brass},{-13.2,8.6,.8,Brass},
+                {-7.1,8.6,0.,Brass},{-6.5,8.45,.8,Bright},{-6.5,8.3,0.,Red},{7.8,8.3,0.,Red},
+                {7.8,8.3,0.,Coat.Cream},{10.,8.3,0.,Coat.Cream},{10.,8.3,0.,Red},
+                {14.,8.3,0.,Red},{14.9,7.65,.81,Red},{14.9,6.7,1.,Red},{13.8,6.2,1.7,Fold},
+                {13.8,6.2,1.,Fold}});
+            Close(M,First,1,16);
+            for(int J=0;J<4;++J)
+            {
+                const double B=J*UE_DOUBLE_PI/4.;
+                M.Lathe(At,13.85,14.45,6.,1.,Red,2,B,B+.52);
+                M.Lathe(At,13.85,14.45,6.,1.,Red,2,B+PI,B+PI+.52);
+            }
+        }
+        break;
+    case NightRules::Sniper:
+        // Two tall black-tipped rounds. Leave the necks and tips clear
+        // of the dark clip so the silhouette holds up over the grass.
+        Band(15.,7.8,-9.,4.65,FPaint(0xbe80f8,.28,.28,.4));
+        for(int I:{-1,1})
+        {
+            const int First=M.P.Num();
+            Turned(M,V(I*7.,0.,0.),16,false,{
+                {-25.,5.8,-1.,Nickel},{-24.,6.6,0.,Steel},{-21.8,6.6,0.,Nickel},{-21.,5.5,.75,Steel},
+                {-19.9,6.35,0.,Brass},{4.,6.1,0.,Brass},{8.7,4.,.48,Bright},{11.3,4.,0.,Brass},
+                {12.,3.55,.89,Bright},{12.,3.55,0.,Copper},{17.,3.45,.06,Copper},{20.3,3.,.2,Copper},
+                {20.3,3.,.2,Coat.Lacquer},{24.,1.8,.4,Coat.Lacquer},{27.7,.28,1.,Coat.Lacquer}});
+            Close(M,First,1,16);
+        }
+        break;
+    default:Cells(M,Coat);break; // The universal chest refill.
+    }
+}
+
 // The spawn search accepts slopes up to 32 degrees, where a level plinth
 // buries one edge and floats the other by over 20 cm. Built floors stay level.
 static FQuat Lie(const V& At)
@@ -510,13 +607,20 @@ bool ANightSupply::CheckDescent()
 }
 #endif
 
+// Kind and Cargo can arrive separately. Only rebuild when the shape
+// changes, never when someone takes part of a stack.
+int ANightSupply::VisualModel() const
+{
+    return Kind==NightRules::Ammo?int(Cargo.AmmoFor):int(Cargo.Variant);
+}
+
 void ANightSupply::Assemble()
 {
-    if(!FApp::CanEverRender() || !GetWorld() || GetNetMode()==NM_DedicatedServer || (Kind==Built && Cargo.Tier==BuiltTier && Cargo.Variant==BuiltModel))return;
+    if(!FApp::CanEverRender() || !GetWorld() || GetNetMode()==NM_DedicatedServer || (Kind==Built && Cargo.Tier==BuiltTier && VisualModel()==BuiltModel))return;
     if(auto* State=GetWorld()->GetGameState<ANightState>();State && !State->BuildThisFrame(false))return;
     Built=Kind;
     BuiltTier=Cargo.Tier;
-    BuiltModel=Cargo.Variant;
+    BuiltModel=VisualModel();
     const uint32 Hue=BuiltTier>0?NightRules::TierColor(BuiltTier):NightRules::Color(Kind);
     if(Item)Item->DestroyComponent();
     if(Beacon)Beacon->DestroyComponent();
@@ -535,7 +639,7 @@ void ANightSupply::Assemble()
         const SupplyArt::FCoat Coat(Hue);
         if(Kind==NightRules::Tonic)SupplyArt::Nectar(Body,Coat);
         if(Kind==NightRules::Armor)SupplyArt::Shell(Body,Coat);
-        if(Kind==NightRules::Ammo)SupplyArt::Cells(Body,Coat);
+        if(Kind==NightRules::Ammo)SupplyArt::Cartridges(Body,Coat,BuiltModel);
         Item=Body.Render(Load);
     }
     Beacon->SetCullDistance(SupplyArt::DrawRange);
@@ -548,7 +652,7 @@ void ANightSupply::Tick(float Delta)
 {
     Super::Tick(Delta);
     if(Falling)UpdateFall(NightRules::Now(GetWorld()));
-    if((Kind!=Built || Cargo.Tier!=BuiltTier || Cargo.Variant!=BuiltModel) && FApp::CanEverRender())Assemble();
+    if((Kind!=Built || Cargo.Tier!=BuiltTier || VisualModel()!=BuiltModel) && FApp::CanEverRender())Assemble();
     if(!Item || SupplyArt::Resting(*Item))return;
     SupplyArt::Hover(*Item,Kind,GetWorld()->GetTimeSeconds()+Phase);
     if(!Falling && BuiltTier==NightRules::MaxTier && Kind>=0 && Kind<NightRules::Ammo)

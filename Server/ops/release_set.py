@@ -43,9 +43,9 @@ def prepare(platform, base, version):
     print(f"Prepared {platform} {version} privately. The {base} update is {step['bytes']} bytes.")
 
 
-def inspect_set(base, version):
+def inspect_set(bases, version):
     result = {}
-    for platform in publish.SUFFIX:
+    for platform, base in bases.items():
         previous, path, item = archives(platform, base, version)
         patch = publish.OUTPUT / f"PromptKnight-{platform}-{base}-to-{version}.pkd"
         index = json.loads(Path(str(patch) + ".json").read_bytes())
@@ -85,15 +85,31 @@ def activate(plan):
                 input=json.dumps(packet).encode())
 
 
-def main(action, base, version, platform=None):
-    publish.check(publish.version_tuple(version) > publish.version_tuple(base), "Release must advance")
+def platform_bases(base, version, overrides):
+    # A platform-only signing release can leave the other desktops one build
+    # behind. Pin every prior archive and delta step before touching storage.
+    goal = publish.version_tuple(version)
+    publish.check(goal > publish.version_tuple(base), "Release must advance")
+    bases = dict.fromkeys(publish.SUFFIX, base)
+    seen = set()
+    for entry in overrides:
+        name, sep, previous = entry.partition("=")
+        publish.check(sep and name in bases and name not in seen, "Expected one platform=version per override")
+        publish.check(goal > publish.version_tuple(previous), f"Release must advance on {name}")
+        bases[name] = previous
+        seen.add(name)
+    return bases
+
+
+def main(action, base, version, platform=None, base_for=()):
+    bases = platform_bases(base, version, base_for)
     if action == "prepare":
         for target in ([platform] if platform else publish.SUFFIX):
-            prepare(target, base, version)
+            prepare(target, bases[target], version)
         return
     publish.check(platform is None and action in ("check", "publish", "verify"),
                   "Only private preparation can select a platform")
-    plan = inspect_set(base, version)
+    plan = inspect_set(bases, version)
     current = versions(plan)
     if action == "check":
         return
@@ -118,5 +134,7 @@ if __name__ == "__main__":
     parser.add_argument("base", help="Previous public version")
     parser.add_argument("version", help="Tested target version")
     parser.add_argument("--platform", choices=tuple(publish.SUFFIX), help="Prepare one platform privately")
+    parser.add_argument("--base-for", action="append", default=[], metavar="PLATFORM=VERSION",
+                        help="Override the previous archive for a platform, e.g. windows=0.8.6")
     args = parser.parse_args()
-    main(args.action, args.base, args.version, args.platform)
+    main(args.action, args.base, args.version, args.platform, args.base_for)

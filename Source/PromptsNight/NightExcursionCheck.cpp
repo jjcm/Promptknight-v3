@@ -52,7 +52,7 @@ struct FFieldTrip
     {
         using namespace NightRules;
         int Pass=0;
-        for(double Gravity:{730.,980.,1283.8,1620.})
+        for(double Gravity:{730.,980.,1283.8,1620.,1283.8*NightRules::JumpPull})
         {
             auto Drop=[&](double Height,FVector Surface,double Along=0.,double Credit=0.)
             {

@@ -68,11 +68,11 @@ ANightFighter::ANightFighter(const FObjectInitializer& Init)
     Movement->MaxStepHeight=43.f;
     // Preserve the 50 ms substep through the engine's longest clamped tick.
     Movement->MaxSimulationIterations=16;
-    Movement->JumpZVelocity=502.f;
+    Movement->JumpZVelocity=NightRules::JumpLift;
     Movement->GravityScale=.076f;
     Movement->SetWalkableFloorAngle(46);
     Movement->MaxWalkSpeed=SprintSpeed;
-    JumpMaxHoldTime=.073f;
+    JumpMaxHoldTime=NightRules::JumpHold;
 }
 void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
@@ -107,6 +107,7 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,IsAiming);
     DOREPLIFETIME(ANightFighter,Sprinting);
     DOREPLIFETIME_CONDITION(ANightFighter,TravelHint,COND_SimulatedOnly);
+    DOREPLIFETIME_CONDITION(ANightFighter,JumpHint,COND_SimulatedOnly);
     DOREPLIFETIME_CONDITION(ANightFighter,GripAt,COND_SimulatedOnly);
     DOREPLIFETIME(ANightFighter,Walking);
     DOREPLIFETIME(ANightFighter,Gliding);
@@ -490,12 +491,12 @@ bool ANightFighter::CanReachSupply(const ANightSupply& Item,float Range) const
     return !GetWorld()->LineTraceTestByChannel(GetActorLocation(),Target,ECC_Visibility,Params);
 }
 
-void ANightFighter::FindDuplicates()
+void ANightFighter::SweepPickups()
 {
     // Only the server scans. Use the small list of loose drops (never all
     // actors), one pass per human every 60 ms, nearest matching item first.
     const float T=Now();
-    if(T<NextSweep || T<NextAction || !Alive() || HandsBusy() || Gliding || Staged || Bot)return;
+    if(T<NextSweep || !Alive() || HandsBusy() || Gliding || Staged || Bot)return;
     NextSweep=T+.06f;
     const auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();
     if(!Host || !Host->Match || !Host->Match->OnIsland() || Host->Match->Phase==ENightPhase::Results)return;
@@ -503,7 +504,9 @@ void ANightFighter::FindDuplicates()
     double Distance=FMath::Square(double(AutoRadius));
     for(ANightSupply* Loot : Host->Items)
     {
-        if(!IsValid(Loot) || !Gear.IsValidIndex(Loot->Kind) || !Gear[Loot->Kind].Matches(Loot->Cargo.Variant))continue;
+        if(!IsValid(Loot))continue;
+        const bool Duplicate=Gear.IsValidIndex(Loot->Kind) && Gear[Loot->Kind].Matches(Loot->Cargo.Variant);
+        if(Loot->Kind!=Tonic && (!Duplicate || T<NextAction))continue;
         const double D=FVector::DistSquared(GetActorLocation(),Loot->GetActorLocation()+FVector(0,0,50));
         if(D>=Distance || !CanTake(*Loot) || !CanReachSupply(*Loot,AutoRadius))continue;
         Best=Loot;
@@ -585,7 +588,9 @@ void ANightFighter::DropHeld(int Selection,bool AmmoOnly)
             !Floor.IsValidBlockingHit() || Floor.ImpactNormal.Z<.55)continue;
         if(GetWorld()->SweepTestByChannel(Here,Floor.ImpactPoint+Up*44.,FQuat::Identity,
             ECC_Visibility,FCollisionShape::MakeSphere(18.f),Query))continue;
-        Loot=Host->Supply(Floor.ImpactPoint,AmmoOnly?NightRules::Ammo:Gun,AmmoOnly?nullptr:&Slot);
+        FNightSlot Drop=Slot;
+        if(AmmoOnly)Drop.Spare=Count;
+        Loot=Host->Supply(Floor.ImpactPoint,AmmoOnly?NightRules::Ammo:Gun,&Drop);
         break;
     }
     if(!Loot)
@@ -598,8 +603,6 @@ void ANightFighter::DropHeld(int Selection,bool AmmoOnly)
     TradeConfirmed=false;
     if(AmmoOnly)
     {
-        Loot->Cargo.AmmoFor=Gun;
-        Loot->Cargo.Reserve=Count;
         Slot.Spare-=Count;
         if(Pilot)Pilot->ClientPickup(FString::Printf(TEXT("Dropped %d %s ammo"),Count,Stats.Class),false);
     }
@@ -639,7 +642,10 @@ void ANightFighter::Pickup(ANightSupply* Item)
 
 void ANightFighter::Collect(ANightSupply* Item,bool Trade)
 {
-    if(!HasAuthority() || !IsValid(Item) || !CanTake(*Item) || Now()<NextAction)return;
+    if(!HasAuthority() || !IsValid(Item) || !CanTake(*Item))return;
+    // A walkover must not steal the use key from a gun or ammo in
+    // the same pile. Nectar still observes the server scan and carry cap.
+    if(Item->Kind!=Tonic && Now()<NextAction)return;
     if(Trade!=DifferentModel(*Item) || !CanReachSupply(*Item,CollectRadius+15.f))return;
     if(Trade)
     {
@@ -656,7 +662,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
         Holding=false;
         ReloadAt=HealAt=-20.f;
     }
-    NextAction=Now()+.17f;
+    if(Item->Kind!=Tonic)NextAction=Now()+.17f;
 #if !UE_BUILD_SHIPPING
     if(Bot && Now()<TakeUntil)++RoomItems;
 #endif
@@ -672,6 +678,11 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
         auto& Bag=Gear[Item->Cargo.AmmoFor];
         Bag.Spare+=Count;
         Item->Cargo.Reserve-=Count;
+#if !UE_BUILD_SHIPPING
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightAuditLoot")))
+            UE_LOG(LogTemp,Display,TEXT("Ammo collected %s %d %d %d"),*Item->GetName(),int(Item->Cargo.AmmoFor),
+                   Count,int(Item->Cargo.Reserve));
+#endif
         Notice=FString::Printf(TEXT("+%d %s ammo"),Count,NightRules::Gun(Bag.Type,Bag.Variant).Class);
         if(Item->Cargo.Reserve>0)
         {
@@ -1630,7 +1641,7 @@ void ANightFighter::Tick(float Dt)
         else
         {
             UpdateTrade();
-            FindDuplicates();
+            SweepPickups();
         }
         Pitch=Sight().Pitch;
         if(HealPhase()>=1.f)

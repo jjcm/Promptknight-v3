@@ -101,6 +101,7 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False):
             markers=[a[a.index('Salvage crew'):] for a in raw.splitlines() if 'Salvage crew' in a]
             print(side,*markers,sep='\n')
             assert 'Salvage crew passed '+side in raw and len(markers)>=4
+            assert 'landed gold 7 + separate pile of 19' in raw and '2 drops, 2 pickups, 7/19 legendary' in raw
             assert not any(k in raw for k in ('Fatal error:', 'Ensure condition failed', 'Salvage crew failed','Failed to compile Material'))
             figures=re.findall(r'Night fracture (\w+), (\d+) triangles, (\d+) plates',raw)
             if side=='guest' and visible:

@@ -319,7 +319,7 @@ void ANightPilot::PlayerTick(float Dt)
            (!Spectating.IsValid() || !(Spectating->Alive() || Spectating->Winner)))Watch(1);
         if(Match->Phase==ENightPhase::Results && Position!=1 && !ShowingBurst() && Match->ChampionPawn())
             Spectating=Match->ChampionPawn();
-        if(auto* CameraActor=Viewing())LookAt(CameraActor);
+        if(!SquadResults())if(auto* CameraActor=Viewing())LookAt(CameraActor);
         if(CanTravel())FieldControls(Dt);
     }
     if(GetNetMode()!=NM_Standalone)
@@ -356,6 +356,11 @@ float ANightPilot::Time() const {return GetWorld()?GetWorld()->GetTimeSeconds():
 bool ANightPilot::InBattle() const
 {
     return Screen==ENightScreen::Field || Screen==ENightScreen::Result;
+}
+bool ANightPilot::SquadResults() const
+{
+    return Screen==ENightScreen::Result && !Watching && !ShowingBurst() &&
+           ReportRows.Num()>1 && ReportRows.Num()<=NightRules::PartySize;
 }
 bool ANightPilot::CanTravel() const
 {
@@ -454,7 +459,7 @@ void ANightPilot::UpdateStage(float Dt)
         Stage->Camera->GetCameraComponent()->PostProcessSettings.AutoExposureBias=-.32;
         StageAge=0;
     }
-    bool Hide=InBattle() && State && State->OnIsland();
+    const bool Hide=InBattle() && State && State->OnIsland() && !SquadResults();
     Stage->Show(!Hide);
     if(!Hide)
     {

@@ -301,6 +301,8 @@ target=0.7.9
 .venv/bin/python Server/ops/release_set.py check "$base" "$target"
 ```
 
+When the platforms have different starting versions, pass the same `--base-for` option to **prepare**, **check**, **publish** and **verify**. For example, `release_set.py check 0.8.5 0.8.7 --base-for windows=0.8.6` checks Mac and Linux from 0.8.5, Windows from 0.8.6 and all three targets at 0.8.7. Each step must still match its own live archive, checksum and signed index. An earlier update link stays intact for clients that need two steps.
+
 To prepare a single staged archive early, append `--platform linux`, `--platform windows` or `--platform mac` to **prepare**. Preparation builds and signs the binary patch, verifies the reconstructed files and reads the archive and patch back from private storage. Keep the staged archives and receipts for the launch and rollback tests below. **Check** compares the files with those receipts, verifies the signed steps using the game’s public key and checks the current versions over HTTPS. It needs no signing key.
 
 After testing, run the following command once.

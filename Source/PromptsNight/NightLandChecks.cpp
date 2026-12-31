@@ -1930,7 +1930,7 @@ struct FGait
         Upright=Legs->GetWalkableFloorZ();
         Step=Legs->MaxStepHeight;
         // With the key held for as long as that helps.
-        Hop=Legs->JumpZVelocity*(Runner.JumpMaxHoldTime-.5*Legs->JumpZVelocity/Legs->GetGravityZ());
+        Hop=Legs->GetMaxJumpHeightWithJumpTime();
         Radius=Runner.GetCapsuleComponent()->GetScaledCapsuleRadius();
         Half=Runner.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
         // Seconds in deep water that nobody lives through, not even with full

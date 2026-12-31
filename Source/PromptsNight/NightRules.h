@@ -23,6 +23,7 @@ struct FNightRoundLine
 {
     GENERATED_BODY()
     UPROPERTY() FString Name;
+    UPROPERTY() FString Skin;
     UPROPERTY() int32 Eliminations=0;
     UPROPERTY() int32 Damage=0;
     UPROPERTY() int32 Taken=0;
@@ -32,6 +33,12 @@ struct FNightRoundLine
     UPROPERTY() int32 Revives=0;
     UPROPERTY() int32 Recalls=0;
     UPROPERTY() int32 Chests=0;
+
+    // Resolve ties identically on every machine, even though each client
+    // gets its own line first. Count both on-foot and ambulance rescues.
+    int32 Rescues() const {return Revives+Recalls;}
+    int64 Score() const {return int64(Damage)+100LL*Eliminations+150LL*Rescues();}
+    static int MVP(TConstArrayView<FNightRoundLine> Rows);
 
     void Include(const FNightRoundLine& Row)
     {
@@ -150,6 +157,10 @@ namespace NightRules
     }
     inline bool CanMark(FVector2D Spot){return Spot.SizeSquared()<=FMath::Square(double(ChartLimit));}
     constexpr float CrouchSpeed=134, WalkSpeed=178, AimSpeed=193, RunSpeed=385, SprintSpeed=695;
+    // Speed up the voluntary jump clock without changing tap height (v²/2g).
+    // Hold through the second 30 Hz input sample for consistent ledge clearance.
+    constexpr float JumpTempo=1.20f, JumpLift=502.f*JumpTempo, JumpHold=.067f;
+    constexpr float JumpPull=JumpTempo*JumpTempo;
     // Energy stays a 0..100 percentage in saved moves, remote hints and HUD.
     // Increase the distance of a full tank by half at the same pace and recharge time.
     constexpr float Burn=22.f/1.5f, Rest=1.22f, Restore=22.4f, Rejoin=50.f;

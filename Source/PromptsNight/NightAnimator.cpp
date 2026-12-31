@@ -1275,6 +1275,52 @@ void FNightAnimator::Contacts(const FNightRig& Rig,const FNightDrive& D,float Dt
     }
 }
 
+void FNightAnimator::WrapSleeve(const FNightRig& Rig,FNightFrame& Out,float Release)
+{
+    const auto& A=Arms[1];
+    UnbracedLead=Out.Rotations[A.Clavicle];
+    if(Chest<0 || Rig.Stock.ChestPlanes.IsEmpty())return;
+    // Start at the filmed bend. If the sleeve cuts into this particular
+    // torso, first fold around it, then offer the collar for a long reach.
+    const Point C=Body.P[A.Clavicle],S=Body.P[A.Shoulder];
+    const Point E=Body.P[A.Elbow],W=Body.P[A.Wrist];
+    const Point Origin=Body.P[Chest];
+    const Quat Facing=Body.Q[Chest];
+    const float Gap=Rig.Stock.SleeveGap(Facing.UnrotateVector(E-Origin),Facing.UnrotateVector(W-Origin));
+    const float Link=FMath::Min((S-E).Size(),(W-E).Size());
+    const float Room=FMath::Clamp(.15f*Link,2.4f,5.6f);
+    // The empty hand follows a recorded path on reloads, but its elbow
+    // still needs clearance. The fixed endpoint keeps the magazine seated.
+    const float Wanted=FMath::Clamp((Room-Gap)/FMath::Max(4.f,.30f*Link),0.f,1.f)*(1.f-.13f*Release);
+    // Place() can run several times for floor/face clearances. Only commit
+    // once after the accepted pass, using the same clock as stock relief.
+    const float Follow=FMath::Lerp(SupportArc,Wanted,Weight(MotionStep,29.f));
+    NextSupportArc=First || !HasLead?Wanted:
+        FMath::Clamp(Follow,SupportArc-3.2f*MotionStep,SupportArc+5.25f*MotionStep);
+    if(NextSupportArc<.0001f || Link<1.f)return;
+    const Point Along=Unit(W-S);
+    const Point Pole=Unit(E-S-Along*(Along|(E-S)),-Facing.GetUpVector());
+    const float Extension=(W-S).Size()/((S-E).Size()+(W-E).Size());
+    const float Advance=NextSupportArc*(.248f+.121f*Ease(.78f,.96f,Extension));
+    const Quat Roll=Quat::FindBetweenNormals(Unit(S-C),Unit(W-C));
+    const Quat Swing=NightMotion::Turn(Quat::Identity,Roll,FMath::Min(.65f,Advance/FMath::Max(.001f,Roll.GetAngle())));
+    const Point Shoulder=C+Swing.RotateVector(S-C);
+    const Point Axis=Unit(W-Shoulder);
+    const Point Guide=Facing.RotateVector(Point(1.f,-.68f,0));
+    const Point Bend=Unit(Pole-Axis*(Axis|Pole),Pole);
+    const float Side=(Bend^Guide)|Axis;
+    const float TurnOut=FMath::Atan2(FMath::Min(0.f,Side),FMath::Max(.20f,Bend|Guide));
+    const Point Feed=Quat(Axis,FMath::Max(TurnOut,-1.06f)*NextSupportArc).RotateVector(Bend);
+    // The new position must preserve both bone lengths with exactly the
+    // original wrist. Keep the filmed solution if the interval collapses.
+    const float Span=(W-Shoulder).Size();
+    const float Upper=Length(Rig,A.Elbow),Lower=Length(Rig,A.Wrist);
+    if(Span<FMath::Abs(Upper-Lower)+.04f || Span>Upper+Lower-.03f)return;
+    Body.PointJoint(Rig,A.Clavicle,Swing*Body.Q[A.Clavicle],Out);
+    Body.Child(Rig,A.Shoulder,Out);
+    Body.TwoBones(Rig,A.Shoulder,A.Elbow,A.Wrist,W,Feed,Out);
+}
+
 void FNightAnimator::Hands(const FNightRig& Rig,FNightFrame& Out,Quat Look,float Release,int Gun)
 {
     if(!Arms[0].IsBound || !Arms[1].IsBound)return;
@@ -1603,9 +1649,37 @@ void FNightAnimator::Hands(const FNightRig& Rig,FNightFrame& Out,Quat Look,float
             if(Gun==3 && Arms[0].WideCuff)Open+=.31f*Release;
             Pole-=Out.PropRotation.GetRightVector()*(Open*Broad*Pole.Size());
         }
+        if(K && Exchanging && Release>.24f && Radius[K]>1.f && Chest>=0 && !Rig.Stock.ChestPlanes.IsEmpty())
+        {
+            // At the middle of a swap the hand has left both receivers.
+            // A socket pitched down and to the right can now lie behind
+            // the belly. Carry the free wrist around the front instead,
+            // rejoining the filmed path before the new grip closes.
+            const Point Pivot=Body.P[Chest];
+            const Quat Facing=Body.Q[Chest];
+            const Point Joint=Facing.UnrotateVector(Body.P[A.Shoulder]-Pivot);
+            const Point Wrist=Facing.UnrotateVector(Out.Prop+Offset[K]-Pivot);
+            const float RadiusCm=Radius[K];
+            const float Front=Rig.Stock.ChestPlanes[0].W+.16f*RadiusCm;
+            // If the arm already passes under the waist, preserve its low arc.
+            const float Above=Rig.Stock.ChestPlanes.Last().W+FMath::Lerp(Joint.Z,Wrist.Z,.34f);
+            const float Share=Ease(.24f,.85f,Release)*Ease(.23f*RadiusCm,.47f*RadiusCm,Above);
+            const float Want=Front-Wrist.X;
+            const float Margin=.16f*RadiusCm;
+            const float Lift=Want>=Margin?Want:
+                FMath::Square(FMath::Max(Want+Margin,0.f))/(4.f*Margin);
+            Point Pass=Wrist;
+            Pass.X+=Lift;
+            Pass.Y-=FMath::Min(.59f*Lift,FMath::Max(Wrist.Y-.28f*Joint.Y,0.f));
+            Pass=Joint+(Pass-Joint).GetClampedToMaxSize(.975f*RadiusCm);
+            const Point MoveAway=Facing.RotateVector(Pass-Wrist)*Share;
+            Offset[K]+=MoveAway;
+            Goal[K]+=MoveAway;
+        }
         Body.PointJoint(Rig,A.Shoulder,Look*Hold.Q[A.Shoulder],Out);
         Body.PointJoint(Rig,A.Elbow,Look*Hold.Q[A.Elbow],Out);
         Body.TwoBones(Rig,A.Shoulder,A.Elbow,A.Wrist,Out.Prop+Offset[K],Pole,Out);
+        if(K==1)WrapSleeve(Rig,Out,Release);
         Body.PointJoint(Rig,A.Wrist,Hand[K],Out);
         Body.PointJoint(Rig,A.Palm,A.Calibrated[Gun]?(K?Flex.Inverse()*Hand[K]:Hand[K]):Look*Hold.Q[A.Palm],Out);
         // When a long gun yields to the pistol, let the right arm
@@ -2134,6 +2208,7 @@ void FNightAnimator::UpperBody(const FNightRig& Rig,const FNightDrive& D,FNightF
     {
         FollowRelease=Release;
         RecoveryTime=0;
+        Exchanging=D.Swap>=0.f;
         FollowingReload=(ReloadPhase>=0.f && D.Swap<0.f) || TracedSwap;
         ReloadShift=MagazinePath;
         if(Recall && (ReloadPhase<=0.f || ReloadPhase>=1.f))ReloadPhase=-1.f;
@@ -2383,7 +2458,7 @@ void FNightAnimator::UpperBody(const FNightRig& Rig,const FNightDrive& D,FNightF
         return Measure();
     };
     NextEaseArm=FVector4f(0,0,0,0);
-    PadRequest=PadTravel=OnRail=NextPad=NextAngle=NextRoom=0;
+    PadRequest=PadTravel=OnRail=NextPad=NextAngle=NextRoom=NextSupportArc=0;
     // During a deep crouch the boot can sit halfway up a very short
     // torso. Give the low-ready position an uphill arc as the wrists
     // pass over the toes. The ordinary floor clearance follows below.
@@ -2459,6 +2534,7 @@ void FNightAnimator::UpperBody(const FNightRig& Rig,const FNightDrive& D,FNightF
     CuffAngle=NextAngle;
     EaseArm=NextEaseArm;
     LegRoom=NextRoom;
+    SupportArc=NextSupportArc;
     if((Dog || Rig.SideMount() || Rig.Harness.Paired()) && Gap<Margin)
     {
         // A steep uphill sight can bring the stock close to the head again.
@@ -5698,9 +5774,11 @@ int FNightAnimator::Advance(const FNightRig& Rig,const FNightDrive& D,float Dt,F
         FNightDrive Gear=D;
         Gear.Gun=Shown;
         UpperBody(Rig,Gear,Out);
-        if(Rig.IsHuman() && Arms[1].IsBound)
+        if(Rig.IsHuman() && Arms[0].IsBound && Arms[1].IsBound)
         {
-            LeadShoulder=Out.Rotations[Arms[1].Clavicle];
+            // The recorded shoulder limiter must not feed back the posture
+            // correction into the next frame's reach and move the weapon.
+            LeadShoulder=UnbracedLead;
             HasLead=true;
         }
     }
@@ -5709,7 +5787,8 @@ int FNightAnimator::Advance(const FNightRig& Rig,const FNightDrive& D,float Dt,F
         HasLead=false;
         Shown=-1;
         FollowRelease=FreeHand=0;
-        ShoulderPad=CuffAngle=LegRoom=0;
+        Exchanging=false;
+        ShoulderPad=CuffAngle=LegRoom=SupportArc=0;
         EaseArm=FVector4f(0,0,0,0);
         FollowingReload=false;
         ReloadPhase=-1.f;

@@ -78,6 +78,56 @@ class DesktopRelease(unittest.TestCase):
     def publish(self):
         release_set.main("publish", "0.7.8", "0.7.9")
 
+    def test_per_platform_bases_use_their_own_delta_and_one_target(self):
+        # Our test set has one platform behind the others.
+        platform = "linux"
+        old, new, index = self.packet[platform]
+        old["version"] = "0.7.7"
+        old_file = self.root / ("PromptKnight-0.7.7-" + publish.SUFFIX[platform])
+        old_file.write_bytes(b"old-linux" * 20)
+        old.update(sha256=publish.digest(old_file), bytes=old_file.stat().st_size)
+        old_file.with_suffix(".json").write_text(json.dumps(old))
+        self.pointer(platform).write_text(json.dumps(old))
+        step = index["release"]
+        step["from"] = "0.7.7"
+        file = self.root / "PromptKnight-linux-0.7.7-to-0.7.9.pkd"
+        file.write_bytes(platform.encode())
+        file.with_suffix(".pkd.json").write_text(json.dumps(index))
+        (self.root / "verified-0.7.9-linux.json").write_text(json.dumps([new, step]))
+        args = dict(base_for=["linux=0.7.7"])
+        release_set.main("check", "0.7.8", "0.7.9", **args)
+        self.apply.assert_not_called()
+        self.upload.assert_not_called()
+        release_set.main("publish", "0.7.8", "0.7.9", **args)
+        self.apply.assert_called_once()
+        self.assertEqual(self.state(), {k: v[1] for k, v in self.packet.items()})
+        for name, (previous, _, idx) in self.packet.items():
+            path = self.live / f"delta-{name}-{previous['version']}.json"
+            self.assertEqual(json.loads(path.read_bytes()), idx)
+        self.assertFalse((self.live / "delta-linux-0.7.8.json").exists())
+        release_set.main("publish", "0.7.8", "0.7.9", **args)
+        self.assertEqual(self.apply.call_count, 1)
+
+    def test_platform_base_validation_precedes_preparation(self):
+        self.assertEqual(release_set.platform_bases("0.8.5", "0.8.7", ["windows=0.8.6"]),
+                         dict(windows="0.8.6", linux="0.8.5", mac="0.8.5"))
+        with patch.object(release_set, "prepare") as prepare:
+            for overrides in [["windows=0.8.7"], ["linux=0.8.9"], ["unknown=0.8.6"],
+                              ["windows=0.8.6", "windows=0.8.4"], ["mac="], ["mac"]]:
+                with self.subTest(overrides=overrides), self.assertRaises(RuntimeError):
+                    release_set.main("prepare", "0.8.5", "0.8.7", base_for=overrides)
+            prepare.assert_not_called()
+            release_set.main("prepare", "0.8.5", "0.8.7", "windows", ["windows=0.8.6"])
+            prepare.assert_called_once_with("windows", "0.8.6", "0.8.7")
+
+    def test_no_substituted_platform_base(self):
+        invalid = copy.deepcopy(self.packet)
+        invalid["windows"][2]["release"]["from"] = "0.7.6"
+        with self.assertRaisesRegex(ValueError, "Invalid windows update"):
+            activate_set.activate(self.live, invalid)
+        self.assertEqual(self.state(), {k: v[0] for k, v in self.packet.items()})
+        self.assertFalse(list(self.live.glob("delta-*")))
+
     def test_one_platform_can_prepare_but_never_switch(self):
         old = self.state()
         target = self.root / "verified-0.7.9-windows.json"

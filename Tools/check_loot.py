@@ -26,36 +26,53 @@ def inspect(source):
     assert (wins,pool)==(('1','0') if place=='1' else ('0','1'))
     assert f'Trial settled {skin} rank {place} score {tags} saved {wins} blended {pool} in progress 0' in log
     drops,claims,checked={},set(),{}
+    piles={}
+    took=collections.Counter()
     recovered=collections.Counter()
     tiers=collections.Counter()
     counts=collections.defaultdict(collections.Counter)
     for row in log.splitlines():
         if 'Drop payload ' in row:
             rank,token,*cargo=row.split('Drop payload ',1)[1].split()
-            k,grade,mag,spare=map(int,cargo)
+            k,grade,mag,spare,family=map(int,cargo)
             assert token not in drops and token not in claims,(token,row)
-            drops[token]=cargo
+            drops[token]=cargo[:4]
             target=counts[int(rank)]
-            if k==6:
-                assert (grade,mag,spare)==(0,-1,0)
+            if k==5:
+                assert (grade,mag)==(0,-1) and spare>0 and 0<=family<=4
+                assert (rank,family) not in piles.values()
+                piles[token]=(rank,family)
+                target['piles']+=1
+                target['rounds']+=spare
+            elif k==6:
+                assert (grade,mag,spare,family)==(0,-1,0,-1)
                 target['nectar']+=1
             else:
-                assert 0<=k<=4 and 0<=grade<=4 and mag>=0 and spare>=0
+                assert 0<=k<=4 and 0<=grade<=4 and mag>=0 and spare==0 and family==-1
                 tiers[grade]+=1
                 target['guns']+=1
                 target['rounds']+=mag+spare
+        elif 'Ammo collected ' in row:
+            token,kind,n,left=row.split('Ammo collected ',1)[1].split()
+            assert token not in claims and int(n)>0 and int(left)>=0
+            if token in drops:
+                assert token in piles and int(kind)==piles[token][1]
+                assert int(drops[token][3])==int(n)+int(left)
+                drops[token][3]=left
+                took[int(kind)]+=int(n)
         elif 'Loot collected ' in row:
             token,*cargo,flying=row.split('Loot collected ',1)[1].split()
             assert token not in claims and flying=='0',(token,row)
             if token in drops:
                 assert cargo==drops[token],(token,cargo,drops[token])
-                recovered['nectar' if cargo[0]=='6' else 'guns']+=1
+                if token in piles:assert cargo[3]=='0'
+                recovered[{'6':'nectar','5':'piles'}.get(cargo[0],'guns')]+=1
             claims.add(token)
         elif 'Drop checked ' in row:
-            rank,guns,tonics,rounds=map(int,row.split('Drop checked ',1)[1].split())
+            rank,guns,tonics,rounds,stacks=map(int,row.split('Drop checked ',1)[1].split())
             assert rank not in checked
-            assert (guns,tonics,rounds)==tuple(counts[rank][key] for key in ('guns','nectar','rounds'))
-            checked[rank]=guns+tonics
+            assert (guns,tonics,rounds,stacks)==tuple(counts[rank][key] for key in ('guns','nectar','rounds','piles'))
+            checked[rank]=guns+tonics+stacks
     assert list(checked)==list(range(100,1,-1))
     assert sum(checked.values())==len(drops)>0
     return dict(seed=int(re.search(r'Night launch 1 humans on seed (\d+)',log)[1]),
@@ -63,10 +80,11 @@ def inspect(source):
         rendered='-nullrhi' not in log,mode='Solo, automated player and 99 bots',skin=skin,place=int(place),
         eliminations=int(tags),destination='Locker' if wins=='1' else 'Blender',
         eliminations_checked=len(checked),players_carrying_loot=sum(bool(x) for x in checked.values()),
-        dropped_items=len(drops),dropped_guns=sum(tiers.values()),dropped_nectar=len(drops)-sum(tiers.values()),
+        dropped_items=len(drops),dropped_guns=sum(tiers.values()),dropped_nectar=len(drops)-sum(tiers.values())-len(piles),
+        ammo_piles=len(piles),reserve_rounds_collected=sum(took.values()),
         dropped_rounds=sum(x['rounds'] for x in counts.values()),drops_by_gun_rarity={
             name:tiers[i] for i,name in enumerate(('common','uncommon','rare','epic','legendary'))},
-        collected_from_players=dict(guns=recovered['guns'],nectar=recovered['nectar']),
+        collected_from_players=dict(guns=recovered['guns'],nectar=recovered['nectar'],ammo_piles=recovered['piles']),
         total_pickups=len(claims),inventory_mismatches=0,duplicate_pickups=0,in_flight_pickups=0)
 
 if __name__=='__main__':

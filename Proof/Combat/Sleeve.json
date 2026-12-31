@@ -1,0 +1,38 @@
+{
+  "cast": 15,
+  "weapons": 5,
+  "hz": 30,
+  "profile": 0,
+  "frames": 27000,
+  "unchanged_weapon_pose": true,
+  "max_held_wrist_delta_cm": 8.3e-05,
+  "max_grip_error_cm": 4.11e-05,
+  "held": {
+    "before": {
+      "frames": 22950,
+      "below_minus_1cm": 83,
+      "below_minus_3cm": 43,
+      "minimum_cm": -5.704
+    },
+    "after": {
+      "frames": 22950,
+      "below_minus_1cm": 4,
+      "below_minus_3cm": 0,
+      "minimum_cm": -1.37
+    }
+  },
+  "released": {
+    "before": {
+      "frames": 4050,
+      "below_minus_1cm": 448,
+      "below_minus_3cm": 373,
+      "minimum_cm": -16.939
+    },
+    "after": {
+      "frames": 4050,
+      "below_minus_1cm": 0,
+      "below_minus_3cm": 0,
+      "minimum_cm": -0.967
+    }
+  }
+}

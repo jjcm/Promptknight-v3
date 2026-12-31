@@ -47,6 +47,22 @@ void FNightGunfire::Hear(FVector Offset,float Time)
     Bursts.Add(FNightBearing{Angle,Time,Strength});
 }
 
+int FNightRoundLine::MVP(TConstArrayView<FNightRoundLine> Rows)
+{
+    if(Rows.Num()<2)return INDEX_NONE;
+    int Pick=0;
+    for(int I=1;I<Rows.Num();++I)
+    {
+        const auto& A=Rows[I];
+        const auto& B=Rows[Pick];
+        if(A.Score()!=B.Score()){if(A.Score()>B.Score())Pick=I;continue;}
+        if(A.Rescues()!=B.Rescues()){if(A.Rescues()>B.Rescues())Pick=I;continue;}
+        if(A.Damage!=B.Damage){if(A.Damage>B.Damage)Pick=I;continue;}
+        if(A.Name.Compare(B.Name,ESearchCase::CaseSensitive)<0)Pick=I;
+    }
+    return Pick;
+}
+
 namespace NightRules
 {
 FBallistics Flight(int Gun,int Model)
@@ -54,8 +70,8 @@ FBallistics Flight(int Gun,int Model)
     // Rows match the five weapon families below. Each variant keeps its
     // trajectory through rarity upgrades so the player can learn its lead.
     static constexpr double Speeds[Ammo][Variants]={
-        {285.,360.,255.},{365.,320.,420.},{650.,760.,585.},
-        {325.,375.,300.},{820.,925.,775.}
+        {342.,432.,306.},{438.,384.,504.},{780.,912.,702.},
+        {390.,450.,360.},{984.,1110.,930.}
     };
     static constexpr double Limits[Ammo]={250.,225.,420.,115.,560.};
     const int Index=FMath::Clamp(Gun,0,Ammo-1);

@@ -159,7 +159,12 @@ void ANightMode::Logout(AController* Exiting)
     {
         if(Match && Match->OnIsland() && P->ActiveRound)Leave(P);
         for(ANightFighter* F:Fighters)
-            if(IsValid(F) && F->Pilot==P)F->Pilot=nullptr;
+            if(IsValid(F) && F->Pilot==P)
+            {
+                if(Match && Match->OnIsland() && P->SquadId && !F->Bot)
+                    DepartedRows.Add(P->SquadId,ResultLine(*F));
+                F->Pilot=nullptr;
+            }
         NightDiagnostics::Event("pilot logout",Pilots.Num(),Match?Match->Alive:0);
         Pilots.Remove(P);
         if(Match && Match->Phase==ENightPhase::Countdown)
@@ -386,7 +391,12 @@ ANightSupply* ANightMode::Supply(FVector At,int Index,const FNightSlot* Recovere
         Loot->Kind=Index;
         Loot->Cargo.Tier=Index<NightRules::Ammo?FMath::Clamp(Tier,0,NightRules::MaxTier):0;
         Loot->Cargo.Variant=Index<NightRules::Ammo?FMath::Clamp(Variant,0,NightRules::Variants-1):0;
-        if(Recovered)
+        if(Recovered && Index==NightRules::Ammo)
+        {
+            Loot->Cargo.AmmoFor=Recovered->Type;
+            Loot->Cargo.Reserve=Recovered->Spare;
+        }
+        else if(Recovered)
         {
             Loot->Cargo.Loaded=Recovered->Loaded;
             Loot->Cargo.Reserve=Recovered->Spare;
@@ -828,6 +838,14 @@ void ANightMode::Eliminate(ANightFighter* V,ANightFighter* Killer,int Cause,int 
                 Settle(Member,V->Place,Member->DefeatedBy);
     }
 }
+FNightRoundLine ANightMode::ResultLine(const ANightFighter& Member)
+{
+    FNightRoundLine Row=Member.Performance;
+    Row.Name=Member.Alias;
+    Row.Skin=Member.Skin;
+    Row.Eliminations=Member.Takedowns;
+    return Row;
+}
 void ANightMode::Settle(ANightFighter* V,int Place,const FString& By)
 {
     if(!V || V->ScoreIssued || !V->Pilot || Match->Practice)return;
@@ -837,15 +855,14 @@ void ANightMode::Settle(ANightFighter* V,int Place,const FString& By)
     ANightPilot* P=V->Pilot;
     P->ActiveRound=false;
     TArray<FNightRoundLine> Rows;
-    auto AddRow=[&](const ANightFighter& Member)
+    Rows.Add(ResultLine(*V));
+    if(P->SquadId)
     {
-        FNightRoundLine& Row=Rows.Add_GetRef(Member.Performance);
-        Row.Name=Member.Alias;
-        Row.Eliminations=Member.Takedowns;
-    };
-    AddRow(*V);
-    for(const ANightFighter* Mate:Fighters)
-        if(Mate!=V && IsValid(Mate) && !Mate->Bot && Match->Squad(V->User,Mate->User))AddRow(*Mate);
+        for(const ANightFighter* Mate:Fighters)
+            if(Mate!=V && IsValid(Mate) && Mate->Pilot && !Mate->Bot && Match->Squad(V->User,Mate->User))
+                Rows.Add(ResultLine(*Mate));
+        for(auto It=DepartedRows.CreateConstKeyIterator(P->SquadId);It;++It)Rows.Add(It.Value());
+    }
     const int Seconds=FMath::Max(0,FMath::FloorToInt(NightRules::Now(GetWorld())-Match->BattleStart));
     P->ClientResult(Match->Match,Place,Match->Field,V->Takedowns,By,Rows,Seconds,P->RecoveredSkin);
     if(auto* Net=GetGameInstance()->GetSubsystem<UNightOnline>();Net && (!Online || Net->Matched()))
@@ -942,6 +959,7 @@ void ANightMode::Leave(ANightPilot* P)
 }
 void ANightMode::ClearIsland()
 {
+    DepartedRows.Reset();
     Formation.Reset();
     Match->EventSurfaces.Reset();
     NightEvents::Clear(GetWorld());

@@ -251,12 +251,14 @@ private:
     float FreeHand=0,HealMix=0,HealCursor=0;
     float FollowRelease=0,RecoveryTime=1.f;
     Point ReloadShift=Point::ZeroVector;
-    bool FollowingReload=false;
+    bool FollowingReload=false,Exchanging=false;
     int ReloadGun=-1;
     float ReloadPhase=-1.f;
     FVector4f EaseArm=FVector4f(0,0,0,0),NextEaseArm=FVector4f(0,0,0,0);
     float ShoulderPad=0,NextPad=0,CuffAngle=0,NextAngle=0;
     float LegRoom=0,NextRoom=0;
+    float SupportArc=0,NextSupportArc=0;
+    Quat UnbracedLead=Quat::Identity;
     float CarryRail=0;
     float PadRequest=0,PadTravel=0,OnRail=0;
     FVector2f OutgoingParts=FVector2f::ZeroVector;
@@ -277,6 +279,7 @@ private:
     void UpperBody(const FNightRig& Rig,const FNightDrive& D,FNightFrame& Out);
     float HeadGap(const FNightRig& Rig,const FNightFrame& Out,int Gun) const;
     Point ClearFace(const FNightRig& Rig,const FNightFrame& Out,int Gun,float Margin,float Softness=1.f) const;
+    void WrapSleeve(const FNightRig& Rig,FNightFrame& Out,float Release);
     void Hands(const FNightRig& Rig,FNightFrame& Out,Quat AimRotation,float Release,int Gun);
     void Coils(const FNightRig& Rig,FNightFrame& Out,Quat AimRotation,float Release,int Gun,float SkidPhase);
 };

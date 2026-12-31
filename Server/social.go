@@ -200,7 +200,7 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 	// A user can still manage a party or leave a lobby on an older build.
 	joining := q.Action == "queue" || (q.Action == "ready" && q.Ready)
 	wire := r.URL.Query().Get("wire")
-	if joining && wire != "2" && wire != "3" && wire != "4" && wire != "5" && wire != "6" && wire != previousFullWire && wire != fullWire {
+	if joining && wire != "2" && wire != "3" && wire != "4" && wire != "5" && wire != "6" && !fullRoster(wire) {
 		problem(w, http.StatusConflict, "Update PromptKnight at promptknight.fun before joining a match.")
 		return
 	}

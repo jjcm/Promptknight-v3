@@ -10,19 +10,21 @@ import (
 	"sync"
 )
 
-// Wires 7 and 8 support a full 100-human manifest. Harvests first replicate
-// on wire 8. Keep the two versions in separate pools. The field size is
-// fixed at reservation time so older binaries can still finish their rounds.
+// Wires 7+ reserve whole parties in separate 100-seat fields. Wire 8 adds
+// harvests. Wire 9 changes jump corrections and the squad result payload.
 const (
-	fullWire         = "8"
-	previousFullWire = "7"
-	fullField        = 100
-	legacyField      = 32
-	maxParty         = 4
+	fullWire    = "9"
+	fullField   = 100
+	legacyField = 32
+	maxParty    = 4
 )
 
+func fullRoster(wire string) bool {
+	return wire == "7" || wire == "8" || wire == fullWire
+}
+
 func capacity(pool string) (humans, field int) {
-	if strings.HasPrefix(pool, fullWire+"/") || strings.HasPrefix(pool, previousFullWire+"/") {
+	if wire, _, ok := strings.Cut(pool, "/"); ok && fullRoster(wire) {
 		return fullField, fullField
 	}
 	return 8, legacyField

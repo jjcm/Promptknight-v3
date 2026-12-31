@@ -62,10 +62,13 @@ bool ANightStage::LineUp(ANightPilot* Pilot)
         const double Span=Group.Width()*(I?.872:.978);
         Pad->SetRelativeLocationAndRotation(Pos,FQuat::Identity);
         Pad->SetRelativeScale3D(FVector(Span*Unit/312.,Span*Unit/312.,.48));
-        const FString Skin=I?Group.Members[I]->Skin:Pilot->ActiveSkin();
-        const auto* Local=!I && Pilot->Book?Pilot->Book->Find(Skin):nullptr;
-        FinishDisc(I,I?FNightLegacy::Trim(Group.Members[I]->Crowns):Local?Local->Trim():0,Pilot->Decor);
-        const bool Ready=!Skin.IsEmpty() && Closet->Loaded(Skin) && (!I || Pilot->Service->HasSyncedSkin(Skin)) && Actor->Dress(Skin);
+        const bool Result=Group.Finished();
+        const FString Skin=Result?Group.Results[I]->Skin:I?Group.Members[I]->Skin:Pilot->ActiveSkin();
+        const auto* Local=!Result && !I && Pilot->Book?Pilot->Book->Find(Skin):nullptr;
+        const int Grade=Result?(I?1:3):I?FNightLegacy::Trim(Group.Members[I]->Crowns):Local?Local->Trim():0;
+        FinishDisc(I,Grade,Pilot->Decor);
+        const bool Ready=!Skin.IsEmpty() && Closet->Loaded(Skin) &&
+                         (Result || !I || Pilot->Service->HasSyncedSkin(Skin)) && Actor->Dress(Skin);
         if(Actor->bHiddenInGame==Ready)Actor->SetHiddenInGame(!Ready,true);
         if(!Ready)continue;
         Actor->ShowZones(false);
@@ -74,7 +77,7 @@ bool ANightStage::LineUp(ANightPilot* Pilot)
             Rig.IsOctopus()?278.:Rig.IsHound()?144.:Rig.IsRay()?246.:FMath::Max(108.,double(Rig.Dimensions.Y)*.83);
         const double Height=Rig.Dimensions.Z+Rig.NaturalLift();
         const double Fit=Unit*FMath::Min((I?354.:422.)/FMath::Max(1.,Height),Span/Width);
-        const double Turn=I?(Group.X(I)>1094.?17.:-17.):Pilot->Orbit;
+        const double Turn=I?(Group.X(I)>1094.?17.:-17.):Result?0.:Pilot->Orbit;
         const double Facing=(Eye-Pos).Rotation().Yaw-Turn-2.8*FMath::Sin(Pilot->Decor*.64+I*2.4);
         Actor->SetRelativeScale3D(FVector(Fit));
         Actor->SetRelativeLocationAndRotation(Pos,FRotator(0,Facing,0));
@@ -88,6 +91,7 @@ bool ANightStage::LineUp(ANightPilot* Pilot)
 void Ink::FUI::PartyNames()
 {
     const FNightLineup Group(P);
+    if(Group.Finished())return;
     for(int I=0;I<Group.Count;++I)
     {
         const auto& Member=*Group.Members[I];

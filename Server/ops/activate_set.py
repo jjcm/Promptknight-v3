@@ -37,7 +37,8 @@ def validate(root, plan):
                 "Invalid target signing status")
         base, goal = old["version"], new["version"]
         require(tuple(map(int, base.split("."))) < tuple(map(int, goal.split("."))), "Release must advance")
-        versions.add((base, goal))
+        # Each base must match its live pointer and signed step. Targets must agree.
+        versions.add(goal)
         step = index["release"]
         require(set(index) == {"signature", "release"} and re.fullmatch("[A-Za-z0-9+/]{86}==", index["signature"])
                 and step["format"] == "PromptKnight/delta-1" and step["platform"] == platform
@@ -53,7 +54,7 @@ def validate(root, plan):
             patches.append((patch, index))
         if current != new:
             changes.append((target, new))
-    require(len(versions) == 1, "Different versions across platforms")
+    require(len(versions) == 1, "Different target versions across platforms")
     return patches, changes
 
 

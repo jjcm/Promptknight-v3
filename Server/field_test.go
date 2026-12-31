@@ -30,7 +30,7 @@ func TestHundredHumanSeats(t *testing.T) {
 	}
 	action := func(expect, i int, op string, j int) {
 		t.Helper()
-		a.call(expect, tokens[i], "party?game=1&wire=8", obj{"action": op, "username": players[j].Name, "ready": true, "skin": skins[i]})
+		a.call(expect, tokens[i], "party?game=1&wire=9", obj{"action": op, "username": players[j].Name, "ready": true, "skin": skins[i]})
 	}
 	add := func(i, j int) {
 		a.call(200, tokens[i], "friends", obj{"action": "add", "username": players[j].Name})
@@ -66,7 +66,7 @@ func TestHundredHumanSeats(t *testing.T) {
 	m := match(0)
 	matchID := m["id"].(string)
 	host := people[m["seats"].([]any)[0].(obj)["id"].(string)]
-	a.call(200, tokens[host], "party?game=1&wire=8", obj{"action": "hosting", "match": matchID})
+	a.call(200, tokens[host], "party?game=1&wire=9", obj{"action": "hosting", "match": matchID})
 	tickets := make([]string, size)
 	for i := range players {
 		r := match(i)
@@ -254,7 +254,7 @@ func TestKnownMatchHeartbeat(t *testing.T) {
 		return m
 	}
 	last := ""
-	for _, wire := range []string{"8", "8", "7", "7", "2", "3", "4", "5", "6"} {
+	for _, wire := range []string{"9", "9", "8", "8", "7", "7", "2", "3", "4", "5", "6"} {
 		a.call(200, token, "party?game=1&wire="+wire, obj{"action": "queue", "skin": key})
 		a.step.Add(13)
 		a.lobby.tick()
@@ -264,7 +264,7 @@ func TestKnownMatchHeartbeat(t *testing.T) {
 		}
 		last = match["id"].(string)
 		known := poll(path, last)
-		if wire == "7" || wire == "8" {
+		if wire == "7" || wire == "8" || wire == "9" {
 			if !reflect.DeepEqual(known, obj{"id": last, "hosting": false}) {
 				t.Fatal("missing host wait state")
 			}
@@ -277,6 +277,19 @@ func TestKnownMatchHeartbeat(t *testing.T) {
 		a.call(200, token, "party?game=1", obj{"action": "finish", "match": last})
 		if poll(path, last) != nil {
 			t.Fatal("closed match still visible")
+		}
+	}
+}
+
+func TestProtocolCapacity(t *testing.T) {
+	for _, pool := range []string{"7/", "8/party", "9/", "9/group"} {
+		if seats, field := capacity(pool); seats != 100 || field != 100 {
+			t.Fatalf("wrong capacity for %q: %d / %d", pool, seats, field)
+		}
+	}
+	for _, pool := range []string{"6/", "9", "90/unrecognized", "97/"} {
+		if seats, field := capacity(pool); seats != 8 || field != 32 {
+			t.Fatalf("unexpected full field for %q", pool)
 		}
 	}
 }

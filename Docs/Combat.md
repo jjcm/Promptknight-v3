@@ -100,7 +100,9 @@ In a squad, the first lethal hit can [down a player](Play.md#rescue-and-results)
 
 [Browse all 39 models](../Proof/Combat.html#lab/sumi) at half speed. **Loop skin** keeps the same character on screen. Choose **Intact**, **Cracks**, **Split** or **Scatter** to pause at that point. For Sol, Sumi, Dash, Kite and Kiko, **See Meshy** and **See TRELLIS.2** switch models at the same frame. The lab recording is silent. The duel and field shots include sound.
 
-Weapons, their remaining ammunition and unused Nectar land nearby. A player can collect each item once with **E** after it lands. Empty guns stay empty. A duplicate empty gun can still give a rarity upgrade. Spent armor and the permanent Tidebreaker tool stay out of the loot pool. Losing a match still sends a one-match trial skin to the Blender.
+Each gun keeps its loaded magazine. Spare rounds land beside it in a separate pile with a distinct model for pistol, SMG, rifle, shotgun or sniper ammunition. Press **E** on the pile to take compatible rounds without swapping your gun. If the server cannot place a pile, the reserve stays with that gun. A duplicate empty gun can still give a rarity upgrade.
+
+Walk over landed Nectar to pick it up while you have room for more. The server checks reach, line of sight and the three-bottle limit. Spent armour and Tidebreaker stay out of the loot pool.
 
 [Compare Sunstreak finishes](../Proof/Combat/Sunstreak.png) · [Watch all five weapons](../Proof/Combat/Armory.mp4) · [View the in-game footage](../Proof/Combat/Finishes.mp4) · [Watch the duel and pickup](../Proof/Combat/Duel.mp4)
 
@@ -114,13 +116,13 @@ A shot starts at the muzzle. The server advances its path in steps of at most 1/
 
 | Class | First model | Second model | Third model | Range limit |
 | --- | --- | --- | --- | ---: |
-| Pistol | Saltpop · 285 m/s | Gavel · 360 m/s | Kestrel · 255 m/s | 250 m |
-| SMG | Mako · 365 m/s | Needle · 320 m/s | Reefcat · 420 m/s | 225 m |
-| Rifle | Sunstreak · 650 m/s | Horizon · 760 m/s | Tempest · 585 m/s | 420 m |
-| Shotgun | Conch · 325 m/s | Breaker · 375 m/s | Riptide · 300 m/s | 115 m |
-| Sniper | Nightglass · 820 m/s | Monolith · 925 m/s | Stargazer · 775 m/s | 560 m |
+| Pistol | Saltpop · 342 m/s | Gavel · 432 m/s | Kestrel · 306 m/s | 250 m |
+| SMG | Mako · 438 m/s | Needle · 384 m/s | Reefcat · 504 m/s | 225 m |
+| Rifle | Sunstreak · 780 m/s | Horizon · 912 m/s | Tempest · 702 m/s | 420 m |
+| Shotgun | Conch · 390 m/s | Breaker · 450 m/s | Riptide · 360 m/s | 115 m |
+| Sniper | Nightglass · 984 m/s | Monolith · 1110 m/s | Stargazer · 930 m/s | 560 m |
 
-A Sunstreak round travelling 130 m takes 0.20 seconds and falls about 20 cm relative to the muzzle direction. Lead a sprinting player moving directly across your view by about 1.4 m. Rarity upgrades preserve the trajectory.
+A Sunstreak round travelling 130 m takes about 0.167 seconds and falls about 14 cm relative to the muzzle direction. Lead a sprinting player moving directly across your view by about 1.16 m. Rarity upgrades preserve the trajectory.
 
 Passengers can use their guns while moving or parked. Shots clear the firing vehicle and fellow riders. The driver controls the vehicle and boost. If the driver leaves, the passenger seats stay occupied until each rider chooses to exit or the car is destroyed.
 
@@ -167,7 +169,7 @@ grep -E 'Handling duel passed|Scope input passed' "Saved/$tag.log"
 
 With `-NightScopeInput`, the test continues through two Nightglass shots. It compares projected mouse movement at Epic and Legendary at sensitivities 0.15, 1 and 4, reverses the pitch with inverted input and checks the sightline with camera kick on and off. Use `-NightHz=30` to repeat the same sequence at 30 Hz.
 
-The [solo audit](../Proof/Combat/Solo.json) compares equipped guns, rarity, loaded rounds, reserves and unused Nectar to the actors spawned by every elimination. It checks all 99 placements and detects double collection or an item taken in flight. This test accelerates the storm. The [multiplayer check](../Proof/Combat/Network.json) uses two local Unreal processes, a rendered guest, 55 ms of added lag per direction, 15 ms variation and 2% packet loss. It includes two damage events in the same replication frame. See the guest's [shield hit](../Proof/Combat/GuestShield.png), [elimination](../Proof/Combat/GuestBurst.png) and [pickup](../Proof/Combat/Recovered.png).
+The [solo audit](../Proof/Combat/Solo.json) compares equipped guns, rarity, loaded rounds, reserves and unused Nectar to the actors spawned by every elimination. Two accelerated matches checked 198 eliminations, 322 guns, 275 loose ammunition piles and 105 bottles of Nectar. The audit accounted for 19,295 rounds and found no duplicate or midair pickups. The [multiplayer check](../Proof/Combat/Network.json) uses two local Unreal processes, a rendered guest, 55 ms of added lag per direction, 15 ms variation and 2% packet loss. It includes two damage events in the same replication frame. See the guest's [shield hit](../Proof/Combat/GuestShield.png), [elimination](../Proof/Combat/GuestBurst.png) and [pickup](../Proof/Combat/Recovered.png).
 
 To repeat the tests, build the editor module with `bash Tools/ue.sh editor`. Use fresh tags for each run to keep the logs and temporary lockers separate.
 

@@ -297,6 +297,7 @@ public:
     int PrintStyle=-1;
     FVector2D FramingBias=FVector2D::ZeroVector;
     bool Frozen=false,TwoUp=false,InputMap=false,Watching=false,ControlRMB=false,PointerFree=true;
+    bool SquadResults() const;
     bool ShowingBurst() const {return Position>1 && Time()-ResultTime<.82f;}
     int ShieldNumber=0;
     TWeakObjectPtr<ANightFighter> HitTarget;

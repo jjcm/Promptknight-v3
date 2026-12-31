@@ -436,6 +436,69 @@ void ANightPilot::Exercise(float Dt)
         }
         return;
     }
+    if(Scenario==TEXT("squadresults") && Book->Temporary && GetNetMode()==NM_Standalone)
+    {
+        if(!Greeted || TestClock<1. || TestClock<PauseUntil)return;
+        auto Fail=[&](const TCHAR* Why)
+        {
+            UE_LOG(LogTemp,Error,TEXT("Squad results failed: %s"),Why);
+            FPlatformMisc::RequestExitWithStatus(false,7);
+        };
+        // Cycle both outcomes and all party sizes. The local player should
+        // only take the gold disc when their performance earned it.
+        const int Case=TestStep/4;
+        if(Case>=6)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Night squad results passed 6 lineups, 6 reports"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const int N=2+Case/2;
+        const bool Win=(Case%2)==0;
+        const int Best=Win?0:N-1;
+        if(TestStep%4==0)
+        {
+            static const TCHAR* Names[]={TEXT("Gale"),TEXT("CaptainLongName123"),TEXT("Saffron"),TEXT("Iris")};
+            static const TCHAR* Skins[]={TEXT("sol"),TEXT("sumi"),TEXT("dash"),TEXT("guest_velvet")};
+            ReportRows.Reset();
+            for(int I=0;I<N;++I)
+            {
+                FNightRoundLine& Row=ReportRows.AddDefaulted_GetRef();
+                Row.Name=Names[I];
+                Row.Skin=Skins[I];
+                if(!GetWorld()->GetSubsystem<UWardrobe>()->Load(Row.Skin)){Fail(TEXT("skin unavailable"));return;}
+                Row.Damage=543-I*10; Row.Taken=150; Row.Shots=68; Row.Hits=37;
+                Row.Eliminations=3; Row.Revives=I==Best; Row.Recalls=I==Best;
+                Row.Chests=5;
+            }
+            if(FNightRoundLine::MVP(ReportRows)!=Best){Fail(TEXT("support credit"));return;}
+            auto Tied=ReportRows;
+            Tied[1]=Tied[0];Tied[1].Name=TEXT("Aster");Tied.SetNum(2);
+            if(FNightRoundLine::MVP(Tied)!=1){Fail(TEXT("tie break"));return;}
+            Tied.Swap(0,1);
+            if(FNightRoundLine::MVP(Tied)!=0){Fail(TEXT("result depends on local order"));return;}
+            Tied.SetNum(1);
+            if(FNightRoundLine::MVP(Tied)!=INDEX_NONE){Fail(TEXT("solo MVP"));return;}
+            ReviewKey=ReportRows[0].Skin;
+            const FString TicketId=FString::Printf(TEXT("squad%d"),Case);
+            Position=Win?1:17;FieldSize=100;Eliminations=ReportRows[0].Eliminations;
+            Reason=TEXT("Ash");PlayedSeconds=796;BlendStarted=-1;ShowReport=false;
+            if(!Book->Reserve(TicketId,ReviewKey,FieldSize) ||
+               !Book->Resolve(TicketId,Position,FieldSize,Eliminations)){Fail(TEXT("test result"));return;}
+            ResultTime=Time()-2.f;
+            Menu(ENightScreen::Result);
+        }
+        else if(TestStep%4==2)ShowReport=true;
+        else
+        {
+            if(!SquadResults() || (Stage && Stage->Camera && GetViewTarget()!=Stage->Camera))
+            {Fail(TEXT("missing result stage"));return;}
+            Capture(*FString::Printf(TEXT("%s%d%s"),Win?TEXT("Win"):TEXT("Loss"),N,ShowReport?TEXT("Stats"):TEXT("Team")));
+        }
+        PauseUntil=TestClock+(TestStep%4==0?.85:.32);
+        ++TestStep;
+        return;
+    }
     if(Scenario==TEXT("lineup") && Book->Temporary && GetNetMode()==NM_Standalone && Service &&
        !FParse::Value(FCommandLine::Get(),TEXT("NightSession="),DepartAt))
     {

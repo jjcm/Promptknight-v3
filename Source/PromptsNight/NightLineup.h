@@ -3,14 +3,34 @@
 #include "NightOnline.h"
 #include "NightPilot.h"
 
-// In each lobby the local player owns the front disc. Everyone else uses
-// the party's canonical order, even if multiple members wear the same skin.
+// The local player leads the lobby. At settlement everyone sees the same
+// MVP up front, using the match skins even if the party has since changed.
 struct FNightLineup
 {
     const FNightAccountMember* Members[4]={};
+    const FNightRoundLine* Results[NightRules::PartySize]={};
     int Count=0;
+    bool Finished() const {return Results[0]!=nullptr;}
     explicit FNightLineup(const ANightPilot& Pilot)
     {
+        if(Pilot.SquadResults())
+        {
+            const auto& Rows=Pilot.ReportRows;
+            const int Best=FNightRoundLine::MVP(Rows);
+            Results[Count++]=&Rows[Best];
+            for(int I=0;I<Rows.Num();++I)
+            {
+                if(I==Best)continue;
+                int Slot=Count++;
+                while(Slot>1 && Rows[I].Name.Compare(Results[Slot-1]->Name,ESearchCase::CaseSensitive)<0)
+                {
+                    Results[Slot]=Results[Slot-1];
+                    --Slot;
+                }
+                Results[Slot]=&Rows[I];
+            }
+            return;
+        }
         const auto* Net=Pilot.Service.Get();
         if(!Net || !Net->InParty() || !Net->Self() || Net->Matched())return;
         if(Pilot.Screen!=ENightScreen::Play && !(Pilot.Screen==ENightScreen::Network && Net->Panel==0))return;

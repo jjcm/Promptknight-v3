@@ -155,6 +155,18 @@ static bool Moving(UWorld* World,UBoxComponent* Screen)
     auto* Server=World->GetAuthGameMode<ANightMode>();
     int Cases=0;
     bool OK=true;
+    // Check the production table independently of the moving-target test.
+    constexpr double Prior[Ammo][Variants]={
+        {285.,360.,255.},{365.,320.,420.},{650.,760.,585.},
+        {325.,375.,300.},{820.,925.,775.}
+    };
+    constexpr double Reach[Ammo]={250.,225.,420.,115.,560.};
+    for(int Kind=0;Kind<Ammo;++Kind)for(int Model=0;Model<Variants;++Model)
+    {
+        const auto Path=Flight(Kind,Model);
+        if(Path.Speed!=Prior[Kind][Model]*120. || Path.Range!=Reach[Kind]*100. || Path.Gravity!=980.)
+            return false;
+    }
     for(int Hz:{24,60,144})for(int TestId=0;TestId<5;++TestId)
     {
         auto* Attacker=Make(World,TEXT("sol"),Mark-V(10400,0,0),false,false);
@@ -200,7 +212,11 @@ static bool Moving(UWorld* World,UBoxComponent* Screen)
         Good&=(!Server->InFlight() && (FirstHit>0)==Landed &&
             (Rival->FlinchUntil>0)==Heard && !Rival->Quarry.IsValid() &&
             Attacker->Performance.Shots==1 && Attacker->Performance.Hits==int(Landed));
-        if(Landed)Good&=FirstHit>=.116 && FirstHit<=.175 && Attacker->Performance.Damage>50;
+        // Target is 104 m from the pawn. Allow 2 m for the muzzle and
+        // target depth plus one simulation tick before the hit is observed.
+        const double Expected=10400./Flight(Sniper,0).Speed;
+        if(Landed)Good&=FirstHit>=Expected-.0021 && FirstHit<=Expected+.0021+1./Hz &&
+            Attacker->Performance.Damage>50;
         if(!Good)UE_LOG(LogTemp,Error,TEXT("Flight check %d @%d arrived %.3f alert %.2f damage %d"),
             TestId,Hz,FirstHit,Rival->FlinchUntil,Attacker->Performance.Damage);
         OK&=Good;

@@ -528,8 +528,8 @@ static bool Flight(UWorld* World,const TArray<FString>& Keys,const FString& Labe
             FPoints Body;
             P Last=P::ZeroVector;
             TArray<FQuat4f> Prior;
-            const float Gravity=980.f*1.31f;
-            const float Launch=502.f;
+            const float Gravity=980.f*1.31f*NightRules::JumpPull;
+            const float Launch=NightRules::JumpLift;
             const float Dt=1.f/Hz;
             const float Duration=Track<2?2.f*Launch/Gravity:1.18f;
             for(int I=-FMath::RoundToInt(.65f*Hz);I<Hz*(Duration+.61f);++I)
@@ -663,6 +663,11 @@ static bool Check(const FNightRig& Rig,int Gun,float Hz,FString& Report,bool Par
 #if !UE_BUILD_SHIPPING
     FReach Reach;
     const bool Audit=Flex && Reach.Start(Rig);
+    // Export only when explicitly inspecting the support arm in a development
+    // rehearsal. Each row records contact state, weapon and every bone in
+    // component space for a separate reconstruction on the packed surface.
+    const bool TrackArm=Audit && FParse::Param(FCommandLine::Get(),TEXT("NightArmPath"));
+    TArray<float> ArmTrace;
     FStrandSurvey Strands;
     const bool MeasureArms=Detail && Strands.Init(Rig,Profile);
 #endif
@@ -695,6 +700,16 @@ static bool Check(const FNightRig& Rig,int Gun,float Hz,FString& Report,bool Par
         if((Weapon<0 && !Hidden) || (Weapon>=0 && Profile!=3 && Weapon!=Gun) || !B.Read(Rig,Frame))return false;
 #if !UE_BUILD_SHIPPING
         if(Audit)Reach.Observe(*Flex,Rig,Profile,Gun,I,Hz,B.X,B.R);
+        if(TrackArm)
+        {
+            auto SaveBone=[&ArmTrace](FVector3f P,FQuat4f Q)
+            {
+                ArmTrace.Append({P.X,P.Y,P.Z,Q.X,Q.Y,Q.Z,Q.W});
+            };
+            ArmTrace.Append({float(Weapon),Motion.SupportRelease(),Motion.GripError(),Frame.PropScale});
+            SaveBone(Frame.Prop,Frame.PropRotation);
+            for(int J=0;J<B.X.Num();++J)SaveBone(B.X[J],B.R[J]);
+        }
         if(Touch)Touch->Observe(B.X,B.R,Frame,Profile,Gun,Weapon,FMath::RoundToInt(Hz),I,Motion.SupportRelease());
 #endif
         if(!Input.Airborne && Weapon>=0)
@@ -813,6 +828,14 @@ static bool Check(const FNightRig& Rig,int Gun,float Hz,FString& Report,bool Par
         }
         Swap(A,B);
     }
+#if !UE_BUILD_SHIPPING
+    if(TrackArm)
+    {
+        const FString File=FString::Printf(TEXT("QA/arm-%s-%d-%d-%d.f32"),*Rig.Id,Profile,Gun,FMath::RoundToInt(Hz));
+        const auto Bytes=MakeArrayView(reinterpret_cast<const uint8*>(ArmTrace.GetData()),ArmTrace.Num()*int32(sizeof(float)));
+        if(!FFileHelper::SaveArrayToFile(Bytes,*(FPaths::ProjectSavedDir()/File)))return false;
+    }
+#endif
     if(Detail)
     {
         FString File=Gun==1 && Profile==0?Rig.Id+TEXT("-drive.csv"):FString::Printf(TEXT("%s-drive-%d-%d.csv"),*Rig.Id,Profile,Gun);

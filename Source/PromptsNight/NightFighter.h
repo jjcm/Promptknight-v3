@@ -217,6 +217,7 @@ public:
     UPROPERTY(Replicated) bool IsAiming=false;
     UPROPERTY(Replicated) bool Sprinting=false;
     UPROPERTY(Replicated) uint16 TravelHint=100;
+    UPROPERTY(Replicated) bool JumpHint=false;
     UPROPERTY(Replicated) FVector_NetQuantize10 GripAt=FVector::ZeroVector;
     UPROPERTY(Replicated) bool Walking=false;
     UPROPERTY(Replicated) bool Staged=false;
@@ -265,7 +266,7 @@ private:
     friend bool NightChecks::Construction(UWorld* World);
     friend struct FNightMotorCourse;
 #endif
-    void FindDuplicates();
+    void SweepPickups();
     bool TryDown(ANightFighter* Source,int Reason);
     void UpdateTrade();
     bool CanReachSupply(const ANightSupply& Item,float Range) const;

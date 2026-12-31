@@ -1255,6 +1255,7 @@ void FUI::Result()
 {
     if(P.ShowingBurst())return;
     const bool Won=P.Position==1;
+    const bool Squad=P.SquadResults();
     const bool End=State.Phase==ENightPhase::Results;
     const ANightFighter* Winner=End?(Won?P.Fighter():State.ChampionPawn()):nullptr;
     const double Age=Winner && Winner->Winner?Winner->CelebrationTime():20.;
@@ -1274,7 +1275,7 @@ void FUI::Result()
     Fade(L,Y1-322,R-L,322,Tint(Night,0),Tint(Night,.92));
     double X=88,Y=119;
     Sign(Won?Crown:Star,X+20,Y,41,HueA);
-    Text(Won?TEXT("LAST ONE STANDING"):TEXT("MATCH REPORT"),X+64,Y,31,HueA,Tall,Left,448,2);
+    Text(Won?(Squad?TEXT("SQUAD VICTORY"):TEXT("LAST ONE STANDING")):TEXT("MATCH REPORT"),X+64,Y,31,HueA,Tall,Left,448,2);
     FString Place=FString::Printf(TEXT("#%d"),P.Position);
     double Size=Text(Place,X,Y+102,167,Paper,Tall,Left,376,4);
     Text(FString::Printf(TEXT("/ %d"),P.FieldSize),X+Size+26,Y+132,62,HueA,Tall,Left,165,2);
@@ -1319,12 +1320,14 @@ void FUI::Result()
         Sign(Crown,R-395,Y0+75,38,Sun);
         Text(State.ChampionName+TEXT(" wins"),R-354,Y0+74,24,Paper,Bold,Left,283);
     }
+    if(Squad)SquadLineup();
     if(!P.RecoveredSkin.IsEmpty())
     {
-        Box(X+454,615,297,55,Tint(Night,.88),12);
-        Sign(Shuffle,X+479,642,25,Sea);
-        Text(TEXT("Another trial earned"),X+502,633,16,Sea,Bold,Left,245);
-        Text(Book.Title(P.RecoveredSkin),X+502,654,17,Paper,Bold,Left,244);
+        const double GiftX=Squad?X:X+454,GiftY=Squad?805.:615.;
+        Box(GiftX,GiftY,297,55,Tint(Night,.88),12);
+        Sign(Shuffle,GiftX+25,GiftY+27,25,Sea);
+        Text(TEXT("Another trial earned"),GiftX+48,GiftY+18,16,Sea,Bold,Left,245);
+        Text(Book.Title(P.RecoveredSkin),GiftX+48,GiftY+39,17,Paper,Bold,Left,244);
     }
     double Top=709;
     if(CanLeave)

@@ -1,5 +1,6 @@
 #include "NightTraversal.h"
 #include "NightSlide.h"
+#include "NightRules.h"
 #include "NightTile.h"
 #include "NightFighter.h"
 #include "Components/CapsuleComponent.h"
@@ -58,6 +59,40 @@ UNightMovement::UNightMovement(const FObjectInitializer& Init):Super(Init)
     // base delta. Walking into the chest still sweeps against it.
     bBasedMovementIgnoreAttachedActors=true;
 }
+// Only a jump accepted by CharacterMovement gets the faster arc. Walking
+// off a roof, a launch pad and a zipline dismount all use normal gravity.
+bool UNightMovement::DoJump(bool Replaying,float Dt)
+{
+    if(!Super::DoJump(Replaying,Dt))return false;
+    Motion.JumpArc=true;
+    return true;
+}
+bool UNightMovement::HandlePendingLaunch()
+{
+    if(!Super::HandlePendingLaunch())return false;
+    Motion.JumpArc=false;
+    return true;
+}
+void UNightMovement::OnMovementModeChanged(EMovementMode Previous,uint8 Custom)
+{
+    if(!IsFalling())Motion.JumpArc=false;
+    Super::OnMovementModeChanged(Previous,Custom);
+}
+float UNightMovement::GetGravityZ() const
+{
+    const float Base=Super::GetGravityZ();
+    if(!IsFalling())return Base;
+    const auto* Hero=Cast<ANightFighter>(CharacterOwner);
+    if(!Hero || Hero->Gliding)return Base;
+    const bool Jump=Hero->GetLocalRole()==ROLE_SimulatedProxy?Hero->JumpHint:Motion.JumpArc;
+    return Jump?Base*NightRules::JumpPull:Base;
+}
+float UNightMovement::GetMaxJumpHeight() const
+{
+    // Route queries ask for the height while the character is still standing.
+    const float Gravity=-Super::GetGravityZ()*NightRules::JumpPull;
+    return Gravity>UE_KINDA_SMALL_NUMBER?FMath::Square(JumpZVelocity)/(2.f*Gravity):0.f;
+}
 FNetworkPredictionData_Client* UNightMovement::GetPredictionData_Client() const
 {
     if(!ClientPredictionData)const_cast<UNightMovement*>(this)->ClientPredictionData=new FNightMoveData(*this);
@@ -93,13 +128,14 @@ bool FNightMoveReply::Serialize(UCharacterMovementComponent& Move,FArchive& Ar,U
     if(IsCorrection())
     {
         Ar<<State.Energy<<State.Recovery<<State.Lockout<<State.Slide<<State.Duration;
-        uint8 Bits=uint8(State.Exhausted)|(uint8(State.Running)<<1)|(uint8(State.WasLow)<<2);
-        Ar.SerializeBits(&Bits,3);
+        uint8 Bits=uint8(State.Exhausted)|(uint8(State.Running)<<1)|(uint8(State.WasLow)<<2)|(uint8(State.JumpArc)<<3);
+        Ar.SerializeBits(&Bits,4);
         if(Ar.IsLoading())
         {
             State.Exhausted=Bits&1;
             State.Running=Bits&2;
             State.WasLow=Bits&4;
+            State.JumpArc=Bits&8;
         }
         if(State.Slide>0)Ar<<State.Heading;
         if(State.Pulling())Ar<<State.Pull<<State.Start<<State.Lip<<State.Landing;
@@ -179,7 +215,7 @@ void UNightMovement::ResetMotion()
 {
     Motion={};
     Reach=false;
-    if(auto* Hero=Cast<ANightFighter>(CharacterOwner))Hero->TravelHint=Hint();
+    if(auto* Hero=Cast<ANightFighter>(CharacterOwner)){Hero->TravelHint=Hint();Hero->JumpHint=false;}
 }
 
 void UNightMovement::UpdateCharacterStateBeforeMovement(float Dt)
@@ -317,6 +353,7 @@ void UNightMovement::UpdateCharacterStateAfterMovement(float Dt)
     }
     if(Motion.Pulling() && (MovementMode!=MOVE_Custom || CustomMovementMode!=ClimbMode))Motion.Duration=0;
     Hero->TravelHint=Hint();
+    Hero->JumpHint=Motion.JumpArc;
     if(Motion.Pulling())Hero->GripAt=Motion.Lip;
 }
 

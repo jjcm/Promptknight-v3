@@ -431,6 +431,28 @@ struct FArsenalCourse
             PressDrop(EKeys::X);
             if(!Hero.Mallet || Mode.Items.Num()!=1 || Slot.Equipped)return Fail(TEXT("hammer fallback"));
             UE_LOG(LogTemp,Display,TEXT("Weapon sharing passed: rifle, matching reserve, partial transfer, stale input, last gun."));
+            Clear();
+            Hero.Tonics=2;
+            Spawn(Tonic,0,162.);
+            To(50);
+            break;
+        case 50:
+            if(Age<.45f)return;
+            if(!Loot || Hero.Tonics!=2)return Fail(TEXT("nectar pulled in from too far"));
+            Loot->SetActorLocation(Floor+FVector(25,0,3));
+            To(51);
+            break;
+        case 51:
+            if(Age<.45f)return;
+            if(Loot || Hero.Tonics!=3)return Fail(TEXT("nectar was not picked up"));
+            Spawn(Tonic,0,20.);
+            To(52);
+            break;
+        case 52:
+            if(Age<.45f)return;
+            if(!Loot || Hero.Tonics!=3)return Fail(TEXT("nectar consumed beyond capacity"));
+            Clear();
+            UE_LOG(LogTemp,Display,TEXT("Nectar walkover passed: distance, automatic pickup, full inventory."));
             UE_LOG(LogTemp,Display,TEXT("Arsenal passed %d models, 75 ranks, 60 perks, merged notifications, optics, empty salvage, extended reload, 15 auto upgrades, 10 held swaps, taps, release, wall, loaded and spare conservation. %.2fs"),Shots,Clock-Started);
             To(30);
             break;

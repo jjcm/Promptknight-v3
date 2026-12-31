@@ -4,6 +4,26 @@ Use the [15 synthetic prompts](../Tools/SkinQA/cases.json) to exercise a candida
 
 The original December study directories, regression fixtures and experimental source movies have been retired. The reports below preserve the measurements. Replay commands require equivalent inputs from a new private study. Use synthetic fixtures for these checks. The game workers [keep source files for the three most recent deliveries and three most recent failures](Online.md) and preserve finished downloads separately.
 
+## Left arm clearance in a match
+
+[Watch the swap](../Proof/Combat/Sleeve.mp4) at full and quarter speed. This reconstruction uses the same actor, weapon, camera and 30 Hz inputs on both sides. It renders the packed surface with joint transforms from Unreal. The change runs at playback time and requires no extra films.
+
+The [stock fitter](../Source/PromptsNight/NightStock.cpp) estimates the shape of the torso once for a humanoid from the part of the mesh weighted to the chest, neck, waist and pelvis. The [animator](../Source/PromptsNight/NightAnimator.cpp) can then bend the supporting elbow around clothing and move the collar a little without steering the gun. While swapping guns, the free hand can take a wider path until it needs to meet the new grip.
+
+The [comparison](../Proof/Combat/Sleeve.json) uses an independent estimate. Skin the torso in each frame, sample it in 62 directions and test seven points along the forearm centreline. A frame is flagged if any point is more than 1 cm inside this envelope. Thin cloth, the shape of a cuff and concavities can disagree with the estimate. It is useful for finding deep crossings and comparing two builds, not for certifying perfect contact.
+
+Across 15 bundled humanoids and five weapons, flags fell from 83 to 4 in 22,950 held frames and from 448 to 0 in 4,050 release frames. The four remaining flags occurred in one pistol hold. The recorded weapon position, rotation and scale stayed identical. A separate test checked real hand contact on seven actors. All 10,150 fully seated support hands touched their weapon.
+
+To reproduce, use a development build for both passes. Include the diagnostic export from `NightChecks.cpp` in both builds. For the baseline leave the original hand solver in place. Use a fresh `-UserDir` for each and the same `-NightCast` list. Compare the captures from the project root.
+
+```sh
+cast=guest_atlas+guest_bolt+guest_bulk+guest_delta+guest_iris+guest_juno+guest_mango+guest_marin+guest_nova+guest_pea+guest_saffron+kiko+sol+sol_meshy+kiko_meshy
+bash Tools/ue.sh exercise -nullrhi -NightCheck -NightSandbox -NightReach -NightArmPath \
+    -NightCast="$cast" -NightHz=30 -UserDir="$PWD/Saved/Tests/after/"
+.venv/bin/python -IB Tools/SkinQA/sleeve_room.py \
+    Saved/Tests/before/Saved/QA Saved/Tests/after/Saved/QA
+```
+
 ## Results of the first study
 
 The [recorded trials](../Proof/Validation/Timing/GPU/ShapeStudy.json) cover fifteen deliberately difficult designs. Three cleared on the first attempt. Eleven missed at the body fit or visual review, and one of the four that reached full motion failed. All fifteen ultimately passed after targeted repairs, retries and manual selection. This measures recovery on this set. It cannot predict the success rate of an unattended worker on new requests.

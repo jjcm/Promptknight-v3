@@ -12,7 +12,7 @@ class ANightFighter;
 struct FNightTraverseState
 {
     float Energy=100, Recovery=0, Lockout=0;
-    bool Exhausted=false, Running=false, WasLow=false;
+    bool Exhausted=false, Running=false, WasLow=false, JumpArc=false;
     float Slide=0;
     FVector Heading=FVector::ZeroVector;
     float Pull=0, Duration=0;
@@ -57,6 +57,12 @@ public:
     bool Reach=false;
     uint32 CorrectionSequence=0;
 
+    using Super::DoJump;
+    virtual bool DoJump(bool bReplayingMoves,float DeltaTime) override;
+    virtual bool HandlePendingLaunch() override;
+    virtual void OnMovementModeChanged(EMovementMode PreviousMovementMode,uint8 PreviousCustomMode) override;
+    virtual float GetGravityZ() const override;
+    virtual float GetMaxJumpHeight() const override;
     virtual float GetMaxSpeed() const override;
     virtual bool IsWalkable(const FHitResult& Hit) const override;
     virtual bool StepUp(const FVector& Down,const FVector& Delta,const FHitResult& Hit,FStepDownResult* Result=nullptr) override;

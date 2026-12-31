@@ -260,15 +260,19 @@ namespace
                     if(!Entry.IsValid())return Fail(TEXT("missing crowd target"));
                     Entry->Hurt(180.f,&Hero,Rifle,Entry->Body->CenterMass(),FVector::ForwardVector,false);
                 }
-                if(Host->Items.Num()-First!=Count || Host->Match->Alive!=Pop-Count ||
+                if(Host->Items.Num()-First!=2*Count || Host->Match->Alive!=Pop-Count ||
                    Hero.Takedowns!=StartTags+Count)return Fail(TEXT("simultaneous settlement"));
                 for(int I=0;I<Count;++I)
                 {
-                    auto* Item=Host->Items[First+I].Get();
+                    auto* Item=Host->Items[First+2*I].Get();
+                    auto* Stack=Host->Items[First+2*I+1].Get();
                     if(!IsValid(Item) || Item->Kind!=Rifle || Item->Cargo.Loaded!=I+1 ||
-                       Item->Cargo.Reserve!=I+10 || Item->Cargo.Tier!=I%5 || !Item->InFlight())
+                       Item->Cargo.Reserve!=0 || Item->Cargo.Tier!=I%5 || !Item->InFlight() ||
+                       !IsValid(Stack) || Stack->Kind!=Ammo || Stack->Cargo.AmmoFor!=Rifle ||
+                       Stack->Cargo.Reserve!=I+10 || !Stack->InFlight())
                         return Fail(TEXT("overlapping loot payload"));
                     Loot.Add(Item);
+                    Loot.Add(Stack);
                 }
             }
             if(Beat==Fatal+7)
@@ -295,7 +299,7 @@ namespace
             {
                 if(Figures(World)!=0)return Fail(TEXT("leaked fracture actor"));
                 for(auto Entry:Loot)if(!Entry.IsValid() || Entry->InFlight())return Fail(TEXT("crowd loot in flight"));
-                UE_LOG(LogTemp,Display,TEXT("Fracture crowd passed. 0 figures, %d settled rifles, %d live players"),Loot.Num(),Host->Match->Alive);
+                UE_LOG(LogTemp,Display,TEXT("Fracture crowd passed. 0 figures, %d settled gun/ammo drops, %d live players"),Loot.Num(),Host->Match->Alive);
                 return true;
             }
             return false;
@@ -493,6 +497,37 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
     const int Scale=Hz==60?2:1;
     const int Beat=Frame/Scale;
     const bool Start=Frame%Scale==0;
+    if(FParse::Param(Cmd,TEXT("NightAmmoArt")))
+    {
+        const FVector Center=ANightIsland::At(6949,267,0);
+        auto* Mode=Pilot.GetWorld()->GetAuthGameMode<ANightMode>();
+        if(Frame==0)
+        {
+            if(auto* HUD=Pilot.GetHUD())HUD->bShowHUD=false;
+            Hero.SetActorHiddenInGame(true);
+            for(int Family=0;Family<Ammo;++Family)
+            {
+                const auto Spot=ANightIsland::At(Center.X,Center.Y+(Family-2)*93.,1.);
+                auto* Stack=Mode->TestParcel(Spot,Ammo);
+                if(!Stack)return FTrial::Fail(TEXT("ammo preview spawn"));
+                Check.Loot.Add(Stack);
+            }
+        }
+        if(Start && Beat==10)for(int Family=0;Family<Ammo;++Family)
+        {
+            auto* Stack=Check.Loot[Family].Get();
+            if(!Stack)return FTrial::Fail(TEXT("ammo preview lost"));
+            Stack->Cargo.AmmoFor=Family;
+            Stack->Cargo.Reserve=17;
+            Stack->Assemble();
+        }
+        const FVector Focus=Center+FVector(0,0,48);
+        const FVector Eye=Focus+(Beat<70?FVector(-438,0,125):FVector(-295,0,350));
+        Check.Lens(Pilot,Eye,Focus,58.);
+        if(Start && (Beat==45 || Beat==65 || Beat==94 || Beat==119))
+            Capture(*FString::Printf(TEXT("Ammo%02d"),Beat));
+        return Beat>=127;
+    }
     if(FParse::Param(Cmd,TEXT("NightTraceCheck")))return Check.Gunfire(Pilot,Hero,Frame,Scale,Capture);
     if(FParse::Param(Cmd,TEXT("NightShatter")))return Check.Shatter(Pilot,Hero,Frame,Scale,Capture);
     if(FParse::Param(Cmd,TEXT("NightFinishes")))return Check.Finishes(Pilot,Hero,Frame,Scale,Capture);
@@ -628,7 +663,7 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
                 if(!Item->InFlight() || Hero.CanTake(*Item))return FTrial::Fail(TEXT("picked up during toss"));
                 Check.Loot.Add(Item.Get());
             }
-            if(Check.Loot.Num()!=5)return FTrial::Fail(TEXT("loot count"));
+            if(Check.Loot.Num()!=8)return FTrial::Fail(TEXT("loot count"));
             break;
         }
         case 206:Capture(TEXT("Burst"));break;
@@ -644,7 +679,7 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
                 if(!Item.IsValid() || Item->InFlight())return FTrial::Fail(TEXT("loot did not settle"));
                 if(Item->Kind==Shotgun)
                 {
-                    if(Item->Cargo.Loaded!=3 || Item->Cargo.Reserve!=9 || Item->Cargo.Tier!=MaxTier)return FTrial::Fail(TEXT("lost rank or rounds"));
+                    if(Item->Cargo.Loaded!=3 || Item->Cargo.Reserve!=0 || Item->Cargo.Tier!=MaxTier)return FTrial::Fail(TEXT("lost rank or rounds"));
                     Hero.SetActorLocation(Item->GetActorLocation()+FVector(10,0,94),false,nullptr,ETeleportType::TeleportPhysics);
                 }
             }
@@ -658,10 +693,19 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
             if(!Use.Item || Use.Item->Kind!=Shotgun)return FTrial::Fail(TEXT("pick up nearest"));
             Pilot.Interact();
             const auto& Bag=Hero.Gear[Shotgun];
-            if(!Bag.Equipped || Bag.Tier!=MaxTier || Bag.Loaded!=3 || Bag.Spare!=9)
+            if(!Bag.Equipped || Bag.Tier!=MaxTier || Bag.Loaded!=3 || Bag.Spare!=0)
                 return FTrial::Fail(TEXT("legendary pickup"));
             break;
         }
+        case 294:
+            for(auto Item:Check.Loot)if(Item.IsValid() && Item->Kind==Ammo && Item->Cargo.AmmoFor==Shotgun)
+            {
+                Hero.SetActorLocation(Item->GetActorLocation()+FVector(0,0,94));
+                Hero.Pickup(Item.Get());
+            }
+            if(Hero.Gear[Shotgun].Spare!=9 || Hero.Gear[Shotgun].Loaded!=3)
+                return FTrial::Fail(TEXT("independent shell pile"));
+            break;
         case 301:
         {
             for(auto Item:Check.Loot)if(Item.IsValid() && Item->Kind==Rifle)
@@ -670,15 +714,28 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
                 Hero.Pickup(Item.Get());
             }
             const auto& Bag=Hero.Gear[Rifle];
-            // An Epic Sunstreak fills the six new magazine spaces from
-            // the recovered supply. The remaining six enter the reserve.
-            if(Bag.Tier!=3 || Bag.Loaded!=Check.StartRounds-1+6 || Bag.Spare!=26)
+            // Only the three rounds in the recovered magazine can
+            // transfer on upgrade. The separate stack stays on the ground.
+            if(Bag.Tier!=3 || Bag.Loaded!=Check.StartRounds-1+3 || Bag.Spare!=20)
                 return FTrial::Fail(TEXT("stacking a recovered weapon"));
+            break;
+        }
+        case 310:
+        {
+            for(auto Item:Check.Loot)if(Item.IsValid() && Item->Kind==Ammo && Item->Cargo.AmmoFor==Rifle)
+            {
+                Hero.SetActorLocation(Item->GetActorLocation()+FVector(0,0,94));
+                Hero.Pickup(Item.Get());
+            }
+            const auto& Bag=Hero.Gear[Rifle];
+            if(Bag.Spare!=29 || Bag.Loaded!=Check.StartRounds-1+3)
+                return FTrial::Fail(TEXT("independent rifle reserve"));
             Pilot.SetControlRotation(FRotator(-3.,180.,0.));
             break;
         }
         case 331:
-            if(Hero.Body->PropTier()!=MaxTier)return FTrial::Fail(TEXT("drawn rank"));
+            if(Hero.Gun!=Shotgun || Hero.Gear[Shotgun].Tier!=MaxTier)return FTrial::Fail(TEXT("selected rank"));
+            if(FApp::CanEverRender() && Hero.Body->PropTier()!=MaxTier)return FTrial::Fail(TEXT("drawn rank"));
             Capture(TEXT("Gold"));break;
     }
 

@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "NightBoarding.h"
+#include "NightRules.h"
 #include "NightMode.generated.h"
 
 struct FNightSlot;
@@ -67,6 +68,9 @@ public:
     TMap<FString,FString> Public;
     bool Online=false;
 private:
+    // A match can outlive a teammate's pawn and its live lobby seat.
+    TMultiMap<uint8,FNightRoundLine> DepartedRows;
+    static FNightRoundLine ResultLine(const ANightFighter& Member);
     TSharedPtr<FNightBallistics> Rounds;
     void Eliminate(ANightFighter* Victim,ANightFighter* Attacker,int Cause,int ShotModel);
     int ReturnFort=1;

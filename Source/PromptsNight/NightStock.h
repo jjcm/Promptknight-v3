@@ -9,6 +9,10 @@ struct FNightFrame;
 struct FNightStock
 {
     TArray<int32> Sites,Arm;
+    // Robust support planes of the torso, in chest space. Shared by every
+    // instance of this skin, independent of its proportions or clothing.
+    TArray<FVector4f> ChestPlanes;
+    float SleeveGap(FVector3f Elbow,FVector3f Wrist) const;
     TArray<int32> Joints;
     TArray<int32> Legs,Lower;
     int32 Forearm=INDEX_NONE;

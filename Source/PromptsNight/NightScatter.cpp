@@ -20,20 +20,30 @@ namespace
 
         void Inspect(const ANightMode& Host,const ANightFighter& Fighter) const
         {
-            int Weapons=0,Rounds=0,Medicine=0;
+            int Weapons=0,Piles=0,Rounds=0,Medicine=0;
             bool Valid=!Fighter.Tonics;
             for(const FNightSlot& Slot:Fighter.Gear)Valid&=!Slot.Equipped;
             for(int I=First;I<Host.Items.Num();++I)
             {
                 auto* Item=Host.Items[I].Get();
                 if(!IsValid(Item) || !Item->InFlight()){Valid=false;continue;}
-                UE_LOG(LogTemp,Display,TEXT("Drop payload %d %s %d %d %d %d"),Fighter.Place,*Item->GetName(),
-                       Item->Kind,int(Item->Cargo.Tier),int(Item->Cargo.Loaded),int(Item->Cargo.Reserve));
+                UE_LOG(LogTemp,Display,TEXT("Drop payload %d %s %d %d %d %d %d"),Fighter.Place,*Item->GetName(),
+                       Item->Kind,int(Item->Cargo.Tier),int(Item->Cargo.Loaded),int(Item->Cargo.Reserve),int(Item->Cargo.AmmoFor));
                 if(Item->Kind==NightRules::Tonic){++Medicine;continue;}
+                if(Item->Kind==NightRules::Ammo)
+                {
+                    const int Family=Item->Cargo.AmmoFor;
+                    Valid&=Before.IsValidIndex(Family) && Before[Family].Equipped && Item->Cargo.Reserve>0 &&
+                           Before[Family].Spare==Item->Cargo.Reserve && !Item->Cargo.Recovered();
+                    Rounds+=Item->Cargo.Reserve;
+                    ++Piles;
+                    continue;
+                }
                 if(!Before.IsValidIndex(Item->Kind)){Valid=false;continue;}
                 const auto& Source=Before[Item->Kind];
                 const auto& After=Fighter.Gear[Item->Kind];
-                Valid&=Source.Equipped && Source.Loaded==Item->Cargo.Loaded && Source.Spare==Item->Cargo.Reserve &&
+                Valid&=Source.Equipped && Source.Loaded==Item->Cargo.Loaded && !Item->Cargo.Reserve &&
+                       Source.Variant==Item->Cargo.Variant &&
                        Source.Tier==Item->Cargo.Tier && !After.Loaded && !After.Spare && !After.Tier;
                 Rounds+=Item->Cargo.Rounds();
                 ++Weapons;
@@ -42,10 +52,13 @@ namespace
             for(const FNightSlot& Slot:Before)if(Slot.Equipped)
             {
                 ++Expected;
-                int Copies=0;
-                for(int I=First;I<Host.Items.Num();++I)
-                    Copies+=IsValid(Host.Items[I]) && Host.Items[I]->Kind==Slot.Type;
-                Valid&=Copies==1;
+                int Copies=0,Stacks=0;
+                for(int I=First;I<Host.Items.Num();++I)if(IsValid(Host.Items[I]))
+                {
+                    Copies+=Host.Items[I]->Kind==Slot.Type;
+                    Stacks+=Host.Items[I]->Kind==NightRules::Ammo && Host.Items[I]->Cargo.AmmoFor==Slot.Type;
+                }
+                Valid&=Copies==1 && Stacks==int(Slot.Spare>0);
             }
             if(!Valid || Medicine!=Tonics || Weapons!=Expected)
             {
@@ -54,7 +67,7 @@ namespace
                 FPlatformMisc::RequestExitWithStatus(false,29);
                 return;
             }
-            UE_LOG(LogTemp,Display,TEXT("Drop checked %d %d %d %d"),Fighter.Place,Weapons,Medicine,Rounds);
+            UE_LOG(LogTemp,Display,TEXT("Drop checked %d %d %d %d %d"),Fighter.Place,Weapons,Medicine,Rounds,Piles);
         }
     };
 }
@@ -68,10 +81,18 @@ void ANightMode::Scatter(ANightFighter& Player)
     // A departing player can still settle their score as a world closes.
     // There is no remaining match to receive pickups during teardown.
     if(!HasAuthority() || Player.Place<2 || !Match || Match->Practice || GetWorld()->bIsTearingDown)return;
-    TArray<int,TInlineAllocator<8>> Drop;
+    // Keep each magazine in its gun. Loose reserves sit beside it, so a
+    // teammate can take ammo independently without swapping or upgrading.
+    struct FParcel { int Kind; FNightSlot Payload; };
+    TArray<FParcel,TInlineAllocator<16>> Drop;
     for(const FNightSlot& Slot:Player.Gear)
-        if(Slot.Equipped && Player.Gear.IsValidIndex(Slot.Type))Drop.Add(Slot.Type);
-    for(int I=0;I<Player.Tonics;++I)Drop.Add(NightRules::Tonic);
+    {
+        if(!Slot.Equipped || !Player.Gear.IsValidIndex(Slot.Type))continue;
+        Drop.Add({Slot.Type,Slot});
+        Drop.Last().Payload.Spare=0;
+        if(Slot.Spare>0)Drop.Add({NightRules::Ammo,Slot});
+    }
+    for(int I=0;I<Player.Tonics;++I)Drop.Add({NightRules::Tonic,{}});
 #if !UE_BUILD_SHIPPING
     TOptional<FDropAudit> Audit;
     if(FParse::Param(FCommandLine::Get(),TEXT("NightAuditLoot")))Audit.Emplace(*this,Player);
@@ -112,16 +133,18 @@ void ANightMode::Scatter(ANightFighter& Player)
     for(const ANightSupply* Existing:Items)
         if(IsValid(Existing) && FVector::DistSquared(Existing->GetActorLocation(),Foot)<FMath::Square(375.))
             Occupied.Add(Existing->GetActorLocation());
+    ANightSupply* PairedGun=nullptr;
     for(int J=0;J<Count;++J)
     {
-        const int Kind=Drop[J];
+        const int Kind=Drop[J].Kind;
+        if(Kind==NightRules::Ammo && !PairedGun)continue;
         const bool Gun=Player.Gear.IsValidIndex(Kind);
         const double Bearing=Offset+UE_DOUBLE_TWO_PI*J/Count;
         FVector Spot=Foot;
         double Best=-1.;
         // Prefer separated plinths in a ring. In a tight room take any
         // clear spot with line of sight rather than moving through a wall.
-        const double Radius=Count<=2?78.:Count<=5?100.:134.;
+        const double Radius=Count<=2?78.:Count<=5?100.:Count<=8?134.:174.;
         for(int I=0;I<73;++I)
         {
             const double A=Bearing+I*2.39996323;
@@ -142,18 +165,26 @@ void ANightMode::Scatter(ANightFighter& Player)
             if(Score>Best){Best=Score;Spot=Anchor;}
             if(Score>=89.)break;
         }
-        const auto* Cargo=Gun?&Player.Gear[Kind]:nullptr;
+        const auto* Cargo=Kind==NightRules::Tonic?nullptr:&Drop[J].Payload;
+        if(Gun)PairedGun=nullptr;
         if(ANightSupply* Loot=Supply(Spot,Kind,Cargo))
         {
             Loot->TossFrom(Start,float(Lift*(.86+.14*FMath::Cos(Bearing*2.))));
             Occupied.Add(Spot);
             if(Gun)
             {
+                PairedGun=Loot;
                 auto& Slot=Player.Gear[Kind];
                 Slot.Equipped=false;
                 Slot.Loaded=Slot.Spare=Slot.Tier=Slot.Variant=0;
             }
-            else --Player.Tonics;
+            else if(Kind==NightRules::Tonic)--Player.Tonics;
+        }
+        else if(Kind==NightRules::Ammo)
+        {
+            // If the second spawn fails, the rounds must still exist once.
+            PairedGun->Cargo.Reserve=Cargo->Spare;
+            PairedGun->ForceNetUpdate();
         }
     }
 #if !UE_BUILD_SHIPPING

@@ -1,12 +1,58 @@
 #include "NightCanvas.h"
 #include "NightPilot.h"
+#include "NightLineup.h"
 
 namespace Ink
 {
+void FUI::SquadLineup()
+{
+    const FNightLineup Group(P);
+    if(!Group.Finished())return;
+    for(int I=0;I<Group.Count;++I)
+    {
+        const auto& Row=*Group.Results[I];
+        const bool Best=I==0,Mine=&Row==&P.ReportRows[0];
+        const double X=Group.X(I),Y=Best?656.:670.;
+        const double W=FMath::Min(281.,Group.Width()-12.);
+        const C InkBlue=Hue(0x101737,.96);
+        const C Tone=Best?Sun:Sea;
+        // Stay under the same disc on both the two-player and four-player stage.
+        Cut(X-W*.5,Y+6,W,114,Tint(Night,.65),8,13);
+        Cut(X-W*.5,Y,W,114,Best?Sun:Tint(Tone,.48),8,13);
+        const double Rim=Best?3.:1.5;
+        Cut(X-W*.5+Rim,Y+Rim,W-2.*Rim,114-2.*Rim,InkBlue,8,12);
+        if(Best)
+        {
+            Cut(X-60,Y-29,120,41,Sun,6,7);
+            Sign(Crown,X-30,Y-9,26,Night);
+            Text(TEXT("MVP"),X+14,Y-9,26,Night,Tall,Center);
+        }
+        const double NameSpace=W-(Mine?70.:28.);
+        const double Label=FMath::Min(NameSpace,double(Measure(Row.Name,22,Bold).X));
+        Text(Row.Name,X-(Mine?22.:0.),Y+33,22,Mine?Lime:Paper,Bold,Center,NameSpace);
+        if(Mine)
+        {
+            const double TagX=X+.5*Label+4.;
+            Cut(TagX-18,Y+22,38,22,Lime,3,4);
+            Text(TEXT("YOU"),TagX+1,Y+33,15,Night,Tall,Center);
+        }
+        Rect(X-.5*W+15,Y+52,W-30,1,Tint(Tone,.39));
+        auto Stat=[&](int Lane,int Value,const TCHAR* Kind)
+        {
+            const double At=X+Lane*(W-14.)/3.;
+            Text(FString::FromInt(Value),At,Y+73,25,Paper,Tall,Center,53);
+            Text(Kind,At,Y+94,14,Tone,Tall,Center,58);
+        };
+        Stat(-1,Row.Eliminations,TEXT("ELIMS"));
+        Stat(0,Row.Damage,TEXT("DAMAGE"));
+        Stat(1,Row.Rescues(),TEXT("RESCUES"));
+    }
+}
 void FUI::MatchReport()
 {
     const auto& Rows=P.ReportRows;
     const bool Crew=Rows.Num()>1;
+    const int Best=FNightRoundLine::MVP(Rows);
     FNightRoundLine Team;
     for(const auto& Row:Rows)Team.Include(Row);
     const bool Won=P.Position==1;
@@ -48,8 +94,14 @@ void FUI::MatchReport()
         Box(X,Mid-25,Width,50,Total?Tint(Sea,.18):Mine?Hue(0x28447a,.97):Hue(0x152549,.95),8);
         const C Color=Total?Sea:Mine?Lime:Paper;
         if(Mine || Total)Rect(X+2,Mid-18,4,36,Color);
-        Text(Total?TEXT("Squad total"):Row.Name,X+23,Mid,21,Color,Bold,Left,204);
-        if(Mine)Text(TEXT("YOU"),X+244,Mid,18,Lime,Tall,Center);
+        const bool MVP=!Total && I==Best;
+        Text(Total?TEXT("Squad total"):Row.Name,X+23,Mid,21,Color,Bold,Left,MVP?166:204);
+        if(Mine)Text(TEXT("YOU"),X+(MVP?214:244),Mid,18,Lime,Tall,Center);
+        if(MVP)
+        {
+            Sign(Crown,X+247,Mid,20,Sun);
+            Text(TEXT("MVP"),X+263,Mid,18,Sun,Tall,Left);
+        }
         int Values[]={Row.Eliminations,Row.Knockdowns,Row.Damage,Row.Taken,0,Row.Revives,Row.Recalls,Row.Chests};
         for(int J=0;J<8;++J)Text(J==4?Row.Accuracy():FString::FromInt(Values[J]),X+Steps[J],Mid,23,Total?Sea:Paper,Bold,Right,90);
     };

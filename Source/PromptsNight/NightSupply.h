@@ -12,7 +12,7 @@ struct FNightSalvage
     GENERATED_BODY()
     UPROPERTY() int16 Loaded=-1;
     UPROPERTY() int16 Reserve=0;
-    // Only loose ammo shared by a player has a family. A chest
+    // Handed out or dropped on death, loose ammo has a family. A chest
     // still supplies its regular refill to every equipped weapon.
     UPROPERTY() int8 AmmoFor=-1;
     UPROPERTY() uint8 Tier=0;
@@ -49,5 +49,6 @@ private:
     void UpdateFall(float Clock);
     bool Falling=false;
     int Built=-1,BuiltTier=-1,BuiltModel=-1;
+    int VisualModel() const;
     float Phase=0;
 };

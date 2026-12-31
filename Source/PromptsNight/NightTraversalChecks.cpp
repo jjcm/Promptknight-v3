@@ -57,6 +57,43 @@ bool NightChecks::Traversal(UWorld* World)
                 M->TickComponent(Dt,LEVELTICK_All,&M->PrimaryComponentTick);
             }
         };
+        for(const bool Hold:{false,true})
+        {
+            Spawn(-3600);
+            Step(3,false);
+            const double Floor=Hero->GetActorLocation().Z;
+            Hero->Jump();
+            double Apex=0.;
+            int Frames=0,Top=0;
+            do
+            {
+                Step(1,false);
+                ++Frames;
+                const double Height=Hero->GetActorLocation().Z-Floor;
+                if(Height>Apex){Apex=Height;Top=Frames;}
+                if(!Hold || Frames>Hz/2)Hero->StopJumping();
+            } while(M->IsFalling() && Frames<Hz*2);
+            Check(Frames*Dt>(Hold?.7:.60) && Frames*Dt<(Hold?.84:.71) &&
+                  Apex>(Hold?116.:96.) && Apex<(Hold?140.:101.) && Hero->Health==100 &&
+                  M->IsMovingOnGround() && !M->Motion.JumpArc && !Hero->JumpHint,
+                  Hold?TEXT("held jump timing and clearance"):TEXT("tap jump timing and clearance"));
+            UE_LOG(LogTemp,Display,TEXT("Night hop hz=%d hold=%d apex=%.2f rise=%.4f flight=%.4f"),Hz,int(Hold),Apex,Top*Dt,Frames*Dt);
+        }
+        Spawn(-3600);
+        Step(3,false);
+        const float WalkGravity=M->GetGravityZ();
+        Hero->Jump();
+        Step(1,false);
+        Hero->StopJumping();
+        Check(M->Motion.JumpArc && Hero->JumpHint && M->GetGravityZ()<1.4f*WalkGravity &&
+              FMath::IsNearlyEqual(M->GetMaxJumpHeight(),98.f,1.f),TEXT("jump impulse"));
+        Hero->LaunchCharacter(V(0.,0.,354.),true,true);
+        Step(1,false);
+        Check(!M->Motion.JumpArc && !Hero->JumpHint && M->GetGravityZ()==WalkGravity,
+              TEXT("external launch takes over"));
+        M->SetMovementMode(MOVE_Walking);
+        M->SetMovementMode(MOVE_Falling);
+        Check(M->GetGravityZ()==WalkGravity,TEXT("walking off a ledge"));
         Spawn(-3600);
         Hero->SetControls(false,true,false,false);
         Step(Hz,false);
