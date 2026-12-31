@@ -25,6 +25,23 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.8.5 update
+
+[Linux](../Proof/Validation/Online/ReleaseLinux.json) and [Windows](../Proof/Validation/Online/ReleaseWindows.json) can play with Mac 0.8.4 on protocol 8. The lobby warns you before you play an imperfect trial. A win keeps it permanently. On a first loss the locker removes the trial from play and clears the local download once the server confirms the deletion. It never enters the Blender.
+
+| Installed version | Mac patch | Linux patch | Windows patch |
+| --- | ---: | ---: | ---: |
+| 0.7.7 | — | 42.76 MB | 41.87 MB |
+| 0.7.8 | — | 42.40 MB | 41.22 MB |
+| 0.7.9 | — | 21.24 MB | 21.37 MB |
+| 0.8.0 | — | 20.12 MB | 20.52 MB |
+| 0.8.1 | — | 20.24 MB | 20.16 MB |
+| 0.8.2 | — | 18.45 MB | 19.65 MB |
+| 0.8.3 | — | 16.30 MB | 18.16 MB |
+| 0.8.4 | — | 15.98 MB | 18.75 MB |
+
+[Download and rollback tests](../Proof/Validation/Online/Updates085.json) cover both public archives and all 16 signed patches. The original Linux launchers completed real upgrades from 0.8.4 and 0.7.7 over HTTPS. [Windows tests](../Proof/Validation/Online/Windows085.json) applied all eight patches offline under Wine with DXVK and compared every file with the published game. The Windows app still lacks a publisher certificate.
+
 ## Public 0.8.4 update
 
 [Mac](../Proof/Validation/Online/Release.json), [Linux](../Proof/Validation/Online/ReleaseLinux.json) and [Windows](../Proof/Validation/Online/ReleaseWindows.json) use multiplayer protocol 8. This release records [weapon statistics](Online.md#weapon-balance) and leaves the party when you confirm a restart. Your currently installed game manages the restart, so leave the party manually when installing 0.8.4 for the first time.
