@@ -147,18 +147,40 @@ def copy_source(work,name,dest,r):
     else:shutil.copyfile(src,dest/name)
 
 
+# Numbering must agree with the installed forge. Eight keeps its original
+# --open-pose stamp for an interrupted handoff prepared by an older client.
+REPAIRS = {6:'new_sculpt',7:'new_sculpt',8:'open_pose',9:'open_pose',10:'clear_face',11:'clear_face'}
+SAVED_SCULPTS = (0,1,2,3,*(i for i in REPAIRS if i!=8))
+
+
 def recover_plate(work,dest,forge,r,*,sculpt=None):
-    """Preflight a sealed standard, new-sculpt or open-pose candidate.
+    """Preflight a sealed standard or technical repair candidate.
 
     No unreviewed QA outputs are installed. Re-run the production verifier
     against the original sealed sculpt and approved plate. Never call a model.
     """
     key=work.name
     attempt=8 if sculpt is None else sculpt
-    require(type(attempt) is int and attempt in (0,1,2,3,6,7,8),'Unsupported saved sculpt')
+    require(type(attempt) is int and attempt in (*SAVED_SCULPTS,8),'Unsupported saved sculpt')
     for name in ('spec.json','choices.json',f'build-{attempt}.json','Concepts'):
         copy_source(work,name,dest,r)
-    if attempt==8:copy_source(work,'Repair/open_pose',dest,r)
+    profile=REPAIRS.get(attempt,'')
+    if profile in ('open_pose','clear_face'):
+        # Settlement removes uploaded photos from the root. Never recover
+        # one from a stale nested copy. We only need the approved plates,
+        # receipts and matching request. The forge verifies them again.
+        folder='Repair/'+profile
+        require(not os.path.lexists(work/folder/'declined.json'),'Declined alternate')
+        (dest/folder).mkdir(mode=0o700,parents=True)
+        for name in ('request.json','spec.json','choices.json','Concepts'):
+            copy_source(work,folder+'/'+name,dest,r)
+        if (dest/'reference.jpg').is_file() and os.path.lexists(work/folder/'reference.jpg'):
+            copy_source(work,folder+'/reference.jpg',dest,r)
+        for name in ('Repair/guide.png','Repair/guide.json'):
+            if os.path.lexists(work/name):copy_source(work,name,dest,r)
+            if os.path.lexists(work/folder/name):
+                (dest/folder/'Repair').mkdir(mode=0o700,exist_ok=True)
+                copy_source(work,folder+'/'+name,dest,r)
     program="""from pathlib import Path
 import sys,os
 sys.path.insert(0,sys.argv[1])
@@ -168,8 +190,10 @@ def offline(*a,**kw):raise RuntimeError('Need an existing candidate')
 job.gpu=job.draw=job.run_sculpt=offline
 job.design()
 attempt=int(sys.argv[2])
-if attempt in (6,7,8):
-    repair_tools.alternatives(P,job,'open_pose' if attempt==8 else 'new_sculpt')
+profile=sys.argv[3]
+if profile:
+    if attempt not in repair_tools.EXTRA.get(profile,()):raise ValueError('Unknown repair receipt')
+    repair_tools.alternatives(P,job,profile)
     job.supplemental={attempt:job.supplemental[attempt]}
     job.model()
 else:
@@ -202,7 +226,7 @@ if job.fit_before_cameras()!='bound' or P.read(Path('binding.json'))!=record:
 """
     env=dict(os.environ,CUDA_VISIBLE_DEVICES='',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1')
     with (dest/'work.log').open('ab') as out:
-        subprocess.run([sys.executable,'-IBu','-c',program,str(forge),str(attempt)],check=True,cwd=dest,
+        subprocess.run([sys.executable,'-IBu','-c',program,str(forge),str(attempt),profile],check=True,cwd=dest,
                        env=env,stdin=subprocess.DEVNULL,stdout=out,stderr=out)
     require(r.read(dest/'binding.json')['id']==key,'Preflight ID mismatch')
 
@@ -405,7 +429,7 @@ def prepare(root,settings,data,r):
     sculpt=data.get('sculpt')
     require(type(stamp['plate']) is bool,'Bad open-pose option')
     if sculpt is not None:
-        require(not stamp['plate'] and type(sculpt) is int and sculpt in (0,1,2,3,6,7),'Select one saved sculpt')
+        require(not stamp['plate'] and type(sculpt) is int and sculpt in SAVED_SCULPTS,'Select one saved sculpt')
         stamp['sculpt']=sculpt
     rebinding=stamp['plate'] or sculpt is not None
     motion=data.get('motion',False)
@@ -517,7 +541,7 @@ def main():
     parser.add_argument('--apply',action='store_true',help='Retry if both queues are still idle')
     poses=parser.add_mutually_exclusive_group()
     poses.add_argument('--open-pose',action='store_true',help='First verify and rebind preserved open-pose sculpt 8 on CPU')
-    poses.add_argument('--sculpt',type=int,choices=(0,1,2,3,6,7),help='Rebind a retained standard or new-sculpt candidate on CPU')
+    poses.add_argument('--sculpt',type=int,choices=SAVED_SCULPTS,help='Rebind a retained standard or alternate sculpt on CPU. Use --open-pose for 8')
     poses.add_argument('--motion',action='store_true',help='Re-cut a retained motion failure without new cameras')
     poses.add_argument('--recordings',action='store_true',help='Recheck a retained hammer failure on the original actor and films')
     args=parser.parse_args()

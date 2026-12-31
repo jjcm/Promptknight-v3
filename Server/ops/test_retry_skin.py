@@ -337,15 +337,47 @@ class TestWorker(unittest.TestCase):
 
     def test_retained_repair_sculpts_use_their_own_receipts(self):
         data=dict(op='inspect',ticket=self.ticket)
-        for attempt in (6,7):
+        for attempt in (6,7,9,10,11):
             with self.assertRaisesRegex(ValueError,'No retained'):
                 retry.prepare(self.root,self.settings,dict(data,sculpt=attempt),keep)
             keep.write(self.work/('build-%d.json'%attempt),dict(id='9'*16))
             self.assertEqual(retry.prepare(self.root,self.settings,dict(data,sculpt=attempt),keep)['sculpt'],attempt)
 
+    def test_alternate_reuses_only_the_sealed_plate_family(self):
+        for i,profile in ((8,'open_pose'),(9,'open_pose'),(10,'clear_face'),(11,'clear_face')):
+            with self.subTest(sculpt=i):
+                work=self.work
+                for name in ('Concepts','Repair/open_pose','Repair/clear_face'):
+                    (work/name).mkdir(parents=True,exist_ok=True)
+                    keep.write(work/name/'choices.json',{'family':name})
+                    if name.startswith('Repair/'):
+                        (work/name/'Concepts').mkdir(exist_ok=True)
+                        (work/name/'reference.jpg').write_bytes(b'expired nested test fixture')
+                        for part in ('spec.json','request.json'):keep.write(work/name/part,{})
+                for name in ('spec.json','choices.json','Repair/guide.json',f'build-{i}.json'):
+                    keep.write(work/name,dict(id='9'*16))
+                dest=work.parent/('stage%d'%i)
+                (dest/'Repair').mkdir(parents=True)
+                with mock.patch.object(retry.subprocess,'run',side_effect=RuntimeError('stop')) as child:
+                    with self.assertRaisesRegex(RuntimeError,'stop'):
+                        retry.recover_plate(work,dest,self.root,keep,sculpt=None if i==8 else i)
+                    command=child.call_args.args[0]
+                    self.assertEqual(command[-2:],[str(i),profile])
+                    self.assertEqual(child.call_args.kwargs['env']['CUDA_VISIBLE_DEVICES'],'')
+                    compile(command[command.index('-c')+1],'<offline>','exec')
+                self.assertEqual(list(dest.glob('Repair/*/choices.json')),[dest/'Repair'/profile/'choices.json'])
+                self.assertEqual(list(dest.glob('build-*.json')),[dest/f'build-{i}.json'])
+                self.assertTrue((dest/'Repair/guide.json').is_file())
+                self.assertFalse(list(dest.rglob('reference.jpg')))
+                keep.write(work/'Repair'/profile/'declined.json',{})
+                (work.parent/('blocked%d'%i)).mkdir()
+                with self.assertRaisesRegex(ValueError,'Declined alternate'):
+                    retry.recover_plate(work,work.parent/('blocked%d'%i),self.root,keep,sculpt=i)
+                (work/'Repair'/profile/'declined.json').unlink()
+
     def test_invalid_selection_leaves_rejected_job_intact(self):
         data=dict(op='prepare',ticket=self.ticket)
-        for choice in (True,False,1.5,'1',-1,4,8):
+        for choice in (True,False,1.5,'1',-1,4,5,8,12):
             with self.assertRaisesRegex(ValueError,'Select one'):
                 retry.prepare(self.root,self.settings,dict(data,sculpt=choice),keep)
         with self.assertRaisesRegex(ValueError,'Select one'):
