@@ -15,10 +15,13 @@ import numpy as np
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 
+from escarpments import carve, approach, notch
+import ridelines
+
 
 ROOT = Path(__file__).resolve().parents[2]
 HOME = ROOT / "Content/Archipelago"
-OUT = ROOT / "Saved/QA/Relief088"
+OUT = ROOT / "Saved/QA/Cliffs089"
 STEP = 3.75
 AXIS = (np.arange(1025) - 512) * STEP
 X, Y = np.meshgrid(AXIS, AXIS)
@@ -185,6 +188,16 @@ def sculpt(land, buffers):
     lift *= ease(0.,1.,margin)
     lift = np.minimum(lift, 315.-base)
     lift = nd.gaussian_filter(lift,.59)
+    banks = json.loads(Path(__file__).with_name('benches.json').read_text())
+    # Every range has a surveyed top lip. The large formations have contour
+    # plans in escarpments.py. All other profiles use the local section book.
+    contours = {"East peak", "Signal ice", "Willow wall", "Great divide", "Eaves", "Dry well",
+                "Old shingle", "Chalice", "Ochre rampart", "Twin reefs", "Crescent"}
+    assert {r[0] for group in chains.values() for r in group} == contours | banks.keys()
+    rock = base + lift
+    carve(rock, base, AXIS, space, banks)
+    approach(rock, base, AXIS, space)
+    lift = np.clip(rock-base, 0., 315.-base)
     # Southwest gully from the sunken camp and a narrower pass pointing
     # toward the dunes. Both were sealed off by a ring of unclimbable slopes.
     ravine(lift,base,[(617,-1370,13,9),(601,-1353,15.7,12),(603,-1335,20,13),
@@ -193,7 +206,10 @@ def sculpt(land, buffers):
                       (971,-562,25.5,11),(995,-560,27.,9)])
     lift[space<2.] = 0.
     lift[lift<.08] = 0.
-    return hotel_shelf(np.rint((base+lift)*100.).astype('<i2'), buffers)
+    rock = base+lift
+    notch(rock, AXIS, space)
+    ridelines.settle(AXIS, rock, space)
+    return hotel_shelf(np.rint(rock*100.).astype('<i2'), buffers)
 
 
 # The Sunspire sits on a shelf between the north ridge and the road.
@@ -307,7 +323,9 @@ def assess(land, heights, buffers):
     train, lot, road = buffers
     base = land['z']*.01
     z = heights*.01
-    assert np.min(z-base)>=0. and z.max()<=315.
+    cut = (z<base)
+    assert np.all((-870.<X[cut]) & (X[cut]<-743.) & (810.<Y[cut]) & (Y[cut]<1032.))
+    assert np.all(z[cut]>35.) and np.min(z-base)>-95. and z.max()<=315.
     rules = [train<=21, lot<=10, road<=14, base<=2.4]
     for kept in rules:
         assert (land["z"][kept]==heights[kept]).all()
@@ -352,10 +370,11 @@ def provisions(land, heights, buffers):
     # gradient can miss a knife edge or connect a ledge by one corner. Use
     # the worse of both actual triangles and reserve margin for the approach.
     nw,ne,sw,se = z[:-1,:-1],z[:-1,1:],z[1:,:-1],z[1:,1:]
-    worst = np.maximum(np.hypot(ne-nw,se-ne),np.hypot(sw-nw,se-sw))/STEP
+    _, worst = ridelines.grades(z)
     footways,_ = nd.label((nw>.9) & (worst<.68))
     principal = np.bincount(footways[footways>0]).argmax()
-    # Test the particular triangle occupied by the coffer, not a smoothed normal.
+    # With both grades below .68 the diagonal rise must be less than a full
+    # grid step, so these candidate cells always keep their original split.
     a, b, c = z[:-1,:-1], z[:-1,1:], z[1:,1:]
     grade = np.hypot(b-a,c-b)/STEP
     fine = nd.minimum_filter((footways==principal).astype('uint8'),size=3)>0
@@ -397,8 +416,12 @@ def provisions(land, heights, buffers):
     usable = (options>=3) & (score==peaks[row,col])
     order = np.argsort(-score,kind='stable')
     order = order[usable[order]]
-    return np.array([(int(row[i])*1025+int(col[i]), int(facing[i]), int(cliff[i])) for i in order],
-                    dtype=[('cell','<u4'),('dir','u1'),('cliff','u1')])
+    choices = [(int(row[i])*len(AXIS)+int(col[i]), int(facing[i]), int(cliff[i])) for i in order]
+    # A ledge can be accessible via a cable even when ordinary scout paths
+    # would reject it. The same check of both terrain triangles still applies.
+    shelf = (grade<.113) & (lots[:-1,:-1]>13.) & (road[:-1,:-1]>10.) & (rail[:-1,:-1]>16.)
+    choices.extend(ridelines.caches(AXIS,z,footways,principal,shelf))
+    return np.array(choices,dtype=[('cell','<u4'),('dir','u1'),('cliff','u1')])
 
 
 def main():
@@ -415,19 +438,21 @@ def main():
         survey(land,land['z']*.01,buffers)
         survey(land,z*.01,buffers,'ranges')
     path = (HOME if args.publish else OUT)/'LanternRelief.pni'
-    export(land,z,source,path)
     rail, lots, road = buffers
     lots = np.minimum(lots, np.hypot(X-HOTEL_EAST, Y-HOTEL_SOUTH)-HOTEL_RADIUS)
     road, markers = apron_road(road)
     candidates = provisions(land,z,(rail,lots,road))
     plot = (ROOT/'Source/PromptsNight' if args.publish else OUT)/'NightSkyPlot.inl'
+    ridelines.verify(AXIS, z*.01, plot.with_name('NightMountainLines.inl'))
+    export(land,z,source,path)
     plot.write_text('// From Tools/Art/relief.py. Centre, clear radius, yaw, type, edition.\n'
                     f'{{FVector({HOTEL_EAST*100:.0f}.,{HOTEL_SOUTH*100:.0f}.,{HOTEL_Z*100:.0f}.),'
                     f'{HOTEL_RADIUS*100:.0f}.f,0.,68,0}}\n')
     plot.with_name('NightSkyDrive.inl').write_text(
         '// Tools/Art/relief.py. Local centimetres from the north forecourt to the dirt road.\n'
         + ''.join(f'{{{x},{y}}},\n' for x,y in markers))
-    stats["candidates"] = [len(candidates),int(candidates["cliff"].sum())]
+    stats["candidates"] = [len(candidates),int((candidates["cliff"]>0).sum())]
+    stats["balconies"] = len(np.unique(candidates["cliff"][candidates["cliff"]>=2]))
     points = candidates.tobytes()
     path.with_name("LanternSupplies.pni").write_bytes(
         struct.pack("<4sIII", b"PNC1",source,len(candidates),zlib.crc32(points))+points)

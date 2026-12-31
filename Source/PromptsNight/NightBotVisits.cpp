@@ -104,7 +104,7 @@ bool FVisit::Choose(ANightFighter& Who,ANightMode& Host,ERole Style,FRandomStrea
     {
         ANightEvent* Signal=Entry.Get();
         if(!Signal || (Signal==Previous.Get() && T<IgnoreUntil))continue;
-        const bool Rail=Signal->Kind==ENightEvent::Cable;
+        const bool Rail=Signal->Kind==ENightEvent::Cable && !Signal->MountainCable();
         const bool Cart=Signal->Kind==ENightEvent::Caravan;
         const bool Drop=Signal->Kind==ENightEvent::Airdrop;
         if(!Rail && !Cart && !Drop)continue;

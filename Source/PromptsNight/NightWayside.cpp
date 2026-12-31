@@ -1,4 +1,5 @@
 #include "NightLandscape.h"
+#include "NightMountainLines.h"
 #include "NightAtlas.h"
 #include "Misc/App.h"
 #include "Misc/Crc.h"

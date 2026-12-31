@@ -1,30 +1,73 @@
-// The island and the relief meshes share the same three-dimensional beds.
-// The colour never depends on tile, triangle, LOD or camera orientation.
-// Keep the wide bedding when fine flakes get too small to resolve.
+// Shared by the collision bed and streamed relief. Build the coordinates
+// in absolute centimetres, so a face keeps its grain when the LOD changes.
+// Two upright projections are enough on the walls. Lean each one slightly
+// over its crest to avoid streaking where a slope meets its grass or snow.
 float span=max(length(px),length(py));
-float2 layerUv=float2(dot(Pos.xy,float2(.83,-.56)),Pos.z)*float2(.000258,.00047);
-float2 fissureUv=float2(dot(Pos.xy,float2(.55,.84)),Pos.z)*float2(.000667,.00141);
-float2 dx0=float2(dot(px.xy,float2(.83,-.56)),px.z)*float2(.000258,.00047);
-float2 dy0=float2(dot(py.xy,float2(.83,-.56)),py.z)*float2(.000258,.00047);
-float2 dx1=float2(dot(px.xy,float2(.55,.84)),px.z)*float2(.000667,.00141);
-float2 dy1=float2(dot(py.xy,float2(.55,.84)),py.z)*float2(.000667,.00141);
 float4 midInk=Texture2DSampleLevel(Pattern,PatternSampler,float2(.5,.5),16.);
-float4 wash=Texture2DSampleGrad(Pattern,PatternSampler,layerUv,dx0,dy0)-midInk;
-float4 rift=Texture2DSampleGrad(Pattern,PatternSampler,fissureUv,dx1,dy1)-midInk;
-float fault=Pos.z+dot(Pos.xy,float2(.045,-.059))+95.*sin(dot(Pos.xy,float2(.00116,.00054)))
-          +38.*sin(dot(Pos.xy,float2(.0021,-.00167))+Pos.z*.00088)+96.*wash.r+37.*rift.g;
-float course=fault/457.;
-float id=floor(course);
-float seam=frac(course);
-float strataFade=1.-smoothstep(60.,170.,span);
-float soften=.011+min(.24,span*.0025);
-float toneBed=frac(id*.381966+.51);
-toneBed=lerp(frac((id-1.)*.381966+.51),toneBed,smoothstep(0.,soften,seam))-.5;
-float gap=min(seam,1.-seam);
-float seamShadow=(1.-smoothstep(0.,soften*1.7,gap))*(1.-smoothstep(5.,59.,span));
-float sunEdge=(1.-smoothstep(.0,soften*2.,abs(seam-.055)))*(1.-smoothstep(5.,39.,span));
-float vein=frac(fault/112.+.43*wash.b);
-float filigree=smoothstep(.71,.91,vein)*(1.-smoothstep(.91,1.,vein))*(1.-smoothstep(2.,16.,span));
-float bands=(.38*toneBed-.42*seamShadow+.21*sunEdge-.12*filigree)*strataFade;
-float grainage=clamp(dot(wash,float4(.75,.19,.43,.16))+dot(rift,float4(.33,.22,.42,.34)),-.32,.38);
-float3 geology=float3(1.,1.,1.)+(bands+grainage)*float3(1.08,.96,.78);
+float2 traceUv=float2(Pos.x+.36*Pos.y,Pos.y-.73*Pos.z)*.00029;
+float2 chipUv=float2(Pos.y-.45*Pos.x,-Pos.z+.41*Pos.x)*.00113;
+float4 wash=Texture2DSampleGrad(Pattern,PatternSampler,traceUv,
+    float2(px.x+.36*px.y,px.y-.73*px.z)*.00029,float2(py.x+.36*py.y,py.y-.73*py.z)*.00029)-midInk;
+float4 rift=Texture2DSampleGrad(Pattern,PatternSampler,chipUv,
+    float2(px.y-.45*px.x,-px.z+.41*px.x)*.00113,float2(py.y-.45*py.x,-py.z+.41*py.x)*.00113)-midInk;
+float amber=smoothstep(.04,.92,-rockBand);
+float2 wallAxis=RockNormal.xy*RockNormal.xy+.025;
+wallAxis*=wallAxis;
+wallAxis/=wallAxis.x+wallAxis.y;
+float2 freq=lerp(float2(.000295,.000252),float2(.000236,.000264),amber);
+float3 bend=Pos.xyz+wash.rgb*float3(51.,41.,65.)+rift.bgr*9.;
+float3 detail=0.;
+float3 average=lerp(float3(.341,.337,.387),float3(.833,.489,.257),amber);
+[unroll]
+for(int plane=0;plane<2;plane++)
+{
+    float3 along=plane==0?float3(.13,1.,.052):float3(-1.,.17,-.087);
+    float3 up=plane==0?float3(.24,-.038,-1.):float3(-.018,-.22,-1.);
+    float2 st=float2(dot(bend,along),dot(bend,up))*freq;
+    float2 ax=float2(dot(px,along),dot(px,up))*freq;
+    float2 ay=float2(dot(py,along),dot(py,up))*freq;
+    // Overlap three prints, and fade out all four borders BEFORE they
+    // wrap. At least one of the three is always well inside the image.
+    float power=0.;
+    float3 mark=0.;
+    [unroll]
+    for(int s=0;s<3;s++)
+    {
+        float2 uv=st+float2(.333333,.666667)*s;
+        float2 cell=floor(uv);
+        float2 p=frac(uv)-.5;
+        float2 edge=.5-abs(p);
+        float w=smoothstep(.012,.215,min(edge.x,edge.y));
+        float3 seed=frac(float3(cell,cell.x+cell.y+float(s)*.77)*float3(.1031,.1030,.0973));
+        seed+=dot(seed,seed.yxz+33.33);
+        seed=frac((seed.xxy+seed.yzz)*seed.zyx);
+        float2 scale=float2(seed.z>.5?-1.:1.,1.)*(.73+.26*seed.x);
+        float2 sampleUV=p*scale+.5+(seed.yz-.5)*(1.-abs(scale));
+        float3 ink=0.;
+        [branch]
+        if(amber<1.)
+            ink+=(1.-amber)*Texture2DSampleGrad(Granite,GraniteSampler,sampleUV,ax*scale,ay*scale).rgb;
+        [branch]
+        if(amber>0.)
+            ink+=amber*Texture2DSampleGrad(Sandstone,SandstoneSampler,sampleUV,ax*scale,ay*scale).rgb;
+        mark+=(ink-average)*w;
+        power+=w*w;
+    }
+    detail+=mark*wallAxis[plane]/max(sqrt(power),.27);
+}
+// Preserve the pigment of the individual crag. Deep fissures darken
+// quickly while a few light edges catch the sun.
+float value=dot(detail,float3(.28,.56,.16))/max(.70,sqrt(dot(wallAxis,wallAxis)));
+float motion=1.-smoothstep(53.,173.,span);
+float shade=clamp(value*(3.7-.96*amber)+.32*wash.r+.23*rift.g,-.65,.72)*motion;
+float3 geology=clamp(1.+shade+.39*(detail-value)*motion,.24,1.95);
+
+// Same snow line on the coarse island bed and on the relief above it.
+// A convex lip gathers a curling cornice. The following wall sheds it.
+// Very high cols hold deeper powder, including on the lee side of a rib.
+float highFrost=smoothstep(14400.,25700.,Pos.z);
+float air=smoothstep(.095,.53,rockBand)*smoothstep(2880.,6890.,Pos.z);
+float settle=lerp(RockNormal.z,bearingZ,.34)+.30*max(shelfLip,0.)-.07*max(-shelfLip,0.);
+settle+=.146*highFrost+.315*wash.r+.216*rift.g+.32*value;
+float rime=air*smoothstep(.475,.61,settle);
+float3 iceColour=float3(.739,.827,.97)+.15*rift.r+.11*wash.g+.22*value;

@@ -17,6 +17,8 @@
 UENUM()
 enum class ENightStrike : uint8 { Air, Dirt, Metal, Panel, Body };
 
+enum class ECableExit : uint8 { Stop, Jump, Arrival };
+
 namespace NightBots { struct FNotes; }
 class UPerformer;
 class UProceduralMeshComponent;
@@ -113,7 +115,7 @@ public:
     bool Passenger() const;
     bool Zipline() const {return Cable!=nullptr;}
     void StartCable(ANightEvent& Line,bool FromTop);
-    void EndCable(bool JumpOff=false);
+    void EndCable(ECableExit Exit=ECableExit::Stop);
     void SlideCable(float Dt);
     UFUNCTION() void OnRep_Cable();
     UPROPERTY(ReplicatedUsing=OnRep_Cable) TObjectPtr<ANightEvent> Cable;
@@ -121,8 +123,9 @@ public:
     UPROPERTY(Replicated) bool FromHigh=false;
     float CableT=-1;
     double SpringCredit=0.;
-    // Only the server scores falls. A deliberate dismount protects one flight.
-    bool CableJump=false;
+    // The server scores the first landing. Other players can see the safe fall.
+    UPROPERTY(ReplicatedUsing=OnRep_CableJump) bool CableJump=false;
+    UFUNCTION() void OnRep_CableJump();
     bool CanUseGun() const {return !HandsBusy() || Passenger();}
     void WeaponClock();
     bool HandsBusy() const {return Downed || Helping || PullProgress()>=0 || Ride!=nullptr || Zipline();}
@@ -255,7 +258,7 @@ public:
     TWeakObjectPtr<ANightFighter> Quarry,Threat;
     float LastShot=-20;
     float LocalZoom=0,CameraFov=0,TravelFov=83,AimLens=0;
-    float ReachView=0,RailView=0,SlideView=0;
+    float ReachView=0,RailView=0,SlideView=0,CableView=0;
     bool LandingDip=false;
     FNightFinishView FinishView;
     UPROPERTY(Replicated) float EndDrop=0;

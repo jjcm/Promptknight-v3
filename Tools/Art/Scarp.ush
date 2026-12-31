@@ -1,5 +1,7 @@
-// Same pigment veins as the island. Keep gems, buds and snow accents clear.
 float3 px=ddx(Pos),py=ddy(Pos);
+float rockBand=Finish.y;
+float3 normalArea=cross(px,py);
+float bearingZ=abs(normalArea.z)*rsqrt(max(1.e-12,dot(normalArea,normalArea)));
+float shelfLip=(Finish.x-.84)*10.;
 //@ beds
-float amount=.81*smoothstep(.32,.76,Finish.x)*(1.-smoothstep(.06,.35,Glow));
-return saturate(Pigment*lerp(float3(1.,1.,1.),geology,amount));
+return saturate(lerp(Pigment*geology,iceColour,rime));

@@ -20,6 +20,7 @@ Bots in Solo and Multiplayer split up over the island’s 18 towns and forts. St
 
 [Browse the island field guide](../Proof/Excursion.html) with the arrow keys or swipe on a phone.
 
+* **Climb the ridges.** Look for gold cables and lanterns on cliff ledges. Ride up, explore the shelf on foot and look for the next landing. Some shelves have a chest. You can use the same line in either direction.
 * **Ride the express.** Watch for the cyan train on the map. Glide onto a roof or ride a zipline to a platform. The train pauses for 12 seconds at each of eight stations. The three cars behind the locomotive carry chests. You can walk, fight and loot while the train moves.
 * **Chase the caravan.** Follow the red marker and look for guards wearing a crest. Fight them or pull them away. After the opening grace period, the chest unlocks when there are no standing guards within 40 m. In practice you can board the wagon without fighting the escort.
 * **Race a supply drop.** Gold on the map marks a parachute descending for 23 seconds. The smoke also tells nearby squads where to look. Find cover before it touches down.
@@ -131,7 +132,7 @@ Press **Tab** for the full breakdown. The first row is yours. The squad total co
 
 ## Getting around
 
-Look around freely while on a zipline. Press **Space** anywhere along the ride to jump off with momentum. Your first landing after jumping off a zipline is safe from any height. On foot, landings from up to **8 m** are safe. A flat landing from 12 m costs 25 HP and one from 18 m costs 50 HP, even with full shields. Landing on a slope reduces the impact, especially when you move downhill. Glider landings and the launch pad’s own lift are safe.
+Look around freely on a zipline. Press **Space** or **E** to jump off with momentum, or ride to the end for a short forward hop. Cyan and gold sparkles mean your next landing is safe from any height. They disappear when you touch down. On foot, landings from up to **8 m** are safe. A flat landing from 12 m costs 25 HP and one from 18 m costs 50 HP, even with full shields. Landing on a slope reduces the impact, especially when you move downhill. Glider landings and the launch pad’s own lift are safe.
 
 **Watch the cross above the service bay.** Drive into the marked lane and stop over the floor marking with a driver in the car. The workshop repairs the hull automatically. Follow the HUD until it says **Hull restored**. The rear shutter opens with **E**. Use the painted number on the side when giving directions to a teammate.
 

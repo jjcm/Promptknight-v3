@@ -4,6 +4,7 @@
 #include "NightFighter.h"
 #include "NightBuggy.h"
 #include "NightEvents.h"
+#include "NightMountainLines.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/CapsuleComponent.h"
@@ -191,15 +192,63 @@ void FNightEcology::Plant(FNightLandscape& Land)
     constexpr int End[8][3]={{55,83,100},{52,78,100},{32,54,86},{41,73,100},
                              {26,74,100},{47,67,100},{24,57,100},{33,51,69}};
     int KeyFor[8][8]{},Rubble[8][2]{};
+    // Reserve the two boarding areas and enough headroom for a rider.
+    // Keep the forest underneath long spans across a gorge.
+    struct FPassage
+    {
+        V A,B;
+        FVector2D Along;
+        double LengthSq;
+        bool Intersects(V Foot,double Radius,double Tall) const
+        {
+            if(FMath::Abs(Foot.X-A.X)>FMath::Abs(Along.X)+Radius ||
+               FMath::Abs(Foot.Y-A.Y)>FMath::Abs(Along.Y)+Radius)return false;
+            const double T=FMath::Clamp((FVector2D(Foot-A)|Along)/LengthSq,0.,1.);
+            const V Near=FMath::Lerp(A,B,T);
+            if(V::DistSquared2D(Foot,Near)>Radius*Radius)return false;
+            // The curved approach always sits above the straight grade.
+            // Allow for the uphill side of a crown brushing the carriage.
+            return Foot.Z+Tall+Radius*(B.Z-A.Z)/FMath::Sqrt(LengthSq)>Near.Z;
+        }
+    };
+    FPassage Lines[NightLines::Count];
+    for(int I=0;I<NightLines::Count;++I)
+    {
+        const auto& Line=NightLines::Routes[I];
+        auto& Path=Lines[I];
+        Path.A=Land.At(Line.AX,Line.AY);
+        Path.B=Land.At(Line.BX,Line.BY);
+        Path.Along=FVector2D(Path.B-Path.A);
+        Path.LengthSq=Path.Along.SizeSquared();
+    }
     int Trunks=0,Stones=0;
     auto& Parts=Land.Architecture.Panels;
     Parts.Reserve(Parts.Num()+N);
     Land.Obstacles.Reserve(Land.Obstacles.Num()+N);
-    for(uint32 I=0;I<N;++I)
+    // The old forest was planted on the gentle slopes of the original
+    // island. Group new cover on individual benches. Keep the same damage,
+    // felling, wind, collision and replication path as a native tree.
+    struct FPlanting { int16 X,Y; uint8 Size,Species; };
+    static constexpr FPlanting Heights[]={
+#include "NightMountainGrove.inl"
+    };
+    FRandomStream Conifer(24831);
+    for(uint32 I=0;I<N+UE_ARRAY_COUNT(Heights);++I)
     {
         float X,Y,Yaw,Height,Width;
         uint8 Region,Choice,Rock,Pad;
-        In<<X<<Y<<Yaw<<Height<<Width<<Region<<Choice<<Rock<<Pad;
+        if(I<N)In<<X<<Y<<Yaw<<Height<<Width<<Region<<Choice<<Rock<<Pad;
+        else
+        {
+            const auto& Fir=Heights[I-N];
+            X=Fir.X*100.f;Y=Fir.Y*100.f;
+            Yaw=Conifer.FRandRange(-PI,PI);
+            Height=Fir.Size*.01f;
+            Width=Conifer.FRandRange(.79f,1.04f);
+            Region=uint8(ENightRegion::Beacon);
+            Rock=Fir.Species>=3;
+            Choice=Rock?Fir.Species-3:Fir.Species;
+        }
         if(Region>=8 || Choice>=(Rock?2:ShoalArt::WildCount(Region)))
         {
             UE_LOG(LogTemp,Fatal,TEXT("Bad plant record %d in Copse.pnf"),I);
@@ -209,7 +258,7 @@ void FNightEcology::Plant(FNightLandscape& Land)
         // The tree's species determines how far its solid stem reaches.
         const FVector2D Foot(X,Y);
         const uint8 Origin=Region;
-        Region=uint8(Stand(NightReach::Climate(Foot),Foot,Whim.FRand()));
+        if(I<N)Region=uint8(Stand(NightReach::Climate(Foot),Foot,Whim.FRand()));
         if(!Rock)
         {
             if(Origin!=Region)
@@ -225,6 +274,12 @@ void FNightEcology::Plant(FNightLandscape& Land)
         // A trunk needs a level root plate. Bare, nearly vertical faces have
         // their own stone details instead of sideways trees or floating cover.
         if(InSunspireCourt(Foot) || Land.Normal(X,Y).Z<(Rock?.68:.795))continue;
+        const double Radius=FMath::Max(340.,(Rock?168.:335.)*Height*Width);
+        const double Tall=(Rock?158.:1090.)*Height;
+        bool InWay=false;
+        for(const FPassage& Path:Lines)
+            if(Path.Intersects(Base,Radius,Tall)){InWay=true;break;}
+        if(InWay)continue;
         FQuat Turn(Up,double(Yaw));
         V Half,Center;
         FTransform Pose;

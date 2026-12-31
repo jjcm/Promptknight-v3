@@ -476,9 +476,9 @@ void FNightLandscape::Surface()
             const auto& W=Climate.Weight;
             float Plants=(W[0]+W[2]+W[3]*.84f+W[5]+W[7]*.64f+W[1]*.26f+W[4]*.038f+W[6]*.124f);
             float Rock=1.-FMath::SmoothStep(.787,.981,Norm.Z);
-            float Shade=FMath::Clamp(.969+.53*(Norm.Z-.93),.68,1.);
+            const float Band=.5f+.5f*NightBeds::Band(Climate);
             float Road=1.f-FMath::SmoothStep(154.f,530.f,RoadDistance({X,Y}));
-            M.Vertex(Spot,Norm,FPaint(C(Plants,Shade,Rock,Road)));
+            M.Vertex(Spot,Norm,FPaint(C(Plants,Band,Rock,Road)));
         }
         NightDrifts::Surface(M,FirstX,FirstY,Side);
         if(FApp::CanEverRender())
@@ -505,10 +505,17 @@ void FNightLandscape::Surface()
             {
                 const double Vertical=M.N[K].Z;
                 if(Vertical>.97)continue;
-                const C Tint=NightBeds::Stone(FVector2D(M.P[K]));
-                const double Exposure=1.-FMath::SmoothStep(.627,.82,Vertical);
+                const C Tint=NightBeds::Stone(NightReach::Climate(FVector2D(M.P[K])));
+                // Match the convex lip on the streamed cliff. Snow can
+                // gather over the lip and trail down across a steep face.
+                double Lip=0.;
+                if(K<Count)
+                {
+                    const double* Z=&Lift[K%(Side+1)+1+(K/(Side+1)+1)*Row];
+                    Lip=NightBeds::Shelf(Z,Row);
+                }
                 Beds.RedGreen[K]=FVector2D(Tint.R,Tint.G);
-                Beds.BlueSlope[K]=FVector2D(Tint.B,Exposure);
+                Beds.BlueSlope[K]=FVector2D(Tint.B,Lip);
             }
         }
         FBlake3 Stamp;

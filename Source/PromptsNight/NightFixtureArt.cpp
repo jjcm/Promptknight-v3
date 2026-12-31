@@ -1,4 +1,5 @@
 #include "NightEvents.h"
+#include "NightMountainLines.h"
 #include "NightAtlas.h"
 #include "NightIsland.h"
 #include "ReefGeometry.h"
@@ -313,15 +314,142 @@ void Shelter(ANightEvent& Spot)
     Spot.Relief(B);
     FitOut(Spot,Ink);
 }
+// The last metre is level with the sheave. The landward end sits a
+// single step above the heightfield. Leave both directions of travel open.
+static void Landing(ANightEvent& Spot,FReefMesh& M,V At,double Run)
+{
+    constexpr double Nose=100.,Beam=163.;
+    const double Length=Run+Nose;
+    const V Middle=At+V(Length*.5-Nose,0,0);
+    Spot.Block(Middle-V(0,0,14),V(Length*.5,Beam,14));
+    if(!Spot.LocalArt())return;
+    const FPaint Cedar(0x975735,.81),Grain(0xc17f49,.77),End(0x683c30,.88),
+        Iron(0x192a41,.46,.37),Paint(0xffac1f,.51,.26),Steel(0xb3b9af,.42,.54);
+    const V Rim=At-V(Nose,0,0);
+    const int Boards=FMath::RoundToInt(Length/27.);
+    const double Plank=Length/Boards;
+    M.Box(Middle-V(0,0,16),V(Length*.5,Beam-12,8),End);
+    for(int I=0;I<Boards;++I)
+    {
+        const V P=Rim+V((I+.5)*Plank,0,-5);
+        M.Box(P,V(Plank*.5-.63,Beam-5,5),I<2?Paint:(I*7)%11<4?Cedar:Grain);
+        for(int S:{-1,1})M.Drum(P+V(0,S*(Beam-29),5),2.7,1.4,Iron,6);
+    }
+    M.Box(Rim+V(1,0,-17),V(6,Beam,15),Iron);
+    for(int I=-3;I<=3;++I)
+        M.Box(Rim+V(-5,I*43,-16),V(1,11,11),Paint,FQuat(V::ForwardVector,.35));
+    for(int S:{-1,1})
+    {
+        const V Outer=Rim+V(19,S*(Beam-19),0);
+        M.Box(Middle+V(0,S*(Beam-12),-24),V(Length*.5,13,19),Cedar);
+        M.Box(Middle+V(0,S*(Beam-2),-7),V(Length*.5,5,8),Iron);
+        // The supports sink individually into the actual bank. A single
+        // fixed-length strut would hang in air on a steep or diagonal cut.
+        auto Depth=[&](V P)
+        {
+            const V W=Spot.WorldPoint(P);
+            return FMath::Max(48.,W.Z-ANightIsland::Height(W.X,W.Y)+39.);
+        };
+        const V Back=Outer+V(Length*.54,0,0);
+        const double H=Depth(Outer);
+        M.Box(Outer-V(0,0,H*.5),V(15,15,H*.5),End);
+        M.Box(Outer-V(0,0,32),V(18,18,17),Iron);
+        M.Box(Outer-V(0,0,H-45),V(18,18,9),Iron);
+        if(H>111.)
+        {
+            const V Low=Outer-V(0,0,H-64.);
+            M.Rod(Low,Back-V(0,0,29),11,Grain,6);
+            M.Rod(Low,Outer-V(0,S*2.*(Beam-19),45),8,Cedar,6);
+        }
+        M.Drum(Outer+V(0,S*19,-32),6,6,Steel,6,AlongY);
+        M.Box(Outer+V(0,S*20,-13),V(16,3,5),Amber);
+    }
+}
+// On the mountain the stop has to read against white snow or a dark
+// chasm, including from the far bank. The boarding side stays open.
+static void LiftHead(FReefMesh& M,V Foot,V Hub,bool Upper)
+{
+    const FPaint Ochre(0xffad13,.33,.2),Saffron(0xffce32,.45,.21),Iron(0x19273d,.41,.46),
+        Steel(0xb1c3c2,.27,.74),Light(0xffbc43,.18,.11,4.);
+    const V Shaft(Hub.X,Hub.Y+93,Foot.Z);
+    const V Top(Shaft.X,Shaft.Y,Hub.Z+54);
+    M.Lathe(Shaft,-55,13,40,40,Iron,8);
+    M.Lathe(Shaft,13,21,40,30,Blue,8);
+    M.Drum(Shaft+V(0,0,22),30,5,Steel,8);
+    for(int I=0;I<6;++I)
+    {
+        const double T=I*PI/3.;
+        M.Drum(Shaft+V(25*cos(T),25*sin(T),26),3.,5,Iron,6);
+    }
+    M.Lathe(Shaft,22,53,24,18,Iron,8);
+    M.Lathe(Shaft,53,Top.Z-Shaft.Z,18,14,Ochre,8);
+    for(int K=0;K<4;++K)
+        M.Drum(Shaft+V(0,0,61+K*22),18.4-K*.24,10,Iron,8);
+    M.Drum(Shaft+V(0,0,140),18,5,Trim,8);
+    M.Drum(Top-V(0,0,102),18,23,Iron,8);
+    M.Rod(Top-V(0,0,102),Hub+V(0,37,21),7,Steel);
+    M.Rod(Top-V(0,0,97),Hub+V(0,39,21),8,Iron);
+    M.Box(Top-V(0,45,12),V(15,69,14),Ochre);
+    M.Box(Top-V(0,48,1),V(16,67,4),Saffron);
+    for(int Sign:{-1,1})
+    {
+        M.Box(Top+V(Sign*15,-45,-13),V(1.5,61,4),Iron);
+        for(int J:{0,1})M.Drum(Top+V(Sign*16,-12-J*77,-13),3.5,4,Steel,6,AlongX);
+    }
+    M.Box(Hub+V(0,0,23),V(8,17,18),Iron);
+    M.Drum(Hub,25,25,Iron,16,AlongY);
+    for(int Sign:{-1,1})
+    {
+        const V Cheek=Hub+V(0,Sign*14,0);
+        M.Drum(Cheek,26,3,Steel,16,AlongY);
+        M.Drum(Cheek+V(0,Sign*2,0),22,4,Ochre,16,AlongY);
+        M.Drum(Cheek+V(0,Sign*5,0),13,6,Iron,12,AlongY);
+        M.Drum(Cheek+V(0,Sign*9,0),6,5,Cyan,8,AlongY);
+    }
+    if(Upper)
+    {
+        const V Pulley=Hub-V(NightLines::Jib,0,0);
+        M.Box(Hub+V(-NightLines::Jib*.5,0,41),V(NightLines::Jib*.5+12,12,13),Saffron);
+        M.Rod(Top-V(0,0,4),Pulley+V(20,0,43),6,Iron);
+        M.Drum(Pulley,23,23,Iron,16,AlongY);
+        for(int S:{-1,1})
+        {
+            const V Plate=Pulley+V(0,S*13,0);
+            M.Drum(Plate,24,4,Steel,16,AlongY);
+            M.Drum(Plate+V(0,S*3,0),19,5,Iron,14,AlongY);
+            M.Box(Plate+V(0,S*7,20),V(9,3,24),Ochre);
+            M.Drum(Plate+V(0,S*11,0),6,4,Light,8,AlongY);
+        }
+    }
+    M.Drum(Top+V(0,0,8),17,9,Iron,12);
+    M.Drum(Top+V(0,0,23),12,22,Light,12);
+    M.Drum(Top+V(0,0,35),15,4,Iron,12);
+    M.Lathe(Top,37,42,15,0,Blue,12);
+    for(double X:{-9.,9.})for(double Y:{-9.,9.})M.Rod(Top+V(X,Y,11),Top+V(X,Y,33),1.5,Deep,5);
+}
 void Cable(ANightEvent& Spot)
 {
     FReefMesh M;
     const auto Q=Spot.GetActorTransform().Inverse();
-    auto Trolley=[&](double T){return Q.TransformPosition(NightEvents::CableSpot(Spot.Origin,Spot.End,T))+V(0,0,184);};
+    const bool Mountain=Spot.MountainCable();
+    auto Trolley=[&](double T){return Q.TransformPosition(Spot.CablePoint(T))+V(0,0,184);};
     for(double T:{0.,1.})
     {
         const V P=Q.TransformPosition(T>0?Spot.End:Spot.Origin);
         const V Root=P+V(0,93,0);
+        if(Mountain)
+        {
+            const V At=Spot.WorldPoint(Root);
+            const int Index=Spot.Number-NightLines::Stations;
+            const bool Upper=T>0 && Index>=0 && Index<NightLines::Count;
+            if(Upper)Landing(Spot,M,P,NightLines::Routes[Index].Deck);
+            const V Foot=Upper?Root:Q.TransformPosition(ANightIsland::At(At.X,At.Y));
+            const V Hub=Trolley(T);
+            const double Half=(Hub.Z+56.-Foot.Z)*.5;
+            Spot.Block(Foot+V(0,0,Half),V(17,17,Half));
+            if(Spot.LocalArt())LiftHead(M,Foot,Hub,Upper);
+            continue;
+        }
         Spot.Block(Root+V(0,0,123),V(11,11,123));
         if(!Spot.LocalArt())continue;
         M.Box(Root+V(0,0,13),V(28,28,19),Blue);
@@ -336,10 +464,32 @@ void Cable(ANightEvent& Spot)
     }
     if(!Spot.LocalArt())return;
     // Keep the wire close to the trolley as it levels out at the platform.
+    // Finish the free span exactly on the sheave even on a long ride.
+    const double Span=V::Dist2D(Spot.Origin,Spot.End);
+    const double Last=Mountain && Span>NightLines::Jib?1.-NightLines::Jib/Span:1.;
+    const FPaint Jacket(0xe28214,.39,.27,.46),Filament(0xffda5b,.27,.17,2.15);
+    if(Mountain)M.Rod(Trolley(Last),Trolley(1.),5.35,Jacket,8);
     constexpr int Segments=66;
     for(int I=0;I<Segments;++I)
     {
-        const V A=Trolley(double(I)/Segments),B=Trolley(double(I+1)/Segments);
+        const V A=Trolley(Last*I/Segments),B=Trolley(Last*(I+1)/Segments);
+        if(Mountain)
+        {
+            // A reflective tracer on the underside reads against both
+            // the snowfield and a shaded wall when looking up the route.
+            const V Below=V(B.Z-A.Z,0,A.X-B.X).GetSafeNormal()*3.5;
+            M.Rod(A,B,5.35,Jacket,8);
+            M.Rod(A+Below,B+Below,3.2,Filament,7);
+            if(I%11==5)
+            {
+                const V Half=(B-A).GetSafeNormal()*12.;
+                M.Rod(A-Half,A+Half,11.,Blue,8);
+                M.Drum(A-V(0,0,13),10,13,Deep,8);
+                M.Globe(A-V(0,0,28),V(12,12,15),FPaint(0xffcb49,.19,.07,4.f),9);
+                M.Drum(A-V(0,0,41),6,4,Blue,8);
+            }
+            continue;
+        }
         M.Rod(A,B,3.8,Deep,8);
         M.Rod(A+V(0,0,21),B+V(0,0,21),1.5,Trim,6);
         if(I%9==3)M.Rod(A,A+.39*(B-A),6,Cyan,8);

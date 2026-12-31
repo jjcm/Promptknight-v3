@@ -112,15 +112,30 @@ float3 hue=paint.rgb;
 
 // Each slope carries the local mix of the eight bedrock colours. Use the
 // continuous vertex gradient for grass caps so tile boundaries never show.
-float steep=Ore.y;
+float groundShade=clamp(.969+.53*(RockNormal.z-.93),.68,1.);
+float rockBand=Tint.g*2.-1.;
+float uphill=smoothstep(.095,.53,rockBand)*smoothstep(2880.,6890.,Pos.z);
+// Continuous slopes let grass and salt fade across diagonal cuts without
+// tracing every triangle. In snow country let a steep face shed its cap
+// right up to the edge of a horizontal bench.
+float3 faceVector=cross(px,py);
+float bearingZ=abs(faceVector.z)*rsqrt(max(1.e-12,dot(faceVector,faceVector)));
+float tilt=lerp(RockNormal.z,bearingZ,.09+.63*uphill);
+float steep=1.-smoothstep(.49,.79,tilt);
+steep*=smoothstep(.001,.09,Mineral.x+Mineral.y+Ore.x);
+// Cold, upward-facing benches collect snow. Keep slopes exposed and
+// preserve the original painting on roads and the lower approach.
+float mantle=uphill*(1.-smoothstep(.23,.82,steep+.32*tuft.r))*(1.-Trail);
+hue=lerp(hue,float3(.76,.85,.985)+.1*tuft.g,.94*mantle);
 float3 stoneTone=hue;
 float mineralMix=0.;
 [branch]
 if(steep>.001)
 {
+    float shelfLip=Ore.y;
     //@ beds
-    float loadStone=smoothstep(.025,.91,steep+.78*wash.r+.52*rift.g);
-    float3 ledge=float3(Mineral.xy,Ore.x)*geology;
+    float loadStone=smoothstep(.16,.81,steep+.38*wash.r+.24*rift.g-.058*uphill);
+    float3 ledge=lerp(float3(Mineral.xy,Ore.x)*geology,iceColour/.89,rime*(1.-Trail));
     float moss=(1.-smoothstep(.26,.83,steep))*.12;
     ledge=lerp(ledge,hue,moss);
     stoneTone=ledge;
@@ -133,7 +148,7 @@ if(steep>.001)
 
 
 [branch]
-if(show.x<=0.)return saturate(hue*Tint.g);
+if(show.x<=0.)return saturate(hue*groundShade);
 
 // UV0 carries real drift depth in centimetres and a soft contact shadow.
 // Lay the sharpest powder just above the foot. The blue undercut follows
@@ -240,4 +255,4 @@ if(show.y*(turf+path)>.02)
     tone*=1.-.28*path*cover.y;
     tone=lerp(tone,lerp(petal,stone,path),.78*cover.x);
 }
-return saturate(lerp(tone*Tint.g,stoneTone*.89,mineralMix*mineralMix*(1.-drift)));
+return saturate(lerp(tone*groundShade,stoneTone*.89,mineralMix*mineralMix*(1.-drift)));

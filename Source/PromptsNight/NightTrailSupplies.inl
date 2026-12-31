@@ -22,9 +22,10 @@ static void Provisions(FNightLandscape& Site,FScout& Scout)
     Scout.Sort(); // Include every wayside scene, too.
     auto& Works=Site.Architecture;
     const int Old=Works.Rooms.Num();
-    int Nooks=0,Cliffs=0;
+    int Nooks=0,Cliffs=0,Landings=0;
+    bool Stocked[NightLines::Count]{};
     const auto Started=FPlatformTime::Seconds();
-    struct FOffer { V Foot; int Facing; bool Backed,Cliff; };
+    struct FOffer { V Foot; int Facing,Landing; bool Backed,Cliff,Coastal=false; };
     TArray<FOffer> Offers;
     for(uint32 I=0;I<Rows;++I)
     {
@@ -32,7 +33,7 @@ static void Provisions(FNightLandscape& Site,FScout& Scout)
         uint8 Direction=0,Backed=0;
         File<<Cell<<Direction<<Backed;
         const uint32 X=Cell%(NightReach::Grid+1),Y=Cell/(NightReach::Grid+1);
-        if(X>=NightReach::Grid || Y>=NightReach::Grid || Direction>=16 || Backed>1)
+        if(X>=NightReach::Grid || Y>=NightReach::Grid || Direction>=16 || Backed>=2+NightLines::Count)
         {
             UE_LOG(LogTemp,Fatal,TEXT("Invalid supply site %u"),I);
             return;
@@ -42,12 +43,11 @@ static void Provisions(FNightLandscape& Site,FScout& Scout)
         // fill the longest stretches of plain. Never place inside cover.
         const double Gap=Scout.Gap(V2(Foot),970.,false);
         if(Gap<212.)continue;
-        Offers.Add({Foot,int(Direction),Backed!=0 || Gap<955.,Backed!=0});
+        Offers.Add({Foot,int(Direction),int(Backed)-2,Backed!=0 || Gap<955.,Backed!=0});
     }
     // Finish the original survey first so every existing socket keeps its
     // index and seed. On a second pass, a chest across a ridge only counts
     // as nearby if the direct approach doesn't involve a substantial climb.
-    const int Surveyed=Offers.Num();
     // Reuse dry clearings from the wayside scout on low coastal ground.
     // Run these last, with the same bedding and six-metre approach checks.
     for(const auto& Seat:Scout.Seats)
@@ -56,21 +56,26 @@ static void Provisions(FNightLandscape& Site,FScout& Scout)
         const V Foot=Site.At(Seat.P.X,Seat.P.Y);
         if(Foot.Z>550. || Scout.Gap(Seat.P,220.,false)<212.)continue;
         const int Facing=FMath::RoundToInt(atan2(-Foot.Y,-Foot.X)*16./Lap);
-        Offers.Add({Foot,Facing,false,false});
+        Offers.Add({Foot,Facing,INDEX_NONE,false,false,true});
     }
-    for(int Pass=0;Pass<3;++Pass)
+    // Append mountain stops after the coastal roll, one per landing.
+    // Reuse the same physical bedding test and six metre approach walk.
+    for(int Pass=0;Pass<4;++Pass)
     for(bool Shelter:{true,false})for(const FOffer& Place:Offers)
     {
         const bool Beach=Pass==2;
-        if(Beach!=(&Place>=Offers.GetData()+Surveyed) || Shelter!=Place.Backed)continue;
+        const bool Upper=Place.Landing>=0;
+        if(Beach!=Place.Coastal || Upper!=(Pass==3) || Shelter!=Place.Backed)continue;
+        if(Upper && Stocked[Place.Landing])continue;
         const V Foot=Place.Foot;
         bool Crowded=false;
         for(int J=0;J<Works.Rooms.Num();++J)
         {
-            const double Limit=Beach?7500.:J<Old?5800.:10700.;
+            const double Limit=Upper?2900.:Beach?7500.:J<Old?5800.:10700.;
             const V Other=Works.Rooms[J].Foot;
             const double Range=V::DistSquared2D(Other,Foot);
             if(Range>=Limit*Limit)continue;
+            if(Upper && FMath::Abs(Other.Z-Foot.Z)>1950.)continue;
             if(Pass==1 && J>=Old && Range>=FMath::Square(6800.))
             {
                 double Low=Foot.Z,High=Foot.Z;
@@ -130,9 +135,10 @@ static void Provisions(FNightLandscape& Site,FScout& Scout)
             Works.Walks.Add(MoveTemp(Walk));
             if(Shelter)++Nooks;
             if(Place.Cliff)++Cliffs;
+            if(Upper){Stocked[Place.Landing]=true;++Landings;}
             break;
         }
     }
-    UE_LOG(LogTemp,Display,TEXT("Night trail supplies: %d locations (%d sheltered, %d beside cliffs), %d candidates, %.1f ms"),
-        Works.Rooms.Num()-Old,Nooks,Cliffs,Offers.Num(),(FPlatformTime::Seconds()-Started)*1000.);
+    UE_LOG(LogTemp,Display,TEXT("Night trail supplies: %d locations (%d sheltered, %d beside cliffs, %d by lifts), %d candidates, %.1f ms"),
+        Works.Rooms.Num()-Old,Nooks,Cliffs,Landings,Offers.Num(),(FPlatformTime::Seconds()-Started)*1000.);
 }

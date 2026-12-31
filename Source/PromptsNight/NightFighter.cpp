@@ -98,6 +98,7 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,CableTime);
     DOREPLIFETIME(ANightFighter,FromHigh);
     DOREPLIFETIME(ANightFighter,Cable);
+    DOREPLIFETIME(ANightFighter,CableJump);
     DOREPLIFETIME(ANightFighter,Shield);
     DOREPLIFETIME(ANightFighter,Takedowns);
     DOREPLIFETIME(ANightFighter,Gun);
@@ -991,7 +992,16 @@ FVector ANightFighter::CameraPoint(FRotator R,float Ads) const
             return Near.Location;
         return Target;
     }
-    const FNightView Plan=FNightView::Plan(Body?Body->Rig.Get():nullptr,R.Pitch,Ads,CrouchAlpha,Gliding);
+    FNightView Plan=FNightView::Plan(Body?Body->Rig.Get():nullptr,R.Pitch,Ads,CrouchAlpha,Gliding);
+    if(CableView>0.f && !Gliding)
+    {
+        // Widen across the shoulder to see the player and the line
+        // together. Never steer the view or interfere with aiming on exit.
+        const double Amount=FMath::SmoothStep(0.f,1.f,CableView)*(1.f-Ads);
+        Plan.Arm+=Amount*94.;
+        Plan.Offset+=Amount*54.;
+        Plan.Raise+=Amount*18.;
+    }
     const FVector Bare=NightBoom::Position(*this,R,Plan,{},Ads);
     const FVector ViewGoal=NightBoom::KeepFrame(*this,R,Plan,Bare);
     // Trial shots and AI convergence must never advance the player's camera.
@@ -1450,6 +1460,7 @@ void ANightFighter::PoseEffects(const FNightDrive& D,float Dt)
 #endif
     if(!FApp::CanEverRender() || GetNetMode()==NM_DedicatedServer)return;
     PresentGlider(Dt);
+    if(Zipline())Body->ShowTrolley(Cable);
     Body->Shade(D.Ground,D.Airborne?D.FloorDistance:0.f);
     auto* Audio=GetWorld()->GetSubsystem<UNightSound>();
     auto Cue=[&](FName Sample,float Gain,float RateShift=1.f)
@@ -1652,6 +1663,8 @@ void ANightFighter::Tick(float Dt)
     }
     if(HasAuthority() && RescueTicket && (!IsValid(Raising) || !Raising->Downed))StopRevive();
     if(Zipline())SlideCable(Dt);
+    if(Zipline() || CableView>0.f)
+        CableView=FMath::FInterpConstantTo(CableView,Zipline()?1.f:0.f,Dt,Zipline()?3.2f:2.6f);
     if(PendingImpact.IsSet() && (FinalHold<=0.f || DownTime()>=FinalHold))
     {
         ShowWound(*PendingImpact);

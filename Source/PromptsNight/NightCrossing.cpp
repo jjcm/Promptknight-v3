@@ -8,6 +8,7 @@
 #include "NightBook.h"
 #include "NightFighter.h"
 #include "NightMode.h"
+#include "NightMountainLines.h"
 #include "NightIsland.h"
 #include "NightAtlas.h"
 #include "NightSound.h"
@@ -90,6 +91,7 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
         State.BattleStart=State.Started=NightRules::Now(GetWorld());
         auto* Site=State.Prepare(true);
         if(!Site || !Site->Ready())return Fail(TEXT("scenery"));
+        if(FParse::Param(Cmd,TEXT("NightLifts")))NightLines::Place(*Server);
         if(Sound && Book && Book->Temporary)Book->Music=0;
         TArray<FString> Lines;
         FString Plan=TEXT("travel");
@@ -184,6 +186,8 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
             if(!Trip.Shield.IsValid())return Fail(TEXT("shield"));
         }
         Hero.Pitch=Drive?Lane.DrivePitch:Sled?-21.f:-11.f;
+        if(!Drive && !Sled && !Vault && FParse::Value(Cmd,TEXT("NightHikePitch="),Hero.Pitch))
+            Hero.Pitch=FMath::Clamp(Hero.Pitch,-65.f,65.f);
         if(Sled)FParse::Value(Cmd,TEXT("NightSlidePitch="),Hero.Pitch);
         if(Drive)FParse::Value(Cmd,TEXT("NightDrivePitch="),Hero.Pitch);
         Spectating=&Hero;

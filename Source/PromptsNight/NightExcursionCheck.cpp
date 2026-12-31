@@ -1,6 +1,7 @@
 #include "NightExcursionCheck.h"
 #if !UE_BUILD_SHIPPING
 #include "NightEvents.h"
+#include "NightMountainLines.h"
 #include "NightDestinations.h"
 #include "NightAtlas.h"
 #include "NightFighter.h"
@@ -119,6 +120,169 @@ struct FFieldTrip
         Pilot.SetViewTarget(Camera.Get());
     }
 };
+// -NightExercise=sights -NightExcursion -NightCliffRide. Start each leg on
+// foot, use the actual interaction selection and let movement carry the
+// rider. A bare capsule sweep cannot catch an inaccessible E prompt.
+struct FAscentCheck
+{
+    enum class EStep : uint8 { Place, Board, Ride, Land, Rest, Shore, Drop };
+    EStep Step=EStep::Place;
+    int Leg=0,Health=0,Shield=0;
+    int Shot=INDEX_NONE;
+    float HoldUntil=0.f;
+    float Since=0.f;
+    double ReleaseZ=0.,MinCarry=DBL_MAX,MaxCarry=0.;
+    bool Rail=false,Airborne=false;
+    bool Run(FFieldTrip& QA,ANightPilot& Pilot,ANightFighter& Hero)
+    {
+        if(Shot!=INDEX_NONE && Leg!=Shot)return Hero.Now()>HoldUntil;
+        const bool Jump=Leg==(Rail?NightLines::Stations:NightLines::Count)*2;
+        // Jump above the middle of the long east-west gully crossing.
+        const int Id=Jump?NightLines::Stations+8:(Rail?0:NightLines::Stations)+Leg/2;
+        const bool Down=Jump || Leg%2;
+        ANightEvent* Line=QA.Find(K::Cable,Id);
+        const float Now=Hero.Now();
+        const V P=Hero.GetActorLocation();
+        auto* Walk=Hero.GetCharacterMovement();
+        auto Fail=[&](const TCHAR* Why)
+        {
+            UE_LOG(LogTemp,Error,TEXT("Ascent failed at %d descending %d stage %d (%s), %.0f %.0f %.0f, HP %d"),
+                   Id,int(Down),int(Step),Why,P.X,P.Y,P.Z,Hero.Health);
+            FPlatformMisc::RequestExitWithStatus(false,41);
+            return false;
+        };
+        if(!Line || !Hero.Standing())return Fail(TEXT("line or rider missing"));
+        const V A=Down?Line->End:Line->Origin,B=Down?Line->Origin:Line->End;
+        auto To=[&](EStep Next){Step=Next;Since=Now;};
+        auto Tap=[&](const FKey& Key)
+        {
+            FInputKeyEventArgs Args{};
+            Args.Key=Key;Args.Event=IE_Pressed;Args.AmountDepressed=1.f;
+            Pilot.InputKey(Args);
+            Args.Event=IE_Released;Args.AmountDepressed=0.f;
+            Pilot.InputKey(Args);
+        };
+        auto Place=[&](V At)
+        {
+            Hero.SetBase(static_cast<FMovementBaseInterfaceData*>(nullptr));
+            Walk->StopMovementImmediately();
+            Walk->SetMovementMode(MOVE_Falling);
+            Hero.SetActorLocation(At,false,nullptr,ETeleportType::TeleportPhysics);
+        };
+        if(Step==EStep::Place)
+        {
+            Place(A+V(0,0,118));
+            Pilot.SetControlRotation(FRotator(-5.,(B-A).Rotation().Yaw,0.));
+            To(EStep::Board);
+            return false;
+        }
+        if(Shot!=INDEX_NONE)
+        {
+            // Record one actual crossing with a view of takeoff and landing.
+            const float T=FVector::Dist2D(A,P)/FVector::Dist2D(A,B);
+            const float Approach=FMath::SmoothStep(.52f,1.f,T);
+            float Pitch=Down?-18.f:FMath::Clamp(float((B-A).Rotation().Pitch)*.78f,2.f,46.f);
+            const double StartYaw=(B-A).Rotation().Yaw;
+            const float Turn=Jump?FMath::SmoothStep(.15f,.75f,T):FMath::SmoothStep(.02f,.88f,T);
+            const float Offset=Jump?FMath::Lerp(-15.f,7.f,Turn):FMath::Lerp(-12.f,4.f,Turn);
+            if(Jump)Pitch=-21.f-32.f*FMath::SmoothStep(.23f,.66f,T);
+            const float Exit=Jump?FMath::SmoothStep(.695f,.87f,T):Approach;
+            Pilot.SetControlRotation(FRotator(FMath::Lerp(Pitch,-10.f,Exit),StartYaw+Offset,0.));
+            HoldUntil=Now+.85f;
+        }
+        const float Elapsed=Now-Since;
+        if(Elapsed>14.f)return Fail(TEXT("timeout"));
+        if(Step==EStep::Board)
+        {
+            if(!Walk->IsMovingOnGround() || Elapsed<(Shot!=INDEX_NONE?1.8f:.34f))return false;
+            if(FNightUse(Hero).Action!=Line)return Fail(TEXT("no ride prompt"));
+            Health=Hero.Health;Shield=Hero.Shield;
+            Tap(EKeys::E);
+            if(Hero.Cable!=Line || Hero.FromHigh!=Down)return Fail(TEXT("boarding"));
+            To(EStep::Ride);
+            return false;
+        }
+        if(Step==EStep::Ride)
+        {
+            if(Jump && FVector::Dist2D(A,P)>=FVector::Dist2D(A,B)*.32)
+            {
+                ReleaseZ=P.Z;
+                Tap(EKeys::SpaceBar);
+                if(Hero.Zipline() || !Hero.CableJump || !Hero.Armed())return Fail(TEXT("jump"));
+                To(EStep::Land);
+            }
+            else if(!Hero.Zipline())
+            {
+                if(Jump || V::Dist2D(P,B)>50. || !Hero.CableJump)return Fail(TEXT("short ride"));
+                Airborne=false;
+                To(EStep::Land);
+            }
+            return false;
+        }
+        if(Step==EStep::Rest)
+        {
+            if(Elapsed<.4f)return false;
+            if(!Walk->IsMovingOnGround() || FNightUse(Hero).Action!=Line)return Fail(TEXT("return trip at rest"));
+            if(!Down && !Rail){To(EStep::Shore);return false;}
+            ++Leg;
+            To(EStep::Place);
+            return false;
+        }
+        if(Step==EStep::Shore)
+        {
+            const V Forward=(B-A).GetSafeNormal2D();
+            const double Out=(P-B)|Forward;
+            const double Run=NightLines::Routes[Id-NightLines::Stations].Deck;
+            if(Out<Run+85.)
+            {
+                if(Elapsed>4.)return Fail(TEXT("obstructed walkway"));
+                Hero.AddMovementInput(Forward,1.f,true);
+                return false;
+            }
+            if(!Walk->IsMovingOnGround() && Elapsed<2.8f)return false;
+            const V Bed=ANightIsland::At(P.X,P.Y);
+            if(!Walk->IsMovingOnGround() || FMath::Abs(Walk->GetActorFeetLocation().Z-Bed.Z)>32.
+               || Health!=Hero.Health)return Fail(TEXT("no solid ground behind landing"));
+            ++Leg;
+            To(EStep::Place);
+            return false;
+        }
+        if(!Walk->IsMovingOnGround())
+        {
+            if(!Hero.CableJump && Step==EStep::Land)return Fail(TEXT("fall credit lost in air"));
+            if(!Jump && Hero.CableJump && Walk->Velocity.Z>0. && (Walk->Velocity|(B-A).GetSafeNormal2D())>375.)
+                Airborne=true;
+            return false;
+        }
+        if(Hero.CableJump)return Fail(TEXT("fall credit survived touchdown"));
+        if(Step==EStep::Drop)
+        {
+            if(Hero.Health>=Health || Hero.Shield!=Shield)return Fail(TEXT("ordinary fall"));
+            UE_LOG(LogTemp,Display,TEXT("Ascent passed %d rides and all shelf exits, dismount safe, next fall cost %d HP, carry %.0f..%.0f cm"),Leg,Health-Hero.Health,MinCarry,MaxCarry);
+            return true;
+        }
+        if(Hero.Health!=Health || Hero.Shield!=Shield)return Fail(TEXT("landing damage"));
+        if(Jump)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Ascent jump %.1f m, HP %d to %d"),(ReleaseZ-P.Z)*.01,Health,Hero.Health);
+            if(ReleaseZ-P.Z<1500.)return Fail(TEXT("short drop"));
+            if(Shot!=INDEX_NONE){++Leg;return false;}
+            // Repeat on the same ground. The gully floor straddles two
+            // triangles, one close to the walkable slope limit. An 18 m
+            // drop still clears the 8 m damage threshold on either side.
+            Place(P+V(0,0,1800));
+            To(EStep::Drop);
+            return false;
+        }
+        const double Carry=(P-B)|(B-A).GetSafeNormal2D();
+        MinCarry=FMath::Min(MinCarry,Carry);MaxCarry=FMath::Max(MaxCarry,Carry);
+        UE_LOG(LogTemp,Display,TEXT("Ascent arrival %d descending %d air %d carry %.0f cm height %.0f cm"),Id,int(Down),int(Airborne),Carry,Walk->GetActorFeetLocation().Z-B.Z);
+        if(!Airborne || Carry<100. || Carry>300.)return Fail(TEXT("end launch"));
+        if(FNightUse(Hero).Action!=Line)return Fail(TEXT("return trip"));
+        To(EStep::Rest);
+        return false;
+    }
+};
 bool Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(const TCHAR*)> Capture)
 {
     static FFieldTrip QA;
@@ -129,12 +293,29 @@ bool Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(co
         QA=FFieldTrip{};
         QA.Scan(World);
         QA.TriggerCheck();
-        QA.Check(QA.Count(K::Coach)==4 && QA.Count(K::Station)==8 && QA.Count(K::Cable)==8,TEXT("four coaches and eight working stops"));
+        QA.Check(QA.Count(K::Coach)==4 && QA.Count(K::Station)==NightLines::Stations &&
+                 QA.Count(K::Cable)==NightLines::Total,TEXT("four coaches, rail and mountain lines"));
         QA.Check(QA.Count(K::Garage)==8 && QA.Count(K::Cavern)==8 && QA.Count(K::Bridge)==8,TEXT("all eight regional workshop, grotto and crossing sites"));
         QA.Check(QA.Count(K::Caravan)==1 && QA.Count(K::Airdrop)>=5,TEXT("scheduled prizes"));
         for(auto* It:QA.All)if(It->Kind==K::Airdrop && It->VisibleOnChart())QA.Check(false,TEXT("future drop visible"));
         for(auto Group:{K::Coach,K::Station,K::Cable,K::Caravan,K::Airdrop,K::Garage,K::Cavern,K::Pad,K::Bridge,K::Barrel,K::Door,K::Window})
             if(!QA.Find(Group)){FPlatformMisc::RequestExitWithStatus(false,41);return false;}
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightCliffRide")))
+    {
+        static FAscentCheck Ascent;
+        if(!Frame)
+        {
+            Ascent=FAscentCheck{};
+            Ascent.Rail=FParse::Param(FCommandLine::Get(),TEXT("NightStationRide"));
+            Mode->Match->Tempo=.03f;
+            int Shot=0;
+            if(FParse::Value(FCommandLine::Get(),TEXT("NightRideShot="),Shot) && Shot>=0 && Shot<=NightLines::Count*2)
+                Ascent.Leg=Ascent.Shot=Shot;
+        }
+        const bool Done=Ascent.Run(QA,Pilot,Hero);
+        if(!Done && Ascent.Shot!=INDEX_NONE && Frame>=20)Capture(*FString::Printf(TEXT("f%04d"),Frame-20));
+        return Done;
     }
     auto Move=[&](V P)
     {
@@ -147,7 +328,8 @@ bool Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(co
     auto* Shop=QA.Find(K::Garage);
     auto* Door=QA.Find(K::Door,Shop->Number);
     auto* Train=QA.Find(K::Coach,1);
-    auto* Line=QA.Find(K::Cable);
+    auto* Line=QA.Find(K::Cable,0);
+    if(!Line){FPlatformMisc::RequestExitWithStatus(false,41);return false;}
     auto* Pad=QA.Find(K::Pad);
     auto* Drop=QA.Find(K::Airdrop);
     if(Frame<49)
@@ -215,7 +397,7 @@ bool Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(co
         const V P=Hero.GetActorLocation();
         QA.Lens(Pilot,P+Line->GetActorRightVector()*630.+V(81,0,129),P);
         if(Frame==184)Capture(TEXT("Zip"));
-        if(Frame==328)QA.Check(!Hero.Zipline() && V::Dist(P,Line->End)<125.,FString::Printf(TEXT("cable reaches platform gap %.1f"),V::Dist(P,Line->End)));
+        if(Frame==328)QA.Check(!Hero.Zipline() && Hero.GetCharacterMovement()->IsMovingOnGround() && Line->Allows(Hero) && V::Dist2D(P,Line->End)>95.,FString::Printf(TEXT("cable reaches platform gap %.1f"),V::Dist(P,Line->End)));
         if(Frame==330)QA.Check(Line->Use(Hero) && Hero.FromHigh,TEXT("ride down"));
         if(Frame==335)
         {

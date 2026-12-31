@@ -1,5 +1,6 @@
 #include "NightWing.h"
 #include "NightFighter.h"
+#include "NightEvents.h"
 #include "Wardrobe.h"
 #include "Performer.h"
 #include "ReefGeometry.h"
@@ -813,6 +814,87 @@ void UPerformer::ShowGlider(bool Active,double Time,FVector Air,double Fold)
         Canopy->SetVisibility(true);
         Rigging->SetVisibility(true);
     }
+}
+
+// The rider keeps the normal air pose. Clip the climbing slings to the
+// same two *moving surface points* the wardrobe fitted for the glider.
+// Short, flying and many-legged characters therefore need no new clip.
+void UPerformer::ShowTrolley(const ANightEvent* Line)
+{
+    using namespace Reef;
+    if(!IsValid(Line) || !Rig || Rig->Riser.Mount[0]<0 || Rig->Riser.Mount[1]<0 ||
+       Skeleton().Num()!=Rig->Rest.Num())
+    {
+        if(Trolley)Trolley->SetVisibility(false);
+        if(Slings)Slings->SetVisibility(false);
+        return;
+    }
+    // Follow the wire rather than the capsule pitch. Slide the hanger a
+    // little uphill so the wheel stays above the head as the rider turns.
+    const V Axis=Line->End-Line->Origin;
+    const double Span=FMath::Max(1.,Axis.Size2D());
+    const double Along=V::DotProduct(GetComponentLocation()-Line->Origin,Axis.GetSafeNormal2D());
+    const double Offset=FMath::Clamp(26.+(Rig->Dimensions.Z-148.)*.53,20.,70.);
+    const double T=FMath::Clamp((Along+Offset)/Span,.004,.996);
+    const FTransform World=GetComponentTransform();
+    const V Hub=World.InverseTransformPosition(Line->CablePoint(T)+V(0,0,184));
+    const V Tangent=Line->CablePoint(T+.002)-Line->CablePoint(T-.002);
+    const V Forward=(Tangent|World.GetUnitAxis(EAxis::X))<0.?-Tangent:Tangent;
+    const FQuat Tilt=World.InverseTransformRotation(Forward.Rotation().Quaternion());
+    const FPaint Iron(0x142639,.42,.42),Trim(0xadbcc5,.3,.6),Honey(0xfeae27,.36,.21),
+        Web(0xfd7522,.7),Signal(0x56f3ff,.25,.17,2.4);
+    if(!Trolley)
+    {
+        FReefMesh Truck;
+        const FQuat Axle(V::ForwardVector,PI*.5);
+        // Two rolling sheaves and their brass side plates. Coordinates in
+        // the frame following the local tangent, X pointing up the cable.
+        for(int S:{-1,1})
+        {
+            const V Wheel(S*12,0,16);
+            Truck.Drum(Wheel,10,18,Iron,14,Axle);
+            for(int F:{-1,1})
+            {
+                Truck.Drum(Wheel+V(0,F*9,0),12,2,Trim,14,Axle);
+                Truck.Drum(Wheel+V(0,F*13,0),8,5,Honey,12,Axle);
+                Truck.Drum(Wheel+V(0,F*16,0),4,3,Iron,10,Axle);
+                Truck.Drum(Wheel+V(0,F*18,0),2,2,Signal,8,Axle);
+            }
+            const V Pin(0,S*13,0);
+            Truck.Box(Pin+V(0,0,12),V(15,2,7),Honey);
+            Truck.Rod(Pin+V(-14,0,13),Pin,3.7,Iron,6);
+            Truck.Rod(Pin+V(14,0,13),Pin,3.7,Iron,6);
+            Truck.Drum(Pin,6,8,Trim,12,Axle);
+            Truck.Drum(Pin+V(0,S*5,0),3,4,Iron,8,Axle);
+        }
+        Trolley=Truck.Render(this);
+    }
+    Trolley->SetRelativeLocationAndRotation(Hub,Tilt);
+    FReefMesh Lines;
+    Lines.P.Reserve(600);Lines.N.Reserve(600);Lines.UV.Reserve(600);
+    Lines.I.Reserve(1200);Lines.Colors.Reserve(600);
+    for(int K=0;K<2;++K)
+    {
+        const double Side=K?1.:-1.;
+        const V Anchor=NightLift::Skin(*Rig,Skeleton(),Rig->Riser.Mount[K]);
+        const V Guide=Anchor+V(-7,Side*5.,4.);
+        const V Pin=Hub+Tilt.RotateVector(V(0,Side*17.,0));
+        const V Fork=Pin+V(-4,Side*8.,-10.);
+        const V SpanVector=Fork-Guide;
+        // Keep identical topology for the update, including a very tall skin
+        // whose shoulder happens to pass right through the spreader.
+        const V Cord=SpanVector.SizeSquared()<.01?V(0,0,.1):SpanVector;
+        Lines.Rod(Anchor,Guide,3.7,Iron,6);
+        Lines.Rod(Pin,Fork,2.9,Trim,6);
+        Lines.Rod(Guide,Guide+Cord,1.85,Web,6);
+        Lines.Rod(Guide+Cord*.12,Guide+Cord*.26,2.65,Iron,6);
+        Lines.Rod(Guide+Cord*.18,Guide+Cord*.21,2.8,Honey,6);
+        Lines.Rod(Guide+Cord*.88,Guide+Cord,2.25,Iron,6);
+    }
+    if(!Slings)Slings=Lines.Render(this);
+    else Slings->UpdateMeshSection_LinearColor(0,Lines.P,Lines.N,Lines.UV,Lines.Colors,{},false);
+    if(!Trolley->IsVisible())Trolley->SetVisibility(true);
+    if(!Slings->IsVisible())Slings->SetVisibility(true);
 }
 
 void FNightWingRest::Bind(const FNightRig& Rig)

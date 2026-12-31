@@ -313,7 +313,7 @@ if(CrewTest || CarTest || ParkingTest || MillTest || ShopTest || RamTest || Trav
                         for(int I=1;I<=Steps;++I)
                         {
                             const double U=double(I)/Steps;
-                            const auto Point=NightEvents::CableSpot(Entry->Origin,Entry->End,Descending?1.-U:U);
+                            const auto Point=Entry->CablePoint(Descending?1.-U:U);
                             const V To=Point+V(0,0,88.);
                             FHitResult Stop;
                             if(GetWorld()->SweepSingleByChannel(Stop,From,To,FQuat::Identity,ECC_Pawn,Shape,Filter))
@@ -328,7 +328,7 @@ if(CrewTest || CarTest || ParkingTest || MillTest || ShopTest || RamTest || Trav
                     }
                 }
                 UE_LOG(LogTemp,Display,TEXT("Night bot cable clearance %d routes, %d obstructions"),Lines*2,Stops);
-                LinesClear=Lines==8 && !Stops;
+                LinesClear=Lines==NightLines::Total && !Stops;
                 // Find the first complete station with a lift. Use its
                 // real stop time, with the storm slowed for this exercise.
                 for(int Second=0;Second<780 && !Signal.IsValid();++Second)

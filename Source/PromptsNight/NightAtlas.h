@@ -36,6 +36,8 @@ namespace NightReach
     };
     void Preload();
     uint32 IslandStamp();
+    // True when the terrain quad uses the diagonal from (i+1,j) to (i,j+1).
+    bool AcrossGrade(int I,int J);
     double Height(double X,double Y);
     float Trail(FVector2D P);
     // How much of the surface at P, in world cm, is asphalt: 1 across the carriageway of a paved

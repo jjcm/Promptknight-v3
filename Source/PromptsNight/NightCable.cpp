@@ -1,4 +1,6 @@
 #include "NightEvents.h"
+#include "NightMountainLines.h"
+#include "Performer.h"
 #include "NightFighter.h"
 #include "NightFX.h"
 #include "NightSound.h"
@@ -12,12 +14,20 @@
 // upper stop the lip begins 116 cm before the anchor, plus up to 38 cm of
 // capsule radius. The most oblique approach stretches that run to 245 cm.
 // A straight line to the anchor hits the fascia on steeper climbs.
-FVector NightEvents::CableSpot(FVector A,FVector B,double Fraction)
+FVector NightEvents::CableSpot(FVector A,FVector B,double Fraction,bool Mountain)
 {
     const double T=FMath::Clamp(Fraction,0.,1.);
     const double Span=FVector::Dist2D(A,B),Remaining=Span*(1.-T);
-    const double Shelf=FMath::Min(285.,Span*.09),Blend=FMath::Min(1900.,Span*.5);
     FVector Spot=FMath::Lerp(A,B,T);
+    if(Mountain && Span>NightLines::Jib)
+    {
+        // A taut free span, followed by a short flat transfer over the
+        // upper landing. The sheave sits just past the outside railing.
+        const double Run=FMath::Min(1.,Span*T/(Span-NightLines::Jib));
+        Spot.Z=FMath::Lerp(A.Z,B.Z,Run)+48.-4.*Run*(1.-Run)*FMath::Min(31.,.006*Span);
+        return Spot;
+    }
+    const double Shelf=FMath::Min(285.,Span*.09),Blend=FMath::Min(1900.,Span*.5);
     if(B.Z>A.Z && Span>1. && Remaining<Blend)
     {
         // Hermite blend with the original grade on the outer side and
@@ -28,6 +38,14 @@ FVector NightEvents::CableSpot(FVector A,FVector B,double Fraction)
     }
     Spot.Z+=48.-4.*T*(1.-T)*FMath::Min(31.,.006*Span);
     return Spot;
+}
+bool ANightEvent::MountainCable() const
+{
+    return Kind==ENightEvent::Cable && Number>=NightLines::Stations;
+}
+FVector ANightEvent::CablePoint(double Fraction) const
+{
+    return NightEvents::CableSpot(Origin,End,Fraction,MountainCable());
 }
 void ANightFighter::StartCable(ANightEvent& Line,bool FromTop)
 {
@@ -49,6 +67,7 @@ void ANightFighter::OnRep_Cable()
 {
     auto* Move=GetCharacterMovement();
     CableT=-1.f;
+    if(!Zipline() && Body)Body->ShowTrolley(nullptr);
     bUseControllerRotationYaw=!Zipline() && !Ride && !Bot;
     if(Zipline())
     {
@@ -62,19 +81,32 @@ void ANightFighter::OnRep_Cable()
     if(GetNetMode()!=NM_DedicatedServer && FApp::CanEverRender())
         GetWorld()->GetSubsystem<UNightSound>()->Event(Zipline()?ENightSoundEvent::ZipStart:ENightSoundEvent::ZipStop,GetActorLocation());
 }
-void ANightFighter::EndCable(bool JumpOff)
+void ANightFighter::OnRep_CableJump()
 {
-    // Predict a local jump as soon as Space is pressed. A passive proxy
-    // waits for the authoritative detach, including normal end-of-line.
-    if(!Zipline() || (!HasAuthority() && !(JumpOff && IsLocallyControlled())))return;
-    FVector Motion(0,0,0);
-    if(JumpOff && IsValid(Cable))
-        Motion=(Cable->End-Cable->Origin).GetSafeNormal2D()*(FromHigh?-817.:817.)+FVector(0,0,354);
+    if(CableJump && GetNetMode()!=NM_DedicatedServer && FApp::CanEverRender())
+        GetWorld()->GetSubsystem<UNightFX>()->SafeFall(*this);
+}
+void ANightFighter::EndCable(ECableExit Exit)
+{
+    // Predict both kinds of launch for the rider. A blocked cable, knock
+    // or forced detach must never carry the rider through an obstacle.
+    if(!Zipline() || (!HasAuthority() && (Exit==ECableExit::Stop || !IsLocallyControlled())))return;
+    const bool Launch=Exit!=ECableExit::Stop && Standing() && IsValid(Cable);
+    FVector Motion=FVector::ZeroVector;
+    if(Launch)
+    {
+        const FVector Ahead=(FromHigh?Cable->Origin-Cable->End:Cable->End-Cable->Origin).GetSafeNormal2D();
+        // Roll off the trolley in the direction of travel, independent of
+        // free look. Aim for two metres of carry on the shorter landings.
+        Motion=Exit==ECableExit::Jump?Ahead*817.+FVector(0,0,354):
+                                       Ahead*(FromHigh?500.:470.)+FVector(0,0,164);
+    }
     Cable=nullptr;
     OnRep_Cable();
-    if(JumpOff && Standing())
+    if(Launch)
     {
-        if(HasAuthority())CableJump=true;
+        CableJump=true;
+        OnRep_CableJump();
         LaunchCharacter(Motion,true,true);
     }
     ForceNetUpdate();
@@ -90,7 +122,7 @@ void ANightFighter::SlideCable(float Dt)
     if(CableT<0 || HasAuthority() || FMath::Abs(Phase-CableT)>.3f)CableT=Phase;
     else {CableT+=Dt;CableT+=FMath::Clamp(Phase-CableT,-.17f*Dt,.17f*Dt);}
     const double Frac=FMath::Clamp(CableT/Duration,0.f,1.f);
-    const FVector Foot=NightEvents::CableSpot(A,B,FromHigh?1.-Frac:Frac);
+    const FVector Foot=Cable->CablePoint(FromHigh?1.-Frac:Frac);
     const FVector At=Foot+FVector(0.,0.,GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
     // Endpoints were surveyed before placing the cable. A car, a
     // teammate or a later prop must still not let us pass through a wall.
@@ -101,7 +133,7 @@ void ANightFighter::SlideCable(float Dt)
         if(Surface.IsValidBlockingHit() && !Cast<ANightFighter>(Surface.GetActor())){EndCable();return;}
     }
     else SetActorLocation(At,false,nullptr,ETeleportType::TeleportPhysics);
-    if(Frac>=1.)EndCable();
+    if(Frac>=1.)EndCable(ECableExit::Arrival);
 }
 bool ANightEvent::Allows(const ANightFighter& Fighter) const
 {
@@ -112,7 +144,10 @@ bool ANightEvent::Allows(const ANightFighter& Fighter) const
     {
         Aim=Kind==ENightEvent::Cable && FVector::DistSquared(Eye,End)<FVector::DistSquared(Eye,Origin)?End:Origin;
         Aim.Z+=90.;
-        if(FVector::DistSquared(Eye,Aim)>FMath::Square(235.))return false;
+        // Let a rider catch the return trolley from rest, including
+        // the extra runout on a downhill landing.
+        const double Reach=Kind==ENightEvent::Cable?275.:235.;
+        if(FVector::DistSquared(Eye,Aim)>FMath::Square(Reach))return false;
     }
     else if(Kind==ENightEvent::Door)
     {
