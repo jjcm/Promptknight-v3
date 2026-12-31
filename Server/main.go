@@ -218,6 +218,9 @@ func (s *server) routes() http.Handler {
 	})
 	s.accounts(m)
 	m.HandleFunc("GET /v1/leaderboard", s.leaderboard)
+	m.HandleFunc("GET /v1/leaderboard/skins", s.leaderboard)
+	m.HandleFunc("GET /v1/players/{username}", s.publicPlayer)
+	m.HandleFunc("GET /v1/showcase/{portrait}", s.showcasePortrait)
 	s.adminRoutes(m)
 	s.social(m)
 	s.studio(m)
@@ -230,7 +233,8 @@ func (s *server) routes() http.Handler {
 	})
 	m.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if p == "/" || p == "/link" || p == "/studio" || p == "/stats" || p == "/leaderboard" || p == "/login" || p == "/signup" || p == "/checkout" {
+		profile := strings.HasPrefix(p, "/players/") && usernamePattern.MatchString(strings.TrimPrefix(p, "/players/"))
+		if profile || p == "/" || p == "/link" || p == "/studio" || p == "/stats" || p == "/leaderboard" || p == "/login" || p == "/signup" || p == "/checkout" {
 			w.Header().Set("Cache-Control", "no-cache")
 			http.ServeFile(w, r, filepath.Join(s.cfg.Web, "index.html"))
 			return

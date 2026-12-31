@@ -28,6 +28,7 @@ void UNightFX::Clear()
     if(Shards)Shards->ClearAllMeshSections();
     if(Light)Light->ClearAllMeshSections();
     Sprites.Reset();
+    Falls.Reset();
     if(Glass)Glass->ClearAllMeshSections();
     if(HeroRound)HeroRound->ClearAllMeshSections();
     if(HeroLight)HeroLight->ClearAllMeshSections();
@@ -129,6 +130,36 @@ void UNightFX::Celebrate(V At)
         Spark(P,Vel,Tint,Style.FRandRange(2,6),Style.FRandRange(.45,3.4),.019,1.12,373);
     }
 }
+void UNightFX::SafeFall(ANightFighter& Rider)
+{
+    if(!Falls.ContainsByPredicate([&](const FSafeFall& F){return F.Rider.Get()==&Rider;}))
+        Falls.Add(FSafeFall{&Rider});
+}
+
+// Four tapered points and a white centre. Batch into the same additive
+// mesh as the other particles, even for simultaneous squad dismounts.
+static void Glint(FReefMesh& Mesh,V P,V Up,V Right,C Tint,float Alpha)
+{
+    const V Normal=(Up^Right).GetSafeNormal();
+    const int J=Mesh.P.Num();
+    Mesh.Vertex(P,Normal,FPaint(C(1.f,1.f,1.f,Alpha)));
+    const V Tip[]={Up,Right,-Up,-Right};
+    for(int I=0;I<4;++I)
+    {
+        const V A=Tip[I],B=Tip[(I+1)%4];
+        Tint.A=Alpha*.36f;
+        Mesh.Vertex(P+A,Normal,FPaint(Tint));
+        Tint.A=Alpha;
+        Mesh.Vertex(P+(A+B)*.23,Normal,FPaint(Tint));
+    }
+    for(int I=0;I<8;++I)Mesh.Tri(J,J+1+I,J+1+(I+1)%8);
+    // Soft coloured glow behind the core keeps it visible in bright snow.
+    Tint.A=Alpha*.56f;
+    Mesh.Vertex(P,Normal,FPaint(Tint));
+    Tint.A=0.f;
+    for(V Axis:Tip)Mesh.Vertex(P+Axis*1.38,Normal,FPaint(Tint));
+    for(int I=0;I<4;++I)Mesh.Tri(J+9,J+10+I,J+10+(I+1)%4);
+}
 void UNightFX::Tick(float Dt)
 {
     NIGHT_TIMED_SCOPE(FX);
@@ -138,7 +169,7 @@ void UNightFX::Tick(float Dt)
     if(!Salvage.IsEmpty() && !W->bIsTearingDown)Debris(Dt);
     const auto* Replay=W->GetGameState<ANightState>();
     const float Clip=Replay?Replay->ReplayAge():-1.f;
-    if((Clip<0.f && !ReelVisible && Sprites.IsEmpty() && !Combat.Live() && FlashTime<=0.f &&
+    if((Clip<0.f && !ReelVisible && Sprites.IsEmpty() && Falls.IsEmpty() && !Combat.Live() && FlashTime<=0.f &&
         (!MuzzleLamp || !MuzzleLamp->IsVisible())) || W->bIsTearingDown)return;
     // Slow only local effects. Preserve network clocks, gameplay and input.
     if(const auto* State=W->GetGameState<ANightState>();State && State->Phase==ENightPhase::Results)
@@ -209,12 +240,43 @@ void UNightFX::Tick(float Dt)
     }
     else if(MuzzleLamp && MuzzleLamp->IsVisible())MuzzleLamp->SetVisibility(false);
     if(Combat.Live())Combat.Draw(W,Dt,Shards,Light);
-    if(Sprites.IsEmpty())return;
+    if(Sprites.IsEmpty() && Falls.IsEmpty())return;
     FReefMesh M;
     const V Eye=PC->PlayerCameraManager->GetCameraLocation();
     const FRotationMatrix Basis(PC->PlayerCameraManager->GetCameraRotation());
     V Up=Basis.GetUnitAxis(EAxis::Z);
     V Right=Basis.GetUnitAxis(EAxis::Y);
+    for(int K=Falls.Num()-1;K>=0;--K)
+    {
+        FSafeFall& F=Falls[K];
+        const auto* Rider=F.Rider.Get();
+        if(!Rider || !Rider->CableJump || !Rider->Standing() || Rider->Zipline() || Rider->Ride || Rider->Gliding)
+        {
+            Falls.RemoveAtSwap(K,1,EAllowShrinking::No);
+            continue;
+        }
+        // Keep the stars in the rider's frame, even at terminal velocity.
+        // Staggered fades hide the wrap as each rises from feet to shoulders.
+        F.Age+=Dt;
+        const V At=Rider->GetActorLocation();
+        const double Distance=V::Dist(At,Eye);
+        if(Distance>6500. || Distance<75.)continue;
+        const float Flash=FMath::Max(0.f,1.f-F.Age*2.5f);
+        for(int I=0;I<14;++I)
+        {
+            const float T=FMath::Frac(I*.619f+F.Age*(1.11f+.117f*(I%4)));
+            const float Pulse=FMath::Square(FMath::Sin(PI*T));
+            const double Angle=I*1.3464+F.Age*(I%2?1.8:-1.5);
+            const double Radius=56.+(I%3)*12.+12.*T;
+            const V P=At+V(Radius*cos(Angle),Radius*sin(Angle),-111.+207.*T);
+            const double Size=(6.4+I%5)*(.44+.56*Pulse)*(1.+.27*Flash);
+            // Leave a clear circle around the reticle while firing in the air.
+            const V Offset=P-Eye;
+            const double Gap=FVector2D(Offset|Right,Offset|Up).SizeSquared()/FMath::Max(1.,Offset.SizeSquared());
+            const float Opacity=Pulse*FMath::SmoothStep(.036*.036,.083*.083,Gap);
+            if(Opacity>.01f)Glint(M,P,Up*Size,Right*(Size*.76),Dye(I%3?0x50f4ff:0xffd05c),Opacity);
+        }
+    }
     for(int K=Sprites.Num()-1;K>=0;--K)
     {
         auto& S=Sprites[K];

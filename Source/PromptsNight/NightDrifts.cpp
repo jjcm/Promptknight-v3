@@ -125,6 +125,11 @@ struct FBuilder
 };
 }
 
+bool Refined(int I,int J)
+{
+    return bool(Book().Cell(I,J));
+}
+
 double Depth(double X,double Y)
 {
     const double U=(X+Half)/Pitch,V=(Y+Half)/Pitch;
@@ -160,8 +165,16 @@ void Surface(Reef::FReefMesh& M,int FirstX,int FirstY,int Side)
         const FCell Cell=Data.Cell(FirstX+I,FirstY+J);
         if(!Cell)
         {
-            M.Tri(A,B,A+1);
-            M.Tri(A,B-1,B);
+            if(AcrossGrade(FirstX+I,FirstY+J))
+            {
+                M.Tri(A,B-1,A+1);
+                M.Tri(A+1,B-1,B);
+            }
+            else
+            {
+                M.Tri(A,B,A+1);
+                M.Tri(A,B-1,B);
+            }
             continue;
         }
         Builder.Add(Cell,{{0,0},A},{{N,N},B},{{N,0},A+1},MaxSplits);

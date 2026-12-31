@@ -13,6 +13,7 @@ struct FNightTraverseState
 {
     float Energy=100, Recovery=0, Lockout=0;
     bool Exhausted=false, Running=false, WasLow=false, JumpArc=false;
+    bool SprintJump=false, SlideQueued=false;
     float Slide=0;
     FVector Heading=FVector::ZeroVector;
     float Pull=0, Duration=0;

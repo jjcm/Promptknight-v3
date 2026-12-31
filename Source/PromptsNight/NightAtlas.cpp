@@ -1,4 +1,5 @@
 #include "NightAtlas.h"
+#include "NightDrifts.h"
 #include "NightSkyDrive.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -79,7 +80,12 @@ struct FIslandBook
             uint32 Index=0;
             int16 Level=0;
             ReliefData<<Index<<Level;
-            if((I && Index<=Last) || Index>=uint32(Expected) || Level<=Land[Index].Z)
+            // This overlay only cuts below the old surface in the deep
+            // Lantern gully. Match the survey bounds in relief.py.
+            const double X=(Index%(Grid+1))*Pitch-Half,Y=(Index/(Grid+1))*Pitch-Half;
+            const bool Cut=X>-87000. && X<-74300. && Y>81000. && Y<103200. && Level>3500;
+            if((I && Index<=Last) || Index>=uint32(Expected) || Level==Land[Index].Z ||
+                (Level<Land[Index].Z && (!Cut || Level<=Land[Index].Z-9500)))
             {
                 UE_LOG(LogTemp,Fatal,TEXT("Invalid elevation entry %u"),I);
                 return;
@@ -121,6 +127,24 @@ const FIslandBook& Atlas()
     static const FIslandBook Book;
     return Book;
 }
+// On a steep diagonal cut a fixed split bridges the top straight to the
+// foot. Select the diagonal running along the contour. Leave mild grades
+// and the pre-tessellated powder banks on their original survey.
+struct FDiagonals
+{
+    TBitArray<> Alternate;
+    FDiagonals():Alternate(false,Grid*Grid)
+    {
+        const FSample* Z=Atlas().Land.GetData();
+        for(int J=0;J<Grid;++J)for(int I=0;I<Grid;++I)
+        {
+            const FSample* Q=Z+I+J*(Grid+1);
+            const int Span=FMath::Abs(Q[0].Z-Q[Grid+2].Z);
+            if(Span>Pitch && Span>FMath::Abs(Q[1].Z-Q[Grid+1].Z)+50 && !NightDrifts::Refined(I,J))
+                Alternate[I+J*Grid]=true;
+        }
+    }
+};
 struct FLookup
 {
     const FSample *A,*B,*C;
@@ -131,11 +155,20 @@ struct FLookup
         const double V=FMath::Clamp((Y+Half)/Pitch,0.,double(Grid));
         int I=FMath::Min(int(U),Grid-1),J=FMath::Min(int(V),Grid-1);
         A=Atlas().Land.GetData()+I+J*(Grid+1);
-        const double DX=U-I,DY=V-J;
-        // Both collision and raster terrain are split SW-NE. Evaluate the
-        // same triangles, including diagonal saddles between four vertices.
-        B=A+(DX>DY?1:Grid+1);
-        C=A+Grid+2;
+        double DX=U-I;
+        const double DY=V-J;
+        if(AcrossGrade(I,J))
+        {
+            DX=1.-DX;
+            B=A+(DX>DY?0:Grid+2);
+            C=A+Grid+1;
+            ++A;
+        }
+        else
+        {
+            B=A+(DX>DY?1:Grid+1);
+            C=A+Grid+2;
+        }
         AB=FMath::Abs(DX-DY);
         AC=FMath::Min(DX,DY);
     }
@@ -150,6 +183,12 @@ struct FLookup
 // NightPaving.cpp answers Paved from its own table and never opens the island file.
 void Preload(){(void)Atlas();(void)Paved(FVector2D::ZeroVector);}
 uint32 IslandStamp(){return Atlas().Stamp;}
+bool AcrossGrade(int I,int J)
+{
+    if(uint32(I)>=Grid || uint32(J)>=Grid)return false;
+    static const FDiagonals Table;
+    return Table.Alternate[I+Grid*J];
+}
 double Height(double X,double Y)
 {
     FLookup S(X,Y);

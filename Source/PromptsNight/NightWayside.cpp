@@ -1,4 +1,5 @@
 #include "NightLandscape.h"
+#include "NightMountainLines.h"
 #include "NightAtlas.h"
 #include "Misc/App.h"
 #include "Misc/Crc.h"
@@ -5927,24 +5928,25 @@ struct FTale
     void (*Tell)(FScene&);
     double Reach,Stray;
     bool Twice;
+    bool Camp=false;
 };
 constexpr int Lands=8,PerLand=6;
 constexpr FTale Tales[Lands*PerLand]={
-    {TEXT("The kettle camp"),&KettleCamp,380.,1100.,true},
+    {TEXT("The kettle camp"),&KettleCamp,380.,1100.,true,true},
     {TEXT("The tea watch"),&TeaWatch,380.,2200.,true},
     {TEXT("The pickers' lunch"),&PickersLunch,380.,1000.,false},
     {TEXT("The watchman's nap"),&WatchmansNap,390.,2600.,true},
     {TEXT("The leaf racks"),&LeafRacks,380.,1600.,true},
     {TEXT("The broken cart"),&BrokenCart,380.,900.,false},
 
-    {TEXT("The base camp"),&BaseCamp,410.,4200.,true},
+    {TEXT("The base camp"),&BaseCamp,410.,4200.,true,true},
     {TEXT("The snow sentries"),&SnowSentries,390.,1000.,true},
     {TEXT("The winter kale"),&WinterKale,380.,2000.,true},
     {TEXT("The ice lanterns"),&IceLanterns,380.,950.,true},
-    {TEXT("The snowed-in tent"),&SnowedIn,380.,3600.,false},
+    {TEXT("The snowed-in tent"),&SnowedIn,380.,3600.,false,true},
     {TEXT("The woodcutters' halt"),&WoodcuttersHalt,380.,1500.,false},
 
-    {TEXT("The garland tent"),&GarlandTent,410.,1200.,true},
+    {TEXT("The garland tent"),&GarlandTent,410.,1200.,true,true},
     {TEXT("The dancer"),&Dancer,380.,1800.,true},
     {TEXT("The painter"),&Painter,380.,1800.,true},
     {TEXT("The beekeeper"),&Beekeeper,380.,2400.,true},
@@ -5952,7 +5954,7 @@ constexpr FTale Tales[Lands*PerLand]={
     {TEXT("The petal hammock"),&PetalHammock,380.,3200.,false},
 
     {TEXT("The pumpkin king"),&PumpkinKing,390.,1900.,true},
-    {TEXT("The woodcutter's tipi"),&WoodcuttersTipi,400.,4200.,true},
+    {TEXT("The woodcutter's tipi"),&WoodcuttersTipi,400.,4200.,true,true},
     {TEXT("The leaf heap"),&LeafHeap,380.,1700.,true},
     {TEXT("The chestnut fire"),&ChestnutFire,380.,2800.,true},
     {TEXT("The honesty stall"),&HonestyStall,380.,900.,false},
@@ -5960,12 +5962,12 @@ constexpr FTale Tales[Lands*PerLand]={
 
     {TEXT("The caravan shade"),&CaravanShade,410.,1400.,true},
     {TEXT("The melon watch"),&MelonWatch,380.,1800.,true},
-    {TEXT("The brazier camp"),&BrazierCamp,410.,2600.,true},
+    {TEXT("The brazier camp"),&BrazierCamp,410.,2600.,true,true},
     {TEXT("The sand boards"),&SandBoards,400.,3600.,true},
     {TEXT("The treasure dig"),&TreasureDig,400.,4800.,false},
     {TEXT("The water bearer"),&WaterBearer,380.,1000.,false},
 
-    {TEXT("The kite camp"),&KiteCamp,420.,2400.,true},
+    {TEXT("The kite camp"),&KiteCamp,420.,2400.,true,true},
     {TEXT("The pinwheel watch"),&PinwheelWatch,390.,1700.,true},
     {TEXT("The hay fort"),&HayFort,390.,1900.,true},
     {TEXT("The shepherd's rest"),&ShepherdsRest,390.,2800.,true},
@@ -5979,12 +5981,12 @@ constexpr FTale Tales[Lands*PerLand]={
     {TEXT("The land yacht"),&LandYacht,430.,2600.,false},
     {TEXT("The flamingo hide"),&FlamingoHide,390.,3800.,false},
 
-    {TEXT("The raft house"),&RaftHouse,420.,3000.,true},
+    {TEXT("The raft house"),&RaftHouse,420.,3000.,true,true},
     {TEXT("The mushroom ward"),&MushroomWard,380.,1500.,true},
     {TEXT("The ghost circle"),&GhostCircle,400.,1900.,true},
     {TEXT("The overturned punt"),&OverturnedPunt,400.,2200.,true},
     {TEXT("The moth sheet"),&MothSheet,380.,2400.,false},
-    {TEXT("The brew camp"),&BrewCamp,390.,3400.,false}};
+    {TEXT("The brew camp"),&BrewCamp,390.,3400.,false,true}};
 
 // The whole of what this file may add. The last tales are dropped before either
 // is passed, and the largest single one is well inside the margin.
@@ -6287,7 +6289,11 @@ static void TellAll(FNightLandscape& Site)
         FScene Scene(Kit,Land,Round,Tale.Reach,Seed,NightReach::Climate(P).Paint);
         Tale.Tell(Scene);
         const bool Stocked=Scene.Stock();
-        if(Stocked)Works.Rooms.Last().Wayside=true;
+        if(Stocked)
+        {
+            Works.Rooms.Last().Wayside=true;
+            if(Tale.Camp)Works.Rooms.Last().Building=Works.Rooms.Num()-1;
+        }
         if(Scene.Painting)Scene.Settle();
         Told.Add({P,Tale.Reach-15.});
         // The review camera stands on the path's side, a little to the open one.
@@ -6313,7 +6319,19 @@ static void TellAll(FNightLandscape& Site)
     UE_LOG(LogTemp,Display,TEXT("Wayside. %d scenes, %d sockets, %d panels, %d boxes, %d silks, %d lamps, %lld triangles. %d not placed. %d seats scouted in %.0f ms, laid in %.0f ms."),
         Told.Num(),Works.Rooms.Num()-OldRooms,Works.Panels.Num()-OldPanels,Site.Obstacles.Num()-OldBlocks,Silks,Works.Lamps.Num()-OldLamps,Triangles,
         Unplaced,Scout.Seats.Num(),1000.*(Scouted-Began),1000.*(Done-Scouted));
+    const int EndScenes=Works.Rooms.Num();
     Provisions(Site,Scout);
+    // Give solitary landmarks the same single-site reserve as a camp.
+    // Assess the finished layout so a nearby beach cache counts as backup.
+    for(int I=OldRooms;I<EndScenes;++I)
+    {
+        auto& Spot=Works.Rooms[I];
+        if(!Works.Rooms.ContainsByPredicate([&](const FNightChestSocket& Other)
+        {
+            return &Spot!=&Other && V::DistSquared2D(Spot.Foot,Other.Foot)<=FMath::Square(7500.) &&
+                FMath::Abs(Spot.Foot.Z-Other.Foot.Z)<1800.;
+        }))Spot.Building=I;
+    }
 }
 }
 

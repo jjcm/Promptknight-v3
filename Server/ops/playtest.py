@@ -327,7 +327,7 @@ def main(opts):
             assert len(request(peer,'social?game=1')['party'])==2
             if opts.update_party=='queued':
                 pick=fixture_skin(1,opts.skin,request(peer,'locker?draw=1'))
-                request(peer,'party?game=1&wire=12',dict(action='ready',ready=True,skin=pick))
+                request(peer,'party?game=1&wire=13',dict(action='ready',ready=True,skin=pick))
             run_game(opts,dest,[accounts[which]])
             assert 'Restart after party departure '+opts.update_party in (dest/'0'/'game.log').read_text(errors='replace')
             for account,s in accounts:

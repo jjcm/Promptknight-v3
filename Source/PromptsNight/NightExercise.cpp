@@ -38,6 +38,7 @@
 #include "NightLineup.h"
 #include "NightCombatCheck.h"
 #include "NightExcursionCheck.h"
+#include "NightMountainLines.h"
 #include "NightFracture.h"
 #include "Components/PoseableMeshComponent.h"
 #include "NightStillLife.h"
@@ -1135,6 +1136,9 @@ void ANightPilot::Exercise(float Dt)
                 if(SurveyGround.IsValid())ANightChest::Place(*Game,*SurveyGround.Get(),Seed);
             }
             else SurveyGround=GetWorld()->SpawnActor<ANightIsland>();
+            if(Game && SurveyGround.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("NightLifts")) &&
+               FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")) && GetNetMode()==NM_Standalone)
+                NightLines::Place(*Game);
             if(Objects && SurveyGround.IsValid())StillLife.Begin(*SurveyGround.Get());
         }
         static const bool Flying=FParse::Param(FCommandLine::Get(),TEXT("NightFly"));

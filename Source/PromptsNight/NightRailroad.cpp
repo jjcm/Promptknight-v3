@@ -1,6 +1,7 @@
 #include "NightEvents.h"
 #include "NightExpressArt.h"
 #include "NightIsland.h"
+#include "NightMountainLines.h"
 #include "NightFighter.h"
 #include "NightMode.h"
 #include "NightRules.h"
@@ -294,7 +295,30 @@ bool NightExcursion::Railroad(ANightMode& Host,int& Next)
             break;
         }
     }
-    return Next>=4+Stations;
+    else
+    {
+        // Group these light fixtures during island warmup. Each owns both
+        // boarding points. Both clients and bots use the same event.
+        static_assert(Stations==NightLines::Stations);
+        const int Amount=FMath::Min(4,4+NightLines::Total-Next);
+        NightLines::Place(Host,Next-4-Stations,Amount);
+        Next+=Amount;
+    }
+    return Next>=4+NightLines::Total;
+}
+void NightLines::Place(ANightMode& Host,int First,int Amount)
+{
+    for(int I=First;I<First+Amount;++I)
+    {
+        const auto& Line=Routes[I];
+        const FVector Lower=ANightIsland::At(Line.AX,Line.AY);
+        // Hang the sheave out beyond the cliff. A short walkable landing
+        // takes the rider the rest of the way to the flat part of the bench.
+        const FVector Shore=ANightIsland::At(Line.BX,Line.BY,21.);
+        const FVector Upper=Shore+(Lower-Shore).GetSafeNormal2D()*double(Line.Deck);
+        const FRotator Facing(0.,(Upper-Lower).Rotation().Yaw,0.);
+        ANightEvent::Spawn(Host,ENightEvent::Cable,FTransform(Facing,Lower),Stations+I,Upper);
+    }
 }
 void ANightEvent::Coach()
 {

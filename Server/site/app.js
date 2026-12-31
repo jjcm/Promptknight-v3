@@ -14,7 +14,7 @@ const samples=[
  ['guest_pea','Pea Pilot','A little pea-headed space explorer with leaf ears and a silvery flight suit.']
 ]
 const title={leaderboard:'Leaderboard',studio:'Skin studio',signup:'Create account',login:'Log in',stats:'Player stats',link:'Link your game',checkout:'Checkout'}
-const here = () => location.pathname.slice(1)
+const here = () => playerPath.test(location.pathname)?'profile':location.pathname.slice(1)
 const draft={prompt:'',lane:'free',ref:'',name:'',preview:'',key:'',sample:0}
 const userState={user:null,social:null,skins:null,stats:null,queue:null,link:'',joined:false,active:false}
 let alertTimer, target='', tick=0, task=false, serial=0, pollBusy=false
@@ -65,7 +65,7 @@ const baseError='<p class="error" role="alert" hidden></p>'
 const comp=icon('compass','rose')
 function nav(){
  const user=userState.user
- const link=(key,name)=>`<a href="/${key}"${here()===key?' aria-current="page"':''}>${name}</a>`
+ const link=(key,name)=>`<a href="/${key}"${here()===key?' aria-current="page"':here()==='profile'&&key==='leaderboard'?' aria-current="true"':''}>${name}</a>`
  $('#navbar').innerHTML=`<a class="brand" href="/"><img src="/assets/Brand.png" alt="" width="60" height="60">${wordmark}</a>
  <nav aria-label="Main">${link('','Game')}${link('studio','Skin studio')}${link('leaderboard','Leaderboard')}${link('stats','Stats')}${user?.admin?link('admin','Admin'):''}</nav>
  <div class="auth">${user?`<a href="/stats" class="btn quiet player">${avatar(0)}<span>${esc(user.username)}</span></a><button class="out" data-action="logout">Log out</button>`:`<a class="btn quiet" href="/login">Log in</a><a class="btn lime" href="/signup">Sign up</a>`}</div>`
@@ -156,7 +156,7 @@ async function download(){
  }
 }
 function privacy(){
- popup(`<h2>Player <em>privacy</em></h2><p>PromptKnight stores your username, email, password hash, friends, match results, per-weapon combat totals and creations. A session cookie keeps you signed in. The public leaderboard shows usernames and aggregate match stats. Your email stays private.</p><p>Use references you have permission to share. Images are resized, stripped of metadata and sent to our generation machine. For troubleshooting, the game administrator can compare the prompt and generated sketch with a private reference thumbnail. Reference thumbnails expire after three newer results of the same kind (completed or failed) and are removed if you cancel. Rapid sends your prompt, resized reference if provided and generated views to fal for sketches and animation. Stripe hosts payment details.</p><p>Your skin appears to other players during a match. If you lose on its trial run, the skin goes into the Blender for other players to use. Avoid personal details in prompts and images.</p><button data-action="close" class="btn lime">Got it</button>`)
+ popup(`<h2>Player <em>privacy</em></h2><p>PromptKnight stores your username, email, password hash, friends, match results, per-weapon combat totals and creations. A session cookie keeps you signed in. Public profiles and leaderboards show usernames, match stats and portraits of skins won or in the Blender. Your email, prompts, reference images and unfinished trials stay private.</p><p>Use references you have permission to share. Images are resized, stripped of metadata and sent to our generation machine. For troubleshooting, the game administrator can compare the prompt and generated sketch with a private reference thumbnail. Reference thumbnails expire after three newer results of the same kind (completed or failed) and are removed if you cancel. Rapid sends your prompt, resized reference if provided and generated views to fal for sketches and animation. Stripe hosts payment details.</p><p>Your skin appears to other players during a match. If you lose on its trial run, the skin goes into the Blender for other players to use. Avoid personal details in prompts and images.</p><button data-action="close" class="btn lime">Got it</button>`)
 }
 
 function authPage(register){
@@ -352,18 +352,100 @@ function studio(){
 }
 
 
+const playerPath=/^\/players\/([a-z0-9_]{3,18})$/i
+const playerLink=name=>'/players/'+encodeURIComponent(name)
+const fmt=n=>Number(n).toLocaleString()
+const winRate=s=>s?.matches?Number((s.wins*100/s.matches).toFixed(1))+'%':'—'
+const avgPlace=s=>s?.matches?'#'+s.averagePlace.toFixed(1):'—'
+const portrait=(s,lazy=true)=>s.image?`<img src="${esc(s.image)}" alt=""${lazy?' loading="lazy"':''}>`:icon('person')
+const skinCount=n=>fmt(n)+(n===1?' skin':' skins')
+const perMatch=s=>s?.matches?(s.eliminations/s.matches).toFixed(1):'—'
+
+function playerShowcase({player:p,skins,records}){
+ const best=skins[0]
+ const stats=[
+  ['crown','Wins',fmt(p.wins)],['bars','Matches',fmt(p.matches)],['bolt','Win rate',winRate(p)],
+  ['target','Eliminations',fmt(p.eliminations)],['compass','Avg. place',avgPlace(p)]
+ ]
+ const collection=skins.map((s,i)=>`<button class="collector" data-owned="${i}" aria-haspopup="dialog">
+  <span class="skinArt">${portrait(s)}<span>${icon('crown')}${fmt(s.wins)}</span></span>
+  <strong>${esc(s.title)}</strong>
+  <span class="skinNums"><b>${winRate(s)} wins</b>${fmt(s.matches)} ${s.matches===1?'match':'matches'}</span>
+ </button>`).join('')
+ const modes=[['solo','Solo'],['party','Multiplayer'],['recent','Last '+records.recent.matches+' '+(records.recent.matches===1?'match':'matches')]]
+ return `<div class="profileTools">
+  <a class="textlink" href="/leaderboard">${icon('arrow')} Leaderboard</a>
+  <button class="textlink" id="copyPlayer"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 .3l3-3a5 5 0 1 0-7-7l-2 2m3 6a5 5 0 0 0-7-.3l-3 3a5 5 0 1 0 7 7l2-2"/></svg>Copy profile link</button>
+ </div>
+ <section class="showcaseHero">
+  <div class="playerIntro"><span class="globalRank">${icon('crown')} Global rank #${fmt(p.rank)}</span>
+   <h1>${esc(p.username)}</h1><a href="#collection">${skinCount(skins.length)} won ${icon('arrow')}</a>
+  </div>
+  ${best?`<button class="signatureSkin" data-owned="0" aria-haspopup="dialog">${portrait(best,false)}<span>${esc(best.title)}</span></button>`:''}
+ </section>
+ <div class="scoreBand">${stats.map(([key,label,value])=>`<div><strong>${value}</strong><span>${icon(key)} ${label}</span></div>`).join('')}</div>
+ <section id="collection"><h2>Skin collection ${sparkle}</h2>
+ ${skins.length?`<div class="collectionGrid">${collection}</div>`:`<p class="boardEmpty">${esc(p.username)} hasn’t won a skin yet.</p>`}</section>
+ <section class="recordSection"><h2>Match breakdown ${sparkle}</h2>
+ <div class="recordGrid">${modes.map(([key,label])=>{
+   const m=records[key]
+   return `<section class="panel"><h3>${label}</h3>${m?`<strong>${winRate(m)} <span>win rate</span></strong>
+    <dl><dt>Wins / matches</dt><dd>${fmt(m.wins)} / ${fmt(m.matches)}</dd>
+    <dt>Top 10</dt><dd>${fmt(m.topTen)}</dd><dt>Elims per match</dt><dd>${perMatch(m)}</dd>
+    <dt>Average place</dt><dd>${avgPlace(m)}</dd></dl>`:'<p>No matches yet.</p>'}</section>`
+ }).join('')}</div></section>`
+}
+
+async function openPlayer(root,username){
+ root.setAttribute('aria-busy','true')
+ try{
+  const data=await api('players/'+encodeURIComponent(username))
+  if(!root.isConnected)return
+  const name=data.player.username
+  document.title=name+' · PromptKnight'
+  root.innerHTML=playerShowcase(data)
+  $('#copyPlayer',root).addEventListener('click',async()=>{
+    const url=location.origin+playerLink(name)
+    try{await navigator.clipboard.writeText(url);notify('Profile link copied.')}
+    catch{popup(`<h2>Profile link</h2><input readonly aria-label="Profile link" value="${esc(url)}">`);$('input',dialog).select()}
+  })
+  root.addEventListener('click',e=>{
+    const trigger=e.target.closest('[data-owned]')
+    if(!trigger)return
+    const s=data.skins[Number(trigger.dataset.owned)]
+    popup(`<div class="fullPortrait">${portrait(s,false)}</div>
+     <h2 id="skinName">${esc(s.title)}</h2><p>${esc(name)} · ${winRate(s)} win rate</p>
+     <dl><dt>Wins / matches</dt><dd>${fmt(s.wins)} / ${fmt(s.matches)}</dd>
+      <dt>Eliminations</dt><dd>${fmt(s.eliminations)}</dd><dt>Top 10</dt><dd>${fmt(s.topTen)}</dd>
+      <dt>Average place</dt><dd>${avgPlace(s)}</dd></dl>`,'trophy','skinName')
+  })
+ }catch(e){
+  if(!root.isConnected)return
+  root.innerHTML=`<section class="boardEmpty"><h1>${e.code===404?'Player not found':'Couldn’t load profile'}</h1>
+   <a class="textlink" href="/leaderboard">View leaderboard</a>
+   ${e.code===404?'':'<button class="textlink" data-action="retry">Try again</button>'}</section>`
+ }finally{root.removeAttribute('aria-busy')}
+}
+
 function leaderboard(){
  const filters=[['','All modes'],['solo','Solo'],['party','Multiplayer']]
  const url=new URLSearchParams(location.search)
  const mode=filters.find(([k])=>k===url.get('mode'))?.[0]||''
- return `<section class="inside wrap leaderboard">
+ const skins=url.get('view')==='skins'
+ const subject=skins?'skin':'player'
+ return `<section class="inside wrap leaderboard${skins?' bySkin':''}">
  <header class="boardTitle"><h1>Leader<em>board</em> ${sparkle}</h1>
- <p>Ranked by wins, then eliminations.</p></header>
+ <p>${skins?'Ranked by win rate, then matches played. Each player counts once per match.':'Ranked by wins, then eliminations.'}</p></header>
+ <div class="boardSwitch">
+ <div class="boardViews"><a href="/leaderboard" data-view="players"${!skins?' aria-current="page"':''}>${icon('friends')} Players</a>
+ <a href="/leaderboard?view=skins" data-view="skins"${skins?' aria-current="page"':''}>${icon('wand')} Skins</a></div>
+ ${skins?`<label class="boardSample"><input id="boardMin" type="checkbox"${url.get('min')==='5'?' checked':''}> 5+ matches</label>`:''}
+ </div>
  <div class="boardBar">
  <div class="boardModes" role="group" aria-label="Match type">${filters.map(([key,label])=>`<button type="button" data-mode="${key}" aria-pressed="${key===mode}">${label}</button>`).join('')}</div>
  <select id="boardPeriod" aria-label="Time period"><option value="">All time</option><option value="week"${url.get('period')==='week'?' selected':''}>Last 7 days</option></select>
  <label class="boardFind"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
- <input type="search" id="boardSearch" maxlength="18" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Find a player" placeholder="Find a player"></label>
+ <input type="search" id="boardSearch" maxlength="${skins?32:18}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Find a ${subject}" placeholder="Find a ${subject}"></label>
  </div>
  <div id="boardData" aria-busy="true"><p class="boardEmpty">Loading standings…</p></div>
  <p id="boardStatus" class="sr" role="status"></p>
@@ -372,23 +454,28 @@ function leaderboard(){
 
 function standings(data,search){
  const prev=data.page>1, next=data.page*data.size<data.total
- const fmt=n=>Number(n).toLocaleString()
- const rows=data.players.map(p=>{
+ const skins=!!data.skins
+ const rows=skins?data.skins.map(s=>`<tr class="place${s.rank<=3?s.rank:'Rest'}">
+  <td><span class="standing">${fmt(s.rank)}</span></td>
+  <th scope="row"><div class="skinRow">${portrait(s)}<div><span class="boardPlayer">${esc(s.title)}</span>
+   <span class="miniRecord">${fmt(s.wins)} wins · ${fmt(s.eliminations)} elims</span></div></div></th>
+  <td class="victories">${winRate(s)}</td><td>${fmt(s.matches)}</td><td>${fmt(s.wins)}</td>
+  <td>${fmt(s.players)}</td><td>${avgPlace(s)}</td></tr>`).join(''):data.players.map(p=>{
    const you=p.username===userState.user?.username
-   const rate=(100*p.wins/p.matches).toFixed(1).replace(/\.0$/,'')+'%'
-   const place='#'+Number(p.averagePlace).toFixed(1)
+   const rate=winRate(p),place=avgPlace(p)
    return `<tr class="place${p.rank<=3?p.rank:'Rest'}${you?' mine':''}">
     <td><span class="standing">${fmt(p.rank)}</span></td>
-    <th scope="row"><span class="boardPlayer">${esc(p.username)}${you?'<b>You</b>':''}</span>
+    <th scope="row"><a class="boardPlayer" href="${playerLink(p.username)}">${esc(p.username)}${you?'<b>You</b>':''}${icon('arrow')}</a>
     <span class="miniRecord">${fmt(p.matches)} ${p.matches===1?'match':'matches'} · ${rate} wins · Avg&nbsp;${place}</span></th>
     <td class="victories">${fmt(p.wins)}</td><td>${fmt(p.eliminations)}</td>
     <td>${fmt(p.matches)}</td><td>${rate}</td><td>${place}</td></tr>`
  }).join('')
- const table=rows?`<table aria-label="Player standings"><thead><tr>
- <th scope="col">Rank</th><th scope="col">Player</th><th scope="col">${icon('crown')} Wins</th>
- <th scope="col"><span>Elim<span class="longLabel">ination</span>s</span></th>
- <th scope="col">Matches</th><th scope="col">Win rate</th><th scope="col">Avg. place</th></tr></thead><tbody>${rows}</tbody></table>`:
- `<p class="boardEmpty">${search?'No players found.':prev?'No more players.':'No matches yet.'}</p>`
+ const headers=skins?['Rank','Skin','Win rate','Matches','Wins','Players','Avg. place']:
+   ['Rank','Player',icon('crown')+' Wins','<span>Elim<span class="longLabel">ination</span>s</span>','Matches','Win rate','Avg. place']
+ const plural=skins?'skins':'players'
+ const table=rows?`<table aria-label="${skins?'Skin':'Player'} standings"><thead><tr>
+ ${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`:
+ `<p class="boardEmpty">${search?`No ${plural} found.`:prev?`No more ${plural}.`:skins?'No skins match these filters.':'No matches yet.'}</p>`
  const pager=prev||next?`<div class="boardPages"><button data-page="${data.page-1}" ${prev?'':'disabled'}>Previous</button>
  ${rows?`<span>${data.page} of ${Math.ceil(data.total/data.size)}</span>`:''}
  <button data-page="${data.page+1}" ${next?'':'disabled'}>Next</button></div>`:''
@@ -399,6 +486,8 @@ let refreshStandings=null
 function bindLeaderboard(){
  const root=$('.leaderboard'), data=$('#boardData'), status=$('#boardStatus')
  const field=$('#boardSearch'), period=$('#boardPeriod'), modes=[...root.querySelectorAll('[data-mode]')]
+ const minimum=$('#boardMin'), skins=!!minimum
+ const group=skins?'skins':'players'
  let timer, request=0, page=1, last=''
  async function load(quiet=false){
    clearTimeout(timer)
@@ -408,15 +497,26 @@ function bindLeaderboard(){
    const params=new URLSearchParams()
    if(mode)params.set('mode',mode)
    if(period.value)params.set('period',period.value)
-   const path='/leaderboard'+(params.size?'?'+params:'')
+   const boardURL=view=>{
+      const link=new URLSearchParams(params)
+      if(view==='skins'){
+        link.set('view','skins')
+        if(minimum?.checked)link.set('min','5')
+      }
+      return '/leaderboard'+(link.size?'?'+link:'')
+   }
+   for(const link of root.querySelectorAll('[data-view]'))link.href=boardURL(link.dataset.view)
+   const path=boardURL(group)
+   if(minimum?.checked)params.set('min','5')
    if(here()==='leaderboard'&&location.pathname+location.search!==path)history.replaceState({},'',path)
    if(q)params.set('q',q)
    if(page>1)params.set('page',page)
    if(!quiet)data.setAttribute('aria-busy','true')
    try{
-     const result=q&&!/^[a-zA-Z0-9_]+$/.test(q)?{players:[],total:0,size:25,page:1}:await api('leaderboard?'+params)
+     const result=!skins&&q&&!/^[a-zA-Z0-9_]+$/.test(q)?{players:[],total:0,size:25,page:1}:
+       await api((skins?'leaderboard/skins?':'leaderboard?')+params)
      if(!root.isConnected||current!==request)return
-     if(page>1&&!result.players.length){
+     if(page>1&&!result[group].length){
        page=Math.max(1,Math.ceil(result.total/result.size))
        return load()
      }
@@ -426,7 +526,7 @@ function bindLeaderboard(){
        last=data.innerHTML=html
        if(focused)data.querySelector('.boardPages button:not(:disabled)')?.focus({preventScroll:true})
      }
-     status.textContent=`${result.total} ranked ${result.total===1?'player':'players'}`
+     status.textContent=`${result.total} ranked ${result.total===1?group.slice(0,-1):group}`
    }catch(e){
      if(!root.isConnected||current!==request)return
      if(quiet&&last){status.textContent='Couldn’t refresh standings.';return}
@@ -442,6 +542,7 @@ function bindLeaderboard(){
    reset()
  }))
  period.addEventListener('change',reset)
+ minimum?.addEventListener('change',reset)
  field.addEventListener('input',()=>{
    ++request;tick=0;clearTimeout(timer)
    timer=setTimeout(reset,200)
@@ -463,6 +564,7 @@ function profiles(){
  return `<section class="inside wrap stats">
  <section class="profile panel">
  <div class="profileCover"></div><div class="name">${avatar(0)}<div><h1>${esc(p.username)}</h1><span>${owned} skin${owned===1?'':'s'} unlocked</span></div></div>
+ ${s.matches?`<a class="btn quiet publicLink" href="${playerLink(p.username)}">${icon('globe')} Public profile ${icon('arrow')}</a>`:''}
  <a class="btn lime" href="/studio">${icon('wand')} Create a skin ${icon('arrow')}</a>
  <a class="btn outline" href="/link">Link game ${icon('arrow')}</a>
  <button class="textlink" data-action="download">${icon('save')} Download game</button>
@@ -519,6 +621,12 @@ function show(){
  nav()
  refreshStandings=null
  if(page==='leaderboard'){main.innerHTML=leaderboard();bindLeaderboard();return}
+ if(page==='profile'){
+   document.title='Player profile · PromptKnight'
+   main.innerHTML='<section class="inside wrap publicPlayer"><p class="boardEmpty">Loading profile…</p></section>'
+   openPlayer($('.publicPlayer',main),location.pathname.match(playerPath)[1])
+   return
+ }
  main.innerHTML=page==='login'||page==='signup'?authPage(page==='signup'):page==='stats'?profiles():page==='link'?linkPage():page==='studio'||page==='checkout'?studio():home()
 }
 function signOut(){
@@ -843,7 +951,7 @@ document.addEventListener('submit',e=>{
 })
 document.addEventListener('click',e=>{
  const a=e.target.closest('a[href]')
- if(a && a.origin===location.origin && (a.pathname==='/'||title[a.pathname.slice(1)]) && !a.hasAttribute('download') && !a.getAttribute('href').startsWith('#') && !e.metaKey&&!e.ctrlKey&&!e.shiftKey&&e.button===0){
+ if(a && a.origin===location.origin && (a.pathname==='/'||title[a.pathname.slice(1)]||playerPath.test(a.pathname)) && !a.hasAttribute('download') && !a.getAttribute('href').startsWith('#') && !e.metaKey&&!e.ctrlKey&&!e.shiftKey&&e.button===0){
    e.preventDefault()
    if(!task)go(a.pathname+a.search+a.hash)
    return

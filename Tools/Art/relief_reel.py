@@ -13,6 +13,7 @@ import zlib
 import numpy as np
 from scipy import ndimage as nd
 
+from ridelines import grades
 from relief import AXIS, HOME, OUT, STEP, clearances, read
 
 REGIONS = ('Tea', 'Snow', 'Bloom', 'Maple', 'Dune', 'Gold', 'Mirror', 'Marsh')
@@ -30,11 +31,8 @@ def uploaded(land, stamp):
 
 
 def cells(z):
-    # NightAtlas uses the NW/SE diagonal. Require both triangles of each
-    # square to be below the 46 degree walk limit. Never cut a blocked corner.
-    u, v = np.diff(z, axis=1)/STEP, np.diff(z, axis=0)/STEP
-    slope = np.maximum(np.hypot(u[:-1], v[:, 1:]), np.hypot(u[1:], v[:, :-1]))
-    level = .5*(z[:-1, :-1]+z[1:, 1:])
+    # Both triangles must be under 46 degrees. Never cut a blocked corner.
+    level, slope = grades(z)
     walk = (level > .55) & (slope <= tan(radians(46)))
     labels, _ = nd.label(walk)
     mainland = labels == np.bincount(labels[walk]).argmax()

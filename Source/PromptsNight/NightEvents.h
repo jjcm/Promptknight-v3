@@ -29,7 +29,7 @@ namespace NightEvents
     bool Locomotive(UWorld* World,FVector& Position,float& SpeedCm);
     FTransform TrainPose(int32 Seed,double T,int Index,float* Speed=nullptr);
     void Chart(TArray<FVector2D>& Path,TArray<FVector2D>& Stops);
-    FVector CableSpot(FVector A,FVector B,double Fraction);
+    FVector CableSpot(FVector A,FVector B,double Fraction,bool Mountain);
 }
 
 UCLASS()
@@ -46,6 +46,8 @@ public:
     static ANightEvent* Nearby(const ANightFighter& Fighter);
     bool Use(ANightFighter& Fighter);
     bool Allows(const ANightFighter& Fighter) const;
+    bool MountainCable() const;
+    FVector CablePoint(double Fraction) const;
     FString Verb() const;
     FString Hint() const;
     void Strike(ANightFighter* Author,int Damage,FVector Point,FVector Normal);

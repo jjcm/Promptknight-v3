@@ -12,6 +12,7 @@
 #include "NightBotProfile.h"
 #include "NightBotDrive.h"
 #include "NightBotVisits.h"
+#include "NightMountainLines.h"
 #include "NightWeather.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"

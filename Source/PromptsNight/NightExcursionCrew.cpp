@@ -5,6 +5,8 @@
 #include "NightEvents.h"
 #include "NightFighter.h"
 #include "NightMode.h"
+#include "NightMountainLines.h"
+#include "InputKeyEventArgs.h"
 #include "NightPilot.h"
 #include "NightRules.h"
 #include "NightUse.h"
@@ -60,14 +62,16 @@ void NightExcursionCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRe
     if(Time>Start+51.)return Fail(TEXT("took too long"));
     auto* Rider=Server?Remote:Local;
     if(!Rider || (!Server && Match.Phase!=ENightPhase::Battle))return;
+    const bool Ravine=FParse::Param(FCommandLine::Get(),TEXT("NightCrewRavine"));
     ANightEvent *Shutter=nullptr,*Cable=nullptr,*Coach=nullptr;
     for(TActorIterator<ANightEvent> It(World);It;++It)
     {
         if(It->Kind==K::Door && It->Number==0)Shutter=*It;
-        if(It->Kind==K::Cable && (!Cable || It->Number<Cable->Number))Cable=*It;
+        if(It->Kind==K::Cable && (Ravine?It->Number==NightLines::Stations+8:(!Cable || It->Number<Cable->Number)))Cable=*It;
         if(It->Kind==K::Coach && It->Number==1)Coach=*It;
     }
     if(!Cable || !Coach)return;
+    const V From=Ravine?Cable->End:Cable->Origin,To=Ravine?Cable->Origin:Cable->End;
     auto Warp=[&](ANightFighter& F,V Pos,FRotator Face)
     {
         auto* M=F.GetCharacterMovement();
@@ -118,15 +122,15 @@ void NightExcursionCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRe
     }
     if(Server && Stage==1 && DoorSeen && Time-DoorAt>1.1)
     {
-        Warp(*Local,Cable->End+FVector(0.,171.,110.),Cable->GetActorRotation());
-        Warp(*Rider,Cable->Origin+V(0.,0.,97.),Cable->GetActorRotation());
+        Warp(*Local,To+FVector(0.,171.,110.),Cable->GetActorRotation());
+        Warp(*Rider,From+V(0.,0.,97.),(To-From).Rotation());
         Stage=2;
         UE_LOG(LogTemp,Display,TEXT("Island crew boarding cable %d %.3f"),Cable->Number,T);
     }
-    if(!Server && DoorSeen && !PressedLift && !Rider->Zipline() && V::Dist(P,Cable->Origin)<145. &&
+    if(!Server && DoorSeen && !PressedLift && !Rider->Zipline() && V::Dist(P,From)<145. &&
        FNightUse(*Rider).Action==Cable)
     {
-        Pilot.SetControlRotation((Cable->End-Cable->Origin).Rotation());
+        Pilot.SetControlRotation((To-From).Rotation());
         Pilot.Interact();
         PressedLift=true;
     }
@@ -135,10 +139,41 @@ void NightExcursionCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRe
         Zipped=true;
         UE_LOG(LogTemp,Display,TEXT("Island crew saw ride %.3f"),T);
     }
-    if(Zipped && !Rider->Zipline() && V::Dist(P,Cable->End)<148. && Arrived<0.)
+    static bool PressedJump=false,Detached=false;
+    static double ReleaseZ=0.;
+    static int StartHP=0;
+    if(Ravine && !Server && Rider->Zipline() && !PressedJump && V::Dist2D(P,From)>.30*V::Dist2D(From,To))
+    {
+        FInputKeyEventArgs Key{};
+        Key.Key=EKeys::SpaceBar;Key.Event=IE_Pressed;Key.AmountDepressed=1.f;
+        Pilot.InputKey(Key);
+        Key.Event=IE_Released;Key.AmountDepressed=0.f;
+        Pilot.InputKey(Key);
+        PressedJump=true;
+    }
+    if(Ravine && Zipped && !Rider->Zipline() && !Detached)
+    {
+        if(!Rider->CableJump || (!Server && !PressedJump))return Fail(TEXT("jump not accepted"));
+        Detached=true;
+        ReleaseZ=P.Z;
+        StartHP=Rider->Health;
+    }
+    const double Carry=(P-To)|(To-From).GetSafeNormal2D();
+    const bool BackOnFoot=Rider->GetCharacterMovement()->IsMovingOnGround() &&
+                          (Ravine?(Detached && P.Z<ReleaseZ-1500.):(Carry>90. && V::Dist2D(P,To)<300.));
+    if(Zipped && !Rider->Zipline() && BackOnFoot && Arrived<0.)
     {
         Arrived=Time;
-        UE_LOG(LogTemp,Display,TEXT("Island crew landed on station %.3f"),T);
+        if(Ravine)
+        {
+            if(Rider->CableJump || !Rider->Standing() || Rider->Health!=StartHP)return Fail(TEXT("jump landing"));
+            UE_LOG(LogTemp,Display,TEXT("Island crew dismount fall %.1f hp %d"),(ReleaseZ-P.Z)*.01,Rider->Health);
+        }
+        else
+        {
+            if(Rider->CableJump || !Rider->Standing())return Fail(TEXT("station landing"));
+            UE_LOG(LogTemp,Display,TEXT("Island crew landed on station %.3f carry %.0f cm"),T,Carry);
+        }
         if(!Server)Capture(TEXT("Landing"));
     }
     if(Server && Stage==2 && Arrived>0 && Time-Arrived>1.0 && T>8.)

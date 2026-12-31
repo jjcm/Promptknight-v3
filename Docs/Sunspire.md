@@ -180,6 +180,8 @@ The report in `Saved/Tests/Sunspire/distance01/Detail.json` counts each visible 
 
 ### Ridge survey
 
+This survey covers 0.8.8. See [cliffs and ravines](Cliffs.md) for the reshaped ridges, playable shelves and zipline routes in 0.8.9.
+
 [The 54 crossings](../Proof/Validation/Island/088/Routes.json) compare the base atlas with the relief overlay. Each route starts and ends on opposite sides of a hand-drawn ridge, near its highest point. The two endpoints are reachable in **both** maps. The search measures 3D walk distance, rejects squares if either ground triangle is steeper than 46°, and never cuts across a blocked diagonal. It ignores buildings, jumping, vehicles and gliders.
 
 For these targeted crossings the median walk grew by **40.8%**. Of 54 routes, 38 grew by more than a quarter. The largest walkable region still contains **98.825%** of walkable terrain cells. These figures describe the selected ridges. They cannot predict average travel time in a match.

@@ -5,6 +5,7 @@
 #include "NightAnimator.h"
 #include "Performer.generated.h"
 
+class ANightEvent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPoseableMeshComponent;
@@ -28,6 +29,7 @@ public:
     void Shade(const FNightGround* Ground,float Altitude=0.f);
     void ShowGlider(bool Active,double Time,FVector Air,double Fold=0.);
     bool GliderVisible() const;
+    void ShowTrolley(const ANightEvent* Line);
     void Pose(FName Clip,float Phase);
     void Rehearse(int Weapon,float Time,int Profile=0);
     void Drive(const FNightDrive& Driver,float Delta);
@@ -80,6 +82,8 @@ private:
     int AssistCount=0;
     bool WasDriving=false;
     void Grippers(const FNightDrive* Action);
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Trolley;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Slings;
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Canopy;
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Rigging;
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Thruster;

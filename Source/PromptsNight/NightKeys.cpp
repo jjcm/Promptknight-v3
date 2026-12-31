@@ -119,10 +119,14 @@ void ANightPilot::Interact()
     // Choose the verb from the seat the player can actually see. Both
     // requests are reliable, but a second press can beat replication of
     // the first one. It must never turn an entry into an immediate exit.
-    const auto* F=Fighter();
+    auto* F=Fighter();
     if(!F || !F->Alive())return;
     if(F->Downed)return;
-    if(F->Zipline())ServerAction(NightKeys::LeaveCable,0);
+    if(F->Zipline())
+    {
+        ServerAction(NightKeys::LeaveCable,0);
+        if(!HasAuthority())F->EndCable(ECableExit::Jump);
+    }
     else if(IsValid(F->Ride))ServerAction(NightKeys::ExitRide,F->DriveTicket);
     else if(const FNightUse Use(*F);Use.Patient || Use.Van)
     {
@@ -191,7 +195,7 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
     if(!F || !F->Standing())return;
     if(Action==NightKeys::LeaveCable)
     {
-        if(F->Zipline())F->EndCable(true);
+        if(F->Zipline())F->EndCable(ECableExit::Jump);
         return;
     }
     if(Action==NightKeys::ExitRide)
@@ -775,8 +779,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         }
         if(K==EKeys::SpaceBar && !Repeated && CanTravel() && Fighter()->Zipline())
         {
-            ServerAction(NightKeys::LeaveCable,0);
-            if(!HasAuthority())Fighter()->EndCable(true);
+            Interact();
             return true;
         }
         if(InputMap)

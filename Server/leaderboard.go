@@ -22,6 +22,17 @@ type standing struct {
 	Average      float64 `json:"averagePlace"`
 }
 
+const playerRanks = `
+ WITH totals AS (
+  SELECT p.id uid, p.username, SUM(r.rank=1) wins, SUM(r.eliminations) elims,
+         COUNT(*) matches, AVG(r.rank) average
+    FROM rounds r JOIN admin_players p ON p.id=r.uid
+   WHERE r.played>=? AND (?='' OR r.mode=?)
+   GROUP BY p.id
+ ), ranked AS (
+  SELECT RANK() OVER (ORDER BY wins DESC, elims DESC) place, * FROM totals
+ )`
+
 func (s *server) leaderboard(w http.ResponseWriter, r *http.Request) {
 	if s.limit(w, "board/"+addr(r), 120, 60) {
 		return
@@ -32,28 +43,28 @@ func (s *server) leaderboard(w http.ResponseWriter, r *http.Request) {
 	if raw := params.Get("page"); raw != "" {
 		page, _ = strconv.Atoi(raw)
 	}
-	if page < 1 || page > 40000 || !playerFragment.MatchString(q) ||
+	skins := r.URL.Path == "/v1/leaderboard/skins"
+	validName := playerFragment.MatchString(q)
+	if skins {
+		validName = skinFragment.MatchString(q)
+	}
+	if page < 1 || page > 40000 || !validName ||
 		(mode != "" && mode != "solo" && mode != "party") || (period != "" && period != "week") {
-		bad(w, "Choose a valid mode, period, player or page.")
+		bad(w, "Choose a valid mode, period, name or page.")
 		return
 	}
 	since := int64(0)
 	if period == "week" {
 		since = s.sec() - 7*86400
 	}
+	if skins {
+		s.skinStandings(w, r, mode, since, q, page)
+		return
+	}
 	// Rank the full eligible field before searching or paging. In particular,
 	// "_" is a literal character in a username, never a wildcard. Exact ties
 	// share a place and are ordered by name only for stable pagination.
-	rows, err := s.db.QueryContext(r.Context(), `
- WITH totals AS (
-  SELECT p.username, SUM(r.rank=1) wins, SUM(r.eliminations) elims,
-         COUNT(*) matches, AVG(r.rank) average
-    FROM rounds r JOIN admin_players p ON p.id=r.uid
-   WHERE r.played>=? AND (?='' OR r.mode=?)
-   GROUP BY p.id
- ), ranked AS (
-  SELECT RANK() OVER (ORDER BY wins DESC, elims DESC) place, * FROM totals
- ), matched AS (
+	rows, err := s.db.QueryContext(r.Context(), playerRanks+`, matched AS (
   SELECT * FROM ranked WHERE INSTR(LOWER(username),LOWER(?))>0
  ), paged AS (
   SELECT * FROM matched ORDER BY place,username COLLATE NOCASE LIMIT ? OFFSET ?

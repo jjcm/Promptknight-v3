@@ -6,6 +6,7 @@
 #include "NightFX.generated.h"
 
 class UProceduralMeshComponent;
+class ANightFighter;
 
 struct FNightSpark
 {
@@ -32,6 +33,7 @@ public:
     }
     void Slide(AActor& Rider,FVector At,FVector Travel,const FHitResult& Floor,float Strength);
     void Celebrate(FVector At);
+    void SafeFall(ANightFighter& Rider);
     void Spark(FVector Point,FVector Velocity,FLinearColor Hue,float Size,float Duration,float Trail,float Drag,float Gravity);
     void Burst(FVector Point,FVector Normal,int Count,uint32 Color,float Spread,float Size,float Life);
     void Wreck(UProceduralMeshComponent* Shell,const TArray<TObjectPtr<UProceduralMeshComponent>>& Rims,FVector Motion);
@@ -47,6 +49,12 @@ private:
     void Debris(float Dt);
     TArray<FPiece> Salvage;
     ShoalArt::FImprints Imprints;
+    struct FSafeFall
+    {
+        TWeakObjectPtr<ANightFighter> Rider;
+        float Age=0.f;
+    };
+    TArray<FSafeFall> Falls;
     TArray<FNightSpark> Sprites;
     UPROPERTY(Transient) TObjectPtr<AActor> Stage;
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Glass;

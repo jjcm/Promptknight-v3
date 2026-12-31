@@ -9,6 +9,23 @@ def paint_texture(stem):
     assert texture,stem
     return node('TextureObject',-1160,0,texture=texture,sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
 
+def wall_texture(stem):
+    name='T_'+stem
+    if not L.does_asset_exist(BASE+'/'+name):
+        task=setopts(u.AssetImportTask(),filename=str(tool_dir/(name+'.png')),
+                     destination_path=BASE,destination_name=name,automated=True,save=True)
+        A.import_asset_tasks([task])
+        tex=L.load_asset(BASE+'/'+name)
+        assert tex,name
+        # The shader reads the original painted channel values as relief.
+        setopts(tex,srgb=False,compression_settings=u.TextureCompressionSettings.TC_DEFAULT)
+        assert L.save_loaded_asset(tex,False)
+    return paint_texture(stem)
+
+def bed_inputs():
+    return dict(Pattern=paint_texture('Meadow'),Granite=wall_texture('Granite'),
+                Sandstone=wall_texture('Sandstone'),RockNormal=node('PixelNormalWS'))
+
 def stone_source(key):
     source=(tool_dir/(key+'.ush')).read_text()
     assert source.count('//@ beds')==1
@@ -16,7 +33,7 @@ def stone_source(key):
 
 material('M_Lawn',two_sided=False)
 col=node('VertexColor')
-lawn=dict(Pattern=paint_texture('Meadow'),Palette=paint_texture('Palette'),Pos=node('WorldPosition'),Tint=col,
+lawn=dict(**bed_inputs(),Palette=paint_texture('Palette'),Pos=node('WorldPosition'),Tint=col,
           Trail=(col,'A'),Bank=node('TextureCoordinate',coordinate_index=0),
           Mineral=node('TextureCoordinate',coordinate_index=1),Ore=node('TextureCoordinate',coordinate_index=2),
           Spur=node('TextureCoordinate',coordinate_index=3))
@@ -30,10 +47,10 @@ save()
 material('M_Scarp',two_sided=False)
 col=node('VertexColor')
 stone_uv=node('TextureCoordinate',coordinate_index=0)
-stone_colour=calc(stone_source('Scarp'),dict(Pattern=paint_texture('Meadow'),Pigment=col,
+stone_colour=calc(stone_source('Scarp'),dict(**bed_inputs(),Pigment=col,
     Pos=node('WorldPosition'),Glow=(col,'A'),Finish=stone_uv))
 prop(stone_colour,'BASE_COLOR')
 prop(calc('return saturate(Finish.x);',{'Finish':stone_uv},1),'ROUGHNESS')
-prop(calc('return saturate(Finish.y);',{'Finish':stone_uv},1),'METALLIC')
+prop(const(0.),'METALLIC')
 prop(calc('return C*(.057+Glow*4.);',{'C':stone_colour,'Glow':(col,'A')}),'EMISSIVE_COLOR')
 save()
