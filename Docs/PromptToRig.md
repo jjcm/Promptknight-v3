@@ -345,6 +345,14 @@ We started checking the [posed drawing used for the video](../Tools/Forge/camera
 
 In the [camera replay](../Proof/Validation/Timing/GPU/ReferenceContacts.json) we tried five weapons on 71 biped rigs and measured the same holds at two more angles. Of 1,065 poses, 14 missed the trigger target by over 1 cm and three had cheek interference. The revised holds cleared both checks. Measuring the surface separately caught six loose contacts on the supporting side, all on a single early wing rig that failed the stretch check. The 53 rigs that passed both sets of initial poses had zero surface gaps over 1.5 cm in 1,590 contacts. Only the five regular holds go to the camera.
 
+### Is a six millimetre error worth correcting?
+
+One sniper ready loop passed its one-centimetre release limit but raised a 6.008 mm warning at the trigger hand. The median error over 112 frames was zero. That distinction matters. Moving the rifle for the entire take would have changed the support hand and a sight line that already worked.
+
+We ran the existing arm solver on the short reach error, keeping the rifle and wrist orientation fixed. The worst joint error fell below 0.01 mm. After packing, the deepest palm overlap fell from 4.99 mm to 2.37 mm. The peak surface gap stayed at 1.36 mm and the support hand measurements were unchanged. These measurements come from a replay of one take.
+
+The [trigger arm check](../Tools/Forge/rear_grip.py) now considers small corrections on ready loops above the 1.5 mm review line. A tightly folded elbow can require a large change to close even a small gap. We keep the original if a joint would move more than 1.5 cm or the new pose fails motion, sleeve or hand contact checks. A [regression test](../Tools/Forge/test_rear_grip.py) exercises both outcomes with the same input error.
+
 ### Where does the scope go when the head fills half the screen?
 
 We found a character whose palms both met the gun. The sniper scope still went through its face on recoil. The support arm was nearly straight, so pushing the whole weapon forward would pull the fingers off the rail.

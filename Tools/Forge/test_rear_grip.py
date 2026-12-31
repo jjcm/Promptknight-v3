@@ -9,7 +9,7 @@ from test_short_reach import clip_for
 import rear_grip
 
 
-def sample(amount=6.,folded=True,name='reload_smg'):
+def sample(amount=6.,folded=True,name='reload_smg',*,bend=None):
     a=clip_for([],half=34,arm=23).actor
     a.p[a.index['elbowR']]=[0,70,111]
     a.p[a.index['wristR']]=[0,87,111]
@@ -19,7 +19,8 @@ def sample(amount=6.,folded=True,name='reload_smg'):
     for t in np.linspace(0,2*np.pi,64,endpoint=False):
         q=pose.Pose(a)
         q.point('shoulderR',pose.rz(-1.19))
-        q.point('elbowR',pose.rz((1.20 if name.startswith('carry_') else 1.72) if folded else .04))
+        angle=1.20 if name.startswith('carry_') else 1.72
+        q.point('elbowR',pose.rz((angle if folded else .04) if bend is None else bend))
         q.fk()
         f=q.at('wristR')-q.at('shoulderR')
         q.weapon=q.at('palmR')-f/np.linalg.norm(f)*amount*(.55+.45*np.cos(t))
@@ -28,6 +29,33 @@ def sample(amount=6.,folded=True,name='reload_smg'):
 
 
 class RearGrip(unittest.TestCase):
+    def test_small_ready_miss_requires_surface_and_motion_checks(self):
+        original=sample(.6008,name='ready_sniper',bend=1.20)
+        before=rear_grip.error(original)
+        with patch.object(rear_grip,'safe',return_value=True),patch('cheek_room.stable',return_value=True) as stable:
+            fixed=rear_grip.fit(original,'ready')
+            self.assertIsNot(fixed,original)
+            self.assertIs(stable.call_args.args[0],fixed)
+            self.assertLess(rear_grip.length(rear_grip.error(fixed)).max(),.001)
+            self.assertLess(fixed.meta['trigger_refit']['shift_cm'],1.5)
+            np.testing.assert_array_equal(before,rear_grip.error(original))
+            for a,b in zip(original.poses,fixed.poses):
+                np.testing.assert_array_equal(a.weapon,b.weapon)
+                np.testing.assert_array_equal(a.weaponR,b.weaponR)
+                np.testing.assert_array_equal(a.rot('wristR'),b.rot('wristR'))
+                np.testing.assert_array_equal(a.at('palmL'),b.at('palmL'))
+            # The same gap with a tightly folded elbow would move the arm
+            # more than three cm. A cosmetic correction must not do this.
+            folded=sample(.6008,name='ready_sniper')
+            self.assertIs(rear_grip.fit(folded,'ready'),folded)
+            stable.return_value=False
+            self.assertIs(rear_grip.fit(original,'ready'),original)
+            self.assertEqual(stable.call_count,2)
+        with patch.object(rear_grip,'candidate',side_effect=AssertionError):
+            for good in (sample(.14,name='ready_smg'),fixed):
+                self.assertIs(rear_grip.fit(good,'ready'),good)
+            self.assertIs(rear_grip.fit(original,'reload'),original)
+
     def test_folded_reach(self):
         src=sample()
         before=rear_grip.error(src)

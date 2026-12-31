@@ -132,9 +132,18 @@ def fit(clip,style,*,reserve=None):
             # margin here can flip the elbow across the shoulder plane.
             pad=.24
         elif reserve is not None:pad=float(np.clip(reserve,.45,13.))
-        if peak<=1. and pad<=1.5:return clip
+        # Ready loops can miss the trigger by a few millimetres for only a
+        # few frames. Keep the stock and wrist orientation fixed and allow a
+        # small arm correction only if the actual palms still pass review.
+        fine=peak<=1. and pad<=1.5
+        if fine:
+            if style!='ready' or peak<=.15:return clip
+            pad=.24
         out,shift=candidate(clip,delta,pad)
-        if shift<.01 or not safe(clip,out):return clip
+        if shift<.01 or (fine and shift>1.5) or not safe(clip,out):return clip
+        if fine:
+            import cheek_room
+            if not cheek_room.stable(out):return clip
     except (ValueError,FloatingPointError,ArithmeticError):
         return clip
     out.meta['trigger_refit']=dict(before_cm=round(peak,4),shift_cm=round(shift,4),
