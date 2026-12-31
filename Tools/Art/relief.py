@@ -199,6 +199,7 @@ def sculpt(land, buffers):
 # The Sunspire sits on a shelf between the north ridge and the road.
 # Dimensions are surveyed on the 3.75 m lattice. Keep a clear 65 m square
 # including enough surrounding vertices for both triangles at its edges.
+# The source atlas uses image coordinates. In the HUD +X is north and +Y east.
 HOTEL_EAST, HOTEL_SOUTH, HOTEL_Z = 915., 401.25, 78.5
 HOTEL_RADIUS = 38.
 
@@ -424,7 +425,7 @@ def main():
                     f'{{FVector({HOTEL_EAST*100:.0f}.,{HOTEL_SOUTH*100:.0f}.,{HOTEL_Z*100:.0f}.),'
                     f'{HOTEL_RADIUS*100:.0f}.f,0.,68,0}}\n')
     plot.with_name('NightSkyDrive.inl').write_text(
-        '// Tools/Art/relief.py. Local centimetres from the east forecourt to the dirt road.\n'
+        '// Tools/Art/relief.py. Local centimetres from the north forecourt to the dirt road.\n'
         + ''.join(f'{{{x},{y}}},\n' for x,y in markers))
     stats["candidates"] = [len(candidates),int(candidates["cliff"].sum())]
     points = candidates.tobytes()

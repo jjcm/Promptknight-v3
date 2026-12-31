@@ -1,6 +1,6 @@
 // The eight windows in the back of the HOTEL blade form a gallery.
-// The east stair follows the light from the hills to the coast. On the
-// west stair the same views have a different hour and the sun has set.
+// The north stair follows the light from the hills to the coast. On the
+// south stair the same views have a different hour and the sun has set.
 // All the glass, including the lettering, belongs to the sign panel.
 struct FTravelGlass
 {
@@ -10,7 +10,7 @@ struct FTravelGlass
     const double Scale;
 
     // Work in a 416 x 134 landscape window. The last frame fits the
-    // narrow crest. Light on the west view comes from the other side.
+    // narrow crest. Light on the south view comes from the other side.
     V Map(Pt P,int Layer)const
     {
         return Face.At((Evening?-1.:1.)*Scale*P.X,Scale*P.Y,Layer*.24);

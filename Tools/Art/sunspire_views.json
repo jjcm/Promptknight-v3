@@ -40,9 +40,17 @@
     ["Water gardens","The bronze pair","Herons,93160,39640,7982,-0.901,-62.346,74,water","A separate jet arcs from each beak. Take out either bird to leave the other pouring into the pool."],
     ["Water gardens","Eddies","FloorRipple,93464,39296,8193,-77.681,89.170,76,water","Three currents in the marble lead from the lobby to the pool. The outer two turn toward the centre."],
     ["Water gardens","Fan lights","Shade,93120,39615,8025,23.381,-35.146,79,water","The three lights above the pool are mounted on the floor of the gallery upstairs."],
-    ["Water gardens","East landing","Planters,93172,39526,8411,-6.787,-54.336,83,water","Birds of paradise bloom in the troughs above the herons. Up on the narrower decks three clusters replace five."],
+    ["Water gardens","North landing","Planters,93172,39526,8411,-6.787,-54.336,83,water","Birds of paradise bloom in the troughs above the herons. Up on the narrower decks three clusters replace five."],
     ["Ceilings","Check-in office","Suite103,91520,39794,8023,-4.069,-96.964,89,water","A row of stepped lamps follows the shape of the brass bell."],
     ["Ceilings","Table for two","Suite105,92340,39794,8023,-4.069,-83.036,89,water","Two warm circles of opal glass mark the café. The hanging cup rack stays to the side of both."],
     ["Ceilings","A reading light","Lamp102,90605,40522,7997,18.664,86.059,82,water","A brass lattice wraps the lamp in the library. Double lines cross at the corners like a tooled book cover."],
-    ["Ceilings","The music room","Lamp106,92325,40522,7997,18.664,86.059,82,water","The largest rosette in the guest wing hangs above the piano and cello."]
+    ["Ceilings","The music room","Lamp106,92325,40522,7997,18.664,86.059,82,water","The largest rosette in the guest wing hangs above the piano and cello."],
+    ["Stairs","From reception","FirstRiser,92920,40012,8011,2.157,-5.481,84,water","The dark red runner turns up over each riser on the way to the second floor."],
+    ["Stairs","Through the railing","StepClose,93318,39975,8367,7.395,38.853,70,water","Brass diamonds and fans alternate along each flight. The blue enamel matches the runner."],
+    ["Stairs","The way back","WelcomeWing,93655,39950,8190,-14.291,39.968,70,water","Follow the red arrows down to the lobby. The compass set into the marble picks out the two colours of the flights."],
+    ["Stairs","One flight left","PoolTurn,89440,40070,11954,-9.593,174.030,80,water","The south staircase opens to the sky on the last turn before the pool."],
+    ["Postcards","At first light","TeaDay,93716,40127,8597,7.212,-0.354,83,water","The first poster inside the north sign shows the pagoda at Tea Terraces."],
+    ["Postcards","Reflections","FlatsNight,89284,40123,10117,7.212,179.646,83,water","The pictures on the south staircase take you around the island after dark."],
+    ["Postcards","The red train","RidgeDay,93716,40127,10497,7.212,-0.354,83,water","The railway cuts across Snowcap Ridge. Follow the steam above the viaduct."],
+    ["Postcards","Wish you were here","DownsNight,89284,40123,11257,7.212,179.646,83,water","The last picture on the south side shows the Grand Sunspire itself. Its four clock faces look out over Goldwind Downs."]
 ]

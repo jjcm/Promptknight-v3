@@ -1,4 +1,4 @@
-// Tools/Art/relief.py. Local centimetres from the east forecourt to the dirt road.
+// Tools/Art/relief.py. Local centimetres from the north forecourt to the dirt road.
 {3250,780},
 {3332,775},
 {3412,773},

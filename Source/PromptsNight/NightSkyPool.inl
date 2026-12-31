@@ -1,4 +1,4 @@
-// North roof. The deck can balance on either slab. Everything on the
+// West roof. The deck can balance on either slab. Everything on the
 // inside of the tile rim breaks with the basin, towels stay on the deck.
 struct FSkyPool
 {
