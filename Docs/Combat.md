@@ -69,7 +69,7 @@ bash Tools/ue.sh exercise -nullrhi -NightSandbox -NightExercise=sights -NightChe
 
 * Aim with the centre dot. The inner tips of the four marks follow the spread through the current lens. A small gap keeps the dot clear on precise shots. Very wide cones stop at the edge of the reticle. The outer tips kick on firing.
 * On a semi-auto, watch the marks refill between shots. In a sniper scope, look for the short sweep below the dot. Press up to 75 ms before the cycle ends and hold to fire once when ready. Release to cancel. A reload or a weapon change clears the early press.
-* The opening kick goes straight up. Learn the sideways movement of a longer burst, or release and let the sight settle. Pull back to catch a kick at any point. An upgraded optic keeps the same fine mouse movement on screen at full aim. **Camera kick** adds a little roll around the aiming dot. Turning it off keeps the weapon's recoil.
+* The opening kick goes straight up. Riptide keeps kicking straight up when its Epic trigger speeds up. On automatic pistols, SMGs and rifles, learn the sideways movement of a longer burst, or release and let the sight settle. Pull back to catch a kick at any point. An upgraded optic keeps the same fine mouse movement on screen at full aim. **Camera kick** adds a little roll around the aiming dot. Turning it off keeps the weapon's recoil.
 * A scoped opponent can give away a sightline with a glint. Break contact behind a building or rock. At range you may hear a bullet pass before its muzzle report reaches you.
 * At short range, a fast slide can knock one standing opponent sideways once per slide. Line up the approach and close the distance. The shove costs no HP. A wall, a teammate or a slow scrape will stop it from triggering.
 * Watch the shield ripple toward the impact and break into shards on the last point. The impact shader follows the body. Gun mechanisms, magazine travel and ejected cases use the existing firing and reload cues. These effects require no additional character films.
@@ -176,7 +176,7 @@ The denominator of the area ratio is at least 1 cm². If a very small body and a
 
 ## Verification
 
-The [handling check](../Source/PromptsNight/NightHandlingChecks.cpp) exercises the timing, lens and recoil calculations for 75 model and tier combinations at eight rates from 24 to 240 Hz. It then plays a fixed-step duel using the normal trigger and projectile paths. Sol fires Saltpop, holds a slightly early second press, cancels another press and switches to a Rare Sunstreak. The check verifies the view direction with camera kick enabled, magazine counts, three-shot burst, shield transition and 175 total damage. Use a fresh tag after building the editor. The frames go into `Saved/Shots/<tag>`.
+The [handling check](../Source/PromptsNight/NightHandlingChecks.cpp) exercises the timing, lens and recoil calculations for 75 model and tier combinations at eight rates from 24 to 240 Hz. It checks every shot in a Riptide magazine against its opening impulse at each tier and tick rate. It then plays a fixed-step duel using the normal trigger and projectile paths. Sol fires Saltpop, holds a slightly early second press, cancels another press and switches to a Rare Sunstreak. The check verifies the view direction with camera kick enabled, magazine counts, three-shot burst, shield transition and 175 total damage. Use a fresh tag after building the editor. The frames go into `Saved/Shots/<tag>`.
 
 ```sh
 tag=handling1

@@ -41,6 +41,27 @@ bool CheckHandling()
                     if(Error<-.00005 || Error>Dt+.00005)return false;
                     Due=NightHandling::NextDeadline(T,Due,Stats.Interval,Dt);
                 }
+                // Keep Riptide's vertical kick across the Epic trigger upgrade.
+                // Sample the actual rounded deadlines, including short frames.
+                if(Kind==Shotgun && Model==2)
+                {
+                    FNightRecoil Pattern;
+                    Due=0.f;
+                    for(int I=0;I<Stats.Magazine;++I)
+                    {
+                        const float T=FMath::CeilToInt(Due*Hz)*Dt;
+                        Pattern.Impulse(Kind,Model,Stats.Kick,T);
+                        FNightRecoil Single;
+                        Single.Impulse(Kind,Model,Stats.Kick,T);
+                        if(!Pattern.Pending.Equals(Single.Pending,.00001))
+                        {
+                            UE_LOG(LogTemp,Error,TEXT("Riptide changed kick at tier %d, shot %d, %d Hz."),Rank,I+1,Hz);
+                            return false;
+                        }
+                        Pattern.Advance(Dt,FVector2D::ZeroVector);
+                        Due=NightHandling::NextDeadline(T,Due,Stats.Interval,Dt);
+                    }
+                }
                 // Counter the first visible kick before peak or after peak.
                 // Then hold still. Neither the hand nor the pitch stop can
                 // leave a hidden spring which pulls the view off target.

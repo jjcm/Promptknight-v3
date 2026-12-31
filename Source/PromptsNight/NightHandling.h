@@ -39,7 +39,10 @@ struct FNightRecoil
     void Impulse(int Gun,int Variant,float Power,float Time)
     {
         const int Next=Gun*NightRules::Variants+Variant;
-        if(Model!=Next || Time<Last || Time-Last>.36f || !NightRules::Gun(Gun,Variant).Repeating)Cycle=0;
+        // Riptide's Epic trigger crosses the burst timeout. Keep each blast
+        // vertical at every tier without clearing the spring's recovery.
+        const bool Riptide=Gun==NightRules::Shotgun && Variant==2;
+        if(Riptide || Model!=Next || Time<Last || Time-Last>.36f || !NightRules::Gun(Gun,Variant).Repeating)Cycle=0;
         Model=Next;
         Last=Time;
         // Frequency sets time to peak (1/w), independently of amplitude.
