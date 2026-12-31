@@ -126,6 +126,16 @@ On another sculpt the shoulders were 93.5 cm apart, while each arm could reach o
 
 The [second check](../Tools/Forge/drape.py) traces the ridge of each sleeve back toward the neck. It only overrides an unusually wide, low pair of pivots when both sides agree and the hem is continuous. That brought the ratio of shoulder span to combined arm reach down from **1.67 to 0.48** on the same sculpt. The rule left the other seven fits in this replay alone. Fantasy bodies have wildly different proportions. The ratio on its own would make a poor rule.
 
+### Why does aiming pull a sleeve out of the torso?
+
+The closest bone can sit across empty air. A fold behind an elbow may almost touch it, even when the path along the cloth leads to the back. A walk can hide that mistake. Reaching forward for a rifle exposes it.
+
+Our [surface path repair](../Tools/Forge/surface_paths.py) starts from the palms, forearms and boots. It measures paths on triangles to the limb and to the trunk. A tapered corridor around each outstretched arm keeps a fused shoulder from carrying the whole torso with it. Duplicate vertices at texture seams share one solution. We smooth it on the surface, keep the strongest four influences, and check for lost motion at each elbow, hand, knee and ankle.
+
+We try this only on an initial biped bind that fails stretch alone, after narrower repairs. Bent-back arms, absent hands, a rider mount or an already trained actor are reasons to stop. We keep the original mesh and skeleton. The saved result must pass the regular eight poses, eight at a different time and another eight after byte packing. In every set the worst edge must improve and stay below 12 times its original length. The original file stays in place on failure.
+
+[Reproduce this with a synthetic loose strip](../Tools/Forge/test_surface_paths.py) by running `python -B Tools/Forge/test_surface_paths.py` in the geometry environment. In this deliberately difficult fixture the worst pose's 99th percentile stretch drops from 12.51 to 1.30 after packing. This measures deformation on one controlled example. It doesn't tell us how often the studio can finish arbitrary characters.
+
 ### Which two footprints belong to the feet?
 
 A short character passed the usual eight poses. A low appendage rested on the floor behind both boots. The fitter included it when placing each ankle. It also mistook the sides of the head for shoulders. The hands were too short to hold a weapon and the appendage sank through the ground on a stride.

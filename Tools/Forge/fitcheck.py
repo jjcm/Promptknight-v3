@@ -144,6 +144,9 @@ def initial(key,where=None,*,transfer=False,capture=None):
     if not transfer and not result['accepted'] and result.get('kind')=='biped':
         from sleeve_fit import retry
         result=retry(key,where,result,probe)
+        if not result['accepted']:
+            import surface_paths
+            result=surface_paths.retry(key,where,result,probe)
     path.write_text(json.dumps(result,indent=2))
     return result['accepted']
 

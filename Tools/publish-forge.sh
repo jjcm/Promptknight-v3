@@ -78,6 +78,7 @@ python3 -B Tools/Forge/test_restage.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_hammer_recovery.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_hammer_solo.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_compact_fit.py
+"$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_surface_paths.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_wide_grip.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_pad_sheet.py
 "$HOME/code/TRELLIS.2/.venv/bin/python" -B Tools/Forge/test_silhouette_cue.py
