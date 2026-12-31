@@ -1293,24 +1293,34 @@ namespace SkyhotelArt
             B(x,1390.,-31.,HX-90.,110.,3.,Saffron);
             // low shootable balustrade for cover
             D(x,1502.,48.,HX,6.,48.,Cream);
-            B(x,1502.,100.,HX,8.,4.,Brass);
+            B(x,1502.5,94.5,HX,8.5,1.5,JadeDark);
+            B(x,1503.5,100.,HX,9.5,4.,Brass);
             B(x,1508.5,50.,HX-10.,1.5,22.,JadeDark);
+            B(x,1511.,73.5,HX-10.,2.,1.5,Brass);
+            B(x,1511.,26.5,HX-10.,2.,1.5,Brass);
+            B(x,1509.5,9.5,HX-10.,2.5,3.5,Jade);
+            B(x,1511.,14.,HX-10.,3.,1.,Brass);
+            const int Style=(Level/2)%3;
+            const V Anchor(x,0,Base);
+            RailFans(K,Id,Anchor,S,HX,Style);
+            BalconyCheeks(K,Id,Anchor,S,HX);
+            BalconyCoffer(K,Id,Anchor,S,HX);
+            B(x,1495.,52.,HX-10.,1.,8.,Saffron);
             for(int Sg=-1;Sg<=1;Sg+=2)
             {
-                D(x+Sg*(HX-5.),1395.,40.,5.,105.,40.,Cream);
-                B(x+Sg*(HX-5.),1395.,84.,7.,110.,4.,Brass);
-                B(x+Sg*(HX-5.),1502.,104.,9.,9.,14.,Saffron);
+                const double ex=x+Sg*(HX-5.);
+                D(ex,1395.,40.,5.,105.,40.,Cream);
+                B(ex,1395.,83.,4.5,110.,3.,Brass);
+                B(ex-Sg*5.,1395.,52.,1.,90.,5.,Jade);
+                B(ex,1503.,102.5,4.5,8.5,5.5,JadeDark);
+                B(ex,1502.,109.5,3.5,8.,1.5,Brass);
             }
-            // occasional vase
+            // Keep every leaf clear of the sprint path through the doorway.
             if((Level+Bay+(Side>0?1:0))%2==0)
             {
-                const double px=x+HX-70.;
-                B(px,1468.,22.,16.,16.,22.,Teak);
-                B(px,1468.,46.,18.,18.,3.,Brass);
-                R(V(px-14.,1468.,44.),V(px-26.,1462.,92.),5.,Leaf,5);
-                R(V(px+14.,1468.,44.),V(px+26.,1474.,92.),5.,Leaf,5);
-                R(V(px,1468.,44.),V(px,1468.,100.),5.,Leaf,5);
-                B(px-26.,1462.,96.,8.,8.,6.,Saffron);B(px+26.,1474.,96.,8.,8.,6.,Velvet);
+                const V Pot(x+(HX-24.)*5./6.,S*1447.,Base+1.45);
+                const V Root=PorchFlowers(K,Id,Pot,S,Style);
+                Fronds(Id,Root,32.,39.,6.,9,Level*.7+Bay*.53);
             }
         }
 

@@ -211,3 +211,223 @@ static void BalconyMosaic(Kit& K,int Id,double X,double S,double Base,double Hal
         Mesh.Lathe(P(0.,0.,1.86),0.,0.,16.,0.,Accent,8);
     });
 }
+// A wheel-thrown bowl, a collar of broad leaves and five trumpet flowers.
+// Align each corolla to its stem. The flutes and the turned lip meet at
+// the same ring so the soil stays inside the vessel even from above.
+static V PorchFlowers(Kit& K,int Id,V Centre,double S,int Style)
+{
+    const V Root=K.At(Centre);
+    const Ink Blue(0x086985,.22f,.22f),Green(0x139c88,.25f,.22f),Oxide(0xbe4530,.27f,.24f);
+    const Ink Glaze=Style==0?Blue:(Style==1?Green:Oxide);
+    auto& M=K.Art(Id);
+    M.Lathe(Root,0.,4.,12.,14.,Brass,24);
+    M.Lathe(Root,4.,10.,14.,13.,Glaze,24);
+    M.Lathe(Root,10.,13.,13.,18.,Saffron,24);
+    M.Lathe(Root,13.,26.,18.,26.,Glaze,24);
+    M.Lathe(Root,26.,30.,26.,25.,Brass,24);
+    M.Lathe(Root,30.,30.,25.,22.,Glaze,24);
+    M.Lathe(Root,30.,28.,22.,21.,JadeDark,24);
+    M.Lathe(Root,28.,28.,21.,0.,Soil,24);
+    K.Small(Id,[&](Reef::FReefMesh& Mesh)
+    {
+        const Ink Celadon(0x75dfbf,.33f,.22f),Lemon(0xffdd65,.48f,.08f,.22f),
+            Rose(0xe84253,.58f,.06f,.2f),Melon(0xff8e3f,.5f,.02f,.22f),Pale(0xfff1cb,.5f,.04f,.25f);
+        for(int I=0;I<12;++I)
+        {
+            const double A=I*UE_DOUBLE_PI/6.;
+            const V Radial(cos(A),sin(A),0.),Rim(-sin(A),cos(A),0.);
+            const V L=Root+Radial*21.+V(0,0,17.),Tip=Root+Radial*26.7+V(0,0,26.);
+            Mesh.Quad(L,L+Rim*3.+Radial*3.+V(0,0,5.),Tip,L-Rim*3.+Radial*3.+V(0,0,5.),I%2?Celadon:Cream);
+        }
+
+        for(int I=0;I<5;++I)
+        {
+            const double A=I*2.4+Style*.5,Reach=I?25.:4.;
+            const V StemRoot=Root+V(0,0,27.);
+            const V Dir=K.Heading.RotateVector(V(cos(A),S*sin(A),0.));
+            const V Axis=(Dir*.44+K.Heading.RotateVector(V(0.,-.67*S,1.))).GetSafeNormal();
+            const V Bend=StemRoot+Dir*(Reach*.82)+V(0,0,16.+(I%2)*7.);
+            const V Tip=StemRoot+Dir*Reach+V(0,0,I?32.+cos(A*3.)*12.:52.);
+            Mesh.Rod(StemRoot,Bend,1.2,JadeDark,4);
+            Mesh.Rod(Bend,Tip,1.1,Leaf,4);
+            const FQuat Q=FQuat::FindBetweenNormals(V::UpVector,Axis);
+            const Ink Dye=(I+Style)%3==1?Rose:((I+Style)%3==2?Melon:Pale);
+            Mesh.Lathe(Tip,-1.,4.,2.,5.,Dye,6,0.,2.*UE_DOUBLE_PI,Q);
+            Mesh.Lathe(Tip,4.,6.,5.,0.,Lemon,6,0.,2.*UE_DOUBLE_PI,Q);
+            for(int J=0;J<6;++J)
+            {
+                // A shallow cup with a warm throat and a curling lip.
+                // Share the normals between strips. Both the balcony
+                // above and the room below can see through the bouquet.
+                const double Angle=J*UE_DOUBLE_PI/3.;
+                const V Ray=Q.RotateVector(V(cos(Angle),sin(Angle),0.));
+                const V Cross=Q.RotateVector(V(-sin(Angle),cos(Angle),0.));
+                for(int Face:{-1,1})
+                {
+                    for(int Ring=0;Ring<3;++Ring)for(int Strand=-1;Strand<=1;++Strand)
+                    {
+                        const double Far=Ring==0?3.:(Ring==1?7.7:(Strand?10.:12.));
+                        const double Offset=Strand*(Ring==0?1.55:(Ring==1?3.86:3.15));
+                        const double Z=Ring==0?4.:(Ring==1?5.1:(I%2?7.2:9.));
+                        const V Spot=Tip+Ray*Far+Cross*Offset+Axis*(Z+(Strand?.84:0.));
+                        const V Normal=(Axis-Ray*(.13+.18*Ring)-Cross*(Strand*.37)).GetSafeNormal();
+                        Ink Silk=Dye;
+                        Silk.Color=FMath::Lerp(Dye.Color,Ring?Pale.Color:Lemon.Color,
+                            Ring==0?.55f:(Ring==1?.02f:.21f));
+                        const int Here=Mesh.P.Num();
+                        Mesh.Vertex(Spot,Normal*Face,Silk);
+                        if(!Ring || Strand<0)continue;
+                        if(Face>0)
+                        {
+                            Mesh.Tri(Here-4,Here,Here-1);
+                            Mesh.Tri(Here-4,Here-3,Here);
+                        }
+                        else
+                        {
+                            Mesh.Tri(Here-4,Here-1,Here);
+                            Mesh.Tri(Here-4,Here,Here-3);
+                        }
+                    }
+                }
+            }
+        }
+    });
+    return Centre+V(0,0,27.);
+}
+
+// Draw a folded brass feather along each of the seven balustrade axes.
+// Local U grows clockwise as seen from above. Depth grows out to the
+// street, leaving the 96 cm stone sill as the only gameplay surface.
+static void RailFans(Kit& K,int Id,V Centre,double S,double Half,int Style)
+{
+    const Ink Turquoise(0x188277,.25f,.28f),Gold(0xf6ba58,.33f,.45f),Blue(0x0c486c,.32f,.24f),
+        Copper(0x9d3d26,.45f,.38f),Amber(0xfcb656,.37f,.15f,.35f),Pearl(0xffe7ae,.31f,.23f);
+    const Ink Enamel=Style==0?Velvet:(Style==1?Blue:Turquoise);
+    const V Fwd=K.Heading.RotateVector(V(0.,S,0.)),Right=K.Heading.RotateVector(V(S,0.,0.));
+    auto P=[&](double U,double Y,double Z){return K.At(Centre+V(S*U,S*Y,Z));};
+    constexpr int Count=7;
+    const double Pitch=Half*2./Count,W=Pitch*.5-7.;
+    const double Start=Style==0?37.:(Style==1?61.:49.);
+    const double Bend=Style==0?51.:(Style==1?58.:60.);
+    const double End=Style==0?65.:(Style==1?38.:50.);
+    for(int I=-Count/2;I<=Count/2;++I)
+    {
+        const double U=I*Pitch;
+        const Ink Paint=I?Enamel:Copper;
+        K.Box(Id,Centre+V(U*S,1510.5*S,50.),V(W,1.5,19.),Paint);
+        K.Box(Id,Centre+V(U*S,1513.5*S,47.),V(6.,4.5,15.),Brass);
+        K.Box(Id,Centre+V(U*S,1511.*S,77.5),V(3.5,2.,15.5),Brass);
+        if(!I)K.Box(Id,Centre+V(0.,1514.*S,78.),V(1.8,1.,5.),GlassLit);
+        K.Small(Id,[&](Reef::FReefMesh& Mesh)
+        {
+            for(double D:{-1.,1.})
+            {
+                // Three tapered segments, with a darker face at the fold.
+                const double Width=Style==1?8.:7.;
+                auto Edge=[&](double X,double H,double Tail,double Depth)
+                {
+                    return P(U+D*X,Depth,H+Tail);
+                };
+                auto Vane=[&](double Sign,Ink Dye)
+                {
+                    auto Row=[&](double X,double H,double T,double Weight)
+                    {
+                        return Edge(X,H,Sign*T*Weight,1515.5-T*3.);
+                    };
+                    auto Segment=[&](double A,double Z0,double W0,double B,double Z1,double W1)
+                    {
+                        const V L=Row(A,Z0,0.,W0),R=Row(B,Z1,0.,W1);
+                        const V A1=Row(A,Z0,1.,W0),B1=Row(B,Z1,1.,W1);
+                        if(D*Sign>0.)Mesh.Quad(L,A1,B1,R,Dye);
+                        else Mesh.Quad(L,R,B1,A1,Dye);
+                    };
+                    Segment(5.,Start,4.,W*.41,(Start+Bend)*.5+2.,Width);
+                    Segment(W*.41,(Start+Bend)*.5+2.,Width,W*.69,Bend,Width*.82);
+                    Segment(W*.69,Bend,Width*.82,W-1.5,End,.6);
+                };
+                Vane(1.,I?Gold:Pearl);
+                Vane(-1.,I?Saffron:Amber);
+            }
+            const FSignPaint Emblem{Mesh,P(U,1518.5,48.),Right,Fwd};
+            Emblem.Disc(0.,0.,7.5,I?Blue:Velvet,0.,8);
+            Emblem.Disc(0.,0.,4.6,I?Pearl:Amber,.56,8);
+            Emblem.Bar(0.,-11.,3.2,4.,Copper);
+            // A quieter echo on the room face.
+            const FSignPaint Inner{Mesh,P(U,1493.3,52.),-Right,-Fwd};
+            Inner.Disc(0.,0.,6.6,Blue,0.,8);
+            Inner.Disc(0.,0.,3.7,Gold,.43,8);
+            for(double D:{-1.,1.})Inner.Bar(D*18.,0.,16.,1.85,Blue);
+        });
+    }
+}
+
+static void BalconyCheeks(Kit& K,int Id,V Centre,double S,double Half)
+{
+    const Ink Blue(0x11384a,.39f,.27f),Teal(0x177375,.37f,.22f),
+        Shell(0xf3daa2,.54f,.2f),Amber(0xee954a,.34f,.22f,.29f);
+    for(double E:{-1.,1.})
+    {
+        auto Local=[&](double X,double Y,double Z){return Centre+V(E*X,S*Y,Z);};
+        const V N=K.Heading.RotateVector(V(E,0,0)),Right=K.Heading.RotateVector(V(0,-E,0));
+        K.Box(Id,Local(Half+.3,1396.,43.),V(.85,94.,26.),Brass);
+        K.Box(Id,Local(Half+1.3,1396.,43.),V(.55,91.,23.),Teal);
+        // A fan of fluted metal folds back around each end of the rail.
+        K.Small(Id,[&](Reef::FReefMesh& Mesh)
+        {
+            FSignPaint Sun{Mesh,K.At(Local(Half+2.1,1396.,43.)),Right,N};
+            for(double D:{-1.,1.})for(int I=-2;I<=2;++I)
+            {
+                const double Length=I==0?65.:(FMath::Abs(I)==1?56.:39.);
+                const double U=D*(Length*.5+15.);
+                Sun.Bar(U,I*8.,Length,4.2,Blue);
+                Sun.Bar(U,I*8.,Length-5.,I==0?2.:1.2,Shell,.32);
+            }
+            Sun.Disc(0.,0.,30.,Brass,.7);
+            Sun.Disc(0.,0.,26.,Blue,1.);
+            Sun.Disc(0.,3.,15.,Amber,1.34);
+            Sun.Bar(0.,-9.,39.,13.,Blue,1.61);
+            for(int I=0;I<3;++I)Sun.Bar(0.,-4.-I*5.,39.-I*5.,2.,I?Teal:Shell,1.89);
+        });
+        // Turn the projecting cornice under the deck. These stepped
+        // brackets are shallow enough to leave the windows below open.
+        K.Box(Id,Local(Half-38.,1393.,-23.),V(12.,103.,3.),Brass);
+        K.Box(Id,Local(Half-38.,1387.,-29.),V(9.,97.,3.),JadeDark);
+        K.Box(Id,Local(Half-38.,1367.,-35.),V(6.,77.,3.),Brass);
+    }
+}
+
+// A low bronze sun on the underside echoes the lily laid into the deck
+// above. The entire coffer leaves with the balcony, including the light.
+static void BalconyCoffer(Kit& K,int Id,V Centre,double S,double Half)
+{
+    const Ink JadeBlue(0x18384c,.41f,.29f),Ivory(0xffe9c1,.17f,.12f,1.04f);
+    const V Local=Centre+V(0.,1390.*S,-34.);
+    K.Box(Id,Local,V(Half-99.,96.,1.),JadeBlue);
+    const V Axis=K.At(Local);
+    K.Kindle(Id,Axis-V(0,0,36.),14.,0xffc375);
+    auto& M=K.Art(Id);
+    M.Lathe(Axis,-3.,-1.,43.,54.,Brass,12);
+    M.Lathe(Axis,-3.,-3.,31.,43.,Brass,12);
+    M.Lathe(Axis,-8.,-3.,27.,31.,JadeDark,12);
+    M.Lathe(Axis,-8.,-8.,21.,27.,Brass,12);
+    M.Lathe(Axis,-13.,-8.,13.,21.,Ivory,12);
+    M.Lathe(Axis,-14.,-13.,0.,13.,Ivory,12);
+    K.Small(Id,[&](Reef::FReefMesh& Mesh)
+    {
+        const double Span=Half-107.;
+        auto P=[&](double U,double W,double Z){return K.At(Local+V(U,W,Z));};
+        for(double E:{-1.,1.})
+        {
+            for(int J=-4;J<=4;++J)
+            {
+                const double A=J*.18,H=sin(A)*48.,X=E*cos(A)*48.;
+                const double R=Span-FMath::Abs(J)*25.;
+                Mesh.Quad(P(X,H-E*3.,-1.42),P(X,H+E*3.,-1.42),
+                    P(R*E,J*19.+E*1.2,-1.42),P(R*E,J*19.-E*1.2,-1.42),J%2?Jade:Saffron);
+            }
+            const V Border(0.,E*86.-2.,-1.5);
+            Mesh.Quad(P(-Span,0.,0.)+Border,P(-Span,4.,0.)+Border,
+                P(Span,4.,0.)+Border,P(Span,0.,0.)+Border,Brass);
+        }
+    });
+}
