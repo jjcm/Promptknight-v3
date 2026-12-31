@@ -1,7 +1,7 @@
 """Run isolated web tests against TestBrowserPreview. The fixtures never use live accounts."""
 from pathlib import Path
 import argparse,json,uuid,sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,expect
 from cloud import OPS,ROOT
 def capture(page,folder,name):
     page.evaluate("document.fonts.ready")
@@ -226,6 +226,20 @@ def test_accounts(ctx,page,folder,options,sizes):
             assert tiles.evaluate_all('nodes=>nodes.every(d=>d.scrollWidth<=d.clientWidth+1)')
             page.locator('.gallery').screenshot(path=folder/('grade'+str(w)+'.png'))
         page.set_viewport_size(dict(width=1440,height=900))
+        # A saved job can recover completely between two polls. There is
+        # no new currentJob in that case and the prompt must keep focus.
+        repaired=sample['skins'][-1]
+        repaired.update(state='failed',title='',grade='',message='Motion check failed.')
+        page.reload()
+        expect(tiles.last.locator('.flag')).to_have_text('Failed')
+        field=page.locator('#prompt')
+        field.fill('A small sky captain')
+        field.focus()
+        field.evaluate('el=>el.setSelectionRange(2,7)')
+        repaired.update(state='ready',title='Recovered pilot',grade='normal',message='')
+        expect(tiles.last.locator('h3')).to_have_text('Recovered pilot',timeout=17000)
+        assert field.evaluate("el=>document.activeElement===el && el.value==='A small sky captain' && el.selectionStart===2 && el.selectionEnd===7")
+        assert tiles.last.locator('.motionGrade').text_content()=='Normal'
     finally:
         page.unroute('**/v1/skins/*/portrait')
         page.unroute(capture_url)

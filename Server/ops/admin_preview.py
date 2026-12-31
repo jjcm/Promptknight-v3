@@ -135,6 +135,23 @@ def run():
             shot("motion"+str(w))
             page.locator("#detail .swapArt").click()
             expect(page.locator("#detail .studioImage")).to_be_visible()
+            if w==1440:
+                # The same job may resume even after this dialog says Failed.
+                # Test the scheduled refresh, without closing or reloading it.
+                url=re.compile(r"/v1/admin/studio/[0-9]+$")
+                def repaired(route):
+                    v=route.fetch().json()
+                    assert v['state']=='failed'
+                    v.update(state='ready',title='Recovered pilot',progress=1,
+                             grade='normal',ownership='trial',report=dict(step='ready',tracked=40))
+                    route.fulfill(json=v)
+                page.route(url,repaired)
+                try:
+                    expect(page.locator('#detail-title')).to_have_text('Recovered pilot',timeout=18000)
+                    expect(page.locator('#detail .cause')).to_have_count(0)
+                    expect(page.locator('#detail .motionStat')).to_contain_text('40 tracked')
+                finally:
+                    page.unroute(url,repaired)
             page.keyboard.press("Escape")
             tab("skins",".creation")
             expect(page.locator('.gradeTag')).to_have_count(1)

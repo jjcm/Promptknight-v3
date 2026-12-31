@@ -501,6 +501,7 @@ async function progress(){
  if(++tick<(currentJob()?4:12))return
  tick=0
  const token=serial, last=currentJob(),before=userState.stats?.matches
+ const gallery=$('#archive'),previous=gallery&&archive()
  pollBusy=true
  try{
    await loadPlayer(page)
@@ -513,11 +514,18 @@ async function progress(){
      if(next?.id!==last?.id||next?.state!==last?.state||next?.processing!==last?.processing){
         if(last&&userState.skins.find(j=>j.id===last.id)?.state==='ready')notify('Your new skin is ready.')
         show()
-     }else if(next&&$('#studioLeft')){
-       $('#studioLeft').innerHTML=jobDetail(next)
-       if(next.preview!==last.preview||next.art!==last.art||next.step!==last.step)refocusView()
+     }else{
+       // A retry can go from failed to ready between two polls, or while
+       // another request is active. Leave the draft and focus intact.
+       if(gallery?.isConnected){
+         const updated=archive()
+         if(updated!==previous)gallery.innerHTML=updated
+       }
+       if(next&&$('#studioLeft')){
+         $('#studioLeft').innerHTML=jobDetail(next)
+         if(next.preview!==last.preview||next.art!==last.art||next.step!==last.step)refocusView()
+       }else if(!$('#lanes')?.contains(document.activeElement))updateFields()
      }
-     else if(!$('#lanes')?.contains(document.activeElement))updateFields()
    }
  }catch(e){if(e.code===401){signOut();route()}}
  finally{pollBusy=false}

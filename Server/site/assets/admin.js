@@ -276,7 +276,7 @@ async function pollStudio(seq){
  if(!box.open||activeSkin!==seq)return
  const op=studioRequest=new AbortController()
  const timer=setTimeout(()=>op.abort(),12000)
- let again=true
+ let delay=4000
  try{
   const res=await fetch('/v1/admin/studio/'+seq,{cache:'no-store',credentials:'same-origin',signal:op.signal})
   if(!box.open||op!==studioRequest)return
@@ -287,12 +287,15 @@ async function pollStudio(seq){
   const key=JSON.stringify({...s,asOf:0,touched:0,image:s.image?.split('?')[0]})
   if(studioKey!==key){clearInterval(playingTimer);renderStudio(s);studioKey=key}
   else $('.studioError',box).textContent=''
-  again=['queued','checkout','working'].includes(s.state)
+  // A failed request can be resumed in place when the GPU queue empties.
+  // Keep the paused frame when the next report hasn't changed.
+  if(s.state==='failed')delay=12000
+  else if(!['queued','checkout','working'].includes(s.state))delay=0
  }catch{
   if(op===studioRequest&&box.open&&activeSkin===seq&&$('.studioError',box))$('.studioError',box).textContent='Couldn’t refresh this request. Retrying…'
  }finally{
   clearTimeout(timer)
-  if(again&&box.open&&op===studioRequest)studioTimer=setTimeout(()=>pollStudio(seq),4000)
+  if(delay&&box.open&&op===studioRequest)studioTimer=setTimeout(()=>pollStudio(seq),delay)
  }
 }
 function detail(s){
