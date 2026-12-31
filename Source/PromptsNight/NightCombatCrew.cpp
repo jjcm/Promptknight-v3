@@ -2,6 +2,7 @@
 
 #if !UE_BUILD_SHIPPING
 #include "NightPilot.h"
+#include "InputKeyEventArgs.h"
 #include "NightMode.h"
 #include "NightIsland.h"
 #include "NightUse.h"
@@ -85,6 +86,14 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
         Sidearm.Tier=3;
         Sidearm.Loaded=9;
         Sidearm.Spare=15;
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightCrewAim")))
+        {
+            Winner.Gun=Sniper;
+            auto& Scope=Winner.Gear[Sniper];
+            Scope.Equipped=true;
+            Scope.Tier=Scope.Variant=0;
+            Scope.Loaded=4;
+        }
         Victim.Gun=Rifle;
         Victim.Mallet=false;
         auto& Bag=Victim.Gear[Rifle];
@@ -96,6 +105,88 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
         Match.Started=Match.BattleStart=NightRules::Now(World);
         Match.ForceNetUpdate();
         ++Step;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightCrewAim")))
+    {
+        // Exercise the owning client's real input path. A delayed ADS echo can
+        // both pull the scope off screen and leak back into saved movement.
+        static bool SawAim=false,Released=false,Logged=false;
+        static int Shots=0;
+        if(Age>20.f)return Fail(TEXT("aim exercise timed out"));
+        if(Server)
+        {
+            if(Winner.IsAiming)SawAim=true;
+            if(Winner.Performance.Shots!=Shots)
+            {
+                if(!Winner.bIsCrouched || !Winner.IsAiming)return Fail(TEXT("shot outside crouched ADS"));
+                ++Shots;
+            }
+            if(SawAim && Shots==2 && !Winner.IsAiming && !Winner.bIsCrouched)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Aim crew passed host, two aimed shots while crouched, then released"));
+                VerifyUntil=Pilot.Time()+2.f;
+            }
+            return;
+        }
+        if(!Pilot.Playing() || Winner.Gliding || Winner.Gun!=Sniper || Match.Phase!=ENightPhase::Battle)return;
+        static float Start=Pilot.Time();
+        const float Elapsed=Pilot.Time()-Start;
+        auto Key=[&](FKey K,bool Down)
+        {
+            FInputKeyEventArgs Input{};
+            Input.Key=K;
+            Input.Event=Down?IE_Pressed:IE_Released;
+            Input.AmountDepressed=Down?1.f:0.f;
+            Pilot.InputKey(Input);
+        };
+        static int Edge=0,Wrong=0,Dips=0;
+        static bool Aim=false;
+        static float Previous=0;
+        if(Winner.IsAiming!=Aim)++Wrong;
+        if(Aim && Previous>.85f && Winner.LocalZoom<=.85f)++Dips;
+        Previous=Winner.LocalZoom;
+        static constexpr float Edges[]={.6f,.75f,.9f,1.05f,1.2f,1.35f,1.5f};
+        if(Edge<UE_ARRAY_COUNT(Edges) && Elapsed>=Edges[Edge])
+        {
+            ++Edge;
+            Aim=!Aim;
+            Key(EKeys::RightMouseButton,Aim);
+        }
+        static int Action=0;
+        auto StepKey=[&](FKey K,bool Down){Key(K,Down);++Action;};
+        if(Action==0 && Elapsed>=1.8f)
+        {
+            Key(EKeys::LeftShift,true);
+            StepKey(EKeys::C,true);
+        }
+        if(Action==1 && Elapsed>=2.4f)StepKey(EKeys::LeftMouseButton,true);
+        if(Action==2 && Elapsed>=2.5f)StepKey(EKeys::LeftMouseButton,false);
+        if(Action==3 && Elapsed>=2.7f)StepKey(EKeys::C,false);
+        if(Action==4 && Elapsed>=3.4f)StepKey(EKeys::LeftControl,true);
+        if(Action==5 && Elapsed>=4.2f)StepKey(EKeys::LeftMouseButton,true);
+        if(Action==6 && Elapsed>=4.3f)StepKey(EKeys::LeftMouseButton,false);
+        if(Action==7 && Elapsed>=4.9f)
+        {
+            if(!Winner.bIsCrouched || Winner.LocalZoom<.98f || Winner.Sprinting || Pilot.ScopeSway.Steady<1.f)
+                return Fail(TEXT("guest did not settle in crouched focus"));
+            StepKey(EKeys::LeftControl,false);
+            Key(EKeys::RightMouseButton,false);
+            Aim=false;
+            Released=true;
+        }
+        if(Released && Elapsed>=5.8f && !Logged)
+        {
+            Logged=true;
+            Key(EKeys::LeftShift,false);
+            if(!Winner.Sprinting || Pilot.ScopeSway.Active)return Fail(TEXT("guest did not resume sprint"));
+            UE_LOG(LogTemp,Display,TEXT("Aim crew guest, %d wrong aim frames, %d scope drops, %d rounds left"),
+                Wrong,Dips,Winner.Gear[Sniper].Loaded);
+            if(Wrong || Dips || Winner.LocalZoom>.02f || Winner.bIsCrouched || Winner.Gear[Sniper].Loaded!=2)
+                return Fail(TEXT("guest aim or crouch"));
+            UE_LOG(LogTemp,Display,TEXT("Aim crew passed guest, rapid ADS, C and Control fire, clean release"));
+            VerifyUntil=Pilot.Time()+.3f;
+        }
+        return;
     }
     static bool SentFruit=false,VerifiedFruit=false;
     if(!Server)

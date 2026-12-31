@@ -304,6 +304,16 @@ void FUI::Reticle(ANightFighter* Who)
             Arc(O.X,O.Y,22.,Tint(Night,.82),.395,.605,4.);
             Arc(O.X,O.Y,22.,Paper,.395,.395+.21*ShotAge/Class.Interval,2.);
         }
+        const auto& Sway=P.ScopeSway;
+        if(Who==P.Fighter() && P.Playing() && Sway.Active)
+        {
+            const bool Ready=Sway.Steady>=1.f;
+            const TCHAR* Hint=!Sway.Held?TEXT("SHIFT   Steady aim"):!Sway.Planted?TEXT("Hold still"):
+                Ready?TEXT("Steady"):TEXT("Focusing");
+            Cut(852.,672.,174.,34.,Tint(Night,.80),4.,6.);
+            Text(Hint,939.,688.,17.,Ready?Sea:Paper,Bold,Center,158.);
+            if(Sway.Steady>0)Rect(859.,702.,160.*Sway.Steady,2.,Sea);
+        }
         if(Class.Rangefinder)
         {
             // Only the object under the crosshair. Stop at solid cover,

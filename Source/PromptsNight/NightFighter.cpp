@@ -105,7 +105,9 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,Place);
     DOREPLIFETIME(ANightFighter,Tonics);
     DOREPLIFETIME_CONDITION(ANightFighter,FruitBag,COND_OwnerOnly);
-    DOREPLIFETIME(ANightFighter,IsAiming);
+    // The owner already predicts this from the held button. An older echo
+    // would also be sampled as the next move's aim flag and sent back.
+    DOREPLIFETIME_CONDITION(ANightFighter,IsAiming,COND_SkipOwner);
     DOREPLIFETIME(ANightFighter,Sprinting);
     DOREPLIFETIME_CONDITION(ANightFighter,TravelHint,COND_SimulatedOnly);
     DOREPLIFETIME_CONDITION(ANightFighter,JumpHint,COND_SimulatedOnly);
