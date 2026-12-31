@@ -110,7 +110,7 @@ const FNightGun& Gun(int Index,int Variant)
             {TEXT("Breaker"),TEXT("Shotgun"),0xff72ac,2,14,16,.49f,10.5f,2.34f,5.86f,850,4.1f,68.f,false,TEXT("Double barrel"),
                 TEXT("Double-barrel shotgun"),TEXT("Two heavy blasts. Switch guns if you can’t wait for a reload.")},
             {TEXT("Riptide"),TEXT("Shotgun"),0xff72ac,10,20,10,.395f,8.5f,2.82f,6.1f,800,2.f,69.f,true,TEXT("Full auto"),
-                TEXT("Automatic shotgun"),TEXT("Hold to fire a wide pattern. Close the gap to land more pellets.")}
+                TEXT("Automatic shotgun"),TEXT("Hold to fire up close. Aim to tighten the pellet pattern.")}
         },{
             {TEXT("Nightglass"),TEXT("Sniper"),0xb398ff,4,13,1,1.197f,96.f,2.03f,1.45f,14300,3.7f,22.f,false,TEXT("Quick reload"),
                 TEXT("Precision sniper"),TEXT("A tight scope and quick reload favour patient, accurate shots.")},

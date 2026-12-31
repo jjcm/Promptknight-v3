@@ -310,7 +310,13 @@ float ANightFighter::FiringCone() const
         Spread*=.79f+.87f*Heat;
     }
     if(Bot)Spread=FMath::Max(Spread,Gun==Shotgun?5.5f:1.23f);
-    if(Gun==Shotgun)Spread=FMath::Max(Spread,Stats.Spread*.71f);
+    if(Gun==Shotgun)
+    {
+        // Aiming tightens Riptide's pellet pattern at every tier. Keep
+        // movement penalties when they exceed the aimed spread floor.
+        const bool AimRiptide=Variant==2 && IsAiming && !Bot;
+        Spread=FMath::Max(Spread,Stats.Spread*(AimRiptide?.65f:.71f));
+    }
     return Spread;
 }
 

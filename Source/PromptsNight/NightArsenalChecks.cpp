@@ -174,6 +174,26 @@ struct FArsenalCourse
             if(Hero.Gun!=Kind || Hero.UsingTool() || !Hero.ReadyToFire())return Fail(TEXT("draw"));
             if(FApp::CanEverRender() && (Hero.Body->PropId()!=Kind || Hero.Body->PropModel()!=Model))
                 return Fail(TEXT("displayed weapon model"));
+            if(Kind==Shotgun)
+            {
+                // Exercise the same cone used by projectile launch and the HUD.
+                TGuardValue<uint8> RestoreTier(Slot.Tier,Slot.Tier);
+                TGuardValue<bool> RestoreAim(Hero.IsAiming,Hero.IsAiming);
+                TGuardValue<bool> RestoreBot(Hero.Bot,Hero.Bot);
+                for(int Level=0;Level<=MaxTier;++Level)
+                {
+                    Slot.Tier=Level;
+                    const float Spread=RankedGun(Shotgun,Level,Model).Spread;
+                    Hero.Bot=false;
+                    Hero.IsAiming=false;
+                    if(!FMath::IsNearlyEqual(Hero.FiringCone(),Spread,.0001f))return Fail(TEXT("shotgun hip spread"));
+                    Hero.IsAiming=true;
+                    const float FloorRatio=Model==2?.65f:.71f;
+                    if(!FMath::IsNearlyEqual(Hero.FiringCone(),Spread*FloorRatio,.0001f))return Fail(TEXT("shotgun ADS spread"));
+                    Hero.Bot=true;
+                    if(!FMath::IsNearlyEqual(Hero.FiringCone(),5.5f,.0001f))return Fail(TEXT("shotgun bot spread"));
+                }
+            }
             if(Kind==Rifle && Model==0)Capture(TEXT("Rifle"));
             Hero.Trigger(true);
             Hero.Trigger(false);
