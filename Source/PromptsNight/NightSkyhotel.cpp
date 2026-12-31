@@ -8,7 +8,42 @@ namespace SkyhotelArt
 {
     using V=FVector;
     using Ink=Reef::FPaint;
-    using Kit=FNightBuild;
+    // Opt in only small, unlit fittings. Solid calls the base Box and
+    // always draws at every distance. Keep broad faces, lamps, the main
+    // signage, and the custom inlays even in the skyline view.
+    struct Kit : FNightBuild
+    {
+        using FNightBuild::FNightBuild;
+        bool Landmark=false;
+
+        void Box(int Id,V Center,V Half,Ink Paint,FQuat R=FQuat::Identity)
+        {
+            const int Start=Art(Id).P.Num();
+            FNightBuild::Box(Id,Center,Half,Paint,R);
+            const double Width=Half.X+Half.Y+Half.Z-Half.GetMax()-Half.GetMin();
+            if(Width<=8. && Half.GetMax()<=156. && Paint.Color.A<=0.f)Fine(Id,Start);
+        }
+        void Rod(int Id,V Start,V End,double Radius,Ink Paint,int Sides=8)
+        {
+            const int First=Art(Id).P.Num();
+            FNightBuild::Rod(Id,Start,End,Radius,Paint,Sides);
+            if(Radius<=8. && V::DistSquared(Start,End)<=FMath::Square(312.) && Paint.Color.A<=0.f)Fine(Id,First);
+        }
+
+    private:
+        void Fine(int Id,int Start)
+        {
+            const int End=Art(Id).P.Num();
+            if(Landmark || End<=Start)return;
+#if !UE_BUILD_SHIPPING
+            static const bool Original=FParse::Param(FCommandLine::Get(),TEXT("NightOriginalTrim"));
+            if(Original)return;
+#endif
+            auto& Parts=Site.Architecture.FineDetail.FindOrAdd(Id);
+            if(!Parts.IsEmpty() && Parts.Last().Y==Start)Parts.Last().Y=End;
+            else Parts.Emplace(Start,End);
+        }
+    };
 
     // Palette: coral stone, saffron trim, jade ribs, brass.
     const Ink Coral(0xc4553f,.72f), CoralLight(0xe08060,.7f), Saffron(0xe3a438,.5f,.55f),
@@ -614,6 +649,9 @@ namespace SkyhotelArt
                 Posts.Reset();
                 if(Level==Storeys)
                 {
+                    // The thin clock hands and sign filigree form the
+                    // signature at a distance. Retain their contrast.
+                    const TGuardValue<bool> Outline(K.Landmark,true);
                     SunCrown(Deck,H);
                     Marquee(1,Mounts[0]);
                     Marquee(-1,Mounts[1]);

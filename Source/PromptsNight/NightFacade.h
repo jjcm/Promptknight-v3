@@ -28,6 +28,8 @@ public:
     virtual FPrimitiveSceneProxy* CreateSceneProxy() override;
     virtual void SendRenderDynamicData_Concurrent() override;
     uint32 VisibleSections() const;
+    // Only batches with fine ornament carry entries, keyed by section.
+    TArray<TPair<int,TArray<FIntPoint>>> FineDetail;
 private:
     bool Joined=false;
 };

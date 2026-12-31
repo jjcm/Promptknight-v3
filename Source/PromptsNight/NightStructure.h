@@ -73,6 +73,9 @@ struct FNightArchitecture
         return FIntPoint(FMath::FloorToInt(At.X/1024.),FMath::FloorToInt(At.Y/1024.));
     }
     TArray<FNightPanel> Panels;
+    // Optional disjoint [first, end) vertex ranges of fine paint by
+    // panel. Dress transfers only these hints to the drawing components.
+    TMap<int,TArray<FIntPoint>> FineDetail;
     TArray<FNightChestSocket> Rooms;
     TArray<TArray<FVector>> Walks;
     // Immutable after Seal. A single chest can be reached by multiple

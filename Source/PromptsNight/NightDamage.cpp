@@ -482,6 +482,11 @@ bool FNightArchitecture::Dress(USceneComponent* Root,int& Start,bool Blocking)
             P.Model=Batch;
             P.FloorIndex=MoveTemp(Wall.Ink.FloorIndex);
             P.Section=NightWalls::Place(*Batch,Wall.Stone,Queue.Carved?TEXT("Masonry"):TEXT("Lacquer"));
+            if(!FineDetail.IsEmpty())
+            {
+                if(auto* Cuts=FineDetail.Find(Wall.Index))
+                    Batch->FineDetail.Emplace(P.Section,MoveTemp(*Cuts));
+            }
             P.ClothSection=NightWalls::Place(*Batch,Wall.Fabric,TEXT("Breeze"));
             P.FireSection=NightWalls::Place(*Batch,Wall.Fire,TEXT("Fire"));
         }
