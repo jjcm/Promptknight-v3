@@ -34,6 +34,12 @@
 namespace NightKeys
 {
     static const FKey Digits[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight};
+    static const FKey Movement[]={EKeys::W,EKeys::A,EKeys::S,EKeys::D,EKeys::LeftShift,EKeys::RightShift,
+        EKeys::LeftAlt,EKeys::LeftControl,EKeys::C};
+    static bool Driving(const ANightFighter* F)
+    {
+        return F && IsValid(F->Ride) && F->Ride->Driver==F;
+    }
     static_assert(UE_ARRAY_COUNT(Digits)==NightDestinations::FortCount);
     static int GetDigit(const FKey& Key,int Count=5)
     {
@@ -267,7 +273,7 @@ void ANightPilot::FieldControls(float Dt)
         FRotator R=GetControlRotation();
         if(!AimOffset.IsNearlyZero())LookTime=1.27f;
         LookTime-=Dt;
-        const bool Scope=!Driving && !InputMap && Down(EKeys::RightMouseButton);
+        const bool Scope=!Driving && !InputMap && !InventoryHeld && Down(EKeys::RightMouseButton);
         const double Gain=Book->Sensitivity*.136f*(1.f-F->LocalZoom*.52f)*(Driving?1.:F->OpticGain());
         if(Driving)Recoil={};
         Recoil.Turn(R,Dt,{AimOffset.X*Gain,AimOffset.Y*Gain*(Book->Invert?-1.:1.)},Driving?-49.:-62.,Driving?16.:52.);
@@ -306,7 +312,7 @@ void ANightPilot::FieldControls(float Dt)
         AimOffset=FVector2D::ZeroVector;
         return;
     }
-    bool Aim=!InputMap && HeldKeys.Contains(EKeys::RightMouseButton);
+    bool Aim=!InputMap && !InventoryHeld && HeldKeys.Contains(EKeys::RightMouseButton);
     F->Travel()->Reach=HeldKeys.Contains(EKeys::SpaceBar) && !F->Gliding && !F->Downed;
     bool Walk=HeldKeys.Contains(EKeys::LeftAlt);
     bool Sprint=HeldKeys.Contains(EKeys::LeftShift);
@@ -373,11 +379,22 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         }
         if(K==EKeys::SpaceBar && Fighter()){Fighter()->Travel()->Reach=false; Fighter()->StopJumping();}
         if(K==EKeys::MiddleMouseButton && PointerFree)Pointer(false);
-        if(K==EKeys::Tab && TabMap){InputMap=false;TabMap=false;}
+        if(K==EKeys::Tab && (InventoryHeld || TabMap))
+        {
+            if(TabMap)InputMap=TabMap=false;
+            InventoryHeld=false;
+            Focus();
+            return true;
+        }
         return Super::InputKey(Params);
     }
     if(Params.Event!=IE_Pressed && Params.Event!=IE_Repeat && Params.Event!=IE_DoubleClick)return Super::InputKey(Params);
     bool Repeated=Params.Event==IE_Repeat;
+    // An ignored click or a held key must not become an action on release.
+    if(Repeated && Screen==ENightScreen::Field && Modal==ENightPopup::None)return true;
+    if(InventoryHeld && K!=EKeys::Escape && K!=EKeys::M && K!=EKeys::F1 &&
+       !MakeArrayView(NightKeys::Movement).Contains(K) &&
+       !(K==EKeys::SpaceBar && NightKeys::Driving(Fighter())))return true;
     HeldKeys.Add(K);
     if(Service && Modal==ENightPopup::None && (Screen==ENightScreen::Play || Screen==ENightScreen::Network))
     {
@@ -526,18 +543,23 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
     {
         if(K==EKeys::M || K==EKeys::Tab)
         {
-            TabMap=K==EKeys::Tab;
-            InputMap=!InputMap;
-            if(InputMap)
+            const bool Tab=K==EKeys::Tab;
+            if(Tab && (InputMap || (!Watching && !CanTravel())))return true;
+            if(!InputMap)
             {
-                // Keep the course and pace. Never carry a held trigger into
-                // the chart, or treat a chart click as a shot on return.
+                // Keep moving, but release the trigger and cancel any hold
+                // to swap or revive before handing the cursor to the HUD.
                 const auto Before=HeldKeys;
                 Blur();
-                for(const FKey& Move:{EKeys::W,EKeys::A,EKeys::S,EKeys::D,EKeys::LeftShift,EKeys::RightShift,EKeys::LeftAlt,EKeys::LeftControl,EKeys::C})
+                for(const FKey& Move:NightKeys::Movement)
                     if(Before.Contains(Move))HeldKeys.Add(Move);
+                if(Before.Contains(EKeys::SpaceBar) && NightKeys::Driving(Fighter()))HeldKeys.Add(EKeys::SpaceBar);
             }
+            InventoryHeld=Tab && !Watching;
+            TabMap=Tab && Watching;
+            InputMap=!InventoryHeld && !InputMap;
             Focus();
+            return true;
         }
         if(K==EKeys::SpaceBar && !Repeated && CanTravel() && Fighter()->Zipline())
         {
@@ -605,6 +627,8 @@ void ANightPilot::FlushPressedKeys()
 }
 void ANightPilot::Blur()
 {
+    InventoryHeld=false;
+    if(TabMap)InputMap=TabMap=false;
     ReleaseAid();
     StopTrade();
     HeldKeys.Reset();
@@ -683,7 +707,8 @@ void ANightPilot::SetCursorMode(bool Free)
 }
 void ANightPilot::Focus()
 {
-    SetCursorMode(Screen!=ENightScreen::Field || InputMap || Modal!=ENightPopup::None);
+    if(InventoryHeld && !InventoryOpen())InventoryHeld=false;
+    SetCursorMode(Screen!=ENightScreen::Field || InputMap || InventoryHeld || Modal!=ENightPopup::None);
     if(!PointerFree)return;
     float MX,MY;
     if(!GetMousePosition(MX,MY))return;
@@ -828,7 +853,7 @@ void ANightPilot::Menu(ENightScreen Next)
     if(Screen==ENightScreen::Field && Screen!=Next)Blur();
     if(Service){Service->PartyContact.Reset();Service->FriendOptions.Reset();}
     Screen=Next;
-    InputMap=TabMap=false;
+    InputMap=TabMap=InventoryHeld=false;
     Popup(ENightPopup::None);
     PageAge=0;
     FocusIndex=0;
@@ -1096,6 +1121,7 @@ void ANightPilot::Invoke(FString Tag)
             return;
         }
         if(Modal!=ENightPopup::None){Popup(ENightPopup::None);return;}
+        if(InventoryHeld){InventoryHeld=false;Focus();return;}
         if(InputMap){InputMap=TabMap=false;Focus();return;}
         if(Screen==ENightScreen::Result){Invoke(ShowReport?TEXT("report"):TEXT("home"));return;}
         if(Screen==ENightScreen::Field)

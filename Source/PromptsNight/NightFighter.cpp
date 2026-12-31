@@ -619,7 +619,7 @@ void ANightFighter::DropHeld(int Selection,bool AmmoOnly)
             const int Next=(Previous+I)%Gear.Num();
             if(Gear[Next].Equipped){Cycle(Next);break;}
         }
-        if(Pilot)Pilot->ClientPickup(FString::Printf(TEXT("Dropped %s"),Stats.Name),false);
+        if(Pilot)Pilot->ClientPickup(FString::Printf(TEXT("Dropped %s · %s"),Stats.Name,Stats.Role),false);
     }
     Loot->TossFrom(Here-Up*12.,100.f);
     Loot->ForceNetUpdate();
@@ -726,7 +726,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
                 Mallet=false;
                 SwapAt=Now();
                 NextShot=FMath::Max(NextShot,SwapAt+SwapSeconds);
-                Notice=FString::Printf(TEXT("Swapped to %s"),Stats.Name);
+                Notice=TEXT("Swapped to ")+ItemName(K,Slot.Variant);
             }
             else
             {
@@ -743,7 +743,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
             Slot.Loaded+=Fill;
             Rounds-=Fill;
         }
-        else Notice=FString::Printf(TEXT("+  %s ammo"),Stats.Name);
+        else Notice=FString::Printf(TEXT("+  %s ammo · %s"),Stats.Name,Stats.Role);
         Slot.Tier=uint8(Tier);
         Slot.Spare=FMath::Min(Stats.Supply*4,Slot.Spare+Rounds);
         if(Pilot && Tier>PreviousTier)

@@ -173,6 +173,7 @@ public:
     bool IsReview() const;
     bool InBattle() const;
     bool CanTravel() const;
+    bool InventoryOpen() const;
     bool Playing() const;
     bool ReadyToStart() const;
     bool IsHost() const;
@@ -321,6 +322,7 @@ private:
     TSharedPtr<struct FNightCrewActivity> CrewActivity;
 #endif
     bool Greeted=false,Returning=false,MouseIsFree=true,TabMap=false;
+    bool InventoryHeld=false;
     int PreviousControls=-1;
     double LaunchLook=0.;
     bool FollowDrop=false;
