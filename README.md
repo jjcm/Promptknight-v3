@@ -6,6 +6,8 @@ Win the match and the character is yours. Lose a one-match trial and the skin go
 
 [Explore the island in 36 views and 19 sound samples](Proof/Excursion.html) · [Sound design](Docs/Sound.md) · [Rival behavior](Docs/Bots.md) · [How updates work](Docs/Updates.md)
 
+[Grand Sunspire](Docs/Sunspire.md) · [Explore 60 rooms](Proof/Validation/Island/088/GrandSunspire.html) · [Compare 70 views](Proof/Validation/Island/088/Sunspire.html)
+
 [From prompt to player](Docs/PromptToRig.md) · [Interactive rig comparison](https://promptknight.fun/rigging) · [Download the rigging skill](https://promptknight.fun/assets/rigging/prompt-to-rig.zip)
 
 ## First match

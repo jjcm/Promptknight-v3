@@ -1,5 +1,9 @@
 # Grand Sunspire and the ridge paths
 
+[Explore all 60 rooms](../Proof/Validation/Island/088/GrandSunspire.html) · [Compare 70 views](../Proof/Validation/Island/088/Sunspire.html)
+
+Download either HTML file and open it in a browser. Each works offline. In the room guide, choose a floor and click a room on the plan. Select **Cutaway** to see how the two staircases connect. In the comparison, drag the divider across a scene or use the arrow keys to move between cameras. All views come from Unreal. The comparison starts at the first playable hotel in `757948e` and ends at `ded0e48`.
+
 The hotel is in Goldwind, 915 m north and 401.25 m east of map centre. Follow the tall HOTEL sign to the taxi shelter. The brass sunrise sculpture marks the south entrance. Each side has a reception desk, a stairwell and a route to every room. Cross the gallery to change towers. Both stairs reach the pool and the clock.
 
 The [floor plan](../Source/PromptsNight/NightSkyhotel.cpp) uses centimetres relative to the front steps. The main entrance faces north. The first eight storeys have six rooms apiece and the top three have four. Twenty-eight of the 60 rooms have balconies. Each room has one possible chest location. The two roof locations bring the total to 62. Loot rolls independently each match with a minimum of one chest in the building.
@@ -9,6 +13,10 @@ The [floor plan](../Source/PromptsNight/NightSkyhotel.cpp) uses centimetres rela
 Follow the illuminated SUNSPIRE sign uphill. The spur on the north side climbs 25 m from the dirt road to the taxi shelter. The [twelve control points](../Tools/Art/relief.py) set the turns and the grade. The height bake checks both collision triangles at half-metre intervals across the shoulders. The [curve](../Source/PromptsNight/NightSkyDrive.inl) also clears space for the cars, sets tyre grip and tells the map and footsteps where to put dirt. The terrain shader uses the signed distance from the bend to paint wheel marks.
 
 Look for the clipped [camellias](../Source/PromptsNight/NightSkyBotany.inl) on the two entrance aprons. The white flowers mark the taxi stand and the pink ones mark the sculpture. Aim at the enamel planter to take out both trees in a long bed. The corner trees each have their own planter.
+
+### Read it from the road
+
+Both HOTEL signs use raised cream letters with brass edges. At 254 m, each letter takes up about 17 pixels in a 1600 × 900 view with a 75° horizontal field of view. We widened the O and lengthened the arms of the E to keep the name readable from both approaches. Up close, look along the edge to see the two rows of bulbs and the three arrows under the L. The stair landing behind the sunrise holds the last print in the gallery.
 
 ### Check-in
 
@@ -108,7 +116,7 @@ bash Tools/ue.sh exercise -NightSandbox -NightCache=spirecheck -nullrhi -NoSound
 
 The destruction test probes both sides of every balcony doorway. It verifies the supporting floor before a hit, after the balcony breaks and after the building resets. The furniture test clears two capsule lanes in each room. It fires across the piano at two heights, breaks every instrument group separately and retests the rooms after restoring the damage log. The rooftop test lands a player on each of 24 canvas panels, tests all five aisles and checks which parts survive a broken slab. A second test removes the slab above each hanging fixture in turn. It checks the matching lamps, range hoods, pan racks and cup shelves, then verifies their collision on reset.
 
-The [sign test](../Source/PromptsNight/NightConstruction.cpp) fires through the centre and near both edges of each HOTEL letter panel. It checks that bullets can pass beside the rails, above the crown and below the tip. Then it takes out one support at a time. Watch for shots that stop in empty air after the sign falls, or hit the landing through the intact sign. The 16 picture frames on the back get their own checks from the stairs.
+The [sign test](../Source/PromptsNight/NightConstruction.cpp) fires through the centre and near both edges of each HOTEL letter panel. It traces the steps of the chevron and the narrowing arc of the half sun. Bullets should hit metal and pass through the open corners, beside the rails, above the crown and below the tip. Then it takes out one support at a time. Watch for shots that stop in empty air after the sign falls, or hit the landing through the intact sign. The 16 picture frames on the back get their own checks from the stairs.
 
 The stairs test follows three lines up each flight and across every turn. All 198 paths must clear the 80 cm wide capsule. It breaks and restores all 44 flights, 22 turns and 22 signed walls. On either side of each flight a low shot must hit the railing and a high shot must clear it. Removing the flight opens the lower shot too.
 
