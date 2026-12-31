@@ -8,6 +8,10 @@ The [leaderboard](https://promptknight.fun/leaderboard) ranks players by wins, t
 
 `GET /v1/leaderboard` accepts optional `mode=solo` or `mode=party`, `period=week`, a username fragment in `q` and a one-based `page`. Each row contains only rank, username, wins, eliminations, matches and average place. Test accounts and players with no recorded rounds in the selected period stay off the board.
 
+A player's name links to `/players/{username}`. The public profile and `GET /v1/players/{username}` show all-time standing, solo and party records, the last ten matches in aggregate and the skins the player has won. Each skin has a personal match record. Profiles leave out trials, private references, prompts, match IDs and online status.
+
+The [skin leaderboard](https://promptknight.fun/leaderboard?view=skins) ranks skins by wins divided by appearances, breaking ties in favor of more matches. Each player's result counts once, even when two players use the same skin in one match. The board includes the original cast and played, finished skins kept or returned to the Blender. `GET /v1/leaderboard/skins` supports the same mode, period and page filters, a title fragment in `q` and an optional `min=5` for five or more appearances. Generated portraits are served through a separate route that rechecks public eligibility.
+
 ## Canceling a party search
 
 The leader can cancel a search and start another without asking everyone to ready up again. Teammates keep their selected skin and ready status. The leader can switch skins. A teammate who cancels their own ready status must ready up again. Changing the party roster still clears readiness, and a new search checks online status and game compatibility again.

@@ -256,6 +256,7 @@ func TestLeaderboardBrowser(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		cast := []string{"sol", "sol", "kiko", "guest_mango", "sumi", "guest_fox", "kite", "guest_pea", "guest_ice", "dash", "guest_bulk"}
 		for j := 0; j < (37 - i); j++ {
 			mode := "party"
 			if j%3 == 1 {
@@ -265,7 +266,7 @@ func TestLeaderboardBrowser(t *testing.T) {
 			if j < (29-i)/2 {
 				place = 1
 			}
-			if _, err := a.db.Exec("INSERT INTO rounds VALUES(?,?,?,?,?,?,?)", id(16), p.ID, mode, place, (i+j+4)%10, a.sec()-int64(45000*j), "sol"); err != nil {
+			if _, err := a.db.Exec("INSERT INTO rounds VALUES(?,?,?,?,?,?,?)", id(16), p.ID, mode, place, (i+j+4)%10, a.sec()-int64(45000*j), cast[(j+i)%len(cast)]); err != nil {
 				t.Fatal(err)
 			}
 		}
