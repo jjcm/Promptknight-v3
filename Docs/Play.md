@@ -107,7 +107,11 @@ Press **E** near ripe green fruit for up to 25 health or blue fruit for up to 25
 
 After 12 seconds without damage, your shield gains one point per second up to 25. Fruit and armour can take you to 100.
 
-Hold **Tab** and hover a weapon to move it up or down. Different models of the same class can occupy separate slots. Hover Tidebreaker to see and share reserves for all five classes. Hover the gun and click **Drop gun** or the button showing the number of spare rounds to drop. Dropping a holstered gun leaves your current weapon in hand. Tidebreaker stays with you. **Drink** uses one bottle of Nectar after the normal healing delay. **Drop** puts one piece of fruit or one bottle on the ground. Your own dropped bottle stays there until you pick it up or leave and walk back.
+Hold **Tab** and use **Up / Down** to compare weapons without drawing them. **Enter** equips the highlighted weapon. **Left / Right** moves it to the previous or next slot, swapping with the occupant. **1–5** draw a weapon directly, **Q** cycles and **F** selects Tidebreaker. Move the mouse to resume hover controls.
+
+While holding **Tab**, press **6** to drink Nectar or **7–9** to eat a fruit from the displayed slots, left to right. The remaining fruit shifts left after use.
+
+Hover a weapon to move it up or down. Different models of the same class can occupy separate slots. The ammo panel shows all five reserves and lets you drop rounds for teammates. Click **Details** on a gun or press **I** to inspect it. Press **I** again for ammo. Click **Drop gun** to share a weapon. Dropping a holstered gun leaves your current weapon in hand. Tidebreaker stays with you. **Drink** uses one bottle of Nectar after the normal healing delay. **Drop** puts one piece of fruit or one bottle on the ground. Your own dropped bottle stays there until you pick it up or leave and walk back.
 
 Give a teammate spare rounds with **X**. A drop contains at most one magazine from your reserves. Your loaded rounds stay in the gun. Walk over a parcel to reload your reserves for any gun of the same class. Extra rounds stay on the ground. You can retrieve your own drop with **E** or walk away and come back. **Z** drops the gun with its loaded magazine and upgrades. The shared reserve goes with the last gun of that class. You switch to the next gun you own or to Tidebreaker when your rack is empty.
 

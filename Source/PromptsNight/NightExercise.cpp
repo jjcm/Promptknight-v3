@@ -1927,7 +1927,8 @@ void ANightPilot::Exercise(float Dt)
                 UE_LOG(LogTemp,Error,TEXT("Inventory failed at %d, %s"),Frame,What);
                 FPlatformMisc::RequestExitWithStatus(false,7);
             };
-            const bool Manage=FParse::Param(FCommandLine::Get(),TEXT("NightInventoryActions"));
+            const bool Keyboard=FParse::Param(FCommandLine::Get(),TEXT("NightInventoryKeys"));
+            const bool Manage=Keyboard || FParse::Param(FCommandLine::Get(),TEXT("NightInventoryActions"));
             if(Frame==0)
             {
                 if(Manage)
@@ -1950,9 +1951,9 @@ void ANightPilot::Exercise(float Dt)
                 Recoil.Impulse(NightRules::Rifle,0,.94f,Time());
                 Key(EKeys::Tab);
                 if(Recoil.Pending.Y<=0)return Fail(TEXT("cleared recoil"));
-                if(!InventoryOpen() || !PointerFree || Playing() || InputMap)return Fail(TEXT("press"));
+                if(BagDetails || !InventoryOpen() || !PointerFree || Playing() || InputMap)return Fail(TEXT("press"));
                 Key(EKeys::Tab,IE_Repeat);
-                for(const FKey& K:{EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::E,EKeys::Z,EKeys::One})
+                for(const FKey& K:{EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::E,EKeys::Z,EKeys::X})
                 {
                     Key(K);
                     if(HeldKeys.Contains(K))return Fail(TEXT("key leaked"));
@@ -1960,6 +1961,78 @@ void ANightPilot::Exercise(float Dt)
                 }
                 if(!InventoryOpen() || F->Gun!=NightRules::Rifle || !F->Gear[F->Gun].Equipped)
                     return Fail(TEXT("inspection changed equipment"));
+            }
+            if(Keyboard)
+            {
+                auto Press=[&](FKey K)
+                {
+                    Key(K);
+                    Key(K,IE_Repeat);
+                    Key(K,IE_Released);
+                };
+                if(!InventoryOpen())return Fail(TEXT("closed during keyboard inspection"));
+                if(Frame==1)
+                {
+                    F->Gear[NightRules::SMG].Equipped=false;
+                    Press(EKeys::Three);
+                    Press(EKeys::Up);
+                    if(BagPreview(*F)!=0 || F->Gun!=NightRules::Rifle)return Fail(TEXT("skip empty"));
+                    Press(EKeys::Up);
+                    if(BagPreview(*F)!=5)return Fail(TEXT("wrap to hammer"));
+                    Press(EKeys::Down);
+                }
+                if(Frame==6)
+                {
+                    if(!BagDetails || BagPreview(*F)!=0 || F->Gun!=NightRules::Rifle)return Fail(TEXT("sticky preview"));
+                    Capture(TEXT("Browse"));
+                    Press(EKeys::Right);
+                    if(BagPreview(*F)!=1 || F->AtKey(0) || F->Gun!=NightRules::Rifle)return Fail(TEXT("move to empty"));
+                    Press(EKeys::Right);
+                    if(BagPreview(*F)!=2 || F->AtKey(1)!=&F->Gear[NightRules::Rifle])return Fail(TEXT("swap"));
+                    Press(EKeys::Left);
+                    Press(EKeys::Enter);
+                    if(F->Gun!=NightRules::Pistol || F->Mallet)return Fail(TEXT("enter equip"));
+                }
+                if(Frame==26)
+                {
+                    Press(EKeys::Q);
+                    if(F->Gun!=NightRules::Rifle || BagPreview(*F)!=2)return Fail(TEXT("cycle"));
+                }
+                if(Frame==46)
+                {
+                    Press(EKeys::Five);
+                    if(F->Gun!=NightRules::Sniper || BagPreview(*F)!=4)return Fail(TEXT("draw"));
+                }
+                if(Frame==66)
+                {
+                    Press(EKeys::Seven);
+                    if(F->FruitBag.Num()!=2 || F->Shield!=75 || F->FruitBag[0]!=180)return Fail(TEXT("first fruit"));
+                }
+                if(Frame==80)
+                {
+                    Press(EKeys::Nine);
+                    if(F->FruitBag.Num()!=2)return Fail(TEXT("empty fruit"));
+                    Press(EKeys::Eight);
+                    if(F->FruitBag.Num()!=1 || F->FruitBag[0]!=180 || F->Health!=68)return Fail(TEXT("shifted fruit"));
+                }
+                if(Frame==96)
+                {
+                    Press(EKeys::I);
+                    if(BagDetails)return Fail(TEXT("ammo panel"));
+                    Press(EKeys::Six);
+                }
+                if(Frame==104)Capture(TEXT("Keys"));
+                if(Frame==165)
+                {
+                    if(F->Health!=100 || F->Tonics!=2 || F->Gun!=NightRules::Sniper)return Fail(TEXT("drink"));
+                    Press(EKeys::F);
+                    if(!F->Mallet || BagPreview(*F)!=5)return Fail(TEXT("hammer"));
+                    Key(EKeys::Tab,IE_Released);
+                    if(!Playing() || InventoryOpen())return Fail(TEXT("return to field"));
+                    UE_LOG(LogTemp,Display,TEXT("Keyboard bag passed. Browse, swap, equip, fruit, Nectar and release."));
+                    FPlatformMisc::RequestExit(false);
+                }
+                return;
             }
             if(auto* H=Cast<ANightHUD>(GetHUD()))
             {

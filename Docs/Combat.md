@@ -6,13 +6,13 @@
 
 Tap **E** to take a new model into the first free slot. Hold **E** for 0.58 seconds to upgrade a matching model anywhere in your rack or, if the rack is full, replace the selected gun with a new model. Releasing early, leaving range or losing sight interrupts the hold. Hold **Tab** and use **Move up** and **Move down** to swap neighbouring slots.
 
-Within 1.15 m, walkover pickup stops at two refills for a carried class and a quarter refill for an unowned class, rounded down to whole rounds. Press **E** to fill up to four refills. A class uses the largest supply size among its carried models, or the base model when unowned. Changing models never discards an existing reserve. Mixed boxes start with one base refill per class. Whatever you leave stays for teammates. Hover Tidebreaker in the inventory to drop reserves even without a matching gun.
+Within 1.15 m, walkover pickup stops at two refills for a carried class and a quarter refill for an unowned class, rounded down to whole rounds. Press **E** to fill up to four refills. A class uses the largest supply size among its carried models, or the base model when unowned. Changing models never discards an existing reserve. Mixed boxes start with one base refill per class. Whatever you leave stays for teammates. Use the ammo panel to drop reserves even without a matching gun.
 
 Each model has a distinct close report. The mix blends into an outdoor tail from 45 to 110 m. High frequencies roll off with distance. The HUD merges repeated fire within 18 degrees and listens out to 600 m.
 
 ### Inspect your weapons
 
-Hold **Tab** in a match or in practice. The inventory opens on the weapon in your hands. Hover another gun to inspect it without equipping it. The numbers beside each gun show loaded rounds and spare ammo. **F** is your hammer slot. The highlighted gun has separate buttons for dropping the whole weapon and giving up to one magazine of spare rounds. The supplies row shows Nectar and three individual fruit slots. [Pack, use or share supplies](Play.md#field-supplies) without changing weapons. Release **Tab** or press **Esc** to return. The match keeps running, so find cover first. **M** opens the map.
+Hold **Tab** in a match or in practice. The inventory opens with all five ammo pools. Click **Details**, press **I**, or browse with **Up / Down** to compare weapons without equipping them. **Enter** draws the highlighted gun. Press **I** to return to ammo. The numbers beside each gun show loaded rounds and spare ammo. **F** is your hammer slot. Drop the whole weapon from its row or share up to one magazine of spare rounds from the ammo panel. The supplies row shows Nectar and three individual fruit slots. [Pack, use or share supplies](Play.md#field-supplies) without changing weapons. Release **Tab** or press **Esc** to return. The match keeps running, so find cover first. **M** opens the map.
 
 The highlighted column shows your gun. Its two neighbours show the other models at the same rarity, including the parts they would have at that tier. Each bar shows a value relative to the largest in its row. A longer reload bar means more time spent reloading.
 
