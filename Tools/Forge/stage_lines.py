@@ -17,6 +17,26 @@ def paired(actor,name):
             aux.get('pairs') in (2,3,4,5) and len(aux.get('claws',{}).get('sockets',[]))==2)
 
 
+def sprint(actor):
+    """First four-step free sprint only, for the two tested pad counts.
+
+    A strong forward lean took the beetle to the edge of its side view.
+    Keep the cameras in place and let the feet supply the running speed.
+    """
+    aux=actor.get('aux',{})
+    pairs=aux.get('pairs')
+    if (actor['spec']['rig']!='crawler' or 'claws' in aux or pairs not in (3,4)
+            or len(aux.get('feet',()))!=2*pairs):
+        return None
+    return ('Locked wide studio shot. Two fixed cameras show the same small creature exactly as pictured. '
+            'Left panel sees the front, right panel sees the side facing screen right. '
+            'The two actions stay in sync. '+MOVES['sprint']+
+            ' The body stays over the original mark. Each foot lifts, reaches forward, presses down and sweeps back.'
+            ' Preserve all '+str(2*pairs)+' distinct color-marked feet and every marking. '
+            'In each panel the body stays centered at its original size with empty space all around it. '
+            'The floor line, grey wall and black divider stay perfectly still. Keep the first framing to the last frame.')
+
+
 def direction(actor,name,ruled=False):
     """Keep lens language separate from the character's gait."""
     count=actor['aux']['pairs']*2

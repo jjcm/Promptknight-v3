@@ -14,6 +14,7 @@ sys.path[:0]=[str(HERE),str(HERE.parent/'Forge')]
 import crawler_lens as bench
 import lens_report as report
 import lens_rescue as rescue
+import lens_sprint as sprint
 
 
 def actor(n):
@@ -115,6 +116,79 @@ class CameraPair(unittest.TestCase):
         with self.assertRaises(ValueError):report.summarize(self.cases)
         self.cases['scarab']['reader']=''
         with self.assertRaises(ValueError):report.summarize(self.cases)
+
+
+class Sprint(unittest.TestCase):
+    def setUp(self):
+        self.ref=case(8)
+        original=next(t for t in self.ref['takes'] if t['action']=='sprint')
+        self.trial=dict(self.ref,takes=[])
+        self.book={}
+        for label,i,mode,seed in sprint.pairs('velvet'):
+            self.book[label]=hashlib.sha256(label.encode()).hexdigest()
+            film=hashlib.sha256((label+'-clip').encode()).hexdigest()
+            self.trial['takes'].append(dict(copy.deepcopy(original),mode=mode,pair=i,
+                                            seed=seed,label=label,movie=film))
+
+    def compare(self,movies=None,seeds=None):
+        return sprint.matched('velvet',self.trial,self.book,self.ref,
+                              set(movies or []),set(seeds or []))
+
+    def test_only_the_sprint_prompt_changes(self):
+        import direct
+        seen=set()
+        for slug,feet in report.PAIRS.items():
+            takes=list(sprint.slate('bug',actor(feet),slug))
+            self.assertEqual(len(takes),24)
+            for i in range(sprint.TRIALS):
+                a,b=takes[2*i:2*i+2]
+                if i%2:a,b=b,a
+                self.assertEqual(a.keys(),b.keys())
+                self.assertEqual({k for k in a if a[k]!=b[k]},{'name','prompt'})
+                self.assertEqual(b['prompt'],bench.locked(actor(feet),'sprint'))
+                self.assertEqual(b['prompt'],direct.cue('bug',actor(feet),'sprint',0,local_steps=4)['prompt'])
+                self.assertNotIn(a['seed'],seen)
+                seen.add(a['seed'])
+
+    def test_requires_unaltered_and_unique_footage(self):
+        original=self.trial
+        t=original['takes'][0]
+        with self.assertRaises(ValueError):self.compare([t['movie']])
+        with self.assertRaises(ValueError):self.compare(seeds=[t['seed']])
+        with self.assertRaises(ValueError):
+            self.trial=dict(original,takes=original['takes'][1:])
+            self.compare()
+        for field,value in dict(label='other',pair=False,seed=42,mode='locked',
+                                movie=original['takes'][1]['movie'],action='walk').items():
+            with self.subTest(field=field):
+                self.trial=copy.deepcopy(original)
+                self.trial['takes'][0][field]=value
+                with self.assertRaises(ValueError):self.compare()
+        self.trial=dict(original,reader='f'*64)
+        with self.assertRaises(ValueError):self.compare()
+
+    def test_motion_and_loss_checks_override_the_win_count(self):
+        self.trial['takes'].reverse()
+        group=self.compare()
+        self.assertEqual(len(group),12)
+        self.assertFalse(sprint.assess(group)['supports_change'])
+        for a,b in group[:4]:
+            self.assertEqual((a['mode'],b['mode']),('original','locked'))
+            self.assertEqual(a['seed'],b['seed'])
+            a['suspect']=True
+        self.assertTrue(sprint.assess(group)['supports_change'])
+        self.assertFalse(sprint.assess(group[:-1])['supports_change'])
+        for _,b in group:b['weighted']=7.
+        self.assertFalse(sprint.assess(group)['supports_change'])
+        for _,b in group:b['weighted']=1.
+        group[0][1]['clip']=1
+        self.assertFalse(sprint.assess(group)['supports_change'])
+        group[0][1]['clip']=0
+        for _,b in group[-2:]:b['motion']['footfalls']=1
+        stats=sprint.assess(group)
+        self.assertEqual((stats['cleared'],stats['regressed']),(4,2))
+        self.assertFalse(stats['supports_change'])
+        self.assertFalse(group[-1][1]['suspect'])
 
 
 class Recipe(unittest.TestCase):

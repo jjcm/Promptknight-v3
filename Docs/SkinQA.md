@@ -495,6 +495,34 @@ done
 
 The last row is a subset of the total. Sprint accounted for five of the eight improvements. Three walks still missed the checks. No passing clip could regress under this rule because it never enters the retake list. The trial tests selection before publishing. A final skin still needs a usable rig, contacts, weapon alignment and gameplay checks.
 
+### Keep the runner inside both cameras
+
+Five of the sprint retakes in the previous experiment worked. Could that direction replace the first sprint, without filming twice? We froze the pass criteria and paired seeds in [the sprint study](../Tools/SkinQA/lens_sprint.py), then filmed 12 fresh pairs on each of two original bodies. Every pair used the same pose, seed, tracker and four-step local H3 recipe. Recording order flipped on each pair. We scored every take, even when both versions missed.
+
+[Watch the first pair from each body](../Proof/Validation/Timing/GPU/CrawlerSprint.mp4) or read the [aggregate receipts](../Proof/Validation/Timing/GPU/CrawlerSprint.json). The screen checks the unedited film and the solved stride. It requires at least two foot contacts. The tracker measures an edge event when coloured markers reach the narrow strip beside the frame or divider. Lower cycle error means a cleaner repeat. Our limit is 0.37.
+
+| Rig and direction | Sprints passing | Edge frames of 1,488 | Median cycle error | Median weighted error |
+|---|---:|---:|---:|---:|
+| Beetle, original | 0 of 12 | 308 | 0.187 | 5.32 px |
+| Beetle, fixed cameras | 12 of 12 | 0 | 0.017 | 3.30 px |
+| Spider, original | 0 of 12 | 110 | 0.628 | 5.30 px |
+| Spider, fixed cameras | 12 of 12 | 0 | 0.042 | 3.30 px |
+
+The old prompt asked for a strong forward lean and fast acceleration. The revised prompt directs the actor to sprint in place, keep the torso over the mark and lift and sweep each foot. Both views keep the same framing. We changed the action and the camera cues together, so we cannot attribute the gain to either one alone.
+
+Forge 130 uses this direction on the first free four-step sprint for six and eight walking feet without pincers. This replaces a single prompt in the existing shot list. Every other action and all retakes keep their original directions. Rapid has its own camera recipe. This is a clip test across two rigs. It cannot estimate the success rate of new skins, even on the same body type.
+
+To reproduce the comparison use the same pinned fixtures, readers and initial retake study above. Keep both the original and fixed camera takes. The reel uses only the first paired seed, checks the hashes of its four source files and renders each loop twice. It requires FFmpeg, ImageMagick and the fonts in Content/Type.
+
+```sh
+for fixture in velvet scarab
+do
+    "$PY" -IBu "$TOOLS/lens_sprint.py" "$fixture" --forge "$PIN" --root "$ROOT" --run
+done
+"$PY" -IB "$TOOLS/lens_sprint.py" --root "$ROOT" --report
+"$PY" -IB "$TOOLS/sprint_reel.py" --root "$ROOT" --out "$ROOT/sprint-film"
+```
+
 ## Timing
 
 The report separates elapsed stage time from time spent waiting for a player, a GPU lock or an operator between phases. `camera20_s` substitutes a hypothetical 20-second camera wave overlapping sample preparation and tracking model training, preserving the measured costs of the remaining stages on Sabin. It includes later retake work. It excludes queueing, delivery and game loading. Replays count separately. Joining them to original drawing and sculpt times requires matching receipts, seeds, and the selected asset. When a later sculpt succeeds every replayed mesh attempt counts.

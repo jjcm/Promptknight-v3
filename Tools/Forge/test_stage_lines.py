@@ -1,7 +1,9 @@
 """Exercise gait directions, metrics and the original-camera contract."""
 from pathlib import Path
+import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import cv2
 import numpy as np
@@ -36,6 +38,34 @@ class Stage(unittest.TestCase):
                 self.assertEqual(candidate['ref'],'ruled.png')
                 self.assertEqual(candidate['prompt'],plain['prompt'])
                 self.assertNotEqual(plain['seed'],candidate['seed'])
+
+    def test_sprint_is_scoped_to_free_four_step_initial_take(self):
+        with patch.dict(os.environ,{'NIGHT_FREE_WORKER':'1'},clear=True):
+            self.assertEqual(direct.free_steps(),4)
+            os.environ['NIGHT_H3_STEPS']='2'
+            self.assertEqual(direct.free_steps(),2)
+            os.environ['NIGHT_RAPID']='1'
+            self.assertIsNone(direct.free_steps())
+        with patch.dict(os.environ,{},clear=True):
+            self.assertIsNone(direct.free_steps())
+        for pairs in (2,3,4,5):
+            for claws in (False,True):
+                actor=crab(pairs,claws)
+                actor['aux']['feet']=list(range(2*pairs))
+                for take in (0,22):
+                    for action in (*stage.MOVES,'down','carry_rifle'):
+                        old=direct.cue('sprinter',actor,action,take)
+                        self.assertEqual(old,direct.cue('sprinter',actor,action,take,local_steps=2))
+                        new=direct.cue('sprinter',actor,action,take,local_steps=4)
+                        if take or action!='sprint' or claws or pairs not in (3,4):
+                            self.assertEqual(new,old)
+                        else:
+                            self.assertEqual({k for k in new if new[k]!=old[k]},{'prompt'})
+                            self.assertIn(str(2*pairs)+' distinct color-marked feet',new['prompt'])
+                            self.assertNotIn('strong forward lean',new['prompt'])
+        for actor in (crab(3,False),crab(4,False)):
+            actor['aux']['feet']=['missing one']*(2*actor['aux']['pairs']-1)
+            self.assertIsNone(stage.sprint(actor))
 
     def test_props(self):
         self.assertEqual(lenses.reference_prop('ruled.png'),-1)
