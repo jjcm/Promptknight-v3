@@ -255,7 +255,7 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
     else
     {
         Eye=Hero.CameraPoint(Look,Hero.LocalZoom);
-        if(Hero.LocalZoom>0.)MotorFov=FMath::Lerp(83.f,Hero.WeaponStats().Lens,Hero.LocalZoom);
+        if(Hero.LocalZoom>0.)MotorFov=NightHandling::AimFov(83.f,Hero.WeaponStats().Lens,Hero.LocalZoom);
     }
     // Match UpdateHiddenComponents. Its aiming guard reads sight input.
     // The projected driver uses the camera rotation after collision.

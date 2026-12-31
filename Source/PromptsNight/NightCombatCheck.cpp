@@ -11,6 +11,9 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NightPilot.h"
+#include "NightBook.h"
+#include "InputKeyEventArgs.h"
+#include "Misc/App.h"
 #include "NightBuggy.h"
 #include "NightAtlas.h"
 #include "NightTracer.h"
@@ -56,6 +59,88 @@ namespace
             UE_LOG(LogTemp,Error,TEXT("Combat check failed. %s"),Error);
             FPlatformMisc::RequestExitWithStatus(false,21);
             return false;
+        }
+
+        // Measure a hip-centred point 20 m ahead, with look input held level.
+        // The full forward dolly is intentional. A sideways detour is not.
+        FVector Hip;
+        FVector2D PreviousAim;
+        double LargestStep=0.;
+        bool AimTransition(ANightPilot& Pilot,ANightFighter& Hero,int Frame,int Hz)
+        {
+            using namespace NightRules;
+            if(!FApp::UseFixedTimeStep() || Hz<24 || Hz>240 || !Pilot.Book)return Fail(TEXT("aim settings"));
+            constexpr int Guns[]={Shotgun,Rifle,Sniper,Sniper,Sniper};
+            constexpr int Models[]={2,0,0,1,2};
+            const int I=Frame/(4*Hz),T=Frame%(4*Hz);
+            if(I>=int(UE_ARRAY_COUNT(Guns)))return true;
+            if(!Frame)
+            {
+                Hero.GetCharacterMovement()->StopMovementImmediately();
+                Hero.GetCharacterMovement()->DisableMovement();
+                Hero.SetActorLocationAndRotation(FVector(0.,0.,18000.),FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            }
+            Pilot.SetControlRotation(FRotator::ZeroRotator);
+            if(!T)
+            {
+                Hero.Gun=Guns[I];
+                auto& Slot=Hero.Gear[Hero.Gun];
+                Slot.Equipped=true;
+                Slot.Tier=0;
+                Slot.Variant=Models[I];
+                Slot.Loaded=Hero.WeaponStats().Magazine;
+            }
+            const bool Press=T==Hz/2 || T==2*Hz || T==2*Hz+Hz/8;
+            if(Press || !T || T==3*Hz/2 || T==2*Hz+Hz/12 || T==3*Hz)
+            {
+                FInputKeyEventArgs Key{};
+                Key.Key=EKeys::RightMouseButton;
+                Key.Event=Press?IE_Pressed:IE_Released;
+                Key.AmountDepressed=Press?1.f:0.f;
+                Pilot.InputKey(Key);
+            }
+            if(T<Hz/2-1)return false;
+            if(T==Hz)
+            {
+                FHitResult Ground;
+                Ground.ImpactPoint=Hero.GetActorLocation();
+                Ground.Normal=Ground.ImpactNormal=FVector::UpVector;
+                Hero.Landed(Ground);
+            }
+            TGuardValue<bool> Shake(Pilot.Book->Shake,true);
+            FMinimalViewInfo View;
+            Hero.CalcCamera(0.f,View);
+            const auto Eye=Hero.CameraPoint(Hero.Sight(),Hero.LocalZoom);
+            if(!View.Location.Equals(Eye,.01) || !View.Rotation.Vector().Equals(FVector::ForwardVector,.00001))
+                return Fail(TEXT("aim origin or direction"));
+            if(T==Hz/2-1)
+            {
+                Hip=Eye;
+                PreviousAim=FVector2D::ZeroVector;
+                LargestStep=0.;
+            }
+            const auto Stats=Hero.WeaponStats();
+            const double Scale=800./tan(View.FOV*PI/360.)/(2000.+Hero.GetActorLocation().X-Eye.X);
+            const FVector2D Point=FVector2D(Hip.Y-Eye.Y,Eye.Z-Hip.Z)*Scale;
+            LargestStep=FMath::Max(LargestStep,(Point-PreviousAim).Size());
+            PreviousAim=Point;
+            if(Hero.Scoped() && tan(Stats.Lens*PI/360.)/tan(View.FOV*PI/360.)<.95)
+                return Fail(TEXT("scope before magnification"));
+            if(T==Hz || T==3*Hz-1)
+            {
+                if(Hero.LocalZoom<.999f || Hero.Scoped()!=(Hero.Gun==Sniper) || FMath::Abs(View.FOV-Stats.Lens)>.01)
+                    return Fail(TEXT("aim did not settle"));
+                if(T==Hz)UE_LOG(LogTemp,Display,TEXT("Aim transition %s %s at %d Hz, centred point shifted %.2f px, largest entry step %.2f px"),
+                    *Hero.Skin,Stats.Name,Hz,Point.Size(),LargestStep);
+            }
+            if(T!=4*Hz-1)return false;
+            if(Hero.Scoped() || Hero.LocalZoom>.001f || !Eye.Equals(Hip,.2) || FMath::Abs(View.FOV-83.f)>.01)
+                return Fail(TEXT("aim did not release"));
+            if(Hero.Skin==TEXT("sumi") && Hero.Gun==Sniper && LargestStep*Hz>180.)
+                return Fail(TEXT("scope shoulder jump"));
+            if(I+1<int(UE_ARRAY_COUNT(Guns)))return false;
+            UE_LOG(LogTemp,Display,TEXT("Aim transition passed %s at %d Hz, 5 lenses, landing, release and re-aim"),*Hero.Skin,Hz);
+            return true;
         }
 
         // Check the real scene components, including their collision and
@@ -587,6 +672,8 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
     }
     if(!Check.Target.IsValid())return FTrial::Fail(TEXT("opponent gone"));
     auto& Enemy=*Check.Target.Get();
+    if(FParse::Param(Cmd,TEXT("NightAimTransition")))
+        return Check.AimTransition(Pilot,Hero,Frame,FMath::RoundToInt(1./FApp::GetFixedDeltaTime()));
     if(FParse::Param(Cmd,TEXT("NightHandling")))
         return Handling(Pilot,Hero,Enemy,Frame,Scale,Capture);
     auto Hit=[&](ANightFighter& Victim,ANightFighter& Attacker,int Amount)

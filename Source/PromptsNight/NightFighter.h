@@ -93,6 +93,7 @@ public:
     {
         return Gear.IsValidIndex(Gun)?NightRules::RankedGun(Gun,Gear[Gun].Tier,Gear[Gun].Variant):NightRules::Gun(Gun);
     }
+    bool Scoped() const {return Gun==NightRules::Sniper && SwapAt<0 && LocalZoom>NightHandling::ScopeThreshold && !UsingTool();}
     double OpticGain() const
     {
         if(!Gear.IsValidIndex(Gun) || LocalZoom<=0.f || UsingTool())return 1.;
@@ -248,7 +249,9 @@ public:
     UPROPERTY(Transient) TObjectPtr<ANightPilot> Pilot;
     TWeakObjectPtr<ANightFighter> Quarry,Threat;
     float LastShot=-20;
-    float LocalZoom=0,CameraFov=0,ReachView=0,RailView=0,SlideView=0;
+    float LocalZoom=0,CameraFov=0,TravelFov=83,AimLens=0;
+    float ReachView=0,RailView=0,SlideView=0;
+    bool LandingDip=false;
     FNightFinishView FinishView;
     UPROPERTY(Replicated) float EndDrop=0;
     UPROPERTY(Replicated) FVector_NetQuantize EndVelocity=FVector::ZeroVector;

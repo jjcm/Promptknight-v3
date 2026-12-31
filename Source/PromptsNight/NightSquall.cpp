@@ -483,7 +483,7 @@ void UNightSquall::Mix(const ANightPilot& Pilot,const ANightState& Match,float D
     // Fighters keep the height of their view at any window shape. The angle is for a 16:9 frame.
     const double PixelAngle=2.*FMath::Tan(FMath::DegreesToRadians(.5*Manager->GetFOVAngle()))*9./(16.*High);
     const double Aim=FMath::Clamp(double(Who->LocalZoom),0.,1.);
-    const bool Scoped=Who->Gun==NightRules::Sniper && Aim>.85;
+    const bool Scoped=Who->Scoped();
     const double Calm=Scoped?.10:FMath::Lerp(.46,.26,Aim);
     const double Nearest=Scoped?420.:FMath::Lerp(70.,130.,Aim);
     // Later circles bring heavier weather.

@@ -29,6 +29,20 @@ bool CheckHandling()
             {
                 ++Cases;
                 const float Dt=1.f/Hz;
+                // Release partway, re-enter, then reverse from full zoom.
+                float Zoom=0.f;
+                for(int Step=0;Step<Hz;++Step)
+                {
+                    const bool Down=Step<Hz/12 || (Step>=Hz/8 && Step<Hz/2);
+                    const float Before=NightHandling::AimFov(83.f,Stats.Lens,Zoom);
+                    Zoom=NightHandling::AdvanceZoom(Zoom,Down,Dt);
+                    const float Fov=NightHandling::AimFov(83.f,Stats.Lens,Zoom);
+                    if(Down?Fov>Before+.0001f:Fov<Before-.0001f)return false;
+                    if(Kind==Sniper && Zoom>NightHandling::ScopeThreshold &&
+                        tan(Stats.Lens*PI/360.)/tan(Fov*PI/360.)<.95)return false;
+                    if(Step==Hz/2-1 && Fov!=Stats.Lens)return false;
+                }
+                if(Zoom!=0.f)return false;
                 // Instrument the firing clock in isolation with unlimited
                 // ammunition and on-time presses, including after a pause.
                 float Due=NightHandling::NextDeadline(16.f,10.f,Stats.Interval,Dt);
@@ -136,7 +150,7 @@ struct FScopeProbe
             Slot.Tier=Long?MaxTier:MaxTier-1;
             Book.Shake=!Long;
         }
-        // Allow the .49 s swap and both zoom interpolations to complete
+        // Allow the .49 s swap and zoom transition to complete
         // before comparing fully seated scopes at the different tick rates.
         auto ShiftKey=[&](bool Down)
         {
@@ -234,6 +248,7 @@ struct FScopeProbe
             FMinimalViewInfo View;
             Hero.CalcCamera(0.f,View);
             if(!View.Rotation.Vector().Equals(Hero.Sight().Vector(),.000001))return Fail(TEXT("scope axis"));
+            if(!View.Location.Equals(Hero.CameraPoint(Hero.Sight(),Hero.LocalZoom),.01))return Fail(TEXT("scope origin"));
             if(Long && View.Rotation.Roll!=0.)return Fail(TEXT("kick disabled"));
             Roll=FMath::Max(Roll,FMath::Abs(View.Rotation.Roll));
             if(Sample==9)Capture(Long?TEXT("LongScope"):TEXT("ScopeKick"));
