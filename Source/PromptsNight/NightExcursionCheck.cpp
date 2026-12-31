@@ -236,8 +236,22 @@ bool Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(co
             QA.Check(!Hero.Zipline() && Hero.GetCharacterMovement()->IsFalling(),TEXT("jump key dismounts"));
         }
         if(Frame==341)
+        {
             QA.Check(Hero.GetVelocity().Z>0. && (Hero.GetVelocity()|(Line->Origin-Line->End).GetSafeNormal2D())>500.,
                 TEXT("dismount carries ride momentum"));
+            QA.Check(Hero.CableJump && Hero.Armed(),TEXT("dismount starts a protected fall"));
+            const int Before=Hero.Health,Armour=Hero.Shield;
+            auto* Movement=Hero.GetCharacterMovement();
+            const V Saved=Movement->Velocity;
+            FHitResult Contact;
+            Contact.Normal=Contact.ImpactNormal=V::UpVector;
+            Contact.ImpactPoint=P-V(0,0,87);
+            Movement->Velocity=V(0.,0.,-FMath::Sqrt(12000.*FMath::Abs(Movement->GetGravityZ())));
+            Hero.Landed(Contact);
+            QA.Check(!Hero.CableJump && Hero.Health==Before && Hero.Shield==Armour,
+                TEXT("60 metre zipline jump protects just the first landing"));
+            Movement->Velocity=Saved;
+        }
     }
     if(Frame==343)Move(Train->WorldPoint(V(286,0,211)));
     if(Frame>=343 && Frame<755)

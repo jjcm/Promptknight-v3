@@ -76,6 +76,9 @@ bool UNightMovement::HandlePendingLaunch()
 void UNightMovement::OnMovementModeChanged(EMovementMode Previous,uint8 Custom)
 {
     if(!IsFalling())Motion.JumpArc=false;
+    // Mantling onto a shelf can enter walking without a normal Landed hit.
+    if(IsMovingOnGround())
+        if(auto* Rider=Cast<ANightFighter>(CharacterOwner))Rider->CableJump=false;
     Super::OnMovementModeChanged(Previous,Custom);
 }
 float UNightMovement::GetGravityZ() const

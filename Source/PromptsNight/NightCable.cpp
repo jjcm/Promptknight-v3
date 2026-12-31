@@ -38,6 +38,7 @@ void ANightFighter::StartCable(ANightEvent& Line,bool FromTop)
     StopJumping();
     UnCrouch();
     SpringCredit=0.;
+    CableJump=false;
     FromHigh=FromTop;
     CableTime=Now();
     Cable=&Line;
@@ -71,7 +72,11 @@ void ANightFighter::EndCable(bool JumpOff)
         Motion=(Cable->End-Cable->Origin).GetSafeNormal2D()*(FromHigh?-817.:817.)+FVector(0,0,354);
     Cable=nullptr;
     OnRep_Cable();
-    if(JumpOff && Standing())LaunchCharacter(Motion,true,true);
+    if(JumpOff && Standing())
+    {
+        if(HasAuthority())CableJump=true;
+        LaunchCharacter(Motion,true,true);
+    }
     ForceNetUpdate();
 }
 void ANightFighter::SlideCable(float Dt)
@@ -168,6 +173,7 @@ bool ANightEvent::Use(ANightFighter& Fighter)
     {
         // The pad pays for its own ascent. A cliff below it still hurts.
         const double Gravity=FMath::Max(1.,double(FMath::Abs(Fighter.GetCharacterMovement()->GetGravityZ())));
+        Fighter.CableJump=false;
         Fighter.SpringCredit=1960.*1960./(2.*Gravity);
         Fighter.LaunchCharacter(Fighter.GetActorForwardVector()*885.+FVector(0,0,1960),true,true);
         JumpFlash();

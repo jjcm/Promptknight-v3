@@ -197,7 +197,7 @@ void ANightFighter::OnRep_Ride()
     if(SeatTick.IsValid())RemoveTickPrerequisiteActor(SeatTick.Get());
     SeatTick.Reset();
     bUseControllerRotationYaw=!Seated && !Bot && !Zipline();
-    if(Seated)SpringCredit=0.;
+    if(Seated){SpringCredit=0.;CableJump=false;}
     auto* M=Travel();
     M->Reach=false;
     M->Motion.Running=false;
@@ -410,7 +410,8 @@ void ANightFighter::SetBase(FMovementBaseInterfaceData* Surface,const FName Bone
 void ANightFighter::Landed(const FHitResult& Hit)
 {
     const auto* Move=GetCharacterMovement();
-    const bool ScoreFall=HasAuthority() && Armed() && !Zipline() && !Ride && !Gliding && !Winner;
+    const bool ScoreFall=HasAuthority() && Armed() && !CableJump && !Zipline() && !Ride && !Gliding && !Winner;
+    CableJump=false;
     const float Fall=ScoreFall?LandingLoss(Move->Velocity,Hit.ImpactNormal,FMath::Abs(Move->GetGravityZ()),SpringCredit):0.f;
     SpringCredit=0.;
     Super::Landed(Hit);

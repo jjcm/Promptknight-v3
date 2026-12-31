@@ -131,7 +131,7 @@ Press **Tab** for the full breakdown. The first row is yours. The squad total co
 
 ## Getting around
 
-Look around freely while on a zipline. Press **Space** anywhere along the ride to jump off with momentum. Landings from up to **8 m** are safe. A flat landing from 12 m costs 25 HP and one from 18 m costs 50 HP, even with full shields. Landing on a slope reduces the impact, especially when you move downhill. Glider landings and the launch pad’s own lift are safe.
+Look around freely while on a zipline. Press **Space** anywhere along the ride to jump off with momentum. Your first landing after jumping off a zipline is safe from any height. On foot, landings from up to **8 m** are safe. A flat landing from 12 m costs 25 HP and one from 18 m costs 50 HP, even with full shields. Landing on a slope reduces the impact, especially when you move downhill. Glider landings and the launch pad’s own lift are safe.
 
 **Watch the cross above the service bay.** Drive into the marked lane and stop over the floor marking with a driver in the car. The workshop repairs the hull automatically. Follow the HUD until it says **Hull restored**. The rear shutter opens with **E**. Use the painted number on the side when giving directions to a teammate.
 

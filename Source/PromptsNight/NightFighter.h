@@ -121,6 +121,8 @@ public:
     UPROPERTY(Replicated) bool FromHigh=false;
     float CableT=-1;
     double SpringCredit=0.;
+    // Only the server scores falls. A deliberate dismount protects one flight.
+    bool CableJump=false;
     bool CanUseGun() const {return !HandsBusy() || Passenger();}
     void WeaponClock();
     bool HandsBusy() const {return Downed || Helping || PullProgress()>=0 || Ride!=nullptr || Zipline();}
