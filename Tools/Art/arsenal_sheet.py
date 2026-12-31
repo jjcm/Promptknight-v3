@@ -10,7 +10,9 @@ OUT=ROOT/'Proof/Arsenal.png'
 
 def rows():
     s=(ROOT/'Source/PromptsNight/NightRules.cpp').read_text()
-    values=re.findall(r'\{TEXT\("(\w+)"\),TEXT\("(\w+)"\),0x[0-9a-f]+,([^{}]+?),TEXT\("([^"]+)"\)\}',s)
+    # Keep the compact trait. The two longer strings are for the in-game inventory.
+    values=re.findall(r'\{TEXT\("(\w+)"\),TEXT\("(\w+)"\),0x[0-9a-f]+,([^{}]+?),TEXT\("([^"]+)"\),'
+                      r'\s*TEXT\("[^"]+"\),TEXT\("[^"]+"\)\}',s)
     assert len(values)==15
     for i,(name,family,stats,trait) in enumerate(values):
         mag,supply,shots,interval,dmg,reload,*_=stats.replace('f','').split(',')

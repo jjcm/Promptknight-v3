@@ -87,7 +87,8 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | R | Reload |
 | G or H | Use nectar to heal |
 | Middle mouse button | Place a party marker in the world or on the map |
-| M / hold Tab | Toggle the map / check the map briefly. Tap Tab on the results screen for squad stats. |
+| Hold Tab | Inspect the weapons you carry. Hover a slot to compare it with the other models in its class. Release Tab to return to play. |
+| M | Toggle the map. While spectating, you can also hold Tab to check the map briefly. |
 | F1 / Esc | Open help / go back or open the match menu |
 
 Everyone lands with **Tidebreaker**. Every building has at least one chest at the start of a match. Look for gold light and listen for the [sustained choir](../Proof/Choir.mp4). [See the lock open up close](../Proof/Coffer.mp4) in a preview mixed with the two game cues. Press **E** to open one. Most chests roll Common or Uncommon guns. About one chest in twenty is gold and guarantees an Epic or Legendary gun. Each contains a gun and one of three supplies — ammunition, a tonic or armour. Stand near each item and press **E** to pick it up. In Blossom Wood and Goldwind Downs, [lone jade chests](Combat.md#room-chest-odds) favour pistols and SMGs. Even the Saltpop pistol comes from a chest. Mako fires fast at short range. Sunstreak is an automatic rifle. Conch fires eight pellets. Nightglass hits hard at long range. Each pellet travels independently and drops under gravity. Lead moving targets and aim a little high at long range.

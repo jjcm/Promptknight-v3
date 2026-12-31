@@ -23,6 +23,7 @@
 
 #if !UE_BUILD_SHIPPING
 #include "RenderTimer.h"
+#include "InputKeyEventArgs.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/App.h"
 #include "HAL/IConsoleManager.h"
@@ -1649,6 +1650,99 @@ void ANightPilot::Exercise(float Dt)
         if(FParse::Param(FCommandLine::Get(),TEXT("NightExcursion")))
         {
             if(NightExcursionCheck::Visit(*this,*F,TestStep++-4,Capture))FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightInventoryVisit")))
+        {
+            const int Frame=TestStep++-4;
+            auto Key=[&](FKey K,EInputEvent Event=IE_Pressed)
+            {
+                FInputKeyEventArgs Args{};
+                Args.Key=K;
+                Args.Event=Event;
+                Args.AmountDepressed=Event==IE_Released?0.f:1.f;
+                InputKey(Args);
+            };
+            auto Fail=[&](const TCHAR* What)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Inventory failed at %d, %s"),Frame,What);
+                FPlatformMisc::RequestExitWithStatus(false,7);
+            };
+            if(Frame==0)
+            {
+                constexpr int Models[]={1,2,0,1,1};
+                for(auto& Slot:F->Gear)
+                {
+                    Slot.Variant=Models[Slot.Type];
+                    Slot.Tier=Slot.Type;
+                    const auto Gun=NightRules::RankedGun(Slot.Type,Slot.Tier,Slot.Variant);
+                    Slot.Loaded=Gun.Magazine;
+                    Slot.Spare=Gun.Supply;
+                }
+                SetControlRotation(FRotator(-7.,180.,0.));
+                F->Gun=NightRules::Rifle;
+                Key(EKeys::Tab);
+                if(!InventoryOpen() || !PointerFree || Playing() || InputMap)return Fail(TEXT("press"));
+                Key(EKeys::Tab,IE_Repeat);
+                for(const FKey& K:{EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::E,EKeys::Z,EKeys::One})
+                {
+                    Key(K);
+                    if(HeldKeys.Contains(K))return Fail(TEXT("key leaked"));
+                    Key(K,IE_Released);
+                }
+                if(!InventoryOpen() || F->Gun!=NightRules::Rifle || !F->Gear[F->Gun].Equipped)
+                    return Fail(TEXT("inspection changed equipment"));
+            }
+            if(auto* H=Cast<ANightHUD>(GetHUD()))
+            {
+                const double Scale=FMath::Min(H->Size.X/1600.,H->Size.Y/900.);
+                // Move from the equipped rifle to two other weapons and the hammer.
+                const int Row=Frame<12?2:Frame<24?4:Frame<36?3:5;
+                LastMouse=H->Size*.5+FVector2D(-380,211.+Row*92.-450.)*Scale;
+            }
+            if(Frame==8)Capture(TEXT("Inventory"));
+            if(Frame==20)Capture(TEXT("Sniper"));
+            if(Frame==32)Capture(TEXT("Shotgun"));
+            if(Frame==36)
+            {
+                F->Mallet=true;
+                for(auto& S:F->Gear)S.Equipped=false;
+            }
+            if(Frame==44)Capture(TEXT("Hammer"));
+            if(Frame==48)
+            {
+                Key(EKeys::Tab,IE_Released);
+                if(!Playing() || InventoryOpen() || PointerFree || InputMap)return Fail(TEXT("release"));
+                Key(EKeys::Tab);
+                Key(EKeys::Escape);
+                Key(EKeys::Escape,IE_Released);
+                Key(EKeys::Tab,IE_Repeat);
+                if(!Playing() || InventoryOpen() || PointerFree)return Fail(TEXT("escape"));
+                Key(EKeys::Tab,IE_Released);
+                Key(EKeys::Tab);
+                Key(EKeys::M);
+                Key(EKeys::M,IE_Released);
+                Key(EKeys::Tab,IE_Released);
+                if(!InputMap || InventoryOpen())return Fail(TEXT("map"));
+                Key(EKeys::M);
+                Key(EKeys::M,IE_Released);
+                Key(EKeys::Tab);
+                Blur();
+                Focus();
+                if(!Playing() || InventoryOpen() || PointerFree)return Fail(TEXT("lost focus"));
+                auto* GM=GetWorld()->GetAuthGameMode<ANightMode>();
+                GM->TestParcel(F->GetActorLocation()-FVector(123.,0.,88.),NightRules::Rifle);
+            }
+            if(Frame==64)
+            {
+                if(!F->ClosestSupply())return Fail(TEXT("rifle prompt"));
+                Capture(TEXT("Pickup"));
+            }
+            if(Frame>=72)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Inventory passed press, repeat, action guards, release, escape, map and focus"));
+                FPlatformMisc::RequestExit(false);
+            }
             return;
         }
         if(FParse::Param(FCommandLine::Get(),TEXT("NightChestRolls")))

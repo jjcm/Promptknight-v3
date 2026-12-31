@@ -195,7 +195,7 @@ void FUI::Draw()
         Dialog();
     }
     const double UpgradeBottom=UpgradeCard();
-    if(P.Time()<P.ToastEnd && !P.Message.IsEmpty() && !P.InputMap && P.Modal==ENightPopup::None && P.Screen!=ENightScreen::Result)
+    if(P.Time()<P.ToastEnd && !P.Message.IsEmpty() && !P.InputMap && !P.InventoryOpen() && P.Modal==ENightPopup::None && P.Screen!=ENightScreen::Result)
     {
         double Width=FMath::Min(801.,Measure(P.Message,22).X+62);
         // The waypoint distance sits 123 units below the safe top.
