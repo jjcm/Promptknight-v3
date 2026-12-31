@@ -12,12 +12,19 @@ Follow the illuminated SUNSPIRE sign uphill. The spur on the east side climbs 25
 
 Take either stair to the landings 11.4 or 22.8 m above reception. Each level opens onto a sun lounge, a tea terrace, a palm court and a card room. Look for the scalloped awnings. The brass compass in each niche marks the turn back to the gallery. The stepped roofs can take a glider landing, with cover below and a clear lane along the stairs.
 
+### Suites and salons
+
+Try the garden side of the ground floor for the music salon. You can see the soundboard through the raised piano lid. Try a shot under the open edge, then raise your aim to hit the lid. The keyboard spans A0 to C8, with 52 white and 36 black keys. The cello and gramophone each provide separate cover.
+
+Across the gallery, look for the brass desk bell, key cabinet and porter's trolley in reception. The next bedroom has bedside lamps, a writing desk and a wardrobe. The library shelves have real recesses with a solid backing. Look for a small armillary beside the books. Upstairs, an open typewriter faces the chaise. The coloured carpets and stone inlays stay behind after the furniture breaks.
+
 ### Garden courts
 
 Look out from the north balconies for a chess problem. White can end the game in a single move. The [board and fountain](../Source/PromptsNight/NightSunCourts.cpp) sit on opposite sides of the ground floor. There is a running lane along both windows. Follow the blue and green borders of the promenade for a complete circuit past the taxi stand and the winged sunrise sculpture. The ranks of chess pieces leave narrower paths. The stone rim around the fish makes a low step up to the fountain tier.
 
 ### What breaks with what
 
+* The piano, lid, pedals, score and bench share a health pool. In a study you can take out the drinks cart, lamp or desk independently of the sofa. Destroying the floor removes the room's remaining furnishings.
 * Shoot a window pier and the matching trim, curtain rail, folds and tiebacks leave with that bay. The balcony, floor and adjoining rooms stay usable. A shared partition carries both faces of the panelling and the travel prints on either side.
 * Break the balcony and its railing goes too. A lost bedroom floor also drops its unsupported bay, the balcony and any chest resting there.
 * Shoot the cabana posts to remove that roof. Its benches and the seating inside break separately. Each potted palm and flower bowl has its own health. If the slab goes, all its fixtures come down too.
@@ -36,6 +43,8 @@ bash Tools/ue.sh exercise -NightSandbox -NightCache=spirecheck -nullrhi -NoSound
   -NightSkin=sol -NightSeed=324 -NightLimit=200 -NightHz=60 \
   -NightCheck -NightConstruction -NightSunspire
 ```
+
+The furniture test clears two capsule lanes in each room. It fires across the piano at two heights, breaks every instrument group separately and retests the rooms after restoring the damage log.
 
 Look for `Night check completed OK` and the counts in the log. The editor can exit successfully even if a check reports a failure. Replace the last flag with one of the following to run each test separately.
 

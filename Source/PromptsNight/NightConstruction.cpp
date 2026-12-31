@@ -569,6 +569,101 @@ static bool Run(UWorld& World,ANightMode& Mode,ANightState& State,ANightIsland& 
     return Played && Wrote && !Trial.Errors;
 }
 
+// Shoot the primary furnishings, then their neighbours. Keep every
+// preceding room in the test so stale collision also fails the check.
+static bool Rooms(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& A=Land.Architecture;
+    struct FFixture { V Foot; int Owner; };
+    TArray<FFixture> Pieces;
+    TSet<int> Owners;
+    auto HitPart=[&](V From,V To)
+    {
+        FHitResult Hit;
+        return World.LineTraceSingleByChannel(Hit,Hotel.TransformPosition(From),Hotel.TransformPosition(To),ECC_Visibility)?
+            Land.Breakable(Hit):INDEX_NONE;
+    };
+    auto Probe=[&](V Foot){return HitPart(Foot+V(0,0,322.),Foot+V(0,0,7.));};
+    const auto Shape=FCollisionShape::MakeCapsule(40.,88.);
+    int Lanes=0,Pianos=0;
+    for(int Level=0;Level<11;++Level)for(int Side:{-1,1})for(int I=0;I<(Level<8?3:2);++I)
+    {
+        const double X=(I-(Level<8?1.:.5))*860.,Mirror=(I&1)?1.:-1.;
+        auto Local=[&](double U,double Y,double Z=0.){return V(X+U*Mirror,Y*Side,Z+380.*Level);};
+        for(double U:{-90.,90.})
+        {
+            FHitResult Hit;
+            if(World.SweepSingleByChannel(Hit,Hotel.TransformPosition(Local(U,392.,95.)),
+                Hotel.TransformPosition(Local(U,1103.,95.)),FQuat::Identity,ECC_Pawn,Shape))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire aisle blocked at %s"),*Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString());
+                return false;
+            }
+            ++Lanes;
+        }
+        bool Valid=true;
+        auto Add=[&](double U,double Y)
+        {
+            const V P=Local(U,Y);
+            const int Id=Probe(P);
+            if(!A.IsLive(Id) || A.Panels[Id].Type!=ENightPart::Prop || Owners.Contains(Id))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire fixture at %s returned %d"),*P.ToString(),Id);
+                Valid=false;
+            }
+            Owners.Add(Id);
+            Pieces.Add({P,Id});
+            return Id;
+        };
+        const int Layout=(Level*5+I*2+(Side>0?1:0))%8;
+        switch(Layout)
+        {
+            case 0:Add(277.,978.);Add(-277.,1140.);Add(-277.,640.);break;
+            case 1:Add(277.,920.);Add(-305.,800.);break;
+            case 2:Add(277.,700.);Add(-238.,690.);Add(-277.,1090.);Add(319.,1065.);break;
+            case 5:
+            {
+                const int Keys=Add(275.,891.);
+                Add(-274.,1094.);
+                Add(-281.,646.);
+                // Across the open side, a low shot passes under the lid.
+                // The same shot ten centimetres higher strikes the lid.
+                if(HitPart(Local(178.,942.,151.),Local(264.,942.,151.))!=INDEX_NONE ||
+                   HitPart(Local(178.,942.,161.),Local(264.,942.,161.))!=Keys ||
+                   Probe(Local(275.,794.))!=Keys)return false;
+                ++Pianos;
+                break;
+            }
+            case 7:Add(277.,1000.);Add(314.,793.);Add(-278.,607.);Add(-277.,1100.);break;
+        }
+        if(!Valid)return false;
+    }
+    auto Check=[&](int Through)
+    {
+        for(int I=0;I<Pieces.Num();++I)
+        {
+            const auto& Item=Pieces[I];
+            if(A.IsLive(Item.Owner)!=(I>Through) || Probe(Item.Foot)!=(I>Through?Item.Owner:INDEX_NONE))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire fixture %d after %d at %s"),I,Through,*Item.Foot.ToString());
+                return false;
+            }
+        }
+        return true;
+    };
+    for(int I=0;I<Pieces.Num();++I)
+    {
+        const auto& Item=Pieces[I];
+        if(!Land.Strike(Item.Owner,A.Panels[Item.Owner].Strength,Hotel.TransformPosition(Item.Foot+V(0,0,37.)),V::UpVector) ||
+           !Check(I))return false;
+    }
+    State.Damage.Clear();
+    Land.Restore();
+    if(!Check(-1) || !Pianos || Lanes!=120)return false;
+    UE_LOG(LogTemp,Display,TEXT("Sunspire furniture. %d aisles, %d raised piano lids and %d independent props restored"),Lanes,Pianos,Pieces.Num());
+    return true;
+}
+
 static bool Courts(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
 {
     const auto& A=Land.Architecture;
@@ -1162,6 +1257,7 @@ bool NightChecks::Construction(UWorld* World)
             }
             if(Shades.Num()!=8)return false;
             UE_LOG(LogTemp,Display,TEXT("Sunspire terraces. Eight running lanes, landings and 16 support and reset cases passed"));
+            if(!Demolition::Rooms(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Courts(*World,*Land,*State,FTransform(Heading,Hotel->Origin)))return false;
             // Both entrance aprons have real collision. A single lamp
             // breaks independently. Cutting its pavement also removes
