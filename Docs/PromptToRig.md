@@ -134,6 +134,10 @@ Our [surface path repair](../Tools/Forge/surface_paths.py) starts from the palms
 
 We try this only on an initial biped bind that fails stretch alone, after narrower repairs. Bent-back arms, absent hands, a rider mount or an already trained actor are reasons to stop. We keep the original mesh and skeleton. The saved result must pass the regular eight poses, eight at a different time and another eight after byte packing. In every set the worst edge must improve and stay below 12 times its original length. The original file stays in place on failure.
 
+A hand in front of the chest can be deliberate. A misplaced wrist on a backpack can look similar on one side. We compare both arm chains in shoulder coordinates, mirror the lateral axis, and check that the elbows, wrists and palms agree. If both arms reach forward and the limbs still separate, the fitter can try the same surface repair. At the inseam it narrows the region shared between legs. Otherwise some vertices need a fifth weight that disappears in the four-weight game format.
+
+In one replay the rejected model had a worst-pose 99th percentile stretch of 6.49 and an extreme edge at 32.76 times its original length. After the correction those values were 2.12 and 4.21. The largest packed edge reached 4.26 and the seams stayed closed. The other seven candidates still failed. This is a skeleton-fit result. We check the animated skin separately.
+
 [Reproduce this with a synthetic loose strip](../Tools/Forge/test_surface_paths.py) by running `python -B Tools/Forge/test_surface_paths.py` in the geometry environment. In this deliberately difficult fixture the worst pose's 99th percentile stretch drops from 12.51 to 1.30 after packing. This measures deformation on one controlled example. It doesn't tell us how often the studio can finish arbitrary characters.
 
 ### Which two footprints belong to the feet?
