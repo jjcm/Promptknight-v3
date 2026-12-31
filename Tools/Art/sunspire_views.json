@@ -36,5 +36,13 @@
     ["Balconies","On the sill","Seated,91468,38775,9099,-12.858,-37.856,100,water","The inner band sits below the aim line. Step out through the wide opening for a clear shot in three directions."],
     ["Balconies","Fresh flowers","Petals,91588,38840,9127,-18.528,-44.338,49,water","Each of the five blooms turns toward the room. The stems and the curled petals grow from a glazed bowl in the corner."],
     ["Balconies","Looking up","DownGlow,91560,38402,8622,43.373,94.927,82,water","A recessed light spreads a little warmth onto the bronze rays. Hit the deck above and the light goes out."],
-    ["Balconies","Porcelain","Floor,91500,39110,9246,-33.965,-89.551,74,water","A brass threshold divides the guest room from a tiled water lily. The threshold stays with the room when the balcony falls."]
+    ["Balconies","Porcelain","Floor,91500,39110,9246,-33.965,-89.551,74,water","A brass threshold divides the guest room from a tiled water lily. The threshold stays with the room when the balcony falls."],
+    ["Water gardens","The bronze pair","Herons,93160,39640,7982,-0.901,-62.346,74,water","A separate jet arcs from each beak. Take out either bird to leave the other pouring into the pool."],
+    ["Water gardens","Eddies","FloorRipple,93464,39296,8193,-77.681,89.170,76,water","Three currents in the marble lead from the lobby to the pool. The outer two turn toward the centre."],
+    ["Water gardens","Fan lights","Shade,93120,39615,8025,23.381,-35.146,79,water","The three lights above the pool are mounted on the floor of the gallery upstairs."],
+    ["Water gardens","East landing","Planters,93172,39526,8411,-6.787,-54.336,83,water","Birds of paradise bloom in the troughs above the herons. Up on the narrower decks three clusters replace five."],
+    ["Ceilings","Check-in office","Suite103,91520,39794,8023,-4.069,-96.964,89,water","A row of stepped lamps follows the shape of the brass bell."],
+    ["Ceilings","Table for two","Suite105,92340,39794,8023,-4.069,-83.036,89,water","Two warm circles of opal glass mark the café. The hanging cup rack stays to the side of both."],
+    ["Ceilings","A reading light","Lamp102,90605,40522,7997,18.664,86.059,82,water","A brass lattice wraps the lamp in the library. Double lines cross at the corners like a tooled book cover."],
+    ["Ceilings","The music room","Lamp106,92325,40522,7997,18.664,86.059,82,water","The largest rosette in the guest wing hangs above the piano and cello."]
 ]
