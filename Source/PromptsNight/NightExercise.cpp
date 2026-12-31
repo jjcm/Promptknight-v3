@@ -2128,22 +2128,86 @@ void ANightPilot::Exercise(float Dt)
                 {
                     if(!IsValid(Last) || Last->Cargo.Reserve!=10 || Last->Cargo.AmmoFor!=NightRules::Pistol)
                         return Fail(TEXT("unowned parcel"));
+                }
+                // Drive the same scaled hit boxes as a real drag. Span frames so
+                // empty rows, button priority and the drop indication are drawn.
+                auto PointRow=[&](int Row)
+                {
+                    const FString Prefix=FString::Printf(TEXT("rack.%d."),Row);
+                    for(const auto& Hit:Hud->Buttons)if(Hit.Name.StartsWith(Prefix))
+                    {
+                        LastMouse=Hit.Lo+(Hit.Hi-Hit.Lo)*FVector2D(.22,.5);
+                        return true;
+                    }
+                    return false;
+                };
+                const auto Left=EKeys::LeftMouseButton;
+                const auto* Active=&F->Gear[NightRules::Rifle];
+                if(Frame==47)
+                {
+                    if(!PointRow(2))return Fail(TEXT("drag source"));
+                    Key(Left);
+                    if(DragRow!=2 || !PointRow(0))return Fail(TEXT("empty destination"));
+                    Capture(TEXT("DragEmpty"));
+                }
+                if(Frame==48)
+                {
+                    if(!PointRow(0))return Fail(TEXT("empty hit"));
+                    Key(Left,IE_Released);
+                    if(F->AtKey(0)!=Active || F->AtKey(2) || F->Gun!=NightRules::Rifle)
+                        return Fail(TEXT("drag into empty slot"));
                     auto& Extra=F->OtherModels.AddDefaulted_GetRef();
                     Extra.Type=NightRules::Rifle;
                     Extra.Equipped=true;
                     Extra.Variant=1;
-                    Extra.Position=0;
+                    Extra.Position=2;
                     Extra.Loaded=9;
                 }
-                if(Frame==47)
+                if(Frame==49)
                 {
-                    Capture(TEXT("TwoRifles"));
-                    if(!Click(NightKeys::MoveGun,2*NightRules::Rifle) || F->AtKey(1)!=&F->Gear[NightRules::Rifle] ||
-                        F->Gun!=NightRules::Rifle)return Fail(TEXT("move active gun"));
+                    if(!PointRow(0))return Fail(TEXT("swap source"));
+                    Key(Left);
+                    if(!PointRow(2))return Fail(TEXT("swap destination"));
+                    Capture(TEXT("DragSwap"));
                 }
-                if(Frame==48)
+                if(Frame==50)
                 {
+                    if(!PointRow(2))return Fail(TEXT("swap hit"));
+                    Key(Left,IE_Released);
+                    if(F->AtKey(2)!=Active || F->AtKey(0)!=&F->OtherModels[0] ||
+                       F->AtKey(1)!=&F->Gear[NightRules::SMG] || F->Gun!=NightRules::Rifle ||
+                       Active->Loaded!=24 || Active->Spare!=55 || F->OtherModels[0].Loaded!=9)
+                        return Fail(TEXT("same-class drag conservation"));
+                    ServerSwapRows(0,2,NightRules::Rifle,NightRules::Rifle+NightRules::Ammo);
+                    ServerSwapRows(2,1,NightRules::Rifle,INDEX_NONE);
+                    if(F->AtKey(2)!=Active)return Fail(TEXT("stale drag"));
+                    Capture(TEXT("TwoRifles"));
+                }
+                if(Frame==51)
+                {
+                    if(!PointRow(2))return Fail(TEXT("cancel source"));
+                    Key(Left);
+                    LastMouse=FVector2D(1,1);
+                    Key(Left,IE_Released);
+                    PointRow(2);
+                    Key(Left);
+                    Key(EKeys::Escape);
+                    Key(EKeys::Escape,IE_Released);
+                    PointRow(4);
+                    Key(Left,IE_Released);
+                    if(!InventoryOpen() || DragRow!=INDEX_NONE || F->AtKey(2)!=Active)
+                        return Fail(TEXT("drag cancellation"));
+                }
+                if(Frame==52)
+                {
+                    if(!PointRow(2))return Fail(TEXT("tab source"));
+                    Key(Left);
                     Key(EKeys::Tab,IE_Released);
+                    PointRow(4);
+                    Key(Left,IE_Released);
+                    if(DragRow!=INDEX_NONE || F->AtKey(2)!=Active || InventoryOpen())
+                        return Fail(TEXT("tab release during drag"));
+                    UE_LOG(LogTemp,Display,TEXT("Rack drag passed empty, same-class swap, stale inputs, outside, Escape and Tab"));
                     const int Start=GM->Items.Num();
                     GM->Death(F,nullptr,10);
                     int Fruits=0;

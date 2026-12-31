@@ -22,12 +22,14 @@ void FUI::Inventory(const ANightFighter& Who)
         if(I==Hammer)P.BagHover=ANightPilot::HammerFocus;
         else if(const auto* HoverGun=Who.AtKey(I))P.BagHover=HoverGun->Type+Hammer*HoverGun->Variant;
     }
-    const int Preview=P.BagPreview(Who);
+    const bool Dragging=P.DragRow!=INDEX_NONE && Who.ModelAt(P.DragRow)==P.DragWeapon;
+    const int Preview=Dragging?P.DragRow:P.BagPreview(Who);
+    int Destination=INDEX_NONE;
 
     Rect(L,Y0,R-L,Y1-Y0,Tint(Night,.43));
     Text(TEXT("INVENTORY"),X+2,46,58,Paper,Tall,Left,0,3);
     Text(TEXT("Up / Down   Compare     Enter   Equip"),RightX+2,42,18,Paper,Bold,Left,412,2);
-    Text(TEXT("Left / Right   Move     1–5   Draw     Q   Next"),RightX+2,68,17,Sea,Bold,Left,420,2);
+    Text(TEXT("Drag or Left / Right   Move     1–5   Draw"),RightX+2,68,17,Sea,Bold,Left,420,2);
     Tap(TEXT("bagdetails"),End-222,32,222,46);
     Box(End-222,32,222,46,Tint(Sea,.22),6);
     Text(P.BagDetails?TEXT("I    Show ammo"):TEXT("I    Weapon details"),End-111,55,19,Sea,Bold,Center,210);
@@ -56,17 +58,19 @@ void FUI::Inventory(const ANightFighter& Who)
         const int Spare=Slot?Who.Gear[Kind].Spare:0;
         const int Tier=Slot?Slot->Tier:0,Model=Slot?Slot->Variant:0;
         const C Rank=Tool?Sea:Hue(NightRules::TierColor(Tier));
+        const bool Over=M.X>=X && M.X<X+W && M.Y>=V && M.Y<V+84;
+        if(!Tool && (Dragging || Ready))
+            Tap(FString::Printf(TEXT("rack.%d.%d"),I,Who.ModelAt(I)),X,V,W,84);
+        if(Dragging && !Tool && Over && !Focus)
+        {
+            Destination=I;
+            Cut(X-3,V-3,W+6,90,Sea,9,11);
+        }
         if(Focus)Cut(X-3,V-3,W+6,90,Lime,9,11);
         Cut(X,V,W,84,Focus?Hue(0x283565):Tint(Night,Have?.94:.68),9,9);
         if(I==Current)Key(Tool?FString(TEXT("F")):FString::FromInt(I+1),X+33,V+42,31,31);
         else Text(Tool?FString(TEXT("F")):FString::FromInt(I+1),X+33,V+42,20,Have?Paper:Soft,Bold,Center);
         if(Tool)HammerGlyph(*this,X+124,V+41,54.);
-        else if(Slot && Focus)
-        {
-            const int Move=2*(Kind+Model*Hammer);
-            Action(NightKeys::MoveGun,Move,TEXT("Move up"),X+60,V+7,125,Sea,I>0);
-            Action(NightKeys::MoveGun,Move+1,TEXT("Move down"),X+60,V+44,125,Sea,I+1<Hammer);
-        }
         else if(Slot)Pic(NightRules::WeaponIcon(Kind,Tier,Model),X+62,V+11,124,55,Have?C::White:Tint(Soft,.27));
         if(!Have)
         {
@@ -76,11 +80,11 @@ void FUI::Inventory(const ANightFighter& Who)
         }
         if(Slot)
         {
-            if(!Focus)for(int K=0;K<=NightRules::MaxTier;++K)
+            for(int K=0;K<=NightRules::MaxTier;++K)
                 Cut(X+73+K*21,V+69,18,4,K<=Tier?Rank:Tint(Rank,.23),1,1);
             Text(FString::Printf(TEXT("%d / %d"),Slot->Loaded,Spare),X+510,V+(I==Current?54:42),
                 19,Slot->Loaded?Paper:Red,Bold,Right,96);
-            if(Focus)
+            if(Focus && !Dragging)
             {
                 const int Selection=Kind+Model*NightRules::Ammo;
 
@@ -94,6 +98,21 @@ void FUI::Inventory(const ANightFighter& Who)
         Text(Tool?FString(TEXT("TIDEBREAKER")):FString(NightRules::Gun(Kind,Model).Name).ToUpper(),
             X+206,V+28,29,Rank,Tall,Left,183);
         Text(Tool?TEXT("Melee hammer"):NightRules::Gun(Kind,Model).Role,X+206,V+57,18,Paper,Normal,Left,207);
+    }
+
+    if(Dragging && Destination!=INDEX_NONE)
+    {
+        const auto& Held=*Who.AtKey(P.DragRow);
+        const double At=Y+Pitch*Destination;
+        const bool Swap=Has(Destination);
+        Box(X+524,At+19,143,46,Sea,8);
+        Text(Swap?FString::Printf(TEXT("Swap %d / %d"),P.DragRow+1,Destination+1)
+                 :FString::Printf(TEXT("Move %d to %d"),P.DragRow+1,Destination+1),
+            X+595,At+42,19,Night,Bold,Center,136);
+        // Float the carried icon above the pointer without covering the destination.
+        const double U=FMath::Clamp(M.X-65.,X,X+W-140.);
+        Box(U,M.Y-76,138,67,Tint(Night,.97),8);
+        Pic(NightRules::WeaponIcon(Held.Type,Held.Tier,Held.Variant),U+7,M.Y-70,124,55);
     }
 
     const double A=RightX+30,B=End-30;

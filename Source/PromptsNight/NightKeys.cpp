@@ -180,6 +180,11 @@ void ANightPilot::UpdateTradeInput()
     else if(TradeProgress(Item)>=1.f)StopTrade(true);
 }
 
+void ANightPilot::ServerSwapRows_Implementation(int32 From,int32 To,int32 ExpectedFrom,int32 ExpectedTo)
+{
+    if(auto* F=Fighter();F && F->Standing())F->SwapRows(From,To,ExpectedFrom,ExpectedTo);
+}
+
 void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
 {
     auto* F=Fighter();
@@ -486,9 +491,37 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         }
         return Super::InputKey(Params);
     }
+    auto BagTarget=[&]() -> FString
+    {
+        const auto* HUD=Cast<ANightHUD>(GetHUD());
+        if(!HUD || !InventoryOpen())return {};
+        FVector2D At=LastMouse;
+#if !UE_BUILD_SHIPPING
+        if(!FParse::Param(FCommandLine::Get(),TEXT("NightInventoryVisit")))
+#endif
+        {
+            float MX,MY;
+            if(!GetMousePosition(MX,MY))return {};
+            At=FVector2D(MX,MY);
+        }
+        return HUD->Target(At);
+    };
     if(Params.Event==IE_Released)
     {
         HeldKeys.Remove(K);
+        if(K==EKeys::LeftMouseButton && DragRow!=INDEX_NONE)
+        {
+            const int From=DragRow;
+            DragRow=INDEX_NONE;
+            FString Tag=BagTarget();
+            FString Row,Model;
+            if(Tag.RemoveFromStart(TEXT("rack.")) && Tag.Split(TEXT("."),&Row,&Model))
+            {
+                const int To=FCString::Atoi(*Row);
+                if(From!=To)ServerSwapRows(From,To,DragWeapon,FCString::Atoi(*Model));
+            }
+            return true;
+        }
         if(K==EKeys::E){ReleaseAid(true);StopTrade(true);}
         if(K==EKeys::LeftMouseButton)
         {
@@ -500,6 +533,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         if(K==EKeys::Tab && (InventoryHeld || TabMap))
         {
             if(TabMap)InputMap=TabMap=false;
+            DragRow=INDEX_NONE;
             InventoryHeld=false;
             Focus();
             return true;
@@ -510,25 +544,31 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
     bool Repeated=Params.Event==IE_Repeat;
     // An ignored click or a held key must not become an action on release.
     if(Repeated && Screen==ENightScreen::Field && Modal==ENightPopup::None)return true;
-    if(InventoryOpen() && Params.Event==IE_Pressed && BagKey(K))return true;
+    if(DragRow!=INDEX_NONE && (K==EKeys::Escape || K==EKeys::RightMouseButton))
+    {
+        DragRow=INDEX_NONE;
+        return true;
+    }
+    if(InventoryOpen() && Params.Event==IE_Pressed && BagKey(K)){DragRow=INDEX_NONE;return true;}
     if(InventoryHeld && K==EKeys::LeftMouseButton)
     {
         // Dispatch only the action on the actual card drawn last frame. A
         // disappearing row must never turn a click into a shot or another item.
         if(Params.Event==IE_Pressed && InventoryOpen())
         {
-            const auto* HUD=Cast<ANightHUD>(GetHUD());
-            FVector2D At=LastMouse;
-#if !UE_BUILD_SHIPPING
-            // The unattended exercise injects coordinates into the drawn HUD.
-            if(!FParse::Param(FCommandLine::Get(),TEXT("NightInventoryVisit")))
-#endif
+            FString Tag=BagTarget();
+            FString SourceRow,Model;
+            if(Tag.RemoveFromStart(TEXT("rack.")) && Tag.Split(TEXT("."),&SourceRow,&Model))
             {
-                float MX,MY;
-                if(!GetMousePosition(MX,MY))return true;
-                At=FVector2D(MX,MY);
+                const int Row=FCString::Atoi(*SourceRow);
+                if(auto* F=Fighter();F && F->ModelAt(Row)!=INDEX_NONE && F->ModelAt(Row)==FCString::Atoi(*Model))
+                {
+                    DragRow=Row;
+                    DragWeapon=F->ModelAt(Row);
+                    BagFocus=INDEX_NONE;
+                }
+                return true;
             }
-            FString Tag=HUD?HUD->Target(At):FString();
             FString Kind,Value;
             if(Tag==TEXT("bagdetails"))BagDetails=!BagDetails;
             else if(Tag.RemoveFromStart(TEXT("bag.")) && Tag.Split(TEXT("."),&Kind,&Value))
@@ -708,6 +748,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
                     if(Before.Contains(Move))HeldKeys.Add(Move);
                 if(Before.Contains(EKeys::SpaceBar) && NightKeys::Driving(Fighter()))HeldKeys.Add(EKeys::SpaceBar);
             }
+            DragRow=INDEX_NONE;
             BagDetails=false;
             BagFocus=BagHover=INDEX_NONE;
             InventoryHeld=Tab && !Watching;
@@ -791,6 +832,7 @@ void ANightPilot::FlushPressedKeys()
 }
 void ANightPilot::Blur()
 {
+    DragRow=INDEX_NONE;
     InventoryHeld=false;
     if(TabMap)InputMap=TabMap=false;
     ReleaseAid();
@@ -842,7 +884,9 @@ EMouseCursor::Type ANightPilot::GetMouseCursor() const
     // Use the platform cursor so the tip never trails the pointer by a
     // rendered frame. All three drawings share one click point.
     if(!PointerFree || !ShouldShowMouseCursor())return EMouseCursor::None;
-    if(MouseHold && !Drag.IsEmpty())return EMouseCursor::GrabHandClosed;
+    if(DragRow!=INDEX_NONE || (MouseHold && !Drag.IsEmpty()))return EMouseCursor::GrabHandClosed;
+    if(Hovered.StartsWith(TEXT("rack.")))
+        return Hovered.EndsWith(TEXT(".-1"))?EMouseCursor::Default:EMouseCursor::GrabHand;
     return Hovered.IsEmpty()?EMouseCursor::Default:EMouseCursor::Hand;
 }
 
@@ -879,7 +923,7 @@ void ANightPilot::SetCursorMode(bool Free)
 }
 void ANightPilot::Focus()
 {
-    if(InventoryHeld && !InventoryOpen())InventoryHeld=false;
+    if(InventoryHeld && !InventoryOpen()){InventoryHeld=false;DragRow=INDEX_NONE;}
     SetCursorMode(Screen!=ENightScreen::Field || InputMap || InventoryHeld || Modal!=ENightPopup::None);
     if(!PointerFree)return;
     float MX,MY;
@@ -1033,6 +1077,7 @@ void ANightPilot::Menu(ENightScreen Next)
         (Screen==ENightScreen::Play || Screen==ENightScreen::Network) &&
         (Next==ENightScreen::Play || Next==ENightScreen::Network);
     Screen=Next;
+    DragRow=INDEX_NONE;
     InputMap=TabMap=InventoryHeld=false;
     Popup(ENightPopup::None);
     PageAge=0;

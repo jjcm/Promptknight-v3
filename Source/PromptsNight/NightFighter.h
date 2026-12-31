@@ -160,6 +160,8 @@ public:
     void Cycle(int Slot);
     void CycleKey(int Key);
     void MoveWeapon(int Request);
+    void SwapRows(int From,int To,int ExpectedFrom,int ExpectedTo);
+    int ModelAt(int Row) const;
     const FNightSlot* AtKey(int Key) const;
     const FNightSlot* FindWeapon(int Kind,int Model) const;
     int FreeKey() const;

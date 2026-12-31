@@ -387,10 +387,25 @@ void ANightFighter::MoveWeapon(int Request)
 {
     if(!CanHandleInventory() || Request<0 || Request>=Ammo*Variants*2)return;
     const int Id=Request/2;
-    auto* A=const_cast<FNightSlot*>(FindWeapon(Id%Ammo,Id/Ammo));
-    if(!A)return;
-    const int From=A->Key(),To=From+(Request%2?1:-1);
-    if(!Gear.IsValidIndex(To))return;
+    const auto* Weapon=FindWeapon(Id%Ammo,Id/Ammo);
+    if(!Weapon)return;
+    const int From=Weapon->Key(),To=From+(Request%2?1:-1);
+    SwapRows(From,To,Id,ModelAt(To));
+}
+
+int ANightFighter::ModelAt(int Row) const
+{
+    const auto* Weapon=AtKey(Row);
+    return Weapon?Weapon->Type+Ammo*Weapon->Variant:INDEX_NONE;
+}
+
+// One atomic exchange. Never replay intermediate moves through occupied
+// slots or move a replacement that arrived while the pointer was down.
+void ANightFighter::SwapRows(int From,int To,int ExpectedFrom,int ExpectedTo)
+{
+    if(!CanHandleInventory() || From==To || !Gear.IsValidIndex(From) || !Gear.IsValidIndex(To) ||
+       ExpectedFrom<0 || ModelAt(From)!=ExpectedFrom || ModelAt(To)!=ExpectedTo)return;
+    auto* A=const_cast<FNightSlot*>(AtKey(From));
     if(auto* B=const_cast<FNightSlot*>(AtKey(To)))B->Position=From;
     A->Position=To;
     ForceNetUpdate();
