@@ -12,6 +12,8 @@ Follow the illuminated SUNSPIRE sign uphill. The spur on the east side climbs 25
 
 From the taxi shelter follow the woven stars under the SUNSPIRE marquee. Turn at the large compass on the carpet for the stairs. Both [front desks](../Source/PromptsNight/NightSkyWelcome.inl) have a short passage between the marble worktop and the key cabinet. Enter through the gap beside the brass bell cart. Look for the EXIT lettering on the back of the marquee to find your way out again.
 
+Follow the brass floor numbers on the way up. Each arrow sits on a square that matches the carpet on the next floor. Look for LOBBY at the bottom and ROOF at the top.
+
 ### Cabana decks
 
 Take either stair to the landings 11.4 or 22.8 m above reception. Each level opens onto a sun lounge, a tea terrace, a palm court and a card room. Look for the scalloped awnings. The brass compass in each niche marks the turn back to the gallery. The stepped roofs can take a glider landing, with cover below and a clear lane along the stairs.
@@ -21,6 +23,8 @@ Take either stair to the landings 11.4 or 22.8 m above reception. Each level ope
 From the chessboard look for the [sunrise medallions](../Source/PromptsNight/NightSkyRelief.inl) between pairs of amber lamps. Their enamel changes colour at the setbacks. On balcony floors the lamps sit higher on the wall. A row of nine diamonds below a window marks a raised sill.
 
 The brass lintel and fan stop below the next floor. Where a balcony projects over a window, the cornice ends on either side of its slab. The room and balcony meet exactly 12.8 m from the centre line. Breaking the balcony removes the whole platform, including the strip just outside the door.
+
+Look down for a water lily between the brass diamonds and a bowl of flowers on one side. From the street, look for the spreading wings on the railing. A row of bronze rays under the deck points to its lamp.
 
 ### Suites and salons
 
@@ -51,6 +55,7 @@ Look out from the north balconies for a chess problem. White can end the game in
 ### What breaks with what
 
 * The arch carries the canopy, its lamps and both sides of the sign. Break the canopy first and the arch and pier lights stay up.
+* The stair rises in two flights around a landing. Lose the lower flight and the landing takes the return flight down with it. The floor number stays up until its own wall goes.
 * The cart and the two luggage stacks break separately. A low shot through the rope hits the desk. Take out the desk and the same shot hits the rear cabinet.
 * Break the kitchen island and the plates and cutting board go with it. The rack of pans is suspended independently. Breaking the slab upstairs drops the rack, including where the tower narrows.
 * The piano, lid, pedals, score and bench share a health pool. In a study you can take out the drinks cart, lamp or desk independently of the sofa. Destroying the floor removes the room's remaining furnishings.
@@ -76,6 +81,8 @@ bash Tools/ue.sh exercise -NightSandbox -NightCache=spirecheck -nullrhi -NoSound
 ```
 
 The destruction test probes both sides of every balcony doorway. It verifies the supporting floor before a hit, after the balcony breaks and after the building resets. The furniture test clears two capsule lanes in each room. It fires across the piano at two heights, breaks every instrument group separately and retests the rooms after restoring the damage log. The rooftop test lands a player on each of 24 canvas panels, tests all five aisles and checks which parts survive a broken slab. A second test removes the slab above each hanging fixture in turn. It checks the matching lamps, range hoods, pan racks and cup shelves, then verifies their collision on reset.
+
+The stairs test follows three lines up each flight and across every turn. All 198 paths must clear the 80 cm wide capsule. It breaks and restores all 44 flights, 22 turns and 22 signed walls. On either side of each flight a low shot must hit the railing and a high shot must clear it. Removing the flight opens the lower shot too.
 
 The reception checks sweep six lanes per entrance, including both turns behind the counter. They break the desk, cabinet, cart, luggage, marquee, arch and floor in separate trials. To check the animated materials as well, repeat the command without `-nullrhi`. This checks that the rendered pool and fountain sections actually hide and return with their supports.
 

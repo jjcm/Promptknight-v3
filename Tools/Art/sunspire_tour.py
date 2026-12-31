@@ -79,8 +79,14 @@ TAKES = [
      [(-988, 783, 543), (-932, 859, 572), (-973, 970, 548), (-1044, 1011, 517)],
      [(-1184, 1015, 524), (-1212, 1053, 458), (-1136, 1050, 444)]),
     ('Veranda', 2.6, 76,
-     [(5, 458, 533), (0, 1024, 543), (3, 1460, 553)],
-     [(0, 1310, 523), (0, 1860, 536), (250, 3654, 196)]),
+     [(-875, 674, 537), (-855, 991, 591), (-856, 1248, 531)],
+     [(-861, 1283, 512), (-890, 1425, 381), (-770, 1435, 406)]),
+    ('In bloom', 2.0, 61,
+     [(-864, 1323, 512), (-790, 1344, 484), (-726, 1348, 471)],
+     [(-632, 1438, 417), (-609, 1447, 426)]),
+    ('On the street', 2.1, 72,
+     [(-1514, 1472, 246), (-1335, 1609, 276), (-950, 1730, 302)],
+     [(-868, 1395, 328), (-865, 1399, 364), (-699, 1428, 395)]),
     ('Wings', 2.6, 78,
      [(906, 2180, 862), (379, 2066, 1038), (-132, 1846, 1305)],
      [(488, 1280, 1022), (50, 1296, 1220), (107, 1319, 1282)]),
@@ -155,9 +161,20 @@ def sheet(directory, rate, rushes):
     return len(lines), cuts
 
 
+def selection(terms):
+    # FFmpeg limits expression depth. Three frames per take crossed the
+    # limit at 34 takes with a single left-associative chain of additions.
+    stack = list(terms)
+    if not stack:
+        raise ValueError('No camera frames selected')
+    while len(stack) > 1:
+        stack = ['(' + '+'.join(stack[i:i+8]) + ')' for i in range(0, len(stack), 8)]
+    return stack[0]
+
+
 def encode(base, cuts, rate):
     wanted = sum(end - start + 1 for _, start, end in cuts)
-    selected = '+'.join(f'between(n,{start},{end})' for _, start, end in cuts)
+    selected = selection(f'between(n,{start},{end})' for _, start, end in cuts)
     command = ['ffmpeg', '-v', 'error', '-nostdin', '-n', '-i', str(base / 'raw.mp4'),
                '-vf', f"select='{selected}',setpts=N/{rate}/TB", '-an',
                '-c:v', 'libx264', '-threads', '6', '-preset', 'medium', '-crf', '17',
@@ -172,7 +189,7 @@ def encode(base, cuts, rate):
     for _, first, last in cuts:
         indexes.extend(cursor + round((last - first) * u) for u in (0., .5, 1.))
         cursor += last + 1 - first
-    pick = '+'.join(f'eq(n,{idx})' for idx in indexes)
+    pick = selection(f'eq(n,{idx})' for idx in indexes)
     subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-n', '-i', base / 'Sunspire.mp4',
                     '-vf', f"select='{pick}',scale=352:198,tile=3x{len(cuts)}:padding=3:color=#10182b",
                     '-frames:v', '1', '-q:v', '2', base / 'Scout.jpg'], check=True)
