@@ -893,6 +893,106 @@ static bool Sunset(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
     return true;
 }
 
+// Test both climb directions and the side rails at each half-storey.
+// The stairs and landing support one another in order. The outer wall
+// and floor plates are on a separate chain up the tower.
+static bool StairWells(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
+{
+    const auto& A=Land.Architecture;
+    const auto Body=FCollisionShape::MakeCapsule(40.,88.);
+    TSet<int> Parts;
+    int Sweeps=0;
+    for(int S:{-1,1})
+    for(int Level=10;Level>=0;--Level)
+    {
+        auto Point=[&](V Local)
+        {
+            Local.X*=S;
+            Local.Z+=Level*380.;
+            return Hotel.TransformPosition(Local);
+        };
+        auto Trace=[&](V From,V To)
+        {
+            FHitResult Hit;
+            return World.LineTraceSingleByChannel(Hit,Point(From),Point(To),ECC_Visibility)?
+                Land.Breakable(Hit):INDEX_NONE;
+        };
+        auto Walk=[&](V From,V To)
+        {
+            FHitResult Hit;
+            ++Sweeps;
+            if(!World.SweepSingleByChannel(Hit,Point(From),Point(To),FQuat::Identity,ECC_Pawn,Body))return true;
+            UE_LOG(LogTemp,Error,TEXT("Sunspire stair lane blocked at %s by %d"),
+                *Hotel.InverseTransformPosition(Hit.ImpactPoint).ToString(),Land.Breakable(Hit));
+            return false;
+        };
+        for(double Offset:{-76.,0.,76.})
+        {
+            // The waist of the return and the two outside edges are all
+            // playable, including a wide turn around the end newels.
+            if(!Walk(V(1710,-185.+Offset,97),V(2190,-185.+Offset,287)) ||
+               !Walk(V(2190,185.+Offset,287),V(1710,185.+Offset,477)) ||
+               !Walk(V(2355.+Offset,-261.,284),V(2355.+Offset,261.,284)))return false;
+        }
+        auto Casting=[&](int Target)
+        {
+            switch(Target)
+            {
+            case 0:return Trace(V(1950,-185,170),V(1950,-185,50));
+            case 1:return Trace(V(2360,23,240),V(2360,23,140));
+            case 2:return Trace(V(1950,185,355),V(1950,185,240));
+            default:return Trace(V(2440,169,235),V(2546,169,235));
+            }
+        };
+        int Id[4];
+        for(int K=0;K<4;++K)
+        {
+            Id[K]=Casting(K);
+            const ENightPart Kind=K==3?ENightPart::Masonry:(K==1?ENightPart::Floor:ENightPart::Stair);
+            if(!A.IsLive(Id[K]) || Parts.Contains(Id[K]) || A.Panels[Id[K]].Type!=Kind)return false;
+            Parts.Add(Id[K]);
+        }
+        auto Intact=[&](int Cut)
+        {
+            auto Expected=[&](int I)
+            {
+                // A hit low on the flight also takes down the return.
+                const bool Present=I==3?Cut!=3:(Cut==3 || I<Cut);
+                return Present?Id[I]:INDEX_NONE;
+            };
+            for(int K=0;K<4;++K)
+                if(A.IsLive(Id[K])!=(Expected(K)==Id[K]) || Casting(K)!=Expected(K))return false;
+            for(int E:{-1,1})
+            {
+                for(int Leg:{0,2})
+                {
+                    const double Y=Leg?185.:-185.,H=Leg?285.:95.;
+                    if(Trace(V(1950,Y,H+40.),V(1950,Y+E*164.,H+40.))!=Expected(Leg) ||
+                       Trace(V(1950,Y,H+136.),V(1950,Y+E*164.,H+136.))!=INDEX_NONE)return false;
+                }
+            }
+            return true;
+        };
+        if(!Intact(4))return false;
+        for(int Cut:{2,1,0,3})
+        {
+            const int Target=Id[Cut];
+            if(!Land.Strike(Target,A.Panels[Target].Strength,Point(V(2360,0,190)),V::UpVector) ||
+               !Intact(Cut))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire stair cut %d at floor %d, side %d failed"),Cut,Level+1,S);
+                return false;
+            }
+            State.Damage.Clear();
+            Land.Restore();
+            if(!Intact(4))return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire stairs. %d lanes, %d flights, turns and signed walls broken and restored"),
+        Sweeps,Parts.Num());
+    return Sweeps==198 && Parts.Num()==88;
+}
+
 static bool Reception(UWorld& World,ANightIsland& Land,ANightState& State,const FTransform& Hotel)
 {
     const auto& A=Land.Architecture;
@@ -1604,6 +1704,7 @@ bool NightChecks::Construction(UWorld* World)
             UE_LOG(LogTemp,Display,TEXT("Sunspire terraces. Eight running lanes, landings and 16 support and reset cases passed"));
             if(!Demolition::Rooms(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Reception(*World,*Land,*State,FTransform(Heading,Ground)))return false;
+            if(!Demolition::StairWells(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Sunset(*World,*Land,*State,FTransform(Heading,Ground)))return false;
             if(!Demolition::Courts(*World,*Land,*State,FTransform(Heading,Hotel->Origin)))return false;
             // Both entrance aprons have real collision. A single lamp
