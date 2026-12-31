@@ -616,3 +616,125 @@ html:has(.queueStory[open]){overflow:hidden}
  .queueCopy figure{width:min(44%,60dvh);position:absolute;right:96%;left:auto;top:50%;transform:translateY(-50%) rotate(-3deg);margin:0}
  .queueCopy p{font-size:.888rem;line-height:1.35;margin-top:.8em}
 }
+
+/* Public leaderboard */
+body[data-page=leaderboard]{position:relative;background:linear-gradient(160deg,#102a4a 0%,#081831 45%,#061027 100%)}
+body[data-page=leaderboard]:before{content:"";pointer-events:none;position:absolute;inset:0 0 auto;height:clamp(365px,31vw,550px);background:linear-gradient(90deg,#091630 6%,#091630d9 31%,#09163008 68%),linear-gradient(#060f2a87,transparent 38%,#0a1a3a44 61%,#09162f),url(/assets/harbor-1952.webp) right top / max(88%,920px) auto no-repeat;mask-image:linear-gradient(black 56%,transparent)}
+.leaderboard{max-width:1280px}
+.boardTitle h1{font-size:clamp(3.35rem,6.55vw,6.9rem);margin-left:.02em;text-shadow:.016em .04em #071633,0 3px 18px #07163370}
+.boardTitle p{margin:.56rem 0 clamp(24px,3vw,48px);text-shadow:0 2px 4px #081327;font-size:clamp(.94rem,1.28vw,1.24rem)}
+.boardBar,.boardModes,.boardFind,.boardPages{display:flex;align-items:center}
+.boardBar{gap:14px;margin-bottom:17px}
+.boardModes,.boardBar select,.boardFind{height:49px;border:1px solid #466c91;border-radius:11px;background:#091a37f0;color:#eef6ff;box-shadow:0 3px 14px #070c213b}
+.boardModes{padding:4px;gap:2px}
+.boardModes button{flex:1 0 auto;height:100%;padding:0 1.28em;font-weight:700;font-size:.94rem;border-radius:7px;white-space:nowrap}
+.boardModes button:hover,.boardPages button:hover:not(:disabled){background:#294767}
+.boardModes button[aria-pressed=true]{background:var(--lime);color:#0b172f;box-shadow:inset 0 -3px #9ecc33}
+.boardBar select{padding:0 1.9em 0 .95em;font-size:.97rem;cursor:pointer}
+.boardFind{margin-left:auto;padding:0 14px;gap:9px;min-width:0;width:min(28vw,320px);color:var(--aqua)}
+.boardFind input{color:var(--fg);background:transparent;min-width:0;width:100%;padding:0;outline:none;font-size:1rem}
+.boardFind input::placeholder{color:#c4d5ea;opacity:1}
+.boardFind:focus-within{outline:2px solid var(--aqua);outline-offset:2px}
+#boardData{font-variant-numeric:tabular-nums}
+#boardData[aria-busy=true]{opacity:.72}
+.leaderboard table{border-spacing:0 6px;border-collapse:separate;table-layout:fixed}
+.leaderboard :is(th,td){text-align:center;border:none;padding:0 8px}
+.leaderboard thead th{white-space:nowrap;font:800 1.2rem/1 Barlow,Impact,sans-serif;text-transform:uppercase;color:#c1d6ec;padding-bottom:6px;text-shadow:0 2px 4px #081327}
+.leaderboard thead th .ico{width:1em;height:1em;vertical-align:-.09em;margin-right:2px}
+.leaderboard tr>:first-child{width:9%}
+.leaderboard tr>:nth-child(2){width:30%;text-align:left}
+.leaderboard tr>:nth-child(3){width:10%;color:var(--lime)}
+.leaderboard tr>:nth-child(4){width:14%}
+.leaderboard tbody tr{--trim:#274466;--fill:#112745;--strong:#112745;--tone:#b3cde6}
+.leaderboard tbody :is(th,td){color:#e3eeff;font-size:1.09rem;font-weight:600;height:66px;background:var(--fill);border-block:1px solid var(--trim)}
+.leaderboard tbody td:first-child{border-left:1px solid var(--trim);border-radius:12px 0 0 12px;background:var(--strong)}
+.leaderboard tbody th{background:linear-gradient(90deg,var(--strong),var(--fill))}
+.leaderboard tbody td:last-child{border-right:1px solid var(--trim);border-radius:0 12px 12px 0;color:#c3d9f3}
+.leaderboard tbody tr.place1{--tone:#ffda72;--strong:#503a24;--fill:#1e2c44;--trim:#d9a147}
+.leaderboard tbody tr.place2{--tone:#e0efff;--strong:#354a69;--fill:#192e4c;--trim:#6484a8}
+.leaderboard tbody tr.place3{--tone:#ffb381;--strong:#4b3443;--fill:#192943;--trim:#ad6e54}
+.leaderboard tbody tr.mine{--trim:var(--aqua)}
+.boardPlayer{color:var(--fg);font-size:1.16rem;overflow-wrap:anywhere}
+.boardPlayer b{display:inline-block;vertical-align:.12em;font:800 .91rem/1 Barlow,sans-serif;text-transform:uppercase;margin-left:8px;background:var(--aqua);color:#0a1a38;padding:.19em .45em;border-radius:4px}
+.leaderboard .standing,.leaderboard tbody td.victories{font:800 1.8rem/1 Barlow,Impact,sans-serif}
+.leaderboard tbody td.victories{color:var(--lime)}
+.standing{display:inline-grid;place-items:center;color:var(--tone);transform:skew(-6deg)}
+.leaderboard :is(.place1,.place2,.place3) .standing{background:linear-gradient(120deg,#ffffff80,transparent 45%),var(--tone);clip-path:polygon(50% 0,96% 10%,91% 69%,78% 84%,50% 100%,22% 84%,9% 69%,4% 10%);width:39px;height:42px;padding-bottom:4px;color:#0c1c36;transform:none}
+.miniRecord{display:none}
+.boardEmpty{padding:48px 18px;border-radius:13px;background:#102748;text-align:center}
+.boardEmpty .textlink{margin:15px auto 0}
+.boardPages{justify-content:center;gap:24px;margin:16px auto}
+.boardPages button{padding:12px 22px;background:#19375a;border-radius:9px}
+.boardPages span{color:var(--muted)}
+@media(max-width:1120px){
+ #navbar nav,#navbar:has(a[href="/admin"]) nav{gap:clamp(15px,2.1vw,26px)}
+ #navbar{gap:3.2vw}
+ .leaderboard tr>:nth-child(2){width:27%}
+ .boardPlayer{font-size:1rem}
+ .leaderboard thead th{font-size:1.07rem}
+ .leaderboard tbody td{font-size:1rem}
+ .boardModes button{padding:0 1em}
+}
+@media(min-width:761px) and (max-width:960px){
+ #navbar:has(a[href="/admin"]) .brand img.mark{display:none}
+ #navbar .auth .player>span:last-child{max-width:90px}
+ #navbar nav{gap:1.85vw}
+ #navbar:has(a[href="/admin"]) nav{gap:1.7vw}
+ .boardBar{gap:9px}
+ .boardModes button{padding:0 .75em}
+ .boardBar select{padding-right:.35em}
+ .leaderboard thead th{font-size:1rem}
+ .leaderboard tr>:nth-child(2){width:30%}
+ .leaderboard .longLabel{display:none}
+}
+@media(max-width:760px){
+ #navbar nav,#navbar:has(a[href="/admin"]) nav{gap:0;justify-content:space-between;width:min(100%,470px);justify-self:center}
+ #navbar,#navbar:has(a[href="/admin"]){gap:0;grid-template-columns:auto minmax(0,1fr)}
+ #navbar .auth{min-width:0;max-width:100%}
+ #navbar .auth .player{min-width:0}
+ #navbar .out{flex:none;white-space:nowrap}
+ #navbar:has(a[href="/admin"]) nav a{font-size:clamp(.88rem,4.2vw,1.03rem)}
+ body[data-page=leaderboard]:before{background-size:auto,auto,750px auto;background-position:center,center,64% top;opacity:.64}
+ .boardTitle h1{font-size:clamp(2.7rem,11vw,4.3rem)}
+ .boardTitle p{font-size:.92rem;margin:.42rem 0 22px}
+ .boardBar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;margin-bottom:12px}
+ .boardModes{grid-column:1/-1}
+ .boardBar select{grid-column:2;grid-row:2;padding-inline:9px}
+ .boardFind{width:100%;grid-row:2}
+ .boardFind input{font-size:1rem}
+ .boardBar select,.boardFind,.boardModes{height:44px}
+ .boardModes button{padding-inline:6px}
+ .leaderboard tr>:nth-child(n+5),.leaderboard thead th .ico,.leaderboard .longLabel{display:none}
+ .leaderboard tr>:nth-child(1){width:13%}
+ .leaderboard tr>:nth-child(2){width:57%}
+ .leaderboard tr>:nth-child(3),.leaderboard tr>:nth-child(4){width:15%}
+ .leaderboard :is(th,td){padding-inline:4px}
+ .leaderboard tbody td:nth-child(4){border-radius:0 12px 12px 0;border-right:1px solid var(--trim)}
+ .leaderboard thead th{font-size:1rem}
+ .leaderboard :is(.place1,.place2,.place3) .standing{width:31px;height:34px}
+ .leaderboard .standing,.leaderboard tbody td.victories{font-size:1.44rem}
+ .leaderboard tbody :is(th,td){height:68px}
+ .leaderboard tbody th{padding-block:10px}
+  .miniRecord{display:block;text-wrap:balance;margin-top:3px;color:#bed1e6;line-height:1.35;font-size:.76rem}
+ .boardPages{gap:14px;font-size:.93rem}
+ .boardPages button{padding:12px 15px}
+}
+@media(max-width:440px){
+ .leaderboard.wrap{width:93%}
+ .boardPlayer{font-size:.95rem}
+ .miniRecord{font-size:.7rem}
+ .boardBar select{font-size:.9rem}
+ .boardFind{padding-inline:9px;gap:5px}
+ .leaderboard thead th{font-size:.91rem}
+ .boardBar{gap:7px}
+}
+@media(max-width:365px){
+ #navbar:has(a[href="/admin"]) nav a{font-size:.82rem}
+ #navbar .auth .player .avatar{display:none}
+ .boardModes button{font-size:.84rem}
+ .leaderboard thead th{font-size:.83rem}
+ .boardFind input{width:100%}
+ .boardFind .ico{display:none}
+ .boardPlayer{font-size:.89rem}
+ .leaderboard tbody td{font-size:.87rem}
+}

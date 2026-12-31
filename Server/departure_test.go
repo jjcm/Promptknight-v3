@@ -128,3 +128,68 @@ func TestRetiringHostKeepsGuests(t *testing.T) {
 		})
 	}
 }
+
+func TestCancelKeepsReadyTeammates(t *testing.T) {
+	a := testServer(t)
+	const path = "party?game=1&wire=9"
+	host, leader := a.account("Sparrow")
+	keys := []string{leader}
+	for _, name := range []string{"Finch", "Heron", "Owl"} {
+		guest, key := a.account(name)
+		keys = append(keys, key)
+		a.call(200, leader, "friends", obj{"username": guest.Name, "action": "add"})
+		a.call(200, key, "friends", obj{"username": host.Name, "action": "accept"})
+		a.call(200, leader, path, obj{"username": guest.Name, "action": "invite"})
+		a.call(200, key, path, obj{"username": host.Name, "action": "accept"})
+	}
+	skins := make([]string, len(keys))
+	for i, key := range keys {
+		skins[i] = a.drawKey(key)
+		if i > 0 {
+			a.call(200, key, path, obj{"action": "ready", "ready": true, "skin": skins[i]})
+		}
+	}
+	queue := obj{"action": "queue", "skin": skins[0], "pool": id(16)}
+	cancel := obj{"action": "cancel"}
+	a.call(200, leader, path, queue)
+	a.step.Add(4)
+	a.call(200, leader, path, cancel)
+	a.call(200, leader, path, cancel)
+	group := a.lobby.groups[host.ID]
+	if group.Pool != "" || group.Since != 0 || len(group.Members) != 4 {
+		t.Fatal("cancellation did not clear exactly the search")
+	}
+	a.step.Add(13)
+	a.lobby.tick()
+	for i, key := range keys {
+		view := a.call(200, key, "social?game=1", nil)
+		if view["queued"] != false || view["queueSeconds"] != float64(0) || view["match"] != nil {
+			t.Fatal("canceled search still active")
+		}
+		for j, item := range view["party"].([]any) {
+			m := item.(obj)
+			if m["ready"] != (j != 0) || m["skin"] != skins[j] {
+				t.Fatalf("client %d saw wrong state for seat %d", i, j)
+			}
+		}
+	}
+	a.call(409, leader, "party?game=1&wire=8", queue)
+	if group.Members[0].Ready || group.Since != 0 {
+		t.Fatal("failed requeue locked leader")
+	}
+	a.call(200, leader, path, queue)
+	a.call(200, keys[2], path, cancel)
+	for i, m := range group.Members {
+		if m.Ready != (i == 1 || i == 3) {
+			t.Fatal("guest cancel changed unrelated readiness")
+		}
+	}
+	a.call(409, leader, path, queue)
+	a.call(200, keys[2], path, obj{"action": "ready", "ready": true, "skin": skins[2]})
+	a.call(200, leader, path, queue)
+	a.step.Add(13)
+	a.lobby.tick()
+	if room := a.lobby.current[host.ID]; room == nil || len(room.seats) != 4 {
+		t.Fatal("requeue failed")
+	}
+}

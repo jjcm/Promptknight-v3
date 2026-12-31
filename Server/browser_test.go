@@ -232,3 +232,55 @@ func TestRiggingBrowser(t *testing.T) {
 		t.Log(string(report))
 	}
 }
+
+func TestLeaderboardBrowser(t *testing.T) {
+	if os.Getenv("PK_TEST_BROWSER") != "1" {
+		t.Skip("set PK_TEST_BROWSER=1 with Playwright and Chrome installed")
+	}
+	a := testServer(t)
+	a.step.Store(time.Now().Unix())
+	ui := httptest.NewUnstartedServer(a.h)
+	a.cfg.Origin = "https://" + ui.Listener.Addr().String()
+	names := []string{"BlueJay", "Moonstone", "Fjord", "Starfish", "Sparrow", "Acorn", "Reef", "Willow", "Osprey", "NightOwl", "Lighthouse_Anna", "Captain_Storm"}
+	var cookie string
+	for i := 0; i < boardSize+3; i++ {
+		name := fmt.Sprintf("Lighthouse_%07d", i)
+		if i < len(names) {
+			name = names[i]
+		}
+		p, _ := a.account(name)
+		if i == 0 {
+			a.cfg.AdminUser = p.ID
+			var err error
+			if cookie, err = a.issue(p, "web"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for j := 0; j < (37 - i); j++ {
+			mode := "party"
+			if j%3 == 1 {
+				mode = "solo"
+			}
+			place := 2 + (j*i+3)%70
+			if j < (29-i)/2 {
+				place = 1
+			}
+			if _, err := a.db.Exec("INSERT INTO rounds VALUES(?,?,?,?,?,?,?)", id(16), p.ID, mode, place, (i+j+4)%10, a.sec()-int64(45000*j), "sol"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	ui.StartTLS()
+	defer ui.Close()
+	py := os.Getenv("PK_TEST_PYTHON")
+	if py == "" {
+		py = "python3"
+	}
+	check := exec.Command(py, "ops/leaderboard_preview.py")
+	check.Stdin = bytes.NewReader(encode(obj{"origin": ui.URL, "web": cookie}))
+	out, err := check.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	t.Log(string(out))
+}

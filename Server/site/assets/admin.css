@@ -430,3 +430,11 @@
  .otherCredit{gap:8px 15px}
  .otherCredit strong{width:100%}
 }
+@media(min-width:761px) and (max-width:970px){
+ .console-bar .console-width{gap:16px}
+ .console-bar nav{gap:14px}
+ .console-bar .brand img.mark{display:none}
+}
+@media(max-width:390px){
+ .console-bar nav a{font-size:.89rem}
+}

@@ -13,7 +13,7 @@ const samples=[
  ['guest_bulk','Anchor Ace','A towering orange harbor rescue robot with a tiny cobalt blue head.'],
  ['guest_pea','Pea Pilot','A little pea-headed space explorer with leaf ears and a silvery flight suit.']
 ]
-const title={studio:'Skin studio',signup:'Create account',login:'Log in',stats:'Player stats',link:'Link your game',checkout:'Checkout'}
+const title={leaderboard:'Leaderboard',studio:'Skin studio',signup:'Create account',login:'Log in',stats:'Player stats',link:'Link your game',checkout:'Checkout'}
 const here = () => location.pathname.slice(1)
 const draft={prompt:'',lane:'free',ref:'',name:'',preview:'',key:'',sample:0}
 const userState={user:null,social:null,skins:null,stats:null,queue:null,link:'',joined:false,active:false}
@@ -67,7 +67,7 @@ function nav(){
  const user=userState.user
  const link=(key,name)=>`<a href="/${key}"${here()===key?' aria-current="page"':''}>${name}</a>`
  $('#navbar').innerHTML=`<a class="brand" href="/"><img src="/assets/Brand.png" alt="" width="60" height="60">${wordmark}</a>
- <nav aria-label="Main">${link('','Game')}${link('studio','Skin studio')}${link('stats','Stats')}${user?.admin?link('admin','Admin'):''}</nav>
+ <nav aria-label="Main">${link('','Game')}${link('studio','Skin studio')}${link('leaderboard','Leaderboard')}${link('stats','Stats')}${user?.admin?link('admin','Admin'):''}</nav>
  <div class="auth">${user?`<a href="/stats" class="btn quiet player">${avatar(0)}<span>${esc(user.username)}</span></a><button class="out" data-action="logout">Log out</button>`:`<a class="btn quiet" href="/login">Log in</a><a class="btn lime" href="/signup">Sign up</a>`}</div>`
 }
 function home(){
@@ -156,7 +156,7 @@ async function download(){
  }
 }
 function privacy(){
- popup(`<h2>Player <em>privacy</em></h2><p>PromptKnight stores your username, email, password hash, friends, match results, per-weapon combat totals and creations. A session cookie keeps you signed in. Your email stays private.</p><p>Use references you have permission to share. Images are resized, stripped of metadata and sent to our generation machine. For troubleshooting, the game administrator can compare the prompt and generated sketch with a private reference thumbnail. Reference thumbnails expire after three newer results of the same kind (completed or failed) and are removed if you cancel. Rapid sends your prompt, resized reference if provided and generated views to fal for sketches and animation. Stripe hosts payment details.</p><p>Your skin appears to other players during a match. If you lose on its trial run, the skin goes into the Blender for other players to use. Avoid personal details in prompts and images.</p><button data-action="close" class="btn lime">Got it</button>`)
+ popup(`<h2>Player <em>privacy</em></h2><p>PromptKnight stores your username, email, password hash, friends, match results, per-weapon combat totals and creations. A session cookie keeps you signed in. The public leaderboard shows usernames and aggregate match stats. Your email stays private.</p><p>Use references you have permission to share. Images are resized, stripped of metadata and sent to our generation machine. For troubleshooting, the game administrator can compare the prompt and generated sketch with a private reference thumbnail. Reference thumbnails expire after three newer results of the same kind (completed or failed) and are removed if you cancel. Rapid sends your prompt, resized reference if provided and generated views to fal for sketches and animation. Stripe hosts payment details.</p><p>Your skin appears to other players during a match. If you lose on its trial run, the skin goes into the Blender for other players to use. Avoid personal details in prompts and images.</p><button data-action="close" class="btn lime">Got it</button>`)
 }
 
 function authPage(register){
@@ -352,6 +352,110 @@ function studio(){
 }
 
 
+function leaderboard(){
+ const filters=[['','All modes'],['solo','Solo'],['party','Multiplayer']]
+ const url=new URLSearchParams(location.search)
+ const mode=filters.find(([k])=>k===url.get('mode'))?.[0]||''
+ return `<section class="inside wrap leaderboard">
+ <header class="boardTitle"><h1>Leader<em>board</em> ${sparkle}</h1>
+ <p>Ranked by wins, then eliminations.</p></header>
+ <div class="boardBar">
+ <div class="boardModes" role="group" aria-label="Match type">${filters.map(([key,label])=>`<button type="button" data-mode="${key}" aria-pressed="${key===mode}">${label}</button>`).join('')}</div>
+ <select id="boardPeriod" aria-label="Time period"><option value="">All time</option><option value="week"${url.get('period')==='week'?' selected':''}>Last 7 days</option></select>
+ <label class="boardFind"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+ <input type="search" id="boardSearch" maxlength="18" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Find a player" placeholder="Find a player"></label>
+ </div>
+ <div id="boardData" aria-busy="true"><p class="boardEmpty">Loading standings…</p></div>
+ <p id="boardStatus" class="sr" role="status"></p>
+ </section>`
+}
+
+function standings(data,search){
+ const prev=data.page>1, next=data.page*data.size<data.total
+ const fmt=n=>Number(n).toLocaleString()
+ const rows=data.players.map(p=>{
+   const you=p.username===userState.user?.username
+   const rate=(100*p.wins/p.matches).toFixed(1).replace(/\.0$/,'')+'%'
+   const place='#'+Number(p.averagePlace).toFixed(1)
+   return `<tr class="place${p.rank<=3?p.rank:'Rest'}${you?' mine':''}">
+    <td><span class="standing">${fmt(p.rank)}</span></td>
+    <th scope="row"><span class="boardPlayer">${esc(p.username)}${you?'<b>You</b>':''}</span>
+    <span class="miniRecord">${fmt(p.matches)} ${p.matches===1?'match':'matches'} · ${rate} wins · Avg&nbsp;${place}</span></th>
+    <td class="victories">${fmt(p.wins)}</td><td>${fmt(p.eliminations)}</td>
+    <td>${fmt(p.matches)}</td><td>${rate}</td><td>${place}</td></tr>`
+ }).join('')
+ const table=rows?`<table aria-label="Player standings"><thead><tr>
+ <th scope="col">Rank</th><th scope="col">Player</th><th scope="col">${icon('crown')} Wins</th>
+ <th scope="col"><span>Elim<span class="longLabel">ination</span>s</span></th>
+ <th scope="col">Matches</th><th scope="col">Win rate</th><th scope="col">Avg. place</th></tr></thead><tbody>${rows}</tbody></table>`:
+ `<p class="boardEmpty">${search?'No players found.':prev?'No more players.':'No matches yet.'}</p>`
+ const pager=prev||next?`<div class="boardPages"><button data-page="${data.page-1}" ${prev?'':'disabled'}>Previous</button>
+ ${rows?`<span>${data.page} of ${Math.ceil(data.total/data.size)}</span>`:''}
+ <button data-page="${data.page+1}" ${next?'':'disabled'}>Next</button></div>`:''
+ return table+pager
+}
+
+let refreshStandings=null
+function bindLeaderboard(){
+ const root=$('.leaderboard'), data=$('#boardData'), status=$('#boardStatus')
+ const field=$('#boardSearch'), period=$('#boardPeriod'), modes=[...root.querySelectorAll('[data-mode]')]
+ let timer, request=0, page=1, last=''
+ async function load(quiet=false){
+   clearTimeout(timer)
+   const current=++request
+   const mode=modes.find(b=>b.getAttribute('aria-pressed')==='true').dataset.mode
+   const q=field.value.trim()
+   const params=new URLSearchParams()
+   if(mode)params.set('mode',mode)
+   if(period.value)params.set('period',period.value)
+   const path='/leaderboard'+(params.size?'?'+params:'')
+   if(here()==='leaderboard'&&location.pathname+location.search!==path)history.replaceState({},'',path)
+   if(q)params.set('q',q)
+   if(page>1)params.set('page',page)
+   if(!quiet)data.setAttribute('aria-busy','true')
+   try{
+     const result=q&&!/^[a-zA-Z0-9_]+$/.test(q)?{players:[],total:0,size:25,page:1}:await api('leaderboard?'+params)
+     if(!root.isConnected||current!==request)return
+     if(page>1&&!result.players.length){
+       page=Math.max(1,Math.ceil(result.total/result.size))
+       return load()
+     }
+     const html=standings(result,q)
+     if(html!==last){
+       const focused=data.contains(document.activeElement)?document.activeElement.dataset.page:null
+       last=data.innerHTML=html
+       if(focused)data.querySelector('.boardPages button:not(:disabled)')?.focus({preventScroll:true})
+     }
+     status.textContent=`${result.total} ranked ${result.total===1?'player':'players'}`
+   }catch(e){
+     if(!root.isConnected||current!==request)return
+     if(quiet&&last){status.textContent='Couldn’t refresh standings.';return}
+     last=''
+     data.innerHTML='<div class="boardEmpty">Couldn’t load standings. <button class="textlink" data-page="'+page+'">Try again</button></div>'
+   }finally{
+     if(current===request)data.setAttribute('aria-busy','false')
+   }
+ }
+ function reset(){page=1;tick=0;load()}
+ modes.forEach(button=>button.addEventListener('click',()=>{
+   modes.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+   reset()
+ }))
+ period.addEventListener('change',reset)
+ field.addEventListener('input',()=>{
+   ++request;tick=0;clearTimeout(timer)
+   timer=setTimeout(reset,200)
+ })
+ data.addEventListener('click',e=>{
+   const btn=e.target.closest('button[data-page]')
+   if(!btn)return
+   page=Number(btn.dataset.page)
+   load().then(()=>{if(root.isConnected)root.querySelector('.boardBar').scrollIntoView({block:'nearest'})})
+ })
+ refreshStandings=()=>{if(root.isConnected&&data.getAttribute('aria-busy')!=='true')load(true)}
+ load()
+}
+
 function profiles(){
  const p=userState.user, s=userState.stats
  const stat=(id,v,name)=>`<div>${icon(id)}<strong>${v}</strong><span>${name}</span></div>`
@@ -413,6 +517,8 @@ function show(){
  document.body.dataset.page=page||'game'
  document.title='PromptKnight · '+(title[page]||'Win the match. Keep the skin.')
  nav()
+ refreshStandings=null
+ if(page==='leaderboard'){main.innerHTML=leaderboard();bindLeaderboard();return}
  main.innerHTML=page==='login'||page==='signup'?authPage(page==='signup'):page==='stats'?profiles():page==='link'?linkPage():page==='studio'||page==='checkout'?studio():home()
 }
 function signOut(){
@@ -497,6 +603,10 @@ function goStripe(v){
 }
 async function progress(){
  const page=here()
+ if(page==='leaderboard'){
+   if(!document.hidden&&!dialog.open&&++tick>=30){tick=0;refreshStandings?.()}
+   return
+ }
  if(!userState.user||!['studio','stats','checkout'].includes(page)||pollBusy||task||document.hidden||dialog.open)return
  if(++tick<(currentJob()?4:12))return
  tick=0

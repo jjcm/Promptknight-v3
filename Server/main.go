@@ -217,6 +217,7 @@ func (s *server) routes() http.Handler {
 		ok(w, obj{"ok": true, "protocol": 1})
 	})
 	s.accounts(m)
+	m.HandleFunc("GET /v1/leaderboard", s.leaderboard)
 	s.adminRoutes(m)
 	s.social(m)
 	s.studio(m)
@@ -229,7 +230,7 @@ func (s *server) routes() http.Handler {
 	})
 	m.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if p == "/" || p == "/link" || p == "/studio" || p == "/stats" || p == "/login" || p == "/signup" || p == "/checkout" {
+		if p == "/" || p == "/link" || p == "/studio" || p == "/stats" || p == "/leaderboard" || p == "/login" || p == "/signup" || p == "/checkout" {
 			w.Header().Set("Cache-Control", "no-cache")
 			http.ServeFile(w, r, filepath.Join(s.cfg.Web, "index.html"))
 			return

@@ -216,19 +216,14 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 		if op == "queue" && !lead {
 			return "Your party leader starts matchmaking."
 		}
-		for i := range group.Members {
-			if group.Members[i].ID == p.ID {
-				group.Members[i].Ready = ready || op == "queue"
-				group.Members[i].Skin = skin
-				group.Members[i].wire = wire
-			}
-		}
 		if op == "queue" {
+			// Only commit the leader's implicit ready after validating all
+			// members. A failed requeue must leave their skin picker usable.
 			for _, v := range group.Members {
-				if !v.Ready || l.game[v.ID]+20 < now || l.current[v.ID] != nil {
+				if (!v.Ready && v.ID != p.ID) || l.game[v.ID]+20 < now || l.current[v.ID] != nil {
 					return "Everyone needs to be ready in the game."
 				}
-				if v.wire != wire {
+				if v.ID != p.ID && v.wire != wire {
 					return "Your party is running different versions. Update PromptKnight at promptknight.fun and ready up again."
 				}
 			}
@@ -237,8 +232,24 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 			// and in private playtest pools. Both clients can still use the social API.
 			group.Pool = wire + "/" + pool
 		}
+		for i := range group.Members {
+			if m := &group.Members[i]; m.ID == p.ID {
+				m.Ready = ready || op == "queue"
+				m.Skin = skin
+				m.wire = wire
+			}
+		}
 	case "cancel":
-		group.reset()
+		wasSearching := group.Since != 0
+		group.Since, group.Pool = 0, ""
+		// Find Match implicitly readies the leader. Unlock that picker
+		// and the canceling player, preserving everyone else's explicit
+		// Ready Up, including the wire version checked on requeue.
+		for i := range group.Members {
+			if m := &group.Members[i]; (wasSearching && i == 0) || m.ID == p.ID {
+				m.Ready, m.wire = false, ""
+			}
+		}
 	default:
 		return "Unknown party action."
 	}

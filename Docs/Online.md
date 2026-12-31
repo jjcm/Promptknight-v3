@@ -2,6 +2,16 @@
 
 [Play guide](Play.md#play-with-friends) · [Skin studio](https://promptknight.fun/studio) · [Download for Apple silicon](https://promptknight.fun/download/mac) · [Release receipt](../Proof/Validation/Online/Release.json)
 
+## Public standings
+
+The [leaderboard](https://promptknight.fun/leaderboard) ranks players by wins, then eliminations. Players tied on both share a place. Search preserves each player's rank within the selected mode and time period. Last seven days uses a rolling window. The page refreshes every 30 seconds.
+
+`GET /v1/leaderboard` accepts optional `mode=solo` or `mode=party`, `period=week`, a username fragment in `q` and a one-based `page`. Each row contains only rank, username, wins, eliminations, matches and average place. Test accounts and players with no recorded rounds in the selected period stay off the board.
+
+## Canceling a party search
+
+The leader can cancel a search and start another without asking everyone to ready up again. Teammates keep their selected skin and ready status. The leader can switch skins. A teammate who cancels their own ready status must ready up again. Changing the party roster still clears readiness, and a new search checks online status and game compatibility again.
+
 ## One trial per match
 
 An account can queue with a skin it has won or its one assigned trial. The game calls `GET /v1/locker?draw=1` to read both the inventory and this assignment. The server persists the assignment across sessions. Repeating a request, changing devices or canceling a queue cannot roll a new skin. The Blender endpoint returns the same assignment. Stock comparison meshes stay in the lab.
