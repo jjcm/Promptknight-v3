@@ -134,6 +134,7 @@ func TestCancelKeepsReadyTeammates(t *testing.T) {
 	const path = "party?game=1&wire=9"
 	host, leader := a.account("Sparrow")
 	keys := []string{leader}
+	skins := []string{a.drawKey(leader)}
 	for _, name := range []string{"Finch", "Heron", "Owl"} {
 		guest, key := a.account(name)
 		keys = append(keys, key)
@@ -141,13 +142,19 @@ func TestCancelKeepsReadyTeammates(t *testing.T) {
 		a.call(200, key, "friends", obj{"username": host.Name, "action": "accept"})
 		a.call(200, leader, path, obj{"username": guest.Name, "action": "invite"})
 		a.call(200, key, path, obj{"username": host.Name, "action": "accept"})
-	}
-	skins := make([]string, len(keys))
-	for i, key := range keys {
-		skins[i] = a.drawKey(key)
-		if i > 0 {
-			a.call(200, key, path, obj{"action": "ready", "ready": true, "skin": skins[i]})
+		members := a.lobby.groups[host.ID].Members
+		if len(members) != len(keys) || members[len(members)-1].Ready {
+			t.Fatal("new party member must start unready")
 		}
+		for i := 1; i < len(members)-1; i++ {
+			if !members[i].Ready || members[i].wire != "9" || members[i].Skin != skins[i] {
+				t.Fatalf("adding member %d changed seat %d", len(members), i)
+			}
+		}
+		a.call(409, leader, path, obj{"action": "queue", "skin": skins[0]})
+		skin := a.drawKey(key)
+		skins = append(skins, skin)
+		a.call(200, key, path, obj{"action": "ready", "ready": true, "skin": skin})
 	}
 	queue := obj{"action": "queue", "skin": skins[0], "pool": id(16)}
 	cancel := obj{"action": "cancel"}

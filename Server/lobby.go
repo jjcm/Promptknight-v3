@@ -203,7 +203,8 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 			return "That party is full."
 		}
 		l.remove(p.ID)
-		v.group.reset()
+		// Accept is only valid for an idle party. Keep each existing member's
+		// explicit readiness, client protocol and skin. Only the new seat starts unready.
 		v.group.Members = append(v.group.Members, member{player: p})
 		l.groups[p.ID] = v.group
 		delete(l.invites, p.ID)
