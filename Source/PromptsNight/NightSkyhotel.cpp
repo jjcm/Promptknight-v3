@@ -75,6 +75,7 @@ namespace SkyhotelArt
 #include "NightSkyLetters.inl"
 #include "NightSkyRooms.inl"
 #include "NightSkyBar.inl"
+#include "NightSkyLounger.inl"
 
     struct FHotel
     {
@@ -1420,35 +1421,13 @@ namespace SkyhotelArt
         {
             const double S=Side;
             const Ink Aqua(0x2fd0d8,.35f,.08f), AquaDeep(0x0f8fa8,.4f,.05f), Cobalt(0x1f4fa0,.6f),
-                Vermilion(0xd9432a,.7f), Ivory(0xf6eedc,.7f), Gold(0xd8b24a,.35f,.85f), White(0xf4f1ea,.85f),
+                Vermilion(0xd9432a,.7f), Ivory(0xf6eedc,.7f), Gold(0xd8b24a,.35f,.85f),
                 Ripple(0xbff6f8,.15f,.0f,.6f), Steel(0xc8ccd0,.3f,.8f);
             auto Mk=[&](ENightPart P){const int Id=K.Panel(P);K.RestOn(Id,Left);K.RestOn(Id,Right);return Id;};
             auto Y=[&](double y){return y*S;};
 
-            // shared: striped sun loungers, brass frames, tilted back rests, on the outer side of the through-lane
-            {
-                const int Id=Mk(ENightPart::Prop);
-                auto B=[&](double x,double y,double z,double hx,double hy,double hz,Ink c,FQuat R=FQuat::Identity){K.Box(Id,V(x,Y(y),Base+z),V(hx,hy,hz),c,R);};
-                auto R=[&](double x,double y0,double z0,double x1,double y1,double z1,double r,Ink c){K.Rod(Id,V(x,Y(y0),Base+z0),V(x1,Y(y1),Base+z1),r,c,6);};
-                for(int g=-1;g<=1;g+=2)
-                {
-                    const double X=g*622.;
-                    for(int e=-1;e<=1;e+=2) R(X+e*34.,745.,0.,X+e*34.,745.,36.,3.,Brass);
-                    for(int e=-1;e<=1;e+=2) R(X+e*34.,930.,0.,X+e*34.,930.,36.,3.,Brass);
-                    R(X-34.,745.,36.,X+34.,745.,36.,3.,Brass); R(X-34.,930.,36.,X+34.,930.,36.,3.,Brass);
-                    R(X-34.,745.,36.,X-34.,930.,36.,3.,Brass); R(X+34.,745.,36.,X+34.,930.,36.,3.,Brass);
-                    R(X,745.,36.,X,930.,36.,3.,Brass);
-                    for(int k=0;k<7;++k)  // striped canvas seat (non-blocking)
-                        B(X,770.+k*22.,42.,38.,10.,3.,k%2?Vermilion:Ivory);
-                    B(X,862.,45.,36.,48.,6.,White);   // white cushion
-                    K.Block(Id,V(X,Y(840.),Base+25.),V(38.,92.,24.));
-                    K.Block(Id,V(X,Y(984.),Base+96.),V(38.,78.,5.),FQuat(V::ForwardVector,S*.72));  // blocking pad under cushion
-                    for(int k=0;k<5;++k)  // tilted back rest
-                        B(X,960.+k*16.,70.+k*14.,38.,8.,3.,k%2?Ivory:Vermilion,FQuat(V::ForwardVector,S*.72));
-                    B(X,1024.,140.,34.,6.,16.,White,FQuat(V::ForwardVector,S*.72));  // headrest pillow
-                    R(X-34.,930.,36.,X-34.,1030.,150.,3.,Brass); R(X+34.,930.,36.,X+34.,1030.,150.,3.,Brass);
-                }
-            }
+            DeckChair(K,Left,-622.,S,Base);
+            DeckChair(K,Right,622.,S,Base);
 
             if(Side<0)
             {

@@ -797,6 +797,32 @@ static bool Sunset(UWorld& World,ANightIsland& Land,ANightState& State,const FTr
         Land.Restore();
         if(!Whole())return false;
     }
+    TSet<int> Seats;
+    for(double Side:{-1.,1.})for(double D:{-1.,1.})
+    {
+        auto At=[&](double X,double Y){return V(D*X,Side*Y,0.);};
+        const V Seat=At(622.,805.),Head=At(622.,994.),Other=At(-622.,805.),Root=At(622.,530.);
+        const int Pad=Probe(Seat),Far=Probe(Other),Support=Probe(Root,30.,-30.);
+        if(!Parts.IsLive(Pad) || !Parts.IsLive(Far) || Seats.Contains(Pad) || Pad==Far ||
+           !Parts.IsLive(Support) || Parts.Panels[Support].Type!=ENightPart::Roof ||
+           !Lane(At(744.,520.)+V(0,0,94.),At(744.,1170.)+V(0,0,94.)))return false;
+        auto Upright=[&]()
+        {
+            return Probe(Seat,78.,6.)==Pad && Probe(Seat,186.,76.)==INDEX_NONE &&
+                   Probe(Head,186.,77.)==Pad && Probe(Other)==Far;
+        };
+        if(!Upright())return false;
+        Seats.Add(Pad);
+        for(int Id:{Pad,Support})
+        {
+            if(!Break(Id,Id==Pad?Head:Root) || Parts.IsLive(Pad) || Probe(Seat)!=INDEX_NONE ||
+               Probe(Head)!=INDEX_NONE || Probe(Other)!=Far || Parts.IsLive(Support)!=(Id!=Support))return false;
+            State.Damage.Clear();
+            Land.Restore();
+            if(!Upright())return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire seats. 4 roof aisles and 8 recliner and support cases passed"));
     UE_LOG(LogTemp,Display,TEXT("Sunspire sunset. 5 aisles, 24 fabric landings and 10 break and restore cases passed"));
     return true;
 }

@@ -26,7 +26,7 @@ In the [kitchen](../Source/PromptsNight/NightSkyDining.inl) across from the port
 
 ### Sunset
 
-At the top of either staircase turn south towards the [sunburst](../Source/PromptsNight/NightSkyBar.inl). You can run behind the sign, between the shelves and the counter, or along both ends of the bar. The [cloth parasols](../Source/PromptsNight/NightSunshade.h) share their shape and sloped collision with the ice cart below. Both are high enough to run beneath. The bar stools are separate pieces of cover. Try opening an escape route by breaking the bottle shelves and leaving the counter intact.
+At the top of either staircase turn south towards the [sunburst](../Source/PromptsNight/NightSkyBar.inl). You can run behind the sign, between the shelves and the counter, or along both ends of the bar. The [cloth parasols](../Source/PromptsNight/NightSunshade.h) share their shape and sloped collision with the ice cart below. Both are high enough to run beneath. The bar stools are separate pieces of cover. Follow the red and ivory chairs past Sunset and the blue chairs past the pool. A shot just above a cushion passes through to a raised backrest. Each [recliner](../Source/PromptsNight/NightSkyLounger.inl) shares its support with the roof directly underneath. Try opening an escape route by breaking the bottle shelves and leaving the counter intact.
 
 ### Garden courts
 
