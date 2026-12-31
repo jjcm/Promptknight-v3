@@ -60,12 +60,13 @@ function failedSkins(data){
  const {seen,eligible:n,local,handed,unresolved:failed}=r
  const {recovered=0,failed:unrecovered=0,pending=0,canceled=0}=r.retries||{}
  const finished=recovered+unrecovered
+ const {normal=0,imperfect=0}=r.delivered||{}
  const later=[
   finished&&`<b>${recovered} of ${finished}</b> recovered`,
   pending&&`${pending} in progress`,
   canceled&&`${canceled} canceled`
  ].filter(Boolean).join(' · ')
- if(!n&&!later)return skins(data)
+ if(!n&&!later&&!imperfect)return skins(data)
  const meter=(label,count,total)=>{
   const ratio=total?(count/total).toLocaleString(undefined,{style:'percent',maximumFractionDigits:1}):'–'
   const empty=label==='Failed after Astra'?'No handoffs':'No data'
@@ -76,7 +77,10 @@ function failedSkins(data){
   ${meter('Sent to Astra',handed,n)}
   ${meter('Failed after Astra',failed,handed)}
   ${meter('Overall failures',failed,n)}
-  ${later?`<footer><strong>Later retries</strong> <span>${later}</span></footer>`:''}
+  ${later||normal+imperfect?`<footer>
+   ${later?`<strong>Later retries</strong> <span>${later}</span>`:''}
+   ${normal+imperfect?`<strong>Delivered</strong> <span><b>${normal}</b> normal · <b>${imperfect}</b> imperfect</span>`:''}
+  </footer>`:''}
  </section>`+skins(data)
 }
 function skins(data){

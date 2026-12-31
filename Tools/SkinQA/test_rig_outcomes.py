@@ -101,6 +101,20 @@ class Settled(unittest.TestCase):
         self.assertIsNone(report['revisions'][0]['failed_overall']['rate'])
         self.assertEqual(report['ignored']['canceled_or_policy'],1)
 
+    def test_agent_handoff_and_imperfect_grade_are_independent(self):
+        proof=dict(version=1,phase='recovered',local=[],operations=['swing_arc','cannot_repair'],
+                   model='gpt-6.3-astra')
+        self.job(revision=123,intervention=proof,grade='imperfect',affected_animations=['swing'])
+        self.job(revision=123,intervention=proof,grade='normal',affected_animations=[])
+        self.job(revision=123,intervention=proof,grade='imperfect',affected_animations=['swing']*2)
+        self.job(revision=104)
+        self.job(revision=124,status='failed',failure='rig',intervention=dict(proof,phase='exhausted'))
+        data=rig_outcomes.report(self.root)
+        self.assertEqual(data['delivered'],dict(normal=2,imperfect=1,missing=1))
+        self.assertEqual(data['repairs']['outcomes'],dict(direct=1,assisted=2,missing=1,unresolved=1))
+        self.assertEqual(data['repairs']['sent_to_astra'],dict(count=3,total=4,rate=.75))
+        self.assertEqual(data['repairs']['failed_after_astra'],dict(count=1,total=3,rate=.333333))
+
     def test_terminal_failures_do_not_disappear_when_review_is_missing(self):
         self.job(revision=103)
         self.job(status='failed',revision=103,failure='tool')

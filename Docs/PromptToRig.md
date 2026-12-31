@@ -82,6 +82,14 @@ You can catch this before filming. Check for a closed strip of fabric at several
 
 These [36 extra poses per sculpt](../Proof/Validation/Timing/GPU/HemRecovery.json) include running, aiming, crouching and jumping. Both are sculpts of **one design**. Six other meshes failed the clothing test and stayed untouched. We used no new drawing, sculpture or camera time. We still check the finished recordings for folds that pinch when the character crouches.
 
+### Test the gap beside each hand
+
+A hand hanging by a narrow waist can sit well below the point where a wide character's sleeve usually ends. Our old repair used torso width to decide which arm poses it could recognize. On one failed sculpt, the hands were clear of the body but the waist was too narrow for that repair to run.
+
+Now we [check a few horizontal slices through each palm](../Tools/Forge/compact_fit.py). Adjacent slices must show an air gap on both sides. We then follow the connected mesh outward from each hand. This changes the weights without moving the original skeleton. A missing hand, a wing mount or a single stray gap cannot qualify.
+
+On the retained sculpt, the worst pose stretched the 99th percentile edge to 5.22 times its rest length. Rebinding reduced that figure to 2.43. A second set of poses at different times also measured 2.43, below the unchanged 3.25 limit. This result covers the bind. The character still has to pass the weapon and movement checks.
+
 ### Why did a refrigerator door move with the hand?
 
 The first rig puts the elbow almost at the wrist. When the character reaches for a shotgun, its hands drag the door and even the bottom of the cabinet along with them. Look at the yellow magnets and the corner beside the boots in the first row. Only the joint positions, weapon hold and skin weights change in the second row.

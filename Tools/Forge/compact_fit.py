@@ -109,12 +109,54 @@ def shoulder_reach(rig):
     rig.aux['torso']['close_hold']=float(np.clip(front+.108*h,.338*h,.410*h))
 
 
+def dropped_arms(a):
+    """Recognize low palms separated by air from a narrow trunk on BOTH sides.
+
+    Only the weight retry calls this. Do not infer a new arm length, change
+    the existing joints or widen the scope of the weapon reach correction.
+    """
+    d=a.aux.get('torso')
+    if (not d or a.kind!='biped' or a.spec.get('landmarks') or a.spec.get('winged') or
+            set(d)&{'wing_mount','hinges','case','hanging','breast','sleeve_front'} or
+            set(a.aux)&{'low_tail','rear_mount','drape','collar','centaur','claws'}):return
+    h=a.h
+    hip,sh,pit,seam=(v/h for v in (a.aux['hipZ'],d['shoulder'],d['pit'],d['seam']))
+    if not (.135<seam<=.197 and .20<hip<.38 and hip+.16<sh<.74
+            and .27<d['depth']/h<.6 and hip+.12<pit<sh):return
+    v=np.unique((a.surface()['v']/h).round(6),axis=0)
+    y,z=v[:,1],v[:,2]
+    hands=[]
+    for side,sign in [('L',-1),('R',1)]:
+        k=sign*y
+        palm=a.at('palm'+side)*np.array([1.,sign,1.])/h
+        if not (hip-.105<palm[2]<min(hip+.12,pit-.065) and
+                seam+.146<palm[1]<seam+.336):return
+        # Require the same separation in adjacent cuts. An isolated spike,
+        # a gap between UV charts or a single stray hole is insufficient.
+        gaps=[]
+        for level in palm[2]+np.array([-.028,0.,.028]):
+            band=np.sort(k[(k>0)&(np.abs(z-level)<.014)])
+            if len(band)<48:continue
+            idx=np.flatnonzero((np.diff(band)>.035)&(band[:-1]>seam-.07)&
+                              (band[:-1]<seam+.065)&(band[1:]<palm[1]+.012))
+            if any(16<=i<len(band)-17 for i in idx):gaps.append(level)
+        if len(gaps)<2 or min(np.diff(gaps))>.04:return
+        hands.append(palm)
+    if np.max(np.abs(hands[0]-hands[1]))>.06:return
+    return hip,sh,pit,seam
+
+
 def predict(a):
     h=a.h
-    if a.kind!='biped' or not (bounds:=proportions(a.aux,h)):return
+    if a.kind!='biped':return
+    bounds=proportions(a.aux,h)
+    dropped=bounds is None
+    if dropped:
+        bounds=dropped_arms(a)
+        if bounds is None:return
     hip,sh,pit,seam=bounds
     low_tail=a.aux.get('low_tail')
-    hanging='hanging' in a.aux['torso']
+    hanging=dropped or 'hanging' in a.aux['torso']
     deep=(not hanging and not low_tail and seam>.21 and a.aux['torso']['depth']>.4*h)
     m=a.surface()
     v,inv=np.unique((m['v']/h).round(6),axis=0,return_inverse=True)

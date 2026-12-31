@@ -116,6 +116,7 @@ def run():
             expect(page.locator(".repairStats header")).to_contain_text("First attempts")
             expect(page.locator(".repairStats div").nth(1)).to_contain_text("2 of 2")
             expect(page.locator(".repairStats footer")).to_contain_text("1 of 1 recovered")
+            expect(page.locator(".repairStats footer")).to_contain_text("1 imperfect")
             shot("failed"+str(w))
             page.locator(".creation").first.click()
             expect(page.locator("#detail .cause")).to_have_text("The hammer crossed the body. The hand slipped on the hammer.")

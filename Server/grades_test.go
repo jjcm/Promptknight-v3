@@ -67,6 +67,26 @@ func outcome(uid, key string, place int) obj {
 	return obj{"mode": "solo", "match": id(16), "scores": []obj{{"id": uid, "skin": key, "rank": place, "eliminations": 2}}}
 }
 
+func TestGradedDeliveriesKeepAgentAndGradeCounts(t *testing.T) {
+	a := testServer(t)
+	p, token := a.account("Dahlia")
+	key := a.finishGraded(token, "swing")
+	if _, err := a.db.Exec(`insert into studio_reports(skin,report) values(?,?)`, key,
+		`{"revision":123,"phase":"recovered","astra":["swing_arc","cannot_repair"]}`); err != nil {
+		t.Fatal(err)
+	}
+	for _, settled := range []bool{false, true} {
+		if settled {
+			a.call(200, token, "results", outcome(p.ID, key, 5))
+		}
+		r, err := a.adminRepairs(context.Background())
+		if err != nil || r["eligible"] != 1 || r["handed"] != 1 || r["unresolved"] != 0 ||
+			r["delivered"].(obj)["imperfect"] != 1 || r["delivered"].(obj)["normal"] != 0 {
+			t.Fatal(r, err)
+		}
+	}
+}
+
 func TestImperfectSkinLifecycle(t *testing.T) {
 	a := testServer(t)
 	p, token := a.account("Coral")

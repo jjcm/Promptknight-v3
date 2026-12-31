@@ -148,14 +148,14 @@ def copy_source(work,name,dest,r):
 
 
 def recover_plate(work,dest,forge,r,*,sculpt=None):
-    """Preflight a sealed ordinary sculpt or the saved open-pose candidate.
+    """Preflight a sealed standard, new-sculpt or open-pose candidate.
 
     No unreviewed QA outputs are installed. Re-run the production verifier
     against the original sealed sculpt and approved plate. Never call a model.
     """
     key=work.name
     attempt=8 if sculpt is None else sculpt
-    require(type(attempt) is int and attempt in (0,1,2,3,8),'Unsupported saved sculpt')
+    require(type(attempt) is int and attempt in (0,1,2,3,6,7,8),'Unsupported saved sculpt')
     for name in ('spec.json','choices.json',f'build-{attempt}.json','Concepts'):
         copy_source(work,name,dest,r)
     if attempt==8:copy_source(work,'Repair/open_pose',dest,r)
@@ -165,12 +165,12 @@ sys.path.insert(0,sys.argv[1])
 import produce as P,repair_tools
 job=P.Production(P.read(Path('request.json')))
 def offline(*a,**kw):raise RuntimeError('Need an existing candidate')
-job.gpu=job.draw=offline
+job.gpu=job.draw=job.run_sculpt=offline
 job.design()
 attempt=int(sys.argv[2])
-if attempt==8:
-    repair_tools.alternatives(P,job,'open_pose')
-    job.supplemental={8:job.supplemental[8]}
+if attempt in (6,7,8):
+    repair_tools.alternatives(P,job,'open_pose' if attempt==8 else 'new_sculpt')
+    job.supplemental={attempt:job.supplemental[attempt]}
     job.model()
 else:
     # Only replay a pose the ordinary worker would try for this body.
@@ -356,7 +356,7 @@ def prepare(root,settings,data,r):
     sculpt=data.get('sculpt')
     require(type(stamp['plate']) is bool,'Bad open-pose option')
     if sculpt is not None:
-        require(not stamp['plate'] and type(sculpt) is int and 0<=sculpt<=3,'Select one saved sculpt')
+        require(not stamp['plate'] and type(sculpt) is int and sculpt in (0,1,2,3,6,7),'Select one saved sculpt')
         stamp['sculpt']=sculpt
     rebinding=stamp['plate'] or sculpt is not None
     motion=data.get('motion',False)
@@ -468,7 +468,7 @@ def main():
     parser.add_argument('--apply',action='store_true',help='Retry if both queues are still idle')
     poses=parser.add_mutually_exclusive_group()
     poses.add_argument('--open-pose',action='store_true',help='First verify and rebind preserved open-pose sculpt 8 on CPU')
-    poses.add_argument('--sculpt',type=int,choices=range(4),help='Rebind a particular retained standard sculpt on CPU')
+    poses.add_argument('--sculpt',type=int,choices=(0,1,2,3,6,7),help='Rebind a retained standard or new-sculpt candidate on CPU')
     poses.add_argument('--motion',action='store_true',help='Re-cut a retained motion failure without new cameras')
     poses.add_argument('--recordings',action='store_true',help='Recheck a retained hammer failure on the original actor and films')
     args=parser.parse_args()

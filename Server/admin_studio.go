@@ -200,9 +200,10 @@ func (s *server) adminArt(w http.ResponseWriter, r *http.Request) {
 // A manual retry keeps its original slot even while the new attempt is in
 // flight. The latest retry outcome is measured separately, once per design.
 func (s *server) adminRepairs(ctx context.Context) (obj, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT k.state,r.skin IS NOT NULL,coalesce(r.initial,d.report,'{}')
+	rows, err := s.db.QueryContext(ctx, `SELECT k.state,r.skin IS NOT NULL,coalesce(r.initial,d.report,'{}'),coalesce(g.grade,'')
       FROM admin_skins k LEFT JOIN studio_retries r ON k.id=r.skin
       LEFT JOIN studio_reports d ON k.id=d.skin AND r.skin IS NULL
+      LEFT JOIN skin_grades g ON g.skin=k.id
       WHERE k.state IN ('ready','failed','refunded') OR r.skin IS NOT NULL
       ORDER BY k.seq DESC LIMIT 100`)
 	if err != nil {
@@ -210,14 +211,23 @@ func (s *server) adminRepairs(ctx context.Context) (obj, error) {
 	}
 	defer rows.Close()
 	var seen, eligible, local, handed, unresolved int
-	var rescued, retriedFailed, pending, canceled int
+	var rescued, retriedFailed, pending, canceled, normal, imperfect int
 	for rows.Next() {
-		var state, raw string
+		var state, raw, grade string
 		var retried bool
-		if err := rows.Scan(&state, &retried, &raw); err != nil {
+		if err := rows.Scan(&state, &retried, &raw, &grade); err != nil {
 			return nil, err
 		}
 		seen++
+		// Lifetime trial results do not change the grade of the delivery.
+		// A later successful retry counts here but stays failed in the first pass.
+		if state == "ready" {
+			if grade == "imperfect" {
+				imperfect++
+			} else {
+				normal++
+			}
+		}
 		if retried {
 			switch state {
 			case "ready":
@@ -241,7 +251,11 @@ func (s *server) adminRepairs(ctx context.Context) (obj, error) {
 				eligible++
 				continue
 			}
-			if r.Phase != "recovered" || slices.Contains(r.Astra, "cannot_repair") {
+			if r.Phase != "recovered" {
+				continue
+			}
+			if slices.Contains(r.Astra, "cannot_repair") && (r.Revision < 123 || grade == "" ||
+				r.Astra[len(r.Astra)-1] != "cannot_repair") {
 				continue
 			}
 			if len(r.Astra) > 0 {
@@ -261,5 +275,6 @@ func (s *server) adminRepairs(ctx context.Context) (obj, error) {
 		eligible++
 	}
 	return obj{"seen": seen, "eligible": eligible, "local": local, "handed": handed, "unresolved": unresolved,
-		"retries": obj{"recovered": rescued, "failed": retriedFailed, "pending": pending, "canceled": canceled}}, rows.Err()
+		"delivered": obj{"normal": normal, "imperfect": imperfect},
+		"retries":   obj{"recovered": rescued, "failed": retriedFailed, "pending": pending, "canceled": canceled}}, rows.Err()
 }

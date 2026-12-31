@@ -21,6 +21,34 @@ def sample():
 class Compact(unittest.TestCase):
     spec=dict(rig='biped',original='A red panda with one bushy striped tail')
 
+    def test_dropped_palms_require_adjacent_clear_sections_on_each_side(self):
+        h=145.
+        d=dict(shoulder=.67*h,pit=.55*h,seam=.176*h,depth=.34*h)
+        palms={name:np.array([0.,s*.35,.29])*h for name,s in [('palmL',-1),('palmR',1)]}
+        points=np.array([[0.,s*y,z]for s in (-1,1) for z in np.arange(.24,.338,.006)
+                for y in np.r_[np.arange(.008,.174,.007),np.arange(.30,.395,.004)]])*h
+        m={'v':points}
+        a=SimpleNamespace(kind='biped',h=h,aux=dict(hipZ=.31*h,torso=d),
+                          spec={},at=palms.__getitem__,surface=lambda:m)
+        self.assertIsNone(compact_fit.proportions(a.aux,h))
+        self.assertIsNotNone(compact_fit.dropped_arms(a))
+        for aux in ('rear_mount','low_tail','drape'):
+            a.aux[aux]={}
+            self.assertIsNone(compact_fit.dropped_arms(a))
+            del a.aux[aux]
+        for extent in (0.,.012,.022):
+            # Fill either the full channel or the middle cut only. Two
+            # outer slices separated by a solid joint cannot certify a gap.
+            plug=np.array([[0.,y,z] for z in np.arange(.24,.338,.006) if not extent or abs(z-.29)<extent
+                           for y in np.arange(.17,.31,.007)])*h
+            m['v']=np.vstack((points,plug))
+            self.assertIsNone(compact_fit.dropped_arms(a))
+        m['v']=points
+        palms['palmL'][2]-=.068*h
+        self.assertIsNone(compact_fit.dropped_arms(a))
+        palms['palmL'][2]=.55*h
+        self.assertIsNone(compact_fit.dropped_arms(a))
+
     def test_thin_shell_is_a_recoverable_layout_error(self):
         from unittest.mock import patch
         import carapace

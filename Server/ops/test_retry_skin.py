@@ -301,6 +301,14 @@ class TestWorker(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'Prepared request changed'):
                     retry.prepare(self.root,self.settings,dict(data,**overrides),keep)
 
+    def test_retained_repair_sculpts_use_their_own_receipts(self):
+        data=dict(op='inspect',ticket=self.ticket)
+        for attempt in (6,7):
+            with self.assertRaisesRegex(ValueError,'No retained'):
+                retry.prepare(self.root,self.settings,dict(data,sculpt=attempt),keep)
+            keep.write(self.work/('build-%d.json'%attempt),dict(id='9'*16))
+            self.assertEqual(retry.prepare(self.root,self.settings,dict(data,sculpt=attempt),keep)['sculpt'],attempt)
+
     def test_invalid_selection_leaves_rejected_job_intact(self):
         data=dict(op='prepare',ticket=self.ticket)
         for choice in (True,False,1.5,'1',-1,4,8):

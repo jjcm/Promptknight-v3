@@ -22,7 +22,7 @@ STEPS=('sculpt','anatomy','mesh_cleanup','fitcheck','portraits','stitch','membra
 GRIPS=('two','right','wide','snug')
 ZONES=('head','neck','chest','waist','pelvis','shoulderR','shoulderL','elbowR',
        'elbowL','wristR','wristL','palmR','palmL','other')
-SOURCES=('profile','front','front_independent','two_wrists')
+SOURCES=('profile','front','front_independent','two_wrists','partial')
 SWING=('samples','wraps','finite','head_clearance','shaft_clearance','floor','slip',
        'step','loop','travel','impact','arc','measurement')
 PHASES=('setup','queue','concept','mesh','rig','samples','reader','video','track','finish','export')
@@ -222,6 +222,19 @@ def account(data,row):
     if status=='ready' and (checks or adjusted or conflicts):counts['resolved_swing_obstacle']+=1
 
 
+def delivered_grade(row):
+    # Older workers could publish only a strict pass. Grade by the final
+    # receipt, including a trial later discarded by its owner.
+    if row.get('stage')!='ready':return None
+    if row['revision']<123:return 'normal'
+    affected=row.get('affected_animations')
+    if row.get('grade')=='normal' and affected==[]:return 'normal'
+    if (row.get('grade')=='imperfect' and isinstance(affected,list)
+            and 1<=len(affected)<=2 and all(type(x) is str and x for x in affected)
+            and len(set(affected))==len(affected)):return 'imperfect'
+    return 'missing'
+
+
 def recovery(row):
     """Count one outcome per accepted request, independent of the number of corrective takes."""
     if row['revision']<89:return 'legacy'
@@ -237,7 +250,10 @@ def recovery(row):
     if stopped:
         if operations and operations[-1]=='cannot_repair' and result.get('phase')=='exhausted':return 'unresolved'
         return 'missing'
-    if result.get('phase')!='recovered' or 'cannot_repair' in operations:return 'missing'
+    if result.get('phase')!='recovered':return 'missing'
+    if 'cannot_repair' in operations:
+        if (operations[-1]!='cannot_repair' or row['revision']<123 or
+                delivered_grade(row) not in ('normal','imperfect')):return 'missing'
     if operations:return 'assisted'
     return 'local' if local else 'missing'
 
@@ -258,6 +274,7 @@ class Cohort:
     """Technical outcomes, coverage and escalation cross-tab for one kind of run."""
     def __init__(self):
         self.tally=Counter()
+        self.grades=Counter()
         self.outcomes=Counter()
         self.by_revision=defaultdict(Counter)
         self.obstacles=defaultdict(Counter)
@@ -266,6 +283,8 @@ class Cohort:
     def add(self,row):
         outcome=recovery(row)
         self.tally[row['stage']]+=1
+        grade=delivered_grade(row)
+        if grade:self.grades[grade]+=1
         self.outcomes[outcome]+=1
         self.by_revision[row['revision']][outcome]+=1
         account(self.groups[(row['revision'],bounded(row.get('rig'),RIGS))],row)
@@ -278,7 +297,7 @@ class Cohort:
     def summary(self):
         total=self.tally['ready']+self.tally['failed']
         failed=self.tally['failed']
-        return dict(technical_failures=dict(count=failed,total=total,
+        return dict(delivered=dict(self.grades),technical_failures=dict(count=failed,total=total,
                         rate=round(failed/total,6) if total else None),
                     repairs=rates(self.outcomes),
                     by_first_obstacle=dict(sorted(self.obstacles.items())),
