@@ -199,6 +199,7 @@ namespace SkyhotelArt
                 K.Box(Frame,V(S*2544,90*I,H+224),V(5,21,21),JadeDark,FQuat(V::ForwardVector,UE_DOUBLE_PI*.25));
                 K.Box(Frame,V(S*2549,90*I,H+224),V(3,13,13),I?Brass:GlassLit,FQuat(V::ForwardVector,UE_DOUBLE_PI*.25));
             }
+            LandingSigns(K,Frame,Side,Level,Livery(Level),Livery(Level+1));
             return Frame;
         }
 

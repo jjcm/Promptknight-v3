@@ -47,6 +47,19 @@ struct FSignPaint
             };
             switch(*Text)
             {
+            case 'B':Path({{0,0},{0,8},{4,8},{5,7},{5,5},{4,4},{5,3},{5,1},{4,0},{0,0}});Path({{0,4},{4,4}});break;
+            case 'L':Path({{0,8},{0,0},{5,0}});break;
+            case 'Y':Path({{0,8},{0,6},{2.5,4},{5,6},{5,8}});Path({{2.5,4},{2.5,0}});break;
+            case '1':Path({{1,6},{3,8},{3,0}});Path({{1,0},{5,0}});break;
+            case '2':Path({{0,7},{1,8},{4,8},{5,7},{5,5},{0,1},{0,0},{5,0}});break;
+            case '3':Path({{0,7},{1,8},{4,8},{5,7},{5,5},{4,4},{5,3},{5,1},{4,0},{1,0},{0,1}});Path({{2,4},{4,4}});break;
+            case '4':Path({{4,0},{4,8},{0,3},{0,2},{5,2}});break;
+            case '5':Path({{5,8},{0,8},{0,4},{4,4},{5,3},{5,1},{4,0},{1,0},{0,1}});break;
+            case '6':Path({{4,8},{2,8},{0,6},{0,1},{1,0},{4,0},{5,1},{5,3},{4,4},{0,4}});break;
+            case '7':Path({{0,8},{5,8},{5,7},{2,2},{2,0}});break;
+            case '8':Path({{1,0},{4,0},{5,1},{5,3},{4,4},{1,4},{0,5},{0,7},{1,8},{4,8},{5,7},{5,5},{4,4}});
+                     Path({{1,4},{0,3},{0,1},{1,0}});break;
+            case '9':Path({{1,0},{3,0},{5,2},{5,7},{4,8},{1,8},{0,7},{0,5},{1,4},{5,4}});break;
             case 'A':Path({{0,0},{0,5},{2,8},{3,8},{5,5},{5,0}});Path({{0,3},{5,3}});break;
             case 'C':Path({{5,7},{4,8},{1,8},{0,7},{0,1},{1,0},{4,0},{5,1}});break;
             case 'E':Path({{5,8},{0,8},{0,0},{5,0}});Path({{0,4},{4,4}});break;
@@ -55,7 +68,7 @@ struct FSignPaint
             case 'I':Path({{0,8},{5,8}});Path({{0,0},{5,0}});Path({{2.5,0},{2.5,8}});break;
             case 'K':Path({{0,8},{0,0}});Path({{5,8},{0,3}});Path({{2,5},{5,0}});break;
             case 'N':Path({{0,0},{0,8},{5,0},{5,8}});break;
-            case 'O':Path({{1,0},{4,0},{5,1},{5,7},{4,8},{1,8},{0,7},{0,1},{1,0}});break;
+            case '0':case 'O':Path({{1,0},{4,0},{5,1},{5,7},{4,8},{1,8},{0,7},{0,1},{1,0}});break;
             case 'P':Path({{0,0},{0,8},{4,8},{5,7},{5,5},{4,4},{0,4}});break;
             case 'R':Path({{0,0},{0,8},{4,8},{5,7},{5,5},{4,4},{0,4}});Path({{2,4},{5,0}});break;
             case 'S':Path({{5,7},{4,8},{1,8},{0,7},{0,5},{1,4},{4,4},{5,3},{5,1},{4,0},{1,0},{0,1}});break;
@@ -68,6 +81,51 @@ struct FSignPaint
         }
     }
 };
+
+// The two flights swap sides at the half landing. The sign ahead of
+// each arriving player describes the destination of the NEXT flight.
+// Mirror the turn arrow across towers, never the type.
+static void LandingSigns(Kit& K,int Frame,int Side,int Level,Ink Below,Ink Above)
+{
+    const double S=Side;
+    const V Right=K.Turn().RotateVector(V(0,S,0)),Normal=K.Turn().RotateVector(V(-S,0,0));
+    const Ink Gold(0xffcc63,.23f,.31f,.45f),Milk(0xfff1c8,.32f,.04f,.86f),
+              BlueBlack(0x0d2331,.27f,.31f),Basin(0x105269,.32f,.29f);
+    for(int Dir:{-1,1})
+    {
+        const int Destination=Dir<0?Level:Level+1;
+        const double Turn=Dir*S;
+        const V Base(S*2524.,-Dir*169.,Level*Step+233.);
+        K.Box(Frame,Base-V(S*1.6,0,0),V(1.8,111.,32.),Brass);
+        K.Box(Frame,Base-V(S*1.6,0,0),V(2.,103.,37.),Brass);
+        const FSignPaint Pen{K.Art(Frame),K.At(Base)+Normal*4.,Right,Normal};
+        Pen.Bar(0.,0.,217.,58.,BlueBlack);
+        Pen.Bar(0.,0.,199.,68.,BlueBlack,.22);
+        const Ink Band=Destination==Storeys?Basin:(Dir>0?Above:Below);
+        Pen.Bar(Turn*70.,0.,58.,58.,Band,.5);
+        Pen.Bar(Turn*38.,0.,1.6,55.,Brass,.52);
+        const FSignPaint Text{Pen.Canvas,Pen.At(0.,0.,.92),Right,Normal};
+        if(Destination==Storeys)Text.Label("ROOF",-32.*Turn-48.75,-15.,30.,Milk);
+        else if(Destination==0)Text.Label("LOBBY",-32.*Turn-53.625,-13.,26.,Milk);
+        else
+        {
+            const int Number=Destination+1;
+            const char Digits[]={char('0'+Number/10),char('0'+Number%10),0};
+            Text.Label(Digits,-32.*Turn-33.,-22.,44.,Milk);
+            for(double Edge:{-1.,1.})
+                for(int I:{-1,0,1})
+                    Text.Bar(-32.*Turn+Edge*53.,I*5.,I?9.:16.,1.5,Brass);
+        }
+        // Bend the arrow toward the second flight and indicate the climb.
+        auto Point=[&](double U,double H){return FVector2D(Turn*(70.+U),Dir*H);};
+        Text.Stroke(Point(-15.,-15.),Point(-15.,-8.),5.,Gold);
+        Text.Stroke(Point(-15.,-8.),Point(9.,16.),5.,Gold);
+        Text.Stroke(Point(-7.,16.),Point(10.,16.),5.,Gold);
+        Text.Stroke(Point(10.,16.),Point(10.,-1.),5.,Gold);
+        for(double Edge:{-1.,1.})
+            for(double H:{-22.,22.})Text.Disc(Edge*103.,H,1.6,Gold,0.,8);
+    }
+}
 
 static void CoffeeHouse(Kit& K,int Id,double X,double Y,double Z,int Facing)
 {
