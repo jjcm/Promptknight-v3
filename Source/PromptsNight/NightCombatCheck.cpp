@@ -83,6 +83,18 @@ namespace
             Pilot.SetControlRotation(FRotator::ZeroRotator);
             if(!T)
             {
+                if(FParse::Param(FCommandLine::Get(),TEXT("NightAimBalcony")))
+                {
+                    // One shoulder beside a low rail and one by the HOTEL
+                    // sign. Keep the full lens cycle identical to open air.
+                    const auto* Hotel=NightReach::Lots().FindByPredicate([](const auto& Lot){return Lot.Kind==68;});
+                    if(!Hotel)return Fail(TEXT("aim balcony missing"));
+                    const bool Rail=I==1 || I==2 || I==4;
+                    const FVector Offset=Rail?FVector(-123.,1373.,2005.):FVector(-4608.,-98.,1949.);
+                    const FQuat Yaw(FVector::UpVector,Hotel->Yaw);
+                    Hero.SetActorLocationAndRotation(Hotel->Origin+Yaw.RotateVector(Offset),Yaw,
+                        false,nullptr,ETeleportType::TeleportPhysics);
+                }
                 Hero.Gun=Guns[I];
                 auto& Slot=Hero.Gear[Hero.Gun];
                 Slot.Equipped=true;
@@ -145,7 +157,10 @@ namespace
                 return Fail(TEXT("aim did not release"));
             // Bound both directions on the rig that made a diagonal
             // framing correction (>5 px in one 60 Hz frame).
-            if(Hero.Skin==TEXT("sumi") && Hero.Gun==Sniper && LargestStep*Hz>180.)
+            const bool Balcony=FParse::Param(FCommandLine::Get(),TEXT("NightAimBalcony"));
+            if(Balcony)UE_LOG(LogTemp,Display,TEXT("Balcony %s %s at %d Hz, largest step in either direction %.2f px"),
+                *Hero.Skin,Stats.Name,Hz,LargestStep);
+            if(Hero.Gun==Sniper && (Balcony || Hero.Skin==TEXT("sumi")) && LargestStep*Hz>180.)
                 return Fail(TEXT("scope shoulder jump"));
             if(I+1<int(UE_ARRAY_COUNT(Guns)))return false;
             UE_LOG(LogTemp,Display,TEXT("Aim transition passed %s at %d Hz, 5 lenses, landing, release and re-aim"),*Hero.Skin,Hz);

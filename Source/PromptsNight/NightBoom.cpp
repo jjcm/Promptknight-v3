@@ -242,12 +242,35 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
             Goal=Clear(Goal-Right*(Edge-Room)*Catch);
         }
     }
+    // A rail can move the soft cushion sideways by a metre during a
+    // short zoom. Keep the current sight line while standing by a rail.
+    // Moving off it restores the usual shoulder. Preserve all three sweeps.
+    const FVector Planned=Top+Right*Plan.Offset+FVector(0.,0.,Plan.Raise)-Forward*Plan.Arm;
+    const bool Zooming=Hero.LocalZoom>0.f && !Landing && !Folding && Hero.SlideProgress()<0.f &&
+        Hero.ReachView<=0.f && Hero.RailView<=0.f && Hero.PullPose()<0.f;
+    bool HeldLine=false;
+    if(Zooming && Dt>0. && !Goal.Equals(Planned,.1))
+    {
+        const FVector Across=FVector::VectorPlaneProject(Planned-Prior,Forward);
+        const double Recovery=FMath::Min(24.,.10*Hero.GetVelocity().Size2D());
+        const FVector Target=Planned-Across+Across.GetClampedToMaxSize(Recovery*Dt);
+        const FVector Shoulder=Target+Forward*Plan.Arm;
+        const auto Probe=FCollisionShape::MakeSphere(14.f);
+        if(Across.SizeSquared()<FMath::Square(36.) &&
+           !Hero.GetWorld()->SweepTestByChannel(Top,Shoulder,FQuat::Identity,ECC_Camera,Probe,Q) &&
+           !Hero.GetWorld()->SweepTestByChannel(Shoulder,Target,FQuat::Identity,ECC_Camera,Probe,Q) &&
+           !Hero.GetWorld()->SweepTestByChannel(Top,Target,FQuat::Identity,ECC_Camera,Probe,Q) &&
+           !Hero.ClipsWearer(Target,Look))
+        {
+            Goal=Target;
+            HeldLine=true;
+        }
+    }
     // Searching for a shoulder in a narrow lens kicks the sight sideways
     // even before the mask appears. Skip only that preference on an open
     // sniper path. Keep all collision, landing and self-clipping guards.
-    const FVector Planned=Top+Right*Plan.Offset+FVector(0.,0.,Plan.Raise)-Forward*Plan.Arm;
     OpenOptic=Hero.Gun==NightRules::Sniper && Hero.LocalZoom>0.f && !Folding &&
-        Hero.RailView<=0.f && Hero.PullPose()<0.f && Goal.Equals(Planned,.1);
+        Hero.RailView<=0.f && Hero.PullPose()<0.f && (HeldLine || Goal.Equals(Planned,.1));
     if(Dt<=0. && Usable(Goal))return Goal;
     const FVector Move=(Goal-Prior).GetClampedToMaxSize(Step);
     const FVector Lead=Prior+Move;
