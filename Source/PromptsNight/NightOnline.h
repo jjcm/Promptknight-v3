@@ -178,7 +178,7 @@ private:
     TMap<FString,FNightLegacy> Legacy;
     FString ReturningSkin;
     bool IsRematch=false;
-    TSet<FString> Verified;
+    TSet<FString> Verified,RetiredTrials,ClearedTrials;
     TMap<FString,double> RetryAssets;
     FString Auth,LinkSecret,StagedId,StagedName,Ticket,Failure,NewJob,NewPrompt;
     TSet<FString> Downloading;

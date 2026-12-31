@@ -63,6 +63,14 @@ class CaptureChecks(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, "Screenshots"):
                 playtest.check_frame_log(saved)
 
+    def test_private_trial_is_solo_loopback_only(self):
+        args=['trial_01','--clients','1','--party','1','--mode','onlinesolo','--imperfect-trial']
+        local=args+['--loopback']
+        self.assertTrue(playtest.cli(local).imperfect_trial)
+        for other in (args,local+['--mode','online'],local+['--clients','2'],local+['--party','2']):
+            with patch('sys.stderr'), self.assertRaises(SystemExit):
+                playtest.cli(other)
+
     def test_timing_needs_a_rendered_local_player(self):
         args = ["duo","--timing","--render","1","--app","test.app","--medic","--report"]
         self.assertTrue(playtest.cli(args).timing)

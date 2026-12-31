@@ -177,7 +177,7 @@ void UNightOnline::Locker()
 {
     if(LockerSync || !PendingScores.IsEmpty())return;
     LockerSync=true;
-    Call(TEXT("/v1/locker?draw=1&history=1"),nullptr,[this](const FNightReply& R)
+    Call(TEXT("/v1/locker?draw=1&history=1&retired=1"),nullptr,[this](const FNightReply& R)
     {
         LockerSync=false;
         const auto Assignment=R.Good()?Object(R.Data,TEXT("assigned")):nullptr;
@@ -224,6 +224,12 @@ void UNightOnline::Locker()
             D.First=int64(FMath::Clamp(Num(Row,TEXT("first")),0.,253402300799.));
             D.Last=int64(FMath::Clamp(Num(Row,TEXT("last")),0.,253402300799.));
             Legacy.Add(Id,D);
+        }
+        for(const auto& Row:Rows(R.Data,TEXT("retired")))
+        {
+            const FString Id=Str(Row,TEXT("id"));
+            if(UNightBook::IsTrialKey(Id) && !UWardrobe::IsHouse(Id) &&
+               Id!=BlenderPick && !Acquired.Contains(Id))RetiredTrials.Add(Id);
         }
         ReturningSkin=ReadOpponent(Object(R.Data,TEXT("return")));
         IsRematch=Flag(R.Data,TEXT("rematch"));
@@ -455,7 +461,7 @@ void UNightOnline::Download()
     const double Now=FPlatformTime::Seconds();
     auto Needed=[this,Now](const FString& Key)
     {
-        if(Key.IsEmpty() || UWardrobe::IsHouse(Key) || Downloading.Contains(Key) ||
+        if(Key.IsEmpty() || UWardrobe::IsHouse(Key) || RetiredTrials.Contains(Key) || Downloading.Contains(Key) ||
            Verified.Contains(Key) || RetryAssets.FindRef(Key)>Now)return false;
         if(const auto* Item=Inventory.Find(Key);Item && NightCloud::Valid(*Item))
         {
@@ -585,6 +591,31 @@ void UNightOnline::InstallResults(ANightPilot& Local)
     if(!RefreshPending || !LockerReady || Book->Committed() || Locked() || !PendingScores.IsEmpty())return;
     RefreshPending=false;
     bool Dirty=false;
+    // Only the signed-in owner's explicit tombstone authorizes cache cleanup.
+    // Wait for the results screen and any active file writer to finish first.
+    for(const auto& Key:RetiredTrials)
+    {
+        if(ClearedTrials.Contains(Key) || Downloading.Contains(Key) || Key==BlenderPick || Acquired.Contains(Key))continue;
+        auto* Skin=Book->Find(Key);
+        if(Skin && Skin->Kept())continue;
+        if(Skin && !Skin->Retired())
+        {
+            Skin->Imperfect=true;
+            Skin->Right=ENightRight::Retired;
+            Dirty=true;
+        }
+        if(Key==PendingEquip)PendingEquip.Reset();
+        Inventory.Remove(Key);
+        Verified.Remove(Key);
+        RetryAssets.Remove(Key);
+        Jobs.RemoveAll([&](const FNightJob& Item){return Item.Id==Key;});
+        if(auto* HUD=Cast<ANightHUD>(Local.GetHUD()))HUD->Textures.Remove(Key);
+        if(auto* World=Local.GetWorld())
+            if(auto* Closet=World->GetSubsystem<UWardrobe>())Closet->RefreshCustom(Key);
+        auto& Files=IFileManager::Get();
+        if(Files.Delete(*UWardrobe::PathFor(Key)) &&
+           Files.Delete(*(UWardrobe::CustomRoot()/(Key+TEXT(".png")))))ClearedTrials.Add(Key);
+    }
     auto Rights=[&](FNightSkin& Skin,int Won)
     {
         if(Won>0 && (!Skin.Kept() || Skin.Victories<Won))

@@ -131,7 +131,14 @@ func TestImperfectSkinLifecycle(t *testing.T) {
 				t.Fatal("retired asset visible")
 			}
 		}
+		purge := a.call(200, who, "locker?history=1&draw=1&retired=1", nil)["retired"].([]any)
+		if (who == token && (len(purge) != 1 || purge[0].(obj)["id"] != key)) || (who != token && len(purge) != 0) {
+			t.Fatal("wrong account for cache retirement")
+		}
 		locker := a.call(200, who, "locker?history=1&draw=1", nil)
+		if _, ok := locker["retired"]; ok {
+			t.Fatal("unsolicited cache retirement")
+		}
 		if len(locker["locker"].([]any)) != 0 || slices.ContainsFunc(locker["records"].([]any), func(v any) bool { return v.(obj)["id"] == key }) || locker["return"] != nil || locker["assigned"].(obj)["id"] == key {
 			t.Fatal("recovery or draw leaked", locker)
 		}
@@ -179,6 +186,9 @@ func TestImperfectWinStaysKeptAndSharedPortraitSurvives(t *testing.T) {
 	kept := a.finishGraded(token, "swing")
 	a.call(200, token, "results", outcome(p.ID, kept, 1))
 	a.call(200, token, "results", outcome(p.ID, kept, 9))
+	if len(a.call(200, token, "locker?retired=1", nil)["retired"].([]any)) != 0 {
+		t.Fatal("kept trial marked for removal")
+	}
 	if !a.canEnter(p.ID, kept) || a.canEnter(q.ID, kept) || a.skinList(token)[0].(obj)["ownership"] != "kept" {
 		t.Fatal("lost a winner")
 	}

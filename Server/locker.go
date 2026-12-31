@@ -193,6 +193,31 @@ func (s *server) locker(w http.ResponseWriter, r *http.Request, p player) {
 		return
 	}
 	response["locker"] = inventory
+	// Native clients opt in to a list of their own discarded trial IDs.
+	// Absence from a locker is never sufficient authority to erase a file.
+	if r.URL.Query().Get("retired") == "1" {
+		rows.Close()
+		removed, err := s.db.Query(`SELECT id FROM skins WHERE uid=? AND ownership='discarded' ORDER BY seq`, p.ID)
+		if err != nil {
+			internal(w, err)
+			return
+		}
+		defer removed.Close()
+		keys := []obj{}
+		for removed.Next() {
+			var key string
+			if err = removed.Scan(&key); err != nil {
+				internal(w, err)
+				return
+			}
+			keys = append(keys, obj{"id": key})
+		}
+		if err = removed.Err(); err != nil {
+			internal(w, err)
+			return
+		}
+		response["retired"] = keys
+	}
 	if r.URL.Query().Get("history") == "1" {
 		rows.Close()
 		records, err := s.skinRecords(p.ID)

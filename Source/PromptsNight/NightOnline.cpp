@@ -365,6 +365,7 @@ void UNightOnline::Reset(bool Erase)
     Sketch=nullptr;SketchKey.Reset();SketchPending.Reset();
     LabCatalog.Reset();PendingCatalog.Reset();LoadingLab=false;NextLab=0.;
     LabPictures.Reset();RequestingPictures.Reset();PictureRetry.Reset();RecentlySeen.Reset();
+    RetiredTrials.Reset();ClearedTrials.Reset();
     Jobs.Reset();Inventory.Reset();Acquired.Reset();Verified.Reset();RetryAssets.Reset();PendingScores.Reset();
     BlenderPick.Reset();Downloading.Reset();LockerReady=LockerSync=Drawing=OwnTrial=false;
     NewJob.Reset();NewPrompt.Reset();ReservedSkin.Reset();PendingEquip.Reset();

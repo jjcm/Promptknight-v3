@@ -18,6 +18,8 @@ An **imperfect** trial has one or two localized animation faults after repair. O
 
 The result transaction retains match and payment history and clears the delivery references. A background task removes each unshared asset from the private origin. It retries failed deletes across restarts. A shared portrait remains available to its other owners. The origin accepts deletion only from the game service for an exact generated skin or portrait key. The worker's separate three-success and three-failure source retention policy is unchanged.
 
+Clients can add `retired=1` to the locker request for an explicit list of their account's discarded IDs. After the results screen closes and downloads finish, the client clears each confirmed trial's downloaded model and portrait. A missing inventory entry alone never triggers file deletion.
+
 For deployment, update the private asset worker and game service first. Then install the matching poller and generator on both lanes. A job that is still rendering keeps its original generator. The poller checks the finished package against its grade report and requires the matching final repair decision for an exception.
 
 ### Skin history and previews
@@ -245,6 +247,12 @@ One Linux-hosted rehearsal admitted 12 players but missed the drop countdown. Un
 The 12 runs on 0.7.9 used protocol 6. All 22 guest clients received the full eight seconds to choose a landing spot. Eleven hosts kept their prepared island. The fourth recovery drill forced the Mac host to reload it. Linux and Windows clients ran headless. Windows used Wine. During the four recovery drills the ambulance doors stayed obstructed. Each returning player appeared on a glider, both clients recorded one revive and one return, and the measured cooldown was 59.98 seconds. The eight-second timers start when the guest sees the map. They measure selection time only.
 
 For a public summary of these checks, use `python3 -B Server/ops/relay_report.py TAG ... --out OUTPUT.json` with tags from the current checkout. Use full squads with `--report`, `--retire` or `--fast-return`. The exporter checks every log against its recorded digest, validates the party totals and copies only approved fields. Keep game logs and account fixtures private.
+
+Test the entire trial and stats path with one disposable account and a copy of Sumi. The fixture declares one imperfect swing, delivers the model through the worker API and launches a 100-fighter solo match. With six previous wins and a forfeit in 100th place, the all-time average should be 106/7, displayed as #15.1. The test checks the client cache, server locker and next draw after the result is saved.
+
+```sh
+.venv/bin/python -B Server/ops/playtest.py private_trial_01 --loopback --clients 1 --party 1 --mode onlinesolo --imperfect-trial
+```
 
 Use two opponents on a disposable local server to check equipment sharing and road impacts. With a built editor, run the following from the repository root. Use a fresh tag each time.
 

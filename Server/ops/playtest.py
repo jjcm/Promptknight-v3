@@ -91,6 +91,7 @@ def cli(argv=None):
     parser.add_argument('--seed',type=int,default=8179,help='Development match seed. Even seeds play LanternA, odd seeds play LanternB.')
     parser.add_argument('--inbox',action='store_true',help='Exercise friend requests and one-click invitations on a disposable local service')
     parser.add_argument('--friends',action='store_true',help='Test the party context menu and long friend lists against a disposable local service')
+    parser.add_argument('--imperfect-trial',action='store_true',help='Forfeit a graded copy of the stock octopus on the disposable service')
     parser.add_argument('--weapon-check',action='store_true',help='Verify end-of-match balance counters against a loopback service')
     parser.add_argument('--update-party',choices=('leader','member','ready','queued'),help='Click a simulated update and verify departure before restart on loopback')
     parser.add_argument('--quit-party',action='store_true',help='Close the application in a two-person lobby and verify immediate departure')
@@ -160,6 +161,8 @@ def cli(argv=None):
     if args.report:assert not args.fast_return and args.mode=='online'
     if args.friends and not (args.loopback and args.mode=='onlineprofile' and args.clients==args.render==1 and args.party==2 and not args.quit_party):
         parser.error('--friends needs one rendered loopback profile with a two-person party')
+    if args.imperfect_trial and not (args.loopback and args.mode=='onlinesolo' and args.clients==args.party==1):
+        parser.error('--imperfect-trial requires --loopback --clients 1 --party 1 --mode onlinesolo')
     if args.weapon_check:
         assert args.loopback and args.mode=='online' and args.clients==2 and args.party==2 and not (args.closing or args.medic)
     if args.update_party:
@@ -354,6 +357,9 @@ def run_game(opts,dest,accounts):
         assert any(s['id']==opts.skin and s['state']=='ready' for s in request(accounts[0][1],"skins")['skins'])
     # A requested skin is selectable only if the account has won with it.
     selected=[fixture_skin(i, opts.skin, request(s,'locker?draw=1')) for i, (_,s) in enumerate(accounts)]
+    if opts.imperfect_trial:
+        listing=request(accounts[0][1],'skins')['skins']
+        assert len(listing)==1 and listing[0]['id']==selected[0] and listing[0]['grade']=='imperfect'
     entries=[]
     room=secrets.token_hex(16)
     try:
@@ -388,6 +394,7 @@ def run_game(opts,dest,accounts):
                             '-NoVSync',f'-ExecCmds=t.MaxFPS {cap}',f'-abslog={home}/unreal.log'])
             if getattr(opts, "local_port",0):command.append(f"-NightLocalRelay={opts.local_port}")
             env=os.environ.copy()
+            if opts.imperfect_trial:command.append('-NightCheckGrade')
             if opts.timing:command.append('-NightNoFrames')
             if opts.travel!='auto' and i<opts.render and i not in opts.remotes:
                 command.append('-NightFreshHost')
@@ -459,6 +466,14 @@ def run_game(opts,dest,accounts):
                 latest=view["history"][0]
                 assert 'Night match score synchronized' in raw and view["matches"]==stats[i]+1
                 assert latest["mode"]=="solo" and latest['rank']==rank and rank>1
+                if opts.imperfect_trial:
+                    assert 'Night private trial retired' in raw and latest['skin']==selected[i]
+                    assert abs(view['averagePlace']-(stats[i]+rank)/(stats[i]+1))<1e-8
+                    assert request(s,'skins')['skins']==[]
+                    next_turn=request(s,'locker?draw=1')
+                    assert next_turn['assigned']['id']!=selected[i]
+                    assert not any(x['id']==selected[i] for x in next_turn['locker'])
+                    print('Verified private trial removal, new draw and average place',round(view['averagePlace'],2))
                 print('Confirmed solo withdrawal',rank)
                 (dest/'verified.json').write_text(json.dumps(dict(field=100,humans=1,rank=rank,scope="Solo withdrawal during the drop. The account recorded the same rank as the local locker.",signature=hashlib.sha256(out.read_bytes()).hexdigest()),indent=2)+'\n')
                 continue

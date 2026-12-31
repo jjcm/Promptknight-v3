@@ -31,6 +31,7 @@ def run(driver,opts):
         subprocess.run(["go","test","-c","-o",str(executable),"."],cwd=smoke.ROOT/"Server",check=True)
         proc=subprocess.Popen([str(executable),"-test.run=^TestLocalRehearsal$"],stdin=subprocess.PIPE,
                               cwd=base,env={"PK_LOCAL_PLAYTEST":str(size),"TMPDIR":str(base),
+                                            "PK_CHECK_TRIAL":str(smoke.ROOT/"Content") if opts.imperfect_trial else "",
                                             "PK_CHECK_WEAPONS":"1" if opts.weapon_check else ""})
         try:
             receipt=base/"session.json"

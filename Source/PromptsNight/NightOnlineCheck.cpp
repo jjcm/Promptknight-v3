@@ -125,10 +125,31 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     {
         if(P.GetNetMode()!=NM_Standalone || Net.Matched() || Net.Queued || Net.InParty() || Count!=1)
         {Fail(TEXT("not an isolated solo game"));return true;}
+        const bool CheckGrade=NightRemote::LocalPort() && FParse::Param(Cmd,TEXT("NightCheckGrade"));
         if(!Step && Time-Started>2. && Net.HasSyncedSkin(Skin))
         {
             P.Book->Select(Skin);
             if(P.Book->Selected!=Skin){Fail(TEXT("solo trial unavailable"));return true;}
+            if(CheckGrade)
+            {
+                const auto* Trial=P.Book->Find(Skin);
+                if(!Trial || !Trial->Imperfect || Trial->Right!=ENightRight::Trial || P.Book->Assigned()!=Skin)
+                {Fail(TEXT("missing private trial"));return true;}
+                if(!Steered)
+                {
+                    Steered=true;
+                    P.RosterChanged();
+                    At=Time;
+                }
+                if(Time-At<1.)return true;
+                if(!Selected)
+                {
+                    Shot(TEXT("PrivateTrial"));
+                    Selected=true;
+                    At=Time;
+                    return true;
+                }
+            }
             P.RosterChanged();
             P.Ready();
             ++Step;
@@ -143,6 +164,18 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         {
             if(P.Book->Results.IsEmpty() || P.Book->Results[0].Place<=1 || P.Book->Committed())
             {Fail(TEXT("solo forfeit"));return true;}
+            if(CheckGrade)
+            {
+                // Score acknowledgement precedes the authoritative locker refresh.
+                if(!Net.SkinReady() || Net.IsTrial(Skin))return true;
+                const auto* Trial=P.Book->Find(Skin);
+                if(!Trial || !Trial->Retired() || P.Book->CanWear(Skin) || P.Book->Pool().Contains(Skin))
+                {Fail(TEXT("private trial returned"));return true;}
+                if(IFileManager::Get().FileExists(*UWardrobe::PathFor(Skin)) ||
+                   IFileManager::Get().FileExists(*(UWardrobe::CustomRoot()/(Skin+TEXT(".png")))))
+                {Fail(TEXT("discarded trial files remain"));return true;}
+                UE_LOG(LogTemp,Display,TEXT("Night private trial retired"));
+            }
             UE_LOG(LogTemp,Display,TEXT("Night online solo saved #%d"),P.Book->Results[0].Place);
             ++Step;
             FPlatformMisc::RequestExit(false);

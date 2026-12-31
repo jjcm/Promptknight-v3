@@ -1,10 +1,15 @@
 package main
 
 import (
+	"bytes"
+	"compress/zlib"
+	"encoding/binary"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
@@ -35,6 +40,12 @@ func TestLocalRehearsal(t *testing.T) {
 			if _, err = a.db.Exec("INSERT INTO rounds VALUES(?,?,?,?,?,?,?)", id(16), p.ID, "solo", 1, index+1, a.sec()-int64(90+index), skin); err != nil {
 				t.Fatal(err)
 			}
+		}
+		if root := os.Getenv("PK_CHECK_TRIAL"); root != "" {
+			if n != 1 {
+				t.Fatal("trial exercise needs one client")
+			}
+			a.offerPrivateTrial(root, token)
 		}
 		users = append(users, obj{"id": p.ID, "username": p.Name, "email": p.Name + "@example.test", "token": token})
 	}
@@ -95,4 +106,46 @@ func TestLocalRehearsal(t *testing.T) {
 			a.lobby.tick()
 		}
 	}
+}
+
+// Use the packaged octopus as a synthetic user creation. Only replace the
+// leading actor ID, then pass it through the real upload and completion APIs.
+func (a *testAPI) offerPrivateTrial(content, token string) {
+	a.Helper()
+	data, err := os.ReadFile(filepath.Join(content, "Wardrobe", "sumi.pns"))
+	if err != nil || len(data) < 8 || string(data[:4]) != "PNS5" {
+		a.Fatal("missing stock octopus")
+	}
+	art, err := os.ReadFile(filepath.Join(content, "Ink", "sumi.png"))
+	if err != nil {
+		a.Fatal(err)
+	}
+	reader, err := zlib.NewReader(bytes.NewReader(data[8:]))
+	if err != nil {
+		a.Fatal(err)
+	}
+	raw, err := io.ReadAll(io.LimitReader(reader, 80<<20))
+	if err != nil || reader.Close() != nil || len(raw) < 8 || len(raw) != int(binary.LittleEndian.Uint32(data[4:])) || binary.LittleEndian.Uint32(raw) != 4 || string(raw[4:8]) != "sumi" {
+		a.Fatal("invalid octopus package")
+	}
+	key := a.call(200, token, "skins", obj{"request": id(16), "prompt": "An orange octopus"})["id"].(string)
+	wk := a.cfg.FreeKey
+	job := a.call(200, wk, "worker/claim", obj{})["job"].(obj)
+	if job["id"] != key {
+		a.Fatal("unexpected worker claim")
+	}
+	lease := job["lease"].(string)
+	var pkg bytes.Buffer
+	pkg.Write(data[:4])
+	pkg.Write(binary.LittleEndian.AppendUint32(nil, uint32(len(raw)-4+len(key))))
+	w := zlib.NewWriter(&pkg)
+	w.Write(binary.LittleEndian.AppendUint32(nil, uint32(len(key))))
+	w.Write([]byte(key))
+	w.Write(raw[8:])
+	if err := w.Close(); err != nil {
+		a.Fatal(err)
+	}
+	a.uploadFile(200, wk, key, lease, "portrait", art)
+	a.uploadFile(200, wk, key, lease, "skin", pkg.Bytes())
+	a.call(200, wk, "worker/tick", obj{"id": key, "lease": lease, "state": "ready", "title": "Sumi", "grade": "imperfect", "affectedAnimations": []string{"swing"}})
 }
