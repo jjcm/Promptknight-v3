@@ -262,7 +262,7 @@ float ANightFighter::Speed() const
     if(HealAt>0 || Walking)return WalkSpeed;
     if(IsAiming)return AimSpeed;
     if(SwingPhase()>=0)return RunSpeed*.74f;
-    if(Bursting() && CanBurst())return SprintSpeed;
+    if(Bursting() && CanBurst())return Relic==2?SprintSpeed*1.1f:SprintSpeed;
     return RunSpeed;
 }
 bool ANightFighter::Armed() const
@@ -588,7 +588,7 @@ void ANightFighter::Landed(const FHitResult& Hit)
     Super::Landed(Hit);
     LandAge=0;
     LandingDip=!IsAiming && LocalZoom<=0.f;
-    if(Fall>0.f)Hurt(Fall,nullptr,FallElimination,Hit.ImpactPoint,Hit.ImpactNormal);
+    if(Fall>0.f)Hurt(Relic==5?Fall*.5f:Fall,nullptr,FallElimination,Hit.ImpactPoint,Hit.ImpactNormal);
     if(Gliding)
     {
 #if !UE_BUILD_SHIPPING
@@ -1082,6 +1082,8 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
     if(!HasAuthority() || !Alive() || !Armed() || Source==this || Amount<=0)return;
     if(const auto* State=GetWorld()->GetGameState<ANightState>();State &&
         (State->Practice || (Source && SameSide(*Source,*State))))return;
+    if(Guardian==3 && Source && !Critical &&
+        FVector::DotProduct(GetActorForwardVector(),Source->GetActorLocation()-GetActorLocation())>0.)Amount*=.45f;
     int Gone=FMath::Max(1,FMath::RoundToInt(Amount));
     // Only weapon damage can be absorbed by shields.
     int Buff=Source?FMath::Min(Shield,Gone):0;
@@ -1122,6 +1124,7 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
     ForceNetUpdate();
     if(Health<=0)
     {
+        if(Guardian!=0){Finish(2,Source?Source->Alias:FString());return;}
         if(auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>())Mode->Death(this,Source,Reason,ShotModel);
     }
 }
@@ -1996,7 +1999,7 @@ void ANightFighter::Tick(float Dt)
         const float Clock=Now();
         const bool Active=Standing() && !Staged && Armed();
         const int OldShield=Shield;
-        Shield=Recharge.Advance(Shield,Clock,Active);
+        Shield=Relic==3?Recharge.Advance(Shield,Clock,Active,50,10.):Recharge.Advance(Shield,Clock,Active);
         if(Shield!=OldShield)ForceNetUpdate();
         if(Bot && Active && Clock>=NextForage && (Shield<100 || Health<100))
         {
@@ -2006,7 +2009,7 @@ void ANightFighter::Tick(float Dt)
             const FNightFruit Nearby=FNightFruit::Near(*this);
             if(Nearby.Id!=INDEX_NONE && !Nearby.Full)FNightFruit::Eat(*this,Nearby.Id);
         }
-        if(Bot)PilotBot(Dt);
+        if(Bot){if(!Guardian)PilotBot(Dt);}
         else
         {
             UpdateTrade();

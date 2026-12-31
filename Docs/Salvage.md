@@ -4,7 +4,7 @@
 
 ## Special slots preview
 
-Add `-NightSpecialPreview` to the [inventory exercise](Combat.md#inspect-your-weapons) in a development build. The strip above the five inventory slots shows two exact-model pins, total storage out of five and one illustrative medallion socket. Filled diamonds are banked tokens. The whole row of diamonds is the cost of the next rank. The sample follows Reefcat and Sunstreak as they move, and shows an unpinned space when either is absent. Use a fresh output tag.
+Add `-NightSpecialPreview` to the [inventory exercise](Combat.md#inspect-your-weapons) in a development build. The strip above the five inventory slots shows two exact-model pins and one medallion socket. Progress appears only on the individual pins. The five-token limit below belongs to the economy study. Filled diamonds are banked tokens. The whole row of diamonds is the cost of the next rank. The sample follows Reefcat and Sunstreak as they move, and shows an unpinned space when either is absent. Use a fresh output tag.
 
 The preview is read-only. It creates no token balance, passive bonus or extra cargo capacity. Leave the strip out of normal matches until real special items exist. The medallion count remains a design choice.
 

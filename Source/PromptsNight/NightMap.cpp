@@ -1,4 +1,5 @@
 #include "NightCartography.h"
+#include "NightHunt.h"
 #include "NightProfiling.h"
 #include "NightDestinations.h"
 #include "NightPilot.h"
@@ -260,6 +261,9 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     const double W=Big?Cartography::OpenWidth:Cartography::CornerWidth;
     const double X=Big?(Planning?208.:250.):HudRight()-W-38.,Y=Big?60.:Y0+37.;
     const auto Zone=State.Circle();
+    const bool Forecast=Who->Hunt && Who->Hunt->Stealth() && Who->Relic && Zone.Stage<7 &&
+        !State.Practice && State.Phase==ENightPhase::Battle;
+    const auto Early=Forecast?NightRules::Tide(State.BattleSeconds()+Zone.UntilClosed+.01f,State.Seed):Zone;
     const auto* DropCaptain=Planning?State.DropLeader(Book.PlayerId):nullptr;
     const bool CanPick=!Planning || (DropCaptain && DropCaptain->User==Book.PlayerId);
     const auto* Shared=DropCaptain?P.Signals.Find(DropCaptain->User):nullptr;
@@ -466,6 +470,17 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         Glass.Ring(Now,Tide,Big?4.:2.5,Lilac);
         Glass.Halo(Goal,Haven,Big?5.:3.2,Shade);
         Glass.Ring(Goal,Haven,Big?3.:1.9,Paper);
+        if(Forecast)Glass.Ring(Chart(Early.Next),FMath::Max(3.5,Early.NextRadius*Scale),Big?3.:1.9,Sun);
+        if(Big && Who->Hunt && Who->Hunt->OtherPost)
+            for(const auto* Post:{Who->Hunt.Get(),Who->Hunt->OtherPost.Get()})
+            {
+                const Point Site=Chart(FVector2D(Post->Home));
+                if(Site.X>X+12 && Site.X<X+W-12 && Site.Y>Y+12 && Site.Y<Y+W-12)
+                {
+                    Disk(Site.X,Site.Y,11,Night);
+                    Sign(Star,Site.X,Site.Y,16,Post->Claim<0?Sun:Soft);
+                }
+            }
     }
 
     // The shortest way into the next safe circle, then the player's own mark.
@@ -1131,7 +1146,8 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
             Text(Metres(Gap),End,Y+478,25,Paper,Tall,Right);
             Text(Reference(P.Mark)+TEXT("   ")+Jog(Gap)+TEXT(" at a run"),End,Y+500,17,Soft,Bold,Right);
         }
-        Text(TEXT("CLICK TO PLACE A WAYPOINT"),CX,Y+529,22,Lime,Tall,Left,CW);
+        if(Forecast)Text(FString::Printf(TEXT("STEALTH   /   STAGE %d"),Early.Stage),CX,Y+529,22,Sun,Tall,Left,CW);
+        else Text(TEXT("CLICK TO PLACE A WAYPOINT"),CX,Y+529,22,Lime,Tall,Left,CW);
         Text(FString::FromInt(State.Alive),CX+36,Y+580,30,Paper,Tall);
         Text(FString::FromInt(Who->Takedowns),CX+160,Y+580,30,Paper,Tall);
         Small(TEXT("back"),Close,End-24,Y+24,47);
@@ -1213,6 +1229,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     };
     Bow(Core,Bank,3.6,Lilac);
     Bow(Focus(Zone.Next),Zone.NextRadius/Unit,2.8,Paper);
+    if(Forecast)Bow(Focus(Early.Next),Early.NextRadius/Unit,2.8,Sun);
     for(double Weight:{2.6,1.1})for(int K=0;K<4;++K)
     {
         const Point D=Spoke(K*Slices/4);

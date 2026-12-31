@@ -65,6 +65,7 @@ struct FVolley
     FNightGun Weapon;
     double Birth=0.,Age=0.;
     int Kind=0,Model=0,Seed=0;
+    bool Rocket=false;
     bool Bot=false,Counted=false,Reported=false;
 
     FStrike Trace(const ANightMode& Mode,FVector From,FVector Axis,double Length,
@@ -174,6 +175,18 @@ struct FVolley
                        && ((Center-Contact.Point)|Delta)<=0.)Passing.Add(FPass{Other,Closest});
                 }
                 if(!Contact.Solid)continue;
+                if(Rocket)
+                {
+                    for(const auto& Target:Mode.Fighters)
+                    {
+                        if(!IsValid(Target) || Target==Owner || Target.Get()==Contact.Fighter || !Target->Standing())continue;
+                        const FVector Spot=Target->GetActorLocation();
+                        const double DistanceToBlast=FVector::Dist(Spot,Contact.Point);
+                        if(DistanceToBlast<440. && !Mode.GetWorld()->LineTraceTestByChannel(
+                            Contact.Point+Contact.Normal*8,Spot,ECC_Visibility,FCollisionQueryParams(NAME_None,false,Target)))
+                            Target->Hurt(Weapon.Damage*(1.-DistanceToBlast/440.),Owner,Kind,Spot,Contact.Normal);
+                    }
+                }
                 const float Distance=float(Age*Path.Speed+Contact.Distance);
                 if(Contact.Animal!=INDEX_NONE)Mode.Wildlife->Hit(Contact.Animal);
                 else if(auto* Hit=Contact.Fighter)
@@ -373,6 +386,8 @@ void ANightFighter::Fire()
     Burst.Bot=Bot;
     Burst.Model=(Gear[Gun].Tier<<8)|Gear[Gun].Variant;
     Burst.Path=Flight(Gun,Gear[Gun].Variant);
+    Burst.Rocket=Gear[Gun].Signature==4;
+    if(Burst.Rocket)Burst.Path.Speed=4800.;
     Burst.Birth=GetWorld()->GetTimeSeconds();
     Burst.Weapon=WeaponStats();
     const auto& G=Burst.Weapon;

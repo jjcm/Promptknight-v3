@@ -1,0 +1,18 @@
+#pragma once
+#include "CoreMinimal.h"
+
+class ANightFighter;
+struct FNightHunt
+{
+    TSharedPtr<FNightHunt> OtherPost;
+    bool Stealth() const {return Id==6 || Id==7;}
+    TWeakObjectPtr<ANightFighter> Boss,Partner,Seeker;
+    bool Squad=false,Audit=false;
+    float Peak=0;
+    int Id=0,Power=0,Frame=0,Shots=0;
+    FString Name,Prize,Charm,Region,Action;
+    float Age=0,Attack=2,MoveAt=2,Defeat=-1,Claim=-1,Still=0,Reveal=0,Pulse=0;
+    FVector Home{},Drop{},Last{},Broadcast{};
+    TArray<FVector> Echoes;
+    bool Manual=false,Film=false;
+};

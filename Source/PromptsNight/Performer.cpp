@@ -650,9 +650,18 @@ bool UPerformer::TraceBody(FVector Origin,FVector Direction,FNightContact& Hit)
 {
     if(!PrepareSurface())return false;
     const FTransform& T=GetComponentTransform();
-    if(!SurfacePose.Cast(Rig->Surface,Rig->Rest,T.InverseTransformPositionNoScale(Origin),
-                         T.InverseTransformVectorNoScale(Direction),Hit))return false;
-    Hit.Normal=T.TransformVectorNoScale(Hit.Normal);
+    // Cast in pose units. The incoming limit is the nearest world obstruction,
+    // so scale both the limit and the winning contact, leaving misses untouched.
+    const FVector LocalAxis=T.InverseTransformVector(Direction);
+    const double Units=LocalAxis.Size();
+    if(Units<=SMALL_NUMBER)return false;
+    FNightContact Candidate=Hit;
+    Candidate.Distance*=Units;
+    if(!SurfacePose.Cast(Rig->Surface,Rig->Rest,T.InverseTransformPosition(Origin),
+                         LocalAxis/Units,Candidate))return false;
+    Hit=Candidate;
+    Hit.Distance/=Units;
+    Hit.Normal=T.TransformVectorNoScale(Hit.Normal/T.GetScale3D()).GetSafeNormal();
     return true;
 }
 

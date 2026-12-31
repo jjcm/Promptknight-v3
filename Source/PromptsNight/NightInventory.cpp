@@ -1,4 +1,5 @@
 #include "NightCanvas.h"
+#include "NightHunt.h"
 #include "NightFighter.h"
 #include "NightPilot.h"
 #include "NightOrchard.h"
@@ -84,23 +85,19 @@ static void SpecialSlots(FUI& UI,const ANightFighter& Who,double X,double Y)
 {
     struct FPin { int Kind,Variant,Tokens; };
     const FPin Pins[]={{NightRules::SMG,2,1},{NightRules::Rifle,0,2}};
-    int Stored=0;
-    for(const auto& PinItem:Pins)if(Who.FindWeapon(PinItem.Kind,PinItem.Variant))Stored+=PinItem.Tokens;
     UI.Cut(X,Y,616,65,Tint(Night,.96),9,9);
-    UI.Text(TEXT("TOKENS"),X+17,Y+19,17,Sun,Bold);
-    UI.Text(FString::Printf(TEXT("%d / 5"),Stored),X+17,Y+44,22,Paper,Tall);
     for(int J=0;J<2;++J)
     {
         const auto& PinItem=Pins[J];
-        const double U=X+112+J*150;
-        UI.Rect(U-11,Y+12,1,41,Tint(Soft,.32));
-        const auto* Item=Who.FindWeapon(PinItem.Kind,PinItem.Variant);
+        const double U=X+23+J*197;
+        if(J)UI.Rect(U-11,Y+12,1,41,Tint(Soft,.32));
+        const auto* Item=Who.Hunt?nullptr:Who.FindWeapon(PinItem.Kind,PinItem.Variant);
         if(!Item)
         {
             UI.Text(TEXT("Unpinned"),U,Y+32,17,Soft);
             continue;
         }
-        UI.Text(NightRules::Gun(Item->Type,Item->Variant).Name,U,Y+19,18,Paper,Bold,Left,128);
+        UI.Text(NightRules::Gun(Item->Type,Item->Variant).Name,U,Y+19,18,Paper,Bold,Left,172);
         for(int K=0;K<=Item->Tier && K<NightRules::MaxTier;++K)
         {
             const double D=U+8+K*21;
@@ -111,7 +108,7 @@ static void SpecialSlots(FUI& UI,const ANightFighter& Who,double X,double Y)
     UI.Box(X+421,Y+12,42,42,Tint(Lilac,.16),21);
     UI.Sign(Star,X+442,Y+33,28,Lilac);
     UI.Text(TEXT("MEDALLION"),X+477,Y+20,16,Lilac,Bold);
-    UI.Text(TEXT("Empty"),X+477,Y+44,17,Soft);
+    UI.Text(Who.Relic && Who.Hunt?Who.Hunt->Charm:FString(TEXT("Empty")),X+477,Y+44,17,Soft);
 }
 #endif
 
@@ -121,7 +118,7 @@ void FUI::Inventory(const ANightFighter& Who)
 #if !UE_BUILD_SHIPPING
     static const bool Study=FParse::Param(FCommandLine::Get(),TEXT("NightSpecialPreview")) &&
         FParse::Param(FCommandLine::Get(),TEXT("NightInventoryVisit"));
-    Special=Study;
+    Special=Study || Who.Relic!=0;
 #endif
     const double Y=Special?178.:104.;
     const double AmmoY=Y+492.,SummaryY=AmmoY+79.;
@@ -177,7 +174,7 @@ void FUI::Inventory(const ANightFighter& Who)
         Text(FString::FromInt(I+1),X+23,V+21,19,Paper,Bold,Center);
         if(Slot)
         {
-            const auto& GunInfo=NightRules::Gun(Slot->Type,Slot->Variant);
+            const auto& GunInfo=Who.Profile(*Slot);
             const C Accent=Hue(NightRules::TierColor(Slot->Tier));
             Pic(NightRules::WeaponIcon(Slot->Type,Slot->Tier,Slot->Variant),X+41,V+20,110,48);
             Text(FString(GunInfo.Name).ToUpper(),X+164,V+30,26,Accent,Tall,Left,Target?156:Actions?178:212);
@@ -257,7 +254,7 @@ void FUI::Inventory(const ANightFighter& Who)
     Cut(X,SummaryY,W,Special?140:213,Tint(Night,.96),10,11);
     if(const auto* Selected=Who.AtKey(Preview))
     {
-        const auto Stats=NightRules::RankedGun(Selected->Type,Selected->Tier,Selected->Variant);
+        const auto Stats=Who.Profile(*Selected);
         Text(FString(Stats.Name).ToUpper(),X+24,SummaryY+38,37,Hue(NightRules::TierColor(Selected->Tier)),Tall,Left,305);
         Text(Stats.Role,Edge-24,SummaryY+39,19,Paper,Bold,Right,254);
         const auto Advice=Wrap(Stats.Tip,18,Normal,W-48,2);

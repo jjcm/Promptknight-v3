@@ -1,4 +1,5 @@
 #include "NightCanvas.h"
+#include "NightHunt.h"
 #include "NightReticle.h"
 #include "NightSquadLayout.h"
 #include "NightCrests.h"
@@ -166,7 +167,7 @@ void FUI::GunRack(ANightFighter* Who)
     const int Current=Who->Gun;
     if(!Who->Gear.IsValidIndex(Current))return;
     const auto& Held=Who->Gear[Current];
-    const auto& Class=NightRules::Gun(Current,Held.Variant);
+    const auto& Class=Who->Profile(Held);
     const auto Color=Hue(NightRules::TierColor(Held.Tier));
     const double X=HudRight()-493,Y=Y1-119;
     const bool Tool=Who->UsingTool();
@@ -507,6 +508,40 @@ void FUI::Compass(ANightFighter* Who)
         Pixel=(Pixel-Base)/S;
         return true;
     };
+    if(Who->Hunt)
+    {
+        const auto& Hunt=*Who->Hunt;
+        const auto* B=Hunt.Boss.Get();
+        if(B && B->Alive())
+        {
+            Cut(537,77,526,79,Tint(Night,.9),9,9);
+            Text(Hunt.Name.ToUpper(),553,103,30,Sun,Tall);
+            Text(Hunt.Region,1047,103,19,Paper,Bold,Right);
+            Rect(554,130,492,10,Tint(Soft,.4));
+            Rect(554,130,492.*B->Health/Hunt.Power,10,Sun);
+            if(!Hunt.Action.IsEmpty())Text(Hunt.Action,800,177,20,Paper,Bold,Center,0,2);
+        }
+        else if(Hunt.Claim<0)
+        {
+            Point Q;
+            if(!Project(Hunt.Drop,Q))Q=Point(800,400);
+            Q.X=FMath::Clamp(Q.X,220.,1380.);
+            Q.Y=FMath::Clamp(Q.Y,230.,700.);
+            Cut(Q.X-203,Q.Y-122,406,86,Tint(Night,.94),8,9);
+            Text(Hunt.Prize+TEXT("   +   ")+Hunt.Charm,Q.X,Q.Y-95,28,Sun,Tall,Center);
+            Text(FString::Printf(TEXT("E   Collect both    /    %.0f m"),FVector::Dist(Hunt.Drop,Who->GetActorLocation())*.01),Q.X,Q.Y-59,18,Paper,Bold,Center);
+            Sign(Star,Q.X,Q.Y,32,Sun);
+        }
+        else
+        {
+            Cut(540,78,520,82,Tint(Night,.93),9,9);
+            Text(Hunt.Charm.ToUpper()+TEXT("    /    ")+Hunt.Prize,800,104,27,Sun,Tall,Center);
+            Text(Hunt.Stealth()?FString(TEXT("Silent   /   Map shows one extra circle")):
+                FString::Printf(TEXT("Position broadcast in %.0f s"),Hunt.Reveal-Hunt.Age),800,138,19,Paper,Bold,Center);
+            if(Hunt.Id==1)Text(FString::Printf(TEXT("Still   %.0f / 15 s"),Hunt.Still),800,183,20,Sea,Bold,Center,0,2);
+            if(Hunt.Age<Hunt.Pulse)for(auto V:Hunt.Echoes){Point Q;if(Project(V,Q))Sign(Star,Q.X,Q.Y,32,Red);}
+        }
+    }
     auto Bearing=[&](Point Location,const FString& Id)
     {
         const Point V=Location-Foot;

@@ -1,4 +1,7 @@
 #include "NightPilot.h"
+#include "NightHunt.h"
+#include "NightSurface.h"
+#include "NightAtlas.h"
 #include "NightProfiling.h"
 #include "NightSound.h"
 #include "InputKeyEventArgs.h"
@@ -214,6 +217,10 @@ bool ANightIsland::CheckGuestReturn()
 }
 
 bool NightTestSession(ANightPilot& Pilot,const FString& Name,float Dt);
+#include "ReefGeometry.h"
+#include "Components/BoxComponent.h"
+#include "NightHunt.inl"
+
 void ANightPilot::Exercise(float Dt)
 {
     static FString Scenario;
@@ -1909,6 +1916,13 @@ void ANightPilot::Exercise(float Dt)
         if(FParse::Param(FCommandLine::Get(),TEXT("NightExcursion")))
         {
             if(NightExcursionCheck::Visit(*this,*F,TestStep++-4,Capture))FPlatformMisc::RequestExit(false);
+            return;
+        }
+        int HuntId=0;
+        if(FParse::Value(FCommandLine::Get(),TEXT("NightBoss="),HuntId) && HuntId>=1 && HuntId<=7 &&
+            FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
+        {
+            HuntStep(*this,*F,*GetWorld()->GetAuthGameMode<ANightMode>(),HuntId,Dt,Capture);
             return;
         }
         if(FParse::Param(FCommandLine::Get(),TEXT("NightInventoryVisit")))

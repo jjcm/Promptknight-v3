@@ -90,9 +90,13 @@ public:
     bool CheckedSlide=false;
     float LastBump=-2.f;
     FNightBloom Bloom;
+    // Only the standalone encounter exercise grants these.
+    int Guardian=0,Relic=0;
+    TSharedPtr<struct FNightHunt> Hunt;
+    FNightGun Profile(const FNightSlot& Slot) const;
     FNightGun WeaponStats() const
     {
-        return Gear.IsValidIndex(Gun)?NightRules::RankedGun(Gun,Gear[Gun].Tier,Gear[Gun].Variant):NightRules::Gun(Gun);
+        return Gear.IsValidIndex(Gun)?Profile(Gear[Gun]):NightRules::Gun(Gun);
     }
     float ScopeProgress() const {return Gun==NightRules::Sniper && SwapAt<0 && !UsingTool()?LocalZoom:0.f;}
     bool Scoped() const {return ScopeProgress()>NightHandling::ScopeThreshold;}
