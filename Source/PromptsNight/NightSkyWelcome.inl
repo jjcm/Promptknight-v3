@@ -213,8 +213,194 @@ struct FWelcome : Furnishings
         });
     }
 
+    // The two lengths meet edge to edge. Keep the L continuous when
+    // crossing from the drive to the stair hall. Very rough wool avoids
+    // the board and stone engravings of the underlying floor.
+    void Carpet()const
+    {
+        const Ink Pile(0x8e173b,.98f),Red(0xab2942,.98f),Rose(0xe76545,.98f),Honey(0xe8a242,.98f),
+            Shade(0x531432,.98f),Parchment(0xffda87,.98f),Aqua(0x008e88,.98f);
+        Box(Floor,V(2000,780,1.35),V(680.,110.,1.35),Pile);
+        Box(Floor,V(1500,485,1.35),V(110.,185.,1.35),Pile);
+        auto& Mesh=K.Art(Floor);
+        auto Patch=[&](V A,V B,V C,V D,Ink Dye)
+        {
+            if(M>0.)Mesh.Quad(K.At(A),K.At(B),K.At(C),K.At(D),Dye);
+            else Mesh.Quad(K.At(A),K.At(D),K.At(C),K.At(B),Dye);
+        };
+        auto Strip=[&](double U,double W,double U1,double W1,Ink Dye,double H=3.)
+        {
+            Patch(Place(V(U,W,H)),Place(V(U,W1,H)),Place(V(U1,W1,H)),Place(V(U1,W,H)),Dye);
+        };
+        // Short mitres turn both bands down the inner corners. Nothing
+        // runs through the centre of the finished runner to the gallery.
+        auto Border=[&](double A,double B,Ink Dye)
+        {
+            Strip(1320.+A,890.-B,2680.-A,890.-A,Dye);
+            Strip(1320.+A,670.+B,1320.+B,890.-B,Dye);
+            Strip(2680.-B,670.+B,2680.-A,890.-B,Dye);
+            Strip(1320.+A,670.+A,1390.+B,670.+B,Dye);
+            Strip(1610.-B,670.+A,2680.-A,670.+B,Dye);
+            Strip(1390.+A,300.,1390.+B,670.+A,Dye);
+            Strip(1610.-B,300.,1610.-A,670.+A,Dye);
+        };
+        Border(2.,5.,Honey);
+        Border(5.,12.,Shade);
+        Border(12.,15.,Parchment);
+        Border(17.,19.,Rose);
+        auto Emblem=[&](double U,double W,double Size,bool Day)
+        {
+            const V C=Place(V(U,W,3.1));
+            auto Point=[&](double I,double Radius,double H)
+            {
+                const double A=I*UE_DOUBLE_PI/8.;
+                return C+V(Radius*Size*M*sin(A),Radius*Size*cos(A),H);
+            };
+            // Nested diamonds and alternating sun rays share vertices
+            // on their borders. No coplanar stacked insignia.
+            for(int I=0;I<16;++I)
+            {
+                const double R1=I%2?46.:I%4?59.:74.;
+                const double R2=I%2==0?46.:(I+1)%4?59.:74.;
+                Patch(Point(I,16.,0.),Point(I,R1,0.),Point(I+1,R2,0.),Point(I+1,16.,0.),I%2?Red:Shade);
+                const double R3=I%2?35.:I%4?44.:59.;
+                Patch(Point(I-.5,19.,.45),Point(I,R3,.45),Point(I+.5,19.,.45),Point(I,12.,.45),
+                      I%2?Rose:Day?Honey:Aqua);
+            }
+            for(int I=0;I<4;++I)
+            {
+                const double R=I==0?15.:I==1?12.:I==2?8.:4.;
+                const double H=.82+.35*I;
+                const double Offset=I>=2?2.:0.;
+                Patch(Point(Offset,R,H),Point(Offset+4.,R,H),Point(Offset+8.,R,H),Point(Offset+12.,R,H),
+                      I==0?Parchment:I==1?JadeDark:I==2?Honey:Parchment);
+            }
+        };
+        for(int I=0;I<6;++I)
+        {
+            Emblem(1500.+I*210.,780.,1.,true);
+            if(I<5)Emblem(1605.+I*210.,780.,.36,false);
+        }
+        Emblem(1500.,410.,1.,true);
+        Emblem(1500.,595.,1.,true);
+        Emblem(1500.,502.5,.235,false);
+        Emblem(1500.,687.5,.235,false);
+        K.Small(Floor,[&](auto&)
+        {
+            for(int I=0;I<54;++I)
+            {
+                const double W=674.+I*3.91;
+                Strip(2680.,W,2688.-(I%3),W+2.,I%2?Honey:Rose,2.92);
+            }
+            for(int I=0;I<48;++I)
+            {
+                const double U=1360.+I*26.;
+                Strip(U,880.,U+8.,883.,Honey,3.45);
+                if(U<1380. || U>1620.)Strip(U,677.,U+8.,680.,Honey,3.45);
+            }
+        });
+    }
+
+    // The cornice is carried by the fluted arch. The shaded underside,
+    // letters and lamps all fall when the canopy loses that support.
+    void Pendant(int Id,V Base)const
+    {
+        const Ink Amber(0xe99c22,.39f,.31f,.34f);
+        Turn(Id,Base,26.,30.,7.,10.,Brass);
+        Turn(Id,Base,26.,26.,0.,7.,Brass);
+        Rod(Id,Base+V(0,0,21),Base+V(0,0,29),2.2,JadeDark);
+        Rod(Id,Base+V(0,0,18),Base+V(0,0,23),9.,Brass,10);
+        Turn(Id,Base,16.,20.,12.,8.,JadeDark,10);
+        Turn(Id,Base,-3.,16.,10.,12.,GlassLit,10);
+        Turn(Id,Base,-6.,-3.,8.,11.,Brass,10);
+        Ball(Id,Base+V(0,0,-6),V(8.,8.,5.),Amber,10);
+        for(double D:{-1.,1.})
+        {
+            Rod(Id,Base+V(0,10.*D,-3),Base+V(0,12.*D,17),.92,Brass,4);
+            Rod(Id,Base+V(10.*D,0,-3),Base+V(12.*D,0,17),.92,Brass,4);
+        }
+    }
+
+    void Marquee(int Id)const
+    {
+        const Ink Celadon(0x226968,.56f),Pine(0x153341,.52f),Lacquer(0x993426,.52f);
+        // The fascia hangs clear of the traffic lane, with raised
+        // lettering facing out to the road on *both* sides of the hotel.
+        Box(Id,V(2643,780,302),V(12,153,27),Saffron);
+        Block(Id,V(2643,780,302),V(12,153,27));
+        Box(Id,V(2654,780,302),V(4,149,24),Celadon);
+        Box(Id,V(2659,780,302),V(2,125,21),Pine);
+        for(double Side:{-1.,1.})
+        {
+            Box(Id,V(2660,780,302.+Side*23.),V(3.,133.,1.5),Brass);
+            Box(Id,V(2659,780.+Side*140.,302.),V(2,5,18),Brass);
+            Box(Id,V(2646,780.+Side*175.,319.),V(6,24,10),JadeDark);
+        }
+        const FSignPaint Pen{K.Art(Id),K.At(Place(V(2661.4,780,302))),
+            K.Turn().RotateVector(V(0,-M,0)),K.Turn().RotateVector(V(M,0,0))};
+        Pen.Label("SUNSPIRE",-91.125,-13.5,27.,GlassLit);
+        for(double A:{-1.,1.})
+        {
+            Pen.Disc(A*109.,0.,9.,Saffron);
+            Pen.Disc(A*109.,0.,5.,GlassLit,.35);
+        }
+
+        Box(Id,V(2630,780,292),V(2,148,14),Pine);
+        const FSignPaint Back{K.Art(Id),K.At(Place(V(2627.5,780,292))),
+            K.Turn().RotateVector(V(0,M,0)),K.Turn().RotateVector(V(-M,0,0))};
+        Back.Label("EXIT",-29.25,-9.,18.,GlassLit);
+        for(double A:{-1.,1.})
+        {
+            Back.Disc(A*45.,0.,3.5,Saffron);
+            for(int J=-1;J<=1;++J)
+                Back.Bar(A*(98.-6.*FMath::Abs(J)),6.*J,84.-12.*FMath::Abs(J),1.5,J?Brass:GlassLit);
+        }
+
+        // Three inset ceiling panels. Work from below so that the
+        // diagonal beads and stars sit on the wooden face.
+        Box(Id,V(2313,780,313),V(316,206,2),Pine);
+        for(double A:{-1.,1.})
+        {
+            Box(Id,V(2313,780.+A*201.,308.),V(318,11,4),Teak);
+            Box(Id,V(2313,780.+A*188.,308.),V(318,2,3),Brass);
+            Box(Id,V(2313,780.+A*174.,310.),V(316,3,2),Saffron);
+        }
+        for(int I=0;I<3;++I)
+        {
+            const V C(2106.+I*207.,780,309);
+            Box(Id,C,V(99.,159.,3.),Teak);
+            Box(Id,C-V(0,0,3.),V(94.,153.,2.),Brass);
+            Box(Id,C-V(0,0,5.),V(92.,151.,1.5),Celadon);
+            Box(Id,C-V(0,0,6.5),V(86.,145.,1.),Pine);
+            const Ink Hues[]={Lacquer,JadeDark};
+            for(double A:{-1.,1.})
+            {
+                Box(Id,C+V(A*85.,0,-8.),V(1.5,149.,1.),Saffron);
+                for(double B:{-1.,1.})
+                {
+                    Rod(Id,C+V(A*85.,B*86.,-8.),C+V(A*31.,B*140.,-8.),1.7,Brass,5);
+                    Rod(Id,C+V(A*85.,B*61.,-8.),C+V(A*6.,B*140.,-8.),1.4,Saffron,5);
+                }
+            }
+            for(int J=0;J<12;++J)
+            {
+                const double A=UE_DOUBLE_PI*J/6.;
+                const V D(cos(A),sin(A),0.);
+                const double Reach=J%3?68.:J%2?111.:80.;
+                Rod(Id,C+D*26.-V(0,0,9),C+D*Reach-V(0,0,9),J%3?2.:3.8,J%3?Saffron:Brass,6);
+            }
+            Rod(Id,C-V(0,0,14),C-V(0,0,7),31.,Brass,20);
+            Rod(Id,C-V(0,0,17),C-V(0,0,14),26.,Hues[I%2],20);
+            Rod(Id,C-V(0,0,20),C-V(0,0,17),18.,GlassLit,16);
+            Rod(Id,C-V(0,0,22),C-V(0,0,20),8.,Brass,12);
+        }
+        for(double A:{-1.,1.})
+            for(int I=0;I<6;++I)Pendant(Id,V(2066.+I*99.,780.+200.*A,279.));
+    }
+
     void Assemble()const
     {
+        Carpet();
         Desk();
         BellCart();
         for(double A:{-1.,1.})

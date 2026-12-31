@@ -940,7 +940,15 @@ static bool Reception(UWorld& World,ANightIsland& Land,ANightState& State,const 
         if(Sight(90.)!=Desk || Sight(155.)!=Back || Sight(245.)!=Back ||
            !Cross(V(1430,1155,94),V(1734,1155,94)) || !Cross(V(1734,1155,94),V(1734,790,94)))
             return false;
-        for(int Target:{Desk,Back,Pieces[2],Pieces[4],Floor})
+        // Shoot through the fascia and into the portal from the road.
+        // Taking the canopy down first must leave the arch standing.
+        auto High=[&](){return Trace(V(2810,780,287),V(1910,780,287));};
+        const int Arch=Above(V(1960,555,0)),Can=Above(V(2310,780,0));
+        if(!A.IsLive(Arch) || !A.IsLive(Can) || !A.Panels[Arch].Supports.Contains(Floor) ||
+           !A.Panels[Can].Supports.Contains(Arch) || High()!=Can ||
+           Trace(V(1850,780,280),V(2100,780,280))!=Arch ||
+           Trace(V(2810,780,250),V(1910,780,250))!=INDEX_NONE)return false;
+        for(int Target:{Desk,Back,Pieces[2],Pieces[4],Can,Arch,Floor})
         {
             if(!Land.Strike(Target,A.Panels[Target].Strength,P(V(1510,1065,85)),V::UpVector))return false;
             for(int I=0;I<Pieces.Num();++I)
@@ -948,15 +956,20 @@ static bool Reception(UWorld& World,ANightIsland& Land,ANightState& State,const 
                 const bool Live=Target!=Floor && Target!=Pieces[I];
                 if(A.IsLive(Pieces[I])!=Live || Above(Ends[I])!=(Live?Pieces[I]:INDEX_NONE))return false;
             }
+            const bool ArchUp=Target!=Arch && Target!=Floor;
+            const bool CanUp=ArchUp && Target!=Can;
+            if(A.IsLive(Arch)!=ArchUp || A.IsLive(Can)!=CanUp ||
+               High()!=(CanUp?Can:ArchUp?Arch:INDEX_NONE) ||
+               Above(V(2310,780,0))!=(CanUp?Can:INDEX_NONE))return false;
             if(Target==Desk && (Sight(90.)!=Back || !Cross(V(1500,840,94),V(1500,1155,94))))return false;
             if(Target==Back && (Sight(155.)!=INDEX_NONE || Sight(90.)!=Desk))return false;
             State.Damage.Clear();
             Land.Restore();
-            if(!A.IsLive(Floor) || Sight(90.)!=Desk || Sight(155.)!=Back)return false;
+            if(!A.IsLive(Floor) || High()!=Can || Sight(90.)!=Desk || Sight(155.)!=Back)return false;
             for(int I=0;I<Pieces.Num();++I)if(Above(Ends[I])!=Pieces[I])return false;
         }
     }
-    UE_LOG(LogTemp,Display,TEXT("Sunspire reception. 28 separate props, 12 clear lanes and 10 break and restore cases passed"));
+    UE_LOG(LogTemp,Display,TEXT("Sunspire reception. 28 separate props, 12 clear lanes and 14 break and restore cases passed"));
     return true;
 }
 

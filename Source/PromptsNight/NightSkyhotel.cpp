@@ -1572,7 +1572,8 @@ namespace SkyhotelArt
                 B(Arch,1960.,y,256.,30.,30.,4.,Saffron);
                 B(Arch,1960.,y,264.,34.,34.,4.,Brass);
             }
-            B(Arch,1960.,780.,282.,22.,247.,10.,Cream);
+            D(Arch,1960.,780.,281.,22.,247.,11.,Cream);
+            D(Arch,1960.,780.,296.,21.,198.,4.,Teak);
             B(Arch,1960.,780.,274.,26.,250.,2.,Brass);
             D(Arch,1960.,780.,325.,22.,195.,25.,Coral);
             B(Arch,1960.,780.,304.,26.,200.,4.,Saffron);
@@ -1583,59 +1584,40 @@ namespace SkyhotelArt
             Sun(Arch,V(1985.,780.,325.),V(1,0,0),V(0,1,0),14.,27.,10.);
 
             // --- cantilevered canopy over the drive, hung from the arch by brass rods
-            const int Can=Mk(ENightPart::Roof);
+            const int Can=K.Panel(ENightPart::Roof);
+            K.RestOn(Can,Arch);
+            for(int F:{-1,1})
+            {
+                B(Can,1996.,780.+F*196.,319.,17.,19.,14.,Teak);
+                R(Can,V(1980.,780.+F*211.,284.),V(2063.,780.+F*211.,321.),5.,Brass,8);
+            }
             D(Can,2320.,780.,329.,320.,220.,7.,Slate);
             B(Can,2320.,780.,318.,310.,205.,3.,Cream);
             B(Can,2642.,780.,322.,4.,224.,14.,Saffron);
             B(Can,2648.,780.,322.,2.,228.,10.,Brass);
             for(int g=-1;g<=1;g+=2) {B(Can,2320.,780.+g*222.,322.,322.,4.,14.,Saffron);B(Can,2320.,780.+g*228.,322.,322.,2.,10.,Brass);}
-            for(int g=-1;g<=1;++g) R(Can,V(1988.,780.+g*214.,346.),V(2636.,780.+g*214.,334.),3.,Brass,4);
+            for(int g:{-1,1}) R(Can,V(1978.,780.+g*187.,346.),V(2636.,780.+g*214.,334.),3.,Brass,6);
 
-            // --- breakable lights: jewel fanlight in the arch, globe lamps under the canopy, pier lanterns
-            const int Lit=K.Tether(Arch,Can);
+            // Pier sconces belong to the portal even when the canopy falls.
             for(int f=-1;f<=1;f+=2)
             {
                 const V C(1960.+f*26.,780.,292.),Uz(0,0,1),T(0,1,0);
-                for(int a=0;a<=12;++a) R(Lit,C+T*cos(a*UE_DOUBLE_PI/12.)*32.+Uz*sin(a*UE_DOUBLE_PI/12.)*32.,C+T*cos(a*UE_DOUBLE_PI/12.)*58.+Uz*sin(a*UE_DOUBLE_PI/12.)*58.,3.5,Jewel[a%5],4);
+                for(int a=0;a<=12;++a) R(Arch,C+T*cos(a*UE_DOUBLE_PI/12.)*32.+Uz*sin(a*UE_DOUBLE_PI/12.)*32.,C+T*cos(a*UE_DOUBLE_PI/12.)*58.+Uz*sin(a*UE_DOUBLE_PI/12.)*58.,3.5,Jewel[a%5],4);
                 for(int a=0;a<12;++a)
-                    R(Lit,C+T*cos(a*UE_DOUBLE_PI/12.)*58.+Uz*sin(a*UE_DOUBLE_PI/12.)*58.,C+T*cos((a+1)*UE_DOUBLE_PI/12.)*58.+Uz*sin((a+1)*UE_DOUBLE_PI/12.)*58.,3.,Brass,4);
+                    R(Arch,C+T*cos(a*UE_DOUBLE_PI/12.)*58.+Uz*sin(a*UE_DOUBLE_PI/12.)*58.,C+T*cos((a+1)*UE_DOUBLE_PI/12.)*58.+Uz*sin((a+1)*UE_DOUBLE_PI/12.)*58.,3.,Brass,4);
             }
             for(int e=0;e<2;++e)for(int f=-1;f<=1;f+=2)
             {
-                R(Lit,V(1960.+f*22.,PY[e],160.),V(1960.+f*30.,PY[e],160.),4.,Brass,4);
-                R(Lit,V(1960.+f*30.,PY[e],166.),V(1960.+f*30.,PY[e],190.),12.,GlassLit,8);
+                const V End(1960.+f*39.,PY[e],164.);
+                R(Arch,V(1960.+f*22.,PY[e],164.),End,4.,Brass,6);
+                R(Arch,End,End+V(0,0,5),13.,Brass,10);
+                R(Arch,End+V(0,0,5),End+V(0,0,29),11.,GlassLit,10);
+                R(Arch,End+V(0,0,29),End+V(0,0,32),13.,JadeDark,10);
             }
-            for(int g=-1;g<=1;g+=2)for(int i=0;i<6;++i)
-            {
-                const double u=2090.+i*90.,y=780.+g*200.;
-                R(Lit,V(u,y,322.),V(u,y,302.),2.,Brass,4);
-                R(Lit,V(u,y,278.),V(u,y,300.),11.,GlassLit,8);
-            }
-            for(int i=0;i<4;++i)
-            {
-                const double y=655.+i*83.;
-                R(Lit,V(2636.,y,322.),V(2636.,y,302.),2.,Brass,4);
-                R(Lit,V(2636.,y,278.),V(2636.,y,300.),11.,GlassLit,8);
-            }
-
-            // --- red carpet with brass inlays: along the drive, then turning toward the main corridor
-            const int Cmp=Deck;
-            B(Cmp,2000.,780.,1.5,680.,110.,1.5,Velvet);
-            B(Cmp,1500.,485.,1.5,110.,185.,1.5,Velvet);
-            for(int g=-1;g<=1;g+=2)
-            {
-                B(Cmp,2000.,780.+g*108.,3.,680.,3.,.5,Brass);
-                B(Cmp,1500.+g*108.,587.5,3.,3.,192.5,.5,Brass);
-            }
-            for(int i=0;i<7;++i)
-            {
-                B(Cmp,1400.+i*200.,780.,3.,3.,104.,.5,Brass);
-                B(Cmp,1400.+i*200.,780.,3.5,14.,14.,.5,Saffron);
-            }
-            for(int i=0;i<2;++i) B(Cmp,1500.,460.+i*180.,3.,104.,3.,.5,Brass);
 
             // Clear a continuous route through the portico to the gallery.
             const FWelcome Reception{{K,Ceilings,Deck,0.,0.,1.,S,Jade,Cream}};
+            Reception.Marquee(Can);
             Reception.Assemble();
             for(const V& P:{V(1357,1159,0),V(1905,465,0),V(1937,1166,0),V(2523,468,0),V(2530,1099,0)})
                 Jardiniere(Mk(ENightPart::Prop),V(P.X*S,P.Y,0),33.,55.,Jade,CoralLight,P.X>1360.);
