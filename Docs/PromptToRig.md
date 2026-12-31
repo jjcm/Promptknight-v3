@@ -255,6 +255,16 @@ python -IB Tools/SkinQA/paired_truth.py --out Saved/paired-truth
 python -IB Tools/SkinQA/paw_swing_replay.py --out Saved/stride
 ```
 
+### Did the whole actor turn, or did the tracker lose one sleeve?
+
+A robe hid the wrist midway through a turn. The tracker still found a plausible position in each view, but the forearm crossed the torso and the collar jumped in a single frame. Smoothing the whole skeleton would also have softened the head turn and the step.
+
+We measured the wrist and elbow relative to the moving chest. A brief combination of rapid shoulder rotation and a joint inside the torso identified the bad interval. We interpolated between the last and next reliable orientations, carried the elbow, wrist and fingers with the shoulder, and measured the pose again from the bone rotations. This lets a slow reach across the body pass unchanged. The ankles use the pelvis as their reference, with a separate check for a shoe that still points across the centre after the ankle clears. We measured the bottom of the actual mesh again before export.
+
+In a 79-frame replay the largest one-frame change at the left collar fell from **37.2° to 5.3°**. At least one ankle was on the wrong side of the pelvis in 19 frames before the change and none afterwards. A second rig with wings went from **38.0° to 13.0°** at the collar. These are two playbacks of saved motion. They measure local stability and clearance, and cannot establish the true position of an obscured hand.
+
+The [turn repair](../Tools/Forge/turn_clearance.py) runs on unarmed single turns only. It tests each proposed limb against the input and can discard that limb's change independently. [Synthetic tests](../Tools/Forge/test_pivot.py) cover both sides, several sample rates, deliberate reaches, prolonged occlusion and a smoother but anatomically worse proposal. No extra filming is required.
+
 ### What if all eight feet are planted and the body still clips?
 
 We had a failed take with perfect foot contact. The underside between the legs went **9.2 cm through the floor**. On two other motions the angle at a joint changed by as much as 88° between consecutive samples. When we planted the foot, the solver sometimes bent the knee the other way.

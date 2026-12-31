@@ -178,6 +178,9 @@ def compose(take,clip,held=False):
         feet.settle_spine(clip)
         import pivot
         pivot.align(clip)
+        if key=='turn' and not held:
+            import turn_clearance
+            turn_clearance.refine(clip)
         if key=='win':
             import deltoid
             deltoid.follow(clip)
