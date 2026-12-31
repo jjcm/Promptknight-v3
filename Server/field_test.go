@@ -282,7 +282,7 @@ func TestKnownMatchHeartbeat(t *testing.T) {
 }
 
 func TestProtocolCapacity(t *testing.T) {
-	for _, pool := range []string{"7/", "8/party", "9/", "9/group"} {
+	for _, pool := range []string{"7/", "8/party", "9/", "9/group", "10/", "10/group"} {
 		if seats, field := capacity(pool); seats != 100 || field != 100 {
 			t.Fatalf("wrong capacity for %q: %d / %d", pool, seats, field)
 		}

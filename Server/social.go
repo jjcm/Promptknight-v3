@@ -104,6 +104,7 @@ func (s *server) social(m *http.ServeMux) {
 	m.HandleFunc("POST /v1/friends", s.signed(s.friendAction))
 	m.HandleFunc("GET /v1/social", s.signed(s.socialState))
 	m.HandleFunc("POST /v1/party", s.signed(s.partyAction))
+	m.HandleFunc("POST /v1/party/turn", s.signed(s.turnPreview))
 	m.HandleFunc("POST /v1/results", s.signed(s.results))
 	m.HandleFunc("GET /v1/relay", s.lobby.socket)
 }

@@ -12,15 +12,16 @@ import (
 
 // Wires 7+ reserve whole parties in separate 100-seat fields. Wire 8 adds
 // harvests. Wire 9 changes jump corrections and the squad result payload.
+// Wire 10 adds shared wildlife and changes the collision landscape.
 const (
-	fullWire    = "9"
+	fullWire    = "10"
 	fullField   = 100
 	legacyField = 32
 	maxParty    = 4
 )
 
 func fullRoster(wire string) bool {
-	return wire == "7" || wire == "8" || wire == fullWire
+	return wire == "7" || wire == "8" || wire == "9" || wire == fullWire
 }
 
 func capacity(pool string) (humans, field int) {
@@ -41,6 +42,10 @@ type member struct {
 	Digest   string `json:"digest,omitempty"`
 	Portrait string `json:"portrait,omitempty"`
 	wire     string
+	// Preview-only state. Never export a launch ID or copy it into a seat.
+	turn       int
+	turnSeq    uint32
+	turnLaunch string
 }
 type party struct {
 	Members []member
@@ -235,6 +240,9 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 		for i := range group.Members {
 			if m := &group.Members[i]; m.ID == p.ID {
 				m.Ready = ready || op == "queue"
+				if m.Skin != skin {
+					m.turn = 0
+				}
 				m.Skin = skin
 				m.wire = wire
 			}
