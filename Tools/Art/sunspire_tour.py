@@ -220,17 +220,55 @@ def selection(terms):
     return stack[0]
 
 
+# Anchor chapters to the actual cuts. Rushes and the 24/48 fps versions
+# use different take lengths, and the warm-up frames never reach the edit.
+CHAPTERS = {
+    'Arrival': 'The climb to Grand Sunspire',
+    'Reception': 'The front desk and bronze herons',
+    'Stair hall': 'The postcard stairs',
+    'Lodgings': 'Suites, library and Sun Café',
+    'Overture': 'Music salon and spa',
+    'Veranda': 'Balconies and garden courts',
+    'The blade': 'Hotel signs and cabanas',
+    'Climb': 'The rooftop compass',
+    'High water': 'Pool and Sunset bar',
+    'Ten past ten': 'The clock and four planets',
+}
+
+
+def chapter_sheet(cuts, rate):
+    markers = []
+    cursor = 0
+    for name, start, end in cuts:
+        if name in CHAPTERS:
+            markers.append((cursor, name))
+        cursor += end - start + 1
+    if [name for _, name in markers] != list(CHAPTERS) or markers[0][0] != 0:
+        raise ValueError('Check the chapter markers against the shot list')
+    lines = [';FFMETADATA1', 'title=PromptKnight · Grand Sunspire']
+    for (start, name), (end, _) in zip(markers, markers[1:] + [(cursor, '')]):
+        lines.extend(('[CHAPTER]', f'TIMEBASE=1/{rate}', f'START={start}', f'END={end}',
+                      'title=' + CHAPTERS[name]))
+    return '\n'.join(lines) + '\n'
+
+
 def encode(base, cuts, rate):
     wanted = sum(end - start + 1 for _, start, end in cuts)
     selected = selection(f'between(n,{start},{end})' for _, start, end in cuts)
+    chapters = base / 'chapters.txt'
+    chapters.write_text(chapter_sheet(cuts, rate), encoding='utf-8')
     command = ['ffmpeg', '-v', 'error', '-nostdin', '-n', '-i', str(base / 'raw.mp4'),
-               '-vf', f"select='{selected}',setpts=N/{rate}/TB", '-an',
+               '-f', 'ffmetadata', '-i', str(chapters), '-map', '0:v:0', '-map_metadata', '1',
+               '-map_chapters', '1', '-vf', f"select='{selected}',setpts=N/{rate}/TB", '-an',
                '-c:v', 'libx264', '-threads', '6', '-preset', 'medium', '-crf', '17',
                '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(base / 'Sunspire.mp4')]
     subprocess.run(command, check=True)
     probe = json.loads(subprocess.check_output([
-        'ffprobe', '-v', 'error', '-show_streams', '-of', 'json', base / 'Sunspire.mp4'
-    ]))['streams'][0]
+        'ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_streams',
+        '-show_chapters', '-of', 'json', base / 'Sunspire.mp4'
+    ]))
+    assert [c['tags']['title'] for c in probe['chapters']] == list(CHAPTERS.values())
+    probe = probe['streams'][0]
     assert int(probe['nb_frames']) == wanted
     indexes = []
     cursor = 0

@@ -1,0 +1,2336 @@
+{
+  "title": "Grand Sunspire",
+  "gameSource": "ded0e4876e33aad8d5305d701de1a302717655e4",
+  "engine": "Unreal 5.9",
+  "tour": {
+    "shots": 50,
+    "durationSeconds": 126,
+    "frames": 3780,
+    "format": "1280x720 30 fps H.264 silent",
+    "sha256": "6cfb33113897bad90f67e624f6404b7715297160ec31535667e0a6a1fe232ef7",
+    "chapters": [
+      {
+        "startSeconds": 0.0,
+        "name": "The climb to Grand Sunspire"
+      },
+      {
+        "startSeconds": 16.6,
+        "name": "The front desk and bronze herons"
+      },
+      {
+        "startSeconds": 26.3,
+        "name": "The postcard stairs"
+      },
+      {
+        "startSeconds": 37.0,
+        "name": "Suites, library and Sun Café"
+      },
+      {
+        "startSeconds": 52.4,
+        "name": "Music salon and spa"
+      },
+      {
+        "startSeconds": 64.0,
+        "name": "Balconies and garden courts"
+      },
+      {
+        "startSeconds": 80.8,
+        "name": "Hotel signs and cabanas"
+      },
+      {
+        "startSeconds": 91.6,
+        "name": "The rooftop compass"
+      },
+      {
+        "startSeconds": 101.7,
+        "name": "Pool and Sunset bar"
+      },
+      {
+        "startSeconds": 110.9,
+        "name": "The clock and four planets"
+      }
+    ]
+  },
+  "hotel": {
+    "layout": {
+      "panels": 1008,
+      "bodies": 2698,
+      "chestSockets": 62,
+      "walks": 124,
+      "vertices": 1952834,
+      "triangles": 1208624,
+      "largest": 28877,
+      "invalid": 0
+    },
+    "routes": {
+      "rooms": 60,
+      "roomFloorGroups": 60,
+      "exteriorPanels": 60,
+      "balconies": 28,
+      "paths": 120,
+      "issues": 0
+    },
+    "teardown": {
+      "checks": 17940,
+      "issues": 0
+    },
+    "exercises": [
+      "terraces. Eight running lanes, landings and 16 support and reset cases passed",
+      "ceiling. 120 halves and 62 supports restored",
+      "overhead. 30 fixtures on 23 ceiling panels broke and reset",
+      "furniture. 120 aisles, 8 raised piano lids and 245 independent props restored",
+      "reception. 28 separate props, 12 clear lanes and 14 break and restore cases passed",
+      "herons. Four independent jets, two pools and six restores passed",
+      "meridian. Five slabs, four independent cuts and 4054 ring vertices checked",
+      "clock. Four dials, 104 probes, clock and deck damage and restore passed",
+      "signs. Ten letter bays, both perimeters, 16 gallery backs and six pier cuts passed",
+      "stairs. 198 lanes, 88 flights, turns and signed walls broken and restored",
+      "pool. Ladder, towels, pool lane, deck, water and both roof halves restored",
+      "seats. 4 roof aisles and 8 recliner and support cases passed",
+      "sunset. 5 aisles, 24 fabric landings and 10 break and restore cases passed",
+      "gardens. Twelve crossings, nine landings, cart and two arbours, 21 pieces and three fountain supports passed",
+      "gate. Three support and reset cases passed",
+      "entrances. Two clear approaches, eight independent lamps, eight planters and both aprons restored"
+    ],
+    "taxiApproach": {
+      "seats": [
+        1,
+        2,
+        4
+      ],
+      "direction": [
+        -1,
+        1
+      ],
+      "hz": [
+        24,
+        60,
+        120
+      ],
+      "targetCentimetresPerSecond": [
+        940,
+        1360,
+        1640
+      ],
+      "passes": 54,
+      "maxOffsetCm": 81.4,
+      "allWheelsGroundTestPassed": true
+    }
+  },
+  "island": {
+    "construction": {
+      "panels": 31130,
+      "paths": 1316,
+      "rooms": 1148,
+      "raised": 352,
+      "capsuleSamples": 410618,
+      "edits": 0,
+      "issues": 0
+    },
+    "navigation": {
+      "rooms": 1148,
+      "journeys": 11684,
+      "faults": 0,
+      "steps": 1595050
+    },
+    "demolition": {
+      "raisedRooms": 352,
+      "buildingTypes": 36,
+      "panelsRoundOne": 3298,
+      "panelsRoundTwo": 3298,
+      "unreachableSupports": 0,
+      "issues": 0
+    },
+    "coppergate": {
+      "roofs": 5,
+      "traces": 1920,
+      "errors": 0
+    }
+  },
+  "privateMatch": {
+    "version": "0.8.8",
+    "wire": 12,
+    "host": "Linux",
+    "guest": "Windows under Wine with DXVK",
+    "nativeWindows": false,
+    "setup": "Two isolated shipping clients on one Linux computer in a private game over the public relay. Phase gaps are differences between client logs and do not measure network latency.",
+    "players": 2,
+    "bots": 98,
+    "relayCounters": {
+      "Linux": {
+        "sent": 59298,
+        "received": 39856,
+        "handshakeMilliseconds": 33
+      },
+      "Windows": {
+        "sent": 39870,
+        "received": 59298,
+        "handshakeMilliseconds": 33
+      }
+    },
+    "guestMinusHostMilliseconds": {
+      "countdown": 52,
+      "drop": 49,
+      "landing": -154,
+      "battle": 23,
+      "results": 24
+    },
+    "observations": [
+      "Both landed at the roof selected by the host and saw the same squad marker.",
+      "Both saw a shotgun take out the clock. The guest broke through the floors to reception.",
+      "The host dropped shells and a shotgun. The guest picked up both.",
+      "Both finished 23rd and rejoined the same two-person party."
+    ]
+  },
+  "distanceComparison": {
+    "pixels": [
+      1600,
+      900
+    ],
+    "centre": "middle quarter of width and height",
+    "units": "8-bit RGB. Triangle counts cover sampled components carrying fine detail.",
+    "masks": {
+      "Whole": {
+        "hidden": 0,
+        "total": 14664,
+        "clothHidden": 0
+      },
+      "Holes": {
+        "hidden": 5596,
+        "total": 14664,
+        "clothHidden": 661
+      },
+      "Gaps": {
+        "hidden": 11804,
+        "total": 14664,
+        "clothHidden": 531
+      },
+      "Restore": {
+        "hidden": 0,
+        "total": 14664,
+        "clothHidden": 0
+      }
+    },
+    "views": {
+      "DoorWhole": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 0,
+        "submitted": 1109604,
+        "rgbMAE": 0.03414,
+        "centreMAE": 0.01099,
+        "pixelsOver32": 146
+      },
+      "DoorHoles": {
+        "components": 53,
+        "submittedFull": 693274,
+        "eligible": 328022,
+        "skipped": 0,
+        "submitted": 693274,
+        "rgbMAE": 0.0283,
+        "centreMAE": 0.00197,
+        "pixelsOver32": 107
+      },
+      "DoorGaps": {
+        "components": 52,
+        "submittedFull": 215916,
+        "eligible": 96530,
+        "skipped": 0,
+        "submitted": 215916,
+        "rgbMAE": 0.05355,
+        "centreMAE": 0.01338,
+        "pixelsOver32": 341
+      },
+      "DoorRestore": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 0,
+        "submitted": 1109604,
+        "rgbMAE": 0.05225,
+        "centreMAE": 0.00528,
+        "pixelsOver32": 429
+      },
+      "BedsWhole": {
+        "components": 9,
+        "submittedFull": 199800,
+        "eligible": 90480,
+        "skipped": 0,
+        "submitted": 199800,
+        "rgbMAE": 0.01962,
+        "centreMAE": 0.08004,
+        "pixelsOver32": 66
+      },
+      "BedsHoles": {
+        "components": 9,
+        "submittedFull": 116650,
+        "eligible": 56317,
+        "skipped": 0,
+        "submitted": 116650,
+        "rgbMAE": 0.01995,
+        "centreMAE": 0.07786,
+        "pixelsOver32": 43
+      },
+      "BedsGaps": {
+        "components": 9,
+        "submittedFull": 38171,
+        "eligible": 14959,
+        "skipped": 0,
+        "submitted": 38171,
+        "rgbMAE": 0.13131,
+        "centreMAE": 0.38772,
+        "pixelsOver32": 876
+      },
+      "BedsRestore": {
+        "components": 9,
+        "submittedFull": 199800,
+        "eligible": 90480,
+        "skipped": 0,
+        "submitted": 199800,
+        "rgbMAE": 0.01627,
+        "centreMAE": 0.0619,
+        "pixelsOver32": 40
+      },
+      "LobbyWhole": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 0,
+        "submitted": 1109604,
+        "rgbMAE": 0.00658,
+        "centreMAE": 0.00067,
+        "pixelsOver32": 10
+      },
+      "LobbyHoles": {
+        "components": 53,
+        "submittedFull": 693274,
+        "eligible": 328022,
+        "skipped": 0,
+        "submitted": 693274,
+        "rgbMAE": 0.02876,
+        "centreMAE": 0.01133,
+        "pixelsOver32": 140
+      },
+      "LobbyGaps": {
+        "components": 52,
+        "submittedFull": 215916,
+        "eligible": 96530,
+        "skipped": 0,
+        "submitted": 215916,
+        "rgbMAE": 0.09063,
+        "centreMAE": 0.04852,
+        "pixelsOver32": 658
+      },
+      "LobbyRestore": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 0,
+        "submitted": 1109604,
+        "rgbMAE": 0.00837,
+        "centreMAE": 0.00151,
+        "pixelsOver32": 7
+      },
+      "BandWhole": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 0,
+        "submitted": 1109604,
+        "rgbMAE": 0.05867,
+        "centreMAE": 0.00863,
+        "pixelsOver32": 227
+      },
+      "BandHoles": {
+        "components": 53,
+        "submittedFull": 693274,
+        "eligible": 328022,
+        "skipped": 0,
+        "submitted": 693274,
+        "rgbMAE": 0.02722,
+        "centreMAE": 0.00696,
+        "pixelsOver32": 24
+      },
+      "BandGaps": {
+        "components": 52,
+        "submittedFull": 215916,
+        "eligible": 96530,
+        "skipped": 0,
+        "submitted": 215916,
+        "rgbMAE": 0.04301,
+        "centreMAE": 0.01733,
+        "pixelsOver32": 104
+      },
+      "BandRestore": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 0,
+        "submitted": 1109604,
+        "rgbMAE": 0.08481,
+        "centreMAE": 0.00878,
+        "pixelsOver32": 391
+      },
+      "RoofWhole": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 0,
+        "submitted": 1109604,
+        "rgbMAE": 0.02766,
+        "centreMAE": 0.04281,
+        "pixelsOver32": 34
+      },
+      "RoofHoles": {
+        "components": 53,
+        "submittedFull": 693274,
+        "eligible": 328022,
+        "skipped": 0,
+        "submitted": 693274,
+        "rgbMAE": 0.03139,
+        "centreMAE": 0.03928,
+        "pixelsOver32": 23
+      },
+      "RoofGaps": {
+        "components": 52,
+        "submittedFull": 215916,
+        "eligible": 96530,
+        "skipped": 0,
+        "submitted": 215916,
+        "rgbMAE": 0.03587,
+        "centreMAE": 0.06435,
+        "pixelsOver32": 77
+      },
+      "RoofRestore": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 0,
+        "submitted": 1109604,
+        "rgbMAE": 0.0318,
+        "centreMAE": 0.07557,
+        "pixelsOver32": 71
+      },
+      "BorderWhole": {
+        "components": 49,
+        "submittedFull": 1066724,
+        "eligible": 494973,
+        "skipped": 494973,
+        "submitted": 571751,
+        "rgbMAE": 0.101,
+        "centreMAE": 1.15578,
+        "pixelsOver32": 1678
+      },
+      "BorderHoles": {
+        "components": 50,
+        "submittedFull": 670715,
+        "eligible": 315883,
+        "skipped": 315883,
+        "submitted": 354832,
+        "rgbMAE": 0.08231,
+        "centreMAE": 0.89566,
+        "pixelsOver32": 1256
+      },
+      "BorderGaps": {
+        "components": 52,
+        "submittedFull": 215916,
+        "eligible": 96530,
+        "skipped": 96530,
+        "submitted": 119386,
+        "rgbMAE": 0.07047,
+        "centreMAE": 0.59744,
+        "pixelsOver32": 717
+      },
+      "BorderRestore": {
+        "components": 49,
+        "submittedFull": 1066724,
+        "eligible": 494973,
+        "skipped": 494973,
+        "submitted": 571751,
+        "rgbMAE": 0.1085,
+        "centreMAE": 1.16168,
+        "pixelsOver32": 1726
+      },
+      "NorthWhole": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 516897,
+        "submitted": 592707,
+        "rgbMAE": 0.12632,
+        "centreMAE": 1.12681,
+        "pixelsOver32": 942
+      },
+      "NorthHoles": {
+        "components": 53,
+        "submittedFull": 693274,
+        "eligible": 328022,
+        "skipped": 328022,
+        "submitted": 365252,
+        "rgbMAE": 0.11321,
+        "centreMAE": 0.87699,
+        "pixelsOver32": 729
+      },
+      "NorthGaps": {
+        "components": 52,
+        "submittedFull": 215916,
+        "eligible": 96530,
+        "skipped": 96530,
+        "submitted": 119386,
+        "rgbMAE": 0.07041,
+        "centreMAE": 0.41694,
+        "pixelsOver32": 302
+      },
+      "NorthRestore": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 516897,
+        "submitted": 592707,
+        "rgbMAE": 0.12199,
+        "centreMAE": 1.08877,
+        "pixelsOver32": 942
+      },
+      "EastWhole": {
+        "components": 48,
+        "submittedFull": 1058124,
+        "eligible": 490509,
+        "skipped": 490509,
+        "submitted": 567615,
+        "rgbMAE": 0.11655,
+        "centreMAE": 0.79249,
+        "pixelsOver32": 1011
+      },
+      "EastHoles": {
+        "components": 49,
+        "submittedFull": 668227,
+        "eligible": 315003,
+        "skipped": 315003,
+        "submitted": 353224,
+        "rgbMAE": 0.07083,
+        "centreMAE": 0.57776,
+        "pixelsOver32": 723
+      },
+      "EastGaps": {
+        "components": 52,
+        "submittedFull": 215916,
+        "eligible": 96530,
+        "skipped": 96530,
+        "submitted": 119386,
+        "rgbMAE": 0.15237,
+        "centreMAE": 0.55005,
+        "pixelsOver32": 484
+      },
+      "EastRestore": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 516897,
+        "submitted": 592707,
+        "rgbMAE": 0.07973,
+        "centreMAE": 0.71022,
+        "pixelsOver32": 1005
+      },
+      "ScopeWhole": {
+        "components": 46,
+        "submittedFull": 1001673,
+        "eligible": 462852,
+        "skipped": 0,
+        "submitted": 1001673,
+        "rgbMAE": 0.04713,
+        "centreMAE": 0.01654,
+        "pixelsOver32": 212
+      },
+      "ScopeHoles": {
+        "components": 47,
+        "submittedFull": 647106,
+        "eligible": 304470,
+        "skipped": 0,
+        "submitted": 647106,
+        "rgbMAE": 0.02921,
+        "centreMAE": 0.01413,
+        "pixelsOver32": 6
+      },
+      "ScopeGaps": {
+        "components": 52,
+        "submittedFull": 215916,
+        "eligible": 96530,
+        "skipped": 0,
+        "submitted": 215916,
+        "rgbMAE": 0.07616,
+        "centreMAE": 0.08946,
+        "pixelsOver32": 21
+      },
+      "ScopeRestore": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 0,
+        "submitted": 1109604,
+        "rgbMAE": 0.05081,
+        "centreMAE": 0.01597,
+        "pixelsOver32": 244
+      },
+      "SunWhole": {
+        "components": 52,
+        "submittedFull": 1106972,
+        "eligible": 516017,
+        "skipped": 516017,
+        "submitted": 590955,
+        "rgbMAE": 0.04302,
+        "centreMAE": 0.34106,
+        "pixelsOver32": 336
+      },
+      "SunHoles": {
+        "components": 51,
+        "submittedFull": 690690,
+        "eligible": 327142,
+        "skipped": 327142,
+        "submitted": 363548,
+        "rgbMAE": 0.02997,
+        "centreMAE": 0.26975,
+        "pixelsOver32": 298
+      },
+      "SunGaps": {
+        "components": 52,
+        "submittedFull": 215916,
+        "eligible": 96530,
+        "skipped": 96530,
+        "submitted": 119386,
+        "rgbMAE": 0.03102,
+        "centreMAE": 0.18986,
+        "pixelsOver32": 147
+      },
+      "SunRestore": {
+        "components": 52,
+        "submittedFull": 1106972,
+        "eligible": 516017,
+        "skipped": 516017,
+        "submitted": 590955,
+        "rgbMAE": 0.03201,
+        "centreMAE": 0.32342,
+        "pixelsOver32": 346
+      },
+      "ZoomWhole": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 0,
+        "submitted": 1109604,
+        "rgbMAE": 0.11402,
+        "centreMAE": 0.1539,
+        "pixelsOver32": 6
+      },
+      "ZoomHoles": {
+        "components": 53,
+        "submittedFull": 693274,
+        "eligible": 328022,
+        "skipped": 0,
+        "submitted": 693274,
+        "rgbMAE": 0.05764,
+        "centreMAE": 0.05185,
+        "pixelsOver32": 0
+      },
+      "ZoomGaps": {
+        "components": 52,
+        "submittedFull": 215916,
+        "eligible": 96530,
+        "skipped": 0,
+        "submitted": 215916,
+        "rgbMAE": 0.09567,
+        "centreMAE": 0.0917,
+        "pixelsOver32": 7
+      },
+      "ZoomRestore": {
+        "components": 53,
+        "submittedFull": 1109604,
+        "eligible": 516897,
+        "skipped": 0,
+        "submitted": 1109604,
+        "rgbMAE": 0.10607,
+        "centreMAE": 0.09804,
+        "pixelsOver32": 55
+      }
+    }
+  },
+  "timing": {
+    "before": "757948edcca2cd66686cfc618497e3435a63885d",
+    "beforeTimerFrom": "9c79ded12c4d761e5ae277c3ccddf8a18b65743d",
+    "after": "ded0e4876e33aad8d5305d701de1a302717655e4",
+    "hardware": "Apple M2 Ultra",
+    "conditions": "Stationary cameras in the Mac editor with no frame limit. Single machine. Not a measure of combat or shipping performance.",
+    "frames": 7920,
+    "results": {
+      "order": [
+        "before",
+        "after",
+        "after",
+        "before"
+      ],
+      "cap_fps": 0,
+      "resolution": [
+        1600,
+        900
+      ],
+      "scale": [
+        100.0,
+        100.0
+      ],
+      "statistic": [
+        "median",
+        "p95"
+      ],
+      "hold": 90,
+      "skip_start": 30,
+      "skip_end": 5,
+      "samples_per_view": 165,
+      "controls": [
+        "Fields",
+        "Uphill"
+      ],
+      "runs": [
+        {
+          "mode": "before",
+          "milliseconds": {
+            "Uphill": {
+              "wall": [
+                8.2139,
+                12.9796
+              ],
+              "game": [
+                0.8674,
+                1.1338
+              ],
+              "render": [
+                8.06,
+                13.6377
+              ],
+              "rhi": [
+                1.227,
+                1.5626
+              ],
+              "gpu": [
+                7.6043,
+                13.2041
+              ]
+            },
+            "Door": {
+              "wall": [
+                8.4115,
+                13.7784
+              ],
+              "game": [
+                1.1288,
+                1.339
+              ],
+              "render": [
+                8.415,
+                13.5849
+              ],
+              "rhi": [
+                1.5888,
+                1.9514
+              ],
+              "gpu": [
+                7.9804,
+                13.4215
+              ]
+            },
+            "Beds": {
+              "wall": [
+                8.3704,
+                12.8827
+              ],
+              "game": [
+                0.981,
+                1.2583
+              ],
+              "render": [
+                8.3425,
+                12.7902
+              ],
+              "rhi": [
+                1.4607,
+                1.7405
+              ],
+              "gpu": [
+                7.8098,
+                12.965
+              ]
+            },
+            "North": {
+              "wall": [
+                8.6756,
+                14.8553
+              ],
+              "game": [
+                1.0341,
+                1.8648
+              ],
+              "render": [
+                8.627,
+                13.9063
+              ],
+              "rhi": [
+                1.5127,
+                2.6195
+              ],
+              "gpu": [
+                7.8384,
+                14.0633
+              ]
+            },
+            "East": {
+              "wall": [
+                8.3901,
+                14.028
+              ],
+              "game": [
+                0.9897,
+                1.2446
+              ],
+              "render": [
+                8.3832,
+                13.8495
+              ],
+              "rhi": [
+                1.4102,
+                1.6055
+              ],
+              "gpu": [
+                8.3619,
+                11.3477
+              ]
+            },
+            "Scope": {
+              "wall": [
+                8.4873,
+                12.7525
+              ],
+              "game": [
+                0.8752,
+                1.1617
+              ],
+              "render": [
+                8.529,
+                12.5968
+              ],
+              "rhi": [
+                1.2995,
+                1.4749
+              ],
+              "gpu": [
+                8.0448,
+                12.727
+              ]
+            },
+            "Sun": {
+              "wall": [
+                8.3974,
+                14.4956
+              ],
+              "game": [
+                1.0124,
+                1.1946
+              ],
+              "render": [
+                8.3335,
+                14.7118
+              ],
+              "rhi": [
+                1.4176,
+                1.5683
+              ],
+              "gpu": [
+                8.2838,
+                13.798
+              ]
+            },
+            "Fields": {
+              "wall": [
+                8.5504,
+                14.7301
+              ],
+              "game": [
+                0.9625,
+                1.2391
+              ],
+              "render": [
+                8.6576,
+                14.3693
+              ],
+              "rhi": [
+                1.4111,
+                1.6305
+              ],
+              "gpu": [
+                7.8384,
+                14.0109
+              ]
+            },
+            "Facade": {
+              "wall": [
+                8.4228,
+                14.3182
+              ],
+              "game": [
+                1.0922,
+                1.2891
+              ],
+              "render": [
+                8.4374,
+                14.0748
+              ],
+              "rhi": [
+                1.5977,
+                1.792
+              ],
+              "gpu": [
+                7.7077,
+                14.0104
+              ]
+            },
+            "Stairs": {
+              "wall": [
+                8.4721,
+                13.0655
+              ],
+              "game": [
+                1.0525,
+                1.3118
+              ],
+              "render": [
+                8.4322,
+                13.0668
+              ],
+              "rhi": [
+                1.5325,
+                1.812
+              ],
+              "gpu": [
+                7.93,
+                13.1365
+              ]
+            },
+            "Pool": {
+              "wall": [
+                8.4134,
+                13.7953
+              ],
+              "game": [
+                1.0752,
+                1.3483
+              ],
+              "render": [
+                8.3648,
+                13.8672
+              ],
+              "rhi": [
+                1.6325,
+                1.8451
+              ],
+              "gpu": [
+                7.7194,
+                13.5931
+              ]
+            },
+            "Clock": {
+              "wall": [
+                8.4521,
+                15.3292
+              ],
+              "game": [
+                1.003,
+                1.2852
+              ],
+              "render": [
+                8.3568,
+                15.2004
+              ],
+              "rhi": [
+                1.5612,
+                1.7543
+              ],
+              "gpu": [
+                7.8602,
+                14.1463
+              ]
+            },
+            "away": {
+              "wall": [
+                8.4435,
+                13.832
+              ],
+              "game": [
+                0.9115,
+                1.1937
+              ],
+              "render": [
+                8.2404,
+                13.9791
+              ],
+              "rhi": [
+                1.356,
+                1.578
+              ],
+              "gpu": [
+                7.7865,
+                13.7615
+              ]
+            },
+            "hotel": {
+              "wall": [
+                8.4506,
+                13.9944
+              ],
+              "game": [
+                1.0242,
+                1.2978
+              ],
+              "render": [
+                8.4196,
+                13.8495
+              ],
+              "rhi": [
+                1.5128,
+                1.8063
+              ],
+              "gpu": [
+                7.9665,
+                13.5524
+              ]
+            }
+          },
+          "gpu_samples": {
+            "Uphill": 165,
+            "Door": 165,
+            "Beds": 165,
+            "North": 165,
+            "East": 165,
+            "Scope": 165,
+            "Sun": 165,
+            "Fields": 165,
+            "Facade": 165,
+            "Stairs": 165,
+            "Pool": 165,
+            "Clock": 165
+          }
+        },
+        {
+          "mode": "after",
+          "milliseconds": {
+            "Uphill": {
+              "wall": [
+                8.3434,
+                13.6736
+              ],
+              "game": [
+                0.8395,
+                1.1126
+              ],
+              "render": [
+                8.3721,
+                13.6688
+              ],
+              "rhi": [
+                1.2858,
+                1.4161
+              ],
+              "gpu": [
+                7.818,
+                13.5393
+              ]
+            },
+            "Door": {
+              "wall": [
+                8.306,
+                14.6253
+              ],
+              "game": [
+                1.1377,
+                1.4166
+              ],
+              "render": [
+                8.2407,
+                14.0054
+              ],
+              "rhi": [
+                1.4229,
+                1.766
+              ],
+              "gpu": [
+                7.6226,
+                13.4975
+              ]
+            },
+            "Beds": {
+              "wall": [
+                8.3089,
+                13.3631
+              ],
+              "game": [
+                1.0142,
+                1.2734
+              ],
+              "render": [
+                8.2811,
+                13.0998
+              ],
+              "rhi": [
+                1.285,
+                1.4927
+              ],
+              "gpu": [
+                7.7806,
+                12.9035
+              ]
+            },
+            "North": {
+              "wall": [
+                8.508,
+                13.7024
+              ],
+              "game": [
+                1.0175,
+                1.2389
+              ],
+              "render": [
+                8.4463,
+                13.5362
+              ],
+              "rhi": [
+                1.3089,
+                1.4486
+              ],
+              "gpu": [
+                7.7225,
+                13.4084
+              ]
+            },
+            "East": {
+              "wall": [
+                8.4009,
+                14.0845
+              ],
+              "game": [
+                1.0019,
+                1.7899
+              ],
+              "render": [
+                8.2746,
+                13.9773
+              ],
+              "rhi": [
+                1.2975,
+                2.6326
+              ],
+              "gpu": [
+                8.1764,
+                12.1519
+              ]
+            },
+            "Scope": {
+              "wall": [
+                8.532,
+                12.6842
+              ],
+              "game": [
+                0.8628,
+                1.5833
+              ],
+              "render": [
+                8.4799,
+                12.5583
+              ],
+              "rhi": [
+                1.2195,
+                1.9657
+              ],
+              "gpu": [
+                7.9179,
+                12.6548
+              ]
+            },
+            "Sun": {
+              "wall": [
+                8.3163,
+                14.5182
+              ],
+              "game": [
+                0.9745,
+                1.2293
+              ],
+              "render": [
+                8.2976,
+                14.2319
+              ],
+              "rhi": [
+                1.2972,
+                1.4498
+              ],
+              "gpu": [
+                8.1238,
+                13.6866
+              ]
+            },
+            "Fields": {
+              "wall": [
+                8.387,
+                13.6336
+              ],
+              "game": [
+                0.9335,
+                1.2194
+              ],
+              "render": [
+                8.3001,
+                13.5853
+              ],
+              "rhi": [
+                1.287,
+                1.4427
+              ],
+              "gpu": [
+                7.7521,
+                13.7838
+              ]
+            },
+            "Facade": {
+              "wall": [
+                8.375,
+                13.4821
+              ],
+              "game": [
+                1.1028,
+                1.4148
+              ],
+              "render": [
+                8.349,
+                13.4021
+              ],
+              "rhi": [
+                1.4317,
+                1.6443
+              ],
+              "gpu": [
+                7.723,
+                13.4202
+              ]
+            },
+            "Stairs": {
+              "wall": [
+                8.5011,
+                14.7175
+              ],
+              "game": [
+                1.061,
+                1.3251
+              ],
+              "render": [
+                8.4712,
+                14.4105
+              ],
+              "rhi": [
+                1.3818,
+                1.5519
+              ],
+              "gpu": [
+                7.8242,
+                14.0139
+              ]
+            },
+            "Pool": {
+              "wall": [
+                8.4341,
+                13.8781
+              ],
+              "game": [
+                1.099,
+                1.3732
+              ],
+              "render": [
+                8.3174,
+                13.8909
+              ],
+              "rhi": [
+                1.3649,
+                1.5731
+              ],
+              "gpu": [
+                7.6985,
+                13.7558
+              ]
+            },
+            "Clock": {
+              "wall": [
+                8.4213,
+                13.8447
+              ],
+              "game": [
+                0.9875,
+                1.2734
+              ],
+              "render": [
+                8.413,
+                13.7874
+              ],
+              "rhi": [
+                1.2938,
+                1.448
+              ],
+              "gpu": [
+                7.6668,
+                13.4379
+              ]
+            },
+            "away": {
+              "wall": [
+                8.3704,
+                13.6736
+              ],
+              "game": [
+                0.8866,
+                1.1722
+              ],
+              "render": [
+                8.3231,
+                13.6688
+              ],
+              "rhi": [
+                1.2867,
+                1.427
+              ],
+              "gpu": [
+                7.775,
+                13.6499
+              ]
+            },
+            "hotel": {
+              "wall": [
+                8.4104,
+                13.8781
+              ],
+              "game": [
+                1.0269,
+                1.349
+              ],
+              "render": [
+                8.3639,
+                13.736
+              ],
+              "rhi": [
+                1.3335,
+                1.6065
+              ],
+              "gpu": [
+                7.8293,
+                13.4528
+              ]
+            }
+          },
+          "gpu_samples": {
+            "Uphill": 165,
+            "Door": 165,
+            "Beds": 165,
+            "North": 165,
+            "East": 165,
+            "Scope": 165,
+            "Sun": 165,
+            "Fields": 165,
+            "Facade": 165,
+            "Stairs": 165,
+            "Pool": 165,
+            "Clock": 165
+          }
+        },
+        {
+          "mode": "after",
+          "milliseconds": {
+            "Uphill": {
+              "wall": [
+                8.3908,
+                13.8057
+              ],
+              "game": [
+                0.8196,
+                1.095
+              ],
+              "render": [
+                8.3977,
+                13.4335
+              ],
+              "rhi": [
+                1.3656,
+                1.5309
+              ],
+              "gpu": [
+                7.9574,
+                13.3945
+              ]
+            },
+            "Door": {
+              "wall": [
+                8.518,
+                14.8702
+              ],
+              "game": [
+                1.1266,
+                1.3791
+              ],
+              "render": [
+                8.481,
+                14.7245
+              ],
+              "rhi": [
+                1.5404,
+                1.8915
+              ],
+              "gpu": [
+                7.7125,
+                13.366
+              ]
+            },
+            "Beds": {
+              "wall": [
+                8.3514,
+                12.6096
+              ],
+              "game": [
+                0.9999,
+                1.2659
+              ],
+              "render": [
+                8.3048,
+                12.4287
+              ],
+              "rhi": [
+                1.38,
+                1.6981
+              ],
+              "gpu": [
+                7.9088,
+                12.6098
+              ]
+            },
+            "North": {
+              "wall": [
+                8.5655,
+                13.777
+              ],
+              "game": [
+                1.0207,
+                1.3312
+              ],
+              "render": [
+                8.4955,
+                13.7663
+              ],
+              "rhi": [
+                1.4628,
+                1.6719
+              ],
+              "gpu": [
+                7.7692,
+                13.8206
+              ]
+            },
+            "East": {
+              "wall": [
+                8.2924,
+                14.2838
+              ],
+              "game": [
+                0.9913,
+                1.3018
+              ],
+              "render": [
+                8.3044,
+                13.8848
+              ],
+              "rhi": [
+                1.4605,
+                1.63
+              ],
+              "gpu": [
+                8.361,
+                11.9697
+              ]
+            },
+            "Scope": {
+              "wall": [
+                8.5487,
+                13.71
+              ],
+              "game": [
+                0.9057,
+                1.2363
+              ],
+              "render": [
+                8.4872,
+                13.5923
+              ],
+              "rhi": [
+                1.3376,
+                1.6325
+              ],
+              "gpu": [
+                8.0691,
+                13.0156
+              ]
+            },
+            "Sun": {
+              "wall": [
+                8.5521,
+                15.5074
+              ],
+              "game": [
+                1.0084,
+                1.8202
+              ],
+              "render": [
+                8.5319,
+                15.3324
+              ],
+              "rhi": [
+                1.4487,
+                2.5057
+              ],
+              "gpu": [
+                8.2848,
+                14.2016
+              ]
+            },
+            "Fields": {
+              "wall": [
+                8.3873,
+                14.0353
+              ],
+              "game": [
+                0.9376,
+                1.2028
+              ],
+              "render": [
+                8.2948,
+                13.7378
+              ],
+              "rhi": [
+                1.3955,
+                1.5029
+              ],
+              "gpu": [
+                7.8315,
+                13.3501
+              ]
+            },
+            "Facade": {
+              "wall": [
+                8.4615,
+                13.6593
+              ],
+              "game": [
+                1.1159,
+                1.2861
+              ],
+              "render": [
+                8.343,
+                13.6383
+              ],
+              "rhi": [
+                1.5771,
+                1.7927
+              ],
+              "gpu": [
+                7.7122,
+                13.4963
+              ]
+            },
+            "Stairs": {
+              "wall": [
+                8.4629,
+                13.9796
+              ],
+              "game": [
+                1.0342,
+                1.333
+              ],
+              "render": [
+                8.4828,
+                13.6114
+              ],
+              "rhi": [
+                1.4826,
+                1.7078
+              ],
+              "gpu": [
+                7.9642,
+                13.4268
+              ]
+            },
+            "Pool": {
+              "wall": [
+                8.4371,
+                13.4908
+              ],
+              "game": [
+                1.0295,
+                1.2108
+              ],
+              "render": [
+                8.3926,
+                13.4025
+              ],
+              "rhi": [
+                1.4873,
+                1.6323
+              ],
+              "gpu": [
+                7.7264,
+                13.5566
+              ]
+            },
+            "Clock": {
+              "wall": [
+                8.5932,
+                14.2638
+              ],
+              "game": [
+                0.9941,
+                1.22
+              ],
+              "render": [
+                8.477,
+                13.9152
+              ],
+              "rhi": [
+                1.4996,
+                1.6338
+              ],
+              "gpu": [
+                7.6243,
+                13.8085
+              ]
+            },
+            "away": {
+              "wall": [
+                8.3883,
+                13.8834
+              ],
+              "game": [
+                0.89,
+                1.1665
+              ],
+              "render": [
+                8.3406,
+                13.6178
+              ],
+              "rhi": [
+                1.3846,
+                1.5131
+              ],
+              "gpu": [
+                7.8994,
+                13.3583
+              ]
+            },
+            "hotel": {
+              "wall": [
+                8.4728,
+                14.0728
+              ],
+              "game": [
+                1.0259,
+                1.3185
+              ],
+              "render": [
+                8.4087,
+                13.9057
+              ],
+              "rhi": [
+                1.472,
+                1.7543
+              ],
+              "gpu": [
+                7.9405,
+                13.6907
+              ]
+            }
+          },
+          "gpu_samples": {
+            "Uphill": 165,
+            "Door": 165,
+            "Beds": 165,
+            "North": 165,
+            "East": 165,
+            "Scope": 165,
+            "Sun": 165,
+            "Fields": 165,
+            "Facade": 165,
+            "Stairs": 165,
+            "Pool": 165,
+            "Clock": 165
+          }
+        },
+        {
+          "mode": "before",
+          "milliseconds": {
+            "Uphill": {
+              "wall": [
+                8.3189,
+                13.3202
+              ],
+              "game": [
+                0.8725,
+                1.1413
+              ],
+              "render": [
+                8.2298,
+                14.3562
+              ],
+              "rhi": [
+                1.253,
+                1.4539
+              ],
+              "gpu": [
+                7.7603,
+                13.4628
+              ]
+            },
+            "Door": {
+              "wall": [
+                8.4016,
+                13.5963
+              ],
+              "game": [
+                1.1172,
+                1.3662
+              ],
+              "render": [
+                8.2585,
+                13.2935
+              ],
+              "rhi": [
+                1.4582,
+                1.8404
+              ],
+              "gpu": [
+                7.6173,
+                13.1749
+              ]
+            },
+            "Beds": {
+              "wall": [
+                8.336,
+                13.3107
+              ],
+              "game": [
+                1.0764,
+                1.3696
+              ],
+              "render": [
+                8.2952,
+                12.9808
+              ],
+              "rhi": [
+                1.3379,
+                1.5993
+              ],
+              "gpu": [
+                7.7729,
+                13.2426
+              ]
+            },
+            "North": {
+              "wall": [
+                8.3604,
+                14.1832
+              ],
+              "game": [
+                1.0934,
+                1.3398
+              ],
+              "render": [
+                8.3315,
+                14.2644
+              ],
+              "rhi": [
+                1.4032,
+                1.6174
+              ],
+              "gpu": [
+                7.6914,
+                13.8158
+              ]
+            },
+            "East": {
+              "wall": [
+                8.3605,
+                14.1049
+              ],
+              "game": [
+                1.0022,
+                1.2437
+              ],
+              "render": [
+                8.3378,
+                13.8228
+              ],
+              "rhi": [
+                1.3393,
+                1.5349
+              ],
+              "gpu": [
+                8.2359,
+                11.6539
+              ]
+            },
+            "Scope": {
+              "wall": [
+                8.4932,
+                12.7581
+              ],
+              "game": [
+                0.8863,
+                1.1124
+              ],
+              "render": [
+                8.4964,
+                12.8054
+              ],
+              "rhi": [
+                1.2265,
+                1.4199
+              ],
+              "gpu": [
+                7.9544,
+                12.6865
+              ]
+            },
+            "Sun": {
+              "wall": [
+                8.4509,
+                14.7433
+              ],
+              "game": [
+                1.08,
+                1.3612
+              ],
+              "render": [
+                8.3521,
+                14.4834
+              ],
+              "rhi": [
+                1.3967,
+                1.7923
+              ],
+              "gpu": [
+                8.5647,
+                13.4864
+              ]
+            },
+            "Fields": {
+              "wall": [
+                8.4985,
+                15.4374
+              ],
+              "game": [
+                0.9387,
+                1.1909
+              ],
+              "render": [
+                8.4407,
+                15.3183
+              ],
+              "rhi": [
+                1.3006,
+                1.4319
+              ],
+              "gpu": [
+                7.8588,
+                14.4706
+              ]
+            },
+            "Facade": {
+              "wall": [
+                8.409,
+                14.399
+              ],
+              "game": [
+                1.1301,
+                1.5096
+              ],
+              "render": [
+                8.3982,
+                14.1587
+              ],
+              "rhi": [
+                1.4922,
+                1.9003
+              ],
+              "gpu": [
+                7.7433,
+                13.9203
+              ]
+            },
+            "Stairs": {
+              "wall": [
+                8.4466,
+                13.5437
+              ],
+              "game": [
+                1.0217,
+                1.2277
+              ],
+              "render": [
+                8.3633,
+                13.0962
+              ],
+              "rhi": [
+                1.3652,
+                1.5998
+              ],
+              "gpu": [
+                7.8618,
+                13.0319
+              ]
+            },
+            "Pool": {
+              "wall": [
+                8.5316,
+                14.6859
+              ],
+              "game": [
+                1.021,
+                1.2838
+              ],
+              "render": [
+                8.4704,
+                14.3631
+              ],
+              "rhi": [
+                1.5014,
+                1.6527
+              ],
+              "gpu": [
+                7.673,
+                13.5235
+              ]
+            },
+            "Clock": {
+              "wall": [
+                8.5665,
+                14.5205
+              ],
+              "game": [
+                1.0373,
+                1.2634
+              ],
+              "render": [
+                8.4815,
+                14.6753
+              ],
+              "rhi": [
+                1.4079,
+                1.6268
+              ],
+              "gpu": [
+                7.53,
+                13.8348
+              ]
+            },
+            "away": {
+              "wall": [
+                8.4001,
+                14.7721
+              ],
+              "game": [
+                0.8991,
+                1.1833
+              ],
+              "render": [
+                8.3637,
+                14.8952
+              ],
+              "rhi": [
+                1.2883,
+                1.4395
+              ],
+              "gpu": [
+                7.813,
+                13.9975
+              ]
+            },
+            "hotel": {
+              "wall": [
+                8.4454,
+                14.1428
+              ],
+              "game": [
+                1.0447,
+                1.3303
+              ],
+              "render": [
+                8.4015,
+                13.8903
+              ],
+              "rhi": [
+                1.4021,
+                1.6799
+              ],
+              "gpu": [
+                7.8778,
+                13.405
+              ]
+            }
+          },
+          "gpu_samples": {
+            "Uphill": 165,
+            "Door": 165,
+            "Beds": 165,
+            "North": 165,
+            "East": 165,
+            "Scope": 165,
+            "Sun": 165,
+            "Fields": 165,
+            "Facade": 165,
+            "Stairs": 165,
+            "Pool": 165,
+            "Clock": 165
+          }
+        }
+      ],
+      "paired_median_ms_after_minus_before": {
+        "Uphill": {
+          "wall": [
+            0.1295,
+            0.0719
+          ],
+          "game": [
+            -0.0279,
+            -0.0529
+          ],
+          "render": [
+            0.3121,
+            0.1679
+          ],
+          "rhi": [
+            0.0588,
+            0.1126
+          ],
+          "gpu": [
+            0.2137,
+            0.1971
+          ]
+        },
+        "Door": {
+          "wall": [
+            -0.1055,
+            0.1164
+          ],
+          "game": [
+            0.0089,
+            0.0094
+          ],
+          "render": [
+            -0.1743,
+            0.2225
+          ],
+          "rhi": [
+            -0.1659,
+            0.0822
+          ],
+          "gpu": [
+            -0.3578,
+            0.0952
+          ]
+        },
+        "Beds": {
+          "wall": [
+            -0.0615,
+            0.0154
+          ],
+          "game": [
+            0.0332,
+            -0.0765
+          ],
+          "render": [
+            -0.0614,
+            0.0096
+          ],
+          "rhi": [
+            -0.1757,
+            0.0421
+          ],
+          "gpu": [
+            -0.0292,
+            0.1359
+          ]
+        },
+        "North": {
+          "wall": [
+            -0.1676,
+            0.2051
+          ],
+          "game": [
+            -0.0166,
+            -0.0727
+          ],
+          "render": [
+            -0.1807,
+            0.164
+          ],
+          "rhi": [
+            -0.2038,
+            0.0596
+          ],
+          "gpu": [
+            -0.1159,
+            0.0778
+          ]
+        },
+        "East": {
+          "wall": [
+            0.0108,
+            -0.0681
+          ],
+          "game": [
+            0.0122,
+            -0.0109
+          ],
+          "render": [
+            -0.1086,
+            -0.0334
+          ],
+          "rhi": [
+            -0.1127,
+            0.1212
+          ],
+          "gpu": [
+            -0.1855,
+            0.1251
+          ]
+        },
+        "Scope": {
+          "wall": [
+            0.0447,
+            0.0555
+          ],
+          "game": [
+            -0.0124,
+            0.0194
+          ],
+          "render": [
+            -0.0491,
+            -0.0092
+          ],
+          "rhi": [
+            -0.08,
+            0.1111
+          ],
+          "gpu": [
+            -0.1269,
+            0.1147
+          ]
+        },
+        "Sun": {
+          "wall": [
+            -0.0811,
+            0.1012
+          ],
+          "game": [
+            -0.0379,
+            -0.0716
+          ],
+          "render": [
+            -0.0359,
+            0.1798
+          ],
+          "rhi": [
+            -0.1204,
+            0.052
+          ],
+          "gpu": [
+            -0.16,
+            -0.2799
+          ]
+        },
+        "Fields": {
+          "wall": [
+            -0.1634,
+            -0.1112
+          ],
+          "game": [
+            -0.029,
+            -0.0011
+          ],
+          "render": [
+            -0.3575,
+            -0.1459
+          ],
+          "rhi": [
+            -0.1241,
+            0.0949
+          ],
+          "gpu": [
+            -0.0863,
+            -0.0273
+          ]
+        },
+        "Facade": {
+          "wall": [
+            -0.0478,
+            0.0525
+          ],
+          "game": [
+            0.0106,
+            -0.0142
+          ],
+          "render": [
+            -0.0884,
+            -0.0552
+          ],
+          "rhi": [
+            -0.166,
+            0.0849
+          ],
+          "gpu": [
+            0.0153,
+            -0.0311
+          ]
+        },
+        "Stairs": {
+          "wall": [
+            0.029,
+            0.0163
+          ],
+          "game": [
+            0.0085,
+            0.0125
+          ],
+          "render": [
+            0.039,
+            0.1195
+          ],
+          "rhi": [
+            -0.1507,
+            0.1174
+          ],
+          "gpu": [
+            -0.1058,
+            0.1024
+          ]
+        },
+        "Pool": {
+          "wall": [
+            0.0207,
+            -0.0945
+          ],
+          "game": [
+            0.0238,
+            0.0085
+          ],
+          "render": [
+            -0.0474,
+            -0.0778
+          ],
+          "rhi": [
+            -0.2676,
+            -0.0141
+          ],
+          "gpu": [
+            -0.0209,
+            0.0534
+          ]
+        },
+        "Clock": {
+          "wall": [
+            -0.0308,
+            0.0267
+          ],
+          "game": [
+            -0.0155,
+            -0.0432
+          ],
+          "render": [
+            0.0562,
+            -0.0045
+          ],
+          "rhi": [
+            -0.2674,
+            0.0917
+          ],
+          "gpu": [
+            -0.1934,
+            0.0943
+          ]
+        },
+        "away": {
+          "wall": [
+            -0.0731,
+            -0.0118
+          ],
+          "game": [
+            -0.0249,
+            -0.0091
+          ],
+          "render": [
+            0.0827,
+            -0.0231
+          ],
+          "rhi": [
+            -0.0693,
+            0.0963
+          ],
+          "gpu": [
+            -0.0115,
+            0.0864
+          ]
+        },
+        "hotel": {
+          "wall": [
+            -0.0402,
+            0.0274
+          ],
+          "game": [
+            0.0027,
+            -0.0188
+          ],
+          "render": [
+            -0.0557,
+            0.0072
+          ],
+          "rhi": [
+            -0.1793,
+            0.0699
+          ],
+          "gpu": [
+            -0.1372,
+            0.0627
+          ]
+        }
+      },
+      "above_control_ms": {
+        "wall": [
+          0.0329,
+          0.0392
+        ],
+        "game": [
+          0.0276,
+          -0.0097
+        ],
+        "render": [
+          -0.1384,
+          0.0303
+        ],
+        "rhi": [
+          -0.11,
+          -0.0264
+        ],
+        "gpu": [
+          -0.1257,
+          -0.0237
+        ]
+      }
+    }
+  }
+}

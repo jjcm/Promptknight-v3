@@ -1,6 +1,8 @@
 # Grand Sunspire and the ridge paths
 
-[Explore all 60 rooms](../Proof/Validation/Island/088/GrandSunspire.html) · [Compare 70 views](../Proof/Validation/Island/088/Sunspire.html)
+[Watch the 2:06 tour](../Proof/Validation/Island/088/Sunspire.mp4) · [Explore all 60 rooms](../Proof/Validation/Island/088/GrandSunspire.html) · [Compare 70 views](../Proof/Validation/Island/088/Sunspire.html) · [Test results](../Proof/Validation/Island/088/Sunspire.json)
+
+The silent film follows the road from Goldwind through the hotel to the rooftop clock. It has ten chapters. Jump to **0:26** for the postcard stairs, **0:52** for the music salon, **1:14** for the fish fountain or **1:51** for the four planets.
 
 Download either HTML file and open it in a browser. Each works offline. In the room guide, choose a floor and click a room on the plan. Select **Cutaway** to see how the two staircases connect. In the comparison, drag the divider across a scene or use the arrow keys to move between cameras. All views come from Unreal. The comparison starts at the first playable hotel in `757948e` and ends at `ded0e48`.
 
@@ -103,6 +105,14 @@ Look out from the west balconies for a chess problem. White can end the game in 
 * Each HOTEL sign hangs from three piers. Take them out from the top down and the sign stays up until the lowest mounting breaks. Its twin across the hotel stays in place.
 * The eight forecourt lamps have independent health. A shot through a broken lamp can reach the pavement. Destroy the pavement to take out its fixtures, including the taxi shelter on the north side.
 * Damage and room paths use the same coordinates on all clients. Draw details never add gameplay objects on just one platform.
+
+### Checks on the 0.8.8 build
+
+[The results](../Proof/Validation/Island/088/Sunspire.json) cover game code at `ded0e48`. The hotel has 1,008 panels and 2,698 collision bodies. All 120 approaches to guest rooms passed, along with 17,940 checks of what breaks, what stays and what comes back after a reset. Cars completed all 54 runs up and down the taxi road without a collision.
+
+In a private match with 98 bots, a Linux host and a Windows guest landed on the roof, shot out the clock and broke through the floors to reception. Both players saw the same marker, traded a shotgun and shells, finished 23rd and returned to the same party. We ran both clients on one Linux machine, with the Windows build under Wine and DXVK. We still need a native Windows playtest.
+
+On an Apple M2 Ultra, the remodel had little effect on the 7,920 frames in the [editor comparison](#compare-two-builds). Median GPU time looking at the hotel fell by 0.14 ms in the first pair of runs and rose by 0.06 ms in the second. At the distant north camera, the renderer omitted 516,897 of 1,109,604 triangles across the sampled components of the intact hotel. Close and scoped views kept all of that detail. See [distant detail](#distant-detail) for the image comparisons.
 
 ### Checking an edit in Unreal
 
