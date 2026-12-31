@@ -17,6 +17,15 @@ namespace NightSkyDrive
     };
     inline FVector2D Point(int I){return FVector2D(Way[I].X,Way[I].Y);}
 
+    inline FTransform Gateway()
+    {
+        const int Mid=52;
+        const FVector2D Down=(Point(Mid+1)-Point(Mid-1)).GetSafeNormal();
+        auto Center=Hotel().Origin+FVector(Point(Mid),0.);
+        Center.Z=NightReach::Height(Center.X,Center.Y);
+        return FTransform(FQuat(FVector::UpVector,FMath::Atan2(Down.Y,Down.X)),Center);
+    }
+
     // Encode lateral offset continuously through zero. Interpolating an
     // unsigned distance on 3.75 m triangles pinches a track at diagonals.
     // The second coordinate fades the ink into the apron and through road.

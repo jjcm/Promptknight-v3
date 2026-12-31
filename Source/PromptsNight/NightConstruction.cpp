@@ -3,6 +3,7 @@
 #include "Wardrobe.h"
 #if !UE_BUILD_SHIPPING
 #include "NightAtlas.h"
+#include "NightSkyDrive.h"
 #include "NightCartography.h"
 #include "NightScarps.h"
 #include "NightTile.h"
@@ -1015,6 +1016,30 @@ bool NightChecks::Construction(UWorld* World)
                 for(int Lamp:Lamps)if(!A.IsLive(Lamp))return false;
                 if(Above(3010,780,86,-5)!=Slab || !A.IsLive(Feature))return false;
             }
+            // Shoot the nameboard, then shoot just one pier each time.
+            // The other side must stay standing and keep its collision.
+            const FTransform Gate=NightSkyDrive::Gateway();
+            auto GatePanel=[&](double Across,double Up)
+            {
+                FHitResult Hit;
+                const V From=Gate.TransformPosition(V(140.,Across,Up));
+                const V To=Gate.TransformPosition(V(-140.,Across,Up));
+                return World->LineTraceSingleByChannel(Hit,From,To,ECC_Visibility)?Land->Breakable(Hit):INDEX_NONE;
+            };
+            const int Beam=GatePanel(0,526),L=GatePanel(-523,282),R=GatePanel(523,282);
+            if(!A.IsLive(Beam) || !A.IsLive(L) || !A.IsLive(R) || L==R ||
+                GatePanel(0,686)!=Beam || GatePanel(-523,695)!=L || GatePanel(523,695)!=R)return false;
+            for(int Target:{Beam,L,R})
+            {
+                const V Hit=Gate.TransformPosition(Target==Beam?V(0,0,526):V(0,Target==L?-523.:523.,282));
+                if(!Land->Strike(Target,A.Panels[Target].Strength,Hit,V::UpVector) ||
+                    GatePanel(0,526)!=INDEX_NONE || GatePanel(0,686)!=INDEX_NONE || A.IsLive(Beam) ||
+                    GatePanel(-523,282)!=(Target==L?INDEX_NONE:L) || GatePanel(523,282)!=(Target==R?INDEX_NONE:R))return false;
+                State->Damage.Clear();
+                Land->Restore();
+                if(GatePanel(0,526)!=Beam || GatePanel(-523,282)!=L || GatePanel(523,282)!=R)return false;
+            }
+            UE_LOG(LogTemp,Display,TEXT("Sunspire gate. Three support and reset cases passed"));
             UE_LOG(LogTemp,Display,TEXT("Sunspire entrances. Two clear approaches, eight independent lamps, both aprons restored"));
             UE_LOG(LogTemp,Display,TEXT("Sunspire teardown. %d suites, %d balconies, %d checks, %d issues"),
                    Suites,Terraces,Checks,Failures);
