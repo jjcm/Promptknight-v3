@@ -277,13 +277,7 @@ bool ANightPilot::BagKey(FKey Key)
         ServerAction(NightKeys::QuickUse,0);
         return true;
     }
-    if(Key==EKeys::I)
-    {
-        BagDetails=!BagDetails;
-        return true;
-    }
     const bool Browse=Key==EKeys::Up || Key==EKeys::Down;
-    if(Browse)BagDetails=true;
     const bool Move=Key==EKeys::Left || Key==EKeys::Right;
     if(!Browse && !Move && Digit<0 && Key!=EKeys::Q && Key!=EKeys::Enter && Key!=EKeys::F)return false;
     int Row=BagPreview(*F);
@@ -590,18 +584,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
                 return true;
             }
             FString Kind,Value;
-            if(Tag.RemoveFromStart(TEXT("inspect.")))
-            {
-                const int Id=FCString::Atoi(*Tag);
-                if(auto* F=Fighter();F && Id>=0 && Id<HammerFocus)
-                    if(const auto* Selected=F->FindWeapon(Id%NightRules::Ammo,Id/NightRules::Ammo))
-                    {
-                        BagDetails=!BagDetails || BagPreview(*F)!=Selected->Key();
-                        BagFocus=Id;
-                    }
-            }
-            else if(Tag==TEXT("bagdetails"))BagDetails=!BagDetails;
-            else if(Tag.RemoveFromStart(TEXT("bag.")) && Tag.Split(TEXT("."),&Kind,&Value))
+            if(Tag.RemoveFromStart(TEXT("bag.")) && Tag.Split(TEXT("."),&Kind,&Value))
                 ServerAction(FCString::Atoi(*Kind),FCString::Atoi(*Value));
         }
         return true;
@@ -779,7 +762,6 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
                 if(Before.Contains(EKeys::SpaceBar) && NightKeys::Driving(Fighter()))HeldKeys.Add(EKeys::SpaceBar);
             }
             DragRow=INDEX_NONE;
-            BagDetails=false;
             BagFocus=BagHover=INDEX_NONE;
             InventoryHeld=Tab && !Watching;
             TabMap=Tab && Watching;

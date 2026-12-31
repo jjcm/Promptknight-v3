@@ -18,7 +18,7 @@ def inspect(source,require_fruit=False):
     log=source.read_text(errors='replace')
     assert all(flag in log for flag in ('-NightSandbox','-NightExercise=skipper','-NightAuditLoot'))
     assert not any(key in log.lower() for key in (
-        'ensure condition failed','fatal error:', 'drop discrepancy', 'assertion failed',
+        'ensure condition failed','fatal error:', 'drop discrepancy', 'inventory slot discrepancy', 'assertion failed',
         'failed to compile material','error: failed to load'))
     [(skin,size)]=re.findall(r'Night deployed with (\w+) \((\d+) in match\)',log)
     assert int(size)==100

@@ -533,7 +533,11 @@ struct FArsenalCourse
             break;
         case 51:
             if(Age<.45f)return;
-            if(Loot || Hero.Tonics!=2)return Fail(TEXT("automatic stack refill"));
+            if(!Loot || Hero.Tonics!=1)return Fail(TEXT("automatic bottle refill"));
+            Key(true);
+            Key(false);
+            if(Hero.Tonics!=2 || Hero.SupplyAt(4)!=1 || Hero.SupplyAt(3)!=1)
+                return Fail(TEXT("one slot per bottle"));
             Spawn(Tonic,0,25.);
             To(58);
             break;
@@ -542,7 +546,7 @@ struct FArsenalCourse
             if(!Loot || Hero.Tonics!=2)return Fail(TEXT("automatic pickup spent a slot"));
             Key(true);
             Key(false);
-            if(Hero.Tonics!=3)return Fail(TEXT("explicit third bottle"));
+            if(Hero.Tonics!=3 || Hero.SupplyAt(2)!=1)return Fail(TEXT("explicit third bottle"));
             Spawn(Tonic,0,20.);
             To(52);
             break;
@@ -558,6 +562,8 @@ struct FArsenalCourse
             if(Age<.3f)return;
             if(!Loot || Slot.Spare!=Stats.Supply/4 || Loot->Cargo.Remaining.Num()!=Ammo ||
                 Loot->Cargo.Remaining[Kind]!=Stats.Supply-Slot.Spare)return Fail(TEXT("unowned ammo soft cap"));
+            Hero.Tonics=0;
+            Hero.SyncStacks();
             Slot=Old;
             Slot.Spare=1;
             Loot->SetActorLocation(Floor+FVector(157,0,3));

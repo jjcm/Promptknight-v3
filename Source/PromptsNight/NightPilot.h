@@ -324,7 +324,6 @@ public:
     static constexpr int HammerFocus=NightRules::Ammo*NightRules::Variants;
     int DragRow=INDEX_NONE, DragWeapon=INDEX_NONE;
     UFUNCTION(Server,Reliable) void ServerSwapRows(int32 From,int32 To,int32 ExpectedFrom,int32 ExpectedTo);
-    bool BagDetails=false;
     int BagFocus=INDEX_NONE, BagHover=INDEX_NONE;
     int BagPreview(const ANightFighter& Who) const;
     bool BagKey(FKey Key);

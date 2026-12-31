@@ -156,7 +156,9 @@ public:
     UFUNCTION(NetMulticast,Unreliable)
     void ToolContact(FVector_NetQuantize Spot,FVector_NetQuantizeNormal Face,bool Player,bool Breakable);
     void Reload();
-    void Heal();
+    void Heal(int Row=INDEX_NONE);
+    static constexpr int NectarLimit=3, NectarGain=55, FruitPerSlot=2;
+    static constexpr int FruitStart(int Stack){return (Stack-NectarLimit)*FruitPerSlot;}
     void Cycle(int Slot);
     void CycleKey(int Key);
     void MoveWeapon(int Request);
@@ -307,6 +309,8 @@ private:
     friend struct FNightMotorCourse;
 #endif
     friend struct FNightFruit;
+    int DrinkingRow=INDEX_NONE;
+    void RemoveBottle(int Row);
     int32 FruitSerial=0;
     void PackFruit(int Kind);
     bool CanHandleInventory() const;

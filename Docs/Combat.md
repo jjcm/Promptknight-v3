@@ -12,7 +12,7 @@ Each model has a distinct close report. The mix blends into an outdoor tail from
 
 ### Inspect your weapons
 
-Hold **Tab** in a match or in practice. The inventory opens with all five ammo pools. Click **Details**, press **I**, or browse with **Up / Down** to compare weapons without equipping them. **Enter** draws the highlighted gun. Press **I** to hide details. The numbers beside each gun show loaded rounds and spare ammo. **F** is your hammer slot. Drop the whole weapon from its row or share up to one magazine of spare rounds from the ammo panel. Weapons and supply stacks share five reorderable rows above the ammo strip. [Pack, use or share supplies](Play.md#field-supplies) without changing weapons. Release **Tab** or press **Esc** to return. The match keeps running, so find cover first. **M** opens the map.
+Hold **Tab** in a match or in practice. The inventory opens with all five ammo pools. Hover an item or browse with **Up / Down** to compare weapons without equipping them. **Enter** draws the highlighted gun. The numbers beside each gun show loaded rounds and spare ammo. **F** is your hammer slot. Drop the whole weapon from its row or share up to one magazine of spare rounds from the ammo panel. Weapons and supply stacks share five reorderable rows above the ammo strip. [Pack, use or share supplies](Play.md#field-supplies) without changing weapons. Release **Tab** or press **Esc** to return. The match keeps running, so find cover first. **M** opens the map.
 
 The highlighted column shows your gun. Its two neighbours show the other models at the same rarity, including the parts they would have at that tier. Each bar shows a value relative to the largest in its row. A longer reload bar means more time spent reloading.
 
@@ -143,7 +143,7 @@ In a squad, the first lethal hit can [down a player](Play.md#rescue-and-results)
 
 Each gun keeps its loaded magazine. Spare rounds land beside it in a separate pile with a distinct model for pistol, SMG, rifle, shotgun or sniper ammunition. Walk over the pile or press **E** to take compatible rounds without swapping your gun. If the server cannot place a pile, the reserve stays with that gun. A duplicate empty gun can still give a rarity upgrade.
 
-Each piece of carried fruit lands separately and keeps its variety and effect. Press **E** to start a Nectar stack in a free slot. Walking over a bottle fills a half stack. The server checks reach, line of sight and the three-bottle limit. Spent armour and Tidebreaker stay out of the loot pool.
+Each piece of carried fruit lands separately and keeps its variety and effect. Press **E** to take a bottle of Nectar. Each bottle uses a slot. Two fruit can share a slot. The server checks reach, line of sight and the three-bottle limit. Spent armour and Tidebreaker stay out of the loot pool.
 
 [Compare Sunstreak finishes](../Proof/Combat/Sunstreak.png) · [Watch all five weapons](../Proof/Combat/Armory.mp4) · [View the in-game footage](../Proof/Combat/Finishes.mp4) · [Watch the duel and pickup](../Proof/Combat/Duel.mp4)
 
