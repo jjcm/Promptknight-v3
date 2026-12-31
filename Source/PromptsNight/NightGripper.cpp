@@ -319,7 +319,11 @@ void UPerformer::Grippers(const FNightDrive* Action)
     for(int Side=0;Side<2;++Side)
         DrawLink(Mesh,FNightGripper::Solve(*Action,Side,Fit.Pad(*Rig,Space,Side)),Side,Action->Seated);
     const bool NewShape=Action->Seated!=WasDriving || !Assist || AssistCount!=Mesh.P.Num();
-    if(!Assist)Assist=Mesh.Render(this);
+    if(!Assist)
+    {
+        Assist=Mesh.Render(this);
+        if(FramingScope)FramePart(Assist);
+    }
     else if(NewShape)Mesh.Section(Assist,0,TEXT("Enamel"));
     else Assist->UpdateMeshSection_LinearColor(0,Mesh.P,Mesh.N,Mesh.UV,Mesh.Colors,{},false);
     AssistCount=Mesh.P.Num();

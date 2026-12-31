@@ -20,6 +20,9 @@ public:
     TSharedPtr<FNightRig> Rig;
     bool Dress(const FString& Id);
     void FrameForScope(bool Active);
+#if !UE_BUILD_SHIPPING
+    bool CheckScopeParts(bool Active) const;
+#endif
     void ShowZones(bool Enabled);
     void Ward(FVector Point,float Progress,bool Broken,FVector Axis=FVector::UpVector,float Heat=0);
     void Shade(const FNightGround* Ground,float Altitude=0.f);
@@ -48,12 +51,17 @@ public:
     const FNightFrame& CurrentPose() const { return Display; }
 
 private:
+    virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
+    void FramePart(class UPrimitiveComponent* Piece) const;
+    bool FramingScope=false;
     friend class UWardrobe;
     friend struct FNightBurst;
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Barrier;
     void ApplyDrive(const FNightDrive& Driver,float Delta,int Weapon);
     UPROPERTY(Transient) TObjectPtr<UPoseableMeshComponent> Skin;
     UPROPERTY(Transient) TObjectPtr<class USkeletalMeshComponent> ScopeShadow;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> RifleShadow;
+    int ShadowModel=-1,ShadowRank=-1;
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Prop;
     UPROPERTY(Transient) TObjectPtr<UMaterialInterface> Enamel;
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Sweep;

@@ -118,15 +118,51 @@ bool UPerformer::Dress(const FString& Id)
     return true;
 }
 
+FBoxSphereBounds UPerformer::CalcBounds(const FTransform& LocalToWorld) const
+{
+    if(!FramingScope || !Rig)return Super::CalcBounds(LocalToWorld);
+    // Culling uses the narrow world frustum before the GPU widens the
+    // local player's view. Include the arm reach and a long gun as well.
+    const double Reach=double(Rig->Dimensions.Size())+120.;
+    return FBoxSphereBounds(FSphere(FVector(0.,0.,.5*Rig->Dimensions.Z),Reach)).TransformBy(LocalToWorld);
+}
+
+void UPerformer::FramePart(UPrimitiveComponent* Piece) const
+{
+    if(!Piece)return;
+    Piece->bUseAttachParentBound=FramingScope;
+    Piece->UpdateBounds();
+    Piece->SetFirstPersonPrimitiveType(FramingScope?EFirstPersonPrimitiveType::FirstPerson:EFirstPersonPrimitiveType::None);
+}
+
 void UPerformer::FrameForScope(bool Active)
 {
-    const auto Type=Active?EFirstPersonPrimitiveType::FirstPerson:EFirstPersonPrimitiveType::None;
-    if(!Skin || Skin->FirstPersonPrimitiveType==Type)return;
+    if(!Skin)return;
+    // Reuse the whole pickup mesh for a single world-space rifle shadow.
+    // A tier or model change can happen while zoom is still settling.
+    const bool Rifle=Active && Equipped==NightRules::Sniper && Prop->IsVisible();
+    if(Rifle && (ShadowModel!=AppliedModel || ShadowRank!=AppliedRank))
+    {
+        if(!RifleShadow)
+        {
+            RifleShadow=Part<UProceduralMeshComponent>(Prop);
+            RifleShadow->SetHiddenInGame(true);
+            RifleShadow->SetCastHiddenShadow(true);
+        }
+        GetWorld()->GetSubsystem<UWardrobe>()->DressProp(RifleShadow,Equipped,AppliedRank,AppliedModel);
+        ShadowModel=AppliedModel;
+        ShadowRank=AppliedRank;
+    }
+    if(RifleShadow)RifleShadow->SetCastShadow(Rifle);
+
+    if(FramingScope==Active)return;
+    FramingScope=Active;
+    UpdateBounds();
     // The body, eyes and held gun must share a projection. Never move a
-    // bone or the physical muzzle, even for one frame.
+    // bone or the physical muzzle, even for one frame. Update the prop
+    // before its children so they inherit the wearer's culling bounds.
     UPrimitiveComponent* Parts[]={Skin,Cornea,Lids,Prop,Cell,Slide,Connector,Assist,Thruster};
-    for(auto* PartMesh:Parts)
-        if(PartMesh)PartMesh->SetFirstPersonPrimitiveType(Type);
+    for(auto* Piece:Parts)FramePart(Piece);
 
     // First-person primitives lose their world shadows. Share the existing
     // posed bones with a hidden caster only on the local camera subject.
@@ -148,6 +184,27 @@ void UPerformer::FrameForScope(bool Active)
         ScopeShadow->SetCastShadow(Active);
     }
 }
+
+#if !UE_BUILD_SHIPPING
+bool UPerformer::CheckScopeParts(bool Active) const
+{
+    if(!Skin)return !FApp::CanEverRender();
+    const auto Type=Active?EFirstPersonPrimitiveType::FirstPerson:EFirstPersonPrimitiveType::None;
+    UPrimitiveComponent* Parts[]={Skin,Cornea,Lids,Prop,Cell,Slide,Connector,Assist,Thruster};
+    for(const auto* Piece:Parts)
+    {
+        if(!Piece)continue;
+        if(Piece->FirstPersonPrimitiveType!=Type || Piece->bUseAttachParentBound!=Active)return false;
+        if(Active && (!Piece->Bounds.Origin.Equals(Bounds.Origin,.01) ||
+                      !Piece->Bounds.BoxExtent.Equals(Bounds.BoxExtent,.01)))return false;
+    }
+    const bool Rifle=Active && Equipped==NightRules::Sniper && Prop->IsVisible();
+    if((RifleShadow && RifleShadow->CastShadow)!=Rifle || (ScopeShadow && ScopeShadow->CastShadow)!=Active)return false;
+    if(Active && (!ScopeShadow->bHiddenInGame || ScopeShadow->LeaderPoseComponent.Get()!=Skin.Get()))return false;
+    return !Rifle || (RifleShadow->bHiddenInGame && RifleShadow->GetNumSections()>0 &&
+                      ShadowModel==AppliedModel && ShadowRank==AppliedRank);
+}
+#endif
 
 void UPerformer::ShowZones(bool Enabled)
 {

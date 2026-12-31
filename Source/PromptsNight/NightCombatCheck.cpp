@@ -68,6 +68,7 @@ namespace
         FVector2D PreviousAim;
         FNightProjection Projection;
         double LargestStep=0.;
+        int Framed=0;
         bool AimTransition(ANightPilot& Pilot,ANightFighter& Hero,int Frame,int Hz)
         {
             using namespace NightRules;
@@ -78,6 +79,8 @@ namespace
             if(I>=int(UE_ARRAY_COUNT(Guns)))return true;
             if(!Frame)
             {
+                Pilot.SetViewTarget(&Hero);
+                Framed=0;
                 Hero.GetCharacterMovement()->StopMovementImmediately();
                 Hero.GetCharacterMovement()->DisableMovement();
                 Hero.SetActorLocationAndRotation(FVector(0.,0.,18000.),FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
@@ -153,6 +156,20 @@ namespace
             if(View.bUseFirstPersonParameters && (!Transition || View.FirstPersonScale!=1.f ||
                View.FirstPersonFOV<View.FOV || View.FirstPersonFOV>135.f))
                 return Fail(TEXT("wearer lens outside scope transition"));
+            if(Pilot.GetViewTarget()!=&Hero || !Hero.Body->CheckScopeParts(View.bUseFirstPersonParameters))
+                return Fail(TEXT("scope attachment bounds or shadow"));
+            // Switch spectators during a live correction. Neither player
+            // should inherit the previous target's projection or shadows.
+            if(View.bUseFirstPersonParameters && FApp::CanEverRender() && ++Framed==1)
+            {
+                Pilot.SetViewTarget(Target.Get());
+                if(!Hero.Body->CheckScopeParts(false))return Fail(TEXT("scope state after view change"));
+                Pilot.SetViewTarget(&Hero);
+                FMinimalViewInfo Again;
+                Hero.CalcCamera(0.f,Again);
+                if(!Hero.Body->CheckScopeParts(true) || !FMath::IsNearlyEqual(Again.FirstPersonFOV,View.FirstPersonFOV))
+                    return Fail(TEXT("scope state after returning"));
+            }
             if(Transition && !Hero.HidesWearer(Eye,Hero.Sight()))
             {
                 // Sample the silhouette independently of the runtime sites.
@@ -191,7 +208,7 @@ namespace
             if(Hero.Gun==Sniper && LargestStep*Hz>180.)
                 return Fail(TEXT("scope shoulder jump"));
             if(I+1<int(UE_ARRAY_COUNT(Guns)))return false;
-            UE_LOG(LogTemp,Display,TEXT("Aim transition passed %s at %d Hz, 5 lenses, landing, release and re-aim"),*Hero.Skin,Hz);
+            UE_LOG(LogTemp,Display,TEXT("Aim transition passed %s at %d Hz, 5 lenses, landing, release and re-aim, %d rendered corrections"),*Hero.Skin,Hz,Framed);
             return true;
         }
 

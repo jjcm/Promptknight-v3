@@ -238,7 +238,11 @@ void FUI::Reticle(ANightFighter* Who)
     // Shade the edge as the lens crops the shoulder. The crosshair still
     // waits for the optic to settle. A vault keeps the magnified view
     // but occupies both hands, so leave the rim and omit all targeting.
-    constexpr double D=392.;
+    // Match the camera's fixed vertical field of view, even where a
+    // narrow window scales down the menus. Keep the same angles from
+    // the crosshair to the glass rim and to each tick on the reticle.
+    const double LensScale=FMath::Min(R-L,Y1-Y0)/900.;
+    const double D=392.*LensScale;
     const float Shade=NightHandling::ScopeShade(Who->ScopeProgress());
     if(Shade>0.f)
     {
@@ -309,7 +313,7 @@ void FUI::Reticle(ANightFighter* Who)
             }
             for(int K=1;K<=10;++K)
             {
-                const double HashDistance=K*32.;
+                const double HashDistance=K*32.*LensScale;
                 if(!NightReticle::ShowHash(HashDistance,Step))continue;
                 Point B=O+D1*HashDistance;
                 Line(B-V*(K%2?4.:9.),B+V*(K%2?4.:9.),1.7,Night);
