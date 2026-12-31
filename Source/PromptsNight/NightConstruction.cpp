@@ -1030,6 +1030,61 @@ static bool ClockTower(UWorld& World,ANightIsland& Land,ANightState& State,const
     const int Deck=Slab(1);
     if(!A.IsLive(Deck) || !A.IsLive(Tower) || A.Panels[Tower].Supports.Num()!=1 ||
        A.Panels[Tower].Supports[0]!=Deck)return false;
+    // The tiled ring is split through the middle of the two wings.
+    // Check the vertices in the draw sections and independently remove
+    // each slab. A co-owned decoration must not fill the opening.
+    TMap<int,V> Floor;
+    Floor.Add(Deck,V(610.,185.,0.));
+    for(int X:{-1,1})for(int Y:{-1,1})
+    {
+        const V P(182.*X,503.*Y,0.);
+        const int Id=Trace(P+V(0,0,35),P-V(0,0,16));
+        if(!A.IsLive(Id) || Floor.Contains(Id) || A.Panels[Id].Type!=ENightPart::Roof)return false;
+        Floor.Add(Id,P);
+    }
+    int Measured=0;
+    for(const auto& Entry:Floor)
+    {
+        const auto& SlabPart=A.Panels[Entry.Key];
+        auto* Model=SlabPart.Model.Get();
+        if(!Model)
+        {
+            if(FApp::CanEverRender())return false;
+            continue;
+        }
+        const auto* Section=Model->GetProcMeshSection(SlabPart.Section);
+        if(!Section || !Model->IsMeshSectionVisible(SlabPart.Section))return false;
+        int Detail=0;
+        for(const auto& Vertex:Section->ProcVertexBuffer)
+        {
+            const V P=Hotel.InverseTransformPosition(Model->GetComponentTransform().TransformPosition(Vertex.Position))-V(0,0,4180.);
+            if(P.Z<.2 || P.Z>1.65 || P.SizeSquared2D()>590.*590. || P.SizeSquared2D()<526.*526.)continue;
+            if(Entry.Key==Deck?FMath::Abs(P.Y)>300.05:
+                 (P.Y*FMath::Sign(Entry.Value.Y)<299.95 || P.X*FMath::Sign(Entry.Value.X)<-.05))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Sunspire meridian crosses slab %d at %s"),Entry.Key,*P.ToString());
+                return false;
+            }
+            ++Detail;
+        }
+        if(Detail<240)return false;
+        Measured+=Detail;
+    }
+    for(const auto& Entry:Floor)if(Entry.Key!=Deck)
+    {
+        if(!Land.Strike(Entry.Key,A.Panels[Entry.Key].Strength,Roof(Entry.Value),V::UpVector))return false;
+        for(const auto& Pair:Floor)
+        {
+            const V P=Pair.Value;
+            const bool Live=Pair.Key!=Entry.Key;
+            if(A.IsLive(Pair.Key)!=Live || Trace(P+V(0,0,35),P-V(0,0,16))!=(Live?Pair.Key:INDEX_NONE))return false;
+        }
+        if(!A.IsLive(Tower))return false;
+        State.Damage.Clear();
+        Land.Restore();
+        if(!A.IsLive(Entry.Key))return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Sunspire meridian. Five slabs, four independent cuts and %d ring vertices checked"),Measured);
     auto Check=[&](bool ClockLive,bool DeckLive)
     {
         if(A.IsLive(Tower)!=ClockLive || A.IsLive(Deck)!=DeckLive)return false;

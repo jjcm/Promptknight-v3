@@ -83,6 +83,7 @@ namespace SkyhotelArt
 #include "NightSkyBar.inl"
 #include "NightSkyLounger.inl"
 #include "NightSkyPool.inl"
+#include "NightSkyMeridian.inl"
 #include "NightSkyWelcome.inl"
 #include "NightSkyBotany.inl"
 
@@ -90,6 +91,7 @@ namespace SkyhotelArt
     {
         Kit& K;
         FCeilingPlan Ceilings;
+        int SkyTiles[2][2]={{INDEX_NONE,INDEX_NONE},{INDEX_NONE,INDEX_NONE}};
         explicit FHotel(Kit& In):K(In){}
 
         int GuestWall(double X,double Y,double Base,double Half,int Support,double N,bool Balcony)
@@ -696,6 +698,7 @@ namespace SkyhotelArt
                         {
                             K.Solid(Top,V(e*850,Side*Yc,Base+Step+39.),V(10,Yh-21,39),JadeDark);
                             K.Box(Top,V(e*850,Side*Yc,Base+Step+80.),V(14,Yh-22,4),Brass);
+                            SkyTiles[Side>0][e>0]=Top;
                             if(e>0)SkyClub(Left,Top,Base+Step,Side);
                         }
                     }
@@ -1338,6 +1341,12 @@ namespace SkyhotelArt
                 Posts.Reset();
                 if(Level==Storeys)
                 {
+                    FMeridian Rose{K,Deck,H};
+                    for(double X:{-1.,1.})
+                    {
+                        for(double Y:{-1.,1.})Rose.Quarter(SkyTiles[Y>0.][X>0.],X,Y);
+                        Rose.Approach(X);
+                    }
                     // The thin clock hands and sign filigree form the
                     // signature at a distance. Retain their contrast.
                     const TGuardValue<bool> Outline(K.Landmark,true);

@@ -50,6 +50,10 @@ In the [kitchen](../Source/PromptsNight/NightSkyDining.inl) across from the port
 
 At the top of either staircase turn east towards the [sunburst](../Source/PromptsNight/NightSkyBar.inl). You can run behind the sign, between the shelves and the counter, or along both ends of the bar. The [cloth parasols](../Source/PromptsNight/NightSunshade.h) share their shape and sloped collision with the ice cart below. Both are high enough to run beneath. The bar stools are separate pieces of cover. Follow the red and ivory chairs past Sunset and the blue chairs past the pool. A shot just above a cushion passes through to a raised backrest. Each [recliner](../Source/PromptsNight/NightSkyLounger.inl) shares its support with the roof directly underneath. Try opening an escape route by breaking the bottle shelves and leaving the counter intact.
 
+### The compass rose
+
+Climb to the roof from the taxi side and the red N will be at your feet. Walk towards the blue S on the far side of the clock and the pool will be on your right. The [inlay](../Source/PromptsNight/NightSkyMeridian.inl) has 60 minute marks, including 12 gold diamonds. Its two outer arcs split at the seams of the four roof panels over the guest rooms. The approach paths meet in the centre slab.
+
 ### Roof pool
 
 Take the west deck past the blue chairs. The [pool](../Source/PromptsNight/NightSkyPool.inl) and the courtyard fountain share a [water material](../Tools/Art/Basin.ush). The two basins use the same time of day as the ocean. A signed coordinate in the surface mesh locates the rim and selects a circle or rectangle. The water can show moving sky and tile patterns without rendering the scene a second time.
