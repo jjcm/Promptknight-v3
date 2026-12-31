@@ -183,6 +183,17 @@ type Stats struct{ Copied, Residual, Literal int64 }
 // Build creates a binary patch for uncompressed application trees. Only the
 // publisher loads large old/new files into RAM. Players use streaming restore.
 func Build(src, dst, output string, m Manifest) (Manifest, Stats, error) {
+	return build(src, dst, output, m, 5)
+}
+
+// BuildDirect spends more CPU on the publisher to keep a one-step download
+// smaller than the original chain, even after a very small signing update.
+// Readers still receive the same gzip format and verify the same file tree.
+func BuildDirect(src, dst, output string, m Manifest) (Manifest, Stats, error) {
+	return build(src, dst, output, m, gzip.BestCompression)
+}
+
+func build(src, dst, output string, m Manifest, level int) (Manifest, Stats, error) {
 	var stats Stats
 	from, err := Inventory(src)
 	if err != nil {
@@ -207,7 +218,7 @@ func Build(src, dst, output string, m Manifest) (Manifest, Stats, error) {
 			os.Remove(output)
 		}
 	}()
-	gz, err := gzip.NewWriterLevel(out, 5)
+	gz, err := gzip.NewWriterLevel(out, level)
 	if err != nil {
 		return m, stats, err
 	}

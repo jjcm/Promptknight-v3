@@ -126,6 +126,21 @@ def archive_files(project,stage,development=False):
     return files
 
 
+def signed_programs(files, launcher, signed):
+    """Match sealed programs against the exact local cook before packaging or launching."""
+    from Windows import authenticode
+    replacements = {}
+    for rel, source in [(BOOT, files[BOOT]), (GAME, files[GAME]), (None, launcher)]:
+        name = rel.name if rel else authenticode.LAUNCHER
+        path = signed/name
+        require(path.is_file() and not path.is_symlink(), f'Missing signed program {name}')
+        authenticode.check_payload(authenticode.unsigned_bytes(name, source.read_bytes()), path.read_bytes())
+        replacements[rel] = path
+    launcher = replacements.pop(None)
+    files.update(replacements)
+    return launcher
+
+
 def pack(files,launcher,version,archive):
     pe(launcher)
     with zipfile.ZipFile(archive,'x',compression=zipfile.ZIP_DEFLATED,compresslevel=3) as out:
@@ -292,7 +307,10 @@ def main(args):
             return
         require(not args.audit, 'Shipping checks must use the exact staged containers')
         archive=work/f'PromptKnight-{version}-Windows-x86_64.zip'
-        pack(files,args.launcher,version,archive)
+        launcher = args.launcher
+        if args.signed_programs:
+            launcher = signed_programs(files, launcher, args.signed_programs)
+        pack(files,launcher,version,archive)
         print('Verifying extracted game',archive.name,archive.stat().st_size,flush=True)
         install=work/'Extracted Game'
         with zipfile.ZipFile(archive) as z:
@@ -314,6 +332,8 @@ if __name__=='__main__':
     cli.add_argument('--engine',type=Path,required=True)
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--launcher',type=Path)
+    cli.add_argument('--signed-programs',type=Path,
+                     help='Signed copies from authenticode.py. Keep --launcher pointing at the unsigned input.')
     cli.add_argument('--development',action='store_true')
     cli.add_argument('--audit',type=Path)
     cli.add_argument('--dxvk',type=Path,default=Path.home()/'.local/share/Steam/steamapps/common/Proton Hotfix/files/lib/wine/dxvk/x86_64-windows')

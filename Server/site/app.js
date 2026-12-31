@@ -120,11 +120,13 @@ const downloads={
 }
 function selectBuild(info,target){
  const record=info[target], os=downloads[target]
- const [major,minor]=record.version.split('.').map(Number)
+ const [major,minor,patch]=record.version.split('.').map(Number)
+ const signedWindows=major>0||minor>8||(minor===8&&patch>=6)
  const updates=major>0||minor>=7
  for(const el of dialog.querySelectorAll('[data-target]')) el.setAttribute('aria-pressed',String(target===el.dataset.target))
  const note=target==='windows'?
-   'Extract the entire ZIP, then open PromptKnight.exe. This Windows build is unsigned.':
+   (signedWindows?'Extract the ZIP and open <strong>PromptKnight.exe</strong> beside the Game folder. Signed by Diffui, Inc.':
+   'Extract the entire ZIP, then open PromptKnight.exe. This Windows build is unsigned.'):
    target==='linux'?
    'Extract the archive and run PromptKnight.sh from the PromptKnight folder.':
    record.notarized?'Open the ZIP and drag PromptKnight into Applications.':'This preview is locally signed. Apple hasn’t notarized it, so macOS may block it from opening.'
@@ -132,6 +134,7 @@ function selectBuild(info,target){
  <p class="note">${note}</p>
  <a class="btn primary lime" download href="/download/${target}">${icon('save')}Download ${os.file}</a>
  ${updates?'<p class="patchNote">Future updates download in the lobby. Select <strong>Restart</strong> to install them.</p>':''}
+ ${target==='windows'&&signedWindows?'<p class="patchNote">SmartScreen may flag a new release. Select <strong>More info</strong> and check for <strong>Diffui, Inc.</strong> The game also starts PromptsNight.exe. If the publisher is missing or different, stop.</p>':''}
  <details><summary>Verify the download</summary><p>SHA-256</p><code>${esc(record.sha256)}</code><a class="textlink" href="/download/${target}.sha256" download>Save checksum ${icon('save')}</a></details>`
  const verify=$('#buildInfo details',dialog)
  verify.addEventListener('toggle',()=>{

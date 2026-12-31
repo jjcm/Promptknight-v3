@@ -43,6 +43,12 @@ def file_hash(stream):
         value.update(block)
     return value.digest()
 
+# Only Game/ is swapped. Preserve the exact outer launcher from the old ZIP
+# even when the fresh installer now carries an Authenticode signature.
+launcher=install/'PromptKnight.exe'
+with launcher.open('rb') as stream:
+    original_launcher=file_hash(stream)
+
 try:
     # First fail a launch on a second copy and verify the original tree.
     run_test('TestStagedRollback')
@@ -78,7 +84,12 @@ try:
         entries={str(f.relative_to(install.parent)):f for f in install.rglob('*') if f.is_file()}
         if set(entries)!=set(archive.namelist()):
             raise RuntimeError('Different file list '+str(set(entries)^set(archive.namelist())))
+        with launcher.open('rb') as stream:
+            if file_hash(stream)!=original_launcher:
+                raise RuntimeError('Update changed the outer launcher')
         for path,f in entries.items():
+            if path=='PromptKnight/PromptKnight.exe':
+                continue
             with f.open('rb') as a,archive.open(path) as b:
                 if file_hash(a)!=file_hash(b):
                     raise RuntimeError('Different bytes for '+path)
@@ -90,7 +101,7 @@ try:
     result=dict(previous=old,version=new,bytes=record['bytes'],timingSeconds=seconds,
                 platform='Windows x86_64',runtime='Wine with DXVK',nativeWindows=False,
                 fixture='Signed staged patch in an offline cache',files=len(entries),
-                restoredAfterFailedLaunch=True,archivedLauncher=True,parentExit=True,
+                restoredAfterFailedLaunch=True,archivedLauncher=True,launcherUnchanged=True,parentExit=True,
                 reachedLobby=True,displayMode=True,liveAfterTenSeconds=True,verifiedBytes=True,loaded=sorted(seen))
     print(json.dumps(result),flush=True)
 finally:

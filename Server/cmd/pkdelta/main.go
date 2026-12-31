@@ -88,7 +88,11 @@ func run() error {
 		return fmt.Errorf("provide platform, before, after, from, to, out")
 	}
 	t := time.Now()
-	manifest, stats, err := pkpatch.Build(*before, *after, *output, m)
+	builder := pkpatch.Build
+	if *prior != "" {
+		builder = pkpatch.BuildDirect
+	}
+	manifest, stats, err := builder(*before, *after, *output, m)
 	if err != nil {
 		return err
 	}

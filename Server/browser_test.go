@@ -35,7 +35,11 @@ func TestBrowserPreview(t *testing.T) {
 		}
 		tag := digest(b)
 		a.files.Store("/release/"+tag+v.extension, b)
-		if err := os.WriteFile(filepath.Join(a.cfg.State, v.manifest), encode(release{"0.7.0", tag, int64(len(b)), false}), 0600); err != nil {
+		version := "0.8.5"
+		if v.platform == "windows" {
+			version = "0.8.6"
+		}
+		if err := os.WriteFile(filepath.Join(a.cfg.State, v.manifest), encode(release{version, tag, int64(len(b)), false}), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -1,0 +1,118 @@
+{
+  "version": "0.8.6",
+  "builds": [
+    {
+      "archive": {
+        "url": "https://promptknight.fun/download/windows",
+        "verified": [
+          "origin",
+          "https",
+          "range",
+          "checksum"
+        ],
+        "version": "0.8.6",
+        "bytes": 1082194175,
+        "sha256": "748d4e1059ee5e94d4448efbd253690f99bca1d37d4b1ef89f715e7b35061a7a"
+      },
+      "patches": [
+        {
+          "from": "0.7.8",
+          "bytes": 39948890,
+          "sha256": "360ca159a31fb201c8247e311d53afe612afbc56557e3a21736bc99df6d5bb48",
+          "percentOfArchive": 3.691,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "be1409a69f3d7bc0d9a94ebf6431deca2a2725cb9c3bb8c2cca436783e95c890",
+          "applyToLobbySeconds": 11.36,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.7.9",
+          "bytes": 20195203,
+          "sha256": "0d91535231ae8115f9ec8a07da5799ac8fb20f0b2bad1e361d13bc6fa290c1ed",
+          "percentOfArchive": 1.866,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "be1409a69f3d7bc0d9a94ebf6431deca2a2725cb9c3bb8c2cca436783e95c890",
+          "applyToLobbySeconds": 11.99,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.8.0",
+          "bytes": 19309511,
+          "sha256": "77fa7bf41820f2dff0e070f597948a2c19accd6d26933e2163cb29aa09b9886a",
+          "percentOfArchive": 1.784,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "3a72fb9e254adabb156469747046aeb4b9cb6322ea04d456f4cd56f3c669d23b",
+          "applyToLobbySeconds": 12.72,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.8.1",
+          "bytes": 19018075,
+          "sha256": "11eccc09e6b8336f9fd8bbbee1884061951ae23def58f830e649a3215fbd2789",
+          "percentOfArchive": 1.757,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "3a72fb9e254adabb156469747046aeb4b9cb6322ea04d456f4cd56f3c669d23b",
+          "applyToLobbySeconds": 13.99,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.8.2",
+          "bytes": 18437841,
+          "sha256": "5f8fc73645aa484407c5803520bcf4fabf43d010d687c2ec23702c7638a7630e",
+          "percentOfArchive": 1.704,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "a4b8593f92dab9c8e4baed818e92c6054adae76599d98dca169b1e790b410881",
+          "applyToLobbySeconds": 12.08,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.8.3",
+          "bytes": 16964815,
+          "sha256": "22b12bdd775052de23ca8220a72e909e3f52b0667b16d6f90bda01e9d447304a",
+          "percentOfArchive": 1.568,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "d83246e6ed0bebc3bf2442a19548f092ebd730085262e168070159a55a125b0f",
+          "applyToLobbySeconds": 11.02,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.8.4",
+          "bytes": 17384572,
+          "sha256": "0901be80ce353acfbb68fbf6630437d0256a6e37bd7440c1204163287089d035",
+          "percentOfArchive": 1.606,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "e5999723dcc956302d5cd3c6d300b457a2db2dc0a74e4f7cc92e0d0a57c78a7e",
+          "applyToLobbySeconds": 11.09,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        },
+        {
+          "from": "0.8.5",
+          "bytes": 15212,
+          "sha256": "e90544a07f04586ae6b07a9280aca431125980dd02d5cc6d5788afd0dc471e47",
+          "percentOfArchive": 0.001,
+          "verifiedHttps": true,
+          "restoredAfterFailedLaunch": true,
+          "rollbackLogSHA256": "b4dc8f1907e5a49e477d33bb8fd6c70a16e61ab67f347ea409ee30fa7b9145e7",
+          "applyToLobbySeconds": 9.26,
+          "archivedLauncherReachedLobby": true,
+          "source": "offline signed patch, Wine with DXVK"
+        }
+      ],
+      "platform": "windows"
+    }
+  ]
+}

@@ -45,6 +45,22 @@ class Release(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Staged Linux build changed"):
             publish.desktop_meta('linux')
 
+    def test_signed_windows_gate(self):
+        from Windows import authenticode
+        with patch.dict("os.environ", clear=True):
+            publish.check_publisher(self.src, "windows", "0.8.5")
+            publish.check_publisher(self.src, "linux", "0.8.6")
+            with self.assertRaisesRegex(RuntimeError, "PK_WINDOWS_SIGNING_TOOLS"):
+                publish.check_publisher(self.src, "windows", "0.8.6")
+        with patch.dict("os.environ", PK_WINDOWS_SIGNING_TOOLS=str(self.root)), \
+                patch.object(authenticode, "verify_archive") as verify:
+            verify.return_value = {authenticode.GAME: {}}
+            with self.assertRaisesRegex(RuntimeError, "Incomplete Authenticode"):
+                publish.check_publisher(self.src, "windows", "0.8.6")
+            verify.return_value = {name: {} for name in authenticode.PROGRAMS}
+            publish.check_publisher(self.src, "windows", "0.9.0")
+            verify.assert_called_with(self.src, self.root.resolve())
+
     def test_windows_staging_and_update_root(self):
         _, src, dest = publish.desktop_product('windows')
         src.write_bytes(self.src.read_bytes())

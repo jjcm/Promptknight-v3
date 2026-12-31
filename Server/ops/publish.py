@@ -128,6 +128,17 @@ def desktop_product(platform):
     name=f"PromptKnight-{version}-{SUFFIX[platform]}"
     return version, ROOT/"Builds"/name, OUTPUT/name
 
+def check_publisher(path,platform,version):
+    # Archives older than 0.8.6 remain valid inputs for a differential update.
+    if platform!="windows" or version_tuple(version)<(0,8,6):
+        return
+    from Windows import authenticode
+    tools=os.environ.get("PK_WINDOWS_SIGNING_TOOLS")
+    check(tools,"Set PK_WINDOWS_SIGNING_TOOLS to verify the Windows release")
+    verified=authenticode.verify_archive(path,Path(tools).resolve(strict=True))
+    check(set(verified)==set(authenticode.PROGRAMS),"Incomplete Authenticode verification")
+    print("Verified Windows publisher and timestamps",len(verified),"programs",flush=True)
+
 def stage_desktop(platform):
     label=platform.capitalize()
     version,source,path=desktop_product(platform)
@@ -149,6 +160,7 @@ def stage_desktop(platform):
               f"{label} archive changed since testing")
         check(source.with_name(source.name+".sha256").read_text()==item["sha256"]+"  "+source.name+"\n",
               f"Incorrect {label} checksum file")
+        check_publisher(temp,platform,version)
         temp.replace(path)
         atomic(path.with_suffix(".json"),item)
     print("Ready",path.name,item,flush=True)
@@ -164,6 +176,7 @@ def desktop_meta(platform,version=None):
     item=json.loads(path.with_suffix(".json").read_text())
     check(item["version"]==version and item["bytes"]==path.stat().st_size and digest(path)==item["sha256"],
           f"Staged {platform.capitalize()} build changed")
+    check_publisher(path,platform,version)
     return path,item
 
 def upload(path,item,platform="mac",*,delta=False):

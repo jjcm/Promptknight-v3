@@ -65,7 +65,13 @@ def main(args):
                             message=dialog.inner_text()
                             assert ('locally signed' in message)==(not info[os]["notarized"])
                             assert ('drag PromptKnight into Applications' in message)==bool(info[os]["notarized"])
-                        if os=='windows':assert 'PromptKnight.exe' in dialog.inner_text() and 'unsigned' in dialog.inner_text()
+                        if os=='windows':
+                            copy=dialog.inner_text()
+                            assert 'PromptKnight.exe' in copy
+                            assert ('unsigned' in copy)==(current<(0,8,6))
+                            assert ('Signed by Diffui, Inc.' in copy)==(current>=(0,8,6))
+                            assert ('SmartScreen' in copy)==(current>=(0,8,6))
+                            assert ('PromptsNight.exe' in copy)==(current>=(0,8,6))
                         if os=='linux':assert 'PromptKnight.sh' in dialog.inner_text() and 'Apple' not in dialog.inner_text()
                         dialog.locator('summary').click()
                         assert dialog.locator('code').text_content()==info[os]['sha256']

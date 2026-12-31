@@ -27,6 +27,7 @@ def archives(platform, base, version):
     # Both versions are explicit so a concurrent cook cannot retarget a release.
     _, previous = direct.archive(platform, base)
     path, item = direct.archive(platform, version)
+    publish.check_publisher(path, platform, version)
     publish.check(item.get("notarized", False) is (platform == "mac"),
                   f"Expected a notarized Mac archive and standard desktop archives for {version}")
     return previous, path, item

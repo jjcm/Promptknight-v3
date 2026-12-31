@@ -1,8 +1,20 @@
 # Windows x64
 
-Extract the complete ZIP to a writable folder, then open `PromptKnight.exe`. Keep `Game` next to it. The outer launcher starts Unreal, waits for game exit and manages signed updates to the inner folder. Launching the inner executable directly skips this step. The signed update manifest and the Windows publisher identity are separate checks. The initial ZIP has no Authenticode signature.
+Extract the complete ZIP to a writable folder, then open `PromptKnight.exe`. Keep `Game` next to it. The outer launcher starts Unreal, waits for game exit and manages signed updates to the inner folder. Launching the inner executable directly skips this step. The signed update manifest and the Windows publisher identity are separate checks. Starting in 0.8.6, the ZIP contains three programs signed by Diffui, Inc. You can check each program in Properties → Digital Signatures. The launchers and Shipping executable have separate signatures and timestamps. [Microsoft SmartScreen](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) can still show “Windows protected your PC” while an unfamiliar file builds reputation. If the signature fails verification or the publisher differs, stop and check your download.
 
-The [0.8.2 launch and update checks](../Proof/Validation/Online/Windows082.json) cover a fresh install and six previous launchers on Wine with DXVK. A fresh copy reached the lobby in 4.68 seconds in that environment. We still need a native Windows hardware check.
+The [0.8.6 launch and update checks](../Proof/Validation/Online/Windows086.json) cover a fresh install and all eight previous launchers back to 0.7.8 on Wine with DXVK. The fresh install reached the lobby in 4.61 seconds. The Windows guest joined a Linux 0.8.5 host, landed in a 100-fighter match and saw the same first elimination. These checks still need a native Windows hardware run.
+
+## Sign a Windows build
+
+Use a private signing machine with Azure CLI signed into the authorized release profile. Keep all Azure credentials off the build host. Put Jsign 7.7 in `$PK_WINDOWS_SIGNING_TOOLS/jsign-7.7.jar`, Microsoft's Identity Verification Root CA 2020 in DER format at `microsoft.crt`, and osslsigncode at `verifier/osslsigncode` in the same directory. The tool checks the pinned JAR and root digests before use. Set `PK_SIGN_JAVA` to the Java executable if using a system runtime.
+
+```sh
+python3 Tools/Windows/authenticode.py --tools "$PK_WINDOWS_SIGNING_TOOLS" sign "$UNSIGNED_PROGRAMS" "$SIGNED_PROGRAMS"
+# Package and test the signed programs on the builder, then check the final ZIP.
+python3 Tools/Windows/authenticode.py --tools "$PK_WINDOWS_SIGNING_TOOLS" verify "$SIGNED_ZIP"
+```
+
+Supply a directory containing the three freshly built programs named `PromptKnight.exe`, `PromptsNight.exe` and `PromptsNight-Win64-Shipping.exe`. The output directory must be empty. Transfer only the signed programs back to the builder. The signing step uses a short-lived delegated Azure token. The verifier checks the publisher, signing chain, timestamp and each executable digest. It rejects extra executable entry points. Unchanged launcher files may be carried forward from the latest signed archive after comparison and verification. Use `--previous-release` to name a specific verified ZIP. Stage the signed ZIP before creating the delta patches and run the lobby, update and rollback tests against those exact bytes. Existing updaters replace the game directory and keep the outer launcher. A fresh ZIP also updates that launcher.
 
 ## Check a stutter on a Windows PC
 
@@ -42,7 +54,7 @@ Tools/Windows/build.sh development
 python3 -I Tools/Windows/check.py --development --engine "$UE_ROOT" --project "$NIGHT_GAME_ROOT" --output "$work/Builds"
 Tools/Windows/build.sh shipping
 python3 -I Tools/Windows/launcher.py "$work/PromptKnight.exe"
-python3 -I Tools/Windows/check.py --engine "$UE_ROOT" --project "$NIGHT_GAME_ROOT" --output "$work/Builds" --launcher "$work/PromptKnight.exe"
+python3 -I Tools/Windows/check.py --engine "$UE_ROOT" --project "$NIGHT_GAME_ROOT" --output "$work/Builds" --launcher "$work/PromptKnight.exe" --signed-programs "$SIGNED_PROGRAMS"
 ```
 
 The launcher build uses Go, llvm-rc and llvm-cvtres. Keep its bytes stable between differential updates. The Shipping check reads the staged containers, restricts the archive to redistributable runtime files, extracts into a path with spaces and runs the actual launcher with Direct3D through DXVK. Supply `--dxvk` if the Proton Hotfix libraries are elsewhere. This check uses the host GPU. A native Windows smoke test remains useful for driver, installer and publisher prompts.

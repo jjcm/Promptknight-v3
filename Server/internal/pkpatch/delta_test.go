@@ -60,6 +60,25 @@ func fixture(t *testing.T) (string, string, string, Manifest) {
 	}
 	return a, b, p, m
 }
+func TestDirectPatchUsesExistingRestoreFormat(t *testing.T) {
+	a, b, _, original := fixture(t)
+	path := t.TempDir() + "/direct"
+	direct, _, err := BuildDirect(a, b, path, Manifest{Platform: original.Platform, From: original.From, To: original.To})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if direct.Base != original.Base || direct.Target != original.Target || direct.Installed != original.Installed {
+		t.Fatal("Direct patch changed the installation identity")
+	}
+	dest := t.TempDir()
+	if err := Restore(a, dest, path, direct); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckTree(dest, original.Target); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRestore(t *testing.T) {
 	a, b, p, m := fixture(t)
 	dest := t.TempDir()

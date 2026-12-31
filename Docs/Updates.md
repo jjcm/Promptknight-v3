@@ -25,6 +25,12 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Windows 0.8.6
+
+[Windows 0.8.6](../Proof/Validation/Online/Windows086.json) adds timestamped publisher signatures on all three game programs. The [download tests](../Proof/Validation/Online/Updates086.json) verified the full archive, range resume and eight signed patches over HTTPS. An install on 0.8.5 downloads 15,212 bytes. All eight previous launchers rolled back after simulated failure and started the new lobby under Wine with DXVK.
+
+Windows 0.8.6 and Mac and Linux 0.8.5 share protocol 8. A private Linux host and Windows guest landed in the same 100-fighter match and both recorded the first elimination.
+
 ## Public 0.8.5 update
 
 [Mac](../Proof/Validation/Online/Release.json), [Linux](../Proof/Validation/Online/ReleaseLinux.json) and [Windows](../Proof/Validation/Online/ReleaseWindows.json) use protocol 8 and remain compatible with 0.8.4. The lobby warns you before you play an imperfect trial. A win keeps it permanently. On a first loss the locker removes the trial from play and clears the local download once the server confirms the deletion. It never enters the Blender.
@@ -39,7 +45,6 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 | 0.8.2 | 24.24 MB | 18.45 MB | 19.65 MB |
 | 0.8.3 | 23.10 MB | 16.30 MB | 18.16 MB |
 | 0.8.4 | 16.67 MB | 15.98 MB | 18.75 MB |
-[19.22, 22.822, 10.58]
 
 [Download and rollback tests](../Proof/Validation/Online/Updates085.json) cover all three public archives and 24 signed patches. The original Mac and Linux launchers completed real upgrades from 0.8.4 and 0.7.7 over HTTPS. [Windows tests](../Proof/Validation/Online/Windows085.json) applied all eight patches offline under Wine with DXVK and compared every file with the published game. Apple notarized the Mac app. The Windows 0.8.5 binaries shipped without an Authenticode signature.
 

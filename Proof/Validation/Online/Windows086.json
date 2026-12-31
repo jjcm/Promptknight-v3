@@ -1,0 +1,164 @@
+{
+  "platform": "Windows x86_64 Shipping",
+  "version": "0.8.6",
+  "sha256": "748d4e1059ee5e94d4448efbd253690f99bca1d37d4b1ef89f715e7b35061a7a",
+  "runtime": "Wine with DXVK",
+  "renderer": "Direct3D 11",
+  "nativeWindows": false,
+  "cache": "Local signed patch in an isolated Wine prefix",
+  "fresh": {
+    "trial_count": 35,
+    "ran_seconds": 14.83,
+    "lobby_seconds": 4.61,
+    "locker_seconds": 2.04,
+    "update_receipt": true,
+    "display_mode": true,
+    "live_after_ten_seconds": true
+  },
+  "updates": [
+    {
+      "previous": "0.8.5",
+      "bytes": 15212,
+      "timingSeconds": 9.26,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.4",
+      "bytes": 17384572,
+      "timingSeconds": 11.09,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.3",
+      "bytes": 16964815,
+      "timingSeconds": 11.02,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.2",
+      "bytes": 18437841,
+      "timingSeconds": 12.08,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.1",
+      "bytes": 19018075,
+      "timingSeconds": 13.99,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.0",
+      "bytes": 19309511,
+      "timingSeconds": 12.72,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.7.9",
+      "bytes": 20195203,
+      "timingSeconds": 11.99,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.7.8",
+      "bytes": 39948890,
+      "timingSeconds": 11.36,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    }
+  ],
+  "authenticode": {
+    "PromptKnight.exe": {
+      "publisher": "Diffui, Inc.",
+      "timestamp": "Dec 31 01:38:16 2026 GMT",
+      "digest": "SHA256",
+      "sha256": "b21cd04b77bde90eb83cbda14e94f8f4d1a9cb3c1c4f1ccae5034993f7ed2b12"
+    },
+    "PromptsNight.exe": {
+      "publisher": "Diffui, Inc.",
+      "timestamp": "Dec 31 01:42:49 2026 GMT",
+      "digest": "SHA256",
+      "sha256": "e881a0d6d7c446c84232d7a946aa4bd196764a9c4b066a9ff800017418c2bad9"
+    },
+    "PromptsNight-Win64-Shipping.exe": {
+      "publisher": "Diffui, Inc.",
+      "timestamp": "Dec 31 01:42:49 2026 GMT",
+      "digest": "SHA256",
+      "sha256": "6131ee108937348680f2281918965a519311bc4ef19d75a4d3f414d6bec26735"
+    }
+  },
+  "multiplayer": {
+    "host": "Linux 0.8.5 Shipping",
+    "guest": "Windows 0.8.6 Shipping under Wine with DXVK",
+    "wire": 8,
+    "humans": 2,
+    "bots": 98,
+    "bothReachedBattle": true,
+    "confirmedAlive": [
+      100,
+      99
+    ]
+  }
+}
