@@ -1692,6 +1692,10 @@ void ANightPilot::Exercise(float Dt)
                 Invoke(TEXT("video.mode.1"));
                 Invoke(TEXT("video.rate.next"));
                 Invoke(TEXT("video.scale.prev"));
+                Invoke(TEXT("video.volume"));
+                Invoke(TEXT("video.shafts"));
+                Invoke(TEXT("video.lamps"));
+                Invoke(TEXT("video.flecks"));
                 Invoke(TEXT("video.quality.prev"));
                 Invoke(TEXT("video.counter"));
                 Invoke(TEXT("video.sync"));

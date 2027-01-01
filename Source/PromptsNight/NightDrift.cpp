@@ -384,7 +384,7 @@ public:
     ~FAir(){if(auto* Mesh=Canvas.Get())Mesh->DestroyComponent();}
     UE_NONCOPYABLE(FAir)
 
-    void Step(USceneComponent* Root,V Eye,V Look,double Time,float Dt,bool OnIsland)
+    void Step(USceneComponent* Root,V Eye,V Look,double Time,float Dt,bool OnIsland,bool Detail)
     {
         FSight View;
         double Sweep=0.;
@@ -393,14 +393,14 @@ public:
             // It settles in over the last metres of a glide. From a tower the
             // ground is only ground.
             const double Rise=Eye.Z-FMath::Max(0.,ANightIsland::Height(Eye.X,Eye.Y));
-            View.Presence=1.-FMath::SmoothStep(700.,1300.,Rise);
+            if(Detail)View.Presence=1.-FMath::SmoothStep(700.,1300.,Rise);
             // A player at the top of a berry arc can still see the wind below.
             if(Rise<2300. && NightReach::Climate(XY(Eye)).Weight[int(ENightRegion::Windward)]>.01f)
                 Sweep=1.-FMath::SmoothStep(1300.,2300.,Rise);
         }
         if((View.Presence>0. || Sweep>0.) && Raise(Root))
         {
-            View.Aim(Eye,Look,Daylight(*Root->GetOwner(),Dt));
+            View.Aim(Eye,Look,View.Presence>0.?Daylight(*Root->GetOwner(),Dt):V::UpVector);
             if(Sweep>0.)
                 if(const auto* Match=Root->GetWorld()->GetGameState<ANightState>())
                     Streamers(View,Match->Seed,Match->BattleSeconds(),Sweep);
@@ -762,12 +762,12 @@ struct FDrift::FState:DriftArt::FAir{};
 FDrift::FDrift()=default;
 FDrift::~FDrift()=default;
 
-void FDrift::Step(USceneComponent* IslandRoot,FVector Eye,FVector Look,float Clock,float Dt,bool OnIsland)
+void FDrift::Step(USceneComponent* IslandRoot,FVector Eye,FVector Look,float Clock,float Dt,bool OnIsland,bool Detail)
 {
     if(!FApp::CanEverRender() || (!State && !OnIsland))return;
     const bool Ready=OnIsland && IsValid(IslandRoot) && IslandRoot->GetOwner() && !(Eye+Look).ContainsNaN();
     if(!State)State=MakeUnique<FState>();
     State->Step(IslandRoot,Eye,Look.GetSafeNormal(UE_SMALL_NUMBER,FVector::ForwardVector),
-                Clock,FMath::Max(0.f,Dt),Ready);
+                Clock,FMath::Max(0.f,Dt),Ready,Detail);
 }
 }

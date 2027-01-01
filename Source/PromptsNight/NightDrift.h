@@ -23,7 +23,7 @@ namespace ShoalAir
         // that it can hide. Eye and Look are the active camera in world space.
         // Only Clock moves the air. The first open frame creates one mesh
         // component on IslandRoot's actor and every later one reuses it.
-        void Step(USceneComponent* IslandRoot,FVector Eye,FVector Look,float Clock,float Dt,bool OnIsland);
+        void Step(USceneComponent* IslandRoot,FVector Eye,FVector Look,float Clock,float Dt,bool OnIsland,bool Detail=true);
     private:
         struct FState;
         TUniquePtr<FState> State;

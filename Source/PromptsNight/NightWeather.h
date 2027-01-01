@@ -30,5 +30,6 @@ struct FNightLightRig
     TWeakObjectPtr<UExponentialHeightFogComponent> Mist;
     TWeakObjectPtr<UMaterialInstanceDynamic> Sky,Water,Basins;
     float Next=0;
+    float LanternGain=1.f;
     void Tick(const ANightState& State,float Dt);
 };

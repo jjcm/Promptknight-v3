@@ -1,4 +1,5 @@
 #include "NightEcology.h"
+#include "NightVideo.h"
 #include "NightWind.h"
 #include "NightScarps.h"
 #include "NightProfiling.h"
@@ -720,11 +721,14 @@ void ANightIsland::Garden(float Dt)
 
 void ANightIsland::PlantNear(FVector Camera,FVector Look,float Dt,bool Stream)
 {
-    LightNear(Camera,Look,Dt);
-    AirborneLeaves.Step(GetRootComponent(),Camera,Look,GetWorld()->GetTimeSeconds(),Dt,true);
+    auto* PC=GetWorld()->GetFirstPlayerController();
+    const auto& Video=FNightVideo::ForController(PC);
+    if(Video.LampGlow)LightNear(Camera,Look,Dt);
+    else if(!Spill.IsEmpty())Douse();
+    AirborneLeaves.Step(GetRootComponent(),Camera,Look,GetWorld()->GetTimeSeconds(),Dt,true,Video.Flecks);
     if(!Meadow)Meadow=MakeShared<FNightMeadow>();
     Meadow->Tick(*this,Stream && PracticeGrass.IsSet()?PracticeGrass.GetValue():Camera,Stream);
     NightUpdateScarps(Meadow->Faces,*this,Camera,Stream);
-    Meadow->Brush(GetWorld()->GetFirstPlayerController(),Dt);
+    Meadow->Brush(PC,Dt);
     Meadow->Rehearse(*this,Camera+Look*300.);
 }

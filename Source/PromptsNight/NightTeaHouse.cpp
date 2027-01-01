@@ -577,17 +577,31 @@ static void Window(const FJoiner& J,int Id,Vec At,bool AlongX,double Half,double
     if(!J.Drawn)return;
     const Vec Run=AlongX?Vec::ForwardVector:Vec::RightVector,Across=AlongX?Vec::RightVector:Vec::ForwardVector;
     const double Bed=Depth-1.5;
+    // A cool transom over a warm paper screen. Offset the pool of light per
+    // window, keeping both faces in register without adding a light or actor.
+    const Vec Center=J.World(At);
+    const double Wick=.46*Half*FMath::Sin(.015*Center.X+.021*Center.Y);
+    const FGlaze Sky=Blend(Pane,FGlaze(0x92b4d5,.8f,0.f,.12f),.62);
+    const FGlaze Amber(0xffb158,.78f,0.f,.91f);
     for(double S:{-1.,1.})
     {
         const Vec Out=Across*S;
         auto Spot=[&](double Along,double High,double Proud){return At+Run*Along+Vec(0,0,High)+Out*Proud;};
         Casing(J,Id,At,Run,Out,Half,Tall,{{9.,11.},{9.,Depth+2.},{7.6,Depth+3.4},{1.5,Depth+3.4},{.1,Depth+2.},{-.7,Bed-.1}},Wood,true);
-        // The rim of the pane lies under the frame. Its light fades evenly from top to bottom.
-        J.Face(Id,Spot(-Half-.7,Tall+.7,Bed),Spot(Half+.7,Tall+.7,Bed),Spot(Half+.7,-Tall-.7,Bed),Spot(-Half-.7,-Tall-.7,Bed),Out,
-               Shade(Pane,1.06f),Shade(Pane,.86f));
+        const double Rail=Tall*.24;
+        J.Face(Id,Spot(-Half-.7,Tall+.7,Bed),Spot(Half+.7,Tall+.7,Bed),Spot(Half+.7,Rail,Bed),Spot(-Half-.7,Rail,Bed),Out,
+               Sky,Pane);
+        for(int K=0;K<=Bars;++K)
+        {
+            const double X=Half*(2.*K/(Bars+1.)-1.),Y=Half*(2.*(K+1)/(Bars+1.)-1.);
+            const double Near=1.-FMath::SmoothStep(0.,Half,FMath::Abs(.5*(X+Y)-Wick));
+            const double A=K==0?X-.7:X,B=K==Bars?Y+.7:Y;
+            J.Face(Id,Spot(A,Rail,Bed),Spot(B,Rail,Bed),Spot(B,-Tall-.7,Bed),Spot(A,-Tall-.7,Bed),Out,
+                   Blend(Pane,Amber,.14+.57*Near),Shade(Pane,float(.64+.3*Near)));
+        }
         // The upright bars stand a little in front of the level one, and all of them run on into
         // the frame.
-        Slat(J,Id,Spot(-Half-2.,Tall*.24,Bed-.2),Spot(Half+2.,Tall*.24,Bed-.2),Out,2.6,3.1,Wood);
+        Slat(J,Id,Spot(-Half-2.,Rail,Bed-.2),Spot(Half+2.,Rail,Bed-.2),Out,2.6,3.1,Wood);
         for(int K=1;K<=Bars;++K)
         {
             const double Shift=Half*(2.*K/(Bars+1.)-1.);

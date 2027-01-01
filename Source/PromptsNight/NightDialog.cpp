@@ -283,16 +283,16 @@ void FUI::Dialog()
             Button(TEXT("video.keep"),TEXT("KEEP"),819,544,286,70,true,Check);
             return;
         }
-        Panel(TEXT("VIDEO SETTINGS"),Options,840,103,797);
-        Text(TEXT("Display mode"),435,225,22,Paper);
+        Panel(TEXT("VIDEO SETTINGS"),Options,840,45,855);
+        Text(TEXT("Display mode"),435,165,22,Paper);
         for(int Index=0;Index<3;++Index)
         {
             FString Tag=FString::Printf(TEXT("video.mode.%d"),Index);
             const bool On=Choice.Mode==Index;
             const double X=435.+Index*247.;
-            Tap(Tag,X,252,235,56);
-            Box(X,252,235,56,Hot(Tag)?Paper:On?Sea:Blue,14);
-            Text(FNightVideo::ModeName(Index),X+117.5,280,22,On||Hot(Tag)?Night:Paper,Bold,Center,194);
+            Tap(Tag,X,191,235,56);
+            Box(X,191,235,56,Hot(Tag)?Paper:On?Sea:Blue,14);
+            Text(FNightVideo::ModeName(Index),X+117.5,219,22,On||Hot(Tag)?Night:Paper,Bold,Center,194);
         }
         auto Pick=[&](const TCHAR* Tag,const TCHAR* Name,const FString& Value,double Y,bool CanChange)
         {
@@ -305,24 +305,40 @@ void FUI::Dialog()
             }
             Text(Value,994.5,Y,22,CanChange?Paper:Soft,Bold,Center,CanChange?238:319);
         };
-        Pick(TEXT("video.size"),TEXT("Resolution"),Video.SizeLabel(),348,Video.Sizes.Num()>1);
-        Pick(TEXT("video.scale"),TEXT("3D render scale"),FString::Printf(TEXT("%d%%"),Choice.Scale),411,true);
-        Pick(TEXT("video.quality"),TEXT("Graphics preset"),FNightVideo::QualityName(Choice.Quality),474,true);
+        Pick(TEXT("video.size"),TEXT("Resolution"),Video.SizeLabel(),283,Video.Sizes.Num()>1);
+        Pick(TEXT("video.scale"),TEXT("3D render scale"),FString::Printf(TEXT("%d%%"),Choice.Scale),343,true);
+        Pick(TEXT("video.quality"),TEXT("Graphics preset"),FNightVideo::QualityName(Choice.Quality),403,true);
         Pick(TEXT("video.rate"),TEXT("Frame rate limit"),Choice.Rate>0?FString::Printf(TEXT("%d FPS"),Choice.Rate):
-            FString(TEXT("Unlimited")),537,true);
-        auto Option=[&](const TCHAR* Tag,const TCHAR* Label,double X,bool On)
+            FString(TEXT("Unlimited")),463,true);
+        auto Option=[&](const TCHAR* Tag,const TCHAR* Label,double X,double Y,bool On,bool Enabled=true)
         {
-            Text(Label,X,600,22,Paper);
-            Tap(Tag,X-5.,572,341,56);
+            Text(Label,X,Y,22,Enabled?Paper:Soft,Bold,Left,Enabled?235:200);
+            if(!Enabled)
+            {
+                Text(TEXT("Quality only"),X+331,Y,17,Soft,Bold,Right,125);
+                return;
+            }
+            Tap(Tag,X-5.,Y-28.,341,56);
             const bool Bright=Hot(Tag);
-            Box(X+250.,582,81,36,On?(Bright?Paper:Lime):(Bright?Hue(0x49557d):Blue),18);
-            Disk(X+269.+(On?43:0),600,12,On?Night:Soft);
+            Box(X+250.,Y-18.,81,36,On?(Bright?Paper:Lime):(Bright?Hue(0x49557d):Blue),18);
+            Disk(X+269.+(On?43:0),Y,12,On?Night:Soft);
         };
-        Option(TEXT("video.sync"),TEXT("Vertical sync"),435,Choice.Sync);
-        Option(TEXT("video.counter"),TEXT("Show FPS"),832,Choice.Counter);
-        Rect(435,645,730,1,Tint(Paper,.16));
-        Button(TEXT("back"),TEXT("Back"),435,682,333,70,false,Back);
-        Button(TEXT("video.apply"),TEXT("APPLY"),833,682,332,70,true,Check,Video.Changed());
+        Option(TEXT("video.sync"),TEXT("Vertical sync"),435,523,Choice.Sync);
+        Option(TEXT("video.counter"),TEXT("Show FPS"),832,523,Choice.Counter);
+        Rect(435,563,730,1,Tint(Paper,.16));
+        Text(TEXT("ATMOSPHERE"),435,595,23,Sea,Tall);
+        Option(TEXT("video.volume"),TEXT("Volumetric fog"),435,646,Choice.VolumeEnabled(),Choice.Quality==0);
+        Option(TEXT("video.shafts"),TEXT("Sun shafts"),832,646,Choice.Shafts);
+        Option(TEXT("video.lamps"),TEXT("Lantern light"),435,704,Choice.LampGlow);
+        Option(TEXT("video.flecks"),TEXT("Airborne detail"),832,704,Choice.Flecks);
+        const TCHAR* Hint=Hot(TEXT("video.volume"))?TEXT("Light through mist in the mountains and woods"):
+            Hot(TEXT("video.shafts"))?TEXT("Rays around the sun through trees and clouds"):
+            Hot(TEXT("video.lamps"))?TEXT("Light cast by nearby lanterns and fires"):
+            Hot(TEXT("video.flecks"))?TEXT("Drifting petals, spores and snow crystals"):
+            TEXT("Wind and storm cues stay visible");
+        Text(Hint,1163,595,18,Soft,Bold,Right,535);
+        Button(TEXT("back"),TEXT("Back"),435,757,333,70,false,Back);
+        Button(TEXT("video.apply"),TEXT("APPLY"),833,757,332,70,true,Check,Video.Changed());
     }
     else if(P.Modal==ENightPopup::Help)
     {

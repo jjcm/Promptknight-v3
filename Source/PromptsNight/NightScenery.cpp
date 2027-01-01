@@ -568,6 +568,8 @@ void ANightIsland::Atmosphere()
     Haze->SetRelativeLocation(V(0,0,210));
     Haze->SetFogDensity(.0065f);
     Haze->SetFogHeightFalloff(.023f);
+    Haze->SetSecondFogHeightOffset(100.f);
+    Haze->SetSecondFogHeightFalloff(.40f);
     Haze->SetFogInscatteringColor(C(.355,.298,.57));
     Haze->SetStartDistance(5410);
     Haze->SetFogMaxOpacity(.48f);
@@ -582,7 +584,6 @@ void ANightIsland::Atmosphere()
     Key->SetVolumetricScatteringIntensity(1.95f);
     Key->SetBloomThreshold(.73f);
     Key->SetBloomMaxBrightness(3.f);
-    Key->SetBloomTint(FColor(255,238,205));
     LightRig.Sun=Key;
     LightRig.Fill=Return;
     LightRig.Skylight=NightWeather::SharedSkylight(GetWorld());

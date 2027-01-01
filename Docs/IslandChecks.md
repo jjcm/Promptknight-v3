@@ -108,4 +108,13 @@ run_island_check chain -nullrhi -NightUtilityCheck -NightChain -NightBoosts=3
 
 The first three launches start in the same part of Goldwind Downs. Compare the logged wind, launch speed, actual next-frame velocity and landing. Heading and wind are sampled at the click, so alignment can vary slightly after the run-up. Keep moving for all three. Even with a zero forward impulse a player can steer in the air. Try three throws in the same field to see the band move between clicks. Remove `-nullrhi` and add `-NightChainFilm` for a rendered pass.
 
+## Atmosphere
+
 For matched lighting checks, use the same view, seed and front. Compare Quality with and without `-NightClearAir` in Development. Try `-NightFront=1` for sun, `2` for sunset and `7` for a fog bank. Check sky transitions above the island and keep the same sight lines on Balanced and Performance. Those two presets retain height fog with the volume disabled. The regional tint and shafts alone do not change what bots can see.
+
+In Video settings, try changing the four atmosphere switches with a display mode change. Revert should undo all four. Apply them on their own and check they survive a restart outside the sandbox.
+
+- Disable volumetric fog on Quality. Check the low mist in Moonlit Marsh and the distant mountain silhouettes. Switch to Balanced and back to confirm the saved preference returns.
+- Face the setting sun between trees. Switch sun shafts off and check that the glare disappears while the sky keeps its colour.
+- Approach a tea house at dusk. Disable lantern light while a nearby lantern lights the ground. Check that the spill vanishes, the paper panes stay lit and the light returns when enabled.
+- Turn off airborne detail among petals, then visit Goldwind Downs. Petals should clear immediately. The wind ribbons and storm edge should remain visible.

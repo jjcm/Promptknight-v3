@@ -1,4 +1,5 @@
 #include "NightWeather.h"
+#include "NightVideo.h"
 #include "NightAtlas.h"
 #include "NightRules.h"
 #include "Camera/PlayerCameraManager.h"
@@ -110,6 +111,7 @@ void FNightLightRig::Tick(const ANightState& State,float Dt)
     if(Next>0 || !Sun.IsValid() || !Skylight.IsValid() || !Fill.IsValid() || !Mist.IsValid())return;
     auto* PC=State.GetWorld()->GetFirstPlayerController();
     if(!PC || !PC->PlayerCameraManager)return;
+    const auto& Video=FNightVideo::ForController(PC);
     const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();
     const auto R=NightWeather::At(State.GetWorld(),Eye);
     Next=R.Thunder>.01f?.04f:.18f;
@@ -117,6 +119,7 @@ void FNightLightRig::Tick(const ANightState& State,float Dt)
     const auto Fade=[](C A,C B,float W){return A+(B-A)*W;};
     const float Dark=1-R.Daylight;
     const float Veil=R.Cloud();
+    LanternGain=1.f+.22f*R.Gold+.15f*Dark;
     C Tint=Fade(C(1,.86,.70),C(1,.56,.27),R.Gold);
     Tint=Fade(Tint,C(.48,.63,1.),Dark);
     Tint=Fade(Tint,C(.70,.82,1.),R.Rain*.68f);
@@ -150,14 +153,23 @@ void FNightLightRig::Tick(const ANightState& State,float Dt)
     const C Region=C(.59,.78,.97)*Ice+C(.47,.72,.61)*Grove+C(.55,.44,.76)*Fen;
     Air+=((Region-Air*(Ice+Grove+Fen))*(.75f-.43f*R.Gold)*Sunlight);
     Mist->SetFogInscatteringColor(Air*(1.+.68*R.Lightning));
-    Mist->SetFogDensity(.0065f+.0125f*R.Mist+.012f*Airlight);
+    // Move some of the marsh and grove haze down to the waterline. Keep
+    // the distant silhouette and weather cues even without the 3D pass.
+    const float Low=(.0035f*Fen+.0012f*Grove)*(1.f-.72f*R.Mist)*(1.f+.25f*Dark);
+    Mist->SetSecondFogDensity(Low);
+    Mist->SetFogDensity(.0065f+.0125f*R.Mist+.012f*Airlight-.60f*Low);
     Mist->SetFogMaxOpacity(.48f+.29f*R.Mist+.20f*Airlight);
     Mist->SetStartDistance((5270.f-4060.f*R.Mist)*(1.f-.71f*Airlight));
-    Mist->SetVolumetricFog(Depth>.025f);
-    Mist->SetVolumetricFogExtinctionScale(1.2f*Depth);
-    const float Rays=Sunlight*(.23f*Ice+.44f*Grove+.31f*Fen+.10f*Local*R.Gold);
+    const bool Volume=Video.VolumeEnabled() && Depth>.025f;
+    Mist->SetVolumetricFog(Volume);
+    if(Volume)Mist->SetVolumetricFogExtinctionScale(1.2f*Depth);
+    const float Rays=Video.Shafts?Sunlight*(.16f*Ice+.29f*Grove+.20f*Fen+.08f*Local*R.Gold):0.f;
     Sun->SetEnableLightShaftBloom(Rays>.01f);
-    Sun->SetBloomScale(Rays);
+    if(Rays>.01f)
+    {
+        Sun->SetBloomScale(Rays);
+        Sun->SetBloomTint(Fade(C(1,.88,.65),C(1,.55,.25),R.Gold).ToFColor(true));
+    }
     if(Sky.IsValid())
     {
         Sky->SetVectorParameterValue(TEXT("SunPath"),C(R.Daylight,R.Gold,Veil,R.Lightning));
