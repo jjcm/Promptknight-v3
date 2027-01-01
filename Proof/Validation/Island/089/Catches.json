@@ -1,0 +1,76 @@
+{
+  "version": "0.8.9",
+  "revision": "a5f34e2608dcd4b7ab01c88c23a8c4f06b37616c",
+  "rockCheck": {
+    "nearTriangles": 25027613,
+    "farTriangles": 10343347,
+    "edgePairs": 218776,
+    "seams": 0,
+    "inverted": 0,
+    "invalid": 0
+  },
+  "onFoot": {
+    "offers": 31077,
+    "failed": 0,
+    "logSHA256": "d6203df65d56920ca79f25b0cc19c21f1378d249191a9dc62ca3a01cae9b7b0e"
+  },
+  "jumpAndCatch": [
+    {
+      "hz": 20,
+      "checks": 204,
+      "hpAfterLanding": 100,
+      "boardWhileHeld": true,
+      "firstDownhillFraction": 0.64,
+      "rejoinFraction": 0.367,
+      "liftCentimetres": 141.1,
+      "logSHA256": "ea4fb4a2118bb4987b2e23a8b7e354dfd6c97dd339e01ec6d4a5e53391d259d4"
+    },
+    {
+      "hz": 30,
+      "checks": 204,
+      "hpAfterLanding": 100,
+      "boardWhileHeld": true,
+      "firstDownhillFraction": 0.6418,
+      "rejoinFraction": 0.3725,
+      "liftCentimetres": 141.3,
+      "logSHA256": "bb6db6ab688a64a52014b9362848069ba6022660e608e157c2b8f70299ecf553"
+    },
+    {
+      "hz": 60,
+      "checks": 204,
+      "hpAfterLanding": 100,
+      "boardWhileHeld": true,
+      "firstDownhillFraction": 0.6446,
+      "rejoinFraction": 0.3754,
+      "liftCentimetres": 141.3,
+      "logSHA256": "266c97d2582b2e1132cf6783eae018158841d02a68a75eafe6c2086eca29fd60"
+    },
+    {
+      "hz": 120,
+      "checks": 204,
+      "hpAfterLanding": 100,
+      "boardWhileHeld": true,
+      "firstDownhillFraction": 0.6446,
+      "rejoinFraction": 0.3762,
+      "liftCentimetres": 141.3,
+      "logSHA256": "a1cdcb99d03268c805abd5279df9361bee3292e174b1b7ae713f29465326e9bd"
+    }
+  ],
+  "simulatedNetwork": {
+    "oneWayDelayMs": 175,
+    "varianceMs": 15,
+    "packetLossPercent": 2,
+    "host": {
+      "jumpToCatchSeconds": 1.289,
+      "catchProgressCm": 3561,
+      "peakLiftCm": 128.0,
+      "logSHA256": "262a24a88c4b1f07f0c0b03304ff6f86fec7ebbdf62d80e6e0af571a9eb64a9b"
+    },
+    "guest": {
+      "jumpToCatchSeconds": 1.311,
+      "catchProgressCm": 3557,
+      "peakLiftCm": 141.3,
+      "logSHA256": "e39daafcdd323be85b3b5dd23f7458c27b2b07e964563c81852969b9260bff8c"
+    }
+  }
+}

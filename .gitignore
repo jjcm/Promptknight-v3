@@ -131,6 +131,15 @@ __pycache__/
 !/Proof/Validation/Island/089/
 /Proof/Validation/Island/089/*
 !/Proof/Validation/Island/089/Lifts.html
+!/Proof/Validation/Island/089/Details.html
+!/Proof/Validation/Island/089/Details/
+/Proof/Validation/Island/089/Details/*
+!/Proof/Validation/Island/089/Details/*.webp
+!/Proof/Validation/Island/089/Morning/
+/Proof/Validation/Island/089/Morning/*
+!/Proof/Validation/Island/089/Morning/*.webp
+!/Proof/Validation/Island/089/Catch.mp4
+!/Proof/Validation/Island/089/Catches.json
 !/Proof/Validation/Island/089/Routes.json
 !/Proof/Validation/Island/089/Rides.json
 !/Proof/Validation/Island/089/*.webp

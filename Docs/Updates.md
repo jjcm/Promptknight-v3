@@ -25,6 +25,26 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.8.9 update
+
+**Update everyone in your party before queuing.** The [multiplayer service](Online.md#multiplayer-compatibility) groups 0.8.9 players on protocol 13. Parties on 0.8.8 can play in their own pool.
+
+Try the new [cliff routes](Cliffs.md) or [compare the rock faces](../Proof/Validation/Island/089/Details.html). Press **Space** for a vertical jump from a cable. Hold **E** to catch a line in the air. Your motion along the cable sets your direction. Look for sparkles until you land. This build also includes Michael’s inventory and encounter changes, including Bounceberries.
+
+[Download and recovery checks](../Proof/Validation/Online/Updates089.json) cover three complete downloads, 24 signed updates and recovery after a failed launch on each path. From 0.8.8 the public update reached the lobby in 14.4 seconds on Mac and 20.1 seconds on Linux in these tests. The archived Windows launcher used the signed patch in a local cache and reached the lobby in 11.8 seconds under Wine with DXVK. We played a private match with the [Linux](../Proof/Validation/Online/Linux089.json) and [Windows](../Proof/Validation/Online/Windows089.json) packages, jumped from the ravine line and returned to the same party.
+
+| Installed | Mac | Linux | Windows |
+| --- | ---: | ---: | ---: |
+| 0.8.0 | 45.05 MB | 29.21 MB | — |
+| 0.8.1 | 45.51 MB | 29.67 MB | 27.42 MB |
+| 0.8.2 | 44.85 MB | 28.13 MB | 27.27 MB |
+| 0.8.3 | 44.50 MB | 28.65 MB | 27.63 MB |
+| 0.8.4 | 45.16 MB | 28.29 MB | 26.70 MB |
+| 0.8.5 | 44.59 MB | 27.78 MB | 26.77 MB |
+| 0.8.6 | — | — | 26.74 MB |
+| 0.8.7 | 44.47 MB | 27.46 MB | 26.51 MB |
+| 0.8.8 | 38.80 MB | 24.81 MB | 22.55 MB |
+
 ## Public 0.8.8 update
 
 **Update the whole party before you queue.** [Protocol 12](Online.md#multiplayer-compatibility) keeps the new inventory, terrain, wildlife and rescue rules in sync. Players still on 0.8.7 can play together separately.

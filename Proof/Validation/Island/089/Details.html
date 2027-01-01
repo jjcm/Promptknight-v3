@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cliff study · PromptKnight</title>
+<link rel="icon" href="../../../../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../../../../Content/Type/Reef-Medium.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Reef;src:url(../../../../Content/Type/Reef-Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Jet;src:url(../../../../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800;font-display:swap}
+:root{color-scheme:dark;--ink:#f6f8ff;--night:#09122c;--aqua:#79e9ff;--lime:#d6ff48;--muted:#b0c6df;--gold:#ffca5d;--edge:#375477}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:16px/1.42 Reef,system-ui,sans-serif;background:radial-gradient(ellipse at 65% -8%,#203663 0,transparent 63%),var(--night)}
+
+main{max-width:1480px;margin:auto;padding:18px 3.2vw 40px}
+nav,header,.options,.switch,footer,.caption,.labels,nav a,.title{display:flex;align-items:center;gap:12px}
+nav,header,.options,footer,.caption,.labels{justify-content:space-between}
+nav{border-bottom:1px solid var(--edge);padding-bottom:14px;margin-bottom:18px}
+nav a,.title{font-weight:700;font-size:14px}
+nav a{color:var(--aqua);text-decoration:none}
+a{color:var(--aqua);text-underline-offset:4px}
+a:hover{text-decoration:underline}
+.title{color:var(--muted)}.title img{width:38px;height:38px;object-fit:contain}
+.title b{color:var(--ink);font:italic 800 23px/1 Jet,sans-serif;letter-spacing:.03em}
+button,input{font:inherit;cursor:pointer}
+button{min-height:40px;padding:6px 15px;border-radius:7px;color:var(--ink);font-size:14px;background:transparent;border:1px solid transparent;font-weight:700}
+button:hover{background:#304b73;color:white}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+h1{margin:0;text-transform:uppercase;font:italic 800 clamp(32px,3.8vw,55px)/1 Jet,sans-serif}
+.kicker{font-size:13px;color:var(--aqua);font-weight:bold;letter-spacing:.1em;margin-bottom:4px;text-transform:uppercase}
+.switch{gap:2px;background:#050d20a6;border:1px solid var(--edge);padding:4px;border-radius:11px}
+button[aria-pressed=true]{color:var(--night);background:var(--lime)}
+#scene{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:#12233d;--pos:50%;margin:15px 0;box-shadow:0 0 0 1px #426480,0 15px 23px -16px #050925}
+#scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
+#scene[data-mode=split] #old{clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
+#scene:not([data-mode=guide]) #art,#scene:not([data-mode=before]):not([data-mode=split]) #old,
+#scene:not([data-mode=after]):not([data-mode=split]) #current,#scene:not([data-mode=split]) .slide{display:none}
+#scene[data-mode=guide]{background:#030c19}
+.labels{position:absolute;inset:15px 15px auto;pointer-events:none}
+.labels span{background:#06142beb;padding:7px 12px;box-shadow:0 0 0 1px #ffffff2b;border-radius:7px;color:white;font-weight:700;font-size:14px}
+.labels span:empty{visibility:hidden}
+.labels span:last-child{color:var(--lime)}
+#scene[data-mode=guide] .labels span{color:var(--gold)}
+.slide{position:absolute;inset:0}
+#rule{position:absolute;left:var(--pos);top:0;bottom:0;width:2px;transform:translateX(-50%);background:white;filter:drop-shadow(0 1px 5px #070d19b8);pointer-events:none}
+#rule span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--night);background:white}
+#drag{appearance:none;-webkit-appearance:none;position:absolute;width:100%;height:100%;margin:0;inset:0;cursor:ew-resize;opacity:0;touch-action:pan-y}
+#drag::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:100%}
+#drag::-moz-range-thumb{width:2px}
+.slide:focus-within #rule span{box-shadow:0 0 0 4px var(--gold)}
+#gallery{display:grid;grid-template-columns:repeat(8,1fr);gap:10px;margin-top:20px}
+#gallery button{display:grid;grid-template-rows:auto 1fr;align-items:center;gap:7px;padding:5px 5px 7px;margin:0;border-radius:10px;background:#142744;border-color:var(--edge);color:var(--muted);font-size:13px;line-height:1.15;min-width:0}
+#gallery button[aria-pressed=true]{background:#273b39;border-color:var(--lime);box-shadow:0 0 0 1px var(--lime);color:var(--lime)}
+#gallery button:hover{border-color:var(--aqua);color:white}
+#gallery img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px}
+.options{flex-wrap:wrap}
+.caption{justify-content:start;color:var(--muted);font-size:14px}
+.caption a{font-weight:700}
+footer{margin-top:22px;color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+@media(min-width:1020px){main{max-width:min(1520px,176vh)}.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(244px,21vw,320px);gap:25px}#gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0;align-content:start;gap:11px}aside{padding-top:3px}aside .kicker{margin:0 0 13px}}
+@media(max-width:1019px){#gallery{grid-template-columns:repeat(4,1fr);margin-top:12px}aside{margin-top:24px}}
+@media(max-width:800px){.title>span,footer>span{display:none}header{flex-direction:column;align-items:start}button{padding:5px 12px}#gallery{gap:8px}.switch{max-width:100%}footer{flex-wrap:wrap}}
+@media(max-width:530px){main{padding:12px 4vw 24px}nav{margin:0 0 16px}.switch{width:100%}button{padding:5px 6px;flex-grow:1;font-size:13px}.labels{inset:9px 9px auto}.labels span{padding:4px 7px;font-size:12px}#rule span{width:33px;height:33px}#gallery{grid-template-columns:repeat(2,minmax(0,1fr))}#scene{margin:13px 0}.title{gap:6px}.title b{font-size:17px}nav a{gap:5px;font-size:13px}.title img{width:29px;height:29px}}
+#pass{display:inline-block;margin-top:8px;font-weight:700;color:var(--aqua);text-decoration:none}#pass:hover{text-decoration:underline}</style>
+</head>
+<body><main>
+<nav><div class="title"><img src="../../../../Content/Ink/Brand.png" alt=""><b>PROMPTKNIGHT</b><span>Cliff study · 0.8.9</span></div><a href="Lifts.html">Zipline map <span aria-hidden="true">↗</span></a></nav>
+<div class="layout">
+<article>
+<header><div><div class="kicker" id="count">Cliff study</div><h1 aria-live="polite"></h1></div>
+<div class="switch" role="group" aria-label="Image">
+<button data-mode="before">Before</button><button data-mode="split">Compare</button><button data-mode="after">After</button><button data-mode="guide">Concept</button>
+</div></header>
+<div id="scene" data-mode="split">
+<img id="current" alt=""><img id="old" alt=""><img id="art" alt="">
+<div class="slide"><input type="range" min="0" max="100" value="50" id="drag" aria-label="Reveal original cliff"><div id="rule"><span><svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><path d="M10 4 4 10 10 16M16 4 22 10 16 16" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></span></div></div>
+<div class="labels"><span id="left"></span><span id="right"></span></div></div>
+<div class="options"><div class="switch" id="distance" role="group" aria-label="Camera">
+<button data-lens="Wide">Wide</button><button data-lens="Cut">Approach</button><button data-lens="Wall">Face</button><button data-lens="Stone">Close-up</button>
+</div><div class="caption"><a id="view1" target="_blank" rel="noopener"></a><a id="view2" target="_blank" rel="noopener"></a></div></div>
+</article>
+<aside><div class="kicker">Choose a biome</div><div id="gallery"></div></aside>
+</div><footer><div><div id="note"></div><a id="pass" href="?stage=detail"></a></div><span>Use ← and → to switch biomes</span></footer>
+</main>
+<script>
+const biomes = {
+  Tea:'Tea Terraces', Snow:'Snowcap Ridge', Bloom:'Blossom Wood', Maple:'Maple Vale',
+  Dune:'Saffron Dunes', Gold:'Goldwind Downs', Mirror:'Mirror Flats', Marsh:'Moonlit Marsh'
+}
+const keys=Object.keys(biomes)
+const $=id=>document.getElementById(id)
+const controls=[...document.querySelectorAll('.switch button')]
+const detail=new URLSearchParams(location.search).get('stage')==='detail'
+const directory=detail?'Details/':'Morning/'
+let biome=detail?'Tea':'Mirror', lens='Cut', mode='split'
+function source(which) {
+  return (which==='Guide'?'Details/':directory)+biome+(which==='Guide'?'':lens)+which+'.webp'
+}
+function resize() {
+  $('scene').style.setProperty('--pos',$('drag').value+'%')
+  $('drag').setAttribute('aria-valuetext',$('drag').value+'% before, '+(100-$('drag').value)+'% after')
+  $('left').hidden=mode==='split' && $('drag').value<12
+  $('right').hidden=mode==='split' && $('drag').value>88
+}
+function image(el,url,caption) {
+  if(el.getAttribute('src')!==url)el.src=url
+  el.alt=caption
+}
+function draw() {
+  const guide=mode==='guide'
+  const name=biomes[biome]
+  const number=keys.indexOf(biome)+1
+  document.querySelector('h1').textContent=name
+  $('count').textContent='Cliff study  /  0'+number+' of 08'
+  $('scene').dataset.mode=mode
+  $('distance').hidden=guide
+  image($('current'),source('After'),name+' in Unreal after the detail pass')
+  image($('old'),source('Before'),name+(detail?' before Grok 5':' in the morning build before image-guided changes'))
+  if(guide)image($('art'),source('Guide'),name+' concept rendered with Azure from two game captures')
+  $('left').textContent=guide?'Azure concept':mode==='after'?'':detail?'Pre-Grok':'Morning · 0.8.8'
+  $('right').textContent=mode==='after'||mode==='split'?(detail?'Grok 5':'After · Grok 5'):''
+  $('view1').href=source(guide?'Guide':'Before')
+  $('view1').textContent=guide?'Full concept ↗':'Full before ↗'
+  $('view2').href=source('After')
+  $('view2').hidden=guide
+  $('view2').textContent='Full after ↗'
+  $('note').textContent=guide?'Azure concept from in-game reference shots.':detail?'Grok 5 detailing on the redesigned cliffs · Same camera in Unreal.':'Morning build before image references vs. the full redesign with Grok 5 · Same camera in Unreal.'
+  for(const b of controls)b.setAttribute('aria-pressed',b.dataset.lens===lens||b.dataset.mode===mode)
+  for(const b of $('gallery').children)b.setAttribute('aria-pressed',b.dataset.biome===biome)
+  resize()
+  const hash='#'+biome+'/'+lens+'/'+mode
+  $('pass').href='Details.html'+(detail?'':'?stage=detail')+hash
+  $('pass').textContent=detail?'Compare with this morning’s original cliffs →':'Isolate Grok’s detail pass →'
+  if(location.hash!==hash)history.replaceState(null,'',hash)
+}
+function restore() {
+  const [zone,angle,view]=location.hash.slice(1).split('/')
+  if(keys.includes(zone))biome=zone
+  if(controls.some(b=>!!angle&&b.dataset.lens===angle))lens=angle
+  if(controls.some(b=>!!view&&b.dataset.mode===view))mode=view
+  draw()
+}
+for(const zone of keys){
+  const b=document.createElement('button')
+  b.dataset.biome=zone
+  const thumb=document.createElement('img')
+  thumb.src=directory+zone+'Thumb.webp'
+  thumb.alt=''
+  b.append(thumb,biomes[zone])
+  b.onclick=()=>{biome=zone;draw()}
+  $('gallery').append(b)
+}
+for(const b of controls)b.onclick=()=>{
+  if(b.dataset.lens)lens=b.dataset.lens
+  if(b.dataset.mode)mode=b.dataset.mode
+  draw()
+}
+$('drag').oninput=resize
+$('drag').ondblclick=()=>{$('drag').value=50;resize()}
+window.addEventListener('keydown',e=>{
+  if(e.target===$('drag')||e.altKey||e.metaKey||e.ctrlKey||!['ArrowLeft','ArrowRight'].includes(e.key))return
+  e.preventDefault()
+  biome=keys[(keys.indexOf(biome)+(e.key==='ArrowLeft'?-1:1)+keys.length)%keys.length]
+  draw()
+})
+window.addEventListener('hashchange',restore)
+restore()
+</script>
+</body>
+</html>
