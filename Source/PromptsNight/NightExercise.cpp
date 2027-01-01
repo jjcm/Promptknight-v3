@@ -1245,9 +1245,38 @@ void ANightPilot::Exercise(float Dt)
                 Board.Seed=Seed;
                 Board.BattleStart=Board.Started=NightRules::Now(GetWorld());
                 SurveyGround=Board.Prepare(true);
-                if(SurveyGround.IsValid())ANightChest::Place(*Game,*SurveyGround.Get(),Seed);
+                if(SurveyGround.IsValid())
+                {
+                    ANightChest::Place(*Game,*SurveyGround.Get(),Seed);
+                    ANightChest::PlaceSunken(*Game,Seed);
+                }
                 if(SurveyGround.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("NightBanks")))
                 {
+                    for(int K=0;K<NightBrooks::RunCount;++K)
+                    {
+                        const auto& Run=NightBrooks::Runs()[K];
+                        const auto& Lake=NightBrooks::Lakes[K];
+                        const FVector2D P=Lake.Center();
+                        const double Depth=Lake.Level-ANightIsland::Height(P.X,P.Y);
+                        int White=0,Drops=0,Still=0;
+                        double Rise=0.,Last=1.e8;
+                        bool InFall=false;
+                        for(const auto& Row:Run.Rows)
+                        {
+                            const double Z=Row.Surface(ANightIsland::Height(Row.P.X,Row.P.Y),18.,0.);
+                            Rise=FMath::Max(Rise,Z-Last);
+                            Last=Z;
+                            if(Row.Rapids()>.5)++White;
+                            if(Row.Pool>.99 && ANightIsland::Height(Row.P.X,Row.P.Y)<Lake.Level)++Still;
+                            if(Row.Fall>0. && !InFall)++Drops;
+                            InFall=Row.Fall>0.;
+                        }
+                        UE_LOG(LogTemp,Display,TEXT("Lake %d depth %.1f cm, still %d, whitewater %d, falls %d, worst uphill step %.1f cm"),
+                            K,Depth,Still,White,Drops,Rise);
+                        if(Rise>5. || Depth<35. || Still<10 || !White || NightBrooks::BankDistance(P)>=0. ||
+                           Drops!=(K==NightBrooks::Snow?2:K==NightBrooks::Wood?1:0))
+                            FPlatformMisc::RequestExitWithStatus(false,12);
+                    }
                     int Wet=0;
                     for(const auto& Room:SurveyGround->Architecture.Rooms)
                     {
@@ -2433,7 +2462,7 @@ void ANightPilot::Exercise(float Dt)
                 Key(EKeys::LeftMouseButton);Key(EKeys::LeftMouseButton,IE_Released);
                 if(F->SupplyAt(4)!=-2 || F->FruitBag.Contains(Receipt))return Fail(TEXT("click throw"));
             }
-            if(Frame==36)Capture(TEXT("BerryWave"));
+            if(Frame==40)Capture(TEXT("BerryWave"));
             if(Frame==38)
             {
                 UE_LOG(LogTemp,Display,TEXT("Bounce protection self=%d near=%d far=%d speed=%.1f"),
@@ -2460,8 +2489,7 @@ void ANightPilot::Exercise(float Dt)
             if(Frame==220)
             {
                 if(F->Health>=100 || !Move->IsMovingOnGround())return Fail(TEXT("second landing"));
-                // B throws straight from the plant. Stowing afterwards
-                // takes only the missing berry and leaves one for a teammate.
+                // B must leave a ripe purple bush and held inventory untouched.
                 bool Direct=false;
                 for(const auto& Root:Match->Island->Orchard.Beds)
                 {
@@ -2469,14 +2497,14 @@ void ANightPilot::Exercise(float Dt)
                     F->SetActorLocation(Root.Reach()+FVector(80,0,10),false,nullptr,ETeleportType::TeleportPhysics);
                     if(FNightUse(*F).Fruit.Id!=Root.Id)continue;
                     Key(EKeys::B);Key(EKeys::B,IE_Released);
-                    if(F->SupplyAt(4)!=-2 || FNightFruit::Near(*F).Available!=2)return Fail(TEXT("direct throw"));
+                    if(F->SupplyAt(4)!=-2 || FNightFruit::Near(*F).Available!=3 || FNightFruit::Eat(*F,Root.Id))return Fail(TEXT("direct throw"));
                     Key(EKeys::E);Key(EKeys::E,IE_Released);
-                    if(F->SupplyAt(4)!=-3 || FNightFruit::Near(*F).Available!=1)return Fail(TEXT("one left for teammate"));
+                    if(F->SupplyAt(4)!=-3 || FNightFruit::Near(*F).Available!=2)return Fail(TEXT("two left for teammate"));
                     Direct=true;
                     break;
                 }
                 if(!Direct)return Fail(TEXT("no direct bush"));
-                UE_LOG(LogTemp,Display,TEXT("Bounce passed three berries, protected hp=100 next hp=%d, direct bush throw and top-up"),F->Health);
+                UE_LOG(LogTemp,Display,TEXT("Bounce passed three berries, protected hp=100 next hp=%d, blocked direct throw and partial top-up"),F->Health);
                 FPlatformMisc::RequestExit(false);
             }
             return;

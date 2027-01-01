@@ -14,7 +14,10 @@ class ANightBounce : public AActor
 public:
     ANightBounce();
     static bool IsFootThrow(double Pitch){return FRotator::NormalizeAxis(Pitch)<=-48.;}
-    static bool Toss(ANightFighter& From,const FRotator* Aim=nullptr);
+    static constexpr float Windup=.11f;
+    static constexpr double SplashRadius=475.,BerryRadius=650.;
+    static bool Toss(ANightFighter& From,const FRotator* Aim,int Kind,bool Aimed=false);
+    static bool Preview(const ANightFighter& From,FRotator Look,TArray<FVector>& Path);
     static void Push(UWorld& World,FVector Center,AActor* Ignore,bool Arrival);
     virtual void BeginPlay() override;
     virtual void Tick(float Dt) override;
@@ -24,7 +27,13 @@ private:
     UFUNCTION() void ShowBurst();
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Art;
     void Burst(FVector Where);
-    bool FootThrow=false;
+    UPROPERTY(Replicated) int32 Payload=INDEX_NONE;
+    UPROPERTY(ReplicatedUsing=OnRep_Released) bool Released=false;
+    UFUNCTION() void OnRep_Released();
+    void Restore(FVector Where);
+    bool FootThrow=false,Chain=false;
+    int32 Index=0;
+    FVector Origin{};
     FVector Motion{};
     float Age=0;
 };

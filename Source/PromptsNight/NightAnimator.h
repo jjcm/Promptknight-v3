@@ -18,6 +18,7 @@ struct FNightDrive
     float AimPitch=0, AimYaw=0, YawSpeed=0;
     int Gun=-1;
     int Utility=INDEX_NONE;
+    bool ReleasedUtility=false;
     bool Mallet=false;
     // The plane of the currently targeted solid in performer space.
     // Never authorizes damage or moves the character capsule.

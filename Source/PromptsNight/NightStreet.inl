@@ -59,7 +59,7 @@ struct FStreet
     // budget and let the scenery switch silence the extra movement.
     void Current(double Time)
     {
-        for(int K=0;K<4;++K)
+        for(int K=0;K<NightBrooks::RunCount;++K)
         {
             const auto& Run=NightBrooks::Runs()[K];
             if(!Run.Box.ExpandBy(4100.).IsInside(XY(Eye)))continue;
@@ -67,20 +67,39 @@ struct FStreet
             for(int I=2;I+6<Rows.Num();I+=4)
             {
                 if((Rows[I].P-XY(Eye)).SizeSquared()>FMath::Square(4200.))continue;
-                const double Beat=Time*(Run.Kind==NightBrooks::Reed?.39:1.13)+I*.633;
+                const double Speed=Rows[I+2].Pace();
+                const double Beat=Time*Speed*(Run.Kind==NightBrooks::Reed?.39:.87)+I*.633;
                 const double U=Beat-FMath::FloorToDouble(Beat);
                 const double D=I+4.*U;
                 const int J=int(D);
                 const double Lane=.64*FMath::Sin(I*13.);
                 const XY P=FMath::Lerp(Rows[J].Across(Lane),Rows[J+1].Across(Lane),D-J);
                 const double Scale=FMath::Sin(UE_DOUBLE_PI*U);
-                const double Bed=ANightIsland::Height(P.X,P.Y);
-                if(Bed<110. || Rows[J].Pool>0.)continue;
-                const V Tip(P,Bed+25.+Scale*6.);
-                const V Along(Rows[J].Tangent,0.);
-                const V Side=(V::UpVector^Along)*(Scale*26.);
+                auto Crest=[&](const NightBrooks::FRow& R)
+                {
+                    const XY Q=R.Across(Lane);
+                    return R.Surface(ANightIsland::Height(Q.X,Q.Y),24.+12.*R.Rapids()+35.*R.Curtain+24.*R.Foam,Lane);
+                };
+                const double Z=Crest(Rows[J]),Next=Crest(Rows[J+1]);
+                if(Z<110. || Rows[J].Pool>0.)continue;
+                const V Tip(P,FMath::Lerp(Z,Next,D-J)+Scale*6.);
+                const V Side=(V::UpVector^V(Rows[J].Tangent,0.))*(Scale*26.);
+                const V Glide=V(Rows[J+1].P-Rows[J].P,Next-Z)*(Scale*.125);
                 const C White=Dye(Run.Kind==NightBrooks::Reed?0x8adbaa:0xc4ffff,.26f);
-                Face(Tip-Side,Tip-Along*(6.*Scale),Tip+Side,Tip+Along*(6.*Scale),White,White);
+                Face(Tip-Side,Tip-Glide,Tip+Side,Tip+Glide,White,White);
+                if(Rows[I].Foam<.5)continue;
+                // Spray fans upward from the toe, then falls back into
+                // the foam. Reuse the nearby-detail sheet and its limit.
+                for(int N=0;N<22;++N)
+                {
+                    const double Phase=Time*(1.2+.013*N)+N*.618;
+                    const double T=Phase-FMath::FloorToDouble(Phase);
+                    const V Dir(Rows[I].Tangent,0.),Cross=V::UpVector^Dir;
+                    const V Q=V(Rows[I].P,Crest(Rows[I]))+Cross*(FMath::Sin(N*8.3)*Rows[I].Width*(.6+.45*T))+
+                        Dir*(T*(72.+N*4.))+V(0,0,4.*T*(1.-T)*(59.+39.*FMath::Cos(4.8*N)));
+                    const double S=FMath::Sin(UE_DOUBLE_PI*T)*5.;
+                    Face(Q-Cross*S,Q-V(0,0,1.7*S),Q+Cross*S,Q+V(0,0,1.7*S),White,White);
+                }
             }
         }
     }

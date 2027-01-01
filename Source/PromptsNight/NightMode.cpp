@@ -452,6 +452,7 @@ void ANightMode::FormUp()
                 if(Plan.NextChest==Plan.Sockets.Num())
                 {
                     UE_LOG(LogTemp,Display,TEXT("Night stocked %d of %d rooms"),Chests.Num(),Land.Architecture.Rooms.Num());
+                    ANightChest::PlaceSunken(*this,Match->Seed);
                     Plan.Step=EStep::Cars;
                 }
                 break;

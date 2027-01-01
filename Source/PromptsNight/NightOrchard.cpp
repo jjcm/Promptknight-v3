@@ -1,5 +1,4 @@
 #include "NightOrchard.h"
-#include "NightBounce.h"
 #include "NightAtlas.h"
 #include "NightBrooks.h"
 #include "NightFighter.h"
@@ -129,7 +128,7 @@ void FNightOrchard::Sow(FNightLandscape& Site)
             const auto Tilt=FQuat::FindBetweenNormals(V::UpVector,(Normal+V::UpVector*.42).GetSafeNormal());
             Plant.At=FTransform(Tilt*FQuat(V::UpVector,Facing),Soil-V(0,0,3),V(R.FRandRange(.92f,1.13f)));
             // Last draw in this cell, after placement and plant scale.
-            Plant.Bounce=R.FRand()<.125f;
+            Plant.Bounce=R.FRand()<.205f;
             if(Plant.Bounce){Plant.Region=1;Plant.Blue=false;++Purple;}
             ++Total;
             Blue+=Plant.Blue?1:0;
@@ -223,12 +222,7 @@ bool FNightFruit::Pick(ANightFighter& Fighter,int32 Expected,bool Save)
             FString::Printf(TEXT("+%d Bounceberr%s"),Quantity,Quantity==1?TEXT("y"):TEXT("ies")):
             FString::Printf(TEXT("Stowed %s"),Choice.Name()),false);
     }
-    else if(Choice.Bounce)
-    {
-        if(!Fighter.CanHandleInventory() || !ANightBounce::Toss(Fighter))return false;
-        Fighter.NextAction=Fighter.Now()+.28f;
-    }
-    else if(!Choice.Restore(Fighter))return false;
+    else if(Choice.Bounce || !Choice.Restore(Fighter))return false;
     auto* State=Fighter.GetWorld()->GetGameState<ANightState>();
     const uint32 Stamp=State->RoundStamp();
     // One shared remainder per bush. A nearly full stack leaves the rest

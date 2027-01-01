@@ -1,4 +1,5 @@
 #include "NightAtlas.h"
+#include "NightBasins.h"
 #include "NightDrifts.h"
 #include "NightSkyDrive.h"
 #include "Misc/FileHelper.h"
@@ -93,6 +94,11 @@ struct FIslandBook
             Land[Index].Z=Level;
             Last=Index;
         }
+
+        NightBrooks::ShapeGround([this](int X,int Y)->int16&
+        {
+            return Land[X+Grid/2+(Y+Grid/2)*(Grid+1)].Z;
+        });
 
         // The terrace and the foundation share exactly one surveyed plot.
         const FSite& Summit=NightSkyDrive::Hotel();

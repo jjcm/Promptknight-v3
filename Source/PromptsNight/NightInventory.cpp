@@ -220,7 +220,7 @@ static UTexture2D* FruitPortrait(ANightHUD& Hud,const FNightFruit& Fruit)
 // show each piece in order, sharing the same cached pickup portraits.
 void FUI::SupplyGlyph(const ANightFighter& Who,int Family,int Offset,double X,double Y,double Size)
 {
-    if(Family==Who.ShellStack)Sign(Shield,X,Y,Size,Sea);
+    if(Who.IsShell(Family))Sign(Shield,X,Y,Size,Sea);
     else if(Family>=0 && Family<Who.HealthStack)Sign(Heal,X,Y,Size,Lime);
     else if(const int Token=Who.FruitToken(Family,Offset);Token!=INDEX_NONE)
         Pic(FruitPortrait(H,FNightFruit::FromToken(Token)),X-Size*.5,Y-Size*.5,Size,Size);
@@ -326,7 +326,7 @@ void FUI::Inventory(const ANightFighter& Who)
         else if(Stack)
         {
             const int Family=Who.StackAt(I);
-            const bool Shell=Family==Who.ShellStack,Bottle=Stack>0 && !Shell;
+            const bool Shell=Who.IsShell(Family),Bottle=Stack>0 && !Shell;
             const bool Bounce=Family==Who.BounceStack,ForShield=Family>=Who.ShieldStack;
             const C Accent=Bounce?Lilac:ForShield?Sea:Lime;
             if(Bottle || Shell)SupplyGlyph(Who,Family,0,X+96,V+44,38);
@@ -464,7 +464,7 @@ void FUI::Inventory(const ANightFighter& Who)
     else
     {
         const int Family=Who.StackAt(Preview);
-        const bool Shell=Family==Who.ShellStack,Bottle=Who.SupplyAt(Preview)>0 && !Shell,ForShield=Family>=Who.ShieldStack;
+        const bool Shell=Who.IsShell(Family),Bottle=Who.SupplyAt(Preview)>0 && !Shell,ForShield=Family>=Who.ShieldStack;
         const C Accent=ForShield?Sea:Lime;
         Text(Shell?TEXT("SHELL SHIELD"):Bottle?TEXT("NECTAR"):ForShield?TEXT("SHIELD FRUIT"):TEXT("HEALTH FRUIT"),X+24,SummaryY+38,34,Accent,Tall);
         Text(ForShield?TEXT("Shield"):TEXT("Health"),Edge-24,SummaryY+38,18,Soft,Bold,Right);
@@ -512,13 +512,13 @@ void FUI::Inventory(const ANightFighter& Who)
         if(Who.StackAt(Preview)==Who.BounceStack)
         {
             Text(TEXT("BOUNCEBERRY"),A,167,44,Lilac,Tall);
-            Text(TEXT("Select with a number or the wheel. Click to throw."),A,230,21,Paper,Bold);
-            Text(TEXT("Aim down and move to launch. Repeat in the air."),A,281,20,Paper);
+            Text(TEXT("Hold right mouse to aim. Click to throw on the arc."),A,230,21,Paper,Bold);
+            Text(TEXT("Look down and click to boost. Repeat in the air."),A,281,20,Paper);
             Text(TEXT("6.5 m radius   /   No damage   /   Safe landing"),A,350,22,Lilac,Bold);
             Text(TEXT("Affects you, teammates and opponents."),A,401,20,Paper);
             return;
         }
-        const bool Shell=Who.StackAt(Preview)==Who.ShellStack;
+        const bool Shell=Who.IsShell(Who.StackAt(Preview));
         const bool Bottle=Who.SupplyAt(Preview)>0 && !Shell;
         Text(FString::Printf(TEXT("SLOT %d"),Preview+1),A,143,18,Sea,Bold);
         Text(Shell?TEXT("SHELL SHIELD"):Bottle?TEXT("NECTAR"):Who.StackAt(Preview)>=Who.ShieldStack?TEXT("SHIELD FRUIT"):TEXT("HEALTH FRUIT"),A,193,44,Paper,Tall);
@@ -539,8 +539,9 @@ void FUI::Inventory(const ANightFighter& Who)
             Text(Item,A+44,Line,21,Paper,Bold,Left,299);
             Before=Recovery(Before,Gain,IsShield,A,B,Line,true);
         }
-        Text(TEXT("G   Quick use"),A,543,22,Sea,Bold);
-        Text(TEXT("First heal in slot order, then shield at full health."),A,586,19,Soft,Normal,Left,B-A);
+        Text(TEXT("Hold right mouse and click to throw"),A,543,22,Sea,Bold);
+        Text(FString::Printf(TEXT("+%d %s within 4.75 m, including opponents"),Bottle || Shell?25:15,
+            IsShield?TEXT("shield"):TEXT("HP")),A,586,19,Soft,Normal,Left,B-A);
         return;
     }
     if(Preview==Hammer)

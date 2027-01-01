@@ -1,6 +1,7 @@
 #include "NightLandscape.h"
 #include "NightMountainLines.h"
 #include "NightAtlas.h"
+#include "NightBrooks.h"
 #include "Misc/App.h"
 #include "Misc/Crc.h"
 #include "Misc/FileHelper.h"
@@ -6147,6 +6148,7 @@ struct FScout
             const double Score=1.4*Seat.Weight+.5*FMath::Min(1.,Seat.Lone/30000.)-1.1*FMath::Abs(FMath::Loge(Seat.Trail/Tale.Stray))
                 -1.8*Seat.Grass-Seat.Relief/70.;
             if(Score<=Peak)continue;
+            if(NightBrooks::BankDistance(Seat.P,Tale.Reach,true)<Tale.Reach)continue;
             Peak=Score;
             Best=K;
         }

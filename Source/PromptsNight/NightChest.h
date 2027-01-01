@@ -22,6 +22,9 @@ public:
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Props) const override;
     static ANightChest* SpawnRoom(ANightIsland& Land,int Id,int Seed);
     static void Place(ANightMode& Host,ANightIsland& Land,int Seed);
+    static int LakeFor(int Seed);
+    static ANightChest* PlaceSunken(ANightMode& Host,int Seed);
+    bool Sunken() const {return Waterline>0.f;}
     static TArray<int> Choose(TConstArrayView<FNightChestSocket> Rooms,int Seed);
     static ANightChest* Nearby(const ANightFighter& Fighter);
     bool CanReach(const ANightFighter& Fighter,bool ShowGuarded=false) const;
@@ -57,6 +60,7 @@ private:
     bool Falling=false;
     TSharedPtr<ShoalArt::FChestArt> Display;
     UPROPERTY(Replicated) bool Legendary=false;
+    UPROPERTY(Replicated) float Waterline=0.f;
     int Salt=0;
     bool Played=false;
 };

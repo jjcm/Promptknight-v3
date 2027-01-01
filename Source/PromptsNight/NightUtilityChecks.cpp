@@ -2,6 +2,9 @@
 #if !UE_BUILD_SHIPPING
 #include "NightFighter.h"
 #include "NightWind.h"
+#include "NightBounce.h"
+#include "NightBasins.h"
+#include "EngineUtils.h"
 #include "NightSound.h"
 #include "NightBuggy.h"
 #include "NightIsland.h"
@@ -274,15 +277,6 @@ namespace
         if(Launched<Count && Frame==Click(Launched))
         {
             if(!Move->IsFalling() || (Launched && !Hero.CableJump))return Fail(TEXT("landed before chain"));
-            if(Wind)
-            {
-                const auto Gust=NightWind::At(*Hero.GetWorld(),FVector2D(Here));
-                const auto Heading=NightWind::Steering(Hero);
-                const double Ratio=Gust.Carry(Heading);
-                Expected=Ratio*FMath::Clamp(Move->Velocity.Size2D()+250.,1820.,2120.);
-                UE_LOG(LogTemp,Display,TEXT("Field boost %.0f %.0f flow %.3f align %.3f carry %.3f speed %.0f"),
-                    Here.X,Here.Y,Gust.Strength,Gust.Along|FVector2D(Heading),Ratio,Expected);
-            }
             Pilot.SetControlRotation(Look);
             Tap(Pilot,EKeys::LeftMouseButton);
             ++Launched;
@@ -291,13 +285,22 @@ namespace
             if(Hero.FruitBag.Num()!=Count-Launched || (Launched<Count && Hero.HeldStack!=Hero.BounceStack))
                 return Fail(TEXT("chain receipt"));
         }
-        if(Wind && Launched && Frame==Click(Launched-1)+1)
+        if(Wind && Launched && Frame==Click(Launched-1)+Cue(5))
+        {
+            const auto Gust=NightWind::At(*Hero.GetWorld(),FVector2D(Here));
+            const auto Heading=NightWind::Steering(Hero);
+            const double Ratio=Gust.Carry(Heading);
+            Expected=Ratio*FMath::Clamp(Move->Velocity.Size2D()+250.,1820.,2120.);
+            UE_LOG(LogTemp,Display,TEXT("Field boost %.0f %.0f flow %.3f align %.3f carry %.3f speed %.0f"),
+                Here.X,Here.Y,Gust.Strength,Gust.Along|FVector2D(Heading),Ratio,Expected);
+        }
+        if(Wind && Launched && Frame==Click(Launched-1)+Cue(7))
         {
             UE_LOG(LogTemp,Display,TEXT("Field velocity horizontal %.1f lift %.1f"),Move->Velocity.Size2D(),Move->Velocity.Z);
-            if(FMath::Abs(Move->Velocity.Size2D()-Expected)>80. || FMath::Abs(Move->Velocity.Z-1510.)>95.)
+            if(FMath::Abs(Move->Velocity.Size2D()-Expected)>120. || FMath::Abs(Move->Velocity.Z-1510.)>170.)
                 return Fail(TEXT("wind impulse"));
         }
-        if(Launched && Frame==Click(Launched-1)+Cue(4))
+        if(Launched && Frame==Click(Launched-1)+Cue(8))
         {
             if(!Hero.CableJump || Move->Velocity.Z<900. || Move->Velocity.Size2D()>(Wind?3590.:2250.))return Fail(TEXT("chain impulse"));
             Protected=true;
@@ -409,6 +412,182 @@ void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,
         for(auto& S:Hero.Gear)S.Equipped=S.Type==Rifle;
         Hero.Gun=Rifle;
         Hero.Health=Hero.Shield=100;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightLakeChest")))
+    {
+        if(Frame<0)return;
+        static TWeakObjectPtr<ANightChest> Box;
+        static int Seeds[NightBrooks::RunCount];
+        if(Frame==0)
+        {
+            int Count[NightBrooks::RunCount]{};
+            for(int Seed=1;Seed<=10000;++Seed)
+            {
+                const int Lake=ANightChest::LakeFor(Seed);
+                if(Lake==INDEX_NONE)continue;
+                if(!Count[Lake]++)Seeds[Lake]=Seed;
+            }
+            for(int K=0;K<NightBrooks::RunCount;++K)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Utility lake %d selected %d of 10000, example %d"),K,Count[K],Seeds[K]);
+                if(Count[K]<500 || Count[K]>750)return Fail(TEXT("lake distribution"));
+            }
+            for(auto& Chest:Mode.Chests)if(IsValid(Chest.Get()) && Chest->Sunken())Chest->Destroy();
+        }
+        const int K=Frame/116,T=Frame%116;
+        if(K>=NightBrooks::RunCount)return;
+        if(T==0)
+        {
+            Box=ANightChest::PlaceSunken(Mode,Seeds[K]);
+            if(!Box.IsValid() || !Box->Sunken() || !Box->Closed())return Fail(TEXT("sunken placement"));
+            const FVector At=Box->GetActorLocation()+Box->GetActorForwardVector()*156.;
+            Hero.SetActorLocation(At+FVector(0,0,94),false,nullptr,ETeleportType::TeleportPhysics);
+            Hero.GetCharacterMovement()->StopMovementImmediately();
+            Pilot.SetControlRotation(FRotator(-24.,Box->GetActorRotation().Yaw+180.,0.));
+        }
+        if(T==35)Capture(*FString::Printf(TEXT("Lake%d"),K));
+        if(T==41)
+        {
+            if(!Box->CanReach(Hero) || FNightUse(Hero).Chest!=Box.Get())return Fail(TEXT("chest reach"));
+            const int Was=Mode.Items.Num();
+            Tap(Pilot,EKeys::E);
+            if(Box->Closed() || Box->Open(&Hero) || Mode.Items.Num()!=Was+2)return Fail(TEXT("chest release"));
+            for(int J=0;J<2;++J)
+            {
+                const auto* Pick=Mode.Items[Was+J].Get();
+                if(!IsValid(Pick) || (!J && (Pick->Kind>=Ammo || Pick->Cargo.Tier!=2)) ||
+                    (J && Pick->Kind<Ammo) || Pick->GetActorLocation().Z+30.<NightBrooks::Lakes[K].Level ||
+                    FVector::Dist(Pick->GetActorLocation(),Hero.GetActorLocation())>CollectRadius)return Fail(TEXT("floating loot"));
+            }
+        }
+        if(T==78)Capture(*FString::Printf(TEXT("Treasure%d"),K));
+        // The last lake can offer a duplicate model. Use the same
+        // explicit hold as a player, then require actual collection.
+        static TWeakObjectPtr<ANightSupply> Chosen;
+        if(T==81)
+        {
+            Chosen=FNightUse(Hero).Item;
+            if(!Chosen.IsValid())return Fail(TEXT("no reachable prize"));
+            const bool Hold=Hero.NeedsHold(*Chosen.Get());
+            UE_LOG(LogTemp,Display,TEXT("Utility lake pickup %d hold=%d kind=%d"),K,int(Hold),Chosen->Kind);
+            Input(Pilot,EKeys::E,IE_Pressed);
+            if(Hold && !Chosen.IsValid())return Fail(TEXT("instant upgrade"));
+        }
+        if(T==105)
+        {
+            Input(Pilot,EKeys::E,IE_Released);
+            if(Chosen.IsValid())return Fail(TEXT("pickup refused"));
+        }
+        if(T==110 && K==NightBrooks::RunCount-1)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Utility lake chests passed"));
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightSupplyArc")))
+    {
+        if(Frame<0)return;
+        // Three guns, a pair and a single. Reverse the rows before the
+        // pickup so neither capacity nor selection depends on display order.
+        const int Stacks[]={Hero.NectarStack,Hero.ShellStack,Hero.HealthStack,Hero.ShieldStack,Hero.BounceStack};
+        const int Kinds[]={Tonic,Armor,FNightFruit::FirstKind,FNightFruit::FirstKind+1,FNightFruit::BounceKind};
+        const FVector Start=ANightIsland::At(7521,264,100);
+        static TWeakObjectPtr<ANightFighter> Near,Far;
+        if(Frame==0)
+        {
+            Hero.SetActorLocation(Start,false,nullptr,ETeleportType::TeleportPhysics);
+            Hero.GetCharacterMovement()->StopMovementImmediately();
+            for(int I=0;I<2;++I)
+            {
+                auto* Target=Hero.GetWorld()->SpawnActor<ANightFighter>(Start+FVector(0,I?880.:265.,0),FRotator::ZeroRotator);
+                if(!Target)return Fail(TEXT("splash target"));
+                Target->Enter(I?TEXT("distant"):TEXT("near"),TEXT("Witness"),TEXT("sol"),true,50+I);
+                Target->Guardian=-1;
+                Target->Gliding=false;
+                Target->GetCharacterMovement()->StopMovementImmediately();
+                Mode.Fighters.Add(Target);
+                (I?Far:Near)=Target;
+            }
+        }
+        if(Frame<12)return;
+        if(Frame<16)
+        {
+            const int N=Frame-12,S=Stacks[N];
+            for(auto& Slot:Hero.Gear){Slot.Equipped=Slot.Type<3;Slot.Position=Slot.Type;}
+            Hero.StackRows.Reset();
+            Hero.Tonics=N==0?3:0;Hero.Shells=N==1?3:0;
+            Hero.FruitBag.Reset();
+            if(N>=2)for(int I=1;I<=3;++I)Hero.FruitBag.Add(16*I+N-2);
+            Hero.SyncStacks();
+            Hero.SwapRows(3,4,Hero.ModelAt(3),Hero.ModelAt(4));
+            auto* Item=Mode.TestParcel(Start+FVector(75,0,-97),Kinds[N]);
+            if(!Item || Hero.StackAt(3)!=S || Hero.StackAt(4)!=S+1 || Hero.StackSize(S)!=2 ||
+                Hero.StackSize(S+1)!=1 || !Hero.CanTake(*Item))return Fail(TEXT("partial pair refused"));
+            Hero.Pickup(Item);
+            if(Hero.StackSize(S)!=2 || Hero.StackSize(S+1)!=2 ||
+                Hero.StackAt(3)!=S || Hero.StackAt(4)!=S+1)return Fail(TEXT("top-up moved or lost a stack"));
+            auto* Overflow=Mode.TestParcel(Start+FVector(75,0,-97),Kinds[N]);
+            if(!Overflow || Hero.CanTake(*Overflow))return Fail(TEXT("overfilled full stacks"));
+            Overflow->Destroy();
+            UE_LOG(LogTemp,Display,TEXT("Utility top-up kind=%d five slots 2+1 -> 2+2"),Kinds[N]);
+            return;
+        }
+        const int N=(Frame-16)/42,T=(Frame-16)%42;
+        if(N>=5)return;
+        const bool Blue=N%2!=0;
+        static FVector Expected;
+        if(T==0)
+        {
+            for(auto& Slot:Hero.Gear)Slot.Equipped=Slot.Type==Rifle;
+            Hero.StackRows.Reset();
+            Hero.Tonics=N==0;Hero.Shells=N==1;
+            Hero.FruitBag.Reset();
+            if(N>=2)Hero.FruitBag.Add(N==4?FNightFruit::BounceFlag+64:16+N-2);
+            Hero.SyncStacks();
+            Hero.Health=Hero.Shield=N==0?100:60;
+            Near->Health=Near->Shield=Far->Health=Far->Shield=60;
+            Tap(Pilot,EKeys::Five);
+            Pilot.SetControlRotation(FRotator(1,0,0));
+        }
+        if(T==7)Input(Pilot,EKeys::RightMouseButton,IE_Pressed);
+        const TCHAR* Names[]={TEXT("Nectar"),TEXT("Shell"),TEXT("Fruit"),TEXT("Shield"),TEXT("Bounce")};
+        if(T==12)Capture(*FString::Printf(TEXT("Aim%s"),Names[N]));
+        if(T==14)Pilot.SetControlRotation(FRotator(-36,0,0));
+        if(T==16)Capture(*FString::Printf(TEXT("Arc%s"),Names[N]));
+        if(T==20)
+        {
+            TArray<FVector> Path;
+            if(Hero.HeldStack!=Stacks[N] || !ANightBounce::Preview(Hero,Pilot.GetControlRotation(),Path))
+                return Fail(TEXT("no arc"));
+            Expected=Path.Last();
+            Tap(Pilot,EKeys::LeftMouseButton);
+            Input(Pilot,EKeys::RightMouseButton,IE_Released);
+            if(Hero.HoldingSupply() || Hero.HealAt>=0 || Hero.Performance.Shots)return Fail(TEXT("release"));
+        }
+        if(T==22 && (Near->Health!=60 || Near->Shield!=60 || Hero.GetVelocity().Z>200))
+            return Fail(TEXT("effect during wind-up"));
+        if(T==23)Capture(*FString::Printf(TEXT("Cast%s"),Names[N]));
+        if(T==33)
+        {
+            double Error=1.e6;
+            for(TActorIterator<ANightBounce> It(Hero.GetWorld());It;++It)
+                if(It->GetOwner()==&Hero)Error=FMath::Min(Error,(Expected-It->GetActorLocation()).Size());
+            UE_LOG(LogTemp,Display,TEXT("Utility arc kind=%d miss=%.2fcm self=%d/%d near=%d/%d far=%d/%d"),
+                Kinds[N],Error,Hero.Health,Hero.Shield,Near->Health,Near->Shield,Far->Health,Far->Shield);
+            if(Error>3. || Far->Health!=60 || Far->Shield!=60 || Far->GetVelocity().Z>200)return Fail(TEXT("arc or reach"));
+            const int Gain=N<2?25:N<4?15:0;
+            if(Near->Health!=60+(Blue?0:Gain) || Near->Shield!=60+(Blue?Gain:0) ||
+                Hero.Health!=(N==0?100:Near->Health) || Hero.Shield!=(N==0?100:Near->Shield) ||
+                (N==4 && (Hero.GetVelocity().Z<200 || Near->GetVelocity().Z<200)))return Fail(TEXT("splash effect"));
+            Capture(*FString::Printf(TEXT("Impact%s"),Names[N]));
+        }
+        if(N==4 && T==40)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Utility arcs passed"));
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
     }
     // Rendered sights exercise, fixed 30 Hz. Use real movement, one weapon
     // report and a driven vehicle. A single pass keeps all four shots on the

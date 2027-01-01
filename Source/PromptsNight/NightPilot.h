@@ -245,7 +245,8 @@ public:
     bool ReceivedFire=false;
     UFUNCTION(Server,Reliable) void ServerTrigger(bool Pressed,uint16 Sequence,uint16 Yaw,uint16 Elevation,
         bool Aim,int32 Weapon,int32 Model,int32 Tier);
-    UFUNCTION(Server,Reliable) void ServerUseHeld(int32 Stack,uint16 Yaw,uint16 Elevation);
+    UFUNCTION(Server,Reliable) void ServerUseHeld(int32 Stack,int32 Receipt,uint16 Yaw,uint16 Elevation,bool Aimed);
+    bool AimingThrow() const;
     UFUNCTION(Server,Reliable) void ServerHandleSupply(ANightSupply* Item,bool Consume);
     // Until the equipped row replicates, wheel ticks start at the last
     // requested slot. Never use this cursor to authorize fire or item use.

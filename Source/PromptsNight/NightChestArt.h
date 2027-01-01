@@ -20,7 +20,7 @@ struct FChestArt
     // Nothing moves or glows after this many seconds.
     static constexpr double Finale=1.85;
 
-    void Begin(USceneComponent* Root,bool Gold=false);
+    void Begin(USceneComponent* Root,bool Gold=false,float Depth=0.f);
     // Seconds since opening, or any negative value while shut. Every frame
     // depends on the arguments alone, so a late joiner can start at the end.
     void Pose(float OpenSeconds,float Clock);
@@ -33,7 +33,7 @@ private:
 
     // Attached to the actor's root, which keeps them alive.
     TWeakObjectPtr<USceneComponent> Origin;
-    TWeakObjectPtr<UProceduralMeshComponent> Hull,Lid,Helm,Tray,Motes;
+    TWeakObjectPtr<UProceduralMeshComponent> Hull,Lid,Helm,Tray,Motes,Ripple;
     TWeakObjectPtr<UPointLightComponent> Lamp;
     TWeakObjectPtr<UMaterialInstanceDynamic> Amber,Flare;
     bool Legendary=false;

@@ -2,17 +2,15 @@
 #include "NightWind.h"
 #include "NightFighter.h"
 #include "NightMode.h"
-#include "NightFruitArt.h"
+#include "NightOrchard.h"
+#include "NightSupply.h"
+#include "NightPilot.h"
+#include "ReefGeometry.h"
 #include "NightBuggy.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "ProceduralMeshComponent.h"
-
-namespace
-{
-    constexpr double BerryRadius=650.;
-}
 
 ANightBounce::ANightBounce()
 {
@@ -26,33 +24,74 @@ ANightBounce::ANightBounce()
 void ANightBounce::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(ANightBounce,Payload);
+    DOREPLIFETIME(ANightBounce,Released);
     DOREPLIFETIME(ANightBounce,Spent);
 }
 
-bool ANightBounce::Toss(ANightFighter& From,const FRotator* Aim)
+namespace
 {
-    if(!From.HasAuthority())return false;
-    FActorSpawnParameters Params;
-    Params.Owner=&From;
-    auto* Ball=From.GetWorld()->SpawnActor<ANightBounce>(From.AimOrigin(),FRotator::ZeroRotator,Params);
-    if(!Ball)return false;
-    const auto Look=Aim?*Aim:From.Sight();
-    Ball->FootThrow=IsFootThrow(Look.Pitch);
-    if(Ball->FootThrow && From.GetCharacterMovement()->IsFalling())
+    // The preview and authority both advance along the same short chords.
+    // The small sweep also catches lips and railings between frames.
+    constexpr double Step=1./30.;
+    constexpr int MaxSteps=180;
+    FVector Travel(FVector Start,FVector Speed,int Index)
     {
-        // A downward throw in flight bursts just below the player. Sweep
-        // the short path too, so a floor can still stop the wave.
-        const FVector End=From.GetActorLocation()-FVector(0,0,120);
+        const double T=Index*Step;
+        return Start+Speed*T-FVector(0,0,725.*T*T);
+    }
+
+    FVector VelocityFor(FRotator Aim)
+    {
+        Aim.Pitch=FMath::Clamp(FRotator::NormalizeAxis(Aim.Pitch),-82.,72.);
+        return Aim.Vector()*2350.+FVector(0,0,135);
+    }
+
+    bool Segment(const UWorld& World,const AActor* OwnerActor,FVector Start,FVector& End)
+    {
         FHitResult Hit;
-        const bool Contact=From.GetWorld()->SweepSingleByChannel(Hit,Ball->GetActorLocation(),End,
-            FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(9.),FCollisionQueryParams(NAME_None,false,&From));
-        Ball->Burst(Contact?Hit.Location:End);
+        if(!World.SweepSingleByChannel(Hit,Start,End,FQuat::Identity,ECC_Visibility,
+            FCollisionShape::MakeSphere(9.),FCollisionQueryParams(NAME_None,false,OwnerActor)))return false;
+        End=Hit.Location;
+        return true;
     }
-    else
+
+    bool ShieldItem(int Kind)
     {
-        Ball->Motion=Look.Vector()*2350.+FVector(0,0,135);
-        Ball->SetLifeSpan(5.f);
+        return Kind==NightRules::Armor || FNightFruit::FromKind(Kind).Blue;
     }
+}
+
+bool ANightBounce::Preview(const ANightFighter& From,FRotator Look,TArray<FVector>& Path)
+{
+    Path.Reset();
+    const FVector Start=From.AimOrigin(),Speed=VelocityFor(Look);
+    Path.Add(Start);
+    for(int I=1;I<=MaxSteps;++I)
+    {
+        FVector End=Travel(Start,Speed,I);
+        const bool Hit=Segment(*From.GetWorld(),&From,Path.Last(),End);
+        Path.Add(End);
+        if(Hit)return true;
+    }
+    return false;
+}
+
+bool ANightBounce::Toss(ANightFighter& From,const FRotator* Aim,int Kind,bool Aimed)
+{
+    if(!From.HasAuthority() || !(Kind==NightRules::Tonic || Kind==NightRules::Armor || FNightFruit::IsFruit(Kind)))return false;
+    const auto Look=Aim?*Aim:From.Sight();
+    const FTransform Spawn(FRotator::ZeroRotator,From.AimOrigin());
+    auto* Ball=From.GetWorld()->SpawnActorDeferred<ANightBounce>(StaticClass(),Spawn,&From);
+    if(!Ball)return false;
+    Ball->Payload=Kind;
+    Ball->Motion=VelocityFor(Look);
+    Ball->FootThrow=Kind==FNightFruit::BounceKind && IsFootThrow(Look.Pitch);
+    Ball->Chain=!Aimed && Ball->FootThrow && From.GetCharacterMovement()->IsFalling();
+    Ball->FinishSpawning(Spawn);
+    From.CastAt=From.Now();
+    From.CastKind=Kind;
+    From.ForceNetUpdate();
     return true;
 }
 
@@ -60,11 +99,20 @@ void ANightBounce::BeginPlay()
 {
     Super::BeginPlay();
     if(Spent || !FApp::CanEverRender() || GetNetMode()==NM_DedicatedServer)return;
-    Reef::FReefMesh Mesh;
-    NightFruitArt::Build(Mesh,1,3);
-    const FBox Bounds(Mesh.P);
-    for(auto& P:Mesh.P)P=(P-Bounds.GetCenter())*(12./FMath::Max(1.,Bounds.GetExtent().GetMax()));
-    Art=Mesh.Render(GetRootComponent(),TEXT("Enamel"),false);
+    Art=NewObject<UProceduralMeshComponent>(this);
+    Art->SetupAttachment(GetRootComponent());
+    Art->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Art->SetGenerateOverlapEvents(false);
+    Art->SetCastShadow(false);
+    ANightSupply::DressUtility(Art,Payload);
+    Art->SetRelativeLocation(FVector(-5,0,-9));
+    Art->SetVisibility(Released);
+    Art->RegisterComponent();
+}
+
+void ANightBounce::OnRep_Released()
+{
+    if(Art && !Spent)Art->SetVisibility(true);
 }
 
 void ANightBounce::Push(UWorld& World,FVector Center,AActor* Ignore,bool Arrival)
@@ -123,8 +171,10 @@ void ANightBounce::ShowBurst()
     if(Art)Art->DestroyComponent();
     if(!FApp::CanEverRender() || GetNetMode()==NM_DedicatedServer)return;
     Reef::FReefMesh Ring;
-    Ring.Hoop(FVector::ZeroVector,BerryRadius-12.,12,Reef::FPaint(0xbc69ff,.3f,0,3));
-    Ring.Hoop(FVector::ZeroVector,BerryRadius*.82,6,Reef::FPaint(0xf1cfff,.3f,0,2));
+    const bool Berry=Payload==FNightFruit::BounceKind;
+    const double Radius=Berry?BerryRadius:SplashRadius;
+    Ring.Hoop(FVector::ZeroVector,Radius-12.,12,Reef::FPaint(Berry?0xbc69ff:ShieldItem(Payload)?0x54daff:0x83fa65,.3f,0,3));
+    Ring.Hoop(FVector::ZeroVector,Radius*.82,6,Reef::FPaint(Berry?0xf1cfff:0xeafff6,.3f,0,2));
     Art=Ring.Render(GetRootComponent(),TEXT("Enamel"),false);
     Art->SetRelativeScale3D(FVector(.08,.08,1));
 }
@@ -144,25 +194,68 @@ void ANightBounce::Tick(float Dt)
         return;
     }
     if(!HasAuthority())return;
-    const FVector Start=GetActorLocation();
-    const FVector Gravity(0,0,-1450);
-    const FVector End=Start+(Motion+Gravity*(.5*Dt))*Dt;
-    Motion+=Gravity*Dt;
-    FHitResult Hit;
-    if(!GetWorld()->SweepSingleByChannel(Hit,Start,End,FQuat::Identity,ECC_Visibility,
-        FCollisionShape::MakeSphere(9.),FCollisionQueryParams(NAME_None,false,GetOwner())))
+    if(!Released)
     {
-        SetActorLocation(End);
+        auto* From=Cast<ANightFighter>(GetOwner());
+        if(Age<Windup)return;
+        // The inventory receipt has already been spent. If the thrower
+        // went down, complete the release at the committed location.
+        Origin=IsValid(From) && From->Standing() && !From->HandsBusy() && !From->Gliding?
+            From->AimOrigin():GetActorLocation();
+        SetActorLocation(Origin);
+        Released=true;
+        OnRep_Released();
+        ForceNetUpdate();
+    }
+    // A quick downward click keeps the original in-air chain. An aimed
+    // throw always flies all the way to its previewed surface.
+    if(Chain)
+    {
+        const double T=FMath::Min(1.,(Age-Windup)/.064);
+        FVector End=FMath::Lerp(Origin,Origin-FVector(0,0,165),T);
+        if(Segment(*GetWorld(),GetOwner(),GetActorLocation(),End) || T>=1.)Burst(End);
+        else SetActorLocation(End);
         return;
     }
-    Burst(Hit.Location);
+    while((Index+1)*Step<=Age-Windup)
+    {
+        FVector End=Travel(Origin,Motion,++Index);
+        if(Segment(*GetWorld(),GetOwner(),GetActorLocation(),End)){Burst(End);return;}
+        SetActorLocation(End);
+        if(Index>=MaxSteps){Destroy();return;}
+    }
+}
+
+void ANightBounce::Restore(FVector Where)
+{
+    auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>();
+    if(!Mode)return;
+    const bool Blue=ShieldItem(Payload);
+    const int Amount=FNightFruit::IsFruit(Payload)?15:25;
+    for(ANightFighter* Target:Mode->Fighters)
+    {
+        if(!IsValid(Target) || !Target->Standing() || Target->Staged || Target->Gliding || Target->Guardian>0)continue;
+        int32& Meter=Blue?Target->Shield:Target->Health;
+        const FVector To=Target->GetActorLocation();
+        if(Meter>=100 || FVector::DistSquared(To,Where)>FMath::Square(SplashRadius) ||
+            GetWorld()->LineTraceTestByChannel(Where,To,ECC_Visibility,FCollisionQueryParams(NAME_None,false,Target)))continue;
+        const int Gain=FMath::Min(100-Meter,Amount);
+        Meter+=Gain;
+        Target->ForceNetUpdate();
+        if(Target->Pilot)Target->Pilot->ClientPickup(FString::Printf(TEXT("+%d %s"),Gain,
+            Blue?TEXT("shield"):TEXT("health")),false);
+    }
 }
 
 void ANightBounce::Burst(FVector Where)
 {
     SetActorLocation(Where);
     Spent=true;
-    Push(*GetWorld(),Where,this,false);
+    if(Payload==FNightFruit::BounceKind)Push(*GetWorld(),Where,this,false);
+    else Restore(Where);
+#if !UE_BUILD_SHIPPING
+    UE_LOG(LogTemp,Display,TEXT("Supply contact kind=%d age=%.3f %s"),Payload,Age,*Where.ToString());
+#endif
     ShowBurst();
     ForceNetUpdate();
     SetLifeSpan(.45f);

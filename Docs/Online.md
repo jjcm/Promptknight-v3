@@ -55,10 +55,11 @@ PK_TEST_BROWSER=1 PK_TEST_PYTHON="$PWD/../.venv/bin/python" go test -count=1 -ru
 
 ## Multiplayer compatibility
 
-Deploy the lobby with wire 18 support before rolling out the optical sights client. The lobby keeps each wire in its own 100-seat field, including private playtests. Friends on different versions can still form a party. Matchmaking requires the same wire, so after updating, ready up again in the existing party.
+Deploy the lobby with wire 19 support before rolling out the headwaters and throwable supplies client. The lobby keeps each wire in its own 100-seat field, including private playtests. Friends on different versions can still form a party. Matchmaking requires the same wire, so after updating, ready up again in the existing party.
 
 | Client | Lobby wire | Unreal handshake | Compatibility boundary |
 | --- | --- | --- | --- |
+| Headwaters and throwable supplies | 19 | `0.9.0-island.5` | Terrain and harvest layout, throw input and projectiles |
 | Optical sights with waterways | 18 | `0.9.0-island.4` | Trigger input and optical launch geometry |
 | Waterways | 17 | `0.9.0-island.3` | Riverbank tree collision and damage indices |
 | Ramp and wind update | 16 | `0.9.0-island.2` | Vehicle snapshots and movement |

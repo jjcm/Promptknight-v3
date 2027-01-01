@@ -16,7 +16,7 @@ struct FNightFruit
     bool Full=false,Bounce=false;
     int Available=1;
     const TCHAR* Name() const;
-    static constexpr int Gain=25,Capacity=3,Bunch=3;
+    static constexpr int Gain=25,Bunch=3;
     // The sixteen kinds after armour identify the eight plants in both colours.
     static constexpr int FirstKind=8,Varieties=16;
     static constexpr int BounceKind=FirstKind+Varieties;

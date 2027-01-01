@@ -218,7 +218,7 @@ void NightOrchardChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,
         if(Step==55)Hero.Shield=50;
         const int Health=Hero.Health,Shield=Hero.Shield;
         if(FNightFruit::Stow(Hero,Bed+1))return Fail(TEXT("stale stow target"));
-        Touch(EKeys::E);
+        if(Step<55)Touch(EKeys::E);
         if(Hero.Health!=Health || Hero.Shield!=Shield)return Fail(TEXT("packing restored a meter"));
         if(Step<55)
         {
@@ -233,11 +233,20 @@ void NightOrchardChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,
         }
         else
         {
-            if(Bag.Num()!=3 || Green==SecondGreen || !Patch.Ripe(State,Bed) || FNightFruit::Stow(Hero,Bed))
+            if(Bag.Num()!=3 || Green==SecondGreen || !Patch.Ripe(State,Bed) || !Hero.CanPack(true))
                 return Fail(TEXT("fruit capacity or identity"));
+            // Fill both shield stacks before the direct eat. E must
+            // leave the plant intact even when B can still benefit us.
+            for(int I=0;I<3;++I)Bag.Add((200+I)*FNightFruit::Varieties+1);
+            Hero.SyncStacks();
+            Touch(EKeys::E);
+            if(Hero.CanPack(true) || Bag.Num()!=6 || !Patch.Ripe(State,Bed))
+                return Fail(TEXT("overflow picked a plant"));
             Touch();
-            if(Hero.Shield!=75 || Hero.Health!=65 || Bag.Num()!=3 || Patch.Ripe(State,Bed))
-                return Fail(TEXT("eat from plant with full bag"));
+            if(Hero.Shield!=75 || Hero.Health!=65 || Bag.Num()!=6 || Patch.Ripe(State,Bed))
+                return Fail(TEXT("eat from plant with full stacks"));
+            Bag.SetNum(3);
+            Hero.SyncStacks();
         }
     }
     if(Step==56)

@@ -1,4 +1,5 @@
 #include "NightChest.h"
+#include "NightBasins.h"
 #include "NightBuggy.h"
 #include "NightFX.h"
 #include "NightRoomLoot.h"
@@ -59,6 +60,7 @@ void ANightChest::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME_CONDITION(ANightChest,Legendary,COND_InitialOnly);
+    DOREPLIFETIME_CONDITION(ANightChest,Waterline,COND_InitialOnly);
     DOREPLIFETIME(ANightChest,Opened);
     DOREPLIFETIME(ANightChest,Shattered);
     DOREPLIFETIME(ANightChest,Descent);
@@ -123,6 +125,43 @@ void ANightChest::Place(ANightMode& Host,ANightIsland& Land,int Seed)
         if(auto* Chest=SpawnRoom(Land,Id,Seed))Host.Chests.Add(Chest);
     UE_LOG(LogTemp,Display,TEXT("Night stocked %d of %d rooms"),Host.Chests.Num(),Rooms.Num());
 }
+// One independent bonus roll for the whole island. Keep every dry
+// room's draw, guarantee, bot landing weight and weapon salt intact.
+int ANightChest::LakeFor(int Seed)
+{
+    FRandomStream Draw(Seed^0x4ab96732);
+    return Draw.FRand()<.25f?Draw.RandHelper(NightBrooks::RunCount):INDEX_NONE;
+}
+
+ANightChest* ANightChest::PlaceSunken(ANightMode& Host,int Seed)
+{
+    const int K=LakeFor(Seed);
+    if(K==INDEX_NONE || !Host.HasAuthority())return nullptr;
+    const auto& Lake=NightBrooks::Lakes[K];
+    FRandomStream Draw(Seed^0x31fab027);
+    // Stay on the flat inner shelf. The player can stand beside the latch
+    // and take both prizes without swimming or reaching through a bank.
+    for(int I=0;I<8;++I)
+    {
+        const double Yaw=Draw.FRand()*UE_DOUBLE_TWO_PI;
+        const FVector2D Heading(FMath::Cos(Yaw),FMath::Sin(Yaw));
+        const FVector2D P=Lake.Center()+Heading*Draw.FRandRange(140.f,400.f);
+        const FVector Foot=ANightIsland::At(P.X,P.Y,1.);
+        const double Depth=Lake.Level-Foot.Z;
+        if(Depth<69. || Depth>85. || ANightIsland::Normal(P.X,P.Y).Z<.987)continue;
+        const FTransform At(FQuat(FVector::UpVector,Yaw),Foot);
+        auto* Box=Host.GetWorld()->SpawnActorDeferred<ANightChest>(StaticClass(),At,nullptr,nullptr,
+            ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+        if(!Box)return nullptr;
+        Box->Waterline=float(Depth);
+        Box->Salt=int32(HashCombine(uint32(Seed),0x75d219b3u));
+        Box->FinishSpawning(At);
+        Host.Chests.Add(Box);
+        return Box;
+    }
+    return nullptr;
+}
+
 ANightChest* ANightChest::Prize(AActor& Parent,const FTransform& Pose,int Seed)
 {
     auto* Chest=Parent.GetWorld()->SpawnActorDeferred<ANightChest>(StaticClass(),Pose,nullptr,nullptr,
@@ -235,13 +274,14 @@ bool ANightChest::Spill(ANightFighter* Fighter,ANightBuggy* Car)
     const auto* Island=Host->Match->Island.Get();
     const int Gun=!Legendary && Island && Island->RoomLoot?Island->RoomLoot->Weapon(Dice,Socket):
         Dice.RandRange(NightRules::Pistol,NightRules::Sniper);
+    const int WeaponTier=Sunken()?2:NightChestLoot::Tier(Salt,Legendary);
     int Prizes[]={Gun,Dice.RandRange(NightRules::Ammo,NightRules::Armor)};
     if(Island && Island->Architecture.Rooms.IsValidIndex(Socket) &&
        Island->Architecture.Rooms[Socket].Wing==TEXT("TrailSupply"))
         Prizes[1]=NightRules::Ammo; // Restock carried weapons even if this gun is left behind.
 #if !UE_BUILD_SHIPPING
     if(FParse::Param(FCommandLine::Get(),TEXT("NightAuditLoot")))
-        UE_LOG(LogTemp,Display,TEXT("Night chest loot %d %d %d %d"),Socket,Gun,Prizes[1],int(NightChestLoot::Tier(Salt,Legendary)));
+        UE_LOG(LogTemp,Display,TEXT("Night chest loot %d %d %d %d"),Socket,Gun,Prizes[1],WeaponTier);
 #endif
     FVector Base=GetActorLocation();
     FCollisionQueryParams Filter(SCENE_QUERY_STAT(Spill),false,this);
@@ -277,9 +317,12 @@ bool ANightChest::Spill(ANightFighter* Fighter,ANightBuggy* Car)
             Target=Below.ImpactPoint;
             break;
         }
+        // The normal pickup display hovers 50 cm over its anchor.
+        // Float both on the surface of the lake, inside hand reach.
+        if(Sunken())Target.Z=Base.Z+Waterline-20.;
         if(!J)FirstDrop=Target;
         auto* Drop=Host->Supply(Target,Prizes[J],nullptr,J==0?Dice.RandRange(0,NightRules::Variants-1):0,
-                               J==0?NightChestLoot::Tier(Salt,Legendary):0);
+                               J==0?WeaponTier:0);
 #if !UE_BUILD_SHIPPING
         if(Drop && FParse::Param(FCommandLine::Get(),TEXT("NightAuditLoot")))
             UE_LOG(LogTemp,Display,TEXT("Chest parcel %d %s car=%d bot=%d"),Socket,*Drop->GetName(),int(Car!=nullptr),int(Fighter->Bot));
@@ -544,7 +587,7 @@ void ANightChest::Tick(float Seconds)
     if(!Display)
     {
         Display=MakeShared<ShoalArt::FChestArt>();
-        Display->Begin(Load,Legendary);
+        Display->Begin(Load,Legendary,Waterline);
     }
     const float T=NightRules::Now(GetWorld());
     const float Age=Closed()?-1.f:FMath::Max(0.f,T-Opened);
