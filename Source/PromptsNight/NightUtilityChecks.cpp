@@ -28,6 +28,91 @@ namespace
         FPlatformMisc::RequestExitWithStatus(false,22);
     }
 
+    // Mix all five supply effects, then two different rifles and a pistol.
+    // The actual loadout must follow key presses even within one draw time.
+    void Hotbar(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(const TCHAR*)> Capture)
+    {
+        using namespace NightRules;
+        auto Choose=[&](FKey Key,int Row)
+        {
+            Tap(Pilot,Key);
+            return Pilot.InventoryOpen() && Pilot.BagPreview(Hero)==Row && Hero.ActiveRow()==Row;
+        };
+        if(Frame==0)
+        {
+            for(auto& S:Hero.Gear)S.Equipped=false;
+            Hero.Mallet=true;
+            Hero.Health=55;Hero.Shield=40;
+            Hero.Tonics=Hero.Shells=2;
+            Hero.FruitBag={16,34,53,FNightFruit::BounceFlag+64,FNightFruit::BounceFlag+80,FNightFruit::BounceFlag+96};
+            Hero.SyncStacks();
+            Tap(Pilot,EKeys::Five);
+        }
+        if(Frame==18)Capture(TEXT("Supplies"));
+        if(Frame==21)
+        {
+            Input(Pilot,EKeys::Tab,IE_Pressed);
+            if(!Choose(EKeys::One,0) || !Choose(EKeys::Three,2) || !Choose(EKeys::Four,3) ||
+               !Choose(EKeys::Five,4) || !Choose(EKeys::Two,1) || Hero.HeldStack!=Hero.BounceStack ||
+               Hero.Tonics!=2 || Hero.Shells!=2 || Hero.FruitBag.Num()!=6 || Hero.HealAt>=0 ||
+               Hero.Health!=55 || Hero.Shield!=40 || Hero.Performance.Shots)return Fail(TEXT("numbered supply selection"));
+        }
+        if(Frame==30)Capture(TEXT("TabBerries"));
+        if(Frame==33)
+        {
+            Input(Pilot,EKeys::Tab,IE_Released);
+            if(!Pilot.Playing() || Hero.ActiveRow()!=1)return Fail(TEXT("Tab release lost utility"));
+        }
+        if(Frame==45)Capture(TEXT("Equipped"));
+        if(Frame==50)
+        {
+            Hero.SelectTool(true);
+            Hero.Shells=Hero.Tonics=0;
+            Hero.FruitBag.RemoveSingle(53);
+            Hero.SyncStacks();
+            auto& RifleSlot=Hero.Gear[Rifle];
+            RifleSlot.Equipped=true;RifleSlot.Position=0;RifleSlot.Variant=0;
+            auto& Sidearm=Hero.Gear[Pistol];
+            Sidearm.Equipped=true;Sidearm.Position=2;
+            auto& Other=Hero.OtherModels.Add_GetRef(RifleSlot);
+            Other.Position=4;Other.Variant=1;Other.Spare=0;
+            Input(Pilot,EKeys::Tab,IE_Pressed);
+            if(!Choose(EKeys::One,0) || Hero.Gun!=Rifle || Hero.ReadyToFire())return Fail(TEXT("first draw"));
+        }
+        if(Frame==53 && (!Choose(EKeys::Three,2) || Hero.Gun!=Pistol || Hero.ReadyToFire()))
+            return Fail(TEXT("second key during draw"));
+        if(Frame==56 && (!Choose(EKeys::One,0) || !Choose(EKeys::Five,4) || Hero.Gear[Rifle].Variant!=1))
+            return Fail(TEXT("same-class draw"));
+        if(Frame==61)Capture(TEXT("TabRifle"));
+        if(Frame==63)Input(Pilot,EKeys::Tab,IE_Released);
+        if(Frame==67 && (Hero.ActiveRow()!=4 || Hero.ReadyToFire() || !Pilot.Playing()))
+            return Fail(TEXT("last key or draw time"));
+        if(Frame==80)
+        {
+            if(!Hero.ReadyToFire() || Hero.ActiveRow()!=4)return Fail(TEXT("final gun"));
+            Capture(TEXT("Mixed"));
+        }
+        if(Frame==85)
+        {
+            Input(Pilot,EKeys::Tab,IE_Pressed);
+            if(!Choose(EKeys::Two,1))return Fail(TEXT("mixed stack"));
+            Tap(Pilot,EKeys::Right);
+            if(!Choose(EKeys::Three,2) || Hero.HeldStack!=Hero.BounceStack || !Choose(EKeys::Four,3))
+                return Fail(TEXT("moved slot"));
+            Input(Pilot,EKeys::Tab,IE_Released);
+            if(!Pilot.Playing() || Hero.Health!=55 || Hero.ActiveRow()!=3)return Fail(TEXT("held after Tab"));
+            Tap(Pilot,EKeys::LeftMouseButton);
+            if(Hero.Health!=80 || Hero.FruitToken(Hero.HealthStack,0)!=34 ||
+               Hero.StackSize(Hero.BounceStack)!=3 || Hero.Performance.Shots)return Fail(TEXT("click after Tab"));
+        }
+        if(Frame==96)Capture(TEXT("NextFruit"));
+        if(Frame==100)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Hotbar passed five supplies, rapid gun draws, reorder, Tab release and click"));
+            FPlatformMisc::RequestExit(false);
+        }
+    }
+
     // Use the same keyboard, mouse, gravity and collision as normal play.
     // No movement or launch state is set after the initial staging.
     void Traverse(ANightPilot& Pilot,ANightFighter& Hero,int Frame,
@@ -123,18 +208,35 @@ namespace
     }
 }
 
-// Extend the network boss fight with actual owner input, starting with a
-// ground shell and ending with the third airborne activation.
+// Run real guest input through the server, from the first inventory
+// selection through the ground shell and third airborne activation.
 void NightGuestChain(ANightPilot& Pilot,ANightFighter& Hero,float Age,TFunctionRef<void(const TCHAR*)> Capture)
 {
-    static int Step=0;
+    static int Step=-1;
     static float Since=0;
     if(Age<1.8f)return;
     const float Elapsed=Age-Since;
     switch(Step)
     {
-        case 0:
+        case -1:
             if(Hero.Shield!=50 || Hero.SupplyAt(4)!=-3 || !FNightUse(Hero).Item)return;
+            if(Hero.ActiveRow()!=2 || !Hero.AtKey(0) || Hero.ModelAt(1)!=INDEX_NONE)
+                return Fail(TEXT("guest loadout"));
+            Input(Pilot,EKeys::Tab,IE_Pressed);
+            Tap(Pilot,EKeys::Five);
+            Tap(Pilot,EKeys::Three);
+            Tap(Pilot,EKeys::One); // replace the rifle draw before it has finished
+            Tap(Pilot,EKeys::Two); // empty slots leave the selection alone
+            if(!Pilot.InventoryOpen() || Pilot.BagPreview(Hero)!=0)return Fail(TEXT("guest Tab gun selection"));
+            Input(Pilot,EKeys::Tab,IE_Released);
+            break;
+        case 0:
+            // Wait for the authoritative selection and the end of the draw.
+            if(Elapsed>4.f)return Fail(TEXT("guest did not receive pistol"));
+            if(Hero.ActiveRow()!=0 || Hero.SwapAt>=0)return;
+            if(Hero.Gun!=NightRules::Pistol || Hero.SupplyAt(4)!=-3 || !Pilot.Playing())
+                return Fail(TEXT("guest draw or supply count"));
+            UE_LOG(LogTemp,Display,TEXT("Hunt crew guest Tab equipped pistol"));
             Tap(Pilot,EKeys::E);
             break;
         case 1:
@@ -142,13 +244,20 @@ void NightGuestChain(ANightPilot& Pilot,ANightFighter& Hero,float Age,TFunctionR
             if(Hero.Shells!=1)return;
             UE_LOG(LogTemp,Display,TEXT("Hunt crew shell received seconds=%.3f"),Elapsed);
             if(Hero.Shield!=50 || Hero.StackAt(3)!=Hero.ShellStack)return Fail(TEXT("guest shell auto-used"));
+            Input(Pilot,EKeys::Tab,IE_Pressed);
             Tap(Pilot,EKeys::Four);
+            if(!Pilot.InventoryOpen() || Pilot.BagPreview(Hero)!=3)return Fail(TEXT("guest Tab shell selection"));
+            Input(Pilot,EKeys::Tab,IE_Released);
             Tap(Pilot,EKeys::LeftMouseButton);
             break;
         case 2:
             if(Hero.Shield!=100 || Hero.Shells!=0 || Elapsed<.65f)return;
             UE_LOG(LogTemp,Display,TEXT("Hunt crew guest shell clicked"));
+            Input(Pilot,EKeys::Tab,IE_Pressed);
             Tap(Pilot,EKeys::Five);
+            if(!Pilot.InventoryOpen() || Pilot.BagPreview(Hero)!=4)return Fail(TEXT("guest Tab berry selection"));
+            Input(Pilot,EKeys::Tab,IE_Released);
+            UE_LOG(LogTemp,Display,TEXT("Hunt crew guest Tab selected shell and berries"));
             Input(Pilot,EKeys::W,IE_Pressed);
             Input(Pilot,EKeys::SpaceBar,IE_Pressed);
             break;
@@ -188,6 +297,8 @@ void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,
         Hero.Gun=Rifle;
         Hero.Health=Hero.Shield=100;
     }
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightHotbar")))
+        return Hotbar(Pilot,Hero,Frame,Capture);
     if(FParse::Param(FCommandLine::Get(),TEXT("NightChain")))
         return Traverse(Pilot,Hero,Frame,Capture);
 

@@ -91,7 +91,10 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                 if hunt>=6:events_needed.append('descent stage=2')
                 if chain:
                     events_needed.append('chain landed metres=')
-                    if side=='guest':events_needed.extend(['guest shell clicked','guest threw','guest chained 2','guest chained 3'])
+                    if side=='guest':
+                        events_needed.extend(['guest Tab equipped pistol','guest shell clicked',
+                                              'guest Tab selected shell and berries','guest threw',
+                                              'guest chained 2','guest chained 3'])
                 for event in events_needed:
                     assert any(v.startswith(event) for v in events),event
                 if side=='host':assert sum(v.startswith('contribution ') for v in events)==2

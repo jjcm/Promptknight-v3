@@ -193,8 +193,8 @@ public:
     int FruitToken(int Stack,int Offset) const;
     int FruitCount(bool Blue) const;
     int StackSize(int Stack) const;
-    void Cycle(int Slot);
-    void CycleKey(int Key);
+    void Cycle(int Slot,bool RedirectDraw=false);
+    void CycleKey(int Key,bool RedirectDraw=false);
     void MoveWeapon(int Request);
     void SwapRows(int From,int To,int ExpectedFrom,int ExpectedTo);
     int ModelAt(int Row) const;

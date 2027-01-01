@@ -165,7 +165,7 @@ static UTexture2D* FruitPortrait(ANightHUD& Hud,const FNightFruit& Fruit)
                 Pixels[Index]=Tone.ToFColor(true);
             }
     }
-    // A dark contour separates green skins from the health heart at small sizes.
+    // Keep each fruit legible against the slot at small sizes.
     for(int Y=1;Y<Size-1;++Y)for(int X=1;X<Size-1;++X)
     {
         const int At=Y*Size+X;
@@ -188,6 +188,16 @@ static UTexture2D* FruitPortrait(ANightHUD& Hud,const FNightFruit& Fruit)
     Image->UpdateResource();
     Hud.Textures.Add(Key,Image);
     return Image;
+}
+
+// The compact rack shows the next piece to be used. The open bag can
+// show each piece in order, sharing the same cached pickup portraits.
+void FUI::SupplyGlyph(const ANightFighter& Who,int Family,int Offset,double X,double Y,double Size)
+{
+    if(Family==Who.ShellStack)Sign(Shield,X,Y,Size,Sea);
+    else if(Family>=0 && Family<Who.HealthStack)Sign(Heal,X,Y,Size,Lime);
+    else if(const int Token=Who.FruitToken(Family,Offset);Token!=INDEX_NONE)
+        Pic(FruitPortrait(H,FNightFruit::FromToken(Token)),X-Size*.5,Y-Size*.5,Size,Size);
 }
 
 void FUI::Inventory(const ANightFighter& Who)
@@ -269,15 +279,14 @@ void FUI::Inventory(const ANightFighter& Who)
             const bool Shell=Family==Who.ShellStack,Bottle=Stack>0 && !Shell;
             const bool Bounce=Family==Who.BounceStack,ForShield=Family>=Who.ShieldStack;
             const C Accent=Bounce?Lilac:ForShield?Sea:Lime;
-            if(Bottle || Shell)Sign(Shell?Shield:Heal,X+96,V+44,38,Accent);
+            if(Bottle || Shell)SupplyGlyph(Who,Family,0,X+96,V+44,38);
             else
             {
                 const double Size=Stack==-3?39.:Stack==-2?49.:61.;
                 for(int J=0;J<-Stack;++J)
                 {
-                    const auto Fruit=FNightFruit::FromToken(Who.FruitToken(Family,J));
                     const double Mid=X+96+(Stack==-3?(J-1)*35.:Stack==-2?(J?24.:-24.):0.);
-                    Pic(FruitPortrait(H,Fruit),Mid-Size*.5,V+40-Size*.5,Size,Size);
+                    SupplyGlyph(Who,Family,J,Mid,V+40,Size);
                 }
             }
             Text(Bounce?TEXT("BOUNCEBERRY"):Shell?TEXT("SHELL SHIELD"):Bottle?TEXT("NECTAR"):ForShield?TEXT("SHIELD FRUIT"):TEXT("HEALTH FRUIT"),

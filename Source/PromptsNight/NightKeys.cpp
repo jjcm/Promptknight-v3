@@ -243,7 +243,7 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
     if(Action==NightKeys::DrawModel)
     {
         if(Value>=0 && Value<HammerFocus)
-            if(const auto* S=F->FindWeapon(Value%NightRules::Ammo,Value/NightRules::Ammo))F->CycleKey(S->Key());
+            if(const auto* S=F->FindWeapon(Value%NightRules::Ammo,Value/NightRules::Ammo))F->CycleKey(S->Key(),true);
         return;
     }
     if(F->Passenger())
@@ -347,7 +347,11 @@ bool ANightPilot::BagKey(FKey Key)
     if(Row==N)
     {
         if(!Move)BagFocus=HammerFocus;
-        if(!Browse && !Move)ServerAction(NightKeys::Mallet,1);
+        if(!Browse && !Move)
+        {
+            RequestedUntil=-1.f;
+            ServerAction(NightKeys::Mallet,1);
+        }
         return true;
     }
     if(F->SupplyAt(Row))
@@ -366,7 +370,7 @@ bool ANightPilot::BagKey(FKey Key)
     if(!Weapon)return true;
     BagFocus=Weapon->Type+N*Weapon->Variant;
     if(Move)ServerAction(NightKeys::MoveGun,2*BagFocus+int(Key==EKeys::Right));
-    else if(!Browse)ServerAction(NightKeys::DrawModel,BagFocus);
+    else if(!Browse)SetGun(Row);
     return true;
 }
 
@@ -389,7 +393,10 @@ void ANightPilot::SetGun(int Slot)
         else if(F->AtKey(Slot))
         {
             RequestedUntil=-1.f;
-            ServerAction(NightKeys::Cycle,Slot);
+            // Inventory input follows the exact model through a concurrent
+            // reorder. Field cycling still uses the regular draw lock.
+            if(InventoryOpen())ServerAction(NightKeys::DrawModel,F->ModelAt(Slot));
+            else ServerAction(NightKeys::Cycle,Slot);
         }
     }
     else if(Screen==ENightScreen::Studio)

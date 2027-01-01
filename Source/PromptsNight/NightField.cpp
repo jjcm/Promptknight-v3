@@ -188,11 +188,12 @@ void FUI::GunRack(ANightFighter* Who)
         const auto* W=Who->AtKey(J);
         const bool On=!Tool && (Utility?Who->ActiveRow()==J:W==&Held);
         const bool Got=W!=nullptr;
+        const int Stack=Who->SupplyAt(J);
         double U=X+J*92,V=On?Y-10:Y;
         const int Tier=Got?W->Tier:0;
         C Label=Hue(NightRules::TierColor(Tier));
         if(On)Cut(U-3,V-3,90,87,Paper,7,9);
-        Cut(U,V,84,81,Got || Who->SupplyAt(J)?Hue(0x152343,.94):Tint(Night,.49),7,7);
+        Cut(U,V,84,81,Got || Stack?Hue(0x152343,.94):Tint(Night,.49),7,7);
         if(Got)
         {
             // Filled bars keep rarity legible for players who cannot
@@ -218,15 +219,17 @@ void FUI::GunRack(ANightFighter* Who)
                 }
             }
         }
-        Text(FString::FromInt(J+1),U+13,V+14,15,Got?Paper:Soft,Bold,Center);
-        if(const int Stack=Who->SupplyAt(J))
+        Text(FString::FromInt(J+1),U+13,V+14,15,Got || Stack?Paper:Soft,Bold,Center);
+        if(Stack)
         {
             const int Family=Who->StackAt(J);
             const bool Bounce=Family==Who->BounceStack;
             const C Accent=Bounce?Lilac:Family>=Who->ShieldStack?Sea:Lime;
+            Text(FString::Printf(TEXT("%d/%d"),FMath::Abs(Stack),Bounce?FNightFruit::Bunch:Who->PerStack),
+                U+75,V+14,16,Paper,Bold,Right);
+            SupplyGlyph(*Who,Family,0,U+42,V+40,Stack>0?34.:39.);
             Text(Bounce?TEXT("Bounce"):Family==Who->ShellStack?TEXT("Shell"):Stack>0?TEXT("Nectar"):
-                Family>=Who->ShieldStack?TEXT("Shield"):TEXT("Health"),U+42,V+40,18,Accent,Bold,Center,74);
-            Text(FString::Printf(TEXT("%d/%d"),FMath::Abs(Stack),Bounce?3:Who->PerStack),U+42,V+63,16,Paper,Bold,Center);
+                Family>=Who->ShieldStack?TEXT("Shield"):TEXT("Health"),U+42,V+68,16,Accent,Bold,Center,74);
         }
         if(Got)Text(FString::FromInt(W->Loaded),U+75,V+14,16,Label,Bold,Right);
     }

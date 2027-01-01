@@ -108,6 +108,7 @@ namespace Ink
         static void HammerGlyph(FUI& UI,double X,double Y,double Size);
         void GunRack(ANightFighter* Who);
         void AmmoGlyph(int Family,double X,double Y,double Size);
+        void SupplyGlyph(const ANightFighter& Who,int Family,int Offset,double X,double Y,double Size);
         void Inventory(const ANightFighter& Who);
         int SignalIndex(const FString& Sender) const;
         C SignalColor(const FString& Sender) const;

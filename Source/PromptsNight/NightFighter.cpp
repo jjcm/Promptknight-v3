@@ -585,10 +585,11 @@ void ANightFighter::SwapRows(int From,int To,int ExpectedFrom,int ExpectedTo)
     ForceNetUpdate();
 }
 
-void ANightFighter::CycleKey(int Key)
+void ANightFighter::CycleKey(int Key,bool RedirectDraw)
 {
     auto* S=const_cast<FNightSlot*>(AtKey(Key));
-    if(!S || !HasAuthority() || !Standing() || !CanUseGun() || Gliding || SwapAt>=0 || PendingBlow || SwingPhase()>=0)return;
+    if(!S || !HasAuthority() || !Standing() || !CanUseGun() || Gliding || PendingBlow || SwingPhase()>=0)return;
+    if(SwapAt>=0 && !RedirectDraw)return;
     const int Kind=S->Type;
     auto& Primary=Gear[Kind];
     if(S!=&Primary)
@@ -597,7 +598,7 @@ void ANightFighter::CycleKey(int Key)
         Swap(S->Spare,Primary.Spare);
         if(Gun==Kind)Mallet=true; // force the normal draw delay even within a class
     }
-    Cycle(Kind);
+    Cycle(Kind,RedirectDraw);
 }
 
 void ANightFighter::RemoveWeapon(int Kind,int Model)
@@ -615,9 +616,12 @@ void ANightFighter::RemoveWeapon(int Kind,int Model)
     if(Index!=INDEX_NONE)OtherModels.RemoveAtSwap(Index);
 }
 
-void ANightFighter::Cycle(int Slot)
+void ANightFighter::Cycle(int Slot,bool RedirectDraw)
 {
-    if(!HasAuthority() || !Standing() || !CanUseGun() || Gliding || !Gear.IsValidIndex(Slot) || !Gear[Slot].Equipped || (Gun==Slot && !Mallet && !HoldingSupply()) || SwapAt>=0 || PendingBlow || SwingPhase()>=0)return;
+    if(!HasAuthority() || !Standing() || !CanUseGun() || Gliding || !Gear.IsValidIndex(Slot) || !Gear[Slot].Equipped ||
+       (Gun==Slot && !Mallet && !HoldingSupply()) || (SwapAt>=0 && !RedirectDraw) || PendingBlow || SwingPhase()>=0)return;
+    // A new inventory choice replaces the draw in progress. Restart the
+    // entire draw interval before the newly selected gun can fire.
     if(Mallet || HoldingSupply())Holding=BufferedPress=false;
     HeldStack=HeldKind=INDEX_NONE;
     Mallet=false;

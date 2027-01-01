@@ -1818,6 +1818,8 @@ void ANightPilot::Exercise(float Dt)
                     Gun.Equipped=true;Gun.Tier=4;Gun.Loaded=Hero->WeaponStats().Magazine;Gun.Spare=300;
                     if(Chain && Hero!=F)
                     {
+                        auto& Sidearm=Hero->Gear[NightRules::Pistol];
+                        Sidearm.Equipped=true;Sidearm.Loaded=NightRules::Gun(NightRules::Pistol).Magazine;
                         Hero->Shield=50;
                         if(!GM->TestParcel(ANightIsland::At(7571,264,3),NightRules::Armor))return Fail(TEXT("shell spawn"));
                     }
