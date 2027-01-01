@@ -327,6 +327,7 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
         int Slot=0;
         if(!FParse::Value(FCommandLine::Get(),TEXT("NightRampSlot="),Slot) || !Runs.IsValidIndex(Slot))return Fail(TEXT("choose a stocked ramp"));
         Route=Runs[Slot];
+        UE_LOG(LogTemp,Display,TEXT("Ramp crew socket=%d"),Route.Room);
         Began=Now;
         if(Server)
         {
@@ -412,7 +413,10 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
     int Items=0;
     for(TActorIterator<ANightSupply> It(World);It;++It)
         if(!It->InFlight() && FVector::Dist(It->GetActorLocation(),Socket.Foot)<162.)++Items;
-    if(Items!=2)return;
+    // In a contested run a bot must open the case and claim exactly one
+    // parcel. The runner reconciles both IDs against authority pickup logs.
+    const int Expected=FParse::Param(FCommandLine::Get(),TEXT("NightRampContested"))?1:2;
+    if(Items!=Expected)return;
     UE_LOG(LogTemp,Display,TEXT("Ramp crew passed server=%d panels=%d drops=%d setback=%.1f"),int(Server),Loft->Members.Num(),Items,Snap);
     Done=Now;
 }

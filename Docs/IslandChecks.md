@@ -33,9 +33,10 @@ For a replay, choose a stocked index from the route log. This example uses the T
 run_island_check flight -NightRampCheck -NightAuditLoot -NightRampSlot=3 -NightRunup=2700 \
     -NightRampFilm -NightFront=1 -NightExpectBreak
 python3 Tools/check_salvage.py millnet --port 23704 --lag --delay 85 --ramp 3
+python3 Tools/check_salvage.py race --port 23705 --lag --delay 85 --ramp 5 --contested
 ```
 
-The network check uses a listen host and a remote driver on loopback. Both must see the broken parts, an intact deck, no chest collision and exactly two settled drops. The headless guest first predicts a break without any action by the server, then verifies collision is restored. Add `--render` for a flight still in a separate run.
+The network check uses a listen host and a remote driver on loopback. Both must see the broken parts, an intact deck and no chest collision. The ordinary run requires two settled drops from the car. On the second line a bot can beat the buggy to the lid. `--contested` requires the bot to open it, one of its two item IDs to be collected, and both peers to see the other drop. The check fails if the bot loses the race. Both runs require exactly one roll. The headless guest first predicts a break without any action by the server, then verifies collision is restored. Add `--render` for a flight still in a separate run.
 
 ## Bounceberries and air
 

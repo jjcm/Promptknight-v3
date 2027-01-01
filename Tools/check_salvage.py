@@ -27,7 +27,7 @@ def publish(tag,app):
     (target/'Network.json').write_text(json.dumps(receipt,indent=2)+'\n')
     print('Rendered guest, blue pixels over the target',pixels,flush=True)
 
-def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False,ramp=None):
+def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False,ramp=None,contested=False):
     dest=ROOT/'Saved/Tests/Salvage'/tag
     dest.mkdir(parents=True)
     deadline=time.monotonic()+480.
@@ -54,7 +54,8 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
             if host or not visible:args.append('-nullrhi')
             if hunt:args+=['-NightCrewHunt',f'-NightPost={hunt}']
             if chain:args+=['-NightCrewChain']
-            if ramp is not None:args+=['-NightCrewRamp',f'-NightRampSlot={ramp}','-NightDriveTrace']
+            if ramp is not None:args+=['-NightCrewRamp',f'-NightRampSlot={ramp}','-NightDriveTrace','-NightAuditLoot']
+            if contested:args.append('-NightRampContested')
             if aim:args.append('-NightCrewAim')
             if ravine:args.append('-NightCrewRavine')
             if rejoin:args.extend(('-NightCrewRejoin','-NightCatchTrace'))
@@ -87,7 +88,18 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                 print(side,*events,sep='\n')
                 assert not re.search('Fatal error:|Ensure condition failed|Ramp crew failed',raw)
                 [report]=[row for row in events if row.startswith(f"passed server={int(side=='host')} ")]
-                assert 'drops=2 ' in report,report
+                [room]=[int(event.split('=')[1]) for event in events if event.startswith('socket=')]
+                assert f'drops={1 if contested else 2} ' in report,report
+                if side=='host':
+                    assert raw.count(f'Night chest loot {room} ')==1,'Chest must roll once'
+                    parcels=re.findall(rf'Chest parcel {room} (\S+) car=(\d) bot=(\d)',raw)
+                    ids={name for name,car,bot in parcels}
+                    assert len(parcels)==len(ids)==2,parcels
+                    assert all(int(car)==int(not contested) and int(bot)==int(contested) for _,car,bot in parcels),parcels
+                    pickups=[name for name in re.findall(r'Loot collected (\S+) ',raw.split('Ramp crew passed')[0]) if name in ids]
+                    assert len(pickups)==int(contested),(parcels,pickups)
+                    info.update(socket=room,parcels=parcels,collected=pickups)
+                else:assert info['socket']==room
                 if side=='guest' and not visible:assert 'rollback passed' in events
                 assert float(report.split('setback=')[1])<40,report
                 info[side]=events
@@ -207,7 +219,9 @@ if __name__=='__main__':
     cli.add_argument('--hunt',type=int,choices=(1,6,7),help='Duo, Bounceberry and boss claim')
     cli.add_argument('--chain',action='store_true',help='Pick up and click a shell, then chain all three berries before the hunt')
     cli.add_argument('--ramp',type=int,help='Drive a stocked pavilion ramp as the remote player')
+    cli.add_argument('--contested',action='store_true',help='Require a bot to open the ramp chest and one prize to be claimed before landing')
     options=cli.parse_args()
+    if options.contested and options.ramp is None:cli.error('--contested requires --ramp')
     if options.ramp is not None and (options.hunt or options.aim or options.transit or options.ravine or options.rejoin or options.publish):
         cli.error('Run ramp drives separately')
     if options.rejoin:options.ravine=True
@@ -220,5 +234,5 @@ if __name__=='__main__':
     if not 1<=options.delay<=200:cli.error('Delay must be 1 to 200 ms')
     if options.publish and not options.render:cli.error('--publish requires --render')
     if not re.fullmatch('[a-z][a-z0-9]{0,14}',options.tag) or not 1024<=options.port<=65535:cli.error('Bad tag or port')
-    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.rejoin,options.hunt,options.chain,options.ramp)
+    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.rejoin,options.hunt,options.chain,options.ramp,options.contested)
     if options.publish:publish(options.tag,options.app)

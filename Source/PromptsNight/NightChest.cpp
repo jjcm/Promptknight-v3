@@ -280,6 +280,10 @@ bool ANightChest::Spill(ANightFighter* Fighter,ANightBuggy* Car)
         if(!J)FirstDrop=Target;
         auto* Drop=Host->Supply(Target,Prizes[J],nullptr,J==0?Dice.RandRange(0,NightRules::Variants-1):0,
                                J==0?NightChestLoot::Tier(Salt,Legendary):0);
+#if !UE_BUILD_SHIPPING
+        if(Drop && FParse::Param(FCommandLine::Get(),TEXT("NightAuditLoot")))
+            UE_LOG(LogTemp,Display,TEXT("Chest parcel %d %s car=%d bot=%d"),Socket,*Drop->GetName(),int(Car!=nullptr),int(Fighter->Bot));
+#endif
         if(Car && Drop)Drop->TossFrom(Base+Up,J?535.f:650.f);
         if(Vehicle && Vehicle->Mobile() && Drop)
             Drop->AttachToActor(Vehicle,FAttachmentTransformRules::KeepWorldTransform);
