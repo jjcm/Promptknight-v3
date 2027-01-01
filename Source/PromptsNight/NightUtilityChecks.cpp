@@ -108,7 +108,32 @@ namespace
         if(Frame==96)Capture(TEXT("NextFruit"));
         if(Frame==100)
         {
-            UE_LOG(LogTemp,Display,TEXT("Hotbar passed five supplies, rapid gun draws, reorder, Tab release and click"));
+            // Put every weapon outside its original class position. Include
+            // an empty magazine so zero rounds cannot hide the ammo type.
+            Hero.FruitBag.Reset();
+            Hero.SyncStacks();
+            Hero.OtherModels.Reset();
+            for(auto& Slot:Hero.Gear)
+            {
+                Slot.Equipped=true;
+                Slot.Position=(Slot.Type+2)%Ammo;
+                Slot.Tier=FMath::Min(Slot.Type,MaxTier);
+                Slot.Loaded=Slot.Type==Pistol?0:RankedGun(Slot.Type,Slot.Tier,Slot.Variant).Magazine;
+            }
+        }
+        if(Frame==112)Capture(TEXT("AmmoKinds"));
+        if(Frame==116)
+        {
+            Input(Pilot,EKeys::Tab,IE_Pressed);
+            Tap(Pilot,EKeys::Left);
+            Input(Pilot,EKeys::Tab,IE_Released);
+            if(Hero.AtKey(3)!=&Hero.Gear[Rifle] || Hero.AtKey(4)!=&Hero.Gear[SMG] || Hero.ActiveRow()!=3)
+                return Fail(TEXT("weapon reorder"));
+        }
+        if(Frame==125)Capture(TEXT("AmmoMoved"));
+        if(Frame==130)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Hotbar passed five supplies, rapid gun draws, reorder, Tab release, click and five ammo types"));
             FPlatformMisc::RequestExit(false);
         }
     }

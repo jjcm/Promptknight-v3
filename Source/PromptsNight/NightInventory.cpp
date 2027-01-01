@@ -13,7 +13,12 @@ namespace Ink
 // distinct even where the metal highlights merge at hotbar scale.
 void FUI::AmmoGlyph(int Family,double X,double Y,double Size)
 {
-    const double Unit=Size/36.;
+    // Anchor the drawing to the pixel grid so the same ammo looks the
+    // same in every slot, even when the HUD is scaled between pixels.
+    const Point Origin=Map({X,Y});
+    X+=(FMath::RoundToDouble(Origin.X)-Origin.X)/S;
+    Y+=(FMath::RoundToDouble(Origin.Y)-Origin.Y)/S;
+    const double Unit=Size/36.,Pixel=1./(S*Unit);
     const C Brass=Hue(0xefaa43),Bright=Hue(0xffdf81),Copper=Hue(0xef7845),Nickel=Hue(0xd6ebff);
     auto Block=[&](double U,double V,double Width,double Height,C Tone)
     {
@@ -50,9 +55,10 @@ void FUI::AmmoGlyph(int Family,double X,double Y,double Size)
     case NightRules::Rifle:case NightRules::Sniper:
     {
         const bool Long=Family==NightRules::Sniper;
+        const double Pitch=FMath::Clamp(8.+Pixel,10.,12.);
         for(int J=0;J<(Long?2:3);++J)
         {
-            const double U=Long?J*13-6.5:J*10-10,V=Long?-18:J==1?-17:-13;
+            const double U=Long?J*13-6.5:(J-1)*Pitch,V=Long?-18:J==1?-17:-13;
             Tip(U,V,7,11,Copper);
             if(Long)
             {
@@ -68,15 +74,19 @@ void FUI::AmmoGlyph(int Family,double X,double Y,double Size)
         break;
     }
     case NightRules::Shotgun:
+    {
+        // Preserve a pixel of separation between the red hulls.
+        const double Width=FMath::Clamp(11.-Pixel,7.,10.);
         for(int J=0;J<3;++J)
         {
-            const double U=J*11-16,V=J==1?-15:-12;
-            Block(U,V,10,21,Hue(0xef2843));
-            Block(U,V+3,10,3,Paper);
-            Block(U,V+21,10,7,Brass);
-            Block(U,V+26,10,2,Bright);
+            const double U=(J-1)*11-Width*.5,V=J==1?-15:-12;
+            Block(U,V,Width,21,Hue(0xef2843));
+            Block(U,V+3,Width,3,Paper);
+            Block(U,V+21,Width,7,Brass);
+            Block(U,V+26,Width,2,Bright);
         }
         break;
+    }
     }
 }
 

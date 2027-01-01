@@ -174,12 +174,16 @@ void FUI::GunRack(ANightFighter* Who)
     const double X=HudRight()-493,Y=Y1-119;
     const bool Utility=Who->HoldingSupply() && Who->SwingPhase()<0;
     const bool Tool=Who->UsingTool() && !Utility;
+    constexpr double Edge=3.;
+    auto Outline=[&](double U,double V)
+    {
+        Cut(U-Edge,V-Edge,84+2*Edge,81+2*Edge,Paper,7,9);
+    };
     const double U0=X-94,V0=Y-(Tool?10.:0.);
     if(!Who->Ride)
     {
-        if(Tool)Cut(U0-3,V0-3,90,87,Paper,7,9);
+        if(Tool)Outline(U0,V0);
         Cut(U0,V0,84,81,Hue(0x152343,.94),7,7);
-        Cut(U0,V0+73,80,7,Sea,1,3);
         HammerGlyph(*this,U0+42,V0+40,44.);
         Text(TEXT("F"),U0+13,V0+14,15,Paper,Bold,Center);
     }
@@ -191,17 +195,17 @@ void FUI::GunRack(ANightFighter* Who)
         const int Stack=Who->SupplyAt(J);
         double U=X+J*92,V=On?Y-10:Y;
         const int Tier=Got?W->Tier:0;
-        C Label=Hue(NightRules::TierColor(Tier));
-        if(On)Cut(U-3,V-3,90,87,Paper,7,9);
-        Cut(U,V,84,81,Got || Stack?Hue(0x152343,.94):Tint(Night,.49),7,7);
-        if(Got)
+        const C Label=Hue(NightRules::TierColor(Tier));
+        if(On)Outline(U,V);
+        if(W)
         {
-            // Filled bars keep rarity legible for players who cannot
-            // distinguish adjacent colours, even with the hammer out.
-            for(int Pips=0;Pips<=NightRules::MaxTier;++Pips)
-                Cut(U+1+Pips*16,V+71,14,6,Pips<=Tier?Label:Tint(Label,.22),1,1);
+            // Reveal the curved base of the rarity layer inside the selection outline.
+            Cut(U,V,84,81,Label,7,7);
+            Cut(U,V,84,81-Edge,Hue(0x152343),7,7);
+            Pic(NightRules::WeaponIcon(W->Type,Tier,W->Variant),U+2,V+25,79,35,C::White);
+            AmmoGlyph(W->Type,U+68,V+66,15.);
         }
-        if(W)Pic(NightRules::WeaponIcon(W->Type,Tier,W->Variant),U+2,V+26,79,35,C::White);
+        else Cut(U,V,84,81,Stack?Hue(0x152343,.94):Tint(Night,.49),7,7);
         if(Got && Tier==NightRules::MaxTier)
         {
             const double Shimmer=FMath::Frac(P.Time()*.64+J*.27);
@@ -228,7 +232,7 @@ void FUI::GunRack(ANightFighter* Who)
                 U+75,V+14,16,Paper,Bold,Right);
             SupplyGlyph(*Who,Family,0,U+42,V+47,Stack>0?44.:50.);
         }
-        if(Got)Text(FString::FromInt(W->Loaded),U+75,V+14,16,Label,Bold,Right);
+        else if(W)Text(FString::FromInt(W->Loaded),U+75,V+14,16,Label,Bold,Right);
     }
     if(Utility)
     {
