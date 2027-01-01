@@ -13,6 +13,13 @@
 #include "Sockets.h"
 #include "IPAddress.h"
 
+namespace
+{
+    // The service keeps a lost seat for 20s. Leave headroom for its clock,
+    // the final round trip, and the game driver's own connection timeout.
+    constexpr double ResumeWindow=17.;
+}
+
 FNightTunnel::~FNightTunnel(){Close();}
 
 bool FNightTunnel::Open(int MySlot,int Count,const FString& Match,const FString& Ticket)
@@ -50,14 +57,25 @@ bool FNightTunnel::Open(int MySlot,int Count,const FString& Match,const FString&
     Hello->SetNumberField(TEXT("slot"),Slot);
     Hello->SetStringField(TEXT("ticket"),Ticket);
     Introduction=Encode(Hello);
+    NightDiagnostics::Event("relay connecting (slot, seats)",Slot,Count);
+    if(!OpenWire())return false;
+    Ticker=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateSP(this,&FNightTunnel::Tick));
+    return true;
+}
+
+bool FNightTunnel::OpenWire()
+{
+    Ended=false;
+    Frame.Reset();
+    const double Now=FPlatformTime::Seconds();
+    ConnectUntil=Reconnecting()?FMath::Min(Now+4.,RecoverUntil):Now+15.;
     const int LocalPortNumber=NightRemote::LocalPort();
     const FString Target=LocalPortNumber?
         FString::Printf(TEXT("ws://127.0.0.1:%d/v1/relay"),LocalPortNumber):TEXT("wss://promptknight.fun/v1/relay");
 #if PLATFORM_LINUX
     Socket=MakeShared<FNightLinuxRelay>();
     Notified=false;
-    if(!Socket->Connect(Target,Introduction)){Error=TEXT("Couldn’t start the Linux relay.");return false;}
-    Introduction.Reset();
+    if(!Socket->Connect(Target,Introduction)){Interrupted(TEXT("Couldn’t start the Linux relay."),true);return Error.IsEmpty();}
 #else
     Socket=FWebSocketsModule::Get().CreateWebSocket(Target);
     Socket->OnConnected().AddSP(this,&FNightTunnel::Connected);
@@ -65,24 +83,17 @@ bool FNightTunnel::Open(int MySlot,int Count,const FString& Match,const FString&
     Socket->OnClosed().AddSP(this,&FNightTunnel::Closed);
     Socket->OnMessage().AddSP(this,&FNightTunnel::Greeting);
     Socket->OnBinaryMessage().AddSP(this,&FNightTunnel::Data);
-#endif
-    Ticker=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateSP(this,&FNightTunnel::Tick));
-    ConnectUntil=FPlatformTime::Seconds()+15.;
-    NightDiagnostics::Event("relay connecting (slot, seats)",Slot,Count);
-#if !PLATFORM_LINUX
     Socket->Connect();
 #endif
     return true;
 }
 
-void FNightTunnel::Close()
+void FNightTunnel::CloseWire()
 {
-    if(Ticker.IsValid()){FTSTicker::GetCoreTicker().RemoveTicker(Ticker);Ticker.Reset();}
     Ready=false;
     ConnectUntil=0.;
     if(Socket)
     {
-        NightDiagnostics::Event("relay closed (sent, received)",int32(Sent),int32(Received));
 #if PLATFORM_LINUX
         Socket->Close();
 #else
@@ -99,6 +110,16 @@ void FNightTunnel::Close()
         Ended=true;
         Socket.Reset();
     }
+    Frame.Reset();
+}
+
+void FNightTunnel::Close()
+{
+    if(Ticker.IsValid()){FTSTicker::GetCoreTicker().RemoveTicker(Ticker);Ticker.Reset();}
+    if(Socket || RecoverUntil>0.)NightDiagnostics::Event("relay closed (sent, received)",int32(Sent),int32(Received));
+    CloseWire();
+    RecoverUntil=TryAt=0.;
+    Retries=0;
     if(auto* S=ISocketSubsystem::Get())
         for(auto& Route:Routes)if(Route.Socket)
         {
@@ -107,8 +128,8 @@ void FNightTunnel::Close()
             Route.Socket=nullptr;
         }
     Routes.Reset();
-    Introduction.Reset();Frame.Reset();
-    Ready=false;
+    if(!Introduction.IsEmpty())FMemory::Memzero(Introduction.GetCharArray().GetData(),Introduction.GetCharArray().Num()*sizeof(TCHAR));
+    Introduction.Empty();
 }
 
 int FNightTunnel::PortOf(int Remote) const
@@ -138,18 +159,25 @@ bool FNightTunnel::SetHost(int Port)
 }
 void FNightTunnel::Connected()
 {
-    if(!Socket || Ended || !Error.IsEmpty())return;
+    if(!Socket || Ended || TryAt>0. || !Error.IsEmpty())return;
     NightDiagnostics::Event("relay connected");
 #if !PLATFORM_LINUX
     if(!Introduction.IsEmpty())Socket->Send(Introduction);
 #endif
-    Introduction.Reset();
 }
 void FNightTunnel::Greeting(const FString& Text)
 {
-    if(!Socket || Ended || !Error.IsEmpty())return;
+    if(!Socket || Ended || TryAt>0. || !Error.IsEmpty())return;
     if(Text==TEXT("ready") && !Ready)
     {
+        if(Reconnecting())
+        {
+            NightDiagnostics::Event("relay resumed (attempt, ms)",Retries,FMath::RoundToInt((FPlatformTime::Seconds()-(RecoverUntil-ResumeWindow))*1000.));
+            UE_LOG(LogTemp,Display,TEXT("Night relay resumed slot %d on attempt %d"),Slot,Retries);
+            RecoverUntil=TryAt=0.;
+            Retries=0;
+            Stalled=true;
+        }
         Ready=true;
         ConnectUntil=0.;
         NextReport=FPlatformTime::Seconds()+5.;
@@ -158,19 +186,44 @@ void FNightTunnel::Greeting(const FString& Text)
     }
     else Error=TEXT("Unexpected response from the game relay.");
 }
+void FNightTunnel::Interrupted(const FString& Message,bool Finished)
+{
+    if(TryAt>0.){Ended|=Finished;return;}
+    if(!Socket || Ended || !Error.IsEmpty())return;
+    Ended=Finished;
+    const bool Established=Ready;
+    Ready=false;
+    if((!Established && !Reconnecting()) || IsEngineExitRequested())
+    {
+        Error=Message;
+        return;
+    }
+    const double Now=FPlatformTime::Seconds();
+    if(!Reconnecting())
+    {
+        RecoverUntil=Now+ResumeWindow;
+        NightDiagnostics::Event("relay interrupted (slot, received)",Slot,int32(Received));
+    }
+    // Don't destroy a WebSocket on its own callback stack. The ticker
+    // detaches the callbacks and creates a fresh transport on a later frame.
+    TryAt=Now+FMath::Min(.2*(1<<FMath::Min(Retries,4)),2.);
+}
 void FNightTunnel::Closed(int Code,const FString& Reason,bool Clean)
 {
-    Ended=true;
-    Ready=false;
     NightDiagnostics::Event("relay disconnected (code, clean)",Code,int32(Clean));
-    if(Error.IsEmpty())Error=TEXT("The match connection closed.");
+    if(Code==1000 || Code==1008)
+    {
+        Ended=true;
+        Ready=false;
+        if(Error.IsEmpty())Error=TEXT("The match connection closed.");
+        return;
+    }
+    Interrupted(TEXT("The match connection closed."),true);
 }
 void FNightTunnel::ConnectionError(const FString& Reason)
 {
-    Ended=true;
-    Ready=false;
     NightDiagnostics::Event("relay connection error");
-    Error=TEXT("Could not connect to the match relay.");
+    Interrupted(TEXT("Could not connect to the match relay."),true);
 }
 void FNightTunnel::Data(const void* Bytes,SIZE_T Size,bool Last)
 {
@@ -196,7 +249,37 @@ void FNightTunnel::Data(const void* Bytes,SIZE_T Size,bool Last)
 
 bool FNightTunnel::Tick(float Dt)
 {
-    if(Ended || !Socket || !Error.IsEmpty())return true;
+    if(!Error.IsEmpty() || IsEngineExitRequested())return true;
+    const double Now=FPlatformTime::Seconds();
+    if(Reconnecting())
+    {
+        if(Now>=RecoverUntil)
+        {
+            NightDiagnostics::Event("relay resume timed out (slot, attempts)",Slot,Retries);
+            Error=TEXT("Couldn’t reconnect to the match in time.");
+            CloseWire();
+            return true;
+        }
+        // Never replay the inputs or snapshots from the outage in a burst.
+        // UE retransmits its reliable bunches using the same net driver.
+        uint8 Drop[2050];
+        for(auto& Route:Routes)if(Route.Socket)
+        {
+            int N=0;
+            for(int Budget=0;Budget<160 && Route.Socket->Recv(Drop,sizeof(Drop),N) && N>0;++Budget){}
+        }
+        if(TryAt>0.)
+        {
+            CloseWire();
+            if(Now<TryAt)return true;
+            TryAt=0.;
+            ++Retries;
+            NightDiagnostics::Event("relay resuming (slot, attempt)",Slot,Retries);
+            OpenWire();
+            return true;
+        }
+    }
+    if(Ended || !Socket)return true;
 #if PLATFORM_LINUX
     if(!Notified && Socket->IsConnected()){Notified=true;Connected();}
     if(!Ready && Socket->IsReady())Greeting(TEXT("ready"));
@@ -206,27 +289,26 @@ bool FNightTunnel::Tick(float Dt)
         while(Socket->Receive(Packet))Data(Packet.GetData(),Packet.Num(),true);
     }
     const FString Problem=Socket->CheckError();
-    if(!Problem.IsEmpty()){Error=Problem;return true;}
+    if(!Problem.IsEmpty()){Interrupted(Problem,true);return true;}
 #endif
     if(!Ready)
     {
         if(ConnectUntil>0. && FPlatformTime::Seconds()>=ConnectUntil)
         {
             NightDiagnostics::Event("relay handshake timed out (connected, seat)",int(Socket->IsConnected()),Slot);
-            Error=TEXT("The relay didn’t respond. Please try joining again.");
+            Interrupted(TEXT("The relay didn’t respond. Please try joining again."),false);
         }
         return true;
     }
     if(!Socket->IsConnected())
     {
-        Error=TEXT("The match connection closed.");
+        Interrupted(TEXT("The match connection closed."),false);
         return true;
     }
     auto* S=ISocketSubsystem::Get();
     if(!S)return true;
     // The first five seconds separate an idle host from a guest that never
     // sent a UE handshake. Afterwards only record stalls and recovery.
-    const double Now=FPlatformTime::Seconds();
     if(Now>=NextReport)
     {
         const int32 Tx=int32(Sent-CheckSent),Rx=int32(Received-CheckReceived);
@@ -266,7 +348,7 @@ bool FNightTunnel::Tick(float Dt)
             if(!Socket->Send(Buffer,Read+1))
             {
                 NightDiagnostics::Event("relay send queue full");
-                Error=TEXT("Relay traffic backed up. Please rejoin.");
+                Interrupted(TEXT("Relay traffic backed up. Please rejoin."),false);
                 return true;
             }
 #else

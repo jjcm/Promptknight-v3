@@ -603,7 +603,18 @@ bool Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(co
         Move(Pad->Origin+V(0,0,125));
         QA.Anchor=Pad->Origin.Z;
     }
-    if(Frame==120)QA.Check(Pad->Use(Hero),TEXT("springboard takeoff"));
+    if(Frame==120)
+    {
+        QA.Check(ANightEvent::Springboard(Hero)==Pad && !Pad->Use(Hero) && FNightUse(Hero).Action!=Pad,
+            TEXT("pad is a jump surface, never an interact target"));
+        Hero.Jump();
+    }
+    if(Frame==122)
+    {
+        Hero.StopJumping();
+        QA.Check(Hero.GetVelocity().Z>1000. && Hero.SpringCredit>500. && !ANightEvent::Springboard(Hero),
+            TEXT("springboard takeoff from jump"));
+    }
     if(Frame==142)QA.Check(Hero.GetActorLocation().Z>QA.Anchor+570,TEXT("airborne without pose generation"));
     if(Frame==146)
     {
@@ -764,6 +775,18 @@ struct FIslandAlbum final : FFieldTrip
         FParse::Value(Command,TEXT("NightFirst="),Initial);
         FParse::Value(Command,TEXT("NightViews="),Limit);
         Frames=FMath::Clamp(Frames,6,40);
+        if(FParse::Param(Command,TEXT("NightPadStudy")))
+        {
+            int Index=0;
+            for(auto* It:All)if(It->Kind==K::Pad)
+            {
+                Add(TEXT("Launch"),Index,0,V(337,-231,272),V(0,0,18),46.,It);
+                Add(TEXT("Launch"),Index,1,V(-545,158,161),V(0,0,46),53.,It);
+                UE_LOG(LogTemp,Display,TEXT("Pad %d at %s"),Index,*It->Origin.ToString());
+                if(++Index==6)break;
+            }
+            return;
+        }
         auto* Mode=World->GetAuthGameMode<ANightMode>();
         for(auto* It:All)
         {

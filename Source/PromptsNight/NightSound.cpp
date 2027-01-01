@@ -6,6 +6,8 @@
 #include "NightPilot.h"
 #include "Camera/CameraActor.h"
 #include "NightFighter.h"
+#include "NightBuggy.h"
+#include "NightRadio.h"
 #include "Performer.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NightIsland.h"
@@ -128,6 +130,64 @@ void UNightSound::Lobby(UNightBook& Book,float Desired,float Dt)
     Level(Overture,Hook*FMath::Cos(Angle));
 }
 
+void UNightSound::Tune(ANightBuggy& Car)
+{
+    Radios.AddUnique(&Car);
+}
+
+void UNightSound::Radio(const ANightState& Match,bool Listen,float Gain)
+{
+    // One source per listener. Prefer our car, then the loudest passing car.
+    // A station can replicate before its driver's actor has arrived.
+    ANightBuggy* Best=nullptr;
+    float Loudest=.002f;
+    for(int I=Radios.Num()-1;I>=0;--I)
+    {
+        auto* Car=Radios[I].Get();
+        if(!Car || Car->RadioTime()<0.f)
+        {
+            Radios.RemoveAtSwap(I);
+            continue;
+        }
+        if(!Listen || Gain<=.001f || !Car->RadioOn())continue;
+        const bool Inside=Focus.IsValid() && Focus->Ride==Car;
+        const float Amount=NightRadio::Level(Inside,FVector::Dist(Ear,Car->GetActorLocation()));
+        if(Amount>Loudest){Loudest=Amount;Best=Car;}
+    }
+    int Track=INDEX_NONE;
+    float Offset=0.f;
+    USoundWave* Waves[NightRadio::Count]={};
+    if(Best)
+    {
+        float Lengths[NightRadio::Count]={};
+        for(int I=0;I<NightRadio::Count;++I)
+        {
+            Waves[I]=Load(NightRadio::Songs[I]);
+            if(Waves[I])Lengths[I]=Waves[I]->GetDuration();
+        }
+        const float Start=Best->RadioTime();
+        Offset=NightRules::Now(GetWorld())-Start;
+        const int First=(uint32(Match.Seed)+uint32(Start))%NightRadio::Count;
+        Track=NightRadio::Locate(Lengths,First,Offset);
+    }
+    const float Volume=Loudest*Gain*.68f;
+    if(Best!=Station.Get() || Track!=StationTrack)
+    {
+        if(IsValid(Broadcast))Broadcast->Stop();
+        Broadcast=nullptr;
+        Station=Best;
+        StationTrack=Track;
+        if(Track!=INDEX_NONE)
+            Broadcast=UGameplayStatics::SpawnSound2D(this,Waves[Track],Volume,1.f,Offset);
+    }
+    if(IsValid(Broadcast))
+    {
+        Broadcast->SetVolumeMultiplier(Volume);
+        Broadcast->SetLowPassFilterEnabled(Loudest<1.f);
+        if(Loudest<1.f)Broadcast->SetLowPassFilterFrequency(2400.f+Loudest*9800.f);
+    }
+}
+
 void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt)
 {
     NIGHT_TIMED_SCOPE(Sound);
@@ -210,6 +270,7 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
             if(Slot<3)Add(FString::Printf(TEXT("Weight%d"),Slot));
         }
         Add(TEXT("Brook"));
+        for(const TCHAR* Song:NightRadio::Songs)Add(Song);
 #define NIGHT_CUE(Name, Channels, Length) Add(TEXT(#Name));
 #include "NightSoundBank.inl"
 #undef NIGHT_CUE
@@ -309,6 +370,8 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
     const float Main=InPlay || Counting || Results?0.f:Stage?.153f:.414f;
     const bool Flying=InPlay && IsValid(Watching) && Watching->Gliding;
     Lobby(*Pilot.Book,Main*MusicGain*Listen,Dt);
+    Radio(Match,InPlay && !Results && !Report && !Pilot.HostingOnly && (Watching || CameraEar)
+        && (Match.Phase==ENightPhase::Battle || Match.Phase==ENightPhase::Drop),MusicGain*Listen);
     Bed("LastFerry",Heat,High?.31f*MusicGain*Listen:0.f,High?1.8f:5.f,Dt);
     Bed("LanternA",Lantern[0],Take==0?.36f*MusicGain*Listen:0.f,Take==0?3.7f:6.4f,Dt);
     Bed("LanternB",Lantern[1],Take==1?.36f*MusicGain*Listen:0.f,Take==1?3.7f:6.4f,Dt);
@@ -487,6 +550,10 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
 }
 
 #if !UE_BUILD_SHIPPING
+bool UNightSound::PlayingRadio() const
+{
+    return IsValid(Broadcast) && Broadcast->IsPlaying();
+}
 void UNightSound::FinishBounce()
 {
     if(RecordingSeconds>0)
@@ -733,6 +800,9 @@ void UNightSound::Deinitialize()
     Blender=nullptr;
     for(auto& Pair:Loops)if(IsValid(Pair.Value))Pair.Value->Stop();
     Loops.Reset();
+    if(IsValid(Broadcast))Broadcast->Stop();
+    Broadcast=nullptr;
+    Radios.Reset();
     Warmup.Reset();
     Sounds.Reset();
     Active=false;

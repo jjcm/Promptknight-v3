@@ -1,6 +1,5 @@
 #include "NightRockFace.h"
 #include "NightScarpKit.inl"
-
 // Maple Vale: floodplain sandstone. A few long faults split the wall into
 // piers and throw the rust seams up or down between them. The seams swell,
 // pinch out and step; inside each pier the odd shorter joint leans off a

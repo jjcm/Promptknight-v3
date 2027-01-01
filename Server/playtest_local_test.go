@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -49,7 +50,15 @@ func TestLocalRehearsal(t *testing.T) {
 		}
 		users = append(users, obj{"id": p.ID, "username": p.Name, "email": p.Name + "@example.test", "token": token})
 	}
+	var unavailableUntil atomic.Int64
+	interrupt := os.Getenv("PK_INTERRUPT_RELAY") == "1"
+	nextSeat := 0
+	nextDrop := time.Time{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/relay" && time.Now().UnixMilli() < unavailableUntil.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		// The development libwebsockets client sends the host without
 		// the ephemeral port. Canonicalize just this loopback origin.
 		if r.URL.Path == "/v1/relay" && r.Header.Get("Origin") == "http://127.0.0.1" {
@@ -102,8 +111,30 @@ func TestLocalRehearsal(t *testing.T) {
 			return
 		case <-exit.C:
 			t.Fatal("local rehearsal expired")
-		case <-clock.C:
+		case now := <-clock.C:
 			a.lobby.tick()
+			if interrupt && nextSeat < 2 {
+				a.lobby.Lock()
+				for _, m := range a.lobby.matches {
+					if m.closed != 0 || !m.ready || len(m.peers) != len(m.seats) || len(m.peers) < 2 {
+						continue
+					}
+					if nextDrop.IsZero() {
+						nextDrop = now.Add(9 * time.Second)
+					}
+					if !now.Before(nextDrop) {
+						// Exceed one backoff step. Verify a new socket can still
+						// present the ticket after an unsuccessful upgrade.
+						unavailableUntil.Store(now.Add(1300 * time.Millisecond).UnixMilli())
+						m.peers[nextSeat].cancel()
+						println("Local relay interruption, seat", nextSeat)
+						nextSeat++
+						nextDrop = now.Add(6 * time.Second)
+						break
+					}
+				}
+				a.lobby.Unlock()
+			}
 		}
 	}
 }

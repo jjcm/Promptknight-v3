@@ -14,58 +14,7 @@ static const FPost& HuntPost(int Id)
 }
 
 // Coordinates are local to the island root, like the other landscape meshes.
-static void RelayDish(ANightIsland& Island,FVector At,bool West)
-{
-    using namespace Reef;
-    FReefMesh M;
-    const FPaint Ivory(0xf4ead0),Iron(0x28334d),Trim(West?0xee663e:0x269caf),Lamp(0x9af7ff,.3f,0,2);
-    const V Hub=ANightIsland::At(At.X+900,At.Y+710,1510);
-    const V Base=Hub-V(0,0,1510);
-    M.Box(Base+V(0,0,44),V(138,127,99),Iron);
-    M.Box(Base+V(0,0,136),V(142,131,10),Trim);
-    M.Drum(Base+V(0,0,825),66,1380,Iron,12);
-    for(int J:{-1,1})
-    {
-        M.Rod(Base+V(0,J*100,140),Hub+V(0,J*22,0),13,Trim);
-        M.Box(Base+V(-139,J*71,71),V(4,29,32),Ivory);
-        for(int K=-2;K<=2;++K)M.Box(Base+V(-145,J*71,70+K*11),V(3,23,3),Iron);
-    }
-    const int BowlStart=M.P.Num();
-    const V Axis=V(-.75,-.32,.68).GetSafeNormal();
-    const auto Rotation=FQuat::FindBetweenNormals(V::UpVector,Axis);
-    for(int I=0;I<6;++I)
-    {
-        const double A=I/6.,B=(I+1)/6.;
-        M.Lathe(Hub,75*A*A,75*B*B,199*A,199*B,I==5?Trim:Ivory,48,0,2*PI,Rotation);
-        M.Lathe(Hub,75*B*B-2,75*A*A-2,199*B,199*A,I==5?Trim:Ivory,48,0,2*PI,Rotation);
-    }
-    M.Hoop(Hub+Axis*75,199,6,Trim,48,7,Rotation);
-    for(int I=0;I<3;++I)
-    {
-        const double Angle=2*PI*I/3.;
-        M.Rod(Hub+Rotation.RotateVector(V(189*cos(Angle),189*sin(Angle),69)),Hub+Axis*210,4,Iron);
-    }
-    M.Globe(Hub+Axis*210,V(21),Lamp);
-    // 23.9 m aperture, including the rim, spars and receiver.
-    for(int J=BowlStart;J<M.P.Num();++J)M.P[J]=Hub+(M.P[J]-Hub)*6.;
-    const V Mast=At+V(380,-395,0);
-    M.Box(Mast+V(0,0,70),V(103,130,116),Iron);
-    M.Box(Mast+V(0,0,185),V(112,139,11),Trim);
-    for(int I=0;I<6;++I)
-    {
-        M.Rod(Mast+V(0,0,195+I*79),Mast+V(0,0,275+I*79),11,I%2?Trim:Ivory);
-        M.Rod(Mast+V(0,-74,230+I*79),Mast+V(0,74,230+I*79),5,Iron);
-    }
-    M.Globe(Mast+V(0,0,683),V(13),Lamp);
-    if(FApp::CanEverRender())M.Render(Island.GetRootComponent());
-    for(auto Pad:{Base,Mast})
-    {
-        auto* Block=Make<UBoxComponent>(Island.GetRootComponent());
-        Block->SetBoxExtent(Pad==Base?V(138,127,105):V(103,130,126));
-        Block->SetWorldLocation(Pad+V(0,0,Pad==Base?38:60));
-        Block->SetCollisionProfileName(TEXT("BlockAll"));
-    }
-}
+#include "NightRelayDish.inl"
 
 // The seed decides the roster independently of spawn order and camera choice.
 static TArray<int> DrawHunt(int Seed,const TArray<FVector>& Pool)

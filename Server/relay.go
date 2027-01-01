@@ -59,6 +59,7 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 		byteLimit = max(byteLimit, (192<<10)*len(m.seats))
 	}
 	self := &peer{send: make(chan []byte, queueDepth), cancel: cancel}
+	resumed := m.seats[auth.Slot].lostAt != 0
 	m.peers[auth.Slot] = self
 	m.seats[auth.Slot].lostAt = 0
 	peers := len(m.peers)
@@ -68,6 +69,8 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 	var outbound atomic.Uint64
 	var failedWrite atomic.Int32
 	var inbound, awaiting, dropped uint64
+	var status int
+	lastInbound := started
 	reason := "ready"
 	defer func() {
 		if code := failedWrite.Load(); code == 1 {
@@ -75,8 +78,8 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 		} else if code == 2 {
 			reason = "write"
 		}
-		log.Printf("relay trace=%d seat=%d close=%s elapsed_ms=%d received=%d sent=%d no_peer=%d saturated=%d",
-			m.trace, auth.Slot, reason, time.Since(started).Milliseconds(), inbound, outbound.Load(), awaiting, dropped)
+		log.Printf("relay trace=%d seat=%d close=%s elapsed_ms=%d received=%d sent=%d no_peer=%d saturated=%d status=%d last_rx_ms_ago=%d",
+			m.trace, auth.Slot, reason, time.Since(started).Milliseconds(), inbound, outbound.Load(), awaiting, dropped, status, time.Since(lastInbound).Milliseconds())
 	}()
 	defer func() {
 		l.Lock()
@@ -89,7 +92,7 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 	if ws.Write(ctx, websocket.MessageText, []byte("ready")) != nil {
 		return
 	}
-	log.Printf("relay trace=%d seat=%d ready_ms=%d connected=%d", m.trace, auth.Slot, time.Since(started).Milliseconds(), peers)
+	log.Printf("relay trace=%d seat=%d ready_ms=%d connected=%d resumed=%t", m.trace, auth.Slot, time.Since(started).Milliseconds(), peers, resumed)
 	go func() {
 		defer cancel()
 		ping := time.NewTicker(15 * time.Second)
@@ -130,6 +133,7 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 		kind, data, e := ws.Read(ctx)
 		if e != nil {
 			reason = "read"
+			status = int(websocket.CloseStatus(e))
 			if ctx.Err() != nil {
 				reason = "cancelled"
 			} else if websocket.CloseStatus(e) == websocket.StatusNormalClosure {
@@ -157,6 +161,7 @@ func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
 			reason = "destination"
 			return
 		}
+		lastInbound = time.Now()
 		inbound++
 		if inbound == 1 {
 			log.Printf("relay trace=%d seat=%d first_rx_ms=%d", m.trace, auth.Slot, time.Since(started).Milliseconds())

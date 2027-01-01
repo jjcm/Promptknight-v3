@@ -537,6 +537,15 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         }
         return true;
     }
+    // Independently verify all 100 slots. Guardians may already have
+    // spawned by the first battle tick and aren't members of the field.
+    auto FullField=[](const ANightMode& Authority)
+    {
+        int Players=0;
+        for(const auto& Fighter:Authority.Fighters)if(IsValid(Fighter) && !Fighter->Guardian)++Players;
+        UE_LOG(LogTemp,Display,TEXT("Night deployed %d contestants, %d extras"),Players,Authority.Fighters.Num()-Players);
+        return Players==NightRules::FieldSize;
+    };
     if(State->Phase==ENightPhase::Battle && Time-Since>.45 && NightRemote::LocalPort() &&
        FParse::Param(Cmd,TEXT("NightRoadTest")))
     #include "NightRoadNet.inl"
@@ -554,7 +563,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         if(!Mode || Mode->Pilots.Num()!=Count){Fail(TEXT("incomplete authority roster"));return true;}
         if(!Verified)
         {
-            if(Step<12 || Mode->Fighters.Num()!=NightRules::FieldSize){Fail(TEXT("skipped deployment"));return true;}
+            if(Step<12 || !FullField(*Mode)){Fail(TEXT("skipped deployment"));return true;}
             for(ANightFighter* Other:Mode->Fighters)if(Other!=F && Other->Alive() && State->Squad(F->User,Other->User))
             {
                 const int Before=Other->Shield+Other->Health;
@@ -567,7 +576,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         }
         else if(!Settled && Time-At>2.3)
         {
-            for(ANightFighter* Other:Mode->Fighters)if(Other!=F && Other->Alive() && !State->Squad(F->User,Other->User))
+            for(ANightFighter* Other:Mode->Fighters)if(Other!=F && !Other->Guardian && Other->Alive() && !State->Squad(F->User,Other->User))
             {
                 if(!NightRemote::LocalPort() || !FParse::Param(Cmd,TEXT("NightWeaponCheck")))
                 {

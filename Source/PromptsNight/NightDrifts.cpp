@@ -10,7 +10,7 @@ namespace NightDrifts
 namespace
 {
 using namespace NightReach;
-constexpr int N=8;
+constexpr int N=Subdivisions;
 constexpr int Row=N+1;
 constexpr int Header=16;
 constexpr int Record=4+Row*Row*2;

@@ -1,6 +1,5 @@
 #include "NightRockFace.h"
 #include "NightScarpKit.inl"
-
 // Saffron Dunes: fossil desert dunes. Thick sets of wind-laid sand swell and
 // pinch along the wall, each with its own sweep of cross beds that flatten
 // toward the floor of the set. Here and there a hard set weathers into a

@@ -61,7 +61,7 @@ void ANightFighter::ShowWound(const FNightWound& Previous)
     }
     if(Lost && Sound)Sound->At(this,"HealthHit",Contact,Wound.Direct?.38f:.19f,Shift);
     if(auto* FX=World->GetSubsystem<UNightFX>())
-        FX->Combat.Impact(*Body,Contact,Axis,Blocked,Lost,Broken,Wound.Direct);
+        FX->Combat.Impact(*Body,Contact,Axis,Blocked,Lost,Broken,Wound.Direct,Wound.Shot);
 }
 
 void ANightFighter::UpdateWard()

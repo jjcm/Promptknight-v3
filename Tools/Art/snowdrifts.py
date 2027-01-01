@@ -19,6 +19,10 @@ PITCH = 375 / N
 CELL = np.dtype([("key", "<u4"), ("sample", "u1", (N + 1, N + 1, 2))])
 # Includes all four painted approaches, their off-shore continuation and soft margins.
 X0, Y0, X1, Y1 = 0, 460, 592, 876
+# Filled snow pillows. Lengths in cm.
+EASE = 2000.  # Taper from the neck to avoid a second ridge inside winter.
+PINHOLE = 160             # Largest enclosed gap, in fine samples, that is bridged.
+VAST = 4000.              # Without a winter mask, deeper bodies are open country.
 
 
 def brush(path, target):
@@ -47,33 +51,116 @@ def brush(path, target):
         area *= 1 - ink
 
 
+def pinholes(ice):
+    """Tiny gaps fully enclosed by snow, which would otherwise dig pits."""
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(1 - ice, connectivity=4)
+    x, y, w, h, area = stats.T
+    small = (area <= PINHOLE) & (x > 0) & (y > 0) & (x + w < ice.shape[1]) & (y + h < ice.shape[0])
+    small[0] = False
+    return small[labels]
+
+
+def signed_distance(snow):
+    """Signed distance in cm, following the ink's actual outline."""
+    ice = (snow > .43).astype(np.uint8)
+    ice[pinholes(ice)] = 1
+    distance = cv2.distanceTransform(ice, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - ice, cv2.DIST_L2, 5)
+    return ice, blur(distance, .88) * PITCH
+
+
+def shore_lift(distance):
+    """Edge of the continuous winter region. A short round lip rolls into a
+    gentler shoulder. Within deep, uninterrupted snow, meet the already white
+    terrain again."""
+    lip = smooth(-47., 74., distance)
+    body = smooth(-24., 249., distance)
+    return (26. * lip + 13. * body) * (1 - smooth(235., 680., distance))
+
+
+def pillow(distance):
+    """The same lip, so the painted footprint stays opaque up to its edge,
+    over a body that only swells toward the heart. Peaks below 47 cm."""
+    lip = smooth(-47., 74., distance)
+    body = smooth(-24., 249., distance)
+    crown = -np.expm1(-np.clip(distance - 100., 0., 1e4) / 450.)
+    return 26. * lip + 12. * body + 9. * crown
+
+
+def settle(lift, knee=52., top=60.):
+    """Ease stacked depth under the validated ceiling without a flat clip."""
+    over = np.maximum(lift - knee, 0.)
+    return lift - over - (top - knee) * np.expm1(-over / (top - knee))
+
+
+def infill(ice, distance, winter=None):
+    """Share of the pillow profile. Every body apart from the mainland is
+    filled, even when it holds a scrap of the winter face. Lobes painted out
+    from the mainland are filled too and ease back inside the face."""
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(ice, connectivity=8)
+    solid = labels > 0
+    main = np.zeros(count, bool)
+    if winter is None:
+        main[labels[solid & (distance > VAST)]] = True
+        winter = solid
+    else:
+        winter = np.asarray(winter, bool)
+        area = np.bincount(labels[solid & winter], minlength=count)
+        area = np.where(area > 0, stats[:, cv2.CC_STAT_AREA], 0)
+        main = (area > 0) & (area >= .5 * area.max())
+    body = main[labels]
+    weight = np.zeros(ice.shape, np.float32)
+    lobe = body & ~winter
+    if lobe.any():
+        away = cv2.distanceTransform((~lobe).astype(np.uint8), cv2.DIST_L2, 5) * PITCH
+        weight = (1 - smooth(0., EASE, away)).astype(np.float32)
+    loose = solid & ~body
+    if loose.any():
+        # Carry the weight just past the outline to cover the foot of the lip.
+        weight[(cv2.dilate(loose.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0) & ~body] = 1
+    return weight
+
+
+def sculpt(snow, crests=None, winter=None):
+    """Lift in cm for a snow coverage field. `winter` marks the biome face."""
+    snow = np.asarray(snow, np.float32)
+    ice, distance = signed_distance(snow)
+    gaps = (ice > 0) & (snow <= .43)
+    if gaps.any():
+        healed = (cv2.dilate(gaps.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0) & (ice > 0)
+        snow = np.where(healed, np.float32(1), snow)
+    accent = 0. if crests is None else np.asarray(crests, np.float32) * smooth(.2, .91, snow)
+    # A crest can keep rising after the winter shoulder recedes.
+    lift = shore_lift(distance) + accent
+    weight = infill(ice, distance, winter)
+    lift += weight * (settle(pillow(distance) + .5 * accent) - lift)
+    lift *= smooth(.014, .71, snow)
+    return lift.astype(np.float32, copy=False)
+
+
 def banks(land, folder):
     drawing = ET.parse(folder / "BiomeSeams.svg").getroot()
     edges = {p.attrib["id"]: p.attrib["d"] for p in drawing.find(f"{SVG}g[@id='boundaries']")}
     bounds = X0 - .5 / N, Y0 - .5 / N, X1 - X0 + 1 / N, Y1 - Y0 + 1 / N
     snow = blur(raster(face(FACES["snow"], edges), 1024 * N, bounds), .16 * N)
+    winter = snow > .43
     for path in drawing.find(f"{SVG}g[@id='deposits']").iter(SVG + "path"):
         brush(path, snow)
     crests = np.zeros_like(snow)
     for path in ET.parse(folder / "DriftCrests.svg").iter(SVG + "path"):
         brush(path, crests)
 
-    # Signed distance follows the ink's actual outline. A short round lip rolls
-    # into a gentler shoulder. Within deep, uninterrupted snow, meet the already
-    # white terrain again. A crest can keep rising after this shoulder recedes.
-    ice = (snow > .43).astype(np.uint8)
-    distance = cv2.distanceTransform(ice, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - ice, cv2.DIST_L2, 5)
-    distance = blur(distance, .88) * PITCH
-    lip = smooth(-47., 74., distance)
-    body = smooth(-24., 249., distance)
-    lift = (26. * lip + 13. * body) * (1 - smooth(235., 680., distance))
-    lift += crests * smooth(.2, .91, snow)
-    lift *= smooth(.014, .71, snow)
-    del body, lip, ice, crests, snow, distance
+    lift = sculpt(snow, crests, winter)
+    del winter, crests, snow
 
     # Fade away well before the edge of a road, the waterline or a floor.
-    dy, dx = np.gradient(land["height"].astype("f") / 375.)
-    slope = np.hypot(dx, dy)
+    # Match the two triangles of each base cell. A central difference
+    # underestimates the steeper side of a ridge and overfills its lip.
+    z = land["height"].astype("f") / (N * PITCH)
+    nw, ne, sw, se = z[:-1, :-1], z[:-1, 1:], z[1:, :-1], z[1:, 1:]
+    worst = np.maximum(np.hypot(ne - nw, se - ne), np.hypot(se - sw, sw - nw))
+    slope = np.zeros_like(z)
+    for corner in (slope[:-1, :-1], slope[:-1, 1:], slope[1:, :-1], slope[1:, 1:]):
+        np.maximum(corner, worst, out=corner)
     for first in range(0, len(lift), 256):
         patch = lift[first:first + 256]
         y, x = np.indices(patch.shape, dtype="f")
@@ -100,8 +187,9 @@ def banks(land, folder):
     print(f"Maximum additional grade {grade.max():.3f}")
     if np.any(lift[[0, -1]]) or np.any(lift[:, [0, -1]]):
         raise ValueError("Bank meets the edge of its crop")
-    # Ambient occlusion concentrates just outside the foot, even under overcast lighting.
-    shade = np.clip((blur(lift, 1.08) - lift) * .38, 0., 1.) * (1 - smooth(5., 13., lift))
+    # A faint trace of ambient occlusion just outside the foot. Any stronger
+    # and it draws a thin outline around every pillow.
+    shade = np.clip((blur(lift, 1.08) - lift) * .14, 0., 1.) * (1 - smooth(5., 13., lift))
     return np.rint(lift * 4).astype("u1"), np.rint(shade * 127).astype("u1")
 
 

@@ -310,6 +310,7 @@ public:
     bool CleanPlate=false;
     int PrintStyle=-1;
     FVector2D FramingBias=FVector2D::ZeroVector;
+    bool MiniHeld=false;
     bool Frozen=false,TwoUp=false,InputMap=false,Watching=false,ControlRMB=false,PointerFree=true;
     bool SquadResults() const;
     bool ShowingBurst() const;
@@ -377,5 +378,5 @@ private:
 namespace NightKeys
 {
     enum { Take, Reload, Cycle, Restore, Mallet, Swing, ExitRide, LeaveCable, Forage, DropGun, DropAmmo,
-           PackFruit, EatFruit, DropSupply, BagGun, BagAmmo, MoveGun, DrawModel, QuickUse, UseRow, ClaimPrize, CableGrip, SelectSupply };
+           PackFruit, EatFruit, DropSupply, BagGun, BagAmmo, MoveGun, DrawModel, QuickUse, UseRow, ClaimPrize, CableGrip, Radio, SelectSupply };
 }

@@ -529,6 +529,7 @@ void Bridge(ANightEvent& Spot)
     }
     Spot.Relief(M);
 }
+#include "NightSpring.inl"
 }
 
 void ANightEvent::Streets()
@@ -595,16 +596,7 @@ void ANightEvent::Streets()
     {
         Block(V(0,0,5),V(105,105,11));
         if(!LocalArt())return;
-        M.Drum(V(0,0,-17),129,56,Blue,24);
-        M.Drum(V(0,0,7),113,15,Deep,24);
-        M.Hoop(V(0,0,10),107,6,Cyan,32,6);
-        for(int I=0;I<12;++I)
-        {
-            const FQuat R(V::UpVector,I*PI/6.);
-            M.Box(R.RotateVector(V(119,0,11)),V(8,18,4),I%3?Gold:Red,R);
-        }
-        for(int K0=-1;K0<=1;++K0)for(int S:{-1,1})
-            M.Box(V(K0*41,29*S,15),V(8,35,1),K0?Trim:Cyan,FQuat(V::UpVector,.53*S));
+        Spring(*this,M);
     }
     Draw(M);
 }

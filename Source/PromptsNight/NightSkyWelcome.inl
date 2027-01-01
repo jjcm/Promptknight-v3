@@ -181,8 +181,8 @@ struct FWelcome : Furnishings
         Suitcase(Id,Foot+V(1.,1.,107.6),V(23.,16.,12.),Cream,false);
     }
 
-    // Painted drums at the carpet corners. Lacing and studs follow
-    // the curvature of each drum to sit proud of the wood.
+    // Painted drums at the carpet corners. Gilt lozenges and studs
+    // follow the facets of each drum to sit proud of the lacquer.
     void Drum(V Foot,Ink Enamel)const
     {
         const int Id=Group();
@@ -204,11 +204,20 @@ struct FWelcome : Furnishings
                 const double A=I*UE_DOUBLE_PI/8.;
                 return K.At(Place(Foot+V(R*cos(A),R*sin(A),Z)));
             };
-            for(int I=0;I<16;++I)
+            const V Hub=K.At(Place(Foot));
+            for(int I=0;I<16;I+=2)
             {
-                const double Z=I%2?81.:19.;
-                Mesh.Rod(P(I,43.,Z),P(I+1,43.,100.-Z),1.5,Saffron,5);
-                Mesh.Rod(P(I,40.,Z),P(I,46.,Z),4.,Brass,7);
+                // Each half of a lozenge lies on one facet of the drum.
+                for(int Half:{-1,1})
+                {
+                    const V Top=P(I,42.2,80.),Bottom=P(I,42.2,20.),Tip=P(I+Half,42.2,50.);
+                    V Facing=(P(I,41.,50.)+P(I+Half,41.,50.))*.5-Hub;
+                    Facing.Z=0.;
+                    SkyFacet(Mesh,Top,Tip,Bottom,Facing,SkyGilt);
+                    const V Lift=Facing.GetSafeNormal()*.5,Waist=P(I,42.2,50.);
+                    SkyFacet(Mesh,P(I,42.2,70.)+Lift,Waist+(Tip-Waist)*.64+Lift,P(I,42.2,30.)+Lift,Facing,I%4?SkyTeal:Cream);
+                }
+                Mesh.Rod(P(I+1,40.,50.),P(I+1,44.,50.),3.2,Brass,6);
             }
         });
     }
@@ -416,7 +425,7 @@ struct FWelcome : Furnishings
         }
         Drum(V(1832,511,0),JadeDark);
         Drum(V(1885,1079,0),Glass);
-        Drum(V(2260,510,0),Velvet);
+        Drum(V(2260,510,0),JadeDark);
         Drum(V(2260,1050,0),JadeDark);
     }
 };

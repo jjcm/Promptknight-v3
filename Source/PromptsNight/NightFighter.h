@@ -17,6 +17,18 @@
 UENUM()
 enum class ENightStrike : uint8 { Air, Dirt, Metal, Panel, Body };
 
+// Group the contacts from one volley in a frame. Index is the pellet's
+// original draw from the shot seed, independent of removal/arrival order.
+USTRUCT()
+struct FNightPelletMark
+{
+    GENERATED_BODY()
+    UPROPERTY() FVector_NetQuantize Point=FVector::ZeroVector;
+    UPROPERTY() FVector_NetQuantizeNormal Normal=FVector::UpVector;
+    UPROPERTY() ENightStrike Material=ENightStrike::Air;
+    UPROPERTY() uint8 Index=0;
+};
+
 enum class ECableExit : uint8 { Stop, Jump, Arrival };
 
 namespace NightBots { struct FNotes; }
@@ -42,6 +54,7 @@ struct FNightWound
     UPROPERTY() uint16 Lost=0;
     UPROPERTY() uint8 Breaks=0;
     UPROPERTY() bool Direct=false;
+    UPROPERTY() bool Shot=false;
 };
 
 UCLASS()
@@ -234,7 +247,9 @@ public:
     bool CanTake(const ANightSupply& Item) const;
     ANightSupply* ClosestSupply(float Range=229,bool IncludeUse=false) const;
     UFUNCTION(NetMulticast,Unreliable)
-    void BroadcastLaunch(int32 Kind,uint8 Tier,uint8 Variant,FVector_NetQuantize Start,FVector_NetQuantizeNormal LaunchAxis,int32 Entropy);
+    void BroadcastLaunch(int32 Kind,uint8 Tier,uint8 Variant,FVector_NetQuantize Start,FVector_NetQuantizeNormal LaunchAxis,int32 Entropy,float Cone,uint8 Pellets);
+    UFUNCTION(NetMulticast,Unreliable)
+    void BroadcastPelletMarks(int32 Entropy,bool Audible,const TArray<FNightPelletMark>& Marks);
     UFUNCTION(NetMulticast,Unreliable)
     void BroadcastLanding(FVector_NetQuantize End,FVector_NetQuantizeNormal Normal,int32 Entropy,ENightStrike Contact);
     UFUNCTION(NetMulticast,Unreliable)

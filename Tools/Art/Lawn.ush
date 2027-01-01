@@ -116,12 +116,12 @@ float groundShade=clamp(.969+.53*(RockNormal.z-.93),.68,1.);
 float rockBand=Tint.g*2.-1.;
 float uphill=smoothstep(.095,.53,rockBand)*smoothstep(2880.,6890.,Pos.z);
 // Continuous slopes let grass and salt fade across diagonal cuts without
-// tracing every triangle. In snow country let a steep face shed its cap
-// right up to the edge of a horizontal bench.
+// tracing every triangle. A hard screen derivative outlined the 3.75 m
+// cells in snow. Let the sculpted crown and the grain own the soft edge.
 float3 faceVector=cross(px,py);
 float bearingZ=abs(faceVector.z)*rsqrt(max(1.e-12,dot(faceVector,faceVector)));
-float tilt=lerp(RockNormal.z,bearingZ,.09+.63*uphill);
-float steep=1.-smoothstep(.49,.79,tilt);
+float tilt=lerp(RockNormal.z,bearingZ,.018+.055*uphill);
+float steep=1.-smoothstep(.48,.84,tilt);
 steep*=smoothstep(.001,.09,Mineral.x+Mineral.y+Ore.x);
 // Cold, upward-facing benches collect snow. Keep slopes exposed and
 // preserve the original painting on roads and the lower approach.
@@ -134,7 +134,7 @@ if(steep>.001)
 {
     float shelfLip=Ore.y;
     //@ beds
-    float loadStone=smoothstep(.16,.81,steep+.38*wash.r+.24*rift.g-.058*uphill);
+    float loadStone=smoothstep(.10,.77,steep+.54*wash.r+.36*rift.g-.058*uphill);
     float3 ledge=lerp(float3(Mineral.xy,Ore.x)*geology,iceColour/.89,rime*(1.-Trail));
     float moss=(1.-smoothstep(.26,.83,steep))*.12;
     ledge=lerp(ledge,hue,moss);

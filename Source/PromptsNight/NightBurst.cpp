@@ -4,6 +4,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
 #include "Engine/World.h"
 
 using namespace Reef;
@@ -49,7 +50,7 @@ void FNightBurst::Smoke(V Point,V Motion,bool Blast)
                 I%3==1?0x536883:0xffb539,Random.FRandRange(2.f,8.f),1.17f,1.6f,1094.f);
 }
 
-void FNightBurst::Impact(UPerformer& Body,V Point,V Normal,int Buffer,int Loss,bool Broken,bool Direct)
+void FNightBurst::Impact(UPerformer& Body,V Point,V Normal,int Buffer,int Loss,bool Broken,bool Direct,bool Shot)
 {
     const V Core=Body.CenterMass();
     const V N=Normal.GetSafeNormal(SMALL_NUMBER,V::UpVector);
@@ -114,7 +115,137 @@ void FNightBurst::Impact(UPerformer& Body,V Point,V Normal,int Buffer,int Loss,b
     // dark edges on bright snow. Environmental ticks stay close to the skin.
     const V Start=Point+(Direct?N*2.:V(0.,0.,8.));
     const int Count=Direct?FMath::Clamp(16+Loss/4,17,27):7;
-    for(int I=0;I<Count;++I)
+    int Kept=Count;
+    if(Shot && Loss>0)
+    {
+        // A few of the same drops become one brighter, coherent plume that
+        // clears the silhouette. The per-hit total never exceeds Count.
+        // Slots withheld in a pile-up stay unspent.
+        const int Share=FMath::Clamp(5+Loss/15,5,8);
+        Kept=Count-Share;
+        constexpr int Cluster=14,Ceiling=96;
+        int Live=0,Fresh=0,Aloft=0;
+        double Load=0.;
+        V Memory=V::ZeroVector;
+        for(const FPart& Q:Parts)
+        {
+            if(Q.Kind!=EPart::Spatter || Q.Time>=Q.Life)continue;
+            ++Aloft;
+            if(V::DistSquared(Q.Start,Core)>FMath::Square(200.))continue;
+            ++Live;
+            const bool New=Q.Time<.05f;
+            if(New)++Fresh;
+            Load+=1.-.6*FMath::SmoothStep(.3,1.,double(Q.Time/Q.Life));
+            Memory+=Q.Spin*(New?3.:1.);
+        }
+        UWorld* World=Body.GetWorld();
+        APlayerController* PC=World?World->GetFirstPlayerController():nullptr;
+        const bool Watched=PC && PC->PlayerCameraManager;
+        bool Victim=false;
+        V Sight=-N;
+        double Gap=1500.,Apparent=1500.;
+        if(Watched)
+        {
+            const V Eye=PC->PlayerCameraManager->GetCameraLocation();
+            Gap=V::Dist(Eye,Point);
+            Sight=(Point-Eye).GetSafeNormal(SMALL_NUMBER,-N);
+            const double Fov=FMath::Clamp(double(PC->PlayerCameraManager->GetFOVAngle()),18.,100.);
+            Apparent=Gap*FMath::Tan(FMath::DegreesToRadians(Fov*.5))/FMath::Tan(FMath::DegreesToRadians(41.5));
+            const AActor* Wearer=Body.GetOwner();
+            const AActor* Self=PC->GetPawn();
+            Victim=Wearer && (Wearer==Self || Wearer==PC->GetViewTarget());
+        }
+        const double Open=FMath::SmoothStep(260.,720.,Apparent);
+        const double Roomy=FMath::SmoothStep(320.,850.,Gap);
+        const int Full=Victim?2:FMath::Max(3,int(Share*FMath::Lerp(.55,1.,Open)+.5));
+        int Grant=Full;
+        if(Fresh>0)
+        {
+            // Pellets landing together top up one shared plume.
+            const int Volley=Full+(Victim?0:3);
+            Grant=FMath::Clamp(FMath::Max(Full-Fresh,FMath::Min(Victim?0:2,Volley-Fresh)),0,Full);
+        }
+        else if(Live>0)
+        {
+            const double Ease=FMath::Clamp(1.-Load/Cluster,0.,1.);
+            Grant=FMath::Clamp(int(Full*Ease+.5),FMath::Min(Full,Victim?1:2),Full);
+        }
+        Grant=FMath::Min(Grant,FMath::Max(0,(Victim?4:Cluster)-Live));
+        // The round that carries through a shield always shows red with the blue.
+        if(Buffer && !Victim)Grant=FMath::Max(Grant,FMath::Min(Full,4));
+        // Never crowd the shared pool or trigger its eviction of other effects.
+        Grant=FMath::Max(0,FMath::Min3(Grant,Ceiling-Aloft,1536-160-Count-Parts.Num()));
+        if(Grant>0)
+        {
+            V Across=V::UpVector^Sight;
+            V Lift;
+            if(Across.SizeSquared()<1.e-4)Sight.FindBestAxisVectors(Across,Lift);
+            Across=Across.GetSafeNormal();
+            Lift=(Sight^Across).GetSafeNormal();
+            // Follow the shot across the screen when seen side on. Head on,
+            // kick outward from the struck side. A plumb normal has no aim.
+            const V Offset=Point-Core;
+            const V Travel=-N;
+            const double Aimed=1.-FMath::SmoothStep(.82,.97,FMath::Abs(N.Z));
+            const double FollowX=(Travel|Across)*Aimed,FollowY=(Travel|Lift)*Aimed;
+            double LeanX=1.6*FollowX+FMath::Clamp((Offset|Across)/30.,-1.,1.);
+            double LeanY=.85+.35*FMath::Clamp((Offset|Lift)/50.,-1.,1.)+.6*FollowY;
+            if(Live>0)
+            {
+                const V Prior=Memory.GetSafeNormal();
+                const double Hold=Fresh>0?3.:.7;
+                LeanX+=(Prior|Across)*Hold;
+                LeanY+=(Prior|Lift)*Hold*.4;
+            }
+            const double Hand=FMath::Abs(LeanX)>.1?(LeanX<0.?-1.:1.):(Random.FRand()<.5f?-1.:1.);
+            const double Wide=FMath::Max(FMath::Abs(LeanX),.45);
+            double Steep=FMath::Clamp(LeanY/Wide,FMath::Abs(FollowX)>.5?.25:.55,2.1);
+            // Seen from behind our own shoulders, slip out sideways.
+            if(Victim)Steep=FMath::Min(Steep,.5);
+            const V Kick=(Across*Hand+Lift*Steep).GetSafeNormal();
+            const V Bend=(Sight^Kick)*Hand;
+            // Positive recedes from the lens. Only a distant, head-on hit
+            // leans toward the viewer, just enough to stay proud of the skin.
+            const double Facing=-(N|Sight);
+            // Facing>0: struck on the visible side. Otherwise the shot comes
+            // through from behind and the plume follows it a little.
+            double Recede=Facing>0.?-.2*Facing:.22*Facing*Aimed;
+            Recede=FMath::Lerp(FMath::Max(Recede,.3),Recede,Roomy);
+            if(Victim)Recede=.45;
+            V Root=Point+N*5.;
+            // Carry a follow-through plume out toward the exit side.
+            Root+=Kick*(1.3*FMath::Clamp(-(Kick|Offset),0.,40.));
+            if(Victim)Root+=Kick*24.;
+            else Root-=Sight*(8.*Roomy);
+            const double Heft=FMath::Clamp((Loss-6)/54.,0.,1.);
+            const double Power=(.9+.22*Heft)*(Buffer?1.08:1.)*(Victim?.85:FMath::Lerp(.75,1.,Open));
+            const double Spread=Victim?.2:.36+.1*Heft;
+            // Lead flecks run down the spine, lighter ones trail and flank them.
+            constexpr double Lanes[]={0.,.5,-.45,.95,-.9,.18,-.2,.72};
+            constexpr double Paces[]={1.,.87,.82,.68,.64,.74,.58,.6};
+            constexpr uint32 Reds[]={0xff2236,0xff3a2e,0xf7182f};
+            const int Skip=Fresh>0 && !Buffer?3+Fresh%2:0;
+            for(int I=0;I<Grant;++I)
+            {
+                const int L=(I+Skip)%8;
+                const bool Lead=L<3;
+                const double Lane=Lanes[L]+Range(-.1f,.1f);
+                const double Swing=Lane*Spread;
+                const V Way=(Kick*cos(Swing)+Bend*sin(Swing)+Sight*(Recede+Range(-.07f,.07f))).GetSafeNormal();
+                const double Pace=Paces[L]*Range(.94f,1.06f);
+                const V Velocity=Way*(560.*Pace*Power)+V(0,0,Range(25.f,70.f));
+                const V From=Root+Way*(3.+11.*Pace)+Bend*(Lane*5.);
+                const float Girth=(Lead?Range(3.1f,4.f):Range(2.2f,3.1f))*float(.94+.14*Heft)*(Victim?.7f:1.f);
+                const float Span=(Lead?Range(.45f,.55f):Range(.36f,.47f))*(Victim?.72f:1.f);
+                Emit(EPart::Spatter,From,Velocity,Reds[(I+L)%3],Girth,Span,3.8f,760.f,Lead?0.f:Range(.012f,.045f));
+                // Spin keeps the plume axis for later pellets. Roll marks our own wounds.
+                FPart& Made=Parts.Last();
+                Made.Spin=Kick;
+                Made.Roll=Victim?1.f:0.f;
+            }
+        }
+    }
+    for(int I=0;I<Kept;++I)
     {
         V Ray=((N+Out)*.4+Random.VRand()*(I%3?.94:1.41)).GetSafeNormal();
         // A fan tangent to the surface reads against a dark torso even
@@ -284,6 +415,24 @@ namespace
             }
         }
     };
+
+    // One closed teardrop in the view plane: a blunt nose ahead of At and a
+    // tail drawn out behind it. Eight vertices, six triangles.
+    void SpatterBlade(FReefMesh& Layer,V At,V Along,V Across,double Nose,double Tail,double Width,C Front,C Back,C Under)
+    {
+        const double Neck=FMath::Max(.55*Width,.36*Tail);
+        const double Xs[]={Nose,.70*Nose,.08*Nose,-Neck,-Tail,-Neck,.08*Nose,.70*Nose};
+        const double Ys[]={0.,.70,1.,.66,0.,-.66,-1.,-.70};
+        const int K=Layer.P.Num();
+        for(int I=0;I<8;++I)
+        {
+            const C Shade=I==4?Back:I>4?Under:I==3?FMath::Lerp(Front,Back,.35f):Front;
+            Layer.Vertex(At+Along*Xs[I]+Across*(Ys[I]*Width),V::UpVector,FPaint(Shade));
+        }
+        // Zigzag across the spine keeps the strip free of slivers.
+        constexpr int Order[]={0,1,7, 1,2,7, 7,2,6, 2,3,6, 6,3,5, 3,4,5};
+        for(int I=0;I<18;I+=3)Layer.Tri(K+Order[I],K+Order[I+1],K+Order[I+2]);
+    }
 }
 
 void FNightBurst::Draw(UWorld* World,float Dt,UProceduralMeshComponent* Surface,UProceduralMeshComponent* Light)
@@ -428,6 +577,9 @@ void FNightBurst::Draw(UWorld* World,float Dt,UProceduralMeshComponent* Surface,
         Film.Rod(A+Side*R*.92,B+Side*R*.92,R*.215,Brass(Case.Hull?0xffac87:0xffed97),4);
         if(Case.Time<.4f)Canvas.Glow(A,R*2.3,Dye(0xffbc51),.75*FMath::Square(cos(Case.Angle)));
     }
+    const double Lens=FMath::Tan(FMath::DegreesToRadians(
+        FMath::Clamp(double(World->GetFirstPlayerController()->PlayerCameraManager->GetFOVAngle()),18.,100.)*.5))/
+        FMath::Tan(FMath::DegreesToRadians(41.5));
     for(int J=Parts.Num()-1;J>=0;--J)
     {
         auto& P=Parts[J];
@@ -442,6 +594,49 @@ void FNightBurst::Draw(UWorld* World,float Dt,UProceduralMeshComponent* Surface,
         const V At=P.Start+P.Speed*Sum-V(0,0,P.Gravity*(Age-Sum)/P.Drag);
         const double Depth=(At-Eye)|Forward;
         if(Depth<28.)continue;
+        if(P.Kind==EPart::Spatter)
+        {
+            const double U=T,Seen=Depth*Lens;
+            const bool Own=P.Roll>.5f;
+            // Hold through the arc, then let go. Thin out well before the lens.
+            double Show=(1.-FMath::SmoothStep(.64,1.,U))*FMath::SmoothStep(110.,300.,Depth);
+            const V Rel=At-Eye;
+            const double Off=FMath::Sqrt(FMath::Square(Rel|Right)+FMath::Square(Rel|Up))/Seen;
+            const double Guard=Own?1.:1.-FMath::SmoothStep(320.,640.,Seen);
+            if(Guard>0.)Show*=FMath::Lerp(1.,(Own?.1:.4)+(Own?.9:.6)*FMath::SmoothStep(.05,.2,Off),Guard);
+            if(Own)Show*=.55;
+            if(Show<.01)continue;
+            const double Scale=(.58+.42*FMath::SmoothStep(260.,800.,Seen))*(1.+.5*FMath::SmoothStep(700.,2600.,Seen));
+            const double Swell=.72+.28*FMath::SmoothStep(0.,.07,U);
+            const double Wane=1.-.62*FMath::SmoothStep(.5,1.,U);
+            const double Girth=FMath::Min(P.Size*Scale,Seen*.0105)*Swell*Wane;
+            const V Velo=P.Speed*(1.-P.Drag*Sum)-V(0,0,P.Gravity*Sum);
+            const V Flat=Velo-Forward*(Velo|Forward);
+            const V Axis=P.Spin-Forward*(P.Spin|Forward);
+            // Lean on the plume axis as the fleck slows so it never flips.
+            const V Along=(Flat+Axis*45.).GetSafeNormal(SMALL_NUMBER,Up);
+            V Across=Along^Forward;
+            if((Across|Up)<0.)Across=-Across;
+            const double Rush=FMath::Clamp(Flat.Size()/430.,0.,1.);
+            const double Reach=Girth*(1.5+3.8*Rush*Rush+1.1*Rush);
+            const double Nose=Girth*(1.25+.9*Rush);
+            const double Width=Girth*(1.-.22*Rush);
+            const C Hot=FMath::Lerp(P.Hue,Dye(0xc40f2e),float(.55*FMath::SmoothStep(.4,1.,U)));
+            const C Edge=Tone(Dye(0x8c0a28),Show*.92);
+            SpatterBlade(Film,At,Along,Across,Nose,Reach,Width,Edge,Tone(Dye(0x6e0824),Show*.8),Edge);
+            // Bright fill rides high inside a narrow crimson keyline.
+            const V Inner=At+Across*(Width*.13)+Along*(Girth*.06);
+            SpatterBlade(Film,Inner,Along,Across,Nose*.84,Reach*.74,Width*.70,
+                Tone(Hot,Show),Tone(FMath::Lerp(Hot,Dye(0xb80c2c),.6f),Show*.95),Tone(FMath::Lerp(Hot,Dye(0xd0102e),.45f),Show));
+            if(Girth>1.2)
+            {
+                const C Glint=Tone(Dye(0xffb0a4),Show*(.85-.5*U));
+                const V G=Inner+Along*(Nose*.22)+Across*(Width*.30);
+                FCanvas3D::Triangle(Film,G+Along*(Nose*.30)-Across*(Width*.08),G-Along*(Girth*.7+Reach*.12),G-Across*(Width*.28),
+                    Glint,Tone(Hot,Show*.6),Tone(Hot,Show));
+            }
+            continue;
+        }
         const double A=FMath::SmoothStep(28.,114.,Depth)*(1.-FMath::SmoothStep(.57,1.,double(T)));
         // Prevent the smallest droplets and shards vanishing between
         // pixels at mid range. Keep the close-up contact size intact.

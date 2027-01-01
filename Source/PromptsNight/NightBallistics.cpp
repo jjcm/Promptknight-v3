@@ -58,7 +58,13 @@ struct FVolley
 {
     TWeakObjectPtr<ANightFighter> Shooter;
     TWeakObjectPtr<ANightBuggy> Vehicle;
-    TArray<FVector,TInlineAllocator<16>> Rays;
+    struct FRay
+    {
+        FVector Axis;
+        uint8 Index;
+        FRay(const FVector& InAxis,int InIndex=0):Axis(InAxis),Index(uint8(InIndex)){}
+    };
+    TArray<FRay,TInlineAllocator<16>> Rays;
     TArray<TWeakObjectPtr<ANightFighter>,TInlineAllocator<4>> Alerted;
     FVector Origin;
     FBallistics Path;
@@ -66,7 +72,7 @@ struct FVolley
     double Birth=0.,Age=0.;
     int Kind=0,Model=0,Seed=0;
     bool Rocket=false;
-    bool Bot=false,Counted=false,Reported=false;
+    bool Bot=false,Counted=false,Reported=false,Fan=false;
 
     FStrike Trace(const ANightMode& Mode,FVector From,FVector Axis,double Length,
                  TArray<ANightFighter*,TInlineAllocator<8>>* Nearby=nullptr)const
@@ -147,6 +153,13 @@ struct FVolley
         using FNearby=TArray<ANightFighter*,TInlineAllocator<8>>;
         auto* Owner=Shooter.Get();
         if(!Owner){Rays.Reset();return;}
+        TArray<FNightPelletMark> Marks;
+        auto SendMarks=[&]()
+        {
+            if(Marks.IsEmpty())return;
+            Owner->BroadcastPelletMarks(Seed,!Reported,Marks);
+            Reported=true;
+        };
         while(!Rays.IsEmpty() && Age<Path.Lifetime())
         {
             const double Next=FMath::Min(Age+FBallistics::Step,Path.Lifetime());
@@ -159,8 +172,8 @@ struct FVolley
             TArray<FPass,TInlineAllocator<8>> Passing;
             for(int Index=Rays.Num()-1;Index>=0;--Index)
             {
-                const FVector From=Path.Point(Origin,Rays[Index],Age);
-                const FVector Delta=Path.Point(Origin,Rays[Index],Next)-From;
+                const FVector From=Path.Point(Origin,Rays[Index].Axis,Age);
+                const FVector Delta=Path.Point(Origin,Rays[Index].Axis,Next)-From;
                 const double Length=Delta.Size();
                 FNearby Nearby;
                 const FStrike Contact=Trace(Mode,From,Delta/Length,Length,&Nearby);
@@ -219,7 +232,15 @@ struct FVolley
                     Mark.Point=Contact.Point;
                     Mark.Normal=Contact.Normal;
                 }
-                if(!Reported)
+                if(Weapon.Pellets>1 && Fan)
+                {
+                    auto& Mark=Marks.AddDefaulted_GetRef();
+                    Mark.Point=Contact.Point;
+                    Mark.Normal=Contact.Normal;
+                    Mark.Index=Rays[Index].Index;
+                    Mark.Material=Contact.Material();
+                }
+                else if(!Reported)
                 {
                     Owner->BroadcastLanding(Contact.Point,Contact.Normal,Seed,Contact.Material());
                     Reported=true;
@@ -271,10 +292,12 @@ struct FVolley
                         Target->ForceNetUpdate();
                         Mode.Match->ForceNetUpdate();
                     }
+                    SendMarks();
                     return;
                 }
             }
         }
+        SendMarks();
     }
 };
 }
@@ -415,17 +438,21 @@ void ANightFighter::Fire()
     Burst.Origin=Obstacle.Solid?Shoulder:Barrel;
     if(Obstacle.Solid)Axis=ClearAxis;
     else if(((Convergence-Burst.Origin)|Axis)>5.)Axis=(Convergence-Burst.Origin).GetSafeNormal();
-    const float Spread=FiringCone();
+    const float Spread=Obstacle.Solid?0.f:FiringCone();
+    Burst.Fan=G.Pellets>1 && Spread>0.f;
     Burst.Seed=int32(GetUniqueID()*196613U+(++Shots)*439681U);
     FRandomStream Pattern(Burst.Seed);
     for(int K=0;K<G.Pellets;++K)
-        Burst.Rays.Add(Obstacle.Solid?Axis:Pattern.VRandCone(Axis,FMath::DegreesToRadians(Spread)));
-    BroadcastLaunch(Gun,Gear[Gun].Tier,Gear[Gun].Variant,Burst.Origin,Burst.Rays[0],Burst.Seed);
+        Burst.Rays.Emplace(FireRay(Pattern,Axis,Spread),K);
+    // A single muzzle event carries the real cone and seed. Keep sending
+    // the resolved direction for individual rounds and blocked barrels.
+    BroadcastLaunch(Gun,Gear[Gun].Tier,Gear[Gun].Variant,Burst.Origin,
+                    Burst.Fan?Axis:Burst.Rays[0].Axis,Burst.Seed,Burst.Fan?Spread:0.f,Burst.Fan?G.Pellets:1);
     ForceNetUpdate();
 }
 
 void ANightFighter::BroadcastLaunch_Implementation(int32 Kind,uint8 Tier,uint8 Variant,FVector_NetQuantize Start,
-                                                    FVector_NetQuantizeNormal LaunchAxis,int32 Entropy)
+                                                    FVector_NetQuantizeNormal LaunchAxis,int32 Entropy,float Cone,uint8 Pellets)
 {
     LastShot=Now();
     Bloom.Spent(Kind,Variant,LastShot);
@@ -434,7 +461,18 @@ void ANightFighter::BroadcastLaunch_Implementation(int32 Kind,uint8 Tier,uint8 V
     GetWorld()->GetSubsystem<UNightSound>()->Shot(this,Kind,Variant,Start,Start,ENightStrike::Air,Entropy,LaunchAxis);
     if(auto* Local=Cast<ANightPilot>(GetWorld()->GetFirstPlayerController()))Local->ReportShot(this,Kind,Variant);
     if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())
-        FX->Launch(Kind,Tier,Variant,Start,LaunchAxis,Entropy);
+        FX->Launch(Kind,Tier,Variant,Start,LaunchAxis,Entropy,Cone,Pellets);
+}
+
+void ANightFighter::BroadcastPelletMarks_Implementation(int32 Entropy,bool Audible,const TArray<FNightPelletMark>& Marks)
+{
+    if(GetNetMode()==NM_DedicatedServer || Marks.IsEmpty())return;
+    if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())
+        for(const auto& Mark:Marks)
+            FX->Impact(Mark.Point,Mark.Normal,NightRules::PelletSeed(Entropy,Mark.Index),Mark.Material,true);
+    // One crack and one shell ejection per trigger, even on a flat wall.
+    if(Audible)if(auto* Audio=GetWorld()->GetSubsystem<UNightSound>())
+        Audio->Impact(Marks[0].Point,Marks[0].Material,Entropy);
 }
 
 void ANightFighter::BroadcastLanding_Implementation(FVector_NetQuantize End,FVector_NetQuantizeNormal Normal,

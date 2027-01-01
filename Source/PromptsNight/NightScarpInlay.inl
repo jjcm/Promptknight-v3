@@ -34,6 +34,24 @@ static double InlayLum(double R,double G,double B){return .2126*R+.7152*G+.0722*
 static double InlaySat(double X){return X<0.?0.:(X>1.?1.:X);}
 static double InlaySm(double A,double B,double X){const double T=InlaySat((X-A)/(B-A));return T*T*(3.-2.*T);}
 
+// Close range only. Seams already paid for sit nearer the rock so that their
+// rims throw no hairline shadow, lose some of their faint outer shoulder,
+// and take firmer shade and light.
+static void HoneInlay(FInlayStyle& S)
+{
+    S.Lift=1.+(S.Lift-2.)*.6;
+    for(int B=1;B<S.Count-1;++B)
+    {
+        FInlayStop& P=S.Stops[B];
+        P.Gain=P.Gain<1.?FMath::Max(.3,1.-(1.-P.Gain)*1.3):FMath::Min(1.8,1.+(P.Gain-1.)*1.6);
+        P.Faint=FMath::Max(P.Faint,.5*P.Faint+.25);
+    }
+    FInlayStop& Lo=S.Stops[0];
+    FInlayStop& Hi=S.Stops[S.Count-1];
+    Lo.At=S.Stops[1].At-FMath::Max(.02,(S.Stops[1].At-Lo.At)*.75);
+    Hi.At=S.Stops[S.Count-2].At+FMath::Max(.02,(Hi.At-S.Stops[S.Count-2].At)*.75);
+}
+
 struct FInlayBook
 {
     FInlayStyle Styles[8][SeamSlots];
@@ -75,6 +93,7 @@ struct FInlayBook
                 Out.Faint=InlaySat(In.Faint);
                 Out.Hold=InlaySat(In.Hold);
             }
+            if(!Distant)HoneInlay(To);
             To.Lo=To.Stops[0].At; To.Hi=To.Stops[To.Count-1].At;
             // No profile is drawn narrower than the eye can resolve cleanly.
             const double Extent=FMath::Max(To.Hi-To.Lo,.05);
@@ -156,10 +175,9 @@ static void InlayPaint(const FInlayStop& S,double Pw,const double* Base,double B
     Tilt=S.Tilt*Pw; Sky=S.Sky*Pw;
 }
 
-static void LayInlay(FReefMesh& Mesh,const TArray<V>& Roots,const FInlaySource& Src,bool Distant)
+static void LaySeams(FReefMesh& Mesh,const TArray<V>& Roots,const FInlaySource& Src,bool Distant,int RockIndices)
 {
     const int RockVerts=Src.Region.Num();
-    const int RockIndices=Mesh.I.Num();
     if(!Src.Used || RockVerts==0 || Src.Seams.Num()<RockVerts*SeamSlots || Roots.Num()<RockVerts)return;
     const FInlayBook& Book=InlayBook(Distant);
 
@@ -266,7 +284,8 @@ static void LayInlay(FReefMesh& Mesh,const TArray<V>& Roots,const FInlaySource& 
     };
 
     // Only a freak tile meets this; ordinary ones stay far beneath.
-    const int Ceiling=RockIndices+FMath::Max(Distant?24000:90000,RockIndices);
+    const int Ceiling=Mesh.I.Num()+FMath::Max(Distant?24000:90000,RockIndices);
+    const double Deepest=Distant?.36:.28;
 
     FInlayPoly Whole;
     Whole.Num=3;
@@ -416,7 +435,7 @@ static void LayInlay(FReefMesh& Mesh,const TArray<V>& Roots,const FInlaySource& 
                         InlayPaint(SB,Pw*(SB.Faint+(1.-SB.Faint)*Tone),Base,BaseL,ColB,TiltB,SkyB);
                         double Col[3]={ColA[0]+(ColB[0]-ColA[0])*T,ColA[1]+(ColB[1]-ColA[1])*T,ColA[2]+(ColB[2]-ColA[2])*T};
                         // Occlusion stays earthy: never far below the stone's own value.
-                        const double L=InlayLum(Col[0],Col[1],Col[2]),Least=.36*BaseL;
+                        const double L=InlayLum(Col[0],Col[1],Col[2]),Least=Deepest*BaseL;
                         if(L<Least && L>1.e-6){const double Up=Least/L;Col[0]*=Up;Col[1]*=Up;Col[2]*=Up;}
                         const C Paint(float(InlaySat(Col[0])),float(InlaySat(Col[1])),float(InlaySat(Col[2])),0.f);
                         const V Nrm=Mesh.N[Id[0]]*W0+Mesh.N[Id[1]]*W1+Mesh.N[Id[2]]*W2;
@@ -435,4 +454,464 @@ static void LayInlay(FReefMesh& Mesh,const TArray<V>& Roots,const FInlaySource& 
             }
         }
     }
+}
+
+// ===========================================================================
+// Close-range patina. Runs for near tiles only and never moves the rock.
+
+// Defined with the nests; keeps growth off routes and reserved ground.
+static bool OffLimits(double X,double Y,double Slack);
+
+namespace Patina=ShoalArt::Kit::Patina;
+
+// Square metres of wall to one motif where weathering is at its fullest.
+// This is the one knob for the cost of close detail.
+constexpr double MotifArea=75.;
+
+struct FPatinaInk
+{
+    double Dark[3],Light[3],Vein[3],Coat[3],Stain[3];
+    double DarkHue[3],LightHue[3];
+    double DarkGain=1.,LightGain=1.;
+};
+
+static void PatinaRGB(uint32 Hex,double* Out)
+{
+    const C Hue=Dye(Hex,0.f)*.89f;
+    Out[0]=Hue.R; Out[1]=Hue.G; Out[2]=Hue.B;
+}
+static void PatinaHue(const double* In,double* Out)
+{
+    const double L=FMath::Max(InlayLum(In[0],In[1],In[2]),1.e-3);
+    for(int J=0;J<3;++J)Out[J]=FMath::Clamp(In[J]/L,.5,1.8);
+}
+struct FPatinaBook
+{
+    FPatinaInk Inks[8];
+    FPatinaBook()
+    {
+        for(int R=0;R<8;++R)
+        {
+            const Patina::FClimateLook& L=Patina::LookFor(R);
+            FPatinaInk& K=Inks[R];
+            PatinaRGB(L.Dark,K.Dark); PatinaRGB(L.Light,K.Light); PatinaRGB(L.Vein,K.Vein);
+            PatinaRGB(L.Coat,K.Coat); PatinaRGB(L.Stain,K.Stain);
+            PatinaHue(K.Dark,K.DarkHue); PatinaHue(K.Light,K.LightHue);
+            K.DarkGain=L.DarkGain; K.LightGain=L.LightGain;
+        }
+    }
+};
+inline const FPatinaBook& PatinaBook(){static const FPatinaBook Book;return Book;}
+
+static C PatinaColor(const double* Col,float A=0.f)
+{
+    return C(float(InlaySat(Col[0])),float(InlaySat(Col[1])),float(InlaySat(Col[2])),A);
+}
+
+// W: dark, light, vein, coat.
+static void PatinaPaint(const FPatinaInk& K,const double* Base,const double* W,double* Out)
+{
+    const double L=InlayLum(Base[0],Base[1],Base[2]);
+    for(int J=0;J<3;++J)
+    {
+        double X=Base[J];
+        const double Dk=(Base[J]*.5+K.DarkHue[J]*L*.5)*K.DarkGain;
+        // Pale stone has little headroom, so its light also leans on the ink.
+        const double Lt=FMath::Max((Base[J]*.6+K.LightHue[J]*L*.4)*K.LightGain,K.Light[J]*.6);
+        X+=(Dk-X)*W[0];
+        X+=(FMath::Min(Lt,1.)-X)*W[1];
+        X+=(K.Vein[J]-X)*W[2]*.85;
+        X+=(K.Coat[J]-X)*W[3]*.85;
+        Out[J]=X;
+    }
+}
+
+// Broad weathering in the rock's own vertex colours. Costs no triangles.
+static void WeatherRock(FReefMesh& Mesh,const TArray<V>& Roots,const FInlaySource& Src)
+{
+    const FPatinaBook& Book=PatinaBook();
+    for(int I=0;I<Src.Region.Num();++I)
+    {
+        const double Fade=Src.Fade[I];
+        const int R=Src.Region[I];
+        if(Fade<=.01 || R>7)continue;
+        const Patina::FClimateLook& L=Patina::LookFor(R);
+        const FPatinaInk& K=Book.Inks[R];
+        const V Q=Roots[I]*.01;
+        // Bedded stone streaks along the level, massive stone down the fall.
+        const double FH=.16+.5*(1.-L.Strata)*.6,FV=.14+.62*L.Strata;
+        const double Warp=Patina::Grain3(Q.X*.21,Q.Y*.21,Q.Z*.21,411)*.8;
+        const double Body=Patina::Grain3(Q.X*FH+Warp*.3,Q.Y*FH,Q.Z*FV+Warp*.4,523);
+        const double Fine=Patina::Grain3(Q.X*.62,Q.Y*.62,Q.Z*(.62+.5*L.Strata),631);
+        const double Live=.45+.55*Patina::Gather(Q.X,Q.Y,Q.Z);
+        // Relief already carved: hollows deepen, shoulders pale.
+        const double Rise=InlaySat(((Mesh.P[I]-Roots[I]).Size()-9.)/51.);
+        const double Relief=(Rise-.55)*.5;
+        const double Gain=1.+Fade*(Relief+L.Mottle*1.6*(.6*Body+.6*Fine)*Live);
+        const double Stain=Fade*L.StainAmt*Live*InlaySm(.12,.5,Body+.25*Fine);
+        const C Was=Mesh.Colors[I];
+        double Col[3]={Was.R,Was.G,Was.B};
+        for(int J=0;J<3;++J)Col[J]=(Col[J]+(K.Stain[J]-Col[J])*Stain)*Gain;
+        Mesh.Colors[I]=PatinaColor(Col,Was.A);
+    }
+}
+
+// One motif in the world.
+struct FPatinaSite
+{
+    V At,N,TX,TY;       // cm; unit axes
+    uint32 Seed=0;
+    int Region=0;
+    double Shelter=0.;
+};
+
+struct FPatinaCorner { double B1,B2,W[5]; };
+
+static int PatinaTrim(const FPatinaCorner* In,int Num,FPatinaCorner* Out,int Edge)
+{
+    auto Inside=[Edge](const FPatinaCorner& P){return Edge==0?P.B1:(Edge==1?P.B2:1.-P.B1-P.B2);};
+    int N=0;
+    for(int K=0;K<Num;++K)
+    {
+        const FPatinaCorner& A=In[K];
+        const FPatinaCorner& B=In[(K+1)%Num];
+        const double SA=Inside(A),SB=Inside(B);
+        if(SA>=0. && N<8)Out[N++]=A;
+        if((SA>=0.)!=(SB>=0.) && N<8)
+        {
+            const double T=SA/(SA-SB);
+            FPatinaCorner& M=Out[N++];
+            M.B1=A.B1+(B.B1-A.B1)*T; M.B2=A.B2+(B.B2-A.B2)*T;
+            for(int J=0;J<5;++J)M.W[J]=A.W[J]+(B.W[J]-A.W[J])*T;
+        }
+    }
+    return N;
+}
+
+// Height of the undisplaced ground on the same triangles the rock is cut from.
+static double PatinaGround(double X,double Y)
+{
+    const int I=int(FMath::FloorToDouble(X/Cell)),J=int(FMath::FloorToDouble(Y/Cell));
+    const double FX=X/Cell-I,FY=Y/Cell-J;
+    auto H=[I,J](int A,int B){return NightReach::Height((I+A)*Cell,(J+B)*Cell);};
+    if(NightReach::AcrossGrade(NightReach::Grid/2+I,NightReach::Grid/2+J))
+    {
+        const double H01=H(0,1),H10=H(1,0);
+        if(FX+FY<=1.)return H(0,0)*(1.-FX-FY)+H01*FY+H10*FX;
+        return H(1,1)*(FX+FY-1.)+H01*(1.-FX)+H10*(1.-FY);
+    }
+    const double H00=H(0,0),H11=H(1,1);
+    if(FX>=FY)return H00*(1.-FX)+H(1,0)*(FX-FY)+H11*FY;
+    return H00*(1.-FY)+H(0,1)*(FY-FX)+H11*FX;
+}
+
+// Every motif rooted in one atlas square. A pure function of the square.
+static void PatinaSites(int I,int J,const double* H4,TArray<FPatinaSite>& Out)
+{
+    using ShoalArt::Kit::FDice;
+    const double GX=((H4[1]+H4[3])-(H4[0]+H4[2]))/(2.*Cell),GY=((H4[2]+H4[3])-(H4[0]+H4[1]))/(2.*Cell);
+    const double Grade=FMath::Sqrt(GX*GX+GY*GY);
+    const double NZ=1./FMath::Sqrt(1.+Grade*Grade);
+    if(NZ>.66)return;
+    const double X0=I*Cell,Y0=J*Cell;
+    const double Area=FMath::Square(Cell*.01)/FMath::Max(NZ,.1);
+    const auto Climate=NightReach::Climate(FP(X0+Cell*.5,Y0+Cell*.5));
+    const int Region=Climate.Region();
+    if(Region<0 || Region>7)return;
+    const Patina::FClimateLook& L=Patina::LookFor(Region);
+    const double Most=Area/MotifArea*L.Density;
+    FDice D(ShoalArt::Kit::SeedOf(I,J,7717));
+    const int Count=FMath::Min(12,int(Most+D.Next()));
+    const double UX=GX/(Grade+1.e-9),UY=GY/(Grade+1.e-9);
+    for(int K=0;K<Count;++K)
+    {
+        // Spread up the fall of the square, loose across it.
+        const double Up=((K+D.In(.15,.85))/Count-.5)*.9,Over=D.Pm(.42);
+        const uint32 Seed=ShoalArt::Kit::SeedOf(I,J,9000+K);
+        const double Luck=D.Next();
+        const double X=X0+Cell*FMath::Clamp(.5+UX*Up-UY*Over,.03,.97),Y=Y0+Cell*FMath::Clamp(.5+UY*Up+UX*Over,.03,.97);
+        const double Z=PatinaGround(X,Y);
+        if(Luck>=Patina::Gather(X*.01,Y*.01,Z*.01)*InlaySm(.66,.56,NZ))continue;
+        const double E=160.;
+        const double HW=NightReach::Height(X-E,Y),HE=NightReach::Height(X+E,Y),HS=NightReach::Height(X,Y-E),HN=NightReach::Height(X,Y+E);
+        FPatinaSite S;
+        S.At=V(X,Y,Z);
+        S.N=V(HW-HE,HS-HN,2.*E).GetSafeNormal();
+        if(S.N.Z>.7)continue;
+        S.TX=V(-S.N.Y,S.N.X,0.).GetSafeNormal();
+        if(S.TX.IsNearlyZero())continue;
+        S.TY=(S.N^S.TX).GetSafeNormal();
+        if(S.TY.Z<0.)S.TY=S.TY*-1.;
+        const auto Here=NightReach::Climate(FP(X,Y));
+        if(Here.Region()!=Region || Here.Weight[Region]<.7f)continue;
+        // Ground standing above its surroundings is exposed; below, sheltered.
+        const double F=450.;
+        const double Around4=.25*(NightReach::Height(X-F,Y)+NightReach::Height(X+F,Y)+NightReach::Height(X,Y-F)+NightReach::Height(X,Y+F));
+        S.Shelter=InlaySat(.4+(Around4-Z)/250.);
+        S.Seed=Seed; S.Region=Region;
+        Out.Add(S);
+    }
+}
+
+static void LayPatina(FReefMesh& Mesh,const TArray<V>& Roots,const FInlaySource& Src,int RockIndices)
+{
+    const int RockVerts=Src.Region.Num();
+    const int Tris=RockIndices/3;
+    if(Tris<=0)return;
+
+    // Which tile this is.
+    V Mid=V::ZeroVector;
+    bool bAnyRock=false;
+    for(int I=0;I<RockVerts;++I){Mid+=Roots[I];if(Src.Fade[I]>.05f)bAnyRock=true;}
+    if(!bAnyRock)return;
+    Mid/=double(RockVerts);
+    const int TileX=int(FMath::FloorToDouble(Mid.X/Span)),TileY=int(FMath::FloorToDouble(Mid.Y/Span));
+    const double Left=TileX*Span,Bottom=TileY*Span;
+
+    // Sites in this tile and one square beyond, whose motifs may reach in.
+    constexpr int Ring=1,Cells=Side+2*Ring,Corners=Cells+1;
+    double Heights[Corners*Corners];
+    const int I0=TileX*Side-Ring,J0=TileY*Side-Ring;
+    for(int B=0;B<Corners;++B)for(int A=0;A<Corners;++A)Heights[B*Corners+A]=NightReach::Height((I0+A)*Cell,(J0+B)*Cell);
+    TArray<FPatinaSite> Sites;
+    for(int B=0;B<Cells;++B)for(int A=0;A<Cells;++A)
+    {
+        const double* H=Heights+B*Corners+A;
+        const double H4[4]={H[0],H[1],H[Corners],H[Corners+1]};
+        PatinaSites(I0+A,J0+B,H4,Sites);
+    }
+    if(Sites.IsEmpty())return;
+
+    // Rock triangles bucketed by where their middles lie.
+    constexpr int Bins=16;
+    const double BinW=Span/Bins;
+    auto BinOf=[BinW](double X){return FMath::Clamp(int(FMath::FloorToDouble(X/BinW)),0,15);};
+    TArray<int> Start,Order,Fill;
+    Start.Init(0,Bins*Bins+1);
+    TArray<int> BinFor;
+    BinFor.Init(-1,Tris);
+    double Slack=0.;
+    for(int T=0;T<Tris;++T)
+    {
+        const V& A=Roots[Mesh.I[3*T]]; const V& B=Roots[Mesh.I[3*T+1]]; const V& E=Roots[Mesh.I[3*T+2]];
+        const V M=(A+B+E)/3.;
+        Slack=FMath::Max(Slack,FMath::Sqrt(FMath::Max3((M-A).SizeSquared2D(),(M-B).SizeSquared2D(),(M-E).SizeSquared2D())));
+        const int Bin=BinOf(M.Y-Bottom)*Bins+BinOf(M.X-Left);
+        BinFor[T]=Bin; ++Start[Bin+1];
+    }
+    for(int B=0;B<Bins*Bins;++B)Start[B+1]+=Start[B];
+    Fill=Start;
+    Order.Init(0,Tris);
+    for(int T=0;T<Tris;++T)Order[Fill[BinFor[T]]++]=T;
+
+    const FPatinaBook& Book=PatinaBook();
+    const double Reach=Patina::MotifReach*100.;
+    const int Ceiling=Mesh.I.Num()+FMath::Max(60000,RockIndices);
+    ShoalArt::Kit::Flora::FFloraMesh Grown;
+    TArray<int> GrownHost;
+
+    struct FUnder { int T; double X[3],Y[3],F[3]; double Det,LX,LY,HX,HY; };
+    struct FBox { float LX,LY,HX,HY; };
+    TArray<FUnder> Under;
+    TArray<FBox> Boxes;
+    TArray<int> Stamp;
+    Stamp.Init(-1,RockVerts);
+
+    for(int SIdx=0;SIdx<Sites.Num();++SIdx)
+    {
+        if(Mesh.I.Num()>Ceiling)break;
+        const FPatinaSite& S=Sites[SIdx];
+        if(S.At.X<Left-Reach || S.At.X>Left+Span+Reach || S.At.Y<Bottom-Reach || S.At.Y>Bottom+Span+Reach)continue;
+
+        // The rock beneath, carried into the motif's frame.
+        Under.Reset();
+        const double Q=Reach+Slack;
+        for(int BY=BinOf(S.At.Y-Q-Bottom);BY<=BinOf(S.At.Y+Q-Bottom);++BY)
+        for(int BX=BinOf(S.At.X-Q-Left);BX<=BinOf(S.At.X+Q-Left);++BX)
+        for(int O=Start[BY*Bins+BX];O<Start[BY*Bins+BX+1];++O)
+        {
+            const int T=Order[O];
+            const int Id[3]={int(Mesh.I[3*T]),int(Mesh.I[3*T+1]),int(Mesh.I[3*T+2])};
+            if(FMath::Abs(Roots[Id[0]].Z-S.At.Z)>Reach+200.)continue;
+            FUnder U; U.T=T;
+            double Best=0.;
+            for(int K=0;K<3;++K)
+            {
+                const V D=(Roots[Id[K]]-S.At)*.01;
+                U.X[K]=D|S.TX; U.Y[K]=D|S.TY;
+                const V Out=(Mesh.P[Id[K]]-Roots[Id[K]]).GetSafeNormal();
+                // Dissolve where the wall bends away from the motif's plane.
+                U.F[K]=Src.Fade[Id[K]]*(1.-InlaySm(1.4,2.8,FMath::Abs(D|S.N)))*InlaySm(.4,.7,Out|S.N);
+                if(Src.Region[Id[K]]!=S.Region)U.F[K]=0.;
+                Best=FMath::Max(Best,U.F[K]);
+            }
+            if(Best<.03)continue;
+            U.LX=FMath::Min3(U.X[0],U.X[1],U.X[2]); U.HX=FMath::Max3(U.X[0],U.X[1],U.X[2]);
+            U.LY=FMath::Min3(U.Y[0],U.Y[1],U.Y[2]); U.HY=FMath::Max3(U.Y[0],U.Y[1],U.Y[2]);
+            if(U.LX>Patina::MotifReach || U.HX<-Patina::MotifReach || U.LY>Patina::MotifReach || U.HY<-Patina::MotifReach)continue;
+            U.Det=(U.X[1]-U.X[0])*(U.Y[2]-U.Y[0])-(U.X[2]-U.X[0])*(U.Y[1]-U.Y[0]);
+            if(FMath::Abs(U.Det)<1.e-6)continue;
+            Under.Add(U);
+        }
+        if(Under.IsEmpty())continue;
+
+        const Patina::FClimateLook& L=Patina::LookFor(S.Region);
+        const FPatinaInk& Ink=Book.Inks[S.Region];
+        Patina::FMotif M;
+        Patina::Compose(M,L,S.Seed,S.Shelter);
+        Patina::Bound(M);
+        if(M.Facets.IsEmpty())continue;
+
+        if(M.StainAmt>0.)
+        {
+            const double* Tone=M.bStainCoat?Ink.Coat:Ink.Vein;
+            for(const FUnder& U:Under)for(int K=0;K<3;++K)
+            {
+                const int I=Mesh.I[3*U.T+K];
+                if(Stamp[I]==SIdx)continue;
+                Stamp[I]=SIdx;
+                const double DX=(U.X[K]-M.StainX)/M.StainRX,DY=(U.Y[K]-M.StainY)/M.StainRY;
+                const double Amt=M.StainAmt*U.F[K]*(1.-InlaySm(.3,1.,FMath::Sqrt(DX*DX+DY*DY)))
+                    *(1.-InlaySm(Patina::MotifReach-.8,Patina::MotifReach,FMath::Sqrt(U.X[K]*U.X[K]+U.Y[K]*U.Y[K])))*.5;
+                if(Amt<=.01)continue;
+                const C Was=Mesh.Colors[I];
+                const double Col[3]={Was.R+(Tone[0]-Was.R)*Amt,Was.G+(Tone[1]-Was.G)*Amt,Was.B+(Tone[2]-Was.B)*Amt};
+                Mesh.Colors[I]=PatinaColor(Col,Was.A);
+            }
+        }
+
+        Boxes.SetNum(M.Facets.Num());
+        for(int F=0;F<M.Facets.Num();++F)
+        {
+            const Patina::FMark& A=M.Marks[M.Facets[F].A];
+            const Patina::FMark& B=M.Marks[M.Facets[F].B];
+            const Patina::FMark& E=M.Marks[M.Facets[F].C];
+            Boxes[F]={FMath::Min3(A.X,B.X,E.X),FMath::Min3(A.Y,B.Y,E.Y),FMath::Max3(A.X,B.X,E.X),FMath::Max3(A.Y,B.Y,E.Y)};
+        }
+
+        for(const FUnder& U:Under)
+        {
+            if(U.HX<M.X0 || U.LX>M.X1 || U.HY<M.Y0 || U.LY>M.Y1)continue;
+            const int Id[3]={int(Mesh.I[3*U.T]),int(Mesh.I[3*U.T+1]),int(Mesh.I[3*U.T+2])};
+            const V P[3]={Mesh.P[Id[0]],Mesh.P[Id[1]],Mesh.P[Id[2]]};
+            const V N[3]={Mesh.N[Id[0]],Mesh.N[Id[1]],Mesh.N[Id[2]]};
+            const C Col[3]={Mesh.Colors[Id[0]],Mesh.Colors[Id[1]],Mesh.Colors[Id[2]]};
+            const double E1X=U.X[1]-U.X[0],E1Y=U.Y[1]-U.Y[0],E2X=U.X[2]-U.X[0],E2Y=U.Y[2]-U.Y[0];
+            for(int F=0;F<M.Facets.Num();++F)
+            {
+                const FBox& Bx=Boxes[F];
+                if(Bx.HX<U.LX || Bx.LX>U.HX || Bx.HY<U.LY || Bx.LY>U.HY)continue;
+                const Patina::FFacetMark& Fc=M.Facets[F];
+                const int32 Ids[3]={Fc.A,Fc.B,Fc.C};
+                FPatinaCorner One[8],Two[8];
+                double Shows=0.;
+                for(int K=0;K<3;++K)
+                {
+                    const Patina::FMark& Mk=M.Marks[Ids[K]];
+                    const double DX=Mk.X-U.X[0],DY=Mk.Y-U.Y[0];
+                    FPatinaCorner& Cn=One[K];
+                    Cn.B1=(DX*E2Y-E2X*DY)/U.Det; Cn.B2=(E1X*DY-DX*E1Y)/U.Det;
+                    Cn.W[0]=Mk.Dark; Cn.W[1]=Mk.Light; Cn.W[2]=Mk.Vein; Cn.W[3]=Mk.Coat; Cn.W[4]=Mk.Lift;
+                    Shows=FMath::Max(Shows,Cn.W[0]+Cn.W[1]+Cn.W[2]+Cn.W[3]);
+                }
+                if(Shows<.03)continue;
+                if((One[0].B1<0. && One[1].B1<0. && One[2].B1<0.) || (One[0].B2<0. && One[1].B2<0. && One[2].B2<0.))continue;
+                if(One[0].B1+One[0].B2>1. && One[1].B1+One[1].B2>1. && One[2].B1+One[2].B2>1.)continue;
+                const double Turn=(One[1].B1-One[0].B1)*(One[2].B2-One[0].B2)-(One[2].B1-One[0].B1)*(One[1].B2-One[0].B2);
+                if(FMath::Abs(Turn)<1.e-12)continue;
+                int Num=PatinaTrim(One,3,Two,0);
+                if(Num<3)continue;
+                Num=PatinaTrim(Two,Num,One,1);
+                if(Num<3)continue;
+                Num=PatinaTrim(One,Num,Two,2);
+                if(Num<3)continue;
+
+                // Rims lie all but on the rock; only the body stands off it.
+                const double Stack=.06*FMath::Min(double(Fc.Layer),8.);
+                V Spot[8];
+                double Seen=0.;
+                for(int K=0;K<Num;++K)
+                {
+                    const double W1=Two[K].B1,W2=Two[K].B2,W0=1.-W1-W2;
+                    const double Fd=U.F[0]*W0+U.F[1]*W1+U.F[2]*W2;
+                    Seen=FMath::Max(Seen,Fd*(Two[K].W[0]+Two[K].W[1]+Two[K].W[2]+Two[K].W[3]));
+                    const double Lift=.35+Stack+1.1*InlaySat(Two[K].W[4]);
+                    Spot[K]=P[0]*W0+P[1]*W1+P[2]*W2+(N[0]*W0+N[1]*W1+N[2]*W2).GetSafeNormal()*Lift;
+                }
+                if(Seen<.02)continue;
+                bool bAny=false;
+                for(int K=1;K+1<Num;++K)if(((Spot[K+1]-Spot[0])^(Spot[K]-Spot[0])).SizeSquared()>1.e-3){bAny=true;break;}
+                if(!bAny)continue;
+                const int First=Mesh.P.Num();
+                for(int K=0;K<Num;++K)
+                {
+                    const double W1=Two[K].B1,W2=Two[K].B2,W0=1.-W1-W2;
+                    const double Fd=U.F[0]*W0+U.F[1]*W1+U.F[2]*W2;
+                    const double Base[3]={Col[0].R*W0+Col[1].R*W1+Col[2].R*W2,Col[0].G*W0+Col[1].G*W1+Col[2].G*W2,Col[0].B*W0+Col[1].B*W1+Col[2].B*W2};
+                    double W[4],Res[3];
+                    for(int J=0;J<4;++J)W[J]=InlaySat(Two[K].W[J]*Fd);
+                    PatinaPaint(Ink,Base,W,Res);
+                    V Lean=(N[0]*W0+N[1]*W1+N[2]*W2+S.TY*(.35*W[1]-.25*W[0])).GetSafeNormal();
+                    if(Lean.IsNearlyZero())Lean=N[0];
+                    const int K0=Mesh.P.Num();
+                    Mesh.Vertex(Spot[K],Lean,FPaint(PatinaColor(Res),.8f,0.f));
+                    Mesh.UV[K0]=Mesh.UV[Id[0]]*W0+Mesh.UV[Id[1]]*W1+Mesh.UV[Id[2]]*W2;
+                }
+                for(int K=1;K+1<Num;++K)
+                    if(((Spot[K+1]-Spot[0])^(Spot[K]-Spot[0])).SizeSquared()>1.e-3)
+                    {
+                        if(Turn<0.)Mesh.Tri(First,First+K+1,First+K);
+                        else Mesh.Tri(First,First+K,First+K+1);
+                    }
+            }
+        }
+
+        // Growth, rooted by the one tile that holds its junction.
+        if(!M.bNest || L.Growth==Patina::Bare)continue;
+        if(ShoalArt::Kit::Pick(S.Seed,91)>=L.GrowOdds*(.2+1.1*S.Shelter))continue;
+        for(const FUnder& U:Under)
+        {
+            const double DX=M.NestX-U.X[0],DY=M.NestY-U.Y[0];
+            const double E1X=U.X[1]-U.X[0],E1Y=U.Y[1]-U.Y[0],E2X=U.X[2]-U.X[0],E2Y=U.Y[2]-U.Y[0];
+            const double W1=(DX*E2Y-E2X*DY)/U.Det,W2=(E1X*DY-DX*E1Y)/U.Det,W0=1.-W1-W2;
+            if(W0<0. || W1<0. || W2<0.)continue;
+            if(U.F[0]*W0+U.F[1]*W1+U.F[2]*W2<.6)break;
+            const int A=Mesh.I[3*U.T],B=Mesh.I[3*U.T+1],E=Mesh.I[3*U.T+2];
+            const V G=Roots[A]*W0+Roots[B]*W1+Roots[E]*W2;
+            if(OffLimits(G.X,G.Y,0.) || OffLimits(G.X+S.N.X*150.,G.Y+S.N.Y*150.,0.))break;
+            const V At=(Mesh.P[A]*W0+Mesh.P[B]*W1+Mesh.P[E]*W2)*.01;
+            const int Before=Grown.P.Num();
+            Patina::Sprouting(Grown,L,At,S.N,S.Seed);
+            for(int K=Before;K<Grown.P.Num();++K)GrownHost.Add(A);
+            break;
+        }
+    }
+
+    const int Base=Mesh.P.Num();
+    for(int K=0;K<Grown.P.Num();++K)
+    {
+        const C Col=Grown.C[K];
+        Mesh.Vertex(Grown.P[K]*100.,Grown.N[K],FPaint(C(Col.R,Col.G,Col.B,0.f),.8f,0.f));
+        const auto Kept=Mesh.UV[GrownHost[K]];
+        Mesh.UV[Base+K]=Kept;
+    }
+    for(int K=0;K+2<Grown.I.Num();K+=3)
+    {
+        const int A=Base+Grown.I[K],B=Base+Grown.I[K+1],E=Base+Grown.I[K+2];
+        if(((Mesh.P[E]-Mesh.P[A])^(Mesh.P[B]-Mesh.P[A])).SizeSquared()<1.e-6)continue;
+        Mesh.Tri(A,B,E);
+    }
+}
+
+static void LayInlay(FReefMesh& Mesh,const TArray<V>& Roots,const FInlaySource& Src,bool Distant)
+{
+    const int RockVerts=Src.Region.Num();
+    const int RockIndices=Mesh.I.Num();
+    if(!Distant && RockVerts>0 && Roots.Num()>=RockVerts && Src.Fade.Num()>=RockVerts)
+    {
+        // Patina first, so that seams crossing a stain take up its colour.
+        WeatherRock(Mesh,Roots,Src);
+        LayPatina(Mesh,Roots,Src,RockIndices);
+    }
+    LaySeams(Mesh,Roots,Src,Distant,RockIndices);
 }

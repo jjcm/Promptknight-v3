@@ -96,7 +96,7 @@ namespace
         }
         // The three bands share endpoints. The front is narrow and hot,
         // the rear fades out without suggesting a continuous laser.
-        void Streak(V A,V B,double Tail,double Head,C Edge,double Alpha) const
+        void Streak(V A,V B,double Tail,double Head,C Edge,double Alpha,double Gauge=1.) const
         {
             double ZA=Depth(A),ZB=Depth(B);
             constexpr double Near=16.;
@@ -120,7 +120,7 @@ namespace
                 {
                     const double W=sqrt(I?Head:Tail);
                     const V Center=I?B:A;
-                    const V Span=Side*(Scale*Ends[I].Width*(.5+.5*W));
+                    const V Span=Side*(Scale*Gauge*Ends[I].Width*(.5+.5*W));
                     Vertex(M,Center-Span,Opacity(Hue,0.));
                     Vertex(M,Center,Opacity(Hue,Alpha*W*Gain*Ends[I].Light));
                     Vertex(M,Center+Span,Opacity(Hue,0.));
@@ -135,12 +135,12 @@ namespace
             Band(Fire,7.8,Dye(0xff7523),.145);
             Band(Fire,2.06,Dye(0xfff4bb),1.);
         }
-        void Head(V At,double Energy,C Hue) const
+        void Head(V At,double Energy,C Hue,double Gauge=1.) const
         {
             const double Z=Depth(At);
             if(Z<16.)return;
             const auto Tip=Beam(At,Z);
-            const double Pixel=Tip.Width;
+            const double Pixel=Tip.Width*Gauge;
             if(!Visible(At,Pixel*12.))return;
             Energy*=Tip.Light;
             // The tip is the only visible part of a near-axial trajectory.
@@ -157,15 +157,15 @@ namespace
             return FMath::Clamp(Pixel*1.58,.24,1.39)+Extra/(1.+Extra);
         }
 
-        void Contact(V Point,V N,C Dust,int Seed,ENightStrike Kind,double Age,bool Mark) const
+        void Contact(V Point,V N,C Dust,int Seed,ENightStrike Kind,double Age,bool Mark,bool Pellet=false) const
         {
             const double Z=Depth(Point);
             if(Z<16. || !Visible(Point,180.))return;
             const bool Metal=Kind==ENightStrike::Metal;
             const bool Soil=Kind==ENightStrike::Dirt && N.Z>.58;
             const double Pixel=Z*Pitch;
-            const double Scale=ContactScale(Pixel);
-            const bool Far=Pixel>8.;
+            const double Scale=ContactScale(Pixel)*(Pellet?.48:1.);
+            const bool Far=Pellet || Pixel>8.;
             const double A=FMath::Clamp((Z-16.)/140.,0.,1.)*Light((Point-Eye).SizeSquared());
             const double Phase=double(uint32(Seed)%127)*.47;
             V T,B;
@@ -252,7 +252,7 @@ namespace
             // Replay analytic fragments from the shot seed, no per-chip
             // actor or simulation. Changing LOD never changes their paths.
             FRandomStream Plume(Seed);
-            for(int I=0;I<(Metal?2:Far?3:6);++I)
+            for(int I=0;I<(Pellet?1:Metal?2:Far?3:6);++I)
             {
                 const V Way=Plume.VRandCone(N,Soil?.91f:1.26f);
                 const double Reach=Plume.FRandRange(29.f,Soil?82.f:54.f);
@@ -268,7 +268,7 @@ namespace
             }
 
             FRandomStream Spray(Seed^0x153635);
-            for(int I=0;I<(Far?6:Metal?14:10);++I)
+            for(int I=0;I<(Pellet?2:Far?6:Metal?14:10);++I)
             {
                 const double Angle=Phase+I*2.4+Spray.FRandRange(-.27f,.27f);
                 const V Side=T*sin(Angle)+B*cos(Angle);
@@ -314,29 +314,40 @@ namespace
 FVector FNightTracerFX::FRound::Point(double Time) const
 {
     // The ballistic parabola relative to its chord. This also fits a
-    // quantized server endpoint or the first connecting shotgun pellet.
+    // quantized endpoint for each individual round or shotgun pellet.
     if(Time>=Duration)return End;
     if(Time<=0.)return Start;
     return FMath::Lerp(Start,End,Time/Duration)+V(0,0,.5*NightRules::FBallistics::Gravity*Time*(Duration-Time));
 }
 
-void FNightTracerFX::Launch(int Gun,int Tier,int Variant,V Start,V Aim,int Seed)
+void FNightTracerFX::Launch(int Gun,int Tier,int Variant,V Start,V Aim,int Seed,float Cone,int Pellets)
 {
-    if(Start.ContainsNaN() || Aim.ContainsNaN() || Aim.IsNearlyZero())return;
-    // Unreliable messages can be lost independently. Never resurrect a
-    // shot past a surface if the landing was the first message observed.
-    if(Hits.ContainsByPredicate([Seed](const FHit& H){return H.Seed==Seed;}) ||
-       Rounds.ContainsByPredicate([Seed](const FRound& R){return R.Seed==Seed;}))return;
+    if(Start.ContainsNaN() || Aim.ContainsNaN() || Aim.IsNearlyZero() || !FMath::IsFinite(Cone))return;
     const auto Flight=NightRules::Flight(Gun,Variant);
-    const V End=Flight.Point(Start,Aim.GetSafeNormal(),Flight.Lifetime());
-    const double Weight=Gun==NightRules::Sniper?1.23:Gun==NightRules::Shotgun?1.11:Gun==NightRules::SMG?.92:1.;
-    const double Trail=Gun==NightRules::Sniper?.053:Gun==NightRules::SMG?.044:.05;
+    const bool Scatter=Gun==NightRules::Shotgun && Cone>0.f;
+    // Signature weapons can override pellet count independently of the
+    // underlying gun model. The launch packet is authoritative for this shot.
+    const int Count=Scatter?FMath::Clamp(Pellets,1,Capacity):1;
+    const double Weight=Scatter?.83:Gun==NightRules::Sniper?1.23:Gun==NightRules::Shotgun?1.11:Gun==NightRules::SMG?.92:1.;
+    const double Trail=Scatter?.029:Gun==NightRules::Sniper?.053:Gun==NightRules::SMG?.044:.05;
     const C Edge=FMath::Lerp(Dye(0x8c2c13),Dye(NightRules::TierColor(Tier)),Tier?.27f:0.f);
-    if(Rounds.Num()>=Capacity)Rounds.RemoveAt(0,1,EAllowShrinking::No);
-    Rounds.Add({Start,End,Flight.Lifetime(),Trail,Weight,0.,-1.,Edge,Seed});
+    const V Axis=Aim.GetSafeNormal();
+    FRandomStream Pattern(Seed);
+    for(int I=0;I<Count;++I)
+    {
+        // Always consume the same draw as the server, including when the
+        // impact for this ray beat an unreliable launch to the client.
+        const V Ray=Scatter?NightRules::FireRay(Pattern,Axis,Cone):Axis;
+        const int Id=NightRules::PelletSeed(Seed,I);
+        if(Hits.ContainsByPredicate([Id](const FHit& H){return H.Seed==Id;}) ||
+           Rounds.ContainsByPredicate([Id](const FRound& R){return R.Seed==Id;}))continue;
+        const V End=Flight.Point(Start,Ray,Flight.Lifetime());
+        if(Rounds.Num()>=Capacity)Rounds.RemoveAt(0,1,EAllowShrinking::No);
+        Rounds.Add({Start,End,Flight.Lifetime(),Trail,Weight,0.,-1.,Edge,Id,Scatter});
+    }
 }
 
-void FNightTracerFX::Impact(V Point,V Normal,int Seed,ENightStrike Kind)
+void FNightTracerFX::Impact(V Point,V Normal,int Seed,ENightStrike Kind,bool Pellet)
 {
     if(Point.ContainsNaN() || Hits.ContainsByPredicate([Seed](const FHit& H){return H.Seed==Seed;}))return;
     if(auto* Round=Rounds.FindByPredicate([Seed](const FRound& R){return R.Seed==Seed;}))
@@ -359,7 +370,7 @@ void FNightTracerFX::Impact(V Point,V Normal,int Seed,ENightStrike Kind)
 #endif
     const V N=Normal.ContainsNaN()?V::UpVector:Normal.GetSafeNormal(SMALL_NUMBER,V::UpVector);
     if(Hits.Num()>=Capacity)Hits.RemoveAt(0,1,EAllowShrinking::No);
-    Hits.Add({Point,N,SurfaceColor(Point,N,Kind),Kind,Seed});
+    Hits.Add({Point,N,SurfaceColor(Point,N,Kind),Kind,Seed,0.,0.,true,Pellet});
 }
 
 void FNightTracerFX::Draw(UWorld& World,float Dt,FReefMesh& Film,FReefMesh& Fire)
@@ -378,10 +389,10 @@ void FNightTracerFX::Draw(UWorld& World,float Dt,FReefMesh& Film,FReefMesh& Fire
         for(int I=1;I<int(UE_ARRAY_COUNT(Knots));++I)
         {
             const V B=R.Point(T-Length*(1.-Knots[I]));
-            View.Streak(A,B,Knots[I-1],Knots[I],R.Edge,Fade*R.Weight);
+            View.Streak(A,B,Knots[I-1],Knots[I],R.Edge,Fade*R.Weight,R.Pellet?.49:1.);
             A=B;
         }
-        View.Head(A,Fade*R.Weight,R.Edge);
+        View.Head(A,Fade*R.Weight,R.Edge,R.Pellet?.57:1.);
         if(Flying)
         {
             R.Age+=Dt;
@@ -403,7 +414,7 @@ void FNightTracerFX::Draw(UWorld& World,float Dt,FReefMesh& Film,FReefMesh& Fire
                     FCollisionQueryParams(SCENE_QUERY_STAT(NightSurfaceMark)));
                 H.NextCheck=H.Age+.103;
             }
-            View.Contact(H.At,H.Normal,H.Dust,H.Seed,H.Kind,H.Age+.014,H.Mark);
+            View.Contact(H.At,H.Normal,H.Dust,H.Seed,H.Kind,H.Age+.014,H.Mark,H.Pellet);
         }
         H.Age+=Dt;
     }
@@ -479,6 +490,40 @@ bool FNightTracerFX::Check(UWorld& World)
             Brightness=Energy;
         }
     }
+    // Test all three chokes plus the Warden's signature override. An
+    // out-of-order impact must not shift the remaining seeded directions.
+    int Fans=0;
+    for(int Model=0;Model<=Variants;++Model)
+    {
+        const int Variant=Model%Variants;
+        const auto Travel=Flight(Shotgun,Variant);
+        const auto Stats=RankedGun(Shotgun,2,Variant);
+        const int Pellets=Model==Variants?12:Stats.Pellets;
+        const int Seed=113+Model;
+        for(float Cone:{Stats.Spread,Stats.Spread*.65f})
+        {
+            Probe.Reset();
+            FRandomStream Pattern(Seed);
+            const int Early=PelletSeed(Seed,2);
+            Probe.Impact(Start+Aim*50.,-Aim,Early,ENightStrike::Metal,true);
+            for(int J=0;J<2;++J)Probe.Launch(Shotgun,2,Variant,Start,Aim,Seed,Cone,Pellets);
+            if(Probe.Rounds.Num()!=Pellets-1 || Probe.Hits.Num()!=1)return false;
+            for(int I=0;I<Pellets;++I)
+            {
+                const V Ray=FireRay(Pattern,Aim.GetSafeNormal(),Cone);
+                const int Id=PelletSeed(Seed,I);
+                if(Id==Early)continue;
+                const auto* Arc=Probe.Rounds.FindByPredicate([Id](const FRound& R){return R.Seed==Id;});
+                if(!Arc || !Arc->Pellet || !Arc->Point(.01).Equals(Travel.Point(Start,Ray,.01),.001))return false;
+                const V Site=Travel.Point(Start,Ray,.01);
+                Probe.Impact(Site,-Ray,Id,ENightStrike::Metal,true);
+                Probe.Impact(Site,-Ray,Id,ENightStrike::Metal,true);
+            }
+            if(Probe.Hits.Num()!=Pellets)return false;
+            ++Fans;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Tracer verified %d shotgun patterns and reordered hits"),Fans);
     int Count=0;
     for(int Weapon=0;Weapon<Ammo;++Weapon)for(int Model=0;Model<Variants;++Model)
     {

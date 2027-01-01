@@ -333,17 +333,18 @@ void FUI::Dialog()
             {TEXT("Space"),TEXT("Jump · Climb · Brake in car")},{TEXT("Mouse 2"),TEXT("Aim")},
             {TEXT("Shift"),TEXT("Sprint · Boost while driving")},{TEXT("1 – 5"),TEXT("Select gun or item")},
             {TEXT("Alt"),TEXT("Walk")},{TEXT("Q  /  Scroll"),TEXT("Cycle loadout")},
-            {TEXT("C  /  Ctrl"),TEXT("Crouch · Slide on a run")},{TEXT("R"),TEXT("Reload")},
-            {TEXT("E"),TEXT("Loot · Revive · Enter or exit")},{TEXT("M"),TEXT("Map · Click to mark")},
+            {TEXT("C  /  Ctrl"),TEXT("Crouch · Slide on a run")},{TEXT("R"),TEXT("Reload · Radio when driving")},
+            {TEXT("E"),TEXT("Loot · Revive · Enter or exit")},{TEXT("M"),TEXT("Map · Click or M3 to mark")},
             {TEXT("F"),TEXT("Equip hammer")},{TEXT("V"),TEXT("Quick strike")},
             {TEXT("Z"),TEXT("Drop gun or one item")},{TEXT("X"),TEXT("Drop spare ammo")},
             {TEXT("G / H"),TEXT("Quick heal or shield")},{TEXT("Mouse 3"),TEXT("Ping a point for your squad")},
             {TEXT("B"),TEXT("Use nearby item now")},{TEXT("Hold E"),TEXT("Upgrade or swap gun")},
+            {TEXT("Hold T"),TEXT("Minimap cursor")},{TEXT("Scroll"),TEXT("Zoom over a map")},
             {TEXT("Esc"),TEXT("Match menu")},{TEXT("Hold Tab"),TEXT("Manage inventory")}};
         for(int J=0;J<UE_ARRAY_COUNT(Rows);++J)
         {
-            const double X=368+J%2*447,Y=230+J/2*40;
-            Key(Rows[J].Key,X+62.5,Y,125,36);
+            const double X=368+J%2*447,Y=229+J/2*38;
+            Key(Rows[J].Key,X+62.5,Y,125,33);
             Text(Rows[J].Label,X+146,Y,21,Paper,Normal,Left,275);
         }
         Button(TEXT("back"),TEXT("GOT IT"),646,674,308,66,true,Check);

@@ -30,13 +30,20 @@ void FUI::PingLights()
         const double Gain=FMath::SmoothStep(150.,925.,Range)*(.51+.48*Opening);
         if(Gain<=.001)continue;
         const double Z=FMath::Max(0.,ANightIsland::Height(Ground.X,Ground.Y))+Beacon.Above+4.;
-        FVector Foot(Ground,Z),Crown(Ground,Z+Height);
+        // The terrain hides the lower beam. A deep valley can hide even the
+        // normal crown, so keep a short signal above the visible skyline.
+        const double Horizon=ANightIsland::TerrainHorizon(Eye,Ground);
+        const bool Hidden=Horizon>Z;
+        const double Clearance=FMath::Min(Height,Range*.065)*Rise;
+        FVector Foot(Ground,Z),Crown(Ground,FMath::Max(Z+Height,Horizon+Clearance));
+        if(Crown.Z<=Horizon)continue;
+        const double Length=Crown.Z-Z;
         const double A=(Foot-Eye)|Sight;
         const double B=(Crown-Eye)|Sight;
         constexpr double Near=22.;
         if(FMath::Max(A,B)<Near)continue;
-        if(A<Near)Foot.Z+=Height*(Near-A)/(B-A);
-        if(B<Near)Crown.Z-=Height*(Near-B)/(A-B);
+        if(A<Near)Foot.Z+=Length*(Near-A)/(B-A);
+        if(B<Near)Crown.Z-=Length*(Near-B)/(A-B);
         Point Start,Finish;
         if(!P.ProjectWorldLocationToScreen(Foot,Start,true) ||
            !P.ProjectWorldLocationToScreen(Crown,Finish,true))continue;
@@ -54,6 +61,22 @@ void FUI::PingLights()
             return Low<High;
         };
         if(!Bound(Start.X,Span.X,L-20.,R+20.) || !Bound(Start.Y,Span.Y,Y0-20.,Y1+20.))continue;
+        // Clip in projected space. A world-height fraction gives the wrong
+        // endpoint when the camera is tilted. Never move the landing flare
+        // up onto the intervening hill.
+        double Crest=-1.;
+        if(Hidden)
+        {
+            if(Crown.Z<=Horizon || Span.SizeSquared()<=4.)continue;
+            if(Horizon>Foot.Z)
+            {
+                Point CutAt;
+                if(!P.ProjectWorldLocationToScreen(FVector(Ground,Horizon),CutAt,true))continue;
+                Crest=(((CutAt-Base)/S-Start)|Span)/Span.SizeSquared();
+                Low=FMath::Max(Low,Crest);
+                if(Low>=High)continue;
+            }
+        }
         const Point Tip=Start+Span*High;
         const Point Root=Start+Span*Low;
         const C Tone=SignalColor(Entry.Key);
@@ -79,6 +102,7 @@ void FUI::PingLights()
         }
         auto Spark=[&](Point At,double Size,double Alpha)
         {
+            if(Crest>=0. && ((At-Start)|Axis)<Crest*Span.Size()+1.46*Size)return;
             if(Size<.1 || At.X<L-20. || At.X>R+20. || At.Y<Y0-20. || At.Y>Y1+20.)return;
             const C Light=Tint(Paper,Gain*Alpha);
             const C Edge=Tint(Tone,Gain*.83*Alpha);
@@ -93,7 +117,7 @@ void FUI::PingLights()
             }
         };
         if(B>=Near)Spark(Finish,Scale*(5.+Opening*6.),1.);
-        if(Age<1.48 && A>=Near && Start.X>L-90. && Start.X<R+90. && Start.Y>Y0-90. && Start.Y<Y1+90.)
+        if(!Hidden && Age<1.48 && A>=Near && Start.X>L-90. && Start.X<R+90. && Start.Y>Y0-90. && Start.Y<Y1+90.)
         {
             for(double Offset:{0.,.22})
             {

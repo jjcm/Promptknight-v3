@@ -324,19 +324,28 @@ void ANightFighter::SlideCable(float Dt)
     else SetActorLocation(At,false,nullptr,ETeleportType::TeleportPhysics);
     if(Frac>=1.)EndCable(ECableExit::Arrival);
 }
+ANightEvent* ANightEvent::Springboard(const ANightFighter& Fighter)
+{
+    const auto* Movement=Fighter.GetCharacterMovement();
+    if(!Movement->IsMovingOnGround() || Fighter.Gliding || Fighter.Ride || !Fighter.Standing())return nullptr;
+    const auto& Hit=Movement->CurrentFloor.HitResult;
+    auto* Board=Cast<ANightEvent>(Hit.GetActor());
+    return Board && Board->Kind==ENightEvent::Pad && Hit.ImpactNormal.Z>.85 &&
+        FVector::DistSquared2D(Fighter.GetActorLocation(),Board->Origin)<=FMath::Square(132.)?Board:nullptr;
+}
+
 bool ANightEvent::Allows(const ANightFighter& Fighter) const
 {
     if(!Fighter.Standing() || Fighter.HandsBusy() || Fighter.Gliding || Wrecked())return false;
     const FVector Eye=Fighter.GetActorLocation();
     FVector Aim;
-    if(Kind==ENightEvent::Cable || Kind==ENightEvent::Pad)
+    if(Kind==ENightEvent::Cable)
     {
-        Aim=Kind==ENightEvent::Cable && FVector::DistSquared(Eye,End)<FVector::DistSquared(Eye,Origin)?End:Origin;
+        Aim=FVector::DistSquared(Eye,End)<FVector::DistSquared(Eye,Origin)?End:Origin;
         Aim.Z+=90.;
         // Let a rider catch the return trolley from rest, including
         // the extra runout on a downhill landing.
-        const double Reach=Kind==ENightEvent::Cable?275.:235.;
-        if(FVector::DistSquared(Eye,Aim)>FMath::Square(Reach))return false;
+        if(FVector::DistSquared(Eye,Aim)>FMath::Square(275.))return false;
     }
     else if(Kind==ENightEvent::Door)
     {
@@ -357,7 +366,7 @@ ANightEvent* ANightEvent::Nearby(const ANightFighter& Fighter)
     const FVector P=Fighter.GetActorLocation();
     for(TActorIterator<ANightEvent> It(Fighter.GetWorld());It;++It)
     {
-        if(It->Kind!=ENightEvent::Cable && It->Kind!=ENightEvent::Pad && It->Kind!=ENightEvent::Door)continue;
+        if(It->Kind!=ENightEvent::Cable && It->Kind!=ENightEvent::Door)continue;
         const double To=It->Kind==ENightEvent::Cable?FMath::Min(FVector::DistSquared(It->End,P),FVector::DistSquared(It->Origin,P)):
             FVector::DistSquared(It->Origin,P);
         if(To<FMath::Min(D,440.*440.) && It->Allows(Fighter)){Best=*It;D=To;}
@@ -366,13 +375,11 @@ ANightEvent* ANightEvent::Nearby(const ANightFighter& Fighter)
 }
 FString ANightEvent::Verb() const
 {
-    if(Kind==ENightEvent::Pad)return TEXT("LAUNCH");
     if(Kind==ENightEvent::Cable)return TEXT("RIDE ZIPLINE");
     return Active?TEXT("CLOSE SHUTTER"):TEXT("OPEN SHUTTER");
 }
 FString ANightEvent::Hint() const
 {
-    if(Kind==ENightEvent::Pad)return TEXT("Spring into the air");
     if(Kind==ENightEvent::Cable)return FString::Printf(TEXT("%.0f m  ·  Space to jump"),FVector::Distance(Origin,End)*.01);
     return TEXT("Service bay");
 }
@@ -393,22 +400,10 @@ bool ANightEvent::Use(ANightFighter& Fighter)
     }
     const float T=Fighter.Now();
     if(T-Switched<.72f)return false;
-    if(Kind==ENightEvent::Pad)
-    {
-        // The pad pays for its own ascent. A cliff below it still hurts.
-        const double Gravity=FMath::Max(1.,double(FMath::Abs(Fighter.GetCharacterMovement()->GetGravityZ())));
-        Fighter.CableJump=false;
-        Fighter.SpringCredit=1960.*1960./(2.*Gravity);
-        Fighter.LaunchCharacter(Fighter.GetActorForwardVector()*885.+FVector(0,0,1960),true,true);
-        JumpFlash();
-    }
-    else
-    {
-        if(Active && GetWorld()->OverlapAnyTestByObjectType(WorldPoint(FVector(0,0,156)),GetActorQuat(),
-            FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllDynamicObjects),
-            FCollisionShape::MakeBox(FVector(39,226,152)),FCollisionQueryParams(SCENE_QUERY_STAT(BayDoor),false,this)))return false;
-        Active=!Active;
-    }
+    if(Active && GetWorld()->OverlapAnyTestByObjectType(WorldPoint(FVector(0,0,156)),GetActorQuat(),
+        FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllDynamicObjects),
+        FCollisionShape::MakeBox(FVector(39,226,152)),FCollisionQueryParams(SCENE_QUERY_STAT(BayDoor),false,this)))return false;
+    Active=!Active;
     Switched=T;
     Changed();
     ForceNetUpdate();

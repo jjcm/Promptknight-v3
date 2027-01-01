@@ -107,6 +107,64 @@ FString ANightIsland::NameAt(FVector Here,int* MapLabel)
 }
 float ANightIsland::RoadDistance(FVector2D XY){return NightReach::Trail(XY);}
 double ANightIsland::Height(double X,double Y){return NightReach::Height(X,Y)+NightDrifts::Depth(X,Y);}
+double ANightIsland::TerrainHorizon(FVector Eye,FVector2D Spot)
+{
+    using namespace NightReach;
+    const FVector2D Start(Eye),D=Spot-Start;
+    double Top=FMath::Max(0.,Height(Spot.X,Spot.Y));
+    // Project every intervening crest onto the beacon, not onto the screen.
+    // On a planar triangle (height - eye Z) / t is monotone, so only edges
+    // can set the horizon. This also catches narrow ridges at long range.
+    auto Sample=[&](double T)
+    {
+        if(T<=1.e-8)return;
+        const FVector2D At=Start+D*T;
+        const double Z=FMath::Max(0.,Height(At.X,At.Y));
+        Top=FMath::Max(Top,Eye.Z+(Z-Eye.Z)/T);
+    };
+    // The origin is a lattice point. Work in the direction of travel so
+    // the first crossing is strictly ahead, even if starting on a boundary.
+    auto First=[](double Origin,double Travel,double Spacing)
+    {
+        if(FMath::Abs(Travel)<1.e-8)return 2.;
+        const double U=(Travel<0.?-Origin:Origin)/Spacing;
+        return (FMath::FloorToDouble(U)+1.-U)*Spacing/FMath::Abs(Travel);
+    };
+    const double StepX=Pitch/FMath::Max(1.e-8,FMath::Abs(D.X));
+    const double StepY=Pitch/FMath::Max(1.e-8,FMath::Abs(D.Y));
+    double TX=First(Start.X,D.X,Pitch),TY=First(Start.Y,D.Y,Pitch);
+    for(double In=0.;In<1.;)
+    {
+        const double Out=FMath::Min(1.,FMath::Min(TX,TY));
+        const FVector2D Mid=Start+D*((In+Out)*.5);
+        const int I=FMath::FloorToInt((Mid.X+Half)/Pitch);
+        const int J=FMath::FloorToInt((Mid.Y+Half)/Pitch);
+        auto Cuts=[&](double Origin,double Travel,double Spacing)
+        {
+            if(FMath::Abs(Travel)<1.e-8)return;
+            const double Step=Spacing/FMath::Abs(Travel);
+            for(double T=In+First(Origin+In*Travel,Travel,Spacing);T<Out;T+=Step)Sample(T);
+        };
+        if(NightDrifts::Refined(I,J))
+        {
+            // Adaptive bisections can introduce either diagonal and both
+            // axial edges. Extra samples on an unsplit face are harmless.
+            constexpr double Fine=Pitch/NightDrifts::Subdivisions;
+            Cuts(Start.X,D.X,Fine);
+            Cuts(Start.Y,D.Y,Fine);
+            Cuts(Start.X+Start.Y,D.X+D.Y,Fine);
+            Cuts(Start.X-Start.Y,D.X-D.Y,Fine);
+        }
+        else if(AcrossGrade(I,J))Cuts(Start.X+Start.Y,D.X+D.Y,Pitch);
+        else Cuts(Start.X-Start.Y,D.X-D.Y,Pitch);
+        if(Out>=1.)break;
+        Sample(Out);
+        if(TX<=Out)TX+=StepX;
+        if(TY<=Out)TY+=StepY;
+        In=Out;
+    }
+    return Top;
+}
 FVector ANightIsland::At(double X,double Y,double Above){return V(X,Y,Height(X,Y)+Above);}
 FVector ANightIsland::Normal(double X,double Y)
 {
@@ -503,8 +561,9 @@ void FNightLandscape::Surface()
             Beds.BlueSlope.SetNumZeroed(M.P.Num());
             for(int K=0;K<M.P.Num();++K)
             {
-                const double Vertical=M.N[K].Z;
-                if(Vertical>.97)continue;
+                // Even a flat corner contributes to the steep triangles
+                // next to it. Zero pigment here paints a dark triangle right
+                // across an otherwise continuous grass/stone transition.
                 const C Tint=NightBeds::Stone(NightReach::Climate(FVector2D(M.P[K])));
                 // Match the convex lip on the streamed cliff. Snow can
                 // gather over the lip and trail down across a steep face.

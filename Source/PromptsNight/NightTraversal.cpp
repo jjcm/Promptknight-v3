@@ -63,7 +63,24 @@ UNightMovement::UNightMovement(const FObjectInitializer& Init):Super(Init)
 // off a roof, a launch pad and a zipline dismount all use normal gravity.
 bool UNightMovement::DoJump(bool Replaying,float Dt)
 {
+    // Save the supporting actor before entering falling clears CurrentFloor.
+    // Using the jump move itself keeps prediction, replay and authority in
+    // agreement, and lets the entire crew jump without a shared cooldown.
+    auto* Hero=Cast<ANightFighter>(CharacterOwner);
+    auto* Pad=Hero?ANightEvent::Springboard(*Hero):nullptr;
     if(!Super::DoJump(Replaying,Dt))return false;
+    if(Pad)
+    {
+        Motion.JumpArc=Motion.SprintJump=Motion.SlideQueued=false;
+        const FVector Direction=Acceleration.IsNearlyZero()?Hero->GetActorForwardVector():Acceleration.GetSafeNormal2D();
+        constexpr double Lift=1960.;
+        Velocity=Direction*885.+FVector(0,0,Lift);
+        // The pad pays for its own ascent. A cliff below it still hurts.
+        Hero->CableJump=false;
+        Hero->SpringCredit=Lift*Lift/(2.*FMath::Max(1.,double(FMath::Abs(GetGravityZ()))));
+        if(!Replaying && Hero->HasAuthority())Pad->JumpFlash();
+        return true;
+    }
     if(!Motion.JumpArc)
     {
         Motion.SprintJump=Motion.Running && Velocity.Size2D()>NightRules::RunSpeed;

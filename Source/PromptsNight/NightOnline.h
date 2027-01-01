@@ -140,6 +140,8 @@ public:
     bool Queued=false,Online=false,Waiting=false,Requesting=false,WorkerReady=false,CanPay=false,TestPayments=true;
     bool Submitting=false,RefreshPending=false,ReadyToHost=false,PromptAfterLink=false;
     bool IsAutomated() const {return Sandbox;}
+    bool ResumingRelay() const;
+    bool HostAway=false;
     bool WaitingForHost() const {return Matched() && Slot!=0 && !ReadyToHost;}
     FString TestName;
 private:

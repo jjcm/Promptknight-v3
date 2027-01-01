@@ -44,6 +44,7 @@ public:
     static ANightEvent* Spawn(ANightMode& Host,ENightEvent Kind,const FTransform& Where,int Number=0,
                               FVector End=FVector::ZeroVector,float Start=0);
     static ANightEvent* Nearby(const ANightFighter& Fighter);
+    static ANightEvent* Springboard(const ANightFighter& Fighter);
     bool Use(ANightFighter& Fighter);
     bool Allows(const ANightFighter& Fighter) const;
     bool MountainCable() const;
@@ -90,6 +91,7 @@ private:
     double EffectTime=0,LastTick=-1,MotorClock=-1;
     float GuardClock=0,DoorAngle=0;
     bool Assembled=false,Arrived=false;
+    friend class UNightMovement;
     UFUNCTION(NetMulticast,Unreliable) void JumpFlash();
     void Move(float Dt,float Clock);
     bool WasActive=false,Broken=false;
