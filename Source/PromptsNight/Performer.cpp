@@ -1,4 +1,5 @@
 #include "Performer.h"
+#include "NightSupply.h"
 #include "NightProfiling.h"
 #include "NightMaul.h"
 #include "NightTravelLab.h"
@@ -466,7 +467,10 @@ void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,cons
     if(Rig->IsRigid() && !Zones)PerformThrust();
     const bool Bracket=Rig->IsRay()||Rig->IsHound()||Rig->IsCrawler()||Rig->SideMount();
     const int Model=Weapon>=0 && Weapon<int(UE_ARRAY_COUNT(Models))?Models[Weapon]:0;
-    const bool Changed=Equipped!=Weapon || AppliedModel!=Model;
+    const int Utility=Action && Weapon==NightRules::Pistol?Action->Utility:INDEX_NONE;
+    const bool Carry=Utility!=INDEX_NONE;
+    const bool Changed=Equipped!=Weapon || AppliedModel!=Model || AppliedUtility!=Utility;
+    AppliedUtility=Utility;
     AppliedModel=Model;
     // The swap animation can still be drawing the previous weapon.
     const int Rank=Weapon>=0 && Weapon<int(UE_ARRAY_COUNT(Ranks))?Ranks[Weapon]:0;
@@ -477,7 +481,7 @@ void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,cons
         Equipped=Weapon;
         auto* Outfit=GetWorld()->GetSubsystem<UWardrobe>();
         Prop->SetVisibility(Weapon>=0);
-        const bool Moving=Hammer || Outfit->Articulated();
+        const bool Moving=!Carry && (Hammer || Outfit->Articulated());
         Cell->SetVisibility(Weapon>=0 && Moving);
         Slide->SetVisibility(Weapon>=0 && Moving);
         Connector->SetVisibility(Weapon>=0 && Bracket);
@@ -491,8 +495,13 @@ void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,cons
 #endif
             if(PrimedWeapon>=0)SetWeaponSectionsVisible(true);
             PrimedWeapon=-1;
-            if(!Primed)AssembleWeapon(Weapon,Rank,Model);
-            Barrel=Hammer?FVector(0.,0.,65.):Outfit->Muzzle(Weapon);
+            if(Carry)
+            {
+                ANightSupply::DressUtility(Prop,Utility);
+                Enamel=Prop->GetMaterial(0);
+            }
+            else if(!Primed)AssembleWeapon(Weapon,Rank,Model);
+            Barrel=Carry?FVector(5,0,9):Hammer?FVector(0.,0.,65.):Outfit->Muzzle(Weapon);
         }
     }
     if(Weapon<0)
@@ -510,7 +519,7 @@ void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,cons
         }
         return;
     }
-    if(Refinish && !Changed && !Hammer)
+    if(Refinish && !Changed && !Hammer && !Carry)
     {
         auto* Outfit=GetWorld()->GetSubsystem<UWardrobe>();
         Enamel=Outfit->FinishFor(Rank);
@@ -521,7 +530,7 @@ void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,cons
     Unfold(Exchange,Changed || Refinish);
     FTransform Location(FQuat(Frame.PropRotation),FVector(Frame.Prop),FVector(Frame.PropScale));
     Prop->SetRelativeTransform(Location);
-    if(Weapon>=0 && !Hammer && AppliedRank==NightRules::MaxTier && !Projecting)
+    if(Weapon>=0 && !Hammer && !Carry && AppliedRank==NightRules::MaxTier && !Projecting)
         GetWorld()->GetSubsystem<UNightFX>()->Combat.Shine(*Prop,Barrel,false);
     if(Hammer)
     {

@@ -20,7 +20,7 @@ Press E within 2.3 m of a defeated boss with a clear sightline. The first succes
 
 The match seed draws three distinct ordinary bosses from the first five entries. None has a map marker. A 24 m dish stands in each of the eight regions. Two sites are selected without replacement, preferring locations at least 25 m inside the first destination. When the first contraction ends, Stage 2 reveals both stars and the supervisors descend from 58 m. Unselected dishes stay dormant. A star retires when the reward is collected. The two Stealth emblems grant the same forecast and do not stack. The white ring remains the public destination. Gold shows the destination after that, calculated with the same seed just after stage closure. The final stage has no further forecast.
 
-Ordinary medallions publish a red star on the shared chart every ten seconds, rounded to a 60 m grid. Stealth skips this broadcast. Only the owner receives the equipped passive and Owl contacts.
+Ordinary medallions publish a red star on the shared chart every ten seconds, rounded to a 60 m grid. Stealth skips this broadcast. Only the owner receives the equipped passive and Owl contacts. Hold **Tab** to check the medallion and its map visibility in the header.
 
 ## Networked squad check
 
@@ -165,3 +165,54 @@ bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightBounceCheck 
 The island generated 275 purple plants among 2,203 total. The exercise harvested three real berries, rejected overflow and a stale receipt, skipped quick-heal and threw from the fifth slot. At impact the thrower and the nearby actor received protection. The distant actor did not. Neither affected actor lost health or shield. A simulated cliff drop from 15 m left 100 HP and cleared protection. Repeating the drop left 62 HP. The first fixture had lost health before the throw because it inherited sky-drop movement. The final fixture starts on foot and compares both meters before and after impact.
 
 Shared shockwaves use the zipline safe-fall effect. The 6.5 m berry radius and one-in-eight planting probability are initial tuning. The exercise covers standalone play. Human squad coordination and late-game mobility balance still need live review.
+
+## Using supplies and chaining Bounceberries
+
+See [field controls](Play.md#field-supplies). Number keys, Q and the wheel equip a stack. Selection spends nothing. A left-click uses one item. E packs supplies, B uses them directly and G skips Bounceberries. Direct use still respects the Nectar drink time. The Shell shield from a chest restores up to 50 shield, with two in one slot. A ripe purple bush supplies three berries. Excess stays on the plant for another player.
+
+Use fresh output tags and free ports for each run. Run the controls, inventory and bush exercises at 30 Hz. In the traversal exercise, `-NightBoosts` chooses the number carried and `-NightInterval` sets the time between clicks in 1/30 s units. The input schedule scales with the simulation rate. Add `-NightChainFilm` for a PNG at every tick from the run-up through landing.
+
+```sh
+bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightUtilityCheck -NightAuditLoot -NightFly -ShowHud -NightSkin=sol -NightSeed=1324 -NightOut=shelltest -NightHz=30 -NightLimit=6000
+bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightUtilityCheck -NightHotbar -NightFly -ShowHud -NightSkin=sol -NightSeed=1324 -NightOut=hotbar -NightHz=30 -NightLimit=6000
+bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightUtilityCheck -NightChain -NightBoosts=3 -NightInterval=46 -NightFly -ShowHud -NightSkin=sol -NightSeed=1324 -NightOut=chain3 -NightHz=30 -NightLimit=6000
+python3 Tools/check_salvage.py shellpair --port 19961 --hunt 7 --chain --render
+python3 Tools/check_salvage.py signaljump --port 19962 --hunt 6 --chain --lag --delay 85
+python3 Tools/check_salvage.py rangerjump --port 19963 --hunt 1 --chain --lag --delay 175
+```
+
+Check for `Utility controls passed`, `Hotbar passed`, `Utility traversal passed` or `Bounce passed` as appropriate and reject any assertion or exercise error. The Mac editor can return zero even when an exercise fails. Allow time for the island to finish building. Two concurrent runs reached the original 1,200 s simulated limit before deployment and were replaced with fresh runs at a 6,000 s limit.
+
+The hotbar exercise uses all five supply types, a pistol and two rifles. It checks the equipped item as well as the inventory selection, including a second key 100 ms into the first draw. Compare `Supplies`, `Mixed` and `NextFruit` in `Saved/Shots/hotbar`. After eating the first health fruit, the portrait should change from Kettle Gourd to Rimeberry and the count should drop from 2/2 to 1/2. In `Mixed`, both rifles should show the same cartridges. In `AmmoKinds`, the slots should show shotgun, sniper, pistol, SMG and rifle ammunition, in that order. The empty pistol should still have an icon. In `AmmoMoved`, the last two icons should have swapped with their guns. Compare `Tier0` through `Tier4` with their `TabTier` counterparts. Both views should show the same single outline on the equipped gun, the same bottom edge on the others and the same ammo glyph for each weapon. Supplies and the hammer keep a white outline.
+
+In `TabCompare`, the first gun stays equipped while the second row, its ammo pool and its comparison column light up. Compare `TabAmmoKinds` and `TabAmmoMoved` after reordering. Both rifles in `TabRifle` share a reserve. Check `ShellDetails` in the controls exercise for 30 → 80 → 100 shield. The rendered duo captures `RewardBag` on the guest after the boss claim.
+
+### Fukuoka results on the 0.8.9 island
+
+The controls exercise found a real chest shield, moved the parcel to level ground and checked packing at full shield, immediate use with a full bag, moving the active stack and switching back after the last item. Picking up loose fruit used to suppress a click within 170 ms. Stowing no longer starts the weapon delay. The test now packs, selects and clicks that fruit in one frame. Walking away or another player collecting the ground bottle interrupted Nectar without a heal or a debit. A staged elimination dropped both shells, all three restorative fruit and all three berries.
+
+A separate run harvested a full bush with one E press, rejected overflow and topped up a partial stack. Using B straight from a new bush spent one berry. A one-berry refill left one for another player. The first protected 15 m fall left 100 HP. The next identical fall left 62.
+
+The traversal starts with a rifle and a staged stack. The player sprints, jumps and clicks while looking down. Each self-launch replaces the current arc and follows movement input. Distances below measure horizontal displacement from takeoff to first landing. Peak is height above takeoff. Every run ended at 100 health and 100 shield.
+
+| Berries used | Time between throws | Distance at 30 Hz | Peak at 30 Hz |
+|---|---|---:|---:|
+| 1 | — | 39.20 m | 9.90 m |
+| 2 | 1.53 s | 73.21 m | 17.96 m |
+| 3 | 1.20 s | 100.41 m | 27.65 m |
+| 3 | 1.53 s | 107.01 m | 26.02 m |
+| 3 | 1.97 s | 114.39 m | 19.64 m |
+
+Across 20, 30, 60 and 120 Hz the single boost covered 39.06–39.20 m and the 1.53 s chain covered 107.01–107.40 m. Later throws gave more distance at a lower peak on this route. Obstacles, elevation and timing affect the result.
+
+Before the fix, the inventory highlighted the second gun while the fighter kept drawing the first. The 100 ms test reproduced this on Fukuoka. The same sequence passed headless and on Metal at 1280×720 and 1600×900. The last gun took its full draw time. All five supply types could be selected without spending any. Moving the berries and clicking after releasing Tab used just the selected health fruit.
+
+The network exercise uses two Unreal processes on loopback, 98 bots and the staged fights described above. Holding Tab, the guest presses 5, 3, 1 and an empty 2 in one frame. The test waits for the pistol in slot 1 to come back from the server with the berries still intact. Starting at 50 shield, the guest packs a loose Shell, presses Tab + 4, releases Tab and clicks in the first frame the Shell reaches the inventory. The guest then selects Tab + 5, jumps and chains three berries. The first shockwave also launches the host. Both must land at full meters. Both must also contribute to the subsequent boss kill. The delayed trials add 15 ms of variation and 2% packet loss.
+
+| Encounter | Injected one-way delay | Host and guest readings of guest travel | Host and guest damage |
+|---|---|---|---|
+| Watch Officer (rendered guest) | None | 105.31 m / 105.31 m | 1190 / 910 |
+| Signal Chief | 85 ms | 105.39 m / 105.39 m | 1104 / 996 |
+| Ranger | 175 ms | 105.40 m / 105.40 m | 1352 / 949 |
+
+A full solo match on seed 1324 at normal storm speed passed the loot audit for all 99 eliminations, 614 drops and 684 pickups. No inventory mismatches, repeated pickups or in-flight collections were found. Nobody died carrying fruit or a Shell in that round, so the mixed drop check above provides coverage for those items. These are automated runs. They measure controls, movement and replication. Human squad balance, especially late-circle escape frequency, remains unmeasured.

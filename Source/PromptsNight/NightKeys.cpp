@@ -82,6 +82,23 @@ void ANightPilot::ServerAttack_Implementation(bool Pressed)
     if(auto* F=Fighter();F && (!Pressed || !F->Ride))F->Trigger(Pressed);
 }
 
+void ANightPilot::ServerUseHeld_Implementation(int32 Stack,uint16 Yaw,uint16 Elevation)
+{
+    if(auto* F=Fighter())
+    {
+        const float Pitch=FMath::Clamp(FRotator::NormalizeAxis(FRotator::DecompressAxisFromShort(Elevation)),-82.,72.);
+        F->UseHeld(Stack,FRotator(Pitch,FRotator::DecompressAxisFromShort(Yaw),0));
+    }
+}
+
+void ANightPilot::ServerHandleSupply_Implementation(ANightSupply* Item,bool Consume)
+{
+    auto* F=Fighter();
+    if(!F || !F->Standing() || F->HandsBusy() || !IsValid(Item) || FNightUse(*F).Item!=Item)return;
+    if(Consume)F->UseNow(Item);
+    else F->Pickup(Item);
+}
+
 void ANightPilot::SeatLook(const FRotator& Look,bool Aim,bool Pressed)
 {
     auto* F=Fighter();
@@ -157,10 +174,8 @@ void ANightPilot::Interact()
         TradePressed=Time();
         ServerTrade(Use.Item,false);
     }
-    else if(Use.Fruit.Id!=INDEX_NONE)
-    {
-        if(!Use.Fruit.Full)ServerAction(NightKeys::Forage,Use.Fruit.Id);
-    }
+    else if(Use.Fruit.Id!=INDEX_NONE)ServerAction(NightKeys::PackFruit,Use.Fruit.Id);
+    else if(Use.Item)ServerHandleSupply(Use.Item,false);
     else ServerAction(NightKeys::Take,0);
 }
 
@@ -233,7 +248,7 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
     if(Action==NightKeys::DrawModel)
     {
         if(Value>=0 && Value<HammerFocus)
-            if(const auto* S=F->FindWeapon(Value%NightRules::Ammo,Value/NightRules::Ammo))F->CycleKey(S->Key());
+            if(const auto* S=F->FindWeapon(Value%NightRules::Ammo,Value/NightRules::Ammo))F->CycleKey(S->Key(),true);
         return;
     }
     if(F->Passenger())
@@ -267,6 +282,7 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
         case NightKeys::BagGun:
         case NightKeys::BagAmmo:F->DropHeld(Value,Action==NightKeys::BagAmmo,true);break;
         case NightKeys::MoveGun:F->MoveWeapon(Value);break;
+        case NightKeys::SelectSupply:F->SelectSupply(Value);break;
         case NightKeys::Cycle:F->CycleKey(Value);break;
         case NightKeys::DropGun:
         case NightKeys::DropAmmo:F->DropHeld(Value,Action==NightKeys::DropAmmo);break;
@@ -286,8 +302,7 @@ int ANightPilot::BagPreview(const ANightFighter& Who) const
     if(Id>HammerFocus)
         for(int J=0;J<N;++J)if(Who.ModelAt(J)==Id)return J;
     if(Id>=0)if(const auto* S=Who.FindWeapon(Id%N,Id/N))return S->Key();
-    return Who.UsingTool() || !Who.Gear.IsValidIndex(Who.Gun) || !Who.Gear[Who.Gun].Equipped?
-        N:Who.Gear[Who.Gun].Key();
+    return Who.ActiveRow();
 }
 
 bool ANightPilot::BagKey(FKey Key)
@@ -324,20 +339,24 @@ bool ANightPilot::BagKey(FKey Key)
     else if(Key==EKeys::F)Row=N;
     else if(Browse || Key==EKeys::Q)
     {
-        // Q draws the next gun. Arrows also visit the hammer and never
-        // start a draw timer, so rapid comparisons are possible.
+        // Q cycles carried items. Arrows also visit the hammer without
+        // starting a draw timer, so rapid comparisons are possible.
         const int Count=Browse?N+1:N;
         if(!Browse && Row==N)Row=N-1;
         for(int I=0;I<Count;++I)
         {
             Row=(Row+(Key==EKeys::Up?Count-1:1))%Count;
-            if(Row==N || F->AtKey(Row) || (Browse && F->SupplyAt(Row)))break;
+            if(Row==N || F->AtKey(Row) || F->SupplyAt(Row))break;
         }
     }
     if(Row==N)
     {
         if(!Move)BagFocus=HammerFocus;
-        if(!Browse && !Move)ServerAction(NightKeys::Mallet,1);
+        if(!Browse && !Move)
+        {
+            RequestedUntil=-1.f;
+            ServerAction(NightKeys::Mallet,1);
+        }
         return true;
     }
     if(F->SupplyAt(Row))
@@ -348,20 +367,43 @@ bool ANightPilot::BagKey(FKey Key)
             const int To=Row+(Key==EKeys::Right?1:-1);
             if(F->Gear.IsValidIndex(To))ServerSwapRows(Row,To,BagFocus,F->ModelAt(To));
         }
-        else if(!Browse)ServerAction(NightKeys::UseRow,Row);
+        else if(Key==EKeys::Enter)ServerAction(NightKeys::UseRow,Row);
+        else if(!Browse)SetGun(Row);
         return true;
     }
     const auto* Weapon=F->AtKey(Row);
     if(!Weapon)return true;
     BagFocus=Weapon->Type+N*Weapon->Variant;
     if(Move)ServerAction(NightKeys::MoveGun,2*BagFocus+int(Key==EKeys::Right));
-    else if(!Browse)ServerAction(NightKeys::DrawModel,BagFocus);
+    else if(!Browse)SetGun(Row);
     return true;
 }
 
 void ANightPilot::SetGun(int Slot)
 {
-    if(Playing())ServerAction(NightKeys::Cycle,Slot);
+    if(Playing() || InventoryOpen())
+    {
+        auto* F=Fighter();
+        if(!F)return;
+        const int Stack=F->StackAt(Slot);
+        if(Stack!=INDEX_NONE)
+        {
+            if(F->Passenger())return;
+            // Reliable input order permits a click in the same frame as
+            // selection, before the owner's replicated loadout comes back.
+            RequestedStack=Stack;
+            RequestedUntil=Time()+.5f;
+            ServerAction(NightKeys::SelectSupply,Stack);
+        }
+        else if(F->AtKey(Slot))
+        {
+            RequestedUntil=-1.f;
+            // Inventory input follows the exact model through a concurrent
+            // reorder. Field cycling still uses the regular draw lock.
+            if(InventoryOpen())ServerAction(NightKeys::DrawModel,F->ModelAt(Slot));
+            else ServerAction(NightKeys::Cycle,Slot);
+        }
+    }
     else if(Screen==ENightScreen::Studio)
     {
         if(StudioClip==TEXT("swing"))Frozen=false;
@@ -772,7 +814,19 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         }
         else if(Playing() && Fighter() && Fighter()->Passenger())
             SeatLook(GetControlRotation(),HeldKeys.Contains(EKeys::RightMouseButton),true);
-        else if(Playing())ServerAttack(true);
+        else if(Playing())
+        {
+            auto* Hero=Fighter();
+            if(!Hero)return true;
+            if(Hero->HeldStack==RequestedStack || HasAuthority())RequestedUntil=-1.f;
+            const int Stack=Time()<RequestedUntil?RequestedStack:Hero->HeldStack;
+            if(Stack==INDEX_NONE)ServerAttack(true);
+            else
+            {
+                const auto Look=GetControlRotation();
+                ServerUseHeld(Stack,FRotator::CompressAxisToShort(Look.Yaw),FRotator::CompressAxisToShort(Look.Pitch));
+            }
+        }
         else Pointer(true);
         return true;
     }
@@ -885,8 +939,9 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         if(K==EKeys::E && !Repeated){Interact();UpdateCableGrip();return true;}
         if(K==EKeys::B)
         {
-            const FNightFruit Fruit=FNightUse(*Fighter()).Fruit;
-            if(Fruit.Id!=INDEX_NONE)ServerAction(NightKeys::PackFruit,Fruit.Id);
+            const FNightUse Use(*Fighter());
+            if(Use.Fruit.Id!=INDEX_NONE && !Use.Fruit.Full)ServerAction(NightKeys::Forage,Use.Fruit.Id);
+            else if(Use.Item && Fighter()->CanUseNow(Use.Item->Kind))ServerHandleSupply(Use.Item,true);
             return true;
         }
         if(Fighter()->Zipline())return true;
@@ -900,17 +955,17 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         }
         if(Passenger && (K==EKeys::SpaceBar || K==EKeys::X || K==EKeys::Z || K==EKeys::G || K==EKeys::V ||
                          K==EKeys::F || K==EKeys::H))return true;
-        if(Digit>=0 && Fighter()->SupplyAt(Digit))
-        {
-            if(!Repeated && !Passenger)ServerAction(NightKeys::UseRow,Digit);
-            return true;
-        }
         if(Digit>=0)SetGun(Digit);
-        if(K==EKeys::F && !Repeated)ServerAction(NightKeys::Mallet,!Fighter()->Mallet);
+        if(K==EKeys::F && !Repeated)
+        {
+            RequestedUntil=-1.f;
+            ServerAction(NightKeys::Mallet,!Fighter()->Mallet);
+        }
         if((K==EKeys::Z || K==EKeys::X) && !Repeated)
         {
             auto* F=Fighter();
-            if(!F->UsingTool() && F->Gear.IsValidIndex(F->Gun) && F->Gear[F->Gun].Equipped)
+            if(F->HoldingSupply() && K==EKeys::Z)ServerAction(NightKeys::DropSupply,F->DropToken(F->ActiveRow()));
+            else if(!F->UsingTool() && F->Gear.IsValidIndex(F->Gun) && F->Gear[F->Gun].Equipped)
                 ServerAction(K==EKeys::Z?NightKeys::DropGun:NightKeys::DropAmmo,F->Gun+F->Gear[F->Gun].Variant*NightRules::Ammo);
         }
         if(K==EKeys::V && !Repeated)ServerAction(NightKeys::Swing,0);
@@ -918,11 +973,12 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         {
             auto* F=Fighter();
             if(F->Mallet && F->Gear.IsValidIndex(F->Gun) && F->Gear[F->Gun].Equipped){SetGun(F->Gear[F->Gun].Key());return true;}
-            for(int J=1;J<=4;++J)
+            const int Count=NightRules::Ammo;
+            const int Start=F->ActiveRow()==Count?(Wheel>0?0:Count-1):F->ActiveRow();
+            for(int J=1;J<=Count;++J)
             {
-                const int Start=F->Gear.IsValidIndex(F->Gun)?F->Gear[F->Gun].Key():0;
-                int Index=(Start+(Wheel>0?-J:J)+5)%5;
-                if(F->AtKey(Index)){SetGun(Index);break;}
+                const int Index=(Start+(Wheel>0?-J:J)+Count)%Count;
+                if(F->AtKey(Index) || (!Passenger && F->SupplyAt(Index))){SetGun(Index);break;}
             }
         }
         if(K==EKeys::SpaceBar && !Fighter()->Gliding){Fighter()->Travel()->Reach=true; Fighter()->Jump();}
@@ -942,6 +998,7 @@ void ANightPilot::FlushPressedKeys()
 }
 void ANightPilot::Blur()
 {
+    RequestedUntil=-1.f;
     DragRow=INDEX_NONE;
     MiniHeld=InventoryHeld=false;
     if(TabMap)InputMap=TabMap=false;

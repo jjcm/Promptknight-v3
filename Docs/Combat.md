@@ -4,7 +4,7 @@
 
 [Compare all 15 models](../Proof/Arsenal.png). Each chest rolls a weapon class and one of three models. A basic jade chest contains a Common (70%) or Uncommon (30%) weapon. Each spawned chest has a 5% chance to be a gold legendary chest with an Epic (75%) or Legendary (25%) weapon. Either chest also has supplies. Combining matching weapons can make Rare weapons and higher tiers. The five slots accept any class. Monolith and Stargazer can occupy different slots and share a sniper reserve. Only exact models combine across tiers.
 
-Tap **E** to take a new model into the first free slot. Hold **E** for 0.58 seconds to upgrade a matching model anywhere in your rack or, if the rack is full, replace the selected gun with a new model. Releasing early, leaving range or losing sight interrupts the hold. Hold **Tab** and use **Move up** and **Move down** to swap neighbouring slots.
+Tap **E** to take a new model into the first free slot. Hold **E** for 0.58 seconds to upgrade a matching model anywhere in your rack or, if the rack is full, replace the selected gun with a new model. Releasing early, leaving range or losing sight interrupts the hold. Hold **Tab** and drag a row to any slot, or use **Left / Right** to swap neighbouring slots.
 
 Within 1.15 m, walkover pickup stops at two refills for a carried class and a quarter refill for an unowned class, rounded down to whole rounds. Press **E** to fill up to four refills. A class uses the largest supply size among its carried models, or the base model when unowned. Changing models never discards an existing reserve. Mixed boxes start with one base refill per class. Whatever you leave stays for teammates. Use the ammo panel to drop reserves even without a matching gun.
 
@@ -12,7 +12,7 @@ Each model has a distinct close report. The mix blends into an outdoor tail from
 
 ### Recognize ammo
 
-The same glyph appears beside a gun’s loaded and spare rounds, in the inventory’s reserve strip and beside the field reserve. Match it to the pickup shape.
+The glyph at the lower right of each gun matches the ammo pickup and the reserve strip under **Tab**. It stays visible when the magazine is empty.
 
 | Class | Pickup silhouette |
 |---|---|
@@ -24,9 +24,13 @@ The same glyph appears beside a gun’s loaded and spare rounds, in the inventor
 
 ### Inspect your weapons
 
-Hold **Tab** in a match or in practice. The five ammo pools sit below your loadout, just above the selected item’s summary. Hover an item or browse with **Up / Down** to see its summary. Press **I** or click a row to show or hide the comparison panel on the left. **Enter** draws the highlighted gun. The numbers beside each gun show loaded rounds and spare ammo. **F** is your hammer slot. Drop the whole weapon from its row or share up to one magazine of spare rounds from the ammo panel. Weapons and supply stacks share five reorderable rows above the ammo strip. [Pack, use or share supplies](Play.md#field-supplies) without changing weapons. Release **Tab** or press **Esc** to return. The match keeps running, so find cover first. **M** opens the map.
+Hold **Tab** in a match or in practice. Each gun has a bottom edge in its rarity color. A full outline marks the item in hand. Hover a row or use **Up / Down** to inspect another item. The row brightens and its ammo pool lights up. **Enter** equips that gun or uses one item from a supply stack. **1–5** equip directly. **F** selects the hammer.
 
-The highlighted column shows your gun. Its two neighbours show the other models at the same rarity, including the parts they would have at that tier. Each bar shows a value relative to the largest in its row. A longer reload bar means more time spent reloading.
+The upper number shows how many rounds are loaded. The lower number beside the ammo glyph shows how many are in reserve for all guns of that class. Hover the reserve to see how many rounds you can drop, then click to share up to one magazine. Use **Drop gun** on the row to give up the weapon itself. [Supplies](Play.md#field-supplies) and guns share the same five slots.
+
+Press **I** or click a row to toggle the comparison panel on the left. Release **Tab** or press **Esc** to return. The match keeps running, so find cover first. **M** opens the map.
+
+The highlighted column shows the gun you’re inspecting. Its two neighbours show the other models at the same rarity, including the parts they would have at that tier. Each bar shows a value relative to the largest in its row. A longer reload bar means more time spent reloading.
 
 * Damage is the base value before distance and hit-zone adjustments. For a shotgun the total assumes every pellet connects. Damage starts to fall beyond the distance shown.
 * Shot interval is the delay between shots within a magazine. The single-shot Monolith needs a reload after every shot.
@@ -37,10 +41,10 @@ Look for the same roles on ground weapons. **Sunstreak** is a light assault rifl
 To exercise the controls and capture the inventory, hover states, empty slots and a pickup in a temporary local game, run
 
 ```sh
-bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightInventoryVisit -NightFly -ShowHud -NightSkin=sol -NightSeed=1324 -NightOut=inventory -NightHz=30 -NightLimit=220
+bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightInventoryVisit -NightFly -ShowHud -NightSkin=sol -NightSeed=1324 -NightOut=inventory -NightHz=30 -NightLimit=6000
 ```
 
-For the rendered button checks add `-NightInventoryActions -NightAuditLoot` to that command. This separate run uses the drawn buttons to consume and drop supplies, checks the contents of dropped ammunition and a holstered pistol, and verifies that two stored fruit land on elimination. Use `-NightExercise=practice -NightHarvest` for picking, packing and regrowth. The loopback check in `Tools/check_salvage.py` also verifies that a guest can eat one stored fruit once and cannot see the other player's bag.
+For the rendered button checks add `-NightInventoryActions -NightAuditLoot` to that command. This run uses the drawn buttons to consume and drop supplies. In `ShareAmmo`, an Epic Gavel with seven loaded rounds offers to drop nine. Check the drop and the remaining 19 rounds, then the holstered pistol drop. The run also checks that both stored fruit land on elimination. Run separately with `-NightInventoryKeys` for keyboard browsing, swapping, equipping and quick use. Use `-NightExercise=practice -NightHarvest` for picking, packing and regrowth. The loopback check in `Tools/check_salvage.py` also verifies that a guest can eat one stored fruit once and cannot see the other player's bag.
 
 ### Room chest odds
 
@@ -155,7 +159,7 @@ In a squad, the first lethal hit can [down a player](Play.md#rescue-and-results)
 
 Each gun keeps its loaded magazine. Spare rounds land beside it in a separate pile with a distinct model for pistol, SMG, rifle, shotgun or sniper ammunition. Walk over the pile or press **E** to take compatible rounds without swapping your gun. If the server cannot place a pile, the reserve stays with that gun. A duplicate empty gun can still give a rarity upgrade.
 
-Each piece of carried fruit lands separately and keeps its variety and effect. Press **E** to start a Nectar stack. Walking over a second bottle fills the stack. Health fruit and shield fruit stack separately in pairs. The server checks reach, line of sight and the three-bottle limit. Spent armour and Tidebreaker stay out of the loot pool.
+Each piece of carried fruit lands separately and keeps its variety and effect. Press **E** to pack fruit, Nectar or a Shell shield. Only ammo is collected on walkover. Press **B** to use a nearby supply directly, or select a slot and left-click to use one stored item. Health fruit and shield fruit stack separately in pairs. The server checks reach, line of sight and the three-bottle limit. Unused Shell shields drop individually. Tidebreaker stays out of the loot pool.
 
 [Compare Sunstreak finishes](../Proof/Combat/Sunstreak.png) · [Watch all five weapons](../Proof/Combat/Armory.mp4) · [View the in-game footage](../Proof/Combat/Finishes.mp4) · [Watch the duel and pickup](../Proof/Combat/Duel.mp4)
 
