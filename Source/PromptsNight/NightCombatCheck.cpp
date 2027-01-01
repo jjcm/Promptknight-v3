@@ -145,13 +145,18 @@ namespace
             }
             const auto Stats=Hero.WeaponStats();
             const double Scale=800./tan(View.FOV*PI/360.)/(2000.+Hero.GetActorLocation().X-Eye.X);
-            const FVector2D Point=FVector2D(Hip.Y-Eye.Y,Eye.Z-Hip.Z)*Scale;
+            // Remove intentional translation onto the axis from the
+            // jump budget. Count the complete residual, including release.
+            const double Weight=NightHandling::Align(Hero.GlassProgress());
+            const auto Expected=FMath::Lerp(Hip,Hero.GlassEye(),Weight);
+            if(Weight>=1. && !Eye.Equals(Expected,.01))return Fail(TEXT("eye not on bore"));
+            const FVector2D Point=FVector2D(Expected.Y-Eye.Y,Eye.Z-Expected.Z)*Scale;
             LargestStep=FMath::Max(LargestStep,(Point-PreviousAim).Size());
             PreviousAim=Point;
             if(Hero.ScopeProgress()!=(Hero.Gun==Sniper?Hero.LocalZoom:0.f))return Fail(TEXT("wrong optic"));
             if(!Hero.Body || !Hero.Body->Rig || Hero.Body->Skeleton().IsEmpty())return Fail(TEXT("missing aim rig"));
             const bool Transition=Hero.Gun==Sniper && Hero.LocalZoom>0.f && !Hero.Scoped();
-            if(FMath::Abs(View.FOV-NightHandling::AimFov(83.f,Stats.Lens,Hero.LocalZoom))>.01f)
+            if(FMath::Abs(View.FOV-NightHandling::AimFov(83.f,Stats.Lens,NightHandling::LensTime(Hero.LocalZoom,Hero.HasGlass())))>.01f)
                 return Fail(TEXT("scene magnification changed"));
             if(View.bUseFirstPersonParameters && (!Transition || View.FirstPersonScale!=1.f ||
                View.FirstPersonFOV<View.FOV || View.FirstPersonFOV>135.f))

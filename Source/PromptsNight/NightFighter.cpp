@@ -1378,7 +1378,52 @@ FRotator ANightFighter::Sight() const
     R.Pitch=FMath::Clamp(FRotator::NormalizeAxis(R.Pitch),-82.,72.);
     return R;
 }
+bool ANightFighter::HasGlass() const
+{
+    return !Bot && !Winner && !OnPodium && !Gliding && Standing() && SwapAt<0 && !UsingTool() &&
+        Gear.IsValidIndex(Gun) && (Gun==NightRules::Sniper || WeaponStats().Optic);
+}
+
+double ANightFighter::BarrelReach() const
+{
+    // Grip-to-tip distance comes from the weapon asset. Use a fixed eye
+    // relief so changing skin or disabling rendering cannot move a shot.
+    const auto* Kit=GetWorld()->GetSubsystem<UWardrobe>();
+    return 17.+FMath::Clamp(Kit?Kit->Muzzle(Gun).X:35.,12.,105.);
+}
+
+FVector ANightFighter::GlassEye() const
+{
+    const FVector Anchor=AimOrigin();
+    if(!Passenger())return Anchor;
+    const double Side=(Ride->Place(this)&1)?1.:-1.;
+    const FVector Perch=GetActorLocation()+GetActorRightVector()*(Side*31.)+FVector(0,0,105.);
+    FCollisionQueryParams Q(SCENE_QUERY_STAT(NightSightSeat),false,this);
+    Q.AddIgnoredActor(Ride);
+    FHitResult Hit;
+    if(GetWorld()->SweepSingleByChannel(Hit,Anchor,Perch,FQuat::Identity,ECC_Visibility,
+        FCollisionShape::MakeSphere(6.f),Q))return Hit.bStartPenetrating?Anchor:Hit.Location;
+    return Perch;
+}
+
 FVector ANightFighter::CameraPoint(FRotator R,float Ads) const
+{
+    const FVector Boom=ShoulderCamera(R,Ads);
+    if(Ads<=0.f || !HasGlass())return Boom;
+    const FVector Eye=GlassEye();
+    const double Weight=NightHandling::Align(Ads);
+    if(Weight<=0.)return Boom;
+    if(Weight>=1.)return Eye;
+    const FVector PullEye=FMath::Lerp(Boom,Eye,Weight);
+    FCollisionQueryParams Q(SCENE_QUERY_STAT(NightSightPull),false,this);
+    if(Ride)Q.AddIgnoredActor(Ride);
+    FHitResult Hit;
+    if(GetWorld()->SweepSingleByChannel(Hit,Eye,PullEye,FQuat::Identity,ECC_Camera,FCollisionShape::MakeSphere(8.f),Q))
+        return Hit.bStartPenetrating?Eye:Hit.Location;
+    return PullEye;
+}
+
+FVector ANightFighter::ShoulderCamera(FRotator R,float Ads) const
 {
     if(Passenger())
     {
@@ -1443,7 +1488,7 @@ bool ANightFighter::HidesWearer(FVector Eye,FRotator Look) const
 {
     // The scope hides the fighter by design. Keep solving physical
     // clearance behind the overlay so zooming out has a valid starting point.
-    if(Scoped() && !Gliding && !Winner && !IsValid(Ride) && Alive())return true;
+    if(GlassProgress()>=NightHandling::HideAt)return true;
     return ClipsWearer(Eye,Look);
 }
 
@@ -1547,7 +1592,7 @@ void ANightFighter::BroadcastShot_Implementation(int32 Kind,uint8 Tier,uint8 Var
 float ANightFighter::WearerFov(FVector Eye,FRotator Look,float Wide,float Scene) const
 {
     const float Zoom=ScopeProgress();
-    if(Zoom<=0.f || Scoped() || Gliding || Winner || OnPodium || IsValid(Ride) || !Alive() ||
+    if(Zoom<=0.f || Zoom>=NightHandling::HideAt || Gliding || Winner || OnPodium || IsValid(Ride) || !Alive() ||
        !Body)return Scene;
     return Body->ScopeFov(Eye,Look,Scene,Wide,Zoom/NightHandling::ScopeThreshold);
 }
@@ -1603,7 +1648,7 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
     // optic mid-aim, ease just that change without delaying normal entry.
     if(LocalZoom<=0.f || AimLens<=1.f)AimLens=W.Lens;
     else if(SwapAt<0.f)AimLens=FMath::FInterpTo(AimLens,W.Lens,Dt,18.f);
-    CameraFov=NightHandling::AimFov(TravelFov,AimLens,LocalZoom);
+    CameraFov=NightHandling::AimFov(TravelFov,AimLens,NightHandling::LensTime(LocalZoom,HasGlass()));
     View.Location=CameraPoint(Face,LocalZoom);
     if(OnPodium)
     {

@@ -7,6 +7,19 @@ namespace NightHandling
 {
     constexpr float PressWindow=.075f;
     constexpr float ScopeThreshold=.85f;
+    // Keep the full shoulder clearance solution while the rig is visible.
+    // Start moving through it only once the local wearer is hidden.
+    constexpr float HideAt=.32f;
+    inline double Align(float Progress)
+    {
+        return FMath::SmoothStep(double(HideAt),.80,double(Progress));
+    }
+
+    // Travel first, then finish the optical zoom while already on axis.
+    inline float LensTime(float Progress,bool Glass)
+    {
+        return Glass?Progress*FMath::Lerp(.26f,1.f,FMath::SmoothStep(.46f,.86f,Progress)):Progress;
+    }
 
     inline float ScopeShade(float Progress)
     {
