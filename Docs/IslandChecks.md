@@ -21,9 +21,17 @@ run_island_check wide -nullrhi -NightRampCheck -NightAuditLoot -NightSeats=4 -Ni
 run_island_check rail -nullrhi -NightRampCheck -NightAuditLoot -NightSeats=2 -NightRampNoRail -NightExpectBreak
 run_island_check spent -nullrhi -NightRampCheck -NightAuditLoot -NightRampSpent -NightExpectBreak
 run_island_check slow -nullrhi -NightRampCheck -NightAuditLoot -NightRunup=1 -NightCoast -NightExpectIntact
+run_island_check short -nullrhi -NightRampCheck -NightRunup=450 -NightExpectIntact -NightExpectSplit
+run_island_check jump -nullrhi -NightRampCheck -NightRunup=500 -NightExpectBreak -NightExpectSplit
+run_island_check brake -nullrhi -NightRampCheck -NightRunup=900 -NightRampAbort -NightExpectIntact
+run_island_check retry -nullrhi -NightRampCheck -NightRunup=350 -NightRampRetry -NightExpectBreak -NightExpectSplit
 ```
 
 The check finds the ramps from the island collision geometry and loft sockets. It starts the car 900 cm back by default. `-NightOffset` shifts the line in centimetres toward the chest. `-NightApproach` turns the approach in degrees. `-NightCoast` omits Shift. Use `-NightSeats=1`, `2` or `4` and change the fixed rate in the helper for a wider sweep.
+
+The host puts the signed one-based pavilion index in the car's movement updates. Zero means no call. A positive index commits a jump, a negative one a stop. At speed the host can call it 0.6 seconds of travel before the ramp. For short runs it estimates entry speed up to 0.34 seconds ahead at a line 1.25 metres before the toe. The projection uses current acceleration with a 5% allowance for torque falling off. A change of course, brake or loss of speed can disarm the jump. Only physical contact with that structure can remove panels or release loot. The driver can temporarily hide the linked pieces and replay the lift at the crossing. Only the host applies damage and rolls loot.
+
+`-NightExpectSplit` checks a stationary, undamaged car against an intact roof or a successful launch at 60 km/h or faster with all panels removed. The brake test cancels after a positive call. The retry test hits the sill, backs down, then accelerates again. `Ramp call` reports the first call of each attempt. `entry` in the route line is a separate speed sample about two metres before the ramp.
 
 Look for a final `Ramp result` and one `Ramp route=` line per attempt. The jump must clear the roof without damaging the car, exit faster than 8.5 m/s and land with the car intact. The log gives the first loss of car health in centimetres along the line from the ramp foot. A value of -1 means the car took no damage. Look for rising ground before committing to a long jump. The check requires the loft floor to survive, all linked parts to go and other chests to stay closed. Each stocked case must leave two reachable items, including on a second attempt to open it. The spent run opens the chest before the car boards and checks that only the original two drops remain.
 
@@ -34,9 +42,13 @@ run_island_check flight -NightRampCheck -NightAuditLoot -NightRampSlot=3 -NightR
     -NightRampFilm -NightFront=1 -NightExpectBreak
 python3 Tools/check_salvage.py millnet --port 23704 --lag --delay 85 --ramp 3
 python3 Tools/check_salvage.py race --port 23705 --lag --delay 85 --ramp 5 --contested
+python3 Tools/check_salvage.py near --port 23706 --lag --delay 140 --ramp 3 --runup 500 --render --timing
+python3 Tools/check_salvage.py hold --port 23707 --lag --delay 140 --ramp 3 --runup 350 --stop
 ```
 
-The network check uses a listen host and a remote driver on loopback. Both must see the broken parts, an intact deck and no chest collision. The ordinary run requires two settled drops from the car. On the second line a bot can beat the buggy to the lid. `--contested` requires the bot to open it, at least one of its two item IDs to be collected, and both peers to see exactly the unclaimed count. The check fails if the bot loses the race. Both runs require exactly one roll. The headless guest first predicts a break without any action by the server, then verifies collision is restored. Add `--render` for a flight still in a separate run.
+The network check uses a listen host and a remote driver on loopback. On a jump both must see the broken parts, an intact deck and no chest collision. The ordinary run requires two settled drops from the car. On the second line a bot can beat the buggy to the lid. `--contested` requires the bot to open it, at least one of its two item IDs to be collected, and both peers to see exactly the unclaimed count. The check fails if the bot loses the race. Both runs require exactly one roll. The headless guest first predicts a break without any action by the server, then verifies collision is restored. Add `--render` for a flight still in a separate run.
+
+Use `--timing` to suppress the screenshot hitch. Both peers must record the same call before their own first contact. The audit reports that interval in milliseconds on each peer's own clock. A same-frame call fails even if the eventual speeds agree. `--stop` requires a full second stationary with throttle held, no damage, no broken components and no roll on that socket.
 
 ## Practice map
 

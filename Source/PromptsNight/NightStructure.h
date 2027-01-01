@@ -75,6 +75,7 @@ struct FNightPavilion
 {
     int Deck;
     FVector2D Toe,Out;
+    double Length,BaseZ;
     TArray<int> Members,Ramp;
 };
 

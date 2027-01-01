@@ -29,6 +29,9 @@ struct FNightMotorFrame
     UPROPERTY() int8 Steer=0;
     UPROPERTY() uint8 Keys=0;
     UPROPERTY() bool Air=false;
+    // One-based pavilion index, positive for through and negative for stop.
+    UPROPERTY() int16 Ramp=0;
+    UPROPERTY() bool Launched=false;
     UPROPERTY() uint16 Charge=65535;
     UPROPERTY() uint8 Cool=0;
     UPROPERTY() bool Exhausted=false;
@@ -62,6 +65,7 @@ public:
     static ANightBuggy* Nearby(const ANightFighter& Fighter);
     enum : uint8 {Gas=1,Back=2,Left=4,Right=8,Brake=16,Boost=32,Horn=64,Controls=Gas|Back|Left|Right|Brake|Boost|Horn};
     static constexpr int MaxHP=460;
+    static constexpr int RampKmh=40,ExitKmh=60;
     static constexpr float Limit=2260,Highway=3120,DirtGrip=.26f;
     static float TractionAt(FVector At);
     bool Airborne() const {return Air;}
@@ -180,7 +184,13 @@ private:
     void Advance(float Dt);
     bool FindExit(FVector& To,bool Forced,const ANightFighter* Who=nullptr) const;
     FTransform SeatAt(int Index) const;
-    bool BreakPavilion(const FHitResult& Hit,FVector Direction);
+    int16 Ramp=0,PreviewRamp=0;
+    bool Launched=false;
+    FVector PreviewAt=FVector::ZeroVector;
+    enum class ERoofHit {Miss,Stop,Through};
+    void ReadRamp(FVector Direction,float Before,float Dt);
+    void LaunchRamp();
+    ERoofHit MeetRoof(const FHitResult& Hit,FVector Direction,FVector Next);
     bool ResolveImpact(const FHitResult& Hit,FVector Direction,float SharedSpeed=0.f);
     bool PassFighter(ANightFighter& Foot,const FHitResult& Hit,FVector Direction);
     TMap<TWeakObjectPtr<ANightFighter>,double> Bumped;

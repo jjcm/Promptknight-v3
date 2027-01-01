@@ -203,7 +203,8 @@ int FNightBuild::Tether(int First,int Second)
 void FNightBuild::Pavilion(int Deck,V Toe,V Top,TArray<int> Members,TArray<int> Ramp)
 {
     const FVector2D Start(At(Toe));
-    Site.Architecture.Pavilions.Add({Deck,Start,(Start-FVector2D(At(Top))).GetSafeNormal(),MoveTemp(Members),MoveTemp(Ramp)});
+    const FVector2D Down=Start-FVector2D(At(Top));
+    Site.Architecture.Pavilions.Add({Deck,Start,Down.GetSafeNormal(),Down.Size(),At(Toe).Z,MoveTemp(Members),MoveTemp(Ramp)});
 }
 
 bool FNightArchitecture::InRunUp(FVector2D Point,double Radius) const

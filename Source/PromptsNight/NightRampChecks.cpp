@@ -87,6 +87,11 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
     static TWeakObjectPtr<ACameraActor> SideView;
     static TArray<TWeakObjectPtr<ANightChest>> Guard;
     static bool Film=false,Trace=false,Launch=false,Landed=false;
+    static int Call=0,Still=0;
+    static const bool Retry=FParse::Param(Cmd,TEXT("NightRampRetry"));
+    static const bool Abort=FParse::Param(Cmd,TEXT("NightRampAbort"));
+    enum class EAttempt {Driving,Backing,Retrying,Braking};
+    static EAttempt Attempt=EAttempt::Driving;
     static double Entry,Exit,Max,Rise,Lift,Flight,FirstLoss;
     static int InitialHP=0;
     static int Guards=0,Settled=0;
@@ -143,6 +148,9 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
         Car->Edition=FParse::Param(Cmd,TEXT("NightSpecialCar"));
         Entry=Exit=Rise=Lift=Flight=0.;Max=-Run;Launch=Landed=false;
         InitialHP=Car->HP;
+        Call=0;
+        Still=0;
+        Attempt=EAttempt::Driving;
         FirstLoss=-1.;
         Loot=Host.Items.Num();
         Box.Reset();
@@ -198,6 +206,40 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
     }
     const FVector D=Car->GetActorLocation()-Route.Toe;
     const double U=D|Forward;
+    if(!Call && Car->Motor.Ramp)
+    {
+        Call=Car->Motor.Ramp;
+        UE_LOG(LogTemp,Display,TEXT("Ramp call route=%d plan=%d u=%.1f speed=%.1f frame=%d"),
+            Index,Call,U,Car->Speed(),Age);
+    }
+    if(Abort && Call>0 && Attempt==EAttempt::Driving)
+    {
+        Input(EKeys::W,false);
+        Input(EKeys::LeftShift,false);
+        Input(EKeys::SpaceBar,true);
+        Attempt=EAttempt::Braking;
+    }
+    if(Retry && Attempt==EAttempt::Driving && Call<0 && U>300. && FMath::Abs(Car->Speed())<1.f)
+    {
+        if(++Still>=Hz*.5)
+        {
+            if(Car->HP!=InitialHP || (Box.IsValid() && !Box->Closed()))return Fail(TEXT("damaged before retry"));
+            Input(EKeys::W,false);
+            Input(EKeys::LeftShift,false);
+            Input(EKeys::S,true);
+            Attempt=EAttempt::Backing;
+        }
+    }
+    if(Attempt==EAttempt::Backing && U< -740.)
+    {
+        if(Car->Motor.Ramp)return Fail(TEXT("stale decision in reverse"));
+        Input(EKeys::S,false);
+        Input(EKeys::W,true);
+        Input(EKeys::LeftShift,true);
+        Call=0;
+        Entry=0.;
+        Attempt=EAttempt::Retrying;
+    }
     Max=FMath::Max(Max,U);
     if(FirstLoss<0. && Car->HP<InitialHP)
     {
@@ -242,10 +284,11 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
         UE_LOG(LogTemp,Display,TEXT("Ascent %d f=%d u=%.1f side=%.1f z=%.1f v=%.0f p=%.1f fall=%.0f air=%d hp=%d"),
             Index,Age,U,D|Right,D.Z,Car->Speed(),Car->Motor.Angle.Pitch,double(Car->Motor.Fall),int(Car->Airborne()),Car->HP);
     if(Film)Capture(*FString::Printf(TEXT("road%04d"),Frame));
-    const double Limit=Film?155./30.:7.5;
+    const double Limit=Film?155./30.:Retry?12.:7.5;
     if(Age<Drive+FMath::RoundToInt(Limit*Hz) && (Film || !Landed || U<4400.))return;
     Input(EKeys::W,false);
     Input(EKeys::LeftShift,false);
+    if(Abort)Input(EKeys::SpaceBar,false);
     const bool Burst=Box.IsValid() && !Box->Closed();
     ++Total;
     const bool Through=Launch && Exit>850. && Car->HP>0;
@@ -264,6 +307,22 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
     if(Check && (!Through || !Landed || Broken!=Loft->Members.Num() || (Box.IsValid() && !Burst)))
         return Fail(*FString::Printf(TEXT("course %d fly=%d exit=%.1f landed=%d panels=%d"),Index,int(Launch),Exit,int(Landed),Broken));
     if(Safe && (Burst || Broken==Loft->Members.Num()))return Fail(TEXT("false positive"));
+    // A stop at the toe may have a new negative call. Only an armed
+    // launch or a real break would mean that the brake was ignored.
+    if(Abort && (Attempt!=EAttempt::Braking || Broken || Burst || Car->Motor.Ramp>0 ||
+       FMath::Abs(Car->Speed())>1.f || Car->HP!=InitialHP))return Fail(TEXT("braking after the call"));
+    if(Retry && (Attempt!=EAttempt::Retrying || Call<=0 || !Through || !Landed))
+        return Fail(TEXT("reverse and retry"));
+    if(FParse::Param(Cmd,TEXT("NightExpectSplit")))
+    {
+        const bool Over=Through && Landed && Exit*.036>=ANightBuggy::ExitKmh-.01 && Broken==Loft->Members.Num() &&
+            (!Box.IsValid() || Burst) && (FirstLoss<0. || FirstLoss>1610.);
+        const bool Held=!Broken && !Burst && !Exit && Max>300. && Car->HP==InitialHP &&
+            FMath::Abs(Car->Speed())<1.f && !Car->Airborne();
+        if(!(Call>0?Over:Call<0 && Held))
+            return Fail(*FString::Printf(TEXT("split route=%d call=%d exit=%.1f max=%.1f pace=%.1f hp=%d air=%d panels=%d"),
+                Index,Call,Exit,Max,Car->Speed(),Car->HP,int(Car->Airborne()),Broken));
+    }
     if(Burst)
     {
         ++Won;
@@ -315,6 +374,9 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
     static TWeakObjectPtr<ANightBuggy> Car;
     static TWeakObjectPtr<ANightChest> Box;
     static bool Held=false,Passed=false,Seen=false;
+    static int Call=0;
+    static double Stationary=-1.;
+    static const bool Stop=FParse::Param(FCommandLine::Get(),TEXT("NightRampStop"));
     const double Now=World->GetTimeSeconds();
     if(Done>=0.)
     {
@@ -335,7 +397,9 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
             if(!Host || Host->Pilots.Num()!=2)return Fail(TEXT("need two seats"));
             auto* Remote=Host->Pilots[0]==&Pilot?Host->Pilots[1]->Fighter():Host->Pilots[0]->Fighter();
             if(!Remote)return Fail(TEXT("no guest"));
-            const FVector Here=Route.Toe-Route.Forward*1900.;
+            float Run=1900.f;
+            FParse::Value(FCommandLine::Get(),TEXT("NightRunup="),Run);
+            const FVector Here=Route.Toe-Route.Forward*Run;
             const FVector Watch=Route.Toe+(FVector::UpVector^Route.Forward)*1240.;
             const FVector At=ANightIsland::At(Here.X,Here.Y,3.);
             for(ANightFighter* Rider:{Remote,&Hero})
@@ -398,10 +462,32 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
         }
         Held=true;
     }
+    if(!Call && Car->Motor.Ramp)
+    {
+        Call=Car->Motor.Ramp;
+        UE_LOG(LogTemp,Display,TEXT("Ramp crew decision time=%.4f call=%d u=%.1f speed=%.1f"),
+            Now,Call,U,Car->Speed());
+        if((Call<0)!=Stop || !Land.Architecture.Pavilions.IsValidIndex(FMath::Abs(Call)-1) ||
+            &Land.Architecture.Pavilions[FMath::Abs(Call)-1]!=Loft)return Fail(TEXT("wrong call"));
+    }
     if(U>0. && U<2400.)Snap=FMath::Max(Snap,Last-U);
     Last=FMath::Max(Last,U);
+    if(Stop)
+    {
+        if(!Box->Closed() || !Bodies(true) || U>620. || Car->HP!=ANightBuggy::MaxHP)return Fail(TEXT("bad stop"));
+        if(U<300. || FMath::Abs(Car->Speed())>1.)Stationary=-1.;
+        else if(Stationary<0.)Stationary=Now;
+        else if(Now-Stationary>1. && Call<0)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Ramp crew stopped server=%d u=%.1f speed=%.1f setback=%.1f"),
+                int(Server),U,Car->Speed(),Snap);
+            Done=Now;
+        }
+        return;
+    }
     if(!Passed && U>1600. && Car->Speed()>900. && D.Z>305.)
     {
+        if(Call<=0 || Car->Speed()*.036f<ANightBuggy::ExitKmh-.05f)return Fail(TEXT("uncalled or weak exit"));
         Passed=true;
         if(!Server && FApp::CanEverRender())Capture(TEXT("Flight"));
         UE_LOG(LogTemp,Display,TEXT("Ramp crew exit server=%d speed=%.0f setback=%.1f"),int(Server),Car->Speed(),Snap);

@@ -1131,7 +1131,10 @@ void FUI::InGame()
         Text(TEXT("km/h"),At+98,Top+46,19,Paper,Bold);
         const TCHAR* Surface=Car->Airborne()?TEXT("AIR"):Car->Traction()>.72f?TEXT("PAVED"):
             Car->Traction()>.17f?TEXT("DIRT"):TEXT("FIELD");
-        Text(Surface,At+98,Top+22,15,Car->Airborne()?Lime:Sea,Bold,Left,62);
+        const bool Short=Driver && Car->Motor.Ramp<0;
+        const bool Jump=Driver && Car->Motor.Ramp>0 && !Car->Airborne();
+        Text(Short?TEXT("SHORT"):Jump?TEXT("JUMP"):Surface,At+98,Top+22,15,
+             Short?Sun:(Jump || Car->Airborne())?Lime:Sea,Bold,Left,62);
         Text(FString::Printf(TEXT("%s  %d/%d"),Car->ModelName(),Car->Aboard(),Car->Seats()),At+296,Top+25,23,Paper,Tall,Right,152);
         Cut(At+170,Top+47,126,10,Tint(Paper,.19),3,3);
         if(Car->HP>0)Cut(At+170,Top+47,126.*Car->HP/Car->MaxHP,10,Car->HP<134?Red:Lime,3,3);
@@ -1142,8 +1145,16 @@ void FUI::InGame()
             Text(Car->Resting()?TEXT("Rest"):TEXT("Boost"),At+106,Top+125,18,Power,Bold);
             Cut(At+174,Top+118,122,14,Tint(Paper,.19),3,4);
             if(Car->Fuel()>.005f)Cut(At+174,Top+118,122*Car->Fuel(),14,Power,3,4);
-            Key(TEXT("Space"),At+55,Top+86,78,28);
-            Text(TEXT("Brake"),At+106,Top+86,18,Paper,Bold);
+            if(Short && FMath::Abs(Car->Speed())<100.f)
+            {
+                Key(TEXT("S"),At+55,Top+86,38,28);
+                Text(FString::Printf(TEXT("Back up for %d km/h"),Car->RampKmh),At+106,Top+86,18,Paper,Bold,Left,193);
+            }
+            else
+            {
+                Key(TEXT("Space"),At+55,Top+86,78,28);
+                Text(TEXT("Brake"),At+106,Top+86,18,Paper,Bold);
+            }
             Key(TEXT("R"),At+55,Top+164,38,28);
             Text(TEXT("Slop Radio"),At+106,Top+164,18,Paper,Bold);
             Text(Car->RadioOn()?TEXT("ON"):TEXT("OFF"),At+296,Top+164,22,

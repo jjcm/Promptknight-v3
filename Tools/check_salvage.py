@@ -27,7 +27,7 @@ def publish(tag,app):
     (target/'Network.json').write_text(json.dumps(receipt,indent=2)+'\n')
     print('Rendered guest, blue pixels over the target',pixels,flush=True)
 
-def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False,ramp=None,contested=False):
+def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False,ramp=None,contested=False,runup=1900,stop=False,timing=False):
     dest=ROOT/'Saved/Tests/Salvage'/tag
     dest.mkdir(parents=True)
     deadline=time.monotonic()+480.
@@ -54,7 +54,10 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
             if host or not visible:args.append('-nullrhi')
             if hunt:args+=['-NightCrewHunt',f'-NightPost={hunt}']
             if chain:args+=['-NightCrewChain']
-            if ramp is not None:args+=['-NightCrewRamp',f'-NightRampSlot={ramp}','-NightDriveTrace','-NightAuditLoot']
+            if ramp is not None:
+                args+=['-NightCrewRamp',f'-NightRampSlot={ramp}',f'-NightRunup={runup}','-NightDriveTrace','-NightAuditLoot']
+                if stop:args.append('-NightRampStop')
+                if timing:args.append('-NightTiming')
             if contested:args.append('-NightRampContested')
             if aim:args.append('-NightCrewAim')
             if ravine:args.append('-NightCrewRavine')
@@ -87,8 +90,23 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                 events=[row.split('Ramp crew ',1)[1] for row in raw.splitlines() if 'Ramp crew ' in row]
                 print(side,*events,sep='\n')
                 assert not re.search('Fatal error:|Ensure condition failed|Ramp crew failed',raw)
-                [report]=[row for row in events if row.startswith(f"passed server={int(side=='host')} ")]
                 [room]=[int(event.split('=')[1]) for event in events if event.startswith('socket=')]
+                [decision]=[row for row in events if row.startswith('decision ')]
+                contact=next(row for row in events if row.startswith('contact '))
+                code=int(decision.split('call=')[1].split()[0])
+                assert (code<0)==stop and f'call={code} stop={int(stop)} ' in contact,events
+                assert info.setdefault('call',code)==code
+                when=lambda row:float(row.split('time=')[1].split()[0])
+                lead=round((when(contact)-when(decision))*1000)
+                assert lead>0,(side,lead,events)
+                info[side+'_lead_ms']=lead
+                if stop:
+                    [report]=[row for row in events if row.startswith(f"stopped server={int(side=='host')} ")]
+                    assert info.setdefault('socket',room)==room and f'Night chest loot {room} ' not in raw
+                    assert 'speed=0.0 ' in report and float(report.split('setback=')[1])<40,report
+                    info[side]=events
+                    continue
+                [report]=[row for row in events if row.startswith(f"passed server={int(side=='host')} ")]
                 left=int(report.split('drops=')[1].split()[0])
                 assert left in ((0,1) if contested else (2,)),report
                 if side=='host':
@@ -220,9 +238,14 @@ if __name__=='__main__':
     cli.add_argument('--hunt',type=int,choices=(1,6,7),help='Duo, Bounceberry and boss claim')
     cli.add_argument('--chain',action='store_true',help='Pick up and click a shell, then chain all three berries before the hunt')
     cli.add_argument('--ramp',type=int,help='Drive a stocked pavilion ramp as the remote player')
+    cli.add_argument('--runup',type=int,default=1900,help='Approach distance in cm')
+    cli.add_argument('--stop',action='store_true',help='Require an intact roof and a full second stopped against the rail')
+    cli.add_argument('--timing',action='store_true',help='Suppress screenshots during the ramp ride')
     cli.add_argument('--contested',action='store_true',help='Require a bot to open the ramp chest and at least one prize to be claimed before landing')
     options=cli.parse_args()
-    if options.contested and options.ramp is None:cli.error('--contested requires --ramp')
+    if (options.contested or options.stop or options.timing or options.runup!=1900) and options.ramp is None:
+        cli.error('Ramp controls require --ramp')
+    if options.stop and options.contested:cli.error('A stop needs an untouched chest')
     if options.ramp is not None and (options.hunt or options.aim or options.transit or options.ravine or options.rejoin or options.publish):
         cli.error('Run ramp drives separately')
     if options.rejoin:options.ravine=True
@@ -235,5 +258,5 @@ if __name__=='__main__':
     if not 1<=options.delay<=200:cli.error('Delay must be 1 to 200 ms')
     if options.publish and not options.render:cli.error('--publish requires --render')
     if not re.fullmatch('[a-z][a-z0-9]{0,14}',options.tag) or not 1024<=options.port<=65535:cli.error('Bad tag or port')
-    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.rejoin,options.hunt,options.chain,options.ramp,options.contested)
+    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.rejoin,options.hunt,options.chain,options.ramp,options.contested,options.runup,options.stop,options.timing)
     if options.publish:publish(options.tag,options.app)
